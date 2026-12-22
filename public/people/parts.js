@@ -11,7 +11,7 @@ class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } toArray() { r
 class Quat extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }
 class Mat { compose(p, q) { this.p = p.toArray(); this.q = q.toArray(); return this; } invert() { return this; } }
 class Node { constructor() { this.children = []; this.position = new Vec(); this.quaternion = new Quat(); } traverse(f) { f(this); for (const c of this.children) c.traverse(f); } add(o) { o.parent = this; this.children.push(o); return this; } removeFromParent() {} }
-class Geometry { constructor() { this.attributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } getAttribute(n) { return this.attributes[n]; } setIndex(i) { this.index = i.array || Uint32Array.from(i); return this; } dispose() {} }
+class Geometry { constructor() { this.attributes = {}; this.morphAttributes = {}; this.index = null; } setAttribute(n, a) { this.attributes[n] = a; return this; } getAttribute(n) { return this.attributes[n]; } setIndex(i) { this.index = i.array || Uint32Array.from(i); return this; } dispose() {} }
 const STAND_IN = {
   Vector2: Vec2, Vector3: Vec, Vector4: class extends Vec { constructor(x = 0, y = 0, z = 0, w = 1) { super(x, y, z, w); } }, Quaternion: Quat, Matrix4: Mat, Group: Node, Bone: Node, BufferGeometry: Geometry,
   BufferAttribute: class { constructor(array, itemSize, normalized) { Object.assign(this, { array, itemSize, normalized, count: array.length / itemSize }); } getX(i) { return this.array[i * this.itemSize]; } },
@@ -29,7 +29,8 @@ export const SHARE = [
   { skin: 330, cloth: 1000, hair: 300 },
 ];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
-export const PROP = [1, 4200, 700, 240];
+export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
+const propRoom = (m, level) => Math.round(PROP[level] * Math.min(3, Math.max(1, m.index.length / 3 / 5000)));
 const SHELL = 'Skirt.';
 
 const c01 = x => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, step = (a, b, x) => { x = c01((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -63,24 +64,28 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
 
   // ---- what people.make() built, merged per kind; every point knows which settings row it uses
-  async function harvest(look) {
+  // pose: the clothes as they were draped on somebody sitting that way ('' while standing and walking).
+  async function harvest(look, pose = '') {
     const p = await people.make(look), kinds = {}, slots = [{}], names = Object.keys(p.bones);
     for (const m of p.group.children) {
       const kind = m.material?.name; if (!kind || kind === 'hair-soft') continue;
       if (!KINDS.includes(kind)) throw new Error(`people parts: no batch for "${kind}"`);
       const u = {}; for (const [k, { value: x }] of Object.entries(m.material.userData.u)) u[k] = x?.name ?? x?.toArray?.() ?? x;
       for (const k of ['map', 'normalMap']) if (m.material[k]) u[k] = m.material[k].name; u.roughness = m.material.roughness; u.kind = kind;
+      if (pose && m.geometry.poses) sitDown(m.geometry, pose);
       (kinds[kind] ||= []).push({ g: m.geometry, slot: slots.length }); slots.push(u);
     }
     const extra = worn(p, look.props, names); if (extra.solid) kinds.prop = [{ g: extra.solid, slot: 0 }];
     if (slots.length + (extra.beard ? 1 : 0) > SLOTS) throw new Error('people parts: too many pieces');
     const f = p.face.uniforms; for (const k of ['uMood', 'uMood2', 'uLife', 'uFit']) slots[0][k] = f[k].value.toArray?.() ?? f[k].value;
     const bones = joints(p, names);
-    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted ? p.slack : -1, kinds: {} };
+    const out = { slots, bones, leg: p.leg, bodyY: p.bodyY, seed: look.seed, age: look.shape?.old || 0, skirt: p.skirted || Object.keys(p.seats).length ? p.slack : -1, seats: p.seats, knees: p.knees, kinds: {} };
     for (const k in kinds) out.kinds[k] = merge(k, kinds[k]); const fine = p.group.children.find(m => m.material?.name === 'hair-soft'); if (fine && kinds.hair?.length === 1) out.kinds.hair.soft = fine.geometry.index.array; // tips and single hairs
     if (extra.beard) out.beard = whiskers(extra.beard, slots, out.kinds.skin);
     return out;
   }
+
+  function sitDown(g, pose) { const i = Math.max(0, g.poses.indexOf(pose)); for (const k of ['position', 'normal']) { const a = g.attributes[k].array, d = g.morphAttributes[k][i].array; for (let j = 0; j < a.length; j++) a[j] += d[j]; } }
 
   function merge(kind, list) {
     let n = 0, t = 0; for (const { g } of list) { n += g.attributes.position.count; t += g.index.length; }
@@ -169,7 +174,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     o.skin = compact(K.skin, skinIndex(K.skin, s.skin, .72, level === 1 ? [.4, 1.2, .35] : [.25, .6, .3]));
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, simplify(K.cloth, K.cloth.index, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
-    if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, PROP[level], level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
+    if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, level), level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
     if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), shell(K.hair, 20, 14, .96, .45, .4));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
     return shave(o, h, level);
@@ -185,7 +190,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   async function far(h, sex) {
     const head = h.bones.find(b => b.name === 'Head').bindP[1]; let rig = 0; rigs.forEach((r, i) => { const d = x => Math.abs(h.leg / head - x.leg / x.head) + (x.sex === sex ? 0 : .02); if (d(r) < d(rigs[rig])) rig = i; }); const ref = rigs[rig], scale = head / ref.head;
     const K = h.beard ? { ...h.kinds, skin: { ...h.kinds.skin, color: h.beard.tone } } : h.kinds, s = SHARE[3], tone = {}, seen = compact(K.cloth, K.cloth.index); tuck(seen, seen, true, 0); for (const k of ['skin', 'cloth']) tone[k] = compact(k === 'skin' ? K.skin : seen, k === 'skin' ? skinIndex(K.skin, s.skin, .6, [.12, .1, .3]) : simplify(seen, seen.index, s[k], [.15, .02, .1, ['Prune']]));
-    if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, PROP[3], [.1, 0, .2, ['Prune']]));
+    if (K.prop) tone.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, 3), [.1, 0, .2, ['Prune']]));
     if (K.hair) tone.hair = shell(K.hair, 16, 10, .97, .5, .22);
     const names = h.bones.map(b => b.name), order = [...bank.bones, ...names.filter(n => n.startsWith(SHELL))], to = new Int8Array(names.length), move = [];
     names.forEach((n, i) => { let b = h.bones[i]; while (b && !order.includes(b.name)) b = h.bones[names.indexOf(b.parent)]; to[i] = b ? order.indexOf(b.name) : 0; });
@@ -262,9 +267,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
   }
 
   let last = null;
-  async function build(look, level) {
-    if (last?.look !== look) last = { look, h: await harvest(look) }; const h = last.h;
-    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt } = h; return { slots, bones, leg, bodyY, seed, age, skirt, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
+  async function build(look, level, pose = '') {
+    if (last?.look !== look || last.pose !== pose) last = { look, pose, h: await harvest(look, pose) }; const h = last.h;
+    if (level === 3) { const { slots, bones, leg, bodyY, seed, age, skirt, seats, knees } = h; return { slots, bones, leg, bodyY, seed, age, skirt, seats, knees, ...await far(h, look.sex === 'm' ? 'm' : 'f') }; }
     const r = reduce(h, level); for (const k in r) r[k] = store(r[k]); return { kinds: r };
   }
   // the bodies whose walks are baked: two adults, and children, whose legs are shorter for their height
