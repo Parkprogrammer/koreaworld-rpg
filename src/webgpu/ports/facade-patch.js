@@ -316,7 +316,7 @@ export function portPatched(node, shader, material, each = false) {
     const reflected = b => scope.set('reflectedLight', { t: 'ReflectedLight', f: Object.fromEntries(Object.entries(b.context.reflectedLight).map(([k, n]) => [k, { t: 'vec3', n }])) });
     // Written between the lights and their use: the reflected sky.
     model.indirect = function (b) {
-      for (const n of ['radiance', 'irradiance']) scope.set(n, { t: 'vec3', n: b.context[n] });
+      for (const n of ['radiance', 'irradiance', 'iblIrradiance']) scope.set(n, { t: 'vec3', n: b.context[n] });
       if (split) {
         reflected(b);
         scope.set('directLight', { t: 'IncidentLight', f: { color: { t: 'vec3', n: sun.color }, direction: { t: 'vec3', n: sun.direction }, visible: { t: 'bool', lit: true } } });

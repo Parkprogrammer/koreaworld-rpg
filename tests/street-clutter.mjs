@@ -3,7 +3,8 @@
 // Run: node tests/street-clutter.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
+import * as THREE from 'three';
+import { clutterParts, clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
 import { cellPlan, CELLS, FACE_L, FACE_H } from '../public/props-ext/cabinet-wear.js';
 
 // board designs follow the shop name first, then the category
@@ -79,4 +80,13 @@ console.log('PASS street-clutter', { food: food.map(v => +v.toFixed(2)), shop: s
   assert.equal(boardsNight, 0, 'no boards or banners out at 03:00');
   for (const it of frontageOf(77, 13)) assert.ok(FRONT_SLOTS.includes(it[1]) && it[7] === 4);
   console.log('PASS frontage', { day: day / 2000, night: night / 2000 });
+}
+{
+  // Each thing draws its own part only: nine geometries, empty only for the motorbikes (a model of their own).
+  const parts = clutterParts(THREE), tris = parts.map(g => g.attributes.position.count / 3);
+  assert.equal(parts.length, 9);
+  assert.ok(tris.every((n, k) => k === PART.moto ? n === 0 : n > 0 && Number.isInteger(n)), 'parts ' + tris);
+  assert.ok(Math.max(...tris) < tris.reduce((a, b) => a + b) * .6, 'one part holds most of the kit ' + tris);
+  for (const g of parts) assert.deepEqual(Object.keys(g.attributes), ['position', 'normal', 'uv', 'color']);
+  console.log('PASS clutter parts', tris.join());
 }
