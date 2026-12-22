@@ -85,31 +85,37 @@ def below(q, y):
     return cut.Piece(lines=[((a, b), np.array([at[a], at[b]]) if p is None else p) for (a, b), p in L])
 
 
-def trousers(home, b, m, at, step=.011, crop=0., rib=0., grip=.62, **options):
+def trousers(home, b, m, at, step=.011, crop=0., rib=0., grip=.62, bib=0., **options):
     """cut.trousers, with a hem `crop` metres above the usual one (shorts) or a ribbed cuff of height `rib` (joggers).
-    grip: how much shorter the rib is than the hem it is sewn to."""
-    import cut
+    grip: how much shorter the rib is than the hem it is sewn to. bib: height of the front of dungarees."""
+    import cut, tops_more
     P, S, X, H = cut.trousers(home, b, m, at, step=step, **options)
     if crop:
         for k in ('FL', 'FR', 'BL', 'BR'): P[k] = below(P[k], P[k].corner('floorOut')[1] + crop)
     if rib:
         for s in 'LR': cut.strip(P, S, X, step, [('F' + s, 'floorIn', 'floorOut'), ('B' + s, 'floorOut', 'floorIn')], 'ankle' + s, rib, grip, False)
+    if bib:
+        y = at['waist']; H = H + [tops_more.on_band(P, S, X, bib, .32, .235, ('band0', 'a'), ('band3', 'b'), 'bib', at['zc'] + .17, y, step), tops_more.on_band(P, S, X, bib * .75, .26, .10, ('band1', 'b'), ('band2', 'a'), 'bibB', at['zc'] - .17, y, step)]
     return P, S, X, H
 
 
 # ---- skirts
-def dress(home, b, m, at, step=.011, length=.62, flare=.10, **options):
-    """A knitted dress: the long body of sven, a little wider from the hips down. length: from the waist to the hem."""
-    import cut
+def dress(home, b, m, at, step=.011, length=.62, flare=.10, sleeves=1., neck=None, **options):
+    """A knitted dress: the long body of sven, a little wider from the hips down. length: from the waist to the hem.
+    sleeves: share of the sleeve that stays, 0 takes it off. neck: options for tops.neckline."""
+    import cut, tops, tops_more
     o = dict(rib=.035, collar=.030, cuff=.050, snug=(.97, .88, 1.05), lengthBonus=0, shoulderEase=.01); o.update(options); draft = cut.draft
     def longer(*a):
         D = draft(*a)
         for k in ('front', 'back'):
             low = max(p[:, 1].max() for _, p in ((n, np.array(p)) for n, p in D[k])); waist = at['hps'][1] - at['waist']; add = waist + length - o['rib'] - low; start = waist + .10; f = lambda p: np.c_[p[:, 0] * (1 + flare * np.clip((p[:, 1] - start) / (low - start), 0, 1)), p[:, 1] + add * np.clip((p[:, 1] - start) / (low - start), 0, 1)]
             D[k] = [(n, f(np.array(p)).tolist()) for n, p in D[k]]
+        if neck: tops.neckline(D, **neck)
+        if not sleeves: tops_more.armholes(D, .026, .012)
+        elif sleeves < 1: tops_more.short_sleeve(D, sleeves)
         return D
     cut.draft = longer
-    try: return cut.sweater(home, b, m, at, step=step, **o)
+    try: r = cut.sweater(home, b, m, at, step=step, **o); return r if sleeves else tops_more.bare(r, step, .010)
     finally: cut.draft = draft
 
 

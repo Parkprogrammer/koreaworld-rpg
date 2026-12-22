@@ -133,21 +133,21 @@ class Library:
         F = self.figure(s); q = fabric.lay_out(q); q['n'] = garment.normals(q['v'], q['t']); tex = f'{self.a.out}/{name}-{s}'
         fx = (shoes_paint.leather if g['paint'] == 'leather' else getattr(fabric, g['paint']))(q, tex, **g.get('look', {}))
         slack = None
-        if g.get('kind') in ('skirt', 'dress'): W, slack = bottoms.hang(q, F)
+        if g.get('kind') in wear.ROUND: W, slack = bottoms.hang(q, F)
         else: W = self.skirt(q, F) if g.get('kind') in wear.SKIRTED else q['W']
         i4, w4 = F.rig.top4(W); ti, tw = tie(q.get('near', q['v']), F.bv); one = dict(v=q['v'], t=[q['t']], W=q['W'])
         sat, seen = {}, {}
         short = bool(next(iter((g.get('sew') or {'': {}}).values()), {}).get('crop')) and g.get('kind') == 'trousers'
-        if short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in ('skirt', 'dress'); sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, .006 if skirt_ or short else .013, None if skirt_ or short else .22)
+        if short or g.get('kind') in wear.SKIRTED: skirt_ = g['kind'] in wear.ROUND; sat, seen = sit.drape(F, q, i4, w4, ['sit', 'crossL'] if skirt_ else list(sit.POSES), g.get('knees', .10) if skirt_ else None, .006 if skirt_ or short else .013, None if skirt_ or short else .22)
         hide, out = garment.covered(F.bv, F.bn, [one], edge=.04); names, P = F.rig.names, F.rig.P
         if q.get('hide') is not None: hide, out = q['hide'].copy(), out & False                               # a shoe knows what is inside it
         else: hide |= garment.dressed(F.bv, F.bw, names, P, [] if trousers else [one], [one] if trousers else [])
         near = np.zeros(len(F.bv), bool); deep = near; shown = near.copy()
         if not trousers and g['paint'] != 'leather':                    # skin near an open edge stays: one can look into a neckline or a cuff
             rim = q['v'][sit.rim(q)]; rim = rim[rim[:, 1] > P['UpperLeg.L'][1] + .08]; d = cKDTree(rim).query(F.bv)[0]; near = d < .05; hide &= ~near; out &= ~near; deep = (d < np.where(garment.along(F.bv, P, F.bw, names) > .5, .010, .022)) | self.opening(F, rim)
-        if g.get('kind') in ('skirt', 'dress'): hide |= (F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5) & (F.bv[:, 1] > np.quantile(q['v'][:, 1], .02) + .008)          # legs never show through a skirt
+        if g.get('kind') in wear.ROUND: hide |= (F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5) & (F.bv[:, 1] > np.quantile(q['v'][:, 1], .02) + .008)          # legs never show through a skirt
         for o in seen.values():                                         # and only what stays covered when the person sits down
-            low = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; k = (F.bw[:, [i for i, n in enumerate(names) if n[:4] in ('Lowe', 'Foot', 'Toe.') and 'Arm' not in n]].sum(1) > .5) | ~garment.covered(o['body'], o['normal'], [dict(v=o['v'], t=[q['t']])], edge=.12 if skirt_ or short else .03)[0] & low; hide &= ~k; shown |= k
+            low = F.bw[:, [i for i, n in enumerate(names) if 'Leg' in n]].sum(1) > .5; shin = (F.bw[:, [i for i, n in enumerate(names) if n[:4] in ('Lowe', 'Foot', 'Toe.') and 'Arm' not in n]].sum(1) > .5) & (np.quantile(q['v'][:, 1], .02) > .16); k = shin | ~garment.covered(o['body'], o['normal'], [dict(v=o['v'], t=[q['t']])], edge=.12 if skirt_ or short else .03)[0] & low; hide &= ~k; shown |= k
         face_ = F.bw[:, names.index('Head')] > .4; hide &= ~face_; out &= ~face_
         d = cKDTree(q['v']).query(F.bv)[0]; k = np.where((d < .10) & ~hide)[0]; shade = np.ones(len(F.bv))
         if len(k): shade[k] = (self.light(F, k, q['v'], q['t'], 1) / np.maximum(self.light(F, k, None, None, 1), .05)).clip(0, 1)
@@ -156,12 +156,14 @@ class Library:
             hem = np.quantile(q['v'][~wear.arms(q), 1], .02) + .012; trunk = garment.along(F.bv, P, F.bw, names) < .02; neck = rim[(abs(rim[:, 0]) < .12) & (rim[:, 1] > P['Abdomen'][1])][:, 1].min(initial=9); under |= trunk & (F.bv[:, 1] > hem) & (F.bv[:, 1] < max(P['Abdomen'][1], neck - .025 if neck < 9 else 0)); under &= ~(trunk & (F.bv[:, 1] <= hem))          # but nothing below the hem
         if g.get('kind') == 'skin': under[:] = False                    # socks and boots go over tights
         under &= ~shown
+        if not trousers and g['paint'] != 'leather' and 'sleeveL' not in q['panels']: k = garment.along(F.bv, P, F.bw, names) >= .02; hide &= ~k; under &= ~k          # arms of a sleeveless piece
+        if g.get('kind') == 'apron': k = (F.bv[:, 2] > P['Chest'][2] - .02) & (F.bn[:, 2] > .1) & ~shown; hide = hide & False; under = garment.covered(F.bv, F.bn, [one], edge=.035)[0] & k          # open behind: only what lies right under it
         lods = [q['t']] + levels(q['v'], q['t'], (.35, .1))
         A = {'position': (q['v'], 'i2', 1e-4), 'joints': i4.astype('u1'), 'weights': w4.astype('u1'), 'tie': ti, 'tieWeight': tw, 'uv': (np.stack([q['uv'][:, 0], q['uv'][:, 1]], 1), 'u2', 1 / 65535), 'weld': q['weld'].astype('u2' if len(q['v']) < 65536 else 'u4'),
              'fold': (q['c'].clip(0, 1.27), 'u1', .005), 'hides': (hide + 2 * out + 4 * under + 8 * near).astype('u1'), 'shade': (shade, 'u1', 1 / 255)}
         A |= {k: (d, 'i2', 5e-4) for k, d in sat.items()}
         A |= {f'lod{i}': t.astype('u2' if len(q['v']) < 65536 else 'u4') for i, t in enumerate(lods)}
-        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in ('skirt', 'dress') else None} if seen else {}), **(extra or {})), A)
+        self.save(f'{name}-{s}', dict(kind='piece', name=name, sex=s, layer=g.get('layer', 0), lods=len(lods), skirt=int(g.get('kind') in wear.SKIRTED), **({} if slack is None else {'slack': round(slack, 3)}), fx=fx | {'tile': tile(q['v'], q['uv'], q['t'], fx['weave'])}, **({'poses': {k: o['at'] for k, o in seen.items()}, 'knees': g.get('knees', .10) if g['kind'] in wear.ROUND else None} if seen else {}), **(extra or {})), A)
         for part in ('c', 'n'):
             im = Image.open(f'{tex}-{part}.png').convert('RGB'); im.resize((1024,) * 2, 3).save(f'{tex}-{part}.webp', quality=88 if part == 'c' else 92, method=4); os.remove(f'{tex}-{part}.png')
 
@@ -184,7 +186,7 @@ class Library:
 
     def clothing(self, s, name):
         if name in cast.SHOES: F = self.figure(s); return self.piece(s, name, cast.SHOES[name], shoes.pair(name, F.bv, F.bt, F.bw, F.rig.names, F.rig.P))
-        g, q = self.worn(s, name); self.piece(s, name, g, dict(q), g['kind'] in ('trousers', 'skin', 'skirt'))
+        g, q = self.worn(s, name); self.piece(s, name, g, dict(q), g['kind'] in ('trousers', 'skin', 'skirt', 'chima'))
 
     # ---- hair
     def hair(self, s, style):
@@ -212,7 +214,7 @@ class Library:
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--makehuman', required=True); p.add_argument('--freesewing', required=True); p.add_argument('--out', required=True); p.add_argument('--store'); p.add_argument('names', nargs='*')
     a = p.parse_args(); L = Library(a)
-    todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE]] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
+    todo = a.names or ['faces', 'shared'] + [f'body-{s}' for s in 'fm'] + [f'{n}-{s}' for s in 'fm' for n in [*cast.SHOES, *cast.WARDROBE] if n[0] != '_'] + [f'hair-{h}' for s in 'fm' for h in cast.HAIR[s]]
     for n in todo:
         if n == 'faces': L.faces()
         elif n == 'shared':
