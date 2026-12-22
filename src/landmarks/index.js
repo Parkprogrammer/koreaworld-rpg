@@ -1661,7 +1661,7 @@ export function createLandmarkManager({
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
-          if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
+          if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats), e.water || MM.joinShadows(e.nearGroup, shadowMap);
           e.glbMats = gMats;
           syncGlb(e);
           // meta fitProps(전주 한옥마을 거리 소품, gpu-a shots-1213-z 1)는 소품마다 앉힘(landmark-ground.js prepareProps)

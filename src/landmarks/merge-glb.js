@@ -106,6 +106,59 @@ function build(parts) {
   return mesh;
 }
 
+// Shadow maps need only positions, so one mesh can cast for every part. Its material is
+// hidden except while the shadow maps are drawn, which keeps it out of the colour pass.
+const casters = new Map(), CAST_MAX = 2e5;
+function hookShadowPass(shadowMap) {
+  if (shadowMap.lmHook) return;
+  const draw = shadowMap.render;
+  shadowMap.lmHook = shadowMap.render = function (...a) {
+    for (const m of casters.values()) m.visible = true;
+    try { return draw.apply(this, a); } finally { for (const m of casters.values()) m.visible = false; }
+  };
+}
+const plainCaster = o => o.isMesh && o.castShadow && o.visible && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh && !o.morphTargetInfluences && !o.children.length &&
+  !o.customDepthMaterial && !Array.isArray(o.material) && o.material.visible && !o.material.alphaTest && !o.material.alphaToCoverage && !o.material.displacementMap && !o.material.wireframe &&
+  o.frustumCulled && !o.geometry.drawRange.start && o.geometry.drawRange.count === Infinity;
+
+// Returns shadow draws saved per shadow map. WebGPU has no render hook here and keeps its parts.
+export function joinShadows(group, shadowMap) {
+  if (typeof shadowMap?.render !== 'function') return 0;
+  const by = new Map();
+  for (const o of group.children) if (plainCaster(o)) {
+    const m = o.material, k = [m.side, m.shadowSide, o.layers.mask].join();
+    by.has(k) ? by.get(k).push(o) : by.set(k, [o]);
+  }
+  let saved = 0;
+  for (const [k, parts] of by) {
+    let nv = 0, ni = 0;
+    for (const { geometry: g } of parts) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    if (parts.length < 2 || nv > CAST_MAX) continue;
+    const P = new Float32Array(nv * 3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v = new THREE.Vector3();
+    let o0 = 0, i0 = 0;
+    for (const o of parts) {
+      const p = o.geometry.attributes.position, ix = o.geometry.index, cnt = ix ? ix.count : p.count;
+      o.updateMatrix();
+      for (let i = 0, j = o0 * 3; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); P[j++] = v.x; P[j++] = v.y; P[j++] = v.z; }
+      const flip = o.matrix.determinant() < 0 ? 1 : 0;
+      for (let i = 0; i < cnt; i++) { const j = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i; I[i0 + i] = o0 + (ix ? ix.getX(j) : j); }
+      o0 += p.count; i0 += cnt;
+    }
+    const g = new THREE.BufferGeometry(), m0 = parts[0].material;
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    if (!casters.has(k)) casters.set(k, new THREE.MeshBasicMaterial({ name: 'lm-caster', side: m0.side, shadowSide: m0.shadowSide, visible: false }));
+    const mesh = new THREE.Mesh(g, casters.get(k));
+    mesh.name = 'lm-caster'; mesh.castShadow = true; mesh.layers.mask = parts[0].layers.mask; mesh.raycast = () => {};
+    for (const o of parts) o.castShadow = false;
+    group.add(mesh);
+    saved += parts.length - 1;
+  }
+  if (saved) hookShadowPass(shadowMap);
+  return saved;
+}
+
 // group: the landmark's near group with the GLB meshes as direct children.
 // mats: the Set of materials the landmark manager drives (night glow, cutaway). Returns draws saved.
 export function mergeLandmarkGlb(group, mats) {
