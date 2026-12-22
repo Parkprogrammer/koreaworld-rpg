@@ -1,6 +1,6 @@
 # 게임 원본과 PC 확장 / Game source and PC layers
 
-[한국어](#한국어) | [English](#english) | [실행 예 / Commands](#commands)
+[한국어](#한국어) | [English](#english) | [실행 예 / Commands](#commands) | [검증 인계 / Verification handoff](PC-HANDOFF.md)
 
 ## 한국어
 
@@ -65,6 +65,14 @@
 
 입구 높이는 `src/landmarks/ground-reference.js`에서 계산한다. 모델 중심에서 세계 좌표 X와 Z로 이동한 지점의 지면을 읽고, 모델 안 입구의 높이를 뺀 다음 원래 높이 보정을 적용한다. 지면이 준비되지 않으면 원본 고도를 유지한다. 경사에 맞춘 성벽과 떠 있는 물체의 기존 규칙도 유지한다. 낮, 노을, 밤에 카메라로 전송된 메시와 발광 강도를 확인한다. 이 검사는 가림, 그림자, 고해상도 교체 모델의 품질이나 언리얼 프레임 시간을 판정하지 않는다.
 
+### 지역 표본을 재사용하는 조건
+
+전국 검사에서 쓰는 17개 카메라는 각 위치의 3×3 지형 타일을 읽는다. `pc:sync`는 전체 장소와 모델을 확인한 뒤, 표본마다 실제로 읽은 파일과 누락된 이웃 파일, 배치와 지형 결과를 대조한다. 모델의 원본과 배치 정보를 갱신해도 멀리 있는 표본을 매번 다시 만들 필요는 없다.
+
+- 지역 건물의 모델 중심과 배치 제외 영역을 따로 확인한다. 두 위치가 주변 한 타일을 더한 범위 밖에 있고 배치 제외 영역이 단순한 원일 때만 먼 장소의 편집을 무시한다. 나무를 비울 원도 반경을 포함해 판정한다. 이동은 이전 위치와 새 위치의 표본 모두에 영향을 줄 수 있다.
+- 서울의 기준점, 다각형 경계와 전역 설정은 모든 표본의 입력이다. 일부 자료만 기록됐거나 좌표 원점이 다르면 파일 전체를 대조한다. 변환기, 게임 로더, 입력 파일의 기록이나 결과가 달라지면 다시 계산한다.
+- 이 범위는 오프라인 검사에만 쓰인다. 실시간 이동과 원본 기하 생성은 전체 자료를 읽는다. 다른 지역을 참조하는 새 계산을 추가하면 `region-reach.mjs`와 `tests/pc-reuse.mjs`도 검토한다. 전체 재계산은 팩을 준비한 뒤 `KOOP_REBUILD=1 node tools/pc/world/visits.mjs`로 실행한다.
+
 ### 소스에서 지역 간 이동 확인
 
 평소의 원본 검사는 짧게 유지한다. 지역, 교통, 시간에 따라 나중에 열리는 장소를 바꾸면 다음 수동 검사도 실행한다.
@@ -91,6 +99,9 @@
 
 - `pc:appearance`는 각 저장 칸에서 현재 조종하는 사람의 얼굴 값만 읽고 쓴다. 인물 교체, 외부 변경, 미래 형식이 감지되면 쓰기 전에 멈춘다. 다른 인물의 값은 유지한다. 설정 파일은 얼굴 값만 담는다. 닉네임, 외형 원본, 게임 저장은 넣지 않는다.
 - `pc:fit`은 같은 원본에서 GLB를 내보낸다. `--look`은 코디 번호다. 웹의 골격과 피부색, 액세서리 정보를 읽고 가까이서 보이는 표면과 모발을 생성한다. 게임 중 `KWO1`은 몸의 자세와 머리 부착물을 나눠 보낸다. 머리 형상을 48회 반복 전송하지 않는다.
+- `full`과 `ultra`에서는 목과 옷이 같은 경계와 뼈 가중치를 공유할 때만 말아 박은 옷깃을 만든다. 서로 다른 라펠과 지퍼는 원래 모양을 유지한다. 긴 머리는 기존 모발 방향과 색으로 안쪽 가닥과 끝을 만든다.
+- 캐주얼 후드의 끈과 고리는 원본 상의 삼각형에 고정한다. 걷거나 뛸 때 가슴 쪽은 옷과 함께 움직이고 끝은 원래 동작의 위상에 맞춰 흔들린다. 다른 옷이거나 고정점을 찾을 수 없으면 장식을 추가하지 않는다. `node tests/pc-tailoring.mjs`로 확인한다.
+- `npm run test:pc-expression`은 미리보기와 게임에서 머리를 돌릴 때 정점과 표면 법선이 일치하는지 확인한다. 옷깃이 자세에 따라 벌어지지 않는지도 검사한다. 게임에서 쓰는 뼈와 자세를 기준으로 검사하며 에디터에서의 조명과 재질은 별도로 확인한다.
 - `pc:fit -- --animate`는 시선, 눈꺼풀, 볼, 입과 눈썹이 움직이는 GLB를 내보낸다. `KWE1`은 같은 변형의 변화량을 추가로 전달한다. 지원하지 않는 얼굴에는 원본 자세를 적용한다. 과거의 얼굴 파일은 명시된 조절값만 읽고 새 조절값은 중립을 유지한다.
 - `mini`부터 지원하는 얼굴에는 선택 파일 `Palette.kwp`가 있다. `KWP1`은 같은 옷의 정점 순서대로 sRGB 세 채널과 재질 번호를 한 번 보낸다. 피부, 입술, 눈, 물기, 머리카락, 눈썹, 금속과 옷감을 구분한다. 기본 자세에 고정한 미세 무늬는 멀어지면 사라진다. 저장 파일과 프레임마다 보내는 항목은 늘지 않는다.
 - 파일 누락, 세션 또는 코디 세대 불일치, 한 삼각형에 섞인 재질 번호, 구형 재질이면 원래 `KWO1` 색을 사용한다. `npm run test:pc-outfit -- --all --sanitize`로 옷장과 잘못된 파일을 검사한다. 실제 기기에서는 편집기 재빌드와 베이크 후 표정, 옷의 움직임, 먼 거리에서의 깜박임을 확인한다.
@@ -109,7 +120,7 @@
    - `NAR1`은 `GAI1`과 `FAC1`을 수신할 수 있는 클라이언트가 추가로 요청할 때만 보낸다. 시민 이름과 계정은 전송하지 않는다. 임시 인물 번호와 배열 위치, 슬롯, 옷 세대를 모두 점검하고 읽기가 끝날 때까지 기존 보행자를 표시한다. 앉기와 손에 든 소품 등 지원하지 않는 조합은 기존 모델로 남겨 둔다. 이동, 옷 변경, 준비 중 지역 전환은 `npm run test:pc-nearby -- --game --sanitize`로 검사한다.
 4. 창 위치는 원래 청크의 가로 칸과 층을 보존한다. `WIN1`은 게임이 창 재질에 보낸 네 값(주거 기본값과 편차, 업무 및 상업 점등률)을 그대로 읽는다. 렌더러 없이 재생할 때는 원래 지역 판정과 시도별 공실률, 공휴일과 현지 일출, 일몰을 점등 함수에 넣는다. 추정치이며 실제 점유 기록은 없다. 새로 변환한 창 재질이 없으면 기존 재질로 돌아간다.
 5. `ATM1`은 원본 날씨의 강수 밀도와 밝기, 바람, 남은 물기, 내리는 눈과 서리, 번개, 먼지와 황사 여부만 보낸다. 비와 눈의 위치는 GPU에서 계산한다. 카메라가 이동해도 가까운 입자와 먼 입자는 전국 좌표에 남는다. 실제 기상 관측이나 물리 계산을 추가하지 않는다. `r.KOOP.Precipitation`은 0으로 끌 수 있다. mini 6,144개, full 16,384개, ultra 49,152개가 입자 후보이며 실제 양은 원본이 정한다. 날씨만으로는 비가 오는 실외와 지붕 아래를 구별할 수 없다. 실내 전환이 없는 처마와 터널은 별도 가림 검사가 필요하다.
-6. 중거리 숲은 원본 청크에 남은 나무만 사용한다. 밤섬의 낮은 둔치와 북부 도로 보정은 거리별로 같은 규칙을 적용한다. 지형을 단순화하면 뿌리가 뜰 수 있어, 수평 위치와 회전, 크기를 유지하고 실제 표시할 삼각형에서 높이를 다시 구한다. 물에 잠긴 뿌리는 제외한다. `KTF1`은 타일 안에서 이 배치만 전달한다. `models/tree-pine` 교체 모델도 같은 위치를 쓴다. 나무 파일이 없거나 잘못되어도 지형과 건물은 계속 보인다. 중거리 수종은 원본 표현을 따르며 실제 수목 조사는 아니다.
+6. 중거리 숲은 원본 청크에 남은 나무만 사용한다. 밤섬의 낮은 둔치와 북부 도로 보정은 거리별로 같은 규칙을 적용한다. 지형을 단순화하면 뿌리가 뜰 수 있어, 수평 위치와 회전, 크기를 유지하고 실제 표시할 삼각형에서 높이를 다시 구한다. 물에 잠긴 뿌리는 제외한다. `KTF1`은 나무 한 그루당 기존 20바이트로 배치를 전달한다. 지구 타일의 `layout.treeCounts`는 물에 잠긴 나무를 뺀 뒤 소나무, 느티나무, 은행나무 순서로 개수를 기록한다. 가까이에서 보던 수종별 교체 모델을 그대로 쓴다. 개수 정보가 없거나 잘못된 예전 타일은 모두 소나무로 표시한다. 나무 파일이 없거나 잘못되어도 지형과 건물은 계속 보인다. 중거리 수종은 원본 표현을 따르며 실제 수목 조사는 아니다.
 7. 개발 연결이 `MOV1`을 요청하면 노선, 운행 시각과 정차는 계속 원본이 정한다. 전차, 무궤도전차, 열차, 자전거, 건널목과 정류장의 허용된 모델에서만 현재 차량과 부품 위치를 읽는다. 웹의 통합 열차 모델에서는 `aPart`와 `iKind`로 실제 보이는 객차를 고른다. 정적인 가선은 지지대와 함께 200 m 단위로 묶고 문, 타이어와 집전기는 따로 움직인다.
    - 기본 모델에는 차량과 부품의 위치, 크기, 색, 법선과 UV가 있다. `MPT1`으로 부품별 도색 ID와 원본이 계산한 실내 조명의 선형 RGB 값을 보낸다. 차량이 바뀌면 이전 요청을 버리고 같은 부품의 새 형상이 준비되는 동안 직전 형상을 같은 자세로 옮긴다. 차량 모양이 바뀔 때만 세션 전용 모델을 다시 쓴다. 실내에 들어가거나 연결이 끝나면 장면에서 제거한다.
    - `pc:atlas`는 격리된 Chromium에서 원본 제작 함수로 노선판과 실내 조명을 그린다. 빌드 때만 캔버스의 세로축을 뒤집어 메시의 UV와 맞춘다. 원본과 동일한 색이 필요하면 Chromium을 설치하거나 `CHROME_PATH`를 설정한 뒤 다시 빌드한다. 도색 파일이나 해당 기능이 없는 경우에는 정점 색으로 표시한다. `npm run test:pc-transport -- --paint --sanitize`로 원본 화소, 비상 동작, 움직임과 전송을 확인한다.
@@ -187,6 +198,14 @@ Use the list in `pc:impact` when changing a model, position, ground reference, d
 
 The shared function in `src/landmarks/ground-reference.js` samples the entrance at its world X and Z offset and subtracts its height in the model before applying the site's vertical adjustment. Unavailable ground retains the source datum. Keep existing rules for slope-fitted walls and floating objects. Visits check camera submissions and emission at noon, sunset and night. Review occlusion, shadows, higher art tiers and Unreal frame time separately.
 
+### Reusing inspection scenes
+
+Each of the 17 inspection cameras reads a 3×3 tile area. After indexing all models and placements, `pc:sync` checks the files actually read by each sample, absent neighbours and both the geometry and layout outputs. A new model or placement can update the atlas without rebuilding distant inspection scenes.
+
+- Check the model centre and the placement exclusion separately. Ignore changes to a regional landmark only when both are outside an additional tile of margin and its exclusion is a simple circle. Include the radius of each tree clearing. A move can affect samples near both the old and new locations.
+- Seoul reference locations, polygon boundaries and global settings remain dependencies of all samples. Use whole files for partial records or different origins. Changes to the converter, game loader, dependency records or output invalidate reuse.
+- Scope only the offline check. Live travel and geometry generation still use the complete source. Review `region-reach.mjs` and `tests/pc-reuse.mjs` when a calculation starts reading across regions. After staging the pack, force all samples with `KOOP_REBUILD=1 node tools/pc/world/visits.mjs`.
+
 ### Cross-region replay
 
 Keep ordinary source checks short. Run the following manually for delayed locations, transport or scheduled activities.
@@ -202,6 +221,9 @@ Keep ordinary source checks short. Run the following manually for delayed locati
 - A local observer reads `planAt`, `storyRole`, `sleepPeriod` and `dailyNeeds` from the original game. Skip people asleep at home. Look ahead 15 minutes within the same day. When the activity stays the same consider only the lowest need below 0.32. Waiting and recent meetings take priority. Only a cue crosses to the worker. Keep the plan and biography in the game. Supported faces can react for up to 3.6 seconds without changing a greeting, conversation, strong expression, simulation or save.
 - No model is required. Only use `--model MODEL_NAME` with a local OpenAI-compatible server you started at `http://127.0.0.1:8000/v1/chat/completions`. Model input excludes names, IDs, coordinates, wallet and conversations. Redirects are disabled. Invalid or missing responses fall back to rules. The model never writes a transaction, relationship or save.
 - `public/avatar` owns the base wardrobe, its skeleton and appearance fields. The PC portrait layer fits 32 more controls to the eye line and head bone of `m-suit-head` and `f-suit-head`. Other heads keep the original appearance. `pc:appearance` changes only the active body's PC face. Foreign revisions and unsupported files stop the write. Portable presets contain only sculpt values. `pc:fit` produces a GLB for inspection from a numbered outfit.
+- In `full` and `ultra`, add a rolled collar only for a closed seam with the same boundary and skin weights on the neck and shirt. Keep open lapels and zippers intact. Fit the undersides and tips of longer hair to the original guide shape and dye.
+- Bind the casual hoodie's eyelets to the original shirt triangles. The cords follow the chest and their free ends lag behind the walk and run cycles. Keep other tops and any garment without a complete set of anchors unchanged. Check with `node tests/pc-tailoring.mjs`.
+- `npm run test:pc-expression` checks the position and normal of the rotating head in the preview and game meshes. It checks that the collar stays closed through the source poses. Test materials and lighting separately in the engine.
 - `pc:fit -- --animate` exports a GLB with eye movement, blinks, cheeks, lips and brow motion. `KWE1` transmits the sparse changes for that same rig. Unsupported heads retain their original pose. Old presets leave new controls neutral.
 - Supported heads from `mini` upwards can supply `Palette.kwp`. The optional `KWP1` file carries three sRGB channels and a surface ID per vertex in outfit order. Skin, lips, eyes, wet margins, hair, brows, metal and fabric have distinct responses. Fine patterns follow the rest pose and fade with distance. There is no extra save or per-frame payload.
 - Fall back to the original `KWO1` colour for absent data, mismatched sessions or outfit revisions, mixed surface IDs on a triangle or older materials. Run `npm run test:pc-outfit -- --all --sanitize` for wardrobe and corrupt file tests. Rebuild and bake in the editor before inspecting facial motion, moving garments and distant shimmer on the device.
@@ -220,7 +242,7 @@ Fit the hairline to the original fringe depth after changing hair. `test:pc-clos
    - `NAR1` requires explicit support as well as `GAI1` and `FAC1`. Validate the session-local actor number, index, slot and outfit revision. Keep the regular walker visible while loading. Seated poses and hand props stay on the existing path. Run `npm run test:pc-nearby -- --game --sanitize` for wardrobe changes, crossed paths and travel during a fit.
 4. Preserve the original chunk's bay and floor. `WIN1` reads the four values sent to the live facade material, covering residential base and variation, office and retail lighting. A replay without a renderer uses the original region lookup and lighting function with regional vacancies, holidays, sunrise and sunset. These are estimates. No individual occupancy data is recorded. An older bake keeps its existing materials.
 5. `ATM1` carries source precipitation density and opacity, wind, wet film, falling snow, frost, flash, dust and yellow dust. The GPU moves two particle volumes in national coordinates. These are presentation samples. The game owns the forecast, ground conditions and physics. `r.KOOP.Precipitation` controls the number of candidates (mini 6,144, full 16,384, ultra 49,152, zero disables particles). The original emitter sets the active density. Indoor scenes disable particles. Outdoor overhangs and tunnels without an interior transition still need shelter occlusion.
-6. District trees come from the same chunk worker. Both street and district views apply the original northern clearance and Bamseom bank corrections. Preserve position in plan, yaw and scale, then seat each root on the triangle used for display and omit submerged roots. The optional `KTF1` tile contains only these transforms. A replacement for `models/tree-pine` inherits them. Missing or corrupt forest data leaves terrain and buildings visible. The district species represent the game’s estimate.
+6. District trees come from the same chunk worker. Both street and district views apply the original northern clearance and Bamseom bank corrections. Preserve position in plan, yaw and scale, then seat each root on the triangle used for display and omit submerged roots. The optional `KTF1` tile still uses 20 bytes per tree. The district layout records the surviving counts in `layout.treeCounts`, in pine, zelkova and ginkgo order. Each group shares its street model and any replacement. Missing or invalid counts preserve the all-pine appearance of older tiles. Missing or corrupt forest data leaves terrain and buildings visible. The district species represent the game’s estimate.
 7. In Development, readers opting into `MOV1` can display original service meshes. Read transforms only from known trolleybus, tram, train, cycle, level crossing and shelter roots. Select the rendered railcar via `aPart` and `iKind`. Batch the static contact wires in 200 m cells. Keep collectors, doors and wheels independent.
    - Session-local meshes carry position, scale, vertex tint, normals and UVs. `MPT1` pairs each slot with a paint ID and linear emission from the current service. A pending panel can follow its current pose with the last available shape until the new one loads. Retire it on slot removal, rejected geometry or a service change. Publish immutable geometry only on changes. Remove it on entering a room or leaving the session.
    - `pc:atlas` calls the original painters in an isolated Chromium context, flips the canvas Y axis once and cooks the route and night maps with the mesh UVs. Install Chromium or set `CHROME_PATH` and rebuild for painted service maps. Unpainted or unsupported services keep vertex colour. `npm run test:pc-transport -- --paint --sanitize` checks every source pixel, moving parts, fallback and malformed frames.

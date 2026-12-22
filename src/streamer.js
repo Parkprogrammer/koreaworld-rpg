@@ -30,7 +30,7 @@ import {
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D, dropCpu } from './zero-hitch.js';
-import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls } from './han-geo.js';
+import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
 import { HAN_RIVER_SPINE, HAN_PAL, tSeoulNight } from './hanriver.js';
 import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
 import { loadGlbGeometries } from './glb-lite.js';
@@ -40,6 +40,8 @@ import { skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
+import { broadleafSpecies } from './tree-species.js';
+import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
@@ -1271,8 +1273,8 @@ export class ChunkCollider {
     if (gone.has(this.lastRoof)) this.lastRoof = null;
   }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
-  _bc(list, p, r) {
-    if (list.length < 48 || r > 3) return list;
+  _bc(list, p, r, margin = 3) {
+    if (list.length < 48 || r > margin) return list;
     let G = this._bg.get(list);
     if (!G || G.f !== list[0] || G.v !== list._v || list.length < G.n || G.l !== list[G.n - 1]) {
       G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
@@ -1305,7 +1307,58 @@ export class ChunkCollider {
     if (props && i === 1) return props;
     return buildings[i - (props ? 2 : 1)];
   }
-  push(p, r, y = -Infinity) {
+  // A single 32 m bucket can cover the entire approach. Its outlines
+  // already have eight metres of padding. Long moves and tile changes
+  // take the full path so adjoining buildings are never skipped.
+  _flightWalls(a, b) {
+    const r = .6 + .5 * Mx(Ma(b.x - a.x), Ma(b.z - a.z));
+    const tx = Mf(a.x / CHUNK_SIZE), tz = Mf(a.z / CHUNK_SIZE);
+    if (r > 8 || Mf(b.x / CHUNK_SIZE) !== tx || Mf(b.z / CHUNK_SIZE) !== tz) return true;
+    const p = this._mid ||= {};
+    p.x = (a.x + b.x) * .5;
+    p.z = (a.z + b.z) * .5;
+    if (nearDeckWalls(p.x, p.z, r)) return true;
+    const lists = this._buildingLists(tx, tz), props = this.propObstacles;
+    for (let i = 0; i < lists.length + (props ? 2 : 1); i++) {
+      for (const w of this._bc(this._contactList(i, props, lists), p, r, 8))
+        if (!(w.top < Mn(a.y, b.y)) && !w.ledge && w.x0 <= p.x + r && w.x1 >= p.x - r &&
+            w.z0 <= p.z + r && w.z1 >= p.z - r) return true;
+    }
+    return false;
+  }
+  // The suit travels up to 14 m at 20 Hz near the ground.
+  // Check the intervening wall contacts at less than a body radius.
+  // Leave integration untouched in open space. A wall removes only
+  // velocity into its face, so the pilot can slide along the facade.
+  slideFlight(q, target, v, dt) {
+    // Cover even a 100 ms tick at FLY_TOP after a dive.
+    const n = Mn(192, Math.ceil(Mh(v.x, v.z) * dt / .55));
+    if (!n) return false;
+    const step = dt / n, low = Mn(q.y, target.y);
+    let walls = this._flightWalls(q, target), clipped = false;
+    for (let i = 1; i <= n; i++) {
+      q.x += v.x * step;
+      q.z += v.z * step;
+      if (!walls) {
+        road: for (const { w } of this._rc(q.x, q.z)) {
+          for (let k = 5; k < w.length; k += 8) if (low <= w[k] + .25) { walls = true; break road; }
+        }
+        if (!walls) continue;
+      }
+      const hit = this.push(q, .6, q.y + v.y * step * i, q.y);
+      if (!hit) continue;
+      clipped = true;
+      // Packed bridge axes are rounded. Project with their actual length.
+      const { nx, nz } = hit;
+      const into = Mn(0, v.x * nx + v.z * nz) / (nx * nx + nz * nz || 1);
+      v.x -= into * nx;
+      v.z -= into * nz;
+      if (v.x * v.x + v.z * v.z < 1e-10) break;
+    }
+    if (clipped) { target.x = q.x; target.z = q.z; }
+    return clipped;
+  }
+  push(p, r, y = -Infinity, fromY = y) {
     let hit = null; const tx = Mf(p.x / CHUNK_SIZE), tz = Mf(p.z / CHUNK_SIZE), gOnly = y === -Infinity;
     // 지하의 차체를 지상 건물 평면으로 밀지 않는다. 실제 노면의 벽과 높이가 지정된 구조물은 계속 검사한다.
     const underground = !gOnly && this.onTunnelFloor?.(p.x, p.z, y);
@@ -1319,6 +1372,9 @@ export class ChunkCollider {
         if (underground && b0.bx == null && b0.rt == null) continue;
         // Only the first list (extra) uses low for raised landmark details.
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
+        // A descending pilot can land on a roof from above. Raised signs,
+        // bridge rails and walls without a roof still use the height at contact.
+        if (fromY > y && (li >= k0 && !b0.in || b0.walkableRoof) && fromY >= slopeTop(b0, p.x, p.z)) continue;
         for (const b of quadsOf(b0)) {
           const P = b.pts, n = P.length / 2; let inside = pointInPoly(p.x, p.z, P), best = Infinity, qx = 0, qz = 0;
           for (let i = 0, j = n - 1; i < n; j = i++) { segProj(p.x, p.z, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1]); if (_sp[3] < best) { best = _sp[3]; qx = _sp[1]; qz = _sp[2]; } }
@@ -1378,11 +1434,13 @@ export class ChunkCollider {
         for (const q of quadsOf(b)) if (pointInPoly(x, z, q.pts)) { best = top; this.lastRoof = q; break; }
       }
     }
-    // Only authored flat tiers are landable. Decorative landmark hitboxes
-    // can enclose spires, open courtyards or sloping roofs.
+    // Only authored roof surfaces are landable. Decorative landmark
+    // hitboxes can enclose spires or open courtyards.
     for (const b of this._bc(this.extra, q0, 0)) {
-      if (b.walkableRoof && b.top > best && b.top <= y + step && pointInPoly(x, z, b.pts)) {
-        best = b.top; this.lastRoof = b;
+      if (!b.walkableRoof || b.top <= best) continue;
+      const top = slopeTop(b, x, z);
+      if (top > best && top <= y + step && pointInPoly(x, z, b.pts)) {
+        best = top; this.lastRoof = b;
       }
     }
     return best;
@@ -1560,6 +1618,25 @@ export function createRoadQueries(loaded) {
   return { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround };
 }
 
+// Where each chunk and DEM job waits, for a test that finds one still in
+// flight. Chunk stages live on the job's own in-flight entry. DEM entries
+// are bare tokens, so their stages sit beside them and only for the live
+// token: drop() whenever the entry goes.
+export function jobStages(inFl, tInFl, now = () => performance.now()) {
+  const dems = new Map();
+  return {
+    chunk(k, tok, s) { const f = inFl.get(k); if (f?.tok === tok) { f.s = s; f.at = now(); } },
+    dem(k, tok, s) { if (tInFl.get(k) === tok) dems.set(k, [s, tok, now()]); },
+    drop: k => dems.delete(k),
+    get size() { return dems.size; },
+    list() {
+      const t = now(), sec = a => a == null ? null : +((t - a) / 1e3).toFixed(1);
+      return [...[...inFl].map(([k, f]) => ({ k, lod: f.lod, imm: !!f.imm, stage: f.s || 'queued', sec: sec(f.at) })),
+        ...[...tInFl].map(([k, tok]) => { const d = dems.get(k), live = d?.[1] === tok; return { k, dem: 1, stage: live ? d[0] : 'queued', sec: live ? sec(d[2]) : null }; })];
+    },
+  };
+}
+
 export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
@@ -1610,7 +1687,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     streetLight(s);
   });
   // 잎 덩어리는 바람에 휘고 흔들린다 (tree-wind.js, uWind는 2초마다 실황 바람에서)
-  const swayV = (s, bl) => { Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow }); s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]); s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]); s.uniforms.uSnowL = SG_U.uSnowL; snowLineTrees(s); }; // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
+  // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
+  // Three passes the renderer as the second argument to a direct material hook.
+  const swayV = (s, broadleaf) => {
+    const bl = broadleaf === true;
+    Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow });
+    s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]);
+    s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]);
+    s.uniforms.uSnowL = SG_U.uSnowL;
+    snowLineTrees(s);
+  };
   SWAY_U.uChShare.value = CHERRY_SHARE;
   const lampV = s => { s.uniforms.uLamp = treeLamps; s.vertexShader = pFrag(s.vertexShader, SH?.misc?.lamp?.[0]); s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.lamp?.[1]); };
   // Walkers and vehicles take the same lamps, weighed by the surface normal.
@@ -1634,10 +1720,22 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const tGeos = Object.fromEntries(UI.tGeo.map(([k, sp, a, b, c, d, e, ty, r, gv, bv]) => [k, colGeo((sp ? new THREE.SphereGeometry(a, b, c) : new THREE.CylinderGeometry(a, b, c, d, e)).translate(0, ty, 0), r, gv, bv, 0, 1)]));
   tGeos.ginkC = tGeos.zelkC; tGeos.ginkT = tGeos.zelkT;
-  // Mid 청크 숲용 가벼운 원뿔 나무(삼각형 10개, 줄기 없음)
-  { const cn = (r, h, y) => new THREE.CylinderGeometry(0, r, h, 5, 1, true).translate(0, y, 0).toNonIndexed(), A = cn(.27, .55, .45), B = cn(.19, .45, .74).rotateY(.63), G = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal']) G.setAttribute(k, new THREE.BufferAttribute(Float32Array.from([...A.attributes[k].array, ...B.attributes[k].array]), 3));
-    tGeos.farC = colGeo(G, .03, .062, .026, 1, 1); A.dispose(); B.dispose(); } mats.far = hookM(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .25, flatShading: true }), 'far-tree-sway', swayV);
+  tGeos.farC = midTreeGeometry();
+  mats.far = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: pTex, alphaTest: .17 }), 'far-tree-sway', swayV);
+  tGeos.farZ = midTreeGeometry('zelkova');
+  tGeos.farG = midTreeGeometry('ginkgo');
+  mats.farLeaf = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: lTex, alphaTest: .12, side: THREE.DoubleSide }), 'far-tree-leaf', s => {
+    swayV(s, true);
+    // Retain variation across petals instead of painting a solid fan.
+    s.fragmentShader = s.fragmentShader.replace(BLOOM_F,
+      'vec3 leaves=diffuseColor.rgb;' + BLOOM_F +
+      'diffuseColor.rgb=mix(leaves,diffuseColor.rgb,clamp(.12+leaves.g*4.,0.,1.));');
+    // UV zero marks the trunk. Keep it opaque and independent of
+    // the leaf atlas, season tint, blossom and autumn colour.
+    s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
+      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n#include <alphatest_fragment>');
+  });
+  mats.farLeaf.color = mats.tree1.color;
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb?v=2`)).catch(() => null))).then(glbs => {
     // Taper, fluted roots and species-specific UVs are baked together.
@@ -1766,11 +1864,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const getTPool = (sl, m) => {
     let p = tPools.get(sl);
     if (!p) {
-      const im = treeInstances(tGeos[sl], m, sl === 'farC' ? 24576 : 8192);
+      const im = treeInstances(tGeos[sl], m, 8192);
       im.treeSlot = sl; im.userData.sharedGeo = true;
       if (!tGlbDone) tSwap.push({ im, sl });
       root.add(im); tPools.set(sl, p = { im, hs: new Set() });
-      if (sl !== 'farC') {
+      if (!sl.startsWith('far')) {
         im.onBeforeShadow = () => { p.full = im.count; im.count = p.near; };
         im.onAfterShadow = () => { im.count = p.full; };
       }
@@ -1899,9 +1997,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         krMod?.north?.clearTrees?.(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
-        const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
+        const tk = broadleafSpecies(built.tx, built.tz).slice(0, 4);
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
-          if (!near && sl[0] == 'p') { if (sl == 'pineC') sl = 'farC', m = mats.far; else continue; } // Mid 청크 나무는 원뿔 하나
+          if (!near) {
+            if (sl.endsWith('T')) continue;
+            if (sl === 'pineC') { sl = 'farC'; m = mats.far; }
+            else { sl = tk === 'gink' ? 'farG' : 'farZ'; m = mats.farLeaf; }
+          }
           if (!arr?.length) continue;
           if (shell) {
             const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false };
@@ -2081,7 +2183,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const cCur = (k, lod, tok) => { const f = inFl.get(k); return !!f && f.lod === lod && f.tok === tok; };
   const cClr = (k, tok) => { if (inFl.get(k)?.tok === tok) inFl.delete(k); };
-  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) tInFl.delete(k); };
+  const stages = jobStages(inFl, tInFl), stage = stages.chunk;
+  const tCur = (k, tok) => tInFl.get(k) === tok, tClr = (k, tok) => { if (tInFl.get(k) === tok) { tInFl.delete(k); stages.drop(k); } };
   const skipC = (cur, inf, lod, cx, cz) => (cur && !staleChunk(cur) && (cur.lod === lod || (cur.lod === 'near' && lod === 'mid' && isPin(cx, cz, lodCfg.evictR)))) || (inf && (inf.lod === lod || inf.imm || (inf.lod === 'near' && lod === 'mid')));
   const disp1 = d => { d.isObject3D && !d.isInstancedMesh ? disposeObject3D(d) : d.dispose(); P[7]++; };
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
@@ -2300,15 +2403,18 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     finally { if (!i) { actJ = Mx(0, actJ - 1); pumpQ(); } }
   };
   const runTJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, tClr, async () => {
-    const { k, tx, tz } = it, dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
+    const { k, tx, tz } = it; stages.dem(k, tk, 'dem');
+    const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
+    stages.dem(k, tk, 'mesh');
     const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    stages.dem(k, tk, 'commit');
     i ? cmtTerr(p) : cmtQ.push(p);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
-    const { k, m, lod } = it; await workersReady;
+    const { k, m, lod } = it, at = s => stage(k, tk, s); at('workers'); await workersReady;
     // Regional bridge ends must agree at both LODs. Reuse the same packed
     // distances without requesting any survey geometry in the mid distance.
     // Keep recovery callbacks on the main thread. They can arrive while
@@ -2327,12 +2433,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return g ? fetchRaw(g[0], g[1], !i).catch(() => null) : null;
     }))) : null;
     const dem=([a,b])=>fetchTRaw(ttx+a,ttz+b,!i);
+    at('fetch');
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
       fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
       lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
+    at('arch');
     const am = ARCH_ON && await archP.then(x => x?.prep(m, raw)).catch(() => null);
     if (!i && !cCur(k, lod, tk)) return;
     const tiles=[dX,dZ,dXZ];
@@ -2340,10 +2448,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const extra=chunkTerrainOffsets(m.tx,m.tz,m.reach).slice(4);
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
+    at('patch');
     const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
+    at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];
     const nb = neighbours.map(x => x.slice(0));
+    at('crossings');
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
     if (!xa) (readers ||= []).push(seoulAt);
@@ -2367,9 +2478,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
+    at('hd');
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
     const waitSources = readers && { readers, next: performance.now() + 3000 };
+    at('worker');
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
@@ -2379,6 +2492,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // replacement once here. Further changes go through the normal queue.
     if (retry && ground?.some(expired) && cCur(k, lod, tk)) return build(false);
     const p = { t: 0, k, m, lod, b, sg, i, tk, waitSources, ground, s: it.s ?? it.d ?? 0, y: upBytes(b) };
+    at('commit');
     i ? cmtChunk(p) : cmtQ.push(p);
   });
 
@@ -2489,7 +2603,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
-      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key);
+      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key); stages.drop(e.key);
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
@@ -2591,6 +2705,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     prime: shell?.prime,
     advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },
+    // Chunk and DEM jobs still in flight: key, stage and seconds waited there.
+    inFlight: () => [...stages.list(), { workerJobs: pendingJobs.size, busy: workers.map(w => w.busy) }],
     hasTerrainAt: (x, z) => !!getCachedT(x, z),
     isFastFlight: isFast, get committedCount() { return totCmt; }, get terrainLoaded() { return tLoaded.size; }, get signRev() { return sgRev; }, get korea() { return krMod === krPubOf ? krPub : (krPubOf = krMod, krPub = krMod?.krPublic ? krMod.krPublic(krMod) : krMod); }, enableKorea,
     getCommunity: () => communityData,

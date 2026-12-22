@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { buildRegion } from './region.mjs';
 import { checkSejong,checkSejongEast } from '../../../tests/helpers/sejong.mjs';
 import { checkGangnam } from '../../../tests/helpers/gangnam.mjs';
+import { checkTeheran } from '../../../tests/helpers/teheran.mjs';
 import { BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3 } from 'three';
 import { checkSamgakji,checkStationEdges,checkStationCrossings } from '../../../tests/helpers/samgakji.mjs';
 
@@ -148,7 +149,10 @@ async function checkJunction(bytes,x,z) {
     }
     if(z===-1 && x===0)checkSejongEast(layers);
     else if(z===-1)checkSejong(layers);
-    else if(z===7)checkGangnam(layers);
+    else if(z===7) {
+      checkGangnam(layers);
+      checkTeheran(layers);
+    }
     else {
       checkSamgakji(layers);
       // Identify the eastern approach at the exposed outer kerb as well as

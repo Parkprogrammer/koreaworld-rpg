@@ -72,6 +72,33 @@ export function serviceMenu(c, J, buy, atm) {
   return { menu, rows };
 }
 
+// An entrance canopy and a main roof can belong to the same office.
+// Resolve the authored stop through the live collider, including DEM shifts.
+export function roofStop(coll, x, z, gy) {
+  let top = coll.roofAt(x, z, Infinity);
+  let lift = coll.lastRoof?.roofLift;
+  if (lift === false) {
+    // An overhanging roof can hide a lower entrance in the same column.
+    // Only an explicit lift within the street zone can serve that door.
+    // Never infer a ride from the height of the overhead structure.
+    const low = coll.lastRoof.low;
+    if (!(low > gy)) return;
+    top = coll.roofAt(x, z, Math.min(gy + 15, low), 0);
+    lift = coll.lastRoof?.roofLift;
+    if (!lift) return;
+  }
+  if (lift) {
+    const { x, z, floors } = lift;
+    const rise = coll.lastRoof.liftRise;
+    const at = rise == null ? undefined : top + rise;
+    const roof = coll.roofAt(x, z, at ?? Infinity);
+    if (at != null && Math.abs(roof - at) > .05) return;
+    if (coll.lastRoof?.roofLift !== lift || !(roof > gy + 15 && roof < gy + 400)) return;
+    return { x, z, top: roof, n: floors };
+  }
+  if (top > gy + 15 && top < gy + 400) return { top, n: Math.round((top - gy) / 3) };
+}
+
 // E 키 도시 상호작용 (편의점,카페,식당,ATM,약국, 벤치,공중전화,음수대,운동기구,한강 라면, 지하철 개찰구, 버스 대기 승차, 따릉이, 택시, 보행자 버튼)
 // Vite 번들 밖 모듈: 처음 걸을 때 한 번 받습니다. three.js를 쓰지 않고 장면의 기존 메시(InstancedMesh 행렬, 간판 signInfo)와 교통 데이터만 읽습니다.
 // 표,문구,가격은 data/city-interact.json (가격은 대표 예시값, 실제 가게 가격 아님). 다른 모듈은 register({ near(x, z) }) 로 후보를 더할 수 있습니다.
@@ -145,6 +172,9 @@ export async function createCityInteract(g) {
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   function metroQuote(station) {
+    // One game fare covers the whole paid rail area. No K-Pass credit
+    // or urban transfer discount on an intercity ticket.
+    if (station.intercity) return {s:station.name,sf:2600};
     const s = station.labelName ?? station.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
     // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
     if (h >= h1 - 24 && h < h0) return { closed: fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }) };
@@ -158,7 +188,11 @@ export async function createCityInteract(g) {
   async function metroEnter(station, active) {
     const { closed, s, sf, xs, D, add } = metroQuote(station);
     if (closed) { g.toast(closed); return null; }
-    if (!await pay(sf, fmt(T.gate, { n:sf.toLocaleString(), s }), active)) return null;
+    const receipt = fmt(T.gate, { n:sf.toLocaleString(), s });
+    if (station.intercity) {
+      return await pay(sf, receipt, active) ? { origin:station, paidExtra:0 } : null;
+    }
+    if (!await pay(sf, receipt, active)) return null;
     kpRide(sf);
     xfer = { t:Date.now(), paid:xs.base, k:xs.k, metro:true };
     return { origin:station, D, add, paidExtra:0 };
@@ -281,7 +315,7 @@ export async function createCityInteract(g) {
       const kq = Math.min(kW, c.maxKW || kW); /* 차가 받는 최대 출력(app-ext/fleet.js BATT_BY)이 충전기보다 낮으면 그만큼 느림 */ g.toast(fmt(T.evDone, { k: need.toFixed(1), m: Math.max(1, Math.round(need / kq * 60)), kw: kq, p: p.toLocaleString(), b: B })); pop('🔌'); return true;
     });
   };
-  // 높은 건물 벽 옆: 엘리베이터로 옥상 (5층 이상, 층고 3m로 셈)
+  // 옥상 정차점이 없는 일반 건물은 기존대로 층고를 3m로 추정한다.
   const liftNear = (x, z, out) => {
     const gy = st.pos.y;
     // 엘리베이터로 올라온 옥상이면 내려가기
@@ -291,12 +325,17 @@ export async function createCityInteract(g) {
     }
     if (gy > g.heightAt(x, z) + 1) return;
     for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4, px = x + Math.sin(a) * 1.6, pz = z + Math.cos(a) * 1.6, top = g.coll.roofAt(px, pz, Infinity);
-      if (top > gy + 15 && top < gy + 400) {
-        const n = Math.round((top - gy) / 3), ix = x + Math.sin(a) * 4, iz = z + Math.cos(a) * 4, inner = Math.abs(g.coll.roofAt(ix, iz, Infinity) - top) < 0.5;
-        out.push({ kind: 'lift', x: inner ? ix : px, z: inner ? iz : pz, top, from: [x, z], n, d: 3, r: 4, icon: '🛗', label: fmt(T.lift, { n }), low: 1 });
-        return;
+      const a = k * Math.PI / 4, dx = Math.sin(a), dz = Math.cos(a);
+      const px = x + dx * 1.6, pz = z + dz * 1.6, stop = roofStop(g.coll, px, pz, gy);
+      if (!stop) continue;
+      if (stop.x == null) {
+        const ix = x + dx * 4, iz = z + dz * 4;
+        const inner = Math.abs(g.coll.roofAt(ix, iz, Infinity) - stop.top) < 0.5;
+        stop.x = inner ? ix : px;
+        stop.z = inner ? iz : pz;
       }
+      out.push({ kind: 'lift', ...stop, from: [x, z], d: 3, r: 4, icon: '🛗', label: fmt(T.lift, { n: stop.n }), low: 1 });
+      return;
     }
   };
   // 고속도로 휴게소 건물 앞 차양 아래: 먹거리 매장(J.menu.restFood, 한국도로공사 2026-08 주요 메뉴 평균값, 전국 같은 값). 24시간으로 둠(추정)

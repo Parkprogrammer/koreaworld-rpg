@@ -218,6 +218,16 @@
           "date": "2026-12-21",
           "ko": "PC와 게임 원본의 시민 일과, 장소별 활동과 파일 사용 내역을 함께 확인할 수 있게 해 주셔서 감사합니다.",
           "en": "Thank you for tracing citizen routines, venue activities and the files they use across the PC and source builds."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "릉라도 물놀이장의 다이빙대에서 수영장으로 내려갈 수 있게 하고, 서오릉 경릉에서는 덕종과 소혜왕후의 서로 다른 능침과 석물 배치를 살려 주셔서 감사합니다.",
+          "en": "Thank you for making the diving platforms at Rungna Water Park accessible and distinguishing the two burial mounds and their stone figures at Gyeongneung in Seooreung."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "서울 시민의 통근 시간 분포를 반영해 같은 직장으로 출근하는 시민도 서로 다른 시간에 집을 나서도록 해 주셔서 감사합니다.",
+          "en": "Thank you for using the distribution of commute times in Seoul to vary when citizens leave home for work."
         }
       ]
     },
@@ -361,6 +371,41 @@
           "date": "2026-12-21",
           "ko": "거리 시설물과 충돌 정보를 끊긴 뒤에도 복구하고, 자전거 거치대와 가로등을 배치할 때 같은 지형을 다시 읽지 않도록 개선해 주셔서 감사합니다.",
           "en": "Thank you for restoring street furniture and collision data after interrupted reads and reusing terrain tiles when placing bicycle racks and streetlights."
+        },
+        {
+          "date": "2026-12-21",
+          "ko": "하천 둑과 지면이 교차하는 곳에서도 산책로가 걸을 수 있는 높이에 맞게 이어지도록 고쳐 주셔서 고맙습니다.",
+          "en": "Thank you for keeping riverside paths aligned with the walking surface where the bank crosses the terrain."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "북서울꿈의숲 월영지 물가와 정자 주변의 솟은 지형을 바로잡고 서울 하천 여섯 구간의 수면 높이를 점검해 주셔서 고맙습니다.",
+          "en": "Thank you for correcting raised ground by Wolyeongji Pond and its pavilion in Dream Forest and checking the water level along six stream reaches in Seoul."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "애월정의 나무 마루와 양쪽 계단을 열고 월영지 보행교를 공원 길에 이어 주셨습니다. 이제 연못을 한 바퀴 돌고 정자에 오를 수 있습니다. 고맙습니다.",
+          "en": "Thank you for opening the timber floor and steps on both sides of Aewoljeong and connecting the footbridge to the park path. Visitors can now walk around Wolyeongji Pond and step into the pavilion."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "중거리에서도 나무가 도로와 지붕, 발코니를 침범하지 않도록 고쳐 주셨습니다. 이제 가까이 다가가도 가로수가 갑자기 사라지지 않습니다. 고맙습니다.",
+          "en": "Thank you for keeping trees clear of roads, roofs and balconies at a distance. Street trees now stay in place as we walk toward them."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "멀리서 본 나무도 비탈에 뿌리를 내리도록 맞추고 소나무에 봄꽃과 단풍이 나타나는 문제를 고쳐 주셨습니다. 고맙습니다.",
+          "en": "Thank you for rooting distant tree trunks on slopes and keeping spring blossoms and autumn foliage off pine needles."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "웹과 PC에서 가까이 다가가도 소나무는 소나무로, 느티나무와 은행나무도 멀리서 본 수종 그대로 보이도록 고쳐 주셔서 감사합니다.",
+          "en": "Thank you for keeping pines, zelkovas and ginkgos recognizable as we approach them on the web and PC."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "스카이 슈트로 빠르게 날 때 얇은 벽과 다리 난간을 뚫는 문제를 고쳐 주셨습니다. 비스듬히 다가가면 벽을 따라 날 수 있고 위에서 내려오면 옥상에 착지할 수 있습니다. 고맙습니다.",
+          "en": "Thank you for stopping the Sky Suit at thin walls and bridge rails at speed. Pilots can still glide along a wall and land on a roof from above."
         }
       ]
     },
@@ -399,6 +444,26 @@
           "date": "2026-12-18",
           "en": "Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.",
           "ko": "첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "비행 중에 지형이 늦게 나타날 때 어느 구역의 어느 작업에서 기다렸는지 기록해 주셔서 감사합니다. 이제 같은 구간을 다시 날며 지연 원인을 확인할 수 있습니다.",
+          "en": "Thank you for recording which chunk and which task held up a flight. We can now revisit the same stretch and trace the delay."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "멀리 있는 군중을 처리할 때 한 번 튄 시간과 반복되는 지연을 구별해 주셨습니다. 성능 기준은 지키면서 같은 문제가 이어지는지 알 수 있게 해 주셔서 고맙습니다.",
+          "en": "Thank you for distinguishing isolated spikes from recurring slow frames in distant crowds while keeping the performance budget in place."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "휴대폰에서 상승과 하강, 착지를 구별할 수 있도록 비행 버튼을 새로 그려 주셨습니다. 화면 낭독기로 들을 수 있는 이름과 여덟 가지 전후 비교도 남겨 주셔서 감사합니다.",
+          "en": "Thank you for drawing distinct icons for climbing, descending and landing on a phone. You kept the screen reader labels and documented eight before and after views."
+        },
+        {
+          "date": "2026-12-22",
+          "ko": "서울역 광장에서 대합실과 개찰구를 지나 기차에 오르고 도시철도로 갈아탈 수 있게 해 주셨습니다. 같은 표로 승강장 사이를 오가는 길까지 살펴 주셔서 고맙습니다.",
+          "en": "Thank you for connecting Seoul Station Square to the concourse, gates, intercity trains and metro. You also checked that travelers can walk between platforms on one ticket."
         }
       ]
     },

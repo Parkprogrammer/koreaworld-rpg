@@ -59,7 +59,7 @@ function cuts(x,z,dx,dz,length,boxes,yellow,bus) {
   return result.sort((a,b)=>a[0]-b[0]);
 }
 
-export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,dashZ,cut,dividers:fit},detail,col,out,limit,surface,avoid,bands,seen,pos,phaseAt) {
+export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,dashZ,bearing,cut,dividers:fit},detail,col,out,limit,surface,avoid,bands,seen,pos,phaseAt) {
   if(cut && !phaseAt)return;
   const boxes=avoid.concat((hd.bumps||[]).filter(Boolean));
   for(const {x,z,u,v,w,h} of bands)boxes.push([x,z,u,v,w,h]);
@@ -98,7 +98,16 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,
         const n=ceil((lo-from)/.65);
         if(n>0)for(let k=points.length?1:0;k<=n;k++) {
           const dist=from+(lo-from)*k/n,x=a+u*dist,z=b+v*dist;
-          const y=surface(x,z),t=s+dist,prev=points.at(-1);
+          let y=surface(x,z);
+          // A common survey cut is stored to centimetres, while the
+          // road node is rounded to a decimetre. At an outer endpoint
+          // only, borrow the grade up to 3 cm back along this stroke.
+          // Keep XZ and dash phase identical across the two tiles.
+          if(y===undefined && bearing && l>.1) {
+            const step=j===3 && dist===0 ? .03 : j===path.length-2 && dist===l ? -.03 : 0;
+            if(step)y=surface(x+u*step,z+v*step);
+          }
+          const t=s+dist,prev=points.at(-1);
           if(y==null || prev && abs(y-prev.y)>.06+.23*(t-prev.s))return;
           points.push({x,y,z,s:t});
         }
@@ -186,6 +195,12 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,
   for(const row of hd.lanes||[])if(row?.[4]===503 && sameDivider(row,paths))seen.add(row);
   for(const {type,points} of strips) {
     if(dashZ!=null && type===212)for(const point of points)point.s=point.z-dashZ;
+    // Measure from the same cross-section on both sides of a seam.
+    // A northing alone shrinks the period on a diagonal road.
+    if(bearing && type===212) {
+      const [x,z,u,v]=bearing;
+      for(const point of points)point.s=(point.x-x)*u+(point.z-z)*v;
+    }
     paintStroke(out,detail.length,points,.08,type%10===2?4:3,type<200?yellow:type>=300?blue:undefined);
   }
   return true;

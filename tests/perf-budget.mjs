@@ -301,6 +301,7 @@ const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   let filePath = path.join(DIST, urlPath === '/' ? 'index.html' : urlPath);
   if (!filePath.startsWith(DIST) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    console.warn('[perf] HTTP 404', urlPath);
     res.writeHead(404); res.end('Not found'); return;
   }
   const ext = path.extname(filePath);
@@ -398,7 +399,7 @@ flight_scenario = """async () => {
           const stats = g.streamer.stats();
           return streamingIdle(stats) && stats;
         });
-        if (!start) throw new Error('Flight setup did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (!start) throw new Error('Flight setup did not settle: ' + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
         // The nightly sample ends on streaming activity. The manual stress
         // run retains the full 600 ticks and the original four-tick cadence.
         const stress = ${stress};
@@ -470,7 +471,7 @@ flight_scenario = """async () => {
           g.streamer.flushCommits(0);
           return streamingIdle(g.streamer.stats());
         });
-        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
         if (g.streamer.pendingUploads) await renderReady();
         g.streamer.drainDisposals();
         const stats = g.streamer.stats();
@@ -905,7 +906,7 @@ with sync_playwright() as p:
           });
           if (!settled) {
             throw new Error('Streaming did not settle at (' + tx + ', ' + tz + '): '
-              + JSON.stringify(g.streamer.stats()));
+              + JSON.stringify(g.streamer.stats()) + ' in flight: ' + JSON.stringify(g.streamer.inFlight?.()));
           }
           g.zones.update(g.st.pos);
           if (tx !== 0 || tz !== 0) {
