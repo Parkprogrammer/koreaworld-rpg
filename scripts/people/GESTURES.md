@@ -24,6 +24,12 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 - Everything worn is one mesh, plus one for clear lenses and one for a beard. A thing in the hand is one mesh, two for the clear umbrella and the iced cup. People with the same thing share its geometry.
 - `fit(source, list)` in `props.js` does the fitting on plain arrays without THREE, so the crowd's worker adds `look.props` to every shape of a person: about 4,000 triangles close up, 700 from 8 m and 240 far away, one draw for everybody. `finish` is roughness, metal, grain and depth lift; points with `edge` below 0 are cut away.
 
+## In the street
+
+`public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers and trolleys we draw ourselves; anybody too far away for joints of their own keeps today's.
+
+An umbrella that changes hands or covers two people is still today's model, with a new hand on its grip. `tests/people-street.mjs` checks all of it.
+
 ## Movements
 
 | Today | On the new people |

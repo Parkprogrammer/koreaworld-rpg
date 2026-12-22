@@ -27,14 +27,14 @@ export function createBody(THREE, bank, { bones: list, leg, bodyY, skirt = -1, s
       if (held !== clip) { held = clip; hands.clip(bank, clip); } applyPose(bank, pose, bones, leg, bodyY);
     },
     settle() { hang?.(); },
-    // joint matrices with the person standing at x, y, z and turned by yaw
-    world(x = 0, y = 0, z = 0, yaw = 0) {
-      const c = Math.cos(yaw), s = Math.sin(yaw);
+    // joint matrices with the person standing at x, y, z and turned by yaw. size: for small children, whom the shapes alone leave too tall
+    world(x = 0, y = 0, z = 0, yaw = 0, size = 1) {
+      const c = Math.cos(yaw) * size, s = Math.sin(yaw) * size;
       for (let i = 0; i < n; i++) {
         const b = order[i], p = parent[i], o = i * 12;
         if (b.matrixAutoUpdate) { const q = b.quaternion, X = q.x, Y = q.y, Z = q.z, w = q.w, t = b.position; L[0] = 1 - 2 * (Y * Y + Z * Z); L[1] = 2 * (X * Y - Z * w); L[2] = 2 * (X * Z + Y * w); L[3] = t.x; L[4] = 2 * (X * Y + Z * w); L[5] = 1 - 2 * (X * X + Z * Z); L[6] = 2 * (Y * Z - X * w); L[7] = t.y; L[8] = 2 * (X * Z - Y * w); L[9] = 2 * (Y * Z + X * w); L[10] = 1 - 2 * (X * X + Y * Y); L[11] = t.z; }
         else { const e = b.matrix.elements; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) L[r * 4 + k] = e[k * 4 + r]; }
-        if (p < 0) for (let k = 0; k < 4; k++) { const a = L[k], d = L[8 + k]; W[o + k] = c * a + s * d + (k === 3 ? x : 0); W[o + 4 + k] = L[4 + k] + (k === 3 ? y : 0); W[o + 8 + k] = c * d - s * a + (k === 3 ? z : 0); } else times(W, o, W, p * 12, L, 0);
+        if (p < 0) for (let k = 0; k < 4; k++) { const a = L[k], d = L[8 + k]; W[o + k] = c * a + s * d + (k === 3 ? x : 0); W[o + 4 + k] = L[4 + k] * size + (k === 3 ? y : 0); W[o + 8 + k] = c * d - s * a + (k === 3 ? z : 0); } else times(W, o, W, p * 12, L, 0);
       }
       return W;
     },
