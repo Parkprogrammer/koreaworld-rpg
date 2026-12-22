@@ -22,6 +22,12 @@ Start screen Continue, the collapsed place card after possessing, and the Busan 
 
 **[시장 소품 25종 / 25 market props](market-props/README.md)**
 
+**[놀이터, 운동장, 큰 시설 17종 / Playground, court and large facility props, 17 kinds](facility-props/README.md)**
+
+**[옥상 소품 12종 / Rooftop props, 12 kinds](rooftop-props/README.md)**
+
+**[작은 설비 52종 / Small street fittings, 52 kinds](small-fittings/README.md)**
+
 **[기차와 궤도 차량 20장면 / Trains and guided vehicles, 20 views](trains/README.md)**
 
 [디자인 원칙](../ui-ux/README.md)　[Design principles](../ui-ux/README.en.md)
