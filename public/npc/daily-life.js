@@ -203,7 +203,9 @@ export function planOutings(rows, seed, day, age) {
       r[2] = r[6] = last = act;
       r[4] = act === 'exercise_run' ? 1.9 : act === 'park_leisure' ? .88 : 1;
     }
-    advance(v, night, a, b, r, shift);
+    // 116회차: dailyNeeds와 같이 15분씩 끊어 계산한다 (긴 행 하나가 허기 바닥 시간의 소모를 다음 끼니에서 빼지 않게)
+    const din = Math.max(a, 18.5);
+    for (let t = a; t < b - 1e-9;) { const u = Math.min(b, Math.floor(t * 4 + 1 + 1e-9) / 4); advance(v, night, t, u, r, shift, 23, 7, undefined, false, din); t = u; }
   }
   return rows;
 }

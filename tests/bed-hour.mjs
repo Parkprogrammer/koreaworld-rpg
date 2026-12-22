@@ -124,4 +124,11 @@ for (const [age, target] of [[20, 8 + 26 / 60], [30, 8 + 6 / 60]]) {
   const one = [hr(0, 7, 'sleep'), hr(7, 8), wk, hr(17, 24)], cut = [hr(0, 7, 'sleep'), hr(7, 8), wk, hr(17, 17.5), hr(17.5, 21), hr(21, 24)];
   for (const uuid of ['split-a', 'split-b', 'split-c']) for (const age of [25, 45, 70]) for (const h of [18, 19, 20.5, 23]) { const x = dailyNeeds({ uuid, age, plan: one }, h), y = dailyNeeds({ uuid, age, plan: cut }, h);
     for (const k of ['ene', 'hun', 'soc', 'fun']) assert.ok(Math.abs(x[k] - y[k]) < 1e-9, `split rows change ${k} at ${h}: ${x[k]} ${y[k]}`); } }
+// 116회차: 6만 명 쪽 나들이 고르기도 행을 나눈 방식에 좌우되지 않는다 (같은 15분 계산).
+//   종일 끼니 없이 밖에 있다가 17시에 돌아온 사람이 19시 45분에 나갈 때: 예전에는 집 행을 17시 30분에서 나누느냐에 따라 외식 여부가 갈렸다.
+{ const { planOutings } = await import('../public/npc/daily-life.js');
+  const hr = (a, b) => [a, b, 'home_rest', 'home', 1, 1, 'home_rest'], away = [7, 17, 'exercise_run', 'leisure', 1.9, 0, 'exercise_run'], out = () => [19.75, 20.75, 'errand_shop', 'leisure', 1, 0, 'errand_shop'];
+  for (let seed = 1; seed < 200; seed += 7) { const sd = seed * 2654435761 >>> 0; /* 고르는 난수는 행 번호를 쓰므로 두 일과의 행 수를 같게 둔다 */
+    const one = planOutings([hr(0, 3), hr(3, 7), [...away], hr(17, 19.75), out()], sd, 3, 40), cut = planOutings([hr(0, 7), [...away], hr(17, 17.5), hr(17.5, 19.75), out()], sd, 3, 40);
+    assert.equal(one[4][2], cut[4][2], `outing choice depends on row splits (seed ${seed})`); } }
 console.log(`[PASS] bed-hour: named citizens mean ${mean(beds).toFixed(2)}, survey mix mean ${wm.toFixed(2)}, twenties ${m(2).toFixed(2)}, sixties ${m(6).toFixed(2)}`);
