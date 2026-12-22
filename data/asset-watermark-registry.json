@@ -35661,7 +35661,7 @@
     {
       "path": "models/recycling-bins-hi.glb",
       "watermarkId": "models/recycling-bins-hi.glb",
-      "sha256": "06b2dfb2ebdec62585e4db3f21ea3c57af031ef1473863547f6a102cc246e9c7",
+      "sha256": "5928cc2534e00a2224c57f5a1db5aeac47833b5b72a4814ad26d2a406885009f",
       "bytes": 54340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -35676,7 +35676,7 @@
     {
       "path": "models/recycling-bins.glb",
       "watermarkId": "models/recycling-bins.glb",
-      "sha256": "5dbb703682637e81b5dd706289e4af15701270dde0a6b4c466cbf333aebd97fe",
+      "sha256": "c72b8c0a06b661e9f0bea66c295d0cb794d603e1426bbb3ddefe6992606aaaf2",
       "bytes": 43412,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
