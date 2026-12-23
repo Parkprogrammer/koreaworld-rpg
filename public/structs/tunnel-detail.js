@@ -411,7 +411,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     }
   }
   return {
-    get mesh() { return mesh; }, get busy() { return !!job; },
+    get mesh() { return mesh; }, get busy() { return !!job; }, get ready() { return ready && !job?.first; },
     // special(a): metres of bore to leave alone behind a hand-fitted mouth, Infinity for the whole bore, 0 elsewhere
     update(dt, P, inT, portals, tunnels, special) {
       if (!ready) { ready = true; job = prepare(portals, tunnels, special); job.first = true; }

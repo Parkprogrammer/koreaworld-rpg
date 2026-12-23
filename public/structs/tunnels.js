@@ -396,7 +396,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       if (full) {
         tHole = .4;
         if (THREE && scene) {
-          const want = [...L, ...tolls].filter(a => a.nm && a.t != 8 && (a.face !== false || !a.mate) && hypot(a.x - P.x, a.z - P.z) < 450).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z)).slice(0, 6);
+          const want = [...L, ...tolls].filter(a => a.nm && a.t != 8 && (!detail || detail.ready) && (a.face !== false || !a.mate) && hypot(a.x - P.x, a.z - P.z) < 450).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z)).slice(0, 6);
           for (let i = plates.length; i--;) if (!want.includes(plates[i].a)) {
             const m = plates[i].m; scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); plates.splice(i, 1);
           }
