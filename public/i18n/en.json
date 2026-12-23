@@ -1,4 +1,6 @@
 {
+  "태안사": "Taeansa",
+  "쌍봉사": "Ssangbongsa",
   "무궁화호 경부선": "Mugunghwa Gyeongbu Line",
   "무궁화호": "Mugunghwa",
   "광명역": "Gwangmyeong Station",
@@ -8499,6 +8501,9 @@
   "낙지 인형": "an octopus plush",
   "닭갈비 양념 세트": "a spicy chicken stir fry sauce set",
   "대나무 소품": "a bamboo craft",
+  "포장마차": "Pojangmacha (street tent bar)",
+  "닭발 오뎅탕": "Spicy chicken feet, fish cake soup",
+  "우동 꼼장어": "Udon, grilled hagfish",
   "도시에 처음 도착하면 그 고장 기념품 하나 (상표 없는 놀이용)": "One local souvenir on your first arrival in a city (generic, no brands)",
   "돌하르방 모형": "a stone grandfather figure",
   "떡갈비 모형": "a grilled short rib patty model",
@@ -16988,5 +16993,18 @@
   "신안 홍도 등대": "Hongdo Lighthouse, Sinan",
   "순천 구 원창역사": "Former Wonchang Station House, Suncheon",
   "여수 백야도 등대": "Baekyado Lighthouse, Yeosu",
-  "여수 소리도 등대": "Sorido Lighthouse, Yeosu"
+  "여수 소리도 등대": "Sorido Lighthouse, Yeosu",
+  "일반": "Regular",
+  "남산3호터널": "Namsan Tunnel No. 3",
+  "남산1호터널": "Namsan Tunnel No. 1",
+  "남산2호터널": "Namsan Tunnel No. 2",
+  "홍지문터널": "Hongjimun Tunnel",
+  "정릉터널": "Jeongneung Tunnel",
+  "북악터널": "Bugak Tunnel",
+  "구기터널": "Gugi Tunnel",
+  "자하문터널": "Jahamun Tunnel",
+  "금화터널": "Geumhwa Tunnel",
+  "상도터널": "Sangdo Tunnel",
+  "삼청터널": "Samcheong Tunnel",
+  "우면산터널": "Umyeonsan Tunnel"
 }

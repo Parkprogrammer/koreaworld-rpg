@@ -593,6 +593,35 @@ function stall(s, pick) {
   });
 }
 
+// Pojangmacha (포장마차), 4.0 x 2.6 x 2.4 m, opening towards -Z like the stall. Every vertex carries aFlag bit 32 so one mesh can hold
+//   the stall and this tent (props-ext/winter-stalls.js hides the shape an instance is not); the low bits mean what they mean for the
+//   stall: 1 tarp colour, 2 menu board, 4 bulb, 8 lit from inside. Sizes are typical of Seoul tents (estimates).
+function pocha(s, pick) {
+  const l = 4.0, d = 2.6, far = s.level === 2, TUBE = [.55, .55, .55], V = WHITE, CLEAR = [.4, .43, .41], F = (n, fn) => s.tag({ aFlag: 32 + n }, fn);
+  F(0, () => s.at(0, 0, 0, Math.PI, () => { // front (the pavement) is +Z from here
+    // tube frame: corner and middle posts, two eave bars
+    for (const x of [-1, 0, 1]) for (const z of [-1, 1]) s.tube([[x * (l / 2 - .05), 0, z * (d / 2 - .05)], [x * (l / 2 - .05), 2.05, z * (d / 2 - .05)]], .025, pick(8, 6, 4), TUBE, { caps: false });
+    // tarp: gabled roof along the length with a short overhang, back and side walls, the lower skirt of the front
+    F(9, () => {
+      const X = l / 2 + .08, zb = -d / 2 - .1, zf = d / 2 + .15, top = [[zb, 2.02], [0, 2.42], [zf, 2.04]];
+      for (let i = 0; i < 2; i++) { const [a, ya] = top[i], [b, yb] = top[i + 1]; s.quad([-X, ya, a], [-X, yb, b], [X, yb, b], [X, ya, a], V); s.quad([X, ya - .02, a], [X, yb - .02, b], [-X, yb - .02, b], [-X, ya - .02, a], V); }
+      for (const x of [-1, 1]) { const g = [[x * l / 2, 2.03, -d / 2], [x * l / 2, 2.05, d / 2], [x * l / 2, 2.4, 0]]; s.tri(...g, V); s.tri(...g.slice().reverse(), V); }
+      const wall = (x0, z0, x1, z1, y0, y1) => { s.quad([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], V); s.quad([x1, y0, z1], [x0, y0, z0], [x0, y1, z0], [x1, y1, z1], V); };
+      wall(-l / 2, -d / 2, l / 2, -d / 2, 0, 2.03); wall(-l / 2, -d / 2, -l / 2, d / 2, 0, 2.05); wall(l / 2, -d / 2, l / 2, d / 2, 0, 2.05);
+      // front: a tarp skirt to 0.8 m and a band over the windows, leaving the door gap at one end
+      wall(-l / 2, d / 2, l / 2 - .95, d / 2, 0, .8); wall(-l / 2, d / 2, l / 2, d / 2, 1.85, 2.05);
+    });
+    // clear vinyl windows over the skirt (the dim inside shows through by day), lit from inside at night, with the welted seams of the panels
+    F(8, () => { const y0 = .8, y1 = 1.85, x0 = -l / 2, x1 = l / 2 - .95; s.quad([x0, y0, d / 2 + .005], [x1, y0, d / 2 + .005], [x1, y1, d / 2 + .005], [x0, y1, d / 2 + .005], CLEAR); s.quad([x1, y0, d / 2 - .005], [x0, y0, d / 2 - .005], [x0, y1, d / 2 - .005], [x1, y1, d / 2 - .005], CLEAR); });
+    if (!far) for (const x of [-1.1, 0]) s.box(x, 1.33, d / 2 + .01, .02, 1.05, .01, [.3, .3, .3]);
+    // the door flap rolled up at the gap
+    if (!far) s.tube([[l / 2 - .95, 1.88, d / 2 + .06], [l / 2 - .05, 1.88, d / 2 + .06]], .07, pick(10, 6), [.84, .87, .86]);
+    // menu board on the skirt (cell of the instance kind) and the bulb under the ridge
+    F(2, () => decal(s, -.6, .42, d / 2 + .012, 1.5, .55, WHITE));
+    F(4, () => s.turn(0, 0, far ? [[.03, 2.0], [.09, 2.08], [.03, 2.16]] : [[.02, 1.99], [.075, 2.03], [.09, 2.08], [.07, 2.13], [.03, 2.17]], pick(12, 8, 4), [1, .85, .55], { capBottom: true }));
+  }));
+}
+
 // Double-circuit lattice tower, 50 m. Wires hang 3 m below the arm tips (33, 39 and 45 m) and from the two peaks; the line runs along Z.
 export const TOWER = { H: 50, ARMS: [[.66, 7.5], [.78, 9], [.9, 7.5]], INS: 3, half: y => 4.2 + (1.1 - 4.2) * Math.min(1, y / 45) };
 function tower(s, pick) {
@@ -650,6 +679,8 @@ export const MODELS = {
   alley: [alley, { uv: [.17, .03], aPart: 0, aGlow: 0 }],
   cabinet: [cabinet], kiosks: [kiosks, { uv: NO_UV, aPart: 0 }], speed: [speed, { uv: NO_UV }],
   fence: [fence], school: [school, { uv: NO_UV }], stall: [stall, { uv: NO_UV, aFlag: 0 }], tower: [tower],
+  // the stall and the pojangmacha in one geometry (aFlag bit 32 marks the tent): one mesh and one draw for both
+  stallPocha: [(s, p) => { stall(s, p); pocha(s, p); }, { uv: NO_UV, aFlag: 0 }],
 };
 
 // level 0 detailed, 1 standard, 2 far
@@ -675,7 +706,7 @@ const shared = (THREE, name, level) => made.get(name + level) || made.set(name +
 // Versions for an instanced mesh whose geometry is roadModel(THREE, name). split: its shader reads the instance attributes.
 // Use and weather (prop-wear.js). The cabinet has its own (props-ext/cabinet-wear.js). Glass and screens of the shelter stay clean.
 const WEAR = { lamp: {}, lampTee: {}, pole: { amount: 1.1 }, signal: {}, shelter: { where: 'step(vKind, .5) + step(6.5, vKind) * step(vKind, 7.5)', amount: .8 },
-  alley: {}, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, tower: {} };
+  alley: {}, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, stallPocha: { amount: .6 }, tower: {} };
 // The lens of the alley light shines while the street lights do. Its place in the model tells it apart: far out, facing down.
 function lightLens(m) {
   const glow = { value: 0 }, first = m.onBeforeCompile;
