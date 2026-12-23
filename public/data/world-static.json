@@ -61267,6 +61267,71 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "daejeon-government-complex",
+      "name": "정부대전청사",
+      "gu": "대전 서구",
+      "lat": 36.361268,
+      "lon": 127.384903,
+      "h": 104,
+      "exclusionRadius": 86,
+      "exclusionOutline": [
+        [
+          -41,
+          -75
+        ],
+        [
+          0,
+          -45
+        ],
+        [
+          41,
+          -75
+        ],
+        [
+          73,
+          -41.99
+        ],
+        [
+          40,
+          0
+        ],
+        [
+          73,
+          43
+        ],
+        [
+          41,
+          75
+        ],
+        [
+          9,
+          60.5
+        ],
+        [
+          -9,
+          60.5
+        ],
+        [
+          -41,
+          75
+        ],
+        [
+          -73,
+          41
+        ],
+        [
+          -40,
+          0
+        ],
+        [
+          -73,
+          -43
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -63261,7 +63326,8 @@
     "buyeo-baekje-neungsa": 18.25,
     "daejeon-expo-bridge": 37.58,
     "daejeon-mokcheok-bridge": 55.72,
-    "sejong-ieung-bridge": 11.9
+    "sejong-ieung-bridge": 11.9,
+    "daejeon-government-complex": 48.62
   },
   "jumpSpots": [
     [

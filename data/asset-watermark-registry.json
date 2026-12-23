@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2340,
-  "layer2Assets": 2235,
+  "totalAssets": 2341,
+  "layer2Assets": 2236,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -11988,6 +11988,35 @@
             0,
             98.70000004768372,
             1.6944999694824219
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/daejeon-government-complex.glb",
+      "watermarkId": "models/heroes/daejeon-government-complex.glb",
+      "sha256": "8ba26bf9bf593b57093b063a91e734c0290f5546bb6895f2232b9a7ed62d3d95",
+      "bytes": 722348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2397,
+      "matchedBits": 2077,
+      "matchRate": 0.8665,
+      "zScore": 35.887,
+      "tris": 14948,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
