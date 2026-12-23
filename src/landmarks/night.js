@@ -9,7 +9,7 @@ const HOOK = '#include <emissivemap_fragment>', BEGIN = '#include <begin_vertex>
 // Lamps stand at the foot of the wall and point up. k: strength, h: height in metres where
 // the light has dropped to about a third, s: lamp spacing, c: linear lamp colour, y: ground.
 const FLOOD = {
-  'myeongdong-cathedral': { name: /^Brickwork$/, k: 1.5, h: 17, s: 4.2, y: 0, c: [1, .82, .58] },
+  'myeongdong-cathedral': { name: /^Brickwork$/, k: 2.1, h: 10, s: 4.2, y: 0, c: [1, .82, .58] },
 };
 // These already carry painted lamp pools, but the masonry under the light was left out,
 // so the blocks looked like plaster and the buttresses like bronze. The value is about 1 / the mean albedo.
@@ -37,7 +37,7 @@ function flood(m, o, f) {
     float u = abs(n.x) > abs(n.z) + .02 ? vFloodP.z : vFloodP.x;
     float pool = .5 + .5 * cos(u * 6.2832 / uFlood.z);
     float near = exp(-up / 5.);
-    float wash = (.16 + .84 * exp(-up / uFlood.y)) * mix(1., .35 + 1.3 * pool * pool, near);
+    float wash = (.10 + .90 * exp(-up / uFlood.y)) * mix(1., .35 + 1.3 * pool * pool, near);
     // Ground lamps miss roofs and ledges and catch the underside of arches.
     wash *= (1. - smoothstep(-.15, .75, n.y)) * smoothstep(-.2, 1.1, up);
     totalEmissiveRadiance *= diffuseColor.rgb * uFlood.x * wash;
@@ -47,6 +47,7 @@ function flood(m, o, f) {
 
 // The nave roof is one flat colour in the GLB. Lay slate courses on every dark sloping face.
 function slate(m, o) {
+  m.roughness = Math.max(m.roughness, .92); // a low sun made the slopes flip between pale and black
   const at = { value: o.matrixWorld.clone() };
   m.customProgramCacheKey = () => 'lm-slate';
   m.onBeforeCompile = shader => {
@@ -68,7 +69,7 @@ function slate(m, o) {
     float near = 1. - smoothstep(.35, 1.1, wide);
     // Far away only the slow drift between batches of slate is left.
     float batch = fract(sin(dot(floor(g / vec2(9., 7.)), vec2(39.3, 11.1))) * 24634.63);
-    diffuseColor.rgb *= mix(1., (.88 + .24 * batch) * mix(1., (.80 + .40 * slateTone) * (.45 + .55 * gap), near), roof);
+    diffuseColor.rgb *= mix(1., (1.12 + .24 * batch) * mix(1., (.80 + .40 * slateTone) * (.45 + .55 * gap), near), roof);
   }`);
   };
 }
@@ -272,8 +273,26 @@ export function openRooms(scene, tower) {
   return index.length / 6;
 }
 
+// Lawns on the DDP roof turn straw coloured from December to March, green again over April (estimate).
+export const wintered = month => [1, 1, .9, .4, 0, 0, 0, 0, 0, .15, .6, 1][month];
+function lawn(m) {
+  const winter = { value: wintered(new Date(Date.now() + 9 * 36e5).getUTCMonth()) };
+  m.customProgramCacheKey = () => 'lm-lawn';
+  m.onBeforeCompile = shader => {
+    facade(shader);
+    shader.uniforms.uWinter = winter;
+    shader.fragmentShader = 'uniform float uWinter;\n' + shader.fragmentShader.replace(COLOR, COLOR + /* glsl */ `
+  {
+    vec3 c = diffuseColor.rgb;
+    float green = smoothstep(1.35, 2.2, c.g / max(c.b, .001));
+    diffuseColor.rgb = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(1.26, 1.10, .74), green * uWinter * .85);
+  }`);
+  };
+}
+
 export function prepareNight(e, scene) {
   const { id } = e, lit = [];
+  if (id === 'ddp') { scene.traverse(o => { if (o.isMesh && o.material.name === 'DDP_Structure') lawn(o.material); }); return 1; }
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
   scene.traverse(o => {
     if (!o.isMesh) return;
