@@ -91,6 +91,7 @@ export function createStreetTrees({ THREE }, scene) {
   // needles: thin needles melt into blobs in the smaller mips, so read a sharper one and keep only what is well covered
   function bark(crown, map, normals, needles) {
     const m = crown.clone(), before = crown.onBeforeCompile, key = crown.customProgramCacheKey();
+    m.emissive = crown.emissive; // the night fill (environment.js) is set on the crown for each time of day; a copy would keep the hour it was made
     m.onBeforeCompile = (s, renderer) => {
       before.call(m, s, renderer);
       s.uniforms.tBark = { value: map }; s.uniforms.tBarkN = { value: normals };
@@ -116,7 +117,8 @@ vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);vec2 tx=dFdx(vMapUv),ty=dFd
 vec3 bn=normalize(vNormal),cx=cross(py,bn),cy=cross(bn,px),tu=cx*tx.x+cy*ty.x,tv=cx*tx.y+cy*ty.y;
 float ts=max(dot(tu,tu),dot(tv,tv));
 normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):bn;}
-#include <emissivemap_fragment>`);
+#include <emissivemap_fragment>
+if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     };
     m.customProgramCacheKey = () => key + '-street-tree' + (needles ? '-needles' : '');
     return m;
