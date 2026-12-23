@@ -73,6 +73,7 @@ runs:
         CHECK_MODE: ${{ inputs.mode }}
         TESTS_ONLY: ${{ inputs.testsOnly }}
         GEOMETRY: ${{ inputs.geometry }}
+        RIDES: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full check') }}
       run: |
         if [[ "$CHECK_MODE" != pr || "$GEOMETRY" == true ]]; then
           # The audit reads the source map and writes only audit/conflicts.json.
@@ -88,6 +89,7 @@ runs:
       shell: bash
       env:
         JOB: ${{ inputs.job }}
+        RIDES: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full check') }}
       run: node scripts/ci-tests.mjs related HEAD^1 "$JOB"
     - name: Build for the browser check
       if: contains(fromJSON('["render","flight","ui"]'), inputs.job)

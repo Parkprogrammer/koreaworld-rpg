@@ -35,6 +35,13 @@ export function browserChecks(files) {
 const needsBuild = new Set(['public-loading.mjs', 'public-module-minification.mjs', 'module-versions.mjs', 'people-fallback.mjs', 'scene-cost.mjs', 'memory-growth.mjs']);
 export const readsBuild = file => needsBuild.has(basename(file));
 
+// Four minutes long, and in 750 runs of single PRs it found one fault (2026-12-23). A PR leaves it to
+// the combined check of the merge train, which nothing on the train can land without. PRs that are
+// merged by hand (.github/), or that change the test, run it themselves. So does the label "full check".
+const slow = ['memory-growth.mjs'];
+export const leftToTrain = (files, selected) => files.some(f => f.startsWith('.github/')) ? []
+  : slow.filter(n => selected.has(n) && !files.includes('tests/' + n));
+
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
 const seconds = {
@@ -765,6 +772,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       if (!docsOnly && !selected.size && !ui && !render && !flight) {
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
+    }
+    if (process.env.RIDES === 'true') for (const name of leftToTrain(files, selected)) {
+      selected.delete(name);
+      console.log('Left to the combined check of the merge train: ' + name);
     }
     const checks = { render, flight, ui, selected };
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
