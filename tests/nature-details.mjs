@@ -83,6 +83,15 @@ if (!only || only === 'han-park') { // the courts and fields of the river parks:
   const px = run(picture()); for (const k of ['stone', 'slope']) assert.equal(px[k].length, 384 * 384 * 4); { let m = 0; for (let i = 0; i < px.slope.length; i += 4) m += px.slope[i]; assert.ok(Math.abs(m / 384 / 384 - 127.5) < 1.5, 'the slopes even out, so the wall is flat from afar'); } console.log(`[PASS] rock-domes.js: ${M.groups.length} groups, at most ${most} triangles`);
 }
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
+{ // the waterfall of Hongjecheon: within its allowance, faces outwards, no step that holds up a frame; ice in winter and falling water in summer on wet dark rock
+  const { shape, paint, solidRow, LIMIT, Y0 } = await import('../public/nature/hongje-falls.js'), run = g => { let r; do r = g.next(); while (!r.done); return r.value; }, G = (x, z) => 28 + Math.max(0, (x + 3548) * .4), white = []; let most = 0;
+  for (const [ice, bare] of [[true, true], [false, true], [false, false]]) {
+    const M = run(shape(G, ice, bare)), n = M.p.length / 3; assert.ok(n < 65536 && M.p.every(Number.isFinite) && M.n.every(Number.isFinite) && M.f.every(v => v >= 0 && v <= 1.3) && M.i.every(i => i < n)); most = Math.max(most, M.i.length / 3); let ok = 0, m = 0;
+    for (let i = 0; i < M.i.length; i += 3) { const q = [0, 1, 2].map(k => M.i[i + k]); if (M.f[q[0] * 4 + 2] > .5) continue; const v = (s, k) => M.p[s * 3 + k], u = [0, 1, 2].map(k => v(q[1], k) - v(q[0], k)), w = [0, 1, 2].map(k => v(q[2], k) - v(q[0], k)), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; m++; ok += f[0] * M.n[q[0] * 3] + f[1] * M.n[q[0] * 3 + 1] + f[2] * M.n[q[0] * 3 + 2] > 0; } assert.ok(ok > m * .97, `falls: ${ok} of ${m} faces look outwards`);
+    if (ice || !bare) { const px = run(paint(ice, bare)); assert.equal(px.length, 640 * 576 * 4); let w = 0; for (let i = 0; i < 640 * 448 * 4; i += 4) w += px[i] > 170 && px[i + 2] > px[i]; white.push(w / 640 / 448); }
+  }
+  assert.ok(most <= LIMIT, `falls: ${most} triangles`); assert.ok(white[0] > .1 && white[0] < .45 && white[1] > .02 && white[1] < .15, `white share ${white}`); let n = 0; for (let u = 1; u < 60; u += 2) for (const [x, z, y] of solidRow(u, G)) { n++; assert.ok(y > G(x, z) + .8 && y < Y0 + 28); } assert.ok(n > 150 && n < 420, `${n} solids`); console.log(`[PASS] hongje-falls.js: at most ${most} triangles, white share ${white.map(v => v.toFixed(3))}, ${n} solids`);
+}
 { // a deck walk is one floor from end to end: over the ground everywhere, never a step a person cannot take, level across
   const m = await import('../public/nature/hill-walks.js'), G = (x, z) => 60 + x * .12 + 3 * Math.sin(z / 9) + 2 * Math.sin(x / 7), env = { H: G, cover: () => 1, json: async p => J(p) }, D = await m.load(env), reg = createSolids();
   for (const way of new Set(D.demo.filter(s => s.t === 'e').map(s => s.w))) {
@@ -96,7 +105,7 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
   assert.deepEqual(veto, [1]); assert.equal(B.length, 3); assert.equal(B[1].pts.length, 2); assert.equal(B[0].pts.length, 8);
 }
 globalThis.location ??= { search: '' };
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-motion|rock-domes)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-motion|rock-domes|hongje-falls)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };
   assert.equal(m.id + '.js', f); assert.ok(m.R > 0 && m.R <= 900, f + ' R');
   const data = await m.load?.(env), seen = new Map();
