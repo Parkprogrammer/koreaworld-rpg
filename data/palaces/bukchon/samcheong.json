@@ -288,8 +288,6 @@
   "0,-3/202": {"front": "south", "shop": "south", "gate": false, "court": false},
   "1,-4/249": {},
   "0,-4/392": {"form": "block", "front": "west", "shop": "west", "gate": false, "court": false},
-  "0,-3/210": {"kind": "hall", "size": "big", "front": "west"},
-  "0,-3/209": {"kind": "hall", "size": "small", "front": "west"},
   "1,-4/288": {"hide": true},
   "0,-6/22": {},
   "0,-6/26": {},

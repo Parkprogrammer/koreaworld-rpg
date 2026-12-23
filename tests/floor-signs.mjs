@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { createRays } from '../public/props-ext/ray-cells.js';
-import { clearOf, inside, isTenant, layout, lines, streetWall } from '../public/props-ext/floor-signs.js';
+import { cellsOf, createRays } from '../public/props-ext/ray-cells.js';
+import { BOARD_H, LETTER, SIDE, clearOf, faded, inside, isChannel, isTenant, layout, lines, streetWall } from '../public/props-ext/floor-signs.js';
 
 const shop = (cat, name) => [0, 0, 0, cat, name];
 assert.ok(isTenant(shop(2, '가나성형외과의원')) && isTenant(shop(3, '다라영어학원')));
@@ -30,6 +30,14 @@ taken.forEach((a, i) => taken.forEach((b, j) => {
   if (i < j && j >= start) assert.ok(a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2], `${a} over ${b}`);
 }));
 for (const s of out) assert.ok(s.y >= 4.2 && s.y + s.h <= 39.2, 'above the shops, below the roof');
+// Seoul's sign rules: outer end within 1 m of the wall, 3.5 m long, 30 cm thick, boards 80 cm and letters 45 cm high.
+assert.ok(SIDE.gap + SIDE.w <= 1 && SIDE.gap <= .3 && SIDE.half * 2 <= .3 && BOARD_H <= .8 && LETTER <= .45);
+const boxes = out.filter(s => s.side), stacked = boxes.filter(s => s.link !== undefined);
+assert.ok(boxes.every(s => s.w === SIDE.w && s.h <= 3.5), 'outer ends in one line');
+assert.ok(stacked.length && stacked.every(s => s.link < s.y && boxes.some(o => o.t === s.t && Math.abs(o.y + o.h - s.link) < 1e-9)), 'the pipe joins two boxes of one stack');
+const shares = Array.from({ length: 2000 }, (_, i) => isChannel('가' + i)).filter(Boolean).length / 2000;
+assert.ok(shares > .4 && shares < .6, `channel letters ${shares}`);
+assert.deepEqual(faded([.5, .1, .1], 0), [.5, .1, .1], 'new paint keeps its colour');
 assert.deepEqual(layout(wall, 40, names, []), layout(wall, 40, names, []), 'same signs on every visit');
 assert.equal(layout(wall, 6, names, []).length, 0, 'no upper floor');
 assert.ok(layout(wall, 40, names, [], t => t > 10).every(s => s.t > 10), 'nothing behind a neighbour');
@@ -39,6 +47,58 @@ assert.ok(Math.abs(clearOf(10.2, 10, 10.95, 40) - .55) < 1e-9);
 assert.equal(clearOf(-Infinity, 10, 10.95, 40), 0);
 assert.equal(clearOf(9.5, 10, 10.95, 40), 0);
 assert.equal(clearOf(39.9, 38, 38.95, 40), 0);
+
+// A miss should not walk a large mesh just to discover it lies outside
+// the ray. Two first hits can share scratch space while a grid is built.
+{
+  const rays = createRays(THREE), g = new THREE.BoxGeometry(2, 2, 2, 32, 32, 32);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  g.computeBoundingBox();
+  const ray = x => new THREE.Raycaster(new THREE.Vector3(x, 0, 3), new THREE.Vector3(0, 0, -1), 0, 5);
+  assert.deepEqual(rays.first(ray(4), m).next(), { done: true, value: null });
+  const first = rays.first(ray(.25), m);
+  assert.equal(first.next().done, false);
+  assert.equal(rays.first(ray(5), m).next().value, null);
+  let result;
+  do result = first.next(); while (!result.done);
+  assert.equal(result.value.distance, 2);
+  assert.ok(result.value.point.distanceTo(new THREE.Vector3(.25, 0, 1)) < 1e-7);
+  assert.equal(rays.first(ray(-.25), m).next().value.distance, 2);
+  const survey = (reuse, budget = 1024 * 1024) => {
+    rays.endBatch(budget);
+    const gen = rays.first(ray(.25), m);
+    let hit = gen.next();
+    assert.equal(hit.done, reuse);
+    while (!hit.done) hit = gen.next();
+    assert.equal(hit.value.distance, 2 - m.position.z);
+  };
+  m.position.z = 1; m.updateMatrixWorld();
+  survey(true);
+  g.attributes.position.needsUpdate = true;
+  survey(false);
+  g.index.needsUpdate = true;
+  survey(false);
+  g.setIndex(g.index.clone());
+  survey(false);
+  survey(false, 1);
+  survey(true);
+  rays.endBatch();
+  survey(false);
+}
+
+// A large mesh must keep triangle numbers greater than 65535.
+{
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, .1, 0, .1, .1, 0, 0, 10, 0, 10]), 3));
+  const indices = new Uint32Array(65538 * 3);
+  indices.set([0, 1, 2, 0, 2, 3], indices.length - 6);
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
+  const cells = cellsOf(g);
+  let step;
+  do step = cells.next(); while (!step.done);
+  assert.equal(step.value.list.at(-1), 65536);
+  assert.equal(step.value.wide[0], 65537);
+}
 
 // Rays that ask only the triangles near them find what THREE.Raycaster finds: turned, scaled and mirrored meshes, all sides, with and without an index.
 {

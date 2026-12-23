@@ -107,6 +107,35 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.ok(g.index.updateRanges.length === 1 && mesh.geometry.attributes.position.array.buffer === g.attributes.position.array.buffer);
   page.dispose(); scene.remove(mesh);
 }
+// One arrival can replace the page while another is waiting for its arrays. A disposed page must never be written again.
+for (const dispose of [false, true]) {
+  const A = make(), B = make(), sources = [
+    { mesh: A, far: box(1), room: [24, 144], load: () => box(4) },
+    { mesh: B, far: box(1), load: () => box(5) }
+  ];
+  const page = createLevelPage({ THREE, scene, material: A.material, cap: 16, sources });
+  page.sync(); page.show(true);
+  const first = page.mesh.geometry, seen = new Set();
+  let release;
+  globalThis.__koopRest = { whole(g, pending) {
+    seen.add(g);
+    if (g === first) pending.push(new Promise(resolve => { release = resolve; }));
+  } };
+  draw(page.mesh); await wait();
+  assert.ok(seen.has(A.geometry) && seen.has(B.geometry) && seen.has(sources[1].far));
+  assert.notEqual(page.mesh.geometry, first);
+  assert.deepEqual(draw(page.mesh), [2, 2, 1, 5, 2, 1]);
+  if (dispose) page.dispose();
+  release(); await wait();
+  if (dispose) assert.ok(!sources[0].hi);
+  else {
+    assert.ok(seen.has(page.mesh.geometry));
+    assert.deepEqual(draw(page.mesh), [4, 2, 1, 5, 2, 1]);
+    page.dispose();
+  }
+  delete globalThis.__koopRest;
+  scene.remove(A, B);
+}
 // Morphing meshes are split over three instanced meshes that keep each instance's weight.
 {
   const m = make(), mesh = new THREE.InstancedMesh(box(2), m.material, 8);
@@ -139,5 +168,32 @@ for (const split of [true, false]) {
   tiers[2].getColorAt(0, c); assert.ok(Math.abs(c.r - 2 / 8) < 1e-6);
   levels.dispose(); scene.remove(mesh);
   assert.ok(tiers.every(m => !m.parent) && mesh.layers.test(camera.layers));
+}
+// A page whose lists are replaced (street-clutter.js) sends places and colours again. The card used to keep the old colours: a heap of
+// rubbish bags took over a shop board's tint and turned green.
+{
+  const sources = [0, 1].map(() => { const mesh = new THREE.InstancedMesh(box(2), new THREE.MeshBasicMaterial(), 1); mesh.setColorAt(0, new THREE.Color(0, 0, 0)); mesh.count = 0; new THREE.Group().add(mesh); return { mesh }; });
+  const page = createLevelPage({ THREE, scene, material: sources[0].mesh.material, name: 'lists', cap: 64, own: true, sources });
+  const card = {}, tables = { places: page.mesh._matricesTexture, colours: page.mesh._colorsTexture };
+  const upload = () => { for (const [k, t] of Object.entries(tables)) {
+    const now = t.image.data; if (card[k + 'v'] === t.version) continue;
+    if (t.whole || !card[k]) card[k] = now.slice(); else for (const { start, count } of t.updateRanges) card[k].set(now.subarray(start, start + count), start);
+    card[k + 'v'] = t.version; t.clearUpdateRanges(); t.onUpdate?.();
+  } };
+  const lists = (...rows) => {
+    rows.forEach(([n, tint, z], k) => { const m = sources[k].mesh, M = new THREE.Matrix4().makeTranslation(tint, 0, z);
+      m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(Array(n).fill(M.elements).flat()), 16);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(tint), 3); m.count = n; });
+    page.sync(); page.show(true); draw(page.mesh); upload();
+    let at = 0; for (const [n, tint, z] of rows) for (let i = 0; i < n; i++, at++) {
+      assert.equal(card.colours[at * 4], tint, 'colour of the new list on the card');
+      assert.deepEqual([...card.places.slice(at * 16 + 12, at * 16 + 15)], [tint, 0, z], 'place of the new list on the card');
+    }
+  };
+  lists([3, .25, -4], [2, .5, -4]);
+  lists([6, .25, -4], [2, .5, -4]); // the second list moves along
+  lists([6, .75, -5], [2, .125, -5]); // as many as before, other things
+  lists([1, .25, -4], [9, .5, -4]);
+  page.dispose();
 }
 console.log(`[PASS] prop versions: ${Object.keys(list).length} props listed, distance, quality, zoom, late detail, morphs, split meshes and cleanup`);
