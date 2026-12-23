@@ -184,13 +184,18 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
         K.q(P(u1, 0, -.08), P(u3, 0, -.08), P(u3, 0, .0), P(u2, 0, lift + .02), '#7b7d7c', 1.05);
       }
     },
+    /** Boarding under a slope, kept below its sag. */
+    soffit(e, r, a, c, sag, hex) {
+      const T = [0, .25, .6, 1], P = (u, t) => mixY(mix(e(u), r(u), t), -.15 - sag * 4 * t * (1 - t) - .05 * t);
+      for (let i = 0; i < 3; i++) K.q(P(a, T[i]), P(a, T[i + 1]), P(c, T[i + 1]), P(c, T[i]), hex, .5);
+    },
     /** Gable roof with its ridge on x. */
     gable({ hx, hz, eave, ridge, upEnd = .22, sag = .12, pitch = .34, segs = 4, hex, rafters = .5, under = '#6d4a35', rafter = '#5b7a68', board = '#7c3a2b', wall = null, ridgeHex = '#3a3f45', ridgeH = .34, wallX = hx - .9, plate = 0 }) {
       const curve = u => (2 * u - 1) ** 2, X = u => (2 * u - 1) * hx;
       for (const s of [-1, 1]) {
         const e = u => [X(s > 0 ? u : 1 - u), eave + upEnd * curve(u) ** 1.5, s * hz], r = u => [X(s > 0 ? u : 1 - u), ridge + upEnd * .5 * curve(u), 0];
         K.slope(e, r, hx * 2, { sag, pitch, segs, hex });
-        for (const [a, c] of [[0, .5], [.5, 1]]) K.q(mixY(e(a), -.14), mixY(r(a), -.2), mixY(r(c), -.2), mixY(e(c), -.14), under, .5);
+        for (const [a, c] of [[0, .5], [.5, 1]]) K.soffit(e, r, a, c, sag, under);
         if (rafters) { const n = Math.round(hx * 2 / rafters); for (let i = 0; i <= n; i++) { const u = lerp(.012, .988, i / n), p = e(u), q = r(u), t = .42; K.beam([p[0], p[1] - .2, p[2] - s * .1], mixY(mix(p, q, t), -.24 - sag * 4 * t * (1 - t)), .11, .11, rafter, .85, i % 1 === 0); } }
       }
       for (const s of [-1, 1]) {
@@ -212,7 +217,7 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
         const he = u => { const v = 2 * u - 1; return [s * hx, eave + up(v), -v * hz * s]; }, hm = u => { const v = 2 * u - 1; return [s * rx, gy + up(v) * .25, -v * gz * s]; };
         K.slope(he, hm, hz * 2, { sag: sag * .5, pitch, segs: Math.ceil(segs / 2), hex });
         for (const [f, w] of [[e, m], [he, hm]]) {
-          for (const [a, c] of [[0, .25], [.25, .75], [.75, 1]]) K.q(mixY(f(a), -.14), mixY(w(a), -.2), mixY(w(c), -.2), mixY(f(c), -.14), under, .5);
+          for (const [a, c] of [[0, .25], [.25, .75], [.75, 1]]) K.soffit(f, w, a, c, sag * .5, under);
           const L = f === e ? hx * 2 : hz * 2, n = Math.round(L / rafters);
           for (let i = 0; i <= n; i++) { const u = lerp(.01, .99, i / n), p = f(u), q = w(u); K.beam([p[0] * .985, p[1] - .2, p[2] * .985], mixY(mix(p, q, .75), -.27), .11, .11, rafter, .85, true); }
         }
@@ -245,7 +250,7 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
     /** Small broadleaf or conifer mass, enough for a yard corner. */
     tree(x, y, z, h, r, { hex = '#4a6b38', trunk = '#5d4a3a', pine = false } = {}) {
       K.cyl(x, z, y - .4, y + h * .5, r * .1 + .05, r * .06 + .03, 6, trunk, { cap: false });
-      const layers = pine ? [[.3, 1, .28], [.5, .78, .26], [.7, .5, .32]] : [[.35, .62, .16], [.48, 1, .22], [.68, .82, .2], [.85, .42, .15]];
+      const layers = pine ? [[.2, 1, .24], [.34, .86, .23], [.48, .7, .22], [.62, .52, .2], [.76, .34, .25]] : [[.35, .62, .16], [.48, 1, .22], [.68, .82, .2], [.85, .42, .15]];
       if (pine) for (const [f, w, t] of layers) K.cyl(x, z, y + h * f, y + h * (f + t), r * w, .05, 8, hex, { cap: false, under: true, off: rng() * 3, k: .85 + rng() * .3 });
       else for (let i = 0; i < layers.length - 1; i++) { const [f, w] = layers[i], [f2, w2] = layers[i + 1]; K.cyl(x, z, y + h * f, y + h * f2, r * w, r * w2, 9, hex, { cap: i === layers.length - 2, under: i === 0, off: i * .3, k: .8 + i * .16 }); }
     },

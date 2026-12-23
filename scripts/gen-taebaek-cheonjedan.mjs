@@ -24,7 +24,7 @@ for (let i = 0; i < 40; i++) {
   s.face([P(a1, -1.25, floor - .1), P(a0, -1.25, floor - .1), P(a0, -1.2, 2.25), P(a1, -1.2, 2.25)], C.dark);
   s.face([P(a0, -.4, 2.3), P(a1, -.4, 2.3), P(a1, -1.25, 2.3), P(a0, -1.25, 2.3)], C.b);
 }
-for (let r = 0; r < 3; r++) range(30, i => { const a = gap + (Math.PI * 2 - gap * 2) * (i + .5) / 30, p = at(a, -1.18, 0); s.stone(p[0], floor - .1 + r * .42, p[2], .66, .5, .4, tone(), { turn: -a }); });
+for (let r = 0; r < 3; r++) range(30, i => { const a = gap + (Math.PI * 2 - gap * 2) * (i + .25 + r % 2 * .5) / 30, p = at(a, -1.18, 0); s.stone(p[0], floor - .1 + r * .42, p[2], .84, .5, .46, tone(), { turn: -a }); });
 range(38, i => { const a = gap + .06 + (Math.PI * 2 - gap * 2 - .12) * (i + .5) / 38, p = at(a, -.78, 0); s.stone(p[0], 2.2, p[2], .74, .22 + s.rng() * .14, .95, tone(), { turn: -a }); });
 // Paved floor.
 const ring = range(28, i => { const a = -i / 28 * Math.PI * 2, p = at(a, -1.1, floor); return p; }); s.face([...ring].reverse(), C.earth);
@@ -33,7 +33,7 @@ for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (Math.hypot(x, z)
 range(9, i => { const y = floor - i * .25, z = B - 1.1 + i * .33; range(3, j => s.box(-.58 + j * .58 + (s.rng() - .5) * .04, y - 1.1, z + .17, .57, y - s.rng() * .02, .36, tone(), { lo: .7 })); });
 for (const k of [-1, 1]) range(6, i => { const z = B - 1 + i * .55, y = Math.max(-1.4, 2 - i * .62); range(3, j => { const v = y - j * .5; if (v > -2) s.stone(k * 1.16, v - .3, z, .62, .56, .66, tone(), { turn: i }); }); });
 // Square altar of nine courses with the inscribed tablet on it.
-range(3, r => { const w = 2.05 - r * .1; for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const q = -w / 2 + w * (i + .5) / 4, e = w / 2 - .2, [x, z] = [[q, e], [q, -e], [e, q], [-e, q]][k]; s.stone(x, floor + r * .3, z - 1, .56, .34, .46, tone(), { turn: i + r }); } });
+range(3, r => { const w = 2.05 - r * .1; for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const q = -w / 2 + w * (i + .3 + r % 2 * .4) / 4, e = w / 2 - .2, [x, z] = [[q, e], [q, -e], [e, q], [-e, q]][k]; s.stone(x, floor + r * .3, z - 1, .7, .36, .52, tone(), { turn: i + r }); } });
 s.box(0, floor, -1, 1.7, floor + .9, 1.7, C.dark); s.box(0, floor + .9, -1, 1.95, floor + 1.04, 1.95, C.c, { vary: .05, bottom: true });
 s.box(0, floor + 1.04, -1.25, .74, floor + 1.18, .42, C.b); 
 const stele = [[-.25, 0], [.25, 0], [.26, .78], [.14, .92], [-.13, .93], [-.26, .8]], Y = floor + 1.16;
@@ -48,5 +48,5 @@ glyph(.2, [[1, 0, 6, 0], [6, 0, 2, 5], [8.5, 0, 8.5, 5], [6.3, 2.5, 8.5, 2.5], [
 // Offering candles in a windproof case.
 for (const x of [-.7, .7]) { s.box(x, floor + 1.04, -.4, .22, floor + 1.3, .2, '#4a4640'); s.box(x, floor + 1.1, -.29, .1, floor + 1.22, .03, '#ffc46a', { glow: true }); }
 // Loose stones and wind clipped azalea scrub at the foot.
-range(26, i => { const a = .5 + i / 26 * 5.3, d = .5 + s.rng() * 1.6, p = at(a, d, 0); s.stone(p[0], -.35 - Math.cos(a) * .55 - s.rng() * .2, p[2], .5 + s.rng() * .5, .5, .5, tone(), { turn: i }); });
+range(18, i => { const a = .5 + i / 18 * 5.3, d = .5 + s.rng() * 1.6, p = at(a, d, 0); s.stone(p[0], -.5 - Math.cos(a) * .6 - s.rng() * .2, p[2], .5 + s.rng() * .5, .5, .5, tone(), { turn: i }); });
 await s.save();

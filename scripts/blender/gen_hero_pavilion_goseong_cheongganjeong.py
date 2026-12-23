@@ -125,6 +125,24 @@ def frame():
         box(G, 'wood', (x, 0, TOP+.85), (.20, 2.9, .24))
 
 
+def soffit(k):
+    """Boarded underside with round rafters, closing the view into the tiles."""
+    xi, zi, yi, xo, zo, yo = 4.05, 2.45, TOP+1.0, 6.25, 4.65, TOP+.60
+    k.quad('5a2a1c', (-xi, yi, -zi), (xi, yi, -zi), (xi, yi, zi), (-xi, yi, zi))
+    for s in (-1, 1):
+        k.quad('4f3a2c', (-xi, yi, s*zi), (xi, yi, s*zi), (xo, yo, s*zo), (-xo, yo, s*zo))
+        k.quad('4f3a2c', (s*xi, yi, -zi), (s*xi, yi, zi), (s*xo, yo, zo), (s*xo, yo, -zo))
+        for i in range(19):
+            t = -1+2*i/18
+            k.beam('8b3a25' if i % 2 else '7d3220', (t*xi, yi-.06, s*zi), (t*(xi+1.6), yo-.05, s*zo), .11)
+            k.box('2f8069', t*(xi+1.6), yo-.11, s*(zo+.01), .12, .12, .03, skip='bk' if s > 0 else 'bf')
+        for i in range(13):
+            t = -1+2*i/12
+            k.beam('8b3a25' if i % 2 else '7d3220', (s*xi, yi-.06, t*zi), (s*xo, yo-.05, t*(zi+1.6)), .11)
+    for i in range(1, 6):  # Ceiling joists
+        k.box('6b3a26', -xi+i*2*xi/6, yi-.16, 0, .14, .15, 2*zi, skip='t')
+
+
 def plaques(k):
     # Original block strokes for the three characters, read from right to left.
     for z, y, w in ((2.98, TOP+.18, 2.3),):
@@ -153,6 +171,7 @@ if __name__ == '__main__':
     frame()
     roof(G, (0, 0), 6.55, 4.95, 4.15, 2.05, TOP+.72, TOP+1.95, TOP+3.65, pitch=.60)
     k.absorb(parts[G])
+    soffit(k)
     plaques(k)
     for x in (-2.8, 0, 2.8):  # Hanging lanterns light the hall after dark
         k.box('ffdf9c', x, TOP-.50, 0, .26, .32, .26, mat='glow')

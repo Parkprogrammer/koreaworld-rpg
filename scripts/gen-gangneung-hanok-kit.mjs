@@ -155,6 +155,21 @@ f.quad([x0, top + .02, s * e], [x1, top + .02, s * e], [x1, top + .3, s * .06], 
     }
   }
 
+  /** Square pond in a dressed stone curb, level with the higher bank, with lotus leaves and flowers. */
+  pond(x0, x1, z0, z1, { leaves = 60, keep = () => true, islet = null } = {}) {
+    const e = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], G = e.map(p => this.g(...p)), top = Math.max(...G, this.g((x0 + x1) / 2, (z0 + z1) / 2)) + .22, low = Math.min(...G) - .8, f = this.frame(0, 0), w = top - .16;
+    const side = (a, b, c, d) => { const n = Math.max(1, Math.round((b - a + d - c) / 3)); for (let i = 0; i < n; i++) { const m = i / n, k = (i + 1) / n, along = b - a > d - c; f.box(along ? a + (b - a) * m : a, along ? a + (b - a) * k : b, low, top, along ? c : c + (d - c) * m, along ? d : c + (d - c) * k, this.tint(C.stone, .13), { ends: true }); } };
+    side(x0 - .45, x1 + .45, z0 - .45, z0); side(x0 - .45, x1 + .45, z1, z1 + .45); side(x0 - .45, x0, z0, z1); side(x1, x1 + .45, z0, z1);
+    const nx = 5; for (let i = 0; i < nx; i++) for (let j = 0; j < nx; j++) { const X = k => x0 + (x1 - x0) * k / nx, Z = k => z0 + (z1 - z0) * k / nx; this.poly([[X(i), w, Z(j)], [X(i + 1), w, Z(j)], [X(i + 1), w, Z(j + 1)], [X(i), w, Z(j + 1)]], this.tint('#33514b', .16), [0, 1, 0]); }
+    if (islet) { const [ix, iz, r] = islet; f.prism(ix, iz, [[w - .3, r * 1.05], [w + .45, r]], 9, this.tint(C.stone, .1)); f.prism(ix, iz, [[w + .45, r], [w + .8, r * .5]], 9, this.tint('#6d7a48', .1), true); }
+    for (let i = 0; i < leaves; i++) {
+      const x = x0 + .7 + this.rng() * (x1 - x0 - 1.4), z = z0 + .7 + this.rng() * (z1 - z0 - 1.4); if (!keep(x, z) || (islet && Math.hypot(x - islet[0], z - islet[1]) < islet[2] + .7)) continue;
+      const r = .32 + this.rng() * .3, h = w + .05 + (i % 3) * .16 + this.rng() * .1, a = this.rng() * 6; this.poly(Array.from({ length: 6 }, (_, k) => [x + Math.cos(a + k * 1.047) * r, h + (k % 2) * .05, z + Math.sin(a + k * 1.047) * r]), this.tint(i % 4 ? '#5f8450' : '#83a062', .14), [0, 1, 0]);
+      if (i % 6 === 0) for (let k = 0; k < 4; k++) { const q = k * 1.57 + a, c = [x + .1, h + .42, z]; this.poly([[c[0], c[1] - .06, c[2]], [c[0] + Math.cos(q) * .16, c[1] + .16, c[2] + Math.sin(q) * .16], [c[0] + Math.cos(q + 1.2) * .16, c[1] + .16, c[2] + Math.sin(q + 1.2) * .16]], this.tint('#e5a5b8', .08), [Math.cos(q), .4, Math.sin(q)]); }
+    }
+    return w;
+  }
+
   shrub(x, z, r = .6, seed = 1, hex = '#48683a') {
     addBlob(this.b, { x, y: this.g(x, z) + r * .55, z, rx: r * 1.1, ry: r * .75, rz: r, shadeHex: '#26401f', midHex: hex, sunHex: '#74904c', jit: .15, sub: 0, flattenBottom: .85, seed });
   }
@@ -202,11 +217,18 @@ class Frame {
     if (cap) { const [y, r] = levels.at(-1); this.poly(Array.from({ length: sides }, (_, i) => { const a = (i + .5) / sides * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }), col, [0, 1, 0]); }
   }
   /** Square bar between two points, open at the inner end. */
-  bar(a, b, w, h, col, end = null) {
+  bar(a, b, w, h, col, end = null, flat = false) {
     const d = norm(sub(b, a)), u = norm(cross(d, [0, 1, 0])).map(v => v * w / 2), P = (q, s, t) => [q[0] + u[0] * s, q[1] + t * h / 2, q[2] + u[2] * s];
-    this.quad(P(a, -1, -1), P(b, -1, -1), P(b, -1, 1), P(a, -1, 1), col, u.map(v => -v)); this.quad(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), col, u);
+    if (!flat) this.quad(P(a, -1, -1), P(b, -1, -1), P(b, -1, 1), P(a, -1, 1), col, u.map(v => -v)); if (!flat) this.quad(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), col, u);
     this.quad(P(a, -1, -1), P(b, -1, -1), P(b, 1, -1), P(a, 1, -1), mul(col, .8), [0, -1, 0]);
     if (end) this.quad(P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1), end, d);
+  }
+  /** Low balustrade along a line at deck height, with splayed uprights and a round rail. */
+  rail(a, b, y, out, hex = C.wood, h = .62) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / .85)), at = (t, o, q) => [a[0] + (b[0] - a[0]) * t + out[0] * o, y + q, a[1] + (b[1] - a[1]) * t + out[1] * o], c = this.s.tint(hex, .05), hint = [out[0], 0, out[1]];
+    this.quad(at(0, 0, 0), at(1, 0, 0), at(1, .07, .3), at(0, .07, .3), mul(c, .8), hint);
+    for (let i = 0; i <= n; i++) this.bar(at(i / n, 0, -.05), at(i / n, .16, h), .06, .06, c);
+    this.bar(at(0, .16, h), at(1, .16, h), .08, .08, mul(c, 1.15));
   }
   /** Ridge of stacked tiles along a line, sides paler than the top course. */
   ridge(pts, w, h, shade = 1) {
@@ -215,11 +237,11 @@ class Frame {
     const P = (i, a, y) => [pts[i][0] + across[i][0] * a * w / 2, pts[i][1] + y, pts[i][2] + across[i][2] * a * w / 2];
     for (let i = 1; i < L; i++) {
       for (const k of [-1, 1]) {
-        this.quad(P(i - 1, k * .8, -.12), P(i, k * .8, -.12), P(i, k * .8, h * .72), P(i - 1, k * .8, h * .72), side, across[i].map(v => v * k));
+        this.quad(P(i - 1, k * .8, -.3), P(i, k * .8, -.3), P(i, k * .8, h * .72), P(i - 1, k * .8, h * .72), side, across[i].map(v => v * k));
         this.quad(P(i - 1, k * 1.1, h * .66), P(i, k * 1.1, h * .66), P(i, 0, h * 1.12), P(i - 1, 0, h * 1.12), top, [across[i][0] * k, 1.5, across[i][2] * k]);
       }
     }
-    for (const i of [0, L - 1]) { const d = sub(pts[i], pts[i ? i - 1 : 1]); this.poly([P(i, -.8, -.12), P(i, .8, -.12), P(i, 1.1, h * .66), P(i, 0, h * 1.12), P(i, -1.1, h * .66)], s.tint(C.tileEnd, .05), d); }
+    for (const i of [0, L - 1]) { const d = sub(pts[i], pts[i ? i - 1 : 1]); this.poly([P(i, -.8, -.3), P(i, .8, -.3), P(i, 1.1, h * .66), P(i, 0, h * 1.12), P(i, -1.1, h * .66)], s.tint(C.tileEnd, .05), d); }
   }
 }
 
@@ -253,13 +275,33 @@ export function publish(s, r, { name, en, gu = '강원 강릉시', guEn = 'Gangn
   writeFileSync(path.join(ROOT, 'contributions/assets', `${s.id}.json`), JSON.stringify({ id: s.id, kind: 'landmark', name: title, files: [`models/heroes/${s.id}.glb`], license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true, origin: [s.lon, s.lat], notes }, null, 2) + '\n');
 }
 
+/** Coursed stone platform with a dressed edge, buried on every side. relief sets rough stones proud of the joints. */
+export function podium(s, f, pw, pd, { low, deepest, rows = 3, stoneW = 1.1, relief = 0 }) {
+  for (const [ax, len, off] of [[0, pw, pd], [1, pd, pw]]) for (const k of [-1, 1]) {
+    const at = (u, y, e = 0) => ax ? [k * (off + e), y, u] : [u, y, k * (off + e)], hint = ax ? [k, 0, 0] : [0, 0, k];
+    const n = Math.min(rows, Math.max(1, Math.round(-deepest / .42)));
+    f.quad(at(-len, low), at(len, low), at(len, deepest), at(-len, deepest), s.tint(C.stoneDark, .05, .8), hint);
+    for (let r = 0; r < n; r++) {
+      const a = deepest + (-.17 - deepest) * r / n, b = deepest + (-.17 - deepest) * (r + 1) / n, m = Math.max(2, Math.round(len * 2 / stoneW));
+      if (relief) { // rough stones over dark joints
+        f.quad(at(-len, a), at(len, a), at(len, b), at(-len, b), s.tint(C.stoneDark, .05, .55), hint); const h = b - a, w = 2 * len / m, j = () => (s.rng() - .5) * .1;
+        for (let i = -(r % 2) / 2; i < m; i++) { const u0 = Math.max(-len, -len + i * w), u1 = Math.min(len, -len + (i + 1) * w), g = .035; if (u1 - u0 > .2) f.poly([at(u0 + g, a + h * .2 + j() * .6, relief), at(u0 + w * .12, a + g, relief), at(u1 - w * .1, a + g, relief), at(u1 - g, b - h * .3 + j() * .6, relief), at(u1 - w * .1, b - g, relief), at(u0 + w * .06, b - g, relief)], s.tint(C.stone, .24, .92), hint); }
+      } else for (let i = 0; i < m; i++) f.quad(at(-len + i / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, b), at(-len + i / m * 2 * len, b), s.tint(C.stone, .16, .86), hint);
+    }
+    const e = .07; // capstones
+    f.quad(at(-len - e, -.17, e), at(len + e, -.17, e), at(len + e, 0, e), at(-len - e, 0, e), s.tint(C.stone, .05, 1.08), hint);
+    f.quad(at(-len - e, 0, e), at(len + e, 0, e), at(len - .4, 0, -.4), at(-len + .4, 0, -.4), s.tint(C.stone, .05, 1.12), [0, 1, 0]);
+  }
+  f.quad([-pw + .4, 0, -pd + .4], [pw - .4, 0, -pd + .4], [pw - .4, 0, pd - .4], [-pw + .4, 0, pd - .4], s.tint(C.soil, .03, .78), [0, 1, 0]);
+}
+
 /** Timber hall under a curved giwa roof. Bays are listed left to right (x) and front to back. Returns its frame and key heights. */
 export function hall(s, o) {
   const count = () => s.b.buckets.reduce((a, q) => a + q.idx.length / 3, 0), t0 = count();
-  const { x, z, rot = 0, bays, deep, wall = {}, pal = {}, fine = true } = o;
+  const { x, z, rot = 0, bays, deep, wall = {}, pal = {}, fine = !o.simple, simple = false } = o;
   const P = { wood: C.wood, beam: C.wood, rafter: C.woodPale, plaster: C.plaster, end: C.woodPale, door: C.woodDark, sof: C.soffit, bracket: C.woodPale, ...pal };
   const pod = { h: .55, over: .9, steps: [], ...o.pod }, floor = o.floor ?? .45, colH = o.colH ?? 2.6, colR = o.colR ?? .14, round = o.round ?? false;
-  const R = { type: 'paljak', ex: 1.25, ez: 1.25, slope: .62, lift: .42, pitch: fine ? .48 : .9, n: fine ? 3 : 2, raft: fine ? .62 : 1.5, double: false, ridge: .36, ...o.roof };
+  const R = { type: 'paljak', ex: 1.25, ez: 1.25, slope: .62, lift: .42, pitch: simple ? 1.7 : fine ? .48 : .9, n: fine ? 3 : 2, raft: simple ? 0 : fine ? .62 : 1.5, double: false, ridge: .36, ...o.roof };
   const W = bays.reduce((a, b) => a + b) / 2, D = deep.reduce((a, b) => a + b) / 2;
   const xs = [-W], zs = [D]; for (const b of bays) xs.push(xs.at(-1) + b); for (const b of deep) zs.push(zs.at(-1) - b);
   const f0 = s.frame(x, z, rot, 0), corner = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => s.g(...f0.xz(a * (W + pod.over), b * (D + pod.over)))));
@@ -268,19 +310,8 @@ export function hall(s, o) {
   // Coursed stone podium
   const pw = W + pod.over, pd = D + pod.over;
   if (!o.noPod) {
-    for (const [ax, len, off] of [[0, pw, pd], [1, pd, pw]]) for (const k of [-1, 1]) {
-      const at = (u, y, e = 0) => ax ? [k * (off + e), y, u] : [u, y, k * (off + e)], hint = ax ? [k, 0, 0] : [0, 0, k];
-      const deepest = gmin - y0 - .25, rows = Math.min(o.podRows ?? (fine ? 3 : 1), Math.max(1, Math.round(-deepest / .42)));
-      f.quad(at(-len, low), at(len, low), at(len, deepest), at(-len, deepest), s.tint(C.stoneDark, .05, .8), hint);
-      for (let r = 0; r < rows; r++) {
-        const a = deepest + (-.17 - deepest) * r / rows, b = deepest + (-.17 - deepest) * (r + 1) / rows, m = Math.max(2, Math.round(len * 2 / (o.stoneW ?? (fine ? 1.1 : 1.8))));
-        for (let i = 0; i < m; i++) f.quad(at(-len + i / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, b), at(-len + i / m * 2 * len, b), s.tint(C.stone, .16, .86), hint);
-      }
-      const e = .07; // capstones
-      f.quad(at(-len - e, -.17, e), at(len + e, -.17, e), at(len + e, 0, e), at(-len - e, 0, e), s.tint(C.stone, .05, 1.08), hint);
-      f.quad(at(-len - e, 0, e), at(len + e, 0, e), at(len - .4, 0, -.4), at(-len + .4, 0, -.4), s.tint(C.stone, .05, 1.12), [0, 1, 0]);
-    }
-    f.quad([-pw + .4, 0, -pd + .4], [pw - .4, 0, -pd + .4], [pw - .4, 0, pd - .4], [-pw + .4, 0, pd - .4], s.tint(C.soil, .03, .78), [0, 1, 0]);
+    podium(s, f, pw, pd, { low, deepest: gmin - y0 - .25, rows: o.podRows ?? (fine ? 3 : 1), stoneW: o.stoneW ?? (fine ? 1.1 : 1.8), relief: o.relief });
+    (pod.tiers ?? []).forEach((t, i) => podium(s, s.frame(x, z, rot, y0 - pod.drop * (i + 1)), pw + t, pd + t, { low: low + pod.drop * (i + 1), deepest: gmin - y0 + pod.drop * (i + 1) - .25, rows: 2, stoneW: 1, relief: o.relief }));
   }
   for (const [side, at, w = 1.6] of pod.steps) {
     const k = side === 'f' ? 1 : side === 'b' ? -1 : 0, m = side === 'r' ? 1 : -1;
@@ -298,7 +329,7 @@ export function hall(s, o) {
   const inner = o.inner ?? [];
   const spots = [...xs.flatMap((px, i) => zs.map((pz, j) => [px, pz, i, j])).filter(([, , i, j]) => i === 0 || j === 0 || i === xs.length - 1 || j === zs.length - 1 || inner.some(q => q[0] === i && q[1] === j))];
   for (const [px, pz] of spots) {
-    f.prism(px, pz, [[-.06, colR * 1.9], [.16, colR * 1.55]], round && fine ? 8 : 4, s.tint(C.stone, .1), true);
+    if (!simple) f.prism(px, pz, [[-.06, colR * 1.9], [.16, colR * 1.55]], round && fine ? 8 : 4, s.tint(C.stone, .1), true);
     const c = s.tint(P.wood, .1);
     f.prism(px, pz, round && !fine ? [[.12, colR * 1.05], [ct, colR * .9]] : round ? [[.12, colR * 1.02], [ct * .4, colR * 1.08], [ct, colR * .86]] : [[.12, colR * 1.25], [ct, colR * 1.2]], round ? (fine ? 8 : 6) : 4, c);
   }
@@ -316,7 +347,7 @@ export function hall(s, o) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     const at = (u, y, e) => [a[0] + d[0] * u + n[0] * e, y, a[1] + d[1] * u + n[1] * e], h = [n[0], 0, n[1]];
     const q = (u0, u1, y0, y1, e, col, bucket = 0) => f.quad(at(u0, y0, e), at(u1, y0, e), at(u1, y1, e), at(u0, y1, e), col, h, bucket);
-    const slab = (u0, u1, y0, y1, e0, e1, col) => { q(u0, u1, y0, y1, e1, col); f.quad(at(u0, y0, e0), at(u1, y0, e0), at(u1, y0, e1), at(u0, y0, e1), mul(col, .65), [0, -1, 0]); f.quad(at(u0, y1, e0), at(u1, y1, e0), at(u1, y1, e1), at(u0, y1, e1), mul(col, 1.05), [0, 1, 0]); };
+    const slab = (u0, u1, y0, y1, e0, e1, col) => { q(u0, u1, y0, y1, e1, col); if (!fine) return; f.quad(at(u0, y0, e0), at(u1, y0, e0), at(u1, y0, e1), at(u0, y0, e1), mul(col, .65), [0, -1, 0]); f.quad(at(u0, y1, e0), at(u1, y1, e0), at(u1, y1, e1), at(u0, y1, e1), mul(col, 1.05), [0, 1, 0]); };
     return { L, at, q, slab, d, h };
   };
   const shade = (hex, k = .72) => { const a = s.tint(hex, .03, .98), b = mul(a, k); return [a, a, b, b]; };
@@ -325,7 +356,7 @@ export function hall(s, o) {
     F.q(u0, u1, a, b, .0, wood);
     F.q(u0 + fr, u1 - fr, sill + fr, b - fr, .012, s.tint(C.paper, .03), 2);
     if (kind === 'full') F.q(u0 + fr, u1 - fr, a + fr, sill - .02, .012, s.tint(P.panel ?? P.wood, .06, .85));
-    const n = Math.max(2, Math.round((u1 - u0) / (fine ? .16 : .24))), t = fine ? .011 : .014;
+    const n = simple ? 3 : Math.max(2, Math.round((u1 - u0) / (fine ? .16 : .24))), t = fine ? .011 : .014;
     for (let i = 1; i < n; i++) { const u = u0 + fr + (u1 - u0 - 2 * fr) * i / n; F.q(u - t, u + t, sill + fr, b - fr, .026, wood); }
     const rows = o.lattice === 'grid' ? Array.from({ length: 7 }, (_, i) => (i + 1) / 8) : fine ? [.08, .14, .46, .52, .58, .88, .94] : [.12, .5, .88];
     for (const r of rows) { const y = sill + fr + (b - sill - 2 * fr) * r; F.q(u0 + fr, u1 - fr, y - t, y + t, .03, wood); }
@@ -380,7 +411,7 @@ export function hall(s, o) {
     }
   }
 
-  const t1 = count(), top = roof(s, f, { W, D, yw: ct + .32, P, fine, ...R });
+  const t1 = count(), top = roof(s, f, { W, D, yw: ct + .32, P, fine, simple, ...R });
   if (o.plaque) { // name board over the given bay, strokes only hint at the lettering
     const [i, chars, w = 1.5] = o.plaque, m = (xs[i] + xs[i + 1]) / 2, y = ct + .02, F = face([m - w / 2, D + .22], [m + w / 2, D + .22], [0, 1]);
     f.quad(F.at(0, y - .1, 0), F.at(w, y - .1, 0), F.at(w, y + .5, .16), F.at(0, y + .5, .16), s.tint(P.plaqueFrame ?? '#4a3024', .03), F.h); f.quad(F.at(.06, y - .04, .02), F.at(w - .06, y - .04, .02), F.at(w - .06, y + .44, .165), F.at(.06, y + .44, .165), s.tint(P.plaque ?? '#1d1a18', .02), F.h);
@@ -392,7 +423,7 @@ export function hall(s, o) {
   return { solid, f, y0, floorY: y0 + floor, ct, top: y0 + top, W, D, xs, zs, pw, pd, body: box(W + .1, D + .1, top), podium: { pts: box(pw, pd, 0).pts, h: +y0.toFixed(2) } };
 }
 
-export function roof(s, f, { fine = true, W, D, yw, P, type, ex, ez, slope, lift, pitch, n, raft, double: dbl, ridge, gable, gableHex = C.plaster }) {
+export function roof(s, f, { fine = true, simple = false, W, D, yw, P, type, ex, ez, slope, lift, pitch, n, raft, double: dbl, ridge, gable, gableHex = C.plaster }) {
   const X = W + ex, Z = D + ez, rise = Z * slope, mat = type === 'matbae', dg = mat ? 0 : (gable ?? Math.min(Z * .52, ex + W * .35)), gx = X - dg, eave = yw + .02;
   const curve = t => t * (.66 + .34 * t), up = (c, d) => lift * Math.pow(Math.max(0, 1 - c / Math.max(3.4, Math.min(X, Z) * .85)), 2.1) * Math.max(0, 1 - d / (Z * .8));
   const flare = (c, d) => .22 * Math.pow(Math.max(0, 1 - c / 3), 2) * Math.max(0, 1 - d / 1.2);
@@ -404,6 +435,7 @@ export function roof(s, f, { fine = true, W, D, yw, P, type, ex, ez, slope, lift
     const m = Math.max(1, Math.round((b - a) / step));
     for (let i = 0; i < m; i++) {
       const u = [a + (b - a) * i / m, a + (b - a) * (i + .5) / m, a + (b - a) * (i + 1) / m], dm = q => da + (db - da) * (q - a) / (b - a), base = s.tint(C.tile, .13), ns = Math.max(1, Math.round(segs * Math.max(dm(u[1]), .1) / Z + .3));
+      if (simple) { const A = k => pt(u[0], dm(u[0]) * k / ns), E = k => pt(u[2], dm(u[2]) * k / ns), lo = q => [q[0], q[1] - .2, q[2]]; for (let k = 0; k < ns; k++) f.quad(A(k), E(k), E(k + 1), A(k + 1), mul(base, i % 2 ? 1.05 : .82), hint); f.quad(lo(A(0)), lo(E(0)), E(0), A(0), s.tint(C.tileEnd, .1, .5), [hint[0], 0, hint[2]]); continue; }
       const at = (j, k) => { const p = pt(u[j], dm(u[j]) * k / ns); return j === 1 ? [p[0], p[1] + .075, p[2]] : p; };
       for (let k = 0; k < ns; k++) { const c = mul(base, .9 + s.rng() * .2); f.quad(at(0, k), at(1, k), at(1, k + 1), at(0, k + 1), c, hint); f.quad(at(1, k), at(2, k), at(2, k + 1), at(1, k + 1), mul(c, .78), hint); }
       const [A, B, E] = [at(0, 0), at(1, 0), at(2, 0)], down = q => [q[0], q[1] - (fine ? .1 : .19), q[2]], h = [hint[0], 0, hint[2]];
@@ -421,7 +453,7 @@ export function roof(s, f, { fine = true, W, D, yw, P, type, ex, ez, slope, lift
   }
   // Gables with barge boards
   for (const k of [-1, 1]) {
-    const gi = mat ? W + .05 : gx - .22, ds = Array.from({ length: 5 }, (_, i) => dg + (Z - dg) * i / 4), sk = (d, e, dy) => { const p = long(gx - .01, d, 1); return [k * e, p[1] + dy, Z - d]; };
+    const gi = mat ? W + .05 : gx - .22, ds = Array.from({ length: fine ? 5 : 3 }, (_, i) => dg + (Z - dg) * i / (fine ? 4 : 2)), sk = (d, e, dy) => { const p = long(gx - .01, d, 1); return [k * e, p[1] + dy, Z - d]; };
     const line = ds.map(d => sk(d, gi, -.1)), back = [...line].reverse().slice(1).map(p => [p[0], p[1], -p[2]]);
     const lowY = mat ? yw - .05 : yy(dg, Z) - .05, g = [...line, ...back]; g[0] = [g[0][0], Math.max(lowY, g[0][1] - .05), g[0][2]];
     if (mat) f.poly([[k * gi, lowY, D], ...line.filter(p => p[2] < D), ...back.filter(p => p[2] > -D), [k * gi, lowY, -D]], s.tint(gableHex, .03, .7), [k, 0, 0]);
@@ -436,18 +468,18 @@ export function roof(s, f, { fine = true, W, D, yw, P, type, ex, ez, slope, lift
   // Soffit and rafters
   const wallAt = (u, L) => Math.max(-L, Math.min(L, u));
   const under = (pt, half, wl, other, k, side) => {
-    const m = raft && raft < .8 ? 8 : 6, inn = u => side ? [k * other, yw + .22, wallAt(u, wl)] : [wallAt(u, wl), yw + .22, k * other], col = s.tint(P.sof, .03, .62), outc = s.tint(P.sof, .03, .95), drop = p => [p[0], p[1] - .23, p[2]];
+    const m = simple ? 4 : raft && raft < .8 ? 8 : 6, inn = u => side ? [k * other, yw + .22, wallAt(u, wl)] : [wallAt(u, wl), yw + .22, k * other], col = s.tint(P.sof, .03, .62), outc = s.tint(P.sof, .03, fine ? .9 : .6), drop = p => [p[0], p[1] - .23, p[2]];
     for (let i = 0; i < m; i++) { const a = -half + 2 * half * i / m, b = -half + 2 * half * (i + 1) / m; f.quad(drop(pt(a, .04, k)), drop(pt(b, .04, k)), inn(b), inn(a), [outc, outc, col, col], [0, -1, 0]); }
     if (!raft) return;
     const c = Math.round(2 * half / raft);
     for (let i = 0; i <= c; i++) {
-      const u = -half + .12 + (2 * half - .24) * i / c, e = pt(u, .2, k), w = inn(u); f.bar([w[0], yw + .1, w[2]], [e[0], e[1] - .33 - (dbl ? .1 : 0), e[2]].map((v, j) => dbl ? w[j] * .3 * (j === 1 ? 0 : 1) + (j === 1 ? v + .06 : v * .7) : v), .13, .13, s.tint(P.rafter, .08, .8), s.tint(P.end, .05));
+      const u = -half + .12 + (2 * half - .24) * i / c, e = pt(u, .2, k), w = inn(u); f.bar([w[0], yw + .1, w[2]], [e[0], e[1] - .33 - (dbl ? .1 : 0), e[2]].map((v, j) => dbl ? w[j] * .3 * (j === 1 ? 0 : 1) + (j === 1 ? v + .06 : v * .7) : v), .13, .13, s.tint(P.rafter, .08, .8), s.tint(P.end, .05), !fine);
       if (dbl) f.bar([w[0] * .5 + e[0] * .5, e[1] - .16, w[2] * .5 + e[2] * .5], [e[0], e[1] - .3, e[2]], .1, .1, s.tint(P.flying ?? P.rafter, .08, .9), s.tint(P.end, .05));
     }
   };
   for (const k of [-1, 1]) { under(long, X, mat ? X : W, D, k, false); if (!mat) under(end, Z, D, W, k, true); }
   // Ridges
-  const nr = fine ? 4 : 2, crest = yy(Z, 99), rr = Array.from({ length: fine ? 7 : 5 }, (_, i) => { const u = -1 + i / (fine ? 3 : 2); return [u * (gx - .02), crest + .1 + Math.pow(Math.abs(u), 3) * .2, 0]; });
+  const nr = fine ? 4 : simple ? 1 : 2, crest = yy(Z, 99), rr = Array.from({ length: fine ? 7 : simple ? 3 : 5 }, (_, i) => { const u = -1 + i / (fine ? 3 : simple ? 1 : 2); return [u * (gx - .02), crest + .1 + Math.pow(Math.abs(u), 3) * .2, 0]; });
   f.ridge(rr, .34, ridge);
   for (const k of [-1, 1]) for (const m of [-1, 1]) {
     const rake = Array.from({ length: nr + 1 }, (_, i) => { const d = Z - .12 - (Z - .12 - dg - (mat ? .1 : 0)) * i / nr, p = long(k * (gx - .16), d, m); return [p[0], p[1] + .06 + (i === nr ? .1 : 0), p[2]]; });

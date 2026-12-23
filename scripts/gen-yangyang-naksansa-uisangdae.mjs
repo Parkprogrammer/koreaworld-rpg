@@ -28,7 +28,7 @@ export const noise = (x, z, s = 0) => {
 export class Kit {
   constructor(seed = 1) {
     this.b = createHeritageBuilder({ matteOpts: { rough: .88, metal: 0 }, emissive: [1, .66, .3], seed });
-    this.r = mulberry32(seed); this.t = { c: 1, s: 0, x: 0, y: 0, z: 0 };
+    this.r = mulberry32(seed); this.t = { c: 1, s: 0, x: 0, y: 0, z: 0 }; this.eco = false; // eco: lighter parts for the outer halls of a large compound
   }
   at(x, y, z, ry, fn) {
     const o = this.t, c = Math.cos(ry), s = Math.sin(ry), [X, Y, Z] = this.p([x, y, z]);
@@ -81,18 +81,19 @@ export class Kit {
     if (cap) for (const [j, s] of [[0, 1], [L - 1, -1]]) { const q = pts.slice(j * w, j * w + n); this.face(s > 0 ? q.reverse() : q, cl[j * w]); }
   }
   // Straight timber of rectangular section from a to b, optional coloured end at a.
-  beam(a, b, w, h, col, { end = null, top = false, far = false, lo = 1 } = {}) {
+  beam(a, b, w, h, col, { end = null, top = false, far = false, lo = 1, flat = false } = {}) {
     const d = unit(sub(b, a)), s = unit(cross(d, Math.abs(d[1]) > .97 ? [1, 0, 0] : [0, 1, 0])), u = cross(s, d);
     const q = (p, i, j) => p.map((k, m) => k + s[m] * i * w / 2 + u[m] * j * h / 2), D = mul(col, lo);
-    this.face([q(a, 1, -1), q(b, 1, -1), q(b, 1, 1), q(a, 1, 1)], col); this.face([q(b, -1, -1), q(a, -1, -1), q(a, -1, 1), q(b, -1, 1)], col);
+    if (!flat) this.face([q(a, 1, -1), q(b, 1, -1), q(b, 1, 1), q(a, 1, 1)], col); if (!flat) this.face([q(b, -1, -1), q(a, -1, -1), q(a, -1, 1), q(b, -1, 1)], col);
     this.face([q(a, -1, -1), q(b, -1, -1), q(b, 1, -1), q(a, 1, -1)], D); if (top) this.face([q(a, 1, 1), q(b, 1, 1), q(b, -1, 1), q(a, -1, 1)], col);
     if (end !== false) this.face([q(a, -1, -1), q(a, 1, -1), q(a, 1, 1), q(a, -1, 1)], end || col); if (far) this.face([q(b, 1, -1), q(b, -1, -1), q(b, -1, 1), q(b, 1, 1)], col);
   }
   // Tile ridge with a rounded top and a pale mortar foot, following a path of [x,y,z].
   ridge(path, w, h, col = C.ridge) {
-    const prof = [[-1, 0], [-1, .3], [-.86, .32], [-.8, .78], [0, 1], [.8, .78], [.86, .32], [1, .3], [1, 0]], cl = [1.9, 1.9, .8, .9, 1.25, .9, .8, 1.9, 1.9];
+    const e = this.eco; if (e && path.length > 4) path = path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
+    const prof = e ? [[-1, 0], [-.8, .7], [0, 1], [.8, .7], [1, 0]] : [[-1, 0], [-1, .3], [-.86, .32], [-.8, .78], [0, 1], [.8, .78], [.86, .32], [1, .3], [1, 0]], cl = e ? [1.5, .9, 1.25, .9, 1.5] : [1.9, 1.9, .8, .9, 1.25, .9, .8, 1.9, 1.9];
     const L = path.length, R = path.map((p, j) => { const d = unit(sub(path[Math.min(L - 1, j + 1)], path[Math.max(0, j - 1)])), s = unit(cross(d, [0, 1, 0])); return prof.map(([a, b]) => [p[0] + s[0] * a * w / 2, p[1] + b * h, p[2] + s[2] * a * w / 2]); });
-    for (let j = 0; j < L - 1; j++) for (const i of [0, 2, 3, 4, 5, 7]) this.face([R[j][i], R[j + 1][i], R[j + 1][i + 1], R[j][i + 1]].reverse(), [cl[i], cl[i], cl[i + 1], cl[i + 1]].reverse().map(k => mul(col, k)));
+    for (let j = 0; j < L - 1; j++) for (const i of e ? [0, 1, 2, 3] : [0, 2, 3, 4, 5, 7]) this.face([R[j][i], R[j + 1][i], R[j + 1][i + 1], R[j][i + 1]].reverse(), [cl[i], cl[i], cl[i + 1], cl[i + 1]].reverse().map(k => mul(col, k)));
     this.face(R[0], mul(col, .8)); this.face([...R[L - 1]].reverse(), mul(col, .8));
   }
   // Parallel tile courses. S(x,t) gives the surface, top(x) the t where that course meets a hip or the ridge.
@@ -124,17 +125,17 @@ export class Kit {
     for (let i = 0; i < seg; i++) {
       const a = lo(E(us[i]), th), b = lo(E(us[i + 1]), th), c = I(us[i + 1]), d = I(us[i]), q = [a, b, c, d], k = [mul(C.red, .8), mul(C.red, .8), mul(C.redDark, .7), mul(C.redDark, .7)];
       side > 0 ? this.face(q.reverse(), k.reverse()) : this.face(q, k);
-      const a1 = L(a, d, .06), b1 = L(b, c, .06); this.beam(lo(a1, .02), lo(b1, .02), .09, .1, C.red, { end: false });
+      const a1 = L(a, d, .06), b1 = L(b, c, .06); if (this.eco) { const q = [lo(a1, .1), lo(b1, .1), b1, a1]; this.face(side > 0 ? q : q.reverse(), C.red); } else this.beam(lo(a1, .02), lo(b1, .02), .09, .1, C.red, { end: false });
     }
     const n = Math.max(3, Math.round(2 * half / step));
     for (let i = 0; i < n; i++) {
       const u = -1 + (2 * i + 1) / n, a = lo(E(u), th), b = I(u), k = this.v(col, .12);
       if (dbl) { this.beam(lo(L(a, b, .035), .06), lo(L(a, b, .5), .05), .1, .1, k, { end: C.cream, lo: .6 }); this.beam(lo(L(a, b, .4), .17), lo(L(a, b, 1), .1), .13, .13, k, { end: tip, lo: .55 }); }
-      else this.beam(lo(L(a, b, .05), .08), lo(b, .08), .13, .13, k, { end: tip, lo: .55 });
+      else this.beam(lo(L(a, b, .05), .08), lo(b, .08), .13, .13, k, { end: tip, lo: .55, flat: this.eco });
     }
   }
   // Hip-and-gable (paljak) or gable (matbae) giwa roof centred on x,z = 0.
-  roof({ W, D, y, H, R, tg = .42, lift = .5, pitch = .36, rows = 5, px, pz, plate, step = .5, dbl = true, gable = 'paljak', big = 1, brick = false, tip, col, seg = 12 }) {
+  roof({ W, D, y, H, R, tg = .42, lift = .5, pitch = .36, rows = 5, px, pz, plate, step = .5, dbl = true, gable = 'paljak', big = 1, brick = false, tip, col, seg = 12, rear = false }) {
     const m = gable === 'matbae'; if (m) { R = W; tg = 0; }
     const f = t => y + H * (.58 * t + .42 * t * t), hw = t => (m || t >= tg ? R : lerp(W, R, t / tg)), hd = t => D * (1 - t), Ld = Math.min(5, D * .9), cs = .16 * lift / .5;
     const g = (d, t) => Math.max(0, 1 - Math.max(0, d) / Ld) ** 2.4 * (m ? (1 - t) * .5 : Math.max(0, 1 - t / tg) ** 1.2);
@@ -144,17 +145,17 @@ export class Kit {
     const topX = x => Math.abs(x) <= R + 1e-6 ? 1 : tg * (W - Math.abs(x)) / (W - R), topZ = z => Math.min(tg, 1 - Math.abs(z) / D);
     const o = { step, dbl, seg, ...(tip && { tip }), ...(col && { col }) };
     for (const s of [1, -1]) {
-      this.tiles(front(s), W, topX, { pitch, rows }); this.eave(u => front(s)(u * W, 0), u => [Math.max(-px, Math.min(px, u * W)) * (m ? W / px * .985 : 1), plate, s * pz], W, { ...o, side: s });
+      const lite = rear && s < 0; this.tiles(front(s), W, topX, { pitch, rows: lite ? Math.ceil(rows / 2) : rows }); this.eave(u => front(s)(u * W, 0), u => [Math.max(-px, Math.min(px, u * W)) * (m ? W / px * .985 : 1), plate, s * pz], W, { ...o, side: s, step: lite ? step * 2.5 : step });
       if (!m) { this.tiles(side(s), D, topZ, { pitch, rows: Math.max(2, rows - 2) }); this.eave(u => side(s)(u * D, 0), u => [s * px, plate, Math.max(-pz, Math.min(pz, u * D))], D, { ...o, side: -s, seg: Math.max(6, seg - 4) }); }
       // gable wall, barge boards and verge
       const gx = s * (m ? px + .06 : R - .5), z0 = hd(tg) * (m ? 1 : .96), N = 5, prof = [];
       for (let i = 0; i <= N * 2; i++) { const t = i <= N ? lerp(tg, 1, i / N) : lerp(1, tg, (i - N) / N); prof.push([gx, f(t) - .12 + (t === tg && m ? 0 : 0), (i <= N ? 1 : -1) * hd(t) * (m ? 1 : .97)]); }
       if (!m) { const c = brick ? C.brick : C.redDark; this.face(s > 0 ? prof : [...prof].reverse(), mul(c, .9)); const zz = z0; this.face(s > 0 ? [[R, f(tg), zz], [R, f(tg), -zz], [gx, f(tg) + .1, -zz], [gx, f(tg) + .1, zz]] : [[-R, f(tg), -zz], [-R, f(tg), zz], [gx, f(tg) + .1, zz], [gx, f(tg) + .1, -zz]], C.tile);
-        const nb = brick ? 0 : Math.round(z0 / .32); for (let i = -nb + 1; i < nb; i++) { const z = i / nb * z0, t = 1 - Math.abs(z) / D; this.box(gx - .03, gx + .03, f(tg), f(t) - .2, z - .035, z + .035, mul(C.red, .75), { skip: 'tb' + (s > 0 ? 'w' : 'e') }); }
+        const nb = brick || this.eco ? 0 : Math.round(z0 / .32); for (let i = -nb + 1; i < nb; i++) { const z = i / nb * z0, t = 1 - Math.abs(z) / D; this.box(gx - .03, gx + .03, f(tg), f(t) - .2, z - .035, z + .035, mul(C.red, .75), { skip: 'tb' + (s > 0 ? 'w' : 'e') }); }
         if (brick) for (let j = 0; j < 6; j++) { const h = f(tg) + .2 + j * (H * .09), t = Math.min(.97, (() => { let q = tg; while (q < 1 && f(q) < h + .25) q += .01; return q; })()), w = hd(t) * .95; if (w > .2) this.box(gx - .03, gx + .03, h, h + .09, -w, w, C.lime, { skip: (s > 0 ? 'w' : 'e') + 'tb' }); }
       } else { this.face((s > 0 ? prof : [...prof].reverse()), mul(C.plaster, .85)); for (const q of [.3, .62]) { const h = plate + (f(1) - plate) * q, w = pz * (1 - q) * .95; this.box(Math.min(gx, gx + s * .1), Math.max(gx, gx + s * .1), h - .12, h + .12, -w, w, C.red, { skip: '' }); } this.box(Math.min(gx, gx + s * .1), Math.max(gx, gx + s * .1), plate, f(1) - .4, -.14, .14, C.red, { skip: 't' }); }
-      for (const q of [1, -1]) for (let i = 0; i < 4; i++) {
-        const t0 = lerp(tg, 1, i / 4), t1 = lerp(tg, 1, (i + 1) / 4), a = front(q)(s * R, t0), b = front(q)(s * R, t1), dn = (v, d) => [v[0] + s * .02, v[1] - d, v[2]], h = .42 * big;
+      for (const q of [1, -1]) for (let i = 0, e = this.eco ? 2 : 4; i < e; i++) {
+        const t0 = lerp(tg, 1, i / e), t1 = lerp(tg, 1, (i + 1) / e), a = front(q)(s * R, t0), b = front(q)(s * R, t1), dn = (v, d) => [v[0] + s * .02, v[1] - d, v[2]], h = .42 * big;
         const Q = [dn(a, h), dn(a, -.02), dn(b, -.02), dn(b, h)], K = [C.redDark, C.red, C.red, C.redDark]; (s * q > 0) ? this.face(Q.reverse(), K) : this.face(Q, K);
         const I = [dn(a, h), dn(b, h), [gx, b[1] - .25, b[2]], [gx, a[1] - .25, a[2]]]; this.face(I, mul(C.redDark, .7), { n: [0, -1, 0] });
       }
@@ -209,6 +210,7 @@ export class Kit {
   }
   // Bracket cluster above a post, projecting toward local +Z.
   bracket(x, y, z, ry, tiers = 2, k = 1) {
+    if (this.eco) return this.at(x, y, z, ry, () => { this.box(-.38 * k, .38 * k, .06 * k, .24 * k, -.02, .1 * k, C.jade, { lo: .5, skip: 'tn' }); const a = [-.07 * k, 0, 0], b = [-.07 * k, .1 * k, .5 * k], c = [-.07 * k, .32 * k, .62 * k], d = [-.07 * k, .4 * k, 0], m = q => [-q[0], q[1], q[2]]; this.face([a, b, c, d], C.jade); this.face([a, b, c, d].map(m).reverse(), C.jade); this.face([b, m(b), m(c), c], C.cream); this.face([a, m(a), m(b), b], C.redDark); });
     this.at(x, y, z, ry, () => {
       this.box(-.17 * k, .17 * k, 0, .15 * k, -.17 * k, .17 * k, C.ochre, { lo: .6, skip: 'tn' });
       for (let i = 0; i < tiers; i++) {
@@ -223,6 +225,11 @@ export class Kit {
   // One lattice door leaf in the XY plane facing +Z.
   leaf(x0, x1, y0, y1, z, { n = 4, m = 5, flower = false, panel = .3, frame = C.jade, lit = true } = {}) {
     const f = .07, ym = y0 + (y1 - y0) * panel;
+    if (this.eco) {
+      const R = (a, b, c, d, o, q, g) => this.face([[a, c, z + o], [b, c, z + o], [b, d, z + o], [a, d, z + o]], q, { glow: g }); if (panel > .1) { R(x0, x1, y0, ym, .02, frame); R(x0 + .1, x1 - .1, y0 + .1, ym - .08, .04, C.ochre); }
+      R(x0, x1, ym, y1, .015, C.paper, lit); R(x0, x0 + f, ym, y1, .04, frame); R(x1 - f, x1, ym, y1, .04, frame); R(x0 + f, x1 - f, y1 - f, y1, .04, frame); R(x0 + f, x1 - f, ym, ym + f, .04, frame);
+      for (const t of [1 / 3, 2 / 3]) { R(lerp(x0, x1, t) - .015, lerp(x0, x1, t) + .015, ym + f, y1 - f, .035, mul(frame, .8)); R(x0 + f, x1 - f, lerp(ym, y1, t) - .015, lerp(ym, y1, t) + .015, .035, mul(frame, .8)); } return;
+    }
     this.box(x0, x1, y0, ym, z, z + .05, frame, { lo: .7, skip: 'btn' }); this.box(x0 + .13, x1 - .13, y0 + .12, ym - .1, z + .05, z + .062, C.ochre, { skip: 'bnew' });
     this.face([[x0, ym, z + .015], [x1, ym, z + .015], [x1, y1, z + .015], [x0, y1, z + .015]], C.paper, { glow: lit });
     for (const [a, b, c, d] of [[x0, x0 + f, ym, y1], [x1 - f, x1, ym, y1], [x0 + f, x1 - f, y1 - f, y1], [x0 + f, x1 - f, ym, ym + f]]) this.box(a, b, c, d, z, z + .06, frame, { skip: 'btn' });
@@ -234,7 +241,7 @@ export class Kit {
   hall({ xs, zs, y = 0, h = 3, post = .19, sides = {}, tiers = 2, bk = 1, mid = 1, roof, leaves = 3, plaque = 0, base = true, wallCol = C.plaster, n = 10 }) {
     const [x0, x1, z0, z1] = [xs[0], xs.at(-1), zs[0], zs.at(-1)], top = y + h, S = { front: 'door', back: 'wall', left: 'wall', right: 'wall', ...sides };
     const P = []; for (const x of xs) for (const z of zs) if (x === x0 || x === x1 || z === z0 || z === z1) P.push([x, z]);
-    for (const [x, z] of P) { if (base) this.post(x, z, [[y - .05, post * 1.9, .8], [y + .12, post * 1.6, 1.1]], 7, C.stone, { cap: true, wob: .16 }); this.post(x, z, [[y + (base ? .1 : 0), post * .98, .75], [y + h * .35, post * 1.06], [top - .5, post * .92], [top - .45, post * .92, .6], [top, post * .88, .5]], n, C.red); }
+    for (const [x, z] of P) if (this.eco) { if (base) this.box(x - post * 1.4, x + post * 1.4, y - .05, y + .12, z - post * 1.4, z + post * 1.4, C.stone, { skip: 'b' }); this.post(x, z, [[y + (base ? .1 : 0), post, .8], [top, post * .9, .75]], 6, C.red); } else { if (base) this.post(x, z, [[y - .05, post * 1.9, .8], [y + .12, post * 1.6, 1.1]], 7, C.stone, { cap: true, wob: .16 }); this.post(x, z, [[y + (base ? .1 : 0), post * .98, .75], [y + h * .35, post * 1.06], [top - .5, post * .92], [top - .45, post * .92, .6], [top, post * .88, .5]], n, C.red); }
     const runs = [['front', xs, z1, 0], ['back', [...xs].reverse().map(v => -v), -z0, Math.PI], ['right', [...zs].reverse().map(v => -v), x1, Math.PI / 2], ['left', zs, -x0, -Math.PI / 2]];
     for (const [name, us, d, ry] of runs) this.at(0, 0, 0, ry, () => {
       const a = us[0], b = us.at(-1), kind = S[name];
@@ -242,13 +249,13 @@ export class Kit {
       for (let i = 0; i < us.length - 1; i++) {
         const u0 = us[i] + post * .8, u1 = us[i + 1] - post * .8, w = u1 - u0, k = Array.isArray(kind) ? kind[i] : kind, t = top - .36;
         // painted ends of the tie beam
-        for (const [p, q] of [[us[i] + .24, us[i] + .24 + w * .16], [us[i + 1] - .24 - w * .16, us[i + 1] - .24]]) { this.face([[p, top - .3, d + .118], [q, top - .3, d + .118], [q, top - .06, d + .118], [p, top - .06, d + .118]], C.ochre); this.face([[p + .05, top - .25, d + .126], [q - .05, top - .25, d + .126], [q - .05, top - .11, d + .126], [p + .05, top - .11, d + .126]], C.blue); }
+        if (!this.eco || i % 2 === 0) for (const [p, q] of [[us[i] + .24, us[i] + .24 + w * .16], [us[i + 1] - .24 - w * .16, us[i + 1] - .24]]) { this.face([[p, top - .3, d + .118], [q, top - .3, d + .118], [q, top - .06, d + .118], [p, top - .06, d + .118]], C.ochre); this.face([[p + .05, top - .25, d + .126], [q - .05, top - .25, d + .126], [q - .05, top - .11, d + .126], [p + .05, top - .11, d + .126]], C.blue); }
         if (k === 'open' || !k) continue;
         if (k === 'wall') { this.box(u0 - .05, u1 + .05, y, t, d - .07, d + .03, wallCol, { lo: .72, hi: .55, skip: 'btnew' }); this.box(u0, u1, y + h * .42, y + h * .42 + .16, d + .03, d + .08, C.red, { skip: 'nbew' }); this.box((u0 + u1) / 2 - .07, (u0 + u1) / 2 + .07, y, t, d + .03, d + .075, C.red, { skip: 'ntb' }); }
-        else if (k === 'board') { const m = Math.max(3, Math.round(w / .36)); for (let j = 0; j < m; j++) this.box(u0 + w * j / m + .01, u0 + w * (j + 1) / m - .01, y, t, d - .04, d + (j % 2 ? .02 : .04), this.v(C.woodOld, .2), { lo: .7, hi: .6, skip: 'btn' }); }
+        else if (k === 'board') { const m = Math.max(3, Math.round(w / (this.eco ? 1.1 : .36))); for (let j = 0; j < m; j++) this.box(u0 + w * j / m + .01, u0 + w * (j + 1) / m - .01, y, t, d - .04, d + (j % 2 ? .02 : .04), this.v(C.woodOld, .2), { lo: .7, hi: .6, skip: 'btn' }); }
         else { const door = k !== 'win', f = k === 'flower', m = typeof leaves === 'function' ? leaves(i, name) : leaves, yb = door ? y + .22 : y + .85, yt = Math.min(t - .06, y + 2.55); this.box(u0, u1, y, yb, d - .08, d + .08, door ? C.red : wallCol, { lo: .6, skip: 'nb' }); this.box(u0, u1, yt, t, d - .06, d + .04, C.redDark, { hi: .5, skip: 'ntb' }); if (t - yt > .5) this.box(u0 + .1, u1 - .1, yt + .12, t - .08, d + .04, d + .05, C.jade, { hi: .5, skip: 'nbtew' }); for (let j = 0; j < m; j++) this.leaf(u0 + w * j / m + .015, u0 + w * (j + 1) / m - .015, yb, yt, d - .02, { flower: f, panel: door ? .28 : .02 }); }
       }
-      for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < (tiers ? 1 + mid : 0); j++) { const u = lerp(us[i], us[i + 1], j / (1 + mid)); if (i || j) this.bracket(u, top + .16, d + .06, 0, tiers, bk); }
+      for (let i = 0; i < us.length - 1; i++) for (let j = 0, q = roof.rear && name !== 'front' ? 0 : mid; j < (tiers && !(roof.rear && name === 'back') ? 1 + q : 0); j++) { const u = lerp(us[i], us[i + 1], j / (1 + q)); if (i || j) this.bracket(u, top + .16, d + .06, 0, tiers, bk); }
       if (tiers) this.box(a, b, top + .16, roof.plate + .05, d - .09, d + .02, C.lime, { lo: .55, hi: .3, skip: 'nbtew' }); else this.box(a, b, top + .16, roof.plate + .05, d - .09, d + .05, C.red, { hi: .4, skip: 'nbtew' });
     });
     if (tiers) for (const [x, z, r] of [[x0, z0, -.75], [x1, z0, .75], [x1, z1, .25], [x0, z1, -.25]]) this.bracket(x, top + .16, z, r * Math.PI, tiers, bk * 1.05);
@@ -363,6 +370,26 @@ export function capWall(k, a, b, y0, y1, { th = .5, len = .62, rows = 4, inner =
     if (ends) for (const s of [0, 1]) k.at(s ? L : 0, 0, 0, s ? Math.PI / 2 : -Math.PI / 2, () => k.face([[-th / 2, y0 - buried, 0], [th / 2, y0 - buried, 0], [th / 2, y1, 0], [-th / 2, y1, 0]], col));
     if (cap) { const w = th / 2 + .22, n = Math.max(2, Math.round(L / .34)); for (let i = 0; i < n; i++) { const x = L * i / n, e = L * (i + 1) / n, m = (x + e) / 2, c = k.v(C.tile, .2); for (const s of [1, -1]) for (const [p, q, u, v] of [[x, m, .55, 1.35], [m, e, 1.35, .55]]) { const up = t => t > 1 ? .05 : 0, Q = [[p, y1 + .02 + up(u), s * w], [q, y1 + .02 + up(v), s * w], [q, y1 + .3, 0], [p, y1 + .3, 0]], K = [u, v, v, u].map(t => mul(c, t)); s > 0 ? k.face(Q, K) : k.face(Q.reverse(), K.reverse()); } } k.box(-.02, L + .02, y1 - .06, y1 + .03, -w + .03, w - .03, mul(C.lime, .6), { skip: 't' }); k.ridge([[0, y1 + .26, 0], [L, y1 + .26, 0]], .2, .18); }
   });
+}
+
+// Plain sign lettering from straight strokes, no typeface. Units: a 0..1 box per letter part, y up.
+const O8 = Array.from({ length: 8 }, (_, i) => { const p = j => [.5 + .5 * Math.cos(j * Math.PI / 4 + Math.PI / 8), .5 + .5 * Math.sin(j * Math.PI / 4 + Math.PI / 8)]; return [...p(i), ...p(i + 1)]; });
+const JA = { 0: [[0, 1, 1, 1], [1, 1, .9, 0]], 2: [[0, 1, 0, 0], [0, 0, 1, 0]], 3: [[0, 1, 1, 1], [0, 1, 0, 0], [0, 0, 1, 0]], 5: [[0, 1, 1, 1], [1, 1, 1, .5], [0, .5, 1, .5], [0, .5, 0, 0], [0, 0, 1, 0]], 6: [[0, 1, 1, 1], [0, 0, 1, 0], [0, 1, 0, 0], [1, 1, 1, 0]], 7: [[0, 1, 0, 0], [1, 1, 1, 0], [0, .5, 1, .5], [0, 0, 1, 0]], 9: [[.5, 1, 0, 0], [.5, .7, 1, 0]], 11: O8, 12: [[0, 1, 1, 1], [.5, 1, 0, 0], [.5, .7, 1, 0]], 14: [[.3, 1, .7, 1], [0, .75, 1, .75], [.5, .75, 0, 0], [.5, .5, 1, 0]], 15: [[0, 1, 1, 1], [1, 1, .9, 0], [0, .5, .95, .5]], 16: [[0, 1, 1, 1], [0, .5, 1, .5], [0, 0, 1, 0], [0, 1, 0, 0]], 17: [[0, 1, 1, 1], [0, 0, 1, 0], [.3, 1, .3, 0], [.7, 1, .7, 0]], 18: [[.3, 1, .7, 1], [0, .75, 1, .75], ...O8.map(q => [q[0] * .7 + .15, q[1] * .55, q[2] * .7 + .15, q[3] * .55])] };
+const MO = { 0: [[.3, 0, .3, 1], [.3, .5, 1, .5]], 1: [[.65, 0, .65, 1], [.1, .1, .1, .9], [.1, .5, .65, .5]], 2: [[.3, 0, .3, 1], [.3, .35, 1, .35], [.3, .65, 1, .65]], 4: [[.7, 0, .7, 1], [0, .5, .7, .5]], 5: [[.8, 0, .8, 1], [.4, .05, .4, .95], [0, .5, .4, .5]], 20: [[.5, 0, .5, 1]], 8: [[0, .1, 1, .1], [.5, .1, .5, 1]], 13: [[0, .9, 1, .9], [.5, .9, .5, 0]], 18: [[0, .5, 1, .5]] };
+const JONG = { 1: 0, 4: 2, 8: 5, 16: 6, 17: 7, 19: 9, 21: 11 };
+export function letters(k, text, x, y, z, size, col = C.white, { glow = true, w = .1 } = {}) {
+  [...text].forEach((ch, i) => {
+    const c = ch.codePointAt(0) - 0xac00; if (c < 0) return; const I = Math.floor(c / 588), V = Math.floor(c % 588 / 28), J = c % 28, hor = [8, 13, 18].includes(V), X = x + (i - (text.length - 1) / 2) * size * 1.12 - size / 2, up = J ? .42 : 0, H = 1 - up;
+    const put = (L, a, b, c0, d) => { for (const [x0, y0, x1, y1] of L) { const p = [X + size * (a + x0 * b), y + size * (c0 + y0 * d)], q = [X + size * (a + x1 * b), y + size * (c0 + y1 * d)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l * size * w / 2, (q[1] - p[1]) / l * size * w / 2]; k.face([[p[0] - u[0] + u[1], p[1] - u[1] - u[0], z], [q[0] + u[0] + u[1], q[1] + u[1] - u[0], z], [q[0] + u[0] - u[1], q[1] + u[1] + u[0], z], [p[0] - u[0] - u[1], p[1] - u[1] + u[0], z]], col, { glow, n: [0, 0, 1] }); } };
+    if (hor) { put(JA[I] || [], .18, .64, up + H * .42, H * .5); put(MO[V], .02, .96, up + H * .02, H * .28); } else { put(JA[I] || [], .04, .5, up + H * .14, H * .74); put(MO[V] || [], .62, .36, up + H * .03, H * .94); }
+    if (J) put(JA[JONG[J]] || [], .2, .62, .02, .32);
+  });
+}
+// Glazed bay in the XY plane facing +Z: dark panes that light up at night, with mullions.
+export function glazing(k, x0, x1, y0, y1, z, nx, ny, { frame = [.3, .31, .32], glass = [.05, .085, .1], bar = .06, depth = .08, lit = 1, seed = 1 } = {}) {
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = lerp(x0, x1, i / nx), b = lerp(x0, x1, (i + 1) / nx), c = lerp(y0, y1, j / ny), d = lerp(y0, y1, (j + 1) / ny), q = mul(glass, .7 + 1.1 * hash(i, j, seed)); k.face([[a, c, z], [b, c, z], [b, d, z], [a, d, z]], [q, q, mul(q, 1.8), mul(q, 1.8)], { glow: hash(i, j, seed + 9) < lit }); }
+  for (let i = 0; i <= nx; i++) { const x = lerp(x0, x1, i / nx); k.box(x - bar / 2, x + bar / 2, y0, y1, z, z + depth, frame, { skip: 'btn' }); }
+  for (let j = 0; j <= ny; j++) { const y = lerp(y0, y1, j / ny); k.box(x0, x1, y - bar / 2, y + bar / 2, z, z + depth * .8, frame, { skip: 'new' }); }
 }
 
 if (isMain(import.meta.url)) {

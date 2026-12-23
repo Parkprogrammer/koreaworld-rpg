@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2114,
-  "layer2Assets": 2009,
+  "totalAssets": 2118,
+  "layer2Assets": 2013,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -25404,6 +25404,47 @@
       ]
     },
     {
+      "path": "models/heroes/pyeongchang-alpensia-skijump.glb",
+      "watermarkId": "models/heroes/pyeongchang-alpensia-skijump.glb",
+      "sha256": "98eb76d37aea31785e8faa99e9f1ae228b01b785dfedb4e48b46fd2ce3b7c576",
+      "bytes": 393124,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1150,
+      "matchedBits": 1054,
+      "matchRate": 0.916522,
+      "zScore": 28.2499,
+      "tris": 11032,
+      "quantTransforms": [
+        {
+          "s": [
+            0.006886501476988567,
+            0.006886501476988567,
+            0.006886501476988567
+          ],
+          "t": [
+            -26.000001907348633,
+            61.416189670562744,
+            207.14999389648438
+          ]
+        },
+        {
+          "s": [
+            0.006431607181117042,
+            0.006431607181117042,
+            0.006431607181117042
+          ],
+          "t": [
+            -26,
+            75.06619071960449,
+            195.31464004516602
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/pyeongchang-seonjaryeong-wind.glb",
       "watermarkId": "models/heroes/pyeongchang-seonjaryeong-wind.glb",
       "sha256": "3d368196d64a46a920f3e00ae2891170c258792aec153978f7e8ccb82242fb7c",
@@ -29562,6 +29603,47 @@
       ]
     },
     {
+      "path": "models/heroes/sky-jeongseon-byeongbangchi.glb",
+      "watermarkId": "models/heroes/sky-jeongseon-byeongbangchi.glb",
+      "sha256": "3d65999903de00304c21069c0c3ad97a4e868a54e64028cba511105635214ff7",
+      "bytes": 231444,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 709,
+      "matchedBits": 686,
+      "matchRate": 0.96756,
+      "zScore": 24.8995,
+      "tris": 6181,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0007806531378925055,
+            0.0007806531378925055,
+            0.0007806531378925055
+          ],
+          "t": [
+            2.2203149795532227,
+            -3.7202465534210205,
+            3.137711524963379
+          ]
+        },
+        {
+          "s": [
+            0.0004586932038272759,
+            0.0004586932038272759,
+            0.0004586932038272759
+          ],
+          "t": [
+            1.2300000190734863,
+            4.664102554321289,
+            9.687917470932007
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/sogong-lotte.glb",
       "watermarkId": "models/heroes/sogong-lotte.glb",
       "sha256": "a5565233e55075d22d8a0aaef9b0287b607d643ba1174f8edc581b6d9c269785",
@@ -29699,6 +29781,47 @@
       "matchRate": 0.998026,
       "zScore": 31.702,
       "tris": 14800
+    },
+    {
+      "path": "models/heroes/sokcho-sinheungsa.glb",
+      "watermarkId": "models/heroes/sokcho-sinheungsa.glb",
+      "sha256": "5cd5961383ba64939162de7d674ad1cc91030202a29f12635636eab6a84a63ad",
+      "bytes": 610320,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2343,
+      "matchedBits": 2336,
+      "matchRate": 0.997012,
+      "zScore": 48.1153,
+      "tris": 17934,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0012224250183654965,
+            0.0012224250183654965,
+            0.0012224250183654965
+          ],
+          "t": [
+            -3.7329015731811523,
+            0.9534463882446289,
+            14.374799728393555
+          ]
+        },
+        {
+          "s": [
+            0.0005539109644521802,
+            0.0005539109644521802,
+            0.0005539109644521802
+          ],
+          "t": [
+            -0.14999961853027344,
+            2.4094000458717346,
+            4.845000267028809
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/songdo-tri-bowl.glb",
@@ -30113,6 +30236,47 @@
       "matchRate": 1,
       "zScore": 19.8494,
       "tris": 6300
+    },
+    {
+      "path": "models/heroes/taebaek-cheonjedan.glb",
+      "watermarkId": "models/heroes/taebaek-cheonjedan.glb",
+      "sha256": "41586fed845dd43a01663566030110fdf973f03dfd890d9832c06bbbf80e2856",
+      "bytes": 656248,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1390,
+      "matchedBits": 1390,
+      "matchRate": 1,
+      "zScore": 37.2827,
+      "tris": 17730,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00020319609950975398,
+            0.00020319609950975398,
+            0.00020319609950975398
+          ],
+          "t": [
+            0.0011432170867919922,
+            0.5450000762939453,
+            -0.1063394546508789
+          ]
+        },
+        {
+          "s": [
+            0.000022888882106997894,
+            0.000022888882106997894,
+            0.000022888882106997894
+          ],
+          "t": [
+            0,
+            2.2100000381469727,
+            -0.2900000065565109
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/taebaek-cheoram-coal-yard.glb",
@@ -31932,17 +32096,43 @@
     {
       "path": "models/heroes/yeongwol-jangneung.glb",
       "watermarkId": "models/heroes/yeongwol-jangneung.glb",
-      "sha256": "0fcab4e4675b40181916a104843a48022d8c58fefbf8a4be0887f2d3be67d4ca",
-      "bytes": 600488,
+      "sha256": "4f73e5c6b72641b4a50f68086a9fbbc6562d7886eebe37fc9f034c7c73db24d0",
+      "bytes": 564200,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 892,
-      "matchedBits": 892,
-      "matchRate": 1,
-      "zScore": 29.8664,
-      "tris": 10499
+      "geomBits": 1804,
+      "matchedBits": 1671,
+      "matchRate": 0.926275,
+      "zScore": 36.2108,
+      "tris": 17805,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0029367779915604997,
+            0.0029367779915604997,
+            0.0029367779915604997
+          ],
+          "t": [
+            -13.032127380371094,
+            12.640109539031982,
+            -34.0528678894043
+          ]
+        },
+        {
+          "s": [
+            0.0015469367595726975,
+            0.0015469367595726975,
+            0.0015469367595726975
+          ],
+          "t": [
+            -20.694188594818115,
+            14.924999594688416,
+            -49.65708899497986
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/yeongwol-jucheon-pagoda.glb",

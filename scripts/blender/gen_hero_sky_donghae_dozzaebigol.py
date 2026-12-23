@@ -69,11 +69,11 @@ def pylon(k, x, z, foot, head, spread=2.6, r=.42):
 
 def skywalk(k):
     H = 14.6
-    ground = {-52: 8, -32: 1, -10: -1, 12: -4, 34: -11.5, 55: -22}
+    ground = {-29: 2, -10: 1.2, 12: -4, 34: -13}
     turn = [(47 + 9.5 * cos(a), H, -4 + 9.5 * sin(a)) for a in [pi + tau * i / 20 for i in range(21)]]
-    path = [(-66, H, 12), (-52, H, 8), (-32, H, 2.5), (-10, H, -2), (12, H, -4.5), (34, H, -4.4), (36.9, H, -4)]
+    path = [(-52, H, 2), (-32, H, 1), (-10, H, -2), (12, H, -4.5), (34, H, -4.4), (36.9, H, -4)]
     for route, w in ((path, 3.0), (turn, 2.6)):
-        glass = {5} if route is path else set(range(5, 15))
+        glass = {4} if route is path else set(range(5, 15))
         left, right = deck(k, route, w, lambda i: '7fa4ac' if i in glass else 'b3b5ae', depth=.42, plank=1.3)
         for s in (left, right):
             for a, b in zip(s, s[1:]):
@@ -98,8 +98,7 @@ def skywalk(k):
         x, _, z = ring[i]
         k.beam(STEEL, (x, H - .85, z), (47, H - 3.6, -4), .16, .16)
     k.tube('ffe3b0', [(47 + 8.1 * cos(tau * i / 24), H - .15, -4 + 8.1 * sin(tau * i / 24)) for i in range(25)], .05, 4, glow=True)
-    for x in (-52, -32, -10, 12):
-        z = {-52: 8, -32: 2.5, -10: -2, 12: -4.5}[x]
+    for x, z in ((-29, .6), (-10, -2), (12, -4.5)):
         pylon(k, x, z, ground[x], H - .9)
     pylon(k, 34, -4.4, ground[34], H - .9, 3.4, .5)
     # Single mast under the ring, stayed back to the truss.
@@ -109,6 +108,7 @@ def skywalk(k):
         t = pi / 4 + a * pi / 2
         k.beam(FRAME, (47 + cos(t), H - 8, -4 + sin(t)), (47 + 9.3 * cos(t), H - 1, -4 + 9.3 * sin(t)), .3, .3)
     # Ticket hall and terrace on the ridge.
+    k.push(12, 0, -11.5)
     k.prism('a7a49a', [(-84, 3), (-64, 3), (-64, 24), (-84, 24)], -2, H - .05, shade=lambda x, y, z: .7 if y < 5 else 1)
     k.box(WHITE, -76, H, 13.5, 11, 4.0, 12)
     k.box(TEAL, -76, H + 4, 13.5, 12.4, .35, 13.4, bottom=True)
@@ -122,6 +122,7 @@ def skywalk(k):
             k.quad(GLASS, [(x - s * .9, H + 1, 13.5 + s * 6.03), (x + s * .9, H + 1, 13.5 + s * 6.03), (x + s * .9, H + 3, 13.5 + s * 6.03), (x - s * .9, H + 3, 13.5 + s * 6.03)])
     k.rail(FRAME, [(-67, H, 3.2), (-64.2, H, 3.2), (-64.2, H, 9.6)], 1.2, 1.6, infill=.35)
     k.rail(FRAME, [(-64.2, H, 14.4), (-64.2, H, 23.8), (-83.8, H, 23.8)], 1.2, 1.6, infill=.35)
+    k.pop()
 
 
 def slide_tower(k):
@@ -169,7 +170,7 @@ def slide_tower(k):
 
 def sky_cycle(k):
     """Portal frames each side of the valley with two cables and hanging bicycles."""
-    a, b = (-40, 1.5, 20), (-8, 5, -44)
+    a, b = (-44, 6, 25), (-8, 5, -44)
     for x, y, z in (a, b):
         top = 17.5
         k.push(x, 0, z, atan2(b[0] - a[0], b[2] - a[2]))

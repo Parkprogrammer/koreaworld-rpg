@@ -35042,10 +35042,32 @@
       "id": "yeongwol-jangneung",
       "name": "영월 장릉 단종 능원",
       "gu": "강원 영월군",
-      "lat": 37.19627,
-      "lon": 128.45256,
-      "h": 10.4,
-      "exclusionRadius": 29,
+      "lat": 37.196826,
+      "lon": 128.452904,
+      "h": 34.85,
+      "exclusionRadius": 40,
+      "exclusionOutline": [
+        [
+          -40,
+          -25
+        ],
+        [
+          12,
+          -25
+        ],
+        [
+          48,
+          20
+        ],
+        [
+          48,
+          66
+        ],
+        [
+          -40,
+          66
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -41225,10 +41247,40 @@
       "id": "sky-jeongseon-byeongbangchi",
       "name": "정선 병방치스카이워크",
       "gu": "강원 정선군",
-      "lat": 37.36871,
-      "lon": 128.63872,
-      "h": 14.35,
-      "exclusionRadius": 22,
+      "lat": 37.36343,
+      "lon": 128.63473,
+      "h": 7.51,
+      "exclusionRadius": 30,
+      "exclusionOutline": [
+        [
+          -0.8,
+          -24.5
+        ],
+        [
+          -14.6,
+          -15.1
+        ],
+        [
+          -7.6,
+          5.7
+        ],
+        [
+          -10.1,
+          7.6
+        ],
+        [
+          -6.9,
+          17.1
+        ],
+        [
+          5.4,
+          28.8
+        ],
+        [
+          21.9,
+          21.1
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -50575,6 +50627,171 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "pyeongchang-alpensia-skijump",
+      "name": "평창 알펜시아 스키점프센터",
+      "gu": "강원 평창군",
+      "lat": 37.661029,
+      "lon": 128.6787,
+      "h": 64.99,
+      "exclusionRadius": 260,
+      "exclusionOutline": [
+        [
+          -2,
+          29.7
+        ],
+        [
+          -29.7,
+          0.9
+        ],
+        [
+          26.5,
+          -58.9
+        ],
+        [
+          83,
+          -130
+        ],
+        [
+          163.6,
+          -207.8
+        ],
+        [
+          186.8,
+          -238.5
+        ],
+        [
+          194.5,
+          -273.7
+        ],
+        [
+          221.9,
+          -302.9
+        ],
+        [
+          256.3,
+          -327.7
+        ],
+        [
+          294.7,
+          -339.8
+        ],
+        [
+          363.5,
+          -271.3
+        ],
+        [
+          348.5,
+          -222.1
+        ],
+        [
+          316.4,
+          -170.3
+        ],
+        [
+          260.7,
+          -140.2
+        ],
+        [
+          231.6,
+          -137.2
+        ],
+        [
+          159.6,
+          -65
+        ],
+        [
+          101.4,
+          -53.3
+        ],
+        [
+          40.2,
+          5.7
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sokcho-sinheungsa",
+      "name": "속초 신흥사",
+      "gu": "강원 속초시",
+      "lat": 38.175982,
+      "lon": 128.484394,
+      "h": 12.33,
+      "exclusionRadius": 40,
+      "exclusionOutline": [
+        [
+          -27,
+          -11.5
+        ],
+        [
+          -11,
+          -11.5
+        ],
+        [
+          -11,
+          -28.5
+        ],
+        [
+          14,
+          -28.5
+        ],
+        [
+          14,
+          -13
+        ],
+        [
+          28,
+          -13
+        ],
+        [
+          28,
+          9
+        ],
+        [
+          56,
+          9
+        ],
+        [
+          56,
+          36
+        ],
+        [
+          19,
+          36
+        ],
+        [
+          19,
+          43
+        ],
+        [
+          -8.5,
+          43
+        ],
+        [
+          -8.5,
+          12
+        ],
+        [
+          -27,
+          12
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "taebaek-cheonjedan",
+      "name": "태백산 천제단",
+      "gu": "강원 태백시",
+      "lat": 37.09644,
+      "lon": 128.91648,
+      "h": 3.14,
+      "exclusionRadius": 26,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -51433,7 +51650,7 @@
     "jeju-seongeup-folk-village": 122.48,
     "ganghwa-bugeunri-dolmen": 23.79,
     "hwaseong-yunggeolleung": 55.53,
-    "yeongwol-jangneung": 233.55,
+    "yeongwol-jangneung": 242.44,
     "suncheon-seonamsa-seungseongyo": 154.26,
     "haenam-daeheungsa-daeungbojeon": 138.91,
     "damyang-soswaewon": 105.79,
@@ -51993,7 +52210,7 @@
     "sky-paju-gamaksan-bridge": 263.43,
     "sky-sunchang-chaegyesan-bridge": 84.92,
     "sky-danyang-mancheonha": 213.05,
-    "sky-jeongseon-byeongbangchi": 522.58,
+    "sky-jeongseon-byeongbangchi": 606.57,
     "sky-busan-songdo-yonggung": 2.72,
     "sky-changwon-jeodo-bridge": 2.09,
     "county-ganghwa-hall": 16,
@@ -52495,7 +52712,10 @@
     "seoul-forest-sharp-103": 17.48,
     "cheorwon-labor-party-hq": 215.75,
     "pyeongchang-seonjaryeong-wind": 1147.32,
-    "taebaek-cheoram-coal-yard": 583.78
+    "taebaek-cheoram-coal-yard": 583.78,
+    "pyeongchang-alpensia-skijump": 843.34,
+    "sokcho-sinheungsa": 239.6,
+    "taebaek-cheonjedan": 1552.02
   },
   "jumpSpots": [
     [

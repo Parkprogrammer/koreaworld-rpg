@@ -88,7 +88,7 @@ function lodge(cx, cz, ry, w, d, bays, { h = 2.6, kind = 'gable', stele = false,
     const xs = range(bays + 1, i => -w / 2 + w * i / bays), top = floor + h; for (const x of xs) for (const z of [-d / 2, d / 2]) post(x, z, floor, top, .14);
     beams(w / 2, d / 2, top, xs, []);
     if (!stele) s.box(0, floor, 0, w - .1, top - .3, d - .12, wall, { lo: .85, hi: .6, top: false });
-    for (let i = 0; i < bays; i++) { const x = (xs[i] + xs[i + 1]) / 2; if (stele) for (const [q, r] of [[0, d / 2], [Math.PI, d / 2], [Math.PI / 2, w / 2], [-Math.PI / 2, w / 2]]) s.at(0, 0, 0, q, () => { const n = 8, a = (q % Math.PI ? d : w) - .35; s.box(0, floor, r, a, floor + .55, .1, C.wood); for (let k = 0; k <= n; k++) s.box(-a / 2 + a * k / n, floor + .5, r, .06, top - .3, .06, C.red, { top: false }); }); else doors(x, floor + .1, d / 2 - .04, w / bays - .5, h - .55); }
+    for (let i = 0; i < bays; i++) { const x = (xs[i] + xs[i + 1]) / 2; if (stele) for (const [q, r] of [[0, d / 2], [Math.PI, d / 2], [Math.PI / 2, w / 2], [-Math.PI / 2, w / 2]]) s.at(0, 0, 0, q, () => { const n = 6, a = (q % Math.PI ? d : w) - .35; s.box(0, floor, r, a, floor + .55, .1, C.wood); for (let k = 0; k <= n; k++) s.box(-a / 2 + a * k / n, floor + .5, r, .06, top - .3, .06, C.red, { top: false }); }); else doors(x, floor + .1, d / 2 - .04, w / bays - .5, h - .55); }
     if (stele) { s.box(0, floor, 0, 1.5, floor + .5, 1, C.granite2); s.box(0, floor + .5, 0, .85, floor + 2.2, .28, '#5e5c57'); s.box(0, floor + 2.2, 0, 1.15, floor + 2.55, .5, C.granite); }
     s.giwa({ hx: w / 2 + 1.1, hz: d / 2 + 1.1, eave: top + .28, crest: top + .28 + (d / 2 + 1.1) * .72, kind, lift: .22, pitch: .72, rows: 1, rafterPitch: 1.7, round: .12 });
   });
@@ -136,5 +136,5 @@ s.at(TM[0], ty, TM[1], TR, () => {
   }
 });
 // Old pines leaning toward the mound and beside the walk.
-[[-66, -96, 12, 0], [-28, -120, 12, 2.6], [-24, -96, 11, 3.2], [-20, 22, 11, .4]].forEach(([x, z, h, d], i) => s.pine(x, land(x, z) - .2, z, h, { dir: d, lean: .1, seed: 11 + i, pads: 4 }));
+[[-66, -96, 12, 0], [-28, -120, 12, 2.6], [-24, -96, 11, 3.2], [-20, 22, 11, .4]].forEach(([x, z, h, d], i) => s.pine(x, land(x, z) - .2, z, h, { dir: d, lean: .1, seed: 11 + i, pads: 3 }));
 await s.save();

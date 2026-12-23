@@ -277,7 +277,7 @@ class Sculpt:
         path = [(x + lean[0] * t ** 1.4 * h + .09 * h * sin(3.1 * t + x) * t, y + h * t,
                  z + lean[1] * t ** 1.4 * h) for t in (0, .3, .6, .88)]
         for i, (p, q) in enumerate(zip(path, path[1:])):
-            self.cable([p, q], .021 * h * (1 - .24 * i), tone('7a4d36', .8 + .16 * i), 5)
+            self.cable([p, q], .021 * h * (1 - .24 * i), mix('5a4a3e', '95603f', i * .5), 5)
         for i in range(clumps):
             t = .56 + .44 * i / max(1, clumps - 1)
             a = i * 2.4 + x
@@ -288,16 +288,21 @@ class Sculpt:
             if reach > .3:
                 self.cable([(x + lean[0] * t ** 1.4 * h, by - .05 * h, z + lean[1] * t ** 1.4 * h),
                             (bx, by, bz)], .008 * h, '5d3f2e', 4)
-            green = mix('30482c', '56703a', k.random())
+            green = mix('2f4630', '55683c', k.random())
             n = 7
-            low = [(bx + r * (.85 + .3 * k.random()) * sin(j * tau / n), by - .03 * h * k.random(),
-                    bz + r * (.85 + .3 * k.random()) * cos(j * tau / n)) for j in range(n)]
-            top = (bx, by + r * .55, bz)
-            bot = (bx, by - r * .16, bz)
+            low = [(bx + r * (.8 + .4 * k.random()) * sin(j * tau / n), by - .02 * h * k.random(),
+                    bz + r * (.8 + .4 * k.random()) * cos(j * tau / n)) for j in range(n)]
+            mid = [(bx + r * (.45 + .3 * k.random()) * sin((j + .5) * tau / n), by + r * (.3 + .16 * k.random()),
+                    bz + r * (.45 + .3 * k.random()) * cos((j + .5) * tau / n)) for j in range(n)]
+            top, bot = (bx, by + r * .6, bz), (bx, by + r * .06, bz)
             for j in range(n):
-                m = (j + 1) % n
-                self.face([low[j], low[m], top], [tone(green, .75), tone(green, .75), tone(green, 1.3)])
-                self.face([low[m], low[j], bot], tone(green, .42))
+                q = (j + 1) % n
+                c = tone(green, .85 + .35 * k.random())
+                dark = tone(c, .62)
+                self.face([low[j], low[q], mid[j]], [dark, dark, c])
+                self.face([low[q], mid[q], mid[j]], [dark, c, c])
+                self.face([mid[j], mid[q], top], [c, c, tone(c, 1.35)])
+                self.face([low[q], low[j], bot], tone(c, .5))
 
     def save(self):
         bpy.ops.wm.read_factory_settings(use_empty=True)

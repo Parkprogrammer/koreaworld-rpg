@@ -6,7 +6,7 @@ const s = new Site({ id: 'gangneung-ojukheon', lat: 37.77914, lon: 128.87942, ry
 // The annex hall: two boarded bays on the left, the birth room on the right, two-tier bracket arms.
 const main = hall(s, {
   x: -12.7, z: -20.5, bays: [2.95, 2.95, 2.95], deep: [2.6, 2.6], floor: .55, colH: 2.65, colR: .15, bracket: 2, inner: [[1, 1], [2, 1]],
-  pod: { h: .5, over: 1.35, steps: [['f', -2.9, 1.7], ['f', 2.9, 1.5]] }, roof: { ex: 1.75, ez: 1.75, slope: .6, lift: .55, pitch: .46, n: 3, raft: .7, gable: 2.7 },
+  pod: { h: .5, over: 1.35, steps: [['f', -2.9, 1.7], ['f', 2.9, 1.5]] }, roof: { ex: 1.75, ez: 1.75, slope: .6, lift: .55, pitch: .46, n: 3, raft: .58, gable: 2.7 },
   floors: [[-4.43, 1.48, -2.6, 2.6, 'maru'], [1.48, 4.43, -2.6, 2.6, 'room']], wall: { f: ['open', 'open', '2'], b: ['board', 'board', 'win'], l: ['board', 'board'], r: ['wall', 'win'] },
   solid: [[1.48, 4.6, -2.75, 2.75]],
   partitions: [['x', 2, 0, '2', -1], ['x', 2, 1, '2', -1]], plaque: [1, 3, 1.7],
@@ -63,6 +63,7 @@ s.pine(-34, -9, 11, 2); s.pine(17.5, -8.5, 10.5, 7);
 for (const [i, [x, z]] of [[-33, -14], [-9.5, 3.6], [-31, 3.5], [26, 10]].entries()) s.shrub(x, z, .65, i + 3);
 s.stones(Array.from({ length: 11 }, (_, i) => [-20.6 + i * .42 + Math.sin(i) * .15, 2.2 - i * 1.5]).filter(p => p[1] > -15), { r: .42, h: .05 });
 
+if (process.env.PREVIEW) { await s.write(); process.exit(); }
 const r = await s.write(), P = Object.values(parts);
 publish(s, r, {
   name: '강릉 오죽헌', en: 'Gangneung Ojukheon', title: 'Ojukheon Precinct, Gangneung (강릉 오죽헌)',
