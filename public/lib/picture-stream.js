@@ -65,7 +65,7 @@ globalThis.__koopPictures = stats;
 // Called with the parser of a hall before it reads its pictures (public/palaces/delivery.js).
 export function streamPictures(parser) {
   const renderer = game()?.renderer, Texture = game()?.THREE?.Texture;
-  if (!renderer?.isWebGLRenderer || !Texture || typeof createImageBitmap === 'undefined' || new URLSearchParams(globalThis.location?.search).get('picstream') === '0') return;
+  if (!renderer?.isWebGLRenderer && !renderer?.streamed || !Texture || typeof createImageBitmap === 'undefined' || new URLSearchParams(globalThis.location?.search).get('picstream') === '0') return;
   const images = parser.json.images || [], cache = [], pictures = parser.pictures = [];
   parser.loadImageSource = i => (cache[i] ||= (async () => {
     const def = images[i], type = def.mimeType || 'image/webp';
@@ -88,7 +88,7 @@ function create(blob, w, h) {
   const none = { width: w, height: h, complete: false }; // three waits for a picture that is not complete
   const p = {
     blob, w, h, textures: new Set(), bitmap: null, have: Infinity, want: 0, bytes: 0, busy: false, dense: 0, first: Math.max(0, chain(w, h) - Math.log2(FIRST) | 0), own: false,
-    attach(texture) { p.source = texture.source; Object.defineProperty(texture.source, 'data', { configurable: true, set() {}, get: () => p.bitmap || none }); },
+    attach(texture) { p.source = texture.source; p.source.streamed = true; Object.defineProperty(texture.source, 'data', { configurable: true, set() {}, get: () => p.bitmap || none }); },
   };
   return p;
 }
@@ -164,7 +164,7 @@ const packer = () => { const s = game()?.renderer?.texPack; return s?.now ? s : 
 function lacking() {
   const g = game(), r = g?.renderer, camera = g?.camera;
   if (!r || !camera) return [];
-  const f = r.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1)), all = [], packed = !!packer();
+  const f = r.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1)), all = [], packed = r.streamed ? r.streamed.packs : !!packer();
   for (const m of models) {
     if (m.losses !== losses) { m.losses = losses; for (const p of m.pictures) { p.have = Infinity; p.bytes = 0; } }
     judge(m, camera, f, LEAD);
@@ -189,12 +189,18 @@ function lacking() {
 let losses = 0, watched;
 async function load(p) {
   const r = game().renderer, skip = p.want, at = losses;
-  p.busy = true; running++;
+  p.busy = true; running++; let whole;
   try {
-    const pack = packer(), w = Math.max(1, p.w >> skip), h = Math.max(1, p.h >> skip);
+    const card = r.streamed, pack = card ? card.packs : packer(), w = Math.max(1, p.w >> skip), h = Math.max(1, p.h >> skip);
     const live = () => at === losses && [...models].some(m => m.pictures.includes(p));
     // With a packer the card makes the levels itself, the same ones it would use from the whole picture. Without, the browser scales it.
     const small = o => createImageBitmap(p.blob, o ? { ...OPTIONS, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' } : OPTIONS);
+    if (card) { // WebGPU: src/webgpu/streamed.js keeps the levels, the textures themselves never show an image
+      whole = await small(!pack && skip);
+      const bytes = live() && await card.send(p.textures, whole, pack ? skip : 0, live);
+      if (bytes) { p.have = skip; p.bytes = bytes; stats.sent++; }
+      return;
+    }
     p.bitmap = await small(!pack && skip);
     if (!live()) return;
     let packed = !!pack, own = send(p, r);
@@ -206,7 +212,7 @@ async function load(p) {
     }
     p.have = skip; p.bytes = bytesAt(p.w, p.h, skip, packed) * own.length; stats.sent++;
   } catch (e) { p.have = p.have === Infinity ? p.first : p.have; console.warn('Palace picture', e); }
-  finally { p.bitmap?.close(); p.bitmap = null; p.busy = false; running--; wake?.(); }
+  finally { whole?.close(); p.bitmap?.close(); p.bitmap = null; p.busy = false; running--; wake?.(); }
 }
 // Storage of a fixed size cannot shrink or grow, so the textures start afresh, between two frames. Two maps with the same
 // settings share one texture on the card. Returns one map for each texture there.

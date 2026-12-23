@@ -103,6 +103,7 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 53. On phones finished pictures become ASTC blocks on the card (`pack.js`, `?texpack=0` keeps them whole). The texture behind a picture is then another one, so never keep `backend.get(texture).texture`. A picture that code paints in parts must have `source.dataReady = false`, or its blocks cannot be painted.
 54. The buffer of an instanced mesh holds only the copies that are drawn (`memory.js`). It is replaced when `count` grows, so never keep it either. An attribute whose `onUpload` keeps the array sets `keepsArray = true`, others with an `onUpload` stay whole.
 55. Whole numbers of 8 and 16 bits stay small when a point fills whole groups of four bytes. Rooms for more than 1,024 copies start empty in this build too, and an empty matrix counts as the identity.
+56. A texture whose version is above zero and whose image is not complete gets nothing at all from Three, not even its stand-in, and the draw fails. Copies are born with version 1. The pictures of the palace halls (`public/lib/picture-stream.js`) never have an image, so `streamed.js` keeps their version at zero and points them to the levels that are on the card. `?picstream=0` sends them whole, 1.6 GB in front of Geunjeongjeon.
 
 ### Devices that cannot run it
 

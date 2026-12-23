@@ -247,7 +247,8 @@ export function packPictures(renderer, shares, { limit = LIMIT, rest = 1500, tic
     const n = (times.get(picture) || 0) + 1; times.set(picture, n);
     if (n < 6) wait.set(picture, now() + rest * 2 ** (n - 1)); else wait.delete(picture);
   };
-  stats.stop = () => { if (off) return; off = true; clearInterval(timer); shares.sent = null; wait.clear(); encoder.free(); };
+  stats.stop = () => { if (off) return; off = true; clearInterval(timer); shares.sent = null; wait.clear(); encoder.free(); stats.encode = null; };
+  stats.encode = encoder.encode;
   const pause = () => new Promise(done => setTimeout(done, tick));
   async function step() {
     if (busy || off) return;

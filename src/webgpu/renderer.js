@@ -10,6 +10,7 @@ import { paceBuilds } from './build-pace.js';
 import { keepEnvironment } from './environment.js';
 import { sharePictures } from './pictures.js';
 import { packPictures } from './pack.js';
+import { streamPictures } from './streamed.js';
 import { isHandheld } from './light/tiers.js';
 import { forgetBuilders, releaseUploads, snugInstances } from './memory.js';
 import { portPatch } from './ports.js';
@@ -69,6 +70,7 @@ export class GameRenderer extends WebGPURenderer {
       this.builds = paceBuilds(this);
       // Phones only, as in the normal game. ?texpack=0 keeps the pictures whole.
       if (isHandheld() && this.shares && new URLSearchParams(location.search).get('texpack') !== '0') this.texPack = packPictures(this, this.shares);
+      if (this.shares) this.streamed = streamPictures(this, this.shares, this.texPack);
       this.picture = createPicture(this);
       if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
