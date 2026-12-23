@@ -98,10 +98,10 @@ export async function createWalkers({ archs, look: colours, dress }) {
     person, phase, cast, levels, thing: stage.far.put, get busy() { return cast.some(m => !m.shape.mesh); }, stats: () => ({ cast: cast.filter(m => m.shape.mesh).length + '/' + cast.length, close: close.size, seen: drawn.seen, listed: used }),
     begin(dt, camera, height) { clock += dt; used = 0; hidden = false; camera.getWorldPosition(stage.eye ||= camera.position.clone()); Object.assign(eye, { x: stage.eye.x, y: stage.eye.y, z: stage.eye.z }); focal = height / 2 * camera.projectionMatrix.elements[5]; wantClose = 0; },
     // One walker of this frame. Returns where the handle of the umbrella is, when `held` and close enough to matter.
-    add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0 } = {}) {
+    add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0, plain = false } = {}) {
       if (!w?.m.shape.mesh) return null; if (w.born < 0) w.born = clock; const own = held && w.body && w.palm(), ox = w.x, oy = w.y, oz = w.z; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.lean = turn; w.phase = p; w.show = show * Math.min(1, (clock - w.born) / FADE); w.fall = fall; w.seenAt = clock; list[used++] = w;
       choose(w, gait, style, waiting, held, tipsy); const d = Math.max(1, Math.hypot(x - eye.x, y + 1.2 - eye.y, z - eye.z)), sharp = focal / d;
-      if (w.show >= .99 && (w.body ? sharp > levels.sharp * KEEP * fit : seen && sharp > levels.sharp * .93 * fit)) { wantClose++; if (!w.body) engage(w); } else if (w.body && (w.show < .9 || sharp < levels.sharp * KEEP * fit)) release(w);
+      if (w.show >= .99 && !plain && (w.body ? sharp > levels.sharp * KEEP * fit : seen && sharp > levels.sharp * .93 * fit)) { wantClose++; if (!w.body) engage(w); } else if (w.body && (plain || w.show < .9 || sharp < levels.sharp * KEEP * fit)) release(w);
       if (w.body) { const b = w.body; b.position.set(x, y, z); b.yaw = yaw; b.clip = w.e.clip.name; b.phase = rowsOf(w, rows); }
       if (!held || !w.e.grip || sharp < 4) return null;
       const c = Math.cos(yaw), s = Math.sin(yaw), g = w.e.grip, o = levels.group.position;
