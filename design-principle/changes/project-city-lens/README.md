@@ -1,6 +1,6 @@
 # 서울 풍경과 연구 결과 / Seoul views and study results
 
-[Before 65d7e0ff4](https://github.com/yj-yu/koreaworld-rpg/commit/65d7e0ff43dfe6986d9b539fabe56540c5d0bd17) / [After 1a1724e38](https://github.com/yj-yu/koreaworld-rpg/commit/1a1724e38de956efaaa54886faac5de02fd459c4) / [시나리오 / Scenario](review.mjs)
+[Before 4fdfeaa26](https://github.com/yj-yu/koreaworld-rpg/commit/4fdfeaa26145e5bfbeeb10e51f7fd25670970d6f) / [After 15fa2725b](https://github.com/yj-yu/koreaworld-rpg/commit/15fa2725b83c502efcd1992aeadd39d933dbfb0f) / [시나리오 / Scenario](review.mjs)
 
 ## 한국어
 
