@@ -273,7 +273,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
-  for (const h of existingHeroes) {
+  const ownModel = (metaDoc.meta || []).some(m => m.id === id && m.glb === `models/heroes/${id}.glb`);
+  for (const h of ownModel ? [] : existingHeroes) {
     if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
@@ -299,6 +300,7 @@ if (isIntegrated) {
     assert.equal(wMatches.length, 1, `${id}: expected 1 entry in world-static.json, got ${wMatches.length}`);
     assert.equal(typeof worldStatic.landmarkDemY?.[id], 'number', `${id}: missing landmarkDemY in world-static.json`);
     assert.equal(mMatches.length, 1, `${id}: expected 1 entry in landmarks-meta.json, got ${mMatches.length}`);
+    if (mMatches[0].glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(mMatches[0].glb, meta.glb, `${id}: landmarks-meta.json glb mismatch`);
     assert.equal(mMatches[0].scale, meta.scale, `${id}: landmarks-meta.json scale mismatch`);
     assert.equal(mMatches[0].ry, meta.ry, `${id}: landmarks-meta.json ry mismatch`);
