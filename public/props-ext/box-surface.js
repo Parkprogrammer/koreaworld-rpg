@@ -8,6 +8,7 @@
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
 //   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
+//   Service drops (drop-fittings.js): a depth of 27.3 mm is a coil of spare telephone cable tied up on the wall.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
 //   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
@@ -166,6 +167,15 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     c *= mix(1., .4, 1. - smoothstep(.012, .012 + aa, abs(y - .85)));
     diffuseColor.rgb = mix(c, diffuseColor.rgb * 1.25, 1. - smoothstep(.014, .014 + aa, abs(y - .88)));
   }
+  if (abs(vBxS.z - .0273) < .0002) {
+    // five or six turns that do not lie quite on each other, held by three ties
+    vec2 q = vBxP.xy / vBxS.xy * 2.; float a = atan(q.y, q.x), l = length(q), aa = max(fwidth(l), .004), k = vBxK * 6.28;
+    float lane = (l - .72 - .05 * sin(a * 2. + k) - .035 * sin(a * 3. - k * 2.)) / (.085 + .035 * sin(a + k)), strand = abs(fract(lane * 2.5) - .5) * 2.;
+    if (vBxN.z < .5 || abs(lane) > 1. + aa * 4.) discard;
+    float tie = 1. - smoothstep(.05, .05 + aa, abs(mod(a + k, 2.0944) - 1.05));
+    diffuseColor.rgb *= mix(mix(1.7, .35, smoothstep(.45, .95, strand)), 1., smoothstep(.02, .1, aa));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .33, .31), tie);
+  }
   float r = length(vBxP.xy), R = vBxS.x * .5, px = fwidth(r), a = atan(vBxP.y, vBxP.x);
   if (vBxS.x > .3 && abs(vBxS.x - vBxS.y) < .003 && vBxS.z < .03) {
     // three broad blades, the hub, wire rings 28 mm apart and eight spokes, the ring of the opening, the case outside it
@@ -196,6 +206,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
-  m.customProgramCacheKey = () => 'box-surface-6';
+  m.customProgramCacheKey = () => 'box-surface-7';
   return m;
 }
