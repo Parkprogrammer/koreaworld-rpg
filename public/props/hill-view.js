@@ -2,16 +2,17 @@
 // The full lists stay in plain arrays. The buffer of each mesh holds the instances in view, in their own order, so the picture stays the same.
 // What a turn of a few degrees or a short step could bring into view is in the buffer too, so a walking or turning player fills it only now and then.
 // Any other camera (a picture for the phone) and the WebGPU renderer get the full lists. Nothing runs while the camera rests.
+// `ends` names meshes whose shader folds an instance away beyond a distance in metres: those are left out as well.
 // Only for meshes without a shadow: a shadow would need the instances behind the camera too.
 const STEP = 1.5, TURN = .12; // metres and radians (7 degrees) the camera moves before the buffers are filled again
-export function onlyInView(scene, meshes, game = () => globalThis.__game) {
+export function onlyInView(scene, meshes, ends = {}, game = () => globalThis.__game) {
   const V = new Float64Array(20), seenBy = new Float64Array(32), slack = 2 * Math.sin(TURN / 2), room = STEP * (1 + slack);
   const lists = meshes.map(mesh => {
     const ball = mesh.geometry.boundingSphere || (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
     // The sphere of the full list, as InstancedMesh would compute it: three.js sorts the batches by its centre.
     mesh.boundingSphere = ball.clone(); mesh.boundingSphere.makeEmpty();
     mesh.computeBoundingSphere = () => {};
-    return { mesh, ball, one: ball.clone(), n: 0, at: new Float32Array(1024), tint: new Float32Array(192), balls: new Float32Array(256), rows: new Uint32Array(64), shown: 0 };
+    return { mesh, ball, one: ball.clone(), end: ends[mesh.name] + STEP || Infinity, n: 0, at: new Float32Array(1024), tint: new Float32Array(192), balls: new Float32Array(256), rows: new Uint32Array(64), shown: 0 };
   });
   let fresh = true, whole = false, dead = false;
 
@@ -52,10 +53,11 @@ export function onlyInView(scene, meshes, game = () => globalThis.__game) {
   function cull(ex, ey, ez) {
     const [x0, y0, z0, w0, x1, y1, z1, w1, x2, y2, z2, w2, x3, y3, z3, w3, x4, y4, z4, w4] = V;
     for (const l of lists) {
-      const { balls, rows } = l;
+      const { balls, rows, end } = l;
       let n = 0, changed = fresh;
       for (let i = 0, k = 0; i < l.n; i++, k += 4) {
-        const x = balls[k], y = balls[k + 1], z = balls[k + 2], a = x - ex, b = y - ey, c = z - ez, r = balls[k + 3] - room - slack * Math.sqrt(a * a + b * b + c * c);
+        const x = balls[k], y = balls[k + 1], z = balls[k + 2], a = x - ex, b = y - ey, c = z - ez, d = Math.sqrt(a * a + b * b + c * c), r = balls[k + 3] - room - slack * d;
+        if (d + balls[k + 3] > end) continue;
         if (x4 * x + y4 * y + z4 * z + w4 < r || x0 * x + y0 * y + z0 * z + w0 < r || x1 * x + y1 * y + z1 * z + w1 < r || x2 * x + y2 * y + z2 * z + w2 < r || x3 * x + y3 * y + z3 * z + w3 < r) continue;
         if (rows[n] !== i) { rows[n] = i; changed = true; }
         n++;

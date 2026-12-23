@@ -130,7 +130,7 @@ console.log('[PASS] 1. placeSteps: shrubs, rocks and tufts by cover, rocks grow 
   }
   // onRebuild path through the module: place a synthetic chunk and fill the meshes as the layer would
   const items = run(0.8, 1);
-  const before = added.length; api.dispose?.(); assert.equal(before, 6); assert.equal(added.length, 0, 'all meshes removed on dispose');
+  const before = added.length; api.dispose?.(); assert.equal(before, 7); assert.equal(added.length, 0, 'all meshes removed on dispose');
   assert.ok(items.length > 0);
 }
 console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-sided tufts, saplings, fallen boughs), coloured, no shadows, removed on dispose');
@@ -142,7 +142,7 @@ console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-side
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 16 / 9, .1, 9000), other = cam.clone();
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 3000); mesh.setColorAt(0, new THREE.Color(1, 1, 1));
   let first = 0; scene.onBeforeRender = () => first++;
-  const view = onlyInView(scene, [mesh], () => ({ camera: cam })), items = [], M = new THREE.Matrix4(), c = new THREE.Color();
+  const view = onlyInView(scene, [mesh], {}, () => ({ camera: cam })), items = [], M = new THREE.Matrix4(), c = new THREE.Color();
   view.begin();
   for (let i = 0; i < 3000; i++) { const a = sp.hash(i, 1) * 7, d = 250 * sp.hash(2, i) ** .5; items.push([Math.cos(a) * d, sp.hash(i, i + 3) * 20 - 10, Math.sin(a) * d]); view.push(0, M.makeTranslation(...items[i]), c.setRGB(i, 0, 0)); }
   view.end();
@@ -166,6 +166,15 @@ console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-side
   draw(cam); assert.ok(mesh.count < 1200); assert.equal(first, 403, 'the hook of the scene still runs');
   scene.onBeforeRender({ drawsLists: false }, null, cam); assert.equal(mesh.count, 3000, 'WebGPU draws the full list');
   view.dispose(); scene.onBeforeRender(); assert.equal(first, 405);
+  // A mesh that ends at 40 m leaves out what lies beyond it, and nothing nearer.
+  mesh.name = 'near'; scene.onBeforeRender = () => {};
+  const near = onlyInView(scene, [mesh], { near: 40 }, () => ({ camera: cam })), seen = new Set(rows());
+  near.begin(); items.forEach((at, i) => near.push(0, M.makeTranslation(...at), c.setRGB(i, 0, 0))); near.end(); draw(cam);
+  const kept = new Set(rows()), far = i => Math.hypot(...items[i].map((v, k) => v - cam.position.getComponent(k)));
+  F.setFromProjectionMatrix(P.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  assert.ok(kept.size && kept.size < seen.size / 4 && [...kept].every(i => far(i) < 44));
+  items.forEach((at, i) => { if (far(i) < 40 && F.containsPoint(new THREE.Vector3(...at))) assert.ok(kept.has(i)); });
+  near.dispose();
   console.log(`[PASS] 3b. in view: ${least} to 3000 instances drawn, ${fills} fills in 400 turning frames, none lost`);
 }
 
