@@ -69,7 +69,7 @@ export function streamPictures(parser) {
   const images = parser.json.images || [], cache = [], pictures = parser.pictures = [];
   parser.loadImageSource = i => (cache[i] ||= (async () => {
     const def = images[i], type = def.mimeType || 'image/webp';
-    const bytes = new Uint8Array(def.bufferView !== undefined ? await parser.getDependency('bufferView', def.bufferView) : await file(new URL(def.uri, new URL(parser.options.path, document.baseURI)).href));
+    const bytes = def.bufferView !== undefined && parser.viewBytes ? await parser.viewBytes(def.bufferView) : new Uint8Array(def.bufferView !== undefined ? await parser.getDependency('bufferView', def.bufferView) : await file(new URL(def.uri, new URL(parser.options.path, document.baseURI)).href));
     const blob = new Blob([bytes], { type });
     let size = webpSize(bytes);
     if (!size) { const b = await createImageBitmap(blob, OPTIONS); size = [b.width, b.height]; b.close(); }

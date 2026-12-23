@@ -72,14 +72,15 @@ export function* roadIndex(roads, maxC, C, pad = 0) { // pad: 조회 여유를 �
 // 같은 청크,같은 도로 메시 목록,같은 높이 함수면 레이어(입간판, 골목 화분, 가게 앞) 사이에 색인 하나를 함께 쓴다(결과 같음, 할당만 줄임)
 // One tile's index was 3 to 6 MB of small arrays, and up to 24 tiles (with the shapes of chunks that had long gone) stayed for good.
 // Now it is flat numbers, and it goes as soon as the layers of a tile have been laid out.
-const GI = new Map(), GI_REST = 15000;
+// The shared list of a tile's neighbours (NB, below) goes the same way: another 7 MB after a drive.
+const GI = new Map(), NB = new Map(), GI_REST = 15000;
 let giTimer = 0;
 function giSweep() {
   const old = performance.now() - GI_REST; giTimer = 0;
-  for (const [k, e] of GI) if (e.t < old) GI.delete(k);
+  for (const M of [GI, NB]) for (const [k, e] of M) if (e.t < old) M.delete(k);
   giWait();
 }
-function giWait() { if (GI.size && !giTimer) { giTimer = setTimeout(giSweep, GI_REST); giTimer.unref?.(); } }
+function giWait() { if (GI.size + NB.size && !giTimer) { giTimer = setTimeout(giSweep, GI_REST); giTimer.unref?.(); } }
 export function* groundIndex(G, H, tx, tz) {
   const k = tx + ',' + tz; let e = GI.get(k);
   if (!e || e.H !== H || e.G.length !== G.length || e.G.some((g, i) => g !== G[i])) { GI.delete(k); GI.set(k, e = { G: G.slice(), H, j: groundIndexG(G, H, tx, tz), v: null, t: 0 }); while (GI.size > 24) GI.delete(GI.keys().next().value); }
@@ -201,7 +202,6 @@ export const gridIndex = (items, box) => run(gridSteps(items, box));
 //   키 = 청크, 유효 = 레이어 서명의 3×3 부분(sig 1~36번: 칸마다 첫 길,길 수,collider 배열,지형)이 같을 때. 진행 중 작업도 공유(먼저 온 레이어가 진행, 나머지는 이어 받음)
 //   rd = 길 색인 하나(c ≤ 9, 상자 ±(폭/2 + 0.3)): 쓰는 곳은 모두 hi(5,6),다리 제외를 조회 인자로 줌 → 거리,등급 판정이 정확해 전 레이어별 색인(c ≤ 5,6, pad 0,0.3)과 결과 같음
 //   어느 레이어든 반경 밖(+2칸)으로 지우는 청크면 함께 지움(공용 입력은 재계산할 때만 쓰므로 지워져도 다시 만들 뿐)
-const NB = new Map();
 export function atPorch({ porch }, x, z, pad) {
   return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
 }
@@ -275,8 +275,10 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     if (streamer.korea?.north?.skipProps(mesh.name, tx, tz)) return [];
     const k = `${tx},${tz}`, s = sig.slice(1, 37);
     let e = NB.get(k), r;
-    if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz) }); // 공용 3×3 입력
-    while (!e.v) (r = e.j.next()).done ? e.v = r.value : yield;
+    if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz), t: 0 }); // 공용 3×3 입력
+    giWait();
+    while (!e.v) { e.t = performance.now(); if ((r = e.j.next()).done) { e.v = r.value; e.j = null; } else yield; }
+    e.t = performance.now();
     const items = yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm });
     return streamer.korea?.north?.filterProps?.(items) || items; // compute는 모두 생성기(apt-numbers도 생성기로)
   }
