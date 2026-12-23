@@ -136,7 +136,7 @@ export function createPicture(renderer) {
   mirrors.on = Object.values(TIERS).some(t => t.reflections);
   const drop = () => { for (const c of chains.values()) c.dispose(); chains.clear(); };
   // Canvas pixels per CSS pixel. limit is what the frame guard asks for on a graphics chip far too weak for the tier.
-  const ratio = () => Math.min(pixelRatioOf(tier), limit);
+  const ratio = () => Math.min(pixelRatioOf(tier), limit, !handheld && !pinnedTier && tier.deskRatio || Infinity);
   function use(next) {
     if (next === name) return;
     renew = 3;
@@ -190,7 +190,7 @@ export function createPicture(renderer) {
     takes: (scene, camera) => !failed && !busy && scene.isScene === true && camera.isPerspectiveCamera === true && renderer.autoClear && !renderer.getRenderTarget(),
     // draw, if given, draws the scenes of others over this one. See GameRenderer.layers.
     render(scene, camera, draw = null, others = []) {
-      if (frames++ % 30 === 0) choose();
+      frames++; choose();
       // Behind the loading screen everything is built at once.
       const { builds } = renderer;
       if (builds) { builds.next([scene, ...others]); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
