@@ -153,7 +153,7 @@ export function buildAirport(T,scene,collider,field,time) {
     const fins=['GMP','CJJ','USN','KWJ','TAE'].includes(field.code);
     // Retain the original landmark in the middle. Build only the side
     // concourses around it and fill the full frontage at new terminals.
-    for(const dir of [-1,1]) {
+    if(!t.shell)for(const dir of [-1,1]) {
       const len=half-core, mid=dir*(core+len/2);
       const lo=mid-len/2, hi=mid+len/2;
       const outside=x=>Math.abs(x-t.door)>hallHalf;
@@ -193,14 +193,15 @@ export function buildAirport(T,scene,collider,field,time) {
     // Sidewalk, curb and striped crossing in the passenger forecourt.
     // The Gimpo landmark has its own projecting tower and approach.
     const doors=[t.door];
-    if(t.id!=='gimpo-airport') {
+    const street=!t.shell && t.id!=='gimpo-airport';
+    if(street) {
       flat(t,0,35.8,t.w,11,.081,0x505257,paving);
       for(const k of [30.8,40.8])flat(t,0,k,t.w,.22,.093,white);
       for(let d=-half+4;d<half-2;d+=10)
         if(doors.every(p=>Math.abs(p-d)>6))flat(t,d,35.8,4,.2,.093,white);
     }
     for(const d of doors) {
-      if(t.id!=='gimpo-airport')for(let k=-3;k<=3;k++)
+      if(street)for(let k=-3;k<=3;k++)
         flat(t,d+k,35.8,.53,9.8,.098,white);
       flat(t,d,20.2,7,1.9,.08,0x575c60);
       for(let i=0;i<9;i++)flat(t,d,21.6+i*.94,1,.87,.083,0xe5b33a);
@@ -208,7 +209,7 @@ export function buildAirport(T,scene,collider,field,time) {
     }
     // Keep the concourse connected while a streamed landmark is still
     // loading. The recessed wall sits inside the central model.
-    if(core)box(t,0,0,core*2,10,0,high*.74,0x426077,glass);
+    if(core && !t.shell)box(t,0,0,core*2,10,0,high*.74,0x426077,glass);
     // Hang the sign beneath the canopy where an elevated road
     // passes immediately in front of the building.
     const low=t.label==='T2';
@@ -248,14 +249,14 @@ export function buildAirport(T,scene,collider,field,time) {
     standsAt.push(stand);
     for(let i=-Math.ceil(t.w/60);i<=Math.ceil(t.w/60);i++) {
       const d=stand.d+i*55;
-      if(Math.abs(d)>half-17)continue;
+      if(Math.abs(d)>(t.shell?120:half-17))continue;
       flat(t,d,-108,.37,104,.087,yellow);
       for(let j=0;j<3;j++)flat(t,d,-60-j*4,6,.32,.088,white);
       for(const side of [-1,1])flat(t,d+side*22,-89,.32,80,.085,white);
     }
-    flat(t,0,-159,t.w,.36,.09,yellow);
+    flat(t,0,-159,t.shell?230:t.w,.36,.09,yellow);
     // A glazed lookout with a cantilevered head where the landmark has no tower.
-    if(!t.id || (t.w>=300 && field.code!=='GMP')) {
+    if(!t.shell && (!t.id || (t.w>=300 && field.code!=='GMP'))) {
       const d=-half+13, h=t.w>300?42:24;
       box(t,d,0,8,8,high,h-high,0xc3cbd0);
       box(t,d,0,13,13,h,1.6,0xaebac0);
