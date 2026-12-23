@@ -85,7 +85,7 @@ const ROOM_AT = `		for ( let i = 0; i < count; i ++ ) {
 			this.setMatrixAt( i, _identity );
 `;
 const MATRIX_AT = 'return matrix.fromArray( this.instanceMatrix.array, index * 16 );';
-const lazyRooms = code => once(once(code, ROOM_AT, ROOM_AT.replace('i < count', 'count < 1000 && i < count'), 'InstancedMesh'), MATRIX_AT, `matrix.fromArray( this.instanceMatrix.array, index * 16 );
+export const lazyRooms = (code, least = 1000) => once(once(code, ROOM_AT, ROOM_AT.replace('i < count', `count < ${least} && i < count`), 'InstancedMesh'), MATRIX_AT, `matrix.fromArray( this.instanceMatrix.array, index * 16 );
 		return matrix.elements.some( Boolean ) ? matrix : matrix.identity();`, 'InstancedMesh.getMatrixAt');
 // A program keeps its two shaders, and each shader its full text, for as long as the program lives: 306 texts, 12 MB at Gangnam.
 // Once the program is built nobody reads them again. (Detaching the shaders crashed old iPhones, see three's own note there.)
