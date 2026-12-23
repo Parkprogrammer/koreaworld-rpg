@@ -33,14 +33,14 @@ const plots=[
   [65,20,97,93,14,98,.89],
   [94,14,98,126,10,93,.97]
 ];
-// A new colour atlas for each stage, shared by soil, ears and blades.
+// Repaint the same small atlas when the crop changes stage.
 // White at the left is reserved for the masonry and other fixed parts.
 // The rows break up at close range and average away in the mip levels.
 const ink=[7,124,0,0],rows=[16,8,216,108],heads=[266,6,232,58];
 const soil=[264,73,234,18],water=[264,97,232,25];
 const palettes={
   spring:[0x635646,0x837e60,0x8d9d50,0xbaba69],
-  summer:[0x273f19,0x5d7830,0x91ba4c,0xd3d862],
+  summer:[0x273f19,0x5d7830,0x89aa41,0xb3be58],
   autumn:[0x675023,0xb08a38,0xc69631,0xffdf7e],
   bare:[0x69583c,0x93805d,0x847751,0xe3ca91],
 };
@@ -75,27 +75,27 @@ function paint(texture,season){
       }else mix(x,y,a,c,.53,0);
     }
   }
-  // Roughly seven hills per metre. Bend the blades over the seeds
-  // beside them and wrap the tips around both ends of the strip.
-  const blade=(x,y,t)=>mix(133+((round(x)+116)%116),round(y),c,b,1-t);
+  // Bend the leaves around the stems of neighbouring plants
+  // and wrap the tips around both ends of the strip.
+  const blade=(x,y,t)=>mix(133+((round(x)+116)%116),round(y),a,c,.36+.62*t);
   for(let hill=0;hill<17;hill++){
     const x=hill*116/17+random()*2,base=61+random()*4;
-    for(let j=0;j<12;j++){
-      const bow=(random()-.5)*27,h=24+random()*21;
+    for(let j=0;j<9;j++){
+      const bow=(random()-.5)*22,h=22+random()*26;
       const tint=.49+.51*random();
       for(let k=0;k<=40;k++){
         const t=k/40;
         const y=base+h*t*(1.55-.62*t)-abs(bow)*t**3*.58;
         const u=x+bow*t*Math.sqrt(t)+2.4*t;
-        blade(u,y,tint*(.38+.62*t));
-        if(k<19)blade(u+.82,y,tint*(.3+.48*t));
+        blade(u,y,tint*(.25+.75*t));
+        if(k<8)blade(u+.82,y,tint*(.19+.44*t));
       }
     }
     const bend=3+random()*6;
     for(let j=0;j<=54;j++){
-      const t=j/54,x1=x+bend*t**3,y1=base+46*t+5*sin(t*PI)-15*t**8;
+      const t=j/54,x1=x+bend*t**3,y1=base+41*t+5*sin(t*PI)-15*t**8;
       if(j<42)blade(x1,y1,.96);
-      else mix(133+round(x1+(j%2))%116,round(y1),c,d,.35+.65*random());
+      else mix(133+round(x1+(j%2))%116,round(y1),c,d,.2+.46*random());
     }
   }
   texture.needsUpdate=true;
@@ -143,18 +143,26 @@ function field(kit,bed,plot,sprouts){
       const v=j+(k+.5)/count;
       for(let l=0;l<2;l++){
         const start=i+l*.5;
-        const offset=.09*sin(i*12+k*6.21+j*14)/count;
+        const offset=.25*sin(i*12+k*2.14+j*14)/count;
         sprouts.push([at(start,v),at(start+.5,v+offset),k%2]);
       }
     }
   };
   for(let j=0;j<depth;j++)for(let i=0;i<width;i++)strip(i,j);
-  // Walkable earth ridges seal the sides as the terrain falls away.
+  // Mitre the earthen ridges at their corners so the sides stay closed.
   // Traverse in the same winding as the top face.
-  function rim(i,j,u,v,n){
-    const [ax,az]=at(i,j),[bx,bz]=at(i+u*n,j+v*n);
-    const r=.315/hypot(bx-ax,bz-az),dx=(az-bz)*r,dz=(bx-ax)*r;
+  const corners=[at(0,0),at(0,depth),at(width,depth),at(width,0)];
+  const outward=corners.map(([x,z],i)=>{
+    const [u,v]=corners[(i+1)%4],r=.315/hypot(u-x,v-z);
+    return [(z-v)*r,(u-x)*r];
+  });
+  const miters=outward.map(([x,z],i)=>{
+    const [u,v]=outward[(i+3)%4],d=1+(u*x+v*z)/(.315*.315);
+    return [(x+u)/d,(z+v)/d];
+  });
+  function rim(index,i,j,u,v,n){
     function edge(k){
+      const [dx,dz]=k===0?miters[index]:k===n?miters[(index+1)%4]:outward[index];
       const p=point(i+u*k,j+v*k);
       const [x,y,z]=p;
       return [p,[x+dx*.41,y+.075,z+dz*.41],[x+dx*.86,y+.065,z+dz*.86],[x+dx,y-.3,z+dz]];
@@ -167,18 +175,18 @@ function field(kit,bed,plot,sprouts){
       left=right;
     }
   }
-  rim(0,0,0,1,depth);rim(0,depth,1,0,width);
-  rim(width,depth,0,-1,depth);rim(width,0,-1,0,width);
+  rim(0,0,0,0,1,depth);rim(1,0,depth,1,0,width);
+  rim(2,width,depth,0,-1,depth);rim(3,width,0,-1,0,width);
 }
 
 function tuft(kit,bed,[[x,z],[u,v],side],i){
   const p=bed(x,z)+.045,q=bed(u,v)+.045;
   const t=min(1,max(0,(61-hypot((x+u)/2,(z+v)/2))/35));
   const density=t*t*(3-2*t);
-  const height=.084+density*(.419+.063*sin(i*4.092));
-  const lean=(side?1:-1)*(.31+.085*cos(i*2.23));
-  const top=(x,y,z)=>[x+lean*.75,y+height,z+lean*.65];
-  kit.face([x,p,z],[u,q,v],top(u,q,v),top(x,p,z),0xfffff6,heads,.94);
+  const height=.084+density*(.388+.052*sin(i*4.092));
+  const lean=(side?1:-1)*(.246+.055*cos(i*2.23));
+  const top=(x,y,z)=>[x+lean*.75+.032*cos(i*.723),y+height,z+lean*.65];
+  kit.face([x,p,z],[u,q,v],top(u,q+.029*sin(i*2.592),v),top(x,p,z),0xfbfdf1,heads,.82);
 }
 
 // OSM vertices relative to node 3766185774. The road mesh is wider
