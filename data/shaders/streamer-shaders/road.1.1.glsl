@@ -78,7 +78,9 @@ if(isWalk>.5&&vRdUv.x< -8.){
     float r=length(fract(g)-.2-.6*vec2(trH(gi+5.),trH(gi+13.)))/2.3;
     block*=1.-.46*step(.45,trH(gi+29.))*(1.-S(.011,.017+rdFw,r))*(1.-S(.012,.03,rdFw));
   }
-  vec3 wCol=vColor.rgb*(.91+.18*mac)*block;
+  // Trodden concrete block is grey, not cream: aged concrete reflects .20 to .30 of sunlight
+  // (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). Granite slab is paler. Both tints are estimates (추정).
+  vec3 wCol=vColor.rgb*(kind<1.5?vec3(.65,.685,.735):vec3(.76,.80,.86))*(.91+.18*mac)*block;
   float isEdge=1.-S(.22-ax,.22+ax,cw);
   float isTac=1.-S(.15-ax,.15+ax,abs(cw-2.35));
   walkHeight=-.11*slab.y;
