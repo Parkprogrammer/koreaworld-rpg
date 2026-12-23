@@ -48709,17 +48709,17 @@
     {
       "path": "models/yeouido-phone-booth-far.glb",
       "watermarkId": "models/yeouido-phone-booth-far.glb",
-      "sha256": "58afd79da6cb2ac12244385831d71564b7bdfa1e201f7d13713ed1398a14ee88",
-      "bytes": 9092,
+      "sha256": "a037d62d911d32b67356b90382112dbee32e8bc0ac0889a17de8178eb83240c4",
+      "bytes": 10340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 96,
-      "matchedBits": 96,
+      "geomBits": 112,
+      "matchedBits": 112,
       "matchRate": 1,
-      "zScore": 9.798,
-      "tris": 98
+      "zScore": 10.583,
+      "tris": 114
     },
     {
       "path": "models/yeouido-phone-booth-hi.glb",
