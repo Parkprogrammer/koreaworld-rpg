@@ -82,7 +82,7 @@ export async function checkDriving(page, touch, racing) {
     state: visible ? 'visible' : 'hidden', timeout: 30000,
   });
   await check('#speed', true);
-  await check('#speed .nitro', racing);
+  await check('#speed .nitro', true);
   if (touch) {
     for (const control of extras) {
       assert.equal(await page.locator(control).count(), 1, 'missing driving control ' + control);
@@ -126,6 +126,30 @@ export async function checkHome(page, touch, sample) {
   await exit.waitFor({ timeout: 30000 });
   await page.locator('#mini').waitFor({ timeout: 10000 });
   await sample('home');
+  // Indoors the radar opens an enlarged local map, never the travel map that teleports.
+  if (touch) await page.locator('#mini').tap({ timeout: 45000 });
+  else await page.locator('#mini').click({ timeout: 45000 });
+  await page.locator('#near-map[open] canvas').waitFor({ timeout: 15000 });
+  assert.ok(await page.evaluate(() => {
+    const c = document.querySelector('#near-map canvas'), r = c.getBoundingClientRect();
+    return !window.__game.map.bigOpen && document.getElementById('nm-title').textContent.trim() &&
+      r.width > document.getElementById('mini').getBoundingClientRect().width * 2 &&
+      r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+      new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 8;
+  }), 'indoor map is not enlarged, named and drawn');
+  // A long home name must be cut, not widen the map past the screen and take the close button with it.
+  assert.ok(await page.evaluate(() => {
+    const t = document.getElementById('nm-title'), was = t.textContent;
+    t.textContent = 'Long home name '.repeat(12);
+    const r = document.querySelector('#near-map .nm-x').getBoundingClientRect();
+    t.textContent = was;
+    return r.left >= 0 && r.right <= innerWidth;
+  }), 'a long name pushes the close button off the indoor map');
+  await sample('home-map');
+  if (touch) await page.locator('#near-map .nm-x').tap({ timeout: 15000 });
+  else await page.keyboard.press('Escape');
+  await page.locator('#near-map').waitFor({ state: 'hidden', timeout: 10000 });
+  assert.ok(await page.evaluate(() => window.__game.st.home?.active && !document.querySelector('#ui-menu.open')), 'closing the map left the room or opened the menu');
   if (touch) await exit.tap({ timeout: 45000 });
   else await exit.click({ timeout: 45000 });
   await page.locator('body.hm-in').waitFor({ state: 'detached', timeout: 15000 });

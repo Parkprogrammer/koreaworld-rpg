@@ -118,6 +118,7 @@ def finish_dataset(out, *, full, seed, total, adults, households, districts, giv
         "schema": "ko-personas-51m/v1" if full else "ko-personas-10pct/v1",
         "estimated": True,
         "total_agents": total,
+        "people_represented": int(represented),
         "adults_19plus": adults,
         "minors_0_18": total - adults,
         "total_households": households,

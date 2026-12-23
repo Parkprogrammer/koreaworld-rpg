@@ -2,20 +2,26 @@
 // Baekje Historic Areas, Hwasun Dolmen, Sansa (Magoksa), and Bangucheon UNESCO Parks (6 sites):
 // 1. buyeo-busosanseong-nakhwaam  (Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park)
 // 2. buyeo-neungsanri-tombs       (Buyeo Royal Tombs in Neungsan-ri Park)
-// 3. buyeo-naseong-east-gate      (Buyeo Naseong Fortress East Gate Wall Park)
+// 3. buyeo-naseong-east-gate      (Buyeo Naseong Eastern Wall at Neungsan-ri)
 // 4. hwasun-dolmen-park           (Hwasun Dolmen Site Park)
 // 5. ulsan-bangudae-petroglyphs   (Ulsan Bangucheon Bangudae Petroglyphs Observatory Park)
 // 6. gongju-magoksa-daegwangbojeon (Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest)
 //
 // Zero runtime JS impact: offline build-time procedural generator using heritage-park-kit.mjs
-// + KHR_mesh_quantization lean packing (< 100 KB, 2 draw calls panel+glow, 0 embedded textures).
+// Four compact sites, Bangudae rock art and the two main halls at Magoksa.
+import {baekhwajeong,buildBaekhwajeong} from './lib/baekhwajeong.mjs';
+import {naseong,buildNaseongEastGate} from './lib/naseong.mjs';
+import {neungsanri,buildNeungsanriTombs} from './lib/neungsanri.mjs';
+import { markHeritageGlb } from './lib/heritage-watermark.mjs';
+import {magoksaSite,buildMagoksaDaegwangbojeon as buildMagoksa} from './lib/magoksa.mjs';
 
+import { riverCliff, shadeCliff } from './lib/bangudae-cliff.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import {
   BUCKET,
   PALETTE,
@@ -92,61 +98,6 @@ const PAL = Object.freeze({
 });
 
 // ============================================================================
-// 1. Lean GLB Quantizer (copied verbatim from gen-reusable-kr-public-civic-halls)
-// ============================================================================
-
-async function packLeanGlb(outPath) {
-  const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
-  const doc = await io.read(outPath);
-  doc.createExtension(KHRMeshQuantization).setRequired(true);
-  for (const mesh of doc.getRoot().listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
-      const posAcc = prim.getAttribute('POSITION');
-      const normAcc = prim.getAttribute('NORMAL');
-      const colAcc = prim.getAttribute('COLOR_0');
-      const idxAcc = prim.getIndices();
-      const pos = posAcc.getArray();
-      const norm = normAcc.getArray();
-      const col = colAcc.getArray();
-      const idx = idxAcc.getArray();
-      const vMap = new Map();
-      const newPos = [];
-      const newNorm = [];
-      const newCol = [];
-      const newIdx = [];
-      for (let i = 0; i < idx.length; i++) {
-        const vi = idx[i] * 3;
-        const px = pos[vi];
-        const py = pos[vi + 1];
-        const pz = pos[vi + 2];
-        const nx = Math.max(-127, Math.min(127, Math.round(norm[vi] * 127)));
-        const ny = Math.max(-127, Math.min(127, Math.round(norm[vi + 1] * 127)));
-        const nz = Math.max(-127, Math.min(127, Math.round(norm[vi + 2] * 127)));
-        const cr = Math.round(Math.min(1, Math.max(0, col[vi])) * 255);
-        const cg = Math.round(Math.min(1, Math.max(0, col[vi + 1])) * 255);
-        const cb = Math.round(Math.min(1, Math.max(0, col[vi + 2])) * 255);
-        const key = `${px.toFixed(4)},${py.toFixed(4)},${pz.toFixed(4)}|${nx},${ny},${nz}|${cr},${cg},${cb}`;
-        let ni = vMap.get(key);
-        if (ni === undefined) {
-          ni = newPos.length / 3;
-          vMap.set(key, ni);
-          newPos.push(px, py, pz);
-          newNorm.push(nx, ny, nz);
-          newCol.push(cr, cg, cb);
-        }
-        newIdx.push(ni);
-      }
-      posAcc.setArray(new Float32Array(newPos));
-      normAcc.setArray(new Int8Array(newNorm)).setNormalized(true);
-      colAcc.setArray(new Uint8Array(newCol)).setNormalized(true);
-      const IndexArr = newPos.length / 3 > 65535 ? Uint32Array : Uint16Array;
-      idxAcc.setArray(new IndexArr(newIdx));
-    }
-  }
-  await io.write(outPath, doc);
-  return fs.statSync(outPath).size;
-}
-
 function sampleDemBatched(ptsXZ, cacheDir) {
   const out = [];
   for (let i = 0; i < ptsXZ.length; i += DEM_BATCH_SIZE) {
@@ -334,86 +285,6 @@ function addClosedPaljakRoof(b, {
   }
 
   return { roofTopY, roofBotY, meshTopY, meshBotY };
-}
-
-/**
- * Watertight Closed Solid Hexagonal / Octagonal Korean Pavilion Roof (yukmo-jibung).
- * Emits both outer giwa slope and inner timber soffit, perimeter fascia, hip ridges,
- * and 3-tier jeolbyeongtong ceramic finial (ZERO floating glow quads).
- */
-function addClosedHexRoof(b, {
-  cx = 0, cz = 0,
-  eaveR = 4.6, eaveY = 5.9, apexY = 8.6, finialTopY = 9.40,
-  sides = 6, rings = 2, eaveLift = 0.34, roofThick = 0.34,
-  angleOff,
-  tileHexA = PAL.giwaDark, tileHexB = PAL.giwaMid,
-  soffitHex = PAL.hanokDark, fasciaHex = PAL.giwaFascia,
-} = {}) {
-  const nSides = Math.max(4, Math.round(sides));
-  const off = angleOff ?? (Math.PI / nSides);
-  const pt = (i, r, y) => {
-    const a = off + (i / nSides) * Math.PI * 2;
-    return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
-  };
-  const roofY = u => eaveY + (apexY - eaveY) * Math.pow(1 - u, 1.42) + eaveLift * Math.pow(u, 2.5);
-
-  const topTris = [];
-  const botTris = [];
-  const recordQuad = (arr, p0, p1, p2, p3) => { arr.push([p0, p1, p2], [p0, p2, p3]); };
-  const meshTopY = (wx, wz) => evalTriSurfaceY(topTris, wx, wz, 'min') ?? roofY(Math.min(1, Math.hypot(wx - cx, wz - cz) / eaveR));
-  const meshBotY = (wx, wz) => evalTriSurfaceY(botTris, wx, wz, 'max') ?? (roofY(Math.min(1, Math.hypot(wx - cx, wz - cz) / eaveR)) - roofThick);
-
-  const apexTop = [cx, apexY, cz];
-  const apexBot = [cx, apexY - roofThick, cz];
-
-  for (let i = 0; i < nSides; i++) {
-    const j = (i + 1) % nSides;
-    for (let k = 0; k < rings; k++) {
-      const u0 = k / rings;
-      const u1 = (k + 1) / rings;
-      const r0 = u0 * eaveR;
-      const r1 = u1 * eaveR;
-      const y0 = roofY(u0);
-      const y1 = roofY(u1);
-      const b0 = y0 - roofThick;
-      const b1 = y1 - roofThick;
-      const tileHex = (i + k) % 2 === 0 ? tileHexA : tileHexB;
-      if (k === 0) {
-        const t1 = pt(j, r1, y1), t2 = pt(i, r1, y1);
-        b.pushTri(BUCKET.MATTE, t1, t2, apexTop, tileHex);
-        topTris.push([t1, t2, apexTop]);
-        const s1 = pt(i, r1, b1), s2 = pt(j, r1, b1);
-        b.pushTri(BUCKET.MATTE, s1, s2, apexBot, soffitHex);
-        botTris.push([s1, s2, apexBot]);
-      } else {
-        const t0 = pt(j, r1, y1), t1 = pt(i, r1, y1), t2 = pt(i, r0, y0), t3 = pt(j, r0, y0);
-        b.pushQuad(BUCKET.MATTE, t0, t1, t2, t3, tileHex);
-        recordQuad(topTris, t0, t1, t2, t3);
-        const s0 = pt(i, r1, b1), s1 = pt(j, r1, b1), s2 = pt(j, r0, b0), s3 = pt(i, r0, b0);
-        b.pushQuad(BUCKET.MATTE, s0, s1, s2, s3, soffitHex);
-        recordQuad(botTris, s0, s1, s2, s3);
-      }
-      // Corner hip ridge strut along top surface
-      const p0 = k === 0 ? [cx, apexY + 0.05, cz] : pt(i, r0, y0 + 0.05);
-      const p1 = pt(i, r1, y1 + 0.05);
-      addStrut(b, p0, p1, 0.095, PAL.giwaRidge, BUCKET.MATTE);
-    }
-    // Perimeter fascia closing eave top to eave soffit
-    const eA = pt(i, eaveR, roofY(1));
-    const eB = pt(j, eaveR, roofY(1));
-    const fA = [eA[0], eA[1] - roofThick, eA[2]];
-    const fB = [eB[0], eB[1] - roofThick, eB[2]];
-    b.pushQuad(BUCKET.MATTE, fB, fA, eA, eB, fasciaHex);
-  }
-
-  // 3-tier ceramic jeolbyeongtong lotus finial anchored into apex (capped tiers -> 0.00 mm gap)
-  const fBase = apexY - 0.08;
-  const fH = Math.max(0.32, finialTopY - fBase);
-  addPolyFrustum(b, { cx, cz, y0: fBase, y1: fBase + fH * 0.34, r0: 0.34, r1: 0.25, sides: 6, hex: '#384049', capTop: true });
-  addPolyFrustum(b, { cx, cz, y0: fBase + fH * 0.32, y1: fBase + fH * 0.68, r0: 0.24, r1: 0.28, sides: 6, hex: '#4c5761', capTop: true });
-  addPolyFrustum(b, { cx, cz, y0: fBase + fH * 0.66, y1: finialTopY, r0: 0.23, r1: 0.0, sides: 6, hex: '#5d6973', capTop: false });
-
-  return { meshTopY, meshBotY, roofY };
 }
 
 /**
@@ -977,413 +848,7 @@ function addBronzeAgeHut(b, { cx = 0, cz = 0, y = 0, r = 2.45, h = 3.95, entryDi
 // 3. Six Bespoke UNESCO Heritage Site Builders (Batch G3)
 // ============================================================================
 
-/**
- * 1) buyeo-busosanseong-nakhwaam:
- *    Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park
- *    Deep -9.20 m cliff skirt, stepped granite Nakhwaam crag, hexagonal Baekhwajeong
- *    pavilion with closed curved giwa roof, Busosanseong rampart walls, cliff pines & maples.
- */
-async function buildBusosanseongNakhwaam() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.72, metal: 0.05 },
-    emissive: [0.96, 0.80, 0.46],
-    seed: 7301,
-  });
-
-  // 1) Deep Mountain Cliff Plinth Skirt (38.4 x 34.4 m, minY = -9.20 m!)
-  addTerrainPlinthSkirt(b, {
-    x0: -18.5, x1: 18.5, z0: -16.5, z1: 16.5,
-    topY: 0.0, skirtDepth: 9.20,
-    topHex: PAL.turfMid, sideHex: '#59554e', copingHex: PAL.graniteDark,
-    batter: 0.70, courses: 4, topSurface: true,
-  });
-
-  // 2) Solid 3D Flagstone Summit Promenade & Overlook Plaza (disjoint slabs flush at y = 0.0)
-  addBox(b, -3.4, 3.4, 0.0, 0.04, -3.6, 15.8, PAL.graniteLight, BUCKET.MATTE);
-  addBox(b, -15.4, -3.42, 0.0, 0.04, 1.8, 5.2, PAL.gravelLight, BUCKET.MATTE);
-  addBox(b, 3.42, 15.4, 0.0, 0.04, 1.8, 5.2, PAL.gravelLight, BUCKET.MATTE);
-  addBox(b, -14.8, -6.2, 0.0, 0.04, -8.2, -5.0, PAL.graniteLight, BUCKET.MATTE);
-  addBox(b, 6.2, 14.8, 0.0, 0.04, -8.2, -5.0, PAL.graniteLight, BUCKET.MATTE);
-
-  // 3) Stepped Granite Nakhwaam Cliff Bedrock Outcrop along North Edge (z: -16.4..-4.4)
-  addTaperedBox(b, -6.4, 6.4, -15.6, -4.4, -5.2, 5.2, -13.6, -5.0, 0.0, 1.35, '#68645d', true, BUCKET.MATTE);
-  addTaperedBox(b, -5.0, 5.0, -13.2, -5.2, -4.4, 4.4, -12.4, -5.6, 1.35, 2.10, '#78736b', true, BUCKET.MATTE);
-  addTaperedBox(b, -16.8, -6.0, -15.8, -9.2, -15.4, -6.8, -14.6, -10.0, 0.0, 1.85, '#5e5a53', true, BUCKET.MATTE);
-  addTaperedBox(b, -13.2, -7.8, -14.8, -10.6, -12.4, -8.4, -14.0, -11.2, 1.85, 2.85, '#726d65', true, BUCKET.MATTE);
-  addTaperedBox(b, 6.0, 16.8, -15.8, -9.2, 6.8, 15.4, -14.6, -10.0, 0.0, 1.65, '#605c55', true, BUCKET.MATTE);
-  addTaperedBox(b, 8.2, 13.8, -14.6, -10.8, 8.8, 13.0, -13.8, -11.4, 1.65, 2.55, '#767169', true, BUCKET.MATTE);
-
-  // Carved Nakhwaam cliff inscription tablet embedded 40 mm into east crag south face
-  addBox(b, 9.6, 12.2, 0.45, 2.05, -10.85, -10.62, PAL.shaleDark, BUCKET.MATTE, { bottom: true });
-  addBox(b, 9.85, 11.95, 0.65, 1.85, -10.66, -10.58, PAL.petroOchre, BUCKET.MATTE, { bottom: true });
-
-  // Flush granite stairs ascending from summit walkway (y = 0.0) up to cliff terrace (y = 2.10)
-  addFlushStairs(b, {
-    x0: -2.0, x1: 2.0, z0: -5.4, z1: -2.4, yBot: 0.0, yTop: 2.10, steps: 5,
-    dir: '+z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteMid,
-  });
-
-  // 4) Iconic Hexagonal Baekhwajeong Pavilion perched atop Nakhwaam Crest (cx = 0, cz = -8.6)
-  const pavCx = 0.0, pavCz = -8.6, pavBaseY = 2.10, podH = 0.62;
-  const yDeck = pavBaseY + podH;
-  const pavR = 3.55;
-  const nSides = 6;
-  const angleOff = Math.PI / nSides;
-  const hexPt = (i, r, py) => {
-    const a = angleOff + (i / nSides) * Math.PI * 2;
-    return [pavCx + Math.cos(a) * r, py, pavCz + Math.sin(a) * r];
-  };
-
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: pavBaseY - 0.06, y1: yDeck - 0.12, r0: pavR * 1.03, r1: pavR, sides: nSides, hex: PAL.graniteMid, altHex: PAL.graniteDark, angleOff });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: yDeck - 0.14, y1: yDeck, r0: pavR * 1.04, r1: pavR * 1.04, sides: nSides, hex: PAL.graniteBright, angleOff });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: yDeck - 0.02, y1: yDeck + 0.10, r0: pavR * 0.92, r1: pavR * 0.92, sides: nSides, hex: PAL.maruLight, angleOff });
-  addFlushStairs(b, {
-    x0: -1.1, x1: 1.1, z0: pavCz + 2.85, z1: pavCz + 3.72, yBot: pavBaseY, yTop: yDeck, steps: 3,
-    dir: '+z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteMid, cheeks: false,
-  });
-
-  const hexRoof = addClosedHexRoof(b, {
-    cx: pavCx, cz: pavCz,
-    eaveR: pavR * 1.34, eaveY: 6.08, apexY: 8.62, finialTopY: 9.40,
-    sides: nSides, rings: 2, eaveLift: 0.34, roofThick: 0.34, angleOff,
-  });
-
-  const colR = pavR * 0.84;
-  let minColTop = Infinity;
-  for (let i = 0; i < nSides; i++) {
-    const cp = hexPt(i, colR, yDeck);
-    let maxSoff = -Infinity;
-    let minTop = Infinity;
-    for (const [ox, oz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
-      maxSoff = Math.max(maxSoff, hexRoof.meshBotY(cp[0] + ox, cp[2] + oz));
-      minTop = Math.min(minTop, hexRoof.meshTopY(cp[0] + ox, cp[2] + oz));
-    }
-    const colTop = (maxSoff + minTop) * 0.5;
-    minColTop = Math.min(minColTop, colTop);
-    addPolyFrustum(b, { cx: cp[0], cz: cp[2], y0: yDeck + 0.06, y1: yDeck + 0.28, r0: 0.21, r1: 0.17, sides: 6, hex: PAL.graniteLight, capTop: false });
-    addPolyFrustum(b, { cx: cp[0], cz: cp[2], y0: yDeck + 0.24, y1: colTop, r0: 0.135, r1: 0.125, sides: 6, hex: PAL.crimson, capTop: false });
-    if (i !== 1) {
-      const j = (i + 1) % nSides;
-      const pA = hexPt(i, colR, yDeck + 0.10);
-      const pB = hexPt(j, colR, yDeck + 0.10);
-      addStrut(b, [pA[0], yDeck + 0.78, pA[2]], [pB[0], yDeck + 0.78, pB[2]], 0.055, PAL.hanokPine, BUCKET.MATTE);
-      addStrut(b, [pA[0], yDeck + 0.40, pA[2]], [pB[0], yDeck + 0.40, pB[2]], 0.045, PAL.hanokDark, BUCKET.MATTE);
-      for (const t of [0.25, 0.50, 0.75]) {
-        const bx = pA[0] + (pB[0] - pA[0]) * t;
-        const bz = pA[2] + (pB[2] - pA[2]) * t;
-        addStrut(b, [bx, yDeck + 0.08, bz], [bx, yDeck + 0.78, bz], 0.032, PAL.hanokPine, BUCKET.MATTE);
-      }
-    }
-  }
-  const fTop = minColTop - 0.06;
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: fTop - 0.48, y1: fTop - 0.30, r0: colR * 1.03, r1: colR * 1.03, sides: nSides, hex: PAL.crimson, capTop: false, capBot: true, angleOff });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: fTop - 0.30, y1: fTop - 0.14, r0: colR * 1.08, r1: colR * 1.08, sides: nSides, hex: PAL.celadon, capTop: false, capBot: true, angleOff });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: fTop - 0.14, y1: fTop, r0: colR * 1.12, r1: colR * 1.12, sides: nSides, hex: PAL.ochre, capTop: false, capBot: true, angleOff });
-
-  // Solid 3D Hanging Lantern suspended directly from closed hexagonal roof soffit (0.00 mm gap!)
-  const apexSoffit = hexRoof.meshBotY(pavCx, pavCz);
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: 5.58, y1: apexSoffit + 0.12, r0: 0.045, r1: 0.045, sides: 6, hex: PAL.hanokDark, capTop: false });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: 5.52, y1: 5.66, r0: 0.34, r1: 0.18, sides: 6, hex: PAL.hanokDark, capBot: true });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: 4.92, y1: 5.54, r0: 0.28, r1: 0.28, sides: 6, hex: PAL.glowWarm, bucket: BUCKET.GLOW, capTop: false, capBot: false });
-  addPolyFrustum(b, { cx: pavCx, cz: pavCz, y0: 4.82, y1: 4.94, r0: 0.32, r1: 0.32, sides: 6, hex: PAL.hanokDark, capBot: true });
-
-  // 5) Busosanseong Fortress Rampart Walls flanking the summit approach
-  for (const sx of [-1, 1]) {
-    const wx0 = sx < 0 ? -17.8 : 7.4;
-    const wx1 = sx < 0 ? -7.4 : 17.8;
-    addTaperedBox(b, wx0, wx1, -4.4, -1.8, wx0, wx1, -4.0, -2.2, 0.0, 2.25, PAL.graniteMid, true, BUCKET.MATTE);
-    addBox(b, wx0 - 0.05, wx1 + 0.05, 2.20, 2.40, -4.12, -2.08, PAL.graniteBright, BUCKET.MATTE, { bottom: true });
-    for (let m = 0; m < 4; m++) {
-      const mx0 = wx0 + 0.35 + m * 2.52;
-      const mx1 = mx0 + 2.08;
-      addBox(b, mx0, mx1, 2.38, 3.04, -4.06, -3.68, PAL.plasterShade, BUCKET.MATTE);
-      addBox(b, mx0 - 0.05, mx1 + 0.05, 3.02, 3.16, -4.12, -3.62, PAL.giwaDark, BUCKET.MATTE, { bottom: true });
-    }
-  }
-
-  addTimberRailing(b, { x0: -15.0, z0: -8.5, x1: -6.2, z1: -8.5, y: 0.0, postStep: 2.2 });
-  addTimberRailing(b, { x0: -15.0, z0: -8.5, x1: -15.0, z1: -5.0, y: 0.0, postStep: 1.75, skipFirstPost: true });
-  addTimberRailing(b, { x0: 6.2, z0: -8.5, x1: 15.0, z1: -8.5, y: 0.0, postStep: 2.2 });
-  addTimberRailing(b, { x0: 15.0, z0: -8.5, x1: 15.0, z1: -5.0, y: 0.0, postStep: 1.75, skipFirstPost: true });
-
-  // 6) Stele, Stone Lanterns, Benches, Cliffside Pines & Autumn Maples
-  addCleanStele(b, { x: -11.6, z: 6.6, y: 0.0, scale: 0.95, facing: '+z' });
-  addCleanStoneLantern(b, { x: -4.4, z: 8.6, y: 0.0, scale: 0.90 });
-  addCleanStoneLantern(b, { x: 4.4, z: 8.6, y: 0.0, scale: 0.90 });
-  addCleanBench(b, { x: -7.2, z: 1.0, y: 0.0, axis: 'x', style: 'granite' });
-  addCleanBench(b, { x: 7.2, z: 1.0, y: 0.0, axis: 'x', style: 'granite' });
-
-  addCleanPine(b, { x: -13.4, z: -11.8, y: 1.80, scale: 0.92, leanX: 0.55, leanZ: -0.35, seed: 101 });
-  addCleanPine(b, { x: 13.6, z: -11.6, y: 1.60, scale: 0.95, leanX: -0.52, leanZ: -0.30, seed: 102 });
-  addCleanPine(b, { x: -13.6, z: 11.4, y: 0.0, scale: 1.05, leanX: 0.40, leanZ: 0.25, seed: 103 });
-  addCleanBroadleafTree(b, { x: -8.4, z: 11.8, y: 0.0, scale: 0.90, seed: 119, tint: 'maple' });
-  addCleanBroadleafTree(b, { x: 11.8, z: 11.4, y: 0.0, scale: 0.96, seed: 106, tint: 'maple' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/buyeo-busosanseong-nakhwaam.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'buyeo_busosanseong_nakhwaam', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
-
-/**
- * 2) buyeo-neungsanri-tombs:
- *    Buyeo Royal Tombs in Neungsan-ri Park
- *    6 aligned Sabi Baekje royal tumuli (2 rows of 3) with cut-granite curb rings,
- *    axial chamdo avenue, Hongsalmun red ceremonial gate, Jaesil ritual pavilion, pines.
- */
-async function buildNeungsanriTombs() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.74, metal: 0.04 },
-    emissive: [0.96, 0.80, 0.46],
-    seed: 7302,
-  });
-
-  // 1) Broad Grassy Royal Cemetery Terrace Plinth (42.2 x 37.2 m, minY = -6.40 m)
-  addTerrainPlinthSkirt(b, {
-    x0: -20.5, x1: 20.5, z0: -18.0, z1: 18.0,
-    topY: 0.0, skirtDepth: 6.40,
-    topHex: PAL.turfMid, sideHex: PAL.graniteDark, copingHex: PAL.graniteMid,
-    batter: 0.60, courses: 3, topSurface: true,
-  });
-
-  // 2) Raised Upper Royal Tomb Terrace (rear row, z: -17.6..-5.8, y: 0.0..0.84)
-  addBox(b, -19.8, 19.8, 0.0, 0.84, -17.6, -5.8, PAL.turfBright, BUCKET.MATTE);
-  // Dressed granite retaining face along south edge of upper terrace (40 mm proud at ends, split around stairs)
-  addBox(b, -19.84, -2.4, 0.0, 0.92, -6.15, -5.65, PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 2.4, 19.84, 0.0, 0.92, -6.15, -5.65, PAL.graniteMid, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: -2.0, x1: 2.0, z0: -5.8, z1: -4.2, yBot: 0.0, yTop: 0.84, steps: 4,
-    dir: '+z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  // 3) 6 Aligned Sabi Baekje Royal Tumuli (2 neat rows of 3 with granite retaining rings)
-  const rearTombs = [
-    { x: -12.4, z: -11.8, rx: 4.5, rz: 4.3, h: 4.35, seed: 201 },
-    { x: 0.0, z: -12.0, rx: 4.9, rz: 4.6, h: 4.85, seed: 202 },
-    { x: 12.4, z: -11.8, rx: 4.5, rz: 4.3, h: 4.40, seed: 203 },
-  ];
-  for (const t of rearTombs) {
-    addTumulusMound(b, {
-      x: t.x, z: t.z, y: 0.84, rx: t.rx, rz: t.rz, h: t.h,
-      segs: 12, rings: 3, baseCurb: true, curbH: 0.42, curbHex: PAL.graniteLight,
-      grassHex: PAL.turfMid, sunHex: PAL.turfBright, shadeHex: PAL.turfShade, sink: 0.16, seed: t.seed,
-    });
-  }
-  const frontTombs = [
-    { x: -12.2, z: -0.4, rx: 4.3, rz: 4.1, h: 3.95, seed: 204 },
-    { x: 0.0, z: -0.4, rx: 4.5, rz: 4.2, h: 4.30, seed: 205 },
-    { x: 12.2, z: -0.4, rx: 4.3, rz: 4.1, h: 4.05, seed: 206 },
-  ];
-  for (const t of frontTombs) {
-    addTumulusMound(b, {
-      x: t.x, z: t.z, y: 0.0, rx: t.rx, rz: t.rz, h: t.h,
-      segs: 12, rings: 3, baseCurb: true, curbH: 0.42, curbHex: PAL.graniteLight,
-      grassHex: PAL.turfMid, sunHex: PAL.turfBright, shadeHex: PAL.turfShade, sink: 0.16, seed: t.seed,
-    });
-  }
-
-  // 4) Formal Axial Ceremonial Avenue (chamdo) & Disjoint Cross-Aisle (solid 3D slabs flush at y = 0.0)
-  addBox(b, -2.2, 2.2, 0.0, 0.04, 4.4, 17.4, PAL.graniteBright, BUCKET.MATTE);
-  addBox(b, -17.6, -2.22, 0.0, 0.04, 5.2, 7.6, PAL.gravelLight, BUCKET.MATTE);
-  addBox(b, 2.22, 17.6, 0.0, 0.04, 5.2, 7.6, PAL.gravelLight, BUCKET.MATTE);
-
-  // 5) Red Ceremonial Hongsalmun Gate straddling the South Avenue (z = +14.6)
-  addCleanHongsalmun(b, { cx: 0.0, cz: 14.6, y: 0.0, width: 4.6, height: 4.8, spikes: 7 });
-
-  // 6) Jaesil Ritual Pavilion on SE lawn (x: +8.2..+16.6, z: +8.8..+14.2)
-  const jCx = 12.4, jCz = 11.5;
-  addBox(b, 8.2, 16.6, 0.0, 0.62, 8.8, 14.2, PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 8.35, 16.45, 0.62, 0.76, 8.95, 10.25, PAL.maruLight, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: 11.1, x1: 13.7, z0: 7.6, z1: 8.8, yBot: 0.0, yTop: 0.62, steps: 3,
-    dir: '-z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  const jRoof = addClosedPaljakRoof(b, {
-    cx: jCx, cz: jCz,
-    eaveX: 5.4, eaveZ: 3.8, ridgeX: 3.1,
-    eaveH: 3.55, ridgeH: 6.10, topH: 6.45,
-    eaveLift: 0.28, ridgeLift: 0.14, roofThick: 0.34,
-    xSegs: 2, zSegs: 2, gableSplit: 0.46,
-  });
-
-  const jWallTop = minRoofTopOverRect(jRoof, 8.8, 16.0, 10.2, 13.7) - 0.12;
-  addBox(b, 8.8, 16.0, 0.62, jWallTop, 10.2, 13.7, PAL.plasterWarm, BUCKET.MATTE);
-
-  // 4 Front Veranda Columns on -Z face clamped into jRoof.meshBotY / meshTopY
-  const jColXs = [8.9, 11.2, 13.6, 15.9];
-  let jMinColTop = Infinity;
-  for (const px of jColXs) {
-    let maxSoff = -Infinity, minTop = Infinity;
-    for (const [ox, oz] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) {
-      maxSoff = Math.max(maxSoff, jRoof.meshBotY(px + ox, 9.20 + oz));
-      minTop = Math.min(minTop, jRoof.meshTopY(px + ox, 9.20 + oz));
-    }
-    const cTop = (maxSoff + minTop) * 0.5;
-    jMinColTop = Math.min(jMinColTop, cTop);
-    addBox(b, px - 0.20, px + 0.20, 0.62, 0.84, 9.00, 9.40, PAL.graniteDark, BUCKET.MATTE);
-    addPillar(b, px - 0.13, px + 0.13, 0.82, cTop, 9.07, 9.33, PAL.crimson, BUCKET.MATTE);
-  }
-  const jBeamTop = Math.min(jMinColTop - 0.04, jRoof.meshTopY(jCx, 9.10) - 0.10);
-  // Inset tie beam 35 mm inside column faces (9.105..9.295 vs 9.07..9.33)
-  addBox(b, 8.9, 15.9, jBeamTop - 0.30, jBeamTop, 9.105, 9.295, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-
-  // Warm Glowing Hanji Doors facing the tomb avenue (-Z)
-  addSolidHanjiDoors(b, {
-    u0: 9.4, u1: 15.4, y0: 0.90, y1: 2.95, wallCoord: 10.20,
-    face: '-z', bays: 3, glowHex: PAL.glowWarm,
-  });
-
-  // 7) Baekje Stone Lanterns, Heritage Stele, Benches & Perimeter Pines (up to 8.8 m!)
-  addCleanStoneLantern(b, { x: -3.8, z: 9.8, y: 0.0, scale: 0.92 });
-  addCleanStoneLantern(b, { x: 3.8, z: 9.8, y: 0.0, scale: 0.92 });
-  addCleanStele(b, { x: -11.6, z: 11.8, y: 0.0, scale: 1.0, facing: '+z' });
-  addCleanBench(b, { x: -6.4, z: 8.8, y: 0.0, axis: 'x', style: 'granite' });
-  addCleanBench(b, { x: -6.4, z: 13.6, y: 0.0, axis: 'x', style: 'timber' });
-
-  addCleanPine(b, { x: -17.6, z: -15.4, y: 0.84, scale: 1.38, leanX: 0.35, leanZ: 0.25, seed: 211 });
-  addCleanPine(b, { x: 17.6, z: -15.2, y: 0.84, scale: 1.42, leanX: -0.35, leanZ: 0.25, seed: 212 });
-  addCleanPine(b, { x: -17.2, z: 13.8, y: 0.0, scale: 1.24, leanX: 0.30, leanZ: -0.20, seed: 213 });
-  addCleanBroadleafTree(b, { x: 17.6, z: 4.8, y: 0.0, scale: 1.05, seed: 214, tint: 'zelkova' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/buyeo-neungsanri-tombs.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'buyeo_neungsanri_tombs', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
-
-/**
- * 3) buyeo-naseong-east-gate:
- *    Buyeo Naseong Fortress East Gate Wall Park
- *    Deep -9.20 m rampart slope skirt, sweeping rammed-earth & stone Baekje fortress rampart,
- *    wide 7.6 m excavated East Gate (Dongmunji) road portal with foundation stones,
- *    flanking Baekje watchtower with closed paljak roof, stairs, stele, and native trees.
- */
-async function buildNaseongEastGate() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.74, metal: 0.05 },
-    emissive: [0.96, 0.80, 0.46],
-    seed: 7303,
-  });
-
-  // 1) Deep Rampart Slope Plinth Skirt (40.4 x 32.4 m, minY = -9.20 m!)
-  addTerrainPlinthSkirt(b, {
-    x0: -19.5, x1: 19.5, z0: -15.5, z1: 15.5,
-    topY: 0.0, skirtDepth: 9.20,
-    topHex: PAL.turfMid, sideHex: '#6c655b', copingHex: PAL.graniteDark,
-    batter: 0.70, courses: 4, topSurface: true,
-  });
-
-  // 2) Excavated East Gate Road Passage & Disjoint Approach Plaza (solid 3D slabs flush at y = 0.0)
-  addBox(b, -3.7, 3.7, 0.0, 0.04, -14.8, 14.8, PAL.gravelLight, BUCKET.MATTE);
-  addBox(b, -15.6, -3.72, 0.0, 0.04, 6.2, 9.6, PAL.gravelMid, BUCKET.MATTE);
-  addBox(b, 3.72, 15.6, 0.0, 0.04, 6.2, 9.6, PAL.gravelMid, BUCKET.MATTE);
-  for (const sx of [-1, 1]) {
-    for (const pz of [-3.4, -1.6, 0.2]) {
-      addBox(b, sx * 2.85 - 0.42, sx * 2.85 + 0.42, 0.0, 0.22, pz - 0.42, pz + 0.42, PAL.graniteBright, BUCKET.MATTE);
-    }
-  }
-
-  // 3) Sweeping Sabi Baekje Rammed-Earth (Pan-chuk) & Stone Fortress Ramparts (exact contiguous courses, zero overlap!)
-  for (const sx of [-1, 1]) {
-    const wx0 = sx < 0 ? -19.0 : 3.8;
-    const wx1 = sx < 0 ? -3.8 : 19.0;
-    addTaperedBox(b, wx0, wx1, -5.4, 1.8, wx0, wx1, -4.8, 1.2, 0.0, 1.75, PAL.graniteMid, true, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.12, wx1 - 0.12, -4.75, 1.15, wx0 + 0.18, wx1 - 0.18, -4.35, 0.75, 1.75, 2.35, PAL.rammedEarthA, false, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.18, wx1 - 0.18, -4.35, 0.75, wx0 + 0.24, wx1 - 0.24, -3.95, 0.35, 2.35, 2.95, PAL.rammedEarthB, false, BUCKET.MATTE);
-    addTaperedBox(b, wx0 + 0.24, wx1 - 0.24, -3.95, 0.35, wx0 + 0.28, wx1 - 0.28, -3.65, 0.05, 2.95, 3.50, PAL.rammedEarthC, true, BUCKET.MATTE);
-    addBox(b, wx0 + 0.22, wx1 - 0.22, 3.46, 3.64, -3.72, 0.14, PAL.graniteLight, BUCKET.MATTE, { bottom: true });
-    if (sx < 0) {
-      for (let m = 0; m < 5; m++) {
-        const mx0 = wx0 + 0.60 + m * 2.84;
-        addBox(b, mx0, mx0 + 2.28, 3.62, 4.30, -0.32, 0.10, PAL.graniteBright, BUCKET.MATTE);
-        addBox(b, mx0 - 0.04, mx0 + 2.32, 4.28, 4.42, -0.36, 0.14, PAL.giwaDark, BUCKET.MATTE, { bottom: true });
-      }
-    } else {
-      for (const mx0 of [4.3, 16.0]) {
-        addBox(b, mx0, mx0 + 2.3, 3.62, 4.30, -0.32, 0.10, PAL.graniteBright, BUCKET.MATTE);
-        addBox(b, mx0 - 0.04, mx0 + 2.34, 4.28, 4.42, -0.36, 0.14, PAL.giwaDark, BUCKET.MATTE, { bottom: true });
-      }
-    }
-  }
-
-  for (const sx of [-1, 1]) {
-    const jx0 = sx < 0 ? -4.7 : 3.7;
-    const jx1 = sx < 0 ? -3.7 : 4.7;
-    addBox(b, jx0, jx1, 0.0, 3.68, -4.6, 1.0, PAL.graniteDark, BUCKET.MATTE);
-    addBox(b, jx0 - 0.06, jx1 + 0.06, 3.64, 3.84, -4.68, 1.08, PAL.graniteBright, BUCKET.MATTE, { bottom: true });
-  }
-
-  addFlushStairs(b, {
-    x0: -13.2, x1: -10.8, z0: -8.6, z1: -5.2, yBot: 0.0, yTop: 3.50, steps: 9,
-    dir: '-z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-  addFlushStairs(b, {
-    x0: 10.6, x1: 13.0, z0: -8.6, z1: -5.2, yBot: 0.0, yTop: 3.50, steps: 9,
-    dir: '-z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  // 4) Flanking Baekje Watchtower / Guard Pavilion atop East Rampart (cx = 11.4, cz = -1.8, baseY = 3.64)
-  const wtCx = 11.4, wtCz = -1.8, wtY = 3.64;
-  addBox(b, 7.6, 15.2, wtY - 0.04, wtY + 0.24, -3.65, 0.05, PAL.graniteLight, BUCKET.MATTE);
-  const wtDeck = wtY + 0.24;
-
-  const wtRoof = addClosedPaljakRoof(b, {
-    cx: wtCx, cz: wtCz,
-    eaveX: 4.9, eaveZ: 3.2, ridgeX: 2.7,
-    eaveH: 6.18, ridgeH: 8.10, topH: 8.40,
-    eaveLift: 0.28, ridgeLift: 0.14, roofThick: 0.34,
-    xSegs: 2, zSegs: 2, gableSplit: 0.46,
-  });
-
-  const wtColXs = [8.0, 10.25, 12.55, 14.8];
-  const wtColZs = [-3.35, -0.25];
-  let wtMinTop = Infinity;
-  for (const px of wtColXs) {
-    for (const pz of wtColZs) {
-      let maxSoff = -Infinity, minTop = Infinity;
-      for (const [ox, oz] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) {
-        maxSoff = Math.max(maxSoff, wtRoof.meshBotY(px + ox, pz + oz));
-        minTop = Math.min(minTop, wtRoof.meshTopY(px + ox, pz + oz));
-      }
-      const cTop = (maxSoff + minTop) * 0.5;
-      wtMinTop = Math.min(wtMinTop, cTop);
-      addBox(b, px - 0.19, px + 0.19, wtDeck, wtDeck + 0.22, pz - 0.19, pz + 0.19, PAL.graniteDark, BUCKET.MATTE);
-      addPillar(b, px - 0.13, px + 0.13, wtDeck + 0.20, cTop, pz - 0.13, pz + 0.13, PAL.crimson, BUCKET.MATTE);
-    }
-  }
-  const wtBeamTop = Math.min(wtMinTop - 0.04, wtRoof.meshTopY(wtCx, -0.25) - 0.10);
-  // Inset tie beams 35 mm inside column faces (±0.095 vs ±0.13)
-  addBox(b, 8.0, 14.8, wtBeamTop - 0.28, wtBeamTop, -0.345, -0.155, PAL.celadon, BUCKET.MATTE, { bottom: true });
-  addBox(b, 8.0, 14.8, wtBeamTop - 0.28, wtBeamTop, -3.445, -3.255, PAL.celadon, BUCKET.MATTE, { bottom: true });
-
-  addBox(b, 9.6, 13.2, wtDeck, wtBeamTop - 0.26, -2.85, -0.75, PAL.plasterWarm, BUCKET.MATTE);
-  addSolidHanjiDoors(b, {
-    u0: 10.0, u1: 12.8, y0: wtDeck + 0.24, y1: wtBeamTop - 0.42, wallCoord: -0.75,
-    face: '+z', bays: 2, glowHex: PAL.glowWarm,
-  });
-  addSolidHanjiDoors(b, {
-    u0: 10.0, u1: 12.8, y0: wtDeck + 0.24, y1: wtBeamTop - 0.42, wallCoord: -2.85,
-    face: '-z', bays: 2, glowHex: PAL.glowWarm,
-  });
-
-  // 5) Heritage Stele, Lanterns, Benches & Native Pines / Zelkova
-  addCleanStele(b, { x: -12.6, z: 9.8, y: 0.0, scale: 1.0, facing: '+z' });
-  addCleanStoneLantern(b, { x: -5.4, z: 11.4, y: 0.0, scale: 0.90 });
-  addCleanStoneLantern(b, { x: 5.4, z: 11.4, y: 0.0, scale: 0.90 });
-  addCleanBench(b, { x: 9.2, z: 10.6, y: 0.0, axis: 'x', style: 'timber' });
-  addCleanBench(b, { x: -8.6, z: 10.6, y: 0.0, axis: 'x', style: 'granite' });
-
-  addCleanPine(b, { x: -15.6, z: -11.4, y: 0.0, scale: 1.15, leanX: 0.40, leanZ: 0.22, seed: 301 });
-  addCleanPine(b, { x: 15.8, z: -11.6, y: 0.0, scale: 1.12, leanX: -0.38, leanZ: 0.24, seed: 302 });
-  addCleanBroadleafTree(b, { x: -15.0, z: 11.8, y: 0.0, scale: 0.96, seed: 303, tint: 'zelkova' });
-  addCleanBroadleafTree(b, { x: 15.2, z: 11.4, y: 0.0, scale: 1.02, seed: 304, tint: 'zelkova' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/buyeo-naseong-east-gate.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'buyeo_naseong_east_gate', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
+const buildBusosanseongNakhwaam=()=>buildBaekhwajeong(addCleanPine);
 
 /**
  * 4) hwasun-dolmen-park:
@@ -1411,15 +876,75 @@ async function buildHwasunDolmenPark() {
   addBox(b, -14.8, 14.8, 0.0, 0.04, 1.4, 4.2, PAL.gravelLight, BUCKET.MATTE);
   addBox(b, -7.8, 5.4, 0.0, 0.04, -8.8, 1.38, PAL.gravelMid, BUCKET.MATTE);
 
-  addDolmenSupport(b, { cx: -2.8, cz: -3.6, y0: -0.10, y1: 2.35, halfX: 1.55, halfZ: 0.56, ry: 0.14 });
-  addDolmenSupport(b, { cx: 0.6, cz: -4.1, y0: -0.10, y1: 2.30, halfX: 1.45, halfZ: 0.52, ry: -0.18 });
-  addDolmenSupport(b, { cx: -1.1, cz: -5.2, y0: -0.10, y1: 2.15, halfX: 1.25, halfZ: 0.44, ry: 0.05 });
-  addDolmenCapstone(b, {
-    cx: -1.2, cz: -3.8, baseY: 2.15,
-    rx: 4.55, rz: 3.35, thick: 2.35,
-    tiltX: 0.06, tiltZ: -0.05, ry: 0.12,
-    topHex: PAL.graniteBright, midHex: PAL.graniteMid, underHex: PAL.graniteDark, lichenHex: PAL.lichenStone,
-  });
+  // Exhibit within the existing park, not a surveyed map placement. Keep the
+  // hero's metre scale, five supports and inscription facing the visitor path.
+  const source = await new NodeIO().read(path.join(REPO_ROOT, 'public/models/heroes/hwasun-pingmaebawi-dolmen.glb'));
+  const [stone] = source.getRoot().listMeshes()[0].listPrimitives();
+  const surface = b.buckets[BUCKET.MATTE];
+  const first = surface.pos.length / 3;
+  const points = stone.getAttribute('POSITION');
+  const normals = stone.getAttribute('NORMAL');
+  const colors = stone.getAttribute('COLOR_0');
+  // Estimated pale flecks and runoff, following the two dated approaches
+  // in the source audit. Bake them before simplifying so a few small patches
+  // survive on the crest, beside the carved field and along the lower seam.
+  const flecks = [
+    // centre in local metres, horizontal and vertical radii, brightness
+    [-2.28, 1.62, 2.21, .12, .33, .49], [-2.25, 2.2, 2.23, .09, .16, .12],
+    [-2.91, .90, 1.76, .16, .19, .24], [-2.99, .65, 1.56, .20, .20, .36],
+    [-1.70, 3.69, 1.95, .15, .16, .50], [-.50, 3.06, 2.45, .17, .20, .31],
+    [-.10, 3.52, 1.51, .15, .13, .45], [1.21, 2.26, 2.34, .14, .26, .46],
+    [2.89, 2.31, 1.48, .13, .21, .21], [2.73, .88, 1.96, .13, .24, .34],
+    [2.61, 1.50, 2.03, .11, .18, .33], [3.46, 1.06, .70, .18, .28, .25],
+  ];
+  function weather(i, x, y, z, [r, g, b]) {
+    if (y < .36 || (x > .05 && x < 1.06 && y > 1.34 && y < 3.02 && z > 2)) return [r, g, b];
+    let lichen = 0;
+    for (const [cx, cy, cz, w, h, gain] of flecks) {
+      const d = ((x - cx) ** 2 + (z - cz) ** 2) / (w * w) + ((y - cy) / h) ** 2;
+      if (d < 1.95 && gain > .31) locked[i] = 1;
+      lichen = Math.max(lichen, gain * Math.exp(-1.33 * d));
+    }
+    const u = x + .12 * z + .045 * Math.sin(4 * y + 3 * x) + .018 * Math.sin(14 * y);
+    const flow = Math.sin(15 * u - 2 * Math.cos(2 * u)) * .5 + .5;
+    const base = Math.max(0, 1.35 - y);
+    const seam = z > 1.8
+      ? Math.max(0, 1 - Math.abs(u + 2.03) * 5) * Math.max(0, Math.min(1, 3.2 - y))
+      : 0;
+    if (seam > .59 && y > .58) locked[i] = 1;
+    const shade = Math.max(.24, .87 + .57 * (g - .1) - .49 * seam - .33 * base + .44 * (flow - .5));
+    const pale = .53 * lichen + .125 * base * flow ** 4;
+    return [(.64 * r + .36 * g) * shade + pale, g * shade + 1.02 * pale, (.62 * b + .38 * g) * shade + .93 * pale];
+  }
+
+  // Simplify the exhibit only. Hold the panel, the contacts, the dimensional
+  // extremes and the brightest mineral spots. Retain the source normals.
+  const locked = new Uint8Array(points.getCount());
+  const attributes = new Float32Array(points.getCount() * 6);
+  for (let i = 0; i < points.getCount(); i++) {
+    const [x, y, z] = points.getElement(i, []);
+    const panel = x > 0 && x < 1.08 && y > 1.20 && y < 2.9 && z > 2;
+    locked[i] = panel || y < .01 || y > 4.299 || Math.abs(x) > 3.649 || Math.abs(z) > 2.499;
+    attributes.set(normals.getElement(i, []), 6 * i);
+    const rgb = weather(i, x, y, z, colors.getElement(i, []));
+    if (Math.abs(z) < .2 && y > 2.5 && Math.abs(x) > 2.5) locked[i] = 1;
+    attributes.set(rgb, 6 * i + 3);
+  }
+  await MeshoptSimplifier.ready;
+  const [indices] = MeshoptSimplifier.simplifyWithAttributes(
+    Uint32Array.from(stone.getIndices().getArray()), points.getArray(), 3,
+    attributes, 6, [.045, .045, .045, .27, .27, .27], locked, 2200 * 3, .05, ['RegularizeLight']
+  );
+  const remap = new Map();
+  for (const i of new Set(indices)) {
+    remap.set(i, first + remap.size);
+    const [x, y, z] = points.getElement(i, []);
+    const tint = attributes.subarray(6 * i + 3, 6 * i + 6);
+    surface.pos.push(x - 1.2, y + .04, z - 3.8);
+    surface.norm.push(...normals.getElement(i, []));
+    surface.color.push(...tint);
+  }
+  for (const i of indices) surface.idx.push(remap.get(i));
 
   addTimberRailing(b, { x0: -6.8, z0: 0.8, x1: 4.4, z1: 0.8, y: 0.0, height: 0.88, postStep: 2.8 });
   addTimberRailing(b, { x0: -6.8, z0: -8.2, x1: 4.4, z1: -8.2, y: 0.0, height: 0.88, postStep: 2.8 });
@@ -1467,16 +992,15 @@ async function buildHwasunDolmenPark() {
   addCleanBroadleafTree(b, { x: 17.4, z: 2.8, y: 0.0, scale: 1.04, seed: 404, tint: 'zelkova' });
 
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/hwasun-dolmen-park.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath });
-  stat.bytes = await packLeanGlb(outPath);
+  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath, millimetres: true });
+  stat.bytes = markHeritageGlb('hwasun-dolmen-park', outPath);
   return stat;
 }
 
 /**
  * 5) ulsan-bangudae-petroglyphs:
  *    Ulsan Bangucheon Bangudae Petroglyphs Observatory Park (2025 UNESCO)
- *    Stratified dark-shale Bangudae cliff rising to 9.0 m with 3D ochre carved petroglyph
- *    relief panel and uplight trough, flush single-layer matte Bangucheon stream channel,
+ *    Stratified Bangudae cliff with a textured 10 x 4 m face, stream channel,
  *    raised north timber observation deck with viewing telescopes & sheltered pavilion.
  */
 async function buildBangudaePetroglyphs() {
@@ -1493,47 +1017,21 @@ async function buildBangudaePetroglyphs() {
     batter: 0.60, courses: 3, topSurface: true,
   });
 
-  // Single Flush Matte Bangucheon Stream Channel (z: -1.8..+3.6, y: 0.0..0.04, ZERO stacked water!)
-  addBox(b, -18.8, 18.8, 0.0, 0.04, -1.8, -0.7, PAL.waterEdge, BUCKET.MATTE);
-  addBox(b, -18.8, 18.8, 0.0, 0.04, -0.7, 2.5, PAL.waterDeep, BUCKET.MATTE);
-  addBox(b, -18.8, 18.8, 0.0, 0.04, 2.5, 3.6, PAL.waterMid, BUCKET.MATTE);
-
-  // Smooth shoreline shale boulders seated cleanly on banks (clear of 0.44 / 0.56 terraces and open water channel!)
-  const cobbles = [
-    [-14.6, -2.25, 0.95, 0.68], [-7.4, -2.18, 0.82, 0.64], [14.8, -2.25, 1.05, 0.72],
-    [-12.8, 3.92, 1.15, 0.84], [-6.2, 3.90, 0.85, 0.76], [6.4, 3.92, 0.95, 0.80], [13.2, 3.95, 1.20, 0.86],
-  ];
-  for (const [cx, cz, cr, ch] of cobbles) {
-    addPolyFrustum(b, { cx, cz, y0: 0.0, y1: ch, r0: cr, r1: cr * 0.68, sides: 6, hex: PAL.shaleLight, altHex: PAL.shaleMid });
+  const uv=riverCliff(b);
+  // The stream and the deck need to clear the sloping game terrain.
+  addBox(b,-18.8,18.8,0,1.37,-1.8,4.13,0x456466);
+  const rand=mulberry32(1971);
+  for(let i=0;i<95;i++){
+    const x=rand()*36-18,z=rand()*5-1.48;
+    addBox(b,x-.18,x+.18,1.368,1.376,z,z+.03,i%2?0x5d7874:0x3c5c60,BUCKET.MATTE);
   }
-
-  // 3) Stratified Dark-Shale Bangudae Cliff Rock-Face along South Edge (exact contiguous Y interfaces, zero overlap!)
-  addBox(b, -18.8, 18.8, 0.0, 0.56, 3.6, 15.8, PAL.shaleMid, BUCKET.MATTE);
-  addTaperedBox(b, -17.8, 17.8, 4.6, 15.5, -17.2, 17.2, 4.4, 15.1, 0.56, 2.65, PAL.shaleDark, true, BUCKET.MATTE);
-  addTaperedBox(b, -16.6, 16.6, 4.5, 14.9, -15.8, 15.8, 4.8, 14.5, 2.65, 4.55, PAL.shaleMid, true, BUCKET.MATTE);
-  addTaperedBox(b, -15.2, 15.2, 4.9, 14.3, -14.2, 14.2, 5.4, 13.9, 4.55, 6.25, PAL.shaleDark, true, BUCKET.MATTE);
-  addTaperedBox(b, -13.4, 13.4, 5.6, 13.7, -12.0, 12.0, 6.3, 13.3, 6.25, 7.75, PAL.shaleLight, true, BUCKET.MATTE);
-  addTaperedBox(b, -10.8, 10.8, 6.5, 13.1, -8.6, 8.6, 7.6, 12.5, 7.75, 9.00, PAL.shaleMid, true, BUCKET.MATTE);
-  addBox(b, -7.8, 7.8, 8.96, 9.08, 8.0, 12.1, PAL.turfShade, BUCKET.MATTE);
-
-  // Carved Pale-Ochre Bangudae Petroglyph Panel (SOLID 3D addBox embedded into -Z cliff face, fl2 = 0!)
-  addBox(b, -4.4, 4.4, 0.92, 4.12, 4.26, 4.78, PAL.petroOchre, BUCKET.MATTE, { bottom: true });
-  addBox(b, -3.4, -0.4, 2.25, 3.05, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, -0.4, 0.35, 2.48, 2.84, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 0.35, 0.85, 2.18, 3.12, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 1.55, 3.25, 2.55, 3.08, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 1.65, 1.92, 2.02, 2.58, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, 2.95, 3.22, 2.02, 2.58, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  addBox(b, -2.1, 2.1, 1.32, 1.66, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
-  for (const bx of [-1.4, -0.5, 0.5, 1.4]) {
-    addBox(b, bx - 0.12, bx + 0.12, 1.64, 2.00, 4.22, 4.29, PAL.petroCarve, BUCKET.MATTE, { bottom: true });
+  for(let i=0;i<41;i++){
+    const x=i*.89-17.8;
+    addBlob(b,{x,y:1.26,z:3.98+rand()*.25,rx:.34+rand()*.39,ry:.19+rand()*.36,rz:.43,sub:0,seed:i+9,hex:0x665d54});
   }
-
-  // Conservation stone uplight trough at cliff base with 3 unblocked upward BUCKET.GLOW diffusers
-  addBox(b, -4.6, 4.6, 0.54, 0.86, 3.72, 4.18, PAL.graniteDark, BUCKET.MATTE);
-  for (const lx of [-3.0, 0.0, 3.0]) {
-    addBox(b, lx - 0.65, lx + 0.65, 0.82, 0.94, 3.80, 4.10, PAL.glowWarm, BUCKET.GLOW, { bottom: false });
-  }
+  addBox(b,-18.8,18.8,0,2.85,-15.8,-1.8,PAL.graniteDark,BUCKET.MATTE);
+  for(let i=0;i<3;i++)addBox(b,-2,2,0,3.12-i*.17,-15.8-(i+1)*.32,-15.8-i*.32,PAL.graniteMid);
+  const start=b.buckets.map(bucket=>bucket.pos.length);
 
   // 4) Raised North Riverside Terrace & Timber Observation Deck (z: -15.8..-1.8, y: 0.0..0.44)
   addBox(b, -18.8, 18.8, 0.0, 0.44, -15.8, -1.8, PAL.turfMid, BUCKET.MATTE);
@@ -1542,7 +1040,13 @@ async function buildBangudaePetroglyphs() {
   for (const px of [-10.6, -5.3, 0.0, 5.3, 10.6]) {
     addPillar(b, px - 0.14, px + 0.14, 0.0, 0.46, -2.18, -1.90, PAL.hanokDark, BUCKET.MATTE);
   }
-  addTimberRailing(b, { x0: -11.2, z0: -2.02, x1: 11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 2.8 });
+  // Leave the central sight line between the posts clear.
+  for(let i=0;i<=9;i++){
+    const x=11.2*(2*i/9-1);
+    addBox(b,x-.058,x+.058,.56,1.52,-2.08,-1.96,PAL.hanokDark);
+  }
+  addBox(b,-11.2,11.2,1.47,1.52,-2.07,-1.97,PAL.cedarDark);
+  for(const y of [.78,1.02,1.26])addBox(b,-11.2,11.2,y,y+.013,-2.03,-2.01,PAL.bronzeDark);
   addTimberRailing(b, { x0: -11.2, z0: -5.6, x1: -11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 1.8, skipLastPost: true });
   addTimberRailing(b, { x0: 11.2, z0: -5.6, x1: 11.2, z1: -2.02, y: 0.56, height: 0.96, postStep: 1.8, skipLastPost: true });
 
@@ -1571,10 +1075,13 @@ async function buildBangudaePetroglyphs() {
   addBox(b, -6.9, 6.9, pvBeamY - 0.26, pvBeamY, -8.20, -8.00, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
   addBox(b, -6.9, 6.9, pvBeamY - 0.26, pvBeamY, -12.60, -12.40, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
 
-  // Solid 3D Backlit Interpretive Display Board inside Pavilion (fl2 = 0, unblocked glow!)
-  addBox(b, -3.2, 3.2, 0.72, 2.48, -11.4, -10.95, PAL.bronzeDark, BUCKET.MATTE);
-  addBox(b, -2.9, 2.9, 1.04, 2.28, -10.98, -10.88, PAL.glowSoft, BUCKET.GLOW, { bottom: false });
-  addBox(b, -2.9, 2.9, 1.04, 2.28, -11.47, -11.37, PAL.glowSoft, BUCKET.GLOW, { bottom: false });
+  // Keep the central approach open, facing the river.
+  addBox(b,3.02,6.13,.72,2.48,-11.4,-10.95,PAL.bronzeDark);
+  addBox(b,3.15,6,1.04,2.28,-10.98,-10.88,PAL.glowSoft,BUCKET.GLOW);
+  for(let i=0;i<22;i++){
+    const z=-5.8+i*.179;
+    addBox(b,-11.4,11.4,.556,.58,z,z+.17,i%3?PAL.cedarLight:PAL.cedarDark);
+  }
 
   // 6) Stele, Stone Lanterns, Benches & Riverside Pines + Willows
   addCleanStele(b, { x: -13.6, z: -11.2, y: 0.44, scale: 0.95, facing: '-z' });
@@ -1588,161 +1095,13 @@ async function buildBangudaePetroglyphs() {
   addCleanPine(b, { x: -15.8, z: -13.4, y: 0.44, scale: 1.15, leanX: 0.35, leanZ: 0.20, seed: 503 });
   addCleanPine(b, { x: 15.6, z: -13.2, y: 0.44, scale: 1.12, leanX: -0.35, leanZ: 0.20, seed: 504 });
 
+  for(const [i,bucket] of b.buckets.entries()){
+    for(let k=start[i]+1;k<bucket.pos.length;k+=3)bucket.pos[k]+=2.85;
+  }
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/ulsan-bangudae-petroglyphs.glb');
   const stat = await exportHeritageGlb(b, { prefix: 'ulsan_bangudae_petroglyphs', outPath });
-  stat.bytes = await packLeanGlb(outPath);
-  return stat;
-}
-
-/**
- * 6) gongju-magoksa-daegwangbojeon:
- *    Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest (Sansa UNESCO, Treasure No. 802)
- *    Grand 5x3 bay Daegwangbojeon main hall on two-tier granite podium with floral-lattice
- *    glowing sanctuary doors and sweeping closed paljak giwa roof (11.20 m), flanking
- *    Simgeomdang monastic wing, temple walls, lanterns, and Taehwasan pines & autumn maples.
- *    (Intentionally omits the 5-story pagoda, which already stands 62.5 m south!)
- */
-async function buildMagoksaDaegwangbojeon() {
-  const b = createHeritageBuilder({
-    matteOpts: { rough: 0.68, metal: 0.05 },
-    emissive: [0.98, 0.80, 0.44],
-    seed: 7306,
-  });
-
-  addTerrainPlinthSkirt(b, {
-    x0: -17.8, x1: 17.8, z0: -14.8, z1: 14.8,
-    topY: 0.0, skirtDepth: 6.40,
-    topHex: PAL.sandCourt, sideHex: PAL.graniteDark, copingHex: PAL.graniteMid,
-    batter: 0.60, courses: 3, topSurface: true,
-  });
-
-  // Solid 3D Granite Temple Walkway leading south toward Five-story Pagoda (clear of stair cheeks by >= 70 mm!)
-  addBox(b, -4.55, 0.15, 0.0, 0.04, 2.08, 14.4, PAL.graniteLight, BUCKET.MATTE);
-  addBox(b, 0.17, 8.8, 0.0, 0.04, 2.08, 4.8, PAL.graniteLight, BUCKET.MATTE);
-
-  // 2) Grand 5-bay by 3-bay Daegwangbojeon Main Hall (hallCx = -2.2, hallCz = -5.2)
-  const hallCx = -2.2, hallCz = -5.2;
-  addBox(b, -11.4, 7.0, 0.0, 0.62, -10.4, 0.0, PAL.graniteDark, BUCKET.MATTE);
-  addBox(b, -11.0, 6.6, 0.60, 1.24, -10.0, -0.4, PAL.graniteLight, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: -4.2, x1: -0.2, z0: 0.0, z1: 2.0, yBot: 0.0, yTop: 1.24, steps: 5,
-    dir: '+z', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteMid,
-  });
-
-  const mainRoof = addClosedPaljakRoof(b, {
-    cx: hallCx, cz: hallCz,
-    eaveX: 11.2, eaveZ: 6.1, ridgeX: 6.6,
-    eaveH: 5.52, ridgeH: 10.62, topH: 11.20,
-    eaveLift: 0.44, ridgeLift: 0.22,
-    roofThick: 0.36, xSegs: 3, zSegs: 2, gableSplit: 0.46,
-  });
-
-  const wallTopY = minRoofTopOverRect(mainRoof, -10.1, 5.7, -9.0, -1.4) - 0.12;
-  addBox(b, -10.1, 5.7, 1.22, wallTopY, -9.0, -1.4, PAL.plasterWarm, BUCKET.MATTE);
-  // Upper recessed sanctuary cavity cleanly bounded >= 140 mm inside gable & inner roof tiles
-  const innerCavTop = minRoofTopOverRect(mainRoof, -8.65, 4.25, -8.0, -2.4) - 0.14;
-  if (innerCavTop > wallTopY + 0.15) {
-    addBox(b, -8.65, 4.25, wallTopY - 0.06, innerCavTop, -8.0, -2.4, PAL.plasterShade, BUCKET.MATTE);
-  }
-
-  const colXs = [-10.35, -7.09, -3.83, -0.57, 2.69, 5.95];
-  let frontMinTop = Infinity;
-  let rearMinTop = Infinity;
-  for (const pz of [-0.95, -9.45]) {
-    for (const px of colXs) {
-      let maxSoff = -Infinity, minTop = Infinity;
-      for (const [ox, oz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) {
-        maxSoff = Math.max(maxSoff, mainRoof.meshBotY(px + ox, pz + oz));
-        minTop = Math.min(minTop, mainRoof.meshTopY(px + ox, pz + oz));
-      }
-      const cTop = (maxSoff + minTop) * 0.5;
-      if (pz > -5) frontMinTop = Math.min(frontMinTop, cTop);
-      else rearMinTop = Math.min(rearMinTop, cTop);
-      addBox(b, px - 0.25, px + 0.25, 1.22, 1.48, pz - 0.25, pz + 0.25, PAL.graniteDark, BUCKET.MATTE);
-      addPillar(b, px - 0.17, px + 0.17, 1.46, cTop, pz - 0.17, pz + 0.17, PAL.crimson, BUCKET.MATTE);
-    }
-  }
-  let minFrontBeamTop = Infinity;
-  let minRearBeamTop = Infinity;
-  for (let bx = -10.35; bx <= 5.96; bx += 1.02) {
-    minFrontBeamTop = Math.min(minFrontBeamTop, mainRoof.meshTopY(bx, -0.82));
-    minRearBeamTop = Math.min(minRearBeamTop, mainRoof.meshTopY(bx, -9.58));
-  }
-  const fBeamTop = Math.min(frontMinTop - 0.04, minFrontBeamTop - 0.10);
-  const rBeamTop = Math.min(rearMinTop - 0.04, minRearBeamTop - 0.10);
-  addBox(b, -10.35, 5.95, fBeamTop - 0.42, fBeamTop, -1.07, -0.83, PAL.celadon, BUCKET.MATTE, { bottom: true });
-  addBox(b, -10.35, 5.95, fBeamTop - 0.64, fBeamTop - 0.42, -1.05, -0.85, PAL.ochre, BUCKET.MATTE, { bottom: true });
-  addBox(b, -10.35, 5.95, rBeamTop - 0.42, rBeamTop, -9.57, -9.33, PAL.celadon, BUCKET.MATTE, { bottom: true });
-
-  addSolidHanjiDoors(b, {
-    u0: -9.5, u1: 5.1, y0: 1.46, y1: 4.58, wallCoord: -1.40,
-    face: '+z', bays: 5, mullionHex: PAL.crimson, frameHex: PAL.hanokDark, glowHex: PAL.glowWarm,
-  });
-  addSolidHanjiDoors(b, {
-    u0: -7.8, u1: 3.4, y0: 1.75, y1: 4.42, wallCoord: -9.00,
-    face: '-z', bays: 3, mullionHex: PAL.crimson, frameHex: PAL.hanokDark, glowHex: PAL.glowSoft,
-  });
-
-  // Solid 3D Temple Signboard Plaque embedded into front dancheong beam (fl2 = 0!)
-  addBox(b, -3.55, -0.85, fBeamTop - 1.12, fBeamTop - 0.46, -1.00, -0.74, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  addBox(b, -3.35, -1.05, fBeamTop - 1.00, fBeamTop - 0.58, -0.78, -0.70, PAL.ochre, BUCKET.MATTE, { bottom: true });
-
-  // 2 Hanging Temple Porch Lanterns anchored directly to front eave tie beam (0.00 mm gap!)
-  for (const lx of [-5.45, 1.05]) {
-    const lTop = fBeamTop - 0.62;
-    addPillar(b, lx - 0.04, lx + 0.04, lTop - 0.34, lTop + 0.08, -0.99, -0.91, PAL.hanokDark, BUCKET.MATTE);
-    addBox(b, lx - 0.18, lx + 0.18, lTop - 0.74, lTop - 0.32, -1.13, -0.77, PAL.glowWarm, BUCKET.GLOW, { bottom: false });
-    addBox(b, lx - 0.24, lx + 0.24, lTop - 0.36, lTop - 0.28, -1.19, -0.71, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-    addBox(b, lx - 0.23, lx + 0.23, lTop - 0.80, lTop - 0.72, -1.18, -0.72, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  }
-
-  // 3) Flanking Simgeomdang Monastic Wing on East Side (x: +9.6..+15.4, z: -8.4..+2.8)
-  addBox(b, 9.6, 15.4, 0.0, 0.70, -8.4, 2.8, PAL.graniteMid, BUCKET.MATTE);
-  addBox(b, 9.75, 10.95, 0.68, 0.84, -8.1, 2.5, PAL.maruLight, BUCKET.MATTE);
-  addFlushStairs(b, {
-    x0: 8.4, x1: 9.6, z0: -4.2, z1: -1.4, yBot: 0.0, yTop: 0.70, steps: 3,
-    dir: '-x', stepHex: PAL.graniteBright, altHex: PAL.graniteLight, cheekHex: PAL.graniteDark,
-  });
-
-  const wingRoof = addClosedMatbaeRoof(b, {
-    x0: 9.0, x1: 16.0, z0: -9.0, z1: 3.4,
-    eaveY: 4.35, ridgeY: 6.86, finialTopY: 7.10,
-    axis: 'z', roofThick: 0.34,
-  });
-  const wingWallTop = Math.min(wingRoof.topY(10.9), wingRoof.topY(15.0)) - 0.10;
-  addBox(b, 10.9, 15.0, 0.70, wingWallTop, -7.8, 2.2, PAL.plasterWarm, BUCKET.MATTE);
-  const wColTop = (wingRoof.botY(10.10) + wingRoof.topY(10.10)) * 0.5;
-  for (const pz of [-7.7, -4.4, -1.1, 2.1]) {
-    addBox(b, 9.90, 10.30, 0.70, 0.94, pz - 0.20, pz + 0.20, PAL.graniteDark, BUCKET.MATTE);
-    addPillar(b, 9.97, 10.23, 0.92, wColTop, pz - 0.13, pz + 0.13, PAL.hanokPine, BUCKET.MATTE);
-  }
-  const wBeamTop = Math.min(wColTop - 0.04, wingRoof.topY(9.96) - 0.10);
-  // Inset tie beam 40 mm inside column faces (10.01..10.19 vs 9.97..10.23)
-  addBox(b, 10.01, 10.19, wBeamTop - 0.28, wBeamTop, -7.7, 2.1, PAL.hanokDark, BUCKET.MATTE, { bottom: true });
-  addSolidHanjiDoors(b, {
-    u0: -7.1, u1: 1.5, y0: 0.96, y1: 3.48, wallCoord: 10.90,
-    face: '-x', bays: 3, glowHex: PAL.glowSoft,
-  });
-
-  // 4) Rear & West Mossy Temple Walls (clean non-overlapping corner joint)
-  addSolidHanokWall(b, { x0: -16.8, x1: 15.4, z0: -14.0, z1: -13.4, y: 0.0, height: 2.05, axis: 'x' });
-  addSolidHanokWall(b, { x0: -16.8, x1: -16.2, z0: -13.2, z1: 6.2, y: 0.0, height: 2.05, axis: 'z' });
-
-  // 5) Temple Stone Lanterns, Benches & Taehwasan Mountain Temple Forest (Pines + Autumn Maples)
-  addCleanStoneLantern(b, { x: -6.4, z: 3.2, y: 0.0, scale: 0.94 });
-  addCleanStoneLantern(b, { x: 2.0, z: 3.2, y: 0.0, scale: 0.94 });
-  addCleanBench(b, { x: 11.4, z: 7.4, y: 0.0, axis: 'x', style: 'granite' });
-  addCleanBench(b, { x: -11.4, z: 9.8, y: 0.0, axis: 'x', style: 'timber' });
-
-  addCleanPine(b, { x: -14.2, z: -10.8, y: 0.0, scale: 1.24, leanX: 0.42, leanZ: 0.25, seed: 601 });
-  addCleanPine(b, { x: -14.4, z: -2.2, y: 0.0, scale: 1.18, leanX: 0.36, leanZ: 0.18, seed: 602 });
-  addCleanPine(b, { x: -14.0, z: 11.2, y: 0.0, scale: 1.12, leanX: 0.32, leanZ: -0.22, seed: 603 });
-  addCleanBroadleafTree(b, { x: -13.6, z: 4.4, y: 0.0, scale: 0.95, seed: 604, tint: 'maple' });
-  addCleanBroadleafTree(b, { x: 13.8, z: 11.0, y: 0.0, scale: 0.98, seed: 605, tint: 'maple' });
-
-  const outPath = path.join(REPO_ROOT, 'public/models/heroes/gongju-magoksa-daegwangbojeon.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'gongju_magoksa_daegwangbojeon', outPath });
-  stat.bytes = await packLeanGlb(outPath);
+  await shadeCliff(outPath,uv);
+  stat.bytes=fs.statSync(outPath).size;
   return stat;
 }
 
@@ -1750,83 +1109,26 @@ async function buildMagoksaDaegwangbojeon() {
 // 4. Master Site Specifications & Batch Manifest Writer
 // ============================================================================
 
+const buildMagoksaDaegwangbojeon=()=>buildMagoksa(addCleanPine);
+
 async function main() {
   const siteSpecs = [
     {
-      id: 'buyeo-busosanseong-nakhwaam',
-      name: '부여 부소산성 백화정과 낙화암 공원',
-      enName: 'Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park',
+      ...baekhwajeong,
       gu: '충남 부여군',
       enGu: 'Buyeo, Chungnam',
-      lat: 36.29094,
-      lon: 126.91282,
-      hx: 18.5,
-      hz: 16.5,
-      exR: 28,
-      metaR: 27,
-      tcR: 29,
-      yOff: -0.35,
-      maxSkirtY: -9.0,
-      coll: [
-        [-5.2, 5.2, -14.8, -3.6, 9.4],
-        [-16.8, -5.8, -15.8, -8.8, 3.2],
-        [5.8, 16.8, -15.8, -8.8, 3.0],
-        [-17.8, -7.4, -4.6, -1.6, 3.2],
-        [7.4, 17.8, -4.6, -1.6, 3.2],
-        [-14.5, -10.5, 4.5, 8.5, 5.5],
-      ],
-      notes: 'Original procedural GLB exterior of Buyeo Busosanseong Baekhwajeong and Nakhwaam Cliff Park (UNESCO World Heritage Baekje Historic Areas, Historic Site No. 5) in Buyeo, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Stepped dark-granite Nakhwaam cliff crag with deep mountain skirt, carved rock inscription tablet, hexagonal Baekhwajeong pavilion with crimson columns, dancheong frieze, watertight closed hexagonal giwa roof, lotus finial, and warm hanging lantern, flanking Busosanseong stone fortress ramparts with merlons, timber cliffside overlook rails, heritage stele, stone lanterns, granite benches, cliffside Korean red pines, and autumn maples are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildBusosanseongNakhwaam,
     },
     {
-      id: 'buyeo-neungsanri-tombs',
-      name: '부여 능산리 고분군 공원',
-      enName: 'Buyeo Royal Tombs in Neungsan-ri Park',
+      ...neungsanri,
       gu: '충남 부여군',
       enGu: 'Buyeo, Chungnam',
-      lat: 36.27611,
-      lon: 126.94250,
-      hx: 20.5,
-      hz: 18.0,
-      exR: 30,
-      metaR: 29,
-      tcR: 31,
-      yOff: -0.25,
-      maxSkirtY: -6.2,
-      coll: [
-        [-16.8, -7.6, -15.4, -6.6, 5.4],
-        [-4.8, 4.8, -15.6, -6.4, 5.7],
-        [7.6, 16.8, -15.4, -6.6, 5.4],
-        [-16.4, -7.6, -4.4, 4.0, 4.4],
-        [-4.4, 4.4, -4.4, 4.0, 4.6],
-        [7.6, 16.4, -4.4, 4.0, 4.4],
-        [7.8, 17.0, 8.2, 14.6, 6.5],
-        [-13.4, -10.2, 10.6, 13.0, 3.2],
-      ],
-      notes: 'Original procedural GLB exterior of Buyeo Royal Tombs in Neungsan-ri Park (UNESCO World Heritage Baekje Historic Areas, Historic Site No. 14) in Buyeo, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Six aligned Sabi Baekje royal tumuli arranged in two tiered rows of three with cut-granite retaining curb rings, granite terraced hillside stairway, axial granite ceremonial avenue, red spiked Hongsalmun spirit gate, Jaesil ritual pavilion with closed paljak giwa roof and warm glowing hanji doors, stone lanterns, heritage stele, benches, perimeter Korean red pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildNeungsanriTombs,
     },
     {
-      id: 'buyeo-naseong-east-gate',
-      name: '부여 나성 동문지 성벽공원',
-      enName: 'Buyeo Naseong Fortress East Gate Wall Park',
+      ...naseong,
       gu: '충남 부여군',
       enGu: 'Buyeo, Chungnam',
-      lat: 36.27111,
-      lon: 126.94000,
-      hx: 19.5,
-      hz: 15.5,
-      exR: 28,
-      metaR: 27,
-      tcR: 29,
-      yOff: -0.35,
-      maxSkirtY: -9.0,
-      coll: [
-        [-19.2, -3.8, -5.8, 1.8, 4.4],
-        [3.8, 19.2, -5.8, 1.8, 8.4],
-        [-15.2, -10.8, 7.6, 11.6, 5.2],
-      ],
-      notes: 'Original procedural GLB exterior of Buyeo Naseong Fortress East Gate Wall Park (UNESCO World Heritage Baekje Historic Areas, Historic Site No. 58) in Buyeo, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Outer Sabi Baekje capital defense wall built in layered rammed-earth pan-chuk courses atop battered dressed-granite revetment with deep rampart slope skirt, wide excavated East Gate Dongmunji road portal with exposed granite pillar foundation stones, rear granite rampart stairways, flanking watchtower guard pavilion with closed paljak giwa roof and warm glowing windows, interpretive stele, stone lanterns, benches, and native pines and zelkova trees are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildNaseongEastGate,
     },
     {
@@ -1852,7 +1154,7 @@ async function main() {
         [10.0, 15.2, -3.8, 0.2, 2.5],
         [4.6, 16.8, 7.6, 15.6, 4.2],
       ],
-      notes: 'Original procedural GLB exterior of Hwasun Dolmen Site Park (UNESCO World Heritage Gochang, Hwasun and Ganghwa Dolmen Sites, Historic Site No. 410) in Hwasun, Jeonnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Monumental Pingmaebawi giant megalith capstone dolmen with timber viewing rail, five satellite table-style and capstone-style Bronze Age dolmens, wedge-cut quarry rock-face demonstration outcrop, two conical Bronze Age thatched pit-dwellings with warm hearth doorway glow, gravel interpretive trails, heritage stele, stone lanterns, benches, valley Korean red pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      notes: 'Original procedural GLB exterior of Hwasun Dolmen Site Park (UNESCO World Heritage Gochang, Hwasun and Ganghwa Dolmen Sites, Historic Site No. 410) in Hwasun, Jeonnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Simplified park exhibit derived from the original hwasun-pingmaebawi-dolmen model (7.30 x 5.00 x 4.00 m capstone, five supports, recessed inscription frame and estimated mineral stains and lichen, see audit/regional-landmarks/hwasun-pingmaebawi-dolmen.md). The exhibit position, orientation and path lighting are estimated. Surroundings including timber viewing rail, five satellite table-style and capstone-style Bronze Age dolmens, wedge-cut quarry rock-face demonstration outcrop, two conical Bronze Age thatched pit-dwellings with warm hearth doorway glow, gravel interpretive trails, heritage stele, stone lanterns, benches, valley Korean red pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
       build: buildHwasunDolmenPark,
     },
     {
@@ -1871,12 +1173,30 @@ async function main() {
       yOff: -0.25,
       maxSkirtY: -6.2,
       coll: [
-        [-18.6, 18.6, 4.2, 15.8, 9.1],
-        [-18.6, 18.6, -1.8, 3.6, 1.2],
-        [-7.6, -5.2, -13.2, -7.2, 5.6],
-        [5.2, 7.6, -13.2, -7.2, 5.6],
+        [-18.6,18.6,4.2,15.8,9.1],
+        [-18.6,18.6,-2.04,4.2,4.12],
+        [3,6.14,-11.4,-10.88,5.2],
+        [-7.12,-6.68,-12.72,-12.28,7],
+        [-7.12,-6.68,-8.32,-7.88,7],
+        [-2.52,-2.08,-12.72,-12.28,7],
+        [-2.52,-2.08,-8.32,-7.88,7],
+        [2.08,2.52,-12.72,-12.28,7],
+        [2.08,2.52,-8.32,-7.88,7],
+        [6.68,7.12,-12.72,-12.28,7],
+        [6.68,7.12,-8.32,-7.88,7],
+        [-4.36,-4.04,-3.65,-2.56,4.6],
+        [4.04,4.36,-3.65,-2.56,4.6]
       ],
-      notes: 'Original procedural GLB exterior of Ulsan Bangucheon Bangudae Petroglyphs Observatory Park (UNESCO World Heritage Petroglyphs along the Bangucheon Stream, National Treasure No. 285) in Ulju, Ulsan, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Stratified dark-shale Bangudae cliff rock-face with carved pale-ochre prehistoric whale, deer, and boat petroglyph relief panel and warm conservation uplight trough, shallow Bangucheon stream channel with river cobbles, raised north timber observation deck with viewing telescopes and safety railing, sheltered gable viewing pavilion with backlit interpretive display, heritage stele, stone lanterns, riverside willows and pines, and terrain plinth skirt are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      plat: [
+        {"pts":[[-18.8,-15.8],[18.8,-15.8],[18.8,-1.8],[-18.8,-1.8]],"h":3.04},
+        {"pts":[[-11.2,-15.2],[11.2,-15.2],[11.2,-5.82],[-11.2,-5.82]],"h":3.08},
+        {"pts":[[-7.6,-13.2],[7.6,-13.2],[7.6,-7.4],[-7.6,-7.4]],"h":3.32},
+        {"pts":[[-11.4,-5.8],[11.4,-5.8],[11.4,-1.85],[-11.4,-1.85]],"h":3.18},
+        {"pts":[[-2,-16.12],[2,-16.12],[2,-15.8],[-2,-15.8]],"h":2.87},
+        {"pts":[[-2,-16.44],[2,-16.44],[2,-16.12],[-2,-16.12]],"h":2.7},
+        {"pts":[[-2,-16.76],[2,-16.76],[2,-16.44],[-2,-16.44]],"h":2.53}
+      ],
+      notes: "Original procedural exterior generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs with scripts/lib/bangudae-cliff.mjs. Based on the published 10 x 4 m rock face size (https://ko.wikipedia.org/wiki/반구천의_암각화) and motif groupings in https://commons.wikimedia.org/wiki/File:Bangudae3.jpg. Whales, a hunting line, boats, deer and boars are illustrative, not a complete tracing. No photo pixels used. The stream, night lighting, shelter and observation deck are estimated and compressed to fit the game terrain.",
       build: buildBangudaePetroglyphs,
     },
     {
@@ -1885,30 +1205,27 @@ async function main() {
       enName: 'Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest',
       gu: '충남 공주시',
       enGu: 'Gongju, Chungnam',
-      lat: 36.55958,
-      lon: 127.01222,
-      hx: 17.8,
-      hz: 14.8,
-      exR: 26,
-      metaR: 25,
-      tcR: 27,
-      yOff: -0.25,
+      ...magoksaSite,
+      hx: 14,
+      hz: 38,
+      exR: 41,
+      metaR: 41,
+      tcR: 28,
+      yOff: 0,
       maxSkirtY: -6.2,
-      coll: [
-        [-11.6, 7.2, -10.6, 0.2, 11.2],
-        [9.4, 15.8, -8.8, 3.0, 7.1],
-        [-17.2, 15.8, -14.4, -12.6, 3.2],
-        [-17.2, -14.4, -12.6, 6.4, 5.5],
-      ],
-      notes: 'Original procedural GLB exterior of Gongju Magoksa Daegwangbojeon and Taehwasan Temple Forest (UNESCO World Heritage Sansa Buddhist Mountain Monasteries in Korea, Treasure No. 802) in Gongju, Chungnam, generated by scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs. Grand 5-by-3 bay Daegwangbojeon main hall on a two-tier dressed-granite podium with stepped altar stairway, crimson pillars, dancheong eaves, floral-lattice glowing sanctuary doors, sweeping closed paljak giwa roof, and porch lanterns, paired with the flanking Simgeomdang monastic gable wing, mossy temple walls, stone lanterns, Taehwasan pines and autumn maples, and open south courtyard facing the existing Five-story Stone Pagoda are estimated from public cultural heritage descriptions (est, approxFacade, approxDims).',
+      notes: 'Original procedural model of Gongju Magoksa created with scripts/lib/magoksa.mjs. Two halls aligned to building outlines from OpenStreetMap contributors, with a west altar facing east, patterned flower lattice, hipped roofs, stone retaining wall and stairs. Visual references on Wikimedia Commons: Magoksa_Deagwangbojeon.JPG, Magoksa_Daewoongjeon.JPG and 20140809_마곡사_대광보전.jpg. Dimensions, orientation, terrain, decoration and lighting estimated. No photo pixels used.',
       build: buildMagoksaDaegwangbojeon,
     },
   ];
 
+  const single = process.argv.includes('--baekhwajeong-only') ? baekhwajeong :
+    process.argv.includes('--naseong-only') ? naseong :
+    process.argv.includes('--neungsanri-only') ? neungsanri : null;
+  const sites = single ? siteSpecs.filter(s => s.id === single.id) : siteSpecs;
   // Check Seoul 25-gu bbox & bakedChunks exclusion before generating
   const manifestDoc = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'public/chunks/manifest.json'), 'utf8'));
   const bakedChunks = manifestDoc.chunks || {};
-  for (const s of siteSpecs) {
+  for (const s of sites) {
     const inSeoul25 = s.lat > 37.413 && s.lat < 37.715 && s.lon > 126.764 && s.lon < 127.184;
     if (inSeoul25) throw new Error(`${s.id}: coordinates inside Seoul 25-gu bbox`);
     const [sx, sz] = latLonToXZ(s.lat, s.lon, REPO_ROOT);
@@ -1920,7 +1237,7 @@ async function main() {
 
   // Sample live Terrarium z14 DEM (center + 4 corners per site) in compact batches
   const demPts = [];
-  for (const s of siteSpecs) {
+  for (const s of sites) {
     const [cx, cz] = latLonToXZ(s.lat, s.lon, REPO_ROOT);
     demPts.push(
       [cx, cz],
@@ -1933,19 +1250,23 @@ async function main() {
   const demVals = sampleDemBatched(demPts, DEM_CACHE);
 
   const batchLandmarks = [];
-  for (let i = 0; i < siteSpecs.length; i++) {
-    const s = siteSpecs[i];
+  for (let i = 0; i < sites.length; i++) {
+    const s = sites[i];
     const stats = await s.build();
     const subDem = demVals.slice(i * 5, i * 5 + 5);
-    const centerDemY = Number(subDem[0].toFixed(2));
+    const temple = s.build === buildMagoksaDaegwangbojeon;
+    // The courtyard uses the same terrace pad anchor as korea-atlas.json.
+    const centerDemY = temple ? 116.67 : Number(subDem[0].toFixed(2));
     const minCornerDem = Math.min(...subDem);
     const maxCornerDem = Math.max(...subDem);
 
-    if (stats.bytes >= 100 * 1024) {
-      throw new Error(`${s.id}: GLB size ${stats.bytes} bytes >= 102400 (100 KB budget)`);
+    const engraved=s.build===buildBangudaePetroglyphs;
+    const pavilion=s.id===baekhwajeong.id;
+    if (stats.bytes >= (temple?1536:engraved?1024:pavilion?640:100) * 1024) {
+      throw new Error(`${s.id}: GLB size ${stats.bytes} bytes exceeds model budget`);
     }
-    if (stats.drawCalls !== 2) {
-      throw new Error(`${s.id}: expected strictly 2 draw calls, got ${stats.drawCalls}`);
+    if (stats.drawCalls !== (temple||engraved||pavilion?3:2)) {
+      throw new Error(`${s.id}: unexpected draw calls, got ${stats.drawCalls}`);
     }
     if (stats.minY > s.maxSkirtY) {
       throw new Error(`${s.id}: skirt minY=${stats.minY.toFixed(2)} > required ${s.maxSkirtY}`);
@@ -1986,6 +1307,7 @@ async function main() {
         exclusionRadius: s.exR,
         kr: 1,
         est: 1,
+        ...(s.exclusionOutline ? {exclusionOutline:s.exclusionOutline} : {}),
       },
       demY: centerDemY,
       meta: {
@@ -1999,8 +1321,9 @@ async function main() {
         approxDims: true,
         emissiveNight: 1.25,
         glb: `models/heroes/${s.id}.glb`,
-        ry: 0,
+        ry: s.ry ?? 0,
         coll: s.coll,
+        ...(s.plat ? {plat:s.plat} : {}),
         yOff: s.yOff,
       },
       treeClear: [s.lat, s.lon, s.tcR, `지방 랜드마크 ${s.name}`],
@@ -2024,9 +1347,19 @@ async function main() {
     landmarks: batchLandmarks,
   };
   const batchPath = path.join(REPO_ROOT, 'scripts/regional-landmarks/batches/baekje-dolmen-sansa-bangucheon-unesco.json');
+  if (single) {
+    const current = JSON.parse(fs.readFileSync(batchPath));
+    const index = current.landmarks.findIndex(row => row.hero.id === single.id);
+    if (index < 0) throw new Error('Missing Buyeo entry');
+    current.landmarks[index] = batchLandmarks[0];
+    batchDoc.landmarks = current.landmarks;
+  }
   fs.mkdirSync(path.dirname(batchPath), { recursive: true });
   fs.writeFileSync(batchPath, JSON.stringify(batchDoc, null, 2) + '\n', 'utf8');
   console.log(`[OK] Wrote batch manifest: ${path.relative(REPO_ROOT, batchPath)}`);
 }
 
-await main();
+if(process.argv.includes('--hwasun-only'))console.log(await buildHwasunDolmenPark());
+else if(process.argv.includes('--bangudae-only'))console.log(await buildBangudaePetroglyphs());
+else if(process.argv.includes('--magoksa-only'))console.log(await buildMagoksaDaegwangbojeon());
+else await main();

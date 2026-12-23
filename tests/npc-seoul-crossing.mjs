@@ -22,6 +22,7 @@
 // such paths include a real zebra. Only the "NoZebra" subset lacks one.
 // The survey can be copied to the previous revision for comparison.
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -209,10 +210,12 @@ const T = createTrafficManager({ scene, manifest, heightAt: hAt, coverAt: cAt, c
 await T.readySignals;
 T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
+const startButton = new EventTarget();
 const controls = new Map();
 const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
-const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: control, remove() {}, addEventListener() {}, blur() {} });
-globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
+const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, append() {}, setAttribute(k,v) { this[k] = v; },
+  querySelector: control, remove() {}, addEventListener() {}, blur() {} });
+globalThis.document = { body: element(), createElement: element, getElementById: id => id === 'start' ? startButton : element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
 globalThis.innerWidth = 1280; globalThis.innerHeight = 720;
@@ -229,7 +232,32 @@ const { createNpcManager } = await import('../public/npc/npc.js');
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, st.pos.y+1.7, st.pos.z); camera.lookAt(st.pos.x, st.pos.y+1.7, st.pos.z - 10); camera.updateMatrixWorld();
 const weather = weatherRun ? { mode: 'rain', liveData: {tempC:-6} } : { mode:'clear' };
 let plazaLow = false;
+// The first graph uses a frame budget. Give each setup slice the same
+// amount of work so the social scan reaches the recorded walk at the
+// same time on fast and slow machines. Use the real clock for the walk.
+let setupMs = 0;
+const setupClock = hongdae && mock.method(performance, 'now', () => setupMs += .04);
 const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, streamer, coll, st, env, weather, () => weatherRun || plazaLow, () => {});
+// Do not advance the frame between a confirmed crossing and these checks.
+const destination = { x: 24000, z: -86000 };
+function checkArrival() {
+  streamer.korea = { north: { has: (x,z) => x === destination.x && z === destination.z } };
+  npc.onTeleport(st.pos);
+  assert.equal(npc.inNorth, false);
+  const residents = npc.citizens;
+  npc.onTeleport(destination);
+  assert.equal(npc.inNorth, true);
+  assert.equal(npc.active.length + npc.crowd.length, 0);
+  assert.equal(npc.nearest, null);
+  assert.ok(npc.meshes.every(m => !m.visible && !m.count));
+  assert.equal(npc.openDrawer(), false);
+  assert.equal(npc.interactNearest(), false);
+  delete streamer.korea;
+  npc.onTeleport(st.pos);
+  assert.equal(npc.inNorth, false);
+  assert.equal(npc.citizens, residents);
+}
+if (!process.argv[2]) checkArrival();
 await npc.readyPromise;
 
 globalThis.__game.traffic = T;
@@ -356,7 +384,7 @@ if (plaza) {
   // the two carriageways or the sides of the raised Woldae platform.
   const square = lm.entries.find(e=>e.id==='gwanghwamun-square');
   const paths = npc.walkNets.flatMap(n=>n.chs).filter(c=>c.trail?.plaza);
-  const junctions = new Set(), tiles = new Set();
+  const junctions = new Set(), tiles = new Set(), entries = new Set();
   const probe = (x,z) => {
     const ground = hAt(x,z);
     assert.ok(cAt(x,z)!==3 && coll.kindAt(x,z,true)!==1 && !coll.inTrafficLane(x,z,ground),'plaza road at '+[x,z]);
@@ -383,14 +411,21 @@ if (plaza) {
     const p=c.p;
     tiles.add(c.tz);
     assert.ok(c.c===7 && c.n0.length+c.n1.length>0,'connected pedestrian walk');
+    assert.ok(!c.hp0 && !c.hp1,'no alley exit across a square');
     for(let k=0;k+3<p.length;k+=2)leg(p[k],p[k+1],p[k+2],p[k+3],true);
     for(const e of [0,1]) for(const [b,end,cross] of e?c.n1:c.n0) {
       const [x,z]=e?p.slice(-2):p,[a,w]=end?b.p.slice(-2):b.p;
       assert.ok(!cross && Math.hypot(a-x,w-z)<4.8,'no new crossing');
-      if(b.c<=4)junctions.add([a,w].join());
+      if(b.c<=4) {
+        junctions.add([a,w].join());
+        entries.add(z);
+      }
       leg(x,z,a,w,false);
     }
   }
+  // A single entrance can link to both sides of a cut kerb. Walkers
+  // should also be able to enter at the other end of the block.
+  assert.ok(Math.max(...entries)-Math.min(...entries)>100,'separate north and south entrances');
   assert.equal(tiles.size,2,'Woldae flanks and the southern square');
   assert.ok(junctions.size>=2,'eastern pavement entrances');
   const views=[[-110,-783],[-99,-687],[-104,-981]], counts=[];
@@ -857,6 +892,8 @@ if(hongdae){
   // A public break at Hongdae Entrance. This crosses the census quarter
   // and the regular half-hour, so it works with or without a worker.
   const id='042ad273b6ee446287ad8ecc7cf8c267';
+  setupClock.mock.restore();
+  startButton.dispatchEvent(new Event('click'));
   await import('../public/npc/npc-ui.js'); // loaded asynchronously by the manager
   book[id]={a:.28,bond:{at:Date.now()-9e4,status:'close',trust:6,friends:true}};
   globalThis.__game.hour=19.99;
@@ -869,7 +906,7 @@ if(hongdae){
   // A previous four-second walk offer is still visible when the player
   // accepts a different invitation. Put it first in the old cast so the
   // refresh has to distinguish the two, even on the same pavement.
-  const prior=npc.active.find(p=>p.npc.displayName==='전재근');
+  const prior=npc.active.find(p=>p!==a && p.npc.age>=19 && !p.cmp && !p._escort && !p.ab);
   assert.ok(prior);
   Object.assign(prior,{x:st.pos.x,z:st.pos.z-2,y:st.pos.y,afterMeet:{start:19.5,end:21,id:prior.npc.uuid,offered:true}});
   npc.active.unshift(npc.active.splice(npc.active.indexOf(prior),1)[0]);
@@ -1022,11 +1059,37 @@ if(hongdae){
   assert.equal(s(),1);
   assert.equal(book[id].a,priorScore,'no passive credit for passing a familiar corner');
   Date.now=clock;
-  console.log('[PASS] Hongdae appointment through a roster refresh');
+  // A day change within one simulation time slot updates the far crowd too.
+  // The downtown night curve is higher on Friday than on Wednesday.
+  const game=globalThis.__game;
+  game.hour=23;
+  const demand=day=>{
+    game.weekday=day;
+    npc.update(1/30,st.pos,'night','clear');
+    return npc.ambient.stats().want;
+  };
+  const wed=demand(3), fri=demand(5);
+  assert.ok(wed>0 && fri>wed,'Friday night brings more walkers to Hongdae');
+  assert.equal(demand(3),wed,'return to the weekday population');
+  console.log('[PASS] Hongdae appointment through a roster refresh and Friday night crowd');
   process.exit(0);
 }
 
 for (let i=0; i<100; i++) step();
+if (!process.argv[2]) {
+  // No renderer has cleared the pending ranges in these 100 frames.
+  // The last complete batch must replace, not append to, earlier writes.
+  const visible = npc.meshes.filter(m => m.visible);
+  assert.ok(visible.some(m => m.count > 0 && m.count < m.instanceMatrix.count));
+  for (const m of visible) {
+    const { aAnim, aFade, aLk } = m.geometry.attributes;
+    for (const a of [m.instanceMatrix, m.instanceColor, aAnim, aFade, ...(aLk ? [aLk] : [])]) {
+      assert.ok(a.version > 0);
+      const ranges = m.count === a.count ? [] : [{ start: 0, count: m.count * a.itemSize }];
+      assert.deepEqual(a.updateRanges, ranges);
+    }
+  }
+}
 const chains=npc.walkNets.flatMap(n=>n.chs);
 const end=(c,e)=>e ? c.p.slice(-2) : c.p.slice(0,2);
 const order=new Map(chains.map((c,i)=>[c,i]));
@@ -1064,6 +1127,9 @@ if (alley || survey) {
     const [b,v,cross]=hop, [x,z]=end(a,e);
     const dx=b.p[v*2]-x,dz=b.p[v*2+1]-z,d=Math.hypot(dx,dz);
     assert.ok(b.c<=4 && !cross && v>0 && v<b.p.length/2-1 && d>0 && d<=5 && (b.n0.length||b.n1.length));
+    const tx=b.p[v*2],tz=b.p[v*2+1];
+    assert.ok(coll.crossingPaved([x,z,coll.sidewalkAt(x,z)],[tx,tz,coll.sidewalkAt(tx,tz)],true),
+      'the entire alley exit stays on the pavement between samples');
     for (let i=0,n=Math.ceil(d/.1),y0=coll.sidewalkAt(x,z);i<=n;i++) {
       const u=x+dx*i/n,w=z+dz*i/n,y=coll.sidewalkAt(u,w);
       assert.ok(Math.abs(y-y0)<.2 && cAt(u,w)!==3 && !coll.push({x:u,z:w},.4,y),'continuous pavement to the corner');
@@ -1117,7 +1183,9 @@ if (alley || survey) {
     globalThis.__game.hour=13.99;
     step();
     const adult=npc.citizens.find(n=>n.age>=20);
-    const speaker={...npc.active[0],arch:npc.crowd[0].arch,npc:adult,x,y:coll.sidewalkAt(x,z),z,
+    // A new speaker must not inherit another pedestrian's greeting,
+    // conversation or signal wait from the preceding street simulation.
+    const speaker={arch:npc.crowd[0].arch,npc:adult,x,y:coll.sidewalkAt(x,z),z,
       vi:0,pts:[x,z],d:1,hs:1,hs0:7,spd:1.2,p:0,yaw:0,hM:1.68,hl:0,wt:0,_escort:false,cmp:null,activity:'park_leisure'};
     npc.active.length=0; npc.active.push(speaker);
     let credited=0;
@@ -1338,6 +1406,45 @@ if (alleyCross) {
     assert.ok(!coll.inTrafficLane(q.x,q.z,q.y) && !coll.push({x:q.x,z:q.z},.29,q.y));
   }
   assert.ok(q.d===-1 && (q.x-sx)*dx+(q.z-sz)*dz<0,'recover along the previous leg');
+
+  // The opposite corner on the next block used to send walkers across
+  // 1.3 m of unmarked lane. Follow the original link in both directions.
+  const near=(c,e,x,z)=>{
+    const [u,v]=end(c,e);
+    return Math.hypot(u-x,v-z)<.02;
+  };
+  const a=chains.find(c=>c.c<=4 && (near(c,0,4683.97,7909.13)||near(c,1,4683.97,7909.13)));
+  assert.ok(a);
+  const e=near(a,0,4683.97,7909.13)?0:1;
+  const out=(e?a.n1:a.n0).find(([b,f])=>near(b,f,4673.92,7918.34));
+  assert.ok(out?.[3],'the corner has a marked route');
+  const [b,f]=out, back=(f?b.n1:b.n0).find(t=>t[0]===a && t[1]===e);
+  assert.ok(back?.[3],'the original return path still exists');
+  assert.deepEqual(back[3],[...out[3].slice(2),...out[3].slice(0,2)]);
+  st.pos.set(4684,hAt(4684,7909),7909);
+  for(let i=0;i<20;i++) step();
+  for (const [path,side,link] of [[a,e,out],[b,f,back]]) {
+    const {actor}=atEnd(path,side,link,'corner');
+    npc.crowd.length=npc.active.length=0;
+    npc.crowd.push(actor);
+    const [gx,gz]=end(link[0],link[1]);
+    let waited=false, crossed=false, arrived=false;
+    for(let i=0;i<1200 && !arrived;i++) {
+      const {x,z}=actor;
+      npc.update(.05,st.pos,env.tod,'clear');
+      T.update(.05,st.pos,null,npc);
+      assert.ok(npc.crowd.includes(actor) && Math.hypot(x-actor.x,z-actor.z)<.1);
+      const mark=stripe(actor.x,actor.z);
+      assert.ok(mark>=2 && !coll.push({x:actor.x,z:actor.z},.4,actor.y),'stay on paint or pavement');
+      if(actor.xg) { assert.equal(mark,3); waited=true; }
+      if(coll.inTrafficLane(actor.x,actor.z,hAt(actor.x,actor.z))) {
+        assert.ok(waited && actor._crossWalk && mark===2);
+        crossed=true;
+      }
+      arrived=actor.ch===link[0] && Math.hypot(actor.x-gx,actor.z-gz)<.35;
+    }
+    assert.ok(crossed && arrived,'wait on the kerb and finish at the same destination');
+  }
 
   console.log('[PASS] From a Gangnam alley across the junction at 20 Hz',{reached,held,start,finish,road});
   process.exit(0);
@@ -1630,5 +1737,15 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
   assert.match(again.gl,delay>200?/걸을까요/:request==='askCheer'?/저도 기운/:request==='askQuiet'?/편했어요/:/혼자 웃었어요/);
 }
 console.log('[PASS] Friends match a real W-key walk, wait for a reply and remember the outcome');
-if (!process.argv[2]) await checkParkWalks();
+if (!process.argv[2]) {
+  // Rebuild the street roster after the one-friend walk above.
+  st.pos.set(X,hAt(X,Z),Z);
+  npc.update(1/30,st.pos,env.tod,'clear');
+  assert.ok(npc.active.length && npc.crowd.length && npc.meshes.some(m => m.visible && m.count));
+  checkArrival();
+  npc.update(1/30,st.pos,env.tod,'clear');
+  assert.ok(npc.active.length && npc.crowd.length);
+  console.log('[PASS] Citizen region at arrival before and after loading');
+  await checkParkWalks();
+}
 process.exit(0);

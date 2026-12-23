@@ -6,6 +6,7 @@
 // 깊이는 실측이 아니므로 기본 15 m에 depthEst: true 플래그를 붙인다.
 // 사용: node scripts/build-seoul-subway-stations.mjs
 import fs from 'node:fs';
+import { applySeoulRoutes } from './lib/seoul-metro-routes.mjs';
 import path from 'node:path';
 import { detectSeoulDistrictStrict, setSeoulDistrictBoundaries } from '../src/districts.js';
 import './lib/world-static.mjs';
@@ -71,26 +72,10 @@ for (const g of groups) {
 }
 for (const s of added) for (const l of s.lines) if (!doc.lines[l] && NEW_LINES[l]) doc.lines[l] = { id: l, name: NEW_LINES[l][0], color: NEW_LINES[l][1] };
 doc.stations = [...curated, ...added];
-// 노선도 연결선: Wikidata P197(인접역) + P81(노선) 한정어 (data/transit/wikidata-station-links.txt, CC0)
-// 두 역 모두 그 노선에 속하고 4.5 km 안일 때만 잇는다 (옛 노선, 폐역 연결 제외)
-const dist = (a, b) => Math.hypot((a.lat - b.lat) * 110950, (a.lon - b.lon) * 88237);
-const byQ = new Map();
-for (const st of doc.stations) {
-  let q = st.wikidata;
-  if (!q) { const c = WD.filter(w => norm(w.name) === norm(st.name)).sort((a, b) => dist(a, st) - dist(b, st))[0]; if (c && dist(c, st) < 600) q = c.qid; }
-  if (q && !byQ.has(q)) byQ.set(q, st);
-}
-const links = {}, seenL = new Set();
-for (const l of fs.readFileSync(path.join(ROOT, 'data/transit/wikidata-station-links.txt'), 'utf8').split('\n')) {
-  if (!l || l[0] === '#') continue;
-  const [qa, qb, line] = l.trim().split(' '), a = byQ.get(qa), b = byQ.get(qb);
-  if (!a || !b || a === b || !a.lines.includes(line) || !b.lines.includes(line) || dist(a, b) > 4500) continue;
-  const k = [a.id, b.id].sort().join('|') + line; if (seenL.has(k)) continue; seenL.add(k);
-  (links[line] ||= []).push([a.id, b.id]);
-}
-doc.links = links;
-doc.stationsSource = `큐레이션 ${curated.length}역 + Overture Maps ${src.release} base/infrastructure (OSM ODbL) ${added.length}역. 노선은 OSM ref 공식 역번호와 Wikidata(CC0) 연결 노선, 깊이는 추정(depthEst)`;
+// Restore transfer stops, branch services and the second Sinchon after the OSM import.
+applySeoulRoutes(doc);
+doc.stationsSource = `큐레이션 ${curated.length}역 + Overture Maps ${src.release} base/infrastructure (OSM ODbL) ${added.length}역 + Wikidata(CC0) 경의선신촌 1역. 서울 시내 노선과 지선은 seoul-metro-routes.mjs에 정리. 추정 깊이는 depthEst로 표시`;
 fs.writeFileSync(OUT, JSON.stringify(doc));
 const noLine = groups.filter(g => !have.has(g.name) && !g.lines.size).map(g => g.name);
-console.log(`[subway-stations] links ${Object.entries(links).map(([l, a]) => l + ':' + a.length).join(' ')}`);
+console.log(`[subway-stations] links ${Object.entries(doc.links).map(([l, a]) => l + ':' + a.length).join(' ')}`);
 console.log(`[subway-stations] curated ${curated.length} + added ${added.length} (Wikidata 매칭 ${wdHits}, 노선 미상으로 뺀 역 ${noLine.length}: ${noLine.join(' ')}) = ${doc.stations.length}, lines ${Object.keys(doc.lines).length}`);

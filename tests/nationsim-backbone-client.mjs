@@ -612,6 +612,10 @@ if (!hasNumpy(PY)) {
   }
   console.log('[SKIP] Python/NumPy unavailable; pure-Node backbone client tests passed');
 } else {
+  // Cover CUDA detection and the missing-module case even on a CPU-only CI runner.
+  execFileSync(PY, ['-B', '-m', 'unittest', 'nationsim.tests.test_backbone.TestProfilesAndPreflight'], {
+    cwd: path.join(root, 'research'), windowsHide: true, stdio: 'pipe',
+  });
   // Pin WorldClock to Thursday 12:00 PM game time (matching test-talk.mjs) for deterministic daytime street traffic
   const originUtcMs = Math.round(Date.now() - (3 * 86400 + 12 * 3600) * 25);
   let srv1 = null;

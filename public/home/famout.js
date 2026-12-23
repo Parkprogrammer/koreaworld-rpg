@@ -53,7 +53,7 @@ export function start(G = window.__game) {
     const N = npc(), g = geoOf(), hm = n.anchors?.home; sync(n);
     if (!N?.citizens || !g || !hm) return { n, none: 1 };
     const [hx, hz] = g.xz(hm.lat, hm.lon);
-    return { n, rest: N.rest, home: { x: hx, z: hz }, xz: g.xz, people: (made.get(n.uuid) || []).map(c => ({ c, w: F.homeWins(c), ways: {} })) };
+    return { n, rest: N.rest, dk: F.dayKey(), home: { x: hx, z: hz }, xz: g.xz, people: (made.get(n.uuid) || []).map(c => ({ c, w: F.homeWins(c), ways: {} })) };
   }
   function unhide(b) { const N = npc(); for (const p of b?.people || []) N?.hide?.delete(p.c.uuid); }
   // 그 일과 장소 쪽으로 난 집 앞 길 (한 번 찾으면 둔다)
@@ -89,7 +89,7 @@ export function start(G = window.__game) {
     raf = 0;
     const N = npc(), n = N?.life?.n, h = N?.simH, p0 = G.st?.pos;
     if (!body || body.none || !n || n.uuid !== body.n?.uuid || h == null || !p0) return clear();
-    if (N.rest !== body.rest) { body.rest = N.rest; for (const p of body.people) { p.c.plan = N.rest ? p.c.planR || p.c.planW : p.c.planW; p.w = F.homeWins(p.c); } } /* 쉬는 날이 바뀌면 일과도 (npc.js restSync가 plan을 바꿨다) */
+    const dk = F.dayKey(); if (N.rest !== body.rest || dk !== body.dk) { body.rest = N.rest; body.dk = dk; for (const p of body.people) { p.c.plan = N.rest ? F.restPlan(p.c) : F.weekPlan(p.c); p.w = F.homeWins(p.c); } } /* 쉬는 날이나 날짜가 바뀌면 일과도 (npc.js restSync가 plan을 바꿨다. 평일 휴무는 work-day.js offDay) */
     const near = !G.home?.room && !N.guestOnly && hypot(p0.x - body.home.x, p0.z - body.home.z) <= SEE, list = [];
     for (const p of body.people) {
       const o = near ? onWay(p, h) : null, home = F.famHomeAt(p.c, h);
@@ -97,7 +97,7 @@ export function start(G = window.__game) {
       (home || c ? N.hide.add(p.c.uuid) : N.hide.delete(p.c.uuid));
       if (!c) continue;
       const q = p.q ||= { npc: p.c, id: p.c.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'walk', p: 0 };
-      q.x = c[0]; q.z = c[1]; q.y = G.heightAt?.(c[0], c[1]) ?? p0.y; q.yaw = o.out ? c[2] : c[2] + Math.PI;
+      q.x = c[0]; q.z = c[1]; q.y = G.heightAt?.(c[0], c[1]) ?? p0.y; if (N.nearAv?.ownShade && G.surfaceAt) { const y = G.surfaceAt(c[0], c[1], q.y + .6, 1.2); if (Math.abs(y - q.y) < .6) q.y = y; } /* 실사풍 인물은 그려진 바닥 위에 선다 */ q.yaw = o.out ? c[2] : c[2] + Math.PI;
       list.push(q);
       const key = q.id + (o.out ? 'o' : 'b') + floor(h);
       if (!hello.has(key) && hypot(p0.x - q.x, p0.z - q.z) < 3) { hello.add(key); say(p.c, o.out); }

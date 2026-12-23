@@ -1,7 +1,9 @@
-import { createTilePresentation, isTilePresented } from '../src/tile-presentation.js';
+import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
+import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { createShellPool } from '../src/shell-pool.js';
+import { wasRead } from '../src/spent.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
@@ -14,8 +16,9 @@ camera.updateMatrixWorld();
 const values = new Map(), uploaded = new Set();
 let bound;
 const gl = {
-  COPY_WRITE_BUFFER: 36663, getParameter: () => ({}), bufferData() {},
-  bindBuffer(_, buffer) { bound = buffer; },
+  canvas: new EventTarget(), COPY_READ_BUFFER: 36662, COPY_WRITE_BUFFER: 36663, ELEMENT_ARRAY_BUFFER: 34963, getParameter: () => ({}), bufferData() {},
+  createBuffer: () => ({}), deleteBuffer() {}, copyBufferSubData() {},
+  bindBuffer(target, buffer) { if (target !== 34963) bound = buffer; },
   bufferSubData(_, offset, array) {
     if (!(array instanceof Float32Array)) values.set(offset, array.slice());
   },
@@ -71,12 +74,14 @@ drain();
 assert.equal(values.size, 1, 'a cancelled preparation must not upload');
 
 const next = pool.prepare('wall', material, true, true, large, proxy, true);
-for (let i = 0; i < 8; i++) {
-  assert.equal(next.next().done, false, 'at most 4096 indices per preparation slice');
+// Cutting the tile into runs takes short slices of 1024, then come eight of 4096 indices each.
+let final, slices = 0;
+while (!(final = next.next()).done) {
+  slices++;
   drain();
   assert.equal(values.size, 1, 'no partial index uploads while preparation is suspended');
 }
-const final = next.next();
+assert.ok(slices >= 8 && slices <= 24, 'at most 4096 triangles or indices per preparation slice: ' + slices);
 assert.equal(final.done, true);
 assert.equal(final.value.vs, 3, 'cancelled vertex space is available again');
 drain();
@@ -140,12 +145,166 @@ assert.ok(values.get(0) instanceof Uint32Array, 'reused vs === 0 terrain slot mu
 assert.deepEqual(values.get(0), new Uint32Array([0, 1, 2]));
 pool.free(terr1);
 pool.free(terrStep.value);
+
+// Two tiles often need the same index size before the next draw.
+{
+  const add = (n = 3) => {
+    const tile = terrainPack16();
+    if (n > 3) tile.idx = new Uint16Array(n);
+    return pool.prepare('terrain', material, true, false, tile, new Object3D(), false).next().value;
+  };
+  function buffers(items) {
+    const set = new Set(items.map(r => r.q.at(-1)[2].buffer));
+    assert.equal(set.size, items.length, 'concurrent uploads cannot share scratch storage');
+    return set;
+  }
+  const a = [add(), add()], first = buffers(a);
+  a.forEach(pool.free);
+  const b = [add(), add()];
+  for (const buf of buffers(b)) assert.ok(first.has(buf), 'reuse both cancelled index buffers');
+  drain();
+  for (const h of b) assert.deepEqual(values.get(h.is * 4), new Uint32Array([h.vs, h.vs + 1, h.vs + 2]));
+  b.forEach(pool.free);
+  const c = [add(), add()];
+  for (const buf of buffers(c)) assert.ok(first.has(buf), 'reuse both uploaded index buffers');
+  c.forEach(pool.free);
+
+  // Two 1 MiB returns cannot both stay in the scratch pool.
+  const big = () => [add(131073), add(131073)];
+  const pair = big(), old = buffers(pair);
+  pair.forEach(pool.free);
+  const next = big();
+  assert.equal([...buffers(next)].filter(buf => old.has(buf)).length, 1);
+  next.forEach(pool.free);
+}
+
+// A tile that comes in a fast flight goes up whole, in as few slices as before. It is cut once the flight is over.
+{
+  let fast = true;
+  const world = new Scene(), group = new Group(), sky = createShellPool(group, world, undefined, () => fast);
+  const n = 60, grid = { pos: new Float32Array((n + 1) ** 2 * 3), idx: new Uint16Array(n * n * 6), bs: [300, 0, 300, 430] };
+  for (let z = 0, i = 0; z <= n; z++) for (let x = 0; x <= n; x++, i += 3) grid.pos.set([x * 10, 0, z * 10], i);
+  for (let z = 0, i = 0; z < n; z++) for (let x = 0; x < n; x++, i += 6) { const a = z * (n + 1) + x; grid.idx.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], i); }
+  const other = sky.prepare('terrain', material, true, false, terrainPack16(), new Object3D(), true); let step;
+  do step = other.next(); while (!step.done);
+  const job = sky.prepare('terrain', material, true, false, grid, new Object3D(), true); let slices = 0;
+  while (!(step = job.next()).done) slices++;
+  assert.equal(slices, 5, 'only the indices are sliced');
+  const tile = step.value, pass = () => { world.onBeforeRender(renderer, world, camera); for (const m of group.children) { for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!uploaded.has(at)) { uploaded.add(at); at.onUploadCallback(); } m.onBeforeRender(renderer, world, camera); } };
+  values.clear(); pass(); pass(); pass();
+  assert.ok(!tile.runs && tile.ok);
+  const triangles = a => { const out = []; for (let i = 0; i < a.length; i += 3) out.push(a.slice(i, i + 3).join()); return out.sort(); };
+  const whole = triangles([...values.get(tile.is * 4)]);
+  fast = false;
+  for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  assert.ok(tile.runs.length / 8 > 6, 'cut after the flight');
+  const own = [...values.get(tile.is * 4)];
+  assert.deepEqual(triangles(own), whole, 'the same triangles, only regrouped');
+  for (let o = 0; o < tile.runs.length; o += 8) for (let i = tile.firsts[o + 3]; i < tile.firsts[o + 3] + tile.firsts[o + 7]; i++) {
+    const v = (own[i] - tile.vs) * 3, x = grid.pos[v], z = grid.pos[v + 2];
+    assert.ok(x >= tile.runs[o] && x <= tile.runs[o + 4] && z >= tile.runs[o + 2] && z <= tile.runs[o + 6]);
+  }
+  bound = null;
+}
+
 console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 terrain widening and visibility');
+
+// A tile can leave and return between the tick and draw. Compare actual
+// projection and view matrices, even when Three reuses the camera object.
+{
+  const cam = new PerspectiveCamera(60, 1, .1, 1200);
+  const im = treeInstances(undefined, material, 24576);
+  assert.equal(im.count, 0);
+  assert.equal(im.instanceMatrix.count, 24576);
+  assert.equal(im.instanceMatrix.array.at(-1), 0);
+  const p = { im, hs: new Set() }, fill = treePacker([p]);
+  function add(x, z) {
+    const a = new Float32Array(16);
+    a[0] = a[5] = a[10] = a[15] = 1;
+    a[12] = x; a[14] = z;
+    const h = { p, a, b: [x, 0, z, .1], on: false };
+    attachTrees(h);
+    return h;
+  }
+  const front = add(0, -30), back = add(0, 30);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [1, -30, 1]);
+  const v = im.instanceMatrix.version;
+  fill(cam, true);
+  detachTrees(back);
+  const side = add(50, -40);
+  fill(cam, true);
+  assert.equal(im.instanceMatrix.version, v, 'offscreen replacement should not upload');
+  detachTrees(side);
+  add(0, -180);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[30], p.near], [2, -180, 1]);
+  detachTrees(front);
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [1, -180, 0]);
+  add(50, -40);
+  fill(cam, true);
+  assert.equal(im.count, 1);
+  cam.fov = 120;
+  cam.updateProjectionMatrix();
+  fill(cam, true);
+  assert.deepEqual([im.count, im.instanceMatrix.array[14], p.near], [2, -40, 1]);
+  fill(cam, false);
+  assert.deepEqual([im.count, im.castShadow, p.near], [2, false, 0]);
+  cam.rotation.y = Math.PI;
+  cam.updateMatrixWorld();
+  fill(cam, false);
+  assert.equal(im.count, 0);
+  assert.deepEqual(im.instanceMatrix.updateRanges, []);
+  im.geometry.dispose();
+  im.dispose();
+}
+
+// Interleaved cancellations create gaps of different sizes in the vertex
+// and index buffers. Verify first-fit offsets and full coalescing in both.
+{
+  const isolated = createShellPool(new Group(), new Scene());
+  const slot = i => isolated.prepare('wall', material, true, true, {
+    ...pack(3 * (1 + i % 9)), pos: new Float32Array(3 * (3 + i % 7))
+  }, new Object3D(), false).next().value;
+  const ranges = Array.from({length: 97}, (_, i) => slot(i));
+  const { page } = ranges[0];
+  const end = list => list.at(-1)[0] + list.at(-1)[1];
+  const v = end(page.vf), x = end(page.xf);
+  const gaps = (offset, size, capacity) => {
+    const out = [];
+    let last = 0;
+    for (const h of [...page.ranges].sort((a, b) => a[offset] - b[offset])) {
+      assert.ok(h[offset] >= last);
+      if (h[offset] > last) out.push([last, h[offset] - last]);
+      last = h[offset] + h[size];
+    }
+    if (last < capacity) out.push([last, capacity - last]);
+    return out;
+  };
+  for (let i = 0; i < ranges.length; i++) {
+    const h = ranges[i * 41 % ranges.length];
+    assert.equal(h.page, page);
+    isolated.free(h);
+    assert.deepEqual(page.vf, gaps('vs', 'nv', v));
+    assert.deepEqual(page.xf, gaps('is', 'ni', x));
+    if (i % 6 === 0) {
+      const a = page.vf.find(f => f[1] >= h.nv)[0], b = page.xf.find(f => f[1] >= h.ni)[0];
+      const j = slot(i * 41 % ranges.length);
+      assert.deepEqual([j.vs, j.is], [a, b]);
+      isolated.free(j);
+    }
+  }
+  assert.deepEqual(page.vf, [[0, v]]);
+  assert.deepEqual(page.xf, [[0, x]]);
+  assert.equal(isolated.pending, 0);
+}
 
 // Charge GL bytes across both passes and all materials. A partial stream or
 // rebased index tail never contributes a draw, even if its slot is reused.
 {
-  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene);
+  let fast = false;
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene, undefined, () => fast);
   const cap = 6 << 20, uploaded = new Set(), writes = [];
   let bytes = 0;
   const r = { ...renderer, info: { render: { frame: 0 } } };
@@ -215,7 +374,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
 
   const masks = new Set(), disposed = new Set(), map = new Group();
   const visual = createTilePresentation(scene, pool, node => {
-    for (const h of node.userData.shell || []) h.p ? h.p.hs.delete(h) : pool.free(h);
+    for (const h of node.userData.shell || []) h.p ? detachTrees(h) : pool.free(h);
   }, object => {
     if (!object) return;
     assert.ok(!disposed.has(object), 'disposed a visual twice');
@@ -243,8 +402,12 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(!far.group.visible && !farTree.p.hs.size);
   assert.deepEqual(draw(), [1, 2]);
   assert.ok(far.group.visible && farTree.p.hs.has(farTree));
+  assert.ok(!farTree.p.d, 'no forest upload for an unrevealed or culled patch');
+  farTree.on = true; // becomes visible during treeFill
   assert.deepEqual([...masks], [0, 6]);
   visual.evict(far);
+  assert.equal(farTree.p.d, 1, 'eviction unpacks a visible patch');
+  assert.ok(!farTree.on && !farTree.p.hs.has(farTree));
 
   // Double replacement: partial B never appears, A remains until all of C is
   // ready. Only C lives under the CPU query root during that transition.
@@ -274,6 +437,36 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(bytes > 0 && bytes < cap && isTilePresented(still));
   assert.equal(pool.pending, 0);
   visual.evict(still);
+
+  // A burst of small tiles must not all change the skyline in a single
+  // fast frame. Old generations remain visible, with no lost jobs.
+  const burst = [1,2,3,4,5,6,7].map(tx => stage(tx, [add('wall', 3, 3)]));
+  draw();
+  assert.ok(burst.every(isTilePresented));
+  const nextBurst = burst.map(b => stage(b.tx, [add('wall', 3, 3), tree()], b));
+  fast = true;
+  draw();
+  assert.equal(nextBurst.filter(b => !b.waiting).length, 3);
+  for (const e of nextBurst) {
+    assert.ok(isTilePresented(e));
+    assert.equal(e.group.visible, !e.waiting);
+    assert.equal(!!e.back, !!e.waiting);
+  }
+  // A second pass with the same frame id cannot spend the cap again.
+  --r.info.render.frame;
+  draw();
+  assert.equal(pool.pending, 4);
+  const cancel = nextBurst.find(b => b.waiting);
+  visual.evict(cancel);
+  assert.ok(!cancel.group.userData.shell[1].p.d, 'cancelled trees never reach the GPU');
+  assert.ok(!masks.has(cancel.tx));
+  draw();
+  assert.equal(pool.pending, 0);
+  for (const e of nextBurst) if (e !== cancel) {
+    assert.ok(e.group.visible && !e.back);
+    visual.evict(e);
+  }
+  fast = false;
 
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.
@@ -414,3 +607,104 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(created, 8, 'a restored context does not reuse lost VBOs');
   console.log('[PASS] Cold first city draw, startup upload budget, VAO bindings and context reset');
 }
+
+// Empty pages are released after EMPTY_MS (phone memory, src/shell-pool.js sweep); a page in use is kept.
+{
+  const { EMPTY_MS } = await import('../src/shell-pool.js');
+  let t = 0;
+  const root2 = new Group(), pool2 = createShellPool(root2, new Scene(), null, null, null, () => t);
+  const a = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  const b = pool2.prepare('glass', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.equal(root2.children.length, 2);
+  pool2.free(a); t += EMPTY_MS - 1; pool2.sweep();
+  assert.equal(root2.children.length, 2, 'a page empty for less than EMPTY_MS stays');
+  t += 2; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'an empty page is released');
+  assert.equal([...pool2.pools.values()].reduce((n, p) => n + p.pages.length, 0), 1);
+  t += EMPTY_MS * 3; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'a page in use is kept');
+  const c = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.ok(c && root2.children.length === 2, 'the next tile makes a new page');
+  pool2.free(b); pool2.free(c);
+  console.log('[PASS] Empty shell pages are released after', EMPTY_MS / 1000, 's');
+}
+
+// Pages start small and grow in place: random tiles come and go on a GL that keeps real bytes, and every tile keeps its own.
+{
+  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene), slots = new Map(), live = new Set(), seen = new Set();
+  const A = 34962, E = 34963, R = 36662, W = 36663, view = d => new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+  const gl = {
+    canvas: new EventTarget(), COPY_READ_BUFFER: R, COPY_WRITE_BUFFER: W, getParameter: k => slots.get(k - 2),
+    createBuffer: () => { const b = {}; live.add(b); return b; }, deleteBuffer: b => live.delete(b), ELEMENT_ARRAY_BUFFER: E,
+    bindBuffer(t, b) { if (b && (t === A || t === E)) b.kind ??= t; slots.set(t, b); }, // the first target decides what a buffer may hold
+    bufferData(t, d) { slots.get(t).data = new Uint8Array(d).fill(0xEE); }, // new storage holds nothing useful
+    bufferSubData(t, off, d) { slots.get(t).data.set(view(d), off); },
+    copyBufferSubData(a, b, x, y, n) { assert.equal(slots.get(a).kind === E, slots.get(b).kind === E, 'indices only go to index buffers'); assert.ok(x + n <= slots.get(a).data.length && y + n <= slots.get(b).data.length); slots.get(b).data.set(slots.get(a).data.subarray(x, x + n), y); },
+  };
+  const r = { getContext: () => gl, info: { render: { frame: 0 } } };
+  const draw = () => {
+    scene.onBeforeRender(r, scene, camera); r.info.render.frame++;
+    for (const m of root.children) {
+      for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!seen.has(at)) {
+        seen.add(at); const T = at === m.geometry.index ? E : A; gl.bindBuffer(T, gl.createBuffer()); at.onUploadCallback();
+      }
+      m.onBeforeRender(r, scene, camera);
+    }
+  };
+  let seed = 7; const rnd = n => (seed = Math.imul(seed, 48271) >>> 0) % n;
+  const tiles = []; let grown = 0, small = Infinity;
+  for (let step = 0; step < 220; step++) {
+    if (tiles.length > 14 || tiles.length && rnd(3) === 0) pool.free(tiles.splice(rnd(tiles.length), 1)[0].h);
+    else {
+      const n = 3 + rnd(step % 40 ? 9000 : 200000), pos = Float32Array.from({ length: n * 3 }, () => rnd(1e6)), idx = Uint32Array.from({ length: 3 + rnd(n * 2) }, () => rnd(n));
+      const h = pool.prepare('wall', material, true, true, { pos, idx, bs: [0, 0, 0, 2] }, new Object3D(), false).next().value;
+      tiles.push({ h, pos, idx });
+    }
+    if (rnd(2)) draw();
+    const page = root.children[0] && [...pool.pools.values()][0].pages[0];
+    if (page) { small = Math.min(small, page.vcap); grown = Math.max(grown, page.vcap); assert.ok(page.vcap <= page.max.vcap && page.icap <= page.max.icap); }
+    if (step % 20 && step !== 219) continue;
+    while (pool.pending) draw();
+    for (const { h, pos, idx } of tiles) {
+      const { buf, m } = h.page, P = buf.get(m.geometry.attributes.position), I = buf.get(m.geometry.index);
+      assert.ok(Buffer.from(view(pos)).equals(Buffer.from(P.data.subarray(h.vs * 12, (h.vs + h.nv) * 12))), 'vertices survive growth');
+      assert.ok(Buffer.from(view(idx.map(i => i + h.vs))).equals(Buffer.from(I.data.subarray(h.is * 4, (h.is + h.ni) * 4))), 'indices survive growth');
+      assert.equal(P.data.length, h.page.vcap * 12); assert.equal(I.data.length, h.page.icap * 4);
+    }
+  }
+  assert.ok(grown > small, 'the page grew'); assert.equal(live.size, seen.size, 'spare buffers are deleted');
+  console.log('[PASS] Shell pages grow in place,', small, 'to', grown, 'vertices');
+}
+
+// Arrays that the caller gives up are empty once the card has them. The others stay whole, and so does everything before the upload.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene), sent = [], seen = new Set();
+  const gl2 = { ...gl, canvas: new EventTarget(), bindBuffer() {}, bufferSubData(_, offset, array) { sent.push([...array]); } };
+  const draw = () => {
+    scene.onBeforeRender({ getContext: () => gl2 }, scene, camera);
+    for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); }
+  };
+  const tile = () => ({ pos: Float32Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9), norm: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0), idx: Uint32Array.of(0, 1, 2), bs: [0, 0, 0, 2] });
+  const given = tile(), kept = tile(), shared = tile();
+  shared.pos = new Float32Array(new ArrayBuffer(72), 0, 9); // the other half belongs to somebody else
+  pool.prepare('wall', material, true, true, given, new Object3D(), false, ['pos', 'norm', 'idx']).next();
+  pool.prepare('wall', material, true, true, kept, new Object3D(), false).next();
+  pool.prepare('wall', material, true, true, shared, new Object3D(), false, ['pos']).next();
+  assert.equal(given.pos.length, 9, 'not emptied before the upload');
+  draw(); draw();
+  assert.ok(sent.some(a => a.join() === '1,2,3,4,5,6,7,8,9'));
+  assert.deepEqual([given.pos, given.norm, given.idx].map(a => a.length), [0, 0, 0]);
+  assert.deepEqual([kept.pos, kept.norm, kept.idx].map(a => a.length), [9, 9, 3]);
+  assert.equal(shared.pos.length, 9);
+
+  // Read by the facade parts as well: the last of the two empties the pack, whoever that is.
+  const early = tile(), late = tile(), unread = tile(), full = p => p.pos.length + p.norm.length + p.idx.length;
+  for (const p of [early, late, unread]) pool.prepare('wall', material, true, true, p, new Object3D(), false, null, true).next();
+  wasRead(early); assert.equal(full(early), 21, 'the card still needs it');
+  draw(); draw();
+  assert.equal(full(early), 0); assert.equal(full(late), 21, 'the parts still need it');
+  wasRead(late); assert.equal(full(late), 0);
+  assert.equal(full(unread), 21);
+  wasRead(null);
+}
+console.log('stream shell prepare: given up arrays ok');

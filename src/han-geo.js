@@ -79,6 +79,7 @@ export function setHanBridgePacked(packed, rail) {
     const d = {manual:true,drop:jamsilEntryDrop,sA,sB,w:7.2,t:1.4,grade:jamsilSide.map(([s,,y])=>[s,y])};
     surfaces.push(maskBounds({...BR[20],curve:jamsilSide,decks:[d]}));
   }
+  indexDecks();
   HAN_MASK_BBOX = BR.reduce((a, b) => [Math.min(a[0], b.x0), Math.min(a[1], b.z0), Math.max(a[2], b.x1b), Math.max(a[3], b.z1b)], [Infinity, Infinity, -Infinity, -Infinity]);
 }
 
@@ -105,7 +106,13 @@ function unpackProfile(a, bi) {
   // the two terrain joins and the Nodeul turns and footbridge at d.D.
   if (bi===11) {
     const d=decks[0];
-    d.grade = [[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
+    // Carry the southbound outer lane down the existing 8 m apron at 7%.
+    // Keep the crossing open until the left turn clears the divider.
+    d.apron = [d.sA-8,d.yA-.56];
+    d.junctionEnd = 5;
+    // A2 A223AD681002 and A2242C970013 leave and join through the side rails.
+    d.exits = [[d.sA,5],[d.sA,9]];
+    d.grade = [d.apron,[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
       [200,19.45],[300,19.35],[330,19.08],[393,17.81],[416,d.D],[550,d.D],
       [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],
       [1025,19.05],[1040,18.2],[d.sB,d.yB]];
@@ -153,12 +160,38 @@ export function bboxTouchesHanBridges(x0, z0, x1, z1) {
   return false;
 }
 
-function forDecks(x, z, pad, fn) {
+// Group road ramps, rail alignments and the Jamsil side deck together.
+// Keep source order for overlapping spans. The 8 m margin covers the
+// midpoint probe used by the flight collider as well as individual pushes.
+const deckCells = new Map(), noDecks = [];
+const cell = x => Math.floor(x / 256);
+const deckKey = (i, j) => i * 65536 + j;
+function indexDecks() {
+  deckCells.clear();
   for (const b of surfaces) {
+    for (let i = cell(b.x0-8); i <= cell(b.x1b+8); i++) {
+      for (let j = cell(b.z0-8); j <= cell(b.z1b+8); j++) {
+        const k = deckKey(i,j);
+        if (!deckCells.has(k)) deckCells.set(k,[]);
+        deckCells.get(k).push(b);
+      }
+    }
+  }
+}
+
+export function nearDeckWalls(x, z, pad) {
+  return forDecks(x, z, pad);
+}
+
+function forDecks(x, z, pad, fn) {
+  const list = pad > 8 ? surfaces : deckCells.get(deckKey(cell(x),cell(z))) || noDecks;
+  for (const b of list) {
     if (!(x >= b.x0 - pad && x <= b.x1b + pad && z >= b.z0 - pad && z <= b.z1b + pad)) continue;
+    if (!fn) return true;
     const px = x - b.x1, pz = z - b.z1, s = px * b.ux + pz * b.uz, sl = px * b.nx + pz * b.nz - offsetAt(b.curve,s);
     for (const d of b.decks) fn(b, d, s, sl, Math.abs(sl));
   }
+  return false;
 }
 
 // 교량 상판 위(반폭 + latTol 이내, 램프 포함 구간)이면 maxY 이하 가장 높은 상판 상면 y, 아니면 null. 2층이면 상층 우선.
@@ -167,7 +200,7 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
   forDecks(x, z, 0, (_, d, s, sl, lat) => {
     // 잠실 측도는 북단 램프만 자동 경로에 들어오면 남쪽으로 연결되지 않는다.
     if (routing && d.manual) return;
-    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
+    if (s >= (d.apron?.[0] ?? d.sA)-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
       const y = deckYAt(d, s, sl);
       if (y <= maxY && (best === null || y > best)) best = y;
     }
@@ -176,11 +209,15 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
 }
 
 // 교량 상판 밑면(천장) 충돌: [y0, y1] 구간이 상판 슬래브 [top - d.t, top]를 아래에서 침범하면 최저 밑면 y, 아니면 Infinity
-export function bridgeCeilAt(x, z, y0, y1) {
+export function bridgeCeilAt(x, z, y0, y1, fromRoad = false) {
   let best = Infinity;
   forDecks(x, z, 0, (_, d, s, sl, lat) => {
-    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
+    if (s >= (d.apron?.[0] ?? d.sA)-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
       const top = deckYAt(d, s, sl), bot = top - d.t;
+      // The apron continues the roadway over earth fill. A ground ribbon
+      // embedded in that fill has no overhead crossing at the buried soffit.
+      // Still block poles and probes crossing the underside from below.
+      if (fromRoad && d.apron && s < d.sA && y0 > bot) return;
       if (y0 < top - 0.35 && y1 > bot && bot < best) best = bot;
     }
   });
@@ -200,7 +237,7 @@ export function pushBridgeWalls(p, r, y, hitOut) {
       const dl = (out ? hw + r + 0.01 : hw - r - 0.01) - lat, dir = sg * (out ? 1 : -1);
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * dir; hit.nz = b.nz * dir; hit.b = d;
-    } else if (d.med && !inTurnGap(b,s) && y >= top - 0.15 && y <= top + 0.95 && lat < 0.28 + r) {
+    } else if (d.med && s >= (d.junctionEnd ?? d.sA) && !inTurnGap(b,s) && y >= top - 0.15 && y <= top + 0.95 && lat < 0.28 + r) {
       const dl = 0.29 + r - lat;
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * sg; hit.nz = b.nz * sg; hit.b = d;

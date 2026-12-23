@@ -1,3 +1,4 @@
+import { pavementLevel } from '../airports/layout.js';
 // [BLDG-B] Regional open ground at night (gpu-a shots-1213-v Songdo 4: 37.3900,126.6380 and 37.3930,126.6370; Dunsan 5: 36.3510,127.3840):
 //   lamps stood only along the big roads, so wide paved slabs between a few large buildings, satellite parking lots and park paths
 //   were pitch dark at 19 h. No other layer lights them: block-yards.js takes paved (cover 0) yards with 4+ buildings within 100 m outside
@@ -83,7 +84,7 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null }) {
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null, yardExclusions = [] }) {
     const out = [], rec = { plaza: 0, path: 0, vil: 0, park: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
@@ -174,9 +175,11 @@ export function make(L) {
     const free = (x, z, d) => !inB(x, z) && !rd(x, z, d, 9, 0, 1);
     // one lamp: pole, arm toward (ax, az), head (lh); dropped if the foot is in a building or on a road, or the head in a building
     const lamp = (x, z, ax, az, ht, arm, w, k) => {
+      if (pavementLevel(x,z) != null) return false;
       const hx = x + ax * arm, hz = z + az * arm;
       // [BLDG-B] none by the palace lanterns either (block-yards.js nearLantern)
       if (!free(x, z, 0.3) || inB(hx, hz) || !clear(x, z) || nearLantern(x, z)) return false;
+      if (yardExclusions.some(p => pip(x, z, p) || pip(hx, hz, p))) return false;
       const g = H(x, z), yaw = Matan2(ax, az);
       out.push({ x, y: g + ht / 2, z, yaw, s: [w, ht, w], col: POLE, k });
       out.push({ x: x + ax * arm / 2, y: g + ht - 0.05, z: z + az * arm / 2, yaw, s: [0.08, 0.08, arm], col: POLE, k });
@@ -328,8 +331,8 @@ export function make(L) {
         // the lit lines (about 250 KB) are fetched on the first regional chunk
         // [BLDG-B] with the garden park data (park-walks.json; bldg-d's garden-walks.json when there)
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json'), get('./park-walks.json'), get('./garden-walks.json')]).then(a => { gardenF = gardenOf(a.slice(4)); litF = litOf(a); });
-        while (!ex || !parks || !litF || rails === undefined) yield;
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF });
+        while (!ex || !parks || !litF || rails === undefined) yield 'wait';
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, yardExclusions: o.streamer?.yardExclusions });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },

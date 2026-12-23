@@ -24,7 +24,8 @@
 | 욕구, 기분 효과, 생활 능력, 행복 포인트와 특성, 인생 목표, 일기, 방 꾸미기 | 몸 | `seoulworld-rpg.life.v1` 전체 |
 | 지갑(돈) | 몸 | `seoulworld.quests.v1`의 `won` |
 | 깃들어 일한 임금 중 다음 월급날 실수령에서 뺄 몫 | 몸 | `seoulworld-rpg.wage.v1` (12차, `public/npc/life-pay.js`) |
-| 지출 기록 | 몸 | `seoulworld-rpg.spend.v1` |
+| 최근 지출과 한국 시간 기준 월별 합계 | 몸 | `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
+| K-패스 승차 내역과 추첨 대기표 | 몸 | `seoulworld-rpg.kpass.v1`, `seoulworld-rpg.lotto.v1` |
 | 연락처, 함께 사는 가족, 메시지, 집, 전화번호 | 몸 | `seoulworld-rpg.phone.v1`의 `ct fam msgs unread home num` |
 | 수배 단계 | 몸 (저장 안 함) | 몸을 바꾸면 풀린다 |
 | 시민이 이 몸에 대해 가진 호감, 대화, 함께한 기억 | 몸 | `seoulsim.nim.key.mem` |
@@ -33,7 +34,11 @@
 | 말벗 기록(외로운 시민의 단골) | 몸 | `seoulworld-rpg.psy.v1` |
 | 이 몸이 시민에게 한 일(도움, 다툼)과 동네 평판 | 몸 | `seoulsim.nim.key.deed`, `seoulsim.nim.key.rep` |
 
+구버전의 월별 합계에는 지출한 사람의 식별자가 없습니다. 처음 몸을 바꿀 때 기존 합계를 떠나는 몸에 남깁니다. 최근 영수증 20건만으로는 과거에 섞인 금액을 구분할 수 없어 임의로 나누지 않습니다.
+
 표는 `public/god/body.js`의 `SCOPE`와 같아야 합니다. 몸 상태를 새로 저장하는 기능을 만들면 여기와 `SCOPE`에 함께 넣습니다.
+
+예전 웹 저장에서 여러 시민의 월 합계가 이미 섞여 있으면 각 결제의 주인을 복구할 수 없습니다. 첫 전환 때 기존 합계를 현재 몸에 두고 이후부터 분리합니다. 합계가 빠진 이전 PC 저장은 그대로 읽습니다. 최근 영수증만으로 한 달 치를 추측하지 않습니다.
 
 ## 몸을 바꾸는 순서
 
@@ -62,7 +67,8 @@
 같은 몸에 다시 깃들면 떠날 때 그대로입니다. 다만 떠나 있던 동안 그 사람은 스스로 살았습니다.
 
 - 6시간 넘게 떠나 있었다면 욕구를 그 사람의 마음 상태로 다시 맞춥니다.
-- `settleWallet`은 떠나 있던 동안의 생활비, 1일 주거비, 지급일의 급여와 저축, 추가 정산액을 추정합니다. 잔액을 넘겨 쓰지 않습니다.
+- 직업란의 `가사`는 집안일을 전담하는 역할입니다. 가사 도우미, 사무직과 연구직은 일하는 직업으로 셉니다. 구직 중인 시민과 가사 전담자에게는 직장 급여나 근무 수당이 붙지 않습니다. 학생은 학교 목적지를 그대로 사용합니다.
+- `settleWallet`은 떠난 시각 이후부터 돌아온 시각까지 지난 한국 시각 자정을 최대 92일치 셉니다. 자정을 넘기지 않으면 잔액을 그대로 둡니다. 해당 월의 생활비, 1일 주거비, 지급일의 급여와 저축, 추가 정산액을 추정하고 미리 받은 임금을 차감합니다. 잔액을 넘겨 쓰지 않습니다.
 
 ## 지켜야 할 것
 
@@ -70,7 +76,7 @@
 - 깃든 시민은 거리에 또 한 명 나오지 않습니다 (`npc.js` 명단에서 뺍니다).
 - 이 몸이 원래 알던 사람과의 대화는 처음 만남으로 치지 않습니다.
 - 나의 생활 창 맨 위에 지금 몸이 누구인지와, 무엇이 몸의 것이고 무엇이 신의 것인지 한 줄로 보입니다.
-- `seoulworld-rpg.body.v1`에는 현재 깃든 몸 외에 시민을 열두 명까지 기억합니다. 60만 자를 넘으면 오래전에 떠난 시민부터 지웁니다. 나의 캐릭터와 지금 몸은 지우지 않습니다.
+- `seoulworld-rpg.body.v1`에는 현재 깃든 몸 외에 시민을 열두 명까지 기억합니다. 60만 자를 넘으면 오래전에 떠난 시민부터 지웁니다. 나의 캐릭터와 이번에 떠나는 몸, 들어가는 몸은 지우지 않습니다. 이 셋만으로 한도를 넘거나, 저장 형식을 읽을 수 없거나, 복원할 수 없는 필드가 있으면 몸을 바꾸지 않습니다.
 - 가족 시민의 배고픔과 기운은 저장하지 않고 일과에서 계산합니다 (`family.js famNeeds`): 일어난 시각부터 기운이 줄고 일한 시간만큼 더 줄며, 점심(학교 급식 포함)이나 같이 먹은 저녁 뒤로 배고픔이 다시 찹니다. 집에서 말을 걸면 그 상태를 말하고, 지친 사람은 앉아 쉬고 배고픈 사람은 부엌에 더 자주 갑니다.
 - `node tests/god-body.mjs`, `node tests/citizen-memory.mjs`, `node tests/citizen-drawer.mjs`로 소유권과 저장 실패, 재시도, 폰 전환을 시험합니다.
 
@@ -101,13 +107,18 @@ The active ID in `seoulworld-rpg.body.v1` must agree with the citizen resume key
 | Settings, photos and achievements | God | Other fields of `seoulworld-rpg.phone.v1` |
 | Needs, mood, skills, traits, goals, diary and furnishings | Body | `seoulworld-rpg.life.v1` |
 | Wallet | Body | `won` in `seoulworld.quests.v1` |
-| Advance against the next paycheck and spending history | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1` |
+| Advance against the next paycheck, receipts and KST monthly totals | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
+| K-Pass rides and pending tickets | Body | `seoulworld-rpg.kpass.v1`, `seoulworld-rpg.lotto.v1` |
 | Contacts, family, messages, home and phone number | Body | `ct`, `fam`, `msgs`, `unread`, `home` and `num` in `seoulworld-rpg.phone.v1` |
 | Conversations, social memory and familiarity | Body | `seoulsim.nim.key.mem`, `seoulsim.nim.key.citizen-memory`, `seoulsim.nim.key.seen` |
 | Companionship, deeds and local reputation | Body | `seoulworld-rpg.psy.v1`, `seoulsim.nim.key.deed`, `seoulsim.nim.key.rep` |
 | Wanted level | Body | Cleared on a switch |
 
+Older monthly totals had no actor ID. On the first switch the outgoing body keeps that total. The last 20 receipts cannot reliably separate older spending by different people.
+
 Keep both tables in sync with `SCOPE` in [body.js](../public/god/body.js). Award XP and money through `quests.addXp(xp, won)` or `addWon(w)` so each goes to the correct owner. Existing contacts and a home inherited from a citizen do not count towards achievements.
+
+Older web saves can have a combined monthly total with no reliable attribution. The active body keeps that value at the first switch. Later spending stays separate. Older PC saves without totals keep their original history. Recent receipts cannot reconstruct a complete month.
 
 ### Switching and recovery
 
@@ -117,7 +128,7 @@ Keep both tables in sync with `SCOPE` in [body.js](../public/god/body.js). Award
 2. Update the resume markers. Copy the outgoing body fields into its slot and unpack the incoming fields into the live keys. The active slot has no duplicate copy. Write the body index last. If storage rejects a write, undo completed writes in reverse order, including the resume markers. Successfully flushed progress still belongs to the outgoing body.
 3. Only after success, dispatch `koop:body` with `id`, `prev`, `n`, `fresh` and `away`. Loaded modules reread their state. Other modules read it when they start.
 
-Storage can reject a write at any time. This rollback handles synchronous failures while storage remains accessible. Browser storage does not provide a transaction across keys or protect against a tab closing during a write. At most 12 inactive citizens are kept. The oldest inactive slots go first when the serialized index exceeds 600,000 characters. The player's own slot and the active body are protected.
+Storage can reject a write at any time. This rollback handles synchronous failures while storage remains accessible. Browser storage does not provide a transaction across keys or protect against a tab closing during a write. At most 12 inactive citizens are kept. The oldest inactive slots go first when the serialized index exceeds 600,000 characters. The player and both bodies involved in a switch are protected. A switch stops if these slots alone would exceed the budget, the index is unreadable, or a slot contains fields this client cannot restore.
 
 ### Living as a citizen
 
@@ -125,7 +136,9 @@ On first entry, `seedOf` uses the home anchor and the relationship graph in `rou
 
 [family.js](../public/god/family.js) recreates family members for remembered citizens. Adults borrow suitable schedules and children use estimated school and study hours. Nearby routes use [famout.js](../public/home/famout.js) for walking to and from home. The indoor and street scenes share the schedule and character meshes to avoid showing someone twice. A family member at home can sit, talk or join dinner. Hunger and energy follow the routine and meals. The shared meal memory lasts for this session.
 
-The wallet is a model estimate. `monthOf` combines pay, deductions, household size, the citizen's share, regional costs and seasonal utilities. A working spouse can change the share but has no separate wallet. `walletOf` estimates the starting balance using time since payday. When a citizen returns, `settleWallet` models daily costs, housing on the first, payday, savings and adjustments. Cash limits spending. After a long absence, needs are estimated again. Your own character pauses while you are away.
+The occupation label `가사` describes a homemaker. Paid domestic help, office staff and researchers count as workers. Job seekers and homemakers receive no employment wages or shift advances. Students keep their school destination.
+
+The wallet is a model estimate. `monthOf` combines pay, deductions, household size, the citizen's share, regional costs and seasonal utilities. A working spouse can change the share but has no separate wallet. `walletOf` estimates the starting balance using time since payday. When a citizen returns, `settleWallet` counts KST midnights after departure through the instant of return, up to the last 92 days. Without a midnight crossing the balance stays unchanged. Each month uses its own daily costs, housing on the first, pay, savings and adjustments. Payday also accounts for advance wages. Cash limits spending. After a long absence, needs are estimated again. Your own character pauses while you are away.
 
 Family schedules, school locations, interiors and finances are estimates. The model does not track card debt or loans. Evicted households are forgotten. The district goal uses shared exploration and the economy history still follows the player.
 

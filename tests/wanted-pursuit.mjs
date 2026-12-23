@@ -108,6 +108,30 @@ for (const [la, lo, name] of [[37.5716, 126.9769, '광화문'], [37.4979, 127.02
   T.wanted.clear(); step(30);
 }
 
+// 4a) 서 있는 사람: 순찰차는 앞에서 선다. 경찰관 모듈(police-foot.js)은 비동기로 오므로 첫 구간은 순찰차만 있는 상태다
+//     (예전: 그 사이 사람을 장애물로 보지 않아 3.6 ~ 17 m/s로 치고 지나갔다)
+for (const [la, lo, name] of [[37.5716, 126.9769, '광화문'], [37.4979, 127.0276, '강남'], [37.4812, 126.9527, '서울대입구']]) {
+  const [X, Z] = toXZ(la, lo);
+  let e = null, bd = Infinity;
+  for (const ed of E) { if (!ed.pts || ed.dead || ed.ys) continue; for (let i = 0; i < ed.pts.length; i += 2) { const d = (ed.pts[i] - X) ** 2 + (ed.pts[i + 1] - Z) ** 2; if (d < bd) { bd = d; e = ed; } } }
+  const p = e.pts, k = Math.max(1, p.length >> 2);
+  st.mode = 'walk'; st.pos.set((p[k * 2 - 2] + p[k * 2]) / 2 + e.w * .2, 0, (p[k * 2 - 1] + p[k * 2 + 1]) / 2);
+  T.onTeleport(st.pos); T.wanted.clear(); step(150); T.wanted.add(3);
+  let hit = 0, near = Infinity;
+  for (let f = 0; f < 30 * 30; f++) { // 기다림 없이 이어 돌려 모듈이 끼어들지 않는다
+    T.update(1 / 30, st.pos, null, null);
+    for (const a of chasing()) {
+      const m = a.motion, dx = st.pos.x - m[4], dz = st.pos.z - m[6], al = dx * m[7] + dz * m[8], l = dx * m[8] - dz * m[7];
+      const gap = Math.max(Math.abs(al) - a.len / 2, Math.abs(l) - a.wid / 2);
+      near = Math.min(near, gap);
+      if (gap < 0.36 && !(m[2] > 0) && m[1] > 2.2) hit++;
+    }
+  }
+  console.log(`${name}: standing on foot at ★3, closest patrol body ${near.toFixed(1)} m`);
+  assert.ok(near < 40, 'a patrol comes'); assert.equal(hit, 0, 'no patrol runs over a person who stands still');
+}
+T.wanted.clear(); step(30);
+
 // 4b) 걸어서 달아나기
 {
   const [X, Z] = toXZ(37.5716, 126.9769);
@@ -130,6 +154,97 @@ for (const [la, lo, name] of [[37.5716, 126.9769, '광화문'], [37.4979, 127.02
   assert.ok(caught > 0, '뛰어서 쫓아 체포');
   st.mode = 'drive'; T.wanted.clear(); step(600);
   assert.equal(officers().length, 0, '수배가 풀리면 차로 돌아감');
+}
+
+// 4c) After a long chase the car can be 70 m behind its officers.
+// Use a one-star chase so this distance is independent of taser hits.
+{
+  const { createPoliceFoot } = await import('../public/traffic-ext/police-foot.js');
+  const scene = new THREE.Scene(), dt = 1 / 30, motion = new Float64Array(14);
+  motion[7] = 1;
+  const patrol = { motion, slot: 0, fr: true, active: true, pursuit: true };
+  let t = 0;
+  const foot = createPoliceFoot({ THREE, scene, heightAt: () => 0, coll,
+    cops: [patrol], T: () => t, WS, unseen: () => false });
+  for (let f = 0; f < 390; f++, t += dt) foot.frame(dt, 18 + t * 5, 0, 0, 1, null);
+  assert.equal(foot.officers.length, 2);
+  assert.ok(foot.officers.every(o => o.x > 69) && motion[2] > 1e5, 'departed patrol must stay parked');
+  patrol.pursuit = false;
+  const walked = new Set();
+  for (let f = 0; f < 600; f++, t += dt) {
+    foot.frame(dt, 83, 0, 0, 0, null);
+    for (const o of foot.officers) {
+      assert.ok(o.v <= 5.6, 'return at most at pursuit speed');
+      if (Math.hypot(o.x, o.z) < 5 && o.v <= 2.41) walked.add(o);
+    }
+  }
+  assert.equal(foot.officers.length, 0, 'both officers back within 20 s after a long chase');
+  assert.ok(walked.size === 2 && !patrol.ofc && motion[2] < 1, 'both slow down and release the parking brake');
+  assert.equal(scene.getObjectByName('police-officer'), undefined);
+
+  // 같은 순찰차의 재출동과 복귀 도중 다시 걸린 수배.
+  const tick = () => {
+    foot.frame(dt, 18, 0, 0, T.wanted.level, null);
+    T.wanted.tick(dt, foot.near, foot.hold);
+    t += dt;
+  };
+  patrol.pursuit = true;
+  T.wanted.add(1);
+  for (let f = 0; f < 60; f++) tick();
+  const team = [...foot.officers];
+  assert.equal(team.length, 2, '같은 차에서 두 명이 다시 내림');
+  patrol.pursuit = false;
+  T.wanted.clear();
+  for (let f = 0; f < 24; f++) tick();
+  assert.ok(!foot.hold && !foot.near && motion[2] > 1e5, '복귀 중에는 붙잡지 않고 차는 대기');
+  patrol.pursuit = true;
+  T.wanted.add(1);
+  for (let f = 0; f < 240 && T.wanted.level; f++) tick();
+  assert.ok(team.includes(foot.hold) && foot.officers.length === 2, '복귀 중이던 조가 그대로 붙잡음');
+  assert.equal(T.wanted.takeBust(), 1);
+  assert.equal(T.wanted.takeBust(), 0, '한 사건에 한 번만 체포');
+  patrol.pursuit = false;
+  for (let f = 0; f < 240; f++) tick();
+  assert.ok(!foot.officers.length && !patrol.ofc && !T.wanted.held && motion[2] < 1, '다시 복귀 완료');
+  foot.dispose();
+}
+
+// 4d) 추격하며 돌아간 건물이 순찰차와 경찰관 사이에 남는다.
+for (const repeat of [false, true]) {
+  const { createPoliceFoot } = await import('../public/traffic-ext/police-foot.js');
+  const { Collider } = await import('../src/world.js');
+  const building = { x0: 25, x1: 45, z0: -8, z1: 8, top: 9, pts: [25, -8, 45, -8, 45, 8, 25, 8] };
+  const wall = new Collider([building]);
+  const scene = new THREE.Scene(), dt = 1 / 30, motion = new Float64Array(14);
+  motion[7] = 1;
+  const patrol = { motion, slot: 0, fr: true, active: true, pursuit: true };
+  let t = 0;
+  const foot = createPoliceFoot({ THREE, scene, heightAt: () => 0, coll: wall,
+    cops: [patrol], T: () => t, WS, unseen: () => false });
+  for (let f = 0; f < 390; f++, t += dt) foot.frame(dt, 18 + t * 5, 0, Math.max(-15, Math.min(0, t * 2.5 - 25)), 1, null);
+  const team = [...foot.officers], passed = new Set();
+  assert.ok(team.length === 2 && team.every(o => o.x > 65), '둘 다 건물을 돌아 추격');
+  if (repeat) {
+    // 복귀 중 다시 수배됐다가 풀린다. 처음 쫓아갔던 위치까지 되돌아가지 않는다.
+    for (const lvl of [0, 1]) {
+      patrol.pursuit = !!lvl;
+      for (let f = 0; f < 90; f++, t += dt) foot.frame(dt, 83, 0, 0, lvl, null);
+    }
+    assert.ok(team.every(o => foot.officers.includes(o)), '같은 조가 재추격');
+  }
+  patrol.pursuit = false;
+  for (let f = 0; f < 600 && foot.officers.length; f++, t += dt) {
+    const prev = team.map(o => [o.x, o.z]);
+    foot.frame(dt, 83, 0, 0, 0, null);
+    for (const [i, o] of team.entries()) {
+      assert.ok(Math.hypot(o.x - prev[i][0], o.z - prev[i][1]) < .35, '순간 이동하지 않음');
+      assert.ok(!wall.push({ x: o.x, z: o.z }, .3, .5), '벽을 뚫지 않음');
+      if (o.x > building.x0 && o.x < building.x1 && Math.abs(o.z) > building.z1) passed.add(o);
+    }
+  }
+  assert.equal(passed.size, 2, '둘 모두 건물 바깥을 돌아감');
+  assert.ok(!foot.officers.length && !patrol.ofc && motion[2] < 1, '둘 다 복귀하고 순찰차가 다시 움직일 수 있음');
+  foot.dispose();
 }
 
 // 5) 헬기

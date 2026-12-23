@@ -39,6 +39,24 @@ const units = JSON.parse(rd('public/data/gov/korea-gov.json')).units;
   assert.ok(!old.npc.sim.home.includes('부산'), 'without the units table the old Seoul guess stays: ' + old.npc.sim.home);
   const t = await S.nsTalk(77);
   assert.deepEqual([t.npc.uuid, t.npc.persona, t.npc.sim.home], [q.npc.uuid, q.npc.persona, q.npc.sim.home], 'no ask(): nsTalk = nsAgent');
+  const replica = S.nsAgent(77, 1).npc;
+  const card = { agent_id: 5412, name: '박하늘', sex: q.npc.sex === '여자' ? '남자' : '여자',
+    age: 37, ksic16: '제조', ksco7: '사무', hobbies: ['산책'], estimated: true };
+  feed.ask = async () => ({ id: 77, ko_persona: card });
+  const rich = (await S.nsTalk(77)).npc;
+  assert.equal(rich.uuid, q.npc.uuid);
+  assert.equal(rich.sim.agent, 77);
+  assert.equal(rich.koPersona.agent_id, 5412);
+  assert.equal(rich.sim.estimated, true);
+  assert.equal(rich.displayName, card.name);
+  assert.equal(rich.age, card.age);
+  assert.equal(rich.sex, card.sex);
+  assert.equal(rich.occupation, '제조 사무');
+  assert.equal(rich.hobbies_and_interests, '산책');
+  const other = (await S.nsTalk(77, 1)).npc;
+  assert.deepEqual([other.uuid, other.displayName, other.age, other.sex],
+    [replica.uuid, replica.displayName, replica.age, replica.sex]);
+  assert.notEqual(other.koPersona?.agent_id, card.agent_id);
   const off = create(cap, { dongs, toLL, nationsim: false, feed: () => { throw new Error('flag off must not read the feed'); } });
   assert.equal(await off.nsTalk(77), null);
   const stat = start({ staticBase: '', getPlayerXZ: () => [0, 0] });

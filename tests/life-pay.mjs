@@ -5,13 +5,51 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hourly, workPay, slotReward, accrue, noteAdvance, paidIv, newWageDay, WAGE_KEY, MIN_WAGE } from '../public/npc/life-pay.js';
 import { swap } from '../public/god/body.js';
-import { settleWallet } from '../public/god/body.js';
+import { settleWallet, monthOf, onLivelihood, pays20 } from '../public/god/body.js';
+import { NOJOB, noWork } from '../public/lib/kr-occupation.js';
+import { fromNpc } from '../public/npc/psyche.js';
+import { roleDay } from '../public/npc/work-day.js';
 
 const ci = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
 const cafe = ci.menu.cafe.find(m => m[0] === '아메리카노')[1], lunch = ci.meal.food[1], errand = ci.menu.mart.find(m => /라면/.test(m[0]))[1];
 const server = { uuid: 'x1', age: 20, occupation: '음식 서비스 종사원', district: '서울-마포구' };
 const office = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' };
 const lawyer = { uuid: 'x3', age: 45, occupation: '변호사', district: '서울-서초구' };
+
+// A job title can contain the same syllables as a non-working status.
+{
+  const payday = Date.UTC(2026, 10, 25, -9);
+  const person = { ...office, family_type: '혼자 거주' };
+  const shift = [[9, 12, 'work_focus', 'work'], [12, 13, 'lunch_local', 'work']];
+  for (const [paid, labels] of [
+    [true, ['사무직', '공무직', '법무직', '연구직', '가사 도우미', '가사 서비스', '학생 상담사', '구직 상담사']],
+    [false, ['가사', '주부', '전업주부', '전직 바텐더, 현재 구직중', '구직 중', '무직', '은퇴', '해당없음']],
+  ]) for (const occupation of labels) {
+    const n = { ...person, occupation, anchors: { home: {}, work: {} } };
+    const plan = roleDay(shift, n);
+    assert.equal(NOJOB.test(occupation), !paid, occupation);
+    assert.equal(noWork(n), !paid, occupation);
+    assert.equal(fromNpc({ ...n, plan: shift }).emp, paid, occupation);
+    assert.equal(monthOf(n, payday).gross > 0, paid, occupation);
+    assert.equal(workPay(n, 3, [[9, 12]], false).won > 0, paid, occupation);
+    assert.equal(!!n.anchors.work, paid, occupation);
+    assert.equal(plan.some(row => row[3] === 'work'), paid, occupation);
+    assert.ok(plan.every(row => n.anchors[row[3]]), occupation);
+  }
+  assert.equal(shift[0][3], 'work', 'shared schedule stays untouched');
+  for (const occupation of ['공무직', '사무직', '연구직', '전직 소방공무원, 현재 구직중']) {
+    const n = { ...person, occupation };
+    assert.equal(onLivelihood(n, payday), false);
+    assert.equal(pays20(n, payday), false);
+  }
+  const pupil = { ...person, age: 13, occupation: '중학생', anchors: { home: {}, work: { label: '학교' } } };
+  assert.equal(roleDay(shift, pupil)[0][3], 'work');
+  assert.equal(pupil.anchors.work.label, '학교');
+  assert.equal(workPay(pupil, 3, [[9, 12]], false).won, 0);
+  const withWage = { ...person, occupation: '무직', sim: { wageMan: 300 } };
+  assert.equal(monthOf(withWage, payday).gross, 3000000);
+  assert.equal(pays20(withWage, payday), false);
+}
 
 // 6시간 서비스 근무는 최저임금 x 6 이상
 const shift = workPay(server, 6);
@@ -98,6 +136,45 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(minWageAt(Date.parse('2026-12-31T23:59:00+09:00')), 10320); assert.equal(minWageAt(Date.parse('2027-01-01T00:00:00+09:00')), 10700);
   const LAW = (await import('../public/economy/econ-core.js')).LAW; assert.equal(LAW.find(l => l.date === '2027-01-01').patch.minWage, 10700);
   console.log('min wage by date OK'); }
+
+// A past or future replay must use KST at the supplied instant, even on a
+// host whose calendar is on the other side of the change.
+{
+  const before = Date.parse('2026-12-31T14:59:59.999Z'), after = before + 1;
+  const cleaner = { ...server, occupation: '청소' }, realTime = Date.now;
+  try {
+    for (const [clock, replay, oldRate, replayRate] of [
+      [before,after,10320,10700],[after,before,10700,10320]
+    ]) {
+      Date.now = () => clock;
+      assert.equal(hourly(cleaner), oldRate);
+      assert.equal(workPay(cleaner, 2).won, oldRate * (clock === after ? 3 : 2));
+      const holiday = replay === after;
+      assert.equal(hourly(cleaner, replay), replayRate);
+      const night = workPay(cleaner, 2, [[22,24]], undefined, 0, replay);
+      assert.equal(night.nh, 2);
+      assert.equal(night.hol, holiday);
+      assert.equal(night.won, replayRate * (holiday ? 4 : 3));
+      const late = workPay(cleaner, 2, [[22,24]], undefined, 8, replay);
+      assert.equal(late.ot, holiday ? 0 : 2);
+      assert.equal(late.won, replayRate * (holiday ? 5 : 4));
+      // The same instant must still respect the job's eligibility.
+      const owner = workPay({...cleaner, occupation: '도소매 가게 사장'}, 2, [[22,24]], undefined, 8, replay);
+      assert.deepEqual([owner.hol, owner.nh, owner.ot], [false, 0, 0]);
+      assert.equal(owner.won, Math.round(owner.rate * 2 / 10) * 10);
+      assert.equal(workPay(cleaner, 2, [[22,24]], false, 0, replay).won, replayRate*3);
+      const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], undefined, 0, replay);
+      assert.equal(split.nh, 1);
+      assert.equal(split.won, replayRate * (holiday ? 3.5 : 2.5));
+      assert.equal(workPay(cleaner, 2, undefined, undefined, 0, replay).won, replayRate * (holiday ? 3 : 2));
+      assert.equal(workPay(cleaner, 2, undefined, undefined, 0, replay).rate, replayRate);
+      assert.equal(workPay(lawyer, 2, undefined, undefined, 0, replay).rate, hourly(lawyer, clock));
+    }
+  } finally {
+    Date.now = realTime;
+  }
+  console.log('[PASS] Replay KST and live wage dates stay independent');
+}
 // 산업 이름이 앞에 오는 직업('정보통신 사무'): 직업 비는 뒤 낱말만 보고, 산업 낱말('음식숙박')로 한 번 더 깎지 않음
 { const { payOf } = await import('../public/god/body.js');
   const a = { age: 45, occupation: '음식숙박 사무', district: '마포구' }, b = { age: 45, occupation: '정보통신 사무', district: '마포구' };

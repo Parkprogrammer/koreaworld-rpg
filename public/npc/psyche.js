@@ -5,6 +5,7 @@
 // 근거와 검증 표: docs/research/PSYCHE.md. 메인 번들 밖 모듈이라 처음 말을 걸거나 상황판을 열 때만 받는다.
 // 정(情), 눈치 지표는 문화심리학 개념을 대화 색깔에 쓰는 해석 지표이며 측정 척도가 아니다.
 
+import { earns } from '../lib/kr-occupation.js';
 import { isRestDay } from '../lib/kr-holidays.js';
 export { isRestDay };
 const h32 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
@@ -72,10 +73,12 @@ export function today(P, p, id, c = {}) {
 
 /** 게임 속 시민(npc 객체)에서 마음 모형 입력을 만든다 (sim 시민은 일과표와 업종 월급, 이름 있는 시민은 나이와 직업). */
 export function fromNpc(n) {
-  const s = n.sim || {}, age = +n.age || 35, sx = /여/.test(n.sex) ? 1 : 0, plan = n.plan || [];
+  const s = n.sim || {}, age = +n.age || 35, sx = /여/.test(n.sex) ? 1 : 0;
+  // 이름 있는 시민은 처음 만난 날과 무관하게 평일 일과를 쓴다. sim은 말투를 빌린 시민의 planW가 섞일 수 있다.
+  const plan = !n.sim && n.planW?.length ? n.planW : n.plan || [];
   const ft = String(n.family_type || ''), m = ft.match(/(\d)인/), fz = /혼자|1인/.test(ft) ? 1 : /부부|^배우자와/.test(ft) ? 2 : m ? +m[1] : ft ? 3 : 2;
   const dur = (k, f = () => 1) => plan.reduce((a, r) => a + (r[2] === k && f(r) ? r[1] - r[0] : 0), 0), wd = dur('work_focus');
-  const ro = s.role, kid = ro === 1 || ro === 2 || age < 20, emp = !kid && (ro != null ? ro === 0 || ro === 5 || ro === 6 : wd > 3 || !/은퇴|무직|주부|학생/.test(n.occupation || ''));
+  const ro = s.role, kid = ro === 1 || ro === 2 || age < 20, emp = !kid && (ro != null ? ro === 0 || ro === 5 || ro === 6 : earns(n));
   const w = s.wageMan || 0;
   const inc = emp && w ? w * (fz >= 2 ? 1.6 : 1) : ro === 3 || age >= 65 ? (fz >= 2 ? 260 : 170) : 0; // 추정: 맞벌이 몫 0.6, 은퇴 가구 연금과 이전소득
   return { id: hashStr(n.uuid), age, sx, emp, fz, inc, workH: emp ? Math.min(70, wd * 5) : 0, commH: dur('commute_transit', r => r[0] < 10.5 || r[0] >= 15.5), /* 점심 이동은 통근에서 뺀다 */ ties: (n.ties || []).length + (n.rel || []).length || 2 };

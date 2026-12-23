@@ -54,14 +54,18 @@ for (const [n, [src, pub]] of Object.entries(MODS)) {
   const t = rd(pub), s = rd(src);
   assert.ok(!/\bfetch\s*\(\s*(?:assetUrl\(\s*)?['"`]data\/[^'"`]+\.json/.test(t), pub + ' fetches no data json itself');
   for (const [, u] of t.matchAll(/J\['(data\/[^']+\.json)'\]/g)) {
-    assert.ok(s.includes(`'${u}': `) && (s.includes(`fetch('${u}')`) || s.includes(`fetch(assetUrl('${u}'))`)), `${src} J serves ${u}`);
+    assert.ok(s.includes(`'${u}': `) && (s.includes(`fetch('${u}')`) || s.includes(`fetch(assetUrl('${u}'))`) || s.includes(`ask(assetUrl('${u}'))`)), `${src} J serves ${u}`);
   }
 }
 // 옥상 본체의 getJ 는 J 를 먼저 씀(그 밖 chunks/bake-tiles.json 만 fetch)
-assert.ok(/const fetchJ = u => \(J\[u\] \? J\[u\]\(\) : fetch\(u\)\);/.test(rd('public/app-ext/rooftops.js')));
-assert.ok(rd('public/app-ext/rooftops.js').includes('const response = await fetchJ(url);') && rd('public/app-ext/rooftops.js').includes("await fetchJ('data/rooftop-props-meta.json')"));
+const rooftops = rd('public/app-ext/rooftops.js');
+assert.ok(rooftops.includes('const fetchJ = (u, options) => (J[u] ? J[u](options) : fetch(u, options));'));
+assert.ok(rooftops.includes('const response = await fetchJ(url, { signal: request.controller.signal });'));
+assert.ok(rooftops.includes("await fetchJ('data/rooftop-props-meta.json', { signal: request.signal })"));
 const roofJ = rd('src/props/rooftop-props.js');
-for (const u of ['seoul-streams', 'seoul-markets', 'seoul-community-props', 'rooftop-props-meta']) assert.ok(roofJ.includes(`'data/${u}.json': () => fetch('data/${u}.json')`), 'rooftops J ' + u);
+for (const u of ['rooftop-props-meta', 'seoul-streams', 'seoul-markets', 'seoul-community-props']) {
+  assert.ok(roofJ.includes(`'data/${u}.json': options => fetch('data/${u}.json', options)`), 'rooftops J ' + u);
+}
 
 // 4. 본체는 아무것도 가져오지 않음, import.meta 없음(Vite 가 손대지 않는 파일), 금지 문자 없음
 for (const [, pub] of Object.values(MODS)) {
@@ -72,10 +76,10 @@ for (const [, pub] of Object.values(MODS)) {
 }
 
 // 5. 게임 쪽 순서와 경로
-assert.ok(/const \[, stationsRaw\] = await Promise\.all\(\[loadSubwayMeta\(\), getSubway\(\)\]\);\n\s*R\.subway = createSubwaySystem\(/.test(le), 'subway: meta (and body) before create');
-assert.ok(/await Promise\.all\(\[appExt\('decks'\), loadRooftopProps\(\)\]\);\n\s*R\.rooftops = createRooftopProps\(base\); R\.mountainDecks = createMountainDecks\(base\);/.test(le), 'rooftops and decks loaded before create');
+assert.ok(/const \[, stationsRaw\] = await Promise\.all\(\[loadSubwayMeta\(\), getSubway\(\)\]\);\n\s*(?:await work\.turn\(\);\s*)?R\.subway = createSubwaySystem\(/.test(le), 'subway: meta (and body) before create');
+assert.ok(/await Promise\.all\(\[appExt\('decks'\), loadRooftopProps\(\)\]\);\n\s*(?:await work\.turn\(\);\s*)?R\.rooftops = createRooftopProps\(base\); (?:await work\.turn\(\); )?R\.mountainDecks = createMountainDecks\(base\);/.test(le), 'rooftops and decks loaded before create');
 assert.ok(/const ARCH_ON = \/\[\?&\]arch=1\/\.test\(QS\)[^\n]*\n(?:[^\n]*\n){0,3}\s*const archP = ARCH_ON && import\('\.\/arch-instancing\.js'\)\.then\(m => m\.loadArchPool\(\)\.then\(\(\) => m\)\)\.then\(m => \(archM = m\.createArchPool\(/.test(sm), 'arch: only with ?arch=1, body before create');
-assert.ok(/import \{ createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, loadGuideSigns \} from '\.\/guide-signs\.js';/.test(roofJ) && /Promise\.all\(\[loadGuideSigns\(\), import\(/.test(roofJ), 'rooftops load the guide-signs body first');
+assert.ok(/import \{ createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, loadGuideSigns \} from '\.\/guide-signs\.js';/.test(roofJ) && /Promise\.all\(\[loadGuideSigns\(\), import(?:Ext)?\(/.test(roofJ), 'rooftops load the guide-signs body first');
 const BUNDLED = new Set([...Object.entries(MODS).filter(([n]) => n !== 'decks').map(([, v]) => v[0]), 'src/lazy-entry.js', 'src/streamer.js']);
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
 for (const f of walk('src').filter(f => f.endsWith('.js') && f !== 'src/props/mountain-decks.js')) {
@@ -83,7 +87,9 @@ for (const f of walk('src').filter(f => f.endsWith('.js') && f !== 'src/props/mo
     const to = new URL(spec, new URL('file:///' + f)).pathname.slice(1);
     assert.ok(to !== 'src/props/mountain-decks.js', `${f} imports the node-only decks file`);
     // 번들 안 파일(옮긴 넷의 src, lazy-entry, streamer)은 public 을 정적으로 가져오지 않음(1회차 node 전용 src 파일은 예외)
-    if (BUNDLED.has(f)) assert.ok(!to.startsWith('public/'), `${f} imports ${to} (would bundle it)`);
+    // geometry-rest.js(2 KB)도 같은 까닭으로 쓴다: 움직이지 않는 형상을 비우고, 그래픽 컨텍스트를 잃으면 되돌린다.
+    // canvas-rest.js(2.7 KB)는 청크 그림을 올린 뒤 메모리에서 비우는 작은 도구라 첫 청크부터 있어야 한다. 용량은 perf-budget 의 번들 한도가 본다.
+    if (BUNDLED.has(f)) assert.ok(!to.startsWith('public/') || /^public\/lib\/(?:canvas|geometry)-rest\.js$/.test(to), `${f} imports ${to} (would bundle it)`);
   }
 }
 // 번들 안 src 파일의 node 전용 받기(최상위 await)는 Vite PROD 에서 빠지는 조건 안에만

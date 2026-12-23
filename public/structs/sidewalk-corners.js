@@ -11,6 +11,7 @@
 // drawn twice. A half is skipped (and its strip left as it was) when it would cross a carriageway or a building.
 // Fillet radius by the wider road: 12 m (25 m and wider), 10 m, 8 m, 6 m, and smaller for sharp corners so the curve
 // starts the same distance back. Typical urban design values, not surveyed per corner (estimate).
+import {sejongKerb} from './road-paint.js';
 const { min, max, hypot, ceil, abs, atan2, cos, sin, tan, acos, sign, round, PI } = Math;
 const MAX_REACH = 24, STEP = 1.2;
 const rOf = W => W >= 25 ? 12 : W >= 15 ? 10 : W >= 9 ? 8 : 6;
@@ -21,15 +22,24 @@ const wOf = W => W >= 15 ? 4 : W >= 9 ? 3 : 1.8;
 // another 12 m along a candidate plus the one metre end tolerance.
 const gridKey=(x,z)=>x*65536+z;
 let S = new Map(), cx0 = 0, cz0 = 0, B = null, TB, ht, F = [], XS = null, D = new Set();
+let verge,sections,shoulders,innerWalk,arc,fitWalk;
 // per chunk: B the road geometry builder, ways the chunk's roads (null for Mid chunks), T worker tables, h terrain height
 // hd: surveyed paint of this chunk (traffic-ext/hd-roads.js), or null
-export const reset = (b, ways, ch, T, h, hd) => {
+export const reset = (b, ways, ch, T, h, hd, station, register) => {
+  fitWalk=register;
+  verge=station?.verge;
+  arc=station?.arc;
+  const [wi,x,z]=station?.innerWalk||[];
+  innerWalk=wi!=null && hd.survey?.platforms?.some(({profile:[p]})=>
+    hypot(p[0]-x,p[1]-z)<.02)?wi:-1;
+  sections=verge?[]:null;
+  shoulders=verge?.[3]?.west?[]:null;
   B = b; TB = T; ht = h; cx0 = ch.tx * 500; cz0 = ch.tz * 500; S = new Map(); F = []; D = new Set(); XS = hd?.crossings?.length ? hd.crossings : null;
   (ways || []).forEach((r, wi) => {
-    if (r.c < 1 || r.c > 4 || r.b) return;
+    if (r.c < 1 || (r.c > 4 && !r.entrance) || r.b) return;
     const pad=MAX_REACH+13+r.w*.5;
     for (let i=1;i<r.pts.length;i++) {
-      const [x,z]=r.pts[i-1],[u,v]=r.pts[i],row=[x,z,u,v,r.w*.5,wi];
+      const [x,z]=r.pts[i-1],[u,v]=r.pts[i],row=[x,z,u,v,r.w*.5,wi,r.entrance];
       for (let a=Math.floor((min(x,u)-pad)/64);a<=Math.floor((max(x,u)+pad)/64);a++)
         for (let b=Math.floor((min(z,v)-pad)/64);b<=Math.floor((max(z,v)+pad)/64);b++) {
           const key=gridKey(a,b), group=S.get(key);
@@ -45,29 +55,39 @@ const cr = (ax, az, bx, bz) => ax * bz - az * bx;
 function corner(E, S) {
   const [d1x, d1z] = E.d, [m1x, m1z] = E.m, [kx, kz] = E.k;
   let best = null;
-  for (const [ax, az, bx, bz, hw, wi] of S) {
+  for (const [ax, az, bx, bz, half, wi, entrance] of S) {
     if (wi === E.wi) continue;
     const ux0 = bx - ax, uz0 = bz - az, L = hypot(ux0, uz0);
     if (L < .5) continue;
     const ux = ux0 / L, uz = uz0 / L, X = cr(d1x, d1z, ux, uz);
     if (abs(X) < .3) continue;
+    // Some alleys flare at the zebra. Use the opening only at this
+    // junction, never as the width of the parking aisle further in.
+    const hw=Array.isArray(entrance) && abs((kx-entrance[0])*m1x+(kz-entrance[1])*m1z)<4 ?
+      entrance[2] : half;
     // the kerb of that road on this end's side
     const side = sign(cr(ux, uz, kx - ax, kz - az)), off = cr(ux, uz, kx - ax, kz - az) * side;
     if (off < hw + .2) continue;
     const m2x = -uz * side, m2z = ux * side, lx = ax + m2x * hw, lz = az + m2z * hw;
     const t = cr(lx - kx, lz - kz, ux, uz) / X;
-    if (!(t > -.5 && t < MAX_REACH) || (best && t >= best.t)) continue;
+    if (!(t > -.5 && t < MAX_REACH)) continue;
+    const adjacent = best && wi >= 0 && wi === best.wi && abs(t - best.t) <= 1;
+    if (best && !adjacent && t >= best.t) continue;
     const K = [kx + d1x * t, kz + d1z * t], s = (K[0] - lx) * ux + (K[1] - lz) * uz;
     // along that road, toward the corner from its sidewalk side
     const d2 = m1x * ux + m1z * uz < 0 ? [ux, uz] : [-ux, -uz];
     if (d1x * m2x + d1z * m2z > -.2) continue;
-    const th = acos(max(-1, min(1, d1x * d2[0] + d1z * d2[1]))), tn = tan(th / 2), Rw = rOf(max(E.W, hw * 2));
+    const th = acos(max(-1, min(1, d1x * d2[0] + d1z * d2[1]))), tn = tan(th / 2), Rw = entrance ? 2.6 : rOf(max(E.W, hw * 2));
     const R = Rw * min(1, tn), Lt = R / tn;
     // the fillet's far tangent point must lie on this piece: a piece across the junction (the same street going on, maybe at
     // another width) also meets this kerb line but does not bound this corner
     const sT = s - Lt * (d2[0] * ux + d2[1] * uz);
     if (sT < -1 || sT > L + 1) continue;
-    best = { t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: min(wOf(E.W), wOf(hw * 2)) };
+    // On a bend two adjacent segments may both reach this corner.
+    // Prefer the one containing the true tangent, then the nearer kerb.
+    const outside = max(0, -sT, sT - L);
+    if (adjacent && (outside > best.outside || outside === best.outside && t >= best.t)) continue;
+    best = { entrance, wi, outside, neighbour: wi === -1, t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: entrance ? 1.5 : min(wOf(E.W), wOf(hw * 2)) };
   }
   // Surveyed zebras end at the real kerb: the curve may not start before a zebra that lands on either kerb line
   if (best && XS) for (const row of XS) {
@@ -86,26 +106,85 @@ function corner(E, S) {
   return best;
 }
 
+// The neighbour road index skips all buildings. For a corner past its
+// owner's boundary decode each relevant neighbour at most once.
+// These buffers are already in the worker. No extra tile request.
+export function outside(buffers, decode, contains, bounds, grid) {
+  if (!buffers?.length) return;
+  let tiles, add, at;
+  return ([x,z], band) => {
+    if (!tiles) {
+      [add, at] = grid();
+      tiles = buffers.map(b => {
+        // All three chunk formats share the same tile header.
+        const d = new DataView(b.buffer || b, b.byteOffset, b.byteLength);
+        return {b, x: d.getInt16(6,true)*500, z: d.getInt16(8,true)*500};
+      });
+    }
+    let owner = false;
+    for (const tile of tiles) {
+      const dx = abs(x - tile.x - 250), dz = abs(z - tile.z - 250);
+      if (max(dx,dz) < 250) owner = true;
+      // A large building can span a second boundary. Include a corner
+      // neighbour before deciding that an empty point is clear.
+      if (!tile.b || max(dx,dz) > 340) continue;
+      for (const {pts} of decode(tile.b).buildings) add(...bounds(pts), pts);
+      tile.b = null;
+    }
+    if (!owner) return true;
+    return band.some(([a,b,u,v,w]) => [0,.5,1].some(f => {
+      const X = a + u*w*f, Z = b + v*w*f;
+      return at(X,Z).some(p => contains(X,Z,p));
+    }));
+  };
+}
+
 // One sidewalk strip about to be drawn: q its centreline points (along the road), s its side (+1 left of q, -1 right), w its
 // width, hw half the carriageway width, ry the road lift, col the asphalt colour, wi the road's index. Draws the corner
 // halves at both ends and returns q cut back to where each drawn fillet starts.
 export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
-  if (!B || q.length < 2) return q;
+  if (!B) return q;
+  if (s<0 && wi===innerWalk) return [];
+  const gate=s===1 && verge?.[4];
+  const bend=gate && (wi===gate.main || wi===gate.side)?gate:s===1 && verge?.[3];
+  const full=s===1 && verge && (w===4 || bend && wi===bend.side && w===bend.width);
+  const north=bend?.east && (wi===bend.main || wi===bend.lead);
+  const east=full && (north?bend.east:verge[2]?.[wi]);
+  const side=bend && wi===bend.side && bend.edge;
   let out = q;
   for (let e = 0; e < 2; e++) {
+    // A short pinch between two full strips is part of the same
+    // footway. It has no free end from which to turn a corner.
+    if (q.prev && q.next && q.length < 3) continue;
     const n = out.length, a = out[e ? n - 2 : 0], b = out[e ? n - 1 : 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hypot(dx, dz);
     if (!L) continue;
     const ax = dx / L, az = dz / L, mx = -az * s, mz = ax * s, p = e ? b : a;
-    // a strip cut at the chunk edge goes on in the next chunk
-    if (min(p[0] - cx0, cx0 + 500 - p[0], p[1] - cz0, cz0 + 500 - p[1]) < 2) continue;
+    // A strip cut at the tile edge continues in the next tile. A road
+    // whose real end is across that edge still owns half of its corner.
+    const reach = max(abs(p[0] - cx0 - 250), abs(p[1] - cz0 - 250));
+    // The east walk continues in the next tile. Only that strip
+    // reaches the side road and owns its corner.
+    if(east && e && reach>250)continue;
+    if (abs(reach - 250) < 2 || reach > 315) continue;
     const E = { k: [p[0] + mx * hw, p[1] + mz * hw], d: e ? [ax, az] : [-ax, -az], m: [mx, mz], w, W: hw * 2, ry, col, wi };
     const near = [];
     for (const f of [0, .5, 1]) for (const g of nbHit.at(E.k[0] + E.d[0] * MAX_REACH * f, E.k[1] + E.d[1] * MAX_REACH * f)) near.push([g[0], g[1], g[2], g[3], g[4], -1]);
+    // The cut can lie metres beyond the nominal tile edge. An exact
+    // continuation already owns the next kerb. Do not reach through
+    // it to a distant junction and pave over its side streets.
+    if (reach > 250 && near.some(([x,z,u,v,h]) => {
+      if (abs(h-hw)>.01) return false;
+      const dx=u-x,dz=v-z,d=dx*E.d[0]+dz*E.d[1];
+      if (abs(d)<.5 || abs(d)<.999*hypot(dx,dz)) return false;
+      return hypot((d>0?x:u)-p[0],(d>0?z:v)-p[1])<.01;
+    })) continue;
     const local=S.get(gridKey(Math.floor(E.k[0]/64),Math.floor(E.k[1]/64)));
     const c = corner(E, local ? (near.length ? local.concat(near) : local) : near);
     // Whether and where to cut the strip uses the radius without surveyed paint (R0, Lt0), so the strips (and the props
     // placed along them) are the same whether or not the chunk's HD tile has arrived; the paint only tightens the arc.
     if (!c || c.R0 < max(w, c.wm) + .3) continue;
+    const check = reach > 250;
+    if (check && (!c.neighbour || !nbHit.outside)) continue;
     const cut = c.Lt0 - c.t;
     let q2 = out;
     if (cut > 0) {
@@ -117,18 +196,235 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     if (D.has(key)) continue;
     const g0 = fit(half(E, { ...c, R: c.R0, Lt: c.Lt0 }), street, hitsBldg, nbHit);
     if (!g0) continue;
-    D.add(key);
     let g = g0;
     if (c.Lt < c.Lt0) {
       const R = max(c.R, max(w, c.wm) + .3);
       g = fit(half(E, { ...c, R, Lt: R / c.tn }), street, hitsBldg, nbHit) || g0;
     }
+    if (check && (nbHit.outside(c.K,g) || g.some(([x,z,u,v,w]) =>
+        hitsBldg(x,z) || hitsBldg(x + u*w*.5, z + v*w*.5)))) continue;
+    D.add(key);
+    if(arc && s===1 && g.length===arc.length && (
+        wi===60 && hypot(g[0][0]+491.97,g[0][1]-3589.85)<.04 ||
+        wi===8 && hypot(g[0][0]+342.90,g[0][1]-3456.93)<.04))
+      for(let i=0;i<g.length;i++)[g[i][0],g[i][1]]=arc[i];
+    const bridge=bend?.lead!=null && wi===bend.lead && c.wi===bend.side;
+    if(full && bend && (side && c.wi===bend.main || (bridge || wi===bend.main) && c.wi===bend.side)) {
+      // The curved approach and the straight road see different
+      // tangents. Replace the two paving edges with one A4 turn.
+      // Keep the separate asphalt fans under it.
+      const [x,z,nx,nz]=g[0],ox=x+w*nx,oz=z+w*nz;
+      // A second strip can approach the same turn from behind. Join
+      // the two straight strips once at the start of the main one.
+      const [X,Z,t]=bridge?bend.seam:bend.back;
+      const path=bridge?[[sejongKerb(east,t),t]]:side?bend.sidePath:bend.mainPath;
+      const first=side?[x,sejongKerb(side,x)]:[sejongKerb(east,z),z];
+      if(first.every(Number.isFinite)) {
+        const arc=[first,...path];
+        let d=0;
+        for(let j=0;j<arc.length;j++) {
+          const [a,b]=arc[j],f=j/path.length;
+          const u=ox+f*(X-ox)-a,v=oz+f*(Z-oz)-b;
+          const len=hypot(u,v);
+          if(j)d+=hypot(a-arc[j-1][0],b-arc[j-1][1]);
+          g[j]=[a,b,u/len,v/len,len,d];
+        }
+        g.length=arc.length;
+        if(bend.apex) {
+          // Both road fans must share the same apex too. The original
+          // split roads can disagree about its position by several metres.
+          g.arc=bridge?[]:g.slice();
+          g.apex=bend.apex;
+        }
+      }
+    } else if(east) {
+      // Widen toward the measured kerb. Keep the outside of the
+      // paving and rejoin the other half at its original tangent.
+      const x=sejongKerb(east,g[0][1]),length=g.at(-1)[5];
+      if(x<g[0][0] && length>0) {
+        const shift=x-g[0][0];
+        for(const p of g) {
+          const d=shift*(1-p[5]/length),u=p[2]*p[4]-d,v=p[3]*p[4];
+          p[0]+=d;
+          p[4]=hypot(u,v);
+          p[2]=u/p[4];p[3]=v/p[4];
+        }
+      }
+    }
     draw(E, c, g);
     out = q2;
   }
+  // Share rows only on the narrow side. A corner that moved the
+  // endpoint already fills this space, including the kerb ramp.
+  if(q.prev && q[0]===out[0])out.unshift(q.prev);
+  if(q.next && q.at(-1)===out.at(-1))out.push(q.next);
+  if(full && (east || side || wi===verge[0]))sections.push([B.p.length/3,out,east,side,wi]);
   return out;
 }
 
+// Only the outside vertex of a carriageway ribbon touches the pavement.
+// Preserve the traffic axis and both inside edges of a divided street.
+export function registerShoulder(r,ways,start,n) {
+  if(!shoulders || r.beforeClip)return;
+  const bend=verge[3];
+  for(const wi of [verge[0],bend.lead,bend.main,verge[4]?.main])if(ways[wi]===r)
+    shoulders.push([start,n,r.w>16?5:3,wi]);
+}
+
+// One lateral displacement for asphalt, paving and all kerb faces.
+// Interpolate back to the unmodified width before the next junction.
+function flare(wi,x,z) {
+  const bend=verge[3],west=wi===verge[0];
+  if(wi===verge[4]?.main) {
+    const edge=verge[4].east,target=sejongKerb(edge,z);
+    if(target==null)return 0;
+    return max(0,target-x)*min(1,(z-edge[0][0])/10);
+  }
+  if(!bend?.west || !west && wi!==bend.lead && wi!==bend.main)return 0;
+  const edge=west?bend.west:bend.east;
+  const target=sejongKerb(edge,z);
+  if(target==null)return 0;
+  if(west)return min(0,target-x)*min(1,(z-edge[0][0])/18);
+  return max(0,target-x)*min(1,(z-edge[0][0])/3);
+}
+
+// A4 footway cross sections for the plaza. Widen the existing sidewalk
+// up to the measured kerb without moving the traffic or the asphalt axis.
+// Only full-width paving sections with a corresponding A4 edge qualify.
+export function fitFootway({pos,uv}) {
+  if(!sections)return;
+  const move=(j,d,z)=>{
+    const p=j*3,x=pos[p],t=pos[p+2];
+    pos[p]+=d;
+    pos[p+2]=z;
+    pos[p+1]+=ht(pos[p],z)-ht(x,t);
+  };
+  for(const [start,n,stride,wi] of shoulders||[])for(let k=0;k<n;k++) {
+    const j=start+k*stride,z=pos[3*j+2],d=flare(wi,pos[3*j],z);
+    if(d)move(j,d,z);
+  }
+  for(const [start,q,east,side,wi] of sections)for(let i=0;i<q.length;i++) {
+    const u=start+2*i;
+    // The side road turns east. Read the kerb at X there and Z
+    // elsewhere. Preserve the normal at the seam of the east walk.
+    const x=pos[3*u+3],Z=pos[3*u+5],d=flare(wi,x,Z);
+    const z=east||side||d?Z:q[i][1];
+    const target=sejongKerb(side||east||verge[1],side?x:z);
+    if(target==null && !d)continue;
+    const shift=d||target-(side?z:x);
+    // At the refuge the two side streets run in opposite directions.
+    // Widen the southern landing northward and the northern one southward.
+    const negative=east || side && verge[4] && wi===verge[3].side;
+    if(!d && (negative?-shift:shift)<.001)continue;
+    // The worker emits the paving followed by each strip of its kerb
+    // profile. Keep the profile, surface UVs and props on the same edge.
+    const adjust=k=>move(k,side?0:shift,side?pos[3*k+2]+shift:east?pos[3*k+2]:z);
+    if(!east && !side && !d)move(u,0,z);
+    adjust(u+1);
+    uv[2*u]+=d?-abs(d):abs(shift);
+    for(let j=1;j<TB[17][16][11].length;j++) {
+      adjust(u+2*j*q.length);
+      adjust(u+2*j*q.length+1);
+    }
+  }
+  sections=shoulders=verge=null;
+}
+
+// The first and last rows of the gap come from the actual two walk
+// ribbons. Span only the measured uninterrupted pavement, with no new
+// furniture or extra crossings near the bus stop. Keep the outside of
+// the 4 m worker strip fixed, just as fitFootway does on either side.
+export function joinFootway() {
+  const {main,east}=verge[4],runs=sections.filter(s=>s[4]===main);
+  if(runs.length!==2)return;
+  const a=runs[0][0]+2*(runs[0][1].length-1),b=runs[1][0];
+  const from=B.p[3*a+5],to=B.p[3*b+5];
+  if(from-to<3 || to<east[0][0]+10 || from>east.at(-1)[0]-4)return;
+  const rows=Math.ceil((from-to)/3),rim=[];
+  for(let i=0;i<=rows;i++) {
+    const along=k=>B.p[3*a+k]+(B.p[3*b+k]-B.p[3*a+k])*i/rows;
+    const z=along(5),x=sejongKerb(east,z);
+    const top=(u,v)=>B.v(u,ht(u,v)+TB[5][1]+.13,v,0,1,0,TB[6],1,u-x,from-z);
+    const j=top(x,z),k=top(along(0),along(2));
+    if(i)B.q(rim[i-1][0],j,k,rim[i-1][1]);
+    rim.push([j,k]);
+  }
+  kerbFaces(rim);
+}
+
+// A4 pedestrian refuges. Match the local road lift. The low section
+// spanning both bands is an estimated kerb ramp. Never add a barrier
+// or a traffic collider across the walking route.
+export function refuges(islands) {
+  for(const [left,right,profile] of islands) {
+    const rim=[];
+    let last;
+    for(const [x,n,s] of profile) {
+      const lift=TB[5][1]+.05+.08*min(1,max(0,left-x,x-right));
+      const top=z=>B.v(x,ht(x,z)+lift,z,0,1,0,TB[6],1,abs(z-n),x);
+      const i=top(n),j=top(s);
+      if(last)B.q(last[0],i,j,last[1]);
+      rim.push([i,j]);
+      last=[i,j];
+    }
+    kerbFaces(rim);
+  }
+}
+
+// Ignore unsupported kerbs in stale or incomplete road tiles. Use the
+// inboard edge to find the adjacent surface in the direction of travel.
+export function supportedPlatforms(hd,nearby,neighbours,dist) {
+  const platforms=hd.survey.platforms.filter(({profile:p})=>{
+    const [x,z,X,Z]=p[p.length>>1],w=hypot(X-x,Z-z);
+    const u=(Z-z)/w,v=(x-X)/w;
+    const along=s=>!s[9] && s[4]>=3.25 && s[5]*u+s[6]*v>.94 &&
+      dist(x,z,s[0],s[1],s[2],s[3])<s[4]+6.5;
+    return nearby(x,z).some(s=>s[8]<=3 && along(s)) || neighbours(x,z).some(along);
+  });
+  return {...hd,survey:{...hd.survey,platforms}};
+}
+
+// The two A4 edges do not have a constant offset. Walk both of them
+// in the direction of the approaching bus. Drop the kerb across the
+// span where a B3 pedestrian band meets the platform. Lifts and ramp
+// lengths are estimates relative to the same terrain as the road.
+export function busPlatforms({survey,crossings}) {
+  for(const {profile,owned} of survey.platforms) {
+    if(!owned)continue;
+    const rim=[];
+    let last,along=0;
+    for(const [x,z,X,Z] of profile) {
+      let ramp=1;
+      for(const [a,b,u,v,w,h] of crossings||[]) {
+        if(w<2.5)continue;
+        const dx=(x+X)*.5-a,dz=(z+Z)*.5-b;
+        if(abs(dx*v-dz*u)>w+3.6)continue;
+        ramp=min(ramp,max(0,(abs(dx*u+dz*v)-h-.5)/1.5));
+      }
+      if(last)along+=hypot(x-last[0],z-last[1]);
+      const lift=TB[5][1]+.045+.085*ramp;
+      const i=B.v(x,ht(x,z)+lift,z,0,1,0,TB[6],1,0,along);
+      const j=B.v(X,ht(X,Z)+lift,Z,0,1,0,TB[6],1,hypot(X-x,Z-z),along);
+      if(last)B.q(i-2,i,j,j-2);
+      rim.push([i,j]);
+      last=[x,z];
+    }
+    kerbFaces(rim);
+  }
+}
+
+function kerbFaces(rim) {
+  const ring=rim.map(a=>a[0]).concat(rim.reverse().map(a=>a[1]));
+  const edge=k=>B.p.slice(k*3,k*3+3);
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const [x,y,z]=edge(ring[j]),[X,Y,Z]=edge(ring[i]);
+    const L=hypot(X-x,Z-z);
+    if(L<.001)continue;
+    const face=(a,h,b,u,v)=>B.v(a,h,b,(Z-z)/L,0,(x-X)/L,TB[7],-1,u,v);
+    B.q(face(x,y,z,1,0),face(X,Y,Z,1,L),
+      face(X,Y-.22,Z,0,L),face(x,y-.22,z,0,0));
+  }
+}
 
 // q shortened by len metres at its start (e 0) or end (e 1), or null when under 3 m would be left
 function trim(q, e, len) {
@@ -147,7 +443,7 @@ function trim(q, e, len) {
 }
 
 // kerb line path from the strip end to the middle of the fillet: [x, z, inward x, inward z, width, along]
-function half(E, { t, K, d2, m2, R, Lt, wm }) {
+function half(E, { t, K, d2, m2, R, Lt, wm, entrance }) {
   const [d1x, d1z] = E.d, [m1x, m1z] = E.m;
   const T1 = [K[0] - d1x * Lt, K[1] - d1z * Lt], T2 = [K[0] - d2[0] * Lt, K[1] - d2[1] * Lt];
   const cx = T1[0] + m1x * R, cz = T1[1] + m1z * R;
@@ -157,13 +453,16 @@ function half(E, { t, K, d2, m2, R, Lt, wm }) {
   if (da > PI) da -= 2 * PI; else if (da < -PI) da += 2 * PI;
   const P = [[...E.k, m1x, m1z]], straight = t - Lt > .3;
   if (straight) P.push([...T1, m1x, m1z]);
-  const n = max(1, ceil(abs(da) * R / 2 / STEP)), i0 = P.length - (straight ? 1 : 0);
+  // An access drive has no opposite sidewalk strip to draw the
+  // second half. Continue the curve all the way to its kerb.
+  if (!entrance) da /= 2;
+  const n = max(1, ceil(abs(da) * R / STEP)), i0 = P.length - (straight ? 1 : 0);
   for (let k = straight ? 1 : 0; k <= n; k++) {
-    const a = a1 + da / 2 * k / n, x = cx + cos(a) * R, z = cz + sin(a) * R;
+    const a = a1 + da * k / n, x = cx + cos(a) * R, z = cz + sin(a) * R;
     P.push([x, z, (cx - x) / R, (cz - z) / R]);
   }
   let s = 0;
-  const tot = max(0, t - Lt) + abs(da) / 2 * R;
+  const tot = max(0, t - Lt) + abs(da) * R;
   const g = P.map((p, i) => {
     if (i) s += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
     return [...p, E.w + (wm - E.w) * min(1, s / (tot || 1)), s];
@@ -197,34 +496,37 @@ function clear(g, street, hitsBldg, nbHit) {
 }
 
 // TB: worker tables (6 paving colour, 7 kerb colour, 17[16][11] kerb profile, the same as the straight strips)
-// Ground height for a corner vertex: the 10 m DEM there, plus how far the ground within 3 m bulges above its local slope.
-// The worker's straight strips sit on the DEM at their vertices; these fans and bands are wider between vertices, so on
-// hills a fold of the DEM could rise through them. A plain slope adds nothing, so the corner meets the strips flush.
-const OFF = [];
-for (const r of [1.5, 3]) for (let k = 0; k < 8; k++) OFF.push([r * cos(k * PI / 4), r * sin(k * PI / 4)]);
-const gy = (x, z) => {
-  const h = ht(x, z), gx = (ht(x + 2, z) - ht(x - 2, z)) / 4, gz = (ht(x, z + 2) - ht(x, z - 2)) / 4;
-  let rise=0;
-  for(let i=0;i<OFF.length;i++) {
-    const a=OFF[i][0],b=OFF[i][1];
-    rise=max(rise,ht(x+a,z+b)-h-gx*a-gz*b);
-  }
-  return h+rise;
-};
-
 function draw(E, { K }, g) {
+  // A long tangent before the fillet can span multiple DEM triangles.
+  // Split the accepted strip and its kerb together, leaving the footprint,
+  // the curved fan and the width checks at the junction unchanged.
+  const a = g[0], b = g[1];
+  const tangent = b && a[2] === b[2] && a[3] === b[3] ? b[5] : 0;
+  if (tangent > 3) {
+    const n = ceil(tangent / 2);
+    const y = ht(a[0], a[1]), rise = ht(b[0], b[1]) - y;
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      const h = ht(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
+      if (abs(h - y - t * rise) <= .12) continue;
+      for (let j = n - 1; j > 0; j--)
+        g.splice(1, 0, a.map((v, i) => v + (b[i] - v) * j / n));
+      break;
+    }
+  }
   F.push(g.c);
   const swY = E.ry + .13, up = [0, 1, 0], kerb = TB[7], KERB = TB[17][16][11];
   // paving band (same vertex layout as the worker's sidewalk ribbon: u = metres from the kerb, v = metres along)
   // The next kerb band starts on the exact same terrain sample.
   const edge=[];
+  fitWalk?.(B.p.length / 3, g.length * 2, swY);
   let prev = -1;
   for (const [x, z, nx, nz, w, s] of g) {
     const ox = x + nx * w, oz = z + nz * w;
-    const y=gy(x,z);
+    const y=ht(x,z);
     edge.push(y);
     const a = B.v(x, y + swY, z, ...up, TB[6], 1, 0, s);
-    B.v(ox, gy(ox, oz) + swY, oz, ...up, TB[6], 1, w, s);
+    B.v(ox, ht(ox, oz) + swY, oz, ...up, TB[6], 1, w, s);
     if (prev >= 0) B.q(prev, prev + 1, a + 1, a);
     prev = a;
   }
@@ -234,7 +536,7 @@ function draw(E, { K }, g) {
     let p = -1, i=0;
     for (const [x, z, nx, nz, , s] of g) {
       const sh = kerb.map(v => v * (.72 + .16 * ny + .1 * abs(nx * nh)));
-      const V = (o, y, u) => { const px = x + nx * o, pz = z + nz * o; return B.v(px, (u ? edge[i]=gy(px,pz) : edge[i]) + E.ry + y, pz, nx * nh, ny, nz * nh, sh, -1, u, s); };
+      const V = (o, y, u) => { const px = x + nx * o, pz = z + nz * o; return B.v(px, (u ? edge[i]=ht(px,pz) : edge[i]) + E.ry + y, pz, nx * nh, ny, nz * nh, sh, -1, u, s); };
       const va = V(oa, ya, 0);
       V(ob, yb, 1);
       i++;
@@ -245,24 +547,44 @@ function draw(E, { K }, g) {
   // asphalt wedge between the fillet and the sharp kerb corner, in rings toward the corner (a big fan let DEM bumps poke through)
   // drawn just under every carriageway ribbon (lowest lift TB[5][4]) so zebras and paint ending at the kerb corner stay on top
   const wy = TB[5][4] - .005;
+  if(g.apex)K=g.apex;
   const RINGS = 4;
+  g.c.push(B.p.length/3);
+  fitWalk?.(B.p.length / 3, g.arc.length * (RINGS + 1), wy);
   let q = -1;
   for (const [x, z] of g.arc) {
     const v0 = B.p.length / 3;
     for (let r = 0; r <= RINGS; r++) {
       const px = x + (K[0] - x) * r / RINGS, pz = z + (K[1] - z) * r / RINGS;
-      B.v(px, gy(px, pz) + wy, pz, ...up, E.col, 0);
+      B.v(px, ht(px, pz) + wy, pz, ...up, E.col, 0);
     }
     if (q >= 0) for (let r = 0; r < RINGS; r++) B.q(q + r, q + r + 1, v0 + r + 1, v0 + r);
     q = v0;
   }
+  g.c.push(B.p.length/3);
+}
+
+// Only the asphalt triangles between the arc and the road. Keep
+// sidewalk tops, vertical faces and neighbouring paths out of the mask.
+export function cornerFace(i) {
+  let l=0,r=F.length;
+  while(l<r) {
+    const m=(l+r)>>1;
+    if(i<F[m][5])r=m;
+    else if(i>=F[m][6])l=m+1;
+    else return true;
+  }
+  return false;
 }
 
 // A zebra (crossing pad from the worker: start p0, along dx dz, half width hw across, lift dy) whose end lands where a drawn
 // fillet has pulled the kerb back would stop short of the kerb on bare asphalt. Real markings run to the kerb, so the pad gets
 // a piece as deep as the pad on that side reaching under the curved kerb. Its stripe phase matches the pad's (the shader phases stripes
 // from the half width, so the piece's half width grows by whole 0.96 m stripe pairs), and it has no stop bar or arrows.
-export function zebra(p0x, p0z, dx, dz, hw, dy, dLen) {
+export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
+  // The worker has just finished the centre strip. Register it before
+  // testing for optional wings, including corners with no flared kerb.
+  if (count) fitWalk?.(B.p.length / 3 - count, count, dy);
   if (!F.length) return;
   // a surveyed zebra here replaces this pad (traffic-ext/hd-paint.js), and the corner already stops short of it
   const cxp = p0x + dx * 1.8, czp = p0z + dz * 1.8;
@@ -284,12 +606,13 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen) {
     }
     if (!ext) continue;
     const E = ceil((ext + .2) / .96) * .96, H = hw + E, col = [H / 30, 0, 0], u0 = hw - .5;
-    // a vertex about every metre, on the same raised ground as the corner's asphalt (gy) and a little above it. The first row
+    // Follow the ground like the main pad and clear the kerb-side asphalt. The first row
     // starts at v 0.001, not 0: hd-paint.js finds worker pads by rows starting at v 0, and this is not one
     const nz = ceil(dLen), nx = ceil(H - u0);
+    fitWalk?.(B.p.length / 3, (nz + 1) * (nx + 1), dy + .02);
     for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
       const wv = max(1e-3, dLen * iz / nz), u = sd * (u0 + (H - u0) * ix / nx), x = p0x + dx * wv + rx * u, z = p0z + dz * wv + rz * u;
-      const v = B.v(x, gy(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
+      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
       if (iz && ix) B.q(v - nx - 2, v - nx - 1, v, v - 1);
     }
   }

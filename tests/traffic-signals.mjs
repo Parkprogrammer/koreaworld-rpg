@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
-import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
+import { trafficDeck } from '../public/traffic-ext/ramp-traffic.js';
+import { fuseSignals, parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
 import {
   createTrafficManager,
@@ -17,6 +18,78 @@ import {
   SIGNAL_FLAG,
 } from '../src/traffic/index.js';
 import { epsg5186ToWgs84 } from '../scripts/build-seoul-signals.mjs';
+
+// Give the same mid-block signal coarse, split and reversed centrelines.
+// The first vertex inside the search radius can be 12 m short of the stop.
+{
+  function fuse(xs, flags, edges = [], lights = [], nodes = []) {
+    const n = xs.length;
+    const parsed = { count:n, xs, zs:Array(n).fill(1), flags, yaws:Array(n).fill(0) };
+    const edgeBuckets = new Map([[0,edges.map((_,i) => i)]]);
+    assert.equal(fuseSignals(parsed, { lights, edges, nodes, edgeBuckets,
+      corridorOffset: () => 0, SIGNAL_FLAG }),n);
+    return lights;
+  }
+  const { PED_LIGHT:ped, DIAGONAL:diag, LEFT_ARROW:arrow } = SIGNAL_FLAG;
+  const makeEdge = xs => ({ v:0, el:-1, w:8, L:100, dx1:1, dz1:0,
+    pts:xs.flatMap(x => [x,0]), cumLen:xs.map(x => Math.abs(x-xs[0])) });
+  for (const xs of [[0,100], [0,40,50,50,60,100], [100,60,50,40,0]]) {
+    const e = makeEdge(xs), raised = { ...makeEdge(xs), ys:[3,3] };
+    const lights = fuse([52],[ped],[e,raised]);
+    assert.deepEqual(e.ms,[[xs[0] ? 48 : 52,0,1]]);
+    assert.equal(raised.ms,undefined);
+    fuse([52],[ped],[e,raised],lights);
+    assert.equal(e.ms.length,1,'refresh must not duplicate the stop');
+  }
+  // The centre of this road is two traffic buckets from the signal.
+  // A bridge, a motorway, a raised ramp and a surveyed deck cross above it.
+  const long = { ...makeEdge([0,1100]), L:1100, c:2, mx:550, mz:0 };
+  const above = [{...long, c:0}, {...long, bridge:true}, {...long, ys:[7,7]}, {...long, deckLanes:[[]]}];
+  const parallel = { ...long, pts:[0,14,1100,14] };
+  const graph = { lights:[], edges:[long, ...above, parallel], nodes:[], SIGNAL_FLAG,
+    edgeBuckets:new Map([[200006,[0,1,2,3,4,5]]]), corridorOffset:() => 0 };
+  fuseSignals({ count:1, xs:[51], zs:[1], flags:[ped], yaws:[0] },graph);
+  assert.deepEqual(long.ms,[[51,0,1]]);
+  assert.ok(above.every(e => !e.ms));
+  assert.equal(parallel.ms,undefined,'strict distance limit on the next street');
+  // A signal at the middle of a surface road also lies at the join
+  // between two elevated links. It belongs to the surface road alone.
+  for (const reverse of [false, true]) {
+    const a = { ...makeEdge(reverse ? [200,100] : [0,100]), u:0, v:1, c:0 };
+    const b = { ...makeEdge(reverse ? [100,0] : [100,200]), u:1, v:2, c:0 };
+    const road = { ...makeEdge([0,100,200]), L:200, u:3, v:4, c:2 };
+    const nodes = [[a.pts[0],0,0,[0]], [100,0,0,[1]], [b.pts[2],0,0,[]]];
+    fuse([100],[ped],[a,b,road],[],nodes);
+    assert.equal(a.el,-1);
+    assert.deepEqual(road.ms,[[100,0,1]]);
+    // The same join at a surface exit must still accept the signal.
+    b.c = 2;
+    fuse([100],[ped],[a,b],[],nodes);
+    assert.equal(a.el,0);
+  }
+  // An end guard must not be defeated by adding an earlier vertex.
+  for (const x of [12,96]) {
+    const e = makeEdge([0,17,89,100]);
+    fuse([x],[ped],[e]);
+    assert.equal(e.ms,undefined);
+  }
+  // No new controller is needed. A previously unbound approach still
+  // has to obey the signal that was confirmed by the survey.
+  const known = () => [52,1,0,1,0,[],0,10,-1];
+  const e = makeEdge([0,100]);
+  fuse([52],[ped],[e],[known()],[[52,1]]);
+  assert.equal(e.el,0);
+  assert.equal(e.ea,1);
+  assert.equal(e.ms,undefined);
+  for (const flags of [[ped|arrow,ped|diag],[ped|diag,ped|arrow]]) {
+    const lights = fuse([52,58],flags,[],[known()]);
+    assert.equal(lights.length,1);
+    assert.equal(lights[0][6],ped|arrow|diag,'preserve both observed movements');
+  }
+  const estimate = known();
+  const lights = fuse([-18,95],[ped,ped],[],[estimate]);
+  assert.equal(lights[estimate.dup][0],95,'prefer the nearer survey across the grid boundary');
+}
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
@@ -171,7 +244,19 @@ try {
   // 차종마다 자료용 IM(그리지 않음, visible false)과 그리는 IM(-lo)이 짝이라, 그려지는 것만 센다
   traffic.root.traverse(o => { if (o.isInstancedMesh && o.visible !== false) ims[o.name] = o; });
   assert.ok(ims['scooter-riders'], 'shared scooter rider batch');
-  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 1 + 3, 'one IM per vehicle kind, riders, and 3 signal draw calls');
+  // Far and standard (low quality) shapes have a batch of their own, lighter than the detailed one. An empty batch is not drawn.
+  const far = Object.keys(ims).filter(k => /-(far|std)$/.test(k));
+  for (const k of far) {
+    const near = ims[k.replace(/-\w+$/, '-lo')] || ims[k.replace(/-\w+$/, '')];
+    assert.ok(near && ims[k].geometry.index.count < near.geometry.index.count, `${k} is lighter than its near model`);
+    assert.ok(!ims[k].castShadow, `${k} leaves shadows to the shared batch`);
+  }
+  assert.equal(Object.keys(ims).length - far.length, trafficMeta.agentSpec.length + 1 + 3 + 1, 'one IM per vehicle kind, riders, 3 signal draw calls and the shadow batch');
+  // Every vehicle casts from one batch that only the sun's camera draws.
+  const hulls = ims['traffic-shadow-hulls'];
+  assert.ok(hulls.castShadow && (hulls.layers.mask & 1) === 0, 'the shadow batch stays out of the colour pass');
+  assert.ok(hulls.instanceMatrix.count >= 2 * trafficMeta.agentSpec.reduce((n, a) => n + a[3], 0), 'two boxes for every vehicle slot');
+  assert.ok(ims['traffic-light-poles-lo'].castShadow && Object.keys(ims).every(k => !/^traffic-.+-lo$/.test(k) || k === 'traffic-light-poles-lo' || !ims[k].castShadow), 'signal posts cast, vehicle models do not');
   assert.equal(ims['traffic-light-poles-lo'].instanceMatrix.count, 120, 'MAX_HEADS must be 120');
   assert.equal(ims['traffic-road-signs'].instanceMatrix.count, 168, 'Road signs: 120 heads + 48 intersection-name plates in the same mesh');
 
@@ -198,7 +283,12 @@ try {
   const sb = signGeo.boundingBox;
   assert.ok(sb.min.x > 0.61 && sb.max.x < 2.95, `Road sign X [${sb.min.x.toFixed(3)}, ${sb.max.x.toFixed(3)}] must clear pole/gusset (<=0.605) & signal head (>=2.97)`);
   assert.ok(sb.min.y > 4.90 && sb.max.y < 5.59, `Road sign Y [${sb.min.y.toFixed(3)}, ${sb.max.y.toFixed(3)}] must hang cleanly below mast arm (>=5.598)`);
-  assert.ok(sb.min.x < 0.655 && sb.max.x > 2.585 && sb.min.z < -0.042 && sb.max.z > 0.042, 'Road sign cabinet must cleanly sleeve baked generic GLB sign blade without z-fighting');
+  // The plate is 4 cm thick (double-faced, estimate), so the generic blade baked into the GLB must be gone from the pole, not sleeved
+  assert.ok(sb.min.x < 0.655 && sb.max.x > 2.585 && Math.abs(sb.max.z - 0.02) < 1e-6 && Math.abs(sb.min.z + 0.02) < 1e-6, 'Road sign plate spans the blade and is 4 cm thick');
+  const pg = ims['traffic-light-poles-lo'].geometry, pp = pg.attributes.position, pi = pg.index;
+  const inPlate = i => Math.abs(pp.getX(i) - 1.62) <= 0.98 && Math.abs(pp.getY(i) - 5.26) <= 0.285 && Math.abs(pp.getZ(i)) <= 0.048;
+  assert.ok(pi.count > 0);
+  for (let t = 0; t < pi.count; t += 3) assert.ok(!(inPlate(pi.getX(t)) && inPlate(pi.getX(t + 1)) && inPlate(pi.getX(t + 2))), 'no baked blade triangle is left inside the road sign plate');
   const sp = signGeo.attributes.position, sn = signGeo.attributes.normal, su = signGeo.attributes.uv;
   let checkedFront = false, checkedBack = false;
   for (let f = 0; f < sp.count; f += 4) {
@@ -241,6 +331,12 @@ try {
   for (let k = 0; k < 12; k++) traffic.update(0.3, gangnam, null);
   // 길 중간 횡단보도 신호에 정지 지점, 실제 신호와 겹치는 추정 신호는 숨김, 보행자 NPC 보행등 판정
   const g = traffic.graph, midStops = g.edges.filter(e => e.ms).length, dups = g.lights.filter(L => L.dup >= 0).length;
+  assert.ok(g.edges.every(e => !e.ms?.length || !trafficDeck(e)), 'ground crossing on a deck');
+  const bound = new Set(g.edges.filter(e => e.el >= 0).map(e => e.el));
+  const stops = g.edges.flatMap(e => e.ms || []);
+  const ids = new Set(stops.map(stop => stop[1]));
+  const unbound = g.lights.filter((l,i) => l.real && !bound.has(i) && !ids.has(i)).length;
+  console.log('[info] Mid-block stops',stops.length,'controllers',ids.size,'unbound survey controllers',unbound);
   assert.ok(midStops >= 500, `Expected >= 500 edges with mid-block signal stops, got ${midStops}`);
   assert.ok(dups >= 20, `Expected >= 20 synthetic lights folded into real ones, got ${dups}`);
   const fakeNpc = {};
@@ -442,6 +538,79 @@ try {
     `[PASS] 3. Live fusion & QA: ${state.totalSignals} signals (${state.activeHeads} active heads at Gangnam, 3 DC incl. +1 DC road-name signs), ` +
     `64 Seoul roads verified, 0 road/building intrusions, 5 veh + 3 ped phases + night glow verified, AI red/yellow braking OK, 0 GPU leaks (${disposedGeos} geos, ${disposedMats} mats, ${disposedTexs} texs)`
   );
+
+  // 서울역 동쪽. 정지선을 넘은 뒤 신호 중심의 반경에 들어올 때까지
+  // 진입 시각이 매 프레임 초기화되면 먼저 들어온 차가 양보하게 된다.
+  {
+    const full = { ...manifest };
+    // lazy-entry가 붙이는 접근로가 빠지면 서울역 동쪽 교차로에 신호가 배정되지 않는다.
+    const tunnels = JSON.parse(fs.readFileSync('public/data/tunnel-roads.json', 'utf8'));
+    full.mapRoads = full.mapRoads.concat(tunnels);
+    full.mapOW += '0'.repeat(tunnels.length);
+    for (const name of ['road-links', 'side-roads', 'turn-links']) {
+      const links = JSON.parse(fs.readFileSync('public/data/' + name + '.json', 'utf8'));
+      full.mapRoads = full.mapRoads.concat(links.roads);
+      full.mapOW += links.ow;
+    }
+    const city = createTrafficManager({ scene, manifest: full, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
+    await Promise.all([city.readySignals, city.readySignalGlb]);
+    const { nodes: gN, edges: gE, lights } = city.graph;
+    const testAgent = city.agents.find(a => !a.isBus);
+    for (const a of city.agents) if (a !== testAgent) { a.off = true; a.active = false; a.spT = Infinity; }
+    testAgent.active = true;
+    const stop = e => e.sr ?? gN[e.v][3].reduce((r, id) => Math.max(r, gE[id].w * .5), e.w * .5) + 7;
+    const entry = gE.find(e => e.pts[0] === -454 && e.pts[1] === 1107 && e.pts.at(-2) === -467);
+    const exit = gN[entry.v][3].map(id => gE[id]).find(e => e.pts.at(-2) === -482 && e.pts.at(-1) === 1044);
+    const light = lights[entry.el], viewer = new THREE.Vector3(entry.mx + 120, 0, entry.mz + 120);
+    const line = entry.L - stop(entry) - testAgent.len / 2;
+    assert.ok(exit && light && line > 1);
+    Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:1, lane:0,
+      cv:null, bx:-1, bxE:null, bt:1e9, rtW:0, rw:0});
+    testAgent.motion.set([line-.25, 4, 0, 0, entry.mx, 0, entry.mz, entry.dx1, entry.dz1]);
+    city.setSimTime(entry.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42) + 11);
+    let first, frames = 0;
+    for (let k=0;k<18;k++) {
+      city.update(1/30, viewer, null);
+      if (testAgent.bx !== entry.el) continue;
+      const m = testAgent.motion;
+      assert.ok(testAgent.edge === entry && testAgent.bxE === entry && m[0] > line);
+      assert.ok(Math.hypot(m[4]-light[0],m[6]-light[1]) > Math.max(26,light[7]+10));
+      first ??= testAgent.bt;
+      assert.equal(testAgent.bt, first, 'Keep the original priority after crossing a distant stop line');
+      frames++;
+    }
+    assert.ok(frames >= 10 && first < 1e9);
+
+    // 같은 진입로라도 정지선 앞에서 재시작하면 지난 진입 순서는 남지 않는다.
+    testAgent.motion[0] = line - 4;
+    testAgent.motion[1] = 0;
+    city.update(1/30, viewer, null);
+    assert.equal(testAgent.bx, -1);
+    assert.equal(testAgent.bt, 1e9);
+
+    // 건대입구는 차로 연결선을 포함하면 짧은 연결로보다 앞 간선이 신호를 받는다.
+    // 위의 기본 지도 회귀와 동일한 좌회전을 실제 배포 지도에서도 검사한다.
+    const incoming = gE.find(e => e.pts[0] === 7659 && e.pts[1] === 2720 && e.pts.at(-2) === 7598);
+    const link = gN[incoming.v][3].map(id => gE[id]).find(e => e.pts.at(-2) === 7584 && e.pts.at(-1) === 2689);
+    const next = gE[gN[link.v][3][0]], lamp = lights[incoming.el];
+    assert.ok(lamp && (lamp[6] & SIGNAL_FLAG.LEFT_ARROW));
+    const limit = incoming.L - stop(incoming) - testAgent.len / 2;
+    const zero = incoming.ea * 21 - lamp[4] + 4 * (lamp[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
+    viewer.set(incoming.mx + 120, 0, incoming.mz + 120);
+    Object.assign(testAgent, {edge:incoming, nf:incoming, nx:link, n2e:link, n2:next, turn:1, lane:0, cv:null, bx:-1, bxE:null, bt:1e9});
+    testAgent.motion.set([limit-14, 8, 0, 0, incoming.mx, 0, incoming.mz, incoming.dx1, incoming.dz1]);
+    city.setSimTime(zero + 1);
+    for (let k=0;k<120;k++) city.update(1/30, viewer, null);
+    assert.ok(testAgent.edge === incoming && testAgent.motion[0] <= limit && testAgent.motion[1] < .3,
+      'The production approach must wait at the left-turn line on straight-only green');
+    city.setSimTime(zero + 11);
+    for (let k=0;k<90;k++) city.update(1/30, viewer, null);
+    assert.ok(testAgent.edge === incoming && testAgent.motion[0] > limit, 'Arrow releases before the connector');
+    for (let k=0;k<90;k++) city.update(1/30, viewer, null);
+    assert.ok(testAgent.edge === link || testAgent.edge === next, 'The left turn must reach the connector');
+    city.dispose();
+    console.log('[PASS] 4. Full road graph: stable Seoul Station arrival, stop-line reset and Konkuk left arrow');
+  }
 } finally {
   globalThis.fetch = origFetch;
   delete globalThis.__game;

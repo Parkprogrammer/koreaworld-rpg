@@ -1,4 +1,5 @@
 import { hypot } from '../lib/hyp.js';
+import { roadVehicle } from '../lib/road-vehicle.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dlvStop } from '../traffic-ext/freight.js';
@@ -201,15 +202,15 @@ export function createStreetTraffic() {
     }
   }
   // 실제 노선 번호: 버스가 새로 나타나거나 1.5 km 넘게 옮겨질 때마다 그 자리 300 m 안(없으면 800 m) 정류장들의 OSM route_ref(public/busb, bus-boards와 같은 타일) 중
-  // 차체 색에 맞는 노선을 고른다. 파랑 간선(3자리), 빨강 광역(9xxx, M), 초록 지선(4자리, 마을버스), 노랑 순환(2자리).
+  // 차체 색에 맞는 노선을 고른다. 파랑 간선(3자리), 빨강 광역(9xxx, M), 초록 지선(4자리, 마을버스). 색은 src/traffic/index.js가 같은 칸 나눔으로 칠한다.
   // 노선 이름 대신 종류(간선, 지선 등)를 붙인다. 배차 간격은 원래 추정값 그대로. 근처에 맞는 노선이 없으면 원래 번호를 둔다.
   let rtIdx = null, rtAsk = 0;
   const RT = {}, RTT = new Map();
-  const RCAT = [[/^\d{3}$/, '간선'], [/^(9\d{3}|M\d+)$/, '광역'], [/^([1-8]\d{3}|[가-힣]+\d+[가-힣A-Z]?)$/, '지선'], [/^\d{2}[A-Z]?$/, '순환']];
-  const catOf = ag => ag.kind === 'blueBus' ? (ag.slot < 4 ? 0 : 1) : ag.kind === 'greenBus' ? (ag.slot < 5 ? 2 : 3) : -1;
+  const RCAT = [[/^\d{3}$/, '간선'], [/^(9\d{3}|M\d+)$/, '광역'], [/^([1-8]\d{3}|[가-힣]+\d+[가-힣A-Z]?)$/, '지선']];
+  const catOf = ag => ag.kind === 'blueBus' ? (ag.slot < 4 ? 0 : 1) : ag.kind === 'greenBus' ? 2 : -1;
   // 서울 BIS 실제 노선(public/data/seoul-bus-real.json, journey/seoul-transit-core.js)이 있으면 그것을 먼저 쓴다: 300 m(없으면 800 m) 안 정류소를
   // 실제로 지나는 노선 중 차체 색이 맞는 것, 이름은 종류(간선, 지선 등), 배차 간격은 그 노선의 실제 배차(분). 없으면 아래 OSM route_ref 로
-  const COLC = { blue: 0, red: 1, green: 2, yellow: 3 };
+  const COLC = { blue: 0, red: 1, green: 2 };
   let RB = null, rbAsk = 0;
   const EST_BUS = '시내버스 (노선 추정)';
   function busRoutesReal(tr, P) {
@@ -317,7 +318,7 @@ export function createStreetTraffic() {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos || !roadVehicle()) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -353,8 +354,8 @@ export function createStreetTraffic() {
   let spT = 0;
   function speeding(tr, dt) {
     if ((spT -= dt) > 0 || !limNow) return;
-    const st = G().st, c = st?.car, kind = G().fleet?.currentSpec?.kind || 'car';
-    if (st?.mode !== 'drive' || !c?.pos || !/car|bus|moto/.test(kind) || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
+    const st = G().st, c = st?.car;
+    if (st?.mode !== 'drive' || !c?.pos || !roadVehicle() || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
     if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
     spT = 30;
     tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');

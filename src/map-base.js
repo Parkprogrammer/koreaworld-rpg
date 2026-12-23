@@ -13,37 +13,51 @@ function cells(x0, z0, x1, z1, step, fn) {
 
 // Header: class (-1 lot, -2 landmark), width, payload length. Bounds
 // let the painter reject off-map geometry before building a path.
+// Sizes first: a growing list left 16 MB of garbage a second while driving.
 function pack(list, kind) {
-  const data = [];
+  const skip = b => (kind === -2 ? !b._landmark || b.low != null : kind === -1 && b.k == null) || !b.pts?.length;
+  let n = 0;
+  for (const b of list) if (!skip(b)) n += 7 + b.pts.length * (kind ? 1 : 2);
+  const data = new Float32Array(n);
+  let o = 0;
   for (const b of list) {
-    if (kind === -2 ? !b._landmark || b.low != null : kind === -1 && b.k == null) continue;
+    if (skip(b)) continue;
     const p = b.pts;
-    if (!p?.length) continue;
     if (kind) {
-      data.push(kind, 0, p.length + 4, b.x0, b.z0, b.x1, b.z1);
-      for (const v of p) data.push(v);
-    } else {
-      data.push(b.c, b.w, p.length * 2 + 4);
-      const i = data.length;
-      let x = Infinity,
-        z = Infinity,
-        u = -Infinity,
-        v = -Infinity;
-      data.push(0, 0, 0, 0);
-      for (const [a, h] of p) {
-        data.push(a, h);
-        x = min(x, a);
-        u = max(u, a);
-        z = min(z, h);
-        v = max(v, h);
-      }
-      data[i] = x;
-      data[i + 1] = z;
-      data[i + 2] = u;
-      data[i + 3] = v;
+      data[o] = kind;
+      data[o + 2] = p.length + 4;
+      data[o + 3] = b.x0;
+      data[o + 4] = b.z0;
+      data[o + 5] = b.x1;
+      data[o + 6] = b.z1;
+      data.set(p, o + 7);
+      o += 7 + p.length;
+      continue;
     }
+    let x = Infinity,
+      z = Infinity,
+      u = -Infinity,
+      v = -Infinity;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i][0],
+        h = p[i][1];
+      data[o + 7 + i * 2] = a;
+      data[o + 8 + i * 2] = h;
+      x = min(x, a);
+      u = max(u, a);
+      z = min(z, h);
+      v = max(v, h);
+    }
+    data[o] = b.c;
+    data[o + 1] = b.w;
+    data[o + 2] = p.length * 2 + 4;
+    data[o + 3] = x;
+    data[o + 4] = z;
+    data[o + 5] = u;
+    data[o + 6] = v;
+    o += 7 + p.length * 2;
   }
-  return new Float32Array(data);
+  return data;
 }
 
 export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
@@ -52,17 +66,29 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
   let old = [],
     cur = [],
     worker,
+    can = typeof OffscreenCanvas === 'function' && typeof Worker === 'function',
+    nap,
     active,
     ready,
     image,
     buffer,
+    marks,
+    extraList,
     extraN;
   const stop = () => {
+    can = false;
+    clearTimeout(nap);
     worker?.terminate();
     worker = active = null;
     old.length = 0;
   };
-  if (typeof OffscreenCanvas === 'function' && typeof Worker === 'function')
+  // The painter leaves after 10 s without a new area. The next area starts it again while the last picture stays on the map.
+  const rest = () => {
+    if (active) return;
+    worker?.terminate();
+    worker = null;
+  };
+  const start = () => {
     try {
       worker = new Worker(new URL('./map-worker.js', import.meta.url), { type: 'module' });
       worker.onerror = stop;
@@ -71,11 +97,16 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         image = data;
         ready = active;
         active = null;
+        clearTimeout(nap);
+        nap = setTimeout(rest, 1e4);
+        nap.unref?.();
         refresh();
       };
     } catch {
       stop();
     }
+  };
+  if (can) start();
 
   // Keep separate networks so national-scale straight lines never replace
   // Seoul geometry when the peninsula atlas finishes loading.
@@ -102,6 +133,19 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     old.length = 0;
   }
 
+  // The long extra list changes about twice a second while driving, nearly always by boxes the map does not show.
+  // The landmarks in it are the same array as long as nothing about them changed, so the map is not painted again.
+  function landmarks(list) {
+    if (!list || (list === extraList && list.length === extraN)) return list ? marks : undefined;
+    extraList = list;
+    extraN = list.length;
+    const next = pack(list, -2);
+    let i = marks?.length === next.length ? 0 : -1;
+    while (i >= 0 && i < next.length) i = marks[i] === next[i] ? i + 1 : -1;
+    if (i < 0) marks = next;
+    return marks;
+  }
+
   function network(x, z, r, coarse) {
     const links = new Set(),
       overview = new Set();
@@ -122,7 +166,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       cz = use ? ready.z : round(z * ppm) / ppm,
       r = half / ppm;
     const col = streamer?.collider,
-      extra = col?.extra;
+      extra = landmarks(col?.extra);
     const cover = (t) => {
       if (t) ctx.drawImage(t.night || t.c, (t.x0 - x) * ppm, (t.z0 - z) * ppm, t.cw * t.step * ppm, t.ch * t.step * ppm);
     };
@@ -144,8 +188,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         !use ||
         old.length !== cur.length ||
         cur.some((a, i) => old[i] !== a) ||
-        extra !== ready.extra ||
-        extraN !== extra?.length
+        extra !== ready.extra
       ) {
         const tiles = [],
           holes = [];
@@ -156,17 +199,14 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
             tiles.push(store.get(a));
           }
         }
-        if (extra) {
-          if (!store.has(extra) || extraN !== extra.length) store.set(extra, pack(extra, -2));
-          tiles.push(store.get(extra));
-          extraN = extra.length;
-        }
+        if (extra) tiles.push(extra);
         cells(cx - r, cz - r, cx + r, cz + r, S, (i, j) => {
           if (!streamer?.roadsOfChunk?.(i, j, true)) holes.push([i * S, j * S, S, S]);
         });
         [old, cur] = [cur, old];
         const state = { x: cx, z: cz, half, ppm },
           data = { ...state, tiles, holes, fly, roads: cfg.road, ...network(cx, cz, r, holes.length) };
+        if (can && !worker) start();
         if (worker) {
           active = { ...state, extra };
           worker.postMessage(data);
@@ -203,7 +243,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       image?.close?.();
       for (const grid of grids) grid.clear();
       old.length = cur.length = 0;
-      ready = image = buffer = null;
+      ready = image = buffer = marks = extraList = null;
     },
   };
 }
