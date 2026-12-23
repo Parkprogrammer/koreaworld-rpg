@@ -46,7 +46,7 @@ assert.ok(le.indexOf('const APP_DEPS') < le.indexOf('export function createLazy'
 
 // 3. 게임 쪽에서 옮긴 파일을 가져오지 않음
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
-const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js']);
+const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js']);
 for (const f of walk('src').filter(f => f.endsWith('.js'))) {
   if (Object.values(MODS).includes(f)) continue;
   for (const [, spec] of fs.readFileSync(f, 'utf8').matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
@@ -64,7 +64,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js', './fleet-contacts.js', './fleet-boat.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
@@ -91,7 +91,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
@@ -206,6 +206,10 @@ for (const f of walk('public/app-ext')) {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/korea-stream.js') {
+    // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
+    assert.deepEqual(imps, ['./earcut.js']);
+    assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js']);
@@ -218,9 +222,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (f === 'public/app-ext/lm-shadow.js') {
-    // Its merged shapes leave memory after the upload and return after a lost graphics context.
-    assert.deepEqual(imps, ['../lib/geometry-rest.js']);
+  } else if (f === 'public/app-ext/han-river.js') {
+    // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
+    assert.deepEqual(imps, ['./han-parts.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js']);

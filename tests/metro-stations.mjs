@@ -5,6 +5,7 @@ import { platformFinishes } from '../public/metro/platform-finishes.js';
 import { architectureFor } from '../public/metro/metro-architecture.js';
 import * as entrances from '../public/metro/metro-entrance.js';
 import { readerTypes, pitch } from '../public/metro/metro-readers.js';
+import { WALL } from '../public/metro/metro-path.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ import { measure, trackBetween, ACCEL, DECK, platformTrain, trainRoom } from '..
 import { createMetroWalk } from '../public/metro/metro-walk.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import make from '../public/app-ext/subway.js';
+import { aimSeat, places } from '../public/metro/metro-passengers.js';
 
 // Neither end of a clear gallery may vanish at a fixed walking distance.
 const corridor=measure([0,8,24,80].map(z=>({x:0,y:0,z,yaw:0})));
@@ -194,7 +196,7 @@ function checkWayfinding(t) {
   group.traverse(o=>{if(o.visible && o.name.startsWith('metro-sign-')) signs.push(o);});
   const count=kind=>signs.filter(m=>m.name==='metro-sign-'+kind).length;
   assert.equal(count('station'),1,t.station.name);
-  assert.equal(count('boarding'),5);
+  assert.equal(count('boarding'),t.line.brand?5:7);
   const half=t.station.name==='강변' && t.line.id==='2';
   assert.equal(count('neighbours'),half?0:1);
   const screen=group.getObjectByName(half?'metro-half-height':'metro-full-height');
@@ -203,7 +205,7 @@ function checkWayfinding(t) {
   assert.equal(leaves.length,2);
   for(const leaf of leaves) {
     assert.ok(leaf.children.some(o=>o.material.transparent));
-    assert.equal(leaf.getObjectByName('metro-sign-caution').count,5);
+    assert.equal(leaf.getObjectByName('metro-sign-caution').count,7);
   }
   assert.equal(count('exit'),1);
   assert.equal(count('passage'),t.doors.length+(t.opposite?2:0));
@@ -555,12 +557,13 @@ try {
   for(const z of [path.hall-9,path.gate-.01,path.gate,path.landing+.15]) {
     view.layers(path,z,false);
     assert.ok(view.root.visible);
-    assert.equal(links.filter(m=>m.visible).length,main.room.mouths.length+Number(z<path.hall));
+    assert.equal(links.filter(m=>m.visible).length,main.room.mouths.filter(m=>m.side!==2 || z<path.landing).length+Number(z<path.hall));
   }
   view.layers(path,path.edge,false);
   assert.ok(farExit.visible && farExit.geometry.attributes.position.count);
   main.cancel();
-  const alt=owners.findIndex((s,i)=>s===jonggak && i>=stations.length);
+  const third=jonggak._xe.find(a=>a.e[3]==='3');
+  const alt=exits.findIndex(e=>Math.hypot(e.x-third.x,e.z-third.z)<.1);
   enter(alt);
   const publicHall=st.metro, bank=publicHall.view.readers;
   assert.deepEqual(publicHall.path.frame(publicHall.path.gate),gatePosition);
@@ -574,16 +577,69 @@ try {
   }
   assert.ok(publicHall.z>=publicHall.path.hall && publicHall.z<publicHall.path.gate);
   assert.ok(publicHall.view.root.visible,'the stair opens into the common hall');
-  const target=publicHall.room.mouths[2];
-  for(let j=0;j<300 && Math.abs(publicHall.x-target.x)>.14;j++)
+  assert.equal(publicHall.path.mouth.side,2,'exit 3 is behind the hall');
+  const target=publicHall.room.mouths.find(m=>m.exit.number==='5');
+  assert.equal(target.side,0);
+  // The walker enters away from the gates, then turns towards them in the room.
+  const back=publicHall.path.gate-1.3;
+  forward(6);
+  assert.ok(publicHall.z<back-1.2 && Math.abs(publicHall.x-publicHall.path.mouth.x)<.1);
+  forward(18);
+  assert.ok(publicHall.z<publicHall.path.gate-2.5 && Math.abs(publicHall.x)<Math.abs(publicHall.path.mouth.x)-1,'guided towards the gates');
+  st.camYaw=publicHall.yaw+Math.PI;
+  for(let j=0;j<500 && Math.abs(publicHall.x-target.x)>.14;j++)
     publicHall.step(.05,[0,Math.sign(publicHall.x-target.x),true]);
   assert.ok(Math.abs(publicHall.x-target.x)<.15);
   st.camYaw=publicHall.yaw;
-  forward(10);
+  for(let j=0;j<120 && publicHall.path.mouth!==target;j++) forward(1);
   assert.equal(publicHall.path.mouth,target);
   assert.equal(publicHall.view.readers,bank);
   forward(Math.ceil(publicHall.path.route.length*4)+10);
   assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
+  assert.equal(entries,beforeFares);
+  // Sadang: 8 is north of the hall. In by 8 and out by 7, both on the wall
+  // beside the gates, without ever looping past the far side of the hall.
+  const sadang=stations.find(s=>s.id==='sadang');
+  const pin=n=>sadang._xe.find(a=>a.e[3]===n);
+  enter(exits.findIndex(e=>Math.hypot(e.x-pin('8').x,e.z-pin('8').z)<.1));
+  const north=st.metro, wall=north.path.gate-1.3;
+  assert.equal(north.path.mouth.side,2);
+  assert.ok(north.path.route.length<75);
+  for(let j=0;j<600 && north.z<north.path.hall;j++) {
+    const last=st.pos.clone();
+    forward(1);
+    assert.ok(st.pos.distanceTo(last)<.6,'level step through the rear door');
+  }
+  forward(24);
+  const seven=north.room.mouths.find(m=>m.exit.number==='7');
+  assert.equal(seven.side,2);
+  north.step(.05,[0,0,false]);
+  for(let j=0;j<500 && Math.abs(north.x-seven.x)>.14;j++) north.step(.05,[0,Math.sign(north.x-seven.x),true]);
+  assert.ok(Math.abs(north.x-seven.x)<.15 && north.z<wall);
+  st.camYaw=north.yaw+Math.PI;
+  for(let j=0;j<120 && north.path.mouth!==seven;j++) forward(1);
+  assert.equal(north.path.mouth,seven,'walk straight through a door beside the gates');
+  // The same key keeps climbing towards the street.
+  forward(Math.ceil(north.path.route.length*4)+10);
+  assert.ok(!st.metro && st.pos.distanceTo(seven.lip)<1.4);
+  // Coming up from the platform side, the chosen exit is found on that wall
+  // too. The view may turn quickly, but never jumps at the threshold.
+  enter(exits.findIndex(e=>Math.hypot(e.x-pin('8').x,e.z-pin('8').z)<.1));
+  const out=st.metro, eight=out.path.mouth;
+  Object.assign(out,{x:0,z:out.path.gate-1.2,turn:null,guide:eight});
+  st.camYaw=out.yaw;
+  out.step(.05,[0,0,false]);
+  const looking=()=>walk.camera.getWorldDirection(new THREE.Vector3());
+  let gaze=looking(), swing=0;
+  for(let j=0;j<450 && out.path.hall+3<out.z;j++) {
+    out.step(.05,[1,0,false]);
+    swing=Math.max(swing,gaze.angleTo(gaze=looking()));
+  }
+  assert.equal(out.path.mouth,eight);
+  assert.ok(out.z<out.path.hall,'guided out through the rear door');
+  assert.ok(swing<.9,'no sudden half turn '+swing);
+  forward(Math.ceil(out.path.route.length*4)+10);
+  assert.ok(!st.metro && st.pos.distanceTo(eight.lip)<1.4);
   assert.equal(entries,beforeFares);
   if(!sample) assert.deepEqual(surfaceStations,new Set(Object.keys(openPlatforms).map(k=>k.split('/')[0])));
   console.log('[PASS] surface exteriors',surfaceStations.size,'stations,',surfaceExits,'approaches');
@@ -663,14 +719,84 @@ try {
     assert.equal(st.metro.station.name,next);
     await exitStation();
   }
+  // The first and the last door of the train open onto the platform too.
+  for(const end of [-1,1]) {
+    enter(stations.findIndex(s=>s.name==='종각'));
+    const t=await board();
+    travel(t);
+    st.camYaw=t.yaw;
+    for(let j=0;j<120;j++) t.step(.05,[t.z<t.path.edge+1.6?-1:0,end,true]);
+    assert.ok(Math.abs(t.x-end*15.85)<.01,'the aisle runs to the cab partition '+t.x);
+    st.camYaw=t.yaw;
+    const side=Math.sign(t.x);
+    for(let j=0;j<40 && Math.abs(t.x)>14.45;j++) t.step(.05,[0,-side,false]);
+    walkOff(t);
+    const out=st.metro;
+    assert.ok(Math.abs(Math.abs(out.x)-14.4)<.05,'left by the end door '+out.x);
+    assert.ok(Math.abs(out.x)<WALL && out.z<out.path.edge-1,'standing on the platform');
+    // Wait there for the next train and board it through the same door.
+    const next=(Math.ceil(now/1000/out.run.headway)+2)*out.run.headway+out.run.times[out.dock]%out.run.headway;
+    now=next*1000+3000;
+    st.camYaw=out.yaw+Math.PI;
+    for(let j=0;j<40 && !out.ride;j++) out.step(.05,[1,0,false]);
+    assert.ok(out.ride,'boarded by the end door');
+    assert.ok(Math.abs(Math.abs(out.x)-14.4)<.7);
+    now+=900;
+    out.step(.05,[0,0,false]);
+    walkOff(out);
+    // Walk the length of the platform back to the stairs.
+    const last=st.metro;
+    st.camYaw=last.yaw;
+    for(let j=0;j<80 && Math.abs(last.x)>.3;j++) last.step(.05,[0,-Math.sign(last.x),true]);
+    assert.ok(Math.abs(last.x)<.31,'the platform is clear from end to end');
+    await exitStation();
+  }
   // Re-enter from just outside the reader, without going to street level.
   enter(stations.findIndex(s=>s.name==='종각'));
   const initial=await board(), initialEntries=entries;
+  // Every free seat of the coach can be taken with F, from either face.
+  initial.ride.manual=true;
+  const car=initial.view.train, centre=initial.path.edge+1.7;
+  const face=initial.run.platforms[initial.shown].island?-1:1;
+  const free=places(false).filter(q=>!initial.view.crowd.taken(q));
+  assert.equal(places(false).length,40);
+  assert.ok(free.length>=30 && free.length<40);
+  for(const q of free) {
+    initial.x=Math.max(-12.7,Math.min(12.7,face*q.x)); initial.z=centre;
+    st.camYaw=initial.yaw+Math.atan2(initial.x-face*q.x,-face*q.z); st.camPitch=.12;
+    initial.step(.05,[0,0,false]);
+    assert.ok(car.getObjectByName('metro-seat-mark').visible,'the seat is shown before sitting');
+    initial.action();
+    assert.equal(initial.ride.seated,q);
+    initial.step(.05,[0,0,false]);
+    car.updateWorldMatrix(true,false);
+    const p=car.worldToLocal(st.pos.clone());
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.01,'sits on that seat');
+    assert.ok(!car.getObjectByName('metro-seat-mark').visible);
+    initial.draw();
+    for(const g of guests) if(g.mode==='sit') {
+      const a=car.worldToLocal(new THREE.Vector3(g.x,g.y,g.z));
+      assert.ok(Math.hypot(a.x-q.x,a.z-q.z)>.4,'nobody shares the seat');
+    }
+    initial.action();
+    assert.ok(!initial.ride.seated);
+  }
+  // An occupied seat gives its place to a free one beside it.
+  const busy=places(false).find(q=>initial.view.crowd.taken(q));
+  initial.x=face*busy.x; initial.z=centre;
+  st.camYaw=initial.yaw+(face*busy.z>0?Math.PI:0);
   controls[1].onclick();
-  assert.equal(initial.ride.seated,true);
-  assert.equal(Math.abs(initial.x),2.4,'seat is between the doors');
+  assert.ok(initial.ride.seated && initial.ride.seated!==busy && !initial.view.crowd.taken(initial.ride.seated));
   controls[1].onclick();
-  assert.equal(initial.ride.seated,false);
+  // Level looks reach the window seat of an express, a look down the aisle seat.
+  for(const q of places(true)) {
+    const s=Math.sign(q.z), window=Math.abs(q.z)>1;
+    assert.equal(aimSeat(true,q.x,0,0,s,window?.1:.4,()=>false),q);
+    assert.notEqual(aimSeat(true,q.x,0,0,s,.1,p=>p===q),q);
+  }
+  initial.front(); assert.ok(initial.ride.cab);
+  initial.action(); assert.ok(!initial.ride.cab,'F leaves the cab');
+  initial.x=2.4; initial.z=centre;
   // Cross the aisle from the seat, then walk along it to the centre door.
   st.camYaw=initial.yaw;
   forward(5);
@@ -841,7 +967,7 @@ try {
     assert.ok(q.route.points.every((p,i,a)=>!i || (p.y-a[i-1].y)*direction>=-.001));
     if(direction>0) {
       const sides=t.room.mouths.map(m=>[m.exit.number,m.side]);
-      assert.deepEqual(sides,[['1',-1],['2',1],['5',1],['6',-1]]);
+      assert.deepEqual(sides,[['1',0],['2',1],['5',1],['6',2]]);
       assert.equal(metroOpening[4],0);
     }
     approachGate();
@@ -859,9 +985,9 @@ try {
     t.cancel();
   }
   // A forward step at the end wall must not send the walker back
-  // into exit 6 when the camera faces the gate up to rounding error.
+  // into exit 2 when the camera faces the gate up to rounding error.
   {
-    const t=konkukEntry('6');
+    const t=konkukEntry('2');
     for(let i=0;i<1400 && t.z<t.path.hall;i++) t.step(1/60,[1,0,true]);
     assert.ok(t.z>=t.path.hall);
     assert.ok(!t.hideSelf,'camera can trail the passenger into a side door');
@@ -869,13 +995,13 @@ try {
     st.camYaw=t.yaw+Math.PI;
     const x=t.x;
     for(let i=0;i<8;i++) t.step(1/60,[1,0,true]);
-    assert.ok(t.z>=t.path.hall && t.x>x+.5);
+    assert.ok(t.z>=t.path.hall && t.x<x-.5);
     t.cancel();
   }
   // Cross the whole public room by foot and use a different end wall.
   {
     const before=entries, t=konkukEntry('6');
-    forward(Math.ceil(t.path.route.length*4)+6);
+    forward(Math.ceil(t.path.route.length*4)+24);
     const target=t.room.mouths.find(m=>m.exit.number==='5');
     st.camYaw=t.yaw+Math.PI;
     for(let i=0;i<600 && t.path.mouth!==target;i++) t.step(.05,[0,-1,true]);

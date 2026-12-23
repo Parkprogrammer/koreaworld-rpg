@@ -3,6 +3,8 @@
 // cameras see it, and parts it cannot copy keep casting by themselves.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 import { createLmShadow } from '../public/app-ext/lm-shadow.js';
 
 const scene = new THREE.Scene(), root = new THREE.Group();
@@ -65,6 +67,17 @@ assert.equal(n, wall.geometry.attributes.position.count + fins.geometry.attribut
   at(105, 47); assert.deepEqual(seen(), all, 'a part in the box was left out');
 }
 
+// A model whose points are rewritten after loading (props set down on the ground) casts from where they are now.
+{
+  const p = wall.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 3);
+  p.needsUpdate = true;
+  const low = () => { let y = Infinity; scene.traverse(o => { if (o.name === 'lm-shadow-batch') for (let i = 0, q = o.geometry.attributes.position, v = new THREE.Vector3(); i < q.count; i++) y = Math.min(y, v.fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld).y); }); return y; };
+  const was = low();
+  for (let i = 0; i < 400; i++) lms.update();
+  assert.ok(low() < was - 2, 'the shadow stayed where the points had been');
+}
+
 // A part that moves twice goes back to casting by itself.
 wall.position.x += 1; scene.updateMatrixWorld(true);
 for (let i = 0; i < 400; i++) lms.update();
@@ -83,3 +96,61 @@ near.removeFromParent();
 for (let i = 0; i < 400; i++) lms.update();
 assert.equal(lms.draws, 0);
 console.log('[PASS] landmark shadow batch');
+
+// Exercise the actual WebGLAttributes transform, including ownership before
+// first draw, without allocating a second set of buffers for a shadow pass.
+const path = 'node_modules/three/src/renderers/webgl/WebGLAttributes.js';
+const { code } = threeLeanPlugin().transform(readFileSync(path, 'utf8'), path);
+const { WebGLAttributes } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+const allocated = new Set(), bindings = [null, {}, {}, {}];
+let uploads = 0;
+const gl = {
+  canvas: new THREE.EventDispatcher(), isContextLost: () => false,
+  ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, COPY_WRITE_BUFFER: 3,
+  ARRAY_BUFFER_BINDING: 1, ELEMENT_ARRAY_BUFFER_BINDING: 2, COPY_WRITE_BUFFER_BINDING: 3,
+  createBuffer() { const b = {}; allocated.add(b); return b; },
+  deleteBuffer(b) { assert.ok(allocated.delete(b)); },
+  getParameter: k => bindings[k],
+  bindBuffer(k, b) { bindings[k] = b; },
+  bufferData(k, size) { assert.equal(typeof size, 'number'); bindings[k].bytes = new Uint8Array(size); },
+  bufferSubData(k, off, data, start, count) {
+    assert.ok(count * 4 <= 1024 * 1024);
+    bindings[k].bytes.set(new Uint8Array(data.buffer, start * 4, count * 4), off);
+    uploads++;
+  },
+};
+const gpu = WebGLAttributes(gl), initial = bindings.slice();
+const big = new THREE.Mesh(new THREE.PlaneGeometry(50, 50, 340, 340));
+big.castShadow = true;
+near.clear().add(big);
+root.add(near);
+renderer.isWebGLRenderer = true;
+renderer.getContext = () => gl;
+const staged = createLmShadow({ THREE, scene, renderer });
+function tick() {
+  const prev = uploads;
+  staged.update();
+  assert.ok(uploads - prev <= 1);
+  assert.ok(bindings.every((b, i) => b === initial[i]));
+  if (!staged.draws) assert.ok(big.castShadow);
+}
+for (let i = 0; i < 400 && !uploads; i++) tick();
+assert.equal(uploads, 1);
+renderer.shadowMap.enabled = false;
+tick();
+assert.equal(allocated.size, 0, 'cancelling a partial batch frees its buffers');
+renderer.shadowMap.enabled = true;
+for (let i = 0; i < 400 && !staged.draws; i++) tick();
+assert.equal(allocated.size, 2);
+const batch = root.getObjectByName('lm-shadow-batch').geometry;
+const position = batch.attributes.position;
+gpu.update(position, gl.ARRAY_BUFFER, 'position');
+assert.deepEqual(gpu.get(position).buffer.bytes, new Uint8Array(position.array.buffer));
+assert.equal(position.takeStagedBuffer, undefined);
+gl.canvas.dispatchEvent({ type: 'webglcontextlost' });
+assert.equal(batch.index.takeStagedBuffer, undefined, 'unclaimed indices must reload after loss');
+assert.equal(allocated.size, 1);
+staged.dispose();
+gpu.remove(position);
+assert.equal(allocated.size, 0);
+console.log('[PASS] sliced shadow uploads, ownership, cancellation and context loss');

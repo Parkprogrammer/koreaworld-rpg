@@ -14,7 +14,8 @@ import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, lendJetLight, capsuleGeo } from './suit.js';
-import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
+import { HAN_BRIDGES } from './hanriver.js';
+import { hanRiverDeps } from './han-river-deps.js';
 import { bridgeSurfaceAt } from './han-geo.js';
 import { planes, inSphere } from './shell-pool.js';
 import { ROOF_PALETTE, CHUNK_SIZE } from './chunk-format.js';
@@ -22,6 +23,7 @@ import { sessionTime } from './session-time.js';
 import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch, warmHidden } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
+import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
@@ -42,6 +44,9 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') === '1';
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
+// Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
+// waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
+for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pixelStorei?.(setting, 0); // UNPACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, SKIP_IMAGES, IMAGE_HEIGHT
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
@@ -63,10 +68,15 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 // 폰은 mobile.js가 곧 그림자를 끈다. 처음부터 꺼 두어 그림자 켠 셰이더 수십 개를 만들었다 버리는 시작 멈춤을 없앤다.
 if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
   renderer.shadowMap.enabled = sun.castShadow = false;
-  // Pictures take most of a phone's graphics memory: pack them on the card once they are uploaded (?texpack=0 keeps them whole).
-  if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') { const up = globalThis.__koopTexUp = []; import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up); }, () => { globalThis.__koopTexUp = undefined; }); }
+}
+// Pictures take most of the graphics memory: pack them on the card once they are uploaded (?texpack=0 keeps them whole).
+if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') {
+  const up = globalThis.__koopTexUp = [], desk = sun.castShadow, bc7 = desk || qP.get('texpack') === 'bc7'; // computers read BC7, phones ASTC
+  import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up, { bc7, limit: desk ? 2e-4 : undefined }); }, () => { globalThis.__koopTexUp = undefined; });
 }
 // The wide building shadow has to exist before the first shader is compiled.
+// The river and bridge builder lives outside the bundle (public/app-ext/han-river.js); fetch it alongside the map.
+const hanUrl = new URL('app-ext/han-river.js', D.baseURI).href, hanMod = import(/* @vite-ignore */ hanUrl).catch(() => import(/* @vite-ignore */ hanUrl + '?again')).catch(e => (console.warn('[river]', e), null));
 const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
 let farShadow;
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
@@ -90,13 +100,13 @@ try {
   await step(UI.st[6], .35);
   const [overviewBuf, hlodBuf] = await Promise.all([
     getJ(assetUrl(manifest.terrain.overview), 'arrayBuffer'),
-    manifest.hlod?.file ? fetch(assetUrl(manifest.hlod.file)).then(r => r.arrayBuffer()) : Promise.resolve(null),
+    manifest.hlod?.file ? getJ(assetUrl(manifest.hlod.file), 'arrayBuffer') : null,
   ]);
   initTerrainOverview(manifest.grid, overviewBuf);
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene);
-  hanRiver = buildHanRiverSystem(scene, manifest.origin, undefined, renderer);
+  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
@@ -135,7 +145,7 @@ const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
 const clampW = p => { p.x = Mn(WB.x1 - 50, Mx(WB.x0 + 50, p.x)); p.z = Mn(WB.z1 - 50, Mx(WB.z0 + 50, p.z)); };
 const surfaceAt = (x, z, c = Infinity, s = 2.8) => {
-  const g = heightAt(x, z);
+  const g = cgcUnder(x, z, c) ?? heightAt(x, z); // 청계천 다리 밑
   return Mx(g, R.landmarks?.platformAt(x, z, c, s) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
 };
 const tch = () => D.body.classList.contains('mb-touch'), T = UI.t, LSK = UI.lsK, HP = UI.hudP, upCam = () => camera.updateProjectionMatrix();
@@ -370,6 +380,7 @@ addEventListener('keydown', e => {
   if (e.repeat || border.busy) return;
   if (st.metro && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName)) {
     if (/^Key[EF]$/.test(e.code)) { e.preventDefault(); st.metro.action(); return; }
+    if (e.code === 'KeyC' && st.metro.ride) return st.metro.front();
     if (/^Key[GBKZ]$/.test(e.code)) return;
   }
   // 여정 모듈이 지금 맡은 키(물가의 Shift+K 등)는 본 게임 키로 쓰지 않음(src/key-claims.js)
@@ -389,7 +400,7 @@ addEventListener('keydown', e => {
   if(st.airView && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code==='KeyC' || (e.code==='KeyV' && st.airRide && !e.shiftKey))){
     e.preventDefault();if(!e.repeat)st.airView.next();return;
   }
-  if(e.code==='KeyE' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && st.airView?.act())return e.preventDefault();
+  if(e.code==='KeyE' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && (st.airView||st.airCabin)?.act())return e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
@@ -671,8 +682,20 @@ const upSun = (x, y, z) => {
   farShadow?.update(x, g, z, alt, sunDir);
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+// Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
+// lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
+// Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
+let airNear = CAMERA_NEAR;
+const flyNear = h => {
+  if (st.mode !== 'fly' || photo || suitCine.on) return airNear = CAMERA_NEAR;
+  const room = Mn(h - 30, camera.position.distanceTo(P) - 4) / 2.5;
+  const open = room > CAMERA_NEAR ? Mn(room, coll.viewRoom(camera.position) / 2.5) : 0;
+  while (airNear > CAMERA_NEAR && airNear > open) airNear /= 2;
+  while (airNear < 2 && airNear * 2.5 < open) airNear *= 2;
+  return airNear;
+};
 const upFog = h => {
-  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
+  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, flyNear(h)) ?? CAMERA_NEAR;
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
@@ -731,7 +754,10 @@ function updateCamera(dt) {
   if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) R.walkCam?.(camera.position, tgt, dt, R.busStops?.stops);
   if(st.hallEye){
-    camera.position.copy(P);camera.position.y+=1.6;
+    camera.position.copy(P);
+    const seat=st.airCabin?.mine;
+    if(seat){camera.position.x-=Ms(st.yaw)*seat.cls.eye[1];camera.position.z-=Mc(st.yaw)*seat.cls.eye[1];}
+    camera.position.y+=seat?seat.eye[1]:1.6;
     tgt.copy(camera.position);tgt.x-=Ms(st.camYaw)*cp;tgt.z-=Mc(st.camYaw)*cp;tgt.y-=Ms(pt);
   }
   if(!st.airView?.inside)st.airRide?.view(camera,tgt);
@@ -1027,20 +1053,24 @@ function drawWorld() {
 // 고른 프레임 간격 (번들 밖 lib/frame-pacer.js). 실기기에서 더 빠르고 고르다고 확인될 때까지 ?pace=1일 때만 켠다.
 let pacer = null;
 if (qP.get('pace') === '1') import(/* @vite-ignore */ new URL('lib/frame-pacer.js', D.baseURI).href).then(m => { pacer = G.pacer = m.framePacer({ phone: isCL }); }, () => {});
+let drawnW = 0, drawnH = 0; // a new canvas size empties it: the next frame must draw, or a blank one flashes by
 function loop(now) {
   requestAnimationFrame(loop);
-  if (D.hidden || contextLost || !warmFrames.ready()) return;
-  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now)) return; }
-  else if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  if (D.hidden || contextLost) return;
+  const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
+  if (!warmFrames.ready() && !(blank && drawnW)) return;
+  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
+  else if (!blank && st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const t0 = performance.now();
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
+  zeroHitch.beginFrame();
   piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
   try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
   if (exploration) piece('exploration', stepExploration, dt);
-  worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  worldFrames++; drawnW = width; drawnH = height; warmFrames.submitted(); env.recordFrame(fdt);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
@@ -1055,7 +1085,7 @@ const G = {
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
   get modalOpen() { return !!(R.ui?.isOpen || anyOpen()); },
-  setSkinMode, makePerson, getPerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
+  setSkinMode, makePerson, getPerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, wadeAt: cgcFloorAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;
 Object.defineProperty(G, 'interact', { get: () => R.interact });

@@ -1,32 +1,47 @@
 // 종량제 봉투, 의류수거함, 분리수거함, 벽걸이 실외기
 import { C, GLOW, courses, ground, range, rng, shade, mix } from './common.mjs';
 
-/** 묶은 봉투 하나. 목으로 갈수록 깊어지는 주름, 매듭과 귀 둘 */
-function bag(k, x, z, r, h, col, seed, { rz = 1, lean = [0, 0] } = {}) {
+/** 묶은 봉투 하나. 목으로 갈수록 깊어지는 주름, 매듭과 귀 둘. print: 앞면에 찍힌 글, face: 글이 보는 쪽(라디안, 0이 +Z), clear: 속이 비치는 재활용 봉투 */
+function bag(k, x, z, r, h, col, seed, { rz = 1, lean = [0, 0], print, ink = INK, face = 0, clear } = {}) {
   const { lv } = k, q = rng(seed), n = lv > 1 ? 20 : lv ? 14 : 8, prof = lv > 1 ? [[.8, 0], [.95, .07], [1.02, .2], [.98, .36], [.87, .52], [.66, .67], [.38, .79], [.15, .87], [.1, .9]] : lv ? [[.82, 0], [1, .12], [1, .32], [.84, .54], [.5, .73], [.14, .87], [.1, .9]] : [[.85, 0], [1.02, .22], [.7, .62], [.12, .88]];
   const a = q() * 6, b = q() * 6, folds = 5 + (q() * 3 | 0), dent = q() * 6.28;
-  const P = (i, j) => {
-    const [pr, ph] = prof[j], t = i / n * Math.PI * 2, neck = Math.max(0, (ph - .4) / .5), side = Math.min(1, ph * 5);
+  const P = (i, j) => S(i / n * Math.PI * 2, ...prof[j]);
+  const S = (t, pr, ph) => {
+    const neck = Math.max(0, (ph - .4) / .5), side = Math.min(1, ph * 5);
     const f = 1 + side * (.055 * Math.sin(t * 2 + a) + .045 * Math.sin(t * 3 + b + ph * 5) - .1 * Math.max(0, Math.cos(t - dent)) * (1 - ph)) + (lv ? (.03 + .16 * neck * (ph < .85 ? 1 : 0)) * side * Math.sin(t * folds + a + ph * 2) : 0) + (lv > 1 ? .028 * side * Math.sin(t * 9 + ph * 17 + b) : 0);
     return [x + Math.cos(t) * pr * r * f + lean[0] * ph, h * ph * (1 + (lv && ph > .1 && ph < .8 ? .03 * Math.sin(t * 3 + b) : 0)), z - Math.sin(t) * pr * r * rz * f + lean[1] * ph];
   };
   const G = range(prof.length, j => range(n, i => P(i, j)));
   const N = (i, j) => { const u = G[j][(i + 1) % n], v = G[j][(i + n - 1) % n], s = G[Math.min(j + 1, prof.length - 1)][i % n], t = G[Math.max(j - 1, 0)][i % n], A = u.map((c, m) => c - v[m]), B = s.map((c, m) => c - t[m]), w = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]], l = Math.hypot(...w) || 1; return w.map(c => c / l); };
   // 접힌 골은 어둡게: 이웃보다 안쪽이면 그늘
-  const K = (i, j) => { const d = p => Math.hypot(p[0] - x - lean[0] * prof[j][1], (p[2] - z - lean[1] * prof[j][1]) / rz), m = (d(G[j][(i + 1) % n]) + d(G[j][(i + n - 1) % n])) / 2 || 1, c = (d(G[j][i % n]) - m) / m; return shade(col, Math.max(.55, Math.min(1.06, .93 + c * 2.6)) * (.72 + .28 * Math.min(1, prof[j][1] * 3))); };
+  const K = (i, j) => { const d = p => Math.hypot(p[0] - x - lean[0] * prof[j][1], (p[2] - z - lean[1] * prof[j][1]) / rz), m = (d(G[j][(i + 1) % n]) + d(G[j][(i + n - 1) % n])) / 2 || 1, c = (d(G[j][i % n]) - m) / m; const v = clear && prof[j][1] < .7 ? mix(col, SEEN[Math.floor(rng(seed * 97 + (i % n) * 31 + j * 7)() * SEEN.length)], .62) : col; return shade(v, Math.max(.55, Math.min(1.06, .93 + c * 2.6)) * (.72 + .28 * Math.min(1, prof[j][1] * 3))); };
   for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < n; i++) { const m = (i + 1) % n; k.face([G[j][i], G[j][m], G[j + 1][m], G[j + 1][i]], col, [N(i, j), N(m, j), N(m, j + 1), N(i, j + 1)], [K(i, j), K(m, j), K(m, j + 1), K(i, j + 1)]); }
+  // 찍힌 글: 평면에 그린 뒤 봉투 살을 따라 감는다. 멀리 버전에는 없다
+  if (print && lv) {
+    const from = k.v.length, w = r * .62, y0 = h * .3, bar = (a, b, y, t) => range(4, i => k.plate(a + (b - a) * i / 4, a + (b - a) * (i + 1) / 4, y, y + t, 0, ink));
+    if (lv > 1) k.text(print, 0, y0 + r * .5, 0, w * 2 / print.length * .92, ink, { t: r * .035, gap: w * .06, rn: 6 }); else for (const u of [.51, .65]) bar(-w, w, y0 + r * u, r * .1);
+    bar(-w, w, y0 + r * .36, r * .035); bar(-w * .8, w * .8, y0 + r * .2, r * .045); bar(-w * .8, w * .5, y0 + r * .06, r * .045);
+    for (const v of k.v.slice(from)) {
+      const o = lv > 1 ? .007 : .013, t = -Math.PI / 2 - face + v[0] / r, ph = v[1] / h, j = prof.findIndex(q => q[1] >= ph), [a, b] = [prof[j - 1], prof[j]], q = S(t, a[0] + (b[0] - a[0]) * (ph - a[1]) / (b[1] - a[1]), ph), c = Math.cos(t), e = -Math.sin(t);
+      v[0] = q[0] + c * o; v[1] = q[1]; v[2] = q[2] + e * o; v[3] = c; v[4] = 0; v[5] = e;
+    }
+  }
   // 매듭 위로 벌어진 귀
   const cx = x + lean[0] * .9, cz = z + lean[1] * .9, y = h * .885, e = q() * 3;
   if (lv) k.lathe(cx, y - .012, cz, [[r * .13, 0], [r * .15, .02], [r * .1, .035]], lv > 1 ? 8 : 5, shade(col, .7));
   const m = lv > 1 ? 5 : lv ? 3 : 2;
   for (let i = 0; i < m; i++) { const t = e + i / m * 6.28, u = [Math.cos(t), -Math.sin(t)], v = [-u[1], u[0]], w = r * .2, o = r * (.24 + .14 * q()), H = h * (.985 + .015 * q()); const A = [cx, y + .01, cz], B = [cx + u[0] * o - v[0] * w, H, cz + u[1] * o - v[1] * w], D = [cx + u[0] * o * 1.2 + v[0] * w, H - .03, cz + u[1] * o * 1.2 + v[1] * w]; k.face([A, B, D], shade(col, 1.02)); k.face([A, D, B], shade(col, .7)); }
 }
-const WHITE = [.62, .63, .62], YEL = [.6, .46, .16], GREY = [.42, .47, .5], PINK = [.62, .47, .46];
-/** 세 봉투, 두 봉투. m은 놓인 모양과 색이 다른 벌 */
-export const bags3 = k => { bag(k, -.27, .06, .27, .6, YEL, 3, { rz: 1.1 }); bag(k, .24, .1, .275, .66, WHITE, 8, { rz: 1.12 }); bag(k, .0, -.17, .26, .775, WHITE, 21, { rz: .95, lean: [.03, 0] }); };
-export const bags3m = k => { bag(k, .27, .08, .27, .62, PINK, 14, { rz: 1.1 }); bag(k, -.22, .13, .26, .54, YEL, 31, { rz: 1.05 }); bag(k, -.04, -.17, .285, .775, GREY, 5, { rz: .92, lean: [-.02, 0] }); };
-export const bags2 = k => { bag(k, -.21, 0, .22, .68, YEL, 9, { rz: .84 }); bag(k, .2, 0, .235, .8, WHITE, 17, { rz: .8, lean: [.02, 0] }); };
-export const bags2m = k => { bag(k, .22, 0, .22, .6, GREY, 25, { rz: .84 }); bag(k, -.17, 0, .245, .8, PINK, 2, { rz: .78, lean: [-.015, 0] }); };
+// 서울 자치구 봉투: 일반용은 흰색에 글이 찍혀 있고 75 L까지, 음식물용은 노란색이고 가정용은 10 L까지라 작다(강동구 안내
+//   https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_002). 재활용은 투명 봉투에 담는다. 글자색과 글 자리, 봉투 치수는 추정. 구 이름, 문장은 넣지 않는다.
+const WHITE = [.66, .67, .65], YEL = [.66, .5, .12], CLEAR = [.5, .56, .59], INK = [.03, .16, .3], RED = [.42, .06, .03];
+const SEEN = [[.62, .7, .74], [.14, .3, .5], [.16, .36, .2], [.7, .7, .68], [.45, .16, .1], [.62, .7, .74], [.34, .25, .15]];
+const T = '종량제봉투', F = '음식물';
+/** 세 봉투, 두 봉투. m은 놓인 모양과 든 것이 다른 벌 */
+export const bags3 = k => { bag(k, -.27, .06, .27, .6, CLEAR, 3, { rz: 1.1, clear: 1 }); bag(k, .24, .1, .275, .66, WHITE, 8, { rz: 1.12, print: T, face: .25 }); bag(k, .0, -.17, .26, .775, WHITE, 21, { rz: .95, lean: [.03, 0], print: T, face: Math.PI - .3 }); };
+export const bags3m = k => { bag(k, .27, .08, .27, .62, WHITE, 14, { rz: 1.1, print: T, face: .35 }); bag(k, -.24, .2, .165, .36, YEL, 31, { rz: 1.05, print: F, ink: RED, face: -.2 }); bag(k, -.04, -.17, .285, .775, CLEAR, 5, { rz: .92, lean: [-.02, 0], clear: 1 }); };
+export const bags2 = k => { bag(k, -.24, .06, .165, .38, YEL, 9, { print: F, ink: RED, face: .2 }); bag(k, .2, 0, .235, .8, WHITE, 17, { rz: .8, lean: [.02, 0], print: T, face: -.15 }); };
+export const bags2m = k => { bag(k, .22, 0, .22, .6, CLEAR, 25, { rz: .84, clear: 1 }); bag(k, -.17, 0, .245, .8, WHITE, 2, { rz: .78, lean: [-.015, 0], print: T, face: .15 }); };
 
 /** 의류수거함: 앞이 낮은 지붕, 투입구 덮개, 자물쇠 달린 문 */
 export function clothesBin(k) {
@@ -79,10 +94,13 @@ export function recycling(k) {
   ground(k, 0, .4, .78);
 }
 
-/** 벽걸이 에어컨 실외기: 벽 z 0, 본체 바닥 y 0. 둥근 팬 그릴, 옆 열교환기, 배관 덮개, ㄱ자 받침 */
+/** 벽걸이 에어컨 실외기: 벽 z 0, 본체 바닥 y 0. 둥근 팬 그릴, 옆 열교환기, 벽에 볼트로 박은 삼각 앵글 받침,
+ *  흰 테이프로 감은 배관이 밸브에서 내려와 받침 앞을 지나 벽 구멍으로 들어가고, 배수 호스가 따로 늘어진다. 치수와 때는 추정. */
 export function wallAc(k) {
   const { lv } = k, B = [.6, .59, .55], x0 = -.395, x1 = .37, z0 = .06, z1 = .35, H = .5, fx = -.12, fy = .25;
-  k.box(x0, x1, 0, H, z0, z1, B, lv > 1 ? 'k' : 'k'); if (lv) k.box(x0 - .003, x1 + .003, H - .012, H + .008, z0, z1 + .006, shade(B, .9), 'kb');
+  const A = [.3, .305, .31], RUST = [.17, .075, .035], TAPE = [.62, .605, .55], HOSE = [.36, .365, .36];
+  k.box(x0, x1, 0, H, z0, z1, B, 'k'); if (lv) k.box(x0 - .003, x1 + .003, H - .012, H + .008, z0, z1 + .006, shade(B, .9), 'kb');
+  k.tone((c, p) => shade(c, .8 + .2 * Math.min(1, p[1] / .5)));                                    // 아래로 갈수록 튄 흙과 때
   k.disc(fx, fy, z1 + .003, .215, lv > 1 ? 24 : lv ? 14 : 8, C.black);
   if (lv) {
     for (let i = 0; i < (lv > 1 ? 5 : 3); i++) { const a = i / (lv > 1 ? 5 : 3) * 6.283, p = (r, t, z) => [fx + Math.cos(a + t) * r, fy + Math.sin(a + t) * r, z]; k.face([p(.05, 0, z1 + .005), p(.19, .15, z1 + .005), p(.2, .62, z1 + .008), p(.06, .75, z1 + .008)], [.12, .125, .13]); }
@@ -91,9 +109,23 @@ export function wallAc(k) {
     k.disc(fx, fy, z1 + .015, .04, lv > 1 ? 12 : 6, B);
     k.plate(.135, .139, .02, H - .02, z1 + .003, shade(B, .45)); k.plate(.2, .33, .36, .42, z1 + .004, [.3, .32, .35]);              // 정비판 이음, 명판(글자 없음)
     const n = lv > 1 ? 9 : 5; for (let i = 0; i < n; i++) { const y = .06 + i * .4 / n, x = x0 - .003; k.face([[x, y, z0 + .03], [x, y, z1 - .03], [x, y + .2 / n, z1 - .03], [x, y + .2 / n, z0 + .03]], shade(B, .3)); }
-    k.box(x1, x1 + .03, .08, .28, z0 + .05, z0 + .17, shade(B, .85), 'l');                         // 밸브 덮개
-    k.pipe(lv > 1 ? [[x1 + .015, .1, .15], [x1 - .005, -.05, .13], [x1 - .02, -.08, .06], [x1 - .02, -.08, .005]] : [[x1 + .012, .1, .14], [x1 - .02, -.07, .02]], .017, lv > 1 ? 6 : 3, [.55, .54, .5]);
-    if (lv > 1) { k.plate(.215, .315, .372, .38, z1 + .006, C.black); k.plate(.215, .28, .396, .404, z1 + .006, C.black); for (const x of [.16, .37]) for (const y of [.03, .47]) k.disc(x, y, z1 + .005, .007, 6, C.iron); for (const x of [-.34, .1]) k.cb(x, H + .004, .2, .05, .004, .02, C.iron, 'b'); }
+    k.box(x1, x1 + .03, .08, .28, z0 + .05, z0 + .17, shade(B, .8), 'l');                         // 밸브 덮개
+    if (lv > 1) { k.plate(.215, .315, .372, .38, z1 + .006, C.black); k.plate(.215, .28, .396, .404, z1 + .006, C.black); for (const x of [.16, .35]) for (const y of [.03, .47]) k.disc(x, y, z1 + .005, .007, 6, C.iron); for (const x of [-.34, .1]) k.cb(x, H + .004, .2, .05, .004, .02, C.iron, 'b'); }
   } else k.disc(fx, fy, z1 + .006, .05, 5, shade(B, .8));
-  for (const x of [-.28, .28]) { k.box(x - .018, x + .018, -.03, 0, .005, z1 - .01, C.steel, 'k'); if (lv) { k.box(x - .018, x + .018, -.11, .06, .005, .015, C.steel, 'k'); k.rod([x, -.1, .015], [x, -.02, .26], .012, 3, C.steel); } if (lv > 1) for (const y of [-.085, .035]) k.lathe(x, y, .015, [[.009, 0], [.009, .009]], 6, C.iron, { axis: 'z' }); }
+  // 배관 다발: 테이프를 감은 결(디테일은 마디마다 명암), 벽 구멍은 퍼티로 메운 테
+  const run = lv > 1 ? [[.368, .12, .15], [.366, .02, .15], [.362, -.08, .145], [.345, -.155, .125], [.3, -.2, .095], [.24, -.215, .076], [.17, -.225, .068], [.1, -.232, .062], [.055, -.24, .04], [.045, -.245, .004]]
+    : lv ? [[.366, .1, .15], [.36, -.09, .145], [.29, -.205, .085], [.09, -.23, .062], [.05, -.245, .004]] : [[.35, .02, .14], [.29, -.2, .08], [.06, -.24, .01]];
+  run.slice(1).forEach((b, i) => k.rod(run[i], b, .027, lv > 1 ? 7 : lv ? 5 : 3, shade(TAPE, lv > 1 && i % 2 ? .86 : 1)));
+  if (lv) k.disc(.045, -.245, .005, .052, lv > 1 ? 12 : 7, [.42, .4, .36]);
+  if (lv) k.pipe(lv > 1 ? [[-.16, .004, .2], [-.165, -.07, .19], [-.15, -.15, .1], [-.13, -.22, .04], [-.128, -.385, .022]] : [[-.16, 0, .2], [-.15, -.14, .11], [-.128, -.385, .022]], .011, lv > 1 ? 6 : 3, HOSE);
+  // 삼각 앵글 받침: 벽 다리, 수평 팔, 빗대. 벽 쪽과 용접 자리는 녹이 슬었다
+  for (const x of [-.285, .265]) {
+    k.box(x - .02, x + .02, -.03, 0, .004, z1 + .012, A, lv ? 'k' : 'kt');
+    if (!lv) { k.rod([x, -.31, .01], [x, -.03, .31], .016, 3, A); continue; }
+    k.box(x - .02, x + .02, -.35, -.03, .003, .011, A, 'kt'); k.box(x - .02, x - .012, -.35, -.03, .011, .034, shade(A, .85), 'kt');
+    k.rod([x, -.325, .02], [x, -.028, .315], .013, 4, shade(A, .9));
+    for (const y of [-.3, -.09]) if (lv > 1) k.lathe(x + .005, y, .011, [[.012, 0], [.011, .01]], 6, RUST, { axis: 'z' }); else k.plate(x - .008, x + .016, y - .012, y + .012, .013, RUST);
+    if (lv > 1) { k.plate(x - .012, x + .02, -.34, -.316, .0125, RUST); k.box(x - .021, x + .021, -.031, -.012, z1 - .06, z1 + .013, RUST, 'kt'); for (const z of [.1, .3]) k.cb(x, -.001, z, .05, .012, .04, C.black, 'b'); }
+  }
+  for (const v of k.v) v[2] = Math.max(v[2], .001);                                               // 비스듬한 관 끝이 벽 속으로 들어가지 않게
 }

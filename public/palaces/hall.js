@@ -30,6 +30,8 @@ function* doors(model,c){
   model.traverse(o=>{if(o.isMesh&&(c.survey||partsToMove.test(o.material.name)))meshes.push(o)});
   for(const o of meshes){
     const mat=inv.clone().multiply(o.matrixWorld),g=o.geometry,idx=g.index;
+    // Some scans rely on flat shading. Door slices need vertex normals.
+    if(!g.attributes.normal)g.computeVertexNormals();
     const {position:p,normal:n,uv:t,color:shade}=g.attributes;
     // GLTFLoader already has the source bounds. Reject whole parts before
     // transforming millions of vertices. Leave the original index untouched.
@@ -41,10 +43,14 @@ function* doors(model,c){
     // Keep static indices in their native width even on multi-million triangle lattices.
     if(!idx)continue;
     let keep,used=0,first=0;
-    const vertex=(v,i)=>[...v.toArray(),...dir.fromBufferAttribute(n,i).applyNormalMatrix(normal).toArray(),t.getX(i),t.getY(i),shade?.getX(i)??1,shade?.getY(i)??1,shade?.getZ(i)??1];
+    const vertex=(v,i)=>{
+      dir.fromBufferAttribute(n,i).applyNormalMatrix(normal);
+      return [v.x,v.y,v.z,dir.x,dir.y,dir.z,t.getX(i),t.getY(i),shade?.getX(i)??1,shade?.getY(i)??1,shade?.getZ(i)??1];
+    };
+    const planes=[[2,z-slab,1],[2,z+slab,0],[0,-w,1],[0,w,0],[1,h,1],[1,high,0]];
     const a=new T.Vector3(),b=a.clone(),d=a.clone();
     for(let k=0;k<idx.count;k+=3){
-      if(k%24576===0)yield;
+      if(k%3072===0)yield;
       const A=idx.getX(k),B=idx.getX(k+1),C=idx.getX(k+2);
       a.fromBufferAttribute(p,A).applyMatrix4(mat);
       b.fromBufferAttribute(p,B).applyMatrix4(mat);
@@ -55,10 +61,20 @@ function* doors(model,c){
         continue;
       }
       keep??=new idx.array.constructor(idx.count);
-      keep.set(idx.array.subarray(first,k),used);
+      if(first<k)keep.set(idx.array.subarray(first,k),used);
       used+=k-first;first=k+3;
       let poly=[vertex(a,A),vertex(b,B),vertex(d,C)];
-      for(const [axis,value,side] of [[2,z-slab,1],[2,z+slab,0],[0,-w,1],[0,w,0],[1,h,1],[1,high,0]]){
+      // A triangle already inside one leaf needs no clipping. Match split's
+      // open lower and closed upper planes, including the centre seam.
+      const onLeft=a.x<=0;
+      if(onLeft===(b.x<=0)&&onLeft===(d.x<=0)&&
+         Math.min(a.x,b.x,d.x)>-w&&Math.max(a.x,b.x,d.x)<=w&&
+         Math.min(a.y,b.y,d.y)>h&&Math.max(a.y,b.y,d.y)<=high&&
+         Math.min(a.z,b.z,d.z)>z-slab&&Math.max(a.z,b.z,d.z)<=z+slab){
+        append(parts[onLeft?0:1],poly);
+        continue;
+      }
+      for(const [axis,value,side] of planes){
         const q=split(poly,axis,value);append(parts[2],q[1-side]);poly=q[side];
         if(!poly.length)break;
       }
@@ -158,14 +174,14 @@ export function installHall(id,model,s,signal){
 async function sliceHall(work,signal){
   while(!signal.aborted){
     const start=performance.now();
-    do{if(work.next().done)return}while(performance.now()-start<5);
+    do{if(work.next().done)return}while(performance.now()-start<2);
     if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
     else await new Promise(done=>setTimeout(done,0));
   }
 }
 function* buildHall(id,model,s){
-  const c=s?{survey:s,title:s.title,story:s.story,h:s.h,z:s.door,w:.86/s.scale,
-    high:s.h+2.22/s.scale,slab:.57/s.scale}:halls[id];if(!c)return;
+  const c=s?{survey:s,title:s.title,story:s.story,h:s.portal?s.base:s.h,z:s.portal||s.door,w:.86/s.scale,
+    high:s.portal?s.base+2.65/s.scale:s.h+2.22/s.scale,slab:.57/s.scale}:halls[id];if(!c)return;
   model.traverse(o=>{
     if(!o.isMesh)return;
     const m=o.material;
@@ -302,7 +318,7 @@ function surveyFloor(r,x,z){
     if(s.id==='15115300'&&Math.min(X,Z)>2.5)return null;
     if(Math.max(X,Z)<13)return null;
   }
-  const passage=s.h&&lane&&(abs(z-s.door)<c.slab+.21||s.outer&&abs(z-s.outer)<c.slab+.21);
+  const passage=s.portal?X<c.w-.24&&abs(z-c.z)<c.slab+.18:s.h&&lane&&(abs(z-s.door)<c.slab+.21||s.outer&&abs(z-s.outer)<c.slab+.21);
   if(passage&&!s.open&&open<.86)return false;
   if(!passage&&edge<=0){
     const col=Math.floor((x+w)*6),row=Math.floor((z+d)*6);
@@ -318,7 +334,7 @@ function surveyFloor(r,x,z){
     y+=(s.h-s.base)*t;
   }
   if(s.id==='15115303'&&abs(X-6)<5&&Z<5)y+=.98;
-  return {inside,near,eye:inside||near||!!s.gate,y,blend:clamp(edge*s.scale/4.9)};
+  return {inside,near,eye:inside||near||!!s.gate,y,blend:s.precinct?clamp(1+edge*s.scale/3):clamp(edge*s.scale/4.9)};
 }
 function reset(){
   if(active){
@@ -346,7 +362,7 @@ export function hallStep(P,oldX,oldZ,dt,st,heightAt){
     if(c.z&&!c.survey?.open){
       if(a.z<c.z+1.48&&a.z>c.z-.6&&abs(a.x)<c.w+.4&&r.open>.85)r.target=true;
       if(a.z>c.z+5.5)r.target=false;
-      if(c.gate)r.target=abs(a.z-c.z)<7&&abs(a.x)<4.2;
+      if(c.gate||c.survey?.portal)r.target=abs(a.z-c.z)<7&&abs(a.x)<4.2;
       r.open=clamp(r.open+(r.target?1:-1)*dt*1.6);
       const angle=r.open*r.open*(3-2*r.open)*Math.PI/2;
       for(let i=0;i<r.leaves.length;i++)r.leaves[i].rotation.y=i%2?angle:-angle;

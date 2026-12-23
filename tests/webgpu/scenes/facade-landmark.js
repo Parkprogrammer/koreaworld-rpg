@@ -1,8 +1,9 @@
 // Far boxes, sign letters, projecting signs and the landmark patches.
 import { json } from '../kit.js';
 import { blocks, camera, converted, daylight, picture, steady, steadySlopes, streetMaterials } from './facade-kit.js';
-import { prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
+import { eveningFill, eveningWall, prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
 import { lightPalace, prepareNight } from '/src/landmarks/night.js';
+import { flowChannel, flowSheet, jetGeometry, jetMaterial, useThree } from '/public/app-ext/fountains.js';
 import { mergeLandmarkGlb } from '/src/landmarks/merge-glb.js';
 import { getSignAtlas, getSignMaterial, setSignFinish } from '/src/sign-glyphs.js';
 
@@ -69,9 +70,11 @@ async function landmarks(T) {
     ['Curtainwall glass', {}, ''], ['Masonry', {}, ''], ['Pearl glazing', maps, ''], ['Station screens', maps, ''], ['Station dial', maps, ''], ['Sky glazing', maps, 'x', front], ['JonggakStone', {}, ''],
     ['stone', {}, 'gyeongju-cheomseongdae'], ['Timber_Dancheong', {}, 'jongmyo'], ['hall', {}, 'gwangmyeong-ktx'], ['DaejeonKorailTowers_panel', {}, 'daejeon-korail-towers'], ['gochang_panel', {}, 'gochang-dolmen-park'], ['mandaeru_panel', {}, 'andong-byeongsanseowon-mandaeru'], ['roof', {}, 'changdeokgung-donhwamun'], ['x_panel', {}, 'buyeo-naseong-east-gate'],
   ];
+  if (T.MeshStandardNodeMaterial && (await import('/src/webgpu/ports/facade.js')).patched.some(([is]) => is({ fragmentShader: 'uniform float uFacadeFill;' }))) throw new Error('a landmark is taken for a wall of the city');
   list.forEach(([name, more, id, frontage], i) => {
     const m = new T.MeshStandardMaterial({ name, color: C, roughness: .4, metalness: .2, emissive: 0x443322, ...more }), g = new T.BoxGeometry(8, 14, 8);
     prepareLandmarkMaterial(m, undefined, time, frontage, id);
+    eveningWall(m);
     const mesh = new T.Mesh(g, converted(T, m)); mesh.position.set((i % 8) * 11 - 38, 7, -(i / 8 | 0) * 22); scene.add(mesh);
   });
   const ashlar = patchedBy(T, { vertexColors: true, roughness: .8 }, s => {
@@ -80,7 +83,8 @@ async function landmarks(T) {
   });
   const stone = new T.Mesh(blocks(T, [{ x: 0, z: 0, w: 30, d: 8, h: 9, c: [.6, .56, .5] }]), converted(T, ashlar)); stone.position.set(0, 0, 24); scene.add(stone);
   daylight(T, scene);
-  return { scene, views: [['front', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70)], ['corner', camera(T, [46, 24, 40], [0, 4, -4], 60), () => { time.value = 9; }], ['close', camera(T, [-14, 5, 14], [-26, 7, 0], 60)], ['stone', camera(T, [3, 3, 38], [0, 4, 24], 50)]] };
+  return { scene, views: [['front', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70)], ['corner', camera(T, [46, 24, 40], [0, 4, -4], 60), () => { time.value = 9; }], ['close', camera(T, [-14, 5, 14], [-26, 7, 0], 60)], ['stone', camera(T, [3, 3, 38], [0, 4, 24], 50)],
+    ['evening', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70), () => { eveningFill.value = .05; }]] };
 }
 
 // Two merged landmarks share a program and must keep their own roughness, colours and maps.
@@ -142,4 +146,20 @@ async function night(T) {
   const evening = () => { windowRates.value = [.5, .16, .76, .9]; }, late = () => { windowRates.value = [.1, .1, .3, .3]; };
   return { scene, views: [['evening', camera(T, [.7, 9.3, 40], [.2, 8.1, 0], 55), evening], ['late', camera(T, [14, 9, 18], [14, 9, 0], 60), late], ['hotel', camera(T, [60, 9, 74], [60, 9, 53], 55), evening]] };
 }
-export default { hlod, letters, projecting, landmarks, merged, night };
+
+// Upright jets, arcs, splashes and mist, the sliding cascade sheet and the history channel.
+async function fountains(T) {
+  useThree(T);
+  const scene = new T.Scene(), time = { value: 12.3 }, jets = [];
+  for (let i = 0; i < 12; i++) jets.push({ at: [i % 4 * 1.4 - 5, 0, (i / 4 | 0) * 1.6], h: 1.6 + i % 3 * .5, phase: i * .7, still: i % 2, glow: i % 3 ? [-1, 0, 0] : [.3, .8, 1], splash: .4 });
+  for (let i = 0; i < 6; i++) jets.push({ kind: 1, at: [2, 0, i * .7], h: 3, phase: i, to: [5, 0], glow: [.6, .7, 1], splash: .4 }, { kind: 3, at: [i - 2, .5, -2.6], h: .7, phase: i * 2.7, glow: [.3, .3, .6] });
+  const painted = k => picture(T, 256, (x, y) => [.45 + .4 * Math.sin(x * 40 + k) * Math.sin(y * 34), .5 + .3 * Math.sin(x * 23 + y * 9), .55 + .3 * Math.sin(y * 50 + k), 1]);
+  const sheet = new T.MeshStandardMaterial({ map: painted(0), emissiveMap: painted(2), emissive: 0x556688, roughness: .3 }), channel = new T.MeshStandardMaterial({ color: 0x5d8fa6, roughness: .2 });
+  flowSheet(sheet, time); flowChannel(channel, time);
+  const spray = new T.Mesh(jetGeometry(jets), converted(T, Object.assign(jetMaterial(time, 60), { emissiveIntensity: .5 }))); spray.renderOrder = 2;
+  const back = new T.Mesh(new T.PlaneGeometry(12, 6).translate(0, 3, -4), converted(T, sheet)), floor = new T.Mesh(new T.PlaneGeometry(16, 10).rotateX(-Math.PI / 2), converted(T, channel));
+  scene.add(spray, back, floor);
+  daylight(T, scene);
+  return { scene, views: [['front', camera(T, [0, 2.2, 11], [0, 1.8, 0])], ['later', camera(T, [6, 1.7, 9], [1, 1.6, 0]), () => { time.value = 13.1; }]] };
+}
+export default { hlod, letters, projecting, landmarks, merged, night, fountains };

@@ -3,7 +3,8 @@
 //   Which floor, colour and shape: estimates. The source lists no floor, so tenants fill the floors from the second one up.
 //   Where: the wall that already carries the building's street signs. A stack of boxes stands out from one end of the wall,
 //   wide names lie on the bands between floors. Same material and glyphs as the shop signs, one draw call for all of them.
-import { shopWords } from './shop-words.js';
+import { createRays } from './ray-cells.js';
+import { shopWords, storeFronts } from './shop-words.js';
 
 const RANGE = 300, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
@@ -26,6 +27,9 @@ export function inside(x, z, p) {
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) hit = !hit;
   return hit;
 }
+
+// Metres to lift a board from y0 to y1 so that a ledge with its top at this height does not hide it. A coping at the roof is no reason to lift.
+export const clearOf = (top, y0, y1, roof) => { const lift = Math.max(0, top + .35 - y0); return y1 + lift <= roof - .8 ? lift : 0; };
 
 // The wall with the most street signs: start, direction along it (left to right seen from the street), outward, length.
 export function streetWall(b, signs) {
@@ -54,7 +58,8 @@ export function streetWall(b, signs) {
 // Signs of one building: { t, y, w, h, name, side } in metres. side: a box standing out from the wall.
 //   taken: [t0, t1, y0, y1] of signs already on the wall. y is the bottom edge, measured from base.
 //   open(t): false where a neighbour stands in front of the wall there.
-export function layout(wall, height, tenants, taken, open = () => true) {
+//   step, sill: storey height and ground level of the drawn facade, so that wide names centre on its floor lines and not on the windows.
+export function layout(wall, height, tenants, taken, open = () => true, step = 0, sill = 0) {
   const top = Math.min(TOP, Math.floor((height - 1.2 - GROUND) / FLOOR) + 1), out = [];
   if (top < 2) return out;
   const free = (t0, t1, y0, y1) => !taken.some(o => t0 < o[1] + GAP && t1 > o[0] - GAP && y0 < o[3] + GAP && y1 > o[2] - GAP);
@@ -79,7 +84,7 @@ export function layout(wall, height, tenants, taken, open = () => true) {
   // then some of the others: a box and a wide name together are common.
   list = [...list, ...out.map(s => s.name).filter(n => hash(n) % 4)];
   for (let floor = 2; floor <= top && list.length; floor++) {
-    const y = GROUND + (floor - 1) * FLOOR - .55;
+    const y = step ? sill + floor * step - .475 : GROUND + (floor - 1) * FLOOR - .55;
     let used = 0;
     for (const f of [.3, .7, .5]) {
       if (!list.length) break;
@@ -98,7 +103,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], rev: 0 };
   let mesh = null, key = '', job = null, raf = 0, dead = false;
   const color = new THREE.Color(), rgb = (hex, k = 1) => { color.set(hex); return [color.r * k, color.g * k, color.b * k]; };
-  const white = [0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster();
+  const white = [0, 0], frame = [0, 0, 0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster(), rays = createRays(THREE);
   ray.layers.enable(27); // models drawn together by app-ext/block-draw.js
 
   // Flat rectangle facing (nx, nz), d in front of (x, z), from x0 to x1 to the right as the viewer sees it.
@@ -135,7 +140,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     }
   }
   function sign(B, wall, base, off, s) {
-    const [bg, ink] = COLORS[hash(s.name) % COLORS.length], board = rgb(bg), edge = rgb('#5b5f63'), face = rgb(ink), [own, kind] = lines(s.name);
+    const [bg, ink] = COLORS[hash(s.name) % COLORS.length], board = rgb(bg), edge = rgb('#8b9094', .8), arm = rgb('#4c5054'), face = rgb(ink), [own, kind] = lines(s.name);
     const y0 = base + s.y, y1 = y0 + s.h, x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off;
     B.rects.push(x, z, y0, y1, s.side ? .15 : s.w / 2, wall.nx, wall.nz);
     const write = (cx, cz, nx, nz, d, w) => {
@@ -150,7 +155,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     };
     if (!s.side) {
       const hw = s.w / 2;
-      quad(B, x, z, wall.nx, wall.nz, .2, -hw, hw, y0, y1, white, board, .95);
+      quad(B, x, z, wall.nx, wall.nz, .2, -hw, hw, y0, y1, frame, board, .95);
       cap(B, x, z, wall.nx, wall.nz, hw, -.05, .2, y1, true, edge); cap(B, x, z, wall.nx, wall.nz, hw, -.05, .2, y0, false, edge);
       for (const e of [-1, 1]) {
         const ex = x + wall.nz * hw * e + wall.nx * .075, ez = z - wall.nx * hw * e + wall.nz * .075;
@@ -162,9 +167,9 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const cx = x + wall.nx * (.22 + s.w / 2), cz = z + wall.nz * (.22 + s.w / 2), T = .11;
     for (const e of [-1, 1]) {
       const fx = wall.rx * e, fz = wall.rz * e;
-      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, white, board, .95);
+      quad(B, cx, cz, fx, fz, T, -s.w / 2, s.w / 2, y0, y1, frame, board, .95);
       write(cx, cz, fx, fz, T + .03, s.w);
-      for (const y of [y0 + .15, y1 - .2]) quad(B, x + wall.nx * .11, z + wall.nz * .11, fx, fz, .03, -.13, .13, y, y + .05, white, edge, 0);
+      for (const y of [y0 + .15, y1 - .2]) quad(B, x + wall.nx * .11, z + wall.nz * .11, fx, fz, .03, -.13, .13, y, y + .06, white, arm, 0);
     }
     quad(B, cx, cz, wall.nx, wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
     quad(B, cx, cz, -wall.nx, -wall.nz, s.w / 2, -T, T, y0, y1, white, edge, 0);
@@ -172,18 +177,34 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   }
 
   // Modelled buildings stand a little in front of or behind the outline: metres from the outline to the drawn wall.
-  // One mesh per step, since a ray through a whole block takes several milliseconds.
+  // Meshes are taken one by one, with a pause after each.
   function* wallOffset(models, wall, t, y) {
     let far = 8;
     ray.ray.origin.set(wall.ax + wall.rx * t + wall.nx * 4, y, wall.az + wall.rz * t + wall.nz * 4);
     ray.ray.direction.set(-wall.nx, 0, -wall.nz);
     for (const o of models) {
+      while (!(globalThis.__koopRest?.whole(o.geometry) ?? true)) yield; // the block's numbers may rest on disk (lib/geometry-rest.js)
       ray.far = far;
-      const hit = ray.intersectObject(o, false)[0];
+      const hit = yield* rays.first(ray, o);
       if (hit) far = hit.distance;
       yield;
     }
     return models.length && far < 8 ? 4 - far : 0;
+  }
+
+  // A ledge between two floors can stand half a metre out and hide a flat board from the pavement: metres to lift the board clear of it.
+  function* overLedge(frames, wall, t, off, y0, y1, roof) {
+    let top = -Infinity;
+    ray.ray.origin.set(wall.ax + wall.rx * t + wall.nx * (off + .35), y1 + .4, wall.az + wall.rz * t + wall.nz * (off + .35));
+    ray.ray.direction.set(0, -1, 0);
+    ray.far = y1 - y0 + 1.2;
+    for (const o of frames) {
+      while (!(globalThis.__koopRest?.whole(o.geometry) ?? true)) yield;
+      const hit = yield* rays.first(ray, o);
+      if (hit) top = Math.max(top, hit.point.y);
+      yield;
+    }
+    return clearOf(top, y0, y1, roof);
   }
 
   // Finished signs of a building stay as they are until its street signs or the modelled blocks change.
@@ -207,15 +228,20 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       const x = wall.ax + wall.rx * (t + side) + wall.nx * depth, z = wall.az + wall.rz * (t + side) + wall.nz * depth;
       return others.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && inside(x, z, o.pts));
     });
-    const near = models.filter(m => Math.hypot(m.x - wall.ax, m.z - wall.az) < m.r).flatMap(m => m.walls), probed = new Map();
-    for (const s of layout(wall, height, [...names].sort((a, b) => hash(a) - hash(b)), taken, open)) {
+    const close = models.filter(m => Math.hypot(m.x - wall.ax, m.z - wall.az) < m.r), near = close.flatMap(m => m.walls), frames = close.flatMap(m => m.frames), probed = new Map();
+    // Rows of the worker's facade (b.fl). A modelled building nearby may have rows of its own.
+    let cx = 0, cz = 0;
+    for (let i = 0; i < b.pts.length; i += 2) { cx += b.pts[i] * 2 / b.pts.length; cz += b.pts[i + 1] * 2 / b.pts.length; }
+    const ground = game().streamer.terrainHeightAt(cx, cz), storey = close.length || !b.fl ? 0 : (base + height - .9 - ground) / b.fl, step = storey > 2.4 && storey < 5 ? storey : 0;
+    for (const s of layout(wall, height, [...names].sort((a, b) => hash(a) - hash(b)), taken, open, step, ground - base)) {
       // A stack shares one probe per three floors. Wide names are probed one by one.
       const at = s.side ? s.t.toFixed(1) + '|' + Math.floor(s.y / 10.8) : s;
       if (!probed.has(at)) probed.set(at, yield* wallOffset(near, wall, s.t, base + s.y + s.h / 2));
       const off = probed.get(at);
       // No wall within reach here: a step back, a recess or open air.
       if (Math.abs(off) > 1.6) continue;
-      sign(B, wall, base, off, s); count++;
+      const lift = s.side ? 0 : yield* overLedge(frames, wall, s.t, off, base + s.y, base + s.y + s.h, base + height);
+      sign(B, wall, base, off, lift ? { ...s, y: s.y + lift } : s); count++;
       yield;
     }
     return [B, count];
@@ -226,8 +252,10 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const street = empty(), parts = [street], kept = new Map();
     let count = 0, houses = 0, words = 0;
     atlas.solidUv(white);
-    const all = tiles.flatMap(t => t.blds), porches = all.filter(b => b.porch).map(b => b.porch);
-    for (const { front, data } of tiles) words += yield* shopWords(front, data.rects || [], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => {
+    // Spread over a board, the white cell makes the sign shader draw an aluminium edge (lettering.1.glsl).
+    [17, 17, 47, 47].forEach((px, i) => { frame[i] = white[i & 1] * px / 32; });
+    const all = tiles.flatMap(t => t.blds), porches = all.filter(b => b.porch).map(b => b.porch), stores = storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz);
+    for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores], px, pz, (x, z, nx, nz, d, word, w, y, h, dark) => {
       text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
     }, porches);
@@ -289,7 +317,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (e?.signMesh) near.push([tx, tz, e]);
     }
     const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/street$/.test(o.name));
-    const next = [px, pz, ...near.map(n => n[2].signMesh.id), ...heroes.map(o => o.id)].join();
+    const next = [px, pz, ...near.map(n => n[2].signMesh.id), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length].join();
     if (next === key) return;
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
     try {
@@ -301,9 +329,9 @@ export function createFloorSigns({ atlas, THREE }, scene) {
         box.setFromObject(o);
         const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2, r = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
         if (Math.hypot(x - px, z - pz) < RANGE + r) {
-          const walls = [];
-          o.traverse(m => { if (m.isMesh && /^(Masonry|Sky glazing)$/.test(m.material?.name)) walls.push(m); });
-          models.push({ walls, x, z, r });
+          const walls = [], frames = [];
+          o.traverse(m => { if (m.isMesh && /^(Masonry|Sky glazing)$/.test(m.material?.name)) walls.push(m); else if (m.isMesh && m.material?.name === 'Window frames') frames.push(m); });
+          models.push({ walls, frames, x, z, r });
         }
       }
       const g = build(px, pz, tiles, models, heroes.map(o => o.id).join()), material = near[0]?.[2].signMesh?.material;
@@ -321,7 +349,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
         };
         run();
       });
-    } finally { job = null; stats.busy = false; }
+    } finally { job = null; stats.busy = false; rays.forget(); }
   }
   const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn('floor signs', e); }), 1000);
   return { dispose() { dead = true; clearInterval(timer); cancelAnimationFrame(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };

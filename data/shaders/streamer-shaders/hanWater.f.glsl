@@ -247,7 +247,9 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
         vec2 p=.5+.5*q.xy/max(q.w,.1);
         if(q.w<=.1||p.y>.998)break;
         float z=mirrorDepth(clamp(p,vec2(.002),vec2(.998)));
-        if(q.w>z*1.0005+.02){
+        // The river itself is in the depth too. Far out one pixel spans many
+        // metres of it, so what lies at water level is never an obstacle.
+        if(q.w>z*1.0005+.02&&mix(cameraPosition.y,vW.y+ray.y*far,z/q.w)>vW.y+.12){
           travel=length(cameraPosition+(vW+ray*far-cameraPosition)*(z/q.w)-vW);
           break;
         }
@@ -268,6 +270,8 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
     // Someone standing between the eye and this water is not in the mirror.
     float z=mirrorDepth(clamp(uv,vec2(.002),vec2(.998)));
     trust*=S(.72,.94,z*length(at-cameraPosition)/(clip.w*dist));
+    // Nor is the river's own surface.
+    trust*=S(.05,.3,mix(cameraPosition.y,at.y,z/clip.w)-vW.y);
   }
   // Past the top of the picture, hold its last row for a while.
   trust*=1.-S(1.02,1.75,uv.y);
@@ -302,7 +306,7 @@ void main(){
   }
   float h=w.x*2.-.93,spk=.5;
   if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
-  float de=exp(-dm*.0017),ea=S(.0002,.0025,min(vU,1.-vU)+(h-.07)*.004),wb=1.-ea;
+  float de=exp(-dm*.0017),ea=S(-79.,-64.,min(vU,1.-vU)*length(vBank.xy)),wb=1.-ea;
   // Keep the broad motion, but reduce its slope to 40% of the old
   // value. Reuse the moving noise to bend and vary short wave packets
   // independently of the camera, without an extra noise lookup.
@@ -426,10 +430,7 @@ skyline(col,vec4(10985.55,5991.30,37.52,569.47),vec3(.48,.59,.78),vec3(1.,.81,.4
   vec3 shine=vec3(0.);
   vec2 site=vW.xz-vec2(1526.51,6035.68);
   if(uF.z>.01 && dot(site,site)<160000. && dm<1800. && eye>.01){
-    // The standard 18 percent bank blend covers the whole Banpo inlet.
-    // Fade at the actual edge of the ribbon and keep the terrain depth test.
     float radius=length(site);
-    ea=mix(ea,max(ea,S(-.089,-.052,vU)),(1.-S(165.,270.,radius))*uF.z);
     vec2 chop=vn(vW.xz*2.9+vec2(t*1.75,-t*1.85)).yz;
     vec2 ripple=wave+vec2(spk-.5,dot(g,view)*.21)+chop*.51;
     float nearest=500.;

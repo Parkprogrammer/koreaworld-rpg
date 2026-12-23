@@ -10,9 +10,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { overlap, plan } from './ci-tests.mjs';
+import { overlap, plan, readsBuild } from './ci-tests.mjs';
 
 export const label = 'ready to merge';
+// Works on branches that are older than the script too.
+const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
@@ -41,7 +43,7 @@ export function admit(pr, runs, labelled) {
   // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
   const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
   // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
-  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Merge `main` into the branch.' };
+  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Run `node scripts/merge-main.mjs` on the branch and push.' };
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
@@ -50,15 +52,53 @@ export function admit(pr, runs, labelled) {
   return { go: true };
 }
 
+// Charge the upper end of a range. A hyphen between numbers cannot earn
+// a saving or priority in the queue.
+function amounts(line) {
+  const found = [];
+  line = line.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '').replace(/[ \t]+/g, ' ');
+  const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
+  const range = String.raw`${number}(?: *(?:([km]) *)?(?:-|~|to) *${number})?`;
+  const amount = new RegExp(String.raw`(?<![\d.])([+-] *)?${range} *(?:([km]) *)?(draws?|triangles?|tris?|ms|MB)\b`, 'gi');
+  const value = (s, scale) => +s * (scale?.toLowerCase() === 'k' ? 1e3 : scale ? 1e6 : 1);
+  for (const match of line.matchAll(amount)) {
+    const [, sign, first, firstScale, last, scale, name] = match;
+    const unit = /^d/i.test(name) ? 'draws' : /^t/i.test(name) ? 'triangles' : /^ms$/i.test(name) ? 'ms' : 'MB';
+    const end = match.index + match[0].length, prev = found.at(-1);
+    let n = value(first, firstScale || scale);
+    if (last) {
+      const other = value(last, scale), lo = Math.min(n, other), hi = Math.max(n, other);
+      // PR 915 quoted measurements across tiers in a credit for PR 785.
+      // Accept that evidence only inside the attached citation, in the same
+      // unit, when the range covers the credit. Signed amounts always count.
+      if (!sign && prev?.unit === unit && prev.n < 0 && lo <= -prev.n && -prev.n <= hi &&
+          /^\s*\(\s*(?:PR\s*#?|#)\s*[1-9]\d*\b[^()]*$/i.test(line.slice(prev.end, match.index)) &&
+          /^[^()]*\)/.test(line.slice(end))) continue;
+      n = hi;
+    } else if (prev?.unit === unit && prev.n >= 0) {
+      // Allow repeated units (16 MB - 64 MB) and explicit sums (+3 MB -2 MB).
+      const gap = line.slice(prev.end, match.index);
+      if (/^(?:-|~|to)$/i.test((gap + (sign || '')).trim()) && !(prev.signed && gap && sign === '-')) {
+        prev.n = Math.max(prev.n, n);
+        prev.end = end;
+        continue;
+      }
+    }
+    if (!last && sign?.startsWith('-')) n = -n;
+    found.push({ unit, n, end, signed: !!sign });
+  }
+  return found;
+}
+
 // Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
 const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+const costLine = body => /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
 export function tooCostly(body, files) {
   if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
-  const line = /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
+  const line = costLine(body);
   if (!line) return 'Its description has no `Cost:` line. Write `Cost: none`, or what you measured, such as `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`.';
-  const found = [...line.matchAll(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*([kM]?)\s*(draws?|triangles?|tris?|ms|MB)\b/gi)].map(([, sign, n, scale, unit]) => ({
-    unit: /^d/i.test(unit) ? 'draws' : /^t/i.test(unit) ? 'triangles' : /^ms$/i.test(unit) ? 'ms' : 'MB',
-    n: (sign === '-' ? -1 : 1) * +n.replace(/,/g, '') * (scale === 'k' ? 1e3 : scale === 'M' ? 1e6 : 1) }));
+  const found = amounts(line);
+  if (found.some(t => !Number.isFinite(t.n))) return 'Write a finite amount on the `Cost:` line.';
   if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
   // What is saved here, or in a merged PR that the line names, counts against what is added.
   const sum = {};
@@ -68,7 +108,11 @@ export function tooCostly(body, files) {
 }
 
 // Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
-export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
+export function rank(pr) {
+  if (pr.labels.some(l => l.name === urgent)) return 0;
+  const line = costLine(pr.body) || '';
+  return amounts(line).some(t => t.n < 0) || /(?:^|[\s,])-\d+(?:\.\d+)?\s*%/.test(line) ? 1 : 2;
+}
 
 // Suspects are groups known to fail together. Urgent PRs ride in a group of their own, so that no other PR
 // can hold them up. Everyone else rides in one group.
@@ -206,11 +250,31 @@ async function findBad(lane, base, aboard, runId) {
   const commit = git('commit-tree', base + '^{tree}', '-p', base, '-m', 'Merge train blame\n\nBlame: ' + JSON.stringify({ tests, prs: aboard.map(p => [p.number, p.head.sha]) }));
   const done = await dispatch('merge-train-blame.yml', 'merge-train/blame-' + lane, commit, aboard);
   if (done.gone) return { cancelled: true, gone: done.gone };
-  if (done.conclusion !== 'success') return {};
+  // A failed preparation or a timeout gives no evidence against a PR. Keep its place.
+  if (done.conclusion !== 'success') return { cancelled: true };
   const answer = /BLAME (\{.*\})/.exec(jobLog(api(`actions/runs/${done.id}/jobs`).jobs[0].id));
   if (!answer) return {};
   const { main, bad } = JSON.parse(answer[1]);
   return { main, bad: bad.filter(b => aboard.some(p => p.number === b.number)) };
+}
+
+// Every checkout has its own inputs, even if the preceding comparison left a dist folder.
+// Run this only in the read-only job. Child output must never supply the BLAME result.
+export function repeatTests(tests, run = spawnSync, exists = existsSync) {
+  const here = tests.filter(t => exists(t.split(' ')[0]));
+  if (!here.length) return []; // A PR can bring a new test.
+  const options = { timeout: 9 * 60e3, stdio: 'ignore' };
+  if (run('node', ['scripts/shaders.mjs'], options).status !== 0) throw new Error('Could not prepare shader tables');
+  if (here.some(t => readsBuild(t.split(' ')[0]))) {
+    if (run('npm', ['run', 'build'], options).status !== 0 || !exists('dist/index.html'))
+      throw new Error('Could not build this checkout for comparison');
+  }
+  // Twice, so that one slow moment on the runner blames nobody.
+  return here.filter(t => [0, 1].every(() => {
+    const { status } = run('node', t.split(' '), options);
+    if (status === null) throw new Error('Could not finish ' + t);
+    return status !== 0;
+  }));
 }
 
 // Runs in the read-only blame job, on a checkout of main, because it executes code from the PRs.
@@ -223,10 +287,7 @@ function blameHere() {
     const tip = numbers.reduce((at, n) => at && join(at, sha.get(n), 'blame'), base);
     if (!tip) return [];
     git('checkout', '--quiet', '--force', '--detach', tip);
-    spawnSync('node', ['scripts/shaders.mjs']);
-    // Twice, so that one slow moment on the runner blames nobody.
-    // A test that a PR brings along does not fail where it does not exist yet.
-    const failed = tests.filter(t => existsSync(t.split(' ')[0]) && [0, 1].every(() => spawnSync('node', t.split(' '), { timeout: 9 * 60e3 }).status !== 0));
+    const failed = repeatTests(tests);
     console.log(numbers.map(n => '#' + n).join(' + ') || 'main', failed.length ? 'breaks ' + failed.join(', ') : 'ok');
     return failed;
   });
@@ -337,7 +398,8 @@ async function run() {
   const script = () => git('rev-parse', mainNow() + ':scripts/merge-train.mjs'), mine = git('rev-parse', 'HEAD:scripts/merge-train.mjs');
   for (;;) {
     // This job can run for hours. The next one is already queued, and it starts with the repaired script.
-    if (script() !== mine) return say('The train script changed on main. The next run takes over.');
+    // It would not know about a group that passed and only has to land, so that comes first.
+    if (!passed.length && script() !== mine) return say('The train script changed on main. The next run takes over.');
     const list = waiting(), ready = new Map();
     for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
@@ -378,7 +440,7 @@ async function run() {
     trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
     for (const t of trials) for (const pr of t.alone) {
       ready.delete(pr.number);
-      sendBack(pr, 'It conflicts with `main`. Merge `main` into the branch.', '`main`과 충돌합니다. 브랜치에 `main`을 병합합니다.');
+      sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN, '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
     }
     const riding = trials.filter(t => t.aboard.length);
     if (!riding.length) continue;

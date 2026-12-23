@@ -403,7 +403,17 @@ void main() {
     // Approximate diffuse reflectance from display RGB, allowing for the
     // missing unlit albedo on the shadowed side of the receiver.
     float floorLight=.012+.065*smoothstep(.003,.064,max(max(radiance.r,radiance.g),radiance.b));
+#ifdef SCENE_HDR
+    // The occluded part of the sky is replaced by light from neighbours.
+    // Preserve the colour of that light on dark receivers. Pale shop fronts
+    // must not add a second full diffuse response on already bright surfaces.
+    vec3 incoming=indirect/weights;
+    vec3 response=radiance/(1.+radiance*.74);
+    vec3 returned=incoming*(floorLight*(1.+.85*occluded)+1.08*response);
+    radiance=radiance*visibility+returned;
+#else
     radiance=radiance*visibility+(indirect/weights)*(floorLight+.86*radiance);
+#endif
     if(mask>.035 && ray.a>.001){
       float confidence=clamp(ray.a/max(rayWeights,mix(1.8,.64,clarity)),0.,1.);
       radiance=mix(radiance,ray.rgb/ray.a,.89*mask*confidence);
@@ -599,9 +609,15 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     const gl = renderer.getContext();
     return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   }
+  // A smaller picture comes from smaller world targets (renderer.viewScale, set by the frame guard in ui/menu.js). The canvas keeps its size:
+  // changing it waits for the graphics process twice, about 300 ms in one frame on the reference Mac. The check below waits as well (60 ms),
+  // so a size that fits inside one that was already accepted in the same format is not asked again.
+  const proven = { width:0, height:0, kind:'' };
+  const known = (width, height, kind) => proven.kind === kind && width <= proven.width && height <= proven.height;
   return {
     render(draw, cinematic = city?.env.quality === 'cinematic', indoor = false) {
-      const { width, height } = renderer.domElement;
+      const shrink = Math.min(1, renderer.viewScale || 1);
+      const width = Math.max(1, Math.floor(renderer.domElement.width*shrink)), height = Math.max(1, Math.floor(renderer.domElement.height*shrink));
       if (cinematic) {
         hdrSamples ??= supportedSamples();
         if (hdrSamples && !prepareHDR()) cinematic = false;
@@ -625,8 +641,9 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
             scene.samples = samples;
           }
         }
+        const kind = hdr + '/' + scene.samples, seen = known(width, height, kind);
         renderer.setRenderTarget(scene);
-        if (resized && !complete()) {
+        if (resized && !seen && !complete()) {
           if (!hdr) return false;
           // Retry the original display target before drawing anything.
           renderer.setRenderTarget(null);
@@ -649,9 +666,11 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         if (resized || half.width!==gatherSize.x || half.height!==gatherSize.y) {
           half.setSize(gatherSize.x,gatherSize.y);
           renderer.setRenderTarget(half);
-          if (!complete()) return false;
+          if (!seen && !complete()) return false;
           renderer.setRenderTarget(scene);
         }
+        if (!seen) Object.assign(proven, { width, height, kind:hdr + '/' + scene.samples });
+        renderer.worldPass = true;
         tracePass.value = hdr ? 2 : bounce ? 1 : 0;
         let output = null;
         if (temporal) {
@@ -669,6 +688,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           mirror.ready = !indoor && scene.samples > 0;
           if (mirror.ready) Object.assign(mirror,{ target:scene, texture:scene.texture, depth:scene.depthTexture, linear:hdr, camera });
           mirror.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+          mirror.near = camera.near;
         }
         clip.set(camera.near, camera.far);
         const m = camera.projectionMatrix.elements;
@@ -697,6 +717,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       }
     },
     dispose() {
+      renderer.worldPass = false;
       if (city) delete city.scene.userData.mirror;
       temporal?.dispose();
       glow?.dispose();

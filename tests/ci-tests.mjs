@@ -259,7 +259,12 @@ assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.m
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
-assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args[0]), ['--webgl2', '--webgpu'], 'both backends run, each with its own time limit');
+assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args.join(' ')).sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)), 'every part runs on both backends, each with its own time limit');
+{
+  // No part may be named in one file only.
+  const known = /\^--\(([\w|]+)\)\$/.exec(readFileSync('tests/webgpu-pipeline.mjs', 'utf8'))[1].split('|');
+  assert.deepEqual(known.sort(), ['cold', 'first', 'high', 'still', 'top']);
+}
 for (const name of [taxi, queue, 'crowd-grip.mjs', 'north-pages.mjs']) {
   assert.deepEqual(executionPlan([name]), [{ name, args: [] }]);
 }
@@ -292,13 +297,16 @@ const sources = {
   'asset.mjs': "read('public/data/place.json')",
   'unrelated.mjs': "import '../src/other.js'",
   'scene-cost.mjs': '', // any game source can change what the street costs to draw
+  'memory-growth.mjs': '', // and what stays in memory after a trip
 };
 const selected = plan(['src/old.js', 'src/new.js', 'public/data/place.json', 'tests/asset.mjs'],
   Object.keys(sources), name => sources[name]).selected;
-assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs', 'scene-cost.mjs']);
+assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs', 'memory-growth.mjs', 'scene-cost.mjs']);
 assert.throws(() => plan(['src/startup.js'], []), /Unknown test/);
 // The scene cost reads the build, so it stays in the build job and calls for no runner of its own.
 assert.ok(plan(['public/app-ext/block-draw.js']).selected.has('scene-cost.mjs'));
 assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
+assert.ok(testsFor('build', plan(['public/nav/nav.js'])).includes('memory-growth.mjs'));
+assert.ok(!plan(['public/i18n/en.json']).selected.has('memory-growth.mjs'));
 assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('scene-cost.mjs'));
 console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');

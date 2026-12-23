@@ -16,15 +16,19 @@ import * as THREE from './three-ns.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from './districts.js';
 import { HAN_RIVER_SPINE } from './hanriver.js';
 import { dressRoad } from './props/streetlights.js';
+import { modelModule } from './model-module.js';
 import { createStreetProps, pip, hash, CELL, segD, run, mergeParts, gridSteps, warm, Mmax, Mmin, Mabs, Mhypot, Matan2, Mfloor } from './street-props.js';
 import { thinLine } from '../public/lib/thin-line.js';
 
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
 // 숫자 상수는 쓰는 곳에 같은 리터럴로 바꿈(번들 gzip 절감, 값,연산 순서 같아 결과 비트 동일), 아래 객체가 이름,값 표(도구,문서용, 번들에선 tree-shake로 빠짐)
 export const POLE = { H: 10, SPACING: 35, START: 17, EDGE: 1.2, JUNCTION: 8, TRANSFORMER_P: 0.25, CLS: [4, 5, 6] };
-// 전선: 같은 길 다음 기둥(≤45m) 쌍, 완목 끝(±0.8m, 지상 9.3m) 2가닥, 처짐 = 경간 × 3%(현수선 포물선 근사), 6분할
+// 전선: 같은 길 다음 기둥(≤45m) 쌍, 아래 STRANDS 10가닥(완목 끝 ±0.8m, 지상 9.3m 포함), 처짐 = 경간 × 3%(현수선 포물선 근사), 6분할
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
 export const WIRE = { MAX: 45, ARM: 0.8, Y: 9.3, SAG: 0.03, SEG: 6 };
+// 한 경간의 가닥 [완목 방향 거리, 지상 높이, 처짐 배율]: 특고압 3, 꼭대기 가공지선, 저압 3, 통신 3 (추정). 자리는 app-ext/road-models.js pole의 애자, 랙크와 같다
+//   앞 두 가닥이 건물에 걸리면 그 경간 전체를, 나머지는 걸린 가닥만 뺀다(원점 한 점으로 접힘)
+const STRANDS = [[-.8, 9.3, 1], [.8, 9.3, 1], [.4, 9.3, 1], [0, 10.2, .7], [.24, 8.2, .8], [.24, 8, .9], [.24, 7.7, 1], [.24, 5.9, .6], [.3, 5.8, .9], [-.24, 5.9, .7]];
 
 // 순수 배치(three 비의존, 노드 검사용). roads: 전봇대를 세울 roadSegs({c,w,bridge,pts:[[x,z],…]}),
 // index: 노면,교차로 판정에 쓸 주변 길 전체(기본 roads, 런타임은 이웃 3×3 청크)
@@ -106,34 +110,39 @@ function buildPoleGeometry() {
 const edge = (x, z, P) => P.some((v, i) => !(i & 1) && segD(x, z, P[(i || P.length) - 2], P[(i || P.length) - 1], v, P[i + 1]) < 0.4);
 
 // 전선 정점(청크 캐시): 선 중점이 충돌체 안이면 그 쌍 생략
-//   + 지시보다 엄격히: 두 가닥 각 11점(1/12 간격) 중 그 지점 전선 높이보다 높은 충돌체 안에 든 점이 있으면 생략(전선 아래 낮은 건물은 허용)
+//   + 지시보다 엄격히: 가닥마다 11점(1/12 간격) 중 그 지점 전선 높이보다 높은 충돌체 안에 든 점이 있으면 생략(전선 아래 낮은 건물은 허용)
 function* addWires(poles, bAt) {
   const arm = (P, e) => [P.x + Math.cos(P.yaw) * e, P.z - Math.sin(P.yaw) * e]; // 완목 끝 e(±0.8m) 위치
   const inColl = (x, z, y) => bAt(x, z).some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.top > y && pip(x, z, b.pts));
   let k = 0;
   for (const p of poles) {
     if (++k % 16 === 0) yield;
+    p.at = bAt; drop?.(p); // 인입선(public/app-ext/service-drops.js)
     const q = p.prev;
     if (!q) continue;
-    const sag = 0.03 * Mhypot(p.x - q.x, p.z - q.z), wy = t => q.y + (p.y - q.y) * t + 9.3 - sag * 4 * t * (1 - t);
-    if (inColl((p.x + q.x) / 2, (p.z + q.z) / 2, -Infinity) || [-0.8, 0.8].some(e => { const [ax, az] = arm(q, e), [bx, bz] = arm(p, e), dx = bx - ax, dz = bz - az; for (let k = 1; k < 12; k++) if (inColl(ax + dx * k / 12, az + dz * k / 12, wy(k / 12))) return true; return false; })) continue;
-    const v = p.wire = new Float32Array(6 * 12);
+    if (inColl((p.x + q.x) / 2, (p.z + q.z) / 2, -Infinity)) continue;
+    const v = new Float32Array(360), sag = 0.12 * Mhypot(p.x - q.x, p.z - q.z);
     let o = 0;
-    for (const e of [-0.8, 0.8]) {
-      const [ax, az] = arm(q, e), [bx2, bz2] = arm(p, e), ay = q.y + 9.3, by = p.y + 9.3;
-      for (let k = 0; k < 6; k++) for (const t of [k / 6, (k + 1) / 6]) {
-        v[o++] = ax + (bx2 - ax) * t; v[o++] = ay + (by - ay) * t - sag * 4 * t * (1 - t); v[o++] = az + (bz2 - az) * t;
-      }
-    }
+    if (STRANDS.every(([e, h, f], n) => {
+      const [ax, az] = arm(q, e), [bx, bz] = arm(p, e);
+      const at = t => [ax + (bx - ax) * t, q.y + (p.y - q.y) * t + h - sag * f * t * (1 - t), az + (bz - az) * t];
+      for (let k = 1; k < 12; k++) { const [x, y, z] = at(k / 12); if (inColl(x, z, y)) { o += 36; return n > 1; } }
+      for (let k = 0; k < 12; k++) { v.set(at((k + 1 >> 1) / 6), o); o += 3; }
+      return 1;
+    })) p.wire = v;
   }
   return poles;
 }
 
+let drop; // 모듈이 오기 전에 놓인 기둥은 다음 재배치 때 인입선을 받는다
+globalThis.document?.baseURI && modelModule('app-ext/service-drops.js')().then(m => { drop = m.serviceDrop; }, () => {});
+
 export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새로 넘어가는 키는 heightAt뿐이고 이 compute는 ctx H를 안 씀
   const { scene, manifest, heightAt, coverAt } = o;
+  // 물 위(하천 옆길)에도 세우지 않는다
   // 공원,잔디,모래밭 한가운데 길(한강공원 산책로 등)엔 전봇대가 없다: 사방 10,20m 8곳 중 6곳 이상이 숲(1),잔디(2),모래(8),갯벌(9),습지(10)이고 잔디가 한 곳이라도 있으면 생략(숲만인 산동네 골목은 그대로)
   //   땅 색은 길 폭 + 6m 안을 도시(0)로 칠해 두어 공원 길 바로 옆은 잔디로 안 잡힌다: 잔디 3곳 이상이거나, 잔디가 있고 60,120m 안에 물(3)이 있으면(강,하천 둔치 공원) 생략
-  const park = (x, z) => { if (!coverAt) return false; let n = 0, g = 0, w = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; if (coverAt(x + a * 6, z + b * 6) === 3) w++; } return g > 2 || g > 0 && (n > 5 || w > 0); };
+  const park = (x, z) => { if (!coverAt) return false; if (coverAt(x, z) === 3) return true; let n = 0, g = 0, w = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; if (coverAt(x + a * 6, z + b * 6) === 3) w++; } return g > 2 || g > 0 && (n > 5 || w > 0); };
   const maxCount = 1500;
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
@@ -150,7 +159,7 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
   const campuses = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
   const gates = TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
   // 전선: LineSegments 1개(기본 LineBasicMaterial, DC +1), 정점 버퍼는 최대치로 한 번 할당 후 drawRange로 개수 조절
-  const wirePos = new Float32Array(maxCount * 6 * 12);
+  const wirePos = new Float32Array(600 * 432); // 반경 320 m 안 경간 600개까지, 그 뒤에 기둥마다 인입선 3가닥
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.BufferAttribute(wirePos, 3).setUsage(THREE.DynamicDrawUsage));
   wireGeo.setDrawRange(0, 0);
@@ -176,19 +185,21 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
     onRebuild(placed, x, z, radius) { // 이번 반경에 둘 다 놓인 쌍만 전선 복사
       const on = new Set(placed);
       wireN = 0;
-      for (const p of placed) if (p.wire && on.has(p.prev)) { wirePos.set(p.wire, wireN * p.wire.length); wireN++; }
-      wireGeo.setDrawRange(0, wireN * 6 * 4);
-      if (wireN) { // 0개면 갱신 범위를 쌓지 않음(리뷰 nit 1: 숨긴 객체라 렌더러가 범위를 비우지 않음)
-        wireGeo.attributes.position.addUpdateRange?.(0, wireN * 6 * 12);
+      for (const p of placed) if (p.wire && on.has(p.prev) && wireN < 600) wirePos.set(p.wire, wireN++ * 360);
+      let end = wireN * 360;
+      if (drop) for (const p of placed) if (end < 600 * 432 - 72) { wirePos.set(p.drop || drop(p), end); end += 72; }
+      wireGeo.setDrawRange(0, end / 3);
+      if (end) { // 0개면 갱신 범위를 쌓지 않음(리뷰 nit 1: 숨긴 객체라 렌더러가 범위를 비우지 않음)
+        wireGeo.attributes.position.addUpdateRange?.(0, end);
         wireGeo.attributes.position.needsUpdate = true;
       }
       wireGeo.boundingSphere.center.set(x, heightAt(x, z), z); wireGeo.boundingSphere.radius = radius + 60;
-      wires.visible = wireN > 0 || !wires.frustumCulled;
+      wires.visible = end > 0 || !wires.frustumCulled;
     },
     onDispose() { scene.remove(wires); wireGeo.dispose(); wireMat.dispose(); wireN = 0; },
   });
 
   dressRoad(scene, props.mesh, 'pole');
   // 읽는 곳 없던 props.wires 노출 제거
-  return Object.defineProperty(props, 'wireCount', { get: () => wireN }); // 전선 쌍 수(쌍당 2가닥)
+  return Object.defineProperty(props, 'wireCount', { get: () => wireN }); // 전선 쌍 수(쌍당 10가닥)
 }
