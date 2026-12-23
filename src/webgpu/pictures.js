@@ -21,13 +21,8 @@ export function sharePictures(backend) {
   stats.swap = (renderer, picture, texture, format) => {
     const old = picture.data.texture;
     picture.data.texture = texture; picture.data.format = format;
-    stats.point(renderer, picture.textures, texture, format);
-    // Something drawn earlier in this frame may still show the old one.
-    setTimeout(() => old.destroy(), 1000);
-  };
-  stats.point = (renderer, all, texture, format) => {
     const { _textures: textures } = renderer, { bindingUtils: bind } = backend;
-    for (const t of all) {
+    for (const t of picture.textures) {
       const data = backend.get(t);
       for (const k in data) if (k.startsWith('view-')) delete data[k];
       data.texture = texture; data.format = format;
@@ -38,7 +33,10 @@ export function sharePictures(backend) {
         kept.group = bind.createBindGroup(group, bind.createBindingsLayout(group));
       }
     }
+    // Something drawn earlier in this frame may still show the old one.
+    setTimeout(() => old.destroy(), 1000);
   };
+  stats.pictureOf = texture => used.get(texture);
   backend.createTexture = function (texture, options) {
     if (!plain(texture)) return createTexture.call(this, texture, options);
     let keys = sources.get(texture.source);

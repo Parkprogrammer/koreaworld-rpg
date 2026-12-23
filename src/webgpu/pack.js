@@ -247,8 +247,7 @@ export function packPictures(renderer, shares, { limit = LIMIT, rest = 1500, tic
     const n = (times.get(picture) || 0) + 1; times.set(picture, n);
     if (n < 6) wait.set(picture, now() + rest * 2 ** (n - 1)); else wait.delete(picture);
   };
-  stats.stop = () => { if (off) return; off = true; clearInterval(timer); shares.sent = null; wait.clear(); encoder.free(); stats.encode = null; };
-  stats.encode = encoder.encode;
+  stats.stop = () => { if (off) return; off = true; clearInterval(timer); shares.sent = null; wait.clear(); encoder.free(); stats.now = null; };
   const pause = () => new Promise(done => setTimeout(done, tick));
   async function step() {
     if (busy || off) return;
@@ -270,6 +269,28 @@ export function packPictures(renderer, shares, { limit = LIMIT, rest = 1500, tic
       return;
     }
   }
+  // For lib/picture-stream.js, as in lib/tex-pack.js: a picture that was just sent is packed at once, without its first
+  // `skip` levels. False when it would suffer from it.
+  stats.now = async (map, skip = 0) => {
+    const picture = shares.pictureOf(map); if (!picture || picture.packed) return !!picture;
+    wait.delete(picture);
+    const { data, version } = picture, whole = data.texture, { format } = data, count = whole.mipLevelCount - skip, size = l => [Math.max(1, whole.width >> l), Math.max(1, whole.height >> l)], [w, h] = size(skip);
+    if (count < 1 || w % 4 || h % 4) return false;
+    let from = whole;
+    if (skip) {
+      const U = GPUTextureUsage, e = device.createCommandEncoder();
+      from = device.createTexture({ label: whole.label, size: [w, h], format: whole.format, mipLevelCount: count, usage: U.TEXTURE_BINDING | U.COPY_DST });
+      for (let l = 0; l < count; l++) e.copyTextureToTexture({ texture: whole, mipLevel: l + skip }, { texture: from, mipLevel: l }, size(l + skip));
+      device.queue.submit([e.finish()]);
+    }
+    try {
+      const { texture } = await encoder.encode(from, { limit, rest: pause });
+      if (!texture) return false;
+      if (off || !picture.users || picture.version !== version || data.texture !== whole) { texture.destroy(); return false; }
+      shares.swap(renderer, picture, texture, texture.format); picture.packed = { renderer, format }; stats.packed++;
+      return true;
+    } catch (e) { if (!off && picture.users) { console.warn('[webgpu]', e.message); stats.stop(); } return false; } finally { if (from !== whole) from.destroy(); }
+  };
   const timer = setInterval(step, tick);
   device.lost.then(stats.stop);
   stats.waiting = () => wait.size + (busy ? 1 : 0);

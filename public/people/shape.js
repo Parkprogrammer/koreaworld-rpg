@@ -54,7 +54,11 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a
 const unit = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
 export const mulQ = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 export const conj = q => [-q[0], -q[1], -q[2], q[3]];
-export const turn = (q, v) => { const u = [q[0], q[1], q[2]], t = cross(u, v).map(x => x * 2), c = cross(u, t); return [v[0] + q[3] * t[0] + c[0], v[1] + q[3] * t[1] + c[1], v[2] + q[3] * t[2] + c[2]]; };
+// Runs a hundred times a person and frame (poser.js), so it is written out.
+export const turn = (q, v) => {
+  const a = q[0], b = q[1], c = q[2], w = q[3], x = v[0], y = v[1], z = v[2], tx = (b * z - c * y) * 2, ty = (c * x - a * z) * 2, tz = (a * y - b * x) * 2;
+  return [x + w * tx + (b * tz - c * ty), y + w * ty + (c * tx - a * tz), z + w * tz + (a * ty - b * tx)];
+};
 const arc = (a, b) => { a = unit(a); b = unit(b); const c = cross(a, b); return unit([...c, 1 + dot(a, b)]); };
 const fromAxes = (x, y, z) => { // columns of a rotation
   const m = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], t = m[0] + m[4] + m[8]; let s;

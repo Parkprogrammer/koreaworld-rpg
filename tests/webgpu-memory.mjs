@@ -2,7 +2,7 @@
 // 1. Buffers of instanced meshes hold what is drawn (src/webgpu/memory.js), and the picture is the same as with whole ones.
 // 2. Pictures are packed into blocks on the graphics card (src/webgpu/pack.js): they look the same, poor fits stay whole, and
 //    a canvas that is drawn again shows its new picture at once.
-// 3. Pictures of the palace halls have only the levels the screen can show (src/webgpu/streamed.js), and look like whole ones.
+// 3. Pictures of the palace halls have only the levels the screen can show on the card, packed (now() in src/webgpu/pack.js).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -97,41 +97,29 @@ try {
     assert.equal(out.end.drawn, s); assert.equal(out.end.clone, s);
     console.log('webgpu picture packing: ok');
   }
-  const streamed = await page.evaluate(async () => {
-    const T = await import('three/webgpu'), { sharePictures } = await import('/src/webgpu/pictures.js'), { packPictures } = await import('/src/webgpu/pack.js'), { streamPictures } = await import('/src/webgpu/streamed.js');
-    const r = new T.WebGPURenderer({ canvas: document.createElement('canvas') }); await r.init(); if (!r.backend.isWebGPUBackend) return null;
-    const errors = [], warned = [], { warn } = console; console.warn = (...a) => { warned.push(a.join(' ').slice(0, 200)); };
-    r.backend.device.addEventListener('uncapturederror', e => errors.push(e.error.message.slice(0, 300)));
-    const S = 64, shares = sharePictures(r.backend), camera = new T.OrthographicCamera(-2, 2, .5, -.5, 0, 2), target = new T.RenderTarget(S * 4, S); camera.position.z = 1;
+  const streamed = out && await page.evaluate(async () => {
+    const T = await import('three/webgpu'), { sharePictures } = await import('/src/webgpu/pictures.js'), { packPictures } = await import('/src/webgpu/pack.js');
+    const r = new T.WebGPURenderer({ canvas: document.createElement('canvas') }); await r.init(); const errors = []; r.backend.device.addEventListener('uncapturederror', e => errors.push(e.error.message.slice(0, 300)));
+    const S = 64, pack = packPictures(r, sharePictures(r.backend), { rest: 1e6 }), camera = new T.OrthographicCamera(-1, 1, .5, -.5, 0, 2), target = new T.RenderTarget(S * 2, S); camera.position.z = 1;
     const cv = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), pen = cv.getContext('2d'), d = pen.createImageData(256, 256);
     for (let i = 0; i < 65536; i++) d.data.set([i % 256, i >> 8, 128 + 90 * Math.sin(i % 256 / 11), 255], i * 4); pen.putImageData(d, 0, 0);
-    // The colour picture and a plain one from the same source, each beside its whole twin.
-    const color = new T.Texture(null), plain = color.clone(); color.colorSpace = T.SRGBColorSpace; color.source.streamed = true; Object.defineProperty(color.source, 'data', { get: () => ({ width: 256, height: 256, complete: false }), set() {} });
-    const twin = new T.CanvasTexture(cv); twin.flipY = false; const twinPlain = twin.clone(); twin.colorSpace = T.SRGBColorSpace;
-    const scene = new T.Scene(), meshes = [color, twin, plain, twinPlain].map((map, i) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, toneMapped: false })); m.position.x = i - 1.5; scene.add(m); return m; });
-    const shot = async () => { r.setRenderTarget(target); r.render(scene, camera); r.setRenderTarget(null); return r.readRenderTargetPixelsAsync(target, 0, 0, S * 4, S); };
-    const off = (a, i) => { let e = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) e += (a[(y * S * 4 + x + i * S) * 4 + c] - a[(y * S * 4 + x + (i + 1) * S) * 4 + c]) ** 2; return Math.sqrt(e / S / S / 3); };
-    const runs = [];
-    for (const packs of [false, true]) {
-      const pack = packs && r.hasFeature('texture-compression-astc') ? packPictures(r, shares) : null; if (packs && !pack) continue;
-      globalThis.pack = pack; const stream = globalThis.stream ||= streamPictures(r, shares, { get encode() { return globalThis.pack?.encode; } }); if (!packs) await shot();
-      for (const skip of [2, 0, 1]) {
-        const bitmap = await createImageBitmap(cv, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), bytes = await stream.send(new Set([color, plain]), bitmap, skip, () => true); bitmap.close();
-        const a = await shot(); runs.push({ packs, skip, bytes, size: r.backend.get(color).texture.width, format: r.backend.get(plain).texture.format, off: [off(a, 0), off(a, 2)].map(v => +v.toFixed(2)) });
-      }
+    const make = () => Object.assign(new T.CanvasTexture(cv), { colorSpace: T.SRGBColorSpace }), map = make(), twin = make(), scene = new T.Scene();
+    [map, twin].forEach((map, i) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, toneMapped: false })); m.position.x = i - .5; scene.add(m); });
+    const shot = async () => { r.setRenderTarget(target); r.render(scene, camera); r.setRenderTarget(null); return r.readRenderTargetPixelsAsync(target, 0, 0, S * 2, S); };
+    const off = a => { let e = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) e += (a[(y * S * 2 + x) * 4 + c] - a[(y * S * 2 + x + S) * 4 + c]) ** 2; return +Math.sqrt(e / S / S / 3).toFixed(2); };
+    await shot(); const runs = [];
+    for (const skip of [2, 0, 1]) {
+      map.dispose(); map.needsUpdate = true; r.initTexture(map);
+      const ok = await pack.now(map, skip), card = r.backend.get(map).texture; runs.push({ skip, ok, size: card.width, levels: card.mipLevelCount, format: card.format, off: off(await shot()) });
     }
-    const stream = globalThis.stream, late = color.clone(); meshes[0].material.map = late; meshes[0].material.needsUpdate = true;
-    const same = off(await shot(), 0), gone = await stream.send(new Set([color]), await createImageBitmap(cv), 0, () => false), before = stream.count;
-    meshes[0].visible = meshes[2].visible = false; for (const t of [color, plain]) t.dispose(); const between = stream.count; late.dispose();
-    await shot(); await new Promise(ok => setTimeout(ok, 1200)); await shot(); console.warn = warn;
-    return { runs, same, gone, before, between, left: [stream.count, stream.bytes], errors, warned };
+    map.dispose(); map.needsUpdate = true; r.initTexture(map); const late = pack.now(map, 1); map.dispose(); const gone = await late, none = await pack.now(map, 1);
+    await shot(); await new Promise(ok => setTimeout(ok, 1200)); await shot(); pack.stop();
+    return { runs, gone, none, errors };
   });
   if (streamed) {
     console.log(JSON.stringify(streamed));
-    assert.deepEqual(streamed.errors, []); assert.deepEqual(streamed.warned.filter(w => /[Ii]mage|\[webgpu\]/.test(w)), []);
-    for (const q of streamed.runs) { assert.equal(q.size, 256 >> q.skip); assert.ok(q.off.every(v => v < (q.packs ? 4 : 1.5)), 'streamed pictures differ: ' + JSON.stringify(q)); assert.equal(q.format.startsWith('astc'), q.packs); }
-    assert.ok(streamed.same < 4 && streamed.gone === 0);
-    assert.deepEqual([streamed.before, streamed.between, ...streamed.left], [2, 1, 0, 0]);
+    assert.deepEqual(streamed.errors, []); assert.deepEqual([streamed.gone, streamed.none], [false, false]);
+    for (const q of streamed.runs) { assert.deepEqual([q.ok, q.size, q.levels, q.format], [true, 256 >> q.skip, 9 - q.skip, 'astc-4x4-unorm-srgb']); assert.ok(q.off < 4, 'a streamed picture differs: ' + q.off); }
     console.log('webgpu streamed pictures: ok');
   }
 } finally { await browser.close(); server.close(); }
