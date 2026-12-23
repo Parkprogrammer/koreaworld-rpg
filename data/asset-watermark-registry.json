@@ -46114,32 +46114,32 @@
     {
       "path": "models/villa-stair-entry-far.glb",
       "watermarkId": "models/villa-stair-entry-far.glb",
-      "sha256": "2d8e339f3a6212e7e571c599743c33864a18e310c00bc7d6aa151b2653b28eb6",
-      "bytes": 9400,
+      "sha256": "29a3fae74ada6890630601828c34521f3e27ac0a3bde83614e4e5d364710ab37",
+      "bytes": 9440,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 130,
-      "matchedBits": 130,
+      "geomBits": 131,
+      "matchedBits": 131,
       "matchRate": 1,
-      "zScore": 11.4018,
-      "tris": 114
+      "zScore": 11.4455,
+      "tris": 115
     },
     {
       "path": "models/villa-stair-entry-hi.glb",
       "watermarkId": "models/villa-stair-entry-hi.glb",
-      "sha256": "6e197bb5b68684d56d57dcc2756c91e6ae802fb13a78bb19cd6fc401759c9378",
-      "bytes": 56652,
+      "sha256": "dc157ed8e50b2e31d579f79cecba4b6fe7771b6d3290c5a5dffd02af0f43e550",
+      "bytes": 77704,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 1160,
-      "matchedBits": 1160,
+      "geomBits": 1521,
+      "matchedBits": 1521,
       "matchRate": 1,
-      "zScore": 34.0588,
-      "tris": 830
+      "zScore": 39,
+      "tris": 1160
     },
     {
       "path": "models/villa-stair-entry-illustrative-folded-canopy.glb",
@@ -46159,17 +46159,17 @@
     {
       "path": "models/villa-stair-entry.glb",
       "watermarkId": "models/villa-stair-entry.glb",
-      "sha256": "845deac1b2c5fd9171376ce8ea2e07e850984fa8f942453ffe6cddbac4248939",
-      "bytes": 27704,
+      "sha256": "401e56e929a908fbe7781bf105d94a1f15e84e6fe92cff1064e09228c3df388a",
+      "bytes": 29600,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 478,
-      "matchedBits": 478,
+      "geomBits": 514,
+      "matchedBits": 514,
       "matchRate": 1,
-      "zScore": 21.8632,
-      "tris": 380
+      "zScore": 22.6716,
+      "tris": 408
     },
     {
       "path": "models/wall-ac-unit-far.glb",
