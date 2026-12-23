@@ -231,11 +231,55 @@ export function stationExterior(T,plan,materials,surfaceAt) {
   return root;
 }
 
+// Cast concrete on the plain boxes of the street halls, in world space so
+// it needs no UVs: formwork lines every 1.2 m and panel joints every 2.4 m
+// on walls and piers, rain stains running down, dirt at the foot, and
+// the underside lit by light thrown up from the street (a soffit is never
+// black by day). Only grey, unsaturated colours get it; painted metal and
+// glass frames stay as they are. Pitches and strengths are by eye.
+const FINISH=`
+float mfHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float mfNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mfHash(i),mfHash(i+vec2(1,0)),f.x),mix(mfHash(i+vec2(0,1)),mfHash(i+vec2(1,1)),f.x),f.y);}
+float mfLine(float v,float pitch,float w,float px){float d=abs(fract(v/pitch+.5)-.5)*pitch;return 1.-smoothstep(w,w+px,d);}
+`;
+function concreteFinish(material,state) {
+  material.onBeforeCompile=s=>{
+    s.uniforms.uMfDay=state;
+    s.vertexShader='varying vec3 vMfW;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvMfW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader='uniform float uMfDay;\nvarying vec3 vMfW;\n'+FINISH+s.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+vec3 mfN=normalize(cross(dFdx(vMfW),dFdy(vMfW)));
+float mfGrey=1.-smoothstep(.04,.12,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+mfGrey*=smoothstep(.12,.3,diffuseColor.g);
+float mfDown=smoothstep(.5,.9,-mfN.y), mfSide=1.-smoothstep(.3,.7,abs(mfN.y));
+float mfPx=max(length(fwidth(vMfW)),.002), mfDet=1.-smoothstep(.12,.6,mfPx);
+if(mfGrey>.01){
+  vec2 t=normalize(vec2(-mfN.z,mfN.x)+1e-5);
+  vec2 mfQ=mod(vMfW.xz,240.); // keep the noise inputs small: world x and z are kilometres and sin() loses precision
+  float u=dot(mfQ,t), y=vMfW.y;
+  float form=mfLine(y,1.2,.006,mfPx)*mfSide, joint=mfLine(u,2.4,.01,mfPx)*mfSide;
+  float run=smoothstep(.62,1.,mfNoise(vec2(u*1.15,0.)))*smoothstep(.25,.75,mfNoise(vec2(u*.4+3.,y*.35)))*mfSide;
+  float broad=mfNoise(mfQ*.35+y*.2), beam=mfLine(mfQ.x+mfQ.y,2.5,.03,mfPx)*mfDown;
+  float k=mfGrey*mfDet;
+  diffuseColor.rgb*=(.92+.14*broad)*(1.-k*(.13*form+.2*joint+.28*run+.35*beam));
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.84,.8,.72),k*.6*run);
+}`)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+// light thrown up by the sunlit street and walls onto the soffit and the lower sides
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.95,.92,.86)*uMfDay*(.55*mfDown+.12*mfSide);`);
+  };
+  material.customProgramCacheKey=()=>'metro-concrete-3';
+}
+
 export function streetStations(T,scene,layout,surfaceAt,streamer,reserve) {
+  const day={value:1};
   const materials={
     solid:new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.64,metalness:.19}),
     glass:new T.MeshStandardMaterial({vertexColors:true,flatShading:true,transparent:true,opacity:.48,roughness:.23,metalness:.3,depthWrite:false})
   };
+  concreteFinish(materials.solid,day);
+  // the street bounce follows daylight: dark at night (env.dark is 1 after dusk)
+  materials.solid.onBeforeRender=()=>{const d=+globalThis.__game?.env?.dark;day.value=Number.isFinite(d)?1-Math.min(1,d):1;};
   const active=new Map();
   function drop(key,entry) {
     reserve?.metro.replace(key);
