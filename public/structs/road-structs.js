@@ -16,6 +16,7 @@ import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
+import { borePair } from './tunnel-pairs.js';
 import * as corners from './sidewalk-corners.js';
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
 const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
@@ -152,6 +153,7 @@ export function mk(I, b, h) {
     const r = portalRamp(items, p, insidePoint(it.P, end));
     return r ? plen(r.P) : 0;
   });
+  for (const it of items) if (it.t == 2 && !umyeon(it.P)) it.pair = borePair(items, it);
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
@@ -1205,6 +1207,32 @@ function umyeon(P) {
 
 // 지상의 바깥 옹벽과 굴 중심선은 그대로 두고, 이웃 차로로 나온 안쪽 벽만
 // 두 축의 중간으로 모은다. 양쪽 갓길에서 폭을 줄여 도색 간격은 유지한다.
+// Bores closer than their width: bring everything past the middle of the two axes back to it (tunnel-pairs.js).
+function splitBores(B, start, P, pair) {
+  for (let j = start; j < B.p.length; j += 3) {
+    const x = B.p[j], z = B.p[j + 2]; let bd = 1e9, o = 0, u;
+    for (let i = 1; i < P.length; i++) {
+      const [ux, uz, L] = dir(P[i - 1], P[i]), dx = x - P[i - 1][0], dz = z - P[i - 1][1], s = dx * ux + dz * uz, c = max(0, min(L, s)), d = hypot(dx - ux * c, dz - uz * c);
+      if (d < bd) { bd = d; o = dz * ux - dx * uz; u = [ux, uz, s - c]; }
+    }
+    if (o * pair.side <= 0 || abs(u[2]) > 3) continue;
+    const ax = x + u[1] * o, az = z - u[0] * o, lim = pair.near(ax, az), k = abs(o) - lim;
+    if (k > 0) { B.p[j] = x + u[1] * k * pair.side; B.p[j + 2] = z - u[0] * k * pair.side; }
+  }
+}
+
+// Metres behind an open-hillside mouth before the hill is deep enough for the full height. A street over that
+// stretch keeps the ground as it is: only the portal's own 13.4 m roof then.
+function hoodLength(P, Y, e, ways) {
+  const L = plen(P); let n = 13.4;
+  for (; n < min(46, L / 2); n += 3) { const a = along(P, Y, e ? L - n : n); if (ht(a[0], a[1]) - a[2] >= 6.8) break; }
+  if (n > 13.5) for (let s = 13.4; s < n; s += 3) {
+    const [x, z] = along(P, Y, e ? L - s : s);
+    if (ways.some(r => r.c <= 3 && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + 4))) return 13.4;
+  }
+  return n;
+}
+
 function pairBores(B, start, side, half) {
   for (let j=start; j<B.p.length; j+=3) {
     const x=B.p[j], z=B.p[j+2];
@@ -1304,8 +1332,8 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0, um) => {
-    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, runs = [];
+  const tube = (P, Y, W, H0, um, hood, pair) => { // hood: metres behind each open-hillside portal that keep the full height under a made earth cover (tunnel-detail.js draws the lining)
+    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, HS = plen(P) / (Q.length - 1), EO = hood ? 1.2 : .45, runs = [], inHood = i => i * HS < hood[0] || (Q.length - 1 - i) * HS < hood[1];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
       const ok = i < Q.length && inCh([(Q[i][0] + Q[i - 1][0]) / 2, (Q[i][1] + Q[i - 1][1]) / 2]);
@@ -1313,21 +1341,30 @@ function build(items, ch, [B, ways]) {
       if (!ok && a >= 0) { runs.push([a, i]); a = -1; }
     }
     for (const [i0, i1] of runs) {
-      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
-      ext(q, h, [[-h2, 0], [h2, 0]], ASP);
-      for (const o of um ? [-3.275,3.425] : [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
-      ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW);
-      ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
-      ext(q, h, [[h2, H], [-h2, H]], CEIL);
-      ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
+      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && inHood(i + i0) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
+      // Where tunnel-detail.js draws a lining, this plain shell stands a little behind it so it never shows through at bends
+      const bk = hood ? .25 : 0, w2 = h2 + bk, Hc = H.map(v => v + bk), Hu = H26.map(v => v + bk), up = hood ? [.1, .095, .085] : UPW, ce = hood ? [.055, .052, .047] : CEIL;
+      ext(q, h, [[-w2, 0], [w2, 0]], ASP);
+      for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      const open = pair?.open ? pair.side : 0;
+      if (open <= 0) { ext(q, h, [[w2, 0], [w2, 2.6]], TILE); ext(q, h, [[w2, 2.6], [w2, Hu]], up); }
+      if (open >= 0) { ext(q, h, [[-w2, Hu], [-w2, 2.6]], up); ext(q, h, [[-w2, 2.6], [-w2, 0]], TILE); }
+      ext(q, h, [[w2, Hc], [-w2, Hc]], ce);
+      ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]].slice(open < 0 ? 1 : 0, open > 0 ? 3 : 4), conc);
+      if (hood && (hood[0] || hood[1])) { // earth over the shallow first metres, sloped down to the hillside
+        const by = (i, n) => { for (let k = -n; k <= n; k++) if (i + i0 + k >= 0 && i + i0 + k < Q.length && inHood(i + i0 + k)) return true; }, on = q.map((_, i) => by(i, 2)), g = q.map((p, i) => min(H6[i], ht(...p) - h[i]) - .3), roof = i => H0 + 1.65 + max(0, hood[0] && (i + i0) * HS < 18 ? Hs[0] - h[i] : hood[1] && (Q.length - 1 - i - i0) * HS < 18 ? Hs.at(-1) - h[i] : 0), t = H6.map((_, i) => by(i, 1) ? roof(i) : ht(...q[i]) - h[i] + .1), SOIL = [.12, .125, .085];
+        for (let i = 0, c = -1; i <= q.length; i++) {
+          if (i < q.length && on[i]) { if (c < 0) c = i; } else if (c >= 0) { if (i - c > 1) ext(q.slice(c, i), h.slice(c, i), [[-h2 - 6.5, g.slice(c, i)], [-h2 - 1.1, t.slice(c, i)], [h2 + 1.1, t.slice(c, i)], [h2 + 6.5, g.slice(c, i)]].slice(pair?.side < 0 ? 1 : 0, pair?.side > 0 ? 3 : 4), SOIL); c = -1; }
+        }
+      }
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
-      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
+      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
         for (const o of [h2 - .5, .5 - h2]) box(B, x - uz * o, y + hc - .35, z + ux * o, 1.2, .14, .3, LAMP, ux, uz, -1);
-        for (let k = 1; k < nL; k++) { const o = -h2 + .6 + (W - 1.2) * k / nL; box(B, x - uz * o, y + .01, z + ux * o, 3, .02, .14, WHT, ux, uz, -1); }
+        for (let k = 1; k < nL; k++) { const o = -h2 + EO + .15 + (W - 2 * EO - .3) * k / nL; box(B, x - uz * o, y + .01, z + ux * o, 3, .02, .14, WHT, ux, uz, -1); }
       }
     }
   };
@@ -1379,8 +1416,17 @@ function build(items, ch, [B, ways]) {
   if (near) {
     // 지하차도 진입로 자리의 땅 위 길(차도,보도)은 판 자리에서 끊는다 (4 m 간격으로 잘게 나눠 진입로 안 점을 뺀다)
     const ramps = mine.filter(it => it.t == 3);
+    // a street that runs into an open-hillside portal climbed the slope inside the bore: end it at the mouth
+    const mouths = mine.filter(it => it.t == 2 && !umyeon(it.P)).flatMap(it => [0, 1].filter(e => !it.op?.[e]).map(e => {
+      const L = plen(it.P), [Q, H] = e ? cut(it.P, it.Y, max(0, L - 46), L) : cut(it.P, it.Y, 0, min(46, L));
+      return { P: Q, y: e ? H.at(-1) : H[0], w: it.w, u: dir(Q[0], Q.at(-1)) };
+    }));
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
-    if (ramps.length) for (const r of ways.slice()) {
+    const inMouth = (D, i, c) => mouths.some(({ P, y, w, u }) => {
+      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
+      return (c > 3 || abs(v[0] * u[0] + v[1] * u[1]) > .8) && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
+    });
+    if (ramps.length || mouths.length) for (const r of ways.slice()) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
       // The final cross-section at the fork is clipped by openUmyeon.
       if (r.c===0 && hypot(r.pts[0][0]-3007.8,r.pts[0][1]-9288.1)<.1) continue;
@@ -1389,7 +1435,7 @@ function build(items, ch, [B, ways]) {
       // The old Jamsu approach starts under the road. Keep only its open end.
       const exit=ch.tx===3 && ch.tz===12 && r.c===3 && jamsuStub(D) &&
         ramps.find(r=>jamsuMouth(r.P[0],true));
-      const ins = D.map(p => inRamp(...p) || exit && p[1]>6252 && p[1]<6373);
+      const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i, r.c) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
       const runs = []; let cur = [];
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
@@ -1491,7 +1537,7 @@ function build(items, ch, [B, ways]) {
         // again where the open ramp fans out into the rotary.
         if (lower) for (let i=0;i<Q.length;i++)
           top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
-        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - 1.4) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
@@ -1515,7 +1561,7 @@ function build(items, ch, [B, ways]) {
         const [ux, uz] = dir(p, q), g = ht(...p), hb = (s, o, y0, a, h, d, c) => box(B, p[0] + ux * s - uz * o, y0, p[1] + uz * s + ux * o, a, h, d, c, ux, uz, -1);
         hb(-.4, 0, y + 4.9, .8, max(.6, g + (jamsuMouth(p,true) ? 0 : 1) - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
       }
-      tube(P, Y, w + .5, 4.9);
+      tube(P, Y, w + .5, 4.9, 0, w >= 7.5 && !ichonPortal(P[0]) && [0, 0]);
       continue;
     }
     if (t == 2) {
@@ -1529,14 +1575,19 @@ function build(items, ch, [B, ways]) {
         const hb = (s, o, y0, a, h, d, c) => { const [x, z] = at(s, o); box(B, x, y0, z, a, h, d, c, ux, uz, -1); };
         // 열린 진입로 끝: 산 입구벽 대신 상자형 입구(지하차도처럼 덮개 앞면만, 땅 위 1 m까지)
         if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), um && p[1]<9460 ? 8.9 : W + .6, conc); continue; }
-        hb(-.3, 0, y + H, 1.4, 3.6, W + 9, conc);                  // 상부 면벽
-        for (const s of [1, -1]) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
+        // a mouth just behind the one beside it: its face starts no lower, so no beam hangs in the shared opening
+        const j = it.pair ? [0, it.pair.P.length - 1].find(k => { const f = it.pair.P[k], dx = f[0] - p[0], dz = f[1] - p[1]; return hypot(dx, dz) < 16 && dx * ux + dz * uz < 0; }) : undefined;
+        const up = j === undefined ? 0 : min(3, max(0, it.pair.Y[j] - y));
+        hb(-.3, 0, y + H + up, 1.4, 3.6 - up, W + 9, conc);        // 상부 면벽
+        const legs = [1, -1].filter(s => s !== (e ? -1 : 1) * it.pair?.side); // no leg in the lanes of a bore this close
+        for (const s of legs) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
         hb(7, 0, y + H - .2, 13, 1.4, W + 2, TB[8]);               // 갱문 후드 지붕
-        for (const s of [1, -1]) hb(7, s * (W / 2 + .5), y - 1, 13, H + .8, 1, TB[8]);
+        for (const s of legs) hb(7, s * (W / 2 + .5), y - 1, 13, H + .8, 1, TB[8]);
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1, um);
+      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [0, 1].map(e => it.op?.[e] ? 0 : hoodLength(P, Y, e, ways)), it.pair);
+      if (it.pair) splitBores(B, from, P, it.pair);
       if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
     }
