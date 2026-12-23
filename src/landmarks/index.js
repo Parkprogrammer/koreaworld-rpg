@@ -1,3 +1,4 @@
+import { giveUp } from '../spent.js';
 import { runAll } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
@@ -1448,6 +1449,7 @@ export function* landmarkSteps({
       fars.forEach((e, i) => A.set(e.farMesh.geometry.attributes[k].array, S[i] * sz));
       G.setAttribute(k, new THREE.BufferAttribute(A, sz));
     }
+    giveUp(G);
     for (const e of fars) e.farMesh.geometry.dispose();
     const mT = tex(n, 4), idT = tex(n, 1, 1), MD = mT.image.data, ids = idT.image.data;
     // tex()는 모든 원소를 1로 채운다. 이동 이외의 열은 최초 한 번 단위 행렬로 고정한다.
