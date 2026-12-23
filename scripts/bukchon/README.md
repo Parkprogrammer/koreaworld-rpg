@@ -38,6 +38,7 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 | `hw`, `pitch`, `eave` | metres, factor, metres | Wall height, roof slope, eaves beyond the outline |
 
 `walls`: `[{ "line": [[lat, lon], ...], "h": 1.9, "base": "sago", "top": "plaster" }]`, tiled walls that climb with the ground.
+`unseen`: `{ "under": 6, "fine": 15 }`, metres from the nearest lane beyond which the undersides of eaves, and all fine parts, are left out to save memory.
 `gates`: `[{ "at": [lat, lon], "heading": 180, "kind": "pyeong", "w": 1.8 }]`. `heading` is the way the gate looks, 180 is south.
 
 Houses give way to lanes by themselves: edges move back, and a lane through the middle splits the house. The build prints houses that lose more than half. An `outline` can improve them. Houses listed as `nothing left` stood on the lane: mark them `hide`.
@@ -46,7 +47,7 @@ Houses give way to lanes by themselves: edges move back, and a lane through the 
 
 ## Rules
 
-- Fine parts (rafters, hip ridges, eaves edges, coping ends) are meshes of their own (one or two, for 16-bit indices), sorted in strips from west to east. The game draws only the strips within 75 m. Watch the printed `standard`: that part is always drawn.
+- Fine parts (rafters, hip ridges, eaves edges, coping ends) follow the standard ones, sorted in strips across the longer side of the area. The game draws only the strips within 60 m. Watch the printed `standard`: that part is always drawn. The copying is `nearStrips` in `public/props/landmark-ground.js`.
 - Plain colours are swatches in the atlas. A new one goes at the end of `SWATCHES`, in `kit.mjs` and in `atlas.py`.
 - New shapes go in `kit.mjs`, one thread at a time. `plan.mjs` decides, `kit.mjs` draws, `atlas.py` paints the shared picture.
 - After a merge conflict in the models, `landmarks-meta.json`, `world-static.json`, `worker-tables.json` or `src/bukchon-mask.js`, take either side and run the build without a name.

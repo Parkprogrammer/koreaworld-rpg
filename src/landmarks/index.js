@@ -1631,9 +1631,10 @@ export function* landmarkSteps({
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
-            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+            // Fine parts wait for e.fit.strips (landmark-ground.js)
+            if (o.userData.strips) o.geometry.setDrawRange(0, n);
+            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
               (e.detailParts ??= []).push(o);
-            if (o.userData.strips) (e.strips ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1642,8 +1643,6 @@ export function* landmarkSteps({
             }
             // A baked pool of light on a surface still needs the day shadow pass.
             o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
-            // Rafters and hip ridges sit under or on a roof that casts the shadow already
-            if (o.userData.strips) o.castShadow = false;
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
@@ -1829,12 +1828,7 @@ export function* landmarkSteps({
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
-      // Fine parts sorted from west to east: only the strips within 75 m of the camera
-      if (e.strips && isNear) for (const o of e.strips) {
-        const [x0, w, z0, z1, ...at] = o.userData.strips, f = d => at[Math.max(0, Math.min(at.length - 1, Math.floor((d - dx - x0) / w)))];
-        const a = f(-75), b = -dz < z0 - 75 || -dz > z1 + 75 ? a : f(75 + w);
-        o.visible = b > a; o.geometry.setDrawRange(a, b - a);
-      }
+      if (isNear) e.fit?.strips?.(dx, dz);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {
