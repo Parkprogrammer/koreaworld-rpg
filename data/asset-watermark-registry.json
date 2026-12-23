@@ -36661,35 +36661,6 @@
       "tris": 8780
     },
     {
-      "path": "models/heroes/seongju-sejong-taesil.glb",
-      "watermarkId": "models/heroes/seongju-sejong-taesil.glb",
-      "sha256": "a7b09e0b2469a73f32235c6098aa0a52bbb7ef27301ec133db006af61e498a93",
-      "bytes": 181536,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 677,
-      "matchedBits": 665,
-      "matchRate": 0.982275,
-      "zScore": 25.0968,
-      "tris": 6462,
-      "quantTransforms": [
-        {
-          "s": [
-            0.0009765625,
-            0.0009765625,
-            0.0009765625
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
       "path": "models/heroes/seongnam-bongguksa-daegwangmyeongjeon.glb",
       "watermarkId": "models/heroes/seongnam-bongguksa-daegwangmyeongjeon.glb",
       "sha256": "425cebd75aa9cd44bd095506275c7503f3665a49589b40accb75e39779dc8f80",
@@ -44018,35 +43989,6 @@
       "matchRate": 1,
       "zScore": 19.3649,
       "tris": 5940
-    },
-    {
-      "path": "models/heroes/yeongcheon-eunhaesa.glb",
-      "watermarkId": "models/heroes/yeongcheon-eunhaesa.glb",
-      "sha256": "e1708d0f8031dda7b39cf2afbf975428043c236624587ae273731bce1122c563",
-      "bytes": 302504,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 1310,
-      "matchedBits": 1290,
-      "matchRate": 0.984733,
-      "zScore": 35.0888,
-      "tris": 8204,
-      "quantTransforms": [
-        {
-          "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
     },
     {
       "path": "models/heroes/yeongcheon-sinwol-pagoda.glb",

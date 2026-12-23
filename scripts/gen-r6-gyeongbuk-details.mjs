@@ -12,7 +12,6 @@ export const MODELS = {
   'uljin-bulyeongsa': 'bulyeongsa',
   'pohang-homigot-hands': 'hands',
   'pohang-bogyeongsa': 'bogyeongsa',
-  'seongju-sejong-taesil': 'taesil',
   'chilgok-gasil-church': 'gasil',
 };
 const ids = process.argv.slice(2);

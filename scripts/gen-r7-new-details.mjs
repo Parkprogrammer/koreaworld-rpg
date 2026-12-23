@@ -13,7 +13,6 @@ export const MODELS = {
   'jinju-national-museum': 'jinju-museum',
   'tongyeong-concert-hall': 'concert-hall',
   'changnyeong-gwallyongsa': 'gwallyongsa',
-  'yeongcheon-eunhaesa': 'eunhaesa',
 };
 const ids = process.argv.slice(2);
 for (const [id, file] of Object.entries(MODELS)) {
