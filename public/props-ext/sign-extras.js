@@ -207,6 +207,8 @@ export function createTowerNames(deps, scene, heightAt) {
   // plastic tables and parasols in front of convenience stores (conv-tables.js)
   let cvt = null;
   import('./conv-tables.js').then(m => { if (!dead) cvt = m.createConvTables(deps, scene); }, () => {});
+  // shelters and fences on the median bus stops (median-stops.js)
+  import('./median-stops.js').then(m => { if (!dead) m.createMedianStops(deps, scene, () => dead); }, () => {});
   // speed humps in alleys and school zones (speed-humps.js)
   let shp = null;
   import('./speed-humps.js').then(m => { if (!dead) shp = m.createSpeedHumps(deps, scene); }, () => {});
