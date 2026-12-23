@@ -81,12 +81,15 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     lacks(l) { return !this.near[l] || this.shape.sat[l] !== this.pose; }
   }
 
-  // a shape that arrived is put into the stores; when they are full, shapes nobody looks at go first
+  // A shape that arrived is put into the stores. Shapes nobody has looked at for a while make room first, then the store grows,
+  // and when it is as large as it may be, every shape out of sight goes.
+  const LONG = 20; // seconds
+  function fit(s, k, a) { const to = B.stores[k]; let r = to.put(a, false); while (!r && spare(s, LONG)) r = to.put(a, false); r ||= to.put(a); while (!r && spare(s)) r = to.put(a); return r; }
   function keep(s, l, kinds, pose) {
     s.drop(l); s.sat[l] = pose;
-    const r = {}; for (const k in kinds) { let a = B.stores[k].put(kinds[k]); while (!a && spare(s)) a = B.stores[k].put(kinds[k]); if (!a) { for (const q in r) B.stores[q].drop(r[q]); return false; } r[k] = a; } s.near[l] = r; return true;
+    const r = {}; for (const k in kinds) { const a = fit(s, k, kinds[k]); if (!a) { for (const q in r) B.stores[q].drop(r[q]); return false; } r[k] = a; } s.near[l] = r; return true;
   }
-  function spare(but) { let best = null, at = -1, worst = Infinity; for (const s of shapes) for (let l = 0; l < 3; l++) if (s.near[l] && s !== but && s.unused[l] < clock && s.unused[l] < worst) { best = s; at = l; worst = s.unused[l]; } if (!best) return false; best.drop(at); return true; }
+  function spare(but, idle = 0) { let best = null, at = -1, worst = Infinity; for (const s of shapes) for (let l = 0; l < 3; l++) if (s.near[l] && s !== but && s.unused[l] < clock - idle && s.unused[l] < worst) { best = s; at = l; worst = s.unused[l]; } if (!best) return false; best.drop(at); return true; }
   // far shapes: when there is no room, folded clothes of people out of sight go first
   function keepFar(mesh) { let r = B.stores.far.put(mesh); if (!r) for (const p of all.values()) if (p.shape.folded && !p.seen) { p.shape.unfold(); if ((r = B.stores.far.put(mesh))) break; } return r; }
   // The graphics context was lost and came back: every shape is built again, the closest people first. What is known about a person stays.

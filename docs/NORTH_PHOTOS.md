@@ -249,6 +249,16 @@ OpenStreetMap supplies the tree points [by the benches](https://www.openstreetma
 
 At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
 
+<a id="rajin-bikes"></a>
+
+### 라진의 자전거 보관소 / Bicycle parking in Rajin
+
+[장마당](https://www.openstreetmap.org/way/509298811) 건너편 [긴 보관소](https://www.openstreetmap.org/way/509398917)는 지도에 지붕과 거치대가 표시돼 있다. [신발 공장](https://www.openstreetmap.org/way/388719123) 부지에 있는 [작은 보관소](https://www.openstreetmap.org/way/388719112)는 이용객과 관리 여부만 확인된다. 두 곳 모두 유료로 표시돼 있다. 크기와 방향은 두 외곽선을 따랐다.
+
+라진 두 곳의 외관을 직접 확인할 사진은 찾지 못했다. [평양의 자전거 시설](https://commons.wikimedia.org/?curid=141031236)에서 둥글게 꺾이는 붉은 장식과 창, 지붕 위로 올라오는 기둥, 가는 줄무늬를 참고했다. [늘어선 자전거](https://commons.wikimedia.org/?curid=48833975), [함흥의 앞바구니와 짐받이](https://commons.wikimedia.org/?curid=21770688), [개성의 바퀴 덮개](https://commons.wikimedia.org/?curid=47778017), [짐을 싣고 달리는 모습](https://commons.wikimedia.org/?curid=47897333)을 비교했다. 창구와 간판, 두 곳의 자전거 수와 배치, 작은 보관소에 지붕이 없는 모습은 추정이다.
+
+OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
+
 <a id="hwanggumbol"></a>
 
 ### 황금벌역의 시계와 길가 화단 / Hwanggumbol clock and flower beds

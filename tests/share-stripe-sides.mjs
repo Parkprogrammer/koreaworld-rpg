@@ -1,6 +1,5 @@
 // V35 share-car stripe on side faces only (scripts/patches/share-stripe-sides.mjs; gpu-a shots-1212-r.md row 1).
 //   1. veh[3] pattern 6 needs |facet normal y| < 0.5 (model space, from derivatives of p), once; patterns 1 to 5 unchanged
-//      (pattern 5, the coach, follows its raked belt line cb and lost its 1.15 m chrome line in 5e0a0e847)
 //   2. on the real sedan_c and kcar_box parked geometry, the triangles crossing the stripe band (0.72 to 0.84 m): the condition keeps the
 //      upright ones (doors, wings, bumpers: most of the band area) and drops the top-facing ones (bonnet and boot tops), so no top face is striped
 import assert from 'node:assert/strict';

@@ -54,7 +54,7 @@ export async function releaseModelPictures(parser, scene) {
   const { textures = [], images = [] } = parser.json, users = new Map(), held = new Map(), ready = [];
   watch(globalThis.__game?.renderer?.domElement);
   const index = new Map();
-  for (const [texture, at] of parser.associations) if (texture.isTexture && at?.textures !== undefined) index.set(texture.source, textures[at.textures].source);
+  for (const [texture, at] of parser.associations) if (texture.isTexture && at?.textures !== undefined) index.set(texture.source, textures[at.textures].extensions?.EXT_texture_webp?.source ?? textures[at.textures].source); // palaces name their WebP pictures there
   // Two samplers or colour spaces for one picture are two uploads at different times. Keep such a picture.
   scene.traverse(o => {
     for (const m of [].concat(o.material || [])) for (const t of Object.values(m)) if (t?.isTexture) {
