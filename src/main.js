@@ -14,7 +14,8 @@ import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, lendJetLight, capsuleGeo } from './suit.js';
-import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
+import { HAN_BRIDGES } from './hanriver.js';
+import { hanRiverDeps } from './han-river-deps.js';
 import { bridgeSurfaceAt } from './han-geo.js';
 import { planes, inSphere } from './shell-pool.js';
 import { ROOF_PALETTE, CHUNK_SIZE } from './chunk-format.js';
@@ -22,7 +23,7 @@ import { sessionTime } from './session-time.js';
 import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch, warmHidden } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
-import { cgcFloorAt } from './cheonggyecheon.js';
+import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
@@ -74,6 +75,8 @@ if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') {
   import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up, { bc7, limit: desk ? 2e-4 : undefined }); }, () => { globalThis.__koopTexUp = undefined; });
 }
 // The wide building shadow has to exist before the first shader is compiled.
+// The river and bridge builder lives outside the bundle (public/app-ext/han-river.js); fetch it alongside the map.
+const hanUrl = new URL('app-ext/han-river.js', D.baseURI).href, hanMod = import(/* @vite-ignore */ hanUrl).catch(() => import(/* @vite-ignore */ hanUrl + '?again')).catch(e => (console.warn('[river]', e), null));
 const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
 let farShadow;
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
@@ -103,7 +106,7 @@ try {
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene);
-  hanRiver = buildHanRiverSystem(scene, manifest.origin, undefined, renderer);
+  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
@@ -142,7 +145,7 @@ const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
 const clampW = p => { p.x = Mn(WB.x1 - 50, Mx(WB.x0 + 50, p.x)); p.z = Mn(WB.z1 - 50, Mx(WB.z0 + 50, p.z)); };
 const surfaceAt = (x, z, c = Infinity, s = 2.8) => {
-  const low = c < 1e9 ? cgcFloorAt(x, z, true) : null, g = low !== null && c < low + 2.6 ? low : heightAt(x, z); // 청계천 다리 밑
+  const g = cgcUnder(x, z, c) ?? heightAt(x, z); // 청계천 다리 밑
   return Mx(g, R.landmarks?.platformAt(x, z, c, s) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
 };
 const tch = () => D.body.classList.contains('mb-touch'), T = UI.t, LSK = UI.lsK, HP = UI.hudP, upCam = () => camera.updateProjectionMatrix();
@@ -1080,7 +1083,7 @@ const G = {
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
   get modalOpen() { return !!(R.ui?.isOpen || anyOpen()); },
-  setSkinMode, makePerson, getPerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
+  setSkinMode, makePerson, getPerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, wadeAt: cgcFloorAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;
 Object.defineProperty(G, 'interact', { get: () => R.interact });
