@@ -33953,7 +33953,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yeosu-expo-big-o",
@@ -34115,7 +34116,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "cheonan-independence-hall",
@@ -34315,7 +34317,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yeosu-jinnamgwan",
@@ -34506,7 +34509,8 @@
       ],
       "exclusionRadius": 32,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yeongju-sosuseowon",
@@ -35197,7 +35201,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "suncheon-seonamsa-seungseongyo",
@@ -35367,7 +35372,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yeongdeok-changpomal-lighthouse",
@@ -37961,7 +37967,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "civic-chungbuk-office",
@@ -38494,7 +38501,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "lake-yongji-changwon",
@@ -39118,7 +39126,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "culture-yeosu-jinnam",
@@ -39191,7 +39200,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "cablecar-palgongsan",
@@ -39343,7 +39353,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "cablecar-jecheon-cheongpung",
@@ -39387,7 +39398,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "obs-gwangju-mudeungsan",
@@ -39501,7 +39513,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "resort-ski-phoenix",
@@ -39878,7 +39891,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "station-city-andong",
@@ -39978,7 +39992,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "marina-busan-suyeongman",
@@ -40221,7 +40236,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "airport-sacheon-terminal",
@@ -40500,7 +40516,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hyanggyo-suwon",
@@ -40614,7 +40631,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hyanggyo-cheongju",
@@ -40742,7 +40760,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "astro-gimhae",
@@ -41134,7 +41153,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "cave-samcheok-daegeumgul",
@@ -41163,7 +41183,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "cave-danyang-gosu",
@@ -41511,7 +41532,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "memorial-cheonan-yugwansun",
@@ -41908,7 +41930,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "sky-yeongdeok-samsa-walk",
@@ -41993,7 +42016,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "sky-busan-songdo-yonggung",
@@ -42132,7 +42156,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "county-boseong-5day-market",
@@ -42513,7 +42538,8 @@
           24.475,
           -19.208
         ]
-      ]
+      ],
+      "excludeYards": true
     },
     {
       "id": "lit-chuncheon-kimyoujeong",
@@ -42542,7 +42568,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "lit-pyeongchang-leehyoseok",
@@ -42587,7 +42614,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "lit-wonju-parkkyongni",
@@ -42627,7 +42655,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "lit-andong-yiyuksa",
@@ -42744,7 +42773,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "ranch-pyeongchang-sky",
@@ -43656,7 +43686,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "pavilion-gangneung-haeunjeong",
@@ -43685,7 +43716,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "garden-gwangju-hwanbyeokdang",
@@ -43866,7 +43898,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "folk-asan-oeam-village",
@@ -44105,7 +44138,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "folk-cheongsong-songso-gotaek",
@@ -51658,7 +51692,8 @@
           -37,
           -11
         ]
-      ]
+      ],
+      "excludeYards": true
     },
     {
       "id": "cheorwon-seungilgyo",
@@ -51709,7 +51744,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "chuncheon-old-gimyujeong-station",
@@ -51738,7 +51774,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "gangneung-jeongdongjin-station",
@@ -51767,7 +51804,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "gangneung-suncruise",
@@ -51820,7 +51858,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "gangneung-ice-arena",
@@ -51885,7 +51924,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "gangneung-chilsadang",
@@ -51950,7 +51990,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "pyeongchang-seonjaryeong-wind",
@@ -51995,7 +52036,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "pyeongchang-alpensia-skijump",
@@ -52080,7 +52122,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "donghae-haerang-observatory",
@@ -52155,7 +52198,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "samcheok-jangho-cablecar",
@@ -52197,67 +52241,28 @@
       "lat": 38.175982,
       "lon": 128.484394,
       "h": 12.33,
-      "exclusionRadius": 68,
+      "exclusionRadius": 120,
       "exclusionOutline": [
         [
-          -27,
-          -11.5
+          -45,
+          -45
         ],
         [
-          -11,
-          -11.5
+          80,
+          -45
         ],
         [
-          -11,
-          -28.5
+          80,
+          85
         ],
         [
-          14,
-          -28.5
-        ],
-        [
-          14,
-          -13
-        ],
-        [
-          28,
-          -13
-        ],
-        [
-          28,
-          9
-        ],
-        [
-          56,
-          9
-        ],
-        [
-          56,
-          36
-        ],
-        [
-          19,
-          36
-        ],
-        [
-          19,
-          43
-        ],
-        [
-          -8.5,
-          43
-        ],
-        [
-          -8.5,
-          12
-        ],
-        [
-          -27,
-          12
+          -45,
+          85
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yangyang-naksansa",
@@ -52314,7 +52319,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "inje-baekdamsa",
@@ -52323,43 +52329,28 @@
       "lat": 38.1651,
       "lon": 128.37453,
       "h": 17.4,
-      "exclusionRadius": 100,
+      "exclusionRadius": 190,
       "exclusionOutline": [
         [
-          -96,
-          -19
+          -115,
+          -145
         ],
         [
-          -56,
-          -19
+          100,
+          -145
         ],
         [
-          -56,
-          -6
+          100,
+          90
         ],
         [
-          -4,
-          -6
-        ],
-        [
-          -4,
-          5.8
-        ],
-        [
-          -56,
-          5.8
-        ],
-        [
-          -56,
-          19
-        ],
-        [
-          -96,
-          19
+          -115,
+          90
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "sokcho-abai-gaetbae",
@@ -52471,7 +52462,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "taebaek-cheonjedan",
@@ -52527,7 +52519,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "wonju-gangwon-gamyeong",
@@ -52588,7 +52581,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hoengseong-pungsuwon-church",
@@ -52696,7 +52690,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [

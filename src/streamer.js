@@ -2885,6 +2885,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   return {
     // A replacement may own the ground too. Keep the same projected outlines
     // when the near model streams out, without clearing the whole load radius.
+    get treeClear() { return treeClearC; },
     yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
