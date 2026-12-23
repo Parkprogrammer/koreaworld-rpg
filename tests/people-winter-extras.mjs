@@ -65,5 +65,17 @@ ok(!role.props.some(x => /scarf|beanie|mask|crossbody/.test(x.name)), 'a uniform
 const cast = castLooks(ARCHS.map(id => ({ id })), 1, { season: 'w' }), names = cast.flatMap(m => m.look.props.map(p => p.name)), n = k => names.filter(x => x === k).length;
 ok(n('scarf') >= 3 && n('beanie') >= 2 && n('mask') >= 2 && n('crossbody') >= 3, `the far crowd's cast of ${cast.length}: ${n('scarf')} scarves, ${n('beanie')} knitted hats, ${n('mask')} masks, ${n('crossbody')} bags across the chest`);
 
+// ---- at night a scarf, a hat or a bag is lit like the coat under it (people/batch.js): the same lamps and the same light of the city
+{
+  const THREE = await import('three'), { createBatches } = await import('../public/people/batch.js');
+  const tex = () => ({ value: new THREE.Texture() }), pair = k => ({ c: { name: 'c' + k, at: 'at_big', texture: tex() }, n: { name: 'n' + k, at: 'at_big', texture: tex() } });
+  const art = { plain: () => new THREE.Texture(), skin: { name: 'aSkin', at: 'at_skin', texture: tex() }, old: { name: 'aOld', at: 'at_old', texture: tex() }, weave: { name: 'aWeave', at: 'at_weave', texture: tex() }, big: pair(0), small: pair(1) };
+  const size = [30, 30], B = createBatches({ THREE, renderer: {}, live: 4, people: 8, art, sizes: { skin: size, eyes: size, teeth: size, lash: size, cloth: size, hair: size, prop: size, far: size } });
+  const built = kind => { const m = B.stores[kind].mesh.material, lib = THREE.ShaderLib.physical, sh = { uniforms: THREE.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }; m.onBeforeCompile(sh, {}); return { m, sh }; };
+  const cloth = built('cloth'), prop = built('prop'), fill = /reflectedLight\.indirectDiffuse \+= diffuseColor\.rgb \* uCity[^;]*;/, same = fill.exec(cloth.sh.fragmentShader)?.[0];
+  ok(!!same && fill.exec(prop.sh.fragmentShader)?.[0] === same && prop.sh.uniforms.uCity === cloth.sh.uniforms.uCity, 'worn things take the same light of the city at night as cloth');
+  ok('GLOW_BODY' in cloth.m.defines && 'GLOW_BODY' in prop.m.defines, 'and the street lamps light them from the side, as they light a body');
+}
+
 console.log(bad ? `people-winter-extras: ${bad} failed` : 'people-winter-extras: ok');
 process.exit(bad ? 1 : 0);
