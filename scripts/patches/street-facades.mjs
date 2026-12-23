@@ -149,7 +149,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
       float width=margin.x<margin.y?fw.x:fw.y;
       float jamb=1.-S(.007-width,.007+width,gap);
       float resolved=1.-S(.018,.076,max(wfw.x,wfw.y));
-      float face=margin.y<margin.x?(inset.y<.5?1.:.19):.39;
+      float face=margin.y<margin.x?(inset.y<.5?.90:.42):.72;
       float reveal=jamb*resolved;
       // Glass colour per building (estimated shares): mostly clear float glass, some
       // bronze, and green reflective coating on a few, as on older office blocks.
@@ -254,8 +254,9 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         view+=vec3(.12,.128,.125)*light*transom*clear;
         wLight*=1.-.63*max(bar,seal)*clear;
         wLight*=1.-.6*opening*clear;
-        vec3 metal=mix(vec3(.095,.109,.122),wlC*.69,.38);
-        view=mix(view,metal*face,jamb*resolved);
+        // The sides of the opening are the wall itself, in the shades of the drawn reveals (facade-relief.js), so
+        // that windows do not change from black outlines to pale stone where the drawn parts take over.
+        view=mix(view,wlC*face,jamb*resolved);
         float joined=0.;
         #ifndef FACADE_RELIEF
         // The joinery of facade-relief.js in short: frame and sash in metres, with the same finish and the insect
