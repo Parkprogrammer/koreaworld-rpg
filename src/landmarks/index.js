@@ -1344,6 +1344,18 @@ export function* landmarkSteps({
   let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
   const footprints = [], viewWalls = [];
 
+  // 1,700 landmarks stand in the list and a few dozen are ever near: the group of one is made when something first asks for it.
+  // It is added to the scene once loaded. Three updates even invisible object matrices.
+  const withGroup = {
+    get nearGroup() {
+      if (this.nearObj) return this.nearObj;
+      const g = this.nearObj = new THREE.Group();
+      g.name = `lm-near-${this.id}`;
+      g.position.set(this.x, this.y + (this.yOff || 0), this.z);
+      g.visible = false;
+      return g;
+    },
+  };
   let nMade = 0;
   for (const meta of SEOUL_TOP15_META) {
     if (!(++nMade & 7)) yield;
@@ -1355,12 +1367,6 @@ export function* landmarkSteps({
     const yOff = meta.yOff || 0;
 
     // Near 메시는 근접 시 loadNear()가 채운다 (그룹,좌표,충돌 풋프린트는 즉시 확정)
-    const nearGroup = new THREE.Group();
-    nearGroup.name = `lm-near-${meta.id}`;
-    nearGroup.position.set(x, demY + yOff, z);
-    nearGroup.visible = false;
-    // Keep unloaded groups out of the scene. Three updates even invisible object matrices.
-
     if (meta.far) yield;
     const farMesh = meta.far ? buildFarSilhouette(meta.id, farMat) : null;
     if (farMesh) {
@@ -1370,6 +1376,7 @@ export function* landmarkSteps({
     }
 
     const entry = {
+      __proto__: withGroup,
       ...meta,
       x,
       z,
@@ -1380,7 +1387,7 @@ export function* landmarkSteps({
       pre: COVERS.test(meta.id) ? 0 : meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
-      nearGroup,
+      nearObj: null, // the group, see withGroup
       farMesh,
       heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : /^(bosingak|daehanmun)$/.test(meta.id) ? bellPaint : mats.heritage,
       loadRegion,
@@ -1715,7 +1722,7 @@ export function* landmarkSteps({
   }
 
   function showTrim() {
-    if (trimMesh) trimMesh.visible=!cutaway && farMat.emissive.r>0 && sources.some(e=>e.nearGroup.visible || e.farMesh.visible);
+    if (trimMesh) trimMesh.visible=!cutaway && farMat.emissive.r>0 && sources.some(e=>e.nearObj?.visible || e.farMesh.visible);
   }
 
   function setTod(preset) {
@@ -1851,13 +1858,14 @@ export function* landmarkSteps({
         const m = camera?.matrixWorld.elements, ahead = inView || !m || -m[8] * dx - m[10] * dz > .17 * Math.sqrt(distanceSquared) - e.boundR;
         if (ahead && !e.laid() && inView) wait = true;
       }
-      e.nearGroup.visible = showNear && inView && !wait;
+      const shown = showNear && inView && !wait;
+      if (shown || e.nearObj) e.nearGroup.visible = shown;
       // Keep street trees at either end of a long avenue when the player is
       // close to that end. Trees have their own bounds, outside the GLB box.
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
-      if (e.nearGroup.visible && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
+      if (shown && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
         e.farMesh.visible = (isFar || wait) && inView;
       }
@@ -1868,9 +1876,9 @@ export function* landmarkSteps({
   function stats() {
     let nearVis = 0, farVis = 0, nearResident = 0, evictions = 0;
     for (let i = 0; i < entries.length; i++) {
-      if (entries[i].nearGroup.visible) nearVis++;
+      if (entries[i].nearObj?.visible) nearVis++;
       if (entries[i].farMesh?.visible) farVis++;
-      if (entries[i].nearGroup.children.length) nearResident++;
+      if (entries[i].nearObj?.children.length) nearResident++;
       evictions += entries[i].evictions;
     }
     return { total: entries.length, nearVis, farVis, nearResident, evictions, cutaway, tod: lastTodId };
@@ -1882,7 +1890,7 @@ export function* landmarkSteps({
     khs?.dispose();
     scene.remove(root);
     for (const e of entries) {
-      clearNear(e);
+      if (e.nearObj || e.nearPromise) clearNear(e);
       if (e.farMesh) e.farMesh.geometry?.dispose?.();
     }
     if (trimMesh) { trimMesh.geometry.dispose(); trimMesh.material.dispose(); }

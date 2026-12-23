@@ -127,6 +127,24 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   quiet = true; await run(10); assert.equal(made.length, 3); made[2].start(); await null; await run(30);
   assert.deepEqual([names(), made.length], ['new2', 3], 'a fresh one stays');
 }
+{ // The tree worker leaves when idle, never with a job open, and reads the trees again when it comes back.
+  const realT = globalThis.setTimeout, realC = globalThis.clearTimeout, W0 = globalThis.Worker, O0 = globalThis.OffscreenCanvas; let due = [];
+  const later = () => { const d = due; due = []; for (const x of d) if (x.f) x.f(); }, all = [], settle = () => new Promise(ok => setImmediate(ok));
+  class Fake { constructor() { this.got = []; this.gone = false; all.push(this); } postMessage(m) { assert(!this.gone, 'asked after it left'); this.got.push(m); } terminate() { this.gone = true; } }
+  globalThis.setTimeout = f => { const t = { f }; due.push(t); return t; }; globalThis.clearTimeout = t => { if (t) t.f = null; };
+  globalThis.Worker = Fake; globalThis.OffscreenCanvas ||= class {};
+  try {
+    const { treeWork } = await import('../public/props-ext/street-tree-work.js'), work = treeWork(), reply = (w, k, v) => w.onmessage({ data: [w.got[k][0], v] });
+    const heads = work.run('open', 'trees.bin'); await settle(); reply(all[0], 0, ['h']); assert.deepEqual(await heads, ['h']);
+    const g = work.run('grow', 'plan', 'close'); await settle(); later(); assert(!all[0].gone, 'a tree is growing'); reply(all[0], 1, 'tree'); assert.equal(await g, 'tree');
+    later(); assert(all[0].gone, 'the tree worker leaves');
+    const two = [work.run('grow', 'gink', 'close'), work.run('grow', 'zelk', 'close')]; await settle();
+    assert.equal(all.length, 2, 'one comes back for both'); assert.deepEqual(all[1].got.map(m => m[1]), ['open'], 'and reads the trees first');
+    reply(all[1], 0, ['h']); await settle(); assert.deepEqual(all[1].got.map(m => m[2]), ['trees.bin', 'gink', 'zelk']); reply(all[1], 1, 'a'); reply(all[1], 2, 'b'); assert.deepEqual(await Promise.all(two), ['a', 'b']); work.close();
+
+  } finally { Object.assign(globalThis, { setTimeout: realT, clearTimeout: realC }); W0 ? globalThis.Worker = W0 : delete globalThis.Worker; O0 ? globalThis.OffscreenCanvas = O0 : delete globalThis.OffscreenCanvas; }
+  console.log('resting tree worker ok');
+}
 console.log('instanced buffers ok');
 
 const chrome = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find(p => p && existsSync(p));
