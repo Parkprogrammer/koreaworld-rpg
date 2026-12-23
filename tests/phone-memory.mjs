@@ -68,6 +68,25 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
 }
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
 assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMapSize\.x, _shadowMapSize\.y, \{ format: 1028 \} \);/);
+{ // still shapes: unit normals and colours from 0 to 1 travel in tighter numbers, anything else and anything rewritten stays plain
+  const { WebGLAttributes } = await load(lean('webgl/WebGLAttributes.js'));
+  let last; const gl = { ARRAY_BUFFER: 1, FLOAT: 5126, SHORT: 5122, UNSIGNED_SHORT: 5123, INT_2_10_10_10_REV: 36255, STATIC_DRAW: 35044, createBuffer: () => ({}), bindBuffer(t, b) { last = b; }, bufferData(t, a) { last.data = a.slice(); }, bufferSubData(t, o, a) { last.data.set(a); } };
+  const at = WebGLAttributes(gl), n = 300, unit = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = i * 2.4, y = 1 - 2 * i / (n - 1), r = Math.sqrt(1 - y * y); unit.set([r * Math.cos(a), y, r * Math.sin(a)], i * 3); col.set([i / (n - 1), .02, 1], i * 3); }
+  const { BufferAttribute } = await import('three'), send = (array, name) => { const b = new BufferAttribute(array, 3); at.update(b, 1, name); return [b, at.get(b)]; };
+  const [normal, N] = send(unit, 'normal'), [, C] = send(col, 'color');
+  assert.ok(N.tight && N.type === gl.INT_2_10_10_10_REV && N.buffer.data.byteLength === n * 4 && N.bytesPerElement * 4 === 4);
+  const axis = (v, s) => Math.max(-1, (v << (22 - s) >> 22) / 511);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) assert.ok(Math.abs(axis(N.buffer.data[i], k * 10) - unit[i * 3 + k]) < .00099, 'normal ' + i);
+  assert.ok(C.tight && C.type === gl.UNSIGNED_SHORT && C.buffer.data.length === n * 4 && C.bytesPerElement * 4 === 8);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) assert.ok(Math.abs(C.buffer.data[i * 4 + k] / 65535 - col[i * 3 + k]) < 8e-6);
+  const coded = col.slice(); coded[500] = 1.07; const long = unit.slice(); long[4] += .2;
+  for (const [a, name] of [[coded, 'color'], [long, 'normal'], [unit, 'position'], [new Float32Array(30), 'color']]) { const d = send(a, name)[1]; assert.ok(!d.tight && d.type === gl.FLOAT && d.buffer.data.length === a.length, name); }
+  const { epoch } = at.forms; unit[0] = 5; normal.needsUpdate = true; at.update(normal, 1, 'normal');
+  assert.ok(!N.tight && N.type === gl.FLOAT && N.bytesPerElement === 4 && N.buffer.data[0] === 5 && at.forms.epoch === epoch + 1, 'a rewritten shape goes back to plain numbers and old drawing setups end');
+  assert.match(lean('webgl/WebGLGeometries.js'), /attributes\.update\( geometryAttributes\[ name \], gl\.ARRAY_BUFFER, name \)/);
+  assert.match(lean('webgl/WebGLBindingStates.js'), /attribute\.tight \? 4 : geometryAttribute\.itemSize/);
+}
 { // a built program lets go of the text of its shaders: after the error check has read it, before the shaders are marked for deletion
   const c = lean('webgl/WebGLProgram.js'), at = t => { const i = c.indexOf(t); assert.ok(i > 0 && c.indexOf(t, i + 1) < 0, t); return i; };
   const checked = at('programLog: programLog');
@@ -121,9 +140,10 @@ const browser = await chromium.launch({ executablePath: chrome, args: ['--use-gl
 try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const out = await page.evaluate(async () => {
+  for (const bc7 of [false, true]) {
+  const out = await page.evaluate(async bc7 => {
     const M = await import('/tex-pack.js'), cv = document.createElement('canvas'), gl = cv.getContext('webgl2'), T = gl.TEXTURE_2D;
-    if (!gl.getExtension('WEBGL_compressed_texture_astc')) return null;
+    if (!gl.getExtension(bc7 ? 'EXT_texture_compression_bptc' : 'WEBGL_compressed_texture_astc')) return null;
     const props = new Map(), up = [];
     const renderer = { getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) }, resetState() {}, setRenderTarget() {}, getRenderTarget: () => null };
     const upload = (t, w, h, paint) => {
@@ -144,16 +164,18 @@ try {
     const off = (a, b) => { let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) ** 2; return Math.sqrt(e / a.length); };
     let version = 0; const smooth = { name: 'smooth', colorSpace: 'srgb' }, holes = { name: 'holes', colorSpace: '' }, packed = { name: 'packed', colorSpace: '' }, noise = { name: 'noise', colorSpace: '' };
     let s = 1; const rnd = () => (s = Math.imul(s, 48271) >>> 0) >>> 24;
-    upload(smooth, 202, 130, (x, y) => [x, y, 128 + 60 * Math.sin(x / 9), 255]);
+    const [sw, sh] = bc7 ? [204, 132] : [202, 130], wide = { name: 'wide', colorSpace: 'srgb' }; // BC7 takes whole blocks only
+    upload(smooth, sw, sh, (x, y) => [x, y, 128 + 60 * Math.sin(x / 9), 255]);
     upload(holes, 128, 128, (x, y) => [200, x, 40, Math.hypot(x - 64, y - 64) < 40 ? 255 : 0]);
     upload(packed, 128, 128, (x, y) => [128 + 90 * Math.sin(x / 5), 128 + 90 * Math.cos(y / 6), (x * y >> 5) & 127, 255]); // three unrelated channels
     upload(noise, 128, 128, () => [rnd(), rnd(), rnd(), 255]);
-    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0 });
+    upload(wide, 1152, 1024, (x, y) => [x >> 3, y >> 3, 60 + 60 * Math.sin((x + y) / 40), 255]); // more blocks than one turn takes
+    const all = [smooth, holes, packed, noise, wide], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0, bc7 });
     const rest = async () => { const t0 = performance.now(); while (stats.waiting() && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 20)); };
     await rest();
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
     up.push([holes, 128, 128, 8]); await rest(); // the same picture uploaded by a second renderer
-    upload(smooth, 202, 130, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
+    upload(smooth, sw, sh, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
     // Without its first two levels: the texture is a quarter as wide and holds the same small levels.
     const large = { name: 'large', colorSpace: 'srgb' }; upload(large, 256, 192, (x, y) => [x, y, 128 + 60 * Math.sin(x / 19), 255]);
     const level = (t, l, w, h) => { // as a shader sees it when the texture starts at that level
@@ -179,20 +201,31 @@ try {
     for (let i = 3; i < pix.length; i += 4) pix[i] = 255;
     props.set(walls, { __webglTexture: gl.createTexture() }); gl.bindTexture(A, props.get(walls).__webglTexture); gl.texStorage3D(A, 8, gl.RGBA8, 128, 128, 2); gl.texSubImage3D(A, 0, 0, 0, 0, 128, 128, 2, gl.RGBA, gl.UNSIGNED_BYTE, pix); gl.generateMipmap(A);
     const stacked = await stats.stack(walls); gl.bindTexture(A, props.get(walls).__webglTexture); const format = gl.getTexParameter(A, gl.TEXTURE_IMMUTABLE_LEVELS);
+    // The blocks as bytes: sent level by level they must give the same texture as the packed one.
+    const encoder = M.createEncoder(gl, { bc7 }), plain = { name: 'plain', colorSpace: 'srgb' }, twin = { size: [128, 128] };
+    while (!encoder.ready()) await new Promise(r => setTimeout(r, 20));
+    upload(plain, 128, 128, (x, y) => [x, y, 90, 255]); up.length = 0;
+    const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
+    e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
+    e.levels.forEach((l, i) => gl.compressedTexImage2D(T, i, encoder.format(true), l.width, l.height, 0, l.data));
+    const bytes = [encoder.name, e.levels.length, ...[0, 2, 4].map(l => off(level(plain, l, 128 >> l, 128 >> l), level(twin, l, 128 >> l, 128 >> l)))];
     stats.stop();
-    return { cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
-  });
-  if (!out) console.log('[SKIP] texture packer: no ASTC here');
+    return { bytes, cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+  }, bc7);
+  if (!out) console.log(`[SKIP] texture packer: no ${bc7 ? 'BC7' : 'ASTC'} here`);
   else {
-    assert.deepEqual(out.list, [['smooth', true], ['holes', true], ['packed', true], ['noise', false]]);
+    assert.deepEqual(out.list, [['smooth', true], ['holes', true], ['packed', true], ['noise', false], ['wide', true]]);
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
     assert.ok(out.cells.slice(0, 9).every((e, l) => e < (l < 5 ? 5 : 14)), 'cells drawn into a packed sheet: ' + out.cells); assert.deepEqual(out.cells.slice(9), [false, true]);
+    assert.deepEqual(out.bytes.slice(0, 2), [bc7 ? 'bc7-rgba' : 'astc-4x4', 8]); assert.ok(out.bytes.slice(2).every(x => x < 2), 'blocks as bytes: ' + out.bytes);
     assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
-    assert.equal(out.repacked, 7); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
+    assert.ok(out.after[4] < 1.5, 'encoded in turns: ' + out.after[4]);
+    assert.equal(out.repacked, 8); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
-    console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));
+    console.log(`texture packer ok, ${bc7 ? 'BC7' : 'ASTC'}, rms error ` + out.after.map(x => x.toFixed(2)));
+  }
   }
 } finally { await browser.close(); server.close(); }
