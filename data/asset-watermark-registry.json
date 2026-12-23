@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2956,
-  "layer2Assets": 2851,
+  "totalAssets": 2958,
+  "layer2Assets": 2853,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -72904,6 +72904,64 @@
             -1,
             3.554512709379196,
             2.896500587463379
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/arc-place.glb",
+      "watermarkId": "models/heroes/arc-place.glb",
+      "sha256": "155ee9945d8ca6d56ce48669fb2a19eb4cf75392407d416edf4780b11e3a3a89",
+      "bytes": 391592,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1184,
+      "matchedBits": 1095,
+      "matchRate": 0.924831,
+      "zScore": 29.2363,
+      "tris": 10320,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/posco-tower-yeoksam.glb",
+      "watermarkId": "models/heroes/posco-tower-yeoksam.glb",
+      "sha256": "9bc9ae1019d00838cba12f2376379e461bea5e48f3fee817b500e2dcef0bd30d",
+      "bytes": 368124,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1107,
+      "matchedBits": 927,
+      "matchRate": 0.837398,
+      "zScore": 22.4516,
+      "tris": 8392,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
