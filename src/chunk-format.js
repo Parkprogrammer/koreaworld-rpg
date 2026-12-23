@@ -236,6 +236,7 @@ export const COVER_COL = [
 //   지형 셰이더(streamer-shaders terrain)가 비를 읽어 2.5 m 칸, 5 m 깊이, 6 m 통로(16 m 주기) 흰 선을 그린다. 칸 배치는 추정.
 for (let k = 0; k < 16; k++) COVER_COL.push([0.13, 0.13, 0.13 * (1.001 + 0.02 * k / 15)]);
 COVER_COL.push([...COVER_COL[2]]); // 32 아파트 단지 잔디: 공원 잔디와 같은 색, 나무는 park-planting.js가 심어 PROFILE 밀도가 없다
+COVER_COL.push([0.15, 0.142, 0.122]); // 33 railway ballast between and beside tracks (scripts/paint-yards-seoul.mjs): dark with r / b = 1.23, terrain.1.glsl reads that ratio
 
 function valueNoise(x, z, cell, s) {
   const fx = x / cell, fz = z / cell, i = Math.floor(fx), j = Math.floor(fz);
