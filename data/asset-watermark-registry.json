@@ -23529,17 +23529,17 @@
     {
       "path": "models/heroes/myeongdong-street.glb",
       "watermarkId": "models/heroes/myeongdong-street.glb",
-      "sha256": "1077f4105d72c7364711be254863a622139f9d0aabbaa0ef90a27de2635413a3",
-      "bytes": 749104,
+      "sha256": "3b50e95c492485c2b00266e5fe9e312a7f0af0e988d8bd90e713240833c5da91",
+      "bytes": 749664,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 4013,
-      "matchedBits": 3148,
-      "matchRate": 0.784451,
-      "zScore": 36.0389,
-      "tris": 35026,
+      "geomBits": 4006,
+      "matchedBits": 3149,
+      "matchRate": 0.786071,
+      "zScore": 36.2126,
+      "tris": 35038,
       "quantTransforms": [
         {
           "s": [

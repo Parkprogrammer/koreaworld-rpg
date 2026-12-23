@@ -137,12 +137,13 @@ def cylinder(p, u, v):
     y0 = dy(p,u,v)+PAVE-.01
     rings = [(.15,0), (.15,.5), (.075,.6), (.075,.69)]
     for j, ((r,y), (q,h)) in enumerate(zip(rings, rings[1:])):
-        for i in range(6):
-            a, b = i*pi/3, (i+1)*pi/3
+        for i in range(8):
+            a, b = i*pi/4, (i+1)*pi/4
+            shade = [(.5, .65-.15*(1-cos(t-.9))) for t in (a,b,b,a)]
             row.panel([p(u+r*sin(a),y0+y,v+r*cos(a)), p(u+r*sin(b),y0+y,v+r*cos(b)),
                        p(u+q*sin(b),y0+h,v+q*cos(b)), p(u+q*sin(a),y0+h,v+q*cos(a))],
                       Vector(p(sin((a+b)/2),0,cos((a+b)/2)))-Vector(p(0,0,0)),
-                      'metal' if j == 2 else 'hub', uv=[(.5,.5)]*4, lit='soft')
+                      'metal' if j == 2 else 'frame', uv=shade, lit='soft', uv2=[(.5,.5)]*4)
 
 
 def pool(p, w, d, mid):
@@ -221,8 +222,8 @@ def cart(i, pos, operating):
         for v in (-.4,.4):
             rubber(p, u, v)
     skirt(p)
-    if operating or i%6 == 0:
-        cylinder(p, .82 if i%2 else -.82, -.8)
+    if operating or i%14 == 0:
+        cylinder(p, .82 if i%2 else -.82, -.76)
     sides(p, 0,.361,0, 2.119,.49,1.085, steel, 'grille', 'steel0')
     sides(p, 0,.851,0, 2.2,.089,1.16, 'fascia')
     deck(p, 0,.94,0, 2.2,1.16, 'tile', 'soft')

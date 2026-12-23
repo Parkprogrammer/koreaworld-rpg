@@ -70,7 +70,8 @@ const dropped = (index.length - kept.length) / 3;
 if (skirt !== carts.length * 8 || dropped !== carts.length * 8) throw new Error('unexpected model ' + [skirt, dropped]);
 index = kept;
 
-const HUB = texel(base, 451, 665), METAL = texel(base, 663, 665), SOFT = texel(glow, 772, 528);
+// the cylinder takes its round shape from the brushed swatch: pale toward one side, dark on the other
+const round = a => texel(base, 722, 429 + 63 * (.35 + .15 * (1 - Math.cos(a - .9)))), METAL = texel(base, 663, 665), SOFT = texel(glow, 772, 528);
 const vert = (q, u, y, v, n, uv) => {
   const w = [q.x - X + q.c * u + q.s * v, q.y + y, q.z - Z - q.s * u + q.c * v], m = [q.c * n[0] + q.s * n[2], n[1], -q.s * n[0] + q.c * n[2]];
   pos.push(...w.map((a, k) => Math.round((a - T[k]) / S[k]))); nor.push(...m.map(a => Math.round(a * 127)));
@@ -81,12 +82,12 @@ const vert = (q, u, y, v, n, uv) => {
 const RINGS = [[.15, 0], [.15, .5], [.075, .6], [.075, .69]];
 let bottles = 0;
 for (const q of carts) {
-  if (!layout.openCounters.includes(q.id) && q.id % 6) continue;
-  const side = q.id % 2 ? 1 : -1, cu = side * .82, cv = -.8, y0 = slope(q, cu, cv) + PAVE - .01, N = 6;
+  if (!layout.openCounters.includes(q.id) && q.id % 14) continue;
+  const side = q.id % 2 ? 1 : -1, cu = side * .82, cv = -.76, y0 = slope(q, cu, cv) + PAVE - .01, N = 8;
   for (let r = 0; r < 3; r++) {
     const [ra, ya] = RINGS[r], [rb, yb] = RINGS[r + 1], ny = r === 1 ? .6 : 0, nh = r === 1 ? .8 : 1, row = [];
     for (let i = 0; i <= N; i++) {
-      const a = i / N * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a), n = [s * nh, ny, c * nh], uv = r === 2 ? METAL : HUB;
+      const a = i / N * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a), n = [s * nh, ny, c * nh], uv = r === 2 ? METAL : round(a);
       row.push([vert(q, cu + ra * s, y0 + ya, cv + ra * c, n, uv), vert(q, cu + rb * s, y0 + yb, cv + rb * c, n, uv)]);
     }
     for (let i = 0; i < N; i++) index.push(row[i][0], row[i + 1][0], row[i + 1][1], row[i][0], row[i + 1][1], row[i][1]);
