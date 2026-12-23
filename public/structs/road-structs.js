@@ -1327,12 +1327,14 @@ function build(items, ch, [B, ways]) {
     }
     for (const [i0, i1] of runs) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && inHood(i + i0) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
-      ext(q, h, [[-h2, 0], [h2, 0]], ASP);
+      // Where tunnel-detail.js draws a lining, this plain shell stands a little behind it so it never shows through at bends
+      const bk = hood ? .25 : 0, w2 = h2 + bk, Hc = H.map(v => v + bk), Hu = H26.map(v => v + bk), up = hood ? [.1, .095, .085] : UPW, ce = hood ? [.055, .052, .047] : CEIL;
+      ext(q, h, [[-w2, 0], [w2, 0]], ASP);
       for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
       const open = pair?.open ? pair.side : 0;
-      if (open <= 0) { ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW); }
-      if (open >= 0) { ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE); }
-      ext(q, h, [[h2, H], [-h2, H]], CEIL);
+      if (open <= 0) { ext(q, h, [[w2, 0], [w2, 2.6]], TILE); ext(q, h, [[w2, 2.6], [w2, Hu]], up); }
+      if (open >= 0) { ext(q, h, [[-w2, Hu], [-w2, 2.6]], up); ext(q, h, [[-w2, 2.6], [-w2, 0]], TILE); }
+      ext(q, h, [[w2, Hc], [-w2, Hc]], ce);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]].slice(open < 0 ? 1 : 0, open > 0 ? 3 : 4), conc);
       if (hood && (hood[0] || hood[1])) { // earth over the shallow first metres, sloped down to the hillside
         const by = (i, n) => { for (let k = -n; k <= n; k++) if (i + i0 + k >= 0 && i + i0 + k < Q.length && inHood(i + i0 + k)) return true; }, on = q.map((_, i) => by(i, 2)), g = q.map((p, i) => min(H6[i], ht(...p) - h[i]) - .3), roof = i => H0 + 1.65 + max(0, hood[0] && (i + i0) * HS < 18 ? Hs[0] - h[i] : hood[1] && (Q.length - 1 - i - i0) * HS < 18 ? Hs.at(-1) - h[i] : 0), t = H6.map((_, i) => by(i, 1) ? roof(i) : ht(...q[i]) - h[i] + .1), SOIL = [.12, .125, .085];

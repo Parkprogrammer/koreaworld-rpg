@@ -113,11 +113,11 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     });
     const pair = tu.pair, open = pair?.open ? pair.side : 0;
     // half width on side sd: less where a neighbouring bore runs closer than one bore is wide
-    const half = (f, sd) => pair && sd === pair.side ? max(.4, min(h2, pair.near(f.x, f.z) - .03)) : h2;
+    const half = (f, sd) => pair && sd === pair.side ? max(.4, min(h2, pair.near(f.x, f.z) - (open ? .03 : .15))) : h2;
     const hAt = f => mt && (f.s < hood[0] && f.s >= tu.ends[0].s - .1 || L - f.s < hood[1]) ? top : cover(ground(f.x, f.z) - f.y, top);
     // Rings: joints and bends of the axis together
     const S = []; { const st = 6; for (let s = sa; s < sb - 2; s = floor(s / st + 1.0001) * st) S.push(s); S.push(sb); }
-    const R = S.map(s => { const f = along(tu, s); f.H = hAt(f) - .1; f.F = frame(f.x, f.z, f.y, f.ux, f.uz); f.r = half(f, 1); f.l = half(f, -1); return f; });
+    const R = S.map(s => { const f = along(tu, s); f.H = min(hAt(f), hAt(along(tu, max(0, s - 3))), hAt(along(tu, min(L, s + 3)))) - .1; f.F = frame(f.x, f.z, f.y, f.ux, f.uz); f.r = half(f, 1); f.l = half(f, -1); return f; });
     // Smooth directions so neighbouring rings meet at a bend
     const N = mt ? 10 : 2, lw = .75, lr = .95, ll = .32;   // ledge width, height right (with rail) and left
     const wall = R.map(r => { const A = mt ? archPts(r.r, r.H, N, r.l) : [[[h2, r.H], [0, r.H], [-h2, r.H]], r.H];
