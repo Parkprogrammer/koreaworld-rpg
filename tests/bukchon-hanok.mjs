@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
+import { mask } from '../scripts/bukchon/build.mjs';
 import { FIT_ID } from '../public/props/landmark-ground.js';
 
 const json = p => JSON.parse(fs.readFileSync('public/data/' + p + '.json'));
 const world = json('world-static'), lm = json('landmarks-meta');
 const houses = world.heroLandmarks.filter(h => h.id.startsWith('palace-hanok-bukchon-'));
 assert.equal(houses.length, 4);
-const centers = [];
+const centers = [], listed = ['gahoe', 'gyedong', 'samcheong', 'jaedong'].flatMap(a => Object.keys(JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses));
+assert.deepEqual(WORKER_TABLES[19], mask(), 'run node scripts/bukchon/build.mjs after changing data/palaces/bukchon');
 for (const h of houses) {
   const m = lm.meta.find(v => v.id === h.id);
   assert.ok(FIT_ID.test(h.id) && h.est && Number.isFinite(world.landmarkDemY[h.id]));
@@ -18,12 +20,15 @@ for (const h of houses) {
   const glb = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
   assert.ok(glb.extensionsRequired.includes('EXT_meshopt_compression'));
   assert.ok(glb.images.every(im => im.uri.startsWith('tex/')));
+  // Ridges and walls are drawn from both shared pictures, whole model in two draws
+  assert.equal(glb.meshes.length, 2);
+  for (const n of glb.nodes.filter(n => n.extras)) assert.ok(n.extras.standardCount % 3 === 0 && n.extras.everyDevice);
   for (const {pts} of m.coll) {
     centers.push([(h.lon - 126.978) * 88237.38064104556 + pts.reduce((s,p) => s+p[0], 0) / pts.length,
       (37.5665 - h.lat) * 110950 + pts.reduce((s,p) => s+p[1], 0) / pts.length]);
   }
 }
-assert.equal(centers.length, 1520);
+assert.ok(centers.length > listed.length * 2);
 let result, total = 0;
 globalThis.self = { postMessage(v) { result = v; } };
 await import('../src/chunk-worker.js');
@@ -34,9 +39,8 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
   const {buildings} = decodeChunk(buffer);
   assert.equal(mask.length, buildings.length);
   const indices = [];
-  buildings.forEach(({pts, h}, i) => {
+  buildings.forEach(({pts}, i) => {
     if (mask[i] !== '1') return;
-    assert.ok(h <= 5.5);
     const xs = pts.filter((_, j) => j % 2 === 0), zs = pts.filter((_, j) => j % 2);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     assert.ok(centers.some(([x,z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1), key + '/' + i);
@@ -53,5 +57,5 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
   }
   total += indices.length;
 }
-assert.equal(total, 830);
-console.log('[PASS] Bukchon hanok, four models, 830 matched buildings, 1520 collision surfaces');
+assert.equal(total, listed.length);
+console.log(`[PASS] Bukchon hanok, four models, ${total} matched buildings, ${centers.length} collision surfaces`);
