@@ -12,9 +12,10 @@ vec3 wLight=vec3(0.);\
 float wTrim=0.;\
 vec3 sillProfile=vec3(0.);\
 ivec4 wCl=ivec4(0);\
+vec3 wBk=vColor.rgb;\
 vec2 wFu=vec2(.06,.5);\
 vec3 wEye=vec3(0.),wSpill=vec3(0.);\
-float wRim=0.;
+float wRim=0.,slatN=0.,poured=0.;
 #ifdef USE_MAP
 vec2 wfw=fwidth(vMapUv);\
 if(wFc>.01){\
@@ -37,6 +38,7 @@ bC=rC;\
 wA=rA;\
 }\
 }\
+if(wA==4)wBk=bC=mix(brickTone(bC),bC,wOv*.5);\
 wEye=normalize(cameraPosition-vR01W);\
 float wR=1.-clamp(dot(rN,wEye),0.,1.);\
 float aa=1.-S(.1,.36,wfw.x),fl=wC.y,st=.94+.08*pxH(vec2(floor(wU*1.4),wB.x)),mc=.96+.08*pxH(floor(vec2(wU,vR01W.y)*5.5)),rK=wA==5?4.:mod(float(wA)*2.+1.,5.),r0=10.+rK,isR=(wA!=3&&wA!=4&&wA!=6)?step(r0,fl)*(1.-step(.5,mod(fl-r0,12.+rK))):0.,wFr=.04+.96*(wR*wR)*(wR*wR);\
@@ -318,10 +320,108 @@ pC=rA==1?vec3(.5):rC;\
 }\
 }\
 if(uR01Fac>.5&&(pC.r-pC.b)/max(pC.r+pC.g+pC.b,1e-4)>=.125){\
+wBk=brickTone(pC);\
+diffuseColor.rgb*=wBk/max(pC,vec3(.02));\
 diffuseColor.rgb=r02Brk(diffuseColor.rgb,wqM,wqX,wqY);\
 wQb=1.;\
 }\
-else if(uR01Fac>.5)diffuseColor.rgb*=r02Pl(wqM,wqX,wqY);\
+else if(uR01Fac>.5)diffuseColor.rgb*=r02Pl(wqM,wqX,wqY);
+/* workshop front */
+// The street side of a workshop comes in three flat colours: the bays, the band above them and the posts between.
+// Read the bays as roller shutters (about two walls in three) or cement render. Which one, its paint and its rust
+// are estimated. They follow the plane of the wall, so the posts and the band agree with their bays.
+vec3 fc=vColor.rgb;
+float bay=1.-step(.004,abs(fc.r-.2)+abs(fc.b-.22)),band=1.-step(.004,abs(fc.r-.5)+abs(fc.g-.5)+abs(fc.b-.48)),post=1.-step(.004,abs(fc.r-.03)+abs(fc.b-.03));
+bool front=vR01D>9000.&&abs(rN.y)<.1&&bay+band+post>.5,blank=vR01D<5000.&&wfw.x<1e-5&&wfw.y>1e-5&&!(wQb>.5);
+if(front||blank){
+vec2 at=vec2(wU,vR01W.y),fw=vec2(length(vec2(wqX.x,wqY.x)),length(vec2(wqX.y,wqY.y)));
+float px=max(max(fw.x,fw.y),1e-4),plane=dot(vR01L.xz,rN.xz),k=trN(vec2(plane*.37,3.));
+if(front&&k>.4){
+float t=trN(vec2(plane*.29+9.,1.)),g=trN(at*vec2(.7,.45)+k*31.),r=trN(at*vec2(8.3,1.7)+5.)*.6+trN(at*vec2(23.,7.))*.4;
+vec3 paint=mix(vec3(.36,.365,.355),vec3(.43,.405,.33),S(.36,.38,t));
+paint=mix(mix(paint,vec3(.17,.235,.205),S(.52,.54,t)),vec3(.185,.222,.255),S(.66,.68,t));
+float worn=S(.56,.80,g*.5+r*.5);
+if(bay>.5){
+// Slats 75 mm high: a rounded face, a dark lap under each. They melt into their mean before they alias.
+float s=fract(at.y/.075),a=fw.y/.075,near=1.-S(.30,.75,a);
+float lap=1.-S(.10,.16+a,min(s,1.-s));
+slatN=(s-.5)*.9*near*(1.-lap);
+paint*=mix(.86,(.82+.30*s)*(1.-.52*lap),near);
+worn=clamp(worn*(.55+.45*lap)+.45*lap*near*S(.4,.7,g*.6+r*.4),0.,1.);
+wRg=mix(.48,.86,worn);
+wMt=.30*(1.-worn);
+}else{
+float seam=abs(fract(at.x/2.4+k*5.)-.5)*2.4,w=.004+px*.6;
+paint=mix(paint,vec3(.40,.40,.38),.35)*(post>.5?.62:1.04)*(1.-band*.4*S(1.2-w*1.5,1.2-w*.5,seam)*min(1.,.012/px));
+wRg=.6;
+wMt=.2;
+}
+diffuseColor.rgb=mix(paint*(.88+.24*g),vec3(.105,.058,.034)*(.7+.6*r),worn*(bay>.5?.55:.28));
+wTrim=1.;
+}else{
+if(front){
+diffuseColor.rgb*=(bay>.5?vec3(.255,.253,.242):band>.5?vec3(.37,.36,.34):vec3(.17,.167,.16))/max(fc,vec3(.02));
+}
+poured=1.;
+// Bright gables are mostly repainted apartment blocks: keep them cleaner.
+diffuseColor.rgb*=mix(vec3(1.),cementWear(at,px,k),front?1.:1.-.6*S(.55,.68,fc.b));
+if(blank)diffuseColor.rgb*=1.-vec3(.24,.26,.30)*(1.-S(.05,.25+.7*trN(vec2(at.x*2.3,7.)),vR01D));
+}
+}
+/* /workshop front */
+/* parking bay */
+// The open ground floor of a villa: the worker draws one dark sheet and gives the height of the ground along it in uv.x.
+// Look through the sheet into a bay 4.6 m deep: concrete floor with stall lines, a rendered back wall, a slatted
+// ceiling, a car in about two stalls of five. Layout, cars and colours are estimated; nothing here is measured.
+if(wfw.y<1e-4&&abs(vR01D-2.)<.01&&abs(vMapUv.y-.06)<1e-3&&abs(vMapUv.x-.06)>1e-4&&abs(vColor.r-vColor.g)<.003&&abs(vColor.b/max(vColor.r,1e-3)-1.053)<.02){
+vec3 dr=vec3(-dot(wEye,wT),-wEye.y,max(dot(wEye,rN),.02)),po=vec3(wU,clamp(vR01W.y-vMapUv.x-.16,.0,2.7),0.);
+float far=4.6/dr.z,fl=dr.y>0.?(2.72-po.y)/dr.y:-po.y/min(dr.y,-1e-4),th=min(far,fl);
+vec3 hp=po+dr*th;
+float px=max(length(vec2(wqX.x,wqY.x)),1e-4)*(1.+hp.z*.12),pl=dot(vR01L.xz,rN.xz),em=0.;
+float gr=trN(hp.xz*.9+pl),st=abs(fract(hp.x/2.5)-.5)*2.5,li=1.-S(.05,.05+px*1.5,1.25-st);
+vec3 c;
+if(far<fl){
+c=vec3(.40,.39,.36)*(.78+.3*trN(hp.xy*vec2(1.3,.8)+pl))*(.72+.28*S(.05,.5,hp.y));
+}else if(dr.y>0.){
+c=vec3(.42,.42,.40)*(1.-.4*(1.-S(.012,.012+px*1.5,abs(fract(hp.z/.3)-.5)*.3))*min(1.,.03/px));
+em=1.-S(.25,.32,length(hp.xz-vec2(floor(hp.x/7.5)*7.5+3.75,2.3)));
+}else{
+c=mix(vec3(.23,.228,.22)*(.75+.5*gr),vec3(.55,.55,.52),li*.7*min(1.,.05/px));
+c*=1.-.45*S(.55,.8,trN(hp.xz*vec2(1.7,1.3)+9.));
+}
+// Car: a body and a cabin, both boxes, seen from behind. The nearer hit wins.
+float id=floor(po.x/2.5+dr.x/dr.z*.55/2.5);
+for(int q=0;q<2;q++){
+float cell=id+(q==0?0.:sign(dr.x+1e-5)),h=fract(sin(cell*41.3+floor(pl*.7)*17.7)*4375.85);
+if(h>.42)continue;
+vec3 o=po-vec3((cell+.5)*2.5+(h-.2)*.5,0.,.55),iv=1./(abs(dr)+1e-4)*sign(dr+1e-6);
+for(int k=0;k<2;k++){
+vec3 lo=k==0?vec3(-.88,.24,0.):vec3(-.76,.86,.35),hi=k==0?vec3(.88,.90,3.9):vec3(.76,1.42,2.7);
+vec3 a=(lo-o)*iv,b=(hi-o)*iv,n=min(a,b),x=max(a,b);
+float t0=max(max(n.x,n.y),n.z),t1=min(min(x.x,x.y),x.z);
+if(t0<0.||t0>t1||t0>th)continue;
+vec3 g=o+dr*t0;
+if(k==1&&abs(g.x)>.80-.24*S(.86,1.42,g.y)-.1*S(1.34,1.42,g.y))continue;
+th=t0;hp=po+dr*t0;em=0.;
+vec3 body=h<.13?vec3(.62,.62,.60):h<.21?vec3(.30,.31,.33):h<.32?vec3(.045,.047,.052):vec3(.16,.17,.19);
+bool back=n.z>=max(n.x,n.y),top=n.y>max(n.x,n.z);
+c=body*(top?1.1:back?.9:.62);
+if(k==1&&!top)c=mix(vec3(.035,.042,.05),body*.8,max(S(.50,.53,g.y-.86),back?S(.58,.62,abs(g.x)):0.));
+if(k==0&&back){
+c=mix(c,vec3(.26,.022,.018),(1.-S(.10,.11+px,abs(g.y-.70)))*S(.55,.56+px,abs(g.x)));
+c=mix(c,vec3(.55),(1.-S(.055,.06+px,abs(g.y-.52)))*(1.-S(.26,.27+px,abs(g.x))));
+c=mix(c,vec3(.03),1.-S(.36,.38+px,g.y));
+}
+if(k==0&&!back&&!top)c=mix(c,vec3(.02),1.-S(.31,.33+px,min(length(g.yz-vec2(.32,.75)),length(g.yz-vec2(.32,3.2)))));
+}
+}
+// Daylight fades inwards and under the ceiling. After dark one lamp in the ceiling is on in about half of the bays.
+float deep=exp(-hp.z*.42),lamp=step(.5,fract(sin(floor(pl*.7)*7.1)*913.7)),rl=length(hp-vec3(floor(hp.x/7.5)*7.5+3.75,2.6,2.3));
+diffuseColor.rgb=c*(.34+1.05*deep)*(.7+.3*S(2.72,1.6,hp.y));
+wLight=uNight*lamp*vec3(1.,.90,.74)*(c*.55/(1.+rl*rl*.55)+em*.9);
+wRg=.9;wTrim=1.;
+}
+/* /parking bay */
 }\
 }
 #endif
@@ -337,18 +437,40 @@ diffuseColor.rgb=mix(diffuseColor.rgb,mix(cB,vec3(.28,.28,.27)*(.85+.3*clamp(cL/
 rRg=mix(mix(.86,.62,cG),.88,cK);\
 }\
 {\
-float rT=S(.9,.97,rN.y)*step(9000.,vR01D)*(1.-rRf)*(1.-tG);\
-if(rT>.001){\
+float rH=step(9000.,vR01D)*(1.-rRf)*(1.-tG),rT=S(.9,.97,rN.y)*rH;rH*=S(.5,.7,rN.y);\
+if(rH>.001){\
 vec2 rl=vR01L.xz;\
-float rM=trN(rl*.045+1.3)*.6+trN(rl*.13+7.7)*.4,rS=S(.5,.8,trN(rl*.07+vec2(3.1,9.4))*.65+trN(rl*.29)*.35),rP=trN(rl*.6+2.)*.5+trN(rl*2.1)*.5;\
-diffuseColor.rgb*=mix(1.,(.86+.28*rM)*(1.-.2*rS)*(.95+.1*rP),rT);\
+float rB=trN(rl*.17+7.7),rC=trN(rl*.29),rQ=trN(rl*.07+vec2(3.1,9.4))*.65+rC*.35,rG=trN(rl*.6+2.);
+float rM=trN(rl*.045+1.3)*.6+rB*.4,rS=S(.5,.8,rQ),rP=rG*.5+trN(rl*2.1)*.5;
+/* flat roof wear */
+// Painted hip roofs (rH) fade the same way, without the standing water.
+// Urethane membrane (green or oxide red): it chalks and fades in the sun, is rolled again in patches, and
+// keeps a tide line of dust where rain stood. How far gone each roof is follows its own colour (estimated).
+vec3 rc=vColor.rgb,c=diffuseColor.rgb*(.86+.28*rM)*(.93+.14*rP);
+float px=2.56*max(length(rqX),length(rqY)),near=1.-S(.12,.6,px);
+float coat=max(S(.012,.035,rc.g-max(rc.r,rc.b)),S(1.6,2.2,rc.r/max(rc.g,.01)));
+float age=.5+.5*sin(rc.g*150.),L=dot(c,vec3(.2126,.7152,.0722));
+c=mix(c,vec3(L)*vec3(1.16,1.15,1.08),coat*(.24+.20*age+.30*rS));
+float aa=.012+px*.3,patch_=rB*.8+rG*.2;
+float fresh=S(.60-aa,.60+aa,patch_)*(1.-.6*age);
+c*=1.-coat*fresh*vec3(.26,.19,.21);
+float tide=1.-S(.012,.03+aa,abs(rQ-.60)),pool=S(.59,.66,rQ);
+c*=1.-vec3(.17,.19,.23)*pool*rT;
+c+=(vec3(.055,.052,.044)+.10*L)*tide*(.35+.65*rP)*near*rT;
+diffuseColor.rgb=mix(diffuseColor.rgb,c,rH);
+/* /flat roof wear */
 rRg=mix(rRg,.95,rS*rT);\
 }\
 }\
 float wD=wFinish*step(-.5,vR01D)*(1.-step(.45,abs(rN.y))),wUp=S(.55,.9,rN.y),wSp=uWet*max(wUp,wD*(1.-S(0.,2.5,vR01D))),wSn=trN(r03(vR01L.xz,.14,1024.)),wS=uSnow*wUp*(.75+.25*wSn);\
-if(wD>.5&&vR01D<5000.){\
+if(wD>.5&&(vR01D<5000.||vR01D>9000.)){\
 float wu=dot(vR01L,wT),sk=trN(vec2(wu*.9,vR01W.y*.045))*.65+trN(vec2(wu*3.1+5.,vR01W.y*.11))*.35;\
-diffuseColor.rgb*=mix(.84,1.,S(0.,22.,max(vR01D,0.)))*(1.-(.12-.08*wWm)*S(.45,.85,sk));\
+diffuseColor.rgb*=mix(.84,1.,S(0.,22.,max(vR01D,0.)))*(1.-(.15-.11*wWm)*S(.45,.85,sk));
+// Rain carries roof dust over the coping: thin dark runs on the band above the top floor.
+if(vR01D>9000.){
+float run=trN(vec2(wu*5.3+2.,vR01W.y*.17))*S(.2,.75,trN(vec2(wu*.31+4.,1.5))),fine=1.-S(.05,.2,length(vec2(wqX.x,wqY.x)));
+diffuseColor.rgb*=1.-vec3(.23,.24,.26)*mix(.25,S(.32,.75,run*.6+sk*.4),fine);
+}
 }\
 diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(mix(.68,.9,uNight),1.,S(0.,1.35,max(vR01D,0.))),wD)*mix(1.,.78-.07*trN(r03(vR01L.xz,3.,1024.)+vR01W.y*.3),wSp*(1.-.35*uNight)),WSN*(.94+.12*wSn),wS);\
 if(tG>.5)discard;
@@ -366,6 +488,7 @@ float id;
 if(rPl>.5)id=seed<.52?4.:5.;
 else if(wQb>.5)id=seed<.64?0.:1.;
 else if(wQt>.5)id=seed<.48?2.:3.;
+else if(poured>.5)id=6.;
 else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
 else if(wA==6)id=8.;
 else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
@@ -379,7 +502,7 @@ stRelief=relief*(id<2.?.032:.016);
 stRough=finish.g;
 vec3 body=diffuseColor.rgb;
 if(rPl>.5)body=mix(body,mix(vec3(.20,.195,.19),vColor.rgb*.60,.35),.80);
-else if(wQb>.5)body=mix(body,vColor.rgb*vec3(.91,.79,.73),.84);
+else if(wQb>.5)body=mix(body,wBk*vec3(.88,.82,.79),.84);
 else if(wQt>.5)body=mix(body,vColor.rgb,.74);
 vec3 finishColor=body*max(.38,1.+relief*(id<6.?2.75:1.85));
 if(id<2.)finishColor=mix(finishColor,vec3(.45,.414,.374),S(.17,.31,relief));

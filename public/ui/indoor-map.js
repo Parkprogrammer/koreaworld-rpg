@@ -5,10 +5,11 @@
 // any size. It returns false outdoors and on a moving train, where the
 // street map should be drawn instead.
 import { shift } from '../metro/metro-rail.js';
+import { WALL } from '../metro/metro-path.js';
 import { pitch } from '../metro/metro-readers.js';
 
 const { sin, cos, abs, hypot, min, max, PI } = Math;
-const ROUTE = 1.32, WALL = 13.6;
+const ROUTE = 1.32;
 const colors = { back:'#1b2734', floor:'#edf1f4', far:'#a9b6c0', wall:'#4a5b69', block:'#bcc8d1',
   step:'#8fa0ad', track:'#77848f', exit:'#ffd33d', lift:'#2f7de1', me:'#2f7de1' };
 const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
@@ -77,7 +78,8 @@ export function hallPlan(t) {
   for(const [a,b] of wallParts(-half,half,on(0).map(m=>[m.x,ROUTE]))) poly(plan.walls,[[a,hall],[b,hall]]);
   for(const side of [-1,1]) {
     for(const [a,b] of wallParts(hall,back,on(side).map(m=>[m.z,ROUTE]))) poly(plan.walls,[[side*half,a],[side*half,b]]);
-    poly(plan.walls,[[side*half,back],[side*neck,back]]);
+    const rear=on(2).filter(m=>m.x*side>0).map(m=>[m.x*side,ROUTE]);
+    for(const [a,b] of wallParts(neck,half,rear)) poly(plan.walls,[[side*a,back],[side*b,back]]);
     const branches=(path.branches || []).filter(p=>p.side===side);
     for(const [a,b] of wallParts(back,landing,branches.map(p=>[p.z,1.15]))) poly(plan.walls,[[side*neck,a],[side*neck,b]]);
     poly(plan.walls,[[side*neck,landing],[side*ROUTE,landing]]);
@@ -89,7 +91,7 @@ export function hallPlan(t) {
   if(t.station.intercity) for(const side of [-1,1])
     poly(plan.blocks,rect(side*4.82,gate-3.84-((rows ?? 1)-1)*1.31,side*9.6,gate-2.7));
   for(const m of room.mouths) plan.marks.push({kind:'exit',text:String(m.exit.number),on:m.exit===t.exit,
-    p:at(m.x+(m.side || 0)*1.6,m.z-(m.side?0:1.6))});
+    p:m.side===2?at(m.x,m.z+1.6):at(m.x+(m.side || 0)*1.6,m.z-(m.side?0:1.6))});
   if(port) plan.marks.push({...lineMark(port.line),p:at(port.x+port.side*1.6,port.z-(port.side?0:1.6))});
   if(!path.levelGate) plan.marks.push({kind:'lift',p:at(3.05,landing-.4)});
   plan.marks.push({...lineMark(t.line),p:at(0,landing+1.2)});
@@ -105,7 +107,7 @@ export function platformPlan(t) {
   // Mirror about the middle of an island, or about the centre of the two tracks.
   const middle=deck.island?platform:edge+3.9;
   const faces=other?[z=>z,z=>2*middle-z]:[z=>z];
-  const centres=t.line.brand?[-9.6,0,9.6]:[-9.6,-4.8,0,4.8,9.6];
+  const centres=t.line.brand?[-9.6,0,9.6]:[-14.4,-9.6,-4.8,0,4.8,9.6,14.4];
   for(const face of faces) {
     poly(plan.floors,rect(-WALL,face(platform),WALL,face(edge)));
     for(const [a,b] of wallParts(-WALL,WALL,centres.map(x=>[x,.68]))) poly(plan.walls,[[a,face(edge)],[b,face(edge)]]);

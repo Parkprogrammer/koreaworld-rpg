@@ -6,6 +6,34 @@ import { seoulHour } from './session-time.js';
 export const tracePass = { value: 0 };
 // Share of lit rooms by the hour: homes, their spread, offices, shops (night-windows-lit.js).
 export const windowRates = { value: [0, 0, 0, 0] };
+// Street light and sky glow on walls after dark (facadeFill in the time of day presets), 0 by day.
+export const eveningFill = { value: 0 };
+
+// The modelled Gangnam blocks take the same evening light as the generated walls next to them (eveningBounce in wall.5.1.glsl):
+// cool sky glow all the way up, warm lamp light near the pavement. Lit rooms and signs are brighter and stay as they are.
+const EVENING = new Set(['Masonry', 'Sky glazing', 'Window frames', 'Recessed lights']);
+export function eveningWall(m) {
+  if (!EVENING.has(m.name)) return;
+  const change = m.onBeforeCompile, hook = '#include <emissivemap_fragment>', head = '#include <common>';
+  m.onBeforeCompile = function (shader, renderer) {
+    // The part's own changes to the emission go first.
+    shader.fragmentShader = shader.fragmentShader.replace(hook, hook + '\n#include <evening>');
+    change.call(this, shader, renderer);
+    shader.uniforms.uFacadeFill = eveningFill;
+    shader.fragmentShader = shader.fragmentShader.replace(head, head + '\nuniform float uFacadeFill;').replace('#include <evening>', /* glsl */ `
+if (uFacadeFill > 0.) {
+  vec3 facing = normalize((vec4(vNormal,0.)*viewMatrix).xyz);
+  // Metres above the pavement at the station.
+  float up = cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y-26.6;
+  // Lamps reach the lower storeys, the glow of the sky all of them. These parts already take the hemisphere light, so a little over
+  // half of what the generated walls get shows the edges (matched by eye, not measured).
+  vec3 air = vec3(1.13,1.31,1.66)+vec3(1.43,1.03,.6)*exp(-max(up,0.)*.07);
+  totalEmissiveRadiance = max(totalEmissiveRadiance,uFacadeFill*air*(.52+1.5*diffuseColor.rgb)*(.95+.4*dot(facing.xz,vec2(-.85,.52))));
+}
+`);
+  };
+  m.customProgramCacheKey = () => 'evening' + change;
+}
 
 // Borrowed by wet pavement while the landmark manager owns the texture.
 export const wetFrontage = { value: null };
@@ -870,7 +898,6 @@ const seowonPorches = {
   'daegu-dodongseowon': [-7.58,2.25,6.72,0],
   'nonsan-donamseowon': [9.4,2.35,-5.35,0],
   'hamyang-namgyeseowon': [13.55,3.38,3,0],
-  'gyeongju-oksanseowon': [7.65,1.86,-.5,0],
   'jangseong-piramseowon': [14.45,3.9,3.1,1],
   'jeongeup-museongseowon': [12.85,3.77,4.05,0],
 };
@@ -881,7 +908,6 @@ const seowonTablets = {
   'dodongseowon_panel': [5.41,'樓月水',[5.66,6.11,-1],'院書東道','堂正中'],
   'donam_panel': [5.18,'樓仰山',[4.57,-4.86,1],'堂道凝'],
   'namgye_panel': [4.29,'樓詠風'],
-  'oksan_panel': [4.07,'樓邊無'],
   'piram_panel': [4.39,'樓然廓'],
   'museong_panel': [4.27,'樓歌絃'],
 };
