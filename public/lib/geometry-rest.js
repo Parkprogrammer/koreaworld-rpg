@@ -17,6 +17,7 @@ function putPixels(t) {
   if (!r?.isWebGLRenderer || r.properties.get(t).__version !== t.version) return void later(() => putPixels(t), 1000);
   files.set(t, [new Blob([image.data]), image.data.constructor]);
   image.data = null; t.source.dataReady = false;
+  if (t.isDataArrayTexture) r.texPack?.stack?.(t).catch(e => console.warn('Stack not packed', e)); // smaller on phones (tex-pack.js)
   pictures.add(new WeakRef(t));
   timer ||= later(put, 30);
 }
@@ -41,13 +42,14 @@ export function restGeometry(g, index = true) {
   if (!g?.attributes) return g;
   for (const a of [...Object.values(g.attributes), index && g.index]) if (a?.onUpload) {
     files.set(a, null);
-    a.onUpload(() => { queue.push(a); timer ||= later(put, 30); });
+    a.onUpload(() => { if (a.array.length) queue.push(a); timer ||= later(put, 30); }); // an empty upload, just after a lost context, must not throw away the numbers that come back next
   }
   shapes.add(new WeakRef(g));
   return g;
 }
 
 export async function restoreGeometry() {
+  queue.length = 0; // sent to a card that has forgotten them: they are sent again first
   for (const ref of pictures) {
     pictures.delete(ref);
     const t = ref.deref(), [file, Type] = files.get(t) || [];

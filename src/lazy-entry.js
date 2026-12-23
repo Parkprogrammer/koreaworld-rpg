@@ -118,6 +118,7 @@ export function createLazy(A) {
       // The rest one at a time too. R.traffic is set last: main.js starts to update everything here from that frame on.
       await work.turn(); const lamps = createStreetlights({ ...base, zones, getPoles: () => window.__game.streetPoles?.items });
       const props = await work.run(streetPropsSteps(base, window.__game));
+      FleetModels.trimTraffic();
       await work.turn(); R.traffic = manager; R.streetlights = lamps; setStreetProps(props);
       if (Mh(st.pos.x - x0, st.pos.z - z0) > 300) manager.onTeleport(st.pos, 1); // moved on while it was being made
       map.addRoadLinks(tr.concat(R.traffic.graph.restored), (lk0?.roads || []).concat(sd?.roads || []));
