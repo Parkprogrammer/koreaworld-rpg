@@ -157,9 +157,11 @@ export function unsigned(rows, painted = []) {
 // daero), 3,500 to 5,000 K from 12 m (jungno), 3,000 to 4,000 K under 12 m (soro) and 3,000 to 3,500 K on every road
 // inside the Four Great Gates:
 // https://urban.seoul.go.kr/UpisArchive/DATA/PWEB/STATIC/4_%EC%98%A5%EC%99%B8%EC%A1%B0%EB%AA%85%20%EC%83%81%EA%B4%80%EC%83%89%EC%98%A8%EB%8F%84%20%EA%B8%B0%EC%88%A0%EA%B8%B0%EC%A4%80%20%EC%88%98%EB%A6%BD.pdf
-// Estimates (추정): the two screen colours (how a camera on automatic white balance shows such lamps, by eye from
-// night photographs of Gangnam-daero), the middle step, and that every lamp follows the standard.
-export const lampWhite = (width, inner) => inner || !(width >= 12) ? 0 : width >= 25 ? 1 : .5;
+// The lamp knows the width of its carriageway only (scripts/build-data.mjs WIDTH or OpenStreetMap), not the whole road
+// between the lots. Estimates (추정): 17 m of carriageway stand for a road of 25 m (two pavements of 4 m) and 8.5 m
+// for one of 12 m; the two screen colours (how a camera on automatic white balance shows such lamps, by eye from
+// night photographs of Gangnam-daero) and the middle step; and that every lamp follows the standard.
+export const lampWhite = (carriageway, inner) => inner || !(carriageway >= 8.5) ? 0 : carriageway >= 17 ? 1 : .5;
 // Inside the Four Great Gates, as an ellipse through Donuimun, Heunginjimun, Sukjeongmun and the wall on Namsan
 // (estimate, 추정: the wall is not an ellipse; positions of the gates from OpenStreetMap).
 export const innerCity = (lat, lon) => ((lat - 37.5735) / .0225) ** 2 + ((lon - 126.9885) / .0215) ** 2 < 1;

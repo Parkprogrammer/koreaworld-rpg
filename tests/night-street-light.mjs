@@ -8,10 +8,15 @@ let failed = 0;
 const check = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) failed++; };
 
 // 1. Seoul's standard: 25 m and wider 4,000 to 5,000 K (neutral), from 12 m 3,500 to 5,000 K, under 12 m 3,000 to 4,000 K (warm).
-check(lampWhite(50) === 1 && lampWhite(25) === 1, 'roads of 25 m and more have neutral white lamps');
-check(lampWhite(24.9) === .5 && lampWhite(12) === .5, 'roads from 12 m stand between');
-check(lampWhite(11.9) === 0 && lampWhite(6) === 0 && lampWhite(undefined) === 0, 'narrow roads and lamps of unknown road keep warm white');
-check(lampWhite(50, true) === 0 && lampWhite(18, true) === 0, 'every road inside the Four Great Gates has warm lamps');
+// A lamp carries the carriageway width: 17 m stand for a 25 m road, 8.5 m for a 12 m road.
+check(lampWhite(22) === 1 && lampWhite(17) === 1, 'carriageways of 17 m and more (Gangnam-daero is 22 m in the data) have neutral white lamps');
+check(lampWhite(16) === .5 && lampWhite(12) === .5 && lampWhite(9) === .5, 'the default widths of main, secondary and collector roads (16, 12, 9 m) stand between');
+check(lampWhite(8) === 0 && lampWhite(6) === 0 && lampWhite(undefined) === 0, 'narrow streets and lamps of unknown road keep warm white');
+check(lampWhite(22, true) === 0 && lampWhite(12, true) === 0, 'every road inside the Four Great Gates has warm lamps');
+{ // The defaults by road class in the data: no class of road lands on a boundary by accident.
+  const m = fs.readFileSync('scripts/build-data.mjs', 'utf8').match(/const WIDTH = \[([\d., ]+)\]/), w = m[1].split(',').map(Number);
+  check(w.slice(0, 5).join() === '22,16,12,9,6' && w.slice(0, 5).map(v => lampWhite(v)).join() === '1,0.5,0.5,0.5,0', `road classes 0 to 4 are ${w.slice(0, 5)} m wide: ${w.slice(0, 5).map(v => lampWhite(v))}`);
+}
 
 // 2. Inside the Four Great Gates: the old centre is in, Gangnam, Hongdae, Yeouido and Seoul Station are out.
 const inside = [[37.5704, 126.9920], [37.5636, 126.9850], [37.5657, 126.9773], [37.5759, 126.9769]];
@@ -22,11 +27,11 @@ check(outside.every(p => !innerCity(...p)), 'Gangnam, Hongdae, Yeouido, Seoul St
 // 3. The sources carry it: masts by their road, alley lamps warm, shop fronts as before.
 const mast = (w, tee) => ({ x: 0, z: 0, hx: 3, hz: 0, y: 5, w, tee });
 const low = [[{ hx: 9, hz: 9, y: 5, h: 5.2, dim: .3 }], []], shop = [[1, 2, 8, '', 0, 0, 1, 1]];
-const whites = (inner) => glowSources([mast(40), mast(18), mast(8), mast(40, true)], low, shop, 1, [], [], inner).map(s => s.w);
+const whites = (inner) => glowSources([mast(22), mast(12), mast(8), mast(22, true)], low, shop, 1, [], [], inner).map(s => s.w);
 check(JSON.stringify(whites(false)) === '[1,0.5,0,1,0,1]', `sources outside the gates: ${whites(false)}`);
 check(JSON.stringify(whites(true)) === '[0,0,0,0,0,1]', `sources inside the gates: ${whites(true)}`);
-check(glowSources([mast(40)], low, shop).every(s => Number.isInteger(s.w * 8)), 'whiteness fits the eighths the map stores');
-const heads = lampHeads([mast(40), mast(8)], low);
+check(glowSources([mast(22), mast(12)], low, shop).every(s => Number.isInteger(s.w * 8)), 'whiteness fits the eighths the map stores');
+const heads = lampHeads([mast(22), mast(8)], low);
 check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3] === 1 && heads[2][3] === .15, 'lamp heads carry the same whiteness, strength unchanged');
 
 // 4. The drawn quads: whiteness in eighths above the corner number, read back by the shader; no extra draw.
@@ -35,10 +40,10 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
   let stage = null, draws = 0;
   const renderer = { shadowMap: { enabled: true }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render(s) { stage = s; draws++; } };
   const glow = createStreetGlow({ THREE, scene, sun, renderer });
-  const run = (sunAt, x) => { glow.update(x, 5, 0, x * 1e3 + 1e5, { streetlights: { glow: 1, version: 1, lamps: [mast(40), mast(8)], lowLamps: [[], []] }, clockH: () => 21, env: { sunAt } }); return stage.children[0]; };
+  const run = (sunAt, x) => { glow.update(x, 5, 0, x * 1e3 + 1e5, { streetlights: { glow: 1, version: 1, lamps: [mast(22), mast(8)], lowLamps: [[], []] }, clockH: () => 21, env: { sunAt } }); return stage.children[0]; };
   let mesh = run({ lat: 37.5004, lon: 127.026 }, 0);
   const z = i => mesh.geometry.attributes.position.getZ(i);
-  check([0, 1, 2, 3].every(v => z(v) === v + 32) && [4, 5, 6, 7].every(v => z(v) === v - 4), 'Gangnam: the 40 m road lamp is drawn neutral, the 8 m road lamp warm');
+  check([0, 1, 2, 3].every(v => z(v) === v + 32) && [4, 5, 6, 7].every(v => z(v) === v - 4), 'Gangnam: the lamp of a 22 m carriageway is drawn neutral, that of an 8 m street warm');
   mesh = run({ lat: 37.5704, lon: 126.992 }, 100);
   check([0, 1, 2, 3, 4, 5, 6, 7].every(v => z(v) === v % 4), 'Jongno: both lamps are drawn warm');
   check(draws === 2 && stage.children.length === 1, 'still one quad mesh in one pass per map');
