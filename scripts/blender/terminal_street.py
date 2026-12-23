@@ -96,7 +96,9 @@ def honam_concourse(lime, glass, metal, glow, blue, letters):
             if gate:
                 west.pane(glass, u, v, sill+2.7, 6.75, 0, PANES[i % 5])
             else:
-                west.pane(glass, u, v, low+.5, sill+2.7, 0, INSIDE[(i+k) % 3], .62)
+                # Waiting rooms stay lit after dark, with a few closed counters.
+                west.pane(glass if (i*3+k) % 7 == 0 else glow, u, v, low+.5, sill+2.7, 0,
+                          INSIDE[(i+k) % 3], .62)
                 west.pane(glass, u, v, sill+2.7, 6.75, 0, PANES[(i*3+k) % 5])
                 west.bar(metal, u, v, low, low+.62, -.1, .05, DARK)
                 # Benches and people-height film behind the waiting-room glass.
@@ -141,7 +143,7 @@ def honam_concourse(lime, glass, metal, glow, blue, letters):
     u = -(len(text)-1)*.97
     for char in text:
         if char != ' ':
-            letters.glyph(blue if text.index(char) < 8 else metal, frame, char, u, 8.62, 1.62, 1.72, .16,
+            letters.glyph(blue, frame, char, u, 8.62, 1.62, 1.72, .16,
                           color=0x347CAE if text.index(char) < 8 else 0xBE3D45)
         u += 1.94
     west.bar(metal, 9.6, 32.6, 7.55, 7.66, 3.75, 4.0, STEEL)
@@ -183,7 +185,7 @@ def terminal_ends(lime, glass, metal, stone, glow, blue):
         for k in range(n):
             u, v = a+k*step, a+(k+1)*step
             if k not in gates:
-                wall.pane(glass, u, v, ground-.4, sill+2.6, d, INSIDE[k % 3], .6)
+                wall.pane(glow if k % 3 else glass, u, v, ground-.4, sill+2.6, d, INSIDE[k % 3], .6)
                 wall.bar(metal, u, v, ground-.5, sill+.3, d-.1, d+.05, DARK)
             else:
                 doors(wall, glass, metal, glow, (u+v)/2, sill, step-.1, d+.02)
