@@ -15,7 +15,7 @@ const context = new Proxy({ measureText: t => ({ width: t.length * 14 }) }, {
   get: (o, k) => o[k] ?? (() => {}),
 });
 Object.assign(globalThis, {
-  document: { createElement: () => ({ getContext: () => context }) },
+  document: { baseURI: new URL('../public/', import.meta.url).href, createElement: () => ({ getContext: () => context }) },
   window: {}, innerWidth: 1280, innerHeight: 720, Path2D: class {},
 });
 const scene = new Scene(), regional = [];
@@ -26,7 +26,9 @@ const { labels } = zh.createPlaceLabels([{ name: '구청', x: 0, z: 500, kind: '
 cam.position.set(0, 28, 0);
 cam.updateMatrixWorld();
 const station = { x: 1300, z: -2600, name: '서울역', kind: 'station' };
+assert.equal(labels.update(cam, 10, true), 0);
 labels.addPlace(station);
+await labels.ready();
 labels.addPlace({ ...station, name: '겹친역' });
 assert.equal(labels.update(cam, 10, false), 0);
 assert.equal(labels.update(cam, 10, true), 1);
@@ -53,6 +55,7 @@ const pair = zh.createPlaceLabels([
 
 cam.position.set(0, 28, 0);
 cam.updateMatrixWorld();
+await pair.ready();
 assert.equal(pair.update(cam, 10, false), 2);
 const primary = pair.find(s => s.distanceText);
 const secondary = pair.find(s => !s.distanceText);
