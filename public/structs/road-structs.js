@@ -1733,12 +1733,13 @@ const STRIPE=[.72,.47,.02], INK=[.018,.018,.02], PIPE=[.25,.27,.28];
 const STAIN=[.62,.94,.7,1,.82,.58,.97,.74,.9,.66];
 let homes=null, decksNear=null, deckWays=null;
 // Homes of this chunk on a 32 m grid (kinds 1 apartments, 2 brick villas), looked up beside the deck.
+const cell32=(x,z)=>Math.floor(x/32)*65536+Math.floor(z/32);
 function homeGrid(buildings) {
   const G=new Map();
   for (const b of buildings||[]) if ((b.k===1 || b.k===2) && b.h>=6) {
     let x=0,z=0,n=b.pts.length/2;
     for (let i=0;i<b.pts.length;i+=2) { x+=b.pts[i]; z+=b.pts[i+1]; }
-    G.set(Math.floor(x/n/32)+','+Math.floor(z/n/32),max(b.h,G.get(Math.floor(x/n/32)+','+Math.floor(z/n/32))||0));
+    G.set(cell32(x/n,z/n),max(b.h,G.get(cell32(x/n,z/n))||0));
   }
   return G;
 }
@@ -1806,21 +1807,29 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
   const rim=RIM(TB), dirt=rim.map(v=>v*.62), wet=rim.map(v=>v*.8);
   for (const sd of [1,-1]) {
     const blocked=(x,z,y,nx,nz)=>{
-      for (const s of eAt(x,z)) if (s[7]!==wi) { const h=onDeck(x,z,...s); if (h!=null && abs(h-y)<3) return true; }
+      for (const s of eAt(x,z)) if (abs(s[4]-y)<5) {
+        // A hairpin meets its own other leg. The leg the parapet stands on runs along it.
+        if (s[7]===wi && abs((s[2]-s[0])*nz-(s[3]-s[1])*nx)>.75*hypot(s[2]-s[0],s[3]-s[1])) continue;
+        if (s[7]!==wi) busy=1;
+        const h=onDeck(x,z,s[0],s[1],s[2],s[3],s[4],s[5],s[6]); if (h!=null && abs(h-y)<3) return true; }
       if (decksNear) for (const [ax,az,bx,bz,q] of decksNear.at(x,z)) if (onDeck(x,z,ax,az,bx,bz,0,0,q.w/2)!=null) {
+        busy=1;
         const {path,ys:Y}=q.profile ||= rampProfile(q,decksNear.profileFor);
         if (!Y) return true;
-        for (let i=1;i<path.length;i++) { const h=onDeck(x,z,...path[i-1],...path[i],Y[i-1],Y[i],q.w/2); if (h!=null && abs(h-y)<3) return true; }
+        for (let i=1;i<path.length;i++) { const p=path[i-1],e=path[i],h=onDeck(x,z,p[0],p[1],e[0],e[1],Y[i-1],Y[i],q.w/2); if (h!=null && abs(h-y)<3) return true; }
       }
       const h=hanHit ? hanHit(x,z,nz,-nx,-.2) : null;
       return h!=null && abs(h-y)<3;
     };
+    // Rows with no other deck in their grid cells need no test between them.
     const free=[];
+    let busy=0, was=0;
     for (let i=0;i<n;i++) {
       const [x,y,z,nx,nz]=R[i], o=(hw-.1)*sd;
+      was=busy; busy=0;
       let ok=G[i]>1.3 && !blocked(x+nx*o,z+nz*o,y,nx,nz);
       if (ok && G[i]<3) ok=!onGround?.(x+nx*o,z+nz*o,.6);
-      if (ok && i) { const q=R[i-1]; if (blocked((x+q[0])/2+nx*o,(z+q[2])/2+nz*o,(y+q[1])/2,nx,nz)) free[i-1]=ok=false; }
+      if (ok && i && (was || busy)) { const q=R[i-1]; if (blocked((x+q[0])/2+nx*o,(z+q[2])/2+nz*o,(y+q[1])/2,nx,nz)) free[i-1]=ok=false; }
       free.push(ok);
     }
     // Noise barrier: homes beside the edge and reaching its height. Short gaps are closed, short pieces dropped.
@@ -1828,7 +1837,7 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
     if (fast && homes?.size) for (let i=0;i<n;i+=2) {
       const [x,y,z,nx,nz]=R[i];
       for (const o of [16,34]) {
-        const a=x+nx*(hw+o)*sd, b=z+nz*(hw+o)*sd, h=homes.get(Math.floor(a/32)+','+Math.floor(b/32));
+        const a=x+nx*(hw+o)*sd, b=z+nz*(hw+o)*sd, h=homes.get(cell32(a,b));
         if (h && ht(a,b)+h>y-2) { for (let k=max(0,i-5);k<=min(n-1,i+5);k++) quiet[k]=1; break; }
       }
     }
@@ -1926,14 +1935,14 @@ const CHAMFER=[[1,-.62],[1,.62],[.62,1],[-.62,1],[-1,.62],[-1,-.62],[-.62,-1],[.
 // Pier shaft: round for a single column, a chamfered square under a portal. Rain runs down from the coping, splash darkens the foot.
 // A down pipe on the face away from traffic, and yellow and black hazard sheeting where a lane passes within 4.4 m (estimates).
 function shaft(B, x, z, r, foot, top, c, square, ux, uz, lane, seed) {
-  const Q=square ? CHAMFER : P10, n=Q.length, y=[foot-2.5,foot+1.1,top], at=(k,m,h)=>{ const [a,b]=Q[k%n]; return [x+(a*ux-b*uz)*r*m,h,z+(a*uz+b*ux)*r*m]; };
+  const Q=square ? CHAMFER : P10, n=Q.length, y=[foot-2.5,min(foot+1.1,top),top], at=(k,m,h)=>{ const [a,b]=Q[k%n]; return [x+(a*ux-b*uz)*r*m,h,z+(a*uz+b*ux)*r*m]; };
   const N=(a,b)=>[a*ux-b*uz,a*uz+b*ux];
   for (let k=0;k<n;k++) {
     const p=Q[k],q=Q[(k+1)%n],l=hypot(p[0]+q[0],p[1]+q[1]),flat=N((p[0]+q[0])/l,(p[1]+q[1])/l);
     const V=(j,h)=>{ const [nx,nz]=square ? flat : N(...Q[j%n]), tone=(h===0 ? .55 : h===1 ? .98 : STAIN[(j%n+seed)%10])*(.86+.1*nx);
       return B.v(...at(j,1,y[h]),nx,0,nz,c.map(v=>v*tone),-1,.5,y[h]-foot); };
     for (const h of [0,1]) B.q(V(k,h),V(k+1,h),V(k+1,h+1),V(k,h+1));
-    if (!lane) continue;
+    if (!lane || top-foot<2.5) continue;
     // Sheeting 1.2 m high: a black sleeve and slanted yellow bars, two per face.
     const nx=flat[0]*.87,nz=flat[1]*.87,S=(j,h,m,col)=>B.v(...at(j,m,foot+h),nx,LEAN,nz,col,-1,.5,0);
     B.q(S(k,.18,1.015,INK),S(k+1,.18,1.015,INK),S(k+1,1.38,1.015,INK),S(k,1.38,1.015,INK));
