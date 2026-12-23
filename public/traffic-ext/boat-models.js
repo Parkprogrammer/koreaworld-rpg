@@ -164,7 +164,69 @@ export function coastalFerry(level = 0, open = false) {
   G.on = { H, top, w1, w2, bridge: b1, b0, h }; return G;
 }
 
-export function carFerry(level = 0) {
+// ramp leaf of the car ferry, level, its hinge along x through the origin and the lip at +z. ferries.js draws the leaves on their own, so
+// that they come down on the slipway at a berth and stand up at sea; RAMP is the hinge of the +z leaf in the ferry's axes, z mirrored aft
+export const RAMP = { x: -1.85, y: 1.445, z: 18.5, len: 4.9, hw: 3 };
+export function carFerryRamp(level = 0) {
+  const G = kit(level), HL = [0.07, 0.2, 0.42], RM = [0.17, 0.18, 0.19], YL = [0.86, 0.6, 0.03];
+  block(G, 0, -0.145, 2.4, 6, 0.14, 5, RM, DECK); block(G, 0, -0.145, 4.82, 6, 0.1, 0.16, YL, PAINT);
+  for (const x of [-3.1, 3.1]) block(G, x, -0.325, 2.25, 0.2, 0.62, 4.7, HL);
+  const flat = (x0, x1, z0, z1) => poly(G, [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], YL, PAINT, [0, 1, 0]);
+  if (G.lod) { flat(-3, 3, 4.3, 4.9); return G; }
+  for (let j = 0; j < 12; j++) poly(G, [[-3 + j * 0.5, 0, 4.25], [-2.75 + j * 0.5, 0, 4.25], [-2.5 + j * 0.5, 0, 4.9], [-2.75 + j * 0.5, 0, 4.9]].map(p => [min(p[0], 3), p[1], p[2]]), j % 2 ? K : YL, PAINT, [0, 1, 0]);
+  for (let z = 0.4; z < 4.1; z += 0.36) for (const x of [-1.25, 1.25]) block(G, x, -0.005, z, 2.0, 0.02, 0.05, GR, STEEL);
+  lathe(G, [0, -0.145, 0], [[0.13, -3.1], [0.13, 3.1]], GR, STEEL, { axis: 'x', n: 10 });
+  // cross beams under the plate, seen while the leaf stands up; eyes of the hoisting wires
+  for (const z of [1, 2.2, 3.4]) block(G, 0, -0.32, z, 5.8, 0.18, 0.12, HL);
+  for (const x of [-3.1, 3.1]) block(G, x, 0.29, 4.2, 0.1, 0.2, 0.2, GR, STEEL);
+  return G;
+}
+// a kit turned half round (k = -1) or not and put at x, y, z of another one
+function join(G, H, x, y, z, k) {
+  const o = G.p.length / 3;
+  for (let i = 0; i < H.p.length; i += 3) { G.p.push(H.p[i] * k + x, H.p[i + 1] + y, H.p[i + 2] * k + z); G.n.push(H.n[i] * k, H.n[i + 1], H.n[i + 2] * k); }
+  G.c.push(...H.c); G.s.push(...H.s); for (const i of H.i) G.i.push(i + o);
+}
+// saloon of the car ferry on the passenger deck, x 2.45 to 5.35, z -5 to 5: walls open at the windows and at a doorway in both ends, so the
+// inside shows and can be walked through (moving-solids.js SHAPES.carFerry); benches along both sides, life jacket lockers, lamps
+function saloon(G, y0, y1) {
+  const x0 = 2.45, x1 = 5.35, zE = 5, IN = [0.78, 0.76, 0.69], FL = [0.42, 0.33, 0.22], SB = [0.05, 0.2, 0.36], sill = y0 + 0.78, head = y0 + 1.72, T = 0.08;
+  const slabAt = (x, y, z, sx, sy, sz) => block(G, x, y, z, sx, sy, sz, W);
+  const side = (x, s) => { // s: outward. Bands under and over the windows, posts between, light inner faces
+    const X = x - s * T / 2, n = 6, w = 2 * zE / n;
+    slabAt(X, y0, 0, T, sill - y0, 2 * zE); slabAt(X, head, 0, T, y1 - head, 2 * zE);
+    for (let k = 0; k <= n; k++) { const e = k === 0 || k === n, z = -zE + k * w + (k === 0 ? 0.1 : k === n ? -0.1 : 0); slabAt(X, sill, z, T, head - sill, e ? 0.2 : 0.16); }
+    for (const [a, b] of [[y0, sill], [head, y1]]) poly(G, [[x - s * 0.084, a, -zE + T], [x - s * 0.084, a, zE - T], [x - s * 0.084, b, zE - T], [x - s * 0.084, b, -zE + T]], IN, [0.8, 0.1], [-s, 0, 0]);
+    block(G, x - s * 0.1, sill - 0.03, 0, 0.16, 0.03, 2 * zE - 0.3, OFF);
+  };
+  side(x0, -1); side(x1, 1);
+  for (const k of [1, -1]) {
+    const Z = k * (zE - T / 2), c = (x0 + x1) / 2, d = 0.45; // doorway 0.9 m wide, 1.95 m high
+    for (const s of [1, -1]) {
+      const wide = (x1 - x0) / 2 - d, X = c + s * (d + wide / 2); slabAt(X, y0, Z, wide, sill - y0, T); slabAt(X, head, Z, wide, y1 - head, T);
+      slabAt(c + s * (d + 0.09), sill, Z, 0.18, head - sill, T); slabAt(c + s * (d + wide - 0.09), sill, Z, 0.18, head - sill, T);
+      for (const [a, b] of [[y0, sill], [head, y1]]) poly(G, [[c + s * d, a, k * (zE - 0.084)], [c + s * (d + wide), a, k * (zE - 0.084)], [c + s * (d + wide), b, k * (zE - 0.084)], [c + s * d, b, k * (zE - 0.084)]], IN, [0.8, 0.1], [0, 0, -k]);
+      block(G, c + s * (d + 0.02), y0, k * (zE - T / 2), 0.05, 1.95, 0.13, [0.5, 0.53, 0.56], STEEL);
+    }
+    slabAt(c, y0 + 1.95, Z, 2 * d, y1 - y0 - 1.95, T); block(G, c, y0, k * zE, 2 * d, 0.025, 0.16, [0.5, 0.53, 0.56], STEEL);
+    // sliding door pushed open along the outside of the wall
+    block(G, c - 0.92, y0 + 0.05, k * (zE + 0.05), 0.92, 1.9, 0.04, [0.85, 0.87, 0.88]); sheet(G, [[c - 1.2, y0 + 1.05, k * (zE + 0.072)], [c - 0.64, y0 + 1.05, k * (zE + 0.072)], [c - 0.64, y0 + 1.7, k * (zE + 0.072)], [c - 1.2, y0 + 1.7, k * (zE + 0.072)]], 0.56, 0.65, [0, 0, k], { r: 0.1, bead: 0.04 });
+    // life jacket lockers beside the doorway, orange lids
+    block(G, x1 - 0.42, y0, k * 4.62, 0.62, 0.95, 0.56, W); block(G, x1 - 0.42, y0 + 0.95, k * 4.62, 0.64, 0.05, 0.58, [0.74, 0.1, 0.05]);
+  }
+  poly(G, [[x0 + T, y0 + 0.012, -zE + T], [x1 - T, y0 + 0.012, -zE + T], [x1 - T, y0 + 0.012, zE - T], [x0 + T, y0 + 0.012, zE - T]], FL, [0.6, 0.04], [0, 1, 0]);
+  poly(G, [[x0 + T, y1 - 0.02, -zE + T], [x1 - T, y1 - 0.02, -zE + T], [x1 - T, y1 - 0.02, zE - T], [x0 + T, y1 - 0.02, zE - T]], OFF, [0.8, 0.25], [0, -1, 0]);
+  for (const z of [-3.2, 0, 3.2]) block(G, (x0 + x1) / 2, y1 - 0.07, z, 0.22, 0.05, 1.3, [0.95, 0.95, 0.9], LAMP);
+  // benches facing the aisle: seat pads, backs, steel feet
+  for (const [x, s] of [[x0 + 0.33, 1], [x1 - 0.33, -1]]) for (let k = 0; k < 7; k++) {
+    const z = -3.75 + k * 1.25; block(G, x, y0 + 0.36, z, 0.46, 0.08, 1.16, SB, RUBBER); block(G, x - s * 0.2, y0 + 0.44, z, 0.07, 0.42, 1.16, SB, RUBBER);
+    for (const d of [-0.45, 0.45]) block(G, x, y0, z + d, 0.36, 0.36, 0.05, ST, STEEL);
+  }
+  // grab rail along the ceiling, notice board over the benches' end
+  for (const s of [1, -1]) tube(G, [[(x0 + x1) / 2 + s * 0.45, y1 - 0.2, -3.9], [(x0 + x1) / 2 + s * 0.45, y1 - 0.2, 3.9]], 0.018, ST);
+}
+/** ramps: false leaves the two ramp leaves out */
+export function carFerry(level = 0, ramps = true) {
   const G = kit(level), lod = G.lod, H = [0.045, 0.12, 0.31], HL = [0.07, 0.2, 0.42], D = [0.24, 0.255, 0.265], RM = [0.17, 0.18, 0.19], YL = [0.86, 0.6, 0.03], OR = [0.74, 0.1, 0.05], yd = 1.46;
   // hull: full middle body with swim ends at both ends. The section is one outline swept from end to end
   const n = lod ? 8 : 20, zs = Array.from({ length: n + 1 }, (_, i) => -19.6 + 39.2 * i / n), e = z => clamp((Math.abs(z) - 13.5) / 6.1, 0, 1), keel = z => -1.2 + 1.55 * e(z) ** 1.7, hw = z => 5.5 - 0.7 * e(z) ** 2.2;
@@ -187,32 +249,34 @@ export function carFerry(level = 0) {
     for (const z of [-17.2, 17.2]) bollard(G, s * 4.75, 1.44, z, 1.2); buoy(G, s * 5.3, 1.95, s * 8.2, 'x', 0.33);
   }
   if (!lod) { fire(G, -5.36, 1.55, 3.0, 1); fire(G, -5.36, 1.55, -3.6, 1); }
-  // ramps: ribbed plate, side girders, hinge, cleats, striped lip, hoisting posts with rams
+  // hoisting posts of the ramps, rail across the deck end beside each ramp; the ramps themselves are carFerryRamp
   for (const k of [1, -1]) {
-    block(G, -1.85, 1.3, k * 20.9, 6, 0.14, 5, RM, DECK); block(G, -1.85, 1.3, k * 23.32, 6, 0.1, 0.16, YL, PAINT);
-    for (const x of [-4.95, 1.25]) block(G, x, 1.12, k * 20.75, 0.2, 0.62, 4.7, HL);
-    if (lod) flat(-4.85, 1.15, min(k * 22.8, k * 23.4), max(k * 22.8, k * 23.4), 1.445, YL);
-    else {
-      for (let j = 0; j < 12; j++) poly(G, [[-4.85 + j * 0.5, 1.445, k * 22.75], [-4.6 + j * 0.5, 1.445, k * 22.75], [-4.35 + j * 0.5, 1.445, k * 23.4], [-4.6 + j * 0.5, 1.445, k * 23.4]].map(p => [min(p[0], 1.15), p[1], p[2]]), j % 2 ? K : YL, PAINT, [0, 1, 0]);
-      for (let z = 18.9; z < 22.6; z += 0.36) for (const x of [-3.1, -0.6]) block(G, x, 1.44, k * z, 2.0, 0.02, 0.05, GR, STEEL);
-      lathe(G, [-1.85, 1.3, k * 18.5], [[0.13, -3.1], [0.13, 3.1]], GR, STEEL, { axis: 'x', n: 10 });
-    }
     for (const x of [-5.22, 1.55]) {
       const Z = k * 17.9; block(G, x, 1.44, Z, 0.32, 3.2, 0.42, W); block(G, x, 4.64, Z, 0.42, 0.1, 0.52, W); if (lod) continue;
       for (const y of [1.6, 2.0, 2.4]) block(G, x, y, Z, 0.335, 0.2, 0.435, YEL);
-      const X = x < 0 ? -4.95 : 1.25; tube(G, [[X, 4.5, Z + k * 0.25], [X, 3.0, Z + k * 2.0]], 0.09, HL, PAINT, 10); tube(G, [[X, 3.0, Z + k * 2.0], [X, 1.72, Z + k * 3.5]], 0.05, ST, STEEL, 8); block(G, X, 1.66, Z + k * 3.5, 0.14, 0.2, 0.26, HL); lamp(G, x, 4.74, Z, BRASS, 0.07); block(G, x, 3.7, Z + k * 0.22, 0.34, 0.26, 0.03, YL);
+      lamp(G, x, 4.74, Z, BRASS, 0.07); block(G, x, 3.7, Z + k * 0.22, 0.34, 0.26, 0.03, YL);
     }
+    rail(G, [[1.75, 1.44, k * 19.35], [4.68, 1.44, k * 19.35], [5.0, 1.44, k * 18.25]], 1.02, W, { step: 0.8 });
+    if (ramps) join(G, carFerryRamp(level), RAMP.x, RAMP.y, k * RAMP.z, k);
   }
   // accommodation tower on the +x side: machinery casing, saloon over it, wheelhouse on top
   const c = 3.9, w0 = walls(G, plan(G, 1.45, -5, 5, 0.3, 0.3, c), 1.44, plan(G, 1.45, -5, 5, 0.3, 0.3, c), 3.75, W);
   door(G, w0, 'N', 1.0, 1.44, { w: 0.85 }); door(G, w0, 'N', 7.6, 1.44, { w: 0.85 }); door(G, w0, 'F', 0.7, 1.44, { w: 0.85 }); door(G, w0, 'B', 0.7, 1.44, { w: 0.85 }); windows(G, w0, 'P', 5, 2.5, 3.1, { pad: 0.9, gap: 0.95, r: 0.18 });
   if (!lod) { for (let k = 0; k < 7; k++) block(G, 2.43, 2.2 + k * 0.17, 0, 0.06, 0.09, 1.5, GR, STEEL); block(G, 2.45, 1.44, 0, 0.04, 0.3, 9.2, YL); buoy(G, 2.4, 2.9, 1.9, 'x', 0.33); buoy(G, 2.4, 2.9, -1.9, 'x', 0.33); for (const s of [1, -1]) block(G, 2.42, 2.2, s * 2.75, 0.14, 0.6, 0.35, RED); }
-  const D1 = plan(G, 1.75, -6.6, 6.6, 0.4, 0.4, c); slab(G, D1, 3.75, 0.14, W, PAINT, OFF);
-  const w1 = walls(G, plan(G, 1.45, -5, 5, 0.35, 0.35, c), 3.88, plan(G, 1.45, -5, 5, 0.35, 0.35, c), 6.08, W); for (const s of ['N', 'P']) windows(G, w1, s, 7, 4.62, 5.52, { pad: 0.25, gap: 0.24, r: 0.14 });
-  for (const s of ['F', 'B']) { windows(G, w1, s, 2, 4.7, 5.5, { pad: 0.05, gap: 1.05, r: 0.12 }); door(G, w1, s, 0.68, 3.88, { w: 0.82 }); } if (!lod) for (const x of [2.44, 5.36]) sweep(G, [[x, 4.2, -4.6], [x, 4.2, 4.6]], 0.05, 0.12, OR);
-  const q = D1.length / 4; for (const k of [1, -1]) rail(G, (k > 0 ? edge(D1, 3.89, 0, 2 * q - 1) : edge(D1, 3.89, 2 * q, 4 * q - 1)).flatMap((p, i, a) => i === 0 ? [[p[0], p[1], k * 5.1], p] : i === a.length - 1 ? [p, [p[0], p[1], k * 5.1]] : [p]), 1.05, W, { step: 0.8 });
+  // passenger deck round the saloon, longer aft for the stair up to the sun deck
+  const D1 = plan(G, 1.75, -9.4, 6.6, 0.4, 0.4, c); slab(G, D1, 3.75, 0.14, W, PAINT, OFF);
+  let w1 = null;
+  if (lod) { w1 = walls(G, plan(G, 1.45, -5, 5, 0.35, 0.35, c), 3.88, plan(G, 1.45, -5, 5, 0.35, 0.35, c), 6.08, W); for (const s of ['N', 'P']) windows(G, w1, s, 7, 4.62, 5.52, { pad: 0.25, gap: 0.24, r: 0.14 }); }
+  else {
+    saloon(G, 3.89, 6.07); for (const x of [2.44, 5.36]) sweep(G, [[x, 4.2, -4.6], [x, 4.2, 4.6]], 0.05, 0.12, OR);
+    // rails, open at the heads of the two stairs from the car deck
+    const R = P => rail(G, P.map(([x, z]) => [x, 3.89, z]), 1.05, W, { step: 0.8 });
+    R([[2.27, 5.1], [2.27, 6.48], [4.2, 6.48]]); R([[5.25, 6.48], [5.53, 6.48], [5.53, 5.1]]); R([[2.27, -5.1], [2.27, -9.28], [4.2, -9.28]]); R([[5.25, -9.28], [5.53, -9.28], [5.53, -5.1]]);
+    rail(G, [[2.2, 1.44, -5.05], [2.2, 1.44, -9.3], [4.2, 1.44, -9.3]], 1.02, YEL, { step: 0.85 });
+    for (const x of [2.32, 5.5]) tube(G, [[x, 1.44, -9.1], [x, 3.76, -9.1]], 0.07, W, PAINT, 8);
+  }
   const D2 = plan(G, 1.85, -6.0, 6.0, 0.4, 0.4, c); slab(G, D2, 6.06, 0.14, W, PAINT, OFF); cap(G, plan(G, 1.75, -5.9, 5.9, 0.35, 0.35, c), 6.208, [0.16, 0.3, 0.27], DECK);
-  for (const k of [1, -1]) rail(G, (k > 0 ? edge(D2, 6.21, 0, 2 * q - 1) : edge(D2, 6.21, 2 * q, 4 * q - 1)).flatMap((p, i, a) => i === 0 ? [[p[0], p[1], k * 2.7], p] : i === a.length - 1 ? [p, [p[0], p[1], k * 2.7]] : [p]), 1.0, W, { step: 0.8 });
+  for (const P of [[[2.17, 2.7], [2.17, 5.88], [5.63, 5.88], [5.63, 2.7]], [[2.17, -2.7], [2.17, -5.88], [2.3, -5.88]], [[3.2, -5.88], [5.63, -5.88], [5.63, -2.7]]]) rail(G, P.map(([x, z]) => [x, 6.21, z]), 1.0, W, { step: 0.8 });
   const h0 = plan(G, 1.6, -2.35, 2.35, 0.35, 0.35, c), h1 = plan(G, 1.75, -2.65, 2.65, 0.35, 0.35, c); walls(G, h0, 6.2, h0, 6.75, W); const wh = walls(G, h0, 6.75, h1, 7.8, W);
   for (const s of ['F', 'B']) windows(G, wh, s, 3, 6.85, 7.62, { pad: 0.0, gap: 0.12, r: 0.07 }); for (const s of ['N', 'P']) windows(G, wh, s, 5, 6.85, 7.62, { pad: 0.0, gap: 0.13, r: 0.07 });
   slab(G, plan(G, 1.98, -2.95, 2.95, 0.45, 0.45, c), 7.8, 0.17, OR, PAINT, W);
@@ -220,9 +284,9 @@ export function carFerry(level = 0) {
   tube(G, [[c, 7.95, 0], [c, 10.88, 0]], 0.09, W, PAINT, 10); tube(G, [[c - 0.9, 9.9, 0], [c + 0.9, 9.9, 0]], 0.056, W, PAINT); for (const s of [1, -1]) tube(G, [[c, 7.95, s * 0.9], [c, 9.6, 0]], 0.05, W, PAINT);
   if (!lod) {
     block(G, c, 9.05, 0.42, 0.45, 0.06, 0.8, W); radar(G, c, 9.1, 0.55, 1.4); lamp(G, c, 10.86, 0, BRASS, 0.08); block(G, c, 10.3, 0.1, 0.22, 0.18, 0.13, K); dome(G, c + 1.0, 7.97, -1.7, 0.27); for (const s of [1, -1]) { tube(G, [[c + s * 0.85, 9.9, 0], [c + s * 0.85, 10.6, 0]], 0.016, W); lamp(G, c + s * 1.88, 7.97, 0, s > 0 ? RED : GRN, 0.09); raft(G, c + 0.9, 6.21, s * 4.6, 'z'); }
-    stair(G, 4.75, 1.44, 8.6, 3.89, 6.5, 0.8); stair(G, 4.75, 1.44, -8.6, 3.89, -6.5, 0.8); stair(G, 2.95, 3.89, 6.35, 6.2, 5.6, 0.6);
+    stair(G, 4.725, 1.44, 10, 3.89, 6.6, 0.95); stair(G, 4.725, 1.44, -12.8, 3.89, -9.4, 0.95); stair(G, 2.75, 3.89, -8.9, 6.2, -6, 0.8);
     for (const s of [1, -1]) lathe(G, [c - 0.8, 6.2, s * 3.6], [[0.24, 0], [0.24, 0.9], [0.16, 0.9], [0.16, 1.5], [0.12, 1.5], [0.12, 1.3]], OR, PAINT);
-    for (const [x, z] of [[4.6, 12.5], [4.6, -12.5]]) { block(G, x, 1.44, z, 0.9, 0.55, 1.5, W); block(G, x, 1.99, z, 0.96, 0.06, 1.56, OFF); }
+    for (const [x, z] of [[4.6, 12.5], [4.6, -15]]) { block(G, x, 1.44, z, 0.9, 0.55, 1.5, W); block(G, x, 1.99, z, 0.96, 0.06, 1.56, OFF); }
   }
   G.on = { w0, w1, bridge: wh }; return G;
 }

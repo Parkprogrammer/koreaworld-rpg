@@ -16669,5 +16669,14 @@
   "유람선에 탔습니다. {0}분 뒤 떠납니다": "You are on the sightseeing boat. It leaves in {0} min",
   "유람선이 선착장에 도착했습니다": "The sightseeing boat has arrived at the pier",
   "유람선이 떠납니다. 선착장에 돌아올 때까지 배 안과 갑판을 둘러보세요": "The sightseeing boat is leaving. Look around the rooms and decks until it returns to the pier",
-  "유람선": "Sightseeing boat"
+  "유람선": "Sightseeing boat",
+  "카페리에 차를 실었어요. 내려서 계단으로 객실과 위층 갑판까지 다닐 수 있어요.": "Your vehicle is aboard the car ferry. Get out and take the stairs to the saloon and the upper deck.",
+  "카페리가 떠나요. {n}분쯤 걸려요.": "The ferry is leaving. The crossing takes about {n} min.",
+  "곧 도착해요. 차를 실었으면 차로 돌아가 주세요.": "Arriving soon. If you brought a vehicle, please go back to it.",
+  "도착했어요. 램프가 내려오면 나가세요.": "We have arrived. Leave once the ramp is down.",
+  "뒤차가 기다려요. 길을 비켜 주세요.": "A car is waiting behind you. Please clear the way.",
+  "길을 막은 차를 선원이 갑판 빈자리로 옮겼어요.": "The crew moved your vehicle to a free place on the deck because it was in the way.",
+  "길을 막은 차를 선원이 부두로 옮겼어요.": "The crew moved your vehicle to the quay because it was in the way.",
+  "배에 두고 온 차를 부두로 내려 두었어요.": "The vehicle you left on the ferry has been put ashore at the quay.",
+  "차는 이 배의 차량 갑판에 있어요. 걸어 내려가서 타세요.": "Your vehicle is on the car deck of this ship. Walk down to it to get in."
 }
