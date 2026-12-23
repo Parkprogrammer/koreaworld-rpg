@@ -20,6 +20,7 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 | Option | Values | Effect |
 |---|---|---|
 | `outline` | `[[lat, lon], ...]` | Replaces the outline, for lanes that cross a house |
+| `hide` | `true` | Hides the box, no new house |
 | `angle` | degrees | Main direction, clockwise from east |
 | `front` | `north` `south` `east` `west` | Side of the court and gate |
 | `form` | `L` `U` `square` `block` | Wings of a thick outline. `block` keeps one roof |
@@ -36,13 +37,14 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 `walls`: `[{ "line": [[lat, lon], ...], "h": 1.9, "base": "sago", "top": "plaster" }]`, tiled walls that climb with the ground.
 `gates`: `[{ "at": [lat, lon], "heading": 180, "kind": "pyeong", "w": 1.8 }]`. `heading` is the way the gate looks, 180 is south.
 
-Houses give way to lanes by themselves: edges move back, and a lane through the middle splits the house. The build prints houses that lose more than half. An `outline` can improve them. Houses listed as `nothing left` stood on the lane and are only hidden.
+Houses give way to lanes by themselves: edges move back, and a lane through the middle splits the house. The build prints houses that lose more than half. An `outline` can improve them. Houses listed as `nothing left` stood on the lane: mark them `hide`.
 
 `node scripts/bukchon/build.mjs --list <area> <key> ...` prints the wings of a house.
 
 ## Rules
 
 - Fine parts (rafters, hip ridges, coping ends) are drawn near the area only. Watch the printed `triangles` and `standard`.
+- Plain colours are swatches in the atlas. A new one goes at the end of `SWATCHES`, in `kit.mjs` and in `atlas.py`.
 - New shapes go in `kit.mjs`, one thread at a time. `plan.mjs` decides, `kit.mjs` draws, `atlas.py` paints the shared picture.
 - After a merge conflict in the models, `landmarks-meta.json`, `world-static.json`, `worker-tables.json` or `src/bukchon-mask.js`, take either side and run the build without a name.
 - Check: `node tests/bukchon-hanok.mjs`.
