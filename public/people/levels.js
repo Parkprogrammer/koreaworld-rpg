@@ -10,6 +10,7 @@ import { createMoves } from './faces.js';
 import { DYES } from './parts-layout.js';
 import { trouble } from './switch.js';
 
+// packs: bytes the worker keeps unpacked, besides bodies and faces.
 // near: how many people may use each of the three closer shapes at once. sharp: pixels one metre covers on the screen from
 // which on a shape is used (on a 1080 pixel high picture 3, 8 and 40 m away).
 const GROUND = 70; // metres: further away the dark under the shoes is less than a pixel or two
@@ -17,8 +18,8 @@ const SHARP = [280, 105, 21];
 export const TINY = 9;        // below this (90 m) the fifth shape: the points of the fourth with a fifth of the triangles
 // The stores hold everybody `near` allows at once (tests/people-levels.mjs counts it): one that is short keeps people coarse.
 export const QUALITY = {
-  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, upload: 2 },
-  phone: { near: [1, 4, 16], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, upload: 1 },
+  high: { near: [4, 14, 46], people: 320, flock: 1400, art: { skin: 2048, big: 1024, bigLayers: 28, small: 256, smallLayers: 96 }, stores: { skin: [160e3, 640e3], eyes: [12e3, 44e3], teeth: [18e3, 90e3], lash: [50e3, 160e3], cloth: [250e3, 1200e3], prop: [70e3, 230e3], hair: [520e3, 1300e3], far: [480e3, 2100e3] }, packs: 40e6, upload: 2 },
+  phone: { near: [1, 4, 16], people: 160, flock: 420, art: { skin: 1024, big: 512, bigLayers: 18, small: 256, smallLayers: 64 }, stores: { skin: [41e3, 205e3], eyes: [4e3, 15e3], teeth: [6e3, 27e3], lash: [18e3, 53e3], cloth: [80e3, 383e3], prop: [22e3, 66e3], hair: [159e3, 410e3], far: [250e3, 1080e3] }, packs: 12e6, upload: 1 },
 };
 const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
@@ -28,7 +29,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   const ask = m => new Promise((ok, no) => { const id = ++asked; byAsk.set(id, { ok, no }); helper.postMessage({ ...m, id }); });
   helper.onerror = e => { const x = new Error('PackError worker ' + (e.message || '')); for (const a of byAsk.values()) a.no(x); byAsk.clear(); trouble('worker', x); };
   helper.onmessage = ({ data }) => { const a = byAsk.get(data.id); byAsk.delete(data.id); if (data.error) a?.no(new Error(data.error)); else a?.ok(data.out); };
-  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href }), walks = createWalks({ THREE, bank, rigs }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
+  const rigs = await ask({ base: new URL(base, document.baseURI).href, motion: new URL(motion, document.baseURI).href, room: Q.packs }), walks = createWalks({ THREE, bank, rigs, ...(renderer.writeLayer && { first: 4096 }) /* WebGPU keeps the table it was given */ }); B.bake.value = walks.texture; B.setRigs(rigs, bank.bones);
   { const [faces, body] = await Promise.all([people.pack('faces'), people.pack('body-f')]); B.look.uMoves.value = createMoves(THREE, faces, body).face(body, body.a.position, { seed: 0 }).uniforms.uMoves.value; }
   await art.ready;
 
@@ -93,7 +94,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   // far shapes: when there is no room, folded clothes of people out of sight go first
   function keepFar(mesh) { let r = B.stores.far.put(mesh); if (!r) for (const p of all.values()) if (p.shape.folded && !p.seen) { p.shape.unfold(); if ((r = B.stores.far.put(mesh))) break; } return r; }
   // The graphics context was lost and came back: every shape is built again, the closest people first. What is known about a person stays.
-  function refill() { for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend && !waiting.includes(s)) waiting.push(s); } }
+  function refill() { walks.whole(); for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend && !waiting.includes(s)) waiting.push(s); } }
   async function fetchShape(s, l, wanted = '') {
     busy++; s.asking = l; const pose = l < 3 || s.mesh ? wanted : '';
     try {
@@ -116,12 +117,14 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     // shape: one of the cast. dye: { top, bottom, shoes: factors on the cloth's linear colour, packed: the same for the far shape }
     add(look, id = Symbol('person'), { shape, dye } = {}) { if (all.has(id)) return all.get(id); if (!seats.length) return null; const p = new Person(id, look, seats.pop(), shape, dye); all.set(id, p); return p; },
     remove(id) { const p = all.get(id); if (!p) return; p.gone(); all.delete(id); },
+    // k below 1: somebody seen from high above thins out. The closer shapes cannot do that, so it is always the far one.
+    fade(p, k) { place[p.seat * 16 + 15] = k; p.hold = k < 1 ? 3 : -1; },
     // builds the shape of somebody before they are seen
     prepare: p => (p.mesh || p.shape.asking >= 0 ? null : fetchShape(p.shape, 3)),
     get pending() { let n = busy + art.waiting; for (const p of all.values()) n += p.visible && p.seen && (!p.ready || p.level !== p.want || (p.want < 3 ? p.lacks(p.want) : p.unfolded)) ? 1 : 0; return n; },
     // Call once a frame, before drawing. height: of the picture in real pixels.
     update(dt, height = renderer.domElement.height) {
-      clock += dt; B.clock.value += dt; art.work(Q.upload); camera.updateMatrixWorld(); const eye = camera.getWorldPosition(ball.center.clone()), focal = height / 2 * camera.projectionMatrix.elements[5];
+      clock += dt; B.clock.value += dt; art.work(Q.upload); walks.work(); camera.updateMatrixWorld(); const eye = camera.getWorldPosition(ball.center.clone()), focal = height / 2 * camera.projectionMatrix.elements[5];
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); origin.set(Math.round(eye.x / 16) * 16, Math.round(eye.y / 16) * 16, Math.round(eye.z / 16) * 16); group.updateMatrixWorld();
       order.length = 0;
       for (const p of all.values()) { const q = p.position; p.distance = Math.max(.3, Math.hypot(q.x - eye.x, q.y + 1.2 - eye.y, q.z - eye.z)); ball.center.set(q.x, q.y + .9, q.z); p.seen = p.visible && p.distance < far && frustum.intersectsSphere(ball); p.rank = p.distance + (p.seen ? 0 : 1e3); if (p.visible && p.distance < far) order.push(p); else p.want = 3; }
@@ -142,7 +145,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       for (const p of order) {
         if (!p.mesh) { p.level = -1; continue; } const q = p.position, o = p.seat * 16, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z; let l = 3;
         if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
-        p.sharpen(p.want < 2);
+        p.sharpen(p.want < 2); if (!p.seen && p.distance >= shadowRange) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
         const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.wasOwn = p.own; p.own = own;
         if (own) {
           const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / .25); p.lastPhase = p.phase;

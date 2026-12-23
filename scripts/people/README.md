@@ -19,13 +19,14 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `fabric.py`, `weave.py` | cloth, seams, stitches and buttons painted on the flat pattern |
 | `tops.py`, `tops_paint.py` | shirts, knits, vest, blazer, fleece and long coats |
 | `tops_more.py`, `more_paint.py` | short sleeves, tank top, scrubs, work and leather jackets, safety vest, dungaree bib and straps, apron |
+| `now_paint.py` | what teens and people in their twenties wear now (winter 2026): field jacket, shearling, short fur jacket, suede blouson, sweatshirt with a number. Their colours and shares on the street are `SOLD` and `streetWear()` in `public/people/wardrobe.js`, both estimates |
 | `hanbok.py`, `hanbok_paint.py` | jeogori, chima, baji and durumagi with their ribbons, own cuts |
 | `block.py`, `creases.py`, `fine.py` | tops and coats drafted from measurements of the body itself, the folds drawn on their flat panels, and the last fine settling of the cloth |
 | `sit.py`, `poses.mjs` | the same clothes draped once more on seated people |
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
-| `hair.py` | 44 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `hair.py` | 51 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
 | `thin.py` | last step of every hairstyle: looks at it from 56 directions, leaves out strands that lie under others, and keeps fewer points on straight stretches. Strands that swing are kept whole. Strands stay whole runs, because the lighter levels pick from them |
 | `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
@@ -44,7 +45,7 @@ Rules that keep the parts interchangeable:
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
 - Clothes that hang around the legs also carry the shapes `sit`, `crossL` and `crossR`: how far each point lies from where the joints alone would put it when somebody sits. `skirts()` fades them in as the thighs rise, and keeps the knees of somebody in a skirt together. `levels.js` fetches a seated shape of its own for the three near levels; people beyond them keep the standing one.
-- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it.
+- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it. It also measures where the pockets are: people in the clips `pocket` and `standPocket` put their hands under the trousers, or under a coat that covers the whole hand. Who wears neither (`hasPockets()` in actor.js) lets the arms hang.
 - Never give somebody in a skirt or dress the clip `sitChin`: its raised ankle comes through the cloth.
 - Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
@@ -53,6 +54,8 @@ Rules that keep the parts interchangeable:
 - Under a knit, vest, cardigan, fleece or longer jacket a shirt or tee is left out from just above that hem down (`tuckedIn()` in `shorts.js`). Jackets that end at the belt are not in its list: there the tee shows, or bare skin would.
 - `lengthen()` in `drape.js` carries seated skirts and coats as far forward as the thighs of a tall person reach. Judge seated clothes only after `person.drape('sit')`, as the game does.
 - `knit-fit` is a short knit for women, made for bottoms with a high waist. Over a low waist it would leave a bare strip.
+- `hang.py` paints the broad folds of trousers and skirts that read from 5 m: few, long and open. Closely stacked folds at the shin look wrong. Only the picture changes, so no new drape is needed. Judge them in the game's sunlight, where they look fainter than on a test page.
+- The street's trousers, skirts and denim avoid loud colours (`CALM`, `WASH`, `DARK_WASH` in `wardrobe.js`); below 12 degrees most people wear a coat or jacket. The shares are estimates.
 - The hem of long trousers without a ribbed end is laid over heel and laces after the drape (`over_heels()`, `over_toes()` in `wear.py`). A leg that is too long gathers in dark round dents on the shin: take it off `lengthBonus` until one fold is left above the shoe.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
 - Whoever wears a skirt, dress or tunic gets dark safety shorts under it (`public/people/shorts.js`): the upper part of the leggings, ending above the hem. Look from below, on stairs, seated and fallen, after every new skirt. Only legwear named `leggings` stands in for them.

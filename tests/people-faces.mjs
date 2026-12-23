@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { BROWS, MOODS, PRESETS, faceCode, faceFor, molesOf, readFaceCode, skinTone, writeFaceCode } from '../public/people/faces.js';
 import { HAND_POSES } from '../public/people/hands.js';
+import { lowerFace } from '../public/people/props.js';
 
 const numbers = o => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
 const crowd = []; for (let age = 6; age <= 85; age++) for (const sex of ['f', 'm']) for (let i = 0; i < 5; i++) crowd.push([age, sex, faceFor(`${sex}${age}-${i}`, { sex, age, weight: (i - 2) / 2 })]);
@@ -29,8 +30,18 @@ for (const sex of ['f', 'm']) for (let i = 0; i < 300; i++) { const c = faceCode
 assert(new Set(Array.from({ length: 2000 }, (_, i) => faceCode(i, 'f'))).size > 1990);
 for (const bad of ['', null, 'kim', '2faa0-4444-44-44-4444-44', '1fza0-4444-44-44-4444-44', '1faa5-4444-44-44-4444-44', '1faa0-4944-44-44-4444-44']) assert.equal(readFaceCode(bad), null);
 assert.deepEqual(faceFor('1fbd3-5444-35-44-3345-55').form, { 'fair-f': 1, w2: .64, w5: .36 }); assert.equal(faceFor('1fbd3-5444-35-44-3345-55').face.noseBridge, .11);
+// version 2 is version 1 with more behind it: the part in front keeps its meaning, and only known letters and lenses are used
+for (const sex of ['f', 'm']) for (let i = 0; i < 300; i++) { const c = readFaceCode(faceCode('p' + i, sex)); assert.equal(c.more.length, 8); if (sex === 'm') assert(!c.style && !c.lens); }
+{ const one = faceFor('1fbd3-5444-35-44-3345-55', { sex: 'f', age: 25 }), two = faceFor('2fbd3-5444-35-44-3345-55-44444444-a40', { sex: 'f', age: 25 }), red = faceFor('2fbd3-5444-35-44-3345-55-44444444-f41', { sex: 'f', age: 25 });
+  assert.deepEqual({ ...two, code: one.code }, one); assert.notDeepEqual(red.lips, one.lips); assert.notDeepEqual(red.iris, one.iris); assert.deepEqual(red.face, one.face); }
+assert(new Set(Array.from({ length: 2000 }, (_, i) => readFaceCode(faceCode(i, 'f')).style)).size === 9, 'a way of making up is never seen');
 assert(skinTone(66, 11, 18)[0] > skinTone(58, 11, 18)[0]);
 assert.deepEqual(molesOf({}), []); assert.equal(molesOf({ cheek: { mole: 1 } }).length, 1); assert.equal(molesOf({ moles: [[.8, .5, .001, .6]], cheek: { mole: 0 } }).length, 0); assert.equal(molesOf({ moles: [[.8, .5, .001, .6]] }).length, 1);
 assert.deepEqual(MOODS, ['smile', 'open', 'round', 'frown', 'sad', 'brows', 'blink', 'talk']);
 for (const p of ['rest', 'loose', 'flat', 'palm', 'point', 'fist', 'shaft', 'bag']) assert(HAND_POSES.includes(p), p);
+// a beard sits on the jaw, however long the lower face is: an outline that turns back to the throat under the chin
+for (const jaw of [.055, .071, .085]) {
+  const p = []; for (let y = .02; y > -.15; y -= .001) p.push(0, y, y < -jaw ? .036 : y < -.012 ? .105 : .122); const f = lowerFace({ layers: { skin: [{ p }] }, spot: () => [0, 0, .122], k: 1 });
+  assert(Math.abs(f.end + jaw) < .008, `jaw at ${-jaw} found at ${f.end}`); assert(f.chin[1] > -jaw && f.chin[2] > .1, 'the chin is on the throat'); assert(f.mouth[1] < -.02 && f.mouth[1] > f.chin[1] + .015, 'the mouth is not above the chin');
+}
 console.log(`people faces: ${crowd.length} people ok`);

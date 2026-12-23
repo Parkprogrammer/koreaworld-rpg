@@ -140,6 +140,18 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 개성 고려박물관 안내도 / Koryo Museum visitor map in Kaesong
+
+**고려성균관 (고려박물관)** 정문에서 남쪽 주차장으로 약 55 m 내려가면 길 동쪽에 기와를 얹은 [안내도](NORTH_PHOTOS.md#koryo-map)가 보인다. 그림 오른쪽의 두 마당과 왼쪽의 탑들을 찾아보자. 6번 불일사 탑은 다섯 층이고 8번 현화사 탑은 일곱 층이다. 작은 번호와 건물은 알아보기 쉽게 키웠다.
+
+From the main gate of **Koryo Songgyungwan (Koryo Museum)**, walk about 55 m south toward the car park. A [tiled visitor map](NORTH_PHOTOS.md#koryo-map) stands east of the path. Find the two courts on the right and the pagodas on the left. Count five storeys on the Puril pagoda at number 6 and seven on Hyonhwa at number 8. The picture enlarges small details for legibility.
+
+### 평양의 파란 우편함 / Blue post boxes in Pyongyang
+
+**조선우표박물관**을 검색하고 정면에서 오른쪽 출입문으로 가면 왼쪽 기둥에 25번 우편함이 보인다. 옆으로 돌아 수집 시간과 작은 자물쇠를 보자. 청년거리와 새살림거리 교차로 부근(39.01056, 125.76893), 새살림거리 서쪽 골목(39.01042, 125.76293), 신원동(39.03120, 125.73900)에도 파란 우편함이 있다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#post-boxes)를 기록했다. 우편함은 거리 장식이며 편지를 보내는 기능은 없다.
+
+Search for **Korean Stamp Museum**. Facing the front, look at the left pillar of the right entrance for box 25. Step around it to read the collection times and see the lock. Three more stand or hang near the junction of Chongnyon and Saesallim streets, in an alley off Saesallim Street and in Sinwon-dong. The boxes are scenery. [Reference photographs and placement estimates](NORTH_PHOTOS.md#post-boxes) explain the reconstruction.
+
 ### 황금벌역 / Hwanggumbol Metro Station
 
 `평양 황금벌역`을 검색하면 봉화거리와 경흥거리가 만나는 곳에서 역으로 이어지는 보도에 선다. 왼쪽 창 사이의 시계는 게임 속 시각을 가리킨다. 붉은 글자 아래 두 단을 올라가면 지붕을 받치는 기둥 사이로 유리문 앞까지 걸을 수 있다. 양쪽 잔디밭의 [화단과 팔각 화분](NORTH_PHOTOS.md#hwanggumbol)은 겨울에 꽃과 잎이 지고 가지가 남는다.
@@ -167,6 +179,16 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 역 광장 양쪽에 초록색 택시 두 대와 흰색 택시 한 대가 서 있다. [사진을 참고한 차체](NORTH_PHOTOS.md#평양역--pyongyang-station)는 역에 가까워질 때 받는 건물 파일에 들어 있다. 세 대는 외관 연출용이며 탑승이나 호출 기능은 없다. 중앙 계단으로 이어지는 길은 비워 뒀다.
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
+
+### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
+
+**침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
+
+Search for **Chimchon-ri Railway Crossing** to reach the pavement about 400 m southwest of Chimchon Chongnyon station in Hwangju County. Look across the road for the white gatehouse. Wait on the pavement while the red lamps flash and the striped arms lower. Trains can approach from either direction. The arms rise once the last carriage has cleared the crossing. Climb the four steps to the gatehouse door. After dark, look for the light in the windows. Trains follow game time. [Location and reconstruction notes](NORTH_PHOTOS.md#chimchon-crossing)
+
+철길 양쪽으로 논두렁 사이에 좁은 농수로가 이어집니다. 초소 맞은편에서 길을 따라 북서쪽으로 걸어가면 수로를 가로지르는 작은 널다리가 보입니다. 여름에는 푸른 잎이, 가을에는 누런 이삭이 돋보입니다. 농수로 위치는 공개 지도를 따랐고 논의 경계와 작물, 널다리는 추정했습니다.
+
+Look for the narrow canals between the fields on either side of the railway. Follow the road northwest from the pavement opposite the gatehouse to find a small plank crossing. Green leaves in summer give way to golden heads in autumn. Canal paths follow the map. The plot boundaries, crops and planks are estimates.
 
 ### 평양역 승강장과 전기기관차 / Platforms and electric trains
 
@@ -586,7 +608,7 @@ python scripts/north/verify-gallery.py http://127.0.0.1:4173/
 | [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | 지표면 높이의 재투영, 평활화 / reprojected and filtered surface elevations | Copernicus DEM licence, see below |
 | [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221) | 토지 피복 재분류 / reclassified land cover | © ESA WorldCover project 2021, CC BY 4.0. Contains modified Copernicus Sentinel data (2021) |
 | [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 평양 51SYD, 수목과 지붕 색 및 그림자 추정 / vegetation, roof colour and shadow evidence in Pyongyang | Contains modified Copernicus Sentinel data (2025, 2026). 2025-09-21 S2C and 2026-05-14 S2B |
-| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색과 원산만 수면 확인 / Regional roof samples and Wonsan Bay water check | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
+| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색, 원산만 수면과 침촌리 농경지 확인 / Regional roof colours, Wonsan Bay water and Chimchon fields | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
 | [Building height of Asia in 3D-GloBFP](https://doi.org/10.5281/zenodo.12674244) | 건물 높이 추정치 / building height estimates | Yangzi Che et al. (2024), CC BY 4.0 |
 
 > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA&#59; all rights reserved.

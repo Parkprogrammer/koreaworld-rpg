@@ -2,6 +2,8 @@
 // One multi-draw call draws every instance of a page, each with the version that fits its distance. Close instances use the
 // detailed version only while the sun casts shadows (medium quality and up), and its file is fetched when one is first needed.
 // The instanced meshes keep their matrices, order, colours and names: gameplay, signs and collision go on reading those.
+// A geometry can hold a pair of props, one in front of the wall and one folded behind it that only mirrored instances show
+// (userData.pair, set by props/shop-alley-kit.js). Each instance then draws its own half, not the one inside the wall.
 // Used by app-ext/rooftops.js for model files (data/prop-levels.json, written by scripts/prop-levels.mjs) and, through
 // attachLevels, by props made in code.
 
@@ -48,7 +50,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
   // 1023/1015 RGBA float, 1029/1014 one unsigned integer
   const transforms = square(cap, 4, Float32Array, 1023, 1015), indirect = square(cap, 1, Uint32Array, 1029, 1014);
   const colors = own && sources.some(e => e.mesh.instanceColor) ? square(cap, 1, Float32Array, 1023, 1015) : null;
-  const bounds = new Float32Array(cap * 4), steps = new Float32Array(cap * 3);
+  const bounds = new Float32Array(cap * 4), steps = new Float32Array(cap * 3), mirrored = new Uint8Array(cap);
   const local = new THREE.Matrix4(), sphere = new THREE.Sphere(), frustum = new THREE.Frustum(), P = new Float64Array(24);
   let page, wide = 2, alive = true;
 
@@ -56,6 +58,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     const r = entry.range[level], { base } = r;
     for (const k of names) copy(page.attributes[k].array, base * size[k], g.attributes[k]);
     const dst = page.index.array, src = g.index?.array, n = r.count = elements(g);
+    r.pair = g.userData.pair || 0;
     for (let i = 0; i < n; i++) dst[r.first + i] = base + (src ? src[i] : i);
     if (level !== STD || share) for (const k of names) { // one copy in memory
       const a = g.attributes[k], at = base * size[k];
@@ -112,6 +115,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
     for (let j = 0, k = e.offset; j < m.count; j++, k++) {
       sphere.copy(S).applyMatrix4(local.fromArray(M, k * 16));
+      mirrored[k] = local.determinant() < 0;
       sphere.center.toArray(bounds, k * 4);
       bounds[k * 4 + 3] = sphere.radius ? sphere.radius + .01 : -1;
       const r = reach(sphere.radius * 2);
@@ -165,8 +169,9 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
           }
         }
         if (ids[n] !== i) { ids[n] = i; changed = true; }
-        starts[n] = use.first * wide;
-        counts[n++] = use.count;
+        const back = use.pair && mirrored[i];
+        starts[n] = (use.first + (back ? use.pair : 0)) * wide;
+        counts[n++] = back ? use.count - use.pair : use.pair || use.count;
       }
     }
     batch._multiDrawCount = n;
@@ -279,10 +284,10 @@ function open(group) {
   page.mesh.castShadow = first.castShadow; page.mesh.receiveShadow = first.receiveShadow; page.mesh.renderOrder = first.renderOrder;
   if (first.customDepthMaterial) page.mesh.customDepthMaterial = first.customDepthMaterial;
   page.sync();
-  // Without the extension Three.js draws a page one instance at a time.
+  // Without the extension Three.js draws a page one instance at a time. The WebGPU renderer walks the list itself (drawsLists).
   const { onBeforeRender, onBeforeShadow } = page.mesh;
   const can = renderer => {
-    if (renderer?.extensions?.has('WEBGL_multi_draw') !== false) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
+    if (renderer?.extensions?.has('WEBGL_multi_draw') !== false || renderer.drawsLists) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
     page.mesh._multiDrawCount = 0; page.mesh.visible = false;
     for (const e of sources) e.other ||= splitLevels({ THREE, scene, mesh: e.mesh, hi: e.load, far: e.far, get: e.get }); // the scene is being walked: the page stays in it, unseen
   };
@@ -299,7 +304,7 @@ function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
 function splitMesh({ THREE, scene, mesh, hi, far, get }) {
   const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [null, null, null], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
   const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), morphs = !!mesh.morphTexture, weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
-  let gone = false, seen = '', asked = false;
+  let gone = false, seen = [], asked = false;
   const tier = (level, g) => {
     if (gone || !g) return;
     const m = tiers[level] = new THREE.InstancedMesh(g, mesh.material, cap);
@@ -310,7 +315,7 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
     m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level]; m.count = 0; m.boundingSphere = new THREE.Sphere(); m.raycast = () => {};
     m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow;
     m.renderOrder = mesh.renderOrder;
-    (mesh.parent || scene).add(m); seen = '';
+    (mesh.parent || scene).add(m); seen = [];
     if (level === STD) mesh.layers.mask = 0;
   };
   if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
@@ -324,10 +329,10 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
     // for their camera, then again for the main one, redid every module twice a frame.
     if (!mesh.parent || !camera.isPerspectiveCamera || globalThis.__koopCapture) return;
     const rich = detailed(scene), zoom = Math.min(1, 1.7320508 / camera.projectionMatrix.elements[5]) ** 2;
-    const key = [mesh.count, mesh.instanceMatrix.version, mesh.instanceColor?.version, mesh.morphTexture?.version, rich, zoom.toFixed(1)].join();
+    const near = Math.round(zoom * 10), made = mesh.instanceMatrix.version, tint = mesh.instanceColor?.version, morph = mesh.morphTexture?.version;
     eye.setFromMatrixPosition(camera.matrixWorld);
-    if (key === seen && eye.distanceToSquared(from) < 2) return;
-    seen = key; from.copy(eye);
+    if (seen[0] === mesh.count && seen[1] === made && seen[2] === tint && seen[3] === morph && seen[4] === rich && seen[5] === near && eye.distanceToSquared(from) < 2) return;
+    seen = [mesh.count, made, tint, morph, rich, near]; from.copy(eye);
     for (const m of tiers) if (m) { m.count = 0; m.boundingSphere.makeEmpty(); }
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m4);

@@ -67,6 +67,27 @@ The mapped main building and neighbouring parts anchor two rows of nine columns 
 
 Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
 
+<a id="chimchon-crossing"></a>
+#### 황주군 침촌리 철길건널목 / Chimchon-ri level crossing in Hwangju County
+
+[침촌리](https://www.openstreetmap.org/node/2925093301)의 [도로](https://www.openstreetmap.org/way/210350333)와 [평부선 전철 구간](https://www.openstreetmap.org/way/269143540)이 만나는 [건널목](https://www.openstreetmap.org/node/3766185774)을 지도에 맞췄다. [침촌청년역](https://www.openstreetmap.org/node/14472624401)에서 남서쪽으로 약 400 m 떨어져 있다.
+
+Jan Engelhardt가 2019년 7월 14일에 찍은 [평양과 개성 사이 풍경](https://commons.wikimedia.org/?curid=141029514)에서 흰 벽과 기단, 네 면에 물매가 있는 지붕, 적백 차단봉과 도로 경계 말뚝을 관찰했다. 사진에 좌표가 없어 고속도로에서 보이는 평부선 건널목 후보 두 곳의 도로 굴곡과 산봉우리 윤곽을 [Copernicus GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) 지형에 대조했다. 침촌리 쪽이 [다른 후보](https://www.openstreetmap.org/node/7395745320)보다 가까웠지만 촬영 지점은 추정이다.
+
+사진에서 글자는 판독할 수 없어 [기차조심 표지 제안 도안](https://commons.wikimedia.org/?curid=128000449)을 참고해 획을 직접 그렸다. 초소의 치수와 창틀, 계단, 경보등과 기계함, 밤 조명은 추정했다. 레일과 패널 높이는 게임 도로에 맞췄다. 양방향 열차 감지와 차량 정지, 차단봉의 6초 동작은 게임의 건널목 규칙을 따른다. 사진과 도안 파일은 포함하지 않았다.
+
+The [crossing](https://www.openstreetmap.org/node/3766185774) is where the mapped road meets the electrified Pyongbu line about 400 m southwest of the station. The raised white gatehouse, hipped roof, striped barriers and verge posts draw on [Jan Engelhardt's photograph of 14 July 2019](https://commons.wikimedia.org/?curid=141029514). It has no coordinates. Comparing road curvature and the skyline from the motorway with Copernicus GLO-30 at two candidate crossings favoured Chimchon-ri. The camera location remains uncertain.
+
+The lettering is illegible in the photo. The hand-drawn strokes follow a [proposed train warning sign](https://commons.wikimedia.org/?curid=128000449). Building dimensions, windows, steps, signal lamps, drive boxes and interior lighting are estimates. The rails and panels fit the game road. Both directions use the game's train detection, road stops and six-second arm movement. No photograph or sign file is distributed.
+
+[북서쪽 농수로](https://www.openstreetmap.org/way/671539560)와 [남동쪽 농수로](https://www.openstreetmap.org/way/671539558)가 [땅속 통로](https://www.openstreetmap.org/way/671539559)로 이어진다. 수로가 길을 지나는 부분은 지상에 드러내지 않았다. 게임의 보도가 넓어 입구를 조금 물렸다. 수로 폭, 콘크리트 벽, 물빛과 두 널다리는 추정이다. 물의 흐름이나 깊이는 모의하지 않는다.
+
+[ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221)에서 건널목을 중심으로 동서 41칸, 남북 37칸을 확인했다. 1,517칸 가운데 1,315칸이 경작지였다. [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/)의 2026년 9월 16일 51SYC 장면과 위의 여름 사진에서 밭의 방향과 녹색 띠를 살폈다. 10 m 화소로는 작물 종류나 개별 논둑을 판독하기 어렵다. 논 18필지의 경계, 벼의 생김새와 계절별 색은 이 주변의 농촌을 표현하기 위한 추정이다. 영상은 게임에 넣지 않았다.
+
+The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeast canal](https://www.openstreetmap.org/way/671539558) join through a [buried culvert](https://www.openstreetmap.org/way/671539559). Both mouths are set back to clear the wider game pavement. Channel width, concrete walls, water colour and the two plank crossings are estimated. There is no simulation of flow or depth.
+
+[ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221) marks 1,315 of the 1,517 cells in a 41 by 37 window around the crossing as cropland. The [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/) natural colour view of 16 September 2026 (51SYC) and the summer photograph above inform the direction and broad green strips. Individual ridges and crops cannot be identified at 10 m. The 18 plots, rice and seasonal colours are estimates. No imagery is bundled.
+
 <a id="rail-fleet"></a>
 #### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
 
@@ -258,6 +279,49 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 라진 두 곳의 외관을 직접 확인할 사진은 찾지 못했다. [평양의 자전거 시설](https://commons.wikimedia.org/?curid=141031236)에서 둥글게 꺾이는 붉은 장식과 창, 지붕 위로 올라오는 기둥, 가는 줄무늬를 참고했다. [늘어선 자전거](https://commons.wikimedia.org/?curid=48833975), [함흥의 앞바구니와 짐받이](https://commons.wikimedia.org/?curid=21770688), [개성의 바퀴 덮개](https://commons.wikimedia.org/?curid=47778017), [짐을 싣고 달리는 모습](https://commons.wikimedia.org/?curid=47897333)을 비교했다. 창구와 간판, 두 곳의 자전거 수와 배치, 작은 보관소에 지붕이 없는 모습은 추정이다.
 
 OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
+
+<a id="terrace-lamps"></a>
+### 주체탑거리의 장식등 / Garden lamps on Juche Tower Street
+
+[강 쪽](https://commons.wikimedia.org/?curid=141036153)과 [도로 쪽](https://commons.wikimedia.org/?curid=141036152)을 내려다본 사진에 장식등이 두 개씩 보인다. 지도에는 [북서쪽](https://www.openstreetmap.org/way/1220624642), [남서쪽](https://www.openstreetmap.org/way/1220624643), [남동쪽](https://www.openstreetmap.org/way/1220624644), [북동쪽](https://www.openstreetmap.org/way/1220624645) 네 곳 모두 십자형 건물로 표시돼 있다. 건물 대신 등 중심과 팔의 길이를 정하는 데 썼다.
+
+The [river view](https://commons.wikimedia.org/?curid=141036153) and [road view](https://commons.wikimedia.org/?curid=141036152) each show two large light fittings. The four linked OpenStreetMap ways are cross-shaped building outlines. The game uses their centres and spans for the lamps and omits the generic buildings.
+
+[근접 사진](https://commons.wikimedia.org/?curid=21028286)의 검은 판과 금속 테두리, 고리 장식과 매단 원판, [옆에서 본 모습](https://commons.wikimedia.org/?curid=21028290)의 돌 받침과 세 층 유리등을 그렸다. [겨울 사진](https://commons.wikimedia.org/?curid=63970212)에서 조경수와 사람의 키를 비교했다. 기둥과 꼭대기 높이, 뒷면, 작은 무늬, 가려진 등 개수와 야간 점등은 추정이다.
+
+A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels with silver ribs, rings and hanging roundels. A [side view](https://commons.wikimedia.org/?curid=21028290) shows the stone foot and three tiers of glass. A [winter view](https://commons.wikimedia.org/?curid=63970212) gives scale against the trees and a person. Height, unseen faces, fine ornament, concealed lamps and night lighting are estimates.
+
+[화단 사진](https://commons.wikimedia.org/?curid=141045054)에서 보이는 작은 흰 등을 [북쪽](https://commons.wikimedia.org/?curid=141036151)과 [남쪽](https://commons.wikimedia.org/?curid=141036149)의 화단과 분수 옆 36곳에 놓았다. [강변](https://www.openstreetmap.org/node/11310710127) 네 곳은 지도 지점 11310710124부터 11310710127까지다. 기둥 위로 갈라지는 가지와 등 수는 강 쪽 사진을 보고 추정했다.
+
+The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
+
+<a id="koryo-map"></a>
+### 고려박물관 입구 안내도 / Koryo Museum entrance map
+
+[정면](https://commons.wikimedia.org/?curid=21466550)과 [비스듬히 본 모습](https://commons.wikimedia.org/?curid=31812908)에서 흰 벽, 아래가 파인 돌 받침, 나무 받침과 처마의 둥근 막새 아홉 개를 확인했다. [위치](https://www.openstreetmap.org/node/10047804256)는 지도에 표시된 곳이다. [매표소 쪽에서 올라오는 길](https://www.openstreetmap.org/way/1097334104)을 바라보도록 세웠다. 방향과 치수, 보이지 않는 뒷면과 막새 가운데의 얕은 무늬는 추정이다.
+
+The [front](https://commons.wikimedia.org/?curid=21466550) and [oblique view](https://commons.wikimedia.org/?curid=31812908) show the white wall, recessed stone footing, exposed timber and nine circular tile ends across the eaves. The [mapped sign](https://www.openstreetmap.org/node/10047804256) faces the [path from reception](https://www.openstreetmap.org/way/1097334104) in the game. Orientation, dimensions, the back and the shallow pattern on the tile ends are estimates.
+
+[2015년 사진](https://commons.wikimedia.org/?curid=47777852)의 붉은 제목과 번호를 참고했다. 그림은 게임 속 [두 마당과 서쪽 석물](NORTH_HERITAGE.md)을 위에서 비스듬히 내려다본 모습으로 새로 그렸다. 네 유물전시관과 개국사 석등, 불일사 오층탑, 흥국사 석탑, 현화사 칠층탑과 비, 탑동 삼층탑, 샘물터를 표시했다. 작은 탑은 키워 그렸고 범례는 줄였다. 길의 굽이와 나무의 위치, 단풍 색은 그림을 위한 추정이다. 사진은 게임에 넣지 않았다.
+
+The red heading and numbers refer to the [2015 photograph](https://commons.wikimedia.org/?curid=47777852). The original drawing projects the game's [two courts and western stone garden](NORTH_HERITAGE.md). The key covers the four exhibition halls, the Kaeguk lantern, the Puril, Hungguk and Hyonhwa pagodas, the Hyonhwa stele, the Tapdong pagoda and the well. It enlarges the smaller monuments and shortens their labels. Path bends, trees and autumn colours are illustrative. No photographs ship with the game.
+
+<a id="post-boxes"></a>
+### 평양의 우편함 / Pyongyang post boxes
+
+[2013년 6월 근접 사진](https://commons.wikimedia.org/?curid=32406999)에서 파란 철판과 세로로 두 줄씩 그은 흰 선, 비를 막는 투입구 덮개, ‘우편’ 글자와 25번, 왼쪽 수집 시간과 열쇠 구멍을 확인했다. [같은 해 3월 정면](https://commons.wikimedia.org/?curid=32406998)과 [2019년의 전면](https://cdn.tongilnews.com/news/photo/201903/128279_70696_1310.png)은 현판과 출입구가 다르다. [박물관](https://www.openstreetmap.org/way/411428122)의 바뀐 외관을 유지하고 기둥에 옛 우편함을 달았다. 개수 뒤의 정확한 위치나 현재 남아 있는지는 확인되지 않았다.
+
+The [June 2013 close-up](https://commons.wikimedia.org/?curid=32406999) shows blue sheet metal, paired white stripes, the rain hood over the slit, the word 우편, number 25 and a left door below the collection times. Views in [March 2013](https://commons.wikimedia.org/?curid=32406998) and [2019](https://cdn.tongilnews.com/news/photo/201903/128279_70696_1310.png) show different entrances and signs. The game places the earlier box on a pillar of the later [museum](https://www.openstreetmap.org/way/411428122). Its survival and position after the alterations are uncertain.
+
+| 지도 기록 / OpenStreetMap | 게임에서의 배치 / Placement in the game |
+| --- | --- |
+| [청년거리와 새살림거리 부근 / Near Chongnyon and Saesallim streets](https://www.openstreetmap.org/node/526959249) | 게임 차도 안의 점에서 약 3.6 m 떨어진 길가에 받침대를 추정해 세웠다. / An inferred stand on the verge, about 3.6 m from a point in the simulated roadway. |
+| [새살림거리 부근 / Off Saesallim Street](https://www.openstreetmap.org/node/526959266) | 건물 안의 점에서 약 4.4 m 떨어진 담장 바깥에 받침대를 세웠다. / A stand clear of the apartment fence, about 4.4 m from the interior point. |
+| [신원동 / Sinwon-dong](https://www.openstreetmap.org/node/527460427) | 건물 안의 점에서 약 8.5 m 떨어진 길 쪽 두 창문 사이에 달았다. / Between two windows facing the lane, about 8.5 m from the interior point. |
+
+세 곳은 지도에 우편함으로 표시돼 있다. 치수와 부착 방식은 추정이며, 번호는 생략했다. 글자는 도형으로 직접 그렸다. 수집 시간은 옛 사진의 장식을 재구성한 것으로 현재의 배달 안내로 쓸 수 없다.
+
+The three street locations are mapped as post boxes. Dimensions and mountings are estimates. Numbers are omitted there. Lettering is original geometry. The collection times reproduce a detail of the old photograph and do not describe current postal service.
 
 <a id="hwanggumbol"></a>
 

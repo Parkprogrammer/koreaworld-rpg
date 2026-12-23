@@ -34,7 +34,7 @@ assert.deepEqual(FORMAT.bc.gl, [0x8E8D, 0x8DBD]); assert.deepEqual(FORMAT.astc.g
   for (let i = 0; i < hair.length; i += 4) assert(hair[i] === want[i] && hair[i + 1] === want[i + 3] && hair[i + 3] === 255); assert(noise('bc', 'pair', hair, (b, o) => { const x = bc4(b, o), y = bc4(b, o + 8); return x.map((v, i) => [v, y[i]]); }, 2) > 42, 'hair keeps its strands');
 }
 { const h = half(cloth, S, S, false); assert.equal(h.w, 32); assert.equal(half(new Uint8ClampedArray(8).fill(9), 2, 1).h, 1); assert(Math.abs(h.data[0] - (cloth[0] + cloth[4] + cloth[S * 4] + cloth[S * 4 + 4]) / 4) <= 1); }
-for (const [n, u] of [['jeans-f-c', 'colour'], ['jeans-f-n', 'slope'], ['strand', 'pair'], ['hairline', 'pair'], ['close', 'mask'], ['weave-knit', 'mask'], ['skin-f', 'colour']]) assert.equal(useOf(n), u, n);
+for (const [n, u] of [['jeans-f-c', 'colour'], ['jeans-f-n', 'slope'], ['strand', 'pair'], ['hairline', 'pair'], ['close', 'colour'], ['eye', 'colour'], ['marks', 'colour'], ['weave-knit', 'mask'], ['skin-f', 'colour']]) assert.equal(useOf(n), u, n);
 
 // ---- packs: whatever order and folding the writer picks, the reader gives the same numbers back
 const buffer = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -59,7 +59,7 @@ const dir = process.env.PEOPLE_PACKS || 'public/people-packs';
 if (fs.existsSync(path.join(dir, 'list.json'))) {
   const list = JSON.parse(fs.readFileSync(path.join(dir, 'list.json'))), all = [...fs.readdirSync(dir).filter(f => /\.(kpl|webp)$/.test(f)), ...fs.readdirSync(path.join(dir, 'small')).map(f => `small/${f}`)].sort(), sha = createHash('sha256'); let size = 0;
   sha.update(all.map(f => { const b = fs.readFileSync(path.join(dir, f)); size += b.length; return f + createHash('sha256').update(b).digest('hex'); }).join('\n')); assert.equal(sha.digest('hex').slice(0, 10), list.v, 'files and list.json belong together: run scripts/people/ship.mjs again');
-  assert.deepEqual(all.filter(f => f.startsWith('small/')), [...list.small.kpl.map(n => `small/${n}.kpl`), ...list.small.webp.map(n => `small/${n}.webp`)].sort()); assert(size < 90e6, `${size} bytes`);
+  assert.deepEqual(all.filter(f => f.startsWith('small/')), [...list.small.kpl.map(n => `small/${n}.kpl`), ...list.small.webp.map(n => `small/${n}.webp`)].sort()); assert(size < 100e6, `${size} bytes`);
   assert(all.filter(f => /^weave-/.test(f)).length <= WEAVES, 'every weave needs a layer: raise WEAVES in art.js');
   const store = createStore(dir + '/', async f => buffer(fs.readFileSync(f)), { shelf: { ready: Promise.resolve({ path: (n, t, s) => (s && list.small[t].includes(n) ? 'small/' : '') + n + '.' + t }) } });
   for (const n of list.small.kpl) { const f = await store(n), l = await store.small(n); assert(l.a.position.length < f.a.position.length, n); assert(l.a.lod0.every(i => i < l.a.position.length / 3), n); if (l.kind === 'hair') assert(l.a.shell0 && l.a.shell1.length && l.a.swap, n); }

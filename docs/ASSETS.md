@@ -212,11 +212,11 @@ Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.w
 
 잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
 
-Within 60 m of the viewer, ginkgo, zelkova, plane, cherry and pine street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova. The pine is a generic pine reshaped by eye into the habit of a street red pine, and the dry winter leaves are single leaves from the same photographs, dulled to tan. The pine sprays are our own drawing (`scripts/textures/build-street-trees.mjs`).
+Within 60 m of the viewer, ginkgo, zelkova, plane, cherry and pine street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova. The red pine skeleton is our own, grown by eye in `scripts/pack-street-trees.mjs`, and the dry winter leaves are single leaves from the same photographs, dulled to tan. The pine sprays are our own drawing (`scripts/textures/build-street-trees.mjs`).
 
 Fallen leaves under street trees (`public/props-ext/fallen-leaves.js`) use `public/textures/fallen_leaves.webp`, eight single leaves from the same photographs (ambientCG by Lennart Demes, CC0 1.0, laid out for bikenyc), built by `scripts/textures/build-fallen-leaves.mjs`. The plane leaf is a photographed maple leaf, the closest shape in the source. Leaf counts by date are estimates.
 
-보는 사람에게서 60 m 안의 은행나무, 느티나무, 양버즘나무, 벚나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다. 소나무 바늘잎은 직접 그린 그림입니다(`scripts/textures/build-street-trees.mjs`).
+보는 사람에게서 60 m 안의 은행나무, 느티나무, 양버즘나무, 벚나무는 실제 가지 뼈대와 사진으로 만든 잔가지, 잎을 씁니다. 가지 뼈대와 키우는 방법, 오려 낸 잔가지는 제작자가 재사용을 허락한 bikenyc에서, 잎과 껍질 사진은 ambientCG(CC0 1.0)에서 왔습니다. 철별 잎 색, 키, 가지 모양은 추정이고 느티나무 뼈대는 같은 과의 느릅나무로 대신했습니다. 소나무 뼈대는 눈대중으로 직접 만들었고(`scripts/pack-street-trees.mjs`), 바늘잎도 직접 그린 그림입니다(`scripts/textures/build-street-trees.mjs`).
 
 가로수 아래 낙엽(`public/props-ext/fallen-leaves.js`)은 같은 사진(ambientCG, Lennart Demes, CC0 1.0, bikenyc에서 배치)에서 뽑은 낱잎 여덟 장 `public/textures/fallen_leaves.webp`를 씁니다. `scripts/textures/build-fallen-leaves.mjs`로 만듭니다. 양버즘나무 잎은 원본에서 가장 비슷한 단풍나무 잎 사진이고, 날짜별 잎 수는 추정입니다.
 
@@ -847,6 +847,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |
 | School and pitch ground (dirt, turf, plants, paved) | Copernicus Sentinel-2 L2A 2024 to 2025, classified by scripts/build-korea-school-grounds.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
+| Size of the large cruise ship (`public/traffic-ext/cruise-plan.js`: length 347.1 m, beam 41.4 m, draught 8.8 m, order of the decks) | Published figures of a cruise ship class of about 169,000 GT. The model, rooms and furniture are original KO-OP geometry (CC-BY-SA-4.0). Deck heights, room sizes and colours are estimates. The three models of the outside (detailed, normal, far), the wave pattern and the name KO-OP on the hull are the project's own. No name, logo or livery of an operator is used | public facts |
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |
 | Subway stations and lines | Wikidata, OpenStreetMap | CC0-1.0, ODbL-1.0 |
@@ -875,3 +876,9 @@ The separate Opera House uses the [Seoul Arts Center building guide](https://www
 `public/lib/meshopt_simplifier.js` is the simplifier of [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.2 by Arseny Kapoulkine (MIT), copied unchanged. It makes the lighter shapes of the realistic people in the browser.
 
 `public/lib/meshopt_simplifier.js`는 Arseny Kapoulkine의 meshoptimizer 1.2(MIT)에 든 단순화 도구를 그대로 옮긴 파일입니다. 실사 사람의 가벼운 모양을 브라우저에서 만듭니다.
+
+### 한강 유람선과 뱃길 / Han river sightseeing boat and lanes
+
+- 배의 전체 크기는 여의도에서 다니는 999톤 유람선의 보도 자료 값(66 x 13.8 m)입니다. 방, 계단, 의자의 자리와 승객 수는 추정입니다. 배치는 `public/traffic-ext/river-cruiser-plan.js` 한 곳에 있습니다.
+- 뱃길(`public/data/hangang-lanes.json`)은 강과 다리 교각 자료에서 `node scripts/build-hangang-lanes.mjs`로 만듭니다. 다리나 강, 선착장 자료가 바뀌면 `--check`로 확인하고 다시 만듭니다. 시간표는 추정입니다.
+- The overall size is the published one of the 999 t boat of Yeouido (66 x 13.8 m). Rooms, stairs, seats and passenger numbers are estimates, laid out in `public/traffic-ext/river-cruiser-plan.js`. The lanes are computed from the river and bridge pier data with `node scripts/build-hangang-lanes.mjs` (`--check` to verify). The timetable is an estimate.
