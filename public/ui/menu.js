@@ -1,5 +1,8 @@
 // 공용 게임 메뉴(Esc), 설정, 도움말, 내 장소, 첫 방문 가이드. 마크업은 index.html(#ui-menu, #ui-coach), 스타일은 ui.css.
 // 다른 기능 연결: __game.ui.addHelp(제목, [[설명, 키]]), __game.ui.addBusy(() => 내 창 열림 여부)
+import { frameGuard } from '../lib/frame-guard.js';
+import { weakChip } from '../lib/weak-chip.js';
+import { graphicsChoice } from '../lib/graphics-choice.js';
 const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = id => D.getElementById(id);
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -31,17 +34,74 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const levels = ['high', 'med', 'low'];
   if (desktop) levels.push('ultra');
   if (!touch) levels.push('cinematic');
-  const defaultQuality = touch ? 'low' : desktop ? 'ultra' : 'high';
+  // A weak integrated chip (Intel HD or UHD, not Iris or Arc) opens on Low: on one (UHD 770, 1886 x 1020) High ran at
+  // 5 to 8 fps and Low at 11 (graphics judge, 2026-12-23). The guard then lowers resolution further if needed;
+  // the menu still offers every preset, and a chosen one is kept.
+  const weakGpu = !touch && weakChip(window.__game?.renderer);
+  const defaultQuality = touch || weakGpu ? 'low' : desktop ? 'ultra' : 'high';
   if (!levels.includes(s.q)) s.q = '';
-  if (s.q || desktop) env.setQuality(s.q || defaultQuality);
-  // 자동에서만 해상도를 먼저 낮춘다. 10초 이상 여유가 있으면 원래 해상도로 복귀.
+  if (s.q || desktop || weakGpu) env.setQuality(s.q || defaultQuality);
+  // 끊김 보호 (lib/frame-guard.js): 몇 초 동안 느리면 CPU와 GPU 중 어느 쪽이 막혔는지 보고 한 단계씩 낮추고,
+  // 한동안 여유가 있으면 거꾸로 되돌린다. 화질을 직접 고른 경우에는 반사 갱신만 늦춘다.
   let slowSaid = 0;
+  const qDown = { ultra: 'high', high: 'med', med: 'low' }, aim = touch ? 28 : 33; // PC: a steady 37 to 45 fps keeps the chosen look; only clearly uneven play steps down
+  const guard = frameGuard({ aim, grace: 20, actions: {
+    dpr(f) {
+      const r = G()?.renderer; if (s.q || !r) return null;
+      // The WebGPU renderer lowers the world's resolution itself. Far behind even so, the canvas shrinks too:
+      // rebuilding and sharpening the full picture costs a fifth of the frame on a UHD 770.
+      if (r.ownsPace) {
+        const p = r.picture, was = p?.pixelRatio, now = Math.max(.8, was * f); if (!guard.far || !(now < was - .01)) return null;
+        const before = p.limit; p.limit = now;
+        return () => { if (p.limit === now) p.limit = before; };
+      }
+      // With the world drawn into its own targets only those shrink (app-ext/street-ao.js). Changing the canvas itself stops the Mac for 300 ms.
+      if (r.worldPass) {
+        const floor = guard.far ? .6 : .75; // far behind (a weak integrated chip): a softer picture beats 5 fps
+        const full = r.getPixelRatio(), was = r.viewScale || 1, now = Math.max(floor / full, was * f); if (now >= was - .01) return null;
+        r.viewScale = now;
+        return () => { if (Math.abs(r.viewScale - now) < .001) r.viewScale = was; };
+      }
+      const was = r.getPixelRatio(), now = Math.max(guard.far ? .6 : .75, was * f); if (now >= was - .01) return null;
+      r.setPixelRatio(now);
+      return () => { if (Math.abs(r.getPixelRatio() - now) < .01) r.setPixelRatio(was); };
+    },
+    reflect() {
+      if (!['ultra', 'high', 'cinematic'].includes(env.quality)) return null;
+      globalThis.__koopReflectSlow = 3;
+      return () => { globalThis.__koopReflectSlow = 1; };
+    },
+    quality() {
+      // Desktop never steps the preset by itself: on the reference Mac it stalled 1.4 s (shader rebuilds), took away shop
+      // signs and shadows, and fps stayed the same because the CPU was the limit (graphics judge, 2026-12-22). Phones still may.
+      // Exception: far behind with the GPU as the limit (an integrated chip at 5 fps on High): then the preset steps too.
+      const was = env.quality, to = qDown[was]; if (s.q || !to || !touch && !guard.far) return null;
+      // CPU bound: a lower preset still helps (shadows, detail ranges), its smaller resolution does not.
+      const r = G()?.renderer, px = r?.getPixelRatio();
+      env.setQuality(to, true); if (guard.cpuBound && px && r.getPixelRatio() < px) r.setPixelRatio(px);
+      if (!slowSaid++) toast('⚙️ 화면이 끊겨 화질을 한 단계 낮췄습니다 (메뉴, 설정)'); // 알림은 한 번만
+      return () => { if (env.quality === to && !s.q) env.setQuality(was); }; // not automatic: its resolution comes back too
+    },
+  } });
+  if (globalThis.__koopLeaner) toast('📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)');
+  // The guard judges the typical frame of each second (median gap and work), so a few loading or streaming
+  // hitches do not count as a slow device. Those have their own fixes (zero-hitch, sliced jobs).
+  const choice = graphicsChoice(), gaps = [], works = [], med = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 0;
+  let lastT = 0;
+  const watch = t => {
+    requestAnimationFrame(watch);
+    if (lastT && t > lastT && gaps.length < 600) { gaps.push(t - lastT); works.push(G()?.workLast || 0); }
+    lastT = t;
+  };
+  requestAnimationFrame(watch);
   setInterval(() => {
-    if (!env.sampleFps?.(s.q || D.hidden || st.fpsCap ? 0 : window.__fps)) return;
-    const cur = env.quality;
-    if (cur === 'low') return;
-    env.setQuality(cur === 'ultra' ? 'high' : cur === 'high' ? 'med' : 'low', true); if (!slowSaid++) toast('⚙️ 화면이 끊겨 화질을 한 단계 낮췄습니다 (메뉴, 설정)'); // 알림은 한 번만
-  }, 2e3);
+    const g = G(); if (g) g.frameGuard = guard;
+    const gap = med(gaps), work = med(works); gaps.length = works.length = 0;
+    if (choice.second(D.hidden || st.fpsCap || !(g?.worldFrames > 0) ? 0 : gap)) toast('🖥️ 새 그래픽이 이 기기에서 더 느려 다음부터 지금 그래픽으로 엽니다. 메뉴, 설정에서 바로 바꿀 수 있습니다', true);
+    // The WebGPU renderer keeps the pace by resolution (src/webgpu/light/tiers.js). Once that is used up the guard helps.
+    const r = g?.renderer; if (r?.ownsPace && !r.picture?.spent && !guard.steps.length) return;
+    guard.sample(D.hidden || !gap ? 0 : 1000 / gap, work, st.fpsCap || 0);
+  }, 1e3);
   apply();
 
   // 접속을 시작하면 바로 자동으로 돌아간다. 잠금은 이번 세션에만 적용한다.
@@ -128,7 +188,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     travel.querySelector('[data-a=vehicle]').hidden = indoor;
     travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
-    travel.querySelector('[data-k=KeyC]').hidden = indoor || st.mode === 'fly';
+    const viewButton=travel.querySelector('[data-k=KeyC]');
+    viewButton.hidden = indoor || st.mode === 'fly';
+    travel.querySelector('[data-k=KeyV] kbd').textContent=st.airRide?'Shift+V':'V';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
@@ -149,6 +211,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     root.classList.toggle('settings-open', t === 'set');
     if (t === 'set') {
       showSky();
+      const next = $('ui-next'), on = choice.isNew(), b = next.querySelector('button');
+      next.hidden = !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       G()?.screens?.settings(root, snap);
     }
     if (t === 'quick') hub();
@@ -350,6 +414,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     door() { const l = doorSpots().filter(([, x, z]) => Math.hypot(x - P.x, z - P.z) > 300), r = l[Math.random() * l.length | 0]; if (!r) return; close(); toast('🎲 무작위 여행을 떠납니다...'); safeTeleport(r[1], r[2], r[0]); },
     photo() { close(); photo(1); },
     immerse() { close(); immersive(true); },
+    next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
     reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); save(); env.setQuality(defaultQuality); apply(); render(); },
@@ -362,7 +427,10 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (b.classList.contains('ui-x')) return close();
     if (d.t) return render(d.t);
     if (d.sky != null) { env.pinTod(d.sky); return showSky(); }
-    if (d.k) { close(); return press(d.k, !!d.sh); }
+    if (d.k) {
+      close();
+      return press(d.k, !!d.sh || !!st.airRide && d.k==='KeyV');
+    }
     if (d.c) { close(); return $(d.c)?.click(); }
     if (d.a) return ACT[d.a]();
     if (d.sim) { close(); return SIM[d.sim]?.(); }
@@ -377,7 +445,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       return;
     }
     if (d.g) { s[d.g] = s[d.g] ? 0 : 1; save(); apply(); return render(); }
-    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') env.setQuality(d.v || defaultQuality); apply(); return render(); }
+    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
     if (d.rn) {
       const q = s.places[+d.rn], inp = D.createElement('input'); inp.className = 'ui-in'; inp.value = q.n; inp.maxLength = 30;
       b.parentElement.firstElementChild.replaceWith(inp); inp.focus(); inp.select();
@@ -512,7 +580,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     st: [['U', '지하철 노선도', 'KeyU'], ['F', '상호작용', 'KeyF'], ['G', '슈트 변신 후 비행', 'KeyG']],
     talk: [['F', '말 걸기', 'KeyF'], ['/', '장소 검색', 'Slash'], showMap],
     drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
-    air: [showMap, ['Shift', '가속'], ['F', '내리기', 'KeyF']],
+    air: [showMap, ['Space', '상승'], ['Shift', '하강'], ['F', '내리기', 'KeyF']],
+    boat: [showMap, ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     ride: [showMap, ['B', '내리기', 'KeyB']],
     fly: [['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
   };

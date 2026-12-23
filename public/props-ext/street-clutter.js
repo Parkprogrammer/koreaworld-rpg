@@ -1,0 +1,615 @@
+// Daytime shop-front clutter on Seoul pavements: the untidy layer that makes a shopping street look used. In front of real shops
+//   (streamer.shopsAt, the same POIs as the shop signs):
+//   - standing A-frame boards (입간판): a café chalkboard, a lunch menu, a pub board, a sale board, a salon price list, a phone shop
+//     board, a property office board or a plain OPEN board, picked from the shop's name and category. Out during opening hours.
+//   - parcel boxes (택배 상자) stacked by the door of shops in the working day.
+//   - plastic drink crates stacked by restaurants.
+//   - shared electric scooters (공유 킥보드) left near the kerb, a few of them knocked over.
+//   Which shop has what, the rates, the hours, the menus and prices are estimates (hash per shop), not survey data. All text is made up
+//   and generic: no brand, logo or phone number; scooters and crates carry no operator or maker mark.
+//   - rubbish bags: the white printed bag every district sells for general waste, a clear bag of recycling, a small yellow food waste bag
+//     (Gangdong-gu lists general bags white up to 75 L, food bags yellow, 10 L and less for homes:
+//     https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_002). Print layout and ink are estimates, no district name.
+//   Where: the pavement point nearest the shop (collider sidewalk, outside buildings) and, for boards and scooters, a step further toward
+//   the road. Not solid (people and cars pass through them): a simplification.
+//   Drawing: one multi-draw call (+1 within R m, R_LOW on phone low tier). Each thing draws only the triangles of its own shape, and
+//   only while the camera or the sun's shadow box can see it (prop-levels.js). The colour carries (part, tint, board design). One
+//   1024 x 1024 board atlas.
+//   Delivery motorbikes are the parked scooter model the shop fronts and riders use, in one more mesh with its three levels of detail.
+//   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
+import { restCanvas } from '../lib/canvas-rest.js';
+import { dressScooter, scooterStub, sharedPaint } from '../props/parked-scooter.js';
+import { wearProp } from '../app-ext/prop-wear.js';
+import { createLevelPage } from '../app-ext/prop-levels.js';
+const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
+const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
+export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto: 5, xbanner: 6, standpipe: 7, lightbox: 8 };
+// Delivery motorbikes: paint by tint (white, dark red, black, blue; no fleet or brand livery), and room beside each other. They stand
+// across the pavement, 1.05 m from the kerb to the middle, so that both wheels are on it.
+const MOTO = { max: 160, paint: [[.7, .68, .64], [.36, .03, .02], [.035, .035, .04], [.025, .07, .2]], beside: .85 };
+export const BANNERS = 5;
+export const DESIGNS = 8;
+
+export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// board design from the shop name and category (0 food, 1 shop, other trades): 0 café chalkboard, 1 lunch menu, 2 pub, 3 sale,
+//   4 salon, 5 phone shop, 6 property office, 7 OPEN
+export function designOf(cat, name = '', r = 0) {
+  const n = String(name);
+  if (/카페|커피|coffee|cafe|베이커리|제과|빵|디저트/i.test(n)) return 0;
+  if (/치킨|호프|맥주|포차|주점|이자카야|펍|pub|bar\b/i.test(n)) return 2;
+  if (/미용|헤어|hair|네일|nail|살롱/i.test(n)) return 4;
+  if (/부동산|공인중개|중개/.test(n)) return 6;
+  if (/폰|모바일|텔레콤|통신|mobile/i.test(n)) return 5;
+  if (cat === 0) return r < .7 ? 1 : 7;
+  if (cat === 1) return r < .5 ? 3 : 7;
+  return 7;
+}
+
+// what stands by one boulevard tree at hour h, where no shop point covers the pavement (shop data misses many ground floors):
+//   [part, along, out, yaw, tint, design, tipped, from] with along on the kerb line and out from the tree toward the wall (from 3)
+//   or the kerb (from 1); shares are estimates
+export function treeClutterOf(seed, h) {
+  const r = k => hash(seed, 700 + k), out = [], night = h >= 19 || h < 7, day = h >= 9.5 && h < 21;
+  if (r(1) < (night ? .3 : .14)) out.push([PART.bags, (r(2) - .5) * 1.6, -.25, (r(3) - .5) * .6, Math.floor(r(4) * 4), 0, 0, 1]);
+  if (h >= 8 && h < 23 && r(5) < .2) out.push([PART.moto, 2.2 + r(6) * 2, -1.05, Math.PI / 2 + (r(7) - .5) * .3, Math.floor(r(8) * 4), 0, 0, 1]);
+  if (day && r(9) < .15) out.push([PART.xbanner, (r(10) - .5) * 4, -.5, (r(11) - .5) * .4, 0, Math.floor(r(12) * BANNERS), 0, 3]);
+  if (r(13) < .35) out.push([PART.standpipe, (r(14) - .5) * 6, 0, 0, 0, 0, 0, 2]);
+  return out;
+}
+
+// busy shop frontage (3+ shop points within 50 m): slots every 3 m along the wall line near an anchor, each with at most one item,
+//   [part, slot, out from the wall, yaw, tint, design, 0, 4]; about 1.7 items per 9 slots by day (shares are estimates)
+export const FRONT_SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+export function frontageOf(seed, h) {
+  const out = [], night = h >= 19 || h < 7, day = h >= 9.5 && h < 21.5, eve = h >= 10.5 && h < 24.5;
+  for (const k of FRONT_SLOTS) {
+    const r = j => hash(seed, 900 + k * 13 + j), q = r(0);
+    let it = null;
+    if (eve && q < .07) it = [PART.lightbox, .55, (r(1) - .5) * .3, 0, Math.floor(r(2) * DESIGNS)];
+    else if (day && q < .12) it = [PART.board, .7, Math.PI / 2 + (r(1) - .5) * .4, 0, Math.floor(r(2) * DESIGNS)];
+    else if (day && q < .16) it = [PART.xbanner, .45, (r(1) - .5) * .4, 0, Math.floor(r(2) * BANNERS)];
+    else if (q < (night ? .26 : .19)) it = [PART.bags, .45, (r(1) - .5) * .8, Math.floor(r(2) * 4), 0];
+    else if (h >= 8 && h < 23 && q < .23) it = [PART.moto, 1.1, Math.PI / 2 + (r(1) - .5) * .3, Math.floor(r(2) * 4), 0];
+    else if (day && q < .25) it = [PART.parcels, .35, (r(1) - .5) * .5, 0, 0];
+    else if (q < .27) it = [PART.crates, .3, (r(1) - .5) * .4, Math.floor(r(2) * 4), 0];
+    else if (q < .31) it = [PART.standpipe, 0, 0, 0, 0];
+    if (it) out.push([it[0], k, it[1], it[2], it[3], it[4], 0, 4]);
+  }
+  return out;
+}
+
+// X-banner design: 0 skin clinic, 1 academy, 2 gym, 3 new menu, 4 new arrivals
+export function bannerOf(cat, name = '', r = 0) {
+  const n = String(name);
+  if (/피부|의원|클리닉|치과|한의원|병원/.test(n)) return 0;
+  if (/학원|교습|수학|영어|아카데미/.test(n)) return 1;
+  if (/헬스|피트니스|필라테스|요가|PT|짐\b/i.test(n)) return 2;
+  if (cat === 0) return 3;
+  return r < .5 ? 4 : 1;
+}
+
+// what stands in front of one shop at hour h (0..24): list of [part, dx, dz, yaw, tint, design, tipped]
+//   local frame: z from the shop toward the road, x along the pavement
+export function clutterOf(cat, name, seed, h) {
+  const r = k => hash(seed, 300 + k), out = [];
+  const food = cat === 0, d = designOf(cat, name, r(1));
+  const pBoard = food ? .55 : cat === 1 ? .35 : .18, open = food ? h >= 10.5 && h < 23 : h >= 10 && h < 21.5;
+  if (r(2) < pBoard && open) out.push([PART.board, (r(3) - .5) * 1.2, .6, r(4) < .7 ? Math.PI / 2 : 0, 0, d, 0]);
+  if (!food && cat <= 2 && r(5) < .2 && h >= 9 && h < 17.5) out.push([PART.parcels, 1.1 + r(6) * .4, .3, (r(7) - .5) * .4, 0, 0, 0]);
+  if (food && r(8) < .22 && (h >= 7 || h < 2)) out.push([PART.crates, -1.1 - r(9) * .4, .3, (r(10) - .5) * .3, Math.floor(r(11) * 4), 0, 0]);
+  if (r(12) < .1) {
+    const n = r(13) < .35 ? 2 : 1;
+    for (let i = 0; i < n; i++) out.push([PART.scooter, (r(14) - .5) * 3 + i * .5, 2.6 + r(15) * .4, (r(16 + i) - .5) * 1.2, Math.floor(r(18 + i) * 4), 0, r(20 + i) < .12 ? 1 : 0]);
+  }
+  // items with kerb 1 measure dz back from the kerb, not out from the shop
+  // rubbish bags (종량제 봉투) and flattened boxes put out at the kerb: shops set them out from evening for night collection, and a few
+  //   commercial piles stand through the day (shares and hours are estimates)
+  const night = h >= 19 || h < 7;
+  if (r(30) < (night ? (food ? .45 : .3) : .08)) out.push([PART.bags, (r(31) - .5) * 2.4, .55, (r(32) - .5) * .6, Math.floor(r(33) * 4), 0, 0, 1]);
+  // delivery motorbikes parked on the pavement by restaurants, more at meal times; along the kerb
+  const meal = (h >= 11 && h < 14) || (h >= 17 && h < 22);
+  if (food && open && r(34) < (meal ? .35 : .12)) {
+    const n = r(35) < .3 ? 2 : 1;
+    for (let i = 0; i < n; i++) out.push([PART.moto, (r(36) - .5) * 2 + i * .95, 1.05, Math.PI / 2 + (r(37 + i) - .5) * .35, Math.floor(r(39 + i) * 4), 0, 0, 1]);
+  }
+  // X-banner stands by the door of clinics, academies, gyms, shops and some restaurants
+  if (r(41) < (food ? .15 : .3) && h >= 9.5 && h < 21) out.push([PART.xbanner, (r(42) < .5 ? -1 : 1) * (.9 + r(43) * .5), .45, (r(44) - .5) * .5, 0, bannerOf(cat, name, r(45)), 0]);
+  // LED light-box standing sign (LED 입간판) by the door: square column on a water-filled base, lit after dark, most common at
+  //   restaurants, pubs and salons; taken in at closing (share estimate)
+  const late = food ? h >= 10.5 && h < 24.5 : h >= 9.5 && h < 22;
+  if (late && r(48) < (food ? .38 : .22)) out.push([PART.lightbox, (r(49) < .5 ? -1 : 1) * (1.4 + r(50) * .6), .5, (r(51) - .5) * .3, 0, d, 0]);
+  // fire brigade inlet (연결송수구) on the building wall at about one shop in four (roughly one per building, estimate)
+  if (r(46) < .25) out.push([PART.standpipe, (r(47) - .5) * 2, 0, 0, 0, 0, 0, 2]);
+  return out;
+}
+
+// a menu photo of a Korean dish seen from above in a w x w box: 0 kimchi stew in an earthen pot, 1 spicy stir-fried pork on a plate,
+//   2 soybean paste stew in an earthen pot. Drawn, not photographed: shapes, broth gradients and pieces with highlights.
+export function drawDish(g, k, x, y, w) {
+  const R = (cx, cy, r, c0, c1) => { const gr = g.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r); gr.addColorStop(0, c0); gr.addColorStop(1, c1); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); };
+  const rnd = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(7 + k * 101);
+  g.save(); g.beginPath(); g.rect(x, y, w, w); g.clip();
+  // wooden table
+  g.fillStyle = '#6b4a2e'; g.fillRect(x, y, w, w); g.fillStyle = 'rgba(40,24,12,.35)'; for (let i = 0; i < 7; i++) g.fillRect(x, y + i * w / 7 + 3, w, 2);
+  const cx = x + w / 2, cy = y + w / 2, r = w * .44;
+  if (k === 1) {
+    R(cx, cy, r, '#fbfaf6', '#cfcac0'); R(cx, cy, r * .8, '#f4f1ea', '#e2ddd2');
+    // pork slices in red chili sauce with onion and green onion
+    for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, d = rnd() * r * .62; g.save(); g.translate(cx + Math.cos(a) * d, cy + Math.sin(a) * d); g.rotate(rnd() * 3); g.fillStyle = ['#8f2a12', '#a8361a', '#7a2410'][i % 3]; g.fillRect(-8, -5, 16, 10); g.fillStyle = 'rgba(255,190,150,.35)'; g.fillRect(-6, -4, 7, 2); g.restore(); }
+    for (let i = 0; i < 10; i++) { g.strokeStyle = 'rgba(245,235,215,.9)'; g.lineWidth = 2; g.beginPath(); const a = rnd() * 6.28, d = rnd() * r * .55; g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 6, rnd() * 3, rnd() * 3 + 2); g.stroke(); }
+    for (let i = 0; i < 14; i++) { g.fillStyle = '#3f8f2a'; const a = rnd() * 6.28, d = rnd() * r * .6; g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 4, 3); }
+    g.fillStyle = '#e9e0c8'; for (let i = 0; i < 20; i++) { const a = rnd() * 6.28, d = rnd() * r * .5; g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2, 2); }
+  } else {
+    // earthen pot (ttukbaegi): dark glazed rim, broth inside
+    R(cx, cy, r, '#4a3426', '#1c120c'); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r * .93, 3.6, 4.6); g.stroke();
+    R(cx, cy, r * .8, k === 0 ? '#e0522a' : '#b3802f', k === 0 ? '#9c2a12' : '#6e4a18');
+    // tofu cubes, then kimchi or courgette and pepper, green onion, a sheen of oil
+    for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, d = rnd() * r * .5; g.fillStyle = '#f2ead6'; g.fillRect(cx + Math.cos(a) * d - 7, cy + Math.sin(a) * d - 7, 14, 14); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(cx + Math.cos(a) * d - 7, cy + Math.sin(a) * d + 5, 14, 2); }
+    for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, d = rnd() * r * .6; g.save(); g.translate(cx + Math.cos(a) * d, cy + Math.sin(a) * d); g.rotate(rnd() * 3); g.fillStyle = k === 0 ? '#c8401e' : '#9bbf5a'; g.fillRect(-9, -4, 18, 8); g.restore(); }
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 3 ? '#4a9a2e' : '#d8e8a8'; const a = rnd() * 6.28, d = rnd() * r * .65; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2.5, 0, 6.3); g.fill(); }
+    g.fillStyle = 'rgba(255,220,160,.25)'; g.beginPath(); g.ellipse(cx - r * .25, cy - r * .3, r * .3, r * .1, -.5, 0, 6.3); g.fill();
+  }
+  g.restore();
+}
+
+// ---- X-banner row under the boards: BANNERS cells of 204 x 612 px, a 0.6 x 1.8 m poster each ----
+export const ATLAS_H = 1024 + 612 + 128;
+// ---- last row: the print of a rubbish bag, white and yellow, 256 x 128 px ----
+export const BAG_Y = 1636;
+function* bannerSteps(g) {
+  const T = (s, px, wt, col, x, y, w = 190) => { g.fillStyle = col; g.font = `${wt} ${px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
+  for (let k = 0; k < BANNERS; k++) {
+    yield;
+    g.save(); g.translate(k * 204, 1024);
+    const bg = ['#f7f3f5', '#0d3b7a', '#141414', '#fff6e8', '#ffffff'][k];
+    g.fillStyle = bg; g.fillRect(0, 0, 204, 612);
+    if (k === 0) {
+      const gr = g.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, '#f3c6d3'); gr.addColorStop(1, '#f7f3f5'); g.fillStyle = gr; g.fillRect(0, 0, 204, 300);
+      T('겨울 피부관리', 26, '800', '#8a2c4f', 102, 70); T('레이저 토닝', 34, '900', '#5a1730', 102, 130); T('이벤트', 44, '900', '#d63a6e', 102, 200);
+      g.fillStyle = '#e9d6dd'; g.beginPath(); g.arc(102, 360, 62, 0, 6.3); g.fill(); g.fillStyle = '#f7e6ea'; g.beginPath(); g.ellipse(102, 352, 34, 44, 0, 0, 6.3); g.fill();
+      T('진료시간', 22, '700', '#5a1730', 102, 470); T('평일 10:00 ~ 19:00', 20, '600', '#444', 102, 505); T('토 10:00 ~ 15:00', 20, '600', '#444', 102, 535);
+    } else if (k === 1) {
+      T('겨울방학', 34, '900', '#ffffff', 102, 70); T('특강', 64, '900', '#ffd23f', 102, 150);
+      g.fillStyle = '#ffffff'; g.fillRect(16, 210, 172, 4);
+      ['중등 수학', '고등 수학', '영어 내신', '소수정예'].forEach((a, i) => { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(20, 240 + i * 62, 164, 50); T(a, 28, '800', '#ffffff', 102, 265 + i * 62); });
+      T('상담 환영', 30, '900', '#ffd23f', 102, 540);
+    } else if (k === 2) {
+      g.fillStyle = '#e8312a'; g.fillRect(0, 0, 204, 140); T('PT', 72, '900', '#ffffff', 102, 75);
+      T('신규 오픈', 34, '900', '#ffffff', 102, 200); T('1:1 맞춤', 28, '800', '#e8312a', 102, 255);
+      g.fillStyle = '#2b2b2b'; g.fillRect(40, 300, 124, 14); g.fillRect(30, 285, 16, 44); g.fillRect(158, 285, 16, 44);
+      T('3개월 등록', 28, '800', '#ffffff', 102, 400); T('혜택', 40, '900', '#ffd23f', 102, 450); T('24시간 운영', 24, '700', '#bbbbbb', 102, 540);
+    } else if (k === 3) {
+      g.fillStyle = '#c0392b'; g.fillRect(0, 0, 204, 120); T('신메뉴', 52, '900', '#ffffff', 102, 62);
+      drawDish(g, 1, 22, 140, 160);
+      T('직화 제육 정식', 26, '900', '#3b2414', 102, 340); T('11,000원', 34, '900', '#c0392b', 102, 390);
+      T('점심 11:00 ~ 15:00', 20, '700', '#5a4030', 102, 460); T('포장 가능', 24, '800', '#3b2414', 102, 520);
+    } else {
+      T('NEW', 60, '900', '#111111', 102, 90); T('신상품 입고', 30, '900', '#111111', 102, 160);
+      g.fillStyle = '#e94e1b'; g.fillRect(0, 210, 204, 120); T('겨울 시즌', 30, '900', '#ffffff', 102, 250); T('최대 30%', 36, '900', '#ffffff', 102, 300);
+      T('매장에서 확인하세요', 20, '700', '#333333', 102, 420);
+    }
+    const gr = g.createLinearGradient(0, 480, 0, 612); gr.addColorStop(0, 'rgba(120,110,95,0)'); gr.addColorStop(1, 'rgba(120,110,95,.3)'); g.fillStyle = gr; g.fillRect(0, 480, 204, 132);
+    g.restore();
+  }
+}
+
+export function drawBagPrint(g, food) {
+  const ink = food ? '#a8281c' : '#1a5a80', T = (t, px, y, w = 220) => { g.font = `900 ${px}px sans-serif`; g.fillText(t, 128, y, w); };
+  g.fillStyle = food ? '#e2c04a' : '#dcddd8'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  T(food ? '음식물 쓰레기' : '종량제봉투', 38, 30);
+  T(food ? '가정용' : '일반용', 24, 66, 90);
+  g.fillRect(24, 50, 208, 3); g.fillRect(34, 84, 188, 4); g.fillRect(34, 96, 188, 4); g.fillRect(34, 108, 130, 4);
+}
+
+// ---- board atlas: DESIGNS cells (4 x 2) of 256 x 512 px, a 0.6 x 1.0 m panel each ----
+function* boardSteps(cv) { // a cell at a time: the first Korean letters of a size cost several ms
+  cv.width = 1024; cv.height = ATLAS_H; const g = cv.getContext('2d'); if (!g) return false;
+  yield* bannerSteps(g);
+  for (const food of [0, 1]) { g.save(); g.translate(food * 256, BAG_Y); drawBagPrint(g, food); g.restore(); }
+  const T = (s, px, wt, col, x, y, w = 220, al = 'center') => { g.fillStyle = col; g.font = `${wt} ${px}px sans-serif`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y, w); };
+  for (let k = 0; k < DESIGNS; k++) {
+    yield;
+    g.save(); g.translate((k % 4) * 256, Math.floor(k / 4) * 512);
+    const bg = ['#1d2b24', '#f4f0e6', '#141414', '#ffffff', '#f2ece4', '#0f4fa8', '#ffffff', '#20262e'][k];
+    g.fillStyle = bg; g.fillRect(0, 0, 256, 512);
+    if (k === 0) { // café chalkboard: chalk lettering and a smudged wipe
+      g.fillStyle = 'rgba(255,255,255,.07)'; for (let i = 0; i < 9; i++) g.fillRect(10 + i * 26, 20 + (i * 37) % 200, 60, 140);
+      T("TODAY'S", 26, '700', '#f2efe6', 128, 60); T('오늘의 커피', 34, '800', '#f6e7a1', 128, 104);
+      const m = [['아메리카노', '3,000'], ['카페라떼', '3,800'], ['바닐라라떼', '4,300'], ['자몽에이드', '4,500']];
+      m.forEach(([a, b], i) => { T(a, 24, '600', '#f2efe6', 24, 170 + i * 46, 140, 'left'); T(b, 24, '600', '#f2efe6', 232, 170 + i * 46, 80, 'right'); });
+      g.strokeStyle = '#f2efe6'; g.lineWidth = 3; g.beginPath(); g.arc(128, 410, 34, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(108, 400); g.quadraticCurveTo(128, 370, 148, 400); g.stroke();
+    } else if (k === 1) { // lunch menu with dish photos
+      g.fillStyle = '#b3261e'; g.fillRect(0, 0, 256, 70); T('점심 특선', 38, '900', '#ffffff', 128, 37);
+      const dish = [['김치찌개', '9,000', 0], ['제육볶음', '10,000', 1], ['된장찌개', '9,000', 2]];
+      dish.forEach(([a, b, k], i) => {
+        const y = 84 + i * 136; drawDish(g, k, 12, y, 116);
+        T(a, 30, '900', '#222222', 192, y + 40, 116); T(b + '원', 28, '800', '#b3261e', 192, y + 82, 116);
+      });
+    } else if (k === 2) { // pub board
+      T('생맥주', 52, '900', '#ffd23f', 128, 90); T('치킨 + 맥주', 32, '800', '#ffffff', 128, 170);
+      g.fillStyle = '#ffd23f'; g.fillRect(48, 220, 160, 4);
+      T('500cc 4,500', 30, '700', '#ffffff', 128, 270); T('안주 전메뉴', 28, '700', '#ff8a3d', 128, 330); T('새벽 2시까지', 26, '600', '#bbbbbb', 128, 420);
+    } else if (k === 3) { // sale
+      g.fillStyle = '#d6201f'; g.fillRect(0, 0, 256, 512); g.fillStyle = '#ffffff'; g.fillRect(14, 14, 228, 484); g.fillStyle = '#d6201f'; g.fillRect(24, 24, 208, 464);
+      T('SALE', 70, '900', '#ffffff', 128, 140); T('최대', 34, '800', '#ffe14d', 128, 230); T('50%', 84, '900', '#ffe14d', 128, 310); T('전품목 할인', 30, '800', '#ffffff', 128, 410);
+    } else if (k === 4) { // salon
+      T('HAIR', 52, '900', '#3b2f2a', 128, 70); g.fillStyle = '#3b2f2a'; g.fillRect(40, 108, 176, 3);
+      [['커트', '18,000'], ['펌', '60,000~'], ['염색', '50,000~'], ['클리닉', '30,000']].forEach(([a, b], i) => { T(a, 28, '700', '#3b2f2a', 28, 160 + i * 64, 100, 'left'); T(b, 26, '600', '#7a5c4e', 232, 160 + i * 64, 120, 'right'); });
+      T('예약 우선', 26, '700', '#a0522d', 128, 450);
+    } else if (k === 5) { // phone shop
+      T('휴대폰', 54, '900', '#ffffff', 128, 90); T('최저가', 54, '900', '#ffe14d', 128, 160);
+      g.fillStyle = '#ffffff'; g.fillRect(86, 200, 84, 150); g.fillStyle = '#1b1b1b'; g.fillRect(92, 210, 72, 128);
+      T('번호이동', 30, '800', '#ffffff', 128, 400); T('기기변경 상담', 26, '700', '#cfe0ff', 128, 450);
+    } else if (k === 6) { // property office
+      g.fillStyle = '#1f6f43'; g.fillRect(0, 0, 256, 80); T('매물 안내', 40, '900', '#ffffff', 128, 42);
+      ['원룸', '투룸', '오피스텔', '상가 임대'].forEach((a, i) => { g.fillStyle = '#e8f1ea'; g.fillRect(20, 108 + i * 78, 216, 62); T(a, 30, '800', '#1f6f43', 128, 139 + i * 78); });
+      T('방문 상담', 26, '700', '#444444', 128, 460);
+    } else { // OPEN
+      T('OPEN', 66, '900', '#4ee38a', 128, 190); T('영업중', 46, '900', '#ffffff', 128, 290); g.strokeStyle = '#4ee38a'; g.lineWidth = 5; g.strokeRect(30, 120, 196, 220);
+    }
+    // wear: dust at the bottom edge, a faint sheen band, worn corners
+    const gr = g.createLinearGradient(0, 380, 0, 512); gr.addColorStop(0, 'rgba(120,110,95,0)'); gr.addColorStop(1, 'rgba(120,110,95,.35)'); g.fillStyle = gr; g.fillRect(0, 380, 256, 132);
+    g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, 256, 512);
+    g.restore();
+  }
+  return true;
+}
+
+// ---- geometry: four shapes, each vertex tagged with its part; colour sentinels: cyan = board atlas face, magenta = instance tint ----
+const CY = [0, 1, 1], MG = [1, 0, 1];
+function clutterGeometry(THREE) {
+  const P = [], N = [], U = [], C = [], A = [];
+  const add = (geo, part, rgb, f, smooth) => {
+    // smooth: shape and shade the indexed geometry first (soft bags), then split it
+    if (smooth && geo.index) { f(geo); geo.computeVertexNormals(); f = null; }
+    const g = geo.index ? geo.toNonIndexed() : geo; if (f) f(g); if (!smooth) g.computeVertexNormals();
+    const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv?.array;
+    for (let i = 0; i < p.length / 3; i++) { P.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); U.push(u ? u[i * 2] : 0, u ? u[i * 2 + 1] : 0); C.push(...rgb); A.push(part); }
+    if (g !== geo) g.dispose(); geo.dispose();
+  };
+  const box = (w, h, d, x, y, z, part, rgb, rx = 0, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w, h, d), part, rgb, g => { if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); });
+  const cyl = (r0, r1, h, seg, x, y, z, part, rgb, rx = 0, rz = 0) => add(new THREE.CylinderGeometry(r0, r1, h, seg), part, rgb, g => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, y, z); });
+  // 0 A-frame board: two 0.6 x 1.0 m panels hinged at the top (1.0 m), feet 0.44 m apart, aluminium frame
+  const al = [.55, .56, .58], tilt = .22;
+  for (const s of [-1, 1]) {
+    const rx = -s * tilt, zc = s * .11; // tops meet at z 0, feet at z +-0.22
+    box(.6, 1.0, .02, 0, .52, zc, 0, CY, rx);
+    for (const x of [-.31, .31]) box(.025, 1.04, .03, x, .52, zc, 0, al, rx);
+    box(.64, .03, .03, 0, 1.03, zc - s * .11, 0, al, rx);
+    box(.64, .03, .03, 0, .03, zc + s * .11, 0, al, rx);
+  }
+  box(.66, .04, .05, 0, 1.06, 0, 0, [.3, .31, .33]);
+  // 1 parcel boxes: three cartons of different sizes, tape and a white waybill
+  const kraft = [.58, .43, .27], kraft2 = [.64, .49, .31], tape = [.72, .64, .46], bill = [.93, .93, .9];
+  box(.55, .4, .4, 0, .2, 0, 1, kraft); box(.56, .012, .06, 0, .401, 0, 1, tape); box(.14, .1, .005, .1, .25, .2025, 1, bill);
+  box(.4, .3, .32, .04, .55, -.02, 1, kraft2, 0, .25); box(.07, .006, .33, .04, .703, -.02, 1, tape, 0, .25);
+  box(.32, .22, .25, .55, .11, .05, 1, kraft, 0, -.3); box(.1, .07, .005, .55, .12, .178, 1, bill, 0, -.3);
+  // 2 drink crates: a stack of three open-top crates and one beside it, empty green bottles in the top one
+  for (const [x, y] of [[0, 0], [0, .3], [0, .6], [.47, 0]]) {
+    box(.42, .28, .33, x, y + .14, 0, 2, MG);
+    box(.36, .02, .27, x, y + .275, 0, 2, [.06, .06, .06]);
+    for (const s of [-1, 1]) box(.12, .04, .005, x, y + .22, s * .167, 2, [.04, .04, .04]);
+  }
+  for (let i = 0; i < 6; i++) { const bx = -.12 + (i % 3) * .12, bz = -.07 + Math.floor(i / 3) * .14; cyl(.028, .028, .16, 8, bx, .84, bz, 2, [.1, .3, .15]); cyl(.012, .022, .08, 8, bx, .96, bz, 2, [.1, .3, .15]); } // empty bottles, necks above the rim
+  // 3 shared e-scooter: deck, two wheels, stem, handlebar with grips, kickstand; body tinted per operator colour (no marks)
+  const rub = [.05, .05, .05], dark = [.16, .16, .17];
+  box(.84, .07, .2, 0, .14, 0, 3, MG); box(.72, .006, .16, -.03, .178, 0, 3, [.09, .09, .09]); box(.24, .02, .14, -.5, .24, 0, 3, MG, 0, 0, -.25); // deck, grip tape, rear fender
+  for (const x of [-.46, .46]) { cyl(.11, .11, .055, 14, x, .11, 0, 3, rub, Math.PI / 2); cyl(.05, .05, .065, 8, x, .11, 0, 3, [.55, .55, .57], Math.PI / 2); }
+  box(.22, .03, .06, -.4, .2, 0, 3, MG, 0, 0, -.5);
+  cyl(.032, .032, 1.02, 10, .47, .66, 0, 3, MG, 0, .12); box(.06, .1, .1, .515, .34, 0, 3, [.12, .12, .13]); box(.012, .05, .07, .55, .34, 0, 3, [.95, .95, .85]); // stem, headlight housing and lens
+  cyl(.016, .016, .5, 8, .41, 1.16, 0, 3, dark, Math.PI / 2);
+  for (const s of [-1, 1]) cyl(.02, .02, .11, 8, .41, 1.16, s * .2, 3, rub, Math.PI / 2);
+  box(.12, .06, .1, .43, 1.16, 0, 3, [.1, .1, .1]); box(.1, .14, .012, .4, 1.05, 0, 3, [.85, .85, .82]); // display box and a blank code plate
+  box(.03, .2, .02, -.12, .06, .09, 3, dark, 0, 0, .35);
+  // 4 rubbish bags: a heap of tied bags (one on top) and a flattened carton bundle tied with string; bag colour per instance
+  const sph = (r, sx, sy, sz, x, y, z, part, rgb) => add(new THREE.SphereGeometry(r, 14, 10), part, rgb, g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .14 * Math.sin(p.getX(i) * 31 + p.getY(i) * 17) * Math.cos(p.getZ(i) * 23) + .07 * Math.sin(p.getZ(i) * 53 + p.getX(i) * 11), sag = p.getY(i) < 0 ? 1.12 : 1; p.setXYZ(i, p.getX(i) * sx * k * sag, p.getY(i) * sy * k * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * sz * k * sag); } g.translate(x, y, z); }, true);
+  // uv.x carries the number of the bag (0 printed, 1 clear, 2 small food bag, 3 printed on top); v = 0 keeps the print off the knots
+  [[.22, 0, .135, 0], [.2, .38, .12, .08], [.13, .2, .08, .33], [.21, .1, .445, -.06]].forEach(([r, x, y, z], id) => {
+    const from = U.length; sph(r, 1, .85, .9, x, y, z, 4, MG);
+    for (let i = from; i < U.length; i += 2) U[i] = id + .01 + U[i] * .98;
+    const tie = U.length; for (const s of [-1, 1]) cyl(.008, .03, .1, 5, x + s * .03, y + r * .8 + .03, z, 4, MG, 0, s * .5);
+    for (let i = tie; i < U.length; i += 2) { U[i] = id + .5; U[i + 1] = 0; }
+  });
+  box(.52, .16, .4, -.58, .08, 0, 4, [.55, .41, .26]); box(.53, .008, .02, -.58, .161, .08, 4, [.8, .78, .7]); box(.53, .008, .02, -.58, .161, -.08, 4, [.8, .78, .7]);
+  // 5 delivery motorbikes are a model of their own, see MOTO
+  // 6 X-banner stand: 0.6 x 1.8 m poster (yellow sentinel, banner atlas row) on a crossed rod frame with a weighted foot
+  box(.6, 1.8, .006, 0, 1.0, 0, 6, [1, 1, 0]);
+  box(.62, 1.82, .004, 0, 1.0, -.006, 6, [.9, .9, .9]);
+  for (const s of [-1, 1]) box(.012, 1.95, .012, 0, 1.0, -.05, 6, [.18, .18, .2], 0, 0, s * .31);
+  box(.03, .1, .03, 0, .05, -.08, 6, [.18, .18, .2]); box(.34, .04, .24, 0, .02, -.1, 6, [.12, .12, .13]);
+  // 7 fire brigade inlet on a wall (local z out of the wall, y 0 at the pavement): stainless plate, red frame, two capped brass inlets
+  box(.56, .4, .04, 0, .7, .02, 7, [.42, .42, .44]); box(.6, .44, .02, 0, .7, .005, 7, [.3, .03, .02]);
+  for (const x of [-.13, .13]) { cyl(.05, .05, .14, 12, x, .66, .1, 7, [.4, .3, .1], Math.PI / 2); cyl(.058, .058, .04, 12, x, .66, .18, 7, [.46, .34, .12], Math.PI / 2); }
+  box(.4, .09, .012, 0, 1.0, .045, 7, [.5, .05, .04]);
+  // 8 LED light-box standing sign: 0.42 m square column 1.15 m tall with the board atlas on all four faces, frame, base and cap
+  box(.5, .22, .5, 0, .11, 0, 8, [.12, .12, .13]); box(.4, 1.12, .4, 0, .78, 0, 8, [.9, .9, .9]);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(.38, 1.06, .004, Math.sin(a) * .202, .78, Math.cos(a) * .202, 8, CY, 0, a); }
+  for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) box(.025, 1.14, .025, x, .78, z, 8, [.55, .56, .58]);
+  box(.44, .04, .44, 0, 1.36, 0, 8, [.55, .56, .58]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.userData.part = A;
+  return g;
+}
+
+// One geometry per part, cut from the merged triangle list.
+export function clutterParts(THREE) {
+  const g = clutterGeometry(THREE), part = g.userData.part, out = [];
+  for (let p = 0; p <= PARTS; p++) {
+    const own = new THREE.BufferGeometry(), at = [];
+    part.forEach((k, i) => { if (k === p) at.push(i); });
+    for (const name in g.attributes) {
+      const { array, itemSize: n } = g.attributes[name], a = new Float32Array(at.length * n);
+      at.forEach((i, j) => { for (let c = 0; c < n; c++) a[j * n + c] = array[i * n + c]; });
+      own.setAttribute(name, new THREE.BufferAttribute(a, n));
+    }
+    out[p] = own;
+  }
+  g.dispose();
+  return out;
+}
+
+const uScN = { value: 0 };
+export function clutterMaterial(THREE, atlas) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
+  m.onBeforeCompile = s => {
+    s.uniforms.uScA = { value: atlas }; s.uniforms.uScN = uScN;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScI,vScP;varying vec2 vScU;')
+      // int(gl_DrawID): the WebGPU port takes the bare form for a mesh that places its own vertices (facade-patch.js "loose").
+      .replace('#include <color_vertex>', 'vColor=vec4(0.);\n#ifdef USE_BATCHING_COLOR\nvColor=getBatchingColor(getIndirectIndex(int(gl_DrawID)));\n#elif defined(USE_INSTANCING_COLOR)\nvColor=vec4(instanceColor,1.);\n#endif\nvScI=vColor.rgb;vColor=vec4(color.rgb,1.);vScU=uv;vScP=position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uScA;uniform float uScN;varying vec3 vScI,vScP;varying vec2 vScU;float scH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{vec3 vc=vColor.rgb;float pt=floor(vScI.r*${PARTS}.+.5),scr=0.;
+if(vc.r<.02&&vc.g>.98&&vc.b>.98){float d=floor(vScI.b*${DESIGNS}.+.5);diffuseColor.rgb=texture2D(uScA,vec2((mod(d,4.)+vScU.x)/4.,1.-(floor(d/4.)+1.-vScU.y)*512./${ATLAS_H}.)).rgb;scr=1.;}
+else if(vc.r>.98&&vc.g>.98&&vc.b<.02){float d=floor(vScI.b*${DESIGNS}.+.5);diffuseColor.rgb=texture2D(uScA,vec2((d+vScU.x)*204./1024.,(128.+vScU.y*612.)/${ATLAS_H}.)).rgb;scr=1.;}
+else if(vc.r>.98&&vc.g<.02&&vc.b>.98){float k=floor(vScI.g*8.+.5);
+ vec3 c=pt>2.5?(k<.5?vec3(.42,.72,.08):k<1.5?vec3(.18,.62,.52):k<2.5?vec3(.86,.4,.06):vec3(.86,.86,.84)):(k<.5?vec3(.08,.38,.16):k<1.5?vec3(.82,.64,.06):k<2.5?vec3(.64,.08,.06):vec3(.08,.24,.56));
+ diffuseColor.rgb=c;}
+if(pt>1.5&&pt<2.5&&vc.r>.98&&vc.b>.98){float sl=step(.55,fract(vScP.y*14.+.2))*step(abs(fract(vScP.x*7.)-.5),.38)*step(.04,mod(vScP.y,.3));diffuseColor.rgb*=1.-.75*sl;}
+if(pt>3.5&&pt<4.5&&vc.r>.98&&vc.b>.98){
+ // the instance tint turns the heap into another one: which of its bags are clear
+ float id=floor(vScU.x),k=floor(vScI.g*8.+.5),food=step(1.5,id)*step(id,2.5),clear=(1.-food)*step(.5,mod(id+k,2.));
+ vec2 q=vec2((fract(vScU.x)-.09)/.32,(vScU.y-.3)/.36);
+ vec3 c=mix(vec3(.72,.73,.69),vec3(.76,.53,.07),food);
+ vec2 e=step(abs(q-.5),vec2(.485));
+ // explicit gradients: fract() jumps between the bags
+ vec2 at=clamp(q,vec2(.02),vec2(.98)),s=vec2(256./1024.,128./${ATLAS_H}.),dx=dFdx(vScU)/vec2(.32,.36)*s,dy=dFdy(vScU)/vec2(.32,.36)*s;
+ vec3 pr=textureGrad(uScA,vec2(food*.25+at.x*.25,at.y*s.y),dx,dy).rgb;
+ c=mix(c,pr,e.x*e.y);
+ // clear film: bottles, cans and packs pressed against the inside, paler where the film stands off them
+ vec3 g=vScP*vec3(13.,9.,13.)+.35*sin(vScP.yzx*31.);float h=scH(g),v=scH(g+57.);
+ vec3 it=h<.3?vec3(.56,.64,.68):h<.45?vec3(.13,.29,.5):h<.58?vec3(.14,.34,.18):h<.76?vec3(.7,.7,.67):h<.86?vec3(.45,.14,.09):vec3(.36,.27,.16);
+ vec3 cell=abs(fract(g)-.5);float rim=smoothstep(.3,.5,max(cell.x,max(cell.y,cell.z)));
+ c=mix(c,mix(it*(.75+.4*v),vec3(.52,.57,.6),.38+.4*rim),clear);
+ diffuseColor.rgb=c;}
+if(pt>7.5&&scr>.5)totalEmissiveRadiance+=diffuseColor.rgb*uScN*1.6;
+diffuseColor.rgb*=.88+.14*scH(vScP*37.)*(1.-scr*.7);
+diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=vColor.r<.02&&vColor.g>.98?.35:vColor.r>.98&&vColor.g>.98&&vColor.b<.02?.5:abs(floor(vScI.r*${PARTS}.+.5)-4.)<.5&&vColor.r>.98?.3:roughnessFactor;`);
+  };
+  m.customProgramCacheKey = () => 'street-clutter-v5';
+  return m;
+}
+
+export function createStreetClutter({ THREE }, scene) {
+  const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
+  let key = '', dead = 0, page = null, kinds = null, material = null, atlas = null, shown = 0, moto = null, dress = null, bikes = 0;
+  const rows = Array.from({ length: PARTS + 1 }, () => ({ at: [], color: [] }));
+  let making = null;
+  const setup = function* () {
+    const cv = document.createElement('canvas');
+    if (yield* boardSteps(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
+    material = clutterMaterial(THREE, atlas);
+    // One source per part. They only hold the matrices and colours of their part for the page and are never drawn.
+    const holder = new THREE.Group();
+    yield;
+    const parts = clutterParts(THREE);
+    yield;
+    if (dead) { parts.forEach(g => g.dispose()); material.dispose(); atlas?.dispose(); return; }
+    kinds = parts.map(g => {
+      const m = new THREE.InstancedMesh(g, material, 1);
+      m.setColorAt(0, col.setRGB(0, 0, 0)); m.count = 0; holder.add(m);
+      return m;
+    });
+    page = createLevelPage({ THREE, scene, material, name: 'street-clutter', cap: MAX, own: true, sources: kinds.map(mesh => ({ mesh })) });
+    page.mesh.castShadow = page.mesh.receiveShadow = true;
+    page.show(false);
+    const m = sharedPaint(THREE, scene, wearProp); // the cafe tables on the pavement (cafe-terraces.js) share it, and with it the draw call
+    moto = new THREE.InstancedMesh(scooterStub(THREE), m, MOTO.max);
+    moto.name = 'street-clutter-motorbikes'; moto.count = 0; moto.frustumCulled = false; moto.castShadow = true; moto.receiveShadow = true;
+    moto.setColorAt(0, col.setRGB(1, 1, 1)); scene.add(moto);
+    dress = dressScooter(THREE, scene, moto);
+  };
+  const put = (part, tint, design) => {
+    o3.updateMatrix();
+    rows[part].at.push(...o3.matrix.elements);
+    rows[part].color.push(part / PARTS, tint / 8, design / DESIGNS);
+  };
+  const publish = n => {
+    rows.forEach((r, k) => {
+      const m = kinds[k];
+      const Buffer = m.instanceMatrix.constructor;
+      m.instanceMatrix = new Buffer(new Float32Array(r.at), 16);
+      m.instanceColor = new Buffer(new Float32Array(r.color), 3);
+      m.count = r.at.length / 16;
+    });
+    shown = n;
+    page.sync(); page.show(true);
+  };
+  const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
+  const chunkShops = (tx, tz) => {
+    const k = tx + ',' + tz;
+    if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
+    return shops.get(k);
+  };
+  // push() moves the point it is given; nobody here wants the answer, so one point serves all of the thousands of questions.
+  const spot = { x: 0, z: 0 }, blocked = (coll, x, z, r, y) => { spot.x = x; spot.z = z; return coll.push?.(spot, r, y); };
+  const isPave = (coll, x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt?.(x, z) === 2 && !blocked(coll, x, z, .4, y) ? y : null; };
+  // pavement spot for a shop: [x, y, z, ux, uz] with (ux, uz) the unit step from the shop toward the road, cached per shop
+  const spotOf = (coll, x, z, seed) => {
+    if (spots.has(seed)) return spots.get(seed);
+    let at = null;
+    search: for (const r of [1.5, 3, 4.5, 6, 8, 10, 12, 14, 16]) for (let a = 0, n = Math.ceil(r * 2.2); a < n; a++) {
+      const px = x + Math.cos(a / n * 6.2832) * r, pz = z + Math.sin(a / n * 6.2832) * r, y = isPave(coll, px, pz);
+      if (y == null) continue;
+      const l = Math.hypot(px - x, pz - z) || 1, ux = (px - x) / l, uz = (pz - z) / l;
+      // kerb: pavement ends within 9 m toward the road (distance from the spot), and the wall: first pavement point from the shop
+      let kerb = null, wall = null;
+      for (let d = .25; d <= 9; d += .25) if (isPave(coll, px + ux * d, pz + uz * d) == null) { kerb = d - .1; break; }
+      for (let d = 0; d <= l; d += .1) { const wx = x + ux * d, wz = z + uz * d; if (coll.sidewalkAt(wx, wz) > -1e8 && !blocked(coll, wx, wz, .05, y)) { wall = [wx, wz]; break; } }
+      at = [px, y, pz, ux, uz, kerb, wall]; break search;
+    }
+    spots.set(seed, at);
+    return at;
+  };
+  // both ends of a motorbike clear of hydrants, poles, walls and the road
+  const fits = (coll, x, z, y, ux, uz) => [-1, 1].every(k => {
+    const ex = x + ux * k * .95, ez = z + uz * k * .95; // the tyre tips
+    return !blocked(coll, x + ux * k * .65, z + uz * k * .65, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
+  });
+  // the model looks along z, half of them face the shop
+  const park = (x, y, z, yaw, tint) => {
+    if (bikes >= MOTO.max) return;
+    o3.position.set(x, y, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw + (hash(Math.round(x * 10), Math.round(z * 10)) < .5 ? Math.PI / 2 : -Math.PI / 2), 0);
+    o3.updateMatrix(); moto.setMatrixAt(bikes, o3.matrix); moto.setColorAt(bikes++, col.setRGB(...MOTO.paint[tint & 3]));
+  };
+  // The same shops are laid out again on every step of the street: remember their things for this quarter of an hour.
+  let setsAt = null;
+  const KERB = 'kerb'; // trees and lamp posts instead of a shop
+  const thingsOf = (cat, name, seed, h) => {
+    const q = Math.round(h * 4), k = cat + '|' + name;
+    if (setsAt !== q || sets.size > 8000) { sets.clear(); setsAt = q; }
+    let e = sets.get(seed);
+    if (e?.k !== k) sets.set(seed, e = { k, items: cat === KERB ? [...treeClutterOf(seed, h), ...frontageOf(seed, h)] : clutterOf(cat, name, seed, h) });
+    return e.items;
+  };
+  function rebuild(px, pz, h) {
+    const g = G(), coll = g?.streamer?.collider;
+    if (!coll?.sidewalkAt) return false;
+    const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = [];
+    for (const r of rows) r.at.length = r.color.length = 0;
+    let n = 0, cold = false; bikes = 0;
+    const tx0 = Math.floor((px - RR) / 500), tx1 = Math.floor((px + RR) / 500), tz0 = Math.floor((pz - RR) / 500), tz1 = Math.floor((pz + RR) / 500);
+    for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) {
+      for (const s of chunkShops(tx, tz) || []) {
+        const [x, z, , cat, name] = s;
+        if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || cat > 5) continue;
+        const seed = Math.round(x * 10) * 7919 + Math.round(z * 10), items = thingsOf(cat, name, seed, h);
+        if (!items.length) continue;
+        if (!spots.has(seed)) {
+          // slice the pavement searches (about 4 ms per tick) and warm collider cells on demand
+          if (performance.now() - t0 > 4 || (coll.warmAt && coll.warmAt(x, z, .3) === false)) { cold = true; continue; }
+        }
+        const at = spotOf(coll, x, z, seed);
+        if (!at) continue;
+        const [ax, ay, az, ux, uz, kerb, wall] = at, vx = -uz, vz = ux, base = Math.atan2(ux, uz);
+        for (const [part, dx, dz0, yaw, tint, design, tipped, from] of items) {
+          if (n >= MAX) break;
+          if ((from === 1 && kerb == null) || (from === 2 && !wall)) continue;
+          // kerb items: dz back from the kerb, but never nearer the shop than the spot; wall items: on the wall face
+          const dz = from === 1 ? Math.max(0, kerb - dz0) : dz0;
+          const wx = (from === 2 ? wall[0] : ax) + vx * dx + ux * dz, wz = (from === 2 ? wall[1] : az) + vz * dx + uz * dz;
+          const y = from === 2 ? (coll.sidewalkAt(wx, wz) > -1e8 ? ay : null) : isPave(coll, wx, wz);
+          // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
+          if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
+          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+          if (from !== 2) used.push([wx, wz, part]);
+          if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
+          // local x is the scooter's length: a knocked-over one lies on its side (roll about local x, applied before the yaw)
+          o3.position.set(wx, y - .005 + (tipped ? .08 : 0), wz); o3.rotation.order = 'YXZ'; o3.rotation.set(tipped ? Math.PI / 2 - .12 : 0, base + yaw, 0);
+          put(part, tint, design); n++;
+        }
+      }
+    }
+    // the kerb layer by boulevard trees: road side found across the tree's road direction, the wall straight back from it
+    // anchors: boulevard trees and streetlight posts (both stand on the kerb strip of the bigger streets, every 8 to 30 m)
+    for (const [list, lamp] of [[g.streamer?.boulevardTrees, 0], [g.streetlights?.lamps, 104729]]) for (const t of list || []) {
+      if (n >= MAX || (t.x - px) ** 2 + (t.z - pz) ** 2 > RR * RR || !lamp && t.k === 2 || !Number.isFinite(t.y)) continue;
+      const seed = Math.round(t.x * 10) * 7919 + Math.round(t.z * 10) + lamp, items = thingsOf(KERB, '', seed, h);
+      if (!items.length) continue;
+      const tk = 'T' + seed;
+      if (!spots.has(tk)) {
+        if (performance.now() - t0 > 4 || (coll.warmAt && coll.warmAt(t.x, t.z, 4) === false)) { cold = true; continue; }
+        // nearest carriageway in 16 directions within 3.5 m: that way is the road
+        let at = null;
+        for (let d = .3; d <= 3.5 && !at; d += .1) for (let k = 0; k < 16; k++) {
+          const a = k * Math.PI / 8, ux = Math.cos(a), uz = Math.sin(a), x = t.x + ux * d, z = t.z + uz * d;
+          if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) { at = { ux, uz, kerb: d - .1 }; break; }
+        }
+        if (at) {
+          // wall: walk back from the tree away from the road to the first building (the paving by the wall is often plaza, not
+          //   collider pavement); none within 16 m, or a road on the way, means no wall items
+          for (let d = 1; d <= 16; d += .2) { const x = t.x - at.ux * d, z = t.z - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) break; if (blocked(coll, x, z, .05, t.y)) { at.wall = d - .12; break; } }
+          // busy frontage: wall distance at each 3 m slot along the street
+          let shopsN = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of chunkShops(Math.floor(t.x / 500) + a, Math.floor(t.z / 500) + b) || []) if ((q[0] - t.x) ** 2 + (q[1] - t.z) ** 2 < 2500 && q[3] <= 5) shopsN++;
+          if (shopsN >= 3) {
+            const vx = -at.uz, vz = at.ux;
+            at.slots = FRONT_SLOTS.map(k => {
+              for (let d = .5; d <= 16; d += .25) { const x = t.x + vx * k * 3 - at.ux * d, z = t.z + vz * k * 3 - at.uz * d; if (coll.kindAt(x, z) === 1 && coll.sidewalkAt(x, z, 2) <= -1e8) return null; if (blocked(coll, x, z, .05, t.y)) return d - .1; }
+              return null;
+            });
+          }
+        }
+        spots.set(tk, at);
+      }
+      const at = spots.get(tk);
+      if (!at) continue;
+      const { ux, uz } = at, vx = -uz, vz = ux, base = Math.atan2(ux, uz);
+      for (const [part, al, o, yaw, tint, design, tipped, from] of items) {
+        if (n >= MAX) break;
+        if ((from === 2 || from === 3) && at.wall == null) continue;
+        const sw4 = from === 4 ? at.slots?.[FRONT_SLOTS.indexOf(al)] : 0;
+        if (from === 4 && sw4 == null) continue;
+        // from 1: near the kerb (o back from it); 2: on the wall face, facing the road; 3: 0.5 m in front of the wall;
+        //   4: frontage slot al (3 m steps), o out from that slot's wall (0 = on it)
+        const back = from === 1 ? -(at.kerb + o) : from === 2 ? at.wall : from === 3 ? at.wall - .5 : sw4 - o;
+        const wx = t.x - ux * back + vx * (from === 4 ? al * 3 : al), wz = t.z - uz * back + vz * (from === 4 ? al * 3 : al);
+        const onWall = from === 2 || (from === 4 && part === PART.standpipe);
+        // the tree strip and the paving by the wall are often not 'pavement' kind in the collider: accept any non-road, building-free
+        //   ground near the tree's height
+        const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
+        const y = onWall ? t.y : !road && !blocked(coll, wx, wz, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
+        if (y == null || Math.abs(y - t.y) > .4) continue;
+        if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
+        if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+        if (!onWall) used.push([wx, wz, part]);
+        if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
+        o3.position.set(wx, y - .005, wz); o3.rotation.order = 'YXZ'; o3.rotation.set(0, base + yaw, 0);
+        put(part, tint, design); n++;
+      }
+    }
+    publish(n);
+    moto.count = bikes; moto.instanceMatrix.needsUpdate = moto.instanceColor.needsUpdate = true; moto.boundingSphere = null; if (bikes) moto.computeBoundingSphere();
+    return !cold;
+  }
+  const run = () => {
+    if (dead) return;
+    const g = G(), P = g?.st?.pos;
+    { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0); }
+    if (!P || !g.streamer?.shopsAt) return;
+    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
+    if (k === key) return;
+    if (!page) { // painted and shaped once, a piece a frame
+      const steps = making ? null : setup(), work = globalThis.__koopWork;
+      if (steps && work) making = work.run(steps).then(run, e => console.warn('street-clutter', e));
+      else if (steps) while (!steps.next().done);
+      if (!page) return;
+    }
+    key = k;
+    if (!rebuild(P.x, P.z, h)) { key = ''; setTimeout(run, 60); }
+  };
+  const tick = setInterval(run, 1000);
+  return {
+    get count() { return shown + bikes; }, get motorbikes() { return bikes; },
+    dispose() { dead = 1; clearInterval(tick); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
+  };
+}

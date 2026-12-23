@@ -7,6 +7,8 @@
 //   paint or on another solid thing. Real sign positions are not in the data: the spots are estimates.
 //   Drawing: one instanced mesh (+1 draw call within 300 m, 180 m on the low tier); the number cell rides in instance colour r.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+import { restCanvas } from '../lib/canvas-rest.js';
+import { roadModel, roadLevels } from '../app-ext/road-models.js';
 const R = 300, RLOW = 180, MAX = 160, AT = 22, MIN_L = 60;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const VALUES = [30, 40, 50, 60, 70, 80, 90, 100, 110];
@@ -26,27 +28,6 @@ export function signSpots(row, oneWay) {
   return oneWay ? [fw] : [fw, bw];
 }
 
-function signGeometry(THREE) {
-  const parts = [];
-  const pole = new THREE.CylinderGeometry(.04, .045, 2.95, 8); pole.translate(0, 1.475, 0); parts.push([pole, [.68, .7, .72], false]);
-  const back = new THREE.CylinderGeometry(.3, .3, .02, 28); back.rotateX(Math.PI / 2); back.translate(0, 2.6, .05); parts.push([back, [.62, .64, .66], false]);
-  const face = new THREE.CircleGeometry(.3, 28); face.translate(0, 2.6, .062); parts.push([face, [1, 1, 1], true]);
-  for (const y of [2.42, 2.78]) { const b = new THREE.BoxGeometry(.1, .04, .05); b.translate(0, y, .025); parts.push([b, [.5, .5, .52], false]); }
-  const P = [], C = [], U = [], I = [];
-  for (const [g, rgb, tex] of parts) {
-    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
-    for (let i = 0; i < p.length; i++) P.push(p[i]);
-    for (let i = 0; i < p.length / 3; i++) { C.push(...rgb); I.push(o + i); U.push(tex ? uv[i * 2] : -1, tex ? uv[i * 2 + 1] : -1); }
-    if (g2 !== g) g2.dispose();
-    g.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-}
 // 3 x 3 atlas of sign faces: white disc, red ring, black numerals (Korean regulatory sign 224)
 function faceTexture(THREE) {
   const S = 160, cv = document.createElement('canvas'); cv.width = cv.height = S * 3;
@@ -58,16 +39,17 @@ function faceTexture(THREE) {
     x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, S / 2 * .78, 0, 7); x.fill();
     x.fillStyle = '#111'; x.font = 'bold ' + (v >= 100 ? 54 : 68) + 'px "Noto Sans KR","Helvetica Neue",Arial,sans-serif'; x.fillText(String(v), cx, cy + 3, S * .66);
   });
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = restCanvas(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
 export function createSpeedSigns({ THREE }, scene) {
   const G = () => globalThis.__game, o3 = new THREE.Object3D(), col = new THREE.Color();
-  let J = null, grid = null, mesh = null, key = '', dead = 0, colls = [];
+  let J = null, grid = null, mesh = null, levels = null, key = '', dead = 0, colls = [];
   const per = new Map(), why = { cand: 0, notRoad: 0, noKerb: 0, blocked: 0, near: 0, avoid: 0 };
   fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => { J = j; key = ''; }, () => {});
-  // map roads by 250 m cell of their sign points (built once)
+  // map roads by 250 m cell of their sign points (built once): road number x 2 + direction. The spots of a road are worked out
+  // again when it is near, since those of all 14,579 roads took 3 MB.
   function index() {
     const g = G(), R0 = g.manifest?.mapRoads;
     if (!R0 || !J) return false;
@@ -79,10 +61,19 @@ export function createSpeedSigns({ THREE }, scene) {
       if (k < 0 || !(R0[i][0] >= 1)) continue; // not on expressways (class 0): decks and ramps need their own placement
       signSpots(R0[i], ow[i] === '1').forEach((opts, dir) => {
         const c = Math.floor(opts[0][0] / 250) + ',' + Math.floor(opts[0][1] / 250);
-        (grid.get(c) || grid.set(c, []).get(c)).push([opts, k, i, dir]);
+        (grid.get(c) || grid.set(c, []).get(c)).push(i * 2 + dir);
       });
     }
     return true;
+  }
+  const candidates = new Map(); // of the cells around the viewer: [spots, number cell, road, direction]
+  function inCell(c) {
+    let out = candidates.get(c);
+    if (!out) candidates.set(c, out = (grid.get(c) || []).map(q => {
+      const i = q >> 1, m = G().manifest;
+      return [signSpots(m.mapRoads[i], m.mapOW?.[i] === '1')[q & 1], VALUES.indexOf(parseInt(J.v[i], 36) * 10), i, q & 1];
+    }));
+    return out;
   }
   // the kerb spot for one candidate: [x, y, z, yaw, cell, collider] or false, null while the road is not drawn yet
   function spot(c) {
@@ -120,8 +111,9 @@ export function createSpeedSigns({ THREE }, scene) {
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
     };
     mat.customProgramCacheKey = () => 'speed-signs';
-    mesh = new THREE.InstancedMesh(signGeometry(THREE), mat, MAX); mesh.name = 'speed-signs'; mesh.frustumCulled = false; mesh.castShadow = true;
+    mesh = new THREE.InstancedMesh(roadModel(THREE, 'speed'), mat, MAX); mesh.name = 'speed-signs'; mesh.frustumCulled = false; mesh.castShadow = true;
     mesh.setColorAt(0, col.setRGB(0, 0, 0));
+    levels = roadLevels(THREE, scene, mesh, 'speed', true);
   }
   function rebuild(px, pz) {
     const g = G(), coll = g.streamer.collider, ex = coll.extra;
@@ -133,10 +125,11 @@ export function createSpeedSigns({ THREE }, scene) {
     for (const t of g.streamer.boulevardTrees || []) avoid.push([t.x, t.z, .8]);
     for (const l of g.streetlights?.lamps || []) avoid.push([l.x, l.z, .8]);
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 6]);
+    if (candidates.size > 64) candidates.clear();
     const RR = forceLow || g.mobile?.lowSpecActive ? RLOW : R, placed = [];
     let n = 0, cold = false;
     for (let cx = Math.floor((px - RR) / 250); cx <= Math.floor((px + RR) / 250); cx++) for (let cz = Math.floor((pz - RR) / 250); cz <= Math.floor((pz + RR) / 250); cz++) {
-      for (const c of grid.get(cx + ',' + cz) || []) {
+      for (const c of inCell(cx + ',' + cz)) {
         const o0 = c[0][0];
         if ((o0[0] - px) ** 2 + (o0[1] - pz) ** 2 > RR * RR || n >= MAX) continue;
         const b = spot(c);
@@ -172,6 +165,7 @@ export function createSpeedSigns({ THREE }, scene) {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      levels?.dispose();
       if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose(); mesh.dispose?.(); }
     },
   };

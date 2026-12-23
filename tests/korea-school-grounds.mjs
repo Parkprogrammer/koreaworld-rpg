@@ -35,7 +35,7 @@ assert.ok(counts[1] >= 150, `Cheongseok/Wonbong dirt points ${counts}`);
 assert.ok(counts[1] > counts[2] + counts[3], 'school fields there are mostly dirt, not green');
 
 // korea-stream: 위성 분류가 지도 학교,운동장 구역 뒤에 덮어쓰고, 흙은 cover 4(마사토)로 그린다
-const src = fs.readFileSync('src/korea-stream.js', 'utf8');
+const src = fs.readFileSync('public/app-ext/korea-stream.js', 'utf8');
 assert.match(src, /const SG_COV = \[0, 4, 2, 5, 0, 13, 14, 6, 2, 12, 15\]/);
 const cf = fs.readFileSync('src/chunk-format.js', 'utf8');
 assert.match(cf, /\/\/ 13 육상 트랙/); assert.match(cf, /\/\/ 14 노천 주차장/);
@@ -47,7 +47,7 @@ console.log('korea-school-grounds ok', counts, (bytes / 1e6).toFixed(2) + ' MB')
 
 // 주차 칸 방향 색: 물 판정(b - max(r, g) >= 0.004, 지터 1.08배 포함)에 안 걸리고, 아스팔트 표지(어둡고 b >= r)는 유지
 const { COVER_COL } = await import('../src/chunk-format.js');
-assert.equal(COVER_COL.length, 32);
+assert.equal(COVER_COL.length, 33); assert.deepEqual(COVER_COL[32], COVER_COL[2], "estate lawn (scripts/paint-estate-green.mjs) looks like park lawn");
 for (let c = 14; c < 32; c++) if (c !== 15) {
   const [r, g, b] = COVER_COL[c].map(v => v * 1.08);
   assert.ok(b - Math.max(r, g) < 0.004, `cover ${c} not water`); assert.ok(b >= r && Math.max(r, g, b) < 0.152 * 1.08 + 0.01, `cover ${c} asphalt marker`);

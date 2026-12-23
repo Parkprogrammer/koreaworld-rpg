@@ -3,51 +3,76 @@
 //      a villa or multi-family house has a riser by a corner of the wall that faces the alley, a small row of gas meters at 1.6 to 2.0 m
 //      (the legal meter height band) fed from a header pipe, and a short branch into the wall at each upper floor.
 //   1b. Rain downpipes by a wall end and air conditioner outdoor units on brackets at upper floors of the same walls (wallKit).
+//   1c. Communication cable bundle under a floor slab, electricity meter cabinet with its conduit by the wall end with the downpipe
+//      (wallKit). Estimates, like the paint: a little over half of the gas pipes are faded yellow, the others painted like
+//      the wall with a double yellow band about 1 m above each floor, as the rule allows. Houses with a real shop point get no meters
+//      or cabinet on that wall (the shop window is there), and their cable runs one floor higher.
 //   2. Traffic convex mirrors (도로반사경) at blind alley mouths: a round mirror with an orange rim on a 2.6 m post at the corner where an
 //      alley meets another neighbourhood street, turned toward the driver coming out of the alley.
 //   3. Crime prevention CCTV poles (방범용 CCTV) with an emergency bell and a yellow notice at alley junctions in dense villa blocks
 //      (cctvSpot; about 30 % of class 5 and 6 alley ends, estimate). They share the mirror mesh: instance colour r selects the part.
 //   4. Clothing donation bins (의류수거함), 1 to 3 against a wall a few metres into 12 % of dense villa alleys (binSpots, estimate).
 //   5. 주차금지 markers residents set out in front of their walls: cones, sign stands, old tyres (keepSpots, estimate).
+//   1d. One storey houses (3.3 to 5.5 m, 28 to 250 m2) on the same alleys: gas riser with one meter, downpipe, meter cabinet, boiler flue, kitchen vent.
 //   Where: buildings 5.5 to 17.5 m from ground to roof with a 50 to 600 m2 footprint whose wall faces an alley or local street (class 4
 //   to 6) and not a main road; mirrors at ends of class 4 and 5 ways that meet a class 3 to 5 street at more than 50 degrees.
 //   Positions, shares (about 70 % of such houses, half of such mouths), meter counts and sizes are estimates: no public data lists them.
 //   Drawing: the shared street box pool (box-pool.js) and one mirror and CCTV mesh (+1 draw call of its own within 200 m). Mirror posts are
 //   solid (rotated boxes in the collider extra list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+// a box colour is a slot of COL (createAlleyLife); + NEAR: small part drawn only within RN metres (RN_LOW on the low tier)
+const GAS_YELLOW = .55, NEAR = 16, RN = 55, RN_LOW = 35, S45 = Math.SQRT1_2;
 const R = 160, RM = 200, MAXB = 9000, MAXM = 500, CCTV_P = .3, BIN_P = .12, KEEP_P = .1, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6;
 export const pip = (x, z, P) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) { const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+const LOW = 3.3; // m, the lowest wall that takes the meters and the flue
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 
-// road segments of the 3 x 3 chunks around (tx, tz) in a 10 m grid: [ax, az, bx, bz, c, w]
+// Road classes and angled crossings use the same 10 m cells. Keep the
+// original way order for overlapping streets at a junction.
 export function segGrid(waysOf, tx, tz) {
   const G = new Map(), put = (k, s) => (G.get(k) || G.set(k, []).get(k)).push(s);
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of waysOf(tx + a, tz + b) || []) {
-    if (w.bridge || w.ys || !(w.c <= 6)) continue;
-    const P = w.pts;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const way of waysOf(tx + a, tz + b) || []) {
+    if (way.bridge || way.ys || !(way.c <= 6)) continue;
+    const P = way.pts, half = (way.w || 4) / 2, r = half + 2;
     for (let i = 0; i + 1 < P.length; i++) {
-      const s = [P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], w.c, w.w || 4], r = s[5] / 2 + 2;
-      for (let x = Math.floor((Math.min(s[0], s[2]) - r) / 10); x <= Math.floor((Math.max(s[0], s[2]) + r) / 10); x++)
-        for (let z = Math.floor((Math.min(s[1], s[3]) - r) / 10); z <= Math.floor((Math.max(s[1], s[3]) + r) / 10); z++) put(x * 4099 + z, s);
+      const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      const segment = { ax, az, bx, bz, way, half };
+      for (let x = Math.floor((Math.min(ax, bx) - r) / 10); x <= Math.floor((Math.max(ax, bx) + r) / 10); x++)
+        for (let z = Math.floor((Math.min(az, bz) - r) / 10); z <= Math.floor((Math.max(az, bz) + r) / 10); z++) put(x * 4099 + z, segment);
     }
   }
-  // the nearest road class whose surface (plus pad) covers (x, z), 9 if none
-  return (x, z, pad) => { let c = 9; for (const s of G.get(Math.floor(x / 10) * 4099 + Math.floor(z / 10)) || []) if (s[4] < c && segD(x, z, s[0], s[1], s[2], s[3]) < s[5] / 2 + pad) c = s[4]; return c; };
+  const at = (x, z) => G.get(Math.floor(x / 10) * 4099 + Math.floor(z / 10)) || [];
+  function cls(x, z, pad) {
+    let c = 9;
+    for (const s of at(x, z)) if (s.way.c < c && segD(x, z, s.ax, s.az, s.bx, s.bz) < s.half + pad) c = s.way.c;
+    return c;
+  }
+  cls.crossUpTo = max => (x, z, ux, uz) => {
+    for (const { ax, az, bx, bz, way, half } of at(x, z)) {
+      if (way.c < 3 || way.c > max) continue;
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / len) < .64 && segD(x, z, ax, az, bx, bz) < half + .5) return way;
+    }
+    return null;
+  };
+  return cls;
 }
 
 // one building's gas riser as boxes [cx, cy, cz, sx, sy, sz, colour, ux, uz] (y from the ground), or null
 //   P: footprint, g: ground at the centre, top: roof, cls(x, z, pad): road class there, inOther(x, z): point inside another building
-export function riser(P, g, top, cls, inOther, seed) {
+//   shop: a shop front on this house, so no meters over its window
+export function riser(P, g, top, cls, inOther, seed, shop = false) {
   const n = P.length >> 1;
   let s = 0, cx = 0, cz = 0;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; cx += P[i * 2]; cz += P[i * 2 + 1]; }
   const area = Math.abs(s) / 2, h = top - g;
-  if (area < 50 || area > 600 || h < 5.5 || h > 17.5 || hash(seed, 3) >= .7) return null;
+  const low = h < 5.5; // one storey
+  if (area < (low ? 28 : 50) || area > (low ? 250 : 600) || h < LOW || h > 17.5 || hash(seed, 3) >= .7) return null;
   const sg = s < 0 ? -1 : 1, i0 = Math.floor(hash(seed, 5) * n);
   for (let q = 0; q < n; q++) {
     const i = (i0 + q) % n, j = (i + 1) % n, xi = P[i * 2], zi = P[i * 2 + 1], dx = P[j * 2] - xi, dz = P[j * 2 + 1] - zi, L = Math.hypot(dx, dz);
-    if (L < 5) continue;
+    if (L < (low ? 3.6 : 5)) continue;
     const ux = dx / L, uz = dz / L, nx = sg * uz, nz = -sg * ux, mx = xi + dx / 2, mz = zi + dz / 2;
     // the wall must face an alley or local street within 6 m and no main road (shop frontage there)
     let c = 9;
@@ -58,63 +83,129 @@ export function riser(P, g, top, cls, inOther, seed) {
     if (inOther(rx + nx * .3, rz + nz * .3) || inOther(rx + ux * dir * 1.6 + nx * .3, rz + uz * dir * 1.6 + nz * .3)) continue;
     const fl = Math.max(1, Math.round((h - .9) / 3.1)), fh = (h - .9) / fl, B = [];
     const at = (a, y, o, sx, sy, sz, col) => B.push([rx + ux * dir * a + nx * o, y, rz + uz * dir * a + nz * o, sx, sy, sz, col, ux, uz]);
+    // upright pipe: a square turned 45 degrees, so two faces catch different light and it reads as round
+    const tube = (a, y, o, d, h, col) => B.push([rx + ux * dir * a + nx * o, y, rz + uz * dir * a + nz * o, d, h, d, col, (ux - uz) * S45, (uz + ux) * S45]);
     const H = Math.max(2.4, (fl - 1) * fh + 2.25);
-    at(0, H / 2, .06, .055, H, .055, 0);                 // riser
+    tube(0, H / 2, .06, .042, H, 0);                      // riser
     at(0, .05, .14, .055, .055, .2, 0);                   // service elbow out of the ground
-    at(0, .95, .11, .11, .09, .1, 2);                     // ball valve with a red lever
+    tube(0, .16, .06, .062, .3, 7 + NEAR);                // steel sleeve at the foot
+    at(0, .95, .065, .08, .1, .08, 7);                    // ball valve
+    at(.05, .97, .115, .13, .022, .016, 2 + NEAR);        // its red lever
+    tube(0, H - .012, .06, .056, .075, NEAR);             // elbow at the top
+    for (let y = 1.55; y < H - .3; y += 1.9) at(0, y, .035, .1, .026, .07, 7 + NEAR); // saddle clamps
+    if (hash(seed, 11) >= GAS_YELLOW) for (let f = 0; f < fl; f++) for (const y of [1.2, 1.27]) tube(0, f * fh + y, .06, .046, .035, 12 + NEAR); // double band
     // meters in a 2 x 2 grid inside the 0.85 m between the wall end and the first window bay (bays are about 3.3 m, windows centred),
     //   rows centred at 1.65 and 1.98 m; a header at 2.32 m feeds each meter through a drop pipe
-    const m = Math.min(4, Math.max(1, fl - (hash(seed, 9) < .4 ? 1 : 0)));
-    at(.26, 2.32, .06, .52, .045, .045, 0);              // header to the meters
+    const m = shop ? 0 : Math.min(4, Math.max(1, fl - (hash(seed, 9) < .4 ? 1 : 0)));
+    if (m) { at(.26, 2.32, .06, .52, .036, .036, 0); at(0, 2.32, .06, .062, .062, .062, NEAR); } // header to the meters and its tee
     for (let k = 0; k < m; k++) {
       const a = k & 1 ? .47 : .2, y = k < 2 ? 1.98 : 1.65;
-      if (k < 2) at(a - .07, 2.23, .1, .028, .14, .028, 0); // inlet from the header
-      else at(a - .155, 1.96, .07, .028, .72, .028, 0);    // drop beside the upper meter
-      at(a + .07, y + .17, .1, .028, .06, .028, 0);        // outlet stub
-      at(a, y, .11, .26, .28, .16, 1);                      // meter body (grey steel case)
-      at(a, y - .02, .195, .2, .2, .012, 4);               // lighter front plate
-      at(a, y + .03, .203, .12, .055, .01, 3);             // dial window
-      at(a, y + .03, .209, .08, .022, .004, 5);            // counter digits strip
+      if (k < 2) at(a - .06, 2.21, .1, .024, .2, .024, 0);  // inlet from the header
+      else at(a - .135, 1.98, .06, .024, .68, .024, 0);     // drop beside the upper meter
+      at(a + .06, y + .15, .1, .024, .1, .024, 0);          // outlet stub
+      at(a, y - .02, .11, .21, .2, .15, 8);                 // meter body
+      at(a, y + .095, .11, .17, .035, .11, 7 + NEAR);       // narrower steel neck with the two unions
+      at(a, y + .03, .189, .13, .05, .012, 3);              // counter window
+      at(a, y + .03, .197, .085, .02, .004, 5 + NEAR);      // digits
     }
     // a branch into the wall at each upper floor, just under the slab of the floor above
-    for (let f = 1; f < fl; f++) { const y = f * fh + 2.25; at(.35, y, .06, .7, .045, .045, 0); at(.68, y, .03, .045, .045, .06, 0); }
+    for (let f = 1; f < fl; f++) {
+      const y = f * fh + 2.25;
+      at(.35, y, .06, .7, .036, .036, 0); at(.68, y, .03, .036, .036, .06, NEAR);
+      at(.68, y, .006, .09, .09, .012, 7 + NEAR);           // collar where it enters the wall
+      if (f < fl - 1) tube(0, y, .06, .056, .065, NEAR);    // tee
+    }
     return B;
   }
   return null;
 }
 
+// paint of a house's gas pipe: 0 to 2 faded yellows, 3 to 5 painted like the wall
+const gasTone = sd => { const r = hash(sd, 11); return r < GAS_YELLOW ? Math.floor(r / GAS_YELLOW * 3) : 3 + Math.floor((r - GAS_YELLOW) / (1 - GAS_YELLOW) * 3); };
+
+// The boxes of a tile in one list: per building its centre, the number of boxes, two paint numbers and nine numbers a box. A tile has up to 7,000 boxes,
+// which as arrays in arrays took about 2 MB around Gangnam Station.
+export function packBoxes(rows) {
+  const out = new Float32Array(rows.reduce((n, r) => n + 5 + r[2].length * 9, 0));
+  let o = 0;
+  for (const [cx, cz, B, sd = 0] of rows) {
+    out[o] = cx; out[o + 1] = cz; out[o + 2] = B.length; out[o + 3] = gasTone(sd); out[o + 4] = Math.floor(hash(sd, 24) * 4); o += 5;
+    for (const b of B) { out.set(b, o); o += 9; }
+  }
+  return out;
+}
+
 // rain downpipe and air conditioner outdoor units on the same kind of wall (villa or small house facing an alley): one downpipe by a
 //   wall end (85 %), and on each upper floor a 40 % chance of an outdoor unit hung on a steel bracket at floor level (below the windows)
 //   with its refrigerant pipe into the wall. Boxes as riser(): [x, y above ground, z, sx, sy, sz, colour, ux, uz]; avoid: [[x, z]] riser spots
-export function wallKit(P, top, g, cls, inOther, seed, avoid = []) {
+//   shop: a shop front on this house, so no meter cabinet there
+export function wallKit(P, top, g, cls, inOther, seed, avoid = [], shop = false) {
   const n = P.length >> 1;
   let s = 0;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }
   const area = Math.abs(s) / 2, h = top - g;
-  if (area < 40 || area > 900 || h < 5.5 || h > 20) return null;
+  const low = h < 5.5;
+  if (area < (low ? 28 : 40) || area > (low ? 250 : 900) || h < LOW || h > 20) return null;
   const sg = s < 0 ? -1 : 1, i0 = Math.floor(hash(seed, 25) * n), B = [];
   for (let q = 0; q < n; q++) {
     const i = (i0 + q) % n, j = (i + 1) % n, xi = P[i * 2], zi = P[i * 2 + 1], dx = P[j * 2] - xi, dz = P[j * 2 + 1] - zi, L = Math.hypot(dx, dz);
-    if (L < 4) continue;
+    if (L < (low ? 3.2 : 4)) continue;
     const ux = dx / L, uz = dz / L, nx = sg * uz, nz = -sg * ux, mx = xi + dx / 2, mz = zi + dz / 2;
     let c = 9;
     for (const e of [1.5, 3, 4.5, 6]) c = Math.min(c, cls(mx + nx * e, mz + nz * e, .6));
     if (c < 4 || c > 6) continue;
     const at = (t, y, o, sx, sy, sz, col) => B.push([xi + ux * t + nx * o, y, zi + uz * t + nz * o, sx, sy, sz, col, ux, uz]);
+    const tube = (t, y, o, d, h, col) => B.push([xi + ux * t + nx * o, y, zi + uz * t + nz * o, d, h, d, col, (ux - uz) * S45, (uz + ux) * S45]);
+    const fl = Math.max(1, Math.round((h - .9) / 3.1)), fh = (h - .9) / fl;
+    // communication cables strapped along the wall just under a slab (three in four walls), from corner to corner
+    const cf = shop ? 2 : 1, cy = cf * fh - .1, cables = cf < fl && hash(seed, 26) < .75;
     const near = t => avoid.some(([x, z]) => Math.hypot(xi + ux * t - x, zi + uz * t - z) < 1.1);
     // downpipe: the wall end without the gas riser and with no neighbour against it
     if (hash(seed, 21) < .85) {
       for (const t of hash(seed, 22) < .5 ? [.14, L - .14] : [L - .14, .14]) {
         if (near(t) || inOther(xi + ux * t + nx * .3, zi + uz * t + nz * .3)) continue;
-        at(t, (h - .25) / 2 + .12, .07, .09, h - .5, .09, 4);    // pipe
-        at(t, h - .25, .12, .16, .16, .2, 4);                    // outlet box under the parapet
-        at(t, .12, .16, .09, .09, .22, 4);                       // shoe turning out at the foot
-        for (let y = 1.5; y < h - .6; y += 2.2) at(t, y, .03, .14, .03, .06, 1); // clamps
+        tube(t, (h - .4) / 2 + .1, .075, .066, h - .6, 6);         // pipe
+        at(t, h - .27, .105, .2, .13, .19, 6);                     // hopper head under the parapet
+        at(t, h - .38, .085, .125, .1, .125, 6 + NEAR);            // its narrower neck
+        at(t, h - .2, .11, .23, .025, .215, 6 + NEAR);             // and rim
+        at(t, .12, .14, .09, .09, .2, 6);                          // shoe turning out at the foot
+        tube(t, .2, .075, .08, .1, 6 + NEAR);                      // elbow into the shoe
+        for (let y = 1.75; y < h - .7; y += 3) {
+          tube(t, y, .075, .08, .09, 6 + NEAR);                    // pipe socket
+          at(t, y - .1, .045, .135, .028, .09, 7 + NEAR);          // clamp on the wall
+        }
+        // narrow cabinet with two electricity meters between the pipe and the first window, conduit up to the cables
+        const e = t < L / 2 ? t + .29 : t - .29;
+        if (!shop && L > (low ? 3.6 : 5) && hash(seed, 27) < .7) {
+          const up = low ? h - .3 : cy; // on a one storey house the service drop comes in under the roof edge
+          at(e, 1.8, .06, .22, .56, .12, 10);
+          for (const y of [1.67, 1.93]) {
+            at(e, y + .03, .121, .12, .1, .006, 11 + NEAR);        // meter window
+            at(e, y + .045, .125, .075, .028, .004, 3 + NEAR);     // its counter
+          }
+          at(e, 1.8, .121, .2, .008, .006, 3 + NEAR);              // gap between the two doors
+          tube(e, (2.08 + up) / 2, .03, .022, up - 2.08, 10);      // conduit
+        }
         avoid.push([xi + ux * t, zi + uz * t]);
         break;
       }
     }
-    const fl = Math.max(1, Math.round((h - .9) / 3.1)), fh = (h - .9) / fl;
+    // one storey: the boiler flue and the kitchen vent come out of this wall (both estimates), in the clear strip between
+    // a wall end and the first window, above the meters
+    if (low) for (const [k, p, a] of [[33, .7, .62], [34, .6, .59]]) {
+      const x = (k === 33) === hash(seed, 35) < .5 ? a : L - a, y = Math.min(2.62, h - .4);
+      if (hash(seed, k) >= p || inOther(xi + ux * x + nx * .6, zi + uz * x + nz * .6)) continue;
+      if (k === 33) {
+        at(x, y, .19, .085, .085, .38, 7); at(x, y, .4, .13, .13, .07, 7); // steel flue and its wind cap
+        at(x, y, .008, .17, .17, .016, 7 + NEAR);                          // collar
+      } else { at(x, y, .06, .24, .2, .12, 7); at(x, y - .105, .075, .2, .012, .1, 3 + NEAR); } // hood, open below
+    }
+    if (cables) {
+      at(L / 2, cy, .024, L - .3, .034, .036, 9);
+      at(L / 2, cy - .055, .016, L - .3, .016, .018, 9 + NEAR); // a thinner later line below
+      for (let t = .8, k = 0; t < L - .5 && k < 6; t += 1.9, k++) at(t, cy - .02, .026, .02, .095, .046, 7 + NEAR); // straps
+      at(L * (.3 + .4 * hash(seed, 29)), cy, .05, .3, .085, .08, 9 + NEAR); // splice closure
+    }
     for (let f = 1; f < fl; f++) {
       if (hash(seed, 30 + f) >= .4) continue;
       const t = L * (.25 + .5 * hash(seed, 40 + f));
@@ -220,95 +311,6 @@ export function keepSpots(P, w, wallAt, free, seed) {
   return out;
 }
 
-// parts: [geometry, rgb, part (0 mirror, 1 CCTV pole, 2 clothing bin), night glow 0..1 (2: body takes the instance colour),
-//   sign (1 CCTV notice, 2 bin label: keep the plate uv on that half of the atlas)]
-const merge = (THREE, parts) => {
-  const P = [], C = [], U = [], A = [], L = [], I = [];
-  for (const [g, rgb, part = 0, glow = 0, sign = 0] of parts) {
-    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
-    for (let i = 0; i < p.length; i++) P.push(p[i]);
-    for (let i = 0; i < p.length / 3; i++) {
-      C.push(...rgb); A.push(part); L.push(glow); I.push(o + i);
-      // everything but the sign samples the white strip at the bottom of the atlas
-      if (sign && uv) U.push((sign - 1 + uv[i * 2]) / 3, .1 + .9 * uv[i * 2 + 1]); else U.push(.17, .03);
-    }
-    if (g2 !== g) g2.dispose();
-    g.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setAttribute('aPart', new THREE.Float32BufferAttribute(A, 1));
-  g.setAttribute('aGlow', new THREE.Float32BufferAttribute(L, 1));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-};
-// convex mirror: local +z = the way the mirror faces, y up from the ground
-function mirrorParts(THREE, parts) {
-  const add = (g, rgb) => parts.push([g, rgb, 0]);
-  const post = new THREE.CylinderGeometry(.038, .042, 2.62, 6); post.translate(0, 1.31, 0); add(post, [.62, .63, .62]);
-  for (const y of [.35, .75, 1.15]) { const b = new THREE.CylinderGeometry(.044, .044, .2, 6); b.translate(0, y, 0); add(b, [.95, .38, .05]); }
-  const arm = new THREE.BoxGeometry(.05, .05, .2); arm.translate(0, 2.3, .08); add(arm, [.5, .5, .5]);
-  const back = new THREE.CylinderGeometry(.4, .37, .09, 14); back.rotateX(Math.PI / 2); back.translate(0, 2.3, .2); add(back, [.95, .4, .06]);
-  const face = new THREE.SphereGeometry(.62, 14, 3, 0, Math.PI * 2, 0, .62); face.rotateX(Math.PI / 2); face.translate(0, 2.3, -.27); add(face, [.78, .84, .9]);
-  const hood = new THREE.CylinderGeometry(.43, .43, .1, 7, 1, true, -Math.PI / 2, Math.PI); hood.rotateX(Math.PI / 2); hood.rotateZ(Math.PI / 2); hood.translate(0, 2.3, .29); add(hood, [.95, .4, .06]);
-}
-// crime prevention CCTV pole (방범용 CCTV): local +z points at the junction, y up from the ground. Silver pole with a yellow
-// reflective sleeve, emergency bell box at hand height, yellow notice plate, cabinet, and an arm with two box cameras looking
-// along the street (one each way) plus a smoked dome. At night the camera IR rings and the bell lamp glow a dim red.
-function cctvParts(THREE, parts) {
-  const add = (g, rgb, glow = 0, sign = false) => parts.push([g, rgb, 1, glow, sign]);
-  const box = (sx, sy, sz, x, y, z, rgb, glow) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); return b; };
-  const pole = new THREE.CylinderGeometry(.06, .075, 5.3, 8); pole.translate(0, 2.65, 0); add(pole, [.66, .68, .7]);
-  const sleeve = new THREE.CylinderGeometry(.082, .082, .8, 8); sleeve.translate(0, .6, 0); add(sleeve, [.97, .78, .06]);
-  for (const y of [.35, .65, .95]) { const r = new THREE.CylinderGeometry(.084, .084, .09, 8); r.translate(0, y, 0); add(r, [.08, .08, .08]); }
-  // emergency bell: yellow box, red push button, speaker grille, small lamp on top
-  box(.24, .42, .11, 0, 1.45, .12, [.98, .76, .05]);
-  const btn = new THREE.CylinderGeometry(.045, .045, .03, 10); btn.rotateX(Math.PI / 2); btn.translate(0, 1.4, .185); add(btn, [.85, .08, .06], .5);
-  box(.14, .05, .01, 0, 1.56, .18, [.2, .2, .2]);
-  const lamp = new THREE.CylinderGeometry(.04, .045, .08, 8); lamp.translate(0, 1.7, .12); add(lamp, [.9, .2, .15], 1);
-  // notice plate (sign atlas on the front), plain back
-  const plate = new THREE.PlaneGeometry(.56, .64); plate.translate(0, 2.65, .1); add(plate, [1, 1, 1], 0, 1);
-  box(.58, .66, .02, 0, 2.65, .085, [.5, .52, .54]);
-  // equipment cabinet and the top arm
-  box(.28, .4, .16, 0, 3.45, -.14, [.72, .74, .74]);
-  box(.06, .06, .75, 0, 5.15, .34, [.6, .62, .64]);
-  for (const sd of [-1, 1]) {
-    box(.04, .16, .04, sd * .12, 5.08, .62, [.5, .5, .5]);
-    // box camera along the street (local x), tilted down
-    const cam = new THREE.BoxGeometry(.32, .12, .13); cam.rotateZ(-sd * .28); cam.translate(sd * .2, 4.96, .62); add(cam, [.93, .94, .94]);
-    const hood = new THREE.BoxGeometry(.3, .015, .17); hood.rotateZ(-sd * .28); hood.translate(sd * .2, 5.03, .62); add(hood, [.85, .86, .86]);
-    const ir = new THREE.CylinderGeometry(.05, .05, .02, 10); ir.rotateZ(Math.PI / 2); ir.rotateZ(-sd * .28); ir.translate(sd * .37, 4.91, .62); add(ir, [.12, .1, .1], .8);
-  }
-  const dome = new THREE.SphereGeometry(.1, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); dome.translate(0, 5.06, .74); add(dome, [.16, .17, .19]);
-  box(.2, .05, .2, 0, 5.1, .74, [.9, .9, .9]);
-}
-// clothing donation bin (의류수거함): steel box with a sloped lid and a pull down drop door, label on the front. Local +z faces the alley,
-// the back stands against a wall. Body colour from the instance (green, blue, ochre).
-function binParts(THREE, parts) {
-  const add = (g, rgb, glow = 0, sign = 0) => parts.push([g, rgb, 2, glow, sign]);
-  const box = (sx, sy, sz, x, y, z, rgb, glow = 0) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); };
-  box(.96, 1.55, .82, 0, .87, 0, [1, 1, 1], 2);
-  const lid = new THREE.BoxGeometry(1.02, .06, .92); lid.rotateX(.16); lid.translate(0, 1.7, 0); add(lid, [1, 1, 1], 2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.06, .1, .06, sx * .42, .05, sz * .34, [.2, .2, .2]);
-  box(.62, .32, .04, 0, 1.36, .42, [.18, .19, .2]);                     // drop door
-  box(.2, .04, .05, 0, 1.24, .45, [.7, .7, .7]);                         // handle
-  const lab = new THREE.PlaneGeometry(.56, .62); lab.translate(0, .72, .415); add(lab, [1, 1, 1], 0, 2);
-}
-// things residents set out to keep the space in front of their gate free (주차금지): a traffic cone (part 3), a 주차금지 sign on a
-// weighted stand (part 4), an old tyre on its side (part 5). Local +z faces the alley.
-function keepParts(THREE, parts) {
-  const cone = new THREE.CylinderGeometry(.015, .17, .68, 10, 1, true); cone.translate(0, .38, 0); parts.push([cone, [.95, .35, .08], 3]);
-  for (const y of [.42, .58]) { const b = new THREE.CylinderGeometry(.115 - (y - .42) * .2, .13 - (y - .42) * .2, .07, 10, 1, true); b.translate(0, y, 0); parts.push([b, [.92, .92, .9], 3]); }
-  const base = new THREE.BoxGeometry(.4, .04, .4); base.translate(0, .02, 0); parts.push([base, [.12, .12, .12], 3]);
-  const sb = new THREE.BoxGeometry(.42, .09, .34); sb.translate(0, .045, 0); parts.push([sb, [.15, .15, .16], 4]);
-  const sp = new THREE.CylinderGeometry(.02, .02, .8, 6); sp.translate(0, .48, 0); parts.push([sp, [.75, .75, .76], 4]);
-  const plate = new THREE.PlaneGeometry(.36, .42); plate.translate(0, .92, .022); parts.push([plate, [1, 1, 1], 4, 0, 3]);
-  const back = new THREE.BoxGeometry(.37, .43, .02); back.translate(0, .92, .006); parts.push([back, [.8, .8, .8], 4]);
-  const ty = new THREE.TorusGeometry(.27, .1, 8, 18); ty.rotateX(Math.PI / 2); ty.translate(0, .1, 0); parts.push([ty, [.07, .07, .075], 5]);
-}
-function propGeometry(THREE) { const parts = []; mirrorParts(THREE, parts); cctvParts(THREE, parts); binParts(THREE, parts); keepParts(THREE, parts); return merge(THREE, parts); }
 // sign atlas: yellow 방범용 CCTV notice on top, a white strip at the bottom for every other part
 function signTexture(THREE) {
   const cv = document.createElement('canvas'); cv.width = 672; cv.height = 280;
@@ -337,6 +339,8 @@ function signTexture(THREE) {
   return t;
 }
 import { boxPool } from './box-pool.js';
+import { createHouseWalls } from './house-walls.js';
+import { roadModel, roadLevels } from '../app-ext/road-models.js';
 // parked car spots of one chunk (+5 m) from the 2 km parking tiles ('ALPK', u16 x, u16 z at .05 m, u8 yaw, u8 kind): [x, z, fx, fz]
 const pkTiles = new Map();
 // bake-alley-parking emits exactly one tile per occupied 4x4 chunk group.
@@ -377,49 +381,61 @@ export function parkedIn(tx, tz) {
 }
 
 export function createAlleyLife({ THREE }, scene) {
-  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), perB = new Map(), perK = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
+  const G = () => globalThis.__game, tiles = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
-  const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
-  let pipes = null, mirrors = null, lamp = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  // 0 and 6 are replaced per house by GAS and RAIN
+  const COL = [null, [.6, .62, .6], [.42, .05, .035], [.03, .033, .036], [.78, .79, .76], [.92, .92, .9], null, [.3, .31, .32], [.4, .4, .36], [.028, .028, .031], [.27, .275, .26], [.15, .16, .165], [.62, .38, .03]];
+  const GAS = [[.46, .25, .018], [.38, .22, .03], [.52, .31, .04], [.38, .34, .26], [.24, .24, .23], [.12, .078, .056]];
+  const RAIN = [[.24, .25, .25], [.44, .43, .38], [.33, .35, .36], [.095, .072, .058]];
+  let pipes = null, mirrors = null, levels = null, lamp = null, key = '', dead = 0, colls = [], owner = null, raf = 0;
   // traditional market points (hero markets and the Overture list): no clothing bins in market alleys
-  let MK = null;
-  Promise.all(['data/seoul-markets.json', 'data/market-gates-seoul.json'].map(f => fetch(new URL(f, document.baseURI)).then(r => r.json()).catch(() => null))).then(([a, b]) => {
+  const markets = Promise.all(['data/seoul-markets.json', 'data/market-gates-seoul.json'].map(f => fetch(new URL(f, document.baseURI)).then(r => r.json()).catch(() => null))).then(([a, b]) => {
     const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, xz = (la, lo) => [(lo - o.lon) * o.kx, -(la - o.lat) * o.kz];
-    MK = [...(Array.isArray(a) ? a : []).map(q => xz(q.c[0], q.c[1])), ...(b?.m || []).map(q => xz(q[1], q[2]))];
+    return [...(Array.isArray(a) ? a : []).map(q => xz(q.c[0], q.c[1])), ...(b?.m || []).map(q => xz(q[1], q[2]))];
   });
   const night = { value: 0 }, PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
-  function* compute(tx, tz) {
+  function* compute(tx, tz, MK, SH, PK) {
     const g = G(), st = g.streamer, coll = st.collider, H = g.heightAt;
     const cls = segGrid((a, b) => st.roadsOfChunk(a, b), tx, tz);
-    const own = coll.byChunk.get(chunkKey(tx, tz)) || [], near = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of coll.byChunk.get(chunkKey(tx + a, tz + b)) || []) if (isBldg(q)) near.push(q);
-    const BG = new Map();
-    for (const q of near) for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++) for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) (BG.get(x * 4099 + z) || BG.set(x * 4099 + z, []).get(x * 4099 + z)).push(q);
+    const own = coll.byChunk.get(chunkKey(tx, tz)), BG = new Map();
+    yield;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const q of coll.byChunk.get(chunkKey(tx + a, tz + b)) || []) {
+        if (!isBldg(q)) continue;
+        for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++)
+          for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) {
+            const k = x * 4099 + z;
+            if (!BG.has(k)) BG.set(k, []);
+            BG.get(k).push(q);
+          }
+      }
+      yield;
+    }
     const inB = (x, z, self) => (BG.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)) || []).some(q => q !== self && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && pip(x, z, q.pts));
     const R0 = [];
-    let t0 = performance.now();
+    let work = 0;
     for (const b of own) {
-      if (performance.now() - t0 > 3) { yield; t0 = performance.now(); }
+      if (++work % 32 === 0) yield;
       if (!isBldg(b)) continue;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, gy = H(cx, cz);
       if (!(gy > -1e4)) continue;
-      const sd = Math.round(cx * 4) * 7919 + Math.round(cz * 4), B = riser(b.pts, gy, b.top, cls, (x, z) => inB(x, z, b), sd);
-      if (B) { const y0 = Math.min(H(B[0][0], B[0][2]), gy); for (const q of B) q[1] += y0; R0.push([cx, cz, B]); }
-      const K = wallKit(b.pts, b.top, gy, cls, (x, z) => inB(x, z, b), sd, B ? [[B[0][0], B[0][2]]] : []);
-      if (K) { const y0 = Math.min(H(K[0][0], K[0][2]), gy); for (const q of K) q[1] += y0; R0.push([cx, cz, K]); }
+      const sd = Math.round(cx * 4) * 7919 + Math.round(cz * 4);
+      const shop = SH.some(q => q[0] > b.x0 - 1.5 && q[0] < b.x1 + 1.5 && q[1] > b.z0 - 1.5 && q[1] < b.z1 + 1.5), B = riser(b.pts, gy, b.top, cls, (x, z) => inB(x, z, b), sd, shop);
+      if (B) { const y0 = Math.min(H(B[0][0], B[0][2]), gy); for (const q of B) q[1] += y0; R0.push([cx, cz, B, sd]); }
+      const K = wallKit(b.pts, b.top, gy, cls, (x, z) => inB(x, z, b), sd, B ? [[B[0][0], B[0][2]]] : [], shop);
+      if (K) { const y0 = Math.min(H(K[0][0], K[0][2]), gy); for (const q of K) q[1] += y0; R0.push([cx, cz, K, sd]); }
     }
     yield;
     // alley mouths: ends of class 4 and 5 ways that meet another street (class 3 to 5) at a real angle
-    const M0 = [], ways = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of st.roadsOfChunk(tx + a, tz + b) || []) if (!w.bridge && !w.ys && w.c <= 6) ways.push(w);
-    const crossUpTo = mx => (x, z, ux, uz) => { for (const w of ways) { if (w.c < 3 || w.c > mx) continue; const P = w.pts; for (let i = 0; i + 1 < P.length; i++) { const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], l = Math.hypot(bx - ax, bz - az) || 1; if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / l) < .64 && segD(x, z, ax, az, bx, bz) < (w.w || 4) / 2 + .5) return w; } } return null; };
-    const crossAt = crossUpTo(5), crossAt6 = crossUpTo(6);
+    const ways = st.roadsOfChunk(tx, tz) || [];
+    const M0 = [], crossAt = cls.crossUpTo(5), crossAt6 = cls.crossUpTo(6);
     const free = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3);
     const dense = (x, z) => { let n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of BG.get((Math.floor(x / 20) + a) * 4099 + Math.floor(z / 20) + b) || []) if (Math.abs((q.x0 + q.x1) / 2 - x) < 30 && Math.abs((q.z0 + q.z1) / 2 - z) < 30 && ++n >= 8) return true; return false; };
     const C0 = [];
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 4 || w.c === 5) || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -429,7 +445,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     // CCTV poles at the ends of class 5 and 6 alleys (one per junction: none within 25 m of another, 3 m of a mirror)
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -442,19 +459,13 @@ export function createAlleyLife({ THREE }, scene) {
     }
     // clothing bins a few metres into class 5 and 6 alleys (none within 60 m of another group)
     // never in front of a shop: bins stand by house walls, not shop doors or market stalls (real shop points within 12 m)
-    let SH = null;
-    Promise.resolve(st.shopsAt?.(tx, tz)).then(r => { SH = r || []; }, () => { SH = []; });
-    while (!SH) yield;
-    while (!MK) yield;
     const nearShop = (x, z) => SH.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 144) || MK.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 14400);
     // kerbside parked cars (public/data/parking, scripts/bake-alley-parking.mjs, class 5 alleys since 2026-12-19): a bin or a 주차금지 cone
     //   never stands where a baked car parks (the car body, 4.6 x 1.8 m, plus .3 m)
-    let PK = null;
-    parkedIn(tx, tz).then(r => { PK = r; });
-    while (!PK) yield;
     const onCar = (x, z) => PK.some(([cx, cz, fx, fz]) => { const dx = x - cx, dz = z - cz; return dx * dx + dz * dz < 9 && Math.abs(dx * fx + dz * fz) < 2.6 && Math.abs(dz * fx - dx * fz) < 1.2; });
     const B0 = [], K0 = [], wallAt = (x, z) => inB(x, z, null), freeB = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !nearShop(x, z) && !onCar(x, z);
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -466,7 +477,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     // 주차금지 markers along villa alleys (not in market alleys or by shops: same nearShop rule as the bins)
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const p0 = w.pts[0];
       for (const q of keepSpots(w.pts, w.w || 4, wallAt, freeB, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
@@ -474,12 +486,17 @@ export function createAlleyLife({ THREE }, scene) {
         if (dense(q[0], q[1]) && !B0.some(b => (b[0] - q[0]) ** 2 + (b[1] - q[1]) ** 2 < 9)) K0.push(q);
       }
     }
-    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0); perC.set(chunkKey(tx, tz), C0); perB.set(chunkKey(tx, tz), B0); perK.set(chunkKey(tx, tz), K0);
+    return { boxes: packBoxes(R0), mirrors: M0, cameras: C0, bins: B0, markers: K0 };
+  }
+  function clearPosts() {
+    if (colls.length) owner.removeExtra(colls);
+    colls = [];
+    owner = null;
   }
   function draw(px, pz) {
-    const g = G(), coll = g.streamer.collider, ex = coll.extra, H = g.heightAt;
-    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-    colls = [];
+    const g = G(), H = g.heightAt;
+    clearPosts();
+    owner = g.streamer.collider;
     if (!pipes) {
       pipes = boxPool(THREE, scene);
       // mirrors and CCTV poles share one mesh (one draw call): instance colour r picks the part, other parts collapse to a point
@@ -493,28 +510,39 @@ export function createAlleyLife({ THREE }, scene) {
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .12, .08) * vGlow * uNight * 1.6;');
       };
       mat.customProgramCacheKey = () => 'alley-props-v4';
-      mirrors = new THREE.InstancedMesh(propGeometry(THREE), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
+      mirrors = new THREE.InstancedMesh(roadModel(THREE, 'alley'), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
       mirrors.setColorAt(0, col.setRGB(0, 0, 0));
+      levels = roadLevels(THREE, scene, mirrors, 'alley', true);
     }
     // street trees, lamps and bus shelters follow the player: a mirror post never stands in one
     const avoid = [];
     for (const t of g.streamer.boulevardTrees || []) avoid.push([t.x, t.z, 1.1]);
     for (const l of g.streetlights?.lamps || []) avoid.push([l.x, l.z, .6]);
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 4]);
-    // phones on the low tier draw the wall pieces only within 100 m (they are small; about 12 triangles each)
-    const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R;
+    // phones on the low tier draw the wall pieces only within 100 m (they are small; 12 triangles each)
+    const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R, rn = RR < R ? RN_LOW : RN;
     let n = 0, m = 0, nc = 0, nb = 0, nk = 0;
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
-      for (const [cx, cz, B] of perR.get(chunkKey(tx, tz)) || []) {
-        if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + B.length > MAXB) continue;
-        for (const [x, y, z, sx, sy, sz, c, ux, uz] of B) {
+      const items = tiles.get(chunkKey(tx, tz))?.items;
+      if (!items) continue;
+      const Q = items.boxes;
+      for (let i = 0; i < Q.length;) {
+        const cx = Q[i], cz = Q[i + 1], count = Q[i + 2], end = i + 5 + count * 9;
+        COL[0] = GAS[Q[i + 3]]; COL[6] = RAIN[Q[i + 4]];
+        let q = i + 5;
+        i = end;
+        const d2 = (cx - px) ** 2 + (cz - pz) ** 2, close = d2 < rn * rn;
+        if (d2 > RR * RR || n + count > MAXB) continue;
+        for (; q < end; q += 9) {
+          if (Q[q + 6] >= NEAR && !close) continue;
+          const x = Q[q], y = Q[q + 1], z = Q[q + 2], sx = Q[q + 3], sy = Q[q + 4], sz = Q[q + 5], c = Q[q + 6] % NEAR, ux = Q[q + 7], uz = Q[q + 8];
           // local x along the wall, z out of it (basis kept right handed so faces stay outward)
           Z.set(-uz, 0, ux); X.crossVectors(Y, Z);
           m4.makeBasis(X, Y, Z).scale(o3.scale.set(sx, sy, sz)).setPosition(x, y, z);
           m4.toArray(PM, n * 16); PC.set(COL[c], n * 3); n++;
         }
       }
-      for (const [x, z, yaw] of perM.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw] of items.mirrors) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -522,7 +550,7 @@ export function createAlleyLife({ THREE }, scene) {
         const h = .1, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 2.7, amirror: 1 });
       }
-      for (const [x, z, yaw] of perC.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw] of items.cameras) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -530,7 +558,7 @@ export function createAlleyLife({ THREE }, scene) {
         const h = .12, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 5.3, acctv: 1 });
       }
-      for (const [x, z, yaw, cg, cb] of perB.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw, cg, cb] of items.bins) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -542,7 +570,7 @@ export function createAlleyLife({ THREE }, scene) {
         for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
         colls.push({ pts, x0, z0, x1, z1, top: y + 1.75, abin: 1 });
       }
-      for (const [x, z, yaw, part] of perK.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw, part] of items.markers) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || m >= MAXM) continue;
         const y = H(x, z);
         o3.position.set(x, y - .02, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -551,7 +579,7 @@ export function createAlleyLife({ THREE }, scene) {
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + (part === 4 ? 1.15 : .75), akeep: 1 });
       }
     }
-    if (colls.length) ex.push(...colls);
+    if (colls.length) owner.addExtra(colls);
     pipes.set('alley-life', PM, PC, n);
     scene.userData.alleyLife = { boxes: n, mirrors: m - nc - nb - nk, cctv: nc, bins: nb, keep: nk };
     for (const [mesh, c] of [[mirrors, m]]) {
@@ -561,49 +589,81 @@ export function createAlleyLife({ THREE }, scene) {
       if (c && !mesh.parent) scene.add(mesh); else if (!c && mesh.parent) mesh.removeFromParent();
     }
   }
-  // work through the chunks in range a few ms per frame, then draw
+  function wake() {
+    if (!dead && !raf) raf = requestAnimationFrame(pump);
+  }
+  function start(st, tx, tz, k, own) {
+    const tile = { tx, tz, own };
+    tiles.set(k, tile);
+    const shops = Promise.resolve(st.shopsAt?.(tx, tz)).catch(() => null);
+    Promise.all([markets, shops, parkedIn(tx, tz)]).then(([mk, sh, pk]) => {
+      if (tiles.get(k) !== tile) return;
+      tile.job = compute(tx, tz, mk, sh || [], pk);
+      wake();
+    });
+  }
+  // A slow neighbour must not hold up the other chunks. Only CPU work
+  // continues on the next frame. Recheck ownership before each slice.
   function pump() {
     raf = 0;
-    if (dead || !job) return;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 4) { const r = job.it.next(); if (r.done) { job = null; break; } }
-    if (job) raf = requestAnimationFrame(pump);
-  }
-  function* plan(px, pz) {
-    const st = G().streamer;
-    for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
-      const k = chunkKey(tx, tz);
-      if (perR.has(k) || !st.isChunkLoaded?.(tx, tz)) continue;
-      // Match the road chunk, even with the player on the other side of the border.
-      if (st.korea?.north?.owns(tx, tz)) continue;
-      if (!st.collider.byChunk.get(k)) continue;
-      yield* compute(tx, tz);
-    }
-    draw(px, pz);
-  }
-  const tick = setInterval(() => {
     if (dead) return;
     const g = G(), P = g?.st?.pos, st = g?.streamer;
     if (!P || !st?.roadsOfChunk || !st.collider?.byChunk || !g.heightAt) return;
-    // night glow follows the street lights
     lamp ||= scene.getObjectByName?.('streetlight-pools') || null;
     night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
-    // forget chunks that were unloaded (their collider list is gone), so a rebuilt chunk is computed again
-    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); perC.delete(k); perB.delete(k); perK.delete(k); } }
-    const k = Math.round(P.x / 40) + ',' + Math.round(P.z / 40) + ',' + (st.committedCount >> 3);
-    if (k === key || job) return;
-    key = k;
-    job = { it: plan(P.x, P.z) };
-    if (!raf) raf = requestAnimationFrame(pump);
-  }, 1000);
+    const x0 = Math.floor((P.x - RM) / 500), x1 = Math.floor((P.x + RM) / 500);
+    const z0 = Math.floor((P.z - RM) / 500), z1 = Math.floor((P.z + RM) / 500);
+    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, x0, x1, z0, z1].join(',');
+    let changed = key !== next;
+    key = next;
+    // A near chunk can be rebuilt or replaced by a mid chunk at the
+    // same coordinates while the player stands still.
+    for (const [k, tile] of tiles) {
+      const { tx, tz, own, items } = tile;
+      const away = tx < x0 || tx > x1 || tz < z0 || tz > z1;
+      if (st.collider.byChunk.get(k) !== own || !st.isChunkLoaded(tx, tz) || (!items && away)) {
+        tiles.delete(k);
+        if (items && !away) changed = true;
+      }
+    }
+    for (let tx = x0; tx <= x1; tx++) for (let tz = z0; tz <= z1; tz++) {
+      const k = chunkKey(tx, tz), own = st.collider.byChunk.get(k);
+      if (own && !tiles.has(k) && st.isChunkLoaded(tx, tz) && !st.korea?.north?.owns(tx, tz)) start(st, tx, tz, k, own);
+    }
+    // Drop old posts before probing candidate corners for the replacement.
+    if (changed && pipes) draw(P.x, P.z);
+    let added = false;
+    const end = performance.now() + 4;
+    work: for (const tile of tiles.values()) {
+      while (tile.job) {
+        const step = tile.job.next();
+        if (step.done) {
+          tile.items = step.value;
+          tile.job = null;
+          added = true;
+        }
+        if (performance.now() >= end) { wake(); break work; }
+      }
+    }
+    if (added) draw(P.x, P.z);
+  }
+  const walls = createHouseWalls({ THREE }, scene); // brickwork, coping and piers of the walls round houses
+  const tick = setInterval(() => { walls.sync(); wake(); }, 1000);
   return {
-    get count() { return [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
+    get count() { return dead ? [0, 0] : [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
     dispose() {
+      if (dead) return;
       dead = 1; clearInterval(tick); cancelAnimationFrame(raf);
-      const ex = G()?.streamer?.collider?.extra;
-      if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      tiles.clear();
+      clearPosts();
+      walls.dispose();
       if (pipes) { pipes.clear('alley-life'); pipes.release(); }
-      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
+      levels?.dispose();
+      if (mirrors) {
+        mirrors.removeFromParent(); mirrors.dispose();
+        mirrors.geometry.dispose(); mirrors.material.map?.dispose(); mirrors.material.dispose();
+      }
+      delete scene.userData.alleyLife;
     },
   };
 }

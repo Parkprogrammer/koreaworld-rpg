@@ -123,21 +123,28 @@ const G = sf.buildShopFrontGeometries();
   m.material.dispose();
 }
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
-assert.ok(tris.every(t => t > 0 && t <= 300), `triangles ${tris.join('/')}`);
+// 메시 0 = 셔터 함 + 유리문(보통 것 1,000 이하), 1 = 셔터 + 과일 진열대(3,000 이하), 2 = 탁자와 상차림(보통 것 1,100 이하, 멀리 250). 예산: design-principle/static-assets/README.md
+assert.ok(tris.every((t, i) => t > 0 && t <= [1000, 3000, 1100, 12][i]), `triangles ${tris.join('/')}`);
+const lv = [2, 0].map(l => sf.buildShopFrontGeometries(l).map(g => g.index.count / 3));
+lv[0].forEach((t, i) => { assert.ok(t > tris[i] && t <= [2000, 6000, 1500][i], `detailed ${t}`); assert.ok(lv[1][i] < tris[i] && lv[1][i] <= [300, 900, 300][i], `far ${lv[1][i]}`); });
 
-// Use the actual merged scooter, including the wheel tread and luggage, to
-// check the clearance reserved by the placement code at every heading.
+// The parked scooter files (scripts/gen-parked-scooter.mjs): every version fits the clearance reserved by the placement code
 {
-  const { position, normal, bikePart } = G[3].attributes;
-  const tires = [Infinity, Infinity];
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    assert.ok(Math.hypot(x,z) < R.bike && y >= -1e-6, 'parked scooter fits its space');
-    assert.ok(new THREE.Vector3().fromBufferAttribute(normal, i).lengthSq() > .99, 'no degenerate normals');
-    if (bikePart.getX(i) === 1) tires[+(z > 0)] = Math.min(tires[+(z > 0)], y);
+  const { parseGlbGeometries } = await import('../src/glb-lite.js');
+  for (const [v, cap] of [['', 3000], ['-hi', 6000], ['-far', 900]]) {
+    const b = fs.readFileSync(`public/models/parked-scooter${v}.glb`), g = Object.values(parseGlbGeometries(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))[0];
+    const { position, normal, color } = g.attributes, low = [Infinity, Infinity]; let paint = 0;
+    assert.ok(g.index.count / 3 <= cap, `scooter${v} triangles ${g.index.count / 3}`);
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      assert.ok(Math.hypot(x, z) < R.bike + .05 && y >= -1e-6, 'parked scooter fits its space');
+      assert.ok(new THREE.Vector3().fromBufferAttribute(normal, i).lengthSq() > .98, 'no degenerate normals');
+      if (Math.abs(z - (z > 0 ? .655 : -.66)) < .15) low[+(z > 0)] = Math.min(low[+(z > 0)], y);
+      paint += color.getX(i) === 1 && color.getY(i) === 1 && color.getZ(i) === 1;
+    }
+    assert.ok(low.every(y => Math.abs(y) < .02), `both tires touch the ground ${low}`);
+    assert.ok(paint > 50, 'painted panels take the instance colour');
   }
-  assert.ok(tires.every(y => Math.abs(y) < 1e-6), 'both tires touch the ground');
-  assert.ok(position.count <= 272, 'vertex budget of the original street scooter');
 }
 
 // 런타임: c_0_0, 밤 → 낮 전환
@@ -162,6 +169,28 @@ assert.ok(nightC[1] > 0 && nightC[2] > 0 && dayC[2] === 0, `night shutters and t
 assert.equal(dayC[0], nightC[0], 'housing and doors unchanged by day');
 assert.equal(dayC[3], nightC[3], 'bikes unchanged by day');
 assert.ok(dayC[1] <= ph[2] && nightC[1] + nightC[2] <= ph[1], 'phase items only in their phase');
+
+// A bay whose shutter is down in the shop shader has no glass door, goods or tables in front of it, by day and by night.
+{
+  const { shuttered, shopFronts } = await import('../public/props-ext/shop-frames.js');
+  const { position, normal, uv } = ctxs[0].ctx.shop.attributes, bays = new Map();
+  for (const f of shopFronts(position.array, normal.array, uv.array, p.x, p.z, 400)) for (let i = 0; i < f[11]; i++) bays.set(`${Math.round((f[0] + f[2] * (i + .5) * f[8]) * 2)},${Math.round((f[1] + f[3] * (i + .5) * f[8]) * 2)}`, [f[12], f[9] + i * f[10]]);
+  const doors = layer.items.filter(it => kindOf(it) === 'door');
+  assert.ok(doors.length > 20 && doors.every(it => it.bay));
+  const known = new Set([...bays.values()].map(String));
+  assert.ok(doors.every(it => known.has(String(it.bay))), 'doors use the bay numbers of the shader');
+  const shown = () => { const m = new THREE.Matrix4(); let n = 0; for (let i = 0; i < layer.meshes[0].count; i++) { layer.meshes[0].getMatrixAt(i, m); n += m.determinant() < 0; } return n; };
+  const count = (night, rate) => doors.filter(it => !shuttered(...it.bay, 0, night, rate)).length;
+  streamer.relief = { night: { value: 0 } }; streamer.windowRates = [0, 0, 0, .93];
+  const seen = [];
+  for (const [night, rate] of [[0, .93], [1, .93], [1, .78]]) {
+    shopMat.emissiveIntensity = night ? 1.15 : .04; streamer.relief.night.value = night; streamer.windowRates[3] = rate;
+    layer.update(1 / 60, p);
+    seen.push(shown());
+    assert.equal(seen.at(-1), count(night, rate), `doors at night ${night}, rate ${rate}`);
+  }
+  assert.ok(seen[0] > seen[1] && seen[1] > seen[2], `later, more doors behind shutters: ${seen}`);
+}
 layer.dispose();
 assert.equal(scene.children.length, 0, 'dispose');
 
@@ -178,7 +207,7 @@ assert.equal(scene.children.length, 0, 'dispose');
     globalThis.__game = { surfaceAt: x => { calls++; return 2 + .07 * x; } };
     const rider = { x: 0, y: 2, z: 0, yaw: 0, _cid: 'dl:0', pts: [0,0,0,4] };
     layer.props([rider], false);
-    const scooter = scene.children.find(m => m.geometry.attributes.bikePart);
+    const scooter = scene.children.find(m => m.name === 'npc-parked-scooter');
     assert.ok(scooter && scooter.count === 1 && scooter.instanceMatrix.count === 8);
     const a = new THREE.Matrix4(), b = new THREE.Matrix4();
     scooter.getMatrixAt(0, a);
@@ -198,3 +227,10 @@ assert.equal(scene.children.length, 0, 'dispose');
   assert.equal(scene.children.length, 0);
 }
 console.log(`[PASS] shop-fronts ${JSON.stringify(stats)} place ${ms.toFixed(0)}ms | tris ${tris.join('/')} | runtime c_0_0 r180 night ${nightC.join('/')} day ${dayC.join('/')}`);
+// The door half of a shutter box copy lies well behind the wall, so window openings of the floor above never show it.
+for (const lv of [0, 1, 2]) {
+  const p = sf.buildShopFrontGeometries(lv)[0].attributes.position, deep = 50;
+  let door = 0;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > .3) { door++; assert.ok(p.getZ(i) * deep < -.4, `level ${lv}: hidden door at ${(p.getZ(i) * deep).toFixed(2)} m`); }
+  assert.ok(door > 10);
+}

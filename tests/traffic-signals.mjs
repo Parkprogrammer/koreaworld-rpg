@@ -244,7 +244,14 @@ try {
   // 차종마다 자료용 IM(그리지 않음, visible false)과 그리는 IM(-lo)이 짝이라, 그려지는 것만 센다
   traffic.root.traverse(o => { if (o.isInstancedMesh && o.visible !== false) ims[o.name] = o; });
   assert.ok(ims['scooter-riders'], 'shared scooter rider batch');
-  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 1 + 3 + 1, 'one IM per vehicle kind, riders, 3 signal draw calls and the shadow batch');
+  // Far and standard (low quality) shapes have a batch of their own, lighter than the detailed one. An empty batch is not drawn.
+  const far = Object.keys(ims).filter(k => /-(far|std)$/.test(k));
+  for (const k of far) {
+    const near = ims[k.replace(/-\w+$/, '-lo')] || ims[k.replace(/-\w+$/, '')];
+    assert.ok(near && ims[k].geometry.index.count < near.geometry.index.count, `${k} is lighter than its near model`);
+    assert.ok(!ims[k].castShadow, `${k} leaves shadows to the shared batch`);
+  }
+  assert.equal(Object.keys(ims).length - far.length, trafficMeta.agentSpec.length + 1 + 3 + 1, 'one IM per vehicle kind, riders, 3 signal draw calls and the shadow batch');
   // Every vehicle casts from one batch that only the sun's camera draws.
   const hulls = ims['traffic-shadow-hulls'];
   assert.ok(hulls.castShadow && (hulls.layers.mask & 1) === 0, 'the shadow batch stays out of the colour pass');
@@ -276,7 +283,12 @@ try {
   const sb = signGeo.boundingBox;
   assert.ok(sb.min.x > 0.61 && sb.max.x < 2.95, `Road sign X [${sb.min.x.toFixed(3)}, ${sb.max.x.toFixed(3)}] must clear pole/gusset (<=0.605) & signal head (>=2.97)`);
   assert.ok(sb.min.y > 4.90 && sb.max.y < 5.59, `Road sign Y [${sb.min.y.toFixed(3)}, ${sb.max.y.toFixed(3)}] must hang cleanly below mast arm (>=5.598)`);
-  assert.ok(sb.min.x < 0.655 && sb.max.x > 2.585 && sb.min.z < -0.042 && sb.max.z > 0.042, 'Road sign cabinet must cleanly sleeve baked generic GLB sign blade without z-fighting');
+  // The plate is 4 cm thick (double-faced, estimate), so the generic blade baked into the GLB must be gone from the pole, not sleeved
+  assert.ok(sb.min.x < 0.655 && sb.max.x > 2.585 && Math.abs(sb.max.z - 0.02) < 1e-6 && Math.abs(sb.min.z + 0.02) < 1e-6, 'Road sign plate spans the blade and is 4 cm thick');
+  const pg = ims['traffic-light-poles-lo'].geometry, pp = pg.attributes.position, pi = pg.index;
+  const inPlate = i => Math.abs(pp.getX(i) - 1.62) <= 0.98 && Math.abs(pp.getY(i) - 5.26) <= 0.285 && Math.abs(pp.getZ(i)) <= 0.048;
+  assert.ok(pi.count > 0);
+  for (let t = 0; t < pi.count; t += 3) assert.ok(!(inPlate(pi.getX(t)) && inPlate(pi.getX(t + 1)) && inPlate(pi.getX(t + 2))), 'no baked blade triangle is left inside the road sign plate');
   const sp = signGeo.attributes.position, sn = signGeo.attributes.normal, su = signGeo.attributes.uv;
   let checkedFront = false, checkedBack = false;
   for (let f = 0; f < sp.count; f += 4) {
@@ -358,7 +370,7 @@ try {
     traffic.setSimTime(t);
     ims['traffic-light-lamps'].getColorAt(0, col);
     seenVeh.add(Math.round(col.r * 4) / 4);
-    seenPed.add(Math.round(col.g * 2) / 2);
+    seenPed.add(Math.round(col.g % 2 * 2) / 2); // above that, 2 x seconds left to cross
   }
   assert.ok(seenVeh.has(0) && seenVeh.has(0.25) && seenVeh.has(0.5) && seenVeh.has(0.75) && seenVeh.has(1), `Expected all 5 vehicle aspects, saw ${[...seenVeh]}`);
   assert.ok(seenPed.has(0) && seenPed.has(0.5) && seenPed.has(1), `Expected all 3 ped states (red/blinkOff/green), saw ${[...seenPed]}`);

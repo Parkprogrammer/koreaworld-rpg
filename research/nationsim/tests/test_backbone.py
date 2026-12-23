@@ -1466,6 +1466,205 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             fake_srv.shutdown()
             fake_srv.server_close()
 
+    def test_oracle_local_reply_and_snapshot_numeric_hardening(self):
+        # 1. Direct unit check of _oracle_local_reply, _macro_summary, and _build_world_snapshot
+        #    with hostile non-numeric, NaN, Inf, huge-int, and banned-punctuation inputs
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub._repo_context = {
+            "koreaIssues": {
+                "extinctionAndAging": {"measured": {"sigunguCount": 228, "extinctionRiskUnits": float("nan")}},
+                "seoulCityStructure": {"measured": {"publicSafetyAndCareFacts": "bad"}},
+            },
+            "digitalTwin": {"measured": {"buildings": 10**400}},
+        }
+        stub._calibration_summary = lambda: {"cycles": "bad"}
+        stub.hub = types.SimpleNamespace(
+            engine=types.SimpleNamespace(n=400),
+            agent_scale=1.0,
+            clock=WorldClock(),
+        )
+        stub.sim = {"game_s": 43200.0}
+        stub._activities = {"home": 200, "work": 200}
+        stub.hot = []
+        stub.minds_proxy = None
+        stub.macro_client = None
+        stub.mode = "idle"
+        stub.profile = "rtx5080-dev"
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 5,
+                "gameDay": 35,
+                "city": {"economy": {"cpiYoY": float("nan"), "unemployment": 3.4}, "governance": {"sat": float("inf")}},
+                "nation": {"economy": {"cpiYoY": 2.3, "rate": 10**400}, "governance": {"sat": True}},
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": 0.58,
+                    "age65SharePct": float("inf"),
+                    "extinctionRisk": {"units": 228, "riskUnits": 144, "highRiskUnits": "bad", "meanRiskIndex": float("nan")},
+                },
+            },
+            sentiment={
+                "sampleCount": "50",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": float("inf"),
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": 10**400},
+                    "tvdVsTargetShares": float("nan"),
+                },
+            },
+            news=[],
+            audit_report=None,
+            panel_survey=None,
+            cognition={
+                "sampleCount": "48",
+                "roles": {"neighbor_helper": 10, "bad\u2014role": float("nan")},
+                "roleShares": {"neighbor_helper": float("inf"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("nan"), "senior_check_in": 0.61},
+                "civicNorms": {"mutualAid": 0.58, "seniorCare": float("inf")},
+                "replanCountTotal": 10**400,
+                "replannedMinds": "bad",
+                "replanRate": float("nan"),
+                "lastShockTrigger": "heatwave\u2014alert",
+            },
+        )
+
+        snap = stub._build_world_snapshot()
+        # Strict JSON serialization with allow_nan=False must succeed
+        snap_json = json.dumps(snap, allow_nan=False)
+        self.assertIsNone(snap["macro_summary"]["seoul"]["cpiYoY"])
+        self.assertEqual(snap["macro_summary"]["seoul"]["unemployment"], 3.4)
+        self.assertIsNone(snap["macro_summary"]["nation"]["rate"])
+        self.assertIsNone(snap["macro_summary"]["nation"]["sat"])
+        self.assertIsNone(snap["macro_summary"]["demography"]["nationalTfr"])
+        self.assertIsNone(snap["sentiment"]["lonelyRate"])
+        self.assertIsNone(snap["sentiment"]["stressRate"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["totalPerDay"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["byLayer"]["household"])
+        self.assertEqual(snap["sentiment"]["contacts"]["byLayer"]["work"], 1.5)
+        self.assertEqual(snap["cognition_summary"]["sampleCount"], 48)
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["neighbor_helper"])
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["senior_care_ally"])
+        self.assertIsNone(snap["cognition_summary"]["norms"]["mutual_aid"])
+        self.assertEqual(snap["cognition_summary"]["norms"]["senior_check_in"], 0.61)
+        self.assertIsNone(snap["cognition_summary"]["replanCountTotal"])
+        self.assertNotIn("\u2014", snap["cognition_summary"]["lastShockTrigger"])
+        self.assertNotIn("NaN", snap_json)
+        self.assertNotIn("Infinity", snap_json)
+
+        hostile_world = {
+            "agents": 10**400,
+            "agent_scale": "bad",
+            "clock": {"hour": float("nan")},
+            "activities": {"home": 10**400, "work": "bad"},
+            "macro_summary": {
+                "week": "bad",
+                "seoul": {"cpiYoY": float("nan"), "unemployment": float("inf"), "sat": 62.0},
+                "nation": {"cpiYoY": 2.3, "unemployment": "bad", "rate": 10**400},
+                "activeShocks": "bad",
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": float("inf"),
+                    "age65SharePct": "bad",
+                    "youthRetentionIndex": 1.05,
+                    "extinctionRiskUnits": 144,
+                    "units": 228,
+                    "highRiskUnits": 10**400,
+                    "meanRiskIndex": float("nan"),
+                },
+            },
+            "sentiment": {
+                "sampleCount": "42",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": "4.81",
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": "bad", "community": 10**400, "transit": 0.15},
+                    "tvdVsTargetShares": float("inf"),
+                },
+            },
+            "panel_summary": {
+                "sampleCount": "30",
+                "weightedLifeSat": float("nan"),
+                "sdRatioVsRef": 10**400,
+                "modeCollapseRisk": "low",
+                "testRetestConsistency": float("inf"),
+            },
+            "cognition_summary": {
+                "sampleCount": "48",
+                "roleShares": {"neighbor_helper": float("nan"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("inf"), "senior_check_in": "bad"},
+                "replanCountTotal": 10**400,
+            },
+            "audit_summary": {"status": "ok", "score": float("nan"), "gapCount": "bad"},
+        }
+        banned_prompt = "서울\u00b7수도권 \u2014 지역소멸 \u2013 진단"
+        for scope in ("nation", "city", "repo"):
+            reply = stub._oracle_local_reply(banned_prompt, scope, hostile_world)
+            self.assertIsInstance(reply, str)
+            self.assertGreater(len(reply), 20)
+            self.assertIn("시민 인지 및 역할, 동적 재계획 [모형 추정", reply)
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, reply)
+            self.assertNotIn("nan", reply.lower())
+            self.assertNotIn("inf", reply.lower())
+
+        # 2. Live loopback POST /api/oracle with banned punctuation in prompt -> HTTP 200 and clean reply
+        #    and GET /api/cognition (503 when minds not configured, 400 on empty/banned-punct id)
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            code, _, res = _http_req(
+                f"http://{host}:{port}/api/oracle",
+                method="POST",
+                body={"prompt": banned_prompt, "scope": "nation"},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, res["reply"])
+            self.assertNotIn("nan", res["reply"].lower())
+            self.assertNotIn("inf", res["reply"].lower())
+
+            c503, _, r503 = _http_req(f"http://{host}:{port}/api/cognition")
+            self.assertEqual(c503, 503)
+            self.assertFalse(r503["ok"])
+            self.assertEqual(r503["error"], "minds_not_configured")
+
+            c400_empty, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=")
+            self.assertEqual(c400_empty, 400)
+            c400_ws, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=%20%20")
+            self.assertEqual(c400_ws, 400)
+            c400_punct, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=bad%E2%80%94id")
+            self.assertEqual(c400_punct, 400)
+        finally:
+            close_service(proc)
+
+        # 3. Direct unit check of _get_cognition_payload validation on whitespace, non-str, and banned punct
+        stub.minds_url = "http://127.0.0.1:9999"
+        stub.mind_social_client = types.SimpleNamespace(get_cognition=lambda _mid=None: {"ok": True})
+        stub.http_pool = None
+
+        async def _check_bad_mids():
+            for bad in ("   ", "", 123, ["x"], "bad\u2014id", "bad\u2013id", "bad\u00b7id"):
+                code, payload = await stub._get_cognition_payload(bad)
+                self.assertEqual(code, 400, f"expected 400 for mid={bad!r}, got {code}")
+                self.assertFalse(payload["ok"])
+                self.assertEqual(payload["error"], "bad_request")
+                self.assertTrue(payload["estimated"])
+
+        asyncio.run(_check_bad_mids())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,11 @@ In the first pass the podium looked like a checkerboard and the roof screens wer
 
 - [건물 자료 / Building data](https://ko.wikipedia.org/wiki/포스코E%26C타워). 39층, 185 m인 업무동 두 동이다. 동북아무역타워로 알려진 포스코타워 송도와 다른 건물이다. Two 39-storey, 185 m offices share a base. The separate POSCO Tower Songdo remains in place.
 - [주간 / Day](https://commons.wikimedia.org/wiki/File:Songdo_International_Business_District_24.JPG), [야경 / Night](https://commons.wikimedia.org/wiki/File:도시의탄생.jpg). 유리 외벽, 경사 지붕, 사선 조명과 저층부를 참고했다. Photos informed the glazing, diagonal lights, roof pitch and podium. No logos or photographic textures are included.
-- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. KR -61,38 #14. 15개 꼭짓점으로 된 하나의 지상 윤곽과 게임 지형 높이 3 m를 사용했다. 두 동의 위치, 옥상 설비, 저층부 높이, 창 간격과 점등은 추정했다. The KR feature records one 15-point footprint. Tower offsets, roof equipment, the five-storey base, facade spacing and evening lights are estimates. The offices have distinct collision surfaces and distance models.
+- [V-World](https://www.vworld.kr/), [Overture Maps](https://overturemaps.org/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. KR -61,38 #14. 15개 꼭짓점으로 된 하나의 지상 윤곽과 게임 지형 높이 3 m를 사용했다. 두 동의 위치, 옥상 설비, 저층부 높이, 창 간격과 점등은 추정했다. The KR feature records one 15-point footprint. Tower offsets, roof equipment, the five-storey base, facade spacing and evening lights are estimates. The offices have distinct collision surfaces and distance models.
+
+북쪽 업무동이 저층부 바깥으로 5.1m까지 돌출되는 곳은 아래쪽을 마감하고 지상 보행 공간을 남겼다. 돌출 길이는 게임 모델에서 측정했다.
+
+The north office projects up to 5.1 m beyond the podium in the model. The slab has a finished underside and the space below it remains open at street level.
 
 ## 재생성 / Rebuild
 

@@ -68,7 +68,7 @@ export function parcelAt(index,fingerprint,lower){
   return {p,x,z,dem,high,low,fitHeight,origin:manifest.origin};
 }
 
-export function installRetail(site,definition,asset,farShapes,english){
+export function installRetail(site,definition,asset,farShapes,english,wallTags){
   const {x,z,dem,fitHeight,origin:o}=site;
   const {id,name}=definition;
   const path='models/heroes/'+id+'.glb';
@@ -95,15 +95,27 @@ export function installRetail(site,definition,asset,farShapes,english){
     if(prior.length)Object.assign(prior[0],landmark);
     else data.meta.push(landmark);
     if(farShapes)data.farShapes[id]=farShapes;
+    if(wallTags){
+      assert.equal(wallTags.length,farShapes.length);
+      data.skyline.walls[id]=wallTags;
+    }
   });
   edit('data/world-static.json',data=>{
     assert.ok(!data.heroLandmarks.some(m=>m.id===id || m.name===name));
     data.landmarkDemY[id]=fixed(dem);
   });
-  const dict='i18n/en.json',en=read(dict).toString();
-  const text=JSON.parse(en)[name]?en:
-    en.replace(/\n}(\n?)$/, ',\n  '+JSON.stringify(name)+': '+JSON.stringify(english)+'\n}$1');
-  assert.equal(JSON.parse(text)[name],english);
+  const dict='i18n/en.json';
+  let text=read(dict).toString();
+  const names=JSON.parse(text);
+  for(const {name:key,english:value} of [{name,english},...(site.addresses??[])]){
+    assert.ok(key && value);
+    if(!Object.hasOwn(names,key)){
+      text=text.replace(/\n}(\n?)$/,(_,end)=>',\n  '+JSON.stringify(key)+': '+JSON.stringify(value)+'\n}'+end);
+      assert.equal(JSON.parse(text)[key],value,'could not add '+key);
+      names[key]=value;
+    }
+    assert.equal(names[key],value);
+  }
   updates.set(dict,Buffer.from(text));
   const changed=[...updates].filter(([p,b])=>!existsSync(resolve('public',p))||!b.equals(read(p)));
   if(process.argv.includes('--check')){

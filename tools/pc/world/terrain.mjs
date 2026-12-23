@@ -6,13 +6,14 @@ import { readFileSync,observe } from './build-inputs.mjs';
 import { crossingMarks } from './markings.mjs';
 import { roadInputs } from './streets.mjs';
 import { inflateRawSync } from 'node:zlib';
-import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
+import { grade } from '../../../public/airports/layout.js';
+import { decodeChunk, decodeTerrainTile, encodeTerrainTile, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
 import { SEOUL_DISTRICT_BOUNDARIES_URL,setSeoulDistrictBoundaries } from '../../../src/districts.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
 import { setHanRiverData } from '../../../src/hanriver.js';
-import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, decodeSurfaceTile, sampleTri, settleBankTrees } from '../../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, decodeSurfaceTile, lowTiles, sampleTri, settleBankTrees } from '../../../src/streamer.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import '../../../scripts/lib/han-river.mjs';
 
@@ -108,8 +109,9 @@ export async function openMap() {
           !kr.demMissed(tx,tz) || kr.demWait(tx,tz))) return prior.value;
       if (!prior && cache.size>=32) cache.delete(cache.keys().next().value);
       const entry={pending:!local.has(key)};
-      entry.value=entry.pending ? kr.buildTerrain(tx,tz)
-        : bytes(manifest.terrain.template.replace('{tx}',tx).replace('{tz}',tz));
+      const fit=buf=>buf && grade(buf,tx,tz,decodeTerrainTile,encodeTerrainTile);
+      entry.value=entry.pending ? kr.buildTerrain(tx,tz).then(fit)
+        : fit(bytes(manifest.terrain.template.replace('{tx}',tx).replace('{tz}',tz)));
       cache.set(key,entry);
       if (entry.pending) entry.value.then(()=>{entry.pending=false;},()=>{
         if (cache.get(key)===entry) cache.delete(key);
@@ -155,7 +157,8 @@ export async function openMap() {
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
       const {nbBufs,hd}=await roadInputs(x,z,lod,!entry,neighbour);
       return chunkTask(manifest,kr,x,z,{key,lod,buffer:raw,demBuf,extraDemBufs,arch:undefined,
-        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd});
+        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd,
+        low:entry ? lowTiles([demBuf,...extraDemBufs],new Set(manifest.terrain.tiles)) : null});
     }
     let districts;
     async function buildings(tx,tz,close) {

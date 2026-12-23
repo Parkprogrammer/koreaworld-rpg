@@ -6,7 +6,9 @@
 // Run: node tests/alley-life.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { parkedIn, riser, wallKit, mirrorSpot, cctvSpot, binSpots, keepSpots, segGrid, pip } from '../public/props-ext/alley-life.js';
+import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
+import { createAlleyLife, parkedIn, riser, wallKit, mirrorSpot, cctvSpot, binSpots, keepSpots, segGrid, pip } from '../public/props-ext/alley-life.js';
 
 // Keep the coarse rejection in pkTile in sync with the actual alley
 // catalogue. An empty tile consists of just the eight byte header.
@@ -26,16 +28,29 @@ const P = [0, 0, 10, 0, 10, 12, 0, 12];
 const ways = { '0,0': [{ c: 5, w: 4, pts: [[-3, 14], [60, 14]] }, { c: 4, w: 6, pts: [[-3, -40], [-3, 60]] }] };
 const cls = segGrid((a, b) => ways[a + ',' + b] || [], 0, 0);
 assert.equal(cls(20, 14, .5), 5); assert.equal(cls(-3, 5, .5), 4); assert.equal(cls(20, 30, .5), 9);
+// Two ways meet in a negative grid cell at a chunk boundary. The wider
+// surface reaches into the next cell. Preserve way order and class limits.
+const diagonal = { c: 4, w: 7, pts: [[-10, -10], [-10, 20]] };
+const side = { c: 6, w: 4, pts: [[-12, -5], [1, -5]] };
+const first = { c: 5, w: 3, pts: [[-12, -5], [1, -5]] };
+const corner = segGrid((a, b) => b ? [] : a === -1 ? [
+  { ...side, c: 2 }, { ...first, bridge: 1 }, { ...first, ys: [1, 1] }, diagonal, side,
+] : a ? [] : [first], 0, 0);
+assert.equal(corner.crossUpTo(5)(-10, -5, 0, 1), first, 'skip parallel, bridges and class 6');
+assert.equal(corner.crossUpTo(6)(-10, -5, 0, 1), side, 'first qualifying road across chunks');
+assert.equal(corner.crossUpTo(5)(-13.99, 1, 1, 0), diagonal, 'allow the road margin across cells');
+assert.equal(corner.crossUpTo(5)(-14, 1, 1, 0), null, 'strict half width plus half a metre');
+
 let made = 0, fails = 0;
 for (let seed = 0; seed < 400; seed++) {
   const B = riser(P, 0, 13.3, cls, () => false, seed);
   if (!B) continue;
   made++;
-  const ys = B.filter(b => b[6] === 1).map(b => b[1]);
+  const ys = B.filter(b => b[6] === 8).map(b => b[1]);
   assert.ok(ys.length >= 1 && ys.length <= 4, 'meter count');
   for (const y of ys) assert.ok(y >= 1.6 && y <= 2, 'meter centre height ' + y);
   // meters stay inside the 0.85 m between the wall end and the first window
-  for (const b of B.filter(b => b[6] === 1)) { const e = Math.min(Math.hypot(b[0], b[2] - 12), Math.hypot(b[0] - 10, b[2] - 12), Math.hypot(b[0], b[2]), Math.hypot(b[0] - 10, b[2]), Math.hypot(b[0] - 10, b[2] - 12)); assert.ok(e < .9, 'meter by the wall end ' + e.toFixed(2)); }
+  for (const b of B.filter(b => b[6] === 8)) { const e = Math.min(Math.hypot(b[0], b[2] - 12), Math.hypot(b[0] - 10, b[2] - 12), Math.hypot(b[0], b[2]), Math.hypot(b[0] - 10, b[2]), Math.hypot(b[0] - 10, b[2] - 12)); assert.ok(e < .9, 'meter by the wall end ' + e.toFixed(2)); }
   assert.equal(B.filter(b => b[6] === 0 && b[4] > 5).length, 1, 'one tall riser');
   assert.equal(B.filter(b => b[6] === 0 && b[3] > .5 && b[1] > 4).length, 3, 'a branch at each of the 3 upper floors');
   for (const [x, , z] of B) {
@@ -78,6 +93,19 @@ for (let seed = 0; seed < 400; seed++) {
 }
 assert.ok(pipes > 280 && pipes < 400, 'downpipes on most such houses ' + pipes);
 assert.ok(acs > 300 && acs < 700, 'about 0.4 units per upper floor ' + acs);
+// a one storey house on the same alley: pipes, meter, flue and vent stay between the ground and the roof edge, hug the wall and keep off the window
+{
+  const Q = [0, 6, 5, 6, 5, 12, 0, 12], seen = { riser: 0, flue: 0, vent: 0 };
+  for (let seed = 0; seed < 80; seed++) {
+    const r = riser(Q, 0, 3.8, cls, () => false, seed), K = wallKit(Q, 3.8, 0, cls, () => false, seed, r ? [[r[0][0], r[0][2]]] : []) || [];
+    for (const b of [...r || [], ...K]) assert.ok(b[1] - b[4] / 2 > -.01 && b[1] + b[4] / 2 < 3.81 && !pip(b[0], b[2], Q), 'low house: ' + b);
+    const south = K.length && K[0][2] > 12, flue = K.find(b => b[5] === .07 && b[3] === .13), vent = K.find(b => b[3] === .24 && b[4] === .2);
+    seen.riser += !!r; seen.flue += !!flue; seen.vent += !!vent;
+    if (south) for (const b of [flue, vent]) if (b) assert.ok(Math.min(b[0], 5 - b[0]) < .7, 'beside the window');
+  }
+  assert.ok(Object.values(seen).every(n => n > 15), 'low houses are dressed: ' + JSON.stringify(seen));
+  assert.equal(riser(Q, 0, 3, cls, () => false, 1), null, 'too low for the meters');
+}
 for (let seed = 0; seed < 30; seed++) assert.equal(wallKit(P, 13.3, 0, main, () => false, seed), null, 'no kit on main road frontage');
 // mirror: alley (class 5, 4 m) running north and ending at z = 0 on an east-west local street (class 4, 6 m)
 const W = { '0,0': [{ c: 5, w: 4, pts: [[0, 40], [0, 0]] }, { c: 4, w: 6, pts: [[-60, -3], [60, -3]] }] };
@@ -138,4 +166,130 @@ for (let seed = 0; seed < 300; seed++) {
   }
 }
 assert.ok(ks / 300 > 1.6 && ks / 300 < 3.2, 'markers per 300 m ' + (ks / 300).toFixed(2));
+// Run the layer with the game's collider and a controlled frame queue.
+// A slow shop file must not keep the generator running or restore old posts.
+async function streamedAlleys() {
+  const scene = new THREE.Scene(), collider = new ChunkCollider(), roads = new Map();
+  const frames = new Map(), requests = [], saved = new Map();
+  const pos = { x: 47 * 500 + 250, z: 250 };
+  const other = { x0: 1, z0: 1, x1: 3, z1: 3, pts: [1,1,3,1,3,3,1,3], top: 2 };
+  collider.addExtra([other]);
+  function build(tx) {
+    const x = tx * 500 + 85, houses = [], key = tx + ',0';
+    const ways = [{ c: 4, w: 6, pts: [[x, 85], [x, 415]] }];
+    for (const z of [235, 266, 297]) {
+      ways.push({ c: 5, w: 4, pts: [[x, z], [x + 38, z]] });
+      for (const d of [5, 17, 29]) {
+        const x0 = x + d, z0 = z + 2.5, x1 = x0 + 10, z1 = z0 + 12;
+        houses.push({ x0, x1, z0, z1, top: 13.3, pts: [x0,z0,x1,z0,x1,z1,x0,z1] });
+      }
+    }
+    roads.set(key, ways);
+    collider.setChunk(key, houses);
+  }
+  let tick, layer, frame = 0, time = 0, resume;
+  const slow = new Promise(resolve => { resume = resolve; });
+  const streamer = {
+    collider, committedCount: 0,
+    isChunkLoaded: (x, z) => roads.has(x + ',' + z),
+    roadsOfChunk: (x, z) => roads.get(x + ',' + z) || [],
+    shopsAt(x) { requests.push(x); return x === 47 ? slow : Promise.reject(new Error('offline')); },
+  };
+  async function flush() {
+    for (let i = 0; i < 10; i++) {
+      await new Promise(resolve => setImmediate(resolve));
+      if (!frames.size) return;
+      const jobs = [...frames.values()];
+      frames.clear();
+      for (const job of jobs) job();
+    }
+    assert.fail('pending network work kept requesting frames');
+  }
+  const context = { fillRect() {}, fillText() {}, strokeRect() {} };
+  const globals = {
+    __game: { st: { pos }, streamer, heightAt: () => 0 },
+    document: { baseURI: 'http://localhost/', createElement: () => ({ getContext: () => context }) },
+    fetch: async () => ({ json: async () => [] }),
+    requestAnimationFrame(fn) { frames.set(++frame, fn); return frame; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+    setInterval(fn) { tick = fn; return 1; },
+    clearInterval() { tick = null; },
+    performance: { now: () => time += .1 },
+  };
+  try {
+    for (const [k, value] of Object.entries(globals)) {
+      saved.set(k, Object.getOwnPropertyDescriptor(globalThis, k));
+      Object.defineProperty(globalThis, k, { configurable: true, value });
+    }
+    build(47); build(51);
+    layer = createAlleyLife({ THREE }, scene);
+    tick(); await flush();
+    tick(); await flush();
+    assert.deepEqual(requests, [47], 'one request for a pending chunk');
+    pos.x += 2000;
+    tick(); await flush();
+    assert.deepEqual(requests, [47, 51]);
+    assert.ok(layer.count.every(n => n > 0));
+    const posts = collider.extra.slice(1);
+    assert.ok(posts.length && posts.every(p => p.x0 > 51 * 500));
+    const p = { x: (posts[0].x0 + posts[0].x1) / 2, z: (posts[0].z0 + posts[0].z1) / 2 };
+    assert.ok(collider.hits(p, .05));
+    resume([]); await flush();
+    assert.deepEqual(collider.extra, [other, ...posts], 'late result ignored');
+
+    // Replace the near chunk, reload it, then demote it to mid. The
+    // player and the streamer's coarse commit counter never move.
+    const original = layer.count;
+    collider.lastRoof = posts[0];
+    collider.setChunk('51,0', [other]); roads.set('51,0', []);
+    tick(); await flush();
+    assert.deepEqual(layer.count, [0, 0]);
+    assert.equal(collider.lastRoof, null);
+    assert.equal(collider.hits(p, .05), false);
+    build(51); tick(); await flush();
+    assert.deepEqual(layer.count, original);
+    collider.setChunk('51,0', null);
+    tick(); await flush();
+    assert.deepEqual(layer.count, [0, 0]);
+    assert.deepEqual(collider.extra, [other]);
+    // Both chunks are in range. The first waits while the second draws.
+    // Completing the earlier request after disposal must not revive it.
+    let finish;
+    const waiting = new Promise(resolve => { finish = resolve; });
+    const started = [];
+    streamer.shopsAt = x => { started.push(x); return x === 50 ? waiting : []; };
+    pos.x = 51 * 500;
+    build(50); build(51); tick(); await flush();
+    assert.deepEqual(started, [50, 51]);
+    assert.ok(layer.count.every(n => n > 0));
+    assert.ok(collider.extra.length > 1 && collider.extra.slice(1).every(q => q.x0 > pos.x));
+    layer.dispose();
+    finish([]); await flush();
+    assert.deepEqual(layer.count, [0, 0]);
+    assert.deepEqual(collider.extra, [other]);
+    assert.equal(scene.children.length, 0);
+    assert.equal(frames.size, 0);
+    assert.equal(tick, null);
+  } finally {
+    layer?.dispose();
+    for (const [k, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, k, descriptor);
+      else delete globalThis[k];
+    }
+  }
+}
+await streamedAlleys();
+
+// garden walls: a coping and a shadow box a piece, piers at both ends and no closer than 2.4 m between, other civic boxes left alone
+{
+  const { wallTrim } = await import('../public/props-ext/house-walls.js');
+  const piece = (x, y = 0, l = 2, yaw = 0) => ({ x, y, z: 0, yaw, s: [l, 2.1, .19], col: [.5, .25, .16] });
+  const run = [{ x: 0, y: 0, z: 0, yaw: 0, s: [5, .3, 3], col: [1, 1, 1] }, piece(0), piece(2, .2), piece(4, .3), piece(30)], out = wallTrim(run);
+  const piers = out.filter(b => b[4] === .31), caps = out.filter(b => b[6] === .27);
+  assert.equal(caps.length, 4);
+  assert.deepEqual(piers.map(p => p[0]), [-1, 3, 5, 29, 31]);
+  assert.ok(piers.every(p => p[1] + p[5] / 2 > 2.1 && p[1] - p[5] / 2 <= .3), 'piers from the ground to above the coping');
+  assert.deepEqual(wallTrim([run[0]]), []);
+}
+
 console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs, cctv: cs, binGroups: groups, bins: bs, keep: ks });
