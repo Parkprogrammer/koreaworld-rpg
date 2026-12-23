@@ -84,13 +84,16 @@ for (const id of ids.filter(id => !/plane|heli|boat/.test(specs[id].kind))) {
 // 5. 앉은 몸을 한 메시로 굳히고, 내리면 원래 메시와 그림자, 뼈가 돌아온다
 {
   const model = Models.create('sedan_c'); scene.add(model, tall.obj);
+  model.position.set(-2200, 40, 9400); model.rotation.y = 2; // 세계 원점에서 먼 곳에서도 몸이 흩어지지 않는다
   const parts = []; tall.obj.traverse(o => { if (o.isMesh) parts.push([o, o.visible, o.castShadow]); });
   const bones = []; tall.obj.traverse(o => { if (o.isBone) bones.push([o, o.quaternion.clone(), o.position.clone()]); });
   const n = { o: tall.obj, d: tall }; tall.step = () => {}; // 걷는 자세가 섞이지 않게
   sitIn(THREE, n, model, cabinOf('sedan_c', model, specs.sedan_c), 0, true, .016);
   let drawn = 0; tall.obj.traverse(o => { if (o.isMesh && o.visible) drawn++; });
   assert.ok(tall.obj.getObjectByName('seated-body') && drawn < parts.filter(p => p[1]).length, `그리기 ${drawn}회`);
-  assert.ok(tall.obj.getObjectByName('seated-body').geometry.attributes.position.array.every(Number.isFinite));
+  const body = tall.obj.getObjectByName('seated-body').geometry; body.computeBoundingBox();
+  const size = body.boundingBox.getSize(new THREE.Vector3());
+  assert.ok(size.x < 1.2 && size.y > .9 && size.y < 1.6 && size.z < 1.6, `굳힌 몸 크기 ${size.toArray().map(v => v.toFixed(2))}`);
   n.fit.clear();
   assert.ok(!tall.obj.getObjectByName('seated-body'));
   for (const [o, v, s] of parts) { assert.equal(o.visible, v, o.name); assert.equal(o.castShadow, s, o.name); }

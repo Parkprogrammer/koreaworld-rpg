@@ -147,7 +147,7 @@ export function fitSeat(THREE, w, cabin, i, drives) {
 // 앉은 몸은 움직이지 않으므로, 무늬 없는 옷과 살, 머리카락, 신발을 지금 자세로 굳혀 한 메시로 그린다(그리기 6회 이상을 1회로).
 // 얼굴과 무늬 있는 옷은 원래 메시를 그대로 둔다. 차 지붕이 해를 가리므로 앉은 사람은 그림자를 따로 그리지 않는다
 const packs = new WeakMap();
-const plain = o => o.isMesh && o.visible && !o.isInstancedMesh && !o.material.transparent && !o.material.length && o.name !== 'avatar-face' && !o.userData.packed && o.geometry.attributes.position?.count
+const plain = o => o.isMesh && o.visible && o.material.visible && !o.isInstancedMesh && !o.material.transparent && !o.material.length && o.name !== 'avatar-face' && !o.userData.packed && o.geometry.attributes.position?.count
   && (o.material.isMeshToonMaterial || o.material.isMeshBasicMaterial && !o.material.map) && /onBeforeCompile/.test(o.material.customProgramCacheKey());
 const look = o => o.material.id + ':' + o.material.color.getHex();
 export function unpack(w) {
@@ -162,14 +162,15 @@ export function pack(THREE, w) {
   unpack(w);
   w.updateWorldMatrix(true, true);
   const list = [], shade = []; w.traverse(o => { if (o.isMesh && o.castShadow) shade.push(o); if (plain(o)) list.push(o); });
-  const toon = list.find(o => o.material.isMeshToonMaterial)?.material; if (!toon) return;
+  const toons = list.map(o => o.material).filter(m => m.isMeshToonMaterial), toon = toons.find(m => m.customProgramCacheKey().startsWith('koop-surface-onBefore')) || toons[0]; if (!toon) return;
   let n = 0; for (const o of list) n += o.geometry.index?.count ?? o.geometry.attributes.position.count;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), inv = new THREE.Matrix4().copy(w.matrixWorld).invert(), M = new THREE.Matrix4(), B = new THREE.Matrix4();
   let at = 0;
   for (const o of list) {
     const g = o.geometry, A = g.attributes, ix = g.index?.array, m = ix ? ix.length : A.position.count, c = o.material.color, bones = o.isSkinnedMesh && o.skeleton;
     let mats = null;
-    if (bones) { bones.update(); mats = bones.bones.map((_, k) => B.fromArray(bones.boneMatrices, k * 16).premultiply(inv).multiply(o.bindMatrix).elements.slice()); } else M.multiplyMatrices(inv, o.matrixWorld);
+    // 스켈레톤의 boneMatrices는 avatar.js가 첫 관절 기준으로 옮겨 두므로 뼈에서 바로 구한다
+    if (bones) mats = bones.bones.map((b, k) => B.multiplyMatrices(inv, b.matrixWorld).multiply(bones.boneInverses[k]).multiply(o.bindMatrix).elements.slice()); else M.multiplyMatrices(inv, o.matrixWorld);
     const done = new Map(), e = new Float64Array(16);
     for (let t = 0; t < m; t++, at += 3) {
       const i = ix ? ix[t] : t, was = done.get(i);
@@ -184,7 +185,7 @@ export function pack(THREE, w) {
   }
   const g = new THREE.BufferGeometry();
   for (const [k, a] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(k, new THREE.BufferAttribute(a, 3));
-  const mat = toon.clone(); mat.onBeforeCompile = toon.onBeforeCompile; mat.customProgramCacheKey = toon.customProgramCacheKey; mat.color.set(0xffffff); mat.map = null; mat.vertexColors = true;
+  const mat = toon.clone(); mat.onBeforeCompile = toon.onBeforeCompile; mat.customProgramCacheKey = toon.customProgramCacheKey; mat.color.set(0xffffff); mat.map = null; mat.vertexColors = true; mat.side = THREE.DoubleSide;
   const mesh = new THREE.Mesh(g, mat), p = { mesh, hid: list, look: list.map(look), shade }; mesh.name = 'seated-body'; mesh.userData.packed = true; mesh.raycast = () => {};
   packs.set(w, p); for (const o of shade) o.castShadow = false;
   w.add(mesh);
