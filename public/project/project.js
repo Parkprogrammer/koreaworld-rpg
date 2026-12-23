@@ -135,8 +135,11 @@
       if (view) {
         // The eye stays at the cube centre on both sides of an orientation change.
         focal = Math.max(w*.53, h*.77, 1) * scale;
-        sphere.style.perspective = focal + 'px';
-        faces.style.transform = 'translateZ('+focal+'px) rotateX('+pitch+'rad) rotateY('+yaw+'rad)';
+        if (view.projector) view.projector.draw(w, h, focal, yaw, pitch);
+        else {
+          sphere.style.perspective = focal + 'px';
+          faces.style.transform = 'translateZ('+focal+'px) rotateX('+pitch+'rad) rotateY('+yaw+'rad)';
+        }
         const angle = view.heading + yaw/rad;
         bearing.textContent = String((Math.round(angle)%360+360)%360).padStart(3,'0') + '°';
         north.style.transform = 'rotate('+(-angle)+'deg)';
@@ -419,6 +422,32 @@
     }
     slider.oninput = divide;
     divide();
+    let depth, projector;
+    function hasDepth(front) {
+      if (depth != null) return depth;
+      // Some browsers accept preserve-3d but draw the six images in one plane.
+      // At a distance equal to the focal length the front should be half size.
+      sphere.hidden = false;
+      sphere.style.perspective = '766px';
+      faces.style.transform = 'none';
+      const width = front.getBoundingClientRect().width;
+      depth = width > 0 && Math.abs(width - front.clientWidth/2) < 2;
+      sphere.hidden = true;
+      faces.hidden = !depth;
+      return depth;
+    }
+    function originalView() {
+      releaseViews();
+      full.hidden = false;
+      sphere.hidden = study.hidden = true;
+      caption.textContent = mode === 'compare'
+        ? pick('비교 이미지를 불러오지 못해 원래 풍경을 표시합니다.', 'Comparison unavailable. Showing the original view.')
+        : pick('360도 풍경을 불러오지 못해 원래 풍경을 표시합니다.', 'Panorama unavailable. Showing the original view.');
+      zoomTools.hidden = false;
+      selectMode('photo');
+      lens.reset(crops[slide][2]);
+      lens.frame();
+    }
     async function loadScene(rev, preset) {
       const [file] = views[slide];
       caption.textContent = pick('풍경을 불러오는 중입니다.', 'Loading views…');
@@ -447,10 +476,19 @@
           faces.replaceChildren(...images);
           await Promise.all(images.map(img => img.decode()));
           if (revision !== rev) return;
+          if (!hasDepth(images[0])) {
+            const { projectSphere } = await import('./panorama.js');
+            if (revision !== rev) return;
+            projector ??= projectSphere(sphere, active => {
+              projector = null;
+              if (active) originalView();
+            });
+            projector.set(images);
+          }
           full.hidden = true;
           sphere.hidden = false;
           zoomTools.hidden = false;
-          lens.reset(null, angles[file], preset);
+          lens.reset(null, {...angles[file], projector}, preset);
           const hint = matchMedia('(pointer:coarse)').matches
             ? pick('밀어서 둘러보고 두 손가락으로 확대하세요.', 'Drag to look around. Pinch to zoom.')
             : pick('드래그하거나 방향키로 둘러보세요.', 'Drag or use the arrow keys to look around.');
@@ -458,15 +496,7 @@
         }
         share.hidden = false;
       } catch {
-        if (revision !== rev) return;
-        releaseViews();
-        caption.textContent = mode === 'compare'
-          ? pick('비교 이미지를 불러오지 못해 원래 풍경을 표시합니다.', 'Comparison unavailable. Showing the original view.')
-          : pick('360도 풍경을 불러오지 못해 원래 풍경을 표시합니다.', 'Panorama unavailable. Showing the original view.');
-        zoomTools.hidden = false;
-        selectMode('photo');
-        lens.reset(crops[slide][2]);
-        lens.frame();
+        if (revision === rev) originalView();
       } finally {
         if (revision === rev) viewer.removeAttribute('aria-busy');
       }
@@ -475,6 +505,7 @@
       clearCopy();
       share.hidden = true;
       for (const image of [day, night, ...faces.children]) image.removeAttribute('src');
+      projector?.clear();
       faces.replaceChildren();
     }
     function preview(step, preset = null) {
