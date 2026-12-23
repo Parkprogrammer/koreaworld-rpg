@@ -42,13 +42,23 @@ function kidPlan(age) {
 }
 const kidRest = () => [[10.5, 12, 'park_leisure', 'leisure', 1.05, 0, 'park_leisure'], [15, 17.5, 'social_chat', 'leisure', 1.05, 0, 'evening_hangout'], [0, 24, 'home_rest', 'home', 1, 1, 'home_rest']];
 
+// 이름 있는 시민의 가구 유형('배우자,자녀와 거주')은 그 시민 자리에서 적은 말이다. 대화와 프로필이 읽으므로 자녀, 부모, 손주에게는 그들 자리의 말로 바꾼다 (155회차).
+//   거리 시민의 '4인 가구'나 '기타2세대'는 누구에게나 같다
+export function kinType(n, k, fam = familyOf(n)) {
+  const ft = String(n.family_type || ''), has = x => fam.some(f => f.k === x);
+  if (/인(?: 이상)? 가구$|^부부 가구$|^기타/.test(ft)) return ft;
+  if (k === 'ch') return has('sp') ? '부모와 동거' : /여/.test(n.sex || '') ? '어머니와 동거' : '아버지와 동거';
+  if (k === 'mo' || k === 'fa') return has('mo') && has('fa') ? '배우자,자녀와 거주' : '자녀와 거주 (한부모)';
+  return k === 'gc' ? '조부모와 동거' : ft;
+}
+
 /** 가족 시민들. pool = 실제 시민(일과 plan, planW, planR이 붙은 것), o.school = {lat, lon} 가까운 학교(없으면 null) */
 export function famCitizens(n, pool = [], o = {}) {
   pool = real(pool);
-  const fam = familyOf(n).slice(0, 3), sp = spouseOf(n, fam), out = [];
+  const full = familyOf(n), fam = full.slice(0, 3), sp = spouseOf(n, fam), out = [];
   fam.forEach((m, i) => {
     const P = famPerson(n, m.k, i), uuid = `${n.uuid}:fam:${m.k}${i}`, name = famName(n, m.k, i, pool, fam);
-    const home = { ...n.anchors.home }, base = { uuid, displayName: name, sex: P.sex, age: P.age, family_type: n.family_type, districtShort: n.districtShort, district: n.district,
+    const home = { ...n.anchors.home }, base = { uuid, displayName: name, sex: P.sex, age: P.age, family_type: kinType(n, m.k, full), districtShort: n.districtShort, district: n.district,
       housing_type: n.housing_type, fam: { of: n.uuid, k: m.k, l: m.l }, rel: [[n.uuid, 'f', 0.9]] };
     if (P.age < 20) {
       const sc = o.school ? { ...o.school, label: o.school.label || '학교' } : { ...n.anchors.shelter };

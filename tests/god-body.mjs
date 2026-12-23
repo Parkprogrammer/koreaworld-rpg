@@ -507,3 +507,13 @@ console.log('god-body family and wallet: ok');
   for (const [age, occupation, family_type] of [[21, '대학생', '부모와 동거'], [10, '초등학생', '부모와 동거']]) { const m = monthOf({ uuid: 'k', age, occupation, family_type }, t); assert.ok(m.save >= 0, 'children and students live within their allowance'); }
   console.log('months in the red: wage 220', lo.dip.toFixed(2), '370', mid.dip.toFixed(2), '900', hi.dip.toFixed(2), '| dry wallets', empty, 'of 300');
 }
+
+// 식구의 가구 유형은 그 식구 자리의 말이다: 7살 아이가 '배우자, 자녀랑 같이' 산다고 말하지 않는다
+{
+  const F = await import('../public/god/family.js'), an = { home: { lat: 37.55, lon: 126.9, label: '서울 마포구' } };
+  const of = (age, family_type, k, sex = '여자') => F.famCitizens({ uuid: 'kt' + age, displayName: '김하나', sex, age, occupation: '사무원', family_type, anchors: an }, []).find(c => c.fam.k === k)?.family_type;
+  assert.equal(of(42, '배우자,자녀와 거주', 'ch'), '부모와 동거'); assert.equal(of(42, '배우자,자녀와 거주', 'sp'), '배우자,자녀와 거주');
+  assert.equal(of(42, '자녀와 거주 (한부모)', 'ch'), '어머니와 동거'); assert.equal(of(42, '자녀와 거주 (한부모)', 'ch', '남자'), '아버지와 동거');
+  assert.equal(of(24, '부모와 동거', 'mo'), '배우자,자녀와 거주'); assert.equal(of(24, '어머니와 동거', 'mo'), '자녀와 거주 (한부모)');
+  assert.equal(of(70, '손자녀와 거주', 'gc'), '조부모와 동거'); assert.equal(of(24, '4인 가구', 'mo'), '4인 가구');
+}
