@@ -225,6 +225,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
     assert.deepEqual(imps, ['./han-parts.js']);
+  } else if (f === 'public/app-ext/kerb-line.js') {
+    // Fences stop at the same crossings that the walkers use.
+    assert.deepEqual(imps, ['../npc/crosswalk.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
