@@ -48,29 +48,57 @@ export function span(q, p) {
   return [new Float32Array(far), new Float32Array(near)];
 }
 
-/** the drops from a pole to the walls of the nearest houses (five at most, within 18 m): power from the rack, telephone and cable
- *  from the bundle under it. Buildings over seven floors take their lines underground. */
+// The wire is fixed to the wall like the real ones: to a bracket CORNER m from the end of a wall that faces the pole, level with a floor slab,
+// where no window is. public/props-ext/drop-fittings.js draws the bracket and what hangs from it.
+const CORNER = .12, ARM = .3;
+
+/** the drops from a pole to the nearest houses (five at most, within 18 m): power from the rack, telephone and cable from the bundle
+ *  under it to the same bracket. Buildings over seven floors take their lines underground.
+ *  p.ends: where they end: { x, y, z: foot of the bracket on the wall, ux, uz: along the wall away from its near end, nx, nz: out of it, L: length of the wall, b: the building }. */
 export function drops(p) {
-  const around = new Set(), hits = [], far = [], near = [];
+  const around = new Set(), hits = [], far = [], near = [], ends = p.ends = [], H = globalThis.__game?.heightAt;
+  const within = (x, z, b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && inside(x, z, b.pts);
   for (let i = 0; i < 9; i++) for (const b of p.at(p.x + (i % 3 - 1) * 18, p.z + Math.floor(i / 3) * 18 - 18)) around.add(b);
-  for (const { pts, top } of around) {
-    if (top <= p.y + 3 || top >= p.y + 24) continue;
-    let m = [18];
-    for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
-      const ex = pts[i] - pts[j], ez = pts[i + 1] - pts[j + 1], t = Math.max(0, Math.min(1, ((p.x - pts[j]) * ex + (p.z - pts[j + 1]) * ez) / (ex * ex + ez * ez || 1)));
-      const x = pts[j] + ex * t - p.x, z = pts[j + 1] + ez * t - p.z, d = Math.hypot(x, z);
-      if (d < m[0]) m = [d, x, z, Math.min(top - p.y - .4, 5.2 + hash(x, z) * 1.8)];
+  for (const b of around) {
+    const { pts, top } = b, n = pts.length;
+    if (top <= p.y + 3 || top >= p.y + 24 || n < 6 || b.tank || b.ledge || b.bx !== undefined) continue;
+    let s = 0;
+    const spots = [];
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) s += pts[j] * pts[i + 1] - pts[i] * pts[j + 1];
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+      const ex = pts[i] - pts[j], ez = pts[i + 1] - pts[j + 1], L = Math.hypot(ex, ez);
+      if (L < 1.6) continue;
+      const nx = (s < 0 ? -ez : ez) / L, nz = (s < 0 ? ex : -ex) / L;
+      // the pole stands in front of this wall
+      if ((p.x - pts[j]) * nx + (p.z - pts[j + 1]) * nz < 1) continue;
+      for (const [k, e] of [[j, 1], [i, -1]]) {
+        const ux = ex / L * e, uz = ez / L * e, x = pts[k] + ux * CORNER, z = pts[k + 1] + uz * CORNER, d = Math.hypot(x - p.x, z - p.z);
+        if (d < 18 && !p.at(x + nx * .3, z + nz * .3).some(q => q !== b && within(x + nx * .3, z + nz * .3, q))) spots.push([d, { x, z, y: 0, ux, uz, nx, nz, L, b }]);
+      }
     }
-    if (m[0] > 1 && m[0] < 18) hits.push(m);
+    if (!spots.length) continue;
+    // height of a slab between two rows of windows, 4 to 7 m above the street
+    let g = H ? H((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : p.y;
+    if (!(g > -1e4)) g = p.y;
+    const h = top - .9 - g, fh = h / Math.max(1, Math.round(h / 3.1));
+    let up = top - .45;
+    for (let y = g + fh; y < top - .8; y += fh) if (y > p.y + 4 && y < p.y + 7) { up = y; break; }
+    if (up < p.y + 2.6) continue;
+    for (const q of spots) { q[1].y = Math.min(up, p.y + 7.2); hits.push(q); }
   }
-  hits.sort((a, b) => a[0] - b[0]).slice(0, 5).forEach(([d, x, z, h]) => {
-    const wire = (from, to, aside) => t => [p.x + x * t - z / d * aside * t, p.y + from + (to - from) * t - Math.min(1.6, d * .11) * t * (1 - t), p.z + z * t + x / d * aside * t];
-    const main = wire(7.94, h, 0), low = Math.max(2.4, h - .45);
+  const wire = (m, from, dy) => {
+    const x = m.x + m.nx * ARM - p.x, z = m.z + m.nz * ARM - p.z, h = m.y + dy - p.y - from, slack = Math.min(1.6, Math.hypot(x, z) * .11);
+    return t => [p.x + x * t, p.y + from + h * t - slack * t * (1 - t), p.z + z * t];
+  };
+  hits.sort((a, b) => a[0] - b[0]);
+  for (const [, m] of hits) {
+    if (ends.length === 5) break;
+    const main = wire(m, 7.94, .06);
     // a house in between, higher than the wire
-    if ([.2, .4, .6, .8, .95].some(t => hit(p, ...main(t)))) return;
-    put(far, main, 4);
-    for (let i = 0, n = 2 + Math.floor(hash(z, x) * 3); i < n; i++) put(near, wire(6 + i * .05, low - i * .04, .12 + i * .05), 4);
-  });
+    if (ends.some(q => q.b === m.b) || [.2, .4, .6, .8, .95].some(t => hit(p, ...main(t)))) continue;
+    ends.push(m); put(far, main, 4);
+    for (let i = 0, n = 2 + Math.floor(hash(m.z - p.z, m.x - p.x) * 3); i < n; i++) put(near, wire(m, 6 + i * .05, -.1 - i * .03), 4);
+  }
   return [new Float32Array(far), new Float32Array(near)];
 }
 
