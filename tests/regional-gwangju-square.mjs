@@ -83,9 +83,9 @@ const ctxOf = c => {
   return { tx: c.tx, tz: c.tz, bAt, rd, H };
 };
 const c = byKey.get(siteKeys[0]); assert.ok(c, 'regional chunk');
-// The old provincial office has its own model, so by default only the fountain is drawn; `own` empty checks the generic hall front.
+// The old provincial office has its own model, so by default only the fountain is drawn; `hallOwn` empty checks the generic hall front.
 { const o = CM.civic(ctxOf(c)), s = CM.civicSteps.last; assert.ok(HALL_OWN.has('gwangju-518') && !o.round.length && !s.columns && !s.steps && s.jets === 13 && s.rim === F.length / 2, 'fountain only beside the modelled hall'); }
-const ctx = { ...ctxOf(c), own: new Set() }, out = CM.civic(ctx), st = CM.civicSteps.last;
+const ctx = { ...ctxOf(c), own: [], hallOwn: new Set() }, out = CM.civic(ctx), st = CM.civicSteps.last;
 assert.deepEqual(CM.civic(ctx), out, 'deterministic');
 for (const it of [...out.boxes, ...out.round]) assert.ok([it.x, it.y, it.z, it.yaw, ...it.s, ...it.col].every(Number.isFinite) && it.s.every(v => v > 0), 'finite');
 console.log(`[info] civic items ${JSON.stringify(st)}`);
