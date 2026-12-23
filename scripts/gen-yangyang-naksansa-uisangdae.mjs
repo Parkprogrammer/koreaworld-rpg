@@ -234,7 +234,7 @@ export class Kit {
     this.face([[x0, ym, z + .015], [x1, ym, z + .015], [x1, y1, z + .015], [x0, y1, z + .015]], C.paper, { glow: lit });
     for (const [a, b, c, d] of [[x0, x0 + f, ym, y1], [x1 - f, x1, ym, y1], [x0 + f, x1 - f, y1 - f, y1], [x0 + f, x1 - f, ym, ym + f]]) this.box(a, b, c, d, z, z + .06, frame, { skip: 'btn' });
     const bar = (a, b, w) => this.beam(a, b, w, .03, flower ? C.ochre : mul(frame, .8), { end: false }), X0 = x0 + f, X1 = x1 - f, Y0 = ym + f, Y1 = y1 - f, zz = z + .035;
-    if (flower) { const d = Math.max(X1 - X0, .3) / 2; for (let y = Y0; y < Y1 - .05; y += d) { const e = Math.min(y + d, Y1); this.face([[X0, y, zz], [X0 + .05, y, zz], [X1, e, zz], [X1 - .05, e, zz]], C.ochre); this.face([[X1 - .05, y, zz + .004], [X1, y, zz + .004], [X0 + .05, e, zz + .004], [X0, e, zz + .004]], C.brick); this.box((X0 + X1) / 2 - .06, (X0 + X1) / 2 + .06, (y + e) / 2 - .06, (y + e) / 2 + .06, zz, zz + .03, C.cream, { skip: 'btnew' }); } }
+    if (flower) { const d = Math.max(X1 - X0, .3) * .62; for (let y = Y0; y < Y1 - .05; y += d) { const e = Math.min(y + d, Y1); this.face([[X0, y, zz], [X0 + .05, y, zz], [X1, e, zz], [X1 - .05, e, zz]], C.ochre); this.face([[X1 - .05, y, zz + .004], [X1, y, zz + .004], [X0 + .05, e, zz + .004], [X0, e, zz + .004]], C.brick); this.box((X0 + X1) / 2 - .06, (X0 + X1) / 2 + .06, (y + e) / 2 - .06, (y + e) / 2 + .06, zz, zz + .03, C.cream, { skip: 'btnew' }); } }
     else { for (let i = 1; i < n; i++) { const x = lerp(X0, X1, i / n); this.face([[x - .012, Y0, zz], [x + .012, Y0, zz], [x + .012, Y1, zz], [x - .012, Y1, zz]], mul(frame, .8)); } for (let i = 1; i < m; i++) { const y = lerp(Y0, Y1, i / m); this.face([[X0, y - .012, zz], [X1, y - .012, zz], [X1, y + .012, zz], [X0, y + .012, zz]], mul(frame, .8)); } }
   }
   // Complete timber hall. xs, zs: post grid lines. Openings per side: 'door' | 'flower' | 'wall' | 'open' | 'board' | 'win'.
@@ -245,15 +245,15 @@ export class Kit {
     const runs = [['front', xs, z1, 0], ['back', [...xs].reverse().map(v => -v), -z0, Math.PI], ['right', [...zs].reverse().map(v => -v), x1, Math.PI / 2], ['left', zs, -x0, -Math.PI / 2]];
     for (const [name, us, d, ry] of runs) this.at(0, 0, 0, ry, () => {
       const a = us[0], b = us.at(-1), kind = S[name];
-      this.box(a - .3, b + .3, top - .34, top - .02, d - .11, d + .11, C.jade, { lo: .55, skip: 'n' }); this.box(a - .38, b + .38, top, top + .16, d - .2, d + .2, C.red, { lo: .6, skip: 'n' });
+      const sk = this.eco && kind !== 'open' ? 'nt' : 'n'; this.box(a - .3, b + .3, top - .34, top - .02, d - .11, d + .11, C.jade, { lo: .55, skip: sk }); this.box(a - .38, b + .38, top, top + .16, d - .2, d + .2, C.red, { lo: .6, skip: sk });
       for (let i = 0; i < us.length - 1; i++) {
         const u0 = us[i] + post * .8, u1 = us[i + 1] - post * .8, w = u1 - u0, k = Array.isArray(kind) ? kind[i] : kind, t = top - .36;
         // painted ends of the tie beam
-        if (!this.eco || i % 2 === 0) for (const [p, q] of [[us[i] + .24, us[i] + .24 + w * .16], [us[i + 1] - .24 - w * .16, us[i + 1] - .24]]) { this.face([[p, top - .3, d + .118], [q, top - .3, d + .118], [q, top - .06, d + .118], [p, top - .06, d + .118]], C.ochre); this.face([[p + .05, top - .25, d + .126], [q - .05, top - .25, d + .126], [q - .05, top - .11, d + .126], [p + .05, top - .11, d + .126]], C.blue); }
+        if (!this.eco || i % 2 === 0) for (const [p, q] of [[us[i] + .24, us[i] + .24 + w * .16], [us[i + 1] - .24 - w * .16, us[i + 1] - .24]]) { this.face([[p, top - .3, d + .118], [q, top - .3, d + .118], [q, top - .06, d + .118], [p, top - .06, d + .118]], C.ochre); if (!this.eco) this.face([[p + .05, top - .25, d + .126], [q - .05, top - .25, d + .126], [q - .05, top - .11, d + .126], [p + .05, top - .11, d + .126]], C.blue); }
         if (k === 'open' || !k) continue;
-        if (k === 'wall') { this.box(u0 - .05, u1 + .05, y, t, d - .07, d + .03, wallCol, { lo: .72, hi: .55, skip: 'btnew' }); this.box(u0, u1, y + h * .42, y + h * .42 + .16, d + .03, d + .08, C.red, { skip: 'nbew' }); this.box((u0 + u1) / 2 - .07, (u0 + u1) / 2 + .07, y, t, d + .03, d + .075, C.red, { skip: 'ntb' }); }
-        else if (k === 'board') { const m = Math.max(3, Math.round(w / (this.eco ? 1.1 : .36))); for (let j = 0; j < m; j++) this.box(u0 + w * j / m + .01, u0 + w * (j + 1) / m - .01, y, t, d - .04, d + (j % 2 ? .02 : .04), this.v(C.woodOld, .2), { lo: .7, hi: .6, skip: 'btn' }); }
-        else { const door = k !== 'win', f = k === 'flower', m = typeof leaves === 'function' ? leaves(i, name) : leaves, yb = door ? y + .22 : y + .85, yt = Math.min(t - .06, y + 2.55); this.box(u0, u1, y, yb, d - .08, d + .08, door ? C.red : wallCol, { lo: .6, skip: 'nb' }); this.box(u0, u1, yt, t, d - .06, d + .04, C.redDark, { hi: .5, skip: 'ntb' }); if (t - yt > .5) this.box(u0 + .1, u1 - .1, yt + .12, t - .08, d + .04, d + .05, C.jade, { hi: .5, skip: 'nbtew' }); for (let j = 0; j < m; j++) this.leaf(u0 + w * j / m + .015, u0 + w * (j + 1) / m - .015, yb, yt, d - .02, { flower: f, panel: door ? .28 : .02 }); }
+        if (k === 'wall') { this.box(u0 - .05, u1 + .05, y, t, d - .07, d + .03, wallCol, { lo: .72, hi: .55, skip: 'btnew' }); if (this.eco) { this.box(u0, u1, y + h * .42, y + h * .42 + .16, d + .03, d + .05, C.red, { skip: 'nbewt' }); continue; } this.box(u0, u1, y + h * .42, y + h * .42 + .16, d + .03, d + .08, C.red, { skip: 'nbew' }); this.box((u0 + u1) / 2 - .07, (u0 + u1) / 2 + .07, y, t, d + .03, d + .075, C.red, { skip: 'ntb' }); }
+        else if (k === 'board') { const m = Math.max(this.eco ? 2 : 3, Math.round(w / (this.eco ? 1.1 : .36))); for (let j = 0; j < m; j++) this.box(u0 + w * j / m + .01, u0 + w * (j + 1) / m - .01, y, t, d - .04, d + (j % 2 ? .02 : .04), this.v(C.woodOld, .2), { lo: .7, hi: .6, skip: 'btn' }); }
+        else { const door = k !== 'win', f = k === 'flower', m = typeof leaves === 'function' ? leaves(i, name) : leaves, yb = door ? y + .22 : y + .85, yt = Math.min(t - .06, y + 2.55); this.box(u0, u1, y, yb, d - .08, d + .08, door ? C.red : wallCol, { lo: .6, skip: this.eco ? 'nbew' : 'nb' }); this.box(u0, u1, yt, t, d - .06, d + .04, C.redDark, { hi: .5, skip: this.eco ? 'ntbew' : 'ntb' }); if (t - yt > .5) this.box(u0 + .1, u1 - .1, yt + .12, t - .08, d + .04, d + .05, C.jade, { hi: .5, skip: 'nbtew' }); for (let j = 0; j < m; j++) this.leaf(u0 + w * j / m + .015, u0 + w * (j + 1) / m - .015, yb, yt, d - .02, { flower: f, panel: door ? .28 : .02 }); }
       }
       for (let i = 0; i < us.length - 1; i++) for (let j = 0, q = roof.rear && name !== 'front' ? 0 : mid; j < (tiers && !(roof.rear && name === 'back') ? 1 + q : 0); j++) { const u = lerp(us[i], us[i + 1], j / (1 + q)); if (i || j) this.bracket(u, top + .16, d + .06, 0, tiers, bk); }
       if (tiers) this.box(a, b, top + .16, roof.plate + .05, d - .09, d + .02, C.lime, { lo: .55, hi: .3, skip: 'nbtew' }); else this.box(a, b, top + .16, roof.plate + .05, d - .09, d + .05, C.red, { hi: .4, skip: 'nbtew' });
@@ -355,7 +355,7 @@ export function hexPavilion(k, { pr = 3.25, er = 4.75, floor = .5, h = 2.95, roo
 }
 
 // Free standing wall with a small tile roof between two plan points. face: 'rubble' | 'ashlar' | 'wonjang' (tile courses with round stones).
-export function capWall(k, a, b, y0, y1, { th = .5, len = .62, rows = 4, inner = 'rubble', outer = 'rubble', cap = true, col = C.rock, buried = 1.2, ends = true } = {}) {
+export function capWall(k, a, b, y0, y1, { th = .5, len = .62, rows = 4, inner = 'rubble', outer = 'rubble', cap = true, col = C.rock, buried = 1.2, ends = true, pitch = .34, space = 1.15, seg = 8 } = {}) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), h = y1 - y0;
   k.at(a[0], 0, a[1], ry, () => {
     for (const s of [1, -1]) k.at(s > 0 ? 0 : L, 0, 0, s > 0 ? 0 : Math.PI, () => {
@@ -364,12 +364,26 @@ export function capWall(k, a, b, y0, y1, { th = .5, len = .62, rows = 4, inner =
         k.ashlar([0, z], [L, z], y0 - buried, y0 + h * .22, { rows: 2, len: 1.2, col: C.stone });
         const lo = y0 + h * .22, n = Math.round((y1 - lo) / .2); k.face([[0, lo, z], [L, lo, z], [L, y1, z], [0, y1, z]], mul(C.brick, .95));
         for (let i = 0; i < n; i++) { const y = lo + (y1 - lo) * (i + .25) / n; k.box(0, L, y, y + .07, z, z + .03, k.v(i % 2 ? C.lime : [.3, .2, .14], .08), { skip: 'bewn' }); }
-        const m = Math.max(1, Math.round(L / 1.15)), R = Math.max(2, Math.round((y1 - lo) / .62)); for (let r = 0; r < R; r++) for (let i = 0; i < m; i++) { const x = L * (i + .5) / m, y = lo + (y1 - lo) * (r + .5) / R, q = .155; k.face(Array.from({ length: 8 }, (_, j) => [x + Math.cos(j * Math.PI / 4) * q, y + Math.sin(j * Math.PI / 4) * q, z + .055]), k.v(mul(C.stone, 1.35), .08)); }
+        const m = Math.max(1, Math.round(L / space)), R = Math.max(2, Math.round((y1 - lo) / (space * .54))); for (let r = 0; r < R; r++) for (let i = 0; i < m; i++) { const x = L * (i + .5) / m, y = lo + (y1 - lo) * (r + .5) / R, q = .155; k.face(Array.from({ length: seg }, (_, j) => [x + Math.cos(j * Math.PI * 2 / seg) * q, y + Math.sin(j * Math.PI * 2 / seg) * q, z + .055]), k.v(mul(C.stone, 1.35), .08)); }
       } else k.ashlar([0, z], [L, z], y0 - buried, y1, { rows, len, col, rough: kind === 'rubble' ? .05 : .01, gap: .025, out: .035 });
     });
     if (ends) for (const s of [0, 1]) k.at(s ? L : 0, 0, 0, s ? Math.PI / 2 : -Math.PI / 2, () => k.face([[-th / 2, y0 - buried, 0], [th / 2, y0 - buried, 0], [th / 2, y1, 0], [-th / 2, y1, 0]], col));
-    if (cap) { const w = th / 2 + .22, n = Math.max(2, Math.round(L / .34)); for (let i = 0; i < n; i++) { const x = L * i / n, e = L * (i + 1) / n, m = (x + e) / 2, c = k.v(C.tile, .2); for (const s of [1, -1]) for (const [p, q, u, v] of [[x, m, .55, 1.35], [m, e, 1.35, .55]]) { const up = t => t > 1 ? .05 : 0, Q = [[p, y1 + .02 + up(u), s * w], [q, y1 + .02 + up(v), s * w], [q, y1 + .3, 0], [p, y1 + .3, 0]], K = [u, v, v, u].map(t => mul(c, t)); s > 0 ? k.face(Q, K) : k.face(Q.reverse(), K.reverse()); } } k.box(-.02, L + .02, y1 - .06, y1 + .03, -w + .03, w - .03, mul(C.lime, .6), { skip: 't' }); k.ridge([[0, y1 + .26, 0], [L, y1 + .26, 0]], .2, .18); }
+    if (cap) { const w = th / 2 + .22, n = Math.max(2, Math.round(L / pitch)); for (let i = 0; i < n; i++) { const x = L * i / n, e = L * (i + 1) / n, m = (x + e) / 2, c = k.v(C.tile, .2); for (const s of [1, -1]) for (const [p, q, u, v] of [[x, m, .55, 1.35], [m, e, 1.35, .55]]) { const up = t => t > 1 ? .05 : 0, Q = [[p, y1 + .02 + up(u), s * w], [q, y1 + .02 + up(v), s * w], [q, y1 + .3, 0], [p, y1 + .3, 0]], K = [u, v, v, u].map(t => mul(c, t)); s > 0 ? k.face(Q, K) : k.face(Q.reverse(), K.reverse()); } } k.box(-.02, L + .02, y1 - .06, y1 + .03, -w + .03, w - .03, mul(C.lime, .6), { skip: 't' }); k.ridge([[0, y1 + .26, 0], [L, y1 + .26, 0]], .2, .18); }
   });
+}
+
+// Stone pagoda. tiers: [body half width, body height, roof half width, roof height] from the bottom.
+export function pagoda(k, base, tiers, { steps = 3, lift = .1, col = mul(C.stone, .98), finial = true, lotus = true } = {}) {
+  let y = 0; for (const [r, h, inset = 0] of base) { k.box(-r, r, y, y + h, -r, r, k.v(col, .06), { lo: .8, skip: 'b' }); if (inset) for (const s of [0, 1, 2, 3]) k.at(0, 0, 0, s * Math.PI / 2, () => { if (lotus) for (let i = 0; i < 6; i++) { const x = -r + (i + .5) * r / 3; k.face([[x - r / 7, y + h * .15, r + .008], [x + r / 7, y + h * .15, r + .008], [x + r / 9, y + h * .75, r + .02], [x, y + h * .92, r + .02], [x - r / 9, y + h * .75, r + .02]], mul(col, 1.25)); } }); y += h; }
+  for (const [w, h, R, rh] of tiers) {
+    k.box(-w * 1.12, w * 1.12, y, y + .07, -w * 1.12, w * 1.12, mul(col, .85), { skip: 'b' }); y += .07; k.box(-w, w, y, y + h, -w, w, k.v(col, .08), { lo: .85, hi: .7, skip: 'bt' }); y += h;
+    for (let i = 0; i < steps; i++) { const q = w + (R - w) * (i + 1) / (steps + 1) * .8; k.box(-q, q, y, y + rh * .16, -q, q, mul(col, .62 + i * .08), { skip: 't' }); y += rh * .16; }
+    const e = rh * .16, t = y + rh * .62, W = w * 1.12;
+    for (const s of [0, 1, 2, 3]) k.at(0, 0, 0, s * Math.PI / 2, () => { const c = k.v(col, .07), A = [-R, y + lift, R], B = [0, y, R], D = [R, y + lift, R], up = q => [q[0], q[1] + e, q[2]]; k.face([[-R * .7, y, 0], B, A], mul(c, .5), { n: [0, -1, .2] }); k.face([[R * .7, y, 0], D, B], mul(c, .5), { n: [0, -1, .2] }); k.face([A, B, up(B), up(A)], mul(c, .95)); k.face([B, D, up(D), up(B)], mul(c, .95)); k.face([up(A), up(B), [0, t, W], [-W, t, W]], mul(c, 1.12)); k.face([up(B), up(D), [W, t, W], [0, t, W]], mul(c, 1.12)); });
+    y = t - .01; k.face([[-W, y, W], [W, y, W], [W, y, -W], [-W, y, -W]], mul(col, 1.1));
+  }
+  const g = [.045, .06, .05]; if (finial) { k.box(-.26, .26, y, y + .2, -.26, .26, col, { skip: 'b' }); y += .2; k.post(0, 0, [[y, .2], [y + .1, .24, 1.3], [y + .22, .16], [y + .26, .3, 1.4], [y + .33, .3], [y + .35, .14, .7], ...Array.from({ length: 6 }, (_, i) => [[y + .38 + i * .1, .24 - i * .028, 1.4], [y + .45 + i * .1, .2 - i * .026, .8]]).flat(), [y + 1.02, .1, 1.4], [y + 1.14, .11, 1.6], [y + 1.3, .01, 1.6]], k.eco ? 6 : 9, g); y += 1.3; }
+  return y;
 }
 
 // Plain sign lettering from straight strokes, no typeface. Units: a 0..1 box per letter part, y up.

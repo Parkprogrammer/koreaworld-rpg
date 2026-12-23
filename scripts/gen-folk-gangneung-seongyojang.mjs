@@ -58,7 +58,7 @@ const px = [21.5, 42.5], pz = [30.6, 50], bank = parts.bank = hall(s, {
   x: 31.4, z: 27.2, bays: [2.55, 2.55, 2.55, 2.55], deep: [2.3, 2.3], floor: .55, colH: 2.5, colR: .11, fine, pod: { h: .55, over: .75, steps: [['b', -1.2, 1.6]] }, crossBeams: false,
   roof: { ex: 1.35, ez: 1.35, lift: .55, pitch: .82, raft: 1.05, gable: 2.3 }, wall: { f: ['2'], b: ['2'], l: ['2'], r: ['2'] }, pal: { panel: C.woodPale },
 });
-const water = s.pond(...px, ...pz, { leaves: 38, islet: [26.6, 43.6, 1.9], keep: (x, z) => !(x > 31 && x < 39.4 && z < 38) });
+const water = s.pond(...px, ...pz, { leaves: 26, islet: [26.6, 43.6, 1.9], keep: (x, z) => !(x > 31 && x < 39.4 && z < 38) });
 const lou = parts.lou = hall(s, {
   x: 33.95, z: 32.1, rot: -Math.PI / 2, fine, noPod: true, y: bank.y0 - .01, pod: { h: .01, over: .3, steps: [] }, bays: [2.6, 2.6], deep: [2.55, 2.55], floor: .55, colH: 2.5, colR: .11, crossBeams: false,
   roof: { ex: 1.35, ez: 1.35, lift: .55, pitch: .82, raft: 1.05, gable: 2.2 }, floors: [[-3.2, 3.2, -3.15, 3.15, 'maru']], wall: { f: ['2'], b: ['2'], l: ['open'], r: ['2'] }, plaque: [0, 3, 1.4],
@@ -74,6 +74,7 @@ for (const [i, [x, z, h]] of [[-52, -51, 14], [-20, -53, 15], [45.5, 33, 10]].en
 if (process.env.PREVIEW) { await s.write(); process.exit(); }
 const r = await s.write(), P = Object.values(parts), L = z => [[-65, z]];
 publish(s, r, {
+  treeLabel: '양반고택 강릉 선교장',
   name: '강릉 선교장', en: 'Gangneung Seongyojang House', title: 'Seongyojang House, Gangneung (강릉 선교장)',
   outline: [[-64, -13.5], [-64, -64], [15, -64], [15, -24], [46, 20], [46, 53], [17, 53], [17, 5], [4, -13.5]], treeR: 66,
   coll: [...P.flatMap(p => p.solid), ...wallColl(s, walls, 1.6), { pts: [[px[0], 38.5], [px[1], 38.5], [px[1], pz[1]], [px[0], pz[1]]], h: +(water + .3).toFixed(2) }],

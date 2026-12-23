@@ -42,7 +42,7 @@ K.box(-C, C, TOP - .4, TOP - .3, ZF - 4.5, ZC, '#8a8c88', 't'); K.box(-C, C, F +
 for (const x of [-6.2, -2.1, 2.1, 6.2]) { K.box(x - .42, x + .42, -2, 3.95, ZC + 4.4, ZC + 5.25, PALE, 'nsew'); K.box(x - .56, x + .56, -2, .75, ZC + 4.26, ZC + 5.4, BASE, 'nsewt'); K.box(x - .54, x + .54, 3.6, 3.95, ZC + 4.28, ZC + 5.38, PALE, 'nsewb'); }
 K.box(-7.4, 7.4, 3.95, 4.75, ZC + .1, ZC + 5.9, PALE, 'nsewtb'); K.box(-7.6, 7.6, 4.75, 4.95, ZC + .1, ZC + 6.1, '#dbd6ca', 'nsewtb');
 for (let i = 0; i < 4; i++) K.glow([-5.2 + i * 2.9, 3.93, ZC + 2.4], [-3.6 + i * 2.9, 3.93, ZC + 2.4], [-3.6 + i * 2.9, 3.93, ZC + 2.8], [-5.2 + i * 2.9, 3.93, ZC + 2.8], '#fff0cf');
-K.box(-7.4, 7.4, -3, F - .02, ZC, ZC + 2.3, PAVE, 'sewt'); K.steps(-6.9, 6.9, -.35, F - .02, ZC + 2.3, ZC + 4.3, '#b4aea3', { n: 6, cheek: .5, skirt: 2 });
+K.box(-7.4, 7.4, -3, F - .02, ZC, ZC + 2.3, PAVE, 'sewt'); K.steps(-6.9, 6.9, .05, F - .02, ZC + 2.3, ZC + 4.3, '#b4aea3', { n: 6, cheek: .5, skirt: 2 });
 // set-back rooftop storey and plant
 K.face([-19, 2.6], [19, 2.6], F + H, w => { K.windows(w, 3.3, { cols: 15, rows: 1, hex: '#b9b9b2', winW: .7, sill: .3, depth: .2, lit: .25 }); });
 for (const [a, c, n] of [[[19, 2.6], [19, -5], 3], [[19, -5], [-19, -5], 13], [[-19, -5], [-19, 2.6], 3]]) K.face(a, c, F + H, w => K.windows(w, 3.3, { cols: n, rows: 1, hex: '#b9b9b2', winW: .6, bar: false, depth: .2 }));
@@ -58,7 +58,7 @@ K.cyl(-22, -3, F + H + .3, F + H + 9.2, .14, .05, 8, '#b6b9b8'); for (let i = 0;
   K.box(A + 16, A + 22, 2.1, 2.4, z1, z1 + 2.6, PALE, 'nsewtb'); for (const x of [A + 16.3, A + 21.7]) K.cyl(x, z1 + 2.3, -5, 2.1, .13, .13, 8, '#9a9d9c', { cap: false }); K.box(A + 15.6, A + 22.4, -5.4, -.95, z1, z1 + 3, PAVE, 'sewt');
 }
 // forecourt: paved drive, round lawn, flag masts, hedges and a retained front edge with wide steps
-const G = -.38, X0 = -36, X1 = 31, Z1 = 31;
+const G = .02, X0 = -36, X1 = 31, Z1 = 31;
 K.box(X0, X1, G - .3, G, ZF - .2, Z1, PAVE, 't');
 for (const [a, c] of [[[X0, Z1], [-6, Z1]], [[6, Z1], [X1, Z1]], [[X0, ZF], [X0, Z1]], [[X1, Z1], [X1, ZF]]]) K.face(a, c, G, w => { K.masonry(w, 4.6, { base: -4.6, course: .65, len: 1.7, hex: '#99938a' }); K.box(0, w, 0, .5, -.32, .1, '#b3ada2', 'nstew'); });
 K.steps(-6, 6, -3.4, G, Z1, Z1 + 6, '#b1ab9f', { n: 18, cheek: .5, skirt: 2.5 });

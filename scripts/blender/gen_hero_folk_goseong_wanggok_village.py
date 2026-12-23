@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_sokcho_eye_wheel import Kit
 
 # x, z, terrain above the origin, yaw of the front, tiled roof, mirrored wing
-HOUSES = ((-10, -31, -.55, .80, True, False), (-19, 28, 3.05, .78, False, True), (42, 43, -3.1, -.45, True, False),
-          (-67, -48, 1.75, .72, False, False), (-80, -3, 6.0, .10, True, True), (3, 0, -.2, .45, False, False))
+HOUSES = ((-10, -31, -.35, .80, True, False), (-19, 28, 3.75, .78, False, True), (42, 43, -3.0, -.45, True, False),
+          (-67, -48, 3.25, .72, False, False), (-80, -3, 7.6, .10, True, True), (3, 0, -.1, .45, False, False))
 CLAY, WOOD, STONE = 'c9ab7c', '5d4330', '8d877a'
 
 

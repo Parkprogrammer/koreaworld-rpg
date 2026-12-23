@@ -121,7 +121,7 @@ function barn(b, G, x, z, ry, W, D, H, pitch, { hay = false, wall = '#94714d', r
 }
 
 if (isMain(import.meta.url)) {
-  const LAT = 37.6885, LON = 128.7525, BASE = 857.97, LIFT = 5, G = ground(LAT, LON, 215, BASE), root = painted(31), b = frame(root, 0, LIFT, 0), rnd = mulberry32(12);
+  const LAT = 37.6885, LON = 128.7525, BASE = 858.05, LIFT = 5, G = ground(LAT, LON, 215, BASE), root = painted(31), b = frame(root, 0, LIFT, 0), rnd = mulberry32(12);
   const trail = [[48, 72], [8, 62], [-48, 34], [-108, -8], [-132, -78], [-104, -142], [-38, -164], [34, -152], [102, -124], [150, -66], [152, 6], [118, 62]];
   const inside = (x, z) => { let c = false; for (let i = 0, j = trail.length - 1; i < trail.length; j = i++) { const [a, d] = trail[i], [e, f] = trail[j]; if (d > z !== f > z && x < (e - a) * (z - d) / (f - d) + a) c = !c; } return c; };
   const base = hexToLinear('#7f9c4a'), dry = hexToLinear('#a5a45c'), deep = hexToLinear('#5f8038');

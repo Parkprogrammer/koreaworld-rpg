@@ -256,7 +256,7 @@ class Sculpt:
         R = []
         for j in range(rows + 1):
             t = j / rows
-            r = (1 - .86 * t ** 2.2) * (1 if j else .92)
+            r = (1 - .52 * t ** 2.6) * (1 if j else .92)
             R.append([(cx + w / 2 * r * (1 + rough * 2 * (noise(i * 1.7 + s, j * 1.3) - .5)) * cos(i * tau / sides + j * .2),
                        cy + h * t ** .8 * (1 - rough * .5 * noise(i + s, 7)),
                        cz - d / 2 * r * (1 + rough * 2 * (noise(j * 1.9, i * 1.1 + s) - .5)) * sin(i * tau / sides + j * .2))

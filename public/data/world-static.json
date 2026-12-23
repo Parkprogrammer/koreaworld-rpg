@@ -33894,10 +33894,64 @@
       "id": "chuncheon-station",
       "name": "춘천역 역사",
       "gu": "강원 춘천시",
-      "lat": 37.8851,
-      "lon": 127.717,
-      "h": 20,
-      "exclusionRadius": 44,
+      "lat": 37.884714,
+      "lon": 127.717016,
+      "h": 19.8,
+      "exclusionRadius": 105,
+      "exclusionOutline": [
+        [
+          -95.5,
+          -23
+        ],
+        [
+          -78.5,
+          -58.1
+        ],
+        [
+          -20.9,
+          -30.2
+        ],
+        [
+          12.4,
+          -14
+        ],
+        [
+          23.8,
+          -30.7
+        ],
+        [
+          36.4,
+          -24.6
+        ],
+        [
+          33,
+          -8.4
+        ],
+        [
+          36,
+          19.7
+        ],
+        [
+          27.7,
+          36.8
+        ],
+        [
+          -37.1,
+          5.4
+        ],
+        [
+          -22.4,
+          -24.8
+        ],
+        [
+          -71,
+          -48.4
+        ],
+        [
+          -85.6,
+          -18.2
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -33929,7 +33983,7 @@
       "gu": "강원 속초시",
       "lat": 38.1904,
       "lon": 128.6033,
-      "h": 65,
+      "h": 64.92,
       "exclusionRadius": 28,
       "kr": 1,
       "est": 1
@@ -35185,10 +35239,10 @@
       "id": "gangneung-jumunjin-lighthouse",
       "name": "강릉 주문진등대",
       "gu": "강원 강릉시",
-      "lat": 37.89983,
-      "lon": 128.83125,
-      "h": 17.39,
-      "exclusionRadius": 16,
+      "lat": 37.897417,
+      "lon": 128.83393,
+      "h": 10.25,
+      "exclusionRadius": 9,
       "kr": 1,
       "est": 1
     },
@@ -37045,10 +37099,10 @@
       "id": "beach-gangneung-anmok",
       "name": "강릉 안목 해변 데크",
       "gu": "강원 강릉시",
-      "lat": 37.7726,
-      "lon": 128.9473,
-      "h": 7.35,
-      "exclusionRadius": 18,
+      "lat": 37.77246,
+      "lon": 128.947759,
+      "h": 6.38,
+      "exclusionRadius": 6,
       "kr": 1,
       "est": 1
     },
@@ -38211,10 +38265,48 @@
       "id": "lake-uiam-chuncheon",
       "name": "춘천 의암호 공지천 호수공원",
       "gu": "강원 춘천시",
-      "lat": 37.8758,
-      "lon": 127.7136,
-      "h": 10.25,
-      "exclusionRadius": 20,
+      "lat": 37.873798,
+      "lon": 127.711811,
+      "h": 14.95,
+      "exclusionRadius": 32,
+      "exclusionOutline": [
+        [
+          -14,
+          -2
+        ],
+        [
+          -8,
+          -10
+        ],
+        [
+          4,
+          -12
+        ],
+        [
+          14,
+          -6
+        ],
+        [
+          16,
+          4
+        ],
+        [
+          12,
+          12
+        ],
+        [
+          11,
+          26
+        ],
+        [
+          -7,
+          26
+        ],
+        [
+          -14,
+          12
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -38860,10 +38952,28 @@
       "id": "cablecar-seoraksan-gwongeumseong",
       "name": "설악산 권금성 케이블카",
       "gu": "강원 속초시",
-      "lat": 38.1653,
-      "lon": 128.4858,
-      "h": 16.12,
-      "exclusionRadius": 22,
+      "lat": 38.17311,
+      "lon": 128.489139,
+      "h": 89.88,
+      "exclusionRadius": 18,
+      "exclusionOutline": [
+        [
+          -14,
+          -13
+        ],
+        [
+          13,
+          -15
+        ],
+        [
+          16,
+          13
+        ],
+        [
+          -11,
+          15
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -38992,10 +39102,32 @@
       "id": "obs-pyeongchang-balwangsan",
       "name": "평창 발왕산 기스카이워크 전망대",
       "gu": "강원 평창군",
-      "lat": 37.6033,
-      "lon": 128.6808,
-      "h": 23.4,
-      "exclusionRadius": 20,
+      "lat": 37.611836,
+      "lon": 128.671965,
+      "h": 25.2,
+      "exclusionRadius": 60,
+      "exclusionOutline": [
+        [
+          -26,
+          -70
+        ],
+        [
+          34,
+          -52
+        ],
+        [
+          28,
+          16
+        ],
+        [
+          -34,
+          22
+        ],
+        [
+          -30,
+          -12
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -39082,8 +39214,34 @@
       "gu": "강원 정선군",
       "lat": 37.2081,
       "lon": 128.8261,
-      "h": 16.8,
-      "exclusionRadius": 24,
+      "h": 19,
+      "exclusionRadius": 42,
+      "exclusionOutline": [
+        [
+          -43.2,
+          -42.9
+        ],
+        [
+          36.9,
+          -21
+        ],
+        [
+          23.1,
+          29.1
+        ],
+        [
+          -32.8,
+          13.8
+        ],
+        [
+          -37,
+          29.3
+        ],
+        [
+          -62.1,
+          22.4
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -39465,10 +39623,44 @@
       "id": "station-branch-taebaek",
       "name": "태백역 간이역사",
       "gu": "강원 태백시",
-      "lat": 37.176,
-      "lon": 128.9839,
-      "h": 9.31,
-      "exclusionRadius": 18,
+      "lat": 37.17612,
+      "lon": 128.9842,
+      "h": 13.1,
+      "exclusionRadius": 28,
+      "exclusionOutline": [
+        [
+          14.5,
+          15.8
+        ],
+        [
+          -26.8,
+          -7.3
+        ],
+        [
+          -20.8,
+          -18
+        ],
+        [
+          -6.8,
+          -10.2
+        ],
+        [
+          -3.4,
+          -16.3
+        ],
+        [
+          13.5,
+          -6.9
+        ],
+        [
+          10.4,
+          -1.3
+        ],
+        [
+          20.7,
+          4.5
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -40114,10 +40306,28 @@
       "id": "astro-yeongwol-byeolmaro",
       "name": "영월 별마로천문대",
       "gu": "강원 영월군",
-      "lat": 37.20035,
-      "lon": 128.49067,
-      "h": 15.13,
-      "exclusionRadius": 21,
+      "lat": 37.19835,
+      "lon": 128.48682,
+      "h": 24.38,
+      "exclusionRadius": 32,
+      "exclusionOutline": [
+        [
+          -31.2,
+          -3.2
+        ],
+        [
+          21.9,
+          -13.3
+        ],
+        [
+          24.9,
+          2.4
+        ],
+        [
+          -28.2,
+          12.5
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -41772,10 +41982,28 @@
       "id": "lit-chuncheon-kimyoujeong",
       "name": "춘천 김유정문학촌",
       "gu": "강원 춘천시",
-      "lat": 37.81936,
-      "lon": 127.71677,
-      "h": 11.73,
-      "exclusionRadius": 22,
+      "lat": 37.819335,
+      "lon": 127.716349,
+      "h": 7.2,
+      "exclusionRadius": 33,
+      "exclusionOutline": [
+        [
+          -30.4,
+          6.6
+        ],
+        [
+          -6.6,
+          -30.4
+        ],
+        [
+          31.2,
+          -6.1
+        ],
+        [
+          7.5,
+          30.9
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -41783,10 +42011,44 @@
       "id": "lit-pyeongchang-leehyoseok",
       "name": "평창 이효석문학관",
       "gu": "강원 평창군",
-      "lat": 37.61222,
-      "lon": 128.36828,
-      "h": 12.25,
-      "exclusionRadius": 22,
+      "lat": 37.613323,
+      "lon": 128.370154,
+      "h": 14.88,
+      "exclusionRadius": 85,
+      "exclusionOutline": [
+        [
+          -1.2,
+          -42.2
+        ],
+        [
+          33.5,
+          -22.3
+        ],
+        [
+          24.8,
+          5
+        ],
+        [
+          10.6,
+          33.7
+        ],
+        [
+          -28.3,
+          73.7
+        ],
+        [
+          -75.5,
+          51.3
+        ],
+        [
+          -66.3,
+          31.2
+        ],
+        [
+          -29,
+          6.4
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -41807,8 +42069,26 @@
       "gu": "강원 강릉시",
       "lat": 37.79091,
       "lon": 128.90951,
-      "h": 11.73,
-      "exclusionRadius": 22,
+      "h": 20.13,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -21.32,
+          -9.52
+        ],
+        [
+          5.13,
+          -18.73
+        ],
+        [
+          16.64,
+          14.33
+        ],
+        [
+          -9.81,
+          23.53
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -41906,7 +42186,7 @@
       "gu": "강원 평창군",
       "lat": 37.6885,
       "lon": 128.7525,
-      "h": 32.56,
+      "h": 32.48,
       "exclusionRadius": 200,
       "exclusionOutline": [
         [
@@ -42783,8 +43063,8 @@
       "gu": "강원 고성군",
       "lat": 38.264454,
       "lon": 128.55836,
-      "h": 10.81,
-      "exclusionRadius": 23,
+      "h": 10.11,
+      "exclusionRadius": 12,
       "kr": 1,
       "est": 1
     },
@@ -42805,8 +43085,26 @@
       "gu": "강원 강릉시",
       "lat": 37.7862,
       "lon": 128.891155,
-      "h": 10.6,
-      "exclusionRadius": 23,
+      "h": 14.41,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -12.23,
+          -7.57
+        ],
+        [
+          2.84,
+          -22.63
+        ],
+        [
+          25.81,
+          0.36
+        ],
+        [
+          10.74,
+          15.42
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -42948,8 +43246,46 @@
       "gu": "강원 강릉시",
       "lat": 37.786344,
       "lon": 128.885069,
-      "h": 10.19,
-      "exclusionRadius": 28,
+      "h": 19.09,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -38.42,
+          -52.93
+        ],
+        [
+          -4.56,
+          -90.39
+        ],
+        [
+          54.05,
+          -37.42
+        ],
+        [
+          27.22,
+          -7.75
+        ],
+        [
+          20.71,
+          45.68
+        ],
+        [
+          -1.42,
+          70.16
+        ],
+        [
+          -22.93,
+          50.72
+        ],
+        [
+          9.26,
+          15.11
+        ],
+        [
+          12.02,
+          -7.33
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -50792,6 +51128,329 @@
       "exclusionRadius": 26,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "chuncheon-cheongpyeongsa-hoejeonmun",
+      "name": "춘천 청평사 회전문",
+      "gu": "강원 춘천시",
+      "lat": 37.986164,
+      "lon": 127.80896,
+      "h": 7.87,
+      "exclusionRadius": 26,
+      "exclusionOutline": [
+        [
+          -16,
+          -10.2
+        ],
+        [
+          18.9,
+          -1.5
+        ],
+        [
+          13.3,
+          20.9
+        ],
+        [
+          -21.6,
+          12.1
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gangneung-jeongdongjin-station",
+      "name": "강릉 정동진역",
+      "gu": "강원 강릉시",
+      "lat": 37.691441,
+      "lon": 129.032703,
+      "h": 8.56,
+      "exclusionRadius": 12,
+      "exclusionOutline": [
+        [
+          -13,
+          -1.5
+        ],
+        [
+          1.5,
+          -13
+        ],
+        [
+          13.5,
+          1
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gangneung-suncruise",
+      "name": "강릉 정동진 크루즈형 호텔",
+      "gu": "강원 강릉시",
+      "lat": 37.68355,
+      "lon": 129.044039,
+      "h": 45.5,
+      "exclusionRadius": 60,
+      "exclusionOutline": [
+        [
+          60,
+          -58
+        ],
+        [
+          72,
+          -50
+        ],
+        [
+          46,
+          -20
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          9,
+          40
+        ],
+        [
+          -10,
+          32
+        ],
+        [
+          -58,
+          54
+        ],
+        [
+          -74,
+          51
+        ],
+        [
+          -70,
+          38
+        ],
+        [
+          28,
+          -40
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gangneung-chilsadang",
+      "name": "강릉대도호부 관아 칠사당",
+      "gu": "강원 강릉시",
+      "lat": 37.7527,
+      "lon": 128.8908,
+      "h": 11.06,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -40.32,
+          -10.92
+        ],
+        [
+          55.04,
+          -66.09
+        ],
+        [
+          98.23,
+          -95.88
+        ],
+        [
+          121.32,
+          -50.41
+        ],
+        [
+          107.09,
+          -38.69
+        ],
+        [
+          74.98,
+          -24.63
+        ],
+        [
+          72.94,
+          6.69
+        ],
+        [
+          -9.98,
+          48.81
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yangyang-naksansa",
+      "name": "양양 낙산사 원통보전",
+      "gu": "강원 양양군",
+      "lat": 38.124796,
+      "lon": 128.627308,
+      "h": 11.43,
+      "exclusionRadius": 45,
+      "exclusionOutline": [
+        [
+          -36.35,
+          -12.87
+        ],
+        [
+          -25.46,
+          -29.65
+        ],
+        [
+          -8.27,
+          -18.48
+        ],
+        [
+          8.96,
+          -15.64
+        ],
+        [
+          34.54,
+          0.97
+        ],
+        [
+          29.52,
+          9.63
+        ],
+        [
+          44.91,
+          20.81
+        ],
+        [
+          36.2,
+          34.23
+        ],
+        [
+          21.1,
+          24.43
+        ],
+        [
+          15.51,
+          32.12
+        ],
+        [
+          -10.91,
+          14.97
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sokcho-yeonggeumjeong",
+      "name": "속초 영금정",
+      "gu": "강원 속초시",
+      "lat": 38.2119439,
+      "lon": 128.6018129,
+      "h": 15.95,
+      "exclusionRadius": 46,
+      "exclusionOutline": [
+        [
+          -45,
+          0
+        ],
+        [
+          -38,
+          28
+        ],
+        [
+          -20,
+          28
+        ],
+        [
+          20,
+          -2
+        ],
+        [
+          38,
+          0
+        ],
+        [
+          40,
+          -24
+        ],
+        [
+          20,
+          -24
+        ],
+        [
+          -14,
+          2
+        ],
+        [
+          -30,
+          -3
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "wonju-gangwon-gamyeong",
+      "name": "원주 강원감영",
+      "gu": "강원 원주시",
+      "lat": 37.347945,
+      "lon": 127.9504,
+      "h": 11.47,
+      "exclusionRadius": 68,
+      "exclusionOutline": [
+        [
+          50.3,
+          3.6
+        ],
+        [
+          24.9,
+          -32.3
+        ],
+        [
+          -3,
+          -31
+        ],
+        [
+          -11.6,
+          -43.2
+        ],
+        [
+          -27.1,
+          -55.5
+        ],
+        [
+          -37.7,
+          -48
+        ],
+        [
+          -33,
+          -29.3
+        ],
+        [
+          -51,
+          -16.6
+        ],
+        [
+          -11.1,
+          39.7
+        ],
+        [
+          6.1,
+          57
+        ],
+        [
+          52.1,
+          26.8
+        ],
+        [
+          41.1,
+          11.3
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -51575,14 +52234,14 @@
     "l7-hongdae": 21.48,
     "lg-palace-hongdae": 20.28,
     "cheongju-airport-terminal": 57,
-    "chuncheon-station": 78,
+    "chuncheon-station": 78.2,
     "sinchon-dept-store": 27.65,
     "uplex-sinchon": 28.69,
     "yeosu-expo-big-o": 2,
     "pohang-space-walk": 55,
     "the-classic-500": 17.1,
     "starcity-youngzone": 18.82,
-    "sokcho-eye-wheel": 3,
+    "sokcho-eye-wheel": 5.7,
     "changwon-ceco": 24,
     "mokpo-cablecar-north": 5,
     "andong-wolyeonggyo": 96,
@@ -51661,7 +52320,7 @@
     "jinju-jinjuseong-chokseoknu": 32.75,
     "ulsan-ganjeolgot-lighthouse": 17.04,
     "ulsan-ulgi-lighthouse": 49.41,
-    "gangneung-jumunjin-lighthouse": 24.22,
+    "gangneung-jumunjin-lighthouse": 27,
     "donghae-mukho-lighthouse": 48.04,
     "yeongdeok-changpomal-lighthouse": 25.3,
     "busan-yeongdo-lighthouse": 47.11,
@@ -51825,7 +52484,7 @@
     "beach-busan-dadaepo": 0.89,
     "beach-busan-songjeong": 2.86,
     "beach-gangneung-gyeongpo": 4.97,
-    "beach-gangneung-anmok": 5.07,
+    "beach-gangneung-anmok": 5.4,
     "beach-sokcho": 2.26,
     "beach-yangyang-naksan": 6.51,
     "beach-yangyang-jukdo": 14.93,
@@ -51931,7 +52590,7 @@
     "lake-sejong-park": 19.96,
     "lake-myeongam-cheongju": 223.24,
     "lake-bomun-gyeongju": 98,
-    "lake-uiam-chuncheon": 76.97,
+    "lake-uiam-chuncheon": 81.02,
     "lake-yongji-changwon": 52.49,
     "lake-suseong-daegu": 72.94,
     "toll-seoul-gungnae": 45.81,
@@ -51993,7 +52652,7 @@
     "culture-changwon-seongsan": 37.31,
     "culture-pohang-hall": 3.45,
     "culture-gyeongju-arts": 32.08,
-    "cablecar-seoraksan-gwongeumseong": 607.98,
+    "cablecar-seoraksan-gwongeumseong": 207.9,
     "cablecar-palgongsan": 616.99,
     "cablecar-daedunsan": 521.96,
     "cablecar-naejangsan": 302.46,
@@ -52005,7 +52664,7 @@
     "cablecar-yeosu-marine": 19.46,
     "cablecar-chuncheon-samaksan": 149.63,
     "cablecar-jecheon-cheongpung": 292.01,
-    "obs-pyeongchang-balwangsan": 1017.42,
+    "obs-pyeongchang-balwangsan": 1440.38,
     "obs-gwangju-mudeungsan": 739.56,
     "obs-pohang-gonryunsan": 23.8,
     "obs-geoje-panorama": 202.26,
@@ -52048,7 +52707,7 @@
     "station-branch-pyeongchang": 559.41,
     "station-branch-jeongeup": 29.47,
     "station-branch-yeongju": 144,
-    "station-branch-taebaek": 710.91,
+    "station-branch-taebaek": 708.74,
     "marina-busan-suyeongman": 0.5,
     "marina-tongyeong-donam": 0.28,
     "marina-yeosu-ungcheon": 5.49,
@@ -52107,7 +52766,7 @@
     "hyanggyo-chungju": 103.25,
     "astro-yeongcheon-bohyunsan": 1124.46,
     "astro-danyang-sobaeksan": 1366.02,
-    "astro-yeongwol-byeolmaro": 705.85,
+    "astro-yeongwol-byeolmaro": 779.8,
     "astro-gimhae": 256.25,
     "astro-daejeon-citizen": 50.04,
     "astro-yanggu-center": 591.17,
@@ -52255,8 +52914,8 @@
     "craft-gangjin-celadon": 21.11,
     "craft-mungyeong-ceramic": 173.21,
     "art-yanggu-parksugeun": 195.19,
-    "lit-chuncheon-kimyoujeong": 115.54,
-    "lit-pyeongchang-leehyoseok": 557.49,
+    "lit-chuncheon-kimyoujeong": 114.95,
+    "lit-pyeongchang-leehyoseok": 586,
     "lit-wonju-parkkyongni": 161.45,
     "lit-gangneung-heogyun": 3.83,
     "lit-andong-yiyuksa": 180.15,
@@ -52267,7 +52926,7 @@
     "art-jeju-jeoji": 114.24,
     "craft-yeongam-pottery": 27.85,
     "craft-gimhae-buncheong": 33,
-    "ranch-pyeongchang-daegwallyeong": 857.97,
+    "ranch-pyeongchang-daegwallyeong": 858.05,
     "ranch-pyeongchang-sky": 809.49,
     "ranch-seosan-hanwoo": 61.87,
     "ranch-imsil-cheese": 230.02,
@@ -52342,7 +53001,7 @@
     "pavilion-samcheok-jukseoru": 13.01,
     "pavilion-uljin-mangyangjeong": 9.99,
     "pavilion-uljin-wolsongjeong": 8.95,
-    "pavilion-goseong-cheongganjeong": 11.82,
+    "pavilion-goseong-cheongganjeong": 12.15,
     "pavilion-yangyang-hajodae": 31.91,
     "pavilion-gangneung-haeunjeong": 8.25,
     "garden-gwangju-hwanbyeokdang": 96.89,
@@ -52715,7 +53374,14 @@
     "taebaek-cheoram-coal-yard": 583.78,
     "pyeongchang-alpensia-skijump": 843.34,
     "sokcho-sinheungsa": 239.6,
-    "taebaek-cheonjedan": 1552.02
+    "taebaek-cheonjedan": 1552.02,
+    "chuncheon-cheongpyeongsa-hoejeonmun": 310.6,
+    "gangneung-jeongdongjin-station": 9,
+    "gangneung-suncruise": 68.5,
+    "gangneung-chilsadang": 28.23,
+    "yangyang-naksansa": 66.2,
+    "sokcho-yeonggeumjeong": 3.4,
+    "wonju-gangwon-gamyeong": 133
   },
   "jumpSpots": [
     [

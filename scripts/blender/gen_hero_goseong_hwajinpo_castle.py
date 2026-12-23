@@ -177,7 +177,7 @@ def terrace(k):
     for p, q in (((-7.6, zf-.15), (2.7, zf-.15)), ((5.3, zf-.15), (7.6, zf-.15)), ((7.45, zf), (7.45, -2)), ((-7.45, zf), (-7.45, -2))):
         coping(k, [p, q], .50, .42, .16)
         k.rail('3f4546', [(p[0], .62, p[1]), (q[0], .62, q[1])], h=.55, post=1.7, r=.026, bars=1)
-    n = 20
+    n = 24
     for i in range(n):  # Stair drops with the slope towards the beach
         y = -(i+1)*.165
         k.box('a59f90', 4.0, y-3, zf+.18+i*.36, 2.5, 3, .37, skip='b', vary=.08)

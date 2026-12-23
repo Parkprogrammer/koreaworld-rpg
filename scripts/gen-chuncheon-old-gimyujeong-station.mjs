@@ -28,20 +28,20 @@ K.gable({ hx: 7.5, hz: 4.15, eave: F + H - .3, ridge: F + H + 2.45, upEnd: 0, sa
 K.in(-.3, 0, 3.2, Math.PI / 2, () => K.gable({ hx: 2, hz: 1.75, eave: F + 2.75, ridge: F + 4.45, upEnd: 0, sag: .01, pitch: .4, segs: 3, hex: ROOF, rafters: .7, rafter: WOOD, under: WOOD, board: TRIM, wall: WALL, wallX: 1.55, plate: F + 2.75, ridgeH: .16, ridgeHex: '#39424a' }));
 for (const x of [-1.65, 1.05]) { K.box(x - .1, x + .1, F - .1, F + 2.75, 4.55, 4.75, WOOD, 'nsew'); K.box(x - .2, x + .2, F - .4, F, 4.45, 4.85, STONE, 'nsewt'); K.beam([x, F + 2.1, 4.65], [x + (x < 0 ? .55 : -.55), F + 2.7, 4.65], .09, .09, WOOD); }
 K.beam([-1.9, F + 2.74, 4.65], [1.3, F + 2.74, 4.65], .16, .16, WOOD, 1, true); K.box(-1.9, 1.3, -1, F - .02, Z1 + .5, 5.3, '#a19a8d', 'sewt'); K.box(-1.6, 1, -1, F - .2, 5.3, 5.7, '#a8a194', 'sewt');
-K.in(-.3, F + 3.02, 4.86, 0, () => { K.box(-1.12, 1.12, -.12, .6, -.05, .04, '#f0ead9', 'nsewtb'); K.sign('김유정역', 0, .03, .42, .06, '#22333d', { gap: .2 }); });
+K.in(-.3, F + 2.5, 4.8, 0, () => { K.box(-1.12, 1.12, -.12, .6, -.05, .04, '#f0ead9', 'nsewtb'); K.sign('김유정역', 0, .03, .42, .06, '#22333d', { gap: .2 }); });
 K.cyl(3.6, -1.2, F + H + 1.2, F + H + 3.3, .28, .25, 8, '#7e5a48'); K.cyl(3.6, -1.2, F + H + 3.3, F + H + 3.4, .34, .34, 8, '#5d5a55');
 // platform canopy on timber posts
 for (let i = 0; i < 6; i++) { const x = X0 + .5 + i * 2.44; K.box(x - .08, x + .08, -.4, F + 2.6, Z0 - 2.5, Z0 - 2.34, WOOD, 'nsew'); K.beam([x, F + 2.72, Z0 - 2.9], [x, F + 3.02, Z0], .1, .14, WOOD); K.beam([x, F + 1.9, Z0 - 2.42], [x, F + 2.75, Z0 - 1.5], .08, .08, WOOD); }
 K.slope(u => [lerp(X1 + .4, X0 - .4, u), F + 2.85, Z0 - 3], u => [lerp(X1 + .4, X0 - .4, u), F + 3.2, Z0], 14, { sag: 0, segs: 2, pitch: .42, hex: ROOF, eave: TRIM });
 K.q([X0 - .4, F + 2.76, Z0 - 3], [X1 + .4, F + 2.76, Z0 - 3], [X1 + .4, F + 3.08, Z0], [X0 - .4, F + 3.08, Z0], WOOD, .5);
 // station yard and the old platform
-K.box(-38, 13, -3, -.02, Z0 - .7, 9, '#a3957c', 'sewt'); K.box(-38, 13, -3, .1, -6.6, Z0 - .7, '#9c958a', 'nsewt');
-for (let i = 0; i < 51; i++) K.box(-38 + i, -37.03 + i, .02, .16, -6.66, -6.2, '#c0b9ab', 'nstew', .9 + K.rng() * .2);
-K.box(-38, 13, .1, .125, -6.05, -5.85, '#c9a43f', 't');
+K.box(-13, 38, -3, -.02, Z0 - .7, 9, '#a3957c', 'sewt'); K.box(-13, 38, -3, .1, -6.6, Z0 - .7, '#9c958a', 'nsewt');
+for (let i = 0; i < 51; i++) K.box(-13 + i, -12.03 + i, .02, .16, -6.66, -6.2, '#c0b9ab', 'nstew', .9 + K.rng() * .2);
+K.box(-13, 38, .1, .125, -6.05, -5.85, '#c9a43f', 't');
 // siding: sleepers, rails, two coaches
 {
-  const zc = -8.6; K.box(-52, 13, -3, -.62, zc - 1.9, zc + 1.95, '#7b7368', 'nsewt');
-  for (let i = 0; i < 92; i++) K.box(-51.7 + i * .7, -51.45 + i * .7, -.62, -.48, zc - 1.2, zc + 1.2, '#5b4836', 'nsewt', .8 + K.rng() * .4); for (const z of [-.75, .75]) K.box(-52, 13, -.48, -.32, zc + z - .04, zc + z + .04, '#7d5f4c', 'nst');
+  const zc = -8.6; K.box(-13, 52, -3, -.62, zc - 1.9, zc + 1.95, '#7b7368', 'nsewt');
+  for (let i = 0; i < 92; i++) K.box(-12.7 + i * .7, -12.45 + i * .7, -.62, -.48, zc - 1.2, zc + 1.2, '#5b4836', 'nsewt', .8 + K.rng() * .4); for (const z of [-.75, .75]) K.box(-13, 52, -.48, -.32, zc + z - .04, zc + z + .04, '#7d5f4c', 'nst');
   const coach = x => K.in(x, -.32, zc, 0, () => {
     const L = 10.2, W = 1.42, sec = [[-W, .95], [-W, 2.95], [-1.2, 3.45], [-.6, 3.75], [.6, 3.75], [1.2, 3.45], [W, 2.95], [W, .95]];
     for (let i = 1; i < sec.length; i++) { const [z0, y0] = sec[i - 1], [z1, y1] = sec[i]; if (Math.abs(z0) === W && z0 === z1) continue; K.q([-L, y0, z0], [L, y0, z0], [L, y1, z1], [-L, y1, z1], '#8d8f8d'); }
@@ -54,14 +54,14 @@ K.box(-38, 13, .1, .125, -6.05, -5.85, '#c9a43f', 't');
     K.box(-L, L, .7, .95, -1.2, 1.2, '#3b4043', 'nsewb'); for (const b of [-6.8, 6.8]) { K.box(b - 1.5, b + 1.5, .32, .7, -.95, .95, '#33383b', 'nsew'); for (const w of [-1.05, 1.05]) for (const z of [-.76, .76]) K.in(b + w, .43, z, 0, () => { const n = 12; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = (i + 1) / n * Math.PI * 2; K.q([0, 0, z > 0 ? .07 : -.07], [Math.cos(a) * .43, Math.sin(a) * .43, z > 0 ? .07 : -.07], [Math.cos(c) * .43, Math.sin(c) * .43, z > 0 ? .07 : -.07], [0, 0.001, z > 0 ? .07 : -.07], '#4a4f52'); } }); }
     for (const v of [-6, -2, 2, 6]) K.box(v - .5, v + .5, 3.72, 3.9, -.4, .4, '#7b7e7d', 'nsewt');
   });
-  coach(-40.4); coach(-19.4);
-  for (const x of [-34.5, -13.5]) for (let i = 0; i < 3; i++) K.box(x - .9, x + .9, .1, .28 + i * .2, -7.05 + i * .02 + (2 - i) * .3, -6.5 + (2 - i) * .3, WOOD, 'nsewt');
+  coach(19.4); coach(40.4);
+  for (const x of [13.5, 34.5]) for (let i = 0; i < 3; i++) K.box(x - .9, x + .9, .1, .28 + i * .2, -7.05 + i * .02 + (2 - i) * .3, -6.5 + (2 - i) * .3, WOOD, 'nsewt');
 }
 // platform name post, benches, fence, trees
-K.in(-10.5, .1, -5, Math.PI, () => { for (const x of [-1.1, 1.1]) K.box(x - .06, x + .06, 0, 2, -.06, .06, '#6d7778', 'nsewt'); K.box(-1.3, 1.3, 1.05, 1.95, -.05, .05, '#eeeade', 'nsewtb'); K.box(-1.3, 1.3, 1.05, 1.22, .05, .06, '#2d5e80', 'stb'); K.sign('김유정', 0, 1.36, .4, .07, '#22333d', { gap: .4 }); });
-for (const x of [-26, -20, 9.5]) { for (const y of [.52, .7, .88]) K.box(x - .9, x + .9, y, y + .06, -4.4 + (y - .5) * .2, y > .6 ? -4.3 + (y - .5) * .2 : -3.95, '#8a6440', 'nsewtb'); for (const d of [-.7, .7]) K.box(x + d - .05, x + d + .05, .1, .85, -4.35, -3.98, '#4d5354', 'nsew'); }
-for (let i = 0; i < 24; i++) { const x = -37 + i * 1.2; K.box(x - .05, x + .05, -.1, 1.05, 8.7, 8.8, '#efe9da', 'nsewt'); if (i) for (const y of [.35, .8]) K.box(x - 1.2, x, y, y + .1, 8.72, 8.78, '#efe9da', 'nstb'); }
-for (const [x, z, h] of [[-14.5, 5.2, 7.5], [-25, 4.4, 6.2], [-33.5, 5.6, 6.8], [10, 4.6, 5.2]]) K.tree(x, -.1, z, h, h * .29, { hex: '#54753e' });
-for (let i = 0; i < 9; i++) K.cyl(-12.5 + i * 1.1 - (i > 3 ? -7 : 0), 7.6, -.1, .7, .55, .4, 7, '#55743f', { off: i });
+K.in(9.8, .1, -5, Math.PI, () => { for (const x of [-1.1, 1.1]) K.box(x - .06, x + .06, 0, 2, -.06, .06, '#6d7778', 'nsewt'); K.box(-1.3, 1.3, 1.05, 1.95, -.05, .05, '#eeeade', 'nsewtb'); K.box(-1.3, 1.3, 1.05, 1.22, .05, .06, '#2d5e80', 'stb'); K.sign('김유정', 0, 1.36, .4, .07, '#22333d', { gap: .4 }); });
+for (const x of [16, 22, -9.5]) { for (const y of [.52, .7, .88]) K.box(x - .9, x + .9, y, y + .06, -4.4 + (y - .5) * .2, y > .6 ? -4.3 + (y - .5) * .2 : -3.95, '#8a6440', 'nsewtb'); for (const d of [-.7, .7]) K.box(x + d - .05, x + d + .05, .1, .85, -4.35, -3.98, '#4d5354', 'nsew'); }
+for (let i = 0; i < 24; i++) { const x = 10 + i * 1.2; K.box(x - .05, x + .05, -.1, 1.05, 8.7, 8.8, '#efe9da', 'nsewt'); if (i) for (const y of [.35, .8]) K.box(x - 1.2, x, y, y + .1, 8.72, 8.78, '#efe9da', 'nstb'); }
+for (const [x, z, h] of [[14.5, 5.2, 7.5], [25, 4.4, 6.2], [33.5, 5.6, 6.8], [-10.4, 4.6, 5.2]]) K.tree(x, -.1, z, h, h * .29, { hex: '#54753e' });
+for (let i = 0; i < 9; i++) K.cyl(-12 + i * 1.1 + (i > 3 ? 7 : 0), 7.6, -.1, .7, .55, .4, 7, '#55743f', { off: i });
 for (const x of [-9.4, 7.4]) { K.cyl(x, 7, -.1, 3.2, .06, .05, 8, '#3f4648', { cap: false }); K.cyl(x, 7, 3.2, 3.6, .16, .2, 8, '#3f4648', { cap: false, k: .5 }); K.glow([x - .2, 3.22, 7.21], [x + .2, 3.22, 7.21], [x + .22, 3.58, 7.21], [x - .22, 3.58, 7.21], '#ffe3ab'); K.cyl(x, 7, 3.6, 3.85, .32, .04, 8, '#3f4648', { under: true }); }
 await K.save('chuncheon-old-gimyujeong-station');

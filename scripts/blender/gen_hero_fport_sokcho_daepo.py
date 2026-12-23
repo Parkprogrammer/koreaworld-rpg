@@ -43,12 +43,12 @@ def hall(k, n):
     for s in (-1, 1):
         k.box('dddcd3', s*(w/2-.12), .14, 0, .24, EAVE, d, skip='b')
         k.box('5f91a5', s*(w/2+.012), .14, 0, .03, 1.1, d-.1, skip='bk')
-        for i in range(3):
-            k.window(s*(w/2+.02), 1.7, -4+i*4, 2.4, 1.6, s*pi/2, lit='ffe2b0' if i == n % 3 else None, bars=(2, 0))
+        for i in range(2):
+            k.window(s*(w/2+.02), 1.7, -3+i*5, 2.4, 1.6, s*pi/2, lit='ffe2b0' if i == n % 2 else None, bars=(1, 0))
         k.quad('b9cfd6', *[(s*(w/2-.25), y, z) for y, z in ((.14, -d/2+.3), (.14, d/2), (1.7, d/2), (1.7, -d/2+.3))])
     k.quad('b9cfd6', (-w/2+.2, .14, -d/2+.26), (w/2-.2, .14, -d/2+.26), (w/2-.2, 2.2, -d/2+.26), (-w/2+.2, 2.2, -d/2+.26))
-    for i in range(4):
-        k.window(-w/2+2.2+i*4.2, 1.8, -d/2-.02, 2.6, 1.5, pi, lit='ffe2b0' if i % 2 else None, bars=(2, 0))
+    for i in range(3):
+        k.window(-w/2+3.2+i*5.3, 1.8, -d/2-.02, 2.6, 1.5, pi, lit='ffe2b0' if i % 2 else None, bars=(1, 0))
     # Portal frames and the shallow barrel roof, ribbed sheet with thickness.
     rise, over, seg = 2.5, 1.5, 8
 
@@ -115,8 +115,8 @@ def stall(k, x, z, w, seed):
         k.box('55656c', x, y, z-1.15, w, .16, .85, skip='b')
         k.quad(('5fc4d2', '4fb2c8', '74cdd4')[(seed+t) % 3], (x-w/2+.05, y+.18, z-.72), (x+w/2-.05, y+.18, z-.72),
                (x+w/2-.05, y+.82, z-.72), (x-w/2+.05, y+.82, z-.72), mat='glow')
-        for i in range(4):
-            k.box(STEEL, x-w/2+.03+i*(w-.06)/3, y+.14, z-.72, .05, .72, .06, skip='bk')
+        for i in range(3):
+            k.box(STEEL, x-w/2+.03+i*(w-.06)/2, y+.14, z-.72, .05, .72, .06, skip='bkt')
         k.box(STEEL, x, y+.82, z-.74, w, .05, .10)
         k.quad('8fa3a8', (x-w/2, y+.86, z-.72), (x+w/2, y+.86, z-.72), (x+w/2, y+.86, z-1.55), (x-w/2, y+.86, z-1.55))
         for i in range(5 if t else 0):  # Fish against the glass
@@ -160,7 +160,7 @@ def apron(k):
             a, b = j*tau/8, (j+1)*tau/8
             c = (('c8402f', 'eeeae0'), ('2c6f9e', 'eeeae0'))[i % 2][j % 2]
             k.mesh(c, [(x, 2.75, z), (x+1.5*cos(a), 2.25, z+1.5*sin(a)), (x+1.5*cos(b), 2.25, z+1.5*sin(b))], [(0, 2, 1)])
-    for i in range(15):
+    for i in range(12):
         x, z = k.rng.uniform(-39, 39), k.rng.uniform(15.2, 17.2)
         for j in range(k.rng.choice((1, 2, 3))):
             k.box(k.rng.choice(('e9ecec', 'e9ecec', '3b77a6', 'c9642f')), x, .13+j*.33, z, .72, .32, .46, k.rng.uniform(-.15, .15),
@@ -169,8 +169,8 @@ def apron(k):
         x, z = -30+i*12.5, 16.4
         k.lathe(('2f6d5e', '3a5f86', '7a4a33')[i % 3], x, z, [(1.15, .13), (.95, .45), (.45, .76)], 7, smooth=False,
                 vary=.05, shade=[k.rng.uniform(.6, 1.2) for _ in range(21)])
-        for j in range(4):
-            a = j*tau/4
+        for j in range(3):
+            a = j*tau/3
             k.lathe('e58a2c', x+.95*cos(a), z+.95*sin(a), [(.03, .40), (.12, .48), (.12, .56), (0, .64)], 5, top=False)
     for i in range(6):  # Lamp columns along the quay
         x = -37.5+i*15

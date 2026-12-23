@@ -64,7 +64,7 @@ function castle(b) {
   turret(b, -15, 9.5, 3.1, 14.2, 7.5); turret(b, 15, 9.5, 2.6, 12.6, 6.2);
   for (const [x, z] of [[-6, -3], [8, 2.5]]) { block(b, x, 14, z, 1.3, 7, 1.1, '#8d7f6c'); block(b, x, 21, z, 1.6, .3, 1.4, '#6f6455'); }
   // Open cable car dock on the north end
-  const c = frame(b, 0, 0, -25.5); block(c, 0, -4, 0, 15, 4.6, 8, '#9b978d'); block(c, 0, 6.6, -.5, 17, .5, 10, '#6c7579', 0, { bottom: true }); for (const s of [-1, 1]) for (const z of [-4, 3.5]) block(c, s * 7.4, .6, z, .45, 6, .45, '#7d868a'); for (const s of [-1, 1]) { bar(c, [s * 3, 5.6, 4], [s * 3, 5.6, -5], .16, '#4f585c'); }
+  const c = frame(b, 0, 0, -25.5); block(c, 0, -7, 0, 15, 7.6, 8, '#9b978d'); block(c, 0, 6.6, -.5, 17, .5, 10, '#6c7579', 0, { bottom: true }); for (const s of [-1, 1]) for (const z of [-4, 3.5]) block(c, s * 7.4, .6, z, .45, 6, .45, '#7d868a'); for (const s of [-1, 1]) { bar(c, [s * 3, 5.6, 4], [s * 3, 5.6, -5], .16, '#4f585c'); }
   for (const s of [-1, 1]) { const q = frame(c, s * 3, 1.5, -1.5); block(q, 0, 0, 0, 1.9, 2.1, 1.7, '#d7dcdc'); block(q, 0, .75, 0, 1.94, .95, 1.74, '#4f6a75'); bar(q, [0, 2.1, 0], [0, 4.1, 0], .07, '#5a6468'); }
 }
 
@@ -87,7 +87,7 @@ function skywalk(b) {
   const r = frame(d, L + 5, 0, 0); lathe(r, 0, 0, [[-2.6, .9], [-.8, 5.4], [-.55, 5.9], [.02, 5.9], [.03, 4.9]], steel, 28, { smooth: false }); lathe(r, 0, 0, [[.03, 4.9], [.06, 4.88], [.061, .02]], '#a88f6d', 28, { smooth: false });
   for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, c = (i + 1) / 28 * 2 * PI, P = (u, y) => [cos(u) * 5.75, y, sin(u) * 5.75]; if (cos((a + c) / 2) < -.95) continue; r.pushQuad(0, P(c, .1), P(a, .1), P(a, 1.2), P(c, 1.2), tint(glass, 1.1)); bar(r, P(a, 1.24), P(c, 1.24), .05, '#b9c0c0'); bar(r, P(a, 0), P(a, 1.24), .04, dark); r.pushQuad(2, ...[[c, -.3], [a, -.3], [a, -.1], [c, -.1]].map(([u, y]) => [cos(u) * 5.95, y, sin(u) * 5.95]), '#cfe2e4'); }
   // Raking steel legs
-  for (const [x, dx] of [[15, 0], [L + 5, -2]]) { block(d, x + dx, -H - 7, 0, 5, 7.6, 7, '#a19d94'); for (const s of [-1, 1]) { bar(d, [x + dx, -H - .2, s * 2.6], [x, -2.5, s * .9], .34, steel); bar(d, [x + dx + 2, -H - .2, s * 2.6], [x + .5, -2.5, s * .8], .22, steel); } for (const y of [-16, -9]) bar(d, [x + dx * .6, y, -2.6 + (y + H) * .09], [x + dx * .6, y, 2.6 - (y + H) * .09], .16, steel); }
+  for (const [x, dx, foot] of [[15, 0, -2.4], [L + 5, -2, -8]]) { const B = -H + foot; block(d, x + dx, B - 5, 0, 5, 5.6, 7, '#a19d94'); for (const s of [-1, 1]) { bar(d, [x + dx, B + .4, s * 2.6], [x, -2.5, s * .9], .34, steel); bar(d, [x + dx + 2, B + .4, s * 2.6], [x + .5, -2.5, s * .8], .22, steel); } for (const y of [-16, -9]) bar(d, [x + dx * .6, y, -2.6 + (y + H) * .09], [x + dx * .6, y, 2.6 - (y + H) * .09], .16, steel); }
 }
 
 if (isMain(import.meta.url)) {

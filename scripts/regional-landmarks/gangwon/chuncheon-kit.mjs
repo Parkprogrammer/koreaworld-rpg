@@ -196,7 +196,7 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
         const e = u => [X(s > 0 ? u : 1 - u), eave + upEnd * curve(u) ** 1.5, s * hz], r = u => [X(s > 0 ? u : 1 - u), ridge + upEnd * .5 * curve(u), 0];
         K.slope(e, r, hx * 2, { sag, pitch, segs, hex });
         for (const [a, c] of [[0, .5], [.5, 1]]) K.soffit(e, r, a, c, sag, under);
-        if (rafters) { const n = Math.round(hx * 2 / rafters); for (let i = 0; i <= n; i++) { const u = lerp(.012, .988, i / n), p = e(u), q = r(u), t = .42; K.beam([p[0], p[1] - .2, p[2] - s * .1], mixY(mix(p, q, t), -.24 - sag * 4 * t * (1 - t)), .11, .11, rafter, .85, i % 1 === 0); } }
+        if (rafters) { const n = Math.round(hx * 2 / rafters); for (let i = 0; i <= n; i++) { const u = lerp(.012, .988, i / n), p = e(u), q = r(u), t = .42; K.beam([p[0], p[1] - .2, p[2] - s * .1], mixY(mix(p, q, t), -.24 - sag * 4 * t * (1 - t)), .11, .11, rafter, .85, segs > 3); } }
       }
       for (const s of [-1, 1]) {
         const top = ridge + upEnd * .5, low = eave + upEnd, x = s * (hx - .04);
@@ -219,7 +219,7 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
         for (const [f, w] of [[e, m], [he, hm]]) {
           for (const [a, c] of [[0, .25], [.25, .75], [.75, 1]]) K.soffit(f, w, a, c, sag * .5, under);
           const L = f === e ? hx * 2 : hz * 2, n = Math.round(L / rafters);
-          for (let i = 0; i <= n; i++) { const u = lerp(.01, .99, i / n), p = f(u), q = w(u); K.beam([p[0] * .985, p[1] - .2, p[2] * .985], mixY(mix(p, q, .75), -.27), .11, .11, rafter, .85, true); }
+          for (let i = 0; i <= n; i++) { const u = lerp(.01, .99, i / n), p = f(u), q = w(u); K.beam([p[0] * .985, p[1] - .2, p[2] * .985], mixY(mix(p, q, .75), -.27), .11, .11, rafter, .85); }
         }
         const x = s * (rx + .02), top = ridge + .25;
         K.t([x - s * .25, gy + corner * .2, gz], [x - s * .25, gy + corner * .2, -gz], [x - s * .25, top - .2, 0], board, .8);
@@ -233,7 +233,7 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
     },
     /** Thatch over a closed or open centre line; the section is a soft hump with a thick shaggy edge. */
     thatch(line, half, eave, rise, { closed = false, hex = '#b39a67', rope = true, bands = 5, inner = half } = {}) {
-      const N = line.length, dir = i => { const g = j => closed ? line[(j + N) % N] : line[Math.max(0, Math.min(N - 1, j))], a = g(i - 1), c = g(i + 1), p = g(i); const n1 = nrm(p, c, a), n2 = nrm(a, p, c); const m = [n1[0] + n2[0], n1[1] + n2[1]], l = Math.hypot(...m) || 1, d = (m[0] * n1[0] + m[1] * n1[1]) / l; return [m[0] / l / Math.max(.45, d), m[1] / l / Math.max(.45, d)]; };
+      const N = line.length, dir = i => { const g = j => closed ? line[(j + N) % N] : line[Math.max(0, Math.min(N - 1, j))], a = g(i - 1), c = g(i + 1), p = g(i); const n1 = nrm(p, c), n2 = nrm(a, p); if (c === p) return n2; if (a === p) return n1; const m = [n1[0] + n2[0], n1[1] + n2[1]], l = Math.hypot(...m) || 1, d = (m[0] * n1[0] + m[1] * n1[1]) / l; return [m[0] / l / Math.max(.45, d), m[1] / l / Math.max(.45, d)]; };
       const sec = []; for (let j = -bands; j <= bands; j++) { const v = j / bands; sec.push([v, rise * Math.pow(Math.cos(v * Math.PI / 2 * .93), .8)]); }
       const ring = line.map((p, i) => { const n = dir(i); return sec.map(([v, h]) => { const w = v < 0 ? inner : half; return [p[0] + n[0] * v * w, eave + h + (rng() - .5) * .06, p[1] + n[1] * v * w]; }); });
       const S = closed ? N : N - 1, low = p => [p[0], eave - .32 + (rng() - .5) * .07, p[2]];
