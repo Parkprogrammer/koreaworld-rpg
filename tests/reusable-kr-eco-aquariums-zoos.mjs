@@ -161,12 +161,12 @@ for (const spec of EXPECTED_ARCHETYPES) {
 // 2) Verify declarative placement catalog across 18 regional eco, aquarium, and zoo sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/eco-aquariums-zoos.json');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
-const own = Object.values(catalog.own || {});
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.equal(catalog.catalog, 'reusable-kr-eco-aquariums-zoos');
 assert.equal(catalog.batch, 'reusable-kr-eco-aquariums-zoos');
 assert.equal(catalog.testFile, 'tests/reusable-kr-eco-aquariums-zoos.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'eco-aquariums-zoos.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 12, `eco-aquariums-zoos.json: expected 12 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 13, `eco-aquariums-zoos.json: expected 13 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -283,8 +283,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 assert.equal(variantCounts['eco-dome'], 5, `expected 5 eco-dome sites, got ${variantCounts['eco-dome']}`);
-assert.equal(variantCounts['marine-aquarium'], 3, `expected 3 marine-aquarium sites, got ${variantCounts['marine-aquarium']}`);
-assert.equal(variantCounts['regional-zoo-gate'], 4, `expected 3 regional-zoo-gate sites, got ${variantCounts['regional-zoo-gate']}`);
+assert.equal(variantCounts['marine-aquarium'], 4, `expected 4 marine-aquarium sites, got ${variantCounts['marine-aquarium']}`);
+assert.equal(variantCounts['regional-zoo-gate'], 4, `expected 4 regional-zoo-gate sites, got ${variantCounts['regional-zoo-gate']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

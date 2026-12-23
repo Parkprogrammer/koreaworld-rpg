@@ -58,6 +58,9 @@
     "sky-uljin-deunggisan": "coastal",
     "sky-yeongdeok-samsa-walk": "coastal"
   },
+  "standalone": {
+    "sky-sunchang-chaegyesan-bridge": "mountain"
+  },
   "landmarks": [
     {
       "category": "skywalk-bridge",

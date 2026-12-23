@@ -163,8 +163,10 @@ const catalog = readJsonClean('scripts/regional-landmarks/reusable/hyanggyo-conf
 assert.equal(catalog.catalog, 'reusable-kr-hyanggyo-confucian');
 assert.equal(catalog.batch, 'reusable-kr-hyanggyo-confucian');
 assert.equal(catalog.testFile, 'tests/reusable-kr-hyanggyo-confucian.mjs');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.ok(Array.isArray(catalog.landmarks), 'hyanggyo-confucian.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 13, `hyanggyo-confucian.json: expected 13 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 14, `hyanggyo-confucian.json: expected 14 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -281,9 +283,10 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
+for (const variant of own) variantCounts[variant]++;
 assert.equal(variantCounts.grand, 4, `expected 4 grand hyanggyo compounds, got ${variantCounts.grand}`);
-assert.equal(variantCounts.lecture, 5, `expected 5 lecture hyanggyo compounds, got ${variantCounts.lecture}`);
-assert.equal(variantCounts.sanctuary, 4, `expected 5 sanctuary hyanggyo compounds, got ${variantCounts.sanctuary}`);
+assert.equal(variantCounts.lecture, 6, `expected 6 lecture hyanggyo compounds, got ${variantCounts.lecture}`);
+assert.equal(variantCounts.sanctuary, 4, `expected 4 sanctuary hyanggyo compounds, got ${variantCounts.sanctuary}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

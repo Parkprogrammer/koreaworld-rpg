@@ -161,12 +161,12 @@ for (const spec of EXPECTED_ARCHETYPES) {
 // 2) Verify declarative placement catalog across 18 regional memorial and peace sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/memorials-peace.json');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
-const own = Object.values(catalog.own || {});
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.equal(catalog.catalog, 'reusable-kr-memorials-peace');
 assert.equal(catalog.batch, 'reusable-kr-memorials-peace');
 assert.equal(catalog.testFile, 'tests/reusable-kr-memorials-peace.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'memorials-peace.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 16, `memorials-peace.json: expected 16 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 17, `memorials-peace.json: expected 17 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -286,7 +286,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts['national-cemetery-gate'], 6, `expected 6 national cemetery gates, got ${variantCounts['national-cemetery-gate']}`);
+assert.equal(variantCounts['national-cemetery-gate'], 7, `expected 7 national cemetery gates, got ${variantCounts['national-cemetery-gate']}`);
 assert.equal(variantCounts['peace-observatory'], 5, `expected 5 peace observatories, got ${variantCounts['peace-observatory']}`);
 assert.equal(variantCounts['history-memorial-hall'], 5, `expected 5 history memorial halls, got ${variantCounts['history-memorial-hall']}`);
 

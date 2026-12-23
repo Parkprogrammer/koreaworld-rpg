@@ -155,15 +155,15 @@ for (const spec of EXPECTED_ARCHETYPES) {
 // 2) Verify declarative placement catalog across 18 Korean cablecars and sky observatories.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/cablecars-observatories.json');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
-const own = Object.values(catalog.own || {});
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
 assert.equal(catalog.catalog, 'reusable-kr-cablecars-observatories');
 assert.equal(catalog.batch, 'reusable-kr-cablecars-observatories');
 assert.equal(catalog.testFile, 'tests/reusable-kr-cablecars-observatories.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'cablecars-observatories.json: landmarks must be an array');
 assert.equal(
   catalog.landmarks.length + own.length,
-  13,
-  `cablecars-observatories.json: expected 13 sites, got ${catalog.landmarks.length}`
+  17,
+  `cablecars-observatories.json: expected 17 sites, got ${catalog.landmarks.length}`
 );
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
@@ -274,9 +274,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.mountain, 4, `expected 4 mountain cablecars, got ${variantCounts.mountain}`);
+assert.equal(variantCounts.mountain, 7, `expected 7 mountain cablecars, got ${variantCounts.mountain}`);
 assert.equal(variantCounts.marine, 4, `expected 4 marine cablecars, got ${variantCounts.marine}`);
-assert.equal(variantCounts.observatory, 5, `expected 5 sky observatories, got ${variantCounts.observatory}`);
+assert.equal(variantCounts.observatory, 6, `expected 6 sky observatories, got ${variantCounts.observatory}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

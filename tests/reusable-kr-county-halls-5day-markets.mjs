@@ -164,7 +164,9 @@ assert.equal(catalog.catalog, 'reusable-kr-county-halls-5day-markets');
 assert.equal(catalog.batch, 'reusable-kr-county-halls-5day-markets');
 assert.equal(catalog.testFile, 'tests/reusable-kr-county-halls-5day-markets.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'county-halls-5day-markets.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 14, `county-halls-5day-markets.json: expected 14 sites, got ${catalog.landmarks.length}`);
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values({ ...catalog.own, ...catalog.standalone });
+assert.equal(catalog.landmarks.length + own.length, 17, `county-halls-5day-markets.json: expected 17 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -279,9 +281,10 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
+for (const variant of own) variantCounts[variant]++;
 assert.equal(variantCounts.hall, 7, `expected 7 rural county halls, got ${variantCounts.hall}`);
-assert.equal(variantCounts.market5, 3, `expected 3 traditional 3-day markets, got ${variantCounts.market5}`);
-assert.equal(variantCounts.farm, 4, `expected 4 farm direct-market pavilions, got ${variantCounts.farm}`);
+assert.equal(variantCounts.market5, 5, `expected 5 traditional 5-day markets, got ${variantCounts.market5}`);
+assert.equal(variantCounts.farm, 5, `expected 5 farm direct-market pavilions, got ${variantCounts.farm}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;
