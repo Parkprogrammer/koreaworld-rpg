@@ -117,15 +117,4 @@ for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2]
   mesh.material.onBeforeCompile(s);
   assert.equal(s.uniforms.uFlood.value[2], 30); assert.match(s.fragmentShader, /diffuseColor/);
 }
-// The lawns on the DDP roof are straw coloured in winter and green in summer.
-{
-  const THREE = await import('three'), { prepareNight, wintered } = await import('../src/landmarks/night.js');
-  assert.ok(wintered(0) === 1 && wintered(6) === 0 && wintered(3) < wintered(2));
-  const glb = readFileSync('public/models/heroes/ddp.glb'), json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
-  const scene = new THREE.Group();
-  for (const { name } of json.materials) scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name })));
-  prepareNight({ id: 'ddp' }, scene);
-  const patched = scene.children.filter(o => { const s = { uniforms: {}, vertexShader: '', fragmentShader: '#include <color_fragment>' }; try { o.material.onBeforeCompile(s); } catch { return false; } return s.uniforms.uWinter; });
-  assert.deepEqual(patched.map(o => o.material.name), ['DDP_Structure']);
-}
 console.log('landmark-night ok');

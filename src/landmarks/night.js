@@ -273,26 +273,8 @@ export function openRooms(scene, tower) {
   return index.length / 6;
 }
 
-// Lawns on the DDP roof turn straw coloured from December to March, green again over April (estimate).
-export const wintered = month => [1, 1, .9, .4, 0, 0, 0, 0, 0, .15, .6, 1][month];
-function lawn(m) {
-  const winter = { value: wintered(new Date(Date.now() + 9 * 36e5).getUTCMonth()) };
-  m.customProgramCacheKey = () => 'lm-lawn';
-  m.onBeforeCompile = shader => {
-    facade(shader);
-    shader.uniforms.uWinter = winter;
-    shader.fragmentShader = 'uniform float uWinter;\n' + shader.fragmentShader.replace(COLOR, COLOR + /* glsl */ `
-  {
-    vec3 c = diffuseColor.rgb;
-    float green = smoothstep(1.35, 2.2, c.g / max(c.b, .001));
-    diffuseColor.rgb = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(1.26, 1.10, .74), green * uWinter * .85);
-  }`);
-  };
-}
-
 export function prepareNight(e, scene) {
   const { id } = e, lit = [];
-  if (id === 'ddp') { scene.traverse(o => { if (o.isMesh && o.material.name === 'DDP_Structure') lawn(o.material); }); return 1; }
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
   scene.traverse(o => {
     if (!o.isMesh) return;
