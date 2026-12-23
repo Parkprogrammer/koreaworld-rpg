@@ -1026,6 +1026,29 @@ with ThreadPoolExecutor(4) as pool:
 
 # Suppress 1 m ledges at 1 km solve boundaries. Taper the mismatch over
 # 12 m, once per axis, before assigning the shared row to both meshes.
+@njit(nogil=True)
+def finish(h, inside):
+    # Shallow relaxation of the remaining steep triangle faces.
+    rows, cols = np.nonzero(inside[1:-1, 1:-1])
+    for rep in range(7):
+        for t in range(len(rows)):
+            r, c = rows[t] + 1, cols[t] + 1
+            for k in (1, -1):
+                if not (inside[r + k, c] and inside[r, c + k]):
+                    continue
+                dx = h[r, c + k] - h[r, c]
+                dz = h[r + k, c] - h[r, c]
+                mag = dx * dx + dz * dz
+                if not 0.347**2 < mag < 0.535**2:
+                    continue
+                rate = 0.37 * (1 - 0.347 / mag**0.5)
+                move = rate * (dx + dz) / 3
+                h[r, c] += move
+                h[r, c + k] += move - rate * dx
+                h[r + k, c] += move - rate * dz
+    return h
+
+
 def reconcile(out, tiles):
     for axis in (1, 0):
         for i, j in tiles:
@@ -1075,6 +1098,21 @@ for i, j in tiles:
     h, m, points, o, r, l, w = [f[k] for k in f.files]
     f.close()
 
+    # Limit this final redistribution to the interiors of steep slopes.
+    # Otherwise a steep face can push its flatter neighbour into a sharp grade.
+    surface = h.astype("f") * 0.01
+    inside = nd.zoom(w.astype("f"), 1001 / 501, order=1) > 0.99
+    inside &= nd.minimum_filter(np.hypot(*np.gradient(surface)), 3) > 0.245
+    # Leave tile joins and the interpolation stencil of every survey point fixed.
+    inside[[0, -1], :] = False
+    inside[:, [0, -1]] = False
+    for k in trees[6].query(
+        s.box(i * 1000, j * 1000, i * 1000 + 1000, j * 1000 + 1000)
+    ):
+        point = spots[k][0]
+        rr, cc = round(point.y - j * 1000), round(point.x - i * 1000)
+        inside[max(0, rr - 1) : rr + 2, max(0, cc - 1) : cc + 2] = False
+    h = np.rint(finish(surface, inside) * 100).astype("<i2")
     active = np.zeros_like(h, bool)
     region = np.zeros_like(h, np.uint8)
     group = []
