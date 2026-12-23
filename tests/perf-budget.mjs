@@ -750,12 +750,19 @@ with sync_playwright() as p:
         g.tick(15, 1/60);
         g.fleet.stowParachute(true);
 
+        // Take off from Gimpo's first runway, 140 m in: aircraft now collide, and the old campus road
+        // start put a wing into the buildings beside it after 12 m.
         g.fleet.selectVehicle('cessna', true);
-        const shotTakeoff = await g.shot(37.4793, 126.9527, 189);
+        const { airports, point } = await import(new URL('airports/layout.js', document.baseURI).href);
+        const runway = airports.find(a => a.code === 'GMP').strips[0], [rx, rz] = point(runway, 140), ryaw = Math.atan2(-runway.u, -runway.v);
+        const o = g.manifest.origin;
+        const shotTakeoff = await g.shot(o.lat - rz / o.kz, o.lon + rx / o.kx, (Math.atan2(runway.u, -runway.v) * 180 / Math.PI + 360) % 360);
         g.endShot();
         g.st.car.pos.copy(g.st.pos);
         g.st.car.pos.y = shotTakeoff.ground;
+        g.st.car.yaw = ryaw;
         g.setMode('drive');
+        g.st.car.yaw = ryaw;
         const gStart = g.st.car.pos.y;
         g.keys.add('KeyW');
         g.keys.add('Space');

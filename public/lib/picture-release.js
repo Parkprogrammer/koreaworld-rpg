@@ -5,10 +5,10 @@
 const OPTIONS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; // the same as GLTFLoader
 const HOLD = 20000, WAIT = 2000; // the parts that share a sheet are drawn within the same few frames
 
-// A lost graphics context takes every upload with it.
+// A lost graphics context takes every upload with it, and whatever was sent while it was away never arrived.
 export const card = { losses: 0 };
 let watched;
-const watch = canvas => { if (canvas && canvas !== watched) (watched = canvas).addEventListener('webglcontextlost', () => { card.losses++; }); };
+const watch = canvas => { if (canvas && canvas !== watched) for (const e of ['webglcontextlost', 'webglcontextrestored']) (watched = canvas).addEventListener(e, () => { card.losses++; }); };
 
 export function releaseAfterUpload(source, blob, { decode = b => createImageBitmap(b, OPTIONS), later = setTimeout, textures = [] } = {}) {
   // Stands in for a picture that is on the card already: three looks at it, finds the upload and sends nothing.
