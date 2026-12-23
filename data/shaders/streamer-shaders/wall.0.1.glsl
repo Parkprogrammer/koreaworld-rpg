@@ -78,6 +78,14 @@ k=mix(k,vec4(.1,.11,.12,1.),S(.91,.93,q));
 return mix(k,vec4(.09,.112,.144,1.),S(1.14,1.16,q));
 }
 /* /cladding colour */
+/* brick tone */
+// Fired clay is brown-red, not signal red. The hue jitter each building already carries picks how brown,
+// dark and faded its batch is (estimated). Smooth, so the shaded sides of one building agree.
+vec3 brickTone(vec3 c){
+float l=dot(c,vec3(.2126,.7152,.0722)),h=(c.r-c.b)/max(c.r+c.g+c.b,1e-4);
+return mix(vec3(l),c*vec3(.93,1.,1.03),.68+.12*sin(h*60.))*(1.+.14*sin(h*41.+2.));
+}
+/* /brick tone */
 vec3 r12Rg(vec3 c,int sd,float by,out int a){\
 a=0;\
 vec2 p=floor(vR01W.xz/100.);\
