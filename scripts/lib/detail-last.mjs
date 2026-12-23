@@ -6,7 +6,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
 // Parts joined by shared corners, with their mean width (area over length).
-function parts(position, index, scale) {
+export function parts(position, index, scale) {
   const seen = new Map(), corner = new Int32Array(position.getCount()), v = [];
   const at = new Float64Array(corner.length * 3);
   for (let i = 0; i < corner.length; i++) {

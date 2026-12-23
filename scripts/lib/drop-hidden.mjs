@@ -1,11 +1,15 @@
 // Remove the triangles of a building that no eye outside can see: box backs
 // against a wall, sills inside a frame, undersides on the ground. From points
 // on each triangle, rays go out over its front half space. If every ray meets
-// other surfaces, nothing is lost by leaving the triangle out.
+// other surfaces, nothing is lost by leaving the triangle out. What only a
+// thin part hides stays, because past 420 m the thin parts are not drawn
+// (detail-last.mjs). In an arcade people look around inside: there a ray only
+// counts as stopped within `indoors` metres.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, simplifyPrimitive } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { parts } from './detail-last.mjs';
 
 const RAYS = 128, LEAF = 6;
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -32,7 +36,7 @@ function tree(T) {
   };
   build(0, n);
   const stack = new Int32Array(128);
-  return (ox, oy, oz, dx, dy, dz, skip) => {
+  return (ox, oy, oz, dx, dy, dz, skip, reach) => {
     const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
     let top = 1;
     stack[0] = 0;
@@ -52,7 +56,8 @@ function tree(T) {
         if (u < 0 || u > 1) continue;
         const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (dx * qx + dy * qy + dz * qz) / det;
         if (v < 0 || u + v > 1) continue;
-        if ((vx * qx + vy * qy + vz * qz) / det > 1e-6) return true;
+        const far = (vx * qx + vy * qy + vz * qz) / det;
+        if (far > 1e-6 && far < reach) return true;
       }
     }
     return false;
@@ -79,8 +84,8 @@ export async function simplifyGlb(file, error) {
   return after;
 }
 
-export async function dropHidden(file) {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(file), list = [], T = [];
+export async function dropHidden(file, { width = .6, indoors = Infinity } = {}) {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(file), list = [], T = [], thin = new Set();
   for (const node of doc.getRoot().listNodes()) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
     const m = node.getWorldMatrix(), pos = prim.getAttribute('POSITION'), index = prim.getIndices().getArray(), v = [];
     const from = T.length / 9, both = prim.getMaterial()?.getDoubleSided();
@@ -88,12 +93,15 @@ export async function dropHidden(file) {
       pos.getElement(i, v);
       for (let e = 0; e < 3; e++) T.push(m[e] * v[0] + m[4 + e] * v[1] + m[8 + e] * v[2] + m[12 + e]);
     }
+    for (const p of parts(pos, index, node.getWorldScale())) if (p.width < width) for (const t of p.tris) thin.add(from + t / 3);
     list.push({ prim, index, from, both });
   }
   let floor = Infinity;
   for (let i = 1; i < T.length; i += 3) floor = Math.min(floor, T[i]);
-  const hit = tree(T);
-  const seen = (i, both) => {
+  const hit = tree(T), solid = [], M = [];
+  for (let i = 0; i < T.length / 9; i++) if (!thin.has(i)) { solid[i] = M.length / 9; for (let v = 0; v < 9; v++) M.push(T[i * 9 + v]); }
+  const hitSolid = thin.size && M.length ? tree(M) : hit;
+  const seen = (i, both, hit, self, reach) => {
     const o = i * 9, a = T.slice(o, o + 3), u = [0, 1, 2].map(e => T[o + 3 + e] - a[e]), w = [0, 1, 2].map(e => T[o + 6 + e] - a[e]);
     const raw = cross(u, w), len = Math.hypot(...raw);
     if (len < 1e-10) return false;
@@ -102,7 +110,7 @@ export async function dropHidden(file) {
       for (const [s, t] of SPOTS) {
         const p = [0, 1, 2].map(e => a[e] + u[e] * s + w[e] * t + n[e] * .002);
         if (p[1] < floor + .001) continue;
-        for (const d of SPHERE) if (d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > .02 && !hit(...p, ...d, i)) return true;
+        for (const d of SPHERE) if (d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > .02 && !hit(...p, ...d, self, reach)) return true;
       }
     }
     return false;
@@ -110,7 +118,8 @@ export async function dropHidden(file) {
   let before = 0, after = 0;
   for (const { prim, index, from, both } of list) {
     const keep = [];
-    for (let t = 0; t < index.length; t += 3) if (seen(from + t / 3, both)) keep.push(index[t], index[t + 1], index[t + 2]);
+    for (let t = 0, i = from; t < index.length; t += 3, i++)
+      if (seen(i, both, hit, i, indoors) || !thin.has(i) && thin.size && seen(i, both, hitSolid, solid[i], Infinity)) keep.push(index[t], index[t + 1], index[t + 2]);
     before += index.length / 3;
     after += keep.length / 3;
     if (!keep.length || keep.length === index.length) continue;

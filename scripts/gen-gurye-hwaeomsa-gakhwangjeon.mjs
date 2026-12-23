@@ -94,4 +94,4 @@ for (const s of BOTH) for (const k of BOTH) {
   addStrut(b, [s * 13.5, 8.05, k * 9.25], [s * 15.85, 7.82, k * 11.7], .13, dark);
   addStrut(b, [s * 12.2, 14.2, k * 8.05], [s * 14.6, 14.12, k * 10.45], .13, dark);
 }
-await finishModel(b, id, { skirt: { boxes: [[-15.3, 15.3, -11.1, 11.1]], depth: 6, hex: 0x8f887c } });
+await finishModel(b, id, { skirt: { boxes: [[-15.3, 15.3, -11.1, 11.1]], depth: 6, hex: 0x8f887c }, slack: .02 });

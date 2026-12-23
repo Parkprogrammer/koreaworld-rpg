@@ -34,11 +34,11 @@ export const jitter = (b, hex, amount = .1) => shade(hex, 1 + (b.rng() - .5) * 2
 // Write the GLB in place, with quantised positions, then restore its credit.
 // skirt: { boxes: [[x0, x1, z0, z1]], depth, hex } closes the base below y = 0 where the ground falls away.
 // quantum .001 holds parts within 32 m of the pivot, .002 within 65 m, .004 within 131 m.
-export async function finishModel(b, id, { out = `${process.env.HERO_OUT || 'public/models/heroes'}/${id}.glb`, quantum = .001, skirt = null, fine = .6, slack = 0 } = {}) {
+export async function finishModel(b, id, { out = `${process.env.HERO_OUT || 'public/models/heroes'}/${id}.glb`, quantum = .001, skirt = null, fine = .6, slack = 0, indoors } = {}) {
   if (skirt) for (const [x0, x1, z0, z1] of skirt.boxes) for (let i = 0; i < 2; i++)
     addBox(b, x0, x1, -skirt.depth * (i + 1) / 2, -skirt.depth * i / 2 + .02 * (1 - i), z0, z1, shade(skirt.hex ?? HUE.graniteDark, .92 - i * .14), 0);
   const stats = await exportHeritageGlb(b, { prefix: id, outPath: out, quantum });
-  let { after } = await dropHidden(out);
+  let { after } = await dropHidden(out, { width: fine, indoors });
   if (slack) after = await simplifyGlb(out, slack); // metres a surface may move
   const { standard } = await detailLast(out, { width: fine }); // what stays past 420 m
   const bytes = markHeritageGlb(id, out);

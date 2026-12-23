@@ -71,7 +71,7 @@ for (const [id, error] of Object.entries(IDS)) {
   root.setExtras({ ...root.getExtras(), slim: 1 });
   const file = `${out}/${id}.glb`;
   await io.write(file, doc);
-  const { after } = await dropHidden(file);
+  const { after } = await dropHidden(file, { width: NEAR.test(id) ? .6 : 0 });
   const far = NEAR.test(id) ? (await detailLast(file, { width: .6, least: 4000 })).standard : after;
   const bytes = markHeritageGlb(id, file), ps = root.listMeshes().flatMap(m => m.listPrimitives());
   console.log(id, before, '->', after, 'tris', far, 'far', draws, '->', ps.length, 'draws', bytes, 'bytes');

@@ -126,4 +126,4 @@ for (const [u, y, r] of [[-.62, 8.72, .5], [.62, 8.7, .48], [0, 8.98, .56]]) {
 }
 // Stainless stools, crates and a handcart at the edge of the aisle.
 for (const [x, z, c] of [[-2.55, 4.1, 0], [2.6, .4, 2], [-2.6, -3.3, 3], [2.6, -6.9, 0]]) { const f = wallFrame('front', z, x); for (let k = 0; k < 2; k++) heap(f, 0, G + .03 + k * .3, .62, .5, k ? c : 3); }
-await finishModel(b, id);
+await finishModel(b, id, { indoors: 9, slack: .015 });
