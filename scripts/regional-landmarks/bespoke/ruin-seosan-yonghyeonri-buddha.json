@@ -1,0 +1,104 @@
+{
+ "hero": {
+  "id": "ruin-seosan-yonghyeonri-buddha",
+  "name": "서산 용현리 마애여래삼존상",
+  "gu": "충남 서산시",
+  "lat": 36.773806,
+  "lon": 126.60523,
+  "h": 9.97,
+  "exclusionRadius": 13,
+  "exclusionOutline": [
+   [
+    -10.78,
+    -6.09
+   ],
+   [
+    5.46,
+    -11.11
+   ],
+   [
+    9.84,
+    3.03
+   ],
+   [
+    -1.16,
+    6.42
+   ],
+   [
+    0.03,
+    10.25
+   ],
+   [
+    -2.83,
+    11.14
+   ],
+   [
+    -6.94,
+    6.34
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 131.85,
+ "meta": {
+  "id": "ruin-seosan-yonghyeonri-buddha",
+  "r": 16,
+  "far": false,
+  "near": 1200,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "glb": "models/heroes/ruin-seosan-yonghyeonri-buddha.glb",
+  "ry": 0.3,
+  "coll": [
+   [
+    -5.3,
+    5.3,
+    -10.5,
+    0.3,
+    9
+   ],
+   [
+    -7.6,
+    -4,
+    -4,
+    0.8,
+    5
+   ],
+   [
+    4,
+    8,
+    -4.4,
+    0.8,
+    6
+   ],
+   [
+    -5.6,
+    5.6,
+    0,
+    5.6,
+    2.2
+   ],
+   [
+    -3,
+    5.4,
+    5.25,
+    5.45,
+    3.2
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.773806,
+  126.60523,
+  15,
+  "실제 건물 서산 용현리 마애여래삼존상"
+ ],
+ "i18n": {
+  "서산 용현리 마애여래삼존상": "Rock-carved Buddha Triad in Yonghyeon-ri, Seosan",
+  "충남 서산시": "Seosan, Chungnam"
+ }
+}

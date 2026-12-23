@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2341,
-  "layer2Assets": 2236,
+  "totalAssets": 2344,
+  "layer2Assets": 2239,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -3067,6 +3067,35 @@
             0.00048828125,
             0.00048828125,
             0.00048828125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/ancient-buyeo-songgukri.glb",
+      "watermarkId": "models/heroes/ancient-buyeo-songgukri.glb",
+      "sha256": "15b3b7ff5653f3c15393c32ad1bcaa6a5face4a42b5ff3f849ba7b767e19a63b",
+      "bytes": 147640,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 493,
+      "matchedBits": 473,
+      "matchRate": 0.959432,
+      "zScore": 20.4021,
+      "tris": 5296,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
@@ -31151,6 +31180,64 @@
             0.000244140625,
             0.000244140625,
             0.000244140625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/ruin-seosan-yonghyeonri-buddha.glb",
+      "watermarkId": "models/heroes/ruin-seosan-yonghyeonri-buddha.glb",
+      "sha256": "825ad43e2d69aa21a9115a08b5a1d9974556fc31d79257814cdf0cc1754e4c0a",
+      "bytes": 272328,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1179,
+      "matchedBits": 1069,
+      "matchRate": 0.906701,
+      "zScore": 27.9294,
+      "tris": 16850,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/ruin-taean-dongmunri-buddha.glb",
+      "watermarkId": "models/heroes/ruin-taean-dongmunri-buddha.glb",
+      "sha256": "b8df60c8551cff4c6eb8c586b3bd3d901b2fd4311a9f9a78531e43a4514fbfc8",
+      "bytes": 229988,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 968,
+      "matchedBits": 888,
+      "matchRate": 0.917355,
+      "zScore": 25.9701,
+      "tris": 14166,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
