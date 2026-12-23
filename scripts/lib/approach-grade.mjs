@@ -90,8 +90,9 @@ export const sites = [
   // Surveyed rise 0.45 m. Pass under both existing bridge carriageways.
   { tile:'12_2', chunk:'24_5', x:12340.65, z:2827.7, dx:-12.7, dz:14.2,
     before:'a90f066bda1c90c615fd6f03cb1bfb1fd2414e7e70cd3e6f28c1620238a723b7',
-    // settle-lots (8d8e0a3dd) lowered 375 yard vertices elsewhere in this tile; none under this grade.
-    after:'111ace13eb9ae62f39a235f1cc2751811a48f8461fc529d86a20ecdd7af4159f',
+    // settle-lots (8d8e0a3dd) lowered 375 yard vertices and estate lawn (f12693089) recovered 11 cells elsewhere in this tile;
+    //   none under this grade.
+    after:'474a2e9d77122b74f76978a21ae5fbf641ac0aad9b01a373b2079a9679779d5e',
     profile:[
       [-190,22.8,0],[-150,22.6,-.009475],[-117,20.65,-.065273],[-85,18.32,-.07241],
       [-50,15.8,-.04223],[-32,15.23,0],[-20,15.28,.006587],[0,15.7,.02218],
