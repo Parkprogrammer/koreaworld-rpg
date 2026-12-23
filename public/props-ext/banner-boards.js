@@ -10,6 +10,7 @@
 //   about 10 % of tree pairs, at least 120 m apart (estimate), notices only (no ads).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { restCanvas } from '../lib/canvas-rest.js';
+import { streetLit } from '../app-ext/prop-wear.js';
 import { boxPool } from './box-pool.js';
 
 const R = 320, RLOW = 160, MAXB = 120, ROWS = 4, SPAN = 6.5, BW = 5.6, BH = .78, Y0 = 2.25, P_END = .12, MIN_D = 180;
@@ -157,6 +158,7 @@ export function createBannerBoards({ THREE }, scene) {
       s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING)\nfloat cI = floor(length(instanceMatrix[2].xyz) - .5);\nvMapUv = vec2((mod(cI, 2.) + uv.x) * .5, 1. - (floor(cI / 2.) + 1. - uv.y) / ' + rows.toFixed(1) + ');\n#endif');
     };
     mat.customProgramCacheKey = () => 'banner-boards';
+    streetLit(mat);
     // a banner sags a little between its ties: 8 segments across, middle 4 cm out
     const pg = new THREE.PlaneGeometry(1, 1, 8, 1), pp = pg.attributes.position;
     for (let i = 0; i < pp.count; i++) pp.setZ(i, .04 * Math.cos(pp.getX(i) * Math.PI));
