@@ -1,4 +1,4 @@
-// 버스정류장 쉘터 글자: 지붕 앞 이름판과 BIS 화면, 승차면 표지 기둥에 정류장 이름과 번호, 노선 번호.
+// 버스정류장 쉘터 글자: 지붕 앞 이름판과 BIS 화면, 승차면 표지 기둥과 쉘터 안 노선도에 정류장 이름과 번호, 노선 번호.
 // 쉘터 셰이더가 그리던 가짜 글자 무늬는 scripts/patches/bus-shelter-real-text.mjs로 지웠다.
 // 데이터: public/data/bus-boards.json (OSM via Overture, ODbL: name, ref, route_ref). 번들 밖 모듈, sign-extras.js createTowerNames가 불러온다.
 // 쉘터 자리는 src/props/bus-stops.js의 InstancedMesh('bus-stops')에서 읽고, 30 m 안 가장 가까운 OSM 정류장 글자를 붙인다(서울 밖은 scene.userData.xs).
@@ -32,9 +32,12 @@ export function createBusBoards({ atlas, line, legendMesh }, scene) {
       if (lp) api.update(lp[0], lp[1]);
     }, () => {}).finally(() => pending--);
   };
-  const refresh = () => {
+  const refresh = (x, z) => {
     const view = scene.userData.busLabelView;
-    if (view) { t0 = -Infinity; api.update(view.x, view.z); }
+    if (view) { x = view.x; z = view.z; }
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    t0 = -Infinity;
+    api.update(x, z);
   };
   api = {
     get busy() { return pending > 0; },
@@ -73,7 +76,12 @@ export function createBusBoards({ atlas, line, legendMesh }, scene) {
         track(fetch(new URL(`busb/b_${k}.json`, document.baseURI)), o => { TT.set(k, o); Object.assign(T, o); });
       }
       for (const [k, o] of TT) if (!want.has(k) && o) { TT.delete(k); for (const c in o) delete T[c]; }
-      const k = ids.map(i => Math.round(e[i * 16 + 12]) + ':' + Math.round(e[i * 16 + 14])).join(',') + '/' + poles.join(',');
+      // A stop name sits millimetres from the fascia. Include the exact
+      // translation and yaw used by W and N, even within a single metre.
+      const k = ids.map(i => {
+        const j = i * 16;
+        return [e[j + 12], e[j + 13], e[j + 14], e[j], e[j + 2]].join(':');
+      }).join(',') + '/' + poles.join(',');
       if (k == key) return;
       key = k; clear();
       const P = [], U = [], I = [], C = [];
@@ -103,6 +111,10 @@ export function createBusBoards({ atlas, line, legendMesh }, scene) {
             const off = (j % 3 - 1) * .174;
             line(atlas, uv, P, U, I, r, x + nz * off, z - nx * off, nx, nz, .071, y0 + 2.15 - ((j / 3 | 0) + .5) * row, .075); mark(rc(r));
           });
+          // 쉘터 안 노선도(kind 9, 로컬 x -2.375, y 1.5, 앞면 z .595, 1.5 x .95 m): 머리줄에 이름, 줄 여덟 칸 왼쪽에 노선 번호(흰 바탕이라 짙은 색)
+          const at = (off, dy, t, hw, h) => { const [mx, mz] = W(-2.375, .59); line(atlas, uv, P, U, I, t, mx + nz * off, mz - nx * off, nx, nz, hw, y0 + dy, h); };
+          at(0, 1.879, name, .7, .066); mark(WHITE);
+          routes.slice(0, 8).forEach((r, j) => { at(-.074, 1.758 - j * .095, r, .095, .05); mark(rc(r).map(v => v * v * .5)); });
         }
         // 지붕 밑 BIS 화면(kind 3, 로컬 x .6, y 2.15, z -.42, 1.72 x .42 m, 앞뒤 면): 머리줄에 이름, 세 줄 x 세 칸에 노선 번호(노선 종류 색)
         routes.length = Math.min(9, routes.length);

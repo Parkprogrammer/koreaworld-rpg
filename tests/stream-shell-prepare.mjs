@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { createShellPool } from '../src/shell-pool.js';
+import { wasRead } from '../src/spent.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
@@ -15,8 +16,9 @@ camera.updateMatrixWorld();
 const values = new Map(), uploaded = new Set();
 let bound;
 const gl = {
-  COPY_WRITE_BUFFER: 36663, getParameter: () => ({}), bufferData() {},
-  bindBuffer(_, buffer) { bound = buffer; },
+  canvas: new EventTarget(), COPY_READ_BUFFER: 36662, COPY_WRITE_BUFFER: 36663, ELEMENT_ARRAY_BUFFER: 34963, getParameter: () => ({}), bufferData() {},
+  createBuffer: () => ({}), deleteBuffer() {}, copyBufferSubData() {},
+  bindBuffer(target, buffer) { if (target !== 34963) bound = buffer; },
   bufferSubData(_, offset, array) {
     if (!(array instanceof Float32Array)) values.set(offset, array.slice());
   },
@@ -72,12 +74,14 @@ drain();
 assert.equal(values.size, 1, 'a cancelled preparation must not upload');
 
 const next = pool.prepare('wall', material, true, true, large, proxy, true);
-for (let i = 0; i < 8; i++) {
-  assert.equal(next.next().done, false, 'at most 4096 indices per preparation slice');
+// Cutting the tile into runs takes short slices of 1024, then come eight of 4096 indices each.
+let final, slices = 0;
+while (!(final = next.next()).done) {
+  slices++;
   drain();
   assert.equal(values.size, 1, 'no partial index uploads while preparation is suspended');
 }
-const final = next.next();
+assert.ok(slices >= 8 && slices <= 24, 'at most 4096 triangles or indices per preparation slice: ' + slices);
 assert.equal(final.done, true);
 assert.equal(final.value.vs, 3, 'cancelled vertex space is available again');
 drain();
@@ -172,6 +176,35 @@ pool.free(terrStep.value);
   const next = big();
   assert.equal([...buffers(next)].filter(buf => old.has(buf)).length, 1);
   next.forEach(pool.free);
+}
+
+// A tile that comes in a fast flight goes up whole, in as few slices as before. It is cut once the flight is over.
+{
+  let fast = true;
+  const world = new Scene(), group = new Group(), sky = createShellPool(group, world, undefined, () => fast);
+  const n = 60, grid = { pos: new Float32Array((n + 1) ** 2 * 3), idx: new Uint16Array(n * n * 6), bs: [300, 0, 300, 430] };
+  for (let z = 0, i = 0; z <= n; z++) for (let x = 0; x <= n; x++, i += 3) grid.pos.set([x * 10, 0, z * 10], i);
+  for (let z = 0, i = 0; z < n; z++) for (let x = 0; x < n; x++, i += 6) { const a = z * (n + 1) + x; grid.idx.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], i); }
+  const other = sky.prepare('terrain', material, true, false, terrainPack16(), new Object3D(), true); let step;
+  do step = other.next(); while (!step.done);
+  const job = sky.prepare('terrain', material, true, false, grid, new Object3D(), true); let slices = 0;
+  while (!(step = job.next()).done) slices++;
+  assert.equal(slices, 5, 'only the indices are sliced');
+  const tile = step.value, pass = () => { world.onBeforeRender(renderer, world, camera); for (const m of group.children) { for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!uploaded.has(at)) { uploaded.add(at); at.onUploadCallback(); } m.onBeforeRender(renderer, world, camera); } };
+  values.clear(); pass(); pass(); pass();
+  assert.ok(!tile.runs && tile.ok);
+  const triangles = a => { const out = []; for (let i = 0; i < a.length; i += 3) out.push(a.slice(i, i + 3).join()); return out.sort(); };
+  const whole = triangles([...values.get(tile.is * 4)]);
+  fast = false;
+  for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  assert.ok(tile.runs.length / 8 > 6, 'cut after the flight');
+  const own = [...values.get(tile.is * 4)];
+  assert.deepEqual(triangles(own), whole, 'the same triangles, only regrouped');
+  for (let o = 0; o < tile.runs.length; o += 8) for (let i = tile.firsts[o + 3]; i < tile.firsts[o + 3] + tile.firsts[o + 7]; i++) {
+    const v = (own[i] - tile.vs) * 3, x = grid.pos[v], z = grid.pos[v + 2];
+    assert.ok(x >= tile.runs[o] && x <= tile.runs[o + 4] && z >= tile.runs[o + 2] && z <= tile.runs[o + 6]);
+  }
+  bound = null;
 }
 
 console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 terrain widening and visibility');
@@ -574,3 +607,104 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(created, 8, 'a restored context does not reuse lost VBOs');
   console.log('[PASS] Cold first city draw, startup upload budget, VAO bindings and context reset');
 }
+
+// Empty pages are released after EMPTY_MS (phone memory, src/shell-pool.js sweep); a page in use is kept.
+{
+  const { EMPTY_MS } = await import('../src/shell-pool.js');
+  let t = 0;
+  const root2 = new Group(), pool2 = createShellPool(root2, new Scene(), null, null, null, () => t);
+  const a = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  const b = pool2.prepare('glass', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.equal(root2.children.length, 2);
+  pool2.free(a); t += EMPTY_MS - 1; pool2.sweep();
+  assert.equal(root2.children.length, 2, 'a page empty for less than EMPTY_MS stays');
+  t += 2; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'an empty page is released');
+  assert.equal([...pool2.pools.values()].reduce((n, p) => n + p.pages.length, 0), 1);
+  t += EMPTY_MS * 3; pool2.sweep();
+  assert.equal(root2.children.length, 1, 'a page in use is kept');
+  const c = pool2.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+  assert.ok(c && root2.children.length === 2, 'the next tile makes a new page');
+  pool2.free(b); pool2.free(c);
+  console.log('[PASS] Empty shell pages are released after', EMPTY_MS / 1000, 's');
+}
+
+// Pages start small and grow in place: random tiles come and go on a GL that keeps real bytes, and every tile keeps its own.
+{
+  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene), slots = new Map(), live = new Set(), seen = new Set();
+  const A = 34962, E = 34963, R = 36662, W = 36663, view = d => new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+  const gl = {
+    canvas: new EventTarget(), COPY_READ_BUFFER: R, COPY_WRITE_BUFFER: W, getParameter: k => slots.get(k - 2),
+    createBuffer: () => { const b = {}; live.add(b); return b; }, deleteBuffer: b => live.delete(b), ELEMENT_ARRAY_BUFFER: E,
+    bindBuffer(t, b) { if (b && (t === A || t === E)) b.kind ??= t; slots.set(t, b); }, // the first target decides what a buffer may hold
+    bufferData(t, d) { slots.get(t).data = new Uint8Array(d).fill(0xEE); }, // new storage holds nothing useful
+    bufferSubData(t, off, d) { slots.get(t).data.set(view(d), off); },
+    copyBufferSubData(a, b, x, y, n) { assert.equal(slots.get(a).kind === E, slots.get(b).kind === E, 'indices only go to index buffers'); assert.ok(x + n <= slots.get(a).data.length && y + n <= slots.get(b).data.length); slots.get(b).data.set(slots.get(a).data.subarray(x, x + n), y); },
+  };
+  const r = { getContext: () => gl, info: { render: { frame: 0 } } };
+  const draw = () => {
+    scene.onBeforeRender(r, scene, camera); r.info.render.frame++;
+    for (const m of root.children) {
+      for (const at of [...Object.values(m.geometry.attributes), m.geometry.index]) if (!seen.has(at)) {
+        seen.add(at); const T = at === m.geometry.index ? E : A; gl.bindBuffer(T, gl.createBuffer()); at.onUploadCallback();
+      }
+      m.onBeforeRender(r, scene, camera);
+    }
+  };
+  let seed = 7; const rnd = n => (seed = Math.imul(seed, 48271) >>> 0) % n;
+  const tiles = []; let grown = 0, small = Infinity;
+  for (let step = 0; step < 220; step++) {
+    if (tiles.length > 14 || tiles.length && rnd(3) === 0) pool.free(tiles.splice(rnd(tiles.length), 1)[0].h);
+    else {
+      const n = 3 + rnd(step % 40 ? 9000 : 200000), pos = Float32Array.from({ length: n * 3 }, () => rnd(1e6)), idx = Uint32Array.from({ length: 3 + rnd(n * 2) }, () => rnd(n));
+      const h = pool.prepare('wall', material, true, true, { pos, idx, bs: [0, 0, 0, 2] }, new Object3D(), false).next().value;
+      tiles.push({ h, pos, idx });
+    }
+    if (rnd(2)) draw();
+    const page = root.children[0] && [...pool.pools.values()][0].pages[0];
+    if (page) { small = Math.min(small, page.vcap); grown = Math.max(grown, page.vcap); assert.ok(page.vcap <= page.max.vcap && page.icap <= page.max.icap); }
+    if (step % 20 && step !== 219) continue;
+    while (pool.pending) draw();
+    for (const { h, pos, idx } of tiles) {
+      const { buf, m } = h.page, P = buf.get(m.geometry.attributes.position), I = buf.get(m.geometry.index);
+      assert.ok(Buffer.from(view(pos)).equals(Buffer.from(P.data.subarray(h.vs * 12, (h.vs + h.nv) * 12))), 'vertices survive growth');
+      assert.ok(Buffer.from(view(idx.map(i => i + h.vs))).equals(Buffer.from(I.data.subarray(h.is * 4, (h.is + h.ni) * 4))), 'indices survive growth');
+      assert.equal(P.data.length, h.page.vcap * 12); assert.equal(I.data.length, h.page.icap * 4);
+    }
+  }
+  assert.ok(grown > small, 'the page grew'); assert.equal(live.size, seen.size, 'spare buffers are deleted');
+  console.log('[PASS] Shell pages grow in place,', small, 'to', grown, 'vertices');
+}
+
+// Arrays that the caller gives up are empty once the card has them. The others stay whole, and so does everything before the upload.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene), sent = [], seen = new Set();
+  const gl2 = { ...gl, canvas: new EventTarget(), bindBuffer() {}, bufferSubData(_, offset, array) { sent.push([...array]); } };
+  const draw = () => {
+    scene.onBeforeRender({ getContext: () => gl2 }, scene, camera);
+    for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); }
+  };
+  const tile = () => ({ pos: Float32Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9), norm: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0), idx: Uint32Array.of(0, 1, 2), bs: [0, 0, 0, 2] });
+  const given = tile(), kept = tile(), shared = tile();
+  shared.pos = new Float32Array(new ArrayBuffer(72), 0, 9); // the other half belongs to somebody else
+  pool.prepare('wall', material, true, true, given, new Object3D(), false, ['pos', 'norm', 'idx']).next();
+  pool.prepare('wall', material, true, true, kept, new Object3D(), false).next();
+  pool.prepare('wall', material, true, true, shared, new Object3D(), false, ['pos']).next();
+  assert.equal(given.pos.length, 9, 'not emptied before the upload');
+  draw(); draw();
+  assert.ok(sent.some(a => a.join() === '1,2,3,4,5,6,7,8,9'));
+  assert.deepEqual([given.pos, given.norm, given.idx].map(a => a.length), [0, 0, 0]);
+  assert.deepEqual([kept.pos, kept.norm, kept.idx].map(a => a.length), [9, 9, 3]);
+  assert.equal(shared.pos.length, 9);
+
+  // Read by the facade parts as well: the last of the two empties the pack, whoever that is.
+  const early = tile(), late = tile(), unread = tile(), full = p => p.pos.length + p.norm.length + p.idx.length;
+  for (const p of [early, late, unread]) pool.prepare('wall', material, true, true, p, new Object3D(), false, null, true).next();
+  wasRead(early); assert.equal(full(early), 21, 'the card still needs it');
+  draw(); draw();
+  assert.equal(full(early), 0); assert.equal(full(late), 21, 'the parts still need it');
+  wasRead(late); assert.equal(full(late), 0);
+  assert.equal(full(unread), 21);
+  wasRead(null);
+}
+console.log('stream shell prepare: given up arrays ok');

@@ -1,7 +1,8 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
-const { THREE, tex, planes, inSphere, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
+const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
+const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -24,125 +25,42 @@ const inRect = (P, cx, cz, ux, uz, hx, hz, edge) => {
   return 1;
 };
 
-// Each set uses one 16-bit page and one opaque vertex-colour material.
-// Leave sign hosts and the folding shade on separate instancers. They have
+// Each set uses one opaque vertex-colour material and one page with every version of its props (prop-levels.js).
+// Leave sign hosts and the folding shade on their own instancers. They have
 // child meshes or independent visibility rules.
-function detailPage(scene, mat, meshes, from, end, cap, name) {
+const ALONE = [7, 19, 21];
+function detailPage(scene, material, meshes, from, end, cap, name, versions) {
   const entries = [];
-  const attrs = ['position', 'normal', 'color'];
   for (let i = from; i < end; i++) {
-    if (i === 7 || i === 19 || i === 21) continue;
     const g = meshes[i]?.geometry;
-    if (!g?.index || !g.boundingSphere || g.groups.length || !attrs.every(k => {
+    if (ALONE.includes(i) || !g?.index || !g.boundingSphere || g.groups.length || !['position', 'normal', 'color'].every(k => {
       const a = g.attributes[k];
       return a?.itemSize === 3 && a.array instanceof Float32Array && !a.normalized;
     })) continue;
-    entries.push({ i, g, n: g.attributes.position.count });
+    entries.push({ mesh: meshes[i], ...versions(i) });
   }
-  entries.sort((a, b) => a.n - b.n);
-  let nv = 0, ni = 0;
-  const ranges = [];
-  for (const entry of entries) {
-    if (nv + entry.n > 65535) break;
-    entry.first = ni; entry.base = nv;
-    nv += entry.n; ni += entry.g.index.count;
-    ranges.push(entry);
-  }
-  if (ranges.length < 2) return null;
-  const page = new THREE.BufferGeometry();
-  for (const k of attrs) {
-    const dst = new Float32Array(nv * 3);
-    for (const { g, base } of ranges) {
-      const a = g.attributes[k], start = base * 3;
-      dst.set(a.array, start);
-      // The original instancer remains the source of truth for interaction,
-      // tunnel masking and overflow. Share its immutable attributes with the
-      // page, keeping the source indices in local coordinates.
-      a.array = dst.subarray(start, start + a.array.length);
-    }
-    page.setAttribute(k, new THREE.BufferAttribute(dst, 3));
-  }
-  const indices = new Uint16Array(ni);
-  for (const { g, base, first } of ranges) {
-    const src = g.index.array;
-    for (let k = 0; k < src.length; k++) indices[first + k] = base + src[k];
-  }
-  page.setIndex(new THREE.BufferAttribute(indices, 1));
-
-  // Rebuilds publish source matrices and bounds together. Each camera only
-  // filters this local set. Do not reorder source instances used by gameplay.
-  const transforms = tex(cap, 4), indirect = tex(cap, 1, true);
-  const bounds = new Float32Array(4 * cap);
-  const starts = new Int32Array(cap), counts = new Int32Array(cap);
-  const local = new THREE.Matrix4(), sphere = new THREE.Sphere();
-  const active = [];
-  let size = 0;
-  function updateRange(entry) {
-    const m = meshes[entry.i];
-    for (let j = 0, k = entry.offset; j < m.count; j++, k++) {
-      m.getMatrixAt(j, local);
-      local.toArray(transforms.image.data, k * 16);
-      sphere.copy(entry.g.boundingSphere).applyMatrix4(local);
-      sphere.center.toArray(bounds, k * 4);
-      bounds[k * 4 + 3] = sphere.radius + .01;
-      starts[k] = entry.first * 2;
-      counts[k] = sphere.radius ? entry.g.index.count : 0;
-    }
-    entry.version = m.instanceMatrix.version;
-  }
-  const batch = Object.assign(new THREE.Mesh(page, mat), {
-    name, isBatchedMesh: true, frustumCulled: false, visible: false,
-    _matricesTexture: transforms, _indirectTexture: indirect, _colorsTexture: null,
-    _multiDrawStarts: new Int32Array(cap), _multiDrawCounts: new Int32Array(cap), _multiDrawCount: 0,
-    raycast() {},
-    onBeforeRender(renderer, world, camera) {
-      // Tunnel entrances can still hide an instance after placement. An
-      // unchanged source never needs a second copy or another texture upload.
-      let dirty = false;
-      for (const entry of active) {
-        if (entry.version === meshes[entry.i].instanceMatrix.version) continue;
-        updateRange(entry);
-        dirty = true;
-      }
-      if (dirty) transforms.needsUpdate = true;
-      const p = planes(camera, this.matrixWorld), ids = indirect.image.data;
-      let n = 0, changed = false;
-      for (let i = 0, b = 0; i < size; i++, b += 4) {
-        if (!counts[i] || !inSphere(p, bounds[b], bounds[b + 1], bounds[b + 2], bounds[b + 3])) continue;
-        if (ids[n] !== i) { ids[n] = i; changed = true; }
-        this._multiDrawStarts[n] = starts[i];
-        this._multiDrawCounts[n++] = counts[i];
-      }
-      this._multiDrawCount = n;
-      if (changed) indirect.needsUpdate = true;
-    },
-  });
-  scene.add(batch);
+  if (entries.length < 2) return null;
+  entries.sort((a, b) => a.mesh.geometry.attributes.position.count - b.mesh.geometry.attributes.position.count);
+  // The original instancer remains the source of truth for interaction,
+  // tunnel masking and overflow. Each camera only filters its instances.
+  const page = createLevelPage({ THREE, scene, material, sources: entries, cap, name, share: true });
   return {
     sync() {
-      active.length = size = 0;
-      for (const entry of ranges) {
-        const i = entry.i, n = meshes[i].count;
-        // Never split or truncate a slot. Overflow stays on its usual mesh.
-        // Gameplay still reads the source matrices and original prop names.
-        meshes[i].streetBatch = n > 0 && size + n <= cap ? batch : null;
-        if (!meshes[i].streetBatch) continue;
-        entry.offset = size;
-        active.push(entry);
-        updateRange(entry);
-        size += n;
-      }
-      if (size) transforms.needsUpdate = true;
-      batch.visible = size > 0;
+      page.sync();
+      entries.forEach(({ mesh }, i) => { mesh.streetBatch = mesh.count > 0 && page.drawn(i) ? page.mesh : null; });
+      page.show(true);
     },
-    show(high) { batch.visible = high && size > 0; },
+    show: page.show,
     dispose() {
-      for (const {i} of ranges) if (meshes[i]) meshes[i].streetBatch = null;
-      scene.remove(batch);
-      page.dispose(); transforms.dispose(); indirect.dispose();
+      for (const { mesh } of entries) mesh.streetBatch = null;
+      page.dispose();
     },
   };
 }
+
+// The docked bike module sits next to this file's folder (public/traffic-ext). This body has no module URL of its own (Vite leaves public
+// files alone, tests/app-ext-diet2): the page resolves it from the document, node tests from the repository root.
+const dockedBikesUrl = () => globalThis.process?.versions?.node ? 'file://' + process.cwd().replace(/\\/g, '/') + '/public/traffic-ext/docked-bikes.js' : new URL('traffic-ext/docked-bikes.js', document.baseURI).href;
 
 function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSpec, renderer }) {
   let detail, streets;
@@ -154,22 +72,88 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
 
   let meta = { files: [], obstacles: {}, frag: '' }; // fac,swY,gr,shade,kit,offs는 빌드 모듈(scripts/lib/street-props-place.mjs)만 씀
   const uN = { value: 0 };
+  // Stairwell windows of villa entrances (villa-stair-entry) share the cream colour of lamps. By day they are glass with the
+  // flight of stairs behind it. At night about a third are lit, since stair lamps there run on motion sensors (estimate).
+  const STAIR_GLASS = `
+float stair=step(vStair.x,.5)*step(3.03,vLY)*step(vLY,5.2)*step(.86,vColor.r)*step(.68,vColor.g)*step(.26,vColor.b)*step(vColor.b,.48);
+if(stair>.5){
+float flight=abs(fract((vLP.y-vLP.x*.62)/1.35)-.5);
+diffuseColor.rgb=mix(vec3(.045,.055,.06),vec3(.15,.145,.135),1.-smoothstep(.07,.085,flight))*(.8+.1*(vLY-3.));
+roughnessFactor=.1;metalnessFactor=0.;
+totalEmissiveRadiance*=step(vStair.y,.34)*mix(.62,1.,smoothstep(.07,.085,flight));
+}
+// The entrance door below, with the glare painted on it: dark glass with a pale tiled floor behind it, lit together with the stairs.
+float door=step(vStair.x,.5)*step(vColor.r,.1)*step(.07,vColor.g)*step(vColor.g,.19)*step(.09,vColor.b)*step(vColor.b,.25)*step(.195,vLP.z)*step(vLP.z,.225)*step(.2,vLY)*step(vLY,2.3);
+if(door>.5){
+float tiles=1.-smoothstep(.55,.62,vLY+.12*vLP.x);
+diffuseColor.rgb=mix(vec3(.035,.041,.043),vec3(.12,.115,.105),tiles);
+roughnessFactor=.1;metalnessFactor=0.;
+totalEmissiveRadiance+=vec3(.95,.8,.52)*mix(.5,.32,tiles)*smoothstep(-.4,2.2,vLY)*step(vStair.y,.34)*uN;
+}
+`, STAIR_WEAR = { where: '1.-stair-door' };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .85 });
-  mat.onBeforeCompile = sh => {
+  const weather = mat.onBeforeCompile = sh => {
     sh.uniforms.uN = uN;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vLY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLY=position.y;');
+      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;varying vec2 vStair;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vLY=position.y;vLP=position;vStair=vec2(1.-normal.z,0.);
+#ifdef USE_BATCHING
+vStair.y=fract(sin(dot(floor(batchingMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+#elif defined(USE_INSTANCING)
+vStair.y=fract(sin(dot(floor(instanceMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+#endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;')
-      .replace('#include <emissivemap_fragment>', meta.frag || '#include <emissivemap_fragment>');
+      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;varying vec2 vStair;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      // Street wear on the hydrant enamel (seoul-hydrant: body red .42 and base red .19, below 0.9 m): uneven sun-faded paint,
+      // chipped spots down to dark iron and grime with rust at the foot. Same pattern in model space on every hydrant (estimate).
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{vec3 c0=vColor.rgb;float hy=step(c0.g,.02)*step(c0.b,.02)*(step(abs(c0.r-.42),.02)+step(abs(c0.r-.19),.02))*step(vLY,.9);
+if(hy>.5){float n=hyH(vLP*vec3(120.,90.,120.)),n2=hyH(vLP*vec3(9.,7.,9.));
+diffuseColor.rgb*=.84+.28*n2;
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS);
   };
+  wearProp(mat, STAIR_WEAR);
 
   // The multi-draw pages get their own copy of this material: shared with the instancers, three rebuilt its shader key twice a frame
   // (batching on, then off). Same settings and onBeforeCompile, so the same program is reused.
-  let bmat = null;
-  const bm = () => bmat ||= Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile });
-  const meshes = [];
+  let bmat = null, docks = null;
+  const bm = () => bmat ||= wearProp(Object.assign(mat.clone(), { onBeforeCompile: weather }), STAIR_WEAR);
+  const meshes = [], fars = [], attached = [];
+  // The other versions of each model file (data/prop-levels.json). The far one comes with the standard one, the detailed one when
+  // the first instance is close enough. Without the list or a file the standard version is drawn at every distance.
+  let levels = {};
+  // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
+  const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard|planter/;
+  const CLEAN = /convenience-front|rooftop-sign|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  // 화단(sedge-planter)의 겨울: 사초 잎은 마른 짚색, 가장자리 꽃은 흙 속으로 접는다. 잎이 지는 철(src/season.js 'bare')은 바깥에서 받는다(이 파일은 import하지 않는다)
+  const bare = __lib.season?.().k === 'bare';
+  const wither = g => {
+    const P = g.attributes.position, C = g.attributes.color;
+    for (let v = 0; v < P.count; v++) {
+      const r = C.getX(v), gr = C.getY(v), b = C.getZ(v), y = P.getY(v), leaf = gr > r * 1.15 && gr > b * 1.6, soil = r < .1 && !leaf;
+      if (leaf) { const k = .7 + gr * 1.6; C.setXYZ(v, .4 * k, .29 * k, .135 * k); }
+      // 꽃과 꽃대: 테 안쪽(|z| < .22)에서 잎 줄기(가운데 |z| < .09)와 떨어진 낮은 정점
+      if (!soil && y > .35 && y < .46 && Mabs(P.getZ(v)) > .1 && Mabs(P.getZ(v)) < .213 && Mabs(P.getX(v)) < .585 && !(leaf && y > .43)) P.setY(v, .34);
+    }
+    return g;
+  };
+  const strut = (i, g) => {
+    if (bare && meta.files[i] === 'sedge-planter') wither(g);
+    if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
+    // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
+    //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
+    if (i == 17) for (let a = g.attributes.position.array, v = 0; v < a.length; v += 3) if (Mabs(Mabs(a[v]) - 1.28) < .03 && a[v + 1] > 2.47 && a[v + 2] > .4) a[v + 1] = 1.25 + a[v + 1] / 2;
+    return g;
+  };
+  const version = (i, tag, options) => loadGlbGeometries(assetUrl(`models/${meta.files[i]}-${tag}.glb`), options).then(l => strut(i, Object.values(l)[0]));
+  const versions = i => {
+    const v = levels[meta.files[i]];
+    return { far: fars[i], ...v?.hi && { room: v.room, load: () => version(i, 'hi') } };
+  };
   // A sparse batch can straddle the street while every prop lies outside
   // the camera. Refine Three's aggregate sphere only for small batches.
   const view = new THREE.Frustum(), matrix = new THREE.Matrix4(), sphere = new THREE.Sphere();
@@ -196,17 +180,64 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
 
   // 자료 받기: src/props/rooftop-props.js 가 넘긴 J(같은 주소의 fetch), 그 밖(chunks/bake-tiles.json)은 그대로 fetch
   const fetchJ = (u, options) => (J[u] ? J[u](options) : fetch(u, options));
-  const getJ = async (url, apply) => {
+  // A successful catalogue does not guarantee that all the models and
+  // placement lists arrived. Retry only missing inputs, never replay a
+  // callback that already added scene objects or collision sources.
+  const loading = new Set(), retries = new Set();
+  let retryPartsAt = Infinity, streetsChanged = false, detailsChanged = false;
+  async function loadPart(url, read, publish, delay = 0) {
+    const request = new AbortController();
+    loading.add(request);
+    const timer = setTimeout(() => request.abort(), 15000);
+    let value;
     try {
-      const response = await fetchJ(url);
-      if (response.ok && !disposed) {
-        const rows = await response.json();
-        if (!disposed && Array.isArray(rows)) rows.forEach(apply);
-      }
+      value = await read(url, { signal: request.signal });
     } catch (error) {
-      if (!disposed) console.warn('[rooftop props] optional data load failed', url, error);
+      const status = error?.status;
+      if (disposed || (status && status < 500 && status !== 408 && status !== 429)) return;
+      if (!delay) console.warn('[rooftop props] asset load failed', url, error);
+      delay = Mmin(60000, (delay || 1500) * 2);
+      const at = performance.now() + delay;
+      retries.add({ url, read, publish, delay, at });
+      retryPartsAt = Mmin(retryPartsAt, at);
+      return;
+    } finally {
+      clearTimeout(timer);
+      loading.delete(request);
     }
-  };
+    try {
+      publish(value, delay);
+      if (delay && !disposed) refreshBy = Mmin(refreshBy, performance.now() + 80);
+    } catch (error) {
+      if (!disposed) console.warn('[rooftop props] asset setup failed', url, error);
+    }
+  }
+  function retryParts(now) {
+    if (!ready || now < retryPartsAt || loading.size >= 4) return;
+    retryPartsAt = Infinity;
+    for (const job of retries) {
+      if (now < job.at || loading.size >= 4) {
+        retryPartsAt = Mmin(retryPartsAt, job.at);
+        continue;
+      }
+      retries.delete(job);
+      loadPart(job.url, job.read, job.publish, job.delay);
+    }
+  }
+  async function readList(url, options) {
+    const r = await fetchJ(url, options);
+    if (!r.ok) throw Object.assign(Error('HTTP ' + r.status), { status: r.status });
+    return r.json();
+  }
+  const getJ = (url, apply) => loadPart(url, readList, rows => {
+    if (disposed || !Array.isArray(rows)) return;
+    const start = streams.length;
+    rows.forEach(apply);
+    for (let j = start; j < streams.length; j++) {
+      const [i,x,z,yaw,o] = streams[j];
+      if (bench(i)) seats.push([i,x,null,z,yaw,o]);
+    }
+  });
   // 명동8길 매대는 이미 거리 GLB 안에 있다. v의 월드 [x,z,yaw]를 기존 노점과
   // 같은 행렬 형식으로만 공유하고 그리기 목록이나 충돌체에는 두 번 넣지 않는다.
   let stallSource;
@@ -355,7 +386,8 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   }
   function updateTiles(p) {
     const now = performance.now();
-    if (refreshBy < Infinity && (!pending.size || now >= refreshBy)) {
+    retryParts(now);
+    if (refreshBy < Infinity && ((!pending.size && !loading.size) || now >= refreshBy)) {
       refreshBy = Infinity;
       nearDEM = NaN;
       dtSum = 9;
@@ -411,29 +443,69 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     if (disposed) return;
     meshes.length = meta.files.length;
     meshes.fill(null);
+    try {
+      const r = await fetchJ('data/prop-levels.json');
+      if (r.ok) levels = await r.json();
+    } catch {}
+    if (disposed) return;
     await Promise.all([
-      ...meta.files.map((f, i) => loadGlbGeometries(assetUrl(`models/${f}.glb`)).then(l => {
+      ...meta.files.map((f, i) => levels[f]?.far && version(i, 'far').then(g => { fars[i] = g; }).catch(() => {})),
+      ...meta.files.map((f, i) => loadPart(assetUrl(`models/${f}.glb`), loadGlbGeometries, (l, recovered) => {
         const [g, ...unused] = Object.values(l);
         unused.forEach(geometry => geometry.dispose());
         if (!g) return;
         if (disposed) return g.dispose();
-        // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
-        //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
-        if (i == 17) for (let a = g.attributes.position.array, v = 0; v < a.length; v += 3) if (Mabs(Mabs(a[v]) - 1.28) < .03 && a[v + 1] > 2.47 && a[v + 2] > .4) a[v + 1] = 1.25 + a[v + 1] / 2;
+        strut(i, g);
         const im = new THREE.InstancedMesh(g, mat, i == 17 ? 400 : 200); // 빌라 현관(17)만 상한 400, C82*C83로 편의점,차양 자리가 현관으로 바뀌어 밀집 다세대 지역(망원,성북)에서 200을 넘음. 아래 상한 검사는 버퍼 크기(instanceMatrix.count)로
         im.name = f; im.count = 0; im.frustumCulled = true; im.visible = false;
         im.onBeforeRender = checkView;
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
-      }, () => {})),
+        // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델이다. 대여소 모델에는 거치대만 있다.
+        if (f === 'seoul-crosswalk-shade') foldShade(im);
+        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(async m => {
+          await m.bikesForDocks();
+          if (disposed) return;
+          docks = m.dockBikes(THREE, scene, im, mat);
+          streetsChanged = true; lastC = -1;
+        }).catch(() => {});
+        if (recovered) {
+          if (i < 43) streetsChanged = true;
+          else detailsChanged = true;
+        }
+      })),
       requestTile(null),
       getJ('data/seoul-streams.json', k => [k.s, k.l].forEach((a, gi) => a.forEach(([la, lo, y]) => streams.push([38 + gi, toX(lo), toZ(la), y])))),
       getJ('data/seoul-markets.json', market),
       getJ('data/seoul-community-props.json', k => meta.ck?.forEach((c, gi) => k[c]?.forEach(([la, lo, y, o = 0]) => streams.push([43 + gi, toX(lo), toZ(la), y, o])))),
     ]);
-    for (const [i,x,z,yaw,o] of streams) if (bench(i)) seats.push([i,x,null,z,yaw,o]);
-    ready = !disposed; lastC = -1;
+    if (disposed) return;
+    if (tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)) for (let i = 0; i < meshes.length; i++)
+      if ((ALONE.includes(i) || i >= 43 + (meta.ck?.length || 0)) && meshes[i] && levels[meta.files[i]]) {
+      const v = versions(i);
+      attached.push(attachLevels({ THREE, scene, mesh: meshes[i], far: v.far, hi: v.load }));
+    }
+    ready = 1; lastC = -1;
   }
+  // 접힌 그늘막: 편 그늘막과 같은 자리(행렬을 함께 씀)에 덮개를 씌워 묶은 모습. 접는 철이 처음 올 때 받는다
+  let fold = null;
+  const foldShade = open => {
+    let asked = false, L = null, gone = false;
+    const file = t => loadGlbGeometries(assetUrl(`models/seoul-crosswalk-shade-folded${t}.glb`)).then(l => soften(Object.values(l)[0]));
+    fold = { mesh: null, show(on) {
+      if (on && !asked) {
+        asked = true;
+        file('').then(g => {
+          if (gone) return g.dispose();
+          const m = fold.mesh = new THREE.InstancedMesh(g, mat, open.instanceMatrix.count);
+          m.name = 'seoul-crosswalk-shade-folded'; m.instanceMatrix.dispose?.(); m.instanceMatrix = open.instanceMatrix; m.visible = false; scene.add(m);
+          if (tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)) L = attachLevels({ THREE, scene, mesh: m, far: () => file('-far'), hi: () => file('-hi') });
+        }).catch(() => { asked = false; });
+      }
+      const m = fold.mesh; if (!m) return;
+      m.count = open.count; m.boundingSphere = open.boundingSphere; m.visible = on && open.count > 0;
+    }, dispose() { gone = true; L?.dispose(); const m = fold.mesh; if (m) { scene.remove(m); m.geometry.dispose(); m.dispose(); } fold = null; } };
+  };
   const readyPromise = initialize();
 
   // 놓기는 그림자 배열(shM, 칸 수 shN)에 먼저 쓰고, 다 되면 한 프레임에 복사해 바꾼다(행렬 계산을 여러 프레임에 나눔)
@@ -508,8 +580,13 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   };
 
   const over = () => performance.now() - sliceT > 4;
+  // Baked heights assume a 24 cm kerb everywhere, so where the pavement is flush or missing a rack or planter hung in the air, and
+  // elsewhere it sank. Things that stand on the ground take the surface really drawn there, unless it is too far off (a deck, a roof).
+  let stands = null; // slots, read from the catalogue once it is loaded
+  const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   function* rebuildGen(px, pz) {
     if (!ready) return;
+    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
     const S = [], stage = (...a) => S.push(a);
     gInfo.length = 0;
     let n19 = 0;
@@ -615,20 +692,34 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     yield 1;
     // Allocate only on the first visit to a supported site. Prepare the
     // geometry before publishing the next positions and collision grid.
+    if (streetsChanged) { streets?.dispose(); streets = undefined; streetsChanged = false; }
+    if (detailsChanged) { detail?.dispose(); detail = undefined; detailsChanged = false; }
     if (streets === undefined && S.some(row => row[0] < 43)) {
-      streets = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, bm(), meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
+      streets = tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)
+        ? detailPage(scene, bm(), meshes, 0, 43, 2048, 'seoul-street-furniture', versions) : null;
       if (over()) yield;
     }
     if (community && detail === undefined) {
-      detail = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, bm(), meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
+      detail = tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)
+        ? detailPage(scene, bm(), meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details', versions) : null;
       if (over()) yield;
     }
     shN.length = 0;
     const obS = [], biS = [];
     let k = 0;
-    for (const a of S) { if (!(++k & 63) && over()) yield; put(obS, biS, ...a); }
+    // The baked rows do not know every subway canopy: a planter or hydrant that would stand in its walls or on its stairs is left out.
+    const exits = (scene.userData.mxSeoul?.() || []).filter(e => d2(e.x, e.z, px, pz) < 16e4);
+    const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
+    for (const a of S) {
+      if (!(++k & 63) && over()) yield;
+      const [i, x, y, z, ...r] = a;
+      // The rows for tree grates were baked without the trees: nine in ten lay on bare pavement (Gangnam, Jongno, Hongdae, Yeouido) and the
+      // rest under a second grate. Every street tree brings its own (src/props/boulevard-grates.js).
+      if (meta.files[i] === 'seoul-tree-grate') continue;
+      const own = stands.has(i);
+      if (own && inExit(x, z)) continue;
+      put(obS, biS, i, x, own ? settle(x, y, z) : y, z, ...r);
+    }
     yield 1;
     nearCount = -1;
     obstacles.length = 0; for (const o of obS) obstacles.push(o);
@@ -657,7 +748,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
 
   return {
     readyPromise,
-    get busy() { return !!catalogRequest + pending.size + (ready && lastC < 0 && !isLowSpec?.()) + !!gen + !!twN.busy; }, // 타일과 배치, 표지판 작업까지 대기
+    get busy() { return !!catalogRequest + loading.size + pending.size + (ready && lastC < 0 && !isLowSpec?.()) + !!gen + !!twN.busy; }, // 타일과 배치, 표지판 작업까지 대기
     update(dt, p, tod) {
       if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
       const sdt = Number.isFinite(dt) && dt > 0 ? Mmin(dt, .25) : 0;
@@ -690,14 +781,16 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }
-      uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
-      // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
+      uN.value = Math.max(tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0, globalThis.__game?.env?.dark || 0);
+      // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 덮개를 씌워 묶어 둠(fold, 모형은 추정). __game.month(1~12)로 고정 가능
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
       const shOpen = shadeOn(gm) && !shadeWindy(W);
       // Keep the previous view while the full batch is rebuilding.
       const lite = nearCount >= 0;
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
+      fold?.show(!lite && !shOpen && !!meshes[shI]?.count);
+      docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -705,6 +798,8 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     dispose() {
       if (disposed) return;
       disposed = 1; ready = 0; gen = null;
+      for (const request of loading) request.abort();
+      loading.clear(); retries.clear();
       catalogRequest?.abort();
       catalogRequest = null;
       for (const [key, request] of pending) cancel(key, request);
@@ -715,8 +810,11 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       obstacles.length = 0; obstacles._v = (obstacles._v | 0) + 1; shM.length = 0; shN.length = 0; seats.length = 0; sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       detail?.dispose();
       streets?.dispose();
+      for (const a of attached) a.dispose();
+      fold?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
+      docks?.dispose();
       mat.dispose(); bmat?.dispose();
     },
   };

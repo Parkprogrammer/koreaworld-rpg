@@ -98,7 +98,16 @@ export function streetLines(hd,{start,end,paths,replace,open,axis,support,kerbs,
         const n=ceil((lo-from)/.65);
         if(n>0)for(let k=points.length?1:0;k<=n;k++) {
           const dist=from+(lo-from)*k/n,x=a+u*dist,z=b+v*dist;
-          const y=surface(x,z),t=s+dist,prev=points.at(-1);
+          let y=surface(x,z);
+          // A common survey cut is stored to centimetres, while the
+          // road node is rounded to a decimetre. At an outer endpoint
+          // only, borrow the grade up to 3 cm back along this stroke.
+          // Keep XZ and dash phase identical across the two tiles.
+          if(y===undefined && bearing && l>.1) {
+            const step=j===3 && dist===0 ? .03 : j===path.length-2 && dist===l ? -.03 : 0;
+            if(step)y=surface(x+u*step,z+v*step);
+          }
+          const t=s+dist,prev=points.at(-1);
           if(y==null || prev && abs(y-prev.y)>.06+.23*(t-prev.s))return;
           points.push({x,y,z,s:t});
         }

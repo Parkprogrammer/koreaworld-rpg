@@ -1,6 +1,11 @@
+import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
+import { metroBuildings } from './metro-buildings.js';
+import {aewoljeong} from './aewoljeong.js';
+import {wolyeongji} from './wolyeongji.js';
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {junctionMark,roadMarkings} from './road-markings.js';
+import {busWords} from './bus-words.js';
 import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
@@ -52,9 +57,14 @@ function overOpening(x,z,pad) {
 }
 // 교각 거부 목록(scripts/build-pier-veto.mjs): 기둥 자리가 이웃 청크에만 있는 지상 차도 위인 상판 꼭짓점. 워커는 자기 청크 도로만 알아서 따로 굽는다
 // 램프 끝 높이 상한(scripts/build-deck-ends.mjs): 워커 sk 키(4 m 칸) -> 높이. 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기라 램프가 한 조각 안에서 급히 솟지 않는다
-const DECK = await fetch(new URL('../data/deck-ends.json', import.meta.url)).then(r => r.ok ? r.json() : {})
+// The city waits for these two tables. A request without an answer must not hold it for good: 12 s, then one fresh try.
+const ask = async url => {
+  const get = () => fetch(url, { signal: AbortSignal.timeout(12000) }).then(async r => r.ok ? r.json() : {});
+  try { return await get(); } catch (e) { if (url.protocol === 'file:') throw e; return get(); }
+};
+const DECK = await ask(new URL('../data/deck-ends.json', import.meta.url))
   .catch(() => import('node:fs').then(fs => JSON.parse(fs.readFileSync(new URL('../data/deck-ends.json', import.meta.url), 'utf8')))).catch(() => ({}));
-const VETO = await fetch(new URL('../data/pier-veto.json', import.meta.url)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const VETO = await ask(new URL('../data/pier-veto.json', import.meta.url)).catch(() => ({}));
 // I: 워커 init 자료(structs, tables), box, ht: 워커 전역 함수(지연 모듈이라 순환 import 대신 init 때 받는다)
 // An urban footway (OSM footway or path, class 7) running beside a street within its pavement or forecourt is
 // block paving in Seoul, not asphalt: the worker drew it as a dark alley-asphalt strip down the middle of wide
@@ -86,6 +96,29 @@ function besideRoad(P, at, dist, dy) {
   return out;
 }
 
+// The map builder considers only roads at least 6 m wide when
+// excluding junctions. A smaller side street can still make the worker
+// put two estimated zebras on either side of a mapped crossing.
+function mappedThrough(jx, jz, dirs, ways, xw, hd, segDist) {
+  if (!xw?.length || dirs.length !== 3) return false;
+  const main = dirs.filter(d => d[4] >= 3);
+  if (main.length !== 2) return false;
+  const [a, b] = main, c = ways[a[3]].c;
+  if (c !== ways[b[3]].c || a[0] * b[0] + a[1] * b[1] > -.96) return false;
+  for (let i = 0; i < xw.length; i += 6) {
+    if (xw[i + 5] !== c) continue;
+    const dx = xw[i + 2], dz = xw[i + 3], hw = xw[i + 4];
+    const x = xw[i] + dx * 1.8, z = xw[i + 1] + dz * 1.8;
+    if (hypot(x - jx, z - jz) > 2 || !main.every(([vx, vz, , , w]) =>
+      abs(dx * vx + dz * vz) > .96 && abs(hw - w) <= .2 * w)) continue;
+    // Leave the whole approach available for survey fitting.
+    if (hd?.crossings?.some(p => hypot(p[0] - x, p[1] - z) < 16) ||
+        hd?.stops?.some(p => segDist(x, z, p[0], p[1], p[2], p[3]) < 16)) return false;
+    return true;
+  }
+  return false;
+}
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   const dv = new DataView(I.structs), items = [];
@@ -95,6 +128,22 @@ export function mk(I, b, h) {
     for (let i = 0; i < m; i++, o += 10) { P.push([dv.getInt32(o, true) / 10, dv.getInt32(o + 4, true) / 10]); Y.push(dv.getInt16(o + 8, true) / 10); }
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
     for (const [x,z] of P) { x0=min(x0,x); z0=min(z0,z); x1=max(x1,x); z1=max(z1,z); }
+    // The nested terrace outlines at the main halls are not
+    // road retaining walls. The hall GLB owns the stone steps and base.
+    // Match the surveyed ends too, so nearby garden walls are untouched.
+    if (t===10 && w===2.5 && (
+      // Geunjeongjeon, Junghwajeon. Only whole outlines inside the
+      // matching dais footprint qualify, never the walls of the grounds.
+      x0>=-119 && x1<=-62 && z0>=-1357 && z1<=-1298 ||
+      x0>=-307 && x1<=-259 && z0>=62 && z1<=111 ||
+      // Yeongnyeongjeon. Four sections around the three stairways.
+      m===3 && near(P[0],1267.1,-1046.9) && near(P[2],1285.7,-1034.5) ||
+      m===4 && near(P[0],1287.7,-1033.4) && near(P[3],1290.3,-1031.9) ||
+      m===4 && near(P[0],1292.6,-1030.7) && near(P[3],1295.3,-1029.2) ||
+      m===3 && near(P[0],1297.2,-1028.1) && near(P[2],1319.4,-1017.8) ||
+      m===6 && near(P[0],1123.4,-1420.8) && near(P[5],1189.2,-1426.3) ||
+      m===4 && near(P[0],1140.8,-1421) && near(P[3],1171.7,-1424.5)
+    )) continue;
     items.push({ t,w,P,Y,x0,z0,x1,z1 });
   }
   // 평지 입구의 산악 터널: 입구에서 덮개가 땅에 묻히는 곳까지는 열린 진입로(type 3)가 그린다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리
@@ -106,9 +155,11 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
+  let pavilion;
   let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    deckStart=undefined;
     bank=null;
     f.bank=(ch.tx===-4 || ch.tx===-5) && ch.tz===11 && han[11]?.junctionEnd ?
       B=>{bank=bankRamps(B,ranges,han[11]);} : null;
@@ -137,6 +188,8 @@ export function mk(I, b, h) {
     }:strip;
     below=null;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
+    if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
+    pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
     if(ways && nearby && hd?.survey?.raised?.length)hd=fitRaised(hd,nearby);
     forks=hd && ways ? forkEdges(hd,ch,roadFits) : null;
@@ -296,7 +349,10 @@ export function mk(I, b, h) {
     crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
     umyeonNorth=ways && ch.tx===6 && ch.tz===18;
   };
-  f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
+  f.curve = (r,pts,near) => {
+    prepareRamp(r,pts,near,han[15]);
+    return outsidePavement(r,pts);
+  };
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
   // Code bit 8 covers both expressways on the ground and bridge decks.
   // The worker emits elevated ribbons only after the barrier pass.
@@ -348,6 +404,7 @@ export function mk(I, b, h) {
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
+  f.xw = mappedThrough;
   f.r = (i,n,y) => {
     // Ground ribbons include raised sidewalks. Bridge decks pass a height
     // profile and must keep their independent grade.
@@ -384,13 +441,17 @@ export function mk(I, b, h) {
     const end=road.detail?.length;
     const cell=tiles?.[0]?.cell;
     I.observePavement?.(road,ranges,ht,0,end,tiles);
-    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
+    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip,TB[17][16][11].length-1);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
     if(forks?.diagonals && marks?.crossings?.length)
       marks={...marks,diagonals:forks.diagonals,cornerFace};
     if(forks?.oldForecourt && marks?.undivided)
       marks.undivided=marks.undivided.filter(arm=>arm.paths!==forks.oldForecourt);
-    if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below);
+    const words=marks && paint && !forks?.fitted && busWords(paint.ribbons,road,marks.crossings,hd?.arrows);
+    if(words?.length)marks={...marks,words};
+    if(hd?.arrows && marks!==hd)marks={...marks,arrows:hd.arrows};
+    const cutEnd=road.detail?.length;
+    if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
     // Fitted roads have their own lane material and clearance. Resolve
@@ -402,6 +463,9 @@ export function mk(I, b, h) {
     }
     if(bank) {bank(road);bank=null;}
     surface?.refresh();
+    // Pads are the last ground ranges, emitted after the decks. Skip
+    // both index walks when this chunk has no fallback crossings.
+    if(ranges.at(-3)>=deckStart)hdPaint.clearPadFaces(road,deckStart,end,cutEnd);
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
     for (let i=0; i<keys.length; i++) {
@@ -409,6 +473,11 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
+  f.fit=(buildings,veto)=>{
+    metroBuildings(buildings,veto);
+    clearBuildings(buildings,veto);
+  };
+  f.airTree=airTree;
   f.outside = outside; f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   const profiles=I.deckProfiles??grades;
   f.h = (P,Y,r,crossing) => {
@@ -424,6 +493,52 @@ export function mk(I, b, h) {
     }
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  const palaceFootprints=new Set([
+    '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
+    '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
+  ]);
+  f.pr=(key,P,wall,road,coll)=>{
+    if(key==='11,-13') {
+      const site=aewoljeong(P,wall,road,coll,box);
+      if(site)pavilion=site;
+      return !!site;
+    }
+    return (key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+      palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
+  };
+  // Leave room for the near facade's 60 cm landing strip even when the
+  // mid shell comes from an instanced archetype. Flats get no balconies
+  // on short ends. No floor geometry or collision data is transferred.
+  f.bal = (coll, P, edges, winding, slabWidth, ax, az) => {
+    const reach = winding < 0 ? -.6 : .6;
+    for (let i = 0; i < edges.length; i++) {
+      const [ux, uz, length] = edges[i];
+      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25) continue;
+      const j = (i + 1) % edges.length;
+      const x = P[2*i], z = P[2*i+1], X = P[2*j], Z = P[2*j+1];
+      const dx = reach * uz, dz = -reach * ux;
+      coll.push({
+        pts: [x, z, X, Z, X + dx, Z + dz, x + dx, z + dz],
+        x0: Math.min(x, X) + Math.min(0, dx), x1: Math.max(x, X) + Math.max(0, dx),
+        z0: Math.min(z, Z) + Math.min(0, dz), z1: Math.max(z, Z) + Math.max(0, dz),
+      });
+    }
+  };
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa)=>{
+    if(h<18||!norm||ov||giwa)return;
+    // Keep actual footprints, rooflines and explicit facade overrides. Reduce
+    // saturated procedural brick in the office clusters visible over the gates.
+    {
+      const westCourt=cx>-545 && cx<45 && cz>-490 && cz<-105;
+      const gateEast=cx>60 && cx<255 && cz>-1205 && cz<-946;
+      const hospital=cx>1660 && cx<1870 && cz>-1575 && cz<-1250;
+      const shops=cx>-213 && cx<-83 && cz>186 && cz<270;
+      if(westCourt||gateEast||hospital||shops){
+        const tint=glass||gateEast?[.24,.32,.385]:hospital?[.57,.575,.565]:[.47,.455,.42];
+        for(let i=0;i<3;i++)wc[i]=wc[i]*.46+tint[i]*(.46+r*.15);
+      }
+    }
+  };
   return f;
 }
 

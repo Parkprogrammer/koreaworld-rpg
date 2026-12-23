@@ -5,6 +5,7 @@ import {sideStreet,lanePaths} from './lib/street-sections.mjs';
 import {sajik} from './lib/sajik-sections.mjs';
 import {sejongEast} from './lib/sejong-east.mjs';
 import {teheran} from './lib/teheran.mjs';
+import {yeouinaru} from './lib/yeouinaru.mjs';
 import {throughLines} from './lib/through-lines.mjs';
 import {keepClear} from './lib/bus-junctions.mjs';
 import fs from 'node:fs';
@@ -204,9 +205,13 @@ const packed='[\n'+details.map(([k,...lines])=>'  ['+k+',\n    '+lines.map(p=>JS
 if(!write)assert.equal(fs.readFileSync(file,'utf8'),packed,'rebuild asymmetric lane paths');
 const multi=new URL('../data/roads/through-lines.json',import.meta.url);
 const measured=new URL('../data/roads/teheran-lines.json',import.meta.url);
-const fitted=JSON.stringify(teheran({root,tile,graph,set,map}),null,2)
+const format=data=>JSON.stringify(data,null,2)
   .replace(/\[\s*[-.\d]+(?:,\s*[-.\d]+)*\s*\]/g,s=>s.replace(/\s+/g,''))+'\n';
+const fitted=format(teheran({root,tile,graph,set,map}));
 if(!write)assert.equal(fs.readFileSync(measured,'utf8'),fitted,'rebuild Teheran-ro');
+const river=new URL('../data/roads/yeouinaru-lines.json',import.meta.url);
+const bank=format(yeouinaru({root,tile,set,map,changed}));
+if(!write)assert.equal(fs.readFileSync(river,'utf8'),bank,'rebuild Yeouinaru');
 const groups=[...throughLines(root,tile),...sejongEast(root,tile,set)];
 const ribbons='[\n'+groups.map(lines=>'  [\n    '+
   lines.map(p=>JSON.stringify(p)).join(',\n    ')+'\n  ]').join(',\n')+'\n]\n';
@@ -224,6 +229,7 @@ for(const i of changed)for(const k of [2,-2]) {
 }
 save(write,{before,maxMove:20,ids:changed});
 if(write)fs.writeFileSync(measured,fitted);
+if(write)fs.writeFileSync(river,bank);
 if(write)fs.writeFileSync(multi,ribbons);
 if(write)fs.writeFileSync(file,packed);
 if(write)fs.writeFileSync(entranceFile,access);

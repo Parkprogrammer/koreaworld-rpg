@@ -179,6 +179,7 @@ export function sceneFiles(folder,page) {
         globalThis.__koopScenes?.release();
         globalThis.__koopScenes?.clear();
         delete globalThis.__koopScenes;
+        delete globalThis.__koopStopLetters;
       }).catch(()=>{});
     }};
 }

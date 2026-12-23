@@ -4,8 +4,7 @@
 import assert from 'node:assert/strict';
 import {paintKey} from '../../public/traffic-ext/paint-key.js';
 import {survey} from './median-sections.mjs';
-import {lanePaths} from './street-sections.mjs';
-import {simplifyStroke} from '../../public/traffic-ext/guide-curves.js';
+import {lanePaths,trimStroke} from './street-sections.mjs';
 
 const {abs,hypot,round,min,max}=Math;
 const u=1/hypot(1,.386),v=-.386*u,x0=4683.91,z0=7486;
@@ -109,32 +108,7 @@ function pavement({tile,graph,set,map},centre) {
     ...knot(-158.05,19),4536.9,7551.6],35169905);
 }
 
-// Clip each measured segment, including the cut point itself. An
-// endpoint snapped to the nearest sample can leave metres unpainted.
-function trim([type,...pts],lo=-Infinity,hi=Infinity) {
-  const out=[];
-  let s=0;
-  function add(x,z) {
-    const last=out.at(-1);
-    if(last) {
-      const d=hypot(last.x-x,last.z-z);
-      if(d<.001)return;
-      assert.ok(d<24.9);
-      s+=d;
-    }
-    out.push({x,z,y:0,s});
-  }
-  for(let i=2;i<pts.length;i+=2) {
-    const x=pts[i-2],z=pts[i-1],a=station([x,z]),b=station([pts[i],pts[i+1]]);
-    if(max(a,b)<lo || min(a,b)>hi)continue;
-    const at=f=>add(x+(pts[i]-x)*f,z+(pts[i+1]-z)*f);
-    const p=(lo-a)/(b-a),q=(hi-a)/(b-a);
-    at(a===b?0:max(0,min(p,q)));
-    at(a===b?1:min(1,max(p,q)));
-  }
-  assert.ok(out.length>1);
-  return [type,...simplifyStroke(out,18).flatMap(({x,z})=>[cm(x),cm(z)])];
-}
+const trim=(path,lo,hi)=>trimStroke(station,path,lo,hi);
 
 // Sample A2 at a common normal. Require the adjacent carriageway at
 // the same grade, in travel order, on the correct side of the line.

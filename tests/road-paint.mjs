@@ -49,7 +49,7 @@ const compile=roads=>{
   // overlap at both corners and the same arc at the first visible row.
   const left=[-20,0,0,0,9,1,0,1,1,false],right=[0,0,20,0,10,1,0,2,1,false];
   const side=(pts,segs=[left,right],extra={})=>{
-    const branch={c:4,w:8,f:0,pts,...extra},main={c:1,w:18,f:2};
+    const branch={c:4,w:8,f:0,pts,...extra},main={c:1,w:18,f:2,pts:[[-20,0],[0,0],[20,0]]};
     entrances({tx:88,tz:88},[branch,main,main,{c:4,w:8,f:0,pts:[[0,0],[0,-20]]}],()=>segs);
     return branch;
   };
@@ -83,6 +83,13 @@ const compile=roads=>{
   const bend=[[0,0],[0,4],[2,9],[5,20]],q=bend.slice();
   setPaint(q,bend,{...side(path),pts:bend});
   assert.deepEqual(q,bend);
+  // An uncut Han overlay has additional intermediate points. A
+  // genuine cut or a missing bend must not inherit the full fit.
+  const full=[[0,0],[0,20],[0,40]],dense=[[0,0],[0,5],[0,20],[0,30],[0,40]];
+  assert.equal(side(dense,undefined,{paintPath:full}).mouth,8.82);
+  assert.equal(side(full.slice(),undefined,{paintPath:full}).mouth,undefined);
+  assert.equal(side(dense.slice(0,-1),undefined,{paintPath:full}).mouth,undefined);
+  assert.equal(side(path,undefined,{paintPath:full}).mouth,undefined);
 }
 const first=r([10,80,28,80]), reverse=r([51,80,28,80]);
 const straight=compile([first,reverse]);
@@ -906,6 +913,35 @@ function paintedLayers(meshes) {
   }
   checkTeheran(paintedLayers(meshes));
 }
+// Yeouinaru. Test both sides of the shared row after applying the
+// actual RPL1 normals. Both B3 pairs must span their full road width.
+{
+  const meshes=[];
+  for(const [tx,tz] of [[-9,8],[-8,9],[-8,8]]) {
+    const road=await build(tx,tz,{xw:Float32Array.from(midblock.get(tx+','+tz)||[])});
+    const geo=new BufferGeometry();
+    geo.setAttribute('position',visiblePositions(road));
+    geo.setAttribute('uv',new BufferAttribute(road.uv,2));
+    geo.setIndex(new BufferAttribute(road.idx,1));
+    const mesh=new Mesh(geo);
+    mesh.userData=road;
+    meshes.push(mesh);
+  }
+  const u=1/Math.hypot(1,.96),v=.96*u,layers=paintedLayers(meshes);
+  const top=(s,t)=>layers(-4011.5+u*s-v*t,4397.2+v*s+u*t)[0];
+  for(const s of [35.9,36,36.1,36.2])for(const t of [-1.78,-1.51])
+    assert.deepEqual(top(s,t),[3,3],'Yeouinaru double yellow '+[s,t]);
+  for(const [s,t] of [[-60,-1.81],[30,-1.84],[65,-1.47],[-4.9,55.5]])assert.deepEqual(top(s,t),[3,3]);
+  for(const [s,t] of [[-17.4,0],[26.1,-5],[3.07,20.2],[3.03,20.5],[2.9,21.2]])assert.deepEqual(top(s,t),[3,62]);
+  for(const d of [-9,-7,-4,0,4,7,9]) {
+    assert.equal(top(1.12+d,11.22)[0],2.25);
+    assert.equal(top(.565+d,6.985)[0],2);
+  }
+  for(const d of [-4,-2,0,2,4]) {
+    assert.equal(top(18.87,-4.11+d)[0],2.25);
+    assert.equal(top(21.59,-4.41+d)[0],2.25);
+  }
+}
 function checkBus(pair,roads,from=-Infinity,to=Infinity,minProbes=160) {
   let probes=0;
   const surfaces=roads.map(road=>{
@@ -1478,7 +1514,23 @@ for(const [tx,tz,x,z,probes] of [
   // original surfaces left a slit as wide as 1.9 m on this approach.
   const pair=full.survey.medians.find(p=>Math.hypot(p[2]-4372,p[3]-7582)<.25);
   assert.ok(pair && pair.at(-1)<7500);
-  checkBus(pair,[gangnam,await build(8,14)]);
+  const north=await build(8,14);
+  checkBus(pair,[gangnam,north]);
+  // The bus lane survey pauses at the crossing north of the station. Lanes
+  // must still count from the bus lane there. They used to count from the
+  // centre line instead, which bent the wheel tracks by one to two metres.
+  for(const [x,z,X,Z] of [[4279,7374.6,4289.6,7401.6],[4311.4,7397.4,4302.1,7373.1]]) {
+    let rows=0;
+    for(let i=0;i<north.pos.length/3;i++) {
+      if(north.detail[i]<10 || Math.floor(north.detail[i]/16)!==110)continue;
+      const L=Math.hypot(X-x,Z-z),u=(X-x)/L,v=(Z-z)/L,a=north.pos[3*i]-x,b=north.pos[3*i+2]-z;
+      const s=a*u+b*v,d=a*v-b*u;
+      if(s<0 || s>L || Math.abs(d)>12.5)continue;
+      rows++;
+      assert.ok(Math.floor(-4*north.col[3*i])&131072,'lanes keep the bus lane frame at '+[x+a,z+b]);
+    }
+    assert.ok(rows>=40,'both carriageways at the crossing, '+rows);
+  }
   // Both short bus bars are staggered back from the wide regular
   // stops. The overlap must not suppress the markings on either side.
   const bars=full.stops.filter(([x,z,X,Z])=>Math.hypot(x-X,z-Z)<3.5 &&

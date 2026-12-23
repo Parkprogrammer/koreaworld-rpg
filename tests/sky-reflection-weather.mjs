@@ -34,9 +34,9 @@ for (const tod of Object.keys(sky)) {
   assert.ok(SKY_OVC[tod] <= 1);
 }
 assert.ok(share * sky.noon[1] > 1 && SKY_OVC.noon === 1, 'overcast noon is capped');
-// Snow under cloud is neutral and no brighter than fresh snow: mix(.93, tint, .22).
-const snow = t => .93 * .78 + t * .22;
-assert.match(JSON.stringify(shaders.road), /#define WSN \(mix\(vec3\(\.93\),uSkyTint,\.22\)/);
+// Snow under cloud is close to neutral (luminance .93) and no brighter than fresh snow: mix(snow, tint, .22).
+const snow = t => (.3 * .90 + .59 * .935 + .11 * .98) * .78 + t * .22;
+assert.match(JSON.stringify(shaders.road), /#define WSN \(mix\(vec3\(\.87,\.935,1\.\),uSkyTint,\.22-\.16\*uNight\)/);
 for (const tod of Object.keys(sky)) assert.ok(snow(SKY_OVC[tod]) <= .95, tod + ' snow ' + snow(SKY_OVC[tod]));
 // A brighter overcast noon and a duller overcast dusk than their clear skies.
 assert.ok(SKY_OVC.noon > luma(new Color(clear.noon)));
@@ -54,8 +54,8 @@ assert.ok(SKY_OVC.sunset < luma(new Color(clear.sunset)));
 // The streamer owns the uniform. A preset change and a weather change both
 // resolve through the same function, so neither can overwrite the other.
 const source = readFileSync('src/streamer.js', 'utf8');
-assert.match(source, /const skySync = \(\) => skyTint\(skyTod, skyO, _px\.uSkyTint\.value\);/);
-assert.match(source, /skyTod = p\?\.id; skySync\(\);/);
+assert.match(source, /const skySync = \(\) => \{ const c = skyTint\(skyTod, skyO, _px\.uSkyTint\.value\); if \(skyDark\) c\.lerp\(skyTint\('night', skyO, _skyN\), skyDark\); \};/);
+assert.match(source, /skyTod = p\?\.id; skyDark = p\?\.dark \|\| 0; skySync\(\);/);
 assert.match(source, /setSkyCover: o => \{ o = cl01\(o\); if \([^\n]*\) \{ skyO = o; skySync\(\); \} \},/);
 assert.equal(source.split('uSkyTint.value').length, 2, 'one writer for the reflection tint');
 
