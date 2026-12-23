@@ -141,6 +141,17 @@ function pole(s, pick) {
   });
 }
 
+// Seven bars of a digit: [x, y, width, height]. Top, middle, bottom, upper left, upper right, lower left, lower right.
+const SEGMENTS = [[0, .075, .05, .013], [0, 0, .05, .013], [0, -.075, .05, .013], [-.032, .038, .013, .058], [.032, .038, .013, .058], [-.032, -.038, .013, .058], [.032, -.038, .013, .058]];
+// Figures of the pedestrian lamps: [height of the lamp, lens slot, green, head, limbs [from, to, width]]. Proportions by eye (estimate).
+const FIGURES = [
+  [3.21, 4, 0, [0, .082], [[0, .052, 0, -.02, .05], [-.034, .05, -.036, -.022, .014], [.034, .05, .036, -.022, .014], [-.0135, -.02, -.0135, -.104, .021], [.0135, -.02, .0135, -.104, .021]]],
+  [2.89, 5, 1, [-.012, .082], [[-.004, .054, .004, -.018, .042], [-.01, .046, -.046, .012, .015], [-.046, .014, -.062, -.004, .013], [.008, .046, .038, .01, .015], [.038, .012, .034, -.012, .013],
+    [-.004, -.012, -.03, -.058, .021], [-.03, -.054, -.052, -.102, .018], [.008, -.012, .024, -.058, .021], [.024, -.054, .054, -.098, .018]]],
+];
+// Which bars each digit lights, bit 0 = top.
+export const DIGITS = [125, 80, 55, 87, 90, 79, 111, 81, 127, 95];
+
 // Traffic light: tapered pole, mast arm to 5.2 m, one four-lamp head facing -Z and the pedestrian head. The lamps are a mesh of
 // their own (seoul-signal.glb, Lenses): hoods and housings are built around those.
 function signal(s, pick) {
@@ -183,7 +194,7 @@ function signal(s, pick) {
     }
   }
   // Pedestrian head on the pole, and beside its green lamp the box that counts down the seconds left to cross (size estimated).
-  // The digits rest dark: nothing here knows the phase, and a lit number would be a wrong one.
+  // The digits are dark here; the lit ones and the figures belong to the lens mesh (countdown below), which knows the phase.
   s.at(0, 3.05, 0, Math.PI, () => {
     s.box(0, -.37, .27, .38, .74, .018, B);
     if (s.level < 2) { s.box(0, -.02, .06, .08, .1, .22, D); s.box(0, .2, .06, .08, .05, .22, D); s.at(0, 0, .2805, 0, () => { for (const [x, y, w, h] of [[0, .359, .38, .02], [0, -.359, .38, .02], [.18, 0, .02, .7], [-.18, 0, .02, .7]]) s.plate(x, y, 0, w, h, EDGE); }); }
@@ -193,7 +204,7 @@ function signal(s, pick) {
       s.box(.205, -.2, .285, .06, .05, .04, D); s.box(.175, -.29, .24, .3, .035, .03, D);
       s.plate(.35, -.18, .3815, .22, .21, [.018, .02, .022]);
       s.box(.35, -.045, .38, .25, .01, .11, VISOR, { skip: 'k' }); for (const x of [.23, .47]) s.box(x, -.16, .38, .01, .12, .07, VISOR, { skip: 'k' });
-      for (const x of [.3, .4]) for (const [a, b, w, h] of pick([[0, .075, .05, .013], [0, 0, .05, .013], [0, -.075, .05, .013], [-.032, .038, .013, .058], [.032, .038, .013, .058], [-.032, -.038, .013, .058], [.032, -.038, .013, .058]], [])) s.plate(x + a, -.18 + b, .383, w, h, [.055, .06, .06]);
+      for (const x of [.3, .4]) for (const [a, b, w, h] of pick(SEGMENTS, [])) s.plate(x + a, -.18 + b, .383, w, h, [.055, .06, .06]);
     }
     for (const y of [.16, -.16]) {
       if (s.level === 2) { s.box(0, y + .085, .38, .25, .012, .15, VISOR, { skip: 'k' }); continue; }
@@ -692,8 +703,49 @@ export const roadLevels = (THREE, scene, mesh, name, split) => {
   if (WEAR[name]) wearProp(mesh.material, WEAR[name]);
   return attachLevels({ scene, mesh, split, hi: () => shared(THREE, name, 0), far: () => shared(THREE, name, 2) });
 };
+// Seconds left to cross. Seoul's signals show them for the whole walk light (mediahub.seoul.go.kr/archives/2013423). The lit bars join
+// the lens mesh (no draw call of their own); src/traffic/index.js adds 2 x seconds to the pedestrian value in instanceColor.g.
+// The round pedestrian lenses of the file become the figures of the real lamps: a standing person in red, a walking one in green.
+// The figure flashes at the end, the number stays on. Colour as the green figure (estimate). The red countdown of some crossings is left out.
+function countdown(THREE, mesh) {
+  const old = mesh.geometry, A = ['position', 'normal', 'color', 'uv'], V = Object.fromEntries(A.map(n => [n, []])), I = [], U = old.attributes.uv, lamp = i => Math.floor(U.getX(i) * 6);
+  for (let i = 0; i < old.index.count; i += 3) if (lamp(old.index.getX(i)) < 4) for (let k = 0; k < 3; k++) I.push(old.index.getX(i + k));
+  let red = [1, .05, .02], green = [0, 1, .5];
+  for (let i = 0; i < old.attributes.position.count; i++) for (const n of A) { const a = old.attributes[n]; for (let k = 0; k < (n === 'uv' ? 2 : 3); k++) V[n].push(a.getComponent(i, k)); if (n === 'uv' && lamp(i) === 4) red = V.color.slice(-3); if (n === 'uv' && lamp(i) === 5) green = V.color.slice(-3); }
+  // a convex shape facing the walker: x to their right, y up from the ground
+  const shape = (pts, slot, c) => {
+    const n = V.position.length / 3;
+    for (const [x, y] of pts) { V.position.push(-x, y, -.3855); V.normal.push(0, 0, -1); V.color.push(...c); V.uv.push((slot + .5) / 6, .7); }
+    for (let i = 2; i < pts.length; i++) I.push(n, n + i - 1, n + i);
+  };
+  for (let k = 0; k < 14; k++) {
+    const [a, b, w, h] = SEGMENTS[k % 7], x = (k < 7 ? .3 : .4) + a, y = 2.87 + b;
+    shape([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], k + 6, green);
+  }
+  for (const [y, slot, c, head, limbs] of FIGURES) {
+    shape(Array.from({ length: 10 }, (_, i) => [head[0] + Math.cos(i * Math.PI / 5) * .021, y + head[1] + Math.sin(i * Math.PI / 5) * .021]), slot, c ? green : red);
+    for (const [ax, ay, bx, by, w] of limbs) { const l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l * w / 2, ny = (bx - ax) / l * w / 2; shape([[ax - nx, y + ay - ny], [bx - nx, y + by - ny], [bx + nx, y + by + ny], [ax + nx, y + ay + ny]], slot, c ? green : red); }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const n of A) g.setAttribute(n, new THREE.Float32BufferAttribute(V[n], n === 'uv' ? 2 : 3));
+  g.setIndex(I); mesh.geometry = g; old.dispose();
+  const m = mesh.material, first = m.onBeforeCompile;
+  m.onBeforeCompile = function (s, r) {
+    first.call(this, s, r);
+    s.vertexShader = s.vertexShader.replace('vSC=instanceColor;', `vSC=instanceColor;
+float left = floor(vSC.g * .5 + .01); vSC.g -= left * 2.;
+int bar = int(floor(uv.x * 6.)) - 6;
+if (bar >= 0) {
+  int n = int(left), d = bar < 7 ? n / 10 : n % 10, lit[10] = int[10](${DIGITS});
+  if (n == 0 || bar < 7 && d == 0 || (lit[d] >> (bar % 7) & 1) == 0) transformed = vec3(0., 3., 0.);
+  vSC.rg = vec2(0., 1.);
+}`);
+  };
+  m.customProgramCacheKey = () => 'signal-lens-count'; m.needsUpdate = true;
+}
 // The same for a mesh of the bundle that was built with a stand-in shape (src/props/streetlights.js dressRoad).
 export function dress(THREE, scene, mesh, name, split) {
+  if (name === 'count') return countdown(THREE, mesh);
   mesh.geometry = roadModel(THREE, name);
   if (mesh.count) mesh.computeBoundingSphere();
   const levels = roadLevels(THREE, scene, mesh, name, split);
