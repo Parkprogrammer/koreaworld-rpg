@@ -1829,11 +1829,13 @@ export function* landmarkSteps({
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
-      // Fine parts sorted from west to east: only the strips within 75 m of the camera
+      // Fine parts sorted from west to east: only the strips within 60 m of the camera. Never shown, never sent to the card.
       if (e.strips && isNear) for (const o of e.strips) {
-        const [x0, w, z0, z1, ...at] = o.userData.strips, f = d => at[Math.max(0, Math.min(at.length - 1, Math.floor((d - dx - x0) / w)))];
-        const a = f(-75), b = -dz < z0 - 75 || -dz > z1 + 75 ? a : f(75 + w);
-        o.visible = b > a; o.geometry.setDrawRange(a, b - a);
+        const { x0, w, at, z0, z1 } = o.userData.strips, R = 60, off = k => -dz < z0[k] - R || -dz > z1[k] + R;
+        let a = Math.max(0, Math.floor((-dx - R - x0) / w)), b = Math.min(z0.length - 1, Math.floor((R - dx - x0) / w));
+        while (a <= b && off(a)) a++;
+        while (b >= a && off(b)) b--;
+        if (o.visible = a <= b) o.geometry.setDrawRange(at[a], at[b + 1] - at[a]);
       }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;

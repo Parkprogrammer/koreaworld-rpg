@@ -113,28 +113,17 @@ function weld(k, flat) {
   return o;
 }
 
-/** Fine triangles in strips of STRIP metres, west to east. list: x of the first strip, strip width, north and south end (model space),
- *  then the first index of every strip and the end. */
+/** Fine triangles in strips of STRIP metres, west to east. list: x0 west end, w strip width, at first index of every strip and the end,
+ *  z0 and z1 north and south end of every strip (model space). */
 const STRIP = 15;
 function strips(d, ox, oz) {
-  const n = d.idx.length / 3, mid = (i, c) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3, x = Float64Array.from({ length: n }, (_, i) => mid(i, 0) - ox);
-  let x0 = Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < n; i++) { const z = mid(i, 2) - oz; x0 = Math.min(x0, x[i]); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  x0 = Math.floor(x0 / STRIP) * STRIP; const of = i => Math.floor((x[i] - x0) / STRIP), order = Array.from(x.keys()).sort((a, b) => of(a) - of(b) || a - b), start = [];
-  order.forEach((t, i) => { while (start.length <= of(t)) start.push(i * 3); });
-  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: [x0, STRIP, Math.floor(z0), Math.ceil(z1), ...start, n * 3] };
-}
-/** West and east parts of a mesh with too many corners for 16-bit indices. Fine parts are drawn near the camera only, so mostly one part draws. */
-function halves(k) {
-  if (k.pos.length / 3 <= 65535) return [k];
-  const x = t => k.pos[k.idx[t] * 3] + k.pos[k.idx[t + 1] * 3] + k.pos[k.idx[t + 2] * 3], T = Array.from({ length: k.idx.length / 3 }, (_, i) => i * 3).sort((a, b) => x(a) - x(b) || a - b), m = T.length >> 1;
-  return [T.slice(0, m), T.slice(m)].flatMap(part => {
-    const o = { pos: [], nor: [], uv: [], idx: [] }, to = new Map();
-    for (const t of part) for (let c = 0; c < 3; c++) {
-      const v = k.idx[t + c]; if (!to.has(v)) { to.set(v, to.size); o.pos.push(...k.pos.slice(v * 3, v * 3 + 3)); o.nor.push(...k.nor.slice(v * 3, v * 3 + 3)); o.uv.push(...k.uv.slice(v * 2, v * 2 + 2)); }
-      o.idx.push(to.get(v));
-    }
-    return halves(o);
+  const n = d.idx.length / 3, mid = (i, c, o) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3 - o, x = Float64Array.from({ length: n }, (_, i) => mid(i, 0, ox));
+  const x0 = Math.floor(x.reduce((a, b) => Math.min(a, b)) / STRIP) * STRIP, of = i => Math.floor((x[i] - x0) / STRIP), order = Array.from(x.keys()).sort((a, b) => of(a) - of(b) || a - b), at = [], z0 = [], z1 = [];
+  order.forEach((t, i) => {
+    const s = of(t), z = mid(t, 2, oz); while (at.length <= s) { at.push(i * 3); z0.push(9999); z1.push(-9999); }
+    z0[s] = Math.min(z0[s], Math.floor(z)); z1[s] = Math.max(z1[s], Math.ceil(z));
   });
+  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { x0, w: STRIP, at: [...at, n * 3], z0, z1 } };
 }
 /** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. A third for the fine parts, close up. */
 async function write({ M, ox, oy, oz }, id) {
@@ -144,9 +133,9 @@ async function write({ M, ox, oy, oz }, id) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
   // Fine parts are a mesh of their own, sorted from west to east: the game draws only the strips near the camera
-  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s, kind !== 'giwa')], ...halves(weld(d, kind !== 'giwa')).map((part, i) => [kind, part, true, i ? i + 1 : ''])]).filter(l => l[1].idx.length);
-  for (const [kind, k, fine, no] of layers) {
-    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine${no}` : kind;
+  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s, kind !== 'giwa')], [kind, weld(d, kind !== 'giwa'), true]]).filter(l => l[1].idx.length);
+  for (const [kind, k, fine] of layers) {
+    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine` : kind;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
@@ -166,7 +155,7 @@ async function write({ M, ox, oy, oz }, id) {
   const order = [main, ...json.buffers.map((_, i) => i).filter(i => i !== main)], map = new Map(order.map((o, n) => [o, n]));
   json.buffers = order.map(i => json.buffers[i]); delete json.buffers[0].uri; json.buffers[0].byteLength = bin.length;
   for (const v of json.bufferViews) { v.buffer = map.get(v.buffer); const m = v.extensions?.EXT_meshopt_compression; if (m) m.buffer = map.get(m.buffer); }
-  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace(/-fine\d*$/, ''));
+  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace('-fine', ''));
   json.images = kinds.map(k => ({ name: files[k], mimeType: 'image/jpeg', uri: `tex/${files[k]}.jpg` })); json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = kinds.map((_, i) => ({ source: i, sampler: 0 }));
   json.materials.forEach((m, i) => { m.name = `Bukchon_${names[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[names[i]] } }; });
   json.extensionsUsed = [...new Set([...json.extensionsUsed, 'KHR_texture_transform'])];

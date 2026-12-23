@@ -25126,16 +25126,16 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-1.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-1.glb",
-      "sha256": "cc2f1b2c42b19a3e0992f9862a32a26f9c71702c54634301ffc19f6d6c6c9f99",
-      "bytes": 1842540,
+      "sha256": "629da150cf8185753605196c4c8b3291f2ecd333bf616491498102a512bcf6a4",
+      "bytes": 1572360,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 17677,
-      "matchedBits": 16764,
-      "matchRate": 0.948351,
-      "zScore": 119.2209,
+      "geomBits": 17514,
+      "matchedBits": 16304,
+      "matchRate": 0.930912,
+      "zScore": 114.0543,
       "tris": 129427,
       "quantTransforms": [
         {
@@ -25143,18 +25143,6 @@
             0.009952463321150209,
             0.009952463321150209,
             0.009952463321150209
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.007126265122196162,
-            0.007126265122196162,
-            0.007126265122196162
           ],
           "t": [
             0,
@@ -25179,16 +25167,16 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-2.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-2.glb",
-      "sha256": "b30a8ac9cdf08e0e6b092730ea7b8d9558d0fa8767d03c71088055f7710bb636",
-      "bytes": 1708012,
+      "sha256": "b91c443b786e2f5fe7e5c5792f7c718b07730e0f92ec0384aa41c529ae44ea02",
+      "bytes": 1462500,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 16340,
-      "matchedBits": 15426,
-      "matchRate": 0.944064,
-      "zScore": 113.5275,
+      "geomBits": 16352,
+      "matchedBits": 15406,
+      "matchRate": 0.942148,
+      "zScore": 113.0792,
       "tris": 119805,
       "quantTransforms": [
         {
@@ -25196,18 +25184,6 @@
             0.009192051033379287,
             0.009192051033379287,
             0.009192051033379287
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.009095772227320139,
-            0.009095772227320139,
-            0.009095772227320139
           ],
           "t": [
             0,
@@ -25232,16 +25208,16 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-3.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-3.glb",
-      "sha256": "a0607aa7a7fb93cb445ed42386fba974d027f9ba94c0b38700f25ca93b576211",
-      "bytes": 1559960,
+      "sha256": "58b60ff7077ed7754f6a8854220710f4909a35c4c94583c4494684a4db5acef4",
+      "bytes": 1331480,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 15284,
-      "matchedBits": 13416,
-      "matchRate": 0.877781,
-      "zScore": 93.4089,
+      "geomBits": 15146,
+      "matchedBits": 13272,
+      "matchRate": 0.876271,
+      "zScore": 92.6146,
       "tris": 112922,
       "quantTransforms": [
         {
@@ -25267,26 +25243,14 @@
             0,
             0
           ]
-        },
-        {
-          "s": [
-            0.015272900539182467,
-            0.015272900539182467,
-            0.015272900539182467
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
         }
       ]
     },
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "9fee3fa3b49d747f3c53b12c67159186d964527f18db0d847ae49df1bbbad4fd",
-      "bytes": 496340,
+      "sha256": "b7a99e75069a8ccb602c69695aec5ccb2564f4206882c2b44753a4280331c892",
+      "bytes": 496652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

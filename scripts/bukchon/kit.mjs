@@ -3,7 +3,7 @@
 // Two pictures: bukchon-atlas.jpg (scripts/bukchon/atlas.py) and the shared roof tile palace-giwa.jpg.
 // Every size here is an estimate from the usual proportions of 1930s city hanok, not a survey.
 
-/** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. 1024 px = 4 m across. */
+/** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. Drawn 1024 px wide = 4 m, stored at half that width. */
 const ROWS = { street: [0, 112], sago: [112, 176], brick: [176, 232], doors: [232, 336], shop: [336, 408], raft: [408, 436], tile: [436, 456], gate: [456, 512], plank: [456, 512], white: [470, 498] };
 const AW = 1024, AH = 512, SPAN = 4;
 export const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
