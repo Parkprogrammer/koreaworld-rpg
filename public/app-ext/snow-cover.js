@@ -49,7 +49,7 @@ const NOT = /chunk-streamer|skyline|crowd|pedestrian|cyclist|npc(?!-parked)|ride
 const OWN = /uSnow|uVSnow|uniforms\.u[BT] ?=/, NOTB = /water|glow|flag|letter|sign|screen|legend|shadow|person|people/i, FOOT = 4;
 // Modelled ground under the open sky: famous streets, and the squares, which would else stay bare in deep snow.
 const OPEN = /^lm-near-(.*-street|(seoul|cheonggye)-plaza|gwanghwamun-square)$/;
-const ground = o => { for (let p = o; p; p = p.parent) if (OPEN.test(p.name || '')) return true; return false; };
+const onSquare = o => { for (let p = o; p; p = p.parent) if (OPEN.test(p.name || '')) return true; return false; };
 // the group of the modelled building a mesh belongs to
 export function building(o) {
   for (let p = o; p; p = p.parent) if (/^lm-(near|far)-/.test(p.name || '')) return OPEN.test(p.name) ? null : p;
@@ -59,7 +59,7 @@ export function takesSnow(o, m) {
   if (!m || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.isMeshToonMaterial) return false;
   let dressing = 0;
   if (building(o)) return !m.transparent && !o.isSkinnedMesh && !NOTB.test(o.name + m.name) && !OWN.test('' + m.onBeforeCompile);
-  if (ground(o)) dressing = 1;
+  if (onSquare(o)) dressing = 1;
   if (!(dressing || o.isInstancedMesh || ALSO.test(o.name)) || o.isSkinnedMesh || m.transparent && !/^bus-stops/.test(o.name)) return false;
   for (let p = o; p && !dressing; p = p.parent) if (NOT.test(p.name || '')) return false;
   return !OWN.test('' + m.onBeforeCompile);
@@ -124,7 +124,7 @@ export default function start(snow, wet) {
         if (takesSnow(o, m)) {
           const t = { o, m, ...place(o) };
           // the ground of a square comes first, or a player there waits on bare paving for hundreds of small things
-          if (ground(o)) wait.splice(wait[0]?.stand ? 1 : 0, 0, t); else wait.push(t);
+          if (onSquare(o)) wait.splice(wait[0]?.stand ? 1 : 0, 0, t); else wait.push(t);
         }
       }
     });
