@@ -4,6 +4,7 @@
 //   Side walls (sideKit in alley-life.js): the depth of a box says what it is. 131.7 mm is a small window behind its bar cage, looked
 //   into through the cage; 41.7 mm a window filled in with block or render.
 //   Gates: a leaf of a house gate (house-gates.js), told by its thickness, has ribs or pressed panels between plain rails.
+//   Lamps: a box whose red is over 4 is a lens that shines, by (red - 4) / 4 (lane-lamps.js).
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
 export const MASONRY = `
@@ -85,6 +86,8 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
     sh.fragmentShader = HEAD + MASONRY + SIDE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+float boxLit = max(0., diffuseColor.r - 4.) * .25;
+if (boxLit > 0.) diffuseColor.rgb = vec3(.6, .62, .6);
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
   vec3 pier = masonry(diffuseColor.rgb, bw, 99.);
   if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
@@ -118,8 +121,8 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     float n1 = fract(sin(floor(q.x * 23. + vBxS.x * 97.) * 91.7) * 437.5);
     shade *= .9 + .14 * n1;
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
-  } }`);
+  } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .94, .82) * (boxLit * 2.);');
   };
-  m.customProgramCacheKey = () => 'box-surface-3';
+  m.customProgramCacheKey = () => 'box-surface-4';
   return m;
 }
