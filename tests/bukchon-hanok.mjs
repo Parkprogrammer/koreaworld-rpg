@@ -22,11 +22,13 @@ for (const h of houses) {
   assert.ok(glb.extensionsRequired.includes('EXT_meshopt_compression'));
   assert.ok(glb.images.every(im => im.uri.startsWith('tex/')));
   // Ridges and walls are drawn from both shared pictures in two draws, fine parts close up in a third
-  assert.equal(glb.meshes.length, 3);
-  const fine = glb.nodes.filter(n => n.extras?.strips); assert.equal(fine.length, 1);
-  const [, width, z0, z1, ...start] = fine[0].extras.strips; assert.ok(width > 0 && z1 > z0);
-  assert.ok(start[0] === 0 && start.every((v, i) => v % 3 === 0 && (!i || v >= start[i - 1])));
-  assert.equal(start.at(-1), glb.accessors[glb.meshes[fine[0].mesh].primitives[0].indices].count, 'strips must cover every fine triangle');
+  const fine = glb.nodes.filter(n => n.extras?.strips); assert.ok(fine.length === 1 || fine.length === 2);
+  assert.equal(glb.meshes.length, 2 + fine.length);
+  for (const f of fine) {
+    const [, width, z0, z1, ...start] = f.extras.strips; assert.ok(width > 0 && z1 > z0);
+    assert.ok(start[0] === 0 && start.every((v, i) => v % 3 === 0 && (!i || v >= start[i - 1])));
+    assert.equal(start.at(-1), glb.accessors[glb.meshes[f.mesh].primitives[0].indices].count, 'strips must cover every fine triangle');
+  }
   for (const {pts} of m.coll) {
     centers.push([(h.lon - 126.978) * 88237.38064104556 + pts.reduce((s,p) => s+p[0], 0) / pts.length,
       (37.5665 - h.lat) * 110950 + pts.reduce((s,p) => s+p[1], 0) / pts.length]);

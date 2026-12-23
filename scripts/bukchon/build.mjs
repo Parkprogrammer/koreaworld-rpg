@@ -98,13 +98,14 @@ export function buildArea(name) {
 }
 const area = r => (r.u1 - r.u0) * (r.v1 - r.v0);
 
-/** Joins corners that agree in place and picture and look almost the same way, so flat and gently bent strips share them. */
-function weld(k) {
+/** Joins corners that agree in place and picture. The roof tiles are smooth and also need the same direction. Every other face is flat:
+ *  the game works out its normal, so corners are shared round edges and carry no normal. */
+function weld(k, flat) {
   const o = { pos: [], nor: [], uv: [], idx: [] }, seen = new Map(), to = [];
   for (let i = 0; i < k.pos.length / 3; i++) {
     const p = k.pos.slice(i * 3, i * 3 + 3), n = k.nor.slice(i * 3, i * 3 + 3), t = k.uv.slice(i * 2, i * 2 + 2), key = [...p.map(v => Math.round(v * 200)), ...t.map(v => Math.round(v * 2000))].join();
     const list = seen.get(key) ?? []; if (!list.length) seen.set(key, list);
-    let j = list.find(q => n[0] * o.nor[q * 3] + n[1] * o.nor[q * 3 + 1] + n[2] * o.nor[q * 3 + 2] > .97);
+    let j = list.find(q => flat || n[0] * o.nor[q * 3] + n[1] * o.nor[q * 3 + 1] + n[2] * o.nor[q * 3 + 2] > .97);
     if (j == null) { j = o.pos.length / 3; o.pos.push(...p); o.nor.push(...n); o.uv.push(...t); list.push(j); }
     to.push(j);
   }
@@ -122,6 +123,19 @@ function strips(d, ox, oz) {
   order.forEach((t, i) => { while (start.length <= of(t)) start.push(i * 3); });
   return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: [x0, STRIP, Math.floor(z0), Math.ceil(z1), ...start, n * 3] };
 }
+/** West and east parts of a mesh with too many corners for 16-bit indices. Fine parts are drawn near the camera only, so mostly one part draws. */
+function halves(k) {
+  if (k.pos.length / 3 <= 65535) return [k];
+  const x = t => k.pos[k.idx[t] * 3] + k.pos[k.idx[t + 1] * 3] + k.pos[k.idx[t + 2] * 3], T = Array.from({ length: k.idx.length / 3 }, (_, i) => i * 3).sort((a, b) => x(a) - x(b) || a - b), m = T.length >> 1;
+  return [T.slice(0, m), T.slice(m)].flatMap(part => {
+    const o = { pos: [], nor: [], uv: [], idx: [] }, to = new Map();
+    for (const t of part) for (let c = 0; c < 3; c++) {
+      const v = k.idx[t + c]; if (!to.has(v)) { to.set(v, to.size); o.pos.push(...k.pos.slice(v * 3, v * 3 + 3)); o.nor.push(...k.nor.slice(v * 3, v * 3 + 3)); o.uv.push(...k.uv.slice(v * 2, v * 2 + 2)); }
+      o.idx.push(to.get(v));
+    }
+    return halves(o);
+  });
+}
 /** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. A third for the fine parts, close up. */
 async function write({ M, ox, oy, oz }, id) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready;
@@ -130,9 +144,9 @@ async function write({ M, ox, oy, oz }, id) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
   // Fine parts are a mesh of their own, sorted from west to east: the game draws only the strips near the camera
-  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s)], [kind, weld(d), true]]).filter(l => l[1].idx.length);
-  for (const [kind, k, fine] of layers) {
-    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine` : kind;
+  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s, kind !== 'giwa')], ...halves(weld(d, kind !== 'giwa')).map((part, i) => [kind, part, true, i ? i + 1 : ''])]).filter(l => l[1].idx.length);
+  for (const [kind, k, fine, no] of layers) {
+    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine${no}` : kind;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
@@ -140,8 +154,8 @@ async function write({ M, ox, oy, oz }, id) {
     const mat = doc.createMaterial(name).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
-      .setAttribute('NORMAL', acc(Int8Array.from(k.nor, v => Math.round(v * 127)), 'VEC3', true))
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
+    if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(k.nor, v => Math.round(v * 127)), 'VEC3', true));
     const node = doc.createNode(`${id}-${name}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(name).addPrimitive(prim));
     if (fine) node.setExtras({ strips: cut.list });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
@@ -152,7 +166,7 @@ async function write({ M, ox, oy, oz }, id) {
   const order = [main, ...json.buffers.map((_, i) => i).filter(i => i !== main)], map = new Map(order.map((o, n) => [o, n]));
   json.buffers = order.map(i => json.buffers[i]); delete json.buffers[0].uri; json.buffers[0].byteLength = bin.length;
   for (const v of json.bufferViews) { v.buffer = map.get(v.buffer); const m = v.extensions?.EXT_meshopt_compression; if (m) m.buffer = map.get(m.buffer); }
-  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace('-fine', ''));
+  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace(/-fine\d*$/, ''));
   json.images = kinds.map(k => ({ name: files[k], mimeType: 'image/jpeg', uri: `tex/${files[k]}.jpg` })); json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = kinds.map((_, i) => ({ source: i, sampler: 0 }));
   json.materials.forEach((m, i) => { m.name = `Bukchon_${names[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[names[i]] } }; });
   json.extensionsUsed = [...new Set([...json.extensionsUsed, 'KHR_texture_transform'])];

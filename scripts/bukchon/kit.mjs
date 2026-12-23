@@ -154,7 +154,7 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
     M.fine = true;
     for (const s of [-1, 1]) {
       const v = t => vc + s * hd * (1 - t), Q = t => Y(uo, t);
-      for (const [a, b] of hip[e] ? [[t0, 1]] : [[0, .5], [.5, 1]]) {
+      for (const [a, b] of hip[e] || lite ? [[t0, 1]] : [[0, .5], [.5, 1]]) {
         M.face('atlas', [F.p(uo, Q(a) - .27, v(a)), F.p(uo, Q(b) - .27, v(b)), F.p(uo, Q(b) + .02, v(b)), F.p(uo, Q(a) + .02, v(a))], Array(4).fill(PLAIN), COL.woodDark, F.d(sg, 0));
         if (!hip[e]) M.face('atlas', [F.p(uo, Q(a) - .1, v(a)), F.p(uo, Q(b) - .1, v(b)), F.p(ui, Q(b) - .1, v(b)), F.p(ui, Q(a) - .1, v(a))], Array(4).fill(PLAIN), COL.wood, [0, -1, 0]);
       }

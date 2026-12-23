@@ -25126,23 +25126,35 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-1.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-1.glb",
-      "sha256": "63dc44fa52b7cfd757ddc04523a372ba8dd2a36bb88d323c667c5365f3d7b7a8",
-      "bytes": 2012672,
+      "sha256": "cc2f1b2c42b19a3e0992f9862a32a26f9c71702c54634301ffc19f6d6c6c9f99",
+      "bytes": 1842540,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 17905,
-      "matchedBits": 16695,
-      "matchRate": 0.932421,
-      "zScore": 115.7242,
-      "tris": 132435,
+      "geomBits": 17677,
+      "matchedBits": 16764,
+      "matchRate": 0.948351,
+      "zScore": 119.2209,
+      "tris": 129427,
       "quantTransforms": [
         {
           "s": [
             0.009952463321150209,
             0.009952463321150209,
             0.009952463321150209
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.007126265122196162,
+            0.007126265122196162,
+            0.007126265122196162
           ],
           "t": [
             0,
@@ -25167,23 +25179,35 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-2.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-2.glb",
-      "sha256": "791995c216bbaa41dce57b79006437ed7640aecdba0f07615720d63fcd3b2669",
-      "bytes": 1863064,
+      "sha256": "b30a8ac9cdf08e0e6b092730ea7b8d9558d0fa8767d03c71088055f7710bb636",
+      "bytes": 1708012,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 16665,
-      "matchedBits": 15719,
-      "matchRate": 0.943234,
-      "zScore": 114.4369,
-      "tris": 122317,
+      "geomBits": 16340,
+      "matchedBits": 15426,
+      "matchRate": 0.944064,
+      "zScore": 113.5275,
+      "tris": 119805,
       "quantTransforms": [
         {
           "s": [
             0.009192051033379287,
             0.009192051033379287,
             0.009192051033379287
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.009095772227320139,
+            0.009095772227320139,
+            0.009095772227320139
           ],
           "t": [
             0,
@@ -25208,17 +25232,17 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-3.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-3.glb",
-      "sha256": "9db48da6cee5cd13cc8b39831565a7256aef974c4458c746c122124e598ac3ef",
-      "bytes": 1706472,
+      "sha256": "a0607aa7a7fb93cb445ed42386fba974d027f9ba94c0b38700f25ca93b576211",
+      "bytes": 1559960,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 15470,
-      "matchedBits": 13595,
-      "matchRate": 0.878798,
-      "zScore": 94.2285,
-      "tris": 115530,
+      "geomBits": 15284,
+      "matchedBits": 13416,
+      "matchRate": 0.877781,
+      "zScore": 93.4089,
+      "tris": 112922,
       "quantTransforms": [
         {
           "s": [
@@ -25243,23 +25267,35 @@
             0,
             0
           ]
+        },
+        {
+          "s": [
+            0.015272900539182467,
+            0.015272900539182467,
+            0.015272900539182467
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
         }
       ]
     },
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "79c97c3bd9370ec1d0e369ae1ea25a5675a0ceb633f823a2b0272205c17fb125",
-      "bytes": 636448,
+      "sha256": "9fee3fa3b49d747f3c53b12c67159186d964527f18db0d847ae49df1bbbad4fd",
+      "bytes": 496340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5639,
-      "matchedBits": 5057,
-      "matchRate": 0.89679,
-      "zScore": 59.5926,
-      "tris": 42427,
+      "geomBits": 5511,
+      "matchedBits": 4929,
+      "matchRate": 0.894393,
+      "zScore": 58.5564,
+      "tris": 41483,
       "quantTransforms": [
         {
           "s": [

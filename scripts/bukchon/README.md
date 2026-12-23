@@ -43,7 +43,7 @@ Houses give way to lanes by themselves: edges move back, and a lane through the 
 
 ## Rules
 
-- Fine parts (rafters, hip ridges, eaves edges, coping ends) are a third mesh, sorted in strips from west to east. The game draws only the strips within 75 m. Watch the printed `standard`: that part is always drawn.
+- Fine parts (rafters, hip ridges, eaves edges, coping ends) are meshes of their own (one or two, for 16-bit indices), sorted in strips from west to east. The game draws only the strips within 75 m. Watch the printed `standard`: that part is always drawn.
 - Plain colours are swatches in the atlas. A new one goes at the end of `SWATCHES`, in `kit.mjs` and in `atlas.py`.
 - New shapes go in `kit.mjs`, one thread at a time. `plan.mjs` decides, `kit.mjs` draws, `atlas.py` paints the shared picture.
 - After a merge conflict in the models, `landmarks-meta.json`, `world-static.json`, `worker-tables.json` or `src/bukchon-mask.js`, take either side and run the build without a name.
