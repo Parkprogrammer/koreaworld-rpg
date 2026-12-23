@@ -166,7 +166,7 @@ assert.equal(catalog.catalog, 'reusable-kr-technoparks-rd');
 assert.equal(catalog.batch, 'reusable-kr-technoparks-rd');
 assert.equal(catalog.testFile, 'tests/reusable-kr-technoparks-rd.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'technoparks-rd.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `technoparks-rd.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 15, `technoparks-rd.json: expected 15 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -281,9 +281,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts['glass-rd'], 6, `expected 6 technopark glass R&D hubs, got ${variantCounts['glass-rd']}`);
+assert.equal(variantCounts['glass-rd'], 4, `expected 4 technopark glass R&D hubs, got ${variantCounts['glass-rd']}`);
 assert.equal(variantCounts['bio-hq'], 6, `expected 6 biomedical research HQs, got ${variantCounts['bio-hq']}`);
-assert.equal(variantCounts['ind-biz'], 6, `expected 6 national industrial business plazas, got ${variantCounts['ind-biz']}`);
+assert.equal(variantCounts['ind-biz'], 5, `expected 5 national industrial business plazas, got ${variantCounts['ind-biz']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

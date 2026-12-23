@@ -158,7 +158,7 @@ assert.equal(catalog.catalog, 'reusable-kr-tollgates');
 assert.equal(catalog.batch, 'reusable-kr-tollgates');
 assert.equal(catalog.testFile, 'tests/reusable-kr-tollgates.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'tollgates.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `tollgates.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 16, `tollgates.json: expected 16 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -269,7 +269,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 assert.equal(variantCounts.mainline, 9, `expected 9 mainline tollgates, got ${variantCounts.mainline}`);
-assert.equal(variantCounts.hanok, 5, `expected 5 hanok tollgates, got ${variantCounts.hanok}`);
+assert.equal(variantCounts.hanok, 3, `expected 3 hanok tollgates, got ${variantCounts.hanok}`);
 assert.equal(variantCounts.ic, 4, `expected 4 ic tollgates, got ${variantCounts.ic}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.

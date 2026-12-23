@@ -1,0 +1,19 @@
+{
+  "id": "forest-jeju-jeolmul",
+  "kind": "landmark",
+  "name": "Jeju Jeolmul Natural Recreation Forest (제주 절물자연휴양림)",
+  "files": [
+    "models/heroes/forest-jeju-jeolmul.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.629957,
+    33.439347
+  ],
+  "notes": "Entrance of Jeolmul Natural Recreation Forest, Myeongnim-ro 584, Jeju. The tourism listing names a woodcraft hall, walks, spring, pond and lodgings (https://www.ktriptips.com/kor/tourspot/127479), and a travel page describes the stair-free deck paths through cedar (https://www.telltrip.com/domestic-travel/jeju-jeolmul-natural-recreation-forest-healing/). The three houses follow three mapped outlines beside the road and step down the slope of the public elevation data. Which outline is the office, the ticket house or the woodcraft hall is an estimate. Basalt and cedar walls, roofs, the log gate, stairs, terrace, the six carved guardian posts and all signs are estimated; no photograph or drawing was available."
+}

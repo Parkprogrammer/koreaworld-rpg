@@ -1,0 +1,19 @@
+{
+  "id": "npark-hallasan-seongpanak",
+  "kind": "landmark",
+  "name": "Hallasan National Park Seongpanak Visitor Center (한라산 국립공원 성판악 탐방안내소)",
+  "files": [
+    "models/heroes/npark-hallasan-seongpanak.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.619281,
+    33.385074
+  ],
+  "notes": "Dedicated model of the Seongpanak visitor center of Hallasan National Park, at 1865 516-ro, Jocheon-eup, Jeju. The plan follows the larger mapped building (OpenStreetMap, 1,077 m2, with one bevelled corner wing); a map listing puts the visitor center at that building (https://wanderlog.com/place/details/4764832/). The old rest stop at the same trailhead was demolished from June 2021 and is not modelled (https://www.fnnews.com/news/202106101441309555, https://www.jejusori.net/news/articleView.html?idxno=330285). Ground levels come from the public elevation tiles, which fall about 6 m across the plan, so two storeys show towards the car park and one behind. No description or free photograph of the building was found: the basalt walls, low arched metal roof, glazed gallery, porch, height, the trail gate with its reader posts, the map board and the name stone are all estimated."
+}

@@ -957,18 +957,6 @@ const TERMINAL_SITES = [
     scale: 1.02,
   },
   {
-    id: 'terminal-suncheon',
-    variant: 'town',
-    name: '순천 종합버스터미널',
-    enName: 'Suncheon Bus Terminal',
-    gu: '전남 순천시',
-    enGu: 'Suncheon, Jeonnam',
-    lat: 34.9465,
-    lon: 127.4926,
-    ry: 1.24,
-    scale: 1.02,
-  },
-  {
     id: 'terminal-yeosu',
     variant: 'town',
     name: '여수 종합버스터미널',

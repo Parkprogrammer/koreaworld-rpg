@@ -1,0 +1,19 @@
+{
+  "id": "jangseong-baegyangsa-ssanggyeru",
+  "kind": "landmark",
+  "name": "Ssanggyeru Pavilion, Baegyangsa Temple (장성 백양사 쌍계루)",
+  "files": [
+    "models/heroes/jangseong-baegyangsa-ssanggyeru.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.884144,
+    35.440027
+  ],
+  "notes": "Ssanggyeru, the pavilion of Baegyangsa Temple where two valley streams meet. Published facts: its position, the repair of 2009 and about 180 boards with poems hung inside (https://dh.aks.ac.kr/~heritage/wiki/index.php/%EB%B0%B1%EC%96%91%EC%82%AC_%EC%8C%8D%EA%B3%84%EB%A3%A8), and a dammed pond in front with cliffs behind (https://xn--ok0b236bp0a.com/place/12077). It stands on the mapped outline of 14.6 by 11 m (OpenStreetMap / Overture). Two storeys, 3 by 2 bays, stone lower posts, the hipped-gable roof, colours, heights, stair, railing and terrace are estimates, because no page read gives them. 30 blank-lettered poem boards stand for the 180. The pond is not in our map and is not modelled."
+}

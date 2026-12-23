@@ -1,0 +1,19 @@
+{
+  "id": "gwangju-518-cemetery-tower",
+  "kind": "landmark",
+  "name": "May 18th National Cemetery, Gwangju (국립5.18민주묘지)",
+  "files": [
+    "models/heroes/gwangju-518-cemetery-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.939316,
+    35.235704
+  ],
+  "notes": "May 18th National Cemetery, Gwangju: architecture only, from the entrance gate to the memorial tower. Published facts: the tower is 40 m high, two symmetrical square pillars in the form of old flagpole supports, holding an oval that stands for rebirth (https://dh.aks.ac.kr/~gwangju/wiki/index.php/%EA%B5%AD%EB%A6%BD5.18%EB%AF%BC%EC%A3%BC%EB%AC%98%EC%A7%80_%EC%B6%94%EB%AA%A8%ED%83%91, https://www.ktriptips.com/kor/tourspot/126425). The entrance gate stands on its mapped outline of 33.7 by 11 m (OpenStreetMap / Overture) and gives the axis; the tower stands on the level shelf of the elevation model at its published coordinate, moved 13 m onto that axis. The tiled roofs, bays and height of both gates, the position and size of the memorial gate, the stairs, terrace, altar, side walls and the proportions of the pillars and oval are estimates. The figure groups and relief carvings are not modelled, because they are works of art; plain stone walls stand in their place. The graves, the memorial hall and the portrait hall are not part of the model."
+}

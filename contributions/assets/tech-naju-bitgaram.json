@@ -1,0 +1,19 @@
+{
+  "id": "tech-naju-bitgaram",
+  "kind": "landmark",
+  "name": "Naju Bitgaram Observatory (나주 빛가람 전망대)",
+  "files": [
+    "models/heroes/tech-naju-bitgaram.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.79043,
+    35.016923
+  ],
+  "notes": "Bitgaram Observatory on Baemesan hill in the lake park of the Naju innovation city. Published facts: height 20.7 m (https://www.naju.go.kr/tour/sights/nature/all?mode=view&idx=624), opened July 2016 (https://www.ktriptips.com/kor/tourspot/2737308), exhibition hall and book cafe on the ground floor, lift, monorail and stone slide (https://mom-mom.net/travel/places/663c23bf665f1f040448081a). The oval base is the mapped 944 sq m outline (OpenStreetMap / Overture) and the terrace follows the elevation model. No photograph or drawing was available, so the stepped drums, lift core, spiral stair, round glazed deck, materials and the south entrance are estimates. The monorail and the stone slide are not modelled because their lines are unknown."
+}

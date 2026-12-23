@@ -1,0 +1,19 @@
+{
+  "id": "goheung-naro-space-center",
+  "kind": "landmark",
+  "name": "Naro Space Center Space Science Museum (고흥 나로우주센터 우주과학관)",
+  "files": [
+    "models/heroes/goheung-naro-space-center.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.5182712,
+    34.4537353
+  ],
+  "notes": "Space science museum of the Naro Space Center, rebuilt from its real plan as seen in aerial pictures (looked at for shape only, nothing copied): two curved wings and a straight hall round a round plaza, a glass roofed gallery along the inner edge, a glass and metal dome joined by a tube, a long curved white hall and a solar roofed annex to the south-east. The museum has rocket, satellite and space science halls, an outdoor exhibition and a 4D dome theatre opened in 2011 (https://encykorea.aks.ac.kr/Article/E0074085). The full size KSLV-I model (33 m) stands on its own round pad across the road, a smaller sounding rocket on a second pad. Heights, storeys, facades, the sign, the stands and which rocket stands on the small pad are estimates."
+}

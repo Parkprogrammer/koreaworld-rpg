@@ -1,0 +1,19 @@
+{
+  "id": "rest-seomjingang",
+  "kind": "landmark",
+  "name": "Seomjingang Service Area (섬진강휴게소)",
+  "files": [
+    "models/heroes/rest-seomjingang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.770494,
+    34.984595
+  ],
+  "notes": "Seomjingang service area on the Namhae Expressway in Jinwol-myeon, Gwangyang, Busan bound side. Position, bearing and the 80.5 by 18.5 m plan come from the building outline in OpenStreetMap and Overture Maps (https://www.openstreetmap.org/), beside the map point of the service area's filling station. Pages on the service area exist (https://ko.wikipedia.org/wiki/%EC%84%AC%EC%A7%84%EA%B0%95%ED%9C%B4%EA%B2%8C%EC%86%8C) but could not be opened. The lookout storeys at the end nearest the Seomjin River, the thin raised roof on forked struts, timber fins, shop order, storey heights and signs are estimates; the marsh clam soup sign refers to the dish of the lower Seomjin River."
+}

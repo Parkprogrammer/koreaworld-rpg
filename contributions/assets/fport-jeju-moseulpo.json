@@ -1,0 +1,19 @@
+{
+  "id": "fport-jeju-moseulpo",
+  "kind": "landmark",
+  "name": "Jeju Moseulpo Port (제주 모슬포항)",
+  "files": [
+    "models/heroes/fport-jeju-moseulpo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.250659,
+    33.217133
+  ],
+  "notes": "Moseulpo Port in Hamo-ri, a national fishing port known for winter yellowtail (bangeo) and its yellowtail festival (https://en.wikipedia.org/wiki/Moseulpo_Port). The plan and bearing follow the largest mapped harbour building, 73 by 36 m with a stepped and chamfered side; its use as the landing and auction hall is inferred from size and position. The three vaults, live fish tanks, ice tower with chute, basalt plinth, yellowtail on a pedestal, all heights, materials and sign wording are estimated and do not copy a known building or sculpture. The deep plinth follows the sampled terrain. No photograph was available for comparison."
+}

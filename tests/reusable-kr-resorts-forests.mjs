@@ -178,7 +178,7 @@ assert.equal(catalog.catalog, 'reusable-kr-resorts-forests');
 assert.equal(catalog.batch, 'reusable-kr-resorts-forests');
 assert.equal(catalog.testFile, 'tests/reusable-kr-resorts-forests.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'resorts-forests.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `resorts-forests.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 15, `resorts-forests.json: expected 15 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -287,8 +287,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.ski, 8, `expected 8 ski resorts, got ${variantCounts.ski}`);
-assert.equal(variantCounts.forest, 5, `expected 5 recreation forests, got ${variantCounts.forest}`);
+assert.equal(variantCounts.ski, 7, `expected 7 ski resorts, got ${variantCounts.ski}`);
+assert.equal(variantCounts.forest, 3, `expected 3 recreation forests, got ${variantCounts.forest}`);
 assert.equal(variantCounts.hotspring, 5, `expected 5 hot spring parks, got ${variantCounts.hotspring}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.

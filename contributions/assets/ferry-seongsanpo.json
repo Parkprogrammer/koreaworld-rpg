@@ -1,0 +1,19 @@
+{
+  "id": "ferry-seongsanpo",
+  "kind": "landmark",
+  "name": "Seogwipo Seongsanpo Port Ferry Pier (서귀포 성산포항 종합여객터미널)",
+  "files": [
+    "models/heroes/ferry-seongsanpo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.934504,
+    33.472926
+  ],
+  "notes": "Seongsanpo Port general passenger terminal, Seongsan, Seogwipo, for the boats to Udo. The plan follows the map tiles: a ten-sided round hall of 949 m2 joined to a 1,841 m2 block on the quay. The opening report gives two floors and 1,265 m2 with waiting room, ticket office, offices, snack bar and seafood shop (http://www.jejunews.com/news/articleView.html?idxno=11814); a report of 2004 gives an added waiting room of about 660 m2 on the east side (https://www.jejunews.com/news/articleView.html?idxno=63400). Estimated: all heights, the conical roof with its lantern, the wave roof of the east hall, colours, doors, canopies, boarding shelters, quay rails and bollards, and the wording of the smaller signs. No photograph could be opened."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "gunsan-sinheungdong-house",
+  "kind": "landmark",
+  "name": "Sinheung-dong Japanese-style House, Gunsan (군산 신흥동 일본식 가옥)",
+  "files": [
+    "models/heroes/gunsan-sinheungdong-house.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.706046,
+    35.986164
+  ],
+  "notes": "Japanese style house of 1925 in Sinheung-dong, Gunsan (Registered Heritage 183), a two-storey timber house of 381.66 square metres. Two L-shaped wings stand side by side, joined by a two-storey vault block, with a garden that has a pond, a stone pagoda and a stone lantern. Sources: https://www.heritage.go.kr/heri/cul/culSelectDetail.do?pageNo=1_1_1_1&ccbaCpno=4413501830000 and https://ko.wikipedia.org/wiki/%EA%B5%B0%EC%82%B0_%EC%8B%A0%ED%9D%A5%EB%8F%99_%EC%9D%BC%EB%B3%B8%EC%8B%9D_%EA%B0%80%EC%98%A5; position from https://www.ktriptips.com/eng/tourspot/1972028. The three parts follow mapped outlines. Estimated: storey heights, that the second wing has one storey, windows, weatherboards, roof forms, the porch, the garden plan, the street wall and its gate."
+}

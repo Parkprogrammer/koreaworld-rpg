@@ -1,0 +1,19 @@
+{
+  "id": "gunsan-dongguksa",
+  "kind": "landmark",
+  "name": "Dongguksa Temple Main Hall, Gunsan (군산 동국사 대웅전)",
+  "files": [
+    "models/heroes/gunsan-dongguksa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.707508,
+    35.982768
+  ],
+  "notes": "Main hall of Dongguksa in Gunsan (Registered Heritage 64), built about 1913 as a Japanese temple: 5 by 5 bays, single eaves, a very steep hipped-gable roof with a straight ridge, many windows in the outer walls, no painted colours, and a corridor on the right to the monks' house. Sources: https://www.gunsan.go.kr/tour/m2234 and https://koreantempleguide.com/dongguksa-temple-%EB%8F%99%EA%B5%AD%EC%82%AC-gunsan-jeollabuk-do/. The hall, corridor, monks' house, the small hall on the left and the bell pavilion ringed by stone figures stand on their mapped outlines. The page gives a roof pitch of about 75 degrees; the model uses about 50 degrees in the middle, which is what the mapped depth and a plausible height allow. Estimated: all heights, window and door sizes, the altar bay roof, the lettering and place of the name board, colours, the number of stone figures (12 instead of a couple of dozen)."
+}

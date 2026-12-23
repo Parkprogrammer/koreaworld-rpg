@@ -1,0 +1,19 @@
+{
+  "id": "jeonju-pungpaejigwan",
+  "kind": "landmark",
+  "name": "Pungpaejigwan Guest House, Jeonju (전주 풍패지관)",
+  "files": [
+    "models/heroes/jeonju-pungpaejigwan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.145324,
+    35.818459
+  ],
+  "notes": "Pungpaejigwan, the Joseon state guest house of Jeonju (Treasure 583): a gabled main hall of 3 by 3 bays with column brackets and double eaves, and two lower hipped-gable wings in one straight row; the west wing has 5 by 3 bays and the east wing was rebuilt in 1999. Sources: https://encykorea.aks.ac.kr/Article/E0049646 and https://digital.khs.go.kr/heri/heriDetail.do?ctptUid=13898859670767200421&ctptNo=1123505830000. The name board follows the published 4.8 by 2.0 m size with white Chinese letters on black, in plain letters and not a copy of the original handwriting. The row fills its mapped outline of 56.6 by 18.5 m, and the keeper's house stands on its own mapped outline. Estimated: all heights, which bays of the wings are open, the 5 bays of the east wing, doors, colours, steps, and the levels of the bases, which follow the elevation data."
+}

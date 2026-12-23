@@ -1,0 +1,19 @@
+{
+  "id": "gwangju-old-provincial-office",
+  "kind": "landmark",
+  "name": "Old South Jeolla Provincial Office (옛 전남도청 본관)",
+  "files": [
+    "models/heroes/gwangju-old-provincial-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.920044,
+    35.147053
+  ],
+  "notes": "Old South Jeolla Provincial Office, Gwangju, built in 1930 and designed by the Korean architect Kim Sun-ha, with the assembly hall on its left. Published facts: red brick with granite and artificial stone, painted white after liberation; three tall windows side by side on the front with simplified Corinthian capitals between them (https://dh.aks.ac.kr/~gwangju/wiki/index.php/%EA%B4%91%EC%A3%BC_%EC%A0%84%EB%9D%BC%EB%82%A8%EB%8F%84%EC%B2%AD_%EA%B5%AC_%EB%B3%B8%EA%B4%80); restored to its state of 1980 (https://itwiki.kr/w/%EC%98%9B_%EC%A0%84%EB%82%A8%EB%8F%84%EC%B2%AD). The assembly hall is strictly symmetrical, with rounded front corners, round windows, a tall window over the door, and upper windows split in two so that it looks three storeys high (https://encykorea.aks.ac.kr/Article/E0049322). Both follow mapped outlines (OpenStreetMap): 44.5 by 12 m and 17 by 27.5 m; which outline is the assembly hall is inferred from its place at the left end. Three storeys for the main building, all heights, the number of side windows, the porch, the base, the low link, the lettering over the porch and the rear are estimates. The floors of the two buildings differ in height because our elevation model rises 3 m to the left."
+}

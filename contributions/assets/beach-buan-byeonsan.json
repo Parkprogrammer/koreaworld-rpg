@@ -1,0 +1,19 @@
+{
+  "id": "beach-buan-byeonsan",
+  "kind": "landmark",
+  "name": "Buan Byeonsan Beach Boardwalk (부안 변산 해수욕장 데크)",
+  "files": [
+    "models/heroes/beach-buan-byeonsan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.53015,
+    35.67879
+  ],
+  "notes": "Byeonsan beach, Buan: a sunset deck on the bank above the sand, with stairs down to it. Press reports name an outdoor stage, a sunset sculpture, railings, shaded rest places, pines and a shore walk (https://thetravelnews.co.kr/2026/07/buan-byeonsan-beach-sand-sunset-walking-route/), and small straw parasols and swings (https://m.go.seoul.co.kr/news/2024/07/23/20240723026003). Neither gives a plan or a size, so the deck, the arrangement, the name wall and all dimensions are estimates. The ring with a low sun and waves is our own form and does not copy the real sculpture. The 4.4 m drop from bank to sand is read from public elevation tiles."
+}

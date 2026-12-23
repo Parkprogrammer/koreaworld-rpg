@@ -1,0 +1,19 @@
+{
+  "id": "beach-jeju-hamdeok",
+  "kind": "landmark",
+  "name": "Jeju Hamdeok Beach Boardwalk (제주 함덕 해수욕장 데크)",
+  "files": [
+    "models/heroes/beach-jeju-hamdeok.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.668067,
+    33.545263
+  ],
+  "notes": "Hamdeok beach, Jocheon-eup, Jeju: the arched footbridge past the cafe in the middle of the beach, which https://thesoulofseoul.net/hamdeok-beach-jeju/ describes as a walkway that arches out over the water to a small island, open and lit after dark. The position is inferred: the mapped cafe buildings (OpenStreetMap via Overture Maps) stand on a lava spine, and the elevation model shows that spine running north to a gap at sea level with a reef beyond, which the bridge spans here. The 34 m span, the rise, the width, the white steel ribs, railings, boardwalks, lookout, name stone, lamps and rocks are estimated; no drawing or photograph was used. The hill named on the bearing table, Seoubong, stands at the east end of the beach."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "waterfall-seogwipo-jeongbang",
+  "kind": "landmark",
+  "name": "Seogwipo Jeongbang Waterfall Observatory (서귀포 정방폭포 전망대)",
+  "files": [
+    "models/heroes/waterfall-seogwipo-jeongbang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.572143,
+    33.244674
+  ],
+  "notes": "Original procedural model of Jeongbang Falls, Seogwipo, where a stream drops from a cliff straight to the shore. The Encyclopedia of Korean Culture gives a height of 23 m, a width of 8 to 10 m, columnar-jointed trachyandesite, a plunge pool, and fallen blocks and pebbles along the coast (https://encykorea.aks.ac.kr/Article/E0050239). The fall is 22.6 m high and about 9 to 10 m wide in the model and stands where the game's terrain (AWS Terrain Tiles) drops to mapped water. The cliff outline, the split of the water into two strands, joint pattern, stairs, lookout platform, name stone and planting are estimates. The pool stands slightly above the sea because the terrain cannot be cut."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "dam-yongdam",
+  "kind": "landmark",
+  "name": "Yongdam Dam Water Culture Hall (용담댐 물문화관)",
+  "files": [
+    "models/heroes/dam-yongdam.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.528233,
+    35.945126
+  ],
+  "notes": "Yongdam Dam Water Culture Centre in Jinan. A press report gives two floors, with gardens, atelier and film room below, and a book cafe, observation deck and lounge above, a 2013 remodelling and an outdoor park of about 200 sculptures (https://www.jjan.kr/article/20170321606731). The listing at 747 Anyong-ro (https://xn--ok0b236bp0a.com/place/14542) gives the position of the dam park. The plan follows the nearest mapped building, 626 m2, on the shoulder at the right end of the dam crest; that this is the centre is an inference. The sweeping roof, stone and glass walls, wave-shaped fins, position of the deck and all openings are estimates. The five garden pieces are invented abstract shapes and copy no real sculpture."
+}

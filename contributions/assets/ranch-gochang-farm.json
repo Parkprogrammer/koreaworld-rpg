@@ -1,0 +1,19 @@
+{
+  "id": "ranch-gochang-farm",
+  "kind": "landmark",
+  "name": "Sangha Farm, Gochang (고창 상하농원)",
+  "files": [
+    "models/heroes/ranch-gochang-farm.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.45351,
+    35.44741
+  ],
+  "notes": "Livestock barns of Sangha Farm (상하농원), the farm park in Sangha-myeon, Gochang. The Korea Tourism Organization describes a cattle and sheep barn in steel with metal roof panels for air and light and some timber lining, and workshops like European farm barns with pointed roofs (https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=1ab4a3d8-3f8d-408c-96dc-1dc4daf49c57); a journal paper gives a site of about 99,100 sq m and wood and natural stone as materials (https://koreascience.or.kr/article/JAKO202163758848921.pdf). Both plans and their bearing are mapped outlines (Overture/OSM, ODbL). The use of each shed, all heights, the steep roof with cupola on the smaller barn, silos, bales, fences, signs and the animals are estimates. The workshops, market hall and hotel of the park are not modelled."
+}

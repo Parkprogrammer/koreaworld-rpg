@@ -160,10 +160,22 @@ const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-nparks');
 assert.equal(catalog.testFile, 'tests/reusable-kr-nparks.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'nparks.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 23, `nparks.json: expected 23 official national parks, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 16, `nparks.json: expected 16 official national parks, got ${catalog.landmarks.length}`);
 
+// These visitor centers left the shared catalog for a model of their own, so they are looked up by id.
+const OWN_MODEL = {
+  'hallasan': 'npark-hallasan-seongpanak',
+  'deogyusan': 'npark-deogyusan-gucheondong',
+  'naejangsan': 'npark-naejangsan-naejangsa',
+  'wolchulsan': 'npark-wolchulsan-cheonhwang',
+  'mudeungsan': 'npark-mudeungsan-jeungsimsa',
+  'byeonsanbando': 'npark-byeonsanbando-naesosa',
+  'dadohaehaesang': 'npark-dadohaehaesang-wando'
+};
+const placedMeta = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8')).meta;
+for (const id of Object.values(OWN_MODEL)) assert.equal(placedMeta.find(m => m.id === id)?.glb, `models/heroes/${id}.glb`, `${id}: own model must stay placed`);
 // Juwangsan has its own model, so its id stands for the park.
-const foundParks = [...catalog.landmarks.map(e => e.park), ...('npark-juwangsan-daejeonsa' in (catalog.own || {}) ? ['juwangsan'] : [])];
+const foundParks = [...catalog.landmarks.map(e => e.park), ...Object.keys(OWN_MODEL), ...('npark-juwangsan-daejeonsa' in (catalog.own || {}) ? ['juwangsan'] : [])];
 assert.deepEqual([...foundParks].sort(), [...EXPECTED_23_PARKS].sort(), 'nparks.json: park set does not match all 23 official South Korean National Parks');
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
@@ -175,7 +187,7 @@ const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2
 
 const existingHeroes = Array.isArray(worldStatic.heroLandmarks) ? worldStatic.heroLandmarks : [];
 const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
-assert.equal(catalogIdSet.size + own.length, 23, 'nparks.json: duplicate landmark IDs detected');
+assert.equal(catalogIdSet.size + own.length, 16, 'nparks.json: duplicate landmark IDs detected');
 
 const variantCounts = { iljumun: 0, visitor: 0, trailhead: 0 };
 for (const variant of own) variantCounts[variant]++;

@@ -1,0 +1,19 @@
+{
+  "id": "resort-ski-muju",
+  "kind": "landmark",
+  "name": "Muju Deogyusan Resort Manseon Base (무주 덕유산리조트 만선베이스)",
+  "files": [
+    "models/heroes/resort-ski-muju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.736843,
+    35.890872
+  ],
+  "notes": "Manseon House, the ski house at the Manseon base of Deogyusan Resort in Muju. The 134 m plan with a centre range and two splayed wings follows a mapped 4,161 m2 building at the foot of the runs; that this outline is the ski house is an inference from the pin, size and position. The area and resort are described at https://info.koreacharts.com/tour/589340/contents.html; the name of the house and the Tyrolean manner of the resort are general knowledge and were not confirmed on a page we could read. Storeys, roof pitch, clock gable, balconies, colours, arcades and the timber ski terrace are estimates. No resort logo or company name is shown."
+}

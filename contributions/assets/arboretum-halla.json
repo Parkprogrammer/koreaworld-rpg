@@ -1,0 +1,19 @@
+{
+  "id": "arboretum-halla",
+  "kind": "landmark",
+  "name": "Halla Arboretum (제주 한라수목원)",
+  "files": [
+    "models/heroes/arboretum-halla.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.490707,
+    33.468791
+  ],
+  "notes": "Greenhouse and nature learning centre of Halla Arboretum, Yeon-dong, Jeju City. The arboretum opened on 20 December 1993 and the learning centre in 2005; greenhouses for subtropical and native plants and an orchid hall are listed at https://encykorea.aks.ac.kr/Article/E0075260. The plan follows two mapped buildings of 984 and 925 m2 south of the arboretum lane; the larger one matches the map entry for the learning centre at https://mapcarta.com/N368866237. That the 64 by 14.5 m building is the greenhouse is inferred from its proportions, not from a label. Glazing, roof forms, floor steps, heights, materials, entrances and the name stone are estimated."
+}

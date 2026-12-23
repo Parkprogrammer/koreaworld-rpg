@@ -1,0 +1,19 @@
+{
+  "id": "ferry-goheung-nokdong",
+  "kind": "landmark",
+  "name": "Goheung Nokdong Port Ferry Pier (고흥 녹동신항 여객선터미널)",
+  "files": [
+    "models/heroes/ferry-goheung-nokdong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.144406,
+    34.522893
+  ],
+  "notes": "Nokdong New Port, built from 1995 to 2001, with ferries to Jeju and Geomundo (https://www.ktriptips.com/kor/tourspot/250437). The plan and bearing follow the only large mapped building on its quay, 88 by 23 m; its use as the passenger terminal is inferred from size and position and could not be confirmed. The wave roof, glazed concourse, two storeys, heights, materials, gates, covered walk and yard are estimated. The solid stone end follows the sampled terrain, which rises steeply there. No photograph was available for comparison."
+}

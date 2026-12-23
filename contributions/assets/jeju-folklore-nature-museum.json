@@ -1,0 +1,19 @@
+{
+  "id": "jeju-folklore-nature-museum",
+  "kind": "landmark",
+  "name": "Jeju Folklore and Natural History Museum (제주민속자연사박물관)",
+  "files": [
+    "models/heroes/jeju-folklore-nature-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.531573,
+    33.506534
+  ],
+  "notes": "Procedural model of the Jeju Folklore and Natural History Museum, Sinsan Park, Jeju City. The Encyclopedia of Korean Culture (https://encykorea.aks.ac.kr/Article/E0051433) describes a closed square plan, 5,629 square metres of building, walls of porous basalt, roofs that take the slope of Jeju thatch and the soft ridge of Hallasan, and lava bombs, a mill and stone figures shown outside. The plan follows the building outline in the regional map data. Wing heights, roof covering and colour, wall bays, the porch, the terrace and the choice and places of the stones are estimated."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "county-damyang-5day-market",
+  "kind": "landmark",
+  "name": "Damyang 5-Day Traditional Market (담양 5일장)",
+  "files": [
+    "models/heroes/county-damyang-5day-market.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.980575,
+    35.32285
+  ],
+  "notes": "Damyang Market, Damyang-eup, rebuilt from 2021 as a rooftop garden market; fair on days 2 and 7. Published facts: 6,213 sq m on three floors, 50 shops on the ground floor, food court on the second floor, garden and rest space on the third (https://view.asiae.co.kr/en/article/2022101210555322982, https://view.asiae.co.kr/en/article/2021021612102130972) and Damju 4-gil 40 (https://www.ktriptips.com/kor/shopping/132060). The bent plan is the mapped 2,380 sq m outline (OpenStreetMap / Overture). No photograph or drawing was available, so storey heights, louvres, stair, sign positions, roof pavilion, planting and colours are estimates. The bamboo tones refer to the town's bamboo trade and are not a recorded finish."
+}

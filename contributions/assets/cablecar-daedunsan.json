@@ -1,0 +1,19 @@
+{
+  "id": "cablecar-daedunsan",
+  "kind": "landmark",
+  "name": "Wanju Daedunsan Cablecar (완주 대둔산 케이블카)",
+  "files": [
+    "models/heroes/cablecar-daedunsan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.329776,
+    36.116641
+  ],
+  "notes": "Lower station of the Daedunsan cable car in Sanbuk-ri, Unju-myeon, Wanju. Published facts: a 927 m line that takes five to six minutes to the foot of the Geumgang cloud bridge (https://www.telltrip.com/domestic-travel/daedunsan-cable-car-geumgang-cloud-bridge/, https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=29ac00f3-4cc1-478c-9c13-d81f7d71b08b). Plan, bearing and position are the mapped building outline (Overture/OSM, ODbL); its identification as the station is inferred from the line it makes with the mapped upper station. Storeys, stone and paint, terrace, outside stair, roof, berths, number and colours of cabins and all heights are estimates. The ropes stop 64 m behind the pivot; the full line and the upper station are not modelled."
+}

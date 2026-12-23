@@ -1,0 +1,19 @@
+{
+  "id": "jeju-yakcheonsa",
+  "kind": "landmark",
+  "name": "Daejeokgwangjeon Hall of Yakcheonsa Temple, Seogwipo (서귀포 약천사 대적광전)",
+  "files": [
+    "models/heroes/jeju-yakcheonsa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.449462,
+    33.246211
+  ],
+  "notes": "Yakcheonsa in Seogwipo: the Daejeokgwangjeon, a hall of three storeys above ground, 29.5 m high, with a three-storey bell pavilion near it. Source: https://en.wikipedia.org/wiki/Yakcheonsa . Plan, position and bearing follow the mapped outlines, 40.5 x 43 m for the hall and 58 x 13 m for the range in front of it. The bays (seven by seven), the heights of the storeys, the roof lines and the colours are estimates. The front range with its two pavilions, gallery and window front is a plausible building of the mapped size and height, because no drawing or photograph of it could be opened. Pagoda, lanterns, palms and side steps are estimates."
+}

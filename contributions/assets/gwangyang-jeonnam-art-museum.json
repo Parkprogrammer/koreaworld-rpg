@@ -1,0 +1,19 @@
+{
+  "id": "gwangyang-jeonnam-art-museum",
+  "kind": "landmark",
+  "name": "Jeonnam Museum of Art (전남도립미술관)",
+  "files": [
+    "models/heroes/gwangyang-jeonnam-art-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.5889349,
+    34.9677288
+  ],
+  "notes": "Procedural model of the Jeonnam Museum of Art, opened in March 2021 on the old Gwangyang station site. An architecture feature (https://www.kyeongin.com/article/1758575) describes one long, low, sloping building with a vertical gap that makes it read like coupled train cars, a blue-tinted glass skin with thin slanted aluminium louvres, one white volume, skylights and three floors above ground over a basement. The 86.5 by 18.5 m plan and bearing are the mapped outline at the published address (pin: https://info.koreacharts.com/tour/2778026/contents.html). The roof heights of 9 to 13 m, louvre spacing, the place and shape of the white entrance volume, the entrance side, the forecourt and the lettering are estimates. The two sunken gardens and the plaza sculpture are left out."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "fport-seogwipo-wimi",
+  "kind": "landmark",
+  "name": "Seogwipo Wimi Port (서귀포 위미항)",
+  "files": [
+    "models/heroes/fport-seogwipo-wimi.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.664116,
+    33.270376
+  ],
+  "notes": "Wimi Port, a national fishing port in Namwon-eup with a fish market at the east breakwater (https://info.koreacharts.com/tour/2740129/contents.html). A listing gives the live fish hall the address Wimijungang-ro 196beon-gil 6-37, inside the fishery cooperative's Wimi grading station, and marks the restaurant itself as closed (https://polle.com/place/3kp355/%EC%9C%84%EB%AF%B8%ED%95%AD%20%ED%99%9C%EC%96%B4%ED%9A%8C%EC%84%BC%ED%84%B0). The plan and bearing follow the 28 by 26.5 m mapped building at the root of that breakwater, matched by house number order and size, not by a published coordinate. The two storeys, open grading porch, basalt piers, terrace, outside stair, hipped tile roof, materials, divers' floats and all fittings are estimated. No photograph was available for comparison."
+}

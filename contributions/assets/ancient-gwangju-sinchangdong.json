@@ -1,0 +1,19 @@
+{
+  "id": "ancient-gwangju-sinchangdong",
+  "kind": "landmark",
+  "name": "Sinchang-dong Site and Mahan Experience Center (광주 신창동 유적 마한유적체험관)",
+  "files": [
+    "models/heroes/ancient-gwangju-sinchangdong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.851361,
+    35.193168
+  ],
+  "notes": "Sinchang-dong site, Gwangju (Historic Site 375): the Mahan experience centre at the wetland site, which recreates the wetland, its soil layers and the main finds (https://info.koreacharts.com/tour/3060959/contents.html, also the source of address and coordinate). The plan follows the two joined building outlines mapped at that coordinate, 1,961 and 734 square metres. The pit dwelling in the court stands for the one recorded at the site, 20 to 30 square metres in floor area (https://dh.aks.ac.kr/~gwangju/wiki/index.php/광주_신창동_유적_움집터). Estimated: storeys and heights, the soil-coloured banded walls, windows, timber fins, the entrance side, the raised store, and the reed bed with its boardwalk in the low ground west of the hall. That the mapped building is the centre rests on the coordinate alone."
+}

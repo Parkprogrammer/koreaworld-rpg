@@ -1,0 +1,19 @@
+{
+  "id": "county-boseong-5day-market",
+  "kind": "landmark",
+  "name": "Boseong 5-Day Traditional Market (보성 5일장)",
+  "files": [
+    "models/heroes/county-boseong-5day-market.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.0774,
+    34.765124
+  ],
+  "notes": "Boseong Hyangto Market (Nokchagol market), Boseong-eup, fair on days 2 and 7. Published facts: Hyeonchung-ro 42-1, 123 shops, 70 street pitches, site 17,646 sq m, a specialty in green tea fed pork, and an 11.3 billion won renewal in 2011 that added an arcade (https://www.ktriptips.com/kor/shopping/132067, https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=856eb86b-0cae-47ad-91f2-0c7cd0a71da8). The plan is the mapped footprint of the largest hall, 68.5 by 30 m (OpenStreetMap / Overture), and floors follow the elevation model. No photograph or drawing was available, so the vaulted arcade between two rows of shops, the bay count, heights, roof form, portals, colours and trade signs are estimates. The model shows one hall of a market with several. The words on the shops are trade words, not real shop names."
+}

@@ -154,7 +154,7 @@ assert.equal(catalog.catalog, 'reusable-kr-marinas-bike-airports');
 assert.equal(catalog.batch, 'reusable-kr-marinas-bike-airports');
 assert.equal(catalog.testFile, 'tests/reusable-kr-marinas-bike-airports.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'marinas-bike-airports.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 20, `marinas-bike-airports.json: expected 20 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 18, `marinas-bike-airports.json: expected 18 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -269,8 +269,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.marina, 4, `expected 4 yacht marinas, got ${variantCounts.marina}`);
-assert.equal(variantCounts.bike, 8, `expected 8 bike certification centers, got ${variantCounts.bike}`);
+assert.equal(variantCounts.marina, 3, `expected 3 yacht marinas, got ${variantCounts.marina}`);
+assert.equal(variantCounts.bike, 7, `expected 7 bike certification centers, got ${variantCounts.bike}`);
 assert.equal(variantCounts.airport, 8, `expected 8 regional airport terminals, got ${variantCounts.airport}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.

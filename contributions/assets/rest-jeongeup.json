@@ -1,0 +1,19 @@
+{
+  "id": "rest-jeongeup",
+  "kind": "landmark",
+  "name": "Jeongeup Nokdujanggun Service Area (정읍녹두장군휴게소)",
+  "files": [
+    "models/heroes/rest-jeongeup.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.86203,
+    35.601493
+  ],
+  "notes": "Jeongeup Nokdu Janggun service area on the Honam Expressway, Suncheon bound side; the name recalls Jeon Bongjun, the Nokdu General of the 1894 peasant revolution. Position, bearing and the angular plan of about 2,650 m2, a straight hall and a wing swung forward by 29 degrees, come from the building outline in OpenStreetMap and Overture Maps (https://www.openstreetmap.org/), beside the map point of the southbound service area. A local paper reports that the service area was opened to people from outside the expressway in 2023 (https://www.jjan.kr/article/20230808580264, headline only). The folded gable roofs, round entrance hall in the joint, materials, shops, storey heights and signs are estimates that suit that plan."
+}

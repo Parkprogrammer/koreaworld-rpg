@@ -83,6 +83,7 @@ export const HONAM_PLACEMENTS = [
 
 // Corrections to landmarks that were already placed, with the evidence in `why`:
 // { id: { why, meta, hero, demY, treeClear } }. null removes the key. demY sets landmarkDemY.
+// An entry with `add: { name, gu, en }` is a new place: it starts from an empty landmark.
 export const HONAM_OVERRIDES = JSON.parse(fs.readFileSync(new URL('./honam-overrides.json', import.meta.url), 'utf8'));
 
 const REGION_EN = { 곡성: 'Gokseong' };
@@ -114,7 +115,13 @@ export function buildHonamPatch(placements = HONAM_PLACEMENTS, overrides = HONAM
     en[p.gu] ??= REGION_EN[p.gu];
     if (!en[p.gu]) throw new Error('No English name for ' + p.gu);
   }
-  for (const [id, { meta, hero, demY, treeClear }] of Object.entries(overrides)) {
+  for (const [id, { add }] of Object.entries(overrides)) if (add) {
+    upsert(world.heroLandmarks, { id, name: add.name, gu: add.gu, kr: 1, est: 1 });
+    upsert(catalog.meta, { id, far: false, near: 800, pre: 300, ev: 600, approxDims: true });
+    en[add.name] ??= add.en;
+    if (!en[add.gu]) throw new Error('No English name for ' + add.gu);
+  }
+  for (const [id, { meta, hero, demY, treeClear, clearings = [] }] of Object.entries(overrides)) {
     const m = catalog.meta.find(v => v.id === id), h = world.heroLandmarks.find(v => v.id === id);
     if (!m || !h) throw new Error('Override for a landmark that is not placed: ' + id);
     const was = h.name;
@@ -127,6 +134,11 @@ export function buildHonamPatch(placements = HONAM_PLACEMENTS, overrides = HONAM
     const tag = trees.circles[at]?.[3].replace(was, h.name) ?? '지방 랜드마크 ' + h.name;
     const circle = [+h.lat.toFixed(6), +h.lon.toFixed(6), treeClear ?? Math.ceil(m.r) + 3, tag];
     if (at < 0) trees.circles.push(circle); else trees.circles[at] = circle;
+    // A spread out place opens further clearings: [lat, lon, metres].
+    clearings.forEach((c, i) => {
+      const more = `${tag} ${i + 2}`, k = trees.circles.findIndex(v => v[3] === more);
+      if (k < 0) trees.circles.push([...c, more]); else trees.circles[k] = [...c, more];
+    });
   }
   return {
     'public/data/world-static.json': text(world, 2, '\n'),

@@ -1,0 +1,19 @@
+{
+  "id": "rest-gunsan",
+  "kind": "landmark",
+  "name": "Gunsan Service Area (군산휴게소)",
+  "files": [
+    "models/heroes/rest-gunsan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.797696,
+    36.018886
+  ],
+  "notes": "Gunsan service area on the Seohaean Expressway, Seoul bound side. Position, bearing and the 78 by 32 m plan with two end pavilions stepping forward come from the building outline in OpenStreetMap and Overture Maps (https://www.openstreetmap.org/), beside the map point of the service area's pharmacy. A newspaper headline speaks of themed toilets here (https://biz.heraldcorp.com/article/1037694), but the article could not be opened and no theme is shown. The vaulted metal roof, brick pavilions, glazed porch, canopy, shop order, storey heights and signs are estimates. The higher left pavilion and the retaining wall answer the slope of the game terrain and are a simplification."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "county-wando-farm-market",
+  "kind": "landmark",
+  "name": "Wando Traditional Market (완도전통시장)",
+  "files": [
+    "models/heroes/county-wando-farm-market.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.748241,
+    34.316117
+  ],
+  "notes": "Wando Traditional Market, Wando-eup, fair on days 5 and 10. Published facts: 17 shops and 33 pitches, recently modernised, known for restaurants, dried seafood and local specialties (https://www.wando.go.kr/tour/sub.cs?m=263), Gaepo-ro 34-1 (https://www.ktriptips.com/kor/shopping/132081). The hall uses a mapped 42 by 16.5 m footprint beside the listed point (OpenStreetMap / Overture); that this block is the shop hall is an inference from its place in the yard. No photograph or drawing was available, so the two shell roofs, clerestory, columns, steps, yard canopies, pitches and colours are estimates. No permanent building named as a direct sale market was found, so the entry now stands for the market where that trade takes place."
+}

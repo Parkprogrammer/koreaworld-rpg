@@ -1,0 +1,19 @@
+{
+  "id": "ancient-jeju-gosanri-neolithic",
+  "kind": "landmark",
+  "name": "Jeju Gosanri Neolithic Site (제주 고산리 신석기 유적)",
+  "files": [
+    "models/heroes/ancient-jeju-gosanri-neolithic.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.166212,
+    33.304119
+  ],
+  "notes": "Gosan-ri Neolithic site, Hangyeong-myeon, Jeju: the information centre built in 2016 beside the coast road, at the published address and coordinates (https://www.ktriptips.com/kor/culture/2986689). The site is known for stone arrowheads and early pottery; excavation found pits of uncertain use and possible post holes (https://encykorea.aks.ac.kr/Article/E0024717). No source with the building's plan, size or materials could be read, and no building is mapped there. So the low flat-roofed hall of concrete and basalt, the three rebuilt round huts, the two outlined pits, the dry stone wall and all sizes are estimates of a plausible site of this kind. Only place, name, use and bearing to the road rest on sources."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "forest-jangseong-chukryeong",
+  "kind": "landmark",
+  "name": "Jangseong Chukryeongsan Cypress Recreation Forest (장성 축령산 편백자연휴양림)",
+  "files": [
+    "models/heroes/forest-jangseong-chukryeong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.73143,
+    35.368796
+  ],
+  "notes": "Guide centre of the Jangseong Healing Forest on Chukryeongsan, Chuam-ro 716. Address and coordinate come from the tourism listing (https://www.ktriptips.com/kor/tourspot/127394); a parking guide confirms the guide centre at that address and describes the stair-free Sky Forest Path, 860 m long and up to 10 m above the ground (https://travelmapjourney.com/jangseong-cypress-forest-parking-guide/). The walls follow the only mapped outline there, 25 x 17 m, recorded as one storey. No photograph or drawing was found: the split roof, cypress boarding, porch, terrace, benches, signs and window layout are estimated. The first 17 m of the raised walk are shown beside the building; its real starting point was not confirmed."
+}

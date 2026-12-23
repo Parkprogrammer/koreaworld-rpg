@@ -1,0 +1,19 @@
+{
+  "id": "fport-yeosu-gukdong",
+  "kind": "landmark",
+  "name": "Yeosu Gukdong Port (여수 국동항)",
+  "files": [
+    "models/heroes/fport-yeosu-gukdong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.726228,
+    34.730299
+  ],
+  "notes": "Gukdong Port in Yeosu, a national fishing port since January 1979 and a multi-function port since 2013, where boats berth and seafood is sold by auction (https://www.ktriptips.com/kor/tourspot/2783148). The plan and bearing follow the 105 by 40 m building record on the Bongsan-dong quay; its identification as the fishery hall is inferred from its size, its quayside position and a building register listing of a cooperative seafood sales hall in Bongsan-dong, not from a published coordinate. The row of six cross gables, the open sale floor, the office block, all heights, materials, signs' wording, fish boxes and dock gear are estimated. No photograph was available for comparison."
+}

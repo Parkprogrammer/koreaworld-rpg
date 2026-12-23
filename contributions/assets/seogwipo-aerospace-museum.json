@@ -1,0 +1,19 @@
+{
+  "id": "seogwipo-aerospace-museum",
+  "kind": "landmark",
+  "name": "Jeju Aerospace Museum (제주항공우주박물관)",
+  "files": [
+    "models/heroes/seogwipo-aerospace-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.29956,
+    33.304266
+  ],
+  "notes": "Procedural model of the Jeju Aerospace Museum in Seogwang-ri, Seogwipo. The coordinate on https://en.wikipedia.org/wiki/Jeju_Aerospace_Museum falls on the mapped building. The triangular plan, the three pale roof shells, the steel trusses in the valleys, the six-sided canopy in the middle and the places of six aircraft on two asphalt strips were modelled by eye against an aerial view; no picture is copied. The architect's page (http://m.haeahn.com/en/project/detail.do?prjctSeq=765) gives one basement and three storeys and 30,167 square metres. All heights, the curve of the shells, wall panels, glazing and the position of the doors on the plaza side are estimated. The aircraft are plain retired types without markings; further aircraft at the site are left out."
+}

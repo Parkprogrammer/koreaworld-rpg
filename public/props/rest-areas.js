@@ -20,6 +20,8 @@ export function make(L) {
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const hs = (a, b, k) => { const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return v - Mfloor(v); };
   const C0 = 500;
+  // 자기 3D 모델이 선 휴게소(군산, 정읍녹두장군, 섬진강): 자리 id -> 모델 건물의 [u0, u1, 앞면 n]. 주차장은 그대로 두고 건물과 차양만 그리지 않는다
+  const OWN = { 9: [31.6, 110.7, 115.5], 17: [-82.5, 24.1, 89.1], 63: [41.4, 125.2, 49] };
   const sitesOf = data => (data?.sites || []).map(s => ({ ...s, ox: s.o[0], oz: s.o[1], ux: s.u[0], uz: s.u[1], nx: s.n[0], nz: s.n[1] }));
   const xzOf = (s, u, n) => [s.ox + s.ux * u + s.nx * n, s.oz + s.uz * u + s.nz * n];
   // 자리마다 닻 청크 = 주차장 가운데(n = 반폭 + 40) 청크
@@ -38,8 +40,9 @@ export function make(L) {
       const nA0 = s.hw + 12;
       // 건물 찾기
       const [cx, cz] = at(0, s.d), seen = new Set();
-      let best = null;
-      for (let a = -100; a <= 100; a += 15) for (let b = -100; b <= 100; b += 15) for (const o of bAt(cx + a, cz + b)) {
+      const own = OWN[s.id];
+      let best = own ? { A: 1, u0: own[0], u1: own[1], n0: own[2] } : null;
+      if (!own) for (let a = -100; a <= 100; a += 15) for (let b = -100; b <= 100; b += 15) for (const o of bAt(cx + a, cz + b)) {
         if (seen.has(o) || !isBldg(o) || !(o.pts?.length >= 6)) continue;
         seen.add(o);
         const P = o.pts, A = area(P);
@@ -64,7 +67,7 @@ export function make(L) {
       }
       // 차양
       const cl = Mmin(80, bu1 - bu0), cm = (bu0 + bu1) / 2;
-      if ((best || gen) && cl >= 8 && rect(cm, nF - 3, cl / 2, 3).every(([x, z]) => !bld(x, z) && cover?.(x, z) !== 3)) {
+      if (!own && (best || gen) && cl >= 8 && rect(cm, nF - 3, cl / 2, 3).every(([x, z]) => !bld(x, z) && cover?.(x, z) !== 3)) {
         const g = Mmin(...rect(cm, nF - 3, cl / 2, 3).map(([x, z]) => H(x, z)));
         box(cm, nF - 3, g + 4.2, [cl, 0.35, 6], CANOPY);
         for (let u = cm - cl / 2 + 1; u <= cm + cl / 2 - 1 + 1e-6; u += 7) box(u, nF - 5.6, g + 2.1, [0.3, 4.2, 0.3], POST);

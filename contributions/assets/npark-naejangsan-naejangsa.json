@@ -1,0 +1,19 @@
+{
+  "id": "npark-naejangsan-naejangsa",
+  "kind": "landmark",
+  "name": "Naejangsan National Park Naejangsa Entrance (내장산 국립공원 내장사 탐방안내소)",
+  "files": [
+    "models/heroes/npark-naejangsan-naejangsa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.907462,
+    35.487932
+  ],
+  "notes": "Dedicated model of the Naejangsan visitor center, 1207 Naejangsan-ro, Jeongeup. The tourism register gives July 1998 as its opening, 751.06 m2, one floor above ground and one below, and a position that falls in the middle of a mapped building of 719 m2 (https://www.ktriptips.com/kor/culture/130234, https://www.ktriptips.com/eng/culture/658477). The plan follows that OpenStreetMap outline: a long hall beside the park road, a rear wall set askew and a many-sided room at one corner. The single storey is documented. The shingle roof, its height, the timber entrance gable, dormers, wall colours, joinery, name stone and map board are estimated, as is the side on which the entrance lies."
+}

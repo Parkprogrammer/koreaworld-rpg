@@ -1,0 +1,19 @@
+{
+  "id": "rural-suncheon-garden-east",
+  "kind": "landmark",
+  "name": "Suncheonman National Garden East Gate Plaza (순천만 국가정원 동문광장)",
+  "files": [
+    "models/heroes/rural-suncheon-garden-east.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.5096,
+    34.92981
+  ],
+  "notes": "East Gate of Suncheon Bay National Garden, dedicated model at real scale. The plan follows the 822 m2 gull-winged building outline in the repository's OpenStreetMap/Overture tiles at 34.9298 N, 127.5096 E: two wings open to the north, joined by a narrow bridge over the lane into the garden. The outline carries no name; reading it as the East Gate is an inference from its form and its place at the head of the approach road. A shop at the East Gate, set up as a temporary container building in 2013 and rebuilt in 2017, is reported at https://www.m-i.kr/news/articleView.html?idxno=309184 and is not modelled. The sweeping roof, all heights, the timber and glass facade, ticket windows, lockers, name stone, paving and planting are estimated, because no drawing or measured height was found. The garden itself is described at https://en.wikipedia.org/wiki/Suncheon_Bay_National_Garden."
+}
