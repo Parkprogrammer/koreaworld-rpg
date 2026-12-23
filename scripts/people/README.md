@@ -44,7 +44,7 @@ Rules that keep the parts interchangeable:
 - `hides` marks body points: 1 covered, 2 would poke through, 4 cloth below may go, 8 next to an open edge so the skin stays.
 - Skirts and coats hang on four helper joints (`Skirt.FL`, `FR`, `BL`, `BR`) that `public/people/people.js` moves with the thighs.
 - Clothes that hang around the legs also carry the shapes `sit`, `crossL` and `crossR`: how far each point lies from where the joints alone would put it when somebody sits. `skirts()` fades them in as the thighs rise, and keeps the knees of somebody in a skirt together. `levels.js` fetches a seated shape of its own for the three near levels; people beyond them keep the standing one.
-- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it.
+- `public/people/lap.js` measures how far the clothes stand out from the thigh of a seated person and lifts hands that would sink into them (seated clips know a bare leg only). New trousers need nothing for it. It also measures where the pockets are: people in the clips `pocket` and `standPocket` put their hands under the trousers, or under a coat that covers the whole hand. Who wears neither (`hasPockets()` in actor.js) lets the arms hang.
 - Never give somebody in a skirt or dress the clip `sitChin`: its raised ankle comes through the cloth.
 - Skirts that end above the knee sit with the plain clips (`sit`, `sitTalk`), not with crossed legs.
 - A durumagi goes over baji or trousers with a plain top below it. Over a chima, or over a jeogori with its ribbon, the lower layer comes through.
@@ -53,6 +53,8 @@ Rules that keep the parts interchangeable:
 - Under a knit, vest, cardigan, fleece or longer jacket a shirt or tee is left out from just above that hem down (`tuckedIn()` in `shorts.js`). Jackets that end at the belt are not in its list: there the tee shows, or bare skin would.
 - `lengthen()` in `drape.js` carries seated skirts and coats as far forward as the thighs of a tall person reach. Judge seated clothes only after `person.drape('sit')`, as the game does.
 - `knit-fit` is a short knit for women, made for bottoms with a high waist. Over a low waist it would leave a bare strip.
+- `hang.py` paints the broad folds of trousers and skirts that read from 5 m: few, long and open. Closely stacked folds at the shin look wrong. Only the picture changes, so no new drape is needed. Judge them in the game's sunlight, where they look fainter than on a test page.
+- The street's trousers, skirts and denim avoid loud colours (`CALM`, `WASH`, `DARK_WASH` in `wardrobe.js`); below 12 degrees most people wear a coat or jacket. The shares are estimates.
 - The hem of long trousers without a ribbed end is laid over heel and laces after the drape (`over_heels()`, `over_toes()` in `wear.py`). A leg that is too long gathers in dark round dents on the shin: take it off `lengthBonus` until one fold is left above the shoe.
 - `tuck` (0 to 1 per body point) says where a garment holds a loose top below it close to the body, so a tee goes in behind dungarees or a jacket hem instead of coming through.
 - Whoever wears a skirt, dress or tunic gets dark safety shorts under it (`public/people/shorts.js`): the upper part of the leggings, ending above the hem. Look from below, on stairs, seated and fallen, after every new skirt. Only legwear named `leggings` stands in for them.
