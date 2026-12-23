@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2344,
-  "layer2Assets": 2239,
+  "totalAssets": 2345,
+  "layer2Assets": 2240,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -31122,6 +31122,35 @@
             0.0009765625,
             0.0009765625,
             0.0009765625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/ruin-chungju-cheongnyongsaji.glb",
+      "watermarkId": "models/heroes/ruin-chungju-cheongnyongsaji.glb",
+      "sha256": "99eb6f1c7d8680ab788379d6aa7548a45803e710a798f72d80c73e453be174dc",
+      "bytes": 347672,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1700,
+      "matchedBits": 1515,
+      "matchRate": 0.891176,
+      "zScore": 32.2572,
+      "tris": 17739,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,

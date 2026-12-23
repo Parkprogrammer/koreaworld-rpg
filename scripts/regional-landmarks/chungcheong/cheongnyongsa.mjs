@@ -7,7 +7,7 @@ const { sin, cos, PI, abs, min, max, hypot, exp, round, floor } = Math;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, min(b, v));
 const mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), [x, y] = [p(a), p(b)]; return '#' + x.map((v, i) => round(lerp(v, y[i], clamp(t, 0, 1))).toString(16).padStart(2, '0')).join(''); };
 const g = (x, m, s) => exp(-(((x - m) / s) ** 2));
-const STONE = '#b3aca0', PALE = '#c4beb2', DARK = '#77716a', LICHEN = '#8d8f80';
+const STONE = '#989186', PALE = '#a9a296', DARK = '#4b4640', LICHEN = '#767a6a';
 const weather = (a, y) => { const n = .5 + .3 * sin(a * 3.1 + y * 5) + .2 * sin(a * 7.3 - y * 11); return mix(mix(STONE, PALE, n), LICHEN, max(0, n - .72) * 1.6); };
 
 // Radius of a regular octagon (flat to the front) at angle a, for an outer radius of 1. round 0 is the octagon, 1 the circle.
