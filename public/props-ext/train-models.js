@@ -77,7 +77,7 @@ function aircon(k, z, y, L = 2.6, W = 1.7, m = ROOF2, fans = 2, plain = false) {
   k.box(0, y + .1, z, W, .28, L, m, .07); k.sides(() => { if (!k.lite) for (let i = 0; i < 5; i++) { const c = z + L * (i - 2) * .18, q = W / 2 + .006; k.quad([q, y + .035, c + L * .07], [q, y + .035, c - L * .07], [q, y + .165, c - L * .07], [q, y + .165, c + L * .07], DARK); } });
   for (let i = 0; i < fans; i++) fan(k, 0, y + .24, z + (i - (fans - 1) / 2) * L / fans, .36, plain);
 }
-function fan(k, x, y, z, r, plain) { if (k.lite || plain) { k.fan(Array.from({ length: 6 }, (_, i) => [x + r * cos(-i * PI / 3), y + .05, z + r * sin(-i * PI / 3)]), DARK); return; } k.lathe([x, y, z], [0, 1, 0], [[0, r + .05], [.045, r + .04], [.045, r], [.008, r - .01], [.008, 0]], i => i < 3 ? FRAME : DARK, 22); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.tube([[x, y + .02, z], [x + cos(a) * r * .95, y + .024, z + sin(a) * r * .95]], .035, IRON, 4); } k.lathe([x, y + .01, z], [0, 1, 0], [[0, .08], [.04, .07], [.045, 0]], WORN, 10); }
+function fan(k, x, y, z, r, plain) { if (k.lite || plain) { const n = plain && !k.lite ? 12 : 6; k.fan(Array.from({ length: n }, (_, i) => [x + r * cos(-i * 2 * PI / n), y + .05, z + r * sin(-i * 2 * PI / n)]), DARK); return; } k.lathe([x, y, z], [0, 1, 0], [[0, r + .05], [.045, r + .04], [.045, r], [.008, r - .01], [.008, 0]], i => i < 3 ? FRAME : DARK, 22); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.tube([[x, y + .02, z], [x + cos(a) * r * .95, y + .024, z + sin(a) * r * .95]], .035, IRON, 4); } k.lathe([x, y + .01, z], [0, 1, 0], [[0, .08], [.04, .07], [.045, 0]], WORN, 10); }
 const insulator = (k, x, y, z, h = .3, r = .075) => { const p = [[0, 0]]; for (let i = 0; i < 4; i++) p.push([h * i / 4, r * .55], [h * (i + .35) / 4, r], [h * (i + .6) / 4, r * .55]); p.push([h, r * .55], [h, 0]); k.lathe([x, y, z], [0, 1, 0], p, BROWN, 12, 40); };
 // 외팔 집전장치: 바닥 틀, 애자, 아래 팔, 위 팔, 습판. up이면 전차선 높이 쪽으로 편다.
 //   전차선은 레일 윗면 위 4.98 m(railways.js)이라 습판 윗면을 거기에 맞춘다. top을 주면 그 높이까지
@@ -298,7 +298,7 @@ function emu(k, head, tail, { L = 19.5, W = 3.12, bog = L / 2 - 3.2, line, sign 
     const seg = []; let z = -zb + .2; for (const c of doors) { seg.push([z, c - .76]); z = c + .76; } seg.push([z, ze - (head ? 1.0 : .2)]); if (!k.lite) for (const [p, q] of seg) if (q - p > .2) for (const y of city ? [1.2, 1.6, 1.74] : [1.12, 1.2, 1.56, 1.65, 1.74, 1.83]) { const x = S.side(y) + .008; k.quad([x, y - .015, q], [x, y - .015, p], [x, y + .015, p], [x, y + .015, q], SD); } });
   roofing(k, S, -zb, ze, ROOF2, city && !k.fine ? 0 : 22);
   sideNo(k, S, no, both ? 0 : -a + 1.0, 1.67, .13, MARK); k.box(0, .98, -.1, W - .35, .08, L - .4, DARK, .02);
-  if (!both) k.at({ sz: -1 }, () => { cap(k, S, a, SD); gangway(k, a, 1.3, 1.06, 3.1, city ? .15 : .4); if (!city) coupler(k, a + .1, .82); });
+  if (!both) k.at({ sz: -1 }, () => { cap(k, S, a, city ? DARK : SD); gangway(k, a, 1.3, 1.06, 3.1, city ? .15 : .4); if (!city) coupler(k, a + .1, .82); });
   if (!head) { cap(k, S, a, SD); gangway(k, a, 1.3, 1.06, 3.1, .4); }
   else for (const sz of both ? [1, -1] : [1]) k.at({ sz }, () => {
     // 앞면: 둥근 테 안의 검은 유리 판, 아래 파란 띠, 전조등
