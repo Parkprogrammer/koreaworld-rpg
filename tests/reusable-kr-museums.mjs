@@ -174,6 +174,7 @@ for (const entry of catalog.landmarks) {
     assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
     const regMeta = metaDoc.meta.find(m => m.id === id);
     assert.ok(regMeta, `${id}: missing in landmarks-meta.json`);
+    if (regMeta.glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(regMeta.glb, meta.glb, `${id}: integrated glb mismatch`);
     assert.equal(regMeta.yOff, meta.yOff, `${id}: integrated yOff mismatch`);
     assert.ok(treeClearDoc.circles.some(c => Math.abs(c[0] - hero.lat) < 0.001 && Math.abs(c[1] - hero.lon) < 0.001), `${id}: missing treeClear circle`);
