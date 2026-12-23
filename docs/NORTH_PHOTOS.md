@@ -67,6 +67,19 @@ The mapped main building and neighbouring parts anchor two rows of nine columns 
 
 Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
 
+<a id="chimchon-crossing"></a>
+#### 황주군 침촌리 철길건널목 / Chimchon-ri level crossing in Hwangju County
+
+[침촌리](https://www.openstreetmap.org/node/2925093301)의 [도로](https://www.openstreetmap.org/way/210350333)와 [평부선 전철 구간](https://www.openstreetmap.org/way/269143540)이 만나는 [건널목](https://www.openstreetmap.org/node/3766185774)을 지도에 맞췄다. [침촌청년역](https://www.openstreetmap.org/node/14472624401)에서 남서쪽으로 약 400 m 떨어져 있다.
+
+Jan Engelhardt가 2019년 7월 14일에 찍은 [평양과 개성 사이 풍경](https://commons.wikimedia.org/?curid=141029514)에서 흰 벽과 기단, 네 면에 물매가 있는 지붕, 적백 차단봉과 도로 경계 말뚝을 관찰했다. 사진에 좌표가 없어 고속도로에서 보이는 평부선 건널목 후보 두 곳의 도로 굴곡과 산봉우리 윤곽을 [Copernicus GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) 지형에 대조했다. 침촌리 쪽이 [다른 후보](https://www.openstreetmap.org/node/7395745320)보다 가까웠지만 촬영 지점은 추정이다.
+
+사진에서 글자는 판독할 수 없어 [기차조심 표지 제안 도안](https://commons.wikimedia.org/?curid=128000449)을 참고해 획을 직접 그렸다. 초소의 치수와 창틀, 계단, 경보등과 기계함, 밤 조명은 추정했다. 레일과 패널 높이는 게임 도로에 맞췄다. 양방향 열차 감지와 차량 정지, 차단봉의 6초 동작은 게임의 건널목 규칙을 따른다. 사진과 도안 파일은 포함하지 않았다.
+
+The [crossing](https://www.openstreetmap.org/node/3766185774) is where the mapped road meets the electrified Pyongbu line about 400 m southwest of the station. The raised white gatehouse, hipped roof, striped barriers and verge posts draw on [Jan Engelhardt's photograph of 14 July 2019](https://commons.wikimedia.org/?curid=141029514). It has no coordinates. Comparing road curvature and the skyline from the motorway with Copernicus GLO-30 at two candidate crossings favoured Chimchon-ri. The camera location remains uncertain.
+
+The lettering is illegible in the photo. The hand-drawn strokes follow a [proposed train warning sign](https://commons.wikimedia.org/?curid=128000449). Building dimensions, windows, steps, signal lamps, drive boxes and interior lighting are estimates. The rails and panels fit the game road. Both directions use the game's train detection, road stops and six-second arm movement. No photograph or sign file is distributed.
+
 <a id="rail-fleet"></a>
 #### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
 
