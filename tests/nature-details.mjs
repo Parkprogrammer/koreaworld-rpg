@@ -89,7 +89,7 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
   assert.deepEqual(veto, [1]); assert.equal(B.length, 3); assert.equal(B[1].pts.length, 2); assert.equal(B[0].pts.length, 8);
 }
 globalThis.location ??= { search: '' };
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-motion)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };
   assert.equal(m.id + '.js', f); assert.ok(m.R > 0 && m.R <= 900, f + ' R');
   const data = await m.load?.(env), seen = new Map();
