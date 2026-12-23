@@ -3,7 +3,7 @@
 // 골목: 런타임 길(ctx.roads) 중 등급 4 ~ 6, 폭 ≤ 6 m, 다리 아님, 토막 가운데가 구역 원 안이고 이 청크
 // 돌담: 골목 양쪽 반폭 + 0.35 m에 STEP m 조각(두께 0.5, 높이 1.2 ~ 1.6 m, 현무암 3색) + 거친 윗단(조각 반 길이 상자 둘, 높이 ± 0.12 m 들쭉날쭉)
 //   생략: 조각 양끝,가운데가 건물 안(0.3 m 둘레 포함)이거나 다른 길(등급 ≤ 6) 0.05 m 안, 담 뒤 0.8 / 1.5 m가 건물 안(건물 앞면이 골목에 닿음),
-//     담 뒤 BEHIND m 안에 낮은 집(k 2, 지반 위 ≤ LOW_H m)이 없음(가게,높은 건물 앞,빈 터에는 담 없음), 해시 < GAP(올레 들머리,대문 틈)
+//     담 뒤 BEHIND m 안에 낮은 집(k 2, 지반 위 ≤ LOW_H m)이 없음(가게,높은 건물 앞,빈 터에는 담 없음), 해시 < GAP(올레 들머리,대문 틈), 이웃 조각 없이 홀로 선 조각
 // 메시 1개(DC +1): 단위 상자(Lambert + instanceColor), 로컬 z축이 골목 방향. 돌 무늬는 셰이더(stones): 어긋난 돌 한 켜 한 켜, 틈은 어둡게, 돌마다 밝기가 다름. 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 번들 밖 모듈(public/props, totalJS 밖): public/props/hanok-lanes.js create가 구역 원 가운데 NEAR_ON m 안에서 만들고 NEAR_OFF m 밖이면 해제
 import { JEJU_TOWNS, BASALT } from './jeju-data.js';
@@ -22,8 +22,8 @@ export const stones = sh => {
     vec2 f = vec2(fract(p.x / w), fract(p.y / .23)), e = min(f, 1. - f) * vec2(w, .23);
     float d = min(e.x, e.y) + .35 * min(max(e.x, e.y), .05) - .012, gap = smoothstep(.0, .035, d);
     float pit = h1(floor(vSt.xy * 55.)) * smoothstep(.02, .006, fw);
-    float k = mix(.35, (1.15 + 1.1 * a) * (1. - .22 * pit), gap);
-    diffuseColor.rgb *= mix(k, 1.45, smoothstep(.06, .2, fw)); }`);
+    float k = mix(.4, (1.7 + 1.5 * a) * (1. - .22 * pit), gap);
+    diffuseColor.rgb *= mix(k, 2.1, smoothstep(.06, .2, fw)); }`);
 };
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, run, mergeParts, hash } = L;
@@ -57,7 +57,9 @@ export function make(L) {
         const ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz, nz = ux, yaw = Matan2(ux, uz), kw = Mceil(l / STEP);
         for (const sd of [1, -1]) {
           const d = hw + 0.35, ex = nx * sd, ez = nz * sd;
+          let prev = -9, held = null; // 한 조각만 홀로 서는 담은 안 놓음: 옆 조각이 이어질 때 함께 내보냄
           for (let j = 0; j < kw; j++) {
+            const own = [];
             const s0 = l * j / kw, s1 = l * (j + 1) / kw, sm = (s0 + s1) / 2, P = [s0 + 0.1, sm, s1 - 0.1].map(s => [ax + ux * s + ex * d, az + uz * s + ez * d]);
             if (!P.every(([x, z]) => !inB(x, z) && !inB(x + ex * 0.3, z + ez * 0.3) && !inB(x - ex * 0.3, z - ez * 0.3) && !rd(x, z, 0.05, 6))) continue;
             const [cx, cz] = P[1];
@@ -65,13 +67,14 @@ export function make(L) {
             if (hash(cx * 0.83 + 1, cz * 0.67 - 2) < GAP) { st.gaps++; continue; }
             if (!houseBehind(cx, cz, ex, ez)) { st.noHouse++; continue; }
             const lo = Mmin(...P.map(([x, z]) => H(x, z))), len = s1 - s0, hh = 1.2 + 0.4 * hash(cx * 1.9, cz * 1.3), k = Mfloor(hash(cz * 0.9, cx * 1.1) * 3) % 3;
-            out.push({ x: cx, y: lo - 0.2 + (hh - 0.12 + 0.2) / 2, z: cz, yaw, s: [0.5, hh - 0.12 + 0.2, len + 0.02], col: BASALT[k] });
+            own.push({ x: cx, y: lo - 0.2 + (hh - 0.12 + 0.2) / 2, z: cz, yaw, s: [0.5, hh - 0.12 + 0.2, len + 0.02], col: BASALT[k] });
             // 거친 윗단: 반 조각 둘, 높이,두께 들쭉날쭉
             for (const e of [-1, 1]) {
               const th = 0.18 + 0.12 * hash(cx * 2.3 + e, cz * 1.7), ox = ux * e * len / 4, oz = uz * e * len / 4;
-              out.push({ x: cx + ox, y: lo + hh - 0.12 + th / 2, z: cz + oz, yaw, s: [0.42, th, len / 2 - 0.08], col: BASALT[(k + 1 + (e > 0)) % 3] });
+              own.push({ x: cx + ox, y: lo + hh - 0.12 + th / 2, z: cz + oz, yaw, s: [0.42, th, len / 2 - 0.08], col: BASALT[(k + 1 + (e > 0)) % 3] });
             }
-            st.walls++;
+            if (prev === j - 1) { if (held) { out.push(...held); st.walls++; held = null; } out.push(...own); st.walls++; } else held = own;
+            prev = j;
           }
         }
       }
@@ -85,7 +88,7 @@ export function make(L) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     material.onBeforeCompile = stones; material.customProgramCacheKey = () => 'jeju-walls-stones';
     const api = createStreetProps({
-      ...o, material, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 30000, radius: [450, 280], move: 60, target: 'coll', col: true,
+      ...o, material, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 12000, radius: [450, 280], move: 60, target: 'coll', col: true,
       compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, zones }) : []; },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
     });
