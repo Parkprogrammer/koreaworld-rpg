@@ -674,6 +674,20 @@ The Wangsimni near model has 19,576 triangles in 4 draws. Stone piers and plinth
 
 Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at run time by `railways.js`, CC-BY-SA-4.0): parallel elevated tracks share one deck, with T piers in the road median or portal bents, bearings, parapets, handrails, noise barriers, cable troughs, platform roofs with trusses, platform screen doors and side walls, all in the existing rail mesh. Track and platform positions are OSM (ODbL). Pier type and spacing (about 25 m), noise barrier sections, roofs and screen door sizes are estimates.
 
+#### Suseo Station / 수서역
+
+[Suseo Station / 수서역](../scripts/blender/gen_suseo_station.py): `suseo-station.glb`. Plan: OpenStreetMap contributors (chunk 22,17 building 61). [Construction paper](https://koreascience.kr/article/JAKO201658851733393.pdf): three storeys, highest point 19.05 m, random water drop pattern. [2012 competition text](https://architect-1.blogspot.com/2015/07/architecture-competition-annual-2012.html): aluminium panels, coloured low-e glass, one sloping roof. One sweeping roof over a set-back glazed hall, fork columns, two entrances with doors and canopies, a drop-off shelter. No photograph was opened: roof curve, eaves, doors, drop positions, shelter and lights are estimates. Re-register with `node scripts/register-suseo-station.mjs`.
+
+하나로 이어진 큰 지붕 아래 유리 대합실, 두 갈래 기둥, 문과 캐노피가 있는 출입구 두 곳, 하차장 캐노피를 만들었습니다. 층수와 최고 높이 19.05 m, 물방울 무늬는 공사 논문을 따랐고, 지붕 곡선, 처마, 문, 물방울 자리, 하차장, 조명은 추정입니다.
+
+#### Dong Seoul and Nambu bus terminals / 동서울종합터미널과 서울남부터미널
+
+`dong-seoul-terminal.glb` and `nambu-terminal.glb` in `public/models/heroes/` are original KO-OP models (CC-BY-SA-4.0). Rebuild with `python scripts/blender/gen_dong_seoul_terminal.py` and `gen_nambu_terminal.py` (bpy as a module, Node dependencies installed), then place them with `node scripts/fit-bus-terminals.mjs`. Outlines and heights come from the map (Overture Maps Foundation and OpenStreetMap contributors, ODbL, and V-World). Storeys, the raised single-storey hall and its steps follow the Encyclopedia of Korean Culture ([Dong Seoul](https://encykorea.aks.ac.kr/Article/E0068000), [Nambu](https://encykorea.aks.ac.kr/Article/E0081069)). Facade modules, colours, signs, canopies, gate order, lighting and roof plant are estimates. No photographs are embedded and shop fascias are blank.
+
+두 터미널은 KO-OP가 직접 만든 모델입니다. 건물 외곽과 높이는 지도 자료를, 층수와 보도보다 높은 단층 건물, 출입구 계단은 한국민족문화대백과사전의 설명을 따랐습니다. 외벽 분할과 색, 간판, 승차장 지붕, 홈 번호 배치, 조명과 옥상 설비는 추정입니다. 사진은 넣지 않았고 상가 간판은 비워 두었습니다.
+
+After a rebuild of any of these three models run `node scripts/fold-landmark-draws.mjs <glb>` and then the watermark step: it folds the materials into two draws. 세 모델은 다시 만든 뒤 이 스크립트로 재질을 두 번의 그리기로 접고 워터마크를 넣습니다.
+
 #### 터널과 지하차도 / Road tunnels and underpasses
 
 - 가까운 터널 입구와 속(`public/structs/tunnel-detail.js`)은 플레이어 둘레에서만 한 메시로 만듭니다: 갱문 석재나 콘크리트 면, 아치 테와 갓돌, 날개벽, 3 m 벽 패널, 점검로와 난간, 조명, 제트팬, 소화함, 비상전화, 피난 표지, 차로 신호. 위치와 노면은 `road-structures.bin`, 마감과 크기, 돌이냐 콘크리트냐는 모두 추정입니다. 남산3호터널 한 굴의 폭 9.2 m, 2차로는 한국민족문화대백과사전 값과 맞습니다.
