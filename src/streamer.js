@@ -957,10 +957,10 @@ export function triHitY(P, a, b, c, x, z) {
 // 삼각형마다 x, z 범위(x0, x1, z0, z1)를 칸에 한 번 만들어 둔다. triHitY는 무게중심 좌표를 -0.001 ~ 1.001까지 받으므로
 // 삼각형 밖으로 변 길이의 0.2%까지 맞는다: 범위를 0.25% + 1 mm 넓혀 두면 범위 밖 점은 triHitY가 반드시 NaN이라 건너뛰어도 결과가 같다.
 export function triBounds(P, S) {
-  const B = new Float64Array(S.length / 3 * 4);
+  const B = new Float32Array(S.length / 3 * 4); // corners are 32 bit already, and rounding never moves a bound past one
   for (let i = 0, j = 0; i < S.length; i += 3, j += 4) {
     const a = S[i], b = S[i + 1], c = S[i + 2], x0 = Mn(P[a], P[b], P[c]), x1 = Mx(P[a], P[b], P[c]), z0 = Mn(P[a + 2], P[b + 2], P[c + 2]), z1 = Mx(P[a + 2], P[b + 2], P[c + 2]);
-    const mx = (x1 - x0) * .0025 + .001, mz = (z1 - z0) * .0025 + .001;
+    const mx = (x1 - x0) * .0025 + .002, mz = (z1 - z0) * .0025 + .002;
     B[j] = x0 - mx; B[j + 1] = x1 + mx; B[j + 2] = z0 - mz; B[j + 3] = z1 + mz;
   }
   return B;
@@ -1118,6 +1118,10 @@ export class ChunkCollider {
           if (surf) cl.s.push(a, b, c); else cl.w.push(P[e[0]], P[e[0] + 2], P[e[1]], P[e[1] + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
         }
     }
+    // The finished cells of a chunk share one packed list of corners. As plain arrays they took two to four times the room.
+    let n = 0; for (const cl of g.values()) n += cl.s.length;
+    const S = new Uint32Array(n); n = 0;
+    for (const cl of g.values()) { S.set(cl.s, n); cl.s = S.subarray(n, n += cl.s.length); cl.w = cl.w.slice(); }
     this._pg.delete(nk); this._g.set(nk, g); return true;
   }
   hasRoad(tx, tz) { return this._p.get(cKey(tx, tz)) || null; }
@@ -1390,6 +1394,16 @@ export class ChunkCollider {
             w.z0 <= p.z + r && w.z1 >= p.z - r) return true;
     }
     return false;
+  }
+  // Metres of open air around a camera up to 8: the nearest building box, with 6 m above each roof for masts and tanks.
+  viewRoom(p) {
+    const lists = this._buildingLists(Mf(p.x / CHUNK_SIZE), Mf(p.z / CHUNK_SIZE));
+    let d = 64;
+    for (let i = 0; i <= lists.length; i++) for (const b of this._bc(this._contactList(i, null, lists), p, 0)) {
+      const x = Mx(b.x0 - p.x, p.x - b.x1, 0), z = Mx(b.z0 - p.z, p.z - b.z1, 0), y = Mx(p.y - b.top - 6, 0);
+      d = Mn(d, x * x + y * y + z * z);
+    }
+    return Math.sqrt(d);
   }
   // The suit travels up to 14 m at 20 Hz near the ground.
   // Check the intervening wall contacts at less than a body radius.

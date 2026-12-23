@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lastGood } from '../scripts/live-check.mjs';
-import { admit, assemble, blame, failedTests, left, missing, nextTrials, publishing, rank, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
+import { admit, assemble, blame, failedTests, left, missing, nextTrials, publishing, rank, repeatTests, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -74,6 +74,29 @@ assert.deepEqual(nextTrials([1, 2, 3, 4], [], 2, [2, 4]), { trials: [[2, 4], [1,
 assert.deepEqual(nextTrials([1, 2, 3, 4, 5], [[3], [5]], 2, [2]), { trials: [[2], [3]], later: [[5]] }, 'the rest comes back by itself');
 assert.deepEqual(nextTrials([1, 2], [], 1, [2]), { trials: [[2]], later: [] });
 assert.deepEqual(nextTrials([2], [], 2, [2]).trials, [[2]]);
+
+// A missing or stale dist used to make both the PR and main fail scene-cost before any measurement.
+{
+  const scene = 'tests/scene-cost.mjs', other = 'tests/module-versions.mjs', plain = 'tests/a.mjs --webgpu';
+  const calls = [], all = () => true;
+  const run = (cmd, args, options) => {
+    assert.equal(options.stdio, 'ignore');
+    calls.push([cmd, ...args].join(' '));
+    return { status: Number(args[0] === scene) };
+  };
+  assert.deepEqual(repeatTests([scene, other, plain], run, all), [scene]);
+  assert.deepEqual(calls, ['node scripts/shaders.mjs', 'npm run build', 'node ' + scene, 'node ' + scene, 'node ' + other, 'node ' + plain]);
+  calls.length = 0;
+  assert.deepEqual(repeatTests([scene], run, all), [scene]);
+  assert.equal(calls[1], 'npm run build', 'main must also build when the PR left dist behind');
+  calls.length = 0;
+  assert.deepEqual(repeatTests([scene, plain], run, f => f !== scene), []);
+  assert.deepEqual(calls, ['node scripts/shaders.mjs', 'node ' + plain]);
+  assert.throws(() => repeatTests([scene], run, f => f !== 'dist/index.html'), /build/);
+  assert.throws(() => repeatTests([scene], cmd => ({ status: Number(cmd === 'npm') }), all), /build/);
+  assert.throws(() => repeatTests([plain], () => ({ status: 1 }), all), /shader/);
+  assert.throws(() => repeatTests([plain], (_, args) => ({ status: args[0].startsWith('tests/') ? null : 0 }), all), /finish/);
+}
 
 // Tests name every bad PR in one go, including one that only clashes with an earlier one.
 const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
