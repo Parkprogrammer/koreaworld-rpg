@@ -133,7 +133,7 @@ export function start(G, toast) {
 
 function createRide(G, toast, traffic, trip) {
   const { THREE, st, scene, camera, keys } = G, D = document, bus = trip.bus, M = new THREE.Matrix4(), V = new THREE.Vector3(), U = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), L = new THREE.Matrix4();
-  const no = traffic.riding?.showNo || '', hour = () => G.hour ?? G.clockH?.() ?? new Date().getHours(), day = new Date(Date.now() + 324e5).getUTCDay();
+  const no = traffic.riding?.showNo || '', hour = () => G.hour ?? G.clockH?.() ?? new Date(Date.now() + 324e5).getUTCHours(), day = new Date(Date.now() + 324e5).getUTCDay();
   const crew = createCompany(trip.spawn * 31 + bus.slot * 7 + (bus.kind === 'greenBus' ? 3 : 0), share(hour(), day === 0 || day === 6)), me = { x: -.2, z: 4.2, ...(trip.start || (trip.x != null ? { x: trip.x, z: trip.z } : null)) };
   let seated = null, outside = false, over = false, yaw = NaN, doors = 0, swing = 0, aim = null, signT = 0, shown = '', bar = '', given = null, guests = null;
 
