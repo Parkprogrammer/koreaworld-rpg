@@ -511,6 +511,118 @@ await test('MacroEngine HTTP POST /anchors/reload updates live anchors and prese
   }
 });
 
+// 5c. Hostile non-primitive objects, null/empty/bool coercion safety, and -0 normalization
+await test('calibrateMacroState, calibrateNow, and HTTP POST /calibrate reject hostile objects and null-to-zero coercion without 500 or -0', async () => {
+  const anchors = loadKoreanAnchors();
+  const data = loadDefaultMacroData();
+  const expectedCpi = Math.round((0.5 * anchors.economy.bokInflationTargetPct + 0.5 * anchors.economy.cpiYoYPct) * 1000) / 1000;
+  const expectedUnemp = Math.round(anchors.economy.unemploymentRatePct * 1000) / 1000;
+
+  const assertNoNegZero = (val, pfx = 'root') => {
+    if (typeof val === 'number') {
+      assert.equal(Object.is(val, -0), false, `unexpected -0 at ${pfx}`);
+      assert.ok(Number.isFinite(val), `expected finite at ${pfx}, got ${val}`);
+      return;
+    }
+    if (Array.isArray(val)) {
+      val.forEach((v, i) => assertNoNegZero(v, `${pfx}[${i}]`));
+      return;
+    }
+    if (val && typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) assertNoNegZero(v, `${pfx}.${k}`);
+    }
+  };
+
+  const hostileToPrimitive = { [Symbol.toPrimitive]: 1 };
+  const nullProto = Object.create(null);
+
+  // Direct computeEffectiveGain with hostile / null / empty / boolean values falls back to anchor gainK
+  for (const badGain of [{ toString: 1 }, hostileToPrimitive, nullProto, null, '', false, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const g = computeEffectiveGain({ anchors, gainK: badGain });
+    assert.equal(g.gainK, anchors.assimilationDefaults.gainK);
+    assertNoNegZero(g, 'computeEffectiveGain');
+  }
+
+  // Direct calibrateMacroState with hostile objects, null/empty/bool, and zero unemployment innovation (-0 check)
+  for (const opts of [
+    { gainK: { toString: 1 }, targetCpiYoY: { toString: 1 }, targetUnemploymentPct: { toString: 1 }, vat: { toString: 1 }, utcMs: { toString: 1 } },
+    { gainK: hostileToPrimitive, targetCpiYoY: hostileToPrimitive, targetUnemploymentPct: hostileToPrimitive },
+    { gainK: nullProto, targetCpiYoY: nullProto, targetUnemploymentPct: nullProto },
+    { gainK: null, targetCpiYoY: null, targetUnemploymentPct: null, vat: null, utcMs: null },
+    { gainK: '', targetCpiYoY: '', targetUnemploymentPct: false, vat: '' },
+  ]) {
+    const st = econ.initState(data.natEcon);
+    const ind = econ.indicators(data.natEcon, st);
+    const entry = calibrateMacroState('nation', data.natEcon, st, { ...ind, unemployment: expectedUnemp }, anchors, opts);
+    assertNoNegZero(entry, 'calibrateMacroState');
+    assert.equal(Object.is(st.agg, -0), false, 'econState.agg must never be -0');
+    assert.equal(entry.gainK, anchors.assimilationDefaults.gainK);
+    const cpiAdj = entry.adjustments.find(a => a.metric === 'cpiYoY');
+    const unempAdj = entry.adjustments.find(a => a.metric === 'unemployment');
+    assert.equal(cpiAdj.measured, expectedCpi, 'CPI target must preserve Korean anchor rather than coercing to 0%');
+    assert.equal(unempAdj.measured, expectedUnemp, 'unemployment target must preserve Korean anchor rather than coercing to 0%');
+    assert.ok(cpiAdj.source.includes('Blended anchor'), 'fallback CPI target must keep blended anchor provenance');
+  }
+
+  // Direct MacroEngine.calibrateNow and live HTTP POST /calibrate
+  const eng = new MacroEngine({ seed: 2026 });
+  for (const directOpts of [
+    { gainK: { toString: 1 } },
+    { targetCpiYoY: { toString: 1 } },
+    { targetUnemploymentPct: { toString: 1 } },
+    { gainK: nullProto },
+    { gainK: hostileToPrimitive, targetCpiYoY: hostileToPrimitive, targetUnemploymentPct: hostileToPrimitive },
+    { targetCpiYoY: null, targetUnemploymentPct: null },
+  ]) {
+    const res = eng.calibrateNow(directOpts);
+    assert.equal(res.ok, true);
+    assertNoNegZero(res, 'calibrateNow');
+    assert.equal(res.city.gainK, anchors.assimilationDefaults.gainK);
+    assert.equal(res.city.adjustments[0].measured, expectedCpi);
+    assert.equal(res.city.adjustments[1].measured, expectedUnemp);
+    assert.equal(res.nation.adjustments[0].measured, expectedCpi);
+    assert.equal(res.nation.adjustments[1].measured, expectedUnemp);
+  }
+
+  const token = 'cal-hostile-tok';
+  const srv = await serveMacro(eng, { host: '127.0.0.1', port: 0, token, checkpointEveryS: 0 });
+  try {
+    const base = `http://127.0.0.1:${srv.port}`;
+    const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
+    for (const payload of [
+      { gainK: { toString: 1 } },
+      { targetCpiYoY: { toString: 1 } },
+      { targetUnemploymentPct: { toString: 1 } },
+      { targetCpiYoY: null, targetUnemploymentPct: null },
+      { gainK: null, targetCpiYoY: '', targetUnemploymentPct: false },
+    ]) {
+      const r = await httpJson(`${base}/calibrate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      assert.equal(r.status, 200, `POST /calibrate must return 200 (never 500) for ${JSON.stringify(payload)}`);
+      assert.equal(r.json.ok, true);
+      assert.equal(r.json.city.gainK, anchors.assimilationDefaults.gainK);
+      assert.equal(r.json.city.adjustments[0].measured, expectedCpi);
+      assert.equal(r.json.city.adjustments[1].measured, expectedUnemp);
+      assert.equal(r.json.nation.adjustments[0].measured, expectedCpi);
+      assert.equal(r.json.nation.adjustments[1].measured, expectedUnemp);
+    }
+  } finally {
+    await srv.close();
+  }
+
+  // Direct importCheckpoint with hostile {toString:1} inside seoulEconState/natEconState must return false without throwing
+  const ckptBadAgg = eng.exportCheckpoint();
+  ckptBadAgg.seoulEconState.agg = { toString: 1 };
+  assert.equal(eng.importCheckpoint(ckptBadAgg), false);
+
+  const ckptBadArr = eng.exportCheckpoint();
+  ckptBadArr.natEconState.E[0] = nullProto;
+  assert.equal(eng.importCheckpoint(ckptBadArr), false);
+});
+
 // 6. Punctuation hygiene check across all 4 owned files and live JSON outputs
 await test('zero banned punctuation (U+2013, U+2014, U+00B7) across all 4 files and outputs', () => {
   const banned = [0x2013, 0x2014, 0x00b7].map(c => String.fromCharCode(c));

@@ -155,25 +155,40 @@ export const FALLBACK_ANCHORS = Object.freeze({
   },
 });
 
+function cleanZero(v) {
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function safeNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? cleanZero(v) : Number.NaN;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return Number.NaN;
+    const n = Number(s);
+    return Number.isFinite(n) ? cleanZero(n) : Number.NaN;
+  }
+  return Number.NaN;
+}
+
 function clamp(v, a, b) {
-  return v < a ? a : v > b ? b : v;
+  return cleanZero(v < a ? a : v > b ? b : v);
 }
 
 function finiteOr(v, fallback) {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : fallback;
+  const n = safeNum(v);
+  return Number.isFinite(n) ? n : cleanZero(fallback);
 }
 
 function r3(v) {
-  return Math.round(v * 1000) / 1000;
+  return cleanZero(Math.round(v * 1000) / 1000);
 }
 
 function r4(v) {
-  return Math.round(v * 10000) / 10000;
+  return cleanZero(Math.round(v * 10000) / 10000);
 }
 
 function r5(v) {
-  return Math.round(v * 100000) / 100000;
+  return cleanZero(Math.round(v * 100000) / 100000);
 }
 
 function cloneJson(obj) {
@@ -541,13 +556,14 @@ export function loadKoreanAnchors(filePath = DEFAULT_ANCHORS_PATH) {
 }
 
 export function computeEffectiveGain(opts = {}) {
-  const defaults = opts.anchors?.assimilationDefaults || FALLBACK_ANCHORS.assimilationDefaults;
-  const baseGain = clamp(finiteOr(opts.gainK, finiteOr(defaults.gainK, 0.25)), 0, 1);
-  const shockDampenFactor = clamp(finiteOr(opts.shockDampenFactor, finiteOr(defaults.shockDampenFactor, 0.25)), 0, 1);
-  const policyDampenFactor = clamp(finiteOr(opts.policyDampenFactor, finiteOr(defaults.policyDampenFactor, 0.40)), 0, 1);
-  const activeShockCount = Math.max(0, Math.floor(finiteOr(opts.activeShockCount, 0)));
-  const nonDefaultPolicyCount = Math.max(0, Math.floor(finiteOr(opts.nonDefaultPolicyCount, 0)));
-  const forced = Boolean(opts.force);
+  const cleanOpts = opts && typeof opts === 'object' ? opts : {};
+  const defaults = cleanOpts.anchors?.assimilationDefaults || FALLBACK_ANCHORS.assimilationDefaults;
+  const baseGain = clamp(finiteOr(cleanOpts.gainK, finiteOr(defaults.gainK, 0.25)), 0, 1);
+  const shockDampenFactor = clamp(finiteOr(cleanOpts.shockDampenFactor, finiteOr(defaults.shockDampenFactor, 0.25)), 0, 1);
+  const policyDampenFactor = clamp(finiteOr(cleanOpts.policyDampenFactor, finiteOr(defaults.policyDampenFactor, 0.40)), 0, 1);
+  const activeShockCount = Math.max(0, Math.floor(finiteOr(cleanOpts.activeShockCount, 0)));
+  const nonDefaultPolicyCount = Math.max(0, Math.floor(finiteOr(cleanOpts.nonDefaultPolicyCount, 0)));
+  const forced = Boolean(cleanOpts.force);
 
   const shockDampened = !forced && activeShockCount > 0;
   const policyDampened = !forced && nonDefaultPolicyCount > 0;
@@ -570,7 +586,8 @@ export function computeEffectiveGain(opts = {}) {
 function recomputeCpiFromState(baseData, econState, vatOverride) {
   const S = baseData.sectors.length;
   const baseVat = finiteOr(baseData.policy0?.vat, 0.1);
-  const vat = Number.isFinite(Number(vatOverride)) ? Number(vatOverride) : baseVat;
+  const rawVat = safeNum(vatOverride);
+  const vat = Number.isFinite(rawVat) ? rawVat : baseVat;
   const vatF = (1 + vat) / (1 + baseVat);
 
   let goodsCpi = 0;
@@ -587,28 +604,32 @@ function recomputeCpiFromState(baseData, econState, vatOverride) {
 }
 
 export function calibrateMacroState(scope, baseData, econState, econIndicators, anchors, opts = {}) {
+  const cleanOpts = opts && typeof opts === 'object' ? opts : {};
   const ref = anchors && typeof anchors === 'object' ? anchors : FALLBACK_ANCHORS;
   const defaults = ref.assimilationDefaults || FALLBACK_ANCHORS.assimilationDefaults;
   const priorInd = econIndicators || econ.indicators(baseData, econState);
 
   const gain = computeEffectiveGain({
     anchors: ref,
-    gainK: opts.gainK,
-    shockDampenFactor: opts.shockDampenFactor,
-    policyDampenFactor: opts.policyDampenFactor,
-    activeShockCount: opts.activeShockCount,
-    nonDefaultPolicyCount: opts.nonDefaultPolicyCount,
-    force: opts.force,
+    gainK: cleanOpts.gainK,
+    shockDampenFactor: cleanOpts.shockDampenFactor,
+    policyDampenFactor: cleanOpts.policyDampenFactor,
+    activeShockCount: cleanOpts.activeShockCount,
+    nonDefaultPolicyCount: cleanOpts.nonDefaultPolicyCount,
+    force: cleanOpts.force,
   });
 
   const bokTarget = finiteOr(ref.economy?.bokInflationTargetPct, 2.0);
   const latestCpi = finiteOr(ref.economy?.cpiYoYPct, 2.7);
-  const targetCpiYoY = Number.isFinite(Number(opts.targetCpiYoY))
-    ? Number(opts.targetCpiYoY)
+  const rawTargetCpiYoY = safeNum(cleanOpts.targetCpiYoY);
+  const hasTargetCpiYoY = Number.isFinite(rawTargetCpiYoY);
+  const targetCpiYoY = hasTargetCpiYoY
+    ? rawTargetCpiYoY
     : r4(0.5 * bokTarget + 0.5 * latestCpi);
 
-  const targetUnemployment = Number.isFinite(Number(opts.targetUnemploymentPct))
-    ? Number(opts.targetUnemploymentPct)
+  const rawTargetUnemployment = safeNum(cleanOpts.targetUnemploymentPct);
+  const targetUnemployment = Number.isFinite(rawTargetUnemployment)
+    ? rawTargetUnemployment
     : finiteOr(ref.economy?.unemploymentRatePct, 3.5);
 
   const histLen = econState.hist?.length || 52;
@@ -622,39 +643,39 @@ export function calibrateMacroState(scope, baseData, econState, econIndicators, 
   const priorPie = finiteOr(econState.pie, targetCpiYoY);
   const priorAgg = finiteOr(econState.agg, 0);
 
-  const maxPieNudge = clamp(finiteOr(opts.maxPieNudge, finiteOr(defaults.maxPieNudge, 0.45)), 0.01, 2.0);
-  const maxAggNudge = clamp(finiteOr(opts.maxAggNudge, finiteOr(defaults.maxAggNudge, 0.025)), 0.001, 0.08);
+  const maxPieNudge = clamp(finiteOr(cleanOpts.maxPieNudge, finiteOr(defaults.maxPieNudge, 0.45)), 0.01, 2.0);
+  const maxAggNudge = clamp(finiteOr(cleanOpts.maxAggNudge, finiteOr(defaults.maxAggNudge, 0.025)), 0.001, 0.08);
   const maxPriceScaleNudge = clamp(
-    finiteOr(opts.maxPriceScaleNudge, finiteOr(defaults.maxPriceScaleNudge, 0.015)),
+    finiteOr(cleanOpts.maxPriceScaleNudge, finiteOr(defaults.maxPriceScaleNudge, 0.015)),
     0.001,
     0.05,
   );
 
   // 1. CPI YoY innovation -> inflation expectation (econState.pie) nudge
-  const cpiInnovation = targetCpiYoY - priorCpiYoY;
+  const cpiInnovation = cleanZero(targetCpiYoY - priorCpiYoY);
   const pieNudge = clamp(gain.gainK * cpiInnovation, -maxPieNudge, maxPieNudge);
   const nextPie = clamp(priorPie + pieNudge, -5, 15);
-  const appliedPieNudge = nextPie - priorPie;
+  const appliedPieNudge = cleanZero(nextPie - priorPie);
   econState.pie = nextPie;
 
   // 2. Unemployment innovation -> aggregate demand gap (econState.agg) nudge
   // Higher unemployment than target (innovation < 0) boosts aggregate demand (+agg) to raise vacancies/hires.
-  const unempInnovation = targetUnemployment - priorUnemployment;
-  const aggNudge = clamp(-gain.gainK * unempInnovation * 0.02, -maxAggNudge, maxAggNudge);
+  const unempInnovation = cleanZero(targetUnemployment - priorUnemployment);
+  const aggNudge = cleanZero(clamp(-gain.gainK * unempInnovation * 0.02, -maxAggNudge, maxAggNudge));
   const nextAgg = clamp(priorAgg + aggNudge, -0.15, 0.15);
-  const appliedAggNudge = nextAgg - priorAgg;
+  const appliedAggNudge = cleanZero(nextAgg - priorAgg);
   econState.agg = nextAgg;
 
   // 3. Price-level drift innovation -> gentle sector price index stabilization (econState.p)
-  const priceLevelInnovation = targetCpiLevel - priorCpi;
-  const priceDriftRatio = priorCpi > 0.05 ? targetCpiLevel / priorCpi - 1 : 0;
+  const priceLevelInnovation = cleanZero(targetCpiLevel - priorCpi);
+  const priceDriftRatio = priorCpi > 0.05 ? cleanZero(targetCpiLevel / priorCpi - 1) : 0;
   const priceScaleDelta = clamp(gain.gainK * priceDriftRatio, -maxPriceScaleNudge, maxPriceScaleNudge);
   if (Math.abs(priceScaleDelta) > 1e-9) {
     const scale = 1 + priceScaleDelta;
     for (let s = 0; s < econState.p.length; s++) {
       econState.p[s] = clamp(econState.p[s] * scale, 0.5, 3.0);
     }
-    econState.cpi = recomputeCpiFromState(baseData, econState, opts.vat);
+    econState.cpi = recomputeCpiFromState(baseData, econState, cleanOpts.vat);
   }
 
   const posteriorInd = econ.indicators(baseData, econState);
@@ -663,16 +684,17 @@ export function calibrateMacroState(scope, baseData, econState, econIndicators, 
     ? ref.economy.sources.find(s => s && typeof s === 'object' && s.metric === 'cpiYoYPct' && typeof s.period === 'string' && s.period.trim())
     : null;
   const cpiPeriod = cpiSourceEntry?.period?.trim() || (typeof ref.updatedAt === 'string' && ref.updatedAt.trim() ? ref.updatedAt.trim() : '2026-11');
-  const cpiSourceText = Number.isFinite(Number(opts.targetCpiYoY))
+  const cpiSourceText = hasTargetCpiYoY
     ? 'Configured CPI YoY calibration target'
     : `Blended anchor: 50% Bank of Korea target (${bokTarget.toFixed(1)}%) + 50% Statistics Korea CPI YoY (${latestCpi.toFixed(1)}%, ${cpiPeriod})`;
+  const rawUtcMs = safeNum(cleanOpts.utcMs);
 
   return {
-    cycle: Math.max(0, Math.floor(finiteOr(opts.cycle, 0))),
-    utcMs: Number.isFinite(Number(opts.utcMs)) ? Number(opts.utcMs) : Date.now(),
-    scope: String(scope || 'nation'),
-    week: Math.max(0, Math.floor(finiteOr(opts.week, econState.week))),
-    gameDay: Math.max(0, Math.floor(finiteOr(opts.gameDay, econState.week * 7))),
+    cycle: Math.max(0, Math.floor(finiteOr(cleanOpts.cycle, 0))),
+    utcMs: Number.isFinite(rawUtcMs) ? rawUtcMs : Date.now(),
+    scope: typeof scope === 'string' && scope ? scope : 'nation',
+    week: Math.max(0, Math.floor(finiteOr(cleanOpts.week, econState.week))),
+    gameDay: Math.max(0, Math.floor(finiteOr(cleanOpts.gameDay, econState.week * 7))),
     gainK: gain.gainK,
     baseGainK: gain.baseGain,
     shockDampened: gain.shockDampened,
@@ -761,13 +783,14 @@ export function buildCalibrationSummary(ledger) {
       cycleSet.add(cyc);
       if (cyc > latestCycle) latestCycle = cyc;
     }
-    if (Number.isFinite(Number(entry.utcMs))) {
-      latestUtcMs = latestUtcMs === null ? Number(entry.utcMs) : Math.max(latestUtcMs, Number(entry.utcMs));
+    const entryUtcMs = safeNum(entry.utcMs);
+    if (Number.isFinite(entryUtcMs)) {
+      latestUtcMs = latestUtcMs === null ? entryUtcMs : Math.max(latestUtcMs, entryUtcMs);
     }
     if (entry.shockDampened) shockDampenedCount += 1;
     if (entry.policyDampened) policyDampenedCount += 1;
 
-    const sc = String(entry.scope || 'unknown');
+    const sc = typeof entry.scope === 'string' && entry.scope ? entry.scope : 'unknown';
     if (!byScope[sc]) {
       byScope[sc] = {
         entries: 0,
@@ -790,9 +813,10 @@ export function buildCalibrationSummary(ledger) {
         unit: a.unit,
       }));
       for (const a of entry.adjustments) {
-        if (!a || typeof a.metric !== 'string' || !Number.isFinite(Number(a.innovation))) continue;
+        const innov = a && typeof a.metric === 'string' ? safeNum(a.innovation) : Number.NaN;
+        if (!Number.isFinite(innov)) continue;
         if (!innovAcc[a.metric]) innovAcc[a.metric] = { sum: 0, count: 0 };
-        innovAcc[a.metric].sum += Math.abs(Number(a.innovation));
+        innovAcc[a.metric].sum += Math.abs(innov);
         innovAcc[a.metric].count += 1;
       }
     }

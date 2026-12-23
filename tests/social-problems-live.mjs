@@ -570,10 +570,54 @@ async function run() {
   const calBadUtc = engPad.calibrateNow({ utcMs: { toString: 1 }, force: true });
   assert.equal(calBadUtc.ok, true);
   assert.ok(Number.isFinite(calBadUtc.utcMs));
+  const anchorCpi = Math.round((0.5 * engPad.anchors.economy.bokInflationTargetPct + 0.5 * engPad.anchors.economy.cpiYoYPct) * 1000) / 1000;
+  const anchorUnemp = Math.round(engPad.anchors.economy.unemploymentRatePct * 1000) / 1000;
+  for (const calOpts of [
+    { gainK: { toString: 1 } },
+    { targetCpiYoY: { toString: 1 } },
+    { targetUnemploymentPct: { toString: 1 } },
+    { gainK: Object.create(null) },
+    { targetCpiYoY: null, targetUnemploymentPct: null },
+  ]) {
+    const calRes = engPad.calibrateNow(calOpts);
+    assert.equal(calRes.ok, true);
+    assertNoNegZero(calRes, 'calRes');
+    assert.equal(calRes.city.adjustments[0].measured, anchorCpi, 'calibrateNow must preserve anchor CPI YoY');
+    assert.equal(calRes.city.adjustments[1].measured, anchorUnemp, 'calibrateNow must preserve anchor unemployment');
+    assert.equal(calRes.nation.adjustments[0].measured, anchorCpi);
+    assert.equal(calRes.nation.adjustments[1].measured, anchorUnemp);
+  }
+  const srvCal = await serveMacro(engPad, { host: '127.0.0.1', port: 0, token: 'sp-cal-tok', checkpointEveryS: 0 });
+  try {
+    for (const body of [
+      { gainK: { toString: 1 } },
+      { targetCpiYoY: { toString: 1 } },
+      { targetUnemploymentPct: { toString: 1 } },
+      { targetCpiYoY: null, targetUnemploymentPct: null },
+    ]) {
+      const res = await fetch(`http://127.0.0.1:${srvCal.port}/calibrate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer sp-cal-tok' },
+        body: JSON.stringify(body),
+      });
+      assert.equal(res.status, 200, `POST /calibrate must return 200 (never 500) for ${JSON.stringify(body)}`);
+      const payload = await res.json();
+      assert.equal(payload.ok, true);
+      assert.equal(payload.city.adjustments[0].measured, anchorCpi);
+      assert.equal(payload.city.adjustments[1].measured, anchorUnemp);
+      assert.equal(payload.nation.adjustments[0].measured, anchorCpi);
+      assert.equal(payload.nation.adjustments[1].measured, anchorUnemp);
+    }
+  } finally {
+    await srvCal.close();
+  }
   const ckptHostileShock = engPad.exportCheckpoint();
   ckptHostileShock.shocks = [{ kind: 'heatwave', region: { toString: 1 }, id: { toString: 1 }, label: { toString: 1 }, severity: 0.5 }];
   assert.equal(engPad.importCheckpoint(ckptHostileShock), true);
   assert.equal(engPad.shocks[0].region, 'all');
+  const ckptHostileEcon = engPad.exportCheckpoint();
+  ckptHostileEcon.seoulEconState.agg = { toString: 1 };
+  assert.equal(engPad.importCheckpoint(ckptHostileEcon), false);
 
   console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, regional shock isolation, hardening, HTTP 200/401)');
 }

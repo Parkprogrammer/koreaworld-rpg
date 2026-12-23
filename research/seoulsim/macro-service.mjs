@@ -610,7 +610,7 @@ function restoreEconState(B, raw) {
   const G = B.gus.length;
   const S = B.sectors.length;
   const GS = G * S;
-  const checkArr = (arr, len) => Array.isArray(arr) && arr.length === len && arr.every(v => Number.isFinite(Number(v)));
+  const checkArr = (arr, len) => Array.isArray(arr) && arr.length === len && arr.every(v => Number.isFinite(safeNum(v)));
   if (
     !Number.isInteger(raw.week) ||
     raw.week < 0 ||
@@ -630,41 +630,47 @@ function restoreEconState(B, raw) {
     return null;
   }
   if (raw.rg !== null && raw.rg !== undefined && !checkArr(raw.rg, G)) return null;
+  const agg = safeNum(raw.agg);
+  const U = safeNum(raw.U);
+  const cpi = safeNum(raw.cpi);
+  const pie = safeNum(raw.pie);
+  const rate = safeNum(raw.rate);
+  const mw = safeNum(raw.mw);
   if (
-    !Number.isFinite(Number(raw.agg)) ||
-    !Number.isFinite(Number(raw.U)) ||
-    !Number.isFinite(Number(raw.cpi)) ||
-    !Number.isFinite(Number(raw.pie)) ||
-    !Number.isFinite(Number(raw.rate)) ||
-    !Number.isFinite(Number(raw.mw))
+    !Number.isFinite(agg) ||
+    !Number.isFinite(U) ||
+    !Number.isFinite(cpi) ||
+    !Number.isFinite(pie) ||
+    !Number.isFinite(rate) ||
+    !Number.isFinite(mw)
   ) {
     return null;
   }
   const st = {
     week: raw.week,
-    E: Float64Array.from(raw.E, Number),
-    D: Float64Array.from(raw.D, Number),
-    O: Float64Array.from(raw.O, Number),
-    V: Float64Array.from(raw.V, Number),
-    shock: Float64Array.from(raw.shock, Number),
-    agg: Number(raw.agg),
-    U: Number(raw.U),
-    w: Float64Array.from(raw.w, Number),
-    p: Float64Array.from(raw.p, Number),
-    Rres: Float64Array.from(raw.Rres, Number),
-    Rcom: Float64Array.from(raw.Rcom, Number),
-    cpi: Number(raw.cpi),
-    hist: Float64Array.from(raw.hist, Number),
-    pie: Number(raw.pie),
-    rate: Number(raw.rate),
-    mw: Number(raw.mw),
-    closed: Float64Array.from(raw.closed, Number),
-    opened: Float64Array.from(raw.opened, Number),
+    E: Float64Array.from(raw.E, safeNum),
+    D: Float64Array.from(raw.D, safeNum),
+    O: Float64Array.from(raw.O, safeNum),
+    V: Float64Array.from(raw.V, safeNum),
+    shock: Float64Array.from(raw.shock, safeNum),
+    agg,
+    U,
+    w: Float64Array.from(raw.w, safeNum),
+    p: Float64Array.from(raw.p, safeNum),
+    Rres: Float64Array.from(raw.Rres, safeNum),
+    Rcom: Float64Array.from(raw.Rcom, safeNum),
+    cpi,
+    hist: Float64Array.from(raw.hist, safeNum),
+    pie,
+    rate,
+    mw,
+    closed: Float64Array.from(raw.closed, safeNum),
+    opened: Float64Array.from(raw.opened, safeNum),
     hires: finiteOr(raw.hires, 0),
     seps: finiteOr(raw.seps, 0),
     last: null,
   };
-  if (raw.rg) st.rg = Float64Array.from(raw.rg, Number);
+  if (raw.rg) st.rg = Float64Array.from(raw.rg, safeNum);
   return st;
 }
 
@@ -1378,6 +1384,12 @@ export class MacroEngine {
       : cleanOpts._deterministic
         ? this._simUtcMs()
         : Date.now();
+    const rawGainK = safeNum(cleanOpts.gainK);
+    const gainK = Number.isFinite(rawGainK) ? rawGainK : undefined;
+    const rawTargetCpiYoY = safeNum(cleanOpts.targetCpiYoY);
+    const targetCpiYoY = Number.isFinite(rawTargetCpiYoY) ? rawTargetCpiYoY : undefined;
+    const rawTargetUnemploymentPct = safeNum(cleanOpts.targetUnemploymentPct);
+    const targetUnemploymentPct = Number.isFinite(rawTargetUnemploymentPct) ? rawTargetUnemploymentPct : undefined;
 
     const activeShocks = this._activeShocks();
     const cityShockCount = activeShocks.filter(shockMatchesSeoul).length;
@@ -1392,12 +1404,12 @@ export class MacroEngine {
       utcMs,
       week: this.week,
       gameDay: this.gameDay,
-      gainK: cleanOpts.gainK,
+      gainK,
       force: cleanOpts.force,
       activeShockCount: cityShockCount,
       nonDefaultPolicyCount: cityPolicyCount,
-      targetCpiYoY: cleanOpts.targetCpiYoY,
-      targetUnemploymentPct: cleanOpts.targetUnemploymentPct,
+      targetCpiYoY,
+      targetUnemploymentPct,
       vat: cityEffPol.vat,
     });
 
@@ -1406,12 +1418,12 @@ export class MacroEngine {
       utcMs,
       week: this.week,
       gameDay: this.gameDay,
-      gainK: cleanOpts.gainK,
+      gainK,
       force: cleanOpts.force,
       activeShockCount: nationShockCount,
       nonDefaultPolicyCount: nationPolicyCount,
-      targetCpiYoY: cleanOpts.targetCpiYoY,
-      targetUnemploymentPct: cleanOpts.targetUnemploymentPct,
+      targetCpiYoY,
+      targetUnemploymentPct,
       vat: natEffPol.vat,
     });
 
