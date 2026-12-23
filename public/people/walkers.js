@@ -18,6 +18,16 @@ const PLAIN = '#b4b4b4', DENIM = ['#33415c', '#46597a', '#22283a', '#5d7391', '#
 const DENIMS = /^jeans|denim/;
 const BLEND = .3, FADE = 1.2, KEEP = .82; // seconds between two clips, seconds to appear at first, how much smaller somebody may get before they are given back
 
+// Close walkers already exist in the simulation when their mesh arrives.
+// Only soften distant arrivals. Backing away must never fade a walker out.
+export function arrival(w, clock, distance) {
+  if (w.ready === 1) return 1;
+  if (w.born < 0) w.born = clock;
+  const t = Math.min(1, Math.max(0, (distance - 15) / 18));
+  w.ready = Math.max(w.ready, 1 - t * t * (3 - 2 * t) * Math.max(0, 1 - (clock - w.born) / FADE));
+  return w.ready;
+}
+
 const linear = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => { v /= 255; return Math.min(.82, v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }), hex = c => parseInt(c.slice(1), 16), over = (a, b) => a.map((x, i) => Math.max(.004, x) / b[i]);
 const BASE = linear(hex(PLAIN)), DENIM_BASE = linear(hex('#46597a')), bluish = ([r, g, b]) => b >= r * .97 && b >= g * .95 && Math.max(r, g, b) < .5;
 const mixed = n => { n = Math.imul(n ^ n >>> 16, 0x45d9f3b); return (n ^ n >>> 13) >>> 0; };
@@ -63,7 +73,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
   function person(archIndex, seed, archId) {
     const pool = byArch[archIndex], m = pool[mixed(seed) % pool.length], c = colours(archId, seed, m.look.dye.top), h = mixed(seed ^ 0x5bd1e995), low = Math.abs(c.lk?.[2] ?? 0x202020), wish = [low >> 16 & 255, low >> 8 & 255, low & 255].map(x => x / 255);
     const top = over(linear(c.c), BASE), bottom = m.blue ? over(m.denim && !bluish(wish) ? linear(hex(DENIM[h % DENIM.length])) : wish, DENIM_BASE) : over(wish, BASE), shoes = over(linear(hex((m.leather ? LEATHER : RUBBER)[(h >>> 8) % 4])), BASE);
-    return { m, seed, own: timing(seed), kid: m.age < 13, dye: { top, bottom, shoes, packed: [packDye(top), packDye(bottom), packDye(shoes)] }, style: -1, walk: null, name: '', act: null, e: null, row: 0, was: 0, since: -9, slot: -1, still: '', stillFor: -9, born: -1, body: null, seenAt: 0, phase: 0, x: 0, y: 0, z: 0, yaw: 0, show: 1, lean: 0 };
+    return { m, seed, own: timing(seed), kid: m.age < 13, dye: { top, bottom, shoes, packed: [packDye(top), packDye(bottom), packDye(shoes)] }, style: -1, walk: null, name: '', act: null, e: null, row: 0, was: 0, since: -9, slot: -1, still: '', stillFor: -9, born: -1, ready: 0, body: null, seenAt: 0, phase: 0, x: 0, y: 0, z: 0, yaw: 0, show: 1, lean: 0 };
   }
   const walkOf = (w, style, tipsy) => { const k = style + (tipsy ? 16 : 0); if (w.style !== k) { const s = STYLES[style & 15]?.[0] || 'plain'; w.style = k; w.walk = bank.clips.get(walkClip(w.kid && s === 'plain' ? 'kid' : s, { seed: w.seed, female: w.m.female, tipsy })); } return w.walk; };
   const sizeOf = w => w.m.shape.info.scale * (w.m.look.scale || 1);
@@ -99,8 +109,9 @@ export async function createWalkers({ archs, look: colours, dress }) {
     begin(dt, camera, height) { clock += dt; used = 0; hidden = false; camera.getWorldPosition(stage.eye ||= camera.position.clone()); Object.assign(eye, { x: stage.eye.x, y: stage.eye.y, z: stage.eye.z }); focal = height / 2 * camera.projectionMatrix.elements[5]; wantClose = 0; },
     // One walker of this frame. Returns where the handle of the umbrella is, when `held` and close enough to matter.
     add(w, x, y, z, yaw, p, gait, style, show, { waiting = false, held = false, tipsy = false, turn = 0, seen = true, fall = 0, plain = false } = {}) {
-      if (!w?.m.shape.mesh) return null; if (w.born < 0) w.born = clock; const own = held && w.body && w.palm(), ox = w.x, oy = w.y, oz = w.z; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.lean = turn; w.phase = p; w.show = show * Math.min(1, (clock - w.born) / FADE); w.fall = fall; w.seenAt = clock; list[used++] = w; above = plain;
+      if (!w?.m.shape.mesh) return null; const own = held && w.body && w.palm(), ox = w.x, oy = w.y, oz = w.z; w.x = x; w.y = y; w.z = z; w.yaw = yaw; w.lean = turn; w.phase = p; w.fall = fall; w.seenAt = clock; list[used++] = w; above = plain;
       choose(w, gait, style, waiting, held, tipsy); const d = Math.max(1, Math.hypot(x - eye.x, y + 1.2 - eye.y, z - eye.z)), sharp = focal / d;
+      w.show = show * arrival(w, clock, d);
       if (w.show >= .99 && !plain && (w.body ? sharp > levels.sharp * KEEP * fit : seen && sharp > levels.sharp * .93 * fit)) { wantClose++; if (!w.body) engage(w); } else if (w.body && (plain || w.show < .9 || sharp < levels.sharp * KEEP * fit)) release(w);
       if (w.body) { const b = w.body; b.position.set(x, y, z); b.yaw = yaw; b.clip = w.e.clip.name; b.phase = rowsOf(w, rows); }
       if (!held || !w.e.grip || sharp < 4) return null;
