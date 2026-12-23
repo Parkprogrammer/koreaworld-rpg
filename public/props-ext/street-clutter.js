@@ -609,7 +609,7 @@ export function createStreetClutter({ THREE }, scene) {
     { const h = hourNow(), glow = g?.streetlights?.glow; uScN.value = Number.isFinite(glow) ? Math.min(1, glow) : h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0; } // light boxes go on with the street lamps
     if (!P || !g.streamer?.shopsAt) return;
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0); // hydrants, poles, subway exits and guide tiles arrive later
-    if (k === key) return;
+    if (k === key || globalThis.__koopRush) return;
     if (!page) { // painted and shaped once, a piece a frame
       const steps = making ? null : setup(), work = globalThis.__koopWork;
       if (steps && work) making = work.run(steps).then(run, e => console.warn('street-clutter', e));
