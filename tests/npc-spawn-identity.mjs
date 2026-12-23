@@ -420,7 +420,7 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     assert.equal(frames.length, 0, 'ignore a second skip while settling the first');
     housing.resolve(wallet);
     await tick();
-    assert.deepEqual(charges, [3000, 3000, 10400]);
+    assert.deepEqual(charges, [3000, 3000, dayCost]);
     assert.equal(summaries().length, before + 1);
     assert.ok(summaries().at(-1).includes('쓴 돈 ' + spent.toLocaleString() + '원'));
     game.ensureQuests = async () => wallet;
