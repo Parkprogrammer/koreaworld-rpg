@@ -202,15 +202,17 @@ function unitSidoShort(u) {
 }
 
 function regionLabelEn(region) {
-  if (!region || region === 'all' || region === '전국') return 'nationwide';
-  if (region === '서울' || region === 'seoul') return 'Seoul';
-  return SIDO_EN[region] || String(region);
+  const r = safeStr(region, 32);
+  if (!r || r === 'all' || r === '전국') return 'nationwide';
+  if (r === '서울' || r === 'seoul') return 'Seoul';
+  return SIDO_EN[r] || r;
 }
 
 function regionLabelKo(region) {
-  if (!region || region === 'all') return '전국';
-  if (region === 'seoul') return '서울';
-  return String(region);
+  const r = safeStr(region, 32);
+  if (!r || r === 'all') return '전국';
+  if (r === 'seoul') return '서울';
+  return r;
 }
 
 const SEOUL_SHARE_KEYS = govModel.SECTORS.map(([id]) => id);
@@ -365,7 +367,7 @@ function sanitizeUnitMap(rawObj, maxKeys = 16) {
   let count = 0;
   for (const k of Object.getOwnPropertyNames(rawObj)) {
     if (count >= maxKeys) break;
-    const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32);
+    const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32).trim();
     if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
     const n = safeNum(rawObj[k]);
     if (Number.isFinite(n)) {
@@ -469,7 +471,7 @@ function sanitizeMicro(prev, raw) {
     let count = 0;
     for (const k of Object.getOwnPropertyNames(raw.activities)) {
       if (count >= 24) break;
-      const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32);
+      const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32).trim();
       if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
       const num = safeNum(raw.activities[k]);
       if (Number.isFinite(num) && num >= 0) {
@@ -667,16 +669,16 @@ function restoreEconState(B, raw) {
 }
 
 function shockMatchesSeoul(shock) {
-  const r = String(shock.region || 'all').toLowerCase();
+  const r = (safeStr(shock?.region, 32) || 'all').toLowerCase();
   return r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || r.endsWith('구');
 }
 
 function shockMatchesSido(shock, sido) {
-  const r = String(shock.region || 'all').toLowerCase();
+  const r = (safeStr(shock?.region, 32) || 'all').toLowerCase();
   if (r === 'all' || r === '전국') return true;
   if (r === 'seoul' && sido === '서울') return true;
   if (sido === '서울' && r.endsWith('구')) return true;
-  return r === String(sido).toLowerCase();
+  return r === safeStr(sido, 32).toLowerCase();
 }
 
 export class MacroEngine {
@@ -1370,8 +1372,9 @@ export class MacroEngine {
     }
 
     const cycle = this.calibration.cycles + 1;
-    const utcMs = Number.isFinite(Number(cleanOpts.utcMs))
-      ? Number(cleanOpts.utcMs)
+    const rawUtcMs = safeNum(cleanOpts.utcMs);
+    const utcMs = Number.isFinite(rawUtcMs)
+      ? rawUtcMs
       : cleanOpts._deterministic
         ? this._simUtcMs()
         : Date.now();
@@ -1738,7 +1741,7 @@ export class MacroEngine {
     if (!spec || typeof spec !== 'object') {
       return { ok: false, error: 'shock spec must be an object' };
     }
-    const action = String(spec.action || 'add').toLowerCase();
+    const action = (safeStr(spec.action, 32) || 'add').toLowerCase();
 
     if (action === 'clear_all') {
       const count = this.shocks.length;
@@ -1758,10 +1761,13 @@ export class MacroEngine {
     }
 
     if (action === 'clear') {
+      const clearId = safeStr(spec.id, 64);
+      const clearKind = safeStr(spec.kind, 32).trim();
+      const clearRegion = safeStr(spec.region, 32);
       const before = this.shocks.length;
       this.shocks = this.shocks.filter(s => {
-        if (spec.id && s.id === spec.id) return false;
-        if (!spec.id && spec.kind && s.kind === spec.kind && (!spec.region || s.region === spec.region)) return false;
+        if (clearId && s.id === clearId) return false;
+        if (!clearId && clearKind && s.kind === clearKind && (!clearRegion || s.region === clearRegion)) return false;
         return true;
       });
       const cleared = before - this.shocks.length;
@@ -1769,8 +1775,8 @@ export class MacroEngine {
       if (cleared > 0) {
         this._pushNews({
           scope: 'shock',
-          region: regionLabelKo(spec.region),
-          topic: spec.kind || 'clear',
+          region: regionLabelKo(clearRegion),
+          topic: clearKind || 'clear',
           severity: 'info',
           headlineKo: `외부 충격 ${cleared}건이 해제되었습니다.`,
           headlineEn: `Cleared ${cleared} active shock(s).`,
@@ -1779,7 +1785,7 @@ export class MacroEngine {
       return { ok: true, cleared, shocks: this.shocks.map(s => ({ ...s })), directives: this.getDirectives() };
     }
 
-    const kind = String(spec.kind || '').trim();
+    const kind = safeStr(spec.kind, 32).trim();
     if (!SUPPORTED_SHOCK_KINDS.includes(kind)) {
       return { ok: false, error: `unsupported shock kind: ${kind}`, supportedKinds: [...SUPPORTED_SHOCK_KINDS] };
     }
@@ -1787,9 +1793,9 @@ export class MacroEngine {
     const severity = r2(clamp(finiteOr(spec.severity, 0.5), 0.05, 1.0));
     const startDay = Math.max(0, Math.floor(finiteOr(spec.startDay, this.gameDay)));
     const durationDays = Math.floor(clamp(finiteOr(spec.durationDays, 7), 1, 365));
-    const region = spec.region ? String(spec.region).slice(0, 32) : 'all';
-    const id = spec.id ? String(spec.id).slice(0, 64) : `shock-${++this.shockSeq}`;
-    const label = spec.label ? String(spec.label).slice(0, 80) : meta.ko;
+    const region = safeStr(spec.region, 32) || 'all';
+    const id = safeStr(spec.id, 64) || `shock-${++this.shockSeq}`;
+    const label = safeStr(spec.label, 80) || meta.ko;
 
     const shock = {
       id,
@@ -1799,8 +1805,8 @@ export class MacroEngine {
       startDay,
       durationDays,
       label,
-      weather: spec.weather !== undefined ? spec.weather : meta.weather,
-      event: spec.event !== undefined ? spec.event : meta.event,
+      weather: spec.weather !== undefined ? (spec.weather === null ? null : (safeStr(spec.weather, 32) || null)) : meta.weather,
+      event: spec.event !== undefined ? (spec.event === null ? null : (safeStr(spec.event, 32) || null)) : meta.event,
     };
 
     const existingIdx = this.shocks.findIndex(s => s.id === id);
@@ -2222,15 +2228,15 @@ export class MacroEngine {
           .filter(s => s && typeof s === 'object' && SUPPORTED_SHOCK_KINDS.includes(s.kind))
           .slice(-MAX_SHOCKS)
           .map(s => ({
-            id: String(s.id || `shock-${++this.shockSeq}`),
+            id: safeStr(s.id, 64) || `shock-${++this.shockSeq}`,
             kind: s.kind,
-            region: String(s.region || 'all'),
+            region: safeStr(s.region, 32) || 'all',
             severity: r2(clamp(finiteOr(s.severity, 0.5), 0.05, 1)),
             startDay: Math.max(0, Math.floor(finiteOr(s.startDay, 0))),
             durationDays: Math.floor(clamp(finiteOr(s.durationDays, 7), 1, 365)),
-            label: String(s.label || SHOCK_LABELS[s.kind].ko),
-            weather: s.weather ?? null,
-            event: s.event ?? null,
+            label: safeStr(s.label, 80) || SHOCK_LABELS[s.kind].ko,
+            weather: s.weather === null || s.weather === undefined ? null : (safeStr(s.weather, 32) || null),
+            event: s.event === null || s.event === undefined ? null : (safeStr(s.event, 32) || null),
           }))
       : [];
     this.shockSeq = Math.max(this.shocks.length, Math.floor(finiteOr(data.shockSeq, this.shocks.length)));

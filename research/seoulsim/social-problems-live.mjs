@@ -596,12 +596,13 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
   const alphaShock = 0.25;
   const alphaStruct = 0.15;
 
-  // Citywide shock severity peaks
+  // Citywide shock severity peaks (restricted to shocks matching at least one Seoul gu)
   let maxHeatSev = 0;
   let maxRainSev = 0;
   let maxStrikeSev = 0;
   for (const s of shocks) {
     if (!s || typeof s !== 'object') continue;
+    if (!data.gus.some(g => shockMatchesGu(s, g.name))) continue;
     const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
     if (s.kind === 'heatwave' && sev > maxHeatSev) maxHeatSev = sev;
     if (s.kind === 'weather' && sev > maxRainSev) maxRainSev = sev;

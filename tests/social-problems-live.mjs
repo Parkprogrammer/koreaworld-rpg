@@ -465,7 +465,117 @@ async function run() {
     }
   }
 
-  console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, hardening, HTTP 200/401)');
+  // 14. Non-Seoul regional shocks (부산, 제주, 대구, empty-suffix 서울/) must not leak into Seoul alerts or nightShelterOpenShare
+  const stDirectBase = initSocialProblemsState(data);
+  stepSocialProblemsWeek(stDirectBase, {});
+  const snapDirectBase = summarizeSocialProblems(stDirectBase);
+
+  const nonSeoulRegions = ['부산', '제주', '대구', '서울/', '서울/   '];
+  const socialShockKinds = ['heatwave', 'weather', 'transit_strike'];
+  for (const region of nonSeoulRegions) {
+    for (const kind of socialShockKinds) {
+      const stReg = initSocialProblemsState(data);
+      stepSocialProblemsWeek(stReg, {
+        activeShocks: [{ kind, region, severity: 1.0 }],
+      });
+      const snapReg = summarizeSocialProblems(stReg);
+      assert.deepEqual(
+        snapReg,
+        snapDirectBase,
+        `direct stepSocialProblemsWeek ${region} ${kind} must leave Seoul socialProblems bit-exact identical to baseline`,
+      );
+    }
+  }
+
+  // MacroEngine path: non-Seoul regional shocks must not flip Seoul alerts, nightShelterOpenShare, uncoveredNight, or shock-coupled district metrics
+  const engRegBase = new MacroEngine({ seed: 2026 });
+  engRegBase.stepWeek(1);
+  const spRegBase = engRegBase.getSocialProblemsSnapshot();
+  for (const region of ['부산', '제주', '대구', '서울/']) {
+    for (const kind of socialShockKinds) {
+      const engReg = new MacroEngine({ seed: 2026 });
+      engReg.applyShock({ kind, region, severity: 1.0, durationDays: 14 });
+      engReg.stepWeek(1);
+      const spReg = engReg.getSocialProblemsSnapshot();
+      assert.equal(spReg.domains.heat.heatwaveAlertActive, false, `MacroEngine ${region} ${kind} must not trigger Seoul heatwaveAlertActive`);
+      assert.equal(spReg.domains.flood.flashFloodAlertActive, false, `MacroEngine ${region} ${kind} must not trigger Seoul flashFloodAlertActive`);
+      assert.equal(spReg.domains.commute.transitDisruptionActive, false, `MacroEngine ${region} ${kind} must not trigger Seoul transitDisruptionActive`);
+      assert.equal(spReg.domains.heat.nightShelterOpenShare, spRegBase.domains.heat.nightShelterOpenShare);
+      assert.equal(spReg.domains.heat.uncoveredNight, spRegBase.domains.heat.uncoveredNight);
+      assert.equal(spReg.vulnerabilityIndex, spRegBase.vulnerabilityIndex);
+      assert.deepEqual(spReg.domains.ems, spRegBase.domains.ems);
+      assert.deepEqual(spReg.domains.heat, spRegBase.domains.heat);
+      assert.deepEqual(spReg.domains.lonely, spRegBase.domains.lonely);
+      assert.deepEqual(spReg.domains.commute, spRegBase.domains.commute);
+      assert.deepEqual(spReg.domains.flood, spRegBase.domains.flood);
+      for (let i = 0; i < 25; i++) {
+        const dBase = spRegBase.districts[i];
+        const dReg = spReg.districts[i];
+        for (const f of ['emsArrivalMin', 'emsSurvivalRate', 'heatUncovered', 'isoSimRate', 'isoSurveyEqRate', 'commuteMeanMin', 'commuteOver60', 'floodWeakFar']) {
+          assert.equal(dReg[f], dBase[f], `MacroEngine ${region} ${kind} district ${dBase.name}.${f} must match baseline`);
+        }
+      }
+      // For weather and transit_strike (no national demography heatwave stress), entire snapshot is bit-exact identical
+      if (kind !== 'heatwave') {
+        assert.deepEqual(spReg, spRegBase, `MacroEngine ${region} ${kind} must leave entire Seoul socialProblems snapshot bit-exact identical`);
+      }
+    }
+  }
+
+  // Genuine Seoul gu shock (강남구 and 서울/강남구) must still trigger Seoul alerts
+  const stSeoulGu = initSocialProblemsState(data);
+  stepSocialProblemsWeek(stSeoulGu, {
+    activeShocks: [{ kind: 'heatwave', region: '서울/강남구', severity: 1.0 }],
+  });
+  const snapSeoulGu = summarizeSocialProblems(stSeoulGu);
+  assert.equal(snapSeoulGu.domains.heat.heatwaveAlertActive, true, '서울/강남구 heatwave must activate heatwaveAlertActive');
+  assert.ok(snapSeoulGu.domains.heat.nightShelterOpenShare > 0, '서울/강남구 heatwave must open night shelters');
+
+  // 15. >32-char whitespace-padded forbidden keys and hostile applyShock / calibrateNow / importCheckpoint inputs
+  const paddedConstructor = 'constructor' + ' '.repeat(25) + 'x';
+  const paddedProto = '__proto__' + ' '.repeat(25) + 'x';
+  const paddedToString = 'toString' + ' '.repeat(26) + 'z';
+  const engPad = new MacroEngine({ seed: 2026 });
+  engPad.ingestMicro({
+    activities: { [paddedConstructor]: 2, [paddedProto]: 3, [paddedToString]: 4, work: 0.4 },
+    cognition: {
+      sampleCount: 15,
+      roleShares: { [paddedConstructor]: 0.5, [paddedProto]: 0.5, neighbor_helper: 0.2 },
+      norms: { [paddedConstructor]: 0.5, mutual_aid: 0.6 },
+      civicNorms: { [paddedToString]: 0.5, seniorCare: 0.7 },
+    },
+  });
+  const padMicro = engPad.getMicroSummary();
+  for (const fk of ['constructor', '__proto__', 'toString']) {
+    assert.equal(Object.hasOwn(padMicro.activities, fk), false, `activities must strip >32-char padded ${fk}`);
+    assert.equal(Object.hasOwn(padMicro.cognition.roleShares, fk), false, `roleShares must strip >32-char padded ${fk}`);
+    assert.equal(Object.hasOwn(padMicro.cognition.norms, fk), false, `norms must strip >32-char padded ${fk}`);
+    assert.equal(Object.hasOwn(padMicro.cognition.civicNorms, fk), false, `civicNorms must strip >32-char padded ${fk}`);
+  }
+  assert.equal(padMicro.activities.work, 0.4);
+  assert.equal(padMicro.cognition.roleShares.neighbor_helper, 0.2);
+
+  // Hostile applyShock, calibrateNow, and importCheckpoint shocks must not throw TypeError
+  const shockBadRegion = engPad.applyShock({
+    kind: 'heatwave',
+    region: { toString: 1 },
+    id: { toString: 1 },
+    label: { toString: 1 },
+    severity: 0.5,
+  });
+  assert.equal(shockBadRegion.ok, true);
+  assert.equal(shockBadRegion.shock.region, 'all');
+  const shockBadAction = engPad.applyShock({ action: { toString: 1 }, kind: { toString: 1 } });
+  assert.equal(shockBadAction.ok, false);
+  const calBadUtc = engPad.calibrateNow({ utcMs: { toString: 1 }, force: true });
+  assert.equal(calBadUtc.ok, true);
+  assert.ok(Number.isFinite(calBadUtc.utcMs));
+  const ckptHostileShock = engPad.exportCheckpoint();
+  ckptHostileShock.shocks = [{ kind: 'heatwave', region: { toString: 1 }, id: { toString: 1 }, label: { toString: 1 }, severity: 0.5 }];
+  assert.equal(engPad.importCheckpoint(ckptHostileShock), true);
+  assert.equal(engPad.shocks[0].region, 'all');
+
+  console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, regional shock isolation, hardening, HTTP 200/401)');
 }
 
 run().catch(err => {
