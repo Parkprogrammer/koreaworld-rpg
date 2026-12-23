@@ -16,7 +16,7 @@ const SKIP = /묘|사당|향교|서원/;
 // 절 이름: 'OO사'(두 글자 넘게; 청사, 역사(역 건물), 객사, 당사 아님) 낱말. 'OO사지'(절터)는 낱말 끝이 '지'라 안 걸림
 export function templeName(name) {
   if (typeof name !== 'string' || SKIP.test(name)) return null;
-  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당)사$/.test(w)) return w;
+  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당|현충)사$/.test(w)) return w;
   return null;
 }
 // heroLandmarks -> [{ id, name, x, z }]: 같은 이름 절이 400 m 안에 여러 항목(대웅전, 일주문)이면 하나로
@@ -82,7 +82,7 @@ export const TEMPLES = [
   ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],
   ["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],
   ["chuncheon-cheongpyeongsa-hoejeonmun","청평사",37.98616,127.80896],["inje-baekdamsa","백담사",38.16510,128.37453],
-  ["hongcheon-sutasa","수타사",37.69854,127.95923],["asan-hyeonchungsa","현충사",36.81134,127.03229],
+  ["hongcheon-sutasa","수타사",37.69854,127.95923],
 ];
 export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, name, x, z }; });
 export function templeAt(sites, x, z) {
