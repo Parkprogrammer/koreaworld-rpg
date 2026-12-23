@@ -1642,6 +1642,8 @@ export function* landmarkSteps({
             }
             // A baked pool of light on a surface still needs the day shadow pass.
             o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
+            // Rafters and hip ridges sit under or on a roof that casts the shadow already
+            if (o.userData.strips) o.castShadow = false;
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }

@@ -62,7 +62,7 @@ export class Frame {
 
 /** Upright rectangle from (u0, v0) to (u1, v1), looking to the side `out` ([du, dv]). m0: metres already used along the row. */
 export function wall(M, F, [u0, v0], [u1, v1], y0, y1, out, row, { hex = COL.white, m0 = 0, f0 = 0, f1 = 1, scale = 1 } = {}) {
-  const L = Math.hypot(u1 - u0, v1 - v0) * scale, plain = row === 'plain';
+  const L0 = Math.hypot(u1 - u0, v1 - v0) * scale, L = row === 'plank' ? Math.min(L0, 1.7) : L0, plain = row === 'plain';
   const q = (m, f) => plain ? PLAIN : at(row, m0 + m, f);
   M.face('atlas', [F.p(u0, y0, v0), F.p(u1, y0, v1), F.p(u1, y1, v1), F.p(u0, y1, v0)], [q(0, f0), q(L, f0), q(L, f1), q(0, f1)], hex, F.d(...out));
 }
