@@ -25,14 +25,12 @@ export const local = (x,z) => [c*(x-X)-s*(z-Z),s*(x-X)+c*(z-Z)];
 // Each changed sample stays over 14 m behind the fence. A 10 m grid cell
 // projects to 10*(cos(.408)+sin(.408)) = 13.15 m along either local axis.
 // Both copies of a sample at the 1 km seam use the same row.
+// paint-yards-seoul.mjs lays bare soil (12) in the excavation, but not at these three points beside small structures.
+const SOIL = 12, unpainted = new Set(['7550,5910','7480,5930','7440,5990']);
 export function yardTile(input) {
   const t = decodeTerrainTile(input), {tx,tz,n,cell,x0,z0} = t;
   assert.ok(tx===7 && (tz===5 || tz===6) && n===105 && cell===10);
   const grass = new Set(survey.grass.map(p=>p.toString()));
-  // The construction polygon covers the entire cut. paint-yards-seoul leaves
-  // urban cover within 2 m of a collapsed footprint (seoul-road-cells).
-  // Keep the exceptions in world coordinates so the two tile halos agree.
-  const retainedUrban = new Set(survey.retainedUrban.map(p=>p.toString()));
   const before = { ...t, heights:t.heights.slice(), cover:t.cover.slice() };
   const after = { ...t, heights:t.heights.slice(), cover:t.cover.slice() };
   for (const [z,x,heights] of survey.heights) {
@@ -41,11 +39,11 @@ export function yardTile(input) {
     heights.forEach((height,k)=>{
       const a = x+k*cell, [u,v] = local(a,z);
       assert.ok(Math.abs(u)<110 && Math.abs(v)<127 && height>100 && height<230);
-      const i = j*n+(a-x0)/cell, point = [a,z].toString();
+      const i = j*n+(a-x0)/cell;
       before.heights[i] = height/10;
-      before.cover[i] = grass.has(point) ? 2 : 0;
+      before.cover[i] = grass.has([a,z].toString()) ? 2 : 0;
       after.heights[i] = floorY;
-      after.cover[i] = retainedUrban.has(point) ? 0 : 12;
+      after.cover[i] = unpainted.has([a,z].toString()) ? 0 : SOIL;
     });
   }
   const out = [before,after].map(row=>Buffer.from(encodeTerrainTile(row)));
