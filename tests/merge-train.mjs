@@ -69,6 +69,12 @@ const pair = drive(ten, set => set.includes(3) && set.includes(8));
 assert.equal(pair.dropped.length, 1, 'two that only clash with each other lose one');
 assert.equal(pair.landed.length, 9);
 
+// Urgent PRs ride in a group of their own, ahead of everyone else.
+assert.deepEqual(nextTrials([1, 2, 3, 4], [], 2, [2, 4]), { trials: [[2, 4], [1, 3]], later: [] });
+assert.deepEqual(nextTrials([1, 2, 3, 4, 5], [[3], [5]], 2, [2]), { trials: [[2], [3]], later: [[5]] }, 'the rest comes back by itself');
+assert.deepEqual(nextTrials([1, 2], [], 1, [2]), { trials: [[2]], later: [] });
+assert.deepEqual(nextTrials([2], [], 2, [2]).trials, [[2]]);
+
 // Tests name every bad PR in one go, including one that only clashes with an earlier one.
 const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
 const x = ['tests/x.mjs'], y = 'tests/y.mjs';
