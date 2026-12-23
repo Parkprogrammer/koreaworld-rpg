@@ -50,8 +50,10 @@ if (spotLight.decay < 0.) {
   // Between two masts more light falls on a face than on the pavement. The rest
   // comes back from the ground, shop windows and signs all around (estimate).
   if (inSpotLightMap) {
-    directLight.direction = normalize(spotLight.direction * .7 + mat3(viewMatrix) * vec3(glowSide.x, 0., glowSide.y) * (.9 / max(1., length(glowSide))) + geometryNormal * .8);
-    directLight.color = spotLight.color * spotColor.rgb * (1.3 * lit / (1. + .3 * glowSum));
+    // Keep the key light aimed from the lamp. A large normal bias lights
+    // both cheeks equally. Roll off overlapping pools before skin clips.
+    directLight.direction = normalize(spotLight.direction * .78 + mat3(viewMatrix) * vec3(glowSide.x, 0., glowSide.y) * (.9 / max(1., length(glowSide))) + geometryNormal * .39);
+    directLight.color = spotLight.color * spotColor.rgb * (1.1 * lit / (1. + .57 * glowSum));
   }
 #endif
   directLight.visible = true;
