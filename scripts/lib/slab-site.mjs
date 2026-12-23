@@ -4,10 +4,12 @@
 // may be drawn in to its wall line so that it carries the collision unseen.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk, encodeChunk, decodeHLOD, encodeHLOD, decodeTerrainTile, encodeTerrainTile } from '../../src/chunk-format.js';
 import { heightAt } from '../bake-props.mjs';
 import { fixed, installRetail } from './retail-install.mjs';
+import { hideBuildings } from './hide-buildings.mjs';
+import { isHiddenFootprint } from './carriageway-buildings.mjs';
 
 const read=path=>readFileSync('public/'+path);
 const hash=raw=>createHash('sha256').update(raw).digest('hex');
@@ -74,12 +76,88 @@ function regrade(levels,updates) {
   updates.set(file,Buffer.from(encodeTerrainTile({...tile,heights})));
 }
 
+// Houses that made way for the real building. They keep their index as a point.
+// rows: [{index, key, now?}] of one tile. key is the hash of the source record.
+// now is the height of a lot that rebuildParcels has already given to its successor.
+export function hideParcels(tile,rows) {
+  const manTxt=read('chunks/manifest.json').toString(), manifest=JSON.parse(manTxt), ck=tile.replace('_',',');
+  const meta=manifest.chunks[ck], buf=read('chunks/'+meta.file), dec=decodeChunk(buf), targets=[];
+  for(const {index,key,now} of rows) {
+    const b=dec.buildings[index];
+    if(isHiddenFootprint(b.pts) || b.hEst && Math.abs(b.h-now)<.051)continue;
+    assert.equal(hash(JSON.stringify(b)),key,'review parcel '+index);
+    const [cx,cz]=centre(b.pts);
+    targets.push({ck,bi:index,h:b.h,P:b.pts,cx,cz});
+  }
+  if(!targets.length)return;
+  assert.ok(process.argv.includes('--write'),'old houses still stand in '+tile);
+  hideBuildings({ROOT:process.cwd(),manifest,manTxt,chunks:new Map([[ck,{ck,meta,buf,dec}]]),targets,tag:'old houses',keepSigns:true});
+}
+
+// Give a retired parcel the outline and height of the building that replaced it.
+// rows: [{index, pts, h, k, tint}]. Its far block is added again.
+export function rebuildParcels(tile,rows) {
+  const manTxt=read('chunks/manifest.json').toString(), manifest=JSON.parse(manTxt);
+  const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file, raw=read(path);
+  const {tx,tz,buildings,roads}=decodeChunk(raw), far=manifest.hlod.file, sky=read(far), blocks=decodeHLOD(Uint8Array.from(sky).buffer);
+  for(const {index,pts,h,k,tint:[r,g,b]} of rows) {
+    const t=buildings[index], at=centre(t.pts);
+    assert.ok(isHiddenFootprint(t.pts) || t.hEst && Math.abs(t.h-h)<.051 && Math.hypot(...centre(pts.flat()).map((v,i)=>v-at[i]))<.1,'review parcel '+index);
+    Object.assign(t,{pts:Float32Array.from(pts.flat()),h,k,hEst:1});
+    // Boxes of the far city are upright here: these lots follow the street grid.
+    const [x0,x1]=[Math.min,Math.max].map(f=>f(...pts.map(p=>p[0]))), [z0,z1]=[Math.min,Math.max].map(f=>f(...pts.map(p=>p[1])));
+    const cx=(x0+x1)/2,cz=(z0+z1)/2;
+    if(!blocks.some(q=>Math.hypot(q.cx-cx,q.cz-cz)<.1&&Math.abs(q.h-h)<.1))
+      blocks.push({cx,cz,w:x1-x0,d:z1-z0,h,r,g,b,kind:k,yaw:0});
+  }
+  const next=Buffer.from(encodeChunk(tx,tz,buildings,roads)), sky2=Buffer.from(encodeHLOD(blocks));
+  if(next.equals(raw) && sky2.equals(sky))return;
+  assert.ok(process.argv.includes('--write'),'rebuild the lots of '+tile);
+  info.bytes=next.length;
+  info.maxH=Math.round(Math.max(...buildings.map(t=>t.h)));
+  manifest.hlod.blocks=blocks.length; manifest.hlod.bytes=sky2.length;
+  if(manifest.stats) { manifest.stats.hlodBlocks=blocks.length; manifest.stats.hlodBytes=sky2.length; }
+  const from=hash(raw),to=hash(next), table='data/arch-map/index.json', inst='data/arch-inst/'+tile+'.bin';
+  const text=read(table).toString(), bytes=read(inst);
+  assert.equal(text.split(from).length,2);
+  bytes.write(to,16,'hex');
+  for(const [f,v] of [[path,next],[far,sky2],[table,text.replace(from,to)],[inst,bytes],['chunks/manifest.json',JSON.stringify(manifest)]])
+    writeFileSync('public/'+f,v);
+}
+
+// Drop shop signs of retired houses that no wall within 12.5 m can carry.
+export function pruneSigns(tile) {
+  const manifest=JSON.parse(read('chunks/manifest.json').toString()), info=manifest.chunks[tile.replace('_',',')];
+  if(!info.sFile)return;
+  const walls=[];
+  for(let i=-1;i<2;i++)for(let j=-1;j<2;j++) {
+    const [tx,tz]=tile.split('_').map(Number), near=manifest.chunks[(tx+i)+','+(tz+j)];
+    if(near)walls.push(...decodeChunk(read('chunks/'+near.file)).buildings.filter(b=>!isHiddenFootprint(b.pts)).map(b=>b.pts));
+  }
+  const carried=([x,z])=>walls.some(p=>{
+    let odd=false;
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
+      const ax=p[j],az=p[j+1],dx=p[i]-ax,dz=p[i+1]-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
+      if(Math.hypot(x-ax-t*dx,z-az-t*dz)<=12.4)return true;
+      if((p[i+1]>z)!==(az>z) && x<ax+dx*(z-az)/dz)odd=!odd;
+    }
+    return odd;
+  });
+  const file='chunks/'+info.sFile, signs=JSON.parse(read(file).toString()), kept=signs.filter(carried), lost=signs.length-kept.length;
+  if(!lost)return;
+  assert.ok(process.argv.includes('--write') && kept.length,'signs without a wall in '+tile);
+  info.s=kept.length;
+  if(manifest.stats && 'signs' in manifest.stats)manifest.stats.signs-=lost;
+  writeFileSync('public/'+file,JSON.stringify(kept));
+  writeFileSync('public/chunks/manifest.json',JSON.stringify(manifest));
+}
+
 export function installSlab(site,asset,coll,shapes,walls) {
   const {id,name,english,x,z,h,r}=site;
   const source=read('chunks/manifest.json').toString(), manifest=JSON.parse(source);
   assert.equal(JSON.stringify(manifest),source,'preserve manifest formatting');
   const fitHeight=updates=>{
-    lowerParcels(site,manifest,updates);
+    if(site.parcels)lowerParcels(site,manifest,updates);
     if(site.levels)regrade(site.levels,updates);
     // Map pins: {name, x, z, h, previous?} where previous is the name on record.
     for(const p of site.pins) {
