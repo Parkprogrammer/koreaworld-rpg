@@ -6,6 +6,7 @@
 // Many shop points stand on the street face, just outside: those go to the nearest wall within 2 m, whatever kind of building it belongs to.
 // Writes data/real-shops.json: { "tx,tz": [buildings in the chunk, step, step, ...] }. A running sum gives count + index + 1 of each building.
 // The first number drops a stale row after a chunk rebuild. A chunk with shops but no such building keeps its row, so that nothing is guessed there.
+// Towers whose own model already has its shops in glass (MODELLED) are left out, or a second front would stand in front of the first.
 // Usage: node scripts/bake-real-shops.mjs [--check], then node scripts/gen-worker-tables.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +33,9 @@ const toWall = (x, z, p) => {
   return best;
 };
 
+// Chunk, then a point on the outline (m) and the landmark model that draws its ground floor.
+const MODELLED = { '-3,8': [[-1122.8, 4346.7, 'yongsan-prugio-summit']] };
+
 const table = {};
 const found = { 2: 0, 6: 0 }, total = { 2: 0, 6: 0 };
 for (const [key, c] of Object.entries(chunks)) {
@@ -51,6 +55,7 @@ for (const [key, c] of Object.entries(chunks)) {
     }
     if (best >= 0 && KINDS[buildings[best].k]?.includes(kind)) holds.add(best);
   }
+  for (const [x, z] of MODELLED[key] || []) for (const i of holds) if (inside(x, z, buildings[i].pts) || toWall(x, z, buildings[i].pts) < 1) holds.delete(i);
   const row = [buildings.length];
   let last = -1;
   buildings.forEach(({ k }, i) => {
