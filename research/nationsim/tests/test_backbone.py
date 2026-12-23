@@ -1168,6 +1168,22 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(res["error"], "bad_request")
                 self.assertFalse(res["ok"])
 
+            # Non-finite float id (1e309 -> Infinity) must return strict JSON without Infinity
+            raw_inf_req = urllib.request.Request(
+                f"{base}/api/chat",
+                data='{"id": 1e309, "text": "안녕"}'.encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as inf_ctx:
+                urllib.request.urlopen(raw_inf_req, timeout=5.0)
+            self.assertEqual(inf_ctx.exception.code, 400)
+            inf_body = inf_ctx.exception.read().decode("utf-8")
+            self.assertNotIn("Infinity", inf_body)
+            inf_parsed = json.loads(inf_body, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+            self.assertEqual(inf_parsed["error"], "bad_request")
+            self.assertIsNone(inf_parsed["id"])
+
             _, _, wd_after = _http_req(f"{base}/api/world")
             self.assertTrue(wd_after["minds_connected"], "invalid chat ids must not poison minds_connected")
             self.assertEqual(_MockMindHandler.chat_calls, [], "invalid chat ids must not call mind-service")
@@ -1465,6 +1481,386 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             close_service(proc)
             fake_srv.shutdown()
             fake_srv.server_close()
+
+    def test_oracle_local_reply_and_snapshot_numeric_hardening(self):
+        # 1. Direct unit check of _oracle_local_reply, _macro_summary, and _build_world_snapshot
+        #    with hostile non-numeric, NaN, Inf, huge-int, and banned-punctuation inputs
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub._repo_context = {
+            "koreaIssues": {
+                "extinctionAndAging": {"measured": {"sigunguCount": 228, "extinctionRiskUnits": float("nan")}},
+                "seoulCityStructure": {"measured": {"publicSafetyAndCareFacts": "bad"}},
+            },
+            "digitalTwin": {"measured": {"buildings": 10**400}},
+        }
+        stub._calibration_summary = lambda: {"cycles": "bad"}
+        stub.hub = types.SimpleNamespace(
+            engine=types.SimpleNamespace(n=400),
+            agent_scale=1.0,
+            clock=WorldClock(),
+        )
+        stub.sim = {"game_s": 43200.0}
+        stub._activities = {"home": 200, "work": 200}
+        stub.hot = []
+        stub.minds_proxy = None
+        stub.macro_client = None
+        stub.mode = "idle"
+        stub.profile = "rtx5080-dev"
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 5,
+                "gameDay": 35,
+                "city": {"economy": {"cpiYoY": float("nan"), "unemployment": 3.4}, "governance": {"sat": float("inf")}},
+                "nation": {"economy": {"cpiYoY": 2.3, "rate": 10**400}, "governance": {"sat": True}},
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": 0.58,
+                    "age65SharePct": float("inf"),
+                    "extinctionRisk": {"units": 228, "riskUnits": 144, "highRiskUnits": "bad", "meanRiskIndex": float("nan")},
+                },
+            },
+            sentiment={
+                "sampleCount": "50",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": float("inf"),
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": 10**400},
+                    "tvdVsTargetShares": float("nan"),
+                },
+            },
+            news=[],
+            audit_report=None,
+            panel_survey=None,
+            cognition={
+                "sampleCount": "48",
+                "roles": {"neighbor_helper": 10, "bad\u2014role": float("nan")},
+                "roleShares": {"neighbor_helper": float("inf"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("nan"), "senior_check_in": 0.61},
+                "civicNorms": {"mutualAid": 0.58, "seniorCare": float("inf")},
+                "replanCountTotal": 10**400,
+                "replannedMinds": "bad",
+                "replanRate": float("nan"),
+                "lastShockTrigger": "heatwave\u2014alert",
+            },
+        )
+
+        snap = stub._build_world_snapshot()
+        # Strict JSON serialization with allow_nan=False must succeed
+        snap_json = json.dumps(snap, allow_nan=False)
+        self.assertIsNone(snap["macro_summary"]["seoul"]["cpiYoY"])
+        self.assertEqual(snap["macro_summary"]["seoul"]["unemployment"], 3.4)
+        self.assertIsNone(snap["macro_summary"]["nation"]["rate"])
+        self.assertIsNone(snap["macro_summary"]["nation"]["sat"])
+        self.assertIsNone(snap["macro_summary"]["demography"]["nationalTfr"])
+        self.assertIsNone(snap["sentiment"]["lonelyRate"])
+        self.assertIsNone(snap["sentiment"]["stressRate"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["totalPerDay"])
+        self.assertIsNone(snap["sentiment"]["contacts"]["byLayer"]["household"])
+        self.assertEqual(snap["sentiment"]["contacts"]["byLayer"]["work"], 1.5)
+        self.assertEqual(snap["cognition_summary"]["sampleCount"], 48)
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["neighbor_helper"])
+        self.assertIsNone(snap["cognition_summary"]["roleShares"]["senior_care_ally"])
+        self.assertIsNone(snap["cognition_summary"]["norms"]["mutual_aid"])
+        self.assertEqual(snap["cognition_summary"]["norms"]["senior_check_in"], 0.61)
+        self.assertIsNone(snap["cognition_summary"]["replanCountTotal"])
+        self.assertNotIn("\u2014", snap["cognition_summary"]["lastShockTrigger"])
+        self.assertNotIn("NaN", snap_json)
+        self.assertNotIn("Infinity", snap_json)
+
+        hostile_world = {
+            "agents": 10**400,
+            "agent_scale": "bad",
+            "clock": {"hour": float("nan")},
+            "activities": {"home": 10**400, "work": "bad"},
+            "macro_summary": {
+                "week": "bad",
+                "seoul": {"cpiYoY": float("nan"), "unemployment": float("inf"), "sat": 62.0},
+                "nation": {"cpiYoY": 2.3, "unemployment": "bad", "rate": 10**400},
+                "activeShocks": "bad",
+                "demography": {
+                    "nationalTfr": float("nan"),
+                    "seoulTfr": float("inf"),
+                    "age65SharePct": "bad",
+                    "youthRetentionIndex": 1.05,
+                    "extinctionRiskUnits": 144,
+                    "units": 228,
+                    "highRiskUnits": 10**400,
+                    "meanRiskIndex": float("nan"),
+                },
+            },
+            "sentiment": {
+                "sampleCount": "42",
+                "meanMood": float("nan"),
+                "lonelyRate": "bad",
+                "stressRate": 10**400,
+                "contacts": {
+                    "totalPerDay": "4.81",
+                    "byLayer": {"household": float("nan"), "work": 1.5, "school": "bad", "community": 10**400, "transit": 0.15},
+                    "tvdVsTargetShares": float("inf"),
+                },
+            },
+            "panel_summary": {
+                "sampleCount": "30",
+                "weightedLifeSat": float("nan"),
+                "sdRatioVsRef": 10**400,
+                "modeCollapseRisk": "low",
+                "testRetestConsistency": float("inf"),
+            },
+            "cognition_summary": {
+                "sampleCount": "48",
+                "roleShares": {"neighbor_helper": float("nan"), "senior_care_ally": 10**400},
+                "norms": {"mutual_aid": float("inf"), "senior_check_in": "bad"},
+                "replanCountTotal": 10**400,
+            },
+            "audit_summary": {"status": "ok", "score": float("nan"), "gapCount": "bad"},
+        }
+        banned_prompt = "서울\u00b7수도권 \u2014 지역소멸 \u2013 진단"
+        for scope in ("nation", "city", "repo"):
+            reply = stub._oracle_local_reply(banned_prompt, scope, hostile_world)
+            self.assertIsInstance(reply, str)
+            self.assertGreater(len(reply), 20)
+            self.assertIn("시민 인지 및 역할, 동적 재계획 [모형 추정", reply)
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, reply)
+            self.assertNotIn("nan", reply.lower())
+            self.assertNotIn("inf", reply.lower())
+
+        # 2. Live loopback POST /api/oracle with banned punctuation in prompt -> HTTP 200 and clean reply
+        #    and GET /api/cognition (503 when minds not configured, 400 on empty/banned-punct id)
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            code, _, res = _http_req(
+                f"http://{host}:{port}/api/oracle",
+                method="POST",
+                body={"prompt": banned_prompt, "scope": "nation"},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, res["reply"])
+            self.assertNotIn("nan", res["reply"].lower())
+            self.assertNotIn("inf", res["reply"].lower())
+
+            c503, _, r503 = _http_req(f"http://{host}:{port}/api/cognition")
+            self.assertEqual(c503, 503)
+            self.assertFalse(r503["ok"])
+            self.assertEqual(r503["error"], "minds_not_configured")
+
+            c400_empty, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=")
+            self.assertEqual(c400_empty, 400)
+            c400_ws, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=%20%20")
+            self.assertEqual(c400_ws, 400)
+            c400_punct, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=bad%E2%80%94id")
+            self.assertEqual(c400_punct, 400)
+        finally:
+            close_service(proc)
+
+        # 3. Direct unit check of _get_cognition_payload validation on whitespace, non-str, and banned punct
+        stub.minds_url = "http://127.0.0.1:9999"
+        stub.mind_social_client = types.SimpleNamespace(get_cognition=lambda _mid=None: {"ok": True})
+        stub.http_pool = None
+
+        async def _check_bad_mids():
+            for bad in ("   ", "", 123, ["x"], "bad\u2014id", "bad\u2013id", "bad\u00b7id"):
+                code, payload = await stub._get_cognition_payload(bad)
+                self.assertEqual(code, 400, f"expected 400 for mid={bad!r}, got {code}")
+                self.assertFalse(payload["ok"])
+                self.assertEqual(payload["error"], "bad_request")
+                self.assertTrue(payload["estimated"])
+
+        asyncio.run(_check_bad_mids())
+
+    def test_social_problems_policy_advise_and_oracle_enrichment(self):
+        # 1. Strict _validate_policy_advise_payload parity checks
+        self.assertIsNone(backbone._validate_policy_advise_payload({}))
+        self.assertIsNone(backbone._validate_policy_advise_payload({"objective": "fertility", "weeks": 12, "maxCandidates": 6}))
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {
+                    "objective": "social_resilience",
+                    "weeks": 8,
+                    "packageIds": ["care_and_resilience"],
+                    "customCandidates": [
+                        {"id": "c1", "policy": {"seoul": {"wfh": 0.3, "share": {"safety": 0.25}}, "nation": {"share": {"welfare": 0.38}}}}
+                    ],
+                }
+            )
+        )
+        # Explicit null on optional-nullable fields remains valid (parity with policy-advisor.mjs)
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {"seed": None, "shocks": None, "packageIds": None, "customCandidates": None}
+            )
+        )
+        bad_payloads = (
+            {"weeks": 0},
+            {"weeks": 27},
+            {"weeks": True},
+            {"weeks": None},
+            {"maxCandidates": 0},
+            {"maxCandidates": 9},
+            {"maxCandidates": None},
+            {"objective": "bogus"},
+            {"objective": None},
+            {"calibrationMode": "invalid"},
+            {"calibrationMode": None},
+            {"seed": 10**400},
+            {"shocks": [{"kind": "heatwave"}] * 5},
+            {"packageIds": ["unknown_pkg"]},
+            {"packageIds": []},
+            {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+            {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
+            {"customCandidates": [{"id": "bad", "policy": {"seoul": {"share": {"welfare": 0.3}}}}]},
+            {"customCandidates": [{"id": "bad2", "policy": {"seoul": {"unknownLever": 1}}}]},
+            {"customCandidates": [{"id": "dup", "policy": {}}, {"id": "dup", "policy": {}}]},
+            {"__proto__": {"polluted": 1}},
+        )
+        for bad in bad_payloads:
+            err = backbone._validate_policy_advise_payload(bad)
+            self.assertIsNotNone(err, f"expected validation error for {bad}")
+
+        # 2. Oracle policy objective inference
+        self.assertEqual(backbone._infer_oracle_policy_objective("저출산과 어린이집 대책은?"), "fertility")
+        self.assertEqual(backbone._infer_oracle_policy_objective("물가와 월세 안정 방안"), "inflation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("독거노인 고립 해소 정책"), "isolation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("지방 소멸위험 대응"), "extinction_risk")
+        self.assertEqual(backbone._infer_oracle_policy_objective("폭염 쉼터와 반지하 침수 대책"), "social_resilience")
+        self.assertEqual(backbone._infer_oracle_policy_objective("파레토 최적 정책 비교"), "balanced")
+        self.assertIsNone(backbone._infer_oracle_policy_objective("오늘 날씨가 맑네요"))
+
+        # 3. Live loopback without macro configured: 503 on /api/social-problems & valid /api/policy/advise,
+        #    400 on invalid /api/policy/advise, and graceful 200 on policy /api/oracle even when macro is offline!
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            c_sp, _, r_sp = _http_req(f"{base}/api/social-problems")
+            self.assertEqual(c_sp, 503)
+            self.assertEqual(r_sp["error"], "macro_not_configured")
+
+            c_pa400, _, r_pa400 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"weeks": 999},
+            )
+            self.assertEqual(c_pa400, 400)
+            self.assertEqual(r_pa400["error"], "bad_request")
+
+            # Explicit null fields must return HTTP 400 even when macro is unconfigured/offline
+            for null_body in (
+                {"weeks": None},
+                {"maxCandidates": None},
+                {"objective": None},
+                {"calibrationMode": None},
+                {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+                {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
+            ):
+                c_null, _, r_null = _http_req(
+                    f"{base}/api/policy/advise",
+                    method="POST",
+                    body=null_body,
+                )
+                self.assertEqual(c_null, 400, f"expected HTTP 400 for {null_body}, got {c_null} ({r_null})")
+                self.assertEqual(r_null["error"], "bad_request")
+
+            c_pa503, _, r_pa503 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"objective": "balanced", "weeks": 6},
+            )
+            self.assertEqual(c_pa503, 503)
+            self.assertEqual(r_pa503["error"], "macro_not_configured")
+
+            c_orc, _, r_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "저출산 정책 대안을 비교해 주세요", "scope": "nation"},
+            )
+            self.assertEqual(c_orc, 200)
+            self.assertTrue(r_orc["ok"])
+            self.assertNotIn("policy_advice", r_orc)
+
+            # 4. Regression: POST /api/oracle with RFC 8259 overflow max_tokens (1e309 / -1e309 / Infinity / bool)
+            #    must return HTTP 200 (never HTTP 500 OverflowError)
+            for raw_json in (
+                '{"prompt": "정책 알려줘", "max_tokens": 1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": -1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": -Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": true}',
+            ):
+                req_raw = urllib.request.Request(
+                    f"{base}/api/oracle",
+                    data=raw_json.encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_raw, timeout=5.0) as resp:
+                    self.assertEqual(resp.status, 200)
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(parsed["ok"])
+
+            # GET /api/news with overflow/invalid limit returns HTTP 200
+            for lim in ("1e309", "-1e309", "Infinity", "bad"):
+                c_news, _, r_news = _http_req(f"{base}/api/news?limit={lim}")
+                self.assertEqual(c_news, 200)
+                self.assertTrue(r_news["ok"])
+
+            # 5. Offline validation parity: depth 11 and scrubText-normalized duplicate custom candidate IDs return HTTP 400 (not 503)
+            deep_11: dict = {"x": 1}
+            for _ in range(10):
+                deep_11 = {"n": deep_11}
+            for parity_bad in (
+                {"customCandidates": [{"id": "a b", "policy": {}}, {"id": "a  b", "policy": {}}]},
+                {"customCandidates": [{"id": "x" * 48 + "1", "policy": {}}, {"id": "x" * 48 + "2", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2014b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2013b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u00b7b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                deep_11,
+            ):
+                self.assertIsNotNone(backbone._validate_policy_advise_payload(parity_bad))
+                c_par, _, r_par = _http_req(f"{base}/api/policy/advise", method="POST", body=parity_bad)
+                self.assertEqual(c_par, 400, f"expected HTTP 400 for {parity_bad}, got {c_par} ({r_par})")
+                self.assertEqual(r_par["error"], "bad_request")
+        finally:
+            close_service(proc)
+
+        # Direct unit check: _safe_int and WS _command/_ask with float('inf') / bool never raise OverflowError
+        self.assertEqual(backbone._safe_int(float("inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("-inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("nan"), 900), 900)
+        self.assertEqual(backbone._safe_int(True, 900), 900)
+        self.assertEqual(backbone._safe_int("512", 900), 512)
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.hot = [{"tile": "0_0", "agents": 10}]
+        stub.coupler = types.SimpleNamespace(news=[], macro_state=None)
+        ws_news = stub._command({"news": 1, "limit": float("inf")})
+        self.assertTrue(ws_news["news"]["ok"])
+        ws_hot = stub._command({"hot": float("inf")})
+        self.assertEqual(len(ws_hot["hot"]), 1)
+        ask_inf = asyncio.run(stub._ask({"agent": float("inf")}))
+        self.assertEqual(ask_inf["error"], "bad id")
+        ask_bool = asyncio.run(stub._ask({"agent": True}))
+        self.assertEqual(ask_bool["error"], "bad id")
 
 
 if __name__ == "__main__":

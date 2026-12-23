@@ -3,8 +3,8 @@
  * bake-park-amenities.mjs, 실제 음수대,분수,안내판,이정표,수거함,우체통 위치(OSM, Overture)에 소품을 굽는다(public/chunks/bake.json, 런타임 JS 0 B).
  *   입력: raw/overture/park-amenities.json (scripts/fetch-overture-park-amenities.py, base/infrastructure drinking_water|fountain|information, ODbL, 실내,지하 제외).
  *   슬롯: 음수대 = park-drinking-fountain-illustrative-drain-grid(43), 안내판(board,map) = park-trail-sign-illustrative-frame-fasteners(102),
- *         이정표(guidepost) = seoul-trail-waymarker-illustrative-vc(143), 분수 = plaza-fountain-round|rect(scripts/gen-fountain-glb.mjs),
- *         의류수거함 = clothes-bin, 분리수거함 = recycling-bins(scripts/gen-recycling-glbs.mjs), 우체통 = seoul-postbox(27).
+ *         이정표(guidepost) = seoul-trail-waymarker-illustrative-vc(143), 분수 = plaza-fountain-round|rect(scripts/gen-facility-props.mjs),
+ *         의류수거함 = clothes-bin, 분리수거함 = recycling-bins(scripts/gen-shop-alley-props.mjs), 우체통 = seoul-postbox(27).
  *   분수: OSM 면이면 크기를 면에 맞춤(둥근형 반지름 = 넓이 원 반지름, 가로세로비 1.6 넘으면 네모형을 긴 축으로), 점이면 반지름 2.4 m 둥근형.
  *     수반이 건물,차도(c <= 5)에 걸리거나 땅 높낮이 0.6 m 넘으면 뺀다.
  *   나머지 규칙은 bake-street-furniture.mjs와 같다(건물 안 제외, 길에서 밀어내기, 가까운 길 쪽을 봄). 모양,방향은 추정(estimated).
@@ -53,6 +53,7 @@ function fountain(p, x, z, B, R) {
   // 로컬 X = (cos yaw, -sin yaw), 로컬 Z = (sin yaw, cos yaw)
   const c = Math.cos(yaw), s = Math.sin(yaw), at = (u, v) => [x + c * u + s * v, z - s * u + c * v];
   const pts = [[0, 0], [hx, 0], [-hx, 0], [0, hz], [0, -hz], [hx * .7, hz * .7], [-hx * .7, hz * .7], [hx * .7, -hz * .7], [-hx * .7, -hz * .7]].map(([u, v]) => at(u, v));
+  if (Math.hypot(x + 333, z - 67) < 12) return inc('fountain:landmark'); // the Seokjojeon model has this fountain
   if (B.some(q => pts.some(([px, pz]) => pipF(px, pz, q)))) return inc('fountain:building');
   for (const r of R) { if (r.c > 5) continue; for (let i = 2; i < r.pts.length; i += 2) for (const [px, pz] of pts) if (segN(px, pz, r.pts[i - 2], r.pts[i - 1], r.pts[i], r.pts[i + 1])[0] < r.w / 2 + .3) return inc('fountain:road'); }
   const hs = pts.map(([px, pz]) => heightAt(px, pz)), y0 = Math.min(...hs), y1 = Math.max(...hs);

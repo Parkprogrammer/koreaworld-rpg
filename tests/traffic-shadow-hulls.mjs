@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { BoxGeometry, DirectionalLight, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hullFit, shadowHulls } from '../src/traffic/shadow-hulls.js';
+import { hullFit, oncePerView, shadowHulls } from '../src/traffic/shadow-hulls.js';
 
 const part = (w, h, l, x, y, z) => new BoxGeometry(w, h, l).translate(x, y, z);
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
@@ -18,10 +18,11 @@ near(fit[0], 0); near(fit[2], 0);
 near(fit[3], 1.8); near(fit[5], 4.6);
 near(fit[1] - fit[4] / 2, -.3);
 near(fit[1] + fit[4] / 2, belt);
-// Upper box: the cabin only, from the belt line to the roof.
+// Upper box: the cabin outline up to the roof. Its base sits on the sunk floor,
+// because a base at the belt line would shade the bonnet and doors below it.
 near(fit[6], 0); near(fit[8], -.3);
 near(fit[9], 1.5); near(fit[11], 2.2);
-near(fit[7] - fit[10] / 2, belt);
+near(fit[7] - fit[10] / 2, -.3);
 near(fit[7] + fit[10] / 2, 1.45);
 // A box van has no step. Its upper box keeps the whole outline.
 const van = hullFit(part(2, 2.4, 6, 0, 1.2, 0));
@@ -79,3 +80,12 @@ sun.shadow.camera.layers.enable(29);
 assert.ok(hulls.begin(sun) === false && sun.shadow.camera.layers.mask === 1);
 hulls.dispose();
 console.log('traffic-shadow-hulls: ok');
+
+// Sun boxes drawn ahead of a view share its pick of cars. Without them every render picks again, as before.
+{
+  const seen = [], pick = oncePerView(view => seen.push(view)), eye = new PerspectiveCamera(), other = new PerspectiveCamera(), boxes = [{ viewer: eye }, { viewer: eye }];
+  for (const c of [...boxes, eye]) pick(c);
+  assert.deepEqual(seen, [eye]);
+  for (const c of [eye, other, eye, ...boxes, eye]) pick(c);
+  assert.deepEqual(seen, [eye, eye, other, eye, eye]);
+}

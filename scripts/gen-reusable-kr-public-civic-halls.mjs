@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -1111,10 +1112,12 @@ const PUBLIC_CIVIC_HALL_SITES = [
     enName: 'Incheon Songdo Convensia',
     gu: '인천 연수구',
     enGu: 'Yeonsu-gu, Incheon',
-    lat: 37.3886,
-    lon: 126.6485,
+    lat: 37.3877168,
+    lon: 126.6466212,
     scale: 1.08,
-    ry: 0.6,
+    // Southwest front of KR -59,39 #5. Elevation sampled from the streamed KR mesh.
+    ry: -0.7415,
+    terrainY: 6.84,
     tcLabel: '컨벤션센터 인천 송도컨벤시아',
   },
   {
@@ -1485,7 +1488,7 @@ async function main() {
     seenNames.add(s.name);
     seenEnNames.add(s.enName);
 
-    const demY = demYs[i];
+    const demY = s.terrainY ?? demYs[i];
     if (!Number.isFinite(demY)) throw new Error(`Invalid DEM elevation for ${s.id}: ${demY}`);
 
     for (let j = 0; j < resolvedSites.length; j++) {
@@ -1566,7 +1569,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-public-civic-halls] Generated 3 reusable archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

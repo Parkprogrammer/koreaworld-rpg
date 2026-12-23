@@ -2,17 +2,23 @@
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
 import * as stripes from './street-lines.js';
+import {lineNormal} from './guide-curves.js';
+import {arrowParts} from './lane-arrows.js';
 import {crossingKey,cycleStrips,diagonalPads,diagonalPerimeter,diagonalStrips,outerPair,outlineBox,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
-const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
+const FLAT = [0,1,0], WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 export const TRIPLE_STOP_STEP=.012;
 export const TURN_BAY_FIT=!!stripes.compactPaintEdges;
+export const KERBED_FIT=!!stripes.KERBED_STREET;
 const LIMIT = 4096; // additional vertices per chunk
+const ARROWS = 3072; // and at most this many more for lane arrows, which come last
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
 // Flag 4 alone is a roundabout. Flags 2 and 4 together mean curbside bus lane.
 const oneWay = code => (code&1) || (code&6)===4;
+
+const laneCount=(code,span,one)=>(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
 
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
 // the source face, so even across sloping triangle seams paint never bridges air.
@@ -314,11 +320,11 @@ function clearJunction({pos,col,detail},deckStart,edges,pads,retire,level) {
   }
 }
 
-export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources, below) {
+export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources, below, padEnd=road?.detail?.length) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   const raised=hd?.survey?.raised;
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.undivided || raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
+      !(hd.words?.length || hd.arrows?.length || hd.undivided || raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
   const {edges,perimeters,duplicates}=hd.station||{};
   let {walks,sides}=hd.station||{};
   // An existing B3 band carries only its centre. Append a full fitted
@@ -334,11 +340,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores','bikes']) {
+  for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores','bikes','words']) {
     const rows = key==='walks'?walkBoxes:key==='bikes'?hd.survey?.bikes:hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
-      const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps' || key==='bikes';
+      const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps' || key==='bikes' || key==='words';
       const h=key==='walks' && split?2*depth+.2:depth;
       const pad=hd.slips && key==='guides' && w===14?20:.25;
       const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
@@ -349,6 +355,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         grid.set(cell(tx,tz), null);
     }
   }
+  for(const [x,z] of hd.arrows||[])
+    for(let i=floor((x-3)/16);i<=floor((x+3)/16);i++)
+      for(let j=floor((z-3)/16);j<=floor((z+3)/16);j++)grid.set(cell(i,j),null);
   const fitted=hd.undivided ? [].concat(hd.undivided) : [];
   for(const paths of [hd.survey?.paths,...fitted.map(r=>r.paths)])for(const path of paths||[])for(let i=3;i<path.length;i+=2) {
     const x=path[i-2],z=path[i-1],X=path[i],Z=path[i+1];
@@ -367,7 +376,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     let width;
     // On terrain cuts the first vertex may lie halfway across the
     // street. Only the original ribbon carries the uncut width.
-    const corner=code===0 && hd.cornerFace?.(a);
+    const corner=code===0 && hd.cornerFace?.(sources?.get(i)?.a ?? a);
     if (code < 10 && !corner) {
       if(code!==0 || !sides)continue;
       const parent=sources?.get(i);
@@ -405,11 +414,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
 
   // Worker pads have four transverse rows. Keep nonmatching fallback pads and
   // never remove a pedestrian crossing until its measured replacement is usable.
-  for (let i = 0; i < d.length; i++) if (d[i] === 2 && uv[2*i+1] === 0 && uv[2*i] < 0) {
+  for (let i = 0; i < padEnd; i++) if (d[i] === 2 && uv[2*i+1] === 0 && uv[2*i] < 0) {
     let n = 1;
-    while (n < 6 && d[i+n] === 2 && uv[2*(i+n)+1] === 0) n++;
+    while (n < 6 && i+n < padEnd && d[i+n] === 2 && uv[2*(i+n)+1] === 0) n++;
     const end = i+4*n-1, k = i+floor(n/2), t = k+3*n;
-    if ((n !== 3 && n !== 5) || d[end] !== 2) continue;
+    if ((n !== 3 && n !== 5) || end >= padEnd || d[end] !== 2) continue;
     const dx = p[3*t]-p[3*k], dz = p[3*t+2]-p[3*k+2], len = hypot(dx,dz);
     if (len > 0) pads.push({ i,end, x:p[3*k], z:p[3*k+2], dx:dx/len, dz:dz/len, hw:-uv[2*i],
       len, y:p[3*k+1], dy:(p[3*t+1]-p[3*k+1])/len });
@@ -451,7 +460,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const ac=5*((1-wb-wf)*uv[2*a]+wb*uv[2*b]+wf*uv[2*f]);
     const one=oneWay(code), half=floor(code/16)*.1;
     const span=one ? max(2.8,2*half-1) : max(2.2,half-.5);
-    const count=(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
+    const count=laneCount(code,span,one);
     const across=one ? ac+half-.5 : abs(ac), nr=Math.round(across*count/span);
     // Always reject misplaced parallel lines. On a two-way road with
     // a single divider per side, defer skewed dashes until all clipped
@@ -533,6 +542,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       out.pos[3*j+1]=corners[k];
       out.pos[3*j+2]=z-ux*u+uz*v;
       out.uv[2*j]=u; out.uv[2*j+1]=from+(k&2?2*half:0);
+      if(hw<=.1)out.norm.splice(3*j,3,...lineNormal(uz,-ux,u));
     }
     const a=d.length+start;
     out.idx.length=startI;
@@ -577,7 +587,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     out.pos.length=out.col.length=out.norm.length=start*3;
     out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false) {
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false,diagonal=false,part) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -590,7 +600,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (s<b.sA-margin || s>b.sB+margin) continue;
       if (abs(dz*b.ux-dx*b.uz-(b.off?.[Math.round(s)]||0))<b.w/2+margin) return false;
     }
-    const stop=detail===3 && !mask;
+    const stop=detail===3 && !mask && !part;
     let planes=detail===2 && outlines && outlines.get(crossingKey([x,z,ux,uz,hw,hdp]));
     let target=4*hw*hdp;
     if(planes) {
@@ -599,6 +609,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       const area=planes.length<=12 && targetArea(hw,hdp,planes);
       if(area>=.70*target && area<=target*1.00001)target=area;
       else planes=null;
+    }
+    if(part) {
+      target=part.area;
+      if(part.planes.length)planes=part.planes;
     }
     const start = out.detail.length, startI=out.idx.length;
     vertices.clear(); touched.length=0;
@@ -704,7 +718,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
               vertex=d.length+out.detail.length;
               vertices.set(key,vertex);
               out.pos.push(x+uz*u+ux*v,h+.022,z-ux*u+uz*v);
-              out.norm.push(0,1,0);
+              out.norm.push(...hw<=.1 ? lineNormal(uz,-ux,u) : FLAT);
               out.col.push(color[0],color[1],color[2]);
               out.detail.push(detail);
               out.uv.push(u,detail===2 ? (v/hdp+1)*1.8 : phase+v+hdp);
@@ -729,7 +743,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     // Only recut complete planar rectangles. Keep clipped or shared
     // crossing faces and their original pedestrian clearance masks.
     const flat=hd.station?.verge?.[3]?.west && !planes && (stop || detail===2);
-    if ((mask || flat) && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4) {
+    if ((mask || flat || part && !planes) && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4) {
       planarStripe(start,startI,x,z,ux,uz,hw,hdp,detail===2);
       if(mask===4)stripes.compactStripe(out,d.length,start,startI,hw);
     }
@@ -738,11 +752,12 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     // A turning lane can overlap both through roads. Paint one B2 530
     // above the highest surface only if the whole bar has support on
     // one level, including its four corners and both long edges.
+    const word=detail===9 || !!part;
     const triple=stop && !invalid && hw>=2 && ratio>=2.01 && ratio<3.01 && hi-lo<=TRIPLE_STOP_STEP &&
       sharedSpan(out,startI,hw,d.length,2*hdp,null,hdp,true) &&
       planarStripe(start,startI,x,z,ux,uz,hw,hdp,false,hi+.022);
-    if (invalid || ratio<(pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
-        !triple && (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2 || measuredStop) &&
+    if (invalid || ratio<(word ? .97 : pending ? .68 : .48) || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>(part ? LIMIT+ARROWS : LIMIT) ||
+        !word && !triple && (pending || ratio>1.18) && !((detail===2 && (pending || hw>=2) || stop && hw>=2 || measuredStop) &&
           ratio<(pending || fittedStop?3.01:2.01) &&
           sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6,planes,hdp))) {
       rewind(start,startI);
@@ -750,10 +765,12 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
+    // Keep the final cycle crossings even if city crossings or the
+    // lane pack have yet to arrive. Only compact individual stamps
+    // on the fitted footway, after the dash phase has been assigned.
+    if((detail===2 || stop || mask===4) && hd.station?.verge?.[4])
+      stripes.compactPaintEdges?.(out,d.length,start,startI);
     if (detail===2 || stop) {
-      // An older road-paint worker also passes through the raw turnBay
-      // record. Only the fitted footway needs the extra compaction.
-      if(hd.station?.verge?.[4])stripes.compactPaintEdges?.(out,d.length,start,startI);
       const bar=stop ? null : {x,z,ux,uz};
       if(!stop) {
         // Float32 world positions in Jeju can be 3 cm apart. Use these
@@ -781,6 +798,65 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       c[b]=(c[b]|0) | touched[i];
     }
     return true;
+  }
+  // The lanes that the road shader draws by itself, decoded from the vertex colour as the shader does.
+  // start is where the first lane begins, in metres from the centre of the road.
+  function ownLanes(code,red,blue) {
+    let bits=floor(max(0,-4*red));
+    const one=oneWay(code),bus=bits>=131072;
+    if(bus)bits-=131072;
+    const m=floor(bits/512),band=floor((m-1)/9);
+    let gap=3+(m-1)%9;
+    gap+=max(0,gap-7)+max(0,gap-8);
+    if(gap>=11)gap++;
+    const w=floor(bits/256)%2-(bus?11+gap:m),median=max(0,-.05*(w+1));
+    const wide=bus?.5*(band-13+max(0,band-20)):0,shift=.5*wide,half=floor(code/16)*.1+shift;
+    const shared=one && median>=.49,island=!one && blue&32?median:0;
+    const span=one?max(2.8,2*half-1):max(2.2,half-.5-island),lane=span/laneCount(code,span,one);
+    if(!shared)return {one,start:one?.5-half:island,lane,count:Math.round(span/lane),shift};
+    const x=(blue&1?2:floor(bits/64)%2)-(bus?max(3,-w-11):0),origin=x<-1.5?median-.05*x:median;
+    return {one,start:origin-half,lane:3.15,shift,
+      count:min(laneCount(code,span,one)+max(0,floor(wide/3.15+.5)),floor((span+.5-origin)/3.15+.35))};
+  }
+  // Whether a surveyed line runs past this arrow, up to one lane to its side.
+  function linedBySurvey(x,z,u,v,end) {
+    for(let i=0;i<end;i+=3) {
+      if(abs(out.detail[out.idx[i]-d.length]-3.5)>.6)continue;
+      for(let k=0;k<3;k++) {
+        const a=3*(out.idx[i+k]-d.length),b=3*(out.idx[i+(k+1)%3]-d.length);
+        const ax=out.pos[a]-x,az=out.pos[a+2]-z,bx=out.pos[b]-x,bz=out.pos[b+2]-z;
+        const s=ax*u+az*v,t=bx*u+bz*v;
+        if((s>0)===(t>0))continue;
+        const side=(ax*v-az*u)*t/(t-s)-(bx*v-bz*u)*s/(t-s);
+        if(abs(side)<3)return true;
+      }
+    }
+    return false;
+  }
+  // Where the survey has no lane lines the road draws its own, up to half a lane off the city's arrows.
+  // Move an arrow to the middle of its drawn lane. One on a line goes to the other side if that is taken.
+  function arrowSpot([x,z,u,v],laid) {
+    for(const t of grid.get(cell(floor(x/16),floor(z/16)))||[]) {
+      if(t.corner || t.code<10 || t.code&8 || abs(t.dx*u+t.dz*v)>.17)continue;
+      const {a,b,f}=t,ax=p[3*a],az=p[3*a+2],bx=p[3*b]-ax,bz=p[3*b+2]-az,fx=p[3*f]-ax,fz=p[3*f+2]-az;
+      const det=bx*fz-bz*fx,wb=((x-ax)*fz-(z-az)*fx)/det,wf=(bx*(z-az)-bz*(x-ax))/det;
+      if(!(wb>=0 && wf>=0 && wb+wf<=1))continue;
+      const {one,start,lane,count,shift}=ownLanes(t.code,c[3*a],c[3*a+2]);
+      // Signed metres from the centre, in the direction (t.dx, t.dz) and in the road's own.
+      const s=x*t.dx+z*t.dz+t.offset,sign=one?(t.positive?1:-1):s<0?-1:1;
+      const across=(one?sign*s+shift:abs(s))-start,at=across/lane;
+      if(count<2 || at<=0 || at>=count)return [x,z];
+      const nr=max(1,min(count-1,Math.round(at)));
+      const slot=one || sign*(t.positive?1:-1)<0?nr-1:-nr,bit=4<<((slot%3+3)%3);
+      if([a,b,f].some(i=>c[3*i+2]&bit))return [x,z];
+      const first=floor(at),near=abs(at-nr)*lane<.95;
+      for(const n of near?[first,2*nr-1-first]:[first]) {
+        const move=sign*((n+.5)*lane-across),X=x+move*t.dx,Z=z+move*t.dz;
+        if(!laid.some(([q,r])=>hypot(q-X,r-Z)<1.8))return [X,Z];
+      }
+      return [];
+    }
+    return [x,z];
   }
   // Three (index, margin) pairs per axis. The transverse byte and the
   // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
@@ -852,7 +928,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if(remove.has(i))return;
     for(let j=i;j<=end;j++)remove.add(j);
     // Curved kerb wings start at V=.001, a new pad at V=0.
-    for(let j=end+1;d[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
+    for(let j=end+1;j<padEnd && d[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
     stats.replaced++;
   }
   // City records report a centre and a single or split crossing. Use
@@ -1048,6 +1124,13 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       stats[key]++;
     }
   }
+  // Words on the bus lanes. Opposing carriageways overlap along the yellow line, so a set may rest on two coplanar strips.
+  if(hd.words?.length) {
+    const last=phase;
+    phase=0;
+    for(const [x,z,u,v,w,h] of hd.words)stamp(x,z,u,v,w,h,9,WHITE);
+    phase=last;
+  }
   // Keep the existing priority of stop bars, crossing paths and guides.
   // A negative blue attribute carries the depth of a red surface. Only
   // genuine pedestrian bands retain detail 2 and its walking axis.
@@ -1084,6 +1167,25 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     return true;
   });
+  // Surveyed lane arrows, last so that they never use up the room of the lines. An arrow is laid whole or not at all.
+  const laid=[],lines=out.idx.length;
+  for(const row of hd.arrows||[]) {
+    const [,,u,v,kind]=row,[x,z]=linedBySurvey(...row.slice(0,4),lines)?row:arrowSpot(row,laid);
+    // Two in one lane side by side mean that a lane is missing here. Keep the first.
+    if(!Number.isFinite(x) || laid.some(([q,r])=>hypot(q-x,r-z)<1.8) || bands.some(b=>abs((b.x-x)*b.u+(b.z-z)*b.v)<b.h+2.5 && abs((b.x-x)*b.v-(b.z-z)*b.u)<b.w))continue;
+    // An estimated crossing brings its own stop bar and arrows.
+    if(pads.some(b=>{
+      const s=(x-b.x)*b.dx+(z-b.z)*b.dz;
+      return !remove.has(b.i) && s>-2.5 && s<b.len+2.5 && abs((x-b.x)*b.dz-(z-b.z)*b.dx)<b.hw;
+    }))continue;
+    const start=out.detail.length, startI=out.idx.length;
+    if(!arrowParts(kind).every(part=>
+      stamp(x+v*part.u+u*part.v,z-u*part.u+v*part.v,u,v,part.w,part.h,3,WHITE,0,0,undefined,false,false,part)))rewind(start,startI);
+    else if(out.detail.length>start) {
+      stats.arrows=(stats.arrows||0)+1;
+      laid.push([x,z]);
+    }
+  }
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.
@@ -1094,15 +1196,19 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     for (let j=i; j<=end; j++) remove.add(j);
     stats.replaced++;
   }
+  // A cut triangle can start at a new vertex. Retire its parent's
+  // entire pad, including the wings, only after a successful survey fit.
+  const retired=i=>remove.has(ix[i]) ||
+    (ix[i]>=padEnd && d[ix[i]]===2 && remove.has(sources?.get(i)?.a));
   for (const key of Object.keys(out)) {
     const src = road[key], extra = out[key];
     let n = 0;
     if (key === 'idx' && remove.size) {
-      for (let i=0; i<src.length; i+=3) if (!remove.has(src[i])) n+=3;
+      for (let i=0; i<src.length; i+=3) if (!retired(i)) n+=3;
     } else n=src.length;
     const dst = new src.constructor(n+extra.length);
     if (n === src.length) dst.set(src);
-    else for (let i=0,j=0; i<src.length; i+=3) if (!remove.has(src[i])) {
+    else for (let i=0,j=0; i<src.length; i+=3) if (!retired(i)) {
       dst[j++]=src[i]; dst[j++]=src[i+1]; dst[j++]=src[i+2];
     }
     dst.set(extra,n);
@@ -1110,4 +1216,79 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   }
   if (road.bs) road.bs[3]+=.025;
   return stats;
+}
+// Markings and roads take different paths across a terrain crease. A pad
+// can clear the ground and still fall below the asphalt between vertices.
+// Check the overlap in pad barycentric coordinates. The height difference
+// is linear on each clipped polygon, so its corners give the constraints.
+export function clearPadFaces({pos:p,idx,detail,bs},deckStart,end,cutEnd) {
+  const grid=new Map(), lift=new Map();
+  // Only retained worker pads and their terrain cuts. A surveyed layer
+  // added after cutEnd already has an exact support face.
+  for(let m=0;m<idx.length;m+=3) {
+    const i=idx[m];
+    if(i<deckStart || i>=cutEnd || detail[i]!==2)continue;
+    const j=idx[m+1],k=idx[m+2],a=3*i,b=3*j,c=3*k;
+    const x=p[a],z=p[a+2],ux=p[b]-x,uz=p[b+2]-z,vx=p[c]-x,vz=p[c+2]-z;
+    const det=ux*vz-vx*uz;
+    if(!det)continue;
+    const x0=min(x,p[b],p[c]),x1=max(x,p[b],p[c]);
+    const z0=min(z,p[b+2],p[c+2]),z1=max(z,p[b+2],p[c+2]);
+    const pad={i,j,k,x,z,x0,x1,z0,z1,ux,uz,vx,vz,det,seen:-1};
+    for(let u=floor(x0/8);u<=floor(x1/8);u++)for(let v=floor(z0/8);v<=floor(z1/8);v++) {
+      const key=cell(u,v);
+      let bucket=grid.get(key);
+      if(!bucket)grid.set(key,bucket=[]);
+      bucket.push(pad);
+    }
+  }
+  if(!grid.size)return;
+  // Two triangles meet in a polygon of at most six vertices.
+  const poly=new Float64Array(18), buf=new Float64Array(18);
+  function raise(i,h) {
+    if(h>0)lift.set(i,max(lift.get(i)||0,h));
+  }
+  for(let m=0;m<idx.length;m+=3) {
+    const i=idx[m],code=detail[i];
+    // Decks start at deckStart. Only ground ribbons receive terrain cuts.
+    if((code!==0 && code<10) || (i>=deckStart && i<end) || i>=cutEnd)continue;
+    const a=3*i,b=3*idx[m+1],c=3*idx[m+2];
+    const x0=min(p[a],p[b],p[c]),x1=max(p[a],p[b],p[c]);
+    const z0=min(p[a+2],p[b+2],p[c+2]),z1=max(p[a+2],p[b+2],p[c+2]);
+    for(let u=floor(x0/8);u<=floor(x1/8);u++)for(let v=floor(z0/8);v<=floor(z1/8);v++) {
+      const bucket=grid.get(cell(u,v));
+      if(!bucket)continue;
+      for(const t of bucket) {
+        if(t.seen===m || t.x0>x1 || t.z0>z1 || t.x1<x0 || t.z1<z0)continue;
+        t.seen=m;
+        for(let n=0;n<9;n+=3) {
+          const l=n===0?a:n===3?b:c,x=p[l]-t.x,z=p[l+2]-t.z;
+          poly[n]=(x*t.vz-z*t.vx)/t.det;
+          poly[n+1]=(z*t.ux-x*t.uz)/t.det;
+          poly[n+2]=p[l+1];
+        }
+        let n=clip(poly,buf,9,-1,0,0);
+        if(n>=9)n=clip(buf,poly,n,0,-1,0);
+        if(n>=9)n=clip(poly,buf,n,1,1,1);
+        if(n<9)continue;
+        for(let l=0;l<n;l+=3) {
+          const q=buf[l],r=buf[l+1],s=1-q-r;
+          const h=buf[l+2]+.012-(s*p[3*t.i+1]+q*p[3*t.j+1]+r*p[3*t.k+1]);
+          if(h<=0)continue;
+          // Distribute only the missing clearance. The weighted increase
+          // is h. Maxima on shared vertices preserve every earlier bound.
+          const w=h/(s*s+q*q+r*r);
+          raise(t.i,w*s);raise(t.j,w*q);raise(t.k,w*r);
+        }
+      }
+    }
+  }
+  if(!lift.size)return;
+  let radius=bs[3]**2;
+  for(const [v,h] of lift) {
+    const i=3*v;
+    p[i+1]+=h;
+    radius=max(radius,(p[i]-bs[0])**2+(p[i+1]-bs[1])**2+(p[i+2]-bs[2])**2);
+  }
+  bs[3]=Math.sqrt(radius);
 }

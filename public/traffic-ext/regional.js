@@ -537,9 +537,9 @@ export function nightRoutes(routes, x, z) {
 export const nightLine = r => (r ? { no: r.est === 1 ? 'N' + r.no : '심야 ' + r.no, name: '심야 ' + r.name } : { no: '', name: '' });
 let doorIM = null;
 // doorway from the floor line (0.45 m; the side skirt ends 0.30 to 0.34 m up) to 2.3 m, 1.2 cm thick, its centre 0.8 cm outside the flank of
-// the shuttle model both share (|x| 1.25 m bus, 1.22 m coach; gpu-a 1211-f: a 6 cm thick board 3 cm out, down to 0.35 m, read as a plank)
-const DOOR_H = 1.85, DOOR_Y = 0.45, DOOR_W = 1.1, DOOR_OPEN = 0.7, DOOR_T = 0.012, FLANK_BUS = 1.25, FLANK_COACH = 1.22;
-export function busDoors(T, scene, agents, now = Infinity) {
+// the shuttle model both share (|x| 1.25 m bus, 1.24 m coach; gpu-a 1211-f: a 6 cm thick board 3 cm out, down to 0.35 m, read as a plank)
+const DOOR_H = 1.85, DOOR_Y = 0.45, DOOR_W = 1.1, DOOR_OPEN = 0.7, DOOR_T = 0.012, FLANK_BUS = 1.25, FLANK_COACH = 1.24;
+export function busDoors(T, scene, agents, now = Infinity, inside = null) { // inside: the bus the player is in, drawn by ./bus-cabin.js
   if (!agents) { if (doorIM) doorIM.count = 0; return; }
   if (!doorIM) {
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
@@ -549,7 +549,7 @@ export function busDoors(T, scene, agents, now = Infinity) {
   let n = 0;
   for (const a of agents) {
     const m = a.motion;
-    if (!(a.isBus || a.hw) || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
+    if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
     // A passenger can flag a bus as the doors are closing. The driver
     // keeps them open without restarting the scheduled boarding clock.
     const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
@@ -970,7 +970,7 @@ export const rampEnd = e => {
   const n = P.length, ex = P[n - 2], ez = P[n - 1]; let k = n - 4;
   while (k > 0 && Math.hypot(P[k] - ex, P[k + 1] - ez) < RAMP_TAN) k -= 2;
   const dx = ex - P[k], dz = ez - P[k + 1], l = Math.hypot(dx, dz);
-  return l > 1 ? { ...e, dx1: dx / l, dz1: dz / l } : e;
+  return l > 1 ? Object.assign(Object.create(Object.getPrototypeOf(e)), e, { dx1: dx / l, dz1: dz / l }) : e;
 };
 export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
 // seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
@@ -1796,6 +1796,11 @@ function bindMidStop(e, lid, L, lim) {
   if (s > 12 && s < e.L - 4 && !e.ms?.some(q => q[1] === lid)) (e.ms ||= []).push([s, lid, axis]);
 }
 
+// Looks up the deck of every edge a piece at a time, so that fuseSignals finds the answers ready.
+export function* deckSteps(edges) {
+  for (let i = 0; i < edges.length; i++) { trafficDeck(edges[i]); if (i % 2048 === 2047) yield; }
+}
+
 export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGNAL_FLAG }) {
     if (!parsed?.count) return 0;
     const CELL = 50, grid = new Map();
@@ -1879,9 +1884,31 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
 // 기기 성능에 맞춘 교통량(단순화, 실제 교통량이 아님): 평균 프레임 시간이 길게 이어지면 도로의 일반 차를 10%씩 줄이고(최대 50%),
 //   여유가 오래 이어지면 10%씩 되돌린다. 끄는 차는 멀리 있을 때만 사라진다(traffic off 판정에 곱함). 버스, 경찰, 구급차는 그대로.
 //   저사양(휴대폰)은 30 fps, 나머지는 45 fps 아래를 느리다고 본다. 자동화 브라우저(시험)는 늘 100% (node 시험도 100%, globalThis.__koopDevTraffic = 1 이면 켬, 0과 1 사이 값이면 그 몫으로 고정)
+// Seoul extra car slots (src/traffic/index.js TR_X, ag.xtra): busy Seoul roads carry far more cars than the base fleet (Gangnam-daero
+//   about 160k vehicles a day, MOLIT/KOTI 2017 estimate; the base fleet showed about a tenth of that within 150 m). They cost frame
+//   time, so they start off and come on a tenth a second only while both the whole frame interval (emaF, ms) is under 17 ms and the
+//   traffic update itself (ms, EMA) is under 2.5 ms; over 18 ms or 3.5 ms they step down a fifth a second, then 15 s without growth.
+//   (A traffic-only gate that started full, 2026-12-22, took the reference Mac from 16 to 33 ms a frame: traffic 2.4 -> 4.3 ms
+//   update plus the render and pose cost of 242 agents.) Low spec, a device slow-down (devK < 1), automated browsers and node
+//   tests keep the base fleet; globalThis.__koopTrafficX (0 to 1) sets the share. Off agents leave only out of view.
+export function extraShare() {
+  let k = 0, t = 0, hold = 0;
+  return (dt, ms, devK, low, emaF) => {
+    const F = globalThis.__koopTrafficX;
+    if (F >= 0) return (k = Math.min(1, F));
+    if (low || devK < 1 || !globalThis.document || globalThis.navigator?.webdriver) return (k = 0);
+    if ((t += dt) < 1) return k;
+    t = 0;
+    const e = emaF ? emaF() : 0;
+    if (ms > 3.5 || e > 18) { hold = 15; return (k = Math.max(0, Math.round(k * 10 - 2) / 10)); }
+    if (hold > 0) { hold--; return k; }
+    return (k = e > 0 && e < 17 && ms < 2.5 ? Math.min(1, Math.round(k * 10 + 1) / 10) : k);
+  };
+}
+
 export function devTraffic(toast) {
   let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
-  return (now, low) => {
+  const f = (now, low) => {
     const d = last ? now - last : 0; last = now;
     const F = globalThis.__koopDevTraffic;
     if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
@@ -1899,4 +1926,6 @@ export function devTraffic(toast) {
     }
     return k;
   };
+  f.ema = () => ema; // whole frame interval EMA in ms (0 before the first frames or in tests)
+  return f;
 }

@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Scene, PerspectiveCamera } from 'three';
 import '../scripts/lib/world-static.mjs';
+import {validateBytes} from 'gltf-validator';
+import {PNG} from 'pngjs';
+import {NodeIO} from '@gltf-transform/core';
+import {heroLandmarkExclusion,inHeroLandmarkExclusion} from '../src/districts.js';
+import {inspectGlb} from '../public/contribute/asset-checks.mjs';
 
 const bytes = path => readFileSync('public/' + path);
 const meta = JSON.parse(bytes('data/landmarks-meta.json')).meta;
 const worldStatic = JSON.parse(bytes('data/world-static.json'));
 const en = JSON.parse(bytes('i18n/en.json'));
 
-function checkBusanLandmark({ id, name, enName, gu, h, maxTris, maxBytes }) {
+function checkBusanLandmark({ id, name, enName, gu, h, draws: calls, colliders, base, maxTris, maxBytes }) {
   const heroes = worldStatic.heroLandmarks.filter(e => e.id === id);
   assert.equal(heroes.length, 1, `${id}: expected single heroLandmarks entry`);
   const [hero] = heroes;
@@ -26,7 +31,7 @@ function checkBusanLandmark({ id, name, enName, gu, h, maxTris, maxBytes }) {
   assert.equal(entries.length, 1, `${id}: expected single landmarks-meta entry`);
   const [asset] = entries;
   assert.ok(asset.approxFacade && asset.approxDims && asset.far && asset.near >= 1800);
-  assert.ok(Array.isArray(asset.coll) && asset.coll.length === 1);
+  assert.ok(Array.isArray(asset.coll) && asset.coll.length === colliders);
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
@@ -37,7 +42,7 @@ function checkBusanLandmark({ id, name, enName, gu, h, maxTris, maxBytes }) {
   const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
   const draws = model.meshes.flatMap(m => m.primitives);
   const triangles = draws.reduce((sum, p) => sum + model.accessors[p.indices].count / 3, 0);
-  assert.equal(draws.length, 2, `${id}: expected 2 draw calls (panel + glow)`);
+  assert.equal(draws.length, calls, `${id}: draw calls`);
   assert.ok(triangles <= maxTris && glb.length <= maxBytes, `${id}: budget exceeded (${triangles} tris, ${glb.length} bytes)`);
   assert.equal(model.materials.filter(m => m.emissiveFactor?.some(v => v > 0)).length, 1, `${id}: expected 1 emissive material`);
 
@@ -52,20 +57,57 @@ function checkBusanLandmark({ id, name, enName, gu, h, maxTris, maxBytes }) {
     minY = Math.min(minY, yAt(a.min[1]));
     maxY = Math.max(maxY, yAt(a.max[1]));
   }
-  assert.ok(minY >= -0.05 && minY <= 0.1, `${id}: base should sit at Y=0 (got ${minY})`);
+  assert.ok(Math.abs(minY - base) < .05, `${id}: foot at ${minY}, expected ${base}`);
   assert.ok(Math.abs(maxY - h) < 1.5, `${id}: height mismatch (${maxY} vs ${h})`);
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(1) };
 }
 
 const bifc = checkBusanLandmark({
   id: 'busan-bifc', name: '부산국제금융센터', enName: 'Busan International Finance Center (BIFC)',
-  gu: '부산 남구', h: 289, maxTris: 2000, maxBytes: 80000
+  gu: '부산 남구', h: 289, draws: 2, colliders: 3, base: 0, maxTris: 11000, maxBytes: 420000
 });
 const lct = checkBusanLandmark({
   id: 'haeundae-lct', name: '해운대 엘시티 랜드마크타워', enName: 'Haeundae LCT Landmark Tower',
-  gu: '부산 해운대구', h: 411.6, maxTris: 2000, maxBytes: 100000
+  gu: '부산 해운대구', h: 411.6, draws: 3, colliders: 1, base: -6, maxTris: 13000, maxBytes: 480000
 });
 console.log('[PASS] Busan skyline landmarks (BIFC, Haeundae LCT)', bifc, lct);
+
+// Three towers and one shared retail footprint replace four KR records.
+const {origin}=JSON.parse(bytes('chunks/manifest.json'));
+const toX=lon=>(lon-origin.lon)*origin.kx,toZ=lat=>(origin.lat-lat)*origin.kz;
+for(const [suffix,x,z,h] of [['',193390,267011,411.6],['-a',193236,266862,339.1],
+  ['-b',193321,266917,333],['-mall',193322,266941,43.62]]){
+  const id='haeundae-lct'+suffix,entry=meta.find(e=>e.id===id);
+  const hero=worldStatic.heroLandmarks.find(e=>e.id===id);
+  assert.ok(Math.hypot(toX(hero.lon)-x,toZ(hero.lat)-z)<.01,id);
+  assert.equal(hero.h,h);
+  assert.ok(en[hero.name]);
+  const ex=heroLandmarkExclusion(hero,toX,toZ);
+  assert.ok(inHeroLandmarkExclusion(ex,x,z));
+  for(const [u,v] of [[193415,266877],[193418,266865],[193448,266920],[193372,266857]])
+    assert.ok(!inHeroLandmarkExclusion(ex,u,v),id+' cleared an unrelated location');
+  if(!suffix)continue;
+  const glb=bytes(entry.glb),stats=inspectGlb(glb);
+  const {issues}=await validateBytes(glb);
+  assert.equal(issues.numErrors+issues.numWarnings,0,id);
+  assert.ok(Math.abs(stats.max[1]-h)<.04&&stats.min[1]<-5);
+  if(suffix==='-mall'){
+    assert.equal(stats.drawCalls,2);
+    assert.ok(entry.walkableRoof&&entry.coll[0].h===18&&entry.coll.length===6);
+    assert.ok(stats.tris<7500&&glb.length<600000);
+    continue;
+  }
+  assert.equal(stats.drawCalls,3);
+  assert.ok(stats.tris<3000&&glb.length<350000);
+  const doc=await new NodeIO().readBinary(glb);
+  const root=doc.getRoot(),trim=root.listMaterials().find(m=>m.getName().endsWith('_glow'));
+  const panes=root.listMaterials().find(m=>m.getName().endsWith('_water'));
+  assert.equal(panes.getEmissiveTexture(),trim.getEmissiveTexture());
+  const {data}=PNG.sync.read(Buffer.from(trim.getEmissiveTexture().getImage()));
+  const [r,g,b]=data.subarray(4*(2*512+128),4*(2*512+128)+3);
+  assert.ok(b>220&&(suffix==='-a'?g>r:r>g),id+' crown colour');
+}
+console.log('[PASS] LCT footprints, mall roof, lighting and adjacent buildings');
 
 // Exercise the real low and normal detail transitions with a mobile portrait camera.
 const lmData = JSON.parse(bytes('data/landmarks-meta.json'));
@@ -100,7 +142,7 @@ try {
       assert.ok(at(3500) && !e.nearPromise && !e.nearGroup.visible, e.id + ' distant skyline');
       assert.ok(at(boundary - 1) && !e.nearGroup.visible, e.id + ' placeholder while loading');
       await e.nearPromise;
-      assert.ok(!at(boundary - 1) && e.nearGroup.visible && e.nearGroup.children.length === 2);
+      assert.ok(!at(boundary - 1) && e.nearGroup.visible && e.nearGroup.children.length === (e.id === lct.id ? 3 : 2));
       assert.ok(at(boundary + 1) && !e.nearGroup.visible, e.id + ' fallback at departure');
       assert.ok(at(3500) && !e.nearLoaded);
       assert.ok(!at(25000), 'outside far radius');

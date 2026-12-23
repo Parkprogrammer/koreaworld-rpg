@@ -9,6 +9,8 @@
 //   워커 소형 실외기(35%, 같은 해시), rooftop-props 화분,대야,평상 후보 자리(같은 해시, 실제 놓였는지와 무관하게 전부). 소품끼리도 서로 피함(놓은 순서대로)
 //   모든 소품은 풋프린트 안(변에서 여유), 이웃 건물 밖(±r 3×3점). 파라펫 띠 충돌체(in)가 있으면 난간 없음
 // 결정론: 건물 중심 정수 해시(rnd, 워커 hr과 같은 식)만 씀, 소금값은 워커,rooftop-props가 쓰지 않는 수
+// 파라펫 두겁(t 8, 9 m 이상 평지붕): 워커가 세운 파라펫 위에 얹는 시멘트 갓,금속 후레싱. 130 m 안, 재질과 묶음(roof-life-levels)이 같아 드로콜 0. 재질,색 비율은 추정(자료 없음)
+//   가까운 바깥 면엔 public/props-ext/facade-relief.js가 얇은 턱을 그리는데 두겁이 이것을 덮고 윗면,안쪽 면까지 잇는다
 // 메시: 소품 종류마다 InstancedMesh 1개(6개, DC +6), 절차 지오메트리(CC0 자산,문자,로고 없음), MeshLambertMaterial(vertexColors, 안테나만 양면)
 //   충돌체 추가 없음(옥상 보행,착지 판정 불변: 계단실은 통과됨)
 // 지방 저층 주택 색 강판 박공지붕(별도 층 public/props/metal-roofs.js가 이 make를 써서 그림, 서울 청크 밖 kr만): 서울 manifest에 없는 청크(korea-stream 전국 건물)의 k=2 주택 3~7.5m(단층 80%, 2층 50%),
@@ -19,13 +21,18 @@
 // 번들 밖 모듈(public/props, totalJS 밖): 런타임은 src/street-props-bundle.js가 처음 쓸 때 URL로 한 번 받아 make(L)에 공용부를 넘김, 노드 검사는 src/roof-life.js가 같은 L로 묶음
 // L = { THREE(쓰는 클래스만), createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }
 import { bareAt } from '../lib/tree-season.js';
+import { attachLevels } from '../app-ext/prop-levels.js';
+import { tank, stair, condenser, dish, rail, bed, panelTank, unit, coping } from './roof-models.js';
 export function make({ THREE, createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }) {
   const { hypot: Mhypot, atan2: Matan2, floor: Mfloor, abs: Mabs, min: Mmin, max: Mmax, round: Mround } = Math;
 
   // 종류 번호 t = 메시 순서(코드에선 숫자 그대로, 아래 표는 도구,검사용)
-  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5 };
+  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5, PANEL: 6, UNIT: 7, COPING: 8 }; // 6, 7 = 워커가 그린 네모 물탱크, 작은 실외기 상자를 감싸는 모양, 8 = 워커 파라펫 두겁
   const TANK_COL = [[0.78, 0.79, 0.8], [0.3, 0.48, 0.72], [0.86, 0.83, 0.72], [0.36, 0.56, 0.42]].map(lin); // 스테인리스, 파랑,아이보리,초록 FRP
-  const WALL_COL = [[0.9, 0.89, 0.85], [0.82, 0.8, 0.76], [0.86, 0.84, 0.8], [0.76, 0.74, 0.7]].map(lin); // 계단실 미장 흰,회,베이지
+  const WALL_COL = [[0.83, 0.81, 0.76], [0.7, 0.69, 0.67], [0.8, 0.74, 0.64], [0.67, 0.65, 0.61]].map(lin); // 계단실: 때 탄 흰 페인트, 시멘트 회색, 베이지, 짙은 미장(추정)
+  const RAIL_COL = [[0.66, 0.69, 0.71], [0.6, 0.62, 0.63], [0.82, 0.8, 0.74], [0.36, 0.47, 0.4], [0.4, 0.31, 0.27]].map(lin); // 난간 칠: 스테인리스 둘, 아이보리, 짙은 초록, 고동(건물마다 하나, 추정)
+  // 파라펫 두겁: 시멘트 셋(밝은, 때 탄, 누런), 금속 후레싱 셋(은회색, 흐린 회색, 짙은 고동). 건물마다 하나, 비율은 추정
+  const CAP_COL = [[0.66, 0.65, 0.61], [0.56, 0.55, 0.52], [0.63, 0.59, 0.51], [0.47, 0.49, 0.5], [0.66, 0.68, 0.7], [0.3, 0.28, 0.26]].map(lin), CAP_R = 130;
   // 위성 안테나 방향: 천리안,무궁화 위성(동경 116°) 서울 방위각 약 200°(남남서), 북 = −Z(main shot 방향 식) → 로컬 +Z가 (sin 200°, −cos 200°)
   const DISH_YAW = Matan2(-0.342, 0.94);
   const METAL = [[0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.12, 0.46, 0.5], [0.66, 0.16, 0.12], [0.66, 0.16, 0.12], [0.45, 0.16, 0.13], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26]].map(lin);
@@ -57,9 +64,10 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
     const parts = new Map();
     for (const b of list) if (b.bx !== undefined && !b.rl) { // rl = 이 층이 넣은 충돌체(아래), 다시 계산할 때 무시
     const k = b.bx + ',' + b.bz; (parts.get(k) || parts.set(k, []).get(k)).push(b); }
-    const out = [];
+    const out = [], kinds = new Map(); // 건물 상자 → 용도(두겁 색)
     let nb = 0;
     for (const b of list) {
+      if (b.bx === undefined && !b.tank && !b.ledge) kinds.set(b.x0 + ',' + b.z0, b.k);
       if (b.bx !== undefined || b.tank || b.ledge || b.ridge || b.gw || !(b.pts?.length >= 6)) continue;
       const k = b.k;
       if (k === undefined || k === 5 || k === 6) continue;
@@ -80,13 +88,21 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
       const O = core || com || pub ? [[cx, cz, Mmax(bM * 0.16 + 1, Mmin(bM * 0.22, 7) + 0.8)]] : [], fr = (x, z, r) => O.every(([a, c, q]) => Mhypot(x - a, z - c) > q + r);
       let pent = null, para = false;
       for (const p of own) {
-        if (p.tank) O.push([(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0]);
+        if (p.tank) {
+          const w = p.x1 - p.x0, x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2;
+          O.push([x, z, w]);
+          // 워커 탱크는 축에 나란한 상자: 조금 큰 패널 탱크로 감싼다. 사다리(+X) 쪽은 넷 중 하나
+          if (w < 2.2) out.push({ t: 6, x, y: top, z, yaw: Mfloor(hr(313, 317) * 4) * Math.PI / 2, s: [w * 1.11, (p.top - top) * 1.08, w * 1.11], col: TANK_COL[Mfloor(hr(89, 97) * 4)] });
+        }
         else if (Mabs(p.top - top - 2.4) < 1e-6) { O.push([p.x0 + 2.6, p.z0 + 2.6, 2.6]); pent = p; }
         else if (p.in) para = true;
       }
       // 워커 소형 실외기(lr 건물, ROOFTOP_AC_P 0.35)와 rooftop-props 화분,평상 후보(k=2, g<0.2)
       const lr = (villa || apt && h < 15) && h < 20;
-      if (lr && Mabs(s) >= 80 && hr(23, 29) < 0.35) { const vj = Mfloor(hr(31, 37) * n); O.push([cx + (P[vj * 2] - cx) * 0.7, cz + (P[vj * 2 + 1] - cz) * 0.7, 0.6]); }
+      if (lr && Mabs(s) >= 80 && hr(23, 29) < 0.35) { const vj = Mfloor(hr(31, 37) * n); const x = cx + (P[vj * 2] - cx) * 0.7, z = cz + (P[vj * 2 + 1] - cz) * 0.7;
+        // 워커 조건(변에서 0.8 m, 다른 건물 밖, 탱크와 옥탑방에서 떨어짐)이 맞는 자리만 상자가 있다. 팬은 옥상 안쪽
+        if (inside(x, z, 0.8) && !inR(x, z, 0.45) && fr(x, z, 0.6)) out.push({ t: 7, x, y: top, z, yaw: cz >= z ? 0 : Math.PI, r: 260 });
+        O.push([x, z, 0.6]); }
       const g = hr(41, 43);
       if (villa && g < 0.2 && Mabs(s) >= 80) {
         const [ax, az, dx, dz, L] = edge(P, Mfloor(g * 5 * n), n), ux = dx / L, uz = dz / L, at = (t, d, r) => O.push([ax + ux * t - uz * D * d, az + uz * t + ux * D * d, r]);
@@ -168,6 +184,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
       // 6) 난간: 변마다 안쪽 0.2m, 2m 이하 마디(마디마다 기둥 1개 + 위,중간 가로대), 높이 1.07m. 파라펫 충돌체 있으면 없음,
       //   변 바깥 1m가 다른 건물 안(맞벽)이거나 마디 가운데가 다른 건물 안이면 그 변 생략
       const pR = villa ? (h < 6 ? 0.35 : h < 9 ? 0.5 : 0) : com ? (h <= 25 ? 0.4 : 0) : pub ? 0.3 : 0;
+      const rc = RAIL_COL[Mfloor(hr(307, 311) * 5)];
       if (!para && hr(263, 269) < pR) for (let i = 0; i < n; i++) {
         const [ax, az, dx, dz, L] = edge(P, i, n);
         if (L < 1.5) continue;
@@ -176,17 +193,29 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
         const c = Math.ceil((L - 0.4) / 2), sl = (L - 0.4) / c, yaw = Matan2(ix, iz);
         for (let j = 0; j < c; j++) {
           const t = 0.2 + sl * (j + 0.5), x = ax + ux * t + ix * 0.2, z = az + uz * t + iz * 0.2;
-          if (inside(x, z, 0.1) && !inR(x, z, 0)) out.push({ t: 4, x, y: top, z, yaw, s: [sl, 1, 1], r: 160 });
+          if (inside(x, z, 0.1) && !inR(x, z, 0)) out.push({ t: 4, x, y: top, z, yaw, s: [sl, 1, 1], col: rc, r: 160 });
         }
       }
       // 걷기 충돌체(계단실,물탱크): 워커 옥탑방,물탱크 부속과 같은 모양 { pts, 상자, top, bx/bz = 소속 건물 x0/z0 } → push(벽)와 roofAt(위에 착지)이 그대로 씀.
       //   물탱크는 tank(다른 소품 층이 점유 원으로 피함, 지상 건물 목록에서 빠짐). sl = 이 청크 충돌 목록, 실제 그려지는 항목만 onRebuild에서 등록(civic 탑과 같은 방식)
       for (let i = o0; i < out.length; i++) {
         const it = out[i], [w, hh, d] = it.s || [];
-        if (it.t > 1) continue;
+        if (it.t > 1) continue; // 6, 7은 워커 충돌체가 이미 있다
         const c = Math.cos(it.yaw), si = Math.sin(it.yaw), pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, e]) => [it.x + c * a * w / 2 + si * e * d / 2, it.z - si * a * w / 2 + c * e * d / 2]);
         const X = pts.filter((_, j) => !(j & 1)), Z = pts.filter((_, j) => j & 1);
         it.sl = list; it.sc = { pts, x0: Mmin(...X), z0: Mmin(...Z), x1: Mmax(...X), z1: Mmax(...Z), top: it.y + hh, bx: b.x0, bz: b.z0, rl: 1, tank: it.t ? undefined : 1 };
+      }
+    }
+    // 7) 파라펫 두겁: 워커가 세운 파라펫(충돌체 in, 변마다 네 점: 바깥 둘, 안쪽 둘, top = 윗면)마다 하나. 양끝은 0.07 m 더 나와 모서리에서 이웃 변과 만난다. 충돌체 없음
+    for (const p of list) if (p.in && p.pts?.length >= 8 && !p.rl) {
+      if (++nb % 16 === 0) yield;
+      const k = kinds.get(p.bx + ',' + p.bz), q = rnd(Mround(p.bx * 331), Mround(p.bz * 337)), c = CAP_COL[k === 2 ? (q < 0.36 ? 0 : q < 0.66 ? 1 : q < 0.86 ? 2 : q < 0.93 ? 3 : 4) : q < 0.22 ? 0 : q < 0.42 ? 1 : q < 0.5 ? 2 : q < 0.65 ? 3 : q < 0.85 ? 4 : 5];
+      for (let i = 0; i + 7 < p.pts.length; i += 8) {
+        const [ax, az, bx, bz, ...inn] = p.pts.slice(i, i + 8), dx = bx - ax, dz = bz - az, L = Mhypot(dx, dz);
+        if (L < 0.3) continue;
+        // 바깥 방향 = 안쪽 두 점의 반대. 모서리에서 겹치는 윗면이 깜박이지 않게 변마다 3 mm씩 높이를 바꾼다
+        const sg = (inn[0] - ax) * -dz + (inn[1] - az) * dx > 0 ? -1 : 1, nx = -dz / L * sg, nz = dx / L * sg;
+        out.push({ t: 8, x: (ax + bx) / 2 - nx * 0.07, y: p.top - 0.1 + (i / 8 % 3) * 0.003, z: (az + bz) / 2 - nz * 0.07, yaw: Matan2(nx, nz), s: [L + 0.14, 1, 1], col: c, r: CAP_R });
       }
     }
     return out;
@@ -195,58 +224,19 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
   // 점(a, c)과 선분(중심 x,z, 방향 u, 반길이 hl) 거리
   const segDist = (a, c, x, z, ux, uz, hl) => { const t = Mmax(-hl, Mmin(hl, (a - x) * ux + (c - z) * uz)); return Mhypot(a - x - ux * t, c - z - uz * t); };
 
-  // 로컬 지오메트리(y = 0 바닥, +Z 앞). 인스턴스 크기 s로 늘림
-  const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-  function buildRoofGeometries() {
-    const W = [1, 1, 1], steel = [0.28, 0.29, 0.3], dark = [0.12, 0.12, 0.13];
-    // 물탱크: 단위 지름 1 × 높이 1(받침 0~0.22, 몸통 0.22~0.95, 돔 뚜껑 ~1), 몸통 흰색(instanceColor로 색), 받침 철제
-    const tank = mergeParts([
-      [new THREE.CylinderGeometry(0.5, 0.5, 0.73, 14, 1, true).translate(0, 0.585, 0), W],
-      [new THREE.CylinderGeometry(0, 0.5, 0.07, 14, 1, true).translate(0, 0.985, 0), W.map(v => v * 0.92)],
-      [box(0.92, 0.04, 0.92, 0, 0.18), steel],
-      ...[[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]].map(([x, z]) => [box(0.05, 0.2, 0.05, x, 0, z), steel]),
-    ]);
-    // 계단실: 단위 상자 + 지붕 판(처마 3cm) + 앞 철문(폭 0.32, 높이 0.76)
-    const stair = mergeParts([
-      [box(1, 0.97, 1), W],
-      [box(1.06, 0.03, 1.06, 0, 0.97), W.map(v => v * 0.8)],
-      [new THREE.PlaneGeometry(0.32, 0.76).translate(0.18, 0.38, 0.502), [0.36, 0.42, 0.4]],
-    ]);
-    // 상업 실외기: 0.9×1.3×0.36m 본체 + 앞 팬 그릴 2개 + 받침 레일
-    const body = lin([0.86, 0.86, 0.82]);
-    const ac = mergeParts([
-      [box(0.9, 1.3, 0.36, 0, 0.08), body],
-      ...[0.45, 1.05].map(y => [new THREE.CircleGeometry(0.19, 12).translate(0, y, 0.182), dark]),
-      ...[-0.12, 0.12].map(z => [box(0.94, 0.08, 0.06, 0, 0, z), steel]),
-    ]);
-    // 위성 안테나: 기둥 0.75m + 팔 + 접시(구면 띠, 지름 약 0.6m, 앙각 약 45°) + LNB
-    const grey = lin([0.82, 0.82, 0.8]);
-    const dish = mergeParts([
-      [box(0.05, 0.75, 0.05), steel],
-      [box(0.3, 0.04, 0.3), steel],
-      // 구 극(+Y)을 위성 반대쪽(0, −sin45, −cos45)으로 돌려 오목면이 앞,위 45°를 봄, 접시 가운데 ≈ (0, 0.85, 0.05)
-      [new THREE.SphereGeometry(0.42, 12, 3, 0, Math.PI * 2, 0, 0.8).rotateX(-Math.PI * 0.75).translate(0, 1.15, 0.35), grey],
-      [new THREE.BoxGeometry(0.03, 0.03, 0.4).rotateX(-Math.PI / 4).translate(0, 0.99, 0.19), steel],
-    ]);
-    // 난간 마디: 길이 1(x −0.5~0.5), 위 가로대 1.05m, 중간 0.55m, 기둥 1개(x −0.5)
-    const rc = lin([0.42, 0.45, 0.45]);
-    const rail = mergeParts([
-      [box(1, 0.04, 0.04, 0, 1.03), rc],
-      [box(1, 0.03, 0.03, 0, 0.53), rc],
-      [box(0.04, 1.05, 0.04, -0.48), rc],
-    ]);
-    // 텃밭 화단: 나무 틀 1×0.4×1 + 흙,풀 윗면 + 낮은 덤불 3개
-    // 겨울(가로수 잎 없는 철, public/lib/tree-season.js bareAt)에는 흙과 마른 줄기만 남는다(추정)
-    const dry = bareAt(), v = dry ? 0.5 : 1;
-    const wood = lin([0.45, 0.32, 0.2]), leaf = lin(dry ? [0.34, 0.27, 0.15] : [0.22, 0.42, 0.17]);
-    const bed = mergeParts([
-      [box(1, 0.4, 1), wood],
-      [new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2).translate(0, 0.405, 0), lin(dry ? [0.22, 0.17, 0.12] : [0.3, 0.36, 0.18])],
-      ...[-0.3, 0, 0.3].map(x => [new THREE.SphereGeometry(0.2, 5, 3).scale(v, 0.8 * v, 1.6).translate(x, 0.5 - 0.08 * (1 - v) * 2, 0), leaf]),
-    ]);
-    return [tank, stair, ac, dish, rail, bed];
+  // 로컬 지오메트리(y = 0 바닥, +Z 앞): 모양은 public/props/roof-models.js. 인스턴스 크기 s로 늘림. L: 2 디테일, 1 일반, 0 멀리
+  // 텃밭은 겨울(가로수 잎 없는 철, public/lib/tree-season.js bareAt)에 마른 줄기만 남는다(추정)
+  const SHAPES = [tank, stair, condenser, dish, rail, bed, panelTank, unit, coping];
+  function buildRoofGeometry(t, L = 1) {
+    const d = SHAPES[t](L, bareAt()), g = new THREE.PlaneGeometry(1, 1), A = g.attributes.position.constructor;
+    g.deleteAttribute('uv');
+    for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new A(d[k], 3));
+    g.setIndex(d.index);
+    g.computeBoundingSphere();
+    return g;
   }
-  const MAX = [1500, 900, 3000, 1500, 6000, 600];
+  const buildRoofGeometries = (L = 1) => SHAPES.map((_, t) => buildRoofGeometry(t, L));
+  const MAX = [1500, 900, 3000, 1500, 6000, 600, 1500, 1500, 3000];
 
   // kr = 서울 manifest에 없는 청크(전국 스트리밍 건물): 강판 박공지붕 대상
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
@@ -341,13 +331,13 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
     const meshes = G.slice(1).map((g, i) => {
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: i === 2 ? THREE.DoubleSide : THREE.FrontSide }), MAX[i + 1]);
       m.count = 0; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (i === 0) m.setColorAt(0, C.set(1, 1, 1));
+      if (i === 0 || i === 3 || i === 5 || i === 7) m.setColorAt(0, C.set(1, 1, 1));
       o.scene.add(m); warm(m);
       return m;
     });
-    let all, on = new Map();
+    let all, levels, on = new Map();
     const api = createStreetProps({
-      ...o, geometry: G[0], maxCount: 13500, radius: [320, 200], move: 60, target: 'coll', col: true,
+      ...o, geometry: G[0], maxCount: 16500, radius: [320, 200], move: 60, target: 'coll', col: true,
       compute: ctx => placeRoofLifeSteps({ ...ctx, kr: isKr(o, ctx), hk: isKr(o, ctx) ? hanokCircles(o) : [] }),
       write: () => {},
       onRebuild: placed => {
@@ -373,12 +363,16 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
           if (t) m.visible = n[t] > 0 || !m.frustumCulled;
         });
       },
-      onDispose: () => { for (const [c, l] of on) l.includes(c) && l.splice(l.indexOf(c), 1); on.clear(); meshes.forEach(m => { o.scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); }); },
+      onDispose: () => { levels.forEach(l => l.dispose()); for (const [c, l] of on) l.includes(c) && l.splice(l.indexOf(c), 1); on.clear(); meshes.forEach(m => { o.scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); }); },
     });
     api.meshes = all = [api.mesh, ...meshes]; // 종류 순서(검사,__game 확인용)
+    // One material for all but the two-sided antennas: prop-levels.js then draws them in one call.
+    meshes.forEach((m, i) => { if (i !== 2) { m.material.dispose(); m.material = api.mesh.material; } });
     // 메시 이름(gpu-a 촬영,__game 장면 검색용): roof-life, roof-life-1 … roof-life-3(종류 순서)
     all.forEach((m, i) => { m.name = i ? 'roof-life-' + i : 'roof-life'; });
+    // 거리별 단계(public/app-ext/prop-levels.js): 가까우면 디테일, 멀면 원거리 모양. 메시의 배치,색,개수는 그대로
+    levels = all.map((mesh, t) => attachLevels({ scene: o.scene, mesh, hi: () => buildRoofGeometry(t, 2), far: () => buildRoofGeometry(t, 0) }));
     return api;
   };
-  return { T, placeRoofLifeSteps, placeRoofLife, buildRoofGeometries, createRoofLife, create: createRoofLife, metalRoof, placeMetalRoofsSteps, placeMetalRoofs: o => run(placeMetalRoofsSteps(o)), buildMetalRoofGeometry, createMetalRoofs };
+  return { T, placeRoofLifeSteps, placeRoofLife, buildRoofGeometry, buildRoofGeometries, createRoofLife, create: createRoofLife, metalRoof, placeMetalRoofsSteps, placeMetalRoofs: o => run(placeMetalRoofsSteps(o)), buildMetalRoofGeometry, createMetalRoofs };
 }

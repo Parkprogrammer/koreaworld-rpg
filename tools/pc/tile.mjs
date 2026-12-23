@@ -4,7 +4,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, initTerrainOverview, decodeSurfaceTile, lowTiles } from '../../src/streamer.js';
+import { chunkSpecies } from '../../src/tree-species.js';
 import { setHanRiverData } from '../../src/hanriver.js';
 import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
@@ -87,7 +88,7 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
       return chunkTask(manifest,null,x,z,{key,lod:adjacent?'mid':'near',
         buffer:read('chunks/' + cell.file),demBuf,extraDemBufs:extra.filter(Boolean),
-        xw:adjacent ? undefined : crossingMarks(x,z)});
+        xw:adjacent ? undefined : crossingMarks(x,z),low:lowTiles([demBuf,...extra])});
     })();
     const chunk = await send({id:1,...geometry},'built');
     region?.clearTrees(chunk);
@@ -95,7 +96,7 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);
     if (context) continue;
     if (central && chunk.road) bankRoads.push(chunk.road);
-    const deciduous = (x * 31 + z * 17) & 1 ? 'ginkgo' : 'zelkova';
+    const deciduous = chunkSpecies(x, z, chunk.trees1Mats, adjacent);
     for (const [species, m] of [['pine', chunk.trees0Mats], [deciduous, chunk.trees1Mats]]) {
       for (let k = 0; k < (m?.length || 0); k += 16) {
         trees.push({ asset: 'models/tree-' + species, scale: [m[k+5], m[k+5], m[k+5]],

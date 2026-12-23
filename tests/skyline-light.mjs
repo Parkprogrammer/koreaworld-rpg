@@ -19,7 +19,7 @@ for (const id of ['tint','relief']) {
 
 const camera=new T.PerspectiveCamera(), scene=new T.Scene();
 const env={ tod:'noon', cutaway:false, setDaylight(d) { this.dome=d; } };
-const u={ uBlock:{value:null}, uBlockMix:{value:0}, uBlockEye:{value:new T.Vector3()}, uCladding:{value:0} };
+const u={ uBlock:{value:null}, uBlockMix:{value:0}, uBlockEye:{value:new T.Vector3()}, uCladding:{value:0}, uTwigCut:{value:0} };
 const shadowMap={autoUpdate:true,needsUpdate:true};
 const frames=[], centres=[], blends=[], textures=new Set(), targets=new Set();
 let bound=null, shown=null;
@@ -28,7 +28,12 @@ const track=t=>{
   targets.add(t);
   t.addEventListener('dispose',()=>targets.delete(t));
 };
+let prewarms=0;
 const renderer={
+  compile(s,view) {
+    assert.ok(bound && view.isOrthographicCamera && s.material.uniforms.strip);
+    prewarms++;
+  },
   shadowMap, autoClear:true, getRenderTarget:()=>bound, setRenderTarget:t=>{bound=t;},
   render(s,view) {
     track(bound);
@@ -44,6 +49,7 @@ const renderer={
       blends.push(weight.value);
       return;
     }
+    assert.ok(u.uTwigCut.value>.4,'twigs are cut firmly while a face is drawn');
     assert.equal(shadowMap.autoUpdate,false);
     assert.equal(u.uBlockMix.value,0);
     assert.notEqual(bound.texture,u.uBlock.value,'no texture feedback');
@@ -59,7 +65,7 @@ function loadPbr() {
   map.addEventListener('dispose',()=>textures.delete(map));
   return Promise.resolve(map);
 }
-const start=()=>{ shown=null; return createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr}); };
+const start=()=>{ shown=null; return createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],stepM:0,restMs:0}); };
 const effect=start();
 await new Promise(setImmediate);
 assert.equal(u.uCladding.value,1);
@@ -70,6 +76,7 @@ assert.equal(env.dome.mesh.visible,true);
 for(const t of [0,10,50,100])effect.update(t);
 assert.equal(u.uBlock.value,null);
 assert.deepEqual(blends,[]);
+assert.equal(prewarms,1);
 effect.update(150);
 assert.deepEqual(frames,[[0,[1,0,0]],[256,[-1,0,0]],[512,[0,0,1]],[768,[0,0,-1]]]);
 assert.deepEqual(blends,[1],'the first complete strip appears whole');
@@ -77,6 +84,7 @@ const first=u.uBlock.value;
 assert.equal(first,shown.texture);
 effect.update(200);
 assert.equal(u.uBlock.value,first);
+assert.equal(u.uTwigCut.value,0,'and stay soft on screen');
 assert.equal(u.uBlockMix.value,1);
 camera.position.set(90,10,90);
 effect.update(201);
@@ -95,12 +103,19 @@ assert.equal(u.uBlock.value.image.height,512);
 env.quality='high';
 for(const time of [440,490,540,590]) effect.update(time);
 assert.equal(u.uBlock.value.image.width,1024);
+// A shader missing from an updated face must not leave a hole in the next strip.
+globalThis.__game={zeroHitch:{partial(draw){ draw(); return 1; }}};
+effect.update(640);
+delete globalThis.__game;
+effect.update(690);
+assert.equal(frames.at(-1)[0],frames.at(-2)[0],'retry the same face while a complete strip is displayed');
+assert.equal(prewarms,1);
 env.tod='night';
-effect.update(600);
+effect.update(700);
 assert.equal(u.uBlockMix.value,0);
 env.cutaway=true;
 const n=frames.length;
-effect.update(690);
+effect.update(790);
 assert.equal(frames.length,n);
 assert.deepEqual(shadowMap,{autoUpdate:true,needsUpdate:true});
 assert.equal(renderer.autoClear,true);
@@ -123,7 +138,7 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   const body=new T.Vector3(4,1.6,-2), from=body.clone();
   let onFoot=true;
   shown=null; centres.length=blends.length=0;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,anchor:v=>onFoot && !!v.copy(body)});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],stepM:0,restMs:0,anchor:v=>onFoot && !!v.copy(body)});
   for(const t of [0,50,100,150]) effect.update(t);
   assert.deepEqual(blends,[1]);
   assert.ok(u.uBlockEye.value.equals(from));
@@ -157,13 +172,32 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   console.log('[PASS] Reflection centre follows the character and new strips blend in');
 }
 
+// Walking takes a face every 250 ms, driving every tick: a strip (four faces from one centre) lags at most about 6 m either way.
+{
+  env.cutaway=false; env.tod='noon'; env.quality='high';
+  const body=new T.Vector3(0,1.6,0);
+  const faces=(v)=>{
+    centres.length=0; shown=null; body.set(0,1.6,0);
+    const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,100],restMs:0,anchor:w=>!!w.copy(body)});
+    for(let t=0;t<=4000;t+=16){ body.x=v*t/1e3; effect.update(t); }
+    const n=centres.length, lag=Math.max(...centres.map((c,i)=>i ? c.distanceTo(centres[i-1]) : 0));
+    effect.dispose(); return [n,lag];
+  };
+  const [walk,walkGap]=faces(1.4), [run,runGap]=faces(6), [drive,driveGap]=faces(14);
+  assert.ok(walk<=20 && walk>=14,`walking: about one face per 250 ms (${walk})`);
+  assert.ok(run<=20,`running: about one face per 250 ms (${run})`);
+  assert.ok(drive>=34,`driving: a face every 100 ms or so (${drive})`);
+  for(const g of [walkGap,runGap,driveGap]) assert.ok(g<=6.5,`a strip (four faces) at most 6.5 m behind the next (${g.toFixed(2)})`);
+  console.log(`[PASS] Faces follow speed: ${walk} walking, ${run} running, ${drive} driving in 4 s`);
+}
+
 // Empty water, a pending tile's old facade, and a newly visible shop.
 {
   env.cutaway=false;
   camera.position.set(0,0,0);
   const tile={facades:[[100,0,100,120,12,115]]};
   shown=null;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],stepM:0,restMs:0,facadeTiles:new Map([[1,tile]])});
   const before=frames.length;
   assert.equal(effect.update(0),true);
   assert.equal(frames.length,before);
@@ -219,7 +253,7 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   assert.deepEqual(batches.next(),{done:true,value:build(pane)});
   const tile={facades:[box],facadeGrid:build(gap)};
   shown=null;
-  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,ticks:[24,32,49],stepM:0,restMs:0,facadeTiles:new Map([[1,tile]])});
   const count=frames.length;
   camera.position.set(-7,2,0);
   assert.equal(effect.update(0),false,'a dense junction keeps the normal lighting filter');

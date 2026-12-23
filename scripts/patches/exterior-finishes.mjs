@@ -3,6 +3,7 @@ import { scans } from './surface-scans.mjs';
 import { applyShopRooms } from './shop-rooms.mjs';
 import { applyStreetFacades } from './street-facades.mjs';
 import { applyShopSpill } from './shop-spill.mjs';
+import { applyFacadeOpenings } from './facade-openings.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
 const shader = JSON.parse(readFileSync(path, 'utf8'));
@@ -43,6 +44,18 @@ if (!wall[0][1].includes('uniform highp sampler2DArray tR01Colour')) {
       .replace(/textureGrad\(tR01Gran[AN],wlU,/, 'surfaceRead(tR01'+layer+',vec3(wlU,1.),');
   }
 }
+// Surface detail 5000 marks solid painted wood (pavilion columns,
+// rails and beams). Keep lighting, rain and snow but skip the facade
+// classification that treats saturated red paint as a brick wall.
+if (!wall[1][1].includes('float wFinish=')) {
+  wall[1][1]=wall[1][1]
+    .replace('float wQb=', 'float wFinish=step(.5,abs(vR01D-5000.));float wQb=')
+    .replace('wFc=(1.-step(.45', 'wFc=wFinish*(1.-step(.45')
+    .replace('float wD=step(-.5', 'float wD=wFinish*step(-.5');
+}
+if (!wall[1][1].includes('wFc=wFinish*') || !wall[1][1].includes('wD=wFinish*'))
+  throw Error('Expected wall finish masks');
+
 section(wall[0], 'finishes', `
 ${scans}
 // Array layers have no gradient. Pass the original two-dimensional
@@ -80,7 +93,8 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   if(rPl>.5)id=seed<.52?4.:5.;
   else if(wQb>.5)id=seed<.64?0.:1.;
   else if(wQt>.5)id=seed<.48?2.:3.;
-  else if(wA==0||wA==6)id=8.;
+  else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
+  else if(wA==6)id=8.;
   else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
   else id=seed<.33?9.:(seed<.66?6.:3.);
   float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
@@ -112,7 +126,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
       SurfaceSample finishScan=readScan(tile,stFacade*scale+phase,stFX*scale,stFY*scale);
       float influence=(1.-S(.018,.06,stFoot))*(wQt>.5?.28:1.);
       vec3 mineral=clamp(finishScan.tint*finishScan.tint,.24,2.45);
-      vec3 base=brick?mix(body,vec3(.31,.149,.092),.38):body;
+      vec3 base=brick?mix(body,vec3(.255,.142,.1),.5):body;
       if(brick){
         base=mix(base,vec3(.34,.295,.257),.55*S(1.32,2.45,mineral.b));
         mineral=clamp(mix(vec3(1.),mineral,.59),.56,1.46);
@@ -232,30 +246,39 @@ if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
     'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
 }
 
-// Reuse the wear grid for occasional rectangular asphalt repairs in cells
-// without a decal. Work in anchor-relative metres so seams survive rebasing.
-const repairs = `else if(pick>.82){
-  vec2 local=(fract(cell)-.5)*8.+vec2(trH(seed+2.),trH(seed+5.))*2.-1.;
-  vec2 size=vec2(.42,.65)+vec2(trH(seed+7.),trH(seed+11.))*vec2(.74,1.46);
-  vec2 d=abs(local)-size;
-  float edge=max(d.x,d.y)+.08*(mac-.5)+.048*stGrain;
-  float aa=max(rdFw*.46,.012);
-  float seam=(1.-S(.008,.026+aa,abs(edge)))*min(1.,.026/aa);
-  stRepair=stNear*(1.-S(-aa,aa,edge));
-  stWear=stRepair*(.10+.12*mac)+stNear*.23*seam;
-}`;
-if (!roadColor[1].includes('stRepair=')) {
-  roadColor[1] = roadColor[1].replace('stOil=0.;', 'stOil=0.,stRepair=0.;')
-    .replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
+if (!roadColor[1].includes('1.+stGrain*1.85')) {
+  roadColor[1] = roadColor[1].replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
     .replaceAll('1.+stGrain*1.45', '1.+stGrain*1.85')
     .replace('rdWt*=1.-mhM;', 'rdWt*=1.-mhM;stRoad*=1.-mhM;');
 }
 
 const endGrid = roadColor[1].indexOf('\n}\n// Sidewalk ribbon');
+// Rectangular asphalt repairs were drawn here until December 2026. They read as pasted squares, so take them out.
 const startRepair = roadColor[1].indexOf('else if(pick>.82)');
 if (endGrid < 0 || startRepair > endGrid) throw Error('Unexpected road wear grid');
 roadColor[1] = roadColor[1].slice(0, startRepair < 0 ? endGrid : startRepair).trimEnd()
-  + '\n' + repairs + roadColor[1].slice(endGrid);
+  + roadColor[1].slice(endGrid);
+
+// The worker retains sidewalk collisions on authored timber and stone.
+// Ordinary ribbon UV.x is distance from the kerb in metre units. The
+// pavilion uses local metres offset by -16 (timber) or -32 (stone).
+const deck = `if(isWalk>.5&&vRdUv.x< -8.){
+  bool wood=vRdUv.x> -24.;
+  float grain=trN(vRdUv*vec2(1.4,31.));
+  float tone=wood ? .89+.22*grain : .94+.12*trN(vR01L.xz*11.);
+  diffuseColor.rgb=vColor.rgb*mix(1.,tone,1.-S(.014,.055,rdFw));
+  stPaved=0.;
+  rdRough=wood ? .71 : .85;
+  rdSn=(.75+.25*mac);
+}else `;
+const walk = 'if(isWalk>.5){\n  float cw=vRdUv.x,cl=vRdUv.y;';
+const anchor = 'float walkHeight=0.,walkSeal=0.;';
+const from = roadColor[1].indexOf(anchor), to = roadColor[1].indexOf(walk,from);
+if (from<0 || to<0) throw Error('Expected sidewalk material');
+const oldDeck=roadColor[1].slice(from+anchor.length,to).trim();
+if (oldDeck && !oldDeck.startsWith('if(isWalk>.5&&vRdUv.x< -8.)'))
+  throw Error('Unexpected section before the sidewalk material');
+roadColor[1]=roadColor[1].slice(0,from+anchor.length)+'\n'+deck+roadColor[1].slice(to);
 
 // Perturb around the actual road normal so hills and banking keep their slope.
 // Pixel footprint and material masks soften the aggregate on worn or wet roads.
@@ -291,7 +314,7 @@ stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
 stPbr.xy=mix(stPbr.xy,roadScan.xy*1.65,.74*grainMix);
 #endif
 if(stRoad>.0){
-  float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
+  float polish=stNear*(.04+.085*rdWt+.075*mac);
   rdRough=clamp(rdRough+.32*stPbr.b+roadScan.z-stRoad*(polish+.22*stOil),.56,1.);
 }
 float rdFilm=mix(.60,.26,rdPud);
@@ -332,5 +355,6 @@ if(wWm>.5&&uNight>.32&&wLod<.95){
   totalEmissiveRadiance*=1.+(lamp*(.25+.72*center)-.27*(1.-S(.21,.52,wFu.y)))*S(.32,.84,uNight)*(1.-wLod);
 }`);
 applyStreetFacades(shader, section);
+applyFacadeOpenings(shader.wall);
 applyShopSpill(shader);
 writeFileSync(path, JSON.stringify(shader));

@@ -15,9 +15,13 @@ assert.ok(cut > .3 && cut < .6, 'alpha test ' + cut);
 // One season decides both the baked texture and the shader, so a twig
 // texture can never meet the leaf path or the other way round.
 assert.match(streamer, /const szn = treeSeason\(\), pTex = folTex\(1, szn\), lTex = folTex\(0, szn\)/);
-const block = /if \(msaa && szn\.k === 'bare'\) \{ const m = mats\.tree1, sway = m\.onBeforeCompile; m\.alphaToCoverage = true; hookM\(m, UI\.hk2\[0\] \+ '-sway-bl-twig', s => \{ sway\(s\); s\.fragmentShader = s\.fragmentShader\.replace\('#include <alphatest_fragment>', '([^']+)'\); \}\); \}/.exec(streamer);
+const at = streamer.indexOf("if (msaa && szn.k === 'bare') {"), block = at > 0 && streamer.slice(at, streamer.indexOf('\n  }\n', at));
 assert.ok(block, 'twig coverage only for bare broadleaf crowns on a multisampled canvas');
-assert.equal(streamer.split('alphaToCoverage').length, 2, 'pines and leafy seasons keep the plain alpha test');
+assert.equal(streamer.split('alphaToCoverage').length, 3, 'pines and leafy seasons keep the plain alpha test');
+assert.match(streamer, /const farBare = msaa && szn\.k === 'bare';/);
+assert.match(streamer, /if \(farBare\) mats\.farLeaf\.alphaToCoverage = true;/, 'far crowns follow the same season and canvas rule');
+// Small mips lose cover, so the leaf shader lifts them. The reflection capture must not get that lift, or crowns turn solid there again.
+assert.ok(JSON.parse(readFileSync('public/data/streamer-shaders.json', 'utf8')).misc.fol.some(p => p[1].includes('+2.2*smoothstep(.012,.05,shrunk)')), 'the lift the twig shader switches off');
 assert.match(streamer, /export function createChunkStreamer\(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false\)/);
 assert.match(main, /createChunkStreamer\(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer\.getContextAttributes\(\)\.antialias\)/);
 
@@ -27,7 +31,17 @@ assert.match(readFileSync('node_modules/three/src/renderers/webgl/WebGLPrograms.
   /opaque: material\.transparent === false && material\.blending === NormalBlending && material\.alphaToCoverage === false/);
 
 // The shader line, evaluated as written.
-const [, bias, gain] = /^diffuseColor\.a=clamp\(\(diffuseColor\.a-([.\d]+)\)\*([.\d]+),0\.,1\.\);if\(diffuseColor\.a<=0\.\)discard;$/.exec(block[1]).map(Number);
+assert.match(block, /const m = mats\.tree1, .*m\.alphaToCoverage = true;/);
+assert.match(block, /s\.uniforms\.uTwigCut = cityLight\.uTwigCut;/);
+assert.match(block, /\.replace\('\+2\.2\*smoothstep\(\.012,\.05,shrunk\)', '\+\(uTwigCut>0\.\?0\.:2\.2\)\*/, 'no lift in the reflection capture');
+const [, bias, gain, cap] = /diffuseColor\.a=clamp\(\(diffuseColor\.a\*facing-([.\d]+)\)\*([.\d]+),0\.,uTwigCut>0\.\?1\.:1\.-([.\d]+)\*away\);if\(diffuseColor\.a<=uTwigCut\)discard;/.exec(block).map(Number);
+assert.ok(cap > .3 && cap < .7, 'far crowns stay see-through');
+// Every anchor the rules are written over must still be there, and the detailed trees keep their branches out of them.
+const fol = JSON.parse(readFileSync('public/data/streamer-shaders.json', 'utf8')).misc.fol.map(p => p[1]).join('\n');
+assert.equal(fol.split('float thin=').length, 2);
+assert.ok(readFileSync('src/tree-wind.js', 'utf8').includes('SNOW_F = `if(uSnow+uSnowL.y>0.){'));
+const detailed = readFileSync('public/props-ext/street-trees.js', 'utf8');
+for (const rule of ['float away=', 'float facing=']) { assert.equal(block.split(rule).length, 2); assert.ok(detailed.includes(`replace('${rule}', '${rule}wood?`), rule + ' skips branches'); }
 const coverage = a => Math.min(1, Math.max(0, (a - bias) * gain));
 
 // A 1 px twig is drawn at alpha 0.97 on the 512 px card. Each mip level
@@ -45,5 +59,9 @@ assert.equal(coverage(bias), 0);
 assert.equal(coverage(.5), 1);
 assert.equal(coverage(1), 1);
 assert.ok(coverage(cut) > .85, 'what passed the old test is still almost fully covered');
+
+// The street capture has one sample per texel, so it drops the faint twigs that would all turn solid there.
+const capture = +/uTwigCut\.value=([.\d]+);/.exec(readFileSync('public/app-ext/skyline-light.js', 'utf8'))[1];
+assert.ok(coverage(twig(1)) > capture && coverage(twig(2)) < capture, 'crowns stay bare in the reflections');
 
 console.log('[PASS] winter twigs: coverage ' + [1, 2, 3].map(l => coverage(twig(l)).toFixed(2)).join(', ') + ' at mip 1 to 3 (old test kept 1, 0, 0)');

@@ -2,16 +2,12 @@
 // No screenshots, generated test doubles for geometry or local caches.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, BufferAttribute, BufferGeometry, Raycaster, Triangle, Vector2, Vector3 } from 'three';
+import { Box3, Raycaster, Triangle, Vector2, Vector3 } from 'three';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
-import { ChunkCollider, pointInPoly } from '../src/streamer.js';
-import { gridIndex, roadIndex, run } from '../src/street-props.js';
-import { placeShopFronts } from '../src/shop-fronts.js';
-import { placeSigns } from '../src/projecting-signs.js';
-import { placeBoards } from '../src/sidewalk-boards.js';
-import { placeCivic } from '../src/civic-props.js';
-import { planChunkSigns } from '../src/signs.js';
+import { pointInPoly } from '../src/streamer.js';
+import { clearDoors } from './helpers/clear-doors.mjs';
+import { planChunkSigns, signMount } from '../src/signs.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { fitStationFixtures } from '../scripts/lib/station-fixtures.mjs';
 import { landmarkMeshes } from './helpers/landmark-meshes.mjs';
@@ -312,49 +308,6 @@ for (const [cx,cz,,label,x,z] of pins) {
   }
 }
 
-// Recreate street furniture from the same near geometry. Test the actual
-// walk targets, including ornamental canopies above the character's head.
-function clearDoors(key, tile, fitted) {
-  const [tx,tz] = key.split(',').map(Number);
-  const geometry = g => {
-    const geo = new BufferGeometry();
-    for (const [name,attr] of [['position','pos'],['normal','norm'],['color','col'],['uv','uv']]) {
-      if (g[attr]) geo.setAttribute(name, new BufferAttribute(g[attr], attr==='uv'?2:3));
-    }
-    if (g.idx) geo.setIndex(new BufferAttribute(g.idx,1));
-    return geo;
-  };
-  const col = new ChunkCollider();
-  col.setChunk(key,tile.coll);
-  const blds = tile.coll.filter(b=>!b.bx && !b.tank && !b.ledge).flatMap(b=>col.quads(b));
-  const ctx = {
-    tx,tz,coll:tile.coll,blds,own:tile.roadSegs,shop:geometry(tile.shop),
-    rm:tile.road?[geometry(tile.road)]:[], ter:()=>true, H:heightAt, kr:true,
-    bAt:gridIndex(blds,b=>[b.x0-.4,b.z0-.4,b.x1+.4,b.z1+.4]),
-    rd:run(roadIndex(tile.roadSegs,9,undefined,.3)),
-  };
-  const street = placeShopFronts(ctx), signs = placeSigns(ctx);
-  const objects = [
-    ...street.filter(it=>it.t>0), ...placeBoards(ctx),
-    ...signs.filter(it=>it.s?.[0]===1.7).map(it=>({
-      x:it.x+Math.cos(it.yaw)*1.25, z:it.z-Math.sin(it.yaw)*1.25,
-    })),
-  ];
-  assert.ok(street.length && objects.length && signs.length);
-  const labels = new Set();
-  for (const b of fitted) {
-    const [x,z,r] = b.porch;
-    const pin = pins.find(row=>row[4]===x && row[5]===z);
-    assert.ok(pin && r>=2);
-    labels.add(pin[3]);
-    for (const p of objects) {
-      assert.ok(Math.hypot(x-p.x,z-p.z)>r, pin[3]+' '+JSON.stringify(p));
-    }
-  }
-  assert.equal(labels.size,fitted.length);
-  assert.equal(placeCivic({...ctx,coll:fitted}).length,0);
-}
-
 const distant = decodeHLOD(raw('hlod'));
 let inspected = 0;
 for (const [key,heights,owners] of [
@@ -385,7 +338,7 @@ for (const [key,heights,owners] of [
   }
   const fitted = built.coll.filter(b=>b.fittedRoof);
   assert.equal(fitted.length,models.size);
-  clearDoors(key,built,fitted);
+  clearDoors(key,built,fitted,pins);
   for (const [id,model] of models) {
     const { pts:p } = data.buildings[id];
     const host = fitted.find(b=>b.pts[0]===p[0] && b.pts[1]===p[1]);
@@ -409,17 +362,20 @@ for (const [key,heights,owners] of [
   const signs = planChunkSigns(json('chunks/s_'+name),{ signMountCm:manifest.signMountCm[key],
     blds:built.coll, shop:built.shop, pip:pointInPoly, signFaces:signFaces.get(key),
     heightAt, maxSigns:1200 });
-  for (const [f,t,hw,,low,top,kind] of signs) {
+  for (const sign of signs) {
+    const [f,t,hw,,low,top,kind] = sign;
     const host = f[11], i = data.buildings.findIndex(b => b.pts[0]===host?.pts[0] && b.pts[1]===host?.pts[1]);
     const owner = models.get(i);
     if (!owner) continue;
     const normal = new Vector3(f[6],0,f[7]), along = new Vector3(f[8],0,f[9]);
     const ground = kind===1 || kind===7;
-    const mount = f[ground ? 20 : 19] || 0;
+    const mount = signMount(sign);
     const reach = ground ? 2.12 : 1.24;
-    for (const a of (kind===5 ? [0] : [-.88,-.41,0,.41,.88])) for (const h of [low+.11,(low+top)/2,top-.11]) {
+    // A blade is 17 cm thick. Check both sides as well as its centre.
+    const samples = kind===5 ? [-.085,0,.085] : [-.88,-.41,0,.41,.88].map(a=>a*hw);
+    for (const offset of samples) for (const h of [low+.11,(low+top)/2,top-.11]) {
       const pt = new Vector3(f[0],h,f[1]).sub(owner.anchor)
-        .addScaledVector(along,t+a*hw).addScaledVector(normal,reach);
+        .addScaledVector(along,t+offset).addScaledVector(normal,reach);
       const ray = new Raycaster(pt,normal.clone().negate(),0,reach+.03);
       const hit = ray.intersectObjects(owner.meshes)[0];
       const depth = hit ? reach-hit.distance : 0;

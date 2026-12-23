@@ -1,11 +1,18 @@
+import { pierSite } from './metro-clearance.js';
 import { landingFinish } from './metro-architecture.js';
 import { makePlate } from './metro-signs.js';
 import { lineBore } from './metro-finish.js';
 import { shift } from './metro-rail.js';
+import { BOX } from './metro-path.js';
 
 // See docs/metro-platforms/transfers.tsv. The palette describes the
 // photographed passage or landing, not every wall in the station.
 const stone=0xddd9cf,white=0xe1e4e3,tile=0xdedccf,steel=0xb7c0c3;
+const terminals={
+  부산:[0xc6cacf,white,'panel',0x21a590,0x8159a1],
+  수서:[stone,white,'panel',0x704361,0x704361],
+  서울:[stone,white,'panel']
+};
 const galleries={
   // wall, ceiling, detail, optional left and right bands
   서울역:[stone,white,'panel'], 시청:[0xd4d8df,white,'ashlar'],
@@ -48,9 +55,57 @@ const galleries={
   기흥:[white,white,'panel',0xc5ad49], 성남:[white,stone,'panel']
 };
 
+// A door remains in sight while a straight ray can still pass through
+// all the intervening cross sections. Intersect their angular ranges
+// once per route, allowing for both the doorway width and camera offset.
+export function doorReach(link,reverse=false) {
+  const {points,length}=link;
+  const start=reverse?points.at(-1):points[0];
+  const yaw=start.yaw+(reverse?Math.PI:0);
+  const sin=Math.sin(yaw),cos=Math.cos(yaw);
+  let left=-Math.PI/2,right=Math.PI/2,low=-Infinity,high=Infinity;
+  for(let i=1;i<points.length;i++) {
+    const p=points[reverse?points.length-i-1:i];
+    const dx=p.x-start.x,dz=p.z-start.z,dy=p.y-start.y;
+    const along=dx*sin+dz*cos,across=dx*cos-dz*sin;
+    const width=(start.half || 1.74)+(p.half || 1.74);
+    const r=Math.hypot(dx,dz);
+    if(r>width) {
+      const angle=Math.atan2(across,along),spread=Math.asin(width/r);
+      left=Math.max(left,angle-spread);
+      right=Math.min(right,angle+spread);
+      // For a stair flight, bound the possible slope through its floor
+      // and soffit, including the horizontal play at both ends.
+      low=Math.max(low,(dy-3.3)/(dy>3.3?r+width:r-width));
+      high=Math.min(high,(dy+3.3)/(dy< -3.3?r+width:r-width));
+    }
+    if(along<0 || left>right || low>high) {
+      const d=reverse?length-p.d:p.d;
+      return Math.min(length,d+3.5);
+    }
+  }
+  return length;
+}
+
+// Cut only past the last visible bend. Keep the original samples and
+// distances so the preview matches the passage used while walking.
+export function doorway(link,reverse=false) {
+  const reach=doorReach(link,reverse);
+  if(reverse) {
+    const first=link.points.findLastIndex(p=>p.d<=link.length-reach);
+    if(first<=0) return link;
+    const start=link.points[first].d;
+    return {points:link.points.slice(first).map(p=>({...p,d:p.d-start})),
+      length:link.length-start,at:d=>link.at(start+d)};
+  }
+  const last=link.points.findIndex(p=>p.d>=reach);
+  if(last<0 || last===link.points.length-1) return link;
+  return {points:link.points.slice(0,last+1),length:link.points[last].d,at:link.at};
+}
+
 // Sweep a cross-section along the very same centreline the player uses.
 // One indexed mesh per visible section, no draw call per sleeper or light.
-function sweep(T,curve,walk,stripe,style) {
+function sweep(T,curve,walk,stripe,style,range) {
   const [wall,roof,detail,left,right]=style || [0xc5d1d8,0x566776];
   const plinth=stripe && new T.Color(wall).multiplyScalar(.72).getHex();
   const twin=!walk && !curve.single;
@@ -82,6 +137,7 @@ function sweep(T,curve,walk,stripe,style) {
     v.day=p.kind; v.d=p.d; v.u=u; v.h=y;
     return v;
   }
+  const bottom=curve.shallow?-1.7:-3.03;
   function section(a,b) {
     function strip(x,y,u,v,hex) {
       quad(point(a,x,y),point(a,u,v),point(b,u,v),point(b,x,y),hex);
@@ -138,7 +194,7 @@ function sweep(T,curve,walk,stripe,style) {
     quad(point(a,-3,-1.25),point(a,inner(a),-1.25),point(b,inner(b),-1.25),
       point(b,-3,-1.25),open?0x776d62:0x252b32);
     if(joined(a) || joined(b)) {
-      const h=open?-3.03:3.8;
+      const h=open?bottom:3.8;
       quad(point(a,0,h),point(a,inner(a),h),point(b,inner(b),h),point(b,0,h),
         open?0x505b64:0x212b38);
     }
@@ -159,9 +215,12 @@ function sweep(T,curve,walk,stripe,style) {
         if(open===2) {
           // Wide slab, cantilever, tapered web and bottom flange.
           strip(s*3.09,-1.24,s*3.09,-1.66,0xabb0ae);
-          strip(s*3.09,-1.66,s*1.96,-1.83,0x73787d);
-          strip(s*1.96,-1.83,s*1.57,-3.03,0x848d8d);
-          strip(s*1.57,-3.03,0,-3.03,0x505b64);
+          if(curve.shallow) strip(s*3.09,-1.66,0,bottom,0x73787d);
+          else {
+            strip(s*3.09,-1.66,s*1.96,-1.83,0x73787d);
+            strip(s*1.96,-1.83,s*1.57,bottom,0x848d8d);
+            strip(s*1.57,bottom,0,bottom,0x505b64);
+          }
           strip(s*2.94,-1.25,s*2.94,-.26,0x949da0);
           strip(s*2.84,-.26,s*3.08,-.26,0xd2d7d5);
         } else {
@@ -190,7 +249,8 @@ function sweep(T,curve,walk,stripe,style) {
     quad(...hi,0xc6c7bf);
     quad(...lo,0x6d6f6a);
   }
-  const start=walk?0:15.4, end=walk?curve.length:curve.length-15.4;
+  const origin=walk?0:BOX, limit=curve.length-origin;
+  const {start=origin,end=limit,first=1}=range || {};
   const sample=d=>({...curve.at(d),d});
   function tube(a,b) {
     section(a,b);
@@ -201,8 +261,10 @@ function sweep(T,curve,walk,stripe,style) {
     }
   }
   let p=sample(start);
-  for (const next of curve.points) {
-    if (next.d<=start || next.d>=end) continue;
+  for (let i=first;i<curve.points.length-1;i++) {
+    const next=curve.points[i];
+    if(next.d>end) break;
+    if(next.d<=start) continue;
     if(!walk && !!p.kind!==!!next.kind) {
       // Cast concrete liner at the daylight end of the cut.
       const lip=p.kind?p:next;
@@ -215,27 +277,39 @@ function sweep(T,curve,walk,stripe,style) {
     tube(p,next);
     p=next;
   }
-  tube(p,curve.points.at(-1).step?curve.points.at(-1):sample(end));
+  if(p.d<end) tube(p,curve.points.at(-1).step?curve.points.at(-1):sample(end));
+  // Keep the phase of sleepers, piers and truss diagonals across cuts.
+  function firstAt(base,pitch) {
+    const i=Math.max(0,Math.floor((start-base)/pitch));
+    return base+i*pitch<start ? i+1 : i;
+  }
   function fittings() {
-    for (let d=start+.4;!stripe && d<end;d+=walk?2.2:1.35) {
+    const pitch=walk?2.2:1.35, span=walk?2.2:5.4;
+    for(let j=firstAt(origin+.4,pitch);!stripe;j++) {
+      const d=origin+.4+j*pitch;
+      if(d>=end) break;
       const u=walk?1.72:1.18, h=walk ? .008:-1.11;
       const len=walk ? .012:.13;
       const a=sample(d-len), b=sample(d+len);
       quad(point(a,-u,h),point(a,u,h),point(b,u,h),point(b,-u,h),walk?0x748291:0x555656);
     }
-    for (let d=start+1;d<end;d+=walk?2.2:5.4) {
+    for(let j=firstAt(origin+1,span);;j++) {
+      const d=origin+1+j*span;
+      if(d>=end) break;
       if (!walk && curve.outdoor(d)) {
         const high=curve.structureAt(d)===2;
         const truss=curve.truss && high;
-        const mast=Math.round((d-start-1)/5.4)%5===0;
+        const mast=j%5===0;
         if (mast && high && (!far || !joined(sample(d)))) {
           const axis=sample(d);
           const p=joined(axis)?{...shift(axis,0,axis.gap/2),kind:2,d}:far?{...axis,x:axis.farX,z:axis.farZ,gap:0}:axis;
-          const base=curve.ground(p.x,p.z)-p.y-2;
-          support(p,.92,1.78,base,-4.6);
-          support(p,.92,2.06,-4.61,-3.65,joined(axis)?4.5:2.46);
-          support(p,joined(axis)?4.5:2.46,2.08,-3.65,-3.25);
-          support(p,1.16,1.45,-3.25,-3.03);
+          if(pierSite(curve.streamer,p.x,p.z,p.y,2.1)) {
+            const base=curve.ground(p.x,p.z)-p.y-2;
+            support(p,.92,1.78,base,-4.6);
+            support(p,.92,2.06,-4.61,-3.65,joined(axis)?4.5:2.46);
+            support(p,joined(axis)?4.5:2.46,2.08,-3.65,-3.25);
+            support(p,1.16,1.45,-3.25,bottom);
+          }
         }
         for(const s of [-1,1]) {
           const a=sample(d-.074),b=sample(d+.074);
@@ -251,8 +325,8 @@ function sweep(T,curve,walk,stripe,style) {
             quad(point(a,-.034,3.58),point(a,.034,3.58),point(a,.034,4.48),point(a,-.034,4.48),0x505458);
           }
           if(truss) {
-            const c=sample(Math.min(end,d+5.4));
-            const odd=Math.round((d-start-1)/5.4)%2;
+            const c=sample(Math.min(limit,d+5.4));
+            const odd=j%2;
             const l=odd?c:a,r=odd?a:c;
             quad(pos(l,-.24),pos(l,.18),pos(r,5.66),pos(r,5.24),metal);
             quad(pos(a,5.34),pos(a,5.72),pos(c,5.72),pos(c,5.34),metal);
@@ -289,32 +363,93 @@ function sweep(T,curve,walk,stripe,style) {
   return geometry;
 }
 
+// Cut on surveyed vertices so both meshes share the same rail edges,
+// portal transitions and normals. Do not bake an entire KTX leg at once.
+const cuts=new WeakMap();
+function sections(curve) {
+  if(cuts.has(curve)) return cuts.get(curve);
+  const ranges=[],limit=curve.length-BOX;
+  let start=BOX,first=1;
+  for(let j=1;j<curve.points.length-1;j++) {
+    const end=curve.points[j].d;
+    if(end-start<432 || limit-end<108) continue;
+    ranges.push({start,end,first});
+    start=end;
+    first=j+1;
+  }
+  ranges.push({start,end:limit,first});
+  cuts.set(curve,ranges);
+  return ranges;
+}
+
 export function createTunnels(T,scene,finishes) {
   const material=walk=>lineBore(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),finishes,walk);
   const bore=material(false), hall=material(true);
   const meshes=new Map();
-  function update(passage,before,after) {
-    for (const [curve,m] of meshes) if (curve!==passage && curve!==before && curve!==after) {
-      m.geometry.dispose();
-      scene.remove(m);
-      meshes.delete(curve);
+  let centre=Infinity;
+  function add(curve,name,range) {
+    const key=range || curve;
+    if(!curve || meshes.has(key)) return;
+    const m=new T.Mesh(sweep(T,curve,!range,null,null,range),range?bore:hall);
+    m.name=name;
+    scene.add(m);
+    meshes.set(key,m);
+  }
+  function remove(key,m) {
+    m.geometry.dispose();
+    scene.remove(m);
+    meshes.delete(key);
+  }
+  function update(passage,opposite) {
+    for(const [key,m] of meshes) if(m.name!=='metro-track' && key!==passage && key!==opposite) remove(key,m);
+    add(passage,'metro-concourse');
+    add(opposite,'metro-opposite-exit');
+    centre=Infinity;
+  }
+  function follow(run,index,distance,shown) {
+    const {tracks,metres,platforms}=run;
+    const pos=metres[index]+distance;
+    if(Math.abs(pos-centre)<100) return;
+    centre=pos;
+    // More than twice the outdoor fade range, including the rear view.
+    const low=pos-1450, high=pos+1450, keep=new Set();
+    let i=index;
+    while(i>0 && metres[i]>low) i--;
+    const nearby=[];
+    for(;i<metres.length && metres[i]<=high;i++) {
+      if(i!==shown && metres[i]>=low) {
+        const paired=tracks[i-1]?.single===false || tracks[i]?.single===false;
+        nearby.push({deck:platforms[i],paired});
+      }
+      if(!tracks[i]) break;
+      for(const range of sections(tracks[i])) {
+        if(metres[i]+range.start>high) break;
+        if(metres[i]+range.end<low) continue;
+        keep.add(range);
+        add(tracks[i],'metro-track',range);
+      }
     }
-    for (const curve of [passage,before,after]) {
-      if (!curve || meshes.has(curve)) continue;
-      const m=new T.Mesh(sweep(T,curve,curve===passage),curve===passage?hall:bore);
-      m.name=curve===passage?'metro-concourse':'metro-track';
-      scene.add(m);
-      meshes.set(curve,m);
-    }
+    for(const [key,m] of meshes) if(m.name==='metro-track' && !keep.has(key)) remove(key,m);
+    return nearby;
   }
   function visible(access,rail) {
-    for (const m of meshes.values()) m.visible=m.name==='metro-track'?rail:access;
+    let corridor;
+    for(const m of meshes.values()) {
+      if(m.name==='metro-concourse') {
+        m.visible=access;
+        corridor=m;
+      } else m.visible=rail;
+    }
+    return corridor;
   }
-  return {update,visible,dispose(){update();hall.dispose();bore.dispose();}};
+  return {update,follow,visible,dispose(){
+    for(const [key,m] of meshes) remove(key,m);
+    hall.dispose(); bore.dispose();
+  }};
 }
 
 export function transferMesh(T,curve,color,finishes,station) {
-  const style=color && (galleries[station?.name] || (station && landingFinish(station)) ||
+  const style=color && ((station?.intercity && terminals[station.name]) || galleries[station?.name] || (station && landingFinish(station)) ||
     [stone,white,'panel']);
   const mesh=new T.Mesh(sweep(T,curve,true,color && Number.parseInt(color.slice(1),16),style),
     lineBore(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),finishes,true,style?.[2]));
@@ -348,8 +483,8 @@ function signLocations(link) {
 }
 
 // Back-to-back light boxes share two textures along the whole walk.
-export function wayfinding(T,mesh,link,from,to) {
-  const places=signLocations(link);
+export function wayfinding(T,mesh,link,from,to,limit=link.length) {
+  const places=signLocations(link).filter(p=>p.d<=limit);
   if(!places.length) return;
   const frame=new T.BoxGeometry(2.05,.45,.094);
   const steel=new T.MeshBasicMaterial({color:0x3a4046});

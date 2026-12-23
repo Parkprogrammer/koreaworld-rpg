@@ -209,7 +209,9 @@ const ownsWest = b => b.k === 3 && pointInPoly(wx, wz, b.pts);
 const prev = withoutWest.coll.find(ownsWest), next = result.coll.find(ownsWest);
 assert.deepEqual(grid(withoutWest.glass, prev, 4), [6, 8]);
 assert.deepEqual(grid(result.wall, next, 4), [6, 8]);
-assert.deepEqual({ ...next, sg: prev.sg }, prev, 'only the trim reservation may change on this footprint');
+// A masonry wall records its storeys for the window parts. Curtain walls record none.
+assert.deepEqual([next.fl, prev.fl], [6, false]);
+assert.deepEqual({ ...next, sg: prev.sg, fl: prev.fl }, prev, 'only the trim reservation and storeys may change on this footprint');
 const triangles = built => ['glass', 'wall', 'det'].reduce((sum, k) => sum + built[k].idx.length / 3, 0);
 assert.ok(triangles(result) - triangles(withoutWest) <= 60, 'one parapet and trim on three elevations');
 assert.deepEqual(result.shop, withoutWest.shop, 'street-level bays and surface UVs');
@@ -267,8 +269,11 @@ for (const maxSigns of [400, 1200]) {
   });
   assert.ok(rooms?.length);
   assert.deepEqual(rooms, oldRooms, 'same shop interiors behind the same signs');
-  assert.deepEqual(mesh.userData.signInfo, oldMesh.userData.signInfo, 'same interaction targets at both sign limits');
-  assert.deepEqual(mesh.userData.rects, oldMesh.userData.rects, 'existing storefronts and wall signs keep their extents');
+  // Upper boards sit on the floor lines of their own facade, so only the height may differ.
+  const flatInfo = m => m.userData.signInfo.map(([x, z, , ...rest]) => [x, z, ...rest]);
+  assert.deepEqual(flatInfo(mesh), flatInfo(oldMesh), 'same interaction targets at both sign limits');
+  const plan = m => m.userData.rects.filter((_, i) => i % 7 !== 2 && i % 7 !== 3);
+  assert.deepEqual(plan(mesh), plan(oldMesh), 'existing storefronts and wall signs keep their extents');
   oldMesh.geometry.dispose();
   for (const [name, building, floor, edge, share] of [
     ['한국표준다이아몬드', corner, 2, 1, .6], ['장갑성애플치과의원', corner, 3, 2, .77], ['신한은행', tower, 2, 21, .16],

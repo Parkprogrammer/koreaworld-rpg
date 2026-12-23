@@ -1,7 +1,7 @@
 // 인게임 스마트폰 (I 키): 화면 아래에서 꺼내는 폰과 도시 앱. 지연 로드 청크라 부팅 JS에 들어가지 않는다.
 // 정류장, 대여소, 역 위치는 실제 데이터(Overture Maps, 서울 지하철 좌표). 지하철 도착은 실제 시간표, 버스 노선과 배차는 서울 BIS 실제 자료
 // (public/data/seoul-*-real.json, 없으면 OSM 노선 번호와 배차 간격 예상치). 버스 도착 시간과 자전거 수는 예상치다.
-// Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 자전거에 쓰는 three.js 클래스 7개만 main.js가 넘겨 준다(트리셰이킹 유지).
+// Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 따릉이는 main.js가 넘긴 Group과 __game.THREE로 그린다.
 // 화면 문구와 요금표는 public/data/phone.json.
 // Keep the optional analysis connector dormant, independent of citizen chat.
 const analysisEnabled = false;
@@ -17,6 +17,7 @@ let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
 let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
 let EVC = null; import(/* @vite-ignore */ U('lib/ev-charge.js')).then(m => { EVC = m; m.restSites?.(); }, () => {}); // 전기차 충전 자리(지도 앱)
+let airfields = []; import(/* @vite-ignore */ U('airports/layout.js')).then(m => { airfields = m.airports; }, () => {}); // 기체 급유할 공항(지도 앱)
 // 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
 let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
@@ -269,35 +270,28 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
-  let bikeM = null, fallenBike = null; const wheels = [];
-  // 모양은 길가 따릉이(src/props/ddareungi.js buildBikeGeometry)와 같다: 은색 스텝스루 프레임, 24" 바퀴(뒤 -0.52, 앞 0.55 m), 녹색 펜더,
-  // 체인가드, 앞 바구니, 크랭크와 페달. 바퀴는 돌아가는 그룹, 나머지는 한 메시
+  // 모양은 길가 따릉이와 같은 원본(traffic-ext/bicycle.js share)이고, 바퀴와 크랭크는 지나온 거리만큼 돈다. 타는 사람은 내 아바타다.
+  let bikeM = null, fallenBike = null, bikeKit = null, ridePose = null, rolled = 0; const turn = { value: [0, 0] };
   const mkBike = () => {
-    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55 }), si = M(0xd5d9d9), gr = M(0x1f9a5f), bk = M(0x1f2937);
-    const V = (a, b, c) => new THREE.Vector3(a, b, c), put = (geo, m, x, y, z, to = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
-    const seg = (a, b, m = si, r = .026) => {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6, 1, true), m);
-      c.position.copy(a).add(b).multiplyScalar(.5); c.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); g.add(c);
-    };
-    for (const z of [-.52, .55]) {
-      const p = new THREE.Group();
-      put(new THREE.TorusGeometry(.305, .028, 4, 14).rotateY(PI / 2), bk, 0, 0, 0, p);
-      put(new THREE.TorusGeometry(.275, .012, 3, 14).rotateY(PI / 2), si, 0, 0, 0, p);
-      for (let k = 0; k < 3; k++) put(new THREE.BoxGeometry(.007, .55, .007).rotateX(k * PI / 3), si, 0, 0, 0, p);
-      put(new THREE.CylinderGeometry(.035, .035, .12, 6).rotateZ(PI / 2), si, 0, 0, 0, p);
-      p.position.set(0, .33, z); g.add(p); wheels.push(p);
-      put(new THREE.TorusGeometry(.36, .022, 3, 8, PI * .82).rotateZ(z < 0 ? PI * .3 : -.25).rotateY(-PI / 2), gr, 0, .33, z);
-    }
-    seg(V(0, .84, .42), V(0, .4, .16), si, .03); seg(V(0, .4, .16), V(0, .32, 0), si, .03); seg(V(0, .32, 0), V(0, .86, -.15), si, .025);
-    for (const x of [-.05, .05]) { seg(V(x, .32, 0), V(x, .33, -.52), si, .012); seg(V(x, .78, -.13), V(x, .33, -.52), si, .012); seg(V(x, .84, .42), V(x, .33, .55), si, .014); }
-    seg(V(0, .8, .4), V(0, 1, .37), gr, .032); seg(V(0, 1, .37), V(0, 1.06, .28), si, .018); seg(V(-.28, 1.06, .28), V(.28, 1.06, .28), si, .012);
-    for (const x of [-.25, .25]) put(new THREE.CylinderGeometry(.018, .018, .1, 6).rotateZ(PI / 2), bk, x, 1.06, .28);
-    seg(V(0, .86, -.15), V(0, .96, -.18), si, .014); put(new THREE.BoxGeometry(.15, .06, .26), bk, 0, .99, -.19);
-    put(new THREE.BoxGeometry(.015, .12, .58), gr, -.07, .36, -.25); put(new THREE.CylinderGeometry(.1, .1, .012, 10).rotateZ(PI / 2), si, -.06, .32, 0);
-    for (const s of [-1, 1]) { seg(V(.08 * s, .32, 0), V(.13 * s, .32 - s * .15, s * .03), si, .012); put(new THREE.BoxGeometry(.1, .02, .09), bk, .16 * s, .32 - s * .15, s * .03); }
-    put(new THREE.BoxGeometry(.36, .24, .34), gr, 0, .98, .6); put(new THREE.BoxGeometry(.38, .03, .36), gr, 0, .86, .6);
-    put(new THREE.BoxGeometry(.09, .06, .03), M(0xfff4d6), 0, .82, .79); put(new THREE.BoxGeometry(.08, .05, .02), M(0xe60d08), 0, .56, -.82);
-    g.traverse(o => { o.castShadow = true; }); G.scene.add(g); return g;
+    const g = new THREE.Group(), lib = G.THREE; G.scene.add(g);
+    Promise.all([import(/* @vite-ignore */ U('traffic-ext/bicycle.js')), import(/* @vite-ignore */ U('traffic-ext/cycle-rider.js'))]).then(async ([b, r]) => {
+      const level = b.detailed(G.scene) ? 'detail' : 'plain';
+      await b.bikesShaped('share', level);
+      bikeKit = { F: b.FIT.share, fit: r.fitCyclist };
+      const o = new lib.Mesh(b.bikeGeometry(lib, 'share', level), b.bikeMaterial(lib, 'share', turn)); o.castShadow = true; g.add(o);
+    }).catch(() => {});
+    return g;
+  };
+  const leaveSaddle = () => { ridePose?.pose.release(); ridePose = null; };
+  // 아바타 동작이 끝난 뒤(carjack.js) 불려, 내 아바타를 안장과 손잡이, 도는 페달에 맞춘다
+  st.bikePose = person => {
+    const w = st.bike && st.mode === 'walk' && bikeKit && bikeM?.visible && !fallenBike && person?.children.find(o => o.visible && o.getObjectByProperty('isSkinnedMesh', true));
+    if (!w) { if (ridePose) leaveSaddle(); return; }
+    if (ridePose && (ridePose.w !== w || !ridePose.scale.equals(w.scale))) leaveSaddle();
+    if (!ridePose) { const pose = bikeKit.fit(G.THREE, w, bikeKit.F); if (!pose) return; ridePose = { w, pose, scale: w.scale.clone() }; }
+    ridePose.pose(turn.value[1]);
+    w.userData.settle?.();
+    person.position.copy(bikeM.position); person.position.y -= w.position.y;
   };
   // Keep the rental running during a fall. The rider and bicycle land separately.
   st.dropBike = (vx,vz,vy) => {
@@ -320,12 +314,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (b.time < 3) return;
       bikeM.rotation.z = 0; fallenBike = null; st.bike = true;
     }
+    const far = Math.hypot(person.position.x - bikeM.position.x, person.position.z - bikeM.position.z);
     bikeM.position.copy(person.position); bikeM.rotation.y = st.yaw; bikeM.visible = true;
-    for (const w of wheels) w.rotation.x = st.walkPhase / .53;
+    if (bikeKit && far < 3) { rolled = (rolled + far / bikeKit.F.R) % (2 * PI * bikeKit.F.ratio); turn.value[0] = rolled; turn.value[1] = rolled / bikeKit.F.ratio; }
     const u = person.userData, s = sin(st.walkPhase * .5) * (mv ? .42 : 0);
     person.position.y += .12; u.la.rotation.x = u.ra.rotation.x = -1.05; u.ll.rotation.x = -.95 + s; u.rl.rotation.x = -.95 - s;
   };
-  const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else if (bikeM) bikeM.visible = false; };
+  const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else { leaveSaddle(); if (bikeM) bikeM.visible = false; } };
   if (sv.bike) bikeOn(true);
 
   // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
@@ -669,6 +664,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 연료 차를 몰 때: 남은 연료 %와 3 km 안 가장 가까운 주유소(지방 주유소 앞마당 traffic-ext/fuel-stations.js 그려진 것, 고속도로 휴게소 주유소)
   const fuelCard = () => {
     const c = st.car; if (st.mode !== 'drive' || G.fleet?.phoneTaxi || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
+    if (G.fleet?.isBoat) return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), note(T.fuelPort));
+    if (G.fleet?.isAircraft) { // 비행기, 헬기: 가장 가까운 공항
+      const far = q => H(q.terminals[0].x - P.x, q.terminals[0].z - P.z), a = airfields.reduce((m, q) => m && far(m) <= far(q) ? m : q, null), t = a?.terminals[0];
+      return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), a ? row('🛬', esc(a.name), `<span>${dir(t)}${T.dirSfx}</span>`, dist(far(a)), () => G.map.preview({ label: a.name, x: t.x, z: t.z, detail: T.fuelAirport }, close)) + note(T.fuelAir) : note(T.fuelAir));
+    }
     let b = null;
     for (const k of ['fuelStations', 'fuelStationsOsm']) for (const q of G[k]?.drawn?.() || []) { const d = dd(q); if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d }; }
     // 받아 둔 청크의 간판(streamer signInfo [x, z, y, 이름, ...])에서 이름에 주유소가 든 곳: 서울과 지방 시내 모두

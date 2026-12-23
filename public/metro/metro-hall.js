@@ -1,3 +1,6 @@
+import { buildTerminal } from './rail-building.js';
+import { buildSeoul } from './seoul-terminal.js';
+import { furnishTerminal, platformNumber } from './rail-terminal.js';
 import { createArchitecture } from './metro-architecture.js';
 import { buildScreen } from './metro-screen.js';
 import { createReaders } from './metro-readers.js';
@@ -7,8 +10,8 @@ import { buildTrain } from './metro-train.js';
 import { profiles } from './metro-profiles.js';
 import { createCrowd, footShadows } from './metro-passengers.js';
 import { entranceRoute, vestibule } from './metro-concourse.js';
-import { PLATFORM_SPAN } from './metro-path.js';
-import { createTunnels, transferMesh } from './metro-tunnel.js';
+import { BOX, PLATFORM_SPAN } from './metro-path.js';
+import { createTunnels, doorReach, doorway, removeTransfer, transferMesh, wayfinding } from './metro-tunnel.js';
 import { approachSteps, WALL } from './metro-transfer.js';
 import { tagFinish } from './metro-finish.js';
 import { shift, HALF_TRACKS } from './metro-rail.js';
@@ -167,27 +170,43 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   // Keep the hall open right up to the fare line. All fixtures are
   // recessed behind the walking zone or in the piers between stairs.
   const maps=[];
-  const {mouths,half}=path.room;
+  const atrium=!!station.intercity;
+  const slide=atrium && (station.hub.plan ? buildTerminal(T,boxes,root,station,true,hall)
+    : buildSeoul(T,boxes,root,station,true,hall).slide);
+  const {mouths,half,connection}=path.room;
   const back=gate-1.3, span=back-hall, mid=hall+span/2, bay=back-.19;
   const stone=0xbebaab, trim=0x46515b;
-  shell.push([half*2,.25,span,0,H-.125,mid,floor],[half*2,.18,span,0,H+3.73,mid,0x68747c]);
-  for(let z=hall+.16;z<back;z+=.32)
+  shell.push([half*2,.25,span,0,H-.125,mid,floor]);
+  if(!atrium) shell.push([half*2,.18,span,0,H+3.73,mid,0x68747c]);
+  if(!atrium) for(let z=hall+.16;z<back;z+=.32)
     shell.push([half*2,.085,.073,0,H+3.59,z,0x53606a]);
+  // Doors beside the paid passage serve the exits behind the hall.
+  const rears=mouths.filter(m=>m.side===2).map(m=>m.x).sort((a,b)=>a-b);
+  const atRear=(x,reach)=>rears.some(u=>Math.abs(u-x)<reach);
   for(const side of [-1,1]) {
     const far=half-4.55;
-    shell.push([far,3.8,.15,side*(half+4.55)/2,H+1.85,back,stone],
-      [far,.18,.19,side*(half+4.55)/2,H+.09,back,trim],
-      [far,.54,.26,side*(half+4.55)/2,H+3.29,back,trim],
-      [far,.098,.269,side*(half+4.55)/2,H+3.13,back,stripe]);
+    let from=4.55;
+    for(const u of [...rears.map(x=>x*side).filter(x=>x>0).sort((a,b)=>a-b),half+1.73]) {
+      const w=u-1.73-from,x=side*(from+w/2);
+      from=u+1.73;
+      if(w<=.01) continue;
+      shell.push([w,3.8,.15,x,H+1.85,back,stone],
+        [w,.18,.19,x,H+.09,back,trim],
+        [w,.54,.26,x,H+3.29,back,trim],
+        [w,.098,.269,x,H+3.13,back,stripe]);
+    }
     for(let x=4.55;x<half;x+=1.22)
-      shell.push([.022,2.97,.18,side*x,H+1.5,back,0x767675]);
+      if(!atRear(side*x,1.75)) shell.push([.022,2.97,.18,side*x,H+1.5,back,0x767675]);
     // Contrasting stone borders keep the public walkway legible.
     shell.push([.39,.014,span,side*(half-.27),H+.008,mid,0x535e68],
       [far,.014,.51,side*(half+4.55)/2,H+.008,back-.44,0x58646a],
       [far,.012,.071,side*(half+4.55)/2,H+.008,back-.83,steel]);
     // Flush service boards and a stainless ledge in each wing.
-    for(let x=6.25;x<half-(side>0 && half>11?6.45:3.65);x+=26.4) {
-      const u=side*x;
+    if(!station.intercity) for(let x=6.25;x<half-(side>0 && half>11?6.45:3.65);x+=26.4) {
+      // Slide a service board along the wing to clear a doorway.
+      const u=[0,2.2,4.4,6.6,8.8].map(d=>side*(x+d)).find(u=>!atRear(u,4) &&
+        Math.abs(u)<half-(side>0 && half>11?6.45:3.65));
+      if(u==null) continue;
       shell.push([3.28,1.81,.13,u,H+1.89,bay,trim],[3.16,1.67,.14,u,H+1.89,bay,0xe3e6e2],
         [3.4,.087,.52,u,H+.945,bay,steel],[3.2,.84,.21,u,H+.49,bay,0x9faaa9]);
       face(root,'station',2.84,.6,u,H+2.29,bay-.076,Math.PI)
@@ -195,33 +214,37 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       const stops=face(root,'route',3,.63,u,H+1.56,bay-.077,Math.PI);
       maps.push(stops);
     }
-    for(const dz of [-2.1,2.1]) {
+    if(!atrium) for(const dz of [-2.1,2.1]) {
       const z=mid+dz+side*.21;
       shell.push([half*2,.09,.21,0,H+3.47,z,trim]);
       lights.push([half*2-.16,.032,.145,0,H+3.405,z,white]);
     }
   }
   // Ceiling ribs and lights point from each bay towards the fare bank.
-  for(let x=0;x<half-.1;x+=4.4) for(const u of x?[-x,x]:[0]) {
+  if(!atrium) for(let x=0;x<half-.1;x+=4.4) for(const u of x?[-x,x]:[0]) {
     shell.push([.23,.12,span,u,H+3.52,mid,ink]);
     for(let j=0;j<3;j++) lights.push([.138,.03,2.48,u,H+3.44,mid+(j-1)*2.81,white]);
   }
-  // Three walls of the same public rectangle. Coordinates on the two
-  // short ends run along Z, not along the fare bank.
+  // Openings in the four walls of the same public rectangle. Coordinates on
+  // the two short ends run along Z, not along the fare bank. The rear wall (2)
+  // is built with the fare bank above, so add only its doorways here.
   const exits=[];
-  for(const side of [-1,0,1]) {
-    const extent=side?span/2:half;
+  let connectionPreview;
+  for(const side of atrium?[-1,1]:[-1,0,1,2]) {
+    const rear=side===2, end=!!side && !rear;
+    const extent=end?span/2:half;
     const wall=new T.Group();
-    wall.position.set(side*half,H,side?mid:hall);
+    wall.position.set(end?side*half:0,H,end?mid:rear?back:hall);
     wall.rotation.y=-side*Math.PI/2;
     root.add(wall);
     const parts=[],litParts=[],panes=[];
-    const offset=m=>side?side*(m.z-mid):m.x;
-    const bays=mouths.filter(m=>m.side===side).sort((a,b)=>offset(a)-offset(b));
+    const offset=m=>end?side*(m.z-mid):rear?-m.x:m.x;
+    const openings=connection ? [...mouths,connection] : mouths;
+    const bays=openings.filter(m=>m.side===side).sort((a,b)=>offset(a)-offset(b));
     let boundary=-extent;
     function partition(to) {
       const w=to-boundary,x=(to+boundary)/2;
-      if(w<=0) return;
+      if(w<=0 || rear) return;
       if(path.room.up && !side && w>4) {
         parts.push([w,.97,.16,x,.46,0,stone],[w,.21,.19,x,.815,0,stripe],
           [w,.55,.19,x,3.4,0,trim],[w,.07,.26,x,.96,0,steel],
@@ -246,17 +269,29 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
           [.39,.16,.53,u,1.55,0,stripe],[.392,.046,.538,u,2.24,0,steel],
           [.14,3.36,vestibule,x+s*1.8,1.65,-vestibule/2,tile]);
       }
+      if(m===connection) {
+        const main=m.target.intercity ? '기차 타는 곳' : '지하철 환승';
+        face(wall,'platform',2.36,.51,x,2.75,.109)
+          .paint(main,m.target.intercity?'Trains':'Metro',m.line);
+        const reach=side?half:span/2;
+        parts.push(
+          [.39,.021,reach,x,.022,reach/2,0xe5ab36]);
+        for(const k of [-1,1]) litParts.push([.064,2.41,.048,x+1.67*k,1.28,.11,0x5fd2a4]);
+        continue;
+      }
       face(wall,'exit',2.36,.51,x,2.75,.109).paint(m.exit.number,null,null,m.slope>0?2:0);
       face(wall,'platform',2.36,.51,x,2.75,-.07,Math.PI)
-        .paint('타는 곳','Platforms',line,side?0:Math.sign(x));
-      const reach=side?half:span/2;
+        .paint('타는 곳','Platforms',line,end?0:Math.sign(x));
+      const reach=end?half:span/2;
       parts.push([.35,.016,reach+vestibule,x,.012,(reach-vestibule)/2,0xe6ac2c]);
       litParts.push([3.15,.046,.24,x,3.2,-1,white]);
       // Other doors show their own stair landings from inside the room.
       // Swap only the selected one for the full route as the player enters.
       const route=entranceRoute(path,path.room,m);
-      const end=corridorPart(route,splitAtLanding(route),route.points.length-2);
-      exits.push({mouth:m,end});
+      const sight=doorReach(route,true);
+      const split=splitAtLanding(route,sight);
+      const landing=corridorPart(route,split,route.points.length-2);
+      exits.push({mouth:m,end:landing,split,sight,near:side===2?route.points.slice(split):[]});
     }
     partition(extent);
     mesh(wall,parts);
@@ -265,15 +300,19 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   tactile(0,H,mid,half*2-.3,false);
   tactile(0,H,(mid+back)/2,back-mid,true);
-  for(let u=9;u<half-4;u+=12) for(const side of [-1,1]) {
+  if(atrium) for(const m of mouths) tactile(m.x,H,(mid+hall)/2,mid-hall,true);
+  if(!atrium) for(let u=9;u<half-4;u+=12) for(const side of [-1,1]) {
     const x=side*u;
     for(const z of [hall+1.15,back-1.23]) {
+      if(z>mid && atRear(x,2.2)) continue;
       shell.push([.61,3.6,.65,x,H+1.8,z,stone],[.65,.19,.69,x,H+.095,z,trim],
         [.65,.3,.69,x,H+2.45,z,stripe],[.83,.2,.87,x,H+3.43,z,steel]);
     }
     for(const dir of [-1,1]) {
       const sign=face(root,'platform',3,.54,x+dir*.085,H+2.8,mid,dir*Math.PI/2);
       if(dir===side) sign.paint('타는 곳','Platforms',line);
+      else if(connection?.side===side) sign.paint(connection.target.intercity?'기차 타는 곳':'지하철 환승',
+        connection.target.intercity?'Trains':'Metro',connection.line);
       else {
         const refs=mouths.filter(m=>m.side===side).map(m=>m.exit.number);
         sign.paint(refs.length?'나가는 곳 '+refs.join(', '):station.name+'역',
@@ -300,7 +339,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     for(const dx of [-.56,.56]) lights.push([.044,.039,3.89,u+dx,H+3.33,gate+.79,white]);
   }
   // Glazed station office alongside the bank in a wider concourse.
-  if(half>11) {
+  if(half>11 && !station.intercity) {
     const x=half-3.48;
     shell.push([2.66,2.79,.21,x,H+1.39,bay,navy],[2.51,1.28,.23,x,H+1.62,bay,0x456575],
       [2.75,.09,.64,x,H+.97,bay,steel],[2.49,.69,.24,x,H+.5,bay,0x9faaa9]);
@@ -339,6 +378,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   mesh(kiosks,lights.splice(kioskLamp),lamps);
   kiosks.rotation.y=Math.PI;
   kiosks.position.z=2*(back-.34);
+  const departures=station.intercity ? furnishTerminal({root,face,station,path,shell,lights,H,mid,back,half}) : null;
   const readers=createReaders({T,root,mesh,shell,lights,station,line,H,gate});
   const elevator=path.levelGate ? {update(){}} : buildElevator({T,root,mesh,face,shell,lights,lamps,path});
   if(path.levelGate) shell.push([2.84,3.78,.18,3.13,H+1.85,landing,tile]);
@@ -365,14 +405,21 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   // Stop the directional ribs at the warning surface, clear of the sill.
   const warning=edge-.914;
   tactile(0,y,(platform+warning-.18)/2,warning-.18-platform,true);
-  for(let i=-2;i<=2;i++) {
+  for(let i=-3;i<=3;i++) {
     const x=i*4.8;
+    // A coach has doors every 9.6 m. Keep the warning strip continuous
+    // between them without painting a boarding arrow under a window.
+    if(line.brand && i%2) {
+      if(i<3) tactile(x+2.4,y,warning,2.7,false);
+      tactile(x,y,warning,2.1,false);
+      continue;
+    }
     shell.push([2.097,.023,.36,x,y+.013,warning,0xf9bc33],
       [2.115,.016,.374,x,y+.01,edge-.513,0xb6b3a9]);
     const spot=face(building,'boarding',1.99,.283,x,y+.022,edge-.513);
     spot.panel.rotation.set(-Math.PI/2,Math.PI,0,'YXZ');
-    spot.paint(['1-2','2-1','2-2','2-3','3-1'][i+2]);
-    if(i<2) tactile(x+2.4,y,warning,2.7,false);
+    spot.paint(line.brand?String(2-i/2):['1-1','1-2','2-1','2-2','2-3','3-1','3-2'][i+3]);
+    if(i<3) tactile(x+2.4,y,warning,2.7,false);
     for(const s of [-1,1]) {
       const u=x+s*1.264;
       shell.push([.277,.019,.287,u,y+.011,edge-1.289,steel],
@@ -381,21 +428,31 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
         [.047,.026,.016,u,y+.014,edge-1.21,ink]);
     }
   }
-  for(const side of [-1,1]) tactile(side*11.95,y,warning,2.6,false);
-  const bed=1.7+HALF_TRACKS;
-  shell.push([27,.05,.19,0,y,edge-.13,0xf7df84],[30.81,.17,bed,0,y-1.335,edge+bed/2,ink],
-    [30.81,.23,bed,0,y+3.87,edge+bed/2,ink]);
+  for(const side of [-1,1]) tactile(side*(WALL+15.45)/2,y,warning,WALL-15.45,false);
+  const platformSign=line.brand && suspended(building,'platform',3.33,.57,0,y+2.78,platform+1.86,y+3.6,false);
+  if(line.brand) {
+    for(let i=-3;i<=3;i++) {
+      const x=i*4.8;
+      shell.push([.17,.22,edge-platform,x,y+3.46,(edge+platform)/2,steel],
+        [.084,.13,2.3,x,y+3.06,edge-1.1,steel,-.29]);
+    }
+    shell.push([2*WALL+2.3,.16,.26,0,y+3.27,edge-.33,stripe]);
+  }
+  const bed=1.7+HALF_TRACKS, box=2*BOX+.01;
+  shell.push([2*WALL-.2,.05,.19,0,y,edge-.13,0xf7df84],[box,.17,bed,0,y-1.335,edge+bed/2,ink],
+    [box,.23,bed,0,y+3.87,edge+bed/2,ink]);
   // Continue the pair of railheads and sleepers through the station.
   const iron=[];
   for(const s of [-1,1]) {
     const z=edge+1.7+s*.72;
-    iron.push([30.81,.16,.064,0,y-1.07,z,0x565f66],[30.81,.045,.11,0,y-.986,z,0xc8cfd5]);
+    iron.push([box,.16,.064,0,y-1.07,z,0x565f66],[box,.045,.11,0,y-.986,z,0xc8cfd5]);
   }
-  for(let i=-11;i<=11;i++) iron.push([.23,.17,2.44,1.35*i,y-1.174,edge+1.7,0x615a54]);
-  mesh(building,iron).name='metro-station-rails';
-  const wall=mesh(building,[[31,5,.18,0,y+1.3,edge+4.23,0x303b45]]);
-  const daylight=mesh(building,[[31,1,.15,0,y-.12,edge+4.23,tile],
-    ...Array.from({length:9},(_,i)=>[.16,4.2,.19,(i-4)*3.8,y+1.75,edge+4.23,steel])]);
+  for(let i=-13;i<=13;i++) iron.push([.23,.17,2.44,1.35*i,y-1.174,edge+1.7,0x615a54]);
+  const rails=mesh(building,iron);
+  rails.name='metro-station-rails';
+  const wall=mesh(building,[[box+.19,5,.18,0,y+1.3,edge+4.23,0x303b45]]);
+  const daylight=mesh(building,[[box+.19,1,.15,0,y-.12,edge+4.23,tile],
+    ...Array.from({length:11},(_,i)=>[.16,4.2,.19,(i-5)*3.6,y+1.75,edge+4.23,steel])]);
   // A single nameplate above the bench. On an island both centre bays
   // are walk-throughs, so the furnishings move out by one column span.
   const furniture=new T.Group(), hydrant=new T.Group();
@@ -420,7 +477,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
 
   for (const s of [-1,1]) {
     const x=s>0 ? 4.8 : -9.6;
-    shell.push([31,.15,.09,0,y-1,edge+1.69+s*.72,steel]);
+    shell.push([box+.19,.15,.09,0,y-1,edge+1.69+s*.72,steel]);
     const parts=s>0 ? seats : shell;
     parts.push(
       [3.18,.094,.25,x,y+.31,platform+.46,0x3b4343],
@@ -449,14 +506,44 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   const architecture=createArchitecture({T,parent:platformRoom,standard,mesh,lamps,y,platform,line,stripe});
   const board=suspended(building,'led',2.62,.406,-2.4,y+2.917,edge-2.16,y+3.55,false);
-  mesh(building,shell);
+  const deckShell=mesh(building,shell);
+  // Share the actual track bed, platform and roof across nearby stops.
+  // The active stop alone owns signs, passengers and moving doors.
+  const approaches=new T.Group();
+  approaches.name='metro-approaches';
+  scene.add(approaches);
+  function place(group,p) {
+    const v=shift(p,0,-edge-1.7);
+    group.position.set(v.x,v.y+bottom,v.z);
+    group.rotation.y=v.yaw;
+  }
+  function follow(run,index,distance,shown) {
+    const nearby=tunnels.follow(run,index,distance,shown);
+    if(!nearby) return;
+    while(approaches.children.length>nearby.length) approaches.remove(approaches.children.at(-1));
+    for(const [slot,{deck:p,paired}] of nearby.entries()) {
+      let pair=approaches.children[slot];
+      if(!pair) {
+        pair=new T.Group();
+        approaches.add(pair);
+        for(let j=0;j<2;j++) {
+          const side=new T.Group();
+          for(const m of [deckShell,rails]) side.add(new T.Mesh(m.geometry,m.material));
+          pair.add(side);
+        }
+      }
+      place(pair.children[0],p);
+      pair.children[1].visible=paired;
+      if(paired) place(pair.children[1],{x:2*p.axis.x-p.x,y:p.y,z:2*p.axis.z-p.z,yaw:p.yaw+Math.PI});
+    }
+  }
   let screen;
   const coach=buildTrain(T,train,line,mesh,finishes,glass,lamps);
   const shadows=footShadows(T,scene);
   const crowd=createCrowd(train,platformRoom,edge,y);
   function interior(destination,detail,hour,age,closed,run,index) {
     coach.update(destination,detail,run,index);
-    screen.route(run,index);
+    screen?.route(run,index);
     crowd.update(hour,age,closed,run,index);
   }
   // End walls are generated for the actual interchange. Leave a clear
@@ -515,28 +602,32 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
   }
   const branchStairs=path.branches.map(branch=>{
     const {link}=branch;
-    const points=link.points.filter(p=>p.d<=12);
-    const stairs=transferMesh(T,{points,length:points.at(-1).d,at:link.at},branch.line.color,finishes,station);
+    const stairs=transferMesh(T,doorway(link),branch.line.color,finishes,station);
     stairs.userData.portal=branch;
+    // A transfer stair may cross a passage behind the hall on
+    // the same storey. The two doorways are never in view of each other.
+    stairs.userData.crossed=exits.some(e=>e.mouth.side===2 && e.near.some(p=>link.points.some(q=>
+      Math.abs(p.y-q.y)<3.5 && Math.hypot(p.x-q.x,p.z-q.z)<3.4)));
     scene.add(stairs);
     return stairs;
   });
-  let lastStop,lastDeck,approach,outer;
+  const fromHall=doorReach(path.link),fromDeck=doorReach(path.link,true);
+  // A level gate can see the platform access right through the readers.
+  const accessStart=path.levelGate ? path.hall : path.landing;
+  const deckStart=fromDeck===path.link.length ? accessStart : path.platform-fromDeck;
+  let lastStop,lastDeck,outer,selected;
   function entrance(route) {
-    for(const part of [approach,outer]) if(part) {
-      part.removeFromParent();
-      part.geometry.dispose();
-      part.material.dispose();
+    if(outer) {
+      outer.removeFromParent();
+      outer.geometry.dispose();
+      outer.material.dispose();
     }
-    approach=outer=null;
-    if(!route) return;
-    const split=splitAtLanding(route);
-    approach=corridorPart(route,split,route.points.length-2);
-    outer=corridorPart(route,0,split);
+    selected=route && exits.find(e=>e.mouth===path.mouth);
+    outer=selected && corridorPart(route,0,selected.split);
   }
-  function splitAtLanding(route) {
+  function splitAtLanding(route,reach) {
     let i=route.points.length-3;
-    while(i>1 && route.points[i].d>route.length-13) i--;
+    while(i>1 && route.points[i].d>route.length-reach) i--;
     return i;
   }
   function corridorPart(route,first,last) {
@@ -550,11 +641,11 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
     return part;
   }
   return {
-    scene,root,train,tunnels,entrance,sideDoors,architecture,interior,platformRoom,readers,elevator,crowd,shadows,dashboard:coach.dashboard,
+    scene,root,train,tunnels,follow,entrance,sideDoors,departures,architecture,interior,platformRoom,readers,elevator,crowd,shadows,dashboard:coach.dashboard,view:coach.view,cabEye:coach.eye,
     pair(p) {
       if(!p.island) wall.visible=daylight.visible=false;
     },
-    hasEntrance() {return !!outer;},
+    hasEntrance() {return atrium || !!outer;},
     destination(number) {exitNumber=number;exitSign.paint(number);lastStop=null;},
     rear(text) {
       for(const marker of islandSigns) {
@@ -562,33 +653,50 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
         if(text) marker.paint(text,'Opposite platform',line);
       }
     },
+    connection(link,targetLine) {
+      const preview=doorway(link);
+      connectionPreview=transferMesh(T,preview,targetLine.color,finishes,
+        station.intercity?station:connection.target);
+      wayfinding(T,connectionPreview,link,line,targetLine,preview.length);
+      connectionPreview.name='metro-hub-approach';
+      scene.add(connectionPreview);
+    },
     passage(portal) {
+      if(connectionPreview) connectionPreview.userData.active=portal===connection;
       for(const stairs of branchStairs) stairs.userData.active=portal===stairs.userData.portal;
       for (const m of previews.children) m.visible=m.userData.portal!==portal;
     },
-    layers(path,z,riding,transferDistance=0) {
-      // The platform view includes partial stairs behind every doorway.
-      // They end inside the active gallery on tightly folded routes.
-      for(const stairs of branchStairs) stairs.visible=!stairs.userData.active && !riding &&
-        z>path.hall-2 && z<path.landing+4 && transferDistance<=10;
-      for(const {mouth,end} of exits)
-        end.visible=!riding && transferDistance<=10 && z>path.hall-9 && z<path.landing &&
-          (!outer || path.mouth!==mouth || z>=path.gate);
-      if(transferDistance>10) {
-        root.visible=previews.visible=train.visible=platformRoom.visible=false;
-        if(outer) outer.visible=approach.visible=false;
-        tunnels.visible(false,false);
-        return;
+    layers(path,z,riding,visible=true,x=0) {
+      if(slide && !riding) {
+        const {mouth,lip,hall,route}=path;
+        const p=z<hall ? route.at(z-lip) : null;
+        const {yaw,x:u,z:v}=mouth.lip;
+        // Project the stair route onto each station's entrance normal.
+        slide(x+mouth.x,p ? (p.x-u)*Math.sin(yaw)+(p.z-v)*Math.cos(yaw) : Infinity);
       }
-      const rail=riding || z>path.platform-16;
-      const inApproach=outer && z<path.hall-9;
-      if(outer) {
-        outer.visible=!!inApproach && !riding;
-        approach.visible=!riding && z<path.gate;
-      }
-      root.visible=(!inApproach || z>path.hall-24) && !riding && z<path.stairEnd+9;
-      previews.visible=train.visible=platformRoom.visible=rail;
-      tunnels.visible(riding || z>path.stairEnd-12,rail);
+      // Keep thresholds and their landings together. A staircase can
+      // still see the exits across the entire hall past the fare line.
+      const entering=visible && !riding && z<path.hall;
+      root.visible=visible && !riding && (!selected || z>=path.hall-selected.sight) &&
+        (fromHall===path.link.length || z<=path.stairEnd+fromHall);
+      if(outer) outer.visible=entering;
+      // Seen through a transfer door, landings behind the same wall
+      // cannot be visible. A folded one can cross the camera in Suseo.
+      const crossing=connectionPreview?.userData.active;
+      // From the paid side the wall beside the gates hides its own doors.
+      const paid=z>back+3.3, rearEntry=entering && path.mouth?.side===2;
+      for(const exit of exits) exit.end.visible=(root.visible && !(paid && exit.mouth.side===2) && (!crossing || exit.mouth.side!==connection.side)) ||
+        (entering && exit===selected);
+      for(const stairs of branchStairs) stairs.visible=root.visible && !stairs.userData.active &&
+        !rearEntry && (!stairs.userData.crossed || z>back);
+      if(connectionPreview) connectionPreview.visible=root.visible && !connectionPreview.userData.active;
+      const rail=visible && (riding || z>=deckStart);
+      approaches.visible=previews.visible=train.visible=platformRoom.visible=rail;
+      const access=tunnels.visible(rail || (visible && z>=accessStart),rail);
+      this.foreground=null;
+      if(entering && outer && root.visible) this.foreground=[outer,selected.end];
+      if(!riding && z>path.stairEnd && z<path.platform && (root.visible || rail))
+        this.foreground=[access];
     },
     dock(p,run,index) {
       if(run.order[index]===station && maps.length) {
@@ -598,12 +706,16 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       }
       lastDeck=p;
       // Gangbyeon has waist-high gates. Keep the full screen elsewhere.
+      if(line.brand) {
+        const number=platformNumber(run.order[index],line,run);
+        platformSign.paint(number+'번 타는 곳',run.order[index+1]?run.order.at(-1).name+' 방면':'하차 전용',line);
+      }
       const low=p.openAir && p.name==='강변';
-      if(!screen || screen.low!==low) {
+      if(!line.brand && (!screen || screen.low!==low)) {
         screen?.dispose();
         screen=buildScreen(T,platformRoom,mesh,glass,line,y,edge,low);
       }
-      screen.route(run,index);
+      screen?.route(run,index);
       furniture.position.x=p.island?4.8:0;
       hydrant.visible=!p.island;
       architecture.dock(run.order[index],p);
@@ -614,14 +726,12 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       overhead.color.setHex(exposed?0xe0efff:0xfff7e8);
       key.intensity=exposed?1.72:p.covered?1.36:1.17;
       wall.visible=!exposed; daylight.visible=!!exposed;
-      const v=shift(p,0,-edge-1.7);
-      platformRoom.position.set(v.x,v.y+bottom,v.z);
-      platformRoom.rotation.y=v.yaw;
+      place(platformRoom,p);
     },
     update(open, pose, message, canBoard, stop) {
-      screen.move(open,canBoard);
+      screen?.move(open,canBoard);
       const current=stop.labelName;
-      board.paint(current+'역',message);
+      board.paint(line.brand?line.name:current+'역',message);
       if (lastStop!==stop) {
         const number=stop===station ? exitNumber : stop.exits?.[0]?.[3] || 1;
         exitBox.paint(number);
@@ -649,12 +759,16 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       }
 
       entrance(null);
+      for(const {end} of exits) removeTransfer(end);
+      for(const m of branchStairs) removeTransfer(m);
+      if(connectionPreview) removeTransfer(connectionPreview);
       screen?.dispose();
       benchMaterial.dispose();
       shadows.dispose();
       coach.dispose();
+      approaches.clear();
       tunnels.dispose();
-      scene.traverse(o=>{ if(o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); if(o.material.map)o.material.dispose(); } });
+      scene.traverse(o=>{ if(o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); if(o.material.map || atrium)o.material.dispose(); } });
       standard.dispose(); lit.dispose(); lamps.dispose(); glass.dispose();
     }
   };
