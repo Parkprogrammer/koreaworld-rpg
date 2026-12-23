@@ -65,7 +65,7 @@ globalThis.__koopPictures = stats;
 // Called with the parser of a hall before it reads its pictures (public/palaces/delivery.js).
 export function streamPictures(parser) {
   const renderer = game()?.renderer, Texture = game()?.THREE?.Texture;
-  if (!renderer?.isWebGLRenderer || !Texture || typeof createImageBitmap === 'undefined' || new URLSearchParams(globalThis.location?.search).get('picstream') === '0') return;
+  if (!(renderer?.isWebGLRenderer || renderer?.isWebGPURenderer) || !Texture || typeof createImageBitmap === 'undefined' || new URLSearchParams(globalThis.location?.search).get('picstream') === '0') return;
   const images = parser.json.images || [], cache = [], pictures = parser.pictures = [];
   parser.loadImageSource = i => (cache[i] ||= (async () => {
     const def = images[i], type = def.mimeType || 'image/webp';
@@ -210,13 +210,14 @@ async function load(p) {
 }
 // Storage of a fixed size cannot shrink or grow, so the textures start afresh, between two frames. Two maps with the same
 // settings share one texture on the card. Returns one map for each texture there.
+const onCard = (r, t) => { if (r.isWebGLRenderer) return r.properties.get(t).__webglTexture; const d = r.backend.get(t); return d.texture || d.textureGPU; }; // WebGPU, and its fallback to WebGL 2
 function send(p, r) {
   const own = new Map(); let sent = false;
   p.own = true; for (const t of p.textures) t.dispose(); p.own = false;
   for (const t of p.textures) {
     if (sent) t.version++; else sent = t.needsUpdate = true; // only the first counts as a new picture
     r.initTexture(t);
-    const at = r.properties.get(t).__webglTexture; if (!own.has(at)) own.set(at, t);
+    const at = onCard(r, t); if (!own.has(at)) own.set(at, t);
   }
   return [...own.values()];
 }
