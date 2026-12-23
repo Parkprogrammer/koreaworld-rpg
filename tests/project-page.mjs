@@ -1,6 +1,7 @@
 // Check the published research page without loading the renderer or rerunning the model.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import { inflateRawSync } from 'node:zlib';
 import { figures } from '../scripts/project-peninsula.mjs';
 
@@ -25,9 +26,23 @@ for (const [, raw] of html.matchAll(/ (?:src|href)="([^"]+)"/g)) {
   assert(existsSync(file('public/' + url.pathname.slice('/koreaworld-rpg/'.length))), raw);
 }
 for (const [, id] of script.matchAll(/\$\('#([\w-]+)'\)/g)) assert(ids.has(id), id);
-for (const [, scene] of script.matchAll(/\['([a-z]+)', pick\(/g)) {
-  assert(existsSync(file('public/project/img/seoul-' + scene + '.webp')), scene);
+const scenes = Array.from(script.matchAll(/\['([a-z]+)', pick\(/g), m => m[1]);
+assert.equal(new Set(scenes).size, 5);
+for (const scene of scenes) {
+  const name = 'seoul-' + scene + '.webp';
+  const checkImage = async (path, w, h) => {
+    const { format, width, height } = await sharp(readFileSync(file('public/project/img/' + path))).metadata();
+    assert.deepEqual([format, width, height], ['webp', w, h], path);
+  };
+  await checkImage(name, 1920, 768);
+  await checkImage('previews/' + name, 300, 120);
+  for (const light of ['noon', 'night']) await checkImage('light/' + scene + '-' + light + '.webp', 1920, 1080);
+  for (const side of 'frblud') await checkImage('around/' + scene + '-' + side + '.webp', 1536, 1536);
 }
+const portrait = html.match(/<source id="portrait-view" [^>]*srcset="([^"]+)"/)?.[1];
+assert.equal(portrait,'img/seoul-namsan-portrait.webp');
+const mobile = await sharp(readFileSync(file('public/project/' + portrait))).metadata();
+assert.deepEqual([mobile.format, mobile.width, mobile.height], ['webp',1080,1728]);
 const reference = read('public/project/koop.bib').trim();
 assert(html.includes(reference));
 const cff = read('CITATION.cff');
