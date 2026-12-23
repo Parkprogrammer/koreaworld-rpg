@@ -10,6 +10,8 @@
 //   are: no clipped hedges, more silvergrass and muhly by the paths, groves and single trees on the grass, pitches, pools and car parks kept
 //   clear, nothing within 12 m of the waterline. Their trees come from han-park-trees.bin (scripts/build-han-park-trees.mjs) and stand out to
 //   1.4 km, because the river leaves the far bank in full view.
+//   Apartment estates (seoul-estate-green.bin, scripts/build-estate-green.py): the greenest 10 m points of each estate, as many as the
+//   satellite measures for it. Beds and tree rows lie along the slabs. Kinds and single places are estimates here too.
 //   Season (plantSeason, dates as in src/season.js): azalea blooms mid to late April, green in summer, bronze in winter; hedges stay green; grasses
 //   are green in summer, plumed and pink in October and straw coloured in winter.
 //   Drawing: shrubs are one InstancedMesh and grasses another (a quarter of the triangles), with one procedural atlas; only the nearest cast;
@@ -69,6 +71,16 @@ export function readTrees(buf) {
   return out;
 }
 export const RIVER = { hedge: 'lawn', fence: 'lawn', yew: 'silver', balls: 'lawn', azalea: 'muhly' };
+// Apartment estates: clipped beds between the slabs, no fences or tall grass. Rows 11 m apart, two trees in three stand.
+export const ESTATE = { fence: 'azalea', silver: 'yew', muhly: 'balls' };
+const ROW = 11, PACE = 6.5, SHARE = .66;
+export function readGreen(buf) {
+  const v = new DataView(buf), out = new Map();
+  for (let t = v.getUint16(0, true), o = 2; t--; o += 84) out.set('e' + v.getInt16(o, true) + ',' + v.getInt16(o + 2, true), { yaw: v.getUint8(o + 4) / 255 * Math.PI / 2, bits: new Uint8Array(buf, o + 5, 79) });
+  return out;
+}
+// is the 10 m point nearest to x, z of a tile planted? x and z from the tile's north west corner. Points past the edge belong to the next tile
+export const greenAt = ({ bits }, x, z) => { const i = Math.min(24, Math.round(x / 10)), j = Math.min(24, Math.round(z / 10)), k = j * 25 + i; return (bits[k >> 3] >> (k & 7) & 1) === 1; };
 export const treatOf = h => { for (const [k, w] of MIX) if ((h -= w) < 0) return k; return 'lawn'; };
 // stretches of one side: [from, to, treatment, row of trees behind it], 11 to 26 m long with 3 to 5 m openings between (benches stand there)
 export function stretches(len, seed) {
@@ -221,13 +233,30 @@ export function planter(env) {
       yield; tree(x, z, !env.river && hash(Math.floor(x / 46) + 5, Math.floor(z / 46)) < .42 !== hash(i, j + 77) < .12);
     }
   }
+  // the yards of apartment estates in one tile: beds and tree rows along the slabs. green(x, z): planted ground
+  function* estate(x0, z0, yaw, green) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), mx = x0 + TILE / 2, mz = z0 + TILE / 2, R = TILE * .71;
+    for (let i = Math.ceil(-R / ROW); i * ROW < R; i++) {
+      const v = i * ROW, line = u => [mx + c * (u - R) - s * v, mz + s * (u - R) + c * v, c, s, -s, c], seed = Math.round(mx + mz * 31 + i * 97);
+      let from = -1;
+      for (let u = 0; u <= 2 * R; u += 2) {
+        yield; const [x, z] = line(u), on = u + 2 <= 2 * R && x >= x0 && x < x0 + TILE && z >= z0 && z < z0 + TILE && green(x, z);
+        if (on && from < 0) from = u;
+        if (on || from < 0) continue;
+        const a = from, len = u - a; from = -1;
+        for (let t = a + 2, n = 0; t < u; t += PACE, n++) if (h2(a + n, v, 21) < SHARE) { const p = line(t + 2.4 * h2(t, v, 22)), d = 2.4 + 3 * h2(t, v, 23); tree(p[0] + p[4] * d, p[1] + p[5] * d, h2(a, v, 24) < .22); }
+        if (len < 6) continue;
+        for (const [b, e, k] of stretches(len + 5, seed + a)) yield* run(ESTATE[k] || k, line, a + b - 2.5, Math.min(u, a + e - 2.5), seed + a + Math.round(b) * 13);
+      }
+    }
+  }
   // trees with known places: keep the ones that stand free of what is here
   for (const t of env.trees || []) {
     const [x, , z, kind, h, rot] = t; if (!free(x, z, 1.1)) continue;
     take(x, z, .35); const k = cellOf(x, z); trunks.has(k) ? trunks.get(k).push([x, z]) : trunks.set(k, [[x, z]]);
     out.trees.push(t); if (kind === 1 && h2(x, z, 6) < .55) out.wraps.push([x, H(x, z), z, h, rot]);
   }
-  return { out, way, edge, groves, tree, take, taken };
+  return { out, way, edge, groves, estate, tree, take, taken };
 }
 
 // ---- drawing --------------------------------------------------------------------------------------------------------------------------
@@ -336,7 +365,7 @@ const F = 18; // floats per stored plant: matrix, tint, type
 export function createParkPlanting({ THREE }, scene) {
   const G = () => globalThis.__game, done = new Map(), wait = new Map(), jobs = new Map(), far = new Map(), Z = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let big = [], han = [], hanRaw = null, stand = null, asked = 0, small = [], layers = null, lamps = null, pool = null, tex = null, dead = 0, raf = 0, lx = 1e9, lz = 1e9, bx = 1e9, bz = 1e9, ver = 0, seen = -1, day = '', sea = plantSeason(), glow = null;
+  let big = [], han = [], hanRaw = null, stand = null, asked = 0, yards = null, small = [], layers = null, lamps = null, pool = null, tex = null, dead = 0, raf = 0, lx = 1e9, lz = 1e9, bx = 1e9, bz = 1e9, ver = 0, seen = -1, day = '', sea = plantSeason(), glow = null;
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
   const MAXF = 9000, MAXL = 160, MAXB = 7000, BM = new Float32Array(MAXB * 16), BC = new Float32Array(MAXB * 3);
   const U = { uBloom: { value: 0 }, uPlume: { value: 0 }, uTime: { value: 0 }, uTone: { value: sea.tones.map(c => new THREE.Vector3(...c)) } }, uGlow = { value: 0 };
@@ -345,10 +374,13 @@ export function createParkPlanting({ THREE }, scene) {
   applySeason();
   const box2 = P => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); z0 = Math.min(z0, P[k + 1]); z1 = Math.max(z1, P[k + 1]); } return { P, x0, z0, x1, z1 }; };
   const get = f => fetch(new URL('data/' + f, document.baseURI)).then(r => r.json());
+  const get2 = f => fetch(new URL('data/' + f, document.baseURI)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status));
   let raw = null;
   get('seoul-park-boundaries.json').then(j => { raw = j.parks; }, () => {});
   fetch(new URL('data/han-parks.json', document.baseURI)).then(r => r.json()).then(j => { hanRaw = j.parks; }, () => {});
   get('seoul-small-parks.json').then(j => { small = j.p.map(([nm, , P], i) => ({ i, nm, ...box2(P) })).filter(p => !OPEN_LAWN.has(p.nm) && !/한강|서울함/.test(p.nm)); }, () => {});
+
+  get2('seoul-estate-green.bin').then(b => { yards = readGreen(b); }, () => {});
 
   function build() {
     const cv = document.createElement('canvas'), img = drawAtlas(cv); if (!img) return false;
@@ -391,7 +423,7 @@ export function createParkPlanting({ THREE }, scene) {
     o.fol.forEach((p, i) => { M.compose(V.set(p[1], p[2], p[3]), Q.setFromAxisAngle(UP, p[4]), S.set(p[5], p[6], p[7])).toArray(f, i * F); f[i * F + 16] = p[8]; f[i * F + 17] = p[0]; });
     // straw mats: three turned boxes make a twelve sided sleeve, two cords hold it
     const w = []; for (const [tx, ty, tz, h, rot] of o.wraps) { const r = h * WRAP; for (let k = 0; k < 3; k++) { w.push([tx, ty + 1.35, tz, rot + k * 1.047, 0, r, .46, r * 1.732, STRAW[k]]); for (const y of [1.2, 1.5]) w.push([tx, ty + y, tz, rot + k * 1.047, 0, r + .015, .022, r * 1.732 + .015, CORD]); } }
-    const { free, tr, at } = growing(o.trees, river ? SPARSE : undefined);
+    const { free, tr, at } = growing(o.trees, river === true ? SPARSE : undefined);
     const lm = new Float32Array(o.lamps.length * 4); o.lamps.forEach((p, i) => lm.set(p, i * 4));
     if (o.coll.length) G().streamer.collider.extra.push(...o.coll);
     return { x, z, f, b: pack1(o.box, 19), w: pack1(w, 19), l: lm, free, tr, coll: o.coll, nt: o.trees.length, river, at };
@@ -400,7 +432,7 @@ export function createParkPlanting({ THREE }, scene) {
   function* work(job) {
     const g = G(), st = g.streamer, coll = st.collider, { x0, z0, x1, z1 } = job, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const near2 = [...st.roadWaysAround(cx, cz, Math.max(x1 - x0, z1 - z0) / 2 + 30)], wayD = wayIndex(near2); yield;
-    const inside = job.P ? (x, z) => pip(x, z, job.P) : (x, z) => { for (const p of job.parks) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && pip(x, z, p.P) && edgeD(x, z, p.P) > 3) return true; return false; };
+    const green = job.yard && ((x, z) => greenAt(job.yard, x - x0, z - z0)), inside = green || (job.P ? (x, z) => pip(x, z, job.P) : (x, z) => { for (const p of job.parks) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && pip(x, z, p.P) && edgeD(x, z, p.P) > 3) return true; return false; });
     // beside the river: off the waterline, the pitches and pools, and out from under the bridges
     const river = !!job.parks?.some(p => p.holes), holes = river ? job.parks.flatMap(p => p.holes || []) : null, deck = river && g.hanRiver?.deckHeightAt, WET = [[12, 0], [-12, 0], [0, 12], [0, -12]];
     const riverside = (x, z, r) => {
@@ -409,7 +441,7 @@ export function createParkPlanting({ THREE }, scene) {
       if (deck) for (const [a, b] of r > 1 ? [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]] : [[0, 0]]) if (deck(x + a, z + b) > -1e3) return false;
       return true;
     };
-    const COVER = job.P ? null : { 1: 1, 2: 1, 5: 1, 6: 1 }, at = { x: 0, z: 0 };
+    const COVER = job.P || green ? null : { 1: 1, 2: 1, 5: 1, 6: 1 }, at = { x: 0, z: 0 };
     const free = (x, z, r) => {
       if (!job.P && (x < x0 || x >= x1 || z < z0 || z >= z1)) return false; // a way crosses tiles: each tile keeps its own part
       if (wayD(x, z) < r + .12 || !inside(x, z)) return false;
@@ -420,6 +452,7 @@ export function createParkPlanting({ THREE }, scene) {
     };
     const pl = planter({ free, H: (x, z) => g.heightAt(x, z), river, trees: river ? stand?.get(job.k) || [] : null });
     if (job.P) { for (const [x, z, r] of job.taken) if (r !== 8) pl.take(x, z, r === 3 ? .15 : r * .62); yield* pl.edge(job.P); }
+    else if (green) yield* pl.estate(x0, z0, job.yard.yaw, green);
     else {
       for (const r of near2) if ((r.c === 6 || r.c === 7) && !r.bridge && r.pts.length > 1) yield* pl.way(r.pts, r.w);
       yield* pl.groves(x0, z0, x1, z1);
@@ -433,7 +466,7 @@ export function createParkPlanting({ THREE }, scene) {
       let r; do r = j.gen.next(); while (!r.done && performance.now() - t0 < 3);
       if (!r.done) { more = true; break; }
       if (!j.out) { j.out = r.value; j.gen = { next: () => ({ done: true }) }; more = true; break; } // flatten it in the next frame
-      jobs.delete(k); done.set(k, pack(j.out, (j.x0 + j.x1) / 2, (j.z0 + j.z1) / 2, !!j.parks?.some(p => p.holes))); ver++; more = true; break;
+      jobs.delete(k); done.set(k, pack(j.out, (j.x0 + j.x1) / 2, (j.z0 + j.z1) / 2, j.yard ? 'estate' : !!j.parks?.some(p => p.holes))); ver++; more = true; break;
     }
     // trees go in a tile at a time
     if (!more) for (const d of [...done.values(), ...far.values()]) if (d.tr.length) { d.tr.pop()(); more = true; break; }
@@ -469,13 +502,14 @@ export function createParkPlanting({ THREE }, scene) {
     }
     standBy(px, pz);
     for (let i = C((px - R) / TL); i <= C((px + R) / TL); i++) for (let j = C((pz - R) / TL); j <= C((pz + R) / TL); j++) {
-      const k = 't' + i + ',' + j; if (done.has(k) || jobs.has(k)) continue;
+      const k = 't' + i + ',' + j, ek = 'e' + i + ',' + j, yard = yards?.get(ek); if (done.has(k) && (!yard || done.has(ek))) continue;
       const x0 = i * TL, z0 = j * TL, x1 = x0 + TL, z1 = z0 + TL, by = p => p.x1 > x0 && p.x0 < x1 && p.z1 > z0 && p.z0 < z1;
-      const parks = [...big, ...han].filter(by); if (!parks.length || !stand && parks.some(p => p.holes)) continue;
+      const parks = [...big, ...han].filter(by), park = parks.length && (stand || !parks.some(p => p.holes)); if (!park && !yard) continue;
       // every chunk within 40 m must be in, so that a tile always sees the same ways
       let ok = true; for (let tx = C((x0 - 40) / 500); tx <= C((x1 + 40) / 500); tx++) for (let tz = C((z0 - 40) / 500); tz <= C((z1 + 40) / 500); tz++) if (st.roadsOfChunk(tx, tz, true) === null) ok = false;
       if (!ok || st.collider.warmAt?.(x0 + TL / 2, z0 + TL / 2, 3) === false) continue;
-      want(k, { k, x0, z0, x1, z1, parks });
+      if (park) want(k, { k, x0, z0, x1, z1, parks });
+      if (yard) want(ek, { k: ek, x0, z0, x1, z1, yard });
     }
     const tk = scene.userData.smallParkTaken; if (tk) for (const p of small) { if (Math.max(p.x0 - px, px - p.x1, 0) > 230 || Math.max(p.z0 - pz, pz - p.z1, 0) > 230 || !tk.has(p.i)) continue; want('p' + p.i, { ...p, taken: tk.get(p.i) }); }
     for (const [k, d] of done) if (Math.abs(d.x - px) > 560 || Math.abs(d.z - pz) > 560) drop(k);

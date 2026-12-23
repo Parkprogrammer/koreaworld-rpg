@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, readTrees, RIVER, TILE } from '../public/props-ext/park-planting.js';
+import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
 import { bench, bins, board, BENCH_BOXES } from '../public/props-ext/park-furniture.js';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -55,4 +55,16 @@ assert.ok(nt > 8000 && nt < 25000, nt + ' trees');
 // close by the given trees are checked against what stands there, and no other tree is planted
 const given = [[10, 0, -8, 1, 8, 0], [25, 0, 5, 0, 8, 0], [40, 0, -9, 0, 9, 0]], rv = planter({ free, H, river: true, trees: given }); for (const _ of rv.way(path.pts, path.w)); for (const _ of rv.groves(0, -60, 200, 14));
 assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that stand free'); assert.ok(rv.out.fol.length > 60 && !rv.out.fol.some(f => f[0] === T.hedge || f[0] === T.ball), 'no clipped beds by the river'); assert.ok(RIVER.hedge);
+// Apartment estates: beds and trees only on the measured ground, the same every time, and nothing of a wide park
+const raw = fs.readFileSync(new URL('../public/data/seoul-estate-green.bin', import.meta.url)), yards = readGreen(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);
+const helio = [...yards].find(([k]) => { const [i, j] = k.slice(1).split(',').map(Number); return i === Math.floor((127.107 - 126.978) * 88237.38 / TILE) && j === Math.floor((37.5665 - 37.4975) * 110950 / TILE); });
+assert.ok(helio, 'Helio City has planted ground');
+const [ex, ez] = helio[0].slice(1).split(',').map(v => v * TILE), onGreen = (x, z) => greenAt(helio[1], x - ex, z - ez);
+const yard = () => { const p = planter({ free: (x, z) => x >= ex && x < ex + TILE && z >= ez && z < ez + TILE && onGreen(x, z), H: () => 20 }); for (const _ of p.estate(ex, ez, helio[1].yaw, onGreen)); return p.out; };
+const Y = yard(); assert.deepEqual(Y, yard(), 'the same estate gets the same planting');
+let points = 0; for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) points += onGreen(ex + i * 10, ez + j * 10);
+assert.ok(Y.trees.length > points * .3 && Y.trees.length < points * 1.5, Y.trees.length + ' trees on ' + points + ' points'); assert.ok(Y.fol.length > points);
+for (const [x, , z] of Y.trees) assert.ok(onGreen(x, z)); const nearGreen = (x, z) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => onGreen(x + a, z + b))); // a bed follows its 1 m pieces
+for (const f of Y.fol) assert.ok(nearGreen(f[1], f[3]) && f[0] !== T.silver && f[0] !== T.muhly);
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');
