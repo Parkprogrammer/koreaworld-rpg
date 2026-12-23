@@ -232,7 +232,8 @@ def paint_atlas():
         for ox in (-512, 0, 512):
             e.polygon([(x+ox-2.2, 0), (x+ox+2.2, 0), (x+ox+w+.7, L), (x+ox+w-.7, L)], fill=255)
     alpha[448:, :512] = np.asarray(strip)
-    img = Image.fromarray(np.dstack([np.asarray(img), alpha]))
+    # Drawn at 1024 x 512, shipped at 736 x 368 to keep the site under 2 MB of video memory.
+    img = Image.fromarray(np.dstack([np.asarray(img), alpha])).convert('RGBa').resize((736, 368), Image.Resampling.LANCZOS).convert('RGBA')
     path = Path(gettempdir()) / 'amsa-atlas.png'
     img.save(path)
     return bpy.data.images.load(str(path))
