@@ -68,6 +68,10 @@ export async function createWalkers({ archs, look: colours, dress }) {
   // ---- things done on top of a walk: an umbrella, an arm up for a taxi
   const posers = new Map(), acting = (key, gesture) => { const a = createActor(); a.start(gesture); a.step(5); const g = a.step(0); return { key, g, pose(rig, body) { let p = posers.get(rig); if (!p) posers.set(rig, p = createPoser(bank, { bones: body.bones, list: walks.rigs[rig].bones, leg: body.leg, bodyY: body.bodyY })); p.apply({}, g); } }; };
   const ACTS = { umbrella: acting('umbrella', 'umbrella'), hail: acting('hail', 'high_hand') };
+  // The table of baked walks fills up within a minute and gives no row back. A walk under an umbrella baked only when the rain
+  // comes found no room then, and everybody walked on with empty hands. The plain walk and the plain stand of every rig are baked
+  // with the umbrella at the start, and stand in for any clip that could not be.
+  for (let r = 0; r < walks.rigs.length; r++) for (const n of ['plain', 'stand']) walks.bake(r, n, 9, ACTS.umbrella);
 
   // ---- one walker
   function person(archIndex, seed, archId) {
@@ -86,6 +90,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
     let name; if (gait > 0) name = walkOf(w, style, tipsy).name; else if (gait === -1) name = 'standScreen'; else { const slot = Math.floor(clock / 14 + w.own.phase); if (w.slot !== slot || w.stillFor !== style * 2 + waiting) { w.slot = slot; w.stillFor = style * 2 + waiting; w.still = standClip(held ? 'plain' : STYLES[style & 15]?.[0], { seed: w.seed, slot, waiting: !!waiting }); } name = w.still; }
     const act = gait === -3 ? ACTS.hail : held ? ACTS.umbrella : null; if (w.name === name && w.act === act && w.e) return;
     const rig = w.m.shape.info.rig; let e = walks.soon(rig, name, act, false);
+    if (e && act && !e.grip) { name = ''; e = walks.soon(rig, gait > 0 ? 'plain' : 'stand', act); } // no room for this clip with the thing in the hand
     if (!e) { if (w.e && !!w.e.clip.stride === gait > 0) return; name = ''; e = walks.soon(rig, gait > 0 ? 'plain' : 'stand', act); } // moves plainly until the new clip is baked
     if (w.e) { w.was = w.row; w.since = clock; } w.name = name; w.act = act; w.e = e;
   }
