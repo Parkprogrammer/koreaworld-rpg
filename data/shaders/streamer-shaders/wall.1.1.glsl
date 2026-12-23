@@ -15,7 +15,7 @@ ivec4 wCl=ivec4(0);\
 vec3 wBk=vColor.rgb;\
 vec2 wFu=vec2(.06,.5);\
 vec3 wEye=vec3(0.),wSpill=vec3(0.);\
-float wRim=0.,slatN=0.,poured=0.;
+float wRim=0.,slatN=0.,poured=0.,wKind=-1.;
 #ifdef USE_MAP
 vec2 wfw=fwidth(vMapUv);\
 if(wFc>.01){\
@@ -39,6 +39,11 @@ wA=rA;\
 }\
 }\
 if(wA==4)wBk=bC=mix(brickTone(bC),bC,wOv*.5);\
+if(wOv<.5&&wBk.r==bC.r&&(wA==1||wA==2||wA==5)){\
+vec4 f=finishOf(bC);\
+wBk=bC=f.rgb;\
+wKind=f.a;\
+}\
 wEye=normalize(cameraPosition-vR01W);\
 float wR=1.-clamp(dot(rN,wEye),0.,1.);\
 float aa=1.-S(.1,.36,wfw.x),fl=wC.y,st=.94+.08*pxH(vec2(floor(wU*1.4),wB.x)),mc=.96+.08*pxH(floor(vec2(wU,vR01W.y)*5.5)),rK=wA==5?4.:mod(float(wA)*2.+1.,5.),r0=10.+rK,isR=(wA!=3&&wA!=4&&wA!=6)?step(r0,fl)*(1.-step(.5,mod(fl-r0,12.+rK))):0.,wFr=.04+.96*(wR*wR)*(wR*wR);\
@@ -62,21 +67,15 @@ wMt=.24*step(.9,clad.a);\
 }\
 else if(wA==1){\
 gMk=step(.21,wFu.x)*step(wFu.x,.79)*step(.23,wFu.y)*step(wFu.y,.8)*mix(1.,step(.022,abs(wFu.x-.5))*step(.016,abs(wFu.y-.64)),aa);\
-wlC=bC*vec3(.96,.94,.9)*(1.-.12*(1.-S(.02,.06,abs(fract(vR01W.y*.9)-.5)*2.))*aa)*(1.-.28*S(.78,.84,wFu.y)*step(.18,wFu.x)*step(wFu.x,.82))*(.92+.1*step(.82,wFu.y))*mc;\
+wlC=bC*(1.-.28*S(.78,.84,wFu.y)*step(.18,wFu.x)*step(wFu.x,.82))*(.92+.1*step(.82,wFu.y))*mc;\
 shd=1.-.24*S(.72,.8,wFu.y);\
 wRg=.74;\
 wMt=.04;\
-if(uR01Fac>.5&&pxH(vec2(float(wCl.x),7.31))<.62){\
-float tq=r02At(wqM*.625,vec2(0.),wqX*.625,wqY*.625,.5);\
-wlC*=.55+.9*tq;\
-wRg=mix(.5,.86,1.-S(.3,.44,tq));\
-wQt=1.;\
-}\
 }\
 else if(wA==2){\
 gMk=step(.24,wFu.y)*step(wFu.y,.79)*mix(1.,step(.022,wFu.x)*step(wFu.x,.978)*step(.016,abs(wFu.x-.5)),aa);\
 shd=1.-.34*S(.71,.79,wFu.y);\
-wlC=mix(bC*.78,vec3(.4,.39,.37),.35)*(.94+.1*S(0.,.24,wFu.y))*st;\
+wlC=bC*(.94+.1*S(0.,.24,wFu.y))*st;\
 gBs=vec3(.04,.06,.08);\
 skT=vec3(.36,.48,.6);\
 wRg=.46;\
@@ -115,13 +114,23 @@ wMt=.24;\
 }\
 else{\
 gMk=step(.09,wFu.x)*step(wFu.x,.91)*step(.2,wFu.y)*step(wFu.y,.84)*mix(1.,step(.14,fract(wFu.x*3.)),aa*.85);\
-wlC=mix(vec3(.33,.35,.38),bC*.75,.25)*(.92+.14*S(0.,.22,wFu.y))*st;\
+wlC=bC*(.92+.14*S(0.,.22,wFu.y))*st;\
 gBs=vec3(.04,.06,.085);\
 skT=vec3(.4,.5,.62);\
 wRg=.4;\
 wMt=.36;\
 }\
-if(uR01Fac>.5&&isR<.5&&wQt<.5&&(wA==1||wA==2||wA==3||wA==5))wlC*=r02Pl(wqM,wqX,wqY);\
+if(wKind>=0.&&isR<.5){\
+wRg=wKind<.3?.5:wKind<.7?.72:.42;\
+wMt=wKind>.7?.24:.03;\
+if(uR01Fac>.5&&wKind<.3){\
+float tq=r02At(wqM*.625,vec2(0.),wqX*.625,wqY*.625,.5);\
+wlC*=.92+.16*tq;\
+wRg=mix(.5,.86,1.-S(.3,.44,tq));\
+wQt=1.;\
+}\
+}\
+if(uR01Fac>.5&&isR<.5&&(wA==3||wKind<0.&&wA==1))wlC*=r02Pl(wqM,wqX,wqY);\
 wWm=gMk*wFc;\
 float edgeX=min(wFu.x,1.-wFu.x);
 float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
@@ -136,10 +145,7 @@ if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(f
 float yd=wFu.y-sill;
 float salt=fract(float(wCl.x)*.618+.27);
 float clear=1.-S(.06,.2,max(wfw.x,wfw.y));
-if(wOv<.5&&wA!=4&&wA!=3&&isR<.5){
-vec3 stone=salt<.36?vec3(1.14,1.035,.89):salt<.68?vec3(1.03,1.025,.99):vec3(.92,.97,.99);
-wlC*=stone*mix(.86,1.13,fract(salt*4.3));
-}
+if(wOv<.5&&wA!=4&&wA!=3&&isR<.5)wlC*=mix(.93,1.07,fract(salt*4.3));
 if(wWm>.5){
 float y=yd/span;
 float paneY=min(yd,lintel-wFu.y);
@@ -275,7 +281,7 @@ wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.91);
 if(wA==6||wA==5||wA==1){
 float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
 float lit=1.-S(.006,.022+fx,abs(col+.051));
-wlC*=1.+(.21*lit-.33*seam)*clear;
+wlC*=1.+((wA==6?.21:0.)*lit-.33*seam)*clear;
 }
 }
 diffuseColor.rgb=wlC;
@@ -299,14 +305,19 @@ float eS=eB.r+eB.g+eB.b,eH=(eB.r-eB.b)/max(eS,1e-4);
 wA=eH<-.055?0:eH<.018?5:eH<.048?3:eH<.088?1:eH<.125?2:4;
 if(eS<(wA==0?1.07:1.25))diffuseColor.rgb*=wA==0?.42:1.;
 else if(wA!=4){
-if(wA==0)eC=claddingOf(eB).rgb;
-else if(wA==5)eC=mix(vec3(.33,.35,.38),eB*.75,.25)*1.06;
-else if(wA==2)eC=mix(eB*.78,vec3(.4,.39,.37),.35)*1.04;
-else eC*=wA==3?vec3(.96,.95,.92):vec3(.94,.92,.88);
+float eA=.5;
+// The reveals of the drawn windows already carry the finished colour.
+#ifndef FACADE_RELIEF
+if(wA==3)eC*=vec3(.96,.95,.92);
+else{
+vec4 eF=wA==0?claddingOf(eB):finishOf(eB);
+eC=eF.rgb;
+eA=eF.a;
+}
+#endif
 diffuseColor.rgb=eC*(.94+.08*pxH(vec2(floor(wU*1.4),wB.x)));
-float eA=wA==0?claddingOf(eB).a:0.;
-wRg=wA==0?mix(.74,.42,eA):wA==5?.4:wA==2?.46:wA==3?.84:.74;
-wMt=wA==0?.24*step(.9,eA):wA==5?.36:wA==2?.22:wA==3?.02:.04;
+wRg=wA==3?.84:mix(.74,.42,eA);
+wMt=.24*step(.9,eA);
 }
 }
 /* /roof edge */
@@ -490,11 +501,19 @@ else if(wQb>.5)id=seed<.64?0.:1.;
 else if(wQt>.5)id=seed<.48?2.:3.;
 else if(poured>.5)id=6.;
 else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
+else if(wKind>=0.)id=wKind>.7?8.:4.;
 else if(wA==6)id=8.;
-else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
 else id=seed<.33?9.:(seed<.66?6.:3.);
 float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
 stMix=(1.-S(.012,.052,stFoot*max(1.,k)))*(1.-wWm)*(1.-wS)*(1.-wTrim);
+// Further away the scan is gone, but the slab joints still draw a faint grid. Their share of a pixel sets how dark they are.
+if(id==4.&&stMix<.99){
+vec2 slab=stFacade*vec2(.875,1.75)+vec2(seed,.06),cut=min(fract(slab),1.-fract(slab))/vec2(.875,1.75);
+vec2 px=max(vec2(length(vec2(stFX.x,stFY.x)),length(vec2(stFX.y,stFY.y))),vec2(.004));
+vec2 line=(1.-S(px*.4,px,cut))*min(vec2(1.),.011/px);
+float far=(1.-stMix)*(1.-S(.045,.065,stFoot))*(1.-wWm)*(1.-wTrim)*(1.-wS);
+diffuseColor.rgb*=1.-far*(.7*max(line.x,line.y)-.14*(trH(mod(floor(slab),vec2(7168.,14336.))+1.3)-.5));
+}
 if(stMix>.001){
 vec2 finish=exteriorCell(id,stFacade*k,stFX*k,stFY*k);
 float relief=finish.r-.502;
@@ -503,8 +522,8 @@ stRough=finish.g;
 vec3 body=diffuseColor.rgb;
 if(rPl>.5)body=mix(body,mix(vec3(.20,.195,.19),vColor.rgb*.60,.35),.80);
 else if(wQb>.5)body=mix(body,wBk*vec3(.88,.82,.79),.84);
-else if(wQt>.5)body=mix(body,vColor.rgb,.74);
-vec3 finishColor=body*max(.38,1.+relief*(id<6.?2.75:1.85));
+else if(wQt>.5)body=mix(body,wBk,.74);
+vec3 finishColor=body*max(.38,1.+relief*(wQt>.5?1.:id<6.?2.75:1.85));
 if(id<2.)finishColor=mix(finishColor,vec3(.45,.414,.374),S(.17,.31,relief));
 // Pores, mineral flecks and vertical weathering follow the same
 // scanned coordinates, including the dominant-axis frame on side walls.

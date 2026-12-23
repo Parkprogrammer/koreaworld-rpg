@@ -132,10 +132,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
     float yd=wFu.y-sill;
     float salt=fract(float(wCl.x)*.618+.27);
     float clear=1.-S(.06,.2,max(wfw.x,wfw.y));
-    if(wOv<.5&&wA!=4&&wA!=3&&isR<.5){
-      vec3 stone=salt<.36?vec3(1.14,1.035,.89):salt<.68?vec3(1.03,1.025,.99):vec3(.92,.97,.99);
-      wlC*=stone*mix(.86,1.13,fract(salt*4.3));
-    }
+    if(wOv<.5&&wA!=4&&wA!=3&&isR<.5)wlC*=mix(.93,1.07,fract(salt*4.3));
     if(wWm>.5){
       float y=yd/span;
       float paneY=min(yd,lintel-wFu.y);
@@ -266,7 +263,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         if(wA==6||wA==5||wA==1){
           float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
           float lit=1.-S(.006,.022+fx,abs(col+.051));
-          wlC*=1.+(.21*lit-.33*seam)*clear;
+          wlC*=1.+((wA==6?.21:0.)*lit-.33*seam)*clear;
         }
       }
       diffuseColor.rgb=wlC;

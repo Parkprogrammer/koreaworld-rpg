@@ -78,6 +78,24 @@ k=mix(k,vec4(.1,.11,.12,1.),S(.91,.93,q));
 return mix(k,vec4(.09,.112,.144,1.),S(1.14,1.16,q));
 }
 /* /cladding colour */
+/* finish colour */
+// Granite slabs, small tile and sheet metal on ordinary shop buildings. The hue of the base colour picks the finish,
+// so the walls with windows, the roof edge and the reveals agree. Blank side walls stay plain render. Colours and shares are estimates. a: 0 tile, .5 stone, 1 metal.
+vec4 finishOf(vec3 c){
+float s=c.r+c.g+c.b,h=(c.r-c.b)/max(s,1e-4);
+vec4 k=vec4(.43,.45,.47,1.);
+k=mix(k,vec4(.15,.152,.155,.5),S(-.0406,-.0394,h));
+k=mix(k,vec4(.46,.455,.445,.5),S(-.0156,-.0144,h));
+k=mix(k,vec4(.6,.6,.575,0.),S(.0024,.0036,h));
+k=mix(k,vec4(.52,.505,.475,.5),S(.0474,.0486,h));
+k=mix(k,vec4(.58,.555,.495,0.),S(.0614,.0626,h));
+k=mix(k,vec4(.52,.475,.43,.5),S(.0734,.0746,h));
+k=mix(k,vec4(.5,.48,.45,.5),S(.0874,.0886,h));
+k=mix(k,vec4(.26,.165,.125,0.),S(.0994,.1006,h));
+k=mix(k,vec4(.47,.405,.32,0.),S(.1114,.1126,h));
+return vec4(k.rgb*clamp(.45+.3*s,.6,1.1),k.a);
+}
+/* /finish colour */
 /* brick tone */
 // Fired clay is brown-red, not signal red. The hue jitter each building already carries picks how brown,
 // dark and faded its batch is (estimated). Smooth, so the shaded sides of one building agree.
