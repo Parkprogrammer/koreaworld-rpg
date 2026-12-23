@@ -115,3 +115,10 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   assert.ok(a[2] / n[2] < a[0] / n[0] && a[2] / n[2] < a[5] / n[5], 'people in their forties live alone least');
   console.log('living alone by decade from the twenties (%):', a.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '));
 }
+
+// 오늘 일이 없는 사람(가사, 은퇴)의 이동을 HUD 가 '출퇴근길'이라 부르지 않는다 (영어 문구도 있어야 한다).
+{
+  const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8'), en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+  assert.match(ui, /t === 'commute_transit' && !n\.plan\.some\(r => r\[2\] === 'work_focus'\) \? '이동 중'/);
+  assert.ok(en['이동 중'], 'English for 이동 중');
+}
