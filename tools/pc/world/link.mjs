@@ -1,21 +1,36 @@
+import { withScenery } from './scenery.mjs';
+import { profile,attachDetail } from './detail.mjs';
+import { mindChannel } from './mind-channel.mjs';
+import { dresser } from './dresser.mjs';
+import { enableCloseups,closeups } from './nearby.mjs';
+import { facialEdits } from './appearance.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
 import { randomInt } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { launchUnreal,unrealClient } from './unreal-client.mjs';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { playGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
-import { openSlot } from './slots.mjs';
+import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
+import { installStopLetters } from './stop-letters.mjs';
+import { installStreet } from './street-source.mjs';
+import { installScenes } from './scene-source.mjs';
+import { sceneFiles } from './scenes.mjs';
+import { installActivities } from './activity-source.mjs';
+import { activityFiles } from './activities.mjs';
+import { installTransport } from './transport-source.mjs';
+import { transportFiles,liveryBlock } from './transport.mjs';
 import { validTile } from './terrain.mjs';
-import { encodeFrame, inputState, publish } from './protocol.mjs';
+import { frameWriter } from './layers.mjs';
+import { inputState, publish } from './protocol.mjs';
 
 // Nearest first. A jump discards any queued work for the old destination.
 // Cache completed map tiles only for the lifetime of this private session.
@@ -66,15 +81,51 @@ export function regionQueue(folder, build = buildRegion, radius = 1) {
   return { update, ready, async stop() { stopped = true; await running; } };
 }
 
-export function connect(page, folder, queue) {
+// Look up the current resident inside the game window. Only the render
+// archetype and height ratio leave this process, even after a switch.
+export async function installBody() {
+  const base=document.baseURI;
+  const [look,pack]=await Promise.all([
+    import(new URL('npc/core.js',base).href),
+    fetch(new URL('models/citizens/manifest.json',base)).then(r=>r.json())
+  ]);
+  const heights=Object.fromEntries(pack.archetypes.map(a=>[a.id,a.heightM]));
+  const g=window.__game;
+  // The frame carries only a local sequence. A separate read can fetch the
+  // look and its owner if both still belong to the same game frame.
+  let current,owner,generation,revision=0;
+  function version() {
+    const who=g.npc?.life?.n?.uuid??'me',avatar=g.avatar;
+    const worn=avatar && avatar.ready!==false ? avatar.wornGeneration??-1 : 0;
+    if (who!==owner || current!==avatar || generation!==worn) {
+      current=avatar;owner=who;generation=worn;revision++;
+    }
+    return revision;
+  }
+  g.residentBody={look,heights,version,read(stamp) {
+    if (stamp!==version()) return null;
+    return {owner,base:generation?current.profile:null,legacy:generation===-1};
+  }};
+}
+
+export function connect(page, folder, queue, budget, records,model) {
   const session = randomInt(1,0xffffffff);
+  const layers=frameWriter(folder,session);
+  let rides,requestedTransport=false,activity,requestedActivities=false,wardrobe;
+  let scenes,requestedScenes=false,requestedStreet=false,encodeStreet;
+  const minds=mindChannel(budget,page,model);
+  const outfits=budget && dresser(folder,session,budget.name);
+  let residents,tried=false;
+  const edits=facialEdits(records);
+  let inspectAt=0,inspected=-1,published=0;
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
   const receive = inputState(session, async (code,down) => {
     // Dispatch only to the game's event target. Never control the OS or
     // browser shortcuts, type into forms, or inject commands into other sites.
     await page.evaluate(([code,down]) => {
       const g = window.__game;
-      if (!g || down && (document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
+      if (!g || down && (g.modalOpen || g.ui?.isOpen || g.map?.bigOpen ||
+          document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal'))) return;
       window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code,
         key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace('Left',''),
@@ -82,8 +133,8 @@ export function connect(page, folder, queue) {
     }, [code,down]);
   }, async (dx,dy) => {
     await page.evaluate(([x,y]) => {
-      const canvas = window.__game?.renderer.domElement;
-      if (!canvas || document.pointerLockElement ||
+      const g=window.__game,canvas=g?.renderer.domElement;
+      if (!canvas || g.modalOpen || g.ui?.isOpen || g.map?.bigOpen || document.pointerLockElement ||
           document.activeElement?.matches('input,textarea,select,[contenteditable]') ||
           document.body.classList.contains('ui-modal')) return;
       // Exercise the same camera drag, sensitivity and invert-Y settings.
@@ -99,13 +150,104 @@ export function connect(page, folder, queue) {
     try {
       if (statSync(input).size === 24) bytes = readFileSync(input);
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
-    const frame = await page.evaluate(worldFrame);
+    if (installed && layers.street && !requestedStreet) {
+      requestedStreet=true;
+      try {
+        const { streetBlock,GLYPH_CELL }=await import('./street.mjs');
+        if (await page.evaluate(installStreet)) {
+          encodeStreet=streetBlock;
+          if (layers.scene) await page.evaluate(installStopLetters,GLYPH_CELL);
+        }
+      } catch (error) {
+        console.warn('정류장 실시간 배치 생략 / Skipping street layout',error.message);
+      }
+    }
+    if (installed && layers.scene && !requestedScenes) {
+      requestedScenes=true;
+      if (await page.evaluate(installScenes).catch(()=>false)) scenes=sceneFiles(folder,page);
+    }
+    let frame = await page.evaluate(worldFrame);
+    if (frame?.fixtures) {
+      try { if (encodeStreet) frame.street=encodeStreet(frame.fixtures); }
+      catch (error) {
+        console.warn('정류장 실시간 배치 중지 / Street layout disabled',error.message);
+        encodeStreet=null;
+        await page.evaluate(()=>{delete globalThis.__koopStreet;delete globalThis.__koopStopLetters;}).catch(()=>{});
+      }
+      delete frame.fixtures;
+    }
+    if (scenes && frame) {
+      try {
+        if (frame.street && frame.boards) frame.labels=scenes.frame(frame.boards);
+        else frame.scene=scenes.frame(frame.secondary);
+      }
+      catch (error) {
+        console.warn('장면 연결 중지 / Secondary scene disabled',error.message);
+        await scenes.close();
+        scenes=null;
+      }
+      delete frame.secondary;
+      delete frame.boards;
+    }
+    if (activity && frame) {
+      try { frame.activities=activity(frame.player.inside?undefined:frame.activity); }
+      catch (error) {
+        console.warn('거리 인물 연결 중지 / Activity layer disabled',error.message);
+        activity=null;
+        await page.evaluate(()=>{delete globalThis.__koopActivities;}).catch(()=>{});
+      }
+      delete frame.activity;
+    }
+    if (installed && !requestedActivities && layers.activities) {
+      requestedActivities=true;
+      let settings=budget?.name;
+      if (settings==='full' || settings==='ultra') try {
+        const { skatingWardrobe }=await import('./skate-wardrobe.mjs');
+        const { courseSettings }=await import('./skate-bindings.mjs');
+        settings=courseSettings(budget.name);
+        wardrobe=skatingWardrobe(folder,budget.name);
+      } catch (error) {
+        console.warn('경기장 기본 의상 사용 / Original skate fittings',error.message);
+      }
+      if (await page.evaluate(installActivities,settings).catch(()=>false)) {
+        activity=activityFiles(folder,wardrobe);
+      }
+    }
+    if (rides && frame && !frame.player.inside && !frame.scene) {
+      try {
+        frame.transport=rides(frame.rides);
+        if (layers.paint) frame.paint=liveryBlock(frame.rides);
+      }
+      catch (error) {
+        console.warn('교통 모델 연결 중지 / Transport layer disabled',error.message);
+        rides=null;
+        await page.evaluate(()=>{delete globalThis.__koopTransport;}).catch(()=>{});
+      }
+      delete frame.rides;
+    }
+    if (installed && !requestedTransport && layers.transport) {
+      requestedTransport=true;
+      if (await page.evaluate(installTransport,budget?.name).catch(()=>false)) rides=transportFiles(folder);
+    }
     if (frame && !installed) {
       await page.evaluate(installRooms);
+      await page.evaluate(installBody);
+      frame = await page.evaluate(worldFrame);
       installed = true;
     }
+    if (installed && !tried && layers.canFit) {
+      tried=true;
+      const setup=closeups(folder,session,budget?.name);
+      if (setup && await page.evaluate(enableCloseups).catch(()=>false)) residents=setup;
+    }
+    const nearby=frame && residents && await residents.advance(frame,performance.now(),
+      token=>page.evaluate(t=>window.__game.residentBody.street.read(t),token),!outfits.busy);
     const entering = !!frame?.player.inside;
-    const newSample = force || frame && (frame.frame !== past || entering !== !!indoor);
+    // A body or wardrobe change can finish while the world clock is paused.
+    const walking=outfits && frame?.player.mode==='walk';
+    const changed=walking && frame.wardrobe!==inspected;
+    const finished=walking && published!==outfits.ready;
+    const newSample = force || frame && (changed || finished || nearby || frame.frame !== past || entering !== !!indoor);
     let ready = !!frame;
     if (newSample && entering) {
       const data = await page.evaluate(readRoom,[...frame.tile,indoor]);
@@ -127,8 +269,20 @@ export function connect(page, folder, queue) {
     // primary client owns home and shop interactions and modal decisions.
     await receive(bytes, performance.now(), ready && !frame.controlsBlocked && (!entering || !!indoor));
     if (!ready || !newSample) return null;
+    minds?.advance();
     past = frame.frame;
-    publish(output, encodeFrame(frame,session,++serial));
+    if (outfits && frame.player.mode==='walk') {
+      if (changed || force || performance.now()>=inspectAt) {
+        const fitted=await page.evaluate(stamp=>window.__game.residentBody.read(stamp),frame.wardrobe);
+        inspected=fitted?frame.wardrobe:-1;
+        // Earlier packs cannot notify us when the same person gets dressed.
+        inspectAt=fitted?.legacy?performance.now()+250:Infinity;
+        outfits.follow(fitted?.base??null,fitted?.base?edits[fitted.owner]:undefined);
+      }
+      outfits.apply(frame);
+      published=frame.player.outfit??0;
+    } else inspectAt=0;
+    publish(output, layers.write(frame,++serial));
     const work = !frame.player.inside && queue.update(frame);
     if (work && work !== pending) {
       pending = work;
@@ -136,25 +290,31 @@ export function connect(page, folder, queue) {
     }
     return frame;
   }
-  return { tick, session, release: () => receive(null, Infinity) };
+  return { tick, session, layers, outfits, minds, get residents(){return residents;}, release: async () => {
+    try { await receive(null,Infinity); }
+    finally { await Promise.all([outfits?.close(),minds?.close(),residents?.close(),wardrobe?.close(),scenes?.close()]); }
+  }};
 }
 
 export async function run(args=process.argv.slice(2)) {
-  const { values: { pack, built, editor, radius, web, slot } } = parseArgs({ args, options: { pack: { type:'string' }, built:{type:'boolean'},
-    web:{type:'boolean'},slot:{type:'string'},
+  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality, model } } = parseArgs({ args,options: { pack: { type:'string' },
+    model:{type:'string'},
+    profile:{ type:'string' },web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
+    client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
-  if (web && editor) throw Error('Choose web or the Unreal link');
+  if (web && (quality!==undefined || model!==undefined)) throw Error('The browser uses its original settings');
+  const budget=profile(web?'shared':quality);
+  const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
-  if (editor && (!/^UnrealEditor(\.exe)?$/.test(basename(editor)) || !statSync(editor).isFile()))
-    throw Error('Pass the path to UnrealEditor');
-  const save=slot===undefined ? undefined : await openSlot(slot);
+  const save=await openPlaySlot(slot,exchange);
+  if (save?.exchangeOnOpen) console.log('교환 폴더 / Exchange',save.exchangeOnOpen);
   const { url,close } = await playGame({pack,built});
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
   mkdirSync(regions);
   let browser, native, stream, done = false, fault,session;
-  const queue = regionQueue(regions,buildRegion,Number(radius));
+  const queue = withScenery(regionQueue(regions,buildRegion,Number(radius)),folder,target && budget);
   function stop() { done = true; }
   process.once('SIGINT',stop);
   process.once('SIGTERM',stop);
@@ -164,18 +324,24 @@ export async function run(args=process.argv.slice(2)) {
       args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'] });
     session=await launchLocal(browser,url,save);
     const {page}=session;
+    if (!web) {
+      await attachDetail(page,url,budget);
+      console.log('PC 정밀도 / Simulation',budget.name);
+    }
     page.once('close',stop);
     await page.goto(session.start, { waitUntil:'domcontentloaded' });
     if (save) console.log('로컬 인물 저장 / Local life slot',slot);
     if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
-    if (!web) stream = connect(page,folder,queue);
-    if (editor) {
-      const project = fileURLToPath(new URL('../../../apps/unreal/KOOPWorld.uproject', import.meta.url));
-      native = spawn(resolve(editor), [project,'-game','-KoopLink','-windowed'], {
-        env: { ...process.env, KOOP_LINK: folder, KOOP_RADIUS: String(Number(radius)) }, stdio: 'inherit' });
+    if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
+    if (target) {
+      if (budget.level>0) await stream.layers.prepare();
+      native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });
-      native.once('exit',code => { if (code) fault = Error('Unreal exited ' + code); stop(); });
+      native.once('exit',(code,signal) => {
+        if (!done && (signal || code!==0)) fault = Error('Unreal exited ' + (signal||code));
+        stop();
+      });
     }
     while (!done) {
       const start = performance.now();
@@ -190,7 +356,11 @@ export async function run(args=process.argv.slice(2)) {
     if (native?.exitCode === null) native.kill();
     await stream?.release().catch(() => {});
     let saveError;
-    try { await session?.finish(); }
+    try {
+      await session?.finish();
+      if (session && !fault && save?.finishExchange)
+        console.log('교환 폴더 / Exchange',await save.finishExchange());
+    }
     catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
     await close();

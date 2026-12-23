@@ -4,14 +4,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { buildTerrainTileMesh, chunkTerrainOffsets, haloRoadSegs, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
-import { getWorkerBridges } from '../../src/han-geo.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
+import { chunkSpecies } from '../../src/tree-species.js';
 import { setHanRiverData } from '../../src/hanriver.js';
-import { ROOF_PALETTE, TERRAIN_TILE_SIZE, decodeTerrainOverview } from '../../src/chunk-format.js';
-import { WORKER_TABLES } from '../../src/worker-tables.js';
-import { loadWorkerData } from '../../src/worker-init-data.js';
-import { decodeEraTable } from '../../src/building-era.js';
+import { TERRAIN_TILE_SIZE } from '../../src/chunk-format.js';
 
+import { tileGeometry } from './world/tile-geometry.mjs';
+import { localWorker } from './world/local-worker.mjs';
 import { shoreChannels } from './surface.mjs';
 import { crossingMarks } from './world/markings.mjs';
 import { bankArt } from './banks.mjs';
@@ -41,82 +40,14 @@ const meta = { schema: 1, world: world.id, tile: [tx, tz], anchor, origin: manif
   axes: ['east', 'up', 'south'], units: 'm', estimated: true, referenceOnly: true,
   credits: 'KO-OP (yj-yu/koreaworld-rpg), see LICENSE-DATA.md and docs/ASSETS.md' };
 if (panorama) meta.neighbours = 1;
-setHanRiverData(json('data/han-river.json'));
+if (!region) setHanRiverData(json('data/han-river.json'));
 const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene(national ? 'Korea' : 'Seoul').setExtras(meta);
 doc.getRoot().setDefaultScene(scene);
-const attr = (type, array) => doc.createAccessor().setType(type).setBuffer(buffer).setArray(array);
-const materials = new Map();
-function add(name, group, part, shore = null) {
-  if (!part?.idx.length) return;
-  const { pos, idx, col, norm, detail } = part;
-  const local = pos.map((v, i) => v - anchor[i % 3]);
-  const prim = doc.createPrimitive().setAttribute('POSITION', attr('VEC3', local)).setIndices(attr('SCALAR', idx));
-  if (col) {
-    const rgb = col.map(v => Math.max(0, Math.min(1, v)));
-    // Road ribbons store the junction mask in green. A standard GLB viewer
-    // needs asphalt here, otherwise every junction turns green or magenta.
-    if (group === 'road' && detail) {
-      // Preserve worker ribbon metres, width/lane tags, junction clearance
-      // and crossing flags as UV channels for PC road shaders.
-      const tags = new Float32Array(detail.length * 2);
-      prim.setAttribute('TEXCOORD_0', attr('VEC2', part.uv));
-      prim.setAttribute('TEXCOORD_1', attr('VEC2', tags));
-      for (let i = 0; i < detail.length; i++) {
-        tags[i*2] = detail[i];
-        tags[i*2 + 1] = detail[i] === 2 ? col[i*3] * 30 + (col[i*3 + 1] >= .5 ? 32 : 0) +
-          (col[i*3 + 2] >= .5 ? 64 : 0) : col[i*3 + 1];
-        if (detail[i] >= 10) rgb[i*3 + 1] = (rgb[i*3] + rgb[i*3 + 2]) / 2;
-        // Crossing pads encode half-width, lanes and stop flags as RGB.
-        if (detail[i] === 2) rgb.set([.17, .175, .18], i * 3);
-      }
-    }
-    prim.setAttribute('COLOR_0', attr('VEC3', rgb));
-  }
-  if (shore) prim.setAttribute('TEXCOORD_0', attr('VEC2', shore));
-  if (norm) prim.setAttribute('NORMAL', attr('VEC3', norm));
-  if (!materials.has(group)) {
-    const mat = doc.createMaterial(group).setMetallicFactor(0).setRoughnessFactor(.8);
-    if (group === 'water') mat.setBaseColorFactor([.035, .16, .18, 1]).setRoughnessFactor(.19);
-    materials.set(group, mat);
-  }
-  prim.setMaterial(materials.get(group));
-  scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
-}
+const add = tileGeometry(doc,buffer,scene,anchor,national);
 
-// Use the real geometry worker in this isolated CLI process.
-let reply;
-const worker = new URL('../../src/chunk-worker.js', import.meta.url);
-globalThis.self = { postMessage: m => { reply = m; }, location: { href: worker.href } };
-globalThis.postMessage = self.postMessage;
-await import(worker.href);
-async function send(data, expected) {
-  reply = null;
-  await self.onmessage({ data });
-  if (reply?.type !== expected) throw Error(reply?.message || 'worker did not return ' + expected);
-  return reply;
-}
-// Preserve the exclusions for landmark courtyards, the local facade palette,
-// community buildings and decoded bridge/stair data from the game's loader.
-const prev = globalThis.fetch;
-let props;
-try {
-  globalThis.fetch = async name => {
-    if (!/^data\/[a-zA-Z0-9_-]+\.(json|bin)$/.test(name) || !existsSync(new URL(name,root)))
-      return new Response(null,{ status:404 });
-    return new Response(read(name));
-  };
-  props = await loadWorkerData(name => name);
-} finally {
-  globalThis.fetch = prev;
-}
-const era = 'data/bldg-era.bin';
-const bldgEra = existsSync(new URL(era,root)) ? decodeEraTable(read(era)) : null;
-if (!props.treeClear.length || !props.structs) throw Error('Incomplete city reference data');
-await send({ type: 'init', grid: manifest.grid, overview: decodeTerrainOverview(read(manifest.terrain.overview)),
-  hanBridges: getWorkerBridges(), roofPalette: ROOF_PALETTE, tables: props.tables ?? WORKER_TABLES,
-  haloRoads: haloRoadSegs(manifest.mapRoads), structs: props.structs, treeClear: props.treeClear,
-  bldgColors: props.bldgColors, bldgEra,
-  sm: new URL('structs/road-structs.js', root).href }, 'ready');
+const send = await localWorker(manifest);
+const lighting = national ? (await import('./world/lamps.mjs')).roadLighting(
+  manifest,region,tx,tz,await region.ground(tx,tz)) : null;
 // Keep the surrounding mid-LOD ring optional and in the same local coordinate frame.
 for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz++) {
   const adjacent = cx !== tx || cz !== tz;
@@ -131,6 +62,14 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
       site.location[0] += (tz-cz)*TERRAIN_TILE_SIZE*100;
       site.location[1] += (cx-tx)*TERRAIN_TILE_SIZE*100;
       landmarks.push(site);
+    }
+    // One owner per landmark even if a facade spans a tile boundary.
+    // The district decoder uses tile-relative metres, including at large
+    // distances from Seoul. Keep its original vertex colour and atlas UV.
+    for (const {part,...site} of await region.buildings(cx,cz,!adjacent)) {
+      const name='KP_'+site.key;
+      add(name,'prop',part,null,[(tx-cx)*TERRAIN_TILE_SIZE,0,(tz-cz)*TERRAIN_TILE_SIZE],site);
+      (meta.districts??=[]).push({...site,name,triangles:part.idx.length/3,tile:[cx,cz]});
     }
   }
   if (context) ring.push(terrain);
@@ -147,16 +86,17 @@ for (let cx = tx - 1; cx <= tx + 1; cx++) for (let cz = tz - 1; cz <= tz + 1; cz
     if (!cell && !region) continue;
     const geometry = region ? await region.cell(x, z, adjacent ? 'mid' : 'near') : (() => {
       const [demBuf, ...extra] = chunkTerrainOffsets(x, z).map(([i, j]) => dem(cx + i, cz + j));
-      return { buffer: read('chunks/' + cell.file), demBuf, extraDemBufs: extra.filter(Boolean),
-        xw:adjacent ? undefined : crossingMarks(x,z) };
+      return chunkTask(manifest,null,x,z,{key,lod:adjacent?'mid':'near',
+        buffer:read('chunks/' + cell.file),demBuf,extraDemBufs:extra.filter(Boolean),
+        xw:adjacent ? undefined : crossingMarks(x,z)});
     })();
-    const chunk = await send({ type: 'build', id: 1, key, lod: adjacent ? 'mid' : 'near',
-      ...geometry }, 'built');
+    const chunk = await send({id:1,...geometry},'built');
     region?.clearTrees(chunk);
+    if (!adjacent) lighting?.include(key,chunk);
     for (const group of ['road', 'wall', 'glass', 'shop', 'det']) add(group + '_' + x + '_' + z, group, chunk[group]);
     if (context) continue;
     if (central && chunk.road) bankRoads.push(chunk.road);
-    const deciduous = (x * 31 + z * 17) & 1 ? 'ginkgo' : 'zelkova';
+    const deciduous = chunkSpecies(x, z, chunk.trees1Mats, adjacent);
     for (const [species, m] of [['pine', chunk.trees0Mats], [deciduous, chunk.trees1Mats]]) {
       for (let k = 0; k < (m?.length || 0); k += 16) {
         trees.push({ asset: 'models/tree-' + species, scale: [m[k+5], m[k+5], m[k+5]],
@@ -177,7 +117,7 @@ const bytes = await new NodeIO().writeBinary(doc);
 if (national && parentPort) {
   const { packageRegion } = await import('./world/region.mjs');
   const packed = await packageRegion(bytes, meta);
-  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe() }, [packed.buffer]);
+  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe(), lighting:lighting.finish() }, [packed.buffer]);
 } else {
   const out = new URL('../../out/pc/tiles/', import.meta.url);
   mkdirSync(out, { recursive: true });

@@ -1,13 +1,19 @@
 // Local, offline source for native map builds. Use inside a dedicated Node
 // process, since the game's regional provider fetches URL-based resources.
-import { readFileSync } from './build-inputs.mjs';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { readFileSync,observe } from './build-inputs.mjs';
 import { crossingMarks } from './markings.mjs';
+import { roadInputs } from './streets.mjs';
 import { inflateRawSync } from 'node:zlib';
-import { decodeChunk, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
+import { grade } from '../../../public/airports/layout.js';
+import { decodeChunk, decodeTerrainTile, encodeTerrainTile, TERRAIN_TILE_SIZE, CHUNK_SIZE } from '../../../src/chunk-format.js';
+import { SEOUL_DISTRICT_BOUNDARIES_URL,setSeoulDistrictBoundaries } from '../../../src/districts.js';
 import { boundary } from '../../../public/app-ext/crossing.js';
 import { possible } from '../../../src/region-travel.js';
 import { createKoreaStreamer } from '../../../src/korea-stream.js';
-import { buildTerrainTileMesh, chunkTerrainOffsets } from '../../../src/streamer.js';
+import { setHanRiverData } from '../../../src/hanriver.js';
+import { buildTerrainTileMesh, chunkTerrainOffsets, chunkTask, decodeSurfaceTile, sampleTri, settleBankTrees } from '../../../src/streamer.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import '../../../scripts/lib/han-river.mjs';
 
@@ -56,19 +62,31 @@ export function locate(lat, lon) {
   return { lat, lon, x, z, tile, chunk: [Math.floor(x/CHUNK_SIZE), Math.floor(z/CHUNK_SIZE)] };
 }
 
-async function localAsset(url) {
-  const relative = String(url);
-  if (!/^(korea|data|north)\/[a-zA-Z0-9_.-]+$/.test(relative) || relative.endsWith('/..') || relative.endsWith('/.'))
+const localRoot = pathToFileURL(realpathSync(root)).href+'/';
+export async function localAsset(url) {
+  const name=String(url);
+  const relative = name.startsWith(localRoot) ? name.slice(localRoot.length).split('?')[0] : name;
+  // Permit original game data only. Never follow a link out of the verified
+  // public directory or pass through a URL to a live account / external host.
+  if (!/^(?:korea|data|north|models)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:json|bin|glb|fmb)$/.test(relative))
     return new Response(null, { status: 404 });
   try {
-    return new Response(data(relative));
+    const path = realpathSync(new URL(relative,root));
+    if (!pathToFileURL(path).href.startsWith(localRoot)) return new Response(null,{status:404});
+    return new Response(readFileSync(path));
   } catch (e) {
-    if (e.code === 'ENOENT') return new Response(null, { status: 404 });
+    if (e.code === 'ENOENT') {
+      // An offline atlas built without this file must be rebuilt when it
+      // appears. Only record a name that passed the local allowlist above.
+      observe(new URL(relative,root));
+      return new Response(null, { status: 404 });
+    }
     throw e;
   }
 }
 
 export async function openMap() {
+  setHanRiverData(JSON.parse(data('data/han-river.json')));
   const previous = globalThis.fetch;
   globalThis.fetch = localAsset;
   const restore = () => { globalThis.fetch = previous; };
@@ -83,14 +101,22 @@ export async function openMap() {
       }
     }
     function ground(tx, tz) {
-      const key = tx + ',' + tz;
-      if (!cache.has(key)) {
-        if (cache.size >= 32) cache.delete(cache.keys().next().value);
-        cache.set(key, local.has(key)
-          ? bytes(manifest.terrain.template.replace('{tx}', tx).replace('{tz}', tz))
-          : kr.buildTerrain(tx, tz));
-      }
-      return cache.get(key);
+      const key=tx+','+tz,prior=cache.get(key);
+      // A fallback is valid until the source provider releases its retry.
+      // Keep the same in-flight promise for concurrent neighbours. Local
+      // Seoul buffers must also stay synchronous for bank tree sampling.
+      if (prior && (prior.pending || local.has(key) ||
+          !kr.demMissed(tx,tz) || kr.demWait(tx,tz))) return prior.value;
+      if (!prior && cache.size>=32) cache.delete(cache.keys().next().value);
+      const entry={pending:!local.has(key)};
+      const fit=buf=>buf && grade(buf,tx,tz,decodeTerrainTile,encodeTerrainTile);
+      entry.value=entry.pending ? kr.buildTerrain(tx,tz).then(fit)
+        : fit(bytes(manifest.terrain.template.replace('{tx}',tx).replace('{tz}',tz)));
+      cache.set(key,entry);
+      if (entry.pending) entry.value.then(()=>{entry.pending=false;},()=>{
+        if (cache.get(key)===entry) cache.delete(key);
+      });
+      return entry.value;
     }
     async function mesh(tx, tz) {
       await prepare(tx,tz);
@@ -99,20 +125,68 @@ export async function openMap() {
       if (!seoul && !tile.lake) tile.lake = kr.getLakeData(tx,tz);
       return tile;
     }
+    const originals=new Map();
+    let districtsLoaded=false;
+    function seoulCell(entry) {
+      // The web boot loader supplies exact administrative polygons to
+      // patchChunk. Its emergency rectangle cuts neighbouring cities off
+      // at empty corners. Track the file only if a Seoul chunk needs it.
+      if (!districtsLoaded) {
+        setSeoulDistrictBoundaries(JSON.parse(data(SEOUL_DISTRICT_BOUNDARIES_URL)));
+        districtsLoaded=true;
+      }
+      if (!originals.has(entry.file)) {
+        if (originals.size>=40) originals.delete(originals.keys().next().value);
+        originals.set(entry.file,bytes('chunks/'+entry.file));
+      }
+      return originals.get(entry.file);
+    }
+    async function neighbour(x,z) {
+      const entry=manifest.chunks[x+','+z];
+      if (entry) return seoulCell(entry);
+      if (kr.hasLandChunk(x,z)) return (await kr.buildChunk(x,z)).raw;
+    }
     async function cell(x, z, lod='near') {
       const key = x + ',' + z, entry = manifest.chunks[key];
       const tx = Math.floor(x/2), tz = Math.floor(z/2);
       await prepare(tx,tz);
-      const { raw, reach } = entry ? { raw: await kr.patchChunk(x,z,bytes('chunks/' + entry.file)) }
+      const { raw, reach } = entry ? { raw: await kr.patchChunk(x,z,seoulCell(entry)),reach:entry.reach }
         : await kr.buildChunk(x, z);
       const [demBuf, ...extraDemBufs] = await Promise.all(chunkTerrainOffsets(x, z, reach)
         .map(([i,j]) => ground(tx+i, tz+j)));
       const stripes=!entry && lod==='near' ? await kr.crossings(x,z) : null;
-      return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,
-        walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
+      const {nbBufs,hd}=await roadInputs(x,z,lod,!entry,neighbour);
+      return chunkTask(manifest,kr,x,z,{key,lod,buffer:raw,demBuf,extraDemBufs,arch:undefined,
+        nbBufs,xw:lod==='near' ? crossingMarks(x,z,stripes) : undefined,hd});
     }
-    return { mesh, ground, cell, prepare, restore, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };
+    let districts;
+    async function buildings(tx,tz,close) {
+      if (!kr.north?.sites?.length) return [];
+      const {openLandmarks}=await import('./north.mjs');
+      districts??=openLandmarks(kr.north.sites);
+      return districts.buildings(tx,tz,close);
+    }
+    // The worker starts from the raw DEM. Replay the source bank pass on
+    // its corrected tile before publishing either street or district trees.
+    let bank;
+    function hasTile(x,z) {
+      const tx=Math.floor(x/TERRAIN_TILE_SIZE),tz=Math.floor(z/TERRAIN_TILE_SIZE);
+      if (!local.has(tx+','+tz)) return false;
+      if (!bank || bank.tx!==tx || bank.tz!==tz) bank=decodeSurfaceTile(ground(tx,tz));
+      return true;
+    }
+    function height(x,z) {
+      return sampleTri(bank.heights,bank.n,bank.n,bank.x0,bank.z0,bank.cell,x,z,bank.cover);
+    }
+    function cover(x,z) {
+      const i=Math.round((x-bank.x0)/bank.cell),j=Math.round((z-bank.z0)/bank.cell);
+      return bank.cover[j*bank.n+i];
+    }
+    function clearTrees(chunk) {
+      kr.north?.clearTrees?.(chunk);
+      settleBankTrees(chunk,hasTile,height,cover);
+    }
+    return { mesh, ground, cell, prepare, restore, buildings, korea:kr, clearTrees };
   } catch (e) {
     restore();
     throw e;

@@ -11,13 +11,19 @@
 
 ### 웹과 PC 공통 원칙
 
+- 여러 시스템을 고칠 때는 수정 전 `npm run pc:source:check -- --trace`, 수정 후 `npm run pc:impact`로 관련 경로를 찾습니다. 실제 행동과 결과는 양쪽에서 별도로 확인합니다.
+- For changes across systems, run `npm run pc:source:check -- --trace` before editing and `npm run pc:impact` afterwards. Verify the actions and outcomes in both clients.
+
+- [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 읽고 `npm run pc:coverage`로 공유 경로를 확인합니다. `pc:dev`에서 현재 소스를 사용하고 `pc:source:check`로 실제 행동을 재생합니다. 고해상도 외형, 시민 추론과 편집기는 웹에 포함하지 않습니다.
+- Read [PC layers](docs/PC-LAYERS.md#english). Trace shared code with `npm run pc:coverage`. Work from current sources with `pc:dev` and replay real actions with `pc:source:check`. Keep detailed portraits, resident inference and editors outside web delivery.
+
 - 게임은 하나이고 렌더러만 다릅니다. 기능, 상호작용과 메뉴의 의미, AI, 물리, 경제, 저장과 에셋 원본을 한 곳에서 관리합니다. 엔진별 구현은 입력 장치와 화면, 그래픽과 음향으로 한정합니다. 웹 변경은 [같은 원본으로 실행](docs/PC-WORLD.md#development)해 확인합니다. `npm run pc:dev -- --web`과 `npm run pc:dev`는 같은 게임을 엽니다. 고급 에셋을 추가할 때는 원본 ID와 게임 판정을 유지합니다. 포팅되지 않은 표시는 원래 화면에 남겨 두고 미완료 항목으로 기록합니다. 배포 웹은 PC 모듈을 호출하거나 PC용 파일을 받지 않습니다.
 - One game, interchangeable renderers. Own each feature, interaction, menu action, AI decision, physics and economy rule, save and source asset once. Device input, visual and audio presentation can be engine-specific. [Run the same source](docs/PC-WORLD.md#development) with `npm run pc:dev -- --web` and `npm run pc:dev`. Higher tiers preserve asset identity and gameplay. Keep unported actions accessible in the original window and document gaps. Never add PC modules or payloads to the deployed browser client.
 
 - 원본을 한 번 수정하고 `npm run pc:sync`로 웹 로컬 팩과 UE 입력을 함께 맞춥니다. `npm run pc:sync -- --check`로 누락되거나 바뀐 입력을 점검합니다. 사용자의 저장 기록은 대상에서 제외합니다.
-- 로컬 이어하기는 `pc:local`과 `pc:link`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check`로 가상 인물만 검사합니다. 이력이 갈라지면 두 기록을 모두 보존합니다.
+- 로컬 이어하기는 `pc:local`, `pc:link`, `pc:drive`에서 같은 저장 칸을 씁니다. [기기 간 인물 이동](docs/PC-WORLD.md#slots)을 따르고 `npm run pc:slot:check -- --motion`으로 가상 인물만 검사합니다. 임시 비공개 폴더에서 오프라인 충돌을 검사하고 이력이 갈라지면 두 기록을 모두 보존합니다.
 - Edit the source once. Use `npm run pc:sync` for the local web pack and UE inputs. Use `npm run pc:sync -- --check` to detect drift. Leave private saves out.
-- For a local continuation test use the same named slot with `pc:local` and `pc:link`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check`. Preserve both copies when histories diverge.
+- For a local continuation test use the same named slot with `pc:local`, `pc:link` and `pc:drive`. Follow [offline handoff](docs/PC-WORLD.md#slots). Test only synthetic progress with `npm run pc:slot:check -- --motion`. Exercise offline conflicts in a private disposable folder. Preserve both copies when histories diverge.
 
 - [클라이언트 설계](docs/CLIENTS.md#한국어)와 AGENTS.md의 브라우저, PC 호환 규칙을 따릅니다. 시민, 경제, 시간, 행동, 충돌, 저장은 공유하고 UI, 카메라, 렌더링은 독립적으로 개발합니다. 화질별로 시뮬레이션을 복제하지 않습니다. 공통 동작이나 변환 규칙을 바꾸면 `npm run test:clients`의 재생 사례도 맞추고 결과를 대조합니다.
 - 웹 GLB 하나로 PC 기본 단계까지 지원합니다. 추가 모델은 같은 ID와 기준점으로 별도 팩에서 교체합니다. PC 전용 코드와 파일은 웹 번들, public, 사전 로딩에서 제외합니다. 관련 변경은 `node tools/pc/catalog.mjs`, `node tests/pc-compat.mjs`로 확인합니다.
@@ -44,20 +50,34 @@
 - 확인: `node scripts/i18n-extract.mjs --missing`이 빠진 문구를 보여 주고, `node tests/i18n-coverage.mjs`(test:oss, CI)가 하나라도 빠지면 실패합니다.
 
 ## 4. 성능 예산
-| 항목 | 데스크톱 | 모바일 |
-|---|---:|---:|
-| 초기 코어 + 첫 3x3 청크 전송량 | < 8 MB | < 6 MB |
-| p99 프레임 시간 | < 16.6 ms | 30 fps 이상 |
-| Draw Calls | < 220 | < 120 |
-| JS Heap | < 450 MB | < 220 MB |
-| 건물, 도로, 캠퍼스 겹침 | 0건 | 0건 |
+PC와 휴대폰은 같은 게임, 같은 에셋, 같은 시스템이고 기기마다 낼 수 있는 최고 수준으로 돕니다. 휴대폰용으로 따로 깎은 판을 만들지 않습니다. 기준 기기는 휴대폰 iPhone 13 / Galaxy S22급, PC는 Apple M 계열 Mac / RTX 4060 노트북급입니다. 디테일을 올리는 작업은 아래 예산 안에서 합니다.
 
+| 항목 | 데스크톱 | 휴대폰 | 확인 |
+|---|---:|---:|---|
+| 화면 리듬 | 주사율 그대로, 못 지키면 고른 60 fps | 고른 60 fps, 최저 고른 30 fps | `lib/frame-pacer.js`, `__game.pacer` |
+| p99 프레임 시간 | < 16.6 ms | < 33.3 ms (60 fps 목표면 < 16.6 ms) | `npm run perf` |
+| 한 프레임 메인 스레드 (시뮬레이션 + 렌더 JS) | < 8 ms | < 12 ms | 실기기 측정 |
+| Draw Calls | < 220 | < 120 | `npm run perf` (T50) |
+| 보이는 삼각형 | < 4M | < 1.5M | `renderer.info` |
+| GPU 메모리 (텍스처 + 버퍼 추정) | < 1.5 GB | < 400 MB | `renderer.info.memory` 추정 |
+| JS Heap | < 450 MB | < 220 MB | `npm run perf` |
+| 텍스처 한 장 최대 | 4096 | 2048 | 에셋 검사 |
+| 초기 코어 + 첫 3x3 청크 전송량 | < 8 MB | < 6 MB | `npm run perf` |
+| 주행 중 스트리밍 (30 m/s) | < 1 MB/s | < 0.5 MB/s | 실측 |
+| 셰이더 컴파일 멈춤 | 한 프레임 < 50 ms | 한 프레임 < 50 ms | `src/zero-hitch.js` |
+| 건물, 도로, 캠퍼스 겹침 | 0건 | 0건 | `scripts/audit-conflicts.mjs` |
+
+- 고른 60 fps가 될 때까지는 부드러움이 먼저입니다. 게임 파일(`src/`, `public/`, `data/shaders/`)을 바꾸는 PR 설명에는 `Cost:` 한 줄을 적습니다 (`Cost: none` 또는 잰 값 `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`). 그리기 2회, 삼각형 2만, 0.1 ms, 2 MB를 넘게 더하면 병합 열차가 태우지 않으므로 그만큼 줄이거나, 이미 병합되어 줄인 PR을 적습니다 (`Cost: +5 draws, -6 draws (PR 749)`).
+- 예산을 넘으면 이 순서로 줄입니다. 쾌적한 플레이가 거리의 차와 사람 수보다 먼저입니다. 1) 기본 수를 넘는 추가 차와 사람 (시야 밖에서만 빼서 사라지는 모습이 보이지 않게, `__koopTrafficX`) 2) GPU가 병목일 때만 해상도 3) 그림자와 후처리 4) 화면 리듬을 한 단계 고르게 낮춤 5) 마지막으로 기본 차와 사람 수 (줄였다고 잠깐 알림). 데스크톱은 화질 단계를 스스로 바꾸지 않습니다 (바꿀 때 셰이더를 다시 만들어 1초 넘게 멈춤, `public/lib/frame-guard.js`). 사실적인 에셋을 더 거친 것으로 바꾸지 않습니다.
+- 휴대폰 메모리: iPhone Safari는 메모리가 넘치면 경고 없이 페이지를 다시 불러옵니다. GPU 메모리 400 MB와 JS Heap 220 MB는 멈춤이 아니라 게임이 꺼지는 선이므로 화질보다 먼저 지킵니다. 비어 있는 버퍼 페이지는 놓아주고, 큰 텍스처는 휴대폰에서 한 단계 작게 올리며, `tests/scene-cost.mjs`(CI)가 강남역에서 휴대폰과 데스크톱의 그리기, 삼각형, GPU 메모리 상한을 잽니다.
+- "실기기 측정"과 "실측" 칸은 아직 CI가 재지 않는 목표입니다. PR에서 넘는다고 보이면 측정값과 함께 적습니다.
+- 실기기 없이 재는 법: `npm run build && npm run perf:ab -- --bench --a "켜는 식" --b "끄는 식"`은 한 페이지에서 A와 B를 번갈아 바꾸며 렌더 CPU, 그리기, 삼각형, GPU 메모리를 비교합니다 (`--phone` 휴대폰 설정, `--run` 달리면서, 시뮬레이션까지 프레임 전체를 재려면 `--bench`를 뺍니다). GPU 시간, 드라이버 멈춤, 발열, 실제 휴대폰이 페이지를 닫는 메모리 선은 실기기에서만 알 수 있습니다.
 - 데이터는 500m 바이너리 청크(`public/chunks/c_{tx}_{tz}.bin`)와 원거리 HLOD로 스트리밍하고, 지오메트리는 Web Worker(`src/chunk-worker.js`)에서 만듭니다.
 - 시야 밖 청크는 `geometry.dispose()`로 회수합니다. LOD는 Near 0 ~ 900m, Mid 900 ~ 2400m, Far 2400m 이상입니다.
 
 ## 5. 검증
 - 작업 중에는 바꾼 기능의 시험만 돌립니다. 푸시 직전에 `npm run perf:quick`, 충돌에 영향이 있으면 `node scripts/audit-conflicts.mjs`도 돌립니다. 전체 브라우저 검사(`npm run perf`)는 CI에서 돕니다.
-- `main`에 직접 푸시하지 않습니다. PR을 열고 최신 `main`과 현재 PR 커밋을 합친 결과에서 Quality Gate CI(`verify`)가 통과한 뒤에만 병합합니다. [최소 검사 원칙](.github/workflows/README.md#최소-검사-원칙)과 `AGENTS.md` 6장을 따릅니다.
+- `main`에 직접 푸시하지 않습니다. PR을 열고 현재 커밋에서 Quality Gate CI(`verify`)가 통과한 뒤에만 병합합니다. 직접 병합하지 말고 `node scripts/merge-train.mjs add PR번호`로 [병합 열차](.github/workflows/README.md#병합-열차)에 태웁니다. `.github/`를 바꾸는 PR만 직접 병합하고, 그 사이 `main`이 움직였으면 `npm run ci:fresh -- PR번호`의 답을 따릅니다 (바로 병합, `--run`으로 겹치는 검사만, 또는 갱신 후 새 검사). [최소 검사 원칙](.github/workflows/README.md#최소-검사-원칙)과 `AGENTS.md` 6장을 따릅니다.
 - 실제 장소와 비교할 때는 콘솔에서 `__game.shot(lat, lon, heading, eye, pitch, fov)`로 같은 시점을 찍고 `__game.endShot()`으로 돌아옵니다. 결과는 PR 설명에 적습니다.
 - UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 - UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.

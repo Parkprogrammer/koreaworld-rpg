@@ -20,20 +20,35 @@ export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.l
 export const pip = (x, z, P) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) { const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 
-// road segments of the 3 x 3 chunks around (tx, tz) in a 10 m grid: [ax, az, bx, bz, c, w]
+// Road classes and angled crossings use the same 10 m cells. Keep the
+// original way order for overlapping streets at a junction.
 export function segGrid(waysOf, tx, tz) {
   const G = new Map(), put = (k, s) => (G.get(k) || G.set(k, []).get(k)).push(s);
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of waysOf(tx + a, tz + b) || []) {
-    if (w.bridge || w.ys || !(w.c <= 6)) continue;
-    const P = w.pts;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const way of waysOf(tx + a, tz + b) || []) {
+    if (way.bridge || way.ys || !(way.c <= 6)) continue;
+    const P = way.pts, half = (way.w || 4) / 2, r = half + 2;
     for (let i = 0; i + 1 < P.length; i++) {
-      const s = [P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], w.c, w.w || 4], r = s[5] / 2 + 2;
-      for (let x = Math.floor((Math.min(s[0], s[2]) - r) / 10); x <= Math.floor((Math.max(s[0], s[2]) + r) / 10); x++)
-        for (let z = Math.floor((Math.min(s[1], s[3]) - r) / 10); z <= Math.floor((Math.max(s[1], s[3]) + r) / 10); z++) put(x * 4099 + z, s);
+      const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      const segment = { ax, az, bx, bz, way, half };
+      for (let x = Math.floor((Math.min(ax, bx) - r) / 10); x <= Math.floor((Math.max(ax, bx) + r) / 10); x++)
+        for (let z = Math.floor((Math.min(az, bz) - r) / 10); z <= Math.floor((Math.max(az, bz) + r) / 10); z++) put(x * 4099 + z, segment);
     }
   }
-  // the nearest road class whose surface (plus pad) covers (x, z), 9 if none
-  return (x, z, pad) => { let c = 9; for (const s of G.get(Math.floor(x / 10) * 4099 + Math.floor(z / 10)) || []) if (s[4] < c && segD(x, z, s[0], s[1], s[2], s[3]) < s[5] / 2 + pad) c = s[4]; return c; };
+  const at = (x, z) => G.get(Math.floor(x / 10) * 4099 + Math.floor(z / 10)) || [];
+  function cls(x, z, pad) {
+    let c = 9;
+    for (const s of at(x, z)) if (s.way.c < c && segD(x, z, s.ax, s.az, s.bx, s.bz) < s.half + pad) c = s.way.c;
+    return c;
+  }
+  cls.crossUpTo = max => (x, z, ux, uz) => {
+    for (const { ax, az, bx, bz, way, half } of at(x, z)) {
+      if (way.c < 3 || way.c > max) continue;
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / len) < .64 && segD(x, z, ax, az, bx, bz) < half + .5) return way;
+    }
+    return null;
+  };
+  return cls;
 }
 
 // one building's gas riser as boxes [cx, cy, cz, sx, sy, sz, colour, ux, uz] (y from the ground), or null
@@ -81,6 +96,18 @@ export function riser(P, g, top, cls, inOther, seed) {
     return B;
   }
   return null;
+}
+
+// The boxes of a tile in one list: per building its centre, the number of boxes and nine numbers a box. A tile has up to 7,000 boxes,
+// which as arrays in arrays took about 2 MB around Gangnam Station.
+export function packBoxes(rows) {
+  const out = new Float32Array(rows.reduce((n, r) => n + 3 + r[2].length * 9, 0));
+  let o = 0;
+  for (const [cx, cz, B] of rows) {
+    out[o] = cx; out[o + 1] = cz; out[o + 2] = B.length; o += 3;
+    for (const b of B) { out.set(b, o); o += 9; }
+  }
+  return out;
 }
 
 // rain downpipe and air conditioner outdoor units on the same kind of wall (villa or small house facing an alley): one downpipe by a
@@ -220,95 +247,6 @@ export function keepSpots(P, w, wallAt, free, seed) {
   return out;
 }
 
-// parts: [geometry, rgb, part (0 mirror, 1 CCTV pole, 2 clothing bin), night glow 0..1 (2: body takes the instance colour),
-//   sign (1 CCTV notice, 2 bin label: keep the plate uv on that half of the atlas)]
-const merge = (THREE, parts) => {
-  const P = [], C = [], U = [], A = [], L = [], I = [];
-  for (const [g, rgb, part = 0, glow = 0, sign = 0] of parts) {
-    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
-    for (let i = 0; i < p.length; i++) P.push(p[i]);
-    for (let i = 0; i < p.length / 3; i++) {
-      C.push(...rgb); A.push(part); L.push(glow); I.push(o + i);
-      // everything but the sign samples the white strip at the bottom of the atlas
-      if (sign && uv) U.push((sign - 1 + uv[i * 2]) / 3, .1 + .9 * uv[i * 2 + 1]); else U.push(.17, .03);
-    }
-    if (g2 !== g) g2.dispose();
-    g.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setAttribute('aPart', new THREE.Float32BufferAttribute(A, 1));
-  g.setAttribute('aGlow', new THREE.Float32BufferAttribute(L, 1));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-};
-// convex mirror: local +z = the way the mirror faces, y up from the ground
-function mirrorParts(THREE, parts) {
-  const add = (g, rgb) => parts.push([g, rgb, 0]);
-  const post = new THREE.CylinderGeometry(.038, .042, 2.62, 6); post.translate(0, 1.31, 0); add(post, [.62, .63, .62]);
-  for (const y of [.35, .75, 1.15]) { const b = new THREE.CylinderGeometry(.044, .044, .2, 6); b.translate(0, y, 0); add(b, [.95, .38, .05]); }
-  const arm = new THREE.BoxGeometry(.05, .05, .2); arm.translate(0, 2.3, .08); add(arm, [.5, .5, .5]);
-  const back = new THREE.CylinderGeometry(.4, .37, .09, 14); back.rotateX(Math.PI / 2); back.translate(0, 2.3, .2); add(back, [.95, .4, .06]);
-  const face = new THREE.SphereGeometry(.62, 14, 3, 0, Math.PI * 2, 0, .62); face.rotateX(Math.PI / 2); face.translate(0, 2.3, -.27); add(face, [.78, .84, .9]);
-  const hood = new THREE.CylinderGeometry(.43, .43, .1, 7, 1, true, -Math.PI / 2, Math.PI); hood.rotateX(Math.PI / 2); hood.rotateZ(Math.PI / 2); hood.translate(0, 2.3, .29); add(hood, [.95, .4, .06]);
-}
-// crime prevention CCTV pole (방범용 CCTV): local +z points at the junction, y up from the ground. Silver pole with a yellow
-// reflective sleeve, emergency bell box at hand height, yellow notice plate, cabinet, and an arm with two box cameras looking
-// along the street (one each way) plus a smoked dome. At night the camera IR rings and the bell lamp glow a dim red.
-function cctvParts(THREE, parts) {
-  const add = (g, rgb, glow = 0, sign = false) => parts.push([g, rgb, 1, glow, sign]);
-  const box = (sx, sy, sz, x, y, z, rgb, glow) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); return b; };
-  const pole = new THREE.CylinderGeometry(.06, .075, 5.3, 8); pole.translate(0, 2.65, 0); add(pole, [.66, .68, .7]);
-  const sleeve = new THREE.CylinderGeometry(.082, .082, .8, 8); sleeve.translate(0, .6, 0); add(sleeve, [.97, .78, .06]);
-  for (const y of [.35, .65, .95]) { const r = new THREE.CylinderGeometry(.084, .084, .09, 8); r.translate(0, y, 0); add(r, [.08, .08, .08]); }
-  // emergency bell: yellow box, red push button, speaker grille, small lamp on top
-  box(.24, .42, .11, 0, 1.45, .12, [.98, .76, .05]);
-  const btn = new THREE.CylinderGeometry(.045, .045, .03, 10); btn.rotateX(Math.PI / 2); btn.translate(0, 1.4, .185); add(btn, [.85, .08, .06], .5);
-  box(.14, .05, .01, 0, 1.56, .18, [.2, .2, .2]);
-  const lamp = new THREE.CylinderGeometry(.04, .045, .08, 8); lamp.translate(0, 1.7, .12); add(lamp, [.9, .2, .15], 1);
-  // notice plate (sign atlas on the front), plain back
-  const plate = new THREE.PlaneGeometry(.56, .64); plate.translate(0, 2.65, .1); add(plate, [1, 1, 1], 0, 1);
-  box(.58, .66, .02, 0, 2.65, .085, [.5, .52, .54]);
-  // equipment cabinet and the top arm
-  box(.28, .4, .16, 0, 3.45, -.14, [.72, .74, .74]);
-  box(.06, .06, .75, 0, 5.15, .34, [.6, .62, .64]);
-  for (const sd of [-1, 1]) {
-    box(.04, .16, .04, sd * .12, 5.08, .62, [.5, .5, .5]);
-    // box camera along the street (local x), tilted down
-    const cam = new THREE.BoxGeometry(.32, .12, .13); cam.rotateZ(-sd * .28); cam.translate(sd * .2, 4.96, .62); add(cam, [.93, .94, .94]);
-    const hood = new THREE.BoxGeometry(.3, .015, .17); hood.rotateZ(-sd * .28); hood.translate(sd * .2, 5.03, .62); add(hood, [.85, .86, .86]);
-    const ir = new THREE.CylinderGeometry(.05, .05, .02, 10); ir.rotateZ(Math.PI / 2); ir.rotateZ(-sd * .28); ir.translate(sd * .37, 4.91, .62); add(ir, [.12, .1, .1], .8);
-  }
-  const dome = new THREE.SphereGeometry(.1, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); dome.translate(0, 5.06, .74); add(dome, [.16, .17, .19]);
-  box(.2, .05, .2, 0, 5.1, .74, [.9, .9, .9]);
-}
-// clothing donation bin (의류수거함): steel box with a sloped lid and a pull down drop door, label on the front. Local +z faces the alley,
-// the back stands against a wall. Body colour from the instance (green, blue, ochre).
-function binParts(THREE, parts) {
-  const add = (g, rgb, glow = 0, sign = 0) => parts.push([g, rgb, 2, glow, sign]);
-  const box = (sx, sy, sz, x, y, z, rgb, glow = 0) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); };
-  box(.96, 1.55, .82, 0, .87, 0, [1, 1, 1], 2);
-  const lid = new THREE.BoxGeometry(1.02, .06, .92); lid.rotateX(.16); lid.translate(0, 1.7, 0); add(lid, [1, 1, 1], 2);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.06, .1, .06, sx * .42, .05, sz * .34, [.2, .2, .2]);
-  box(.62, .32, .04, 0, 1.36, .42, [.18, .19, .2]);                     // drop door
-  box(.2, .04, .05, 0, 1.24, .45, [.7, .7, .7]);                         // handle
-  const lab = new THREE.PlaneGeometry(.56, .62); lab.translate(0, .72, .415); add(lab, [1, 1, 1], 0, 2);
-}
-// things residents set out to keep the space in front of their gate free (주차금지): a traffic cone (part 3), a 주차금지 sign on a
-// weighted stand (part 4), an old tyre on its side (part 5). Local +z faces the alley.
-function keepParts(THREE, parts) {
-  const cone = new THREE.CylinderGeometry(.015, .17, .68, 10, 1, true); cone.translate(0, .38, 0); parts.push([cone, [.95, .35, .08], 3]);
-  for (const y of [.42, .58]) { const b = new THREE.CylinderGeometry(.115 - (y - .42) * .2, .13 - (y - .42) * .2, .07, 10, 1, true); b.translate(0, y, 0); parts.push([b, [.92, .92, .9], 3]); }
-  const base = new THREE.BoxGeometry(.4, .04, .4); base.translate(0, .02, 0); parts.push([base, [.12, .12, .12], 3]);
-  const sb = new THREE.BoxGeometry(.42, .09, .34); sb.translate(0, .045, 0); parts.push([sb, [.15, .15, .16], 4]);
-  const sp = new THREE.CylinderGeometry(.02, .02, .8, 6); sp.translate(0, .48, 0); parts.push([sp, [.75, .75, .76], 4]);
-  const plate = new THREE.PlaneGeometry(.36, .42); plate.translate(0, .92, .022); parts.push([plate, [1, 1, 1], 4, 0, 3]);
-  const back = new THREE.BoxGeometry(.37, .43, .02); back.translate(0, .92, .006); parts.push([back, [.8, .8, .8], 4]);
-  const ty = new THREE.TorusGeometry(.27, .1, 8, 18); ty.rotateX(Math.PI / 2); ty.translate(0, .1, 0); parts.push([ty, [.07, .07, .075], 5]);
-}
-function propGeometry(THREE) { const parts = []; mirrorParts(THREE, parts); cctvParts(THREE, parts); binParts(THREE, parts); keepParts(THREE, parts); return merge(THREE, parts); }
 // sign atlas: yellow 방범용 CCTV notice on top, a white strip at the bottom for every other part
 function signTexture(THREE) {
   const cv = document.createElement('canvas'); cv.width = 672; cv.height = 280;
@@ -337,6 +275,8 @@ function signTexture(THREE) {
   return t;
 }
 import { boxPool } from './box-pool.js';
+import { createHouseWalls } from './house-walls.js';
+import { roadModel, roadLevels } from '../app-ext/road-models.js';
 // parked car spots of one chunk (+5 m) from the 2 km parking tiles ('ALPK', u16 x, u16 z at .05 m, u8 yaw, u8 kind): [x, z, fx, fz]
 const pkTiles = new Map();
 // bake-alley-parking emits exactly one tile per occupied 4x4 chunk group.
@@ -377,31 +317,40 @@ export function parkedIn(tx, tz) {
 }
 
 export function createAlleyLife({ THREE }, scene) {
-  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), perB = new Map(), perK = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
+  const G = () => globalThis.__game, tiles = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
-  let pipes = null, mirrors = null, lamp = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  let pipes = null, mirrors = null, levels = null, lamp = null, key = '', dead = 0, colls = [], owner = null, raf = 0;
   // traditional market points (hero markets and the Overture list): no clothing bins in market alleys
-  let MK = null;
-  Promise.all(['data/seoul-markets.json', 'data/market-gates-seoul.json'].map(f => fetch(new URL(f, document.baseURI)).then(r => r.json()).catch(() => null))).then(([a, b]) => {
+  const markets = Promise.all(['data/seoul-markets.json', 'data/market-gates-seoul.json'].map(f => fetch(new URL(f, document.baseURI)).then(r => r.json()).catch(() => null))).then(([a, b]) => {
     const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, xz = (la, lo) => [(lo - o.lon) * o.kx, -(la - o.lat) * o.kz];
-    MK = [...(Array.isArray(a) ? a : []).map(q => xz(q.c[0], q.c[1])), ...(b?.m || []).map(q => xz(q[1], q[2]))];
+    return [...(Array.isArray(a) ? a : []).map(q => xz(q.c[0], q.c[1])), ...(b?.m || []).map(q => xz(q[1], q[2]))];
   });
   const night = { value: 0 }, PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
-  function* compute(tx, tz) {
+  function* compute(tx, tz, MK, SH, PK) {
     const g = G(), st = g.streamer, coll = st.collider, H = g.heightAt;
     const cls = segGrid((a, b) => st.roadsOfChunk(a, b), tx, tz);
-    const own = coll.byChunk.get(chunkKey(tx, tz)) || [], near = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of coll.byChunk.get(chunkKey(tx + a, tz + b)) || []) if (isBldg(q)) near.push(q);
-    const BG = new Map();
-    for (const q of near) for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++) for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) (BG.get(x * 4099 + z) || BG.set(x * 4099 + z, []).get(x * 4099 + z)).push(q);
+    const own = coll.byChunk.get(chunkKey(tx, tz)), BG = new Map();
+    yield;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const q of coll.byChunk.get(chunkKey(tx + a, tz + b)) || []) {
+        if (!isBldg(q)) continue;
+        for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++)
+          for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) {
+            const k = x * 4099 + z;
+            if (!BG.has(k)) BG.set(k, []);
+            BG.get(k).push(q);
+          }
+      }
+      yield;
+    }
     const inB = (x, z, self) => (BG.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)) || []).some(q => q !== self && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && pip(x, z, q.pts));
     const R0 = [];
-    let t0 = performance.now();
+    let work = 0;
     for (const b of own) {
-      if (performance.now() - t0 > 3) { yield; t0 = performance.now(); }
+      if (++work % 32 === 0) yield;
       if (!isBldg(b)) continue;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, gy = H(cx, cz);
       if (!(gy > -1e4)) continue;
@@ -412,14 +361,13 @@ export function createAlleyLife({ THREE }, scene) {
     }
     yield;
     // alley mouths: ends of class 4 and 5 ways that meet another street (class 3 to 5) at a real angle
-    const M0 = [], ways = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of st.roadsOfChunk(tx + a, tz + b) || []) if (!w.bridge && !w.ys && w.c <= 6) ways.push(w);
-    const crossUpTo = mx => (x, z, ux, uz) => { for (const w of ways) { if (w.c < 3 || w.c > mx) continue; const P = w.pts; for (let i = 0; i + 1 < P.length; i++) { const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], l = Math.hypot(bx - ax, bz - az) || 1; if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / l) < .64 && segD(x, z, ax, az, bx, bz) < (w.w || 4) / 2 + .5) return w; } } return null; };
-    const crossAt = crossUpTo(5), crossAt6 = crossUpTo(6);
+    const ways = st.roadsOfChunk(tx, tz) || [];
+    const M0 = [], crossAt = cls.crossUpTo(5), crossAt6 = cls.crossUpTo(6);
     const free = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3);
     const dense = (x, z) => { let n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of BG.get((Math.floor(x / 20) + a) * 4099 + Math.floor(z / 20) + b) || []) if (Math.abs((q.x0 + q.x1) / 2 - x) < 30 && Math.abs((q.z0 + q.z1) / 2 - z) < 30 && ++n >= 8) return true; return false; };
     const C0 = [];
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 4 || w.c === 5) || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -429,7 +377,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     // CCTV poles at the ends of class 5 and 6 alleys (one per junction: none within 25 m of another, 3 m of a mirror)
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -442,19 +391,13 @@ export function createAlleyLife({ THREE }, scene) {
     }
     // clothing bins a few metres into class 5 and 6 alleys (none within 60 m of another group)
     // never in front of a shop: bins stand by house walls, not shop doors or market stalls (real shop points within 12 m)
-    let SH = null;
-    Promise.resolve(st.shopsAt?.(tx, tz)).then(r => { SH = r || []; }, () => { SH = []; });
-    while (!SH) yield;
-    while (!MK) yield;
     const nearShop = (x, z) => SH.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 144) || MK.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 14400);
     // kerbside parked cars (public/data/parking, scripts/bake-alley-parking.mjs, class 5 alleys since 2026-12-19): a bin or a 주차금지 cone
     //   never stands where a baked car parks (the car body, 4.6 x 1.8 m, plus .3 m)
-    let PK = null;
-    parkedIn(tx, tz).then(r => { PK = r; });
-    while (!PK) yield;
     const onCar = (x, z) => PK.some(([cx, cz, fx, fz]) => { const dx = x - cx, dz = z - cz; return dx * dx + dz * dz < 9 && Math.abs(dx * fx + dz * fz) < 2.6 && Math.abs(dz * fx - dx * fz) < 1.2; });
     const B0 = [], K0 = [], wallAt = (x, z) => inB(x, z, null), freeB = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !nearShop(x, z) && !onCar(x, z);
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
       for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
@@ -466,7 +409,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     // 주차금지 markers along villa alleys (not in market alleys or by shops: same nearShop rule as the bins)
-    for (const w of st.roadsOfChunk(tx, tz) || []) {
+    for (const w of ways) {
+      if (++work % 32 === 0) yield;
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const p0 = w.pts[0];
       for (const q of keepSpots(w.pts, w.w || 4, wallAt, freeB, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
@@ -474,12 +418,17 @@ export function createAlleyLife({ THREE }, scene) {
         if (dense(q[0], q[1]) && !B0.some(b => (b[0] - q[0]) ** 2 + (b[1] - q[1]) ** 2 < 9)) K0.push(q);
       }
     }
-    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0); perC.set(chunkKey(tx, tz), C0); perB.set(chunkKey(tx, tz), B0); perK.set(chunkKey(tx, tz), K0);
+    return { boxes: packBoxes(R0), mirrors: M0, cameras: C0, bins: B0, markers: K0 };
+  }
+  function clearPosts() {
+    if (colls.length) owner.removeExtra(colls);
+    colls = [];
+    owner = null;
   }
   function draw(px, pz) {
-    const g = G(), coll = g.streamer.collider, ex = coll.extra, H = g.heightAt;
-    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-    colls = [];
+    const g = G(), H = g.heightAt;
+    clearPosts();
+    owner = g.streamer.collider;
     if (!pipes) {
       pipes = boxPool(THREE, scene);
       // mirrors and CCTV poles share one mesh (one draw call): instance colour r picks the part, other parts collapse to a point
@@ -493,8 +442,9 @@ export function createAlleyLife({ THREE }, scene) {
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .12, .08) * vGlow * uNight * 1.6;');
       };
       mat.customProgramCacheKey = () => 'alley-props-v4';
-      mirrors = new THREE.InstancedMesh(propGeometry(THREE), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
+      mirrors = new THREE.InstancedMesh(roadModel(THREE, 'alley'), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
       mirrors.setColorAt(0, col.setRGB(0, 0, 0));
+      levels = roadLevels(THREE, scene, mirrors, 'alley', true);
     }
     // street trees, lamps and bus shelters follow the player: a mirror post never stands in one
     const avoid = [];
@@ -505,16 +455,23 @@ export function createAlleyLife({ THREE }, scene) {
     const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R;
     let n = 0, m = 0, nc = 0, nb = 0, nk = 0;
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
-      for (const [cx, cz, B] of perR.get(chunkKey(tx, tz)) || []) {
-        if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + B.length > MAXB) continue;
-        for (const [x, y, z, sx, sy, sz, c, ux, uz] of B) {
+      const items = tiles.get(chunkKey(tx, tz))?.items;
+      if (!items) continue;
+      const Q = items.boxes;
+      for (let i = 0; i < Q.length;) {
+        const cx = Q[i], cz = Q[i + 1], count = Q[i + 2], end = i + 3 + count * 9;
+        let q = i + 3;
+        i = end;
+        if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + count > MAXB) continue;
+        for (; q < end; q += 9) {
+          const x = Q[q], y = Q[q + 1], z = Q[q + 2], sx = Q[q + 3], sy = Q[q + 4], sz = Q[q + 5], c = Q[q + 6], ux = Q[q + 7], uz = Q[q + 8];
           // local x along the wall, z out of it (basis kept right handed so faces stay outward)
           Z.set(-uz, 0, ux); X.crossVectors(Y, Z);
           m4.makeBasis(X, Y, Z).scale(o3.scale.set(sx, sy, sz)).setPosition(x, y, z);
           m4.toArray(PM, n * 16); PC.set(COL[c], n * 3); n++;
         }
       }
-      for (const [x, z, yaw] of perM.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw] of items.mirrors) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -522,7 +479,7 @@ export function createAlleyLife({ THREE }, scene) {
         const h = .1, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 2.7, amirror: 1 });
       }
-      for (const [x, z, yaw] of perC.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw] of items.cameras) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -530,7 +487,7 @@ export function createAlleyLife({ THREE }, scene) {
         const h = .12, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 5.3, acctv: 1 });
       }
-      for (const [x, z, yaw, cg, cb] of perB.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw, cg, cb] of items.bins) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -542,7 +499,7 @@ export function createAlleyLife({ THREE }, scene) {
         for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
         colls.push({ pts, x0, z0, x1, z1, top: y + 1.75, abin: 1 });
       }
-      for (const [x, z, yaw, part] of perK.get(chunkKey(tx, tz)) || []) {
+      for (const [x, z, yaw, part] of items.markers) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || m >= MAXM) continue;
         const y = H(x, z);
         o3.position.set(x, y - .02, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
@@ -551,7 +508,7 @@ export function createAlleyLife({ THREE }, scene) {
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + (part === 4 ? 1.15 : .75), akeep: 1 });
       }
     }
-    if (colls.length) ex.push(...colls);
+    if (colls.length) owner.addExtra(colls);
     pipes.set('alley-life', PM, PC, n);
     scene.userData.alleyLife = { boxes: n, mirrors: m - nc - nb - nk, cctv: nc, bins: nb, keep: nk };
     for (const [mesh, c] of [[mirrors, m]]) {
@@ -561,49 +518,81 @@ export function createAlleyLife({ THREE }, scene) {
       if (c && !mesh.parent) scene.add(mesh); else if (!c && mesh.parent) mesh.removeFromParent();
     }
   }
-  // work through the chunks in range a few ms per frame, then draw
+  function wake() {
+    if (!dead && !raf) raf = requestAnimationFrame(pump);
+  }
+  function start(st, tx, tz, k, own) {
+    const tile = { tx, tz, own };
+    tiles.set(k, tile);
+    const shops = Promise.resolve(st.shopsAt?.(tx, tz)).catch(() => null);
+    Promise.all([markets, shops, parkedIn(tx, tz)]).then(([mk, sh, pk]) => {
+      if (tiles.get(k) !== tile) return;
+      tile.job = compute(tx, tz, mk, sh || [], pk);
+      wake();
+    });
+  }
+  // A slow neighbour must not hold up the other chunks. Only CPU work
+  // continues on the next frame. Recheck ownership before each slice.
   function pump() {
     raf = 0;
-    if (dead || !job) return;
-    const t0 = performance.now();
-    while (performance.now() - t0 < 4) { const r = job.it.next(); if (r.done) { job = null; break; } }
-    if (job) raf = requestAnimationFrame(pump);
-  }
-  function* plan(px, pz) {
-    const st = G().streamer;
-    for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
-      const k = chunkKey(tx, tz);
-      if (perR.has(k) || !st.isChunkLoaded?.(tx, tz)) continue;
-      // Match the road chunk, even with the player on the other side of the border.
-      if (st.korea?.north?.owns(tx, tz)) continue;
-      if (!st.collider.byChunk.get(k)) continue;
-      yield* compute(tx, tz);
-    }
-    draw(px, pz);
-  }
-  const tick = setInterval(() => {
     if (dead) return;
     const g = G(), P = g?.st?.pos, st = g?.streamer;
     if (!P || !st?.roadsOfChunk || !st.collider?.byChunk || !g.heightAt) return;
-    // night glow follows the street lights
     lamp ||= scene.getObjectByName?.('streetlight-pools') || null;
     night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
-    // forget chunks that were unloaded (their collider list is gone), so a rebuilt chunk is computed again
-    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); perC.delete(k); perB.delete(k); perK.delete(k); } }
-    const k = Math.round(P.x / 40) + ',' + Math.round(P.z / 40) + ',' + (st.committedCount >> 3);
-    if (k === key || job) return;
-    key = k;
-    job = { it: plan(P.x, P.z) };
-    if (!raf) raf = requestAnimationFrame(pump);
-  }, 1000);
+    const x0 = Math.floor((P.x - RM) / 500), x1 = Math.floor((P.x + RM) / 500);
+    const z0 = Math.floor((P.z - RM) / 500), z1 = Math.floor((P.z + RM) / 500);
+    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, x0, x1, z0, z1].join(',');
+    let changed = key !== next;
+    key = next;
+    // A near chunk can be rebuilt or replaced by a mid chunk at the
+    // same coordinates while the player stands still.
+    for (const [k, tile] of tiles) {
+      const { tx, tz, own, items } = tile;
+      const away = tx < x0 || tx > x1 || tz < z0 || tz > z1;
+      if (st.collider.byChunk.get(k) !== own || !st.isChunkLoaded(tx, tz) || (!items && away)) {
+        tiles.delete(k);
+        if (items && !away) changed = true;
+      }
+    }
+    for (let tx = x0; tx <= x1; tx++) for (let tz = z0; tz <= z1; tz++) {
+      const k = chunkKey(tx, tz), own = st.collider.byChunk.get(k);
+      if (own && !tiles.has(k) && st.isChunkLoaded(tx, tz) && !st.korea?.north?.owns(tx, tz)) start(st, tx, tz, k, own);
+    }
+    // Drop old posts before probing candidate corners for the replacement.
+    if (changed && pipes) draw(P.x, P.z);
+    let added = false;
+    const end = performance.now() + 4;
+    work: for (const tile of tiles.values()) {
+      while (tile.job) {
+        const step = tile.job.next();
+        if (step.done) {
+          tile.items = step.value;
+          tile.job = null;
+          added = true;
+        }
+        if (performance.now() >= end) { wake(); break work; }
+      }
+    }
+    if (added) draw(P.x, P.z);
+  }
+  const walls = createHouseWalls({ THREE }, scene); // brickwork, coping and piers of the walls round houses
+  const tick = setInterval(() => { walls.sync(); wake(); }, 1000);
   return {
-    get count() { return [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
+    get count() { return dead ? [0, 0] : [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
     dispose() {
+      if (dead) return;
       dead = 1; clearInterval(tick); cancelAnimationFrame(raf);
-      const ex = G()?.streamer?.collider?.extra;
-      if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      tiles.clear();
+      clearPosts();
+      walls.dispose();
       if (pipes) { pipes.clear('alley-life'); pipes.release(); }
-      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
+      levels?.dispose();
+      if (mirrors) {
+        mirrors.removeFromParent(); mirrors.dispose();
+        mirrors.geometry.dispose(); mirrors.material.map?.dispose(); mirrors.material.dispose();
+      }
+      delete scene.userData.alleyLife;
     },
   };
 }

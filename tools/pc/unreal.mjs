@@ -12,6 +12,7 @@ import { meshCache,writeChanged } from './mesh-cache.mjs';
 import { texturePack, surfaceCoordinates } from './ue-textures.mjs';
 import { writeCurrents } from './current.mjs';
 import { cookSkips } from './skip-table.mjs';
+import { lightsFor } from './world/landmark-light.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -125,10 +126,13 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     groups: [], layout: JSON.parse(read(manifest.props)), days: JSON.parse(read(manifest.replay)) };
   let triangles = 0, count = 0;
   async function parts(id, tier, entry, category, input) {
-    const doc = await readModel(input ?? read(entry),id), source = doc.getRoot();
+    const images = {};
+    const doc = await readModel(input ?? read(entry),id,(uri,bytes)=>{ images[uri]=sha(bytes); });
+    const source = doc.getRoot();
     if (source.listScenes().length !== 1 || source.listAnimations().length) throw Error('expected a static scene');
     const parts = [], nodes = [];
     source.listScenes()[0].traverse(node => { nodes.push(node); });
+    const lamps=category==='prop'?lightsFor(nodes):null;
     for (const node of nodes) {
       for (const prim of node.getMesh()?.listPrimitives() ?? []) {
         const mat = prim.getMaterial();
@@ -159,13 +163,15 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
           roughness: mat?.getRoughnessFactor() ?? 0.8, metal: mat?.getMetallicFactor() ?? 0,
           specular, emission: (mat?.getEmissiveFactor() ?? [0, 0, 0]).map(v => v * strength), twoSided: mat?.getDoubleSided() ?? false,
           nanite: material !== 'water' && alpha !== 'BLEND' && indexCount >= 1536 };
+        if (lamps?.has(mat)) Object.assign(part,lamps.get(mat));
         parts.push(part);
         if (material === 'water') rivers.push({ part, bytes });
         else saveMesh(part, bytes);
       }
     }
     if (!parts.length) throw Error('empty mesh ' + id);
-    return { tier, sourceHash: entry.sha256, credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
+    return { tier, sourceHash: entry.sha256, ...(Object.keys(images).length ? { images } : {}),
+      credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
   }
   function saveMesh(part, bytes) {
     // Hash the final UV channels. Different build settings must not alias a cached mesh.
@@ -205,22 +211,31 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     product.landmarks = placed;
     console.log('Landmark placements',placed.length,'of',national.landmarks.length);
     const { stageActors } = await import('./world/models.mjs');
+    const { stageLiveries } = await import('./world/transport-paint.mjs');
+    product.liveries = await stageLiveries(pack,undefined,cache);
+    const { stageDistricts } = await import('./world/district-paint.mjs');
+    product.districtPaint = await stageDistricts(pack,undefined,cache);
+    const { bindVehicle } = await import('./world/garage.mjs');
+    const { suitId,bindFlight } = await import('./world/suit.mjs');
+    const factory = new Map();
     const characters = await stageActors(encodeMesh,(part,bytes) => {
       saveMesh(part,bytes);
       count++;
       triangles += part.indices / 3;
-    });
+    },factory);
     const { actorFile, checkArt, decodeActor } = await import('./world/art.mjs');
     const actorRules = JSON.parse(readFileSync(new URL('variants.json', import.meta.url)));
     for (const group of characters) {
       const { id,variants } = group;
+      const bindMotion = id===suitId ? bindFlight : bindVehicle;
       const base = variants[0], [{ name,hash }] = base.parts;
       const rules = art[id] ?? {};
       if (Object.keys(rules).some(k => !['detail','ultra'].includes(k))) throw Error('Unknown actor tier ' + id);
       const extra = [];
       for (const tier of ['ultra','detail']) {
         const glb = actorFile(join(root,'out/pc/actors'),id,tier);
-        if (!glb && !rules[tier]) continue;
+        const generated = tier === 'detail' && !glb && factory.get(id);
+        if (!glb && !rules[tier] && !generated) continue;
         const mesh = readFileSync(join(geom,name+'.kwm'));
         if (sha(mesh) !== hash) throw Error('Changed actor base ' + id);
         if (rules[tier]) {
@@ -232,13 +247,27 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
             sourceHash:base.sourceHash, min,max, parts:[] });
         }
         if (glb) {
-          const entry = await checkArt(actorRules[id]?.[tier],mesh,glb);
-          extra.push(await parts(id,tier,entry,'actor',glb));
+          const rule = actorRules[id]?.[tier];
+          const entry = await checkArt(rule,mesh,glb);
+          const custom = await parts(id,tier,entry,'actor',glb);
+          if (rule.motion !== undefined) {
+            if (rule.motion !== 'factory') throw Error('Unknown model motion on '+id);
+            bindMotion(id,custom.parts,factory.get(id));
+          }
+          extra.push(custom);
+        } else if (generated) {
+          const entry = await checkArt({ baseSha256:hash,license:base.license,
+            credit:base.credit+', KO-OP tools/pc/world/'+(id===suitId?'suit':'garage')+'.mjs' },mesh,generated.glb);
+          const detail = await parts(id,tier,entry,'actor',generated.glb);
+          bindMotion(id,detail.parts,generated);
+          extra.push(detail);
         }
       }
       variants.unshift(...extra);
     }
     product.groups.push(...characters);
+    const { lampGroups } = await import('./world/lamps.mjs');
+    product.groups.push(...await lampGroups(parts,{native:art,models:actorRules,dir:join(root,'out/pc/actors')}));
     if (profile === 'atlas') {
       const known = new Set(product.groups.map(g => g.id));
       for (const id of Object.keys(art)) if (!known.has(id)) throw Error('Unknown native override '+id);

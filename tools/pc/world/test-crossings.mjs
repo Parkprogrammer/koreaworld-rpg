@@ -37,7 +37,14 @@ try {
     assert.deepEqual(crossingMarks(x,z,regional),Float32Array.from([...expected,...regional]));
     const near=await map.cell(x,z);
     assert.deepEqual(near.xw.subarray(0,expected.length),expected);
-    assert.equal((await map.cell(x,z,'mid')).xw,undefined);
+    // A near cell needs all three inputs together. The ordinary table
+    // must not displace surveyed paint or neighbouring road surfaces.
+    assert.ok(near.hd?.crossings?.length && near.hd?.stops?.length && near.hd?.lanes?.length);
+    assert.equal(near.nbBufs.length,8);
+    const mid=await map.cell(x,z,'mid');
+    assert.equal(mid.xw,undefined);
+    assert.ok(!mid.hd?.crossings);
+    assert.equal(mid.nbBufs.length,0);
   }
   console.log('[PASS] Seoul crossing inputs',total,'across',rows.size,'cells including the atlas boundary');
 } finally {map.restore();}

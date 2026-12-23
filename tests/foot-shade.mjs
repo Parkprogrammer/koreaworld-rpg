@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { footShade } from '../public/npc/foot-shade.js';
@@ -91,7 +92,7 @@ const cars = { parked:[car], agents:[] };
 const contacts = footShade(T,scene,true,true);
 const batch = scene.getObjectByName('pedestrian-contact');
 contacts.update([],player,false,false,0,{traffic:cars});
-assert.equal(batch.geometry.drawRange.count,6);
+assert.equal(batch.geometry.drawRange.count,12, 'a soft surround and a dark core between the tyres');
 const pos = batch.geometry.attributes.position;
 assert.ok(pos.getY(0) > pos.getY(2), 'shadow follows the vehicle pitch');
 car.skid = { height:.4 };
@@ -102,3 +103,10 @@ cars.parked = Array(160).fill(car);
 contacts.update(crowd,player,true,false,0,{traffic:cars});
 assert.equal(batch.geometry.drawRange.count,batch.geometry.index.count);
 contacts.dispose();
+
+// The realistic people draw their own ground shade. Vehicles must keep this one beside them.
+{
+  const npc = readFileSync(new URL('../public/npc/npc.js',import.meta.url),'utf8');
+  const at = npc.indexOf('footShade(THREE,scene'), gate = npc.slice(npc.lastIndexOf('if (',at),at);
+  assert.ok(at > 0 && !/^if \([^\n]*ownShade/.test(gate), 'vehicles keep their ground shade with the realistic people');
+}

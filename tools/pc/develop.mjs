@@ -82,6 +82,8 @@ export function prepareEditor({folder=root,editor,invoke=engine,refresh=synchron
   if (bake) invoke('bake',folder,install.root);
   if (compile || bake || models!==old?.models || scene!==old?.scene) {
     const result={code,models,scene,binary:binaries(),meshes:generated()};
+    if (models!==art(folder) || scene!==revision(input))
+      throw Error('Model inputs or the exported scene changed during editor preparation. Restart development.');
     if (!result.binary || !result.meshes || !matching() || code!==source())
       throw Error('No matching UE build. Resolve the build error before playing.');
     mkdirSync(dirname(receipt),{recursive:true});
@@ -93,7 +95,11 @@ export function prepareEditor({folder=root,editor,invoke=engine,refresh=synchron
 
 export async function develop(args=process.argv.slice(2)) {
   if (args.some(a=>/^--(built|pack|client)(=|$)/.test(a))) throw Error('Use pc:link for an archived game or a packaged client');
-  const web=args.includes('--web');
+  const web=args.includes('--web'), direct=args.includes('--direct');
+  if (direct) {
+    if (web) throw Error('Select either --web or --direct');
+    args=args.filter(arg=>arg!=='--direct');
+  }
   if (!web) {
     const i=args.findIndex(a=>a==='--editor'||a.startsWith('--editor='));
     const [arg,value]=i<0?[]:args.splice(i,args[i]==='--editor'?2:1);
@@ -101,6 +107,7 @@ export async function develop(args=process.argv.slice(2)) {
     if (arg && (!editor || editor.startsWith('--'))) throw Error('Missing --editor path');
     args.push('--editor',prepareEditor({editor}));
   }
+  if (direct) return (await import('./world/player.mjs')).drive(args);
   await (await import('./world/link.mjs')).run(args);
 }
 if (import.meta.main) await develop();

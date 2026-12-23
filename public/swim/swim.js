@@ -180,10 +180,12 @@ export function createSwim({ G, toast, THREE }) {
       climb.t += dt0; const u = Mn(1, climb.t / .45), e = u * u * (3 - 2 * u);
       P.x = climb.x0 + (climb.x1 - climb.x0) * e; P.z = climb.z0 + (climb.z1 - climb.z0) * e; P.y = climb.y0 + (climb.y1 - climb.y0) * e;
       if (person) { person.position.copy(P); person.rotation.set(0, st.yaw, 0); }
-      st.swimP = { on: u < .6, k: 0, ph }; G.velVec?.set(0, 0, 0);
+      st.swimP = { on: u < .6, k: 0, ph, climb: u }; G.velVec?.set(0, 0, 0);
       if (u >= 1) { stop(); st.onGround = true; st.vy = 0; }
       return true;
     }
+    // 배의 갑판은 고물이 물에 가깝게 내려앉아도 바닥이다. 헤엄치다 배에 오른 뒤에도 갑판에서는 걷는다
+    if (G.streamer?.collider?.solids?.under(P)) { if (on) stop(); return false; }
     const w = on ? swimWater(P.x, P.z, now) : query(P.x, P.z, now);
     if (!on) {
       // 물 위 다리나 둑 위, 혹은 떨어지는 중이면 걷기(중력)에 맡기고, 수면 가까이 오면 헤엄치기 시작

@@ -4,6 +4,7 @@
 // 치수,간격은 서울시 보도 시설물 일반 규격(볼라드 높이 0.8~1.0m,간격 1.5m, 보행자 방호울타리 2m 패널,
 // 지상식 소화전, 가로수 보호판 1.2m 각, 가로수 8~10m 간격)을 참고한 예시값이며 개별 지점 실측이 아니다.
 import { segD } from './streetlight-placement.js';
+import { crownFit } from '../tree-walls.js';
 
 // 보도 리본 상면 = chunk-worker ROAD_Y[c] + 0.12
 export const SIDEWALK_LIFT = { 1: 0.44, 2: 0.42, 3: 0.40 };
@@ -354,7 +355,10 @@ export function* placeBoulevardTreesSteps({
     if (!(++it & 15)) yield;
     if (!b.pts || b.pts.length < 6 || b.tank || b.ledge || b.bx !== undefined) continue;
     if (b.x1 < cx - reach || b.x0 > cx + reach || b.z1 < cz - reach || b.z0 > cz + reach) continue;
-    addG(bGrid, b.x0 - 2.2, b.z0 - 2.2, b.x1 + 2.2, b.z1 + 2.2, b);
+    addG(bGrid, b.x0 - 6, b.z0 - 6, b.x1 + 6, b.z1 + 6, b);
+    // 현관 앞 보행 공간은 외벽에서 2m 넘게 뻗을 수 있다.
+    // 위에서 거른 이번 배치용 목록에만 추가한다.
+    if (b.porch) treeClear.push(b.porch);
   }
   const qOk = (qx, qz, self) => {
     const a2 = rGrid.get(key(Math.floor(qx / CELL), Math.floor(qz / CELL)));
@@ -378,6 +382,13 @@ export function* placeBoulevardTreesSteps({
       if ((pointInPoly && pointInPoly(x, z, b.pts)) || polyEdgeD(x, z, b.pts) < 2.0) return false;
     }
     return true;
+  };
+  // Distance to the nearest wall, up to 6 m: the crown is pruned to fit (tree-walls.js).
+  const wallD = (x, z) => {
+    let d = 6;
+    for (const b of bGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || [])
+      if (x > b.x0 - d && x < b.x1 + d && z > b.z0 - d && z < b.z1 + d) d = Math.min(d, polyEdgeD(x, z, b.pts));
+    return d;
   };
   for (const r of roads) {
     if (r.bridge || r.c < 1 || r.c > 3 || !r.pts || r.pts.length < 2) continue;
@@ -413,7 +424,7 @@ export function* placeBoulevardTreesSteps({
           for (let di = -1; di <= 1 && !dup; di++) for (let dj = -1; dj <= 1 && !dup; dj++)
             if (tGrid.get(key(gi + di, gj + dj))?.some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < 100)) dup = true;
           if (dup) continue;
-          // 서울시 가로수 위치정보 2026 격자: 실제 가로수가 없는 칸은 비우고, 있으면 수종군(은행 0, 활엽 1, 침엽 2)을 따른다
+          // 서울시 가로수 위치정보 2026 격자: 실제 가로수가 없는 칸은 비우고, 있으면 수종군(은행 0, 활엽 1, 침엽 2, 양버즘 3, 벚 4)을 따른다. e = 수종까지 추정
           const rc = realTrees ? realTrees.at(x, z) : -1;
           if (!rc) continue;
           // A fitted bus lane can extend beyond the mapped road width.
@@ -421,7 +432,9 @@ export function* placeBoulevardTreesSteps({
           const y = heightAt(x, z) + lift;
           if (inTrafficLane?.(x, z, y, r.o && side < 0)) continue;
           const rnd = hash(x, z);
-          const it = { x, y, z, yaw: Math.atan2(-uz, ux), c: r.c, k: rc < 0 ? kind : rc - 1, h: (rc === 3 ? 7.5 : 8.8) + rnd * 2.2, rot: rnd * 6.283 };
+          const it = { x, y, z, yaw: Math.atan2(-uz, ux), c: r.c, k: rc < 0 ? kind : rc - 1, h: (rc === 3 ? 7.5 : rc === 4 ? 10.5 : rc === 5 ? 5.8 : 8.8) + rnd * 2.2, rot: rnd * 6.283, ...(rc < 0 && { e: 1 }) };
+          const w = crownFit(wallD(x, z), .47 * it.h);
+          if (w < 1) it.w = w;
           out.push(it);
           const tk = key(gi, gj), ta = tGrid.get(tk);
           if (ta) ta.push(it); else tGrid.set(tk, [it]);

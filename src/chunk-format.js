@@ -67,6 +67,7 @@ export function chunkKey(tx, tz) {
 }
 
 const clampI16 = v => Math.max(-32767, Math.min(32767, Math.round(v)));
+export const chunkCoord = (value, origin) => clampI16((value - origin) * QUANT);
 const clampU16 = v => Math.max(0, Math.min(65535, Math.round(v)));
 
 /**
@@ -99,8 +100,8 @@ export function encodeChunk(tx, tz, buildings, roads) {
     dv.setUint8(o, b.flags & 255); o += 1;
     dv.setUint16(o, nPts, true); o += 2;
     for (let i = 0; i < b.pts.length; i += 2) {
-      dv.setInt16(o, clampI16((b.pts[i] - ox) * QUANT), true); o += 2;
-      dv.setInt16(o, clampI16((b.pts[i + 1] - oz) * QUANT), true); o += 2;
+      dv.setInt16(o, chunkCoord(b.pts[i], ox), true); o += 2;
+      dv.setInt16(o, chunkCoord(b.pts[i + 1], oz), true); o += 2;
     }
   }
 
@@ -347,7 +348,7 @@ export function decodeMapRoads(u8) {
     // A negative count selects decimetres only for this road.
     const r = [v(), v() / 10], n = v(), scale = n < 0 ? 10 : 1;
     for (let i = 0, x = 0, z = 0; i < Math.abs(n); i++) r.push((x += v()) / scale, (z += v()) / scale);
-    out[k] = r;
+    out[k] = r.slice(); // the real length: a list that grew by push keeps spare room, and there are 14,600 of them
   }
   return out;
 }

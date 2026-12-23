@@ -24,11 +24,13 @@ const NOISE = /* glsl */ `
 
 // 한강 사진을 참고한 색과 거리감의 근사치. 반사와 화면에 같은 산란광을 쓴다.
 const CLOUDS = /* glsl */ `
-  float evolve = time * cloudSpeed * 300.;
+  float evolve = time * cloudSpeed * 300., cover = 0.;
   float h = max(0., direction.y), lit = step(0., vSunDirection.y);
   float forwardLobe = max(cosTheta, 0.);
   float sunward = forwardLobe * forwardLobe;
-  float day = smoothstep(.12, .39, vSunDirection.y);
+  // The sky stays blue until the sun is nearly down. The last light (blue-hour.mjs) takes over
+  // below 7 degrees, so a palette that is grey by then left a dull hour before every sunset.
+  float day = smoothstep(.02, .14, vSunDirection.y);
   if (lit > 0.) {
     vec3 scatter = texColor - sundiscColor;
     float low = 1. / (1. + 5.5 * h);
@@ -77,7 +79,8 @@ const CLOUDS = /* glsl */ `
       float rim = 1. - smoothstep(-.04, .16, depth);
       float side = dot(slope, direction.xz * (.62 + .6 * vSunDirection.y) - .68 * vSunDirection.xz);
       float light = smoothstep(-.67, .77, .59 * side + .104 - .97 * depth - .22 * base);
-      vec3 tint = mix(vec3(1.83,.97,.49), vec3(1.,1.,1.04), day) * (.72 + .28 * Fex);
+      // Clouds: white at 15 degrees, cream at 7, full colour from 2.
+      vec3 tint = mix(vec3(1.83,.97,.49), vec3(1.,1.,1.04), smoothstep(.04, .24, vSunDirection.y)) * (.72 + .28 * Fex);
       vec3 ambient = mix(vec3(.095,.108,.145), vec3(.20,.31,.53), day) * (1.1 - .46 * base);
       float veil = max(0., 2. * uOvc - 1.);
       float glow = (.038 + .0045 * vSunE) * (.475 + .152 * day + forwardLobe * .54)
@@ -89,11 +92,12 @@ const CLOUDS = /* glsl */ `
       }
       // 역광에서도 두꺼운 구름은 남기고 얇은 가장자리로 빛이 스며들게 한다.
       opacity *= 1. - (1. - veil) * smoothstep(.974, 1., forwardLobe) * (.28 + .56 * rim);
+      cover = opacity;
       texColor = mix(texColor, ambient + tint * glow, opacity * (.96 - .24 * uOvc));
     } else {
-      float amount = smoothstep(-.13,.08, depth) * fade;
+      float amount = cover = smoothstep(-.13,.08, depth) * fade;
       texColor *= 1. - .82 * amount;
-      texColor += uCitySkyglow * amount * mix(vec3(.052,.069,.135),vec3(.119,.083,.068),uOvc);
+      texColor += uCitySkyglow * amount * mix(vec3(.060,.056,.058),vec3(.119,.083,.068),uOvc);
     }
   }`;
 
@@ -103,7 +107,7 @@ export function cloudSky(fragment) {
   const layer = /if\s*\(\s*direction\.y\s*>\s*0\.0\s*&&\s*cloudCoverage\b[\s\S]*?}\s*(?=gl_FragColor)/;
   const noise = /vec2\s+gradient\s*\([^)]*\)\s*\{[\s\S]*?(?=const\s+float\s+pi\s*=)/;
   if (!layer.test(fragment) || !noise.test(fragment)) throw new Error('Three Sky cloud layer changed');
-  return 'uniform float uCitySkyglow,uHa,uOvc;\n' + fragment
+  return 'uniform float uCitySkyglow,uHa,uOvc;uniform float uAirK;uniform vec3 uAir;\n' + fragment
     .replace(layer, CLOUDS + '\n')
     .replace(noise, NOISE)
     // Three is also patched after GLSL minification, with optional whitespace.

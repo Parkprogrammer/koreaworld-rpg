@@ -1,4 +1,6 @@
 // 초경량 glTF 2.0 바이너리(.glb) 지오메트리 추출기 (GLTFLoader 부팅 의존 0, 머티리얼/텍스처 누수 0)
+import { steadyBuffer } from './steady-fetch.js';
+import { bufferedMeshopt } from './model-module.js';
 import * as THREE from './three-ns.js';
 
 const TYPE_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -44,7 +46,7 @@ function split(buf) {
 
 // EXT_meshopt_compression(scripts/meshopt-lite-glbs.mjs): 번들 밖 디코더(public/lib)로 버퍼 뷰를 풀어 평범한 bin 하나로 만든다
 async function unpack(json, bin) {
-  const { MeshoptDecoder: M } = await import(/* @vite-ignore */ new URL('lib/meshopt_decoder.js', document.baseURI).href);
+  const { MeshoptDecoder: M } = await bufferedMeshopt();
   await M.ready;
   const out = new Uint8Array(json.buffers[1].byteLength + bin.length); let o = json.buffers[1].byteLength;
   for (const bv of json.bufferViews) {
@@ -107,10 +109,9 @@ export function parseGlbGeometries(buf, pre) {
   return out;
 }
 
-export async function loadGlbGeometries(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`GLB HTTP ${res.status}: ${url}`);
-  let buf = await res.arrayBuffer();
+export async function loadGlbGeometries(url, options) {
+  // Models may wait longer than city tiles: nothing else needs their place in the queue.
+  let buf = await steadyBuffer(url, options?.signal, { quiet: 20000 });
   // 빌드가 gzip으로 바꿔 둔 GLB(scripts/gzip-lite-glbs.mjs): 1f 8b로 시작하면 풀어서 읽는다
   if (buf.byteLength >= 2 && new Uint8Array(buf, 0, 2).join() == '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const pre = split(buf);

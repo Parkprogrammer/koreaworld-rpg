@@ -13,7 +13,7 @@ const inputs=workerData?.capture ? new Set([
 
 export function observe(file) {
   if (!inputs) return;
-  const key=relative(root,fileURLToPath(file)).split(sep).join('/');
+  const key=relative(root,typeof file==='string' && !file.startsWith('file:')?file:fileURLToPath(file)).split(sep).join('/');
   if (key.startsWith('../') || key.includes('node_modules/')) return;
   inputs.add(key);
 }

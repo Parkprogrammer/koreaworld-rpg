@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
-import { CHUNK_MAGIC, CHUNK_VERSION } from '../src/chunk-format.js';
+import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
 import { setSeoulDistricts, setSeoulDistrictBoundaries } from '../src/districts.js';
 import { setHanRiverData } from '../src/hanriver.js';
 import { setNpcTemplates } from '../public/npc/core.js';
@@ -121,9 +121,10 @@ const consumers = {
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
   'han-river.json': ['public/props-ext/sign-extras.js', 'src/seoul-boot.js'],
+  'hangang-lanes.json': ['public/hanriver/han-water.js'],
   'hangang-water.json': ['public/hanriver/han-water.js'],
   'hangang-pools.json': ['public/hanriver/han-water.js'],
-  'korea-atlas.json': ['src/korea-stream.js'],
+  'korea-atlas.json': ['public/app-ext/korea-stream.js'],
   'landmark-tree-clear.json': ['src/worker-init-data.js'],
   'landmarks-meta.json': ['src/landmarks/index.js'],
   'npc/seoul-citizens.json': ['public/npc/npc.js'],
@@ -145,6 +146,7 @@ const consumers = {
   'sign-brands.json': ['src/streamer.js'],
   'roof-records.json': ['src/walking.js'],
   'rooftop-props-meta.json': ['src/props/rooftop-props.js'],
+  'prop-levels.json': ['src/props/rooftop-props.js'],
   'seoul-community-props.json': ['src/props/rooftop-props.js'],
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
@@ -154,16 +156,20 @@ const consumers = {
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'market-gates-seoul.json': ['public/props-ext/market-gates-seoul.js'],
   'seoul-small-parks.json': ['public/props-ext/small-parks-seoul.js'],
+  'han-parks.json': ['public/props-ext/park-planting.js'],
   'seoul-park-boundaries.json': ['src/props/park-props.js'],
   'seoul-streams.json': ['src/props/rooftop-props.js'],
   'streamer-shaders.json': ['src/seoul-boot.js'],
   'subway-meta.json': ['src/subway.js'],
-  'subway-stations.json': ['src/main.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
+  'subway-stations.json': ['src/main.js', 'src/map.js'], // rooftop-props 역 소품은 빌드 단계(scripts/bake-street-props.mjs)로
   'tower-names.json': ['public/props-ext/sign-extras.js'],
   'power-lines.json': ['public/props-ext/power-lines.js'],
   'port-freight.json': ['public/traffic-ext/freight.js'],
   'korea-highway.json': ['src/traffic/index.js'],
   'peninsula.json': ['src/map.js'],
+  'seoul-labels.json': ['src/map.js'],
+  'regional-names.json': ['src/regional-atlas.js'],
+  'regional/index.json': ['src/regional-atlas.js'],
   'lot-gates.json': ['src/traffic/index.js'],
   'bus-boards.json': ['public/props-ext/bus-boards.js'],
   // 서울 실제 버스 노선,배차,정류소 승하차와 지하철 시간표,역 승하차 (scripts/build-seoul-transit-real.mjs, 길거리 버스 번호는 public/carjack/street-traffic.js 도 읽음)
@@ -171,6 +177,8 @@ const consumers = {
   'seoul-subway-real.json': ['public/phone/phone.js'],
   'railways.json': ['public/props-ext/railways.js'],
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
+  'myeongdong-street.json': ['public/props-ext/myeongdong-street.js'],
+  'hongdae-street.json': ['public/props-ext/myeongdong-street.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
   // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
   'traffic-parts.json': ['public/carjack/parts.js'],
@@ -181,7 +189,7 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/app-ext/korea-stream.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();
@@ -190,7 +198,7 @@ for (const [, source] of sources) {
 }
 const observed = new Map();
 for (const [path, source] of sources) {
-  const calls = /\b(?:fetch|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
+  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)?data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
   for (const [, direct, symbol] of source.matchAll(calls)) {
     const file = direct || urls.get(symbol);
     if (!file) continue;
@@ -200,7 +208,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -229,6 +237,9 @@ for(const [id,rev] of Object.entries(cityIndex)) {
   }
 }
 assert.ok(cityCount>0);
+const {index:arrowIndex}=json('lane-arrows/index.json');
+assert.deepEqual(files('public/data/lane-arrows', /\.bin$/).sort(),
+  Object.keys(arrowIndex).map(id=>'public/data/lane-arrows/'+id+'.bin').sort());
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
@@ -481,11 +492,7 @@ assert.ok(rows(racingMeta.tods, text) && rows(racingMeta.podCols, Number.isFinit
 const fleetMeta = json('fleet-meta.json');
 assert.equal(fleetMeta.version, 1);
 assert.ok(object(fleetMeta.markings) && rows(fleetMeta.markings.shield, p => Array.isArray(p) && (p.length === 2 || p.length === 6) && p.every(Number.isFinite)) && rows(fleetMeta.markings.texts, t => Array.isArray(t) && t.length >= 5 && text(t[0]) && text(t[1]) && text(t[2])));
-// 항공기: 8각 로프트 고리 [z, 반폭, 밑, 위, (띠색 3개)], 판 12칸, 다각기둥 8~9칸, 상자 7칸, 회전부 위치
-const airPart = p => object(p) && (p.body === undefined || rows(p.body, b => Array.isArray(b) && b.length >= 7)) && (p.cyls === undefined || rows(p.cyls, c => Array.isArray(c) && c.length >= 8)) && (p.panels === undefined || rows(p.panels, q => Array.isArray(q) && q.length === 12)) && (p.lofts === undefined || rows(p.lofts, ([h, rs]) => Number.isFinite(h) && rows(rs, r => Array.isArray(r) && r.length >= 4 && r.every(Number.isFinite))));
-const at3 = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-assert.ok(airPart(fleetMeta.cessna) && airPart(fleetMeta.plane_4s) && airPart(fleetMeta.plane_4s.prop) && at3(fleetMeta.plane_4s.propAt));
-assert.ok(airPart(fleetMeta.heli) && airPart(fleetMeta.heli.main) && airPart(fleetMeta.heli.tail) && at3(fleetMeta.heli.mainAt) && at3(fleetMeta.heli.tailAt));
+// 낙하산 칸 색. 기체 형상은 scripts/lib/craft/aircraft-models.mjs (tests/aircraft-models.mjs)
 assert.ok(rows(fleetMeta.para, Number.isFinite));
 
 const landmarksMeta = json('landmarks-meta.json');
@@ -499,6 +506,7 @@ assert.ok(record(landmarksMeta.matCfg, c => Array.isArray(c) && c.length >= 4) &
 
 const rooftopMeta = json('rooftop-props-meta.json');
 assert.equal(rooftopMeta.version, 1);
+assert.ok(Object.values(json('prop-levels.json')).every(v => object(v) && Object.values(v).flat().every(n => Number.isInteger(n) && n > 0)));
 assert.ok(rows(rooftopMeta.files, text) && rows(rooftopMeta.fac, f => tuple(f, 5)) &&
   rows(rooftopMeta.swY, Number.isFinite) && rows(rooftopMeta.gr, g => tuple(g, 2)) &&
   rows(rooftopMeta.shade, s => tuple(s, 2)) && record(rooftopMeta.obstacles, list => rows(list, o => tuple(o, 5))) &&
@@ -658,6 +666,9 @@ try {
   });
   assert.ok(packed.bldgColors.length >= buildingColors.buildings.length);
   assert.ok(typeof packed.commSigns?.get === 'function' && packed.commSigns.size >= 5);
+  assert.equal([...packed.commSigns.values()].flat().length, community.signs.length);
+  for (const [key, signs] of packed.commSigns) for (const [x, z] of signs)
+    assert.equal(key, chunkKey(...chunkCoords(x, z)), 'the streamer can find each contributed sign');
   assert.equal(packed.treeClear.length, treeClear.circles.length);
   assert.ok(eqDeep(packed.tables, WORKER_TABLES), 'packed.tables matches WORKER_TABLES within 1e-12');
   assert.ok(packed.bldgColors.every(row => tuple(row, 14)));

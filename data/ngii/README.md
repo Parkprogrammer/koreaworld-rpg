@@ -81,8 +81,11 @@ Keep the physical row order when joining the files. A DBF deletion also suppress
 Two bicycle symbols without a recorded direction retain the original zero rotation as a display convention.
 
 To rebuild only the spatial index from the exact stored coordinates, run
-`node scripts/build-seoul-turn-arrows.mjs --reindex public/data/seoul-turn-arrows.bin --out out/arrows.bin`.
-This preserves the decimetre positions and groups them in the same 250 m cells the game queries.
+`node scripts/build-seoul-turn-arrows.mjs --reindex data/roads/seoul-turn-arrows.bin --out out/arrows.bin`.
+This preserves the decimetre positions and groups them in 250 m cells.
+Then run `node scripts/build-seoul-turn-arrows.mjs --pack` to write the 4 km packs the game reads. Run it again after
+the HD tiles change: it moves each arrow sideways, by up to 1.7 m, to the middle of its NGII lane.
+The outline of each kind of arrow is an estimate. Yield signs and bicycle marks are not drawn yet.
 
 ### Checking the bus lanes
 
@@ -129,7 +132,7 @@ Dropped admin columns (not road facts): police station codes, work and approval 
 
 ### NGII HD road map (정밀도로지도)
 
-`sejong-kerbs.json` contains three A4 footway profiles for Gwanghwamun Square, with the source tile digest. The plaza edge is stored as [Z, X] and the islands as [X, north Z, south Z] in game metres. See the [road guide](../../docs/NGII-HDMAP-GUIDE.md) for extraction and terrain fitting.
+`sejong-kerbs.json` contains profiles of five A4 footways and three refuges around Gwanghwamun Square, with the two source tile digests. The plaza edge is stored as [Z, X] and the islands as [X, north Z, south Z] in game metres. See the [road guide](../../docs/NGII-HDMAP-GUIDE.md) for extraction and terrain fitting.
 
 `gangnam-safety.json` records the B2 feature numbers for four yellow safety areas and the source tile digest. Each area stores the intersection of its two straight arms and the measured bend as [X, Z] in game metres.
 
@@ -175,7 +178,7 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 
 ## 한국어
 
-`sejong-kerbs.json`에 광화문광장 A4 보도 경계 3건과 원본 타일의 해시를 담았습니다. 게임 좌표(m)로 광장 경계는 [Z, X], 보행섬은 [X, 북쪽 Z, 남쪽 Z] 순서입니다. 추출 방법과 지형 보정은 [정밀도로 안내](../../docs/NGII-HDMAP-GUIDE.md)를 참고하세요.
+`sejong-kerbs.json`에 광화문광장 A4 보도 경계 5건과 보행섬 3건, 원본 타일 두 개의 해시를 담았습니다. 게임 좌표(m)로 광장 경계는 [Z, X], 보행섬은 [X, 북쪽 Z, 남쪽 Z] 순서입니다. 추출 방법과 지형 보정은 [정밀도로 안내](../../docs/NGII-HDMAP-GUIDE.md)를 참고하세요.
 
 `gangnam-safety.json`에 강남역의 황색 안전지대 네 곳을 구성하는 B2 번호와 원본 타일의 해시를 담았습니다. 두 직선의 교점과 실측 곡선은 게임 좌표(m) [X, Z]로 저장했습니다.
 
@@ -213,7 +216,10 @@ OpenStreetMap 기여자 자료(ODbL)로 보완합니다. 서울시 좌표에서 
 가공본은 좌표를 반올림하고 표시 여부를 제외했습니다. 시설을 다시 선별할 때는 원본 SHP와 DBF가 필요합니다.
 두 파일은 물리적 행 번호로 연결하며 DBF에서 삭제한 행의 도형은 함께 건너뜁니다.
 방향 값이 없는 자전거 표지 두 곳은 화면 표시용으로 기존 회전값 0을 유지합니다.
-[색인 재생성 명령](#checking-the-road-markings)은 저장된 좌표를 보존하고 게임과 같은 250 m 격자로 묶습니다.
+[색인 재생성 명령](#checking-the-road-markings)은 저장된 좌표를 보존하고 250 m 격자로 묶습니다.
+이어서 `node scripts/build-seoul-turn-arrows.mjs --pack`으로 게임이 읽는 4 km 묶음을 만듭니다. 정밀도로 타일이 바뀌면
+다시 실행합니다. 화살표를 정밀도로지도의 차로 가운데로 최대 1.7 m 옮깁니다. 화살표 모양은 추정이며
+양보와 자전거 표시는 아직 그리지 않습니다.
 
 `node tests/seoul-bus-lanes.mjs`로 서울시 A058_L 가공본과 OA-22396 단순화 선형을 대조합니다.
 [주행용 표와 청크 검사](#checking-the-bus-lanes)는 인터넷 연결 없이 실행할 수 있습니다.

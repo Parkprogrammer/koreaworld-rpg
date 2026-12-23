@@ -18,6 +18,8 @@ struct Actor
     float Yaw, Speed;
     float Scale;
     char Model[32];
+    float Pitch, Roll, Spin, Steer;
+    U32 Signal;
 };
 struct Frame
 {
@@ -34,6 +36,12 @@ struct Frame
     float Pitch, Roll;
     float MoonAltitude, MoonAzimuth, MoonFraction;
     Position Wind;
+    float Steer, Spin, Brake;
+    U32 HasWheels;
+    float Thrust;
+    float PlayerScale;
+    U32 Outfit;
+    float Stride;
 };
 struct Input { char Tag[4]; U32 Session, Serial, Mask, LookX, LookY; };
 // Only indoor frames append this section, immediately after the actor array.
@@ -44,8 +52,27 @@ struct Lamp { Position At, Colour; float Intensity, Radius; };
 // when the car pitches or leans. Pedestrians and traffic keep their axes.
 struct Rotation { float Pitch, Yaw, Roll; };
 inline Rotation DrivenMesh(const Frame& F) { return {-F.Pitch,F.Yaw+180.f,-F.Roll}; }
+struct Rotor { double X,Y,Z,W; };
+struct FlightRig { Rotor Shoulder; double Width, Length; };
+// The bind pose contains the .25 radian offset and a .64 metre plume.
+// Local Y is east in cm. The source uses east in metres for the flicker.
+inline FlightRig Suit(double Thrust, double Seconds, double East)
+{
+    const double K = .3+.7*Thrust;
+    const double Length = (.25+1.3*K)*(.9+.1*std::sin(Seconds*40+East*.5));
+    const double HalfAngle = .1*Thrust;
+    return {{0.,-std::sin(HalfAngle),0.,std::cos(HalfAngle)},.71+.29*K,Length/.64};
+}
+// Y steering then X roll in the original model becomes a negative Z
+// rotation multiplied by a negative Y rotation in the UE basis.
+inline Rotor Wheel(double Steer, double Spin)
+{
+    const double S = std::sin(Steer*.5), C = std::cos(Steer*.5);
+    const double U = std::sin(Spin*.5), V = std::cos(Spin*.5);
+    return {-S*U,-C*U,-S*V,C*V};
+}
 static_assert(sizeof(Interior) == 16 && sizeof(Lamp) == 32, "Unexpected room padding");
-static_assert(sizeof(Frame) == 192 && sizeof(Actor) == 64 && sizeof(Input) == 24, "Unexpected frame padding");
+static_assert(sizeof(Frame) == 224 && sizeof(Actor) == 84 && sizeof(Input) == 24, "Unexpected frame padding");
 
 inline bool Setup(const Byte* P, std::size_t Size, const char* Code)
 {
@@ -66,6 +93,17 @@ inline bool ModelName(const char* Text)
 inline float Dot(Position A, Position B) { return A.X*B.X + A.Y*B.Y + A.Z*B.Z; }
 inline bool Valid(Position P) { return std::isfinite(Dot(P, P)); }
 inline bool Level(float X) { return X >= 0 && X <= 1; }
+
+// The traffic simulation has already phased the turn and brake bits. Keep
+// individual vehicles independent even when they share one instanced mesh.
+struct BeamState { float Low, Tail, Amber; };
+inline BeamState RoadBeam(float Night, U32 Weather, float Brake, U32 Signal, int Side)
+{
+    const float Low = (Weather == 1 || Weather == 2 || Weather == 3) && Night < .30f ? .30f : Night;
+    const float Stop = (Signal & 4u) ? 1.f : Brake;
+    const auto Turn = (Side > 0 ? 1u : Side < 0 ? 2u : 3u);
+    return {Low,.18f*Low+.82f*Stop,(Signal & Turn) ? 1.f : 0.f};
+}
 
 class Packet
 {
@@ -90,7 +128,7 @@ public:
     bool Open(const Byte* P, std::size_t Size)
     {
         *this = Packet{};
-        if (Size < sizeof(Frame) || !Setup(P, Size, "KWF2")) return false;
+        if (Size < sizeof(Frame) || !Setup(P, Size, "KWF4")) return false;
         Frame F;
         std::memcpy(&F, P, sizeof(F));
         const auto& V = F.View;
@@ -104,6 +142,11 @@ public:
             !std::isfinite(F.Altitude) || !std::isfinite(F.Azimuth) || !std::isfinite(F.Hour) ||
             !Level(F.Wet) || !Level(F.Snow) || !Level(F.Cloud) || F.HasSun > 1 ||
             F.Weather > 4 || F.Inside > 1 || !Valid(F.Wind) || !Level(F.MoonFraction) ||
+            F.HasWheels > 1 || (F.HasWheels && F.Mode != 2) ||
+            !Level(F.Thrust) || (F.Thrust != 0 && F.Mode != 3) ||
+            !(F.PlayerScale >= .7f && F.PlayerScale <= 1.45f) || (F.PlayerScale != 1 && F.Mode != 1) ||
+            !Level(F.Stride) || ((F.Outfit || F.Stride != 0) && F.Mode != 1) ||
+            !(std::abs(F.Steer) <= 1.6f && std::abs(F.Spin) <= 3.142f && Level(F.Brake)) ||
             !std::isfinite(F.Pitch) || !std::isfinite(F.Roll) || !std::isfinite(F.MoonAzimuth) ||
             !(F.MoonAltitude >= -90 && F.MoonAltitude <= 90)) return false;
         const Byte* Data = P + sizeof(Frame);
@@ -131,6 +174,8 @@ public:
             std::memcpy(&A, Data + std::size_t(I)*sizeof(Actor), sizeof(A));
             if (!A.Id || (A.Type != 1 && A.Type != 2) || !Valid(A.At) || !ModelName(A.Model) ||
                 !(A.Scale > 0 && std::isfinite(A.Scale)) ||
+                !std::isfinite(A.Pitch) || !std::isfinite(A.Roll) || A.Signal > 31 ||
+                !(std::abs(A.Spin) <= 6.284f && std::abs(A.Steer) <= 1.6f) ||
                 !std::isfinite(A.Yaw) || !std::isfinite(A.Speed)) return false;
         }
         State = F;

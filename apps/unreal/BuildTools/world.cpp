@@ -19,6 +19,15 @@ Bytes Read(const char* Name)
 int main(int Argc, char** Argv)
 {
     using namespace KoopLive;
+    for (U32 Bits = 0; Bits <= 31; ++Bits)
+    {
+        const auto Left = RoadBeam(1,0,0,Bits,1);
+        const auto Right = RoadBeam(1,0,0,Bits,-1);
+        if (Left.Amber != float(Bits%2) || Right.Amber != float((Bits/2)%2) ||
+            Left.Low != 1 || Left.Tail != Right.Tail || ((Left.Tail>.9f) != bool(Bits&4))) return 61;
+    }
+    if (RoadBeam(0,0,0,0,0).Low != 0 || RoadBeam(0,2,0,0,0).Low <= 0 ||
+        RoadBeam(0,0,1,0,0).Tail < .8f) return 62;
     if (Argc != 3) return 2;
     auto Live = Read(Argv[1]), Map = Read(Argv[2]);
     Packet View;
@@ -61,9 +70,27 @@ int main(int Argc, char** Argv)
     Bad.Model[0] = '/';
     std::memcpy(Live.data(), &Bad, sizeof(Bad));
     if (View.Open(Live.data(), Live.size())) return 10;
+    if (F.HasWheels)
+    {
+        const auto R = DrivenMesh(F);
+        if (R.Pitch != -F.Pitch || R.Roll != -F.Roll || R.Yaw != F.Yaw+180.f) return 12;
+    }
     std::cout << "tile " << F.East << ',' << F.South << " faces " << Faces
               << " traffic " << Traffic << " people " << People << " camera "
               << F.View.Eye.X << ',' << F.View.Eye.Y << ',' << F.View.Eye.Z
-              << " indoor " << F.Inside << " lamps " << Lamps << '\n';
+              << " indoor " << F.Inside << " lamps " << Lamps;
+    if (F.Mode == 3)
+    {
+        const auto Left = Suit(F.Thrust,double(F.Simulation)/60.,-12.2);
+        const auto Right = Suit(F.Thrust,double(F.Simulation)/60.,12.2);
+        std::cout << " flight " << Left.Shoulder.Y << ',' << Left.Shoulder.W << ','
+                  << Left.Width << ',' << Left.Length << ',' << Right.Length;
+    }
+    if (F.HasWheels)
+    {
+        const auto Q = Wheel(F.Steer,F.Spin);
+        std::cout << " wheel " << Q.X << ',' << Q.Y << ',' << Q.Z << ',' << Q.W;
+    }
+    std::cout << '\n';
     return 0;
 }

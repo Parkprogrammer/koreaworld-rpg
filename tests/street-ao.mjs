@@ -227,7 +227,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   const lake={uLakeClip:{value:new THREE.Matrix4()},uLakeFrame:{},uLakeValid:{}};
   const city = { lake,
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
-    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null,
+    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null, ticks:[24,32,49], restMs:0,
   };
   let linked=false, compiles=0, polls=0, discovered=0;
   gl.checkFramebufferStatus=()=>1;
@@ -246,7 +246,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
     }});
   };
   const world=createStreetAO(THREE,renderer,camera,trace,city);
-  const frame=(cinematic,expected,valid=0)=>{
+  const frame=(cinematic,expected,valid=0,indoor=false)=>{
     const before=draws;
     assert.ok(world.render(()=>{
       assert.equal(trace.value,expected);
@@ -256,7 +256,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
         assert.notEqual(lake.uLakeFrame.value,bound.texture);
       }
       draw();
-    },cinematic));
+    },cinematic,indoor));
     assert.ok(!lake.uLakeValid.value && !lake.uLakeFrame.value);
     assert.equal(draws,before+1);
     assert.equal(trace.value,0);
@@ -281,6 +281,11 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   frame(true,2,1);
   camera.position.z+=100;
   frame(true,2,0);
+  // Never reproject the street or its sun onto the underground layer.
+  frame(true,2,0,true);
+  assert.equal(frames.at(-2)[1].uniforms.sunScreen.value.z,0);
+  frame(true,2,1,true);
+  frame(true,2,0,false);
   assert.equal(compiles,1);
   assert.equal(discovered,1);
   world.dispose();
@@ -339,3 +344,53 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   temporal.dispose();
 }
 console.log('[PASS] Temporal reprojection, history rejection, draw recovery and memory cap');
+
+// renderer.viewScale shrinks the world targets, not the canvas, and asks the driver only about sizes it has not accepted yet.
+{
+  renderer.domElement.width = 1280; renderer.domElement.height = 720;
+  const effect = createStreetAO(THREE, renderer, camera);
+  assert.equal(effect.render(() => {}), true);
+  assert.equal(renderer.worldPass, true);
+  let size; const see = () => { size = [bound.width, bound.height]; };
+  let asked = 0;
+  const status = gl.checkFramebufferStatus;
+  gl.checkFramebufferStatus = () => { asked++; return 1; };
+  for (const [k, w, h] of [[.88, 1126, 633], [.7744, 991, 557], [1, 1280, 720]]) {
+    renderer.viewScale = k;
+    assert.equal(effect.render(see), true);
+    assert.deepEqual(size, [w, h]);
+    assert.deepEqual([renderer.domElement.width, renderer.domElement.height], [1280, 720]);
+    assert.equal(frames.at(-1)[0], null, 'the last pass fills the canvas');
+  }
+  assert.equal(asked, 0, 'a size inside an accepted one is not asked again');
+  renderer.domElement.width = 1400;
+  assert.equal(effect.render(see), true);
+  assert.ok(asked > 0, 'a larger one is');
+  gl.checkFramebufferStatus = status;
+  effect.dispose();
+  assert.equal(renderer.worldPass, false);
+}
+console.log('[PASS] A smaller world picture keeps the canvas');
+
+// A slow computer gets a smaller picture while the street capture may read the depth before the target is bound.
+// The depth texture must have the new size by then, otherwise it keeps storage of the old size and the picture stays black.
+{
+  renderer.domElement.width = 1280; renderer.domElement.height = 720;
+  const slow = createStreetAO(THREE, renderer, camera);
+  assert.equal(slow.render(draw), true);
+  const depth = target.depthTexture, bind = renderer.setRenderTarget;
+  for (const [w, h] of [[1126, 633], [991, 557], [1280, 720]]) {
+    renderer.domElement.width = w; renderer.domElement.height = h;
+    const before = depth.version;
+    let first = true;
+    renderer.setRenderTarget = function (t) {
+      if (first) assert.deepEqual([depth.image.width, depth.image.height, depth.version > before], [w, h, true]);
+      first = false;
+      bind.call(this, t);
+    };
+    assert.equal(slow.render(draw), true);
+  }
+  renderer.setRenderTarget = bind;
+  slow.dispose();
+}
+console.log('[PASS] The depth texture follows a new resolution before anything can read it');
