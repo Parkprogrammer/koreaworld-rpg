@@ -14,7 +14,7 @@ async function stream(T) {
   const game = { camera: { position: new T.Vector3(...spot(0, 0, 2)) }, news: { now: () => Date.UTC(2026, 6, 10) }, weather: { wet: 0, snowCover: 0 } };
   base.href = '/public/'; document.head.prepend(base); globalThis.__game = game;
   const api = createCheonggyeStream({ THREE: T }, scene);
-  for (let i = 0; i < 200 && !api.stats; i++) { api.update(); await new Promise(r => setTimeout(r, 25)); }
+  for (let i = 0; i < 240 && !(api.stats && api.pictures); i++) { api.update(); await new Promise(r => setTimeout(r, 25)); }
   api.dispose = () => {}; base.remove(); globalThis.__game = old;
   const done = new Map();
   scene.traverse(o => {
@@ -22,7 +22,7 @@ async function stream(T) {
     if (!done.has(m)) { const own = m.onBeforeCompile; if (Object.hasOwn(m, 'onBeforeCompile')) m.onBeforeCompile = s => { own(s); steadySlopes(s); }; done.set(m, converted(T, m)); }
     o.material = done.get(m); if (o.name === 'cgc-water') o.visible = false;
   });
-  const views = [['walkway', spot(-14, -P.hw[1] + 1.7, 1.9), spot(10, -P.hw[1] + 3, 1.2)], ['water', spot(-8, 0, 1.8), spot(14, 2, .1)], ['night', spot(-14, -P.hw[1] + 1.7, 1.9), spot(10, -P.hw[1] + 3, 1.2), 1]];
+  const views = [['procession', spot(-34, -P.hw[1] + 5, 1.8), spot(-22, -P.hw[1], 1.9)], ['walkway', spot(-14, -P.hw[1] + 1.7, 1.9), spot(10, -P.hw[1] + 3, 1.2)], ['water', spot(-8, 0, 1.8), spot(14, 2, .1)], ['night', spot(-14, -P.hw[1] + 1.7, 1.9), spot(10, -P.hw[1] + 3, 1.2), 1]];
   return { scene, views: views.map(([name, a, b, dark = 0]) => [name, camera(T, a, b, 65), () => { night.value = dark; }]) };
 }
 export default { stream };

@@ -94,3 +94,11 @@ export function lowerPaths(road,ranges,dy,low,flip,ground,gap) {
   bs[3]=sqrt(radius);
   return {starts,held,sample,tiles:low};
 }
+
+// A footpath frays into grass and soil: the shader wears away its edge where the width it is given (detail = width / 50) runs out.
+// Where the ground class beside it is paving (0) nothing grows in, so the strip gets EDGE more and ends in a clean line. A row half on
+// paving and half on grass eases from one to the other.
+const EDGE=.06, PATH=.5; // 1.5 m past the drawn edge, beyond the reach of the wear; the shader reads up to PATH as a path
+export function trimPaths({pos:p,detail},cover) {
+  for(let k=0;k<detail.length;k++)if(detail[k]>.005 && detail[k]<PATH && cover(p[3*k],p[3*k+2])===0)detail[k]=min(PATH-.001,detail[k]+EDGE);
+}
