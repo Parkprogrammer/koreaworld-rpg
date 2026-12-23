@@ -42,6 +42,9 @@ for (const express of [false, true]) { const count = {}; for (const level of ['f
     const a = m.geometry.attributes; sound(m.name, { position: a.position.array, normal: a.normal.array, color: a.color.array, index: m.geometry.index.array });
     assert.equal(a.uv.count, a.position.count); m.geometry.computeBoundingBox();
   }
+  // 운전석에서 볼 때는 고속열차 코를 그리지 않는다: 앞 유리 아래 코와 가운데 기둥은 목록 끝에 모아 둔다
+  assert.equal(g.children[0].userData.bonnet > 0, express);
+  if (express) { const s = g.children[0], a = s.geometry.attributes.position.array, i = s.geometry.index.array; let ahead = -9; for (let j = 0; j < s.userData.bonnet; j++) ahead = Math.max(ahead, a[i[j] * 3]); assert.ok(ahead < 19.1, `nose left in the driver's view to ${ahead}`); }
   const b = new THREE.Box3(); for (const m of g.children) b.union(m.geometry.boundingBox);
   assert.ok(b.min.y > -1.02 && b.max.y < 3.05, `express ${express} y ${b.min.y.toFixed(2)}~${b.max.y.toFixed(2)}`);
   assert.ok(Math.max(b.max.z - 1.7, 1.7 - b.min.z) < 1.75, 'clear of the platform');

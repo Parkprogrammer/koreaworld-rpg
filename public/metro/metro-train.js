@@ -272,7 +272,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   // distance runs from the nearer end of the train. Seats, rails and seals
   // are too small to see from the far level.
   const shells={};
-  function view(eye) {
+  function view(eye,driving=false) {
     const p=train.position,away=eye ? Math.hypot(eye.x-p.x,eye.y-p.y,eye.z-p.z)-20 : 0;
     const level=away>160?'lite':away<45 && fineGraphics()?'fine':'normal';
     if(!shells[level]) {
@@ -280,6 +280,12 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
       exterior(T,shells[level],{express,band,keyline},{metal,glass,lamps},level);
     }
     for(const name in shells) shells[name].visible=name===level;
+    // From the driver's seat the nose falls away below the glass. Leave its
+    // bonnet, centre post and lamps out of that one view.
+    if(express) for(const m of shells[level].children) {
+      if(m.userData.bonnet) m.geometry.setDrawRange(0,driving?m.userData.bonnet:Infinity);
+      if(m.name==='express-lamps') m.visible=!driving;
+    }
     for(const m of fittings) m.visible=level!=='lite';
   }
   view();

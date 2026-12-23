@@ -295,6 +295,13 @@ export function drivingCab(T,parent,material,{express,wheel}) {
   for(let i=0;i<6;i++) k.box(hx-.028,2.17+i*.02,-.72,.006,.008,.26,black,0);
   k.box(hx-.04,2.03,W+.02,.02,.06,.9,paint(0x4c575e),0);
   k.tube([[hx-.04,1.995,W-.43],[hx-.04,1.995,W+.47]],.007,steel,5);
+  if(express) {
+    // Lined pillars either side of the wide windscreen, and the wiper parked
+    // along its foot.
+    for(const s of [-1,1]) k.at({sz:s},()=>pad([[18.64,1.05],[18.78,1.05],[17.84,2.44],[17.66,2.44]],1.08,1.17,0,hood));
+    k.tube([[18.93,1.165,-.72],[18.9,1.19,-.1],[18.86,1.2,.62]],.011,black,5);
+    k.tube([[18.96,1.1,-.1],[18.9,1.195,-.1]],.013,black,5);
+  }
   k.box(16.75+D/2,2.312,0,.7,.012,2.0,lining,0);
   // Rear wall: breaker cabinet with rows of switches.
   k.box(16.4,1.35,-.85,.05,1.3,.8,panel,0);
