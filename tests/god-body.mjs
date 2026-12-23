@@ -517,3 +517,17 @@ console.log('god-body family and wallet: ok');
   assert.equal(of(24, '부모와 동거', 'mo'), '배우자,자녀와 거주'); assert.equal(of(24, '어머니와 동거', 'mo'), '자녀와 거주 (한부모)');
   assert.equal(of(70, '손자녀와 거주', 'gc'), '조부모와 동거'); assert.equal(of(24, '4인 가구', 'mo'), '4인 가구');
 }
+
+// 지갑(아동수당)이 아는 아이와 집에 있는 아이는 같은 나이다. 학교에 가기 전 아이는 혼자 학교에 가지 않는다
+{
+  const { childAgeOf, famPerson, kidAge } = await import('../public/god/body.js'), F = await import('../public/god/family.js');
+  const an = { home: { lat: 37.55, lon: 126.9, label: '서울 마포구' }, shelter: { lat: 37.551, lon: 126.9, label: '합정역' } }, by = {};
+  for (let i = 0; i < 1600; i++) {
+    const n = { uuid: 'ka' + i, displayName: '김하나', sex: i % 2 ? '여자' : '남자', age: 30 + i % 40, occupation: '사무원', family_type: '배우자,자녀와 거주', anchors: an }, a = childAgeOf(n), p = famPerson(n, 'ch', 1).age;
+    assert.ok(a < 0 ? p >= 20 : p === Math.max(3, a), `parent ${n.age}: ${a}, at home ${p}`);
+    if (n.sex === '여자') (by[n.age] ||= []).push(n.age - kidAge(n));
+    if (i < 160) { const c = F.famCitizens(n, []).find(c => c.fam.k === 'ch'), out = c.plan?.some(r => r[3] !== 'home'); if (c.age < 7) assert.ok(!out && c.occupation === '어린이'); else if (c.age < 20) assert.ok(c.planW.some(r => r[3] !== 'home') && c.occupation === '학생'); }
+  }
+  const at = g => by[g].reduce((s, v) => s + v, 0) / by[g].length;
+  assert.ok(Math.abs(at(41) - 32.5) < 1.5 && Math.abs(at(59) - 28) < 1.5, `mothers were ${at(41).toFixed(1)} (now 41) and ${at(59).toFixed(1)} (now 59) at birth`);
+}

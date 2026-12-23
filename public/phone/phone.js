@@ -1438,7 +1438,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // 저장 당시와 가구 구성이 다를 수 있으므로 지금 함께 사는 가족에게서만 받는다.
     const fm = me && BD?.familyOf?.(me);
     if (!fm?.length) return;
-    const ok = fm.flatMap(m => (J.famT?.[m.k] || []).filter(([a, b]) => h >= a && h < b).map(x => [m, x[2]])); if (!ok.length) return;
+    const ka = BD.childAgeOf?.(me, fm) ?? -1; /* 학교에 가기 전 아이는 문자를 보내지 않고, 다 큰 자녀는 학원 이야기를 하지 않는다 */
+    const ok = fm.flatMap(m => (m.k === 'ch' && ka >= 0 && ka < 7 ? [] : J.famT?.[m.k] || []).filter(([a, b, t]) => h >= a && h < b && (m.k !== 'ch' || ka >= 0 || !/학원/.test(t))).map(x => [m, x[2]])); if (!ok.length) return;
     const [m, t0] = ok[F(Math.random() * ok.length)], old = +me?.age >= 60, fem = /여/.test(me?.sex || '');
     const tr = x => window.__i18n?.tr?.(x) ?? x; // 영어 모드: 틀을 먼저 옮기고 채운다
     const t = fmt(tr(t0), { me: tr(m.k === 'gc' ? (fem ? '할머니' : '할아버지') : old ? (fem ? '어머니' : '아버지') : (fem ? '엄마' : '아빠')) });

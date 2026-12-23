@@ -320,11 +320,19 @@ export function monthOf(n, now = null) {
   const hb = wj && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
   return { net, pen, C, save: net + pen - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
 }
-// 아이(familyOf 'ch') 나이 어림: 부모 나이 - 33(2024 출생아 어머니 평균 33.6세 어림) 앞뒤 3살, 아이는 한 명으로 단순화(추정)
+// 자녀(familyOf 'ch', 한 명으로 단순화) 나이 어림: 부모 나이에서 그 해의 평균 출산 연령(출생통계: 어머니 1995년 27.9세, 2024년 33.7세, 아버지 31.1세, 36.1세. 사이는 직선, 25세 아래로는 내리지 않음)을
+//   빼고 앞뒤 3살(추정). 지갑(아동수당)과 집에 있는 아이(famPerson)가 같은 값을 쓴다. 156회차
+const BIRTH_AGE = { mo: [27.9, 33.7], fa: [31.1, 36.1] }, BIRTH_Y = [1995, 2024], NOW_Y = 2026;
+export function kidAge(n) {
+  const age = +n.age || 35, f = femOf(n), rows = f == null ? [BIRTH_AGE.mo, BIRTH_AGE.fa] : [f ? BIRTH_AGE.mo : BIRTH_AGE.fa], u = unit('kid' + (n.uuid || n.name || ''));
+  const mid = rows.reduce((s, [a, b]) => { const k = (b - a) / (BIRTH_Y[1] - BIRTH_Y[0]); return s + (age - a - k * (NOW_Y - BIRTH_Y[0])) / (1 - k); }, 0) / rows.length;
+  const a = Math.round(Math.min(mid, age - 25) + u * 6 - 3);
+  return a < 0 ? Math.floor(u * 7) % 3 : a; /* 평균보다 일찍 부모가 된 사람: 0 ~ 2살 */
+}
+/** 스무 살 아래 자녀의 나이, 없거나 다 컸으면 -1 */
 export function childAgeOf(n, fam = familyOf(n)) {
-  if (!fam.some(f => f.k === 'ch')) return -1;
-  const a = Math.round((+n.age || 35) - 33 + (h32('ch' + (n.uuid || n.name || '')) % 7) - 3);
-  return a >= 0 && a < 20 ? a : -1;
+  const a = fam.some(f => f.k === 'ch') ? kidAge(n) : -1;
+  return a < 20 ? a : -1;
 }
 const caOf = (n, fam, regId, t) => { const k = kd(t); return childAllow(childAgeOf(n, fam), regId, k.y + '-' + String(k.m + 1).padStart(2, '0'), n.region || n.district || ''); }; /* 시군구로 인구감소지역 우대, 특별 추가분 */
 const eitcOf = (gross, sp, job, month) => job && month === EITC.m ? eitc((gross + (sp?.work ? sp.net / 0.9 : 0)) * 12 / 1e4, sp ? sp.work ? 'dual' : 'one' : 'single') : 0;
@@ -486,7 +494,7 @@ export const bodies = () => { try { const s = load(globalThis.localStorage); ret
 /** 가족 한 사람의 나이, 성별 (가구원 데이터가 없어 이 몸의 나이와 호칭에서 추정) */
 export function famPerson(n, k, i) {
   const age = +n.age || 40, fem = /여/.test(n.sex || ''), r = h32((n.uuid || '') + k + i);
-  const ag = { sp: age + (r % 5) - 2, mo: age + 27 + r % 6, fa: age + 29 + r % 6, ch: age < 50 ? Math.max(5, Math.min(17, age - 31 - r % 5)) : age - 27 - r % 5, gc: 7 + r % 8, sb: Math.max(15, age - 3 - r % 6), rl: age - 25, gm: age + 50 }[k] || age;
+  const ag = { sp: age + (r % 5) - 2, mo: age + 27 + r % 6, fa: age + 29 + r % 6, ch: Math.max(3, kidAge(n)) /* 몸 모델은 3살부터 */, gc: 7 + r % 8, sb: Math.max(15, age - 3 - r % 6), rl: age - 25, gm: age + 50 }[k] || age;
   const sx = k === 'sp' ? !fem : k === 'mo' || k === 'gm' || k === 'rl' ? true : k === 'fa' ? false : !!(r & 1);
   return { age: ag, sex: sx ? '여자' : '남자', kid: ag < 13 };
 }

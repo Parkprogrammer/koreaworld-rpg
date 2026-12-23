@@ -60,6 +60,11 @@ export function famCitizens(n, pool = [], o = {}) {
     const P = famPerson(n, m.k, i), uuid = `${n.uuid}:fam:${m.k}${i}`, name = famName(n, m.k, i, pool, fam);
     const home = { ...n.anchors.home }, base = { uuid, displayName: name, sex: P.sex, age: P.age, family_type: kinType(n, m.k, full), districtShort: n.districtShort, district: n.district,
       housing_type: n.housing_type, fam: { of: n.uuid, k: m.k, l: m.l }, rel: [[n.uuid, 'f', 0.9]] };
+    if (P.age < 7) { /* 학교에 가기 전 아이는 집에. 어린이집은 보호자와 함께 가야 해서 아직 넣지 않았다 (단순화) */
+      const stay = [[0, 24, 'home_rest', 'home', 1, 1, 'home_rest']];
+      out.push({ ...base, occupation: '어린이', education_level: '미취학 아동', anchors: { home, work: { ...home }, leisure: { ...home }, shelter: { ...(n.anchors.shelter || home) } }, plan: stay, planW: stay, planR: stay });
+      return;
+    }
     if (P.age < 20) {
       const sc = o.school ? { ...o.school, label: o.school.label || '학교' } : { ...n.anchors.shelter };
       const ac = { ...(n.anchors.shelter || home), label: (n.anchors.shelter?.label || '') + ' 학원가' };
