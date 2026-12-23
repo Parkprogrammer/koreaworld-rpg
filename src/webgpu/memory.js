@@ -18,14 +18,17 @@ export function forgetBuilders(nodes) {
 // 2. The game drops its copy of large still meshes in onUpload, which Three calls in WebGLRenderer only. Here a mesh
 // may still be repacked by ports/life-buffers.js when it is first drawn, so the copy goes a little later.
 const WAIT = 4000; // ms
-export function releaseUploads(attributes, now = () => performance.now()) {
+// renderer: with it, still shapes rest outside the page's memory once the card has them (public/lib/geometry-rest.js).
+export function releaseUploads(attributes, renderer = null, now = () => performance.now()) {
   const update = attributes.update, queue = [];
+  const rest = a => { if (a.isInterleavedBufferAttribute) a = a.data; if (a._r !== undefined) globalThis.__koopRest?.up(a, renderer.backend.get(a).buffer, renderer.getContext()); };
   attributes.update = function (attribute, type) {
     const known = this.has(attribute) && this.get(attribute).version !== undefined;
     // Three also sends anything marked as often changed to the GPU for every draw, changed or not. WebGLRenderer looks at
     // the version only. At Gangnam it was 15 MB in 190 parts a frame, a third of the time the renderer took.
     if (known && this.get(attribute).version >= attribute.version) return;
     update.call(this, attribute, type);
+    if (renderer && type < 3) rest(attribute); // points and indices
     if (!known && Object.hasOwn(attribute, 'onUploadCallback')) queue.push([now() + WAIT, attribute]);
   };
   return () => { while (queue.length && queue[0][0] <= now()) queue.shift()[1].onUploadCallback(); };

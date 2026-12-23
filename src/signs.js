@@ -738,7 +738,11 @@ function signStyle(it) {
   const [f, , hw, , yB, yT, fl, cat, name] = it;
   const br = it[10] || BRAND_STYLE[name];
   // 2,3층 유리창 글자(시트지 커팅 글씨): 학원,병원,카페,미용실 등 위층 가게 상당수가 판 없이 창에 글자만 붙임
-  if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && !br && (hashStr(name) % 5) < 3) return { style: 'win', bg: '#000000', face: WIN_C[hashStr(name) % WIN_C.length], lt: false, accent: WIN_C[(hashStr(name) >> 3) % WIN_C.length], aspect: 1 };
+  if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && !br) {
+    const h = hashStr(name);
+    // Keep the palette index unsigned. An undefined accent reuses the previous sign colour.
+    if (h % 5 < 3) return { style: 'win', bg: '#000000', face: WIN_C[h % WIN_C.length], lt: false, accent: WIN_C[(h >>> 3) % WIN_C.length], aspect: 1 };
+  }
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남
   if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', lt: false, accent: '#45484d', aspect: 1 };
   if (fl === 6) return { style: 'bar', bg: '#202630', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0', lt: false, accent: '#d4a359', aspect: 1 };
@@ -772,7 +776,11 @@ export function countSignVerts(items) {
     for (const ch of it[8]) if (ch !== ' ') n++;
     if (it[6] === 5) { v += 24 + n * 8; i += 36 + n * 12; continue; }
     const { style, sp } = signStyle(it);
-    if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; continue; }
+    if (style === 'win') {
+      const panes = n + 1 + (backedLetters(it) ? 1 : 0);
+      v += panes * 4; i += panes * 6;
+      continue;
+    }
     if (sp?.ch) { n = 0; for (const ch of sp.ch) if (ch !== ' ') n++; }
     const support = style === 'bar' && (backedLetters(it) ? 5 : 2);
     const quads = (support || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : 6)) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
@@ -853,11 +861,15 @@ function bakeVertical(B, it, atlas) {
   }
 }
 
-// 유리창 글자: 판 없이 창 면 2cm 앞에 글자 1겹 + 아래 가는 색 띠
+// 유리면 글자는 2cm 앞에 한 겹 붙인다. 돌출한 로비에서만 뒷면을 어둡게 한다.
 function bakeWindow(B, it, atlas, S, mount) {
   const [f, t, hw, , yB, yT, , , name] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t + nx * mount, cz = f[1] + f[9] * t + nz * mount, h = yT - yB;
   atlas.solidUv(_su);
-  quad(B, cx, cz, nx, nz, .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
+  // A raised window decal can cross a pale mullion. Give its letters
+  // a tinted film and keep both the stripe and the ink in front of it.
+  const film = backedLetters(it);
+  if (film) quad(B, cx, cz, nx, nz, .02, -hw, hw, yB, yT, _su, lin('#233744'), 0);
+  quad(B, cx, cz, nx, nz, film ? .029 : .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
   const chars = [...name], slots = chars.map(ch => atlas.glyph(ch));
   let adv = 0;
   for (const sl of slots) adv += atlas.adv(sl);
@@ -869,7 +881,7 @@ function bakeWindow(B, it, atlas, S, mount) {
     pen += a * lh;
     if (!sl || chars[k] === ' ') continue;
     atlas.uv(sl, _uv);
-    quad(B, cx, cz, nx, nz, .022, c - q * .5, c + q * .5, yB + h * .55 - q * .5, yB + h * .55 + q * .5, _uv, faceC, 1);
+    quad(B, cx, cz, nx, nz, film ? .03 : .022, c - q * .5, c + q * .5, yB + h * .55 - q * .5, yB + h * .55 + q * .5, _uv, faceC, 1);
   }
 }
 
