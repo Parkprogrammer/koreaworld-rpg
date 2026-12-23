@@ -187,6 +187,99 @@ const instanceObjects = code => once(once(code, INST_UP, '\t\t\t\tinstances( obj
 
 		instances: instances,
 		update: update,`, 'WebGLObjects');
+// Normals and colours of still shapes go up in tighter numbers: 12 bytes a point are far more than a direction or a colour needs.
+// A normal takes 4 bytes (10 bits an axis, at most 0.06 degrees off), on Windows 8 (16 bits an axis, because Direct3D has no
+// signed 10 bit format and the driver would keep a wide copy). A colour takes 8 (16 bits a channel). Only whole sets of unit
+// vectors or of numbers from 0 to 1 qualify, so coded values stay as they are. The page's own arrays never change, and a shape that
+// is written again goes back to its plain form.
+const TIGHT_FN = `
+	const wide = typeof navigator === 'object' && /Windows/.test( navigator.userAgent );
+
+	// Null when a value does not fit.
+	function tighten( array, name ) {
+
+		const n = array.length / 3;
+		if ( name === 'color' ) {
+
+			const out = new Uint16Array( n * 4 );
+			for ( let i = 0, j = 0; j < out.length; j ++ ) {
+
+				const v = array[ i ++ ];
+				if ( ! ( v >= 0 && v <= 1 ) ) return null;
+				out[ j ] = v * 65535 + .5;
+				if ( ( j & 3 ) === 2 ) j ++;
+
+			}
+
+			return out;
+
+		}
+
+		const out = wide ? new Int16Array( n * 4 ) : new Uint32Array( n );
+		for ( let i = 0, j = 0; j < n; j ++ ) {
+
+			const x = array[ i ++ ], y = array[ i ++ ], z = array[ i ++ ], l = x * x + y * y + z * z;
+			if ( ! ( l > .98 && l < 1.02 || l === 0 ) ) return null;
+			if ( wide ) {
+
+				out[ j * 4 ] = Math.max( - 32767, Math.min( 32767, Math.round( x * 32767 ) ) );
+				out[ j * 4 + 1 ] = Math.max( - 32767, Math.min( 32767, Math.round( y * 32767 ) ) );
+				out[ j * 4 + 2 ] = Math.max( - 32767, Math.min( 32767, Math.round( z * 32767 ) ) );
+
+			} else out[ j ] = Math.max( - 511, Math.min( 511, Math.round( x * 511 ) ) ) & 1023
+				| ( Math.max( - 511, Math.min( 511, Math.round( y * 511 ) ) ) & 1023 ) << 10
+				| ( Math.max( - 511, Math.min( 511, Math.round( z * 511 ) ) ) & 1023 ) << 20;
+
+		}
+
+		return out;
+
+	}
+
+	function createTight( attribute, bufferType, name ) {
+
+		const array = attribute.array;
+		if ( name !== 'normal' && name !== 'color' || ! ( array instanceof Float32Array ) || attribute.itemSize !== 3 || attribute.usage !== gl.STATIC_DRAW
+			|| array.length < 192 || attribute.isInstancedBufferAttribute ) return null;
+		const data = tighten( array, name );
+		if ( data === null ) return null;
+		const buffer = gl.createBuffer();
+		gl.bindBuffer( bufferType, buffer );
+		gl.bufferData( bufferType, data, gl.STATIC_DRAW );
+		attribute.onUploadCallback();
+		return { buffer, type: name === 'color' ? gl.UNSIGNED_SHORT : wide ? gl.SHORT : gl.INT_2_10_10_10_REV, bytesPerElement: name === 'color' || wide ? 2 : 1,
+			version: attribute.version, size: array.byteLength, tight: true };
+
+	}
+
+	// The same buffer in plain numbers. Drawing setups made for the tight form are out of date then.
+	const forms = { epoch: 0 };
+	function loosen( data, attribute, bufferType ) {
+
+		gl.bindBuffer( bufferType, data.buffer );
+		gl.bufferData( bufferType, attribute.array, attribute.usage );
+		data.type = gl.FLOAT; data.bytesPerElement = 4; data.tight = false;
+		forms.epoch ++;
+		attribute.clearUpdateRanges();
+		attribute.onUploadCallback();
+
+	}
+`;
+const tightAttributes = code => [
+  ['\n\tfunction get( attribute ) {', TIGHT_FN + '\n\tfunction get( attribute ) {'],
+  ['function update( attribute, bufferType ) {', 'function update( attribute, bufferType, name ) {'],
+  ['buffers.set( attribute, createBuffer( attribute, bufferType ) );', 'buffers.set( attribute, createTight( attribute, bufferType, name ) || createBuffer( attribute, bufferType ) );'],
+  ['\t\t\tupdateBuffer( data.buffer, attribute, bufferType );', '\t\t\tif ( data.tight ) loosen( data, attribute, bufferType ); else updateBuffer( data.buffer, attribute, bufferType );'],
+  ['\t\tget: get,', '\t\tforms: forms,\n\t\tget: get,'],
+].reduce((c, [from, to]) => once(c, from, to, 'WebGLAttributes'), code);
+const tightGeometries = code => once(code, 'attributes.update( geometryAttributes[ name ], gl.ARRAY_BUFFER );', 'attributes.update( geometryAttributes[ name ], gl.ARRAY_BUFFER, name );', 'WebGLGeometries');
+const tightBindings = code => [
+  ['function WebGLBindingStates( gl, attributes ) {\n', 'function WebGLBindingStates( gl, attributes ) {\n\n\tconst forms = attributes.forms;\n'],
+  ['\t\tconst cachedAttributes = currentState.attributes;', '\t\tif ( currentState.epoch !== forms.epoch ) return true;\n\t\tconst cachedAttributes = currentState.attributes;'],
+  ['\t\tcurrentState.attributes = cache;', '\t\tcurrentState.epoch = forms.epoch;\n\t\tcurrentState.attributes = cache;'],
+  ['const normalized = geometryAttribute.normalized;\n\t\t\t\t\tconst size = geometryAttribute.itemSize;\n', ''],
+  ['\t\t\t\t\tconst buffer = attribute.buffer;', '\t\t\t\t\tconst normalized = attribute.tight || geometryAttribute.normalized;\n\t\t\t\t\tconst size = attribute.tight ? 4 : geometryAttribute.itemSize;\n\t\t\t\t\tconst buffer = attribute.buffer;'],
+].reduce((c, [from, to]) => once(c, from, to, 'WebGLBindingStates'), code);
 export function threeLeanPlugin() {
   return {
     name: 'seoul-three-lean',
@@ -204,7 +297,9 @@ export function threeLeanPlugin() {
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
       if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: instanceAttributes(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: tightAttributes(instanceAttributes(code)), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLGeometries\.js$/.test(id)) return { code: tightGeometries(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLBindingStates\.js$/.test(id)) return { code: tightBindings(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLShadowMap\.js$/.test(id)) return { code: slimShadow(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: dropShaderText(code), map: null };
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }

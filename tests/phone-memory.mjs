@@ -68,6 +68,25 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
 }
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
 assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMapSize\.x, _shadowMapSize\.y, \{ format: 1028 \} \);/);
+{ // still shapes: unit normals and colours from 0 to 1 travel in tighter numbers, anything else and anything rewritten stays plain
+  const { WebGLAttributes } = await load(lean('webgl/WebGLAttributes.js'));
+  let last; const gl = { ARRAY_BUFFER: 1, FLOAT: 5126, SHORT: 5122, UNSIGNED_SHORT: 5123, INT_2_10_10_10_REV: 36255, STATIC_DRAW: 35044, createBuffer: () => ({}), bindBuffer(t, b) { last = b; }, bufferData(t, a) { last.data = a.slice(); }, bufferSubData(t, o, a) { last.data.set(a); } };
+  const at = WebGLAttributes(gl), n = 300, unit = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = i * 2.4, y = 1 - 2 * i / (n - 1), r = Math.sqrt(1 - y * y); unit.set([r * Math.cos(a), y, r * Math.sin(a)], i * 3); col.set([i / (n - 1), .02, 1], i * 3); }
+  const { BufferAttribute } = await import('three'), send = (array, name) => { const b = new BufferAttribute(array, 3); at.update(b, 1, name); return [b, at.get(b)]; };
+  const [normal, N] = send(unit, 'normal'), [, C] = send(col, 'color');
+  assert.ok(N.tight && N.type === gl.INT_2_10_10_10_REV && N.buffer.data.byteLength === n * 4 && N.bytesPerElement * 4 === 4);
+  const axis = (v, s) => Math.max(-1, (v << (22 - s) >> 22) / 511);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) assert.ok(Math.abs(axis(N.buffer.data[i], k * 10) - unit[i * 3 + k]) < .00099, 'normal ' + i);
+  assert.ok(C.tight && C.type === gl.UNSIGNED_SHORT && C.buffer.data.length === n * 4 && C.bytesPerElement * 4 === 8);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) assert.ok(Math.abs(C.buffer.data[i * 4 + k] / 65535 - col[i * 3 + k]) < 8e-6);
+  const coded = col.slice(); coded[500] = 1.07; const long = unit.slice(); long[4] += .2;
+  for (const [a, name] of [[coded, 'color'], [long, 'normal'], [unit, 'position'], [new Float32Array(30), 'color']]) { const d = send(a, name)[1]; assert.ok(!d.tight && d.type === gl.FLOAT && d.buffer.data.length === a.length, name); }
+  const { epoch } = at.forms; unit[0] = 5; normal.needsUpdate = true; at.update(normal, 1, 'normal');
+  assert.ok(!N.tight && N.type === gl.FLOAT && N.bytesPerElement === 4 && N.buffer.data[0] === 5 && at.forms.epoch === epoch + 1, 'a rewritten shape goes back to plain numbers and old drawing setups end');
+  assert.match(lean('webgl/WebGLGeometries.js'), /attributes\.update\( geometryAttributes\[ name \], gl\.ARRAY_BUFFER, name \)/);
+  assert.match(lean('webgl/WebGLBindingStates.js'), /attribute\.tight \? 4 : geometryAttribute\.itemSize/);
+}
 { // a built program lets go of the text of its shaders: after the error check has read it, before the shaders are marked for deletion
   const c = lean('webgl/WebGLProgram.js'), at = t => { const i = c.indexOf(t); assert.ok(i > 0 && c.indexOf(t, i + 1) < 0, t); return i; };
   const checked = at('programLog: programLog');
