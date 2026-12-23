@@ -28655,7 +28655,7 @@
     {
       "path": "models/heroes/palace-temple-baekhwasa.glb",
       "watermarkId": "models/heroes/palace-temple-baekhwasa.glb",
-      "sha256": "7616e4013de414adc86b24bba15e21f1f46eef24b43a181915a293eedb7c051d",
+      "sha256": "80b31990974671a68fb0b64ea580458fdd87be2394a4fde02f31eea10a03e1cb",
       "bytes": 269676,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28696,7 +28696,7 @@
     {
       "path": "models/heroes/palace-temple-bodeoksa.glb",
       "watermarkId": "models/heroes/palace-temple-bodeoksa.glb",
-      "sha256": "20869cf7b6d7ad54c97443d35db7f89f34f6357cf9102a763fb920d4301f630f",
+      "sha256": "be64a7797770820fb42caed3503e4219b599fabd1d806834edea051e9476e170",
       "bytes": 249168,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28737,7 +28737,7 @@
     {
       "path": "models/heroes/palace-temple-bongeunsa-eunpyeong.glb",
       "watermarkId": "models/heroes/palace-temple-bongeunsa-eunpyeong.glb",
-      "sha256": "bdf7b78a8217b5b2c741cd2396b3ff87cc515bb81927a95b57f7f0a4c84f4cdc",
+      "sha256": "024ab458f66e97e805c1c9436b8fe4ee7859b56c05128fcca3f99a1920433712",
       "bytes": 231644,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28778,7 +28778,7 @@
     {
       "path": "models/heroes/palace-temple-bongwonsa.glb",
       "watermarkId": "models/heroes/palace-temple-bongwonsa.glb",
-      "sha256": "096b506492d8e97b6ba4e82f98ca16f9e16eb1e829209034dc008bb1cf524883",
+      "sha256": "f13af47e7c34aacfcd203383d39eb390754ed7b6bfb747de42e2981ec36eaeb2",
       "bytes": 353176,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28831,7 +28831,7 @@
     {
       "path": "models/heroes/palace-temple-cheongaesa.glb",
       "watermarkId": "models/heroes/palace-temple-cheongaesa.glb",
-      "sha256": "b73b64af9f8d52b2fe9b4a852c0758971a4841cb9358347db2030539648c8121",
+      "sha256": "f7ab9ddf4a6151da5de7f18b6ad97bf0af477d1020ffb74d0ccf3b30171e5ed1",
       "bytes": 211500,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28872,7 +28872,7 @@
     {
       "path": "models/heroes/palace-temple-cheongnyangsa.glb",
       "watermarkId": "models/heroes/palace-temple-cheongnyangsa.glb",
-      "sha256": "df75b73582025bff14a85f4f0f04401f9d8f659f91bee737f1aaa0133582e494",
+      "sha256": "c154fba031764438a48afd0d1012188b18233b404816e02f172c0634bf2a12aa",
       "bytes": 332244,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28925,7 +28925,7 @@
     {
       "path": "models/heroes/palace-temple-doseonsa-nowon.glb",
       "watermarkId": "models/heroes/palace-temple-doseonsa-nowon.glb",
-      "sha256": "30ba8c0ea347b7ca77d1cb153ef219c3d17a04a2690f377c7920dd9da7e3bd8f",
+      "sha256": "445c07d0f4f04c08ef67b377b174a21419cc44882eb6013c82d1c078cc6ce54d",
       "bytes": 242808,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -28966,7 +28966,7 @@
     {
       "path": "models/heroes/palace-temple-doseonsa.glb",
       "watermarkId": "models/heroes/palace-temple-doseonsa.glb",
-      "sha256": "3b7a182d477274b47c523d14e69bdfec1331c4cc3b586b4d49f1c265c0ae5a7a",
+      "sha256": "7907df07ad27ea31f7a42535b1fb0baf004fc7a2fdd9a45137010bcc7bed2a7e",
       "bytes": 262192,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29019,7 +29019,7 @@
     {
       "path": "models/heroes/palace-temple-gwaneumsa-eunpyeong.glb",
       "watermarkId": "models/heroes/palace-temple-gwaneumsa-eunpyeong.glb",
-      "sha256": "36822b9125a20a54f7f373212c84f9f51bad580a7b357aeed08744628bab7936",
+      "sha256": "4fc609c2ace13f3098aea973610afa1d98c0cdc98e8dfbdafc3a4021166c38c4",
       "bytes": 283140,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29072,7 +29072,7 @@
     {
       "path": "models/heroes/palace-temple-gwaneumsa-gwanak.glb",
       "watermarkId": "models/heroes/palace-temple-gwaneumsa-gwanak.glb",
-      "sha256": "c00cd6824383decaaec966f85fb1865740075bece61c38ff6b903626060b90bd",
+      "sha256": "cacc25a9730f901daff3b9beaf4dbee2eee6cc4e6a646984fab59a4f0c5e65ae",
       "bytes": 292276,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29113,7 +29113,7 @@
     {
       "path": "models/heroes/palace-temple-hangnimsa.glb",
       "watermarkId": "models/heroes/palace-temple-hangnimsa.glb",
-      "sha256": "75ad1572d9de34ae9af2e69bca46cefb0cf136cb16fc450138da4fa7c0a39e81",
+      "sha256": "ff15079b0a8ad5181cdc0003714364c512d11a86e65eb54a3c6ef508b54e4965",
       "bytes": 272676,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29154,7 +29154,7 @@
     {
       "path": "models/heroes/palace-temple-hwagyesa.glb",
       "watermarkId": "models/heroes/palace-temple-hwagyesa.glb",
-      "sha256": "33efa47a056c55a331a422f4e9b0e5977bc94573f9009b11e4eb64af2cb2a23b",
+      "sha256": "e2c56155002103de85c0e6470e2e4c5e093bc324a92682b6f43d8ad7d62d0d23",
       "bytes": 295840,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29207,7 +29207,7 @@
     {
       "path": "models/heroes/palace-temple-jeonggaksa.glb",
       "watermarkId": "models/heroes/palace-temple-jeonggaksa.glb",
-      "sha256": "a304f5313fd2876519605ab21d8d59e4cd46109aacd8eb75539a668e7e2a7864",
+      "sha256": "16e9216d5eb1b61449132cb4488ebb25497287f0eb4068c790356b0df925b88d",
       "bytes": 228112,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29248,7 +29248,7 @@
     {
       "path": "models/heroes/palace-temple-jingwansa.glb",
       "watermarkId": "models/heroes/palace-temple-jingwansa.glb",
-      "sha256": "a71e93e5ac31e3027248c7ba008555e6b15cdb07560488f6809aa1260f8ed48a",
+      "sha256": "d7861372439d48bda43979e14aa62b0315d3df18abe99482ebacb0d262c88481",
       "bytes": 406420,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29301,7 +29301,7 @@
     {
       "path": "models/heroes/palace-temple-mitasa-gangseo.glb",
       "watermarkId": "models/heroes/palace-temple-mitasa-gangseo.glb",
-      "sha256": "9ef9e781d1a35c9ade3d2e955f238e4af4cc995d737b3884e438e7c5843f84ee",
+      "sha256": "cb24e0c677bfbee363a98aa487c03444c53633380b148a35829df04bcd488c6d",
       "bytes": 265064,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29342,7 +29342,7 @@
     {
       "path": "models/heroes/palace-temple-mitasa.glb",
       "watermarkId": "models/heroes/palace-temple-mitasa.glb",
-      "sha256": "7f2a4d330d00b3528ad545b751f07fbb2e26b038d949cc4620fc2d2c051e5362",
+      "sha256": "443d2e034d9b4ba8798efe47d8fd4426dacd771403c4f29b7b35a4da1e81a52c",
       "bytes": 259388,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29383,7 +29383,7 @@
     {
       "path": "models/heroes/palace-temple-naewonsa.glb",
       "watermarkId": "models/heroes/palace-temple-naewonsa.glb",
-      "sha256": "39d625614ccdbc640a3525eadb17bd0b0168322f2e49821ab685622f77544d77",
+      "sha256": "57cf0cdf22b6ecf9399152d27f00239598237f7ac7160bb7448e7a65c01184af",
       "bytes": 252264,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29477,7 +29477,7 @@
     {
       "path": "models/heroes/palace-temple-seollimsa.glb",
       "watermarkId": "models/heroes/palace-temple-seollimsa.glb",
-      "sha256": "677235adabdef4b5a22399338e448f2ef957e9e7a69622070ed988e89ec02e80",
+      "sha256": "a722835fee04c038586be219238cfc0a29545d953206ad31ee36e41fc8c74abc",
       "bytes": 274284,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29530,7 +29530,7 @@
     {
       "path": "models/heroes/palace-temple-seungnaksa.glb",
       "watermarkId": "models/heroes/palace-temple-seungnaksa.glb",
-      "sha256": "32c6f2b4c9dd6967e1fbb83dabe79ba5b92c5be3acace1d6015077b21190798e",
+      "sha256": "641be832be06d88bb30768c795c74539be8f5d8f40b98dca51d4a3136794a7b9",
       "bytes": 264496,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29571,7 +29571,7 @@
     {
       "path": "models/heroes/palace-temple-songamsa.glb",
       "watermarkId": "models/heroes/palace-temple-songamsa.glb",
-      "sha256": "1a34e4dc730bac3494b291c4e3099b4e71a59cd53bb6431c0f8ff98f7efdbec3",
+      "sha256": "4d232c992a161a815dd8c08c2bae04f7c27282948311648bb23fafe71c73c167",
       "bytes": 305460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29612,7 +29612,7 @@
     {
       "path": "models/heroes/palace-temple-wontongsa.glb",
       "watermarkId": "models/heroes/palace-temple-wontongsa.glb",
-      "sha256": "8f34e5b5b9f0411baf110a5cb2c5de6317a80831b7cfdd7a0a362a34bbdaea83",
+      "sha256": "9384b1de0c4c6e3de87f6f88e172c83ef4b7545da81834cbf6bfae83a84ef560",
       "bytes": 277428,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29653,7 +29653,7 @@
     {
       "path": "models/heroes/palace-temple-yaksasa.glb",
       "watermarkId": "models/heroes/palace-temple-yaksasa.glb",
-      "sha256": "8e890965c5c624f2db50c863259ab030a94b7bf439c5e3de18addd138c15248a",
+      "sha256": "3a8d9651d83e7809edd552dadaad1d88790227f22557e707db01edd9c137cd59",
       "bytes": 147764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29694,7 +29694,7 @@
     {
       "path": "models/heroes/palace-temple-yaksusa.glb",
       "watermarkId": "models/heroes/palace-temple-yaksusa.glb",
-      "sha256": "e77c2351a4a619ac79d10512baa0c23f5d86f7d7b723b45c2663315e02b8aa23",
+      "sha256": "997eda9dcaffa1824724f6731920f835d26517ebf8681a3293a763346ebb0869",
       "bytes": 285652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29747,7 +29747,7 @@
     {
       "path": "models/heroes/palace-temple-yeongchwisa.glb",
       "watermarkId": "models/heroes/palace-temple-yeongchwisa.glb",
-      "sha256": "68faef6fc8f4745748bc477fbb7b01c8dc9844cea7acb1d7cbc13f699fc13436",
+      "sha256": "380d8010e763b947e189ad64dbae1ebfa435a174cf1c0e9542605a6a44776899",
       "bytes": 252864,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29788,7 +29788,7 @@
     {
       "path": "models/heroes/palace-temple-yeonhwasa.glb",
       "watermarkId": "models/heroes/palace-temple-yeonhwasa.glb",
-      "sha256": "0701a2e92c15bd901a40feca24a2262a40b9dae02d3b430b360d8975d0f151a5",
+      "sha256": "2c42811ea14cdfeeb0050cbab50733c1dc46fef7b2883e7a1b557cb71bd123b5",
       "bytes": 333512,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -29829,7 +29829,7 @@
     {
       "path": "models/heroes/palace-temple-yeoraesa.glb",
       "watermarkId": "models/heroes/palace-temple-yeoraesa.glb",
-      "sha256": "84bb41ec97e281536b50a7929e11e36d053a565376d48ab7fcfc3ae7b569143b",
+      "sha256": "005fb8096513522e402ce5276215d9701266ca4e6aba31712ba8bf25a1a6f2df",
       "bytes": 260820,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
