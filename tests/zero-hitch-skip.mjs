@@ -10,7 +10,7 @@ let skew = 0;
 performance.now = () => realNow() + skew;
 
 // three의 순서를 흉내 낸다: 프로그램을 info.programs에 넣고, 그릴 때 getUniforms로 처음 쓴다(준비 전이면 여기서 막힌다)
-function rig({ ext = true } = {}) {
+function rig({ ext = true, gl = null } = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), log = { drawn: [], blocked: 0 };
   const renderer = {
     shadowMap: { enabled: true }, info: { programs: [] }, properties: { get: () => ({}) }, extensions: { has: () => ext }, compile: () => [],
@@ -21,6 +21,7 @@ function rig({ ext = true } = {}) {
     },
     render(sc, cam) { for (const [s, m] of this.list) this.renderBufferDirect(cam, s === 'scene' ? scene : s, null, m, m.obj ||= {}); },
     list: [],
+    ...(gl && { getContext: () => gl }),
   };
   const program = mat => ({ isReady: () => !!mat.ready, getUniforms() {
     assert.equal(this, mat.p, 'the deferred call keeps its WebGL program');
@@ -64,6 +65,19 @@ await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한
   assert.deepEqual(took, ['lamp a', 'pool', 'late', 'late']); assert.equal(most, 2, 'two at a time when each takes 1.5 ms');
   assert.equal(night.visible, false); assert.equal(late.visible, false);
   zh.dispose();
+});
+await test('새 셰이더는 한 프레임에 셋까지만 쓰고, 앞 화면이 아직 그려지는 중이면 다음으로 미룬다', () => {
+  const syncs = [], gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, UNSIGNALED: 3, isContextLost: () => false,
+    fenceSync() { const s = { v: 3 }; syncs.push(s); return s; }, getSyncParameter: s => s.v, deleteSync(s) { s.gone = 1; } };
+  const { renderer, log, zh } = rig({ gl }), all = [...'abcdefgh'].map(name => ({ name, ready: 1 }));
+  renderer.list = all.map(m => ['scene', m]);
+  const frame = () => { log.drawn.length = 0; zh.renderFrame(); return log.drawn.join(''); };
+  assert.equal(frame(), 'abc'); assert.equal(syncs.length, 1);
+  assert.equal(frame(), 'abc', 'the card is still busy'); assert.equal(syncs.length, 1, 'one fence at a time');
+  syncs[0].v = 4; assert.equal(frame(), 'abcdef'); assert.ok(syncs[0].gone); assert.equal(syncs.length, 2);
+  assert.equal(frame(), 'abcdef'); skew += 1100;
+  assert.equal(frame(), 'abcdefgh', 'a fence that never answers holds nothing back for more than a second');
+  assert.equal(log.blocked, 0); zh.dispose();
 });
 await test('한 번만 그리는 그림은 건너뛰지 않는다', () => {
   const { renderer, scene, camera, log, zh } = rig();

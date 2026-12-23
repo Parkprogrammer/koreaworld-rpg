@@ -71,7 +71,15 @@ export function createZeroHitch({ renderer, scene, camera }) {
   let readyAt = 0;
   // 준비가 끝난 셰이더도 처음 쓸 때 유니폼 목록을 GPU 프로세스에 물어보느라 메인 스레드가 선다. 새 거리에서 수십 개가 한 프레임에 몰리지 않게
   // 한 프레임에 FIRST ms까지만 처음 쓰고 나머지는 다음 프레임에 그린다. 로딩 화면 뒤에서는 제한하지 않는다.
-  const FIRST = 5; let firstMs = 0, covered = false;
+  // 유니폼을 묻는 호출은 GPU 프로세스에 밀린 일이 끝날 때까지 돌아오지 않는다(M5 맥에서 호출 하나가 80 ~ 190 ms). 그래서 앞서 낸 화면이 다
+  // 그려졌을 때만(fence) 새 셰이더를 쓰고, 첫 그리기에서 GPU가 파이프라인을 만드는 시간은 여기서 보이지 않으므로 한 프레임에 FEW개까지만 쓴다.
+  const FIRST = 5, FEW = 3; let firstMs = 0, firstN = 0, covered = false, fence = null, fenceAt = 0, behind = false;
+  const ask = () => {
+    if (!gl?.fenceSync || !gl.getSyncParameter) return;
+    if (fence && (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.UNSIGNALED || performance.now() - fenceAt > 1000)) { gl.deleteSync(fence); fence = null; }
+    behind = !!fence;
+  };
+  const mark = () => { if (!fence && gl?.fenceSync && !gl.isContextLost?.()) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); fenceAt = performance.now(); } };
   if (renderer?.debug && gl?.getProgramParameter) renderer.debug.checkShaderErrors = false; // 로그 세 번의 동기 왕복 대신 아래에서 링크 결과만 본다
   const linked = p => {
     if (!gl?.getProgramParameter || !p.program || gl.getProgramParameter(p.program, gl.LINK_STATUS) !== false || gl.isContextLost()) return;
@@ -83,12 +91,12 @@ export function createZeroHitch({ renderer, scene, camera }) {
       if (skipOk && catching) { // 바로 아래 rbd가 받을 때만 던진다
         const t = performance.now(), ok = !wait || p.isReady();
         if (ok) readyAt = t;
-        if (!ok && (patient || t - Math.max(t0, readyAt) < 4000 && t - t0 < 30000) || ok && !covered && firstMs >= FIRST) throw SKIP;
+        if (!ok && (patient || t - Math.max(t0, readyAt) < 4000 && t - t0 < 30000) || ok && !covered && (firstMs >= FIRST || firstN >= FEW || behind)) throw SKIP;
       }
       p.getUniforms = gu;
       const t = performance.now();
       try { return gu.call(p); } // Three.js stores first-use diagnostics on the program.
-      finally { linked(p); firstMs += performance.now() - t; }
+      finally { linked(p); firstMs += performance.now() - t; firstN++; }
     };
   };
   // three는 새 프로그램을 info.programs에 push한다. 컨텍스트가 복구되면 배열이 새로 생기므로 프레임마다 같은 배열인지 본다.
@@ -146,12 +154,12 @@ export function createZeroHitch({ renderer, scene, camera }) {
   if (skipOk || rbd0 && gl) renderer.renderBufferDirect = rbd;
   hookPrograms();
   function renderFrame() {
-    hookPrograms(); firstMs = 0;
+    hookPrograms(); firstMs = firstN = 0; ask();
     if (!skipOk) { lastSkips = 0; frameN++; return renderer.render(scene, camera); }
     skips = 0; frameOn = true;
     try { renderer.render(scene, camera); }
     catch (e) { skipOff(); throw e; }
-    finally { frameOn = false; lastSkips = skips; frameN++; }
+    finally { frameOn = false; lastSkips = skips; frameN++; mark(); }
   }
   // 본 화면과 같은 장면을 다른 카메라로 찍는 곳(유리에 비칠 거리 촬영)도 덜 된 셰이더를 기다리지 않는다. 빠진 물체 수를 돌려준다.
   function partial(draw) {

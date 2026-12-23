@@ -1,11 +1,11 @@
 // Every picture of the realistic people, for single bodies (people.js) and for the shared stacks of the crowd (art.js).
-// Cloth and skin are kept packed on the graphics chip. Masks whose channels have nothing to do with each other stay plain,
-// except hair and brows: those say only two things, and two channels pack without mixing.
+// Cloth and skin are kept packed on the graphics chip. The weaves stay plain: their channels have
+// nothing to do with each other and packing would mix them. Hair and brows say only two things, and two channels pack without mixing.
 import { kindOf, FORMAT } from './squeeze.js';
 
 const LARGE = /^(close|marks|skin-[fm]|.+-[cn])$/; // on a phone these come at half their width, as sharp as the closest people of its street
 const REST = 1e4; // ms after which workers without work are let go, each holds several megabytes
-const PAIR = /^(strand|hairline)$/, PLAIN = /^(eye|close|marks|weave-.+)$/, SPARE = 16, HANDS = 2; // cloth pictures kept after nobody wears them, workers
+const PAIR = /^(strand|hairline)$/, PLAIN = /^(weave-.+)$/, SPARE = 16, HANDS = 2; // cloth pictures kept after nobody wears them, workers
 export const useOf = name => (PAIR.test(name) ? 'pair' : PLAIN.test(name) ? 'mask' : /-n$/.test(name) ? 'slope' : 'colour');
 
 // later: resolves when the first rush of loading is over. Until then single bodies wear the small pictures.
