@@ -1,7 +1,7 @@
 // Seoul metro boarding and alighting by station and hour -> public/data/seoul-metro-hours.json
 // Source: Seoul Open Data Plaza OA-12252 (서울시 지하철 호선별 역별 시간대별 승하차 인원 정보, lines 1 to 9 run by Seoul's agencies,
 // one row per station, line and month, card taps summed over the month; licence 공공누리 제1유형).
-// Download (no key needed): node scripts/build-seoul-metro-hours.mjs --fetch=202511 saves raw/seoul/transit/subway-hourly-202511.csv
+// Download (no key needed): node scripts/build-seoul-metro-hours.mjs --fetch=202611 saves raw/seoul/transit/subway-hourly-202611.csv
 // (git-ignored), then the same command without --fetch, or with --ym=YYYYMM, builds the table.
 // Output: st[name] = [on24, off24], daily means (the month's total / its days) for the game stations of public/data/subway-stations.json,
 // summed over the lines in the source; hour i is i:00 to i:59. Stations of other operators' lines (Shinbundang, airport railroad,
@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
-const FETCH = arg('fetch', ''), YM = arg('ym', FETCH || '202511');
+const FETCH = arg('fetch', ''), YM = arg('ym', FETCH || '202611');
 const RAW = `raw/seoul/transit/subway-hourly-${YM}.csv`, OUT = 'public/data/seoul-metro-hours.json';
 
 if (FETCH) {
