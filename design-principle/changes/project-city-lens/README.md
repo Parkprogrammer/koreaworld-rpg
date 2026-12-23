@@ -1,6 +1,6 @@
 # 서울 풍경과 연구 결과 / Seoul views and study results
 
-[Before a9f2c36dd](https://github.com/yj-yu/koreaworld-rpg/commit/a9f2c36dd33a6cf8f8cbe9278e1efc2d6ee8ac51) / [After e1381e149](https://github.com/yj-yu/koreaworld-rpg/commit/e1381e149653330d0bb734ce0df52931efc92c27) / [시나리오 / Scenario](review.mjs)
+[Before 65d7e0ff4](https://github.com/yj-yu/koreaworld-rpg/commit/65d7e0ff43dfe6986d9b539fabe56540c5d0bd17) / [After 1a1724e38](https://github.com/yj-yu/koreaworld-rpg/commit/1a1724e38de956efaaa54886faac5de02fd459c4) / [시나리오 / Scenario](review.mjs)
 
 ## 한국어
 
@@ -39,17 +39,21 @@ The cover shows Namsan at a simulated 19:33 in summer. Its framing changes betwe
 
 ## 재현 / Reproduce
 
-두 버전의 `public/`을 각 주소에서 정적으로 제공합니다. URL 끝에 슬래시를 포함하세요.
+각 버전의 `public/`을 해당 포트의 `/koreaworld-rpg/`에서 정적으로 제공합니다. URL 끝에 슬래시를 포함하세요.
 
-Serve the two versions of `public/` on separate ports. Use a trailing slash on both project URLs.
+Serve each version of `public/` at `/koreaworld-rpg/` on its own port. Use a trailing slash on both project URLs.
 
 ```sh
-UI_BROWSER_CHANNEL=chrome npm run ui:visual -- --before http://127.0.0.1:5331/project/ --after http://127.0.0.1:5332/project/ --scenario design-principle/changes/project-city-lens/review.mjs --out out/project-review
+UI_BROWSER_CHANNEL=chrome npm run ui:visual -- --before http://127.0.0.1:5331/koreaworld-rpg/project/ --after http://127.0.0.1:5332/koreaworld-rpg/project/ --scenario design-principle/changes/project-city-lens/review.mjs --out out/project-review
 ```
 
 [촬영 스크립트 / Camera settings](../../../scripts/project-scenes.mjs) / [미리보기 / Thumbnails](../../../scripts/project-previews.mjs)
 
 ## 현장에서 시작 / Street arrivals
+
+강남역에서는 안내판 글자가 선명하게 보이도록 했습니다. 입간판과 배달 오토바이는 출구 계단과 진입로를 비웁니다.
+
+At Gangnam, station nameplates stay legible and shop displays and parked delivery bikes stay clear of the stairs and approach.
 
 장소 이름을 눌러 게임을 시작하면 강남역 출구, 광화문 월대나 산책로 쪽을 향합니다. 남산과 한강의 길은 게임 지도에 있는 지상 경로이고 광화문은 월대 앞입니다. 사용자가 다른 시작 지점을 고르면 링크에 담긴 방향을 적용하지 않습니다.
 
