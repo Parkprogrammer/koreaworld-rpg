@@ -71,9 +71,9 @@ export function readTrees(buf) {
   return out;
 }
 export const RIVER = { hedge: 'lawn', fence: 'lawn', yew: 'silver', balls: 'lawn', azalea: 'muhly' };
-// Apartment estates: clipped beds between the slabs, no fences or tall grass. Rows 11 m apart, two trees in three stand.
+// Apartment estates: clipped beds between the slabs, no fences or tall grass. Rows 11 m apart, every other tree stands.
 export const ESTATE = { fence: 'azalea', silver: 'yew', muhly: 'balls' };
-const ROW = 11, PACE = 6.5, SHARE = .66;
+const ROW = 11, PACE = 6.5, SHARE = .5;
 export function readGreen(buf) {
   const v = new DataView(buf), out = new Map();
   for (let t = v.getUint16(0, true), o = 2; t--; o += 84) out.set('e' + v.getInt16(o, true) + ',' + v.getInt16(o + 2, true), { yaw: v.getUint8(o + 4) / 255 * Math.PI / 2, bits: new Uint8Array(buf, o + 5, 79) });
