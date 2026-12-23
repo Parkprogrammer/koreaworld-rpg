@@ -330,11 +330,16 @@ export function installGround(terrain) {
   // vegetation.mjs owns everything after this marker.
   terrain[0] = once(terrain[0], '/* surface scans */', ground + '\n/* surface scans */');
   let c = terrain[1];
+  // Edges of open lots wander by about a metre. Stall directions come in 16 steps of a quarter turn (cover 16 to 31).
+  c = once(c, 'max(vColor.r,max(vColor.g,vColor.b))))*step', 'max(vColor.r,max(vColor.g,vColor.b))+uRoadAge*(.014*(tMi-.5)+.012*(tMs-.5))))*step');
+  c = once(c, 'clamp((pR-1.001)/.02,0.,1.)', 'clamp(floor((pR-1.001)*750.+.5)/16.,0.,1.)');
   c = once(c, 'lotAsphalt=tAs;\n', `lotAsphalt=tAs;
 // Land without houses, such as depots and storage yards: old asphalt and gravel in ragged fields, with the
 // tracks of lorries and dry weeds. What really lies there is not known, so this is an estimate.
 float bare=0.,far=distance(vTrW,cameraPosition);
-if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5){
+// Railway yards (cover 33 in src/chunk-format.js, dark with r / b = 1.23): crushed stone, browner under brake dust and oil.
+float hue=vColor.r/max(vColor.b,1e-3),ballast=S(1.13,1.18,hue)*(1.-S(1.29,1.36,hue))*(1.-S(.16,.2,vColor.r+.03*(tMi-.5)))*tU;
+if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   bare=S(.12,.5,surfaceRead(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.)).b)*tU*(1.-S(550.,900.,far));
   if(bare>.001){
     float old=S(.40,.45,tMc+.2*(tMs-.5)+.07*(tMi-.5));
@@ -348,9 +353,22 @@ if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5){
   }
 }
 `);
-  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=1.-bare;');
+  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=1.-max(bare,ballast);');
   // One grid of stones at a time: the enlarged photograph of pavers stays for devices without the map.
-  c = once(c, 'float paving=uStreetGrain*uF*(1.-tAs);', 'float aged=step(.5,uRoadAge),paving=uStreetGrain*uF*(1.-tAs)*(1.-aged);');
+  c = once(c, 'float paving=uStreetGrain*uF*(1.-tAs);', `float aged=step(.5,uRoadAge);
+// Asphalt of open lots bleaches in broad fields and turns a little brown with dust.
+// The rim between two covers is a dark mix of both colours: lift it to the tone of the ground outside.
+if(aged>.5){
+  float rim=clamp(.205/max(max(vColor.r,vColor.b),.12),1.,1.6);
+  tB*=mix(1.,rim,tU*(1.-max(tAs,ballast))*(1.-S(1.24,1.3,hue)));
+  tB=mix(tB,tB*vec3(1.1,1.07,1.)*(.74+.36*tMc),tAs);
+}
+if(ballast>.001){
+  float grit=1.-S(.01,.06,uFw),bank=(trN(r03(vTrL.xz,5.,1024.))-.5)*(1.-S(.06,.25,uFw)),lump=trN(r03(vTrL.xz,23.,1024.))-.5,chip=trH(floor(r03(vTrL.xz,41.,1024.)+lump))-.5;
+  vec3 bed=mix(vec3(.17,.158,.14),vec3(.125,.108,.088),S(.35,.7,tMs))*(.88+.24*tMi);
+  tB=mix(tB,bed*(1.+grit*(.7*chip+.9*lump)+.5*bank),ballast);
+}
+float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);`);
   c = once(c, `  tB*=mix(vec3(1.),stone,lotStone);
   lotGroove=max(lotGroove,lotStone*mortar);`, `  if(aged>.5){
     // Laid along the walls around it (src/lot-grid.js), so the joints meet the buildings squarely.
