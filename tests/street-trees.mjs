@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import sharp from 'sharp';
 import { growTree, readTrees, LEVELS } from '../public/props-ext/tree-grow.js';
 import { createStreetTrees, sprayCell } from '../public/props-ext/street-trees.js';
-import { leafTone, paintLeaves } from '../public/props-ext/street-tree-work.js';
+import { fillClear, leafTone, paintLeaves } from '../public/props-ext/street-tree-work.js';
 import { parseStreetTrees } from '../src/street-trees.js';
 import { markCherry } from '../src/tree-wind.js';
 import { CHERRY_SHARE } from '../src/season.js';
@@ -60,6 +60,11 @@ assert.deepEqual(mean(summer, 11), mean(data, 11), 'pine needles stay as photogr
 assert.equal(share({ k: 'bare' }, 'pine'), 1);
 for (let c = 3; c < 11; c++) { const [r, g, b] = mean(summer, c); assert.ok(g > r * 1.1 && r > b, 'green leaves in cell ' + c); }
 assert.deepEqual(mean(summer, 1), twig);
+// Clear texels take the colour of their cell, or the small mips darken the crown with distance.
+for (let i = 0; i < summer.length; i += 4) if (!summer[i + 3]) summer[i] = summer[i + 1] = summer[i + 2] = 0; // as a canvas returns them
+const drawn = mean(summer, 5); fillClear(summer, 2048);
+assert.deepEqual(mean(summer, 5), drawn, 'the leaves themselves keep their colour');
+{ const o = (512 * 2048 + 512 + 2) * 4; assert.equal(summer[o + 3], 0); for (let k = 0; k < 3; k++) assert.ok(Math.abs(summer[o + k] - drawn[k]) < 4, 'clear texel ' + summer.slice(o, o + 3)); }
 
 // 4. In the scene: near trees move to the detailed meshes, and the shader circle covers exactly those.
 let run;
