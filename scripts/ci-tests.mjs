@@ -50,7 +50,7 @@ const seconds = {
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 45,
-  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 10, 'webgpu-pace': 1, 'korea-crowd-time': 11, 'station-facades': 11,
+  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'korea-crowd-time': 11, 'station-facades': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
   'webgpu-weather': 60, 'scene-cost': 60, 'memory-growth': 240,
@@ -358,7 +358,7 @@ const owners = [
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^public\/lib\/canvas-rest\.js$/, ['canvas-rest', 'metro-sign-rest']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
-  [/^public\/lib\/geometry-rest\.js$/, ['geometry-rest']],
+  [/^(?:public\/lib\/geometry-rest\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
@@ -405,6 +405,8 @@ const owners = [
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^(?:src\/gltf-three\.js|scripts\/build-gltf-ext\.mjs|public\/lib\/(?:gltf-loader|picture-release|picture-stream)\.js)$/, ['gltf-release']],
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^public\/app-ext\/fountains\.js$/, ['webgpu-parity']],
+  [/^(?:src\/landmarks\/index\.js|public\/(?:app-ext\/fountains\.js|models\/heroes\/(?:gwanghwamun-(?:square|statues)|cheonggye-plaza)\.glb))$/, ['fountains', 'gwanghwamun-square', 'cheonggye-falls']],
   [/^(?:src\/landmarks\/(?:index|palace-detail)\.js|tests\/helpers\/landmark-meshes\.mjs)$/, ['landmark-disposal']],
   [/^(?:scripts\/(?:gen-boramae-park|lib\/(?:boramae-(?:park|north|south|hall|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:omni|twin-wings|construction-hall|arch|park-square)\.glb)$/, ['boramae-park']],
   [/^(?:scripts\/(?:gen-boramae-east|lib\/(?:boramae-(?:east|east-roofs|oval|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:academy|oval|terrace)\.glb)$/, ['boramae-east']],
@@ -431,6 +433,8 @@ const owners = [
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_[67]_18|height_3_9)\.bin)$/, ['nambu-terminal-towers']],
   [/^(?:scripts\/(?:gen-haengdang-towers|lib\/(?:haengdang-(?:towers|arcade|homes|glass)|tower-lobby|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/door-sills\.mjs|public\/models\/heroes\/seoul-forest-sharp-10[123]\.glb)$/, ['haengdang-towers']],
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_10_2|height_5_[01])\.bin)$/, ['haengdang-towers']],
+  [/^(?:scripts\/(?:gen-yeouido-riverside|lib\/(?:yeouido-riverside-(?:63-ro|doors|glass|richensia)|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/fitted-towers\.mjs|public\/models\/heroes\/yeouido-(?:richensia|river-tower|combi)\.glb)$/, ['yeouido-riverside']],
+  [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-7_10|height_-4_5)\.bin)$/, ['yeouido-riverside']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_(?:19|20)_-(?:7|8)|height_(?:9|10)_-4)\.bin)$/, ['mangu-road']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-10_16|height_-5_8)\.bin)$/, ['boramae-park', 'boramae-east']],
   [/^(?:scripts\/(?:gen-saemunan-offices|lib\/(?:saemunan-(?:offices|glass|roofs|lobby|east|west)|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/saemunan-(?:heungkuk|concordian|s-tower|officia)\.glb)$/, ['saemunan-offices']],
@@ -649,8 +653,8 @@ export function executionPlan(names, hosted = false) {
     }
   }
   const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
-  // Each backend by itself. Together they take up to eight minutes on a runner, longer than one test may.
-  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['webgl2', 'webgpu'].map(mode => ({ name, args: ['--' + mode] })) : [{
+  // Each backend and part by itself, the long ones first. One backend as a whole takes longer on a runner than one test may.
+  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => ({ name, args: ['--' + mode, '--' + part] }))) : [{
     name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
   }]);
 }
