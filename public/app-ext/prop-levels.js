@@ -199,9 +199,11 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
       const n = e.mesh.count;
       // Pages with one place per possible instance leave everybody else where they are.
       if (own && fixed) {
-        e.offset = place; place += e.mesh.instanceMatrix.count; e.drawn = true;
+        // New tables start at version 0 again, and longer ones before this source move its places: both are sent anew, colours too.
+        const { instanceMatrix: at, instanceColor: ink } = e.mesh;
+        if (e.count !== n || e.offset !== place || e.at !== at || e.ink !== ink) e.version = e.tint = -1;
+        e.offset = place; place += at.count; e.count = n; e.at = at; e.ink = ink; e.drawn = true;
         if (n) { active.push(e); total += n; }
-        if (e.count !== n) { e.count = n; e.version = -1; }
         continue;
       }
       // Never split or cut a slot. One that does not fit stays on its usual mesh.
