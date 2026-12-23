@@ -37,6 +37,29 @@ try {
       if (save) { const ppm = Buffer.alloc(W * H * 3); for (let i = 0; i < W * H; i++) a.copy(ppm, i * 3, i * 4, i * 4 + 3); fs.writeFileSync(path.join(save, `${mode}-${name}.ppm`), Buffer.concat([Buffer.from(`P6 ${W} ${H} 255\n`), ppm])); }
       return a;
     };
+    // The sun shadow on a page that has drawn nothing yet, on open pavement. Three still signs have theirs from the first
+    // picture on, and something that leaves takes its shadow along. No box may keep what an earlier picture left in it.
+    {
+      const cold = await browser.newPage(), errors = [];
+      cold.on('pageerror', e => errors.push(e.message));
+      await cold.goto(page.url()); await cold.waitForFunction('window.ready'); await cold.evaluate(m => window.start(m), mode);
+      const look = async (n, change = () => {}) => { await cold.evaluate(change); return Buffer.from(await cold.evaluate(n => { api.draw(n); return api.shot(); }, n), 'base64'); };
+      const warm = await look(34, () => {
+        api.use('high'); api.camera.position.set(16, 6, -4); api.camera.lookAt(14, .7, -11);
+        api.boards.forEach((b, i) => { b.name = 'street-boxes'; b.material = api.grey; b.position.set(11 + 3 * i, 1.7, -11); b.scale.set(2.4, 1.4, 1); });
+        if (api.eye) api.eye.measure = () => {};
+      });
+      const kept = await look(32), full = await look(32, () => { api.picture.cascades.keeps = false; }), again = await look(32), back = await look(32, () => { api.picture.cascades.keeps = true; });
+      for (const [what, a, b] of [['right after the start', warm, full], ['kept', kept, full], ['kept anew', back, again]]) assert.ok(diff(a, b) < .6, `${mode}: shadows of still signs are missing ${what}, ${diff(a, b)}`);
+      for (const keeps of [true, false]) {
+        const clean = await look(32, `api.picture.cascades.keeps = ${keeps}; api.boards.forEach(b => { b.visible = false; }); api.mover.visible = false`);
+        const there = await look(24, () => { api.mover.visible = true; api.mover.position.set(14, 1, -11); });
+        const gone = await look(32, () => { api.mover.visible = false; });
+        assert.ok(diff(clean, there) > 1.5, `${mode}: the box in the test is not seen`);
+        assert.ok(diff(clean, gone) < .3, `${mode}: a shadow stays behind when its box has left, ${diff(clean, gone)}, still shadows ${keeps ? 'kept' : 'drawn'}`);
+      }
+      assert.deepEqual(errors, []); await cold.close();
+    }
     for (const [quality, tier] of [['med', 'medium'], ['low', 'phone'], ['high', 'high'], ['ultra', mode === 'webgpu' ? 'top' : 'high']]) {
       assert.equal(await page.evaluate(q => api.use(q), quality), tier);
       if (tier === 'high') {
