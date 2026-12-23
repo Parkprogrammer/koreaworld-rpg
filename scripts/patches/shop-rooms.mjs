@@ -8,12 +8,22 @@ export function applyShopRooms({ shop, ui }) {
   const glsl = text => text.trim().replace(/^ +/gm, '');
   if (!['shop_rough', 'shop_rooms_albedo'].includes(ui.pbr[2])) throw Error('Shop texture slot changed');
   ui.pbr[2] = 'shop_rooms_albedo';
-  ui.hk.find(h => h[0] === 'shop')[1] = 'shop-rooms-v5-t62';
+  ui.hk.find(h => h[0] === 'shop')[1] = 'shop-rooms-v6-t62';
 
   // Remove the old dormant pseudo-letter program. The real sign atlas owns all text.
   shop[0][1] = shop[0][1].split('float shSeg(')[0].split('float shStrip(')[0].trimEnd() + '\n' + glsl(`
   float shStrip(float d,float radius,float aa){
     return (1.-S(max(0.,radius-aa),radius+aa,abs(d)))*min(1.,radius/aa);
+  }
+  // Room picture of a bay. Kind 0, no sign on it: by share of the street. A sign: three pictures that suit the trade,
+  // taken in turn along the wall (turn 0, 1, 2), so two restaurants or two offices side by side differ (estimate).
+  float shRoomOf(float hR){return hR<.17?8.:hR<.29?0.:hR<.39?9.:hR<.45?2.:hR<.51?6.:hR<.55?4.:hR<.60?7.:hR<.65?10.:hR<.69?11.:hR<.72?5.:hR<.84?13.:14.;}
+  float shRoomAt(int kind,int seed,int bay,int turn){
+    if(kind==0)return shRoomOf(fract(t45Sample(seed,-23,37)+float(bay)*.618034));
+    int i=((bay+seed+turn)%3+3)%3;
+    vec3 t=kind==1?vec3(11.,8.,0.):kind==2?vec3(1.,8.,1.):kind==8||kind==15?vec3(9.,7.,13.):
+      kind==9?vec3(1.,8.,0.):kind==11?vec3(10.,7.,13.):vec3(float(kind-1));
+    return i==0?t.x:i==1?t.y:t.z;
   }
   uniform sampler2D uBlock;
   uniform float uWet;
@@ -42,11 +52,13 @@ export function applyShopRooms({ shop, ui }) {
     shOcc=r11Lit(shCl.x,shCl.y,shCl.z,2);
     float h1=t45Sample(shCl.x,shCl.y,7),h3=t45Sample(shCl.x,shCl.y,13);
     float h5=t45Sample(shCl.x,shCl.y,19),h8=t45Sample(shCl.x,shCl.y,31);
-    int kind=0;
+    int kind=0,kindA=0,kindB=0;
     #ifdef USE_COLOR
     if(vColor.r<-.5){
     int k=shCl.y+int(round(vColor.r))+1;
     if(k>=0&&k<10)kind=(int(round(k<5?vColor.g:vColor.b))>>((k%5)*4))&15;
+    if(k>0&&k<11)kindA=(int(round(k<6?vColor.g:vColor.b))>>(((k-1)%5)*4))&15;
+    if(k>=-1&&k<9)kindB=(int(round(k<4?vColor.g:vColor.b))>>(((k+1)%5)*4))&15;
     }
     #endif
     // 15: a real shop whose trade has no picture. It keeps its own front, so no entrance is put there.
@@ -164,14 +176,20 @@ export function applyShopRooms({ shop, ui }) {
       shG=0.;shK=1.;
     }else if(shG>.001){
       vec2 slope=vec2(eyeX,eye.y)/max(.54,nz);
-      float id=kind>0?float(kind-1):hR<.17?8.:hR<.29?0.:hR<.39?9.:hR<.45?2.:hR<.51?6.:hR<.55?4.:hR<.60?7.:hR<.65?10.:hR<.69?11.:hR<.72?5.:hR<.84?13.:14.;
-      // Neighbours of the same trade take turns: tables, grill and counter for places to eat,
-      // desk and sofas for clinics (estimate).
-      if(kind==9){int turn=(shCl.y%3+3)%3;id=turn==0?8.:turn==1?1.:0.;}
-      else if(kind==8&&(shCl.y&1)==1)id=13.;
+      float id=shRoomOf(hR);
+      if(kind>0||signed15==1){
+        // A sign takes the next picture of its trade when a neighbour already shows the first one.
+        int own=signed15==1?15:kind;
+        float nA=shRoomAt(kindA,shCl.x,shCl.y-1,0),nB=shRoomAt(kindB,shCl.x,shCl.y+1,0);
+        id=shRoomAt(own,shCl.x,shCl.y,0);
+        for(int i=1;i<3;i++)if(id==nA||id==nB)id=shRoomAt(own,shCl.x,shCl.y,i);
+      }
       float fade=1.-S(.055,.18,max(fw.x,fw.y));
-      float gain=.69+.37*h1;
+      float gain=.58+.59*fract(h1*3.7+h8);
       vec3 room=mix(vec3(.145,.118,.087),vec3(.226,.207,.174),h8);
+      // Paint of the walls: the next colour of the list at every door (estimate).
+      int pI=((int(t45Sample(shCl.x,-31,53)*6.)+shCl.y)%6+6)%6;
+      vec3 coatP=pI==0?vec3(1.,.98,.94):pI==1?vec3(.70,.80,.70):pI==2?vec3(1.02,.90,.76):pI==3?vec3(.80,.86,.92):pI==4?vec3(.98,.80,.70):vec3(.74,.73,.72);
       #ifdef USE_ROUGHNESSMAP
       if(fade>.001){
         vec2 cell=vec2(mod(id,3.),4.-floor(id/3.));
@@ -181,7 +199,7 @@ export function applyShopRooms({ shop, ui }) {
         vec2 hit=vec2(px,y);
         float nearShop=uTrace>1.5?1.-S(.036,.115,fwM):0.;
         if(nearShop>.001){
-          float back=clamp(bayW*.43,1.25,2.48);
+          float back=clamp(bayW*.43,1.25,2.48)*(.74+.72*fract(h3*5.3+h1));
           vec2 size=vec2(bayW,3.08);
           vec2 travel=mix(size-hit,hit,step(vec2(0.),slope))/max(abs(slope),vec2(.001));
           depth=max(0.,min(back,min(travel.x,travel.y)));
@@ -192,22 +210,32 @@ export function applyShopRooms({ shop, ui }) {
           ceiling=wallHit-side-floorHit;
         }
         vec2 par=clamp(slope*vec2(.65/bayW,.24),vec2(-.18,-.12),vec2(.18,.12));
-        vec2 span=vec2(.751+.116*h1,.848+.056*h5);
-        vec2 local=clamp((vec2(x,(su.y-.074)/.636)-.5)*span+.5,0.,1.);
+        vec2 span=vec2(1.);
+        vec2 local=clamp(vec2(x,(su.y-.074)/.636),0.,1.);
         span*=1.+par*4.*(2.*local-1.);
         local-=par*4.*local*(1.-local);
         vec2 rear=clamp(hit/vec2(bayW,3.08),vec2(.035),vec2(.965));
         local=mix(local,rear,nearShop*.84);
         span=mix(span,vec2(1.,.88),nearShop);
-        if(left>.5)local.x=1.-local.x;
+        // Each shop shows another part of its picture, in true proportion: the counter stands off to the left behind
+        // one door and to the right behind the next, nearer or farther, and half of the shops are mirrored.
+        float cropY=.76+.18*fract(h5*11.3+h3);
+        vec2 crop=vec2(clamp(bayW/5.54*cropY,.42,.92),cropY);
+        float off=.22*h8;
+        vec2 from=vec2((1.-crop.x)*mix(off,1.-off,float(shCl.y&1)),(1.-crop.y)*.35);
+        local=from+local*crop;span*=crop;
+        if(fract(h1*13.7+h3)>.5)local.x=1.-local.x;
         vec2 dim=vec2(864.,800.);
         vec2 uv=(cell*vec2(288.,160.)+6.5+local*vec2(275.,147.))/dim;
         vec2 scale=vec2(275.,147./.636)*span/dim;
         vec2 limit=vec2(5.)/dim;
         vec3 sampleCol=textureGrad(roughnessMap,uv,clamp(dU*scale,-limit,limit),clamp(dV*scale,-limit,limit)).rgb;
+        // Only pale plain surfaces take the paint, goods and lamps keep their colour.
+        float low=min(sampleCol.r,min(sampleCol.g,sampleCol.b)),top=max(sampleCol.r,max(sampleCol.g,sampleCol.b));
+        sampleCol*=mix(vec3(1.),coatP,S(.16,.36,low)*(1.-S(.80,.95,low))*(1.-S(.35,.65,1.-low/max(top,.001))));
         if(nearShop>.001){
           float wallBase=1.-S(.09,.13,hit.y);
-          vec3 plaster=mix(vec3(.127,.12,.116),vec3(.32,.29,.25),h8);
+          vec3 plaster=mix(vec3(.127,.12,.116),vec3(.32,.29,.25),h8)*coatP;
           vec2 joint=abs(fract(vec2(hit.x,depth)/.6+.5)-.5)*.6;
           float grout=(1.-S(.003,.01+fwM,min(joint.x,joint.y)))*min(1.,.012/fwM);
           vec3 tiles=plaster*(.46-.22*grout+.19*S(0.,1.,depth));
@@ -228,7 +256,8 @@ export function applyShopRooms({ shop, ui }) {
       float jamb=S(.19,.52,min(recess,bayW-recess));
       float rim=S(.2,.55,edge)*S(.22,.57,y)*(1.-.48*S(2.09,3.09,y));
       float coat=shStrip(y-1.101,.045,fwY);
-      float frost=id>12.5?step(.52,h1)*S(-fwY,fwY,1.56-y)*(1.-shStrip(y-1.47,.012,fwY))*(1.-shStrip(y-1.41,.006,fwY))*.62:0.;
+      float desk=id>12.5||abs(id-7.)<.5||abs(id-10.)<.5?1.:0.;
+      float frost=desk>.5?step(.52,h1)*S(-fwY,fwY,1.56-y)*(1.-shStrip(y-1.47,.012,fwY))*(1.-shStrip(y-1.41,.006,fwY))*.62:0.;
       // Stuck to the inside of the big pane, clear of door and post: a coloured vinyl band along the bottom
       // and a row of A2 sheets, each a head line, a picture and small print too fine to read (estimate).
       float hV=t45Sample(shCl.x,shCl.y,43),near=1.-S(.05,.11,fwM);
@@ -279,6 +308,14 @@ export function applyShopRooms({ shop, ui }) {
       }
       pv*=near;
       }
+      // Offices and clinics without frosted film pull a roller blind or slats down behind the big pane, each to its own height (estimate).
+      float hD=fract(hV*5.71+h3),drop=mix(2.25,1.05,fract(hD*4.3)),slats=step(.5,fract(hD*9.7)),blind=0.;
+      vec3 blindC=mix(vec3(.50,.47,.41),vec3(.40,.42,.43),slats);
+      if(desk>.5&&h1<.52&&hD<.75){
+      if(bayW>3.65&&gx>(bayW-1.05)*.5)drop=min(2.3,drop+.55*fract(hD*17.));
+      blind=(1.-door)*S(-fwY,fwY,y-drop)*mix(1.,.86,slats);
+      blindC*=mix(1.,.80+.34*fract(y*20.),slats*(1.-S(.012,.03,fwY)))*(1.-.45*shStrip(y-drop-.02,.018,fwY));
+      }
       float stripe=max(step(.66,h3)*coat*.46,door*shStrip(y-1.125,.019,fwY)*.5);
       // Paint and lamps differ from shop to shop, also between two of the same trade.
       vec3 tint=mix(vec3(1.06,.97,.86),vec3(.86,.96,1.04),h5)*(.84+.3*h3);
@@ -312,6 +349,8 @@ export function applyShopRooms({ shop, ui }) {
       // Paper hides the room and keeps the reflection of the glass in front of it. At night it glows a little.
       pane=mix(pane,pvC*(.82-.3*uNight),pv);
       shRoom=mix(shRoom,pvC*.2,pv);
+      pane=mix(pane,blindC*mix(.62,.12,uNight)+reflection*.3,blind*(1.-pv));
+      shRoom=mix(shRoom,blindC*tint*.42,blind*(1.-pv));
       gc=mix(gc,pane,shG);
     }
     if(inside<1.&&su.y<.725){

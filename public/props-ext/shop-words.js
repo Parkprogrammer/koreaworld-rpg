@@ -8,7 +8,7 @@ import { shopFronts, HEIGHT, boardDepth } from './shop-frames.js';
 export const REACH = 150;
 export const STORE = [2.73, 3.43]; // half width and height of seoul-convenience-front.glb in metres
 const MIDDLE = 3.64, LETTER = .5; // metres above the foot of the shop front
-// Room picture -> words. The same order of shares as "Tenant unknown" in data/shaders/streamer-shaders/shop.1.1.glsl.
+// Room picture -> words. The same order of shares as shRoomOf in data/shaders/streamer-shaders/shop.0.1.glsl.
 export const ROOMS = [[.17, 8], [.29, 0], [.39, 9], [.45, 2], [.51, 6], [.55, 4], [.60, 7], [.65, 10], [.69, 11], [.72, 5]];
 export const WORDS = {
   8: ['분식', '국밥', '칼국수', '백반', '중화요리', '해장국', '돈까스', '김치찌개', '순대국', '냉면'],

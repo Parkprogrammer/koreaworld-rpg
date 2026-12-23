@@ -60,6 +60,18 @@ return mix(vec3(1.,.80,.52),c,dw);\
 float shStrip(float d,float radius,float aa){
 return (1.-S(max(0.,radius-aa),radius+aa,abs(d)))*min(1.,radius/aa);
 }
+// Room picture of a bay. Kind 0, no sign on it: by share of the street. A sign: three pictures that suit the trade,
+// taken in turn along the wall (turn 0, 1, 2), so two restaurants or two offices side by side differ (estimate).
+float shRoomOf(float hR){\
+return hR<.17?8.:hR<.29?0.:hR<.39?9.:hR<.45?2.:hR<.51?6.:hR<.55?4.:hR<.60?7.:hR<.65?10.:hR<.69?11.:hR<.72?5.:hR<.84?13.:14.;\
+}
+float shRoomAt(int kind,int seed,int bay,int turn){
+if(kind==0)return shRoomOf(fract(t45Sample(seed,-23,37)+float(bay)*.618034));
+int i=((bay+seed+turn)%3+3)%3;
+vec3 t=kind==1?vec3(11.,8.,0.):kind==2?vec3(1.,8.,1.):kind==8||kind==15?vec3(9.,7.,13.):
+kind==9?vec3(1.,8.,0.):kind==11?vec3(10.,7.,13.):vec3(float(kind-1));
+return i==0?t.x:i==1?t.y:t.z;
+}
 uniform sampler2D uBlock;
 uniform float uWet;
 

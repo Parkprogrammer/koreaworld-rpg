@@ -5,7 +5,7 @@ import { ROOMS, WORDS, roomOf, gap, shopWords, storeFronts, STORE, REACH } from 
 
 // The same shares as the shop shader, and the same limit for lobbies.
 const glsl = fs.readFileSync('data/shaders/streamer-shaders/shop.1.1.glsl', 'utf8');
-const list = glsl.match(/float id=kind>0\?float\(kind-1\):(.*);/)[1];
+const list = fs.readFileSync('data/shaders/streamer-shaders/shop.0.1.glsl', 'utf8').match(/float shRoomOf\(float hR\)\{\\?\s*return (.*?);/)[1];
 assert.deepEqual([...list.matchAll(/hR<([\d.]+)\?([\d.]+):/g)].map(m => [+m[1], +m[2]]).filter(r => r[1] < 13), ROOMS);
 assert.equal(+glsl.match(/lobby=kind==0&&hR>=([\d.]+)\?/)[1], ROOMS.at(-1)[0]);
 for (const [, id] of ROOMS) assert.ok(WORDS[id].length > 1);
