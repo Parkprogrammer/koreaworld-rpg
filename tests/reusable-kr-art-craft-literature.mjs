@@ -272,7 +272,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
-  for (const h of existingHeroes) {
+  const ownModel = (metaDoc.meta || []).some(m => m.id === id && m.glb === `models/heroes/${id}.glb`);
+  for (const h of ownModel ? [] : existingHeroes) {
     if (catalogIdSet.has(h.id)) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;

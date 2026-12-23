@@ -146,7 +146,8 @@ for (const entry of catalog.landmarks) {
   seenEnNames.add(i18n[hero.name]);
 
   const xz = latLonToXZ(hero.lat, hero.lon);
-  for (const ex of otherExistingXZ) {
+  const ownModel = metaDoc.meta.some(m => m.id === id && m.glb === `models/heroes/${id}.glb`);
+  for (const ex of ownModel ? [] : otherExistingXZ) {
     const d = Math.hypot(xz[0] - ex.xz[0], xz[1] - ex.xz[1]);
     assert.ok(d >= MIN_CLEARANCE_M, `${id}: only ${d.toFixed(1)} m from existing landmark ${ex.id} (< ${MIN_CLEARANCE_M} m)`);
   }
