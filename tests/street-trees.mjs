@@ -80,12 +80,24 @@ for (const slot of ['ginkC', 'ginkT']) {
   at.forEach(([x, z], i) => im.setMatrixAt(i, new THREE.Matrix4().makeScale(8, 9, 8).setPosition(x, 0, z)));
   root.add(im);
 }
+// The pooled pines read a sharper mip, or every card of needles becomes one round pad.
+const pines = new THREE.MeshStandardMaterial({ vertexColors: true, map: new THREE.Texture() });
+pines.onBeforeCompile = s => { s.hooked = true; s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + fol); };
+pines.customProgramCacheKey = () => 'pine';
+const fol = JSON.parse(readFileSync('public/data/streamer-shaders.json')).misc.fol.map(v => v[1]).join('\n');
+{ const im = new THREE.InstancedMesh(new THREE.BufferGeometry(), pines, 1); im.treeSlot = 'pineC'; im.count = 0; root.add(im); } // without trunks it is never grown
 globalThis.__game = { camera };
 const trees3d = createStreetTrees({ THREE }, scene);
 run();
 for (let i = 0; i < 200 && !scene.getObjectByName('street-trees'); i++) await new Promise(r => setTimeout(r, 10));
 const render = () => scene.onBeforeRender(null, null, camera);
 render();
+{
+  const s = { uniforms: {}, vertexShader: '', fragmentShader: '#include <map_fragment>\n#include <color_fragment>\n#include <aomap_fragment>' };
+  pines.onBeforeCompile(s); const f = s.fragmentShader;
+  assert.ok(s.hooked && f.includes('texture2D(map,vMapUv,-1.5)') && f.includes('float thin=.2*') && f.includes('*=1.+smoothstep(.012,.05,shrunk)') && !f.includes('.42*smoothstep'), f);
+  assert.equal(pines.customProgramCacheKey(), 'pine-pool-needles');
+}
 assert.ok(root.children[0].geometry.attributes.aNear.array.every(v => v === 0), 'the pool draws the tree until its twigs are here');
 for (let i = 0; i < 300 && !trees3d.stats.gink; i++) await new Promise(r => setTimeout(r, 10));
 render();
