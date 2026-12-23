@@ -391,9 +391,17 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
   // 생성 중이거나 새 타일이 오면 프레임당 한 번만 다음 조각을 만든다.
   const pump = () => { raf = 0; if (!lp || !D) return; api.update(lp[0], lp[1]); if (gen || dirty) kick(); };
   const kick = () => { if (!dead && !raf) raf = requestAnimationFrame(pump); };
+  // 가까운 3 x 3 청크의 찻길 수. 울타리와 건널목은 찻길을 보고 놓으므로, 찻길이 나중에 도착해 자리가 잡히면 한 번 더 만든다
+  let fenced = false, builtSig = 0, lastSig = 0;
+  const roadSig = (px, pz) => {
+    const q = window.__game?.streamer?.roadsOfChunk; let n = 0; if (!q) return 0;
+    const cx = Math.floor(px / 500), cz = Math.floor(pz / 500);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n = n * 31 + (q(cx + i, cz + j)?.length || 0) | 0;
+    return n;
+  };
   function* buildGen(px, pz) {
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
-    dirty = 0;
+    dirty = 0; fenced = false; builtSig = lastSig = roadSig(px, pz);
     let northTracks;
     // The ride renderer supplies its own contact wire. Keep separate
     // trackside equipment on parallel lines and on other levels.
@@ -464,10 +472,11 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     };
     const noisy = (x, z) => { const n = Math.sin(Math.floor(x / 120) * 91.7 + Math.floor(z / 120) * 47.3) * 43758.5453; return n - Math.floor(n) < .35; };
     const lineside = (a, b, sd, nx, nz, near, S, i) => {
+      fenced = true;
       for (let k = Math.max(0, i - 1); k <= Math.min(S.length - 1, i + 2); k++) if (S[k][3] != 0) return;
       let wall = noisy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (!near && !wall) return;
       // 건널목 앞뒤 60 m는 시야를 막지 않게 낮은 그물 울타리
-      for (let k = Math.max(0, i - 12); wall && k <= Math.min(S.length - 1, i + 13); k++) if (S[k][3] == 2) wall = false;
+      for (const q of wall ? crossAt : []) if ((q[0] - a[0]) ** 2 + (q[1] - a[1]) ** 2 < 3600) { wall = false; break; }
       if (!near && !wall) return;
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       // 자료가 끊긴 선로 끝에서 토막 울타리가 서지 않게 앞뒤 20 m도 본다
@@ -488,12 +497,42 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       }
     };
     // 서울 건널목(OSM 선로가 찻길을 지상에서 건너는 3 ~ 24 m 구간): 네 모서리의 경보기, 세운 차단봉, 관리원 초소. 차단기는 움직이지 않는다. 모양과 자리는 추정.
+    // 건널목 앞뒤 14 m를 1.25 m 간격으로 다시 나누고, 실제 찻길과 보도 겉면이 있는 점만 건널목(상태 2)으로, 그 밖 8 m는 노반이 완만히 내려온다.
+    // s[8] = 1 찻길, 2 보도, s[9] = 노반 윗면 높이(점 높이 기준)
+    const crossingRun = S => {
+      const top = window.__game?.surfaceAt; if (!top || !S.some(s => s[3] == 2)) return S;
+      const out = [];
+      for (let i = 0; i < S.length; i++) {
+        const a = S[i], b = S[i + 1]; if (!b) { out.push(a); break; }
+        const hit = [a, b].some(q => crossAt.some(c => (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2 < 196)) && a[3] != 1 && b[3] != 1 && a[3] != 3 && b[3] != 3;
+        const n = hit ? Math.max(1, Math.round((b[4] - a[4]) / 1.25)) : 1;
+        for (let k = 0; k < n; k++) {
+          const f = k / n, q = a.map((v, j) => v + (b[j] - v) * f); q[3] = a[3];
+          if (hit) { q[2] = gnd(q[0], q[1], q[2]); const v = top(q[0], q[1], q[2] + 1.2) - q[2]; q[10] = v > .03 && v < 1.2 ? v : 0; }
+          out.push(q);
+        }
+      }
+      if (!out.some(q => q[10])) return S;
+      let low = 9; for (const q of out) if (q[10]) low = Math.min(low, q[10]);
+      for (let i = 0; i < out.length; i++) if (out[i][10] !== undefined) {
+        const q = out[i], v = q[10]; q[3] = v ? 2 : 0; if (!v) continue;
+        let t = 0, n = 0; for (let k = -2; k <= 2; k++) { const w = out[i + k]?.[10]; if (w) { t += w; n++; } }
+        q[8] = v > low + .08 ? 2 : 1; q[9] = Math.max(v, t / n) - .07;
+      }
+      for (let i = 0; i < out.length; i++) if (out[i][3] == 0) {
+        let d = 8, e = 0; for (let k = -12; k <= 12; k++) { const w = out[i + k]; if (w?.[9] !== undefined && w[3] == 2 && Math.abs(w[4] - out[i][4]) < d) { d = Math.abs(w[4] - out[i][4]); e = w[2] + w[9] - out[i][2]; } }
+        if (d < 8) { const f = d / 8, m = f * f * (3 - 2 * f); out[i][9] = e + (.3 - e) * m; }
+      }
+      return out;
+    };
     const seoulCrossings = (S, gapsAt) => {
       for (let i = 0; i < S.length; i++) if (S[i][3] == 2) {
         let j = i; while (j + 1 < S.length && S[j + 1][3] == 2) j++;
-        const A = S[i], B = S[j], run = B[4] - A[4];
-        if (i && j + 1 < S.length && run <= 24) for (const [e, o, k] of [[A, S[i - 1], i], [B, S[j + 1], j]]) {
-          const L = Math.hypot(o[0] - e[0], o[1] - e[1]) || 1, ux = (o[0] - e[0]) / L, uz = (o[1] - e[1]) / L, fw = k === i ? -1 : 1, g = gapsAt(k);
+        // 경보기는 보도를 뺀 찻길 양 끝에서 물러난 자리에
+        let i0 = i, j0 = j; while (i0 < j0 && S[i0][8] === 2) i0++; while (j0 > i0 && S[j0][8] === 2) j0--;
+        const A = S[i0], B = S[j0], run = B[4] - A[4];
+        if (i && j + 1 < S.length && run <= 24) for (const [e, o, k] of [[A, S[i0 - 1], i0], [B, S[j0 + 1], j0]]) {
+          const L = Math.hypot(o[0] - e[0], o[1] - e[1]) || 1, ux = (o[0] - e[0]) / L, uz = (o[1] - e[1]) / L, fw = k === i0 ? -1 : 1, g = gapsAt(k);
           for (const sd of [-1, 1]) {
             if (g[sd < 0 ? 0 : 1]) continue;
             // sd: 선로 진행 방향의 n 쪽. (ux, uz)는 찻길 밖
@@ -501,7 +540,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
             for (const d of [2, 3.5, 5, 6.5]) { x = e[0] + ux * d + nx * 3; z = e[1] + uz * d + nz * 3; if (!taken(x, z)) { ok = true; break; } }
             if (!ok) continue;
             warner(x, z, gnd(x, z, e[2]), ux, uz, nx, nz, Math.max(3, Math.min(6.5, run / 2 + 2)));
-            if (k === i && sd > 0) { const hx = x + ux * 2.6 + nx * .5, hz = z + uz * 2.6 + nz * .5; if (!taken(hx, hz) && !streamer?.collider?.hits?.({ x: hx, z: hz }, 1.5)) hut(hx, hz, gnd(hx, hz, e[2]), ux, uz, nx, nz); }
+            if (e === A && sd > 0) { const hx = x + ux * 2.6 + nx * .5, hz = z + uz * 2.6 + nz * .5; if (!taken(hx, hz) && !streamer?.collider?.hits?.({ x: hx, z: hz }, 1.5)) hut(hx, hz, gnd(hx, hz, e[2]), ux, uz, nx, nz); }
           }
         }
         i = j;
@@ -532,7 +571,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       boxAt(x, z, y + 2.1, y + 2.4, 1.08, 1.08, ux, uz, C_ROOF);
     };
     const TK = tracksOf(px, pz), BR = bridgeStationGaps(TK); nBridged = BR.length; bridgedPts = BR.map(b => b[1]);
-    const lanes = laneIndex(), beds = laneIndex(true), PL = TK.concat(BR);
+    const lanes = laneIndex(), beds = laneIndex(true), crossAt = [], PL = TK.concat(BR);
     // Apply the road survey before distance-dependent subdivision so
     // both LODs share bridge heights and joins at tile boundaries.
     for (const [, p] of PL) {
@@ -544,7 +583,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           q[3]=1;
         }
       }
-      lanes.add(p); if (!p.kr) beds.add(p);
+      lanes.add(p); if (!p.kr) { beds.add(p); for (const q of p) if (q[3] === 2 && (q[0] - px) ** 2 + (q[1] - pz) ** 2 < 1.2e6) crossAt.push(q); }
     }
     // 고가 승강장 다각형: 그 자리 방호벽을 빼고, 역 구간 바깥벽을 세우는 데 쓴다
     const decks = [], placed = [];
@@ -567,7 +606,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       // 가까운 조각(저사양 220 m, 일반 500 m 안)만 5 m 간격,레일 입체,노반 비탈. 먼 조각은 10 m 간격, 레일은 노반 셰이더 줄로
       const anchor = p.lodCenter || p[0], d0 = Math.hypot(anchor[0] - px, anchor[1] - pz), near = d0 < (low ? 220 : 500), step = near ? STEP : 10, slope = d0 < (low ? 450 : 1000);
       // 다시 나눈 점: [x, z, y, 상태, 거리]
-      const S = []; let dist = 0;
+      let S = [], dist = 0;
       for (let i = 0; i < p.length; i++) {
         if (i) {
           const a = p[i - 1], b = p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / step));
@@ -608,6 +647,8 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         if (p.kpTrack) (northTracks ||= []).push([p.kpTrack, S]);
         else if (cls === 0) newTrk.push(airportRun(S).map(s => [s[0], s[1], s[2]]));
       }
+      // 서울 건널목: 찻길 겉면이 땅보다 높으므로 레일과 판을 찻길 겉면에 맞춘다(찻길이 늦게 오면 아래 roadSig가 다시 만들게 한다)
+      if (!p.kr && near && cls === 0) S = crossingRun(S);
       if (p[0][3] != 1) newProbes.push([p[0][0], p[0][1], gnd(p[0][0], p[0][1], 0)]);
       let gap = null, gapAt = -1, lastPier = -99;
       const gaps = i => {
@@ -644,7 +685,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           p.kpTrack && a[8]===2 && b[8]===2;
         const road = a[3] == 2 && b[3] == 2, br = a[3] == 1 || b[3] == 1, top = road ? p.kr ? .05 : -.07 : .3;
         // 서울 건널목: 노반과 레일이 찻길 높이까지 이어져 내려간다
-        const ta = !p.kr && a[3] == 2 ? -.07 : top, tb = !p.kr && b[3] == 2 ? -.07 : top, joinA = !p.kr && !br && slope ? bedGaps(i) : null, joinB = joinA && bedGaps(i + 1);
+        const ta = p.kr ? top : a[9] ?? (a[3] == 2 ? -.07 : top), tb = p.kr ? top : b[9] ?? (b[3] == 2 ? -.07 : top), joinA = !p.kr && !br && slope ? bedGaps(i) : null, joinB = joinA && bedGaps(i + 1);
         if (!road && !paved) {
           // 자갈 노반: 윗면(침목 무늬) + 양쪽 비탈
           // [BLDG-A] V72 regional segment with real sleepers along all of it: no painted sleeper pattern (aR.y 9 is outside the shader band)
@@ -694,11 +735,12 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         }
         if (!p.kr && road && near) {
           // 서울 건널목 판: 레일 사이와 양옆 고무판, 레일 옆 홈은 비워 두고, 바깥은 찻길로 내려가는 얕은 비탈
-          for (const [u, v] of [[-GAUGE + .1, GAUGE - .1], [-1.75, -GAUGE - .05], [GAUGE + .05, 1.75]]) quad(O(a, u, .085), O(a, v, .085), O(b, v, .085), O(b, u, .085), C_PANEL);
+          const ya = ta + .155, yb = tb + .155, lip = s => (s[9] === undefined ? 0 : s[10]) - .02;
+          for (const [u, v] of [[-GAUGE + .1, GAUGE - .1], [-1.75, -GAUGE - .05], [GAUGE + .05, 1.75]]) quad(O(a, u, ya), O(a, v, ya), O(b, v, yb), O(b, u, yb), C_PANEL);
           const ga = bedGaps(i), gb = bedGaps(i + 1);
           for (const k of [0, 1]) {
-            const sd = k ? 1 : -1, e = g => g && g < 6.4 ? [Math.max(1.75, g / 2) * sd, .085] : [2.4 * sd, 0], [ea, ya] = e(ga[k]), [eb, yb] = e(gb[k]), o = 1.75 * sd;
-            if (sd < 0) quad(O(a, ea, ya), O(a, o, .085), O(b, o, .085), O(b, eb, yb), C_DECK); else quad(O(a, o, .085), O(a, ea, ya), O(b, eb, yb), O(b, o, .085), C_DECK);
+            const sd = k ? 1 : -1, e = (g, y, s) => g && g < 6.4 ? [Math.max(1.75, g / 2) * sd, y] : [2.4 * sd, lip(s)], [ea, za] = e(ga[k], ya, a), [eb, zb] = e(gb[k], yb, b), o = 1.75 * sd;
+            if (sd < 0) quad(O(a, ea, za), O(a, o, ya), O(b, o, yb), O(b, eb, zb), C_DECK); else quad(O(a, o, ya), O(a, ea, za), O(b, eb, zb), O(b, o, yb), C_DECK);
           }
         }
         if (joinA && !road && slope) for (const sd of [-1, 1]) if (!joinA[sd < 0 ? 0 : 1] && !joinB[sd < 0 ? 0 : 1]) lineside(a, b, sd, nx, nz, near, S, i);
@@ -1023,6 +1065,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       if (!gen && dirty) { dirty = 0; gen = buildGen(px, pz); lastProbe = now; kick(); return; }
       if (!gen && now - lastProbe > 4000) {
         lastProbe = now;
+        if (fenced) { const sig = roadSig(px, pz), same = sig === lastSig; lastSig = sig; if (same && sig !== builtSig) { gen = buildGen(px, pz); kick(); return; } }
         if (probes.some(([x, z, y]) => Math.abs(gnd(x, z, y) - y) > .5 && Math.abs(gnd(x, z, y) - y) < 200)) { gen = buildGen(px, pz); kick(); }
       }
     },
