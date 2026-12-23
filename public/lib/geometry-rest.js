@@ -3,6 +3,7 @@
 // scripts/vite-three-lean.mjs). Code that reads `attribute.array` later simply gets it: the same array while anyone still holds it,
 // else the bytes come back from the card. If the browser took the graphics context away, or the buffer was disposed, they come from
 // the copy on disk (Cache Storage, a Blob where there is none). After a lost context that takes a moment: see whole().
+// Vehicle shapes are left alone: they keep small whole numbers instead (src/fleet/packed-shape.js).
 // Pictures given as bytes (DataTexture) rest only when asked: restPixels(texture).
 const WAIT = 4000, LEAST = 4096, BATCH = 1 << 20, STATIC = 35044, COPY = 36662;
 const queue = new Set(), sleepers = new Set(), pictures = new Set(), stats = { resting: 0, bytes: 0, stored: 0, wakes: 0, blind: 0, loads: 0, kept: 0 };
@@ -60,7 +61,7 @@ const onCard = r => r.buffer !== null && r.life === life;
 function up(a, buffer, gl) {
   let r = a._r;
   if (!r) {
-    if (a.usage !== STATIC || a.isInstancedBufferAttribute || a.array.byteLength < LEAST || Object.hasOwn(a, 'onUploadCallback')) return;
+    if (!a._a || a.usage !== STATIC || a.isInstancedBufferAttribute || a.array.byteLength < LEAST || Object.hasOwn(a, 'onUploadCallback')) return;
     r = a._r = { buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, Type: null, length: 0, bytes: 0 };
   } else if (r.version !== a.version) {
     r.version = a.version; r.read = null;

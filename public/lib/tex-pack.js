@@ -199,9 +199,9 @@ void main() {
 // Compares what the card decodes with the picture: only ever run once.
 const CHECK = `#version 300 es
 precision highp float;
-uniform sampler2D src, dec; uniform ivec2 size;
+uniform sampler2D src, dec; uniform ivec2 size; uniform int level;
 out vec4 miss;
-void main() { ivec2 at = ivec2(gl_FragCoord.xy) * size / 64; vec4 d = texelFetch(src, at, 0) - texelFetch(dec, at, 0); miss = vec4(dot(d, d) / 4. * 256.); }`;
+void main() { ivec2 at = ivec2(gl_FragCoord.xy) * size / 64; vec4 d = texelFetch(src, at, level) - texelFetch(dec, at, 0); miss = vec4(dot(d, d) / 4. * 256.); }`;
 
 export function createEncoder(gl) {
   if (!gl.getExtension('WEBGL_compressed_texture_astc') || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null;
@@ -249,9 +249,11 @@ export function createEncoder(gl) {
   };
   // Encodes every level of a finished texture. Returns { done, finish }: call finish(limit) once done() is true.
   // into: [array texture, layer] takes the blocks there and leaves the texture itself as it is.
-  function encode(tex, w, h, levels, srgb, into) {
+  // skip: so many of the finest levels are left out, and the texture gets the size of the next one.
+  function encode(tex, w, h, levels, srgb, into, skip = 0) {
     setup(); state();
     const dims = []; let bytes = 0;
+    const whole = levels; w = Math.max(1, w >> skip); h = Math.max(1, h >> skip); levels -= skip;
     for (let l = 0; l < levels; l++) { const a = Math.max(1, w >> l), b = Math.max(1, h >> l), bw = a + 3 >> 2, bh = b + 3 >> 2; dims.push([a, b, bw, bh, bytes]); bytes += bw * bh * 16; }
     const buf = gl.createBuffer(), fb = gl.createFramebuffer(), [, , W, H] = dims[0], made = [];
     gl.activeTexture(gl.TEXTURE2);
@@ -266,7 +268,7 @@ export function createEncoder(gl) {
     for (let l = 0; l < levels; l++) {
       const [a, b, bw, bh, at] = dims[l];
       if (l === 1) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]); // the error of level 0 decides
-      gl.viewport(0, 0, bw, bh); gl.uniform2i(U.size, a, b); gl.uniform1i(U.level, l);
+      gl.viewport(0, 0, bw, bh); gl.uniform2i(U.size, a, b); gl.uniform1i(U.level, l + skip);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, at);
     }
@@ -278,6 +280,7 @@ export function createEncoder(gl) {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       for (let l = 0; l < levels; l++) { const [a, b, bw, bh, at] = dims[l]; gl.compressedTexImage2D(T2, l, srgb ? FMT_S : FMT, a, b, 0, bw * bh * 16, at); }
       gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+      if (t === tex) for (let l = levels; l < whole; l++) gl.texImage2D(T2, l, gl.RGBA8, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     };
     const layer = () => {
       const T = gl.TEXTURE_2D_ARRAY;
@@ -293,7 +296,7 @@ export function createEncoder(gl) {
         const error = m.value(); let ok = error <= limit;
         if (ok && !trusted) {
           const t = gl.createTexture(); put(t); near(); gl.texParameteri(T2, gl.TEXTURE_MAX_LEVEL, levels - 1);
-          state(); check ||= program(CHECK); gl.useProgram(check); gl.uniform1i(uni(check, 'src'), 0); gl.uniform1i(uni(check, 'dec'), 1); gl.uniform2i(uni(check, 'size'), w, h);
+          state(); check ||= program(CHECK); gl.useProgram(check); gl.uniform1i(uni(check, 'src'), 0); gl.uniform1i(uni(check, 'dec'), 1); gl.uniform2i(uni(check, 'size'), w, h); gl.uniform1i(uni(check, 'level'), skip);
           gl.activeTexture(gl.TEXTURE2); const r = target(gl.R16F, 64, 64, 7), f = gl.createFramebuffer();
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T2, t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T2, tex);
           gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, r, 0); gl.viewport(0, 0, 64, 64); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f);
@@ -314,11 +317,32 @@ export function createEncoder(gl) {
 // alone for a while. A canvas that is drawn again goes back to its full form by itself, and is packed again after a longer rest.
 export function start(renderer, uploads, { limit = LIMIT, rest = 1500, now = () => performance.now() } = {}) {
   const gl = renderer.getContext(), stats = { packed: 0, kept: 0, saved: 0, list: [], limit, rest, paused: false };
-  const encoder = createEncoder(gl), wait = new Map(), seen = new WeakMap(), held = new WeakMap(); let job = null, timer = 0;
-  const stop = () => { clearInterval(timer); globalThis.__koopTexUp = undefined; wait.clear(); job = null; };
+  const encoder = createEncoder(gl), wait = new Map(), seen = new WeakMap(), held = new WeakMap(), asked = []; let job = null, timer = 0, quick = 0;
+  const stop = () => { clearInterval(timer); globalThis.__koopTexUp = undefined; wait.clear(); job = null; stats.now = null; for (const a of asked.splice(0)) a.done(false); };
   if (!encoder) { stop(); return stats; }
   const handle = t => renderer.properties.has(t) && renderer.properties.get(t).__webglTexture;
   const clean = () => { renderer.resetState(); renderer.setRenderTarget(renderer.getRenderTarget()); };
+  // For pictures that are sent once and never drawn again (lib/picture-stream.js): packed at once, without the first levels.
+  // Resolves to false when the texture kept its picture.
+  function first() {
+    for (const a of [...asked]) try {
+      if (gl.isContextLost()) { asked.splice(asked.indexOf(a), 1); a.done(false); continue; }
+      if (!encoder.ready()) return;
+      if (!a.e) { a.tex = handle(a.t); a.e = encoder.encode(a.tex, a.w, a.h, a.levels, a.t.colorSpace === 'srgb', undefined, a.skip); clean(); continue; }
+      if (!a.e.done()) continue;
+      const same = handle(a.t) === a.tex, ok = a.e.finish(same ? stats.limit : -1) && same;
+      clean(); asked.splice(asked.indexOf(a), 1); a.done(ok);
+      if (ok) { held.set(a.tex, a.t.source?.version); stats.packed++; stats.saved += a.w * a.h * 4 * 4 / 3 - a.e.bytes; } else stats.kept++;
+    } catch (e) { console.warn(e.message); stop(); try { clean(); } catch {} return; }
+    if (asked.length) quick ||= setTimeout(() => { quick = 0; first(); }, 8);
+  }
+  stats.now = (t, skip = 0) => new Promise(done => {
+    const i = uploads.findLastIndex(u => u[0] === t);
+    if (i < 0) return done(false);
+    const [, w, h, levels] = uploads[i];
+    for (let k = uploads.length; k--;) if (uploads[k][0] === t) uploads.splice(k, 1);
+    asked.push({ t, w, h, levels, skip: Math.min(skip, levels - 1), done }); first();
+  });
   function step() {
     for (const [t, w, h, levels] of uploads.splice(0)) {
       const n = (seen.get(t) || 0) + 1; seen.set(t, n);

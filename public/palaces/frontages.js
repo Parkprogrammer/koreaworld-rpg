@@ -1,3 +1,4 @@
+import {placed} from '../lib/picture-stream.js';
 
 // OSM-derived entrance traces and counters, in metres relative to each start.
 // Dimensions and stone courses are estimates. The free site has an information board.
@@ -141,7 +142,7 @@ export function createFrontages(T,scene,ground,routes,entries,loadFence){
         if(!camera||!points.some(q=>{if(q.distanceTo(camera.position)>120)return false;const v=q.clone().project(camera);return Math.abs(v.x)<1.1&&Math.abs(v.y)<1.3&&Math.abs(v.z)<1;}))return;
         group.userData.refine=null;
         loadFence().then(model=>{
-            const wall=new T.Group();
+            const wall=new T.Group(),parts=[];
             for(const [x0,z0,x1,z1,h] of walls){
               const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/4);
               for(let i=0;i<n;i++){
@@ -151,13 +152,13 @@ export function createFrontages(T,scene,ground,routes,entries,loadFence){
                 part.position.set(-1.661,4.516,-2.07);
                 seg.position.set(X,Y-.44,Z);seg.rotation.y=A;
                 seg.scale.set(Math.hypot(x1-x0,z1-z0)/(4*n), (h+.44)/4.465,.76);
-                seg.add(part);wall.add(seg);
+                seg.add(part);wall.add(seg);parts.push(part);
               }
             }
             const off=items.slice(numWall);
             off.forEach(([m,col],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setHex(col));});
             mesh.count=off.length;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
-            group.add(wall);
+            group.add(wall);placed(model,parts);
           }).catch(err=>console.warn('KHS fence',err));
       };
     }
