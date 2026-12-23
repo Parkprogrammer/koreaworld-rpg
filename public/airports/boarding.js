@@ -80,7 +80,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(!st.onGround || st.bike || Math.abs(p.y-field.y)>.65)return;
       for(const stand of stands) {
         const {t}=stand, [d,k]=local(t,oldX,oldZ);
-        if(Math.abs(d-t.door)>2.35 || k<19 || k>25)continue;
+        if(stand.wrecked || Math.abs(d-t.door)>2.35 || k<19 || k>25)continue;
         inside=stand; passenger=st; ticket=st.tpFrom;
         break;
       }
@@ -261,6 +261,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(inside && (passenger.mode!=='walk'||ticket!==passenger.tpFrom||!passenger.hallEye))clear();
     const now=time.now();
     for(const s of stands) {
+      s.wrecked; // paints a burnt jet
       const active=s===inside, booking=schedule(field,s.t,now);
       const incoming=reservation?.stand===s;
       const exit=arrival&&active, moving=flight?.stand===s;

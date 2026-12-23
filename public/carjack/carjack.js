@@ -561,6 +561,8 @@ export function createCarjack(g) {
     C.pos.set(j.cx, j.cy, j.cz); C.yaw = j.yaw + PI; C.speed = 0; C.pitch = C.roll = 0;
     undress();
     F.selectVehicle(id, true); dressAs(j.ag);
+    const worn = j.parked ? j.ag.parked : j.ag; // 상한 차를 빼앗으면 상한 그대로다(traffic-ext/vehicle-wear.js)
+    C.hp = worn.condition ?? 100; globalThis.__koopWear?.drop(worn);
     if (j.parked) takeParked(j.ag.parked);
     else { j.ag.respawn = 3; j.ag.motion[2] = 0; }
     j.swapped = true; j.spec = curSpec();

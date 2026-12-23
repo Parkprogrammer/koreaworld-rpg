@@ -17,6 +17,7 @@ import { carFerry } from './boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from './boat-geometry.js';
 import { createFerryCars } from './ferry-cars.js';
 import { SHAPES, solidsOf } from './moving-solids.js';
+import { wear } from './vehicle-wear.js';
 const { hypot, sin, cos, atan2, min, max, sqrt, PI } = Math;
 
 // hull half length and half width the bake checks on water (the model hull is 40 x 11 m; the thin ramps reach 23.4 m and may overhang the quay)
@@ -173,13 +174,15 @@ export function createFerries({ THREE, scene, assetUrl }) {
       let near = false; for (let k = 0; k < r.path.length && !near; k += 8) near = hypot(r.path[k] - P.x, r.path[k + 1] - P.z) < SHOW_R;
       if (!near) { queued.push(0); aboard.push(0); continue; }
       for (const e of ['a', 'b']) { const j = r.i * 2 + (e === 'b'); if (j < 6 && !laid.has(j) && lay(r, e, j)) { laid.add(j); SM.visible = true; } }
-      const st = on ? ferryState(r.T, clock, r.off) : { s: 0, at: 'a', u: 0, P: 2 * (DWELL + r.T.T), tA: 0, tB: 0 };
-      const [fx, fz] = r.T.at(st.s), yaw = headingAt(r.T, st.s), bob = sin(clock * 0.5 + r.i) * 0.04;
+      // a damaged ferry falls behind its timetable, a sinking one stays where it was hit (vehicle-wear.js)
+      const id = 'car-ferry-' + r.i, pace = wear().pace(id); if (r.sank && pace) r.lag = 0; r.lag = (r.lag || 0) + dt * (1 - pace); r.sank = !pace;
+      const st = on ? ferryState(r.T, clock - r.lag, r.off) : { s: 0, at: 'a', u: 0, P: 2 * (DWELL + r.T.T), tA: 0, tB: 0 };
+      const [fx, fz] = r.T.at(st.s), yaw = headingAt(r.T, st.s), bob = sin(clock * 0.5 + r.i) * 0.04 - wear().sunk(id);
       // the bake keeps the route on water in both the online and the offline render; if the browser still draws land under the hull
       // (a render the bake did not see), the ferry is hidden and so is everything on its deck (cars at deck height with no hull would float)
       const g = G(), seaOK = !g?.streamer?.hasTerrainAt?.(fx, fz) || !g.coverAt || g.coverAt(fx, fz) === 3, shown = seaOK && nf < 4;
       if (shown) { Q.setFromAxisAngle(Yax, yaw); V.set(fx, bob, fz); M.compose(V, Q, S1); FM.setMatrixAt(nf++, M);
-        if (solids) { let b = bodies.get(r); if (!b) bodies.set(r, b = solids.add(SHAPES.carFerry)); solids.move(b, fx, bob, fz, sin(yaw), cos(yaw)); b.seen = true; }
+        if (solids) { let b = bodies.get(r); if (!b) bodies.set(r, b = solids.add(SHAPES.carFerry, 'carFerry', id)); solids.move(b, fx, bob, fz, sin(yaw), cos(yaw)); b.seen = true; }
         dNear = min(dNear, hypot(fx - P.x, fz - P.z)); }
       // a car on the deck: drawn and counted only with its ferry
       const deckCar = (x, z, hd, seed, roll) => { if (!shown) return 0; cars.put(x, DECK_Y + bob, z, hd, seed, roll); return 1; };

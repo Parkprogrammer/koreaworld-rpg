@@ -9,6 +9,7 @@ import { riverBus, riverCruiser } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
 import { restGeometry } from '../lib/geometry-rest.js';
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
+import { wear } from '../traffic-ext/vehicle-wear.js';
 const { hypot, sin, atan2, min, max } = Math;
 
 export function createHanWater({ THREE, scene, assetUrl }) {
@@ -221,24 +222,27 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, atan2(-(b[1] - a[1]), b[0] - a[0])];
     };
     // 부딪히고 올라설 수 있는 선체(traffic-ext/moving-solids.js)
-    const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'])) : [];
+    const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'], i < NB ? 'riverBus' : 'riverCruiser', 'han-' + i)) : [];
     const place = (kind, j, i, x, z, yaw, t, P) => {
-      Q.setFromAxisAngle(Y, yaw); V.set(x, WY + 0.05 + sin(t * 0.9 + i) * 0.06, z);
+      Q.setFromAxisAngle(Y, yaw); V.set(x, WY + 0.05 + sin(t * 0.9 + i) * 0.06 - wear().sunk('han-' + i), z);
       solids?.move(bodies[i], V.x, V.y, V.z, Math.cos(yaw), -sin(yaw));
       M.compose(V, Q, Sc); kind.m.setMatrixAt(j, M); if (P) kind.d = min(kind.d, hypot(x - P.x, z - P.z));
     };
     let t0 = 0;
+    // 상한 배는 시간표에서 뒤처지고, 가라앉는 배는 그 자리에 선다. 새 배가 오면 다시 제시간이다
+    const late = new Float64Array(N), sank = new Uint8Array(N);
+    const lag = (i, dt) => { const pace = wear().pace('han-' + i); if (sank[i] && pace) late[i] = 0; sank[i] = pace ? 0 : 1; return (late[i] += dt * (1 - pace)); };
     hanUpdate = (dt, P, tod) => {
       t0 += dt; for (const k of kinds) k.d = 1e9;
       for (let i = 0; i < NB; i++) {
-        let t = (t0 + i * T / NB) % T, k = 0;
+        let t = (((t0 - lag(i, dt) + i * T / NB) % T) + T) % T, k = 0;
         while (t > cyc[k]) { t -= cyc[k]; k++; }
         const l = legs[k], run = l.L / SPEED;
         const [x, z, yaw] = sample(l, t < run ? t * SPEED : l.L);
         place(kinds[0], i, i, x, z, yaw, t0, P);
       }
       if (NC) {
-        const L0 = cruiseLeg[0], L1 = cruiseLeg[1], ct = L0.L / CSPEED + 60 + L1.L / CSPEED + 300; let t = t0 % ct, x, z, yaw;
+        const L0 = cruiseLeg[0], L1 = cruiseLeg[1], ct = L0.L / CSPEED + 60 + L1.L / CSPEED + 300; let t = (((t0 - lag(NB, dt)) % ct) + ct) % ct, x, z, yaw;
         if (t < L0.L / CSPEED) [x, z, yaw] = sample(L0, t * CSPEED);
         else if ((t -= L0.L / CSPEED) < 60) [x, z, yaw] = sample(L0, L0.L);
         else if ((t -= 60) < L1.L / CSPEED) [x, z, yaw] = sample(L1, t * CSPEED);

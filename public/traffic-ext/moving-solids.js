@@ -46,9 +46,10 @@ export function createSolids() {
   }
   const api = {
     list,
-    add(parts) {
+    /** craft, id: 내구도(vehicle-wear.js)가 있는 탈것의 종류와 이름표 */
+    add(parts, craft, id) {
       let reach = 0; for (const p of parts) for (const q of p.pts) reach = Math.max(reach, hypot(...q));
-      const b = { parts, reach, on: false, x: 0, y: 0, z: 0, fx: 0, fz: 1 };
+      const b = { parts, craft, id, reach, on: false, x: 0, y: 0, z: 0, fx: 0, fz: 1 };
       list.push(b); return b;
     },
     remove(b) { const i = list.indexOf(b); if (i >= 0) list.splice(i, 1); },
