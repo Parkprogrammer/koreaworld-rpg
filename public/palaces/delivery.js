@@ -1,3 +1,4 @@
+import {streamPictures,show,streamOf} from '../lib/picture-stream.js';
 // Model bytes remain identical to the source after the transport layer.
 // Development serves plain GLBs. Pages can also serve the precompressed body.
 export async function modelBytes(response,signal){
@@ -19,7 +20,9 @@ export async function modelBytes(response,signal){
 export async function fetchModel(loader,url,signal){
   const [l,bytes]=await Promise.all([loader(),fetch(url,{signal}).then(r=>modelBytes(r,signal))]);
   signal?.throwIfAborted();
-  return l.parseAsync(bytes,url.slice(0,url.lastIndexOf('/')+1));
+  const model=await l.parseAsync(bytes,url.slice(0,url.lastIndexOf('/')+1));
+  if(model.parser?.pictures?.length)show(model.scene,model.parser.pictures);
+  return model;
 }
 
 // Give the shared landmark decoder no global worker state. Only large palace
@@ -56,6 +59,7 @@ function decode(count,size,source,mode,filter){
   });
 }
 export function offload(parser){
+  streamPictures(parser);
   const base=parser.options.meshoptDecoder;
   if(!base?.decodeGltfBufferAsync||typeof Worker==='undefined')return;
   parser.options.meshoptDecoder={
@@ -88,6 +92,8 @@ function pump(){
 }
 export function warm(renderer,obj,signal){
   if(!renderer?.initTexture)return;
+  const streamed=streamOf(obj);
+  if(streamed)return Promise.race([streamed.ready,new Promise(done=>signal?.addEventListener('abort',done,{once:true}))]);
   const maps=new Set();
   obj.traverse(o=>{
     if(!o.isMesh)return;
