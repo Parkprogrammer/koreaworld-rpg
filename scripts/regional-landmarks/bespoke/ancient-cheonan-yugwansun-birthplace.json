@@ -1,0 +1,116 @@
+{
+ "hero": {
+  "id": "ancient-cheonan-yugwansun-birthplace",
+  "name": "천안 아우내 유관순 열사 생가 유적",
+  "gu": "충남 천안시",
+  "lat": 36.7574,
+  "lon": 127.31687,
+  "h": 5.92,
+  "exclusionRadius": 18,
+  "exclusionOutline": [
+   [
+    -8.61,
+    0.65
+   ],
+   [
+    -5.6,
+    -0.12
+   ],
+   [
+    -6.57,
+    -3.9
+   ],
+   [
+    -1.24,
+    -5.26
+   ],
+   [
+    -2.35,
+    -9.62
+   ],
+   [
+    11.02,
+    -13.03
+   ],
+   [
+    15.6,
+    4.89
+   ],
+   [
+    -6.11,
+    10.44
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 67.27,
+ "meta": {
+  "id": "ancient-cheonan-yugwansun-birthplace",
+  "r": 18,
+  "far": false,
+  "near": 1000,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 0.8,
+  "glb": "models/heroes/ancient-cheonan-yugwansun-birthplace.glb",
+  "ry": 0.25,
+  "coll": [
+   [
+    0.4,
+    13.6,
+    -9.6,
+    1.6,
+    1
+   ],
+   [
+    2.5,
+    11.5,
+    -7.15,
+    -2.65,
+    5
+   ],
+   [
+    -5.45,
+    -2.55,
+    1.45,
+    6.95,
+    2.5
+   ],
+   [
+    -5.2,
+    -2,
+    -5.4,
+    -3.4,
+    3.03
+   ],
+   [
+    13,
+    13.6,
+    -9.6,
+    1.6,
+    1.8
+   ],
+   [
+    0.4,
+    13.6,
+    -9.6,
+    -9,
+    1.9
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.7574,
+  127.31687,
+  21,
+  "실제 건물 천안 아우내 유관순 열사 생가 유적"
+ ],
+ "i18n": {
+  "천안 아우내 유관순 열사 생가 유적": "Yu Gwan-sun Birthplace Historic Site, Cheonan",
+  "충남 천안시": "Cheonan, Chungnam"
+ }
+}

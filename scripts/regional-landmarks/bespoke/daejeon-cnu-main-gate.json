@@ -1,0 +1,93 @@
+{
+ "hero": {
+  "id": "daejeon-cnu-main-gate",
+  "name": "충남대학교 정문 광장",
+  "gu": "대전 유성구",
+  "lat": 36.362671,
+  "lon": 127.344867,
+  "h": 13,
+  "exclusionRadius": 16,
+  "exclusionOutline": [
+   [
+    -14.6,
+    -5.46
+   ],
+   [
+    15.43,
+    -2.2
+   ],
+   [
+    14.49,
+    6.45
+   ],
+   [
+    -15.53,
+    3.19
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 48.57,
+ "meta": {
+  "id": "daejeon-cnu-main-gate",
+  "r": 16,
+  "far": false,
+  "near": 1000,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/daejeon-cnu-main-gate.glb",
+  "ry": -0.108,
+  "coll": [
+   [
+    -7.25,
+    -6.15,
+    -3.35,
+    3.35,
+    7.2
+   ],
+   [
+    -14.7,
+    -13.8,
+    -1.83,
+    1.83,
+    3
+   ],
+   [
+    6.15,
+    7.25,
+    -3.35,
+    3.35,
+    7.2
+   ],
+   [
+    13.8,
+    14.7,
+    -1.83,
+    1.83,
+    3
+   ],
+   [
+    8.2,
+    13,
+    4.05,
+    4.6,
+    1.7
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.362671,
+  127.344867,
+  19,
+  "실제 건물 충남대학교 정문 광장"
+ ],
+ "i18n": {
+  "충남대학교 정문 광장": "Chungnam National University Main Gate",
+  "대전 유성구": "Yuseong-gu, Daejeon"
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "astro-chungju-goguryeo",
+  "kind": "landmark",
+  "name": "Chungju Goguryeo Astronomy Museum (충주 고구려천문과학관)",
+  "files": [
+    "models/heroes/astro-chungju-goguryeo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.84837,
+    37.04032
+  ],
+  "notes": "Opened in 2008, two floors: exhibition hall, audiovisual room and planetarium below, main observing room with a 600 mm telescope under a dome that opens sideways and an auxiliary observing room above (https://www.ktriptips.com/kor/culture/1689699 and https://info.koreacharts.com/tour/1689699/contents.html). Position, heading, the outline of 30 x 18 m, the dark roof strip on the west side, the violet roof parts, the white terrace, the white gallery on the east side and the white steel frame with a flat roof at the south end compared with satellite imagery. Readings of that imagery: the round violet shape in the north as the dome, the frame in the south as a roof that rolls off an observing place, the corner with the wavy canopy as the entrance. Estimates: all heights, walls, windows, wall colours, canopy and lettering."
+}

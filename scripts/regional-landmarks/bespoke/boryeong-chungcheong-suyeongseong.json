@@ -3,37 +3,37 @@
   "id": "boryeong-chungcheong-suyeongseong",
   "name": "보령 충청수영성 영보정",
   "gu": "충남 보령시",
-  "lat": 36.439866,
+  "lat": 36.439855,
   "lon": 126.523025,
   "h": 10.08,
   "exclusionRadius": 12,
   "exclusionOutline": [
    [
-    6.8,
+    7.2,
     -9.4
    ],
    [
-    6.8,
+    7.2,
     9.4
    ],
    [
-    -6.8,
+    -7.2,
     9.4
    ],
    [
-    -6.8,
+    -7.2,
     -9.4
    ]
   ],
   "kr": 1,
   "est": 1
  },
- "demY": 20.78,
+ "demY": 21.05,
  "meta": {
   "id": "boryeong-chungcheong-suyeongseong",
-  "r": 12,
+  "r": 50,
   "far": false,
-  "near": 2000,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,
@@ -95,7 +95,7 @@
   "yOff": 0
  },
  "treeClear": [
-  36.439866,
+  36.439855,
   126.523025,
   15,
   "실제 건물 보령 충청수영성 영보정"
