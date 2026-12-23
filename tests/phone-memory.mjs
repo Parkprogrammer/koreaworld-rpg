@@ -115,9 +115,10 @@ const browser = await chromium.launch({ executablePath: chrome, args: ['--use-gl
 try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const out = await page.evaluate(async () => {
+  for (const bc7 of [false, true]) {
+  const out = await page.evaluate(async bc7 => {
     const M = await import('/tex-pack.js'), cv = document.createElement('canvas'), gl = cv.getContext('webgl2'), T = gl.TEXTURE_2D;
-    if (!gl.getExtension('WEBGL_compressed_texture_astc')) return null;
+    if (!gl.getExtension(bc7 ? 'EXT_texture_compression_bptc' : 'WEBGL_compressed_texture_astc')) return null;
     const props = new Map(), up = [];
     const renderer = { getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) }, resetState() {}, setRenderTarget() {}, getRenderTarget: () => null };
     const upload = (t, w, h, paint) => {
@@ -138,16 +139,18 @@ try {
     const off = (a, b) => { let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) ** 2; return Math.sqrt(e / a.length); };
     let version = 0; const smooth = { name: 'smooth', colorSpace: 'srgb' }, holes = { name: 'holes', colorSpace: '' }, packed = { name: 'packed', colorSpace: '' }, noise = { name: 'noise', colorSpace: '' };
     let s = 1; const rnd = () => (s = Math.imul(s, 48271) >>> 0) >>> 24;
-    upload(smooth, 202, 130, (x, y) => [x, y, 128 + 60 * Math.sin(x / 9), 255]);
+    const [sw, sh] = bc7 ? [204, 132] : [202, 130], wide = { name: 'wide', colorSpace: 'srgb' }; // BC7 takes whole blocks only
+    upload(smooth, sw, sh, (x, y) => [x, y, 128 + 60 * Math.sin(x / 9), 255]);
     upload(holes, 128, 128, (x, y) => [200, x, 40, Math.hypot(x - 64, y - 64) < 40 ? 255 : 0]);
     upload(packed, 128, 128, (x, y) => [128 + 90 * Math.sin(x / 5), 128 + 90 * Math.cos(y / 6), (x * y >> 5) & 127, 255]); // three unrelated channels
     upload(noise, 128, 128, () => [rnd(), rnd(), rnd(), 255]);
-    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0 });
+    upload(wide, 1152, 1024, (x, y) => [x >> 3, y >> 3, 60 + 60 * Math.sin((x + y) / 40), 255]); // more blocks than one turn takes
+    const all = [smooth, holes, packed, noise, wide], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0, bc7 });
     const rest = async () => { const t0 = performance.now(); while (stats.waiting() && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 20)); };
     await rest();
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
     up.push([holes, 128, 128, 8]); await rest(); // the same picture uploaded by a second renderer
-    upload(smooth, 202, 130, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
+    upload(smooth, sw, sh, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
     // Without its first two levels: the texture is a quarter as wide and holds the same small levels.
     const large = { name: 'large', colorSpace: 'srgb' }; upload(large, 256, 192, (x, y) => [x, y, 128 + 60 * Math.sin(x / 19), 255]);
     const level = (t, l, w, h) => { // as a shader sees it when the texture starts at that level
@@ -175,18 +178,20 @@ try {
     const stacked = await stats.stack(walls); gl.bindTexture(A, props.get(walls).__webglTexture); const format = gl.getTexParameter(A, gl.TEXTURE_IMMUTABLE_LEVELS);
     stats.stop();
     return { cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
-  });
-  if (!out) console.log('[SKIP] texture packer: no ASTC here');
+  }, bc7);
+  if (!out) console.log(`[SKIP] texture packer: no ${bc7 ? 'BC7' : 'ASTC'} here`);
   else {
-    assert.deepEqual(out.list, [['smooth', true], ['holes', true], ['packed', true], ['noise', false]]);
+    assert.deepEqual(out.list, [['smooth', true], ['holes', true], ['packed', true], ['noise', false], ['wide', true]]);
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
     assert.ok(out.cells.slice(0, 9).every((e, l) => e < (l < 5 ? 5 : 14)), 'cells drawn into a packed sheet: ' + out.cells); assert.deepEqual(out.cells.slice(9), [false, true]);
     assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
-    assert.equal(out.repacked, 7); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
+    assert.ok(out.after[4] < 1.5, 'encoded in turns: ' + out.after[4]);
+    assert.equal(out.repacked, 8); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
-    console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));
+    console.log(`texture packer ok, ${bc7 ? 'BC7' : 'ASTC'}, rms error ` + out.after.map(x => x.toFixed(2)));
+  }
   }
 } finally { await browser.close(); server.close(); }

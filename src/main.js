@@ -63,8 +63,11 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 // 폰은 mobile.js가 곧 그림자를 끈다. 처음부터 꺼 두어 그림자 켠 셰이더 수십 개를 만들었다 버리는 시작 멈춤을 없앤다.
 if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
   renderer.shadowMap.enabled = sun.castShadow = false;
-  // Pictures take most of a phone's graphics memory: pack them on the card once they are uploaded (?texpack=0 keeps them whole).
-  if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') { const up = globalThis.__koopTexUp = []; import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up); }, () => { globalThis.__koopTexUp = undefined; }); }
+}
+// Pictures take most of the graphics memory: pack them on the card once they are uploaded (?texpack=0 keeps them whole).
+if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') {
+  const up = globalThis.__koopTexUp = [], desk = sun.castShadow, bc7 = desk || qP.get('texpack') === 'bc7'; // computers read BC7, phones ASTC
+  import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up, { bc7, limit: desk ? 2e-4 : undefined }); }, () => { globalThis.__koopTexUp = undefined; });
 }
 // The wide building shadow has to exist before the first shader is compiled.
 const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
