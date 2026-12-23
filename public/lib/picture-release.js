@@ -66,7 +66,7 @@ export async function releaseModelPictures(parser, scene) {
   for (const [source, kinds] of users) {
     const image = images[index.get(source)];
     if (kinds.size > 1 || image?.bufferView === undefined || typeof ImageBitmap === 'undefined' || !(source.data instanceof ImageBitmap)) continue;
-    ready.push(releaseAfterUpload(source, new Blob([await parser.getDependency('bufferView', image.bufferView)], { type: image.mimeType }), { textures: held.get(source) }));
+    ready.push(releaseAfterUpload(source, new Blob([await (parser.viewBytes ? parser.viewBytes(image.bufferView) : parser.getDependency('bufferView', image.bufferView))], { type: image.mimeType }), { textures: held.get(source) }));
   }
   return () => { let all = true; for (const r of ready) all = r() && all; return all; };
 }

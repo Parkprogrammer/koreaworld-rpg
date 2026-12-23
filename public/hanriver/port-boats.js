@@ -6,7 +6,8 @@
 // 배 모양은 ../traffic-ext/boat-models.js. 가까운 배(어선 180 m 안 24척, 여객선 500 m 안 4척)는 일반형, 나머지는 난간과 비품을 뺀 같은 배.
 //   화질이 중간 이상이면 더 가까운 배(어선 120 m 안 8척, 여객선 220 m 안 2척)를 디테일형(../traffic-ext/boat-details.js, 필요할 때 받음)으로 그린다.
 // 45 m 안의 가장 가까운 어선 한 척은 조타실 안과 열린 문까지 있는 배(../traffic-ext/boat-cabins.js)로 바꿔 그려 걸어 들어갈 수 있다.
-// Draw call: 어선 3, 여객선 3 (디테일형, 일반형, 원거리형 인스턴스, 보일 때만), 걸어 들어가는 어선 2 (배와 유리). 지오메트리는 처음 보일 때 만든다
+// 가장 가까운 여객선 한 척(75 m 안)도 안에 들어가 걸어 다닐 수 있다(../traffic-ext/coastal-ferry-cabin.js).
+// Draw call: 어선 3, 여객선 3 (디테일형, 일반형, 원거리형 인스턴스, 보일 때만), 걸어 들어가는 어선 2 (배와 유리), 여객선은 유리 1 추가. 지오메트리는 처음 보일 때 만든다
 // THREE here is src/three-ns.js (picked exports, no InstancedBufferAttribute): a BufferAttribute flagged as instanced is the same thing to the renderer
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 import { fishingBoat, coastalFerry } from '../traffic-ext/boat-models.js';
@@ -27,6 +28,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
       const k = floor(x[i] / 1000) + ',' + floor(z[i] / 1000); (grid.get(k) || grid.set(k, []).get(k)).push(i);
     }
     D = { n, x, z, yaw, kind, grid }; api.count = n;
+    if (globalThis.document) import('../harbours/runtime.js').then(m => { if (!disposed) api.harbours = harbours = m.createHarbours({ THREE, scene, boats: api }); }).catch(e => console.warn('[harbours]', e));
   }).catch(e => console.warn('[port-boats]', e));
 
   const CAP = [160, 12], RAD = [900, 2200], SIZE = [[5.75, 1.8], [23, 5.5]];
@@ -58,13 +60,35 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
     }
     return 1;
   };
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), QR = new THREE.Quaternion(), E = new THREE.Euler();
+  // 가장 가까운 여객선 한 척은 문이 열리고 안에 들어갈 수 있는 모형(../traffic-ext/coastal-ferry-cabin.js)으로 바꾼다.
+  // OPEN_LOAD m 안에서 만들기 시작해(작업 스레드) OPEN_R m 안에서 바꾸고, 충돌체도 벽과 바닥, 계단이 있는 것으로 바꾼다. Draw call: 그 배 1, 유리 1
+  const OPEN_LOAD = 170, OPEN_R = 75;
+  let cabin = null, cabinFor = null, openMesh = null, openGlass = null, openI = -1;
+  const openShip = (want, hi) => {
+    if (want && (!cabinFor || hi && !cabinFor.hi)) {
+      const job = cabinFor = { hi };
+      import('../traffic-ext/coastal-ferry-cabin.js').then(m => m.loadCabin(hi).then(D => {
+        if (disposed || job !== cabinFor) return;
+        for (const o of [openMesh, openGlass]) if (o) { scene.remove(o); o.geometry.dispose(); }
+        // 같은 인스턴스 재질을 써서 셰이더를 새로 만들지 않는다
+        openMesh = new THREE.InstancedMesh(m.cabinGeo(THREE, D), mats[1], 1); openMesh.name = 'port-ferry-open';
+        openMesh.instanceColor = iba(THREE, new Float32Array(3).fill(1), 3);
+        glassMat ||= new THREE.MeshBasicMaterial({ color: 0x2b3a42, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+        openGlass = new THREE.InstancedMesh(m.glassGeo(THREE, D.glass), glassMat, 1); openGlass.name = 'port-ferry-glass'; openGlass.renderOrder = 2;
+        for (const o of [openMesh, openGlass]) { o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); }
+        cabin = D.parts;
+      })).catch(e => console.warn('[port-ferry]', e));
+    }
+  };
+  let glassMat = null;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), Y = new THREE.Vector3(0, 1, 0), QR = new THREE.Quaternion(), E = new THREE.Euler();
   const sel = [[], []], nNear = [0, 0], nFine = [0, 0];
   let t0 = 0, lx = NaN, lz = NaN, tSel = 0;
   // 가까이 그린 배(NEAR)만 부딪히고 올라설 수 있다. 배 번호마다 선체 하나, 멀어지면 뺀다
-  const bodies = new Map(), gone = new Set();
+  const bodies = new Map(), gone = new Set(), steered = new Map(); let harbours = null;
   api.update = (dt, P, tod) => {
     if (!D || !P) return;
+    harbours?.update(dt, P, tod); // moves the ferries in service, and at sea the player with them
     t0 += dt; tSel -= dt;
     if (tSel <= 0 || hypot(P.x - lx, P.z - lz) > 40) {
       tSel = 0.7; lx = P.x; lz = P.z;
@@ -74,7 +98,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
         for (const i of L) {
           const k = D.kind[i], d = hypot(D.x[i] - P.x, D.z[i] - P.z); if (d > RAD[k]) continue;
           // 고를 때마다 다시 본다(빠른 이동 중 만든 거친 지형 타일이 나중에 상세 타일로 바뀐다), 반경 안 수백 척 x 9점이라 가볍다
-          if (!gone.has(i) && seaCheck(i) === 1) cand[k].push([d, i]);
+          if (!gone.has(i) && (steered.has(i) || seaCheck(i) === 1)) cand[k].push([d, i]);
         }
       }
       for (let k = 0; k < 2; k++) { cand[k].sort((p, q) => p[0] - q[0]); if (!k) roomD = cand[0][0]?.[0] ?? Infinity; sel[k] = cand[k].slice(0, CAP[k]).map(c => c[1]); nNear[k] = cand[k].slice(0, NEAR[k]).filter(c => c[0] < NEAR_R[k]).length; nFine[k] = cand[k].slice(0, FINE[k]).filter(c => c[0] < FINE_R[k]).length; }
@@ -85,14 +109,18 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
     for (let k = 0; k < 2; k++) {
       const S = sel[k], near = nNear[k], solids = solidsOf(), top = hi && details ? nFine[k] : 0;
       const G = !k && roomD < ROOM_R + 20 ? openBoat(THREE, top ? details.fishingBoat : null, true) : null, o = G && roomD < ROOM_R ? 1 : 0; mats[k].userData.lit.value = litAt(tod) * GLOW[k];
+      const d0 = k && S.length ? hypot(D.x[S[0]] - P.x, D.z[S[0]] - P.z) : 1e9;
+      if (k) { openShip(d0 < OPEN_LOAD, hi); openI = cabin && d0 < OPEN_R ? S[0] : -1; for (const w of [openMesh, openGlass]) if (w) w.count = openI >= 0 ? 1 : 0; }
       for (let j = 0; j < S.length; j++) {
-        const i = S[j], a = Math.max(top, o), [m, q] = j < o ? [room[0], 0] : j < a ? [fine[k], j - o] : j < near ? [meshes[k], j - a] : [far[k], j - near];
+        const i = S[j], open = k === 1 && i === openI, a = Math.max(top, o), [m, q] = open ? [openMesh, 0] : j < o ? [room[0], 0] : j < a ? [fine[k], j - o] : j < near ? [meshes[k], j - a] : [far[k], j - near];
         // 잔물결에 살짝 흔들림(어선만 눈에 띄게)
         const ph = t0 * (k ? 0.5 : 1.1) + i * 1.7, roll = sin(ph) * (k ? 0.006 : 0.03), pitch = sin(ph * 0.7 + 1) * (k ? 0.004 : 0.015);
         Q.setFromAxisAngle(Y, D.yaw[i]).multiply(QR.setFromEuler(E.set(pitch, 0, roll)));
         V.set(D.x[i], sin(ph * 0.8) * (k ? 0.03 : 0.07) - wear().sunk('port-' + i), D.z[i]); M.compose(V, Q, Sc); m.setMatrixAt(q, M); if (j < o) room[1].setMatrixAt(0, M);
+        if (open) { openGlass.setMatrixAt(0, M); openMesh.instanceMatrix.needsUpdate = openGlass.instanceMatrix.needsUpdate = true; (j < top ? fine[1] : meshes[1]).setMatrixAt(j < top ? j : j - top, HIDE); }
         if (j < near && solids) {
-          let b = bodies.get(i); if (!b) bodies.set(i, b = solids.add(SHAPES[k ? 'coastalFerry' : 'fishingBoat'], k ? 'coastalFerry' : 'fishingBoat', 'port-' + i));
+          let b = bodies.get(i); const parts = open ? cabin : SHAPES[k ? 'coastalFerry' : 'fishingBoat'];
+          if (b?.parts !== parts) { if (b) solids.remove(b); bodies.set(i, b = solids.add(parts, k ? 'coastalFerry' : 'fishingBoat', 'port-' + i)); }
           solids.move(b, V.x, V.y, V.z, sin(D.yaw[i]), cos(D.yaw[i]), -sin(pitch), sin(roll)); b.seen = t0;
         }
         if (!k) { const T = TINT[i & 3]; m.instanceColor.setXYZ(q, T[0], T[1], T[2]); }
@@ -115,9 +143,17 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
   api.moored = (x, z, r) => { const R = r * r; for (const k of sel) for (const i of k) if ((D.x[i] - x) ** 2 + (D.z[i] - z) ** 2 < R) return true; return false; };
   api.take = i => { gone.add(i); tSel = 0; const b = bodies.get(i); if (b) { solidsOf()?.remove(b); bodies.delete(i); } };
   api.free = i => { gone.delete(i); tSel = 0; };
+  // 여객 항구(../harbours/runtime.js): 정기선 자리의 배를 움직이고(null이면 제자리로), 부두와 뱃길을 막는 배를 치운다. 그리기와 충돌은 여기 그대로다
+  api.find = (x, z) => { for (let i = 0; i < D.n; i++) if (D.kind[i] && hypot(D.x[i] - x, D.z[i] - z) < 1) return i; return -1; };
+  api.steer = (i, p) => {
+    const h = steered.get(i); if (!p) { if (h) { [D.x[i], D.z[i], D.yaw[i]] = h; steered.delete(i); tSel = 0; } return; }
+    if (!h) { steered.set(i, [D.x[i], D.z[i], D.yaw[i]]); tSel = 0; } D.x[i] = p.x; D.z[i] = p.z; D.yaw[i] = p.yaw;
+  };
+  api.clear = (hit, keep = []) => { const out = []; for (let i = 0; i < D.n; i++) if (!gone.has(i) && !keep.includes(i) && hit(D.x[i], D.z[i])) { api.take(i); out.push(i); } return out; };
   api.meshes = [...meshes, ...far, ...fine, ...room];
+  api.open = () => ({ i: openI, meshes: [openMesh, openGlass], body: bodies.get(openI) });
   if (globalThis.__game) globalThis.__game.portBoats = api;
-  api.dispose = () => { disposed = true; for (const b of bodies.values()) solidsOf()?.remove(b); for (const m of api.meshes) { scene.remove(m); m.geometry.dispose(); } mats.forEach(m => m.dispose()); room[1].material.dispose(); };
+  api.dispose = () => { disposed = true; harbours?.dispose(); for (const b of bodies.values()) solidsOf()?.remove(b); for (const m of [...api.meshes, openMesh, openGlass]) if (m) { scene.remove(m); m.geometry.dispose(); } [...mats, glassMat].forEach(m => m?.dispose()); room[1].material.dispose(); };
   if (globalThis.__game) globalThis.__game.portBoats = api;
   return api;
 }
