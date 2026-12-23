@@ -1631,9 +1631,9 @@ export function* landmarkSteps({
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
-            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
-              (e.detailParts ??= []).push(o);
             if (o.userData.strips) (e.strips ??= []).push(o);
+            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+              (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1642,8 +1642,6 @@ export function* landmarkSteps({
             }
             // A baked pool of light on a surface still needs the day shadow pass.
             o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
-            // Rafters and hip ridges sit under or on a roof that casts the shadow already
-            if (o.userData.strips) o.castShadow = false;
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
@@ -1829,13 +1827,24 @@ export function* landmarkSteps({
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
-      // Fine parts sorted from west to east: only the strips within 60 m of the camera. Never shown, never sent to the card.
-      if (e.strips && isNear) for (const o of e.strips) {
-        const { x0, w, at, z0, z1 } = o.userData.strips, R = 60, off = k => -dz < z0[k] - R || -dz > z1[k] + R;
-        let a = Math.max(0, Math.floor((-dx - R - x0) / w)), b = Math.min(z0.length - 1, Math.floor((R - dx - x0) / w));
+      // Fine parts sorted in strips: those within 60 m of the camera are copied behind the standard part, so all is one draw
+      if (e.strips && isNear && !e.fitMs && !e.fitPending) for (const o of e.strips) {
+        const G = o.geometry, u = o.userData, { z, p0, w, at, q0, q1, most } = u.strips, S = at[0], p = z ? -dz : -dx, q = z ? -dx : -dz, off = k => q < q0[k] - 60 || q > q1[k] + 60;
+        let a = Math.max(0, Math.floor((p - 60 - p0) / w)), b = Math.min(q0.length - 1, Math.floor((p + 60 - p0) / w));
         while (a <= b && off(a)) a++;
         while (b >= a && off(b)) b--;
-        if (o.visible = a <= b) o.geometry.setDrawRange(at[a], at[b + 1] - at[a]);
+        if (!u.all) {
+          const old = G.index, T = old.array;
+          G.dispose(); u.all = T;
+          G.setIndex(new old.constructor(T.slice(0, S + most), 1));
+        }
+        const n = a > b ? 0 : at[b + 1] - at[a], ix = G.index;
+        if (n && u.from !== a + b / 1e3) {
+          u.from = a + b / 1e3;
+          ix.array.set(u.all.subarray(at[a], at[a] + n), S);
+          ix.addUpdateRange(S, n); ix.needsUpdate = true;
+        }
+        G.setDrawRange(0, S + n);
       }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;

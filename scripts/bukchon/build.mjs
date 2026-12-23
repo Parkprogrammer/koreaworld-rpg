@@ -113,40 +113,41 @@ function weld(k, flat) {
   return o;
 }
 
-/** Fine triangles in strips of STRIP metres, west to east. list: x0 west end, w strip width, at first index of every strip and the end,
- *  z0 and z1 north and south end of every strip (model space). */
-const STRIP = 15;
+/** Fine triangles in strips of STRIP metres across the longer side of the area (z: 1 when they follow each other from north to south).
+ *  list: p0 start, w strip width, at first index of every strip and the end, q0 and q1 the two ends of every strip (model space),
+ *  most the largest part that 120 m can hold. */
+const STRIP = 8;
 function strips(d, ox, oz) {
-  const n = d.idx.length / 3, mid = (i, c, o) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3 - o, x = Float64Array.from({ length: n }, (_, i) => mid(i, 0, ox));
-  const x0 = Math.floor(x.reduce((a, b) => Math.min(a, b)) / STRIP) * STRIP, of = i => Math.floor((x[i] - x0) / STRIP), order = Array.from(x.keys()).sort((a, b) => of(a) - of(b) || a - b), at = [], z0 = [], z1 = [];
+  const n = d.idx.length / 3, mid = (c, o) => Float64Array.from({ length: n }, (_, i) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3 - o), low = a => a.reduce((m, v) => Math.min(m, v)), size = a => a.reduce((m, v) => Math.max(m, v)) - low(a);
+  const x = mid(0, ox), y = mid(2, oz), z = +(size(y) > size(x)), [p, q] = z ? [y, x] : [x, y], p0 = Math.floor(low(p) / STRIP) * STRIP, of = i => Math.floor((p[i] - p0) / STRIP), order = Array.from(p.keys()).sort((a, b) => of(a) - of(b) || a - b), at = [], q0 = [], q1 = [];
   order.forEach((t, i) => {
-    const s = of(t), z = mid(t, 2, oz); while (at.length <= s) { at.push(i * 3); z0.push(9999); z1.push(-9999); }
-    z0[s] = Math.min(z0[s], Math.floor(z)); z1[s] = Math.max(z1[s], Math.ceil(z));
+    const s = of(t); while (at.length <= s) { at.push(i * 3); q0.push(9999); q1.push(-9999); }
+    q0[s] = Math.min(q0[s], Math.floor(q[t])); q1[s] = Math.max(q1[s], Math.ceil(q[t]));
   });
-  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { x0, w: STRIP, at: [...at, n * 3], z0, z1 } };
+  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { z, p0, w: STRIP, at: [...at, n * 3], q0, q1 } };
 }
-/** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. A third for the fine parts, close up. */
+/** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. */
 async function write({ M, ox, oy, oz }, id) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready;
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(id), tx = {}; let tris = 0, verts = 0, reach = 0;
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
-  // Fine parts are a mesh of their own, sorted from west to east: the game draws only the strips near the camera
-  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s, kind !== 'giwa')], [kind, weld(d, kind !== 'giwa'), true]]).filter(l => l[1].idx.length);
-  for (const [kind, k, fine] of layers) {
-    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine` : kind;
+  // Fine parts follow the standard ones, sorted in strips: the game copies only the strips near the camera behind the standard part
+  for (const [kind, raw] of Object.entries(M.parts)) {
+    const flat = kind !== 'giwa', k = weld(raw.s, flat), d = weld(raw.d, flat), S = k.idx.length, base = k.pos.length / 3, cut = d.idx.length && strips(d, ox, oz);
+    const pos = k.pos.concat(d.pos), uv = k.uv.concat(d.uv), nor = k.nor.concat(d.nor), idx = cut ? k.idx.concat(cut.idx.map(v => v + base)) : k.idx, nv = pos.length / 3;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
-    tx[name] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
-    const mat = doc.createMaterial(name).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
+    tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
+    const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
-    if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(k.nor, v => Math.round(v * 127)), 'VEC3', true));
-    const node = doc.createNode(`${id}-${name}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(name).addPrimitive(prim));
-    if (fine) node.setExtras({ strips: cut.list });
+    if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(nor, v => Math.round(v * 127)), 'VEC3', true));
+    const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
+    if (cut) node.setExtras({ standardCount: S, strips: { ...cut.list, at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
   }
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -155,9 +156,9 @@ async function write({ M, ox, oy, oz }, id) {
   const order = [main, ...json.buffers.map((_, i) => i).filter(i => i !== main)], map = new Map(order.map((o, n) => [o, n]));
   json.buffers = order.map(i => json.buffers[i]); delete json.buffers[0].uri; json.buffers[0].byteLength = bin.length;
   for (const v of json.bufferViews) { v.buffer = map.get(v.buffer); const m = v.extensions?.EXT_meshopt_compression; if (m) m.buffer = map.get(m.buffer); }
-  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace('-fine', ''));
+  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, kinds = json.materials.map(m => m.name);
   json.images = kinds.map(k => ({ name: files[k], mimeType: 'image/jpeg', uri: `tex/${files[k]}.jpg` })); json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = kinds.map((_, i) => ({ source: i, sampler: 0 }));
-  json.materials.forEach((m, i) => { m.name = `Bukchon_${names[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[names[i]] } }; });
+  json.materials.forEach((m, i) => { m.name = `Bukchon_${kinds[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[kinds[i]] } }; });
   json.extensionsUsed = [...new Set([...json.extensionsUsed, 'KHR_texture_transform'])];
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]), J = pad(Buffer.from(JSON.stringify(json)), 32), B = pad(bin, 0), h = Buffer.alloc(20), k = Buffer.alloc(8);
   h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + J.length + B.length, 8); h.writeUInt32LE(J.length, 12); h.writeUInt32LE(0x4e4f534a, 16); k.writeUInt32LE(B.length, 0); k.writeUInt32LE(0x004e4942, 4);
