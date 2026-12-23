@@ -28,10 +28,10 @@ float sunShade(bool pair) {
   float shade = k > 0. ? nearSun() : 1.;
   if (k >= 1.) return shade;
   DirectionalLightShadow s = directionalLightShadows[1];
-  // Fade at the rim of the wide map as well, so no line crosses the city.
+  // Fade over the last quarter of the wide map, so no line crosses the city.
   vec2 r = abs(vDirectionalShadowCoord[1].xy * 2. - 1.);
   float wide = getShadow(directionalShadowMap[1], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[1]);
-  return mix(mix(wide, 1., smoothstep(.86, .99, max(r.x, r.y))), shade, k);
+  return mix(mix(wide, 1., smoothstep(.72, .99, max(r.x, r.y))), shade, k);
 }
 #endif
 `;
@@ -66,9 +66,8 @@ ${direct}
   return true;
 }
 
-// Half width of the wide map. Detailed tiles, the only ones that cast, end near
-// 850 m, so a wider map would only be blurrier.
-export const reach = altitude => altitude < 100 ? 768 : 960;
+// Half width of the wide map. A wider one would only be blurrier.
+export const reach = altitude => altitude < 100 ? 768 : 1400;
 
 export function createFarShadow({ THREE, scene, sun, renderer, version }) {
   let glow;
