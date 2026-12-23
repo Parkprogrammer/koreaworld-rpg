@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2179,
-  "layer2Assets": 2074,
+  "totalAssets": 2180,
+  "layer2Assets": 2075,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -32115,6 +32115,47 @@
             3.3000001907348633,
             5.645212937146425,
             3.575000286102295
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/station-city-wonju.glb",
+      "watermarkId": "models/heroes/station-city-wonju.glb",
+      "sha256": "74a025d7024667bdcbb13a89c658f4bac1d3ea2d3356ec69d31f4fa60778eae3",
+      "bytes": 352820,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1271,
+      "matchedBits": 1219,
+      "matchRate": 0.959087,
+      "zScore": 32.7339,
+      "tris": 9822,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0026017029328287604,
+            0.0026017029328287604,
+            0.0026017029328287604
+          ],
+          "t": [
+            -7.75,
+            6.637499809265137,
+            -19.250000953674316
+          ]
+        },
+        {
+          "s": [
+            0.0025482955412457656,
+            0.0025482955412457656,
+            0.0025482955412457656
+          ],
+          "t": [
+            -8,
+            8.452733427286148,
+            -18.09000015258789
           ]
         }
       ]

@@ -170,16 +170,18 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
       K.jitter = jit;
     },
     /** Tiled roof slope. e(u) and r(u) give the eave and ridge points for u in 0..1. */
-    slope(e, r, width, { sag = .1, pitch = .34, segs = 4, hex = '#4a5058', lift = .075, eave = '#33383e' } = {}) {
+    slope(e, r, width, { sag = .1, pitch = .34, segs = 4, hex = '#4a5058', lift = .075, eave = '#33383e', lo = false } = {}) {
       const n = Math.max(2, Math.round(width / pitch)), P = (u, t, l) => { const p = mix(e(u), r(u), t); return [p[0], p[1] - sag * 4 * t * (1 - t) + l, p[2]]; };
       for (let i = 0; i < n; i++) {
         const u0 = i / n, u1 = (i + .46) / n, u2 = (i + .73) / n, u3 = (i + 1) / n, tone = .86 + rng() * .3;
         for (let s = 0; s < segs; s++) {
           const a = s / segs, c = (s + 1) / segs, k = tone * (.94 + rng() * .12);
+          if (lo) { const m = (u0 + u3) / 2; K.q(P(u0, a, 0), P(m, a, lift * 1.6), P(m, c, lift * 1.6), P(u0, c, 0), hex, k * 1.1); K.q(P(m, a, lift * 1.6), P(u3, a, 0), P(u3, c, 0), P(m, c, lift * 1.6), hex, k * .84); continue; }
           K.q(P(u0, a, 0), P(u1, a, 0), P(u1, c, 0), P(u0, c, 0), hex, k * .74);
           K.q(P(u1, a, 0), P(u2, a, lift), P(u2, c, lift), P(u1, c, 0), hex, k * 1.12);
           K.q(P(u2, a, lift), P(u3, a, 0), P(u3, c, 0), P(u2, c, lift), hex, k);
         }
+        if (lo) { K.q(P(u0, 0, -.12), P(u3, 0, -.12), P(u3, 0, .06), P(u0, 0, .06), '#5d6163'); continue; }
         K.q(P(u0, 0, -.1), P(u1, 0, -.13), P(u1, 0, .01), P(u0, 0, .01), eave, 1.2);
         K.q(P(u1, 0, -.08), P(u3, 0, -.08), P(u3, 0, .0), P(u2, 0, lift + .02), '#7b7d7c', 1.05);
       }
@@ -190,11 +192,11 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
       for (let i = 0; i < 3; i++) K.q(P(a, T[i]), P(a, T[i + 1]), P(c, T[i + 1]), P(c, T[i]), hex, .5);
     },
     /** Gable roof with its ridge on x. */
-    gable({ hx, hz, eave, ridge, upEnd = .22, sag = .12, pitch = .34, segs = 4, hex, rafters = .5, under = '#6d4a35', rafter = '#5b7a68', board = '#7c3a2b', wall = null, ridgeHex = '#3a3f45', ridgeH = .34, wallX = hx - .9, plate = 0 }) {
+    gable({ hx, hz, eave, ridge, upEnd = .22, sag = .12, pitch = .34, segs = 4, hex, rafters = .5, under = '#6d4a35', rafter = '#5b7a68', board = '#7c3a2b', wall = null, ridgeHex = '#3a3f45', ridgeH = .34, wallX = hx - .9, plate = 0, lo = false }) {
       const curve = u => (2 * u - 1) ** 2, X = u => (2 * u - 1) * hx;
       for (const s of [-1, 1]) {
         const e = u => [X(s > 0 ? u : 1 - u), eave + upEnd * curve(u) ** 1.5, s * hz], r = u => [X(s > 0 ? u : 1 - u), ridge + upEnd * .5 * curve(u), 0];
-        K.slope(e, r, hx * 2, { sag, pitch, segs, hex });
+        K.slope(e, r, hx * 2, { sag, pitch, segs, hex, lo });
         for (const [a, c] of [[0, .5], [.5, 1]]) K.soffit(e, r, a, c, sag, under);
         if (rafters) { const n = Math.round(hx * 2 / rafters); for (let i = 0; i <= n; i++) { const u = lerp(.012, .988, i / n), p = e(u), q = r(u), t = .42; K.beam([p[0], p[1] - .2, p[2] - s * .1], mixY(mix(p, q, t), -.24 - sag * 4 * t * (1 - t)), .11, .11, rafter, .85, segs > 3); } }
       }
@@ -207,15 +209,15 @@ export function createKit({ seed = 1, emissive = [.8, .62, .34], rough = .72, me
       for (const s of [-1, 1]) K.box(s * hx - .17, s * hx + .17, ridge + upEnd * .5, ridge + upEnd * .5 + ridgeH + .28, -.17, .17, ridgeHex);
     },
     /** Hip and gable roof with its ridge on x. */
-    paljak({ hx, hz, eave, ridge, rx = hx - hz * .62, corner = .55, sag = .16, pitch = .34, segs = 4, hex, rafters = .5, rafter = '#5b7a68', under = '#6d4a35', board = '#7c3a2b', ridgeHex = '#3a3f45' }) {
+    paljak({ hx, hz, eave, ridge, rx = hx - hz * .62, corner = .55, sag = .16, pitch = .34, segs = 4, hex, rafters = .5, rafter = '#5b7a68', under = '#6d4a35', board = '#7c3a2b', ridgeHex = '#3a3f45', lo = false }) {
       const g = .5, gz = hz * (1 - g), gy = lerp(eave, ridge, .42), up = v => corner * Math.abs(v) ** 3;
       for (const s of [-1, 1]) {
         const e = u => { const v = 2 * u - 1; return [v * hx * s, eave + up(v), s * hz]; }, m = u => { const v = 2 * u - 1; return [v * rx * s, gy + up(v) * .25, s * gz]; };
         const r = u => { const v = 2 * u - 1; return [v * rx * s, ridge + .25 * v * v, 0]; };
-        K.slope(e, m, hx * 2, { sag: sag * .5, pitch, segs: Math.ceil(segs / 2), hex });
-        K.slope(m, r, rx * 2, { sag: sag * .5, pitch: pitch * rx / hx, segs: Math.ceil(segs / 2), hex, eave: hex });
+        K.slope(e, m, hx * 2, { sag: sag * .5, pitch, segs: Math.ceil(segs / 2), hex, lo });
+        K.slope(m, r, rx * 2, { sag: sag * .5, pitch: pitch * rx / hx, segs: Math.ceil(segs / 2), hex, eave: hex, lo });
         const he = u => { const v = 2 * u - 1; return [s * hx, eave + up(v), -v * hz * s]; }, hm = u => { const v = 2 * u - 1; return [s * rx, gy + up(v) * .25, -v * gz * s]; };
-        K.slope(he, hm, hz * 2, { sag: sag * .5, pitch, segs: Math.ceil(segs / 2), hex });
+        K.slope(he, hm, hz * 2, { sag: sag * .5, pitch, segs: Math.ceil(segs / 2), hex, lo });
         for (const [f, w] of [[e, m], [he, hm]]) {
           for (const [a, c] of [[0, .25], [.25, .75], [.75, 1]]) K.soffit(f, w, a, c, sag * .5, under);
           const L = f === e ? hx * 2 : hz * 2, n = Math.round(L / rafters);

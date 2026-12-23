@@ -39815,10 +39815,68 @@
       "id": "station-city-wonju",
       "name": "원주역 역사",
       "gu": "강원 원주시",
-      "lat": 37.3161,
-      "lon": 127.9217,
-      "h": 13.5,
-      "exclusionRadius": 24,
+      "lat": 37.315965,
+      "lon": 127.921932,
+      "h": 17.78,
+      "exclusionRadius": 112,
+      "exclusionOutline": [
+        [
+          -42,
+          20
+        ],
+        [
+          -42,
+          -14
+        ],
+        [
+          -60,
+          -33
+        ],
+        [
+          -95,
+          -33
+        ],
+        [
+          -95,
+          -45
+        ],
+        [
+          -1,
+          -45
+        ],
+        [
+          -1,
+          -61
+        ],
+        [
+          80,
+          -61
+        ],
+        [
+          80,
+          -33
+        ],
+        [
+          52,
+          -20
+        ],
+        [
+          52,
+          5
+        ],
+        [
+          42,
+          17
+        ],
+        [
+          5,
+          22
+        ],
+        [
+          -12,
+          22
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -53791,7 +53849,7 @@
     "station-city-iksan": 14.41,
     "station-city-mokpo": 6,
     "station-city-suncheon": 11,
-    "station-city-wonju": 133.35,
+    "station-city-wonju": 133.25,
     "station-city-andong": 89.94,
     "station-city-jecheon": 244.31,
     "station-branch-pyeongchang": 559.41,
