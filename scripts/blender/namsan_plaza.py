@@ -6,13 +6,17 @@ ways 1214950316, 383097726, 1214950315 and 1214950319 (ODbL). The widths, risers
 portal depth, terraces, materials and lighting are estimates. See the source notes
 in gen_hero_namsan_tower.py. No reference photography is embedded.
 """
+import json
 import math
+import subprocess
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from shapely.geometry import LineString
+from shapely import constrained_delaunay_triangles
+from shapely.geometry import LineString, Polygon, box
+from shapely.geometry.polygon import orient
 
-from hero_pbr import rgb
+from hero_pbr import ROOT, rgb
 from landmark_site import sync_site
 
 
@@ -133,6 +137,56 @@ def apply_bounds(row, _shapes):
 
 def sync(write=False):
     sync_site('namsan-tower', apply_bounds, write)
+
+
+# The stone size, tone and joints are estimates. The deck to the south
+# and the paths through the trees are outside these mapped boundaries.
+def paving(m):
+    """Cut the paving on the game's 10 m grid and the diagonal of each cell."""
+    query = """
+    import './scripts/lib/world-static.mjs';
+    import { NAMSAN_PAVING as site } from './public/props/hill-cover.js';
+    import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN } from './src/districts.js';
+    import { heightAt } from './scripts/bake-props.mjs';
+    const {lat,lon}=SEOUL_HERO_LANDMARKS.find(l=>l.id==='namsan-tower');
+    const o=SEOUL_ORIGIN, x=(lon-o.lon)*o.kx, z=(o.lat-lat)*o.kz;
+    const y=heightAt(x,z), ox=Math.floor(x/10)*10, oz=Math.floor(z/10)*10;
+    const rows=Array.from({length:14}, (_,j)=>Array.from({length:14}, (_,i)=>
+      heightAt(ox+(i-6)*10,oz+(j-10)*10)-y));
+    if (Math.hypot(site.x-x,site.z-z)>.001) throw Error('Namsan paving origin changed');
+    console.log(JSON.stringify([ox-x-60,oz-z-100,rows,site]));
+    """
+    x0,z0,grid,site_plan = json.loads(subprocess.check_output(
+        ['node','--input-type=module','-e',query], cwd=ROOT))
+    # Leave the raised part of the entrance to the stone treads. Cover the
+    # unstepped corners at the foot of the north stair with the same pavers.
+    floors,_ = site()
+    lower = Polygon(site_plan['east']).difference(Polygon(floors[3]['pts']).union(Polygon(floors[4]['pts'])))
+    upper = Polygon(site_plan['north']).union(Polygon(quad(stair,-HALF,HALF,0,2)).difference(Polygon(lower_outline())))
+    area = lower.union(upper)
+    laid = 0.
+    for j in range(len(grid)-1):
+        for i in range(len(grid[j])-1):
+            x,z = x0+i*10, z0+j*10
+            if not area.intersects(box(x,z,x+10,z+10)):
+                continue
+            a,b,c,d = (x,z), (x+10,z), (x,z+10), (x+10,z+10)
+            h,k = grid[j][i:i+2]
+            l,n = grid[j+1][i:i+2]
+            for corners,base,dx,dz in [((a,b,c),h,k-h,l-h), ((b,c,d),k+l-n,n-l,n-k)]:
+                tile = Polygon(corners).intersection(area)
+                for tri in constrained_delaunay_triangles(tile).geoms:
+                    if tri.area < 1e-6:
+                        continue
+                    pts = list(orient(tri,sign=-1).exterior.coords)[:3]
+                    uv = [((u-x)/10, (v-z)/10) for u,v in pts]
+                    # One paving skin, clear of the ground by less than two
+                    # centimetres. Walking continues on the same height field.
+                    m.face([(u,base+dx*s+dz*t+.016,v) for (u,v),(s,t) in zip(pts,uv)],
+                           'deck', [(s,1-t) for s,t in uv], shade=.88)
+                    laid += tri.area
+    if abs(laid-area.area) > .01:
+        raise ValueError('Incomplete plaza coverage')
 
 
 def paint_plaza(a):

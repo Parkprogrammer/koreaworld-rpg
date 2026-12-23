@@ -225,6 +225,7 @@ def base(m):
     plan = orient(Polygon([(x, -z) for x, z in PLAN]))
     ring_ = [(x, -y) for x, y in plan.exterior.coords[:-1]]
     assert ring_ == PLAN and plan.is_valid
+    plaza.paving(m)
     plaza.add_stair(m)
     for edge, (a,b) in enumerate(zip(ring_, ring_[1:]+ring_[:1])):
         a, b = np.array(a), np.array(b)

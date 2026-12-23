@@ -19,7 +19,7 @@ const loader = new GLTFLoader().register(() => ({
 
 // Test the two approaches on the streamed ground, with the same landmark
 // surfaces and movement controller that the player uses.
-async function plazaWalks(row,hit) {
+async function plazaWalks(row,hit,hits) {
   const prev = globalThis.fetch;
   globalThis.fetch = async () => Response.json({...catalog,meta:[row]});
   let lm;
@@ -41,6 +41,30 @@ async function plazaWalks(row,hit) {
   const east = Math.hypot(3.6,20.3);
   const stairs = (u,t) => [-21.4 + u*.96646 + 2.3*t/length, -35.1 - u*.25680 + 7.5*t/length];
   const portal = (u,t) => [35.9 + (-3.6*u+20.3*(2.56-t))/east, -.85 + (-20.3*u-3.6*(2.56-t))/east];
+  let stones=0, minClearance=Infinity, maxClearance=0;
+  function stone(x,z) {
+    const p=point(x,z), dem=heightAt(p.x,p.z)-entry.y;
+    // A single paver directly above the DEM, with no buried tread or
+    // walkable slab underneath. Include both sides of the 10 m grid cuts.
+    const faces=hits([x,dem+.35,z],[x,dem-.35,z]);
+    assert.equal(faces.length,1,'expected one surface '+[x,z,dem,faces.length]);
+    const gap=faces[0].point.y-dem;
+    assert(Math.abs(gap-.016)<.004,'paving height '+[x,z,dem,gap]);
+    minClearance=Math.min(minClearance,gap);
+    maxClearance=Math.max(maxClearance,gap);
+    stones++;
+  }
+  for (let i=0;i<=30;i++) {
+    const d=i/30;
+    for(const v of [3.1,4.75,7.8,10.1,14,17.28]) stone(...portal(d*17-8.5,2.56-v));
+    for(const dist of [1.01,4.9,8.1]) stone(...stairs(d*22-2.51,-dist));
+    stone(-34.2+d*67.4,-62.15);
+    stone(-24.61+d*59.4,-74.1);
+  }
+  for(const [x,z] of [[59,6],[34,-19.71],[-33.2,-38.55],[22.5,-53.4]]) {
+    const p=point(x,z), dem=heightAt(p.x,p.z)-entry.y;
+    assert(!hit([x,dem+.1,z],[x,dem-.1,z]),'paving beyond mapped edge '+[x,z]);
+  }
   function check(location,count,run,widths) {
     for(const u of widths) for(let i=0;i<count;i++) {
       const [x,z] = location(u,(i+.5)*run/count);
@@ -55,7 +79,7 @@ async function plazaWalks(row,hit) {
       if (paved) {
         assert.equal(y,-Infinity,'hidden floor '+[u,i]);
         assert(terrain>expected-.09,'missing exposed tread '+[u,i]);
-        assert(!hit([x,expected+.035,z],[x,expected-.035,z]),'buried tread '+[u,i]);
+        stone(x,z);
         continue;
       }
       assert(Math.abs(y-expected)<.001,'missing or wrong stair level '+[u,i,y,expected]);
@@ -134,6 +158,7 @@ async function plazaWalks(row,hit) {
     for(const u of [-2.6,-2,-1.3,0,1.1,2,2.6]) traverse(portal,u,1.87,sprint,1.73,hz);
   }
   lm.dispose();
+  console.log('Paving',stones,'points, clearance',minClearance,maxClearance);
   console.log('Tower plaza',samples,'treads sampled,',frames,'frames, largest step',largest,'mesh gap',error);
 }
 
@@ -148,15 +173,15 @@ async function load(id, tris) {
   const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
   scene.updateMatrixWorld(true);
   scene.traverse(o => o.isMesh && assert.equal(o.material.userData.receiveShadow, true, id + ' takes shadows'));
-  const hit = (a, b) => {
+  const hits = (a, b) => {
     const p = new Vector3(...a), d = new Vector3(...b).sub(p), n = d.length();
-    return new Raycaster(p, d.normalize(), 0, n).intersectObject(scene, true)[0];
+    return new Raycaster(p, d.normalize(), 0, n).intersectObject(scene, true);
   };
-  return { row, stats, hit };
+  return { row, stats, hits, hit:(a,b)=>hits(a,b)[0] };
 }
 
 {
-  const { row, stats, hit } = await load('namsan-tower', 20000);
+  const { row, stats, hit, hits } = await load('namsan-tower', 20000);
   const cx = 2, cz = .3;
   assert.ok(Math.abs(stats.max[1] - 236.7) < .05, 'published height');
   assert.ok(stats.min[1] <= -19.9, 'foundation reaches the falling slope');
@@ -183,7 +208,7 @@ async function load(id, tris) {
   }
   const [shaftFar, drumFar, mastFar] = farShapes['namsan-tower'];
   assert.ok(Math.abs(mastFar[2] + mastFar[8] - 236.7) < .01 && drumFar[2] === shaftFar[2] + shaftFar[8]);
-  await plazaWalks(row,hit);
+  await plazaWalks(row,hit,hits);
   console.log('[PASS] N Seoul Tower', stats.tris, 'triangles');
 }
 

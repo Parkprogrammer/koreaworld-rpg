@@ -25094,17 +25094,17 @@
     {
       "path": "models/heroes/namsan-tower.glb",
       "watermarkId": "models/heroes/namsan-tower.glb",
-      "sha256": "3a67d940a050af67053a47b2fe4c7f7e750af6cc18ed282d47523d3de1c99255",
-      "bytes": 1279512,
+      "sha256": "fc9ec7799b0f9cbad800cdbc1be54f153fadf87f7b63b0a399e8a1a229977e53",
+      "bytes": 1290400,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2031,
-      "matchedBits": 1757,
-      "matchRate": 0.865091,
-      "zScore": 32.9068,
-      "tris": 19657,
+      "geomBits": 2205,
+      "matchedBits": 1901,
+      "matchRate": 0.862132,
+      "zScore": 34.0095,
+      "tris": 19888,
       "quantTransforms": [
         {
           "s": [
@@ -25113,9 +25113,9 @@
             0.00391699094
           ],
           "t": [
-            -34.2962952,
+            -57.7999992,
             -20,
-            -45.173172
+            -95.3000031
           ]
         }
       ]
