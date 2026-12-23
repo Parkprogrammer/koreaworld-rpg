@@ -140,7 +140,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) {
       if (!NAME.test(near.name) || !near.visible && !met.has(near) && !(me && Math.hypot(near.position.x - me.x, near.position.z - me.z) < REACH * (globalThis.__game.env?.quality === 'low' ? .6 : 1))) continue;
       met.add(near);
-      for (const o of near.children) if (fits(o) && (globalThis.__koopRest?.whole(o.geometry) ?? true)) out.push(o); // numbers are read back after a lost context
+      for (const o of near.children) if (fits(o)) out.push(o);
     }
     return out;
   }
@@ -225,6 +225,9 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     for (;;) { const p = props.get(mesh.material).currentProgram; if (!p?.isReady || p.isReady() || performance.now() - t0 > 6000) return; yield true; }
   }
 
+  // The numbers of a block may rest on disk (lib/geometry-rest.js). Fetch them just before they are copied.
+  function* numbers(mesh) { while (!(globalThis.__koopRest?.whole(mesh.geometry) ?? true)) yield true; }
+
   function* build(list) {
     const table = yield* layers(list), made = [];
     const home = new THREE.Vector3().setFromMatrixPosition(list[0].matrixWorld);
@@ -238,16 +241,17 @@ export function createBlockDraw({ THREE, scene, renderer }) {
       const items = own.map(mesh => { const g = mesh.geometry, e = { mesh, base: nv, first: ni, count: g.index.count, on: false, soil: -1 }; nv += g.attributes.position.count; ni += e.count; return e; });
       const g = new THREE.BufferGeometry(), index = new (nv > 65535 ? Uint32Array : Uint16Array)(ni);
       for (const k of names) {
+        yield* numbers(own[0]);
         const a = own[0].geometry.attributes[k], wide = a.itemSize === 3 && typed(a).BYTES_PER_ELEMENT < 4 ? 4 : a.itemSize, array = new (typed(a).constructor)(nv * wide);
-        for (const e of items) yield* fill(array, e.base, wide, e.mesh.geometry.attributes[k]);
+        for (const e of items) { yield* numbers(e.mesh); yield* fill(array, e.base, wide, e.mesh.geometry.attributes[k]); }
         g.setAttribute(k, new THREE.BufferAttribute(array, wide, a.normalized));
       }
       for (const [k, wide] of Object.entries(extra)) {
         const array = new Float32Array(nv * wide);
-        for (const e of items) if (e.mesh.geometry.attributes[k]) yield* fill(array, e.base, wide, e.mesh.geometry.attributes[k]);
+        for (const e of items) if (e.mesh.geometry.attributes[k]) { yield* numbers(e.mesh); yield* fill(array, e.base, wide, e.mesh.geometry.attributes[k]); }
         g.setAttribute(k, new THREE.BufferAttribute(array, wide));
       }
-      for (const e of items) { const src = e.mesh.geometry.index.array; for (let i = 0; i < e.count; i++) { index[e.first + i] = src[i] + e.base; if ((i & 8191) === 8191) yield; } }
+      for (const e of items) { yield* numbers(e.mesh); const src = e.mesh.geometry.index.array; for (let i = 0; i < e.count; i++) { index[e.first + i] = src[i] + e.base; if ((i & 8191) === 8191) yield; } }
       g.setIndex(new THREE.BufferAttribute(index, 1));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3000); // each part is tested by itself
       // Free the copies in main memory once they are on the graphics chip. aSoil stays: it is measured later, block by block.
@@ -256,6 +260,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
       blank1.channel = 1;
       const page = { kind, items, table, blank, blank1, parts: new Float32Array(n * 4), suns: new Float32Array(n), uvs: new Float32Array(n * 4), uvs1: new Float32Array(n * 4),
         places: new THREE.DataTexture(new Float32Array(4 * n * 4 * 4), 16, n, 1023, 1015), order: new THREE.DataTexture(new Uint32Array(n), n, 1, 1029, 1014), live: false, wide: index.BYTES_PER_ELEMENT };
+      page.order.needsUpdate = true; // a first picture with only part 0 in view changes nothing in it, and it would never have been sent
       // 16 texels wide: four parts in a row, more rows than needed
       // Both go up at once: with only part 0 in view the order never changes, and an unsent table draws nothing.
       page.places.needsUpdate = page.order.needsUpdate = true;

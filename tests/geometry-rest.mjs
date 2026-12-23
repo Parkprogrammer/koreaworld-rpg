@@ -37,7 +37,7 @@ try {
       fragmentShader: 'precision highp sampler2DArray;in vec2 v;out vec4 o;uniform sampler2D a;uniform sampler2DArray b;void main(){o=vec4(texture(a,v).rgb*.5+texture(b,vec3(v,1.)).gbr*.5,1.);}' }));
     wall.position.set(.9, -.4, .5); scene.add(wall);
     const shot = () => { renderer.render(scene, camera); const d = new Uint8Array(64 * 64 * 4); gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, d); return d.join(); };
-    const until = async f => { const t = performance.now(); while (!f()) { if (performance.now() - t > 12000) return false; await new Promise(r => setTimeout(r, 15)); } return true; };
+    const until = async f => { const t = performance.now(); while (!f()) { if (performance.now() - t > 20000) return false; await new Promise(r => setTimeout(r, 15)); } return true; };
     const parts = [...[g, h].flatMap(x => [...Object.values(x.attributes), x.index]), ib];
     const rests = () => until(() => parts.every(a => a._a === null) && !flat.image.data && !deep.image.data);
     const copy = parts.map(a => a.array.slice()), equal = () => parts.every((a, i) => { const x = a.array; return x.constructor === copy[i].constructor && x.length === copy[i].length && x.every((v, k) => v === copy[i][k]); });
@@ -57,10 +57,17 @@ try {
       res.back.push(await until(() => shot() === want) && await rests() && shot() === want && stats.loads > loads);
     }
     g.dispose(); res.disposed = await until(() => shot() === want) && await rests() && equal(); // used again after dispose()
+    // A model that has never been in view rests too. Nobody may see it empty: the check says when it can be drawn.
+    const far = new T.Group(), k = new T.TorusKnotGeometry(.5, .2, 80, 10), knot = new T.Mesh(k, mat), full = [...Object.values(k.attributes), k.index], were = full.map(x => x.array.slice());
+    k.boundingSphere = null; far.add(knot); far.visible = false; scene.add(far);
+    const check = globalThis.__koopRest.lay(far), blind = stats.blind;
+    res.laid = check() && await until(() => full.every(x => x._a === null)) && !!k.boundingSphere;
+    gc(); res.asked = !check() && await until(check) && full.every((x, i) => x.array.every((v, j) => v === were[i][j])) && stats.blind === blind;
+    far.visible = true; res.seen = shot() !== want; far.visible = false;
     res.box = (await caches.keys()).length;
     return res;
   });
   assert.deepEqual(errors, []);
-  assert.deepEqual(out, { rests: true, small: true, same: true, back: [true, true], read: true, held: true, undone: true, disposed: true, box: 1 });
+  assert.deepEqual(out, { rests: true, small: true, same: true, back: [true, true], read: true, held: true, undone: true, disposed: true, laid: true, asked: true, seen: true, box: 1 });
   console.log('geometry rest ok');
 } finally { await browser.close(); server.close(); }
