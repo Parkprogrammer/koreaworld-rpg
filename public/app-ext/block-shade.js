@@ -10,11 +10,13 @@
 // Only box shaped buildings of the near tiles count. Landmarks, trees, bridges and
 // everything that moves cast nothing here.
 
-const SIZE = 1024, HALF = 440, FLOOR = 60, NONE = -200, LONGEST = 700, NUDGE = 1.3, STEP = 90;
+const SIZE = 1024, HALF = 440, FLOOR = 30, NONE = -200, LONGEST = 700, NUDGE = 1.3, STEP = 90;
 
-// Wall edges as quads: ends of the edge, roof height, and a corner number (bit 0: which end, bit 1: far end of the shade).
+// Wall edges: both ends and the roof height, five numbers each. Every outline runs the same way round, so that the
+// graphics card can skip the walls facing the sun: their shade always lies under that of the walls behind.
 export function edgesOf(list, quadsOf = b => [b]) {
   const out = [];
+  let turn;
   for (const b of list) {
     // Balconies, canopies and railings have air below them.
     if (b.ledge || b.low != null || !b.pts || !(b.top > -1e4)) continue;
@@ -23,8 +25,9 @@ export function edgesOf(list, quadsOf = b => [b]) {
     // A pitched roof hides the sun up to about the middle of its slope.
     const top = b.top - (b.ridge ? b.ridge[4] * .5 : 0);
     for (const { pts } of quadsOf(b)) for (let i = 0, n = pts.length; i < n; i += 2) {
-      const j = (i + 2) % n;
-      if (Math.hypot(pts[j] - pts[i], pts[j + 1] - pts[i + 1]) > .05) out.push(pts[i], pts[i + 1], pts[j], pts[j + 1], top);
+      if (!i) { turn = 0; for (let k = 0; k < n; k += 2) turn += pts[k] * pts[(k + 3) % n] - pts[(k + 2) % n] * pts[k + 1]; }
+      const j = (i + 2) % n, a = turn > 0 ? i : j, c = turn > 0 ? j : i;
+      if (Math.hypot(pts[j] - pts[i], pts[j + 1] - pts[i + 1]) > .05) out.push(pts[a], pts[a + 1], pts[c], pts[c + 1], top);
     }
   }
   return out;
@@ -46,12 +49,13 @@ export function createBlockShade({ THREE, renderer }) {
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false });
   const uniforms = { uAt: { value: new THREE.Vector3() }, uAway: { value: new THREE.Vector3() } };
   const material = new THREE.ShaderMaterial({
-    uniforms, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, side: THREE.DoubleSide,
+    uniforms, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, side: THREE.FrontSide,
     blending: THREE.CustomBlending, blendEquation: 104 /* MaxEquation */, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    vertexShader: `attribute vec2 aEdge; uniform vec3 uAt, uAway; varying float vTop;
+    vertexShader: `uniform vec3 uAt, uAway; varying float vTop;
 void main() {
-  float far = step(1.5, aEdge.y), top = aEdge.x - uAt.y, run = clamp((top + ${FLOOR}.) / uAway.z, 0., ${LONGEST}.) * far;
-  vec2 p = (modelMatrix * vec4(position, 1.)).xz + uAway.xy * run - uAt.xz;
+  // Position holds x, z and roof height. The corner number tells the end of the edge (bit 0) and of the shade (bit 1).
+  float far = float((gl_VertexID >> 1) & 1), top = position.z - uAt.y, run = clamp((top + ${FLOOR}.) / uAway.z, 0., ${LONGEST}.) * far;
+  vec2 p = position.xy + modelMatrix[3].xz + uAway.xy * run - uAt.xz;
   vTop = top - run * uAway.z;
   gl_Position = vec4(p.x / ${HALF}., -p.y / ${HALF}., 0., 1.);
 }`,
@@ -63,17 +67,16 @@ void main() {
     const e = edgesOf(list, quadsOf), n = e.length / 5;
     if (!n) return null;
     // Kept near the corner of the tile, 32 bit numbers stay exact.
-    const x0 = Math.round(e[0]), z0 = Math.round(e[1]), at = new Float32Array(n * 12), edge = new Float32Array(n * 8), index = new Uint32Array(n * 6);
+    const x0 = Math.round(e[0]), z0 = Math.round(e[1]), at = new Float32Array(n * 12), index = new Uint16Array(n * 6);
     for (let i = 0; i < n; i++) {
       for (let v = 0; v < 4; v++) {
         const o = i * 5 + (v & 1) * 2, k = i * 4 + v;
-        at[k * 3] = e[o] - x0; at[k * 3 + 2] = e[o + 1] - z0;
-        edge[k * 2] = e[i * 5 + 4]; edge[k * 2 + 1] = v;
+        at.set([e[o] - x0, e[o + 1] - z0, e[i * 5 + 4]], k * 3);
       }
       index.set([0, 1, 2, 2, 1, 3].map(v => v + i * 4), i * 6);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('aEdge', new THREE.BufferAttribute(edge, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(at, 3));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     const m = new THREE.Mesh(g, material);
     m.frustumCulled = false; m.position.set(x0, 0, z0); m.updateMatrixWorld();
@@ -106,7 +109,7 @@ void main() {
       if (sync(collider)) stale = true;
       const moved = Math.hypot(x - cx, z - cz) > 60 || Math.abs(y - cy) > 25 || from.dot(dir) < .99995;
       if (!moved && !(stale && now - last > 1000)) return false;
-      if (cx < 1e8 && now - last < 250) return false;
+      if (cx < 1e8 && now - last < 500) return false;
       cx = Math.round(x); cy = Math.round(y); cz = Math.round(z); stale = false; last = now; from.copy(dir);
       const h = Math.hypot(dir.x, dir.z) || 1;
       uniforms.uAt.value.set(cx, cy, cz); uniforms.uAway.value.set(-dir.x / h, -dir.z / h, Math.max(.03, dir.y / h));

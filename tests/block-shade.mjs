@@ -16,6 +16,11 @@ assert.equal(at(5, -10), 20, 'ten metres behind the wall the shade is 20 m high'
 assert.ok(at(5, -29) > 0 && at(5, -31) < 0, 'and ends 30 m out');
 assert.equal(at(5, 15), -Infinity, 'the sunny side'); assert.equal(at(12, -10), -Infinity, 'beside it');
 assert.ok(at(5, 5) < 30, 'the roof itself stays in the sun');
+// The outline may be stored either way round. The edges come out the same way, and those away from the sun are enough.
+const back = { ...house, pts: [0, 10, 10, 10, 10, 0, 0, 0] }, area = e => { let a = 0; for (let i = 0; i < e.length; i += 5) a += e[i] * e[i + 3] - e[i + 2] * e[i + 1]; return a; };
+assert.ok(area(edges) > 0 && area(edgesOf([back])) > 0);
+const lee = edges.filter((_, i) => { const k = i - i % 5; return edges[k + 2] > edges[k]; });
+assert.equal(shadeAt(lee, 5, -10, [0, -1], 1), 20);
 
 const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), collider = { byChunk: new Map([['0,0', [house]]]), quads: b => [b] };
 let drawn = 0;
