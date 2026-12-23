@@ -23,6 +23,7 @@ import { carFerry, carFerryRamp, RAMP } from './boat-models.js';
 import { boatGeo, boatMaterial, fineOn, kit, litAt, tube } from './boat-geometry.js';
 import { createFerryCars } from './ferry-cars.js';
 import { SHAPES, solidsOf } from './moving-solids.js';
+import { wear } from './vehicle-wear.js';
 const { abs, hypot, sin, cos, atan2, min, max, sqrt, PI } = Math;
 
 // hull half length and half width the bake checks on water (the model hull is 40 x 11 m; the thin ramps reach 23.4 m and may overhang the quay)
@@ -242,13 +243,15 @@ export function createFerries({ THREE, scene, assetUrl }) {
       let near = false; for (let k = 0; k < r.path.length && !near; k += 8) near = hypot(r.path[k] - P.x, r.path[k + 1] - P.z) < SHOW_R;
       if (!near) { r.run = false; r.now = null; queued.push(0); aboard.push(0); continue; }
       for (const e of ['a', 'b']) { const j = r.i * 2 + (e === 'b'); if (j < 6 && !laid.has(j) && lay(r, e, j)) { laid.add(j); SM.visible = true; } }
+      // a damaged ferry falls behind its timetable, a sinking one stays where it was hit (vehicle-wear.js)
+      const id = 'car-ferry-' + r.i, pace = wear().pace(id); if (r.sank && pace) r.lag = 0; r.lag = (r.lag || 0) + dt * (1 - pace); r.sank = !pace;
       if (r.wait) r.off -= dt; // a car waits for the way to clear: this ferry's timetable stands still
       const body0 = bodies.get(r), meOn = onDeck(body0, st0?.mode === 'walk' ? st0.pos : null), carOn = !!veh && onDeck(body0, veh.p), P2 = 2 * (DWELL + r.T.T);
-      let st = ferryState(r.T, clock, r.off);
+      let st = ferryState(r.T, clock - r.lag, r.off);
       // service over (or a gale) while under way: the ferry still finishes its trip back to a, then lies there
       const on = ok || r.run && st.at !== 'a'; r.run = on;
       if (!on) st = { s: 0, at: 'a', u: DWELL / 2, P: P2, tA: 0, tB: 0 };
-      const [fx, fz] = r.T.at(st.s), yaw = headingAt(r.T, st.s), bob = sin(clock * 0.5 + r.i) * 0.04;
+      const [fx, fz] = r.T.at(st.s), yaw = headingAt(r.T, st.s), bob = sin(clock * 0.5 + r.i) * 0.04 - wear().sunk(id);
       const since = st.at === 'a' ? st.u : st.at === 'b' ? st.u - DWELL - r.T.T : -1, left = st.at ? DWELL - since : (st.u < DWELL + r.T.T ? 2 * DWELL + r.T.T : P2 + DWELL) - st.u;
       r.now = { at: st.at, left, on };
       // the bake keeps the route on water in both the online and the offline render; if the browser still draws land under the hull
@@ -259,7 +262,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
         const ang = [1, -1].map(k => { const e = k > 0 ? 'a' : 'b', to = Math.asin(max(-0.3, min(0.35, (RAMP.y + bob - r.tip[e]) / RAMP.len))); return st.at === e ? UP + (to - UP) * down * down * (3 - 2 * down) : UP; });
         if (solids) {
           body = bodies.get(r);
-          if (!body) { bodies.set(r, body = solids.add(SHAPES.carFerry.map((p, k) => k > 1 ? p : { ...p }))); body.cars = Object.assign(solids.add([]), { pool: [] }); }
+          if (!body) { bodies.set(r, body = solids.add(SHAPES.carFerry.map((p, k) => k > 1 ? p : { ...p }), 'carFerry', id)); body.cars = Object.assign(solids.add([]), { pool: [] }); }
           solids.move(body, fx, bob, fz, sin(yaw), cos(yaw)); body.seen = true;
           // leaf down: a sloping floor; standing up: a gate across the deck end
           [1, -1].forEach((k, i) => { const p = body.parts[i], A = ang[i], flat = A > -0.45, z0 = k * RAMP.z, z1 = k * (RAMP.z + RAMP.len * cos(A)), yt = RAMP.y - sin(A) * RAMP.len; p.top = max(RAMP.y, yt);
