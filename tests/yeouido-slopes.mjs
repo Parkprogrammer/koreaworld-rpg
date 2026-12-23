@@ -70,3 +70,33 @@ for(const [k,g] of [...samples,joins].entries()){
   assert(q<[.08,.09,.09][k],'95th percentile grade '+[k,q]);
   console.log(['road','path','join'][k],g.length,'p95',q,'over 10%',g.filter(v=>v>.1).length);
 }
+// Fixed b87405a1 locations. Never reselect samples based on the new grades.
+const fixture=JSON.parse(fs.readFileSync(new URL('./yeouido-grade-samples.json',import.meta.url)));
+let peakJoin=0, peakBank=0, bankCount=0;
+for(const [x,z] of fixture.junctions){
+  let supported=0;
+  for(let i=0;i<8;i++){
+    const dx=Math.cos(i*Math.PI/8), dz=Math.sin(i*Math.PI/8);
+    for(const d of [-2,0,2]){
+      const y1=ground(x+(d-1)*dx,z+(d-1)*dz);
+      const y2=ground(x+(d+1)*dx,z+(d+1)*dz);
+      if(y1==null || y2==null)continue; // Outside the original 1 m boundary.
+      supported++;
+      peakJoin=Math.max(peakJoin,Math.abs(y1-y2)/2);
+    }
+  }
+  assert(supported>0 && peakJoin<=.10,'junction '+[x,z,peakJoin]);
+}
+for(const [x,z,u,v,n] of fixture.riverbank){
+  for(let i=0;i<n;i++){
+    const a=x+i*u, b=z+i*v;
+    const along=ground(a+u,b+v)-ground(a-u,b-v);
+    const across=ground(a-v,b+u)-ground(a+v,b-u);
+    peakBank=Math.max(peakBank,Math.abs(along)/2,Math.abs(across)/2);
+    assert(peakBank<=.10,'riverbank '+[a,b,peakBank]);
+    bankCount++;
+  }
+}
+assert.equal(fixture.junctions.length,30);
+assert.equal(bankCount,12902);
+console.log({peakJoin,peakBank,bankCount});

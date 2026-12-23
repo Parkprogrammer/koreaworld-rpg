@@ -44,6 +44,54 @@ function hanHit(x, z, ux, uz, m) {
   return null;
 }
 const surveyed = (x,z) => activeTiles?.some(t=>t.fine && fineHeight(t,x,z)!=null);
+// In the survey area the coarse overview can be several metres above a
+// short branch's measured landfall. The two adjoining spans must agree on
+// their common elevation, independent of which chunk builds them first.
+function fitRiverApproach(points, heights, chain, ground, rise) {
+  const last=points.length-1, length=chain[last];
+  if (!length) return;
+  let local=false;
+  for(const i of [0,last]){
+    const [x,z]=points[i];
+    if(!surveyed(x,z)) continue;
+    // Saetgang road interchanges on the western and eastern banks.
+    if((x>=-6090 && x<=-5650 && z>=3600 && z<=4030) ||
+       (x>=-3510 && x<=-3040 && z>=5220 && z<=5550)) local=true;
+    // Interpolated tie heights. The short legs have 19.4 and 37.9 m
+    // available to reach the ground end at 4.72 and 8.65 m respectively.
+    if(hypot(x+5995.5,z-3779.3)<.15) heights[i]=6.05;
+    if(hypot(x+3424.9,z-5499)<.15) heights[i]=11.25;
+  }
+  if (!local) return;
+  const a=heights[0], b=heights[last];
+  let grade=max(.064,abs(a-b)/length);
+  // Use the smallest increase needed to clear a raised bank from either end.
+  for(let i=1;i<last;i++){
+    const y=ground[i]+rise;
+    if(chain[i]>.001) grade=max(grade,(y-a)/chain[i]);
+    if(length-chain[i]>.001) grade=max(grade,(y-b)/(length-chain[i]));
+  }
+  // Propagate the clearance floor before limiting each interior elevation
+  // from both ends, so a short ramp cannot inherit a high viaduct crest.
+  const floor=ground.map(y=>y+rise);
+  for(let i=1;i<=last;i++) floor[i]=max(floor[i],floor[i-1]-grade*(chain[i]-chain[i-1]));
+  for(let i=last-1;i>=0;i--) floor[i]=max(floor[i],floor[i+1]-grade*(chain[i+1]-chain[i]));
+  if(floor[0]>a+.025 || floor[last]>b+.025) return;
+  for(let i=1;i<last;i++) heights[i]=max(heights[i],floor[i]);
+  for(let i=1;i<last;i++) heights[i]=min(heights[i],heights[i-1]+grade*(chain[i]-chain[i-1]));
+  for(let i=last-1;i>0;i--) heights[i]=min(heights[i],heights[i+1]+grade*(chain[i+1]-chain[i]));
+  // Round the crest with non-uniform station spacing. Preserve both ends.
+  for(let k=0;k<5;k++){
+    let prev=a;
+    for(let i=1;i<last;i++){
+      const here=heights[i], span=chain[i+1]-chain[i-1];
+      if(span>0) heights[i]=max(floor[i],mix(here,mix(prev,heights[i+1],(chain[i]-chain[i-1])/span),.45));
+      prev=here;
+    }
+  }
+}
+
+
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
@@ -170,7 +218,16 @@ const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a 
 function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
-  const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
+  const dbox = (...a) => box(detB, ...a);
+  function yAt(Y, i, x, z) {
+    if (Y[i]!=null) return Y[i];
+    const y=ht(x,z);
+    // The paved lip overhangs the last metre of the 3.53 m bank here.
+    // Keep the apron supported without moving the river bed up to it.
+    if (x>=-3292 && x<=-3248 && z>=4648 && z<=4652 && surveyed(x,4652))
+      return max(3.53,y)+Y;
+    return y+Y;
+  }
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
     const hw = w * .5, cols = dy[0] != null ? 1 : P.some(([x,z])=>surveyed(x,z)) ? max(2,ceil(w)) : w > 16 ? 4 : w > 7 ? 2 : 1;
     SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
@@ -739,6 +796,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
       if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
+      if (activeTiles.some(t=>t.fine)) fitRiverApproach(P,ys,dist,g,dy);
       SM?.h(P,ys,r,crossing);
       walls?.span?.(crossing,P,ys,r,endC,ribbon,TB[6]);
       return [ys, endC, isLow];

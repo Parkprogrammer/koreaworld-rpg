@@ -643,6 +643,25 @@ def refine(
         z0,
     )
     result = ease_border(np.round(result * 100).astype("f") / 100, edge, steps, x0, z0)
+    from yeouido_grades import reconstruct
+
+    result = reconstruct(
+        np.round(result * 100).astype("f") / 100,
+        terrain,
+        layer,
+        links,
+        hd,
+        deck,
+        mask,
+        fixed[0],
+        bays,
+        shades,
+        json.loads((extra_path.parent / "gridraw.json").read_bytes())["roads"],
+        public,
+        prior,
+        x0,
+        z0,
+    )
     result = np.round(result * 100).astype("<i2")
     report("new", sample(result, test) / 100)
     print("bias", np.mean(sample(result, test) / 100 - test[:, 2]))
@@ -654,17 +673,28 @@ def refine(
 
     def write(out, public, prior, result, x0, z0, test, old_errors):
         tiles = defaultdict(list)
-        for x, z in prior:
+        from yeouido_grades import outer_shoulders
+
+        margins = outer_shoulders(result, x0, z0, public)
+        for x, z in [*prior, *margins]:
             tiles[x // 20, z // 20].append((x, z))
         for (tx, tz), keys in tiles.items():
             p = public / f"chunks/height_{tx}_{tz}.bin"
             buf = p.read_bytes()
-            assert struct.unpack_from("<4sHhhHHH", buf) == (b"HDEM", 1, tx, tz, 10, 105, 2)
+            assert struct.unpack_from("<4sHhhHHH", buf) == (
+                b"HDEM",
+                1,
+                tx,
+                tz,
+                10,
+                105,
+                2,
+            )
             assert len(buf) == 33091 or buf[33091:33095] == b"YDM1"
             payload = bytearray(struct.pack("<4sH", b"YDM1", len(keys)))
             for x, z in sorted(keys):
                 a, b = x * 50 - x0, z * 50 - z0
-                sub = result[b : b + 51, a : a + 51]
+                sub = margins.get((x, z), result[b : b + 51, a : a + 51])
                 assert sub.shape == (51, 51) and sub.min() > 0
                 # Predict from left, or above for a row start. Store low bytes together.
                 d = sub.copy()
@@ -674,7 +704,7 @@ def refine(
                     struct.pack("<hh", x, z) + d.astype("u1").tobytes() + (d >> 8).astype("u1").tobytes()
                 )
             p.write_bytes(buf[:33091] + payload)
-        print(len(tiles), len(prior))
+        print(len(tiles), len(prior) + len(margins))
         with (out / "Yeouido-1m.csv").open("w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f)
             w.writerow(
