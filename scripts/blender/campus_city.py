@@ -374,19 +374,6 @@ def elevation(w, s):
     c, ground = w.w/2, s["grade"]
     if signature(w, s, color, h, c, ground):
         return
-    if style == "hyungnam":
-        # Six rounded piers and a saddle-shaped head at the west campus walk.
-        w.curtain(.3, w.w-.3, 2.1, h-5.6, .34, 15, 12, "537977")
-        for i in range(6):
-            round_column(w, c+(i-2.5)*3, .66, 2.5, h-8.1, 1.14, "e6dfcb")
-        for x in (1.8, w.w-1.8):
-            round_column(w, x, .56, -2.1, h+.25, 1.92, color)
-        w.box(2.1, w.w-2.1, h-5.8, h+.25, .24, .82, color)
-        w.sign("숭 실 대 학 교", c, h-2.68, .87, 14.9, "2d4654", metal)
-        w.curtain(4.1,w.w-4.1,ground-.51,.1,.34,1,11,"506970")
-        w.box(4.05,w.w-4.05,.04,2.23,.26,1.27,color)
-        w.sign("형남공학관",c,1.08,1.33,7.15,"393934",metal)
-        return
     if style in ("myeongjin", "chungang"):
         heritage(w, h, style, color)
         return
@@ -547,7 +534,7 @@ def facade(s):
         main = i==s["front"]
         if length<3.3:
             continue
-        if main and style in ("myeongjin","hyungnam","skku","sahmyook","sanghuh","hufs"):
+        if main and style in ("myeongjin","skku","sahmyook","sanghuh","hufs"):
             elevation(w,s)
             continue
         if style in ("lecture","bukak","plaza","river"):
