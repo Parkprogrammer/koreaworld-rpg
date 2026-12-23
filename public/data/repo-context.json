@@ -50,10 +50,10 @@
   },
   "digitalTwin": {
     "measured": {
-      "buildings": 660582,
+      "buildings": 662043,
       "roads": 193162,
-      "heightSurveyedSharePct": 86.12,
-      "heightEstimatedCount": 91704,
+      "heightSurveyedSharePct": 85.93,
+      "heightEstimatedCount": 93165,
       "landmarksRegistered": 1719,
       "publicDataSourcesCount": 18,
       "validationGroups": [
