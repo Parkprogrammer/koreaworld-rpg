@@ -5,7 +5,7 @@
   "gu": "충북 단양군",
   "lat": 36.980492,
   "lon": 128.33962,
-  "h": 24.99,
+  "h": 34.06,
   "exclusionRadius": 37,
   "exclusionOutline": [
    [
@@ -97,7 +97,7 @@
   "id": "sky-danyang-mancheonha",
   "r": 37,
   "far": false,
-  "near": 1300,
+  "near": 1800,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,
@@ -166,14 +166,7 @@
      ]
     ],
     "h": 23
-   },
-   [
-    -5.2,
-    -1.6,
-    12.6,
-    15.4,
-    3.2
-   ]
+   }
   ],
   "yOff": 0.8
  },

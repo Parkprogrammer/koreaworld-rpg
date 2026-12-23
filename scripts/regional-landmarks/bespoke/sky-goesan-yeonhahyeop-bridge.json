@@ -5,7 +5,7 @@
   "gu": "충북 괴산군",
   "lat": 36.739639,
   "lon": 127.837076,
-  "h": 33.16,
+  "h": 33.1,
   "exclusionRadius": 87,
   "exclusionOutline": [
    [
@@ -46,7 +46,6 @@
   "ev": 600,
   "approxFacade": true,
   "approxDims": true,
-  "emissiveNight": 0.8,
   "glb": "models/heroes/sky-goesan-yeonhahyeop-bridge.glb",
   "ry": -0.6708,
   "coll": [
