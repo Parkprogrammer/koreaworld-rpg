@@ -5,6 +5,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
+import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
+
+// The store can only be made once the graphics card is open. A slow card and quick files once left every tile to itself.
+{
+  const file = new URL('../src/main.js', import.meta.url).pathname, main = webgpuPlugin().transform(fs.readFileSync(file, 'utf8'), file).code;
+  const wait = main.indexOf('    rendererReady(),\n'), made = main.indexOf('streamer = createChunkStreamer(');
+  assert.ok(wait > 0 && made > wait, 'the city is made before the graphics card is open');
+}
 
 const root = process.cwd();
 const html = `<!doctype html><meta charset=utf-8>
