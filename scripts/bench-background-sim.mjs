@@ -117,11 +117,11 @@ function buildDriftedMindService(mindCount, seed) {
 }
 
 export function runBenchmark(opts = {}) {
-  const o = opts && typeof opts === 'object' ? opts : {};
-  const weeks = Math.max(4, Math.min(104, Math.floor(finiteNum(o.weeks, 24))));
-  const mindCount = Math.max(16, Math.min(1000, Math.floor(finiteNum(o.minds, 120))));
-  const seedRaw = finiteNum(o.seed, 2026);
-  const seed = Number.isSafeInteger(seedRaw) ? seedRaw : 2026;
+  const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+  const weeks = Math.max(4, Math.min(104, Math.floor(finiteNum(Object.hasOwn(o, 'weeks') ? o.weeks : undefined, 24))));
+  const mindCount = Math.max(16, Math.min(1000, Math.floor(finiteNum(Object.hasOwn(o, 'minds') ? o.minds : undefined, 120))));
+  const seedRaw = finiteNum(Object.hasOwn(o, 'seed') ? o.seed : undefined, 2026);
+  const seed = Number.isSafeInteger(seedRaw) ? cleanZero(seedRaw) : 2026;
 
   const tStart = performance.now();
   const sharedData = loadDefaultMacroData();
@@ -521,12 +521,13 @@ export function runBenchmark(opts = {}) {
 
 function parseCliArgs(argv) {
   const out = { weeks: 24, minds: 120, seed: 2026, json: false };
+  const hasVal = i => argv[i + 1] !== undefined && !String(argv[i + 1]).startsWith('--');
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') out.json = true;
-    else if (a === '--weeks' && argv[i + 1]) out.weeks = Number(argv[++i]);
-    else if (a === '--minds' && argv[i + 1]) out.minds = Number(argv[++i]);
-    else if (a === '--seed' && argv[i + 1]) out.seed = Number(argv[++i]);
+    else if (a === '--weeks' && hasVal(i)) out.weeks = argv[++i];
+    else if (a === '--minds' && hasVal(i)) out.minds = argv[++i];
+    else if (a === '--seed' && hasVal(i)) out.seed = argv[++i];
   }
   return out;
 }

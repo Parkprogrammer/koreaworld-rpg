@@ -218,31 +218,71 @@ function resolveOptions(opts = {}) {
   return { seeds, weeks, minds, horizon };
 }
 
-function canonicalizeForHash(value) {
+const MAX_HASH_DEPTH = 64;
+
+function canonicalizeForHash(value, ancestors = new WeakSet(), depth = 0) {
   if (value === null) return null;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return null;
     return cleanZero(value);
   }
   if (typeof value === 'string' || typeof value === 'boolean') return value;
-  if (Array.isArray(value)) {
-    return value.map(item => canonicalizeForHash(item));
+  if (value instanceof Date) {
+    let ts = NaN;
+    try {
+      ts = value.getTime();
+    } catch {
+      return null;
+    }
+    return Number.isFinite(ts) ? value.toISOString() : null;
   }
   if (typeof value === 'object') {
-    const out = {};
-    const keys = Object.keys(value)
-      .filter(k => !DANGEROUS_KEYS.has(k) && value[k] !== undefined)
-      .sort();
-    for (const k of keys) {
-      out[k] = canonicalizeForHash(value[k]);
+    if (ancestors.has(value)) return '[Circular]';
+    if (depth > MAX_HASH_DEPTH) return '[MaxDepth]';
+    ancestors.add(value);
+    try {
+      if (Array.isArray(value)) {
+        const arrOut = [];
+        for (let i = 0; i < value.length; i++) {
+          let item;
+          try {
+            item = value[i];
+          } catch {
+            item = null;
+          }
+          arrOut.push(canonicalizeForHash(item, ancestors, depth + 1));
+        }
+        return arrOut;
+      }
+      const out = {};
+      let keys;
+      try {
+        keys = Object.keys(value).sort();
+      } catch {
+        return null;
+      }
+      for (const k of keys) {
+        if (DANGEROUS_KEYS.has(k)) continue;
+        let propVal;
+        try {
+          propVal = value[k];
+        } catch {
+          out[k] = null;
+          continue;
+        }
+        if (propVal === undefined) continue;
+        out[k] = canonicalizeForHash(propVal, ancestors, depth + 1);
+      }
+      return out;
+    } finally {
+      ancestors.delete(value);
     }
-    return out;
   }
   return null;
 }
 
 export function computeEaseConfigHash(cfg) {
-  const canonical = canonicalizeForHash(cfg && typeof cfg === 'object' ? cfg : {});
+  const canonical = canonicalizeForHash(cfg && typeof cfg === 'object' ? cfg : {}, new WeakSet(), 0);
   const json = JSON.stringify(canonical);
   return crypto.createHash('sha256').update(json).digest('hex').slice(0, 16);
 }
@@ -473,7 +513,7 @@ async function runSingleAblationArmSeed({ armSpec, seed, weeks, minds, shockSche
 
     const socialRes = ms.socialTick(w * 24, {
       maxPairs: Math.min(64, Math.floor(minds / 2)),
-      seed: seed * 100 + w,
+      seed: Math.abs(seed) <= 1e12 ? (seed * 100 + w) : ((((seed >>> 0) * 100) + w) >>> 0),
       dialogueEnabled: armSpec.dialogueOrNorms,
       normsEnabled: armSpec.dialogueOrNorms,
     });
@@ -1045,13 +1085,14 @@ function parseCliArgs(argv) {
     horizon: 4,
     json: false,
   };
+  const hasVal = i => argv[i + 1] !== undefined && !String(argv[i + 1]).startsWith('--');
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') out.json = true;
-    else if (a === '--seeds' && argv[i + 1]) out.seeds = argv[++i];
-    else if (a === '--weeks' && argv[i + 1]) out.weeks = argv[++i];
-    else if (a === '--minds' && argv[i + 1]) out.minds = argv[++i];
-    else if (a === '--horizon' && argv[i + 1]) out.horizon = argv[++i];
+    else if (a === '--seeds' && hasVal(i)) out.seeds = argv[++i];
+    else if (a === '--weeks' && hasVal(i)) out.weeks = argv[++i];
+    else if (a === '--minds' && hasVal(i)) out.minds = argv[++i];
+    else if (a === '--horizon' && hasVal(i)) out.horizon = argv[++i];
   }
   return out;
 }

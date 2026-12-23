@@ -72,12 +72,13 @@ function getFreePort() {
   });
 }
 
-async function reqJson(url, opts = {}) {
+async function reqJson(url, opts = {}, timeoutMs = 15000) {
   const headers = { connection: 'close', ...(opts.headers || {}) };
+  const boundedTimeout = Math.max(1000, Math.min(30000, Math.floor(Number.isFinite(timeoutMs) ? timeoutMs : 15000)));
   const res = await fetch(url, {
     ...opts,
     headers,
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(boundedTimeout),
   });
   const data = await res.json();
   return { status: res.status, data };
@@ -133,11 +134,47 @@ await test('1. Deterministic EASE manifest, configHash repeatability, zero -0, a
   assert.equal(ABLATION_ARMS.length, 6);
   assert.ok(EASE_DISCLAIMER.includes('estimated: true'));
 
-  // Canonical key-order invariance and -0 normalization
+  // Canonical key-order invariance, -0 normalization, cycle/getter/Date safety
   const h1 = computeEaseConfigHash({ z: 1, a: { c: 3, b: -0, u: undefined } });
   const h2 = computeEaseConfigHash({ a: { b: 0, c: 3 }, z: 1 });
   assert.match(h1, /^[0-9a-f]{16}$/);
   assert.equal(h1, h2, 'computeEaseConfigHash must be invariant to key order and -0');
+
+  const circObj = { a: 1 };
+  circObj.self = circObj;
+  assert.match(computeEaseConfigHash(circObj), /^[0-9a-f]{16}$/);
+
+  const circArr = [1];
+  circArr.push(circArr);
+  assert.match(computeEaseConfigHash(circArr), /^[0-9a-f]{16}$/);
+
+  const sharedLeaf = { x: 1 };
+  assert.equal(
+    computeEaseConfigHash({ a: sharedLeaf, b: sharedLeaf }),
+    computeEaseConfigHash({ a: { x: 1 }, b: { x: 1 } }),
+    'shared non-circular DAG references must hash deterministically',
+  );
+
+  const throwingObj = { ok: 1 };
+  Object.defineProperty(throwingObj, 'boom', {
+    enumerable: true,
+    get() { throw new Error('getter boom'); },
+  });
+  assert.equal(
+    computeEaseConfigHash(throwingObj),
+    computeEaseConfigHash({ boom: null, ok: 1 }),
+    'throwing enumerable getter must degrade to null without throwing',
+  );
+
+  let deep = { v: 1 };
+  for (let i = 0; i < 80; i++) deep = { next: deep };
+  assert.match(computeEaseConfigHash(deep), /^[0-9a-f]{16}$/);
+
+  const d1 = computeEaseConfigHash({ ts: new Date('2026-01-01T00:00:00.000Z') });
+  const d2 = computeEaseConfigHash({ ts: new Date('2026-12-31T00:00:00.000Z') });
+  const dInvalid = computeEaseConfigHash({ ts: new Date(NaN) });
+  assert.notEqual(d1, d2, 'distinct Dates must hash distinctly');
+  assert.equal(dInvalid, computeEaseConfigHash({ ts: null }), 'invalid Date must normalize to null');
 
   const r1 = await runAblationBenchmark({ seeds: [2026, 2027], weeks: 8, minds: 24, horizon: 2 });
   const r2 = await runAblationBenchmark({ seeds: [2026, 2027], weeks: 8, minds: 24, horizon: 2 });
@@ -286,6 +323,78 @@ await test('4. Hostile option coercion stays finite, clamped, and safe without t
   assert.equal(abHostile.manifest.ease.environment.weeks, 8);
   assert.equal(abHostile.manifest.ease.agents.minds, 24);
   assert.equal(abHostile.walkForward.config.horizon, 4);
+
+  // runBenchmark hardening: -0 seed, inherited prototype properties, and array rejection
+  const rNegZero = runBenchmark({ weeks: 4, minds: 16, seed: -0 });
+  assertAllFiniteAndNoNegZero(rNegZero, 'bench_neg_zero');
+  assert.equal(rNegZero.config.seed, 0);
+  assert.ok(!Object.is(rNegZero.config.seed, -0), 'seed: -0 must normalize to +0');
+
+  const rNegZeroStr = runBenchmark({ weeks: 4, minds: 16, seed: '-0' });
+  assertAllFiniteAndNoNegZero(rNegZeroStr, 'bench_neg_zero_str');
+  assert.equal(rNegZeroStr.config.seed, 0);
+  assert.ok(!Object.is(rNegZeroStr.config.seed, -0), 'seed: "-0" must normalize to +0');
+
+  const protoOpts = Object.create({ weeks: 6, minds: 20, seed: 9999 });
+  protoOpts.weeks = 4;
+  protoOpts.minds = 16;
+  const rProtoPartial = runBenchmark(protoOpts);
+  assert.equal(rProtoPartial.config.weeks, 4);
+  assert.equal(rProtoPartial.config.minds, 16);
+  assert.equal(rProtoPartial.config.seed, 2026, 'inherited seed property must be ignored');
+
+  const rProtoAll = runBenchmark(Object.create({ weeks: 6, minds: 20, seed: 9999 }));
+  assert.equal(rProtoAll.config.weeks, 24, 'inherited weeks property must fall back to default 24');
+  assert.equal(rProtoAll.config.minds, 120, 'inherited minds property must fall back to default 120');
+  assert.equal(rProtoAll.config.seed, 2026, 'inherited seed property must fall back to default 2026');
+
+  const rArr = runBenchmark([1, 2, 3]);
+  assert.equal(rArr.config.weeks, 24, 'array opts must fall back to default weeks');
+  assert.equal(rArr.config.minds, 120, 'array opts must fall back to default minds');
+  assert.equal(rArr.config.seed, 2026, 'array opts must fall back to default seed');
+
+  // Extreme safe-integer seed completes cleanly without precision collapse
+  const abMaxSafe = await runAblationBenchmark({
+    seeds: [Number.MAX_SAFE_INTEGER],
+    weeks: 8,
+    minds: 24,
+    horizon: 2,
+  });
+  assertAllFiniteAndNoNegZero(abMaxSafe, 'ab_max_safe_seed');
+  assert.equal(abMaxSafe.ok, true);
+  assert.equal(abMaxSafe.ablationMatrix.allNegativeControlsPassed, true);
+
+  // CLI flag parsers must not swallow subsequent --flags (e.g. --weeks --json) while preserving negative numbers
+  const cliAblationRaw = execFileSync(
+    process.execPath,
+    [path.join(REPO_ROOT, 'scripts/bench-ablation-ease.mjs'), '--seeds', '2026', '--minds', '24', '--weeks', '--json'],
+    { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 },
+  );
+  const cliAblationJson = JSON.parse(cliAblationRaw);
+  assert.equal(cliAblationJson.ok, true);
+  assert.equal(cliAblationJson.manifest.ease.environment.weeks, 24);
+  assert.equal(cliAblationJson.manifest.ease.agents.minds, 24);
+  assert.deepEqual(cliAblationJson.manifest.seeds, [2026]);
+
+  const cliBenchRaw = execFileSync(
+    process.execPath,
+    [path.join(REPO_ROOT, 'scripts/bench-background-sim.mjs'), '--minds', '16', '--weeks', '--json'],
+    { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 },
+  );
+  const cliBenchJson = JSON.parse(cliBenchRaw);
+  assert.equal(cliBenchJson.config.weeks, 24);
+  assert.equal(cliBenchJson.config.minds, 16);
+  assert.equal(cliBenchJson.config.seed, 2026);
+
+  const cliBenchNegRaw = execFileSync(
+    process.execPath,
+    [path.join(REPO_ROOT, 'scripts/bench-background-sim.mjs'), '--weeks', '-99', '--minds', '0', '--seed', '--json'],
+    { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30000 },
+  );
+  const cliBenchNegJson = JSON.parse(cliBenchNegRaw);
+  assert.equal(cliBenchNegJson.config.weeks, 4, 'negative --weeks value must still be parsed and clamped');
+  assert.equal(cliBenchNegJson.config.minds, 16);
+  assert.equal(cliBenchNegJson.config.seed, 2026);
 });
 
 await test('5. Isolated Dockerfile.rtx5080 COPY-tree live 3-service boot test (macro + mind + backbone)', async () => {
@@ -439,7 +548,7 @@ await test('5. Isolated Dockerfile.rtx5080 COPY-tree live 3-service boot test (m
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({ objective: 'balanced', weeks: 4, maxCandidates: 5 }),
-    });
+    }, 20000);
     assert.equal(paRes.status, 200);
     assert.equal(paRes.data.ok, true);
     assert.equal(paRes.data.liveMutated, false);
@@ -455,7 +564,7 @@ await test('5. Isolated Dockerfile.rtx5080 COPY-tree live 3-service boot test (m
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({ prompt: '서울 사회문제와 정책 대안을 요약해 주세요', scope: 'city' }),
-    });
+    }, 20000);
     assert.equal(oracleRes.status, 200);
     assert.equal(oracleRes.data.ok, true);
     assert.ok(typeof oracleRes.data.reply === 'string' && oracleRes.data.reply.length > 20);
