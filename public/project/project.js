@@ -291,17 +291,17 @@
 
   function gallery() {
     const views = [
-      // Each scene starts the player on a nearby path or pavement, below the aerial camera.
+      // Walkable approach and clockwise compass bearing. The aerial camera is separate.
       ['namsan', pick('서울, 남산', 'Namsan, Seoul'), pick('해질녘 남산서울타워와 서울 도심', 'Namsan Seoul Tower at sunset'),
-        [37.5517865, 126.9884912]],
+        [37.5517865, 126.9884912, 193]],
       ['gwanghwamun', pick('서울, 광화문', 'Gwanghwamun, Seoul'), pick('경복궁 정문 광화문의 기와지붕과 돌담', 'Tiled roofs and stone walls of Gwanghwamun Gate'),
-        [37.5763152, 126.976894]],
+        [37.5754182, 126.9768116, 358]],
       ['gangnam', pick('서울, 강남역', 'Gangnam Station, Seoul'), pick('강남역 주변 오피스 빌딩 사이로 이어진 밤거리', 'A street at night between office towers near Gangnam Station'),
-        [37.4988378, 127.0274934]],
+        [37.4988378, 127.0274934, 157]],
       ['yeouido', pick('서울, 여의도', 'Yeouido, Seoul'), pick('한강에서 바라본 여의도 빌딩과 다리', 'Towers and bridges of Yeouido seen from the Han River'),
-        [37.5219338, 126.9248235]],
+        [37.5290759, 126.9314755, 155]],
       ['jamsil', pick('서울, 잠실', 'Jamsil, Seoul'), pick('잠실의 고층 빌딩과 한강에 비친 노을', 'A high-rise in Jamsil and the sunset reflected in the Han River'),
-        [37.5126754, 127.1009365]]
+        [37.5231811, 127.0999102, 163]]
     ];
     const panorama = $('#panorama'), cover = $('#cover-zoom'), viewer = $('#viewer');
     const portrait = $('#portrait-view'), wide = $('#wide-view');
@@ -387,9 +387,9 @@
     for (const image of [panorama, full]) image.addEventListener('error', () => recover(image));
     function show(step, initial = false) {
       slide = turn(slide, step, views.length);
-      const [file, place, alt, [lat, lon]] = views[slide];
+      const [file, place, alt, [lat, lon, bearing]] = views[slide];
       const visit = $('#visit');
-      visit.href = '../?' + new URLSearchParams({lang, lat, lon, label:place});
+      visit.href = '../?' + new URLSearchParams({lang, lat, lon, bearing, label:place});
       visit.title = pick('이곳에서 시작하기', 'Start here');
       visit.setAttribute('aria-label', place + ', ' + visit.title);
       startHere.href = visit.href;

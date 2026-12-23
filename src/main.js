@@ -869,6 +869,15 @@ function enterCity(pk, bs, named, loading) {
       const view = streamer.korea?.north?.view(pk.label, x, z);
       if (view && Mh(view[0]-x,view[1]-z)<2) {
         st.camYaw = view[2]; st.yaw = st.camYaw + PI; st.camPitch = view[3];
+      } else if (!streamer.korea?.north && pk.lat === +qP.get('lat') && pk.lon === +qP.get('lon')) {
+        // The project link faces a landmark. Keep the default camera if the player
+        // chose another point or the nearest safe landing is elsewhere.
+        const bearing = qP.get('bearing');
+        if (/^\d{1,3}$/.test(bearing) && +bearing < 360 && Mh(P.x-x, P.z-z) < 2) {
+          st.camYaw = -bearing * PI / 180;
+          st.yaw = st.camYaw + PI;
+          st.camPitch = PI / 180;
+        }
       }
     } else if (bs) {
       // run() requests the same manager and can prepare controls while its models load.

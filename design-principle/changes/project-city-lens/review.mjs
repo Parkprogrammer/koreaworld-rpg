@@ -118,7 +118,8 @@ export async function run({page, url, capture, side, device}) {
     await openImage();
     if (changed) {
       const visit = new URL(await $('#view-visit').evaluate(a => a.href));
-      assert.equal(visit.searchParams.get('lon'),'127.1009365');
+      assert.equal(visit.searchParams.get('lon'),'127.0999102');
+      assert.equal(visit.searchParams.get('bearing'),'163');
     }
     await save('viewer');
     await $('#close').click();
