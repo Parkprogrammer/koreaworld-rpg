@@ -26,7 +26,8 @@ for (const id of args.filter(a => !a.startsWith('--'))) {
   const model = await io.read(file);
   if (oneDraw(model)) await io.write(file, model);
   // Nothing outside can see these, and flat neighbours of one colour need no seam.
-  await dropHidden(file);
+  const { turned } = await dropHidden(file, { turn: true });
+  if (turned) console.log(id, turned, 'faces turned outward');
   await simplifyGlb(file, .004);
   const doc = await io.read(file);
   detailLast(doc);

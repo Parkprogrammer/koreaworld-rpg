@@ -79,7 +79,8 @@ export async function simplifyGlb(file, error) {
   return after;
 }
 
-export async function dropHidden(file) {
+// `turn`: a face seen only from behind was wound the wrong way, so it is turned to face out.
+export async function dropHidden(file, { turn = false } = {}) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(file), list = [], T = [];
   for (const node of doc.getRoot().listNodes()) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
     const m = node.getWorldMatrix(), pos = prim.getAttribute('POSITION'), index = prim.getIndices().getArray(), v = [];
@@ -93,11 +94,11 @@ export async function dropHidden(file) {
   let floor = Infinity;
   for (let i = 1; i < T.length; i += 3) floor = Math.min(floor, T[i]);
   const hit = tree(T);
-  const seen = (i, both) => {
+  const seen = (i, sides) => {
     const o = i * 9, a = T.slice(o, o + 3), u = [0, 1, 2].map(e => T[o + 3 + e] - a[e]), w = [0, 1, 2].map(e => T[o + 6 + e] - a[e]);
     const raw = cross(u, w), len = Math.hypot(...raw);
     if (len < 1e-10) return false;
-    for (const side of both ? [1, -1] : [1]) {
+    for (const side of sides) {
       const n = raw.map(x => x / len * side);
       for (const [s, t] of SPOTS) {
         const p = [0, 1, 2].map(e => a[e] + u[e] * s + w[e] * t + n[e] * .002);
@@ -107,16 +108,33 @@ export async function dropHidden(file) {
     }
     return false;
   };
-  let before = 0, after = 0;
+  let before = 0, after = 0, turned = 0;
   for (const { prim, index, from, both } of list) {
-    const keep = [];
-    for (let t = 0; t < index.length; t += 3) if (seen(from + t / 3, both)) keep.push(index[t], index[t + 1], index[t + 2]);
+    const keep = [], back = [];
+    for (let t = 0; t < index.length; t += 3) {
+      const face = [index[t], index[t + 1], index[t + 2]];
+      if (seen(from + t / 3, both ? [1, -1] : [1])) keep.push(...face);
+      else if (turn && !both && seen(from + t / 3, [-1])) back.push(...face);
+    }
     before += index.length / 3;
-    after += keep.length / 3;
-    if (!keep.length || keep.length === index.length) continue;
-    prim.getIndices().setArray(index.constructor.from(keep));
+    after += (keep.length + back.length) / 3;
+    turned += back.length / 3;
+    if (back.length) {
+      // Corners of turned faces get their own copy with the normal reversed.
+      const at = new Map(), n = prim.getAttribute('POSITION').getCount();
+      for (const v of back) if (!at.has(v)) at.set(v, n + at.size);
+      for (const name of prim.listSemantics()) {
+        const src = prim.getAttribute(name), k = src.getElementSize(), old = src.getArray(), out = new old.constructor((n + at.size) * k);
+        out.set(old);
+        for (const [v, w] of at) for (let e = 0; e < k; e++) out[w * k + e] = name === 'NORMAL' ? -old[v * k + e] : old[v * k + e];
+        prim.setAttribute(name, src.clone().setArray(out));
+      }
+      for (let t = 0; t < back.length; t += 3) keep.push(at.get(back[t]), at.get(back[t + 2]), at.get(back[t + 1]));
+    }
+    if (!keep.length || keep.length === index.length && !back.length) continue;
+    prim.setIndices(prim.getIndices().clone().setArray(new Uint32Array(keep)));
     compactPrimitive(prim);
   }
   await io.write(file, doc);
-  return { before, after };
+  return { before, after, turned };
 }

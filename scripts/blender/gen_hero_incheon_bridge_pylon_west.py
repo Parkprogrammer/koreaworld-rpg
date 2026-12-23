@@ -71,7 +71,7 @@ def brick(mat, color, s, a, d, w, t, lo, hi):
     loft(mat, color, [s.ring(a, d, w, t, lo), s.ring(a, d, w, t, hi)], bottom=True)
 
 
-def fender(s, concrete, steel, glow, a, d, r, top=4.6, sides=20):
+def fender(s, concrete, steel, glow, a, d, r, top=4.6, sides=14):
     """Sheet pile cell with a concrete cap, bollards and a marker light."""
     for k in range(sides):
         ring = [s.at(a+r*cos(2*pi*i/sides), d+r*sin(2*pi*i/sides), 0) for i in (k, k+1)]
@@ -203,7 +203,7 @@ def build(name, axis, main, marks):
         for a, d in ((-31, 40), (-14, 62), (14, 62), (31, 40)):
             fender(s, concrete, steel, glow, a, f*d, 12.2)
         for k in marks:
-            fender(s, concrete, steel, glow, -main*k, f*32, 10, sides=16)
+            fender(s, concrete, steel, glow, -main*k, f*32, 10, sides=12)
     finish_file(name, (concrete, steel, glow))
 
 
