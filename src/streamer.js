@@ -493,7 +493,7 @@ function mergeWaterPk(a, b) {
 // keeping either alive, and invalidate the match when the river data changes.
 const tileSources = new WeakMap();
 export function decodeSurfaceTile(buf) {
-  const tile = dryHanBank(decodeTerrainTile(buf, 1)), source = { spine: HAN_RIVER_SPINE };
+  const tile = decodeTerrainTile(buf, 1, dryHanBank), source = { spine: HAN_RIVER_SPINE };
   tileSources.set(buf, source);
   tileSources.set(tile, source);
   return tile;
@@ -502,7 +502,7 @@ import {refineMeter} from './meter-mesh.js';
 export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
   const source = isSeoul && tileSources.get(buf);
   const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached);
-  const { tx, tz, cell, n, halo, fine, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
+  const { tx, tz, cell, n, halo, fine, heights, cover: CV, wf } = reuse ? cached : isSeoul ? decodeTerrainTile(buf, 1, dryHanBank) : decodeTerrainTile(buf, 1);
   // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
   const H = reuse ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;

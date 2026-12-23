@@ -1,23 +1,35 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {decodeTerrainTile,fineHeight} from '../src/chunk-decode.js';
-import {buildTerrainTileMesh} from '../src/streamer.js';
+import {decodeTerrainTile,fineHeight,quadH,quadFlip} from '../src/chunk-decode.js';
+import {decodeSurfaceTile,buildTerrainTileMesh} from '../src/streamer.js';
 import {setHanRiverData} from '../src/hanriver.js';
 
 const data=new URL('../public/',import.meta.url);
 const han=JSON.parse(fs.readFileSync(new URL('data/han-river.json',data)));
 setHanRiverData(han);
 const dir=new URL('chunks/',data), edges=new Map();
+const patches=new Map(),lattice=new Map();
+let changes=0,transition;
 let count=0,tiles=0,joins=0,old=0,max=0,largest;
 for(const f of fs.readdirSync(dir)){
   if(!/^height_.*\.bin$/.test(f))continue;
   const buf=fs.readFileSync(new URL(f,dir));
   if(buf.length===33091)continue;
-  const t=decodeTerrainTile(buf);
+  const t=decodeSurfaceTile(buf);
+  const base=decodeSurfaceTile(buf.subarray(0,33091));
+  for(let k=0;k<t.heights.length;k++){
+    if(t.heights[k]===base.heights[k])continue;
+    assert.notEqual(base.cover[k],3);
+    const x=t.x0+k%t.n*10,z=t.z0+Math.floor(k/t.n)*10;
+    const id=x+','+z;
+    if(lattice.has(id))assert.equal(t.heights[k],lattice.get(id));
+    lattice.set(id,t.heights[k]);
+    changes++;transition=buf;
+  }
   let n=0;
   for(const [key,h] of t.fine){
     if(h.length===2601){old++;continue;}
-    n++;count++;
+    n++;count++;patches.set(key,[t,h]);
     const i=Math.round(key/2048),j=key-2048*i,x=i*50+25,z=j*50+25;
     assert.equal(Math.floor(x/1000),t.tx);
     assert.equal(Math.floor(z/1000),t.tz);
@@ -41,7 +53,70 @@ for(const f of fs.readdirSync(dir)){
     if(n>max){max=n;largest=buf;}
   }
 }
+assert(changes>0);
+assert.throws(()=>decodeTerrainTile(transition.subarray(0,-1)));
+const invalid=Buffer.from(transition);
+invalid.writeUInt16LE(65535,invalid.length-4);
+assert.throws(()=>decodeTerrainTile(invalid),/transition vertex/);
+let exterior=0,peakEdge=0;
+// Check every exterior edge against the actual adjoining 10 m triangles.
+for(const [key,[t,h]] of patches){
+  const i=Math.round(key/2048),j=key-2048*i;
+  for(const [offset,start,step] of [[1,2550,1],[-1,0,1],[2048,50,51],[-2048,0,51]]){
+    if(patches.has(key+offset))continue;
+    for(let k=0;k<51;k++){
+      const q=start+k*step,x=i*50+q%51,z=j*50+Math.floor(q/51);
+      const u=(x-t.x0)/10,v=(z-t.z0)/10,a=Math.floor(u),b=Math.floor(v);
+      const {heights:y,n}=t,l=b*n+a;
+      const level=quadH(y[l],y[l+1],y[l+n],y[l+n+1],u-a,v-b,quadFlip(y,t.cover,l,n));
+      peakEdge=Math.max(peakEdge,Math.abs(level-h[q]/100));
+      exterior++;
+    }
+  }
+}
+console.log({changes,exterior,peakEdge});
+assert.equal(exterior,233376);
+assert(peakEdge<.006);
 assert.equal(joins,19990);
+
+// Compare all 81 perimeter patches on the same original dry mask. Sample
+// across neighbouring patches, including the coarse side of a transition.
+const rim=JSON.parse(fs.readFileSync(new URL('./han-bank-rim.json',import.meta.url)));
+assert.equal(rim.length,81);
+function coarse(t,x,z){
+  const u=(x-t.x0)/10,v=(z-t.z0)/10,a=Math.floor(u),b=Math.floor(v);
+  const {heights:h,n}=t,l=b*n+a;
+  return quadH(h[l],h[l+1],h[l+n],h[l+n+1],u-a,v-b,quadFlip(h,t.cover,l,n));
+}
+function level(t,x,z){return fineHeight(t,x,z)??coarse(t,x,z);}
+const baseline=new Map();
+let dry=0;
+const excess=[0,0,0,0],limits=[.1,.2,.4,1];
+for(const [i,j] of rim){
+  const [t]=patches.get(i*2048+j);
+  if(!baseline.has(t)){
+    const raw=fs.readFileSync(new URL('height_'+t.tx+'_'+t.tz+'.bin',dir));
+    baseline.set(t,decodeSurfaceTile(raw.subarray(0,33091)));
+  }
+  const base=baseline.get(t);
+  for(let x=i*50;x<i*50+50;x++)for(let z=j*50;z<j*50+50;z++){
+    if(coarse(base,x,z)<=3.55)continue;
+    dry++;
+    const dx=x===t.tx*1000?level(t,x+1,z)-level(t,x,z):(level(t,x+1,z)-level(t,x-1,z))/2;
+    const dz=z===t.tz*1000?level(t,x,z+1)-level(t,x,z):(level(t,x,z+1)-level(t,x,z-1))/2;
+    const g=Math.hypot(dx,dz);
+    limits.forEach((v,k)=>{if(g>v)excess[k]++;});
+  }
+}
+console.log({dry,excess});
+assert(dry>190000);
+assert(excess.every((v,k)=>v<[140507,106543,54059,1910][k]));
+for(const [x,z,h,maxGap] of [[-8424,1950,45,20],[-8396,1950,45,12],[11900,724,90,8]]){
+  const [t]=patches.get(Math.floor(x/50)*2048+Math.floor(z/50))??
+    patches.get(Math.floor(x/50)*2048+Math.floor(z/50)-1)??
+    patches.get((Math.floor(x/50)-1)*2048+Math.floor(z/50));
+  assert(Math.abs(level(t,x,z)-h)<maxGap);
+}
 assert.equal(han.packed.length,27);
 assert.equal(old,1241);
 // These are calibration residuals, not unseen elevation error.
@@ -56,7 +131,7 @@ for(const [x,z,y] of [...anchors,...extension]){
   const f='height_'+Math.floor(x/1000)+'_'+Math.floor(z/1000)+'.bin';
   if(!cache.has(f))cache.set(f,decodeTerrainTile(fs.readFileSync(new URL(f,dir))));
   const error=Math.abs(fineHeight(cache.get(f),x,z)-y);
-  assert(error<0.5,'bank anchor '+[x,z,y,error]);
+  assert(error<0.1,'bank anchor '+[x,z,y,error]);
   peak=Math.max(peak,error);
 }
 console.log({peak});

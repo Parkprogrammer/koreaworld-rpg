@@ -137,19 +137,24 @@ export function quadFlip(H, CV, o, nx) {
 export const quadH = (ha, hb, hc, hd, u, v, flip) => flip
   ? (u >= v ? ha + (hb - ha) * u + (hd - hb) * v : ha + (hc - ha) * v + (hd - hc) * u)
   : (u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v));
-export function decodeTerrainTile(buf, fixWater) {
+export function decodeTerrainTile(buf, fixWater, prepareSurface) {
   const [, heights, cover, u16, i16] = demBody(buf, 16, DEM_MAGIC, u => u(12) ** 2, u => u(12));
   const tx = i16(6), tz = i16(8), cell = u16(10), n = u16(12), halo = u16(14);
   if (fixWater) for (let q = n, e = heights.length - n; q < e; q++) if (cover[q] == 3 && q % n && q % n < n - 1)
     for (const d of [1, n]) if (cover[q - d] != 3 && cover[q + d] != 3 && heights[q] > Math.max(heights[q - d], heights[q + d]) + .5) heights[q] = (heights[q - d] + heights[q + d]) * .5 - .7;
-  return { version: CHUNK_VERSION, tx, tz, cell, n, halo, fine: decodeMeter(buf,16+n*n*3), x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
+  const tile={ version: CHUNK_VERSION, tx, tz, cell, n, halo, x0: tx * TERRAIN_TILE_SIZE - halo * cell, z0: tz * TERRAIN_TILE_SIZE - halo * cell, heights, cover };
+  // HTM1 was fitted to the prepared bank. Run the water filter once, on
+  // the base DEM, before restoring the surveyed transition vertices.
+  if(prepareSurface) prepareSurface(tile);
+  tile.fine=decodeMeter(buf,16+n*n*3,heights);
+  return tile;
 }
 
 // decodeTerrainOverview lives in chunk-format.js (main thread and Node only; the worker gets the decoded overview in init)
 
 
 // YDM1 stores signed centimetre deltas split into low and high byte planes.
-export function decodeMeter(buf, offset) {
+export function decodeMeter(buf, offset, heights) {
   if(buf.byteLength<offset+4) return;
   const v=new DataView(buf.buffer||buf,buf.byteOffset||0,buf.byteLength);
   const fine=new Map();
@@ -175,6 +180,20 @@ export function decodeMeter(buf, offset) {
     }
   }
   if(!fine.size) return;
+  // HTM1 contains sparse replacement heights for the adjoining 10 m mesh.
+  // Index the full lattice including the two rows of shared halo vertices.
+  if(offset+6<=v.byteLength && v.getUint32(offset)===0x48544d31){
+    const count=v.getUint16(offset+4,true);
+    offset+=6;
+    if(offset+count*4!==v.byteLength) throw Error('Invalid terrain transition');
+    let last=-1;
+    for(let k=0;k<count;k++,offset+=4){
+      const idx=v.getUint16(offset,true);
+      if(idx<=last || idx>=(heights?.length??11025)) throw Error('Invalid transition vertex');
+      if(heights) heights[idx]=v.getInt16(offset+2,true)/100;
+      last=idx;
+    }
+  }
   if(offset!==v.byteLength) throw Error('Invalid terrain size');
   return fine;
 }

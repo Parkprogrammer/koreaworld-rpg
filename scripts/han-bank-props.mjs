@@ -1,17 +1,22 @@
 // Match existing ground props to the bank surface. Preserve elevated mounts,
 // roof equipment, bridge buffers and all Yeouido placements.
 import fs from 'node:fs';
-import {decodeTerrainTile,fineHeight,quadH} from '../src/chunk-decode.js';
+import {decodeTerrainTile,fineHeight,quadH,quadFlip} from '../src/chunk-decode.js';
 const dir='public/chunks/';
 // Optional previous HDEM directory lets a second bake recognise props
 // previously snapped to HBM1 instead of assuming the 10 m base is current.
 const previous=process.argv[2],cache=new Map();
+function coarse(t,x,z){
+  const u=(x-t.x0)/10,v=(z-t.z0)/10,i=Math.floor(u),j=Math.floor(v);
+  const {heights:h,n}=t,a=j*n+i;
+  return quadH(h[a],h[a+1],h[a+n],h[a+n+1],u-i,v-j,quadFlip(h,t.cover,a,n));
+}
 function priorHeight(key,x,z){
   if(!previous)return;
   const file=previous+'/height_'+key+'.bin';
   if(!cache.has(key))cache.set(key,fs.existsSync(file)?decodeTerrainTile(fs.readFileSync(file)):null);
   const t=cache.get(key);
-  return t&&fineHeight(t,x,z);
+  return t && (fineHeight(t,x,z) ?? coarse(t,x,z));
 }
 const read=f=>fs.readFileSync(dir+f);
 const rows=JSON.parse(read('bake.json')),tiles=new Map(),changed=new Set();
@@ -26,12 +31,15 @@ for(const row of rows){
   }
   const t=tiles.get(key);
   if(!t?.fine || fineHeight(t,x,z,true)!=null)continue;
-  const ground=fineHeight(t,x,z);
+  const fine=fineHeight(t,x,z),prior=priorHeight(key,x,z);
+  // The sparse transition extends outside the metre patches. Only snap
+  // there if this prop was on the previous surface and the terrain moved.
+  const ground=fine ?? coarse(t,x,z);
+  if(fine==null && (prior==null || Math.abs(prior-y)>=.06 || Math.abs(ground-prior)<.025))continue;
   if(ground==null || ground<3.56)continue;
   const u=(x-t.x0)/10,v=(z-t.z0)/10,i=Math.floor(u),j=Math.floor(v);
   const {heights:h,n}=t,a=j*n+i;
   const before=quadH(h[a],h[a+1],h[a+n],h[a+n+1],u-i,v-j,false);
-  const prior=priorHeight(key,x,z);
   if(Math.abs(before-y)>.055 && !(prior!=null && Math.abs(prior-y)<.06))continue;
   if(Math.abs(ground-y)<.025)continue;
   row[2]=Math.round(ground*100)/100;
