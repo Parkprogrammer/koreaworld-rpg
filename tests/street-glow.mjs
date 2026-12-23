@@ -32,6 +32,16 @@ const lamp = { x: 0, z: 0, hx: 3, hz: 0, y: 5 };
 const list = glowSources([lamp, { ...lamp, tee: true }], [[{ hx: 9, hz: 9, y: 5, h: 5.2, dim: .3 }], []], [[1, 2, 8, '', 0, 0, 1, 1], [1, 2, 11, '', 0, 0, 1, 2]]);
 assert.deepEqual(list.map(s => [s.x, s.w]), [[3, 0], [0, 0], [9, 0], [1, 1]], 'only ground floor signs light the pavement');
 
+{ // A media pole: its painted screen is found by colour, the dark mast under it is not, and it lights the paving around it.
+  const { screenSpots } = await import('../public/props-ext/media-poles.js');
+  const pole = new THREE.BufferGeometry(), screen = [.5, .5, .8], mast = [.1, .1, .1];
+  pole.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 4, 0, .5, 4, 0, .5, 12, 0, -.5, 12, 0, 6, 0, 0], 3));
+  pole.setAttribute('color', new THREE.Float32BufferAttribute([screen, screen, screen, screen, mast].flat(), 3));
+  const at = new THREE.Mesh(pole); at.position.set(100, 20, 50); at.updateMatrixWorld();
+  assert.deepEqual(screenSpots(at, () => 19), [{ x: 100, z: 50, y: 19 }]);
+  const [s] = glowSources([], [], [], 1, [], screenSpots(at, () => 19));
+  assert.ok(s.w === 2 && s.k < 1, 'weaker than a street lamp, in its own colour');
+}
 assert.deepEqual(glowSources([], [], [[0, 0, 3, '', 0, 0, 1, 1], [0, 0, 3, '', 0, 0, 1, 1, .5]]).map(s => +s.k.toFixed(2)), [.5, .21], 'a row can scale its light');
 assert.equal(glowSources([], [], [[0, 0, 3, '', 0, 0, 1, 1, 1, 1, true]], .2)[0].k, .42, 'a list with its own hours is not dimmed again');
 assert.notEqual(frontLight([[0, 0, 3, '', 0, 0, 1, 1, .5]]), frontLight([[0, 0, 3, '', 0, 0, 1, 1]]), 'other shops lit, other sum');
