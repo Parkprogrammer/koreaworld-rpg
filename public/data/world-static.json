@@ -34313,9 +34313,9 @@
       "id": "mokpo-cablecar-north",
       "name": "목포해상케이블카 북항승강장",
       "gu": "전남 목포시",
-      "lat": 34.7963,
-      "lon": 126.3741,
-      "h": 28,
+      "lat": 34.799416,
+      "lon": 126.370053,
+      "h": 22.4,
       "exclusionRadius": 30,
       "kr": 1,
       "est": 1
@@ -34369,9 +34369,9 @@
       "id": "suncheon-dream-bridge",
       "name": "순천만국가정원 꿈의다리",
       "gu": "전남 순천시",
-      "lat": 34.9286,
-      "lon": 127.4998,
-      "h": 14,
+      "lat": 34.927683,
+      "lon": 127.503227,
+      "h": 8.2,
       "exclusionRadius": 62,
       "kr": 1,
       "est": 1
@@ -34606,10 +34606,10 @@
       "id": "gurye-hwaeomsa-gakhwangjeon",
       "name": "구례 화엄사 각황전",
       "gu": "전남 구례군",
-      "lat": 35.25715,
-      "lon": 127.49725,
-      "h": 15.4,
-      "exclusionRadius": 17,
+      "lat": 35.25724,
+      "lon": 127.49722,
+      "h": 20.7,
+      "exclusionRadius": 20,
       "kr": 1,
       "est": 1
     },
@@ -34795,7 +34795,7 @@
       "lat": 34.90612,
       "lon": 127.33965,
       "h": 10.4,
-      "exclusionRadius": 14,
+      "exclusionRadius": 16,
       "kr": 1,
       "est": 1
     },
@@ -34803,9 +34803,9 @@
       "id": "gimje-geumsansa-mireukjeon",
       "name": "김제 금산사 미륵전",
       "gu": "전북 김제시",
-      "lat": 35.72245,
-      "lon": 127.05325,
-      "h": 18.5,
+      "lat": 35.723163,
+      "lon": 127.053895,
+      "h": 20.6,
       "exclusionRadius": 16,
       "kr": 1,
       "est": 1
@@ -35765,10 +35765,10 @@
       "id": "yeosu-odongdo-lighthouse",
       "name": "여수 오동도 등대",
       "gu": "전남 여수시",
-      "lat": 34.74553,
-      "lon": 127.76811,
-      "h": 18.15,
-      "exclusionRadius": 17,
+      "lat": 34.7442796,
+      "lon": 127.7676447,
+      "h": 27,
+      "exclusionRadius": 8,
       "kr": 1,
       "est": 1
     },
@@ -36371,9 +36371,9 @@
       "id": "jeonju-nambu-market",
       "name": "전주 남부시장",
       "gu": "전북 전주시",
-      "lat": 35.8106,
-      "lon": 127.1476,
-      "h": 10.07,
+      "lat": 35.813053,
+      "lon": 127.146681,
+      "h": 10,
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1
@@ -37050,7 +37050,7 @@
       "gu": "전북 익산시",
       "lat": 36.1103,
       "lon": 126.9585,
-      "h": 26.79,
+      "h": 20.05,
       "exclusionRadius": 18,
       "kr": 1,
       "est": 1
@@ -38333,10 +38333,108 @@
       "gu": "제주 서귀포시",
       "lat": 33.2462,
       "lon": 126.5094,
-      "h": 38.65,
-      "exclusionRadius": 48,
+      "h": 55.1,
+      "exclusionRadius": 125,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          105,
+          0
+        ],
+        [
+          101.4,
+          45.7
+        ],
+        [
+          94.6,
+          67.9
+        ],
+        [
+          84.5,
+          83.6
+        ],
+        [
+          70.8,
+          94.5
+        ],
+        [
+          52,
+          101.3
+        ],
+        [
+          15,
+          107.6
+        ],
+        [
+          -18.6,
+          107.2
+        ],
+        [
+          -54.1,
+          97.5
+        ],
+        [
+          -79,
+          81.4
+        ],
+        [
+          -97.6,
+          59.8
+        ],
+        [
+          -109.1,
+          33.3
+        ],
+        [
+          -113,
+          0
+        ],
+        [
+          -109.1,
+          -33.3
+        ],
+        [
+          -97.6,
+          -59.8
+        ],
+        [
+          -79,
+          -81.4
+        ],
+        [
+          -54.1,
+          -97.5
+        ],
+        [
+          -18.6,
+          -107.2
+        ],
+        [
+          15,
+          -107.6
+        ],
+        [
+          52,
+          -101.3
+        ],
+        [
+          70.8,
+          -94.5
+        ],
+        [
+          84.5,
+          -83.6
+        ],
+        [
+          94.6,
+          -67.9
+        ],
+        [
+          101.4,
+          -45.7
+        ]
+      ]
     },
     {
       "id": "cheongju-athletic-stadium",
@@ -40463,7 +40561,7 @@
       "gu": "광주 서구",
       "lat": 35.1601,
       "lon": 126.8515,
-      "h": 38.76,
+      "h": 77.5,
       "exclusionRadius": 26,
       "kr": 1,
       "est": 1
@@ -44341,7 +44439,7 @@
       "gu": "전남 목포시",
       "lat": 34.7911,
       "lon": 126.3868,
-      "h": 13.77,
+      "h": 13.73,
       "exclusionRadius": 24,
       "kr": 1,
       "est": 1
@@ -45324,12 +45422,30 @@
       "id": "hyanggyo-jeonju",
       "name": "전주향교",
       "gu": "전북 전주시",
-      "lat": 35.8108,
-      "lon": 127.1607,
-      "h": 11.02,
-      "exclusionRadius": 24,
+      "lat": 35.812692,
+      "lon": 127.157142,
+      "h": 15.02,
+      "exclusionRadius": 68,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionPoly": [
+        [
+          35.812135,
+          127.156839
+        ],
+        [
+          35.812169,
+          127.157529
+        ],
+        [
+          35.813249,
+          127.157445
+        ],
+        [
+          35.813215,
+          127.156755
+        ]
+      ]
     },
     {
       "id": "hyanggyo-gyeongju",
@@ -46747,7 +46863,7 @@
       "gu": "제주 제주시",
       "lat": 33.5284,
       "lon": 126.7715,
-      "h": 14.18,
+      "h": 12.5,
       "exclusionRadius": 22,
       "kr": 1,
       "est": 1
@@ -46769,8 +46885,8 @@
       "gu": "제주 서귀포시",
       "lat": 33.2469,
       "lon": 126.5544,
-      "h": 10.71,
-      "exclusionRadius": 20,
+      "h": 30.2,
+      "exclusionRadius": 24,
       "kr": 1,
       "est": 1
     },
@@ -59538,6 +59654,204 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "damyang-namsanri-pagoda",
+      "name": "담양 남산리 오층석탑",
+      "gu": "담양",
+      "lat": 35.319924,
+      "lon": 126.991802,
+      "h": 7,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gimje-geumsansa-flagpole-supports",
+      "name": "김제 금산사 당간지주",
+      "gu": "김제",
+      "lat": 35.722115,
+      "lon": 127.053057,
+      "h": 4.3,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gokseong-gagokri-pagoda",
+      "name": "곡성 가곡리 오층석탑",
+      "gu": "곡성",
+      "lat": 35.2492608,
+      "lon": 127.1434779,
+      "h": 6.2,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gokseong-taeansa-gwangja-stupa",
+      "name": "곡성 태안사 광자대사탑",
+      "gu": "곡성",
+      "lat": 35.131163,
+      "lon": 127.386936,
+      "h": 2.8,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gurye-hwaeomsa-gakhwangjeon-lantern",
+      "name": "구례 화엄사 각황전 앞 석등",
+      "gu": "구례",
+      "lat": 35.257153,
+      "lon": 127.497445,
+      "h": 6.4,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "hwasun-ssangbongsa-cheolgam-stupa",
+      "name": "화순 쌍봉사 철감선사탑",
+      "gu": "화순",
+      "lat": 34.8882937,
+      "lon": 127.0592222,
+      "h": 2.3,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "iksan-mireuksa-west-flagpole-supports",
+      "name": "익산 미륵사지 서편 당간지주",
+      "gu": "익산",
+      "lat": 36.011972,
+      "lon": 127.030453,
+      "h": 4.6,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jangheung-borimsa-bojo-stupa",
+      "name": "장흥 보림사 보조선사탑",
+      "gu": "장흥",
+      "lat": 34.808499,
+      "lon": 126.89749,
+      "h": 4.1,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jeju-biyangdo-lighthouse",
+      "name": "제주 비양도 등대",
+      "gu": "제주",
+      "lat": 33.4098528,
+      "lon": 126.2272078,
+      "h": 7,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jeju-chujado-lighthouse",
+      "name": "제주 추자도 등대",
+      "gu": "제주",
+      "lat": 33.955266,
+      "lon": 126.296661,
+      "h": 21.5,
+      "exclusionRadius": 11,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "naju-old-nampyeong-station",
+      "name": "나주 구 남평역",
+      "gu": "나주",
+      "lat": 35.0569408,
+      "lon": 126.8716902,
+      "h": 5.8,
+      "exclusionRadius": 8,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "namwon-old-seodo-station",
+      "name": "남원 구 서도역",
+      "gu": "남원",
+      "lat": 35.4897618,
+      "lon": 127.3306659,
+      "h": 4.6,
+      "exclusionRadius": 9,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "seogwipo-marado-lighthouse",
+      "name": "서귀포 마라도 등대",
+      "gu": "서귀포",
+      "lat": 33.1165949,
+      "lon": 126.269474,
+      "h": 32,
+      "exclusionRadius": 6,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sinan-gageodo-lighthouse",
+      "name": "신안 소흑산도 등대",
+      "gu": "신안",
+      "lat": 34.094707,
+      "lon": 125.099205,
+      "h": 7.8,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sinan-hongdo-lighthouse",
+      "name": "신안 홍도 등대",
+      "gu": "신안",
+      "lat": 34.71144,
+      "lon": 125.20379,
+      "h": 10.5,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "suncheon-old-wonchang-station",
+      "name": "순천 구 원창역사",
+      "gu": "순천",
+      "lat": 34.8647515,
+      "lon": 127.4471687,
+      "h": 5.1,
+      "exclusionRadius": 9,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yeosu-baekyado-lighthouse",
+      "name": "여수 백야도 등대",
+      "gu": "여수",
+      "lat": 34.609083,
+      "lon": 127.654306,
+      "h": 24.7,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yeosu-sorido-lighthouse",
+      "name": "여수 소리도 등대",
+      "gu": "여수",
+      "lat": 34.4114444,
+      "lon": 127.8007222,
+      "h": 9.2,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -60305,11 +60619,11 @@
     "posco-tower-songdo": 5,
     "songdo-tri-bowl": 4,
     "busan-cinema-center": 5,
-    "gwangju-acc": 52,
+    "gwangju-acc": 53.5,
     "busan-station-ktx": 8.38,
     "daejeon-korail-towers": 56.72,
     "dongdaegu-station-ktx": 50,
-    "gwangju-songjeong-station-ktx": 22,
+    "gwangju-songjeong-station-ktx": 19.9,
     "incheon-airport-t1": 7,
     "sejong-presidential-archives": 24,
     "jeju-airport-terminal": 28,
@@ -60317,7 +60631,7 @@
     "gyeongju-tower": 112,
     "gangneung-ktx-station": 15,
     "ulsan-bridge-observatory": 147.08,
-    "jeonju-station-hanok": 36,
+    "jeonju-station-hanok": 54,
     "l7-hongdae": 21.48,
     "lg-palace-hongdae": 20.28,
     "cheongju-airport-terminal": 57,
@@ -60330,11 +60644,11 @@
     "starcity-youngzone": 18.82,
     "sokcho-eye-wheel": 3,
     "changwon-ceco": 8.27,
-    "mokpo-cablecar-north": 5,
+    "mokpo-cablecar-north": 29.19,
     "andong-wolyeonggyo": 96.18,
     "lotte-castle-gold": 18.9,
     "jamsil-sigma-tower": 18.09,
-    "suncheon-dream-bridge": 10,
+    "suncheon-dream-bridge": 7.6,
     "wonju-sogeumsan-bridge": 210,
     "mecenatpolis-hapjeong": 21.75,
     "hapjeong-delight-tower": 19.3,
@@ -60351,7 +60665,7 @@
     "hapcheon-haeinsa-janggyeong": 653.37,
     "gangneung-ojukheon": 14,
     "yeosu-jinnamgwan": 31.48,
-    "gurye-hwaeomsa-gakhwangjeon": 263.95,
+    "gurye-hwaeomsa-gakhwangjeon": 266.7,
     "miryang-yeongnamnu": 26.59,
     "andong-bongjeongsa-geungnakjeon": 303.15,
     "yangyang-naksansa-uisangdae": 7.71,
@@ -60364,7 +60678,7 @@
     "yeongju-sosuseowon": 236.17,
     "gyeongju-seokguram": 584.56,
     "suncheon-naganeupseong-gate": 46.64,
-    "gimje-geumsansa-mireukjeon": 136.21,
+    "gimje-geumsansa-mireukjeon": 146.8,
     "yeoju-yeongneung-jeongjagak": 73.59,
     "gangjin-dasanchodang": 84.48,
     "yangsan-tongdosa-daeungjeon": 169.24,
@@ -60415,7 +60729,7 @@
     "busan-songjeong-lighthouse": 0,
     "geoje-jisimdo-lighthouse": 18.6,
     "tongyeong-somaemuldo-lighthouse": 35.45,
-    "yeosu-odongdo-lighthouse": 25.45,
+    "yeosu-odongdo-lighthouse": 34.89,
     "mokpo-mokpogu-lighthouse": 6.99,
     "goheung-sorokdo-lighthouse": 23.75,
     "yeonggwang-beopseongpo-lighthouse": 3,
@@ -60445,7 +60759,7 @@
     "gangneung-jungang-market": 17.25,
     "sokcho-jungang-market": 11,
     "cheongju-yukgeori-market": 52.02,
-    "jeonju-nambu-market": 47,
+    "jeonju-nambu-market": 47.95,
     "suncheon-utjang-market": 25.78,
     "yeosu-gyodong-market": 5.39,
     "andong-gu-market": 95.1,
@@ -60833,7 +61147,7 @@
     "fport-incheon-jindu": 0.69,
     "fport-jeju-moseulpo": 2.98,
     "fport-seogwipo-wimi": 1.24,
-    "hyanggyo-jeonju": 48.08,
+    "hyanggyo-jeonju": 49.7,
     "hyanggyo-gyeongju": 45.7,
     "hyanggyo-gangneung": 50,
     "hyanggyo-suwon": 52,
@@ -61458,7 +61772,31 @@
     "seoul-forest-sharp-103": 17.48,
     "yeouido-richensia": 13.52,
     "yeouido-river-tower": 16.4,
-    "yeouido-combi": 15.1
+    "yeouido-combi": 15.1,
+    "shilla-seoul": 55.314,
+    "grand-hyatt-seoul": 102.852,
+    "severance-hospital": 42.88,
+    "yonsei-cancer-center": 39.36,
+    "d-tower-gwanghwamun": 38.82,
+    "kt-gwanghwamun-east": 38.357,
+    "damyang-namsanri-pagoda": 52.49,
+    "gimje-geumsansa-flagpole-supports": 134.58,
+    "gokseong-gagokri-pagoda": 172.55,
+    "gokseong-taeansa-gwangja-stupa": 275.15,
+    "gurye-hwaeomsa-gakhwangjeon-lantern": 261.95,
+    "hwasun-ssangbongsa-cheolgam-stupa": 217.09,
+    "iksan-mireuksa-west-flagpole-supports": 48.2,
+    "jangheung-borimsa-bojo-stupa": 116.49,
+    "jeju-biyangdo-lighthouse": 96.17,
+    "jeju-chujado-lighthouse": 122.33,
+    "naju-old-nampyeong-station": 40.37,
+    "namwon-old-seodo-station": 116.63,
+    "seogwipo-marado-lighthouse": 32.26,
+    "sinan-gageodo-lighthouse": 72.04,
+    "sinan-hongdo-lighthouse": 73.86,
+    "suncheon-old-wonchang-station": 4.94,
+    "yeosu-baekyado-lighthouse": 37.39,
+    "yeosu-sorido-lighthouse": 69.48
   },
   "jumpSpots": [
     [

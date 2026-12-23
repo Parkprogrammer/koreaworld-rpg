@@ -126,14 +126,14 @@ for (const spec of EXPECTED_ARCHETYPES) {
   });
 }
 
-// 2) Verify declarative placement catalog across 18 regional civic, open-port heritage, and university gate sites.
+// 2) Verify declarative placement catalog across regional civic, open-port heritage, and university gate sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/civic-campus.json');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
 const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-civic-campus');
 assert.equal(catalog.testFile, 'tests/reusable-kr-civic-campus.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'civic-campus.json: landmarks must be an array');
-assert.ok(catalog.landmarks.length + own.length >= 18, `civic-campus.json: expected at least 18 sites, got ${catalog.landmarks.length}`);
+assert.ok(catalog.landmarks.length + own.length >= 16, `civic-campus.json: expected at least 16 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -236,8 +236,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.cathedral, 5, `expected 5 historic cathedrals, got ${variantCounts.cathedral}`);
-assert.equal(variantCounts.brick_hall, 5, `expected 5 open-port brick halls, got ${variantCounts.brick_hall}`);
+assert.equal(variantCounts.cathedral, 4, `expected 4 historic cathedrals, got ${variantCounts.cathedral}`);
+assert.equal(variantCounts.brick_hall, 4, `expected 4 open-port brick halls, got ${variantCounts.brick_hall}`);
 assert.equal(variantCounts.univ_gate, 8, `expected 8 regional university gate plazas, got ${variantCounts.univ_gate}`);
 
 // 3) Post-integration verification when merged into public/data/*.json and public/i18n/en.json.

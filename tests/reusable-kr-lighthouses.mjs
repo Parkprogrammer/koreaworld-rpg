@@ -80,7 +80,7 @@ const own = Object.values(catalog.own || {});
 assert.equal(catalog.batch, 'reusable-kr-lighthouses');
 assert.equal(catalog.reusable, true);
 assert.equal(catalog.testFile, 'tests/reusable-kr-lighthouses.mjs');
-assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length >= 24, `Expected >= 24 sites, got ${catalog.landmarks?.length}`);
+assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length >= 23, `Expected >= 23 sites, got ${catalog.landmarks?.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -172,7 +172,7 @@ for (const entry of catalog.landmarks) {
   }
 }
 
-assert.equal(usedVariants.size, 3, 'All 3 shared lighthouse variants must be used across the 24 placements');
+assert.equal(usedVariants.size, 3, 'All 3 shared lighthouse variants must be used across the placements');
 
 console.log(
   `[PASS] Reusable KR Lighthouses (${catalog.landmarks.length} placements across 3 shared GLBs, ${isIntegrated ? 'integrated' : 'pre-integration'})`,

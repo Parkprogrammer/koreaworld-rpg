@@ -2,7 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
-const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
+const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -90,6 +90,21 @@ diffuseColor.rgb=mix(vec3(.035,.041,.043),vec3(.12,.115,.105),tiles);
 roughnessFactor=.1;metalnessFactor=0.;
 totalEmissiveRadiance+=vec3(.95,.8,.52)*mix(.5,.32,tiles)*smoothstep(-.4,2.2,vLY)*step(vStair.y,.34)*uN;
 }
+`;
+  // Brick of the villa entrances (scripts/lib/shop-alley/fronts.mjs villa: every brick face keeps the colour ratio 1 : .4 : .244). Running
+  // bond with uneven bricks, and one of four common finishes per building by its position: red, brown, buff or grey (shares are estimates).
+  const STAIR_BRICK = `
+{vec3 q=vColor.rgb;float r=max(q.r,.001);
+if(vLY>2.44&&abs(q.g/r-.4)<.006&&abs(q.b/r-.2444)<.006){
+float f=fract(vStair.y*7.31),w=(vLY-2.62)/.075,row=floor(w),u=(vLP.x+vLP.z)/.205+.5*mod(row,2.);
+vec3 b=f<.45?vec3(1.):f<.65?vec3(.52,.68,.78):f<.85?vec3(1.62,3.2,3.7):vec3(.95,2.2,3.3);
+diffuseColor.rgb*=b;
+vec2 e=vec2(fract(u),fract(w)),k=fwidth(vec2(u,w));
+float n=fract(sin(dot(vec2(floor(u),row),vec2(12.9898,78.233)))*43758.5453),near=1.-smoothstep(.25,.7,k.y);
+diffuseColor.rgb*=mix(1.,.8+.36*n,near);
+float j=max(1.-smoothstep(.022,.022+k.x,abs(e.x-.5)),1.-smoothstep(.06,.06+k.y,min(e.y,1.-e.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.225,.18,.15),j*near*.6);
+}}
 `, STAIR_WEAR = { where: '1.-stair-door' };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .85 });
   const weather = mat.onBeforeCompile = sh => {
@@ -114,7 +129,7 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS);
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK);
   };
   wearProp(mat, STAIR_WEAR);
 
@@ -127,9 +142,43 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   // the first instance is close enough. Without the list or a file the standard version is drawn at every distance.
   let levels = {};
   // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
-  const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard/;
+  const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard|planter/;
   const CLEAN = /convenience-front|rooftop-sign|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  // Park fountains: the model's water is frozen. Its two colours (scripts/lib/facility-props/water.mjs) are used by nothing else
+  // there, so those triangles are left out of every version, and near a fountain fountains.js draws moving jets instead.
+  const FOUNTAIN = /^plaza-fountain-/, SPRAY = [[.651, .776, .823], [.738, .823, .839]];
+  function dry(g) {
+    const c = g.attributes.color, ix = g.index, keep = [];
+    for (let k = 0; k < ix.count; k += 3) {
+      const v = ix.getX(k);
+      if (!SPRAY.some(([r, y, b]) => Mabs(c.getX(v) - r) + Mabs(c.getY(v) - y) + Mabs(c.getZ(v) - b) < .02)) keep.push(v, ix.getX(k + 1), ix.getX(k + 2));
+    }
+    g.setIndex(keep);
+  }
+  let water = null, waterAt = 0;
+  function runFountains(p, on) {
+    if (water) return water.update?.(p, on);
+    const slots = meshes.map((m, i) => [m, meta.files[i]]).filter(([m, f]) => m && FOUNTAIN.test(f));
+    if (!importExt || performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
+    water = importExt('fountains.js')
+      .then(F => { water = disposed ? {} : F.propFountains(THREE, scene, slots.map(([m, f]) => [m, /rect/.test(f)])); })
+      .catch(() => { water = null; waterAt = performance.now() + 30000; });
+  }
+  // 화단(sedge-planter)의 겨울: 사초 잎은 마른 짚색, 가장자리 꽃은 흙 속으로 접는다. 잎이 지는 철(src/season.js 'bare')은 바깥에서 받는다(이 파일은 import하지 않는다)
+  const bare = __lib.season?.().k === 'bare';
+  const wither = g => {
+    const P = g.attributes.position, C = g.attributes.color;
+    for (let v = 0; v < P.count; v++) {
+      const r = C.getX(v), gr = C.getY(v), b = C.getZ(v), y = P.getY(v), leaf = gr > r * 1.15 && gr > b * 1.6, soil = r < .1 && !leaf;
+      if (leaf) { const k = .7 + gr * 1.6; C.setXYZ(v, .4 * k, .29 * k, .135 * k); }
+      // 꽃과 꽃대: 테 안쪽(|z| < .22)에서 잎 줄기(가운데 |z| < .09)와 떨어진 낮은 정점
+      if (!soil && y > .35 && y < .46 && Mabs(P.getZ(v)) > .1 && Mabs(P.getZ(v)) < .213 && Mabs(P.getX(v)) < .585 && !(leaf && y > .43)) P.setY(v, .34);
+    }
+    return g;
+  };
   const strut = (i, g) => {
+    if (bare && meta.files[i] === 'sedge-planter') wither(g);
+    if (FOUNTAIN.test(meta.files[i])) dry(g);
     if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
     // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
     //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
@@ -449,6 +498,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
         // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델이다. 대여소 모델에는 거치대만 있다.
+        if (f === 'seoul-crosswalk-shade') foldShade(im);
         if (f === 'ddareungi-station') import(dockedBikesUrl()).then(async m => {
           await m.bikesForDocks();
           if (disposed) return;
@@ -473,6 +523,25 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     }
     ready = 1; lastC = -1;
   }
+  // 접힌 그늘막: 편 그늘막과 같은 자리(행렬을 함께 씀)에 덮개를 씌워 묶은 모습. 접는 철이 처음 올 때 받는다
+  let fold = null;
+  const foldShade = open => {
+    let asked = false, L = null, gone = false;
+    const file = t => loadGlbGeometries(assetUrl(`models/seoul-crosswalk-shade-folded${t}.glb`)).then(l => soften(Object.values(l)[0]));
+    fold = { mesh: null, show(on) {
+      if (on && !asked) {
+        asked = true;
+        file('').then(g => {
+          if (gone) return g.dispose();
+          const m = fold.mesh = new THREE.InstancedMesh(g, mat, open.instanceMatrix.count);
+          m.name = 'seoul-crosswalk-shade-folded'; m.instanceMatrix.dispose?.(); m.instanceMatrix = open.instanceMatrix; m.visible = false; scene.add(m);
+          if (tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)) L = attachLevels({ THREE, scene, mesh: m, far: () => file('-far'), hi: () => file('-hi') });
+        }).catch(() => { asked = false; });
+      }
+      const m = fold.mesh; if (!m) return;
+      m.count = open.count; m.boundingSphere = open.boundingSphere; m.visible = on && open.count > 0;
+    }, dispose() { gone = true; L?.dispose(); const m = fold.mesh; if (m) { scene.remove(m); m.geometry.dispose(); m.dispose(); } fold = null; } };
+  };
   const readyPromise = initialize();
 
   // 놓기는 그림자 배열(shM, 칸 수 shN)에 먼저 쓰고, 다 되면 한 프레임에 복사해 바꾼다(행렬 계산을 여러 프레임에 나눔)
@@ -547,8 +616,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   };
 
   const over = () => performance.now() - sliceT > 4;
+  // Baked heights assume a 24 cm kerb everywhere, so where the pavement is flush or missing a rack or planter hung in the air, and
+  // elsewhere it sank. Things that stand on the ground take the surface really drawn there, unless it is too far off (a deck, a roof).
+  let stands = null; // slots, read from the catalogue once it is loaded
+  const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   function* rebuildGen(px, pz) {
     if (!ready) return;
+    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
     const S = [], stage = (...a) => S.push(a);
     gInfo.length = 0;
     let n19 = 0;
@@ -669,7 +743,19 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     shN.length = 0;
     const obS = [], biS = [];
     let k = 0;
-    for (const a of S) { if (!(++k & 63) && over()) yield; put(obS, biS, ...a); }
+    // The baked rows do not know every subway canopy: a planter or hydrant that would stand in its walls or on its stairs is left out.
+    const exits = (scene.userData.mxSeoul?.() || []).filter(e => d2(e.x, e.z, px, pz) < 16e4);
+    const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
+    for (const a of S) {
+      if (!(++k & 63) && over()) yield;
+      const [i, x, y, z, ...r] = a;
+      // The rows for tree grates were baked without the trees: nine in ten lay on bare pavement (Gangnam, Jongno, Hongdae, Yeouido) and the
+      // rest under a second grate. Every street tree brings its own (src/props/boulevard-grates.js).
+      if (meta.files[i] === 'seoul-tree-grate') continue;
+      const own = stands.has(i);
+      if (own && inExit(x, z)) continue;
+      put(obS, biS, i, x, own ? settle(x, y, z) : y, z, ...r);
+    }
     yield 1;
     nearCount = -1;
     obstacles.length = 0; for (const o of obS) obstacles.push(o);
@@ -732,14 +818,16 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }
       uN.value = Math.max(tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0, globalThis.__game?.env?.dark || 0);
-      // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
+      // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 덮개를 씌워 묶어 둠(fold, 모형은 추정). __game.month(1~12)로 고정 가능
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
       const shOpen = shadeOn(gm) && !shadeWindy(W);
       // Keep the previous view while the full batch is rebuilding.
       const lite = nearCount >= 0;
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
+      fold?.show(!lite && !shOpen && !!meshes[shI]?.count);
       docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
+      if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -760,9 +848,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       detail?.dispose();
       streets?.dispose();
       for (const a of attached) a.dispose();
+      fold?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       docks?.dispose();
+      water?.dispose?.();
       mat.dispose(); bmat?.dispose();
     },
   };

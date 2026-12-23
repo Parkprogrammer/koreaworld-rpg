@@ -46,11 +46,11 @@ for (let seed = 0; seed < 400; seed++) {
   const B = riser(P, 0, 13.3, cls, () => false, seed);
   if (!B) continue;
   made++;
-  const ys = B.filter(b => b[6] === 1).map(b => b[1]);
+  const ys = B.filter(b => b[6] === 8).map(b => b[1]);
   assert.ok(ys.length >= 1 && ys.length <= 4, 'meter count');
   for (const y of ys) assert.ok(y >= 1.6 && y <= 2, 'meter centre height ' + y);
   // meters stay inside the 0.85 m between the wall end and the first window
-  for (const b of B.filter(b => b[6] === 1)) { const e = Math.min(Math.hypot(b[0], b[2] - 12), Math.hypot(b[0] - 10, b[2] - 12), Math.hypot(b[0], b[2]), Math.hypot(b[0] - 10, b[2]), Math.hypot(b[0] - 10, b[2] - 12)); assert.ok(e < .9, 'meter by the wall end ' + e.toFixed(2)); }
+  for (const b of B.filter(b => b[6] === 8)) { const e = Math.min(Math.hypot(b[0], b[2] - 12), Math.hypot(b[0] - 10, b[2] - 12), Math.hypot(b[0], b[2]), Math.hypot(b[0] - 10, b[2]), Math.hypot(b[0] - 10, b[2] - 12)); assert.ok(e < .9, 'meter by the wall end ' + e.toFixed(2)); }
   assert.equal(B.filter(b => b[6] === 0 && b[4] > 5).length, 1, 'one tall riser');
   assert.equal(B.filter(b => b[6] === 0 && b[3] > .5 && b[1] > 4).length, 3, 'a branch at each of the 3 upper floors');
   for (const [x, , z] of B) {
@@ -266,5 +266,17 @@ async function streamedAlleys() {
   }
 }
 await streamedAlleys();
+
+// garden walls: a coping and a shadow box a piece, piers at both ends and no closer than 2.4 m between, other civic boxes left alone
+{
+  const { wallTrim } = await import('../public/props-ext/house-walls.js');
+  const piece = (x, y = 0, l = 2, yaw = 0) => ({ x, y, z: 0, yaw, s: [l, 2.1, .19], col: [.5, .25, .16] });
+  const run = [{ x: 0, y: 0, z: 0, yaw: 0, s: [5, .3, 3], col: [1, 1, 1] }, piece(0), piece(2, .2), piece(4, .3), piece(30)], out = wallTrim(run);
+  const piers = out.filter(b => b[4] === .31), caps = out.filter(b => b[6] === .27);
+  assert.equal(caps.length, 4);
+  assert.deepEqual(piers.map(p => p[0]), [-1, 3, 5, 29, 31]);
+  assert.ok(piers.every(p => p[1] + p[5] / 2 > 2.1 && p[1] - p[5] / 2 <= .3), 'piers from the ground to above the coping');
+  assert.deepEqual(wallTrim([run[0]]), []);
+}
 
 console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs, cctv: cs, binGroups: groups, bins: bs, keep: ks });
