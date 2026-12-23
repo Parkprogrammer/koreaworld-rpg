@@ -12,6 +12,7 @@ import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
 import { fitPavement } from './pavement.js';
+import { trimPaths } from './bank-paths.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
@@ -453,6 +454,7 @@ export function mk(I, b, h) {
     I.observePavement?.(road,ranges,ht,0,end,tiles);
     const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip,TB[17][16][11].length-1,TB[5][7]);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
+    trimPaths(road,(x,z)=>ht(x,z,1));
     if(forks?.diagonals && marks?.crossings?.length)
       marks={...marks,diagonals:forks.diagonals,cornerFace};
     if(forks?.oldForecourt && marks?.undivided)

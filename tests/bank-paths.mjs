@@ -7,7 +7,7 @@ import { quadFlip } from '../src/chunk-decode.js';
 import { manifest } from '../scripts/lib/seoul-road-worker.mjs';
 import { displayedGround } from '../scripts/lib/displayed-ground.mjs';
 import { roadTiles } from '../scripts/lib/road-tiles.mjs';
-import { lowerPaths } from '../public/structs/bank-paths.js';
+import { lowerPaths, trimPaths } from '../public/structs/bank-paths.js';
 
 const overview = decodeTerrainOverview(Uint8Array.from(readFileSync(new URL('../public/' + manifest.terrain.overview, import.meta.url))).buffer);
 const drawn = await displayedGround(['7,4', '8,4']);
@@ -49,5 +49,13 @@ assert.ok(after.sunk < 5, 'no path goes under the bank ' + after.sunk);
   assert.equal(y(end), Math.fround(10.1), 'the deck stays');
   // Nothing moves where the bank is drawn as stored, or without river tiles.
   assert.equal(lowerPaths(road, [0, end, dy], dy, null, quadFlip, () => 10), undefined);
+}
+// Beside paving a path ends in a clean line (its wear starts past the drawn edge); beside grass it still frays, and roads, steps and paving stay as they are.
+{
+  const road = { pos: new Float32Array([0, 0, 0, 0, 0, 3, 5, 0, 0, 5, 0, 3, 9, 0, 0, 9, 0, 3]), detail: new Float32Array([.06, .06, .06, 0, 1, -1]) };
+  trimPaths(road, x => x < 1 ? 0 : x < 6 ? 2 : 0);
+  const [a, b, c, ...rest] = road.detail, wear = .78; // most the shader takes off, in metres (pn * .9 - .12)
+  assert.ok(Math.min(a, b) * 25 - .06 * 25 > wear + .5, 'no wear at the edge on paving');
+  assert.ok(Math.abs(c - .06) < 1e-6 && rest.join() === '0,1,-1');
 }
 console.log(`bank-paths ok: hanging path ${before.high.toFixed()} to ${after.high.toFixed()} m2 of ${after.area.toFixed()}`);
