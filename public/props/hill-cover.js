@@ -3,9 +3,10 @@
 // Forest floor (cover 1): multi-stem shrubs and thin saplings under the canopy,
 // rounded granite boulders in groups, fallen boughs, only a little grass. Species
 // and counts are estimates for a Seoul oak and pine wood, not a survey.
-// One instanced batch per kind, without colliders.
+// One instanced batch per kind, without colliders or shadows. Only the instances in view are drawn (hill-view.js).
 import { restCanvas } from '../lib/canvas-rest.js';
-export const STEP = 5, CL = 36, SLOPE0 = 0.3, PATH_CLR = 0.8, R_HI = 380, R_LO = 260, ROCK_R = 380, TUFT_R = 200, C0 = 500, SAP_R = 170, LOG_R = 120;
+import { onlyInView } from './hill-view.js';
+export const STEP = 5, CL = 36, SLOPE0 = 0.3, PATH_CLR = 0.8, R_HI = 380, R_LO = 260, ROCK_R = 380, TUFT_R = 200, C0 = 500, SAP_R = 170, LOG_R = 120, PATCHES = 1800;
 export const MAX = [10000, 4000, 14000, 5000, 1200];
 // 덮개별 [덤불, 바위 바탕, 풀 포기] 밀도(STEP 칸 하나에 나올 확률, 무리 잡음,기울기 곱하기 전)
 export const DENS = { 1: [0.55, 0.03, 0.35], 2: [0.08, 0.02, 0.55], 6: [0.05, 0.22, 0.15], 12: [0.06, 0.12, 0.3] };
@@ -312,10 +313,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     patch.setAttribute('color', new THREE.BufferAttribute(new Float32Array(rgba), 4));
     patch.rotateX(-PI / 2);
     const shade = mk(patch, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1800, 'hill-contact');
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), PATCHES, 'hill-contact');
     // nothing grows through the quays of the passenger harbours: their ground counts as water
     let quays = null; import('../harbours/ports.js').then(m => { quays = Object.values(m.PORTS).map(p => [...p.at, p.ship ? 110 : 34]); }).catch(() => { quays = []; });
-    let all;
+    let view;
     const api = createStreetProps({
       ...o, geometry: fan(9, false),
       material: leaves,
@@ -335,6 +336,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
           api.mesh.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .68);
           tuft.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .32);
         }
+        view.begin();
         const n = [0, 0, 0, 0, 0], dense = !o.isLowSpec(), reach = dense ? 1e9 : 120;
         const fill = it => {
           if (n[it.t] >= MAX[it.t]) return;
@@ -342,15 +344,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
           if ((it.x - px) ** 2 + (it.z - pz) ** 2 > reach * reach && it.s[1] < 1.6) return;
           // Knee-high stones and scrub are lost among the trunks from afar.
           if (it.s[1] < (it.t === 1 ? .7 : it.t ? 0 : .95) && (it.x - px) ** 2 + (it.z - pz) ** 2 > 130 ** 2) return;
-          const m = all[it.t], i = n[it.t]++;
+          n[it.t]++;
           Q.setFromAxisAngle(UP, it.yaw); if (it.tilt) Q.multiply(Q2.setFromAxisAngle(AX, it.tilt)); if (it.pitch) Q.multiply(Q2.setFromAxisAngle(AZ, it.pitch));
-          m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
-          m.setColorAt(i, C.setRGB(...(bare && (it.t === 0 || it.t > 1 && it.t < 4) ? (it.t === 2 ? STRAW : TWIG)[Mfloor(it.yaw * 9) % 4] : it.col)));
+          view.push(it.t, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)), C.setRGB(...(bare && (it.t === 0 || it.t > 1 && it.t < 4) ? (it.t === 2 ? STRAW : TWIG)[Mfloor(it.yaw * 9) % 4] : it.col)));
           const { x, z } = it;
-          if (it.t < 3 && patches < shade.instanceMatrix.count && (x-px)**2 + (z-pz)**2 < (it.t === 2 ? 36 : 85)**2) {
+          if (it.t < 3 && patches < PATCHES && (x-px)**2 + (z-pz)**2 < (it.t === 2 ? 36 : 85)**2) {
             const w = it.s[0] * (it.t === 2 ? .82 : 1.03), d = it.s[2];
             const dx = (H(x+w,z) - H(x-w,z)) * .5, dz = (H(x,z+d) - H(x,z-d)) * .5;
-            shade.setMatrixAt(patches++, M4.set(w,0,0,x, dx,1,dz,H(x,z)+.029, 0,0,d,z, 0,0,0,1));
+            patches++;
+            view.push(5, M4.set(w,0,0,x, dx,1,dz,H(x,z)+.029, 0,0,d,z, 0,0,0,1), null, Mhypot(w, d, Math.abs(dx) + Math.abs(dz)));
           }
         };
         for (const it of placed) {
@@ -368,16 +370,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
             else if (q < .9) { const h = .16 + .3 * k; fill({ t: 2, x, y, z, yaw, s: [h * 1.45, h, h * 1.45], col: TUFT[c] }); }
           }
         }
-        shade.count = patches;
-        shade.visible = patches > 0;
-        shade.instanceMatrix.needsUpdate = true;
-        if (patches) shade.computeBoundingSphere();
-        all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0; });
+        view.end();
       },
-      onDispose: () => { for (const m of extra) { scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); } },
+      onDispose: () => { view?.dispose(); for (const m of extra) { scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); } },
     });
     api.mesh.name = 'hill-shrubs';
-    api.meshes = all = [api.mesh, rock, tuft, sapling, log];
+    api.meshes = [api.mesh, rock, tuft, sapling, log];
+    view = api.mesh.userData.view = onlyInView(scene, [...api.meshes, shade]);
     return api;
   };
   return { noise, leafMap, placeSteps, place: o => placeSteps(o), create };
