@@ -1,4 +1,4 @@
-// Check each booth, poster case, post box, map and bicycle lot in the packed world. Keep the nearest lane
+// Check each booth, poster case, post box, map, crossing and bicycle lot in the packed world. Keep the nearest lane
 // walkable and make sure moving away releases both render and contact data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,9 @@ import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
 import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
 import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
-import { kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
+import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
+import { createCrossings } from '../public/props-ext/level-crossings.js';
+import { chimchon, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -65,7 +67,7 @@ try{
   await world.readyP;
   assert.equal(world.north,null);
   await world.enableNorth();
-  const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes,...museumPlan].map(p=>[p.x,p.z]);
+  const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes,...museumPlan,chimchon].map(p=>[p.x,p.z]);
   const {collider,surfaceAt,heightAt,coverAt,trees,roadsOfChunk}=await streetSampler(world,manifest,points);
   const context={
     beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},
@@ -308,12 +310,169 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
   }
+  // Chimchon shares the train's warning state and traffic stop points.
+  // The deployed page is the authority for the track axis and slot.
+  {
+    const {x,z,angle}=chimchon,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const point=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const label='침촌리 철길건널목';
+    const place=world.north.places.find(p=>p.name===label);
+    assert.equal(place?.en,'Chimchon-ri Railway Crossing');
+    assert.ok(Math.hypot(place.x-x,place.z-z)<.05);
+    const [px,pz,yaw]=world.north.view(label,place.x,place.z);
+    const west=point(-21.8,-6.57);
+    assert.ok(Math.hypot(px-west.x,pz-west.z)<.03);
+    const walk=surfaceAt(px,pz);
+    assert.ok(walk-heightAt(px,pz)>.2);
+    assert.ok(!collider.push({x:px,z:pz},.55,walk));
+    assert.ok(Math.abs(yaw+134.22*Math.PI/180)<.001);
+    const tracks=(await world.north.rail('-7_-8')).t.filter(([,p])=>p.crossing);
+    assert.equal(tracks.length,1);
+    const [[cls,p]]=tracks;
+    assert.equal(cls,0);
+    const pos=[];
+    for(let i=0,X=0,Z=0;i<p.length;i+=3){
+      X+=p[i];Z+=p[i+1];pos.push([X/10,Z/10]);
+    }
+    const k=pos.findIndex(([u,v])=>Math.hypot(u-x,v-z)<.05);
+    assert.ok(k>0&&k+1<pos.length);
+    const cx=createCrossings({THREE:T,scene:new T.Scene()});
+    scene.userData.trainsApi=()=>({crossings:cx});
+    const display=hut({T,scene,collider,sites:[chimchon]});
+    const mesh=scene.getObjectByName('KP Chimchon hut');
+    const {position,normal}=mesh.geometry.attributes;
+    const {tris,bytes,getReleased}=measure(scene,false);
+    assert.ok(tris<9800&&bytes<760000);
+    const bulbs=mesh.material.emissiveMap;
+    let dropped=0;
+    bulbs.addEventListener('dispose',()=>dropped++);
+    const open=position.array.slice(),normals=normal.array.slice();
+    // Check the actual ends of both moving arms against the lanes.
+    function tips(high){
+      const sides=new Set();
+      for(let i=0;i<position.count;i++){
+        const X=position.getX(i),Y=position.getY(i),Z=position.getZ(i);
+        const u=c*X+s*Z,v=c*Z-s*X;
+        if(Math.abs(Math.abs(u)-10.53)>.075)continue;
+        if(high?Y>13.8&&Math.abs(v)>5.4:
+           Math.abs(v)<.09&&Y>8.04&&Y<8.48&&open[i*3+1]>13.8)sides.add(Math.sign(u));
+      }
+      assert.equal(sides.size,2);
+    }
+    tips(true);
+    for(const [u,v] of [[-14.24,11.72],[12.28,-6.09],[-12.28,6.09],[10.81,-5.87],[-10.81,5.87]]){
+      assert.ok(collider.push(point(u,v),.13,7.9));
+    }
+    for(const side of [-1,1])for(let i=-60;i<=60;i++){
+      const q=point(i*.24,side*3.1);
+      assert.ok(!collider.push(q,1.06,7.76));
+      const rise=display.surface.floor(q.x,q.z);
+      if(rise!=null)assert.ok(Math.abs(rise-surfaceAt(q.x,q.z))<.215);
+    }
+    for(const step of [5,10]){
+      const pts=[],D=[],gates=[];
+      let dist=0;
+      for(let i=k-1;i<=k;i++){
+        const [u,v]=pos[i],dx=pos[i+1][0]-u,dz=pos[i+1][1]-v;
+        const len=Math.hypot(dx,dz),n=Math.ceil(len/step);
+        for(let j=i===k?1:0;j<=n;j++){
+          const X=u+dx*j/n,Z=v+dz*j/n;
+          pts.push([X,Z,heightAt(X,Z)+.25,0,dist+len*j/n]);D.push(dist+len*j/n);
+        }
+        dist+=len;
+      }
+      const unmodified=structuredClone(pts);
+      p.crossing(pts,gates,x+1351,z);
+      assert.deepEqual(pts,unmodified);
+      assert.equal(gates.length,0);
+      p.crossing(pts,gates,x,z);
+      assert.equal(gates.length,1);
+      assert.equal(gates[0].posts.length,0);
+      assert.equal(gates[0].p.length,4);
+      const center=pts.findIndex(q=>q[0]===x&&q[1]===z);
+      assert.equal(pts[center][8],2);
+      for(let i=0;i<pts.length-1;i++){
+        const [u,v,h]=pts[i],b=pts[i+1];
+        assert.ok(Math.abs(h-b[2])/(D[i+1]-D[i])<.045);
+        for(let j=0;j<24;j++){
+          const f=j/24,X=u+(b[0]-u)*f,Z=v+(b[1]-v)*f;
+          const slab=display.surface.floor(X,Z);
+          if(slab==null)continue;
+          const rail=h+.47+(b[2]-h)*f;
+          assert.ok(rail-slab>.017&&rail-slab<.033);
+          assert.ok(rail>surfaceAt(X,Z));
+        }
+      }
+      const r={pts,D,L:dist},runs=[r];
+      for(const dir of [1,-1]){
+        const at=dir===1?D[center]:dist-D[center];
+        const t={r,dir,u:at-700,v:17,len:111.42};
+        cx.set(gates);cx.update(.01,[t],runs);display.watch(12);
+        assert.equal(cx.open().length,4);assert.equal(cx.shut().length,0);
+        assert.deepEqual(position.array,open);
+        assert.ok(!bulbs.image.data.some(Boolean));
+        t.u=at-169;
+        for(let j=0;j<62;j++)cx.update(.1,[t],runs);
+        display.watch(12);
+        assert.equal(cx.list[0].a,1);
+        assert.equal(cx.shut().length,4);assert.equal(cx.open().length,0);
+        assert.ok(bulbs.image.data[4]||bulbs.image.data[8]);
+        tips(false);
+        assert.equal(cx.booms.count,0);
+        assert.equal(cx.lamps.count,0);
+        // Rebuilding the same piece under a passing train must not
+        // lift the barriers, even if a later update reverses the arm.
+        cx.set(gates);
+        t.u=at+t.len-1;
+        cx.update(.1,[t],runs);display.watch(22);
+        assert.ok(bulbs.image.data[12]);
+        assert.equal(cx.shut().length,4);
+        t.u=at+t.len+8;
+        cx.update(2,[t],runs);display.watch(22);
+        assert.ok(cx.list[0].a>.2&&cx.list[0].a<1);
+        for(let j=0;j<48;j++)cx.update(.1,[t],runs);
+        display.watch(12);
+        assert.deepEqual(position.array,open);
+        assert.deepEqual(normal.array,normals);
+        assert.equal(cx.open().length,4);
+      }
+    }
+    tips(true);
+    display.dispose();display.dispose();
+    const media=globalThis.matchMedia;
+    try{
+      globalThis.matchMedia=()=>({matches:true});
+      cx.list[0].on=true;
+      const still=hut({T,scene,collider,sites:[chimchon]});
+      still.watch(12);
+      const pixels=scene.getObjectByName('KP Chimchon hut').material.emissiveMap.image.data;
+      assert.equal(pixels[4],255);
+      assert.equal(pixels[8],255);
+      still.dispose();
+    }finally{
+      if(media===undefined)delete globalThis.matchMedia;
+      else globalThis.matchMedia=media;
+    }
+    cx.dispose();
+    delete scene.userData.trainsApi;
+    assert.equal(dropped,1);assert.equal(getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Chimchon crossing',tris,'triangles',bytes+64,'bytes, both directions, road, light and cleanup');
+  }
   // Leave while building the case or painting a sheet. A later frame
   // resuming the job must not attach the previous district's displays.
   const work=globalThis.__koopWork;
   try{
     let task;
     globalThis.__koopWork={run(job){task=job;}};
+    for(const steps of [0,1,3,4]){
+      const display=hut({T,scene,collider,sites:[chimchon]});
+      for(let i=0;i<steps;i++)assert.ok(!task.next().done);
+      display.dispose();
+      assert.equal(task.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }
     for(const steps of [0,1,11,24,45]){
       const plan=guide({T,scene,collider,sites:museumPlan});
       for(let i=0;i<steps;i++)assert.ok(!task.next().done);
