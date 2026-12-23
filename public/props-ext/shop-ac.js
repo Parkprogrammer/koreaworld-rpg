@@ -39,21 +39,17 @@ export function frontFace(P, x, z, isPave, isRoad) {
   return best;
 }
 // the unit as boxes in local space (x along the wall, +z out of it, origin 0.2 m off the wall on the ground):
-//   [w, h, d, x, y (bottom), z, linear rgb, tinted, turn about z]; 0.86 x 0.62 x 0.3 on two steel feet, an octagonal fan
-//   opening (four crossed boxes) with guard bars, a taped pipe pair from the valve cover into the foot of the wall, a drain hose to
+//   [w, h, d, x, y (bottom), z, linear rgb, tinted]; 0.86 x 0.62 x 0.3 on two steel feet, a round fan,
+//   a taped pipe pair from the valve cover into the foot of the wall, a drain hose to
 //   the pavement. The first FAR boxes alone stand for the unit past about 90 m (redrawn every 50 m walked, so never up close).
 //   tinted: takes the body colour of the unit.
 const lin = c => c.map(v => v ** 2.2);
-export const FAR = 5;
+export const FAR = 2;
 export const UNIT = (() => {
-  const steel = lin([.36, .35, .34]), body = lin([.86, .86, .84]), dark = lin([.13, .14, .15]), bar = lin([.66, .66, .65]), tape = lin([.8, .79, .75]), hose = lin([.55, .56, .55]), L = [];
+  const steel = lin([.36, .35, .34]), body = lin([.86, .86, .84]), dark = lin([.13, .14, .15]), tape = lin([.8, .79, .75]), hose = lin([.55, .56, .55]), L = [];
   L.push([.86, .62, .3, 0, .12, .17, body, 1]);
-  const octagon = (D, z, d, c, tint) => { for (let k = 0; k < 4; k++) L.push([D, D * .414, d, .14, .43 - D * .207, z + k * .0002, c, tint, k * Math.PI / 4]); };
-  octagon(.5, .325, .01, dark);
+  L.push([.5, .5, .012, .14, .18, .325, dark]); // the round fan and its wire guard are drawn on it (box-surface.js)
   for (const a of [-.3, .3]) L.push([.05, .12, .36, a, 0, .17, steel]);
-  for (let k = 0; k < 4; k++) L.push([.5, .01, .01, .14, .425, .335, bar, 1, k * Math.PI / 4]);
-  octagon(.3, .332, .004, bar, 1); octagon(.265, .3335, .004, dark);
-  L.push([.09, .09, .012, .14, .385, .337, bar, 1]);
   L.push([.006, .58, .004, -.2, .14, .3205, dark], [.14, .07, .004, -.32, .58, .3205, lin([.6, .62, .64])]);
   L.push([.87, .02, .31, 0, .735, .17, lin([.78, .77, .73]), 1]);
   L.push([.05, .24, .14, -.45, .2, .1, lin([.76, .76, .73]), 1]);
@@ -142,7 +138,7 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
 }
 
 export function createShopAc({ THREE }, scene) {
-  const o3 = new THREE.Object3D(), lm = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+  const o3 = new THREE.Object3D(), lm = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
   const BM = new Float32Array(MAX * UNIT.length * 16), BC = new Float32Array(MAX * UNIT.length * 3);
   let mesh = null;
   function place(g, own, rows) {
@@ -190,8 +186,8 @@ export function createShopAc({ THREE }, scene) {
       o3.position.set(x, y - .01, z); o3.rotation.set(0, yaw, 0); o3.updateMatrix();
       const n = p && Math.hypot(x - p.x, z - p.z) > 90 ? FAR : UNIT.length, c = AGE[Math.floor(hash(Math.round(x * 10) * 7919 + Math.round(z * 10), 74) * AGE.length)];
       for (let i = 0; i < n; i++) {
-        const [w, h, d, bx, by, bz, rgb, tinted, turn = 0] = UNIT[i];
-        lm.compose(V.set(bx, by + h / 2, bz), Q.setFromAxisAngle(Z, turn), S.set(w, h, d)).premultiply(o3.matrix).toArray(BM, nb * 16);
+        const [w, h, d, bx, by, bz, rgb, tinted] = UNIT[i];
+        lm.compose(V.set(bx, by + h / 2, bz), Q, S.set(w, h, d)).premultiply(o3.matrix).toArray(BM, nb * 16);
         for (let k = 0; k < 3; k++) BC[nb * 3 + k] = tinted ? rgb[k] * c[k] : rgb[k];
         nb++;
       }
