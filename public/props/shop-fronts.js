@@ -131,7 +131,10 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
   }
 
   // Only the colourless faces of the table set, its chairs, take the instance colour.
-  const seatPaint = mat => patch(mat, 'eat-set', '', [['color_vertex', tint('1. - step(.006, max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b)))')]]);
+  const seatPaint = mat => patch(mat, 'eat-set', '', [['color_vertex', tint('1. - step(.006, max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b)))')]], sh => {
+    // At night the light from the shop window falls on what is there: a white table top catches it, a dark bottle hardly.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * 2.8 + .2;');
+  });
   const MAX = [3000, 2000, 800, 800];
   // [gpu-a shots-1214-l 춘천 5] 밤 빛 번짐: 램버트 재질은 밤에 어스름 하늘빛만 받아(가로등 웅덩이는 빛이 아닌 바닥 판) 연 가게 앞 탁자,오토바이와 셔터 함,문이
   //   켜진 가게 면 앞 검은 덩어리로 보였음(빨간 탁자 약 0.016, 선형). 밤(isNight)엔 메시마다 따뜻한 emissive(선형): 탁자,오토바이(연 가게 바로 앞) 0.055, 셔터 함,문,셔터 0.028.
