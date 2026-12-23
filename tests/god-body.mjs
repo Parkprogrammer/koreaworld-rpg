@@ -107,7 +107,8 @@ assert.equal(SCOPE['seoulsim.nim.key.citizen-memory'], '*');
 }
 
 // 6) 지갑, 능력 추정의 범위
-assert.ok(walletOf({ uuid: 'z', age: 22, occupation: '대학생' }) <= 260000);
+// 대학생의 지갑은 용돈 받은 날(24일) 한 달 용돈 51만 원을 넘지 않고, 보름쯤 지나면 절반 아래다. 날짜를 고정하지 않으면 매달 24일부터 13일까지 실패한다
+{ const w = d => walletOf({ uuid: 'z', age: 22, occupation: '대학생' }, Date.parse(d + 'T12:00:00+09:00')); assert.ok(w('2026-12-24') <= 510000 && w('2026-12-24') > 4e5); assert.ok(w('2026-12-15') <= 260000 && w('2026-12-23') < w('2026-12-15')); }
 { const w = walletOf({ uuid: 'z', age: 45, occupation: '사무원', family_type: '혼자 거주' }); assert.ok(w >= 3e5 && w <= 2.2e6, '1인 가구 직장인의 생활비 통장'); }
 { const { monthOf, hhSpend } = await import('../public/god/body.js');
   assert.ok(Math.abs(hhSpend(1) / 1e4 - 168) < 3, '1인 가구 소비지출 (2023 163만원을 2024로)');
