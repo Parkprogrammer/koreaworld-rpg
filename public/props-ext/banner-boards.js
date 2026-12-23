@@ -46,6 +46,8 @@ const CELLS = BANNERS.length, CW = 512, CH = 72;
 export const PUBLIC = [0, 1, 2, 3, 4, 5, 6, 17, 18, 19];
 const T_P = .1, T_MIN = 120, T_H = .9, T_Y = 2.9;
 
+// a lamp post stands in the line of a banner: no banner is hung through a post
+export const crosses = (l, x, z, ux, uz, half) => Math.abs((l.x - x) * ux + (l.z - z) * uz) < half && Math.abs((l.z - z) * ux - (l.x - x) * uz) < .5;
 // banners tied between two street trees 5 to 16 m apart, facing the road: [x, z, ux, uz, span, cell] (u along the banner, its front
 //   normal (-uz, ux) looks at the road), plus the trunk distance. trees: [{x, z}], isRoad(x, z). About 10 % of such pairs, at least T_MIN apart (estimate).
 export function treeBanners(trees, isRoad) {
@@ -237,7 +239,7 @@ export function createBannerBoards({ THREE }, scene) {
       !north?.owns(Math.floor(t.x / 500), Math.floor(t.z / 500)));
     let nt = 0;
     for (const [x, z, ux, uz, span, c, bd] of treeBanners(near, (a, b) => coll.kindAt(a, b) === 1 && !(coll.sidewalkAt(a, b) > -1e8))) {
-      if (placed.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3600) || n + 2 > MAXB * ROWS * 2 || nb + 4 > MAXB * 12) continue;
+      if (placed.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3600) || (g.streetlights?.lamps || []).some(l => crosses(l, x, z, ux, uz, bd / 2)) || n + 2 > MAXB * ROWS * 2 || nb + 4 > MAXB * 12) continue;
       const y = g.heightAt(x, z), cy = y + T_Y, yaw = Math.atan2(ux, uz);
       if (!(y > -1e3)) continue;
       for (const f of [1, -1]) {
@@ -265,7 +267,7 @@ export function createBannerBoards({ THREE }, scene) {
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
     if (!P || !sr?.roadsOfChunk || !sr.collider?.kindAt || !g.heightAt) return;
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
-    const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (sr.committedCount >> 3);
+    const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + (sr.committedCount >> 3) + ',' + (g.streetlights?.version || 0); // the posts
     if (k === key) return;
     key = k;
     if (!rebuild(P.x, P.z)) key = '';

@@ -393,12 +393,13 @@ if(pt>3.5&&pt<4.5&&vc.r>.98&&vc.b>.98){
  vec3 cell=abs(fract(g)-.5);float rim=smoothstep(.3,.5,max(cell.x,max(cell.y,cell.z)));
  c=mix(c,mix(it*(.75+.4*v),vec3(.52,.57,.6),.38+.4*rim),clear);
  diffuseColor.rgb=c;}
-if(pt>7.5&&scr>.5)totalEmissiveRadiance+=diffuseColor.rgb*uScN*1.6;
+// lit from inside: light letters shine, a white film glows without washing out its print, a dark film lets a little through (by eye)
+if(pt>7.5&&scr>.5)totalEmissiveRadiance+=(diffuseColor.rgb*mix(4.6,2.,dot(diffuseColor.rgb,vec3(.2,.7,.1)))+vec3(.004))*uScN;
 diffuseColor.rgb*=.88+.14*scH(vScP*37.)*(1.-scr*.7);
 diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=vColor.r<.02&&vColor.g>.98?.35:vColor.r>.98&&vColor.g>.98&&vColor.b<.02?.5:abs(floor(vScI.r*${PARTS}.+.5)-4.)<.5&&vColor.r>.98?.3:roughnessFactor;`);
   };
-  m.customProgramCacheKey = () => 'street-clutter-v6';
+  m.customProgramCacheKey = () => 'street-clutter-v7';
   return streetLit(m); // or the crates and boards are black at night
 }
 
@@ -603,7 +604,7 @@ export function createStreetClutter({ THREE }, scene) {
   const run = () => {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
-    { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0, Math.min(1, g?.streetlights?.glow || 0)); }
+    { const h = hourNow(), glow = g?.streetlights?.glow; uScN.value = Number.isFinite(glow) ? Math.min(1, glow) : h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0; } // light boxes go on with the street lamps
     if (!P || !g.streamer?.shopsAt) return;
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0); // hydrants, poles, subway exits and guide tiles arrive later
     if (k === key) return;

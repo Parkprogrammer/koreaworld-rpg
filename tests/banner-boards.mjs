@@ -41,4 +41,8 @@ for (const [t, , , tag, sub, from, to] of BANNERS) {
   for (let i = 1; i < B.length; i++) assert.ok(Math.hypot(B[i][0] - B[i - 1][0], B[i][1] - B[i - 1][1]) >= 120, 'spacing');
   assert.equal(treeBanners(trees, () => false).length, 0, 'no road, no banner');
 }
+{
+  const { crosses } = await import('../public/props-ext/banner-boards.js');
+  assert.ok(crosses({ x: 5, z: 2.2 }, 4, 2, 1, 0, 5) && !crosses({ x: 5, z: 3 }, 4, 2, 1, 0, 5) && !crosses({ x: 10, z: 2 }, 4, 2, 1, 0, 5), 'a post in the line');
+}
 console.log('banner-boards: PASS', { ends, spots });
