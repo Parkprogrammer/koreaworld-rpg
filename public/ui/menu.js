@@ -61,7 +61,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     quality() {
       // Desktop never steps the preset by itself: on the reference Mac it stalled 1.4 s (shader rebuilds), took away shop
       // signs and shadows, and fps stayed the same because the CPU was the limit (graphics judge, 2026-12-22). Phones still may.
-      const was = env.quality, to = qDown[was]; if (s.q || !to || !touch) return null;
+      // Exception: far behind with the GPU as the limit (an integrated chip at 5 fps on High): then the preset steps too.
+      const was = env.quality, to = qDown[was]; if (s.q || !to || !touch && !guard.far) return null;
       // CPU bound: a lower preset still helps (shadows, detail ranges), its smaller resolution does not.
       const r = G()?.renderer, px = r?.getPixelRatio();
       env.setQuality(to, true); if (guard.cpuBound && px && r.getPixelRatio() < px) r.setPixelRatio(px);
