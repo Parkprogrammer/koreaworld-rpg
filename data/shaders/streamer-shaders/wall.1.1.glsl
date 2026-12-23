@@ -335,7 +335,7 @@ float bay=1.-step(.004,abs(fc.r-.2)+abs(fc.b-.22)),band=1.-step(.004,abs(fc.r-.5
 bool front=vR01D>9000.&&abs(rN.y)<.1&&bay+band+post>.5,blank=vR01D<5000.&&wfw.x<1e-5&&wfw.y>1e-5&&!(wQb>.5);
 if(front||blank){
 vec2 at=vec2(wU,vR01W.y),fw=vec2(length(vec2(wqX.x,wqY.x)),length(vec2(wqX.y,wqY.y)));
-float px=max(max(fw.x,fw.y),1e-4),plane=dot(vR01W.xz,rN.xz),k=trN(vec2(plane*.37,3.));
+float px=max(max(fw.x,fw.y),1e-4),plane=dot(vR01L.xz,rN.xz),k=trN(vec2(plane*.37,3.));
 if(front&&k>.4){
 float t=trN(vec2(plane*.29+9.,1.)),g=trN(at*vec2(.7,.45)+k*31.),r=trN(at*vec2(8.3,1.7)+5.)*.6+trN(at*vec2(23.,7.))*.4;
 vec3 paint=mix(vec3(.36,.365,.355),vec3(.43,.405,.33),S(.36,.38,t));

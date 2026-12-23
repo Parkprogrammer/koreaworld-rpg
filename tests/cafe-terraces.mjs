@@ -33,7 +33,7 @@ for (const [street, want, under] of [['seongsu', 72, 31], ['gyeongnidan', 67, 35
   assert.equal(left, 0, street + ': no chair leg left behind');
   assert.ok(sets.every(s => Number.isFinite(s.yaw + s.y)));
 }
-for (const kind of [0, 1]) [300, 900, 2000].forEach((most, lv) => {
+for (const kind of [0, 1]) [300, 640, 1900].forEach((most, lv) => {
   const k = shape(terraceSet, lv, kind), y = k.v.map(v => v[1]);
   assert.ok(k.tris < most, `kind ${kind} level ${lv}: ${k.tris} triangles`);
   assert.ok(k.v.flat().every(Number.isFinite)); assert.ok(Math.min(...y) > -.005 && Math.max(...y) < 2.7);

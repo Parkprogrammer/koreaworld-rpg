@@ -32,7 +32,7 @@ function chair(k, c) {
     for (const s of [-1, 1]) k.box(s * w - .022, s * w + .022, .65, .672, -.2, .22, IRON);
     return;
   }
-  const n = lv > 1 ? 6 : 4, r = .0135;
+  const n = lv > 1 ? 6 : 3, r = lv > 1 ? .0135 : .0155;
   for (const s of [-1, 1]) {
     const x = s * w;
     k.pipe([[x, 0, -.2], [x, .64, -.185]], r, n, IRON);                                       // front leg up to the arm
@@ -41,13 +41,13 @@ function chair(k, c) {
     k.box(x - .024, x + .024, .64, .66, -.215, .225, wood);                                   // arm rest
     if (lv > 1) for (const z of [-.2, .25]) k.cyl(x, 0, z, .019, .022, 6, [.02, .02, .02]);   // rubber feet
   }
-  for (const [y, z] of [[.42, -.19], [.42, .2]]) k.rod([-w, y, z], [w, y, z], r, n, IRON);
+  if (lv > 1) for (const [y, z] of [[.42, -.19], [.42, .2]]) k.rod([-w, y, z], [w, y, z], r, n, IRON);
   // seat: slats with gaps, the front one rolled down
-  const m = lv > 1 ? 6 : 4, d = .4 / m;
+  const m = lv > 1 ? 6 : 3, d = .4 / m;
   for (let i = 0; i < m; i++) { const z = -.205 + i * d; k.box(-w + .012, w - .012, i ? .434 : .43, i ? .454 : .449, z, z + d - .012, wood, lv > 1 ? '' : 'b'); }
   // back: three slats, leaning with the posts and a little hollow in the middle
   for (let i = 0; i < 3; i++) {
-    const y = .56 + i * .1, z = .2 + (y - .44) * .155, h = .07, cut = lv > 1 ? [-w, -.08, .08, w] : [-w, 0, w];
+    const y = .56 + i * .1, z = .2 + (y - .44) * .155, h = .07, cut = lv > 1 ? [-w, -.08, .08, w] : [-w, w];
     const bow = x => z + .022 * (1 - (x / w) ** 2);
     for (let j = 0; j + 1 < cut.length; j++) {
       const [a, b] = [cut[j], cut[j + 1]], A = bow(a), B = bow(b), t = .016;
@@ -60,13 +60,13 @@ function chair(k, c) {
 }
 // Rounded round top with an edge band on a middle column; k.at height 0 = pavement
 function table(k, top, block) {
-  const lv = k.lv, n = [8, 14, 24][lv];
+  const lv = k.lv, n = [8, 12, 24][lv];
   if (!lv) { k.cyl(0, .715, 0, .37, .035, n, [EDGE, top], { caps: '01' }); k.rod([0, 0, 0], [0, .715, 0], .035, 4, IRON); }
   else {
-    k.lathe(0, .712, 0, [[.335, 0], [.366, .004], [.372, .012], [.372, .028], [.364, .036], [.35, .038]], n, [EDGE, EDGE, EDGE, EDGE, top], { caps: '01' });
-    k.lathe(0, .085, 0, [[.034, 0], [.03, .05], [.03, .56], [.045, .6], [.13, .627]], lv > 1 ? 12 : 8, IRON, { caps: '' });
+    k.lathe(0, .712, 0, lv > 1 ? [[.335, 0], [.366, .004], [.372, .012], [.372, .028], [.364, .036], [.35, .038]] : [[.355, 0], [.372, .012], [.372, .03], [.355, .038]], n, lv > 1 ? [EDGE, EDGE, EDGE, EDGE, top] : [EDGE, EDGE, top], { caps: '01' });
+    k.lathe(0, .085, 0, lv > 1 ? [[.034, 0], [.03, .05], [.03, .56], [.045, .6], [.13, .627]] : [[.032, 0], [.03, .56], [.13, .627]], lv > 1 ? 12 : 6, IRON, { caps: '' });
   }
-  if (!block) k.lathe(0, 0, 0, lv ? [[.215, 0], [.22, .012], [.2, .026], [.08, .05], [.034, .09]] : [[.21, 0], [.05, .07]], [8, 12, 20][lv], IRON);
+  if (!block) k.lathe(0, 0, 0, lv > 1 ? [[.215, 0], [.22, .012], [.2, .026], [.08, .05], [.034, .09]] : lv ? [[.22, 0], [.2, .026], [.034, .09]] : [[.21, 0], [.05, .07]], [8, 10, 20][lv], IRON);
 }
 // Weighted stone block, pole, tilt joint and an open cloth: eight ribs, panels hanging between them, a valance and a wind cap
 function parasol(k) {
@@ -84,7 +84,7 @@ function parasol(k) {
     // u across one panel: the cloth sags between the ribs and its edge draws in
     const C = (i, u, r) => { const q = 4 * u * (1 - u) * r / R, a = P(i, r), b = P(i + 1, r); return a.map((v, j) => j === 1 ? v - .055 * q : (v + (b[j] - v) * u) * (1 - .04 * q)); };
     k.rod([0, 0, 0], [0, T + .02, 0], .021, [4, 6, 8][lv], POLE);
-    const US = [[0, 1], [0, .5, 1], [0, .25, .5, .75, 1]][lv], RS = [[R, 0], [R, .55, 0], [R, .85, .45, 0]][lv], under = p => [p[0], p[1] - .008, p[2]];
+    const US = [[0, 1], [0, .5, 1], [0, .25, .5, .75, 1]][lv], RS = [[R, 0], [R, .6, 0], [R, .85, .45, 0]][lv], under = p => [p[0], p[1] - .008, p[2]];
     for (let i = 0; i < N; i++) {
       for (let j = 0; j + 1 < RS.length; j++) for (let h = 0; h + 1 < US.length; h++) {
         const q = [C(i, US[h], RS[j]), C(i, US[h + 1], RS[j]), C(i, US[h + 1], RS[j + 1]), C(i, US[h], RS[j + 1])]; if (!RS[j + 1]) q.pop();
