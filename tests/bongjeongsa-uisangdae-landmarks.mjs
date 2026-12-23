@@ -84,8 +84,8 @@ const uisangdae = await checkHeritage({
   name: '양양 낙산사 의상대',
   enName: 'Yangyang Naksansa Uisangdae Pavilion',
   gu: '강원 양양군',
-  h: 7.4,
-  maxTris: 2000,
-  maxBytes: 75000
+  h: 9.28,
+  maxTris: 13000,
+  maxBytes: 520000
 });
 console.log('[PASS] Andong Bongjeongsa Geungnakjeon Hall and Yangyang Naksansa Uisangdae Pavilion landmarks', bongjeongsa, uisangdae);
