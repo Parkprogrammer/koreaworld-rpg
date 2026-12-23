@@ -150,7 +150,7 @@ void main() {
     },
     show(glow) {
       points.visible = glow > .01;
-      material.uniforms.uGlow.value = glow * glow; material.uniforms.uPx.value = renderer.domElement.height * .5;
+      material.uniforms.uGlow.value = glow * glow; material.uniforms.uPx.value = renderer.domElement.height * .5 * (renderer.viewScale || 1);
     },
   };
 }

@@ -80,6 +80,14 @@ The [crossing](https://www.openstreetmap.org/node/3766185774) is where the mappe
 
 The lettering is illegible in the photo. The hand-drawn strokes follow a [proposed train warning sign](https://commons.wikimedia.org/?curid=128000449). Building dimensions, windows, steps, signal lamps, drive boxes and interior lighting are estimates. The rails and panels fit the game road. Both directions use the game's train detection, road stops and six-second arm movement. No photograph or sign file is distributed.
 
+[북서쪽 농수로](https://www.openstreetmap.org/way/671539560)와 [남동쪽 농수로](https://www.openstreetmap.org/way/671539558)가 [땅속 통로](https://www.openstreetmap.org/way/671539559)로 이어진다. 수로가 길을 지나는 부분은 지상에 드러내지 않았다. 게임의 보도가 넓어 입구를 조금 물렸다. 수로 폭, 콘크리트 벽, 물빛과 두 널다리는 추정이다. 물의 흐름이나 깊이는 모의하지 않는다.
+
+[ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221)에서 건널목을 중심으로 동서 41칸, 남북 37칸을 확인했다. 1,517칸 가운데 1,315칸이 경작지였다. [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/)의 2026년 9월 16일 51SYC 장면과 위의 여름 사진에서 밭의 방향과 녹색 띠를 살폈다. 10 m 화소로는 작물 종류나 개별 논둑을 판독하기 어렵다. 논 18필지의 경계, 벼의 생김새와 계절별 색은 이 주변의 농촌을 표현하기 위한 추정이다. 영상은 게임에 넣지 않았다.
+
+The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeast canal](https://www.openstreetmap.org/way/671539558) join through a [buried culvert](https://www.openstreetmap.org/way/671539559). Both mouths are set back to clear the wider game pavement. Channel width, concrete walls, water colour and the two plank crossings are estimated. There is no simulation of flow or depth.
+
+[ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221) marks 1,315 of the 1,517 cells in a 41 by 37 window around the crossing as cropland. The [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/) natural colour view of 16 September 2026 (51SYC) and the summer photograph above inform the direction and broad green strips. Individual ridges and crops cannot be identified at 10 m. The 18 plots, rice and seasonal colours are estimates. No imagery is bundled.
+
 <a id="rail-fleet"></a>
 #### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
 
