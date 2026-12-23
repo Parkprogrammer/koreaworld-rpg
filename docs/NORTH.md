@@ -134,6 +134,12 @@ With detailed people enabled (`?people=1`), anonymous northern pedestrians borro
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 라진의 자전거 보관소 / Bicycle parking in Rajin
+
+라진 시장 건너편(42.25124, 130.31523)에서 ‘자전거보관소’ 간판을 찾는다. 지붕 아래에는 24대가 서 있다. 두 줄 사이로 들어가 끝까지 걸을 수 있고, 매표 창구 옆 둥근 창으로 건너편이 보인다. 신발 공장 쪽(42.26850, 130.28858)에는 지붕 없는 거치대 두 개에 여섯 대가 있다. 주차된 자전거는 거리 풍경이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-bikes)
+
+Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
+
 ### 황금벌역 / Hwanggumbol Metro Station
 
 `평양 황금벌역`을 검색하면 봉화거리와 경흥거리가 만나는 곳에서 역으로 이어지는 보도에 선다. 왼쪽 창 사이의 시계는 게임 속 시각을 가리킨다. 붉은 글자 아래 두 단을 올라가면 지붕을 받치는 기둥 사이로 유리문 앞까지 걸을 수 있다. 양쪽 잔디밭의 [화단과 팔각 화분](NORTH_PHOTOS.md#hwanggumbol)은 겨울에 꽃과 잎이 지고 가지가 남는다.
