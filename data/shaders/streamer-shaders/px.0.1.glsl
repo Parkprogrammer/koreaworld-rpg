@@ -89,6 +89,10 @@ vec2 d=abs(p)-halfSize;
 return 1.-smoothstep(-aa,aa,max(d.x,d.y));
 }
 vec3 officeInterior(vec2 uv,vec2 slope,float seed,float aa){
+#ifdef ROOM_LAYER
+vec4 furniture=furnishedRoom(vViewPosition);
+if(furniture.a>=.999) return furniture.rgb;
+#endif
 uv=clamp(uv,vec2(.001),vec2(.999));
 vec2 extent=(.5+sign(slope)*(uv-.5))/max(abs(slope),vec2(.001));
 // One layout per room. Keep variation independent of the colour of its lamps.
@@ -145,6 +149,9 @@ float stand=officeBox(vec2(screenX,desk.y-.27),vec2(.011,.032),aa);
 light*=1.-visible*.86*max(screen,stand);
 }
 }
+#ifdef ROOM_LAYER
+light=mix(light,furniture.rgb,furniture.a);
+#endif
 return light;
 }
 

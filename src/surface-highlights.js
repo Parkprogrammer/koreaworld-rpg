@@ -1,5 +1,5 @@
 import { BufferAttribute, CanvasTexture } from './three-ns.js';
-import { officeInterior } from './window-interior.js';
+import { officeInterior, useRooms } from './window-interior.js';
 import { seoulHour } from './session-time.js';
 
 // Shared with street materials. Only the cinematic HDR draw sets this to 2.
@@ -119,7 +119,7 @@ export function measurePanes(mesh) {
 }
 
 // Windows and storeys painted in each glass strip, in sheet order (GLASS and PANES in scripts/blender/station_gangnam_*.py).
-const STRIPS = {
+export const STRIPS = {
   crossing: [13, 18, 10, 6, 16, 16, 8, 19, 15, 21, 21, 17, 14, 14], city: [8, 3, 11, 4, 16, 4, 17, 3, 8, 7, 9, 5],
   south: [14, 21, 17, 15, 12, 12, 14, 10, 16, 16], seocho: [24, 16, 12, 19, 12, 14, 24, 18], yeoksam: [16, 15, 8, 4, 12, 5, 16, 15, 15, 14],
   teheran: [28, 18, 20, 11, 20, 11, 14, 2], greits: [13, 16, 15, 14, 13, 14, 19, 18, 8, 4, 12, 5], kb: [9, 17, 6, 12, 32, 17, 16, 17, 16, 2, 9, 3],
@@ -233,6 +233,13 @@ vec3 inside = vec3(0.), lamplit = vec3(0.);
     if (bay*mod(room,2.)>.5) lit.x = twin-lit.x;
     lamplit = texture2D(map,lit).rgb;
     inside = lamplit*(.3+lamplit*1.9);
+    #ifdef ROOM_LAYER
+    if(uTrace>1.5){
+      vec4 roomView=furnishedRoom(vViewPosition);
+      inside=mix(inside,roomView.rgb*vec3(.27,.29,.31),roomView.a);
+      lamplit=mix(lamplit,roomView.rgb*.53,roomView.a);
+    }
+    #endif
     // Roller blinds behind a third of the office sashes (estimate). The
     // sash width follows the frames that hero-signs.js puts on bare windows.
     desks = vMapUv.y < .75 ? 1. : step(.876,vMapUv.y)*step(vMapUv.x,.124);
@@ -485,6 +492,14 @@ function coatedGlazing(shader) {
     vec3 interior=mix(vec3(.77,.83,.89),vec3(1.19,1.06,.92),room);
     float recess=smoothstep(.69,.99,fract(at.y/3.55));
     vec3 transmission=mix(vec3(1.),interior*(1.-.32*recess),pane*nearPane);
+    #ifdef ROOM_LAYER
+    if(uTrace>1.5 && indoor<.5 && solid<.5 && slit<.5){
+      vec4 roomView=furnishedRoom(vViewPosition);
+      float weight=roomView.a*pane*(1.-bead)*smoothstep(.14,.69,facing);
+      transmission=mix(transmission,roomView.rgb,weight);
+      totalEmissiveRadiance*=mix(vec3(1.),roomView.rgb*1.38,weight);
+    }
+    #endif
     reflectedLight.indirectDiffuse*=transmission;
     reflectedLight.directDiffuse*=transmission;
   }
@@ -1378,7 +1393,10 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     return;
   }
   if (m.name === 'Sky glazing') {
-    m.onBeforeCompile = frontage ? shader => streetGlazing(shader, frontage, id) : coatedGlazing;
+    m.onBeforeCompile = frontage ? (shader, renderer) => {
+      streetGlazing(shader, frontage, id);
+      useRooms(shader, renderer);
+    } : coatedGlazing;
     return;
   }
   if (glass || m.roughness <= .5 || m.metalness >= .4) m.onBeforeCompile = facade;

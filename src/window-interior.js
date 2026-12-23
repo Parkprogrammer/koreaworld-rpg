@@ -8,6 +8,10 @@ float officeBox(vec2 p,vec2 halfSize,float aa){
   return 1.-smoothstep(-aa,aa,max(d.x,d.y));
 }
 vec3 officeInterior(vec2 uv,vec2 slope,float seed,float aa){
+#ifdef ROOM_LAYER
+  vec4 furniture=furnishedRoom(vViewPosition);
+  if(furniture.a>=.999) return furniture.rgb;
+#endif
   uv=clamp(uv,vec2(.001),vec2(.999));
   vec2 extent=(.5+sign(slope)*(uv-.5))/max(abs(slope),vec2(.001));
   // One layout per room. Keep variation independent of the colour of its lamps.
@@ -64,6 +68,30 @@ vec3 officeInterior(vec2 uv,vec2 slope,float seed,float aa){
       light*=1.-visible*.86*max(screen,stand);
     }
   }
+#ifdef ROOM_LAYER
+  light=mix(light,furniture.rgb,furniture.a);
+#endif
   return light;
 }
 `;
+
+// Shared by the street windows and the landmark glazing. The additional
+// pass runs only for a perspective WebGL view at cinematic quality.
+export const roomLayer = { uRooms: { value: null }, uRoomScale: { value: [0, 0, 0, 0] } };
+export function useRooms(shader, renderer) {
+  if (!renderer?.isWebGLRenderer) return;
+  Object.assign(shader.uniforms, roomLayer);
+  shader.fragmentShader = /* glsl */ `#define ROOM_LAYER
+uniform sampler2D uRooms;
+uniform vec4 uRoomScale;
+// The alpha channel holds the view depth of the opening, not of the
+// furniture. Reject an unrelated room visible along the same camera ray.
+vec4 furnishedRoom(vec3 view){
+  float z=1./gl_FragCoord.w;
+  if(uRoomScale.x<=0. || z>=38.) return vec4(0.);
+  vec4 room=textureLod(uRooms,gl_FragCoord.xy*uRoomScale.xy+uRoomScale.zw,0.);
+  float match=1.-smoothstep(.14,.29,abs(room.a*48.-1.-z));
+  return vec4(room.rgb*2.,match*(1.-smoothstep(26.,34.,length(view))));
+}
+` + shader.fragmentShader;
+}
