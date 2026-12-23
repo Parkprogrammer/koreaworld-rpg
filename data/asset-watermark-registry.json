@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2275,
-  "layer2Assets": 2170,
+  "totalAssets": 2276,
+  "layer2Assets": 2171,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -25126,42 +25126,18 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-1.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-1.glb",
-      "sha256": "4633490c183cd8749da14bff31cb27b7fa4d43bc8a60a5f5e508402bf81778eb",
-      "bytes": 1850876,
+      "sha256": "5889c744d63751e9e7555217b3027d727723c7703e18d721e14f9dc89a16ccc6",
+      "bytes": 1577896,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 18018,
-      "matchedBits": 17176,
-      "matchRate": 0.953269,
-      "zScore": 121.6856,
+      "geomBits": 17943,
+      "matchedBits": 16772,
+      "matchRate": 0.934738,
+      "zScore": 116.4675,
       "tris": 129427,
       "quantTransforms": [
-        {
-          "s": [
-            0.009952463321150209,
-            0.009952463321150209,
-            0.009952463321150209
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.007126265122196162,
-            0.007126265122196162,
-            0.007126265122196162
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
         {
           "s": [
             0.009973040208318818,
@@ -25179,42 +25155,18 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-2.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-2.glb",
-      "sha256": "f1672004e2f660cf008c01942e4f5c0e3ba183773d0b595dd833f9c288fc3734",
-      "bytes": 1842280,
+      "sha256": "f5cd3e4421b39c9f8df3f6e8faca297ae308226249dc26ffebf1fb45beece3ff",
+      "bytes": 1347956,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 17652,
-      "matchedBits": 16753,
-      "matchRate": 0.949071,
-      "zScore": 119.3279,
-      "tris": 128290,
+      "geomBits": 15226,
+      "matchedBits": 14513,
+      "matchRate": 0.953172,
+      "zScore": 111.8372,
+      "tris": 107608,
       "quantTransforms": [
-        {
-          "s": [
-            0.009226297441156415,
-            0.009226297441156415,
-            0.009226297441156415
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.009095772227320139,
-            0.009095772227320139,
-            0.009095772227320139
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
         {
           "s": [
             0.009231400955806763,
@@ -25232,47 +25184,23 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-3.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-3.glb",
-      "sha256": "ab64b19501b2bf1c3b22c7a34bb3d893ccb2e40c4d1252df41816a41152a0b33",
-      "bytes": 1910896,
+      "sha256": "aadb9b4d24b8c2d1260a4119aacb3094c7605f8639d522a0a3986770c068220a",
+      "bytes": 1449660,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 18986,
-      "matchedBits": 16078,
-      "matchRate": 0.846835,
-      "zScore": 95.5804,
-      "tris": 140539,
+      "geomBits": 16960,
+      "matchedBits": 14330,
+      "matchRate": 0.844929,
+      "zScore": 89.8407,
+      "tris": 125125,
       "quantTransforms": [
-        {
-          "s": [
-            0.03056100890088052,
-            0.03056100890088052,
-            0.03056100890088052
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
         {
           "s": [
             0.03058639998319306,
             0.03058639998319306,
             0.03058639998319306
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.017063854867920968,
-            0.017063854867920968,
-            0.017063854867920968
           ],
           "t": [
             0,
@@ -25285,47 +25213,23 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "fcd9dcfe3bd328b0ceec3cf84aea3bc2c9d031a7ca5751eae5e03ae3b45d4d44",
-      "bytes": 1765036,
+      "sha256": "116f6d02a91670d0632f0c2e3f1da23b82f2e58edbfb99abf1f78a9962605507",
+      "bytes": 1328712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 17673,
-      "matchedBits": 15679,
-      "matchRate": 0.887173,
-      "zScore": 102.9413,
-      "tris": 128318,
+      "geomBits": 15253,
+      "matchedBits": 13686,
+      "matchRate": 0.897266,
+      "zScore": 98.1271,
+      "tris": 107824,
       "quantTransforms": [
-        {
-          "s": [
-            0.01438313628385006,
-            0.01438313628385006,
-            0.01438313628385006
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
         {
           "s": [
             0.014397236540220914,
             0.014397236540220914,
             0.014397236540220914
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.013672924553201097,
-            0.013672924553201097,
-            0.013672924553201097
           ],
           "t": [
             0,
@@ -28630,6 +28534,35 @@
             -4.2122500154562204e-7,
             2.9848910272999998,
             -12.899780278175
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo-it-center.glb",
+      "watermarkId": "models/heroes/pangyo-it-center.glb",
+      "sha256": "65d831cde7bc32c5b449557d21345bbeb76034c7d13268cf0bc2b9c159d138d2",
+      "bytes": 272416,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1094,
+      "matchedBits": 1011,
+      "matchRate": 0.924132,
+      "zScore": 28.0569,
+      "tris": 7762,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -51973,7 +51906,7 @@
     {
       "path": "models/villa-stair-entry-far.glb",
       "watermarkId": "models/villa-stair-entry-far.glb",
-      "sha256": "29a3fae74ada6890630601828c34521f3e27ac0a3bde83614e4e5d364710ab37",
+      "sha256": "ea4956cf63475d4f0e0664eebe8738e000811717c56c41f637406e2a67e877e6",
       "bytes": 9440,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -51988,17 +51921,17 @@
     {
       "path": "models/villa-stair-entry-hi.glb",
       "watermarkId": "models/villa-stair-entry-hi.glb",
-      "sha256": "dc157ed8e50b2e31d579f79cecba4b6fe7771b6d3290c5a5dffd02af0f43e550",
-      "bytes": 77704,
+      "sha256": "45e416fedb77417f47e31d79f55565fe019f58d3cacec5d3f024968716256f7b",
+      "bytes": 77004,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 1521,
-      "matchedBits": 1521,
+      "geomBits": 1501,
+      "matchedBits": 1501,
       "matchRate": 1,
-      "zScore": 39,
-      "tris": 1160
+      "zScore": 38.7427,
+      "tris": 1150
     },
     {
       "path": "models/villa-stair-entry-illustrative-folded-canopy.glb",
@@ -52018,17 +51951,17 @@
     {
       "path": "models/villa-stair-entry.glb",
       "watermarkId": "models/villa-stair-entry.glb",
-      "sha256": "401e56e929a908fbe7781bf105d94a1f15e84e6fe92cff1064e09228c3df388a",
-      "bytes": 29600,
+      "sha256": "41e5700b2baf8875d99dd3403a4c850f304785bd17873cd7025e8ee52e1e9648",
+      "bytes": 28900,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 514,
-      "matchedBits": 514,
+      "geomBits": 494,
+      "matchedBits": 494,
       "matchRate": 1,
-      "zScore": 22.6716,
-      "tris": 408
+      "zScore": 22.2261,
+      "tris": 398
     },
     {
       "path": "models/wall-ac-unit-far.glb",

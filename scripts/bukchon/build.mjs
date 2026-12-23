@@ -32,6 +32,16 @@ export function buildArea(name) {
   const A = load(name), [ox, oz] = toXZ(A.center), oy = r2(heightAt(ox, oz)), M = new Mesh(), coll = [], far = [], report = { houses: 0, wings: 0, walls: 0, gates: 0, lane: [], gone: [] };
   const all = Object.keys(AREAS).filter(a => fs.existsSync(path.join(DATA, a + '.json'))).flatMap(a => Object.keys(load(a).houses));
   const hidden = others(all), H0 = Object.entries(A.houses).flatMap(([k, v]) => v.parts ? v.parts.map(q => [k, q]) : [[k, v]]);
+  // Fine parts deep inside a block: nobody in a lane looks up at the eaves there
+  let open = false; // a house with `parts` has a yard to walk in
+  if (A.unseen) {
+    const { under, fine } = A.unseen, near = new Map();
+    M.unseen = ([x, , z], below) => {
+      if (open) return false;
+      const k = `${Math.floor(x / 50)},${Math.floor(z / 50)}`, max = below ? under : fine; if (!near.has(k)) near.set(k, around(x - 80, z - 80, x + 80, z + 80).lanes);
+      return !near.get(k).some(({ a, b, w }) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(a[0] + ex * t - x, a[1] + ez * t - z) < max + w / 2; });
+    };
+  }
   // Collision outline; its lowest ground is where the game will stand the piece (landmark-ground.js)
   const solid = (f, u0, u1, v0, v1, top) => {
     const P = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => { const p = f.p(u, 0, v); return [r2(p[0] - ox), r2(p[2] - oz)]; }), low = lowest(P.map(([x, z]) => [x + ox, z + oz]));
@@ -55,7 +65,7 @@ export function buildArea(name) {
 
   for (const [key, set] of H0) {
     if (set.hide) continue;
-    M.bare = !!set.bare;
+    M.bare = !!set.bare; open = !!A.houses[key].parts;
     const b = { ...building(key) }; if (set.outline) b.pts = set.outline.map(toXZ);
     if (set.kind === 'hall') {
       for (const q of hall(M, b.pts, set)) { const { low, c } = solid(q.f, q.u0, q.u1, q.v0, q.v1, q.top); if (!q.body) { anchor(q.f, 0, 0, low); continue; }
@@ -127,51 +137,41 @@ function weld(k, flat) {
   return o;
 }
 
-/** Fine triangles in strips of STRIP metres, west to east. list: x of the first strip, strip width, north and south end (model space),
- *  then the first index of every strip and the end. */
-const STRIP = 15;
+/** Fine triangles in strips of STRIP metres across the longer side of the area (z: 1 when they follow each other from north to south).
+ *  list: p0 start, w strip width, at first index of every strip and the end, q0 and q1 the two ends of every strip (model space),
+ *  most the largest part that 120 m can hold. */
+const STRIP = 8;
 function strips(d, ox, oz) {
-  const n = d.idx.length / 3, mid = (i, c) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3, x = Float64Array.from({ length: n }, (_, i) => mid(i, 0) - ox);
-  let x0 = Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < n; i++) { const z = mid(i, 2) - oz; x0 = Math.min(x0, x[i]); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  x0 = Math.floor(x0 / STRIP) * STRIP; const of = i => Math.floor((x[i] - x0) / STRIP), order = Array.from(x.keys()).sort((a, b) => of(a) - of(b) || a - b), start = [];
-  order.forEach((t, i) => { while (start.length <= of(t)) start.push(i * 3); });
-  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: [x0, STRIP, Math.floor(z0), Math.ceil(z1), ...start, n * 3] };
-}
-/** West and east parts of a mesh with too many corners for 16-bit indices. Fine parts are drawn near the camera only, so mostly one part draws. */
-function halves(k) {
-  if (k.pos.length / 3 <= 65535) return [k];
-  const x = t => k.pos[k.idx[t] * 3] + k.pos[k.idx[t + 1] * 3] + k.pos[k.idx[t + 2] * 3], T = Array.from({ length: k.idx.length / 3 }, (_, i) => i * 3).sort((a, b) => x(a) - x(b) || a - b), m = T.length >> 1;
-  return [T.slice(0, m), T.slice(m)].flatMap(part => {
-    const o = { pos: [], nor: [], uv: [], idx: [] }, to = new Map();
-    for (const t of part) for (let c = 0; c < 3; c++) {
-      const v = k.idx[t + c]; if (!to.has(v)) { to.set(v, to.size); o.pos.push(...k.pos.slice(v * 3, v * 3 + 3)); o.nor.push(...k.nor.slice(v * 3, v * 3 + 3)); o.uv.push(...k.uv.slice(v * 2, v * 2 + 2)); }
-      o.idx.push(to.get(v));
-    }
-    return halves(o);
+  const n = d.idx.length / 3, mid = (c, o) => Float64Array.from({ length: n }, (_, i) => (d.pos[d.idx[i * 3] * 3 + c] + d.pos[d.idx[i * 3 + 1] * 3 + c] + d.pos[d.idx[i * 3 + 2] * 3 + c]) / 3 - o), low = a => a.reduce((m, v) => Math.min(m, v)), size = a => a.reduce((m, v) => Math.max(m, v)) - low(a);
+  const x = mid(0, ox), y = mid(2, oz), z = +(size(y) > size(x)), [p, q] = z ? [y, x] : [x, y], p0 = Math.floor(low(p) / STRIP) * STRIP, of = i => Math.floor((p[i] - p0) / STRIP), order = Array.from(p.keys()).sort((a, b) => of(a) - of(b) || a - b), at = [], q0 = [], q1 = [];
+  order.forEach((t, i) => {
+    const s = of(t); while (at.length <= s) { at.push(i * 3); q0.push(9999); q1.push(-9999); }
+    q0[s] = Math.min(q0[s], Math.floor(q[t])); q1[s] = Math.max(q1[s], Math.ceil(q[t]));
   });
+  return { idx: order.flatMap(t => [d.idx[t * 3], d.idx[t * 3 + 1], d.idx[t * 3 + 2]]), list: { z, p0, w: STRIP, at: [...at, n * 3], q0, q1 } };
 }
-/** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. A third for the fine parts, close up. */
+/** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. */
 async function write({ M, ox, oy, oz }, id) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready;
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(id), tx = {}; let tris = 0, verts = 0, reach = 0;
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
-  // Fine parts are a mesh of their own, sorted from west to east: the game draws only the strips near the camera
-  const layers = Object.entries(M.parts).flatMap(([kind, { s, d }]) => [[kind, weld(s, kind !== 'giwa')], ...halves(weld(d, kind !== 'giwa')).map((part, i) => [kind, part, true, i ? i + 1 : ''])]).filter(l => l[1].idx.length);
-  for (const [kind, k, fine, no] of layers) {
-    const { pos, uv } = k, cut = fine && strips(k, ox, oz), idx = fine ? cut.idx : k.idx, nv = pos.length / 3, name = fine ? `${kind}-fine${no}` : kind;
+  // Fine parts follow the standard ones, sorted in strips: the game copies only the strips near the camera behind the standard part
+  for (const [kind, raw] of Object.entries(M.parts)) {
+    const flat = kind !== 'giwa', k = weld(raw.s, flat), d = weld(raw.d, flat), S = k.idx.length, base = k.pos.length / 3, cut = d.idx.length && strips(d, ox, oz);
+    const pos = k.pos.concat(d.pos), uv = k.uv.concat(d.uv), nor = k.nor.concat(d.nor), idx = cut ? k.idx.concat(cut.idx.map(v => v + base)) : k.idx, nv = pos.length / 3;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
-    tx[name] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
-    const mat = doc.createMaterial(name).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
+    tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
+    const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
-    if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(k.nor, v => Math.round(v * 127)), 'VEC3', true));
-    const node = doc.createNode(`${id}-${name}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(name).addPrimitive(prim));
-    if (fine) node.setExtras({ strips: cut.list });
+    if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(nor, v => Math.round(v * 127)), 'VEC3', true));
+    const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
+    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
   }
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -180,9 +180,9 @@ async function write({ M, ox, oy, oz }, id) {
   const order = [main, ...json.buffers.map((_, i) => i).filter(i => i !== main)], map = new Map(order.map((o, n) => [o, n]));
   json.buffers = order.map(i => json.buffers[i]); delete json.buffers[0].uri; json.buffers[0].byteLength = bin.length;
   for (const v of json.bufferViews) { v.buffer = map.get(v.buffer); const m = v.extensions?.EXT_meshopt_compression; if (m) m.buffer = map.get(m.buffer); }
-  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, names = json.materials.map(m => m.name), kinds = names.map(n => n.replace(/-fine\d*$/, ''));
+  const files = { atlas: 'bukchon-atlas', giwa: 'palace-giwa' }, kinds = json.materials.map(m => m.name);
   json.images = kinds.map(k => ({ name: files[k], mimeType: 'image/jpeg', uri: `tex/${files[k]}.jpg` })); json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }]; json.textures = kinds.map((_, i) => ({ source: i, sampler: 0 }));
-  json.materials.forEach((m, i) => { m.name = `Bukchon_${names[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[names[i]] } }; });
+  json.materials.forEach((m, i) => { m.name = `Bukchon_${kinds[i]}`; m.pbrMetallicRoughness.baseColorTexture = { index: i, extensions: { KHR_texture_transform: tx[kinds[i]] } }; });
   json.extensionsUsed = [...new Set([...json.extensionsUsed, 'KHR_texture_transform'])];
   const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]), J = pad(Buffer.from(JSON.stringify(json)), 32), B = pad(bin, 0), h = Buffer.alloc(20), k = Buffer.alloc(8);
   h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + J.length + B.length, 8); h.writeUInt32LE(J.length, 12); h.writeUInt32LE(0x4e4f534a, 16); k.writeUInt32LE(B.length, 0); k.writeUInt32LE(0x004e4942, 4);
@@ -193,7 +193,9 @@ async function write({ M, ox, oy, oz }, id) {
 
 function register({ A, coll, far, oy }, id, reach) {
   const file = path.join(ROOT, 'public/data/landmarks-meta.json'), L = JSON.parse(fs.readFileSync(file, 'utf8')), i = L.meta.findIndex(m => m.id === id), R = Math.ceil(reach);
-  L.meta[i] = { ...L.meta[i], r: R, near: R + 700, coll }; L.farShapes[id] = far; fs.writeFileSync(file, JSON.stringify(L));
+  L.meta[i] = { ...L.meta[i], r: R, near: R + 700, coll: JSON.parse(JSON.stringify(coll)) }; L.farShapes[id] = JSON.parse(JSON.stringify(far));
+  // Other landmarks hold -0, which JSON.stringify alone would turn into 0
+  fs.writeFileSync(file, JSON.stringify(L, (_, v) => Object.is(v, -0) ? '__NEG_ZERO__' : v).replaceAll('"__NEG_ZERO__"', '-0'));
   // world-static.json is laid out by hand elsewhere: change only our own values
   const ws = path.join(ROOT, 'public/data/world-static.json'); let s = fs.readFileSync(ws, 'utf8'); const at = s.indexOf(`"id": "${id}"`), end = s.indexOf('}', at); let e = s.slice(at, end);
   const put = (k, v) => { e = e.replace(new RegExp(`("${k}": )("[^"]*"|-?[\\d.]+)`), (_, q) => q + JSON.stringify(v)); };

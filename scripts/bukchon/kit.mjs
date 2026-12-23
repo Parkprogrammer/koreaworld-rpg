@@ -3,20 +3,20 @@
 // Two pictures: bukchon-atlas.jpg (scripts/bukchon/atlas.py) and the shared roof tile palace-giwa.jpg.
 // Every size here is an estimate from the usual proportions of 1930s city hanok, not a survey.
 
-/** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. 1024 px = 4 m across. */
+/** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. Drawn 1024 px wide = 4 m, stored at half that width. */
 const ROWS = { street: [0, 112], sago: [112, 176], brick: [176, 232], doors: [232, 336], shop: [336, 408], raft: [408, 436], tile: [436, 456], gate: [456, 512], plank: [456, 512], white: [470, 498] };
 const AW = 1024, AH = 512, SPAN = 4;
 export const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 export const COL = { white: 0xffffff, wood: 0x7a5b40, woodDark: 0x553d2a, tile: 0xaeb2b7, ridge: 0x484c51, ridgeCap: 0x3d4146, stone: 0xb3aea3, step: 0xa39d92, mortar: 0xd9d3c6 };
 
-/** Triangle store: `s` standard, `d` fine parts drawn close up, left out while `bare` is set. Vertices are shared inside one grid only. */
+/** Triangle store: `s` standard, `d` fine parts drawn close up, left out while `bare` is set or `unseen(point, underside)` says so. Vertices are shared inside one grid only. */
 export class Mesh {
-  constructor() { this.parts = { atlas: { s: this.#new(), d: this.#new() }, giwa: { s: this.#new(), d: this.#new() } }; this.fine = this.bare = false; }
+  constructor() { this.parts = { atlas: { s: this.#new(), d: this.#new() }, giwa: { s: this.#new(), d: this.#new() } }; this.fine = this.bare = false; this.unseen = null; }
   #new() { return { pos: [], nor: [], uv: [], idx: [] }; }
   part(kind) { return this.parts[kind][this.fine ? 'd' : 's']; }
   /** Convex face with one normal. Plain faces take `hex` from the swatches, pictures keep their own colours. `hint` is a direction the face must look to. */
   face(kind, P, uv, hex, hint) {
-    if (this.fine && this.bare) return;
+    if (this.fine && (this.bare || this.unseen?.(P[0], hint[1] < 0))) return;
     const k = this.part(kind), n0 = k.pos.length / 3, [a, b, c] = P, d = P[3] ?? P[2];
     let n = cross(sub(c, a), sub(d === c ? b : d, d === c ? a : b)); if (d === c) n = cross(sub(b, a), sub(c, a));
     const l = Math.hypot(...n); if (l < 1e-7) return;

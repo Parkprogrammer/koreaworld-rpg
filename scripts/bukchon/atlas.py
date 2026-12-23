@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared picture of the Bukchon hanok kit: public/models/heroes/tex/bukchon-atlas.jpg (1024 x 512, 4 m across).
+"""Shared picture of the Bukchon hanok kit: public/models/heroes/tex/bukchon-atlas.jpg (drawn at 1024 x 512, stored at 512 x 512, 4 m across).
 
 Everything is drawn here, no photograph is used. The rows must match ROWS in scripts/bukchon/kit.mjs.
 Run: python3 scripts/bukchon/atlas.py   (needs numpy and Pillow)
@@ -148,5 +148,6 @@ for i in range(7): grain(512 + i * 64, a, 576 + i * 64, b, (114, 79, 53), 'x')
 for i, c in enumerate(SWATCHES): rect(960 + i % 4 * 16, 464 + i // 4 * 16, 976 + i % 4 * 16, 480 + i // 4 * 16, (c >> 16, c >> 8 & 255, c & 255))
 
 out = os.path.join(os.path.dirname(__file__), '../../public/models/heroes/tex/bukchon-atlas.jpg')
-Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(out, quality=86, subsampling=0, optimize=True)
+# Half the width: across, the rows were three times finer than up and down
+Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((W // 2, H), Image.LANCZOS).save(out, quality=86, subsampling=0, optimize=True)
 print(os.path.getsize(out), 'bytes')
