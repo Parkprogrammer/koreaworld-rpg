@@ -1,0 +1,19 @@
+{
+  "id": "busan-provisional-capital-hall",
+  "kind": "landmark",
+  "name": "Busan Provisional Capital Government Building (부산 임시수도정부청사)",
+  "files": [
+    "models/heroes/busan-provisional-capital-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.019427,
+    35.103749
+  ],
+  "notes": "Outline 57 by 39 m with the south and north projections from the OpenStreetMap footprint (ODbL), position moved onto it. Red brick, built 1923 to 1925, two floors over a basement with an attic, symmetrical with a projecting middle porch and long rows of tall windows per https://dh.aks.ac.kr/~heritage/wiki/index.php/부산_임시수도_정부청사, 4,504 square metres per https://encykorea.aks.ac.kr/Article/E0069301. The court size, heights, roof pitch, dormers, pediment, porch arches and colours are estimated."
+}

@@ -49,6 +49,9 @@
       ]
     }
   ],
+  "own": {
+    "tech-busan-centum": "glass-rd"
+  },
   "landmarks": [
     {
       "category": "technopark-rd",
@@ -411,63 +414,6 @@
       "i18n": {
         "청주 오창과학산업단지": "Cheongju Ochang Science Industrial Complex",
         "충북 청주시": "Cheongju, Chungbuk"
-      }
-    },
-    {
-      "category": "technopark-rd",
-      "variant": "glass-rd",
-      "hero": {
-        "id": "tech-busan-centum",
-        "name": "부산 센텀테크노파크",
-        "gu": "부산 해운대구",
-        "lat": 35.1765,
-        "lon": 129.1252,
-        "h": 18.72,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 6,
-      "meta": {
-        "id": "tech-busan-centum",
-        "r": 29,
-        "far": false,
-        "near": 1700,
-        "pre": 340,
-        "ev": 640,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.3,
-        "glb": "models/heroes/shared-kr-technopark-glass-rd.glb",
-        "ry": -0.4,
-        "scale": 1.04,
-        "coll": [
-          [
-            -17.68,
-            17.68,
-            -10.92,
-            4.68,
-            18.72
-          ],
-          [
-            -20.8,
-            -16.12,
-            5.72,
-            10.92,
-            6.76
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.1765,
-        129.1252,
-        28,
-        "테크노파크 부산 센텀테크노파크"
-      ],
-      "i18n": {
-        "부산 센텀테크노파크": "Busan Centum Technopark",
-        "부산 해운대구": "Haeundae-gu, Busan"
       }
     },
     {

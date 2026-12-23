@@ -50,7 +50,10 @@
     }
   ],
   "own": {
-    "daegu-gyesan-cathedral": "cathedral"
+    "daegu-gyesan-cathedral": "cathedral",
+    "busan-pnu-main-gate": "univ_gate",
+    "busan-provisional-capital-hall": "brick_hall",
+    "daegu-knu-main-gate": "univ_gate"
   },
   "landmarks": [
     {
@@ -391,84 +394,6 @@
       "category": "brick_hall",
       "variant": "brick_hall",
       "hero": {
-        "id": "busan-provisional-capital-hall",
-        "name": "부산 임시수도정부청사",
-        "gu": "부산 서구",
-        "lat": 35.104,
-        "lon": 129.0193,
-        "h": 14.84,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 22,
-      "meta": {
-        "id": "busan-provisional-capital-hall",
-        "r": 19,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-modern-brick-hall.glb",
-        "ry": -1.12,
-        "scale": 1.06,
-        "coll": [
-          [
-            -10.12,
-            10.12,
-            -6.31,
-            3.55,
-            14.84
-          ],
-          [
-            -3.76,
-            -1.43,
-            3.55,
-            5.67,
-            10.68
-          ],
-          [
-            1.43,
-            3.76,
-            3.55,
-            5.67,
-            10.68
-          ],
-          [
-            -13.36,
-            -3.92,
-            8.53,
-            9.28,
-            2.23
-          ],
-          [
-            3.92,
-            13.36,
-            8.53,
-            9.28,
-            2.23
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.104,
-        129.0193,
-        22,
-        "부산 임시수도정부청사"
-      ],
-      "i18n": {
-        "부산 임시수도정부청사": "Busan Provisional Capital Government Building",
-        "부산 서구": "Seo-gu, Busan"
-      }
-    },
-    {
-      "category": "brick_hall",
-      "variant": "brick_hall",
-      "hero": {
         "id": "incheon-open-port-hall",
         "name": "인천 개항박물관",
         "gu": "인천 중구",
@@ -768,148 +693,6 @@
       "i18n": {
         "대전 카이스트 정문 광장": "KAIST Main Gate Plaza, Daejeon",
         "대전 유성구": "Yuseong-gu, Daejeon"
-      }
-    },
-    {
-      "category": "univ_gate",
-      "variant": "univ_gate",
-      "hero": {
-        "id": "busan-pnu-main-gate",
-        "name": "부산대학교 정문 광장",
-        "gu": "부산 금정구",
-        "lat": 35.2314,
-        "lon": 129.084,
-        "h": 14.04,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 30.62,
-      "meta": {
-        "id": "busan-pnu-main-gate",
-        "r": 23,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-univ-gate-plaza.glb",
-        "ry": 1.48,
-        "scale": 1.04,
-        "coll": [
-          [
-            -14.25,
-            -5.98,
-            -2.03,
-            2.03,
-            14.04
-          ],
-          [
-            5.98,
-            14.25,
-            -3.69,
-            2.03,
-            14.04
-          ],
-          [
-            -4.52,
-            4.52,
-            -8.79,
-            -4.73,
-            3.02
-          ],
-          [
-            -14.25,
-            -9.46,
-            4.84,
-            7.23,
-            3.12
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.2314,
-        129.084,
-        26,
-        "부산대학교 정문 광장"
-      ],
-      "i18n": {
-        "부산대학교 정문 광장": "Pusan National University Main Gate Plaza",
-        "부산 금정구": "Geumjeong-gu, Busan"
-      }
-    },
-    {
-      "category": "univ_gate",
-      "variant": "univ_gate",
-      "hero": {
-        "id": "daegu-knu-main-gate",
-        "name": "경북대학교 북문 광장",
-        "gu": "대구 북구",
-        "lat": 35.8923,
-        "lon": 128.6108,
-        "h": 13.77,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 47.75,
-      "meta": {
-        "id": "daegu-knu-main-gate",
-        "r": 22,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-univ-gate-plaza.glb",
-        "ry": 3.05,
-        "scale": 1.02,
-        "coll": [
-          [
-            -13.97,
-            -5.87,
-            -1.99,
-            1.99,
-            13.77
-          ],
-          [
-            5.87,
-            13.97,
-            -3.62,
-            1.99,
-            13.77
-          ],
-          [
-            -4.44,
-            4.44,
-            -8.62,
-            -4.64,
-            2.96
-          ],
-          [
-            -13.97,
-            -9.28,
-            4.74,
-            7.09,
-            3.06
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.8923,
-        128.6108,
-        25,
-        "경북대학교 북문 광장"
-      ],
-      "i18n": {
-        "경북대학교 북문 광장": "Kyungpook National University North Gate Plaza",
-        "대구 북구": "Buk-gu, Daegu"
       }
     },
     {

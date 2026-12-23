@@ -1,0 +1,19 @@
+{
+  "id": "beach-pohang-yeongildae",
+  "kind": "landmark",
+  "name": "Pohang Yeongildae Beach Plaza (포항 영일대 해수욕장 광장)",
+  "files": [
+    "models/heroes/beach-pohang-yeongildae.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.383042,
+    36.061568
+  ],
+  "notes": "80 m footbridge, 738 m2 deck and 123 m2 pavilion from https://m.go.seoul.co.kr/news/2013/04/20/20130420009014; roof plan, angle and position from OpenStreetMap (ODbL). Bays, heights, deck outline, piles, balustrade, lamps and colours are estimated."
+}

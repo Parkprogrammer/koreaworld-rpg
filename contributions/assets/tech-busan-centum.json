@@ -1,0 +1,19 @@
+{
+  "id": "tech-busan-centum",
+  "kind": "landmark",
+  "name": "Busan Centum Technopark (부산 센텀테크노파크)",
+  "files": [
+    "models/heroes/tech-busan-centum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.12537,
+    35.1766622
+  ],
+  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. Stands on the 95 m office block mapped at the landmark position; outline and height from OpenStreetMap contributors (ODbL). Which building of the Centum technology district the entry means is not certain, so this block stands for it. Estimated: facades, floor count, recessed core, roof plant, landing circle, base, canopies and lit windows."
+}

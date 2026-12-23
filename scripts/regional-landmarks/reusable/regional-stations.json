@@ -55,7 +55,8 @@
     "station-ktx-changwon-jungang": "ktx",
     "station-ktx-gyeongju": "ktx",
     "station-ktx-pohang": "ktx",
-    "station-ktx-ulsan": "ktx"
+    "station-ktx-ulsan": "ktx",
+    "station-city-masan": "city"
   },
   "landmarks": [
     {
@@ -312,70 +313,6 @@
       "i18n": {
         "여수엑스포역 KTX 역사": "Yeosu Expo KTX Station",
         "전남 여수시": "Yeosu, Jeonnam"
-      }
-    },
-    {
-      "category": "regional-stations",
-      "variant": "city",
-      "hero": {
-        "id": "station-city-masan",
-        "name": "마산역 역사",
-        "gu": "경남 창원시",
-        "lat": 35.2362,
-        "lon": 128.5771,
-        "h": 14.04,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 31.53,
-      "meta": {
-        "id": "station-city-masan",
-        "r": 29,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-station-city.glb",
-        "ry": 0.15,
-        "scale": 1.04,
-        "coll": [
-          [
-            -11.86,
-            11.86,
-            -10.19,
-            2.5,
-            14.04
-          ],
-          [
-            -19.97,
-            -11.86,
-            -9.57,
-            1.66,
-            8.74
-          ],
-          [
-            11.86,
-            19.97,
-            -9.57,
-            1.66,
-            8.74
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.2362,
-        128.5771,
-        26,
-        "기차역 마산역 역사"
-      ],
-      "i18n": {
-        "마산역 역사": "Masan Train Station",
-        "경남 창원시": "Changwon, Gyeongnam"
       }
     },
     {

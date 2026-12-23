@@ -1,0 +1,19 @@
+{
+  "id": "hospital-pusan-univ",
+  "kind": "landmark",
+  "name": "Pusan National University Hospital (부산대학교병원)",
+  "files": [
+    "models/heroes/hospital-pusan-univ.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.018787,
+    35.10062
+  ],
+  "notes": "Plan of the main building and its 38.5 m height from the OpenStreetMap footprint (ODbL), position moved onto it. How the plan divides into base, ward slabs and entrance wing, the floor counts, window grid, canopy, sign and colours are estimated."
+}

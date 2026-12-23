@@ -1,0 +1,19 @@
+{
+  "id": "terminal-daegu-seobu",
+  "kind": "landmark",
+  "name": "Daegu Seobu Bus Terminal (대구 서부정류장 터미널)",
+  "files": [
+    "models/heroes/terminal-daegu-seobu.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.557834,
+    35.836714
+  ],
+  "notes": "Three storeys, 1976, faded paint: https://nocutnews.co.kr/news/6576368 . Position and plan follow the cross shaped OpenStreetMap outline (ODbL) in the open bus yard south of the station crossing, judged to be the terminal. Arm heights, twelve bays, canopy, shop fronts, sign and colours are estimated. The name is our own stroke drawing."
+}

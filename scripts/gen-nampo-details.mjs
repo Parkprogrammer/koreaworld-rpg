@@ -17,6 +17,11 @@ const AREA = {
   'sky-busan-songdo-yonggung': ['yonggung', { emissive: [1, .74, .36] }],
   'busan-yeongdo-lighthouse': ['yeongdo', { emissive: [1, .9, .7] }],
   'ferry-busan-intl': ['ferry', { emissive: [1, .92, .78] }],
+  'busan-provisional-capital-hall': ['capital-hall', { emissive: [1, .84, .58], flat: true }],
+  'airport-gimhae-terminal': ['gimhae-airport', { emissive: [1, .92, .78], flat: true }],
+  'hospital-pusan-univ': ['univ-hospital', { emissive: [1, .92, .78], flat: true }],
+  'busan-museum-of-contemporary-art': ['eulsuk-museum', { emissive: [1, .92, .78], flat: true }],
+  'terminal-busan-sasang': ['sasang-terminal', { emissive: [1, .9, .72], flat: true }],
 };
 const only = process.argv.slice(2);
 for (const [id, [file, opts]] of Object.entries(AREA)) {

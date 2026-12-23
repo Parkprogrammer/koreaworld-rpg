@@ -1,0 +1,19 @@
+{
+  "id": "beach-busan-gwangalli",
+  "kind": "landmark",
+  "name": "Busan Gwangalli Beach Plaza (부산 광안리 해수욕장 광장)",
+  "files": [
+    "models/heroes/beach-busan-gwangalli.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.119416,
+    35.1534163
+  ],
+  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. Moved about 76 m east from a ground bump onto the open sand. Shore line and road direction from OpenStreetMap contributors (ODbL). Estimated: the whole design (steps, paving, sails, name letters, light column, board rack, lookout) stands for the beach front square and is not surveyed."
+}

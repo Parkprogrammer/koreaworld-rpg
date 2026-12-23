@@ -1,0 +1,19 @@
+{
+  "id": "culture-gyeongju-arts",
+  "kind": "landmark",
+  "name": "Gyeongju Arts Center (경주예술의전당)",
+  "files": [
+    "models/heroes/culture-gyeongju-arts.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.206279,
+    35.8622
+  ],
+  "notes": "Opened 2010, 21,232 m2, glass, steel and concrete from https://www.archdaily.com/356854/gyeongju-arts-center-samoo-architects-and-engineers; plan, angle and position of both buildings from OpenStreetMap (ODbL). Heights, facade fins, windows, link hall and roof volumes are estimated."
+}

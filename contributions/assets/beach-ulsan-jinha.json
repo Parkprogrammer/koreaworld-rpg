@@ -1,0 +1,19 @@
+{
+  "id": "beach-ulsan-jinha",
+  "kind": "landmark",
+  "name": "Ulsan Jinha Surf Beach Plaza (울산 진하 해수욕장 서핑광장)",
+  "files": [
+    "models/heroes/beach-ulsan-jinha.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.346145,
+    35.383489
+  ],
+  "notes": "Place names and ground: OpenStreetMap contributors (ODbL) and Terrarium elevation tiles. The beach front square, stage, surf hut, board sculpture, name letters, lifeguard tower and parasols are an estimated design for this shore, not a survey of real structures."
+}

@@ -49,6 +49,10 @@
       ]
     }
   ],
+  "own": {
+    "hyanggyo-busan-dongnae": "lecture",
+    "hyanggyo-gyeongju": "grand"
+  },
   "landmarks": [
     {
       "category": "hyanggyo-confucian",
@@ -126,84 +130,6 @@
       "i18n": {
         "전주향교": "Jeonju Hyanggyo Confucian School",
         "전북 전주시": "Jeonju, Jeonbuk"
-      }
-    },
-    {
-      "category": "hyanggyo-confucian",
-      "variant": "grand",
-      "hero": {
-        "id": "hyanggyo-gyeongju",
-        "name": "경주향교",
-        "gu": "경북 경주시",
-        "lat": 35.82725,
-        "lon": 129.2126,
-        "h": 11.13,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 40,
-      "meta": {
-        "id": "hyanggyo-gyeongju",
-        "r": 31,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.15,
-        "glb": "models/heroes/shared-kr-hyanggyo-grand.glb",
-        "ry": 0.05,
-        "scale": 1.05,
-        "coll": [
-          [
-            -12.08,
-            12.08,
-            -14.18,
-            -4.73,
-            11.13
-          ],
-          [
-            -17.32,
-            -11.03,
-            -2.63,
-            7.35,
-            5.67
-          ],
-          [
-            11.03,
-            17.32,
-            -2.63,
-            7.35,
-            5.67
-          ],
-          [
-            -8.93,
-            -2.94,
-            8.61,
-            11.55,
-            6.72
-          ],
-          [
-            2.94,
-            8.93,
-            8.61,
-            11.55,
-            6.72
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.82725,
-        129.2126,
-        26,
-        "지방향교 경주향교"
-      ],
-      "i18n": {
-        "경주향교": "Gyeongju Hyanggyo Confucian School",
-        "경북 경주시": "Gyeongju, Gyeongbuk"
       }
     },
     {
@@ -509,77 +435,6 @@
       "i18n": {
         "대구향교": "Daegu Hyanggyo Confucian School",
         "대구 중구": "Jung-gu, Daegu"
-      }
-    },
-    {
-      "category": "hyanggyo-confucian",
-      "variant": "lecture",
-      "hero": {
-        "id": "hyanggyo-busan-dongnae",
-        "name": "부산 동래향교",
-        "gu": "부산 동래구",
-        "lat": 35.2116,
-        "lon": 129.0806,
-        "h": 9.38,
-        "exclusionRadius": 21,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 10.98,
-      "meta": {
-        "id": "hyanggyo-busan-dongnae",
-        "r": 26,
-        "far": false,
-        "near": 1350,
-        "pre": 270,
-        "ev": 540,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.15,
-        "glb": "models/heroes/shared-kr-hyanggyo-lecture.glb",
-        "ry": 0.35,
-        "scale": 1.02,
-        "coll": [
-          [
-            -10.71,
-            10.71,
-            -9.69,
-            -0.51,
-            9.38
-          ],
-          [
-            -7.65,
-            -2.24,
-            9.18,
-            12.44,
-            6.73
-          ],
-          [
-            2.24,
-            7.65,
-            9.18,
-            12.44,
-            6.73
-          ],
-          [
-            11.22,
-            15.81,
-            1.02,
-            5.1,
-            4.9
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.2116,
-        129.0806,
-        23,
-        "향교명륜당 부산 동래향교"
-      ],
-      "i18n": {
-        "부산 동래향교": "Busan Dongnae Hyanggyo Confucian School",
-        "부산 동래구": "Dongnae-gu, Busan"
       }
     },
     {

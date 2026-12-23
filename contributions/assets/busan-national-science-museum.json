@@ -1,0 +1,19 @@
+{
+  "id": "busan-national-science-museum",
+  "kind": "landmark",
+  "name": "Busan National Science Museum (국립부산과학관)",
+  "files": [
+    "models/heroes/busan-national-science-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.2128133,
+    35.2041296
+  ],
+  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. Outlines of the main hall, planetarium and camp hall and the 23 m height from OpenStreetMap contributors (ODbL). Ship motif, four floors, separate planetarium and top floor observatory: https://www.busan.go.kr/news/storyreport/view?dataNo=67858. Estimated: lean of the walls, roof rise at the bows, windows, colours, dome shape, roof plant and mast, camp hall height."
+}

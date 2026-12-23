@@ -1,0 +1,19 @@
+{
+  "id": "lake-yongji-changwon",
+  "kind": "landmark",
+  "name": "Changwon Yongji Lake Park Viewing Deck (창원 용지호수공원 전망데크)",
+  "files": [
+    "models/heroes/lake-yongji-changwon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.681,
+    35.2322
+  ],
+  "notes": "Lakeside building outline and 4.5 m height from the map footprint (ODbL); lake path and music fountain from https://www.ktriptips.com/kor/tourspot/2656383. Decks, boardwalk, shade ring, jet pattern and lights are estimated."
+}

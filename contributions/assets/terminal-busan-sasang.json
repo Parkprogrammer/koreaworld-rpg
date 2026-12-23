@@ -1,0 +1,19 @@
+{
+  "id": "terminal-busan-sasang",
+  "kind": "landmark",
+  "name": "Busan Seobu Intercity Bus Terminal (부산 서부 시외버스터미널)",
+  "files": [
+    "models/heroes/terminal-busan-sasang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.98252,
+    35.16325
+  ],
+  "notes": "Plan and 23.5 m height from the OpenStreetMap footprint (ODbL) on the north-west side of Sasang crossing, picked as the terminal by its size and place; position moved about 300 m east onto it. Tickets and boarding are on the ground floor beside the shops per https://www.busannavi.net/en/?p=4427. Floor count, facades, gate canopies, signs and colours are estimated."
+}

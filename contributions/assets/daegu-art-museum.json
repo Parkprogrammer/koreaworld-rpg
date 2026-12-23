@@ -1,0 +1,19 @@
+{
+  "id": "daegu-art-museum",
+  "kind": "landmark",
+  "name": "Daegu Art Museum (대구미술관)",
+  "files": [
+    "models/heroes/daegu-art-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.6742,
+    35.82687
+  ],
+  "notes": "Plan from OpenStreetMap contributors (ODbL). One basement and three upper floors and the 15 x 55 x 20 m entrance hall: https://www.imaeil.com/page/view/2011051815023280893 . Fronts, colours, roof lights, side doors and floor levels on the slope are estimated."
+}

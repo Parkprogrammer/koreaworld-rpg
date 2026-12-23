@@ -1,0 +1,19 @@
+{
+  "id": "beach-busan-dadaepo",
+  "kind": "landmark",
+  "name": "Busan Dadaepo Beach Boardwalk (부산 다대포 해수욕장 데크)",
+  "files": [
+    "models/heroes/beach-busan-dadaepo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.9632667,
+    35.0470056
+  ],
+  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. A stretch of about 170 m of the timber trail in the reed bed behind the beach, moved about 254 m west to where the land cover changes from sand to grass. The real trail is 653 m long: https://news-wa.com/article/travel/tour-korea/2026/11/25/20261125500049. Estimated: exact course, width, height, rails, rest deck, lookout and reeds."
+}

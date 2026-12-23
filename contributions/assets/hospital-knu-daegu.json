@@ -1,0 +1,19 @@
+{
+  "id": "hospital-knu-daegu",
+  "kind": "landmark",
+  "name": "Kyungpook National University Hospital, Daegu (경북대학교병원)",
+  "files": [
+    "models/heroes/hospital-knu-daegu.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.60432,
+    35.866731
+  ],
+  "notes": "Red brick on granite, arched central porch, square tower with pyramid roof, dormers, flat arches below and round arches above, L plan: https://encykorea.aks.ac.kr/Article/E0067062 . Length and bearing follow a two-storey OpenStreetMap outline (ODbL) judged to be this building. Heights, bay count, tower size and colours are estimated."
+}

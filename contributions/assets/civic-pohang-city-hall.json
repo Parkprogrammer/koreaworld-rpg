@@ -1,0 +1,19 @@
+{
+  "id": "civic-pohang-city-hall",
+  "kind": "landmark",
+  "name": "Pohang City Hall (포항시청)",
+  "files": [
+    "models/heroes/civic-pohang-city-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.3435,
+    36.019
+  ],
+  "notes": "14 floors above ground, 3 below, 54,160 m2 from https://www.imaeil.com/page/view/2006112909153415661 and https://skyscraperpage.com/b133633; street angle from OpenStreetMap (ODbL). The outline, heights, facade, roof canopy, podium and round council hall are estimated."
+}

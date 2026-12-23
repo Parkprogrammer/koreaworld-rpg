@@ -1,0 +1,19 @@
+{
+  "id": "tomb-gyeongju-muyeol",
+  "kind": "landmark",
+  "name": "Gyeongju Tomb of King Taejong Muyeol (경주 태종무열왕릉)",
+  "files": [
+    "models/heroes/tomb-gyeongju-muyeol.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.188548,
+    35.825134
+  ],
+  "notes": "Mound 112 m round and about 13 m high with a ring of natural stones: https://encykorea.aks.ac.kr/Article/E0032815. Tortoise base and dragon capstone, 2.1 m together: https://encykorea.aks.ac.kr/Article/E0032864. Mound profile, altar, name stone, the pavilion and its place are estimated."
+}

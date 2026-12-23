@@ -1,0 +1,19 @@
+{
+  "id": "daegu-suseong-baseball",
+  "kind": "landmark",
+  "name": "Daegu Baseball Stadium (대구 야구장)",
+  "files": [
+    "models/heroes/daegu-suseong-baseball.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.681307,
+    35.841001
+  ],
+  "notes": "Octagonal outline and bearing from OpenStreetMap (ODbL). Field size (99.5 m lines, 122.5 m centre) from published dimensions of the park. The direction of home plate, stand levels, roof, scoreboard, light towers, colours, field level and the stone terraces on the hillside are estimated."
+}
