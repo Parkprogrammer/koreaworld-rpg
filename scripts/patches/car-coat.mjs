@@ -107,7 +107,7 @@ if(ctGap){material.specularColorBlended=vec3(0.);material.specularF90=0.;}
 // melted the bonnet, the wipers and heaters keep the glass free, and its flanks are grey with salt spray. Shares are estimates.
 // ctLat: how far the face looks to the side. ctBox: belt line, top of the glass, rear and front end of the glass. ctCab 0: trucks and buses, every high flat face is roof.
 const snow = `
-if(uVSnow>0.){
+if(uVSnow*ctWhole>0.){
   float up=dot(normal,ctUp),c=uVSnow,y=ctP.y,h=ctBox.y-ctBox.x;
   float roof=ctCab>0.?smoothstep(ctBox.x+.62*h,ctBox.x+.85*h,y):smoothstep(1.,1.5,y);
   float tail=ctCab>0.?1.-smoothstep(ctBox.z-.1,ctBox.z+.25,ctP.z):0.,glass=ctKind>1.5&&ctKind<2.5?1.:0.;
@@ -311,13 +311,14 @@ ctKind=vLv<.5?4.:vC.a<.5&&max(diffuseColor.r,diffuseColor.g)>.09?1.:0.;
 // windows of trucks and work vehicles have no mark of their own: dark blue, above the belt line
 if(vLv>.5&&vC.a<.5&&ctP.y>.9&&diffuseColor.b<.3&&diffuseColor.b>.02&&diffuseColor.b>1.25*diffuseColor.r&&diffuseColor.b>1.02*diffuseColor.g){ctKind=1.;diffuseColor.rgb*=.3;}
 #endif
-if(uW.y>0.&&vLv>.5&&ctP.y<1.1){
+if(uW.y>0.&&vLv>.5&&ctP.y<1.1&&vC.r>=0.){
   float e=9.;
   for(int i=0;i<5;i++)e=min(e,length(vec2(ctP.z-uA[i],ctP.y-uW.x))/uW.y);
   ctArch=1.-smoothstep(1.02,1.34,e);
   // spokes modelled as loose pieces keep the body colour of the instance: take it out again
   if(e<.96&&vB.a<.5&&uW.z>0.&&abs(ctP.x)>uW.z-.12){ctKind=4.;diffuseColor.rgb=min(diffuseColor.rgb/max(vC.rgb,vec3(.01)),vec3(.6));}
 }
+float ctWhole=1.;if(vC.r<0.){float bs=.5+.25*sin(vP.x*3.1+vP.z*1.7)+.25*sin(vP.z*4.3-vP.y*5.2+1.3);ctKind=ctWhole=0.;diffuseColor.rgb=vec3(.024+.03*bs)*vec3(1.2-.2*bs,1.,.9);totalEmissiveRadiance=vec3(0.);} // burnt out (public/traffic-ext/vehicle-wear.js): soot, no paint, no snow
 vec4 ctBox=vec4(uCab[1],uCab[2],uCab[4],uCab[5]);float ctCab=uCab[3]==1.?1.:0.,ctPark=1.-pkd,ctLat=abs(cabO(normal).x);
 ${surface.replace('CT_NIGHT', night('n', 'step(.5,pkd)')).replace('CT_SNOW', snow).replace('CT_LAMP', lampOnSnow)}
 #endif`, `
@@ -332,6 +333,7 @@ varying vec3 vCar;
 #endif`, `
 #ifdef CAR_COAT
 vec3 ctP=vCar;float ctSeed=.3,ctArch=0.,ctKind=vCoat<.5?0.:min(vCoat,3.);
+float ctWhole=1.;
 vec4 ctBox=vec4(.95,1.4,-1.7,1.3);float ctCab=1.,ctPark=0.,ctLat=0.; // estimate, a middle-sized car: the parts have no cabin box
 ${surface.replace('CT_NIGHT', night('fleetNight', '1.')).replace('CT_SNOW', snow).replace('CT_LAMP', '')}
 #endif`, `

@@ -14,6 +14,7 @@ import { fishingBoat, coastalFerry } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
 import { openBoat, glassMaterial } from '../traffic-ext/boat-cabins.js';
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
+import { wear } from '../traffic-ext/vehicle-wear.js';
 const { hypot, sin, cos, PI, floor } = Math;
 
 export function createPortBoats({ THREE, scene, assetUrl }) {
@@ -115,11 +116,11 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
         // 잔물결에 살짝 흔들림(어선만 눈에 띄게)
         const ph = t0 * (k ? 0.5 : 1.1) + i * 1.7, roll = sin(ph) * (k ? 0.006 : 0.03), pitch = sin(ph * 0.7 + 1) * (k ? 0.004 : 0.015);
         Q.setFromAxisAngle(Y, D.yaw[i]).multiply(QR.setFromEuler(E.set(pitch, 0, roll)));
-        V.set(D.x[i], sin(ph * 0.8) * (k ? 0.03 : 0.07), D.z[i]); M.compose(V, Q, Sc); m.setMatrixAt(q, M); if (j < o) room[1].setMatrixAt(0, M);
+        V.set(D.x[i], sin(ph * 0.8) * (k ? 0.03 : 0.07) - wear().sunk('port-' + i), D.z[i]); M.compose(V, Q, Sc); m.setMatrixAt(q, M); if (j < o) room[1].setMatrixAt(0, M);
         if (open) { openGlass.setMatrixAt(0, M); openMesh.instanceMatrix.needsUpdate = openGlass.instanceMatrix.needsUpdate = true; (j < top ? fine[1] : meshes[1]).setMatrixAt(j < top ? j : j - top, HIDE); }
         if (j < near && solids) {
           let b = bodies.get(i); const parts = open ? cabin : SHAPES[k ? 'coastalFerry' : 'fishingBoat'];
-          if (b?.parts !== parts) { if (b) solids.remove(b); bodies.set(i, b = solids.add(parts)); }
+          if (b?.parts !== parts) { if (b) solids.remove(b); bodies.set(i, b = solids.add(parts, k ? 'coastalFerry' : 'fishingBoat', 'port-' + i)); }
           solids.move(b, V.x, V.y, V.z, sin(D.yaw[i]), cos(D.yaw[i]), -sin(pitch), sin(roll)); b.seen = t0;
         }
         if (!k) { const T = TINT[i & 3]; m.instanceColor.setXYZ(q, T[0], T[1], T[2]); }
@@ -136,7 +137,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
   // 직접 모는 어선(app-ext/fleet-boat.js): 가까운 어선을 찾고, 타고 나가면 그 자리를 비운다
   api.near = (x, z, r) => {
     let best = null;
-    for (let j = 0; j < nNear[0]; j++) { const i = sel[0][j], d = hypot(D.x[i] - x, D.z[i] - z); if (d < r && d < (best?.d ?? 1e9) && !gone.has(i)) best = { i, d, x: D.x[i], z: D.z[i], yaw: D.yaw[i], tint: TINT[i & 3] }; }
+    for (let j = 0; j < nNear[0]; j++) { const i = sel[0][j], d = hypot(D.x[i] - x, D.z[i] - z); if (d < r && d < (best?.d ?? 1e9) && !gone.has(i) && wear().pace('port-' + i)) best = { i, d, x: D.x[i], z: D.z[i], yaw: D.yaw[i], tint: TINT[i & 3] }; }
     return best;
   };
   api.moored = (x, z, r) => { const R = r * r; for (const k of sel) for (const i of k) if ((D.x[i] - x) ** 2 + (D.z[i] - z) ** 2 < R) return true; return false; };
