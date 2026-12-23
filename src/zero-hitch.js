@@ -142,6 +142,13 @@ export function createZeroHitch({ renderer, scene, camera }) {
       else try { rbd0.call(renderer, cam, sc, geo, mat.plain, obj, grp); } catch (e2) { if (e2 !== SKIP) throw e2; skips++; }
     } finally { catching = patient = false; }
   };
+  // Has everything visible of `root` been drawn in the main scene, each part with the material it has now? A new body takes the
+  // place of the earlier one only then (public/people/player.js). Without the skipping above nothing is ever left out.
+  const drawnOnce = root => {
+    if (!skipOk) return true;
+    let whole = root.visible; if (whole) root.traverseVisible(o => { if (whole && o.isMesh && !(o.count === 0)) for (const m of [].concat(o.material)) if (m?.visible && !shown.get(o)?.has(m)) whole = false; });
+    return whole;
+  };
   const unhook = () => { if (renderer?.renderBufferDirect === rbd) renderer.renderBufferDirect = rbd0; };
   const skipOff = () => { if (!skipOk) return; skipOk = false; if (!gl) unhook(); if (hooked) delete hooked.push; };
   if (skipOk || rbd0 && gl) renderer.renderBufferDirect = rbd;
@@ -325,5 +332,5 @@ export function createZeroHitch({ renderer, scene, camera }) {
     warmObj = () => Promise.resolve();
   }
 
-  return { renderFrame, partial, whenWhole, warmHidden, updateFrustum, prewarmShaders, prewarmSteps, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs, skipping: skipOk, skips: lastSkips }; } };
+  return { renderFrame, partial, whenWhole, drawnOnce, warmHidden, updateFrustum, prewarmShaders, prewarmSteps, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs, skipping: skipOk, skips: lastSkips }; } };
 }
