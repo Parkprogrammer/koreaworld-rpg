@@ -2,7 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
-const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
+const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -129,6 +129,26 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
   const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard|planter/;
   const CLEAN = /convenience-front|rooftop-sign|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  // Park fountains: the model's water is frozen. Its two colours (scripts/lib/facility-props/water.mjs) are used by nothing else
+  // there, so those triangles are left out of every version, and near a fountain fountains.js draws moving jets instead.
+  const FOUNTAIN = /^plaza-fountain-/, SPRAY = [[.651, .776, .823], [.738, .823, .839]];
+  function dry(g) {
+    const c = g.attributes.color, ix = g.index, keep = [];
+    for (let k = 0; k < ix.count; k += 3) {
+      const v = ix.getX(k);
+      if (!SPRAY.some(([r, y, b]) => Mabs(c.getX(v) - r) + Mabs(c.getY(v) - y) + Mabs(c.getZ(v) - b) < .02)) keep.push(v, ix.getX(k + 1), ix.getX(k + 2));
+    }
+    g.setIndex(keep);
+  }
+  let water = null, waterAt = 0;
+  function runFountains(p, on) {
+    if (water) return water.update?.(p, on);
+    const slots = meshes.map((m, i) => [m, meta.files[i]]).filter(([m, f]) => m && FOUNTAIN.test(f));
+    if (!importExt || performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
+    water = importExt('fountains.js')
+      .then(F => { water = disposed ? {} : F.propFountains(THREE, scene, slots.map(([m, f]) => [m, /rect/.test(f)])); })
+      .catch(() => { water = null; waterAt = performance.now() + 30000; });
+  }
   // 화단(sedge-planter)의 겨울: 사초 잎은 마른 짚색, 가장자리 꽃은 흙 속으로 접는다. 잎이 지는 철(src/season.js 'bare')은 바깥에서 받는다(이 파일은 import하지 않는다)
   const bare = __lib.season?.().k === 'bare';
   const wither = g => {
@@ -143,6 +163,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   };
   const strut = (i, g) => {
     if (bare && meta.files[i] === 'sedge-planter') wither(g);
+    if (FOUNTAIN.test(meta.files[i])) dry(g);
     if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
     // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
     //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
@@ -791,6 +812,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
       fold?.show(!lite && !shOpen && !!meshes[shI]?.count);
       docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
+      if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -815,6 +837,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       docks?.dispose();
+      water?.dispose?.();
       mat.dispose(); bmat?.dispose();
     },
   };
