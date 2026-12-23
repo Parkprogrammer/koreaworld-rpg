@@ -11708,6 +11708,7 @@
   "눈 온다! 밖에서 좀 걸어 볼까": "It's snowing! Maybe a walk outside",
   "퇴근하고 운동 한 판": "Off work. Time for a workout",
   "한 달(추정): 실수령 {i}, 이 몸이 내는 생활비 {c}, 저축 {s}.": "Per month (estimate): take-home {i}, living costs this body pays {c}, savings {s}.",
+  "이 집이 모아 둔 돈은 {v}쯤입니다(추정, 집값과 보증금 제외).": "This household has about {v} saved (estimate, home value and deposit not counted).",
   "한 달(추정): 실수령 {i}, 이 몸이 내는 생활비 {c}. 모자라는 {s}은 저축에서 씁니다.": "Per month (estimate): take-home {i}, living costs this body pays {c}. The missing {s} comes from savings.",
   "맞벌이 가구라 배우자가 {v}를 벌어 생활비를 나눕니다.": "Dual-income household: the spouse earns {v} and shares the living costs.",
   "외벌이 가구라 이 몸이 생활비를 거의 다 냅니다.": "Single-income household: this body pays almost all living costs.",

@@ -292,6 +292,19 @@ export const spendRate = (income, size) => (Math.max(0, income) / (SPEND_REF * 1
 // 월급날부터 다음 월급날까지 같은 달로 본다 (생활비를 월급날에 그만큼 떼어 두므로, 휴일로 당겨지는 며칠까지 넉넉히)
 const spendCycle = (n, t) => { const k = kd(t - (pays20(n, t) ? 16 : 21) * 864e5); return k.y * 12 + k.m; };
 const spendLuck = (n, cycle) => { const s = 'sp' + (n.uuid || n.name || '') + ':' + cycle, z = Math.sqrt(-2 * Math.log(1 - unit(s))) * Math.cos(2 * Math.PI * unit(s + 'b')); return Math.exp(SPEND_SD * Math.max(-2.5, Math.min(2.5, z)) - SPEND_SD * SPEND_SD / 2); };
+// 가구가 모아 둔 돈(저축액, 만원). 전월세 보증금과 집값은 뺀 값이다. 157회차
+//   2026년 가계금융복지조사(2026년 3월 말, 가구주 나이별 평균): 29세 이하 3,913, 30대 7,715, 40대 12,028, 전체 11,044
+//   50대와 60세 이상은 기사에 없어 평균 자산과 실물자산 비중에서 어림한 추정. STOCK_INC 는 같은 조사의 나이별 가구소득(연, 세전)
+//   같은 나이 안의 차이는 추정: 소득 탄력성 STOCK_EL, 로그 표준편차 STOCK_SD (조사의 순자산 평균 / 중앙값 2.05배에서 어림)
+export const STOCK = [3913, 7715, 12028, 14350, 10260], STOCK_INC = [4715, 7437, 9619, 9852, 5866], STOCK_EL = .7, STOCK_SD = 1.05;
+const STOCK_NET = .7; /* 모형의 실수령을 조사의 세전 가구소득에 맞추는 비율 (서울 거리 시민으로 재어 고른 추정. 모형에는 이자, 임대, 자녀가 주는 돈이 없다) */
+/** 가구가 모아 둔 돈(원, 추정). income 은 가구의 한 달 실수령(원) */
+export function stockOf(n, income) {
+  const i = Math.max(0, Math.min(4, Math.floor((+n.age || 35) / 10) - 2)), s = 'st' + (n.uuid || n.name || '');
+  const z = Math.sqrt(-2 * Math.log(1 - unit(s))) * Math.cos(2 * Math.PI * unit(s + 'b'));
+  const r = Math.max(.05, income * 12 / 1e4 / (STOCK_INC[i] * STOCK_NET)) ** STOCK_EL;
+  return Math.round(STOCK[i] * r * Math.exp(STOCK_SD * Math.max(-2.5, Math.min(2.5, z)) - STOCK_SD * STOCK_SD / 2)) * 1e4;
+}
 export function monthOf(n, now = null) {
   const t = now ?? Date.now();
   const job = payroll(n), gross = payOf(n, t) * 1e4, pc = job ? takeHome(gross, t, n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
@@ -304,7 +317,7 @@ export function monthOf(n, now = null) {
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const tn = tenureOf(n, reg.id); /* 자가, 전세, 월세, 무상 (시도와 거처 종류로 고정, 추정) */
   const hs = !job && ((+n.age || 35) < 19 || ((+n.age || 35) < 25 && withParents(n))) ? 0 : housingShareOf(reg, tn, publicRent(n, reg.id, tn)); /* 공공임대는 시세보다 싸게(lib/tenure.js PUBLIC_SIDO) */ /* 용돈 받는 아이, 부모와 사는 학생은 주거비를 내지 않음 */
-  // 부모와 살거나 용돈, 생계급여로 지내는 몸은 받은 돈 안에서 쓴다. 그 밖은 가구 소득을 따라 쓰고, 모자라는 달은 모아 둔 돈에서 (모아 둔 돈의 크기는 세지 않는 단순화)
+  // 부모와 살거나 용돈, 생계급여로 지내는 몸은 받은 돈 안에서 쓴다. 그 밖은 가구 소득을 따라 쓰고, 모자라는 달은 모아 둔 돈(stockOf)에서. 다달이 줄고 느는 것은 세지 않는 단순화
   const kept = (+n.age || 35) < 25 && !job || (+n.age || 35) < 40 && withParents(n) || onLivelihood(n, t), inc = net + pen;
   const usual = kept ? Math.min(inc * (job ? APC : 0.95), rawC) : (rawC - util.extraWon * share) * spendRate(inc + (sp?.net || 0), fam.length + 1), rent = Math.min(usual * hs, inc);
   const C = kept ? usual : Math.min(inc * SPEND_MAX, rent + (usual - usual * hs) * (now != null ? spendLuck(n, spendCycle(n, t)) : 1) + util.extraWon * share); /* 집세는 달마다 같고, 나머지와 난방비가 달마다 다르다 */
@@ -318,7 +331,7 @@ export function monthOf(n, now = null) {
   const ei = eitcOf(gross, sp, job, month);
   // 설날, 추석 앞 월급날이면 회사에 따라 명절 상여(kr-paycheck holBonus, 추정)
   const hb = wj && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
-  return { net, pen, C, save: net + pen - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
+  return { net, pen, C, save: net + pen - C, stock: kept ? 0 : stockOf(n, inc + (sp?.net || 0)), sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
 }
 // 자녀(familyOf 'ch', 한 명으로 단순화) 나이 어림: 부모 나이에서 그 해의 평균 출산 연령(출생통계: 어머니 1995년 27.9세, 2024년 33.7세, 아버지 31.1세, 36.1세. 사이는 직선, 25세 아래로는 내리지 않음)을
 //   빼고 앞뒤 3살(추정). 지갑(아동수당)과 집에 있는 아이(famPerson)가 같은 값을 쓴다. 156회차

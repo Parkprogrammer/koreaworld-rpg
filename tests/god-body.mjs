@@ -531,3 +531,17 @@ console.log('god-body family and wallet: ok');
   const at = g => by[g].reduce((s, v) => s + v, 0) / by[g].length;
   assert.ok(Math.abs(at(41) - 32.5) < 1.5 && Math.abs(at(59) - 28) < 1.5, `mothers were ${at(41).toFixed(1)} (now 41) and ${at(59).toFixed(1)} (now 59) at birth`);
 }
+// 가구가 모아 둔 돈: 나이별 평균이 조사와 비슷하고, 소득을 따라가고, 달이 바뀌어도 같다. 받은 돈 안에서 사는 사람은 0
+{
+  const { stockOf, STOCK, STOCK_INC, monthOf } = await import('../public/god/body.js');
+  for (let i = 0; i < 5; i++) {
+    const age = 25 + i * 10, pay = STOCK_INC[i] * .7 * 1e4 / 12;
+    let s = 0; for (let k = 0; k < 4000; k++) s += stockOf({ uuid: 'stock' + k, age }, pay) / 1e4;
+    assert.ok(Math.abs(s / 4000 / STOCK[i] - 1) < .1, `savings at ${age}: ${(s / 4000).toFixed(0)} vs ${STOCK[i]}`);
+  }
+  const n = { uuid: 'stock-a', age: 45, occupation: '사무원', family_type: '배우자와 거주' };
+  assert.ok(stockOf(n, 6e6) > stockOf(n, 3e6));
+  const a = monthOf(n, Date.UTC(2026, 6, 12)).stock;
+  assert.ok(a > 0 && a === monthOf(n, Date.UTC(2026, 9, 12)).stock, 'savings do not jump between months');
+  assert.equal(monthOf({ uuid: 'stock-b', age: 15, occupation: '학생', family_type: '부모와 동거' }, Date.UTC(2026, 6, 12)).stock, 0);
+}
