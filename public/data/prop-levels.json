@@ -11,7 +11,7 @@
 "building-glass-canopy": {"std":424,"hi":1176,"room":[1572,3528],"far":150},
 "church-cross": {"std":660,"hi":1244,"room":[2404,3732],"far":290},
 "clothes-bin": {"std":202,"hi":290,"room":[512,870],"far":36},
-"commercial-awning": {"std":640,"hi":1036,"room":[2048,3108],"far":214},
+"commercial-awning": {"std":1128,"hi":2071,"room":[5173,6213],"far":290},
 "curve-chevron": {"std":142,"hi":156,"room":[264,468],"far":78},
 "ddareungi-station": {"std":1420,"hi":2476,"room":[3108,7428],"far":362},
 "gas-canopy-etc": {"std":2552,"hi":4460,"room":[6716,13380],"far":368},
