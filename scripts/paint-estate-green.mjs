@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lays lawn into the terrain cover where public/data/seoul-estate-green.bin lists planted ground of an apartment estate.
-// Only plain urban ground (cover 0) becomes planted lawn (5, few sown trees, the rest
-// come from park-planting.js). Heights and every other cover stay. Running it again changes nothing.
+// Only plain urban ground (cover 0) becomes estate lawn (32, no sown trees:
+// they come from park-planting.js). Heights and every other cover stay. Running it again changes nothing.
 //   node scripts/paint-estate-green.mjs [--check]
 // Afterwards: node scripts/build-playgrounds.mjs
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ for (const key of terrain.tiles) {
     const x = tx * 1000 + (i - halo) * cell, z = tz * 1000 + (j - halo) * cell, a = Math.floor(x / TILE), b = Math.floor(z / TILE);
     const yard = yards.get(`e${a},${b}`);
     if (!yard || !greenAt(yard, x - a * TILE, z - b * TILE)) continue;
-    buf[cover + j * n + i] = 5;
+    buf[cover + j * n + i] = 32;
     changed++;
   }
   if (!changed) continue;
