@@ -19,7 +19,7 @@ The lot outside the bend of Changeop-ro 40beon-gil was an empty paved slope. It 
 
 ## 비용 / Cost
 
-7,762 triangles near, 2,884 beyond 230 m or on low quality, 3 draw calls, 0.26 MB.
+7,762 triangles near, 2,884 beyond 230 m or on low quality, 2 draw calls, 0.27 MB.
 
 ## 재생성 / Rebuild
 

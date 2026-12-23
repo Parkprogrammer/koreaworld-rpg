@@ -28529,8 +28529,8 @@
     {
       "path": "models/heroes/pangyo-it-center.glb",
       "watermarkId": "models/heroes/pangyo-it-center.glb",
-      "sha256": "3598ca104e06d65d808d175bfc3ceb55be890240c8d08ebf455d8e7c712861f1",
-      "bytes": 259200,
+      "sha256": "65d831cde7bc32c5b449557d21345bbeb76034c7d13268cf0bc2b9c159d138d2",
+      "bytes": 272416,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
