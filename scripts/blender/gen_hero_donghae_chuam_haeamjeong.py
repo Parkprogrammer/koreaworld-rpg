@@ -77,7 +77,7 @@ def build():
     PALETTE.update(tile=(.085, .094, .108), ridge=(.17, .175, .18), jade=(.075, .19, .135), wood=(.2, .04, .024))
     k = Kit(ID, 22)
     giwa(k, 0, 0, 0, -.09, 10.2, 4.6, 2.75, 2.9, True)
-    giwa(k, 10, .2, -42, 1.2, 5.4, 3.3, 2.7, 2.6, False)
+    giwa(k, 10, -.8, -42, 1.2, 5.4, 3.3, 2.7, 2.6, False)
     # Low rubble wall behind the hall, stepping stones and pines between the two.
     for i in range(26):
         k.box('8d8678', -11.5 + i * .9, -1.5, -6.2 + .25 * (i % 2), .95, 2.5 + .12 * (i % 3), .55, vary=.14, yaw=.05 * (i % 3))

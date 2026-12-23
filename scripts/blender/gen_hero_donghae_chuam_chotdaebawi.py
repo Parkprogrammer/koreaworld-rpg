@@ -103,7 +103,7 @@ def bridge(k):
         k.box('9b988f', 0, y - 11, end + sgn * 2.4, 4.6, 10.95, 5.6, shade=lambda x, yy, z: .7 if yy < y - 5 else 1)
         for h in (3.4, 7.6):
             k.box(FRAME, 0, y + h, end, 3.2, .4, .4, bottom=True)
-        k.steps('a5a197', (0, y - 3.2, end + sgn * 11.5), (0, y - .05, end + sgn * 5.2), 2.4, 18, skirt=2.5)
+        k.steps('a5a197', (0, y - 3.2, end + sgn * 11.5), (0, y - .05, end + sgn * 5.2), 2.4, 18, skirt=4.5)
         for s in (-1, 1):
             k.rail(FRAME, [(s * 1.25, y - 3.2, end + sgn * 11.5), (s * 1.25, y, end + sgn * 5.2), (s * 1.25, y, end + sgn * .3)], 1.1, 1.6, rows=(1, .55))
     k.pop()

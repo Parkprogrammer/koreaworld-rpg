@@ -49,7 +49,8 @@ def sea_deck(k):
         for s in (left, right):
             x, _, z = s[i]
             k.lathe('ffe3b0', x, z, [(y + 1.3, .07), (y + 1.55, .07)], 6, glow=True)
-    # Seawall landing.
+    # Seawall landing, with steps up from the shore walk.
+    k.steps('a5a197', (x0 - 15.5, y - 3.2, z0), (x0 - 10, y - .02, z0), 6, 18, skirt=3)
     k.prism('8f8c84', [(x0 - 10, z0 - 5), (x0 + .5, z0 - 4), (x0 + .5, z0 + 4), (x0 - 10, z0 + 5)], SEA - 4, y - .02, shade=lambda x, yy, z: .75 if yy < y - 1 else 1)
     k.rail(FRAME, [(x0 - 9.6, y, z0 - 4.8), (x0, y, z0 - 3.9), (x0 + .2, y, z0 - 1.8)], 1.15, 1.8)
     k.rail(FRAME, [(x0 - 9.6, y, z0 + 4.8), (x0, y, z0 + 3.9), (x0 + .2, y, z0 + 1.8)], 1.15, 1.8)

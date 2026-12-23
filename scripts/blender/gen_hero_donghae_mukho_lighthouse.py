@@ -431,7 +431,7 @@ TURN = .6  # placement yaw; the lane below follows the slope in map directions
 
 def stair_lane(k):
     k.push(yaw=-TURN)
-    lane = [(3, -.05, 12), (6, -2.6, 20), (9.5, -4.6, 27), (18, -8.6, 36)]
+    lane = [(3, -.05, 12), (6, -4.1, 20), (10, -5.6, 27.5), (18, -8.3, 36)]
     for a, b in zip(lane, lane[1:]):
         k.steps('b3aea2', b, a, 1.9, round((a[1] - b[1]) / .17), skirt=2.5)
         off = 1.0
@@ -439,9 +439,9 @@ def stair_lane(k):
         n = hypot(ux, uz)
         ox, oz = -uz / n * off, ux / n * off
         k.rail('dfe4e4', [(a[0] + ox, a[1], a[2] + oz), (b[0] + ox, b[1], b[2] + oz)], 1, 2.2)
-    lane_house(k, -2.2, -3.3, 24.5, 1.25, 'e9e4d4', '3f6f9a', '6fa7bd')
-    lane_house(k, 13.8, -5.4, 23.2, -.35, 'efe9da', 'a5503c', 'e3b45c')
-    lane_house(k, 8, -8.2, 35.6, .5, 'dfe7e2', '4f7d6a', 'cf8a78', w=6.6, d=4.6)
+    lane_house(k, -2.2, -2.6, 24.5, 1.25, 'e9e4d4', '3f6f9a', '6fa7bd')
+    lane_house(k, 15.2, -5.3, 22.4, -.35, 'efe9da', 'a5503c', 'e3b45c')
+    lane_house(k, 7.4, -5.6, 36.4, .5, 'dfe7e2', '4f7d6a', 'cf8a78', w=6.6, d=4.6)
     k.pop()
 
 

@@ -231,8 +231,8 @@ class Frame {
     this.bar(at(0, .16, h), at(1, .16, h), .08, .08, mul(c, 1.15));
   }
   /** Ridge of stacked tiles along a line, sides paler than the top course. */
-  ridge(pts, w, h, shade = 1) {
-    const s = this.s, top = s.tint(C.ridge, .05, shade), side = s.tint(C.ridgeSide, .06, shade), L = pts.length;
+  ridge(pts, w, h, shade = 1, sideHex = C.ridgeSide) {
+    const s = this.s, top = s.tint(C.ridge, .05, shade), side = s.tint(sideHex, .06, shade), L = pts.length;
     const across = pts.map((_, i) => { const d = norm(sub(pts[Math.min(L - 1, i + 1)], pts[Math.max(0, i - 1)])); return norm(cross(d, [0, 1, 0])); });
     const P = (i, a, y) => [pts[i][0] + across[i][0] * a * w / 2, pts[i][1] + y, pts[i][2] + across[i][2] * a * w / 2];
     for (let i = 1; i < L; i++) {
@@ -266,7 +266,7 @@ export function publish(s, r, { name, en, gu = '강원 강릉시', guEn = 'Gangn
   const book = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { catalog: 'gangwon-gangneung-heritage', landmarks: [] };
   const order = ['gangneung-ojukheon', 'folk-gangneung-seongyojang', 'pavilion-gangneung-haeunjeong', 'lit-gangneung-heogyun', 'hyanggyo-gangneung', 'gangneung-chilsadang'];
   const entry = {
-    hero: { id: s.id, name, gu, lat: s.lat, lon: s.lon, h: +r.maxY.toFixed(2), exclusionRadius: 6, exclusionOutline: outline.map(turn), kr: 1, est: 1 }, demY: s.demY,
+    hero: { id: s.id, name, gu, lat: s.lat, lon: s.lon, h: +r.maxY.toFixed(2), exclusionRadius: Math.ceil(Math.max(...outline.map(p => Math.hypot(...p)))) + 1, exclusionOutline: outline.map(turn), kr: 1, est: 1 }, demY: s.demY,
     meta: { id: s.id, r: reach, far: false, near: 1400, pre: 300, ev: 600, approxFacade: true, approxDims: true, emissiveNight: 1.1, glb: `models/heroes/${s.id}.glb`, ry: s.ry, coll, ...(podiums.length ? { plat: podiums.map(p => ({ pts: p.pts.map(turn), h: p.h })) } : {}), yOff: 0, ...meta },
     treeClear: [s.lat, s.lon, treeR ?? reach, treeLabel ?? name], i18n: { [name]: en, [gu]: guEn },
   };
@@ -463,7 +463,10 @@ export function roof(s, f, { fine = true, simple = false, W, D, yw, P, type, ex,
       f.quad(Q(a, -.44, .02), Q(b, -.44, .02), Q(b, -.02, .02), Q(a, -.02, .02), s.tint(P.barge ?? C.wood, .05), [k, 0, 0]); f.quad(Q(a, -.44, .02), Q(b, -.44, .02), Q(b, -.3, -Math.max(.2, mat ? X - W : .2)), Q(a, -.3, -Math.max(.2, mat ? X - W : .2)), s.tint(P.sof, .04, .5), [0, -1, 0]);
     }
     if (!mat) for (let i = -3; i <= 3; i++) { const pz = i * (Z - dg) * .22, t = sk(Z - Math.abs(pz), gi, -.3)[1], b = lowY; if (t > b + .1) f.quad([k * (gi + .03), b, pz - .035], [k * (gi + .03), b, pz + .035], [k * (gi + .03), t, pz + .035], [k * (gi + .03), t, pz - .035], s.tint(C.wood, .05), [k, 0, 0]); }
-    else { const t = yw + (yy(Z, 9) - yw) * .45; f.box(k * gi - .08, k * gi + .1, t, t + .2, -D * .55, D * .55, s.tint(P.beam, .05, .8), { bottom: true }); f.box(k * gi - .08, k * gi + .1, t, yy(Z, 9) - .2, -.1, .1, s.tint(P.beam, .05, .8)); }
+    else if (P.windBoard) { // boards hung under the barge to shelter the gable
+      const n = 9, yt = pz => sk(Z - Math.abs(pz), gx - .3, -.3)[1], q = i => -D - ez * .35 + (2 * D + ez * .7) * i / n;
+      for (let i = 0; i < n; i++) { const a = q(i), b = q(i + 1), lo = yw - .75; f.quad([k * (gx - .14), lo, a + .02], [k * (gx - .14), lo, b - .02], [k * (gx - .14), yt(b), b - .02], [k * (gx - .14), yt(a), a + .02], s.tint(P.windBoard, .09), [k, 0, 0]); }
+    } else { const t = yw + (yy(Z, 9) - yw) * .45; f.box(k * gi - .08, k * gi + .1, t, t + .2, -D * .55, D * .55, s.tint(P.beam, .05, .8), { bottom: true }); f.box(k * gi - .08, k * gi + .1, t, yy(Z, 9) - .2, -.1, .1, s.tint(P.beam, .05, .8)); }
   }
   // Soffit and rafters
   const wallAt = (u, L) => Math.max(-L, Math.min(L, u));
@@ -480,10 +483,10 @@ export function roof(s, f, { fine = true, simple = false, W, D, yw, P, type, ex,
   for (const k of [-1, 1]) { under(long, X, mat ? X : W, D, k, false); if (!mat) under(end, Z, D, W, k, true); }
   // Ridges
   const nr = fine ? 4 : simple ? 1 : 2, crest = yy(Z, 99), rr = Array.from({ length: fine ? 7 : simple ? 3 : 5 }, (_, i) => { const u = -1 + i / (fine ? 3 : simple ? 1 : 2); return [u * (gx - .02), crest + .1 + Math.pow(Math.abs(u), 3) * .2, 0]; });
-  f.ridge(rr, .34, ridge);
+  f.ridge(rr, .34, ridge, 1, P.ridgeSide);
   for (const k of [-1, 1]) for (const m of [-1, 1]) {
     const rake = Array.from({ length: nr + 1 }, (_, i) => { const d = Z - .12 - (Z - .12 - dg - (mat ? .1 : 0)) * i / nr, p = long(k * (gx - .16), d, m); return [p[0], p[1] + .06 + (i === nr ? .1 : 0), p[2]]; });
-    f.ridge(rake, .26, ridge * .55, .95);
+    f.ridge(rake, .26, ridge * .55, .95, P.ridgeSide);
     if (!mat) f.ridge(Array.from({ length: nr + 1 }, (_, i) => { const d = dg - (dg - .1) * i / nr, p = long(k * (X - d), d, m); return [p[0], p[1] + .05 + (i === nr ? .12 : 0), p[2]]; }), .27, ridge * .58, .95);
   }
   return crest + .3 + ridge * 1.12;

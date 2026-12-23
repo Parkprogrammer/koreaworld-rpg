@@ -69,7 +69,7 @@ def pylon(k, x, z, foot, head, spread=2.6, r=.42):
 
 def skywalk(k):
     H = 14.6
-    ground = {-29: 2, -10: 1.2, 12: -4, 34: -13}
+    ground = {-29: 1.6, -10: -.3, 12: -5.5, 34: -16}
     turn = [(47 + 9.5 * cos(a), H, -4 + 9.5 * sin(a)) for a in [pi + tau * i / 20 for i in range(21)]]
     path = [(-52, H, 2), (-32, H, 1), (-10, H, -2), (12, H, -4.5), (34, H, -4.4), (36.9, H, -4)]
     for route, w in ((path, 3.0), (turn, 2.6)):
@@ -103,7 +103,7 @@ def skywalk(k):
     pylon(k, 34, -4.4, ground[34], H - .9, 3.4, .5)
     # Single mast under the ring, stayed back to the truss.
     k.lathe(FRAME, 47, -4, [(-24, 1.7), (-20, 1.5), (H - 6, 1.0), (H - 3.3, 1.5), (H - 3.1, 1.5)], 20)
-    k.box('9c9a92', 47, -27, -4, 7, 8, 7)
+    k.box('9c9a92', 47, -27.9, -4, 7, 5.6, 7)
     for a in range(4):
         t = pi / 4 + a * pi / 2
         k.beam(FRAME, (47 + cos(t), H - 8, -4 + sin(t)), (47 + 9.3 * cos(t), H - 1, -4 + 9.3 * sin(t)), .3, .3)
@@ -127,7 +127,7 @@ def skywalk(k):
 
 def slide_tower(k):
     """Open lift and stair frame with two enclosed tube slides winding to the valley floor."""
-    H, x0, z0, foot = 14.6, 22, 14, -9.5
+    H, x0, z0, foot = 14.6, 22, 14, -13
     k.box('9c9a92', x0, foot - 4, z0, 9.5, 4.3, 9.5)
     for sx in (-3, 3):
         for sz in (-3, 3):
@@ -170,7 +170,7 @@ def slide_tower(k):
 
 def sky_cycle(k):
     """Portal frames each side of the valley with two cables and hanging bicycles."""
-    a, b = (-44, 6, 25), (-8, 5, -44)
+    a, b = (-44, 7, 25), (-8, 5.5, -44)
     for x, y, z in (a, b):
         top = 17.5
         k.push(x, 0, z, atan2(b[0] - a[0], b[2] - a[2]))

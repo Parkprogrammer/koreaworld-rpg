@@ -101,14 +101,14 @@ def water():
              lambda x, z: .02 * noise(x * .8, z * .8), paint)
 
 
-PLACE, FACE, BASE = (-29.4, -19.3), 1.40, 20.5
-STEPS = [18.6, 17.9, 16.9, 15.6, 14.1, 12.4, 10.5, 8.6, 6.7, 5.0, 3.4, 2.2, 1.4]
+PLACE, FACE, BASE = (-29.4, -19.3), 1.40, 21.2
+STEPS = [16.7, 15.6, 14.5, 13.3, 11.9, 10.5, 9, 7.6, 6.1, 4.7, 3.4, 2.1, 0.9]
 
 
 def pavilion():
     # Three by two bays on concrete columns, balustraded upper floor.
     xs, ys = (-3.75, -1.3, 1.3, 3.75), (-2.1, 0, 2.1)
-    box(ID, 'stone', (0, 0, -1.9), (10.4, 7.2, 3.8))
+    box(ID, 'stone', (0, 0, -2.4), (10.4, 7.2, 4.8))
     box(ID, 'stone', (0, 0, .09), (9.6, 6.2, .22), .05)
     for x in xs:
         for y in ys:
@@ -147,6 +147,8 @@ def pavilion():
         box(ID, 'lime', (s * 2.9, 0, 6.9), (.05, 2.0, .7))
     box(ID, 'plaque', (0, -2.84, 5.62), (1.7, .08, .56))
     box(ID, 'lime', (0, -2.89, 5.62), (1.54, .02, .42))
+    for i in range(13):
+        box(ID, 'stone', (-5.35 - .31 * i, 0, -.35 - .23 * i), (.33, 2.6, .7), .07)
     # Steps between the floors at the rear.
     for i in range(11):
         box(ID, 'deck', (-2.6 + .30 * i, 1.05, .38 + .22 * i), (.32, 1.2, .1))
@@ -175,7 +177,7 @@ def from_mesh(color, ring, s):
 def path():
     # Stone stair following the bank from the pavilion to the gravel shore.
     n = len(STEPS) - 1
-    a, b = (-23, -13), (4, 10)
+    a, b = (-30, -9.5), (4, 10)
     yaw = atan2(b[0] - a[0], b[1] - a[1])
     for i in range(50):
         t = i / 49

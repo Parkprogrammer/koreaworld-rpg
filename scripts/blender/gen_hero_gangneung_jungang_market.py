@@ -16,7 +16,7 @@ from gen_hero_gangneung_ktx_station import Kit, letters, mix, tint  # noqa: E402
 W, Z0, Z1 = 33, -13.2, 19.6
 TILE, STONE, DARK, STEEL = 'cfc4b0', 'a79d8e', '3c4144', '87929a'
 AWN = ['2f7460', 'b5483a', '2f6390', 'c98a2e', '7a4a78', '4c7a3c']
-SHOPS = ['건어물', '수산', '김치', '청과', '반찬', '분식', '정육', '그릇', '젓갈', '의류']
+SHOPS = ['건어물', '수산', '김치', '나물', '반찬', '분식', '정육', '그릇', '젓갈', '의류']
 
 
 def crate(k, x, z, y, w, d, goods, glow=False):
@@ -46,10 +46,12 @@ def shopfront(k, x, w, i, stall=True):
         k.box(a + (b - a) * q - .03, a + (b - a) * q + .03, .1, 2.95, .02, .1, '6f777b', 'nb')
     for y in (1.1, 1.75):
         k.box(a, b, y, y + .05, .02, .3, '8d7354', 'n')
-        for j in range(5):
-            u = a + .15 + j * (b - a - .3) / 5
+        for j in range(4):
+            u = a + .2 + j * (b - a - .3) / 4
             c = GOODS[(i + j) % 6][j % 2]
             k.box(u, u + (b - a) / 7, y + .05, y + .3 + .1 * (j % 2), .05, .25, c, 'nb')
+    if not stall:
+        return
     # Awning with stripes and a valance.
     c, n = AWN[i % 6], 6
     for j in range(n):
@@ -58,11 +60,10 @@ def shopfront(k, x, w, i, stall=True):
         k.face([(u, 2.45, 1.75), (v, 2.45, 1.75), (v, 3.05, .2), (u, 3.05, .2)], [d, d, tint(d, .82), tint(d, .82)], (0, 1, 0))
         k.face([(u, 2.22, 1.75), (v, 2.22, 1.75), (v, 2.45, 1.75), (u, 2.45, 1.75)], tint(d, .95))
     k.face([(x - w / 2 + .1, 2.42, 1.74), (x + w / 2 - .1, 2.42, 1.74), (x + w / 2 - .1, 3.0, .2), (x - w / 2 + .1, 3.0, .2)], tint(c, .5), (0, -1, 0))
-    if stall:
-        for j in range(3):
-            u = x - w / 2 + .85 + j * (w - 1.2) / 3
-            k.box(u - .5, u + .5, 0, .55 + .12 * (j % 2), .5, 1.25, ['7b8a90', '9a7b52', '5b7f94'][(i + j) % 3], 'b')
-            crate(k, u, .88, .55 + .12 * (j % 2), 1.0, .72, GOODS[(i * 2 + j) % 6])
+    for j in range(3):
+        u = x - w / 2 + .85 + j * (w - 1.2) / 3
+        k.box(u - .5, u + .5, 0, .55 + .12 * (j % 2), .5, 1.25, ['7b8a90', '9a7b52', '5b7f94'][(i + j) % 3], 'b')
+        crate(k, u, .88, .55 + .12 * (j % 2), 1.0, .72, GOODS[(i * 2 + j) % 6])
 
 
 def window(k, x, y, w, h, lit):
