@@ -15,3 +15,11 @@ export const streetWage = (mean, age, fem, z) => {
   const m = mean * payBand(age, fem) / PAY_STREET, s = Math.exp(WAGE_SD * Math.min(3, Math.max(-3, z)) - WAGE_SD * WAGE_SD / 2);
   return Math.round((WAGE_FLOOR + Math.max(0, m - WAGE_FLOOR) * s) / 10) * 10;
 };
+
+// 가게 사장의 한 달 소득: 업종과 구의 평균에 사람마다의 차이를 곱한다. 160회차.
+//   소상공인연합회 2026년 1월 조사(1,073명, 2025년 월평균 영업이익): 100만 원 미만 17.9%, 200만 원 미만 38.4%, 300만 원 미만 58.2%.
+//   로그정규로 맞추면 평균이 약 400만 원이고, 중소벤처기업부 임차 소상공인 조사의 연 4,800만 원과 같다. SHOP_K 는 임금 기준인 업종 평균을 이 평균으로 올리는 비,
+//   SHOP_SD 는 업종 안의 퍼진 정도, SHOP_MIN 은 적자인 달을 세지 않는 단순화 (셋 다 추정)
+export const SHOP_K = 1.2, SHOP_SD = .92, SHOP_MIN = 30;
+/** mean: 업종 평균(만원), z: 사람마다 고정된 표준정규 수 -> 사장의 월 소득(만원, 10만 원 단위) */
+export const shopIncome = (mean, z) => Math.max(SHOP_MIN, Math.round(mean * SHOP_K * Math.exp(SHOP_SD * Math.min(3, Math.max(-3, z)) - SHOP_SD * SHOP_SD / 2) / 10) * 10);
