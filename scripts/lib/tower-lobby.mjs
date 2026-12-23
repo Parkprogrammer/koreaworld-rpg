@@ -72,6 +72,7 @@ function vestibule(kit,wall,grade,level,top,label,style){
     for(const y of [.08,.29])
       glass(l-.09,r+.09,soffit+y,soffit+y+.034,3.652,metal);
   }
+  style.surround?.({kit,wall,R,l,r,grade,base,head,soffit,top,stone,trim,metal});
   kit.nameplate(wall,R,soffit-.19,3.746,.739,label);
   rib(0,w,top-.25,top,.085,.41,trim,metal);
 
@@ -92,7 +93,7 @@ export function towerLobby(site,top,facade,style={}){
   const c=Math.cos(ry),s=Math.sin(ry),base=ground(x,z);
   const parts=[],far=[],walls=[],doors=[],coll=[];
   const courtyard=shopfront(kit,site,top);
-  function entrance(which,label,at){
+  function entrance(which,label,at,design=style){
     const w=kit.sides(courtyard.pts)[which],m=at??w.length/2;
     assert.ok(m>=6.05 && m+6.05<=w.length,site.name+' entrance '+which);
     const plan=(p,d)=>{
@@ -108,11 +109,11 @@ export function towerLobby(site,top,facade,style={}){
       const [a,,b]=wall.p(u,0,.327);
       return ground(x+c*a+s*b,z+c*b-s*a)-base;
     }
-    const ring=vestibule(kit,wall,grade,low,top,label,style);
+    const ring=vestibule(kit,wall,grade,low,top,label,design);
     for(const v of ring)parts.push({...v,lift});
     for(const j of [-5.96,5.96]){
       const p=m+j;
-      w.extrusion(p-.37,p+.37,grade(j+5.6)-.72,top,0,.57,style.stone??0x69635a,0xc5bdad);
+      w.extrusion(p-.37,p+.37,grade(j+5.6)-.72,top,0,.57,design.stone??0x69635a,0xc5bdad);
       w.surface(p-.195,p+.195,grade(j+5.6)+.24,low+4.45,.58,kit.uv('liner'));
     }
     w.extrusion(m-6.33,m+6.33,top-.61,top,0,.78,0xcac3b6,0xe1dcd1);
