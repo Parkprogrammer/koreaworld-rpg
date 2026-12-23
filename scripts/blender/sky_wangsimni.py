@@ -667,7 +667,7 @@ def main():
         bpy.ops.export_scene.gltf(filepath=str(raw),export_format='GLB',export_yup=True,
                                   export_animations=False,export_cameras=False,export_lights=False)
         subprocess.run([ROOT/'node_modules/.bin/gltfpack','-i',raw,'-o',out,
-                        '-km','-vpf','-vt','14','-vn','8','-cc'],check=True)
+                        '-km','-vp','16','-vt','14','-vn','8','-cc'],check=True)
 
 
 if __name__=='__main__':
