@@ -301,11 +301,15 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const noon = balanced(curP);
     const gain = noon ? DAY_GAIN + (CLOUD_GAIN - DAY_GAIN) * o : 1 + ((LOW_GAIN[curP.id] || 1) - 1) * (1 - late);
     const clear = noon ? 1 - o : 0, above = high * clear;
+    // The HDR street pass returns light from nearby walls. Leave room for
+    // that local bounce in the sky fill. It fades with cloud and altitude.
+    const local = quality === 'cinematic' ? clear * (1 - high) : 0;
     sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d) * gain * (1 + (CLEAR_SUN - 1) * clear) * (1 + (HIGH_SUN - 1) * above);
-    hemi.intensity = B.hemi * (1 + (noon ? GREY_FILL : .5) * o) * gain * (1 + (CLEAR_FILL - 1) * clear) * (1 + (HIGH_FILL - 1) * above);
+    hemi.intensity = B.hemi * (1 + (noon ? GREY_FILL : .5) * o) * gain * (1 + (CLEAR_FILL - 1) * clear - .29 * local) * (1 + (HIGH_FILL - 1) * above);
     scene.environmentIntensity = B.env * (1 + (noon ? GREY_PROBE : .6) * o) * gain * (1 + (CLEAR_PROBE - 1) * clear) * (1 + (HIGH_PROBE - 1) * above); renderer.toneMappingExposure = B.exp * (1 + (noon ? GREY_EXPOSURE : -.12) * o);
     if (noon) {
       hemi.color.setHex(0xfff1df).lerp(_fg.setHex(0xf4f5f6), o);
+      if (local) hemi.color.lerp(_fg.setHex(0xc7deff), local * .68);
       hemi.groundColor.setHex(0xad9e8d);
       sun.color.copy(B.sunCol).lerp(_fg.setHex(0xf2f5fa), .85 * o); // cloud light has no warm sun in it
     }
@@ -375,7 +379,9 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   const dpr = adaptiveDpr(renderer);
   function setQuality(level, automatic = false) {
+    const previous = quality;
     const q = quality = QO.includes(level) ? level : 'high';
+    if (B && !disposed && (previous === 'cinematic') !== (q === 'cinematic') && balanced(curP)) applyLighting(ocv, dsv);
     const [, cap, sm] = QUALITY[q];
     dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
