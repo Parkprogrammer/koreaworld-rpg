@@ -12,11 +12,11 @@ const at = blds => (x, z) => blds.filter(b => x > b.x0 - 20 && x < b.x1 + 20 && 
 const pole = (x, z, blds = [], more) => ({ x, y: 20, z, yaw: 0, at: at(blds), ...more });
 
 // Drops: power wires of 24 numbers each, from the rack to the walls, none through a house
-const run = blds => { const [far] = drops(pole(0, 0, blds)), o = []; for (let i = 0; i < far.length; i += 24) o.push([...far.slice(i, i + 24)]); return o; };
+const run = blds => { const p = pole(0, 0, blds), [far] = drops(p), o = []; for (let i = 0; i < far.length; i += 24) o.push([...far.slice(i, i + 24)]); o.ends = p.ends; return o; };
 const house = box(3, -5, 12, 5, 30), across = box(-20, -5, -9, 5, 29), two = run([house, across]);
-assert.equal(two.length, 2);
-assert.ok(Math.abs(two[0][21] - 3) < 1e-4 && Math.abs(two[1][21] + 9) < 1e-4, 'they end on the wall, the nearest first');
-for (const d of two) { assert.ok(Math.abs(d[1] - 27.94) < 1e-4, 'from the low voltage rack'); assert.ok(d[22] > 24.8 && d[22] < 27.1, 'at the second or third floor'); }
+assert.equal(two.length, 2); assert.equal(two.ends.length, 2, 'a bracket for each');
+assert.ok(Math.abs(two[0][21] - 2.7) < 1e-4 && Math.abs(two[1][21] + 8.7) < 1e-4, 'they end at the brackets on the walls, the nearest first');
+for (const d of two) { assert.ok(Math.abs(d[1] - 27.94) < 1e-4, 'from the low voltage rack'); assert.ok(d[22] > 24 && d[22] < 27.3, 'at the second or third floor'); }
 assert.equal(run([box(3, -5, 12, 5, 60)]).length, 0, 'a tall building takes its power underground');
 assert.equal(run([box(3, -5, 12, 5, 22)]).length, 0, 'nor to a low shed');
 assert.equal(run([box(3, -5, 4, 5, 29), box(6, -5, 12, 5, 29)]).length, 1, 'no wire through one house to the next');
@@ -59,4 +59,31 @@ const row1 = go([alley, lane]).filter(p => Math.abs(p.z) < 6);
 assert.ok(row1.length >= 4 && row1.slice(1).every(p => p.prev), 'the line goes on past a side lane');
 assert.equal(go([{ c: 5, w: 4, pts: [[0, 0], [160, 0]] }, { c: 1, w: 16, pts: [[0, 14], [160, 14]] }]).filter(p => p.z > 0).length, 0, 'none on the pavement of a main street');
 assert.match(src, /coverAt\(x, z\) === 3\) return true/, 'no pole in the water');
+// The brackets (public/props-ext/drop-fittings.js) are drawn at every end, also on a machine so slow that each wall uses up the time of its turn.
+{
+  const { createDropFittings } = await import('../public/props-ext/drop-fittings.js'), { FACE } = await import('../public/props-ext/facade-relief.js');
+  const every = globalThis.setInterval, now = performance.now, frame = globalThis.requestAnimationFrame, stop = globalThis.cancelAnimationFrame, game = globalThis.__game;
+  let tick = null, clock = 0;
+  globalThis.setInterval = f => { tick = f; return 0; };
+  globalThis.requestAnimationFrame = f => { f(); return 0; };
+  globalThis.cancelAnimationFrame = () => {};
+  performance.now = () => clock += 5;
+  try {
+    const homes = [house, across, box(-2, 6, 2, 12, 30)], p = pole(0, 0, homes), scene = new THREE.Scene(), F = new Float32Array(FACE);
+    for (const b of homes) b.k = 2;
+    lay(p);
+    assert.equal(p.ends.length, 3);
+    const { boxPool } = await import('../public/props-ext/box-pool.js');
+    const pool = boxPool(THREE, scene);
+    globalThis.__game = { st: { pos: { x: 0, z: 0 } }, streetPoles: { items: [p] }, heightAt: () => 20 };
+    const parts = createDropFittings({ THREE }, scene, { faces: () => F });
+    for (let i = 0; i < 6; i++) tick();
+    const st = scene.userData.dropFittings;
+    assert.equal(st.ends.length, 3);
+    assert.ok(st.boxes > 18 && st.boxes <= 160 && pool.count === st.boxes);
+    parts.dispose();
+    assert.equal(pool.count, 0);
+    pool.release();
+  } finally { globalThis.setInterval = every; performance.now = now; globalThis.requestAnimationFrame = frame; globalThis.cancelAnimationFrame = stop; globalThis.__game = game; }
+}
 console.log('[PASS] service drops: spans, telecom bundles, ties, drops on the walls, the 14 m pole and its transformers');

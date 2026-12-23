@@ -216,10 +216,12 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
       const n = e.mesh.count;
       // Pages with one place per possible instance leave everybody else where they are.
       if (own && fixed) {
-        // New tables start at version 0 again, and longer ones before this source move its places: both are sent anew, colours too.
-        const { instanceMatrix: at, instanceColor: ink } = e.mesh;
-        if (e.count !== n || e.offset !== place || e.at !== at || e.ink !== ink) e.version = e.tint = -1;
-        e.offset = place; place += at.count; e.count = n; e.at = at; e.ink = ink; e.drawn = true;
+        // Moved along the table, given a new list or grown: both its places and its colours have to be sent again. (A new list
+        // starts at version 0 like the old one, and colours that stayed behind painted rubbish bags with a shop board's tint.)
+        const { instanceMatrix: list, instanceColor: paint } = e.mesh;
+        if (e.count !== n || e.offset !== place || e.list !== list || e.paint !== paint) e.version = e.tint = -1;
+        Object.assign(e, { offset: place, count: n, list, paint, drawn: true });
+        place += list.count;
         if (n) { active.push(e); total += n; }
         continue;
       }
