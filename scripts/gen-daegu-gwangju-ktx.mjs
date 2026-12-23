@@ -1,5 +1,4 @@
-// 대구와 광주 주요 KTX 역사 랜드마크 2종 (동대구역 KTX 역사, 광주송정역 KTX 역사).
-// 동대구역 KTX 역사: 대구 동구 동대구로 550, 높이 약 26m (선상 아치 트러스 철골 지붕, 광장 전면 유리 대합실, 출입구 캐노피).
+// 광주송정역 KTX 역사.
 // 광주송정역 KTX 역사: 광주 광산구 상무대로 201, 높이 약 22m (현대식 캔틸레버 곡면 지붕, 전면 유리 대합실, 야간 광장 조명).
 // 외벽 패널 분할, 아치 곡률, 야간 조명, 치수는 공개 건축 정보에 맞춘 추정(est, approxFacade, approxDims).
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -69,80 +68,6 @@ function addBox(buckets, x0, x1, y0, y1, z0, z1, hex, lit = 0) {
   q([x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]);
   q([x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]);
   q([x0, y1, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1]);
-}
-
-// 1. 동대구역 KTX 역사 (선상 아치 트러스 지붕 + 전면 유리 대합실 + 광장 캐노피)
-async function buildDongdaeguStationKtx() {
-  const buckets = [[], []];
-  const pushQuad = (a, b, c, d, hex, lit = 0) => {
-    buckets[lit].push([[a, b, c, d], null, new Color(hex).toArray()]);
-  };
-
-  const halfX = 52.0; // 총 폭 104m
-  const halfZ = 19.0; // 총 깊이 38m
-  const wallH = 18.0;
-  const archY = x => 18.5 + 7.5 * Math.cos((x / halfX) * Math.PI * 0.5); // 최고 26.0m
-
-  // 1) 저층 석재 기단 및 선상 유리 대합실 매스
-  addBox(buckets, -halfX, halfX, 0, 4.0, -halfZ, halfZ, '#bfc6ce', 0);
-  addBox(buckets, -halfX + 0.4, halfX - 0.4, 4.0, wallH, -halfZ + 0.4, halfZ - 0.4, '#346985', 0);
-
-  // 남북 광장 전면(+Z, -Z) 수직 철골 멀리온과 야간 대합실 불빛
-  const bays = 16;
-  const dx = (halfX * 2) / bays;
-  for (let i = 0; i <= bays; i++) {
-    const x = -halfX + i * dx;
-    const h = archY(x);
-    addBox(buckets, x - 0.32, x + 0.32, 0, h - 0.4, halfZ - 0.35, halfZ + 0.35, '#dce3ea', 0);
-    addBox(buckets, x - 0.32, x + 0.32, 0, h - 0.4, -halfZ - 0.35, -halfZ + 0.35, '#ccd4dc', 0);
-
-    if (i < bays) {
-      const x0 = x + 0.48, x1 = x + dx - 0.48;
-      const hm = archY((x0 + x1) * 0.5);
-      const litCenter = i >= 2 && i <= 13;
-      pushQuad([x0, 5.0, halfZ + 0.1], [x0, 14.0, halfZ + 0.1], [x1, 14.0, halfZ + 0.1], [x1, 5.0, halfZ + 0.1], litCenter ? '#f2dfb8' : '#3d7490', litCenter ? 1 : 0);
-      pushQuad([x1, 5.0, -halfZ - 0.1], [x1, 13.5, -halfZ - 0.1], [x0, 13.5, -halfZ - 0.1], [x0, 5.0, -halfZ - 0.1], (i % 2 === 0) ? '#ead7b0' : '#325f78', (i % 2 === 0) ? 1 : 0);
-      // 아치 하부 상단 채광창
-      pushQuad([x0, 14.6, halfZ + 0.05], [x0, hm - 1.1, halfZ + 0.05], [x1, hm - 1.1, halfZ + 0.05], [x1, 14.6, halfZ + 0.05], '#47809d', 0);
-      pushQuad([x1, 14.6, -halfZ - 0.05], [x1, hm - 1.1, -halfZ - 0.05], [x0, hm - 1.1, -halfZ - 0.05], [x0, 14.6, -halfZ - 0.05], '#3d738f', 0);
-    }
-  }
-
-  // 2) 선상 아치 트러스 지붕 (폭 108m, 깊이 44m 돌출)
-  const rHalfZ = halfZ + 3.5;
-  const segs = 16;
-  const rDx = ((halfX + 2.5) * 2) / segs;
-  for (let i = 0; i < segs; i++) {
-    const x0 = -(halfX + 2.5) + i * rDx;
-    const x1 = x0 + rDx;
-    const y0 = archY(Math.max(-halfX, Math.min(halfX, x0)));
-    const y1 = archY(Math.max(-halfX, Math.min(halfX, x1)));
-    const shade = i % 2 === 0 ? '#e4eaf0' : '#d5dde5';
-    pushQuad([x0, y0, rHalfZ], [x0, y0, -rHalfZ], [x1, y1, -rHalfZ], [x1, y1, rHalfZ], shade, 0);
-    // 남측 광장 처마와 야간 라인 조명
-    pushQuad([x0, y0 - 1.0, rHalfZ], [x0, y0, rHalfZ], [x1, y1, rHalfZ], [x1, y1 - 1.0, rHalfZ], '#c3cdd7', 0);
-    pushQuad([x0, y0 - 0.85, rHalfZ + 0.08], [x0, y0 - 0.42, rHalfZ + 0.08], [x1, y1 - 0.42, rHalfZ + 0.08], [x1, y1 - 0.85, rHalfZ + 0.08], '#d8eefc', 1);
-    // 북측 광장 처마
-    pushQuad([x1, y1 - 1.0, -rHalfZ], [x1, y1, -rHalfZ], [x0, y0, -rHalfZ], [x0, y0 - 1.0, -rHalfZ], '#b8c3cd', 0);
-  }
-
-  // 3) 동대구역 광장 전면 출입구 캐노피 (+Z 돌출)
-  addBox(buckets, -36.0, 36.0, 5.8, 7.2, halfZ, halfZ + 7.5, '#d8dfe6', 0);
-  pushQuad([-35.5, 6.0, halfZ + 7.6], [-35.5, 6.7, halfZ + 7.6], [35.5, 6.7, halfZ + 7.6], [35.5, 6.0, halfZ + 7.6], '#f5e2ba', 1);
-  for (let k = -2; k <= 2; k++) {
-    const cx = k * 15.0;
-    addBox(buckets, cx - 0.55, cx + 0.55, 0, 5.8, halfZ + 5.8, halfZ + 7.0, '#aeb8c2', 0);
-  }
-
-  await exportBuckets(
-    buckets,
-    ['DongdaeguStationKtx_panel', 'DongdaeguStationKtx_glow'],
-    [0.64, 0.62, 0.54],
-    'public/models/heroes/dongdaegu-station-ktx.glb',
-    'dongdaegu-station-ktx-',
-    { rough: 0.36, metal: 0.32 }
-  );
-  console.log('Generated public/models/heroes/dongdaegu-station-ktx.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
 // 2. 광주송정역 KTX 역사 (현대식 캔틸레버 곡면 지붕 + 전면 유리 대합실 + 야간 광장 캐노피)
@@ -218,5 +143,4 @@ async function buildGwangjuSongjeongStationKtx() {
   console.log('Generated public/models/heroes/gwangju-songjeong-station-ktx.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
-await buildDongdaeguStationKtx();
 await buildGwangjuSongjeongStationKtx();

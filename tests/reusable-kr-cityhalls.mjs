@@ -128,10 +128,12 @@ for (const spec of EXPECTED_ARCHETYPES) {
 
 // 2) Verify declarative placement catalog across 20 regional provincial offices and city halls.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/cityhalls.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-cityhalls');
 assert.equal(catalog.testFile, 'tests/reusable-kr-cityhalls.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'cityhalls.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 20, `cityhalls.json: expected 20 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 20, `cityhalls.json: expected 20 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -145,6 +147,7 @@ const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
 assert.equal(catalogIdSet.size, catalog.landmarks.length, 'cityhalls.json: duplicate landmark IDs detected');
 
 const variantCounts = { metro: 0, province: 0, municipal: 0 };
+for (const variant of own) variantCounts[variant]++;
 const seenNames = new Set();
 const seenEnNames = new Set();
 const seenI18n = new Map();

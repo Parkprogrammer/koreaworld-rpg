@@ -173,11 +173,13 @@ for (const spec of EXPECTED_ARCHETYPES) {
 
 // 2) Verify declarative placement catalog across 18 regional Korean fortress/eupseong/dondae sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/fortresses-eupseong.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-fortresses-eupseong');
 assert.equal(catalog.batch, 'reusable-kr-fortresses-eupseong');
 assert.equal(catalog.testFile, 'tests/reusable-kr-fortresses-eupseong.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'fortresses-eupseong.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `fortresses-eupseong.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 18, `fortresses-eupseong.json: expected 18 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -193,6 +195,7 @@ const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
 assert.equal(catalogIdSet.size, catalog.landmarks.length, 'fortresses-eupseong.json: duplicate landmark IDs detected');
 
 const variantCounts = { 'eupseong-gate': 0, 'mountain-fortress-gate': 0, 'coastal-dondae': 0 };
+for (const variant of own) variantCounts[variant]++;
 const seenNames = new Set();
 const seenEnNames = new Set();
 const seenI18n = new Map();
