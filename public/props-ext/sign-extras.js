@@ -234,6 +234,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // Cheonggyecheon lantern festival: lantern pieces in the stream in the festival window, lit in its hours (cheonggye-lanterns.js)
   let cgl = null;
   import('./cheonggye-lanterns.js').then(m => { if (!dead) cgl = m.createCheonggyeLanterns(deps, scene); }, () => {});
+  // Cheonggyecheon walls, water, banks, stones, stairs and railings up close (cheonggye-stream.js)
+  let cgs = null;
+  import('./cheonggye-stream.js').then(m => { if (!dead) cgs = m.createCheonggyeStream(deps, scene); }, () => {});
   // plaza planters follow the season: no flowers or potted tree leaves in the bare months (plaza-season.js)
   let pzs = null;
   import('./plaza-season.js').then(m => { if (!dead) pzs = m.createPlazaSeason(deps, scene); }, () => {});
@@ -250,7 +253,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; nat?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); ppl?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; nat?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); ppl?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
 }
 // is the wall behind a tower name solid at the letters' bottom edge (1.2 m in, at the middle and both ends of the line)?
 export const wallSolid = (coll, cx, cz, nx, nz, d, hw, yb) => [0, -.6, .6].every(f => !!coll.push({ x: cx + nx * (d - 1.2) - nz * hw * f, z: cz + nz * (d - 1.2) + nx * hw * f }, .05, yb));
