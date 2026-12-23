@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 // The suite on disk stays the same across all these change sets. Read it
@@ -309,4 +309,12 @@ assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
 assert.ok(testsFor('build', plan(['public/nav/nav.js'])).includes('memory-growth.mjs'));
 assert.ok(!plan(['public/i18n/en.json']).selected.has('memory-growth.mjs'));
 assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('scene-cost.mjs'));
+// Nothing lands without the slow test: the train's combined check runs it, and what the train does not carry keeps it.
+for (const [files, left] of [[['public/nav/nav.js'], ['memory-growth.mjs']], [['public/nav/nav.js', '.github/workflows/ci.yml'], []],
+  [['public/nav/nav.js', 'tests/memory-growth.mjs'], []], [['public/i18n/en.json'], []]])
+  assert.deepEqual(leftToTrain(files, plan(files).selected), left, files.join());
+{
+  const action = readFileSync(new URL('../.github/actions/verify/action.yml', import.meta.url), 'utf8');
+  assert.equal(action.match(/RIDES: \$\{\{ github\.event_name == 'pull_request' &&/g).length, 2, 'only the own check of a PR may leave tests to the train');
+}
 console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');
