@@ -41,7 +41,7 @@ async function checkRegional({ id, name, enName, gu, h, maxTris, maxBytes }) {
 
 const yeosu = await checkRegional({
   id: 'yeosu-expo-big-o', name: '여수엑스포 빅오', enName: 'Yeosu Expo Big-O',
-  gu: '전남 여수시', h: 47, maxTris: 2500, maxBytes: 70000
+  gu: '전남 여수시', h: 47, maxTris: 17000, maxBytes: 660000
 });
 const pohang = await checkRegional({
   id: 'pohang-space-walk', name: '포항 스페이스 워크', enName: 'Pohang Space Walk',

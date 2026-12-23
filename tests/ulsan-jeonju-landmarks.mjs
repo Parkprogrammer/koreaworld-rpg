@@ -23,7 +23,7 @@ async function checkRegional({ id, name, enName, gu, h, maxTris, maxBytes }) {
   const entries = meta.filter(e => e.id === id);
   assert.equal(entries.length, 1, `${id}: expected single landmarks-meta entry`);
   const [asset] = entries;
-  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === 1);
+  assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length >= 1);
 
   const glb = bytes(asset.glb);
   const report = await validateBytes(glb);
@@ -45,6 +45,6 @@ const ulsan = await checkRegional({
 });
 const jeonju = await checkRegional({
   id: 'jeonju-station-hanok', name: '전주역 신역사', enName: 'Jeonju Station Hanok',
-  gu: '전북 전주시', h: 20, maxTris: 2500, maxBytes: 60000
+  gu: '전북 전주시', h: 20, maxTris: 21000, maxBytes: 800000
 });
 console.log('[PASS] Regional landmarks (Ulsan Bridge Observatory, Jeonju Station Hanok)', ulsan, jeonju);

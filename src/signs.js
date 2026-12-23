@@ -26,15 +26,15 @@ const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h 
 // - 코너 (ox..ox+3, oy..oy+3) 메타 픽셀: a<0.25 = 'bar'(프레임리스 찬넬 바), 0.25<=a<=0.72 = 'panel', a>0.72 = 'halo'
 // - 정면 아크릴(A>=thr) + 16-step Steep-Parallax + 2-step 이진 정밀 보정(계단 현상 0) + 낮 투영 그림자 + 밤 면발광/후광 LED
 const SG_VERT_PARS = `varying vec3 vSgW,vSgN;`;
-const SG_VERT_MAIN = `
+const SG_VERT_MAIN = /* glsl */ `
 vSgW=(modelMatrix*vec4(transformed,1.)).xyz;
 vSgN=normalize(mat3(modelMatrix)*objectNormal);`;
 
-const SG_FRAG_PARS = `
+const SG_FRAG_PARS = /* glsl */ `
 uniform vec2 uSgGrid,uSgDepth;
 varying vec3 vSgW,vSgN;`;
 
-const SG_FRAG_MAP = `
+const SG_FRAG_MAP = /* glsl */ `
 float sgRough=.46,sgMetal=.18;
 vec3 sgEm=vec3(0.),sgNrmW=vec3(0.);
 {
