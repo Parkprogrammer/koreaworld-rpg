@@ -3,7 +3,7 @@
 python3 scripts/blender/gen_hero_rest_hoengseong.py
 node scripts/regional-landmarks/gangwon/finish.mjs rest-hoengseong
 
-Metres, +Y up, the car park faces +Z. The plan is the mapped footprint, the elevations are estimates.
+Metres, +Y up, the car park faces +Z. Plan and roofs follow the mapped footprint and satellite imagery, the elevations are estimates.
 The car, sign and glazing helpers are shared by the other Pyeongchang road and rail sites.
 """
 from math import cos, pi, sin
@@ -200,62 +200,103 @@ def table(k, x, z, y=0):
         k.box(x - .5, x + .5, y, y + .4, z + s * .78 - .04, z + s * .78 + .04, '4d5256', 'bt')
 
 
+GREEN, BLUE, BROWN = '4f8a63', '3f6695', '9a6a4a'
+
+
+def flat(k, x0, x1, z0, z1, h, wall=WHITE, deck=GREEN, base=-4, rim=.5, skip=''):
+    """Plain block with a coated flat roof inside a pale parapet."""
+    k.box(x0, x1, base, h + rim, z0, z1, wall, 'bt' + skip, foot=tint(wall, .82))
+    k.face([(x0, h + rim, z1), (x1, h + rim, z1), (x1, h + rim, z0), (x0, h + rim, z0)], 'dfe1dc', (0, 1, 0))
+    k.face([(x0 + .5, h + rim + .02, z1 - .5), (x1 - .5, h + rim + .02, z1 - .5), (x1 - .5, h + rim + .02, z0 + .5), (x0 + .5, h + rim + .02, z0 + .5)], deck, (0, 1, 0))
+
+
+def plant(k, x, z, w, y):
+    k.box(x - w / 2, x + w / 2, y, y + 1.6, z - 1.1, z + 1.1, 'b3b7b6', 'b', vary=.06)
+    for j in range(3):
+        k.box(x - w / 2 + .2, x + w / 2 - .2, y + .4 + j * .35, y + .55 + j * .35, z + 1.1, z + 1.14, '5b6266', 'btn')
+
+
 def hall(k):
-    # Main hall on the mapped outline, a taller glazed food court in the middle.
+    # Plan and roof colours follow the satellite picture: green flat roofs, a raised brown strip, blue sheet lean-tos.
     k.box(-40.3, 46, -6, .3, -16.6, 7, '8d877c', 'bt')
-    k.face([(-40.3, .3, 7), (46, .3, 7), (46, .3, -16.6), (-40.3, .3, -16.6)], '9b978d', (0, 1, 0))
-    for x0, x1, h in ((-40.3, -13, 5.3), (15, 46, 5.3), (-13, 15, 8.6)):
-        k.box(x0, x1, .3, h, -16.4, 6.6, WHITE, 'bts' + ('e' if x0 < -20 else 'w' if x0 == 15 else ''), foot='b9b6ac')
-        n = round((x1 - x0) / 3.4)
-        for i in range(n):
-            a = x0 + (x1 - x0) * (i + .5) / n
-            k.box(a - .9, a + .9, 2.4, 3.7, -16.5, -16.4, '46565f', 'bts')
-            k.box(a - 1, a + 1, 2.28, 2.4, -16.6, -16.4, '9a978d', 's')
-    # Wings: roof falling to the back, deep front eave over the covered walk.
-    for x0, x1 in ((-41.2, -13), (15, 47)):
-        seams(k, x0, x1, -17.4, 5.25, 11, 6.5, ROOF, 1.3)
-        k.box(x0, x1, 5.72, 6.56, 11, 11.14, 'c8cbc9', '', top=WHITE)
-        k.box(x0, x1, 5.72, 5.8, 11.14, 11.18, 'f3dfae', 'n', glow=True)
-        k.box(x0, x1, 4.2, 5.7, 6.4, 6.6, WOOD, 'nb')
-        for i in range(int((x1 - x0) / .5)):
-            a = x0 + .25 + i * .5
-            k.box(a - .05, a + .05, 4.25, 5.6, 6.6, 6.72, tint(WOOD, .78), 'btn')
-    # Food court roof, floating on V columns.
-    seams(k, -14.2, 16.2, -17.6, 8.5, 12.4, 10.6, ROOF, 1.2, .4)
-    k.box(-14.2, 16.2, 9.2, 10.75, 12.4, 12.6, 'cfd2cf', '', top=WHITE, foot='b6bab8')
-    k.box(-14.2, 16.2, 9.12, 9.2, 12.3, 12.62, 'f3dfae', 'n', glow=True)
+    flat(k, -39, -5.5, -16.4, 6.6, 5.2)
+    flat(k, -5.5, 33, -17, 6.8, 5.4)
+    flat(k, 33, 46.2, -2, 6.8, 4.9, deck='c9cdcb')
+    for z in (-7, ):
+        k.box(-39, -5.5, 5.6, 6, z - .3, z + .3, 'dfe1dc', 'b')
+    for i in range(18):
+        a = -36.5 + i * 3.9
+        k.box(a - .9, a + .9, 2.4, 3.7, -17.1 if a > -5.5 else -16.5, -16.4, '46565f', 'bts')
+    # Raised strip over the food hall: clerestory below, brown boarded fascia with the name above.
+    k.box(-6, 35, 5.4, 9.2, -6.4, -2, BROWN, 'b', top='7a6256', foot='855a3e')
     for i in range(16):
-        a = -13.4 + i * 1.92
-        k.box(a - .07, a + .07, 9.0, 9.3, 6.8, 12.3, 'b98e60', 'tn')
-    sign(k, '횡성휴게소', 1, 9.36, 12.63, 1.2, '1d4b84', True, 1.35, .13)
-    for x in (-11.4, -3.2, 5.2, 13.4):
-        for s in (-1, 1):
-            k.beam((x, .3, 10.6), (x + s * 1.5, 9.1, 10.9), .2, .26, 'c9ccca', ends=False)
-        k.box(x - .45, x + .45, 0, .55, 10.2, 11, '918d84', 'b')
-    # Glass front in two tiers with a vestibule.
-    glazing(k, -13, 15, .3, 3.7, 6.6, 16, (2.5,), lit=.75, room='8d8266')
-    k.box(-13, 15, 3.7, 4.3, 6.5, 6.75, 'bfc3c1', 'n')
-    glazing(k, -13, 15, 4.3, 8.8, 6.6, 12, (6.6,), lit=.45)
-    for x in (-5, 6.5):
-        k.box(x - 2.4, x + 2.4, .3, 3.1, 6.6, 9, '3f5a69', 'bts', foot='263842')
+        a = -5.6 + i * 2.55
+        k.face([(a, 6.2, -1.97), (a + 2.3, 6.2, -1.97), (a + 2.3, 7.1, -1.97), (a, 7.1, -1.97)], ['3b5868', '44606e', 'a99868'][i % 3], (0, 0, 1), i % 3 == 2)
+    sign(k, '횡성휴게소', 9, 7.35, -1.92, 1.5, 'f3f3ee', True, 1.2, .13)
+    # Blue sheet roof over the walk along the front, on pale V columns.
+    seams(k, -23, 23, 6.7, 5.7, 13.2, 4.7, BLUE, 2.3, .3)
+    k.box(-23, 23, 4.35, 4.75, 13.2, 13.32, 'cfd2cf', '', top=WHITE)
+    k.box(-23, 23, 4.3, 4.36, 13.1, 13.3, 'f3dfae', 'n', glow=True)
+    for x in (-20, -13.4, -6.8, -.2, 6.4, 13):
+        for t in (-1, 1):
+            k.beam((x, .2, 12.2), (x + t * .8, 4.5, 12.5), .2, .24, 'dcdcd4', ends=False)
+        k.box(x - .4, x + .4, 0, .5, 11.8, 12.6, '918d84', 'b')
+    k.box(-23, -5.5, 5.72, 6.2, 4.2, 7.2, 'e6e8e5', 'b')
+    # Glass front with two vestibules.
+    glazing(k, -5, 20, .3, 4.3, 6.82, 14, (2.7,), lit=.7, room='8d8266')
+    for x in (.5, 12):
+        k.box(x - 2.4, x + 2.4, .3, 3.1, 6.8, 9, '3f5a69', 'bts', foot='263842')
         glazing(k, x - 2.4, x + 2.4, .3, 2.7, 9, 4, (1.2,), lit=1, room='a99868')
-        k.box(x - 2.6, x + 2.6, 2.7, 3.2, 6.6, 9.35, 'd0d2ce', 'n', top='a9adab', foot='c0c2be')
-        for s in (-.18, .18):
-            k.box(x + s - .03, x + s + .03, 1, 1.9, 9.14, 9.24, 'dfe2e0', 'n')
-    # Snack stalls along the west wing, shop windows on the other side.
-    k.face([(-40.3, .3, 6.5), (-13, .3, 6.5), (-13, 5.6, 6.5), (-40.3, 5.6, 6.5)], ['8f8a7f', '8f8a7f', '6d685f', '6d685f'])
-    boards = ['9b3b2a', '2f6a4d', 'b5812c', '34548a', '8a4a6a', '2e6f78']
-    for i in range(6):
-        stall(k, -38 + i * 4.5, 4.1, 6.6, boards[i], boards[i])
-    glazing(k, 15.2, 20.2, .3, 4.1, 6.6, 4, (2.6,), lit=.8, room='9a8f70')
-    for x in (-40.6, -34, -27.2, -20.4, -13.8, 17.6):
-        k.box(x - .13, x + .13, .1, 5.75, 10.3, 10.56, 'bcc0be', 'bt')
-        k.box(x - .24, x + .24, 0, .35, 10.18, 10.68, '8a867d', 'b')
-    # Plant on the roof.
-    for x, w in ((-30, 3), (-22, 2.2), (27, 3), (37, 2.4)):
-        k.box(x - w / 2, x + w / 2, 5.4, 7.2, -13, -10.6, 'b3b7b6', 'b', vary=.06)
-        for j in range(3):
-            k.box(x - w / 2 + .2, x + w / 2 - .2, 5.95 + j * .35, 6.1 + j * .35, -10.6, -10.55, '5b6266', 'btn')
+        k.box(x - 2.6, x + 2.6, 2.7, 3.2, 6.8, 9.35, 'd0d2ce', 'n', top='a9adab', foot='c0c2be')
+    boards = ['9b3b2a', '2f6a4d', 'b5812c', '34548a']
+    for i in range(4):
+        stall(k, -24.4 + i * 4.9, 4.4, 6.62, boards[i], boards[i])
+    # Taller front pavilion at the west end.
+    flat(k, -39.2, -28, -.2, 10.2, 7.6, wall='d3d0c6', deck='7f9a86')
+    glazing(k, -38.4, -28.8, .4, 6.6, 10.22, 6, (2.7, 4.6), lit=.5)
+    # Blue lean-tos at the west side, at the back and in the east yard.
+    k.box(-46.4, -39.2, -5, 3.4, -7, 11, 'b1aca0', 'bt', vary=.03)
+    k.box(-46.8, -39.2, 3.4, 3.9, -7.4, 11.4, BLUE, 'b')
+    k.box(-39.8, -9.3, -5, 3.4, -21.5, -17, 'b1aca0', 'bt', vary=.03)
+    seams(k, -40.2, -8.9, -22, 3.2, -16.6, 4.1, '7f9ab8', 2.6)
+    k.box(33.3, 40.2, -5, 3.4, -20, -2, 'b7b2a6', 'bt')
+    k.box(33, 42, 3.4, 3.8, -20.4, -2, '5d86ab', 'b')
+    k.box(-57, -43.6, -6, 2.4, -14.4, -8.8, 'b7b2a6', 'b', top='92a7bd')
+    for x, z, w in ((-24, -9, 3.4), (6, -11.5, 3), (-14, -12, 2.6), (13, -12, 4), (24, -12, 4)):
+        plant(k, x, z, w, 5.7)
+
+
+def east(k):
+    # White arcade between two more green roofed blocks, behind a long white wall.
+    k.box(46.2, 48.4, -5, 5.6, -15, 6.8, 'dfe0dc', 'b')
+    flat(k, 48.4, 71, -12.6, -1.4, 4.6, base=-5)
+    flat(k, 48.4, 67.4, 7.2, 16.6, 4.6, base=-5, wall='c9c4b8')
+    slab(k, 46, 76, -1.4, 18.4, .1, 'aca79c', (6, 4), 5)
+    k.box(46.5, 78, 4.9, 5.3, -1.2, 7, 'eceeeb', '')
+    for x in range(52, 78, 5):
+        for z in (-.8, 6.6):
+            k.post(x, z, .11, .1, 4.9, 'c9ccca', 6, False)
+    for i in range(5):
+        k.box(50.6 + i * 3.4, 52.4 + i * 3.4, 2.6, 3.7, 16.6, 16.66, '596b75', 'bn')
+    for x, c in ((54.5, '2c5b94'), (62, 'a9414a')):
+        k.box(x - .9, x + .9, .1, 2.4, 16.6, 16.7, '2c2a28', 'bn')
+        k.box(x - 1.1, x + 1.1, 4, 4.5, 16.62, 16.8, c, 'bn')
+
+
+def carport(k, x0, x1, z0, z1, y=0):
+    """Parking bays under a long roof of dark solar panels."""
+    n = round((x1 - x0) / 4.4)
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        k.face([(a + .08, y + 3.1, z1), (b - .08, y + 3.1, z1), (b - .08, y + 4.4, z0), (a + .08, y + 4.4, z0)], '34505f', (0, 1, .1), vary=.08)
+    k.face([(x0, y + 4.3, z0), (x1, y + 4.3, z0), (x1, y + 3, z1), (x0, y + 3, z1)], '7f888c', (0, -1, 0))
+    k.box(x0, x1, y + 2.94, y + 3.12, z1 - .02, z1 + .08, 'c3c8c8', '')
+    k.box(x0, x1, y + 4.24, y + 4.42, z0 - .08, z0 + .02, 'c3c8c8', '')
+    m = max(2, round((x1 - x0) / 8.4))
+    for i in range(m + 1):
+        x = x0 + .6 + (x1 - x0 - 1.2) * i / m
+        k.box(x - .13, x + .13, y - 3, y + 3.6, (z0 + z1) / 2 - .13, (z0 + z1) / 2 + .13, '9aa2a4', 'bt')
+        k.beam((x, y + 3.05, z1 - .4), (x, y + 4.2, z0 + .4), .14, .16, '9aa2a4', ends=False)
 
 
 def restrooms(k):
@@ -268,7 +309,7 @@ def restrooms(k):
             a, b, y = x0 + (x1 - x0) * i / 9, x0 + (x1 - x0) * (i + 1) / 9, .3 + j
             off = .02 if (i + j) % 2 else .05
             k.face([(a + .03, y + .03, z1 + off), (b - .03, y + .03, z1 + off), (b - .03, y + .97, z1 + off), (a + .03, y + .97, z1 + off)], STONE, vary=.12)
-    k.box(x0 - .8, x1 + .8, 4.3, 4.9, z0 - .2, z1 + 1.6, 'cfd2cf', '', top='8d9496', foot='a9adab')
+    k.box(x0 - .8, x1 + .8, 4.3, 4.9, z0 - .2, z1 + 1.6, 'e9ebe8', '', top='e6e8e5', foot='a9adab')
     k.box(x0 - .8, x1 + .8, 4.24, 4.3, z1 + 1.2, z1 + 1.4, 'f3dfae', 't', glow=True)
     for x, c in ((26, '2c5b94'), (33.2, '7a7f82'), (40.4, 'a9414a')):
         w = 2.3 if x != 33.2 else 1.1
@@ -284,49 +325,32 @@ def restrooms(k):
 
 
 def forecourt(k):
-    slab(k, -41, 62, 7, 18.4, .14, 'aca79c', (17, 3), 4)
-    # Tactile strip and kerb, then asphalt with bays facing the hall.
-    k.box(-41, 62, .02, .2, 18.4, 18.7, 'c5c2b8', 'b')
-    slab(k, -24, 62, 18.7, 53, .06, '4a4c4e', (12, 5), 3, .07)
-    bays(k, -22, 60, 24, 5, .06, fill=.62, yaw=pi)
-    bays(k, -14, 56, 36, 5, .06, fill=.45, yaw=pi)
-    bays(k, -14, 56, 41.1, 5, .06, fill=.4)
-    for x in (-8, 20, 48):
-        lamp(k, x, 36.05, .06, 9)
-    for x in (12, 42):
-        k.face([(x - .12, .09, 26), (x + .12, .09, 26), (x + .12, .09, 29), (x - .12, .09, 29)], 'd9d9d2', (0, 1, 0))
-        k.face([(x - .5, .09, 29), (x + .5, .09, 29), (x, .09, 30.4)], 'd9d9d2', (0, 1, 0))
-    # Crossing to the doors.
-    for i in range(7):
-        a = -1.6 + i * .8
-        k.face([(a, .09, 24.6), (a + .45, .09, 24.6), (a + .45, .09, 31), (a, .09, 31)], 'd9d9d2', (0, 1, 0))
-    for x in (-36, -30, -24, -18):
-        table(k, x, 14.6, .14)
-        k.post(x, 14.6, .03, .8, 2.9, 'd8d8d2', 5, False)
-        k.lathe([(1.7, 2.45), (.02, 3.05)], ['b5523c', '3f7a5b', 'cfa548', '4a6b93'][int((x + 36) / 6)], 8, x, 14.6)
-        k.lathe([(.02, 3.0), (1.7, 2.42)], '6b655a', 8, x, 14.6)
-    for x in range(-12, 18, 4):
+    slab(k, -41, 46, 7, 18.4, .14, 'aca79c', (15, 3), 4)
+    k.box(-41, 76, .02, .2, 18.4, 18.7, 'c5c2b8', 'b')
+    slab(k, -38, 76, 18.7, 51, .06, '55585a', (13, 5), 4, .07)
+    bays(k, -32, 74, 27, 5, .06, step=2.65, fill=.3, yaw=pi)
+    for x0, x1 in ((-35.5, 8), (25, 75.5)):
+        bays(k, x0, x1, 41.4, 5, .06, step=2.9, fill=.2, yaw=pi)
+        carport(k, x0, x1, 36, 47, .06)
+        carport(k, x0, x1, 54, 65, -.2)
+    for x in (-15, 17, 41):
+        lamp(k, x, 33, .06, 9)
+    # Pale crossings between the rows, as laid in the car park.
+    for x, w in ((-35, 3.4), (-16.6, 5), (15.8, 3.6), (41, 6)):
+        k.face([(x - w / 2, .09, 34), (x + w / 2, .09, 34), (x + w / 2, .09, 28), (x - w / 2, .09, 28)], 'b3a68c', (0, 1, 0))
+    for x in (-36, -31):
+        table(k, x, 14.8, .14)
+        k.post(x, 14.8, .03, .8, 2.9, 'd8d8d2', 5, False)
+        k.lathe([(1.7, 2.45), (.02, 3.05)], 'b5523c' if x < -33 else '3f7a5b', 8, x, 14.8)
+        k.lathe([(.02, 3.0), (1.7, 2.42)], '6b655a', 8, x, 14.8)
+    for x in range(-12, 18, 5):
         k.post(x, 17.9, .07, .14, .95, 'c9b24a', 6)
-    # Totem at the entry side.
-    k.box(56, 57, .1, 9, 13.5, 16.5, '2b4f7d', 'b', top='c9ccca', foot='22405f')
-    with k.at(56.5, 16.52, 0):
-        for i, ch in enumerate('횡성'):
-            sign(k, ch, 0, 7.4 - i * 1.0, 0, .8, 'f0f0ea', True)
-    with k.at(57.02, 15, pi / 2):
-        for i, ch in enumerate('횡성휴게소'):
-            sign(k, ch, 0, 7.2 - i * 1.35, 0, 1.15, 'f0f0ea', True)
-    with k.at(55.98, 15, -pi / 2):
-        for i, ch in enumerate('횡성휴게소'):
-            sign(k, ch, 0, 7.2 - i * 1.35, 0, 1.15, 'f0f0ea', True)
-    # Service huts behind the hall.
-    k.box(-39.8, -9.3, -5, 3.4, -21.5, -18, 'b1aca0', 'bt', vary=.03)
-    seams(k, -40.2, -8.9, -21.9, 3.3, -17.6, 3.9, '5d686e', 2)
-    k.box(33.6, 40.2, -5, 3.6, -19.7, -16.4, 'b7b2a6', 'bn', top='82888a')
 
 
 if __name__ == '__main__':
     kit = Kit('Hoengseong Service Area', (.95, .76, .46), seed=17)
     hall(kit)
     restrooms(kit)
+    east(kit)
     forecourt(kit)
     kit.save('rest-hoengseong')

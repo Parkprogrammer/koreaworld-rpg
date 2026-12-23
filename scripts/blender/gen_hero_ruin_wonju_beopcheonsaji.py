@@ -3,51 +3,59 @@ preceptor stele with its king marked tortoise, picture panel, dragon sides and
 crown shaped capstone, inside stone walled hillside terraces.
 
 python3 scripts/blender/gen_hero_ruin_wonju_beopcheonsaji.py
-Game frame: metres, +Y up, front facing +Z downhill, origin in front of the
-stele, y = 0 on the natural slope there.
+Game frame: metres, +Y up, terrace walls face +Z (south), the tortoise looks west
+down the valley. Origin at the stele, y = 0 on the lower terrace. The plan follows
+satellite pictures and the look follows photographs.
 """
 from math import cos, hypot, pi, sin, tau
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_ruin_wonju_geodonsaji import GRANITE, RUBBLE, Ruin, mix, noise, tone  # noqa: E402
+from gen_hero_ruin_wonju_geodonsaji import GRANITE, Ruin, noise, steel_fence, tone  # noqa: E402
 
 m = Ruin('ruin-wonju-beopcheonsaji', 41)
-UP, LOW = 3.0, 1.0
-SZ = -5.2
+UP, NORTH = 2.6, 3.8
+WEST, EAST, EDGE, FOOT = -14, 7, 7.3, 16
+YAW = -pi / 2
 m.gain = .72
 SLATE = '4d5050'
 
 
 def terraces():
     m.at()
-    xs = [-14, -10.5, -7, -3.5, 0, 3.5, 7, 10.5, 14]
-    m.lawn(xs, [-11.5, -8.5, -6.5, -4.5, -2.5, .3], lambda x, z: UP + .07 * noise(x * .6, z * .6), bare=lambda x, z: .75 if abs(x) < 4 and z > -9 else .1)
-    m.lawn(xs, [.3, 3, 5.6, 8.2], lambda x, z: LOW + .06 * noise(x * .6, z * .6), bare=lambda x, z: .7 if abs(x) < 1.6 else .1)
-    # Courses of long dressed blocks for the inner walls, rougher stone below.
-    for a, b in ((-14, -1.5), (1.5, 14)):
-        dressed((a, .35), (b, .35), LOW - .25, UP, .42)
-    for a, b in ((-14, -1.6), (1.6, 14)):
-        m.rubble((a, 8.3), (b, 8.3), -2.6, LOW + .06, .82)
-    m.rubble((-14.1, -11.5), (-14.1, .35), -2.6, UP + .06, .95)
-    m.rubble((-14.1, .35), (-14.1, 8.3), -4.2, LOW + .06, .95)
-    m.rubble((14.1, 8.3), (14.1, .35), -1.6, LOW + .06, .95)
-    m.rubble((14.1, .35), (14.1, -6), .2, UP + .06, .95)
-    # The back and the returns stand above the terrace and hold the hillside.
-    dressed((-14, -11.4), (14, -11.4), UP - .1, UP + 1.24, .42)
-    m.lawn([-14, -7, 0, 7, 14], [-18, -14.5, -11.6], lambda x, z: UP + 1.2 + .1 * noise(x, z))
-    for x in (-13.95, 13.95):
-        for r, (y0, y1) in enumerate(((0, .45), (.45, .88), (.88, 1.24))):
-            ends = [(x, -11.4), (x, -4.6 - r * 1.35)]
-            dressed(*(ends if x > 0 else ends[::-1]), UP + y0, UP + y1, .44)
-            dressed(*[(x + (.4 if x > 0 else -.4), z) for _, z in (ends[::-1] if x > 0 else ends)], UP + y0, UP + y1, .44)
-    for i in range(6):
-        y = LOW + (UP - LOW) * (i + 1) / 6
-        m.block(-1.5, 1.5, LOW - .1, y, .25 + .34 * (5 - i), .25 + .34 * (6 - i), m.pick(GRANITE), 'sewt')
-    for i in range(14):
-        y = LOW - .32 * i
-        m.block(-1.6, 1.6, y - .5, y, 8.1 + .36 * i, 8.1 + .36 * (i + 1), m.pick(GRANITE, .1), 'sewt')
+    n1 = lambda x, z: .06 * noise(x * .6, z * .6)
+    m.lawn([WEST, -10.5, -7, -3.5, 0, 3.5, EAST], [-4.6, -2, 1, 4, EDGE], lambda x, z: UP + n1(x, z), bare=lambda x, z: .7 if x > -6 and z < 3 else .35)
+    m.lawn([WEST - 3, -12, -7, -2, 3, 8, 11], [EDGE, 10, 13, FOOT], lambda x, z: n1(x, z), bare=lambda x, z: .5 if abs(x + 3) < 1.6 else .05)
+    m.lawn([WEST, -9, -4, 1, 6, 11], [-10, -8, -6], lambda x, z: NORTH + n1(x, z), bare=lambda x, z: .4)
+    # Weathered dressed walls that face the valley.
+    for a, b in ((WEST, -4.3), (-1.5, EAST + 4)):
+        dressed((a, EDGE), (b, EDGE), -.3, UP + .05, .52)
+    for a, b in ((WEST - 3, -8.1), (-5.5, 11)):
+        dressed((a, FOOT), (b, FOOT), -2.6, .05, .52)
+        m.rubble((a, FOOT - .15), (b, FOOT - .15), -5, -2.6, 1.1, top=False)
+    m.rubble((WEST, -10), (WEST, EDGE), -5, UP + .05, 1.15)
+    m.rubble((WEST, -10), (WEST, -5.9), UP, NORTH + .05, .6)
+    m.rubble((WEST - 3, EDGE - 1), (WEST - 3, FOOT), -5, .05, 1.15)
+    # Stepped courses along the north side of the yard.
+    dressed((WEST, -4.6), (EAST, -4.6), UP - .1, UP + .42, .5)
+    m.face([(WEST, UP + .4, -4.7), (EAST, UP + .4, -4.7), (EAST, UP + .4, -5.3), (WEST, UP + .4, -5.3)], '8d8672')
+    dressed((WEST, -5.3), (EAST, -5.3), UP + .4, UP + .8, .4)
+    m.face([(WEST, UP + .78, -5.4), (EAST, UP + .78, -5.4), (EAST, UP + .78, -6), (WEST, UP + .78, -6)], '8d8672')
+    dressed((WEST, -6), (EAST, -6), UP + .78, NORTH + .06, .44)
+    # Low wall behind the stele and the bank above it.
+    dressed((EAST, -5.4), (EAST, EDGE), UP - .1, UP + .95, .5)
+    dressed((EAST, EDGE), (EAST + 4, EDGE), UP, UP + .95, .5)
+    m.lawn([EAST + .4, 9, 11], [-6, -2, 3, EDGE], lambda x, z: UP + .9 + n1(x, z))
+    # Dressed base of a vanished building at the west end of the north strip.
+    box = [(-13, -6.6), (-7, -6.6), (-7, -9.4), (-13, -9.4)]
+    for a, b in zip(box, box[1:] + box[:1]):
+        dressed(a, b, NORTH - .1, NORTH + .8, .8)
+    m.face([(-13, NORTH + .74, -6.6), (-7, NORTH + .74, -6.6), (-7, NORTH + .74, -9.4), (-13, NORTH + .74, -9.4)], '9a917c')
+    for x0, x1, top, n, z, drop in ((-4.3, -1.5, UP, 9, EDGE, UP), (-8.1, -5.5, 0, 14, FOOT, 4.2)):
+        for i in range(n):
+            y = top - drop * i / n
+            m.block(x0, x1, y - .75, y, z - .15 + .33 * i, z - .15 + .33 * (i + 1), m.pick(GRANITE, .1), 'sewt')
 
 
 def dressed(a, b, y0, y1, h):
@@ -74,56 +82,28 @@ def dressed(a, b, y0, y1, h):
     m.face([p(0, y0, -.02), p(L, y0, -.02), p(L, y1 - .05, -.02), p(0, y1 - .05, -.02)], '45423a')
 
 
-def hall_seats():
-    """Seats of the vanished stele hall and of the stupa court to the left."""
-    m.at(0, UP, SZ)
-    for x in (-3.9, -1.5, 1.5, 3.9):
-        for z in (-3.6, 0, 3.6):
-            if abs(x) > 2 or z != 0:
-                m.footing(x, z, .46, .02)
-    # Empty place of the stupa, now kept in the site museum.
-    m.at(-9.6, UP, SZ)
-    for i in range(4):
-        for j in range(4):
-            if i in (0, 3) or j in (0, 3):
-                m.block(-1.95 + .98 * i, -1.0 + .98 * i, -.1, .16, -1.95 + .98 * j, -1.0 + .98 * j, m.pick(GRANITE, .12), 'sewt', chip=.012)
-    for x in (-2.7, 2.7):
-        for z in (-2.7, 2.7):
-            m.footing(x, z, .4, .02)
-    # Carved stones laid out for visitors.
+def yard():
+    """Teal railing round the stele, planted bed in front of it, slab paving and loose stones."""
     m.at(0, UP, 0)
-    for i in range(12):
-        x, z = 7.2 + 1.35 * (i % 4), -9.8 + 1.5 * (i // 4)
-        c = m.pick(GRANITE, .1)
-        if i % 4 == 0:
-            m.lathe(x, z, [(.5, -.05, tone(c, .7)), (.5, .16), (.4, .3), (.28, .34)], c, 8, False)
-            for k in range(8):
-                a = k * tau / 8
-                m.blob(x + .4 * sin(a), .22, z + .4 * cos(a), .13, .1, .09, tone(c, 1.08), 5, 3, a, True)
-        elif i % 4 == 2:
-            # Curved arch stone from a gate.
-            for k in range(4):
-                a, b = pi * k / 7, pi * (k + 1) / 7
-                q = [(x + r * cos(t), r * sin(t) * .9, z) for r, t in ((.62, a), (.62, b), (.36, b), (.36, a))]
-                m.face([(u, v, w + .14) for u, v, w in q], c)
-                m.face([(u, v, w - .14) for u, v, w in q[::-1]], tone(c, .7))
-                m.face([(q[0][0], q[0][1], z + .14), (q[0][0], q[0][1], z - .14), (q[1][0], q[1][1], z - .14), (q[1][0], q[1][1], z + .14)], tone(c, 1.1))
-        else:
-            w, h, d = m.rng.uniform(.7, 1.1), m.rng.uniform(.25, .5), m.rng.uniform(.4, .65)
-            m.block(x - w / 2, x + w / 2, -.05, h, z - d / 2, z + d / 2, c, chip=.05)
-    # Boards without lettering and a low rope fence round the stele.
-    m.at(5.4, UP, -1.2, .12)
-    for x in (-.8, .8):
-        m.block(x - .04, x + .04, -.1, .95, -.04, .04, '4c4741')
-    m.face([(-1, .8, .3), (1, .8, .3), (1, 1.2, -.3), (-1, 1.2, -.3)], 'c9c5b6')
-    m.face([(-.9, .835, .27), (.9, .835, .27), (.9, 1.18, -.25), (-.9, 1.18, -.25)], '5f6a5f')
-    m.at(0, UP, SZ)
-    e = 2.75
-    ps = [(-1, e), (-e, e), (-e, 0), (-e, -e), (0, -e), (e, -e), (e, 0), (e, e), (1, e)]
-    for a, b in ps:
-        m.block(a - .05, a + .05, 0, .72, b - .05, b + .05, '6b6a63')
-    for p, q in zip(ps, ps[1:]):
-        m.tube([(p[0], .64, p[1]), ((p[0] + q[0]) / 2, .52, (p[1] + q[1]) / 2), (q[0], .64, q[1])], [.018] * 3, '55524a', 3)
+    steel_fence(m, -3.6, 2.9, -2.6, 2.6)
+    # Bed with a granite kerb, shrubs and a slanted board without lettering.
+    m.at(-7.4, UP, .4)
+    for x0, x1, z0, z1 in ((-2.5, 2.5, 1.75, 2.05), (-2.5, 2.5, -2.05, -1.75), (-2.5, -2.2, -1.75, 1.75), (2.2, 2.5, -1.75, 1.75)):
+        m.block(x0, x1, -.1, .2, z0, z1, 'aaa595', 'snewt')
+    for i in range(9):
+        x, z = -1.5 + 1.5 * (i % 3), -1.1 + 1.1 * (i // 3)
+        m.blob(x + m.rng.uniform(-.2, .2), .1, z, m.rng.uniform(.5, .85), m.rng.uniform(.22, .5), m.rng.uniform(.4, .6), m.rng.choice(['55703a', '61793f', '4b6535']), 7, 4)
+    m.face([(1.7, .25, 1.5), (1.7, .25, .3), (2.1, .8, .3), (2.1, .8, 1.5)], '56524a')
+    # Worn slabs between the bed and the stepped wall.
+    m.at(0, UP, 0)
+    for i in range(11):
+        for j in range(2):
+            x, z = -12.4 + 1.05 * i, -3.9 + .95 * j
+            m.block(x, x + m.rng.uniform(.75, 1), -.05, .09, z, z + m.rng.uniform(.65, .88), m.pick(GRANITE, .14), 't')
+    for x, z in ((-12, -7), (-8.5, 5.6), (-11.5, 4.8), (4.2, -3.4)):
+        m.footing(x, z, .5, .02 + (NORTH - UP if z < -6 else 0))
+    for x, z in ((1.5, -7.2), (3.2, -7.9), (-2.5, -7.4)):
+        m.block(x, x + 1.1, NORTH - UP - .05, NORTH - UP + .3, z, z + .55, m.pick(GRANITE, .12), chip=.05)
 
 
 def picture(w, y0, y1):
@@ -156,7 +136,7 @@ def picture(w, y0, y1):
 
 
 def stele():
-    m.at(0, UP, SZ)
+    m.at(0, UP, 0, YAW)
     g = 'aaa290'
     m.block(-1.55, 1.55, -.1, .22, -1.95, 2.05, tone(g, .92), chip=.02)
     m.block(-1.42, 1.42, .22, .34, -1.8, 1.9, g)
@@ -164,7 +144,7 @@ def stele():
     for s in (-1, 1):
         for i in range(5):
             m.blob(s * 1.42, .24, -1.35 + .68 * i, .22, .08, .05, 'b7af9e', 5, 3, s * pi / 2, True)
-    m.at(0, UP + .34, SZ - .05)
+    m.at(.05, UP + .34, 0, YAW)
     m.turtle(2.35, 2.95, .92, 'king', g, reach=.62, up=.95)
     # Beard braces that prop the raised jaw against the chest.
     for s in (-1, 1):
@@ -238,6 +218,6 @@ def crown(y):
 
 if __name__ == '__main__':
     terraces()
-    hall_seats()
+    yard()
     stele()
     m.save()

@@ -1,189 +1,216 @@
-"""Gyeongpo beach: the paved square before the sand, swing benches, letters and watch tower.
+"""Gyeongpo beach: the paved square in the gap of the pine belt, planters, letter bench and boardwalk.
 
-python3 scripts/blender/gen_hero_beach_gangneung_gyeongpo.py. +Z faces the sea.
+python3 scripts/blender/gen_hero_beach_gangneung_gyeongpo.py
+node scripts/regional-landmarks/gangwon/finish.mjs beach-gangneung-gyeongpo
+
++Z faces the sea. The outline follows satellite pictures, the furniture along it is placed by estimate.
 """
 from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
 
-sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_beach_samcheok_maengbang import lounger, parasol
-from gen_hero_donghae_mukho_lighthouse import GLASS, STEEL, Kit, noise
-from gen_hero_fport_gangneung_jumunjin import panes, text
+from gen_hero_gangneung_ktx_station import Kit, tint  # noqa: E402
 
-WOOD, PALE, WHITE = '94714b', 'b8966a', 'f0f0ea'
-PROFILE = [(-60, 1.9), (-30, 1.0), (-15, .55), (0, .1), (15, -.2), (30, -1.1), (45, -2.2), (60, -4)]
-
-
-def ground(z):
-    for (a, h), (b, q) in zip(PROFILE, PROFILE[1:]):
-        if z <= b:
-            return h + (q - h) * max(0, z - a) / (b - a)
-    return PROFILE[-1][1]
+GREY, WHITE, SAND, DECK, STEEL = '77787c', 'dedcd6', 'cdb79a', '7a6462', '5b626b'
+FRONT = 3.6
+# Terrain under the boardwalk (z 3.5) and behind it, relative to the origin.
+LEFT = [(-46, -.05), (-34, -.02), (-26, -.12), (-18, -.12)]
+RIGHT = [(18, .12), (26, .06), (34, -.05), (42, -.1)]
 
 
-def sand(x, z):
-    """Terrain sampled across the parasol rows, relative to the origin."""
-    rows = {22: (-.8, -.9, -1.4, -.2), 30: (-1.0, -1.0, -2.3, -2.2)}
-    i = min(2, max(0, int((x + 15) // 15)))
-    u, v = (x + 15) / 15 - i, (z - 22) / 8
-    a, b = (r[i] + (r[i + 1] - r[i]) * u for r in rows.values())
-    return a + (b - a) * v
+def level(x, z):
+    """Paving falls gently from the street side to the sand and rises a little to the east."""
+    t = min(1, max(0, (z + 3) / 6.6))
+    return .46 + .16 * min(1, max(0, (x - 4) / 12)) - (.36 + .06 * min(1, max(0, (x - 4) / 12))) * t
 
 
-def square(k):
-    """Fan of paving around a compass of darker stone, stepping down to the sand."""
-    y = .95
-    rim = [(24 * cos(pi * i / 24), 13 * sin(pi * i / 24)) for i in range(25)]
-    plan = [(24, -22)] + rim + [(-24, -22)]
-    k.prism('8f8b82', plan, -4, y - .02)
-    rings = [0, 3, 6, 9.5, 13, 17, 21, 24]
-    for r0, r1 in zip(rings, rings[1:]):
-        for i in range(24):
-            a, b = pi * i / 24, pi * (i + 1) / 24
-            q = [(r1 * cos(a), y, r1 * 13 / 24 * sin(a)), (r0 * cos(a), y, r0 * 13 / 24 * sin(a)), (r0 * cos(b), y, r0 * 13 / 24 * sin(b)), (r1 * cos(b), y, r1 * 13 / 24 * sin(b))]
-            c = 'cbbfa6' if (i + rings.index(r0)) % 2 else 'b7a88d'
-            k.quad('77818a' if r0 in (6, 17) else c, q, vary=.06)
-    for i in range(16):
-        for j in range(7):
-            k.quad(('c3b69c', 'b1a288', '8c9296')[(i + 2 * j) % 5 // 2], [(-24 + i * 3, y, -22 + j * 22 / 7), (-24 + i * 3, y, -22 + (j + 1) * 22 / 7), (-21 + i * 3, y, -22 + (j + 1) * 22 / 7), (-21 + i * 3, y, -22 + j * 22 / 7)], vary=.06)
-    # Curved terrace steps, also used as seats.
-    for s in range(3):
-        a0 = 24 + s * .9
-        ring = lambda e: [((a0 + e) * cos(pi * i / 24), (13 + s * .9 + e) * sin(pi * i / 24)) for i in range(25)]
-        inner, outer = ring(0), ring(.9)
-        top = y - .36 * (s + 1)
-        for p, q, u, v in zip(inner, inner[1:], outer, outer[1:]):
-            k.quad('d2c7b0', [(u[0], top, u[1]), (p[0], top, p[1]), (q[0], top, q[1]), (v[0], top, v[1])], vary=.07)
-            k.quad('a89c86', [(u[0], top - .36, u[1]), (u[0], top, u[1]), (v[0], top, v[1]), (v[0], top - .36, v[1])], vary=.05)
-    for s in (-1, 1):
-        for i in range(4):
-            x = s * 21.5
-            z = -20 + i * 6
-            k.box('9b9486', x, y, z, 2.6, .5, 1.3)
-            k.box(PALE, x, y + .5, z, 2.7, .1, .6, bottom=True)
-    for s in (-1, 1):
-        k.tube('4f5a60', [(s * 22.6, y, 1.5), (s * 22.6, y + 5.6, 1.5), (s * 21.4, y + 6.1, 1.5)], .1, 6)
-        k.box('fff0cc', s * 21.1, y + 6.02, 1.5, .9, .1, .36, glow=True, bottom=True)
+def ground(rows, x):
+    for (a, p), (b, q) in zip(rows, rows[1:]):
+        if x <= b:
+            return p + (q - p) * max(0, x - a) / (b - a)
+    return rows[-1][1]
 
 
-def letters(k):
-    """Standing white letters on a stone plinth, read from the square with the sea behind."""
-    k.push(0, .95, 3.6, pi)
-    k.box('8b9196', 0, 0, 0, 10.6, .5, 1.5)
-    for d, c in ((-.18, 'b9c4c8'), (.18, WHITE)):
-        text(k, '경포해변', 0, .55, d, 2.1, c, weight=.17)
-    for i in range(8):  # Tie bars give the flat strokes their depth
-        x = -4.35 + i * 1.24
-        k.box('c8d0d2', x, .5, 0, .14, .28, .34)
-    k.box('fff0cc', 0, .5, .62, 9.6, .07, .12, glow=True)
-    k.pop()
+def slab(k, x0, x1, z0, z1):
+    """Dark paving with rows of pale and sand coloured triangles."""
+    w, d = 2.9, 1.46
+    nx, nz = max(1, round((x1 - x0) / w)), max(1, round((z1 - z0) / d))
+    w, d = (x1 - x0) / nx, (z1 - z0) / nz
+    P = lambda x, z, e=0: (x, level(x, z) + e, z)  # noqa: E731
+    for i in range(nx):
+        for j in range(nz):
+            a, c = x0 + i * w, z0 + j * d
+            k.face([P(a, c), P(a, c + d), P(a + w, c + d), P(a + w, c)], GREY, (0, 1, 0), vary=.05)
+            m = a + w / 2
+            col = SAND if (i * 2 + j * 3 + int(x0)) % 5 < 2 else WHITE
+            k.face([P(a + .06, c + .05, .012), P(a + w - .06, c + .05, .012), P(m, c + d - .05, .012)], col, (0, 1, 0), vary=.04)
+    for a, b, o in (((x0, z1), (x1, z1), (0, 0, 1)), ((x0, z0), (x1, z0), (0, 0, -1)), ((x0, z0), (x0, z1), (-1, 0, 0)), ((x1, z0), (x1, z1), (1, 0, 0))):
+        p, q = P(*a), P(*b)
+        k.face([p, q, (q[0], -1.3, q[2]), (p[0], -1.3, p[2])], ['a8a49b', 'a8a49b', '8a867d', '8a867d'], o)
+
+
+def planter(k, x0, x1, z0, z1, seed):
+    """Raised bed with a block wall, turf, flowers and a timber seat on the sea side."""
+    y = max(level(x, z) for x in (x0, x1) for z in (z0, z1)) + .5
+    n = max(2, round((x1 - x0) / 1.2))
+    for z, o in ((z0, -1), (z1, 1)):
+        for r in range(2):
+            for i in range(n):
+                a, b = x0 + (x1 - x0) * i / n + .01, x0 + (x1 - x0) * (i + 1) / n - .01
+                t = y - .34 * r
+                k.face([(a, t - .33, z), (b, t - .33, z), (b, t, z), (a, t, z)], ['b8a78c', 'a8977d', 'c4b498'][(i * 2 + r) % 3], (0, 0, o), vary=.05)
+    for x, o in ((x0, -1), (x1, 1)):
+        k.face([(x, -.5, z0), (x, -.5, z1), (x, y, z1), (x, y, z0)], 'ae9d83', (o, 0, 0))
+    k.box(x0 - .06, x1 + .06, y, y + .09, z0 - .06, z0 + .3, 'cbbda3', 'b')
+    k.box(x0 - .06, x1 + .06, y, y + .1, z1 - .4, z1 + .12, DECK, '')
+    for x in (x0, x1 - .3):
+        k.box(x - .03, x + .33, y, y + .09, z0 + .3, z1 - .4, 'cbbda3', 'b')
+    k.face([(x0 + .3, y + .02, z0 + .3), (x1 - .3, y + .02, z0 + .3), (x1 - .3, y + .02, z1 - .4), (x0 + .3, y + .02, z1 - .4)], '6f7f42', (0, 1, 0))
+    for i in range(int((x1 - x0) * 3)):
+        x, z, h = k.rng.uniform(x0 + .5, x1 - .5), z0 + .45 + k.rng.uniform(0, 1.3), k.rng.uniform(.16, .3)
+        c = ['e3b63a', 'd9822b', 'f0dd8a', '5d7a38'][(i + seed) % 4]
+        k.face([(x - .16, y + .02, z), (x + .16, y + .02, z), (x, y + h, z - .05)], '56733a', (0, .2, -1))
+        k.face([(x - .15, y + h, z - .1), (x + .15, y + h, z - .1), (x + .1, y + h + .06, z + .14), (x - .12, y + h + .06, z + .12)], c, (0, 1, 0))
+    return y
+
+
+GLYPH = {
+    'G': [(1, .82), (.8, 1), (.2, 1), (0, .8), (0, .2), (.2, 0), (.8, 0), (1, .2), (1, .48), (.55, .48)],
+    'Y': [(0, 1), (.5, .5), (1, 1), None, (.5, .5), (.5, 0)], 'E': [(1, 1), (0, 1), (0, 0), (1, 0), None, (0, .5), (.8, .5)],
+    'O': [(.2, 1), (0, .8), (0, .2), (.2, 0), (.8, 0), (1, .2), (1, .8), (.8, 1), (.2, 1)],
+    'N': [(0, 0), (0, 1), (1, 0), (1, 1)], 'P': [(0, 0), (0, 1), (.8, 1), (1, .85), (1, .6), (.8, .45), (0, .45)],
+    'B': [(0, 0), (0, 1), (.8, 1), (.9, .75), (.75, .52), (0, .52), None, (.75, .52), (1, .27), (.8, 0), (0, 0)],
+    'A': [(0, 0), (.5, 1), (1, 0), None, (.22, .4), (.78, .4)], 'C': [(1, .8), (.8, 1), (.2, 1), (0, .8), (0, .2), (.2, 0), (.8, 0), (1, .2)],
+    'H': [(0, 0), (0, 1), None, (1, 0), (1, 1), None, (0, .5), (1, .5)],
+}
+
+
+def word(k, text, x, y, size, color, pitch, weight):
+    """Place name in plain strokes, seen from the square."""
+    for i, ch in enumerate(text):
+        o, prev = x + i * pitch, None
+        for p in GLYPH[ch] + [None]:
+            if p and prev:
+                k.beam((o + prev[0] * size * .62, y + prev[1] * size, 0), (o + p[0] * size * .62, y + p[1] * size, 0), .12, weight, color, ends=False)
+            prev = p
+
+
+def letter_bench(k):
+    with k.at(0, 4.7, pi, -.28):  # reads left to right from the street side
+        k.box(-2.9, 2.9, .78, .9, -.24, .24, '35b3c4', '')
+        for s in (-2.83, 2.83):
+            k.box(s - .07, s + .07, -.4, .78, -.24, .24, '2fa6b7', 'bt')
+        word(k, 'GYEONGPO', -2.15, .95, .78, 'f4f4f0', .56, .11)
+        word(k, 'BEACH', -1.12, .06, .62, 'f4f4f0', .47, .1)
 
 
 def boardwalk(k):
-    """Deck along the edge of the pines, with swing benches facing the waves."""
-    for s in (-1, 1):
-        for i in range(34):
-            x = s * (24.2 + i * .9)
-            z = -9 - .0025 * (abs(x) - 24) ** 2
-            k.quad(WOOD, [(x - .43, .98, z - 1.8), (x - .43, .98, z + 1.8), (x + .43, .98, z + 1.8), (x + .43, .98, z - 1.8)], vary=.17)
-        for e in (-1.8, 1.8):
-            for i in range(5):
-                x0, x1 = 23.8 + i * 6.2, 23.8 + (i + 1) * 6.2
-                z0, z1 = -9 - .0025 * (x0 - 24) ** 2 + e, -9 - .0025 * (x1 - 24) ** 2 + e
-                k.quad('6b5236', [(s * x0, -.9, z0), (s * x1, -.9, z1), (s * x1, .98, z1), (s * x0, .98, z0)])
-        for i in range(3):
-            swing(k, s * (29 + i * 9), -6.4 - i * .9, i + (s > 0) * 3)
-
-
-def swing(k, x, z, seed):
-    k.push(x, 0, z)
-    for s in (-1.35, 1.35):
-        for d in (-1.0, 1.0):
-            k.beam(WHITE, (s, -.8, d), (s, 2.65, 0), .11, .11, ends=False)
-        k.beam(WHITE, (s, .75, -.55), (s, .75, .55), .08, .08, ends=False)
-    k.beam(WHITE, (-1.6, 2.65, 0), (1.6, 2.65, 0), .13, .13)
-    k.quad('3f8fb5' if seed % 2 else 'e8b43c', [(-1.55, 2.62, 1.0), (1.55, 2.62, 1.0), (1.55, 2.95, 0), (-1.55, 2.95, 0)])
-    k.quad('3f8fb5' if seed % 2 else 'e8b43c', [(-1.55, 2.62, -1.0), (1.55, 2.62, -1.0), (1.55, 2.95, 0), (-1.55, 2.95, 0)])
-    for j in range(4):
-        k.box(PALE, 0, .88, -.22 + j * .15, 2.1, .04, .12, bottom=True)
-    for j in range(3):
-        k.beam(PALE, (-1.05, 1.08 + j * .17, -.33 - j * .05), (1.05, 1.08 + j * .17, -.33 - j * .05), .04, .12)
-    for s in (-1.05, 1.05):
-        k.beam('8b9398', (s, .9, .2), (s, 2.6, 0), .025, .025, ends=False)
-        k.beam('8b9398', (s, 1.4, -.4), (s, 2.6, 0), .025, .025, ends=False)
-    k.pop()
-
-
-def tower(k):
-    """Rescue watch tower on the sand: a cabin on splayed legs under a hipped roof."""
-    k.push(-21, ground(27), 27)
-    legs = [(-1.4, -1.4), (1.4, -1.4), (1.4, 1.4), (-1.4, 1.4)]
-    for x, z in legs:
-        k.beam(WHITE, (x * 1.35, -1.5, z * 1.35), (x, 4.0, z), .22, .22, ends=False)
-    for a, b in zip(legs, legs[1:] + legs[:1]):
-        k.beam(STEEL, (a[0] * 1.3, .4, a[1] * 1.3), (b[0] * 1.03, 3.7, b[1] * 1.03), .08, .08, ends=False)
-        k.beam(STEEL, (b[0] * 1.3, .4, b[1] * 1.3), (a[0] * 1.03, 3.7, a[1] * 1.03), .08, .08, ends=False)
-    k.box('9aa4a8', 0, 3.95, 0, 4.8, .18, 4.6, bottom=True)
-    k.box('d8452f', 0, 4.13, -.2, 3.0, .95, 2.9)
-    k.box(GLASS, 0, 5.08, -.2, 2.86, 1.2, 2.76)
-    for x in (-1.45, 0, 1.45):
-        for z in (-1.6, 1.2):
-            k.box(WHITE, x, 5.05, z, .12, 1.25, .12)
-    k.box(WHITE, 0, 6.28, -.2, 4.3, .16, 4.2, bottom=True)
-    k.box('d8452f', 0, 6.44, -.2, 4.1, .85, 4.0, top=.2)
-    k.rail(WHITE, [(-2.3, 4.13, -2.2), (-2.3, 4.13, 2.2), (2.3, 4.13, 2.2), (2.3, 4.13, -2.2)], 1.05, 1.5, rows=(1, .5))
-    k.box('ffe2ae', 0, 6.18, 1.5, .9, .1, .2, glow=True, bottom=True)
-    for i in range(9):
-        k.beam(WOOD, (-.5, .1 + i * .45, -4.1 + i * .22), (.5, .1 + i * .45, -4.1 + i * .22), .22, .06)
-    for s in (-.55, .55):
-        k.beam(WHITE, (s, -.4, -4.3), (s, 4.1, -2.1), .09, .16, ends=False)
-    k.tube(STEEL, [(1.5, 6.4, 1.2), (1.5, 9.2, 1.2)], .05, 5)
-    k.quad('e8b43a', [(1.5, 9.1, 1.2), (1.5, 8.2, 1.2), (2.9, 8.3, 1.3), (2.9, 9.0, 1.3)])
-    k.pop()
-
-
-def service(k):
-    """Low changing and shower building at the back edge of the square."""
-    k.push(-31, 1.2, -19)
-    k.box('8d877b', 0, -4, 0, 13, 4.1, 7.6)
-    k.box('ece8dd', 0, .1, -.4, 11.6, 3.2, 5.6)
-    panes(k, -5.2, -.6, 1.9, 2.8, 2.44, .95, lit=2)
-    panes(k, .9, 5.2, .15, 2.7, 2.44, 1.05, lit=3, sill=False)
-    for i in range(24):
-        k.beam(PALE, (-6.2 + i * .54, 3.42, -3.6), (-6.2 + i * .54, 3.42, 3.7), .3, .1, ends=i in (0, 23), vary=.12)
-    k.box('dfe3df', 0, 3.48, -.2, 12.7, .2, 7.2, bottom=True)
-    for x in (-6, -2, 2, 6):
-        k.box(PALE, x, 0, 3.4, .18, 3.35, .18)
-    k.pop()
-
-
-def beach(k):
-    colors = (('e2522f', 'f6f1e2'), ('2e86b4', 'f6f1e2'), ('f0b93a', 'f6f1e2'))
-    for row, z in enumerate((22.5, 28)):
-        for i in range(8):
-            x = -12 + i * 6.2 + row * 1.8
-            k.push(0, sand(x, z) + .1, 0)
-            parasol(k, x, z, colors[(i + row) % 3], .1 * (-1) ** i)
-            if i % 2 == row:
-                for s in (-1, 1):
-                    lounger(k, x + s * .85, z + .3, 'ece7da' if s > 0 else colors[(i + row) % 3][0])
-            k.pop()
+    """Boards along the edge of the pines on both sides of the square."""
+    for rows, x0, x1 in ((LEFT, -36, -19.2), (RIGHT, 18.3, 32)):
+        n = round((x1 - x0) / .62)
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + .95) / n
+            y = ground(rows, (a + b) / 2) + .22
+            k.face([(a, y, 1.0), (b, y, 1.0), (b, y, 3.9), (a, y, 3.9)], tint(DECK, [1, .9, 1.1, .96][i * 5 % 4]), (0, 1, 0), vary=.05)
+        m = 6
+        for i in range(m):
+            a, b = x0 + (x1 - x0) * i / m, x0 + (x1 - x0) * (i + 1) / m
+            p, q = ground(rows, a) + .21, ground(rows, b) + .21
+            for z, o in ((1.0, -1), (3.9, 1)):
+                k.face([(a, p - 1, z), (b, q - 1, z), (b, q, z), (a, p, z)], '54423f', (0, 0, o))
+            k.face([(a, p - .015, 1.0), (b, q - .015, 1.0), (b, q - .015, 3.9), (a, p - .015, 3.9)], '3f3331', (0, 1, 0))
+        for x, o in ((x0, -1), (x1, 1)):
+            y = ground(rows, x) + .21
+            k.face([(x, y - 1, 1), (x, y - 1, 3.9), (x, y, 3.9), (x, y, 1)], '54423f', (o, 0, 0))
+    y = ground(LEFT, -31) + .24
     for i in range(12):
-        x = -46 + i * 8.4 + noise(i, 2)
-        z = -17 - 4 * abs(noise(i * 1.7)) - (3 if i % 2 else 0)
-        if abs(x) > 26 and not -39 < x < -24:
-            k.pine(x, ground(z) - .1, z, 8.5 + i % 4, i, .08)
+        k.box(-33.6 + i * .45, -33.18 + i * .45, y - .9 if i in (0, 11) else y - .08, y, -2.6, .95, DECK, 'b', vary=.07)
+    k.box(-33.6, -28.2, y - .9, y - .03, -2.6, .95, '54423f', 'bt')
+    swing(k, -30.9, -.9, y)
 
 
-def build():
-    k = Kit('beach-gangneung-gyeongpo', 71)
-    for part in (square, letters, boardwalk, tower, service, beach):
-        part(k)
-        print(part.__name__, k.tris())
-    return k
+def swing(k, x, z, y):
+    """Steel frame with two white egg shaped seats."""
+    with k.at(x, z, 0, y):
+        for s in (-1.75, 1.75):
+            for d in (-1, 1):
+                k.beam((s, 0, d * .95), (s, 2.55, d * .3), .13, .13, STEEL)
+            k.beam((s, 2.55, -.36), (s, 2.55, .36), .13, .13, STEEL)
+        k.beam((-1.75, 2.55, 0), (1.75, 2.55, 0), .14, .14, STEEL)
+        for u in (-.72, .72):
+            n, rows = 10, [(0, .28), (.3, .34), (.47, .62), (.5, .95), (.4, 1.3), (.16, 1.52), (0, 1.55)]
+            for i in range(n):
+                a, b = tau * i / n, tau * (i + 1) / n
+                if cos((a + b) / 2) > .55:
+                    continue
+                for (r, p), (q, t) in zip(rows, rows[1:]):
+                    f = lambda e, c, h: (u + e * sin(c), h, e * .8 * cos(c))  # noqa: E731
+                    pts = [f(r, a, p), f(r, b, p), f(q, b, t), f(q, a, t)]
+                    pts = pts[1:] if r == 0 else pts[:3] if q == 0 else pts
+                    m = (sin((a + b) / 2), 0, cos((a + b) / 2))
+                    k.face(pts, 'f1f1ee', m if 0 < r or q else (0, -1, 0))
+                    k.face(pts, 'cfcfcb', tuple(-v for v in m))
+            k.beam((u, 1.5, 0), (u, 2.5, 0), .03, .03, '3b3f45', ends=False)
+
+
+def postbox(k, x, z):
+    """Tall red letter box facing the street, without lettering or emblem."""
+    with k.at(x, z, pi, level(x, z)):
+        n, w, d = 8, .62, .42
+        arc = [(-w + 0, 2.0)] + [(-w * cos(pi * i / n), 2.0 + .34 * sin(pi * i / n)) for i in range(1, n)] + [(w, 2.0)]
+        k.box(-w, w, .06, 2.0, -d, d, 'd4251f', 'bt', foot='b51d19')
+        k.box(-w - .05, w + .05, 0, .08, -d - .05, d + .05, '8f1512', 'b')
+        for (a, p), (b, q) in zip(arc, arc[1:]):
+            k.face([(a, p, -d), (b, q, -d), (b, q, d), (a, p, d)], 'dc2c25', (a + b, 1, 0))
+        k.face([(a, p, d) for a, p in arc], 'd4251f', (0, 0, 1))
+        k.face([(a, p, -d) for a, p in arc], 'c0211c', (0, 0, -1))
+        k.box(-.3, .3, 1.32, 1.46, d, d + .12, '7e1210', 'n')
+        k.box(-.36, .36, .78, 1.2, d, d + .03, '2b3136', 'n')
+        for u in (-.26, .26):
+            k.face([(u + .13 * sin(tau * i / 10), 1.76 + .13 * cos(tau * i / 10), d + .02) for i in range(10)], '22262a', (0, 0, 1))
+
+
+def furniture(k):
+    # Tall mast at the edge of the pines, two lower lamps and slatted benches under the trees.
+    y = level(-17.5, 0)
+    k.lathe([(.42, y - .3), (.42, y + .35), (.3, y + .5), (.27, y + 5.4), (.36, y + 5.5), (.36, y + 5.8), (.2, y + 6), (.12, y + 13)], '666c73', 10, -18.4, .3)
+    for i in range(3):
+        a = tau * i / 3 + .5
+        x, z = -18.4 + .75 * sin(a), .3 + .75 * cos(a)
+        k.beam((-18.4, y + 12.8, .3), (x, y + 12.9, z), .07, .07, '666c73')
+        k.box(x - .22, x + .22, y + 12.72, y + 12.8, z - .22, z + .22, 'fff0cc', '', glow=True)
+        k.box(x - .26, x + .26, y + 12.8, y + 12.98, z - .26, z + .26, '555b61', 'b')
+    for x, z in ((7.2, -9.6), (17.2, 1.8)):
+        y = level(x, z)
+        k.lathe([(.12, y), (.1, y + .5), (.06, y + .6), (.05, y + 4.6)], '555b61', 6, x, z)
+        k.lathe([(.05, y + 4.6), (.24, y + 4.66), (.24, y + 4.86), (0, y + 4.95)], 'fff0cc', 8, x, z, glow=True)
+    for x, z, a in ((-24.5, -4.6, .2), (24, -3.6, -.3), (-9.3, -6.2, pi / 2)):
+        g = level(x, z) if x > -10 and x < 0 else .1
+        with k.at(x, z, a, g):
+            for s in (-.7, .7):
+                k.box(s - .04, s + .04, -.2, .42, -.24, .24, '3b3a3c', 'b')
+                k.beam((s, .42, -.22), (s, .92, -.36), .06, .06, '3b3a3c')
+            for j in range(3):
+                k.box(-.85, .85, .42, .47, -.24 + j * .16, -.11 + j * .16, '6b463a', '')
+                k.beam((-.85, .56 + j * .14, -.27 - j * .035), (.85, .56 + j * .14, -.27 - j * .035), .035, .11, '6b463a')
+
+
+def pines(k, left, right):
+    for i, (x, z, h, y) in enumerate(((-15.8, -5.4, 7.6, left), (-12.0, -7.0, 8.4, left), (8.6, -5.6, 7.8, right), (13.4, -6.6, 8.6, right), (15.9, -4.2, 6.8, right),
+                                      (-23.2, -1.8, 7.4, -.1), (-28.4, -5.4, 8.2, 0), (-35.2, -2.4, 7.8, 0), (22.8, -2.2, 7.4, .25), (29.5, -1.6, 7.0, 0))):
+        k.pine(x, z, h, (.5 * (-1) ** i, .6), .95, 40 + i, y)
 
 
 if __name__ == '__main__':
-    build().export()
+    kit = Kit('Gyeongpo Beach', (.95, .8, .5), .8, 0, 71)
+    slab(kit, -9.6, 6, -11, -1)
+    slab(kit, -19, 18, -1, FRONT)
+    left = planter(kit, -18, -10.2, -8.6, -1.6, 0)
+    right = planter(kit, 6.8, 17.4, -8.2, -1.8, 2)
+    letter_bench(kit)
+    boardwalk(kit)
+    postbox(kit, -8.4, -10.1)
+    furniture(kit)
+    pines(kit, left, right)
+    kit.save('beach-gangneung-gyeongpo')

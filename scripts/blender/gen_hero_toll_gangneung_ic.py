@@ -15,9 +15,11 @@ from gen_hero_fport_gangneung_jumunjin import text
 
 WHITE, ICE, NAVY, RED, DARK, CONC = 'eef1f1', '6fb4d6', '1f4f86', 'c8453a', '3a454c', 'a3a29b'
 # Terrain across the plaza, relative to the origin height.
-GROUND = [(-30, 6.3), (-25, 5.3), (-20, 4.5), (-15, 3.6), (-10, 2.4), (-6.6, 1.5), (-2, .1), (4, -1.5), (10, -3.2), (14.8, -4.5), (20, -6), (25, -7.3), (30, -8.3)]
+GROUND = [(-30, 7), (-25, 5.8), (-20, 4.8), (-15, 3.8), (-10, 2.7), (-5, 1.4), (0, 0), (5, -1.35), (10, -2.6), (15, -3.9), (20, -5.1), (25, -6.3), (30, -7.4)]
 ISLANDS = (-21.6, -16.6, -11.6, -1.4, 3.6, 9.2, 20.4)
 LANES = ((-19.1, 0), (-14.1, 1), (-6.6, 2), (1.1, 1), (6.4, 0), (14.8, 2))
+
+SKEW = -.12
 
 
 def ground(x):
@@ -43,6 +45,9 @@ def canopy(k):
         d0, d1 = 6.6 + bulge, 6.9 + 1.1 * sin(pi * t)
         return [(-d0, y + .2), (-d0 + .15, y + 1.35), (-3.2, y + 1.95), (2.8, y + 1.95), (d1 - .15, y + 1.35), (d1, y + .2), (d1 - 1, y), (-d0 + 1, y)]
     rings = [ring(x) for x in xs]
+    # Roof hatch pair above the median.
+    for x in (-4.6, -.4):
+        k.box('5b676c', x, under(x) + 1.9, -2.2, 3.6, .3, 2.4)
     for i in range(n):
         a, b = rings[i], rings[i + 1]
         for j in range(8):
@@ -148,11 +153,14 @@ def plaza(k):
 
 def build():
     k = Kit('toll-gangneung-ic', 18)
+    # The roof lies about seven degrees askew to the lanes, as the satellite picture shows.
+    k.push(0, 0, 0, SKEW)
     canopy(k)
-    for i, x in enumerate(ISLANDS):
-        island(k, x, i + 1)
     for x, kind in LANES:
         lane_sign(k, x, kind)
+    k.pop()
+    for i, x in enumerate(ISLANDS):
+        island(k, x, i + 1)
     plaza(k)
     return k
 

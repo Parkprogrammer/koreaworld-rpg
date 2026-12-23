@@ -1,92 +1,108 @@
-// Jade Garden arboretum, Chuncheon: the Tuscan-style visitor centre across the valley mouth and the water garden behind it.
-// +Z faces the arrival road. The Tuscan manner and a formal garden with a water channel are published; the plan,
-// tower, storeys, planting and exact place in the valley are estimated.
+// Jade Garden arboretum, Chuncheon: the red brick entrance group (gabled house, round tower, timber gateway, low wings, second
+// house), its forecourt with the oval lawn and the yew walk behind. Origin is the gateway, +Z faces the arrival road.
+// The plan follows satellite imagery and the front follows photographs; heights and backs are estimated.
 import { createKit, lerp } from './regional-landmarks/gangwon/chuncheon-kit.mjs';
+import { latLonToXZ, sampleDemPoints } from './lib/heritage-park-kit.mjs';
 
-const K = createKit({ seed: 2011, emissive: [.86, .64, .36], rough: .84, metal: 0 });
-const WALL = '#c99f73', WALL2 = '#b98a60', BRICK = '#9c5b3f', TRIM = '#d9c6a4', QUOIN = '#cdb692', TILE = '#b0623c', RIDGE = '#94502f', WOOD = '#5a3d2a', SHUT = '#4d6350', IRON = '#33302d', PAVE = '#b8a689', PAVE2 = '#a58f72', HEDGE = '#48683a', GRASS = '#6f8a49', WATER = '#3b6d70';
-const arch = (x, r, y, z0, hex, seg = 6, w = .34) => { for (let i = 0; i < seg; i++) { const a = Math.PI * i / seg, e = Math.PI * (i + 1) / seg, p = (t, q) => [x + Math.cos(t) * q, y + Math.sin(t) * q, z0]; K.q(p(a, r), p(a, r + w), p(e, r + w), p(e, r), hex, .92 + (i % 2) * .16); } };
-const disc = (x, r, y, z, hex, glow) => { for (let i = 0; i < 6; i++) { const a = Math.PI * i / 6, e = Math.PI * (i + 1) / 6, m = (a + e) / 2, P = t => [x + Math.cos(t) * r, y + Math.sin(t) * r, z]; glow ? K.glow([x, y, z], P(a), P(m), P(e), hex, .55) : K.q([x, y, z], P(a), P(m), P(e), hex); } };
-/** Wall [a,b] at height y..y+h: stone courses, quoins, arched or shuttered openings [x, w, h, sill, kind]. */
-const wall = (p, q, y, h, open, { hex = WALL, down = 0 } = {}) => K.face(p, q, y, w => {
-  const xs = [0, ...open.flatMap(o => [o[0] - o[1] / 2, o[0] + o[1] / 2]), w];
-  const rows = Math.round(h / 1.5); for (let i = 0; i < xs.length; i += 2) if (xs[i + 1] - xs[i] > .02) for (let r = 0; r < rows; r++) K.q([xs[i], h * r / rows, 0], [xs[i + 1], h * r / rows, 0], [xs[i + 1], h * (r + 1) / rows, 0], [xs[i], h * (r + 1) / rows, 0], r % 3 === 1 ? WALL2 : hex, .95 + K.rng() * .12);
-  if (down) K.q([0, -down, 0], [w, -down, 0], [w, 0, 0], [0, 0, 0], '#8d7a62');
-  for (const [x, ow, oh, sill, kind] of open) {
-    const a = x - ow / 2, e = x + ow / 2, r = ow / 2, D = -.42, top = sill + oh, round = kind !== 'sq', cap = round ? top + r : top;
-    if (sill > .05) K.q([a, 0, 0], [e, 0, 0], [e, sill, 0], [a, sill, 0], hex); K.q([a, cap, 0], [e, cap, 0], [e, h, 0], [a, h, 0], hex);
-    if (round) for (let i = 0; i < 4; i++) { const t = Math.PI * i / 4, u = Math.PI * (i + 1) / 4; K.q([x + Math.cos(t) * r, top + Math.sin(t) * r, 0], [x + Math.cos(t) * r, cap, 0], [x + Math.cos(u) * r, cap, 0], [x + Math.cos(u) * r, top + Math.sin(u) * r, 0], hex); K.q([x + Math.cos(t) * r, top + Math.sin(t) * r, D], [x + Math.cos(u) * r, top + Math.sin(u) * r, D], [x + Math.cos(u) * r, top + Math.sin(u) * r, 0], [x + Math.cos(t) * r, top + Math.sin(t) * r, 0], BRICK, .6); }
-    for (const s of [a, e]) K.q([s, sill, D], [s, sill, 0], [s, top, 0], [s, top, D], BRICK, .66);
-    if (round) arch(x, r, top, .05, BRICK); else K.box(a - .15, e + .15, top, top + .24, 0, .07, BRICK, 'stb');
-    if (kind === 'gate') continue;
-    const lit = K.rng() < .45, g = [[a, sill, D], [e, sill, D], [e, top, D], [a, top, D]]; lit ? K.glow(...g, '#caa76c', .6) : K.q(...g, '#39484a', .9 + K.rng() * .4); if (round) disc(x, r, top, D, lit ? '#caa76c' : '#39484a', lit);
-    for (const t of ow > 1.7 ? [.25, .5, .75] : [.5]) K.box(lerp(a, e, t) - .045, lerp(a, e, t) + .045, sill, top + (round ? r * Math.sqrt(1 - (2 * t - 1) ** 2) : 0), D, D + .07, WOOD, 'sew'); K.box(a, e, top - .05, top + .05, D, D + .08, WOOD, 'stb'); if (oh > 1.8) K.box(a, e, sill + oh * .5 - .04, sill + oh * .5 + .04, D, D + .07, WOOD, 'st');
-    if (sill > .3) K.box(a - .14, e + .14, sill - .14, sill, D, .14, TRIM, 'stew');
-    if (kind === 'shut') for (const s of [-1, 1]) { const b = s < 0 ? a - ow * .52 : e + .04; K.box(b, b + ow * .48, sill, top, .02, .09, SHUT, 'stew'); for (let i = 1; i < 3; i++) K.box(b + .06, b + ow * .48 - .06, lerp(sill, top, i / 5) - .02, lerp(sill, top, i / 5) + .02, .09, .11, '#3a4c3d', 's'); }
-  }
-  for (const [x, s] of [[0, 1], [w, -1]]) for (let r = 0; r < Math.floor(h / .7); r++) { const l = r % 2 ? .8 : .48; K.box(Math.min(x, x + s * l), Math.max(x, x + s * l), r * .7 + .02, r * .7 + .68, 0, .05, QUOIN, 's'); }
-  K.box(-.12, w + .12, h - .32, h, 0, .22, TRIM, 'sbew');
-});
-/** Hipped barrel-tile roof on a rectangle, with rafter tails. */
-const hip = (x0, x1, z0, z1, y, rise, o = 1) => {
-  const a = x0 - o, e = x1 + o, n = z0 - o, s = z1 + o, W = e - a, D = s - n, lx = W > D, in_ = Math.min(W, D) / 2, cx = (a + e) / 2, cz = (n + s) / 2;
-  const R0 = lx ? [a + in_, y + rise, cz] : [cx, y + rise, n + in_], R1 = lx ? [e - in_, y + rise, cz] : [cx, y + rise, s - in_], L = (p, q) => u => p.map((v, i) => lerp(v, q[i], u));
-  const C = { sw: [a, y, s], se: [e, y, s], ne: [e, y, n], nw: [a, y, n] };
-  for (const [p, q, r0, r1] of [[C.sw, C.se, lx ? R0 : R1, R1], [C.se, C.ne, R1, lx ? R1 : R0], [C.ne, C.nw, lx ? R1 : R0, R0], [C.nw, C.sw, R0, lx ? R0 : R1]]) {
-    const w = Math.hypot(q[0] - p[0], q[2] - p[2]); K.slope(L(p, q), L(r0, r1), w, { sag: 0, pitch: .95, segs: 1, hex: TILE, eave: RIDGE, lift: .12 });
-    const k = Math.round(w / 1.9), inn = [cx - (p[0] + q[0]) / 2, cz - (p[2] + q[2]) / 2], l = Math.hypot(...inn); for (let i = 1; i < k; i++) { const m = L(p, q)(i / k); K.beam([m[0] + inn[0] / l * .08, y - .2, m[2] + inn[1] / l * .08], [m[0] + inn[0] / l * o, y - .06, m[2] + inn[1] / l * o], .13, .16, WOOD); }
-  }
-  K.q(C.nw.map((v, i) => i === 1 ? y - .08 : v), C.ne.map((v, i) => i === 1 ? y - .08 : v), C.se.map((v, i) => i === 1 ? y - .08 : v), C.sw.map((v, i) => i === 1 ? y - .08 : v), WOOD, .6);
-  for (const [p, q] of [[C.sw, lx ? R0 : R1], [C.nw, R0], [C.se, R1], [C.ne, lx ? R1 : R0], [R0, R1]]) if (Math.hypot(...p.map((v, i) => v - q[i])) > .1) K.beam([p[0], p[1] + .12, p[2]], [q[0], q[1] + .12, q[2]], .34, .26, RIDGE);
-};
-const lamp = (x, y, z, h = 3.4) => { K.cyl(x, z, y, y + h, .07, .05, 6, IRON, { cap: false }); K.cyl(x, z, y, y + .4, .16, .1, 6, IRON); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, P = (t, r, v) => [x + Math.cos(t) * r, v, z + Math.sin(t) * r]; K.glow(P(a + 1.57, .14, y + h), P(a, .14, y + h), P(a, .22, y + h + .5), P(a + 1.57, .22, y + h + .5), '#ffd48c'); } K.cyl(x, z, y + h + .5, y + h + .75, .3, .04, 6, IRON); };
-const cypress = (x, y, z, h) => { K.cyl(x, z, y, y + h * .16, h * .05, h * .1, 7, '#355236', { cap: false }); K.cyl(x, z, y + h * .16, y + h * .5, h * .1, h * .085, 7, '#3c5b3a', { cap: false }); K.cyl(x, z, y + h * .5, y + h, h * .085, .03, 7, '#44653f', { cap: false }); };
-const urn = (x, y, z) => { K.box(x - .3, x + .3, y, y + .7, z - .3, z + .3, TRIM); K.cyl(x, z, y + .7, y + 1.25, .16, .4, 8, BRICK, { cap: false }); K.cyl(x, z, y + 1.2, y + 1.75, .42, .12, 6, '#64843f'); };
+const K = createKit({ seed: 2011, emissive: [.86, .64, .36], rough: .86, metal: 0 });
+const RY = -2.39, [X0, Z0] = latLonToXZ(37.832738, 127.542128), c = Math.cos(RY), s = Math.sin(RY);
+const dem = pts => sampleDemPoints(pts.map(([x, z]) => [X0 + x * c + z * s, Z0 - x * s + z * c])), BASE = dem([[0, 0]])[0];
+const memo = new Map(), g = (x, z) => { const k = x.toFixed(1) + ',' + z.toFixed(1); if (!memo.has(k)) memo.set(k, dem([[x, z]])[0] - BASE); return memo.get(k); };
+const BRICK = ['#8d5f50', '#926555', '#89594b', '#976b5b'], TILE = ['#b27252', '#aa694a', '#b97a58', '#a46347'], RIDGE = '#9a5a40', WOOD = '#3f2c25', GLASS = '#39454c', PAVE = '#aaa49a', LAWN = '#6f8a42', YEW = '#36532f', IVY = ['#5a7a38', '#6c8c40', '#4c6a32'];
+K.jitter = .04;
+const pick = a => a[Math.floor(K.rng() * a.length)];
 
-// central gate block with an arched way through, two wings, tower
-const F1 = 4.3, H2 = 7.6;
-wall([-7, 3], [7, 3], 0, 8.6, [[7, 4.4, 2.9, 0, 'gate']], { down: 4 }); K.in(0, 0, 0, Math.PI, () => wall([-7, 13], [7, 13], 0, 8.6, [[7, 4.4, 2.9, 0, 'gate']], { down: 2 }));
-K.in(0, 0, 3.05, 0, () => { for (const x of [-4.5, 0, 4.5]) { K.box(x - .62, x + .62, 6, 7.5, 0, .02, x ? '#39484a' : '#caa76c', 's'); K.box(x - .78, x + .78, 5.85, 6, 0, .16, TRIM, 'stew'); K.box(x - .04, x + .04, 6, 7.5, .02, .06, WOOD, 's'); arch(x, .62, 7.5, .03, BRICK, 6, .22); disc(x, .62, 7.5, .02, '#39484a'); } for (const x of [-5.6, 5.6]) { K.box(x - .1, x + .1, 2.9, 3.1, 0, .5, IRON, 'nsewt'); K.glow([x - .16, 2.4, .56], [x + .16, 2.4, .56], [x + .16, 2.9, .56], [x - .16, 2.9, .56], '#ffd48c'); K.box(x - .16, x + .16, 2.4, 2.9, .3, .55, IRON, 'new'); } });
-for (const s of [-1, 1]) { K.q([s * 2.2, 0, -13], [s * 2.2, 0, 3], [s * 2.2, 2.9, 3], [s * 2.2, 2.9, -13], WALL2, .75); for (const x of [2.7, 6.6]) K.box(s * x - .1, s * x + .1, 8.6, 8.8, 3, 3.1, TRIM); }
-for (let i = 0; i < 6; i++) { const t = Math.PI * i / 6, u = Math.PI * (i + 1) / 6, P = (a, z) => [Math.cos(a) * 2.2, 2.9 + Math.sin(a) * 2.2, z]; for (let j = 0; j < 4; j++) K.q(P(t, 3 - j * 4), P(t, -1 - j * 4), P(u, -1 - j * 4), P(u, 3 - j * 4), BRICK, .55 + (j % 2) * .06); }
-K.box(-2.2, 2.2, -.1, .02, -13, 3, PAVE2, 't'); for (const s of [-1, 1]) K.face([s * 7, s > 0 ? 3 : -13], [s * 7, s > 0 ? -13 : 3], 5, w => { for (let r = 0; r < 3; r++) K.q([0, r * 1.2, 0], [w, r * 1.2, 0], [w, r * 1.2 + 1.2, 0], [0, r * 1.2 + 1.2, 0], WALL); });
-hip(-7, 7, -13, 3, 8.6, 3.3);
-K.face([-7, 3.12], [7, 3.12], 0, w => { K.box(3.2, 10.8, 5.62, 5.66, 0, .1, TRIM, 'st'); });
-const wing = (x0, x1, z0, z1, f, two, side) => {
-  const h = two ? H2 : F1 + .4, W = x1 - x0, n = Math.round(W / 3.6), at = i => W * (i + .5) / n, o1 = Array.from({ length: n }, (_, i) => [at(i), 1.9, 1.75, .35, 'arch']);
-  wall([x0, z1], [x1, z1], 0, F1, o1, { down: 4.2 }); wall([x1, z0], [x0, z0], 0, F1, o1.slice(0, 2), { down: 3 });
-  const D = z1 - z0, m = Math.round(D / 4), ends = Array.from({ length: m }, (_, i) => [D * (i + .5) / m, 1.5, 1.7, .5, 'arch']); side < 0 ? wall([x0, z0], [x0, z1], 0, F1, ends, { down: 4 }) : wall([x1, z1], [x1, z0], 0, F1, ends, { down: 4 });
-  if (two) { const o2 = Array.from({ length: n }, (_, i) => [at(i), 1.05, 1.5, .75, 'shut']), y = F1, hh = H2 - F1; wall([x0, z1], [x1, z1], y, hh, o2); wall([x1, z0], [x0, z0], y, hh, o2.slice(0, 2)); const e2 = Array.from({ length: m }, (_, i) => [D * (i + .5) / m, 1, 1.5, .75, 'sq']); wall([x0, z0], [x0, z1], y, hh, e2); wall([x1, z1], [x1, z0], y, hh, e2); }
-  hip(x0, x1, z0, z1, h - (two ? 0 : .4), two ? 2.6 : 2.3);
-};
-wing(-22, -7, -11, .6, 0, true, -1); wing(7, 20, -10.4, 0, 0, false, 1);
-// lookout tower on the left wing
-{ const c = -17.6, z = -14, r = 2.6, T = 13.2; for (const [p, q] of [[[c - r, z + r], [c + r, z + r]], [[c + r, z + r], [c + r, z - r]], [[c + r, z - r], [c - r, z - r]], [[c - r, z - r], [c - r, z + r]]]) { wall(p, q, 0, 9.4, [[r, .9, 1.4, 5.2, 'arch']], { down: 3 }); wall(p, q, 9.4, T - 9.4, [[r, 1.7, 1.5, .5, 'gate']]); } K.box(c - r + .1, c + r - .1, 9.5, 9.6, z - r + .1, z + r - .1, PAVE2, 't'); hip(c - r, c + r, z - r, z + r, T, 1.9, .7); K.cyl(c, z, T + 1.9, T + 3.3, .05, .02, 5, IRON); }
-// timber pergola before the low wing
-for (let i = 0; i < 5; i++) { const x = 8 + i * 2.9; K.box(x - .24, x + .24, -4, 2.7, 4.2, 4.68, QUOIN, 'nsew'); K.box(x - .34, x + .34, 2.5, 2.72, 4.1, 4.78, TRIM, 'nsewtb'); } K.box(7.4, 20.2, 2.72, 2.98, 4.3, 4.56, WOOD, 'nsewtb'); for (let i = 0; i < 11; i++) K.box(7.6 + i * 1.2, 7.74 + i * 1.2, 2.98, 3.14, .1, 5.2, WOOD, 'nsewtb'); for (let i = 0; i < 7; i++) K.cyl(8.4 + i * 1.8, 3.8 + K.rng(), 3, 3.5 + K.rng() * .25, .75, .5, 6, i % 3 ? '#5f7d42' : '#8f6d97');
-// terrace, steps and arrival court with a basin
-K.box(-22, 20.6, -5, 0, 0, 7.4, PAVE2, 'sew'); for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) K.box(-22 + i * 3.043, -22 + (i + 1) * 3.043, -.1, 0, j * 3.7, 3.7 + j * 3.7, PAVE, 't', (i + j) % 2 ? .94 : 1.05);
-for (const [a, e] of [[-22, -5.4], [5.4, 20.6]]) { for (let x = a + .4; x < e; x += 1.3) K.cyl(x, 7.1, .16, .76, .1, .1, 4, TRIM, { cap: false }); K.box(a, e, .76, .94, 6.92, 7.3, TRIM, 'nsewt'); K.box(a, e, 0, .16, 6.95, 7.27, TRIM, 'nst'); }
-K.steps(-5, 5, -3.5, 0, 7.4, 14.6, PAVE, { n: 20, cheek: .5, skirt: 1.5 }); for (const s of [-1, 1]) { urn(s * 5.3, 0, 7.1); urn(s * 5.7, -3.4, 15); lamp(s * 8, -3.4, 15.4); cypress(s * 9.4, -3.6, 10.6, 7.4); cypress(s * 13.4, -3.4, 10.2, 6.6); }
-K.cyl(0, 24, -6, -3.3, 9.6, 9.6, 28, PAVE); for (let i = 0; i < 28; i += 4) { const a = i / 28 * 6.283, b = (i + 2) / 28 * 6.283; K.q([Math.cos(b) * 9.4, -3.28, 24 + Math.sin(b) * 9.4], [Math.cos(a) * 9.4, -3.28, 24 + Math.sin(a) * 9.4], [Math.cos(a) * 4.4, -3.28, 24 + Math.sin(a) * 4.4], [Math.cos(b) * 4.4, -3.28, 24 + Math.sin(b) * 4.4], PAVE2); }
-K.cyl(0, 24, -3.4, -2.75, 3.7, 3.8, 20, TRIM, { cap: false }); K.cyl(0, 24, -3.3, -2.74, 3.4, 3.4, 20, TRIM, { cap: false, k: .7 }); K.cyl(0, 24, -3.2, -2.95, 3.45, 3.45, 20, WATER); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, b = (i + 1) / 20 * 6.283; K.q([Math.cos(b) * 3.8, -2.75, 24 + Math.sin(b) * 3.8], [Math.cos(a) * 3.8, -2.75, 24 + Math.sin(a) * 3.8], [Math.cos(a) * 3.4, -2.74, 24 + Math.sin(a) * 3.4], [Math.cos(b) * 3.4, -2.74, 24 + Math.sin(b) * 3.4], TRIM); }
-K.cyl(0, 24, -3, -1.5, .42, .28, 10, TRIM); K.cyl(0, 24, -1.5, -1.05, .3, 1.35, 14, TRIM); K.cyl(0, 24, -1.05, -.2, .2, .14, 8, TRIM); K.cyl(0, 24, -.2, .05, .16, .6, 10, TRIM);
-
-// water garden: retaining walls, channel with jets, box parterres, roses and a closing loggia
-const G = 3.1, Z0 = -24, Z1 = -70;
-K.box(-13, 13, -2, .05, Z0, -13, PAVE2, 't'); K.box(-13.4, 13.4, -1, G, Z1, Z0, WALL2, 'sew'); K.box(-13, 13, G - .1, G, Z1, Z0, GRASS, 't');
-for (let i = 0; i < 13; i++) for (let r = 0; r < 4; r++) if (Math.abs(-12 + i * 2) > 3.5) K.box(-13 + i * 2 + .03, -11.03 + i * 2, .1 + r * .72, .78 + r * .72, Z0, Z0 + .07, r % 2 ? WALL2 : QUOIN, 's', .9 + K.rng() * .2);
-K.in(0, 0, Z0 - .1, 0, () => K.steps(-3.2, 3.2, .05, G, 0, 6.4, PAVE, { n: 17, cheek: .45 })); for (const s of [-1, 1]) { K.box(s * 8.3 - 4.9, s * 8.3 + 4.9, G, G + .75, Z0 - .4, Z0, TRIM, 'nsewt'); urn(s * 3.7, G, Z0 - .5); }
-K.box(-13.4, 13.4, -1, G + .05, Z1 - .3, Z1, WALL2, 'nsewt');
-for (const s of [-1, 1]) { K.box(s * 3.9 - 1.15, s * 3.9 + 1.15, G, G + .04, Z1 + 4, Z0 - 1, PAVE, 't'); K.box(s * 2.45 - .3, s * 2.45 + .3, G, G + .42, -62, -29, TRIM, 'nsewt'); }
-for (const z of [-62.3, -28.7]) K.box(-2.75, 2.75, G, G + .42, z - .3, z + .3, TRIM, 'nsewt'); for (let i = 0; i < 11; i++) K.box(-2.15, 2.15, G, G + .28, -62 + i * 3, -59 + i * 3, WATER, 't', .9 + (i % 2) * .16);
-for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = -31.8 - i * 5.5, pts = [[s * 2, .3], [s * 1.5, 1.25], [s * .7, 1.3], [s * .15, .3]]; for (let k = 1; k < 4; k++) K.beam([pts[k - 1][0], G + pts[k - 1][1], z], [pts[k][0], G + pts[k][1], z], .06, .06, '#d5e4e4'); }
-for (const s of [-1, 1]) for (let b = 0; b < 4; b++) { // box-edged beds with diagonal hedges and standards
-  const x0 = s * 9.2 - 3.6, x1 = s * 9.2 + 3.6, z1 = -28 - b * 9.4, z0 = z1 - 8, H = G + .55; for (const [a, e, p, q] of [[x0, x1, z0, z0 + .5], [x0, x1, z1 - .5, z1], [x0, x0 + .5, z0, z1], [x1 - .5, x1, z0, z1]]) K.box(a, e, G, H, p, q, HEDGE, 'nsewt'); const m = [(x0 + x1) / 2, G + .25, (z0 + z1) / 2]; for (const [a, e] of [[x0 + .4, z0 + .4], [x1 - .4, z0 + .4], [x0 + .4, z1 - .4], [x1 - .4, z1 - .4]]) K.beam([a, G + .25, e], m, .42, .52, HEDGE);
-  K.cyl(m[0], m[2], G, G + 1.5, .06, .06, 6, WOOD, { cap: false }); K.cyl(m[0], m[2], G + 1.3, G + 1.9, .5, .85, 8, '#54763e', { cap: false, under: true }); K.cyl(m[0], m[2], G + 1.9, G + 2.6, .85, .25, 8, '#5f8346');
-  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.283 + .39, x = m[0] + Math.cos(a) * 2.3, z = m[2] + Math.sin(a) * 2.6; K.cyl(x, z, G, G + .55, .5, .34, 5, ['#c9617a', '#d9a3a8', '#e1c867', '#a67bb0'][(i + b) % 4]); }
+/** Brick wall from p to q with openings [centre, width, sill, head, shutters]. */
+function wall(p, q, y0, h, open = [], gable = 0) {
+  K.face(p, q, y0, w => {
+    K.q([0, -5, 0], [w, -5, 0], [w, 0, 0], [0, 0, 0], '#7f6a5e');
+    const n = Math.max(1, Math.round(w / 1.5)), m = Math.max(1, Math.round(h / .75));
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) K.q([w * i / n, h * j / m, 0], [w * (i + 1) / n, h * j / m, 0], [w * (i + 1) / n, h * (j + 1) / m, 0], [w * i / n, h * (j + 1) / m, 0], pick(BRICK));
+    if (gable) { K.q([0, h, 0], [w, h, 0], [w * .75, h + gable / 2, 0], [w * .25, h + gable / 2, 0], pick(BRICK)); K.t([w * .25, h + gable / 2, 0], [w * .75, h + gable / 2, 0], [w / 2, h + gable, 0], pick(BRICK)); }
+    for (const [x, ow, a, b, shut] of open) {
+      K.box(x - ow / 2 - .12, x + ow / 2 + .12, a - .12, b + .12, 0, .07, WOOD, 'sewtb');
+      const lit = K.rng() < .4, P = [[x - ow / 2, a, .09], [x + ow / 2, a, .09], [x + ow / 2, b, .09], [x - ow / 2, b, .09]]; lit ? K.glow(...P, '#b89a6a', .5) : K.q(...P, GLASS, .9);
+      K.q([x - .04, a, .1], [x + .04, a, .1], [x + .04, b, .1], [x - .04, b, .1], WOOD);
+      if (shut) for (const k of [-1, 1]) { const u = x + k * (ow / 2 + .38); K.box(u - .26, u + .26, a - .08, b + .08, 0, .1, WOOD, 'sewtb'); }
+    }
+  });
 }
-for (const s of [-1, 1]) for (let i = 0; i < 5; i++) cypress(s * 12.6, G, -31 - i * 8.6, 5.6 + K.rng());
-for (const z of [-26.5, -62.5]) for (const s of [-1, 1]) lamp(s * 5.3, G, z, 2.6);
-{ const z = -66.5, n = 4; for (let i = 0; i <= n; i++) { const x = -7.4 + i * 3.7; for (const d of [-1.4, 1.4]) { K.cyl(x, z + d, G, G + .4, .32, .28, 6, TRIM); K.cyl(x, z + d, G + .4, G + 2.9, .2, .17, 6, QUOIN, { cap: false }); K.box(x - .27, x + .27, G + 2.9, G + 3.1, z + d - .27, z + d + .27, TRIM, 'nsew'); } } for (const d of [-1.4, 1.4]) K.box(-7.9, 7.9, G + 3.1, G + 3.45, z + d - .2, z + d + .2, WALL, 'nsewb'); K.box(-8, 8, G - .02, G + .12, z - 2, z + 2, PAVE, 'nsewt'); hip(-7.6, 7.6, z - 1.5, z + 1.5, G + 3.45, 1.15, .55); }
+/** Pitched tile roof, ridge along local z, half width hx, from z0 to z1. */
+function roof(hx, z0, z1, eave, ridge, over = .45) {
+  const sl = (ridge - eave) / hx, E = hx + over, ye = eave - over * sl, a0 = z0 - .4, a1 = z1 + .4, n = Math.round((a1 - a0) / 1.5), m = Math.max(2, Math.round(E / 1.5));
+  for (const k of [-1, 1]) {
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const P = (u, v) => [k * E * (1 - u), lerp(ye, ridge, u) + .16, lerp(a0, a1, v)], a = [P(j / m, i / n), P(j / m, (i + 1) / n), P((j + 1) / m, (i + 1) / n), P((j + 1) / m, i / n)]; K.q(...(k > 0 ? a.reverse() : a), pick(TILE), .95 + (i % 2) * .08); }
+    const u = [[k * E, ye, a0], [k * E, ye, a1], [0, ridge, a1], [0, ridge, a0]]; K.q(...(k > 0 ? u : u.reverse()), '#5d4438', .7);
+    const f = [[k * E, ye, a1], [k * E, ye, a0], [k * E, ye + .18, a0], [k * E, ye + .18, a1]]; K.q(...(k > 0 ? f : f.reverse()), RIDGE);
+    for (const z of [a0, a1]) K.beam([k * E, ye + .02, z], [0, ridge + .02, z], .1, .3, RIDGE);
+  }
+  K.beam([0, ridge + .2, a0], [0, ridge + .2, a1], .32, .22, RIDGE);
+}
+/** Leafy patch climbing a wall from its foot. */
+const ivy = (p, q, y, h) => K.face(p, q, y, w => { const n = Math.max(2, Math.round(w / .9)); let a = h * (.6 + K.rng() * .4); for (let i = 0; i < n; i++) { const b = h * (.35 + K.rng() * .65); K.q([w * i / n, -.4, .1], [w * (i + 1) / n, -.4, .1], [w * (i + 1) / n, b, .13], [w * i / n, a, .13], pick(IVY)); a = b; } });
+
+// long two-storey house on the left, gable end to the road, lean-to wing at its back
+const H = .7;
+K.in(-13, H, 0, 0, () => {
+  wall([-4.4, 13.3], [4.4, 13.3], 0, 5.8, [[2.3, 1.1, 3.6, 5.2, 1], [6.5, 1.1, 3.6, 5.2, 1], [2.3, 1.2, .9, 2.4], [6.5, 1.2, .9, 2.4]], 4);
+  wall([4.4, 13.3], [4.4, -20.5], 0, 5.8, [[2.2, 1.1, 3.5, 5.2, 1], [5.6, 1.1, 3.5, 5.2, 1], [13.5, 1.4, .3, 2.5], [17.5, 2, .3, 2.5], [21.5, 2, .3, 2.5], [25.5, 2, .3, 2.5], [29.5, 1.4, .3, 2.5], [17.5, 1.1, 3.5, 5.1, 1], [21.5, 1.1, 3.5, 5.1, 1], [25.5, 1.1, 3.5, 5.1, 1], [29.5, 1.1, 3.5, 5.1, 1]]);
+  wall([4.4, -20.5], [-4.4, -20.5], 0, 5.8, [[2.3, 1.1, 3.6, 5.2, 1], [6.5, 1.1, 3.6, 5.2, 1]], 4); wall([-4.4, -20.5], [-4.4, 13.3], 0, 5.8, [[5, 1.1, 4, 5.2], [30, 1.1, 4, 5.2]]);
+  K.q([4.05, 8, 13.36], [4.75, 8, 13.36], [4.75, 8.05, 13.36], [4.05, 8.05, 13.36], WOOD); K.box(-.4, .4, 7, 8.3, 13.3, 13.4, GLASS, 'sewt'); roof(4.4, -20.5, 13.3, 5.8, 9.8);
+  // timber porch over the ticket windows
+  K.q([4.4, 2.9, 11.6], [5.9, 2.35, 11.6], [5.9, 2.35, 8], [4.4, 2.9, 8], '#4a3a32'); K.q([5.9, 2.25, 11.6], [4.4, 2.8, 11.6], [4.4, 2.8, 8], [5.9, 2.25, 8], WOOD); for (const z of [8.1, 11.5]) K.beam([4.4, 1.7, z], [5.8, 2.3, z], .12, .12, WOOD);
+  for (let i = 0; i < 4; i++) K.box(4.4, 4.48, .2, 2.1, 8.2 + i * .85, 8.9 + i * .85, i % 2 ? '#8fb0c4' : '#dfe3e2', 'esnt');
+  K.prism([[-9, -9], [-9, 7], [-4.4, 7], [-4.4, -9]], -4, 6, '#8b5b4b', { top: '#5f564c' });
+});
+ivy([-8.6, 13.3], [-8.6, 9.6], H, 3.2);
+// round tower with a conical tile roof
+{
+  const x = -5.3, z = 5.2, R = 2.95, n = 16, p = (i, r, y) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+  for (let i = 0; i < n; i++) {
+    K.q(p(i + 1, R, -4), p(i, R, -4), p(i, R, 0), p(i + 1, R, 0), '#7f6a5e'); for (let j = 0; j < 6; j++) K.q(p(i + 1, R, j * 1.35), p(i, R, j * 1.35), p(i, R, (j + 1) * 1.35), p(i + 1, R, (j + 1) * 1.35), pick(BRICK));
+    for (let j = 0; j < 3; j++) { const r = t => lerp(R + .45, .05, t), y = t => lerp(7.95, 10.7, t), a = j / 3, b = (j + 1) / 3; K.q(p(i + 1, r(a), y(a)), p(i, r(a), y(a)), p(i, r(b), y(b)), p(i + 1, r(b), y(b)), pick(TILE)); }
+    K.q(p(i, R, 8), p(i + 1, R, 8), p(i + 1, R + .45, 7.93), p(i, R + .45, 7.93), '#5d4438'); if (i > 1 && i < 14) { const h = 1.6 + K.rng() * 2.4, e = 1.6 + K.rng() * 2.4; K.q(p(i + 1, R + .08, -.4), p(i, R + .08, -.4), p(i, R + .12, h), p(i + 1, R + .12, e), pick(IVY)); }
+  }
+  for (const a of [.35, .95]) for (const y of [2.4, 5.4]) K.in(x + Math.cos(a) * R, y, z + Math.sin(a) * R, Math.PI / 2 - a, () => K.box(-.45, .45, 0, 1.5, -.2, .1, WOOD, 'sewtb'));
+  K.cyl(x, z, 10.6, 11, .12, .04, 6, RIDGE);
+}
+// low wings either side of the gateway
+for (const [a, b] of [[-8.6, -3.2], [4.4, 11]]) {
+  wall([a, 2.2], [b, 2.2], 0, 3, a < 0 ? [[2.6, 1, .8, 2.2]] : [[3.3, 1.6, .8, 2.2]]); wall([b, -2.2], [a, -2.2], 0, 3, [[(b - a) / 2, 1.8, .1, 2.3]]);
+  K.in((a + b) / 2, 0, 0, Math.PI / 2, () => roof(2.2, -(b - a) / 2 + .4, (b - a) / 2 - .4, 3, 4.9)); if (a > 0) ivy([a + .4, 2.2], [b, 2.2], 0, 2.6); ivy([b, -2.2], [a, -2.2], 0, 2.2);
+}
+// open timber gateway between brick piers, dark boarded gable
+K.in(.6, 0, 0, 0, () => {
+  const Zf = 2.6, Zb = -3.2; for (const k of [-1, 1]) { const x0 = Math.min(k * 3.8, k * 2.2), x1 = Math.max(k * 3.8, k * 2.2); wall([x0, Zf], [x1, Zf], 0, 3.2); wall([x1, Zb], [x0, Zb], 0, 3.2); k > 0 ? (wall([x1, Zf], [x1, Zb], 0, 3.2), wall([x0, Zb], [x0, Zf], 0, 3.2)) : (wall([x1, Zf], [x1, Zb], 0, 3.2), wall([x0, Zb], [x0, Zf], 0, 3.2)); ivy(k > 0 ? [2.4, Zf] : [-3.8, Zf], k > 0 ? [3.8, Zf] : [-2.4, Zf], 0, 2.8);
+    for (const z of [Zf - .1, -.3, Zb + .1]) { K.box(k * 2.05 - .14, k * 2.05 + .14, 0, 4.4, z - .14, z + .14, WOOD, 'nsew'); K.beam([k * 2.05, 3.1, z], [k * .7, 4.3, z], .18, .2, WOOD); } }
+  for (const z of [Zf - .1, -.3, Zb + .1]) K.beam([-3.9, 4.35, z], [3.9, 4.35, z], .22, .3, WOOD);
+  for (const [z, f] of [[Zf + .1, 1], [Zb - .1, -1]]) { const P = [[-2.8, 4.5, z], [2.8, 4.5, z], [0, 7.1, z]]; K.t(...(f > 0 ? P : P.reverse()), '#35261f'); for (let i = -2; i < 3; i++) K.box(i * .9 - .03, i * .9 + .03, 4.5, 6.9 - Math.abs(i) * .85, Math.min(z, z + f * .05), Math.max(z, z + f * .05), '#4a372d', f > 0 ? 'sew' : 'new'); }
+  roof(3.9, Zb, Zf, 3.3, 7.2, .5); K.glow([-.35, 4.15, 0], [.35, 4.15, 0], [.35, 4.15, .7], [-.35, 4.15, .7], '#ffdf9e');
+});
+// second gabled house on the right
+K.in(14.3, .2, 0, 0, () => {
+  wall([-3.9, 5], [3.9, 5], 0, 4.6, [[2, 1.1, 1, 2.6, 1], [5.8, 1.1, 1, 2.6, 1]], 3.4); wall([3.9, 5], [3.9, -12], 0, 4.6, [[4, 1.1, 1.6, 3, 1], [9, 1.1, 1.6, 3, 1], [14, 1.1, 1.6, 3, 1]]); wall([3.9, -12], [-3.9, -12], 0, 4.6, [[3.9, 1.2, 2.2, 3.8, 1]], 3.4); wall([-3.9, -12], [-3.9, 5], 0, 4.6, [[3, 2, .4, 2.6], [7, 2, .4, 2.6]]);
+  K.box(-.35, .35, 5.4, 6.6, 5, 5.1, GLASS, 'sewt'); roof(3.9, -12, 5, 4.6, 8);
+});
+ivy([10.4, 5], [13, 5], 0, 2.6);
+
+// ground: forecourt, court and garden strips laid on the sampled terrain
+const drape = (plan, y, hex, step = 5) => { const [x0, x1, z0, z1] = plan, n = Math.max(1, Math.round((x1 - x0) / step)), m = Math.max(1, Math.round((z1 - z0) / step)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const P = (u, v) => { const x = lerp(x0, x1, u / n), z = lerp(z0, z1, v / m); return [x, g(x, z) + y, z]; }; K.q(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), hex, .95 + ((i + j) % 2) * .08); } };
+drape([-8.4, 13, 2.6, 12], .16, PAVE, 3); drape([-8, -4, 12, 27], .16, PAVE, 4); drape([4, 11, 12, 27], .16, PAVE, 4); drape([-1.6, 2.8, -3.2, 2.6], .14, PAVE, 3);
+drape([-8.4, 7.5, -20, -3], .2, '#b8ab92', 4); drape([-17, 4, -30, -20], .2, '#b8ab92', 5); drape([4.6, 7.4, -72, -20], .22, '#aaa08f', 4);
+for (const [a, b, hex] of [[-19, -14.5, '#a9977b'], [-13.4, -9.6, LAWN], [-9, -5, '#8c8570'], [-4.2, -.6, '#9c8d78']]) drape([a, b, -70, -36], .2, hex, 5.6);
+// clipped hedges framing the long beds
+for (const x of [-14, -9.3, -4.7]) for (let i = 0; i < 6; i++) { const z = -69 + i * 5.6; K.beam([x, g(x, z) + .35, z], [x, g(x, z + 5) + .35, z + 5], .55, .7, '#4d6b36', 1, true); }
+// yew walk: clipped cones on both sides, planters between them
+for (let i = 0; i < 9; i++) for (const k of [-1, 1]) { const z = -36 - i * 3.9, x = 6 + k * 3.1, y = g(x, z), r = 1.25 + K.rng() * .25, h = 3.8 + K.rng() * .9; K.cyl(x, z, y - .3, y + h * .3, r * .95, r, 8, YEW, { cap: false }); K.cyl(x, z, y + h * .3, y + h, r, .12, 8, YEW, { cap: false, k: 1.12 }); if (i % 2 === 0) { const u = 6 + k * 1.75, e = z + 1.9, b = g(u, e); K.box(u - .3, u + .3, b, b + .75, e - .3, e + .3, '#5a3f33', 'nsew'); K.cyl(u, e, b + .7, b + 1.05, .38, .2, 6, pick(['#c86a8c', '#d8c04a', '#7d5fa6'])); } }
+// oval lawn with green posts, bollards at the road, lamp
+{
+  const n = 20, P = (r, i) => { const a = i / n * Math.PI * 2, x = .2 + Math.cos(a) * 4 * r, z = 18 + Math.sin(a) * 6 * r; return [x, g(x, z), z]; }, up = (p, y) => [p[0], p[1] + y, p[2]], o = [.2, g(.2, 18) + .55, 18];
+  for (let i = 0; i < n; i++) { K.t(o, up(P(1, i + 1), .3), up(P(1, i), .3), LAWN); K.q(up(P(1, i + 1), -.4), up(P(1, i), -.4), up(P(1, i), .3), up(P(1, i + 1), .3), '#6a7440'); const p = up(P(.96, i), .3), q = up(P(.96, i + 1), .3); if (i % 2 === 0) K.box(p[0] - .04, p[0] + .04, p[1], p[1] + .5, p[2] - .04, p[2] + .04, '#2f5a46', 'nsewt'); K.beam([p[0], p[1] + .42 - (i % 2) * .1, p[2]], [q[0], q[1] + .32 + (i % 2) * .1, q[2]], .03, .03, '#2f5a46'); }
+  for (let i = 0; i < 9; i++) { const a = K.rng() * 6.3, r = K.rng() * 1.6, x = .4 + Math.cos(a) * r, z = 15.6 + Math.sin(a) * r, y = g(x, z) + .4; K.cyl(x, z, y, y + .5 + K.rng() * .5, .5, .1, 6, pick(['#8fa05a', '#b9a24a', '#7f8f6a', '#6c7f45'])); }
+  for (const x of [-7.6, -5, 5, 7.6, 10.2]) K.cyl(x, 27.6, g(x, 27.6), g(x, 27.6) + .75, .33, .33, 10, '#b3aea3');
+  const y = g(-2.6, 10.6); K.cyl(-2.6, 10.6, y, y + 3.6, .08, .05, 6, '#4b5452', { cap: false }); K.cyl(-2.6, 10.6, y + 3.6, y + 4.1, .12, .2, 6, '#e9e4cf'); K.glow([-2.75, y + 3.65, 10.82], [-2.45, y + 3.65, 10.82], [-2.45, y + 4.05, 10.84], [-2.75, y + 4.05, 10.84], '#ffe6ad');
+}
+// tall evergreens right of the entrance, glasshouse beside the court
+for (const [x, z, h] of [[14.5, 13, 8.5], [16.2, 16, 9.4], [14.2, 18.6, 8.8], [16.6, 21, 9], [14.4, 23.6, 8.2]]) { const y = g(x, z); K.cyl(x, z, y - .5, y + h * .45, 1.5, 1.6, 8, '#41603a', { cap: false }); K.cyl(x, z, y + h * .45, y + h, 1.6, .3, 8, '#4a6b40', { k: 1.05 }); }
+K.in(-22, g(-19.8, -26), -26, 0, () => { for (const x of [-2, 2]) for (let i = 0; i <= 4; i++) K.box(x - .06, x + .06, -2, 2.6, -6.4 + i * 3.2 - .06, -6.4 + i * 3.2 + .06, '#cfd6d5', 'nsew'); for (const k of [-1, 1]) for (let i = 0; i < 4; i++) { const a = -6.4 + i * 3.2, P = [[k * 2.2, 2.5, a], [k * 2.2, 2.5, a + 3.15], [0, 3.5, a + 3.15], [0, 3.5, a]]; K.q(...(k > 0 ? [...P].reverse() : P), '#93a9ae'); K.q(...(k > 0 ? P : [...P].reverse()), '#7f9398', .8); } });
 await K.save('arboretum-jade-garden');

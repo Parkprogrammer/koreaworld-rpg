@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    127.539859,
-    37.833747
+    127.542128,
+    37.832738
   ],
-  "notes": "Original model by scripts/gen-arboretum-jade-garden.mjs. That the visitor centre reproduces Tuscan architecture, that the garden holds a classic water channel, and that it follows the original valley are from https://www.telltrip.com/domestic-travel/jade-garden-chuncheon/ . No photograph could be opened while this was made, so the building plan, arched gateway, tower, colours, parterres, jets, loggia and basin are estimates in that manner, not a survey. The site was moved about 240 m down to the end of the mapped access road at the valley mouth; the earlier point lay on a wooded slope 45 m higher. The rest of the 24 gardens is not modelled. No artwork is reproduced."
+  "notes": "Original model by scripts/gen-arboretum-jade-garden.mjs, rebuilt and moved. The earlier Tuscan villa stood 230 m to the west by the car park; satellite imagery shows the red tiled entrance group at the end of the approach road here. Plan and bearing (gabled long house, round tower, gateway, low wings, second house, court, lawn strips, yew walk) follow that picture. The front follows Korea Tourism Organization photos https://tong.visitkorea.or.kr/cms/resource/50/4058650_image2_1.jpg and .../03/3346203_image2_1.jpg , the walk behind .../98/3346198_image2_1.jpg : red brown brick with ivy, terracotta tiles, dark timber gateway, oval lawn with green posts, clipped yew cones and square planters. The statue on the lawn, the name and the emblem on the gable are left out. Heights, backs, glasshouse and planting numbers are estimates (est, approxDims). Paving is laid on the sampled Terrarium z14 terrain, which is steeper than the real terraces. The rest of the valley garden is not modelled."
 }

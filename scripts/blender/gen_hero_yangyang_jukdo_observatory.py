@@ -1,6 +1,6 @@
-"""Jukdo observatory: the white lookout with a spiral stair on the pine headland beside the surf beach.
+"""Jukdo observatory: the white lookout wrapped in a basket of crossing steel tubes, on the pine headland.
 
-python3 scripts/blender/gen_hero_yangyang_jukdo_observatory.py. +Z faces the village path.
+python3 scripts/blender/gen_hero_yangyang_jukdo_observatory.py. +Z faces the path up from the village.
 """
 from math import cos, pi, sin, tau
 from pathlib import Path
@@ -8,105 +8,127 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_beach_sokcho import bench
 from gen_hero_donghae_mukho_lighthouse import Kit
 
-WHITE, SHADE, PALE, WOOD = 'f3f4f1', 'dde1e0', 'cfd5d5', '9a7650'
-TOP, R, TURNS, N = 14.4, 2.55, 3.5, 77
-START = pi / 2 + .5
+WHITE, SHADE, PALE, WOOD, DARK = 'f1f2f1', 'd8dcdc', 'c3cacc', '96694a', '8a7362'
+FLOORS = (4.5, 7.9, 11.3, 14.7)
+RIM, CORE, OCT = 14.4, 2.35, 3.0
 
 
-def spiral(k):
-    """Open treads wound round the core between two helical strings."""
-    k.lathe(WHITE, 0, 0, [(-3, .62), (.1, .62), (.15, .5), (TOP + .2, .5)], 14, caps=(False, False))
-    outer, inner = [], []
-    for i in range(N + 1):
-        a, y = START + TURNS * tau * i / N, TOP * i / N
-        outer.append((a, y))
-        if i == N:
-            break
-        b = a + TURNS * tau / N * 1.12
-        y += TOP / N
-        p = [(.5 * cos(a), y, .5 * sin(a)), (R * cos(a), y, R * sin(a)), (R * cos(b), y, R * sin(b)), (.5 * cos(b), y, .5 * sin(b))]
-        k.quad(PALE, p[::-1], vary=.05)
-        k.quad(SHADE, [p[0], p[1], (p[1][0], y - .19, p[1][2]), (p[0][0], y - .19, p[0][2])], shade=lambda *_: .8)
-    for lo, hi, r, c in ((-.3, .12, R + .03, WHITE), (.98, 1.08, R + .03, WHITE), (.52, .57, R + .03, PALE)):
-        for (a, y), (b, v) in zip(outer[::2], outer[2::2] + [outer[-1]]):
-            if a == b:
+def skin(y):
+    """Radius of the tube basket: wide at the foot, almost upright at the rim."""
+    t = 1 - y / RIM
+    return 5.15 + 1.75 * t ** 1.8
+
+
+def at(r, a, y):
+    return r * sin(a), y, r * cos(a)
+
+
+def basket(k):
+    n = 22
+    for i in range(n):
+        for s in (-1, 1):
+            a = tau * (i + .5) / n
+            if abs(sin(a / 2)) * 2 < .3:
                 continue
-            k.quad(c, [(r * cos(a), y + lo, r * sin(a)), (r * cos(a), y + hi, r * sin(a)), (r * cos(b), v + hi, r * sin(b)), (r * cos(b), v + lo, r * sin(b))], vary=.02)
-    for a, y in outer[::2]:
-        k.beam(WHITE, (R * cos(a), y, R * sin(a)), (R * cos(a), y + 1.05, R * sin(a)), .045, .045, ends=False)
+            path = [at(skin(y), a + s * .42 * (y / RIM - .32), y) for y in (0, 5.2, RIM)]
+            k.tube(WHITE, path, .055, 3, vary=.03)
+    for y, r in ((4.4, .06), (8.0, .06), (11.4, .06), (RIM, .085)):
+        k.tube(WHITE, [at(skin(y), tau * i / 16, y) for i in range(17)], r, 3, vary=.02)
+    # Braced crown: a second hoop inside the rim, joined by a zigzag.
+    k.tube(WHITE, [at(4.35, tau * i / 16, RIM) for i in range(17)], .06, 3, vary=.02)
+    zig = [at(5.15 if i % 2 else 4.35, tau * i / 32, RIM) for i in range(33)]
+    k.tube(WHITE, zig, .035, 3, vary=.02)
 
 
-def frame(k):
-    """Four outer masts tied by rings carry the two viewing decks."""
-    masts = [(3.05 * cos(pi / 4 + i * pi / 2), 3.05 * sin(pi / 4 + i * pi / 2)) for i in range(4)]
-    for x, z in masts:
-        k.tube(WHITE, [(x, -3, z), (x, TOP + 3.3, z)], .17, 10)
-        k.lathe(SHADE, x, z, [(-.5, .42), (.18, .42), (.3, .22)], 8)
-    for y in (4.8, 9.6):
-        for i in range(16):
-            a, b = tau * i / 16, tau * (i + 1) / 16
-            k.beam(WHITE, (3.05 * cos(a), y, 3.05 * sin(a)), (3.05 * cos(b), y, 3.05 * sin(b)), .13, .2, ends=False)
+def core(k):
+    k.tube(WHITE, [(0, -3, 0), (0, FLOORS[3] + 3.4, 0)], .2, 8)
+    for i in range(6):
+        a = tau * i / 6
+        k.tube(WHITE, [at(CORE, a, -3), at(CORE, a, FLOORS[3] + 2.75)], .13, 5)
+        for y in FLOORS[:3]:
+            k.beam(SHADE, at(.2, a, y - 1.0), at(CORE + .3, a, y - .22), .09, .12, ends=False)
 
 
-def deck(k):
-    n, r = 24, 4.1
-    end = START + TURNS * tau
-    ring = [(cos(tau * i / n), sin(tau * i / n)) for i in range(n + 1)]
-    for (a, b), (c, d) in zip(ring, ring[1:]):
-        for r0, r1, col in ((R + .1, r, PALE),):
-            k.quad(col, [(a * r0, TOP, b * r0), (c * r0, TOP, d * r0), (c * r1, TOP, d * r1), (a * r1, TOP, b * r1)], vary=.05)
-            k.quad(SHADE, [(a * r0, TOP - .3, b * r0), (a * r1, TOP - .3, b * r1), (c * r1, TOP - .3, d * r1), (c * r0, TOP - .3, d * r0)], shade=lambda *_: .6)
-        k.quad(WHITE, [(a * r, TOP - .34, b * r), (a * r, TOP + .16, b * r), (c * r, TOP + .16, d * r), (c * r, TOP - .34, d * r)], vary=.02)
-        k.quad(WHITE, [(a * R, TOP - .3, b * R), (a * R, TOP, b * R), (c * R, TOP, d * R), (c * R, TOP - .3, d * R)], vary=.02)
-        for h, t in ((1.15, .09), (.85, .035), (.55, .035), (.28, .035)):
-            k.beam(WHITE, (a * r, TOP + h, b * r), (c * r, TOP + h, d * r), t, t, ends=False)
-        k.box(WHITE, a * r, TOP, b * r, .07, 1.15, .07)
-        # Inner guard, open where the stair arrives.
-        m = tau * ((ring.index((a, b))) + .5) / n
-        if cos(m - end) < .8:
-            k.beam(WHITE, (a * R, TOP + 1.05, b * R), (c * R, TOP + 1.05, d * R), .06, .06, ends=False)
-            k.box(WHITE, a * R, TOP, b * R, .05, 1.05, .05)
-    for i in range(8):
-        a = tau * i / 8
-        k.beam(WHITE, (.5 * cos(a), TOP - 1.7, .5 * sin(a)), (3.9 * cos(a), TOP - .36, 3.9 * sin(a)), .12, .22, ends=False)
-    # Flat round canopy with a light ring.
-    k.lathe(WHITE, 0, 0, [(TOP + 3.2, 3.5), (TOP + 3.25, 3.75), (TOP + 3.45, 3.75), (TOP + 3.62, 2.2), (TOP + 3.7, .5)], 24, caps=(True, True), smooth=False)
-    k.lathe('ffe8bd', 0, 0, [(TOP + 3.17, 2.6), (TOP + 3.17, 2.35)], 20, caps=(False, False), glow=True)
-    k.tube(WHITE, [(0, TOP + .2, 0), (0, TOP + 3.3, 0)], .2, 8)
-    k.tube(PALE, [(0, TOP + 3.6, 0), (0, TOP + 5.6, 0)], .04, 5)
-    # Two fixed viewers.
-    for a in (.4, 3.3):
-        x, z = 3.6 * cos(a), 3.6 * sin(a)
-        k.tube('4a5358', [(x, TOP, z), (x, TOP + 1.05, z)], .06, 6)
-        k.push(x, TOP + 1.05, z, -a)
-        k.box('4a5358', 0, 0, 0, .5, .2, .26, bottom=True)
-        k.pop()
+def balusters(k, a, b, n, h=1.05):
+    """Hand rail from a to b with flat uprights."""
+    k.beam(WHITE, (a[0], a[1] + h, a[2]), (b[0], b[1] + h, b[2]), .06, .06, ends=False)
+    k.beam(WHITE, (a[0], a[1] + .1, a[2]), (b[0], b[1] + .1, b[2]), .04, .04, ends=False)
+    d = ((b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2) ** .5
+    u, w = (b[0] - a[0]) / d * .018, (b[2] - a[2]) / d * .018
+    for i in range(n):
+        p = [q + (r - q) * i / n for q, r in zip(a, b)]
+        k.quad(WHITE, [(p[0] - u, p[1] + .1, p[2] - w), (p[0] + u, p[1] + .1, p[2] + w), (p[0] + u, p[1] + h, p[2] + w), (p[0] - u, p[1] + h, p[2] - w)], vary=.02)
+
+
+def decks(k):
+    """Octagonal floors; each flight wraps the side of the core up to the next one."""
+    for f, y in enumerate(FLOORS):
+        ring = [tau * (i + .5) / 8 for i in range(8)]
+        out = OCT if f < 3 else 3.35
+        for i, a in enumerate(ring):
+            b = a + tau / 8
+            k.quad(WOOD, [at(.2, a, y), at(out, a, y), at(out, b, y), at(.2, b, y)], vary=.12)
+            k.quad(DARK, [at(.2, a, y - .16), at(.2, b, y - .16), at(out, b, y - .16), at(out, a, y - .16)], shade=lambda *_: .8)
+            k.quad(WHITE, [at(out, a, y - .2), at(out, b, y - .2), at(out, b, y + .06), at(out, a, y + .06)], vary=.02)
+            # Open where a flight arrives or leaves.
+            if i in (f % 8, (f + 4) % 8) and f < 3 or f == 3 and i == 3:
+                continue
+            balusters(k, at(out - .05, a, y), at(out - .05, b, y), 5 if f == 3 else 3)
+    low = 0
+    for f, y in enumerate(FLOORS):
+        start, turn, n = tau * (f + 4.2) / 8 + (.3 if f == 0 else 0), 1.12 * pi, 14
+        pts = [(start + turn * i / n, low + (y - low) * i / n) for i in range(n + 1)]
+        for (a, p), (b, q) in zip(pts, pts[1:]):
+            k.quad(WOOD, [at(OCT, a, q), at(OCT + 1.05, a, q), at(OCT + 1.05, b, q), at(OCT, b, q)], vary=.1)
+            k.quad(PALE, [at(OCT, a, p), at(OCT + 1.05, a, p), at(OCT + 1.05, a, q), at(OCT, a, q)], shade=lambda *_: .75)
+        for (a, p), (b, q) in zip(pts[::2], pts[2::2]):
+            k.beam(WHITE, at(OCT + 1.07, a, p - .1), at(OCT + 1.07, b, q - .1), .05, .26, ends=False)
+            balusters(k, at(OCT + 1.07, a, p), at(OCT + 1.07, b, q), 2)
+        low = y
+
+
+def canopy(k):
+    """Shallow white cone whose outer band is cut into triangles."""
+    y, n = FLOORS[3] + 2.45, 16
+    hi, mid, lo = (.75, y + 1.15), (3.75, y + .3), (4.95, y)
+    for i in range(n):
+        a, b = tau * i / n, tau * (i + 1) / n
+        c = (a + b) / 2
+        k.quad(WHITE, [at(*[mid[0], a, mid[1]]), at(mid[0], b, mid[1]), at(hi[0], b, hi[1]), at(hi[0], a, hi[1])], vary=.05)
+        for r in (4.0, 4.45, 4.95):
+            h = mid[1] + (lo[1] - mid[1]) * (r - 3.75) / 1.2
+            k.quad(WHITE, [at(r - .06, a, h + .015), at(r + .04, a, h), at(r + .04, b, h), at(r - .06, b, h + .015)], vary=.02)
+        for (r0, a0), (r1, a1) in (((3.75, a), (4.45, c)), ((4.45, c), (3.75, b)), ((4.45, a), (4.95, c)), ((4.45, c), (4.95, b)), ((4.45, a), (4.95, a)), ((3.75, a), (4.45, a))):
+            h0, h1 = (mid[1] - (r - 3.75) / 1.2 * .3 for r in (r0, r1))
+            k.quad(WHITE, [at(r0, a0 - .02, h0), at(r1, a1 - .02, h1), at(r1, a1 + .02, h1), at(r0, a0 + .02, h0)], vary=.02)
+    k.lathe(WHITE, 0, 0, [(y + 1.1, .55), (y + 1.35, .55), (y + 1.36, 1.0), (y + 1.7, .12)], 12, smooth=False)
+    k.tube(PALE, [(0, y + 1.6, 0), (0, y + 3.1, 0)], .035, 4)
+    for i in range(6):
+        k.beam(SHADE, at(.2, tau * i / 6, y + .85), at(3.7, tau * i / 6, y + .22), .08, .14, ends=False)
+    k.lathe('ffe8bd', 0, 0, [(y + .75, .5), (y + .75, .3)], 10, caps=(False, False), glow=True)
 
 
 def base(k):
-    """Round paved foot, timber landing and benches among low rocks."""
-    k.lathe('b4afa3', 0, 0, [(-3, 5.4), (.02, 5.4), (.02, 0)], 28, caps=(False, False), smooth=False)
-    for i in range(28):
-        a, b = tau * i / 28, tau * (i + 1) / 28
-        for r0, r1 in ((.6, 2.9), (2.9, 5.2)):
-            k.quad('c8c3b6' if (i + (r0 > 1)) % 2 else 'bcb7aa', [(r0 * cos(a), .06, r0 * sin(a)), (r0 * cos(b), .06, r0 * sin(b)), (r1 * cos(b), .06, r1 * sin(b)), (r1 * cos(a), .06, r1 * sin(a))], vary=.05)
-    k.prism('6f5439', [(-2.2, 4.4), (2.2, 4.4), (2.2, 10), (-2.2, 10)], -3.5, .02, top=False)
-    for i in range(14):
-        k.quad(WOOD, [(-2.2, .1, 4.4 + i * .4), (-2.2, .1, 4.77 + i * .4), (2.2, .1, 4.77 + i * .4), (2.2, .1, 4.4 + i * .4)], vary=.17)
-    k.steps(WOOD, (0, -1.5, 12.4), (0, .1, 10), 3.6, 7, skirt=1.2)
+    k.lathe('8f8a80', 0, 0, [(-3, 7.6), (.04, 7.6), (.04, 0)], 16, caps=(False, False), smooth=False)
+    for i in range(16):
+        a, b = tau * i / 16, tau * (i + 1) / 16
+        for r0, r1 in ((.4, 7.5),):
+            k.quad('b3aea3' if i % 2 else 'a59f94', [at(r0, a, .07), at(r1, a, .07), at(r1, b, .07), at(r0, b, .07)], vary=.06)
+    # Four nested hoops make the entrance.
+    for j in range(4):
+        r, z = 1.15 + .14 * j, 5.7 + .38 * j
+        k.tube(WHITE, [(-r - .28, 0, z), (-r, 2.0 + .05 * j, z)] + [(-r * cos(pi * i / 8), 2.2 + .05 * j + r * 1.12 * sin(pi * i / 8), z) for i in range(9)] + [(r, 2.0 + .05 * j, z), (r + .28, 0, z)], .075, 4, vary=.02)
+    # Brown steps up from the path, timber rails either side.
+    k.steps('7d4f3c', (0, -1.5, 10.6), (0, .05, 7.4), 4.4, 6, skirt=1.4)
     for s in (-1, 1):
-        k.rail(WHITE, [(s * 2.2, .1, 5.2), (s * 2.2, .1, 10)], 1.05, 1.6, rows=(1, .7, .4))
-        bench(k, s * 3.9, .06, 2.4, -s * .9)
-    for i, (x, z, r) in enumerate(((-6.4, -2.5, 1.5), (-5.6, 3.6, 1.0), (6.3, -3, 1.7), (1.5, -6.6, 1.3), (6.6, 3.4, .9))):
-        k.rock('a39c8c', x, z, [(-2.5, r * 1.3), (.1, r), (r * .55, r * .6)], 8, seed=i)
+        k.rail('74503f', [(s * 2.3, -1.5, 10.6), (s * 2.3, .05, 7.3)], 1.1, 1.7, rows=(1, .7, .4), t=.09)
 
 
 def build():
     k = Kit('yangyang-jukdo-observatory', 43)
-    for part in (spiral, frame, deck, base):
+    for part in (basket, core, decks, canopy, base):
         part(k)
         print(part.__name__, k.tris())
     return k

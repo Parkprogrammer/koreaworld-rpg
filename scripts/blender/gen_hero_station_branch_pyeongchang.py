@@ -1,43 +1,44 @@
-"""KTX Pyeongchang Station: a three storey hall behind a wall of stacked rock, after the Nosan mountain fortress.
+"""KTX Pyeongchang Station: a bow fronted hall under a wide brown roof between two stone wings.
 
 python3 scripts/blender/gen_hero_station_branch_pyeongchang.py
 node scripts/regional-landmarks/gangwon/finish.mjs station-branch-pyeongchang
 
-Metres, +Y up, the station square faces +Z (downhill, north). The plan is the mapped footprint.
+Metres, +Y up, the station square faces +Z (downhill, north). The roof plan is traced from the air; heights and elevations are estimates.
 """
-from math import atan2, floor, hypot, pi
+from math import floor, hypot, pi
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_rest_hoengseong import Kit, car, lamp, sign, slab, tint  # noqa: E402
+from gen_hero_rest_hoengseong import Kit, car, sign, slab, tint  # noqa: E402
 
 BASE = 555.5
-# Terrain in the model frame, every 10 m from x -60, z -20.
+# Terrain in the model frame above BASE, every 10 m from x -60, z -20.
 GROUND = [
-    [556.3, 556.8, 557.4, 559.1, 559.7, 560.8, 562.0, 562.5, 562.8, 563.9, 566.1, 568.2, 570.1],
-    [554.9, 555.4, 555.9, 557.2, 558.2, 559.5, 560.6, 561.2, 561.5, 562.6, 565.1, 567.3, 569.2],
-    [553.4, 554.0, 554.5, 555.4, 556.8, 557.9, 558.8, 559.7, 560.5, 561.6, 563.3, 565.5, 567.7],
-    [551.3, 552.5, 553.2, 554.2, 555.4, 556.3, 556.8, 557.9, 559.3, 560.4, 561.4, 563.3, 565.9],
-    [549.7, 550.9, 552.1, 553.4, 554.2, 554.8, 555.4, 556.1, 557.1, 558.2, 559.3, 561.1, 563.6],
-    [548.6, 549.5, 550.7, 552.4, 553.1, 553.5, 554.1, 554.4, 554.7, 555.6, 557.1, 558.9, 560.9],
-    [547.9, 548.5, 549.4, 551.0, 551.6, 552.1, 552.6, 552.6, 552.5, 553.1, 554.6, 556.5, 558.5],
-    [547.2, 547.9, 548.5, 549.6, 549.8, 550.1, 550.6, 550.6, 550.6, 551.2, 552.1, 553.9, 556.3],
+    [0.7, 1.3, 2.4, 3.6, 4.3, 5.3, 6.4, 7.0, 7.4, 8.5, 10.5, 12.7, 14.6, 16.5, 18.1],
+    [-0.6, -0.0, 0.7, 1.8, 2.8, 3.9, 5.0, 5.6, 6.1, 7.3, 9.4, 11.7, 13.6, 15.4, 17.0],
+    [-2.1, -1.5, -0.8, 0.0, 1.3, 2.4, 3.3, 4.1, 5.0, 6.2, 7.9, 10.0, 12.1, 13.7, 14.9],
+    [-4.1, -3.1, -2.1, -1.2, -0.1, 0.8, 1.4, 2.4, 3.6, 4.8, 5.9, 7.9, 10.3, 12.0, 13.3],
+    [-5.8, -4.6, -3.3, -2.1, -1.3, -0.6, -0.1, 0.6, 1.5, 2.7, 3.9, 5.7, 8.1, 10.2, 11.8],
+    [-6.9, -6.0, -4.8, -3.1, -2.5, -2.0, -1.4, -1.1, -0.8, 0.1, 1.6, 3.4, 5.4, 7.9, 9.8],
+    [-7.6, -7.0, -6.1, -4.6, -3.9, -3.4, -2.9, -2.9, -2.9, -2.3, -0.8, 1.0, 3.1, 5.3, 7.4],
+    [-8.3, -7.6, -7.0, -6.0, -5.7, -5.4, -4.9, -4.9, -4.9, -4.3, -3.3, -1.6, 0.7, 2.8, 4.9],
 ]
 ROCKS = ['9b9284', 'a59c8d', '8a8276', 'b0a696', '948d83', 'a29480', '7f796f', 'b8ad9b']
 MORTAR, STEEL, CLOUD = '4f4a44', '5d666c', 'd3d5d1'
-COURSE, LEAN = 1.1, .055
-BACK, PLAZA = -16.4, 1.0
-# Mapped front outline from east to west, as seen from the square from left to right.
-FRONT = [(-45.9, 2.2), (-17.4, 2.0), (-6.1, 10.3), (4.8, 14.6), (21.2, 13.0), (44.0, 14.3)]
+COURSE, LEAN = 1.1, .03
+BACK, PLAZA = -15.7, 2.4
+# Bow of the hall roof from east to west, as seen from the square from left to right.
+FRONT = [(-14.6, -13.4), (-13.1, -5.8), (-10.1, 1.6), (-5.3, 7.7), (3.3, 12.9), (13.6, 14.2), (26.2, 11.5), (33.6, 7.2), (40.1, -0.8), (41.9, -10.5)]
+CROWN, ROOF = 20.2, '6f5a50'
 
 
 def lie(x, z):
-    u, v = min(11.99, max(0, (x + 60) / 10)), min(6.99, max(0, (z + 20) / 10))
+    u, v = min(13.99, max(0, (x + 60) / 10)), min(6.99, max(0, (z + 20) / 10))
     i, j = floor(u), floor(v)
     u, v = u - i, v - j
     g = GROUND
-    return (g[j][i] * (1 - u) + g[j][i + 1] * u) * (1 - v) + (g[j + 1][i] * (1 - u) + g[j + 1][i + 1] * u) * v - BASE
+    return (g[j][i] * (1 - u) + g[j][i + 1] * u) * (1 - v) + (g[j + 1][i] * (1 - u) + g[j + 1][i + 1] * u) * v
 
 
 def spline():
@@ -73,24 +74,6 @@ def on(s, y=0, off=0):
     m = hypot(nx, nz)
     o = off - LEAN * max(0, y)
     return a[0] + (b[0] - a[0]) * t + nx / m * o, y, a[1] + (b[1] - a[1]) * t + nz / m * o
-
-
-def at_x(x):
-    i = max(j for j in range(len(PATH) - 1) if PATH[j][0] <= x + 1e-9)
-    a, b = PATH[i], PATH[i + 1]
-    return LEN[i] + (LEN[i + 1] - LEN[i]) * (x - a[0]) / (b[0] - a[0])
-
-
-HALL = (at_x(-13.5), at_x(15.5))
-
-
-def top(s):
-    """The wall climbs to the west in steps, like a rampart following a ridge."""
-    if s < HALL[0]:
-        t = s / HALL[0]
-        return COURSE * (9 + round(t * 3))
-    t = (s - HALL[1]) / (LEN[-1] - HALL[1])
-    return COURSE * (16 if t > .55 else 15)
 
 
 def stone(k, place, s0, s1, y0, y1, first=False):
@@ -158,204 +141,188 @@ def rampart(k, place, s0, s1, height, foot, bay=5.6, slots=(4, 9), wide=2.3):
                 k.face(p if o < 0 else p[::-1], 'a0978a')
 
 
+def vault(x):
+    """Height of the hall roof: highest over the entrance, lower towards the wings."""
+    return CROWN - 3.4 * ((x - 14) / 28) ** 2
+
+
+def line(x0, z0, x1, z1):
+    d = hypot(x1 - x0, z1 - z0)
+    ux, uz = (x1 - x0) / d, (z1 - z0) / d
+
+    def place(s, y, off):
+        o = off - LEAN * max(0, y)
+        return x0 + ux * s - uz * o, y, z0 + uz * s + ux * o
+    return place, d
+
+
+def wing(k, x0, x1, z0, z1, h, outer, sag):
+    """Stone wing with a hanging roof and a pale frame at its outer end."""
+    y = floor((h - 1.2) / COURSE) * COURSE
+    for a in ((x0, z1, x1, z1), (x1, z1, x1, z0) if outer > 0 else (x0, z0, x0, z1)):
+        rock, d = line(*a)
+        low = min(lie(*rock(d * t, 0, 0)[::2]) for t in (0, .5, 1))
+        q = max(2, floor((low + 2) / COURSE) + 1)
+        rampart(k, rock, 0, d, lambda s: y, lambda s, rock=rock: lie(*rock(s, 0, 0)[::2]), 6, (q, q + 4), 2.4)
+    k.face([(x1, -1, z0), (x0, -1, z0), (x0, y + .3, z0), (x1, y + .3, z0)], '9b9386')
+    for i in range(4):
+        a = x0 + (x1 - x0) * (i + .2) / 4
+        k.box(a, a + 3.2, y - 2.4, y - .8, z0 - .08, z0, '3d5563', 'bts')
+    n, u0, u1, v0, v1 = 6, x0 - (.9 if outer < 0 else 0), x1 + (.9 if outer > 0 else 0), z0 - .8, z1 + 1.4
+    top = [(u0 + (u1 - u0) * i / n, h + sag * (2 * i / n - 1) ** 2) for i in range(n + 1)]
+    for (a, p), (b, r) in zip(top, top[1:]):
+        k.face([(a, p, v1), (b, r, v1), (b, r + .3, v0), (a, p + .3, v0)], ROOF, (0, 1, 0), vary=.04)
+        k.face([(a, y + .3, z1), (b, y + .3, z1), (b, r - .4, z1), (a, p - .4, z1)], ['33474f'] * 2 + ['5d7885'] * 2)
+        k.face([(a, p - .5, v1), (b, r - .5, v1), (b, r - .5, z0), (a, p - .5, z0)], 'b09268', (0, -1, 0))
+        k.face([(a, p - .5, v1), (b, r - .5, v1), (b, r, v1), (a, p, v1)], CLOUD)
+        k.face([(b, r - .5, v0), (a, p - .5, v0), (a, p + .3, v0), (b, r + .3, v0)], CLOUD)
+        k.beam((a, p + .05, v1), (a, p + .35, v0), .08, .12, tint(ROOF, 1.2), ends=False)
+    e = u1 if outer > 0 else u0
+    k.box(min(e, e + outer * 1.3), max(e, e + outer * 1.3), top[-1 if outer > 0 else 0][1] - .9, top[-1 if outer > 0 else 0][1] + .25, v0, v1, 'd8d3c8', '')
+    x = x1 if outer > 0 else x0
+    k.face([(x, y + .3, z1), (x, y + .3, z0), (x, h + sag - .3, z0), (x, h + sag - .3, z1)], '8f887c', (outer, 0, 0))
+
+
 def body(k):
-    ground = lambda s: lie(*on(s)[::2])
-    rampart(k, on, 0, HALL[0], top, ground)
-    rampart(k, on, HALL[1], LEN[-1], top, ground)
-    # Side and rear walls. The rear keeps larger, flatter blocks.
-    west, east = on(LEN[-1])[::2], on(0)[::2]
-
-    def side(x0, z0, x1, z1):
-        d = hypot(x1 - x0, z1 - z0)
-        ux, uz = (x1 - x0) / d, (z1 - z0) / d
-
-        def place(s, y, off):
-            o = off - LEAN * max(0, y)
-            return x0 + ux * s - uz * o, y, z0 + uz * s + ux * o
-        return place, d
-    rock, d = side(*west, 41.2, -17.6)
-    rampart(k, rock, 0, d, lambda s: COURSE * 16, lambda s: lie(*rock(s, 0, 0)[::2]), 6.2)
-    rock, d = side(-46, -15.7, *east)
-    rampart(k, rock, 0, d, lambda s: COURSE * 9, lambda s: lie(*rock(s, 0, 0)[::2]), 6)
-    for x0, x1, h in ((-46, -14, 9.9), (-14, 16, 15.4), (16, 41.2, 17.6)):
-        n = round((x1 - x0) / 5)
-        k.face([(x1, 0, BACK), (x0, 0, BACK), (x0, h, BACK), (x1, h, BACK)], '8f887c')
-        for i in range(n):
-            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-            for j in range(4):
-                y0, y1 = 2 + (h - 2.2) * j / 4, 2 + (h - 2.2) * (j + 1) / 4
-                k.face([(b - .05, y0 + .05, BACK - .05), (a + .05, y0 + .05, BACK - .05), (a + .05, y1 - .05, BACK - .05), (b - .05, y1 - .05, BACK - .05)],
-                       k.rng.choice(ROCKS), vary=.05)
-            if h > 10:
-                k.box(a + .8, b - .8, 10, 13, BACK - .12, BACK - .06, '3d5563', 'bts')
-                k.face([(b - 1, 10.6, BACK - .14), (a + 1, 10.6, BACK - .14), (a + 1, 12.7, BACK - .14), (b - 1, 12.7, BACK - .14)], '97886a', glow=True)
-
-
-def strip(k, s0, s1, h, color, n=8, over=0):
-    """Flat roof between the front line and the back wall."""
+    wing(k, -40.6, -13.5, -15.6, .2, 11.4, -1, .9)
+    wing(k, 41, 66, -13.6, 2.4, 18.4, 1, .9)
+    # Rear wall of the hall towards the tracks.
+    n = 11
     for i in range(n):
-        a, b = on(s0 + (s1 - s0) * i / n, h, over), on(s0 + (s1 - s0) * (i + 1) / n, h, over)
-        k.face([a, b, (min(b[0], 39.9), h, BACK), (min(a[0], 39.9), h, BACK)], color, (0, 1, 0), vary=.05)
+        a, b = -13.5 + 54.7 * i / n, -13.5 + 54.7 * (i + 1) / n
+        p, q = vault(a) - .5, vault(b) - .5
+        k.face([(b, 0, BACK), (a, 0, BACK), (a, p, BACK), (b, q, BACK)], 'a69d8f', vary=.05)
+        k.face([(b - .5, 11.5, BACK - .05), (a + .5, 11.5, BACK - .05), (a + .5, 15, BACK - .05), (b - .5, 15, BACK - .05)], ['3d5563'] * 2 + ['5f7a87'] * 2)
+        k.face([(b - .7, 11.7, BACK - .07), (a + .7, 11.7, BACK - .07), (a + .7, 13, BACK - .07), (b - .7, 13, BACK - .07)], '97886a', glow=True)
 
 
 def roofs(k):
-    # Terraces drop with the wall; the hall carries a low glazed lantern.
-    n = max(1, round(HALL[0] / 5.6))
-    for i in range(n):
-        a, b = HALL[0] * i / n, HALL[0] * (i + 1) / n
-        h = min(top(a + .1), top(b - .1)) - .7
-        p, q = on(max(a, .9), h, -.6), on(b, h, -.6)
-        k.face([p, q, (q[0], h, BACK), (p[0], h, BACK)], '84888a', (0, 1, 0), vary=.05)
-        k.face([(p[0], h - 1.5, BACK), (p[0], h, BACK), p, (p[0], h - 1.5, p[2])], '8d877c', (-1, 0, 0))
-    strip(k, HALL[1], LEN[-1] - 1.5, 15.6, '84888a', 6, -.6)
-    k.box(15.9, 16.2, 14, 16.6, BACK, 12, '9b9386', 'bns')
-    for x, z, w, d in ((22, -10, 4, 3), (30, -9, 3, 3), (35, 2, 3.4, 2.6), (-30, -9, 3.6, 2.6), (-22, -10, 2.6, 2.6)):
-        y = 15.6 if x > 0 else 10
-        k.box(x - w / 2, x + w / 2, y, y + 1.7, z - d / 2, z + d / 2, 'b3b7b6', 'b', vary=.05)
-        for j in range(3):
-            k.box(x - w / 2 + .2, x + w / 2 - .2, y + .4 + j * .4, y + .55 + j * .4, z + d / 2, z + d / 2 + .05, '596064', 'btn')
-    # Hall roof: sheet metal plate with a deep glazed edge and raised lantern.
-    strip(k, HALL[0] - .4, HALL[1] + .4, 14.9, '9aa2a6', 10, 2.6)
-    m = 10
-    for i in range(m):
-        s, t = HALL[0] - .4 + (HALL[1] - HALL[0] + .8) * i / m, HALL[0] - .4 + (HALL[1] - HALL[0] + .8) * (i + 1) / m
-        k.face([on(s, 14.2, 2.6), on(t, 14.2, 2.6), on(t, 14.9, 2.6), on(s, 14.9, 2.6)], CLOUD)
-        k.face([on(s, 14.2, 2.6), on(s, 14.2, -1), on(t, 14.2, -1), on(t, 14.2, 2.6)], 'b09268')
-        k.face([on(s + .2, 14.17, 1.9), on(s + .2, 14.17, 1.7), on(t - .2, 14.17, 1.7), on(t - .2, 14.17, 1.9)], 'f0ddb0', glow=True)
-    k.box(-9, 11, 14.9, 16.2, -12, 1, 'a7b0b3', 'bt')
-    for i in range(10):
-        a = -9 + 2 * i
-        k.face([(a + .1, 15.1, 1.03), (a + 1.9, 15.1, 1.03), (a + 1.9, 16, 1.03), (a + .1, 16, 1.03)], '7e95a0', glow=i % 2 == 0)
-        k.face([(a, 16.2, 1.6), (a + 2, 16.2, 1.6), (a + 2, 17, -5.5), (a, 17, -5.5)], '9aa2a6', (0, 1, 0), vary=.04)
-        k.face([(a, 17, -5.5), (a + 2, 17, -5.5), (a + 2, 16.2, -12.6), (a, 16.2, -12.6)], '8d9599', (0, 1, 0), vary=.04)
-        k.beam((a, 16.27, 1.6), (a, 17.07, -5.5), .08, .1, 'b3babd', ends=False)
-    k.box(-9, 11, 16.05, 16.2, 1.45, 1.6, CLOUD, 'n')
-    for x, o in ((-9, -1), (11, 1)):
-        k.face([(x, 16.2, 1.6), (x, 17, -5.5), (x, 16.2, -12.6)], CLOUD, (o, 0, 0))
+    """Brown sheet roof: a bow in plan, a shallow vault in height, white rim along the bow."""
+    n = 36
+    pts = [on(LEN[-1] * i / n) for i in range(n + 1)]
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        ax, az, bx, bz = a[0], a[2], b[0], b[2]
+        if bx - ax < .05:
+            continue
+        p, q = vault(ax), vault(bx)
+        m = -9.0
+        lo, hi = min(m, az), min(m, bz)
+        k.face([(ax, p, az), (bx, q, bz), (bx, q + .4, hi), (ax, p + .4, lo)], ROOF, (0, 1, 0), vary=.03)
+        k.face([(ax, p + .4, lo), (bx, q + .4, hi), (bx, q - .1, BACK - .6), (ax, p - .1, BACK - .6)], tint(ROOF, .93), (0, 1, 0), vary=.03)
+        k.face([(ax, p - .7, az), (bx, q - .7, bz), (bx, q + .12, bz), (ax, p + .12, az)], 'dedbd2')
+        k.face([(ax, p - .7, az), (bx, q - .7, bz), (bx, q - .7, BACK), (ax, p - .7, BACK)], 'b09268', (0, -1, 0))
+        k.face([(bx, q - .7, BACK - .6), (ax, p - .7, BACK - .6), (ax, p - .1, BACK - .6), (bx, q - .1, BACK - .6)], CLOUD)
+        if i % 2 == 0:
+            k.beam((ax, p + .06, az), (ax, p + .46, lo), .08, .12, tint(ROOF, 1.2), ends=False)
 
 
 def hall(k):
-    """Glass front between the two rock walls, three storeys high along the curve."""
-    s0, s1 = HALL
-    n, back = 18, -1.1
+    """Glass bow between stone piers, three storeys high under the roof edge."""
+    n, inset = 26, -1.9
+    s = [LEN[-1] * i / n for i in range(n + 1)]
 
-    def pane(s, y, off=0):
-        x, _, z = on(s, 0, back + off)
+    def pane(i, y, off=0):
+        x, _, z = on(s[i], 0, inset + off)
         return x, y, z
 
-    def bar(sa, sb, ya, yb, off, color, glow=False):
-        k.face([pane(sa, ya, off), pane(sb, ya, off), pane(sb, yb, off), pane(sa, yb, off)], color, glow=glow)
-    rows = [PLAZA, 4.2, 5.2, 9.2, 10, 14.2]
     for i in range(n):
-        a, b = s0 + (s1 - s0) * i / n, s0 + (s1 - s0) * (i + 1) / n
-        for j, (y, h) in enumerate(zip(rows, rows[1:])):
-            if j in (1, 3):
-                bar(a, b, y, h, .02, tint('707a80', .9 + .04 * (i % 4)))
-                bar(a, b, h - .16, h, .16, CLOUD)
+        head = [vault(pane(j, 0)[0]) - .7 for j in (i, i + 1)]
+        low = min(lie(*pane(j, 0)[::2]) for j in (i, i + 1)) - 1.5
+        base = max(PLAZA, max(lie(*pane(j, 0)[::2]) for j in (i, i + 1)) + .5)
+        base = PLAZA if 8 <= i <= 15 else base
+        rock = i < 4 or i >= n - 4
+
+        def bar(a, b, off, color, glow=False, i=i):
+            k.face([pane(i, a, off), pane(i + 1, a, off), pane(i + 1, b, off), pane(i, b, off)], color, glow=glow)
+        k.face([pane(i, low), pane(i + 1, low), pane(i + 1, base), pane(i, base)], '857d71')
+        if rock:
+            def place(d, y, off, i=i):
+                a, b = pane(i, y, off), pane(i + 1, y, off)
+                return tuple(u + (v - u) * d for u, v in zip(a, b))
+            k.face([pane(i, base), pane(i + 1, base), pane(i + 1, head[1]), pane(i, head[0])], MORTAR)
+            for j in range(floor((min(head) - base) / COURSE)):
+                y = base + j * COURSE
+                cut = k.rng.uniform(.3, .7)
+                stone(k, place, 0, cut, y, y + COURSE)
+                stone(k, place, cut, 1, y, y + COURSE)
+            continue
+        rows = [base, base + 4.2, base + 4.9, base + 8.8, base + 9.5]
+        for j, (a, b) in enumerate(zip(rows, rows[1:])):
+            if j % 2:
+                bar(a, b, .06, '737c80')
+                bar(b - .14, b, .2, CLOUD)
                 continue
-            c = ['37535f', '3f5d6a', '314a57'][(i * 5 + j * 2) % 3]
-            k.face([pane(a, y), pane(b, y), pane(b, h), pane(a, h)], [tint(c, .65)] * 2 + [tint(c, 1.4)] * 2)
+            c = ['37535f', '3f5d6a', '314a57'][(i * 5 + j) % 3]
+            bar(a, b, 0, [tint(c, .65)] * 2 + [tint(c, 1.4)] * 2)
             if (i * 3 + j) % 5 < 3:
-                bar(a + .14, b - .14, y + (h - y) * .5, h - .25, .03, tint('9c8c68', k.rng.uniform(.85, 1.15)), True)
-            bar(a, b, y + (h - y) * .46, y + (h - y) * .46 + .09, .1, STEEL)
-        # Tall fins, every second one deeper.
-        d = .5 if i % 2 == 0 else .22
-        p = [pane(a - .05, PLAZA, 0), pane(a - .05, PLAZA, d), pane(a + .05, PLAZA, d), pane(a + .05, PLAZA, 0)]
-        q = [(x, 14.2, z) for x, _, z in p]
-        k.face([p[0], p[1], q[1], q[0]], '8e979b')
-        k.face([p[1], p[2], q[2], q[1]], 'c6cbca')
-        k.face([p[2], p[3], q[3], q[2]], '7a8387')
-    # Returns of the rock walls beside the glass.
-    for s, o in ((s0, 1), (s1, -1)):
-        p = [on(s, y, 0) for y in (-2, 13.2 if o > 0 else 16.5)]
-        g = [pane(s, y) for y in (-2, 13.2 if o > 0 else 16.5)]
-        k.face([g[0], p[0], p[1], g[1]], '877f73', (o, 0, 0))
+                bar(a + 2.1, b - .25, .03, tint('9c8c68', k.rng.uniform(.85, 1.15)), True)
+            bar(a + 1.9, a + 1.98, .1, STEEL)
+        if min(head) > rows[-1]:
+            k.face([pane(i, rows[-1]), pane(i + 1, rows[-1]), pane(i + 1, head[1]), pane(i, head[0])], ['3f5d6a'] * 2 + ['64828f'] * 2)
+            if i % 2:
+                bar(rows[-1] + .4, min(head) - .5, .03, '9c8c68', True)
+        d = .8 if i % 3 == 0 else .3
+        w = .012 if i % 3 else .06
+        ends = [on(s[i] + e * LEN[-1] * w / 3, 0, inset + g)[::2] for e, g in ((-1, 0), (-1, d), (1, d), (1, 0))]
+        for (a, b), c in zip(zip(ends, ends[1:]), ('9a9285', 'c3baaa', '877f73') if i % 3 == 0 else ('8e979b', 'c6cbca', '7a8387')):
+            k.face([(a[0], base, a[1]), (b[0], base, b[1]), (b[0], head[0], b[1]), (a[0], head[0], a[1])], c)
     # Entrance block with two pairs of doors and a steel canopy.
-    k.box(-8.5, 9.5, 4.3, 4.75, 9.6, 21.4, 'c4c8c6', '', top='a2a8a9', foot='aeb2b0')
-    k.box(-8.5, 9.5, 4.24, 4.3, 20.9, 21.1, 'f0ddb0', 't', glow=True)
-    for i in range(9):
-        k.box(-8 + i * 2.1, -7.85 + i * 2.1, 4.1, 4.3, 10, 21, 'b09268', 'tn')
-    for x in (-7.6, .5, 8.6):
-        k.box(x - .2, x + .2, PLAZA, 4.3, 20, 20.4, STEEL, 'bt')
-        k.box(x - .36, x + .36, PLAZA, PLAZA + .4, 19.84, 20.56, '8f887c', 'b')
-    for x, z in ((-3.4, 12.6), (4.8, 14.2)):
-        k.box(x - 2.4, x + 2.4, PLAZA, 4, z - 3, z, '46626f', 'bns', foot='2c3e47')
+    k.box(4.5, 23.5, 5.9, 6.4, 10.8, 19.6, 'c4c8c6', '', top='a2a8a9', foot='aeb2b0')
+    k.box(4.5, 23.5, 5.84, 5.9, 19.1, 19.3, 'f0ddb0', 't', glow=True)
+    for x in (5.4, 14, 22.6):
+        k.box(x - .2, x + .2, PLAZA, 5.9, 18.4, 18.8, STEEL, 'bt')
+    for x in (9.6, 18.4):
+        z = 14.4
+        k.box(x - 2.4, x + 2.4, PLAZA, 5.5, z - 4, z, '46626f', 'bn', foot='2c3e47')
         for i in range(4):
             a = x - 2.4 + i * 1.2
-            k.face([(a, PLAZA, z), (a + 1.2, PLAZA, z), (a + 1.2, 3.5, z), (a, 3.5, z)], ['3c5561'] * 2 + ['7894a1'] * 2)
-            k.face([(a + .1, 2.4, z + .02), (a + 1.1, 2.4, z + .02), (a + 1.1, 3.4, z + .02), (a + .1, 3.4, z + .02)], 'b3a274', glow=True)
-            k.box(a - .04, a + .04, PLAZA, 3.5, z, z + .1, CLOUD, 'btn')
-            k.box(a + .1, a + 1.1, 2.05, 2.13, z, z + .04, CLOUD, 'nwe')
-        k.box(x - 2.5, x + 2.5, 3.5, 4.05, z - 3, z + .2, '35424a', 'n')
-        k.box(x - 1.5, x + 1.5, PLAZA, PLAZA + .03, z + .3, z + 2.2, '3b3e40', 'b')
+            k.face([(a, PLAZA, z + .02), (a + 1.2, PLAZA, z + .02), (a + 1.2, 4.9, z + .02), (a, 4.9, z + .02)], ['3c5561'] * 2 + ['7894a1'] * 2)
+            k.face([(a + .1, 3.8, z + .04), (a + 1.1, 3.8, z + .04), (a + 1.1, 4.8, z + .04), (a + .1, 4.8, z + .04)], 'b3a274', glow=True)
+            k.box(a - .04, a + .04, PLAZA, 4.9, z, z + .1, CLOUD, 'btn')
+        k.box(x - 2.5, x + 2.5, 4.9, 5.5, z - 1, z + .2, '35424a', 'n')
+    k.box(10, 18, 6.4, 8, 19.1, 19.3, '2b4a6b', 'b')
+    sign(k, '평창역', 14, 6.65, 19.33, 1.1, 'f2efe4', True, 1.35, .12)
 
 
-def names(k):
-    # Station name on the taller rock wall and a smaller one over the canopy.
-    s = (HALL[1] + LEN[-1]) / 2 - 1
-    x, _, z = on(s, 13)
-    p, q = on(s - 4, 13), on(s + 4, 13)
-    yaw = atan2(-(q[2] - p[2]), q[0] - p[0])
-    with k.at(x, z, yaw):
-        for y in (12.62, 14.9):
-            k.box(-4.6, 4.6, y, y + .1, .1, .62, STEEL, '')
-        k.box(-4.6, 4.6, 12.7, 14.9, .2, .5, '6e675d', 'n')
-        sign(k, '평창역', 0, 12.86, .58, 1.85, 'f2efe4', True, 1.45, .12)
-    k.box(-3.6, 4.6, 4.75, 6.25, 20.9, 21.1, '2b4a6b', 'b')
-    sign(k, '평창역', .5, 4.98, 21.13, 1.05, 'f2efe4', True, 1.35, .12)
+def shelter(k, x0, x1, z0, z1, along=0):
+    """Dark glazed canopy over the bus and taxi lanes, following the fall of the forecourt."""
+    n = max(2, round(((x1 - x0) if not along else (z1 - z0)) / 8))
+    line = [((x0 + (x1 - x0) * i / n, (z0 + z1) / 2) if not along else ((x0 + x1) / 2, z0 + (z1 - z0) * i / n)) for i in range(n + 1)]
+    h = [lie(*line[0]) + 4 + along * .5, lie(*line[-1]) + 4 + along * .5]
+    for i in range(n + 1):
+        x, z = line[i]
+        y = h[0] + (h[1] - h[0]) * i / n
+        if not along:
+            for c in (z0 + .9, z1 - .9):
+                k.box(x - .12, x + .12, lie(x, c) - .5, y, c - .12, c + .12, 'c9cccb', 'bt')
+        if i == n:
+            break
+        u, v = line[i + 1]
+        w = h[0] + (h[1] - h[0]) * (i + 1) / n
+        a = [(x, y, z1), (u, w, z1), (u, w, z0), (x, y, z0)] if not along else [(x0, y, z), (x1, y, z), (x1, w, v), (x0, w, v)]
+        up = [(p, q + .25, r) for p, q, r in a]
+        k.face(up, ['2f4552', '2f4552', '3f5a68', '3f5a68'], (0, 1, 0), vary=.05)
+        k.face(a, '8a9296', (0, -1, 0))
+        for p, q in ((0, 1), (2, 3)) if not along else ((1, 2), (3, 0)):
+            k.face([a[p], a[q], up[q], up[p]], CLOUD, (0, 0, 1 if p == 0 else -1) if not along else (1 if p == 1 else -1, 0, 0))
 
 
 def square(k):
-    # Paved terrace held above the slope, steps down to the approach road.
-    x0, x1, z1 = -24, 15, 28
-    slab(k, x0, x1, 0, z1, PLAZA, 'aba598', (13, 9), 6, .07)
-    k.box(-2.3, -1.9, PLAZA, PLAZA + .012, 15, z1, 'b99a45', 'b')
-    k.box(5.6, 6, PLAZA, PLAZA + .012, 16.6, z1, 'b99a45', 'b')
-
-    def wall(s, y, off):
-        return x0 + s, y, z1 + off
-    for x, o in ((x0, -1), (x1, 1)):
-        def flank(s, y, off, x=x, o=o):
-            return x + o * off, y, (4 + s if o < 0 else z1 - s)
-        for q in range(-5, 1):
-            y = PLAZA - 1 + q * .8
-            for i in range(10):
-                if y + .8 > lie(x, flank(2.4 * i + 1.2, 0, 0)[2]) - .3:
-                    stone(k, flank, 2.4 * i, 2.4 * i + 2.4, y, y + .8, i == 0)
-    for a, b in ((0, 13), (31, 39)):
-        for q in range(-5, 1):
-            y = PLAZA - 1 + q * .8
-            if y + .8 < min(lie(x0 + a, z1), lie(x0 + b, z1)) - .6:
-                continue
-            m = round((b - a) / 2)
-            for i in range(m):
-                stone(k, wall, a + (b - a) * i / m, a + (b - a) * (i + 1) / m, y, y + .8, i == 0)
-        k.rail([(x0 + a + .2, PLAZA, z1 - .3), (x0 + b - .2, PLAZA, z1 - .3)], 'b9bfbf', 1.1, 2, 3)
-    k.rail([(x0 + .3, PLAZA, 4), (x0 + .3, PLAZA, z1 - .3)], 'b9bfbf', 1.1, 2.4, 3)
-    k.steps(-11, 7, z1, z1 + 7.6, -3.2, PLAZA, 24, 'b4ad9f', -7)
-    for x in (-11, -5, 1, 7):
-        k.beam((x, PLAZA + .95, z1), (x, -2.25, z1 + 7.6), .06, .07, 'c4cac9')
-        for t in (0, .33, .67, 1):
-            y = PLAZA - 4.2 * t
-            k.post(x, z1 + 7.6 * t, .035, y, y + .95, 'c4cac9', 6, False)
-    # Planters with pines, benches, lights and bollards.
-    for x, z, h in ((-20, 9, 5.6), (-20.6, 20, 6.4), (11.4, 23.4, 5.2)):
-        k.box(x - 1.5, x + 1.5, PLAZA, PLAZA + .5, z - 1.5, z + 1.5, '8f887c', 'b', top='4a4031', vary=.05)
-        k.pine(x, z, h, (.4, .2), .8, int(z), PLAZA + .4)
-    for x, z in ((-15, 12), (-15, 18), (-15, 24), (11, 18.5)):
-        k.box(x - .25, x + .25, PLAZA + .4, PLAZA + .5, z - 1.1, z + 1.1, 'a87d52', '')
-        for d in (-.8, .8):
-            k.box(x - .2, x + .2, PLAZA, PLAZA + .4, z + d - .06, z + d + .06, '4b5054', 'bt')
-    for x in (-18, 12.6):
-        lamp(k, x, 26, PLAZA, 5.5, 1.1)
-    for i in range(8):
-        k.post(-10 + i * 2.3, 27.3, .08, PLAZA, PLAZA + .85, '6c7478', 6)
-    # Granite name stone at the head of the steps.
-    k.box(-22, -17, PLAZA, PLAZA + .4, 25, 26.4, '8f887c', 'b')
-    k.box(-21.6, -17.4, PLAZA + .4, PLAZA + 1.9, 25.4, 26, 'a59d90', 'b', vary=.05)
-    sign(k, '평창역', -19.5, PLAZA + .68, 26.03, .85, '3a3833', False, 1.3, .13)
-    car(k, 22.5, 29, pi / 2, 'c9772e', lie(22.5, 29) + .02)
-    car(k, 28.5, 30, pi / 2, 'dcdcd8', lie(28.5, 30) + .02)
+    # Paved terrace held above the slope, with steps down to the forecourt.
+    x0, x1, z1 = 1, 25, 23
+    slab(k, x0, x1, 8, z1, PLAZA, 'aba598', (8, 5), 5, .07)
+    k.box(9.4, 9.8, PLAZA, PLAZA + .012, 15, z1, 'b99a45', 'b')
+    k.steps(5, 23, z1, z1 + 4.6, -.3, PLAZA, 14, 'b4ad9f', -4)
+    k.rail([(x0 + .2, PLAZA, z1 - .2), (5, PLAZA, z1 - .2)], 'b9bfbf', 1.1, 2, 3)
+    k.rail([(x0 + .2, PLAZA, 13.5), (x0 + .2, PLAZA, z1 - .2)], 'b9bfbf', 1.1, 2.4, 3)
+    for x in (6, 12, 16, 22):
+        k.box(x - 1.1, x + 1.1, PLAZA + .4, PLAZA + .5, 21, 21.5, 'a87d52', '')
+        k.box(x - .9, x + .9, PLAZA, PLAZA + .4, 21.2, 21.3, '4b5054', 'bt')
+    shelter(k, 20, 68.5, 29.3, 34.3)
+    shelter(k, 29, 67, 20.3, 24.5)
+    shelter(k, 37, 43, 17.5, 37.5, 1)
+    car(k, 33, 27, pi / 2, 'c9772e', lie(33, 27) + .02)
+    car(k, 39.5, 27, pi / 2, 'dcdcd8', lie(39.5, 27) + .02)
 
 
 if __name__ == '__main__':
@@ -363,6 +330,5 @@ if __name__ == '__main__':
     body(kit)
     roofs(kit)
     hall(kit)
-    names(kit)
     square(kit)
     kit.save('station-branch-pyeongchang')

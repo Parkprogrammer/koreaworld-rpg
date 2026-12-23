@@ -1,10 +1,11 @@
-"""Jumunjin harbour: the two linked open fish halls on the quay and a squid boat.
+"""Jumunjin harbour: the V-shaped fish hall with its roof car park and round ramp.
 
 python3 scripts/blender/gen_hero_fport_gangneung_jumunjin.py
-+X is east (the water), +Z south. The V plan follows the map footprint; the elevations are estimates.
++X is east (the water), +Z south. The plan follows satellite pictures, set into the game's map frame;
+the elevations are estimates.
 The lettering and window helpers are shared with the other Gangneung town generators.
 """
-from math import cos, pi, sin, tau
+from math import atan2, cos, hypot, pi, sin, tau
 from pathlib import Path
 import sys
 
@@ -64,198 +65,167 @@ def panes(k, x0, x1, y0, y1, z, step, *, lit=4, seed=0, frame='dfe3e2', sill=Tru
         k.box(frame, (x0 + x1) / 2, y0 - .1, z + .08, x1 - x0 + .2, .1, .24)
 
 
-FLOOR, EAVE, RIDGE, HALF = 1.3, 6.5, 9.0, 9.4
-ROOF, WHITE, CONC, DARK = '2c678c', 'e6e8e3', '9d9c95', '36424a'
+DECK, WHITE, CONC, DARK, GREEN = 7.0, 'e3e4de', 'a3a29b', '36424a', '4ea77c'
 AWNING = (('c8432f', 'efeadf'), ('2a6f9f', 'efeadf'), ('d8962c', 'efeadf'), ('37805a', 'efeadf'))
+# The deck in three convex parts with their floor levels, clockwise seen from above.
+NORTH = [(-31.8, -35.9), (-21.2, -48.5), (40.2, -5.9), (23.4, 4.2)]
+EAST = [(23.4, 4.2), (40.2, -5.9), (40, 17.6), (23.4, 17.2)]
+SOUTH = [(-51, 14.3), (23.4, 17.2), (40, 17.6), (40, 40.3), (-59.1, 37.4), (-59.1, 22)]
+RAMP = (-60, 12, 7.4, 13.6)
+CARS = ('e9eaea', 'dfe1e2', '2b2e33', 'f1f2f1', '8a9096', '3c4148', 'c9cccd', '8f2f2c', '4a5b78')
 
 
-def hall(k, length, front, seed, words):
-    """One long shed centred on local x. front is +1 or -1, the side with the market stalls."""
-    k.box(CONC, 0, -5, 0, length, 5 + FLOOR, 2 * HALF + 2, shade=lambda x, y, z: .62 if y < 0 else 1)
-    k.quad('83857f', [(-length / 2, FLOOR + .01, front * 10.35 - .16), (-length / 2, FLOOR + .01, front * 10.35 + .16), (length / 2, FLOOR + .01, front * 10.35 + .16), (length / 2, FLOOR + .01, front * 10.35 - .16)])
-    n, back = round(length / 6.6), -front
-    w = length / n
-    over = HALF + 1.7
+def front(k, a, b):
+    """Move to the middle of a wall from a to b, looking outwards. Returns its length."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    n = hypot(dx, dz)
+    k.push((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, atan2(dz / n, -dx / n))
+    return n
 
-    def lift(z):
-        t = abs(z) / over
-        return RIDGE - (RIDGE - EAVE + .15) * (.8 * t + .2 * t * t)
-    zs = [-over, -5.6, 0, 5.6, over]
-    ribs = n * 2
-    for i in range(ribs):  # Profiled sheet with alternating pans
-        a, b = -length / 2 + length * i / ribs, -length / 2 + length * (i + 1) / ribs
-        rise = .1 if i % 2 else 0
-        for p, q in zip(zs, zs[1:]):
-            k.quad(ROOF, [(a, lift(p) + rise, p), (a, lift(q) + rise, q), (b, lift(q) + rise, q), (b, lift(p) + rise, p)], vary=.09)
-    for p, q in zip(zs, zs[1:]):
-        k.quad('aab0ac', [(-length / 2, lift(p) - .28, p), (length / 2, lift(p) - .28, p), (length / 2, lift(q) - .28, q), (-length / 2, lift(q) - .28, q)], shade=lambda *_: .55)
-        for s in (-1, 1):
-            k.beam(WHITE, (s * length / 2, lift(p) - .1, p), (s * length / 2, lift(q) - .1, q), .12, .42)
-    for s in (-1, 1):
-        k.box(WHITE, 0, lift(over) - .32, s * over, length + .1, .42, .14, bottom=True)
-        k.beam('b9bfbc', (-length / 2, EAVE - .3, s * HALF), (length / 2, EAVE - .3, s * HALF), .3, .5, ends=False)
-        # Clerestory monitor along the ridge.
-        k.quad('9db4bd', [(-length / 2 + 4, RIDGE - .1, s * 1.5), (length / 2 - 4, RIDGE - .1, s * 1.5), (length / 2 - 4, RIDGE + .75, s * 1.5), (-length / 2 + 4, RIDGE + .75, s * 1.5)], vary=0)
-        k.quad(ROOF, [(-length / 2 + 3.6, RIDGE + .7, s * 2.0), (length / 2 - 3.6, RIDGE + .7, s * 2.0), (length / 2 - 3.6, RIDGE + 1.1, 0), (-length / 2 + 3.6, RIDGE + 1.1, 0)], shade=lambda *_: 1.12)
-        k.quad(WHITE, [(s * (length / 2 - 4), RIDGE - .1, -1.5), (s * (length / 2 - 4), RIDGE - .1, 1.5), (s * (length / 2 - 4), RIDGE + .7, 1.5), (s * (length / 2 - 4), RIDGE + 1.05, 0), (s * (length / 2 - 4), RIDGE + .7, -1.5)])
-    for i in range(n + 1):
-        x = -length / 2 + .2 + (length - .4) * i / n
-        for s in (-1, 1):
-            k.box(STEEL, x, FLOOR, s * HALF, .3, EAVE - FLOOR - .1, .34)
-            if s == back:
-                k.box('d3a62f', x, FLOOR, s * HALF, .36, 1.0, .4)
-            k.beam(STEEL, (x, EAVE - .35, s * HALF), (x, RIDGE - .5, 0), .16, .34, ends=False)
-    for i in range(n):
-        x = -length / 2 + w * (i + .5)
-        # Auction side: roller shutters, half of them raised.
-        k.box('d8dbd4', x, 5.0, back * (HALF - .05), w - .3, 1.3, .2)
-        if (i + seed) % 3 == 0:
-            for j in range(4):
-                k.quad('8fa0a6' if j % 2 else '9dadb2', [(x - w / 2 + .3, FLOOR + .925 * j, back * HALF), (x + w / 2 - .3, FLOOR + .925 * j, back * HALF), (x + w / 2 - .3, FLOOR + .925 * j + .925, back * HALF), (x - w / 2 + .3, FLOOR + .925 * j + .925, back * HALF)], vary=.02)
-        k.box('fff0cc', x, EAVE - .75, -2 * back, w * .55, .08, .22, glow=True, bottom=True)
-        # Market side: a striped awning over live tanks, tubs and crates.
+
+def wall(k, a, b, floor, market, seed=0):
+    """One side of the hall in bays, under the parapet of the roof car park."""
+    n = front(k, a, b)
+    bays = max(1, round(n / 7))
+    w = n / bays
+    k.box('c9cbc5', 0, DECK - .9, .1, n, 1.9, .3, bottom=True)
+    k.box('8c9290', 0, DECK + 1.0, .1, n, .1, .36)
+    for i in range(bays):
+        x = -n / 2 + w * (i + .5)
+        k.box('c2c3bd', x - w / 2, floor, .1, .5, DECK - .9 - floor, .4)
+        if not market:
+            if (i + seed) % 3 == 1:  # Raised shutter: lit hall behind
+                k.quad('ffe2ad', [(x - w / 2 + .5, floor + .1, .03), (x + w / 2 - .5, floor + .1, .03), (x + w / 2 - .5, 4.6, .03), (x - w / 2 + .5, 4.6, .03)], glow=True, shade=lambda u, v, t: .35 + .1 * v)
+                k.box('9dadb2', x, 4.6, .1, w - .7, .7, .22)
+            else:
+                k.quad('9dadb2', [(x - w / 2 + .4, floor + .1, .04), (x + w / 2 - .4, floor + .1, .04), (x + w / 2 - .4, 5.0, .04), (x - w / 2 + .4, 5.0, .04)])
+                for y in (2.6, 4.0):
+                    k.quad('74848a', [(x - w / 2 + .4, y, .06), (x + w / 2 - .4, y, .06), (x + w / 2 - .4, y + .1, .06), (x - w / 2 + .4, y + .1, .06)], vary=0)
+            continue
+        # Market side: a striped awning over tanks, tubs and crates.
+        k.quad(DARK, [(x - w / 2 + .3, floor, .03), (x + w / 2 - .3, floor, .03), (x + w / 2 - .3, 4.9, .03), (x - w / 2 + .3, 4.9, .03)])
         colors = AWNING[(i + seed) % 4]
-        z = front * HALF
-        for j in range(5):
-            a, b = x - w / 2 + .25 + (w - .5) * j / 5, x - w / 2 + .25 + (w - .5) * (j + 1) / 5
-            c = colors[j % 2]
-            k.quad(c, [(a, 4.25, z + front * 1.75), (b, 4.25, z + front * 1.75), (b, 5.0, z + front * .15), (a, 5.0, z + front * .15)])
-            k.quad(c, [(a, 3.98, z + front * 1.76), (b, 3.98, z + front * 1.76), (b, 4.25, z + front * 1.75), (a, 4.25, z + front * 1.75)], shade=lambda *_: .85)
-        k.box('f2efe4', x, 5.08, z + front * .1, w - .4, .95, .14)
-        k.push(0, 0, z + front * .18, 0 if front > 0 else pi)
-        if i % 2 == 0:
-            text(k, words[i // 2 % len(words)], x * front, 5.22, 0, .62, ('b8372a', '1f5b86', '2c6a4a')[(i + seed) % 3], weight=.15)
-        k.pop()
-        tz = z - front * .9
-        k.box('5c6d73', x, FLOOR, tz, w - 1.4, .5, 1.1)
-        k.quad(('64c2cf', '54afc4')[i % 2], [(x - w / 2 + .75, FLOOR + .5, tz + front * .54), (x + w / 2 - .75, FLOOR + .5, tz + front * .54), (x + w / 2 - .75, FLOOR + 1.2, tz + front * .54), (x - w / 2 + .75, FLOOR + 1.2, tz + front * .54)], glow=True)
-        k.box('8fa3a8', x, FLOOR + 1.2, tz, w - 1.4, .1, 1.12)
-        for j in range(2):
-            c = ('c4502f', '2f77a8', 'd8a43a', 'e8ebea')[(i + j + seed) % 4]
-            k.box(c, x - 1.5 + j * 2.4, FLOOR, z + front * .55, .95, .42 + .3 * ((i + j) % 2), .7, vary=.08)
-
-
-def corner(k):
-    """Two storey block where the halls meet, glazed towards the yard and the basin."""
-    plan = [(25.5, 5), (36.5, -12.3), (46.7, -5), (45, 39), (25.5, 38.4)]
-    top = 11.4
-    k.prism(CONC, [(x + (.5 if x > 30 else 0), z) for x, z in plan], -5, FLOOR, shade=lambda x, y, z: .62 if y < 0 else 1)
-    k.prism(WHITE, plan, FLOOR, top)
-    k.prism(ROOF, [((x - 36) * 1.05 + 36, (z - 13) * 1.04 + 13) for x, z in plan], top - .5, top - .05, bottom=True, vary=.02)
-    k.prism('b3b7b2', [((x - 36) * .96 + 36, (z - 13) * .97 + 13) for x, z in plan], top - .1, top + .02)
-    k.push(25.5, 0, 21.7, -pi / 2)  # Yard side between the two halls
-    k.box(DARK, -10.6, 7.5, .1, 10.6, 2.4, .2)
-    text(k, '주문진항', -10.6, 7.8, .22, 1.85, 'fff2cc', glow=True, weight=.14)
-    panes(k, -15.8, -5.4, 1.4, 5.0, .04, 1.75, lit=3)
-    k.box(ROOF, -10.6, 5.3, 1.2, 11, .2, 2.4, bottom=True)
-    k.pop()
-    k.push(45.87, 0, 17, pi / 2 - .0386)
-    panes(k, -20, 20, 7.6, 10.2, .1, 2.1, lit=5, seed=2)
-    for i in range(6):
-        x = -17.5 + i * 7
-        k.box('8fa0a6' if i % 2 else '52707e', x, FLOOR, .06, 5.2, 3.9, .12)
         for j in range(4):
-            y = FLOOR + .7 + j * .85
-            k.quad('62757e', [(x - 2.6, y, .13), (x + 2.6, y, .13), (x + 2.6, y + .1, .13), (x - 2.6, y + .1, .13)])
-        k.box('fff0cc', x, 5.55, .35, 1.1, .12, .35, glow=True, bottom=True)
-    k.box(ROOF, 0, 5.8, 1.5, 42, .2, 3.2, bottom=True)
-    k.box(DARK, 0, 6.0, 2.9, 10.4, 1.75, .16)
-    text(k, '주문진항', 0, 6.18, 3.0, 1.4, 'fff2cc', glow=True, weight=.14)
-    for i in range(7):
-        k.beam(WHITE, (-21 + i * 7, 7.2, .1), (-21 + i * 7, 6.0, 2.9), .09, .09, ends=False)
+            u, v = x - w / 2 + .2 + (w - .4) * j / 4, x - w / 2 + .2 + (w - .4) * (j + 1) / 4
+            k.quad(colors[j % 2], [(u, 4.2, 2.1), (v, 4.2, 2.1), (v, 4.95, .1), (u, 4.95, .1)])
+        k.quad(colors[0], [(x - w / 2 + .2, 3.92, 2.12), (x + w / 2 - .2, 3.92, 2.12), (x + w / 2 - .2, 4.2, 2.1), (x - w / 2 + .2, 4.2, 2.1)], shade=lambda *_: .85)
+        k.box('f2efe4', x, 5.0, .12, w - .7, .95, .16)
+        if i % 3 == seed % 3:
+            text(k, ('활어', '오징어', '건어물', '대게')[(i + seed) % 4], x, 5.14, .22, .64, ('b8372a', '1f5b86', '2c6a4a')[(i + seed) % 3], weight=.15)
+        k.box('5c6d73', x, floor - .8, .75, w - 1.6, 1.3, 1.1)
+        k.quad(('64c2cf', '54afc4')[i % 2], [(x - w / 2 + .85, floor + .5, 1.2), (x + w / 2 - .85, floor + .5, 1.2), (x + w / 2 - .85, floor + 1.15, 1.2), (x - w / 2 + .85, floor + 1.15, 1.2)], glow=True)
+        k.box('8fa3a8', x, floor + 1.15, .75, w - 1.6, .08, 1.12)
+        k.box(('c4502f', '2f77a8', 'd8a43a', 'e8ebea')[(i + seed) % 4], x - 1.2, floor - .8, 1.75, 1.1, 1.25, .7, vary=.08)
     k.pop()
-    for x, z in ((31, 10), (38, 25)):
-        k.box('9aa3a4', x, top, z, 3, 1.4, 2.2)
-        k.lathe('6f7a7c', x, z, [(top + 1.4, .7), (top + 1.6, .7)], 8)
 
 
-def apron(k):
-    """Unloading strip on the basin side, a step down from the halls."""
-    k.box('8c8d87', 54, -8, 14, 17, 5.9, 62, shade=lambda x, y, z: .6 if y < -4 else 1)
-    k.steps('a5a49c', (54.5, -2.1, -8), (47.2, FLOOR, -8), 5, 10, skirt=3)
-    k.steps('a5a49c', (54.5, -2.1, 34), (46.2, FLOOR, 34), 5, 10, skirt=3)
+def hall(k):
+    for plan, floor in ((NORTH, 1.6), (EAST, .9), (SOUTH, .8)):
+        k.prism(CONC, plan, -7, floor, top=False, shade=lambda x, y, z: .62 if y < -1 else 1)
+        k.prism(WHITE, plan, floor, DECK, top=False)
+        k.prism('96968f', plan, DECK - .2, DECK, vary=.02)
+    wall(k, NORTH[0], NORTH[1], 1.6, False)
+    wall(k, NORTH[1], NORTH[2], 1.6, False, 1)
+    wall(k, EAST[1], EAST[2], .9, False, 2)
+    wall(k, SOUTH[2], SOUTH[3], .8, False)
+    wall(k, SOUTH[3], SOUTH[4], .8, False, 1)
+    wall(k, (-59.1, 37.4), (-59.1, 26), .8, False)
+    wall(k, NORTH[3], NORTH[0], 1.6, True)
+    wall(k, EAST[3], EAST[0], .9, True, 1)
+    wall(k, (-46, 14.5), SOUTH[1], .8, True, 2)
+    # Harbour name towards the basin and the yard.
+    for a, b, size in ((EAST[1], SOUTH[3], 1.7), (SOUTH[3], SOUTH[4], 1.7), (EAST[3], EAST[0], 1.3)):
+        front(k, a, b)
+        k.box(DARK, 0, DECK - .8, .3, size * 5.4, size + .5, .16, bottom=True)
+        text(k, '주문진항', 0, DECK - .55, .4, size, 'fff2cc', glow=True, weight=.14)
+        k.pop()
+
+
+def cars(k):
+    """Roof car park as seen from above: rows along the parapets with an aisle between them."""
+    rows = (((-45, 17.6), (17, 20), 0), ((-56, 34.6), (36, 37.4), 0), ((26.4, 5), (26.4, 14.6), 1), ((37, -2), (37, 32), 1),
+            ((-27.5, -36.4), (21, -1), 0), ((-18.5, -43.4), (33.5, -7.5), 0))
+    seed = 0
+    for a, b, _ in rows:
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        n = hypot(dx, dz)
+        k.push(a[0], DECK, a[1], atan2(-dz, dx))
+        count = int(n / 2.7)
+        for i in range(count + 1):
+            x = n * i / count
+            if i % 2 == 0:
+                k.quad('d9d9d2', [(x - 1.4, .02, 2.3), (x - 1.3, .02, 2.3), (x - 1.3, .02, -2.3), (x - 1.4, .02, -2.3)], vary=0)
+            seed += 1
+            if seed * 7 % 11 < 2:
+                continue
+            c = CARS[seed * 5 % len(CARS)]
+            flip = 1 if seed % 3 else -1
+            k.box(c, x, .28, 0, 1.75, .62, 4.2, top=.97)
+            k.box('2b3a44', x, .9, -.25 * flip, 1.6, .52, 2.3, top=.82)
+        k.pop()
+    for x, z in ((-40, 27), (-5, 28), (30, 25)):
+        k.tube('8a9498', [(x, DECK, z), (x, DECK + 4.6, z)], .09, 5)
+        k.box('ffeecb', x, DECK + 4.6, z, 1.5, .14, .4, glow=True, bottom=True)
+
+
+def ramp(k):
+    """Round drive that climbs three quarters of a turn from the street to the car park."""
+    cx, cz, r0, r1 = RAMP
+    n, a0, a1 = 26, 1.75, tau + .32
+
+    def ring(i):
+        t = i / n
+        a = a0 + (a1 - a0) * t
+        return cos(a), sin(a), .05 + (DECK - .05) * t
+    for i in range(n):
+        (c, s, y), (d, e, v) = ring(i), ring(i + 1)
+        P = [(cx + r * u, cz + r * w) for u, w in ((c, s), (d, e)) for r in (r0, r1)]
+        k.quad('8f8f89', [(P[1][0], y, P[1][1]), (P[0][0], y, P[0][1]), (P[2][0], v, P[2][1]), (P[3][0], v, P[3][1])], vary=.02)
+        for q, r in ((P[0], P[2]), (P[1], P[3])):
+            low = (-3, -3) if y < 2.4 else (y - .6, v - .6)
+            k.quad('cfd0ca', [(q[0], low[0], q[1]), (r[0], low[1], r[1]), (r[0], v + 1, r[1]), (q[0], y + 1, q[1])], vary=.03)
+        if y >= 2.4:
+            k.quad('8a8a84', [(P[0][0], y - .6, P[0][1]), (P[1][0], y - .6, P[1][1]), (P[3][0], v - .6, P[3][1]), (P[2][0], v - .6, P[2][1])], shade=lambda *_: .6)
+            if i % 3 == 0:
+                for q in (P[0], P[1]):
+                    k.box('b5b5ae', cx + (q[0] - cx) * .98, -3, cz + (q[1] - cz) * .98, .6, y + 2.5, .6)
+
+
+def offices(k):
+    """Two storey block with green roofs at the landward end, and the stair block beside the hall."""
+    big, small, stair = ([(-58.8, -53), (-48.2, -66.9), (-28.5, -53.9), (-39.5, -41.3)], [(-67.8, -66.9), (-61.3, -76.8), (-49, -66.9), (-55.9, -59.3)],
+                         [(-39.5, -41.3), (-28.5, -53.9), (-21.2, -48.5), (-31.8, -35.9)])
+    for plan, top, roof in ((big, 9.8, GREEN), (small, 8.6, GREEN), (stair, 10.6, 'd5d8d6')):
+        k.prism(WHITE, plan, -5, top, top=False)
+        k.prism(roof, plan, top - .3, top, vary=.02)
+        for a, b in zip(plan, plan[1:] + plan[:1]):
+            n = front(k, a, b)
+            k.box('d2d5d0', 0, top - .1, 0, n + .2, .7, .24)
+            if n > 8 and plan is not stair:
+                k.box('5b9f85', 0, 5.5, .02, n, .3, .1, bottom=True)
+                panes(k, -n / 2 + .9, n / 2 - .9, 6.2, 7.8, .05, 2.6, lit=4, seed=int(n))
+                panes(k, -n / 2 + .9, n / 2 - .9, 2.7, 4.7, .05, 2.6, lit=3, seed=int(n) + 1)
+            k.pop()
+
+
+def quay(k):
+    """Concrete strip along the basin with bollards, crates and nets."""
+    k.box(CONC, 43.4, -8, 17.4, 6.6, 8.1, 47, shade=lambda x, y, z: .6 if y < -4 else 1)
     for i in range(6):
-        for j in range(3):
-            k.quad('97988f', [(49.6 + j * 4.2, -2.07, -13.6 + i * 9.4), (49.6 + j * 4.2, -2.07, -4.6 + i * 9.4), (53.6 + j * 4.2, -2.07, -4.6 + i * 9.4), (53.6 + j * 4.2, -2.07, -13.6 + i * 9.4)], vary=.1)
-    for i in range(8):
-        k.box('c9c9c0', 62, -2.1, -13 + i * 7.7, .8, .35, 6.4)
-    for i in range(9):  # Stacked fish crates and heaped nets
-        z = -4 + i * 5
+        z = -3 + i * 8
+        k.box('d1a336' if i % 2 else 'd9d7cc', 46.4, .1, z, .4, .25, 7.4)
+        k.lathe('3b4348', 45.6, z, [(.1, .28), (.6, .2), (.65, .38), (.85, .34)], 6, smooth=False)
         for j in range(1 + i % 3):
-            k.box(('3b77a6', 'e4e8e8', 'c9642f')[(i + j) % 3], 57 + (i * 7 % 4), -2.1 + j * .4, z, 1.2, .38, .8, vary=.05)
+            k.box(('3b77a6', 'e4e8e8', 'c9642f')[(i + j) % 3], 42.2, .1 + j * .4, z + 3, 1.2, .38, .8, vary=.05)
         if i % 3 == 1:
-            k.lathe(('2f6d5e', '3a5f86', '7a4a33')[i % 3], 51.5, z + 2, [(-2.1, 1.4), (-1.6, 1.1), (-1.2, .4)], 8, smooth=False, vary=.2)
-    for z in (-14, 3, 20, 42):
-        k.tube('55626a', [(61, -2.1, z), (61, 5.4, z), (59.4, 5.9, z)], .09, 5)
-        k.box('ffeecb', 59.1, 5.8, z, .9, .1, .35, glow=True, bottom=True)
-    # Steps from the yard into the halls and timber racks where squid is dried.
-    k.steps('a5a49c', (22, -1.2, 5), (19, FLOOR, 15.2), 5, 7, skirt=2)
-    k.steps('a5a49c', (-30, 0, 9.5), (-30, FLOOR, 14.9), 6, 5, skirt=2)
-    for i in range(3):
-        x, z = -34 + i * 9, -13 + i * 3.4
-        g = 1.2 - i * .75
-        for s in (-3, 0, 3):
-            for d in (-.8, .8):
-                k.beam('8a6b48', (x + s, g - 1.2, z + d), (x + s, g + 2.3, z), .08, .08, ends=False)
-        for y in (1.25, 1.75, 2.25):
-            k.beam('b89a6a', (x - 3.3, g + y, z), (x + 3.3, g + y, z), .06, .06, ends=False)
-            for j in range(6):
-                u = x - 2.8 + j * 1.1
-                k.add('d9b79a', [(u - .15, g + y, z + .04), (u + .15, g + y, z + .04), (u + .12, g + y - .3, z + .04), (u, g + y - .46, z + .04), (u - .12, g + y - .3, z + .04)], [(0, 1, 2, 3, 4)], vary=.1)
-
-
-def boat(k, x, z, yaw, water, hull):
-    """Squid jigger: raked hull, aft wheelhouse and two rows of fishing lamps."""
-    k.push(x, water, z, yaw)
-    rows = []
-    for i in range(9):
-        t = i / 8
-        u = -9 + 18 * t
-        w = 2.35 * (1 - max(0, (t - .55) / .45) ** 2 * .94) * (.86 + .14 * min(1, t * 4))
-        y = 1.35 + 1.5 * max(0, t - .35) ** 1.5 * 1.6
-        rake = 1.7 * max(0, t - .6)
-        rows.append([(u - .2, -.7, 0), (u, 0, -w * .82), (u + rake, y, -w), (u + rake, y, w), (u, 0, w * .82)])
-    for a, b in zip(rows, rows[1:]):
-        for j, c in ((0, '8c3a2e'), (1, hull), (3, hull), (4, '8c3a2e')):
-            p, q = a[j], a[(j + 1) % 5]
-            r, s = b[(j + 1) % 5], b[j]
-            k.quad(c, [p, s, r, q], vary=.03)
-        k.quad('8d8a7c', [(a[2][0], a[2][1] - .55, a[2][2] * .97), (a[3][0], a[3][1] - .55, a[3][2] * .97), (b[3][0], b[3][1] - .55, b[3][2] * .97), (b[2][0], b[2][1] - .55, b[2][2] * .97)])
-        for j in (2, 3):
-            k.beam('f1efe6', a[j], b[j], .2, .16, ends=False)
-    k.add(hull, rows[0], [(0, 1, 2, 3, 4)])
-    k.box('f1f1ec', -4.6, .8, 0, 5.4, 2.3, 3.2)
-    k.box('f1f1ec', -3.9, 3.1, 0, 3.4, 1.9, 2.7)
-    k.box('2a6f9f', -3.9, 5.0, 0, 4.0, .16, 3.2, bottom=True)
-    for s in (-1, 1):
-        k.quad(GLASS, [(-5.2, 3.8, s * 1.37), (-2.6, 3.8, s * 1.37), (-2.6, 4.7, s * 1.37), (-5.2, 4.7, s * 1.37)])
-        k.quad(GLASS, [(-6.6, 1.7, s * 1.62), (-3, 1.7, s * 1.62), (-3, 2.5, s * 1.62), (-6.6, 2.5, s * 1.62)])
-    k.quad('ffe2ae', [(-2.18, 3.8, 1.1), (-2.18, 3.8, -1.1), (-2.18, 4.7, -1.1), (-2.18, 4.7, 1.1)], glow=True)
-    for u, h in ((-5.2, 8.3), (6.6, 5.8)):
-        k.tube('e9e6da', [(u, 1.4, 0), (u, h, 0)], .09, 5)
-    for s in (-1, 1):
-        k.beam(STEEL, (-1.6, 4.4, s * 1.0), (6.9, 4.4, s * .7), .06, .06, ends=False)
-        for i in range(7):
-            u = -1.2 + i * 1.28
-            k.box('f5e6b4', u, 3.9, s * (1.0 - i * .03), .24, .42, .24, top=.6, glow=True, bottom=True)
-        for i in range(4):
-            u = -.4 + i * 2.1
-            k.box('4e6570', u, 1.35, s * 2.2, .7, 1.0, .5)
-    k.tube('d6d1be', [(-5.2, 8.2, 0), (6.6, 5.7, 0), (9.4, 3.1, 0)], .03, 3)
-    k.pop()
+            k.lathe(('2f6d5e', '3a5f86')[i % 2], 42.4, z - 2, [(.1, 1.3), (.6, 1.0), (1.0, .4)], 7, smooth=False, vary=.2)
 
 
 def build():
     k = Kit('fport-gangneung-jumunjin', 83)
-    k.push(1.5, 0, -23.3, -.605)
-    hall(k, 66, 1, 0, ('활어', '오징어', '생선', '대게'))
-    k.pop()
-    k.push(-15.8, 0, 26.6, -.028)
-    hall(k, 83, -1, 2, ('건어물', '오징어', '문어', '생선', '수산시장'))
-    k.pop()
-    corner(k)
-    apron(k)
-    boat(k, 93.5, 52, pi / 2, -6.4, '2f6f93')
+    for part in (hall, cars, ramp, offices, quay):
+        part(k)
+        print(part.__name__, k.tris())
     return k
 
 

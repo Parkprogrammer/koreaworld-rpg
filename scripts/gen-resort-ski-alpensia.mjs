@@ -5,8 +5,12 @@ import { range, Resort } from './regional-landmarks/gangwon/ski-kit.mjs';
 
 const ground = terrain(-250, -150, 50, 12, [-133, -130, -159, -147, -125, -109, -119, -122, -99, -78, -75, -108, -94, -112, -135, -136, -100, -78, -82, -109, -86, -22, -46, -85, -66, -73, -97, -113, -56, -32, -41, -125, -45, 3, -14, -39, 24, -33, -87, -67, -10, 0, -19, -42, -21, -6, 1, 0, 82, -34, -46, -12, 40, 44, 24, -2, -28, -6, 29, 45, 124, 10, 30, 43, 102, 121, 68, 10, 4, 42, 92, 130, 188, 92, 70, 110, 153, 178, 100, 66, 78, 100, 132, 158, 231, 143, 123, 170, 229, 225, 178, 126, 161, 184, 208, 234, 270, 198, 219, 240, 292, 280, 254, 194, 261, 298, 295, 364, 285, 274, 281, 310, 376, 380, 350, 327, 362, 389, 393, 422]);
 const s = new Resort('resort-ski-alpensia', { seed: 6562, emissive: [.95, .68, .34] });
-const ochre = '#dcc391', cream = '#e7dcc0', rose = '#cfa88a', wood = '#6b452e', stone = '#8f8472', roof = '#57493f';
-const g = (x, z) => ground(x, z + 90), L = (x, z, dx, dz, hx, hz, o = {}) => s.lodge(x, z + 90, dx, dz, hx, hz, { y: Math.max(g(x + dx * .3, z + dz * .3), g(x - dx * .3, z - dz * .3)) + .4, bay: 9.6, spread: 9.5, shop: 1, stone, wood, roof, ...o });
+const ochre = '#c8934a', cream = '#dcc891', rose = '#aa9f8f', wood = '#5c3f30', stone = '#7d7770', roof = '#48515b';
+const g = (x, z) => ground(x, z + 90), L = (x, z, dx, dz, hx, hz, o = {}) => {
+  const y = Math.max(g(x + dx * .3, z + dz * .3), g(x - dx * .3, z - dz * .3)) + .4; s.lodge(x, z + 90, dx, dz, hx, hz, { y, bay: 9.6, spread: 9.5, shop: 1, stone, wood, roof, ...o });
+  // Capped chimneys beside the ridge.
+  s.at(x, y + o.eave + o.rise, z + 90, Math.atan2(-dz, dx), () => { for (const k of hx > 25 ? [-.55, .3] : [.35]) { s.box(k * hx, -4, 1.8, 1.7, 1.6, 1.7, o.wall, { lo: .8 }); s.box(k * hx, 1.6, 1.8, 2.3, 2, 2.3, '#3a3f45', { bottom: true }); } });
+};
 // Lodge names follow their side of the square.
 L(30, -180, 57, 21, 30, 10.5, { wall: cream, eave: 15.4, rise: 9, skirt: 7, ends: [0, 0] }); L(60, -195, 19.9, -59.7, 31, 13.5, { wall: ochre, eave: 15.4, rise: 10, skirt: 7 }); L(-8, -204, 28, 24, 19, 10, { wall: rose, eave: 12.3, rise: 8.5, skirt: 7, ends: [0, 1] });
 L(-54, -158, 33, -18, 21, 10, { wall: ochre, eave: 10, rise: 8.5, ends: [0, 1] }); L(-11, -163, 38, 10, 21, 11.5, { wall: cream, eave: 10, rise: 9, ends: [1, 0] });

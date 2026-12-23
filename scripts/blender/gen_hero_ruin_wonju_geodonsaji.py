@@ -1,6 +1,6 @@
 """Geodonsa temple site, Wonju: three storey pagoda, main hall footings with the
 granite Buddha seat, the boulder wall with its old zelkova, and the Wongong
-stele 110 m to the east.
+stele 117 m to the east. Plan measured on satellite pictures, looks from photographs.
 
 python3 scripts/blender/gen_hero_ruin_wonju_geodonsaji.py
 Game frame: metres, +Y up, front facing +Z, origin at the pagoda, y = 0 on the
@@ -26,6 +26,7 @@ class Ruin(Sculpt):
         super().__init__(name, seed, rough)
         self.frame = (0, 0, 0, 0, 1)
         self.gain = 1
+        self.coarse = False  # fewer facets on small carved masses
 
     def at(self, x=0, y=0, z=0, yaw=0, k=1):
         self.frame = (x, y, z, yaw, k)
@@ -160,6 +161,8 @@ class Ruin(Sculpt):
 
     def blob(self, x, y, z, rx, ry, rz, color, n=7, m=4, yaw=0, half=False):
         """Rounded mass. half keeps the +Z side only, for relief on a wall."""
+        if self.coarse:
+            n, m = max(4, n - 1), max(2, m - 1)
         c, s = cos(yaw), sin(yaw)
         color = tone(color, self.rng.uniform(.95, 1.05))
 
@@ -380,7 +383,7 @@ class Ruin(Sculpt):
                     for zz, u in ((-.2, .24), (0, .2), (.22, .28)):
                         self.face([f((x - u * s, z + (zz + .045) * s), .036), f((x + u * s, z + (zz + .045) * s), .036), f((x + u * s, z + (zz - .045) * s), .036), f((x - u * s, z + (zz - .045) * s), .036)], tone(v, 1.22))
                     self.face([f((x - .045 * s, z + .22 * s), .035), f((x + .045 * s, z + .22 * s), .035), f((x + .045 * s, z - .2 * s), .035), f((x - .045 * s, z - .2 * s), .035)], tone(v, 1.22))
-                elif grid == 'hex':
+                elif grid == 'hex' and not self.coarse:
                     self.blob(x, top(x, z) + .02, z, s * .17, .035, s * .17, tone(v, 1.12), 4, 2)
         # Four feet with claws and a curled tail.
         for sx in (-1, 1):
@@ -443,15 +446,49 @@ def roof_cap(m, y, w, color):
 
 m = Ruin('ruin-wonju-geodonsaji', 25)
 m.gain = .7
-STELE = (116, 3.7, 8)
+m.coarse = True
+STELE = (116.7, 3.7, -10.1)
+# Game ground relative to the court, u -50..30 and v -70..0 every 10 m.
+SLOPE = [[-1.3, -1.2, -.8, .2, 1.2, 2.6, 4.2, 5.6, 7], [-1.8, -1.8, -1.3, -.5, .3, 1.3, 2.8, 4.3, 5.9], [-1.9, -1.9, -1.4, -.7, 0, .7, 1.7, 2.9, 4.5],
+         [-1.8, -1.5, -1, -.5, 0, .3, .8, 1.6, 3], [-1.2, -.8, -.4, -.2, 0, -.1, 0, .5, 1.6]]
+
+
+def rise(x, z):
+    """Court level north of the hall, lifted where the natural slope is higher."""
+    i, j = min(7.99, max(0, (x + 50) / 10)), min(3.99, max(0, (z + 70) / 10))
+    a, b = int(i), int(j)
+    f, g = i - a, j - b
+    v = (SLOPE[b][a] * (1 - f) + SLOPE[b][a + 1] * f) * (1 - g) + (SLOPE[b + 1][a] * (1 - f) + SLOPE[b + 1][a + 1] * f) * g
+    return max(0, v + .12) if z < -30 else 0
+
+
+def steel_fence(m, x0, x1, z0, z1, y=0):
+    """Low teal railing with a lattice band, as round the pagoda and the stele."""
+    teal = '4f9a94'
+    for (ax, az), (bx, bz), a in (((x0, z1), (x1, z1), 0), ((x1, z1), (x1, z0), pi / 2), ((x1, z0), (x0, z0), pi), ((x0, z0), (x0, z1), -pi / 2)):
+        L = hypot(bx - ax, bz - az)
+        n = max(1, round(L / 2.9))
+        for i in range(n):
+            t = i / n
+            fx, fy, fz, fa, fk = m.frame
+            c, k = cos(fa), sin(fa)
+            u, v = ax + (bx - ax) * t, az + (bz - az) * t
+            m.at(fx + u * c + v * k, fy + y, fz + v * c - u * k, fa + a)
+            w = L / n
+            m.block(-.05, .05, 0, 1.0, -.05, .05, teal, 'snew')
+            for h, d in ((.9, .06), (.62, .035), (.16, .05)):
+                m.face([(.05, h - d, 0), (w - .05, h - d, 0), (w - .05, h, 0), (.05, h, 0)], teal)
+            for j in range(1, 4):
+                m.face([(w * j / 4 - .02, .16, 0), (w * j / 4 + .02, .16, 0), (w * j / 4 + .02, .6, 0), (w * j / 4 - .02, .6, 0)], teal)
+            m.at(fx, fy, fz, fa, fk)
 
 
 def pagoda():
     """5.4 m tower on a square three course platform."""
     m.at()
     # Earth filled platform with long dressed blocks and a short stair.
-    half = 3.25
-    for row, (y0, y1, o) in enumerate(((-.3, .3, .1), (.3, .62, .05), (.62, .95, 0))):
+    half = 4.05
+    for row, (y0, y1, o) in enumerate(((-.3, .14, .12), (.14, .76, 0), (.76, .95, .07))):
         def side(_):
             u = -half - o
             while u < half + o - .02:
@@ -461,22 +498,29 @@ def pagoda():
                 m.block(u + .012, u + l - .012, y0, y1 - .012, -.5, o, m.pick(GRANITE, .1), 'st', .72, .012)
                 u += l
         m.bay_all(half, side)
-    m.lawn([-2.8, -1.4, 0, 1.4, 2.8], [-2.8, -1.4, 0, 1.4, 2.8], lambda x, z: .94 + .12 * (1 - max(abs(x), abs(z)) / 2.8), ('8b8157', '9c8e68'))
+    m.lawn([-3.6, -1.8, 0, 1.8, 3.6], [-3.6, -1.8, 0, 1.8, 3.6], lambda x, z: .94 + .1 * (1 - max(abs(x), abs(z)) / 3.6), ('9a9078', 'aaa088'))
     for i in range(3):
         m.block(-.75, .75, -.3, .3 + .22 * i, half + .1 + .3 * (2 - i), half + .4 + .3 * (2 - i), m.pick(GRANITE), 'sewt')
+    for s in (-1, 1):
+        # Cheek stones beside the steps.
+        x = s * .9
+        for e in (x - .13, x + .13):
+            m.face([(e, -.2, half + .05), (e, -.2, half + 1.15), (e, .12, half + 1.15), (e, .95, half + .2), (e, .95, half + .05)], 'a39b88')
+        m.face([(x - .13, .95, half + .2), (x + .13, .95, half + .2), (x + .13, .12, half + 1.15), (x - .13, .12, half + 1.15)], 'bcb5a4')
+    steel_fence(m, -7.4, 7.4, -7.4, 7.4, -.02)
     m.at(0, 1.02, 0)
-    g = 'aba491'
+    g = 'bab4a4'
     # Two tier base.
     m.tier(3.0, -.2, .1, g)
     m.tier(2.78, .1, .22, g, -.03)
     m.tier(2.56, .22, .66, tone(g, .9), low=.86, cap=False)
-    m.pillars(2.56, .22, .66, 'b3ac9b', [-1.21, -.42, .42, 1.21], .16)
+    m.pillars(2.56, .22, .66, 'c4beae', [-1.21, -.42, .42, 1.21], .16)
     m.under(2.62, 2.86, .66, tone(g, .5))
     m.tier(2.86, .66, .78, g, cap=False)
     m.tier(2.86, .78, .84, g, -.22)
     m.tier(2.0, .84, .9, g)
     m.tier(1.94, .9, 1.74, tone(g, .92), low=.86, cap=False)
-    m.pillars(1.94, .9, 1.74, 'b3ac9b', [-.9, 0, .9], .15)
+    m.pillars(1.94, .9, 1.74, 'c4beae', [-.9, 0, .9], .15)
     m.under(1.98, 2.2, 1.74, tone(g, .5))
     m.tier(2.2, 1.74, 1.86, g, cap=False)
     m.tier(2.2, 1.86, 1.91, g, -.2)
@@ -488,7 +532,7 @@ def pagoda():
         y = m.eaves(roof, y + h, .33, w * .86, .055, t, g, 5, .045, w)
     roof_cap(m, y, .5, g)
     # Carved offering stone in front, lotus in relief on its top.
-    m.at(0, 0, 5.6)
+    m.at(0, 0, 6.4)
     m.block(-.68, .68, -.2, .34, -.42, .42, 'b0a999')
     for s in (-1, 1):
         for i in range(3):
@@ -501,8 +545,8 @@ def pagoda():
 
 def hall():
     """Main hall floor: six by five column seats around the broken Buddha seat."""
-    m.at(0, 0, -17.2)
-    hw, hd, h = 11.4, 8.6, .85
+    m.at(-.2, 0, -22.4)
+    hw, hd, h = 15.2, 10, .95
     for s, w, d in ((0, hw, hd), (1, hd, hw), (2, hw, hd), (3, hd, hw)):
         def side(_, w=w):
             for y0, y1 in ((-.3, .42), (.42, h)):
@@ -515,119 +559,90 @@ def hall():
                         m.block(u + .012, u + l - .012, y0, y1 - .01, -.45, m.rng.uniform(-.03, .03), m.pick(GRANITE, .13), 'st', .7, .015)
                     u += l
         m.bay(s, d, side)
-    m.lawn([-11, -8.8, -6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6, 8.8, 11], [-8.2, -5.5, -2.8, 0, 2.8, 5.5, 8.2], lambda x, z: h - .02 + .06 * noise(x, z),
-           bare=lambda x, z: .85 if hypot(x, z) < 3 else .35)
+    m.lawn([-14.8, -11, -7.4, -3.7, 0, 3.7, 7.4, 11, 14.8], [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6], lambda x, z: h - .02 + .06 * noise(x, z),
+           bare=lambda x, z: .55 + .4 * noise(x * .5, z * .5, 4))
     for i in range(6):
         for j in range(5):
             if i in (2, 3) and j == 2:
                 continue
-            m.footing(-9 + 3.6 * i, -6.6 + 3.3 * j, .52 if i in (0, 5) or j in (0, 4) else .6, h)
-    for x in (-3.6, 0, 3.6):
+            m.footing(-11.5 + 4.6 * i, -7.4 + 3.7 * j, .62, h, i in (0, 5) and j in (0, 4))
+    for x in (0,):
         for i in range(4):
             m.block(x - .95, x + .95, -.3, .2 + .2 * i, hd + .32 * (3 - i), hd + .32 * (4 - i), m.pick(GRANITE), 'sewt')
-    # Two metre pedestal of stacked granite, worn and out of true.
-    m.at(0, h, -17.2)
-    g = 'a59c88'
-    m.tier(2.9, -.1, .32, g)
-    m.tier(2.5, .32, .5, tone(g, 1.05), -.12)
-    m.tier(1.9, .5, 1.28, tone(g, .9), low=.75, cap=False)
-    m.pillars(1.9, .5, 1.28, 'b1a996', [-.86, 0, .86], .2, .05)
-    m.under(1.9, 2.5, 1.36, tone(g, .5))
-    m.tier(1.95, 1.28, 1.5, tone(g, .95), .32)
-    m.tier(2.6, 1.5, 1.76, g, .02)
-    for s in range(4):
-        def lotus(_):
-            for i in range(5):
-                m.blob(-.98 + .49 * i, 1.5, -.02, .24, .2, .1, 'b3ab98', 5, 3, 0, True)
-        m.bay(s, 1.28, lotus)
-    for x, z, k in ((-.5, .2, 1), (.55, -.3, .8), (.1, .5, .55)):
-        m.rock((x, 1.74, z), (1.1 * k, .3 * k, .9 * k), g, 7, 2)
+    # Two metre pedestal: three weathered granite courses under a flat slab, out of true.
+    m.at(-.2, h, -22.4)
+    g = '8f897c'
+    m.block(-1.7, 1.7, -.1, .16, -1.5, 1.5, tone(g, .9), chip=.05)
+    m.tier(1.7, .16, .34, tone(g, 1.05), -.05)
+    m.tier(1.75, .34, .84, tone(g, 1.02), .24, low=.62, cap=False)
+    m.tier(2.24, .84, 1.12, g, -.22, low=1.1)
+    m.tier(1.8, 1.12, 1.52, tone(g, .95), .3, low=.6, cap=False)
+    m.tier(2.4, 1.52, 1.86, tone(g, 1.08), -.3, low=1.05)
+    m.block(-1.0, .8, 1.86, 2.12, -.75, .8, 'b3ad9e', chip=.06)
+    for a in range(6):
+        t = a * tau / 6 + .4
+        m.blob(1.08 * sin(t), 1.5, 1.08 * cos(t), .34, .3, .2, m.pick([g], .12), 6, 3, t, True)
+    # Broken boulder that lies on the west side of the floor.
+    m.rock((-8.6, .1, 2.6), (1.5, .85, 1), '8d8a80', 8, 3)
 
 
 def lecture():
     """Lecture hall behind, with corridor and quarters seats in the grass."""
-    m.at(0, 2.3, 0)
-    m.lawn([-30, -24, -18, -12, -6, 0, 6, 12, 18], [-44, -40, -36, -32, -29.4], lambda x, z: .06 * noise(x, z))
-    for i in range(7):
-        for j in range(4):
-            m.footing(-9.6 + 3.2 * i, -40.5 + 2.9 * j, .46, .03, j in (0, 3))
-    for i in range(5):
-        m.footing(-28 + 3 * i, -33, .4, .03, False)
-        if i % 2:
-            m.footing(-28 + 3 * i, -37, .4, .03, False)
-    for x0, x1, y in ((-11, 11, .22),):
-        for z in (-42, -30.4):
-            u = x0
-            while u < x1:
-                l = m.rng.uniform(1.8, 3.2)
-                m.block(u, min(x1, u + l) - .02, -.2, y, z - .16, z + .16, m.pick(GRANITE, .12), 'snt', .75, .015)
-                u += l
-    m.at()
-    for a, b in ((-30, -1.6), (1.6, 18)):
-        m.rubble((a, -29.2), (b, -29.2), -.05, 2.32, .95)
+    m.at(0, 2.6, 0)
+    m.lawn([-30, -20, -10, 0, 8, 14], [-66, -61, -56, -51.7], lambda x, z: .06 * noise(x, z))
     for i in range(6):
-        m.block(-1.6, 1.6, -.3, 2.3 / 6 * (i + 1), -29.2 + .34 * (5 - i), -29.2 + .34 * (6 - i), m.pick(GRANITE), 'sewt')
-    m.rubble((-30, -44), (-30, -29.2), -2.4, 2.32, 1.3)
+        for j in range(2):
+            m.footing(-12.8 + 4.2 * i, -62.5 + 3.4 * j, .46, .03, False)
+    m.at()
+    for a, b in ((-30, -4.8), (-1.6, 14)):
+        m.rubble((a, -51.5), (b, -51.5), .3 if a > -9 else -.2, 2.62, 1.25)
+    for i in range(6):
+        m.block(-4.8, -1.6, -.2, .4 + 2.2 / 6 * (i + 1), -51.5 + .34 * (5 - i), -51.5 + .34 * (6 - i), m.pick(GRANITE), 'sewt')
+    m.rubble((-30, -66), (-30, -51.5), -2.4, 2.62, 2.2)
 
 
 def court():
     """Temple court on the great boulder wall, 60 m long, with its central stair."""
     m.at()
-    hall_box = lambda x, z: abs(x) < 11 and -25.6 < z < -8.8
-    xs = [-30, -26, -21, -16, -11, -6, -3, 0, 3, 6, 11, 18]
-    zs = [-29.3, -25, -20, -14, -8.8, -4, 0, 4, 8, 12, 16, 20, 24]
-    path = lambda x, z: .9 if abs(x) < 2 and z > 3 else .12
-    m.lawn(xs, zs, lambda x, z: -.02 + .07 * noise(x * .5, z * .5) if z < 23 else 0, bare=path)
+    xs = [-43, -36, -30, -23, -15.6, -8, -3, 0, 3, 8, 14, 19]
+    zs = [-51.4, -44, -37, -32.5, -24, -12, -7, 0, 6, 12, 18, 24]
+    m.lawn(xs, zs, lambda x, z: -.02 + rise(x, z) + .07 * noise(x * .5, z * .5) if z < 23 else 0, bare=lambda x, z: .1)
     top = lambda u: -.0 + .16 * noise(u * .4, 3)
-    for a, b in ((-30, -2.3), (2.3, 19)):
-        m.rubble((a, 24.2), (b, 24.2), -5.9, .08, 1.42, depth=.34)
-    m.rubble((-30.2, -29.2), (-30.2, 24.2), -4.9, .08, 2.1, depth=.3)
-    m.rubble((19, 24.2), (19, 4), -5.9, .08, 1.9, depth=.3)
+    for a, b in ((-43, -2.3), (2.3, 19)):
+        m.rubble((a, 24.2), (b, 24.2), -7.8, .08, 2.1, depth=.36)
+    m.rubble((-43.2, -4), (-43.2, 24.2), -5, .08, 2.2, depth=.3)
+    m.rubble((19, 24.2), (19, -24), -7, .08, 2.6, depth=.3)
     # Stair of long stones between low cheek walls.
-    n = 20
+    n = 14
     for i in range(n):
-        y = -5.0 + 5.0 * (i + 1) / n
-        z = 24.0 + .36 * (n - 1 - i)
-        m.block(-2.1, 0.04 + m.rng.uniform(-.3, .3), y - .3, y, z, z + .38, m.pick(GRANITE, .12), 'st', .7)
-        m.block(0.0, 2.1, y - .3, y - .004, z, z + .38, m.pick(GRANITE, .12), 'st', .7)
+        y = -7.6 + 7.6 * (i + 1) / n
+        z = 24.0 + .62 * (n - 1 - i)
+        m.block(-2.1, 0.04 + m.rng.uniform(-.3, .3), y - .6, y, z, z + .64, m.pick(GRANITE, .12), 'st', .7)
+        m.block(0.0, 2.1, y - .6, y - .004, z, z + .64, m.pick(GRANITE, .12), 'st', .7)
     for s in (-1, 1):
         x = s * 2.32
         for i in range(10):
-            z0, z1 = 23.8 + .78 * i, 23.8 + .78 * (i + 1)
-            y0, y1 = .16 - .54 * i, .16 - .54 * (i + 1)
+            z0, z1 = 23.8 + .9 * i, 23.8 + .9 * (i + 1)
+            y0, y1 = .16 - .775 * i, .16 - .775 * (i + 1)
             c = m.pick(GRANITE, .1)
             for q in (-1, 1):
                 e = x + q * .24
                 m.face([(e, y0 - 2.2, z0), (e, y1 - 2.2, z1), (e, y1, z1), (e, y0, z0)], [tone(c, .6)] * 2 + [c] * 2)
             m.face([(x - .24, y0, z0), (x + .24, y0, z0), (x + .24, y1, z1), (x - .24, y1, z1)], tone(c, 1.08))
-        m.block(x - .24, x + .24, -7, -5.24, 31.5, 31.7, m.pick(GRANITE), 's')
-    # Middle gate and corridor seats along the wall.
+        m.block(x - .24, x + .24, -9, -7.59, 32.7, 32.8, m.pick(GRANITE), 's')
+    # Middle gate seats in the grass.
     for i in range(4):
-        for j in range(3):
-            m.footing(-4.8 + 3.2 * i, 15.2 + 2.6 * j, .48, .02)
-    for i in range(5):
-        for x in (-24.5, -21.2):
-            m.footing(x, -20 + 6.2 * i, .42, .02, False)
-        if i < 5:
-            for x in (13.4, 16.6):
-                m.footing(x, -14 + 6.2 * i, .42, .02, False)
-    # Carved stones gathered from the site.
-    for i in range(10):
-        x, z = -27.5 + 1.3 * (i % 5), 8.5 + 1.5 * (i // 5)
-        if i % 3 == 0:
-            m.lathe(x, z, [(.44, -.05), (.44, .2), (.3, .34)], m.pick(GRANITE), 7, False)
-        else:
-            w, h, d = m.rng.uniform(.7, 1.05), m.rng.uniform(.25, .55), m.rng.uniform(.4, .7)
-            m.block(x - w / 2, x + w / 2, -.05, h, z - d / 2, z + d / 2, m.pick(GRANITE, .14), chip=.05)
+        for j in range(2):
+            m.footing(-4.8 + 3.2 * i, 14 + 3 * j, .48, .02, False)
     # Information board without lettering.
     for x in (6.4, 8.0):
         m.block(x - .05, x + .05, -.1, 1.0, 19.6, 19.7, '5b4a3a')
     m.face([(6.2, .85, 20.0), (8.2, .85, 20.0), (8.2, 1.3, 19.3), (6.2, 1.3, 19.3)], 'c9c5b6')
     m.face([(6.35, .895, 19.96), (8.05, .895, 19.96), (8.05, 1.27, 19.37), (6.35, 1.27, 19.37)], '6f7568')
-    m.zelkova(-26, -.35, 20.2, 17.5, 5, 1.15, 13)
+    m.zelkova(-46.3, -4.8, 25.3, 17.5, 5, 1.35, 12)
     # Boulders gripped by the roots at the wall corner.
-    for x, z, k in ((-28.6, 23.2, 1.5), (-25.8, 24.0, 1.8), (-23.4, 23.0, 1.3), (-29.2, 19.6, 1.4)):
-        m.rock((x, -1.2, z), (k * 1.5, k, k * 1.2), m.pick(RUBBLE), 7, 2)
+    for x, z, k in ((-44.6, 22.6, 1.8), (-42.2, 24.6, 1.7), (-44.2, 18.6, 1.4)):
+        m.rock((x, -4.6 if z > 20 else -2.6, z), (k * 1.5, k, k * 1.2), m.pick(RUBBLE), 7, 2)
 
 
 def stele():
@@ -635,21 +650,19 @@ def stele():
     x, y, z = STELE
     yaw = .0
     m.at(x, y, z, yaw)
-    w = 4.4
-    m.lawn([-w, -2.2, 0, 2.2, w], [-w, -2.2, 0, 2.2, w], lambda a, b: .0 if max(abs(a), abs(b)) > 4 else .1)
-    corners = [(-w, w), (w, w), (w, -w), (-w, -w)]
+    x0, x1, z0, z1 = -5.6, 7.2, -4.4, 4.6
+    m.lawn([x0, -2.4, .8, 4, x1], [z0, 0, z1], lambda a, b: .0, bare=lambda a, b: .5)
+    corners = [(x0, z1), (x1, z1), (x1, z0), (x0, z0)]
     for a, b in zip(corners, corners[1:] + corners[:1]):
-        m.rubble(a, b, -4.4 if b[1] > 0 else -2.2, .06, 1.15)
-    for i in range(5):
-        m.block(-1.1, 1.1, -3.2, -.32 * i, 4.4 + .36 * i, 4.4 + .36 * (i + 1), m.pick(GRANITE), 'sewt')
-    # Low steel fence, open at the stair.
-    e = 3.5
-    ps = [(-1.2, e), (-e, e), (-e, 0), (-e, -e), (0, -e), (e, -e), (e, 0), (e, e), (1.2, e)]
-    for a, b in ps:
-        m.block(a - .06, a + .06, .05, .95, b - .06, b + .06, '4b4f48')
-    for p, q in zip(ps, ps[1:]):
-        for h in (.5, .88):
-            m.tube([(p[0], h, p[1]), (q[0], h, q[1])], [.022, .022], '565b52', 3)
+        m.rubble(a, b, -4.4 if b[1] > 0 else -2.2, .06, 1.0)
+    steel_fence(m, x0 + .5, x1 - .5, z0 + .5, z1 - .5)
+    # Slanted stone with a bronze plate, without lettering.
+    m.face([(3.6, 0, 3), (5.6, 0, 3), (5.5, 1.1, 2.4), (3.7, 1.1, 2.4)], 'cfccc3')
+    for u, v in ((3.6, 3.7), (5.6, 5.5)):
+        m.face([(u, 0, 3), (v, 1.1, 2.4), (v, 1.1, 2.1), (u, 0, 2.1)], 'b3b0a6')
+    m.face([(3.6, 0, 2.1), (5.6, 0, 2.1), (5.5, 1.1, 2.1), (3.7, 1.1, 2.1)], 'a9a69c')
+    m.face([(3.7, 1.1, 2.4), (5.5, 1.1, 2.4), (5.5, 1.1, 2.1), (3.7, 1.1, 2.1)], 'd8d5cc')
+    m.face([(3.8, .22, 2.92), (5.4, .22, 2.92), (5.32, .98, 2.5), (3.88, .98, 2.5)], '5d6238')
     m.at(x, y + .1, z, yaw)
     g = 'a79f8d'
     m.block(-1.32, 1.32, -.1, .24, -1.75, 1.85, tone(g, .95), chip=.02)
@@ -667,35 +680,38 @@ def stele():
                 m.blob(u, 1.03, 0, .055, .09, .04, 'b9b1a0', 6, 3, 0, True)
         m.bay(s, .381, niches)
     y0, y1, t = 1.26, 3.73, .135
-    m.block(-.63, .63, y0, y1, -t, t, '55565a', low=.9)
+    m.block(-.63, .63, y0, y1, -t, t, '9a9a96', low=.92)
     for s in (0, 2):
         def text(_):
-            m.inscription(1.1, y0 + .1, y1 - .42, .004, '66686c', 15, 4)
-            m.inscription(.42, y1 - .36, y1 - .1, .004, '8a8c8f', 4, 1)
+            m.inscription(1.1, y0 + .1, y1 - .42, .004, '83837f', 9, 4)
+            m.inscription(.42, y1 - .36, y1 - .1, .004, 'b3b1aa', 3, 1)
         m.bay(s, t, text)
     # Crown stone: cloud block, vertical lines below, nine small dragons.
     b = 'a69e8c'
-    m.tier(1.36, y1, y1 + .12, tone(b, .9), .06, d=.56, cap=False)
+    # The crown block is half as wide again as the slab.
+    k = 1.3
+    m.tier(1.36 * k, y1, y1 + .12, tone(b, .9), .06, d=.6, cap=False)
+    m.face([(-.92, y1 + .005, .3), (.92, y1 + .005, .3), (.92, y1 + .005, -.3), (-.92, y1 + .005, -.3)], tone(b, .45))
     for i in range(13):
-        u = -.66 + 1.32 * (i + .5) / 13
+        u = k * (-.66 + 1.32 * (i + .5) / 13)
         for s in (-1, 1):
             m.block(u - .02, u + .02, y1 + .02, y1 + .11, min(s * .3, s * .345), max(s * .3, s * .345), 'bab2a1', 's' if s > 0 else 'n')
-    m.tier(1.5, y1 + .12, y1 + .72, tone(b, .82), -.12, d=.66)
+    m.tier(1.5 * k, y1 + .12, y1 + .72, tone(b, .82), -.07, d=.66)
     for i in range(13):
         u, v, s = m.rng.uniform(-.68, .68), m.rng.uniform(.16, .7), m.rng.choice((-1, 1))
-        m.blob(u * (1.06 - .16 * v), y1 + v, s * (.36 - .13 * v), .12, .075, .09, m.pick(['b0a896', 'a39b8a', 'bab29f']), 5, 3, 0 if s > 0 else pi, True)
+        m.blob(k * u * (1.06 - .1 * v), y1 + v, s * (.36 - .13 * v), .12, .075, .09, m.pick(['b0a896', 'a39b8a', 'bab29f']), 5, 3, 0 if s > 0 else pi, True)
     for s in (-1, 1):
         for i in range(4):
-            m.blob(s * (.75 - .03 * i), y1 + .2 + .13 * i, m.rng.uniform(-.2, .2), .09, .085, .12, 'aea695', 5, 3)
+            m.blob(k * s * (.74 - .02 * i), y1 + .2 + .13 * i, m.rng.uniform(-.2, .2), .09, .085, .12, 'aea695', 5, 3)
 
     def dragon(u, v, s, side):
-        p = [(u + side * (.40 - .8 * i / 9), y1 + v + .12 * sin(i * 1.15), s * (.42 - .12 * v + .02 * sin(i * 2))) for i in range(10)]
+        p = [(k * (u + side * (.40 - .8 * i / 9)), y1 + v + .12 * sin(i * 1.15), s * (.42 - .12 * v + .02 * sin(i * 2))) for i in range(10)]
         m.tube(p, [.02] + [.05] * 7 + [.045, .04], 'b9b19f', 4)
         a, c, d = p[-1]
         m.blob(a - side * .06, c + .02, d + s * .03, .11, .075, .08, 'c0b8a6', 6, 3)
     dragon(-.3, .36, 1, 1)
     dragon(.3, .5, 1, -1)
-    for u, v, q in ((-.35, .3, 1), (.35, .36, -1), (0, .54, 1)):
+    for u, v, q in ((0, .4, 1),):
         dragon(u, v, -1, q)
     for s in (-1, 1):
         m.tube([(s * .1, y1 + .72, -.1), (s * .3, y1 + .84, 0), (s * .45, y1 + .74, .08), (s * .62, y1 + .72, 0)], [.06, .07, .05, .02], 'b9b19f', 6)

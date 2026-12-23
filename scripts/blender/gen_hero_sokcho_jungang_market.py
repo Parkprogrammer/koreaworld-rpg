@@ -1,6 +1,6 @@
-"""Sokcho tourist fish market: the long two-storey hall, its stall fronts and the covered lane.
+"""Sokcho tourist fish market: the long two-storey hall, its stall fronts and the covered lanes on both sides.
 
-python3 scripts/blender/gen_hero_sokcho_jungang_market.py. +Z is the south gable, +X the covered lane.
+python3 scripts/blender/gen_hero_sokcho_jungang_market.py. +Z is the south gable, +X the lane with the arched canopy.
 flat_text and the extra letter strokes are shared by the other Sokcho and Yangyang beach generators.
 """
 from math import cos, pi, sin
@@ -102,7 +102,7 @@ def bay(k, i, w, floor):
 
 def hall(k):
     k.prism(WALL, PLAN[::-1], -3, TOP, top=False, shade=lambda x, y, z: .7 if y < 0 else 1)
-    k.prism('9fa09a', [(x * .985, z * .995) for x, z in PLAN][::-1], TOP - .7, TOP - .69)
+    k.prism('3f5a4b', [(x * .985, z * .995) for x, z in PLAN][::-1], TOP - .7, TOP - .69)
     for a, b in zip(PLAN, PLAN[1:] + PLAN[:1]):
         for y, h, t, c in ((TOP - .15, .3, .75, 'efeae0'), (4.75, .55, .5, BLUE), (8.15, .16, .5, TRIM)):
             k.beam(c, (a[0], y, a[1]), (b[0], y, b[1]), t, h, vary=.02)
@@ -117,23 +117,20 @@ def hall(k):
         k.push(-18.4, 0, z, -pi / 2)
         bay(k, i + 2, w, rise(z, True))
         k.pop()
-    # Glazed barrel over the central aisle.
-    r, m = 4.2, 6
-    arc = [(2.7 + r * cos(pi * j / m), TOP + .5 + 1.9 * sin(pi * j / m)) for j in range(m + 1)]
-    k.box('b7b6ae', 2.7, TOP - .7, -2, 9, 1.25, 108)
-    for i in range(18):
-        z0, z1 = -56 + i * 6, -50 + i * 6
-        for (xa, ya), (xb, yb) in zip(arc, arc[1:]):
-            k.quad('a9c4cc' if i % 2 else '9dbac4', [(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], vary=.07)
-            if i % 2 == 0:
-                k.beam('e9ebe8', (xa, ya, z0), (xb, yb, z0), .16, .14, ends=False)
-    for z in (-56, 52):
-        k.add('8fb0bc', [(x, y, z) for x, y in arc], [tuple(range(m + 1))])
-    for i, (x, z) in enumerate(((-12, -50), (-12, -30), (-11, -4), (-12, 22), (-12, 44), (15, -36), (15, -8), (15, 16), (15, 40))):
-        k.box('c9ccc8', x, TOP - .7, z, 2.6, 1.5, 1.7)
-        k.box('5d666a', x, TOP + .8, z, 1.5, .12, 1.2)
-        if i % 4 == 1:
-            k.lathe('d8b23c', x, z + 4, [(TOP - .7, 1.0), (TOP + 1.0, 1.0), (TOP + 1.3, .4)], 9)
+    # Flat green roof with ribbed skylights laid across it, rooms in the middle and a long plant shed.
+    for x0, x1, z, d in ((-15, 18.5, -55.3, 4.8), (-15, 18.5, -47.5, 4.8), (-15, 18.5, -39.3, 4.8), (-15, 18.5, 5.5, 4.8),
+                         (-7, 14, 13.4, 1.9), (-7, 14, 16.3, 1.9), (-16, 11.6, 25, 4.6), (-16, 11.6, 32.8, 4.6), (-16, 11.6, 39.5, 4.6)):
+        k.box('a9a79f' if d > 3 else 'e6e6da', (x0 + x1) / 2, TOP - .7, z, x1 - x0, 1.35, d)
+        for j in range(3 if d > 3 else 0):
+            u = z - d / 2 + d * (j + .5) / 3
+            k.quad('d9d6cc' if j != 1 else '8d8f8b', [(x0 + .2, TOP + .67, u + d * .1), (x1 - .2, TOP + .67, u + d * .1), (x1 - .2, TOP + .67, u - d * .1), (x0 + .2, TOP + .67, u - d * .1)])
+    for x0, x1, z0, z1, h, c in ((-11, 3, -22.5, -14, 2.6, '2f66b8'), (3, 9.5, -25.5, -18, 2.9, '2450a8'), (3, 10, -15, 0, 2.5, '8f9a80'),
+                                 (10, 15.5, -13, -1.5, 2.4, 'c4bfb2'), (15.5, 20, -16, -6, 2.6, '6fa3c8'), (-4, 3, -12.5, -1, 1.9, '7c8a80'), (15.5, 23, 13, 38, 1.8, '94a5a3')):
+        x, z, w1, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
+        k.box('d2cec2', x, TOP - .7, z, w1 - .5, h + .7, d - .5)
+        k.box(c, x, TOP + h, z, w1, .16, d)
+    for x, z in ((-12, -30), (-14, -6), (-11, 49), (12, 47)):
+        k.box('c9ccc8', x, TOP - .7, z, 2.6, 1.7, 1.7)
 
 
 def gable(k, sign_y, half):
@@ -178,7 +175,7 @@ def ends(k):
 
 def lane(k):
     """Arched canopy over the lane on the +X side, sprung from the hall and from posts by the shops."""
-    x0, x1, z0, z1, n, m = 24.4, 33.2, -29, 45, 11, 6
+    x0, x1, z0, z1, n, m = 24.4, 33.2, -42, 59, 15, 4
     arc = [((x0 + x1) / 2 - (x1 - x0) / 2 * cos(pi * j / m), 6.0 + 2.5 * sin(pi * j / m)) for j in range(m + 1)]
     for i in range(n + 1):
         z = z0 + (z1 - z0) * i / n
@@ -190,7 +187,7 @@ def lane(k):
             break
         zb = z + (z1 - z0) / n
         for j, ((xa, ya), (xb, yb)) in enumerate(zip(arc, arc[1:])):
-            k.quad('c4d8dc' if (i + j) % 2 else 'b4ccd3', [(xa, ya + .13, z), (xb, yb + .13, z), (xb, yb + .13, zb), (xa, ya + .13, zb)], vary=.05)
+            k.quad('eceeec' if (i + j) % 2 else 'e2e6e5', [(xa, ya + .13, z), (xb, yb + .13, z), (xb, yb + .13, zb), (xa, ya + .13, zb)], vary=.05)
         k.box('ffe4b4', (x0 + x1) / 2, 6.0, (z + zb) / 2, .3, .1, 2.6, glow=True, bottom=True)
     for z, yaw in ((z1 + .2, 0), (z0 - .2, pi)):
         k.push((x0 + x1) / 2, 0, z, yaw)
@@ -200,9 +197,23 @@ def lane(k):
         k.pop()
 
 
+def west_lane(k):
+    """Low white canopy over the lane on the -X side, with the hall's blue awning beside it."""
+    n, z0, z1 = 18, -66, 58
+    for i in range(n):
+        a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
+        k.quad('2b5cae', [(-22.2, 5.35, a), (-22.2, 5.35, b), (-18.5, 6.1, b), (-18.5, 6.1, a)], vary=.05)
+        for xa, ya, xb, yb in ((-27.2, 5.9, -24.7, 6.6), (-24.7, 6.6, -22.0, 5.9)):
+            k.quad('ecedea', [(xa, ya, a + .06), (xa, ya, b - .06), (xb, yb, b - .06), (xb, yb, a + .06)], vary=.05)
+        k.beam('cfd6d8', (-27.2, 5.8, a), (-22.0, 5.8, a), .12, .16, ends=False)
+        k.box('cfd6d8', -27.0, -1, a, .18, 6.9, .18)
+        if i % 2:
+            k.box('ffe4b4', -24.7, 5.7, (a + b) / 2, .3, .1, 2.4, glow=True, bottom=True)
+
+
 def build():
     k = Kit('sokcho-jungang-market', 11)
-    for part in (hall, ends, lane):
+    for part in (hall, ends, lane, west_lane):
         part(k)
         print(part.__name__, k.tris())
     return k

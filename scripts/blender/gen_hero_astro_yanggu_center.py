@@ -1,15 +1,15 @@
-"""Gukto Jeongjungang observatory, Yanggu: a crescent building opening to the country's centre point.
+"""Gukto Jeongjungang observatory, Yanggu: a curved white building round a circular lawn.
 
-python3 scripts/blender/gen_hero_astro_yanggu_center.py. Metres, +Y up, +Z front (south south east).
-The plan follows the regional footprint. The facades and the relief map are estimates.
+python3 scripts/blender/gen_hero_astro_yanggu_center.py. Metres, +Y up, +Z front (south east).
+The plan was read from a satellite picture, the fronts from photographs.
 """
-from math import atan2, cos, hypot, pi, sin, tau
+from math import atan2, cos, hypot, pi, radians, sin, tau
 from pathlib import Path
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_donghae_mukho_lighthouse import GLASS, STEEL, Kit, noise
+from gen_hero_donghae_mukho_lighthouse import GLASS, STEEL, Kit
 from gen_hero_ferry_donghae_mukho import JAMO
 
 STROKES = JAMO | {
@@ -22,7 +22,6 @@ STROKES = JAMO | {
     'ㅠ': [(0, .2, 1, .2), (.3, .2, .3, .95), (.7, .2, .7, .95)]}
 
 WALL, TRIM, STONE, PAVE = 'e3e4df', 'f1f1ec', '8f8c84', 'a8a498'
-FLOOR, TWO, THREE = 1.5, 9.3, 12.3
 LIT = 'ffd89a'
 
 
@@ -75,73 +74,6 @@ def panels(k, w, y0, y1, color, step=1.5, rows=2, gap=.03, z=0, vary=.05):
             k.quad(color, [(a, c, z + .03), (b, c, z + .03), (b, d, z + .03), (a, d, z + .03)], vary=vary)
 
 
-# Inner curve of the crescent, west to east, then the east tip and the back.
-def inner(t):
-    a = pi * (1.19 + .66 * t)
-    return -2.0 + 18.8 * cos(a), 20.2 + 18.8 * sin(a)
-
-
-INNER = [inner(i / 18) for i in range(19)]
-SPLIT = 9
-TIP = [(18.6, 11.4), (21.9, 9.2)]
-BACK = [(20.0, 4.6), (16.6, .1), (12.3, -4.0), (7.4, -6.6), (2.2, -7.4), (-1.6, -7.2)]
-WEST = [(-3.6, -16.6), (-5.6, -18.0), (-8.0, -17.0), (-23.0, -6.8), (-24.3, -4.4), (-23.9, -1.6), (-20.6, 13.2)]
-
-
-def shell(k):
-    """Closed walls run with the outside on the left of the walk."""
-    for i, (a, b) in enumerate(zip(INNER, INNER[1:])):
-        west = i < SPLIT
-        top = THREE if west else TWO
-        w = on_wall(k, a, b)
-        k.quad(STONE, [(-w / 2, -3, 0), (w / 2, -3, 0), (w / 2, FLOOR + .35, 0), (-w / 2, FLOOR + .35, 0)])
-        door = i in (8, 9)
-        for level, (y, h) in enumerate(((FLOOR + (.1 if door else .5), 3.1 if door else 2.7), (FLOOR + 4.3, 2.8), (THREE - 2.65, 1.75))):
-            if level == 2 and not west:
-                continue
-            pane(k, 0, y, w - .04, h, lit=(i * 5 + level * 3) % 7 in (0, 3) and not (level == 1 and 5 < i < 12), sill=False, mull=2, frame='dfe2e1', back=.0)
-        for y0, y1 in ((FLOOR + 3.2, FLOOR + 4.3), (FLOOR + 7.1, TWO)) + (((TWO, THREE - 2.65), (THREE - .9, THREE)) if west else ()):
-            k.quad(WALL, [(-w / 2, y0, .1), (w / 2, y0, .1), (w / 2, y1, .1), (-w / 2, y1, .1)], vary=.03)
-            k.quad(WALL, [(-w / 2, y0, -.02), (w / 2, y0, -.02), (w / 2, y0, .1), (-w / 2, y0, .1)], shade=lambda *_: .5)
-            k.quad(TRIM, [(-w / 2, y0 + .06, .13), (w / 2, y0 + .06, .13), (w / 2, y0 + .16, .13), (-w / 2, y0 + .16, .13)])
-        # Fins break the long glass wall into bays, deeper every second one.
-        k.box(TRIM, -w / 2, FLOOR, .14, .18, top - FLOOR, .5 if i % 2 else .24)
-        k.pop()
-    outer = [INNER[-1]] + TIP + BACK
-    for i, (a, b) in enumerate(zip(outer, outer[1:])):
-        w = on_wall(k, a, b)
-        k.quad(STONE, [(-w / 2, -3, 0), (w / 2, -3, 0), (w / 2, FLOOR + .6, 0), (-w / 2, FLOOR + .6, 0)])
-        panels(k, w, FLOOR + .6, TWO, WALL, 1.6, 4)
-        if i > 1:
-            for y in (FLOOR + 1.3, FLOOR + 4.9):
-                pane(k, 0, y, min(2.4, w * .55), 1.5, lit=(i + int(y)) % 3 == 0, mull=2, back=.06)
-        k.pop()
-    back = [BACK[-1]] + WEST + [INNER[0]]
-    for i, (a, b) in enumerate(zip(back, back[1:])):
-        w = on_wall(k, a, b)
-        k.quad(STONE, [(-w / 2, -4.5, 0), (w / 2, -4.5, 0), (w / 2, FLOOR + .6, 0), (-w / 2, FLOOR + .6, 0)], shade=lambda x, y, z: .8 if y < 0 else 1)
-        panels(k, w, FLOOR + .6, THREE, WALL if w > 4 else 'b9c2c6', 1.7, 6)
-        if w > 8:
-            n = round(w / 4.4)
-            for j in range(n):
-                for y in (FLOOR + 1.3, FLOOR + 4.9):
-                    pane(k, -w / 2 + w * (j + .5) / n, y, 2.0, 1.6, lit=(j * 2 + int(y) + i) % 5 == 0, mull=2, back=.06)
-            if i == 6:  # basement doors where the ground falls to the west
-                pane(k, 2, -1.7, 3.2, 2.3, mull=4, back=.05)
-        k.pop()
-    wing = INNER[SPLIT:] + TIP + BACK
-    block = INNER[:SPLIT + 1] + [BACK[-1]] + WEST
-    for plan, top in ((wing, TWO), (block, THREE)):
-        k.prism('8e9290', plan, top - .02, top, vary=0)
-        for a, b in zip(plan, plan[1:] + plan[:1]):
-            k.beam(TRIM, (a[0], top + .12, a[1]), (b[0], top + .12, b[1]), .5, .55, ends=False)
-    # Wall of the taller part above the wing roof.
-    w = on_wall(k, INNER[SPLIT], BACK[-1])
-    panels(k, w, TWO, THREE, WALL, 1.6, 2)
-    pane(k, -1.6, TWO + .1, 1.0, 2.1, mull=1, back=.06)
-    k.pop()
-
-
 def dome(k, x, z, r, base, top, n=28):
     """Turning dome on a panelled drum. The slit faces south."""
     ring = [(x + (r + .45) * cos(tau * i / n), z + (r + .45) * sin(tau * i / n)) for i in range(n)]
@@ -171,103 +103,244 @@ def dome(k, x, z, r, base, top, n=28):
         k.tube('8b9598', [(x + s * half, y, q) for y, q in arc], .09, 4)
 
 
-def roofs(k):
-    # Main 800 mm telescope dome over the thick western part.
-    dome(k, -11.6, -5.0, 4.4, THREE, THREE + 1.85)
+# The court is a circle round (0, COURT). Angles run clockwise from the axis that leads to the dome.
+COURT, INNER, OUTER, TOP = 16, 14.2, 21.4, 8.7
+WEST_END, EAST_END, STAIR_END, DOOR = -69, 61, 102, 11
+BAND, TURF, TILE = '9b8c7c', '3f6b4c', 'e6e6e1'
 
 
-def observing_deck(k):
-    """Small telescopes on the wing roof under a roof that slides along two rails."""
-    for x, z in ((6, 1.2), (9.2, 1.0), (12.2, 3.0)):
-        k.lathe('4a5256', x, z, [(TWO, .28), (TWO + .9, .16)], 7)
-        k.tube('e9ebea', [(x - .3, TWO + .95, z - .45), (x + .35, TWO + 1.45, z + .55)], .17, 8)
-    k.push(2.6, TWO, -3.6, -.12)
-    for w0, y, h, dz in ((7.4, 0, 2.2, 4.8),):
-        k.box('c5cbcc', 0, y, 0, w0, h, dz)
-        for i in range(8):
-            for s in (-1, 1):
-                k.box('9ba4a7', -w0 / 2 + .5 + i * .92, y, s * dz / 2, .07, h, .07)
-        for s in (-1, 1):
-            k.add('dbdfdf', [(-w0 / 2 - .2, h, s * (dz / 2 + .3)), (w0 / 2 + .2, h, s * (dz / 2 + .3)), (w0 / 2 + .2, h + .9, 0), (-w0 / 2 - .2, h + .9, 0)],
-                  [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)])
-            k.add('c5cbcc', [(s * w0 / 2, h, -dz / 2), (s * w0 / 2, h, dz / 2), (s * w0 / 2, h + .85, 0)], [(0, 1, 2)])
-            k.beam(STEEL, (-w0 / 2, h - .05, s * (dz / 2 + .12)), (w0 / 2 + 5.2, h - .05, s * (dz / 2 + .12)), .14, .16)
-            k.box(STEEL, w0 / 2 + 5, 0, s * (dz / 2 + .12), .14, h - .1, .14)
+def at(deg, r):
+    a = radians(deg)
+    return r * sin(a), COURT - r * cos(a)
+
+
+def curve(k, d0, d1, r, rows, inside, colors=None, step=1.55, top=None):
+    """Curved wall of panels between angles; rows are the heights of the joints. inside: seen from the court."""
+    n = max(1, round(radians(abs(d1 - d0)) * r / step))
+    for i in range(n):
+        a, b = d0 + (d1 - d0) * i / n, d0 + (d1 - d0) * (i + 1) / n
+        (x0, z0), (x1, z1) = at(a, r), at(b, r)
+        for j, (u, v) in enumerate(zip(rows, rows[1:])):
+            va, vb = (min(v, top(a)), min(v, top(b))) if top else (v, v)
+            if top and max(va, vb) <= u:
+                continue
+            q = [(x0, u, z0), (x1, u, z1), (x1, max(u, vb), z1), (x0, max(u, va), z0)]
+            k.quad((colors or {}).get(j, TILE), q if inside else q[::-1], vary=.03, shade=lambda x, y, z, u=u: .84 if y < u + .01 else 1.03)
+
+
+def shell(k):
+    low, rows = -5, [0, 1.35, 2.7, 3.9, 4.4, 5.8, 7.2, TOP]
+    for d0, d1 in ((WEST_END, -DOOR), (DOOR, EAST_END)):
+        curve(k, d0, d1, INNER, rows, True, {3: BAND})
+    curve(k, WEST_END, EAST_END, OUTER, [low, 0, 1.45, 2.9, 4.4, 5.8, 7.2, TOP], False, {3: BAND, 0: STONE}, 2.1)
+    # Roof with its green coat, white parapet and the units at the west end.
+    n = 32
+    for i in range(n):
+        a, b = WEST_END + (EAST_END - WEST_END) * i / n, WEST_END + (EAST_END - WEST_END) * (i + 1) / n
+        p, q, u, v = at(a, INNER), at(b, INNER), at(b, OUTER), at(a, OUTER)
+        if not -DOOR < (a + b) / 2 < DOOR:
+            k.quad(TURF, [(p[0], TOP - .4, p[1]), (q[0], TOP - .4, q[1]), (u[0], TOP - .4, u[1]), (v[0], TOP - .4, v[1])], vary=.02)
+            k.beam(TRIM, (p[0], TOP, p[1]), (q[0], TOP, q[1]), .34, .14, ends=False)
+        k.beam(TRIM, (v[0], TOP, v[1]), (u[0], TOP, u[1]), .34, .14, ends=False)
+    for d, r in ((-64, 16.4), (-64, 19.2), (-59, 16.4)):
+        x, z = at(d, r)
+        k.box('d5d8d6', x, TOP - .4, z, 1.5, 1.3, 1.5, yaw=-radians(d))
+    # Tall teal windows of the upper floor on both sides, small ones below on the west.
+    def windows(angles, y, w, h, lit=()):
+        for i, d in enumerate(angles):
+            x, z = at(d, INNER)
+            k.push(x, 0, z, -radians(d))
+            pane(k, 0, y, w, h, lit=i in lit, sill=False, mull=1, back=.05, glass='2f7a78' if h > 2 else '35505a', frame='7c8789')
+            k.pop()
+    tall = [14.6, 18.2, 22.4, 26, 30.2, 33.8, 38, 41.6, 45.8]
+    windows(tall, 5.0, .78, 2.1, (1, 4))
+    windows([-d for d in tall] + [-50, -54], 5.0, .78, 2.1, (0, 3, 6))
+    windows([-15, -19, -23.5], 1.75, .9, 1.5, (1,))
+    windows([-29, -33.5, -38, -42.5, -49, -53.5], 2.3, .7, .75, (2,))
+    for d in (24, 31, 38, 45, 52, -45, -52):
+        x, z = at(d, INNER)
+        k.push(x, 0, z, -radians(d))
+        k.quad('343b3e', [(-.16, .55, .03), (.16, .55, .03), (.16, .82, .03), (-.16, .82, .03)])
+        k.pop()
+    # Outer side: two rows of plain windows over the service yard.
+    for i, d in enumerate((-60, -52, 12, 20, 28, 36, 44, 52)):
+        x, z = at(d, OUTER)
+        k.push(x, 0, z, pi - radians(d))
+        for y in (1.6, 5.2):
+            pane(k, 0, y, 1.9, 1.4, lit=(i + int(y)) % 4 == 0, mull=2, back=.05)
+        k.pop()
+
+
+def west_end(k):
+    # Flat end with the name, a door under a green awning and the outside stair along the court.
+    a, b = at(WEST_END, OUTER), at(WEST_END, INNER)
+    w = on_wall(k, a, b)
+    k.quad(STONE, [(-w / 2, -5, 0), (w / 2, -5, 0), (w / 2, 0, 0), (-w / 2, 0, 0)])
+    panels(k, w, 0, 4.0, TILE, 1.45, 3)
+    k.quad(BAND, [(-w / 2, 4.0, .02), (w / 2, 4.0, .02), (w / 2, 4.6, .02), (-w / 2, 4.6, .02)], vary=0)
+    panels(k, w, 4.6, 9.7, TILE, 1.45, 4)
+    letters(k, '국토정중앙천문대', -1.0, 8.2, .12, .5, '3a4144', depth=.1, weight=.15)
+    k.quad('2c3a3e', [(2.0, 4.65, .06), (3.1, 4.65, .06), (3.1, 7.0, .06), (2.0, 7.0, .06)])
+    k.box('3f9a86', 2.55, 7.1, .7, 1.9, .16, 1.4, bottom=True)
+    for x in (1.7, 3.4):
+        k.beam('3f9a86', (x, 7.1, 1.3), (x, 6.2, .05), .07, .07)
     k.pop()
-    edge = [(x, TWO + .35, z) for x, z in [(p[0] * .985, p[1] - .35) for p in INNER[SPLIT + 1:]] + [(18.3, 10.6), (21.2, 8.9)] + [(x - .35, z + .3) for x, z in BACK[:5]]]
-    k.rail('c7cdcf', edge, 1.05, 1.9, rows=(1, .62, .3), t=.045)
+    # Raised end bay.
+    c, d = at(WEST_END + 7, OUTER), at(WEST_END + 7, INNER)
+    for p, q in ((b, d), (d, c), (c, a)):
+        w = on_wall(k, p, q)
+        panels(k, w, TOP, 9.7, TILE, 1.45, 1)
+        k.pop()
+    k.quad('8e9290', [(p[0], 9.6, p[1]) for p in (a, b, d, c)], vary=0)
+    n, s0, s1 = 17, WEST_END, WEST_END - 32
+    for i in range(n):
+        t = (i + .5) / n
+        x, z = at(s0 + (s1 - s0) * t, INNER + 1.1)
+        y = 4.6 * (1 - i / n)
+        k.box('cfcdc5', x, -.6, z, .56, y + .6, 1.7, yaw=-radians(s0 + (s1 - s0) * t), vary=.03)
+    for r in (INNER + .25, INNER + 1.95):
+        k.rail(STEEL, [(*at(s0 + (s1 - s0) * t, r)[:1], 4.7 * (1 - t), at(s0 + (s1 - s0) * t, r)[1]) for t in (0, .33, .66, .97)], .95, 1.6, rows=(1, .5), t=.05)
+
+
+def east_end(k):
+    # The curve runs out in a broad stair down to the ground.
+    a, b = at(EAST_END, INNER), at(EAST_END, OUTER)
+    w = on_wall(k, a, b)
+    panels(k, w, 5.0, TOP, TILE, 1.45, 3)
+    k.quad('2c3a3e', [(-.6, 5.65, .06), (.6, 5.65, .06), (.6, 7.8, .06), (-.6, 7.8, .06)])
+    k.pop()
+    top = lambda d: .5 + 6.2 * (STAIR_END - d) / (STAIR_END - EAST_END)
+    rows = [0, 1.35, 2.7, 3.9, 4.4, 5.8, 7.2]
+    curve(k, EAST_END, STAIR_END, INNER, rows, True, {3: BAND}, top=top)
+    curve(k, EAST_END, STAIR_END, OUTER, [-3, 0, 1.45, 2.9, 4.4, 5.8, 7.2], False, {0: STONE}, 2.1, top=top)
+    n = 22
+    for i in range(n):
+        d0, d1 = EAST_END + (STAIR_END - EAST_END) * i / n, EAST_END + (STAIR_END - EAST_END) * (i + 1) / n
+        y, under = 5.6 * (1 - i / n), 5.6 * (1 - (i + 1) / n)
+        p, q, u, v = at(d0, INNER + .1), at(d1, INNER + .1), at(d1, OUTER - .1), at(d0, OUTER - .1)
+        k.quad('e3e1d9', [(p[0], y, p[1]), (q[0], y, q[1]), (u[0], y, u[1]), (v[0], y, v[1])], vary=.03)
+        k.quad('b5b2a9', [(q[0], under, q[1]), (u[0], under, u[1]), (u[0], y, u[1]), (q[0], y, q[1])][::-1], vary=.03)
+    for r in (INNER, OUTER):
+        pts = [at(EAST_END + (STAIR_END - EAST_END) * i / 8, r) for i in range(9)]
+        hs = [top(EAST_END + (STAIR_END - EAST_END) * i / 8) for i in range(9)]
+        for i in range(8):
+            k.beam(TRIM, (pts[i][0], hs[i], pts[i][1]), (pts[i + 1][0], hs[i + 1], pts[i + 1][1]), .3, .14, ends=False)
+        k.rail(STEEL, [(x, h, z) for (x, z), h in list(zip(pts, hs))[::2]], .8, 2.6, rows=(1,), t=.05)
 
 
 def entrance(k):
-    # Drum shaped canopy over the doors in the hollow of the crescent.
-    x, z = -2, 3.4
-    plan = [(x + 4.4 * cos(a), z + .4 + 2.6 * sin(a)) for a in [pi * i / 12 for i in range(13)]] + [(x - 4.4, 1), (x + 4.4, 1)]
-    k.prism('f2f2ee', plan, FLOOR + 3.35, FLOOR + 3.85, bottom=True)
-    k.quad(LIT, [(x - 2.6, FLOOR + 3.32, z + .4), (x - 2.6, FLOOR + 3.32, z + .9), (x + 2.6, FLOOR + 3.32, z + .9), (x + 2.6, FLOOR + 3.32, z + .4)][::-1], glow=True)
-    for s in (-1, 1):
-        k.lathe('d3d7d7', x + s * 3.3, z + 1.5, [(FLOOR, .2), (FLOOR + 3.4, .2)], 10, caps=(False, False))
-        k.box('6b7376', x + s * .95, FLOOR + 1.0, 1.72, .06, .5, .12)
-    k.box(STEEL, -2, FLOOR + 3.85, 5.2, 7.4, .2, .08)
-    letters(k, '국토정중앙천문대', -2, FLOOR + 4.12, 5.2, .82, 'f7f7f2', depth=.12, weight=.14)
+    # Two storey glass set back between the wings, below the observatory tower.
+    deep = 2.6
+    (x0, z0), (x1, z1) = at(-DOOR, INNER), at(DOOR, INNER)
+    zb = z0 - deep
+    for x, s in ((x0, 1), (x1, -1)):
+        k.quad(TILE, [(x, 0, z0), (x, 0, zb), (x, TOP, zb), (x, TOP, z0)][::s], vary=.02)
+    n = 5
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        for y0, y1 in ((.05, 2.9), (3.8, 4.9), (4.9, 6.0), (6.0, 7.1)):
+            lit = y0 < 1 and 0 < i < 4
+            k.quad(LIT if lit else '27353d', [(a, y0, zb + .05), (b, y0, zb + .05), (b, y1, zb + .05), (a, y1, zb + .05)], glow=lit, vary=.12)
+        k.box('59646a', a, 0, zb + .1, .1, 7.1, .1)
+    for y in (2.9, 4.9, 6.0):
+        k.box('59646a', 0, y - .05, zb + .1, x1 - x0, .1, .1)
+    k.box('e9e9e4', 0, 2.95, zb + 1.0, x1 - x0 - .1, .85, 2.0, bottom=True)
+    letters(k, '국토정중앙천문대', 0, 3.12, zb + 2.06, .42, '3c474c', depth=.08, weight=.15)
+    k.box(TILE, 0, 7.1, zb - .1, x1 - x0, TOP - 7.1, .4, bottom=True)
+    k.box('8e9290', 0, TOP - .5, zb - 2.6, x1 - x0, .1, 4.6)
+    for i in range(2):
+        k.box('b9b5aa', 0, 0, z0 + .3 - .4 * i, x1 - x0 + .8 - i * .8, .15 + .13 * i, 1.6 - .5 * i, vary=.02)
 
 
-def korea_map(k):
-    """Low relief of the peninsula in front of the building with the centre point picked out."""
-    # Coast, x east and y north, unit 9.6 m.
-    pts = [(-.30, .77), (-.17, .86), (-.02, .93), (.08, .95), (.16, 1.03), (.30, 1.08), (.38, 1.0), (.27, .9), (.27, .8), (.14, .72), (.02, .66), (.07, .56),
-           (.16, .48), (.25, .36), (.27, .22), (.29, .13), (.2, .06), (.08, .03), (-.03, .0), (-.13, .01), (-.13, .13), (-.08, .24), (-.14, .3), (-.1, .38), (-.18, .44),
-           (-.32, .44), (-.24, .54), (-.25, .63), (-.34, .7)]
-    k.push(-1.5, FLOOR, 17.6)
-    k.lathe('77746c', 0, 0, [(-5, 6.6), (.32, 6.6), (.42, 6.45), (.42, 6.1)], 28, caps=(False, False), smooth=False)
-    k.add('4f6f82', [(6.15 * cos(tau * i / 28), .37, 6.15 * sin(tau * i / 28)) for i in range(28)][::-1], [tuple(range(28))])
-    s = 9.6
-    plan = [((x + .02) * s, (.53 - y) * s) for x, y in pts]
-    k.prism('b9b2a1', plan, .3, lambda x, z: .72 + .16 * noise(x * .5 + 3, z * .5), vary=.02)
-    # Main ridge down the east side.
-    ridge = [(.1, .9), (.17, .78), (.05, .68), (.14, .56), (.22, .42), (.18, .3), (.05, .2), (.02, .1)]
-    for (ax, ay), (bx, by) in zip(ridge, ridge[1:]):
-        k.beam('8d9a72', ((ax + .02) * s, .78, (.53 - ay) * s), ((bx + .02) * s, .78, (.53 - by) * s), .55, .34)
-    cx, cz = .11 * s, (.53 - .53) * s
-    k.lathe('b23b2e', cx, cz, [(.7, .34), (.9, .34), (.98, .14), (1.9, .07)], 10)
-    k.lathe('ffb27a', cx, cz, [(1.9, .05), (2.05, .17), (2.2, .05)], 8, glow=True)
-    k.pop()
+def tower(k):
+    x, z, r = 0, COURT - 29.3, 5.8
+    n = 26
+    for i in range(n):
+        a, b = tau * i / n, tau * (i + 1) / n
+        rows = [-6, 0, 2.2, 4.4, 6.6, 8.8, 11.2]
+        for j, (u, v) in enumerate(zip(rows, rows[1:])):
+            k.quad(STONE if not j else TILE, [(x + r * sin(t), y, z + r * cos(t)) for t, y in ((a, u), (b, u), (b, v), (a, v))], vary=.03,
+                   shade=lambda px, y, pz, u=u: .84 if y < u + .01 else 1.03)
+    k.lathe(TRIM, x, z, [(11.05, r), (11.05, r + .22), (11.4, r + .22), (11.4, r - .25), (10.9, r - .25), (10.9, .5)], n, caps=(False, False), smooth=False, vary=.01)
+    # Viewing slot over the entrance and the metal dome.
+    k.box('ecece7', 0, 9.4, z + r - .12, 2.6, 1.3, .4)
+    k.quad('27353d', [(-1, 9.6, z + r + .1), (1, 9.6, z + r + .1), (1, 10.5, z + r + .1), (-1, 10.5, z + r + .1)])
+    k.quad(TILE, [(-2.8, TOP - .4, z + r + 1.6), (2.8, TOP - .4, z + r + 1.6), (2.8, TOP - .4, z + 4.4), (-2.8, TOP - .4, z + 4.4)])
+    dome(k, x, z, 4.55, 10.9, 11.9, 24)
+
+
+def planetarium(k):
+    # Truncated cone in ribbed metal with a glazed lean-to round its outer side.
+    x, z = -10.5, COURT - 23.0
+    n = 24
+    k.lathe('d2d3ce', x, z, [(-6, 5.6), (4.3, 5.6)], n, caps=(False, False), smooth=False, vary=.02)
+    for i in range(n):
+        a, b = tau * i / n, tau * (i + 1) / n
+        p = [(x + r * sin(t), y, z + r * cos(t)) for t, r, y in ((a, 6.3, 4.0), (b, 6.3, 4.0), (b, 4.2, 8.3), (a, 4.2, 8.3))]
+        k.quad('a3a8a8' if i % 2 else '90979a', p, vary=.03)
+    k.lathe('b4b8b7', x, z, [(8.3, 4.25), (8.45, 4.2)], n, smooth=False)
+    m = 12
+    for i in range(m):
+        a, b = -2.75 + 2.7 * i / m, -2.75 + 2.7 * (i + 1) / m
+        f = lambda t, r, y: (x + r * sin(t), y, z + r * cos(t))
+        k.quad('86a9ad', [f(a, 8.4, .3), f(b, 8.4, .3), f(b, 8.4, 2.9), f(a, 8.4, 2.9)], vary=.1)
+        k.quad('9dbcbf', [f(a, 8.4, 2.9), f(b, 8.4, 2.9), f(b, 5.9, 4.0), f(a, 5.9, 4.0)], vary=.08)
+        k.quad(STONE, [f(a, 8.45, -5), f(b, 8.45, -5), f(b, 8.45, .3), f(a, 8.45, .3)], vary=.03)
+        k.beam('d9dedd', f(a, 8.45, .3), f(a, 8.45, 2.95), .1, .1, ends=False)
+        k.beam('d9dedd', f(a, 8.45, 2.95), f(a, 5.9, 4.05), .1, .1, ends=False)
+        k.beam('d9dedd', f(a, 8.45, 2.92), f(b, 8.45, 2.92), .12, .12, ends=False)
 
 
 def forecourt(k):
-    # Paving in rings and rays inside the arms of the crescent, retained where the slope falls away.
-    c = (-2.0, 20.2)
-    rings = [0, 6.8, 9.6, 12.6, 15.6, 18.9]
-    n = 32
-    for j, (r0, r1) in enumerate(zip(rings, rings[1:])):
-        for i in range(n):
-            a, b = tau * i / n, tau * (i + 1) / n
-            if j > 2 and sin((a + b) / 2) > sin(3 * pi / 16):
-                continue
-            q = [(c[0] + r * cos(t), FLOOR + .02, c[1] + r * sin(t)) for r, t in ((r0, a), (r0, b), (r1, b), (r1, a))]
-            k.quad(('b3aea2', 'a19c90', 'bab5a8')[(i + j) % 3] if i % 8 else 'd1cdc2', q[::-1], vary=.05)
-    edge = [(c[0] + r * cos(t), c[1] + r * sin(t)) for r, t in [(18.9, pi * 1.19), (18.9, pi * 17 / 16)] + [(18.9, pi - i * pi / 16) for i in range(4)] + [(12.6, pi * 13 / 16 - i * pi / 16) for i in range(11)] + [(18.9, pi * 3 / 16 - i * pi / 16) for i in range(4)] + [(18.9, -pi / 8)]]
-    for a, b in zip(edge, edge[1:]):
-        k.add('8b877d', [(a[0], -5, a[1]), (b[0], -5, b[1]), (b[0], FLOOR + .02, b[1]), (a[0], FLOOR + .02, a[1])], [(0, 1, 2, 3)], vary=.08)
-        k.beam('c9c5ba', (a[0], FLOOR + .1, a[1]), (b[0], FLOOR + .1, b[1]), .4, .26, ends=False)
-    k.steps('b5b1a6', (-2, -1.6, 38.3), (-2, FLOOR, 32.6), 7, 16, skirt=3)
-    for s in (-1, 1):
-        k.rail(STEEL, [(-2 + s * 3.4, FLOOR + .1, 32.8), (-2 + s * 3.4, -1.5, 38.2)], .95, 2, rows=(1,))
-        for z in (13, 22, 28):
-            x = -2 + s * (15 if z < 25 else 10.6)
-            z2 = z if z < 25 else 26.6
-            k.tube('545d61', [(x, FLOOR, z2), (x, FLOOR + 3.4, z2)], .06, 6)
-            k.lathe('ffe0a8', x, z2, [(FLOOR + 3.4, .16), (FLOOR + 3.75, .2)], 8, glow=True)
-            k.lathe('545d61', x, z2, [(FLOOR + 3.75, .3), (FLOOR + 3.85, .1)], 8)
-        # Benches facing the relief map.
-        k.box('8c6f51', -2 + s * 9.4, FLOOR + .4, 14.4, .5, .09, 2.6, yaw=s * .5)
-        k.box('7a7c79', -2 + s * 9.4, FLOOR, 14.4, .3, .4, 1.9, yaw=s * .5)
+    c = (0, COURT)
+    n = 36
+    ring = lambda r, y: [(c[0] + r * cos(tau * i / n), y, c[1] + r * sin(tau * i / n)) for i in range(n)]
+    k.add('7f9a45', ring(11.0, .22)[::-1], [tuple(range(n))], vary=0)
+    k.lathe('d6d3c8', *c, [(0, 11.3), (.26, 11.3), (.26, 11.0)], n, caps=(False, False), smooth=False)
+    # Brown brick paving, wider on the open side, with a darker middle strip on the approach.
+    for i in range(n):
+        a, b = tau * i / n, tau * (i + 1) / n
+        far = lambda t: 14.25 if sin(t) < .2 else 14.25 + 2.6 * min(1, (sin(t) - .2) * 2)
+        for r in range(2):
+            q = [(c[0] + e * cos(t), .04, c[1] + e * sin(t)) for t, e in ((a, 11.3 + (far(a) - 11.3) * r / 2), (b, 11.3 + (far(b) - 11.3) * r / 2),
+                                                                         (b, 11.3 + (far(b) - 11.3) * (r + 1) / 2), (a, 11.3 + (far(a) - 11.3) * (r + 1) / 2))]
+            k.quad(('8a6f60', '7d6456')[(i + r) % 2], q[::-1], vary=.06)
+        x, z = [c[j] + (far((a + b) / 2) + .02) * f((a + b) / 2) for j, f in enumerate((cos, sin))]
+        if sin(a) > .1:
+            p, q = [(c[0] + far(t) * cos(t), c[1] + far(t) * sin(t)) for t in (a, b)]
+            k.quad('8d8a80', [(q[0], -2, q[1]), (p[0], -2, p[1]), (p[0], .04, p[1]), (q[0], .04, q[1])], vary=.04)
+    for j in range(4):
+        for x0, x1, col in ((-5, -.8, '8a6f60'), (-.8, .8, '6f7060'), (.8, 5, '80675a')):
+            z0, z1 = COURT + 16.5 + 2 * j, COURT + 18.5 + 2 * j
+            k.quad(col, [(x0, .05, z1), (x1, .05, z1), (x1, .05, z0), (x0, .05, z0)], vary=.05)
+    # Sundial: leaning gnomon, plumb weight and a ring of short posts.
+    k.box('a09788', 0, .2, COURT + .6, 5.4, .14, 8.4)
+    k.add('b9b6ab', [(x, y, z) for x in (.75, 1.35) for y, z in ((.3, COURT - 1.2), (.3, COURT + .6), (4.3, COURT + 3.0), (4.3, COURT + 2.2))],
+          [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], convex=True, vary=.02)
+    k.beam('8b8f8e', (1.05, 4.2, COURT + 2.7), (-.2, 4.2, COURT + 2.7), .1, .1)
+    k.beam('8b8f8e', (-.2, 4.2, COURT + 2.7), (-.2, 2.0, COURT + 2.7), .04, .04)
+    k.lathe('c97a35', -.2, COURT + 2.7, [(.75, .05), (1.75, .48), (1.95, .42), (2.05, .1)], 10)
+    for i in range(14):
+        a = tau * i / 14
+        x, z = 4.4 * cos(a), COURT + .8 + 5.2 * sin(a)
+        k.box('d8d6cc', x, .2, z, .16, .85, .16)
+    # Clipped trees on the south side of the court and lamps at the approach.
+    for i in range(8):
+        x, z = at(202 + 5.6 * i, 18.8)
+        k.lathe('5d4a3a', x, z, [(-.5, .1), (1.0, .07)], 5, caps=(False, False))
+        k.lathe('44603a', x, z, [(.8, .5), (1.4, 1.35), (2.1, 1.25), (2.7, .5)], 7, smooth=False, vary=.1)
+    for x in (-5.8, 5.8):
+        k.tube('545d61', [(x, 0, COURT + 18), (x, 3.2, COURT + 18)], .06, 5)
+        k.lathe('ffe0a8', x, COURT + 18, [(3.2, .16), (3.5, .2)], 7, glow=True)
+        k.lathe('545d61', x, COURT + 18, [(3.5, .3), (3.6, .1)], 7)
 
 
 def build():
     k = Kit('astro-yanggu-center', 38)
-    for part in (shell, roofs, observing_deck, entrance, korea_map, forecourt):
+    for part in (shell, west_end, east_end, entrance, tower, planetarium, forecourt):
+        before = k.tris()
         part(k)
-        print(part.__name__, k.tris())
+        print(part.__name__, k.tris() - before)
     return k
 
 

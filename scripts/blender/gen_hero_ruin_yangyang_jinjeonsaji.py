@@ -1,33 +1,22 @@
 """Three storey pagoda of the Jinjeonsa temple site, Yangyang, with its carved
-heavenly beings, eight guardians and four Buddhas, on a terraced hillside.
+heavenly beings, eight guardians and four Buddhas, on a level lawn inside a green fence.
 
 python3 scripts/blender/gen_hero_ruin_yangyang_jinjeonsaji.py
 Game frame: metres, +Y up, front facing +Z, origin at the pagoda, y = 0 on the
 natural slope there.
 """
-from math import cos, hypot, pi, sin, tau
+from math import cos, sin, tau
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_ruin_wonju_geodonsaji import GRANITE, Ruin, mix, noise, tone  # noqa: E402
+from gen_hero_ruin_wonju_geodonsaji import Ruin, noise, tone  # noqa: E402
 
 m = Ruin('ruin-yangyang-jinjeonsaji', 12)
-TOP = 2.1
+TOP = 1.3
 m.gain = .72
-STONE = 'aca592'
-RELIEF = 'bbb4a2'
-# Height of the hillside below the front wall, metres down for metres out.
-SLOPE = [(7.5, -1.45), (12, -2.3), (16, -3.2), (20, -4.2), (25, -5.7), (30, -6.8), (36, -8.0)]
-
-
-def slope(z):
-    for (a, p), (b, q) in zip(SLOPE, SLOPE[1:]):
-        if z <= b:
-            return p + (q - p) * (z - a) / (b - a)
-    return SLOPE[-1][1]
-
-
+STONE = 'a29f96'
+RELIEF = 'afaba0'
 def disc(x, y, z, rx, ry, color, n=10):
     m.face([(x + rx * cos(i * tau / n), y + ry * sin(i * tau / n), z) for i in range(n)], color)
 
@@ -99,7 +88,7 @@ def buddha(h, i):
 
 
 def pagoda():
-    k = 5.04 / 5.18
+    k = 5.04 / 5.52
     m.at(0, TOP, 0, 0, k)
     c = STONE
     m.tier(3.25, -.3, .1, tone(c, .93))
@@ -137,8 +126,8 @@ def pagoda():
         y = m.eaves(roof, y + h, .3, w * .84, .06, t, c, 5, .042, w)
     m.tier(.42, y, y + .06, c)
     m.tier(.5, y + .06, y + .17, c, .03)
-    m.lathe(0, 0, [(.12, y + .17), (.05, y + .171, '45413a'), (.0, y + .172, '45413a')], c, 8, False, False)
-    return (y + .17) * k + TOP
+    m.tier(.44, y + .17, y + .38, tone(c, .95), -.15)
+    return (y + .38) * k + TOP
 
 
 def set_up(d):
@@ -146,68 +135,61 @@ def set_up(d):
     m.frame = (x, y + k * d, z, a, k)
 
 
-def terrace():
+def ground(x, z):
+    """Hillside round the pagoda, falling to the front."""
+    return -.22 * z + (-.02 * x if z > 0 else 0)
+
+
+def lawn():
+    """Level lawn cut into the slope with grass banks."""
     m.at()
-    X, B, F = 11, -7.5, 7.5
-    xs = [-X, -8, -5, -2.4, 0, 2.4, 5, 8, X]
-    m.lawn(xs, [B, -5, -2.4, 0, 2.4, 5, F], lambda x, z: TOP - .02 + .06 * noise(x * .7, z * .7),
-           bare=lambda x, z: .8 if max(abs(x), abs(z)) < 2.6 or (abs(x) < .9 and z > 0) else .08)
-    for a, b in ((-X, -1.45), (1.45, X)):
-        m.rubble((a, F), (b, F), -2.1, TOP + .06, .9)
-    m.rubble((-X, B), (-X, F), -.8, TOP + .06, .95)
-    m.rubble((X, F), (X, B), -2.4, TOP + .06, .95)
-    # Low bank wall at the back and the seats of a hall that stood there.
-    m.rubble((-X, B), (X, B), TOP - .1, TOP + .8, .7)
-    m.lawn([-X, -5.5, 0, 5.5, X], [B - 3.6, B - .1], lambda x, z: TOP + .78)
-    for i in range(6):
-        for z in (-6.3, -4.1):
-            m.footing(-8 + 3.2 * i, z, .4, TOP, i % 2 == 0)
-    # Kerb round the pagoda, low rail, board, lamp posts.
-    e = 2.3
-    for s in range(4):
-        def kerb(_):
-            for i in range(4):
-                m.block(-e + i * e / 2 + .01, -e + (i + 1) * e / 2 - .01, 0, .14, -.24, 0, m.pick(GRANITE), 'st')
-        m.at(0, TOP, 0)
-        m.bay(s, e, kerb)
+
+    def height(x, z):
+        t = max(0, abs(x) - 6.6, z - 6.6, -6.2 - z)
+        run = 5.2 if z > 6.6 else 3.4
+        t = min(1, t / run)
+        return TOP * (1 - t) + (ground(x, z) - .45) * t + .04 * noise(x * .7, z * .7) * (1 - t)
+    m.gain = .5
+    m.lawn([-10, -8.3, -6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6, 8.3, 10], [-9.6, -7.9, -6.2, -4.2, -2.1, 0, 2.2, 4.4, 6.6, 8.3, 10, 11.8],
+           height, bare=lambda x, z: .3 if max(abs(x), abs(z)) < 2.4 else .02)
+    m.gain = .72
+
+
+def fence():
+    """Low green metal lattice fence, four panels a side."""
+    e, n, post, bar = 4.8, 4, '1f5a4c', '2c7763'
+    w = 2 * e / n
+
+    def side(_):
+        for i in range(n):
+            x = -e + w * i
+            m.block(x - .045, x + .045, -.25, .82, -.045, .045, post, 'snewt')
+            flat = lambda x0, x1, y0, y1: m.face([(x + x0, y0, 0), (x + x1, y0, 0), (x + x1, y1, 0), (x + x0, y1, 0)], bar)
+            for h, t in ((.68, .05), (.1, .04)):
+                m.block(x + .04, x + w - .04, h, h + t, -.02, .02, bar, 'snt')
+            # Key pattern between the rails.
+            k = 3
+            for j in range(k):
+                u = .06 + (w - .12) * j / k
+                v = (w - .12) / k
+                flat(u + .1, u + v - .1, .5, .53)
+                flat(u + .1, u + v - .1, .27, .3)
+                flat(u + .1, u + .13, .27, .53)
+                flat(u + v - .13, u + v - .1, .27, .53)
+                flat(u + v / 2 - .015, u + v / 2 + .015, .53, .68)
+                flat(u + v / 2 - .015, u + v / 2 + .015, .13, .27)
+                flat(u + v - .1, u + v + .1 if j < k - 1 else u + v, .385, .415)
     m.at(0, TOP, 0)
-    e = 3.6
-    ps = [(-1, e), (-e, e), (-e, 0), (-e, -e), (0, -e), (e, -e), (e, 0), (e, e), (1, e)]
-    for a, b in ps:
-        m.block(a - .06, a + .06, -.1, .78, b - .06, b + .06, 'a9a18f')
-    for p, q in zip(ps, ps[1:]):
-        for h in (.35, .66):
-            m.tube([(p[0], h, p[1]), (q[0], h, q[1])], [.026, .026], '6f5e49', 4)
-    m.at(-5.6, TOP, 5.2, .2)
-    for x in (-.8, .8):
-        m.block(x - .05, x + .05, -.1, 1.0, -.05, .05, '55483a')
-    m.face([(-1, .8, .32), (1, .8, .32), (1, 1.24, -.32), (-1, 1.24, -.32)], 'c9c5b6')
-    m.face([(-.9, .836, .28), (.9, .836, .28), (.9, 1.225, -.27), (-.9, 1.225, -.27)], '5d675d')
-
-
-def approach():
-    """Stair through the wall, then stone steps and grass down to the village road."""
-    m.at()
-    n = 13
-    z = 7.4
-    for i in range(n):
-        y = TOP - .3 * i
-        m.block(-1.4, 1.4, y - .5, y, z, z + .36, m.pick(GRANITE, .1), 'sewt', .7)
-        z += .34
-    for s in (-1, 1):
-        for i in range(4):
-            y = TOP + .2 - 1.02 * i
-            m.block(s * 1.65 - .22, s * 1.65 + .22, y - 2.2, y, 7.4 + 1.1 * i, 7.4 + 1.1 * (i + 1), m.pick(GRANITE, .1), 'sewt')
-    while z < 34:
-        y = slope(z) + .24 + .3 * min(1, (z - 11) / 6)
-        w = m.rng.uniform(1.15, 1.4)
-        x = .5 * sin(z * .12)
-        m.block(x - w, x + w, y - .6, y, z - .35, z + .4, m.pick(GRANITE, .13), 'sewt', .7, .02)
-        z += 1.08
+    for s in range(4):
+        m.bay(s, e, side)
+    # Weathered marker stone in the front corner.
+    m.at(3.1, TOP, 3.4, .05)
+    m.block(-.17, .17, -.2, .95, -.09, .09, 'c9c5b8', 'snewt')
+    m.block(-.1, .1, .95, 1.02, -.07, .07, 'bdb8aa', 'snewt')
 
 
 if __name__ == '__main__':
     print('pagoda top', pagoda())
-    terrace()
-    approach()
+    lawn()
+    fence()
     m.save()

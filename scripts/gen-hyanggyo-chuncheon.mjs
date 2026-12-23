@@ -22,7 +22,7 @@ const plaque = (x, y, z, w, h, marks) => {
 
 // Daeseongjeon, five bays, closed cella behind an open front porch, plain gable roof
 const D = k.at(0.2, -26.5, 0, 2.5);
-hall(D, { ...shrine, lod: 1, bx: [3.1, 3.1, 3.3, 3.1, 3.1], bz: [6.1, 2.5], base: 1.15, podiumOut: 1.5, colH: 3.35, over: 1.55, overEnd: 1.35, rise: 3.5, kind: 'matbae', bracket: 'ik', r: 0.21, pitch: 0.92, rows: 2, rafters: 1.55, lift: 0.3, porch: true, sides: 6,
+hall(D, { ...shrine, lod: 1, bx: [3.1, 3.1, 3.3, 3.1, 3.1], bz: [6.1, 2.5], base: 1.15, podiumOut: 1.5, colH: 3.35, over: 1.55, overEnd: 1.35, rise: 3.5, kind: 'matbae', bracket: 'ik', r: 0.21, pitch: 1.0, rows: 2, rafters: 1.55, lift: 0.3, porch: true, sides: 6,
   faces: { s: ['wall', 'door', 'door', 'door', 'wall'], n: 'wall', e: ['wall', 'open'], w: ['open', 'wall'] }, glow: ['s2'], steps: [{ side: 's', at: -4.8, w: 1.6 }, { side: 's', at: 4.8, w: 1.6 }] });
 for (const x of [-7.85, -4.75, -1.65, 1.65, 4.75, 7.85]) for (const s of [1, -1]) if (Math.abs(x + s * 0.4) < 7.85) for (const [j, c] of [C.ochre, C.teal, '#b8452f'].entries()) {
   const a = x + s * (0.31 + j * 0.17), y = 1.15 + 3.35 - 0.28; D.poly([[a - 0.06, y, 4.42], [a + 0.06, y, 4.42], [a + 0.06, y + 0.28, 4.42], [a - 0.06, y + 0.28, 4.42]], c);
@@ -30,7 +30,7 @@ for (const x of [-7.85, -4.75, -1.65, 1.65, 4.75, 7.85]) for (const s of [1, -1]
 plaque(0.2, 7.02, -21.82, 2.3, 0.8, ['jeon', 'seong', 'dae']);
 
 // Dongmu and Seomu, three bays by two
-const mu = (x, ry) => hall(k.at(x, -15.05, ry, 1.95), { ...shrine, lod: 2, bx: [1.95, 2.1, 1.95], bz: [2.6, 1.3], base: 0.6, podiumOut: 0.55, colH: 2.35, over: 0.8, overEnd: 0.7, rise: 1.5, kind: 'matbae', bracket: 'none', r: 0.13, pitch: 0.95, rows: 1, rafters: 1.8, lift: 0.14, porch: true, sides: 4,
+const mu = (x, ry) => hall(k.at(x, -15.05, ry, 1.95), { ...shrine, lod: 2, bx: [1.95, 2.1, 1.95], bz: [2.6, 1.3], base: 0.6, podiumOut: 0.55, colH: 2.35, over: 0.8, overEnd: 0.7, rise: 1.5, kind: 'matbae', bracket: 'none', r: 0.13, pitch: 1.2, rows: 1, rafters: 1.8, lift: 0.14, porch: true, sides: 4,
   faces: { s: ['wall', 'door', 'wall'], n: 'wall', e: ['wall', 'open'], w: ['open', 'wall'] }, steps: [{ side: 's', at: 0, w: 1.3 }] });
 mu(-12.9, Math.PI / 2); mu(13.6, -Math.PI / 2);
 
@@ -50,21 +50,30 @@ for (const x of [-2.85, 2.85]) k.box(x - 0.05, x + 0.05, 1.25, 3.6, -2.9, 2.6, C
 plaque(0, 4.0, 3.32, 1.9, 0.66, ['dang', 'ryun', 'myeong']);
 
 // Dongjae and Seojae
-const jae = (x, ry, g) => hall(k.at(x, 10, ry, -0.35), { lod: 2, bx: [1.95, 2.1, 1.95], bz: [2.6, 1.35], base: 0.6, podiumOut: 0.5, colH: 2.35, over: 0.8, overEnd: 0.7, rise: 1.5, kind: 'matbae', bracket: 'none', r: 0.13, pitch: 0.95, rows: 1, rafters: 1.8, lift: 0.14, porch: true, sides: 4, colCol: WOOD, beamCol: WOOD, wood: WOOD,
+const jae = (x, ry, g) => hall(k.at(x, 10, ry, -0.35), { lod: 2, bx: [1.95, 2.1, 1.95], bz: [2.6, 1.35], base: 0.6, podiumOut: 0.5, colH: 2.35, over: 0.8, overEnd: 0.7, rise: 1.5, kind: 'matbae', bracket: 'none', r: 0.13, pitch: 1.2, rows: 1, rafters: 1.8, lift: 0.14, porch: true, sides: 4, colCol: WOOD, beamCol: WOOD, wood: WOOD,
   faces: { s: ['door', 'open', 'door'], n: 'wall', e: ['wall', 'open'], w: ['open', 'wall'] }, glow: [g], steps: [{ side: 's', at: 0, w: 1.3 }] });
 jae(-11.2, Math.PI / 2, 's0'); jae(10.9, Math.PI / 2, 's2'); // Dongjae opens to the outside
 
 // Jangsuru, a two-storey gate pavilion: stone-footed posts and doors below, upper floor closed with windows
 {
-  const f = k.at(-0.4, 15.75, 0, -0.8), X = 6.15, Z = 1.85, b = 2.46, F = 2.35;
+  const f = k.at(-0.4, 15.75, 0, -0.3), X = 6.15, Z = 1.85, b = 2.46, F = 2.35;
   f.box(-X - 0.7, X + 0.7, -3, 0.3, -Z - 0.7, Z + 0.7, C.stone, { low: 0.8 });
   for (let i = 0; i <= 5; i++) for (const z of [-Z, Z]) { const x = -X + i * b; f.cyl(x, z, 0.28, 0.72, 0.29, 0.22, 6, C.stoneHi, { cap: true }); f.cyl(x, z, 0.72, F - 0.1, 0.17, 0.17, 6, C.red, { low: 0.8 }); }
-  for (const i of [0, 1, 3, 4]) {
+  for (const i of [0, 4]) {
     const c = -X + (i + 0.5) * b;
     for (let j = 0; j < 3; j++) for (let h = 0; h < 2; h++) { const a = c - 1.05 + j * 0.7; f.poly([[a + 0.02, 0.3 + h * 0.45, Z - 0.05], [a + 0.67, 0.3 + h * 0.45, Z - 0.05], [a + 0.67, 0.72 + h * 0.45, Z - 0.05], [a + 0.02, 0.72 + h * 0.45, Z - 0.05]], k.v(C.stone, 0.2)); }
     f.box(c - 1.06, c + 1.06, 0.3, F - 0.15, Z - 0.4, Z - 0.07, C.plaster, { skip: 'bt', low: 0.75 });
   }
-  boardDoors(f.at(0, Z - 0.25), b - 0.36, 0.32, 1.8);
+  // three plank double doors in red; the outer pairs are shut and show a tricolour disc, the middle one stands open
+  boardDoors(f.at(0, Z - 0.6), b - 0.36, 0.3, 1.8, { c: '#7a3a2e' });
+  for (const x of [-b, b]) {
+    f.box(x - b / 2 + 0.17, x + b / 2 - 0.17, 0.3, 2.1, Z - 0.75, Z - 0.7, '#7a3a2e', { skip: 'nb' });
+    f.box(x - 0.02, x + 0.02, 0.32, 2.08, Z - 0.7, Z - 0.68, '#4c241d', { skip: 'ntb' });
+    for (const y of [0.55, 1.85]) f.box(x - b / 2 + 0.2, x + b / 2 - 0.2, y, y + 0.09, Z - 0.7, Z - 0.66, '#5f2c24', { skip: 'nb' });
+    const c = 1.22, R = 0.42;
+    for (const [j, col] of ['#b03a34', '#2f55a0', '#d3a63c'].entries()) f.poly([[x, c, Z - 0.65], ...[0, 1, 2, 3].map(t => { const g = Math.PI * (0.1 + j * 2 / 3 + t * 2 / 9); return [x + Math.cos(g) * R, c + Math.sin(g) * R, Z - 0.65]; })], col);
+  }
+  for (const s of [-1, 1]) f.box(s * (1.5 * b) - 0.1, s * (1.5 * b) + 0.1, 0.3, 2.1, Z - 0.8, Z - 0.1, C.plaster, { skip: 'b', low: 0.8 });
   f.box(-X - 0.35, X + 0.35, F - 0.14, F, -Z - 0.35, Z + 0.35, C.board, { skip: '', low: 0.5 });
   for (const z of [Z, -Z]) f.beam([-X - 0.3, F - 0.26, z], [X + 0.3, F - 0.26, z], 0.2, 0.24, C.green, { ends: 'both' });
   hall(f.at(0, 0, 0, F), { ...shrine, lod: 2, bx: [b, b, b, b, b], bz: [Z * 2], base: 0, colH: 2.0, over: 0.95, rise: 1.75, kind: 'paljak', bracket: 'none', r: 0.15, pitch: 0.84, rows: 2, rafters: 0.8, lift: 0.34, sides: 4, faces: { s: 'window', n: 'wall', e: 'window', w: 'window' }, glow: ['s1', 's3'], steps: [] });
@@ -73,7 +82,14 @@ jae(-11.2, Math.PI / 2, 's0'); jae(10.9, Math.PI / 2, 's2'); // Dongjae opens to
   // boarded stair to the upper floor behind the east bay
   for (let i = 0; i < 8; i++) f.box(3.0 + i * 0.32, 3.36 + i * 0.32, 0.3 + (i + 1) * 0.25 - 0.06, 0.3 + (i + 1) * 0.25, -Z - 1.35, -Z - 0.4, C.board, { skip: '' });
   for (const z of [-Z - 1.38, -Z - 0.37]) f.beam([2.95, 0.3, z], [5.6, F - 0.05, z], 0.08, 0.26, C.timberDark, { ends: 'both' });
-  stairs(f.at(0, Z + 0.75), 3.2, 0.3, { y0: -0.35 });
+  f.box(-X + 0.1, X - 0.1, F + 0.05, F + 0.68, Z, Z + 0.1, '#7d2f27', { skip: 'nbew' });
+  // red balustrade in front of the upper windows
+  for (const y of [F + 0.5, F + 0.18]) f.beam([-X, y, Z + 0.3], [X, y, Z + 0.3], 0.08, 0.08, C.red, { ends: 'both' });
+  for (let i = 0; i <= 10; i++) f.box(-X + i * b / 2 - 0.04, -X + i * b / 2 + 0.04, F, F + 0.5, Z + 0.26, Z + 0.34, C.red, { skip: 'tb' });
+  // forecourt terrace of dressed stone with a broad flight of steps right of the centre
+  f.box(-X - 2.2, -0.4, -2.6, -0.05, Z + 0.6, Z + 2.6, C.stone, { skip: 'nb', low: 0.9 }); f.box(4.6, X + 2.2, -2.6, -0.05, Z + 0.6, Z + 2.6, C.stone, { skip: 'nb', low: 0.9 });
+  for (const [a, c] of [[-X - 2.2, -0.4], [4.6, X + 2.2]]) for (let r = 0; r < 2; r++) { const n = Math.round((c - a) / 1.1); for (let i = 0; i < n; i++) { const p = a + (c - a) * i / n, q = p + (c - a) / n, y = -0.1 - r * 0.5; f.poly([[p + 0.03, y - 0.46, Z + 2.62], [q - 0.03, y - 0.46, Z + 2.62], [q - 0.03, y, Z + 2.62], [p + 0.03, y, Z + 2.62]], k.v(C.stone, 0.22)); } }
+  for (let i = 0; i < 6; i++) f.box(-0.4, 4.6, -2.6, -0.05 - i * 0.19, Z + 0.6, Z + 1.9 + i * 0.36, C.stoneHi, { skip: 'nb', amt: 0.1 });
 }
 
 // terrace front below the shrine court, paved walks
@@ -87,7 +103,7 @@ const walk = (x, z0, z1, y0, y1, w) => { const n = Math.round(Math.abs(z1 - z0) 
 walk(-0.2, 5.4, 13.0, -0.12, -0.72, 2.2); walk(0.2, -19.5, -11.2, 2.45, 1.45, 2.2);
 
 // tile-capped enclosure with the cross wall at the inner gate
-const W = p => wall(k, p, { h: 1.75, seg: 18 });
+const W = p => wall(k, p, { h: 1.75, seg: 28 });
 W([[-17, -34, 3.4], [-17, -8.8, 1.4], [-17, 15.6, -0.6]]); W([[17.6, -34, 2.2], [17.6, -8.8, 0.9], [17.6, 15.6, -1.2]]);
 W([[-17, -34, 3.4], [17.6, -34, 2.2]]); W([[-17, -8.8, 1.3], [-3.3, -8.8, 1.3]]); W([[3.7, -8.8, 1.3], [17.6, -8.8, 1.3]]);
 W([[-17, 15.6, -0.6], [-7.6, 15.6, -0.7]]); W([[6.8, 15.6, -0.9], [17.6, 15.6, -1.2]]);

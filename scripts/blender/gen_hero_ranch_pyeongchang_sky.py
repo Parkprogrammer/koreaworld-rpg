@@ -1,9 +1,9 @@
-"""Daegwallyeong Sky Ranch: visitor cafe, dairy barn with Harvestore silos, sheep house, paddocks and the tractor wagon stop.
+"""Daegwallyeong Sky Ranch: cafe, store and rest hall in a row, the feed tower on the slope behind, the field of orange domes and the tractor wagon.
 
 python3 scripts/blender/gen_hero_ranch_pyeongchang_sky.py
 node scripts/regional-landmarks/gangwon/finish.mjs ranch-pyeongchang-sky
 
-Metres, +Y up, downhill towards the road is +Z. Building plans are the mapped footprints, elevations are estimates.
+Metres, +Y up, downhill towards the road (west) is +Z. Plans follow the satellite picture, heights are estimates.
 """
 from math import cos, floor, hypot, pi, sin, tau
 from pathlib import Path
@@ -11,7 +11,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_rest_hoengseong import Kit, seams, sign, tint  # noqa: E402
-from gen_hero_gangneung_ktx_station import mix  # noqa: E402
 
 BASE = 812
 # Terrain in the model frame, every 10 m from x -60, z -30.
@@ -27,7 +26,7 @@ GROUND = [
     [805.9, 805.8, 805.8, 805.9, 805.8, 806.4, 807.8, 808.4, 808.3, 808.3, 807.9, 807.0, 805.7, 804.4],
     [806.0, 805.4, 805.0, 805.2, 805.6, 806.3, 807.2, 807.8, 807.9, 807.9, 807.5, 806.5, 805.2, 803.8],
 ]
-TIMBER, CREAM, BLUE, STEEL = '9b7049', 'd9d3c3', '3f6f96', '8d979b'
+DARK, PALE, FRAME = '6a6962', 'dfe1df', 'eceae2'
 
 
 def lie(x, z):
@@ -60,107 +59,10 @@ def pent(k, x, z0, z1, y0, eave, ridge, color, s, boards=0):
         k.box(min(x, x + s * .05), max(x, x + s * .05), y0, top - .1, z - .04, z + .04, tint(color, .82), 'bt')
 
 
-def window(k, x, y, z, w, h, frame='efece2', lit=True):
-    k.box(x - w / 2 - .09, x + w / 2 + .09, y - .09, y + h + .09, z, z + .07, frame, 'bn')
-    k.face([(x - w / 2, y, z + .08), (x + w / 2, y, z + .08), (x + w / 2, y + h, z + .08), (x - w / 2, y + h, z + .08)], ['2a3c46', '2a3c46', '5b7888', '5b7888'])
-    if lit:
-        k.face([(x - w / 2 + .08, y + h * .45, z + .1), (x + w / 2 - .08, y + h * .45, z + .1), (x + w / 2 - .08, y + h - .08, z + .1),
-                (x - w / 2 + .08, y + h - .08, z + .1)], 'b39b68', glow=True)
-    k.box(x - .03, x + .03, y, y + h, z + .08, z + .13, frame, 'btn')
-    k.box(x - w / 2, x + w / 2, y + h * .42 - .025, y + h * .42 + .025, z + .08, z + .13, frame, 'nwe')
-
-
-def cafe(k):
-    # Visitor hall: cafe, store and rest room behind a timber terrace.
-    f = -.6
-    x0, x1, z0, z1 = -32.8, -9, -5.7, 7
-    k.box(x0, x1, -7, f, z0, z1, '8a857b', 'bt', vary=.04)
-    k.box(x0, x1, f, 4.1, z0, z1, CREAM, 'btwe', foot='b3ac9c')
-    for x, s in ((x0, -1), (x1, 1)):
-        pent(k, x, z0, z1, f, 4.1, 7.6, CREAM, s, 9)
-    gable(k, x0, x1, z0, z1, 4.1, 7.6, '56616a')
-    # Timber boards on the front with six windows and two doors.
-    k.box(x0, x1, f + .7, 4, z1, z1 + .06, TIMBER, 'bnt', foot=tint(TIMBER, .8))
-    for i in range(5):
-        k.box(x0, x1, f + 1.2 + i * .62, f + 1.24 + i * .62, z1 + .06, z1 + .09, tint(TIMBER, .7), 'nb')
-    for x in (-30.4, -27.2, -20.2, -17, -13.8, -10.8):
-        window(k, x, .5, z1 + .08, 1.9, 2)
-    for x in (-23.9,):
-        k.box(x - 1.7, x + 1.7, f, 2.7, z1 + .06, z1 + .12, 'efece2', 'bn')
-        for s in (-.8, .8):
-            k.face([(x + s - .72, f + .1, z1 + .14), (x + s + .72, f + .1, z1 + .14), (x + s + .72, 2.5, z1 + .14), (x + s - .72, 2.5, z1 + .14)], ['37505d'] * 2 + ['6c8a99'] * 2)
-            k.face([(x + s - .6, 1.2, z1 + .16), (x + s + .6, 1.2, z1 + .16), (x + s + .6, 2.4, z1 + .16), (x + s - .6, 2.4, z1 + .16)], 'b8a06c', glow=True)
-    # Cross gable over the entrance with the name.
-    x, w = -23.9, 3.6
-    for s in (-1, 1):
-        k.face([(x + s * w, 4.2, z1 + 2.8), (x, 7, z1 + 2.8), (x, 7, 1), (x + s * w, 4.2, 3)], '5c676f', (s * .6, 1, 0))
-        k.beam((x + s * (w + .1), 4.12, z1 + 2.9), (x, 7, z1 + 2.9), .16, .3, 'efece2')
-        k.box(x + s * 3.2 - .14, x + s * 3.2 + .14, f, 4.4, z1 + 2.4, z1 + 2.68, tint(TIMBER, .85), 'bt')
-    k.face([(x - w, 4.2, z1 + 2.7), (x + w, 4.2, z1 + 2.7), (x, 6.95, z1 + 2.7)], TIMBER, (0, 0, 1))
-    k.face([(x - w, 4.2, z1 + 2.7), (x + w, 4.2, z1 + 2.7), (x + w, 4.2, z1), (x - w, 4.2, z1)], tint(TIMBER, .8), (0, -1, 0))
-    sign(k, '하늘목장', x, 4.42, z1 + 2.74, .92, 'f3efe2', True, 1.12, .12)
-    # Terrace on posts with rail, steps and benches.
-    k.box(x0, x1, f - .2, f, z1, z1 + 4.4, 'a5805a', 'n', top='b08b64')
-    for i in range(12):
-        a = x0 + (x1 - x0) * i / 11
-        k.box(a - .1, a + .1, lie(a, 11) - .6, f - .2, z1 + 4, z1 + 4.2, '6d5339', 'bt')
-    k.rail([(x0, f, z1 + 4.3), (-25.9, f, z1 + 4.3)], 'c9b592', 1, 1.7, 3, .07)
-    k.rail([(-21.9, f, z1 + 4.3), (x1, f, z1 + 4.3)], 'c9b592', 1, 1.7, 3, .07)
-    k.steps(-25.8, -22, z1 + 4.4, z1 + 7.4, lie(-24, 14.4) - .1, f, 9, 'a5805a')
-    for a in (-31, -28.6, -19.4, -16.6, -13.8, -11):
-        k.box(a - .7, a + .7, f + .7, f + .76, z1 + 1.9, z1 + 2.7, 'c39a69', '')
-        k.box(a - .05, a + .05, f, f + .7, z1 + 2.1, z1 + 2.5, '4a4e50', 'bt')
-        for s in (-.75, .75):
-            k.box(a - .7, a + .7, f + .4, f + .46, z1 + 2.3 + s - .15, z1 + 2.3 + s + .15, 'c39a69', '')
-            k.box(a - .5, a + .5, f, f + .4, z1 + 2.28 + s, z1 + 2.32 + s, '4a4e50', 'bt')
-    k.box(-14, -13, 5, 8.6, -2, -1.1, '9a5a45', 'b', vary=.05)
-    k.box(-14.1, -12.9, 8.6, 8.8, -2.1, -1, '6c6a65', '')
-
-
-def barn(k):
-    # Dairy barn: block wall, white boards, gambrel roof in blue sheet.
-    f = 3
-    x0, x1, z0, z1, m = -5, 12, -7.9, 2.6, -2.65
-    k.box(x0, x1, -4, f + 1.2, z0, z1, '9d978b', 'bt', vary=.05)
-    k.box(x0, x1, f + 1.2, 8.4, z0, z1, 'dcdad1', 'btwe', foot='bdb9ad')
-    prof = [(z0 - .5, 8.1), (z0 + 1.7, 11.4), (m, 13), (z1 - 1.7, 11.4), (z1 + .5, 8.1)]
-    for (za, ya), (zb, yb) in zip(prof, prof[1:]):
-        for i in range(15):
-            a, b = x0 - .7 + 18.4 * i / 15, x0 - .7 + 18.4 * (i + 1) / 15
-            k.face([(a, ya, za), (b, ya, za), (b, yb, zb), (a, yb, zb)], BLUE, (0, 1, (za + zb) / 2 - m), vary=.05)
-            if i:
-                k.beam((a, ya + .04, za), (a, yb + .04, zb), .07, .1, tint(BLUE, 1.2), ends=False)
-        k.face([(x0 - .7, ya - .2, za), (x1 + .7, ya - .2, za), (x1 + .7, yb - .2, zb), (x0 - .7, yb - .2, zb)], '7d6a55', (0, -1, m - (za + zb) / 2))
-        for x, s in ((x0 - .7, -1), (x1 + .7, 1)):
-            k.face([(x, ya - .2, za), (x, yb - .2, zb), (x, yb + .05, zb), (x, ya + .05, za)], 'eceae2', (s, 0, 0))
-    k.beam((x0 - .7, 13.08, m), (x1 + .7, 13.08, m), .5, .14, tint(BLUE, 1.2))
-    for x, s in ((x0, -1), (x1, 1)):
-        k.face([(x, f + 1.2, z0), (x, f + 1.2, z1), (x, 8.4, z1), (x, 11.3, z1 - 1.7), (x, 12.8, m), (x, 11.3, z0 + 1.7), (x, 8.4, z0)],
-               ['bdb9ad'] * 2 + ['dcdad1'] * 5, (s, 0, 0))
-        for i in range(12):
-            z = z0 + .5 + i * .86
-            k.box(min(x, x + s * .05), max(x, x + s * .05), f + 1.2, 8.3, z - .04, z + .04, 'c0bcb0', 'bt')
-    # Big sliding doors with crossed braces, louvres and a hay door.
-    for x in (-.2, 7.2):
-        k.box(x - 1.9, x + 1.9, f - .3, 7, z1, z1 + .12, '6d4a33', 'bn', foot='553926')
-        for a, b in (((x - 1.8, f), (x + 1.8, 6.9)), ((x + 1.8, f), (x - 1.8, 6.9))):
-            k.beam((a[0], a[1], z1 + .15), (b[0], b[1], z1 + .15), .06, .22, 'e6e2d6', ends=False)
-        for y in (f + .1, 6.85):
-            k.box(x - 1.9, x + 1.9, y - .1, y + .1, z1 + .12, z1 + .2, 'e6e2d6', 'n')
-        for s in (-1.85, 1.85):
-            k.box(x + s - .1, x + s + .1, f, 6.9, z1 + .12, z1 + .2, 'e6e2d6', 'btn')
-        k.box(x - 2.2, x + 2.2, 7.1, 7.25, z1, z1 + .25, '4d5357', 'nb')
-    for x in (3.5, 11, -4):
-        k.box(x - .35, x + .35, 5.2, 6.8, z1, z1 + .1, '4b5a62', 'bn')
-    for x in (0, 7):
-        k.lathe([(.32, 12.7), (.32, 13.6), (.62, 13.6), (.62, 13.75), (0, 14.3)], 'a9b1b3', 10, x, m)
-    k.box(3.3, 3.8, 7.4, 7.6, z1, z1 + .5, 'ece0bd', 'n', glow=True)
-
-
 def silo(k, x, z, r, h):
     """Glass-lined steel tower: dark blue bolted sheets, white dome, caged ladder."""
-    y0 = lie(x, z) - .1
-    k.lathe([(r + .5, y0 - 3), (r + .5, y0 + .5), (r, y0 + .5)], '9b968b', 20, x, z)
+    y0 = 9.2
+    k.lathe([(r + .5, y0 - 4), (r + .5, y0 + .5), (r, y0 + .5)], '9b968b', 20, x, z)
     n, rows = 20, 10
     top = y0 + h
     for i in range(n):
@@ -190,25 +92,6 @@ def silo(k, x, z, r, h):
             k.box(s - .02, s + .02, y0 + 3, top, .73, .77, 'c9cfcf', 'bt')
 
 
-def sheep_house(k):
-    f = 3.5
-    x0, x1, z0, z1 = 12.4, 31.8, -3.7, 3.8
-    k.box(x0, x1, -3, f + .9, z0, z1, '9d978b', 'bt', vary=.05)
-    k.box(x0, x1, f + .9, 6.1, z0, z1, TIMBER, 'btwes', foot=tint(TIMBER, .8))
-    k.box(x0 + .2, x1 - .2, f + .9, 6.1, z0 + .3, z1 - 1.2, '3b2f26', 'btnwe')
-    for x, s in ((x0, -1), (x1, 1)):
-        pent(k, x, z0, z1, f + .9, 6.1, 8, TIMBER, s, 7)
-    gable(k, x0, x1, z0, z1, 6.1, 8, '8c4a3a', .7)
-    for i in range(8):
-        a = x0 + .15 + i * (x1 - x0 - .3) / 7
-        k.box(a - .11, a + .11, f + .9, 6.05, z1 - .25, z1, '6d5339', 'bt')
-    for i in range(7):
-        a = x0 + (x1 - x0) * (i + .5) / 7
-        k.box(a - .5, a + .5, f + .9, f + 1.5, z1 - .7, z1 - .45, 'c9ad62', 'b', vary=.1)
-        if i % 2:
-            k.box(a - .3, a + .3, 5.6, 5.7, z1 - .9, z1 - .7, 'eedfb4', 't', glow=True)
-
-
 def fence(k, path, color='e4e1d6', step=3.3, gate=()):
     """Post and three rails following the ground."""
     n = 0
@@ -225,27 +108,6 @@ def fence(k, path, color='e4e1d6', step=3.3, gate=()):
                 k.beam((p[0], y + h, p[1]), (q[0], w + h, q[1]), .045, .13, color, ends=False)
 
 
-def sheep(k, x, z, yaw, s=1, graze=False):
-    with k.at(x, z, yaw, lie(x, z)):
-        wool, face = tint('d8d0bb', k.rng.uniform(.9, 1.05)), '3c342d'
-        rows = [(-.6, .12), (-.45, .34), (0, .42), (.4, .36), (.6, .14)]
-        ring = [[(r * .85 * cos(tau * j / 7) * s, (.68 + r * sin(tau * j / 7)) * s, d * s) for j in range(7)] for d, r in rows]
-        for p, q in zip(ring, ring[1:]):
-            for j in range(7):
-                i = (j + 1) % 7
-                cx, cy = p[j][0] + p[i][0], p[j][1] + p[i][1] - 1.36 * s
-                k.face([p[j], p[i], q[i], q[j]], tint(wool, 1 + .25 * max(-.9, cy)), (cx, cy, 0))
-        k.face(ring[0], wool, (0, 0, -1))
-        k.face(ring[-1], wool, (0, 0, 1))
-        hy, hz = (.28, .82) if graze else (1.0, .74)
-        k.beam((0, .8 * s, .5 * s), (0, hy * s + .05, (hz - .06) * s), .2 * s, .24 * s, wool)
-        k.box(-.1 * s, .1 * s, (hy - .12) * s, (hy + .14) * s, (hz - .08) * s, (hz + .28) * s, face, '')
-        for e in (-1, 1):
-            k.box((e * .16 - .07) * s, (e * .16 + .07) * s, (hy + .04) * s, (hy + .1) * s, (hz - .06) * s, (hz + .02) * s, face, '')
-            for d in (-.34, .32):
-                k.box((e * .18 - .05) * s, (e * .18 + .05) * s, -.05, .45 * s, (d - .05) * s, (d + .05) * s, face, 'bt')
-
-
 def wheel(k, x, y, z, r, w, hub='d0a23a', n=14):
     """Tyre with its axle along x."""
     for s in (-1, 1):
@@ -260,132 +122,118 @@ def wheel(k, x, y, z, r, w, hub='d0a23a', n=14):
                (0, sin(a + .2), cos(a + .2)))
 
 
-def wagon_stop(k):
-    # Tractor with a long covered passenger wagon, standing at a platform beside the ranch road.
-    x, z, yaw = 21, 42.4, pi / 2
-    slope = (lie(28, 42) - lie(12, 42)) / 16
-    y = lie(x, z) - .1
-    with k.at(x, z, yaw, y):
-        # Wagon, nose along local +Z.
+def hall(k, x0, x1, z0, z1, f, color, roof, bays, door, name, end=0):
+    """Low hall in standing seam sheet: gabled roof, framed glass front with raked struts."""
+    eave, ridge = f + 3.5, f + 6
+    k.box(x0, x1, f - 4, f, z0, z1, '8f8a80', 'bt')
+    k.box(x0, x1, f, eave, z0, z1, color, 'btwe', foot=tint(color, .85))
+    for x, s in ((x0, -1), (x1, 1)):
+        pent(k, x, z0, z1, f, eave, ridge, color, s, 9)
+    gable(k, x0, x1, z0, z1, eave, ridge, roof, .15, 'a9aaa5')
+    for i in range(int((x1 - x0) / 1.1)):
+        a = x0 + .5 + i * 1.1
+        k.box(a - .03, a + .03, f, eave - .1, z1, z1 + .05, tint(color, .84), 'bt')
+    # Terrace in front, level with the floor, then one broad step down to the ground.
+    k.box(x0, x1, f - 2.5, f - .02, z1, z1 + 2.6, 'b3a893', 'nwe', top='c8bda8')
+    k.box(x0, x1, f - 2.9, f - .4, z1 + 2.6, z1 + 5, 'aba08b', 'nwe', top='bfb49f')
+    a, b = bays
+    k.face([(a, f, z1 + .06), (b, f, z1 + .06), (b, f + 2.75, z1 + .06), (a, f + 2.75, z1 + .06)], ['2b3336'] * 2 + ['56666b'] * 2)
+    k.box(a - .3, b + .3, f + 2.75, f + 3.1, z1, z1 + .75, FRAME, 'n', top=FRAME)
+    k.face([(a - .3, f + 2.75, z1), (b + .3, f + 2.75, z1), (b + .3, f + 2.75, z1 + .75), (a - .3, f + 2.75, z1 + .75)], 'c9b48c', (0, -1, 0), glow=True)
+    for x in (a - .15, b + .15):
+        k.box(x - .15, x + .15, f, f + 2.75, z1, z1 + .75, FRAME, 'bt')
+    n = max(3, round((b - a) / .8))
+    for i in range(n):
+        u, v = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+        if door - 1 < (u + v) / 2 < door + 1:
+            k.box(u, v, f + 2.1, f + 2.2, z1 + .06, z1 + .16, '4c5154', 'n')
+            continue
+        k.beam((u + .1, f, z1 + .5), (u + .34, f + 2.75, z1 + .5), .09, .2, 'e7e2d6', ends=False)
+        if i % 3 != 1:
+            k.face([(u + .08, f + 1.3, z1 + .08), (v - .08, f + 1.3, z1 + .08), (v - .08, f + 2.6, z1 + .08), (u + .08, f + 2.6, z1 + .08)], 'b59a68', glow=True)
+    for s in (-1, 1):
+        k.box(door + s * 1 - .09, door + s * 1 + .09, f, f + 2.7, z1 + .06, z1 + .4, '565b5d', 'bt')
+    sign(k, name, b - 2.2, f + 3.13, z1 + .3, .62, '34383a' if color == PALE else 'f1efe6', True, 1.15, .13)
+    if end:
+        k.box(x1, x1 + .06, f, f + 2.2, -5.6, -4.5, 'f4f3ee', 'e')
+
+
+def dome(k, x, z, r, h):
+    n, rows, y = 9, 3, lie(x, z) - .15
+    ring = [[(x + r * cos(pi / 2 * j / rows) * cos(tau * i / n), y + .15 + h * sin(pi / 2 * j / rows), z + r * cos(pi / 2 * j / rows) * sin(tau * i / n)) for i in range(n)]
+            for j in range(rows)]
+    for j in range(rows):
+        for i in range(n):
+            p, q = ring[j][i], ring[j][(i + 1) % n]
+            o = ((p[0] + q[0]) / 2 - x, .3 + j * .6, (p[2] + q[2]) / 2 - z)
+            c = tint('d99426', .8 + .12 * j)
+            k.face([p, q, ring[j + 1][(i + 1) % n], ring[j + 1][i]] if j < rows - 1 else [p, q, (x, y + .15 + h, z)], c, o)
+
+
+def field(k):
+    # Bouncing domes in front of the cafe, scattered inside a light fence.
+    for i in range(30):
+        x, z = -46 + (i % 6) * 3.6 + k.rng.uniform(-.9, .9), 11 + (i // 6) * 4.2 + k.rng.uniform(-1, 1)
+        r = (1.5, .8, 1.1, .65, 1.3)[i * 3 % 5]
+        dome(k, x, z, r, r * .55)
+    fence(k, [(-49, 32), (-49, 8), (-22, 8), (-22, 32), (-49, 32)], 'e6e7e4', 3.4, gate=(12,))
+    # Painted log seesaw on the lawn.
+    for i, c in enumerate(('a52f2c', 'd9582a', 'e2b632', '3f8a55', '356fae', '6a4f97')):
+        a, b = 62 + i * 1.3, 63.3 + i * 1.3
+        k.beam((a, lie(66, 25) + .3 + i * .14, 25), (b, lie(66, 25) + .44 + i * .14, 25), .5, .5, c)
+
+
+def wagon(k):
+    # Red tractor and the long covered passenger wagon, waiting on the paved turn.
+    x, z = -13.2, 14.4
+    slope = (lie(x, z + 10) - lie(x, z - 4)) / 14
+    y = lie(x, z) + .1
+    with k.at(x, z, 0, y):
         def lift(d):
             return slope * d
-        red = 'a93a2f'
+        wood, white, red = '70492f', 'e9e3d2', 'a8272b'
+        hoop = [(1.25, 1.75), (1.28, 2.6), (.95, 3.2), (0, 3.45), (-.95, 3.2), (-1.28, 2.6), (-1.25, 1.75)]
         for i in range(4):
             a, b = -5 + i * 2.4, -5 + (i + 1) * 2.4
             h = lift((a + b) / 2)
-            k.box(-1.2, 1.2, .95 + h, 1.12 + h, a, b, '55585a', '')
+            k.box(-1.2, 1.2, .95 + h, 1.75 + h, a, b, wood, '', foot=tint(wood, .7))
+            grow = [1.1 - .035 * i, 1.1 - .035 * (i + 1)]
+            for p, q in zip(hoop, hoop[1:]):
+                o = (p[0] + q[0], p[1] + q[1] - 4.6, 0)
+                k.face([(p[0], 1.75 + (p[1] - 1.75) * grow[0] + h, a), (p[0], 1.75 + (p[1] - 1.75) * grow[1] + h, b),
+                        (q[0], 1.75 + (q[1] - 1.75) * grow[1] + h, b), (q[0], 1.75 + (q[1] - 1.75) * grow[0] + h, a)], white, o)
             for s in (-1, 1):
-                k.box(s * 1.2 - .04, s * 1.2 + .04, 1.1 + h, 1.95 + h, a + .06, b - .06, red, '', foot=tint(red, .8))
-                k.box(s * 1.24 - .02, s * 1.24 + .02, 1.5 + h, 1.62 + h, a + .06, b - .06, 'e9e4d4', 'btns')
-                k.box(s * 1.2 - .04, s * 1.2 + .04, 1.95 + h, 3.05 + h, a - .05, a + .05, 'e6e6e0', 'bt')
-            for d in (.5, 1.6):
-                k.box(-1.05, 1.05, 1.5 + h, 1.58 + h, a + d - .2, a + d + .2, 'b98d5c', '')
-                k.box(-1.05, 1.05, 1.58 + h, 2.05 + h, a + d - .24, a + d - .18, 'b98d5c', '')
-        h0, h1 = lift(-5), lift(4.6)
+                k.face([(s * 1.3, 1.95 + h, a + .3), (s * 1.3, 1.95 + h, b - .3), (s * 1.31, 2.45 + h, b - .5), (s * 1.31, 2.45 + h, a + .5)], '4a4742', (s, 0, 0))
+        for z1, h, s in ((-5.02, lift(-5), -1), (4.62, lift(4.6), 1)):
+            k.face([(p, 1.75 + (q - 1.75) * (1.1 if s < 0 else .97) + h, z1) for p, q in hoop], '5a5148' if s < 0 else white, (0, 0, s))
         for s in (-1, 1):
-            k.box(s * 1.2 - .04, s * 1.2 + .04, 1.95 + h1, 3.05 + h1, 4.55, 4.65, 'e6e6e0', 'bt')
-            k.face([(0, 3.5 + h0, -5.3), (0, 3.5 + h1, 4.9), (s * 1.4, 3.05 + h1, 4.9), (s * 1.4, 3.05 + h0, -5.3)], ['e3e1d6', 'e3e1d6', 'cfccc0', 'cfccc0'], (s, 1, 0))
-            k.face([(0, 3.44 + h0, -5.3), (0, 3.44 + h1, 4.9), (s * 1.4, 3.0 + h1, 4.9), (s * 1.4, 3.0 + h0, -5.3)], '8f8b80', (-s, -1, 0))
-            k.beam((s * 1.4, 3.0 + h0, -5.3), (s * 1.4, 3.0 + h1, 4.9), .06, .14, red)
-            for d in (-3.6, -2.4, 3.2):
-                wheel(k, s * .95, .48 + lift(d), d, .5, .3, 'd8d6cc', 12)
-        # Tow bar and tractor.
-        k.beam((0, .8 + h1, 4.6), (0, .7 + lift(6.2), 6.3), .14, .14, '3b3d3f')
+            for d in (-3.2, -2.1):
+                wheel(k, s * .8, .5 + lift(d), d, .5, .3, '6c6d6c', 12)
+            wheel(k, s * 1.28, 1 + lift(-4.2), -4.2, .75, .1, red, 12)
+            wheel(k, s * 1.28, .85 + lift(3.4), 3.4, .5, .1, red, 12)
+        k.beam((0, .8 + lift(4.6), 4.6), (0, .7 + lift(6.2), 6.3), .14, .14, '3b3d3f')
         h = lift(8)
-        green = '2f5f8d'
-        k.box(-.42, .42, .8 + h, 1.75 + h, 8, 10.3, green, '', top=tint(green, 1.2), foot=tint(green, .7))
-        k.box(-.36, .36, .95 + h, 1.62 + h, 10.3, 10.36, '23282b', 'n')
+        k.box(-.42, .42, .8 + h, 1.75 + h, 8, 10.3, red, '', top=tint(red, 1.2), foot=tint(red, .7))
         for s in (-.26, .26):
-            k.box(s - .08, s + .08, 1.38 + h, 1.54 + h, 10.36, 10.4, 'f0e6c4', 'n', glow=True)
+            k.box(s - .08, s + .08, 1.38 + h, 1.54 + h, 10.3, 10.36, 'f0e6c4', 'n', glow=True)
         k.box(-.5, .5, .7 + h, 1.3 + h, 6.2, 8, '2c3033', '')
-        k.box(-.78, .78, 1.3 + h, 1.75 + h, 6.4, 7.9, green, '')
+        k.box(-.78, .78, 1.3 + h, 1.75 + h, 6.4, 7.9, red, '')
         for s in (-1, 1):
             k.face([(s * .74, 1.75 + h, 6.45), (s * .74, 1.75 + h, 7.85), (s * .68, 2.85 + h, 7.6), (s * .68, 2.85 + h, 6.55)], ['31424c'] * 2 + ['5e7a88'] * 2, (s, 0, 0))
-            k.box(min(s * .8, s * 1.3), max(s * .8, s * 1.3), 1.72 + h, 1.8 + h, 6.1, 7.7, green, '')
-            wheel(k, s * 1.03, .85 + h, 6.9, .86, .46)
-            wheel(k, s * .86, .55 + h, 9.6, .56, .34)
+            wheel(k, s * 1.03, .85 + h, 6.9, .86, .46, 'c9c9c2')
+            wheel(k, s * .86, .6 + h, 9.6, .6, .36, 'c9c9c2')
         for d, o in ((6.45, -1), (7.85, 1)):
             e = d + (.1 if o < 0 else -.25)
             k.face([(-.74, 1.75 + h, d), (.74, 1.75 + h, d), (.68, 2.85 + h, e), (-.68, 2.85 + h, e)], ['31424c'] * 2 + ['5e7a88'] * 2, (0, 0, o))
-        k.box(-.82, .82, 2.85 + h, 3.02 + h, 6.35, 7.85, 'e6e4da', '')
-        k.post(.5, 9.4, .05, 1.7 + h, 2.9 + h, '3a3c3e', 6)
-    # Boarding platform and shelter on the uphill side.
-    y = lie(20, 37) + .55
-    k.box(12, 27.5, y - 3, y, 36, 40.4, 'a08560', 'b', top='b3946b', foot='6e5a40')
-    for i in range(15):
-        k.box(12.5 + i, 12.53 + i, y, y + .008, 36, 40.4, '7f6646', 'bns')
-    for a in (12.4, 17.4, 22.4, 27.1):
-        for b in (36.3, 39.6):
-            k.box(a - .1, a + .1, y, y + 2.9, b - .1, b + .1, '7a5c3e', 'bt')
-        k.beam((a, y + 2.95, 35.8), (a, y + 2.95, 40.5), .14, .2, '7a5c3e')
-    seams(k, 11.6, 27.9, 35.4, y + 2.95, 40.8, y + 3.6, '56616a', 1.15, .16, soffit='a5805a')
-    k.box(14, 25.4, y + 3.05, y + 3.85, 40.8, 40.92, TIMBER, '')
-    sign(k, '중앙역', 19.7, y + 3.12, 40.95, .62, 'f3efe2', True, 1.25, .12)
-    k.rail([(12.1, y, 36.1), (27.4, y, 36.1)], 'c9b592', 1.05, 1.9, 2, .07)
-    k.steps(9.6, 11.95, 36.6, 39.8, y, y, 1, 'a08560')
-    for a in (15, 20, 25):
-        k.box(a - 1.1, a + 1.1, y + .42, y + .5, 36.7, 37.2, 'c39a69', '')
-        k.box(a - .9, a + .9, y, y + .42, 36.9, 37, '6d5339', 'bt')
-
-
-def grounds(k):
-    # Ticket booth and name stone at the lower gate.
-    x, z = -24, 33
-    y = lie(x, z)
-    k.box(x - 2.2, x + 2.2, y - 1.5, y + 3, z - 1.7, z + 1.7, CREAM, 'bt', foot='b3ac9c')
-    k.box(x - 2.22, x + 2.22, y - .5, y + 1, z - 1.72, z + 1.72, TIMBER, 'bt')
-    for s in (-1.05, 1.05):
-        window(k, x + s, y + 1.15, z + 1.72, 1.5, 1.15)
-    k.box(x - 2.3, x + 2.3, y + 1, y + 1.08, z + 1.72, z + 2.15, 'c9c4b6', '')
-    with k.at(x, z, 0, 0):
-        gable(k, -2.2, 2.2, -1.7, 1.7, y + 3.1, y + 4.4, '56616a', .5)
-        k.box(-1.5, 1.5, y + 2.36, y + 2.88, 1.7, 1.86, BLUE, '')
-        sign(k, '매표소', 0, y + 2.42, 1.88, .4, 'f3efe2', True, 1.3, .12)
-    # Rough name stone.
-    x, z = -40, 40
-    y = lie(x, z)
-    ring = [[(x + r * w * cos(tau * i / 9) * (1 + .1 * sin(i * 2.3 + h)), y + h, z + r * .42 * sin(tau * i / 9)) for i in range(9)]
-            for h, r, w in ((-.6, 1.5, 1.7), (.6, 1.45, 1.75), (1.7, 1.25, 1.7), (2.5, .7, 1.7))]
-    for p, q in zip(ring, ring[1:]):
-        for i in range(9):
-            j = (i + 1) % 9
-            k.face([p[i], p[j], q[j], q[i]], '9b9689', (p[i][0] + p[j][0] - 2 * x, 0, p[i][2] + p[j][2] - 2 * z), vary=.09)
-    k.face(ring[-1], 'aaa597', (0, 1, 0))
-    k.box(x - 1.75, x + 1.75, y + .72, y + 1.58, z + .55, z + .68, '7d7a70', 'n')
-    sign(k, '하늘목장', x, y + .82, z + .7, .66, 'f1eee4', False, 1.18, .13)
-    # Paddocks downhill of the barns.
-    fence(k, [(-6, 10.5), (33, 10.5), (33, 31), (9, 31), (-6, 28), (-6, 10.5)], gate=(3,))
-    fence(k, [(-56, 13), (-37, 13), (-37, 30), (-56, 30), (-56, 13)], '9d8260', gate=(4,))
-    fence(k, [(33, 10.5), (50, 6), (52, 28), (33, 31)])
-    for i in range(9):
-        a, b = k.rng.uniform(-3, 31), k.rng.uniform(13, 27)
-        sheep(k, a, b, k.rng.uniform(0, tau), k.rng.uniform(.8, 1.1), i % 3 != 0)
-    for i in range(3):
-        sheep(k, k.rng.uniform(37, 48), k.rng.uniform(12, 26), k.rng.uniform(0, tau), .95, i % 2 == 0)
-    # Feed trough, round bales wrapped white and loose straw bales.
-    y = lie(6, 14)
-    k.box(3, 9, y - .3, y + .5, 13.4, 14.2, '7a5c3e', 'b', top='c9ad62')
-    for i, (a, b) in enumerate([(35.5, -9), (37.2, -9.2), (38.9, -9), (36.3, -7.2), (52, 1), (53.8, .6)]):
-        y = lie(a, b) + .72
-        for s in (-1, 1):
-            k.face([(a + .78 * cos(tau * t / 12), y + .78 * sin(tau * t / 12), b + s * .62) for t in range(12)], 'dcdcd4', (0, 0, s))
-        for t in range(12):
-            u, v = tau * t / 12, tau * (t + 1) / 12
-            c = mix('b8b8b0', 'e6e6df', .5 + .5 * sin(u))
-            k.face([(a + .78 * cos(u), y + .78 * sin(u), b + .62), (a + .78 * cos(v), y + .78 * sin(v), b + .62),
-                    (a + .78 * cos(v), y + .78 * sin(v), b - .62), (a + .78 * cos(u), y + .78 * sin(u), b - .62)], c, (cos(u + .2), sin(u + .2), 0))
-    for a, b, h in ((13.5, 6.2, 0), (14.7, 6.3, 0), (14.1, 6.2, .5), (16.4, 6.4, 0)):
-        y = lie(a, b) - .05 + h
-        k.box(a - .5, a + .5, y, y + .48, b - .28, b + .28, 'c4a558', 'b', vary=.08)
+        k.box(-.82, .82, 2.85 + h, 3.02 + h, 6.35, 7.85, red, '')
 
 
 if __name__ == '__main__':
     kit = Kit('Sky Ranch', (.95, .76, .46), seed=31)
-    cafe(kit)
-    barn(kit)
-    silo(kit, 38.6, -3, 3.2, 17)
-    silo(kit, 46.2, -4.2, 3.2, 14.5)
-    sheep_house(kit)
-    wagon_stop(kit)
-    grounds(kit)
+    hall(kit, -37.5, -14, -12.1, -.6, 1.6, DARK, '6f6e66', (-34.8, -18.6), -23.6, '카페')
+    hall(kit, -13.2, 6.2, -11.1, -.3, 3.3, PALE, 'c3cdd0', (-7, 2.8), -2.6, '매점')
+    hall(kit, 9.2, 30.8, -9.6, -.8, 3.9, PALE, 'd3d8d8', (13, 24), 18.5, '쉼터', 1)
+    silo(kit, 48.4, -51.6, 3.9, 27.5)
+    wagon(kit)
+    field(kit)
     kit.save('ranch-pyeongchang-sky')

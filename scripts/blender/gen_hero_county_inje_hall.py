@@ -17,7 +17,7 @@ GLASS = '35505c'
 F, H = .6, 3.4                       # ground floor level and storey height
 TOP = F + 4 * H                      # 14.2
 X0, X1, Z0, Z1 = -36.8, 36.8, -11.2, 10.2
-CORE = (-13.2, 1.2)                  # stair and entrance block standing forward
+CORE = (1.0, 15.4)                  # stair and entrance block standing forward
 JOINT = 20.0                         # the later wing starts here
 FRONT = 11.3
 
@@ -71,7 +71,7 @@ def parapet(k, w, color):
 
 
 def main_block(k):
-    runs = [((X0, Z1), (CORE[0], Z1), 7, False), ((CORE[1], Z1), (JOINT, Z1), 6, False), ((JOINT, Z1 + .5), (X1, Z1 + .5), 6, True),
+    runs = [((X0, Z1), (CORE[0], Z1), 11, False), ((CORE[1], Z1), (JOINT, Z1), 2, False), ((JOINT, Z1 + .5), (X1, Z1 + .5), 6, True),
             ((X1, Z1 + .5), (X1, Z0), 6, True), ((X1, Z0), (JOINT, Z0), 6, True), ((JOINT, Z0), (X0, Z0), 16, False)]
     for i, (a, b, n, later) in enumerate(runs):
         w = on_wall(k, a, b)
@@ -90,7 +90,7 @@ def main_block(k):
         pane(k, -3.6, F + f * H + (0 if f == 0 else .9), 1.6, 2.3 if f == 0 else 1.6, lit=f == 2, mull=2, back=.06, glass=GLASS)
     parapet(k, w, PALE)
     k.pop()
-    k.quad('8a8d8a', [(X0, TOP + .03, Z1), (X1, TOP + .03, Z1), (X1, TOP + .03, Z0), (X0, TOP + .03, Z0)])
+    k.quad('6f9f88', [(X0, TOP + .03, Z1), (X1, TOP + .03, Z1), (X1, TOP + .03, Z0), (X0, TOP + .03, Z0)])
     # Return wall beside the later wing.
     k.box('dfe1de', JOINT, -5, Z1 + .2, .3, TOP + 5.95, .7)
 
@@ -99,7 +99,7 @@ def core(k):
     """Entrance and stair block with tall glazing, the porch and the county name."""
     a, b = CORE
     w, cx = b - a, (a + b) / 2
-    top = TOP + 2.3
+    top = TOP + 1.6
     k.box(PALE, cx, -5, FRONT - 1.2, w, top + 5, 4.4, shade=lambda x, y, z: .8 if y < 0 else 1)
     z = FRONT + 1.0
     k.box(BAND, cx, top, FRONT - 1.2, w + .5, .25, 4.9, bottom=True)
@@ -120,7 +120,7 @@ def core(k):
         for s in (-1, 1):
             k.quad('ffd89a' if i == 1 else GLASS, [(x + (s - 1) * bay / 4 + .05, F, z + .06), (x + (s + 1) * bay / 4 - .05, F, z + .06), (x + (s + 1) * bay / 4 - .05, F + 2.5, z + .06), (x + (s - 1) * bay / 4 + .05, F + 2.5, z + .06)], glow=i == 1)
             k.box(STEEL, x + s * .16, F + .85, z + .12, .05, .7, .06)
-    letters(k, '인제군청', cx, top - 1.72, z + .48, 1.45, '2c5b46', depth=.18, weight=.15)
+    letters(k, '인제군청', cx, top - 1.6, z + .48, 1.45, '2c5b46', depth=.18, weight=.15)
     # Porch: deep slab on four square columns, with a car ramp at each side.
     k.box(PALE, cx, F + 3.0, z + 3.0, w + 1.4, .7, 6.0, bottom=True)
     k.box(BAND, cx, F + 3.7, z + 3.0, w + 1.7, .12, 6.3, bottom=True)
@@ -136,23 +136,24 @@ def core(k):
 
 
 def roof(k):
-    # Stair head, lift room, tanks and plant behind the parapet.
-    k.box(TILE, -25, TOP, -4, 6.4, 3.0, 5.4)
-    k.box(BAND, -25, TOP + 3.0, -4, 6.9, .2, 5.9, bottom=True)
-    k.box('c9cdca', 27, TOP, -3.5, 5.4, 2.8, 5.0)
-    k.box(BAND, 27, TOP + 2.8, -3.5, 5.9, .2, 5.5, bottom=True)
-    for x in (-25, 27):
-        k.push(x, TOP, -1.28 if x < 0 else -.98)
+    # Large penthouse with a green roof and the lift room beside it, as in the satellite picture.
+    k.box(TILE, 9.4, TOP, -4.2, 13.0, 3.0, 9.6)
+    k.box(BAND, 9.4, TOP + 3.0, -4.2, 13.4, .3, 10.0, bottom=True)
+    k.quad('6f9f88', [(3.2, TOP + 3.32, .3), (15.6, TOP + 3.32, .3), (15.6, TOP + 3.32, -8.7), (3.2, TOP + 3.32, -8.7)])
+    k.box('c9cdca', 18.2, TOP, -2.4, 3.0, 2.6, 5.0)
+    k.box(BAND, 18.2, TOP + 2.6, -2.4, 3.4, .2, 5.4, bottom=True)
+    for x in (6.4, 18.2):
+        k.push(x, TOP, .62 if x < 9 else .12)
         pane(k, 0, .1, 1.0, 2.1, mull=1, back=.03, glass='68757a')
         k.pop()
-    for x in (6, 9.4):
+    for x in (-27, -23.6):
         k.lathe('cfd8d8', x, -5, [(TOP + .5, 1.35), (TOP + 2.3, 1.35), (TOP + 2.7, .4)], 12, smooth=False)
         k.box('6d7375', x, TOP, -5, 2.2, .5, 2.2)
     for i in range(5):
         k.box('b3bab9', -15 + i * 2.1, TOP + .1, -7, 1.3, 1.1, .9, vary=.05)
-    k.tube('b04438', [(27, TOP + 3, -3.5), (27, TOP + 7.8, -3.5)], .07, 5)
+    k.tube('b04438', [(14, TOP + 3, -3.5), (14, TOP + 7.8, -3.5)], .07, 5)
     for h in (4.5, 6.2):
-        k.beam('d9dcda', (26.4, TOP + h, -3.5), (27.6, TOP + h, -3.5), .06, .06)
+        k.beam('d9dcda', (13.4, TOP + h, -3.5), (14.6, TOP + h, -3.5), .06, .06)
 
 
 def forecourt(k):
@@ -164,7 +165,7 @@ def forecourt(k):
             a, b = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx
             c, d = z0 + (z1 - z0) * j / nz, z0 + (z1 - z0) * (j + 1) / nz
             k.quad(('a9a498', '9b968b', 'b3aea3')[(i * 2 + j) % 3], [(a, y, d), (b, y, d), (b, y, c), (a, y, c)], vary=.04)
-    for a, b in (((x0, z0), (x0, z1)), ((x0, z1), (-11, z1)), ((-1, z1), (x1, z1)), ((x1, z1), (x1, z0))):
+    for a, b in (((x0, z0), (x0, z1)), ((x0, z1), (4, z1)), ((14, z1), (x1, z1)), ((x1, z1), (x1, z0))):
         w = on_wall(k, a, b)
         n = max(1, round(w / 1.6))
         for i in range(n):
@@ -175,19 +176,19 @@ def forecourt(k):
         k.box('c0baad', 0, y, -.2, w, .22, .5)
         k.pop()
         k.rail('8f999c', [(a[0], y + .2, a[1]), (b[0], y + .2, b[1])], .9, 3.2, rows=(1, .5), t=.05)
-    k.steps('b7b1a4', (-6, -3.4, 34.4), (-6, y, 27.5), 9.6, 20, skirt=2.5)
+    k.steps('b7b1a4', (9, -3.4, 34.4), (9, y, 27.5), 9.6, 20, skirt=2.5)
     for s in (-1, 1):
-        k.rail(STEEL, [(-6 + s * 4.6, y, 27.6), (-6 + s * 4.6, -3.3, 34.3)], .9, 2, rows=(1,), t=.06)
+        k.rail(STEEL, [(9 + s * 4.6, y, 27.6), (9 + s * 4.6, -3.3, 34.3)], .9, 2, rows=(1,), t=.06)
     # Lawn beds with clipped shrubs, a name stone and flagpoles.
-    for x, w in ((-22, 14), (13.5, 19)):
+    for x, w in ((-12, 24), (24, 12)):
         k.box('b8b2a5', x, y, 23.4, w, .32, 4.6)
         k.quad('6f8650', [(x - w / 2 + .3, y + .34, 25.5), (x + w / 2 - .3, y + .34, 25.5), (x + w / 2 - .3, y + .34, 21.3), (x - w / 2 + .3, y + .34, 21.3)])
         for i in range(int(w / 2.4)):
             px = x - w / 2 + 1.6 + i * 2.4
             k.lathe('4d6b3a', px, 22.4 + .5 * (i % 2), [(y + .3, .55), (y + .8, .8), (y + 1.25, .45)], 7, smooth=False, vary=.15)
-    k.box('8c8a83', 11.5, y + .3, 24.4, 6.6, .3, 1.1)
-    k.box('6f6e69', 11.5, y + .6, 24.4, 5.8, 1.5, .5, top=.97)
-    letters(k, '인제군청', 11.5, y + .92, 24.68, .85, 'ece8dc', depth=.06, weight=.13)
+    k.box('8c8a83', -11.5, y + .3, 24.4, 6.6, .3, 1.1)
+    k.box('6f6e69', -11.5, y + .6, 24.4, 5.8, 1.5, .5, top=.97)
+    letters(k, '인제군청', -11.5, y + .92, 24.68, .85, 'ece8dc', depth=.06, weight=.13)
     for i, (c, h) in enumerate((('f1f1ee', 9.4), ('3e7f5c', 8.6), ('e9c34d', 8.6))):
         x = 18.2 + i * 1.7
         k.lathe('d6dada', x, 24, [(y, .09), (y + h, .05), (y + h + .02, .12), (y + h + .2, .06)], 7)
@@ -197,10 +198,16 @@ def forecourt(k):
             a, b = x + .06 + 1.7 * j / m, x + .06 + 1.7 * (j + 1) / m
             za, zb = 24 + .14 * sin(j * 1.3), 24 + .14 * sin(j * 1.3 + 1.3)
             k.quad(c, [(a, y + h - 1.25 - j * .05, za), (b, y + h - 1.3 - j * .05, zb), (b, y + h - .08 - j * .05, zb), (a, y + h - .03 - j * .05, za)], vary=.05)
-    for x in (-30.5, -13.5, 2, 31):
+    for x in (-30.5, -13.5, 2.5, 31):
         k.tube('4d565a', [(x, y, 26.4), (x, y + 4.2, 26.4)], .07, 6)
         k.box('4d565a', x, y + 4.2, 26.0, .16, .1, 1.1, bottom=True)
         k.box('ffe6b8', x, y + 4.12, 25.7, .3, .08, .5, glow=True, bottom=True)
+    # Side porch with a green flat roof west of the entrance.
+    k.box(PALE, -19.6, 3.4, 14.4, 7.2, .5, 5.6, bottom=True)
+    k.quad('6f9f88', [(-23, 3.92, 17), (-16.2, 3.92, 17), (-16.2, 3.92, 11.8), (-23, 3.92, 11.8)])
+    for x in (-22.6, -16.6):
+        for z in (12.4, 16.6):
+            k.box('c6bfae', x, y, z, .5, 3.3, .5)
     # Pines trimmed in layers at both ends of the terrace.
     for x, z, h, i in ((-30.2, 22.8, 6.5, 1), (28, 23.6, 7.2, 3)):
         k.pine(x, y, z, h, i, .1)

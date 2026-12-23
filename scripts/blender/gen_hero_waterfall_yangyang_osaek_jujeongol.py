@@ -1,5 +1,5 @@
-"""Yongso falls in Jujeongol valley, Osaek: water shot sideways over a granite
-lip into a round green pool, with the footbridge and boardwalk that face it.
+"""Yongso falls in Jujeongol valley, Osaek: a narrow fall over smooth pink granite
+beside a dark hollow, into a round green pool, with the footbridge and boardwalk that face it.
 
 python3 scripts/blender/gen_hero_waterfall_yangyang_osaek_jujeongol.py
 Game frame: metres, +Y up, the stream runs towards +Z, y = 0 is the pool surface.
@@ -14,14 +14,14 @@ from gen_hero_ruin_wonju_geodonsaji import Ruin, mix, noise, tone  # noqa: E402
 m = Ruin('waterfall-yangyang-osaek-jujeongol', 33, .8)
 LIP = 6.0
 # Hillside of the game terrain round the falls, 10 m grid from (-40, -30), relative to the pool.
-HILL = [[8.5, 7.0, 5.5, 4.5, 4.1, 4.2, 4.7, 6.0, 7.7],
-        [8.4, 6.4, 4.6, 3.8, 3.7, 3.5, 3.6, 4.3, 5.9],
-        [7.5, 4.7, 3.0, 2.5, 2.3, 2.1, 2.0, 2.4, 4.0],
-        [6.0, 3.3, 1.4, .7, .4, .1, .0, .7, 2.2],
-        [4.3, 2.0, .1, -1.3, -1.6, -1.7, -1.7, -1.0, .3],
-        [2.5, .2, -1.6, -3.1, -3.7, -3.6, -3.2, -2.8, -1.9],
-        [1.1, -1.4, -3.6, -5.5, -6.3, -6.1, -5.3, -4.6, -3.3],
-        [.1, -2.9, -5.5, -7.8, -9.0, -8.8, -7.5, -6.0, -3.9]]
+HILL = [[23.4, 17.9, 13.3, 10.0, 8.2, 6.9, 5.6, 6.3, 9.7],
+        [25.2, 18.2, 12.6, 9.2, 7.5, 6.0, 3.9, 3.4, 5.8],
+        [24.8, 16.3, 9.7, 6.1, 4.8, 3.8, 2.1, 1.6, 3.4],
+        [21.2, 11.8, 4.5, 0.4, 0.0, 0.6, 0.4, 1.0, 2.8],
+        [15.1, 5.3, -2.0, -5.4, -5.2, -3.5, -1.4, 0.8, 3.4],
+        [8.2, -1.2, -7.6, -10.4, -10.0, -7.6, -3.9, 0.1, 4.1],
+        [2.3, -5.8, -11.3, -14.0, -13.4, -10.7, -6.9, -1.7, 4.5],
+        [-1.4, -8.7, -13.5, -15.6, -14.8, -12.5, -9.2, -3.5, 4.4]]
 
 
 def hill(x, z):
@@ -74,13 +74,17 @@ def rock(x, z):
 
 def paint(x, y, z):
     s = hypot(rock(x + .5, z) - rock(x - .5, z), rock(x, z + .5) - rock(x, z - .5))
-    c = mix('8d857a', 'beb3a4', noise(x * .3, y * .5, z * .3))
-    c = mix(c, 'a0806c', max(0, noise(x * .5, y * 1.7, z * .5 + 9) - .55) * 1.5)
+    c = mix('a28679', 'd2b3a2', noise(x * .3, y * .5, z * .3))
+    c = mix(c, 'b06f4c', max(0, noise(x * .5, y * 1.7, z * .5 + 9) - .5) * 1.7)
     c = mix(c, '4a463f', max(0, noise(x * 1.7, y * .22, z * 1.7) - .46) * 2.4 * min(1, s))
     c = mix(c, '57524a', .8 * max(0, noise(x * .4, y * 2.3 + x * .25, z * .4) - .62) * 2.6)
     d = abs(x - channel(z))
     wet = exp(-(d / 2.4) ** 2) if z < 1 or z > 15 else smooth(.9, .2, y)
     c = mix(c, '5d5a50', .6 * wet)
+    # Hollow worn behind the fall, rust stained at the water line.
+    drop = smooth(-.6, .5, z - lip(x)) * smooth(4.2, 2.2, z - lip(x))
+    c = mix(c, 'a5613c', .4 * drop * smooth(1.6, .5, y))
+    c = mix(c, '8c5a40', .45 * drop * smooth(-1.2, -2.6, x) * smooth(-7, -4, x))
     flat = smooth(1.0, .35, s) * smooth(3.5, 9, d) * smooth(.8, 2.0, y + max(0, z - 15) * .5)
     c = mix(c, mix('4d5c34', '6b6a42', noise(x, z, 4)), min(.92, flat * (.35 + noise(x * .4, z * .4, 6))))
     e = max(smooth(17, 30, abs(x)), smooth(-13, -24, z))
@@ -93,6 +97,28 @@ def gorge():
     xs = [-37, -31, -26, -22, -18.5, -15.5, -13, -11, -9.2, -7.6, -6.2, -5, -3.9, -2.9, -2, -1.1, -.2, .7, 1.7, 2.8, 4, 5.4, 7, 8.8, 11, 13.5, 16.5, 20, 25, 31, 37]
     zs = [-28, -21, -16, -12, -8.5, -5.5, -3.2, -1.6, -.5, .2, .8, 1.4, 2.0, 2.8, 4, 6, 8.5, 11, 13.5, 15.5, 17.5, 19.8, 22.5, 26, 30.5, 36]
     m.ground(xs, zs, rock, paint, smooth=False)
+
+
+def hollow():
+    """Dark undercut to the right of the fall, following the face of the drop."""
+    m.at()
+
+    def on_wall(x, y):
+        a, b = lip(x) - .6, lip(x) + 3.2
+        for _ in range(18):
+            c = (a + b) / 2
+            a, b = (c, b) if rock(x, c) > y else (a, c)
+        return x, y, a + .5
+    n, rows = 9, 5
+    grid = []
+    for i in range(n + 1):
+        x = -.5 + 5.6 * i / n
+        top = .25 + 4.1 * max(0, 1 - ((x - 2.1) / 2.9) ** 2) ** .5
+        grid.append([(on_wall(x, .02 + top * j / rows), j / rows) for j in range(rows + 1)])
+    for a, b in zip(grid, grid[1:]):
+        for j in range(rows):
+            q = [a[j], b[j], b[j + 1], a[j + 1]]
+            m.face([p for p, _ in q], [mix('99583a', '1c1715', smooth(.02, .3, t)) if t < .9 else '4a3a33' for _, t in q], smooth=True)
 
 
 def water():
@@ -114,13 +140,13 @@ def water():
     # The jet leaves the lip sideways and falls towards the right.
     x0, y0, z0 = channel(-.6), g(channel(-.6), -.6) + .22, -.6
     steps = [0, .09, .19, .32, .48, .66, .84, 1]
-    strands = 9
+    strands = 7
     P = []
     for t in steps:
         drop = y0 - (y0 - .02) * (t ** 1.75)
-        cx = x0 + 2.35 * t ** .75
-        cz = z0 + 3.6 * t ** .62
-        w = .85 + .75 * t
+        cx = x0 + .35 * t ** .75
+        cz = z0 + 2.9 * t ** .5
+        w = .5 + .5 * t
         P.append([(cx + w * (2 * i / strands - 1) * .93, drop + .10 * sin(i * 2.3 + t * 9) * (t > 0),
                    cz + .42 * cos((2 * i / strands - 1) * 1.5) + .13 * sin(i * 3.1 + t * 4)) for i in range(strands + 1)])
     for k in range(len(P) - 1):
@@ -129,19 +155,19 @@ def water():
             a, b = mix('86a59f', 'f6f9f8', v * (.62 + .38 * (i % 3 != 1))), mix('93b0aa', 'ffffff', min(1, v + .12) * (.66 + .34 * (i % 3 != 1)))
             m.face([P[k + 1][i], P[k + 1][i + 1], P[k][i + 1], P[k][i]], [b, b, a, a], smooth=True)
     # Thin side falls that slip down the slab.
-    for x, w in ((-3.4, .22), (2.6, .28), (3.3, .14)):
+    for x, w in ():
         z = lip(x)
         pts = [(rock(x, z + d) + .07, z + d + .06) for d in (-.6, 0, .35, .7, 1.0)]
         for (a, p), (b, q) in zip(pts, pts[1:]):
             m.face([(x - w, b, q), (x + w, b, q), (x + w * .8, a, p), (x - w * .8, a, p)], ['e4ecea'] * 2 + ['b9cbc7'] * 2, smooth=True)
     # Pool: white round the plunge, jade at the rim, deep green in the middle.
-    px, pz = P[-1][5][0], P[-1][5][2] + .4
+    px, pz = P[-1][4][0], P[-1][4][2] + .3
     rings, n = [0, .16, .3, .46, .64, .82, 1.0, 1.12], 22
 
     def shade(x, z):
         q = hypot((x - .4) / 7.4, (z - 9) / 7.0)
         d = hypot(x - px, (z - pz) * .85)
-        c = mix('2c574c', '5f8f7c', smooth(.35, .95, q) * .8 + .25 * noise(x * .7, z * .7))
+        c = mix('145a57', '4f9c8d', smooth(.35, .95, q) * .8 + .25 * noise(x * .7, z * .7))
         c = mix(c, '9fb8a4', smooth(.86, 1.05, q) * .6)
         return mix(c, 'f2f7f5', max(0, 1 - d / 2.7) ** .7 + max(0, noise(x * 1.5, z * 1.5, 8) - .6) * max(0, 1 - d / 7) * 2)
     P2 = [[(.4 + 7.4 * r * sin(i * tau / n), .05 * (noise(i, r * 9) - .5) * min(1, r * 9) + .13 * max(0, 1 - hypot(.4 + 7.4 * r * sin(i * tau / n) - px, 9 + 7 * r * cos(i * tau / n) - pz) / 2.2),
@@ -175,13 +201,13 @@ def water():
 
 def stones():
     m.at()
-    grey = ['7d766d', '8a8278', '6b655e', '776b61', '908981']
+    grey = ['9a8478', 'a98f82', '7d7068', '93796b', 'b39c8e']
     for x, z, k in ((-5.6, 14.6, 2.3), (4.2, 15.6, 2.0), (6.8, 13.2, 2.5), (-3.0, 16.8, 1.4), (2.8, 18.4, 1.3), (-4.6, 21, 1.9), (3.6, 23, 2.1), (-2.2, 25.5, 1.4),
                     (.9, 27.4, 1.2), (-5.4, 28, 2.2), (4.6, 29.5, 1.8), (-8.2, 6, 2.4), (8.6, 7.5, 2.2), (-7.4, 11.5, 1.8), (-9, -2.5, 2.6), (6.4, -3.5, 2.4), (4.4, -8, 1.8), (-5.8, -9, 2.0)):
         y = rock(x, z) - .4 * k * .6
         m.rock((x, y, z), (k * m.rng.uniform(1.1, 1.5), k * m.rng.uniform(.6, .9), k * m.rng.uniform(.9, 1.2)), m.pick(grey), 7, 3, moss='6c7146' if abs(x) > 5 and m.rng.random() < .5 else None)
     # Tall jointed crags on both shoulders.
-    for x, z, w, h in ((-13.5, -1.5, 4.2, 7.5), (-16.5, 3.5, 5, 8.5), (-13, 7.5, 3.6, 5.5), (12.5, -3, 4.2, 6), (16.0, 1.5, 4.6, 7), (-10.5, -7.5, 3.6, 4.6)):
+    for x, z, w, h in ((-15.5, -1.5, 5.6, 4.2), (-18, 5.5, 6, 4.4), (14.5, -3, 5.4, 3.6), (18.0, 3.5, 5.6, 4.0)):
         y = rock(x, z) - 1.6
         m.rock((x, y, z), (w, h, w * .8), m.pick(grey), 8, 5, .3, moss='616b3f')
         m.rock((x + w * .5, y - .6, z + 1.2), (w * .75, h * .62, w * .7), m.pick(grey), 7, 4, .3, moss='69704a')
@@ -256,8 +282,8 @@ def bridge():
     rail((17.4, y, 15.95), (17.4, y, 18.4))
     rail((12.1, y, 15.95), (12.1, y, 19.1))
     rail((12.1, y, 21.25), (17.4, y, 21.25))
-    walk((17.5, y, 19.9), (28, y - .9, 21.5), 1.8)
-    walk((28, y - .9, 21.5), (36.5, .75, 17), 1.8)
+    walk((17.5, y, 19.9), (28, y, 21.5), 1.8)
+    walk((28, y, 21.5), (36.5, 3.4, 17), 1.8)
     walk((-9.5, y, z), (-17, y + .5, 19), 1.9)
     walk((-17, y + .5, 19), (-27, 3.3, 14), 1.8)
     for u in (13.4, 16):
@@ -301,6 +327,7 @@ def needles(x, y, z, h):
 
 if __name__ == '__main__':
     gorge()
+    hollow()
     water()
     stones()
     bridge()

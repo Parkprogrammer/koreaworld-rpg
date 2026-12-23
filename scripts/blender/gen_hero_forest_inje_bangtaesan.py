@@ -1,250 +1,139 @@
-"""Bangtaesan forest lodge, Inje: three staggered two storey guest units above the Jeokgari stream.
+"""Bangtaesan recreation forest, Inje: the row houses rebuilt in 2025 beside the Jeokgari stream.
 
-python3 scripts/blender/gen_hero_forest_inje_bangtaesan.py. Metres, +Y up, +Z front (towards the stream).
-The stepped plan follows the regional footprint. Facades, roofs and the yard are estimates.
+python3 scripts/blender/gen_hero_forest_inje_bangtaesan.py. Metres, +Y up, +Z south (towards the stream), +X east.
+The seven flat roofs and the courts were read from a satellite picture. Facades and heights are estimates.
 """
-from math import cos, sin
+from math import atan2, hypot
 from pathlib import Path
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_astro_yanggu_center import letters, on_wall, pane
-from gen_hero_donghae_mukho_lighthouse import Kit
+from gen_hero_astro_yanggu_center import letters  # noqa: E402
+from gen_hero_donghae_mukho_lighthouse import Kit  # noqa: E402
 
-LOG, DARKLOG, POST, STONE, ROOF = 'a8794c', '7b5434', '6a4a30', '8b8578', '5d4038'
-FLOOR, EAVE = .7, 6.2
-# x0, x1, back, front, ridge height
-UNITS = [(-13.6, -7.4, -6.3, 2.7, 9.4), (-7.4, 3.2, -4.0, 5.8, 10.0), (3.2, 13.3, -2.4, 7.1, 9.7)]
-
-
-def logs(k, w, y0, y1, skip=()):
-    """Half round wall logs as two tilted faces each. skip holds (x0, x1, y0, y1) openings."""
-    n = round((y1 - y0) / .3)
-    for i in range(n):
-        a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n
-        m = (a + b) / 2
-        spans, x = [], -w / 2
-        for u, v, lo, hi in sorted(skip):
-            if lo < m < hi:
-                spans.append((x, u))
-                x = v
-        spans.append((x, w / 2))
-        for u, v in spans:
-            if v - u > .05:
-                k.add(LOG, [(u, a, 0), (v, a, 0), (v, m, .1), (u, m, .1), (v, b, 0), (u, b, 0)], [(0, 1, 2, 3), (3, 2, 4, 5)], vary=.12,
-                      shade=lambda px, py, pz: (1 if pz > .05 else .62) * (.72 if py > y1 - .5 else 1))
+TIMBER, PLASTER, FASCIA, GRAVEL, GLASS, LIT = 'a67c52', 'd9d3c6', '3f4447', 'c9c8c1', '33474c', 'ffd9a0'
+# Corners north west, north east, south east, south west; ground level; wall height; cladding; number of units.
+HOUSES = [
+    ([(-26.8, -7.3), (-23.6, -10.5), (-20.5, -7.7), (-23.6, -4.5)], -2.9, 4.4, TIMBER, 1),
+    ([(-19.0, -11.8), (-13.2, -10.0), (-14.5, -5.0), (-20.0, -6.8)], -2.4, 5.0, PLASTER, 1),
+    ([(-3.5, -6.5), (6.2, -3.9), (5.0, 1.0), (-4.7, -2.3)], .2, 5.4, TIMBER, 2),
+    ([(-15.4, 4.1), (-9.5, 5.3), (-10.4, 9.1), (-16.1, 8.1)], -1.6, 4.4, PLASTER, 1),
+    ([(-8.7, 3.9), (-3.8, 4.8), (-4.7, 9.6), (-9.7, 8.6)], -1.2, 4.9, TIMBER, 1),
+    ([(12.1, 5.3), (16.6, 6.5), (14.2, 17.4), (9.2, 15.9)], 2.2, 5.6, TIMBER, 2),
+    ([(17.6, 10.7), (26.5, 12.9), (25.5, 15.7), (16.7, 15.3)], 3.4, 4.5, PLASTER, 1)]
 
 
-def stone(k, w, y0, y1, low=-1.2):
-    """Random coursed stone facing on the plinth."""
-    k.quad('5f5b52', [(-w / 2, y0, 0), (w / 2, y0, 0), (w / 2, y1, 0), (-w / 2, y1, 0)])
-    y = max(y0, low)
-    row = 0
-    while y < y1 - .1:
-        h = min(.42, y1 - y)
-        x = -w / 2 - (row % 2) * .35
-        while x < w / 2:
-            d = k.rng.uniform(.6, 1.25)
-            a, b = max(-w / 2, x + .03), min(w / 2, x + d - .03)
-            if b - a > .1:
-                k.quad(k.rng.choice(('8b8578', '9a9384', '777267', '938771')), [(a, y + .03, .05), (b, y + .03, .05), (b, y + h - .03, .05), (a, y + h - .03, .05)], vary=.12)
-            x += d
-        y += h
-        row += 1
-
-
-def unit(k, i):
-    x0, x1, z0, z1, ridge = UNITS[i]
-    w, d, cx = x1 - x0, z1 - z0, (x0 + x1) / 2
-    front, back = z1 - 1.7, z0
-    # Front wall behind the balcony.
-    k.push(cx, 0, front)
-    k.quad('5f5b52', [(-w / 2, -7, 0), (w / 2, -7, 0), (w / 2, FLOOR, 0), (-w / 2, FLOOR, 0)])
-    n = 2 if w < 8 else 3
-    holes = []
-    for j in range(n):
-        x = -w / 2 + w * (j + .5) / n
-        for y in (FLOOR, 3.55):
-            holes.append((x - 1.05, x + 1.05, y, y + 2.25))
-            pane(k, x, y + .05, 2.1, 2.2, lit=(i + j + (y > 1)) % 3 == 0, mull=2, sill=False, back=.02, frame='6a4a30', glass='33454a')
-            for s in (-1, 1):
-                k.box(POST, x + s * 1.1, y, .08, .14, 2.3, .2)
-            k.box(POST, x, y + 2.25, .08, 2.34, .16, .22, bottom=True)
-    logs(k, w, FLOOR, EAVE + .1, holes)
+def wall(k, a, b, y, h, color, openings, n):
+    """Boarded wall from a to b, outside on the right of the walk; openings are (u0, u1, v0, v1, lit)."""
+    L = hypot(b[0] - a[0], b[1] - a[1])
+    k.push(a[0], y, a[1], -atan2(b[1] - a[1], b[0] - a[0]))
+    k.quad('8b8881', [(0, -4, .04), (L, -4, .04), (L, .25, .04), (0, .25, .04)], vary=.03)
+    step = .42 if color == TIMBER else 1.3
+    m = max(1, round(L / step))
+    us = sorted({0, L, *(L * i / m for i in range(m)), *(v for o in openings for v in o[:2])})
+    for p, q in zip(us, us[1:]):
+        if q - p < .02:
+            continue
+        hit = next((o for o in openings if o[0] - .01 < p and q < o[1] + .01), None)
+        for v0, v1 in (((.25, hit[2]), (hit[3], h)) if hit else ((.25, h),)):
+            if v1 - v0 > .03:
+                k.quad(color, [(p, v0, 0), (q, v0, 0), (q, v1, 0), (p, v1, 0)], vary=.1 if color == TIMBER else .02)
+    for u0, u1, v0, v1, lit in openings:
+        d = -.22
+        k.quad(LIT if lit else GLASS, [(u0, v0, d), (u1, v0, d), (u1, v1, d), (u0, v1, d)], glow=lit, vary=.08)
+        for q in ([(u0, v0, 0), (u0, v0, d), (u0, v1, d), (u0, v1, 0)], [(u1, v0, d), (u1, v0, 0), (u1, v1, 0), (u1, v1, d)],
+                  [(u0, v1, d), (u1, v1, d), (u1, v1, 0), (u0, v1, 0)], [(u0, v0, 0), (u1, v0, 0), (u1, v0, d), (u0, v0, d)]):
+            k.quad(FASCIA, q, vary=0)
+        parts = max(1, round((u1 - u0) / 1.1))
+        for i in range(1, parts):
+            k.box(FASCIA, u0 + (u1 - u0) * i / parts, v0, d + .04, .07, v1 - v0, .08)
+        if v1 - v0 > 2.6:
+            k.box(FASCIA, (u0 + u1) / 2, v0 + 2.2, d + .04, u1 - u0, .07, .08)
     k.pop()
-    # Balcony floor, posts and turned rail.
-    k.box(DARKLOG, cx, 3.2, front + .95, w - .1, .22, 1.9, bottom=True)
-    k.box('9b948a', cx, -7, front + .95, w - .1, FLOOR + 7 - .06, 1.9)
-    k.push(cx, 0, z1 + .24)
-    stone(k, w - .1, -7, FLOOR - .1, (-4.4, -3.4, -1.8)[i])
-    k.pop()
-    m = 24 if w > 8 else 14
-    for j in range(m):
-        a, b = x0 + .05 + (w - .1) * j / m, x0 + .05 + (w - .1) * (j + 1) / m - .02
-        for y in (FLOOR - .02, 3.44):
-            k.quad(LOG, [(a, y, front + .1), (a, y, z1 + .1), (b, y, z1 + .1), (b, y, front + .1)], vary=.14)
-    posts = [x0 + .2 + (w - .4) * j / n for j in range(n + 1)]
-    for x in posts:
-        k.lathe(POST, x, z1 - .05, [(FLOOR, .14), (EAVE + .2, .12)], 7, caps=(False, False))
-        for s in (-1, 1):
-            if x0 + .3 < x + s * .6 < x1 - .3:
-                k.beam(POST, (x, 5.5, z1 - .05), (x + s * .6, EAVE + .1, z1 - .05), .1, .12, ends=False)
-    k.beam(POST, (x0 + .1, EAVE + .15, z1 - .05), (x1 - .1, EAVE + .15, z1 - .05), .2, .24)
-    for a, b in zip(posts, posts[1:]):
-        k.beam(DARKLOG, (a, 4.45, z1 - .05), (b, 4.45, z1 - .05), .12, .1, ends=False)
-        k.beam(DARKLOG, (a, 3.62, z1 - .05), (b, 3.62, z1 - .05), .08, .08, ends=False)
-        c = round((b - a) / .26)
-        for q in range(1, c):
-            k.box(LOG, a + (b - a) * q / c, 3.62, z1 - .05, .07, .8, .05)
-    # Side walls only where they stand clear of the next unit, and the back wall.
-    right = front if i == 2 else UNITS[i + 1][2]
-    left = back if i == 0 else UNITS[i - 1][3] - 1.7
-    for a, b in (((x1, right), (x1, back)), ((x1, back), (x0, back)), ((x0, left), (x0, front))):
-        width = on_wall(k, a, b)
-        stone(k, width, -7, FLOOR, -3.6 if i == 0 and a[0] == b[0] else -.6)
-        side = a[0] == b[0]
-        holes = []
-        for x in ((() if width < 4 else (0,)) if side else [-width / 2 + width * (j + .5) / n for j in range(n)]):
-            for y in (FLOOR + .95, 4.35):
-                holes.append((x - .6, x + .6, y, y + 1.15))
-                pane(k, x, y, 1.2, 1.15, lit=(i * 2 + int(y) + int(x)) % 5 == 0, mull=2, back=.03, frame='6a4a30', glass='33454a')
-        logs(k, width, FLOOR, EAVE + .1, holes)
-        k.pop()
-        for p in (a, b):
-            k.box(POST, p[0], -.2, p[1], .28, EAVE + .4, .28)
-    roof(k, x0 - (1.0 if i == 0 else .45), x1 + (1.0 if i == 2 else .45), z0 - 1.0, z1 + .95, ridge, x0, x1, z0, z1)
+    return L
 
 
-def roof(k, x0, x1, z0, z1, ridge, wx0, wx1, wz0, wz1):
-    """Gable with the ridge along X, shingle courses and exposed rafter ends."""
-    mid = (z0 + z1) / 2
-    low = EAVE + .12
-    n = 9
-    for s, z in ((1, z1), (-1, z0)):
-        rows = [(z + (mid - z) * j / n, low + (ridge - low) * j / n) for j in range(n + 1)]
-        for j, ((za, ya), (zb, yb)) in enumerate(zip(rows, rows[1:])):
-            cuts = max(4, round((x1 - x0) / 3.4))
-            for c in range(cuts):
-                a, b = x0 + (x1 - x0) * c / cuts, x0 + (x1 - x0) * (c + 1) / cuts
-                q = [(a, ya + .1, za), (b, ya + .1, za), (b, yb + .03, zb), (a, yb + .03, zb)]
-                k.quad(ROOF, q if s > 0 else q[::-1], vary=.13)
-            q = [(x0, ya, za), (x1, ya, za), (x1, ya + .1, za), (x0, ya + .1, za)]
-            k.quad('39271f', q if s > 0 else q[::-1], vary=.05)
-        under = [(x0, low - .08, z), (x1, low - .08, z), (x1, ridge - .1, mid), (x0, ridge - .1, mid)]
-        k.quad(DARKLOG, under[::-1] if s > 0 else under, shade=lambda *_: .5)
-        k.beam(POST, (x0, low - .02, z), (x1, low - .02, z), .08, .26)
-        slope = (ridge - low) / abs(mid - z)
-        for r in range(round((x1 - x0) / .85) + 1):
-            x = x0 + .15 + (x1 - x0 - .3) * r / round((x1 - x0) / .85)
-            k.beam(LOG, (x, low - .16, z - s * .02), (x, low - .16 + slope * 1.25, z - s * 1.25), .1, .14)
-        for x in (x0, x1):
-            k.beam('8a5c3a', (x, low + .02, z), (x, ridge + .05, mid), .1, .34)
-    k.beam('4a332c', (x0 - .05, ridge + .08, mid), (x1 + .05, ridge + .08, mid), .4, .16)
-    # Boarded gable ends with a small vent.
-    for x, s in ((wx0, -1), (wx1, 1)):
-        def height(z):
-            return low + (ridge - low) * (1 - abs(z - mid) / (z1 - mid)) - .12
-        m = 12
-        for j in range(m):
-            a, b = wz0 + (wz1 - wz0) * j / m, wz0 + (wz1 - wz0) * (j + 1) / m
-            q = [(x + s * .05, EAVE - .1, a), (x + s * .05, EAVE - .1, b - .03), (x + s * .05, height(b), b - .03), (x + s * .05, height(a), a)]
-            k.quad('946a42', q if s < 0 else q[::-1], vary=.12)
-        k.box('3a2a20', x + s * .08, ridge - 1.5, mid, .1, .55, .8)
-
-
-def entrance(k):
-    # Open stair hall between the middle and east units, with a porch and steps.
-    x = 3.2
-    k.box('b1a998', x, FLOOR - .14, 9.0, 4.5, .14, 4.0)
-    for a, b in (((x - 2.2, 7.1), (x - 2.2, 10.95)), ((x - 2.2, 10.95), (x + 2.2, 10.95)), ((x + 2.2, 10.95), (x + 2.2, 7.1))):
-        width = on_wall(k, a, b)
-        stone(k, width, -7, FLOOR - .14, -2.4)
-        k.pop()
-    k.steps('a59e90', (x, -2.4, 15.7), (x, FLOOR, 10.9), 3.2, 16, skirt=2)
-    for s in (-1, 1):
-        # Stone cheeks beside the flight.
-        for i in range(6):
-            t = (i + .5) / 6
-            top = FLOOR + .25 - 3.1 * t
-            k.box('857f72', x + s * 1.75, -5, 10.95 + 4.75 * t, .34, top + 5, .82, vary=.1)
-    for s in (-1, 1):
-        for z in (7.4, 10.5):
-            k.lathe(POST, x + s * 1.9, z, [(FLOOR, .15), (3.4, .13)], 8, caps=(False, False))
-        k.beam(POST, (x + s * 1.9, 3.45, 6.8), (x + s * 1.9, 3.45, 11.0), .18, .22)
-        q = [(x + s * 2.4, 3.4, 6.9), (x + s * 2.4, 3.4, 11.3), (x, 4.75, 11.3), (x, 4.75, 6.9)]
-        for j in range(5):
-            t, u = j / 5, (j + 1) / 5
-            p = [(x + s * 2.4 * (1 - t), 3.5 + 1.35 * t, 6.9), (x + s * 2.4 * (1 - t), 3.5 + 1.35 * t, 11.3), (x + s * 2.4 * (1 - u), 3.44 + 1.35 * u, 11.3), (x + s * 2.4 * (1 - u), 3.44 + 1.35 * u, 6.9)]
-            k.quad(ROOF, p if s < 0 else p[::-1], vary=.1)
-        k.quad(DARKLOG, q[::-1] if s < 0 else q, shade=lambda *_: .55)
-        k.beam('8a5c3a', (x + s * 2.42, 3.42, 11.3), (x, 4.82, 11.3), .1, .28)
-        k.rail(DARKLOG, [(x + s * 2.0, FLOOR, 7.6), (x + s * 2.0, FLOOR, 10.6)], .95, 1.5, rows=(1, .5), t=.08)
-        k.rail(POST, [(x + s * 1.7, FLOOR, 11.0), (x + s * 1.75, -2.35, 15.6)], .9, 1.4, rows=(1,), t=.07)
-    k.beam(POST, (x - 2, 3.5, 10.9), (x + 2, 3.5, 10.9), .2, .26)
-    k.box('c39a63', x, 3.72, 11.32, 1.5, .5, .08)
-    letters(k, '휴양관', x, 3.79, 11.38, .36, '33251a', depth=.05, weight=.13)
-    k.box('ffd89a', x, 3.2, 9, .3, .16, .3, glow=True, bottom=True)
-
-
-def ground(x, z):
-    """Plane through the terrain samples, which fall to the west and towards the stream."""
-    return -.7 + .24 * x - .13 * z
+def house(k, i):
+    c, y, h, color, units = HOUSES[i]
+    size = [hypot(c[j][0] - c[(j + 1) % 4][0], c[j][1] - c[(j + 1) % 4][1]) for j in range(4)]
+    nw, ne, se, sw = c
+    # Tall glass towards the stream, a door and small windows on the yard side.
+    south, L = [], size[2]
+    if L > 6:
+        for j in range(units):
+            a = L * j / units
+            south += [(a + .6, a + L / units - .8, .3, 3.3, j % 2 == 0)]
+    else:
+        south = [(.7, L - .7, .3, 3.4, i % 2 == 0)]
+    wall(k, sw, se, y, h, color, south, units)
+    north, L = [(.7, 1.7, .25, 2.4, False), (size[0] - 1.7, size[0] - .8, 1.5, 2.5, i % 3 == 0)], size[0]
+    wall(k, ne, nw, y, h, color, north, units)
+    for a, b, L, s in ((se, ne, size[1], 1), (nw, sw, size[3], 0)):
+        if L > 8:
+            op = [(.9, 3.6, .3, 3.2, True), (L - 4.4, L - 1.2, .3, 3.2, False)] if not s else [(2, 3, .25, 2.4, False), (L - 3, L - 2, .25, 2.4, False), (4.6, 5.8, 1.6, 2.6, True)]
+        else:
+            op = [(L / 2 - .7, L / 2 + .7, 1.2, 2.7, (i + s) % 3 == 0)]
+        wall(k, a, b, y, h, color, op, units)
+    # Flat roof behind a dark metal edge, clerestory box where the ceiling is raised.
+    k.quad(GRAVEL, [(x, y + h - .12, z) for x, z in (sw, se, ne, nw)], vary=.02)
+    ring = [sw, se, ne, nw]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        k.beam(FASCIA, (a[0], y + h - .02, a[1]), (b[0], y + h - .02, b[1]), .34, .42, vary=.02)
+    # Deck in front with a low rail.
+    dx, dz = (se[0] - sw[0]) / size[2], (se[1] - sw[1]) / size[2]
+    ox, oz = -dz * 1.7, dx * 1.7
+    k.prism('8a6a4c', [sw, se, (se[0] + ox, se[1] + oz), (sw[0] + ox, sw[1] + oz)], y - 3, y + .26, vary=.03)
+    k.rail('4a4e50', [(sw[0] + ox * .95, y + .26, sw[1] + oz * .95), (se[0] + ox * .95, y + .26, se[1] + oz * .95)], 1.0, 1.4, (1, .5), .05)
+    # Step at the door.
+    k.box('a7a297', ne[0] + (nw[0] - ne[0]) * .22, y - .6, ne[1] + (nw[1] - ne[1]) * .22 - .5, 1.6, .75, 1.0, yaw=-atan2(dz, dx))
 
 
 def yard(k):
-    # Timber deck with tables on the west side, facing the stream.
-    y = .1
-    for i in range(26):
-        x = -13.4 + i * .36
-        k.box('9c7650', x, y, 8.2, .33, .1, 5.6, vary=.15)
-    for x in (-13.2, -9, -4.7):
-        for z in (5.8, 10.7):
-            k.box(POST, x, -7, z, .22, 7.1, .22)
-    k.beam(POST, (-13.5, y - .05, 10.95), (-4.5, y - .05, 10.95), .1, .26)
-    k.rail(DARKLOG, [(-13.4, y + .1, 5.7), (-13.4, y + .1, 10.9), (-4.6, y + .1, 10.9)], 1, 1.45, rows=(1, .7, .4), t=.08)
-    for x in (-11, -7.2):
-        k.box('b08a5c', x, y + .78, 8.3, 1.7, .08, .85, bottom=True)
-        for s in (-1, 1):
-            k.box('b08a5c', x, y + .5, 8.3 + s * .8, 1.7, .07, .3, bottom=True)
-            k.beam(POST, (x + s * .6, y + .1, 7.5), (x + s * .6, y + .8, 8.6), .08, .08, ends=False)
-            k.beam(POST, (x + s * .6, y + .1, 9.1), (x + s * .6, y + .8, 8.0), .08, .08, ends=False)
-    # Entrance board on two logs, set on the way up from the stream road.
-    k.push(9.5, ground(9.5, 13.5) + .1, 13.5, -.18)
-    for s in (-1, 1):
-        k.lathe(POST, s * 2.5, 0, [(-3, .17), (2.75, .15)], 8)
-        k.rock('8b8578', s * 2.6, .1, [(-1.2, .7), (-.1, .6), (.15, .3)], 7, seed=5 + s)
-    k.box('8a6038', 0, 1.1, 0, 5.2, 1.15, .16, bottom=True)
-    letters(k, '방태산자연휴양림', 0, 1.39, .1, .52, 'f3ead2', depth=.06, weight=.14)
-    for s in (-1, 1):
-        q = [(-3, 2.5, s * .6), (3, 2.5, s * .6), (3, 2.95, 0), (-3, 2.95, 0)]
-        k.quad(ROOF, q if s > 0 else q[::-1])
+    # Pale paving between the houses and the clipped green courts, stepped with the ground.
+    for color, y, plan in (
+            ('bdb8aa', .1, [(-6.4, -8.2), (7.4, -4.6), (6.2, 3.0), (-7.4, -.6)]),
+            ('bdb8aa', 2.1, [(8.2, 3.6), (18.0, 6.2), (15.6, 19.4), (7.6, 17.2)]),
+            ('bdb8aa', -2.55, [(-28.4, -7.6), (-23.6, -12.4), (-11.6, -9.0), (-14.0, -2.6), (-23.6, -2.8)]),
+            ('bdb8aa', -1.3, [(-13.4, -2.4), (-7.4, -.6), (-3.0, 3.6), (-9.0, 3.4)]),
+            ('6d8a45', .16, [(-9.2, -9.4), (-5.2, -8.4), (-5.9, -2.0), (-9.4, -2.4)]),
+            ('6d8a45', -1.4, [(-19.8, .0), (-14.8, .8), (-16.6, 8.4), (-21.4, 7.0)]),
+            ('6d8a45', 1.2, [(-1.0, 4.6), (7.0, 6.6), (5.4, 13.6), (-2.0, 11.4)])):
+        k.prism('8d877b', plan, y - 2.5, y, top=False, shade=lambda x, yy, z, y=y: .7 if yy < y - 1 else 1)
+        k.prism(color, plan, y - .02, y, vary=.02)
+    # Screen fences between neighbours, sign board and low lamps.
+    for a, b, y in (((8.4, 4.0), (7.0, 11.0), 1.4), ((-20.2, -4.4), (-13.4, -2.6), -2.5)):
+        for j in range(9):
+            t = j / 8
+            k.box('8a6646', a[0] + (b[0] - a[0]) * t, y - .3, a[1] + (b[1] - a[1]) * t, .5, 1.9, .06, yaw=-atan2(b[1] - a[1], b[0] - a[0]), vary=.1)
+    for x in (-3.6, -.2):
+        k.box('6a4a30', x, -.6, -9.3, .16, 2.6, .16)
+    k.box('7b5434', -1.9, .9, -9.3, 3.2, .85, .1)
+    k.push(-1.9, .0, -9.36, 3.14159)
+    letters(k, '방태산', 0, 1.05, .02, .52, 'efe6d2', depth=.05, weight=.14)
     k.pop()
-    for x, z in ((-1.2, 14.6), (6.6, 16.0), (-15, 12.6)):
-        g = ground(x, z)
-        k.box(POST, x, g - 1, z, .16, 3.4, .16)
-        k.box('ffe0a8', x, g + 2.4, z, .24, .3, .24, glow=True)
-        k.box(DARKLOG, x, g + 2.7, z, .5, .1, .5, top=.4, bottom=True)
-    # Split firewood under the west gable and boulders along the terrace.
-    for r in range(4):
-        for i in range(7):
-            k.box('b98d5c', -14.1, .2 + r * .24, -4.6 + i * .27, .7, .2, .22, vary=.2)
-    for i in range(8):
-        a = i * 2.3
-        x, z = -17 + i * 4.3, 14.5 + 1.6 * sin(a)
-        if abs(x - 3.2) < 2.5:
-            continue
-        k.rock('7d786c', x, z, [(ground(x, z) - 1.4, 1.1), (ground(x, z) - .25, .9), (ground(x, z) + .2 + .2 * cos(a), .4)], 6, seed=i, dark=.7)
+    for x, z, y in ((-7, -.4, .1), (7.4, .6, .1), (8.4, 17.4, 2.1), (-14.6, -2.6, -2.5), (17.4, 9.4, 2.1)):
+        k.box('3f4447', x, y - .3, z, .14, 1.1, .14)
+        k.box(LIT, x, y + .8, z, .18, .14, .18, glow=True)
+    # Stream boulders and pines left between the houses.
+    for i in range(16):
+        x = -20 + 2.6 * i + k.rng.uniform(-.8, .8)
+        z = 14.5 + .28 * (x + 20) + k.rng.uniform(-1.2, 1.2)
+        if 6 < x < 28 and z < 21:
+            z = 21.5
+        r = k.rng.uniform(.5, 1.1)
+        y = -1.6 + .14 * (x + 20)
+        k.lathe(k.rng.choice(('8b8578', '777267', '9a9384')), x, z, [(y - 1.2, r), (y + r * .3, r * .95), (y + r * .75, r * .45)], 6, start=i, smooth=False, vary=.12)
+    for x, z, y, h in ((1.5, 9.5, 1.2, 8), (4.5, 11.5, 1.2, 9.5), (-18.5, 4.6, -1.4, 8.5), (-7.4, -6.2, .1, 7)):
+        k.pine(x, y, z, h, int(h), .06)
 
 
 def build():
-    k = Kit('forest-inje-bangtaesan', 1443)
-    for i in range(3):
-        unit(k, i)
-    print('units', k.tris())
-    for part in (entrance, yard):
-        part(k)
-        print(part.__name__, k.tris())
+    k = Kit('forest-inje-bangtaesan', 241)
+    for i in range(len(HOUSES)):
+        house(k, i)
+    yard(k)
+    print(k.tris())
     return k
 
 

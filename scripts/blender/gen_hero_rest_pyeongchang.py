@@ -1,9 +1,9 @@
-"""Pyeongchang Service Area, Gangneung bound: single hall behind the car park, terrace and HAPPY700 photo spot.
+"""Pyeongchang Service Area, Gangneung bound: flat roofed hall behind the car park with a green roof deck, folded canopy and photo spot.
 
 python3 scripts/blender/gen_hero_rest_pyeongchang.py
 node scripts/regional-landmarks/gangwon/finish.mjs rest-pyeongchang
 
-Metres, +Y up, the car park and expressway lie towards +Z. The plan is the mapped footprint.
+Metres, +Y up, the car park and expressway lie towards +Z. The plan is traced from the air.
 """
 from pathlib import Path
 import sys
@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_rest_hoengseong import Kit, glazing, lamp, seams, sign, slab, stall, table, tint  # noqa: E402
 
 WHITE, DARK, PINE, STONE = 'e2e3df', '474e54', 'a87a4f', '8c877d'
-X0, X1, Z0, Z1 = -30.6, 28.4, -13.2, 11.8
+X0, X1, Z0, Z1 = -35.4, 28.4, -12.4, 7.0
+ROOF, DECK = 'b3a99c', '4a9a58'
 
 
 def shell(k):
@@ -23,27 +24,45 @@ def shell(k):
     for i in range(40):
         a = X0 + .8 + i * (X1 - X0 - 1.6) / 39
         k.box(a - .05, a + .05, 1.3, 6.4, Z0, Z0 + .12, tint(DARK, 1.18), 'bts')
-    for i in range(9):
+    for i in range(10):
         a = X0 + 3.2 + i * 6.5
         k.box(a - 1.3, a + 1.3, 3.2, 4.4, Z0 - .04, Z0 + .02, '5f747f', 'bts')
     for s, x in ((-1, X0), (1, X1)):
         for i in range(12):
             z = Z0 + 1 + i * 1.75
             k.box(x - .06, x + .06, 1.3, 6.9, z - .05, z + .05, tint(DARK, 1.18), 'bt')
-    # Long shed roof, high towards the car park. White edge, pine soffit.
-    seams(k, X0 - 1.2, X1 + 1.2, Z0 - 1, 6.7, Z1 + 3.4, 9.2, '7d868a', 1.25, .5, soffit='b58d61')
-    k.box(X0 - 1.2, X1 + 1.2, 8.55, 9.45, Z1 + 3.4, Z1 + 3.62, WHITE, '', foot='c9cbc7')
-    k.box(X0 - 1.2, X1 + 1.2, 8.48, 8.55, Z1 + 3.3, Z1 + 3.64, 'f1dcaa', 'n', glow=True)
-    for i in range(30):
-        a = X0 + .4 + i * 2.015
-        k.beam((a, 8.5, Z1 + 3.2), (a, 7.93, Z1 - 1.9), .16, .22, '94693f', ends=False)
-    for i in range(7):
-        x = -23 + i * 7.6
-        k.box(x - 1.3, x + 1.3, 7.4, 9.1, -8.4, -6, 'b4b8b7', 'b', vary=.05)
-        for j in range(3):
-            k.box(x - 1.1, x + 1.1, 8.05 + j * .32, 8.2 + j * .32, -6, -5.95, '596064', 'btn')
-        if i == 2:
-            k.lathe([(.5, 7.6), (.5, 9.9), (.75, 9.9), (.75, 10.4), (.0, 10.6)], 'a5abac', 10, x + 3.4, -7)
+    # Flat roof with a parapet; the pale clerestory, huts and green deck stand as seen from the air.
+    k.face([(X0, 7.4, Z1 - 2), (X1, 7.4, Z1 - 2), (X1, 7.4, Z0), (X0, 7.4, Z0)], ROOF, (0, 1, 0))
+    for x0, x1, z0, z1 in ((X0, X1, Z0, Z0 + .3), (X0, X0 + .3, Z0, Z1 - 2), (X1 - .3, X1, Z0, Z1 - 2)):
+        k.box(x0, x1, 7.2, 8, z0, z1, 'c9c4b8', 'b')
+    for x0, x1, z0, z1 in ((-28, 10.4, -11.4, .4), (12, 22, -3.4, 1.5)):
+        k.face([(x0, 7.46, z1), (x1, 7.46, z1), (x1, 7.46, z0), (x0, 7.46, z0)], DECK, (0, 1, 0))
+    k.box(X0 + .3, -18, 7.4, 8.4, -3, Z1 - 2, 'b8b0a6', 'b')
+    k.box(-16.5, 11, 7.4, 9.1, -.6, 4.4, 'cfd0c2', 'b', top='c6c9b6')
+    for i in range(18):
+        a = -16 + i * 1.5
+        k.box(a, a + 1.2, 7.9, 8.8, -.66, -.6, '4d636e', 'bts')
+        k.beam((a, 9.14, 4.4), (a, 9.14, -.6), .06, .08, 'dcddd0', ends=False)
+    k.box(-5.2, 6.2, 7.4, 10, -11.2, -2.4, 'd9d6d2', 'b', top='b7a6ba')
+    for i in range(5):
+        k.box(-4.6 + i * 2.1, -2.9 + i * 2.1, 8, 9.5, -2.4, -2.34, '4d636e', 'bnt')
+    k.box(11.5, 23.4, 7.4, 9, -9.4, -4.2, 'c5c3b4', 'b', top='d5d2bf')
+    k.rail([(-28, 7.46, -11.3), (-5.4, 7.46, -11.3)], 'c3c7c6', step=2.4, bars=2)
+    for x in (-24, -20, -14, -10):
+        table(k, x, -6, 7.46)
+    for x, z in ((25.5, -6), (25.5, -2), (-31.5, -8), (-28.5, -4.6)):
+        k.box(x - 1.1, x + 1.1, 7.4, 8.9, z - .8, z + .8, 'b4b8b7', 'b', vary=.05)
+    # Long blue sheet canopy over the service yard behind the hall.
+    seams(k, -41, 12, -18.6, 3.6, -12.3, 4.7, '3f63a8', 2.2, .15, soffit='8d9398')
+    for i in range(9):
+        k.box(-40.6 + i * 6.5, -40.4 + i * 6.5, -3, 3.6, -18.4, -18.2, 'a7adb0', 'bt')
+    # Deep front eaves with a white edge and pine soffit.
+    k.box(X0 - .6, X1 + .6, 8.3, 8.9, Z1 - 2, Z1 + 3, '5a6064', 's', foot='b58d61')
+    k.box(X0 - .6, X1 + .6, 8.1, 9, Z1 + 3, Z1 + 3.22, WHITE, '', foot='c9cbc7')
+    k.box(X0 - .6, X1 + .6, 8.03, 8.1, Z1 + 2.9, Z1 + 3.24, 'f1dcaa', 'n', glow=True)
+    for i in range(16):
+        a = X0 + .4 + i * 4.18
+        k.box(a - .08, a + .08, 8.05, 8.3, Z1 - 1.9, Z1 + 2.9, '94693f', 'tns')
 
 
 def front(k):
@@ -88,9 +107,9 @@ def front(k):
 
 def terrace(k):
     # Level deck held by a stone wall where the ground falls to the west.
-    z1 = 19
+    z1 = 14.4
     slab(k, X0 - 1, X1 + 2, Z1 - 2, z1, .22, 'b3aea3', (20, 3), 5)
-    for i in range(15):
+    for i in range(17):
         for j in range(3):
             a = X0 - 1 + i * 2.05 + (j % 2) * .6
             k.box(a, a + 1.98, -.32 - j * .62, .1 - j * .62, z1, z1 + .05, STONE, 'btn', vary=.14)
@@ -109,23 +128,40 @@ def terrace(k):
     k.face([(27, -4, z1 + 1.8), (27, -4, z1), (27, -.7, z1), (27, -.7, z1 + 1.8)], '8a857b', (1, 0, 0))
     k.face([(8.2, -4, z1), (8.2, -4, z1 + 1.8), (8.2, .22, z1 + 1.8), (8.2, .22, z1)], '8a857b', (-1, 0, 0))
     for x in (-26.5, -21, -15.5):
-        table(k, x, 16.2, .22)
-        k.post(x, 16.2, .03, .9, 2.95, 'd8d8d2', 5, False)
-        k.lathe([(1.6, 2.5), (.02, 3.1)], 'dfe3e4', 8, x, 16.2)
-        k.lathe([(.02, 3.05), (1.6, 2.47)], '7f8587', 8, x, 16.2)
+        table(k, x, 11.6, .22)
+        k.post(x, 11.6, .03, .9, 2.95, 'd8d8d2', 5, False)
+        k.lathe([(1.6, 2.5), (.02, 3.1)], 'dfe3e4', 8, x, 11.6)
+        k.lathe([(.02, 3.05), (1.6, 2.47)], '7f8587', 8, x, 11.6)
     for x in (-12, 10):
-        k.box(x - 1.1, x + 1.1, .22, .75, 16.9, 17.8, '7c776d', 'b')
+        k.box(x - 1.1, x + 1.1, .22, .75, 12.3, 13.2, '7c776d', 'b')
         for i in range(5):
-            k.lathe([(.0, .7), (.34, .95), (.2, 1.3), (0, 1.42)], ['4b7040', '5a7c48', '3f6238'][i % 3], 6, x - .85 + i * .42, 17.35)
+            k.lathe([(.0, .7), (.34, .95), (.2, 1.3), (0, 1.42)], ['4b7040', '5a7c48', '3f6238'][i % 3], 6, x - .85 + i * .42, 12.75)
     # Free standing letters of the county's altitude slogan, for photographs.
-    k.box(12.6, 27.6, .22, .5, 15.6, 16.7, 'e8e8e3', 'b', top='d3d5d1')
-    with k.at(20.1, 16.1, 0, .5):
+    k.box(12.6, 27.6, .22, .5, 11, 12.1, 'e8e8e3', 'b', top='d3d5d1')
+    with k.at(20.1, 11.5, 0, .5):
         for i, ch in enumerate('HAPPY700'):
             c = '2f6fa8' if i < 5 else 'c8553d'
             sign(k, ch, (i - 3.5) * 1.75, 0, .16, 1.9, c, False, 1, .17, .32)
             sign(k, ch, (i - 3.5) * 1.75, 0, -.16, 1.9, tint(c, .7), False, 1, .17)
     for x in (-19.8, 9.6):
-        lamp(k, x, 18.2, .22, 6, 1.2)
+        lamp(k, x, 13.6, .22, 6, 1.2)
+
+
+def folded(k):
+    """White folded canopy between the car park and the hall, with a covered link."""
+    n, z0, z1 = 5, 19.6, 25.6
+    for i in range(n):
+        a, b = 6.5 + i * 4.3, 6.5 + (i + 1) * 4.3
+        m = (a + b) / 2
+        for x, o in ((a, -1), (b, 1)):
+            k.face([(x, 1.5, z1), (m, 2.7, z1 + 1), (m, 3, z0), (x, 1.7, z0)], 'e6e7e4', (o * .4, 1, 0), vary=.03)
+            k.face([(x, 1.45, z1), (m, 2.65, z1 + 1), (m, 2.95, z0), (x, 1.65, z0)], 'aeb2b2', (-o * .4, -1, 0))
+    for i in range(n + 1):
+        for z in (z0 + .3, z1 - .3):
+            k.box(6.42 + i * 4.3, 6.58 + i * 4.3, -4, 1.6, z - .08, z + .08, 'c3c7c6', 'bt')
+    k.box(8.6, 10.4, 2.9, 3.05, 12, z0 + .4, 'd5d8d6', '')
+    for x in (8.7, 10.3):
+        k.box(x - .06, x + .06, -3, 2.9, 17.6, 17.72, 'c3c7c6', 'bt')
 
 
 if __name__ == '__main__':
@@ -133,4 +169,5 @@ if __name__ == '__main__':
     shell(kit)
     front(kit)
     terrace(kit)
+    folded(kit)
     kit.save('rest-pyeongchang')

@@ -1,94 +1,162 @@
-"""Osaek hot spring hotel, Yangyang: a five storey main wing with two side wings
-round a forecourt, all under long green roofs.
+"""Osaek hot spring hotel, Yangyang: a long hall with timber and glass gables facing the
+court, half timbered wings with white stair towers, a rubble stone tower and a vaulted glasshouse.
 
 python3 scripts/blender/gen_hero_spa_yangyang_osaek.py
-Game frame: metres, +Y up, front facing +Z, origin in front of the lobby,
-y = 0 on the lobby floor. The hillside rises behind and drops in front.
+Game frame: metres, +Y up, +Z towards the valley (east), +X north, y = 0 on the
+slope behind the hall front. The ground rises behind and drops in front.
 """
-from math import cos, pi, sin, tau
+from math import cos, pi, sin
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gen_hero_ruin_wonju_geodonsaji import Ruin, mix, noise, tone  # noqa: E402
+from gen_hero_ruin_wonju_geodonsaji import Ruin, noise, tone  # noqa: E402
+from gen_hero_sokcho_jungang_market import flat_text  # noqa: E402
 
 m = Ruin('spa-yangyang-osaek', 9, .85)
-FLOOR, EAVE = 3.15, 16.3
-m.gain = .8
-CREAM, BASE, GREEN = 'd9d0bb', '9b8d78', '3f6b50'
-TRIM = 'efe9da'
-# Game terrain round the hotel relative to the lobby floor.
-HX = [-82, -70, -58, -40, -20, 0, 20, 42, 52, 62]
-HILL = [[3.0, 2.8, 2.9, 3.0, 2.0, 0, -2.6, -3.2, -3.2, -3.3],
-        [.3, .4, .5, .5, -.2, -2.2, -4.5, -4.6, -4.5, -4.6],
-        [-2.3, -1.6, -1.6, -1.7, -2.7, -4.1, -6.6, -6.2, -5.7, -5.8],
-        [-4.4, -3.9, -3.6, -3.6, -4.9, -6.4, -8.2, -8.0, -7.5, -7.3],
-        [-6.5, -6.4, -5.8, -5.6, -6.8, -8.9, -9.6, -9.5, -9.4, -8.7],
-        [-9.4, -9.0, -8.4, -7.5, -8.3, -10.8, -11, -10.2, -10.3, -9.7]]
+m.gain = .85
+GREEN, WHITE, TIMBER, PALE = '4a6b52', 'e9e7e0', '4d2f24', 'd3cfc8'
+RAIL, STONE, PANE = '6b3f2e', '9a948a', ('39464c', '465860', '2f3c42', '54646a')
+FLOOR = 3.0
 
 
-def hill(x, z):
-    i = max(0, min(len(HX) - 2, sum(x >= v for v in HX) - 1))
-    v = min(4.999, max(0, z / 10))
-    j = int(v)
-    u, v = (x - HX[i]) / (HX[i + 1] - HX[i]), v - j
-    return ((HILL[j][i] * (1 - u) + HILL[j][i + 1] * u) * (1 - v) + (HILL[j + 1][i] * (1 - u) + HILL[j + 1][i + 1] * u) * v)
+def out(points, color, n, glow=False):
+    """Face turned towards the direction n."""
+    a, b, c = points[0], points[1], points[2]
+    u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+    w = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    if sum(p * q for p, q in zip(w, n)) < 0:
+        points = points[::-1]
+        if isinstance(color, list):
+            color = color[::-1]
+    m.face(points, color, glow)
 
 
-def wall(a, b, y0, y1, color=CREAM):
-    """Rendered wall seen from the right of a -> b, streaked under the eaves and at the foot."""
-    L = abs(b[0] - a[0]) + abs(b[1] - a[1])
-    n = max(1, round(L / 7))
-    p = lambda t, y: (a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t)
-    rows = [y0, max(y0, y0 + (y1 - y0) * .5), y1 - .9, y1]
-    for i in range(n):
-        for j, (q, r) in enumerate(zip(rows, rows[1:])):
-            c = lambda t, y: tone(color, (.7 if y == y1 else .82 if y == y0 else 1) * (.92 + .14 * noise(t * L * .3, y * .2, a[0])))
-            m.face([p(i / n, q), p((i + 1) / n, q), p((i + 1) / n, r), p(i / n, r)], [c(i / n, q), c((i + 1) / n, q), c((i + 1) / n, r), c(i / n, r)])
+class Side:
+    """Drawing plane on a wall: u along it, y up, o outwards."""
 
+    def __init__(self, a, b, n):
+        self.a, self.n = a, (n[0], 0, n[1])
+        self.L = abs(b[0] - a[0]) + abs(b[1] - a[1])
+        self.d = ((b[0] - a[0]) / self.L, (b[1] - a[1]) / self.L)
 
-def facade(a, b, floors, step=4.1, balcony=True, plain=False):
-    """Window bays along a wall from a to b, floors as (sill level, lit share)."""
-    L = abs(b[0] - a[0]) + abs(b[1] - a[1])
-    ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
-    nx, nz = -uz, ux
-    p = lambda u, y, o: (a[0] + ux * u + nx * o, y, a[1] + uz * u + nz * o)
+    def p(self, u, y, o=0):
+        return (self.a[0] + self.d[0] * u + self.n[0] * o, y, self.a[1] + self.d[1] * u + self.n[2] * o)
 
-    def quad(u0, u1, y0, y1, o, c, glow=False):
-        m.face([p(u0, y0, o), p(u1, y0, o), p(u1, y1, o), p(u0, y1, o)], c, glow)
-    n = max(1, int(L / step))
-    s = L / n
-    for y, lit in floors:
+    def rect(self, u0, u1, y0, y1, o, color, glow=False):
+        out([self.p(u0, y0, o), self.p(u1, y0, o), self.p(u1, y1, o), self.p(u0, y1, o)], color, self.n, glow)
+
+    def wall(self, y0, y1, color=WHITE, low=.8):
+        n = max(1, round(self.L / 9))
         for i in range(n):
-            u = s * (i + .5)
-            w = .82 if plain else 1.32
-            h0, h1 = y + (1.0 if plain else .12), y + 2.45
-            quad(u - w - .1, u + w + .1, h0 - .08, h1 + .1, .025, TRIM)
-            on = m.rng.random() < lit
-            g = m.pick(['3b4a50', '465860', '2f3c42', '54646a'], .1)
-            top = tone(g, .6)
-            if on:
-                c = m.rng.choice(['8d8068', '7b735f', '9a8a6c'])
-                quad(u - w, u + w, h0, h1, .05, [tone(c, .75), tone(c, .75), c, c], True)
-            else:
-                quad(u - w, u + w, h0, h1, .05, [tone(g, 1.35), tone(g, 1.25), top, top])
-            quad(u - .035, u + .035, h0, h1, .07, TRIM)
-            if not plain and balcony:
-                # Curtain edge behind the glass.
-                quad(u - w, u - w + .3, h0, h1, .06, 'b9b09c')
-        if balcony:
-            # Continuous balcony slab with a dark rail.
-            c = tone(TRIM, .95)
-            A, B = .5, L - .5
-            m.face([p(A, y - .14, 1.15), p(B, y - .14, 1.15), p(B, y + .08, 1.15), p(A, y + .08, 1.15)], c)
-            m.face([p(A, y + .08, 1.15), p(B, y + .08, 1.15), p(B, y + .08, 0), p(A, y + .08, 0)], '9c9585')
-            m.face([p(A, y - .14, 0), p(B, y - .14, 0), p(B, y - .14, 1.15), p(A, y - .14, 1.15)], '6e685c')
-            for e in (A, B):
-                m.face([p(e, y - .14, 0), p(e, y - .14, 1.15), p(e, y + 1.05, 1.15), p(e, y + 1.05, 0)], tone(CREAM, .85))
-            for h, k in ((1.0, .07), (.72, .035), (.46, .035), (.2, .035)):
-                quad(A, B, y + h, y + h + k, 1.13, '54584f')
-            for i in range(1, n):
-                m.face([p(s * i, y, 0), p(s * i, y, 1.1), p(s * i, y + 2.5, 1.1), p(s * i, y + 2.5, 0)], tone(CREAM, .8))
+            u, v = self.L * i / n, self.L * (i + 1) / n
+            c = tone(color, .95 + .08 * noise(u * .3, y1, self.a[0]))
+            out([self.p(u, y0), self.p(v, y0), self.p(v, y1), self.p(u, y1)], [tone(c, low)] * 2 + [c] * 2, self.n)
+
+    def stroke(self, u0, y0, u1, y1, o=.05, w=.13, color=TIMBER):
+        L = ((u1 - u0) ** 2 + (y1 - y0) ** 2) ** .5
+        a, b = -(y1 - y0) / L * w, (u1 - u0) / L * w
+        out([self.p(u0 - a, y0 - b, o), self.p(u1 - a, y1 - b, o), self.p(u1 + a, y1 + b, o), self.p(u0 + a, y0 + b, o)], color, self.n)
+
+
+def glass(lit):
+    if m.rng.random() < lit:
+        c = m.rng.choice(['9a8258', '8d8068', 'a48a5c'])
+        return [tone(c, .8)] * 2 + [c] * 2, True
+    g = m.pick(PANE, .1)
+    return [tone(g, 1.3)] * 2 + [tone(g, .65)] * 2, False
+
+
+def balconies(s, y0, floors, step=4.1):
+    """Dark timber bays with a balcony on every floor between white piers."""
+    n = max(1, round(s.L / step))
+    w = s.L / n
+    top = y0 + floors * FLOOR
+    s.rect(0, s.L, y0, top, .02, TIMBER)
+    for i in range(n + 1):
+        u = min(max(w * i, .22), s.L - .22)
+        s.rect(u - .22, u + .22, y0, top, 1.12, WHITE)
+        for d in (-.22, .22):
+            out([s.p(u + d, y0, 0), s.p(u + d, y0, 1.12), s.p(u + d, top, 1.12), s.p(u + d, top, 0)], tone(WHITE, .8), (s.d[0] * d, 0, s.d[1] * d))
+    for f in range(floors):
+        y = y0 + f * FLOOR
+        for i in range(n):
+            a, b = w * i + .22, w * (i + 1) - .22
+            c, lit = glass(.22)
+            s.rect(a + .35, b - .35, y + .1, y + 2.35, .06, c, lit)
+            s.rect((a + b) / 2 - .04, (a + b) / 2 + .04, y + .1, y + 2.35, .08, WHITE)
+            c = m.pick([RAIL, '74462f'], .06)
+            s.rect(a, b, y - .1, y + .95, 1.0, [tone(c, .8)] * 2 + [c] * 2)
+            out([s.p(a, y + .95, 1.0), s.p(b, y + .95, 1.0), s.p(b, y + .95, .85), s.p(a, y + .95, .85)], tone(c, 1.2), (0, 1, 0))
+
+
+def windows(s, y0, floors, step=4.4, timber=True):
+    n = max(1, round(s.L / step))
+    w = s.L / n
+    for f in range(floors):
+        y = y0 + f * FLOOR
+        for i in range(n):
+            c, lit = glass(.18)
+            s.rect(w * (i + .5) - .85, w * (i + .5) + .85, y + .9, y + 2.3, .04, c, lit)
+        if timber:
+            s.rect(0, s.L, y + 2.72, y + 2.92, .05, TIMBER)
+    if timber:
+        for i in range(n + 1):
+            u = min(max(w * i, .1), s.L - .1)
+            s.rect(u - .1, u + .1, y0, y0 + floors * FLOOR, .05, TIMBER)
+
+
+def gable_end(s, y0, y1, rise, floors):
+    """White end wall under a gable, braced with dark timbers."""
+    s.wall(y0, y1)
+    h = s.L / 2
+    out([s.p(0, y1), s.p(s.L, y1), s.p(h, y1 + rise)], WHITE, s.n)
+    for f in range(floors + 1):
+        s.stroke(0, y1 - f * FLOOR, s.L, y1 - f * FLOOR)
+    for u in (.12, h * .5, h, h * 1.5, s.L - .12):
+        s.stroke(u, y1 - floors * FLOOR, u, y1 + rise * (1 - abs(u - h) / h) * .97)
+    for f in range(floors):
+        for i in range(4):
+            if (i + f) % 2:
+                continue
+            a, b = h * .5 * i, h * .5 * (i + 1)
+            if i > 1:
+                a, b = b, a
+            s.stroke(a, y1 - (f + 1) * FLOOR, b, y1 - f * FLOOR, w=.1)
+
+
+def wing(axis, lo, hi, mid, half, y0, floors, low, rise):
+    """Wing with its long sides along x or z; returns the four wall planes."""
+    y1 = y0 + floors * FLOOR
+    q = (lambda u, v: (u, v)) if axis == 'x' else (lambda u, v: (v, u))
+    n = (lambda u, v: (u, v)) if axis == 'x' else (lambda u, v: (v, u))
+    sides = {}
+    for key, a, b, d in (('+', (lo, mid + half), (hi, mid + half), (0, 1)), ('-', (lo, mid - half), (hi, mid - half), (0, -1)),
+                         ('hi', (hi, mid - half), (hi, mid + half), (1, 0)), ('lo', (lo, mid - half), (lo, mid + half), (-1, 0))):
+        sides[key] = Side(q(*a), q(*b), n(*d))
+        sides[key].rect(0, sides[key].L, low, y0, .12, [tone(STONE, .6)] * 2 + [STONE] * 2)
+    return sides, y1
+
+
+def stair_tower(x0, x1, z0, z1, low, y, slit=None):
+    """White windowless tower with a small green hipped cap."""
+    for a, b, n in (((x0, z1), (x1, z1), (0, 1)), ((x0, z0), (x1, z0), (0, -1)), ((x1, z0), (x1, z1), (1, 0)), ((x0, z0), (x0, z1), (-1, 0))):
+        s = Side(a, b, n)
+        s.wall(low, y, 'f0efea', .84)
+        if slit == n:
+            s.rect(s.L / 2 - .45, s.L / 2 + .45, y - 14, y - 3.5, .04, PANE[0])
+        s.rect(-.05, s.L + .05, y - .9, y, .06, tone(GREEN, .8))
+    cap(x0, x1, z0, z1, y, 2.2)
+
+
+def cap(x0, x1, z0, z1, y, rise, over=.45):
+    x0, x1, z0, z1 = x0 - over, x1 + over, z0 - over, z1 + over
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    ps = [(x0, z1), (x1, z1), (x1, z0), (x0, z0)]
+    for i, (a, b) in enumerate(zip(ps, ps[1:] + ps[:1])):
+        n = ((a[0] + b[0]) / 2 - cx, 1, (a[1] + b[1]) / 2 - cz)
+        out([(a[0], y, a[1]), (b[0], y, b[1]), (cx, y + rise, cz)], tone(GREEN, 1 + .08 * (i % 2)), n)
+        out([(a[0], y - .3, a[1]), (b[0], y - .3, b[1]), (b[0], y, b[1]), (a[0], y, a[1])], tone(GREEN, .7), (n[0], 0, n[2]))
 
 
 def roof(axis, lo, hi, mid, half, y, rise, hip0=True, hip1=True, over=1.0):
@@ -136,175 +204,215 @@ def roof(axis, lo, hi, mid, half, y, rise, hip0=True, hip1=True, over=1.0):
     m.beam(P(r0, mid, top + .06), P(r1, mid, top + .06), .34, .22, '35563f')
 
 
-def dormer(x, z, y, w, d, side=1):
-    """Gabled dormer in the front slope, window towards +Z (side 1) or along x."""
-    m.at(x, y, z, 0 if side == 1 else side * pi / 2)
-    m.block(-w / 2, w / 2, -.4, 1.75, -d, 0, CREAM, 'sew')
-    m.face([(-w / 2, 1.75, 0), (w / 2, 1.75, 0), (0, 2.95, 0)], CREAM)
-    m.face([(-w * .3, .25, .03), (w * .3, .25, .03), (w * .3, 1.65, .03), (-w * .3, 1.65, .03)], TRIM)
-    m.face([(-w * .25, .35, .05), (w * .25, .35, .05), (w * .25, 1.55, .05), (-w * .25, 1.55, .05)], ['8d8068'] * 4, True)
-    for s in (-1, 1):
-        o = w / 2 + .3
-        m.face([(s * o, 1.5, .35), (0, 3.1, .35), (0, 3.1, -d - .6), (s * o, 1.5, -d)], [GREEN, tone(GREEN, 1.12), GREEN, GREEN])
-        m.face([(s * o, 1.32, .36), (0, 2.92, .36), (0, 3.12, .36), (s * o, 1.52, .36)], TRIM)
-    m.at()
-
-
-FL = [(FLOOR * i, .24) for i in range(5)]
-UPPER = FL[1:]
-
-
-def main_wing():
-    m.at()
-    x0, x1, zb, zf = -80, 62, -17, 1
-    # Front between the wings, left and right of the lobby.
-    for a, b in ((-58, -13), (13, 42)):
-        wall((a, zf), (b, zf), -5, EAVE)
-        facade((a, zf), (b, zf), UPPER)
-        if a > 0:
-            facade((a, zf), (b, zf), [(0, .75), (-FLOOR, .6)], 4.1, False)
-        if a < 0:
-            m.block(a, b, -1, 2.7, zf, zf + .16, BASE, 'st')
-        m.block(a, b, 2.72, 2.95, zf, zf + .22, TRIM, 'st')
-    wall((x1, zb), (x0, zb), -2, EAVE)
-    facade((x1, zb), (x0, zb), [(y, .2) for y, _ in FL[2:]], 4.7, False, True)
-    roof('x', x0, x1, (zb + zf) / 2, (zf - zb) / 2, EAVE, 5.4)
-    for x in (-50, -39, -28, 24, 34):
-        dormer(x, zf - 1.7, EAVE + 1.0, 2.7, 3.4)
-
-
-def wing(x0, x1, z1, low, deep):
-    """Side wing towards the valley, its two lower floors open as the ground falls."""
-    m.at()
-    z0, zb = 1, -17
-    floors = lambda k: [(FLOOR * i, .24) for i in range(k, 5)]
-    for a, b, inner in (((x1, z1), (x1, zb if x1 > 0 else z0), x1 < 0), ((x0, zb if x0 < -60 else z0), (x0, z1), x0 > 0)):
-        wall(a, b, low, EAVE)
-        facade(a, b, floors(-deep), 4.1, inner, not inner)
-    wall((x0, z1), (x1, z1), low, EAVE)
-    m.block(x0 - .12, x1 + .12, low, -deep * FLOOR - .25, z0 + 3, z1 + .14, BASE, 'sewt')
-    facade((x0 + 1, z1), (x1 - 1, z1), floors(-deep), 4.1)
-    facade((x0 + 1, z1 + .14), (x1 - 1, z1 + .14), [(-(deep + 1) * FLOOR, .5)], 4.1, False)
-    mid, half = (x0 + x1) / 2, (x1 - x0) / 2
-    roof('z', -8, z1, mid, half, EAVE + .02, 5.4 * (half + 1) / 10, False, True)
-    dormer(mid, z1 - .9, EAVE + .9, 3.4, 4.2)
-
-
-def lobby():
-    """Projecting lobby with a taller hipped roof, porch and the hot spring mark."""
-    m.at()
-    x, z0, z1, h = 13, 1, 13, 10.2
-    top = EAVE + 1.6
-    for a, b in (((-x, z0), (-x, z1 - 3)), ((-x, z1 - 3), (-x + 4, z1)), ((-x + 4, z1), (x - 4, z1)), ((x - 4, z1), (x, z1 - 3)), ((x, z1 - 3), (x, z0))):
-        wall(a, b, -5, top)
-        L = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5
-        ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
-        p = lambda u, y, o: (a[0] + ux * u - uz * o, y, a[1] + uz * u + ux * o)
-        n = max(1, round(L / 3))
-        # Two storey lobby glazing with mullions, guest lounge windows above.
+def glazed_gable(x, w, z, eave, apex, foot, back, cols, over=.9):
+    """Steep green gable towards the court over a timber and glass front."""
+    a, b = x - w / 2, x + w / 2
+    s = Side((a, z), (b, z), (0, 1))
+    line = lambda u: eave + (apex - eave) * (1 - abs(u - w / 2) / (w / 2))
+    for i in range(cols):
+        u, v = w * i / cols, w * (i + 1) / cols
+        lo = foot + .5
+        while lo < max(line(u), line(v)) - .05:
+            hi = lo + 2.9
+            shape = [(u, lo), (v, lo), (v, hi), (u, hi)]
+            pane = []
+            for p, q in zip(shape, shape[1:] + shape[:1]):
+                e, g = line(p[0]) - p[1], line(q[0]) - q[1]
+                if e >= 0:
+                    pane.append(p)
+                if e * g < 0:
+                    pane.append((p[0] + (q[0] - p[0]) * e / (e - g), p[1] + (q[1] - p[1]) * e / (e - g)))
+            c, lit = glass(.45 if lo < foot + 4 else .15)
+            if len(pane) > 2:
+                out([s.p(*p, .02) for p in pane], c[1] if len(pane) != 4 else c, s.n, lit)
+            if min(line(u), line(v)) > lo + .1:
+                s.rect(u, v, lo - .09, lo + .09, .07, TIMBER)
+            lo = hi
+    s.rect(0, w, foot - 3, foot + .5, .05, STONE)
+    for i in range(cols + 1):
+        u = w * i / cols
+        s.rect(max(0, u - .1), min(w, u + .1), foot, line(u), .09, TIMBER)
+    for d in (-1, 1):
+        o = w / 2 + over
+        ey = eave - (apex - eave) * over / (w / 2)
+        n = 6
         for i in range(n):
-            u0, u1 = .35 + (L - .7) * i / n, .35 + (L - .7) * (i + 1) / n
-            for y0, y1, g in ((.25, 2.9, 1), (3.1, 5.9, 1), (7.3, 9.6, i % 2), (10.45, 12.75, 0), (13.6, 15.9, i % 2 == 0)):
-                m.face([p(u0 - .02, y0 - .1, .04), p(u1 + .02, y0 - .1, .04), p(u1 + .02, y1 + .1, .04), p(u0 - .02, y1 + .1, .04)], '6f5a43' if y0 < 6 else TRIM)
-                c = ['a08357', 'a08357', '6f6450', '6f6450'] if g else ['566a72', '566a72', '2c383e', '2c383e']
-                m.face([p(u0 + .1, y0, .07), p(u1 - .1, y0, .07), p(u1 - .1, y1, .07), p(u0 + .1, y1, .07)], c, bool(g))
-        for y in (6.35, 16.5):
-            m.face([p(0, y, .25), p(L, y, .25), p(L, y + .4, .25), p(0, y + .4, .25)], TRIM)
-            m.face([p(0, y + .4, .25), p(L, y + .4, .25), p(L, y + .4, 0), p(0, y + .4, 0)], TRIM)
-    # Eight sided green roof rising to a short ridge.
-    out = [(-x - 1, z0 - 8), (-x - 1, z1 - 2.6), (-x + 3.6, z1 + 1), (x - 3.6, z1 + 1), (x + 1, z1 - 2.6), (x + 1, z0 - 8)]
-    apex = [(-3.5, -1), (3.5, -1)]
-    y = top
-    for i, (a, b) in enumerate(zip(out, out[1:])):
-        t0, t1 = (apex[0], apex[0]) if i < 2 else (apex[0], apex[1]) if i == 2 else (apex[1], apex[1])
-        k = max(2, round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5 / 1.2))
-        for j in range(k):
-            u, v = j / k, (j + 1) / k
-            f = lambda s, t, h0: (s[0] + (t[0] - s[0]) * h0, s[1] + (t[1] - s[1]) * h0)
-            q0, q1, r0, r1 = f(a, b, u), f(a, b, v), f(t0, t1, u), f(t0, t1, v)
-            c = tone(GREEN, .92 if j % 2 else 1.1)
-            m.face([(q0[0], y, q0[1]), (q1[0], y, q1[1]), (r1[0], y + 6.4, r1[1]), (r0[0], y + 6.4, r0[1])], [tone(c, .88)] * 2 + [tone(c, 1.1)] * 2)
-        m.face([(a[0], y - .4, a[1]), (b[0], y - .4, b[1]), (b[0], y + .02, b[1]), (a[0], y + .02, a[1])], 'd8d2c0')
-        c0, c1 = ((a[0] * .92, a[1] - 1), (b[0] * .92, b[1] - 1))
-        m.face([(a[0], y - .4, a[1]), (b[0], y - .4, b[1]), (c1[0], y - .4, c1[1]), (c0[0], y - .4, c0[1])], '7d7767')
-        m.tube([(b[0], y + .05, b[1]), (t1[0], y + 6.45, t1[1])], [.13, .13], '35563f', 4)
-    m.beam((-3.6, y + 6.5, -1), (3.6, y + 6.5, -1), .34, .24, '35563f')
-    # Hot spring mark: a bowl line with three rising wisps.
-    cy, z = 14.9, z1 + .32
-    disc = [(1.25 * cos(i * tau / 20), cy + 1.25 * sin(i * tau / 20), z) for i in range(20)]
-    m.face(disc, 'a8463a')
-    for i in range(14):
-        a, b = pi * (1.02 + .96 * i / 14), pi * (1.02 + .96 * (i + 1) / 14)
-        m.face([(r * cos(t) * 1.15, cy - .05 + r * sin(t) * .8, z + .03) for r, t in ((.92, a), (.92, b), (.76, b), (.76, a))], 'fff3dc', True)
-    for u, s in ((-.36, .8), (0, 1), (.36, .8)):
-        for k in range(6):
-            f = lambda t: (u + .09 * sin(t * 6.3), cy - .45 + s * 1.15 * t)
-            (a, b), (c, d) = f(k / 6), f((k + 1) / 6)
-            m.face([(a - .06, b, z + .03), (a + .06, b, z + .03), (c + .06, d, z + .03), (c - .06, d, z + .03)], 'fff3dc', True)
-    # Porch on stone piers over the turning loop.
-    y = 4.4
-    m.block(-8, 8, y, y + .75, z1 + .3, z1 + 8.5, 'cfc7b3', 'snewt')
-    m.face([(-8, y, z1 + .3), (8, y, z1 + .3), (8, y, z1 + 8.5), (-8, y, z1 + 8.5)], '8d8675')
-    m.block(-8.25, 8.25, y + .75, y + .95, z1 + .3, z1 + 8.75, GREEN, 'sewt')
-    for px in (-6.8, 0, 6.8):
-        for pz in (z1 + 7.4,):
-            m.block(px - .42, px + .42, -5.5, y, pz - .42, pz + .42, 'a89d89', 'snew')
-            m.block(px - .55, px + .55, -5.5, .9, pz - .55, pz + .55, BASE, 'snewt')
-    for px in (-5, -1.7, 1.7, 5):
-        for pz in (z1 + 2.5, z1 + 5.5):
-            m.face([(px - .3, y - .03, pz - .3), (px + .3, y - .03, pz - .3), (px + .3, y - .03, pz + .3), (px - .3, y - .03, pz + .3)], 'ffe6b4', True)
-    # Porch floor, steps and planted walls that hold the drive.
-    m.block(-14, 14, -7, -.02, z1 - 4, z1 + 9.5, 'a79c89', 't')
-    front = z1 + 9.5
-    for a, b in (((-14, front), (-3.4, front)), ((3.4, front), (14, front)), ((14, front), (14, z1 - 4)), ((-14, z1 - 4), (-14, front))):
-        m.rubble(a, b, -6.6, .02, 1.0, depth=.14)
-    for s in (-1, 1):
-        m.block(min(s * 3.0, s * 3.45), max(s * 3.0, s * 3.45), -.1, 1.0, front - .4, front, 'b9b2a2', 'snewt')
-        for a, b in ((3.45, 14),):
-            for h in (.5, .95):
-                m.tube([(s * a, h, front - .1), (s * b, h, front - .1)], [.035, .035], '54584f', 4)
-    for i in range(38):
-        y = -.17 * (i + 1) - .02
-        m.block(-3, 3, y - .5, y, front + .31 * i, front + .31 * (i + 1), m.pick(['b5ab98', 'aba18e'], .04), 'sewt')
-    for s in (-1, 1):
-        m.block(min(s * 9, s * 13.6), max(s * 9, s * 13.6), -.1, .65, z1 + 8, z1 + 9.2, BASE, 'snewt')
-        for i in range(5):
-            m.rock((s * (9.6 + .85 * i), .55, z1 + 8.6), (1.2, .8, 1.1), m.pick(['4d6538', '5b7340', '6f7c44']), 6, 2)
+            z0, z1 = back + (z + 1.3 - back) * i / n, back + (z + 1.3 - back) * (i + 1) / n
+            c = tone(GREEN, .93 if i % 2 else 1.07)
+            out([(x + d * o, ey, z0), (x + d * o, ey, z1), (x, apex + .25, z1), (x, apex + .25, z0)], [tone(c, .88)] * 2 + [tone(c, 1.1)] * 2, (d, 1, 0))
+        out([(x + d * o, ey - .55, z + 1.32), (x, apex - .35, z + 1.32), (x, apex + .27, z + 1.32), (x + d * o, ey, z + 1.32)], TIMBER, (0, 0, 1))
+        out([(x + d * o, ey - .05, back), (x + d * o, ey - .05, z + 1.3), (x, apex + .18, z + 1.3), (x, apex + .18, back)], '6a5444', (-d, -1, 0))
+        t = Side((x + d * w / 2, back), (x + d * w / 2, z), (d, 0))
+        t.rect(0, t.L, foot - 2, eave, 0, TIMBER)
 
 
-def drive(draw=True):
-    """Asphalt drive with kerbs, laid on the slope from the porch to the lower gate."""
-    m.at()
-    path = [(-13, 17.5), (-24, 17.8), (-36, 18.5), (-45, 21.5), (-49, 28), (-46, 36), (-38, 43), (-27, 48)]
-    pts = []
-    for i, (p, q) in enumerate(zip(path, path[1:])):
-        for k in range(3):
-            pts.append((p[0] + (q[0] - p[0]) * k / 3, p[1] + (q[1] - p[1]) * k / 3))
-    rows = []
-    for i, (x, z) in enumerate(pts):
-        a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
-        dx, dz = b[0] - a[0], b[1] - a[1]
-        d = (dx * dx + dz * dz) ** .5
-        nx, nz = -dz / d * 3.1, dx / d * 3.1
-        y = max(hill(x + s * nx, z + s * nz) for s in (-1, 0, 1)) + .12
-        rows.append([(x - nx, z - nz), (x + nx, z + nz), y])
-    for i in range(len(rows)):
-        t = max(0, 1 - i / 7)
-        rows[i][2] = rows[i][2] * (1 - t) - .05 * t if rows[i][2] < 0 else rows[i][2]
-    if not draw:
-        return rows
-    for (a, b, y), (c, d, w) in zip(rows, rows[1:]):
-        g = m.pick(['5a5955', '605f5a', '555450'], .05)
-        m.face([(a[0], y, a[1]), (c[0], w, c[1]), (d[0], w, d[1]), (b[0], y, b[1])], g)
-        for p, q in ((a, c), (b, d)):
-            m.beam((p[0], y + .05, p[1]), (q[0], w + .05, q[1]), .22, .3, 'b9b2a2')
-            m.face([(p[0], y - 2.4, p[1]), (q[0], w - 2.4, q[1]), (q[0], w, q[1]), (p[0], y, p[1])], [tone(BASE, .7)] * 2 + [BASE] * 2)
+def hall():
+    """Main hall: long roof with a clerestory, three small gables, porch and one great gable."""
+    f, wall, top = -3.0, 2.0, 10.4
+    s = Side((-29, wall), (29, wall), (0, 1))
+    s.wall(-4.5, top, TIMBER)
+    for i in range(16):
+        c, lit = glass(.3)
+        s.rect(.5 + i * 3.6, 3.7 + i * 3.6, 7.6, 9.7, .05, c, lit)
+    for x, n in ((-29, -1), (29, 1)):
+        e = Side((x, -21), (x, wall), (n, 0))
+        e.wall(-3, top, WHITE)
+        out([e.p(0, top), e.p(e.L, top), e.p(e.L / 2, top + 5.8)], TIMBER, e.n)
+    b = Side((-29, -21), (29, -21), (0, -1))
+    b.wall(-2, top, WHITE)
+    windows(b, 4.4, 2, 4.8, False)
+    roof('x', -30, 30, -9.5, 11.5, top, 5.8, False, False, 1.3)
+    # Lower roof between the gables and the clerestory.
+    for i in range(18):
+        x0, x1 = -13 + i * 41 / 18, -13 + (i + 1) * 41 / 18
+        c = tone(GREEN, .93 if i % 2 else 1.07)
+        out([(x0, 3.4, 10.4), (x1, 3.4, 10.4), (x1, 7.3, wall), (x0, 7.3, wall)], [tone(c, .88)] * 2 + [c] * 2, (0, 1, 1))
+    m.block(-13, 28, 3.0, 3.42, 10.1, 10.42, 'b9b5a8', 's')
+    for i, x in enumerate((21.6, 13.6, 5.6)):
+        glazed_gable(x, 7.2, 11.6 + .5 * i, 3.6, 8.0, f, wall, 4)
+    glazed_gable(-19.6, 14.6, 16.5, 2.0, 11.2, f, -2, 6, 1.2)
+    # Entrance under the lower roof.
+    s = Side((-11.5, 9.6), (1.8, 9.6), (0, 1))
+    s.rect(0, s.L, f - 2, f + .1, .1, STONE)
+    for i in range(6):
+        u = s.L * i / 6
+        s.rect(u + .08, u + s.L / 6 - .08, f + .1, f + 5.9, .02, ['a98d5c'] * 2 + ['8a7450'] * 2, True)
+        s.rect(u - .1, u + .1, f, f + 6.2, .06, TIMBER)
+    s.rect(0, s.L, f + 2.9, f + 3.15, .08, TIMBER)
+    # Slatted white canopy over the kerb.
+    m.block(-10.5, .8, f - 3, f + .04, 9.6, 18.4, 'a8a296', 'sewt')
+    for x in (-10, .3):
+        for z in (12.2, 17.6):
+            m.block(x - .16, x + .16, f, f + 3.5, z - .16, z + .16, WHITE, 'snew')
+        m.block(x - .12, x + .12, f + 3.4, f + 3.75, 9.8, 18.6, WHITE, 'snewt')
+    for i in range(15):
+        z = 10.2 + i * .58
+        m.block(-10.4, .7, f + 3.75, f + 3.95, z, z + .2, 'f0eee8', 'snt')
+    # Stone clad box on the roof with the sign.
+    m.block(-19, 0, 11.5, 18.4, -17, -5, 'a59e93', 'snewt', .85)
+    grid('a59e93', Side((-19, -5), (0, -5), (0, 1)), 11.8, 18.2, 9, 4)
+    grid('a59e93', Side((0, -17), (0, -5), (1, 0)), 11.8, 18.2, 6, 4)
+
+    class Paint:
+        @staticmethod
+        def quad(color, pts, glow=False, vary=0):
+            out(list(pts), color, (0, 0, 1), glow)
+    flat_text(Paint, '오색온천', -9.5, 14.4, -4.8, 2.9, '2f9d7c', .15, glow=True)
+
+
+def grid(color, s, y0, y1, n, rows):
+    """Uneven stone facing, one shade a stone."""
+    for i in range(n):
+        for j in range(rows):
+            u, v = s.L * i / n, s.L * (i + 1) / n
+            d = .1 if (i + j) % 2 else -.1
+            y, h = y0 + (y1 - y0) * j / rows, (y1 - y0) / rows
+            s.rect(max(0, u + d) + .03, min(s.L, v + d) - .03, y + .03, y + h - .03, .04, m.pick([color, tone(color, 1.12), tone(color, .86), 'a08f7c'], .06))
+
+
+def north_house():
+    """Pale stone block and the rubble tower between the hall and the north wing."""
+    s = Side((26.2, 12.6), (37.5, 12.6), (0, 1))
+    for q in (s, Side((26.2, -4), (26.2, 12.6), (-1, 0)), Side((37.5, -4), (37.5, 12.6), (1, 0))):
+        q.wall(-6.5, 6.6, PALE)
+        for y in range(-5, 7, 2):
+            q.rect(0, q.L, y, y + .05, .02, tone(PALE, .8))
+    m.face([(26.2, 6.6, 12.6), (37.5, 6.6, 12.6), (37.5, 6.6, -4), (26.2, 6.6, -4)], '8f8b82')
+    for h in (.45, .9):
+        m.tube([(26.4, 6.6 + h, 1), (26.4, 6.6 + h, 12.4), (37.3, 6.6 + h, 12.4), (37.3, 6.6 + h, -3)], [.05] * 4, '4a3a30', 4)
+    for u in (6.2, 8.8):
+        for y in (-.6, 2.4):
+            s.rect(u, u + 1.1, y, y + 1.4, .04, PANE[0])
+    s.rect(3.0, 10.4, -3.2, -1.3, .5, TIMBER)
+    s.rect(4, 9.6, -5, -3.2, .05, PANE[2])
+    x0, x1, z0, z1, y = 30, 36, -11, -5, 19.5
+    for a, b, n in (((x0, z1), (x1, z1), (0, 1)), ((x0, z0), (x1, z0), (0, -1)), ((x1, z0), (x1, z1), (1, 0)), ((x0, z0), (x0, z1), (-1, 0))):
+        q = Side(a, b, n)
+        q.wall(-2, y, '857d72')
+        grid('958c80', q, 5, y - 3.4, 5, 9)
+        q.rect(-.2, q.L + .2, y - 3.4, y - 3.0, .2, PALE)
+        q.rect(0, q.L, y - 3.0, y, .06, PALE)
+        for u in (.9, 3.4):
+            q.rect(u, u + 1.6, y - 2.6, y - .5, .1, PANE[1])
+    cap(x0, x1, z0, z1, y, 2.6, .7)
+
+
+def wings():
+    # North wing, balconies towards the court.
+    s, y = wing('z', -22, 54, 52, 7.6, -5, 5, -13, 4)
+    s['-'].wall(-5, y)
+    balconies(Side((44.4, 4), (44.4, 54), (-1, 0)), -5, 5)
+    # One more storey where the court drops away.
+    balconies(Side((44.4, 29), (44.4, 54), (-1, 0)), -8, 1)
+    s['+'].wall(-5, y)
+    windows(s['+'], -2, 4)
+    s['hi'].rect(0, s['hi'].L, -13, -8, .16, [tone(STONE, .6)] * 2 + [STONE] * 2)
+    gable_end(Side((44.4, 54.18), (59.6, 54.18), (0, 1)), -8, y, 4.2, 6)
+    s['lo'].wall(-5, y)
+    roof('z', -22, 54.8, 52, 7.6, y, 4.8, True, False, 1.3)
+    stair_tower(56.5, 62, 31, 37.5, -10, 15.4)
+    stair_tower(56.5, 62, -12, -6, 0, 15.4)
+    # Wing south of the hall, facing the court.
+    s, y = wing('x', -60, -29, -4.6, 6.6, 0, 4, -4, 4)
+    s['+'].wall(0, y)
+    balconies(s['+'], 0, 4)
+    s['-'].wall(0, y)
+    windows(s['-'], 3, 3)
+    roof('x', -66, -28, -4.6, 6.6, y, 4.4, True, False, 1.2)
+    stair_tower(-34.5, -29.5, -12, -6, 0, 17.5)
+    # Link along the south side and its tower.
+    s, y = wing('z', -8, 30, -67, 7, -3.4, 5, -9, 4)
+    for k in '+-':
+        s[k].wall(-3.4, y)
+        windows(s[k], -.4, 4)
+    roof('z', -8, 31, -67, 7, y, 4.4, True, False, 1.2)
+    stair_tower(-62.5, -56.8, 9, 15.5, -7, 18.5)
+    # End block: balconies to the valley, braced gable to the court.
+    s, y = wing('x', -73.5, -56.5, 36.6, 6.4, -6.4, 5, -13, 4)
+    s['+'].wall(-6.4, y)
+    balconies(s['+'], -6.4, 5)
+    s['-'].wall(-6.4, y)
+    gable_end(s['hi'], -6.4, y, 4, 5)
+    s['lo'].wall(-6.4, y)
+    roof('x', -73.5, -55.7, 36.6, 6.4, y, 4.6, False, False, 1.2)
+    stair_tower(-80.5, -73.6, 35, 43.5, -14, 17, (0, 1))
+
+
+def glasshouse():
+    """Vaulted pool hall in the court, white lattice over glass, on a rubble base."""
+    x0, x1, zc, r, h, y = -19, 18, 42.5, 7.6, 7.2, -8.6
+    n, k = 15, 8
+    arc = [(zc + r * cos(pi * .82 * j / k), y + h * sin(pi * .82 * j / k)) for j in range(k + 1)]
+    for i in range(n):
+        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        for (z, q), (w, p) in zip(arc, arc[1:]):
+            c = m.pick(['b9c6c6', 'c8d1cf', 'a9b9bb'], .06)
+            out([(a, q, z), (b, q, z), (b, p, w), (a, p, w)], c, (0, (q + p) / 2 - y, (z + w) / 2 - zc))
+    for i in range(n + 1):
+        a = x0 + (x1 - x0) * i / n
+        for (z, q), (w, p) in zip(arc, arc[1:]):
+            dz, dy = z - zc, q - y
+            out([(a - .07, q + .05, z + .04), (a + .07, q + .05, z + .04), (a + .07, p + .05, w), (a - .07, p + .05, w)], 'f4f4f0', (0, dy + .1, dz))
+    for z, q in arc[1:]:
+        out([(x0, q + .06, z + .07), (x1, q + .06, z + .07), (x1, q + .08, z - .07), (x0, q + .08, z - .07)], 'f4f4f0', (0, 1, 0))
+    # Long pale roof light behind the vault.
+    (z, q) = arc[-1]
+    for i in range(12):
+        a, b = x0 + (x1 - x0) * i / 12, x0 + (x1 - x0) * (i + 1) / 12
+        out([(a, q + .9, z + .2), (b, q + .9, z + .2), (b, q + .1, z - 4.6), (a, q + .1, z - 4.6)], m.pick(['b4bfcc', 'c3ccd6'], .05), (0, 1, 0))
+    for x, d in ((x0, -1), (x1, 1)):
+        out([(x, y, zc - r)] + [(x, q, z) for z, q in arc[::-1]], '9fb0b2', (d, 0, 0))
+        for j in range(1, 5):
+            z = zc - r + 2 * r * j / 5
+            t = max(0, 1 - ((z - zc) / r) ** 2) ** .5
+            out([(x + d * .05, y, z - .08), (x + d * .05, y, z + .08), (x + d * .05, y + h * t, z + .08), (x + d * .05, y + h * t, z - .08)], 'f4f4f0', (d, 0, 0))
+        Side((x, z0 := zc - r - 4.2), (x, zc - r + .4), (d, 0)).rect(0, 4.6, y - 3, q, 0, PALE)
+    Side((x0, zc - r - 4.2), (x1, zc - r - 4.2), (0, -1)).rect(0, x1 - x0, y - 2, q, 0, PALE)
+    for a, b in (((x0 - .4, zc + r + .4), (x1 + .4, zc + r + .4)), ((x1 + .4, zc + r + .4), (x1 + .4, zc - r)), ((x0 - .4, zc - r), (x0 - .4, zc + r + .4))):
+        m.rubble(a, b, y - 3.2, y + .1, 1.3, depth=.14)
 
 
 if __name__ == '__main__':
-    main_wing()
-    wing(-80, -58, 36, -8, 1)
-    wing(42, 62, 49, -13, 2)
-    lobby()
-    drive()
+    for part in (hall, north_house, wings, glasshouse):
+        part()
     m.save()
