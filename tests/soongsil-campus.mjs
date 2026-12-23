@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { decodeChunk } from '../src/chunk-format.js';
+import { decodeChunk, decodeHLOD } from '../src/chunk-format.js';
+import { minAreaRect } from '../src/footprint-metrics.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { ANCHOR, BUILDINGS, ENTRANCES } from '../scripts/lib/soongsil-buildings.mjs';
 
@@ -36,6 +37,19 @@ for (const [tile, rows] of Object.entries(retired)) for (const [index] of rows) 
   assert.equal(b.pts.length, l.pts.length * 2, l.id);
   assert.ok(Math.abs(roof(b) - l.top) < .2, `${l.id} roof ${roof(b)}`);
   assert.ok(b.hEst, l.id + ' height is an estimate');
+}
+// Seen from afar, every new lot is one block of its own size on its own ground.
+{
+  const manifest = json('public/chunks/manifest.json'), far = decodeHLOD(Uint8Array.from(readFileSync('public/' + manifest.hlod.file)).buffer);
+  assert.ok(far.every(b => b.w > 0 && b.d > 0), 'A far block has no size');
+  for (const l of lots) {
+    const { h } = tiles[l.tile][l.index], r = minAreaRect(l.pts.flat());
+    const own = far.filter(q => Math.abs(q.h - h) < .1 && Math.hypot(q.cx - r.cx, q.cz - r.cz) < .2);
+    assert.equal(own.length, 1, l.id + ' far blocks');
+    assert.ok(Math.abs(own[0].w * own[0].d - r.w * r.d) < 2, l.id + ' far block size');
+  }
+  const { stats, hlod } = manifest;
+  assert.equal(stats.initialBootBytes, stats.initial3x3Bytes + stats.initialTerrainBytes + hlod.bytes);
 }
 // No lot covers the site of the old Kyungsang Hall. 헐린 옛 경상관 자리
 assert.ok(!tiles['-5_15'].some(b => inside(-2020, 7762, corners(b))));
