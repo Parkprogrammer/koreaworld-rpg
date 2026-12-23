@@ -33,7 +33,7 @@ strip(4.6, -37.5, 38.9, x => h1(x) - 0.1, x => h2(x) - 0.35, 1.9); strip(-6.4, -
 function curtain(x0, x1, solid) {
   const z0 = front(x0), z1 = front(x1), L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), f = k.at(x0, z0, ry), n = Math.round(L / 1.55), X = u => x0 + (x1 - x0) * u / L;
   for (let i = 0; i < n; i++) {
-    const a = L * i / n, c = L * (i + 1) / n, ta = h1(X(a)) - 0.2, tc = h1(X(c)) - 0.2, m = X((a + c) / 2), stone = solid(m), door = !stone && Math.abs(m + 4.4) < 8 && Math.abs(m + 4.4) > 1;
+    const a = L * i / n, c = L * (i + 1) / n, ta = h1(X(a)) - 0.2, tc = h1(X(c)) - 0.2, m = X((a + c) / 2), stone = solid(m), door = !stone && Math.abs(m - 11.5) < 6 && Math.abs(m - 11.5) > 1;
     if (stone) { // coursed stone end with arcs like growth rings
       for (let j = 0; j < 8; j++) { const lo = 0.2 + j * 1.25, hi = lo + 1.23; if (lo > Math.min(ta, tc)) break; f.poly([[a + 0.01, lo, 0.02], [c - 0.01, lo, 0.02], [c - 0.01, Math.min(hi, tc), 0.02], [a + 0.01, Math.min(hi, ta), 0.02]], k.v(STONE, 0.1)); } f.poly([[a, 0, 0], [c, 0, 0], [c, tc, 0], [a, ta, 0]], lin(STONE_D, 0.6)); continue;
     }
@@ -48,18 +48,16 @@ function curtain(x0, x1, solid) {
   }
 }
 curtain(-37.5, -4.4, x => x < -27); curtain(-4.4, 38.9, x => x > 29);
-// ring reliefs on the west stone end
-{ const z0 = front(-37.5), ry = Math.atan2(-(front(-4.4) - z0), 33.1), f = k.at(-37.5, z0, ry); for (let r = 0; r < 6; r++) { const R = 0.7 + r * 0.62, c = [5.1, 4.9 + 0.08 * r]; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9, b = a + Math.PI / 9, w = 0.11, P = (q, t) => [c[0] + q * Math.cos(t) * 1.08, c[1] + q * Math.sin(t), 0.07]; f.poly([P(R, a), P(R + w, a), P(R + w, b), P(R, b)], lin(SOFFIT, 0.8 + 0.06 * r)); } } }
+// ring reliefs on the east stone end
+{ const z0 = front(28.9), ry = Math.atan2(-(front(38.9) - z0), 10), f = k.at(28.9, z0, ry); for (let r = 0; r < 6; r++) { const R = 0.7 + r * 0.62, c = [5, 6 + 0.08 * r]; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9, b = a + Math.PI / 9, w = 0.11, P = (q, t) => [c[0] + q * Math.cos(t) * 1.08, c[1] + q * Math.sin(t), 0.07]; f.poly([P(R, a), P(R + w, a), P(R + w, b), P(R, b)], lin(SOFFIT, 0.8 + 0.06 * r)); } } }
 
 // branching columns under the eave
 for (const x of [-26, -16, -6.4, 4, 14, 25, 35]) {
   const z = front(x) + 2.2, y = 4.6; k.cyl(x, z, -0.1, y, 0.34, 0.26, 8, BRANCH); k.cyl(x, z, -0.2, 0.35, 0.55, 0.5, 8, STONE_D, { cap: true });
   for (const [dx, dz] of [[-3.1, 0.4], [-1.2, -1.7], [1.3, 0.7], [3.1, -0.9]]) { const X = x + dx, t = h1(X) + 0.1, mid = [x + dx * 0.42, y + (t - y) * 0.5, z + dz * 0.4]; k.beam([x, y - 0.15, z], mid, 0.24, 0.24, BRANCH, { ends: '' }); k.beam(mid, [X, t, z + dz], 0.17, 0.17, BRANCH, { ends: '' }); k.beam(mid, [x + dx * 0.55, h1(x + dx * 0.55) + 0.1, z + dz * 1.5], 0.12, 0.12, BRANCH, { ends: '' }); }
 }
-// entrance canopy and name, drawn from plain strokes
-k.box(-13, 4.2, 3.2, 3.5, 16, 20.4, '#dfe2e0', { skip: '' }); for (const x of [-12.4, 3.6]) k.box(x - 0.1, x + 0.1, -0.2, 3.2, 19.8, 20, METAL, { skip: 'bt' }); for (let i = 0; i < 6; i++) k.box(-11.6 + i * 2.7, -10 + i * 2.7, 3.17, 3.2, 17.6, 17.8, '#f2ead6', { skip: 'nt', bucket: 2 });
-{ const S = { '원': [[2.2, 9, 5.8, 9], [2.2, 9, 1.8, 7.8], [1.8, 7.8, 2.4, 6.6], [2.4, 6.6, 5.6, 6.6], [5.6, 6.6, 6.2, 7.8], [6.2, 7.8, 5.8, 9], [0.8, 5.4, 7.2, 5.4], [4, 5.4, 4, 3.4], [6, 4.1, 8.8, 4.1], [8.8, 9.6, 8.8, 2.4], [1.6, 2.8, 1.6, 0.6], [1.6, 0.6, 9, 0.6]], '주': [[1.4, 9, 8.6, 9], [5, 9, 1.4, 5.4], [5, 8, 8.6, 5.4], [0.4, 3.9, 9.6, 3.9], [5, 3.9, 5, 0.2]], '역': [[2.6, 9.4, 4.8, 9.4], [2.6, 9.4, 1.2, 8.2], [1.2, 8.2, 1.2, 6.2], [1.2, 6.2, 2.6, 5], [2.6, 5, 4.8, 5], [4.8, 5, 6, 6.2], [6, 6.2, 6, 8.2], [6, 8.2, 4.8, 9.4], [6.1, 8.1, 8.8, 8.1], [6.1, 6.3, 8.8, 6.3], [8.8, 9.8, 8.8, 4], [1.6, 3.1, 8.8, 3.1], [8.8, 3.1, 8.8, 0]] };
-  [...'원주역'].forEach((g, i) => { for (const [a, b, c, d] of S[g]) { const s = 0.17, x = -7.7 + i * 2.05, y = 3.85, l = Math.hypot(c - a, d - b), nx = -(d - b) / l * 0.095, ny = (c - a) / l * 0.095, ex = (c - a) / l * 0.08, ey = (d - b) / l * 0.08, A = [x + a * s - ex, y + b * s - ey], B = [x + c * s + ex, y + d * s + ey]; k.poly([[A[0] + nx, A[1] + ny, 20.3], [A[0] - nx, A[1] - ny, 20.3], [B[0] - nx, B[1] - ny, 20.3], [B[0] + nx, B[1] + ny, 20.3]], lin('#e9eff2'), 2); } }); k.box(-8.1, -1.3, 3.72, 3.8, 20.1, 20.32, METAL, { skip: '' }); }
+// Canopy over the eastern doors. The game's own rail entrance, with its name board, stands on the west part of this front.
+k.box(4, 19, 4.3, 4.6, 14.2, 19.2, '#dfe2e0', { skip: '' }); for (const x of [4.6, 18.4]) k.box(x - 0.1, x + 0.1, -0.4, 4.3, 18.6, 18.8, METAL, { skip: 'bt' }); for (let i = 0; i < 5; i++) k.box(5.4 + i * 2.7, 7 + i * 2.7, 4.27, 4.3, 16.6, 16.8, '#f2ead6', { skip: 'nt', bucket: 2 });
 
 // sides and rear in long metal panels with ribbon windows
 function panelWall(x0, z0, x1, z1, y0, top, win = [6.8, 8.6]) {
