@@ -4,6 +4,7 @@
 //   closer than 24 m with every twig. The outline is the same at each level, so nothing changes shape on approach.
 //   Near trees cast the shadow of their own branches, down to thin twigs. The pooled trees cast the rest, and keep the knock-down poses (treeFalls) and the collisions: rows are read from their buffers.
 //   Leaves follow src/season.js: summer green, autumn colour, bare twigs from December. A few zelkova leaves stay on in winter, pines stay green.
+//   Only the trees in view are drawn, the others stand behind them in the buffer and still cast their shadow (inView).
 //   Cost: at most 2 draw calls per species in view. Phones on the low tier use one level (street) only, within 36 m.
 //   Species, heights and the exact branching are estimates; the city's street tree grid only gives the genus.
 import { treeWork } from './street-tree-work.js';
@@ -136,8 +137,9 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     m.customProgramCacheKey = () => 'street-tree-shadow' + high;
     mesh.customDepthMaterial = m;
     mesh.castShadow = true;
-    mesh.onBeforeShadow = () => g.setDrawRange(0, count);
-    mesh.onAfterShadow = () => g.setDrawRange(0, Infinity);
+    let drawn = 0;
+    mesh.onBeforeShadow = () => { g.setDrawRange(0, count); drawn = mesh.count; mesh.count = mesh.userData.all || drawn; };
+    mesh.onAfterShadow = () => { g.setDrawRange(0, Infinity); mesh.count = drawn; };
   }
 
   // Pictures arrive as flipped bitmaps, so an upload is a plain copy, and the bitmap goes once it is on the GPU. The atlas is too large to
@@ -282,7 +284,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
         for (let k = 0; k < 16; k++) im.instanceMatrix.array[at * 16 + k] = a[i + k];
       }
       for (const [im, n] of [[close, c], [street, s]]) if (im) {
-        im.count = n; im.visible = n > 0;
+        im.count = im.userData.all = n; im.visible = n > 0;
         im.instanceMatrix.clearUpdateRanges();
         if (n) { im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true; }
       }
@@ -290,9 +292,38 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     near.value[0] = cx = x; near.value[1] = cz = z; near.value[2] = radius;
   }
 
+  // The trees that the camera sees go to the front of the buffer. A fallen tree lies along its own up axis, so the sphere follows that.
+  // Any other camera (a mirror, a picture for the phone) gets all of them.
+  const V = new Float64Array(20), row = new Float32Array(16);
+  function sees(a, i) {
+    const h = Math.hypot(a[i + 4], a[i + 5], a[i + 6]), x = a[i + 12] + a[i + 4] / 2, y = a[i + 13] + a[i + 5] / 2, z = a[i + 14] + a[i + 6] / 2, r = -.85 * h - .5;
+    for (let k = 0; k < 20; k += 4) if (V[k] * x + V[k + 1] * y + V[k + 2] * z + V[k + 3] < r) return false;
+    return true;
+  }
+  function inView(camera) {
+    const p = camera.projectionMatrix.elements, w = camera.matrixWorldInverse.elements;
+    // the four side planes and the one the camera looks out of: w + x, w - x, w + y, w - y, w, unit length
+    for (let k = 0; k < 5; k++) {
+      const sign = k > 3 ? 0 : k & 1 ? -1 : 1, c = k >> 1 & 1, q = k * 4;
+      for (let j = 0; j < 4; j++) { V[q + j] = 0; for (let i = 0; i < 4; i++) V[q + j] += (p[i * 4 + 3] + sign * p[i * 4 + c]) * w[j * 4 + i]; }
+      const l = Math.hypot(V[q], V[q + 1], V[q + 2]) || 1; for (let j = 0; j < 4; j++) V[q + j] /= l;
+    }
+    for (const s of SPECIES) for (const im of kit[s]?.meshes || []) {
+      const all = im?.userData.all; if (!all) continue;
+      const a = im.instanceMatrix.array; let n = 0, from = all, to = 0;
+      for (let i = 0; i < all; i++) if (sees(a, i * 16)) {
+        if (i !== n) { row.set(a.subarray(i * 16, i * 16 + 16)); a.copyWithin(i * 16, n * 16, n * 16 + 16); a.set(row, n * 16); from = Math.min(from, n); to = i + 1; }
+        n++;
+      }
+      im.count = n;
+      if (to) { im.instanceMatrix.addUpdateRange(from * 16, (to - from) * 16); im.instanceMatrix.needsUpdate = true; }
+    }
+  }
+
   const before = scene.onBeforeRender;
   function prepare(renderer, target, camera, ...rest) {
     before?.call(this, renderer, target, camera, ...rest);
+    if (kit && camera !== G()?.camera) for (const s of SPECIES) for (const im of kit[s]?.meshes || []) if (im) im.count = im.userData.all || 0;
     if (!kit || camera !== G()?.camera) return;
     listen();
     let changed = !(Math.hypot(camera.position.x - cx, camera.position.z - cz) < STEP);
@@ -304,6 +335,8 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
       if (half === 'C' && seen[slot] !== im.instanceMatrix.version) { seen[slot] = im.instanceMatrix.version; changed = true; }
     }
     if (changed) sort(camera);
+    // The WebGPU renderer (it alone has drawsLists) does not ask for the shadow's own count, so there every tree stays.
+    if (renderer?.drawsLists === undefined) inView(camera);
   }
   scene.onBeforeRender = prepare;
 
@@ -317,7 +350,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   }, 1000);
 
   return {
-    get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.count || 0)])); },
+    get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.userData.all || 0)])); },
     dispose() {
       dead = 1; clearInterval(start); work.close();
       surface?.removeEventListener('webglcontextrestored', again);
