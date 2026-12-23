@@ -18,12 +18,12 @@ export function hash(x,y) {
 const strokes={
   T:'11 91/51 5a',H:'11 1a/91 9a/15 95',E:'91 11 1a 9a/15 75',S:'81 21 12 14 25 75 86 89 7a 1a',
   I:'51 5a',L:'11 1a 9a',A:'1a 51 9a/27 77',G:'81 21 12 19 2a 8a 86 56',R:'1a 11 71 82 84 75 15/55 9a',
-  N:'1a 11 9a 91',D:'11 61 83 88 6a 1a',Y:'11 55 91/55 5a',' ':'',
+  N:'1a 11 9a 91',D:'11 61 83 88 6a 1a 11',Y:'11 55 91/55 5a',' ':'',
 };
 function letters({face},side,uv,text,s,y,height,d,advance=11) {
   const k=height/9, start=s+(text.length*advance-1)*k/2;
   [...text].forEach((c,i)=>{
-    for(const path of strokes[c].split('/'))for(const quad of signStrips(path,.62))
+    for(const path of strokes[c].split('/'))for(const quad of signStrips(path,.8))
       face(quad.map(([u,v])=>side.p(start-(advance*i+u)*k,y+height+(v+1)*k,d)),uv('light'));
   });
 }
@@ -44,7 +44,7 @@ function room(k) {
 
 export async function shilla(site,plan) {
   const {x,z}=site;
-  const {cell,uv,png}=displayAtlas(768,512);
+  const {cell,uv,png}=displayAtlas(512,512);
   // One tile is one bay by one floor. The bond closes on all four edges.
   const cols=20, rows=48;
   for(let n=0;n<2;n++)cell('brick'+n,0,n*196,260+4,196,(u,v,i,j)=>{
@@ -70,20 +70,20 @@ export async function shilla(site,plan) {
     const rib=[.62,1,1.16,.96,.66,.5][i%6], lap=j%5===4?.78:1;
     return pair(mix([78,92,94],[104,118,118],hash(floor(i/6),floor(j/5))).map(c=>c*rib*lap),[4,5,6]);
   });
-  cell('rafter',516,0,248,24,(u,v,i,j)=>{
+  cell('rafter',268,136,240,24,(u,v,i,j)=>{
     const end=(i%8-3.5)**2+(j-12)**2<9;
     if(j<5)return pair(i%8<5?[92,100,98]:[58,66,66],[5,6,6]);
     return pair(end?[206,186,120]:j>17?[150,64,44]:[40,96,78],[24,20,12]);
   });
-  cell('lattice',516,28,120,84,(u,v,i,j)=>{
+  cell('lattice',268,164,120,84,(u,v,i,j)=>{
     const leaf=i%29, frame=leaf<2||j<3||j>76, foot=j>58;
     if(frame)return pair([44,84,70],[14,16,12]);
     if(foot)return pair(j<61?[36,66,56]:[58,104,86],[16,20,15]);
     const bar=leaf%5===1||j%6===2;
     return pair(bar?[70,108,92]:[214,210,192],bar?[86,62,36]:[244,190,116]);
   });
-  cell('wall',640,28,60,84,(u,v,i,j)=>pair(j>66?[142,136,124]:[204,190,152],[30,24,16]));
-  light(cell)('light',704,28,60,20);
+  cell('wall',392,164,60,84,(u,v,i,j)=>pair(j>66?[142,136,124]:[204,190,152],[30,24,16]));
+  light(cell)('light',456,164,52,20);
   const mesh=retailMesh(site.id,x,z,{unitsPerMetre:180,roughness:.62,metallic:0,receiveShadow:true,meshopt:false});
   const {face,strip,roof,block,detail}=mesh;
   const world=([a,b])=>[x+a,z+b];
