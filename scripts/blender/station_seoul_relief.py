@@ -86,6 +86,9 @@ def old(shell, steel, wall, glass, lights):
             for k in range(10):
                 w = 1.62 if k % 2 else 1.2
                 boss(wall, x, 3.42+1.02*k, side*28.41, (0, side), w, .56, .1, 'rock', 'tbs')
+        for k in range(10):
+            w = 1.62 if k % 2 else 1.1
+            boss(wall, 12.5, 3.42+1.02*k, side*(28.41-w/2), W, w, .56, .1, 'rock', 'tbs')
         # Dentils carried on small brackets along the eaves.
         for i in range(9):
             boss(wall, 35.7, 13.28, side*(9.75+i*.95), E, .3, .32, .42, 'cream', 'bs')
@@ -383,8 +386,7 @@ def ktx(shell, steel, wall, glass, lights, letters):
     wall.block(-120.9, 3.2, 120, 5.6, .34, 24, 'roof')
     boss(steel, -123.7, 3.16, 120, W, 24, .42, .14, 'alloy', 'tbs')
     lights.block(-122.9, 3.13, 120, .16, .05, 22, 'white')
-    for j in range(5):
-        z = 110+5*j
+    for z in [109, 115.6, 124.4, 131]:
         rod(steel, (-118.1, 6.6, z), (-123.2, 3.52, z), .14, 'alloy')
         steel.block(-120.9, 3.02, z, 5.4, .18, .2, 'frame')
     letters('서울역', x-.14, 5.3, 120, W, .36)
