@@ -227,7 +227,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./han-parts.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
-    assert.deepEqual(imps, ['./prop-levels.js']);
+    assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
   } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }

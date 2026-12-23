@@ -120,7 +120,7 @@ try {
     await check(expected);
     if (label === 'convTable') {
       const mesh = scene.getObjectByName('conv-tables');
-      const shader = { uniforms: {}, vertexShader: '' }, version = mesh.instanceMatrix.version;
+      const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }, version = mesh.instanceMatrix.version;
       mesh.material.onBeforeCompile(shader);
       for (const mode of ['rain', 'snow', 'clear']) {
         globalThis.__game.weather.mode = mode;

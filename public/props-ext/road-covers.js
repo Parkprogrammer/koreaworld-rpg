@@ -17,6 +17,7 @@ export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul
 export const KIND = [[.9, .9, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide']]; // kind 7: bollard (own mesh). Repairs and cracks belong to the road shader, which snow and rain cover
 import { paintedCrossings } from '../npc/crosswalk.js';
 import { restCanvas } from '../lib/canvas-rest.js';
+import { streetLit } from '../app-ext/prop-wear.js';
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
 //   paved(x, z) -> pavement height or null (pavement, not road or paint, no building, no solid furniture)
@@ -205,7 +206,7 @@ export function createRoadCovers({ THREE }, scene) {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBY;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat bd = 1. - smoothstep(.04, .26, vBY);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .09, .08), bd * .7);\nroughnessFactor = max(roughnessFactor, bd * .9);');
       };
       bm.customProgramCacheKey = () => 'road-bollard-v1';
-      bol = new THREE.InstancedMesh(bg, bm, BMAX); bol.name = 'crossing-bollards'; bol.count = 0; bol.frustumCulled = false; bol.castShadow = true; bol.receiveShadow = true;
+      bol = new THREE.InstancedMesh(bg, streetLit(bm), BMAX); bol.name = 'crossing-bollards'; bol.count = 0; bol.frustumCulled = false; bol.castShadow = true; bol.receiveShadow = true;
     }
     // words cast into the covers: sewage, storm water, telecom, power, water valve (generic lettering, 320 x 40 px)
     {

@@ -4,7 +4,7 @@
 // signal lenses and drawn text fit without a change. Arrays are linear colours that a shader or a texture relies on.
 import { geometry } from './prop-shape.js';
 import { attachLevels } from './prop-levels.js';
-import { wearProp } from './prop-wear.js';
+import { streetLit, wearProp } from './prop-wear.js';
 
 const T = Math.PI * 2, GALV = '#a9aeb2', ZINC = '#8f969b', DARK = '#34393e', IRON = '#25292c', CONC = '#a5a199', BLACK = '#17191b', WHITE = [1, 1, 1];
 const ring = (n, f, phase = 0) => { for (let k = 0; k < n; k++) f((k + phase) / n * T, k); };
@@ -731,7 +731,7 @@ function lightLens(m) {
 }
 export const roadLevels = (THREE, scene, mesh, name, split) => {
   if (name === 'pole') lightLens(mesh.material);
-  if (WEAR[name]) wearProp(mesh.material, WEAR[name]);
+  if (WEAR[name]) wearProp(mesh.material, WEAR[name]); else streetLit(mesh.material);
   return attachLevels({ scene, mesh, split, hi: () => shared(THREE, name, 0), far: () => shared(THREE, name, 2) });
 };
 // Seconds left to cross. Seoul's signals show them for the whole walk light (mediahub.seoul.go.kr/archives/2013423). The lit bars join

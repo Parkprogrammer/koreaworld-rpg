@@ -11,6 +11,7 @@
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
 import { drawBagPrint } from './street-clutter.js';
 import { restCanvas } from '../lib/canvas-rest.js';
+import { streetLit } from '../app-ext/prop-wear.js';
 const R = 230, MAX = { bag: 900, box: 260, bin: 260 };
 
 // deterministic 0..1
@@ -118,7 +119,7 @@ export function createNightTrash({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), meshes = {}, o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, built = false, print = null;
   const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 })) => {
-    const m = new THREE.InstancedMesh(geo, mat, MAX[name]);
+    const m = new THREE.InstancedMesh(geo, streetLit(mat), MAX[name]);
     m.name = 'night-trash-' + name; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
     return m;
   };

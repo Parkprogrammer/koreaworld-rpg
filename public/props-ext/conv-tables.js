@@ -12,6 +12,7 @@ import { hash, isBldg, pip } from './alley-life.js';
 import { toGeometry } from '../props/shop-alley-kit.js';
 import { levels, patch, tint } from '../props/prop-dress.js';
 import { parasolSet, shape } from '../props/shop-alley-shapes.js';
+import { streetLit } from '../app-ext/prop-wear.js';
 import { atPorch, frontFace, trackShopFurniture } from './shop-ac.js';
 const R = 180, MAX = 240;
 export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?ELEVEN|이마트24|emart24|미니스톱|씨스페이스|스토리웨이)|편의점/i.test(String(name || '').trim());
@@ -71,7 +72,7 @@ export function createConvTables({ THREE }, scene) {
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
       patch(mat, 'conv-tables-tint', 'attribute float aTint;\nuniform float uFold;', [['color_vertex', tint('(aTint > 1.5 && max(iCol.r, iCol.b) > 2.5 * iCol.g ? 0. : min(aTint, 1.))')],
         ['begin_vertex', '#include <begin_vertex>\nfloat fk = uFold * min(aTint, 1.);\ntransformed.xz *= mix(1., .1, fk);\ntransformed.y = mix(transformed.y, 2.43 - (2.43 - transformed.y) * 2.6, fk);']], sh => { sh.uniforms.uFold = uFold; });
-      furn = new THREE.InstancedMesh(furnitureGeometry(THREE, 1), mat, MAX); furn.name = 'conv-tables'; furn.frustumCulled = false; furn.castShadow = true;
+      furn = new THREE.InstancedMesh(furnitureGeometry(THREE, 1), streetLit(mat), MAX); furn.name = 'conv-tables'; furn.frustumCulled = false; furn.castShadow = true;
       furn.setColorAt(0, col.set(1, 1, 1));
       scene.add(furn); lods = levels(scene, furn, () => furnitureGeometry(THREE, 2), furnitureGeometry(THREE, 0));
     }
