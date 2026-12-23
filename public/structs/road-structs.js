@@ -1289,8 +1289,8 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0, um) => {
-    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, runs = [];
+  const tube = (P, Y, W, H0, um, hood) => { // hood: the first 13.4 m behind an open-hillside portal stand under its roof (tunnel-detail.js draws the lining)
+    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, HS = plen(P) / (Q.length - 1), EO = hood ? 1.2 : .45, runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
       const ok = i < Q.length && inCh([(Q[i][0] + Q[i - 1][0]) / 2, (Q[i][1] + Q[i - 1][1]) / 2]);
@@ -1298,21 +1298,21 @@ function build(items, ch, [B, ways]) {
       if (!ok && a >= 0) { runs.push([a, i]); a = -1; }
     }
     for (const [i0, i1] of runs) {
-      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
+      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && (hood[0] && i + i0 < 13.4 / HS || hood[1] && Q.length - 1 - i - i0 < 13.4 / HS) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       ext(q, h, [[-h2, 0], [h2, 0]], ASP);
-      for (const o of um ? [-3.275,3.425] : [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
       ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW);
       ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
-      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
+      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
         for (const o of [h2 - .5, .5 - h2]) box(B, x - uz * o, y + hc - .35, z + ux * o, 1.2, .14, .3, LAMP, ux, uz, -1);
-        for (let k = 1; k < nL; k++) { const o = -h2 + .6 + (W - 1.2) * k / nL; box(B, x - uz * o, y + .01, z + ux * o, 3, .02, .14, WHT, ux, uz, -1); }
+        for (let k = 1; k < nL; k++) { const o = -h2 + EO + .15 + (W - 2 * EO - .3) * k / nL; box(B, x - uz * o, y + .01, z + ux * o, 3, .02, .14, WHT, ux, uz, -1); }
       }
     }
   };
@@ -1476,7 +1476,7 @@ function build(items, ch, [B, ways]) {
         // again where the open ramp fans out into the rotary.
         if (lower) for (let i=0;i<Q.length;i++)
           top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
-        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - 1.4) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
@@ -1500,7 +1500,7 @@ function build(items, ch, [B, ways]) {
         const [ux, uz] = dir(p, q), g = ht(...p), hb = (s, o, y0, a, h, d, c) => box(B, p[0] + ux * s - uz * o, y0, p[1] + uz * s + ux * o, a, h, d, c, ux, uz, -1);
         hb(-.4, 0, y + 4.9, .8, max(.6, g + (jamsuMouth(p,true) ? 0 : 1) - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
       }
-      tube(P, Y, w + .5, 4.9);
+      tube(P, Y, w + .5, 4.9, 0, w >= 7.5 && !ichonPortal(P[0]) && [0, 0]);
       continue;
     }
     if (t == 2) {
@@ -1521,7 +1521,7 @@ function build(items, ch, [B, ways]) {
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1, um);
+      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [!it.op?.[0], !it.op?.[1]]);
       if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
     }
