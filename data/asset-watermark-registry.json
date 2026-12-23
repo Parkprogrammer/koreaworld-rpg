@@ -4260,16 +4260,16 @@
     {
       "path": "models/heroes/beach-namhae-sangju.glb",
       "watermarkId": "models/heroes/beach-namhae-sangju.glb",
-      "sha256": "6f24ff099e0b5edc36221c97192e79596181b214447b3103724b314c85eda690",
+      "sha256": "c0142f10a2fae4f62b3f96eb8d6b3849207f44ab664343c9e87343133c646beb",
       "bytes": 128984,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 533,
-      "matchedBits": 533,
+      "geomBits": 529,
+      "matchedBits": 529,
       "matchRate": 1,
-      "zScore": 23.0868,
+      "zScore": 23,
       "tris": 5564,
       "quantTransforms": [
         {
@@ -12693,23 +12693,23 @@
     {
       "path": "models/heroes/ferry-geoje-jangseungpo.glb",
       "watermarkId": "models/heroes/ferry-geoje-jangseungpo.glb",
-      "sha256": "73ecd0ede6c26848c961991ba7441db83f9c2883142279d062d1ed58b7a31c0b",
-      "bytes": 145036,
+      "sha256": "d756f18128e29a82ea325d88beb0578c422ae72e4a5940fd3fbb5572b0e0fd0b",
+      "bytes": 72048,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 463,
-      "matchedBits": 401,
-      "matchRate": 0.866091,
-      "zScore": 15.7547,
-      "tris": 4501,
+      "geomMask": 0,
+      "geomBits": 1758,
+      "matchedBits": 1758,
+      "matchRate": 1,
+      "zScore": 41.9285,
+      "tris": 1977,
       "quantTransforms": [
         {
           "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
+            0.00048828125,
+            0.00048828125,
+            0.00048828125
           ],
           "t": [
             0,
