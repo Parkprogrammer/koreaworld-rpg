@@ -15847,8 +15847,8 @@
     {
       "path": "models/heroes/hyeonchungtap.glb",
       "watermarkId": "models/heroes/hyeonchungtap.glb",
-      "sha256": "946f81c06b0f68678f60aa574b153de721219bdb2e9849c469fd49249da56a3f",
-      "bytes": 187028,
+      "sha256": "eae4a68d27dcf0e51e66d3b9e07476c7c4302f313bda4154ea3260dbdfd7bb26",
+      "bytes": 183728,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

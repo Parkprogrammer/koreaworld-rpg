@@ -72,6 +72,7 @@ def granite():
     for k, t in enumerate((1., .995, .98)): px[..., k] = np.clip(a * t, 0, 1)
     im = bpy.data.images.new('memorial-granite', S, S, alpha=False)
     im.pixels.foreach_set(px.ravel())
+    im.scale(360, 360)   # shipped smaller: with Sayuksinmyo next door the pair stays under 2 MB of video memory
     im.filepath_raw = os.path.join(tempfile.mkdtemp(), 'memorial-granite.png'); im.file_format = 'PNG'; im.save()
     return im
 
