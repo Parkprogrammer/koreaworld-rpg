@@ -1,0 +1,146 @@
+// What the buildings around the camera hide. Each frame the walls of the near buildings are turned into a skyline seen from
+// the eye: for every direction and several distances, the slope up to which nothing further away can be seen. A box or
+// ball that lies wholly behind and below that skyline is not drawn. Only the main camera asks: shadows, mirrors and the reflection
+// capture still see everything. It never guesses: whatever is not proven hidden is drawn.
+import { Vector3 } from 'three';
+
+const N = 1024, HALF = N / 2, RINGS = [10, 18, 30, 48, 75, 115, 175, 270, 420], K = RINGS.length;
+const REACH = 420, MOVE = 12, KEEP = 160;
+// Directions as a number from 0 to N around the square |x| + |z| = 1. Same order as the true angle, without trigonometry.
+const turn = (x, z) => { const q = x / (Math.abs(x) + Math.abs(z)); return (z >= 0 ? 1 - q : 3 + q) * (N / 4); };
+const len = (x, z) => Math.sqrt(x * x + z * z); // Math.hypot is many times slower
+const near = d => d > HALF ? d - N : d < -HALF ? d + N : d;
+
+// lists(): array of the building lists (collider) whose tiles are on screen.
+// ground(x, z): terrain height. A camera below it (metro, underpass, stream bed) sees the undersides of things, so nothing is hidden.
+export function createHorizon(lists, ground) {
+  const sky = new Float32Array(N * K), far = new Float32Array(N), best = new Float32Array(N);
+  let ex = 0, ey = 0, ez = 0, on = false, walls = [], job = null, wx = NaN, wz = NaN, shown = [];
+
+  // Upright, closed, solid outlines only: no stilts, no pitched roofs (their stated height is the ridge), no ledges.
+  // A modelled landmark says so itself (solid).
+  function outline(b, list) {
+    if (!('ridge' in b || b.solid) || b.pil || b.gw || b.proceduralFacade || !(b.pts?.length > 5)) return null;
+    const x = Math.max(b.x0 - ex, ex - b.x1, 0), z = Math.max(b.z0 - ez, ez - b.z1, 0), d = len(x, z);
+    if (d > REACH || b.top < ey + 1.5) return null;
+    const q = b.pts, n = q.length / 2, p = new Float64Array(n * 2 + 2);
+    let area = 0;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += q[i * 2] * q[j * 2 + 1] - q[j * 2] * q[i * 2 + 1]; }
+    if (!(Math.abs(area) > 12)) return null;
+    for (let i = 0; i <= n; i++) { const j = (area > 0 ? i : n - i) % n; p[i * 2] = q[j * 2]; p[i * 2 + 1] = q[j * 2 + 1]; }
+    return { p, d, list, won: 0, top: b.top, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
+  }
+  // Of a thousand houses within reach only the first rows shape the skyline. Every MOVE metres they are picked anew, nearest
+  // first, a little per frame. Any choice is safe: a wall left out only means that something more is drawn.
+  function* pick() {
+    const all = [];
+    let n = 0;
+    for (const list of shown) for (const b of list) {
+      const w = outline(b, list);
+      if (w) all.push(w);
+      if (!(++n & 255)) yield;
+    }
+    yield;
+    all.sort((a, b) => a.d - b.d);
+    best.fill(0);
+    for (const w of all) { w.won = add(w, true); if (!(++n & 31)) yield; }
+    walls = all.filter(w => w.won > 1).sort((a, b) => b.won - a.won).slice(0, KEEP);
+  }
+
+  function add(w, trial) {
+    const { p } = w, mid = turn(w.x - ex, w.z - ez), up = w.top - ey;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const d = near(turn(p[i] - ex, p[i + 1] - ez) - mid);
+      if (d < lo) lo = d; if (d > hi) hi = d;
+    }
+    if (hi - lo > HALF * .9) return 0; // the eye is inside or right at the wall
+    const a = Math.ceil(mid + lo), b = Math.floor(mid + hi);
+    if (b <= a) return 0;
+    for (let i = a; i < b; i++) far[i & N - 1] = 0;
+    // The distance to the walls that face the eye, the farther end within each direction.
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const x0 = p[i] - ex, z0 = p[i + 1] - ez, x1 = p[i + 2] - ex, z1 = p[i + 3] - ez;
+      if (x0 * z1 - x1 * z0 >= 0) continue;
+      const t0 = mid + near(turn(x0, z0) - mid), t1 = mid + near(turn(x1, z1) - mid), s = Math.min(t0, t1), e = Math.max(t0, t1);
+      const r0 = len(x0, z0), r1 = len(x1, z1), from = Math.max(a, Math.floor(s)), to = Math.min(b, Math.ceil(e));
+      const c = x0 * z1 - x1 * z0, dx = x1 - x0, dz = z1 - z0;
+      const at = t => { // distance along direction t to the line of this wall
+        if (t <= s) return t0 < t1 ? r0 : r1;
+        if (t >= e) return t0 < t1 ? r1 : r0;
+        const q = (t % N + N) % N / (N / 4), z = q <= 2 ? 1 - Math.abs(1 - q) : -(1 - Math.abs(3 - q)), x = q <= 2 ? 1 - q : q - 3;
+        return Math.abs(c / (x * dz - z * dx)) * len(x, z);
+      };
+      let u = at(from);
+      for (let j = from; j < to; j++) { const v = at(j + 1), m = Math.max(u, v), o = j & N - 1; if (m > far[o]) far[o] = m; u = v; }
+    }
+    let won = 0;
+    for (let i = a; i < b; i++) {
+      const o = i & N - 1, r = far[o];
+      if (trial) { if (r && up / r > best[o] + .01) { best[o] = up / r; won++; } continue; }
+      let k = 0; while (k < K && RINGS[k] < r) k++;
+      if (k === K || !r) continue;
+      const slope = up / r;
+      if (slope > sky[k * N + o]) sky[k * N + o] = slope;
+    }
+    return won;
+  }
+
+  function update(camera) {
+    const m = camera.matrixWorld.elements, still = ex === m[12] && ey === m[13] && ez === m[14];
+    E[0] = ex = m[12]; E[1] = ey = m[13]; E[2] = ez = m[14];
+    const was = walls, now = self.enabled && ey > ground(ex, ez) - 1 ? lists() : [];
+    if (now.length !== shown.length || now.some((l, i) => l !== shown[i])) {
+      // A tile that left the screen stops hiding things at once.
+      walls = walls.filter(w => now.includes(w.list));
+      shown = now; wx = NaN;
+    }
+    if (!(Math.abs(ex - wx) < MOVE && Math.abs(ez - wz) < MOVE)) { wx = ex; wz = ez; job = pick(); }
+    if (job?.next().done) job = null;
+    on = now.length > 0 && walls.length > 0;
+    if (!on || still && was === walls) return;
+    sky.fill(0);
+    for (const w of walls) if (w.top > ey + 1.5) add(w);
+    for (let i = N, e = N * K; i < e; i++) if (sky[i - N] > sky[i]) sky[i] = sky[i - N];
+  }
+
+  // Asked for thousands of tile runs a frame, so it takes the box as six numbers in an array (F from o: min, max with one between) and works
+  // on plain locals: every number passed to or returned by a function here became garbage, 6 MB a second in Gangnam.
+  const B = new Float64Array(7), E = new Float64Array(3);
+  function run(F, o) {
+    if (!on) return false;
+    const a = F[o] - E[0], b = F[o + 4] - E[0], c = F[o + 2] - E[2], e = F[o + 6] - E[2];
+    const nx = a > 0 ? a : b < 0 ? -b : 0, nz = c > 0 ? c : e < 0 ? -e : 0, d = Math.sqrt(nx * nx + nz * nz);
+    if (d < RINGS[0] + .3) return false;
+    let k = K - 1; while (RINGS[k] > d - .3) k--;
+    const up = F[o + 5] - E[1], slope = (up > 0 ? up : 0) / d + .001;
+    let mid = 0, lo = Infinity, hi = -Infinity;
+    for (let i = -1; i < 4; i++) { // the middle, then the corners, as turn() and near() count them
+      const x = i < 0 ? (a + b) / 2 : i & 1 ? b : a, z = i < 0 ? (c + e) / 2 : i & 2 ? e : c, q = x / (Math.abs(x) + Math.abs(z));
+      let t = (z >= 0 ? 1 - q : 3 + q) * (N / 4);
+      if (i < 0) { mid = t; continue; }
+      t -= mid; if (t > HALF) t -= N; else if (t < -HALF) t += N;
+      if (t < lo) lo = t; if (t > hi) hi = t;
+    }
+    for (let i = Math.floor(mid + lo), to = Math.floor(mid + hi), s = k * N; i <= to; i++) if (sky[s + (i & N - 1)] < slope) return false;
+    return true;
+  }
+  const box = (x0, y0, z0, x1, y1, z1) => { B[0] = x0; B[1] = y0; B[2] = z0; B[4] = x1; B[5] = y1; B[6] = z1; return run(B, 0); };
+  // Asked by three for every mesh inside the view (scripts/vite-three-lean.mjs). Labels that ignore depth stay.
+  const c = new Vector3();
+  function hides(o, camera) {
+    if (!camera.userData.main || o.material.depthTest === false) return false;
+    const s = o.boundingSphere === undefined ? o.geometry.boundingSphere : o.boundingSphere, { reach } = o.userData;
+    if (!s || !on && !reach) return false;
+    c.copy(s.center).applyMatrix4(o.matrixWorld);
+    const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
+    // Thin things that are less than a few pixels wide from further away say so in userData.reach (metres).
+    if (reach && len(c.x - ex, c.z - ez) > reach + r) return true;
+    // Stairs and halls below the street can run under a building.
+    return c.y + r > ey - 4 && box(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
+  }
+
+  // __koopHorizon.enabled = false draws everything again, to compare pictures.
+  const self = globalThis.__koopHorizon = { enabled: true, update, box, run, hides, get walls() { return walls.length; } };
+  return self;
+}

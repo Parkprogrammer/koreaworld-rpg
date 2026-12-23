@@ -10,6 +10,7 @@
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 import { fishingBoat, coastalFerry } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
+import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
 const { hypot, sin, cos, PI, floor } = Math;
 
 export function createPortBoats({ THREE, scene, assetUrl }) {
@@ -54,6 +55,8 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), QR = new THREE.Quaternion(), E = new THREE.Euler();
   const sel = [[], []], nNear = [0, 0], nFine = [0, 0];
   let t0 = 0, lx = NaN, lz = NaN, tSel = 0;
+  // 가까이 그린 배(NEAR)만 부딪히고 올라설 수 있다. 배 번호마다 선체 하나, 멀어지면 뺀다
+  const bodies = new Map(), gone = new Set();
   api.update = (dt, P, tod) => {
     if (!D || !P) return;
     t0 += dt; tSel -= dt;
@@ -65,7 +68,7 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
         for (const i of L) {
           const k = D.kind[i], d = hypot(D.x[i] - P.x, D.z[i] - P.z); if (d > RAD[k]) continue;
           // 고를 때마다 다시 본다(빠른 이동 중 만든 거친 지형 타일이 나중에 상세 타일로 바뀐다), 반경 안 수백 척 x 9점이라 가볍다
-          if (seaCheck(i) === 1) cand[k].push([d, i]);
+          if (!gone.has(i) && seaCheck(i) === 1) cand[k].push([d, i]);
         }
       }
       for (let k = 0; k < 2; k++) { cand[k].sort((p, q) => p[0] - q[0]); sel[k] = cand[k].slice(0, CAP[k]).map(c => c[1]); nNear[k] = cand[k].slice(0, NEAR[k]).filter(c => c[0] < NEAR_R[k]).length; nFine[k] = cand[k].slice(0, FINE[k]).filter(c => c[0] < FINE_R[k]).length; }
@@ -74,13 +77,17 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
     const hi = nFine[0] + nFine[1] > 0 && fineOn(scene);
     if (hi && !asked) { asked = true; import('../traffic-ext/boat-details.js').then(m => { details = m; }).catch(e => console.warn('[port-boats]', e)); }
     for (let k = 0; k < 2; k++) {
-      const S = sel[k], near = nNear[k], top = hi && details ? nFine[k] : 0; mats[k].userData.lit.value = litAt(tod) * GLOW[k];
+      const S = sel[k], near = nNear[k], solids = solidsOf(), top = hi && details ? nFine[k] : 0; mats[k].userData.lit.value = litAt(tod) * GLOW[k];
       for (let j = 0; j < S.length; j++) {
         const i = S[j], [m, q] = j < top ? [fine[k], j] : j < near ? [meshes[k], j - top] : [far[k], j - near];
         // 잔물결에 살짝 흔들림(어선만 눈에 띄게)
         const ph = t0 * (k ? 0.5 : 1.1) + i * 1.7, roll = sin(ph) * (k ? 0.006 : 0.03), pitch = sin(ph * 0.7 + 1) * (k ? 0.004 : 0.015);
         Q.setFromAxisAngle(Y, D.yaw[i]).multiply(QR.setFromEuler(E.set(pitch, 0, roll)));
         V.set(D.x[i], sin(ph * 0.8) * (k ? 0.03 : 0.07), D.z[i]); M.compose(V, Q, Sc); m.setMatrixAt(q, M);
+        if (j < near && solids) {
+          let b = bodies.get(i); if (!b) bodies.set(i, b = solids.add(SHAPES[k ? 'coastalFerry' : 'fishingBoat']));
+          solids.move(b, V.x, V.y, V.z, sin(D.yaw[i]), cos(D.yaw[i])); b.seen = t0;
+        }
         if (!k) { const T = TINT[i & 3]; m.instanceColor.setXYZ(q, T[0], T[1], T[2]); }
       }
       for (const [m, n] of [[fine[k], top], [meshes[k], near - top], [far[k], S.length - near]]) {
@@ -88,9 +95,20 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
         m.count = n; m.instanceMatrix.needsUpdate = true; if (!k) m.instanceColor.needsUpdate = true;
       }
     }
+    for (const [i, b] of bodies) if (b.seen !== t0) { solidsOf()?.remove(b); bodies.delete(i); }
   };
+  // 직접 모는 어선(app-ext/fleet-boat.js): 가까운 어선을 찾고, 타고 나가면 그 자리를 비운다
+  api.near = (x, z, r) => {
+    let best = null;
+    for (let j = 0; j < nNear[0]; j++) { const i = sel[0][j], d = hypot(D.x[i] - x, D.z[i] - z); if (d < r && d < (best?.d ?? 1e9) && !gone.has(i)) best = { i, d, x: D.x[i], z: D.z[i], yaw: D.yaw[i], tint: TINT[i & 3] }; }
+    return best;
+  };
+  api.moored = (x, z, r) => { const R = r * r; for (const k of sel) for (const i of k) if ((D.x[i] - x) ** 2 + (D.z[i] - z) ** 2 < R) return true; return false; };
+  api.take = i => { gone.add(i); tSel = 0; const b = bodies.get(i); if (b) { solidsOf()?.remove(b); bodies.delete(i); } };
+  api.free = i => { gone.delete(i); tSel = 0; };
   api.meshes = [...meshes, ...far, ...fine];
-  api.dispose = () => { disposed = true; for (const m of api.meshes) { scene.remove(m); m.geometry.dispose(); } mats.forEach(m => m.dispose()); };
+  if (globalThis.__game) globalThis.__game.portBoats = api;
+  api.dispose = () => { disposed = true; for (const b of bodies.values()) solidsOf()?.remove(b); for (const m of api.meshes) { scene.remove(m); m.geometry.dispose(); } mats.forEach(m => m.dispose()); };
   if (globalThis.__game) globalThis.__game.portBoats = api;
   return api;
 }

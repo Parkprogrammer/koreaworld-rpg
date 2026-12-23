@@ -27,7 +27,7 @@ for (const [src, key] of [[ShaderLib.standard.vertexShader, 'common'], [ShaderLi
 
 // 2. Crown cards and trunks take the patch; bare twig cards (drawn dark) get the bark estimate.
 assert.match(streamer, /export const treeLamps = \{ value: new Float32Array\(64\) \};/);
-assert.match(streamer, /const lampV = s => \{ s\.uniforms\.uLamp = treeLamps; s\.vertexShader = pFrag\(s\.vertexShader, SH\?\.misc\?\.lamp\?\.\[0\]\); s\.fragmentShader = pFrag\(s\.fragmentShader, SH\?\.misc\?\.lamp\?\.\[1\]\); \};/);
+assert.match(streamer, /const lampV = s => \{ s\.uniforms\.uLamp = treeLamps; s\.uniforms\.uTreeNear = treeNear; s\.vertexShader = pFrag\(s\.vertexShader, SH\?\.misc\?\.lamp\?\.\[0\]\); s\.fragmentShader = pFrag\(s\.fragmentShader, SH\?\.misc\?\.lamp\?\.\[1\]\); \};/);
 assert.match(streamer, /swayV\(s, i === 1\); lampV\(s\); \}\)\);/);
 assert.match(streamer, /hookM\(mats\.trunk, 'bark-grain', s => \{ [^\n]*SH\.misc\.barkV\); [^\n]*SH\.misc\.bark\); lampV\(s\); \}\); if \(szn\.k === 'bare'\) mats\.tree1\.defines\.LAMP_K = '2\.5';/);
 assert.ok(fHead.includes('#ifndef LAMP_K\n#define LAMP_K 1.\n#endif') && fBody.startsWith('reflectedLight.indirectDiffuse+=min(diffuseColor.rgb*LAMP_K,vec3(.9))*') && fBody.endsWith('*vLamp;'));
@@ -116,7 +116,7 @@ for (const lib of [ShaderLib.standard, ShaderLib.toon]) for (const [src, key] of
 assert.match(streamer, /const lampBody = \(s, street\) => \{ const v = SH\?\.misc\?\.lampBody; if \(!v\) return; s\.uniforms\.uLamp = treeLamps;/, 'an older shader table leaves bodies unlit instead of broken');
 assert.match(readFileSync('public/avatar/avatar.js', 'utf8'), /globalThis\.__game\?\.streamer\?\.lampBody\?\.\(sh, true\);/, 'the player and the nearest citizens, street view only');
 assert.match(readFileSync('src/traffic/index.js', 'utf8'), /streamer\?\.lampBody\?\.\(s\);/);
-assert.match(readFileSync('public/npc/npc.js', 'utf8'), /streamer\.lampBody\?\.\(sh\); \};/);
+assert.match(readFileSync('public/npc/npc.js', 'utf8'), /streamer\.lampBody\?\.\(sh\); (?:if \(merged && uRows\) pullInstances\(sh, uRows\); )?\};/);
 // Alley lights and shelter canopies hang lower and are weaker. They take slots like any lamp, nearest first.
 const alley = { hx: 2, hz: 0, y: 3, h: ALLEY_LAMP[0], dim: ALLEY_LAMP[1] }, canopy = { hx: 1, hz: 0, y: 3, h: SHELTER_LAMP[0], dim: SHELTER_LAMP[1] };
 assert.equal(treeLampList([{ x: 8, z: 0, hx: 8, hz: 0, y: 3 }], 0, 0, 10, out, 16, [[alley], [canopy]]), 3);

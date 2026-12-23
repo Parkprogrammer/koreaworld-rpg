@@ -4,6 +4,8 @@ import { seoulHour } from './session-time.js';
 
 // Shared with street materials. Only the cinematic HDR draw sets this to 2.
 export const tracePass = { value: 0 };
+// Share of lit rooms by the hour: homes, their spread, offices, shops (night-windows-lit.js).
+export const windowRates = { value: [0, 0, 0, 0] };
 
 // Borrowed by wet pavement while the landmark manager owns the texture.
 export const wetFrontage = { value: null };
@@ -116,15 +118,55 @@ export function measurePanes(mesh) {
   g.setAttribute('aPane', new BufferAttribute(out, 4));
 }
 
+// Windows and storeys painted in each glass strip, in sheet order (GLASS and PANES in scripts/blender/station_gangnam_*.py).
+const STRIPS = {
+  crossing: [13, 18, 10, 6, 16, 16, 8, 19, 15, 21, 21, 17, 14, 14], city: [8, 3, 11, 4, 16, 4, 17, 3, 8, 7, 9, 5],
+  south: [14, 21, 17, 15, 12, 12, 14, 10, 16, 16], seocho: [24, 16, 12, 19, 12, 14, 24, 18], yeoksam: [16, 15, 8, 4, 12, 5, 16, 15, 15, 14],
+  teheran: [28, 18, 20, 11, 20, 11, 14, 2], greits: [13, 16, 15, 14, 13, 14, 19, 18, 8, 4, 12, 5], kb: [9, 17, 6, 12, 32, 17, 16, 17, 16, 2, 9, 3],
+  pagoda: [13, 11, 16, 15, 14, 5, 10, 8, 14, 8, 16, 8], gukgiwon: [6, 12, 9, 3, 2, 1], starplex: [13, 7, 9, 5, 14, 6, 19, 9, 19, 6],
+  yuhwa: [8, 4, 15, 13, 13, 9, 10, 11, 14, 13], central: [22, 15, 14, 15, 6, 15, 9, 15, 19, 3, 14, 2], cambridge: [13, 18, 6, 9, 7, 9, 9, 7, 8, 9, 10, 2],
+  avenue: [16, 11, 17, 17],
+};
+
+// Night light of one office window. Tenants, floors and lamp colours are estimates.
+//   cell: window column and storey (0 = top). at: place inside it, 0 to 1 from the left and from the ceiling. soft: pixel size in windows.
+//   who: a number per wall. rate: windowRates[2], used as it is. Whole tenants of 3 to 6 windows go on and off together.
+export const officeNight = /* glsl */ `
+float litHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 officeNight(vec2 cell,vec2 at,vec2 soft,float who,float rate){
+  float level = litHash(vec2(cell.y,who)), plan = litHash(vec2(cell.y+31.,who));
+  float tenant = floor((cell.x+floor(level*4.))/(3.+floor(plan*4.)));
+  float share = clamp(rate*.8*(plan<.3 ? .35 : plan<.7 ? 1. : 1.5),0.,.93);
+  float own = litHash(vec2(cell.x+cell.y*41.,who+5.)), suite = litHash(vec2(tenant+cell.y*17.,who+11.));
+  float on = max(step(suite,share)*step(own,.88),step(.985-.05*share,own));
+  float tone = litHash(vec2(tenant+cell.y*23.,who+3.));
+  vec3 lamps = tone<.5 ? vec3(.40,.47,.50) : tone<.8 ? vec3(.46,.42,.31) : vec3(.58,.41,.21);
+  vec2 edge = smoothstep(vec2(.05,.13)-soft*.5,vec2(.05,.13)+soft*.5,at)*(1.-smoothstep(vec2(.96,.93)-soft*.5,vec2(.96,.93)+soft*.5,at));
+  float tube = (1.-smoothstep(.02,.03+soft.y,abs(at.y-.21)))*min(1.,.05/soft.y);
+  float low = smoothstep(.72-soft.y,.74+soft.y,at.y)*step(.45,fract(own*13.))*step(abs(at.x-.5),.3);
+  vec3 window = on*lamps*(.55+.45*own)*(mix(1.,.3,smoothstep(.16,.95,at.y))*(1.-.7*low)+1.3*tube)*edge.x*edge.y;
+  // Windows smaller than a pixel melt into the average of the facade.
+  float melt = smoothstep(.45,1.2,max(soft.x,soft.y));
+  return mix(window,rate*.8*vec3(.23,.22,.18),melt);
+}
+`;
+
 // Project the view ray onto the opposite side of the two main streets.
 // Elevations come from the shipped blocks. The setback is estimated at 33 m
 // from the street centre. Fade at side alleys and beyond the baked frontage.
 function streetGlazing(shader, frontage, id) {
   shader.uniforms.uTrace = tracePass;
   shader.uniforms.uCrossingAtlas = { value: id === 'gangnam-crossing' };
+  // Its billboards are painted over the clear office on this one sheet.
+  shader.uniforms.uCityAtlas = { value: id === 'gangnam-city' };
   shader.uniforms.uFrontage = { value: frontage };
+  shader.uniforms.uRates = windowRates;
+  const strips = new Float32Array(14); strips.set(STRIPS[id?.slice(8)] || []);
+  shader.uniforms.uStrips = { value: strips };
+  // Night strips on the sheet in pixels: spacing, left, top, width. Their height follows the spacing.
+  shader.uniforms.uStrip = { value: id === 'gangnam-avenue' ? [512, 4, 520, 504] : [144, 2, 448, 140] };
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
-    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;\nuniform float uTrace;\nuniform bool uCrossingAtlas;\n' + officeInterior);
+    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;\nuniform float uTrace;\nuniform bool uCrossingAtlas,uCityAtlas;\nuniform vec4 uRates,uStrip;\nuniform vec2 uStrips[7];\n' + officeNight + officeInterior);
   // Bright lines in the baked skyline are coarser than the panel grid.
   // Sample a wider cone only for those highlights at close range. Use
   // the original map for dark mullions and the normal distant mip chain.
@@ -134,7 +176,9 @@ function streetGlazing(shader, frontage, id) {
   const mapChunk = '#include <map_fragment>';
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPane;')
     .replace(mapChunk, mapChunk + /* glsl */ `
-float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
+float solid = 0., plain = 0., slit = 0., indoor = 0., room = floor(vPane.z*.01);
+float desks = 1.;
+vec3 inside = vec3(0.), lamplit = vec3(0.);
 #ifdef USE_MAP
   vec2 px = fwidth(vMapUv)*vec2(textureSize(map,0));
   float nearGlass = 1.-smoothstep(.9,2.,length(px));
@@ -148,7 +192,11 @@ float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
   vec2 metre = max(fwidth(vPane.xy),vec2(.0004));
   slit = step(.2,size.x)*step(size.x,1.305)*step(.5,size.y);
   plain = max(slit,step(.2,size.x)*nearGlass*smoothstep(.05,.11,max(metre.x/max(px.x,.0001),metre.y/max(px.y,.0001))));
-  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*textureLod(map,vMapUv,mix(4.,6.,slit)).rgb,plain);
+  // Tower strips have a skyline painted into their lower half, which blurs into
+  // stains. Take the tone from the clear sky above it. The street reflection
+  // below adds the real buildings.
+  vec2 clean = vec2(vMapUv.x,mix(vMapUv.y,.045+.1*vMapUv.y,step(vMapUv.y,.53)));
+  diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*textureLod(map,clean,mix(4.,6.,slit)).rgb,plain);
   if (slit > .5) {
     // Estimated 14 cm reveal, 4.5 cm aluminium frame and transoms, traced
     // from the face of the wall to the glass behind it.
@@ -170,14 +218,58 @@ float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
     vec3 lining = vec3(.115,.112,.108)*(inside.y<inside.x ? (back.y<0. ? 1.5 : .35) : .75);
     diffuseColor.rgb = mix(diffuseColor.rgb,mix(lining,vec3(.075,.078,.082),clear),solid);
   }
+  #ifdef USE_EMISSIVEMAP
+  // The lower left of every sheet holds the rooms twice: hazy with a painted
+  // reflection for the day, and clear for the night, where the emissive UV
+  // points. Always show the clear one and leave the reflecting to the street.
+  vec2 lit = vEmissiveMapUv;
+  indoor = step(.626,vMapUv.y)*step(vMapUv.x,.499)*step(.626,lit.y)*step(lit.x,.499)*(1.-slit);
+  if (uCrossingAtlas) indoor *= step(.751,vMapUv.y)*step(.124,abs(vMapUv.x-.25));
+  if (indoor > .5) {
+    if (uCityAtlas && lit.y < .75) lit = vec2(.25+lit.x*.5,lit.y+.25);
+    // Turn the room around in every other bay, so neighbours differ.
+    float bay = step(.2,size.x);
+    float twin = lit.y<.75 ? .75 : lit.x>.376 ? .875 : .5;
+    if (bay*mod(room,2.)>.5) lit.x = twin-lit.x;
+    lamplit = texture2D(map,lit).rgb;
+    inside = lamplit*(.3+lamplit*1.9);
+    // Roller blinds behind a third of the office sashes (estimate). The
+    // sash width follows the frames that hero-signs.js puts on bare windows.
+    desks = vMapUv.y < .75 ? 1. : step(.876,vMapUv.y)*step(vMapUv.x,.124);
+    float sash = size.x/max(2.,floor(size.x/1.7+.5));
+    float pull = fract((room*5.+floor(vPane.x/sash))*.618+.13);
+    float hem = vPane.y-size.y*(.12+.75*fract(pull*7.3));
+    float cloth = desks*bay*step(pull,.36)*smoothstep(-metre.y,metre.y,hem);
+    float slat = .94+.06*cos(vPane.y*125.)*(1.-smoothstep(.008,.025,metre.y));
+    inside = mix(inside,vec3(.31,.295,.265)*slat*(1.-.45*(1.-smoothstep(.02,.035+metre.y,hem))),cloth);
+    lamplit = mix(lamplit,vec3(.3,.25,.18)*slat,cloth);
+    diffuseColor.rgb = inside;
+  }
+  #endif
 #endif
 `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + /* glsl */ `
 #ifdef USE_EMISSIVEMAP
+  // Which rooms are lit follows the hour. Tenants, floors and lamp colours are estimates.
+  float shops = 1.-step(.5,desks);
+  if (indoor > .5) totalEmissiveRadiance = emissive*lamplit*mix(.05,1.,step(fract(room*.618+.21),mix(uRates.z*1.1,uRates.w,shops)));
   if (slit > .5) {
     // One light setting for one narrow window, two in five occupied.
     float lamp = fract(room*.618);
-    totalEmissiveRadiance = emissive*step(lamp,.4)*mix(vec3(.62,.47,.3),vec3(.5,.55,.58),step(.17,lamp))*(1.-solid)
+    totalEmissiveRadiance = emissive*step(lamp,uRates.z*.8)*mix(vec3(.62,.47,.3),vec3(.5,.55,.58),step(.4,fract(lamp*7.)))*(1.-solid)
       *(.5+.6*fract(vPane.y/3.4));
+  }
+  // Tower strips are painted with one fixed evening. Keep their window grid
+  // and decide every window here: whole tenants per floor, a few stragglers.
+  vec2 night = vEmissiveMapUv*1024.-uStrip.yz;
+  float strip = floor(night.x/uStrip.x);
+  vec2 grid = strip>=0. && strip<7. ? uStrips[int(strip)] : vec2(0.);
+  vec2 cells = vec2((night.x-strip*uStrip.x)/uStrip.w,night.y/(uStrip.x>200. ? 240. : 184.))*grid;
+  vec2 soft = max(fwidth(vEmissiveMapUv)*1024./vec2(uStrip.w,uStrip.x>200. ? 240. : 184.)*grid,vec2(.001));
+  if (indoor+slit < .5 && grid.x > .5 && cells.x > -.2 && cells.y > -.2 && cells.x < grid.x+.2 && cells.y < grid.y+.2) {
+    vec2 cell = clamp(floor(cells),vec2(0.),grid-1.), in1 = cells-cell;
+    vec3 facingOut = normalize((vec4(vNormal,0.)*viewMatrix).xyz);
+    float who = strip*7.+room*3.+floor(atan(facingOut.z,facingOut.x)*.6366+.3);
+    totalEmissiveRadiance = emissive*officeNight(cell,in1,soft,who,uRates.z);
   }
 #endif
 `);
@@ -187,8 +279,9 @@ float solid = 0., plain = 0., slit = 0., room = floor(vPane.z*.01);
 
 // Estimated slab size and runoff on vertical masonry. Retain authored colours.
 function panelFinish(shader) {
-  const hook='#include <color_fragment>';
-  shader.fragmentShader=shader.fragmentShader.replace(hook,hook+/* glsl */ `
+  const hook='#include <color_fragment>', head='#include <common>', start='#include <begin_vertex>';
+  shader.vertexShader=shader.vertexShader.replace(head,head+'\nattribute float aSoil;\nvarying float vSoil;').replace(start,start+'\nvSoil=aSoil;');
+  shader.fragmentShader=shader.fragmentShader.replace(head,head+'\nvarying float vSoil;').replace(hook,hook+/* glsl */ `
   {
     vec3 point=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
     vec3 axis=normalize((vec4(vNormal,0.)*viewMatrix).xyz);
@@ -217,9 +310,30 @@ function panelFinish(shader) {
       float grain=sin(wall.x*3.1+4.*lot)*sin(wall.y*4.7+6.*batch);
       float drift=sin(wall.x*17.+.47*sin(wall.x*10.+wall.y*.68));
       float stain=smoothstep(.41,1.,drift)*pow(fract(sheet.y),3.);
-      diffuseColor.rgb*=1.+resolve*(.24*(lot-.5)+.05*grain-.5*max(gap.x,gap.y)-.14*stain
+      // Dark and coloured cladding shows its batches more than pale stone.
+      float deep=1.-smoothstep(.05,.42,dot(diffuseColor.rgb,vec3(.3,.59,.11)));
+      diffuseColor.rgb*=1.+resolve*((.24+.3*deep)*(lot-.5)+.05*grain-.5*max(gap.x,gap.y)-.14*stain
         +.22*ease.y*sign(-place.y)*(1.-gap.y)+.09*ease.x*(1.-gap.x));
+      // Rain runs start under a joint and thin out over two or three panels.
+      // One 19 cm strip in six carries one (estimate). Dust leaves a pale rim
+      // on dark cladding and a grey line on stone.
+      float strip=wall.x/.19+.1*sin(wall.y*1.7), lane=mod(floor(strip),512.);
+      float course=(sheet.y+floor(3.*fract(lane*.618)))/3., drop=fract(course);
+      float pick=fract(sin(lane*12.9+floor(course)*78.2)*437.58);
+      float run=step(.84,pick)*(1.-smoothstep(.08,.46,abs(fract(strip)-.5)))*smoothstep(.0,.75,drop)*(1.-smoothstep(.97,1.,drop));
+      diffuseColor.rgb*=1.-resolve*run*mix(vec3(.2,.21,.23),vec3(-.16,-.2,-.24),deep);
+      // Uneven weathering, metres wide.
+      float cloudy=sin(wall.x*.61+1.7*sin(wall.y*.37))*sin(wall.y*.53+1.3*sin(wall.x*.29));
+      diffuseColor.rgb*=1.+resolve*.09*cloudy;
       diffuseColor.rgb*=1.+resolve*(batch-.5)*vec3(.07,.0,-.07);
+      // Splashed street dirt in the lowest metre (estimate): grey on pale
+      // stone, dusty on dark cladding. aSoil is 100 minus the height above the
+      // pavement in metres, and 0 on walls without a measured ground.
+      if(vSoil>97.){
+        float reach=.52+.13*sin(wall.x*1.9+sin(wall.x*.7)*2.)+.07*sin(wall.x*11.+sin(wall.x*5.3));
+        float soil=resolve*exp(-pow(max(0.,100.-vSoil)/reach,1.5));
+        diffuseColor.rgb=mix(diffuseColor.rgb*(1.-soil*vec3(.5,.54,.6)),vec3(.13,.115,.095),.34*soil*deep);
+      }
     }
   }`);
 }
@@ -266,9 +380,9 @@ function coatedGlazing(shader) {
   float above = texture2D(map,vMapUv+dy).g;
   float centre = sampledDiffuseColor.g;
   float surround = (left+right+above+below)*.25;
-  float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp;
+  float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp*(1.-indoor);
   bead = max(0.,-detail);
-  bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp;
+  bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp*(1.-indoor);
   reflectedLight.indirectDiffuse *= 1.+min(0.,detail)*.52;
   reflectedLight.directDiffuse *= 1.+min(0.,detail)*.42;
   reflectedLight.indirectSpecular *= 1.-.85*bead;
@@ -291,8 +405,14 @@ function coatedGlazing(shader) {
   float energy = step(2.,float(textureSize(uFrontage,0).x)) * activeSide * activeBlock * coverage * smoothstep(.04,.24,sky.g);
   // Keep the street below the horizon dark even between two buildings.
   opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
-  float pane = smoothstep(.015,.12,diffuseColor.g);
-  float fresnel = .69+.30*(1.-facing);
+  float pane = max(indoor,smoothstep(.015,.12,diffuseColor.g));
+  // Sun and sky barely reach the room. Daylight only sets how bright it looks.
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,inside*sky*.46,indoor);
+  reflectedLight.directDiffuse *= 1.-indoor;
+  // Coated towers mirror the street. Clear shop and office panes reflect about
+  // a sixth of it head on and most of it at a glancing angle.
+  float glance = 1.-facing;
+  float fresnel = mix(.69+.30*glance,.2+.75*glance*glance*glance,max(indoor,slit*.6));
   float amount = energy * fresnel * pane * (1.-bead) * (1.-solid);
   reflectedLight.indirectDiffuse *= 1.-amount*.82;
   reflectedLight.directDiffuse *= 1.-amount*.64;
@@ -443,11 +563,6 @@ float handDistance(vec2 p, float turns, float radius) {
 // Three local axes in metres. Tablet centres are taken from the exported
 // timber faces. Calibrate after changing quantization or rebuilding a GLB.
 const royalTablets = {
-  'palace-gyeongbokgung': {
-    frame: [-266.895172,-6.92,-410.598267,.0524330959],
-    rows: ['殿政勤'],
-    faces: [[19.254,14.363,166.885,4.8,1.6,.04008]],
-  },
   'palace-deoksugung': {
     frame: [-61.6194954,-5.06,-93.6471634,.0117739141],
     rows: ['殿和中'],
@@ -1074,7 +1189,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
-  if (royalTablets[id] || /^palace-(gyeongbokgung|deoksugung|changdeokgung|changgyeonggung|huwon)$/.test(id))
+  if (royalTablets[id] || /^palace-(deoksugung|changdeokgung|changgyeonggung|huwon)$/.test(id))
     return courtFinish(m, royalTablets[id]);
   if (id === 'changdeokgung' || id === 'changdeokgung-donhwamun') return palaceLight(m,id !== 'changdeokgung');
   if (id === 'busan-station-ktx' && m.name === 'BusanStationKtx_panel') return busanConcourse(m);

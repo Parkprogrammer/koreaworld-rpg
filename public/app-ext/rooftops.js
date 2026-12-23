@@ -2,6 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
+const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -71,14 +72,39 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
 
   let meta = { files: [], obstacles: {}, frag: '' }; // fac,swY,gr,shade,kit,offs는 빌드 모듈(scripts/lib/street-props-place.mjs)만 씀
   const uN = { value: 0 };
+  // Stairwell windows of villa entrances (villa-stair-entry) share the cream colour of lamps. By day they are glass with the
+  // flight of stairs behind it. At night about a third are lit, since stair lamps there run on motion sensors (estimate).
+  const STAIR_GLASS = `
+float stair=step(vStair.x,.5)*step(3.03,vLY)*step(vLY,5.2)*step(.86,vColor.r)*step(.68,vColor.g)*step(.26,vColor.b)*step(vColor.b,.48);
+if(stair>.5){
+float flight=abs(fract((vLP.y-vLP.x*.62)/1.35)-.5);
+diffuseColor.rgb=mix(vec3(.045,.055,.06),vec3(.15,.145,.135),1.-smoothstep(.07,.085,flight))*(.8+.1*(vLY-3.));
+roughnessFactor=.1;metalnessFactor=0.;
+totalEmissiveRadiance*=step(vStair.y,.34)*mix(.62,1.,smoothstep(.07,.085,flight));
+}
+// The entrance door below, with the glare painted on it: dark glass with a pale tiled floor behind it, lit together with the stairs.
+float door=step(vStair.x,.5)*step(vColor.r,.1)*step(.07,vColor.g)*step(vColor.g,.19)*step(.09,vColor.b)*step(vColor.b,.25)*step(.195,vLP.z)*step(vLP.z,.225)*step(.2,vLY)*step(vLY,2.3);
+if(door>.5){
+float tiles=1.-smoothstep(.55,.62,vLY+.12*vLP.x);
+diffuseColor.rgb=mix(vec3(.035,.041,.043),vec3(.12,.115,.105),tiles);
+roughnessFactor=.1;metalnessFactor=0.;
+totalEmissiveRadiance+=vec3(.95,.8,.52)*mix(.5,.32,tiles)*smoothstep(-.4,2.2,vLY)*step(vStair.y,.34)*uN;
+}
+`, STAIR_WEAR = { where: '1.-stair-door' };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .85 });
-  mat.onBeforeCompile = sh => {
+  const weather = mat.onBeforeCompile = sh => {
     sh.uniforms.uN = uN;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLY=position.y;vLP=position;');
+      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;varying vec2 vStair;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vLY=position.y;vLP=position;vStair=vec2(1.-normal.z,0.);
+#ifdef USE_BATCHING
+vStair.y=fract(sin(dot(floor(batchingMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+#elif defined(USE_INSTANCING)
+vStair.y=fract(sin(dot(floor(instanceMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+#endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;varying vec2 vStair;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
       // Street wear on the hydrant enamel (seoul-hydrant: body red .42 and base red .19, below 0.9 m): uneven sun-faded paint,
       // chipped spots down to dark iron and grime with rust at the foot. Same pattern in model space on every hydrant (estimate).
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -88,18 +114,23 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', meta.frag || '#include <emissivemap_fragment>');
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS);
   };
+  wearProp(mat, STAIR_WEAR);
 
   // The multi-draw pages get their own copy of this material: shared with the instancers, three rebuilt its shader key twice a frame
   // (batching on, then off). Same settings and onBeforeCompile, so the same program is reused.
   let bmat = null, docks = null;
-  const bm = () => bmat ||= Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile });
+  const bm = () => bmat ||= wearProp(Object.assign(mat.clone(), { onBeforeCompile: weather }), STAIR_WEAR);
   const meshes = [], fars = [], attached = [];
   // The other versions of each model file (data/prop-levels.json). The far one comes with the standard one, the detailed one when
   // the first instance is close enough. Without the list or a file the standard version is drawn at every distance.
   let levels = {};
+  // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
+  const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard/;
+  const CLEAN = /convenience-front|rooftop-sign|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
   const strut = (i, g) => {
+    if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
     // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
     //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
     if (i == 17) for (let a = g.attributes.position.array, v = 0; v < a.length; v += 3) if (Mabs(Mabs(a[v]) - 1.28) < .03 && a[v + 1] > 2.47 && a[v + 2] > .4) a[v + 1] = 1.25 + a[v + 1] / 2;
@@ -418,7 +449,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
         // 대여소에 세워 둔 따릉이는 플레이어가 빌려 타는 자전거와 같은 모델이다. 대여소 모델에는 거치대만 있다.
-        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(m => {
+        if (f === 'ddareungi-station') import(dockedBikesUrl()).then(async m => {
+          await m.bikesForDocks();
           if (disposed) return;
           docks = m.dockBikes(THREE, scene, im, mat);
           streetsChanged = true; lastC = -1;

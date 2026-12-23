@@ -227,7 +227,7 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   const lake={uLakeClip:{value:new THREE.Matrix4()},uLakeFrame:{},uLakeValid:{}};
   const city = { lake,
     scene:new THREE.Scene(), env:{cutaway:true, quality:'cinematic'},
-    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null,
+    cityLight:{uBlock:{},uBlockMix:{},uCladding:{}}, loadPbr:async()=>null, ticks:[24,32,49], restMs:0,
   };
   let linked=false, compiles=0, polls=0, discovered=0;
   gl.checkFramebufferStatus=()=>1;
@@ -344,3 +344,26 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   temporal.dispose();
 }
 console.log('[PASS] Temporal reprojection, history rejection, draw recovery and memory cap');
+
+// A slow computer gets a smaller picture while the street capture may read the depth before the target is bound.
+// The depth texture must have the new size by then, otherwise it keeps storage of the old size and the picture stays black.
+{
+  renderer.domElement.width = 1280; renderer.domElement.height = 720;
+  const slow = createStreetAO(THREE, renderer, camera);
+  assert.equal(slow.render(draw), true);
+  const depth = target.depthTexture, bind = renderer.setRenderTarget;
+  for (const [w, h] of [[1126, 633], [991, 557], [1280, 720]]) {
+    renderer.domElement.width = w; renderer.domElement.height = h;
+    const before = depth.version;
+    let first = true;
+    renderer.setRenderTarget = function (t) {
+      if (first) assert.deepEqual([depth.image.width, depth.image.height, depth.version > before], [w, h, true]);
+      first = false;
+      bind.call(this, t);
+    };
+    assert.equal(slow.render(draw), true);
+  }
+  renderer.setRenderTarget = bind;
+  slow.dispose();
+}
+console.log('[PASS] The depth texture follows a new resolution before anything can read it');

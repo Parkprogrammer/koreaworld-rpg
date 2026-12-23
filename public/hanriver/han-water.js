@@ -4,20 +4,23 @@
 //   부잔교 크기, 연결 다리, 배 모양은 한강 선착장과 쌍동선의 일반형 추정이며 선착장별 실측이 아니다. 위치와 방향만 실제 데이터.
 // 배: 한강버스는 선착장을 서쪽에서 동쪽 순서로 오가며(정박 40초), 유람선은 유람선 선착장에서 동쪽으로 갔다가 돌아온다.
 // 한강공원 야외수영장: public/data/hangang-pools.json (scripts/build-hangang-pools.mjs, OSM 수영장 면, 데크 높이는 둘레 지형), 물면과 테두리. 물 색,테두리 폭은 추정.
-// Draw call: 선착장 1, 한강버스 1, 유람선 1 (인스턴스), 수영장 물 1, 수영장 테두리 1, 지역 항구 어선 3, 여객선 3(port-boats.js, 디테일형, 일반형, 원거리형, 보일 때만), 농기계 1(traffic-ext/farm-vehicles.js, 농촌에서만), 항만 야드 장비 1과 컨테이너 더미 1(traffic-ext/harbour-yards.js, 야드 2 km 안에서만), 주유소 앞마당 1(traffic-ext/fuel-stations.js, 지방 주유소 근처에서만), OSM 주유소 더,전기차 충전 칸 1(같은 파일 createOsmFuelStations, 근처에서만), 차도선 1과 차 1(traffic-ext/ferries.js, 항로 3.5 km 안에서만)
+// Draw call: 선착장 1, 한강버스 1, 유람선 1 (인스턴스), 수영장 물 1, 수영장 테두리 1, 지역 항구 어선 3, 여객선 3(port-boats.js, 디테일형, 일반형, 원거리형, 보일 때만), 농기계 1(traffic-ext/farm-vehicles.js, 농촌에서만), 항만 야드 장비 1과 컨테이너 더미 1(traffic-ext/harbour-yards.js, 야드 2 km 안에서만), 주유소 앞마당 1(traffic-ext/fuel-stations.js, 지방 주유소 근처에서만), OSM 주유소 더,전기차 충전 칸 1(같은 파일 createOsmFuelStations, 근처에서만), 차도선 1과 차 1(traffic-ext/ferries.js, 항로 3.5 km 안에서만), 한강 호안 1과 물억새 1, 버드나무 1(banks.js, 물가 760 m 안에서만, 식물은 자연형 호안에서만)
 import { riverBus, riverCruiser } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
+import { restGeometry } from '../lib/geometry-rest.js';
+import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
 const { hypot, sin, atan2, min, max } = Math;
 
 export function createHanWater({ THREE, scene, assetUrl }) {
   const api = { piers: [], boats: [], update(dt, P, tod) { hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); } };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
   const extra = [];
-  // 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
+  // 거리에서 먼 한강 물, 다리, 선착장, 배 숨기기(public/hanriver/han-far.js, Draw call 절약)와 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
   // 농촌 농기계(public/traffic-ext/farm-vehicles.js), 지방 주유소 앞마당(public/traffic-ext/fuel-stations.js, 간판 묶음 + OSM 묶음)도 같은 고리
   // 부산 신항, 광양항 컨테이너 야드 장비와 더미(public/traffic-ext/harbour-yards.js, V33)도 같은 고리
   // 목포, 여수, 통영 차도선(public/traffic-ext/ferries.js: 시간표대로 섬 선착장을 오가는 작은 카페리와 부두 차 줄)도 같은 고리
-  for (const [u, f] of [['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries']])
+  // 한강 호안 블록, 계단, 물억새와 버드나무(public/hanriver/banks.js)도 같은 고리
+  for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['./banks.js', 'createHanBanks']])
     import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl })); }).catch(e => console.warn('[han-water]', u, e));
   if (globalThis.__game) globalThis.__game.hanWater = api;
   fetch(assetUrl('data/hangang-water.json')).then(r => r.json()).then(d => { if (!disposed) build(d); }).catch(e => console.warn('[han-water]', e));
@@ -170,7 +173,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     }
     const pierMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide });
     const pierMesh = new THREE.Mesh(geo(G), pierMat); pierMesh.name = 'hangang-piers';
-    for (const a of [...Object.values(pierMesh.geometry.attributes), pierMesh.geometry.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); // 정적 선착장, 업로드 뒤 CPU 사본을 버린다
+    restGeometry(pierMesh.geometry); // 정적 선착장, 업로드 뒤 CPU 사본은 페이지 밖에 둔다
     scene.add(pierMesh);
 
     // ── 배 (로컬 +x = 앞, y = 0 수면): 모양은 ../traffic-ext/boat-models.js의 한강버스(쌍동선)와 유람선(2층 선실, 옥상 갑판) ──
@@ -217,8 +220,11 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       const a = l.P[k - 1], b = l.P[k], t = (dist - l.D[k - 1]) / ((l.D[k] - l.D[k - 1]) || 1);
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, atan2(-(b[1] - a[1]), b[0] - a[0])];
     };
+    // 부딪히고 올라설 수 있는 선체(traffic-ext/moving-solids.js)
+    const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'])) : [];
     const place = (kind, j, i, x, z, yaw, t, P) => {
       Q.setFromAxisAngle(Y, yaw); V.set(x, WY + 0.05 + sin(t * 0.9 + i) * 0.06, z);
+      solids?.move(bodies[i], V.x, V.y, V.z, Math.cos(yaw), -sin(yaw));
       M.compose(V, Q, Sc); kind.m.setMatrixAt(j, M); if (P) kind.d = min(kind.d, hypot(x - P.x, z - P.z));
     };
     let t0 = 0;
@@ -246,7 +252,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     };
     api.boats = { count: N, mesh: kinds[0].m, meshes: kinds.filter(k => k.n).map(k => k.m), at: i => { kinds[i < NB ? 0 : 1].m.getMatrixAt(i < NB ? i : i - NB, M); V.setFromMatrixPosition(M); return [V.x, V.y, V.z]; } };
     hanDispose = () => {
-      disposed = true;
+      disposed = true; for (const b of bodies) solids.remove(b);
       for (const m of [pierMesh, ...kinds.map(k => k.m), ...poolParts]) { scene.remove(m); m.geometry.dispose(); }
       poolParts.forEach(m => m.material.dispose());
       kinds.forEach(k => k.lods.forEach(g => g?.dispose()));

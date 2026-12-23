@@ -7,7 +7,6 @@ import { placeBoulevardTrees } from './sidewalk-props-placement.js';
 import { loadStreetTrees } from '../street-trees.js';
 import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader, SHELTER_LAMP, dressRoad } from './streetlights.js';
 import { warmHidden } from '../zero-hitch.js';
-import { SNOW_U } from '../tree-wind.js';
 
 export { stopAnchors, placeBusStops };
 
@@ -35,7 +34,6 @@ export function buildShelterGeometry(TM = getTrafficMeta()) {
   return merged;
 }
 
-export const SHELTER_SNOW = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnow*.6*(1.-isKind(1.))*smoothstep(.55,.9,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))));';
 function buildShelterMaterial(uGlow) {
   // Keep depth writes for all the solids. The last two parts in each instance are glass.
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, transparent: true });
@@ -45,9 +43,7 @@ function buildShelterMaterial(uGlow) {
     s.uniforms.uGlow = uGlow;
     s.vertexShader = patchShader(s.vertexShader, [['common', TM.shelterVert[0]], ['begin_vertex', TM.shelterVert[1]]]);
     s.fragmentShader = patchShader(s.fragmentShader, TM.shelterFrag.map((v, i) => [['common', 'roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'color_fragment'][i], v]));
-    // 눈: 쉘터 지붕, 의자처럼 위를 보는 면을 하얗게(최대 60%, 추정). 땅, 나무와 같은 값(tree-wind SNOW_U). 유리(kind 1)는 빼고
-    s.uniforms.uSnow = SNOW_U;
-    s.fragmentShader = s.fragmentShader.replace('void main', 'uniform float uSnow;\nvoid main').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SHELTER_SNOW);
+    // 눈, 빗물은 다른 소품과 함께 public/app-ext/snow-cover.js가 얹는다(유리는 빼고)
   };
   return mat;
 }
@@ -76,7 +72,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   let bx, bz, lastCommit, lastLampVersion, compactKey = '', placedKey = '', cityKey = '', placed = [], sinceRebuild = Infinity, disposed = false, radius = 0;
 
   // 다시 놓기는 정류장 닻 하나씩 여러 프레임(프레임당 3 ms)에 나눠 계산하고, 다 되면 한 프레임에 바꿔 단다.
-  // 차 속도로 달리면 0.5 초마다 다시 놓아 한 번에 50 ~ 90 ms씩 멈췄다. requestAnimationFrame이 없거나(node 시험) 처음이면 바로 끝낸다
+  // 차 속도로 달리면 0.5 초마다 다시 놓아 한 번에 50 ~ 90 ms씩 멈췄다. requestAnimationFrame이 없으면(node 시험) 바로 끝낸다
   let job = null;
   function rebuild(x, z, lowSpec, sync) {
     const roads = Array.from(streamer.roadWaysAround(x, z, radius + 60));
@@ -142,7 +138,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     if (job) stepJob(3);
     else if (!streamer?.isFastFlight?.() && (nextRadius !== radius || !(Math.hypot(p.x - bx, p.z - bz) < 110) || lampVersion !== lastLampVersion || (commit !== lastCommit && sinceRebuild >= 0.5))) {
       lastCommit = commit; lastLampVersion = lampVersion; sinceRebuild = 0; radius = nextRadius;
-      rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined' || bx === undefined);
+      rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined');
     }
     stepTodGlow(uGlow, tod, dt);
     shelters.visible = shelters.count > 0;

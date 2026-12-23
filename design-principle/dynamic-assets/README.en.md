@@ -15,6 +15,8 @@ The budget depends on **how common** and **how large** the subject is.
 | Rare and small | Tractors, parachutes | about 10,000 | up to 20,000 | up to 3,000 |
 | Rare and large | Planes, helicopters, trains, boats | about 20,000 | up to 40,000 | up to 6,000 |
 
+**Realistic people have their own budget.** At a picture height of 1080, a person from `public/people/` uses up to 130,000 triangles within 3 m, 26,000 up to 8 m, 6,500 up to 40 m and 1,800 beyond. That includes hair, which is drawn twice up close. Only 4 and 14 people on a PC, 2 and 6 on a phone, may hold the two closest levels, and everybody together takes about nine draws.
+
 A subject is common if several often share one street view. It is small if it is no larger than a car. When in doubt, choose the class with the smaller budget.
 
 ### Realistic people (targets)
@@ -128,3 +130,4 @@ Use the [boat](../changes/boats/README.md) and [aircraft](../changes/aircraft/RE
 - [ ] Do all three versions exist and look like the same vehicle at the switch distances? Did you check at both low and medium quality?
 - [ ] Did you check boarding, moving doors and wheels, collisions and night lamps in the game? If you used only a viewer, does the PR say so?
 - [ ] After editing the shape source, did you bake again and pass the model's test? If several vehicle types share one file, did you merge the sources before baking?
+- [ ] Did you reshoot the garage and job pictures with `node scripts/render-vehicle-stills.mjs`? The menus show these pictures, not the 3D model.

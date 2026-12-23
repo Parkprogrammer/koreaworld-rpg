@@ -4,7 +4,7 @@ vec2 d=vTrW.xz-a.xy;\
 if(b.x>0.&&abs(dot(d,a.zw))<b.x&&abs(dot(d,vec2(-a.w,a.z)))<b.y)discard;\
 }\
 vec3 tN=normalize(vTrN);\
-float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.18-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFd=clamp((vColor.r-vColor.b-.12)*7.,0.,1.)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
+float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,tN.y),1.,S(.068,.085,wB)),tG=clamp((vColor.g-max(vColor.r,vColor.b))*9.,0.,1.),tGs=1.-S(.04,.25,length(fwidth(vTrL.xz))),tGq=tG+(trN(r03(vTrL.xz,.6,1024.))*.7+trN(r03(vTrL.xz,2.3,1024.)+5.1)*.3-.5)*.04-.5,tGw=max(fwidth(tGq),1e-4),tGx=(tG=mix(tG,clamp(tGq/tGw+.5,0.,1.),tGs*step(.02,tG)*step(tG,.98))),tFd=clamp((vColor.r-vColor.b-.12)*7.,0.,1.)*(1.-tG)*(1.-w0),tU=(1.-tG)*(1.-w0)*(1.-tFd),tMc=trFL(vTrL.xz,.032,vec2(0.)),tMs=trFL(vTrL.xz,.18,vec2(31.7)),tMi=trN(r03(vTrL.xz,1.45,1024.))*.62+trN(r03(vTrL.xz,4.2,1024.)+13.1)*.38,tLw=S(.37,.54,vColor.g);\
 vec3 nG=mix(vec3(.048,.056,.028),vec3(.072,.13,.04),clamp(tMc*.82+tMs*.48,0.,1.));\
 nG=mix(nG,vec3(.112,.152,.07),S(.36,.76,tMc*.64+tMs*.36+tLw*.34));\
 nG=mix(nG,vec3(.118,.088,.046),S(.6,.86,tMs)*(1.-tLw*.7)*.52)*(.78+.42*tMi);\
@@ -148,8 +148,9 @@ if(lotStone>.001){
     float grey=dot(tB,vec3(.3,.59,.11));
     tB=mix(tB,vec3(grey)*vec3(1.01,1.,.975),.55*lotStone);
     // Crystals of flamed granite, a few centimetres down to millimetres.
-    float fleck=uTrace<.5?0.:(trN(r03(vTrL.xz,41.,1024.))-.5)*(1.-S(.006,.02,uFw))+(trN(r03(vTrL.xz,137.,1024.))-.5)*(1.-S(.002,.007,uFw));
-    stone=vec3(slab.x*(1.+.3*fleck)*(1.-.5*slab.y)*(1.+.46*dirt.r+.3*dirt.b)*(1.-.36*border));
+    float fleck=uTrace<.5?0.:(trN(r03(vTrL.xz,71.,1024.))-.5)*(1.-S(.006,.02,uFw))+(trN(r03(vTrL.xz,190.,1024.))-.5)*(1.-S(.002,.007,uFw));
+    fleck+=uTrace<.5?0.:.9*step(.74,trH(floor(r03(vTrL.xz,150.,1024.))))*(1.-S(.002,.008,uFw));
+    stone=vec3(slab.x*(1.+.42*fleck)*(1.-.5*slab.y)*(1.+.46*dirt.r+.3*dirt.b)*(1.-.36*border));
   }
   tB*=mix(vec3(1.),stone,lotStone);
   lotGroove=max(lotGroove,lotStone*mortar);
@@ -160,8 +161,8 @@ float pU=dot(pP,pD),pW=mod(dot(pP,vec2(-pD.y,pD.x)),16.),pDu=(.5-abs(fract(pU/2.
 tB=mix(tB,vec3(.6,.6,.56),pL);\
 }\
 {\
-float kP=length(fwidth(vTrL.xz)),kD=tGq/tGw*kP,kB=S(-.34,-.27,kD)*(1.-S(-.05,-.01,kD))*(1.-S(.06,.16,kP))*tGs*tU;\
-tB=mix(tB,vec3(.43,.42,.39)*(.9+.12*tMi)*(.96+.08*tMc),kB);\
+float kP=length(fwidth(vTrL.xz)),kD=tGq/tGw*kP,kB=S(-.23,-.17,kD)*(1.-S(-.05,-.01,kD))*(1.-S(.06,.16,kP))*tGs*tU;\
+tB=mix(tB,vec3(.27,.265,.25)*(.9+.12*tMi)*(.96+.08*tMc),kB);\
 }\
 float tRk=max(max((1.-S(.72,.9,tN.y+(tMc-.5)*.07))*(1.-tU),(1.-S(.58,.74,tN.y+(tMc-.5)*.05))*tU)*(1.-w0)*(1.-tFd),(1.-S(.86,.945,tN.y))*S(.58,.78,tMc)*tG*.65),tSt=.5+.5*sin(vTrW.y*1.15+trFL(vTrL.xz,.09,vec2(0.))*5.2),tCk=S(.04,.18,abs(trN(r03(vTrL.xz,.28,1024.)+vec2(vTrW.y*.14,-vTrW.y*.11))-.5));\
 float gAlt=S(65.,118.,vTrW.y),gHi=S(210.,430.,vTrW.y),gM=gAlt*(1.-S(.91,.94,tN.y))*(1.-w0)*(1.-tFd)*clamp(max(1.-S(.71,.885,tN.y+(tMc-.5)*.07),(1.-S(.82,.915,tN.y+(tMc-.5)*.045))*S(.42,.74,tMc+gHi*.3)),0.,1.);\
@@ -171,15 +172,60 @@ float tFs=mix(1.,max(1.-S(.6,.76,tN.y+(tMc-.5)*.08),S(210.,430.,vTrW.y)),tFm);\
 gM*=tFs;\
 tRk*=tFs;\
 float gRn=S(.46,.78,trFL(vTrL.xz,.32,vec2(vec2(vTrW.y*.018,-vTrW.y*.015)))*.65+trN(r03(vTrL.xz,.95,1024.)+vec2(vTrW.y*.035,vTrW.y*.025))*.35)*(1.-S(.84,.915,tN.y)),gMs=S(.02,.24,gM)*(1.-S(.32,.68,gM))*(.45+.55*tG)*(.5+.5*tMs),gLdg=gM*S(.56,.88,tN.y)*S(.04,.16,gJf)*(1.-S(.2,.38,gJf)),trSn=uSnow*(1.-w0)*clamp(S(.45,.88,tN.y+(tMc-.5)*.14)*(1.-max(tRk,gM)*.88)*(.75+.25*tMs)+gLdg*.72,0.,1.);\
+/* wood */
+// Trees hold and shade the snow of the cold heights: patches on the floor, whole cover only while it snows.
+trSn*=mix(1.,.12+.6*S(.5,.7,tMs*.6+tCn*.4),tFm*(1.-uSnow));
+/* /wood */
 vec3 gCol=mix(vec3(.16,.164,.162),vec3(.345,.322,.288),clamp(gBn*.48+gEx*.26+gGr*.26,0.,1.));\
 gCol*=(.74+.48*gGr)*mix(1.,.44,gRn*.85)*(1.-.52*gJn)*(1.-.36*gFr)*(1.-.22*gCr2);\
 gCol+=vec3(.045,.042,.036)*S(.52,.62,gJf)*(1.-S(.62,.76,gJf))*(1.-gRn*.7);\
 vec3 gMsC=mix(vec3(.058,.076,.028),vec3(.112,.078,.034),tMs)*(.78+.42*tMi);\
+/* wood */
+float woodBare=step(2.,uSgT.x),woodFall=(1.-woodBare)*clamp(uSgA*2.857,0.,1.);
+if(tFm>.001){
+  // Oak leaves of past autumns cover the floor in every season. Moss, sedge and soil show in patches.
+  float px=length(fwidth(vTrL.xz)),near=1.-S(.03,.12,px);
+  float tone=clamp(dot(tB,vec3(.3,.55,.15))*13.,.4,1.9);
+  float leaf=trN(r03(vTrL.xz,11.,1024.))*.55+trN(r03(vTrL.xz,23.,1024.)+4.7)*.45;
+  vec3 litter=mix(vec3(.092,.062,.04),vec3(.172,.123,.082),tMi*.5+tMs*.5);
+  litter=mix(litter,litter*mix(vec3(.45,.4,.36),vec3(1.5,1.52,1.56),leaf),near);
+  litter=mix(litter,vec3(.07,.05,.034)*(.7+.6*tMi),S(.62,.82,tCn)*.6);
+  tB=mix(tB,litter*mix(1.,tone,.55),tFm*mix(mix(.62,.9,woodFall),.95,woodBare)*(1.-.45*(1.-woodBare)*S(.5,.72,tMs)));
+}
+/* /wood */
 vec3 tL=mix(tB,mix(vec3(.14,.135,.128),vec3(.3,.29,.27),tSt*.64+tMi*.36)*(.66+.34*tCk),tRk);\
 tL=mix(tL,gMsC,gMs*.84);\
 tL=mix(tL,gCol,gM);\
 tL=mix(tL,mix(vec3(.038,.048,.034),vec3(.062,.072,.052),tMc)*(.82+.34*tMi),S(0.,.65,w0));\
 tL=mix(tL*mix(1.,mix(.78,.62,gM),uWet*(1.-w0)*(1.-.35*uNight)),WSN*(.94+.12*tMi),trSn);\
+/* wood */
+float canopyK=0.;
+vec3 crownN=vec3(0.);
+{
+  float away=length(cameraPosition-vTrW);
+  canopyK=tFm*S(400.,760.,away)*(1.-.9*max(tRk,gM));
+  if(canopyK>.002){
+    float px=length(fwidth(vTrL.xz))/7.5,fine=1.-S(.2,.75,px);
+    float stand=S(.5,.66,trFL(vTrL.xz,.0061,vec2(3.1))+.1*(tN.y-.9)+.0002*vTrW.y);
+    float share=mix(.07,.72,stand),pine=share;
+    vec2 pick=vec2(.5);
+    vec3 dome=vec3(0.,0.,.62);
+    if(fine>.002){dome=crowns(r03(vTrL.xz,1./7.5,1024.),pick);pine=mix(share,step(pick.y,share),fine);}
+    float clump=trN(r03(vTrL.xz,.041,1024.)),v=mix(.5,pick.x,fine)*.65+clump*.35;
+    vec3 oak=mix(vec3(.03,.056,.016),vec3(.07,.104,.03),v);
+    vec3 gold=mix(mix(vec3(.118,.041,.016),vec3(.158,.078,.023),S(.2,.55,v)),vec3(.066,.074,.026),S(.58,.8,v));
+    oak=mix(oak,gold,woodFall);
+    oak=mix(oak,mix(vec3(.056,.046,.038),vec3(.1,.081,.065),v),woodBare);
+    vec3 tree=mix(oak,mix(vec3(.02,.04,.021),vec3(.036,.062,.03),v),pine);
+    float gap=mix(.36,.58,woodBare*(1.-pine));
+    tree*=mix(.86,mix(gap,1.16,S(0.,.85,dome.z)),fine)*(.86+.28*tMc);
+    float white=trSn*mix(.5,.42,pine)*mix(.8,S(.35,.95,dome.z),fine);
+    tree=mix(tree,WSN*.9,white);
+    tL=mix(tL,tree*mix(1.,.72,uWet),canopyK);
+    crownN=vec3(dome.x,0.,dome.y)*fine*mix(.95,.6,woodBare)*canopyK;
+  }
+}
+/* /wood */
 vec3 wFo=vec3(0.);\
 float wX=0.,wZ=0.,wD=0.,wM=S(.06,.72,tW),wA=1.-S(.3,.8,length(fwidth(vTrL.xz))*.37);\
 if(wM>.001){\
@@ -190,7 +236,7 @@ wZ=(h0-trWvL(vTrL.xz+vec2(0.,.45),uTime))*3.2*wD;\
 float wF=.04+.96*pow(1.-clamp(dot(normalize(vec3(wX,1.,wZ)),normalize(cameraPosition-vTrW)),0.,1.),3.4);\
 vec3 wC=mix(vec3(.014,.025,.026),mix(vec3(.009,.018,.02),vec3(.02,.036,.038),clamp(.5+.45*wh,0.,1.)),S(.25,.92,tW));\
 tL=mix(tL,mix(wC,mix(uSkyTint,vec3(dot(uSkyTint,vec3(.3,.59,.11))),.88)*vec3(.9,1.03,1.)*mix(.15,.06,uNight),min(wF*.6,.66)),wM);\
-float fN=trN(r03(vTrL.xz,.32,1024.)+vec2(uTime*.04,-uTime*.03)),fB=S(.02,.3,wM)*(1.-S(.45,.9,wM)),fW=S(.62,.92,fract(wM*1.6+uTime*.09+fN*.5))*S(0.,.3,wM)*(1.-S(.8,1.,wM))*S(.35,.65,fN),fo=clamp(fB*(.45+.55*fN)+fW*.6,0.,1.)*wA;\
+float fN=trN(r03(vTrL.xz,.32,1024.)+vec2(uTime*.04,-uTime*.03)),fB=S(.02,.3,wM)*(1.-S(.45,.9,wM)),fW=S(.62,.92,fract(wM*1.6+uTime*.09+fN*.5))*S(0.,.3,wM)*(1.-S(.8,1.,wM))*S(.35,.65,fN),fo=clamp(fB*(.45+.55*fN)+fW*.6,0.,1.)*wA*(1.-S(1.5,2.2,vTrW.y)*(1.-S(3.6,4.2,vTrW.y)));\
 tL=mix(tL,vec3(.62,.64,.62),fo*.8);\
 wFo=uNight*(vec3(.05,.055,.06)*fo+wM*(1.-fo)*min(wF,.85)*(uSkyTint*1.2+vec3(.018,.012,.006)));\
 }\

@@ -18,6 +18,7 @@ import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
+import { drawKinds, lightBodies, pullInstances } from './kind-draw.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = T3;
@@ -40,6 +41,7 @@ import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { attachRoutine, dayKey, planForDay, startDay } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
+import { wanted as newPeople, onGiveUp, giveUp } from '../people/switch.js';
 export { lookFor };
 
 const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
@@ -76,6 +78,53 @@ export async function loadCitizenMeshes(archetypes, read, stopped) {
   return null;
 }
 
+// Every street citizen gets all its fields at once, in one order, so all of them share one object layout. Fields added one by one
+// over the walk (a few hundred names across behaviours) pushed each object into the engine's slow dictionary mode, where every read
+// is a hash lookup. Undefined reads as before; a field not listed here still works, it is only stored the slower way.
+function Citizen() {
+  this.arch = undefined; this.hs0 = undefined; this.gu = undefined; this.spd = undefined; this.hM = undefined; this.p = undefined;
+  this.hs = undefined; this.avatar = undefined; this.look = undefined; this.carry = undefined; this.bagHand = undefined; this.wf = undefined;
+  this.c = undefined; this.lk = undefined; this.lat = undefined; this.lon = undefined; this.ch = undefined; this.pts = undefined;
+  this.vi = undefined; this.d = undefined; this.ln = undefined; this.x = undefined; this.z = undefined; this.sw = undefined; this.yaw = undefined;
+  this.zone = undefined; this._tv = undefined; this.activity = undefined; this.npc = undefined; this.spawnTag = undefined; this._walk = undefined;
+  this._gy = undefined; this.hih = undefined; this._tx = undefined; this._tz = undefined; this._red = undefined; this._lrOn = undefined;
+  this.psT = undefined; this._clear = undefined; this._pace = undefined; this.restIn = undefined; this.gesture = undefined;
+  this.gaitMode = undefined; this.gaitSpeed = undefined; this._syT = undefined; this._syX = undefined; this._syZ = undefined; this.y = undefined;
+  this._idx = undefined; this.chat = undefined; this.gzT = undefined; this.hdY = undefined; this.sq = undefined; this.up = undefined;
+  this.spd0 = undefined; this.pq = undefined; this.nodWeight = undefined; this.lauW = undefined; this.lauT = undefined; this.wsT = undefined;
+  this.xl = undefined; this.sph = undefined; this.strl = undefined; this.wet = undefined; this.vis = undefined; this.trl = undefined;
+  this.sbg = undefined; this.tps = undefined; this.wsN = undefined; this.ws = undefined; this.wsPh = undefined; this.wsK = undefined;
+  this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined; this._obT = undefined;
+  this._obX = undefined; this._obZ = undefined; this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
+  this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
+  this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
+  this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
+  this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
+  this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
+  this._g = undefined; this.weight = undefined; this.target = undefined; this.regime = undefined; this.clusterId = undefined;
+  this.placeLabel = undefined; this._escort = undefined; this.hl = undefined; this._gk = undefined; this._at = undefined; this._nk = undefined;
+  this._jog = undefined; this._rush = undefined; this._brisk = undefined; this.pCh = undefined; this.sit = undefined; this.job = undefined;
+  this._sd = undefined; this._wt0 = undefined; this._wh = undefined; this._esc = undefined; this._ed = undefined; this._ex = undefined;
+  this._ez = undefined; this.grT = undefined; this.grW = undefined; this.grCd = undefined; this._greetAt = undefined; this._np = undefined;
+  this.xg = undefined; this.lrT = undefined; this.hurN = undefined; this.hur = undefined; this.wsP = undefined; this.wsB = undefined;
+  this._bus = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
+  this.mo = undefined; this.soloCanopy = undefined; this.coverAt = undefined; this.coverOwner = undefined; this.coverPhase = undefined;
+  this.shade = undefined; this._umb = undefined; this.b5 = undefined; this.sr = undefined; this.md = undefined; this.pqP = undefined;
+  this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
+  this.hs2 = undefined; this._hurryLeft = undefined; this._kidLag = undefined; this._kidSpd = undefined; this._kidT = undefined;
+  this._bd = undefined; this._bdT = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
+  this.kdN = undefined; this.kdX = undefined; this.kdZ = undefined; this.kdash = undefined; this.hihK = undefined; this.hihT = undefined;
+  this.bcN = undefined; this.nodAt = undefined; this._pgh = undefined; this.lauAt = undefined; this._bt = undefined; this._dw = undefined;
+  this._nq = undefined; this._sbs = undefined; this._wyL = undefined; this.afterMeet = undefined; this.ang = undefined; this.bkT = undefined;
+  this.bondLeave = undefined; this.bondRead = undefined; this.chatGap = undefined; this.chatNod = undefined; this.courtesyUntil = undefined;
+  this.dgL = undefined; this.dgN = undefined; this.dgT = undefined; this.dgX = undefined; this.dgZ = undefined; this.eyeYaw = undefined;
+  this.fr = undefined; this.gw = undefined; this.kdA = undefined; this.kdR = undefined; this.kdS = undefined; this.kdT = undefined;
+  this.kdVx = undefined; this.kdVy = undefined; this.kdVz = undefined; this.marketWalk = undefined; this.meetUntil = undefined;
+  this.outingRoute = undefined; this.plazaLook = undefined; this.rainBit = undefined; this.rainGreeting = undefined; this.rainHeard = undefined;
+  this.rainUntil = undefined; this.restCue = undefined; this.rsS = undefined; this.snack = undefined; this.snackAt = undefined; this.spT = undefined;
+  this.spX = undefined; this.spZ = undefined; this.stall = undefined; this.stallDone = undefined; this.strollUntil = undefined; this.txS = undefined;
+  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined;
+}
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
 ) {
@@ -94,7 +143,7 @@ export function createNpcManager(
   let ambG = null, ambArs = null, amb = null, ambP = null, ambKey = '', ambPkM = 0, ambLen = new Map(), ambRho = new Map(), ambNets = null;
   // travellers walking to and from transit (subway exits, rail terminals) as point sources spread over the chains near them
   let ambMx = null, ambHubMx = false; const ambHub = new Map();
-  let cMat, boneTex = null, styleTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
+  let cMat, boneTex = null, styleTex = null, kindDraw = null, ambKinds = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let rosterHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map();
@@ -1261,7 +1310,7 @@ export function createNpcManager(
     const mkA = (arch, hs0, sp, ex, sm = 1) => {
       const slot = slots.get(arch), hs = realHs(ex?.npc, ex?.npc?.uuid ? hashString(ex.npc.uuid) : hs0, slot?.h || 1.68), [lat, lon] = toLL(sp.x, sp.z, 5);
       placed.push([sp.x, sp.z]);
-      return Object.assign({ arch, hs0, gu: ex?.gu || curGu, spd: (realSpd(ex?.npc) || getArchetypeCadence(arch).speed) * sm * (.93 + (hs0 % 15) * .01), hM: (slot?.h || 1.68) * hs, p: (hs0 % 1e3) / 1e3, hs, ...lookFor(ex?.npc, arch, hs0, (slot?.h || 1.68) * hs), lat, lon }, sp, ex);
+      return Object.assign(new Citizen(), { arch, hs0, gu: ex?.gu || curGu, spd: (realSpd(ex?.npc) || getArchetypeCadence(arch).speed) * sm * (.93 + (hs0 % 15) * .01), hM: (slot?.h || 1.68) * hs, p: (hs0 % 1e3) / 1e3, hs, ...lookFor(ex?.npc, arch, hs0, (slot?.h || 1.68) * hs), lat, lon }, sp, ex);
     };
     if (ride?.ag) { next.push(ride.ag); byId.set(ride.n.uuid, ride.ag); liveAct.set(ride.n.uuid, ride.ag); placed.push([ride.ag.x, ride.ag.z]); }
     // A new census quarter can replace the person waiting for an accepted
@@ -1949,7 +1998,7 @@ export function createNpcManager(
   }
   function carFrame() {
     const c = st?.car, sp = st?.mode === 'drive' && c?.pos ? FleetSpecs[c.id] : null;
-    PC.on = !!sp && (sp.kind === 'car' || sp.kind === 'bus' || sp.kind === 'moto') && Math.hypot(c.speed,c.kickX||0,c.kickZ||0) > 1.2;
+    PC.on = !!sp && !(c.agl > 3) && /* 하늘 기체는 땅에 있을 때만 */ Math.hypot(c.speed,c.kickX||0,c.kickZ||0) > 1.2;
     if (!PC.on) return;
     Object.assign(PC, drivingBody(c,sp));
     PC.v = c.speed;
@@ -1988,7 +2037,8 @@ export function createNpcManager(
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
-    if (a.dgT > 0) { a.dgT -= dt; a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = groundAt(a, a.y); return 2; }
+    // 차를 피한 사람은 보도 위라면 잠깐 서서 지나가는 차를 눈으로 좇는다 (1.4~2.9초, 추정)
+    if (a.dgT > 0) { if ((a.dgT -= dt) <= 0 && !a.xg && !a._crossWalk && coll.kindAt(a.x, a.z, true) !== 1) { a.wt = 1.4 + (a.hs0 % 6) * .3; a.restYaw = atan2(PC.x - a.x, PC.z - a.z); a.dgL = simT + a.wt; } a.x += a.dgX * dt; a.z += a.dgZ * dt; a.y = groundAt(a, a.y); return 2; }
     if (!PC.on) return 0;
     const dx = a.x - PC.x, dz = a.z - PC.z;
     if (abs(dx) > 30 || abs(dz) > 30 || abs((a.y ?? PC.y) - PC.y) > 2.4) return 0;
@@ -2020,7 +2070,7 @@ export function createNpcManager(
   function ambFrame(dt, px, pz, h, wKey, low) {
     // phones: the small far crowd (ambient-crowd AMB.lowN) stays opt-in (globalThis.__koopAmbientLow) until the low spec scene has
     // draw calls to spare (City Hall about 132 of 120 without it, mostly landmark materials)
-    if (!ambG || disposed || globalThis.__koopNoAmbient || low && !inNorth && !globalThis.__koopAmbientLow) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    if (!ambG || disposed || globalThis.__koopNoAmbient || low && !inNorth && !globalThis.__koopAmbientLow && !newPeople()) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2036,9 +2086,10 @@ export function createNpcManager(
         northClothes = clothes;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         const G = clothes ? clothes.tailor(THREE, ambG, ids) : ambG;
-        amb = m.createAmbientCrowd({ THREE, scene, G, fabric: clothes?.fabric, mat: cMat, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
-          look: (id, sd, hM) => {
-            if (streetLook) return streetLook.look(id, sd);
+        amb = m.createAmbientCrowd({ THREE, scene, G, kinds: ambKinds, fabric: clothes?.fabric, mat: cMat, people: newPeople(), max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+          dress: clothes?.dressWalker,
+          look: (id, sd, hM, garment) => {
+            if (streetLook) return streetLook.look(id, sd, garment);
             const hs = .93 + (sd % 15) * .01;
             return { hs, ...lookFor(null, id, sd, hM * hs) };
           },
@@ -2255,6 +2306,12 @@ export function createNpcManager(
     },
     red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
   };
+  // 실사풍 인물(public/people/street.js)을 쓸지는 people/switch.js 한 줄이 정한다. 쓰다가 문제가 생기면 지금 인물로 돌아온다
+  const keepPeople = onGiveUp(() => { const old = nearAv; nearAv = nearP = null; old?.dispose(); });
+  function loadNear(low) {
+    const fresh = newPeople();
+    nearP = import(fresh ? '../people/street.js' : './npc-avatars.js').then(m => { if (!disposed && fresh === newPeople()) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera, ground: (x, z, y) => { const s = swA(x, z, 2); return abs(s - y) < .5 ? s : coll.surfaceAt?.(x, z, y, .5) ?? y; } }); }).catch(e => { if (fresh) giveUp('street', e); });
+  }
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
   function drawNear(dt, all, pos, low, speaker, passengers) {
@@ -2265,9 +2322,10 @@ export function createNpcManager(
       if (a) list.push(a);
     }
     low ||= !!visitors[0]?.guestLow;
-    if (!pos) nearAv?.hideAll();
-    else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker, !!passengers);
-    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
+    const av = nearAv;
+    if (!pos) av?.hideAll();
+    else if (av) try { av.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker, !!passengers); } catch (e) { if (!av.ownShade) throw e; giveUp('street', e); }
+    else if (!nearP && !globalThis.__koopNoNearAv) loadNear(low);
 
     // 아직 조립 중이거나 먼 손님만 인스턴스로 보낸다. 근접 인물의 빈 삼각형을 그리지 않는다.
     for (let i = n; i < list.length; i++) {
@@ -2286,6 +2344,7 @@ export function createNpcManager(
   }
   // 여러 체형이 같은 인스턴스 메시를 공유한다. 버퍼 갱신과 해제는 메시마다 한 번만.
   function finishDraw(low) {
+    const av = nearAv; try { av?.finish?.(); } catch (e) { if (!av.ownShade) throw e; giveUp('street', e); }
     for (const { m, c, a, la, fade } of batches) {
       m.castShadow = !low; m.count = c.k; m.visible = c.k > 0;
       if (!m.visible) continue;
@@ -2732,10 +2791,10 @@ export function createNpcManager(
           !canStop(a) || saved[a.npc.uuid]?.bond?.revision !== back.revision;
         glance = !leave && back.look > simT && canPass && dp > 1 && dp < 4.8 &&
           !(a.wt > 0) && canPauseForChat(a) && seeGuest(a,playerPos,coll);
-        if (back.look && !glance) { delete a.meetTurn; back.look = 0; }
+        if (back.look && !glance) { a.meetTurn = undefined; back.look = 0; }
         if (leave) {
           if (a.gm === back.bubble) a.gm = 0;
-          delete a.walkBack;
+          a.walkBack = undefined;
         }
       }
       if (!arriving && !glance && a.meetTurn) a.meetTurn.arc = 0;
@@ -2763,7 +2822,7 @@ export function createNpcManager(
           !coll.inTrafficLane?.(a.x,a.z,a.y) && !coll.inTrafficLane?.(px,pz,playerPos.y) &&
           (waving || a.wt > 0 && a.wt <= .5 && !date.until || canJoinWalk(a,playerPos,simT,paved));
         if (!ready || date.until && simT > date.until && !(a.strollUntil > simT || pair.actor === a)) {
-          delete a.afterMeet;
+          a.afterMeet = undefined;
           if (a.rainBit === MEET_STREET) {
             if (a.gm === a.bondUntil) a.gm = 0;
             a.strollUntil = 0; a.bondRead = false;
@@ -2963,6 +3022,11 @@ export function createNpcManager(
             speed = pair.match(a,speed,playerPos,dxP,dzP,lx,lz,simT,dt);
           else if (canPass && pair.actor === a)
             speed = pair.pace(a, speed, (dxP * lx + dzP * lz) / dt);
+          // 건너는 중에 보행등이 깜빡이기 시작하면 걸음을 재촉한다 (1.3배, 초속 2.3 m까지, 추정). 일행은 앞사람을 따라 빨라진다
+          if (a._crossWalk && !rw && !g && !a._np?.via?.[6]?.site) {
+            if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = pedGo && rem > 2 && !walkSignal(a.x, a.z, lx, lz); }
+            if (a.hur) speed = max(speed, min(2.3, speed * 1.3));
+          }
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -3256,6 +3320,7 @@ export function createNpcManager(
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
+      if (a.dgL > simT && PC.on) { const r = atan2(PC.x - a.x, PC.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
       // 건널목에 내려서는 첫 걸음에 왼쪽(가까운 차로의 차가 오는 쪽), 이어 오른쪽을 본다 (walk-style.js crossLook, 몫은 추정)
       { const lr = simT - (a.lrT ?? -1e9); if (lr < 1.35 && !a.sit) ht = lr < .7 ? .95 : -.85; }
       // 경적 (추정): 25 m 안에서 차가 빵 울리면 .25~.6초 뒤 그쪽을 1초 남짓 돌아본다. 화면을 보던 사람은 절반만, 앉은 사람은 고개만
@@ -3282,7 +3347,7 @@ export function createNpcManager(
         finishFriendWalk(saved[n.uuid]?.bond,companion,simT);
         saveMem(n);
         if (life) stopAhead(companion,life.lastWalk);
-        delete companion.afterMeet;
+        companion.afterMeet = undefined;
         companion.bondRead = false;
         companion.nodAt = simT;
       }
@@ -3329,7 +3394,7 @@ export function createNpcManager(
     drawNear(dt, all, playerPos, low, bubA);
     finishDraw(low);
     ambFrame(dt, px, pz, h, wKey, low);
-    if (!flyH) {
+    if (!flyH && !nearAv?.ownShade) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
       (shade ||= footShade(THREE,scene,fittedWalk,true)).update(all,playerPos,feetDown,tod === 'night',
         isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,ambGh);
@@ -3459,7 +3524,8 @@ export function createNpcManager(
     shade?.dispose();
     busSeats?.reset();
     endMetro();
-    disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); keepPeople(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    if (kindDraw) { scene.remove(kindDraw); kindDraw._matricesTexture.dispose(); kindDraw = null; }
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     amb?.dispose(); amb = null;
@@ -3623,8 +3689,9 @@ export function createNpcManager(
       })();
     }
     cMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .76, metalness: .02 }); cMat.userData.uT = uT; cMat.userData.grip = grip;
+    const uRows = globalThis.__koopRenderer ? null : { value: null }; // WebGPU has its own port of the instanced shader
     let merged = null; // 병합 경로면 정점 접기 주입
-    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); streamer.lampBody?.(sh); };
+    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); streamer.lampBody?.(sh); if (merged && uRows) pullInstances(sh, uRows); };
     citizens = data.citizens || []; for (const c of citizens) { placeStationGuide(c); attachRoutine(c,rt); }
     loadNamed(citizens);
     S.outingHost = social.journal.lastGuide(findNpc);
@@ -3650,8 +3717,8 @@ export function createNpcManager(
       if (!gs.every(g => !g || g.index)) gs = gs.map(g => g?.index ? g.toNonIndexed() : g);
       const G = GX.merge(gs);
       const b = new THREE.Sphere(new THREE.Vector3(), 230), dm = new MeshDepthMaterial();
-      dm.onBeforeCompile = sh => fold(sh, 'attribute vec3 aAnim;');
-      const m = Object.assign(new THREE.InstancedMesh(G, cMat, cap), { count: 0, castShadow: true, visible: false, boundingSphere: b, customDepthMaterial: dm });
+      dm.onBeforeCompile = sh => { fold(sh, 'attribute vec3 aAnim;'); if (uRows) pullInstances(sh, uRows); };
+      const m = Object.assign(new THREE.InstancedMesh(G, cMat, cap), { name: 'npc-near', count: 0, castShadow: true, visible: false, boundingSphere: b, customDepthMaterial: dm });
       const r = new Float32Array(cap * 3), an = new m.instanceMatrix.constructor(r, 3), c = { k: 0 };
       an.setUsage(THREE.DynamicDrawUsage); G.setAttribute(NID[10], an); m.setColorAt(0, tmpCol.setHex(0xffffff));
       const l = G.attributes.aCls ? new Float32Array(cap * 3) : null, la = l && new m.instanceMatrix.constructor(l, 3);
@@ -3673,6 +3740,7 @@ export function createNpcManager(
       if (grip) slot.pivot = uHP.value[slot.i];
     }
     batches.push(...new Map([...slots.values()].map(s => [s.m, s])).values());
+    if (merged && uRows) { ambKinds = { DataTexture, MeshDepthMaterial }; scene.add(kindDraw = drawKinds({ THREE, DataTexture, mesh: merged, uRows, light: lightBodies(THREE, ambG) })); }
     scene.add(ringMesh); ready = true; bump(0);
     if (st?.pos) { const t = todOf(), w = effW(); refreshActive(st.pos.x, st.pos.z, t, w); update(.016, st.pos, t, w); }
   });

@@ -1502,8 +1502,20 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
   checkKerb(p,lanes,x,z,yaw,pitch);
-  checkSeasons(p,x,z,scene.getObjectByName(p.name));
+  if(crowns.has(p.key)||grassRanges.has(p.key)) {
+    // prime() can resolve with a silhouette. Like the district checks
+    // below, compare near foliage offsets only after that mesh arrives.
+    const detailed=await displayedDetail(p,{x,z});
+    assert.equal(detailed.geometry.attributes.position.count,counts.get(p.key)[1],'Missing seasonal detail '+p.key);
+    checkSeasons(p,x,z,detailed);
+  }
   if(p.key==='station') {
+    // At this scale the old four grass pixels stuck through the stone
+    // kerb. The separate lawn beside the benches must keep its cover.
+    const field=decodeTerrainTile(await w.buildTerrain(-110,-160));
+    const cover=(x,z)=>field.cover[(z-field.z0)/field.cell*field.n+(x-field.x0)/field.cell];
+    for(const dx of [-109480,-109470])for(const dz of [-159640,-159630])assert.equal(cover(dx,dz),0);
+    assert.equal(cover(-109450,-159570),2);
     const apron=await streetSampler(w,manifest,parkedCabs.map(([u,v])=>world(p,u,v)));
     for(const [u,v,angle] of parkedCabs) {
       const [cx,cz]=world(p,u,v),a=angle*Math.PI/180;
@@ -3449,6 +3461,32 @@ for(const p of heritage) {
     assert.equal(obj.geometry.groups.length,2);
     assert.ok(obj.material[1].isMeshStandardMaterial);
     assert.equal(local.deck(...world(p,0,28)),p.y+.06);
+  }
+  if(p.key==='hwanggumbolMetro') {
+    const palace=scene.getObjectByName(sites.inmin.name);
+    assert.equal(palace?.material?.[0]??palace?.material,obj.material,'Reuse the nearby culture atlas');
+    const clock=scene.getObjectByName('Hwanggumbol clock');
+    assert.ok(clock.visible && clock.count===2);
+    const previous=clock.instanceMatrix.array.slice();
+    displayHour=16.35;
+    local.update({x,z},new Map(),collider);
+    for(const i of [0,16])assert.notDeepEqual(clock.instanceMatrix.array.slice(i,i+16),previous.slice(i,i+16));
+    displayHour=12;
+    const [far,near]=counts.get(p.key);
+    assert.ok(far<=1500*3 && near<=9800*3 && p.walks.length===5);
+    // Clock and body must disappear together, even while the district
+    // and its collision shapes are still cached on the return journey.
+    local.update({x:p.x+p.horizon+1,z:p.z},new Map(),collider);
+    assert.ok(!clock.visible && !scene.getObjectByName(p.name));
+    local.update({x,z},new Map(),collider);
+    assert.ok(clock.visible);
+    await checkStairs(p,nearby,-.36,26,18.2,.3);
+    const raw=await w.buildChunk(Math.floor(p.x/500),Math.floor(p.z/500));
+    assert.ok(!decodeChunk(raw.raw).buildings.some(b=>pointInPoly(p.x,p.z,b.pts)),'Duplicate metro shell');
+    for(const [a,b] of [[-2.705,20.03],[-.36,16.57],[-20.61,57.43],[.04,61.55],[17.82,62.32]]){
+      const [u,v]=world(p,a,b);
+      assert.ok(nearby.push({x:u,z:v},.31,await groundAt(u,v)+.38)?.b?._landmark,'Missing pier or planter '+[a,b]);
+    }
   }
   if(p.key==='kaesonMetro') {
     const clock=scene.getObjectByName('Kaeson clock');

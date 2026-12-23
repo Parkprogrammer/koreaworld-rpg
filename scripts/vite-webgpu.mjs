@@ -2,6 +2,7 @@
 // npm run build && npm run build:webgpu, then npm run preview:webgpu.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { skipStillMatrices } from './vite-three-lean.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const own = f => path.join(root, 'src/webgpu', f);
@@ -20,14 +21,25 @@ const EDITS = {
   'src/environment.js': [
     ["import { Sky } from 'three/addons/objects/Sky.js';", "import { Sky } from './webgpu/sky.js';"],
   ],
+  // Signs light the pavement, see src/webgpu/light/lamp-sources.js. Only here are their colours still known.
+  'src/signs.js': [
+    ["import { dropCpu } from './zero-hitch.js';", "import { dropCpu } from './zero-hitch.js'; import { signLamp } from './webgpu/light/lamp-sources.js';"],
+    ["signNames.push(name);", "signNames.push(name); const lit = signLamp(it, signStyle(it), BRAND_STYLE[name]?.[0] || V_BG[hashStr(name) % V_BG.length]); if (lit) (signNames.lamps ||= []).push(lit);"],
+  ],
+  // Street names are written into the GL texture one by one, see src/webgpu/cells.js.
+  'src/traffic/index.js': [["  signMesh.onBeforeRender = r => {\n", `  if (sQ) signMesh.onBeforeRender = cellPicture(signTex, sQ, 512, 128, 4, (cx, c, v) => {
+    cx.translate(-(c & 3) * 512, -(c >> 2) * 128);
+    if (v) drawRoadSignCell(cx, c, v[0], v[1], v[2]); else { cx.fillStyle = '#004C97'; cx.fillRect((c & 3) * 512, (c >> 2) * 128, 512, 128); }
+  });
+  else signMesh.onBeforeRender = r => {\n`], ["import { InstancedBufferAttribute } from 'three';", "import { InstancedBufferAttribute } from 'three'; import { cellPicture } from '../webgpu/cells.js';"]],
   // The shell pool writes GL buffers. The cluster store answers the same calls on WebGPU. It returns
   // null on the WebGL 2 backend, where the game uses its path with one mesh per material and tile.
-  'src/streamer.js': [["import { createShellPool, planes } from './shell-pool.js';", "import { planes } from './shell-pool.js'; import { createClusterPool as createShellPool } from './webgpu/cull/pool.js';"],
+  'src/streamer.js': [["import { createShellPool, SMALL, planes } from './shell-pool.js';", "import { SMALL, planes } from './shell-pool.js'; import { createClusterPool as createShellPool } from './webgpu/cull/pool.js';"],
     // Boulevard trees are drawn from their own instances, with or without the cluster store.
     ["if (!shell || !bvFn ||", "if (!bvFn ||"]],
 };
 
-const THREE_EDITS = [
+export const THREE_EDITS = [
   // WebGLRenderer ignores morph targets on a mesh without influences. The node renderer throws.
   ['if ( morphTargetsCount === 0 ) return;', 'if ( morphTargetsCount === 0 || ! mesh.morphTargetInfluences && ! mesh.morphTexture ) return;'],
   ['1 - object.morphTargetInfluences.reduce(', '1 - ( object.morphTargetInfluences || [] ).reduce('],
@@ -38,13 +50,8 @@ const THREE_EDITS = [
 			if ( renderTarget !== null && renderer.getMRT() !== null && fragmentNode.isOutputStructNode !== true ) {
 				resultNode = renderer.getMRT().merge( { outputNodes: { output: this.setupOutput( builder, vec4( this.fragmentNode ) ) }, blendModes: {}, clearColors: {} } );
 			}`],
-];
-
-const BUILDER_EDITS = [
-  // Keep the last matrices only for instances that move. Trees and props would copy theirs for nothing.
-  ["return ( mrt !== null && mrt.has( 'velocity' ) );", `const o = this.object;
-		return mrt !== null && ( mrt.has( 'velocity' ) || mrt.has( 'motion' ) && ! this.material.positionNode && ! this.material.vertexNode
-			&& ( o.isSkinnedMesh === true || o.isInstancedMesh === true && o.instanceMatrix.usage === 35048 ) );`],
+  // An object that was already drawn when a lamp with a shadow joins the scene has no notes for that lamp yet.
+  ['const lightData = renderObjectData.lights[ i ];', 'const lightData = renderObjectData.lights[ i ] ||= {};'],
 ];
 
 export function webgpuPlugin() {
@@ -52,9 +59,11 @@ export function webgpuPlugin() {
     name: 'koop-webgpu',
     enforce: 'pre',
     transform(code, id) {
-      const three = /three[\\/]build[\\/]three\.(tsl|webgpu)\.js$/.exec(id)?.[1];
+      // Objects that stand still keep their matrices, as in the normal build.
+      if (/three[\\/]build[\\/]three\.core\.js$/.test(id)) return { code: skipStillMatrices(code), map: null };
+      const three = /three[\\/]build[\\/]three\.tsl\.js$/.test(id);
       if (three) {
-        for (const [from, to] of three === 'tsl' ? THREE_EDITS : BUILDER_EDITS) {
+        for (const [from, to] of THREE_EDITS) {
           if (code.split(from).length !== 2) this.error('WebGPU build: Three changed, expected once: ' + from);
           code = code.replace(from, () => to);
         }

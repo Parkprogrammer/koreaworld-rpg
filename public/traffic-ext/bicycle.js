@@ -294,8 +294,45 @@ export function farParts(style = 'city', body) {
 
 // The three versions of a bicycle, light to heavy: seen from afar, plain, detailed.
 export const LEVELS = ['far', 'plain', 'detail'];
+// Several fleets ask for the same bicycle: shape it once.
+const shaped = new Map();
+export const bikeShape = (style, level, body) => {
+  const k = style + level, old = !body && shaped.get(k);
+  if (old) return old;
+  const m = level === 'far' ? farParts(style, body) : bikeParts(style, level === 'detail', body);
+  const made = { position: new Float32Array(m.position), normal: new Float32Array(m.normal), color: new Float32Array(m.color), tag: new Float32Array(m.tag), index: new Uint16Array(m.index) };
+  if (!body) shaped.set(k, made);
+  return made;
+};
+// Shaping one takes 5 to 60 ms, so it is done in a worker before a fleet asks. bikeReady is false while that runs: ask again next frame.
+// Without workers, or when one fails, bikeGeometry shapes it on the spot as before.
+const waiting = new Map();
+let shaper = null, alone = typeof Worker === 'undefined';
+const settle = k => { waiting.get(k)?.done(); waiting.delete(k); if (!waiting.size) { shaper?.terminate(); shaper = null; } };
+const giveUp = () => { alone = true; for (const k of [...waiting.keys()]) settle(k); };
+export function bikeReady(style, ...levels) {
+  let all = true;
+  for (const level of levels) {
+    const k = style + level;
+    if (alone || shaped.has(k)) continue;
+    all = false;
+    if (waiting.has(k)) continue;
+    const w = {}; w.promise = new Promise(done => { w.done = done; });
+    waiting.set(k, w);
+    try {
+      if (!shaper) {
+        shaper = new Worker(new URL('./bike-worker.js', import.meta.url), { type: 'module' });
+        shaper.onmessage = ({ data: [style, level, made] }) => { shaped.set(style + level, made); settle(style + level); };
+        shaper.onerror = giveUp;
+      }
+      shaper.postMessage([style, level]);
+    } catch { giveUp(); return true; }
+  }
+  return all;
+}
+export const bikesShaped = (style, ...levels) => { bikeReady(style, ...levels); return Promise.all(levels.map(l => waiting.get(style + l)?.promise)); };
 export function bikeGeometry(THREE, style = 'city', level = 'plain', body) {
-  const m = level === 'far' ? farParts(style, body) : bikeParts(style, level === 'detail', body), g = new THREE.BufferGeometry(), F = FIT[style];
+  const m = bikeShape(style, level, body), g = new THREE.BufferGeometry(), F = FIT[style];
   for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m[k]), 3));
   g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(m.tag), 1));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(m.index), 1));
