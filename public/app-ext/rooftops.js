@@ -586,7 +586,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   function* rebuildGen(px, pz) {
     if (!ready) return;
-    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|tree-grate|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
+    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
     const S = [], stage = (...a) => S.push(a);
     gInfo.length = 0;
     let n19 = 0;
@@ -713,6 +713,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     for (const a of S) {
       if (!(++k & 63) && over()) yield;
       const [i, x, y, z, ...r] = a;
+      // The rows for tree grates were baked without the trees: nine in ten lay on bare pavement (Gangnam, Jongno, Hongdae, Yeouido) and the
+      // rest under a second grate. Every street tree brings its own (src/props/boulevard-grates.js).
+      if (meta.files[i] === 'seoul-tree-grate') continue;
       const own = stands.has(i);
       if (own && inExit(x, z)) continue;
       put(obS, biS, i, x, own ? settle(x, y, z) : y, z, ...r);
