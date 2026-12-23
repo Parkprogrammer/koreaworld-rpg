@@ -217,6 +217,8 @@ try {
       assert.ok(drawn > 20 && written < drawn, `${mode} ${tier}: ${drawn} objects took the shortcut, ${written} of them were written again`);
       assert.ok(casters[0] > 8 * casters[1] && casters[0] > 20, `${mode} ${tier}: ${casters[0]} shadows took the shortcut, ${casters[1]} did not`);
       assert.ok(lists[0].length > 20 && lists[0] === lists[1] && lists[1] === lists[2], `${mode} ${tier}: shadow lists differ: ${lists.join(' | ')}`);
+      // While the city loads, materials are built before the first picture. They must find the shadow map then.
+      assert.ok(await page.evaluate(async () => { const { SunCascades } = await import('/src/webgpu/light/sun-cascades.js'), c = new SunCascades(new api.T.DirectionalLight()); return !!c.setupRenderTarget(c.shadow, { renderer: api.r }).depthTexture; }), `${mode} ${tier}: no shadow map for a material built early`);
       const own = await page.evaluate(() => api.lists());
       assert.ok(own.draws > 12 && own.changes > 2, `${mode} ${tier}: a list changed by its shadow was not tried: ${JSON.stringify(own)}`);
       assert.equal(own.early, 0, `${mode} ${tier}: ${own.early} of ${own.draws} draws used the list before it was sent`);
