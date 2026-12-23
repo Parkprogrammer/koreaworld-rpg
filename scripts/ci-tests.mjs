@@ -33,6 +33,7 @@ export function browserChecks(files) {
 
 // Checks that read dist run next to the build, never on a runner without one.
 const needsBuild = new Set(['public-loading.mjs', 'public-module-minification.mjs', 'module-versions.mjs', 'people-fallback.mjs', 'scene-cost.mjs', 'memory-growth.mjs']);
+export const readsBuild = file => needsBuild.has(basename(file));
 
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
