@@ -5646,64 +5646,64 @@
     {
       "path": "models/heroes/campus-city-hanshin.glb",
       "watermarkId": "models/heroes/campus-city-hanshin.glb",
-      "sha256": "297dec2256f6a28d86b82dd472c40430464fb45170c7681d6b808192e8b367bb",
-      "bytes": 38264,
+      "sha256": "f2ec0ca11e1b028e9acca98282d24bb82f7f6ed452b8de456faa6e2bae237554",
+      "bytes": 71188,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 507,
-      "matchedBits": 501,
-      "matchRate": 0.988166,
-      "zScore": 21.9837,
-      "tris": 2735,
+      "geomBits": 886,
+      "matchedBits": 882,
+      "matchRate": 0.995485,
+      "zScore": 29.497,
+      "tris": 5037,
       "quantTransforms": [
         {
           "s": [
-            0.0017779932928124618,
-            0.0017779932928124618,
-            0.0017779932928124618
+            0.0017819909423395979,
+            0.0017819909423395979,
+            0.0017819909423395979
           ],
           "t": [
-            -4.549507141113281,
-            5.71999979019165,
-            6.009999752044678
+            -4.550497055053711,
+            7.327500343322754,
+            6.000000476837158
           ]
         },
         {
           "s": [
-            0.00177524982382192,
-            0.00177524982382192,
-            0.00177524982382192
+            0.0017729514823985988,
+            0.0017729514823985988,
+            0.0017729514823985988
           ],
           "t": [
-            -4.543611526489258,
-            6.396225214004517,
-            6.602654933929443
+            -4.514299392700195,
+            7.314999938011169,
+            6.15000057220459
           ]
         },
         {
           "s": [
-            0.0017751460363951703,
-            0.0017751460363951703,
-            0.0017751460363951703
+            0.0017739463398919121,
+            0.0017739463398919121,
+            0.0017739463398919121
           ],
           "t": [
-            -4.547210693359375,
-            6.396225214004517,
-            6.017000198364258
+            -4.546897888183594,
+            8.679999694228172,
+            6.000000476837158
           ]
         },
         {
           "s": [
-            0.0017731135956815475,
-            0.0017731135956815475,
-            0.0017731135956815475
+            0.0017898754688346413,
+            0.0017898754688346413,
+            0.0017898754688346413
           ],
           "t": [
-            -4.514614105224609,
-            7.016225188970566,
-            4.56972074508667
+            -4.548851013183594,
+            7.010000228881836,
+            6.284999847412109
           ]
         }
       ]
@@ -9240,52 +9240,52 @@
     {
       "path": "models/heroes/cheonggye-spring.glb",
       "watermarkId": "models/heroes/cheonggye-spring.glb",
-      "sha256": "f85bd6d7dcc03e729676b3fc857334d261cb7cd3d362d1eb09aa19a6e34659e3",
-      "bytes": 30320,
+      "sha256": "cb71ff977fd61e3787ea0b652921b1a5c52222bafa14c03ba2648a191ab5da94",
+      "bytes": 79864,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1271,
-      "matchedBits": 1271,
+      "geomMask": 7,
+      "geomBits": 831,
+      "matchedBits": 831,
       "matchRate": 1,
-      "zScore": 35.6511,
-      "tris": 2456,
+      "zScore": 28.8271,
+      "tris": 4977,
       "quantTransforms": [
         {
           "s": [
-            0.00032006286686025575,
-            0.00032006286686025575,
-            0.00032006286686025575
+            0.0001832636438007048,
+            0.0001832636438007048,
+            0.0001832636438007048
           ],
           "t": [
-            0.01627094994,
-            10.62249996341,
-            0.22432639917999975
+            0,
+            6.394999802112579,
+            0
           ]
         },
         {
           "s": [
-            0.00031084174294167906,
-            0.00031084174294167906,
-            0.00031084174294167906
+            0.000307949652847752,
+            0.000307949652847752,
+            0.000307949652847752
           ],
           "t": [
-            0.4336456659799999,
-            10.320351395969999,
-            0.1065396694999996
+            0.5316978693008423,
+            10.390586286783218,
+            -0.11829197406768799
           ]
         },
         {
           "s": [
-            0.00030884904243385107,
-            0.00030884904243385107,
-            0.00030884904243385107
+            0.0003129266786590597,
+            0.0003129266786590597,
+            0.0003129266786590597
           ],
           "t": [
-            0.11485332152000005,
-            10.37028272703,
-            0.30690513900999994
+            0.31999993324279785,
+            10.393668480217457,
+            0
           ]
         }
       ]
@@ -11567,17 +11567,17 @@
     {
       "path": "models/heroes/donga-media-center.glb",
       "watermarkId": "models/heroes/donga-media-center.glb",
-      "sha256": "01ce13d2e45f12951aeb98349aefc06c23e6458878040a3b4e9e73e1919c6c1d",
-      "bytes": 139028,
+      "sha256": "0cf4bc1971ebf902315effbf8ef0277c7996e214aadd63cba4e22776e463516d",
+      "bytes": 328728,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 627,
-      "matchedBits": 626,
-      "matchRate": 0.998405,
-      "zScore": 24.9601,
-      "tris": 3600,
+      "geomBits": 959,
+      "matchedBits": 956,
+      "matchRate": 0.996872,
+      "zScore": 30.774,
+      "tris": 8592,
       "quantTransforms": [
         {
           "s": [
@@ -16890,28 +16890,28 @@
     {
       "path": "models/heroes/hanyang-wall-10.glb",
       "watermarkId": "models/heroes/hanyang-wall-10.glb",
-      "sha256": "0fcb66750d1b76891d5b0e3f53a712667caa3bf14af67c725bd67ed97a26183c",
-      "bytes": 13996,
+      "sha256": "85be4102a28b08e438099c78977094665c97a1205e1b3102065c1596c2bcd8e7",
+      "bytes": 29476,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 508,
-      "matchedBits": 508,
+      "geomBits": 806,
+      "matchedBits": 806,
       "matchRate": 1,
-      "zScore": 22.5389,
-      "tris": 576,
+      "zScore": 28.3901,
+      "tris": 1212,
       "quantTransforms": [
         {
           "s": [
-            0.0016512735865533922,
-            0.0016512735865533922,
-            0.0016512735865533922
+            0.001651748839771358,
+            0.001651748839771358,
+            0.001651748839771358
           ],
           "t": [
-            1.7071699887250027,
-            2.7492885579600004,
-            -1.7515325894049951
+            1.6146793365478516,
+            2.746041774749756,
+            -1.7359600067138672
           ]
         }
       ]
@@ -16948,28 +16948,28 @@
     {
       "path": "models/heroes/hanyang-wall-12.glb",
       "watermarkId": "models/heroes/hanyang-wall-12.glb",
-      "sha256": "c6f882a912d1c58f1c0bf0c87b022d702a4df02a1c0ac49f9d14b873c4b0aac2",
-      "bytes": 61448,
+      "sha256": "47aa471d6492c3f0a5f67cf651d18ca19ee8fa98137856ce13cc48a06d1b374c",
+      "bytes": 194292,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 402,
-      "matchedBits": 402,
-      "matchRate": 1,
-      "zScore": 20.0499,
-      "tris": 3348,
+      "geomBits": 593,
+      "matchedBits": 520,
+      "matchRate": 0.876897,
+      "zScore": 18.3561,
+      "tris": 7386,
       "quantTransforms": [
         {
           "s": [
-            0.00698705020913419,
-            0.00698705020913419,
-            0.00698705020913419
+            0.006988548907237679,
+            0.006988548907237679,
+            0.006988548907237679
           ],
           "t": [
-            -17.964333377600013,
-            16.870889309799995,
-            -28.087857797300018
+            -17.970298767089844,
+            16.864999294281006,
+            -28.14495086669922
           ]
         }
       ]
@@ -16977,28 +16977,28 @@
     {
       "path": "models/heroes/hanyang-wall-13.glb",
       "watermarkId": "models/heroes/hanyang-wall-13.glb",
-      "sha256": "53517427109d602d55e7077898ceb9ad4047bad097f717e934f8cde23de33037",
-      "bytes": 65800,
+      "sha256": "c21c0837646080a11e070a08ebff6a20f7997fa41a71e992949ad0854011132c",
+      "bytes": 202720,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 394,
-      "matchedBits": 394,
-      "matchRate": 1,
-      "zScore": 19.8494,
-      "tris": 3552,
+      "geomBits": 609,
+      "matchedBits": 530,
+      "matchRate": 0.870279,
+      "zScore": 18.2754,
+      "tris": 7590,
       "quantTransforms": [
         {
           "s": [
-            0.0061807310675435646,
-            0.0061807310675435646,
-            0.0061807310675435646
+            0.006187435705115259,
+            0.006187435705115259,
+            0.006187435705115259
           ],
           "t": [
-            27.943951890199997,
-            -4.394563411200004,
-            15.909528057200006
+            27.930030822753906,
+            -4.417499542236328,
+            15.693267822265625
           ]
         }
       ]
@@ -17006,28 +17006,28 @@
     {
       "path": "models/heroes/hanyang-wall-14.glb",
       "watermarkId": "models/heroes/hanyang-wall-14.glb",
-      "sha256": "235b127eaa1e346da3d348a2dd0cf576dfe7f321e4a387b8698dec26f9201acd",
-      "bytes": 5080,
+      "sha256": "aa46733f5172fdc874d92333cf57a9866d398bb116c952d8266cbdd5065f1210",
+      "bytes": 8416,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 84,
-      "matchedBits": 84,
+      "geomBits": 170,
+      "matchedBits": 170,
       "matchRate": 1,
-      "zScore": 9.1652,
-      "tris": 96,
+      "zScore": 13.0384,
+      "tris": 232,
       "quantTransforms": [
         {
           "s": [
-            0.0003541940126967681,
-            0.0003541940126967681,
-            0.0003541940126967681
+            0.00035427598007052667,
+            0.00035427598007052667,
+            0.00035427598007052667
           ],
           "t": [
-            0.15964737917500016,
-            2.419598560700001,
-            0.0050003140349996755
+            0.05603468418121338,
+            2.416785776615143,
+            0.0023140907287597656
           ]
         }
       ]
@@ -17035,28 +17035,28 @@
     {
       "path": "models/heroes/hanyang-wall-15.glb",
       "watermarkId": "models/heroes/hanyang-wall-15.glb",
-      "sha256": "6cb1a05e80ac900256f104d8a2638fa13291910b88a57aefbc737822de2275c6",
-      "bytes": 14576,
+      "sha256": "dae629b44ffe6ed13e1f63be4549010293c17216bb7a3a29c6e0bbc25326345f",
+      "bytes": 32276,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 548,
-      "matchedBits": 548,
+      "geomBits": 812,
+      "matchedBits": 812,
       "matchRate": 1,
-      "zScore": 23.4094,
-      "tris": 600,
+      "zScore": 28.4956,
+      "tris": 1266,
       "quantTransforms": [
         {
           "s": [
-            0.001564274414219489,
-            0.001564274414219489,
-            0.001564274414219489
+            0.0015656535311927183,
+            0.0015656535311927183,
+            0.0015656535311927183
           ],
           "t": [
-            2.4458479242200006,
-            0.8792985861300009,
-            -0.5899511692700017
+            2.342635154724121,
+            0.8337500095367432,
+            -0.5447616577148438
           ]
         }
       ]
@@ -17064,28 +17064,28 @@
     {
       "path": "models/heroes/hanyang-wall-16.glb",
       "watermarkId": "models/heroes/hanyang-wall-16.glb",
-      "sha256": "b0f1e862f7c76fe9de20800dd7b4fffd058b2e71e82ef6796e9443e8e9393652",
-      "bytes": 46980,
+      "sha256": "cc036d1d87224553ac892696f69c5ab329c4e777c966187d0966d7d5f8dc7980",
+      "bytes": 148172,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 261,
-      "matchedBits": 261,
-      "matchRate": 1,
-      "zScore": 16.1555,
-      "tris": 2520,
+      "geomBits": 460,
+      "matchedBits": 401,
+      "matchRate": 0.871739,
+      "zScore": 15.9458,
+      "tris": 5612,
       "quantTransforms": [
         {
           "s": [
-            0.006360423808421583,
-            0.006360423808421583,
-            0.006360423808421583
+            0.006362953690128883,
+            0.006362953690128883,
+            0.006362953690128883
           ],
           "t": [
-            -7.299892069449982,
-            5.244773927800001,
-            3.6792943779999945
+            -7.2163848876953125,
+            5.148649215698242,
+            3.616851806640625
           ]
         }
       ]
@@ -17093,28 +17093,28 @@
     {
       "path": "models/heroes/hanyang-wall-17.glb",
       "watermarkId": "models/heroes/hanyang-wall-17.glb",
-      "sha256": "e948acc19bb929b16e89520e994b71ad865dfd83a13325ffc19f384f15900d58",
-      "bytes": 49164,
+      "sha256": "f89316ac7070fe8215cefd60f17c63eb2db6c3b2069a6ce7ac6f9185cca50ed5",
+      "bytes": 151544,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 304,
-      "matchedBits": 304,
-      "matchRate": 1,
-      "zScore": 17.4356,
-      "tris": 2568,
+      "geomBits": 447,
+      "matchedBits": 391,
+      "matchRate": 0.87472,
+      "zScore": 15.845,
+      "tris": 5628,
       "quantTransforms": [
         {
           "s": [
-            0.005121216803326518,
-            0.005121216803326518,
-            0.005121216803326518
+            0.005121308206606018,
+            0.005121308206606018,
+            0.005121308206606018
           ],
           "t": [
-            19.20769799460001,
-            -7.273690466999998,
-            -22.175023855400013
+            19.2008056640625,
+            -7.295000076293945,
+            -22.244327545166016
           ]
         }
       ]
@@ -17122,28 +17122,28 @@
     {
       "path": "models/heroes/hanyang-wall-18.glb",
       "watermarkId": "models/heroes/hanyang-wall-18.glb",
-      "sha256": "e5040ba953bdc1d167dd78c1060f741bc00c3c8e9536ac32e699d9373651a239",
-      "bytes": 6644,
+      "sha256": "c57b58b3226fed09f5f68ac2783e6c9cd8b1827b2cb64f5427a6bcdf18e54db3",
+      "bytes": 11428,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 156,
-      "matchedBits": 156,
+      "geomBits": 226,
+      "matchedBits": 226,
       "matchRate": 1,
-      "zScore": 12.49,
-      "tris": 168,
+      "zScore": 15.0333,
+      "tris": 342,
       "quantTransforms": [
         {
           "s": [
-            0.00038805889415952023,
-            0.00038805889415952023,
-            0.00038805889415952023
+            0.0003880588893440422,
+            0.0003880588893440422,
+            0.0003880588893440422
           ],
           "t": [
-            0.6835224974249998,
-            2.2981242912999997,
-            0.8882094849249995
+            0.7954438924789429,
+            2.284999966621399,
+            0.888209342956543
           ]
         }
       ]
@@ -17151,28 +17151,28 @@
     {
       "path": "models/heroes/hanyang-wall-19.glb",
       "watermarkId": "models/heroes/hanyang-wall-19.glb",
-      "sha256": "f4749af17528e9944cd82c4ab8d9c17881a19e80ae539ef0fba481eed6e7ac19",
-      "bytes": 36000,
+      "sha256": "097dd1e4f38b4eafd9fbc7cbee0d37ea2ed1fba5c52d5f8d353136c147a3212f",
+      "bytes": 114472,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1634,
-      "matchedBits": 1634,
-      "matchRate": 1,
-      "zScore": 40.4228,
-      "tris": 1812,
+      "geomMask": 7,
+      "geomBits": 309,
+      "matchedBits": 286,
+      "matchRate": 0.925566,
+      "zScore": 14.9615,
+      "tris": 4188,
       "quantTransforms": [
         {
           "s": [
-            0.004057340372240364,
-            0.004057340372240364,
-            0.004057340372240364
+            0.004062335462876081,
+            0.004062335462876081,
+            0.004062335462876081
           ],
           "t": [
-            -12.661749828799984,
-            13.972034032800003,
-            12.938982977199998
+            -12.660343170166016,
+            13.907501220703125,
+            13.102680206298828
           ]
         }
       ]
@@ -17209,28 +17209,28 @@
     {
       "path": "models/heroes/hanyang-wall-20.glb",
       "watermarkId": "models/heroes/hanyang-wall-20.glb",
-      "sha256": "69adaf27dbecc467b0c38a31329c6eab1e38d00f0ff82cb84acbcdb360ca4da6",
-      "bytes": 14696,
+      "sha256": "e8edbc97c567ee2ca1872c4b708220fa82131e3c11535de70446f58e9fb8302c",
+      "bytes": 34244,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 554,
-      "matchedBits": 554,
-      "matchRate": 1,
-      "zScore": 23.5372,
-      "tris": 612,
+      "geomBits": 892,
+      "matchedBits": 840,
+      "matchRate": 0.941704,
+      "zScore": 26.3842,
+      "tris": 1370,
       "quantTransforms": [
         {
           "s": [
-            0.0017605092677414776,
-            0.0017605092677414776,
-            0.0017605092677414776
+            0.0017606878017241946,
+            0.0017606878017241946,
+            0.0017606878017241946
           ],
           "t": [
-            -1.380336923915003,
-            9.2738004949,
-            4.632772635395
+            -1.3861865997314453,
+            9.172098457813263,
+            4.709835529327393
           ]
         }
       ]
@@ -17238,28 +17238,28 @@
     {
       "path": "models/heroes/hanyang-wall-21.glb",
       "watermarkId": "models/heroes/hanyang-wall-21.glb",
-      "sha256": "eff81e2197696fea54a53c44aba1b2044995e32e0ff7cc7727b29c8019376d6d",
-      "bytes": 31824,
+      "sha256": "3c041d7df24f2638158134608d8a514764e0ff4f19d1037606e26ea13595abf2",
+      "bytes": 97572,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1448,
-      "matchedBits": 1448,
-      "matchRate": 1,
-      "zScore": 38.0526,
-      "tris": 1584,
+      "geomMask": 7,
+      "geomBits": 287,
+      "matchedBits": 264,
+      "matchRate": 0.919861,
+      "zScore": 14.2258,
+      "tris": 3522,
       "quantTransforms": [
         {
           "s": [
-            0.003087744638760033,
-            0.003087744638760033,
-            0.003087744638760033
+            0.003090769195300519,
+            0.003090769195300519,
+            0.003090769195300519
           ],
           "t": [
-            -10.611945595999998,
-            11.823816236499999,
-            5.773479678249998
+            -10.67599868774414,
+            11.816666841506958,
+            5.872585296630859
           ]
         }
       ]
@@ -17267,28 +17267,28 @@
     {
       "path": "models/heroes/hanyang-wall-22.glb",
       "watermarkId": "models/heroes/hanyang-wall-22.glb",
-      "sha256": "bf5e102a01b63850f98caebe9f315d4ffb7e794810a743a80485aa773733a32b",
-      "bytes": 7172,
+      "sha256": "19f8a02f2b59b123305a34865426d5d592ec125f826c8e87a710cfbd719a8369",
+      "bytes": 9348,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 98,
-      "matchedBits": 98,
+      "geomBits": 174,
+      "matchedBits": 174,
       "matchRate": 1,
-      "zScore": 9.8995,
-      "tris": 108,
+      "zScore": 13.1909,
+      "tris": 248,
       "quantTransforms": [
         {
           "s": [
-            0.00122194912,
-            0.00122194912,
-            0.00122194912
+            0.00030674253191266743,
+            0.00030674253191266743,
+            0.00030674253191266743
           ],
           "t": [
-            -10.0091276,
-            -3.71000004,
-            -5.24009037
+            -0.040967464447021484,
+            1.7400000095367432,
+            0.10027146339416504
           ]
         }
       ]
@@ -17325,28 +17325,28 @@
     {
       "path": "models/heroes/hanyang-wall-24.glb",
       "watermarkId": "models/heroes/hanyang-wall-24.glb",
-      "sha256": "e7e67311984382f9f6f93844b819e679ac84f47a3e70cd4b72a6b91f33e678c7",
-      "bytes": 9176,
+      "sha256": "99336cd83f7ddb91b361fe8f1f0fbd04c82d78d27e4a62ae0fe0f6f888edc36a",
+      "bytes": 17004,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 268,
-      "matchedBits": 268,
+      "geomBits": 444,
+      "matchedBits": 444,
       "matchRate": 1,
-      "zScore": 16.3707,
-      "tris": 312,
+      "zScore": 21.0713,
+      "tris": 638,
       "quantTransforms": [
         {
           "s": [
-            0.0010773260806103701,
-            0.0010773260806103701,
-            0.0010773260806103701
+            0.0010780112461862294,
+            0.0010780112461862294,
+            0.0010780112461862294
           ],
           "t": [
-            -0.0010364670400004883,
-            2.4626434479999992,
-            -0.00001851664000440678
+            0.1015477180480957,
+            2.4434001445770264,
+            -0.022466659545898438
           ]
         }
       ]
@@ -17354,28 +17354,28 @@
     {
       "path": "models/heroes/hanyang-wall-25.glb",
       "watermarkId": "models/heroes/hanyang-wall-25.glb",
-      "sha256": "be98e4d998719c55378f0e64913375ef2e99dbb9384717cabc2355a001e33bce",
-      "bytes": 37196,
+      "sha256": "293a14d7e1faa60166616d8377c6eeaa7e43ab68b9690c4f01fdf45bca0a89f2",
+      "bytes": 119204,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1674,
-      "matchedBits": 1674,
-      "matchRate": 1,
-      "zScore": 40.9145,
-      "tris": 1872,
+      "geomMask": 7,
+      "geomBits": 341,
+      "matchedBits": 313,
+      "matchRate": 0.917889,
+      "zScore": 15.4336,
+      "tris": 4318,
       "quantTransforms": [
         {
           "s": [
-            0.003924256108897671,
-            0.003924256108897671,
-            0.003924256108897671
+            0.0039272123825693055,
+            0.0039272123825693055,
+            0.0039272123825693055
           ],
           "t": [
-            12.178396142250008,
-            2.813026066000006,
-            12.358896920250004
+            12.200798034667969,
+            2.7049713134765625,
+            12.455764770507812
           ]
         }
       ]
@@ -17383,28 +17383,28 @@
     {
       "path": "models/heroes/hanyang-wall-26.glb",
       "watermarkId": "models/heroes/hanyang-wall-26.glb",
-      "sha256": "f6ec51597d60cd684e424ee08d2cad50193d7921e2e353f9c644dc1c8969f0e8",
-      "bytes": 10992,
+      "sha256": "db353140c9d902d7810267135ed4c848c5dc6f897bdf627ff19e11afea1cd2f9",
+      "bytes": 21120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 366,
-      "matchedBits": 366,
+      "geomBits": 568,
+      "matchedBits": 568,
       "matchRate": 1,
-      "zScore": 19.1311,
-      "tris": 420,
+      "zScore": 23.8328,
+      "tris": 836,
       "quantTransforms": [
         {
           "s": [
-            0.0014170144585110018,
-            0.0014170144585110018,
-            0.0014170144585110018
+            0.0014170143941675015,
+            0.0014170143941675015,
+            0.0014170143941675015
           ],
           "t": [
-            -0.032073737970002014,
-            2.61057528108,
-            -1.34074193992
+            -0.03207588195800781,
+            2.6061362624168396,
+            -1.45636785030365
           ]
         }
       ]
@@ -17412,28 +17412,28 @@
     {
       "path": "models/heroes/hanyang-wall-27.glb",
       "watermarkId": "models/heroes/hanyang-wall-27.glb",
-      "sha256": "c90b77a263011cc6c08a982d7ca1d16e34bd5425e75fcae70a26bb6ef5dca21e",
-      "bytes": 11568,
+      "sha256": "4d3187b90e1f929f84cfe5276f39b5f3962d019569aea915667f536481845c3e",
+      "bytes": 24020,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 390,
-      "matchedBits": 390,
+      "geomBits": 552,
+      "matchedBits": 552,
       "matchRate": 1,
-      "zScore": 19.7484,
-      "tris": 420,
+      "zScore": 23.4947,
+      "tris": 870,
       "quantTransforms": [
         {
           "s": [
-            0.0009942348515082247,
-            0.0009942348515082247,
-            0.0009942348515082247
+            0.0009949855540754607,
+            0.0009949855540754607,
+            0.0009949855540754607
           ],
           "t": [
-            0.060286379369998144,
-            -1.7975548089300002,
-            0.5022440295599995
+            0.07830047607421875,
+            -1.888124942779541,
+            0.5882565975189209
           ]
         }
       ]
@@ -17441,28 +17441,28 @@
     {
       "path": "models/heroes/hanyang-wall-28.glb",
       "watermarkId": "models/heroes/hanyang-wall-28.glb",
-      "sha256": "eb371957d93273e725805e5d6151cbc27accda922c1b410bc7ee9399152dcd12",
-      "bytes": 12716,
+      "sha256": "592435c47c7ac75f368f815f881a0ed5c001e76b322c49e3b664491bcea9a7eb",
+      "bytes": 26836,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 442,
-      "matchedBits": 442,
+      "geomBits": 684,
+      "matchedBits": 684,
       "matchRate": 1,
-      "zScore": 21.0238,
-      "tris": 492,
+      "zScore": 26.1534,
+      "tris": 1046,
       "quantTransforms": [
         {
           "s": [
-            0.0010028985645965452,
-            0.0010028985645965452,
-            0.0010028985645965452
+            0.0010055880829322166,
+            0.0010055880829322166,
+            0.0010055880829322166
           ],
           "t": [
-            -7.913611733864997,
-            2.617632418815,
-            4.781192736594999
+            -7.825484275817871,
+            2.603214383125305,
+            4.700401306152344
           ]
         }
       ]
@@ -17470,28 +17470,28 @@
     {
       "path": "models/heroes/hanyang-wall-29.glb",
       "watermarkId": "models/heroes/hanyang-wall-29.glb",
-      "sha256": "9d2d2083157a95c36d941a5fb6af44f5b6c6b75094e197d0ef0b93101e2ca001",
-      "bytes": 9820,
+      "sha256": "3cf369e7b39dc58bc41335ebccefa7abc7b2397982e2daf89d896926461564ba",
+      "bytes": 19152,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 308,
-      "matchedBits": 308,
+      "geomBits": 444,
+      "matchedBits": 444,
       "matchRate": 1,
-      "zScore": 17.5499,
-      "tris": 336,
+      "zScore": 21.0713,
+      "tris": 680,
       "quantTransforms": [
         {
           "s": [
-            0.000627647732042146,
-            0.000627647732042146,
-            0.000627647732042146
+            0.0006284982527194034,
+            0.0006284982527194034,
+            0.0006284982527194034
           ],
           "t": [
-            5.342617735825,
-            2.727391573624999,
-            -5.6413037059
+            5.370486736297607,
+            2.70250004529953,
+            -5.642237663269043
           ]
         }
       ]
@@ -17499,28 +17499,28 @@
     {
       "path": "models/heroes/hanyang-wall-3.glb",
       "watermarkId": "models/heroes/hanyang-wall-3.glb",
-      "sha256": "fa04263288a67da453a8a9ddf82d9d9fb1a6f688081d85fb66a7ef400265a54e",
-      "bytes": 61572,
+      "sha256": "24efa37060ef8e025d60f627baca9aaf7581cb586be478c09b0b8ff38ef856c3",
+      "bytes": 194000,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 400,
-      "matchedBits": 400,
-      "matchRate": 1,
-      "zScore": 20,
-      "tris": 3324,
+      "geomBits": 580,
+      "matchedBits": 507,
+      "matchRate": 0.874138,
+      "zScore": 18.0209,
+      "tris": 7270,
       "quantTransforms": [
         {
           "s": [
-            0.006268268995934934,
-            0.006268268995934934,
-            0.006268268995934934
+            0.006271365331578241,
+            0.006271365331578241,
+            0.006271365331578241
           ],
           "t": [
-            0.8244231897999725,
-            20.2814341466,
-            42.49730486339999
+            0.7231979370117188,
+            20.182567596435547,
+            42.56591033935547
           ]
         }
       ]
@@ -17528,28 +17528,28 @@
     {
       "path": "models/heroes/hanyang-wall-30.glb",
       "watermarkId": "models/heroes/hanyang-wall-30.glb",
-      "sha256": "f89d1849cb33a53e109f05e5b76f802913ec7770bc2446eafb0c4752afef22da",
-      "bytes": 11328,
+      "sha256": "cfa737b928ad5b56c689356f55467117db62135e2c069aad2f3c539b8f23dd1e",
+      "bytes": 22852,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 376,
-      "matchedBits": 376,
+      "geomBits": 614,
+      "matchedBits": 614,
       "matchRate": 1,
-      "zScore": 19.3907,
-      "tris": 432,
+      "zScore": 24.779,
+      "tris": 904,
       "quantTransforms": [
         {
           "s": [
-            0.00136617033774514,
-            0.00136617033774514,
-            0.00136617033774514
+            0.0013675272335600009,
+            0.0013675272335600009,
+            0.0013675272335600009
           ],
           "t": [
-            0.2658680568949947,
-            2.2636246370900004,
-            0.6762638948250022
+            0.221405029296875,
+            2.2635713815689087,
+            0.5786314010620117
           ]
         }
       ]
@@ -17557,28 +17557,28 @@
     {
       "path": "models/heroes/hanyang-wall-31.glb",
       "watermarkId": "models/heroes/hanyang-wall-31.glb",
-      "sha256": "7cad99ce3917cd6cf464f3268f61dd1f6680ff51aab2a7596017e9c3f15701c3",
-      "bytes": 45640,
+      "sha256": "f9e4f87e235af237146c12499930005611c8aab7a9b9a08d810a1941f2e1fc3d",
+      "bytes": 146212,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 293,
-      "matchedBits": 293,
-      "matchRate": 1,
-      "zScore": 17.1172,
-      "tris": 2484,
+      "geomBits": 466,
+      "matchedBits": 421,
+      "matchRate": 0.903433,
+      "zScore": 17.4179,
+      "tris": 5638,
       "quantTransforms": [
         {
           "s": [
-            0.005266788785551012,
-            0.005266788785551012,
-            0.005266788785551012
+            0.005267644636500113,
+            0.005267644636500113,
+            0.005267644636500113
           ],
           "t": [
-            -37.13845775745,
-            0.04498349380000022,
-            32.21630313615
+            -37.04244613647461,
+            0.04999971389770508,
+            32.188270568847656
           ]
         }
       ]
@@ -17586,28 +17586,28 @@
     {
       "path": "models/heroes/hanyang-wall-32.glb",
       "watermarkId": "models/heroes/hanyang-wall-32.glb",
-      "sha256": "daaf14d6222df2ecca607c8d8e43770145f9cefd57cf4b6516f29e5d273c10a7",
-      "bytes": 49844,
+      "sha256": "b35a6574e7b273bb0290f7d1bb8168f994c5aac00d3438e88bfbedc1f49c1665",
+      "bytes": 157008,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 287,
-      "matchedBits": 287,
-      "matchRate": 1,
-      "zScore": 16.9411,
-      "tris": 2652,
+      "geomBits": 482,
+      "matchedBits": 424,
+      "matchRate": 0.879668,
+      "zScore": 16.6708,
+      "tris": 5932,
       "quantTransforms": [
         {
           "s": [
-            0.005596534446897794,
-            0.005596534446897794,
-            0.005596534446897794
+            0.005598536648646838,
+            0.005598536648646838,
+            0.005598536648646838
           ],
           "t": [
-            -24.785833530499985,
-            5.060240699500001,
-            -7.7559897784999805
+            -24.700698852539062,
+            5.050000190734863,
+            -7.6903839111328125
           ]
         }
       ]
@@ -17615,28 +17615,28 @@
     {
       "path": "models/heroes/hanyang-wall-33.glb",
       "watermarkId": "models/heroes/hanyang-wall-33.glb",
-      "sha256": "0ad07ab46174b0ab9af024b969cef9a02454e30f2de8c2b38970d0143ecec99e",
-      "bytes": 49040,
+      "sha256": "8380c21e5246b6cd2e13d3333e4f2122b1d6f633c6a89b86dc5333a88c0eb3b8",
+      "bytes": 158268,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 301,
-      "matchedBits": 301,
-      "matchRate": 1,
-      "zScore": 17.3494,
-      "tris": 2664,
+      "geomBits": 454,
+      "matchedBits": 403,
+      "matchRate": 0.887665,
+      "zScore": 16.5202,
+      "tris": 6016,
       "quantTransforms": [
         {
           "s": [
-            0.006830800002803125,
-            0.006830800002803125,
-            0.006830800002803125
+            0.00683188402762247,
+            0.00683188402762247,
+            0.00683188402762247
           ],
           "t": [
-            14.753727584749996,
-            2.132184872549999,
-            1.388071691849973
+            14.85305404663086,
+            2.028738021850586,
+            1.4267349243164062
           ]
         }
       ]
@@ -17644,28 +17644,28 @@
     {
       "path": "models/heroes/hanyang-wall-34.glb",
       "watermarkId": "models/heroes/hanyang-wall-34.glb",
-      "sha256": "3151d02e2a933c23e417b1f5d6eadb627070b736bc2edbfdcdb193cd14a50b4c",
-      "bytes": 52328,
+      "sha256": "9a40d12eeb2e1545736da4a3ed4b1eb9f0ce488eb5a2521d8940ff1c89aa9b1e",
+      "bytes": 158228,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 359,
-      "matchedBits": 358,
-      "matchRate": 0.997214,
-      "zScore": 18.8417,
-      "tris": 2796,
+      "geomBits": 503,
+      "matchedBits": 441,
+      "matchRate": 0.87674,
+      "zScore": 16.8988,
+      "tris": 5910,
       "quantTransforms": [
         {
           "s": [
-            0.00642919335961333,
-            0.00642919335961333,
-            0.00642919335961333
+            0.006430239608596539,
+            0.006430239608596539,
+            0.006430239608596539
           ],
           "t": [
-            28.282568442449993,
-            12.953584817649999,
-            -12.594356185550026
+            28.378055572509766,
+            12.887499332427979,
+            -12.628204345703125
           ]
         }
       ]
@@ -17673,28 +17673,28 @@
     {
       "path": "models/heroes/hanyang-wall-35.glb",
       "watermarkId": "models/heroes/hanyang-wall-35.glb",
-      "sha256": "c07e43a953b26de4de988dbe86248530249ca57baf19cf83986b5e5ace3004f0",
-      "bytes": 11592,
+      "sha256": "b292141d247a56ffc04fc73eb4b98d0f8d0fd766b5ffb60354ce77243ca6fa2c",
+      "bytes": 14288,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 190,
-      "matchedBits": 190,
+      "geomBits": 294,
+      "matchedBits": 294,
       "matchRate": 1,
-      "zScore": 13.784,
-      "tris": 204,
+      "zScore": 17.1464,
+      "tris": 452,
       "quantTransforms": [
         {
           "s": [
-            0.00198955671,
-            0.00198955671,
-            0.00198955671
+            0.0004991269196764603,
+            0.0004991269196764603,
+            0.0004991269196764603
           ],
           "t": [
-            -3.19870782,
-            -1.44000006,
-            -16.2833939
+            -0.47502684593200684,
+            5.680000066757202,
+            0.02239513397216797
           ]
         }
       ]
@@ -17702,28 +17702,28 @@
     {
       "path": "models/heroes/hanyang-wall-36.glb",
       "watermarkId": "models/heroes/hanyang-wall-36.glb",
-      "sha256": "1e4f388314fbc94286454bc45a7e6f90d3f69298ad4b715947edafb22dccb6b4",
-      "bytes": 5820,
+      "sha256": "f380403cd8e62fe8b7ec6f6dafbb98abb2b66a0be707d188a5d3dc7ec124e745",
+      "bytes": 10448,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 122,
-      "matchedBits": 122,
+      "geomBits": 214,
+      "matchedBits": 214,
       "matchRate": 1,
-      "zScore": 11.0454,
-      "tris": 132,
+      "zScore": 14.6287,
+      "tris": 316,
       "quantTransforms": [
         {
           "s": [
-            0.00037705509998916593,
-            0.00037705509998916593,
-            0.00037705509998916593
+            0.00037705509373108984,
+            0.00037705509373108984,
+            0.00037705509373108984
           ],
           "t": [
-            0.6551545719650003,
-            2.4550361962650005,
-            0.037579761345000406
+            0.7689449787139893,
+            2.4549999237060547,
+            0.03757953643798828
           ]
         }
       ]
@@ -17731,28 +17731,28 @@
     {
       "path": "models/heroes/hanyang-wall-37.glb",
       "watermarkId": "models/heroes/hanyang-wall-37.glb",
-      "sha256": "ca9704f2a31b623e2b2a07b62e63967082aa859d0f9761a2a93a51d0f102f62d",
-      "bytes": 27804,
+      "sha256": "00ab782107dc7c2c3f0967f15b05265698c140a4f6617633d3891afa77111fd4",
+      "bytes": 85912,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1242,
-      "matchedBits": 1242,
-      "matchRate": 1,
-      "zScore": 35.242,
-      "tris": 1380,
+      "geomMask": 7,
+      "geomBits": 240,
+      "matchedBits": 230,
+      "matchRate": 0.958333,
+      "zScore": 14.2009,
+      "tris": 3152,
       "quantTransforms": [
         {
           "s": [
-            0.0035783385161091952,
-            0.0035783385161091952,
-            0.0035783385161091952
+            0.0035813516971957065,
+            0.0035813516971957065,
+            0.0035813516971957065
           ],
           "t": [
-            -2.731784329450001,
-            2.8241405558999997,
-            3.8721761573499975
+            -2.630453109741211,
+            2.8216665983200073,
+            3.7734375
           ]
         }
       ]
@@ -17760,28 +17760,28 @@
     {
       "path": "models/heroes/hanyang-wall-38.glb",
       "watermarkId": "models/heroes/hanyang-wall-38.glb",
-      "sha256": "4c7780bdd6d18f090f4702691d3d61c6e44fe674ee589fb94dc1f107222bb34e",
-      "bytes": 11460,
+      "sha256": "f59e89668e80f07a34e294598d207840b3919c817803c37ebee977af5d0fcfe0",
+      "bytes": 23940,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 390,
-      "matchedBits": 390,
+      "geomBits": 654,
+      "matchedBits": 654,
       "matchRate": 1,
-      "zScore": 19.7484,
-      "tris": 444,
+      "zScore": 25.5734,
+      "tris": 972,
       "quantTransforms": [
         {
           "s": [
-            0.0014862594376929533,
-            0.0014862594376929533,
-            0.0014862594376929533
+            0.0014862889798519126,
+            0.0014862889798519126,
+            0.0014862889798519126
           ],
           "t": [
-            0.9410073143449997,
-            3.24752298663,
-            -0.00911050511499667
+            1.0439077615737915,
+            3.170416831970215,
+            -0.008142471313476562
           ]
         }
       ]
@@ -17789,28 +17789,28 @@
     {
       "path": "models/heroes/hanyang-wall-39.glb",
       "watermarkId": "models/heroes/hanyang-wall-39.glb",
-      "sha256": "fa5baee961ac55d705adadb446475429a4ba10293ae34d2f8c2b66503c389e75",
-      "bytes": 5500,
+      "sha256": "e2b48c8806affc877b5444f2efda7ecfc83abf05693c8f9eccfa5e4931b415ac",
+      "bytes": 8688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 94,
-      "matchedBits": 94,
+      "geomBits": 170,
+      "matchedBits": 170,
       "matchRate": 1,
-      "zScore": 9.6954,
-      "tris": 108,
+      "zScore": 13.0384,
+      "tris": 232,
       "quantTransforms": [
         {
           "s": [
-            0.0003195028964502396,
-            0.0003195028964502396,
-            0.0003195028964502396
+            0.00032137067993119356,
+            0.00032137067993119356,
+            0.00032137067993119356
           ],
           "t": [
-            -9.201500006383867e-8,
-            2.424547069045,
-            -0.0001825917900006857
+            0.06120157241821289,
+            2.422857105731964,
+            -0.08408546447753906
           ]
         }
       ]
@@ -17818,28 +17818,28 @@
     {
       "path": "models/heroes/hanyang-wall-4.glb",
       "watermarkId": "models/heroes/hanyang-wall-4.glb",
-      "sha256": "a2263f400f5c1e2d80951a9328127eba6c82aba3c1c9d458a7f27d6f48879bc6",
-      "bytes": 8832,
+      "sha256": "3be1b8443684c2d84704f089d14381078d8da59ee62576d8ef9ab359fc7f5dc2",
+      "bytes": 10032,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 136,
-      "matchedBits": 136,
+      "geomBits": 172,
+      "matchedBits": 172,
       "matchRate": 1,
-      "zScore": 11.6619,
-      "tris": 144,
+      "zScore": 13.1149,
+      "tris": 264,
       "quantTransforms": [
         {
           "s": [
-            0.00101648015,
-            0.00101648015,
-            0.00101648015
+            0.00025443009622664486,
+            0.00025443009622664486,
+            0.00025443009622664486
           ],
           "t": [
-            -8.82840443,
-            -1.79999995,
-            -7.09254551
+            -0.5123217105865479,
+            2.740944743156433,
+            -1.3589904308319092
           ]
         }
       ]
@@ -17847,28 +17847,28 @@
     {
       "path": "models/heroes/hanyang-wall-5.glb",
       "watermarkId": "models/heroes/hanyang-wall-5.glb",
-      "sha256": "2bdf828f5d8f31efdb25d03539a2e5071d4c660656a0e52b869991783f9b8124",
-      "bytes": 12256,
+      "sha256": "2cb22e910a547535812cc897334d42dd572959877878fd382f18d376f9c934a8",
+      "bytes": 26380,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 426,
-      "matchedBits": 426,
+      "geomBits": 652,
+      "matchedBits": 652,
       "matchRate": 1,
-      "zScore": 20.6398,
-      "tris": 468,
+      "zScore": 25.5343,
+      "tris": 1010,
       "quantTransforms": [
         {
           "s": [
-            0.00127129614325251,
-            0.00127129614325251,
-            0.00127129614325251
+            0.0012714109957176333,
+            0.0012714109957176333,
+            0.0012714109957176333
           ],
           "t": [
-            -5.0923648383,
-            -3.8959466810149994,
-            -1.496641374045005
+            -5.177788257598877,
+            -3.9742860794067383,
+            -1.5004081726074219
           ]
         }
       ]
@@ -17876,28 +17876,28 @@
     {
       "path": "models/heroes/hanyang-wall-6.glb",
       "watermarkId": "models/heroes/hanyang-wall-6.glb",
-      "sha256": "9bc7f587b9c219be3b5130197bee8e26b4f7403af3ebc8c7804aa74247b6766d",
-      "bytes": 57820,
+      "sha256": "072e85404b101d6288e925766d9e0fa5b03d487cbbc95591bfafdee82c728c0d",
+      "bytes": 180012,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 389,
-      "matchedBits": 389,
-      "matchRate": 1,
-      "zScore": 19.7231,
-      "tris": 3108,
+      "geomBits": 552,
+      "matchedBits": 482,
+      "matchRate": 0.873188,
+      "zScore": 17.5359,
+      "tris": 6818,
       "quantTransforms": [
         {
           "s": [
-            0.006705185186497085,
-            0.006705185186497085,
-            0.006705185186497085
+            0.006707904445578226,
+            0.006707904445578226,
+            0.006707904445578226
           ],
           "t": [
-            4.517113921849983,
-            26.440229649149998,
-            8.09570500594998
+            4.4181671142578125,
+            26.33627700805664,
+            8.009193420410156
           ]
         }
       ]
@@ -17905,28 +17905,28 @@
     {
       "path": "models/heroes/hanyang-wall-7.glb",
       "watermarkId": "models/heroes/hanyang-wall-7.glb",
-      "sha256": "7c12da13f8d6e06aba485ff22a46488f3a44261d3c13ca66264b7679fa6acabb",
-      "bytes": 55148,
+      "sha256": "f176cffdd597e955bcfb0e6826fa49cdd3ca3e5b5955c75e99157c6c4d7ceb69",
+      "bytes": 178476,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 333,
-      "matchedBits": 333,
-      "matchRate": 1,
-      "zScore": 18.2483,
-      "tris": 3024,
+      "geomBits": 514,
+      "matchedBits": 428,
+      "matchRate": 0.832685,
+      "zScore": 15.085,
+      "tris": 6802,
       "quantTransforms": [
         {
           "s": [
-            0.007674703847329631,
-            0.007674703847329631,
-            0.007674703847329631
+            0.007676775849043411,
+            0.007676775849043411,
+            0.007676775849043411
           ],
           "t": [
-            -19.01341004055,
-            -4.977765777499997,
-            12.712448965450022
+            -19.095661163330078,
+            -5.088946342468262,
+            12.780494689941406
           ]
         }
       ]
@@ -17934,28 +17934,28 @@
     {
       "path": "models/heroes/hanyang-wall-8.glb",
       "watermarkId": "models/heroes/hanyang-wall-8.glb",
-      "sha256": "e3f5fb81b5d0ee204d72c53d42796266c6af754139fc230d6c9616eaefade07e",
-      "bytes": 11532,
+      "sha256": "d6e229681653fc6abb0d8a7906d5a088a672960097835539a6b827f3824b69bd",
+      "bytes": 24284,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 384,
-      "matchedBits": 384,
+      "geomBits": 636,
+      "matchedBits": 636,
       "matchRate": 1,
-      "zScore": 19.5959,
-      "tris": 432,
+      "zScore": 25.219,
+      "tris": 946,
       "quantTransforms": [
         {
           "s": [
-            0.0012974466501536608,
-            0.0012974466501536608,
-            0.0012974466501536608
+            0.0012993610719811233,
+            0.0012993610719811233,
+            0.0012993610719811233
           ],
           "t": [
-            1.4679278063900014,
-            2.97943095108,
-            -0.6904993144149998
+            1.3777198791503906,
+            2.9467857480049133,
+            -0.6277694702148438
           ]
         }
       ]
@@ -17963,28 +17963,28 @@
     {
       "path": "models/heroes/hanyang-wall-9.glb",
       "watermarkId": "models/heroes/hanyang-wall-9.glb",
-      "sha256": "008e66bd003dff9c963ef8b21c5b40342321765b6e48ff8d069ded0d73ffb612",
-      "bytes": 6188,
+      "sha256": "f02386b94873973fe03d1199d48a0e8247330e863032fe136c42204010b589be",
+      "bytes": 10224,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 124,
-      "matchedBits": 124,
+      "geomBits": 220,
+      "matchedBits": 220,
       "matchRate": 1,
-      "zScore": 11.1355,
-      "tris": 144,
+      "zScore": 14.8324,
+      "tris": 306,
       "quantTransforms": [
         {
           "s": [
-            0.0004750879830803858,
-            0.0004750879830803858,
-            0.0004750879830803858
+            0.0004764996889902361,
+            0.0004764996889902361,
+            0.0004764996889902361
           ],
           "t": [
-            7.154199987979837e-7,
-            2.4740722810399998,
-            -3.584049999005856e-7
+            -0.09314632415771484,
+            2.471000015735626,
+            0.04625701904296875
           ]
         }
       ]
@@ -24610,52 +24610,52 @@
     {
       "path": "models/heroes/palace-bongeunsa.glb",
       "watermarkId": "models/heroes/palace-bongeunsa.glb",
-      "sha256": "a6c4c486e79b495fbb31ea5cd2b6d3b70d7adb807654fd4db63c88664d8bd033",
-      "bytes": 144312,
+      "sha256": "8b25ee46b6ab16e8b69621a755af76810566b6a9b8e768c278e07e391c20ef55",
+      "bytes": 458688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1166,
-      "matchedBits": 1119,
-      "matchRate": 0.959691,
-      "zScore": 31.3939,
-      "tris": 10252,
+      "geomBits": 3759,
+      "matchedBits": 3541,
+      "matchRate": 0.942006,
+      "zScore": 54.1994,
+      "tris": 24988,
       "quantTransforms": [
         {
           "s": [
-            0.002964868288877529,
-            0.002964868288877529,
-            0.002964868288877529
+            0.0029561062672902616,
+            0.0029561062672902616,
+            0.0029561062672902616
           ],
           "t": [
-            -3.6800558193500024,
-            11.0363298196,
-            -3.5766317783500057
+            -3.1837554548999947,
+            10.71468791072,
+            -3.843457939700002
           ]
         },
         {
           "s": [
-            0.0029547338431608018,
-            0.0029547338431608018,
-            0.0029547338431608018
+            0.0029548432631629385,
+            0.0029548432631629385,
+            0.0029548432631629385
           ],
           "t": [
-            -3.205662415349991,
-            14.647649607550003,
-            -3.813828480349997
+            -3.201491821860003,
+            14.647727284100002,
+            -3.8138973280999977
           ]
         },
         {
           "s": [
-            0.00265232922186346,
-            0.00265232922186346,
-            0.00265232922186346
+            0.0026484294404162723,
+            0.0026484294404162723,
+            0.0026484294404162723
           ],
           "t": [
-            5.98570978715,
-            12.429860443850002,
-            2.5964123912000048
+            6.0007265692200065,
+            10.970387201060001,
+            2.2741106309200063
           ]
         }
       ]
@@ -24716,8 +24716,8 @@
     {
       "path": "models/heroes/palace-changdeokgung.glb",
       "watermarkId": "models/heroes/palace-changdeokgung.glb",
-      "sha256": "3c1d3f5e3b24d647ea12bbc3005c3f5faa9ba5359976b470ad9e90538f0bdf0a",
-      "bytes": 598252,
+      "sha256": "9eba4e44eeb87f72d9e558829910ab3a60744ec559a7b04fd7a23c4c6a9cd63a",
+      "bytes": 657660,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -33673,17 +33673,17 @@
     {
       "path": "models/heroes/sk-seorin.glb",
       "watermarkId": "models/heroes/sk-seorin.glb",
-      "sha256": "bd87f557d78be5078961b5a48e52175192ec613e9526d07bb91870f25e64d078",
-      "bytes": 26812,
+      "sha256": "b0a55ab28a57660e49e12a01d78536d890e0023d5df2424ee8c436f890fcee02",
+      "bytes": 34848,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 322,
-      "matchedBits": 299,
-      "matchRate": 0.928571,
-      "zScore": 15.3809,
-      "tris": 1336,
+      "geomBits": 303,
+      "matchedBits": 289,
+      "matchRate": 0.953795,
+      "zScore": 15.7983,
+      "tris": 1808,
       "quantTransforms": [
         {
           "s": [
@@ -33692,9 +33692,9 @@
             0.00931819621
           ],
           "t": [
-            -26.3273277,
+            -26.5392399,
             5.30000019,
-            -17.4037647
+            -17.6168556
           ]
         }
       ]
