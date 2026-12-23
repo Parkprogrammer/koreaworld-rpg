@@ -388,6 +388,7 @@ addEventListener('keydown', e => {
   if(st.airView && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code==='KeyC' || (e.code==='KeyV' && st.airRide && !e.shiftKey))){
     e.preventDefault();if(!e.repeat)st.airView.next();return;
   }
+  if(e.code==='KeyE' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && st.airView?.act())return e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
