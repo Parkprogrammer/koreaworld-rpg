@@ -5,12 +5,12 @@ import { DWELL } from './metro-rail.js';
 const {hypot,floor}=Math;
 
 function shell(boxes,line) {
-  const color=line.id==='1'?0xb72c3b:parseInt(line.color.slice(1),16);
+  const color=parseInt(line.color.slice(1),16);
   const parts=[[16,2.87,2.87,0,1.19,0,0xd4d8d9],[15.6,.22,2.68,0,2.7,0,0x9ca5a9],
     [15,.47,2.26,0,-.49,0,0x374047]];
   for(const s of [-1,1]) {
     parts.push([15.96,.11,.055,0,2.46,s*1.46,color],[16,.11,.055,0,-.12,s*1.46,0x555e66],
-      [15.72,.09,.055,0,.61,s*1.46,line.id==='1'?0x209f98:0xadb5bd]);
+      [15.72,.09,.055,0,.61,s*1.46,0xadb5bd]);
     for(const x of [-5.42,5.42]) {
       for(const q of [-1,1]) parts.push([.58,.57,.18,x+q*.87,-.68,s*1.15,0x242931]);
       for(let k=-4;k<=4;k++) parts.push([.09,.2,.035,x+.23*k,2.92,s*1.15,0x4c5761]);
@@ -63,13 +63,14 @@ export function streetTraffic(T,scene,boxes,stations,table,lineInfo,clock,closed
   scene.userData.conductorRail=(x,z)=>unwired.has(bin(x,z));
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.23});
   const shapes=new Map(),pool=[],active=new Map();
-  let cell,queue=[],checked=-Infinity,off=false;
+  let planning=null,cell,queue=[],checked=-Infinity,off=false;
   function update(pos) {
     const near=scene.userData.railNear;
     if(!near?.trainPose) return;
     const here=key(pos.x,pos.z);
     if(here!==cell) {
       cell=here;
+      planning=null; // the world origin may have moved
       const nearby=new Set();
       for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
         for(const e of grid.get(key(pos.x+i*500,pos.z+j*500)) || []) nearby.add(e);
@@ -83,10 +84,17 @@ export function streetTraffic(T,scene,boxes,stations,table,lineInfo,clock,closed
       if(queue.length) clock.sync();
     }
     if(queue.length) {
-      const leg=queue.pop();
-      const run=table.plan(leg);
-      const i=run.start;
-      active.set(leg,{track:run.tracks[i],phase:run.times[i],headway:run.headway});
+      // A service takes up to 45 ms to lay out. Give it 2 ms a frame.
+      const leg=queue.at(-1), t0=performance.now();
+      if(planning?.leg!==leg) planning={leg,steps:table.planSteps(leg)};
+      let r;
+      do r=planning.steps.next(); while(!r.done && performance.now()-t0<2);
+      if(r.done) {
+        const run=r.value,i=run.start;
+        active.set(leg,{track:run.tracks[i],phase:run.times[i],headway:run.headway});
+        queue.pop();
+        planning=null;
+      }
     }
     let used=0;
     const now=clock.now()/1000;

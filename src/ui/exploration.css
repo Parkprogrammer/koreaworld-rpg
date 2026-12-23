@@ -388,6 +388,23 @@ body.explore.mb-port:not(.nearby-mode):has(.ci-prompt[style*="block"]) #god-wish
 .explore #mb-root[data-mode=walk] :is(.mb-act-btn,#mb-btn-view) > :is(b,small) { display: none; }
 .explore #mb-root[data-mode=walk] #mb-btn-jump { outline: 1px solid #fff9; outline-offset: -5px; }
 .explore #mb-root[data-mode=walk] #mb-btn-jump::before { width: 32px; height: 32px; }
+/* Flight and aircraft look like walking: line icons only. Names stay in aria-label. */
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-jump { --symbol: var(--icon-rise); outline: 1px solid #fff9; outline-offset: -5px; }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-descend { --symbol: var(--icon-sink); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-boost { --symbol: var(--icon-bolt); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) #mb-btn-veh-cycle { --symbol: var(--icon-car); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) .mb-cap:not(#mb-btn-view) { --symbol: var(--icon-radio); }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(.mb-act-btn,.mb-cap):not(:active,.held) {
+  background: #07152668 !important; border: 1px solid #ffffff66 !important;
+  box-shadow: inset 0 0 10px #fff1,0 2px 5px #09152644; backdrop-filter: none;
+}
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(.mb-act-btn,.mb-cap)::before {
+  content: ''; width: 23px; height: 23px; background: white; mask: var(--symbol) center/contain no-repeat;
+}
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(.mb-act-btn,.mb-cap) > :is(b,small) { display: none; }
+.explore:not(.road-drive) #mb-root:is([data-mode=fly],[data-mode=drive]) :is(#mb-btn-jump,#mb-btn-fly)::before { width: 32px; height: 32px; }
+.explore #mb-root[data-mode=fly] #mb-btn-fly { --symbol: var(--icon-land); }
+.explore:not(.road-drive) #mb-root[data-mode=drive] #mb-btn-car { --symbol: var(--icon-out); }
 .explore.mb-port #mb-ctx { align-items: flex-end; }
 .explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway {
   width: 82px !important; border-radius: 28px; flex-direction: row; gap: 6px;
@@ -529,7 +546,7 @@ html body.explore.mb-port:has(#god-wake) #god-vg {
 
 /* One outdoor interaction. The original controls still handle indoor and vehicle modes. */
 body.nearby-mode:not(.ci-inside,.hm-in) :is(.ci-prompt,#cj-prompt,#npc-prompt,#seoul-metro-prompt),
-body.nearby-mode #mb-root[data-mode=walk] :is(#mb-btn-auto,#mb-btn-view,#mb-btn-subway,#mb-btn-car),
+body.nearby-mode #mb-root[data-mode=walk] :is(#mb-btn-auto,#mb-btn-view:not(.air-view),#mb-btn-subway,#mb-btn-car),
 body:is(.ui-modal,.ui-quiet,.photo-mode,.map-open,.hm-in,.ci-inside) #explore-use,
 body:has(#koop-me,#hud.xp,#ui-menu.open,#god-wish:not(.min)) #explore-use,
 #explore-use [hidden], #explore-use[hidden] { display: none !important; }

@@ -1,3 +1,4 @@
+import { deckFloors } from './metro-grades.js';
 import { alignment, conductorRail, fitSurface, structure } from './metro-surface.js';
 import { platformFinishes } from './platform-finishes.js';
 
@@ -98,8 +99,8 @@ export function passage(a,b,radius=4.6,inner=false) {
   return measure(points);
 }
 
-export function speedProfile(length) {
-  const top=min(LIMIT,Math.sqrt(ACCEL*length)), ramp=top/ACCEL;
+export function speedProfile(length,limit=LIMIT) {
+  const top=min(limit,Math.sqrt(ACCEL*length)), ramp=top/ACCEL;
   const duration=length/top+ramp;
   function sample(time) {
     const t=max(0,min(duration,time)),left=duration-t;
@@ -118,7 +119,7 @@ export function trackBetween(a,b,ground,survey) {
   const throat=min(survey?.line==='1' && (a.id==='seoul-stn' || b.id==='seoul-stn')?72:30,distance*.12), handle=min(245,distance*.29);
   const start=shift(a,throat,0),end=shift(b,-throat,0);
   const c=shift(start,handle,0),e=shift(end,-handle,0);
-  const points=[{...a},start], n=Math.ceil(distance/5);
+  const points=[{...a},start], n=Math.ceil(distance/(survey?.spacing || 5));
   for(let i=1;i<n;i++) {
     const t=i/n,u=1-t;
     const value=k=>u*u*u*start[k]+3*t*u*u*c[k]+3*t*t*u*e[k]+t*t*t*end[k];
@@ -129,7 +130,7 @@ export function trackBetween(a,b,ground,survey) {
   points.push(end,{...b});
   // Round off chord joins from the simplified survey before measuring
   // chainage. This also keeps the cab from snapping between headings.
-  if (survey) for(let pass=0;pass<8;pass++) {
+  if (survey) for(let pass=0;pass<(survey.spacing?32:8);pass++) {
     let px=start.x,pz=start.z;
     for(let i=2;i<points.length-2;i++) {
       const p=points[i],q=points[i+1];
@@ -138,6 +139,7 @@ export function trackBetween(a,b,ground,survey) {
       px=x; pz=z;
     }
   }
+  survey?.fit?.(points);
   // Ease into level platforms over at most 15% of the horizontal run.
   // On short links between different decks, shorten that easing distance
   // so the middle of the grade stays within 8% in both directions.
@@ -183,8 +185,19 @@ export function trackBetween(a,b,ground,survey) {
       const p=track.at(d);
       return p.kind && p.y>ground(p.x,p.z)+.7?p.kind:0;
     };
+    // The bore is open when either end of a span is above ground.
+    // Keep even short openings between tunnels visible from either cab.
+    const openings=[];
+    for(let j=1;j<points.length;j++) {
+      const a=points[j-1],b=points[j];
+      if(!a.kind && !b.kind) continue;
+      const prev=openings.at(-1);
+      if(prev?.end===a.d) prev.end=b.d;
+      else openings.push({start:a.d,end:b.d});
+    }
+    const daylightAt=d=>openings.some(o=>o.start<=d+240 && o.end>=d-180);
     const thirdRail=conductorRail(survey.line);
-    return {...track,...speedProfile(track.length),exposed:true,structureAt,thirdRail,ground,truss:survey.truss,
+    return {...track,...speedProfile(track.length,survey.limit),exposed:true,structureAt,daylightAt,thirdRail,ground,shallow:survey.shallow,truss:survey.truss,
       outdoor:d=>structureAt(d)>0};
   }
   const height=end.y-start.y;
@@ -207,7 +220,7 @@ export function trackBetween(a,b,ground,survey) {
 }
 
 function tangent(a,b) {return atan2(a.z-b.z,b.x-a.x);}
-export function createRailway(stations,services,ground) {
+export function createRailway(stations,services,ground,survey=alignment) {
   const byId=new Map(stations.map(s=>[s.id,s]));
   const cache=new Map(), foundations=new Map();
   const ring=new Set(services?.find(s=>s.line==='2' && s.stops[0]===s.stops.at(-1))?.stops);
@@ -259,10 +272,11 @@ export function createRailway(stations,services,ground) {
     foundations.set(s,value);
     return value;
   }
-  function compile(order,line,id,shared) {
+  // A whole service is up to 100 curved tracks. The street view takes one track at a time (planSteps), a journey all at once (plan).
+  function* compile(order,line,id,shared,only) {
     const loop=line==='2' && order[0]===order.at(-1);
     const local=line==='경의중앙' && order.some(s=>s.id==='sinchon-rail');
-    const platforms=order.map((s,i)=>{
+    function deckAt(s,i) {
       const prev=order[i-1] || (loop && order.at(-2)),next=order[i+1] || (loop && order[1]);
       let yaw=prev && next ? tangent(prev,s)+wrap(tangent(s,next)-tangent(prev,s))*.5
         : prev ? tangent(prev,s) : tangent(s,next);
@@ -284,7 +298,7 @@ export function createRailway(stations,services,ground) {
       const peers=base.outside.filter(l=>structure(s,l)===kind);
       const stacked=kind===2 && base.outside.some(l=>structure(s,l)===1);
       const height=kind===2 ? (stacked?DECK:9) : 0;
-      const y=kind ? base.surface+height+(!branch && (s.name==='성수' || s.name==='문산')?DECK:0)
+      const y=kind ? max(base.surface+height,(deckFloors[s.id]??-Infinity)+(stacked?DECK:0))+(!branch && (s.name==='성수' || s.name==='문산')?DECK:0)
         : base.y-DECK*(level-base.outside.length);
       // Parallel lines use platforms side by side at the same height.
       // Orient both services about one axis even on the reverse journey.
@@ -312,17 +326,22 @@ export function createRailway(stations,services,ground) {
       if(island) deck.yaw+=PI;
       return {...deck,axis,id:s.id,level,kind,openAir:!!kind,
         covered:s.id==='sinchon-rail' || s.id==='osm-5426080900',elevated:kind===2,island,name:s.name};
-    });
+    }
+    // The exterior needs just one platform. Do not compile a whole service
+    // (or evict an active train) when a station enters the street view.
+    if(only!=null) return deckAt(order[only],only);
+    const platforms=order.map(deckAt);
     const fork=line==='6' ? order.findIndex(s=>s.id==='ov-089') : -1;
     const join=fork<0?-1:order.lastIndexOf(order[fork]);
     const times=[0],tracks=[],metres=[0];
     for(let i=1;i<order.length;i++) {
       const a=platforms[i-1].axis,b=platforms[i].axis;
-      const track=trackBetween(a,b,ground,alignment(a,b,line,local));
+      const track=trackBetween(a,b,ground,survey(a,b,line,local));
       track.single=i>fork && i<=join;
       tracks.push(track);
       metres.push(metres.at(-1)+track.length);
       times.push(times.at(-1)+DWELL+track.duration);
+      yield;
     }
     const lap=loop && times[(order.length-1)/2];
     const headway=loop && lap ? lap/Math.round(lap/24) : 24*(shared?.size || 1);
@@ -333,7 +352,25 @@ export function createRailway(stations,services,ground) {
     const lapTrains=loop ? Math.round(lap/headway) : 0;
     return {order,id,local,platforms,tracks,metres,times,headway,lapTrains,lap};
   }
-  function plan(leg) {
+  function plan(leg,deckOnly) {
+    const steps=planSteps(leg,deckOnly);
+    let r;
+    do r=steps.next(); while(!r.done);
+    return r.value;
+  }
+  // One laid out service holds 1 to 3 MB. Drop those nobody asked for in the last minute, whoever still follows one keeps it alive.
+  let sweeping=0;
+  function sweep() {
+    if(sweeping) return;
+    sweeping=setTimeout(()=>{
+      sweeping=0;
+      const old=performance.now()-60000;
+      for(const [id,run] of cache) if(run.used<old) cache.delete(id);
+      if(cache.size) sweep();
+    },15000);
+    sweeping.unref?.();
+  }
+  function* planSteps(leg,deckOnly=false) {
     const service=services?.findIndex(s=>s.stops===leg.service) ?? -1;
     const pattern=services?.[service];
     const stops=leg.stops || [leg.from,leg.to];
@@ -350,17 +387,27 @@ export function createRailway(stations,services,ground) {
       if (start>=0) break;
     }
     if (start<0) throw Error('Invalid stop sequence: '+leg.from.name+' → '+leg.to.name);
-    const id=service<0 ? 'z'+leg.from._i.toString(36)+'x'+leg.to._i.toString(36) : (order[0].regional ? "k" : "")+(service*2+reverse).toString(36);
+    const id=service<0 ? 'z'+leg.from._i.toString(36)+'x'+leg.to._i.toString(36) : (order[0].intercity ? "ic" : order[0].regional ? "k" : "")+(service*2+reverse).toString(36);
     let run=cache.get(id);
-    if (!run || run.order[0].x!==run.originX || run.order[0].z!==run.originZ) {
-      run=compile(order,leg.line,id,slots.get(leg.service));
-      run.originX=order[0].x; run.originZ=order[0].z;
-      if (cache.size>=12) cache.delete(cache.keys().next().value);
-      cache.set(id,run);
+    const old=run=>!run || run.order[0].x!==run.originX || run.order[0].z!==run.originZ;
+    if (old(run)) {
+      if(deckOnly) return yield* compile(order,leg.line,id,slots.get(leg.service),start);
+      const {x,z}=order[0];
+      run=yield* compile(order,leg.line,id,slots.get(leg.service));
+      run.originX=x; run.originZ=z;
+      // A passenger may have planned the same service meanwhile. Keep that one, trains are running on it.
+      const other=cache.get(id);
+      if(!old(other)) run=other;
+      else {
+        if (cache.size>=12) cache.delete(cache.keys().next().value);
+        cache.set(id,run);
+      }
     }
-    return {...run,start,end:start+stops.length-1};
+    run.used=performance.now();
+    sweep();
+    return deckOnly ? run.platforms[start] : {...run,start,end:start+stops.length-1};
   }
-  return {plan};
+  return {plan,planSteps};
 }
 
 // All clients share one service clock. Later stops include the full
@@ -406,14 +453,19 @@ export function rideAt(run,cycle,now) {
   const age=time-run.times[i];
   if (age<=DWELL || i===terminal) {
     const doors=max(0,min(1,age/.8,(DWELL-age)/.8));
-    return {activeCycle,index:i,stop:i,age,doors,pose:run.platforms[i],speed:0,bridge:run.platforms[i].elevated,daylight:run.platforms[i].openAir,outdoor:run.platforms[i].openAir};
+    const pose=run.platforms[i],before=run.tracks[i-1],after=run.tracks[i];
+    const daylight=pose.openAir || !!before?.daylightAt?.(before.length) || !!after?.daylightAt?.(0);
+    return {activeCycle,index:i,stop:i,age,doors,pose,speed:0,distance:0,ahead:null,
+      bridge:pose.elevated,daylight,outdoor:pose.openAir};
   }
   const track=run.tracks[i], {distance,speed}=track.sample(age-DWELL);
   const kind=track.structureAt(distance);
-  // Let the cab see the sky through a portal before the car centre exits.
-  const daylight=!!kind || track.outdoor(distance+55) || track.outdoor(distance-22);
+  const daylight=!!kind || !!track.daylightAt?.(distance);
+  // Match the world streamer's 2.5 second horizon along the actual
+  // curve, including braking. Never feed this into passenger physics.
+  const pose=track.at(distance), ahead=track.at(track.sample(age-DWELL+2.5).distance);
   return {activeCycle,index:i,stop:distance<track.length/2?i:i+1,age,doors:0,
-    pose:track.at(distance),speed,outdoor:!!kind,daylight,bridge:kind===2};
+    pose,distance,ahead,speed,outdoor:!!kind,daylight,bridge:kind===2};
 }
 
 export function platformFlight(path,height,dock) {

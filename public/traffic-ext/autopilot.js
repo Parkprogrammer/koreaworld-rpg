@@ -110,6 +110,60 @@ export function canRejoinRoad(width, distance2, yaw, [dx, dz]) {
   return distance2 <= (width * .5 + 4) ** 2 && forward >= Math.SQRT1_2;
 }
 
+// Which road segments touch each square of the city. One array per square took 47 MB for Seoul,
+// so the squares are sorted into flat columns: find(i, j) gives the first entry, `end` the one after the last.
+export function segmentCells(edges, size) {
+  const { min, max, floor } = Math;
+  const each = f => {
+    for (const e of edges) {
+      if (e.dead || e.ys) continue;
+      const P = e.pts;
+      for (let i = 0; i + 3 < P.length; i += 2) {
+        const u = floor(max(P[i], P[i + 2]) / size), z = floor(min(P[i + 1], P[i + 3]) / size), v = floor(max(P[i + 1], P[i + 3]) / size);
+        for (let x = floor(min(P[i], P[i + 2]) / size); x <= u; x++) f(x, z, v, e.id, i);
+      }
+    }
+  };
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, n = 0;
+  each((x, z, v) => { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); n += v - z + 1; });
+  const columns = n ? x1 - x0 + 1 : 0, first = new Uint32Array(columns + 1);
+  each((x, z, v) => { first[x - x0] += v - z + 1; });
+  for (let c = 0, sum = 0; c <= columns; c++) { sum += first[c]; first[c] = sum; }
+  const ids = new Uint32Array(n), points = new Uint16Array(n), order = new Float64Array(n);
+  // Entries of a square keep the order of the edges, as ties between two roads depend on it.
+  let k = 0;
+  const at = first.slice();
+  each((x, z, v, id, i) => { for (; z <= v; z++) { ids[k] = id; points[k] = i; order[--at[x - x0]] = (z - z0) * n + k++; } });
+  const edge = new Uint32Array(n), point = new Uint16Array(n);
+  let cells = 0;
+  const start = new Uint32Array(columns + 1);
+  for (let c = 0; c < columns; c++) {
+    order.subarray(at[c], at[c + 1] ?? n).sort();
+    for (let q = at[c], last = -1; q < (at[c + 1] ?? n); q++) { const z = floor(order[q] / n); if (z !== last) { last = z; cells++; } }
+    start[c + 1] = cells;
+  }
+  const row = new Int32Array(cells), from = new Uint32Array(cells + 1);
+  for (let c = 0, m = 0; c < columns; c++) for (let q = at[c], last = -1; q < (at[c + 1] ?? n); q++) {
+    const z = floor(order[q] / n), o = order[q] - z * n;
+    if (z !== last) { last = z; row[m] = z + z0; from[m++] = q; }
+    edge[q] = ids[o]; point[q] = points[o];
+  }
+  from[cells] = n;
+  return {
+    edge, point, end: 0,
+    find(i, j) {
+      const c = i - x0;
+      if (!(c >= 0 && c < columns)) return this.end = 0;
+      let a = start[c], b = start[c + 1];
+      const stop = b;
+      while (a < b) { const m = (a + b) >> 1; if (row[m] < j) a = m + 1; else b = m; }
+      if (a === stop || row[a] !== j) return this.end = 0;
+      this.end = from[a + 1];
+      return from[a];
+    },
+  };
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5, MIN_LANE_CHANGE_M = 6;
@@ -127,17 +181,7 @@ export function createAutopilot(X) {
   function segGrid() {
     const E = X.edges;
     if (SG && SGn === E.length) return SG;
-    SG = new Map(); SGn = E.length; NB = new Map();
-    for (const e of E) {
-      if (e.dead || e.ys) continue;
-      const P = e.pts;
-      for (let i = 0; i + 3 < P.length; i += 2) {
-        for (let gx = floor(min(P[i], P[i + 2]) / CELL); gx <= floor(max(P[i], P[i + 2]) / CELL); gx++)
-          for (let gz = floor(min(P[i + 1], P[i + 3]) / CELL); gz <= floor(max(P[i + 1], P[i + 3]) / CELL); gz++) {
-            const k = ck(gx, gz); let a = SG.get(k); if (!a) SG.set(k, a = []); a.push(e.id, i);
-          }
-      }
-    }
+    SG = segmentCells(E, CELL); SGn = E.length; NB = new Map();
     return SG;
   }
   function uPartner(e) {
@@ -173,9 +217,8 @@ export function createAutopilot(X) {
     if (!e.ys) {
       const n = e.pts.length, ex = e.pts[n - 2], ez = e.pts[n - 1], best = new Map();
       for (let gx = floor((ex - 14) / CELL); gx <= floor((ex + 14) / CELL); gx++) for (let gz = floor((ez - 14) / CELL); gz <= floor((ez + 14) / CELL); gz++) {
-        const a = SG.get(ck(gx, gz)); if (!a) continue;
-        for (let q = 0; q < a.length; q += 2) {
-          const c = X.edges[a[q]], i = a[q + 1], P = c.pts;
+        for (let q = SG.find(gx, gz), end = SG.end; q < end; q++) {
+          const c = X.edges[SG.edge[q]], i = SG.point[q], P = c.pts;
           if (c === e || c.u === e.v && c.v === e.u || c.v === e.u && c.u === e.v) continue;
           const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], l2 = dx * dx + dz * dz || 1e-6, l = sqrt(l2), t = max(0, min(1, ((ex - P[i]) * dx + (ez - P[i + 1]) * dz) / l2));
           const d = hypot(ex - P[i] - dx * t, ez - P[i + 1] - dz * t), s = c.cumLen[i >> 1] + t * l;
@@ -535,8 +578,7 @@ export function createAutopilot(X) {
     if (bd > 4 || best?.deckLanes != null || best?.laneRoutes) {
       const grid = segGrid(), a = floor(x / CELL), b = floor(z / CELL);
       for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
-        const p = grid.get(ck(i, j));
-        if (p) for (let k = 0; k < p.length; k += 2) if (X.edges[p[k]].laneRoutes) consider(p[k]);
+        for (let k = grid.find(i, j), end = grid.end; k < end; k++) if (X.edges[grid.edge[k]].laneRoutes) consider(grid.edge[k]);
       }
     }
     return best && [best, bs];
@@ -1174,6 +1216,14 @@ export function createAutopilot(X) {
             along > hl + reach && o.ref.lane === nL - 2 && (o.ref.edge === exit ||
             o.ref.edge === e && o.ref.nx === exit && X.pickLane?.(o.ref, exit, 1) === nL - 2))
           stops.push([along - hl - reach, vl, S0, o, 1]);
+        // 옆길에서 머리를 내밀며 천천히 들어오는 차(교차로 옆길, 골목 입구: 다른 간선에서 내 경로를 가로지르는 방향)는 경로 띠에 닿기 전에 미리 본다.
+        // 띠에 닿을 때까지의 시간이 내가 그 자리에 닿는 시간과 비슷하면 예측 대상(3.5 m/s² 안에서 감속)으로 둔다.
+        // 전에는 띠에 들어온 뒤에야 7 m 앞에서 보고 10 m/s에서 급정거했다(신촌 골목 출발, 2 s).
+        if (car && !tau && ov > .3 && ov < 4 && along > hl * .3 && o.ref.edge !== e && abs(om[7] * rtx[bk] + om[8] * rtz[bk]) < .7) {
+          const side = ddz * rtx[bk] - ddx * rtz[bk], toward = -Math.sign(side) * (vz * rtx[bk] - vx * rtz[bk]), g0 = along - hl - reach;
+          const free = latN - halfWidth - radius - .25;
+          if (free > 0 && toward > .2 && g0 > 0 && g0 < 45 && free / toward < g0 / max(spd, 2.5) + 1.5) stops.push([g0, max(0, vl), S0, o, 1]);
+        }
         if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
@@ -1335,7 +1385,8 @@ export function createAutopilot(X) {
       AP.rv.t += dt;
       const bx = c.pos.x - fx * (hl + 2.5), bz = c.pos.z - fz * (hl + 2.5);
       let clr = true; X.obs(bx, bz, 30, o => { if (o.kind > 1) return; const m = o.kind === 0 && o.ref.motion, px = m ? o.x + m[7] * m[1] * 1.5 : o.x, pz = m ? o.z + m[8] * m[1] * 1.5 : o.z; if (hypot(o.x - bx, o.z - bz) < 3.5 || hypot(px - bx, pz - bz) < 4.5) clr = false; }); // 뒤쪽으로 1.5초 안에 들어올 차도 본다(교차로로 물러나다 달려오는 차에 받혔다)
-      if (hypot(c.pos.x - AP.rv.x, c.pos.z - AP.rv.z) > 4 || AP.rv.t > 6 || !clr || X.hit(bx, bz, cy, 1.2) || !X.road(c.pos.x - fx * (hl + 0.5), c.pos.z - fz * (hl + 0.5))) AP.rv = null; // 뒤 범퍼 가운데가 차도를 벗어나기 전에 멈춘다(모서리까지 보면 교차로 안에서 물러날 수 없어 서로 기다림이 안 풀렸다)
+      // 골목 간선(e.al)은 차도 판정(X.road)에 없다. 골목에서는 지나온 길이 남은 만큼 물러난다(골목 입구에서 나를 기다리는 차와 서로 기다리던 것).
+      if (hypot(c.pos.x - AP.rv.x, c.pos.z - AP.rv.z) > 4 || AP.rv.t > 6 || !clr || X.hit(bx, bz, cy, 1.2) || !(X.road(c.pos.x - fx * (hl + 0.5), c.pos.z - fz * (hl + 0.5)) || e.al && AP.s > hl + 1)) AP.rv = null; // 뒤 범퍼 가운데가 차도를 벗어나기 전에 멈춘다(모서리까지 보면 교차로 안에서 물러날 수 없어 서로 기다림이 안 풀렸다)
       else { signal(e, rem, spd, dt); c.ai.st = v < 0 ? steer : -steer; c.ai.a = v < -1.5 ? 0 : -0.2; c.ai.b = 0; return; }
     }
     // 몸으로 막힘: 가속을 내는데 2초 넘게 못 나가면(옆에 선 차 범퍼나 기둥 모서리에 걸림) 걸린 차 반대쪽으로 비켜 가고, 그래도 안 되면 조금 후진한다.

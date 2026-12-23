@@ -496,21 +496,6 @@ function clear(g, street, hitsBldg, nbHit) {
 }
 
 // TB: worker tables (6 paving colour, 7 kerb colour, 17[16][11] kerb profile, the same as the straight strips)
-// Keep the older slope allowance only on the short zebra extensions.
-// Pavement and asphalt now follow the triangles directly. Estimating
-// the rise from a 3 m radius lifted a corner 5 m on a cut hillside.
-const OFF = [];
-for (const r of [1.5, 3]) for (let k = 0; k < 8; k++) OFF.push([r * cos(k * PI / 4), r * sin(k * PI / 4)]);
-const gy = (x, z) => {
-  const h = ht(x, z), gx = (ht(x + 2, z) - ht(x - 2, z)) / 4, gz = (ht(x, z + 2) - ht(x, z - 2)) / 4;
-  let rise=0;
-  for(let i=0;i<OFF.length;i++) {
-    const a=OFF[i][0],b=OFF[i][1];
-    rise=max(rise,ht(x+a,z+b)-h-gx*a-gz*b);
-  }
-  return h+rise;
-};
-
 function draw(E, { K }, g) {
   // A long tangent before the fillet can span multiple DEM triangles.
   // Split the accepted strip and its kerb together, leaving the footprint,
@@ -596,7 +581,10 @@ export function cornerFace(i) {
 // fillet has pulled the kerb back would stop short of the kerb on bare asphalt. Real markings run to the kerb, so the pad gets
 // a piece as deep as the pad on that side reaching under the curved kerb. Its stripe phase matches the pad's (the shader phases stripes
 // from the half width, so the piece's half width grows by whole 0.96 m stripe pairs), and it has no stop bar or arrows.
-export function zebra(p0x, p0z, dx, dz, hw, dy, dLen) {
+export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
+  // The worker has just finished the centre strip. Register it before
+  // testing for optional wings, including corners with no flared kerb.
+  if (count) fitWalk?.(B.p.length / 3 - count, count, dy);
   if (!F.length) return;
   // a surveyed zebra here replaces this pad (traffic-ext/hd-paint.js), and the corner already stops short of it
   const cxp = p0x + dx * 1.8, czp = p0z + dz * 1.8;
@@ -618,12 +606,13 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen) {
     }
     if (!ext) continue;
     const E = ceil((ext + .2) / .96) * .96, H = hw + E, col = [H / 30, 0, 0], u0 = hw - .5;
-    // a vertex about every metre, with a lift over the kerb-side asphalt. The first row
+    // Follow the ground like the main pad and clear the kerb-side asphalt. The first row
     // starts at v 0.001, not 0: hd-paint.js finds worker pads by rows starting at v 0, and this is not one
     const nz = ceil(dLen), nx = ceil(H - u0);
+    fitWalk?.(B.p.length / 3, (nz + 1) * (nx + 1), dy + .02);
     for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
       const wv = max(1e-3, dLen * iz / nz), u = sd * (u0 + (H - u0) * ix / nx), x = p0x + dx * wv + rx * u, z = p0z + dz * wv + rz * u;
-      const v = B.v(x, gy(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
+      const v = B.v(x, ht(x, z) + dy + .02, z, 0, 1, 0, col, 2, u, wv);
       if (iz && ix) B.q(v - nx - 2, v - nx - 1, v, v - 1);
     }
   }

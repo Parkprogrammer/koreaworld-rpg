@@ -1,0 +1,359 @@
+// Street props come in three versions of the same model: detailed (X-hi), standard (X) and far (X-far).
+// One multi-draw call draws every instance of a page, each with the version that fits its distance. Close instances use the
+// detailed version only while the sun casts shadows (medium quality and up), and its file is fetched when one is first needed.
+// The instanced meshes keep their matrices, order, colours and names: gameplay, signs and collision go on reading those.
+// A geometry can hold a pair of props, one in front of the wall and one folded behind it that only mirrored instances show
+// (userData.pair, set by props/shop-alley-kit.js). Each instance then draws its own half, not the one inside the wall.
+// Used by app-ext/rooftops.js for model files (data/prop-levels.json, written by scripts/prop-levels.mjs) and, through
+// attachLevels, by props made in code.
+
+// Where the versions change, in metres, for an instance `size` metres across (bounding sphere, scale included) in a 60 degree view:
+// under a pixel of difference for shapes made to the prop budgets. Past `end` the whole prop is about two pixels.
+export const reach = size => {
+  const s = Math.sqrt(size);
+  return { hi: Math.max(5, 10 * s), far: Math.max(12, 26 * s), end: Math.max(60, 450 * size) };
+};
+
+// The game hands its Three.js namespace over once (src/props/rooftop-props.js), so callers of attachLevels need not carry it.
+let handOver;
+export const three = new Promise(r => { handOver = r; });
+export const useThree = THREE => handOver(THREE);
+
+const suns = new WeakMap();
+const detailed = scene => {
+  if (!suns.get(scene)?.parent) suns.set(scene, scene.children.find(o => o.isDirectionalLight) || {});
+  return !!suns.get(scene).castShadow;
+};
+const HI = 0, STD = 1, FAR = 2, WAIT = 10000;
+
+function copy(dst, at, a) {
+  if (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute) return dst.set(a.array.subarray(0, a.count * a.itemSize), at);
+  for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) dst[at++] = a.getComponent(i, k);
+}
+const elements = g => g.index ? g.index.count : g.attributes.position.count;
+const vertices = g => g.attributes.position.count;
+
+// sources: [{ mesh, far, hi, room: [vertices, indices], load }]
+//   far, hi   geometries with the attributes of mesh.geometry (either may be missing)
+//   room      space kept for a detailed version that `load()` (a promise of its geometry) brings later
+// share: let the source geometries read the page's copy of their attributes. own: every source draws through this page, colours too.
+export function createLevelPage({ THREE, scene, parent = scene, material, sources, cap, name, share, own }) {
+  const names = Object.keys(sources[0].mesh.geometry.attributes), size = Object.fromEntries(names.map(k => [k, sources[0].mesh.geometry.attributes[k].itemSize]));
+  const fits = g => g && names.every(k => g.attributes[k]?.itemSize === size[k]);
+  const square = (n, per, Type, format, type) => {
+    let s = Math.ceil(Math.sqrt(n * per));
+    if (per > 1) s = Math.max(4, Math.ceil(s / 4) * 4);
+    const t = new THREE.DataTexture(new Type(s * s * (Type === Float32Array ? 4 : 1)).fill(+(Type === Float32Array)), s, s, format, type);
+    t.needsUpdate = t.whole = true; t.onUpdate = () => { t.whole = false; };
+    return t;
+  };
+  // 1023/1015 RGBA float, 1029/1014 one unsigned integer
+  const transforms = square(cap, 4, Float32Array, 1023, 1015), indirect = square(cap, 1, Uint32Array, 1029, 1014);
+  const colors = own && sources.some(e => e.mesh.instanceColor) ? square(cap, 1, Float32Array, 1023, 1015) : null;
+  const bounds = new Float32Array(cap * 4), steps = new Float32Array(cap * 3), mirrored = new Uint8Array(cap);
+  const local = new THREE.Matrix4(), sphere = new THREE.Sphere(), frustum = new THREE.Frustum(), P = new Float64Array(24);
+  let page, wide = 2, alive = true;
+
+  function put(entry, level, g) {
+    const r = entry.range[level], { base } = r;
+    for (const k of names) copy(page.attributes[k].array, base * size[k], g.attributes[k]);
+    const dst = page.index.array, src = g.index?.array, n = r.count = elements(g);
+    r.pair = g.userData.pair || 0;
+    for (let i = 0; i < n; i++) dst[r.first + i] = base + (src ? src[i] : i);
+    if (level !== STD || share) for (const k of names) { // one copy in memory
+      const a = g.attributes[k], at = base * size[k];
+      if (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute) a.array = page.attributes[k].array.subarray(at, at + a.count * a.itemSize);
+    }
+  }
+  function layout() {
+    page?.dispose();
+    let nv = 0, ni = 0;
+    for (const e of sources) {
+      if (!fits(e.hi)) e.hi = null;
+      if (!fits(e.far)) e.far = null;
+      const want = [e.hi ? [vertices(e.hi), elements(e.hi)] : e.load && e.room, [vertices(e.mesh.geometry), elements(e.mesh.geometry)], e.far && [vertices(e.far), elements(e.far)]];
+      e.range = want.map(w => {
+        if (!w) return null;
+        const r = { base: nv, first: ni, count: 0, room: w };
+        nv += w[0]; ni += w[1];
+        return r;
+      });
+    }
+    page = new THREE.BufferGeometry();
+    for (const k of names) page.setAttribute(k, new THREE.BufferAttribute(new Float32Array(nv * size[k]), size[k]));
+    page.setIndex(new THREE.BufferAttribute(new (nv > 65535 ? Uint32Array : Uint16Array)(ni), 1));
+    wide = page.index.array.BYTES_PER_ELEMENT;
+    for (const e of sources) {
+      put(e, STD, e.mesh.geometry);
+      if (e.hi) put(e, HI, e.hi);
+      if (e.far) put(e, FAR, e.far);
+    }
+    if (batch) batch.geometry = page;
+  }
+  // A detailed version that came later: into the space kept for it, or a new layout.
+  function arrive(e, g) {
+    if (!alive || !fits(g)) return;
+    e.hi = g;
+    const r = e.range[HI];
+    if (!r || vertices(g) > r.room[0] || elements(g) > r.room[1]) return layout();
+    put(e, HI, g);
+    for (const k of names) { page.attributes[k].addUpdateRange(r.base * size[k], vertices(g) * size[k]); page.attributes[k].needsUpdate = true; }
+    page.index.addUpdateRange(r.first, r.count); page.index.needsUpdate = true;
+  }
+  function ask(e) {
+    const now = performance.now();
+    if (now < (e.asked || 0)) return;
+    e.asked = Infinity;
+    Promise.resolve().then(e.load).then(g => g && arrive(e, g)).catch(() => { e.asked = performance.now() + WAIT; });
+  }
+
+  const active = [], fixed = sources.reduce((n, e) => n + e.mesh.instanceMatrix.count, 0) <= cap;
+  const whole = table => { table.whole = true; table.clearUpdateRanges?.(); table.needsUpdate = true; };
+  let total = 0;
+  function update(e) {
+    const m = e.mesh, M = transforms.image.data, S = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere);
+    M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
+    for (let j = 0, k = e.offset; j < m.count; j++, k++) {
+      sphere.copy(S).applyMatrix4(local.fromArray(M, k * 16));
+      mirrored[k] = local.determinant() < 0;
+      sphere.center.toArray(bounds, k * 4);
+      bounds[k * 4 + 3] = sphere.radius ? sphere.radius + .01 : -1;
+      const r = reach(sphere.radius * 2);
+      steps[k * 3] = r.hi ** 2; steps[k * 3 + 1] = r.far ** 2; steps[k * 3 + 2] = r.end ** 2;
+      if (colors && m.instanceColor) for (let c = 0; c < 3; c++) colors.image.data[k * 4 + c] = m.instanceColor.array[j * 3 + c];
+    }
+    e.version = m.instanceMatrix.version; e.tint = m.instanceColor?.version; e.count = m.count;
+  }
+  // Upload only the lines of the table that hold these instances, unless that is most of it.
+  function send(table, per, from, count) {
+    const w = table.image.width, y0 = Math.floor(from * per / w), y1 = Math.ceil((from + count) * per / w);
+    if (!count) return;
+    table.needsUpdate = true;
+    if (table.whole || (y1 - y0) * 3 > table.image.height * 2) { table.whole = true; table.clearUpdateRanges?.(); return; }
+    for (let y = y0; y < y1; y++) table.addUpdateRange(y * w * 4, w * 4);
+  }
+  // `camera` decides what is in view, `eye` how far away it is (in a shadow pass they differ).
+  function list(camera, eye) {
+    if (own) follow();
+    // Tunnel entrances can still hide an instance after placement. An unchanged source is not copied or uploaded again.
+    for (const e of active) {
+      const c = e.tint !== e.mesh.instanceColor?.version;
+      if (e.version === e.mesh.instanceMatrix.version && !c) continue;
+      update(e);
+      send(transforms, 4, e.offset, e.count);
+      if (c && colors) send(colors, 1, e.offset, e.count);
+    }
+    const planes = frustum.setFromProjectionMatrix(local.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(batch.matrixWorld), camera.coordinateSystem, camera.reversedDepth).planes;
+    for (let k = 0; k < 6; k++) { const { normal: q, constant } = planes[k]; P[k * 4] = q.x; P[k * 4 + 1] = q.y; P[k * 4 + 2] = q.z; P[k * 4 + 3] = constant; }
+    // Eye in the page's own space. Zooming in brings everything closer; a flat map view shows the standard version.
+    const flat = eye.isOrthographicCamera, zoom = flat ? 1 : Math.min(1, 1.7320508 / eye.projectionMatrix.elements[5]) ** 2;
+    const at = sphere.center.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(local.copy(batch.matrixWorld).invert());
+    const X = at.x, Y = at.y, Z = at.z, rich = detailed(scene), ids = indirect.image.data, starts = batch._multiDrawStarts, counts = batch._multiDrawCounts;
+    let n = 0, changed = false;
+    for (const e of active) if (!own || e.mesh.visible && e.mesh.parent) {
+      const [hi, std, far] = e.range;
+      for (let i = e.offset, end = i + e.count; i < end; i++) {
+        const x = bounds[i * 4], y = bounds[i * 4 + 1], z = bounds[i * 4 + 2], r = bounds[i * 4 + 3];
+        if (r < 0) continue;
+        let k = 0;
+        while (k < 24 && P[k] * x + P[k + 1] * y + P[k + 2] * z + P[k + 3] >= -r) k += 4;
+        if (k < 24) continue;
+        let use = std;
+        if (!flat) {
+          const d = ((x - X) ** 2 + (y - Y) ** 2 + (z - Z) ** 2) * zoom;
+          if (d > steps[i * 3 + 2]) continue;
+          if (d > steps[i * 3 + 1]) use = far || std;
+          else if (rich) {
+            if (e.load && !e.hi && d < steps[i * 3] * 2) ask(e);
+            if (d < steps[i * 3] && hi?.count) use = hi;
+          }
+        }
+        if (ids[n] !== i) { ids[n] = i; changed = true; }
+        const back = use.pair && mirrored[i];
+        starts[n] = (use.first + (back ? use.pair : 0)) * wide;
+        counts[n++] = back ? use.count - use.pair : use.pair || use.count;
+      }
+    }
+    batch._multiDrawCount = n;
+    if (changed) indirect.needsUpdate = true;
+  }
+
+  let batch;
+  layout();
+  batch = Object.assign(new THREE.Mesh(page, material), {
+    name, isBatchedMesh: true, frustumCulled: false, visible: !!own,
+    _matricesTexture: transforms, _indirectTexture: indirect, _colorsTexture: colors,
+    _multiDrawStarts: new Int32Array(cap), _multiDrawCounts: new Int32Array(cap), _multiDrawCount: 0,
+    raycast() {},
+    onBeforeRender: (renderer, world, camera) => list(camera, camera),
+    onBeforeShadow: (renderer, object, camera, light) => list(light, camera),
+  });
+  // Pages of attachLevels follow their mesh by themselves.
+  function follow() {
+    for (const e of sources) if (e.count !== e.mesh.count) { sync(); return; }
+  }
+  function sync() {
+    active.length = total = 0;
+    let place = 0;
+    for (const e of sources) {
+      const n = e.mesh.count;
+      // Pages with one place per possible instance leave everybody else where they are.
+      if (own && fixed) {
+        e.offset = place; place += e.mesh.instanceMatrix.count; e.drawn = true;
+        if (n) { active.push(e); total += n; }
+        if (e.count !== n) { e.count = n; e.version = -1; }
+        continue;
+      }
+      // Never split or cut a slot. One that does not fit stays on its usual mesh.
+      e.offset = total; e.count = n; e.version = -1;
+      e.drawn = own || n > 0 && total + n <= cap;
+      if (!e.drawn || !n) continue;
+      active.push(e);
+      update(e);
+      total += n;
+    }
+    if (total && !(own && fixed)) { whole(transforms); if (colors) whole(colors); }
+    return total;
+  }
+  parent.add(batch);
+  return {
+    mesh: batch, sync,
+    drawn: i => !!sources[i].drawn,
+    show(on) { batch.visible = on && total > 0; },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      batch.removeFromParent();
+      page.dispose(); transforms.dispose(); indirect.dispose(); colors?.dispose();
+    },
+  };
+}
+
+// Three versions for one instanced mesh whose geometry is the standard version. hi and far: a geometry, a promise of one or a
+// function that returns either; hi is asked for when an instance is first close enough. Everything else about the mesh stays, so
+// code that places, tints, hides or raycasts it does not change. THREE may be left out in the game.
+// Multi-draw has no morph weights and no instance attributes, so a morphing mesh, or one whose shader reads instanceColor or
+// instanceMatrix itself (split: true), is drawn by three instanced meshes instead.
+export function attachLevels({ THREE, scene, mesh, hi, far, split }) {
+  const get = async v => typeof v === 'function' ? v() : v;
+  const mask = mesh.layers.mask;
+  let source = null, group = null, gone = false;
+  if (split || mesh.morphTexture) return splitLevels({ THREE, scene, mesh, hi, far, get });
+  Promise.all([THREE || three, get(far).catch(() => null)]).then(([THREE, g]) => {
+    if (gone) return;
+    source = { mesh, far: g, load: hi && (() => get(hi)), get, hi: null, mask };
+    group = join(THREE, scene, source);
+  });
+  return {
+    get page() { return group?.page; },
+    dispose() { gone = true; if (group) leave(group, source); mesh.layers.mask = mask; },
+  };
+}
+
+// Props drawn with the very same material object, under the same parent and with the same shadow settings, share one page and so
+// one draw. A mesh that joins later waits a moment on its usual mesh, so that a series of them is laid out once.
+const groups = new WeakMap(), JOIN = 250;
+const signature = m => [m.castShadow, m.receiveShadow, m.renderOrder, m.customDepthMaterial?.uuid, ...Object.entries(m.geometry.attributes).map(([k, a]) => k + a.itemSize)].join();
+function join(THREE, scene, source) {
+  const m = source.mesh, key = signature(m), parent = m.parent || scene;
+  let list = groups.get(m.material); if (!list) groups.set(m.material, list = []);
+  let group = list.find(g => g.key === key && g.parent === parent && g.scene === scene);
+  if (group) {
+    group.sources.push(source);
+    group.timer ||= setTimeout(() => { group.timer = 0; if (group.sources.length) open(group); }, JOIN);
+    return group;
+  }
+  list.push(group = { THREE, scene, parent, key, list, sources: [source], page: null, timer: 0 });
+  open(group);
+  return group;
+}
+function leave(group, source) {
+  const at = group.sources.indexOf(source); if (at < 0) return;
+  group.sources.splice(at, 1); source.other?.dispose();
+  if (group.sources.length) return open(group);
+  clearTimeout(group.timer); group.page?.dispose(); group.page = null;
+  group.list.splice(group.list.indexOf(group), 1);
+}
+function open(group) {
+  const { THREE, scene, parent } = group, sources = [...group.sources], first = sources[0].mesh;
+  group.page?.dispose();
+  // A new table: place everybody again, and repeat a request the old page can no longer take.
+  for (const e of sources) { e.count = undefined; if (!e.hi) e.asked = 0; }
+  const page = group.page = createLevelPage({ THREE, scene, parent, material: first.material, own: true, name: (first.name || 'prop') + '-levels',
+    cap: sources.reduce((n, e) => n + e.mesh.instanceMatrix.count, 0), sources });
+  page.mesh.castShadow = first.castShadow; page.mesh.receiveShadow = first.receiveShadow; page.mesh.renderOrder = first.renderOrder;
+  if (first.customDepthMaterial) page.mesh.customDepthMaterial = first.customDepthMaterial;
+  page.sync();
+  // Without the extension Three.js draws a page one instance at a time. The WebGPU renderer walks the list itself (drawsLists).
+  const { onBeforeRender, onBeforeShadow } = page.mesh;
+  const can = renderer => {
+    if (renderer?.extensions?.has('WEBGL_multi_draw') !== false || renderer.drawsLists) return Object.assign(page.mesh, { onBeforeRender, onBeforeShadow });
+    page.mesh._multiDrawCount = 0; page.mesh.visible = false;
+    for (const e of sources) e.other ||= splitLevels({ THREE, scene, mesh: e.mesh, hi: e.load, far: e.far, get: e.get }); // the scene is being walked: the page stays in it, unseen
+  };
+  page.mesh.onBeforeRender = (r, ...a) => can(r) && onBeforeRender(r, ...a);
+  page.mesh.onBeforeShadow = (r, ...a) => can(r) && onBeforeShadow(r, ...a);
+  for (const e of sources) if (!e.other) e.mesh.layers.mask = 0; // the page draws it; children of the mesh are still drawn
+}
+
+function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
+  let dispose = null, gone = false;
+  Promise.resolve(given || three).then(THREE => { if (!gone) dispose = splitMesh({ THREE, scene, mesh, hi, far, get }); });
+  return { dispose() { gone = true; dispose?.(); } };
+}
+function splitMesh({ THREE, scene, mesh, hi, far, get }) {
+  const mask = mesh.layers.mask, cap = mesh.instanceMatrix.count, tiers = [null, null, null], from = new THREE.Vector3(1e9, 0, 0), eye = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), c = new THREE.Color(), s = new THREE.Sphere(), morphs = !!mesh.morphTexture, weights = { morphTargetInfluences: [...mesh.morphTargetInfluences || [0]] };
+  let gone = false, seen = [], asked = false;
+  const tier = (level, g) => {
+    if (gone || !g) return;
+    const m = tiers[level] = new THREE.InstancedMesh(g, mesh.material, cap);
+    if (morphs) m.setMorphAt(0, weights);
+    // Panes at the end of the index list (userData.solid) cast no shadow.
+    if (g.userData.solid) { m.onBeforeShadow = () => g.setDrawRange(0, g.userData.solid); m.onAfterShadow = () => g.setDrawRange(0, Infinity); }
+    if (mesh.instanceColor) m.setColorAt(0, c);
+    m.name = (mesh.name || 'prop') + ['-hi', '-std', '-far'][level]; m.count = 0; m.boundingSphere = new THREE.Sphere(); m.raycast = () => {};
+    m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow;
+    m.renderOrder = mesh.renderOrder;
+    (mesh.parent || scene).add(m); seen = [];
+    if (level === STD) mesh.layers.mask = 0;
+  };
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+  get(far).catch(() => null).then(g => { tier(STD, mesh.geometry); tier(FAR, g); });
+  const before = scene.onBeforeRender;
+  const hook = scene.onBeforeRender = function (r, world, camera, ...a) {
+    before.call(this, r, world, camera, ...a);
+    if (gone || !tiers[STD]) return;
+    for (const m of tiers) if (m) m.visible = !!mesh.parent && mesh.visible && m.count > 0;
+    // Reflection captures (skyline-light.js) see the main view's levels. Binning
+    // for their camera, then again for the main one, redid every module twice a frame.
+    if (!mesh.parent || !camera.isPerspectiveCamera || globalThis.__koopCapture) return;
+    const rich = detailed(scene), zoom = Math.min(1, 1.7320508 / camera.projectionMatrix.elements[5]) ** 2;
+    const near = Math.round(zoom * 10), made = mesh.instanceMatrix.version, tint = mesh.instanceColor?.version, morph = mesh.morphTexture?.version;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    if (seen[0] === mesh.count && seen[1] === made && seen[2] === tint && seen[3] === morph && seen[4] === rich && seen[5] === near && eye.distanceToSquared(from) < 2) return;
+    seen = [mesh.count, made, tint, morph, rich, near]; from.copy(eye);
+    for (const m of tiers) if (m) { m.count = 0; m.boundingSphere.makeEmpty(); }
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m4);
+      s.copy(mesh.geometry.boundingSphere).applyMatrix4(m4);
+      const R = reach(s.radius * 2), d = s.center.distanceToSquared(eye) * zoom;
+      if (d > R.end ** 2) continue;
+      if (rich && hi && !asked && d < R.hi ** 2 * 2) { asked = true; get(hi).then(g => tier(HI, g)).catch(() => {}); }
+      const m = d > R.far ** 2 && tiers[FAR] || rich && d < R.hi ** 2 && tiers[HI] || tiers[STD], n = m.count++;
+      m.setMatrixAt(n, m4); m.boundingSphere.union(s);
+      if (mesh.instanceColor) { mesh.getColorAt(i, c); m.setColorAt(n, c); }
+      if (morphs) { mesh.getMorphAt(i, weights); m.setMorphAt(n, weights); }
+    }
+    for (const m of tiers) if (m) {
+      m.visible = mesh.visible && m.count > 0; m.instanceMatrix.needsUpdate = true;
+      if (morphs) m.morphTexture.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  };
+  return () => {
+    gone = true; mesh.layers.mask = mask;
+    if (scene.onBeforeRender === hook) scene.onBeforeRender = before;
+    for (const m of tiers) if (m) { m.removeFromParent(); m.dispose(); }
+  };
+}

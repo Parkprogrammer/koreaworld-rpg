@@ -1,0 +1,28 @@
+
+float front=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+roughnessFactor=clamp(mix(.59,.39,inkFace)+.13*aged+.072*grain,.28,.8);
+metalnessFactor=mix(.16,.035,inkFace);
+if(letter && !guide){
+  vec3 up=viewMatrix[1].xyz;
+  vec3 axis=cross(up,normal);
+  normal=normalize(normal-.19*(axis*bevel.x+up*bevel.y));
+}
+float sgE=vSgEm;
+if(sgE>1.5)sgE=(sgE-1.)*(.3+.7*step(.28,fract(uSgT*.55+vSgPh)));
+float night=smoothstep(.12,.79,emissive.r);
+float diffuser=.92+.18*inkNoise(panel*vec2(4.,3.))-.22*aged;
+if(letter && !guide){
+  float scatter=inkNoise(panel*32.);
+  diffuser*=1.+(.14*(scatter-.5)+.12*dust)*detail;
+}
+// After dark the letters are the lamp: brighter than any lamp-lit wall. By day they keep their paint.
+// Dark and coloured letters on a light box keep their colour.
+float gain=guide?.15+.38*pow(front,5.):mix(.95,mix(1.75,mix(2.4,5.,smoothstep(.03,.25,min(paint.r,min(paint.g,paint.b)))),night),inkFace);
+// White and pale boards are light boxes, the brightest signs of a Korean street at night.
+if(!letter && !guide && sgE<.6)gain=mix(gain,2.3,night*smoothstep(.15,.5,dot(paint,vec3(.3,.59,.11))));
+totalEmissiveRadiance=paint*sgE*emissive.r*gain*diffuser;
+// Lit letters also light the board behind them. The board keeps its colour.
+if(!letter && !guide && sgE>.1)totalEmissiveRadiance+=(paint*1.1+vec3(.019,.018,.015))*night*max(0.,1.-3.*max(paint.r,max(paint.g,paint.b)));
+// A small amount of light escapes through the two existing return faces.
+if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
+

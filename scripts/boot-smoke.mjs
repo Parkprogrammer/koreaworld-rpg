@@ -1,6 +1,6 @@
 // 부트 스모크 검사: main에 푸시하기 전에 빌드된 dist/로 게임을 실제로 켜고 몇 초 굴려 본다.
 // 확인: 시작 버튼이 뜬다, 시작과 이동 입력 전후에 플레이어와 카메라 좌표가 유한하다,
-// 콘솔 에러와 페이지 예외가 0건이다. 전체 성능 게이트(npm run perf)보다 훨씬 빨라 병합마다 돌린다.
+// 콘솔 에러와 페이지 예외가 0건이다. 휴대폰 크기로 평양에서도 켜 본다. 전체 성능 게이트(npm run perf)보다 훨씬 빨라 병합마다 돌린다.
 // 사용: npm run build 후 node scripts/boot-smoke.mjs (Python Playwright 필요, PYTHON 환경변수로 경로 지정 가능)
 import { python } from './lib/python.mjs';
 import fs from 'node:fs';
@@ -9,8 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+// SMOKE_URL checks a page that is already published (scripts/live-check.mjs) in place of dist/.
+const live = process.env.SMOKE_URL;
 const DIST = path.resolve('dist');
-if (!fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
+if (!live && !fs.existsSync(path.join(DIST, 'index.html'))) { console.error('[FAIL] boot smoke: dist/index.html 없음, 먼저 npm run build'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -19,13 +21,14 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
-await new Promise(r => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+if (!live) await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = live || `http://127.0.0.1:${server.address().port}/`;
 
 const py = `
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
+base = url.split("?")[0]
 errors = []
 args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"]
 # On CPU-only hosts, Chromium can composite the page in software and keep SwiftShader for WebGL.
@@ -44,6 +47,9 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("request", lambda req: errors.append("Unexpected PC asset request: " + req.url)
           if any(s in req.url for s in ("/tools/pc/", "/apps/unreal/", "/pc-ue/", "/out/pc/", "/pc-staging/", "/web-staging/", "/pc-native/", "/pc-export/")) else None)
+    # Pages reuses an address for ten minutes, so a module without its content key can be older than the game.
+    pg.on("request", lambda req: errors.append("Module without a content key: " + req.url)
+          if req.url.startswith(base) and req.url.endswith(".js") and "/assets/" not in req.url else None)
     pg.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     t0 = time.time()
     if os.environ.get("BOOT_TRACE"):
@@ -54,7 +60,7 @@ with sync_playwright() as p:
         })""")
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
     if hosted:
-        url += "?touch=0&lowspec=1"
+        url += ("&" if "?" in url else "?") + "touch=0&lowspec=1"
     pg.goto(url, wait_until="domcontentloaded", timeout=20000)
     try:
         pg.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=60000)
@@ -100,6 +106,30 @@ with sync_playwright() as p:
     out["frames"] = pg.evaluate("window.__game.worldFrames")
     assert pg.evaluate("window.__game.renderer.info.render.frame") > before, "3D world failed to start"
     assert pg.evaluate("window.__game.worldFrames > 0"), "no City frame rendered"
+    pg.close() # a second city on the same two cores would starve the phone
+    # A phone starts the same build in Pyongyang, coming back by itself to the place
+    # where the browser closed the last page.
+    t1 = time.time()
+    lat, lon = 39.0194, 125.7528
+    phone = b.new_context(viewport={"width": 390, "height": 664}, device_scale_factor=0.5, has_touch=True, is_mobile=True, reduced_motion="reduce")
+    m = phone.new_page()
+    m.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
+    m.on("pageerror", lambda e: errors.append("Pyongyang on a phone: " + str(e)))
+    m.on("console", lambda c: errors.append("Pyongyang on a phone: " + c.text) if c.type == "error" else None)
+    # What a page leaves behind when the browser closes it without a word.
+    m.add_init_script("""if (!sessionStorage.getItem('koop.run')) { const t = Date.now() - 5000;
+      sessionStorage.setItem('koop.run', JSON.stringify({ t0: t - 60000, t, play: true, lat: %s, lon: %s })); }""" % (lat, lon))
+    m.goto(sys.argv[1], wait_until="domcontentloaded", timeout=20000)
+    try:
+        m.wait_for_function("() => window.__game?.worldFrames >= 2 && getComputedStyle(document.getElementById('loading')).display === 'none'", timeout=90000)
+    except Exception:
+        print("Phone at", m.evaluate("() => [document.getElementById('lmsg')?.textContent, document.getElementById('ld-pct')?.textContent, document.getElementById('start')?.style.display, window.__game?.worldFrames]"), errors[:10], file=sys.stderr)
+        raise
+    got = m.evaluate("() => { const r = __koopRun(); return { lat: r.lat, lon: r.lon, play: r.play, lean: window.__koopLean, ends: JSON.parse(localStorage.getItem('koop.ends') || '[]').map(e => e.why) }; }")
+    assert got["play"] and abs(got["lat"] - lat) < 0.01 and abs(got["lon"] - lon) < 0.01, "started somewhere else: " + str(got)
+    assert got["ends"] == ["closed-by-browser"], str(got)
+    assert got["lean"] == 1, "the city is not held in a smaller circle after the browser closed the page: " + str(got)
+    out["phone"] = round(time.time() - t1, 1)
     b.close()
 print(json.dumps(out))
 `;
@@ -121,4 +151,4 @@ const fails = [];
 if (bad >= 0) fails.push(`플레이어,카메라 좌표가 유한하지 않음 (샘플 ${bad}): ${JSON.stringify(r.samples[bad])}`);
 if (r.errors.length) fails.push(`콘솔 에러 ${r.errors.length}건:\n  ` + r.errors.slice(0, 10).join('\n  '));
 if (fails.length) { console.error('[FAIL] boot smoke\n' + fails.join('\n')); process.exit(1); }
-console.log(`[PASS] boot smoke: boot ${r.bootMs} ms, ${r.frames} frames, W 입력 전후 좌표 유한 ${JSON.stringify(r.samples.at(-1).v)}, 콘솔 에러 0건`);
+console.log(`[PASS] boot smoke: boot ${r.bootMs} ms, ${r.frames} frames, W 입력 전후 좌표 유한 ${JSON.stringify(r.samples.at(-1).v)}, 콘솔 에러 0건, 평양 휴대폰 시작 ${r.phone} s`);
