@@ -101,7 +101,7 @@ function* soilSteps(mesh, heightAt, THREE) {
   const g = mesh.geometry, p = g.attributes.position, m = mesh.matrixWorld, v = new THREE.Vector3(), seen = new Map();
   const out = g.attributes.aSoil || new THREE.BufferAttribute(new Float32Array(p.count), 1);
   for (let i = 0; i < p.count; i++) {
-    if (i % 32 === 0) yield;
+    if (i % 32 === 0) do yield; while (!(globalThis.__koopRest?.whole(g) ?? true)); // its numbers may rest on disk
     v.fromBufferAttribute(p, i).applyMatrix4(m);
     const k = Math.round(v.x * 4) + ',' + Math.round(v.z * 4);
     if (!seen.has(k)) seen.set(k, heightAt(v.x, v.z));
