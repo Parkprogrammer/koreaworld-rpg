@@ -107,7 +107,13 @@ assert.ok(spillStart>=0 && spillEnd>spillStart);
 color[1]=color[1].slice(0,spillStart)+`
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
+#if NUM_SPOT_LIGHTS>0
+  // The map of lamp light (app-ext/street-glow.js) already lights the road here. The estimate runs along each
+  // ribbon, so where two of them share the ground it draws hard squares. Keep it for far roads.
+  float stationMix=S(150.,320.,distanceToEye);
+#else
   float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
+#endif
   vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){

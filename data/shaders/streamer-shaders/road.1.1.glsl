@@ -210,7 +210,13 @@ if(vColor.g<-.45)discard;\
 float code=floor(rdDet+.5),flg=mod(code,16.),ow=step(.5,mod(flg,2.)),isBus=step(.5,mod(floor(flg*.5),2.)),isRbt=step(.5,mod(floor(flg*.25),2.)),isExp=step(.5,floor(flg*.125)),fullW=floor(code/16.)*.1,narrow=max(0.,64.*(rdDet-code-.375)),hw=fullW-.5*narrow,ac=vRdUv.x*5.*(hw/fullW),al=vRdUv.y*5.,aa=rdAa,absA=abs(ac),jDist=vColor.g*24.-6.;
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
+#if NUM_SPOT_LIGHTS>0
+  // The map of lamp light (app-ext/street-glow.js) already lights the road here. The estimate runs along each
+  // ribbon, so where two of them share the ground it draws hard squares. Keep it for far roads.
+  float stationMix=S(150.,320.,distanceToEye);
+#else
   float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
+#endif
   vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){
