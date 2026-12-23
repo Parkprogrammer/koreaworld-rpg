@@ -63,6 +63,12 @@ export const posterSites=[
   {x:293526.05,z:-519606.75,y:3.777,angle:354.81,art:6},
   {x:293529.89,z:-519606.92,y:3.807,angle:354.81,art:5},
 ];
+// Rajin bicycle parking. Slopes follow the packed ground along the
+// local X and Z axes. Keep the terrain and adjacent road unmodified.
+export const cycleLots=[
+  {x:294468.36,z:-519771.56,y:20.531,angle:204.766,dx:-.01196,dz:.03337,covered:true,clear:[[0,0,42.3,9.16]]},
+  {x:292117.22,z:-521687.22,y:17.486,angle:139.277,dx:-.00887,dz:-.0078,covered:false,clear:[[0,0,6,4.36]]},
+];
 // Generated from the final packed seats by scripts/north/park-seats.mjs.
 export const seatCells=new Set([
   -15532357,-14549304,-14483786,-14352704,-14352703,-14287168,-14221644,
@@ -759,7 +765,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const seomunBank={x:47861.4,z:-260048,angle:-28.58,pads:[[0,0,48,32,10.37,15,0,.044]]};
   const eastBend={x:48800,z:-260620,angle:-48,pads:[[0,0,10,16,11.56,15]]};
   const kiosks=kioskSites.map(p=>({...p,clear:[[0,.19,4.28,3.28]]}));
-  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend,...kiosks]);
+  const {grade,blocked,clearTrees,filterProps}=siteGrades([...sites,hamhungBank,seomunBank,eastBend,...kiosks,...cycleLots]);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
@@ -1084,6 +1090,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   const stalls=streetDisplays(kiosks,'north-kiosks.js');
   const posters=streetDisplays(posterSites,'north-posters.js');
+  const parking=streetDisplays(cycleLots,'north-cycle-parking.js');
 
   let seating,seatJob;
   function releaseSeats(){
@@ -1306,6 +1313,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     if(lane)work.push(lane);
     const prints=posters.refresh(x,z,collider);
     if(prints)work.push(prints);
+    const racks=parking.refresh(x,z,collider);
+    if(racks)work.push(racks);
     const rest=parkSeats(x,z,collider);
     if(rest)work.push(rest);
     const waiting=roadside(x,z,collider);
@@ -1428,7 +1437,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       stopJob?.controller.abort();
       releaseSquare();
       shelters?.dispose();
-      stalls.release();posters.release();
+      stalls.release();posters.release();parking.release();
       releaseSeats();
       for (const d of districts.values()) {
         d.city?.dispose();

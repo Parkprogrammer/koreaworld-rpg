@@ -4,7 +4,7 @@ import { keepsColour } from '../public/people/wardrobe.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { Store, chipBuffer, createBatches, layoutOf } from '../public/people/batch.js';
+import { Store, chipBuffer, createBatches, inShadow, layoutOf } from '../public/people/batch.js';
 import { SHARE } from '../public/people/parts.js';
 import { QUALITY } from '../public/people/levels.js';
 import { patternPoints } from '../public/people/props.js';
@@ -124,5 +124,14 @@ if (packs) {
     assert.notEqual(walks.bake(0, 'sit', .1), walks.bake(0, 'sit'), 'a skirt keeps the knees together'); assert.equal(walks.bake(0, 'stand', .1), walks.bake(0, 'stand'));
     const lap = (await P.build(seated, 3, 'sit')).mesh; assert(lap.solid / 3 <= 1900); const box = m => { let lo = 9, hi = -9; for (let i = 2; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } return hi - lo; }; assert.notEqual(box(lap), box(info2.mesh));
   }
+}
+// a shadow map takes only those whose shadow falls into it, runs of walkers are cut where somebody is left out, the widest map takes nobody
+{
+  const light = (half, at) => { const c = new THREE.OrthographicCamera(-half, half, half, -half, 1, 900); c.position.set(at + 60, 200, 90); c.lookAt(at, 0, 0); c.updateMatrixWorld(); return c; };
+  const place = new Float32Array(16 * 12), group = new THREE.Matrix4().makeTranslation(1000, 0, 0), a = {}, b = {}; for (let i = 0; i < 12; i++) place[i * 16 + 4] = i * 10; // one every ten metres
+  const lists = { shadow: [a, 0, a, 11], shadowMany: [b, 1, 9] }, near = light(22, 1050); // 50 m along
+  assert.deepEqual(inShadow(lists, place, near, group.elements), [[], [b, 3, 5]]); assert.deepEqual(inShadow(lists, place, light(110, 1050), group.elements), [lists.shadow, lists.shadowMany]);
+  near.left = 22; near.right = -22; assert.deepEqual(inShadow(lists, place, near, group.elements)[1], [b, 3, 5], 'a mirrored map'); place[5 * 16 + 6] = 80; assert.deepEqual(inShadow(lists, place, near, group.elements)[1], [b, 3, 2, b, 6, 2]);
+  assert.deepEqual(inShadow(lists, place, light(520, 1050), group.elements), [[], []]); assert.equal(inShadow(lists, place, new THREE.PerspectiveCamera(), group.elements)[0], lists.shadow);
 }
 console.log(`people-levels: ok${packs ? '' : ' (packs not given, shapes not checked)'}`);
