@@ -348,10 +348,10 @@ function roomKind(cat, name) {
     return 9; // most places to eat only carry a name
   } else if (cat === 1) {
     if (/서점|문고|서적|책방/.test(name)) return 4;
-    if (/꽃집|꽃방|화원|플라워|꽃가게|화훼/.test(name)) return 6;
-    if (/의류|옷가게|양복|한복|[여남]성복|드레스|유니클로|에잇세컨즈|지오다노|무신사(스토어|스탠다드)/.test(name)
+    if (/꽃집|꽃방|화원|플라워|꽃가게|꽃배달|플로리|화훼/.test(name)) return 6;
+    if (/의류|옷|양[복품]|한복|[여남]성복|아동복|보세|빈티지|구제|부티크|드레스|유니클로|에잇세컨즈|지오다노|무신사(스토어|스탠다드)/.test(name)
       || (/패션/.test(name) && !/안경|잡화|신발|가방|화장품|시계|주얼리/.test(name))) return 7;
-    if (/편의점|[슈수]퍼(마켓|$)|세븐일레븐|미니스톱|^이마트|하나로마트|식자재마트|홈플러스|GS더프레시|^CU([^a-z]|$)|^GS25/i.test(name)) return 3;
+    if (/편의점|[슈수]퍼(마켓|$)|세븐일레븐|미니스톱|^이마트|하나로마트|식자재|식료품|청과|과일|야채|채소|농산|상회|홈플러스|GS더프레시|^CU([^a-z]|$)|^GS25/i.test(name)) return 3;
     if (/안경|잡화|문구|화장품|신발|올리브영|다이소|ABC마트/.test(name)) return 10;
   } else if (cat === 2) {
     if (/약국/.test(name)) return 10;
@@ -361,7 +361,7 @@ function roomKind(cat, name) {
     if (/학원|교습|교육|수학|영어|논술/.test(name) && !/음악|보컬|연기|체육|미술|발레|댄스|태권도|요가|필라테스/.test(name)) return 11;
   } else if (cat === 4 || cat === 5) {
     if (cat === 4 && /헤어|미용실|이발|이용원|바버|미장원/.test(name) && !/애견|반려|동물|클리닉|이식/.test(name)) return 5;
-    if (/공인중개|부동산|연구소|법무|법률|변호사|세무|회계|사무[소실]|여행사/.test(name)) return 11;
+    if (/공인중개|부동산|연구소|법무|법률|변호사|세무|회계|인쇄|사무[소실]|여행사/.test(name)) return 11;
     if (/금융|증권|은행$|신용금고/.test(name)) return 8;
   }
   return 0;
