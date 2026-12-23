@@ -8941,17 +8941,17 @@
     {
       "path": "models/heroes/cheorwon-goseokjeong.glb",
       "watermarkId": "models/heroes/cheorwon-goseokjeong.glb",
-      "sha256": "0d123090ead6e5bc2461ff3634810804a25794bd129de77fe96e740dcea6ccf6",
-      "bytes": 669140,
+      "sha256": "6eb58ec5191e6622e45309ae1bd9370e00f62603bb8a1d43a2b226028ff1a7cf",
+      "bytes": 670532,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1289,
-      "matchedBits": 1206,
-      "matchRate": 0.935609,
-      "zScore": 31.279,
-      "tris": 17502,
+      "geomBits": 1312,
+      "matchedBits": 1222,
+      "matchRate": 0.931402,
+      "zScore": 31.2521,
+      "tris": 17598,
       "quantTransforms": [
         {
           "s": [
@@ -8967,14 +8967,14 @@
         },
         {
           "s": [
-            0.0012866694937329465,
-            0.0012866694937329465,
-            0.0012866694937329465
+            0.0012897946128993068,
+            0.0012897946128993068,
+            0.0012897946128993068
           ],
           "t": [
             7.839700698852539,
             13.522600173950195,
-            10.737299919128418
+            16.737299919128418
           ]
         }
       ]
@@ -12213,17 +12213,17 @@
     {
       "path": "models/heroes/gangneung-chilsadang.glb",
       "watermarkId": "models/heroes/gangneung-chilsadang.glb",
-      "sha256": "07ce5a090ec0c1d17704227bd62a65457bf28d4c707d13ac2124ebd3cb64a4b5",
-      "bytes": 652172,
+      "sha256": "e179381a2c8ae6a297af9a93e93c3ba335ab2c5e3361509c31fc6c5a62d0a019",
+      "bytes": 649620,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2377,
-      "matchedBits": 2340,
-      "matchRate": 0.984434,
-      "zScore": 47.2367,
-      "tris": 17994,
+      "geomBits": 2408,
+      "matchedBits": 2348,
+      "matchRate": 0.975083,
+      "zScore": 46.626,
+      "tris": 17926,
       "quantTransforms": [
         {
           "s": [
@@ -12233,8 +12233,8 @@
           ],
           "t": [
             49.99999809265137,
-            1.1012001037597656,
-            1.3865413665771484
+            1.2555146217346191,
+            -0.9988975524902344
           ]
         },
         {
@@ -33647,7 +33647,7 @@
     {
       "path": "models/heroes/waterfall-cheorwon-jiktang.glb",
       "watermarkId": "models/heroes/waterfall-cheorwon-jiktang.glb",
-      "sha256": "0cb730b04feff6b4132eeef6ab44b68a887eddd16ce0be08f47211b8986655c1",
+      "sha256": "9d5b7663bbcf9b4ce5e5c83d5c453c9b8b83f98fda6e800c4a5af52fc272f76e",
       "bytes": 505404,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",

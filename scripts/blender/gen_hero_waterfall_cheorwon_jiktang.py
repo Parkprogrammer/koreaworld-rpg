@@ -56,7 +56,7 @@ def step():
 
 def water():
     def river(x, y, z):
-        c = mix('3d554b', '2b433f', noise(x * .16, z * .1, 6))
+        c = mix('35493f', '263a3a', noise(x * .16, z * .1, 6))
         c = mix(c, '7f9a8f', max(0, noise(x * .8, z * .35, 2) - .6) * 1.7)
         near = max(0, 1 - (edge(x) - z) / 2.6)
         return mix(c, 'cfdad4', near * .7 * flow(x))
@@ -89,7 +89,7 @@ def water():
 
     def pool(x, y, z):
         d = z - edge(x)
-        c = mix('3f5b50', '29433e', noise(x * .15, z * .15, 9))
+        c = mix(mix('3f5b50', '29433e', noise(x * .15, z * .15, 9)), '222f38', (d - 6) / 11)
         foam = max(0, 1 - abs(d - 3.0) / 3.4) * (.35 + .75 * flow(x)) + max(0, noise(x * .7, z * .5, 3) - .66) * 1.5 * max(0, 1 - d / 18)
         return mix(c, 'dfe8e4', min(.95, foam))
     P = [[(x, POOL + (.13 * noise(x * 1.1, d * 1.2) if d < 6 else -1.5 if d > 20 else 0), edge(x) + d) for x in xs] for d in ds]

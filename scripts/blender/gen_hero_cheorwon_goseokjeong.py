@@ -101,10 +101,10 @@ def water():
     """River in the bend. The surrounding ground closes the outline."""
     def paint(x, y, z):
         d = ((x - 18) ** 2 / 1.5 + (z - 22) ** 2) ** .5
-        c = mix('35564f', '26413f', noise(x * .16, z * .22, 3))
+        c = mix('2f4a47', '223638', noise(x * .16, z * .22, 3))
         c = mix(c, '6d8c80', max(0, noise(x * .7, z * 1.6, 5) - .62) * 1.5)
         return mix(c, '9fb0a4', max(0, 1 - abs(d - 8.6) / 1.4) * .5 * noise(x, z))
-    m.ground([-14 + 4 * i for i in range(17)], [-9 + 4 * i for i in range(15)],
+    m.ground([-14 + 4 * i for i in range(17)], [-9 + 4 * i for i in range(18)],
              lambda x, z: .02 * noise(x * .8, z * .8), paint)
 
 
