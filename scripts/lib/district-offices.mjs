@@ -18,7 +18,7 @@ function parts(k,tone) {
   cell('roof',0,56,80,48,(u,v,i,j)=>pair(mix([158,160,156],[182,182,176],hash(i>>2,j>>2)),[4,4,4]));
   // Glass hall: panes of 2 by 2.2 m, 12 m wide.
   cell('hall',0,108,124,72,(u,v,i,j)=>{
-    const bar=i%20<1||j%24<1, bay=floor(i/20); let day=mix([112,140,158],[66,88,106],v); if(hash(bay,floor(j/24)+2)>.75)day=mix(day,[142,170,186],.35);
+    const bar=i%20<1||j%24<1, bay=floor(i/20); let day=mix([92,120,140],[54,74,92],v); if(hash(bay,floor(j/24)+2)>.75)day=mix(day,[142,170,186],.35);
     return pair(bar?[178,188,192]:day,bar?[8,9,10]:hash(bay+4,floor(j/24))>.55?mix([150,142,116],[92,84,64],v):[8,12,17]);
   });
   const tops=uv('roof').slice(0,3);
@@ -30,19 +30,19 @@ function parts(k,tone) {
 }
 
 export async function mapoOffice(site) {
-  const k=kit(site,[['trim',[206,204,200]],['fin',[214,218,218]],['name',[52,170,196],[90,200,226]]],.5,256), {cell,uv,png,strip,roof,face,box,tiled,write,world,detail}=k;
+  const k=kit(site,[['trim',[206,204,200]],['fin',[196,200,200]],['name',[14,104,140],[90,200,226]]],.66,256), {cell,uv,png,strip,roof,face,box,tiled,write,world,detail}=k;
   const {stone,tops,low}=parts(k,[206,200,194]);
   // One storey of four bays, 2.7 m each: a dark window over a white glass panel.
   for(let n=0;n<4;n++)cell('bay'+n,128,n*52,124,48,(u,v,i,j)=>{
-    const bay=floor(i/30), a=i%30, win=j<27&&a>1&&a<29; let day=win?mix([112,138,156],[66,86,102],v*1.6):[178,200,196];
-    if(win&&hash(bay+n*5,3)>.7)day=mix(day,[176,196,200],.42); if(!win&&a>1&&a<29)day=day.map(c=>c*(.96+.06*hash(bay,n)));
+    const bay=floor(i/30), a=i%30, win=j<27&&a>1&&a<29; let day=win?mix([80,102,120],[42,56,70],v*1.6):[150,170,168];
+    if(win&&hash(bay+n*5,3)>.7)day=mix(day,[140,158,162],.4); if(!win&&a>1&&a<29)day=day.map(c=>c*(.96+.06*hash(bay,n)));
     return pair(a<2||j===27?[150,158,160]:day,win&&hash(bay+n*9,n+5)>.62?mix([166,158,134],[104,96,74],v):win?[8,12,17]:[5,6,6]);
   });
   // Clear glass of the pointed end.
-  cell('clear',256,0,124,100,(u,v,i,j)=>{const bar=i%20<1||j%24<1;return pair(bar?[196,206,206]:mix([150,180,188],[112,146,158],hash(floor(i/20),floor(j/24))),bar?[9,10,10]:[16,20,22]);});
+  cell('clear',256,0,124,100,(u,v,i,j)=>{const bar=i%20<1||j%24<1;return pair(bar?[196,206,206]:mix([122,150,158],[90,120,132],hash(floor(i/20),floor(j/24))),bar?[9,10,10]:[16,20,22]);});
   // West end: white perforated metal.
   cell('screen',384,0,124,60,(u,v,i,j)=>pair(i%10===0||j%10===0?[176,180,180]:i%10>3&&i%10<7&&j%10>3&&j%10<7?[128,136,140]:[212,214,212],[5,5,5]));
-  cell('council',384,64,124,60,(u,v,i,j)=>{const band=j%30<9,bar=i%15===0;return pair(band?[176,196,188]:bar?[160,166,166]:mix([84,106,120],[48,62,74],(j%30)/30),band||bar?[6,7,7]:hash(floor(i/15),floor(j/30)+2)>.6?[150,140,110]:[8,12,16]);});
+  cell('council',384,64,124,60,(u,v,i,j)=>{const band=j%30<9,bar=i%15===0;return pair(band?[148,166,160]:bar?[160,166,166]:mix([84,106,120],[48,62,74],(j%30)/30),band||bar?[6,7,7]:hash(floor(i/15),floor(j/30)+2)>.6?[150,140,110]:[8,12,16]);});
 
   const {ground,deck,top,floors}=site.levels3, H=top-deck, h=H/floors, [A,P,B]=[site.south,site.tip,site.north].map(world);
   const lean=10, back=12, tail=4; // metres: west end, south and north foot of the point
