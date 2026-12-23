@@ -7,6 +7,7 @@
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
+//   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
 //   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
@@ -153,6 +154,18 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   float wall = min(abs(vBxS.z - .1317), abs(vBxS.z - .0417)), step1 = max(fwidth(bw.x), fwidth(bw.y));
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
+  if (abs(vBxS.z - .3437) < .0002) {
+    // every section its own zinc, a shallow cross fold, the flange with its shadow, brown grease and dirt drawn down from the joint
+    float up = bw.y / .9, sec = floor(up), y = fract(up) * .9, wide = abs(vBxN.x) > .5 ? vBxS.z : vBxS.x, x = bw.x + sec * 3.1 + vBxK * 40., aa = max(step1, .0015);
+    float t = sideH(vec2(sec, vBxK * 91.)), fold = abs(abs(bw.x) / wide - abs(y / .9 - .5));
+    vec3 c = diffuseColor.rgb * (.82 + .3 * t) * (.88 + .24 * mix(sideN(vec2(x, y) * 26.), .5, smoothstep(.01, .04, step1)));
+    c *= 1. - .14 * (1. - smoothstep(.0, .02 + aa * 3., fold));
+    float run = smoothstep(.45, .8, sideN(vec2(x * 15., sec + y * .8))) * smoothstep(.1, .9, y / .9) * (.35 + .65 * step(.5, t));
+    c = mix(c, vec3(.12, .085, .055), run * .75);
+    c = mix(c, vec3(.2, .15, .1), smoothstep(.55, .9, sideN(vec2(x, bw.y) * 2.3)) * .35);
+    c *= mix(1., .4, 1. - smoothstep(.012, .012 + aa, abs(y - .85)));
+    diffuseColor.rgb = mix(c, diffuseColor.rgb * 1.25, 1. - smoothstep(.014, .014 + aa, abs(y - .88)));
+  }
   float r = length(vBxP.xy), R = vBxS.x * .5, px = fwidth(r), a = atan(vBxP.y, vBxP.x);
   if (vBxS.x > .3 && abs(vBxS.x - vBxS.y) < .003 && vBxS.z < .03) {
     // three broad blades, the hub, wire rings 28 mm apart and eight spokes, the ring of the opening, the case outside it
@@ -183,6 +196,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
-  m.customProgramCacheKey = () => 'box-surface-5';
+  m.customProgramCacheKey = () => 'box-surface-6';
   return m;
 }

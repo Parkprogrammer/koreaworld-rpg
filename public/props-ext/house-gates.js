@@ -124,6 +124,37 @@ export function gateBoxes(w, k, seed, room = 0, garden = null, smooth = 0) {
   return B;
 }
 
+// The walls of tile tx, tz: faceAt(x, z) gives the lowest wall face of the edge with this middle as [F, offset] or null (F: facade-relief.js),
+//   free(x, z) is true outside every building.
+export function* wallReader(F, coll, tx, tz) {
+  const grid = new Map(), faces = new Map();
+  for (let o = 0; o < F.length; o += FACE) {
+    if (o % (FACE * 2000) === 0) yield;
+    const x = Math.round((F[o] + F[o + 2]) * 2), z = Math.round((F[o + 1] + F[o + 3]) * 2), k = x * 8209 + z, old = faces.get(k);
+    if (old === undefined || F[o + 4] < F[old + 4]) faces.set(k, o); // the lowest face of an edge
+  }
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    for (const q of coll.byChunk.get(tx + a + ',' + (tz + b)) || []) {
+      if (!isBldg(q)) continue;
+      for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++) for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) {
+        const k = x * 4099 + z, c = grid.get(k);
+        if (c) c.push(q); else grid.set(k, [q]);
+      }
+    }
+    yield;
+  }
+  const faceAt = (x, z) => {
+    const X = Math.round(x * 4), Z = Math.round(z * 4);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const q = faces.get((X + a) * 8209 + Z + b);
+      if (q !== undefined && Math.hypot((F[q] + F[q + 2]) / 2 - x, (F[q + 1] + F[q + 3]) / 2 - z) < .2) return [F, q];
+    }
+    return null;
+  };
+  const at = (x, z) => grid.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)) || [];
+  return { faceAt, free: (x, z) => !at(x, z).some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && pip(x, z, q.pts)) };
+}
+
 export function createHouseGates({ THREE }, scene, relief) {
   const G = () => globalThis.__game, tiles = new Map(), PM = new Float32Array(MAX * 16), PC = new Float32Array(MAX * 3);
   const M = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -132,32 +163,7 @@ export function createHouseGates({ THREE }, scene, relief) {
   let pool = null, dead = false, raf = 0, key = '', walls = null, inWalls = [];
 
   function* compute(tx, tz, F, own) {
-    const g = G(), coll = g.streamer.collider, H = g.heightAt, grid = new Map(), faces = new Map(), out = [];
-    for (let o = 0; o < F.length; o += FACE) {
-      if (o % (FACE * 2000) === 0) yield;
-      const x = Math.round((F[o] + F[o + 2]) * 2), z = Math.round((F[o + 1] + F[o + 3]) * 2), k = x * 8209 + z, old = faces.get(k);
-      if (old === undefined || F[o + 4] < F[old + 4]) faces.set(k, o); // the lowest face of an edge
-    }
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      for (const q of coll.byChunk.get(tx + a + ',' + (tz + b)) || []) {
-        if (!isBldg(q)) continue;
-        for (let x = Math.floor(q.x0 / 20); x <= Math.floor(q.x1 / 20); x++) for (let z = Math.floor(q.z0 / 20); z <= Math.floor(q.z1 / 20); z++) {
-          const k = x * 4099 + z, c = grid.get(k);
-          if (c) c.push(q); else grid.set(k, [q]);
-        }
-      }
-      yield;
-    }
-    const faceAt = (x, z) => {
-      const X = Math.round(x * 4), Z = Math.round(z * 4);
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const q = faces.get((X + a) * 8209 + Z + b);
-        if (q !== undefined && Math.hypot((F[q] + F[q + 2]) / 2 - x, (F[q + 1] + F[q + 3]) / 2 - z) < .2) return [F, q];
-      }
-      return null;
-    };
-    const at = (x, z) => grid.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)) || [];
-    const free = (x, z) => !at(x, z).some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && pip(x, z, q.pts));
+    const H = G().heightAt, out = [], { faceAt, free } = yield* wallReader(F, G().streamer.collider, tx, tz);
     let n = 0;
     for (const b of own) {
       if (++n % 4 === 0) yield;
