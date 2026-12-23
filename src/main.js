@@ -8,6 +8,7 @@ import {
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
+import { part, piece, fault, faults, throwFaults, steadyBody } from './steady.js';
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
@@ -876,12 +877,16 @@ let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: to
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
 import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
+const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C });
+function stepFlightFx(dt) {
+  if (flightFx?.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
+}
 function stepWorld(dt, fdt, live) {
   if (border.busy || changingWorld) return;
   const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
-  mobile.update(dt, fdt);
+  part('mobile', mobile, dt, fdt);
   if (st.metro) {
     // Keep streaming at the passenger's actual position. Only the
     // underground layer needs drawing until they reach a street exit.
@@ -925,8 +930,8 @@ function stepWorld(dt, fdt, live) {
   }
   trip.step(dt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
-  else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') updateFly(dt);
-  fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);
+  else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
+  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc);
   if (border.needed(P.x,P.z,true)) {
     const target = P.clone();
     P.set(prevX,prevY,prevZ);
@@ -944,16 +949,18 @@ function stepWorld(dt, fdt, live) {
     });
     return;
   }
-  avatar.update(dt, st, fleet, velVec);
+  part('avatar', avatar, dt, st, fleet, velVec);
   if (live && st.mode === 'drive') $(HP[15]).textContent = Ma(Mr(C.speed * 3.6));
-  if (flightFx?.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
-  updateCamera(dt); flightFx?.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);
-  if (live) hanRiver?.update(clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
-  for (const s of [R.streetlights, R.busStops, R.rooftops, R.mountainDecks, R.tunnels, R.hw, subway, weather, R.interact, R.cj]) s?.update(dt, P, env.tod);
+  piece('flight', stepFlightFx, dt);
+  piece('camera', updateCamera, dt); flightFx?.shakeCam(camera); part('streamer', streamer, P, velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
+  if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
+  part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
+  part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod); part('highways', R.hw, dt, P, env.tod);
+  part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
-  for (const p of streetProps) p.update(dt, P);
-  if (palaceGuide) palaceGuide.update(dt);
+  for (let i = 0; i < streetProps.length; i++) part(propNames[i] ||= 'props ' + i, streetProps[i], dt, P);
+  if (palaceGuide) part('palace', palaceGuide, dt);
   else if (!palaceLoading && Math.abs(P.x-palaceX)<1750 && Math.abs(P.z-palaceZ)<1550 && performance.now()>palaceRetry) {
     palaceLoading = true;
     import('./palace-guide.js').then(async m => {
@@ -964,7 +971,7 @@ function stepWorld(dt, fdt, live) {
       palaceRetry = performance.now()+30000;
     });
   }
-  if (live) univOnline.update(dt); quests?.update(dt); R.npc?.update(dt, P, env.tod, weather.mode);
+  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, dt, P, env.tod, weather.mode);
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.
@@ -984,6 +991,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 // Desktop high, ultra and cinematic share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
+let plain = false;
 let streetAO, createAO, loadingAO;
 function drawScene() {
   if (st.metro) return st.metro.draw();
@@ -991,9 +999,17 @@ function drawScene() {
 }
 // Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
 const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
+// When a picture effect fails, this frame and the next ones are drawn without it.
+function plainPicture() {
+  try {
+    streetAO?.dispose(); streetAO = createAO = null; plain = true;
+    renderer.setRenderTarget(null); drawScene();
+  } catch (e) { fault('plain picture', e); }
+}
+const stepExploration = dt => exploration.frame(dt), stepMini = () => map.drawMini(st, camera);
 function drawWorld() {
   lendJetLight(person, hallLight);
-  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high' || env.quality === 'cinematic')) {
+  if (!plain && !isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high' || env.quality === 'cinematic')) {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
@@ -1020,17 +1036,19 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); drawWorld();
-  G.phonePreview?.(renderer.domElement);
-  exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
+  try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
+  if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
+  if (exploration) piece('exploration', stepExploration, dt);
+  worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
 }
 
-const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, 8); };
+const tick = (n = 1, dt = 1 / 60) => { throwFaults(true); try { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); } finally { throwFaults(false); } zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, 8); };
 const G = {
-  get worldFrames() { return worldFrames; },
+  get worldFrames() { return worldFrames; }, get faults() { return faults(); },
   settleScene: timeout => getLazy().then(lazy => lazy.settle(timeout)),
   get snu() { return zones.get('snu'); }, pacer: null, get perf() { return env.perf; },
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,

@@ -1,5 +1,6 @@
 import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
+import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish } from './sign-glyphs.js';
 import { installPbrTextures } from './pbr-textures.js';
@@ -1960,8 +1961,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const map = await seoulPack();
     return map ? map.get(tx + ',' + tz) || noXw : null;
   };
-  const trFetch = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, sig => fetch(u, sig ? { signal: sig } : undefined));
-  const fetchBuf = (u, cx, cz, ab) => trFetch(assetUrl(u), cx, cz, ab).then(r => { if (!r.ok) throw Error(u); return r.arrayBuffer(); });
+  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, sig => steadyBuffer(assetUrl(u), sig));
 
   let rail;
   const tPools = new Map();
