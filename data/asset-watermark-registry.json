@@ -18552,28 +18552,28 @@
     {
       "path": "models/heroes/hanyang-wall-31.glb",
       "watermarkId": "models/heroes/hanyang-wall-31.glb",
-      "sha256": "f9e4f87e235af237146c12499930005611c8aab7a9b9a08d810a1941f2e1fc3d",
-      "bytes": 146212,
+      "sha256": "a264c8bae9e0f4d631217843b277694d07c2693a915bc13f9bd58b466e4ff213",
+      "bytes": 141060,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 466,
-      "matchedBits": 421,
-      "matchRate": 0.903433,
-      "zScore": 17.4179,
-      "tris": 5638,
+      "geomBits": 454,
+      "matchedBits": 410,
+      "matchRate": 0.903084,
+      "zScore": 17.1772,
+      "tris": 6198,
       "quantTransforms": [
         {
           "s": [
-            0.005267644636500113,
-            0.005267644636500113,
-            0.005267644636500113
+            0.005267661866493562,
+            0.005267661866493562,
+            0.005267661866493562
           ],
           "t": [
-            -37.04244613647461,
-            0.04999971389770508,
-            32.188270568847656
+            -37.04246520996094,
+            -3.890000343322754,
+            32.188026428222656
           ]
         }
       ]
@@ -18639,17 +18639,17 @@
     {
       "path": "models/heroes/hanyang-wall-34.glb",
       "watermarkId": "models/heroes/hanyang-wall-34.glb",
-      "sha256": "9a40d12eeb2e1545736da4a3ed4b1eb9f0ce488eb5a2521d8940ff1c89aa9b1e",
-      "bytes": 158228,
+      "sha256": "1aa8265610030290e0b0743ff6c1d405af50d17a5d9db140fe55182bb8ab01ff",
+      "bytes": 136820,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 503,
-      "matchedBits": 441,
-      "matchRate": 0.87674,
-      "zScore": 16.8988,
-      "tris": 5910,
+      "geomBits": 442,
+      "matchedBits": 391,
+      "matchRate": 0.884615,
+      "zScore": 16.1722,
+      "tris": 6142,
       "quantTransforms": [
         {
           "s": [
@@ -18659,7 +18659,7 @@
           ],
           "t": [
             28.378055572509766,
-            12.887499332427979,
+            8.785833835601807,
             -12.628204345703125
           ]
         }
