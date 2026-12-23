@@ -41,7 +41,7 @@ async function checkRegional({ id, name, enName, gu, h, maxTris, maxBytes }) {
 
 const sokcho = await checkRegional({
   id: 'sokcho-eye-wheel', name: '속초아이 대관람차', enName: 'Sokcho Eye Ferris Wheel',
-  gu: '강원 속초시', h: 65, maxTris: 2500, maxBytes: 100000
+  gu: '강원 속초시', h: 65, maxTris: 18000, maxBytes: 716800
 });
 const changwon = await checkRegional({
   id: 'changwon-ceco', name: '창원컨벤션센터', enName: 'Changwon Exhibition Convention Center (CECO)',

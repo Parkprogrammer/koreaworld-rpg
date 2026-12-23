@@ -50420,6 +50420,17 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "cheorwon-labor-party-hq",
+      "name": "철원 노동당사",
+      "gu": "강원 철원군",
+      "lat": 38.255202,
+      "lon": 127.201923,
+      "h": 13.2,
+      "exclusionRadius": 24,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -52337,7 +52348,8 @@
     "seocho-the-sharp-east": 46.88,
     "seoul-forest-sharp-101": 20.95,
     "seoul-forest-sharp-102": 16.44,
-    "seoul-forest-sharp-103": 17.48
+    "seoul-forest-sharp-103": 17.48,
+    "cheorwon-labor-party-hq": 215.75
   },
   "jumpSpots": [
     [
