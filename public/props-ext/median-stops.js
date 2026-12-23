@@ -6,7 +6,7 @@
 //   Visual only, as the shelters are: neither blocks the player (simplification).
 import { wearProp } from '../app-ext/prop-wear.js';
 
-const R = 420, NEAR = 55, STEP = 15, H = 1.1, STEEL = [.09, .1, .11], CAP = [.33, .35, .36];
+const R = 300, NEAR = 55, STEP = 15, H = 1.1, STEEL = [.09, .1, .11], CAP = [.33, .35, .36];
 
 /** fence boxes along one line [x, z, x, z, ...], y from ground(x, z), uprights where near(x, z): vertex arrays pushed into out */
 export function fence(line, ground, near, out) {
