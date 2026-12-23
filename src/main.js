@@ -121,7 +121,7 @@ try {
       return { pts, x0, z0, x1, z1, top: heightAt(cx / n, cz / n) + a[0] + 1, name: a[1] };
     }));
   }
-  // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 public/data/npc/spawn-pool.json에서 고른 역 출구 앞 보도). 없으면 서울대입구역
+  // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 시작 화면의 시민 묶음 public/npc/who-deck.js에서 고른 자리). 없으면 서울대입구역
   const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
   // Only station exits need a setback. Reapplying it to a saved position
   // moved a returning citizen north on every load. Keep collision recovery.
