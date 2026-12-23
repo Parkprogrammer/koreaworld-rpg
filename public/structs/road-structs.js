@@ -11,6 +11,7 @@ import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
+import { PANEL as TRUSS, raiseSeaDeck, seaPiers, seaSite } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
@@ -505,7 +506,9 @@ export function mk(I, b, h) {
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
+    if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
+  f.sea = P => !!(seaSite(...P[0]) || seaSite(...P[P.length-1]));
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
@@ -1936,10 +1939,41 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
     strips(B,[at(-.07),at(.07)],[[-hw+.2,.028],[hw-.2,.028]],[JOINT]);
   }
 }
+// Piers and trusses of the sea crossings (sea-decks.js). Sections are estimates. far leaves out posts and floor beams.
+const SEA_STEEL = [.5, .55, .57];
+function drawSeaPiers(B, P, ys, w, far) {
+  const conc = TB[8], cap = conc.map(v => min(1, v * 1.08));
+  const rod = (a, b, t) => extrude(B, [[a[0], a[2]], [b[0], b[2]]], [a[1], b[1]], [[t, t], [t, -t], [-t, -t], [-t, t], [t, t]], SEA_STEEL);
+  return seaPiers(P, ys, w, {
+    pier([x, z, y], ux, uz) {
+      const foot = ht(x, z) - 2.5, top = y - 2.45, r = 1.05 + max(0, y - 12) * .026, W = min(w * .78, 13.5) / 2;
+      if (top - foot < 4) return;
+      prism(B, x, z, ux, uz, top - .4, [[-W, 1.5], [-W, .9], [-r, 0], [r, 0], [W, .9], [W, 1.5]].reverse(), max(1.9, r * 1.7), cap);
+      column(B, x, z, r, foot, top - .3, conc);
+      column(B, x, z, r + 1.6, foot, max(1.6, ht(x, z) + .4), cap);
+    },
+    truss([x, z, y, side], ux, uz, gap, dTop, dLow, odd, shoulder) {
+      const s = side > 0 ? 1 : -1, px = x - uz * s * (w / 2 + .5), pz = z + ux * s * (w / 2 + .5);
+      const qx = px + ux * TRUSS, qz = pz + uz * TRUSS, lo = y - .7, hi = y + gap - .9;
+      rod([px, lo, pz], [qx, lo + dLow, qz], .45);
+      rod([px, hi, pz], [qx, hi + dTop, qz], .45);
+      if (odd) rod([px, lo, pz], [qx, hi + dTop, qz], .3); else rod([px, hi, pz], [qx, lo + dLow, qz], .3);
+      // the upper level is wider than its lanes; over the cable spans the bridge model draws this shoulder
+      if (shoulder) {
+        const o = 3, a = [px + uz * s * o, pz - ux * s * o], b = [qx + uz * s * o, qz - ux * s * o];
+        extrude(B, [a, b], [y + gap - .55, y + gap + dTop - .55], [[3.3, .1], [3.3, -.3], [-3.3, -.3], [-3.3, .1], [3.3, .1]], TB[8]);
+      }
+      if (far) return;
+      box(B, px, lo, pz, .5, hi - lo, .5, SEA_STEEL, ux, uz, -1);
+      rod([px, hi - .4, pz], [px + uz * s * 17, hi - .4, pz - ux * s * 17], .35);
+    },
+  });
+}
 function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
   if (w===5 && (ichonUpper(P[0]) || ichonUpper(P[1]))) return ichonRails(B,P,ys);
   const r=deckWays?.[wi];
-  if (r) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
+  if (r && eAt) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
+  if (drawSeaPiers(B, P, ys, w, !eAt)) return;
   piers(B, P, ys, w, (x, z, y, ux, uz) => {
     for (const s of eAt(x,z)) if (s[7] !== wi) {
       const h = deckAt(x,z,1.6,...s);

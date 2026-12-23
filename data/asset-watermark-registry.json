@@ -18074,17 +18074,17 @@
     {
       "path": "models/heroes/incheon-bridge-pylon-east.glb",
       "watermarkId": "models/heroes/incheon-bridge-pylon-east.glb",
-      "sha256": "4b72472dff1b39c1fe32f96ff90367b498af047b4fea42d52183ef5f533a52c6",
-      "bytes": 430176,
+      "sha256": "a0c894ceabecf468c0459d9ed6d4ec2fcfd9e7b1c4a83dc2f9ede78c123a6be3",
+      "bytes": 528712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 923,
-      "matchedBits": 751,
-      "matchRate": 0.813651,
-      "zScore": 19.058,
-      "tris": 10184,
+      "geomBits": 1039,
+      "matchedBits": 827,
+      "matchRate": 0.795958,
+      "zScore": 19.0795,
+      "tris": 12060,
       "quantTransforms": [
         {
           "s": [
@@ -18103,17 +18103,17 @@
     {
       "path": "models/heroes/incheon-bridge-pylon-west.glb",
       "watermarkId": "models/heroes/incheon-bridge-pylon-west.glb",
-      "sha256": "a142624ba8eb12406d599d3bcab08ba183727cf5e7a6f5bc26c8a852eeb4c9e4",
-      "bytes": 430172,
+      "sha256": "0a97c79b6cbfda98ef489fe869c5f7b14e0e46069542bb2a1393a7396cb8cb47",
+      "bytes": 528804,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 924,
-      "matchedBits": 784,
-      "matchRate": 0.848485,
-      "zScore": 21.186,
-      "tris": 10184,
+      "geomBits": 1030,
+      "matchedBits": 842,
+      "matchRate": 0.817476,
+      "zScore": 20.3779,
+      "tris": 12062,
       "quantTransforms": [
         {
           "s": [
@@ -34841,17 +34841,17 @@
     {
       "path": "models/heroes/yeongjong-bridge.glb",
       "watermarkId": "models/heroes/yeongjong-bridge.glb",
-      "sha256": "f7cfb09402074d9526162150ca3b0d2d2d036b3b8e36c0d070721f614904f470",
-      "bytes": 471752,
+      "sha256": "dc31ebe6c53d67abb3d9010262fb70549e73c7ea591fb220c3477f789794847d",
+      "bytes": 557848,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 990,
-      "matchedBits": 839,
-      "matchRate": 0.847475,
-      "zScore": 21.8661,
-      "tris": 10954,
+      "geomBits": 1145,
+      "matchedBits": 964,
+      "matchRate": 0.841921,
+      "zScore": 23.1398,
+      "tris": 12584,
       "quantTransforms": [
         {
           "s": [
