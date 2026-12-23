@@ -62,7 +62,11 @@ const seconds = {
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
   'webgpu-weather': 60, 'scene-cost': 60, 'memory-growth': 240,
 };
-const cost = name => seconds[name.replace(/\.mjs$/, '')] ?? 1;
+// The pipeline test runs once for each backend and part, about 75 s each on a runner. Each run is a unit of its own,
+// named by the file and its options, so that the runs are shared between the runners like any other test.
+const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
+const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : [n]);
+const cost = name => name.includes(' ') ? 75 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
 // Share the selected tests between runners. Frame budgets need an idle CPU and
 // stay together on the first one. The two taxi checks share one process.
@@ -70,7 +74,7 @@ const runnerSeconds = 150;
 const pairs = new Map([['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'],
   ['regional-ktx-taxi-queue.mjs', 'regional-taxi-stands.mjs']]);
 export function shards(selected) {
-  const names = [...selected].filter(n => !needsBuild.has(n));
+  const names = units([...selected].filter(n => !needsBuild.has(n)));
   const isolated = names.filter(n => phaseFor(n) === 'isolated');
   const rest = names.filter(n => phaseFor(n) !== 'isolated').sort((a, b) => cost(b) - cost(a) || a.localeCompare(b));
   // Two workers halve the remaining tests. Isolated ones run alone.
@@ -615,6 +619,7 @@ function changedFiles(base) {
 
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
 export function phaseFor(name) {
+  name = name.split(' ')[0];
   // Every test that asserts a citizen budget in ms a frame belongs here: beside a second worker the same code measured 1.2 to 2.2 ms.
   if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs', 'korea-evening-home.mjs',
     'korea-crowd-time.mjs', 'regional-beach-walkers.mjs', 'regional-night-crowd.mjs', 'regional-weekday-evening.mjs'].includes(name)) return 'isolated';
@@ -686,9 +691,10 @@ export function executionPlan(names, hosted = false) {
   }
   const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
   // Each backend and part by itself, the long ones first. One backend as a whole takes longer on a runner than one test may.
-  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => ({ name, args: ['--' + mode, '--' + part] }))) : [{
-    name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
-  }]);
+  return units(files).map(unit => {
+    const [name, ...args] = unit.split(' ');
+    return { name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : args };
+  });
 }
 
 export async function run(entries, { retry = false, workers = 1, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 9 : 20 } = {}) {
