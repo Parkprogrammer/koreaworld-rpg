@@ -6,9 +6,11 @@
 // bollards, plus the equipment of ./boat-details.js).
 const { hypot, sin, cos, PI, min, max, abs, round } = Math;
 
-// surf values: [roughness, glow at night]
+// surf values: [roughness, glow at night]. A glow below 0 is a surface inside a cabin: no direct sun, lit by the cabin lamps day and night
 export const PAINT = [0.36, 0], DECK = [0.88, 0], STEEL = [0.42, 0], RUBBER = [0.95, 0], GLASS = [0.07, 0], CABIN = [0.07, 0.75], LAMP = [0.2, 1.6];
 export const kit = (level = 0) => ({ p: [], n: [], c: [], s: [], i: [], lod: level === 1 ? 1 : 0, fine: level === 2 });
+// a kit that only notes where the windows, doors and bars of a house go (holes, bars): ./boat-cabin.js opens the walls there
+export const openKit = level => ({ ...kit(level), holes: [], bars: [] });
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -161,6 +163,7 @@ export const onWall = (W, q, y, d) => {
 // one glass sheet with a gasket frame between outline positions q0 and q1 (follows round corners); glass null draws the frame alone
 export function pane(G, W, q0, q1, y0, y1, { frame = [0.08, 0.09, 0.1], glass = [0.05, 0.075, 0.1], m = CABIN, r = 0.1, bead = 0.05 } = {}) {
   if (q1 < q0) [q0, q1] = [q1, q0];
+  if (G.holes) { G.holes.push({ W, q0, q1, y0, y1 }); return; }
   const Q = [q0]; for (let k = Math.floor(q0) + 1; k < q1 - 1e-6; k++) Q.push(k); Q.push(q1);
   const ref = q => [W.c[0], q[1], W.c[1]];
   if (G.lod) { grid(G, [y0, y1].map(y => Q.map(q => onWall(W, q, y, 0.05))), [glass, m], ref); return; }
@@ -186,6 +189,7 @@ export function sheet(G, C, w, h, nn, { frame = [0.08, 0.09, 0.1], glass = [0.05
 }
 // upright strip on a wall
 export function mullion(G, W, q, y0, y1, w, col, m = PAINT, d = 0.05) {
+  if (G.holes) { G.bars.push([W, q, y0, y1, w, col]); return; }
   const e = 1e-3, t = unit(sub(onWall(W, q + e, y0, 0), onWall(W, q - e, y0, 0))), nn = unit(sub(onWall(W, q + e, y0, 1), onWall(W, q + e, y0, 0)));
   const v = (s, y, o) => { const p = onWall(W, q, y, 0); return [p[0] + t[0] * s * w / 2 + nn[0] * o, y, p[2] + t[2] * s * w / 2 + nn[2] * o]; };
   poly(G, [v(-1, y0, d), v(1, y0, d), v(1, y1, d), v(-1, y1, d)], col, m, nn);
@@ -202,6 +206,7 @@ export function windows(G, W, side, n, y0, y1, { pad = 0.2, gap = 0.16, skip = (
 export function door(G, W, side, s, y, { w = 0.8, h = 1.9, col = [0.85, 0.87, 0.88], port = true } = {}) {
   if (G.lod) return;
   const [a, b] = spans(W)[side], L = hypot(...sub(onWall(W, b - 1e-6, y, 0), onWall(W, a, y, 0))), q0 = a + s / L, q1 = a + (s + w) / L;
+  if (G.holes) { G.holes.push({ W, q0, q1, y0: y, y1: y + h, door: true }); return; }
   pane(G, W, q0, q1, y + 0.12, y + h, { glass: col, m: PAINT, frame: [0.5, 0.53, 0.56], r: 0.12, bead: 0.06 });
   const p = onWall(W, (q0 + q1) / 2, y + h * 0.72, 0), n = unit(sub(onWall(W, (q0 + q1) / 2, y, 1), onWall(W, (q0 + q1) / 2, y, 0))), ax = abs(n[0]) > 0.5 ? 'x' : 'z', k = ax === 'x' ? n[0] : n[2];
   if (port) lathe(G, p, [[0.17, 0], [0.17, 0.05 * k], [0.13, 0.055 * k]], [0.05, 0.075, 0.1], CABIN, { axis: ax });
@@ -273,7 +278,8 @@ export function boatMaterial(THREE) {
     s.vertexShader = 'attribute vec2 surf;\nvarying vec2 vSurf;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;');
     s.fragmentShader = 'uniform float boatLit;\nvarying vec2 vSurf;\n' + s.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.x;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * vSurf.y * boatLit;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * max(vSurf.y, 0.0) * boatLit;\nif (vSurf.y < 0.0) totalEmissiveRadiance -= diffuseColor.rgb * vSurf.y * mix(vec3(1.0), vec3(2.3, 2.0, 1.6), boatLit);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vSurf.y < 0.0) { reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; }');
   };
   mat.customProgramCacheKey = () => 'boat-surf';
   return mat;
