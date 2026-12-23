@@ -10,7 +10,7 @@ import { earns, UNEMPLOYED, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupat
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 import { tenureOf, publicRent } from '../lib/tenure.js';
-import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, workPension, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';
+import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, workPension, oldPension, OLD_PEN_IDLE, OLD_PEN_NONE, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -37,6 +37,8 @@ export const AWAY_H = 6; // 이만큼(실제 시간) 떠나 있던 시민 몸은
 
 const js = s => { try { return s == null ? undefined : JSON.parse(s); } catch { return undefined; } };
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+// 0 ~ 1 사이의 고정된 수. h32 는 이어지는 번호(sim:1, sim:2)에서 고르지 않아 분포를 뽑을 때는 한 번 더 섞는다
+const unit = s => { let x = h32(s); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2 ** 32; };
 
 /** 저장소(Storage 모양)에서 한 키의 몸 몫을 꺼낸다 */
 function take(raw, sc) {
@@ -204,14 +206,14 @@ const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '')
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
   if (n.sim?.wageMan) return n.sim.wageMan;
-  if (n.occupation === SENIOR_JOB) return Math.round(120 * oldIncK(detectRegion(placeOf(n)).id)) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
+  if (n.occupation === SENIOR_JOB) return oldIncome(n) + SENIOR_JOB_PAY; /* 어르신 일자리: 노후 소득에 공익활동 수당을 더함 (추정) */
   if (earns(n)) {
     return Math.round(payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n));
   }
   const fam = () => dispK(detectRegion(placeOf(n)).id); /* 가족이 주는 돈은 시도 가계소득 비(kr-paycheck dispK) */
   if (age < 19) return Math.round(KID_ALLOW.find(k => age < k[0])[1] * fam() * 10) / 10;
   if (age < 25) return Math.round(STUDENT_ALLOW * fam());
-  if (age >= 65) return Math.round(120 * oldIncK(detectRegion(placeOf(n)).id)); /* 연금 말고 사적이전, 재산소득 몫만 시도 비(kr-paycheck oldIncK) */
+  if (age >= 65) return oldIncome(n);
   if (npOn(age, t)) return NP_AVG_MAN;
   if (!onLivelihood(n, t)) return Math.round(60 * fam());
   const place = placeOf(n);
@@ -234,6 +236,11 @@ export function oldSrc(n) {
   // 동거 여부와 송금은 별개다. 배우자가 없는데 배우자가 뽑힌 경우만 나머지 비중으로 다시 고른다.
   return src === 'sp' && noSpouse(n) ? drawSource('osrc-alt' + id, OLD_OTHER) : src;
 }
+// 일하지 않는 65세 이상의 월 소득(만원): 평균은 예전과 같은 120 x 시도 비(연금 말고 사적이전, 재산소득 몫만, kr-paycheck oldIncK)이고, 그 가운데 연금 몫은
+//   사람마다 다르다(2024년 연금통계의 금액 구간, 추정). 연금을 받지 않는 8.8% 는 생활비 원천(oldSrc)이 연금이나 정부 보조가 아닌 사람 가운데서 고른다. 150회차
+const NO_PEN_SRC = OLD_PEN_NONE / (OLD_SRC.reduce((a, [k, w]) => a + (k === 'pen' || k === 'gov' ? 0 : w), 0) / OLD_SRC.reduce((a, r) => a + r[1], 0));
+export const oldPensionOf = n => { const id = n?.uuid || n?.name, src = oldSrc(n); if (!id) return (1 - OLD_PEN_NONE) * OLD_PEN_IDLE / 1e4; /* 누구인지 모르면 평균 */ return src !== 'pen' && src !== 'gov' && unit('nopen' + id) < NO_PEN_SRC ? 0 : oldPension(unit('pamt' + id), OLD_PEN_IDLE) / 1e4; };
+export const oldIncome = n => Math.round(120 * oldIncK(detectRegion(placeOf(n)).id) - (1 - OLD_PEN_NONE) * OLD_PEN_IDLE / 1e4 + oldPensionOf(n));
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay
 // (4대 보험과 간이세액표 소득세, 그 날 요율). TAKE는 예전 평균 어림(0.85), 다른 모듈 호환용
@@ -286,7 +293,7 @@ export function monthOf(n, now = null) {
   const reg = detectRegion(placeOf(n));
   const month = now != null ? kd(now).m + 1 : 0;
   const util = month ? seasonalUtility(month, reg.id, fam.length + 1) : { extraWon: 0, season: 'mild', label: '' };
-  const pen = job ? workPension(n.age, h32('wpen' + (n.uuid || n.name || '')) / 2 ** 32) : 0; /* 일하는 60세 이상의 연금: 월급이 아니라 따로 들어오고 보험료, 세금, 장려금 계산에 넣지 않음 (단순화) */
+  const pen = job ? workPension(n.age, unit('wpen' + (n.uuid || n.name || ''))) : 0; /* 일하는 60세 이상의 연금: 월급이 아니라 따로 들어오고 보험료, 세금, 장려금 계산에 넣지 않음 (단순화) */
   const share = shareOf(n, fam, net + pen, t, sp);
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const C = Math.min((net + pen) * (job ? APC : 0.95), rawC);

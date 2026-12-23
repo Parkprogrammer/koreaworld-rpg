@@ -458,19 +458,34 @@ console.log('god-body family and wallet: ok');
 {
   const { workPension } = await import('../public/lib/kr-paycheck.js'), { monthOf, settleWallet } = await import('../public/god/body.js');
   const t = Date.parse('2026-12-24T12:00:00+09:00'), one = (age, i, occupation = '사무원') => ({ uuid: 'wp' + i, age, sex: '남자', occupation, family_type: '1인 가구' });
-  assert.equal(workPension(59, 0), 0); assert.equal(workPension(62, .46), 1018000); assert.equal(workPension(62, .48), 0); assert.equal(workPension(70, .9), 827000);
+  assert.equal(workPension(59, 0), 0); assert.equal(workPension(62, .46), 1018000); assert.equal(workPension(62, .48), 0); assert.ok(workPension(70, .9) > 2e6); assert.equal(workPension(70, .95), 0);
   for (const [age, share, won] of [[55, 0, 0], [62, .47, 1018000], [67, .912, 827000]]) {
-    let k = 0;
+    let k = 0, sum = 0;
     for (let i = 0; i < 2000; i++) {
       const m = monthOf(one(age, i), t), y = monthOf(one(age, i), Date.parse('2027-02-10T12:00:00+09:00'));
-      assert.ok(m.pen === 0 || m.pen === won); if (m.pen) k++;
+      assert.ok(age >= 65 || m.pen === 0 || m.pen === won); if (m.pen) { k++; sum += m.pen; }
       assert.ok(Math.abs(m.net + m.pen - m.C - m.save) < 1, 'wages and pension are spent or saved');
       assert.ok(m.C <= (m.net + m.pen) * .69 + 1 && y.gross === m.gross, 'the pension is not part of the wage');
     }
     assert.ok(Math.abs(k / 2000 - share) < .03, `working at ${age}: ${k / 20}% draw a pension`);
+    if (won) assert.ok(Math.abs(sum / k / won - 1) < .06, `mean pension at ${age}: ${sum / k}`);
   }
   const p = Array.from({ length: 50 }, (_, i) => one(67, i)).find(n => monthOf(n, t).pen), m = monthOf(p, t), s = settleWallet(p, 0, 24, t);
   assert.ok(s.pay === 1 && Math.abs(s.inc - m.net - m.pen - (m.ye + m.hi + m.hb + m.ei + m.pt + m.rt + m.ca)) < 200, 'payday brings both: ' + JSON.stringify(s));
   assert.equal(monthOf(one(67, 1, '은퇴'), t).pen, 0, 'people without a job keep the old rule');
   console.log('god-body pension while working: ok');
+}
+
+// 65세 이상의 연금은 사람마다 다르다 (2024년 연금통계: 평균 73.7만, 중앙값 49.7만 원, 200만 원 이상 6.3%, 받지 않는 사람 8.8%)
+{
+  const { oldPensionOf, oldIncome, oldSrc } = await import('../public/god/body.js'), { oldPension } = await import('../public/lib/kr-paycheck.js');
+  const tab = Array.from({ length: 1000 }, (_, i) => oldPension((i + .5) / 1000) / 1e4), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(Math.abs(mean(tab) - 73.7) < .5 && Math.abs(tab[500] - 49.7) < .5, `table mean ${mean(tab)}, median ${tab[500]}`);
+  for (const [lo, hi, share] of [[0, 25, 3.6], [25, 50, 46.7], [50, 100, 33.8], [100, 200, 9.5], [200, 999, 6.3]]) assert.ok(Math.abs(tab.filter(v => v >= lo && v < hi).length / 10 - share) < .3, `${lo} to ${hi}`);
+  const old = Array.from({ length: 4000 }, (_, i) => ({ uuid: 'op' + i, age: 72, occupation: '은퇴' })), p = old.map(oldPensionOf), inc = old.map(oldIncome).sort((a, b) => a - b);
+  assert.ok(Math.abs(p.filter(v => !v).length / 40 - 8.8) < 1.5, 'without a pension ' + p.filter(v => !v).length / 40);
+  assert.ok(old.every((n, i) => p[i] || !['pen', 'gov'].includes(oldSrc(n))), 'people living on a pension draw one');
+  assert.ok(Math.abs(mean(inc) - 120) < 4 && inc[2000] < 105 && inc[0] > 40, `income mean ${mean(inc)}, median ${inc[2000]}`);
+  assert.equal(oldIncome({ age: 72 }), 120, 'an unknown person has the average');
+  console.log('god-body old age income spread: ok');
 }
