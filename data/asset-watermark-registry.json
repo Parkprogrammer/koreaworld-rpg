@@ -23854,17 +23854,17 @@
     {
       "path": "models/heroes/lotte-world-mall-west.glb",
       "watermarkId": "models/heroes/lotte-world-mall-west.glb",
-      "sha256": "3bc12d135069c4319808e92ee48f617cfd374a4a9729364063231b2f1cf71505",
-      "bytes": 79668,
+      "sha256": "656e7eae9b86c9563042a50523dc0ee851943dcb634a9fed21c72ac0f56f7320",
+      "bytes": 87540,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 341,
-      "matchedBits": 341,
-      "matchRate": 1,
-      "zScore": 18.4662,
-      "tris": 2393,
+      "geomBits": 426,
+      "matchedBits": 388,
+      "matchRate": 0.910798,
+      "zScore": 16.9576,
+      "tris": 3019,
       "quantTransforms": [
         {
           "s": [
