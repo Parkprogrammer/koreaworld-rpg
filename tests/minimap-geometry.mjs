@@ -257,11 +257,20 @@ assert.ok(mini.events.some(([k, s]) => k === 'text' && s === '강남역'));
 
 // English labels that cannot fit on one line keep both parts of the name.
 window.__i18n = { on: true, place: () => "Seoul Nat'l Univ. Venture Town Station" };
-mini.measureText = s => ({ width: s.length * 16 });
+let measurements = 0;
+mini.measureText = s => { measurements++; return { width: s.length * 16 }; };
 mini.events.length = 0;
 map.drawMini({ pos:{x,z}, mode:'walk', camYaw:0, yaw:Math.PI }, null, true);
 assert.deepEqual(mini.events.filter(([k,s]) => k === 'text' && s !== 'N').map(e => e[1]),
   ["Seoul Nat'l Univ.", 'Venture Town Stn.']);
+const initialCount = measurements;
+assert.ok(initialCount > 0);
+map.drawMini({ pos:{x,z}, mode:'walk', camYaw:.1, yaw:Math.PI }, null, true);
+assert.equal(measurements, initialCount, 'panning reuses text widths');
+document.body.classList.contains = s => s === 'mb-touch';
+map.drawMini({ pos:{x,z}, mode:'walk', camYaw:.2, yaw:Math.PI }, null, true);
+assert.ok(measurements > initialCount, 'the touch font is measured separately');
+document.body.classList.contains = () => false;
 delete mini.measureText;
 delete window.__i18n;
 

@@ -564,9 +564,14 @@ export function makeMap(manifest, streamer = null, cfg) {
       n3((dx, dz) => {
         for (const id of lGrid.get((lgx + dx) * 100003 + lgz + dz) || []) {
           const rec = labelRecs[id]; if (st.mode !== 'fly' && rec.kind === 'gu') continue;
-          const d = Mh(rec.x - wx, rec.z - wz); if (d > maxLD) continue;
-          const [qx, qy] = pt(rec.x, rec.z); if (Mh(qx - hR, qy - hR) > hR * .92) continue;
-          const sc = d + (rec.kind === S[19] && st.mode === 'walk' ? -1 : rec.pri) * 45;
+          const d2 = (rec.x - wx) ** 2 + (rec.z - wz) ** 2;
+          if (d2 > maxLD * maxLD) continue;
+          // Only the driving view has its circle offset from the player.
+          if (oy) {
+            const [qx, qy] = pt(rec.x, rec.z);
+            if ((qx - hR) ** 2 + (qy - hR) ** 2 > (hR * .92) ** 2) continue;
+          }
+          const sc = Math.sqrt(d2) + (rec.kind === S[19] && st.mode === 'walk' ? -1 : rec.pri) * 45;
           if (sc < _pS[MAX_L - 1]) { let p = MAX_L - 1; while (p > 0 && sc < _pS[p - 1]) { _pS[p] = _pS[p - 1]; _pL[p] = _pL[p - 1]; p--; } _pS[p] = sc; _pL[p] = rec; }
         }
       });
@@ -575,8 +580,10 @@ export function makeMap(manifest, streamer = null, cfg) {
       const nx = (hR - 24) * sa, ny = -(hR - 24) * ca;
       const boxes = [[hR, hR + oy, 34, 36], [hR + nx, hR + ny, 20, 22]];
       const fit = (x,y,w,h) => {
-        if (Mh(Ma(x-hR)+w, Ma(y-hR)+h) > hR-4 ||
-            boxes.some(([a,b,u,v]) => Ma(x-a)<w+u && Ma(y-b)<h+v)) return false;
+        if ((Ma(x-hR)+w)**2 + (Ma(y-hR)+h)**2 > (hR-4)**2) return false;
+        for (const b of boxes) {
+          if (Ma(x-b[0])<w+b[2] && Ma(y-b[1])<h+b[3]) return false;
+        }
         boxes.push([x,y,w,h]);
         return true;
       };
