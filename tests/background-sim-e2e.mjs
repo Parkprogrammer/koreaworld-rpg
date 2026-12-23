@@ -431,6 +431,22 @@ async function main() {
     const lonelyCheck = auditRes.data.checks.find(c => c.id === 'sentiment_loneliness_rate');
     assert.ok(lonelyCheck, 'audit report should include sentiment_loneliness_rate check');
     assert.equal(lonelyCheck.measured.reference_rate, 0.222);
+    assert.ok(
+      auditRes.data.checks.some(c => c.id === 'social_daily_contacts_total'),
+      'audit report should include social_daily_contacts_total check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.id === 'social_contacts_5layer_balance'),
+      'audit report should include social_contacts_5layer_balance check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.id === 'macro_demography_seoul_tfr'),
+      'audit report should include macro_demography_seoul_tfr check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.id === 'macro_demography_extinction_risk'),
+      'audit report should include macro_demography_extinction_risk check',
+    );
 
     // 6. Verify POST /api/policy closed-loop update
     const polRes = await reqJson(`${backboneUrl}/api/policy`, {
@@ -499,13 +515,17 @@ async function main() {
     assert.equal(oracleRes.status, 200);
     assert.equal(oracleRes.data.ok, true);
     assert.ok(oracleRes.data.reply.includes('거시 지표'), 'local oracle should cite live macro metrics');
+    assert.ok(oracleRes.data.reply.includes('소멸위험 [모형 추정]'), 'local oracle should cite live [모형 추정] demography and extinction risk');
+    assert.ok(oracleRes.data.reply.includes('5개 층위 일일 접촉 [모형 추정]'), 'local oracle should cite live [모형 추정] 5-layer daily contacts');
     assert.ok(oracleRes.data.reply.includes('현실 격차 감사'), 'local oracle should cite RealityAuditor');
     assert.ok(oracleRes.data.reply.includes('KOSIS 가중 시민 패널'), 'local oracle should cite Simile panel summary');
     assert.ok(!/[\u2013\u2014\u00B7]/.test(oracleRes.data.reply), 'oracle reply must not contain banned punctuation');
 
-    // 9. Verify Wave 2: POST /api/experiment (401, 400, 200 + live /api/macro untouched) and GET /api/reflections
+    // 9. Verify Wave 2 & Wave 3: /api/macro demography, POST /api/experiment (401, 400, 200 + live /api/macro untouched) and GET /api/reflections
     const macroBeforeExp = await reqJson(`${backboneUrl}/api/macro`, { headers: authHeaders });
     assert.equal(macroBeforeExp.status, 200);
+    assert.equal(macroBeforeExp.data.state.demography?.extinctionRisk?.units, 228, '/api/macro must expose live 228-sigungu demography extinctionRisk');
+    assert.equal(macroBeforeExp.data.state.demography?.estimated, true);
     const liveWeekBeforeExp = macroBeforeExp.data.state.week;
     const liveWfhBeforeExp = macroBeforeExp.data.state.policies.seoul.wfh;
 
@@ -602,6 +622,7 @@ async function main() {
     assert.equal(mJson.schema, 'koop-macro-checkpoint-v1');
     assert.ok(mJson.week >= 1);
     assert.ok(mJson.calibration?.cycles >= 1, 'macro checkpoint should persist calibration cycles');
+    assert.equal(mJson.demographyState?.schema, 'koop-demography-live-v1', 'macro checkpoint should persist demographyState');
 
     const ms = Date.now() - t0;
     console.log(`[PASS] background-sim-e2e: 3-service closed loop (macro + mind + Simile panel + KR calibration + backbone + auditor + WS + checkpoints) in ${ms} ms`);
