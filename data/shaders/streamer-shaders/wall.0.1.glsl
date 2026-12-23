@@ -135,6 +135,20 @@ vec2 i=floor(p),f=fract(p);\
 f*=f*(3.-2.*f);\
 return mix(mix(trH(i),trH(i+vec2(1.,0.)),f.x),mix(trH(i+vec2(0.,1.)),trH(i+vec2(1.)),f.x),f.y);\
 }
+/* blank walls */
+// Cement render on walls without windows: pours, overpainted patches, a few hairline cracks and rain runs.
+// p is in metres along and up the wall, px metres per pixel. All of it is an estimate, no wall was surveyed.
+vec3 cementWear(vec2 p,float px,float k){
+float fine=1.-S(.03,.12,px),n=trN(p*vec2(.43,.61)+k*37.),m=trN(p*1.9+n*2.3+11.);
+float aa=.012+px*.45,fresh=S(.61-aa,.61+aa,n*.9+m*.1);
+vec2 e=abs(fract(p/vec2(1.8,.9)+vec2(k*7.,.3))-.5)*vec2(1.8,.9);
+float w=.004+px*.6,joint=1.-S(w*.5,w*1.5,min(.9-e.x,.45-e.y));
+float split=1.-S(w*.3,w,abs(trN(p*vec2(.52,.83)+m*.36+k*53.)-.5));
+float run=S(.5,.86,trN(vec2(p.x*3.7+k*9.,p.y*.21))*.75+m*.25);
+return mix(vec3(.93,.92,.90),vec3(1.10,1.09,1.05),fresh)*(.90+.2*m)
+*(1.-(joint*.42+split*S(.42,.6,n)*(1.-fresh)*.50)*min(1.,.012/px)*fine)*(1.-vec3(.20,.22,.25)*run*(1.-.5*fresh));
+}
+/* /blank walls */
 float r11Lit(int sd,int bay,int row,int kind){\
 if(uNight<.16)return 0.;\
 float dsk=S(.20,.92,uNight),d2=dsk*dsk,bH=t45Sample(sd,0,-17);\
