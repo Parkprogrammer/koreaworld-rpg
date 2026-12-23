@@ -128,7 +128,7 @@ for (const s of [...all, '🔔 조계사 저녁 예불 범종', '🔔 해인사 
 }
 // temple names read as one place name (not split like a person's name, 조계사 -> Cho Gyesa): Revised Romanization, one word ending in sa
 assert.equal(tr(all[0]), `🪷 Jogyesa, evening service: 33 strikes +${BELL_XP} XP`);
-for (const n of new Set(templeSites(WS.heroLandmarks, toXZ).map(t => t.name))) { const t = tr(`🔔 ${n} 범종 1번, 맑은 울림 1번`).replace(/^🔔 /, '').replace(/ bell:.*$/, ''); assert.ok(/^[A-Z][a-z]+sa$/.test(t), n + ' -> ' + t); }
+for (const n of new Set(templeSites(WS.heroLandmarks, toXZ).map(t => t.name))) { const t = tr(`🔔 ${n} 범종 1번, 맑은 울림 1번`).replace(/^🔔 /, '').replace(/ bell:.*$/, ''); assert.ok(n === '해동용궁사' ? t === 'Haedong Yonggungsa' : /^[A-Z][a-z]+sa$/.test(t), n + ' -> ' + t); } // 해동용궁사 is written in two words
 console.log(`[PASS] 5. English (${tr(all[0])}), every temple name one word`);
 console.log('=== TEMPLE BELL TESTS PASSED ===');
 process.exit(0);
