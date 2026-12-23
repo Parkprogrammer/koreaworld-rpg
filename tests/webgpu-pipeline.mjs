@@ -149,6 +149,10 @@ try {
         assert.ok(diff(before, await pictures('moved')) > .02);
         await page.evaluate(() => { api.boards[0].position.x += 1.5; api.boards.forEach(b => { b.name = ''; }); if (api.eye) api.eye.measure = api.eye.kept; api.draw(24); });
       }
+      if (quality === 'high') {
+        const { still, creeping } = await page.evaluate(() => api.creep());
+        assert.ok(creeping < still + 40, `${mode} ${tier}: a sun that creeps writes the city again, ${creeping} objects in 10 pictures against ${still}`);
+      }
       const own = await page.evaluate(() => api.lists());
       assert.ok(own.draws > 12 && own.changes > 2, `${mode} ${tier}: a list changed by its shadow was not tried: ${JSON.stringify(own)}`);
       assert.equal(own.early, 0, `${mode} ${tier}: ${own.early} of ${own.draws} draws used the list before it was sent`);

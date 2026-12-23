@@ -16,6 +16,7 @@ import { paceBuilds } from '/src/webgpu/build-pace.js';
 import { keepEnvironment } from '/src/webgpu/environment.js';
 import '/src/webgpu/draw-lists.js';
 import life from '/tests/webgpu/scenes/life.js';
+import { converted } from '/tests/webgpu/scenes/facade-kit.js';
 import { cellPicture, paintCells } from '/src/webgpu/cells.js';
 const W = +new URLSearchParams(location.search).get('w') || 480, H = W * 9 / 16;
 const box = (x, y, z, w, h, d, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
@@ -128,6 +129,18 @@ window.start = async mode => {
       for (const k of ['car', 'bus']) { const { scene: from } = await life[k](T); const v = from.children.find(o => o.isInstancedMesh); v.name = 'traffic-' + k; v.position.set(got.length * 4 - 2, 0, -14); v.updateMatrixWorld(true); got.push(v); }
       scene.add(...got); api.draw(3); scene.remove(...got);
       return Math.max(...got.map(v => __koopPlaces.get(v.name) || 0)); // both have one shader
+    },
+    // Ten boxes whose own GLSL reads the sun, as the haze of the city does, while the sun stands still and while its strength
+    // creeps. Returns the objects written again in ten pictures of each, a few of which are the regular look at everything.
+    creep() {
+      const hazy = new T.MeshStandardMaterial({ color: 0x808080 }), { quick } = picture, was = sun.intensity, row = new T.Group();
+      hazy.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb+=directionalLights[0].color*.01;'); };
+      const node = converted(T, hazy); for (let i = 0; i < 10; i++) row.add(box(i - 5, 4, -8, .5, .5, .5, node));
+      scene.add(row); row.updateMatrixWorld(true); api.draw(40);
+      const count = each => { quick.written = 0; api.draw(10, each); return quick.written; };
+      const still = count(), creeping = count(() => { sun.intensity += 1e-5; });
+      sun.intensity = was; scene.remove(row); api.draw(2);
+      return { still, creeping };
     },
     errors, scene, camera, leaf, twin, second, mover, veil, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
     use(quality) { globalThis.__game = { env: { quality } }; picture = createPicture(r); picture.setSun(sun); api.picture = picture; return picture.tier; },
