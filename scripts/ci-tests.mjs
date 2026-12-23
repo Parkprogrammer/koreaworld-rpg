@@ -644,8 +644,8 @@ export function executionPlan(names, hosted = false) {
     }
   }
   const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
-  // Each backend by itself. Together they take up to eight minutes on a runner, longer than one test may.
-  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['webgl2', 'webgpu'].map(mode => ({ name, args: ['--' + mode] })) : [{
+  // Each backend and part by itself, the long ones first. One backend as a whole takes longer on a runner than one test may.
+  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['high', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => ({ name, args: ['--' + mode, '--' + part] }))) : [{
     name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
   }]);
 }

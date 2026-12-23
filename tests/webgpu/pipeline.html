@@ -156,6 +156,8 @@ window.start = async mode => {
     },
     errors, scene, camera, leaf, twin, second, mover, veil, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
     use(quality) { globalThis.__game = { env: { quality } }; picture = createPicture(r); picture.setSun(sun); api.picture = picture; return picture.tier; },
+    // Like draw, but the last picture has the same of the 32 camera shifts as the one before the first. Fine leaves differ by .6 between others.
+    again(n) { const { upscale } = picture.chain(scene); upscale.index = (upscale.index + 32 - n % 32) % 32; api.draw(n); },
     draw(n = 1, each) { for (let i = 0; i < n; i++) { each?.(i); if (!picture.takes(scene, camera)) throw Error('not taken'); picture.render(scene, camera); } },
     async read() { const d = await r.readRenderTargetPixelsAsync(out, 0, 0, W, H); const rows = []; for (let y = 0; y < H; y++) rows.push(d.slice((mode === 'webgpu' ? y : H - 1 - y) * W * 4, ((mode === 'webgpu' ? y : H - 1 - y) + 1) * W * 4)); return rows; },
     // A room with a lamp of its own in front of the city, drawn over it as the game does at home and in a train.
