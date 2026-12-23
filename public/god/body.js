@@ -258,9 +258,9 @@ export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
   const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = payroll(n); /* 어르신 일자리 활동비는 가구의 벌이가 아니다: 배우자 벌이는 일자리가 없을 때와 같다 */
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
   /* 139회차: 일하지 않는 65세 이상의 배우자까지 모두 일한다고 보면 은퇴한 부부가 없다. 65~79세 고용률(SP_OLD)만큼만 일하고 80세부터는 SP_OLD80(추정).
-     일하지 않는 65세 이상 배우자는 노령연금 평균(NP_AVG_MAN)을 받는다고 본다(추정) */
+     일하지 않는 65세 이상 배우자는 이 몸이 일하지 않을 때와 같은 노후 소득(oldIncome)을 자기 몫으로 받는다. 전에는 노령연금 평균 70만원만 받아, 같은 부부라도 누구에게 깃드는지에 따라 벌이가 뒤바뀌었다. 158회차 */
   const u = (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000, work = me ? u < p : age >= 65 ? u < (age < 80 ? SP_OLD : SP_OLD80) : true;
-  if (!work && age >= 65) return { work, net: NP_AVG_MAN * 1e4 };
+  if (!work && age >= 65) return { work, net: oldIncome({ ...n, uuid: 'sp:' + (n.uuid || n.name || ''), occupation: '' }) * 1e4 };
   return { work, net: work ? netPay((femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id) * 1e4, t, age) : 0 }; /* 같은 시도 임금 비 */
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,

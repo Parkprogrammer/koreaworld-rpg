@@ -35,7 +35,10 @@ assert.ok(m.net > 0 && m.net % 10 === 0);
 assert.ok(m.gross > m.net && Math.abs(m.gross - m.ins - m.tax - m.net) < 20, 'breakdown adds up');
 const lu = JSON.parse(fs.readFileSync(new URL('../public/data/life-ui.json', import.meta.url), 'utf8')), en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 assert.ok(en[lu.t.bodyPay], 'bodyPay en');
-assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross \? ' ' \+ fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
+assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross && fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
+// 문장마다 따로 둬야 영어 사전이 문장을 찾는다 (한 덩어리면 낱말만 옮겨 뒤섞인다)
+assert.ok(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8').includes('`<span>${x}</span>`'));
+for (const k of ['bodyMoney', 'bodyMoneyDip', 'bodyStock', 'bodyDual', 'bodySpWork', 'bodySpOld']) assert.ok(en[lu.t[k]], k);
 console.log('paycheck OK');
 // 국민연금 기준소득월액 상하한은 7월 고시마다 (2025-07 637만, 2026-07 659만, 하한 40만, 41만)
 {
