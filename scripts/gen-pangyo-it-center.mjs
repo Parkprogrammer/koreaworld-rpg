@@ -5,7 +5,11 @@
 // The curved front, open terrace, roof frame and roof garden follow published renderings, looked at but not copied.
 // Storey heights, bays, rear walls, plant and lights are estimated. Details: audit/regional-landmarks/pangyo-it-center.md
 import fs from 'node:fs';
+import { NodeIO, VertexLayout } from '@gltf-transform/core';
+import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { PNG } from 'pngjs';
 import { createLeveled, exportLeveled, edge, slab, railing, addBox, addBlob, addStrut, mulberry32, GLASS, GLOW } from './lib/leveled-kit.mjs';
+import { watermarkGlbBuffer } from './lib/glb-watermark.mjs';
 import { curtain, fin, panels } from './lib/changwon/modern.mjs';
 
 const id = 'pangyo-it-center', name = '판교IT센터 (마음에이아이)', title = 'Pangyo IT Center (maum.ai)';
@@ -143,7 +147,33 @@ GLYPHS.forEach((strokes, i) => {
 });
 
 const stats = await exportLeveled(L, id);
+stats.drawCalls = await joinLights();
+stats.bytes = fs.statSync(`public/models/heroes/${id}.glb`).size;
 console.log(JSON.stringify(stats));
+
+/** Draw the lit panes together with the glass: one draw less. A 2 pixel texture says which panes light up. */
+async function joinLights() {
+  const file = `public/models/heroes/${id}.glb`, io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions([KHRMeshQuantization]);
+  const doc = await io.read(file), root = doc.getRoot(), node = key => root.listNodes().find(n => n.getName() === `${id}_${key}`);
+  const glass = node('water'), glow = node('glow'), p = glass.getMesh().listPrimitives()[0], q = glow.getMesh().listPrimitives()[0], n = p.getAttribute('POSITION').getCount();
+  const join = (a, c) => { const out = new a.constructor(a.length + c.length); out.set(a); out.set(c, a.length); return out; };
+  for (const key of ['POSITION', 'NORMAL', 'COLOR_0']) p.getAttribute(key).setArray(join(p.getAttribute(key).getArray(), q.getAttribute(key).getArray()));
+  // Glass, then lights, then the close-up glass, so that the far part still ends at standardCount.
+  const a = [...p.getIndices().getArray()], c = [...q.getIndices().getArray()].map(i => i + n), k = glass.getExtras().standardCount ?? a.length;
+  p.getIndices().setArray(new Uint16Array([...a.slice(0, k), ...c, ...a.slice(k)]));
+  if (k < a.length) glass.setExtras({ ...glass.getExtras(), standardCount: k + c.length });
+  const count = p.getAttribute('POSITION').getCount(), uv = new Float32Array(count * 2).map((_, i) => i % 2 ? .5 : i / 2 < n ? .25 : .75);
+  p.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(uv).setBuffer(root.listBuffers()[0]));
+  const image = new PNG({ width: 2, height: 1 });
+  image.data.set([0, 0, 0, 255, 255, 255, 255, 255]);
+  const mat = p.getMaterial().setEmissiveFactor(q.getMaterial().getEmissiveFactor())
+    .setEmissiveTexture(doc.createTexture('lights').setMimeType('image/png').setImage(PNG.sync.write(image, { colorType: 2 })));
+  mat.getEmissiveTextureInfo().setMagFilter(9728).setMinFilter(9728);
+  const old = [glow.getMesh(), q.getMaterial(), q, ...q.listAttributes(), q.getIndices()];
+  glow.dispose(); for (const o of old) o.dispose();
+  fs.writeFileSync(file, (await watermarkGlbBuffer(await io.writeBinary(doc), `models/heroes/${id}.glb`)).buffer);
+  return root.listMeshes().length;
+}
 
 // Collision and the distant shape share sectors of the same rings.
 const coll = [], far = [], walls = [], round = v => +v.toFixed(2);
