@@ -52,11 +52,11 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     if (!room(4, 6)) return;
     let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = hypot(nx, ny, nz); if (l < 1e-7) { vx = d[0] - a[0]; vy = d[1] - a[1]; vz = d[2] - a[2]; nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; }
-    const L = hypot(nx, ny, nz) || 1, s = nx * fx + ny * fy + nz * fz < 0 ? -1 : 1; nx *= s / L; ny *= s / L; nz *= s / L;
-    const i = vert(...a, nx, ny, nz, cl, glow); vert(...b, nx, ny, nz, cl, glow); vert(...c, nx, ny, nz, cl2, glow); vert(...d, nx, ny, nz, cl2, glow);
-    const t = s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-    for (const k of t) idx[ni++] = i + k;
+    if (nx * nx + ny * ny + nz * nz < 1e-14) { vx = d[0] - a[0]; vy = d[1] - a[1]; vz = d[2] - a[2]; nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; }
+    const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, s = nx * fx + ny * fy + nz * fz < 0 ? -1 : 1; nx *= s / L; ny *= s / L; nz *= s / L;
+    const i = vert(a[0], a[1], a[2], nx, ny, nz, cl, glow); vert(b[0], b[1], b[2], nx, ny, nz, cl, glow); vert(c[0], c[1], c[2], nx, ny, nz, cl2, glow); vert(d[0], d[1], d[2], nx, ny, nz, cl2, glow);
+    const p = s > 0 ? 1 : 2, q = 3 - p;
+    idx[ni] = i; idx[ni + 1] = i + p; idx[ni + 2] = i + q; idx[ni + 3] = i; idx[ni + 4] = i + p + 1; idx[ni + 5] = i + q + 1; ni += 6;
   };
   // Local frame: s along the road inward, o to the right of it, y up
   const frame = (x, z, y, ux, uz) => (s, o, h) => [x + ux * s - uz * o, y + h, z + uz * s + ux * o];
@@ -120,7 +120,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       if (open) A[0].forEach((p, k) => { if ((p[0] * open > .01)) p[1] = r.H; if (k === (open > 0 ? 0 : N)) p[1] = r.H; });
       return { A: A[0], sp: A[1] }; });
     for (let i = 1; i < R.length; i++) {
-      if (i % 6 === 0) yield;
+      if (i % 2 === 0) yield;
       const a = R[i - 1], b = R[i], wa = wall[i - 1], wb = wall[i], n = floor(a.s / 6), far = abs(a.s - eye) > 100;
       const seg = (oa, ha, ob, hb, oc, hc, od, hd, fx, c, g, c2) => quad(a.F(0, oa, ha), b.F(0, ob, hb), b.F(0, oc, hc), a.F(0, od, hd), ...fx, c, g, c2);
       if (open) { // one tube carrying both directions: close the step where the two halves differ in height
@@ -257,6 +257,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       const bw = stone ? 1.35 : 3, bh = stone ? .62 : 1.9, vr = stone ? .3 : .07, j = stone ? .025 : .03;
       const inArch = (o, y) => { if (abs(o) > h2 + rw) return false; if (y <= sp) return true; const t = min(1, abs(o) / (h2 + rw * .6)); return y < sp + (H - .1 - sp + rw * .7) * max(0, 1 - t ** 2.7) ** (1 / 2.7); };
       for (let r = 0, y = 0; y < top - .3; r++, y += bh) {
+        if (r % 3 === 2) yield;
         const sh = stone && r % 2 ? bw / 2 : 0;
         for (let o = -ceil(fh / bw) * bw - sh; o < fh; o += bw) {
           const o0 = max(-fh, o + j), o1 = min(fh, o + bw - j), y1 = min(top, y + bh - j);
@@ -381,20 +382,26 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   }
 
   let ready = false;
-  function prepare(portals, tunnels) {
-    ready = true;
+  function* prepare(portals, tunnels, special) {
+    const tubes = tunnels.filter(t => t.t === 2);
     for (const tu of tunnels) if (tu.t !== 8) tu.ends = [null, null];
     for (const a of portals) {
       const tu = a.tu; if (tu.t === 8) continue;
       const end = hypot(a.x - tu.P[0][0], a.z - tu.P[0][1]) > hypot(a.x - tu.P.at(-1)[0], a.z - tu.P.at(-1)[1]) ? 1 : 0;
+      yield;
       tu.ends[end] = { a, op: a.op, s: a.op ? nearS(tu, a.x, a.z) : end ? len(tu) : 0 };
     }
     for (const a of portals) {
+      yield;
       if (a.tu.t === 8 || !a.tu.ends[0] || !a.tu.ends[1]) { a.plain = true; continue; }
       // two bores joined under ground: no face between them
       a.face = !portals.some(b => b !== a && b.tu !== a.tu && hypot(b.x - a.x, b.z - a.z) < 4 && b.ux * a.ux + b.uz * a.uz < -.5);
     }
-    for (const tu of tunnels) if (tu.ends) tu.pair = tu.t === 2 ? borePair(tunnels, tu) : null;
+    for (const tu of tunnels) { if (tu.ends) tu.pair = tu.t === 2 ? borePair(tubes, tu) : null; yield; }
+    for (const a of portals) {
+      const d = a.tu.ends && special(a); if (!d) continue;
+      a.plain = true; if (d === Infinity) a.tu.bare = true; else { const e = a.tu.ends.find(q => q?.a === a); e.s += e === a.tu.ends[0] ? d : -d; e.fit = true; }
+    }
     for (const a of portals) if (!a.plain && a.tu.pair && !a.mate) for (const b of portals) {
       if (b.plain || b.tu.P !== a.tu.pair.P || b.ux * a.ux + b.uz * a.uz < .8) continue;
       const dx = b.x - a.x, dz = b.z - a.z, o = -dx * a.uz + dz * a.ux, s = dx * a.ux + dz * a.uz;
@@ -407,13 +414,10 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     get mesh() { return mesh; }, get busy() { return !!job; },
     // special(a): metres of bore to leave alone behind a hand-fitted mouth, Infinity for the whole bore, 0 elsewhere
     update(dt, P, inT, portals, tunnels, special) {
-      if (!ready) { prepare(portals, tunnels); for (const a of portals) {
-        const d = a.tu.ends && special(a); if (!d) continue;
-        a.plain = true; if (d === Infinity) a.tu.bare = true; else { const e = a.tu.ends.find(q => q?.a === a); e.s += e === a.tu.ends[0] ? d : -d; e.fit = true; }
-      } }
+      if (!ready) { ready = true; job = prepare(portals, tunnels, special); job.first = true; }
       if (job) {
         const t0 = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t0 < .8);
-        if (r.done) { job = null; show(); }
+        if (r.done) { if (!job.first) show(); job = null; }
         return;
       }
       if ((cd -= dt) > 0) return; cd = .25;
