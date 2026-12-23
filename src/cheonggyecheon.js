@@ -46,8 +46,13 @@ function locate(x, z) {
   if (!D || !(x >= bb[0] && x <= bb[2] && z >= bb[1] && z <= bb[3])) return null;
   const S = D.s, cx = Mf(x / BK), cz = Mf(z / BK);
   let best = -1, bd = 1e18;
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of B.get((cx + a) * 65536 + cz + b) || []) {
-    const d = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (d < bd) { bd = d; best = i; }
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const cell = B.get((cx + a) * 65536 + cz + b);
+    if (!cell) continue;
+    for (let j = 0; j < cell.length; j++) {
+      const i = cell[j], d = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
   }
   if (best < 0) return null;
   const i = best < S.length - 1 && (best === 0 || (S[best + 1][0] - x) ** 2 + (S[best + 1][1] - z) ** 2 < (S[best - 1][0] - x) ** 2 + (S[best - 1][1] - z) ** 2) ? best : best - 1;
@@ -55,8 +60,8 @@ function locate(x, z) {
   const tr = ((x - A[0]) * ux + (z - A[1]) * uz) / L;
   if ((i === 0 && tr < 0) || (i === S.length - 2 && tr > 1)) return null; // 수로 머리(청계광장 폭포),끝 밖은 띠가 아니다
   const t = Mx(0, Mn(1, tr)), sd = (x - A[0]) * -uz + (z - A[1]) * ux;
-  const lerp = k => A[k] + (C[k] - A[k]) * t;
-  _q.i = i; _q.t = t; _q.sd = sd; _q.hw = sd > 0 ? lerp(2) : lerp(3); _q.s = (i + t) * D.step; _q.top = lerp(4);
+  const k = sd > 0 ? 2 : 3;
+  _q.i = i; _q.t = t; _q.sd = sd; _q.hw = A[k] + (C[k] - A[k]) * t; _q.s = (i + t) * D.step; _q.top = A[4] + (C[4] - A[4]) * t;
   return _q;
 }
 // 중심선 진행 방향(빌드 스크립트용)

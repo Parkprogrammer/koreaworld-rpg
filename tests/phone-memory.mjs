@@ -162,8 +162,13 @@ try {
   const out = await page.evaluate(async bc7 => {
     const M = await import('/tex-pack.js'), cv = document.createElement('canvas'), gl = cv.getContext('webgl2'), T = gl.TEXTURE_2D;
     if (!gl.getExtension(bc7 ? 'EXT_texture_compression_bptc' : 'WEBGL_compressed_texture_astc')) return null;
-    const props = new Map(), up = [];
-    const renderer = { getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) }, resetState() {}, setRenderTarget() {}, getRenderTarget: () => null };
+    const props = new Map(), up = [], unpack = new Map();
+    let polls = 0, reads = 0;
+    const readBuffer = gl.getBufferSubData.bind(gl);
+    gl.getBufferSubData = (...args) => { reads++; return readBuffer(...args); };
+    const get = gl.getProgramParameter.bind(gl);
+    gl.getProgramParameter = (p, k) => { if (k === 0x91b1) polls++; return get(p, k); };
+    const renderer = { getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) }, resetState() { unpack.clear(); }, state: { pixelStorei(k, v) { unpack.set(k, v); gl.pixelStorei(k, v); } }, setRenderTarget() {}, getRenderTarget: () => null };
     const upload = (t, w, h, paint) => {
       const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d.set(paint(i % w, i / w | 0), i * 4);
       if (!props.has(t)) props.set(t, { __webglTexture: gl.createTexture() });
@@ -191,6 +196,14 @@ try {
     const all = [smooth, holes, packed, noise, wide], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0, bc7 });
     const rest = async () => { const t0 = performance.now(); while (stats.waiting() && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 20)); };
     await rest();
+    for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_IMAGES])
+      if (unpack.get(k) !== 0) throw Error('missing unpack default ' + k);
+    if (reads !== 2) throw Error('expected only initial quality and decode checks, got ' + reads);
+    const history = stats.list;
+    if (reads !== 3 || !history.every(row => Number.isFinite(row[3]) && (row[3] >= 30) === row[4])) throw Error('unexpected quality log ' + JSON.stringify(history));
+    const initial = polls;
+    stats.step(); stats.step();
+    if (polls !== initial) throw Error('idle encoder polled GL');
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
     up.push([holes, 128, 128, 8]); await rest(); // the same picture uploaded by a second renderer
     upload(smooth, sw, sh, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
@@ -222,6 +235,9 @@ try {
     // The blocks as bytes: sent level by level they must give the same texture as the packed one.
     const encoder = M.createEncoder(gl, { bc7 }), plain = { name: 'plain', colorSpace: 'srgb' }, twin = { size: [128, 128] };
     while (!encoder.ready()) await new Promise(r => setTimeout(r, 20));
+    const complete = polls;
+    encoder.ready(); encoder.ready();
+    if (polls !== complete) throw Error('ready shader polled again');
     upload(plain, 128, 128, (x, y) => [x, y, 90, 255]); up.length = 0;
     const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
     e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
