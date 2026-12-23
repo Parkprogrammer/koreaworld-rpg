@@ -826,5 +826,7 @@ export function dress(THREE, scene, mesh, name, split) {
   if (name === 'pole') mesh.morphTargetInfluences = [0, 0]; // two weights: the transformer, the bank
   if (mesh.count) mesh.computeBoundingSphere();
   const levels = roadLevels(THREE, scene, mesh, name, split);
-  mesh.addEventListener('dispose', () => { levels.dispose(); mesh.geometry.dispose(); });
+  let lanes, gone; // lights for the lanes without such a pole
+  if (name === 'pole') import('../props-ext/lane-lamps.js').then(m => { if (!gone) lanes = m.createLaneLamps({ THREE }, scene); }, () => {});
+  mesh.addEventListener('dispose', () => { gone = true; lanes?.dispose(); levels.dispose(); mesh.geometry.dispose(); });
 }
