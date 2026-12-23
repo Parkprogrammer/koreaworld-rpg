@@ -651,6 +651,35 @@ The door frames, folded screens and glass reflections are estimates based on a
 [plaza photograph](https://commons.wikimedia.org/wiki/File:Yongsan_Station_20230408_006.jpg)
 and a [closer view](https://commons.wikimedia.org/wiki/File:20261029_용산역_역사.jpg).
 
+### Seoul stations and elevated lines / 서울 역과 고가
+
+Its mall blocks now meet the street with stone piers, shop windows, doors under canopies, louvres and
+service shutters, set to the local terrain. The rail side shows the deck beams, pier heads, guard rail
+and hall windows, and the roofs carry screened plant. Bay use, member sizes and roof plant are estimates.
+No shop is named.
+
+용산역 상가 건물의 1층에 돌기둥과 진열창, 차양이 달린 출입문, 환기 루버와 하역 셔터를 넣고 바닥 높이를 지형에 맞췄습니다.
+선로 쪽에는 상판의 보와 기둥머리, 안전 난간, 대합실 유리벽을, 옥상에는 가림막을 두른 설비를 표현했습니다.
+칸별 용도와 부재 치수, 옥상 설비는 추정이며 상호는 넣지 않았습니다.
+
+문화역서울284와 서울역은 [생성기](../scripts/blender/station_seoul.py)와 [입체 표현](../scripts/blender/station_seoul_relief.py)으로 만듭니다. 화강석 띠와 귀돌, 창 머릿돌, 처마 받침, 채광탑, 유리벽 가로대와 고정구, 저층부 기둥, 옥외 에스컬레이터, 서쪽 출입구, 보행 차양을 형태로 세웠고 치수와 시설 위치는 추정입니다.
+
+Culture Station Seoul 284 and Seoul Station come from the [generator](../scripts/blender/station_seoul.py) and its [relief pass](../scripts/blender/station_seoul_relief.py): granite courses, quoins, window dressings, eaves brackets, dome lantern, glazing rails and point fittings, podium piers, an outdoor escalator, the west entrance and a covered walk. Sizes and the placing of these features are estimates.
+
+왕십리역 근접 모델은 삼각형 19,576개, 4회 그리기입니다. 상가 전면의 석재 기둥과 굽도리, 유리 앞 멀리언과 문 손잡이, 회랑 아치의 깊이, 루버 날개, 옥상 냉각기와 난간을 형상으로 만들었습니다. 청량리역 전면은 삼각형 18,474개, 6회 그리기이며, 곡면 상업동 1층 상가와 외벽 줄눈, 역사 유리벽의 깊은 멀리언과 출입구 기둥을 더했습니다. 두 모델의 치수와 창 배치는 추정이고 상호는 넣지 않았습니다.
+
+The Wangsimni near model has 19,576 triangles in 4 draws. Stone piers and plinths, mullions and door hardware, arcade reveals, louvre blades, rooftop chillers and rails are modelled. The Cheongnyangni frontage has 18,474 triangles in 6 draws, with a street storey and cladding ribs on the curved commercial wing, deep mullions and entrance columns on the station. Dimensions and window layouts are estimates. No shop names appear.
+
+고가 철도와 고가역 (`public/props-ext/rail-viaduct.js`, `railways.js`가 실행 중에 생성, CC-BY-SA-4.0): 나란한 고가 선로를 한 상판으로 잇고, 중앙분리대 T형 교각 또는 문형 교각, 받침, 방호벽, 난간, 방음벽, 케이블 트로프, 승강장 지붕과 트러스, 스크린도어, 바깥벽을 기존 선로 메시 하나에 넣는다. 선로와 승강장 위치는 OSM(ODbL). 교각 형식과 간격(약 25 m), 방음벽 구간, 지붕, 스크린도어 치수는 추정이다.
+
+Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at run time by `railways.js`, CC-BY-SA-4.0): parallel elevated tracks share one deck, with T piers in the road median or portal bents, bearings, parapets, handrails, noise barriers, cable troughs, platform roofs with trusses, platform screen doors and side walls, all in the existing rail mesh. Track and platform positions are OSM (ODbL). Pier type and spacing (about 25 m), noise barrier sections, roofs and screen door sizes are estimates.
+
+#### 도시 고가도로 세부 / Elevated road details
+
+`public/structs/road-structs.js` (`dressDeck`, `shaft`)가 가까운 청크의 도로 메시 안에 그린다. 도시고속도로는 콘크리트 방호벽과 주택가 쪽 방음벽, 시내 고가차도는 연석과 강관 난간, 거더 사이 어두운 틈과 가로보, 약 96 m마다 신축이음, 받침, 빗물 자국이 있는 원형 또는 모따기 기둥, 배수관, 차로 옆 기둥의 노랑 검정 안전띠를 더한다. 추가 그리기는 0회다. 치수, 방음벽 위치(가장자리 34 m 안의 주택), 배수관과 안전띠 위치는 모두 추정이다. 방호벽과 방음벽은 아직 충돌 벽이 아니다.
+
+Drawn by `public/structs/road-structs.js` (`dressDeck`, `shaft`) inside the road mesh of near chunks. Urban expressways get concrete parapets and noise barriers beside homes, city overpasses a kerb with a steel rail. Both get the dark gap and cross beams between box girders, expansion joints about every 96 m, visible bearings, round or chamfered shafts with rain staining, a down pipe and yellow and black sheeting beside lanes. No extra draw call. Sizes, barrier sites (homes within 34 m of the edge), pipes and sheeting are estimates. Parapets and barriers are not collision walls yet.
+
 In the [pedestrian plaza](https://www.openstreetmap.org/way/926264165), two estimated houses
 give way to planting and [three metal units](https://commons.wikimedia.org/wiki/File:용산역.jpg).
 Their precise positions, function and dimensions are uncertain.
@@ -788,7 +817,7 @@ The same command without `--write` checks them.
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
 | [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
 | [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
-| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant reaching 42.9 m, east wing and lighting are estimates. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 42.9m, 동쪽 외관, 점등 방식은 추정했고 선로 아래 통로 두 곳을 남겼습니다. |
+| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant and air terminals reaching 43.6 m, east wing and lighting are estimates. The track side and both ends (deep-set windows, louvres, glazed stair bays, downpipes), the roof membrane, chillers and tanks, the street doors, the hanging signs and the east canopy are also estimates in a common local idiom. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 43.6m, 동쪽 외관, 점등 방식은 추정했습니다. 선로 쪽과 양 끝 외벽(깊은 창, 환기 루버, 유리 계단실, 홈통), 옥상 방수면과 냉방기, 물탱크, 출입문, 매단 안내판, 동쪽 차양도 흔한 방식으로 추정했습니다. 선로 아래 통로 두 곳을 남겼습니다. |
 | [Times Square / 영등포 타임스퀘어](../scripts/blender/yeongdeungpo_times_square.py) `yeongdeungpo-times-square.glb` | [Site and roof garden / 전경과 옥상 정원](https://www.timessquare.co.kr/web/www/introduce), [night view / 경방 야경](https://www.kyungbang.co.kr/images/bus_retail.jpg), [hotel / 호텔](https://www.marriott.com/en-us/hotels/selcy-courtyard-seoul-times-square/photos/), [2025 glazing / 창호](https://commons.wikimedia.org/wiki/File:경방타임스퀘어_외관_2025.jpg). The original 82-point footprint supports a 27.6 m podium. The existing 7 m hotel entrance block and its stair portal stay in place. Tower A retains the map maximum of 94.8 m. Other heights, the service elevations and lighting are estimates. 외곽선 82점과 호텔 입구의 기존 7m 건물, 계단실을 보존하고 지도의 최고 높이 94.8m를 오피스 A동에 적용했습니다. 원형 유리 입구, 곡면 차양과 은빛 창틀은 사진을 참고했고 저층부 27.6m를 비롯한 나머지 높이와 후면, 야간 불빛은 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
