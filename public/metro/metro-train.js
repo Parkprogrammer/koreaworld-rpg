@@ -243,7 +243,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   }
   const destination=makePlate(T,cabin,'headcode',1.759,.249,17.681,2.235,2.061,Math.PI/2);
   // The desk is visible from the front camera as well as through the glass.
-  const cab=drivingCab(T,cabin,metal,{express,wheel:line.brand==='ktx'});
+  const cab=drivingCab(T,cabin,metal,{express});
   const instruments=cab.plates.map(([x,y,z],i)=>{
     const screen=makePlate(T,cabin,i?'cabRoute':'speed',.456,.204,x,y,z);
     screen.panel.rotation.set(0,-Math.PI/2,-cab.slope,'ZYX');

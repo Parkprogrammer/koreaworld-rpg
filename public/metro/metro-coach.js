@@ -6,7 +6,7 @@ import { railKit, toGeometry } from '../props-ext/rail-kit.js';
 // Sizes follow common Korean stock: 2+2 seats at a 0.92 m pitch on the
 // expresses, longitudinal benches on the metro. Colours, seats, shelves and the
 // metro desk were compared by eye with photographs of Korean stock; exact
-// sizes and the desk of the expresses remain estimates.
+// sizes remain estimates.
 const { sin, cos, min, max, abs, PI }=Math;
 export const rows=[-.92,0,.92], bays=[-12,-2.4,2.4,12], racks=[-14.4,-4.8,4.8,14.4];
 // Seat centres across the coach: aisle seat, then window seat.
@@ -230,23 +230,27 @@ export function saloon(T,material,{brand,accent,cloth=accent}) {
 // The driving cab at the front end. dx moves desk, seat and driver forward
 // into the long nose of the expresses. A handle is returned on its own pivot.
 export const cabEye=express=>express?{x:17.0,y:1.68,z:.338}:{x:16.45,y:1.58,z:.338};
-export function drivingCab(T,parent,material,{express,wheel}) {
+export function drivingCab(T,parent,material,{express}) {
   const {k,paint,pad,knob,mesh}=interiorKit(T,material);
   const D=express?.55:0, W=.338;
-  const desk=paint(express?0x4a5055:0x25292d), top=paint(express?0x3e444a:0x2b3034), panel=paint(express?0x2f353a:0x1f2428), black=paint(0x14181c), hood=paint(0x1d2226),
-    lining=paint(0xc6ccca,8), trim=paint(0x7c868c), steel=paint(0x8394a0,3), red=paint(0xb3241d), green=paint(0x2f7d4c),
-    amber=paint(0xc98a24), white=paint(0xe9eae5), blue=paint(0x2d5f93), cloth=paint(express?0x5f5749:0x2c3c86,5);
+  const desk=paint(express?0x383d41:0x25292d), top=paint(express?0x454a4e:0x2b3034), panel=paint(express?0x25292c:0x1f2428), black=paint(0x14181c), hood=paint(0x1d2226),
+    lining=paint(express?0xc9c5ba:0xc6ccca,8), trim=paint(0x7c868c), steel=paint(0x8394a0,3), red=paint(0xb3241d), green=paint(0x2f7d4c),
+    amber=paint(0xc98a24), white=paint(0xe9eae5), blue=paint(0x2d5f93), cloth=paint(express?0x25418c:0x2c3c86,5);
   const smooth=t=>{t=max(0,min(1,t));return t*t*(3-2*t);};
   // Plan of the desk: the wings turn back towards the driver.
-  const lip=z=>17.06+D-.2*smooth((abs(z-W*.6)-.62)/.5);
+  // On the expresses it runs in flat facets, the left ones towards the lever.
+  const edge=[[-1.36,17.24],[-.95,17.33],[-.52,17.53],[-.17,17.61],[.1,17.61],[.35,17.61],[.6,17.61],[.85,17.61],[1.09,17.52],[1.36,17.4]];
+  const facet=z=>{let i=1;while(i<edge.length-1&&z>edge[i][0])i++;return [edge[i-1],edge[i]];};
+  const lip=express?z=>{const [[a,p],[b,q]]=facet(z);return p+(q-p)*(z-a)/(b-a);}:z=>17.06-.2*smooth((abs(z-W*.6)-.62)/.5);
   const half=express?1.36:1.35, far=express?18.96:17.6;
   const section=z=>{
     const x=lip(z), wing=smooth((abs(z-W*.6)-.62)/.5), h=1-.35*wing;
-    const taper=express?1.0:1;
+    if(express) return [[x+.05,.3],[x+.03,.78],[x,.80],[x-.005,.835],[x+.02,.862],[x+.30,.886],[x+.33,.893],
+      [x+.50,1.213],[x+.47,1.226],[x+.54,1.232],[18.3,1.2],[far,1.12]];
     return [[x+.05,.3],[x+.03,.78],[x,.80],[x-.005,.835],[x+.02,.862],[x+.27,.915],[x+.3,.925],
-      [x+.415,.925+.215*h],[x+.4,.945+.225*h],[x+.44,.955+.228*h],[17.52+D*taper,.95+.228*h],[far,.95+.2*h]];
+      [x+.415,.925+.215*h],[x+.4,.945+.225*h],[x+.44,.955+.228*h],[17.52,.95+.228*h],[far,.95+.2*h]];
   };
-  const zs=[-1,-.86,-.7,-.55,-.4,-.25,-.1,.05,.2,.35,.5,.65,.8,.93,1].map(t=>t*half);
+  const zs=express?edge.map(e=>e[0]):[-1,-.86,-.7,-.55,-.4,-.25,-.1,.05,.2,.35,.5,.65,.8,.93,1].map(t=>t*half);
   // Rows run to the driver's left so the outside of the skin faces up.
   k.grid(zs.slice().reverse().map(z=>section(z).map(([x,y],i,a)=>{
     // Follow the narrowing nose under the windscreen.
@@ -254,77 +258,151 @@ export function drivingCab(T,parent,material,{express,wheel}) {
     return [x,y,z*pull];
   })),(i,j)=>j<2?desk:j<4?hood:j<6?top:j<7?panel:hood,{crease:34});
   // Bezels stand a little proud of the instrument slope.
-  const slope=.49, face=(z,u,out)=>[17.06+D+.3575+u*sin(slope)-out*cos(slope),1.0325+u*cos(slope)+out*sin(slope),z];
+  const slope=.49, deep=express?.4365:.3575, high=express?1.093:1.0325;
+  const face=(z,u,out)=>[17.06+D+deep+u*sin(slope)-out*cos(slope),high+u*cos(slope)+out*sin(slope),z];
   for(const d of [-.25,.25]) {
     const ring=(w,h,o)=>[[-w,-h],[w,-h],[w,h],[-w,h]].map(([z,u])=>face(W+d+z,u,o));
     k.grid([ring(.247,.119,0),ring(.247,.119,.026),ring(.232,.106,.026),ring(.229,.103,.012)].map(r=>[...r,r[0]]),black,{crease:20});
     k.fan(ring(.24,.112,.01),black);
   }
-  // Two pressure gauges on the left, a dark monitor on the right wing and
-  // rows of guarded switches between them.
-  const normal=[-cos(slope),sin(slope),0];
-  for(const [i,z] of [W-.735,W-.58].entries()) {
-    const o=face(z,.02,0);
-    knob(o,normal,[[0,.074],[.022,.074],[.024,.066],[.012,.063],[.012,0]],i=>i<2?steel:i<3?black:white,18);
-    for(let j=0;j<9;j++) {const a=(j/8*1.5-.25)*PI;const p=face(z-cos(a)*.052,.02+sin(a)*.052,.0135);knob(p,normal,[[0,.004],[.001,0]],black,3);}
-    const a=(i?.62:.95)*PI*.9;
-    k.tube([face(z,.02,.016),face(z-cos(a)*.047,.02+sin(a)*.047,.016)],.0028,red,4);
-    k.lathe(face(z,.02,.013),normal,[[0,.007],[.006,.006],[.007,0]],black,8);
-  }
-  {
-    const box=(z,u,w,h,o,m)=>{const v=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>face(z+a,u+b,o)), r=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>face(z+a,u+b,0));k.grid([[...r,r[0]],[...v,v[0]]],m,{crease:20});k.fan(v,m);};
-    box(W+.572,.0,.068,.09,.05,black);
-    // Four pictures from the platform and saloon cameras.
-    for(let i=0;i<4;i++) box(W+.572+(i%2?.031:-.031),.002+(i>1?.038:-.038),.029,.035,.053,paint([0x75868f,0x8d9690,0x6a7a86,0x9a958a][i]));
-    for(let i=0;i<4;i++) {
-      box(W-.74+i*.055,-.082,.018,.012,.014,[green,white,amber,black][i]);
-    }
-  }
   // Work surface: buttons, radio handset, key, deadman pedal.
-  const surface=(x,z,h=0)=>[x,.862+(x-lip(z)-.02)*.212+h,z];
+  const surface=(x,z,h=0)=>[x,.862+(x-lip(z)-.02)*(express?.0857:.212)+h,z];
   const button=(u,z,r,m)=>{const p=surface(lip(z)+u,z);knob(p,[-.2,1,0],[[.004,r*1.4],[.009,r],[.024,r*.92],[.026,0]],i=>i<1?steel:m,9);};
   // Engraved plates carry the controls: a pale outline on black.
   const plateAt=(z,u0,u1,w)=>{
     const at=(u,d,h)=>surface(lip(W)+u,z+d,h);
     for(const [e,h,m] of [[0,.003,trim],[.005,.0045,black]]) k.quad(at(u0+e,-w+e,h),at(u0+e,w-e,h),at(u1-e,w-e,h),at(u1-e,-w+e,h),m);
   };
-  // The metro handle stands on the right, so its switches sit to the left.
-  const mid=wheel?W+.48:W-.34, colours=[red,amber,green,white,blue];
-  plateAt(mid,.04,.25,.155);
-  for(let i=0;i<5;i++) {
-    button(.21,mid-.115+i*.057,.017,colours[i]);
-    if(i) button(.15,mid-.115+i*.057,.014,[black,white,black,green,red][i]);
+  if(express) {
+    // The desk of the expresses, after a photograph of a crew member at work:
+    // one gauge and round keys on the left facet, a screen over a switch
+    // strip, the two main screens, a key block and the radio screen.
+    const on=(z,u,out)=>{
+      const [[a,p],[b,q]]=facet(z), m=(q-p)/(b-a), c=cos(slope), l=Math.hypot(1,m*c);
+      return [lip(z)+deep+u*sin(slope)-out*c/l,high+u*c+out*sin(slope)/l,z+out*m*c/l];
+    };
+    const out=(z,u)=>{const a=on(z,u,0),b=on(z,u,1);return b.map((v,i)=>v-a[i]);};
+    const box=(z,u,w,h,o,m,side=true)=>{
+      const ring=d=>[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>on(z+a,u+b,d)), v=ring(o);
+      if(side) k.grid([ring(0),v].map(q=>[...q,q[0]]),m,{crease:20});
+      k.fan(v,m);
+    };
+    const round=(z,u,r,m,n=10)=>knob(on(z,u,.004),out(z,u),[[0,r*1.35],[.006,r*1.3],[.007,r],[.02,r*.92],[.022,0]],i=>i<2?steel:m,n);
+    const key=(z,u)=>{round(z,u,.015,steel,8);box(z,u,.005,.017,.034,steel);};
+    const tag=(z,u,w=.02)=>box(z,u,w,.006,.0055,trim,false);
+    const glass=paint(0x10181d), lamp=paint(0x35d06a), orange=paint(0xe89a1f), scarlet=paint(0xc8322c);
+    // Left facet: gauge, two keys, lamps.
+    box(-.735,-.045,.175,.17,.004,black);
+    knob(on(-.7,.045,.004),out(-.7,.045),[[0,.062],[.02,.062],[.022,.054],[.012,.052],[.012,0]],i=>i<2?steel:i<3?black:white,20);
+    for(let j=0;j<9;j++) {const a=(j/8*1.5-.25)*PI;box(-.7-cos(a)*.042,.045+sin(a)*.042,.003,.003,.0175,black,false);}
+    k.tube([on(-.7,.045,.02),on(-.728,.074,.02)],.0026,red,4);
+    box(-.82,.07,.03,.022,.007,white,false);
+    key(-.82,.0); key(-.61,-.045);
+    round(-.69,-.075,.016,orange);
+    round(-.81,-.15,.016,orange); round(-.74,-.135,.016,lamp); round(-.665,-.13,.016,orange);
+    for(const [z,u] of [[-.82,-.035],[-.69,-.108],[-.61,-.08],[-.81,-.182],[-.74,-.167],[-.665,-.162]]) tag(z,u);
+    // Left screen with the state of the set, and the strip below it.
+    const screen=(z,w)=>{box(z,0,w,.119,.02,black);box(z,0,w-.03,.098,.021,glass,false);
+      for(let i=0;i<5;i++) for(const s of [-1,1]) box(z+s*(w-.014),-.07+i*.035,.007,.008,.023,trim,false);};
+    screen(-.345,.15);
+    for(let i=0;i<7;i++) box(-.31,.066-i*.021,.07,.005,.0222,i%3?paint(0xb9a767):orange,false);
+    for(let i=0;i<3;i++) box(-.42,.06-i*.052,.024,.019,.0222,paint(0x6d4a48),false);
+    box(-.345,-.168,.15,.036,.004,black);
+    key(-.45,-.165); round(-.375,-.165,.015,scarlet);
+    for(const z of [-.305,-.24]) {box(z,-.165,.024,.021,.012,steel);box(z,-.165,.019,.016,.014,paint(0x1f9a78),false);}
+    // Key block right of the main screens: brake bars, stop key, two rows.
+    box(.955,-.02,.1,.15,.004,black);
+    for(let i=0;i<4;i++) box(.885,.03+i*.02,.007,.009,.008,[lamp,orange,orange,scarlet][i],false);
+    round(.94,.055,.016,scarlet); box(1.01,.07,.008,.03,.008,white,false);
+    for(let j=0;j<3;j++) for(let i=0;i<6;i++) box(.88+i*.03,-.035-j*.042,.011,.014,.012,j===2&&i>3?orange:panel);
+    // Radio and timetable screen on the right.
+    screen(1.2,.13);
+    box(1.2,.065,.085,.008,.0222,white,false); box(1.18,.035,.06,.004,.0222,trim,false);
+    box(1.2,-.078,.095,.012,.0222,paint(0x3f7fd0),false);
+    box(1.2,-.168,.13,.036,.004,black); round(1.13,-.165,.016,scarlet); key(1.27,-.165); box(1.2,-.165,.02,.018,.012,white);
+    // Document box in front of the main screens with the day's papers.
+    const f=17.06+D;
+    pad([[f+.05,.85],[f+.05,.945],[f+.07,.955],[f+.34,.985],[f+.34,.86]],W-.19,W+.25,0,black);
+    const sheet=(z,w,h,turn)=>{
+      const at=(a,b,o)=>{const u=a*cos(turn)-b*sin(turn),v=a*sin(turn)+b*cos(turn);return [f+.2+u,.9695+u*.111+o,z+v];};
+      k.quad(at(-h,-w,.003),at(-h,w,.003),at(h,w,.003),at(h,-w,.003),white);
+      for(const [i,m] of [trim,trim,red,trim,red].entries()) k.quad(...[[0,-.8],[0,.6-i*.1],[1,.6-i*.1],[1,-.8]].map(([a,b])=>at(h*(.7-i*.32)+a*.003,b*w,.0045)),m);
+    };
+    sheet(W-.08,.1,.12,.03); sheet(W+.135,.1,.12,-.04);
+    // Small switches on the face of the box.
+    for(const z of [W-.13,W-.08,W+.05]) knob([f+.05,.905,z],[-1,0,0],[[0,.014],[.012,.012],[.026,.011],[.027,0]],i=>i<1?steel:hood,8);
+    k.tube([[f+.08,.95,W-.165],[f+.05,1.03,W-.17]],.007,black,5);
+    knob([f+.052,1.02,W-.17],[-.3,1,0],[[0,.008],[.01,.014],[.03,.013],[.036,0]],black,8);
+    // Lever plate: quadrant of the main lever and the short direction handle.
+    for(const [e,h,m] of [[0,.003,trim],[.004,.006,black]]) k.quad(...[[.04,-.3],[.04,.09],[.28,.09],[.28,-.3]].map(([u,z])=>surface(lip(z)+u+(u<.1?e:-e),z+(z<0?e:-e),h)),m);
+    const px=lip(-.2)+.15, py=.875;
+    for(const s of [-1,1]) pad(Array.from({length:7},(_,i)=>{const a=i/6*PI;return [px+.075*cos(a),py+.038*sin(a)];}),-.2+s*.022-.007,-.2+s*.022+.007,0,hood);
+    for(let i=0;i<5;i++) k.box(px-.06+i*.03,py+.012,-.158,.004,.004,.02,i===4?red:white,0);
+    for(const [u,z] of [[.1,-.265],[.24,-.1]]) k.box(lip(z)+u,.869+u*.0857,z,.03,.004,.045,white,0);
+    k.lathe([lip(-.03)+.15,.87,-.03],[-.1,1,0],[[0,.02],[.012,.018],[.02,.01],[.05,.01],[.06,.022],[.085,.02],[.092,0]],black,10);
+    // Tablet with the working timetable on a jointed arm over the desk.
+    k.tube([[18.12,1.225,-.48],[18.1,1.26,-.44],[18.1,1.262,-.3],[18.085,1.3,-.21]],.011,black,5);
+    pad([[18.035,1.225],[18.047,1.22],[18.1,1.385],[18.088,1.39]],-.32,-.08,0,black);
+    k.quad([18.0365,1.235,-.31],[18.0365,1.235,-.09],[18.0855,1.383,-.09],[18.0855,1.383,-.31],paint(0x31424a));
+  } else {
+    // Two pressure gauges on the left, a dark monitor on the right wing and
+    // rows of guarded switches between them.
+    const normal=[-cos(slope),sin(slope),0];
+    for(const [i,z] of [W-.735,W-.58].entries()) {
+      const o=face(z,.02,0);
+      knob(o,normal,[[0,.074],[.022,.074],[.024,.066],[.012,.063],[.012,0]],i=>i<2?steel:i<3?black:white,18);
+      for(let j=0;j<9;j++) {const a=(j/8*1.5-.25)*PI;const p=face(z-cos(a)*.052,.02+sin(a)*.052,.0135);knob(p,normal,[[0,.004],[.001,0]],black,3);}
+      const a=(i?.62:.95)*PI*.9;
+      k.tube([face(z,.02,.016),face(z-cos(a)*.047,.02+sin(a)*.047,.016)],.0028,red,4);
+      k.lathe(face(z,.02,.013),normal,[[0,.007],[.006,.006],[.007,0]],black,8);
+    }
+    {
+      const box=(z,u,w,h,o,m)=>{const v=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>face(z+a,u+b,o)), r=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>face(z+a,u+b,0));k.grid([[...r,r[0]],[...v,v[0]]],m,{crease:20});k.fan(v,m);};
+      box(W+.572,.0,.068,.09,.05,black);
+      // Four pictures from the platform and saloon cameras.
+      for(let i=0;i<4;i++) box(W+.572+(i%2?.031:-.031),.002+(i>1?.038:-.038),.029,.035,.053,paint([0x75868f,0x8d9690,0x6a7a86,0x9a958a][i]));
+      for(let i=0;i<4;i++) {
+        box(W-.74+i*.055,-.082,.018,.012,.014,[green,white,amber,black][i]);
+      }
+    }
+    // The metro handle stands on the right, so its switches sit to the left.
+    const mid=W-.34, colours=[red,amber,green,white,blue];
+    plateAt(mid,.04,.25,.155);
+    for(let i=0;i<5;i++) {
+      button(.21,mid-.115+i*.057,.017,colours[i]);
+      if(i) button(.15,mid-.115+i*.057,.014,[black,white,black,green,red][i]);
+    }
+    // Large mushroom: emergency stop beside the switches.
+    { const p=surface(lip(mid)+.085,mid-.1); knob(p,[-.2,1,0],[[0,.034],[.014,.034],[.02,.02],[.036,.02],[.04,.037],[.055,.034],[.062,.018],[.063,0]],i=>i<2?amber:red,14); }
+    {
+      // Notched plate of the main handle, the reverser and two start buttons.
+      const z=W+.33;
+      plateAt(z,.02,.26,.16);
+      const strip=(u0,u1,d,w,m)=>k.quad(...[[u0,d-w],[u0,d+w],[u1,d+w],[u1,d-w]].map(([u,e])=>surface(lip(W)+u,z+e,.006)),m);
+      for(const d of [-.115,-.045]) strip(.05,.24,d,.0015,white);
+      for(let i=0;i<9;i++) strip(.055+i*.0225,.0575+i*.0225,-.055,.007,white);
+      strip(.12,.22,.05,.008,hood);
+      const p=surface(lip(W)+.17,z+.05);
+      k.tube([p,[p[0]-.01,p[1]+.075,p[2]]],.007,steel,5);
+      knob([p[0]-.01,p[1]+.07,p[2]],[0,1,0],[[0,.008],[.01,.018],[.026,.018],[.036,0]],black,10);
+      for(const d of [.03,.09]) button(.065,z+d,.018,d<.05?green:white);
+      // Grab rail along the front edge.
+      k.tube([[lip(W)-.004,.79,W-.4],[lip(W)-.045,.8,W-.4],[lip(W)-.045,.8,W+.4],[lip(W)-.004,.79,W+.4]],.013,steel,6);
+    }
+    { const hz=W-.63, [x,y,z]=surface(lip(hz)+.12,hz);
+      k.box(x,y+.012,z,.21,.024,.075,black,0);
+      pad([[x-.1,y+.03],[x+.1,y+.045],[x+.1,y+.068],[x+.06,y+.074],[x-.06,y+.058],[x-.1,y+.056]],z-.022,z+.022,0,black);
+      k.tube([[x-.1,y+.02,z],[x-.15,y+.01,z-.04],[x-.13,y+.01,z-.1],[x-.05,y+.005,z-.13]],.006,black,4); }
+    // Timetable holder with a sheet of paper.
+    { const x=lip(W)+.13,y=.925;
+      pad([[x-.085,y-.02],[x+.09,y+.026],[x+.09,y+.03],[x-.085,y-.016]],W-.09,W+.1,0,white);
+      for(let i=0;i<5;i++) k.box(x-.05+i*.03,y+.0035+i*.0078-.008,W+.005,.004,.002,.14,trim,0);
+    }
+    // Microphone on a sprung neck, bowing over the switches.
+    { const z=W-.18,x=lip(W)+.24;
+      k.tube([[x,.915,z],[x-.02,.965,z],[x-.06,.99,z+.015],[x-.1,.985,z+.035],[x-.135,.965,z+.055]],.007,steel,5);
+      knob([x-.13,.968,z+.052],[-.8,-.4,.35],[[0,.009],[.008,.014],[.04,.014],[.046,0]],black,8); }
   }
-  // Large mushroom: emergency stop beside the switches.
-  { const p=surface(lip(mid)+.085,mid-.1); knob(p,[-.2,1,0],[[0,.034],[.014,.034],[.02,.02],[.036,.02],[.04,.037],[.055,.034],[.062,.018],[.063,0]],i=>i<2?amber:red,14); }
-  if(!wheel) {
-    // Notched plate of the main handle, the reverser and two start buttons.
-    const z=W+.33;
-    plateAt(z,.02,.26,.16);
-    const strip=(u0,u1,d,w,m)=>k.quad(...[[u0,d-w],[u0,d+w],[u1,d+w],[u1,d-w]].map(([u,e])=>surface(lip(W)+u,z+e,.006)),m);
-    for(const d of [-.115,-.045]) strip(.05,.24,d,.0015,white);
-    for(let i=0;i<9;i++) strip(.055+i*.0225,.0575+i*.0225,-.055,.007,white);
-    strip(.12,.22,.05,.008,hood);
-    const p=surface(lip(W)+.17,z+.05);
-    k.tube([p,[p[0]-.01,p[1]+.075,p[2]]],.007,steel,5);
-    knob([p[0]-.01,p[1]+.07,p[2]],[0,1,0],[[0,.008],[.01,.018],[.026,.018],[.036,0]],black,10);
-    for(const d of [.03,.09]) button(.065,z+d,.018,d<.05?green:white);
-    // Grab rail along the front edge.
-    k.tube([[lip(W)-.004,.79,W-.4],[lip(W)-.045,.8,W-.4],[lip(W)-.045,.8,W+.4],[lip(W)-.004,.79,W+.4]],.013,steel,6);
-  }
-  { const hz=wheel?W-.5:W-.63, [x,y,z]=surface(lip(hz)+.12,hz);
-    k.box(x,y+.012,z,.21,.024,.075,black,0);
-    pad([[x-.1,y+.03],[x+.1,y+.045],[x+.1,y+.068],[x+.06,y+.074],[x-.06,y+.058],[x-.1,y+.056]],z-.022,z+.022,0,black);
-    k.tube([[x-.1,y+.02,z],[x-.15,y+.01,z-.04],[x-.13,y+.01,z-.1],[x-.05,y+.005,z-.13]],.006,black,4); }
-  // Timetable holder with a sheet of paper.
-  { const x=lip(W)+.13,y=.925;
-    pad([[x-.085,y-.02],[x+.09,y+.026],[x+.09,y+.03],[x-.085,y-.016]],W-.09,W+.1,0,white);
-    for(let i=0;i<5;i++) k.box(x-.05+i*.03,y+.0035+i*.0078-.008,W+.005,.004,.002,.14,trim,0);
-  }
-  // Microphone on a sprung neck, bowing over the switches.
-  { const z=W-.18,x=lip(W)+.24;
-    k.tube([[x,.915,z],[x-.02,.965,z],[x-.06,.99,z+.015],[x-.1,.985,z+.035],[x-.135,.965,z+.055]],.007,steel,5);
-    knob([x-.13,.968,z+.052],[-.8,-.4,.35],[[0,.009],[.008,.014],[.04,.014],[.046,0]],black,8); }
   // Knee space, foot rest and pedal; floor and linings.
   k.box(17.3+D,.16,W,.24,.03,.7,steel,0);
   k.box(17.22+D,.2,W+.12,.16,.02,.12,black,0);
@@ -338,17 +416,26 @@ export function drivingCab(T,parent,material,{express,wheel}) {
   // Over the windscreen: lined header, switch row, speaker and a sun blind.
   const hx=express?17.6:17.5;
   k.box(hx,2.18,0,.05,.36,2.72,lining,0);
-  k.box(hx-.04,2.23,W-.05,.04,.17,.92,panel,0);
-  // Two rows of illuminated push buttons, as over most Korean desks.
-  for(let j=0;j<2;j++) for(let i=0;i<8;i++) knob([hx-.06,2.265-j*.07,W-.4+i*.1],[-1,0,0],[[.008,.021],[.01,.015],[.024,.014],[.026,0]],
-    q=>q<1?steel:[green,red,green,green,red,green,amber,black][(i+j*3)%8],8);
   for(let i=0;i<6;i++) k.box(hx-.028,2.17+i*.02,-.72,.006,.008,.26,black,0);
-  k.box(hx-.04,2.03,W+.02,.02,.06,.9,paint(0x4c575e),0);
-  k.tube([[hx-.04,1.995,W-.43],[hx-.04,1.995,W+.47]],.007,steel,5);
+  if(!express) {
+    k.box(hx-.04,2.23,W-.05,.04,.17,.92,panel,0);
+    // Two rows of illuminated push buttons, as over most Korean desks.
+    for(let j=0;j<2;j++) for(let i=0;i<8;i++) knob([hx-.06,2.265-j*.07,W-.4+i*.1],[-1,0,0],[[.008,.021],[.01,.015],[.024,.014],[.026,0]],
+      q=>q<1?steel:[green,red,green,green,red,green,amber,black][(i+j*3)%8],8);
+    k.box(hx-.04,2.03,W+.02,.02,.06,.9,paint(0x4c575e),0);
+    k.tube([[hx-.04,1.995,W-.43],[hx-.04,1.995,W+.47]],.007,steel,5);
+  }
   if(express) {
     // Lined pillars either side of the wide windscreen, and the wiper parked
     // along its foot.
-    for(const s of [-1,1]) k.at({sz:s},()=>pad([[18.64,1.05],[18.78,1.05],[17.84,2.44],[17.66,2.44]],1.08,1.17,0,hood));
+    for(const s of [-1,1]) k.at({sz:s},()=>{
+      pad([[18.6,1.08],[18.8,1.08],[17.86,2.44],[17.62,2.44]],1.1,1.34,.05,lining);
+      pad([[18.66,1.05],[18.78,1.05],[17.84,2.44],[17.7,2.44]],1.06,1.1,0,hood);
+    });
+    // Fabric blind drawn a little way down the glass.
+    const cover=paint(0x8d8e90,5);
+    k.quad([17.94,2.08,-1.06],[17.94,2.08,1.06],[17.7,2.42,1.06],[17.7,2.42,-1.06],cover);
+    k.tube([[17.94,2.08,-1.06],[17.94,2.08,1.06]],.012,steel,5);
     k.tube([[18.93,1.165,-.72],[18.9,1.19,-.1],[18.86,1.2,.62]],.011,black,5);
     k.tube([[18.96,1.1,-.1],[18.9,1.195,-.1]],.013,black,5);
   }
@@ -369,16 +456,13 @@ export function drivingCab(T,parent,material,{express,wheel}) {
   // Power and brake handle. Forward is power, back is brake.
   const h=interiorKit(T,material), {k:q}=h;
   const grip=h.paint(0x15191d), chrome=h.paint(0xb9c3c8,3);
-  const pivot=new T.Group(), hz=wheel?W-.3:W+.25;
+  const pivot=new T.Group(), hz=express?-.2:W+.25;
   pivot.name='metro-cab-handle';
   pivot.position.set(lip(hz)+.15,.875,1.7+hz);
-  if(wheel) {
-    // The first high-speed sets set the traction effort with a small wheel.
-    const r=.088;
-    q.tube(Array.from({length:21},(_,i)=>{const a=i/20*2*PI;return [r*cos(a),.1,r*sin(a)];}),.012,grip,7);
-    for(let i=0;i<3;i++) {const a=i*2*PI/3;q.tube([[0,.092,0],[r*cos(a),.1,r*sin(a)]],.008,chrome,5);}
-    q.lathe([0,-.02,0],[0,1,0],[[0,.045],[.03,.043],[.045,.02],[.1,.018],[.125,.022],[.13,0]],i=>i<2?grip:chrome,14);
-    q.lathe([r,.1,0],[0,1,0],[[0,.01],[.02,.012],[.05,.018],[.066,.012],[.068,0]],grip,10);
+  if(express) {
+    // A long lever in a quadrant at the driver's left hand.
+    q.tube([[0,0,0],[-.012,.1,0],[-.03,.17,0]],.0085,grip,7);
+    q.lathe([-.028,.16,0],[-.2,1,0],[[0,.01],[.012,.016],[.04,.017],[.062,.012],[.066,0]],grip,12);
   } else {
     q.lathe([0,-.02,0],[0,1,0],[[0,.05],[.025,.048],[.035,.018],[.14,.014],[.142,0]],i=>i<2?grip:chrome,14);
     q.lathe([0,.145,-.075],[0,0,1],[[0,0],[.004,.017],[.02,.022],[.075,.018],[.13,.022],[.146,.017],[.15,0]],grip,12);
@@ -392,10 +476,9 @@ export function drivingCab(T,parent,material,{express,wheel}) {
     const d=speed-last; last=speed;
     const goal=abs(d)<.004?0:d>0?1:-1;
     lean+=(goal-lean)*.14;
-    if(wheel) pivot.rotation.y=-lean*1.5; else pivot.rotation.z=-lean*.42;
+    pivot.rotation.z=-lean*.42;
     return lean;
   }
-  // Speed sits before the driver's right hand on the metro, left on the first
-  // high-speed sets.
-  return {plates:(wheel?[-.25,.25]:[.25,-.25]).map(d=>face(W+d+1.7,0,.013)),slope,drive};
+  // Speed is the right screen on the metro and the left one on the expresses.
+  return {plates:(express?[-.25,.25]:[.25,-.25]).map(d=>face(W+d+1.7,0,.013)),slope,drive};
 }

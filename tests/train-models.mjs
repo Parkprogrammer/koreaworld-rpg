@@ -62,7 +62,7 @@ for (const express of [false, true]) { const count = {}; for (const level of ['f
   }
   for (const brand of ['ktx', undefined]) { const n = parts(saloon(THREE, metal, { brand, accent: 0x155194 })); assert.ok(n < 9500, `saloon ${brand} ${n}`); }
   for (const express of [false, true]) {
-    const g = new THREE.Group(), cab = drivingCab(THREE, g, metal, { express, wheel: express }), eye = cabEye(express); g.updateMatrixWorld(true);
+    const g = new THREE.Group(), cab = drivingCab(THREE, g, metal, { express }), eye = cabEye(express); g.updateMatrixWorld(true);
     assert.ok(parts(g.children[0]) < 4000); g.position.z = -1.7; g.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(new THREE.Vector3(eye.x, eye.y, eye.z), new THREE.Vector3(1, -.1, 0).normalize());
     assert.equal(ray.intersectObject(g, true).length, 0, 'the desk stays below the track ahead');
