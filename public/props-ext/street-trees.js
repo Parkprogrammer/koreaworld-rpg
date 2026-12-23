@@ -90,9 +90,29 @@ export function createStreetTrees({ THREE }, scene) {
     return g;
   }
 
+  // The pooled pines: a card is a metre wide and 20 pixels on the screen from about 22 m, where its needles and the gaps between them melt into
+  // one round pad that reads as a giant leaf. The streamer fills the small mips up on top of that (shrunk), which saves crowns a kilometre off.
+  // Here a sharper mip is read, the gaps stay open, and the fill is weaker: the crown covers about as much sky as the detailed one beside it.
+  // Needles are also not lit from behind like a broad leaf, which had turned them light green.
+  const plain = new WeakMap(); // crown: [hook, key] before this change
+  function needles(crown) {
+    if (plain.has(crown)) return;
+    const hook = crown.onBeforeCompile, key = crown.customProgramCacheKey();
+    plain.set(crown, [hook, key]);
+    crown.onBeforeCompile = (s, renderer) => {
+      hook.call(crown, s, renderer);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <map_fragment>', 'vec4 sampledDiffuseColor=texture2D(map,vMapUv,-1.5);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.15)*1.3,0.,1.);diffuseColor*=sampledDiffuseColor;')
+        .replace('1.+.42*smoothstep(.002,.022,shrunk)+2.2*', '1.+')
+        .replace('float thin=', 'float thin=.2*').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular*=.12;');
+    };
+    crown.customProgramCacheKey = () => key + '-pool-needles';
+    crown.needsUpdate = true;
+  }
+
   // needles: thin needles melt into blobs in the smaller mips, so read a sharper one and keep only what is well covered
   function bark(crown, map, normals, needles) {
-    const m = crown.clone(), before = crown.onBeforeCompile, key = crown.customProgramCacheKey();
+    const m = crown.clone(), [before, key] = plain.get(crown) || [crown.onBeforeCompile, crown.customProgramCacheKey()];
     m.emissive = crown.emissive; // the night fill (environment.js) is set on the crown for each time of day; a copy would keep the hour it was made
     m.onBeforeCompile = (s, renderer) => {
       before.call(m, s, renderer);
@@ -197,6 +217,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   function findPools() {
     const root = scene.children.find(o => o.name === 'chunk-streamer');
     for (const im of root?.children || []) if (im.treeSlot) pools[im.treeSlot] = im;
+    if (pools.pineC) needles(pools.pineC.material);
   }
   const crownOf = list => list.map(s => pools[s + 'T'] && pools[s + 'C']).find(Boolean)?.material;
 
