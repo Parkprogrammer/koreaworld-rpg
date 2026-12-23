@@ -32,7 +32,6 @@ import {
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
-import { restGeometry } from '../public/lib/geometry-rest.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
 import { HAN_RIVER_SPINE, HAN_PAL, tSeoulNight } from './hanriver.js';
 import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
@@ -307,7 +306,7 @@ export function buildOvMesh(scene, ov, o = {}) {
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); fillGridIdx(idx, nx - 1, nz - 1, o.kr ? null : (i, j) => quadFlip(H, CV, j * nx + i, nx));
   if (o.mask) o.mask(idx);
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
-  geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3)); restGeometry(geo, false); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 페이지 밖에 둔다, 가림은 인덱스로만
+  geo.setIndex(iA); geo.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, idx), 3));
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
   // One row-major draw for the overview. Bound the *whole* field across
   // X and height, then reject only complete rows outside a camera plane.
