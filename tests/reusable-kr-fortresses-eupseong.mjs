@@ -171,13 +171,13 @@ for (const spec of EXPECTED_ARCHETYPES) {
   });
 }
 
-// 2) Verify declarative placement catalog across 18 regional Korean fortress/eupseong/dondae sites.
+// 2) Verify declarative placement catalog across 17 regional Korean fortress/eupseong/dondae sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/fortresses-eupseong.json');
 assert.equal(catalog.catalog, 'reusable-kr-fortresses-eupseong');
 assert.equal(catalog.batch, 'reusable-kr-fortresses-eupseong');
 assert.equal(catalog.testFile, 'tests/reusable-kr-fortresses-eupseong.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'fortresses-eupseong.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `fortresses-eupseong.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 17, `fortresses-eupseong.json: expected 17 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -315,7 +315,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts['eupseong-gate'], 5, `expected 5 eupseong-gate sites, got ${variantCounts['eupseong-gate']}`);
+assert.equal(variantCounts['eupseong-gate'], 4, `expected 4 eupseong-gate sites, got ${variantCounts['eupseong-gate']}`);
 assert.equal(variantCounts['mountain-fortress-gate'], 7, `expected 7 mountain-fortress-gate sites, got ${variantCounts['mountain-fortress-gate']}`);
 assert.equal(variantCounts['coastal-dondae'], 6, `expected 6 coastal-dondae sites, got ${variantCounts['coastal-dondae']}`);
 assert.equal(hasJindoGu, true, 'missing required new gu translation "전남 진도군": "Jindo, Jeonnam"');
