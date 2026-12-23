@@ -1501,7 +1501,7 @@ export function* landmarkSteps({
     if (e.groves) for (const g of e.groves) g.free();
     e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
-    else for (const child of e.nearGroup.children) child.geometry.dispose();
+    else e.nearGroup.traverse(o => o.geometry?.dispose());
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
     e.detailParts = e.showFar = e.strips = null;
