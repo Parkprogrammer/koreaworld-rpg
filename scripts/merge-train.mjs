@@ -12,9 +12,9 @@ import { appendFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
 
-export // Works on branches that are older than the script too.
+export const label = 'ready to merge';
+// Works on branches that are older than the script too.
 const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
-const label = 'ready to merge';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
