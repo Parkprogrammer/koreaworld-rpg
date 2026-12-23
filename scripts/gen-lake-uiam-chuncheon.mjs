@@ -53,13 +53,13 @@ K.in(.8, 0, 4.55, 0, () => {
 });
 // round plaza with radial paving, garden beds, lamps and benches
 {
-  const c = [2, 16], n = 40, rings = [[0, 2.2], [2.2, 4.2], [4.2, 6.6], [6.6, 8.4]];
-  for (const [i0, i1] of rings) for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.q(P(c, i0, a, .02), P(c, i1, a, .02), P(c, i1, b, .02), P(c, i0, b, .02), (i0 === 4.2 ? i % 4 < 2 : i % 2) ? '#a98a68' : PAVE); }
-  for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.q(P(c, 8.4, a, -3), P(c, 8.4, b, -3), P(c, 8.4, b, .02), P(c, 8.4, a, .02), BASE); }
+  const c = [2, 14.4], n = 40, rings = [[0, 2.2], [2.2, 4], [4, 5.9], [5.9, 7.2]];
+  for (const [i0, i1] of rings) for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.q(P(c, i0, a, .02), P(c, i1, a, .02), P(c, i1, b, .02), P(c, i0, b, .02), (i0 === 4 ? i % 4 < 2 : i % 2) ? '#a98a68' : PAVE); }
+  for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.q(P(c, 7.2, a, -3), P(c, 7.2, b, -3), P(c, 7.2, b, .02), P(c, 7.2, a, .02), BASE); }
   for (let k = 0; k < 3; k++) K.cyl(c[0], c[1], .02 + k * .22, .24 + k * .22, 1.7 - k * .4, 1.6 - k * .4, 16, k % 2 ? '#c7b89d' : '#8d8273');
   K.cyl(c[0], c[1], .6, 1.5, .95, .7, 10, '#5a7942');
-  for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, p = P(c, 7.7, a, 0); if (Math.cos(a) < -.6) continue; K.in(p[0], 0, p[2], a, () => { if (i % 2) { K.box(-.9, .9, .42, .5, -.24, .24, '#8a6440', 'nsewtb'); for (const x of [-.65, .65]) K.box(x - .08, x + .08, 0, .42, -.2, .2, '#8d8577', 'nsew'); } else { K.cyl(0, 0, 0, 3.4, .08, .055, 8, '#4a4038', { cap: false }); K.cyl(0, 0, 3.4, 3.5, .1, .3, 8, '#4a4038'); K.cyl(0, 0, 3.86, 4.1, .34, .05, 8, '#4a4038', { under: true }); for (let j = 0; j < 6; j++) { const u = j / 6 * TAU, v = (j + 1) / 6 * TAU; K.glow([Math.cos(u) * .2, 3.5, Math.sin(u) * .2], [Math.cos(v) * .2, 3.5, Math.sin(v) * .2], [Math.cos(v) * .24, 3.88, Math.sin(v) * .24], [Math.cos(u) * .24, 3.88, Math.sin(u) * .24], '#ffe6b4'); } } }); }
-  for (let i = 0; i < 26; i++) { const a = lerp(-2.2, 2.2, i / 25); if (Math.abs(a) < .35) continue; const p = P(c, 9.1, a, 0); K.cyl(p[0], p[2], -1.5, .75, .62, .42, 7, i % 3 ? '#4e6b3a' : '#5d7a42', { off: i }); }
+  for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, p = P(c, 6.7, a, 0); if (Math.cos(a) < -.6) continue; K.in(p[0], 0, p[2], a, () => { if (i % 2) { K.box(-.9, .9, .42, .5, -.24, .24, '#8a6440', 'nsewtb'); for (const x of [-.65, .65]) K.box(x - .08, x + .08, 0, .42, -.2, .2, '#8d8577', 'nsew'); } else { K.cyl(0, 0, 0, 3.4, .08, .055, 8, '#4a4038', { cap: false }); K.cyl(0, 0, 3.4, 3.5, .1, .3, 8, '#4a4038'); K.cyl(0, 0, 3.86, 4.1, .34, .05, 8, '#4a4038', { under: true }); for (let j = 0; j < 6; j++) { const u = j / 6 * TAU, v = (j + 1) / 6 * TAU; K.glow([Math.cos(u) * .2, 3.5, Math.sin(u) * .2], [Math.cos(v) * .2, 3.5, Math.sin(v) * .2], [Math.cos(v) * .24, 3.88, Math.sin(v) * .24], [Math.cos(u) * .24, 3.88, Math.sin(u) * .24], '#ffe6b4'); } } }); }
+  for (let i = 0; i < 26; i++) { const a = lerp(-2.2, 2.2, i / 25); if (Math.abs(a) < .35) continue; const p = P(c, 7.8, a, 0); K.cyl(p[0], p[2], -1.5, .75, .62, .42, 7, i % 3 ? '#4e6b3a' : '#5d7a42', { off: i }); }
 }
 for (const [x, z, h] of [[-12.5, 12.5, 6.4], [14.2, 8.6, 5.8], [-14, -3.5, 7]]) K.tree(x, -.4, z, h, h * .3);
 await K.save('lake-uiam-chuncheon');

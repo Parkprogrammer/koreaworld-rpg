@@ -46,8 +46,8 @@ function booth(b) { // small timber information booth
 if (isMain(import.meta.url)) {
   const g0 = ground(37.72396, 128.59871, 110, BASE), C = cos(RY), S = sin(RY), G = (x, z) => g0(x * C + z * S, -x * S + z * C), root = painted(61), b = frame(root), rnd = mulberry32(3);
   gate(b); booth(frame(b, 11.5, max(G(11.5, 4), G(9, 4), G(14, 4)) + .05, 4, -.35));
-  const way = along([[0, 14], [0, 2], [0, -12], [-1.5, -34], [1, -56], [4, -76]], 2.6); path3(b, G, way.filter(p => p[1] > 3.2), 4.2, '#a08c6c', .2); path3(b, G, way.filter(p => p[1] < -2.6), 4.2, '#a08c6c', .2);
-  let k = 0; for (let z = -11; z > -78; z -= 7.6) for (const s of [-1, 1]) { const c = way.reduce((a, p) => abs(p[1] - z) < abs(a[1] - z) ? p : a), x = c[0] + s * (3.9 + rnd() * 1.6), zz = z + (rnd() - .5) * 3; fir(b, x, zz, G(x, zz), 24 + rnd() * 9, 11 + k++); }
+  const way = along([[0, 14], [0, 2], [0, -12], [-1.5, -34], [0, -58]], 2.6); path3(b, G, way.filter(p => p[1] > 3.2), 4.2, '#a08c6c', .2); path3(b, G, way.filter(p => p[1] < -2.6), 4.2, '#a08c6c', .2);
+  let k = 0; for (let z = -11; z > -60; z -= 7.6) for (const s of [-1, 1]) { const c = way.reduce((a, p) => abs(p[1] - z) < abs(a[1] - z) ? p : a), x = c[0] + s * (3.9 + rnd() * 1.6), zz = z + (rnd() - .5) * 3; fir(b, x, zz, G(x, zz), 24 + rnd() * 9, 11 + k++); }
   // Low rope rail on wooden posts beside the path
   for (const s of [-1, 1]) { let last; for (const p of way) { if (p[1] > -6) continue; if (way.indexOf(p) % 2) continue; const x = p[0] + s * 2.45, y = G(x, p[1]); lathe(b, x, p[1], [[y - .6, .08], [y + .85, .075], [y + .9, .02]], '#7a6248', 6); const t = [x, y + .72, p[1]]; if (last) { const m = [(last[0] + t[0]) / 2, (last[1] + t[1]) / 2 - .14, (last[2] + t[2]) / 2]; bar(b, last, m, .025, '#b7a57f'); bar(b, m, t, .025, '#b7a57f'); } last = t; } }
   console.log(tris(root)); await save(root, 'npark-odaesan-woljeongsa');

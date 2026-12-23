@@ -22560,28 +22560,28 @@
     {
       "path": "models/heroes/npark-odaesan-woljeongsa.glb",
       "watermarkId": "models/heroes/npark-odaesan-woljeongsa.glb",
-      "sha256": "a05c3de5f656563a7f2ac498cb6e992365a65d1dc6194beeafbc6f918ac791ca",
-      "bytes": 525484,
+      "sha256": "37b46690a85ad64ac94c1ee1ce3ae6d56ae0a71c211d196e2b94c09df93774e0",
+      "bytes": 468620,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1712,
-      "matchedBits": 1616,
-      "matchRate": 0.943925,
-      "zScore": 36.736,
-      "tris": 13250,
+      "geomBits": 1535,
+      "matchedBits": 1523,
+      "matchRate": 0.992182,
+      "zScore": 38.5665,
+      "tris": 11880,
       "quantTransforms": [
         {
           "s": [
-            0.0013781686172161707,
-            0.0013781686172161707,
-            0.0013781686172161707
+            0.0011265960440963254,
+            0.0011265960440963254,
+            0.0011265960440963254
           ],
           "t": [
-            3.317518711090088,
-            16.541913986206055,
-            -31.158451080322266
+            3.281768798828125,
+            15.365774154663086,
+            -22.915172576904297
           ]
         },
         {
