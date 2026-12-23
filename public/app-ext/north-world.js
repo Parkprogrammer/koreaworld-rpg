@@ -70,7 +70,7 @@ export function fitChimchon(samples,crossings,px,pz){
   for(const q of samples){
     const dx=q[0]-x,dz=q[1]-z,r2=dx*dx+dz*dz;
     if(r2>95**2||q[3]!==0)continue;
-    // The mapped way starts over 2 km from here. Use the local
+    // The track in this tile starts about 1.12 km away. Use the local
     // approach for rail heads and sleepers, even on a long section.
     if(reach<340**2)q[8]=r2<10.6**2?2:1;
     if(r2>=46**2)continue;
