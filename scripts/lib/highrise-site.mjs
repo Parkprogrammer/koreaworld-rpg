@@ -11,36 +11,8 @@ const read=path=>readFileSync('public/'+path);
 const hash=raw=>createHash('sha256').update(raw).digest('hex');
 const podium=6.5;
 
-function street(site,manifest,updates) {
-  const {tile,index,previous,flags,key}=site;
-  const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file;
-  const raw=read(path), {tx,tz,buildings,roads}=decodeChunk(raw);
-  const b=buildings[index];
-  const encode=()=>Buffer.from(encodeChunk(tx,tz,buildings,roads));
-  assert.ok(raw.equals(encode()) && raw.length===info.bytes);
-  assert.ok(b.flags===flags && (b.h===previous && !b.hEst || b.h===podium && b.hEst));
-  assert.equal(hash(JSON.stringify({...b,h:previous,hEst:0})),key,'refit the high-rise footprint');
-  const mean=axis=>b.pts.reduce((s,v,i)=>s+(i%2===axis?v:0),0)*2/b.pts.length;
-  const cx=mean(0),cz=mean(1);
-  b.h=podium;
-  b.hEst=1;
-  const next=encode();
-  assert.deepEqual(decodeChunk(next).roads,roads);
-  updates.set(path,next);
-  info.maxH=Math.round(Math.max(...buildings.map(t=>t.h)));
-  // The lobby may be in an adjoining wing of the same complex.
-  // Only the glazed frontage replaces automatic displays and awnings.
-  const {lobby,porch}=site;
-  const fitted=manifest.roofParts[tile.replace('_',',')]??={};
-  const host=buildings[lobby];
-  assert.equal(host.h,podium);
-  for(const k of new Set([index,lobby])){
-    const part={height:podium,fitted:true};
-    if(k===lobby)Object.assign(part,{porch,glassLobby:true});
-    // Older fitted entries did not distinguish glazing from paving.
-    if(fitted[k])assert.deepEqual(k===lobby?{glassLobby:true,...fitted[k]}:fitted[k],part);
-    fitted[k]=part;
-  }
+function fitPin(manifest,site){
+  const {porch}=site;
   const pins=manifest.namedBuildings.filter(([x,z,,name])=>
     (name===site.name || name===site.previousName) && Math.hypot(site.x-x,site.z-z)<15);
   // Some labelled wings have a surveyed footprint but no named map pin.
@@ -66,6 +38,59 @@ function street(site,manifest,updates) {
   }
   if(pin.length>4)assert.deepEqual(pin.slice(4),porch.slice(0,2));
   pin.splice(2,4,Math.round(site.h),site.name,porch[0],porch[1]);
+}
+
+// Wall keys follow planChunkSigns. Both rows share a wall, but the
+// ground-floor frame and the window above it can differ in depth.
+function mountSigns(tile, host, offsets, manifest) {
+  const sectors=manifest.signMountCm??={};
+  const rows=sectors[tile.replace('_',',')]??={};
+  const used=new Set();
+  for(const [corner,cm] of Object.entries(offsets)){
+    const i=Number(corner)*2;
+    assert.ok(Number.isInteger(+corner) && i>=0 && i+1<host.pts.length);
+    const key=Math.round(host.pts[i]*10)+','+Math.round(host.pts[i+1]*10);
+    assert.ok(!used.has(key),'duplicate sign anchor '+key);
+    used.add(key);
+    assert.ok((cm.length===2 || cm.length===3) && cm.every(n=>Number.isInteger(n) && n>=0));
+    rows[key]=cm;
+  }
+}
+
+function street(site,manifest,updates) {
+  const {tile,index,previous,flags,key}=site;
+  const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file;
+  const raw=read(path), {tx,tz,buildings,roads}=decodeChunk(raw);
+  const b=buildings[index];
+  const encode=()=>Buffer.from(encodeChunk(tx,tz,buildings,roads));
+  assert.ok(raw.equals(encode()) && raw.length===info.bytes);
+  assert.ok(b.flags===flags && (b.h===previous && !b.hEst || b.h===podium && b.hEst));
+  assert.equal(hash(JSON.stringify({...b,h:previous,hEst:0})),key,'refit the high-rise footprint');
+  const mean=axis=>b.pts.reduce((s,v,i)=>s+(i%2===axis?v:0),0)*2/b.pts.length;
+  const cx=mean(0),cz=mean(1);
+  b.h=podium;
+  b.hEst=1;
+  const next=encode();
+  assert.deepEqual(decodeChunk(next).roads,roads);
+  updates.set(path,next);
+  info.maxH=Math.round(Math.max(...buildings.map(t=>t.h)));
+  // The lobby may be in an adjoining wing of the same complex.
+  // Only the glazed frontage replaces automatic displays and awnings.
+  const {lobby,porch}=site;
+  const fitted=manifest.roofParts[tile.replace('_',',')]??={};
+  const host=buildings[lobby];
+  assert.equal(host.h,podium);
+  if(site.signMountCm)mountSigns(tile,host,site.signMountCm,manifest);
+  for(const k of new Set([index,lobby])){
+    const part={height:podium,fitted:true};
+    if(k===lobby)Object.assign(part,{porch,glassLobby:true});
+    // Older fitted entries did not distinguish glazing from paving.
+    if(fitted[k])assert.deepEqual(k===lobby?{glassLobby:true,...fitted[k]}:fitted[k],part);
+    fitted[k]=part;
+  }
+  // One existing street shell can host several separately named towers.
+  // Each original pin keeps its own location and gains the correct door.
+  for(const address of site.addresses??[site]) fitPin(manifest,address);
   updates.set('chunks/manifest.json',Buffer.from(JSON.stringify(manifest)));
 
   // These lots have no ARCH instances. Update only the source fingerprints.
@@ -117,6 +142,22 @@ function street(site,manifest,updates) {
     Math.hypot(labelX-x,labelZ-z)<.2 && name===(site.oldLabel??site.name)));
   assert.ok(source.length-names.length<=1);
   updates.set(labels,Buffer.from(line(names)));
+
+  // Some older Overture labels were fitted before several towers became
+  // one street parcel. Keep independent blocks outside the fitted site.
+  if(site.oldNumbers){
+    const file='data/apt-dong-numbers.json', input=read(file).toString();
+    const rows=JSON.parse(input);
+    assert.equal(line(rows),input);
+    for(const old of site.oldNumbers){
+      const [x,z]=old;
+      const at=rows.filter(v=>Math.hypot(x-v[0],z-v[1])<.2);
+      if(!at.length)continue;
+      assert.deepEqual(at,[old],'review replacement apartment number');
+      rows.splice(rows.indexOf(at[0]),1);
+    }
+    updates.set(file,Buffer.from(line(rows)));
+  }
 }
 
 export function installHighrise(site,asset,coll,far,walls,grade) {
@@ -139,11 +180,17 @@ export function installHighrise(site,asset,coll,far,walls,grade) {
     ...(level==null?{}:{level}),
   });
   const roofLift=site.landings ? site.landings.map(stop) : stop(site.landing);
+  // The distance model can outlive the street tile. Lower the start
+  // of its first parallel storey, keeping the roof, wall courses and
+  // plan intact. Angled arcades span open streets on their own piers.
+  // The largest drop along the surveyed outlines is 5.24 m.
+  const bottom=Math.min(...far.filter(p=>!p[7]).map(p=>p[4]));
   const shapes=far.map(([l,r,a,b,y,Y,color,angle=0])=>{
     const u=(l+r)/2,v=(a+b)/2;
-    return ['b',fixed(c*u+s*v),y,fixed(c*v-s*u),fixed(r-l),fixed(Y-y),fixed(b-a),ry+angle,color];
+    const low=!angle && y===bottom && y>0 ? -7 : y;
+    return ['b',fixed(c*u+s*v),low,fixed(c*v-s*u),fixed(r-l),fixed(Y-low),fixed(b-a),ry+angle,color];
   });
-  installRetail({x,z,dem,fitHeight,origin:manifest.origin},{
+  installRetail({x,z,dem,fitHeight,origin:manifest.origin,addresses:site.addresses},{
     id,name,gu:site.gu??'강남구',h,r,ry,near:1250,pre:330,ev:750,
     emissiveNight:1.05,walkableRoof:true,coll,roofLift,
     ...(site.yOff==null?{}:{yOff:site.yOff}),

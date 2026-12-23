@@ -1,0 +1,263 @@
+// Numbers that the graphics card already has leave the page's memory.
+// Shapes: every still BufferAttribute rests by itself a few seconds after its upload (three calls up() and wake(), see
+// scripts/vite-three-lean.mjs). Code that reads `attribute.array` later simply gets it: the same array while anyone still holds it,
+// else the bytes come back from the card. If the browser took the graphics context away, or the buffer was disposed, they come from
+// the copy on disk (Cache Storage, a Blob where there is none). After a lost context that takes a moment: see whole().
+// Models that wait behind the camera have never been sent to the card at all. lay(group) puts their numbers on disk as well.
+// Vehicle shapes are left alone: they keep small whole numbers instead (src/fleet/packed-shape.js).
+// Pictures given as bytes (DataTexture) rest only when asked: restPixels(texture).
+const WAIT = 4000, LEAST = 4096, BATCH = 1 << 20, HOLD = 10000, STATIC = 35044, COPY = 36662;
+const queue = new Set(), sleepers = new Set(), pictures = new Set(), groups = new Map(), stats = { resting: 0, bytes: 0, stored: 0, wakes: 0, blind: 0, loads: 0, kept: 0 };
+let timer = 0, writing = 0, surface = null, life = 0, disk, seq = 0;
+
+const later = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
+const wide = b => ArrayBuffer.isView(b) && b.byteLength;
+const main = () => globalThis.__game?.renderer;
+const awake = r => { if (r.asleep) { r.asleep = false; stats.resting--; stats.bytes -= r.bytes; sleepers.delete(r.ref); } };
+const gone = globalThis.FinalizationRegistry && new FinalizationRegistry(({ r, file }) => { awake(r); if (!--file.users) file.remove?.(); });
+
+function listen() {
+  const canvas = main()?.domElement;
+  if (!canvas?.addEventListener || canvas === surface) return;
+  surface = canvas;
+  canvas.addEventListener('webglcontextlost', () => { life++; });
+  canvas.addEventListener('webglcontextrestored', () => { restorePixels(); restoreShapes(); });
+}
+
+// Every page load has a cache of its own. The one before in this tab goes at once, leftovers of closed tabs after half a day.
+async function open() {
+  const now = Date.now(), name = 'koop-rest-' + now, prefix = /^koop-rest-(\d+)$/;
+  let before = '';
+  try { before = sessionStorage.getItem('koop.rest'); sessionStorage.setItem('koop.rest', name); } catch { /* private mode */ }
+  for (const k of await caches.keys()) { const m = prefix.exec(k); if (m && (k === before || now - m[1] > 432e5)) caches.delete(k); }
+  return caches.open(name);
+}
+
+// Several arrays become one file. Resolves with one reader per array, once the file is safe.
+async function store(arrays) {
+  const blob = new Blob(arrays), url = '/koop-rest/' + ++seq, file = { users: 0, remove: null };
+  let from = () => blob.arrayBuffer(), last = null;
+  try {
+    const box = await (disk ||= open());
+    await box.put(url, new Response(blob));
+    from = async () => { const r = await box.match(url); if (!r) throw new Error('koop-rest file is gone'); return r.arrayBuffer(); };
+    file.remove = () => box.delete(url).catch(() => {});
+  } catch { /* no Cache Storage or no room there: the Blob stays */ }
+  const read = () => last ||= from().finally(() => later(() => { last = null; }, 2000));
+  let at = 0;
+  return { file, reads: arrays.map(a => { const start = at, end = at += a.byteLength, Type = a.constructor; return () => read().then(b => new Type(b.slice(start, end))); }) };
+}
+
+function sum(a) {
+  const n = a.byteLength >> 2, b = a.byteOffset % 4 ? new Uint8Array(a.buffer, a.byteOffset, a.byteLength) : new Uint32Array(a.buffer, a.byteOffset, n);
+  let h = 7;
+  for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619) ^ h >>> 13;
+  return h;
+}
+
+const plan = ms => { timer ||= later(tick, ms); };
+const onCard = r => r.buffer !== null && r.life === life;
+const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, Type: null, length: 0, bytes: 0 });
+const still = a => a.usage === STATIC && !a.isInstancedBufferAttribute && !Object.hasOwn(a, 'onUploadCallback');
+
+// three calls this right after a buffer went to the card.
+function up(a, buffer, gl) {
+  let r = a._r;
+  if (!r) {
+    if (!a._a || !still(a) || a.array.byteLength < LEAST) return;
+    r = a._r = record(a, buffer, gl);
+  } else if (r.version !== a.version) {
+    r.version = a.version; r.read = null;
+    if (++r.ups > 2) hold(r); // someone keeps changing it
+  }
+  if (r.buffer !== buffer) r.wakes = 0; // read only to make the lost buffer again
+  r.buffer = buffer; r.gl = gl; r.life = life; r.laid = false; r.at = performance.now();
+  if (!r.keep) { queue.add(a); plan(1000); }
+}
+const hold = r => { if (!r.keep) { r.keep = true; r.read = null; stats.kept++; } };
+
+function sleep(a) {
+  const r = a._r;
+  r.weak = new WeakRef(a._a); r.Type = a._a.constructor; r.length = a._a.length; r.bytes = a._a.byteLength;
+  r.asleep = true; stats.resting++; stats.bytes += r.bytes; sleepers.add(r.ref ||= new WeakRef(a));
+  a._a = null; queue.delete(a);
+}
+
+async function tick() {
+  timer = 0;
+  if (writing > 2) return; // the end of a file calls again
+  listen();
+  const now = performance.now(), gl = main()?.getContext?.(), list = [];
+  let bytes = 0;
+  if (gl && !gl.isContextLost()) for (const a of queue) {
+    const r = a._r;
+    if (!r || r.keep || !a._a) { queue.delete(a); continue; }
+    if (now - r.at < WAIT || r.loading || r.writing) continue;
+    // Another renderer (portraits) made this buffer, it is gone, or a newer version waits for its upload: up() puts it back in the queue.
+    if (r.gl !== gl || !onCard(r) && !r.laid || r.version !== a.version) { queue.delete(a); continue; }
+    if (r.read) { if (sum(a._a) === r.sum) sleep(a); else { queue.delete(a); hold(r); } if ((bytes += a._a?.byteLength || r.bytes) > BATCH) break; continue; }
+    list.push([a, r, a._a, a.version]);
+    if ((bytes += a._a.byteLength) >= BATCH || list.length >= 256) break;
+  }
+  if (list.length) {
+    writing++;
+    if (queue.size > list.length) plan(100);
+    try {
+      for (const [, r, array] of list) { r.writing = true; r.sum = sum(array); }
+      const { file, reads } = await store(list.map(e => e[2]));
+      list.forEach(([a, r, array, version], i) => {
+        if (a._r !== r || a._a !== array || a.version !== version || r.version !== version || r.keep || !onCard(r) && !r.laid) return;
+        r.read = reads[i]; stats.stored += array.byteLength; file.users++; gone?.register(a, { r, file }); sleep(a);
+      });
+    } catch (e) { for (const [a, r] of list) { hold(r); queue.delete(a); } console.warn('Shapes stay in memory', e); }
+    for (const [, r] of list) r.writing = false;
+    writing--;
+  }
+  if (queue.size) plan(list.length || bytes ? 60 : 1000);
+}
+
+// Someone reads `attribute.array` of a resting shape.
+function wake(a) {
+  const r = a._r;
+  if (!r?.asleep) return null;
+  let x = r.weak.deref();
+  awake(r); r.weak = null;
+  if (!x) {
+    x = new r.Type(r.length);
+    if (onCard(r) && !r.gl.isContextLost()) {
+      const gl = r.gl;
+      gl.bindBuffer(COPY, r.buffer); gl.getBufferSubData(COPY, 0, x); gl.bindBuffer(COPY, null);
+      stats.wakes++;
+    } else { stats.blind++; r.hole = x; load(a); } // empty numbers go out first, the real ones follow in the same array
+    globalThis.__koopRestLog?.(a, r);
+  }
+  a._a = x; r.at = performance.now();
+  if (++r.wakes > 2 && !r.loading) hold(r); // read again and again: leave it
+  else { queue.add(a); plan(1000); }
+  return x;
+}
+
+// Bring the numbers back from disk.
+function load(a) {
+  const r = a._r;
+  r.laid = false;
+  return r.loading ||= r.read().then(data => {
+    stats.loads++;
+    if (a._r !== r) return;
+    if (a._a === null) { awake(r); r.weak = null; a._a = data; r.at = performance.now(); queue.add(a); plan(1000); }
+    else if (r.hole === a._a) { r.hole.set(data); a.version++; r.version = a.version; }
+  }).catch(e => console.warn('Shape not restored', e)).finally(() => { r.loading = r.hole = null; r.wakes = 0; });
+}
+
+// The buffer of a resting shape is about to be deleted. It may still be read or drawn again, so the card's copy stays until the numbers
+// are back from disk. Returns true when the deletion is ours.
+function remove(a, buffer) {
+  const r = a._r;
+  if (!r || r.buffer !== buffer) return false;
+  if (!r.asleep) { r.buffer = null; return false; }
+  const { gl, ref } = r;
+  later(async () => {
+    const live = ref.deref();
+    if (live?._r === r && r.asleep && r.buffer === buffer) await load(live);
+    if (r.buffer === buffer) r.buffer = null;
+    if (!gl.isContextLost()) gl.deleteBuffer(buffer);
+  }, 2000);
+  return true;
+}
+
+// After a lost context the drawn shapes come back on demand. The rest follow file by file, because code may read them at any time.
+async function restoreShapes() {
+  const now = life;
+  for (const ref of [...sleepers]) {
+    const a = ref.deref();
+    if (now !== life) return;
+    if (a?._r?.asleep && !a._r.laid && !onCard(a._r)) await load(a);
+  }
+}
+
+// For code that copies numbers right after a lost context: true when all of them can be read now, else they are on their way.
+function whole(g) {
+  let all = true;
+  const look = a => {
+    if (a?.isInterleavedBufferAttribute) a = a.data;
+    const r = a?._r;
+    if (!r || onCard(r) && !r.hole) return;
+    r.at = performance.now(); r.laid = false;
+    if (r.hole || r.asleep) { load(a); all = false; }
+  };
+  for (const k in g.attributes) look(g.attributes[k]);
+  look(g.index);
+  return all;
+}
+
+// Parts that another module draws from a copy of its own (app-ext/block-draw.js) sit on a layer three does not draw.
+const drawn = o => (o.layers.mask & 1) !== 0;
+
+// For a model that is loaded ahead or stands out of view. Returns a check to call on every frame that is about to show it: true once
+// it can be drawn, else its numbers are on their way. When nobody has asked for a while, what the card does not hold goes to disk.
+function lay(group) {
+  const entry = { asked: performance.now() }, ask = o => { if (o.geometry && drawn(o) && !whole(o.geometry)) entry.all = false; };
+  groups.set(group, entry);
+  tidy ||= later(layDown, HOLD);
+  return () => { entry.asked = performance.now(); entry.all = true; group.traverse(ask); return entry.all; };
+}
+
+let tidy = 0;
+function layDown() {
+  tidy = 0;
+  const now = performance.now(), gl = main()?.getContext?.();
+  if (gl && !gl.isContextLost()) for (const [group, { asked }] of groups) {
+    if (!group.children.length) { groups.delete(group); continue; } // the model has left
+    group.traverse(o => {
+      const g = o.geometry;
+      if (!g || now - asked < HOLD && drawn(o)) return;
+      if (!g.boundingSphere || !g.boundingBox) { if (!whole(g)) return; g.computeBoundingSphere(); g.computeBoundingBox(); } // nobody should measure it from empty numbers
+      for (let a of [...Object.values(g.attributes), g.index]) {
+        if (a?.isInterleavedBufferAttribute) a = a.data;
+        if (!a || !a._a || !still(a) || a._a.buffer.byteLength < LEAST || !a._a.byteLength) continue;
+        const r = a._r ||= record(a, null, gl);
+        if (r.keep || r.loading || r.hole || onCard(r) || now - r.at < HOLD) continue;
+        r.buffer = null; r.gl = gl; r.laid = true; r.at = 0; r.version = a.version;
+        queue.add(a);
+      }
+    });
+  }
+  if (queue.size) plan(100);
+  if (groups.size) tidy = later(layDown, 3000);
+}
+
+// The kind of numbers, without waking them.
+const type = a => (a._r?.asleep ? a._r.Type : a.array.constructor);
+
+globalThis.__koopRest = { up, wake, remove, whole, lay, type, stats, queue };
+
+// Only once three has sent the latest bytes. Asks again every second until then.
+function putPixels(t) {
+  const r = main(), image = t.image;
+  if (!wide(image?.data)) return;
+  if (!r?.isWebGLRenderer || r.properties.get(t).__version !== t.version) return void later(() => putPixels(t), 1000);
+  const data = image.data, version = t.version;
+  listen();
+  store([data]).then(({ reads: [read] }) => {
+    if (image.data !== data || t.version !== version) return putPixels(t);
+    image.data = null; t.source.dataReady = false;
+    if (t.isDataArrayTexture) r.texPack?.stack?.(t).catch(e => console.warn('Stack not packed', e)); // smaller on phones (tex-pack.js)
+    pictures.add([new WeakRef(t), read]);
+  }).catch(e => console.warn('Picture stays in memory', e));
+}
+
+// For bytes that nobody writes or reads again.
+export function restPixels(t) { if (t?.isTexture) later(() => putPixels(t), 1000); return t; }
+
+function restorePixels() {
+  for (const entry of pictures) {
+    pictures.delete(entry);
+    const t = entry[0].deref();
+    if (!t || t.image.data) continue;
+    entry[1]().then(data => {
+      t.image.data = data; t.source.dataReady = true;
+      t.dispose(); t.needsUpdate = true; // forget the empty picture made in between
+      putPixels(t);
+    }).catch(e => console.warn('Picture not restored', e));
+  }
+}

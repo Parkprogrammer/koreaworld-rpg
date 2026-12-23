@@ -5,7 +5,7 @@ const { hypot, sin, cos, min, max } = Math, clamp = (v, a = 0, b = 1) => (v < a 
 
 // 배: 묶음 이름, 길이와 폭(m), 뱃머리 축(0 이면 로컬 +x, 1 이면 +z), 앞뒤가 같은 배. 치수는 traffic-ext/boat-models.js
 export const BOATS = {
-  'hangang-boats': { kind: 'riverBus', len: 33.6, wid: 9.8 }, 'hangang-cruiser': { kind: 'cruiser', len: 48, wid: 13.6 },
+  'hangang-boats': { kind: 'riverBus', len: 33.6, wid: 9.8 }, 'hangang-cruiser': { kind: 'cruiser', len: 66, wid: 13.8 }, 'hangang-cruiser-aboard': { kind: 'cruiser', len: 66, wid: 13.8 },
   'regional-car-ferries': { kind: 'ferry', len: 40, wid: 11 },
 };
 const WORK = { 'farm-vehicles': 'tractor', 'harbour-yard-vehicles': 'yard' };
@@ -90,6 +90,9 @@ export function createMovers(G = () => globalThis.__game) {
     out.trains = (api?.all || api?.trains || []).map(t => trainAt(t, L));
     out.crossings = (api?.crossings?.list || []).filter(c => c.on);
     out.boats = []; out.work = [];
+    if ((g.st.mode === 'drive' || g.fleet?.sea?.crew) && g.fleet?.isBoat && !g.st.car.wrecked) { // 내가 몰거나 선원이 모는 어선(fleet-boat.js)
+      const c = g.st.car; out.boats.push({ id: 'mine', kind: 'fishing', len: 11.4, wid: 3.56, x: c.pos.x, y: c.pos.y, z: c.pos.z, v: Math.abs(c.speed || 0), fx: -sin(c.yaw), fz: -cos(c.yaw), moved: true });
+    }
     for (const [name, m] of found) {
       const B = BOATS[name];
       if (B) instances(name, m, 0, m.count, dt, (q, i) => out.boats.push(Object.assign(q, B, { id: name + i })));

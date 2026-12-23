@@ -10,15 +10,27 @@
 //   0.3 m behind the kerb and 0.6 m deep, about as wide as the zebra; kind 4 = a 0.3 m guide strip (선형블록) leading from it into the
 //   pavement (up to 2.4 m, while paved and clear). Crossings come from the drawn zebras (npc/crosswalk.js paintedCrossings). Layout follows
 //   the Korean barrier-free rule of thumb; each site's real blocks are not surveyed (estimate).
-const R = 220, RLOW = 140, MAX = 4500, GRATE = 25, HOLE = 45;
+const R = 220, RLOW = 140, MAX = 4500, BMAX = 1200, GRATE = 25, HOLE = 45;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // cover kinds: [length along the road, width across, name]
-export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch'], [6, .3, 'crack seal']];
+export const KIND = [[.9, .9, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide']]; // kind 7: bollard (own mesh). Repairs and cracks belong to the road shader, which snow and rain cover
 import { paintedCrossings } from '../npc/crosswalk.js';
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
 //   paved(x, z) -> pavement height or null (pavement, not road or paint, no building, no solid furniture)
+// bollards across a crossing landing (Seoul guideline: 0.3 m behind the kerb, about 1.5 m apart, 0.8 to 1 m tall), at an estimated
+//   55 % of landings: [x, z, yaw] for one warning pad [x, z, y, yaw, kind 3, along, across], placed on the road side of the pad
+export const BOLLARD_SHARE = .55;
+export function bollardLine(pad, seed) {
+  if (hash(seed, 91) >= BOLLARD_SHARE) return [];
+  const [x, z, , yaw, , along, across] = pad, ux = Math.cos(yaw), uz = -Math.sin(yaw), out = [];
+  // pad local x runs from the kerb into the pavement: the line sits a little toward the kerb from the pad's front edge
+  const cx = x - ux * (along / 2 + .05), cz = z - uz * (along / 2 + .05), n = Math.max(2, Math.ceil(across / 1.5 - 1e-9) + 1), sp = across / (n - 1);
+  for (let i = 0; i < n; i++) { const s = -across / 2 + i * sp; out.push([cx + uz * s, cz - ux * s, yaw]); }
+  return out;
+}
+
 export function tactileEnd(bar, dir, paved, clear = () => true) {
   const { x, z, ux, uz, w, depth } = bar, dx = ux * dir, dz = uz * dir, at = (t, s) => [x + dx * t - s * dz, z + dz * t + s * dx];
   let t0 = -1;
@@ -59,39 +71,14 @@ export function coverSpots(w, seed) {
         out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, 1]);
       }
     }
-    const ph2 = hash(seed, 63) * HOLE;
-    for (let s = Math.ceil((s0 - ph2) / HOLE) * HOLE + ph2; s < s0 + L; s += HOLE) {
+    // wide arterials carry more utility lines under them (power, telecom, water, sewer, district heat): covers closer together as the
+    //   road widens past 10 m (estimate: about every 21 m on a 21 m way)
+    const HS = HOLE / Math.max(1, hw / 5), ph2 = hash(seed, 63) * HS;
+    for (let s = Math.ceil((s0 - ph2) / HS) * HS + ph2; s < s0 + L; s += HS) {
       const t = s - s0 + (hash(seed + Math.round(s), 64) - .5) * 10;
       if (t < 5 || t > L - 5 || hw < 1.6) continue;
       const o = (hash(seed + Math.round(s), 65) * 2 - 1) * (hw - 1.1);
       out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, hash(seed + Math.round(s), 66) < .25 ? 2 : 0]);
-    }
-    // asphalt repair patches (굴착 복구 자국) on neighbourhood roads and alleys (c4, c5): a utility trench along one side, a square cut
-    //   off the centre, or (alleys) a trench across the whole lane. About one per 35 m, sizes and spots estimated.
-    if ((w.c === 4 || w.c === 5) && hw >= 1.5 && hw <= 4) {
-      const ph3 = hash(seed, 67) * 35;
-      for (let s = Math.ceil((s0 - ph3) / 35) * 35 + ph3; s < s0 + L; s += 35) {
-        const r = hash(seed + Math.round(s), 68), t = s - s0 + (hash(seed + Math.round(s), 69) - .5) * 12, sd = hash(seed + Math.round(s), 70) < .5 ? -1 : 1;
-        if (r < .45 || t < 4 || t > L - 4) continue;
-        const kind = hash(seed + Math.round(s), 71);
-        let o, l, b;
-        if (kind < .45) { l = 2.4 + kind * 3.5; b = .6 + kind * .6; o = (hw - .45 - b / 2) * sd; }
-        else if (kind < .8 || w.c !== 5) { l = 1.1 + (kind - .45) * 3; b = .9 + (kind - .45) * 2; o = Math.min(hw * .45, hw - .4 - b / 2) * sd; }
-        else { l = .6 + (kind - .8) * 2; b = 2 * hw - .5; o = 0; }
-        if (b < .4) continue;
-        out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, 5, l, b]);
-      }
-    }
-    // crack sealing (균열 실링): black tar lines poured into cracks on the main roads (c1 to c3), mostly along the wheel paths, some across
-    //   a lane; about one per 30 m of road (estimate)
-    if (w.c >= 1 && w.c <= 3 && hw >= 3) {
-      const ph4 = hash(seed, 72) * 30;
-      for (let s = Math.ceil((s0 - ph4) / 30) * 30 + ph4; s < s0 + L; s += 30) {
-        const h = hash(seed + Math.round(s), 73), t = s - s0 + (hash(seed + Math.round(s), 74) - .5) * 14, o = (hash(seed + Math.round(s), 75) * 2 - 1) * (hw - 1.2);
-        if (h < .3 || t < 6 || t > L - 6) continue;
-        if (h < .75) { const l = 3 + h * 6; if (t - l / 2 < 2 || t + l / 2 > L - 2) continue; out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + (h - .5) * .12, 6, l, .3]); }
-        else out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + Math.PI / 2 + (h - .87) * .6, 6, 2.2 + h * 1.2, .3]);
-      }
     }
     s0 += L;
   }
@@ -100,7 +87,7 @@ export function coverSpots(w, seed) {
 
 export function createRoadCovers({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, key = '', dead = 0, EX = null;
+  let mesh = null, bol = null, key = '', dead = 0, EX = null;
   // subway exit points (public/data/subway-stations.json): a guide strip stops short of an exit structure (its walls are not solid colliders)
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => {
     const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, M = new Map();
@@ -136,7 +123,7 @@ export function createRoadCovers({ THREE }, scene) {
       const p0 = w.pts?.[0];
       if (!p0) continue;
       yield;
-      for (let [x, z, yaw, kind, l0, b0] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
+      for (let [x, z, yaw, kind] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         if (!(++nS & 15)) yield;
         if (coll.warmAt && coll.warmAt(x, z, .3) === false) return null;
@@ -160,7 +147,7 @@ export function createRoadCovers({ THREE }, scene) {
           const sd = K[0][2], ix = -nx * sd, iz = -nz * sd, mx = (K[0][0] + K[1][0]) / 2 + ix * .26, mz = (K[0][1] + K[1][1]) / 2 + iz * .26;
           x = mx; z = mz; yaw = Math.atan2(-kz / kl, kx / kl);
         }
-        const [l, b] = l0 ? [l0, b0] : KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = kind >= 5 ? .05 : .25;
+        const [l, b] = KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = .25;
         let ok = true;
         // corners plus 0.25 m (2 cm across a grate, which lies against the kerb): road surface everywhere, no paint (zebra, stop bar), level within 8 cm
         for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -169,8 +156,8 @@ export function createRoadCovers({ THREE }, scene) {
           if (!(y > -1e8) || coll.kindAt(px, pz) !== 1 || coll.sidewalkAt(px, pz, 2) > -1e8) { ok = false; break; }
           ys.push(y);
         }
-        if (!ok || Math.max(...ys) - Math.min(...ys) > (kind === 5 ? .1 : .08)) continue;
-        out.push(kind === 6 ? [x, (Math.max(...ys) + Math.min(...ys)) / 2 + .02, z, yaw, kind, l, b] : kind === 5 ? [x, Math.max(...ys) + .008, z, yaw, kind, l, b] : [x, ys[0] + .018, z, yaw, kind]);
+        if (!ok || Math.max(...ys) - Math.min(...ys) > .08) continue;
+        out.push([x, ys[0] + .018, z, yaw, kind]);
       }
     }
     // tactile paving at both ends of every drawn zebra in this chunk
@@ -181,59 +168,87 @@ export function createRoadCovers({ THREE }, scene) {
       for (const bar of bars) for (const dir of (yield, [-1, 1])) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         out.push([x, y + .012, z, yaw, kind, a, b]);
+        if (kind === 3) for (const [bx, bz] of bollardLine([x, z, y, yaw, kind, a, b], Math.round(x * 4) * 7919 + Math.round(z * 4))) {
+          const by = paved(bx, bz);
+          if (by != null && Math.abs(by - y) < .15 && !coll.hits?.({ x: bx, z: bz }, .2)) out.push([bx, by, bz, yaw, 7]);
+        }
       }
     }
     return out;
   }
   // Night ground fill: the road, terrain and plaza materials get a flat emissive lift after dark (environment.js groundFill through
-  //   streamer.setGroundFill). Without the same lift a repair patch was a quarter as bright as the asphalt around it at night and read as
+  //   streamer.setGroundFill). Without the same lift a cover is a quarter as bright as the asphalt around it at night and reads as
   //   a black hole in the alley. The lift is scaled by the cover's own shade against the asphalt (.17, estimate), never above the road's.
   const uFill = { value: new THREE.Color(0) };
+  // Snow lying on the covers, the same amount as on the road (falling or lying, whichever is more). It packs into the low parts of the iron,
+  //   studs and frame stay dark, slots of a grate stay open. Where the ground has snow, the edge and the tactile tiles give way to it. By eye.
+  const uSnow = { value: 0 };
   function make() {
+    // bollards: steel post with a domed cap and a yellow reflective band, kerb dirt at the foot (+1 draw call where there are any)
+    {
+      const P = [], N = [], C = [];
+      const part = (g, rgb, y) => { g.translate(0, y, 0); const q = g.toNonIndexed(); q.computeVertexNormals(); const pa = q.attributes.position.array, na = q.attributes.normal.array; for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) C.push(...rgb); g.dispose(); q.dispose(); };
+      part(new THREE.CylinderGeometry(.068, .074, .8, 14), [.36, .37, .39], .4);
+      part(new THREE.SphereGeometry(.068, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2), [.36, .37, .39], .8);
+      part(new THREE.CylinderGeometry(.071, .071, .07, 14), [.62, .5, .06], .68);
+      part(new THREE.CylinderGeometry(.09, .09, .02, 14), [.25, .25, .26], .01);
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .35 });
+      bm.onBeforeCompile = s => {
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBY = position.y;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBY;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat bd = 1. - smoothstep(.04, .26, vBY);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .09, .08), bd * .7);\nroughnessFactor = max(roughnessFactor, bd * .9);');
+      };
+      bm.customProgramCacheKey = () => 'road-bollard-v1';
+      bol = new THREE.InstancedMesh(bg, bm, BMAX); bol.name = 'crossing-bollards'; bol.count = 0; bol.frustumCulled = false; bol.castShadow = true; bol.receiveShadow = true;
+    }
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     mat.onBeforeCompile = s => {
-      s.uniforms.uFill = uFill;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvQ = uv;\nvK = floor(length(instanceMatrix[1].xyz) - .5);\nvS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));');
+      s.uniforms.uFill = uFill; s.uniforms.uSnow = uSnow;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvI = instanceMatrix[3].xz;\nvQ = uv;\nvK = floor(length(instanceMatrix[1].xyz) - .5);\nvS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));');
       // q: metres from the centre; iron base with a lighter worn top, darker gaps, a little rust toward the rim
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nuniform vec3 uFill;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;\nuniform vec3 uFill;\nuniform float uSnow;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }')
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 q = (vQ - .5) * vS;
+float fine = 1. - smoothstep(.006, .03, length(fwidth(q))); // taken here: WebGPU wants derivatives outside branches
 vec3 iron = vec3(.17, .165, .16), top = vec3(.33, .31, .29), gap = vec3(.03, .03, .03), rust = vec3(.32, .19, .1);
 vec3 c = iron;
 float n = h2(floor(q * 40.));
+float low = .5; // how deep this point lies: snow stays in the low parts
 if (vK < .5) {
-  float r = length(q);
-  if (r > .33) discard;
-  float rim = smoothstep(.29, .3, r);
-  // raised studs in a square grid inside two rings
-  vec2 g = abs(fract(q * 16.) - .5);
-  float stud = step(max(g.x, g.y), .28) * (1. - step(.24, r)) * step(.04, abs(r - .14));
-  c = mix(iron, top, stud * .8 + rim * .5);
-  c = mix(c, rust, smoothstep(.22, .33, r) * .35 * n);
+  // 0.6 m cover in a steel frame, set in a cast collar that has sunk and cracked against the asphalt around it
+  float r = length(q), ang = atan(q.y, q.x), t = h2(floor(vI * 3.1));
+  float edge = .41 + .035 * sin(ang * 5. + t * 20.) + .02 * sin(ang * 13. + t * 7.);
+  if (r > edge) discard;
+  if (r > .335) {
+    // collar: patched concrete or darker tar, cracks running out, dirt in the joint against the frame
+    vec3 col = t < .5 ? vec3(.2, .195, .185) : vec3(.075, .075, .08);
+    float crk = step(.985, h2(vec2(floor(ang * 9. + t * 31.), 1.))) * step(abs(fract(ang * 9. + t * 31.) - .5), .06);
+    c = col * (.85 + .3 * h2(floor(q * 60.)));
+    c = mix(c, vec3(.03), max(crk, 1. - smoothstep(.335, .35, r)) * .8);
+  } else {
+    float rim = smoothstep(.295, .3, r);
+    vec2 g = abs(fract(q * 16.) - .5);
+    // three cast patterns by utility (estimate of the mix): studded grid, concentric rings, diamond check
+    float pat = t < .45 ? step(max(g.x, g.y), .28) * step(.04, abs(r - .14))
+      : t < .75 ? step(.5, fract(r * 26.)) : step(.5, fract((q.x + q.y) * 11.)) * step(.5, fract((q.x - q.y) * 11.) + .25);
+    pat *= 1. - step(.24, r);
+    // tyres polish the raised pattern and the frame; dirt stays in the low parts and the gap
+    low = 1. - max(pat, rim);
+    c = mix(iron * .8, top * 1.15, pat * .85 + rim * .6);
+    c = mix(c, vec3(.03), (1. - smoothstep(.288, .295, r)) * smoothstep(.28, .288, r) * .9);
+    c = mix(c, rust, smoothstep(.2, .3, r) * .35 * n * (1. - rim));
+  }
 } else if (vK < 1.5) {
   // grate: frame and bars across the gutter with dark slots between
   vec2 a = abs(q) / (vS * .5);
   float frame = step(.84, max(a.x, a.y));
   float bar = step(.5, fract(q.x * 14.));
+  low = frame > .5 ? .6 : bar * .45;
   c = frame > .5 ? mix(iron, top, .4) : mix(gap, top * .85, bar);
   c = mix(c, rust, .25 * n * (1. - bar));
-} else if (vK > 5.5) {
-  // crack seal: a wandering dark tar line, about 6 cm wide, a little glossy
-  float wob = .07 * sin(q.x * 2.3 + vS.x) + .035 * sin(q.x * 7.1 + vS.x * 3.);
-  float d = abs(q.y - wob), wd = .028 + .012 * h2(floor(vec2(q.x * 6., vS.x)));
-  float endf = smoothstep(vS.x * .5, vS.x * .5 - .4, abs(q.x));
-  if (d > wd * endf) discard;
-  // sealant weathers to a dark grey with a faint sheen; pure black read as ink at street height
-  c = vec3(.075, .075, .08) * (.85 + .3 * h2(floor(q * 40.)));
-} else if (vK > 4.5) {
-  // repair patch: newer (darker) or older (greyer) asphalt, black tar seal along the cut, a little grain
-  vec2 a = abs(q) / (vS * .5), e = (vS * .5 - abs(q));
-  float age = h2(floor(vS * 7.3)), seam = 1. - step(.03, min(e.x, e.y));
-  vec3 asph = mix(vec3(.085, .085, .09), vec3(.16, .155, .15), age);
-  c = asph * (.9 + .2 * h2(floor(q * 25.)));
-  c = mix(c, vec3(.04), seam * .8);
 } else if (vK > 2.5) {
   // tactile blocks: yellow 0.3 m tiles with dark joints; warning = 6 x 6 domes per tile, guide = 4 raised bars along the walking line
   vec3 ylw = vec3(.8, .52, .03), hi = vec3(.95, .72, .12);
@@ -251,34 +266,52 @@ if (vK < .5) {
   c = frame > .5 ? top * .9 : mix(iron, top, .3 + .35 * chk * step(max(g.x, g.y), .38));
 }
 c *= .9 + .2 * n;
+if (uSnow > .01) {
+  vec2 sp = q + fract(vI * .37) * 19.;
+  float lie = .5 * n2(sp * 4.) + .3 * n2(sp * 14.) + .2 * mix(.5, n2(sp * 70.), fine);
+  if (vK > 2.5) {
+    // tactile tiles and tar: only a few trodden spots stay clear
+    if (lie < .3 + .42 * uSnow) discard;
+  } else {
+    // the rim of the cover sinks into the snow around it
+    vec2 e = vS * .5 - abs(q);
+    float rimD = vK < .5 ? .41 - length(q) : min(e.x, e.y);
+    if (rimD < (.02 + .1 * uSnow) * smoothstep(.3, .62, lie)) discard;
+    c = mix(c, vec3(.8, .835, .89) * (.66 + .3 * lie), smoothstep(.62, .76, .8 * lie + .24 * uSnow * low + .08 * uSnow));
+  }
+}
 diffuseColor.rgb = c;
 totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));`);
     };
-    mat.customProgramCacheKey = () => 'road-covers-v3';
+    mat.customProgramCacheKey = () => 'road-covers-v5';
     mesh = new THREE.InstancedMesh(geo, mat, MAX); mesh.name = 'road-covers'; mesh.frustumCulled = false; mesh.receiveShadow = true;
   }
   function rebuild(px, pz) {
     const g = G();
     if (!mesh) make();
     const RR = forceLow || g.mobile?.lowSpecActive ? RLOW : R;
-    let n = 0, cold = false;
+    let n = 0, nb = 0, cold = false;
     for (let tx = Math.floor((px - RR) / 500); tx <= Math.floor((px + RR) / 500); tx++) for (let tz = Math.floor((pz - RR) / 500); tz <= Math.floor((pz + RR) / 500); tz++) {
       const U = chunkCovers(tx, tz);
       if (!U) { cold = true; continue; }
       for (const [x, y, z, yaw, k, a, b] of U) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || n >= MAX) continue;
+        if (k === 7) { if (nb < BMAX) { o3.position.set(x, y, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix(); bol.setMatrixAt(nb++, o3.matrix); } continue; }
         o3.position.set(x, y, z); o3.rotation.set(0, yaw, 0); o3.scale.set(a ?? KIND[k][0], 1 + k, b ?? KIND[k][1]); o3.updateMatrix();
         mesh.setMatrixAt(n++, o3.matrix);
       }
     }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
     if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
+    bol.count = nb; bol.instanceMatrix.needsUpdate = true;
+    if (nb && !bol.parent) scene.add(bol); else if (!nb && bol.parent) bol.removeFromParent();
     scene.userData.roadCovers = { n };
     return !cold;
   }
   const tick = setInterval(() => {
     if (dead) return;
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
+    uSnow.value = Math.min(1, Math.max(0, g?.weather?.snow || 0, g?.weather?.snowCover || 0));
     if (sr?.mats?.road?.emissive) uFill.value.copy(sr.mats.road.emissive);
     if (!P || !sr?.roadsOfChunk || !sr.collider?.roadAt) return;
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
@@ -289,6 +322,6 @@ totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));`);
   }, 1000);
   return {
     get count() { return mesh ? mesh.count : 0; },
-    dispose() { dead = 1; clearInterval(tick); if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); } },
+    dispose() { dead = 1; clearInterval(tick); if (bol) { bol.removeFromParent(); bol.geometry.dispose(); bol.material.dispose(); } if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); } },
   };
 }

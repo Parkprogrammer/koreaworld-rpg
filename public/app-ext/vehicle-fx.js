@@ -107,7 +107,7 @@ export function createVehicleFx(THREE, scene, src = movers()) {
   wake.name = 'boat-wakes';
   // 물(1 ~ 2)보다 뒤에 그린다. 물살이 먼저, 알갱이가 그 위
   for (const [o, k] of [[wake, 3], [puffs, 4]]) { o.frustumCulled = false; o.visible = false; o.renderOrder = k; scene.add(o); }
-  puffs.onBeforeRender = (r, s, c) => { px.value = r.domElement.height * .5 * c.projectionMatrix.elements[5]; };
+  puffs.onBeforeRender = (r, s, c) => { px.value = (r.getRenderTarget()?.height || r.domElement.height) * .5 * c.projectionMatrix.elements[5]; };
 
   let next = 0, alive = 0, low = false;
   const col = {}, tint = hex => (col[hex] ||= new THREE.Color(hex));
@@ -184,7 +184,7 @@ export function createVehicleFx(THREE, scene, src = movers()) {
 
   function cars(g, P, dt) {
     const st = g.st, W = g.weather, c = st.car;
-    if (st.mode === 'drive' && !g.fleet?.isAircraft && c?.pos && !c.wrecked) {
+    if (st.mode === 'drive' && !g.fleet?.isAircraft && !g.fleet?.isBoat && c?.pos && !c.wrecked) {
       const s = g.fleet.currentSpec, v = abs(c.speed || 0), sl = abs(c.drift || 0), road = g.streamer?.collider?.roadAt?.(c.pos.x, c.pos.z, c.pos.y + 1.6, c.pos.y) > c.pos.y - 1;
       const ground = groundState(g.coverAt?.(c.pos.x, c.pos.z) ?? 0, W), sg = c.speed < 0 ? -1 : 1;
       if (v > 4) wheels('me', c.pos.x, c.pos.y, c.pos.z, -sin(c.yaw) * sg, -cos(c.yaw) * sg, v, v > 6 && sl > .12 ? sl - .12 : 0, ground === 'dust' && (road || c.pos.y > (g.heightAt?.(c.pos.x, c.pos.z) ?? c.pos.y) + .6) ? 'hard' : ground, s?.width || 1.8, s?.length || 4.5, dt);

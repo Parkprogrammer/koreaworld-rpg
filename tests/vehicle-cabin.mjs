@@ -30,7 +30,7 @@ assert.equal((cabinChunks[2].match(/varying/g) || []).length, 2);
 for (const s of cabinChunks) assert.doesNotMatch(s, /\b(sampler\w*|discard)\b/);
 assert.doesNotMatch(cabinChunks[0] + cabinChunks[1], /texture/);
 const src = readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8');
-assert.match(readFileSync(new URL('../public/traffic-ext/sign-wheel.js', import.meta.url), 'utf8'), /if \(!lowSpec\) m\.defines\.CAR_CABIN = 1;/);
+assert.match(readFileSync(new URL('../public/traffic-ext/sign-wheel.js', import.meta.url), 'utf8'), /if \(!lowSpec\) \{ m\.defines\.CAR_CABIN = 1; if \(\/Bus\/\.test\(name\)\) m\.defines\.CAR_BUS = 1; \}/);
 assert.match(src, /sw\(\)\.wheelMat\(base, g, name, TM, lowSpec\)/, 'the wheel material is told about low-spec devices');
 assert.match(src, /const street = !lowSpec && coll\?\.roofAt \? sw\(\)\.street\(coll, \(\) => streamer\?\.committedCount\) : null;/, 'no roof lines on low-spec devices, and null rather than false for the optional call');
 
@@ -132,7 +132,7 @@ assert.ok(up.x > 0, 'top of the bike moves to the model left (+x) in a left bend
 
 // 6. The estimates the patch states are the ones in the shader.
 const f = cabinChunks[3];
-assert.ok(f.includes('(pane>1.5?.6:No.z>.35?.62:.32)'), 'light let through: bus glass, windscreen, side and rear glass');
+assert.ok(f.includes('(pane>1.5?.6:No.z>.35?.62:coach?.5:.32)'), 'light let through: bus glass, windscreen, coach side glass, side and rear glass');
 assert.ok(f.includes('oL=pkd,oR=pkd*step(seed,.3)'), 'a driver in every moving car, nobody in a parked one');
 assert.ok(f.includes('step(cabH(vec2(floor(h.z/.86),float(i)+slot)),.42)'), 'bus seats taken');
 assert.ok(f.includes('1.-smoothstep(30.,60.,length(vViewPosition))'), 'the cabin fades out between 30 and 60 m');

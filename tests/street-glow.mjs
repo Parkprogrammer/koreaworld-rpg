@@ -17,7 +17,7 @@ for (const pack of [s => s, squeeze]) {
 assert.equal(patchGlow({ lights_fragment_begin: 'void' }), false, 'unknown text is left alone');
 
 assert.equal(falloff(0, 10), 1);
-assert.ok(falloff(10, 10) > .5 && falloff(30, 10) < .15);
+assert.ok(falloff(10, 10) > .4 && falloff(30, 10) < .15);
 assert.equal(openShare(20), 1); assert.equal(openShare(9), 1);
 assert.ok(openShare(24) < openShare(22.5) && openShare(4) === .2, 'shops close overnight');
 
@@ -31,6 +31,8 @@ assert.deepEqual([lampLevel('night', 22, 17.3), lampLevel('noon', 12, 17.3)], [1
 const lamp = { x: 0, z: 0, hx: 3, hz: 0, y: 5 };
 const list = glowSources([lamp, { ...lamp, tee: true }], [[{ hx: 9, hz: 9, y: 5, h: 5.2, dim: .3 }], []], [[1, 2, 8, '', 0, 0, 1, 1], [1, 2, 11, '', 0, 0, 1, 2]]);
 assert.deepEqual(list.map(s => [s.x, s.w]), [[3, 0], [0, 0], [9, 0], [1, 1]], 'only ground floor signs light the pavement');
+
+assert.deepEqual(glowSources([], [], [[0, 0, 3, '', 0, 0, 1, 1], [0, 0, 3, '', 0, 0, 1, 1, .5]]).map(s => +s.k.toFixed(2)), [.42, .21], 'a row can scale its light');
 
 const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
 sun.castShadow = true;

@@ -66,20 +66,28 @@ function ht(x, z, cov) {
 }
 
 function geo(d) {
-  const p = [], n = [], c = [], u = [], i = [], dt = d == null ? null : [];
-  const t = (a, b, e) => {
-    const A = a * 3, B = b * 3, C = e * 3,
+  // Only p is read outside. The rest grow as typed arrays: as lists of numbers one dense tile left up to 60 MB behind.
+  const p = [], dt = d != null;
+  let n = new Float32Array(3072), c = new Float32Array(3072), u = new Float32Array(2048), e = new Float32Array(1024), i = new Uint32Array(6144), N = 0, m = 0;
+  const wide = a => { const b = new a.constructor(a.length * 2); b.set(a); return b; };
+  const t = (a, b, q) => {
+    const A = a * 3, B = b * 3, C = q * 3,
       ax = p[B] - p[A], ay = p[B + 1] - p[A + 1], az = p[B + 2] - p[A + 2],
       bx = p[C] - p[A], by = p[C + 1] - p[A + 1], bz = p[C + 2] - p[A + 2],
       f = (ay * bz - az * by) * n[C] + (az * bx - ax * bz) * n[C + 1] + (ax * by - ay * bx) * n[C + 2];
-    f && i.push(a, f < 0 ? e : b, f < 0 ? b : e); // f == 0: zero area (or normal in its plane) → nothing to draw
+    if (f) { if (m == i.length) i = wide(i); i[m] = a; i[m + 1] = f < 0 ? q : b; i[m + 2] = f < 0 ? b : q; m += 3; } // f == 0: zero area (or normal in its plane) → nothing to draw
   };
   return {
     p, t,
-    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(col[0], col[1], col[2]), u.push(s, w), dt?.push(D), p.length / 3 - 1),
+    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => {
+      if (N == e.length) { n = wide(n); c = wide(c); u = wide(u); e = wide(e); }
+      const k = N * 3; p.push(x, y, z); n[k] = nx; n[k + 1] = ny; n[k + 2] = nz;
+      c[k] = col[0]; c[k + 1] = col[1]; c[k + 2] = col[2]; u[N * 2] = s; u[N * 2 + 1] = w; e[N] = D;
+      return N++;
+    },
     q: (a, b, e, f) => (t(a, b, e), t(a, e, f)),
     k: mk => {
-      if (!i.length) return null;
+      if (!m) return null;
       const pos = mk(p);
       const b = bounds(); let k = 0, r = 0;
       for (; k < pos.length; k++) { const j = k % 3; b[j] = min(b[j], pos[k]); b[j + 3] = max(b[j + 3], pos[k]); }
@@ -87,7 +95,7 @@ function geo(d) {
       // Compare squared distances first. One square root per mesh, including
       // dense junctions with many short paint and curb triangles.
       for (k = 0; k < pos.length; k += 3) r = max(r, (pos[k]-cx)**2+(pos[k+1]-cy)**2+(pos[k+2]-cz)**2);
-      return { pos, norm: mk(n), col: mk(c), uv: mk(u), idx: mk(i, Uint32Array), bs: [cx, cy, cz, sqrt(r)], box: b, detail: dt && mk(dt) };
+      return { pos, norm: mk(n.subarray(0, N * 3)), col: mk(c.subarray(0, N * 3)), uv: mk(u.subarray(0, N * 2)), idx: mk(i.subarray(0, m), Uint32Array), bs: [cx, cy, cz, sqrt(r)], box: b, detail: dt ? mk(e.subarray(0, N)) : null };
     },
   };
 }
@@ -134,13 +142,13 @@ function grid25() {
   ];
 }
 
-// 이웃 청크 간선 (init haloRoads), 첫 사용 때 25 m 격자로 색인
-let HG;
 // 구간 목록 H([ax, az, bx, bz, 반폭] 5개씩)의 25 m 격자 판정, own: [px, pz, ux, uz, 반폭] 주면 이 길 자신이 이웃 청크로 이어지는 구간(나란하고 중심선 3 m 안, 더 넓지 않음)은 뺀다
-const segHits = (H, pd) => {
+// at0: 이 청크 왼쪽 위. 이 500 m 칸에 닿는 구간만 색인한다 (서울 전체 색인은 워커마다 16 MB였다)
+const segHits = (H, pd, at0) => {
   const [add, at] = grid25();
   for (let i = 0; i < H.length;) {
     const x = H[i++], z = H[i++], X = H[i++], Z = H[i++], w = H[i++];
+    if (at0 && (max(x, X) + w + pd < at0[0] || min(x, X) - w - pd > at0[0] + 500 || max(z, Z) + w + pd < at0[1] || min(z, Z) - w - pd > at0[1] + 500)) continue;
     add(x, z, X, Z, [x,z,X,Z,w,...sdir(x,z,X,Z)], w + pd);
   }
   const hit = (x, z, pad, own) => at(x, z).some(([a,b,c,d,w,u,v]) =>
@@ -278,6 +286,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
   SM?.fit?.(buildings,veto);
+  roofParts = structures?.fitLots(buildings, roofParts);
   if (isNear) for (const { pts: Q, h } of buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
   const ST = PROFILE[6], PG0 = PROFILE[7], TR0 = PROFILE[8];
   for (const b of buildings) {
@@ -292,10 +301,11 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     for (let i = 0; i < n; i++) {
       const x = P[i * 2], z = P[i * 2 + 1], g = ht(x, z);
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;
-      const j = (i + 1) % n, [ex, ez, L] = EL[i] = sdir(x, z, P[j * 2], P[j * 2 + 1]);
-      s += x * P[j * 2 + 1] - P[j * 2] * z;
+      const j = (i + 1) % n * 2, xj = P[j], zj = P[j + 1];
+      const [ex, ez, L] = EL[i] = sdir(x, z, xj, zj);
+      s += x * zj - xj * z;
       // Both vertices are sampled by the outer loop.
-      for (let t = 1; t < 8; t++) gmin = min(gmin, ht(x + (P[j * 2] - x) * t / 8, z + (P[j * 2 + 1] - z) * t / 8));
+      for (let t = 1; t < 8; t++) gmin = min(gmin, ht(mix(x, xj, t / 8), mix(z, zj, t / 8)));
       if (L > bl) { bl = L; ax = ex; az = ez; }
     }
     const [a0, w0, a1, w1] = polyBB(P, ax, az);
@@ -309,7 +319,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       cap, wallB, sdir, wq, mix, ht, box, mkC, rect4)) continue;
     const palaceGate = atCh(PG0) && abs(cx + PG0[2]) < 2 && abs(cz + PG0[3]) < 2 &&
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
-    const fitted = roofParts && structures.fit(roofParts[bIdx], h, n);
+    const fitted = roofParts?.[bIdx];
     const crown = fitted?.pieces;
     const gc = ht(cx, cz), base = gmin - 1.2, datum = min(gsum / n, gc);
     const top = max(datum + (fitted?.deck ?? h), gmax + 2.6);
@@ -322,7 +332,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const roofIdx = unpackRoofIndex(flags) & (walls ? 15 : 63), rp = roofIdx && I.roofPalette?.[roofIdx];
     const roofIsGiwa = palaceGate || (k == 2 && KC[0] >> roofIdx & 1);
     const gA = (a1 - a0) / 2, gB = (w1 - w0) / 2, wm = w0 + gB, gw = roofIsGiwa && !palaceGate && h <= 8 && abs(s) > 6.4 * gA * gB && gA >= gB && gB <= 5 && gB >= 1.5;
-    const tw = (hr(17, 19) - .5) * -.04, tv0 = jt(r2), ac0 = ov && os(9), dm = ov ? ov[13] : 0;
+    const tw = (hr(17, 19) - .5) * -.04, tv0 = jt(r2), ac0 = ov && os(9);
+    // Keep the bay spacing and storefront when the model replaces upper floors.
+    const dm = ov?.[13] & ~fitted?.replaced;
     const wc = ov ? os(3) : lin(palaceGate ? PALETTE[4] : gw ? PALETTE[15].map(v => v - r * .05) : pal[fl(r * pal.length)].map((v, i) => clamp(v * tv0 + (i - 1) * tw, 0, 1)));
     SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa);
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
@@ -472,7 +484,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         }
       }
       if (detailFacade) {
-        const cc = (dm & 1 ? ac0 : glass ? TB[11] : wc).map(v => min(1, v * (glass || ov ? 1 : 1.12)) * shade);
+        const cc = mul(dm & 1 ? ac0 : glass ? TB[11] : wc, shade);
         eq(wallB, facadeTop, top, cc);
         if (dm) {
           const ac = mul(ac0, shade), ew = (a, b, o, y0, y1) => edgeQuad(wallB, a, b, o, y0, y1, ac);
@@ -487,7 +499,11 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
           if (dm & 2 && h >= 18 && L >= 4) for (const f of AR[3]) { const y = gc + facadeH * f; if (y > gc + 5 && y + 1.1 < facadeTop) ew(0, 1, .05, y, y + 1.05); }
           if (dm & 4 && L >= 6) { const w = .55 / L, y = max(lo, gc + 4.2); for (const a of [0, 1 - w]) ew(a, a + w, .05, y, top); }
         }
-        if (para) L < 1.2 && sh++, PROFILE[11].every(t => AR[6].every(o => inP(...ep(t, o)))) && P.every((v, i, _, d = (xi - v) * nx + (zi - P[i + 1]) * nz, t = (v - xi) * ux + (P[i + 1] - zi) * uz) => i & 1 || d < 1e-3 || d > .15 || t < 0 || t > L) && DQ.push([PROFILE[10].map(t => ep(t, -.05)), () => {
+        if (para) L < 1.2 && sh++, PROFILE[11].every(t => AR[6].every(o => inP(...ep(t, o)))) && eachPt(P, (x, z) => {
+          x -= xi; z -= zi;
+          const d = -x * nx - z * nz, t = x * ux + z * uz;
+          return d < 1e-3 || d > .15 || t < 0 || t > L;
+        }) && DQ.push([PROFILE[10].map(t => ep(t, -.05)), () => {
           const pts = AR[1].flatMap((t, i) => ep(t, i < 2 ? .01 : -.15)), t1 = top + 1, qP = [xi, zi, xj, zj, ...AR[5].flatMap(t => ep(t, -.15))];
           wq(detB, ...pts.slice(0, 4), top - .1, t1, nx, nz, cc);
           wq(detB, ...pts.slice(4), top, t1, -nx, -nz, cc);
@@ -918,37 +934,37 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     }
   }
 
-  // Mid 청크도 40% 밀도로 원래 수종을 유지한다: 가까운 반경 밖에서 숲이 직선으로 끊기지 않게
+  // Mid 청크도 40%(숲 25%) 밀도로 원래 수종을 유지한다: 가까운 반경 밖에서 숲이 직선으로 끊기지 않게
   const trees = [[], []], tb = bounds();
+  let halo;
   if (activeTiles.length) {
     const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {}, fi = (v, o) => fl((v - o) / cell);
     for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
-      const gx = gX0 + i * cell, gz = gZ0 + j * cell, cv = ht(gx, gz, 1);
-      if (!(rnd(i, j) < PROFILE[4][cv] * (isNear ? 1 : .4))) continue;
+      const gx = gX0 + i * cell, gz = gZ0 + j * cell, cv = ht(gx, gz, 1), f1 = cv < 2;
+      // PROFILE[4] = stems per cell. Above 1 the cell is sown again with
+      // another hash, each round lower: canopy oaks first, then the young.
+      for (let u = i, n = PROFILE[isNear ? 4 : 18][cv]; rnd(u, j) < n--; u += 99) {
       // [BLDG-C] jitter ±7 m (was ±4.5 m inside the 10 m cell): trees cross cell borders, so a forest slope no longer reads as a planted grid (gpu-a shots-1215-j
-      // Hwangnyeongsan, Yudalsan); same count and the same skip rules. Shrubs, rocks and grass tufts under them: public/props/hill-cover.js
-      const x = gx + (rnd(j, i) - .5) * 14, z = gz + (rnd(i + 7, j) - .5) * 14;
+      // Hwangnyeongsan, Yudalsan). Shrubs, rocks and grass tufts under them: public/props/hill-cover.js
+      const x = gx + (rnd(j, u) - .5) * 14, z = gz + (rnd(u + 7, j) - .5) * 14, y = ht(x, z);
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
-      const f1 = cv == 1, pine = f1 && rnd(i + 1, j) < .55, th = (f1 ? 10 : 6.5) + rnd(i, j + 1) * (f1 ? 8 : 5), cr = max(2, th * (pine ? .28 : .38));
+      // Red pine keeps in stands, mostly on dry south slopes, with a few strays. Oak has the rest (estimate).
+      const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > 1.75,
+        th = 5 * rnd(u, j + 1) + (f1 ? 12 - (u - i) / 40 : 6.5), cr = th * (pine ? .28 : .38);
       if (fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
-          I.haloRoads?.length && (HG ||= segHits(I.haloRoads, 12))(x, z, cr) || hitsBldg(x, z)) continue;
-      if ([-4, 0, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3)) continue;
-      const y = ht(x, z);
-      if (y > 560 && rnd(i, j + 3) < .6) continue;
-      const rot = rnd(i + 2, j) * 6.28, c = Mcos(rot) * th, sn = Msin(rot) * th, pad = th * .65 + 2;
-      trees[pine ? 0 : 1].push(c, 0, -sn, 0, 0, th, 0, 0, sn, 0, c, 0, x, y, z, 1);
-      [x - pad, y - th * .15, z - pad, x + pad, y + th + 2, z + pad].forEach((v, j) => tb[j] = (j < 3 ? min : max)(tb[j], v));
-    }
+          (halo ||= segHits(I.haloRoads || [], 12, [hcx0, hcz0]))(x, z, cr) || hitsBldg(x, z) ||
+          [-4, 0, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3) || y > 560 && (u + j) % 3) continue;
+      const rot = rnd(u + 7, j) * 99, c = Mcos(rot) * th, sn = Msin(rot) * th;
+      trees[+!pine].push(c, 0, -sn, 0, 0, th, 0, 0, sn, 0, c, 0, x, y, z, 1);
+      [x - th, y - 4, z - th, x + th, y + 20, z + th].forEach((v, j) => tb[j] = (j < 3 ? min : max)(tb[j], v));
+    } }
   }
 
   const transfers = [], nz = a => a.length ? a : null;
   const mk = (v, T = Float32Array) => { const a = new T(v); transfers.push(a.buffer); return a; };
-  const pk = b => b.k(mk), [trees0Mats, trees1Mats] = trees.map(src => src.length ? mk(src) : null);
-  let treeBs = null;
-  if (trees0Mats || trees1Mats) {
-    treeBs = bMid(tb);
-    treeBs.push(hypot(...treeBs.map((c,i) => tb[i+3] - c)));
-  }
+  const pk = b => b.k(mk), [trees0Mats, trees1Mats] = trees.map(a => nz(a) && mk(a));
+  const treeBs = trees0Mats || trees1Mats ? bMid(tb) : null;
+  treeBs?.push(hypot(...treeBs.map((c,i) => tb[i+3] - c)));
 
   const road = pk(roadB);
   // Finalise road surfaces even when no HD tile is available.
@@ -971,7 +987,7 @@ self.onmessage = async ({ data: m }) => {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
     I = m;
-    HG = SM = null;
+    SM = null;
     if (m.tables) { TB = m.tables; PALETTE = TB[16]; PROFILE = TB[17]; KC = PROFILE[14]; AR = PROFILE[16]; }
     // m.sm: road-structs.js 모듈 URL(streamer가 넘김, 데이터 있을 때만)
     return m.sm ? import(/* @vite-ignore */ m.sm).then(x => SM = x.mk(I, box, ht)) : self.postMessage({ type: 'ready' }); // mk가 ready를 보낸다

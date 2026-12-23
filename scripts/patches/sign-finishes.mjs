@@ -96,8 +96,14 @@ if(letter && !guide){
   float scatter=inkNoise(panel*32.);
   diffuser*=1.+(.14*(scatter-.5)+.12*dust)*detail;
 }
-float gain=guide?.60+.91*pow(front,5.):mix(.59,1.32,inkFace);
+// After dark the letters are the lamp: brighter than any lamp-lit wall. By day they keep their paint.
+// Dark and coloured letters on a light box keep their colour.
+float gain=guide?.15+.38*pow(front,5.):mix(.95,mix(1.75,mix(2.4,5.,smoothstep(.03,.25,min(paint.r,min(paint.g,paint.b)))),night),inkFace);
+// White and pale boards are light boxes, the brightest signs of a Korean street at night.
+if(!letter && !guide && sgE<.6)gain=mix(gain,2.3,night*smoothstep(.15,.5,dot(paint,vec3(.3,.59,.11))));
 totalEmissiveRadiance=paint*sgE*emissive.r*gain*diffuser;
+// Lit letters also light the board behind them. The board keeps its colour.
+if(!letter && !guide && sgE>.1)totalEmissiveRadiance+=(paint*1.1+vec3(.019,.018,.015))*night*max(0.,1.-3.*max(paint.r,max(paint.g,paint.b)));
 // A small amount of light escapes through the two existing return faces.
 if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
 `;
@@ -105,11 +111,11 @@ if(letter && sgE==0.)totalEmissiveRadiance+=paint*night*(.12+.37*rimLight);
 // Negative aCoat codes reserve four corners per plate colour. Collapse the
 // baked placeholder bars before rasterization. All other surfaces keep XY.
 const plateVertex = `
-if(aCoat < -7.5){
-  float k=-aCoat-8.;
+if(aCoat.x < -7.5){
+  float k=-aCoat.x-8.;
   vLamp=vec2(mod(k,2.),mod(floor(k*.5),2.));
   vCoat=-1.-floor(k*.25);
-}else if(aCoat < -6.5)transformed=vec3(0.);
+}else if(aCoat.x < -6.5)transformed=vec3(0.);
 `;
 
 // Fictional 00 series. Stroke distances are in units of character height,

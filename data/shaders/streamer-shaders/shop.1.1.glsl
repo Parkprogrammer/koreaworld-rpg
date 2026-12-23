@@ -10,6 +10,19 @@ vec2 dU=dFdx(vMapUv),dV=dFdy(vMapUv),fw=abs(dU)+abs(dV);
 shOcc=r11Lit(shCl.x,shCl.y,shCl.z,2);
 float h1=t45Sample(shCl.x,shCl.y,7),h3=t45Sample(shCl.x,shCl.y,13);
 float h5=t45Sample(shCl.x,shCl.y,19),h8=t45Sample(shCl.x,shCl.y,31);
+int kind=0;
+#ifdef USE_COLOR
+if(vColor.r<-.5){
+int k=shCl.y+int(round(vColor.r))+1;
+if(k>=0&&k<10)kind=(int(round(k<5?vColor.g:vColor.b))>>((k%5)*4))&15;
+}
+#endif
+// Tenant unknown: a rough mix of what Seoul street floors hold (estimate: food and cafes,
+// shops, clinics and offices, then lobbies), not one lobby repeated down the street.
+// Step through the list along the wall, so shops next to each other never match.
+float hR=fract(t45Sample(shCl.x,-23,37)+float(shCl.y)*.618034);
+// A lobby has no shop board: only a plain stone band above its glass.
+float lobby=kind==0&&hR>=.72?1.:0.;
 shTemp=h8;
 float bayW=clamp(vShN.y*500.,1.2,40.);
 float fwX=max(.001,fw.x*bayW),fwY=max(.001,fw.y*4.2),fwM=max(fwX,fwY);
@@ -21,6 +34,7 @@ float py=y-3.066,py0=.155,py1=.995;
 float padX=max(.12,bayW*.026),dEx=edge-padX,dEy=min(py-py0,py1-py);
 shPan=S(-fwM,fwM,min(dEx,dEy));
 shFrm=clamp(S(-fwM,fwM,min(dEx+.05,dEy+.045))-shPan,0.,1.);
+shPan*=1.-lobby;shFrm*=1.-lobby;
 shF=S(.71,.745,su.y);
 shSv=clamp((py-py0)/.84,0.,1.);
 vec3 bc=h5<.18?vec3(.042,.048,.058):h5<.33?vec3(.095,.058,.036):h5<.48?vec3(.032,.058,.102):h5<.61?vec3(.034,.082,.060):h5<.72?vec3(.125,.048,.040):h5<.81?vec3(.068,.080,.060):h5<.88?vec3(.115,.090,.064):vec3(.42,.39,.34);
@@ -33,13 +47,17 @@ float vSeam=1.-.15*(1.-S(0.,.012+fwX,abs(fract(px/1.5)-.5)*1.5))*lvAa;
 float inShd=(1.-.28*S(.90,py1,py))*(.86+.14*S(0.,.05,min(dEx,dEy)))*(.90+.14*shSv);
 vec3 frmC=vec3(.028,.032,.038)*(.86+.26*S(py0-.045,py1+.045,py));
 vec3 surC=mix(vec3(.052,.056,.062),bc*.55,.25)*(1.-.55*step(edge,.024));
+surC=mix(surC,mix(vec3(.19,.185,.172),vec3(.35,.33,.293),h1)*(1.-.45*step(edge,.024)),lobby);
 shFc=mix(mix(surC,frmC,shFrm),bc*louver*vSeam*inShd,shPan);
 shAcc=step(.36,h8)*shPan*S(-fwX,fwX,dEx-.20)*shStrip(py-.238,.013,fwY);
 shFc=mix(shFc,shAccC*(.78+.22*shSv),shAcc*.85);
 shLvN=shPan*cos(lvPh)*.26*lvAa;
 
 float h7=t45Sample(shCl.x,shCl.y,29);
-float closed=uNight>.85?max(1.-shOcc,step(h7,.22)):step(h7,.05);
+// Open late: about one shop in twenty stays shut in the evening, one in five towards
+// midnight (estimate). uWindowRates.w falls from .93 at 20:00 to .78 at 23:00.
+float shut=mix(.22,.05,S(.80,.92,uWindowRates.w));
+float closed=uNight>.85?max(1.-shOcc,step(h7,shut)):step(h7,.05);
 shLedOn=1.-closed*.96;
 vec3 eye=normalize(cameraPosition-vShW);
 float nz=clamp(dot(sN0,eye),0.,1.),face=1.-nz;
@@ -69,17 +87,11 @@ gc=vec3(.36,.37,.38)*(.92+.16*fract(h7*23.))*(.72+.28*sl)*(1.-.25*step(.63,su.y)
 shG=0.;shK=1.;
 }else if(shG>.001){
 vec2 slope=vec2(eyeX,eye.y)/max(.54,nz);
-int kind=0;
-#ifdef USE_COLOR
-if(vColor.r<-.5){
-int k=shCl.y+int(round(vColor.r))+1;
-if(k>=0&&k<10)kind=(int(round(k<5?vColor.g:vColor.b))>>((k%5)*4))&15;
-}
-#endif
-// Tenant unknown: a rough mix of what Seoul street floors hold (estimate: food and cafes,
-// shops, clinics and offices, then lobbies), not one lobby repeated down the street.
-float hR=t45Sample(shCl.x,shCl.y,37);
 float id=kind>0?float(kind-1):hR<.17?8.:hR<.29?0.:hR<.39?9.:hR<.45?2.:hR<.51?6.:hR<.55?4.:hR<.60?7.:hR<.65?10.:hR<.69?11.:hR<.72?5.:hR<.84?13.:14.;
+// Neighbours of the same trade take turns: tables, grill and counter for places to eat,
+// desk and sofas for clinics (estimate).
+if(kind==9){int turn=(shCl.y%3+3)%3;id=turn==0?8.:turn==1?1.:0.;}
+else if(kind==8&&(shCl.y&1)==1)id=13.;
 float fade=1.-S(.055,.18,max(fw.x,fw.y));
 float gain=.69+.37*h1;
 vec3 room=mix(vec3(.145,.118,.087),vec3(.226,.207,.174),h8);
@@ -110,7 +122,7 @@ local-=par*4.*local*(1.-local);
 vec2 rear=clamp(hit/vec2(bayW,3.08),vec2(.035),vec2(.965));
 local=mix(local,rear,nearShop*.84);
 span=mix(span,vec2(1.,.88),nearShop);
-if(kind==3?left>.5:h5<.5)local.x=1.-local.x;
+if(left>.5)local.x=1.-local.x;
 vec2 dim=vec2(864.,800.);
 vec2 uv=(cell*vec2(288.,160.)+6.5+local*vec2(275.,147.))/dim;
 vec2 scale=vec2(275.,147./.636)*span/dim;
@@ -130,6 +142,8 @@ float shade=.66+.34*S(.0,.36,depth);
 vec3 interior=sampleCol*(1.-side-floorHit-ceiling)+side*lining+tiles*floorHit+lid*ceiling;
 sampleCol=mix(sampleCol,interior*shade,nearShop);
 }
+// The same room picture a few doors down gets other paint and lamps.
+sampleCol*=mix(vec3(.80,.93,1.06),vec3(1.16,1.,.82),fract(h5*7.31+h8));
 room=mix(room,sampleCol,fade);
 }
 #endif
@@ -139,7 +153,8 @@ float rim=S(.2,.55,edge)*S(.22,.57,y)*(1.-.48*S(2.09,3.09,y));
 float coat=1.-S(.012,.071,abs(y-1.101));
 float frost=id>12.5?step(.52,h1)*(1.-S(.91,1.66,y))*.48:0.;
 float stripe=max(step(.66,h3)*coat*.46,door*shStrip(y-1.125,.019,fwY)*.5);
-vec3 tint=mix(vec3(1.,.978,.914),vec3(.884,.959,1.),h5);
+// Paint and lamps differ from shop to shop, also between two of the same trade.
+vec3 tint=mix(vec3(1.06,.97,.86),vec3(.86,.96,1.04),h5)*(.84+.3*h3);
 shRoom=room*tint*gain*(.54+.46*rim)*(1.-fresnel*.85)*(1.-stripe-frost);
 shLamp=S(.27,.85,dot(room,vec3(.3,.59,.11)))*S(1.46,2.38,y)*(1.-S(.055,.18,fwM));
 float floorLight=S(skirt+.04,skirt+.86,y);

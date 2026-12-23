@@ -1,14 +1,14 @@
 // Exercise the real streamed shops, lobby, lift and rooftop in one scene.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Raycaster, Scene, Vector3 } from 'three';
+import { Box3, Raycaster, Scene, Triangle, Vector3 } from 'three';
 import '../../scripts/lib/world-static.mjs';
 import { localLandmarkFiles } from './landmark-meshes.mjs';
 import { clearDoors } from './clear-doors.mjs';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
 import { ChunkCollider, pointInPoly } from '../../src/streamer.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
-import { planChunkSigns } from '../../src/signs.js';
+import { planChunkSigns, bakeGlyphSign } from '../../src/signs.js';
 import { heightAt } from '../../scripts/bake-props.mjs';
 import { roofStop } from '../../public/interact/city-interact.js';
 
@@ -31,6 +31,71 @@ function checkProbes(coll,p,dir,stop){
   }
 }
 
+// Bake through the renderer's own path. A narrow mullion can slip
+// between even closely spaced rays. Check the full readable surface,
+// including both sides of projecting signs, against the facade mesh.
+export function checkShopSigns(id, meshes, slots) {
+  if(!slots.length)return;
+  const atlas={solidUv(){},glyph(){return {}},adv(){return 1},uv(){}};
+  const walls=meshes.map(({geometry,matrixWorld})=>{
+    const pos=geometry.attributes.position;
+    const v=Array.from({length:pos.count},(_,i)=>
+      new Vector3().fromBufferAttribute(pos,i).applyMatrix4(matrixWorld));
+    return {v,index:geometry.index.array};
+  });
+  const tri=new Triangle();
+  for(const it of slots){
+    const [f,t,hw,,lo,hi,floor,,label]=it;
+    const batch={v:0,i:0,pos:[],norm:[],col:[],uv:[],em:[],idx:[]};
+    bakeGlyphSign(batch,it,atlas);
+    const center=new Vector3(f[0]+t*f[8],0,f[1]+t*f[9]);
+    const normal=new Vector3(f[6],0,f[7]), side=new Vector3(f[8],0,f[9]);
+    const p=new Vector3();
+    let depth=0;
+    for(let k=0;k<batch.v;k++){
+      p.fromArray(batch.pos,k*3);
+      depth=Math.max(depth,p.sub(center).dot(normal));
+    }
+    // On mounted boards the first face is the support for the lettering.
+    // Keep that continuous surface in front of the whole window frame.
+    if(floor!==5 && f[floor===1 || floor===7 ? 20 : 19])
+      depth=p.fromArray(batch.pos,0).sub(center).dot(normal);
+    assert.ok(depth>0 && Number.isFinite(depth),label);
+    function check(face,right,width){
+      // Leave 1 mm at the trim. The backing can touch its support,
+      // but its front must clear it by at least 4 mm.
+      const clear=new Box3(new Vector3(.001-width,lo+.001,-.004),
+        new Vector3(width-.001,hi-.001,.5));
+      const handed=right.x*face.z-right.z*face.x;
+      function project(out,world){
+        p.copy(world).sub(center);
+        out.set(p.dot(right),p.y,p.dot(face));
+      }
+      const {a,b,c}=tri;
+      for(const {v,index} of walls)for(let j=0;j<index.length;j+=3){
+        const A=v[index[j]],B=v[index[j+1]],C=v[index[j+2]];
+        if(Math.max(A.y,B.y,C.y)<lo || Math.min(A.y,B.y,C.y)>hi)continue;
+        project(a,A);
+        project(b,B);
+        project(c,C);
+        if(((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))*handed<=1e-10)continue;
+        assert.ok(!clear.intersectsTriangle(tri),id+' covers '+label+' at '+center.toArray());
+      }
+    }
+    if(floor===5){
+      center.addScaledVector(normal,depth-.31);
+      for(const sign of [-1,1]){
+        center.addScaledVector(side,sign*.035);
+        check(side.clone().multiplyScalar(sign),normal,.31);
+        center.addScaledVector(side,-sign*.035);
+      }
+    }else{
+      center.addScaledVector(normal,depth);
+      check(normal,side,hw);
+    }
+  }
+}
+
 export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   const read = f => readFileSync('public/'+f);
   const raw = f => Uint8Array.from(read('chunks/'+f+'.bin')).buffer;
@@ -46,7 +111,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   try {
     globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
       new Response(null,{status:404});
-    const {tables,bldgColors} = await loadWorkerData(p=>p);
+    const {tables,bldgColors,signFaces} = await loadWorkerData(p=>p);
     let tile;
     globalThis.self = {postMessage(m) { tile=m; }};
     await import('../../src/chunk-worker.js');
@@ -61,7 +126,8 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       assert.equal(tile.type,'built',tile.message);
       coll.setChunk(key,tile.coll);
       const rows=JSON.parse(read('chunks/s_'+k+'.json'));
-      const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt});
+      const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt,
+        signFaces:signFaces.get(key),signMountCm:map.signMountCm?.[key]});
       const pins=[],doors=[];
       for(const {id,name,h} of meta){
         const site=sites.get(id);
@@ -75,7 +141,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         assert.equal(proxy.length,site.noHlod?0:1);
         if(proxy.length)close(proxy[0].h,6.5);
         assert.ok(!labels.some(row=>row[7]===name && Math.hypot(row[0]-cx,row[1]-cz)<25));
-        const records=map.namedBuildings.filter(row=>row[3]===name);
+        const records=map.namedBuildings.filter(row=>row[3]===(site.pinName??name));
         assert.equal(records.length,1);
         const [pin]=records;
         site.pin=pin;
@@ -90,10 +156,10 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         const entry=tile.coll.filter(b=>b.fittedRoof && b.porch && b.porch[0]===x && b.porch[1]===z);
         assert.equal(entry.length,1);
         const [door]=entry;
+        site.signs=slots.filter(([face])=>face[11]===door);
         doors.push(door);
         pins.push(pin);
-        for(const [f,t,hw,,,,,,label] of slots){
-          if(f[11]!==door)continue;
+        for(const [f,t,hw,,,,,,label] of site.signs){
           const u=(x-f[0])*f[8]+(z-f[1])*f[9];
           const d=Math.min(t+hw,Math.max(t-hw,u));
           const near=Math.hypot(f[0]+f[8]*d-x,f[1]+f[9]*d-z);
@@ -111,10 +177,12 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   const restore=localLandmarkFiles(),local=globalThis.fetch;
   globalThis.fetch = async f => (f.url??f)==='data/landmarks-meta.json'
     ? Response.json({...catalog,meta}) : local(f);
-  let lm;
+  let lm,quality=1;
+  const tiers=[...sites.values()].some(site=>site.detail);
   try {
     const {createLandmarkManager} = await import('../../src/landmarks/index.js');
-    lm=createLandmarkManager({scene:new Scene(),coll,heightAt,hasTerrainAt:()=>true,origin:map.origin});
+    lm=createLandmarkManager({scene:new Scene(),coll,heightAt,hasTerrainAt:()=>true,origin:map.origin,
+      nearScale:()=>quality,mergeParts:()=>tiers});
     for(const [id,site] of sites){
       const {landing:[u,v,h],pin:[,,,,X,Z],floors}=site;
       const e=lm.get(id),c=Math.cos(e.ry),s=Math.sin(e.ry);
@@ -182,6 +250,56 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       assert.ok(coll.push(actor,.35,actor.y));
       close(actor.distanceTo(pane),.36,.02);
       assert.ok(actor.clone().sub(pane).dot(dir)<0);
+      checkShopSigns(id,meshes,site.signs);
+      if(site.detail){
+        // With the street tile unloaded the far shapes alone must
+        // reach from grade to the top of the building.
+        const blocks=catalog.farShapes[id].map(([op,,y,,,dy])=>{
+          assert.equal(op,'b');
+          return [y,y+dy];
+        }).sort((a,b)=>a[0]-b[0]);
+        let high=0;
+        for(const [y,top] of blocks){
+          assert.ok(y<=high+.01,id+' floating skyline at '+y+' above '+high);
+          high=Math.max(high,top);
+        }
+        assert.ok(high>=e.h-1.5,id+' missing roof');
+        // Three keys uploads by BufferAttribute or its InterleavedBuffer.
+        // Our quantised streams use at most 20 bytes per vertex including
+        // the two window UV sets and glTF alignment.
+        for(const {geometry} of meshes){
+          const attrs=Object.values(geometry.attributes);
+          const streams=new Set(attrs.map(a=>a.isInterleavedBufferAttribute?a.data:a));
+          const bytes=[...streams].reduce((n,a)=>n+a.array.byteLength,0);
+          assert.ok(bytes<=20*geometry.attributes.position.count,id+' duplicated vertex data');
+        }
+        const counted=meshes.filter(m=>m.userData.standardCount);
+        assert.ok(counted.length,id+' needs both near ranges');
+        const draw=()=>meshes.reduce((sum,m)=>
+          sum+Math.min(m.geometry.drawRange.count,m.geometry.index.count)/3,0);
+        const standard=meshes.reduce((sum,m)=>
+          sum+(m.userData.standardCount??m.geometry.index.count)/3,0);
+        assert.ok(standard>0 && standard<tris);
+        // Exercise both sides of the distance threshold and change quality
+        // in place. An elevator can be used while the renderer switches.
+        for(const [scale,d,expected] of [[1,419,tris],[1,421,standard],[1,1300,0],
+          [.6,751,0],[.6,2,standard],[1,2,tris]]){
+          quality=scale;
+          lm.update({x:e.x+d,z:e.z});
+          assert.equal(e.nearGroup.visible,!!expected);
+          assert.equal(e.farMesh.visible,!expected);
+          assert.ok(e.nearLoaded,id+' unexpectedly reloaded');
+          close(coll.roofAt(dest.x,dest.z,Infinity),dest.y);
+          const ride=roofStop(coll,door.x,door.z,door.y);
+          close(ride.top,dest.y);
+          assert.equal(ride.n,floors);
+          if(!expected)continue;
+          assert.equal(draw(),expected);
+          assert.ok(ray(p,dir).distanceTo(pane)<.003,id+' door changed');
+          if(scale<1)inspectRoof({site,u,v,h,floors,roof,point,coll,dest,close,checkProbes,ray});
+        }
+        console.log(id,'triangles, standard and detailed',standard,tris);
+      }
     }
   } finally {
     lm?.dispose();

@@ -12,6 +12,7 @@ import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 import { restEv, restFront } from '../lib/ev-charge.js';
 import { selfStation } from '../lib/fuel-self.js';
+import { AIR_COST, services } from './air-service.js';
 export { restEv };
 export { lunarLate };
 const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } = shopHours;
@@ -93,7 +94,10 @@ export function roofStop(coll, x, z, gy) {
     const at = rise == null ? undefined : top + rise;
     const roof = coll.roofAt(x, z, at ?? Infinity);
     if (at != null && Math.abs(roof - at) > .05) return;
-    if (coll.lastRoof?.roofLift !== lift || !(roof > gy + 15 && roof < gy + 400)) return;
+    // An entrance can serve a lower terrace. Require a positive rise
+    // to its authored stop, never a walk-up from beneath the deck.
+    const distance = rise > 0 && lift.level != null ? 8 : 15;
+    if (coll.lastRoof?.roofLift !== lift || !(roof > gy + distance && roof < gy + 400)) return;
     return { x, z, top: roof, n: floors };
   }
   if (top > gy + 15 && top < gy + 400) return { top, n: Math.round((top - gy) / 3) };
@@ -304,6 +308,22 @@ export async function createCityInteract(g) {
     const { kW, p } = b.bays >= 3 ? E.fast : E.std;
     out.push({ kind: 'ev', x: b.x, z: b.z, d: b.d, r: b.rest ? b.d + 1 : 12, icon: '🔌', name: T.evName, label: fmt(T.evAt, { kw: kW }), run: () => evCharge(kW, p) });
   };
+  // 비행기, 헬기: 공항에서 급유와 정비, 다른 곳에서는 급유차(./air-service.js)
+  const airNear = out => {
+    qRef ??= (g.quests().then(q => { qRef = q; }).catch(() => {}), 0);
+    const c = st.car, s = services(c, qRef?.addWon ? balance(qRef) : Infinity)[0]; if (!s) return;
+    const ship = c.vid === 'fishing_boat', fuel = s.kind === 'fuel', n = Math.round(s.amount).toLocaleString();
+    const label = fmt(T[(fuel ? s.field ? 'airFuel' : ship ? 'seaTruck' : 'airTruck' : ship ? 'seaFix' : 'airFix') + (s.won ? '' : 'Free')], { l: n, w: s.won.toLocaleString() });
+    out.push({ kind: 'air' + s.kind, x: c.pos.x, z: c.pos.z, d: 0, r: 9, icon: fuel ? '⛽' : '🔧', name: s.field?.name || (ship ? T.seaName : T.airTruckName), label, run: () => pay(s.won).then(ok => {
+      if (!ok) return false;
+      if (fuel) {
+        c.fuel = Math.min(c.tank, c.fuel + s.amount);
+        try { const K = 'seoulworld-rpg.fuel-by.v1', o = JSON.parse(localStorage.getItem(K) || '{}') || {}; o[c.vid] = +c.fuel.toFixed(2); localStorage.setItem(K, JSON.stringify(o)); } catch {}
+        g.toast(fmt(ship ? T.seaFuelDone : T.airFuelDone, { l: n, p: Math.round(c.fuel / c.tank * 100) })); pop('⛽');
+      } else { c.hp = Math.min(100, (c.hp ?? 100) + s.amount); g.toast(fmt(ship ? T.seaFixDone : T.airFixDone, { p: Math.round(c.hp) })); pop('🔧'); }
+      return true;
+    }) });
+  };
   const evCharge = (kW, p, fast = 0.8) => {
     const c = st.car, cap = c?.cap ?? 80, b = Number.isFinite(c?.batt) ? c.batt : cap * fast, need = cap * fast - b, B = Math.round(fast * 100);
     if (!c) return Promise.resolve(false);
@@ -340,7 +360,17 @@ export async function createCityInteract(g) {
   };
   // 고속도로 휴게소 건물 앞 차양 아래: 먹거리 매장(J.menu.restFood, 한국도로공사 2026-08 주요 메뉴 평균값, 전국 같은 값). 24시간으로 둠(추정)
   const restFoodNear = (x, z, out) => { const r = restFront(g.scene?.userData?.restLots, x, z); if (r) out.push({ kind: 'restFood', x: r.x, z: r.z, d: r.d, r: 9, icon: '🥮', label: T.restFood }); };
-  providers.push({ near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear });
+  // 걸어서 닿는 어선: 타고 몰 수 있다(app-ext/fleet-boat.js)
+  const boatNear = (x, z, out) => { const b = globalThis.__game?.fleet?.boatNear?.(); if (b && !b.aboard) out.push({ kind: 'boat', x: b.x, z: b.z, d: Math.min(b.d, 3), r: 9, icon: '🚤', name: T.seaName, label: T.seaBoard, run: () => { globalThis.__game?.toggleCar?.(); return Promise.resolve(true); } }); };
+  // 배 위의 자리(traffic-ext/moving-solids.js 의 b.spots): 키, 의자, 매표 등
+  const spot = {}, deckNear = (x, z, out) => {
+    const S = g.coll?.solids; if (!S) return;
+    for (const b of S.list) if (b.on && b.spots && hypot(x - b.x, z - b.z) < b.reach + 2) for (const s of b.spots) {
+      S.place(b, s.at, spot); const d = hypot(x - spot.x, z - spot.z);
+      if (d < (s.r || 1.2) && Math.abs(st.pos.y - spot.y) < 1.3) out.push({ kind: 'deck', x: spot.x, z: spot.z, d, r: s.r || 1.2, icon: s.icon, name: s.name, label: s.label, run: () => Promise.resolve(s.run()).then(() => true) });
+    }
+  };
+  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear });
 
   // Sample the road where the player would board. A bridge can cross
   // directly over the walking path. Use the same step as surfaceAt.
@@ -370,7 +400,7 @@ export async function createCityInteract(g) {
         out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: 0, r: 1, icon: c.icon, label, paired });
       }
     }
-    else if (st.mode === 'drive' && !open && st.car) { shopNear(st.car.pos.x, st.car.pos.z, out, 1); evNear(st.car.pos.x, st.car.pos.z, out); }
+    else if (st.mode === 'drive' && !open && st.car) { if (globalThis.__game?.fleet?.isAircraft || globalThis.__game?.fleet?.isBoat) { airNear(out); if (globalThis.__game.fleet.isBoat && !st.car.wrecked) out.push({ kind: 'helm', x: st.car.pos.x, z: st.car.pos.z, d: 1, r: 9, icon: '🚶', name: T.seaName, label: T.seaWalk, run: () => Promise.resolve(globalThis.__game.fleet.leaveHelm()) }); } else { shopNear(st.car.pos.x, st.car.pos.z, out, 1); evNear(st.car.pos.x, st.car.pos.z, out); } }
     if (!inside && !st.home?.active && st.mode === 'walk' && !g.traffic()?.riding && !open && !seatAt) {
       for (const pr of providers) try { pr.near(p.x, p.z, out); } catch {}
       // 아무것도 없을 때만 길가 택시. 가장 싼 요금도 못 내거나 역 안내가 떠 있으면(같은 E 키) 띄우지 않는다
@@ -730,6 +760,7 @@ export async function createCityInteract(g) {
     const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (fw / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt && seatAt === at) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0), track); }
+    work(fx);
     if (fx === 'game' && inside && seatAt) pop('🎮');
     if (fx === 'eat' || fx === 'heal' || fx === 'wash' || fx === 'gift') { pop(fx === 'eat' ? icon : fx === 'heal' ? '💚' : fx === 'wash' ? '✨' : '💐'); g.toast(say); return; }
     if (fx === 'boost' || fx === 'fit') { boostT = 120; st.walkMul = 1.3; pop('⚡'); g.toast(fx === 'fit' ? say : T.boost); return; }
@@ -992,6 +1023,7 @@ export async function createCityInteract(g) {
         const fp = fuelOf(J.fuelPrice, st.car.vid, regionSido(st.pos) ?? '서울', c.name ?? '').p, l = st.car.tank - st.car.fuel, w = Math.round(l * fp);
         rows.unshift([fmt(T.fuelFill, { l: l.toFixed(0) }), w, () => pay(w, fmt(T.paid, { i: c.icon, name: fmt(T.fuelFill, { l: l.toFixed(0) }), n: w.toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('fuel', c.icon, w), 1500); return ok; })]);
       }
+      if (k === 'fuel' && AIR_COST[st.car?.vid]) { const m = st.car.vid === 'fishing_boat' ? T.seaNoFuel : T.airNoFuel; rows.splice(0, rows.length, [m, null, () => { g.toast(m); return true; }]); } // 세워 둔 기체와 배: 공항과 항구에서
       if (k === 'fuel' && st.mode === 'drive' && st.car?.ev) rows.splice(0, rows.length, [T.evNoFuel, null, () => { g.toast(T.evNoFuel); return true; }]); // 전기차: 기름, 엔진오일 없음
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
@@ -1162,7 +1194,9 @@ export async function createCityInteract(g) {
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => {
     if (inside) { const R = inside.room, o = R.group.position; R.update?.(performance.now() / 1000, st.pos.x - o.x, st.pos.z - o.z); inside.tick(dt); }
-    if (seatAt && (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk')) stand();
+    // Outdoor travel replaces tpFrom only after the player accepts the trip.
+    // Release the old seat before it can move the player back to the bench.
+    if (seatAt && (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk' || !inside && seatAt.arrival !== st.tpFrom)) stand();
     if (inside) {
       // 앉을 때와 일어날 때 시선도 상체를 따라간다.
       const target = seatAt?.seatHeight != null ? seatAt.seatHeight + .54 : 1.6;
@@ -1178,13 +1212,20 @@ export async function createCityInteract(g) {
     if (inside) return inside.step(dt || 1 / 60);
     st.seat = null; return false;
   };
+  // 앉아서 하는 일(먹기, 마시기, 노래, 게임). 실제 비율 몸(public/people/player.js)만 읽는다
+  let busy = null;
+  const SEAT_WORK = { eat: ['eat', 26], boost: ['sip', 14], game: ['type', 12], song: ['sing', 20] };
+  Object.defineProperty(control, 'doing', { get: () => busy && busy.seat === seatAt && performance.now() < busy.end ? busy : (busy = null) });
+  function work(fx) { const w = SEAT_WORK[fx]; if (w && inside && seatAt) busy = { do: w[0], end: performance.now() + w[1] * 1e3, seat: seatAt }; }
   function stand() { inside?.people?.stand?.(); seatAt = null; }
   function sit(c, msg, lean) {
+    // A prompt from the previous street can survive until the next scan.
+    if (!inside && c.r != null && hypot(c.x - st.pos.x, c.z - st.pos.z) > c.r + .1) { scanT = 0; return; }
     if (inside?.people?.sit && !lean) {
       const o = inside.room.group.position;
       if (!inside.people.sit(c.x - o.x, c.z - o.z)) { scanT = 0; if (T.seatBusy) g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); return; }
     }
-    seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean };
+    seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean, arrival: st.tpFrom };
     st.seat = control;
     g.toast(msg);
   }
@@ -1384,7 +1425,7 @@ export async function createCityInteract(g) {
     if (lean) { p.position.set(x, y - .1, z); return; }
     // 골격이 직접 골반을 내린다. 캐릭터 전체까지 내리면 의자를 뚫고 바닥에 앉는다.
     const av = g.avatar?.();
-    if (av?.ready && av.sit && p.getObjectByName('seoul-quaternius-avatar')?.visible) {
+    if (av?.ready && av.sit && p.children.some(o => o.visible && o.name === 'seoul-quaternius-avatar')) {
       p.position.set(x, y, z);
       av.sit(seatHeight);
       return;

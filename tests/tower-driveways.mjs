@@ -3,7 +3,7 @@
 // belong to a neighbouring chunk. Roof equipment and bridges are not walls.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeChunk, RFLAG_BRIDGE } from '../src/chunk-format.js';
+import { decodeChunk, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { CONFLICT_CELL_M, conflictCellKey, indexConflictBounds } from '../scripts/lib/conflict-geometry.mjs';
 import { intersects } from '../scripts/lib/rail-obstacles.mjs';
 import { ChunkCollider } from '../src/streamer.js';
@@ -30,7 +30,7 @@ for (const [key, parts] of Object.entries(roofParts)) {
   }
 }
 
-for (const id of ['-19,8/27', '-19,9/346', '20,12/26', '8,15/96']) {
+for (const id of ['-1,1/298', '-1,1/272', '-19,8/27', '-19,9/346', '20,12/26', '8,15/96']) {
   assert.ok(sites.has(id), 'Missing fitted footprint '+id);
 }
 
@@ -107,13 +107,64 @@ segments(adjacent,(a,b) => {
   segments(drive,(u,v) => assert.ok(!intersects(u,v,strip,(drive.w+adjacent.w)/2), strip.label));
 });
 
+// Sejong-daero 7-gil. Preserve the two cross paths, the junction
+// across the tile edge and both branches of the fork at the bank.
+const {roads:sunhwa, buildings:block} = read('-1,1'), north = read('-2,1');
+const street = sunhwa[111], path = sunhwa[1];
+joint(street, 0, north.roads[36]);
+joint(sunhwa[107], -1, street);
+joint(sunhwa[109], -1, street);
+joint(street, -1, sunhwa[77]);
+joint(street, -1, sunhwa[94]);
+joint(path, 0, north.roads[30]);
+assert.ok(street.w >= 7 && path.w >= 2.5);
+clear(path, wall(block[158].pts, 'opposite side of the office street'));
+segments(street, (a,b) => {
+  const route = wall([a.x,a.z,b.x,b.z], 'east footway');
+  segments(path, (u,v) => {
+    assert.ok(!intersects(u,v,route,(street.w+path.w)/2), route.label);
+  });
+  for (const id of [298,272]) {
+    const [x,z] = roofParts['-1,1'][id].porch;
+    const door = wall([x,z,x,z], 'porch '+id);
+    assert.ok(!intersects(a,b,door,street.w/2+1),door.label);
+  }
+});
+
+// Gongdeok Station. The one-way parking aisles share two forks with
+// through traffic and four crossings with the station walk.
+const {roads:mapo} = read('-5,4');
+const parking = [8,10,14,205,207,209];
+for (const i of parking) {
+  const {flags,w,c} = mapo[i];
+  assert.equal(flags,RFLAG_ONEWAY);
+  assert.ok(c === 5 && w >= 3.2 && w <= 3.6);
+}
+for (const [i,end,j] of [
+  [8,0,11],[8,2,15],[9,-1,8],[10,0,8],[10,0,9],[13,0,10],[12,-1,10],
+  [10,-1,6],[10,-1,9],[14,0,11],[14,1,15],[205,0,202],[205,0,203],
+  [205,0,206],[205,3,15],[204,-1,205],[207,0,205],[207,-1,205],
+  [209,0,205],[205,-2,15],[205,-1,11],
+]) joint(mapo[i],end,mapo[j]);
+
+const { roads: mullae } = read('-14,10');
+const footway = mullae[16];
+assert.equal(footway.c,7);
+assert.equal(footway.w,2.6);
+clear(footway,sites.get('-14,10/159'));
+for (const [point, next] of [[1,62],[1,63],[-1,23],[-1,31]]) {
+  joint(footway,point,mullae[next]);
+}
+
 // Check the actual near mesh as well. At the bends the shoulder can
 // disappear even if consecutive nodes are connected in the source.
 const world = new ChunkCollider();
 const build = await roadWorker({ observePavement() {} });
 let probes = 0;
-for (const [tx,tz,index] of [[8,15,111],[-19,8,5],[-19,9,42],[20,12,54]]) {
-  const { roads, road, roadSegs } = await build(tx,tz,true);
+const stationMesh = await build(-5,4,true);
+for (const [tx,tz,index] of [[-1,1,111],[8,15,111],[-19,8,5],[-19,9,42],[20,12,54],
+  ...parking.map(i => [-5,4,i])]) {
+  const { roads, road, roadSegs } = tx === -5 && tz === 4 ? stationMesh : await build(tx,tz,true);
   world.setRoad(tx+','+tz,road,roadSegs);
   const source = roads[index], edge = source.w/2 - .1;
   assert.ok(source.pts.length >= 4 && source.c <= 5 && source.w >= 3 && !(source.flags & RFLAG_BRIDGE));

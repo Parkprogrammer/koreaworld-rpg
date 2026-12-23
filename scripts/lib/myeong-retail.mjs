@@ -2,7 +2,7 @@
 // Tangent distances, heights and offsets are in metres. Only the uploaded
 // mesh is quantised. Day and night coordinates share a single PNG texture.
 import assert from 'node:assert/strict';
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { Color, ShapeUtils, Vector2, Vector3 } from 'three';
@@ -49,7 +49,7 @@ export function retailMesh(id,x0,z0,windows={}){
   const batch=(label,r,m)=>({
     name:id+'-'+label,
     mat:doc.createMaterial(label).setRoughnessFactor(r).setMetallicFactor(m),
-    vertices:new Map(),pos:[],norm:[],cols:[],day:[],night:[],idx:[],
+    vertices:new Map(),pos:[],norm:[],cols:[],day:[],night:[],idx:[],fine:[],
   });
   const stone=batch('frame',.64,.11), glass=batch('windows',windows.roughness??.38,windows.metallic??.13);
   if(windows.receiveShadow)glass.mat.setExtras({receiveShadow:true});
@@ -69,6 +69,15 @@ export function retailMesh(id,x0,z0,windows={}){
   function pane(points,color){
     assert.ok(panes && !Array.isArray(color),'set panelOpacity for plain glass');
     emit(panes,points,color);
+  }
+  // Optional detail follows the complete standard mesh in the same
+  // index buffer. The low renderer stops at an index, without changing
+  // materials, fetching another file or replacing the collision surface.
+  let addingDetail=false;
+  function detail(build){
+    assert.ok(!addingDetail && windows.meshopt===false,'keep detail index order');
+    addingDetail=true;
+    try{build();}finally{addingDetail=false;}
   }
   function face(points,material){
     emit(Array.isArray(material)?glass:stone,points,material);
@@ -103,8 +112,9 @@ export function retailMesh(id,x0,z0,windows={}){
       return index;
     });
     assert.equal(new Set(ids).size,ids.length,'degenerate hardware');
-    b.idx.push(ids[0],ids[1],ids[2]);
-    if(ids.length===4)b.idx.push(ids[0],ids[2],ids[3]);
+    const indices=addingDetail?b.fine:b.idx;
+    indices.push(ids[0],ids[1],ids[2]);
+    if(ids.length===4)indices.push(ids[0],ids[2],ids[3]);
   }
   // Point order is clockwise when seen on a map (z grows south).
   function strip([x,z],[u,v]){
@@ -142,10 +152,11 @@ export function retailMesh(id,x0,z0,windows={}){
     glass.mat.setBaseColorTexture(texture).setEmissiveTexture(texture).setEmissiveFactor([1,1,1]);
     glass.mat.getEmissiveTextureInfo().setTexCoord(1);
     for(const b of panes?[stone,glass,panes]:[stone,glass]){
+      assert.ok(b.idx.length && b.pos.length,'empty material batch '+b.name);
       assert.ok(b.pos.every(n=>Number.isInteger(n) && Math.abs(n)<32768) && b.pos.length/3<65536);
       const accessor=(values,type='VEC3')=>doc.createAccessor().setBuffer(buffer).setType(type).setArray(values);
       const primitive=doc.createPrimitive().setMaterial(b.mat)
-        .setIndices(accessor(new Uint16Array(b.idx),'SCALAR'))
+        .setIndices(accessor(new Uint16Array(b.fine.length?b.idx.concat(b.fine):b.idx),'SCALAR'))
         .setAttribute('POSITION',accessor(new Int16Array(b.pos)))
         .setAttribute('NORMAL',accessor(new Int8Array(b.norm)).setNormalized(true));
       if(b===glass){
@@ -153,15 +164,25 @@ export function retailMesh(id,x0,z0,windows={}){
         for(const [i,uv] of [b.day,b.night].entries())
           primitive.setAttribute('TEXCOORD_'+i,accessor(new Uint16Array(uv),'VEC2').setNormalized(true));
       }else primitive.setAttribute('COLOR_0',accessor(new Uint8Array(b.cols)).setNormalized(true));
-      scene.addChild(doc.createNode(b.name).setScale([1/scale,1/scale,1/scale])
-        .setMesh(doc.createMesh(b.name).addPrimitive(primitive)));
+      const node=doc.createNode(b.name).setScale([1/scale,1/scale,1/scale])
+        .setMesh(doc.createMesh(b.name).addPrimitive(primitive));
+      if(b.fine.length){
+        assert.ok(b.idx.length,'a detail batch needs a standard surface');
+        node.setExtras({standardCount:b.idx.length});
+      }
+      scene.addChild(node);
     }
     const io=new NodeIO().registerExtensions([KHRMeshQuantization]);
+    // GLTFLoader splits a mixed interleaved view by component type. The
+    // renderer would upload the whole stride once for each typed array.
+    // Keep the dual-range towers packed, with the same index order.
+    if(stone.fine.length || glass.fine.length || panes?.fine.length)
+      io.setVertexLayout(VertexLayout.SEPARATE);
     if(windows.meshopt!==false) {
       await MeshoptEncoder.ready;
       io.registerExtensions([EXTMeshoptCompression]).registerDependencies({'meshopt.encoder':MeshoptEncoder});
     }
     return watermarkGlbBuffer(await io.writeBinary(doc),'models/heroes/'+id+'.glb');
   }
-  return {face,pane,strip,roof,block,finish};
+  return {face,pane,strip,roof,block,detail,finish};
 }
