@@ -70,12 +70,13 @@ function shading(v, idx) { // smooth over points in the same place unless the fa
   return out;
 }
 
+const directions = a => (a.itemSize > 3 ? Float32Array.from({ length: a.count * 3 }, (_, i) => a.array[(i / 3 | 0) * 4 + i % 3] / 32767) : a.array); // people.js keeps them in 16 bits
 // ---- the person as points: skin, clothes and hair in the modelled pose
 const ARM = /Arm|Wrist|Index|Middle|Ring|Pinky|Thumb/;
 // What a fitting needs of a person, as plain arrays, so it can also run in a worker: names of the joints in order, J (joints
 // in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, j, w, n, no, ix, pt }.
 export function sourceOf(person) {
-  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: g.normal.array, ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
+  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
   return { names: person.skeleton.bones.map(b => b.name), J: jointsOf(person), marks: person.marks ||= measurePerson(person), layers };
 }
 function study({ names, J, marks, layers }) {
@@ -278,9 +279,16 @@ function overlay(B, s, c) {
   const add = i => { if (!map.has(i)) { const p = [0, 1, 2].map(k => l.p[i * 3 + k] + n[i * 3 + k] * .0085); B.on({ l, i }); map.set(i, B.put(p, p[0], p[1] - s.J.Hips.p[1], reach(i) * 40)); } return map.get(i); };
   for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (t.every(k => reach(k) < -.012) || t.some(k => /LowerArm|Wrist|Index/.test(b[k]))) continue; B.tri(...t.map(add)); } B.on('follow').ink('#2a2c30', PLASTIC); B.sheet(1, 14, (u, w) => { const g = wrap(s, mix(hem + .030, neck[1] - .115 * s.k, w), (u - .5) * .009); return plus(g.p, g.n, .0125); });
 }
+// Where nose, mouth and chin of this very head are, read from its outline: the marks of poser.js lie at fixed shares of the head's
+// height, which on these heads is below the lips and under the jaw. Hands were tuned to those, a beard has to fit the face.
+export function lowerFace(s) {
+  const l = s.layers.skin[0], nose = s.spot('nose'), k = s.k, step = .003 * k, front = y => { let z = -9; for (let i = 0; i < l.p.length; i += 3) if (abs(l.p[i]) < .010 * k && abs(l.p[i + 1] - y) < .005 * k) z = max(z, l.p[i + 2]); return z; };
+  const under = nose[1] - .012 * k, lips = front(under - .010 * k); let end = under - .035 * k; while (end > nose[1] - .110 * k && front(end - step) > lips - .035 * k) end -= step; // the jaw turns back to the throat there
+  const at = y => [0, y, front(y)]; return { nose, mouth: at(mix(under, end, .36)), chin: at(end + .010 * k), end };
+}
 // short hairs that grow out of the face and go wherever the skin goes
 function beard(F, s, c, kind) {
-  const l = s.layers.skin[0], { ix, pt, no } = l, mouth = s.spot('mouth'), chin = s.spot('chin'), nose = s.spot('nose'), k = s.k, col = lin(c).map(x => x * .8 + .006), H = s.H; let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const l = s.layers.skin[0], { ix, pt, no } = l, { mouth, chin, nose } = lowerFace(s), k = s.k, col = lin(c).map(x => x * .8 + .006), H = s.H; let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const lip = (x, y) => hypot(x / (.0275 * k), (y - mouth[1]) / (.0125 * k)); // 1 at the edge of the lips
   const grows = (x, y, z) => { const ax = abs(x), under = nose[1] - .013 * k; if (lip(x, y) < 1.12) return 0;
     const up = y > mouth[1] && y < under && ax < .027 * k ? smooth(.026 * k, .015 * k, ax) * smooth(1.1, 1.4, lip(x, y)) * smooth(0, .003, under - y) * (ax < .0018 ? .6 : 1) : 0, low = y <= mouth[1] - .004 && ax < .021 * k && y > chin[1] - .030 * k ? smooth(1.1, 1.5, lip(x, y)) * smooth(.021 * k, .013 * k, ax) * smooth(chin[2] - .040 * k, chin[2] - .016 * k, z) : 0; if (kind === 'moustache') return up; if (kind === 'chin') return max(low, up * .0);
