@@ -1,0 +1,19 @@
+{
+  "id": "kaist-n1",
+  "kind": "landmark",
+  "name": "KAIST Kim Beang-Ho and Kim Sam-Youl ITC Building (N1) (카이스트 김병호 김삼열 IT융합 빌딩 (N1))",
+  "files": [
+    "models/heroes/kaist-n1.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3656968,
+    36.3741904
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 223633355 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

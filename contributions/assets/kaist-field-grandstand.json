@@ -1,0 +1,19 @@
+{
+  "id": "kaist-field-grandstand",
+  "kind": "landmark",
+  "name": "KAIST Field Grandstand (카이스트 운동장 관람석)",
+  "files": [
+    "models/heroes/kaist-field-grandstand.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3679504,
+    36.3692946
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 540132003 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "kaist-e3-4",
+  "kind": "landmark",
+  "name": "KAIST Saeneul Dong (E3-4) (카이스트 새늘동 (E3-4))",
+  "files": [
+    "models/heroes/kaist-e3-4.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.366292,
+    36.3692973
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 49931563 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "kaist-e2-2",
+  "kind": "landmark",
+  "name": "KAIST Dept. of Industrial & Systems Engineering (E2-2) (카이스트 산업및시스템공학과 (E2-2))",
+  "files": [
+    "models/heroes/kaist-e2-2.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3640362,
+    36.367432
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way undefined (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

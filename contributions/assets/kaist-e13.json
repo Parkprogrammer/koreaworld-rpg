@@ -1,0 +1,19 @@
+{
+  "id": "kaist-e13",
+  "kind": "landmark",
+  "name": "KAIST Satellite Technology Research Center (E13) (카이스트 인공위성연구센터 (E13))",
+  "files": [
+    "models/heroes/kaist-e13.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3662546,
+    36.3725824
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 78058734 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

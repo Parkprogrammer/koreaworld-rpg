@@ -1,0 +1,19 @@
+{
+  "id": "kaist-n7-2",
+  "kind": "landmark",
+  "name": "KAIST Dept. of Aerospace Engineering (N7-2) (카이스트 항공우주공학과 (N7-2))",
+  "files": [
+    "models/heroes/kaist-n7-2.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3583169,
+    36.3721361
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 504247907 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

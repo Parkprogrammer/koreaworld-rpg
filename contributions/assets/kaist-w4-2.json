@@ -1,0 +1,19 @@
+{
+  "id": "kaist-w4-2",
+  "kind": "landmark",
+  "name": "KAIST Nadl Hall (W4-2) (카이스트 나들관 (W4-2))",
+  "files": [
+    "models/heroes/kaist-w4-2.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3572604,
+    36.3671576
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 469064366 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

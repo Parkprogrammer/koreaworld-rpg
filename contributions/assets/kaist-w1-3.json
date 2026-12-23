@@ -1,0 +1,19 @@
+{
+  "id": "kaist-w1-3",
+  "kind": "landmark",
+  "name": "KAIST Dept. of Chemical & Biomolecular Engineering (W1-3) (카이스트 생명화학공학과 (W1-3))",
+  "files": [
+    "models/heroes/kaist-w1-3.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.361463,
+    36.3662957
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 49931906 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}

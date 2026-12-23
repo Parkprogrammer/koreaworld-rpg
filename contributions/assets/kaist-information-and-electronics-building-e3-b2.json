@@ -1,0 +1,19 @@
+{
+  "id": "kaist-information-and-electronics-building-e3-b2",
+  "kind": "landmark",
+  "name": "KAIST Information & Electronics Building, Block 2 (카이스트 정보전자공학동 2동)",
+  "files": [
+    "models/heroes/kaist-information-and-electronics-building-e3-b2.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.3657342,
+    36.3687682
+  ],
+  "notes": "Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at 3124806726ce. Outline: OpenStreetMap way 543304602 (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
+}
