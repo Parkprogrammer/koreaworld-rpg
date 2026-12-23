@@ -7,7 +7,7 @@
 //   도로 쪽 면 우선: 변 바깥 4,8m 지점이 길(c≤6) 위면 창 칸의 55%, 아니면 20%(해시). 1층 제외, 도로 쪽 면은 상가 띠(4.5m) 위부터.
 //   다음 경우 생략: 실외기 앞 0.45m 선(양끝,중앙)이 차도,골목(c≤5, 교량 제외) 위, 다른 건물 풋프린트(그 높이까지 올라오는) 안, 지형 미로딩,
 //     (방범창도 벽 앞 0.02,0.2m 선으로 같은 검사) 그 선이나 벽 앞 0.02,0.2m 선(양끝,중앙)이 낮은 k 2 이웃(옥상 − 지반 ≤ 8.5m) 풋프린트 안이고 실외기 바닥이 그 옥상 + 3.3m(곡선 기와 지붕 몫) 아래
-// 메시: 본체(0.8×0.6×0.3m) + 팬 그릴 판 + 철제 삼각 받침 2장 병합 InstancedMesh 1개(DC +1), 기본 MeshLambertMaterial(vertexColors), 셰이더 0
+// 메시: 본체(0.8×0.6×0.3m) + 팬 그릴 + 볼트 박은 삼각 받침 + 테이프 감은 배관, 배수 호스 병합 InstancedMesh 1개(DC +1), MeshLambertMaterial(vertexColors) + 공용 때, 녹 셰이더(prop-wear.js), 크기와 색은 인스턴스마다 추정
 // 워커 바이트 0. 배치는 생성기(건물마다 yield), 공용부가 프레임당 3ms(저사양 2ms)까지만 진행해 큰 청크(원본 최대 13~15ms)도 여러 프레임에 나눔
 import * as THREE from './three-ns.js';
 import { createStreetProps, pip, hash, run, isBldg as isBuilding, ring, edge, dress, stub, Mmax, Mround, Mabs, Matan2, Mmin } from './street-props.js';
@@ -94,23 +94,40 @@ export const createWallUnits = o => {
     let hide = 0;
     for (let dx = -1; dx <= 1 && !hide; dx++) for (let dz = -1; dz <= 1 && !hide; dz++) for (const [x, z, yB, yT, hw, nx, nz] of G.get(((it.x >> 3) + dx) * 65536 + (it.z >> 3) + dz) || []) {
       const ex = it.x - x, ez = it.z - z;
-      if (Mabs(ex * nx + ez * nz) < 1.2 && Mabs(ex * nz - ez * nx) < hw + .5 && it.y < yT + .15 && it.y + .65 > yB - .15) { hide = 1; break; }
+      if (Mabs(ex * nx + ez * nz) < 1.2 && Mabs(ex * nz - ez * nx) < hw + .5 && it.y < yT + .5 && it.y + .65 > yB - .15) { hide = 1; break; }
     }
-    const s = it.s;
-    M4.makeRotationY(it.yaw).setPosition(it.x, it.y, it.z);
+    const s = it.s, h = hash(it.x * 3.1 + it.y, it.z * 2.7), q = h * 7 % 1;
+    // [AC-AGE] 창턱(층고의 0.16부터)을 덜 가리게 0.1m 낮춘다. 크기(소형~중형)와 색(새것, 누렇게 바랜 것, 때 탄 것)은 해시 추정
+    M4.makeRotationY(it.yaw).setPosition(it.x, s ? it.y : it.y - .1, it.z);
     if (hide) M4.scale(V3.setScalar(0));
     else if (s) M4.scale(V3.set(s[0], s[1], s[2]));
+    else M4.scale(V3.set(.92 + .14 * q, .94 + .18 * q, .92 + .14 * q));
     m.setMatrixAt(i, M4);
+    m.setColorAt(i, s ? C0.setScalar(1) : C0.fromArray(AGE[h * AGE.length | 0]).multiplyScalar(.9 + .2 * q));
   };
   const api = dress(createStreetProps({ // o = { scene, heightAt, streamer, coll, isLowSpec } 그대로 공용부에
     ...o, geometry: stub(), maxCount: 4800, // 방범창 몫(장면 최대 약 600개 관측)까지 2배
     radius: [170, 110], move: 50, target: 'coll', shadow: false, // 원본과 같음(receiveShadow), 실외기는 작아 원거리 이득이 적음 → Near 디테일보다 좁게
     compute: placeUnitsSteps,
-    write: wr,
+    col: true, write: wr,
   }), 'units', o), up = api.update;
   let rev = 0, w = api.mesh;
+  // Unit and window bars share the geometry, one half in front of the wall (z > 0) and one behind it for mirrored instances.
+  // Windows are recessed, so the hidden half showed through the glass above each unit: fold it to a point.
+  w.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#ifdef USE_BATCHING
+if (position.z * determinant(mat3(batchingMatrix)) < 0.) transformed = vec3(0.);
+#elif defined(USE_INSTANCING)
+if (position.z * determinant(mat3(instanceMatrix)) < 0.) transformed = vec3(0.);
+#endif
+#include <project_vertex>`); };
+  w.material.customProgramCacheKey = () => 'wall-units';
+  // rain streaks, dust and rust as on the other street props (one shared map); drawn plain where the module cannot load
+  const u = globalThis.document?.baseURI;
+  if (u) import(/* @vite-ignore */ new URL('app-ext/prop-wear.js', u).href).then(p => p.wearProp(w.material, { foot: false, amount: 1.2 })).catch(() => {});
   // 간판 메시가 새로 붙으면(배치는 그대로) 이미 놓인 실외기만 다시 검사
-  api.update = (dt, p) => { up(dt, p); const r = o.streamer.signRev + (globalThis.__floorSigns?.rev || 0) / 1e6; if (r !== rev && api.items.length) { rev = r; api.items.forEach((it, i) => wr(it, i, w)); w.instanceMatrix.needsUpdate = true; } };
+  api.update = (dt, p) => { up(dt, p); const r = o.streamer.signRev + (globalThis.__floorSigns?.rev || 0) / 1e6; if (r !== rev && api.items.length) { rev = r; api.items.forEach((it, i) => wr(it, i, w)); w.instanceMatrix.needsUpdate = w.instanceColor.needsUpdate = true; } };
   return api;
 };
+// body tints (linear, times the model's warm white): new, usual, usual, yellowed, yellowed, grey, grimy, old and dark
+const AGE = [[1.2, 1.22, 1.26], [1, 1, 1], [.95, .95, .93], [1.1, .98, .74], [.95, .83, .6], [.72, .74, .74], [.6, .56, .48], [.42, .4, .36]], C0 = new THREE.Color();
 const G = new Map(), M4 = new THREE.Matrix4(), V3 = new THREE.Vector3();
