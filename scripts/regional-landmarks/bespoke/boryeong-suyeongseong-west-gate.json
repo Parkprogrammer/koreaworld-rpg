@@ -3,8 +3,8 @@
   "id": "boryeong-suyeongseong-west-gate",
   "name": "보령 충청수영성 서문",
   "gu": "충남 보령시",
-  "lat": 36.43929,
-  "lon": 126.52205,
+  "lat": 36.439138,
+  "lon": 126.522358,
   "h": 5.05,
   "exclusionRadius": 14,
   "exclusionOutline": [
@@ -28,7 +28,7 @@
   "kr": 1,
   "est": 1
  },
- "demY": 9.83,
+ "demY": 14.75,
  "meta": {
   "id": "boryeong-suyeongseong-west-gate",
   "r": 15,
@@ -59,8 +59,8 @@
   "yOff": 0
  },
  "treeClear": [
-  36.43929,
-  126.52205,
+  36.439138,
+  126.522358,
   17,
   "실제 건물 보령 충청수영성 서문"
  ],

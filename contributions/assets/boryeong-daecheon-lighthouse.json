@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    126.50534,
-    36.33008
+    126.505632,
+    36.330927
   ],
-  "notes": "Documented: West Breakwater Light of Daecheon port, a round concrete tower 10 m high painted red at the end of the west breakwater, focal plane 17 m, red flash every 6 s, https://ibiblio.org/lighthouse/krbory.htm . The point used before stood among harbour yards, about 290 m south of this one. The breakwater is not in the building or road map: its place and heading are read from a narrow built-up strip that runs north-north-east into the sea in the ESA WorldCover land cover, so the position is an estimate to about 40 m. Tower profile, gallery, lantern, door, height of the pier above the sea, wave wall, blocks and fittings are estimates. No imagery used."
+  "notes": "Documented: West Breakwater Light of Daecheon port, a round concrete tower 10 m high painted red at the end of the west breakwater, focal plane 17 m, red flash every 6 s, https://ibiblio.org/lighthouse/krbory.htm . Position of the light, course of the curved breakwater, width of the block mound and the quay inside the bend compared with satellite imagery; the earlier model stood about 100 m south among the boats. Tower profile, gallery, lantern, door, heights of walkway and quay above the sea (chosen so that the light comes to 17 m), wave wall, shape and number of blocks and fittings are estimates. The pontoons and boats are not modelled."
 }

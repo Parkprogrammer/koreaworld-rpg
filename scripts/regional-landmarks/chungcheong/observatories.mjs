@@ -1,11 +1,11 @@
 // Public observatories of Chungcheong and the visitor building of Gosu Cave. Outlines and headings come from the mapped buildings, storeys and rooms from the public
-// sources in each note. Facades are estimates.
+// sources in each note, form and colour of the roofs from a comparison with satellite imagery. Facades are estimates.
 // Run: node scripts/regional-landmarks/chungcheong/observatories.mjs [id ...]
-import { createHeritageBuilder } from '../../lib/heritage-park-kit.mjs';
-import { GLASS, LIT, rect, flat, prism, parapet, wallFrame, pane, rib, windows, tube, lathe, dome, letters, stairs, ellipse, finishSite } from '../../lib/modern-kit.mjs';
+import { createHeritageBuilder, latLonToXZ } from '../../lib/heritage-park-kit.mjs';
+import { GLASS, LIT, rect, flat, prism, parapet, wallFrame, pane, rib, windows, tube, lathe, dome, letters, stairs, ellipse, sheet, toWorld, groundAt, finishSite } from '../../lib/modern-kit.mjs';
 
 const only = process.argv.slice(2), sites = {};
-const { cos, sin, PI, round, hypot, max } = Math;
+const { cos, sin, PI, round, hypot, max, abs } = Math;
 const builder = seed => createHeritageBuilder({ seed, emissive: [.72, .6, .38], waterOpts: { rough: .16, metal: .35 } });
 const box = (b, x0, x1, y0, y1, z0, z1, hex, o = {}) => prism(b, rect(x0, x1, z0, z1), y0, y1, hex, { bottom: y0 > .5, ...o });
 
@@ -56,147 +56,129 @@ function doors(b, f, u0, u1, y, h) {
   rib(b, f, u0, u1, y + 2.25, y + 2.35, 0, .13, '#3e4549', { ends: false }); rib(b, f, u0 - .05, u1 + .05, y + h, y + h + .12, 0, .16, '#3e4549');
 }
 
-// Chilgapsan Observatory Star Park: three floors on a nearly square plan, planetarium, telescope dome on the third floor,
-// a second observing room under its own dome and open decks on the second and third floors.
+// Chilgapsan Observatory Star Park: a round building with a green roof deck, a white crescent roof that winds round the silver
+// telescope dome in its middle, and the planetarium as a free standing metal ball at its south-east side.
 sites['astro-cheongyang-chilgapsan'] = async () => {
-  const b = builder(71), white = '#d9dbd8', stone = '#a49c90', dark = '#4d565b', deck = '#9c8468', jo = '#b3b7b5', glass = '#3e5664';
-  const X = 10, Z = 9.7, f1 = 4.4, f2 = 8.2, f3 = 11.8;
-  prism(b, rect(-X - .35, X + .35, -Z - .35, Z + .35), -7, .35, '#8f8a82');
-  // Ground floor in stone, upper floors in pale metal panels. The deck of floor two lies over the front right quarter.
-  box(b, -X, X, .35, f1, -Z, Z, stone, { roofHex: deck }); joints(b, [-X, X, -Z, Z], .35, f1, .8, 1.6, '#8c857a');
-  const T = [-1.2, X, -Z, 2]; box(b, ...T.slice(0, 2), f1, f3, ...T.slice(2), white, { roofHex: '#a9aba7' }); joints(b, T, f1, f3, 1.22, 2.4, jo);
-  const L = [-X, -1.2, -Z, -1.6]; box(b, ...L.slice(0, 2), f1, f2, ...L.slice(2), white, { roofHex: deck }); joints(b, L, f1, f2, 1.22, 2.4, jo, [1, 2]);
-  prism(b, rect(-X - .12, X + .12, -Z - .12, Z + .12), f1 - .22, f1 + .03, white, { bottom: true, roofHex: deck });
-  parapet(b, rect(...T), f3, .75, white, { copeHex: dark });
-  // Planetarium: a drum through two floors with a smooth white half sphere for the 10 m screen.
-  const px = -4.2, pz = 3.9, R = 5.6;
-  lathe(b, px, pz, [[R, -7], [R, 6.6]], (k, i) => (i % 2 ? '#c9ccca' : '#cfd2cf'), { sides: 40 });
-  for (let i = 0; i < 20; i++) { const a = i / 20 * 2 * PI, x = px + cos(a) * (R + .01), z = pz + sin(a) * (R + .01); tube(b, [[x, .4, z], [x, 6.6, z]], .035, '#a5aaa8', { sides: 3 }); }
-  for (const y of [.35, 3.5, 5.05]) lathe(b, px, pz, [[R + .015, y], [R + .015, y + .05]], '#a5aaa8', { sides: 40 });
-  lathe(b, px, pz, [[R, 6.6], [R + .22, 6.6], [R + .22, 6.95], [5.35, 6.95]], dark, { sides: 40, smooth: false });
-  lathe(b, px, pz, dome(5.35, 4.9, 6.95, 9), '#e2e4e1', { sides: 40 });
-  for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 2 * PI; tube(b, Array.from({ length: 7 }, (_, k) => { const t = k / 6 * 1.42; return [px + cos(a) * 5.35 * cos(t), 6.95 + 4.9 * sin(t), pz + sin(a) * 5.35 * cos(t)]; }), .025, '#b9bdbb', { sides: 3 }); }
-  for (const t of [.42, .85]) lathe(b, px, pz, [[5.36 * cos(t), 6.95 + 4.91 * sin(t)], [5.36 * cos(t + .012), 6.95 + 4.91 * sin(t + .012)]], '#b9bdbb', { sides: 40 });
-  // Windows: a two-storey glass front towards the deck, punched ones at the back and sides.
-  windows(b, [X, 2], [1.6, 2], { y0: f1 + .05, floors: 2, fh: 3.65, bay: 1.4, style: 'curtain', glass, frame: '#8d979b', fin: .1, finDepth: .14, lit: .5, margin: .5 });
-  windows(b, [X, -Z], [X, 2], { y0: f1, floors: 2, fh: 3.7, bay: 2.8, sill: 1, head: .9, gap: .9, margin: .9, glass, lit: .35 });
-  windows(b, [X, -Z], [X, 2], { y0: .35, floors: 1, fh: 4, bay: 2.8, sill: 1.1, head: 1, gap: .9, margin: .9, glass, lit: .35 });
-  windows(b, [-X, -Z], [-1.2, -Z], { y0: .35, floors: 2, fh: 4, bay: 2.6, sill: 1.1, head: 1.1, gap: 1.1, glass, lit: .3 });
-  windows(b, [-1.2, -Z], [X, -Z], { y0: .35, floors: 3, fh: 3.8, bay: 2.8, sill: 1.1, head: .9, gap: 1.1, glass, lit: .3 });
-  windows(b, [-X, -1.6], [-X, -Z], { y0: f1, floors: 1, fh: 3.7, bay: 2.6, sill: 1, head: .9, gap: .9, glass, lit: .3 });
-  // Entrance under a canopy on the right of the drum.
-  const e = wallFrame([X, Z], [1.6, Z]); doors(b, e, 3.1, 7.5, .4, 2.9);
-  windows(b, [X, Z], [7.4, Z], { y0: .35, floors: 1, fh: 4, bay: 1.4, style: 'ribbon', sill: .8, head: 1.1, margin: .4, glass, lit: .9 });
-  box(b, 1.7, 7.8, 3.45, 3.8, Z, Z + 2.6, white); box(b, 2, 7.5, 3.4, 3.45, Z + .3, Z + 2.3, '#e2d9c0', { bucket: LIT }); for (const x of [2, 7.5]) lathe(b, x, Z + 2.3, [[.11, -6], [.11, 3.45]], '#7c868a', { sides: 8 });
-  box(b, 1.4, 8.1, -7, .38, Z + .3, Z + 3, '#a8a39a'); stairs(b, 1.4, 8.1, Z + 3, -1.3, .38, '#a8a39a');
-  letters(b, '칠갑산천문대', { x: 5.55, y: 3.98, z: Z + 2.62, h: .85, hex: '#35424c', depth: .1 });
-  letters(b, '스타파크', { x: 5.4, y: f3 - .62, z: 2.05, h: 1.05, hex: '#35424c', depth: .1 });
-  // Decks. A stair climbs from floor two to three along the right side.
-  railing(b, [[1.9, Z - .1], [X - .1, Z - .1], [X - .1, 2.1]], f1 + .03);
-  railing(b, [[-1.3, -1.7], [-X + .1, -1.7], [-X + .1, -Z + .1], [-1.3, -Z + .1]], f2);
-  for (const [x, z] of [[4.2, 5.6], [7.4, 5.2]]) { // small telescopes on piers for the open-air sessions
-    lathe(b, x, z, [[.2, f1], [.16, f1 + 1.1]], dark, { sides: 8 }); tube(b, [[x - .45, f1 + 1.05, z - .15], [x + .55, f1 + 1.75, z + .2]], .13, '#e6e8e6', { sides: 8 }); }
-  // Main telescope dome above floor three, the smaller one on the lower roof.
-  telescopeDome(b, 5.1, -4.4, 3.7, f3, f3 + 2.1, 1.15, { drum: white });
-  telescopeDome(b, -5.9, -5.7, 2.6, f2, f2 + 1.3, 1.9, { drum: white });
-  box(b, 7.6, 9.6, f3, f3 + 1.3, -.4, 1.5, '#8d9497');
-  // Forecourt lamps.
-  for (const x of [-9, 11.5]) { tube(b, [[x, -5, 13.8], [x, 3.6, 13.8]], .06, dark, { sides: 6 }); lathe(b, x, 13.8, [[.17, 3.4], [.17, 3.85], [.01, 3.95]], '#e6dfc9', { sides: 8, bucket: LIT }); }
-  await finishSite(b, { id: 'astro-cheongyang-chilgapsan', clear: 18, name: '청양 칠갑산천문대', en: 'Chilgapsan Observatory, Cheongyang', gu: '충남 청양군', enGu: 'Cheongyang, Chungnam', lat: 36.433776, lon: 126.889873, ry: -.1718, town: false, yOff: .5,
-    footprint: rect(-10.8, 10.8, -10.4, 15), coll: [[-X, X, -Z, Z, f1], [-1.2, X, -Z, 2, f3], [-X, -1.2, -Z, -1.6, f2], { pts: ellipse(px, pz, R, R, 12), h: 9 }],
-    notes: 'Three floors with 1,006 m2 on a 1,990 m2 plot: planetarium, audiovisual room and exhibition hall on the first floor, open-air observing deck on the second, main and auxiliary observing rooms and another deck on the third (https://ontrip.kr/en/travel-guides/details/1766781). Planetarium screen 10 m across, 304 mm refractor in the main room, hemispherical sliding dome over the auxiliary room (https://www.ktriptips.com/kor/tourspot/778975). Position from the published coordinates 36.43374, 126.88987 (https://info.koreacharts.com/tour/778975/contents.html), extent and heading from the mapped outline of 390 m2 there. No picture of the outside could be consulted: the arrangement of the parts on the plan, heights, materials, colours, windows, entrance side, dome sizes and lettering are estimates. No imagery or logos.' });
+  const b = builder(71), ry = -.75, white = '#dfe0db', wall = '#d3d1c8', stone = '#a49c90', dark = '#4d565b', green = '#5f8463', jo = '#b4b2a8', glass = '#3e5664', R = 10.1, f1 = 4.1, f2 = 7.8, f3 = 11.2;
+  const w2l = (e, s) => [e * cos(ry) - s * sin(ry), e * sin(ry) + s * cos(ry)], A = a => a + ry; // from east, south to the local frame
+  // Drum: stone foot, two storeys of pale panels, ribbon windows, green deck with a white parapet
+  lathe(b, 0, 0, [[R + .35, -9], [R + .35, .25], [R, .25], [R, .9]], [stone, stone, stone], { sides: 48, smooth: false }); lathe(b, 0, 0, [[R, .9], [R, f2 + .1]], wall, { sides: 48 });
+  for (const y of [2.1, f1, 5.9, f2 - .5]) lathe(b, 0, 0, [[R + .02, y], [R + .02, y + .05]], jo, { sides: 48 }); lathe(b, 0, 0, [[R, f1 - .15], [R + .12, f1 - .15], [R + .12, f1 + .2], [R, f1 + .2]], white, { sides: 48, smooth: false });
+  flat(b, ellipse(0, 0, R - .1, R - .1, 48), f2, green); lathe(b, 0, 0, [[R, f2 - .1], [R + .14, f2 - .1], [R + .14, f2 + .95], [R - .2, f2 + .95], [R - .2, f2]], white, { sides: 48, smooth: false });
+  const N = 24, F = i => { const a = i / N * 2 * PI, c = (i + 1) / N * 2 * PI; return wallFrame([R * cos(a), R * sin(a)], [R * cos(c), R * sin(c)]); };
+  for (let i = 0; i < N; i++) { const f = F(i), m = (i + .5) / N * 2 * PI, front = abs(((m - PI / 2 + PI) % (2 * PI)) - PI) < .5;
+    if (!front) { rib(b, f, .38, f.L - .38, 1.3, 1.42, 0, .14, white); pane(b, f, .45, f.L - .45, 1.42, 3.3, .1, glass, b.rng() < .3 ? LIT : GLASS); pane(b, f, f.L / 2 - .035, f.L / 2 + .035, 1.42, 3.3, .13, dark); }
+    pane(b, f, .12, f.L - .12, 5.1, 6.9, .1, glass, b.rng() < .4 ? LIT : GLASS); for (const u of [.1, f.L / 2 - .04, f.L - .18]) pane(b, f, u, u + .08, 5.05, 6.95, .13, dark); rib(b, f, 0, f.L, 4.93, 5.05, .02, .16, white, { ends: false }); }
+  // low white partitions on the deck, read as straight lines on the green
+  for (const [p, q] of [[[-3.4, -8.6], [-2.8, -5]], [[-2.8, -5], [-6.6, -2.6]]]) { const f = wallFrame(w2l(...p), w2l(...q)); rib(b, f, 0, f.L, f2, f2 + .9, -.09, .09, white); const o = [f.at(f.L, f2, -.09), f.at(0, f2, -.09), f.at(0, f2 + .9, -.09), f.at(f.L, f2 + .9, -.09)]; b.pushQuad(0, o[1], o[0], o[3], o[2], white); }
+  // third floor: round observing room under the dome, a glazed gallery wrapped round its south side below the crescent roof
+  const [dx, dz] = w2l(1.2, 1.1), r3 = 5.3; lathe(b, dx, dz, [[r3, f2], [r3, f3]], white, { sides: 40 }); lathe(b, dx, dz, [[r3 - .5, f3], [r3 + .1, f3], [r3 + .1, f3 + .25], [r3 - .4, f3 + .25]], dark, { sides: 40, smooth: false });
+  flat(b, ellipse(dx, dz, r3, r3, 40), f3, '#9aa1a2'); telescopeDome(b, dx, dz, 4.8, f3, f3 + .7, 1.35, { drum: '#c6c9ca', skin: '#b9bfc3' });
+  for (let i = 0; i < 6; i++) { const a = A(-2.4 + i * .36), f = wallFrame([dx + r3 * cos(a - .11), dz + r3 * sin(a - .11)], [dx + r3 * cos(a + .11), dz + r3 * sin(a + .11)]); pane(b, f, .1, f.L - .1, f2 + (i === 2 ? .05 : 1), f2 + 2.5, .12, i === 2 ? '#6f7a7d' : glass, i === 2 ? 0 : GLASS); }
+  { const a0 = A(-.24), a1 = A(3.28), up = t => 1 - t, yi = t => f3 - 1 + 1.9 * up(t), yo = t => f3 - 1.7 + 1.5 * up(t), n = 26; // winds up from the west to the east
+    for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n, c = a0 + (a1 - a0) * (k + 1) / n, f = wallFrame([8.35 * cos(a), 8.35 * sin(a)], [8.35 * cos(c), 8.35 * sin(c)]), y = yo((k + 1) / n) - .1; pane(b, f, 0, f.L, f2, y, 0, wall); pane(b, f, .06, f.L - .06, f2 + .55, y - .15, .05, glass, b.rng() < .6 ? LIT : GLASS); rib(b, f, 0, .09, f2, y, 0, .12, '#8d979b', { under: false }); }
+    const P = (r, a, y) => [r * cos(a), y, r * sin(a)]; for (const [a, k] of [[a0, 1], [a1, -1]]) { const y = yo(k > 0 ? 0 : 1) - .1, q = [P(8.35, a, f2), P(5.4, a, f2), P(5.4, a, y), P(8.35, a, y)]; b.pushQuad(0, ...(k > 0 ? q : q.reverse()), white); }
+    const m = 44, inner = t => 5.6 + .7 * sin(t * PI) + .5 * t, outer = t => 9.15 - .55 * (1 - t) ** 3 - .9 * max(0, (t - .9) / .1) ** 2; // rounded tip in the west
+    for (let k = 0; k < m; k++) { const t = k / m, u = (k + 1) / m, a = a0 + (a1 - a0) * t, c = a0 + (a1 - a0) * u, hi = [P(inner(t), a, yi(t)), P(inner(u), c, yi(u))], lo = [P(outer(t), a, yo(t)), P(outer(u), c, yo(u))], dn = q => [q[0], q[1] - .35, q[2]];
+      b.pushQuad(0, lo[1], lo[0], hi[0], hi[1], '#eceee9'); b.pushQuad(0, dn(lo[1]), dn(lo[0]), lo[0], lo[1], white); b.pushQuad(0, dn(hi[0]), dn(hi[1]), hi[1], hi[0], white); b.pushQuad(0, dn(lo[0]), dn(lo[1]), dn(hi[1]), dn(hi[0]), '#c9c7bd'); if (k % 2) b.pushQuad(0, [lo[0][0], lo[0][1] + .015, lo[0][2]], P(outer(t), a - .008, yo(t) + .015), P(inner(t), a - .008, yi(t) + .015), [hi[0][0], hi[0][1] + .015, hi[0][2]], '#c3c7c5'); }
+    for (const [t, k] of [[0, 1], [1, -1]]) { const a = t ? a1 : a0, q = [P(outer(t), a, yo(t) - .35), P(inner(t), a, yi(t) - .35), P(inner(t), a, yi(t)), P(outer(t), a, yo(t))]; b.pushQuad(0, ...(k > 0 ? q : q.reverse()), white); } }
+  // deck rail on the open north side, small telescopes on piers
+  for (let i = 0; i < 20; i++) { const a = A(PI * 1.06 + i / 20 * PI * .84), c = A(PI * 1.06 + (i + 1) / 20 * PI * .84); tube(b, [[9.95 * cos(a), f2 + 1.25, 9.95 * sin(a)], [9.95 * cos(c), f2 + 1.25, 9.95 * sin(c)]], .035, '#8f979b', { sides: 4 }); tube(b, [[9.95 * cos(a), f2 + .9, 9.95 * sin(a)], [9.95 * cos(a), f2 + 1.25, 9.95 * sin(a)]], .03, '#8f979b', { sides: 3 }); }
+  for (const p of [[1.5, -7.4], [5, -6.2], [-6.6, -5]]) { const [x, z] = w2l(...p); lathe(b, x, z, [[.2, f2], [.16, f2 + 1.1]], dark, { sides: 8 }); tube(b, [[x - .45, f2 + 1.05, z - .15], [x + .55, f2 + 1.75, z + .2]], .13, '#e6e8e6', { sides: 8 }); }
+  // Planetarium ball in metal panels on a low stone ring, passage to the drum
+  const [px, pz] = w2l(13.1, 8.6), pr = 5.75, py = 5.1, ball = t => [pr * cos(t), py + pr * sin(t)];
+  lathe(b, px, pz, [[5.2, -9], [5.2, .7], [4.6, .7]], stone, { sides: 40, smooth: false }); sheet(b, (u, v) => { const [r, y] = ball(-.92 + v * (PI / 2 + .87)), a = -u * 2 * PI; return [px + r * cos(a), y, pz + r * sin(a)]; }, 40, 14, (u, v) => (round(u * 40) % 5 === 0 || round(v * 14) % 3 === 0 ? '#9fb0a8' : '#a9b9b1'));
+  for (let i = 0; i < 16; i++) { const a = i / 8 * PI; tube(b, Array.from({ length: 9 }, (_, k) => { const [r, y] = ball(-.9 + k / 8 * 2.35); return [px + (r + .01) * cos(a), y, pz + (r + .01) * sin(a)]; }), .03, '#7f908a', { sides: 3 }); }
+  for (const t of [-.45, 0, .45, .9]) { const [r, y] = ball(t); lathe(b, px, pz, [[r + .015, y - .03], [r + .015, y + .03]], '#7f908a', { sides: 40 }); }
+  lathe(b, px, pz, [[.42, py + pr - .02], [.36, py + pr + .12], [0, py + pr + .14]], '#a9b9b1', { sides: 12 });
+  { const l = hypot(px, pz), n = [-pz / l, px / l], Q = (d, k) => [px / l * d + n[0] * k, pz / l * d + n[1] * k]; prism(b, [Q(R - .5, -1.9), Q(R - .5, 1.9), Q(l - 4.4, 1.9), Q(l - 4.4, -1.9)], -8, 3.5, white, { roofHex: '#8f9694' }); }
+  // Entrance towards the paved yard in the south-west
+  box(b, -3.7, 3.7, -8, 3.95, 8.4, 11.4, wall, { roofHex: '#a5a69f' }); const e = wallFrame([3.7, 11.4], [-3.7, 11.4]); doors(b, e, 1.2, 6.2, .1, 2.6); box(b, -4.1, 4.1, 3.1, 3.5, 11.4, 13.4, white); box(b, -3.7, 3.7, 3.05, 3.1, 11.6, 13.2, '#e2d9c0', { bucket: LIT }); for (const x of [-3.8, 3.8]) lathe(b, x, 13.1, [[.11, -6], [.11, 3.1]], '#7c868a', { sides: 8 });
+  box(b, -4, 4, -7, .08, 11.4, 13.7, '#a8a39a'); letters(b, '칠갑산천문대', { y: 3.62, z: 11.42, h: .72, hex: '#35424c', depth: .1 });
+  await finishSite(b, { id: 'astro-cheongyang-chilgapsan', clear: 14, name: '청양 칠갑산천문대', en: 'Chilgapsan Observatory, Cheongyang', gu: '충남 청양군', enGu: 'Cheongyang, Chungnam', lat: 36.433747, lon: 126.889907, ry, town: false, yOff: 2.5,
+    footprint: [[-10.8, 4], [-9.5, -6], [-3, -10.6], [4, -10.4], [9, -6], [10.8, 0], [20, -10], [22.5, -4], [20, 4], [11, 5], [6, 14], [-6, 14]], coll: [{ pts: ellipse(0, 0, R, R, 16), h: f2 }, { pts: ellipse(dx, dz, r3, r3, 12), h: f3 + 4 }, { pts: ellipse(px, pz, 5.2, 5.2, 12), h: py + 5 }, [-3.7, 3.7, 9, 11.4, 3.9]],
+    notes: 'Three floors with 1,006 m2 on a 1,990 m2 plot: planetarium, audiovisual room and exhibition hall on the first floor, open-air observing deck on the second, main and auxiliary observing rooms and another deck on the third (https://ontrip.kr/en/travel-guides/details/1766781). Planetarium screen 10 m across, 304 mm refractor in the main room, hemispherical sliding dome over the auxiliary room (https://www.ktriptips.com/kor/tourspot/778975). Position, the round plan of 20 m, the green deck with its white rim, the white crescent roof on the south side, the silver dome in the middle and the separate ball of 11.5 m in the south-east compared with satellite imagery; reading the ball as the planetarium follows from the screen size. Estimates: storey heights, wall colours, windows, the way the crescent rises, entrance side, passage to the ball and lettering.' });
 };
 
-// Chungju Goguryeo Astronomy Museum: a long two storey block, planetarium and exhibition below, telescope dome above.
+// Chungju Goguryeo Astronomy Museum: a long block with a dark metal roof on the west side, violet metal roofs, a white terrace and a
+// dome behind it, a white gallery along the east side and a steel frame with a flat roof at the south end.
 sites['astro-chungju-goguryeo'] = async () => {
-  const b = builder(72), stone = '#b9ad98', jo = '#9e937f', dark = '#5a5047', deck = '#9c8468', glass = '#3e525c', white = '#d8d6ce';
-  const X = 15, Z = 6.5, f1 = 4.6, f2 = 8.4;
-  prism(b, rect(-X - .3, X + .3, -Z - .3, Z + .3), -9, .4, '#8b857b');
-  box(b, -X, X, .4, f1, -Z, Z, stone, { roofHex: deck }); joints(b, [-X, X, -Z, Z], .4, f1, .7, 1.5, jo);
-  prism(b, rect(-X - .15, X + .15, -Z - .15, Z + .15), f1 - .25, f1 + .04, white, { bottom: true, roofHex: deck });
-  // Upper floor over the middle and the right end, open deck round it.
-  const U = [-4.4, X, -Z, 3]; box(b, U[0], U[1], f1, f2, U[2], U[3], white, { roofHex: '#a5a49d' }); joints(b, U, f1, f2, 1.25, 2.4, '#b4b1a7');
-  parapet(b, rect(...U), f2, .6, white, { copeHex: dark });
-  windows(b, [-4.4, -Z], [X, -Z], { y0: .4, floors: 2, fh: 4.1, bay: 3, sill: 1.1, head: 1.2, gap: 1.2, glass, lit: .3, sillHex: white });
-  windows(b, [5, 3], [-4.4, 3], { y0: f1, floors: 1, fh: 3.7, bay: 1.55, style: 'curtain', glass, frame: '#83898a', fin: .1, finDepth: .14, lit: .5, margin: .4 });
-  windows(b, [X, -Z], [X, Z], { y0: .4, floors: 1, fh: 4.1, bay: 3, sill: 1.1, head: 1.2, gap: 1.2, glass, lit: .3, sillHex: white });
-  windows(b, [X, Z], [5.6, Z], { y0: .4, floors: 1, fh: 4.1, bay: 2.9, sill: .8, head: 1, gap: 1, glass, lit: .4, sillHex: white });
-  // Planetarium at the left end: the half sphere rises from the deck.
-  const px = -9.6; lathe(b, px, 0, [[5, f1], [5, f1 + .7], [4.8, f1 + .7]], dark, { sides: 40, smooth: false }); lathe(b, px, 0, dome(4.8, 4.1, f1 + .7, 9), '#dfe0db', { sides: 40 });
-  for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 2 * PI; tube(b, Array.from({ length: 7 }, (_, k) => { const t = k / 6 * 1.42; return [px + cos(a) * 4.8 * cos(t), f1 + .7 + 4.1 * sin(t), sin(a) * 4.8 * cos(t)]; }), .025, '#b5b7b1', { sides: 3 }); }
-  // Main telescope dome over the right end, and an auxiliary room whose roof rolls away on rails.
-  telescopeDome(b, 10.4, -1.8, 3.8, f2, f2 + 1.7, 1.2, { drum: white, skin: '#ccd2d5' });
-  box(b, -3.6, 3.4, f2, f2 + 1.5, -5.6, .6, white, { roofHex: '#8d9497' }); joints(b, [-3.6, 3.4, -5.6, .6], f2 + .05, f2 + 1.5, .7, 1.7, '#b4b1a7');
-  { const y = f2 + 1.5, zs = [-6, 1], m = -2.5; for (const s of [0, 1]) { const z = zs[s]; const q = [[-4, y, z], [3.8, y, z], [3.8, y + .85, m], [-4, y + .85, m]]; b.pushQuad(0, ...(s ? q : q.reverse()), '#7f8a90'); for (let i = 1; i < 10; i++) tube(b, [[-4 + i * .78, y + .03, z], [-4 + i * .78, y + .88, m]], .035, '#98a2a7', { sides: 3 }); }
-    for (const x of [-4, 3.8]) b.pushTri(0, ...(x > 0 ? [[x, y, 1], [x, y, -6], [x, y + .85, m]] : [[x, y, -6], [x, y, 1], [x, y + .85, m]]), '#98a2a7'); flat(b, rect(-4, 3.8, -6, 1), y, '#8d9497', { up: false });
-    for (const z of [-5.7, .7]) tube(b, [[-4, y - .06, z], [6.4, y - .06, z]], .07, '#6d767a', { sides: 4 }); for (const z of [-5.7, .7]) tube(b, [[6.3, f2, z], [6.3, y, z]], .07, '#6d767a', { sides: 4 }); }
-  // Entrance bay of dark stone with a canopy, steps and the name.
-  const e = wallFrame([4.6, Z], [-4.6, Z]); box(b, -4.6, 4.6, -9, 5.9, Z - .3, Z + .5, '#6b6157', { top: true }); const ef = wallFrame([4.6, Z + .5], [-4.6, Z + .5]); doors(b, ef, 1.6, e.L - 1.6, .45, 2.9);
-  box(b, -4, 4, 3.55, 3.85, Z + .5, Z + 3, dark); box(b, -3.6, 3.6, 3.5, 3.55, Z + .8, Z + 2.7, '#e2d9c0', { bucket: LIT }); for (const x of [-3.7, 3.7]) lathe(b, x, Z + 2.7, [[.12, -8], [.12, 3.55]], dark, { sides: 8 });
-  letters(b, '고구려천문과학관', { x: 0, y: 4.55, z: Z + .52, h: .88, hex: '#e9e3d3', depth: .1 });
-  box(b, -4.4, 4.4, -9, .42, Z + .4, Z + 3.3, '#a39d92'); stairs(b, -4.4, 4.4, Z + 3.3, -1.2, .42, '#a39d92');
-  windows(b, [-4.6, Z], [-X, Z], { y0: .4, floors: 1, fh: 4.1, bay: 3.4, sill: 1.1, head: 1.2, gap: 1.5, glass, lit: .4, sillHex: white });
-  railing(b, [[5, Z - .1], [X - .1, Z - .1], [X - .1, 3.1]], f1 + .04); railing(b, [[-4.8, Z - .1], [-X + .1, Z - .1], [-X + .1, -Z + .1], [-4.5, -Z + .1]], f1 + .04);
-  for (const x of [-7.5, 8]) { tube(b, [[x, -8, 10.6], [x, 3.6, 10.6]], .06, dark, { sides: 6 }); lathe(b, x, 10.6, [[.17, 3.4], [.17, 3.85], [.01, 3.95]], '#e6dfc9', { sides: 8, bucket: LIT }); }
-  await finishSite(b, { id: 'astro-chungju-goguryeo', clear: 18, name: '충주 고구려천문과학관', en: 'Chungju Goguryeo Astronomy Museum', gu: '충북 충주시', enGu: 'Chungju, Chungbuk', lat: 37.040306, lon: 127.848417, ry: 1.8776, town: false,
-    footprint: rect(-15.6, 15.6, -7.1, 12), coll: [[-X, X, -Z, Z, f1], [...U, f2], [-4.6, 4.6, Z - .3, Z + .5, 5.9], { pts: ellipse(px, 0, 4.8, 4.8, 12), h: 8 }],
-    notes: 'Opened in 2008, two floors: exhibition hall, audiovisual room and planetarium below, main observing room with a 600 mm telescope under a dome that opens sideways and an auxiliary observing room above (https://www.ktriptips.com/kor/culture/1689699 and https://info.koreacharts.com/tour/1689699/contents.html). Position from the published coordinates 37.04027, 127.84839, extent and heading from the mapped outline of 390 m2 there. No picture of the outside could be consulted: which long side is the front, the arrangement of the parts, the rolling roof of the auxiliary room, heights, materials, colours, windows, dome sizes and lettering are estimates. No imagery or logos.' });
+  const b = builder(72), ry = -1.2692, white = '#dedcd4', wall = '#cfcabd', stone = '#b9ad98', jo = '#a89d8a', dark = '#57534f', violet = '#8e8ea8', deck = '#d3d1c8', glass = '#3e525c', f1 = 4.2, f2 = 7.8;
+  const W = [-14.9, 8, 3.9, 9.6], M = [-14.9, 13.4, -5, 3.9];
+  prism(b, rect(-15.2, 15.8, -8.4, 9.9), -10, .3, '#8b857b');
+  // West range: two storeys, stone below, plaster above, single slope of dark standing seams that rises to the east
+  box(b, ...W.slice(0, 2), .3, f1, ...W.slice(2), stone, { top: false }); joints(b, W, .3, f1, .65, 1.6, jo, [0, 1, 3]); const roofY = z => f2 + .5 + (9.6 - z) * .27; prism(b, rect(...W), f1, (x, z) => roofY(z), wall);
+  windows(b, [8, 9.6], [-14.9, 9.6], { y0: f1, floors: 1, fh: 3.7, bay: 2.55, style: 'ribbon', sill: .9, head: .8, margin: .5, glass, frame: dark, lit: .4 }); windows(b, [4.6, 9.6], [-14.9, 9.6], { y0: .3, floors: 1, fh: 3.9, bay: 2.75, sill: 1, head: .9, gap: .9, glass, lit: .4, sillHex: white });
+  windows(b, [-14.9, 9.6], [-14.9, 3.9], { y0: .3, floors: 2, fh: 3.8, bay: 2.6, sill: 1.1, head: 1, gap: 1.2, glass, lit: .3, sillHex: white });
+  { const x0 = -15.5, x1 = 8.6, z0 = 3.5, z1 = 10.4, q = (y, up) => { const p = [[x0, roofY(z1) + y, z1], [x1, roofY(z1) + y, z1], [x1, roofY(z0) + y, z0], [x0, roofY(z0) + y, z0]]; b.pushQuad(0, ...(up ? p : p.reverse()), up ? '#625d59' : '#b9b3a6'); }; q(.42, true); q(.05, false);
+    b.pushQuad(0, [x0, roofY(z1), z1], [x1, roofY(z1), z1], [x1, roofY(z1) + .42, z1], [x0, roofY(z1) + .42, z1], dark); b.pushQuad(0, [x1, roofY(z0), z0], [x0, roofY(z0), z0], [x0, roofY(z0) + .42, z0], [x1, roofY(z0) + .42, z0], dark);
+    for (const [x, s] of [[x0, -1], [x1, 1]]) { const v = [[x, roofY(z1), z1], [x, roofY(z0), z0], [x, roofY(z0) + .6, z0], [x, roofY(z1) + .6, z1]]; b.pushQuad(0, ...(s > 0 ? v : v.reverse()), white); const o = x - s * .22, t = [[x, roofY(z1) + .6, z1], [x, roofY(z0) + .6, z0], [o, roofY(z0) + .6, z0], [o, roofY(z1) + .6, z1]]; b.pushQuad(0, ...(s > 0 ? t : t.reverse()), white); }
+    for (let x = x0 + .7; x < x1 - .3; x += .62) b.pushQuad(0, [x - .035, roofY(z1) + .46, z1], [x + .035, roofY(z1) + .46, z1], [x + .035, roofY(z0) + .46, z0], [x - .035, roofY(z0) + .46, z0], '#4b4744'); }
+  // Middle range: lower storey throughout, second storey with the violet roofs at both ends and the terrace between
+  box(b, ...M.slice(0, 2), .3, f1, ...M.slice(2), wall, { roofHex: deck }); windows(b, [13.4, 3.9], [8, 3.9], { y0: .3, floors: 1, fh: 3.9, bay: 1.7, style: 'curtain', glass, frame: '#83898a', lit: .7 });
+  const S = [4.4, 13.4, -4.9, 3.5]; box(b, ...S.slice(0, 2), f1, f2 - .6, ...S.slice(2), wall, { top: false }); windows(b, [13.4, 3.5], [8.2, 3.5], { y0: f1, floors: 1, fh: 3.1, bay: 1.5, style: 'curtain', glass, frame: '#83898a', lit: .5 }); windows(b, [13.4, -4.9], [13.4, 3.5], { y0: f1, floors: 1, fh: 3.1, bay: 1.6, style: 'curtain', glass, frame: '#83898a', lit: .5 }); windows(b, [4.4, -4.9], [13.4, -4.9], { y0: f1, floors: 1, fh: 3.1, bay: 2.2, sill: .9, head: .6, gap: .7, glass, frame: dark, lit: .3 });
+  { const [x0, x1, z0, z1] = [4.1, 13.9, -5.3, 3.8], cz = (z0 + z1) / 2, h = (z1 - z0) / 2, Y = z => f2 - .6 + 1.7 * (1 - ((z - cz) / h) ** 2), n = 12; // low barrel of violet metal
+    for (let i = 0; i < n; i++) { const p = z1 - (z1 - z0) * i / n, q = z1 - (z1 - z0) * (i + 1) / n; b.pushQuad(0, [x0, Y(p) + .1, p], [x1, Y(p) + .1, p], [x1, Y(q) + .1, q], [x0, Y(q) + .1, q], violet); for (const [x, s] of [[x0, -1], [x1, 1]]) { const v = [[x, f2 - .75, p], [x, f2 - .75, q], [x, Y(q) + .12, q], [x, Y(p) + .12, p]]; b.pushQuad(0, ...(s > 0 ? v : v.reverse()), white); } }
+    for (let x = x0 + .6; x < x1; x += .75) tube(b, Array.from({ length: 9 }, (_, i) => { const z = z1 - (z1 - z0) * i / 8; return [x, Y(z) + .12, z]; }), .035, '#77778f', { sides: 3 });
+    for (const [z, s] of [[z1, 1], [z0, -1]]) { const v = [[x0, f2 - .75, z], [x1, f2 - .75, z], [x1, f2 - .45, z], [x0, f2 - .45, z]]; b.pushQuad(0, ...(s > 0 ? v : v.reverse()), white); } }
+  box(b, -.8, 4.1, f1, f2 + 1.6, -1, 2.6, '#6a6884', { roofHex: '#565470' }); joints(b, [-.8, 4.1, -1, 2.6], f1, f2 + 1.6, 1.1, 1.2, '#565470'); // stair and lift head
+  box(b, -14.9, -5.9, f1, f2 - .1, -4.9, 3.9, wall, { roofHex: violet }); parapet(b, rect(-14.9, -5.9, -4.9, 3.9), f2 - .1, .45, white); windows(b, [-14.9, 3.9], [-14.9, -4.9], { y0: f1, floors: 1, fh: 3.4, bay: 2.2, sill: 1, head: .8, gap: .8, glass, lit: .3 });
+  telescopeDome(b, -10.4, -.5, 4.05, f2 - .1, f2 + 1, 2.5, { drum: white, skin: '#a3a4ba', seam: '#85869f' });
+  for (const p of [[-3.8, -2.6], [-3.4, 1.6]]) { lathe(b, p[0], p[1], [[.2, f1], [.16, f1 + 1.1]], dark, { sides: 8 }); tube(b, [[p[0] - .45, f1 + 1.05, p[1] - .15], [p[0] + .55, f1 + 1.75, p[1] + .2]], .13, '#e6e8e6', { sides: 8 }); }
+  // White gallery along the east side on round posts, stairs down at the south end
+  box(b, -13.4, 15.6, f1 - .35, f1, -8.2, -5, white, { roofHex: '#e3e1da' }); for (let x = -13; x < 16; x += 4.1) lathe(b, x, -7.9, [[.14, -9], [.14, f1 - .35]], '#c2c0b8', { sides: 8 }); windows(b, [-14.9, -5], [13.4, -5], { y0: .3, floors: 1, fh: 3.8, bay: 3.1, sill: 1.1, head: 1, gap: 1.2, glass, lit: .3, sillHex: white });
+  railing(b, [[4, -8.1], [-13.3, -8.1], [-13.3, -5]], f1, '#6f6a66'); railing(b, [[4, -8.1], [15.5, -8.1], [15.5, -5.2]], f1, '#6f6a66'); box(b, 13.4, 15.6, f1 - .35, f1, -5, 3.9, white, { roofHex: '#e3e1da' }); railing(b, [[15.5, -1.6], [15.5, 3.8], [13.5, 3.8]], f1, '#6f6a66');
+  // Steel frame in the south: open rails and a flat white roof parked at its end, the shape of a roll-off observing roof
+  { const y = f1 - .1, z0 = -5.2, z1 = 4.4, hex = '#e8e8e3'; box(b, 16.4, 27, -9, .5, z0, z1, '#a9a89b', { roofHex: '#b9b9a9' }); for (const z of [z0, -3.9, -2.6, -1.3, z1]) box(b, 15.6, 27.2, y - .3, y, z - .1, z + .1, hex); for (const x of [16.6, 20, 23.6]) box(b, x - .09, x + .09, y - .3, y - .02, z0, z1, hex);
+    for (const x of [16.6, 20, 23.6, 27]) for (const z of [z0, z1]) box(b, x - .13, x + .13, -8, y - .3, z - .13, z + .13, hex); box(b, 24.3, 27.7, y + .02, y + 1.3, z0 - .4, z1 + .4, '#f0f0eb'); for (let z = z0; z < z1; z += 1.1) box(b, 24.25, 27.75, y + .02, y + 1.33, z - .03, z + .03, '#cfd0cb'); }
+  // Entrance terrace in the south-west corner under a white wavy canopy, name on the wall, paved yard down the slope
+  box(b, 4.6, 13, -9, .28, 3.9, 11, '#b9b5aa'); { const f = wallFrame([8, 9.62], [4.6, 9.62]); doors(b, f, .4, 3, .3, 2.7); }
+  sheet(b, (u, v) => [4.4 + 8.4 * u, 3.6 + .35 * sin(u * 2 * PI), 11.6 - 5.2 * v + .5 * sin(u * 2 * PI)], 16, 2, '#efefea', { thick: .22, underHex: '#dcdad2' }); for (const [x, z] of [[5, 11.2], [8.6, 11.2], [12.3, 11.2], [12.3, 7]]) lathe(b, x, z, [[.1, -8], [.1, 3.5]], '#c9cbc8', { sides: 8 });
+  stairs(b, 5, 12.6, 11, -1.6, .28, '#b9b5aa'); letters(b, '고구려천문과학관', { x: -4.6, y: f1 - .35, z: 9.63, h: .85, hex: '#4a4038', depth: .12 });
+  await finishSite(b, { id: 'astro-chungju-goguryeo', clear: 12, name: '충주 고구려천문과학관', en: 'Chungju Goguryeo Astronomy Museum', gu: '충북 충주시', enGu: 'Chungju, Chungbuk', lat: 37.04032, lon: 127.84837, ry, town: false,
+    footprint: [[-15.8, -8.6], [27.9, -8.6], [27.9, 5.2], [14, 12], [13, 15], [4, 15], [-15.8, 11]], coll: [[...W, f2 + 1], [...M, f1], [...S, f2], [-14.9, -5.9, -4.9, 3.9, f2 + 3], [-.8, 4.1, -1, 2.6, f2 + 1.6], [24.3, 27.7, -5.6, 4.8, f1 + 1.2]],
+    notes: 'Opened in 2008, two floors: exhibition hall, audiovisual room and planetarium below, main observing room with a 600 mm telescope under a dome that opens sideways and an auxiliary observing room above (https://www.ktriptips.com/kor/culture/1689699 and https://info.koreacharts.com/tour/1689699/contents.html). Position, heading, the outline of 30 x 18 m, the dark roof strip on the west side, the violet roof parts, the white terrace, the white gallery on the east side and the white steel frame with a flat roof at the south end compared with satellite imagery. Readings of that imagery: the round violet shape in the north as the dome, the frame in the south as a roof that rolls off an observing place, the corner with the wavy canopy as the entrance. Estimates: all heights, walls, windows, wall colours, canopy and lettering.' });
 };
 
-// Gosu Cave visitor building: a large brown block against the hillside. Tickets and glass doors below, two museum floors above,
-// stone stairs at the far right that climb to the cave.
+// Gosu Cave visitor building: a long brown block with a green flat roof cut into the slope, a narrow wing that climbs behind it, and wide
+// stone stairs to the cave at its far right.
 sites['cave-danyang-gosu'] = async () => {
-  const b = builder(73), brown = '#7b5f4a', pale = '#8d7059', jo = '#5f4838', dark = '#403831', stone = '#a59c8d', glass = '#3a4a51';
-  const F = -1.2, f1 = 3.4, f2 = 8.4, top = 13.4, Y = 9.2; // Y: landing where the two flights meet
-  const A = [-12.8, 5.3, -18.8, 0], B = [5.3, 15.7, -18.8, -2.1], C = [15.7, 18, -15.8, -7.6];
-  for (const [r, h] of [[A, top], [B, top], [C, top + .9]]) box(b, r[0], r[1], -9, h, r[2], r[3], brown, { roofHex: '#8b867d' });
-  parapet(b, [[-12.8, -18.8], [15.7, -18.8], [15.7, -2.1], [5.3, -2.1], [5.3, 0], [-12.8, 0]], top, .9, brown, { copeHex: dark });
-  joints(b, A, F, top, .98, 1.8, jo, [0, 1]); joints(b, [5.3, 15.7, -18.8, -2.1], f1, top, .98, 1.8, jo, [0, 3]);
-  // A few panels in a lighter tone keep the long walls from reading as one sheet.
-  for (const [f, L] of [[wallFrame([5.3, 0], [-12.8, 0]), 18.1], [wallFrame([-12.8, 0], [-12.8, -18.8]), 18.8], [wallFrame([15.7, -2.1], [5.3, -2.1]), 10.4]]) {
-    const n = round(L / 1.8), w = L / n; for (let k = 0; k < 12; k++) for (let i = 0; i < n; i++) if (b.rng() < .2 && F + (k + 1) * .98 < top) pane(b, f, i * w + .02, (i + 1) * w - .02, F + k * .98 + .02, F + (k + 1) * .98 - .02, .012, pale); }
-  // Ground floor: ticket windows on the left, glass doors beside them, a deep dark canopy.
-  const g = wallFrame([5.3, 0], [-12.8, 0]);
-  doors(b, g, 6.4, 11, F, 3);
-  rib(b, g, 11.8, 17.4, F, F + 1, 0, .3, stone); rib(b, g, 11.6, 17.6, F + 1, F + 1.12, 0, .55, dark);
-  pane(b, g, 11.8, 17.4, F + 1.12, F + 2.7, .06, '#d8cba6', LIT); for (let k = 0; k <= 4; k++) rib(b, g, 11.8 + k * 1.4 - .05, 11.8 + k * 1.4 + .05, F + 1.12, F + 2.7, 0, .12, dark);
-  box(b, -12.8, -.6, f1 - .75, f1 - .3, 0, 2.6, dark); box(b, -12.2, -1.2, f1 - .8, f1 - .75, .5, 2.2, '#e2d6b6', { bucket: LIT });
-  for (const x of [-12.4, -6.7, -1]) lathe(b, x, 2.3, [[.13, -7], [.13, f1 - .75]], dark, { sides: 8 });
-  // Museum floors: one long window in a frame that stands out, narrow slots on the side towards the valley.
-  rib(b, g, 6.4, 16.8, f1 + .55, f1 + .75, 0, .5, dark); rib(b, g, 6.4, 16.8, f1 + 3.2, f1 + 3.4, 0, .5, dark); for (const u of [6.4, 16.6]) rib(b, g, u, u + .2, f1 + .55, f1 + 3.4, 0, .5, dark);
-  pane(b, g, 6.6, 16.6, f1 + .75, f1 + 3.2, .05, glass, GLASS); for (let u = 8.05; u < 16; u += 1.43) pane(b, g, u - .035, u + .035, f1 + .75, f1 + 3.2, .08, dark);
-  const s = wallFrame([-12.8, 0], [-12.8, -18.8]);
-  for (const y of [f1, f2]) for (let u = 2.6; u < (y === f1 ? 9 : 17); u += 3.6) { pane(b, s, u, u + .8, y + .7, y + 3, .05, glass, b.rng() < .4 ? LIT : GLASS); rib(b, s, u - .1, u, y + .6, y + 3.1, 0, .16, dark); rib(b, s, u + .8, u + .9, y + .6, y + 3.1, 0, .16, dark); }
-  { const r = wallFrame([15.7, -2.1], [5.3, -2.1]); for (let k = 0; k < 3; k++) { const u = 2 + k * 2.9; pane(b, r, u, u + 1, f2 + 1.5, f2 + 3.5, .05, glass, k === 1 ? LIT : GLASS); rib(b, r, u - .1, u + 1.1, f2 + 1.38, f2 + 1.5, 0, .16, dark); } }
-  letters(b, '고수동굴', { x: -6.2, y: f2 + 1.3, z: .02, h: 2.05, hex: '#efe8d8', depth: .22 });
-  // Terrace and steps down to the lane.
-  box(b, -13.4, 0, -9, F, 0, 4.4, stone); stairs(b, -11.4, -1.4, 4.4, F - 3.2, F, stone);
-  // Stairs that climb to the right. Solid flights with stone sides and a rail, z0 to z1 wide.
-  const flight = (x0, x1, y0, y1, z0, z1, deep) => {
-    const n = round((y1 - y0) / .17), dx = (x1 - x0) / n, dy = (y1 - y0) / n;
-    for (let i = 0; i < n; i++) { const x = x0 + dx * i, y = y0 + dy * (i + 1); b.pushQuad(0, [x, y - dy, z0], [x, y - dy, z1], [x, y, z1], [x, y, z0], '#8f8677'); b.pushQuad(0, [x, y, z1], [x + dx, y, z1], [x + dx, y, z0], [x, y, z0], stone); }
-    for (const [z, k] of [[z1, 1], [z0, -1]]) for (const d of [0, .3]) { const Z = z + k * d, q = [[x0, y0 - deep, Z], [x1, y1 - deep, Z], [x1, y1 + 1, Z], [x0, y0 + 1, Z]]; b.pushQuad(0, ...((k > 0) === (d > 0) ? q : q.reverse()), d ? '#857a6a' : '#978c7b'); }
-    for (const [z, k] of [[z1, 1], [z0, -1]]) { const q = [[x0, y0 + 1, z + k * .3], [x1, y1 + 1, z + k * .3], [x1, y1 + 1, z], [x0, y0 + 1, z]]; b.pushQuad(0, ...(k > 0 ? q : q.reverse()), '#b4ab9b'); const e = [[x0, y0 - deep, z], [x0, y0 - deep, z + k * .3], [x0, y0 + 1, z + k * .3], [x0, y0 + 1, z]]; b.pushQuad(0, ...(k > 0 ? e : e.reverse()), '#978c7b');
-      tube(b, [[x0, y0 + 1.35, z + k * .15], [x1, y1 + 1.35, z + k * .15]], .04, '#5b5f60', { sides: 5 }); const m = round((x1 - x0) / 2); for (let i = 0; i <= m; i++) { const t = i / m, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; tube(b, [[x, y + 1, z + k * .15], [x, y + 1.35, z + k * .15]], .03, '#5b5f60', { sides: 4 }); } }
-  };
-  flight(0, 15.7, F, Y, .3, 2.5, 7);
-  // Landing beside the way out of the museum, then the long flight up the slope to the cave.
-  box(b, 15.7, 18, -9, Y, -7.6, 2.8, '#857a6a', { roofHex: stone }); box(b, 15.7, 18, Y, Y + 1, 2.5, 2.8, '#978c7b'); box(b, 17.7, 18, Y, Y + 1, -2.2, 2.5, '#978c7b');
-  { const d = wallFrame([18, -7.6], [15.7, -7.6]); pane(b, d, .45, 1.85, Y, Y + 2.3, .05, '#d8cba6', LIT); rib(b, d, .3, 2, Y + 2.3, Y + 2.45, 0, .5, dark); }
-  const y1 = 22; flight(18, 39.6, Y, y1, -7.1, -2.5, 9);
-  // Light roof over the long flight on steel posts.
-  const roof = x => Y + (y1 - Y) * (x - 18) / 21.6 + 3.3;
-  for (const [y, k] of [[.14, 1], [0, 0]]) { const q = [[17.6, roof(17.6) + y, -2], [40, roof(40) + y, -2], [40, roof(40) + y, -7.6], [17.6, roof(17.6) + y, -7.6]]; b.pushQuad(0, ...(k ? q : q.reverse()), k ? '#6a5a4d' : '#a08c78'); }
-  for (const z of [-2, -7.6]) { const q = [[17.6, roof(17.6) - .06, z], [40, roof(40) - .06, z], [40, roof(40) + .2, z], [17.6, roof(17.6) + .2, z]]; b.pushQuad(0, ...(z > -3 ? q : q.reverse()), dark); }
-  b.pushQuad(0, [17.6, roof(17.6) - .06, -7.6], [17.6, roof(17.6) - .06, -2], [17.6, roof(17.6) + .2, -2], [17.6, roof(17.6) + .2, -7.6], dark);
-  for (let i = 0; i <= 6; i++) { const x = 18.3 + i * 3.5; for (const z of [-2.35, -7.25]) tube(b, [[x, roof(x) - 2.4, z], [x, roof(x), z]], .07, dark, { sides: 6 }); }
-  // Cave mouth: a stone portal at the head of the stairs, set in the slope.
-  box(b, 39.6, 42.4, 6, 26.4, -8.2, -1.4, stone, { roofHex: '#7f8566' }); joints(b, [39.6, 42.4, -8.2, -1.4], 16, 26.4, .8, 1.4, '#8c8374', [0, 1]);
-  { const w = wallFrame([39.6, -1.4], [39.6, -8.2]); pane(b, w, 1.8, 5, y1, y1 + 2.7, .04, '#23211f'); for (const u of [1.5, 5]) rib(b, w, u, u + .3, y1, y1 + 3, 0, .25, '#8a8070'); rib(b, w, 1.5, 5.3, y1 + 2.7, y1 + 3, 0, .25, '#8a8070'); }
-  await finishSite(b, { id: 'cave-danyang-gosu', name: '단양 고수동굴', en: 'Gosu Cave, Danyang', gu: '충북 단양군', enGu: 'Danyang, Chungbuk', lat: 36.988424, lon: 128.381655, ry: 1.5211, town: false,
-    footprint: [[-13.6, -19.3], [16.2, -19.3], [16.2, -16.3], [18.6, -16.3], [18.6, -8.6], [43, -8.6], [43, -1], [18.7, -1], [18.7, 3.2], [5.6, 3.2], [5.6, 9], [-13.6, 9]],
-    coll: [[...A, top], [...B, top], [...C, top], [4, 10, 0, 2.8, 2.5], [10, 15.7, 0, 2.8, 6.5], [15.7, 18, -7.6, 2.8, Y], [18, 25, -7.4, -2.2, 11], [25, 32, -7.4, -2.2, 15], [32, 39.6, -7.4, -2.2, 19], [39.6, 42.4, -8.2, -1.4, 26]],
-    notes: 'Visitor building below the cave. A visitor account describes a large brown building at the head of a lane of shops, a ticket office with glass doors beside it, a digital museum on two floors, and stone stairs to the cave at its far right that museum visitors join half way up (https://www.jeffersodyssey.com/danyang-south-korea-gosu-cave-the-underground-palace/). Two published positions, 36.98840, 128.38151 (https://info.koreacharts.com/tour/en/264275/contents.html) and 36.98852, 128.38162 (https://mom-mom.net/en/travel/places/67c813a4d9230c3ea87e9f6a), fall on the mapped 673 m2 building, whose outline gives extent, heading and the narrow wing up the slope. No picture of the outside could be consulted: reading the narrow wing as the covered flight of stairs, the stone portal at its head, storey heights, windows, facing, canopies, shade of brown and lettering are estimates. No imagery or logos.' });
+  const b = builder(73), lat = 36.98846, lon = 128.381726, ry = 1.386, brown = '#7b5f4a', pale = '#8d7059', jo = '#5f4838', dark = '#403831', stone = '#a59c8d', glass = '#3a4a51', green = '#5f8a4e', green2 = '#6d8474';
+  const [X, Z] = latLonToXZ(lat, lon), G = P => { const h = groundAt([[0, 0], ...P].map(p => { const [a, c] = toWorld(...p, ry); return [X + a, Z + c]; }), false); return h.slice(1).map(v => v - h[0]); };
+  const F = .4, f1 = 5, f2 = 9.4, top = 13.6, X0 = -15.2, X1 = 19.3, ZB = -14.8, x2 = 45, Y1 = G([[46, 4]])[0] + .3;
+  // main block, back strip a little lower, green roof coat, white line of the kerb between them
+  box(b, X0, X1, -9, top, -11.8, 0, brown, { roofHex: green }); box(b, X0, X1 - 2, -9, top - .9, ZB, -11.8, brown, { roofHex: green2 }); parapet(b, rect(X0, X1, -11.8, 0), top, .5, brown, { copeHex: '#8d938a' }); box(b, X0, X1, top, top + .56, -12, -11.7, '#dfe2da');
+  const g = wallFrame([X1, 0], [X0, 0]), side = wallFrame([X0, 0], [X0, ZB]), u = x => X1 - x; joints(b, [X0, X1, ZB, 0], F, top, .98, 1.8, jo, [0, 1]);
+  for (const f of [g, side]) { const n = round(f.L / 1.8), w = f.L / n; for (let k = 0; k < 13; k++) for (let i = 0; i < n; i++) if (b.rng() < .18) pane(b, f, i * w + .02, (i + 1) * w - .02, F + k * .98 + .02, F + (k + 1) * .98 - .02, .012, pale); }
+  // Ground floor on the square: glass doors beside the ticket windows under a small white canopy
+  doors(b, g, u(9.4), u(4.6), F, 3); rib(b, g, u(3.6), u(-3.6), F, F + 1, 0, .3, stone); rib(b, g, u(3.8), u(-3.8), F + 1, F + 1.12, 0, .55, dark); pane(b, g, u(3.6), u(-3.6), F + 1.12, F + 2.7, .06, '#d8cba6', LIT); for (let k = 0; k <= 5; k++) rib(b, g, u(3.6) + k * 1.44 - .05, u(3.6) + k * 1.44 + .05, F + 1.12, F + 2.7, 0, .12, dark);
+  box(b, -4.4, 10, f1 - 1, f1 - .6, 0, 2.6, '#dcdcd5'); box(b, -4, 9.6, f1 - 1.05, f1 - 1, .4, 2.3, '#e2d6b6', { bucket: LIT }); for (const x of [-4.1, 2.8, 9.7]) lathe(b, x, 2.35, [[.12, -7], [.12, f1 - 1]], dark, { sides: 8 });
+  // Museum floors: one long window in a frame, narrow slots, name in raised letters
+  { const a = u(10), c = u(-12); rib(b, g, a, c, f1 + .55, f1 + .75, 0, .5, dark); rib(b, g, a, c, f1 + 3.1, f1 + 3.3, 0, .5, dark); for (const k of [a, c - .2]) rib(b, g, k, k + .2, f1 + .55, f1 + 3.3, 0, .5, dark); pane(b, g, a + .2, c - .2, f1 + .75, f1 + 3.1, .05, glass, GLASS); for (let k = a + 1.65; k < c - .5; k += 1.43) pane(b, g, k - .035, k + .035, f1 + .75, f1 + 3.1, .08, dark); }
+  for (const x of [13, 16]) { pane(b, g, u(x), u(x) + 1, f2 + .9, f2 + 3, .05, glass, LIT); rib(b, g, u(x) - .1, u(x) + 1.1, f2 + .78, f2 + .9, 0, .16, dark); }
+  for (const y of [f1, f2]) for (let k = 1.6; k < 12; k += 3.6) { pane(b, side, k, k + .8, y + .7, y + 3, .05, glass, b.rng() < .4 ? LIT : GLASS); rib(b, side, k - .1, k, y + .6, y + 3.1, 0, .16, dark); rib(b, side, k + .8, k + .9, y + .6, y + 3.1, 0, .16, dark); }
+  letters(b, '고수동굴', { x: -2.4, y: f2 + 1.1, z: .02, h: 2.05, hex: '#efe8d8', depth: .22 });
+  // Two pale rock shaped pieces on the roof, seen from above only: plain mounds
+  for (const [x, z, r] of [[10.3, -10.4, 1.3], [-12.4, -4.8, 1.6]]) for (const [dx, dz, k, h] of [[0, 0, .62, 2], [.7, .3, .42, 1.3], [-.55, .4, .4, 1], [.1, -.6, .36, .8]]) lathe(b, x + dx * r, z + dz * r, [[k * r, top], [k * r * .75, top + h * .45], [k * r * .35, top + h * .8], [.02, top + h]], '#d9c9bd', { sides: 7 });
+  // Terrace in front with steps to the square
+  box(b, X0, 11, -9, F, 0, 3.6, stone); stairs(b, 1.4, 10.6, 3.6, F - 2.2, F, stone); railing(b, [[X0 + .1, .2], [X0 + .1, 3.5], [1.2, 3.5]], F, '#5b5f60');
+  // Stone stairs, 7.6 m wide in three flights with landings, handrails in the middle and at the sides
+  const S = [[11, 20], [22, 31], [33, 43.6]], dyAll = Y1 - F, run = S.reduce((v, [a, c]) => v + c - a, 0), hw = [.5, 8.1]; let y = F; const lv = []; const zr = x => hw.map(z => z - (x - 11) * .05);
+  const slab = (xa, xb, ya, yb) => { const [a0, a1] = zr(xa), [c0, c1] = zr(xb); b.pushQuad(0, [xa, ya - 9, a1], [xb, yb - 9, c1], [xb, yb + .9, c1], [xa, ya + .9, a1], '#978c7b'); b.pushQuad(0, [xb, yb + .9, c1 - .35], [xa, ya + .9, a1 - .35], [xa, ya, a1 - .35], [xb, yb, c1 - .35], '#978c7b'); b.pushQuad(0, [xa, ya + .9, a1], [xb, yb + .9, c1], [xb, yb + .9, c1 - .35], [xa, ya + .9, a1 - .35], '#b4ab9b'); };
+  S.forEach(([a, c], k) => { const n = round((c - a) / .33), h = dyAll * (c - a) / run / n, d = (c - a) / n, ya = y;
+    for (let i = 0; i < n; i++) { const x = a + d * i, [z0, z1] = zr(x), t = i % 2 ? stone : '#9d9484'; b.pushQuad(0, [x, y, z0], [x, y, z1], [x, y + h, z1], [x, y + h, z0], '#857b6c'); y += h; b.pushQuad(0, [x, y, z1], [x + d, y, z1], [x + d, y, z0], [x, y, z0], t); }
+    slab(a, c, ya, y); lv.push([a, c, ya, y]); const e = S[k + 1]?.[0] ?? 47, [z0, z1] = zr(c); b.pushQuad(0, [c, y, z1], [e, y, z1], [e, y, z0], [c, y, z0], '#aaa293'); slab(c, e, y, y);
+    for (const m of [0, .5]) { const Q = x => { const [p, q] = zr(x); return p + .15 + (q - p) * m; }; tube(b, [[a, ya + .95, Q(a)], [c, y + .95, Q(c)], [e, y + .95, Q(e)]], .045, '#5b5f60', { sides: 5 }); for (let i = 0; i <= 4; i++) { const x = a + (c - a) * i / 4, v = ya + (y - ya) * i / 4; tube(b, [[x, v, Q(x)], [x, v + .95, Q(x)]], .035, '#5b5f60', { sides: 4 }); } } });
+  // Narrow wing beside the stairs, its green roof climbs with them
+  { const z0 = -5.6, z1 = .1, r = x => top - 1.3 + (Y1 + 3.2 - top + 1.3) * (x - X1) / (x2 - X1); prism(b, rect(X1, x2, z0, z1), -4, x => r(x), brown);
+    b.pushQuad(0, [X1, r(X1) + .02, z1 - .3], [x2, r(x2) + .02, z1 - .3], [x2, r(x2) + .02, z0 + .3], [X1, r(X1) + .02, z0 + .3], green2); for (const [p, q, hex] of [[z1 - .3, z1 + .12, '#8d938a'], [z0 - .12, z0 + .3, '#dfe2da']]) { b.pushQuad(0, [X1, r(X1) + .4, q], [x2, r(x2) + .4, q], [x2, r(x2) + .4, p], [X1, r(X1) + .4, p], hex); b.pushQuad(0, [X1, r(X1) - .1, q], [x2, r(x2) - .1, q], [x2, r(x2) + .4, q], [X1, r(X1) + .4, q], hex); b.pushQuad(0, [x2, r(x2) - .1, p], [X1, r(X1) - .1, p], [X1, r(X1) + .4, p], [x2, r(x2) + .4, p], hex); }
+    b.pushQuad(0, [x2, r(x2) - .1, z1], [x2, r(x2) - .1, z0], [x2, r(x2) + .4, z0], [x2, r(x2) + .4, z1], dark);
+    const f = wallFrame([x2, z1], [X1, z1]); for (let k = 0; k < 7; k++) { const x = X1 + 1.6 + k * 3.4, h = r(x) - 2.6; pane(b, f, x2 - x - 1.7, x2 - x, h, h + 1.5, .05, glass, k % 2 ? GLASS : LIT); rib(b, f, x2 - x - 1.8, x2 - x + .1, h - .12, h, 0, .16, dark); }
+    const d = wallFrame([33, z1], [31, z1]), v = lv[1][3]; pane(b, d, .3, 1.7, v, v + 2.2, .06, '#d8cba6', LIT); rib(b, d, .1, 1.9, v + 2.2, v + 2.35, 0, .6, dark); } // door half way up, where visitors leave the museum
+  await finishSite(b, { id: 'cave-danyang-gosu', name: '단양 고수동굴', en: 'Gosu Cave, Danyang', gu: '충북 단양군', enGu: 'Danyang, Chungbuk', lat, lon, ry, town: false,
+    footprint: [[-16, -15.4], [1, -15.4], [2, -17], [5, -17], [6, -15.4], [18, -15.4], [19.5, -7], [47.5, -7], [47.5, 7], [11, 9], [11, 8], [-16, 8]],
+    coll: [[X0, X1, ZB, 0, top], [X1, 32, -5.6, .1, top - 1], [32, x2, -5.6, .1, Y1 + 2.5]],
+    notes: 'Visitor building below the cave. A visitor account describes a large brown building at the head of a lane of shops, a ticket office with glass doors beside it, a digital museum on two floors, and stone stairs to the cave at its far right that museum visitors join half way up (https://www.jeffersodyssey.com/danyang-south-korea-gosu-cave-the-underground-palace/). Position, heading, the long green flat roof of 35 m, the narrow green roofed wing up the slope and the wide pale stairs on its east side compared with satellite imagery; the mapped outline of 673 m2 has the same shape but lies about 8 m further west. The square with the visitors is on the east side, so the front faces it. Estimates: storey heights, windows, canopy, shade of brown, lettering, number of flights, the pale pieces on the roof, which are only visible from above.' });
 };
 
 for (const id of only.length ? only : Object.keys(sites)) await sites[id]();

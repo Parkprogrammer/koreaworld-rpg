@@ -1,7 +1,7 @@
 // Cheonan and Asan: the shrine of Yu Gwan-sun, her rebuilt thatched birthplace, and the scholar's house at the heart of Oeam village.
 // Timber halls come from the Wonju builder. Thatch, rubble walls, jars, pond and gates are made here.
 // Run: node scripts/regional-landmarks/chungcheong/cheonan-heritage.mjs [id ...]
-import { addKoreanPine, latLonToXZ } from '../../lib/heritage-park-kit.mjs';
+import { addBlob, addKoreanPine, latLonToXZ } from '../../lib/heritage-park-kit.mjs';
 import { rect, ellipse, flat, lathe, letters, sheet, toWorld, tube, groundAt, finishSite } from '../../lib/modern-kit.mjs';
 import { Kit, C, bay, hall, podium, stairs, wall } from '../gangwon/wonju-hanok.mjs';
 
@@ -83,120 +83,105 @@ const box4 = (x0, x1, z0, z1) => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
 // ---- Yu Gwan-sun shrine, Byeongcheon --------------------------------------------------------------------------------
 sites['memorial-cheonan-yugwansun'] = async () => {
   const lat = 36.758849, lon = 127.308815, ry = -2.4176, k = new Kit({ seed: 1919, rough: .84 }), b = k.b, G = slopeOf(lat, lon, ry);
-  const front = 14.5, back = -9.8, X = 12.5, yc = .5, yb = 2.3, red = '#83301f';
-  // Lower court behind the gate, upper court with the hall, both faced in granite.
-  court(k, box4(-X - .5, X + .5, 5.2, front + 1.6), yc, 8, '#b9b0a0'); court(k, box4(-X - .5, X + .5, back - .6, 5.2), yb, 8, '#b3a890');
-  for (const s of [0, 1]) for (let r = 0; r < (s ? 3 : 6); r++) for (let i = 0; i < 15; i++) { const w = (2 * X + 1) / 15, a = -X - .5 + w * i + (r % 2 ? .4 : 0), y = (s ? yb : yc) - .42 * r, z = (s ? 5.2 : front + 1.6) + .03; k.poly([[a + .02, y - .4, z], [min(X + .5, a + w) - .02, y - .4, z], [min(X + .5, a + w) - .02, y - .02, z], [a + .02, y - .02, z]], k.v(C.stone, .13)); }
-  stairs(k.at(0, 5.25, 0, yc), 4.2, yb - yc, { rise: .17, tread: .32 });
-  const zs = front + 1.65, down = G(0, zs + 9); stairs(k.at(0, zs), 5.4, yc, { y0: down - .1, rise: .165, tread: .31 });
-  for (let i = -2; i <= 2; i++) for (let j = 0; j < 7; j++) if (abs(i) < 2) k.poly([[i * 1.2 - .57, yc + .015, 7.2 + j * .95 + .92], [i * 1.2 + .57, yc + .015, 7.2 + j * .95 + .92], [i * 1.2 + .57, yc + .015, 7.2 + j * .95], [i * 1.2 - .57, yc + .015, 7.2 + j * .95]], k.v('#c4bcad', .1));
+  const back = -8.4, front = 9.4, X = 9, yb = 1.4, zg = 49.5, red = '#83301f';
+  // Level court of the hall, faced in granite where the hill falls away.
+  court(k, box4(-X, X, back, front), yb, 7, '#b3a890');
+  for (let r = 0; r < 8; r++) for (let i = 0; i < 11; i++) { const w = 2 * X / 11, a = -X + w * i + (r % 2 ? .4 : 0), y = yb - .42 * r, z = front + .03; k.poly([[a + .02, y - .4, z], [min(X, a + w) - .02, y - .4, z], [min(X, a + w) - .02, y - .02, z], [a + .02, y - .02, z]], k.v(C.stone, .13)); }
+  { const n = 22, z1 = front + n * .32; stairs(k.at(0, front + .05), 4.4, yb, { y0: G(0, z1) - .05, rise: (yb - G(0, z1) + .05) / n, tread: .32 }); }
+  // Straight pale path down through the lawn to the gate.
+  { const w = 1.65, z0 = front + 7, z1 = zg - 3.2, n = 24, y = z => max(G(-w, z), G(0, z), G(w, z)) + .1; for (let i = 0; i < n; i++) { const a = z0 + (z1 - z0) * i / n, c = z0 + (z1 - z0) * (i + 1) / n - .05; k.poly([[-w, y(c), c], [w, y(c), c], [w, y(a), a], [-w, y(a), a]], k.v('#cdc3ac', .06)); for (const s of [-1, 1]) { const q = [[s * w, y(a) - 1, a], [s * w, y(c) - 1, c], [s * w, y(c), c], [s * w, y(a), a]]; k.poly(s > 0 ? q.reverse() : q, '#a59b86'); } } }
+  // Two clipped round trees at the head of the path.
+  for (const s of [-1, 1]) addBlob(b, { x: s * 4.6, y: G(s * 4.6, 17.4) + 1.5, z: 17.4, rx: 2.5, ry: 2, rz: 2.5, hex: '#3f5a35', shadeHex: '#2c4128', sunHex: '#567546', jit: .05, sub: 2, seed: 5 + s });
   // Hall: three by two bays under a gabled roof, on a granite base.
   const H = hall(k.at(0, 0, 0, yb), { bx: [3.4, 3.7, 3.4], bz: [4.1, 4.1], base: 1.1, colH: 3.35, over: 2.2, overEnd: 1.95, rise: 3.5, kind: 'matbae', bracket: 'ik', painted: true, colCol: red, beamCol: C.green, wood: red, panel: '#cbbfa6', gable: '#8a4a38', r: .23, podiumOut: 1.25, podium: true,
     faces: { s: ['door', 'door', 'door'], n: 'wall', e: ['wall', 'wall'], w: ['wall', 'wall'] }, glow: ['s0', 's1', 's2'], steps: [{ side: 's', at: 0, w: 3.4 }], deep: 1, pitch: .4, rows: 3, sides: 10 });
   const yt = yb + 1.1 + 3.35; k.box(-1.25, 1.25, yt - .2, yt + .75, H.Z + .55, H.Z + .68, '#20221f', { skip: '' }); letters(b, '추모각', { y: yt + .02, z: H.Z + .69, h: .55, hex: '#d8b45c', depth: .03 });
-  // Granite incense table and a pair of lanterns.
-  k.box(-.9, .9, yc, yc + .12, 9.3, 10.3, C.stoneHi); 
-  for (const s of [-1, 1]) lathe(b, s * 6.4, 8.6, [[.5, yc], [.5, yc + .25], [.18, yc + .4], [.16, yc + 1.35], [.42, yc + 1.55], [.3, yc + 1.62], [.3, yc + 2.05], [.62, yc + 2.12], [.2, yc + 2.42], [.05, yc + 2.7]], '#b4ada0', { sides: 6, smooth: false });
-  // Three door gate with a raised middle, and the wall with its tiled coping stepping up the hill.
-  const g = { bz: [2.6], lod: 1, base: .25, kind: 'matbae', bracket: 'none', podiumOut: .55, painted: true, colCol: red, beamCol: C.green, wood: red, panel: '#cbbfa6', gable: '#8a4a38', r: .17, deep: 1, steps: [], pitch: .4, rows: 2, sides: 7, lift: .1, over: 1.05, overEnd: .6 }, gt = k.at(0, front, 0, yc);
-  hall(gt, { ...g, bx: [2.9], colH: 3.15, rise: 1.45, faces: { s: 'open', n: 'open', e: 'open', w: 'open' } });
-  for (const s of [-1, 1]) { hall(gt.at(s * 2.85, 0), { ...g, bx: [2.5], colH: 2.45, rise: 1.25, buried: true, faces: { s: 'open', n: 'open', e: s > 0 ? 'wall' : 'open', w: s < 0 ? 'wall' : 'open' } });
-    for (const [x, w, h] of [[s * 2.85, 2.2, 2.2]]) bay(gt.at(x, 0), 'board', w, .27, .25 + h, { wood: C.timberDark, panel: red }), bay(gt.at(x, 0, PI), 'board', w, .27, .25 + h, { wood: C.timberDark, panel: red });
-    gt.at(s * 1.32, -.05, s * 1.35).box(s > 0 ? -.05 : 0, s > 0 ? 1.25 : 1.3, .3, 3.0, -.05, .05, red, { skip: '' }); }
-  const y = z => (z > 5.2 ? yc : yb), W = (P, h = 2.05) => wall(k, P.map(([x, z, q]) => [x, z, q ?? y(z)]), { h, t: .5, seg: 2.4, deep: 1.2, body: '#b5aa94' });
-  for (const s of [-1, 1]) { const a = [s * 4.5, front], c = [s * X, front]; W(s > 0 ? [a, c] : [c, a]); const u = [[s * X, front], [s * X, 5.3]], v = [[s * X, 5.2], [s * X, back]]; W(u); W(v); }
-  W([[X, back], [-X, back]]);
-  for (const [x, z, h] of [[-9.8, 9.5, 6.4], [9.9, 9.2, 5.6], [-10.2, -5.5, 5.2]]) addKoreanPine(b, { x: x, z: z, y: y(z) - .1, scale: h / 5.6, seed: round(h * 10), detail: 'low' });
-  await finishSite(b, { id: 'memorial-cheonan-yugwansun', clear: 16, name: '천안 유관순열사기념관', en: 'Yu Gwan-sun Memorial, Cheonan', gu: '충남 천안시', enGu: 'Cheonan, Chungnam', lat, lon, ry, town: false, night: .8,
-    footprint: rect(-X - .7, X + .7, back - .8, zs + 9), coll: [[-H.X - 1.2, H.X + 1.2, -H.Z - 1.2, H.Z + 1.2, yb + 1.1], [-H.X, H.X, -H.Z, H.Z, yb + 8], [-X - .5, X + .5, back - .6, 5.2, yb], [-X - .5, X + .5, 5.2, zs, yc], [-X - .3, -4.4, front - .3, front + .3, 2.6], [4.4, X + .3, front - .3, front + .3, 2.6], [-4.2, -1.5, front - .3, front + .3, 4], [1.5, 4.2, front - .3, front + .3, 4], [-X - .3, -X + .3, back, front, 3.6], [X - .3, X + .3, back, front, 3.6], [-X, X, back - .3, back + .3, 3.8]],
+  for (const s of [-1, 1]) lathe(b, s * 6.6, 8.4, [[.42, yb], [.42, yb + .25], [.16, yb + .4], [.14, yb + 1.2], [.36, yb + 1.4], [.26, yb + 1.46], [.26, yb + 1.85], [.55, yb + 1.92], [.18, yb + 2.2], [.05, yb + 2.45]], '#b4ada0', { sides: 6, smooth: false });
+  // Three door gate far down the axis, one roof of about 10 x 6.5 m, short tiled walls at both sides.
+  const yg = max(G(-3.6, zg), G(3.6, zg), G(0, zg - 2)) + .05, gt = k.at(0, zg, 0, yg), leaf = { wood: C.timberDark, panel: red };
+  const Q = hall(gt, { bx: [2.5, 2.9, 2.5], bz: [2, 2], base: .35, colH: 3.05, over: 1.25, overEnd: 1, rise: 2.1, lod: 1, kind: 'matbae', bracket: 'none', podiumOut: .7, painted: true, colCol: red, beamCol: C.green, wood: red, panel: '#cbbfa6', gable: '#8a4a38', r: .18, deep: 3, steps: [], pitch: .42, rows: 3, sides: 8, lift: .15, faces: { s: 'open', n: 'open', e: 'wall', w: 'wall' } });
+  for (const [x, w] of [[-2.7, 2.2], [2.7, 2.2]]) for (const r of [0, PI]) bay(gt.at(x, 0, r), 'board', w, .37, 3.1, leaf);
+  const W = P => wall(k, P.map(([x, z]) => [x, z, G(x, z)]), { h: 1.9, t: .5, seg: 2.4, deep: 1.6, body: '#b5aa94' });
+  W([[Q.X + .3, zg], [Q.X + 5.3, zg]]); W([[-Q.X - 5.3, zg], [-Q.X - .3, zg]]);
+  for (const [x, z, h] of [[-15, 9.5, 7.4], [14.5, 14, 7], [-13, 36, 6.4], [13, 38, 6.8]]) addKoreanPine(b, { x, z, y: G(x, z) - .1, scale: h / 5.6, seed: round(h * 10), detail: 'low' });
+  await finishSite(b, { id: 'memorial-cheonan-yugwansun', clear: 4, name: '천안 유관순열사기념관', en: 'Yu Gwan-sun Memorial, Cheonan', gu: '충남 천안시', enGu: 'Cheonan, Chungnam', lat, lon, ry, town: false, night: .8,
+    footprint: [[-X - .6, back - .6], [X + .6, back - .6], [X + .6, 20], [3, 21], [3, zg - 4], [Q.X + 6, zg - 3.4], [Q.X + 6, zg + 3.4], [-Q.X - 6, zg + 3.4], [-Q.X - 6, zg - 3.4], [-3, zg - 4], [-3, 21], [-X - .6, 20]], coll: [[-X, X, back, front, yb], [-H.X - 1.2, H.X + 1.2, -H.Z - 1.2, H.Z + 1.2, yb + 1.1], [-H.X, H.X, -H.Z, H.Z, yb + 8], [-Q.X - .2, -1.4, zg - .3, zg + .3, yg + 3.4], [1.4, Q.X + .2, zg - .3, zg + .3, yg + 3.4], [Q.X + .2, Q.X + 5.4, zg - .3, zg + .3, G(Q.X + 3, zg) + 2.2], [-Q.X - 5.4, -Q.X - .2, zg - .3, zg + .3, G(-Q.X - 3, zg) + 2.2], [-6.8, -2.6, 15.4, 19.4, G(-4.6, 17.4) + 3.2], [2.6, 6.8, 15.4, 19.4, G(4.6, 17.4) + 3.2]],
     notes: NOTE.shrine });
 };
 // ---- Birthplace, Yongdu-ri ------------------------------------------------------------------------------------------
 sites['ancient-cheonan-yugwansun-birthplace'] = async () => {
-  const lat = 36.757179, lon = 127.316777, ry = -1.0308, k = new Kit({ seed: 1902, rough: .92 }), b = k.b, G = slopeOf(lat, lon, ry);
-  const y = .95, X = 9.4, L = -8.1, back = -4.6, front = 8.6;
-  court(k, box4(L, X, back, front), y, 6, '#b09c78');
-  // Field stone facing of the levelled yard, low earth and stone wall on it, brushwood gate at the steps.
-  const low = (P, h, o = {}) => rubble(k, P.map(([x, z, q = y]) => [x, z, q]), { h, t: .55, size: .55, rows: 2, deep: .4, ...o });
-  for (const [a, c] of [[[X + .02, front], [X + .02, back]], [[L, front + .02], [-1.5, front + .02]], [[1.5, front + .02], [X, front + .02]]]) rubble(k, [[...a, y - 2.6], [...c, y - 2.6]], { h: 2.5, t: .3, size: .55, rows: 6, both: false, deep: 2 });
-  low([[L + .3, front - .3], [-1.3, front - .3]], .5); low([[1.3, front - .3], [X - .3, front - .3]], .5); low([[X - .3, front - .3], [X - .3, back + .3]], .5); low([[X - .3, back + .3], [L + .3, back + .3]], .7); low([[L + .3, back + .3], [L + .3, front - .3]], .7);
-  stairs(k.at(0, front), 2.4, y, { y0: G(0, front + 2.2) - .1, rise: .17, tread: .34, color: C.stone });
-  for (const s of [-1, 1]) { k.cyl(s * 1.25, front - .3, y - .1, y + 1.75, .08, .07, 6, WOOD); }
-  { const d = k.at(-1.2, front - .35, 1.15, y); for (let i = 0; i < 11; i++) d.beam([.1 + i * .2, .12, 0], [.13 + i * .2, 1.35 + .12 * sin(i * 2.3), .02], .06, .06, i % 2 ? '#7d6644' : '#6a5437', { ends: '' }); for (const h of [.35, .95]) d.beam([.05, h, .05], [2.2, h, .05], .07, .06, WOOD); }
-  // Main house on the mapped 14 x 8 m outline: kitchen, two rooms and an open floor between them.
-  const H = cottage(k.at(.0, -.35, 0, y), { bx: [2.7, 2.6, 2.5, 2.6, 1.5], d: 4.3, s: ['board', 'door', 'open', 'door', 'wall'], n: ['wall', 'window', 'board', 'window', 'wall'], e: ['wall', 'wall'], w: ['wall', 'board'], porch: [1, 3], over: 1.15, end: .95, rise: 1.9, deep: 1 });
-  // Shed of the yard, open to the front, under its own small thatch.
-  cottage(k.at(-6.2, 5.1, PI / 2, y), { bx: [2, 1.9], d: 2.1, base: .15, colH: 1.75, s: ['open', 'board'], n: ['wall', 'wall'], over: .6, end: .55, rise: 1.05, deep: 1 });
-  jars(k, 6.4, -3.9, y, 0); jars(k, 6.2, 2.9, y, 6); k.box(5.9, 8.3, y, y + .12, 2.5, 4.1, C.stone);
+  const lat = 36.7574, lon = 127.31687, ry = .25, k = new Kit({ seed: 1902, rough: .92 }), b = k.b, G = slopeOf(lat, lon, ry);
+  // Two levelled yards on the slope: the main house above, the annex and the way in below.
+  const yu = 1, yl = -.7, X = 13.6, Lx = -8.2, back = -9.6, mid = 1.6, front = 8.2;
+  court(k, box4(.4, X, back, mid), yu, 5, '#b09c78'); court(k, box4(Lx, X, mid, front), yl, 5, '#b5a27f'); court(k, box4(Lx, .4, -1.2, mid), yl, 4, '#b5a27f');
+  rubble(k, [[.4, mid + .02, yl - .3], [4.4, mid + .02, yl - .3]], { h: yu - yl + .3, t: .3, size: .55, rows: 4, both: false, deep: 1 }); rubble(k, [[7.4, mid + .02, yl - .3], [X, mid + .02, yl - .3]], { h: yu - yl + .3, t: .3, size: .55, rows: 4, both: false, deep: 1 });
+  stairs(k.at(5.9, mid), 2.6, yu, { y0: yl, rise: .17, tread: .34, color: C.stone });
+  // Stone faced bank and low wall along the lane in the south, open at the way in on the west side.
+  rubble(k, [[Lx, front + .02, yl - 2.7], [X, front + .02, yl - 2.7]], { h: 2.65, t: .3, size: .6, rows: 6, both: false, deep: 2 });
+  const low = (P, h) => rubble(k, P, { h, t: .5, size: .6, rows: 2, deep: .5 });
+  low([[Lx + .3, front - .3, yl], [X - .3, front - .3, yl]], .7); low([[X - .3, front - .3, yl], [X - .3, mid, yl]], .7); low([[X - .3, mid - .2, yu], [X - .3, back + .3, yu]], .7); low([[X - .3, back + .3, yu], [.7, back + .3, yu]], .8);
+  // Main house, five short bays under one thatched roof of about 11 x 7 m.
+  const H = cottage(k.at(7, -4.9, 0, yu), { bx: [1.9, 1.9, 1.8, 1.9, 1.5], d: 4.5, s: ['board', 'door', 'open', 'door', 'wall'], n: ['wall', 'window', 'board', 'window', 'wall'], e: ['wall', 'wall'], w: ['wall', 'board'], porch: [1, 3], over: 1.2, end: 1, rise: 1.95, deep: 1 });
+  // Annex across the way in, its roof turned square to the main house.
+  const A = cottage(k.at(-4, 4.2, PI / 2, yl), { bx: [1.9, 1.9, 1.7], d: 2.9, base: .25, colH: 1.95, s: ['door', 'open', 'board'], n: ['wall', 'wall', 'wall'], over: .95, end: .75, rise: 1.4, deep: 1 });
+  jars(k, 9.8, 3.4, yl, 6); k.box(9.4, 12, yl, yl + .1, 3, 4.6, C.stone);
   // Memorial stone with a poem beside the house.
-  { const m = k.at(5.6, 6.3, -.25, y); m.box(-1.5, 1.5, 0, .3, -.6, .6, C.stoneHi); m.box(-1.15, 1.15, .3, .62, -.42, .42, C.stone); m.box(-.95, .95, .62, 2.15, -.16, .16, '#55565a');
-    for (let i = 0; i < 9; i++) for (let j = 0; j < 1; j++) { const x = .78 - i * .19, t = 1.95, q = 1.0 + .25 * abs(sin(i * 2.1)); m.poly([[x - .025, q, .165], [x + .025, q, .165], [x + .025, t, .165], [x - .025, t, .165]], '#c4c1b8'); } m.box(-1.05, 1.05, 2.15, 2.3, -.24, .24, C.stoneHi); }
-  // Millstone, chimney and firewood.
-  k.cyl(3.2, 5.6, y, y + .3, .5, .48, 10, C.stone, { cap: true }); k.cyl(-6.9 + 14.2, -1.4, y, y + 2.2, .24, .2, 6, '#8d7a5d', { cap: true });
-  for (let i = 0; i < 14; i++) k.beam([-6.1, y + .55 + .17 * Math.floor(i / 5), -2.9 - .17 * (i % 5)], [-4.6, y + .55 + .17 * Math.floor(i / 5), -2.9 - .17 * (i % 5)], .15, .15, '#80633f', { ends: 'both', endCol: '#b59468' });
+  { const m = k.at(-3.6, -4.4, .5, G(-3.6, -4.4) + .05); m.box(-1.6, 1.6, -1.2, .3, -.7, .7, C.stoneHi); m.box(-1.15, 1.15, .3, .62, -.42, .42, C.stone); m.box(-.95, .95, .62, 2.15, -.16, .16, '#55565a');
+    for (let i = 0; i < 9; i++) { const x = .78 - i * .19, t = 1.95, q = 1 + .25 * abs(sin(i * 2.1)); m.poly([[x - .025, q, .165], [x + .025, q, .165], [x + .025, t, .165], [x - .025, t, .165]], '#c4c1b8'); } m.box(-1.05, 1.05, 2.15, 2.3, -.24, .24, C.stoneHi); }
+  k.cyl(2.6, 4.6, yl, yl + .3, .5, .48, 10, C.stone, { cap: true }); k.cyl(12.5, -5.4, yu, yu + 2.2, .24, .2, 6, '#8d7a5d', { cap: true });
+  for (let i = 0; i < 14; i++) k.beam([1, yu + .1 + .17 * Math.floor(i / 5), -7.6 + .17 * (i % 5)], [2, yu + .1 + .17 * Math.floor(i / 5), -7.6 + .17 * (i % 5)], .15, .15, '#80633f', { ends: 'both', endCol: '#b59468' });
   await finishSite(b, { id: 'ancient-cheonan-yugwansun-birthplace', name: '천안 아우내 유관순 열사 생가 유적', en: 'Yu Gwan-sun Birthplace Historic Site, Cheonan', gu: '충남 천안시', enGu: 'Cheonan, Chungnam', lat, lon, ry, town: false, night: .8,
-    footprint: rect(L - .3, X + .3, back - .3, front + 1.4), coll: [[L, X, back, front, y], [-H.X, H.X, -.35 - H.Z, -.35 + H.Z, y + 4], [-7.3, -5.1, 3.1, 7.1, y + 2.6], [4.1, 7.1, 5.7, 6.9, y + 2.2], [L, -1.3, front - .6, front, y + 1], [1.3, X, front - .6, front, y + 1], [X - .6, X, back, front, y + 1], [L, L + .6, back, front, y + 1], [L, X, back, back + .6, y + 1]],
+    footprint: [[Lx - .3, -1.5], [-5.4, -1.5], [-5.4, -5.4], [.1, -5.4], [.1, back - .3], [X + .3, back - .3], [X + .3, front + .4], [Lx - .3, front + .4]], coll: [[.4, X, back, mid, yu], [7 - H.X, 7 + H.X, -4.9 - H.Z, -4.9 + H.Z, yu + 4], [-4 - A.Z, -4 + A.Z, 4.2 - A.X, 4.2 + A.X, yl + 3.2], [-5.2, -2, -5.4, -3.4, G(-3.6, -4.4) + 2.3], [Lx, X, front - .6, front, yl + .8], [X - .6, X, mid, front, yl + .8], [X - .6, X, back, mid, yu + .8], [.4, X, back, back + .6, yu + .9]],
     notes: NOTE.birth });
 };
 
 // ---- Geonjae house, Oeam ----------------------------------------------------------------------------------------------
 sites['folk-asan-oeam-village'] = async () => {
-  const lat = 36.7304518, lon = 127.01623, ry = -1.181, k = new Kit({ seed: 1869, rough: .88 }), b = k.b, G = slopeOf(lat, lon, ry);
+  // Local axes follow the roofs: +x to the north-east (rear), +z to the south-east, the men's hall looks along -x to the south-west.
+  const lat = 36.73055, lon = 127.016, ry = .7, k = new Kit({ seed: 1869, rough: .88 }), b = k.b, G = slopeOf(lat, lon, ry), W = -PI / 2, E = PI / 2;
   const level = (x, z, w, d) => max(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => G(x + i * w / 2, z + j * d / 2))));
-  const base = { colCol: WOOD, beamCol: WOOD, wood: WOOD, panel: '#d3c8b2', gable: '#cdc1a8', lod: 2, deep: 4, r: .13, sides: 4, pitch: .62, rafters: .7, rows: 2, steps: [], lift: .22 };
-  const x0 = -15.5, x1 = 20.5, z0 = -26, z1 = 22, coll = [];
-  // Gate range: one long wing with a taller gate bay.
-  const yg = level(0, 19, 18, 3) + .05; { const g = k.at(-1.5, 19.6, 0, yg);
-    for (const [cx, bx, s, n] of [[-6.1, [2.4, 2.4, 2.4], ['window', 'wall', 'window'], ['door', 'board', 'door']], [5.6, [2.3, 2.3, 2.3, 2.3], ['wall', 'window', 'wall', 'wall'], ['board', 'door', 'board', 'board']]]) {
-      const w = bx.length * bx[0]; hall(g.at(cx, 0), { ...base, bx, bz: [2.7], base: .35, colH: 2.25, over: .9, overEnd: .35, rise: 1.35, kind: 'matbae', bracket: 'none', podiumOut: .5, faces: { s: s.map(t => (t === 'wall' ? 'stonewall' : t)), n, e: 'stonewall', w: 'stonewall' } });
-      coll.push([-1.5 + cx - w / 2, -1.5 + cx + w / 2, 18.25, 20.95, yg + 4]); }
-    hall(g.at(-.75, 0), { ...base, bx: [3.1], bz: [2.7], base: .2, colH: 3.05, over: .95, overEnd: .5, rise: 1.4, kind: 'matbae', bracket: 'none', podiumOut: .4, r: .15, faces: { s: 'open', n: 'open', e: 'wall', w: 'wall' } });
-    for (const s of [-1, 1]) g.at(-.75 + s * 1.35, -.1).box(-.05, .05, .25, 2.75, -1.4, 0, '#5c422e', { skip: '' }); }
-  // Men's hall: five bays by two, hip and gable roof, raised open room at the end near the lane.
-  const ys = level(1, 0, 14, 7) + .1; { const s = k.at(1.5, 0, 0, ys);
-    const H = hall(s, { ...base, bx: [2.7, 2.5, 2.6, 2.5, 2.4], bz: [2.6, 2.2], base: .75, colH: 2.75, over: 1.35, rise: 2.55, kind: 'paljak', bracket: 'none', podiumOut: 1, r: .15, rows: 3, faces: { s: ['open', 'door', 'open', 'door', 'door'], n: ['open', 'window', 'board', 'window', 'wall'], e: ['wall', 'window'], w: ['open', 'open'] }, steps: [{ side: 's', at: 0, w: 2 }], floor: .5, glow: ['s1', 's3'], lod: 1, sides: 6, pitch: .44, rafters: .75, plasterRidge: true });
-    // walls behind the open floors and the rail of the raised room
-    const X = H.X, Z = H.Z, y1 = .75; bay(s.at(-X + 2.7, 0, -PI / 2), 'door', 4.5, y1 + .5, y1 + 2.45, { lod: 1, wood: WOOD, panel: base.panel }); bay(s.at(0, -Z + .3), 'door', 2.4, y1 + .5, y1 + 2.45, { lod: 1, wood: WOOD, panel: base.panel });
-    for (const [p, q] of [[[-X, 0, Z + .25], [-X + 2.6, 0, Z + .25]], [[-X - .25, 0, -Z], [-X - .25, 0, Z + .25]]]) { const f = .75 + .5; for (const h of [.08, .42]) s.beam([p[0], f + h, p[2]], [q[0], f + h, q[2]], .07, .08, WOOD, { ends: 'both' }); const n = 6; for (let i = 0; i <= n; i++) s.beam([lerp(p[0], q[0], i / n), f, lerp(p[2], q[2], i / n)], [lerp(p[0], q[0], i / n), f + .42, lerp(p[2], q[2], i / n)], .06, .06, WOOD, { ends: '' }); }
-    s.box(-X - .3, -X + 2.6, 1.1, 1.24, -Z, Z + .3, '#80603f', { skip: '' });
-    s.box(-1.1, 1.1, 2.88, 3.38, Z + .1, Z + .18, '#2b2620', { skip: '' });
-    coll.push([1.5 - X - 1, 1.5 + X + 1, -Z - 1, Z + 1, ys + .75], [1.5 - X, 1.5 + X, -Z, Z, ys + 6]); }
-  // Women's hall: L plan, open floor in the middle, closing the back court together with the men's hall.
-  const ya = level(0, -13, 16, 8) + .1; { const a = k.at(1, -15.5, 0, ya);
-    hall(a, { ...base, bx: [2.5, 2.5, 2.5, 2.5, 2.5, 2.5], bz: [2.2, 2.2], base: .6, colH: 2.6, over: 1.2, rise: 2.35, kind: 'paljak', bracket: 'none', podiumOut: .8, faces: { s: ['board', 'door', 'open', 'open', 'door', 'door'], n: ['wall', 'window', 'board', 'board', 'window', 'wall'], e: 'wall', w: 'wall' }, floor: .45, glow: ['s1', 's4'] });
-    bay(a.at(0, -1.85), 'board', 4.8, 1.05, 3, { wood: WOOD });
-    hall(a.at(-5.7, 6.4, PI / 2), { ...base, bx: [2.5, 2.5, 2.4], bz: [3.4], base: .55, colH: 2.35, over: 1, overEnd: .5, rise: 1.8, kind: 'matbae', bracket: 'none', podiumOut: .5, faces: { s: ['door', 'board', 'door'], n: ['wall', 'window', 'wall'], e: 'wall', w: 'wall' }, glow: ['s0'] });
-    coll.push([1 - 7.5, 1 + 7.5, -17.7, -13.3, ya + 6], [-6.5, -3, -12.8, -5.4, ya + 5]); }
-  // Storehouses left and right, family shrine at the back right behind its own wall.
-  for (const [x, z, r, n, f] of [[14.8, -8.5, -PI / 2, 4, 'board'], [-12.2, 3.2, PI / 2, 3, 'board']]) { const y = level(x, z, 4, n * 2.3) + .05; hall(k.at(x, z, r, y), { ...base, bx: Array(n).fill(2.3), bz: [2.9], base: .35, colH: 2.25, over: .85, overEnd: .5, rise: 1.4, kind: 'matbae', bracket: 'none', podiumOut: .45, faces: { s: f, n: 'stonewall', e: 'stonewall', w: 'stonewall' }, panel: '#cbbd9f', pitch: .7, rafters: 0 }); coll.push([x - 1.45, x + 1.45, z - n * 1.15, z + n * 1.15, y + 4]); }
-  const yh = level(14.5, -21, 7, 5) + .1; hall(k.at(14.5, -21.5, 0, yh), { ...base, bx: [1.9, 2, 1.9], bz: [1.4, 2.2], base: .6, colH: 2.3, over: .95, overEnd: .7, rise: 1.75, kind: 'matbae', bracket: 'none', podiumOut: .5, porch: 1, faces: { s: 'door', n: 'wall', e: 'wall', w: 'wall' }, steps: [{ side: 's', at: 0, w: 1.6 }] }); coll.push([11.6, 17.4, -23.3, -19.7, yh + 5]);
-  // Back range on the one outline that the map has inside the walls.
-  { const y = level(-.4, -25.8, 11, 4) + .05; hall(k.at(-.4, -25.8, 0, y), { ...base, bx: [3.3, 3.3, 3.3], bz: [2.9], base: .3, colH: 2.2, over: .9, overEnd: .6, rise: 1.35, kind: 'matbae', bracket: 'none', podiumOut: .45, faces: { s: 'board', n: 'stonewall', e: 'stonewall', w: 'stonewall' }, pitch: .75, rafters: 0 }); coll.push([-5.4, 4.6, -27.25, -24.35, y + 4]); }
-  // Garden of the men's court: pond with a stone bridge, rocks and an old bent pine.
-  { const px = 11, pz = 9.5, y = level(px, pz, 6, 5) + .06, P = ellipse(px, pz, 3.4, 2.3, 16).map(([x, z], i) => [x + .35 * sin(i * 2.4), z + .3 * cos(i * 1.7)]);
+  const base = { colCol: WOOD, beamCol: WOOD, wood: WOOD, panel: '#d3c8b2', gable: '#cdc1a8', lod: 2, deep: 4, r: .13, sides: 4, pitch: .62, rafters: .7, rows: 2, steps: [], lift: .22, bracket: 'none', kind: 'matbae', podiumOut: .5 };
+  const coll = [], wing = (x, z, r, y, o) => { const w = o.bx.reduce((a, c) => a + c, 0) / 2, d = o.bz.reduce((a, c) => a + c, 0) / 2, t = abs(sin(r)) > .5; coll.push([x - (t ? d : w), x + (t ? d : w), z - (t ? w : d), z + (t ? w : d), y + o.base + o.colH + 1.2]); return hall(k.at(x, z, r, y), { ...base, ...o }); };
+  // Men's hall: five bays by two under a hip and gable roof, raised open room at the north-west end, garden in front.
+  const ys = level(-10.8, 9, 6, 14) + .1; { const s = k.at(-10.7, 9.3, W, ys), o = { bx: [2.6, 2.5, 2.6, 2.5, 2.5], bz: [2.6, 2.4], base: .75, colH: 2.75 };
+    const H = wing(-10.7, 9.3, W, ys, { ...o, over: 1.3, rise: 2.5, kind: 'paljak', podiumOut: .9, r: .15, rows: 3, faces: { s: ['open', 'door', 'open', 'door', 'door'], n: ['open', 'window', 'board', 'window', 'wall'], e: ['wall', 'window'], w: ['open', 'open'] }, steps: [{ side: 's', at: 0, w: 2 }], floor: .5, glow: ['s1', 's3'], lod: 1, sides: 6, pitch: .44, rafters: .75, plasterRidge: true });
+    const X = H.X, Z = H.Z, y1 = .75; bay(s.at(-X + 2.6, 0, -PI / 2), 'door', 4.7, y1 + .5, y1 + 2.45, { lod: 1, wood: WOOD, panel: base.panel }); bay(s.at(0, -Z + .3), 'door', 2.4, y1 + .5, y1 + 2.45, { lod: 1, wood: WOOD, panel: base.panel });
+    for (const [p, q] of [[[-X, 0, Z + .25], [-X + 2.5, 0, Z + .25]], [[-X - .25, 0, -Z], [-X - .25, 0, Z + .25]]]) { for (const h of [.08, .42]) s.beam([p[0], 1.25 + h, p[2]], [q[0], 1.25 + h, q[2]], .07, .08, WOOD, { ends: 'both' }); for (let i = 0; i <= 6; i++) s.beam([lerp(p[0], q[0], i / 6), 1.25, lerp(p[2], q[2], i / 6)], [lerp(p[0], q[0], i / 6), 1.67, lerp(p[2], q[2], i / 6)], .06, .06, WOOD, { ends: '' }); }
+    s.box(-X - .3, -X + 2.5, 1.1, 1.24, -Z, Z + .3, '#80603f', { skip: '' }); s.box(-1.1, 1.1, 2.88, 3.38, Z + .1, Z + .18, '#2b2620', { skip: '' }); }
+  // Lower part that joins it to the north-west range, and the side wing towards the middle gate.
+  wing(-10.2, -.6, W, level(-10, -.6, 6, 6) + .05, { bx: [2.4, 2.4], bz: [4], base: .45, colH: 2.35, over: 1, overEnd: .5, rise: 1.75, faces: { s: ['door', 'board'], n: ['board', 'window'], e: 'wall', w: 'wall' } });
+  wing(-2.6, 14.1, 0, level(-3, 14, 9, 6) + .05, { bx: [2.4, 2.4, 2.4, 1.9], bz: [2.6, 2.6], base: .5, colH: 2.45, over: 1.1, overEnd: .6, rise: 2.1, rows: 3, faces: { s: ['window', 'wall', 'door', 'board'], n: ['door', 'door', 'board', 'board'], e: ['wall', 'wall'], w: 'wall' }, glow: ['n1'] });
+  // North-west range.
+  wing(-4, -7.6, 0, level(-4, -7.6, 15, 6) + .05, { bx: [2.5, 2.5, 2.5, 2.5, 2.5, 2.2], bz: [4.5], base: .45, colH: 2.4, over: .95, overEnd: .55, rise: 1.9, rows: 3, faces: { s: ['door', 'door', 'board', 'board', 'door', 'board'], n: ['wall', 'window', 'wall', 'wall', 'window', 'wall'], e: 'stonewall', w: 'stonewall' }, glow: ['s1'] });
+  // Women's hall, L plan: rooms and open floor on the court, wing down to the south-east.
+  const ya = level(7, 3, 11, 11) + .1;
+  wing(6.2, .6, 0, ya, { bx: [2.4, 2.4, 2.4, 2.4, 1.6], bz: [1.6, 2.1], base: .6, colH: 2.6, over: 1, overEnd: .6, rise: 2.1, rows: 3, podiumOut: .7, faces: { s: ['door', 'open', 'open', 'door', 'wall'], n: ['window', 'board', 'board', 'window', 'wall'], e: 'wall', w: 'wall' }, floor: .45, glow: ['s0'] }); bay(k.at(5, -1, 0, ya), 'board', 4.6, 1.05, 3, { wood: WOOD });
+  wing(9.4, 6.7, W, ya, { bx: [2.5, 2.6, 2.6], bz: [2, 2.2], base: .6, colH: 2.45, over: 1, overEnd: .6, rise: 2, rows: 3, podiumOut: .6, buried: true, faces: { s: ['board', 'door', 'door'], n: ['wall', 'window', 'wall'], e: 'wall', w: 'wall' }, glow: ['s1'] });
+  // Storehouse beside the middle gate, family shrine at the rear behind its own wall.
+  wing(7.5, 21, 0, level(7.5, 21, 7, 5) + .05, { bx: [2.2, 2.2, 2.2], bz: [4.2], base: .35, colH: 2.25, over: .85, overEnd: .5, rise: 1.75, faces: { s: 'stonewall', n: 'board', e: 'stonewall', w: 'board' }, panel: '#cbbd9f' });
+  const yh = level(19.8, 18.4, 4, 4) + .1; wing(19.8, 18.4, W, yh, { bx: [2.4], bz: [1, 1.8], base: .5, colH: 2.1, over: .75, overEnd: .6, rise: 1.3, porch: 1, faces: { s: 'door', n: 'wall', e: 'wall', w: 'wall' }, steps: [{ side: 's', at: 0, w: 1.4 }] });
+  // Garden before the men's hall: pond with a stone bridge, rocks, old pines.
+  { const px = -21, pz = 14, y = level(px, pz, 5, 6) + .06, P = ellipse(px, pz, 2.3, 3.4, 14).map(([x, z], i) => [x + .3 * sin(i * 2.4), z + .3 * cos(i * 1.7)]);
     flat(b, P, y, '#4d5d50', { bucket: 1 }); P.forEach(([x, z], i) => { const s = .3 + .22 * k.rng(), r = k.at(x, z, i * 1.3); r.box(-s * 1.2, s * 1.2, y - 1.5, y + .22 + s * .6, -s * .8, s * .8, i % 2 ? '#8b8577' : '#777264'); });
-    k.at(px, pz, .5).beam([-.2, y + .42, -2.9], [.2, y + .42, 2.9], .9, .2, '#a29b8c', { ends: 'both' });
-    for (const [x, z, h] of [[8, 13.4, 1.1], [14.8, 12.9, 1.6], [15.9, 8.4, 1.3], [12.6, 5.6, .9]]) { const Y = G(x, z), r = k.at(x, z, x); r.poly([[-.6, Y - 1, .45], [.6, Y - 1, .45], [.25, Y + h, .1], [-.2, Y + h * .85, .15]], '#8d8778'); r.poly([[.6, Y - 1, .45], [.5, Y - 1, -.5], [.25, Y + h, .1]], '#7b7568'); r.poly([[.5, Y - 1, -.5], [-.6, Y - 1, -.4], [-.2, Y + h * .85, .15], [.25, Y + h, .1]], '#6f6a5e'); r.poly([[-.6, Y - 1, -.4], [-.6, Y - 1, .45], [-.2, Y + h * .85, .15]], '#7f796b'); }
-    addKoreanPine(b, { x: 6.4, z: 11.2, y: G(6.4, 11.2) - .1, scale: 6.6 / 5.6, seed: 31, detail: 'low' }); addKoreanPine(b, { x: 17.4, z: 3.6, y: G(17.4, 3.6) - .1, scale: 7.6 / 5.6, seed: 12, detail: 'low' }); addKoreanPine(b, { x: -9.5, z: 13.4, y: G(-9.5, 13.4) - .1, scale: 5.4 / 5.6, seed: 8, detail: 'low' }); }
-  jars(k, 9.9, -19, level(10.5, -18.6, 2, 2), 6);
-  // Outer walls of field stone along the lanes, following the ground.
+    k.at(px, pz, 1.2).beam([-.2, y + .42, -2.7], [.2, y + .42, 2.7], .9, .2, '#a29b8c', { ends: 'both' });
+    for (const [x, z, h, sc, d] of [[-22.6, 7, 7.4, 31, 0], [-18.6, 20.6, 6.6, 12, 0], [-9.5, 25.6, 8, 8, 0], [2.6, 30, 7.6, 21, 0], [12, 33, 7, 5, 0]]) addKoreanPine(b, { x, z, y: G(x, z) - .1, scale: h / 5.6, seed: sc, detail: 'low' }); }
+  jars(k, 13.8, -.6, level(14.5, 0, 2, 2), 6);
+  // Field stone walls: along the lane in the east and south, round the garden, to the thatched house.
   const run = P => P.flatMap((p, i) => { if (i + 1 === P.length) return [p]; const q = P[i + 1], n = max(1, round(hypot(q[0] - p[0], q[1] - p[1]) / 9)); return Array.from({ length: n }, (_, j) => [lerp(p[0], q[0], j / n), lerp(p[1], q[1], j / n)]); }).map(([x, z]) => [x, z, G(x, z)]);
-  const outer = [[-11.3, 20.6], [x0, 20.6], [x0, -12], [-12.6, -17], [-9.5, z0 - 3]], other = [[-9.5, z0 - 3], [x1, z0 - 3], [x1, 20.6], [8.9, 20.6]];
-  for (const P of [outer, other]) { const w = run(P); rubble(k, w.reverse(), { h: 1.55, size: .95 }); for (let i = 0; i + 1 < P.length; i++) { const [a, c] = [P[i], P[i + 1]], L = hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / L * .35, uz = (c[1] - a[1]) / L * .35; coll.push({ pts: [[a[0] - uz, a[1] + ux], [c[0] - uz, c[1] + ux], [c[0] + uz, c[1] - ux], [a[0] + uz, a[1] - ux]], h: max(G(...a), G(...c)) + 1.6 }); } }
-  rubble(k, run([[10, -16.6], [10, -25.5]]), { h: 1.3, size: 1, rows: 2 });
-  // Thatched servants' house outside the wall, L plan with the measured bays.
-  { const x = -26, z = 3.5, y = level(x, z, 8, 9) + .05, c = k.at(x, z, .5, y);
-    cottage(c, { bx: [2.45, 2.25, 2.32, 2.32], d: 2.5, s: ['board', 'door', 'open', 'door'], n: ['wall', 'window', 'board', 'window'], porch: [1], rise: 1.55, over: 1, colH: 2.13, lod: 2, fine: { nu: 28, nv: 4, ropes: 1.6 } });
-    cottage(c.at(-3.45, 3.9, PI / 2), { bx: [2.32, 2.3], d: 2.3, s: ['door', 'board'], n: ['wall', 'window'], rise: 1.35, over: .85, end: .7, colH: 2.0, lod: 2, fine: { nu: 28, nv: 4, ropes: 1.6 } });
-    const Q = (u, v) => [x + u * cos(.5) + v * sin(.5), z - u * sin(.5) + v * cos(.5)]; coll.push({ pts: [[-4.7, -1.25], [4.7, -1.25], [4.7, 1.25], [-4.7, 1.25]].map(p => Q(...p)), h: y + 3.6 }, { pts: [[-4.6, 1.3], [-2.3, 1.3], [-2.3, 6.2], [-4.6, 6.2]].map(p => Q(...p)), h: y + 3.4 });
-    rubble(k, run([Q(1, 7.6), Q(5.9, 7.6), Q(5.9, -2.9), Q(-5.9, -2.9), Q(-6.3, 7.6), Q(-2, 7.6)]), { h: 1.2, size: 1, rows: 2 }); jars(c, 3.6, 3.2, 0, 5); }
+  const lane = [[25, 2.4], [28.6, 7.2], [20.6, 27.6], [17.6, 40.4], [11.6, 44.6], [-5.4, 40.6], [-17, 33], [-26, 24.6]], garden = [[-26, 21.4], [-26.4, 6], [-17, 1.6], [-15.4, -8.4]];
+  for (const P of [lane, garden]) { rubble(k, run(P).reverse(), { h: 1.5, size: 1.15, rows: 2 }); for (let i = 0; i + 1 < P.length; i++) { const [a, c] = [P[i], P[i + 1]], L = hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / L * .35, uz = (c[1] - a[1]) / L * .35; coll.push({ pts: [[a[0] - uz, a[1] + ux], [c[0] - uz, c[1] + ux], [c[0] + uz, c[1] - ux], [a[0] + uz, a[1] - ux]], h: max(G(...a), G(...c)) + 1.6 }); } }
+  // Thatched servants' house north of the walls, L plan with the measured bays.
+  { const y = level(3, -25, 9, 9) + .05, c = k.at(2, -26.6, 0, y), f = { nu: 28, nv: 4, ropes: 1.6 };
+    cottage(c, { bx: [2.45, 2.25, 2.32, 2.32], d: 2.5, s: ['board', 'door', 'open', 'door'], n: ['wall', 'window', 'board', 'window'], porch: [1], rise: 1.55, over: 1, colH: 2.13, lod: 2, fine: f });
+    cottage(k.at(6.1, -21.4, W, y), { bx: [2.32, 2.6], d: 2.3, s: ['door', 'board'], n: ['wall', 'window'], rise: 1.35, over: .85, end: .7, colH: 2, lod: 2, fine: f });
+    coll.push([-2.7, 6.7, -27.9, -25.3, y + 3.6], [4.9, 7.3, -23.9, -18.9, y + 3.4]); }
   await finishSite(b, { id: 'folk-asan-oeam-village', clear: 6, name: '아산 외암민속마을', en: 'Oeam Folk Village, Asan', gu: '충남 아산시', enGu: 'Asan, Chungnam', lat, lon, ry, town: false, night: .8, maxTris: 18000,
-    footprint: [[x0 - .5, 21.6], [x0 - 5, 14], [-35, 14], [-35, -6], [-22, -9], [x0 - .5, -12], [-13.2, -17.4], [-10.2, -29.5], [x1 + .5, -29.5], [x1 + .5, 21.6]], coll, notes: NOTE.oeam });
+    footprint: [[-27, 5.4], [-17.6, 1], [-16, -12], [-5.6, -17], [-5.6, -31], [9.6, -31], [9.6, -12], [25.4, 1.6], [29.4, 7], [21.4, 27.8], [18.4, 41], [11.6, 45.4], [-5.8, 41.4], [-27, 25.4]], coll, notes: NOTE.oeam });
 };
 
 const NOTE = {
-  birth: 'Rebuilt thatched birthplace of Yu Gwan-sun in Yongdu-ri. Documented by the City of Cheonan (https://www.cheonan.go.kr/yugwansun/sub03_02_01.do): only an empty plot was left, the thatched house was rebuilt in 1991, and a monument with a poem stands beside it. The tourist office pin (https://www.ktriptips.com/kor/tourspot/2769773) lies 5 m from the mapped 14 x 8 m outline that is used here for place, heading and roof size. That this outline is the house is inferred from the pin. The number and kind of rooms, which side is the front, wall and roof heights, the shed, stone walls, gate, jars, firewood and the shape of the monument are estimates in the manner of central Korean farmhouses, no usable photograph was at hand.', oeam: 'Geonjae house in the middle of Oeam village stands for the whole village, with field stone walls and one thatched servants house. Published: walled compound with gate range, five by two bay hipped and gabled men\'s hall with a raised open room at its west end, L-shaped women\'s hall, storehouses, family shrine, garden with pond, stone bridge and pines, thatched house outside the wall (https://encykorea.aks.ac.kr/Article/E0034329, https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%95%84%EC%82%B0_%EC%99%B8%EC%95%94%EB%A7%88%EC%9D%84_%EA%B1%B4%EC%9E%AC%EA%B3%A0%ED%83%9D). The L plan and main wing bays of 2.45, 2.25, 2.32 and 2.32 m of the thatched house are measured in https://koreascience.kr/article/JAKO201809258121170.pdf. The village has about 60 old houses and 5.3 km of stone walls (https://brunch.co.kr/@6fe5671e95844e0/596). The position is the tourist office pin of the house, https://www.ktriptips.com/kor/tourspot/2822429, in the gap that the map leaves between the lanes. Sources disagree on the heading, south-west or north-west, so it follows the lane between them. The arrangement inside the walls, all other sizes, heights, wall line, roof of the small wings, colours and planting are estimates.',
-  shrine: 'Shrine (Chumogak) of the Yu Gwan-sun memorial site in Byeongcheon, not the exhibition hall below it, whose look could not be sourced. Documented by the City of Cheonan (https://www.cheonan.go.kr/yugwansun/sub03_02_01.do): a timber building on a granite base, three bays wide and two deep, gabled roof, 86.58 m2, a wall around it with a three-door gate. Place, heading and the 15 x 13.5 m roof follow the mapped outline that fits this size, uphill from the exhibition hall. That this outline is the shrine, and not the nearby one of 180 m2 to the west, is inferred from the site plan of the city. All heights, bay widths, painted colours, doors, brackets, terraces, stairs, lanterns, trees, wall line and the Korean name board are estimates.',
+  birth: 'Rebuilt thatched birthplace of Yu Gwan-sun in Yongdu-ri. Documented by the City of Cheonan (https://www.cheonan.go.kr/yugwansun/sub03_02_01.do): only an empty plot was left, the thatched house was rebuilt in 1991, and a monument with a poem stands beside it. The national tourist office describes a thatched main house with an annex, a tiled caretaker house and a church beside it (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=5411d413-a9c7-48b7-ac63-e949ee962615). Position and outline compared with satellite imagery: the only two thatched roofs of the hamlet, one of about 11 x 7 m and a smaller one square to it, stand north of the lane, 25 m from the outline that was used before, with the large dark roofs of the church on the other side of the lane. That they are the main house and the annex is inferred from this. The number and kind of rooms, which side is the front, wall and roof heights, the shed, stone walls, gate, jars, firewood and the shape of the monument are estimates in the manner of central Korean farmhouses, no usable photograph was at hand.', oeam: 'Geonjae house in the middle of Oeam village stands for the whole village, with field stone walls and one thatched servants house. Published: walled compound with gate range, five by two bay hipped and gabled men\'s hall with a raised open room at its west end, L-shaped women\'s hall, storehouses, family shrine, garden with pond, stone bridge and pines, thatched house outside the wall (https://encykorea.aks.ac.kr/Article/E0034329, https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%95%84%EC%82%B0_%EC%99%B8%EC%95%94%EB%A7%88%EC%9D%84_%EA%B1%B4%EC%9E%AC%EA%B3%A0%ED%83%9D). The L plan and main wing bays of 2.45, 2.25, 2.32 and 2.32 m of the thatched house are measured in https://koreascience.kr/article/JAKO201809258121170.pdf. The village has about 60 old houses and 5.3 km of stone walls (https://brunch.co.kr/@6fe5671e95844e0/596). The house faces south-west and closes a square court (E0034329). Position and outline compared with satellite imagery: men\'s hall range, side wing, north-west range, L-shaped women\'s hall, storehouse beside the way in, small shrine at the rear, thatched L-shaped house to the north and the lane in the east and south. Which roof is which hall is inferred from the published description. The gate range under the trees could not be seen and is left out, a gap in the wall stands for it. Walls under the trees, garden, inner plans, heights and colours are estimates.',
+  shrine: 'Shrine (Chumogak) of the Yu Gwan-sun memorial site in Byeongcheon, not the exhibition hall below it, whose look could not be sourced. Documented by the City of Cheonan (https://www.cheonan.go.kr/yugwansun/sub03_02_01.do): a timber building on a granite base, three bays wide and two deep, gabled roof, 86.58 m2, a wall around it with a three-door gate. Place, heading and the 15 x 13.5 m roof follow the mapped outline that fits this size, uphill from the exhibition hall. That this outline is the shrine, and not the nearby one of 180 m2 to the west, is inferred from the site plan of the city. The gate about 50 m down the axis, its roof size, the straight path and the two round trees compared with satellite imagery, the surrounding wall is hidden by trees there and is shown only beside the gate. All heights, bay widths, painted colours, doors, brackets, terraces, stairs, lanterns, other trees and the Korean name board are estimates.',
 };
 
 const run = only.length ? only : Object.keys(sites);

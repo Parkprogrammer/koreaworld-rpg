@@ -3,8 +3,8 @@
   "id": "beach-taean-mallipo",
   "name": "태안 만리포 전망타워",
   "gu": "충남 태안군",
-  "lat": 36.78341,
-  "lon": 126.14095,
+  "lat": 36.78342,
+  "lon": 126.14111,
   "h": 37.5,
   "exclusionRadius": 14,
   "exclusionOutline": [
@@ -60,7 +60,7 @@
   "kr": 1,
   "est": 1
  },
- "demY": 32.59,
+ "demY": 32.77,
  "meta": {
   "id": "beach-taean-mallipo",
   "r": 19,
@@ -168,8 +168,8 @@
   "yOff": 0
  },
  "treeClear": [
-  36.78341,
-  126.14095,
+  36.78342,
+  126.14111,
   28,
   "실제 건물 태안 만리포 전망타워"
  ],

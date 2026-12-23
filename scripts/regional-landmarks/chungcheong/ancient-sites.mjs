@@ -114,7 +114,7 @@ const ground = (lat, lon, ry, pts, town = false) => { const [X, Z] = latLonToXZ(
 
 // ---- Seosan: the smiling triad of Baekje on Inbawi rock ---------------------------------------------------------------
 sites['ruin-seosan-yonghyeonri-buddha'] = async () => {
-  const lat = 36.773806, lon = 126.60523, ry = .3, T = 2.2; // T: terrace in front of the cliff, level with the uphill side
+  const lat = 36.773951, lon = 126.605144, ry = .3, T = 2.2; // T: terrace in front of the cliff, level with the uphill side
   const b = createHeritageBuilder({ seed: 7, matteOpts: { rough: .92, metal: 0 } });
   const stone = '#80705d', pale = '#a39279', dark = '#40362e', lichen = '#535546';
   const F = T + .75; // foot of the figures above the terrace
@@ -145,12 +145,12 @@ sites['ruin-seosan-yonghyeonri-buddha'] = async () => {
   addKoreanPine(b, { x: 7.6, z: -5, y: 2.6, height: 8, seed: 3 }); addKoreanPine(b, { x: -7.8, z: -4.4, y: -3, height: 9, seed: 8 });
   await finishSite(b, { id: 'ruin-seosan-yonghyeonri-buddha', name: '서산 용현리 마애여래삼존상', en: 'Rock-carved Buddha Triad in Yonghyeon-ri, Seosan', gu: '충남 서산시', enGu: 'Seosan, Chungnam', lat, lon, ry, town: false, near: 1200, night: 1, clear: 2,
     footprint: [[-8.5, -9], [8.5, -9], [8.5, 5.8], [-3, 5.8], [-3, 9.8], [-6, 9.8], [-8.5, 4]], coll: [[-5.3, 5.3, -10.5, .3, 9], [-7.6, -4, -4, .8, 5], [4, 8, -4.4, .8, 6], [-5.6, 5.6, 0, 5.6, T], [-3, 5.4, 5.25, 5.45, T + 1]],
-    notes: 'Standing Buddha 2.8 m high between a standing bodhisattva holding a jewel and a seated bodhisattva in thought, jewel shaped halos, lotus bases (https://encykorea.aks.ac.kr/Article/E0027818). The heights of the two attendants, the lean of the rock, the terrace and the heading are estimates. The face is turned south of the real direction because the terrain data rises to the east.' });
+    notes: 'Standing Buddha 2.8 m high between a standing bodhisattva holding a jewel and a seated bodhisattva in thought, jewel shaped halos, lotus bases (https://encykorea.aks.ac.kr/Article/E0027818). Moved 18 m north-west onto the only open pale rock and terrace that satellite imagery shows among the trees, which is probably the site; low cloud covers part of it. The heights of the two attendants, the lean of the rock, the terrace and the heading are estimates. The face is turned south of the real direction because the terrain data rises to the east.' });
 };
 
 // ---- Taean: two Buddhas with a small bodhisattva between them ---------------------------------------------------------
 sites['ruin-taean-dongmunri-buddha'] = async () => {
-  const lat = 36.767061, lon = 126.298986, ry = PI / 2, T = 1.5;
+  const lat = 36.767021, lon = 126.298957, ry = 1.3, T = 1.5;
   const b = createHeritageBuilder({ seed: 9, matteOpts: { rough: .93, metal: 0 } });
   const stone = '#847d70', pale = '#a39c8d', dark = '#433d35', lichen = '#62675a', F = T + .35;
   const relief = (x, y0) => { const y = y0 - F, worn = .95; // granite worn by weather: softer and flatter than Seosan
@@ -168,16 +168,16 @@ sites['ruin-taean-dongmunri-buddha'] = async () => {
   const post = '#7b3f2f', beam = '#5d6b4f', E = T + 4.5;
   for (const x of [-4, -1.4, 1.4, 4]) for (const z of [1.2, 4.6]) { if (z < 2 && abs(x) < 2) continue; lathe(b, x, z, [[.32, T], [.3, T + .22]], '#9b958a', { sides: 10 }); lathe(b, x, z, [[.17, T + .2], [.17, E - .3]], post, { sides: 10 }); }
   for (const z of [1.2, 4.6]) prism(b, rect(-4.3, 4.3, z - .12, z + .12), E - .42, E - .1, beam, { bottom: true }); for (const x of [-4, -1.4, 1.4, 4]) prism(b, rect(x - .11, x + .11, .9, 4.9), E - .32, E, beam, { bottom: true });
-  addPaljakRoof(b, { cx: 0, cz: 2.9, eaveX: 5.6, eaveZ: 3.1, ridgeX: 3.4, eaveH: E, ridgeH: E + 2, topH: E + 2.3, addGlow: false });
+  addPaljakRoof(b, { cx: 0, cz: 2.9, eaveX: 5.6, eaveZ: 3.8, ridgeX: 3.4, eaveH: E, ridgeH: E + 2, topH: E + 2.3, addGlow: false });
   addKoreanPine(b, { x: -7.4, z: -3, y: 0, height: 7, seed: 5 }); addKoreanPine(b, { x: 7.8, z: -4.4, y: 0, height: 8, seed: 2 });
   await finishSite(b, { id: 'ruin-taean-dongmunri-buddha', name: '태안 동문리 마애삼존불', en: 'Rock-carved Buddha Triad in Dongmun-ri, Taean', gu: '충남 태안군', enGu: 'Taean, Chungnam', lat, lon, ry, town: false, near: 1200, night: 1, clear: 2,
     footprint: [[-8.2, -7.4], [8.6, -7.4], [8.6, 6.2], [1.8, 6.2], [1.8, 9.4], [-1.8, 9.4], [-1.8, 6.2], [-8.2, 6.2]], coll: [[-4.9, 4.9, -7, .5, 5.5], [-6.6, -3.6, -3.2, .5, 3], [3.6, 7, -4, .4, 3.8], [-5.4, 5.4, 0, 6, T], ...[-4, -1.4, 1.4, 4].map(x => [x - .2, x + .2, 4.4, 4.8, E]), ...[-4, 4].map(x => [x - .2, x + .2, 1, 1.4, E])],
-    notes: 'A 1.3 m bodhisattva between Buddhas of 2.07 m and 2.09 m, in a square niche cut into the east face of the rock (https://encykorea.aks.ac.kr/Article/E0058971). The timber hall in front, the rock around the niche and the terrace are estimates.' });
+    notes: 'A 1.3 m bodhisattva between Buddhas of 2.07 m and 2.09 m, in a square niche cut into the east face of the rock (https://encykorea.aks.ac.kr/Article/E0058971). Place, heading and roof size of the hall compared with satellite imagery. Its columns and roof form, the rock around the niche and the terrace are estimates.' });
 };
 
 // ---- Buyeo Songgukri: a Bronze Age village ----------------------------------------------------------------------------
 sites['ancient-buyeo-songgukri'] = async () => {
-  const lat = 36.260745, lon = 127.031357, ry = -.35;
+  const lat = 36.261515, lon = 127.032676, ry = 0; // the excavation field east of the lane, with house marks on the ground
   const b = createHeritageBuilder({ seed: 11, matteOpts: { rough: .97, metal: 0 } }), rk = mulberry32(4);
   const straw = '#93804f', old = '#6e5e3d', wood = '#6e563b', clay = '#8d7350';
   const thatch = (k, i) => mix(straw, old, .2 * abs(sin(i * 2.7 + k * 1.9)) + k * .08);
@@ -206,21 +206,23 @@ sites['ancient-buyeo-songgukri'] = async () => {
     for (const z of [1, -1]) quad(...(z > 0 ? [P(-l - .5, y0 - .1, 0), P(l + .5, y0 - .1, 0), P(l + .5, y0 - .1, w + e), P(-l - .5, y0 - .1, w + e)] : [P(-l - .5, y0 - .1, -w - e), P(l + .5, y0 - .1, -w - e), P(l + .5, y0 - .1, 0), P(-l - .5, y0 - .1, 0)]), old);
     tube(b, [P(-l - .55, y0 + h + .05, 0), P(l + .55, y0 + h + .05, 0)], .17, old, { sides: 7 }); if (!up) { quad(P(-.55, -.1, w + .78), P(.55, -.1, w + .78), P(.45, 1.35, w + .35), P(-.45, 1.35, w + .35), '#2a231b'); for (const x of [-.6, .6]) tube(b, [P(x, -.2, w + .84), P(x * .85, 1.5, w + .4)], .05, wood, { sides: 5 }); }
   };
-  const huts = [[-11, -7, 2.5, 3.1], [-14.5, 2.5, 2.1, 2.7], [-7.5, 8.5, 1.8, 2.4], [9.5, 7, 2.3, 2.9]], longs = [[5.5, -4, .1, 9, 4.4, 0, 2.9]];
-  const pts = [...huts, ...longs, [1, -14, 0, 0]].map(p => [p[0], p[1]]), H = ground(lat, lon, ry, pts), coll = [];
-  huts.forEach(([x, z, r, h], i) => { round_(x, z, H[i], r, h); coll.push({ pts: ellipse(x, z, r + .2, r + .2, 8), h: H[i] + 2.4 }); });
+  // Two round huts stand on the two round house marks that are seen on the ground, the others and the long hall around them
+  const huts = [[3.8, -6.7, 2.5, 3.1], [5.9, 15.8, 2.5, 3], [-3.5, -20, 2.1, 2.7], [10.5, -20.5, 1.9, 2.5]], longs = [[-6, 16, .12, 8, 4.2, 0, 2.8]];
+  const pts = [...huts, ...longs, [-10.5, -4, 0, 0]].map(p => [p[0], p[1]]), H = ground(lat, lon, ry, pts), coll = [];
+  huts.forEach(([x, z, r, h], i) => { if (i < 2) lathe(b, x, z, [[4.8, H[i] - 2], [4.8, H[i] + .1], [4.3, H[i] + .22], [.1, H[i] + .24]], ['#8d8265', '#85805a', '#978a68'], { sides: 24 }); round_(x, z, H[i], r, h); coll.push({ pts: ellipse(x, z, r + .2, r + .2, 8), h: H[i] + 2.4 }); });
   longs.forEach(([x, z, a, L, W, up, h], i) => { long(x, z, a, L, W, H[huts.length + i], up, h); coll.push([x - L / 2, x + L / 2, z - W / 2, z + W / 2, H[huts.length + i] + 2.6]); });
-  long(1, -14, 0, 19.8, 3.4, H.at(-1), 1.7, 2.1); coll.push([-9, 11, -15.8, -12.2, H.at(-1) + 5]);
-  // Posts of the fence along the south edge, set close together
-  const fence = Array.from({ length: 41 }, (_, i) => { const a = lerp(-.2, 1.25, i / 40) * PI * .75 + .2; return [18.5 * cos(a), 15 * sin(a)]; }), FH = ground(lat, lon, ry, fence);
-  fence.forEach(([x, z], i) => { if (i > 18 && i < 23) return; const h = 1.9 + rk() * .5; lathe(b, x, z, [[.13, FH[i] - 2.2], [.12, FH[i] + h - .25], [.01, FH[i] + h]], mix(wood, '#8b7352', rk()), { sides: 6 }); if (i < 40 && i !== 18) tube(b, [[x, FH[i] + 1.2, z], [fence[i + 1][0], FH[i + 1] + 1.2, fence[i + 1][1]]], .05, wood, { sides: 4 }); });
+  long(-10.5, -4, -PI / 2, 19.8, 3.4, H.at(-1), 1.7, 2.1); coll.push([-12.3, -8.7, -14, 6, H.at(-1) + 5]);
+  // Posts of the fence along the south and east edge, set close together, with a gap for the way in
+  const edge = [[-12.5, 22.2], [15.5, 20.6], [16.6, 8], [16.8, -14]], fence = []; for (let k = 0; k < 3; k++) { const [p, q] = [edge[k], edge[k + 1]], m = round(hypot(q[0] - p[0], q[1] - p[1]) / 1.15); for (let i = 0; i < m; i++) fence.push([lerp(p[0], q[0], i / m), lerp(p[1], q[1], i / m)]); } const FH = ground(lat, lon, ry, fence), gap = i => i > 9 && i < 13;
+  fence.forEach(([x, z], i) => { if (gap(i)) return; const h = 1.9 + rk() * .5; lathe(b, x, z, [[.13, FH[i] - 2.2], [.12, FH[i] + h - .25], [.01, FH[i] + h]], mix(wood, '#8b7352', rk()), { sides: 6 }); if (i < fence.length - 1 && !gap(i + 1)) tube(b, [[x, FH[i] + 1.2, z], [fence[i + 1][0], FH[i + 1] + 1.2, fence[i + 1][1]]], .05, wood, { sides: 4 }); });
   // Hearth, storage jars of the Songgukri type, drying rack
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * PI; boulder(b, -1 + .65 * cos(a), .12, 3 + .65 * sin(a), .2, .16, .18, '#7c766c', '#38342f', i, 4); } lathe(b, -1, 3, [[.6, .06], [.02, .14]], '#2c2723', { sides: 10 });
-  for (const [x, z, s] of [[2.2, .6, 1], [2.9, .9, .8], [2.5, 1.5, .9]]) lathe(b, x, z, [[.1 * s, -.1], [.24 * s, .25 * s], [.27 * s, .42 * s], [.2 * s, .6 * s], [.24 * s, .68 * s], [.18 * s, .66 * s], [.02, .5 * s]], '#a2653f', { sides: 12 });
-  for (const x of [-5.5, -3]) for (const s of [-.35, .35]) tube(b, [[x, -.8, -1 + s * 1.5], [x, 1.8, -1 - s * .2]], .05, wood, { sides: 5 }); tube(b, [[-5.8, 1.65, -1], [-2.7, 1.65, -1]], .05, wood, { sides: 5 });
+  const hy = ground(lat, lon, ry, [[-1, 3]])[0], jy = ground(lat, lon, ry, [[2.5, 1]])[0], ry_ = ground(lat, lon, ry, [[-4.2, -1]])[0];
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * PI; boulder(b, -1 + .65 * cos(a), .12 + hy, 3 + .65 * sin(a), .2, .16, .18, '#7c766c', '#38342f', i, 4); } lathe(b, -1, 3, [[.6, .06 + hy], [.02, .14 + hy]], '#2c2723', { sides: 10 });
+  for (const [x, z, s] of [[2.2, .6, 1], [2.9, .9, .8], [2.5, 1.5, .9]]) lathe(b, x, z, [[.1 * s, -.1], [.24 * s, .25 * s], [.27 * s, .42 * s], [.2 * s, .6 * s], [.24 * s, .68 * s], [.18 * s, .66 * s], [.02, .5 * s]].map(([r, y]) => [r, y + jy]), '#a2653f', { sides: 12 });
+  for (const x of [-5.5, -3]) for (const s of [-.35, .35]) tube(b, [[x, ry_ - .8, -1 + s * 1.5], [x, ry_ + 1.8, -1 - s * .2]], .05, wood, { sides: 5 }); tube(b, [[-5.8, ry_ + 1.65, -1], [-2.7, ry_ + 1.65, -1]], .05, wood, { sides: 5 });
   await finishSite(b, { id: 'ancient-buyeo-songgukri', name: '부여 송국리 청동기 유적', en: 'Songgung-ri Bronze Age Village, Buyeo', gu: '충남 부여군', enGu: 'Buyeo, Chungnam', lat, lon, ry, town: false, near: 1300, night: .8, clear: 2, lines: true,
-    footprint: [[-17.5, -17], [12, -17.5], [19, -8], [19.5, 6], [12, 15], [-9, 15.4], [-17.5, 7]], coll,
-    notes: 'Round houses 3 to 5 m across, rectangular houses and a post building of 19.8 by 3.4 m (https://encykorea.aks.ac.kr/Article/E0024420). Walls, thatch, the fence and the layout of the houses are a reconstruction and estimates.' });
+    footprint: [[-15.5, -24], [14, -24.5], [18, -15], [17.8, 8], [16.4, 21.8], [-13, 23.2], [-14, 8]], coll,
+    notes: 'Round houses 3 to 5 m across, rectangular houses and a post building of 19.8 by 3.4 m (https://encykorea.aks.ac.kr/Article/E0024420). Placed on the excavation field east of the lane, where satellite imagery shows two round and several long house marks on the ground; no standing huts are visible there. Walls, thatch, the fence and the layout of the houses are a reconstruction and estimates.' });
 };
 
 for (const [id, f] of Object.entries(sites)) if (!only.length || only.includes(id)) await f();

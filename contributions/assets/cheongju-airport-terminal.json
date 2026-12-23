@@ -15,5 +15,5 @@
     127.496,
     36.72188
   ],
-  "notes": "Passenger terminal completed in 1996 with 22,406 m2 of floor (https://koreascience.or.kr/article/JAKO201425560113118.pdf). The hero is the middle 128 m of the mapped 210 m outline. The side wings, kerb road and gate stands come from the airport layer, and the anchor and heading match it. Arch, facade division, heights, colours, canopy, signs and gate lounge are estimates; the real boarding bridges are not modelled. No imagery or logos."
+  "notes": "Passenger terminal completed in 1996 with 22,406 m2 of floor (https://koreascience.or.kr/article/JAKO201425560113118.pdf). Position, outline and roof (two groups of four folded square bays with rooflights, lower rear hall with solar panels, white pier, footbridges, boarding bridges) compared with satellite imagery. The side wings, kerb and one gate stand come from the airport layer; the third bridge is left out where that stand is. Heights, fold depth, facade division, colours of walls, columns, canopy and sign are estimates. No imagery or logos."
 }

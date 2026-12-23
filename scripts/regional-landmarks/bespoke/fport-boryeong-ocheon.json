@@ -1,0 +1,84 @@
+{
+ "hero": {
+  "id": "fport-boryeong-ocheon",
+  "name": "보령 오천항",
+  "gu": "충남 보령시",
+  "lat": 36.43936,
+  "lon": 126.5207,
+  "h": 10.45,
+  "exclusionRadius": 59,
+  "exclusionOutline": [
+   [
+    -55.39,
+    10.58
+   ],
+   [
+    -58.37,
+    1.44
+   ],
+   [
+    41.5,
+    -36.95
+   ],
+   [
+    30.55,
+    -20.85
+   ],
+   [
+    36.83,
+    -4.52
+   ],
+   [
+    -37.19,
+    24.48
+   ],
+   [
+    -51.8,
+    19.91
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 1.8,
+ "meta": {
+  "id": "fport-boryeong-ocheon",
+  "r": 65,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/fport-boryeong-ocheon.glb",
+  "ry": 0.367,
+  "coll": [
+   [
+    -42.5,
+    35,
+    -6.2,
+    5,
+    8.15
+   ],
+   [
+    -54.5,
+    -45,
+    -9,
+    -1.4,
+    3.55
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.43936,
+  126.5207,
+  62,
+  "실제 건물 보령 오천항"
+ ],
+ "i18n": {
+  "보령 오천항": "Ocheon Port",
+  "충남 보령시": "Boryeong, Chungnam"
+ }
+}

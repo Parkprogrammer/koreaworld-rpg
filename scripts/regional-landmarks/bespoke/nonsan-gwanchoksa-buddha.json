@@ -3,35 +3,43 @@
   "id": "nonsan-gwanchoksa-buddha",
   "name": "논산 관촉사 석조미륵보살입상",
   "gu": "충남 논산시",
-  "lat": 36.18811,
-  "lon": 127.112876,
+  "lat": 36.188264,
+  "lon": 127.112694,
   "h": 18.35,
-  "exclusionRadius": 8,
+  "exclusionRadius": 15,
   "exclusionOutline": [
    [
-    2.06,
-    7.06
+    -6.25,
+    3.87
    ],
    [
-    -7.06,
-    2.06
+    -3.87,
+    -6.25
    ],
    [
-    -2.06,
-    -7.06
+    6.75,
+    -6.01
    ],
    [
-    7.06,
-    -2.06
+    13.37,
+    -4.46
+   ],
+   [
+    9.99,
+    9.95
+   ],
+   [
+    3.87,
+    6.25
    ]
   ],
   "kr": 1,
   "est": 1
  },
- "demY": 52.05,
+ "demY": 52.5,
  "meta": {
   "id": "nonsan-gwanchoksa-buddha",
-  "r": 8,
+  "r": 20,
   "far": false,
   "near": 2200,
   "pre": 300,
@@ -39,7 +47,7 @@
   "approxFacade": true,
   "approxDims": true,
   "glb": "models/heroes/nonsan-gwanchoksa-buddha.glb",
-  "ry": 2.64,
+  "ry": 1.34,
   "coll": [
    [
     -3.1,
@@ -80,9 +88,9 @@
   "yOff": 0
  },
  "treeClear": [
-  36.18811,
-  127.112876,
-  11,
+  36.188264,
+  127.112694,
+  18,
   "실제 건물 논산 관촉사 석조미륵보살입상"
  ],
  "i18n": {
