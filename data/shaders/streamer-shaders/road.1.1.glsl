@@ -417,8 +417,32 @@ if(uRoadAge>.5&&rdDet>=-.005){
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026),.75*age.seam);
   diffuseColor.rgb*=1.-.72*age.crack;
 }
-diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);\
-rdRough=.88+.06*(grit-.5);\
+diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);
+rdRough=.88+.06*(grit-.5);
+// Hillside alleys. Asphalt creeps on a steep grade and tyres slip on it, so Seoul's hill lanes are cast in concrete and stamped
+// with rings while it is still wet. Estimates (추정): no survey of alley surfacing is packed, so the rule is the plain narrow
+// road (class 5 and below or under 5 m, no lane paint) with a grade from 11 % (all concrete from 14 %); rings 9 cm across in
+// rows 12.5 cm apart, every other row shifted by half, a sawn joint every 3.6 m. Aged concrete reflects .20 to .30 of sunlight
+// (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). The grade is read off the drawn surface itself.
+// Wider roads share this branch beyond the near tiles (900 m), so the concrete fades back before them (a limit, not a fact).
+if(abs(rdDet)<.005){
+  vec3 fn=cross(dFdx(vR01L),dFdy(vR01L));
+  float ramp=S(.11,.14,length(fn.xz)/max(abs(fn.y),.0001))*(1.-S(600.,850.,length(vR01W-cameraPosition)));
+  if(ramp>.001){
+    vec2 rp=vec2(vRdUv.x*5.,mod(vRdUv.y*5.,4096.))*8.;
+    rp.x+=.5*mod(floor(rp.y),2.);
+    float rf=max(rdAx,rdAz)*8.,rd=abs(length(fract(rp)-.5)-.36);
+    // A ring thinner than a pixel leaves its share of shade (about a fifth of the cell), not a flicker.
+    float ring=mix(1.-S(.049-.5*rf,.051+.5*rf,rd),.22,S(.22,.6,rf));
+    float saw=1.-S(.008,.008+rdAz,abs(fract(vRdUv.y*5./3.6)-.5)*3.6);
+    // Rain runs down the fall line and leaves long streaks.
+    float run=trN(vec2(vRdUv.x*13.,mod(vRdUv.y*5.,4096.)*.13)+9.);
+    vec3 conc=vec3(.315,.305,.28)*(.84+.3*mac)*(.93+.14*grit)*(.9+.2*run)*(1.-.42*ring)*(1.-.55*saw);
+    diffuseColor.rgb=mix(diffuseColor.rgb,conc,ramp);
+    rdRough=mix(rdRough,.9,ramp);
+    stRoad*=1.-ramp;
+  }
+}
 rdAsp=.7;\
 float rdCx=abs(vRdUv.x)*5.+(mac-.5)*.5,rdTk=1.-S(.12,.36,abs(rdCx-.85));\
 rdSn=(.75+.25*mac)*(rdDet>.005?1.:clamp(1.-.45*(1.-S(.9,2.,rdCx))-.45*rdTk,0.,1.));\
