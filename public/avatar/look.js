@@ -102,9 +102,15 @@ const twoPiece = swatches('1c2537 333c4d 423c42 4b535c 393a34 5e4741 3f5454 4f4a
 // 한 색(hex)이 화면을 덮지 않게 검정은 네 가지 농도로 나눈다. [색, 비중]
 const PUFF = [['#17181b', 13], ['#1f2023', 13], ['#121316', 11], ['#25272c', 11], ['#3a3d43', 7], ['#1c2740', 7], ['#eceae6', 8], ['#9a917f', 5], ['#4d4f3c', 7], ['#8d9095', 6], ['#d6d8d6', 3], ['#5d2c33', 2], ['#3f5f8e', 2], ['#a9b7c6', 3]];
 const COAT = [['#18191c', 12], ['#202124', 12], ['#26282d', 11], ['#33363c', 11], ['#1c2740', 11], ['#8a7557', 11], ['#9b927f', 7], ['#6c6f75', 8], ['#4f3b2e', 6], ['#e8e7e3', 5], ['#4a4b3a', 3], ['#5d2c33', 2]];
-// 패딩 몫 (추정): 아이와 청년 75%, 어르신과 현장 일 60%. 제 색 옷을 그대로 입는 사람 8%.
-// 단순화: 직장인 체형은 윗옷 꼴이 정장 재킷뿐이라 패딩을 입히지 않고 모두 코트 색으로 둔다 (실제로는 정장 위 패딩도 흔하다)
-const PUFF_P = { child: .75, youth: .75, office: 0, senior: .6, worker: .6 }, OWN_P = .08;
+// 패딩 몫: 중고 거래 플랫폼의 2022년 1~10월 겨울 아우터 거래량은 패딩 44%, 겨울코트 34%, 블루종과 항공점퍼 22%
+// (https://economist.co.kr/article/view/ecn202211170104), 여성복 자사몰 패딩 구매자는 50대 이상이 전체 평균의 1.43배다
+// (2026년 10월, https://www.bloter.net/news/articleView.html?idxno=678105). 거래와 구매 비중이지 거리에서 센 값이 아니다.
+// 아래 몫은 거기에 맞춘 추정: 영하 가까운 날에는 코트를 두고 패딩을 입는 사람이 더 많다고 보아 거래 비중(패딩 대 코트 56 대 44)보다
+// 높게, 정장 위에 코트를 입는 직장인은 가장 낮게 둔다. 아이와 청년 75%, 어르신 70%, 현장 일 60%, 직장인 50%.
+// 제 색 옷을 그대로 입는 사람 8%.
+// 단순화: 예비 군중(public/npc)의 직장인 체형은 윗옷 꼴이 정장 재킷뿐이라 누빔 무늬(trim)는 넣지 않고 패딩 색만 입힌다.
+// 실사 인물(public/people/wardrobe.js)은 outer 값을 읽어 직장인에게도 패딩을 입힌다
+const PUFF_P = { child: .75, youth: .75, office: .5, senior: .7, worker: .6 }, OWN_P = .08;
 // 치마 아래 스타킹, 레깅스 색 (추정: 겨울 맨다리는 드물다고 보고 모두 검정 계열 한 색)
 export const TIGHTS = '#1d1d21';
 export const isDark = hex => { const n = parseInt(String(hex).slice(1), 16); return (n >> 16 & 255) * .21 + (n >> 8 & 255) * .72 + (n & 255) * .07 < 70; };
@@ -130,7 +136,7 @@ function dress(look, id, group, season) {
     // 옷장과 다른 난수 줄기: 봄가을, 여름 옷과 얼굴은 그대로다
     const c = rng(hashOf('coat:' + id)), own = c() < OWN_P, puff = c() < (PUFF_P[group] ?? .6), outer = own ? top : pickW(c, puff ? PUFF : COAT);
     // 패딩은 누빔 무늬, 코트는 직장인과 어르신의 체크만 남긴다 (트랙 줄, 아가일, 배색 점퍼는 겉옷 아래에 가려진다)
-    return { ...look, top: outer, bottom, formal: false, trim: puff ? 'puffer' : trim === 'check' || trim === 'pin' ? trim : '', outer: puff ? 'puffer' : 'coat' };
+    return { ...look, top: outer, bottom, formal: false, trim: puff && !office ? 'puffer' : trim === 'check' || trim === 'pin' ? trim : '', outer: puff ? 'puffer' : 'coat' };
   }
   return { ...look, top, bottom, formal:full, trim };
 }
@@ -197,7 +203,7 @@ export function archAvatar(n, arch, extra = {}, look = archLook(n, arch), seed =
   const P = ARCH[arch] || ARCH['kr-youth-m'];
   // 얼굴을 아이디에 묶어 계절이나 옷이 달라져도 유지한다.
   return toAvatar(look, { body: P[0], head: P[1], top: P[2], legs: P[3], feet: P[4],
-    ...(look.trim && { trim:look.trim }), ...portraitFeatures(rng(hashOf(n?.streetId || n?.uuid || 'h' + seed))), ...extra });
+    ...(look.trim && { trim:look.trim }), ...(look.outer === 'puffer' && look.trim !== 'puffer' && { outer:'puffer' }), ...portraitFeatures(rng(hashOf(n?.streetId || n?.uuid || 'h' + seed))), ...extra });
 }
 
 // 8차 사이즈코리아 20~30대 평균을 반올림한 기준 키(m). 꾸미기 높이 한 단계는 4%다.
