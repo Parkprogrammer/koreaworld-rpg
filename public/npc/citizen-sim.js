@@ -193,6 +193,14 @@ let LEAVE = 0;
 export const setLeave = p => { LEAVE = p > 0 ? +p : 0; };
 /** 이 직장인이 그 평일에 휴가인가 (게임이 켰을 때만) */
 export const onLeave = (P, i, day) => LEAVE > 0 && P.role[i] === ROLE.WORKER && (hash2(P.seeds[i] ^ 0x1eafda7, day) >>> 0) / 4294967296 < LEAVE;
+// 어린이 학원: 어린이 역할(5 ~ 12세)은 하교 뒤 학원에 가지 않았다. 2025년 초중고 사교육비 조사(2026-03-12 발표)에서 초등학생 사교육 참여율은
+//   84.4%, 주당 참여시간은 7.4시간이다. 참여하는 어린이(KID_ACAD, 사람마다 고정)가 평일의 80% 에 하교 뒤 집 근처 학원에서 1.7 ~ 3.3시간(이동 포함)
+//   을 보내면 주 7.4시간쯤 된다(요일 비율과 길이는 추정, 미취학 5 ~ 6세에도 같은 값을 씀). 생활인구 적합과 굽기에 쓰는 일과는 그대로 두려고
+//   게임에서만 켠다(setKidAcad). 145회차.
+export const KID_ACAD = .844, KID_ACAD_DAY = .8;
+let KIDACAD = 0;
+export const setKidAcad = p => { KIDACAD = p > 0 ? +p : 0; };
+export const kidAcad = (P, i) => KIDACAD > 0 && P.role[i] === ROLE.CHILD && (hash2(P.seeds[i] ^ 0x4ac4d, 3) >>> 0) / 4294967296 < KIDACAD;
 // 가게 쉬는 날: 자영업 역할은 평일 닷새를 모두 열고 주말에도 66% 가 열어 한 주 5.9일 일했다. 음식점 사장 6.6만 명의 결제 자료(페이히어,
 //   헤럴드경제 2026-01-16)는 정기 휴무가 주 1.46일, 곧 주 5.54일 영업이다. 차이 0.39일만큼, 자영업 역할의 39% 가 정해진 평일 하루를 쉰다
 //   (SHOP_OFF; 음식점 값을 모든 자영업에 쓰고 요일은 월 ~ 금에서 고르게 고른 추정). 요일을 아는 게임에서만 켠다(setWeekendDow 와 함께). 144회차.
@@ -241,6 +249,7 @@ export function daySchedule(P, i, day, weekend, seg) {
     go(w, kid || stu ? ACT.SCHOOL : ACT.WORK, Math.max(leave + 1, 11.8 + r() * 0.4));
     if (!kid && !shop && r() < (stu ? 0.5 : 0.72)) { const l = nearbyRetail(P, w, r), s0 = t; go(l, ACT.OUT, s0 + 0.35 + r() * 0.5); go(w, kid || stu ? ACT.SCHOOL : ACT.WORK, Math.max(t + 0.5, end)); }
     else push(Math.max(t + 0.5, end), kid || stu ? ACT.SCHOOL : ACT.WORK, w);
+    if (kid && kidAcad(P, i) && r() < KID_ACAD_DAY) go(nearbyRetail(P, h, r), ACT.SCHOOL, t + 1.7 + r() * 1.6); // 초등 방과 후 학원(게임 전용)
     if (stu && r() < 0.5) go(nearbyRetail(P, h, r), ACT.SCHOOL, Math.min(22.5, t + 2 + r() * 2)); // 방과 후 학원(실내)
     else if (!kid && r() < (shop ? 0.1 : 0.35)) go(nearbyRetail(P, r() < 0.6 ? w : h, r), ACT.OUT, t + 0.8 + r() * 1.7);
     if (kid && r() < 0.5) { go(h, ACT.HOME, t + 1); go(nearbyLeisure(P, h, r), ACT.OUT, t + 1.2 + r() * 0.8); }

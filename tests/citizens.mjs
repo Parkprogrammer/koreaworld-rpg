@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF, setKidAcad, kidAcad, KID_ACAD } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -176,4 +176,25 @@ console.log(`[PASS] citizens:${N} agents × ${P.bytesPerAgent} B, gen ${genMs.to
   assert.ok(Math.abs(offs / days - SHOP_OFF / 5) < .01);
   const wkr = Array.from({ length: Q.N }, (_, i) => i).find(i => Q.role[i] === ROLE.WORKER); for (let dow = 1; dow <= 5; dow++) { setWeekendDow(() => dow); assert.equal(shopOff(Q, wkr, 41), false); }
   setShopOff(0); setWeekendDow(() => 2); assert.ok(sh.every(i => works(i, 41)), 'switching it off restores the day'); setWeekendDow(null);
+}
+
+// 어린이 학원(게임 전용): 참여율 84.4%, 주 7.4시간(2025 사교육비 조사, 초등). 끄면 일과가 그대로다.
+{
+  const Q = createPopulation(cap, { count: 20000, seed: 7 }), sg = new Float32Array(5 * 14), kids = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.CHILD && Q.work[i] !== NO_CHUNK) kids.push(i);
+  const snap = day => kids.map(i => Array.from(sg.subarray(0, daySchedule(Q, i, day, false, sg) * 5)).join(','));
+  const base = snap(41);
+  setKidAcad(KID_ACAD);
+  let h = 0; const goers = new Set();
+  for (let day = 41; day < 46; day++) for (const i of kids) {
+    const k = daySchedule(Q, i, day, false, sg);
+    for (let s = 0; s < k; s++) if (sg[s * 5 + 2] === ACT.SCHOOL && sg[s * 5 + 3] !== Q.work[i]) { // 학교가 아닌 곳의 SCHOOL 구간이 학원
+      h += sg[s * 5 + 1] - sg[s * 5]; goers.add(i); assert.ok(kidAcad(Q, i)); assert.ok(sg[s * 5 + 1] < 19.5, 'home by early evening');
+    }
+  }
+  assert.ok(Math.abs(goers.size / kids.length - KID_ACAD) < .04, 'children attending in a week ' + (goers.size / kids.length).toFixed(3));
+  assert.ok(Math.abs(h / kids.length - 7.4) < 1.2, 'academy hours a week per child ' + (h / kids.length).toFixed(2));
+  assert.ok(base.every((x, j) => !x.split(',').some((v, q) => q % 5 === 2 && +v === ACT.SCHOOL && +x.split(',')[q + 1] !== Q.work[kids[j]])), 'no academy without the game rule');
+  setKidAcad(0); assert.deepEqual(snap(41), base, 'switching it off restores the day');
+  assert.equal(KID_ACAD, .844);
+  console.log('[PASS] children at an academy after school: ' + (100 * goers.size / kids.length).toFixed(1) + '% in a week, ' + (h / kids.length).toFixed(1) + ' h a week');
 }
