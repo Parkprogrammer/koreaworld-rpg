@@ -9,6 +9,7 @@ import { createCruiseShip, roomsAt, armAt, capsuleAt, taken, RIDE, FLOORS, BERTH
 import { assemble } from '../public/traffic-ext/cruise-worker.js';
 import { solidsOf } from '../public/traffic-ext/moving-solids.js';
 
+import { wear } from '../public/traffic-ext/vehicle-wear.js';
 const models = { far: assemble('far'), ship: assemble('ship'), fine: assemble('fine') }, asked = [], coll = {}, said = [];
 const st = { mode: 'walk', pos: new THREE.Vector3(0, 0, 0), yaw: 0, camYaw: 0, vy: 0 }, guests = { guests: [] }; let cover = 3, ground = true;
 globalThis.__game = { st, hour: 19, streamer: { collider: coll, hasTerrainAt: () => ground }, coverAt: () => cover, toast: s => said.push(s), keys: new Set(), npc: guests };
@@ -54,6 +55,10 @@ assert.ok(top > 80 && top < 95 && side > 10, `top ${top} side ${side}`); assert.
 ship.go(15); await step(3); st.pos.set(...world([0, P.Y[15], P.CORES[0] + 7.4])); await step(3); const ride = ship.body.spots.find(q => q.name === '전망 캡슐'); assert.ok(ride, 'capsule offered on deck 15'); ride.run(); let high = 0; assert.equal(said.length, 1);
 for (let t = 0; t < RIDE.T - 1; t += 0.05) { await step(1); const q = ship.local(st.pos), c = capsuleAt(armAt(ship.ride.t)); high = Math.max(high, q[1]); assert.ok(Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < 0.2, `rider ${q} capsule ${c}`); }
 await step(30); assert.equal(ship.ride, null); assert.ok(high > 80 && Math.abs(ship.local(st.pos)[1] - P.Y[15]) < 0.1 && ship.aboard, 'back on deck 15');
+
+// condition: 80,000 t hardly feel a boat; a wrecked ship takes its decks down and stops following the timetable
+{ const W = wear(), b = ship.body; assert.deepEqual([b.craft, b.id], ['cruiseShip', 'cruise']); assert.ok(W.collide(b, 50, 7) < 1); W.of('cruise').hp = 0; W.tick(0.05); for (let i = 0; i < 40; i++) { W.tick(0.05); await step(1); }
+  assert.ok(Math.abs(ship.root.position.y + W.sunk('cruise')) < 0.05 && ship.body.y < -0.8, 'sinks'); assert.ok(Math.abs(ship.local(st.pos)[1] - P.Y[15]) < 0.1, 'whoever is on board goes down with it'); const x = ship.at.x; ship.pose(x + 50, ship.at.z, ship.at.yaw); assert.equal(ship.at.x, x); W.drop('cruise'); await step(2); assert.equal(ship.root.position.y, 0); }
 
 // away again
 ship.hide(); await step(2); assert.ok(!ship.shown && !S.list.length && !guests.guests.length && !ship.root.children.length, 'hidden: no solids, people or meshes'); ship.home(); await step(60); assert.ok(ship.shown);

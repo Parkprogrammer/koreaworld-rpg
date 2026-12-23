@@ -21,7 +21,7 @@ float shipOutside(vec2 p, vec2 surf, inout vec3 col) {
     if (surf.y > 0.45 && surf.y < 0.55) { // far model: a whole band stands for a row of windows with their piers
       float f = min(0.5, fwidth(u)), open = smoothstep(0.36 + f, 0.36 - f, abs(t - 0.5)) * mix(1.0, 0.75, smoothstep(0.2, 0.5, f)); paneLamp *= open * step(0.42, a) * 1.15; col = mix(vec3(0.62, 0.65, 0.68) / k, col, open); return k;
     }
-    if (y > 19.0 && y < 38.8 && z < 96.5) { float w = 0.16 + 0.2 * b * b + (a > 0.8 ? 0.4 : 0.0), e = min(t, 1.0 - t) - 0.14, fold = 0.85 + 0.15 * sin(z * 42.0) * (1.0 - smoothstep(0.03, 0.12, fwidth(z))), c = 1.0 - smoothstep(w, w + 0.02 + fwidth(u), e); col = mix(col, vec3(0.3, 0.285, 0.25) * fold / k, c * 0.8); paneLamp *= mix(1.0, 0.55, c); }
+    if (y > 19.0 && y < 38.8 && z < 96.5 && z > ${f2(BLOCK.z0 + 0.1)}) { float w = 0.16 + 0.2 * b * b + (a > 0.8 ? 0.4 : 0.0), e = min(t, 1.0 - t) - 0.14, fold = 0.85 + 0.15 * sin(z * 42.0) * (1.0 - smoothstep(0.03, 0.12, fwidth(z))), c = 1.0 - smoothstep(w, w + 0.02 + fwidth(u), e); col = mix(col, vec3(0.3, 0.285, 0.25) * fold / k, c * 0.8); paneLamp *= mix(1.0, 0.55, c); }
     return k;
   }
   if (surf.x < 0.13 && col.b > 0.4 && vFace.y > 0.7) { // pool: tiles under moving light

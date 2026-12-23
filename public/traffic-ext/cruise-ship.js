@@ -12,6 +12,7 @@
 import { fineOn, litAt } from './boat-geometry.js';
 import { cruiseMaterial, screenMaterial } from './cruise-material.js';
 import { cabinGeo, glassGeo } from './coastal-ferry-cabin.js';
+import { wear } from './vehicle-wear.js';
 import { SHAPES, solidsOf } from './moving-solids.js';
 import { L, HB, WING, DRAUGHT, Y, CABINS, CORES, DOORS, ARM, deckAt } from './cruise-plan.js';
 const { hypot, sin, cos, atan2, abs, min, max, floor, PI } = Math;
@@ -95,7 +96,7 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
   // ── solids: closed blocks, or the parts round the player ──
   let body = null, open = null, cap = null; const box = q => { let z0 = 1e9, z1 = -1e9; for (const p of q.pts) { z0 = min(z0, p[1]); z1 = max(z1, p[1]); } return [z0, z1]; };
   const swap = (S, parts, tag) => {
-    const b = S.add(parts), o = body; b.cruise = tag; if (o) { for (const k of ['on', 'x', 'y', 'z', 'fx', 'fz', 'ahead', 'side', 'spots']) b[k] = o[k]; S.remove(o); } body = b; // same place: whoever stands on deck goes on standing
+    const b = S.add(parts, 'cruiseShip', 'cruise'), o = body; b.cruise = tag; if (o) { for (const k of ['on', 'x', 'y', 'z', 'fx', 'fz', 'ahead', 'side', 'spots']) b[k] = o[k]; S.remove(o); } body = b; // same place: whoever stands on deck goes on standing
   };
   function solid(S, near, u, a) {
     if (!near || !ship) { if (!body || open) { swap(S, SHAPES.cruiseShip, 'closed'); open = null; body.spots = null; } return; }
@@ -175,13 +176,13 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
     return 1;
   }
   const ask = what => { if (asked[what]) return; asked[what] = true; fetchModel(what).then(D => { if (dead) return; if (what === 'far') far = D; else if (what === 'fine') fine = D; else { ship = D; drop('arm'); drop('capsule'); } }).catch(e => console.warn('[cruise]', what, e)); };
-  const local = P => { const dx = P.x - at.x, dz = P.z - at.z, x = sin(at.yaw), z = cos(at.yaw); return [dx * z - dz * x, P.y, dx * x + dz * z]; };
+  const local = P => { const dx = P.x - at.x, dz = P.z - at.z, x = sin(at.yaw), z = cos(at.yaw); return [dx * z - dz * x, P.y + wear().sunk('cruise'), dx * x + dz * z]; };
   const clear = () => { const S = solidsOf(); for (const b of [body, cap]) if (b) S?.remove(b); body = cap = open = null; spotsAt = null; people(false); shut(); if (ride) ride = null; };
 
   const api = {
     spec: { length: L, halfBeam: HB, halfWings: WING, draught: DRAUGHT, doors: DOORS, floors: FLOORS }, root,
     /** put the ship at (x, z), bow towards (sin yaw, cos yaw) */
-    pose(x, z, yaw) { at.x = x; at.z = z; at.yaw = yaw; own = false; hidden = false; },
+    pose(x, z, yaw) { if (!wear().pace('cruise')) return; /* a sinking ship stays where it was hit (vehicle-wear.js) */ at.x = x; at.z = z; at.yaw = yaw; own = false; hidden = false; },
     /** out of the world until the next pose or home */
     hide() { hidden = true; }, home() { at = { ...BERTH }; own = true; hidden = false; sea = 0; },
     get at() { return at; }, get shown() { return root.visible; }, get ready() { return !!ship; }, get body() { return body; }, get ride() { return ride; }, local, go, board, lift,
@@ -194,10 +195,10 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
       if (!show) { if (root.visible) { root.visible = false; clear(); for (const k in M) drop(k); } return; }
       ask('far'); const [s, u, a] = local(P), d = hypot(max(0, abs(s) - HB), max(0, abs(a) - L / 2), max(0, u - 62)); if (d < NEAR + 300) ask('ship'); if (ship && d < DETAIL + 200 && fineOn(scene)) ask('fine');
       if (!far && !ship) return; root.visible = true; mat.userData.lit.value = litAt(tod) * 0.85;
-      const S = solidsOf(); root.position.set(at.x, 0, at.z); root.rotation.y = at.yaw; draw(d, s, u, a);
+      const S = solidsOf(); const sunk = wear().sunk('cruise'); root.position.set(at.x, 0 - sunk, at.z); root.rotation.y = at.yaw; draw(d, s, u, a);
       const c = swing(dt);
       if (!S) return; const fx = sin(at.yaw), fz = cos(at.yaw), close = d < BESIDE;
-      solid(S, close, u, a); S.move(body, at.x, 0, at.z, fx, fz);
+      solid(S, close, u, a); S.move(body, at.x, 0 - sunk, at.z, fx, fz);
       if (close || ride) { if (!cap) { cap = S.add(CAPSULE); cap.cruise = 'capsule'; } S.place(body, c, V); S.move(cap, V.x, V.y, V.z, fx, fz); } else if (cap) { S.remove(cap); cap = null; }
       const on = close && ship && api.aboard; if (close && ship) spots(s, u, a); people(on && !ride, s, u, a);
       if (panel && (!on || hypot(s - panel.side * 3.4, a - panel.core) > 3)) shut();
