@@ -226,18 +226,38 @@ def planted_terrace(t):
         wall.block(t.metal, 0, wall.width+turn*.26, 21.85, 22.58, -.13, .13, 0x899AA3)
         wall.block(t.metal, 0, wall.width+turn*.4, 22.53, 22.66, -.2, .2, ALLOY)
 
-    def bed(x, z, w, d, base, y, shade, top):
+    def bed(x, z, w, d, base, y, shade, top, path=False):
         # Omit the underside against the slab. Sloped sides blend into the
         # clipped greenery, with the shadow baked into the lower vertices.
         bottom = rectangle(x, z, w, d, base)
         rim = rectangle(x, z, w-.19, d-.19, y)
         for i in range(4):
             t.stone.face([bottom[i-1], bottom[i], rim[i], rim[i-1]], shade, top)
-        t.stone.face(rim, top)
+        if not path:
+            t.stone.face(rim, top)
+            return
+        # Flush granite strips between the lawns. Split the paving instead
+        # of overlaying coplanar lines. The joint spacing is estimated.
+        right, _, far = rim[0]
+        left, _, near = rim[2]
+
+        def slab(a, b, c, d, colour):
+            t.stone.face(rectangle((a+b)/2, (c+d)/2, b-a, d-c, y), colour)
+
+        a, b = 36.63, 41.94
+        slab(left, a, far, near, 0x969794)
+        slab(b, right, far, near, 0x949793)
+        for edge in (a,b-.14):
+            slab(edge, edge+.14, far, near, 0x6A7170)
+        for k in range(16):
+            z1 = far+(near-far)*k/16
+            z2 = far+(near-far)*(k+1)/16
+            slab(a+.14, b-.14, z1, z1+.045, 0x747B79)
+            slab(a+.14, b-.14, z1+.045, z2, (0xACACA4,0xA7A8A2,0xA2A49E)[k%3])
 
     # Closed lawn edges keep the soil in contact with the paving. The
     # lawn colour changes gradually from the path to the shaded border.
-    bed(42.4, -30.14, 36., 24.4, 21.84, 21.91, 0x747875, 0x999E99)
+    bed(42.4, -30.14, 36., 24.4, 21.84, 21.91, 0x747875, 0x999E99, path=True)
     for x, width in LAWNS:
         for z, depth, first, last in ROWS:
             ground = rectangle(x, z, width, depth, 21.898)
@@ -246,7 +266,8 @@ def planted_terrace(t):
                 t.stone.face([ground[i-1], ground[i], rim[i], rim[i-1]], 0x525947)
             t.stone.face(rim, first, last)
     # Skylight on the east side. Glass and mullions share the tower batches.
-    t.metal.box(65.37, -31.1, 4.87, 7., deck, 22.35, 0xB0B6B4)
+    # Seat the curb inside the slab so there is no coplanar lower face.
+    t.metal.box(65.37, -31.1, 4.87, 7., deck-.06, 22.35, 0xB0B6B4)
     for x in (64.33, 66.41):
         for j in range(4):
             t.glass.face(rectangle(x, -33.5+1.6*j, 1.98, 1.49, 22.4), 0x3E596B, 0x7397A7)
@@ -264,20 +285,20 @@ def planted_terrace(t):
         t.warm.face([(x+u, y, -22.951) for u,y in
                      [(1.55,21.98), (-1.55,21.98), (-1.55,22.025), (1.55,22.025)]], 0xAE8550)
 
-    # Three overlapping lobes per tree. Twist the upper ring slightly and
-    # bake a darker underside. Shared normals soften the crown without a
-    # texture, alpha cutout or a separate draw.
+    # Crown groups overlap the two branch tips. Vary the height, spread
+    # and lighting of the small outer clusters, keeping the trunk in shade.
     def crown(x, z, y, r, n, top):
         angle = leaves.random()*tau
-        points = [(x, y-.64*r, z), (x+.09*r, y+.68*r, z-.13*r)]
-        shades = [mix(0x182D1B, top, .025), mix(0xB4B575, top, .79)]
-        for k, (height, extent) in enumerate(((-.25, 1.), (.31, .83))):
+        width = leaves.uniform(.82, 1.13)
+        points = [(x, y-.78*r, z), (x+.12*r, y+.79*r, z-.19*r)]
+        shades = [mix(0x22391D, top, .17), mix(0xB8BF6F, top, .59)]
+        for k, (height, extent) in enumerate(((-.30, .95), (.34, .88))):
             for i in range(n):
-                a = angle+tau*(i+.33*k)/n
-                radius = r*extent*leaves.uniform(.82, 1.19)
-                points.append((x+radius*sin(a), y+r*(height+leaves.uniform(-.12,.12)), z+radius*cos(a)))
-                light = leaves.uniform(.18,.39) if not k else leaves.uniform(.54,.96)
-                shades.append(mix(0x162E21, top, light))
+                a = angle+tau*(i+.42*k)/n
+                radius = r*extent*leaves.uniform(.85, 1.14)
+                points.append((x+width*radius*sin(a), y+r*(height+leaves.uniform(-.19,.19)), z+radius*cos(a)))
+                light = leaves.uniform(.28,.60) if not k else leaves.uniform(.66,1.)
+                shades.append(mix(0x253F23, top, light))
         faces = []
         for i in range(n):
             a, b = 2+(i-1)%n, 2+i
@@ -295,10 +316,15 @@ def planted_terrace(t):
         for j in (-1, 1):
             p, q = x+j*.88, z+rng.uniform(-.76, .76)
             t.stone.rod(branch, (p, h-.15, q), .124, 0x533F2D)
-            crown(p, q, h+.27*j, r*(.84 if j>0 else .71), 5 if j>0 else 4,
-                  rng.choice([0x577939, 0x779842, 0x4E773B, 0x63843F]))
-        offset = -.9 if z > -22 else .9
-        crown(x+.18, z+offset, h-.29, r*.68, 4, 0x668540)
+            crown(p, q, h+.24*j, r*.62, 5, rng.choice([0x69963C, 0x809B3F, 0x558642, 0x708E42]))
+        crown(x-.14, z+.1, h+.56, r*.53, 4, 0x779449)
+        turn = leaves.random()*tau
+        for i in range(6):
+            a = turn + tau*i/6
+            distance = leaves.uniform(.54,.77)*r
+            height = h+leaves.uniform(-.77,.22)
+            colour = leaves.choice([0x6A833B, 0x98A847, 0x63893A, 0x739D56, 0x6B853F])
+            crown(x+distance*sin(a), z+distance*cos(a), height, r*leaves.uniform(.32,.45), 3, colour)
 
 
 def showroom(t):
@@ -451,4 +477,5 @@ if __name__ == '__main__':
     sync_site('samsung-seocho', apply_bounds, '--update-site' in sys.argv)
     model = Tower()
     complex_model(model)
+    model.omit_enclosed_faces()
     model.export('samsung-seocho')

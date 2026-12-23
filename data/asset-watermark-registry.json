@@ -31600,17 +31600,17 @@
     {
       "path": "models/heroes/samsung-seocho.glb",
       "watermarkId": "aid-845f26f184f9",
-      "sha256": "5d4a779fc2b99b5da60045ef6213d3f8405fef332315cd6b820808c003f0762c",
-      "bytes": 316384,
+      "sha256": "2ee457a5fc6595a5196c3c30b9a131df91cd9f1b4dedadd37caaaaf8b559fc4f",
+      "bytes": 312120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 4007,
-      "matchedBits": 3870,
-      "matchRate": 0.96581,
-      "zScore": 58.9723,
-      "tris": 27992,
+      "geomBits": 3946,
+      "matchedBits": 3815,
+      "matchRate": 0.966802,
+      "zScore": 58.6464,
+      "tris": 27920,
       "quantTransforms": [
         {
           "s": [
