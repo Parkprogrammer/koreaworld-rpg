@@ -1,14 +1,14 @@
 import {RingGeometry} from 'three';
 import { landmarkModule } from './model-module.js';
-import {prepareGrounds} from './landmarks/palace-grounds.js';
 import {SEOUL_ORIGIN} from './districts.js';
 async function loadFence(){
-  const [{getGltfLoader},{loadHeritage}]=await Promise.all([
-    landmarkModule(), import('./landmarks/palace-detail.js')
+  const [{getGltfLoader},{loadHeritage},{prepareGrounds}]=await Promise.all([
+    landmarkModule(), import('./landmarks/palace-detail.js'), import('./landmarks/palace-grounds.js')
   ]);
-  const model=await loadHeritage(getGltfLoader,'fence');
-  await (await prepareGrounds()).warm(globalThis.__game?.renderer,model);
-  return model;
+  const fence=await loadHeritage(getGltfLoader,'fence');
+  // Its pictures go to the graphics card now, not in the frame that first shows the wall, and leave main memory.
+  await (await prepareGrounds()).warm(globalThis.__game?.renderer,fence);
+  return fence;
 }
 export async function createPalaceGuide(options){
   const api=await import(/* @vite-ignore */ new URL('palaces/guide.js',document.baseURI).href);
