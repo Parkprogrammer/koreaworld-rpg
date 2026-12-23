@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { quantize, weld } from '@gltf-transform/functions';
+import { prune, quantize, weld } from '@gltf-transform/functions';
 import { checkGlbStats, inspectGlb } from '../../public/contribute/asset-checks.mjs';
+import { dropHidden, simplifyGlb } from '../lib/drop-hidden.mjs';
+import { detailLast, oneDraw } from '../lib/one-draw.mjs';
 import { watermarkFile } from '../watermark-assets.mjs';
 
 process.chdir(path.resolve(import.meta.dirname, '../..'));
@@ -21,8 +23,14 @@ for (const id of args.filter(a => !a.startsWith('--'))) {
     if (process.env.PYTHON_BPY) execFileSync(process.env.PYTHON_BPY, [script], { stdio: ['ignore', 'ignore', 'inherit'] });
     else execFileSync('blender', ['-b', '--factory-startup', '-t', '2', '--python-exit-code', '1', '-P', script], { stdio: 'inherit' });
   }
+  const model = await io.read(file);
+  if (oneDraw(model)) await io.write(file, model);
+  // Nothing outside can see these, and flat neighbours of one colour need no seam.
+  await dropHidden(file);
+  await simplifyGlb(file, .004);
   const doc = await io.read(file);
-  await doc.transform(weld(), quantize({ quantizePosition: 16, quantizeNormal: 8, quantizeColor: 8 }));
+  detailLast(doc);
+  await doc.transform(prune({ keepAttributes: true, keepExtras: true }), weld(), quantize({ quantizePosition: 16, quantizeNormal: 8, quantizeColor: 8, quantizeTexcoord: 8 }));
   const packed = await io.writeBinary(doc), stats = inspectGlb(packed);
   const { errors } = checkGlbStats(stats, 'landmark', file);
   if (errors.length) throw new Error(errors.join('\n'));
