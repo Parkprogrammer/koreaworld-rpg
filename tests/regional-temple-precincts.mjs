@@ -2,8 +2,9 @@
 //   원 = public/data/korea-atlas.json cfg.hanok 중 넷째 값 1. 규칙 = public/app-ext/korea-stream.js PRECINCT_A, PRECINCT_H
 //   1. 원은 모두 전라와 제주 안, 반지름 40 ~ 250 m
 //   2. 구례 화엄사(산), 제주 불탑사(제주 지붕색 규칙보다 뒤에 와야 함) 청크: 원 안 작은 건물은 k 2, 먹기와(8), 5.7 m(단층 처마 높이) 이하, 높이 추정 표시
+//   2b. 낙안읍성과 성읍민속마을(넷째 값 3): 작은 집은 처마 3 m 이하, 기와 번호가 아님(워커 기와 우진각 대신 초가 지붕을 얹음), 초가 지붕 색과 용마름
 //   3. 같은 청크의 원 밖 건물은 규칙을 안 받음(넷째 값을 지운 자료로 만든 것과 같음)
-//   4. 벽 판(public/props/precinct-walls.js): 구역 안 k 2 집에만, 판은 벽 바깥 0.1 m 안, 폭 0.3 ~ 4.1 m, 처마 위로 안 나옴, 절은 칸 0, 1, 3, 서원은 2, 3
+//   4. 벽 판(public/props/precinct-walls.js): 구역 안 k 2 집에만, 판은 벽 바깥 0.1 m 안, 폭 0.3 ~ 4.1 m, 처마 위로 안 나옴, 절은 칸 0, 1, 3, 서원은 2, 3, 초가 마을은 4 ~ 7과 3
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,12 +43,12 @@ async function build(atlas, spots) {
     return out;
   } finally { globalThis.fetch = orig; }
 }
-const spots = [[35.2572, 127.4972], [33.5294, 126.5985]].map(([a, b]) => toXZ(a, b));
+const spots = [[35.2572, 127.4972], [33.5294, 126.5985], [34.9068, 127.34], [33.3867, 126.8014]].map(([a, b]) => toXZ(a, b));
 const plain = structuredClone(ATLAS); plain.cfg.hanok = plain.cfg.hanok.filter(c => !c[3]);
 const now = await build(ATLAS, spots), was = await build(plain, spots);
 assert.equal(now.length, was.length);
-const C = P.map(([a, b, r]) => [...toXZ(a, b), r]);
-let inside = 0, changed = 0;
+const C = P.map(([a, b, r, k]) => [...toXZ(a, b), r, k]);
+let inside = 0, changed = 0, straw = 0;
 now.forEach((b, i) => {
   const o = was[i], Q = b.pts, n = Q.length; let mx = 0, mz = 0, A = 0;
   for (let k = 0; k < n; k += 2) { mx += Q[k]; mz += Q[k + 1]; A += Q[k] * Q[(k + 3) % n] - Q[(k + 2) % n] * Q[k + 1]; }
@@ -57,15 +58,18 @@ now.forEach((b, i) => {
   if (d > 1) assert.deepEqual([b.h, b.k, b.flags], [o.h, o.k, o.flags], 'outside the precincts nothing changes');
   else if (d < -1 && A < 1690 && o.h < 59) {
     inside++; if (o.k !== b.k || o.h !== b.h) changed++;
+    const thatch = C.some(([x, z, r, k]) => k === 3 && Math.hypot(mx - x, mz - z) < r);
+    if (thatch && A > 250 && A < 270) return;
+    if (thatch && A < 260) { straw++; assert.ok(b.k === 2 && b.h <= 3.01 && b.flags >> 2 === 7, JSON.stringify([b.k, b.h, b.flags])); return; }
     assert.ok(b.k === 2 && b.h <= 5.7 && b.h <= o.h + .05 && b.flags >> 2 === 8, JSON.stringify([b.k, b.h, o.h, b.flags]));
   }
 });
-assert.ok(inside >= 30 && changed >= 20, `inside ${inside}, changed ${changed}`);
+assert.ok(inside >= 30 && changed >= 20 && straw >= 150, `inside ${inside}, changed ${changed}, thatched ${straw}`);
 // 4. 벽 판
 const W = make({ THREE, ...sp }), zones = W.zonesOf({ streamer: { korea: { atlas: ATLAS } }, manifest });
 assert.equal(zones.length, P.length);
 const box = (x, z, w, d, top, more) => ({ pts: [x, z, x + w, z, x + w, z + d, x, z + d], x0: x, z0: z, x1: x + w, z1: z + d, top, k: 2, ...more });
-for (const q of [zones.find(z => !z.plain), zones.find(z => z.plain)]) {
+for (const q of [zones.find(z => !z.plain), zones.find(z => z.plain && !z.thatch), zones.find(z => z.thatch === 1), zones.find(z => z.thatch === 2)]) {
   const x = q.x, z = q.z, house = box(x, z, 14, 8, 4.2), gw = box(x + 20, z, 12, 8, 6, { gw: true });
   const list = [house, gw, box(x, z + 20, 9, 9, 12), box(x + 20, z + 20, 9, 9, 4, { k: 3 }), box(x + q.r + 40, z, 9, 9, 4)];
   const A = W.place({ coll: list, H: () => 0, zones });
@@ -75,10 +79,10 @@ for (const q of [zones.find(z => !z.plain), zones.find(z => z.plain)]) {
     assert.ok(b && !sp.pip(it.x, it.z, b.pts), 'panel just outside a precinct house');
     assert.ok(sp.pip(it.x - Math.sin(it.yaw) * .3, it.z - Math.cos(it.yaw) * .3, b.pts), 'panel faces away from the house');
     assert.ok(it.s[0] > .3 && it.s[0] < 4.1 && it.y + it.s[1] / 2 <= b.top - (b.gw ? 1.2 : 0) + 1e-6, 'panel width, top under the eave');
-    assert.ok((q.plain ? [2, 3] : [0, 1, 3]).includes(it.c), `cell ${it.c}`);
+    assert.ok((q.thatch ? [3, 2 + q.thatch * 2, 3 + q.thatch * 2] : q.plain ? [2, 3] : [0, 1, 3]).includes(it.c), `cell ${it.c}`);
   }
 }
 const lay = THREE.ShaderLib.lambert, sh = { vertexShader: lay.vertexShader, fragmentShader: lay.fragmentShader };
 W.patch(sh);
-assert.ok(sh.fragmentShader.includes('vColor.r * 4.0') && MAX >= 2000);
-console.log(`[PASS] regional-temple-precincts ${P.length} precincts, houses checked ${inside}, changed ${changed}`);
+assert.ok(sh.fragmentShader.includes('vColor.r * 8.0') && MAX >= 2000);
+console.log(`[PASS] regional-temple-precincts ${P.length} precincts, houses checked ${inside}, changed ${changed}, thatched ${straw}`);
