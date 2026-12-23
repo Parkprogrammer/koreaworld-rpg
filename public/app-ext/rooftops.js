@@ -90,6 +90,21 @@ diffuseColor.rgb=mix(vec3(.035,.041,.043),vec3(.12,.115,.105),tiles);
 roughnessFactor=.1;metalnessFactor=0.;
 totalEmissiveRadiance+=vec3(.95,.8,.52)*mix(.5,.32,tiles)*smoothstep(-.4,2.2,vLY)*step(vStair.y,.34)*uN;
 }
+`;
+  // Brick of the villa entrances (scripts/lib/shop-alley/fronts.mjs villa: every brick face keeps the colour ratio 1 : .4 : .244). Running
+  // bond with uneven bricks, and one of four common finishes per building by its position: red, brown, buff or grey (shares are estimates).
+  const STAIR_BRICK = `
+{vec3 q=vColor.rgb;float r=max(q.r,.001);
+if(vLY>2.44&&abs(q.g/r-.4)<.006&&abs(q.b/r-.2444)<.006){
+float f=fract(vStair.y*7.31),w=(vLY-2.62)/.075,row=floor(w),u=(vLP.x+vLP.z)/.205+.5*mod(row,2.);
+vec3 b=f<.45?vec3(1.):f<.65?vec3(.52,.68,.78):f<.85?vec3(1.62,3.2,3.7):vec3(.95,2.2,3.3);
+diffuseColor.rgb*=b;
+vec2 e=vec2(fract(u),fract(w)),k=fwidth(vec2(u,w));
+float n=fract(sin(dot(vec2(floor(u),row),vec2(12.9898,78.233)))*43758.5453),near=1.-smoothstep(.25,.7,k.y);
+diffuseColor.rgb*=mix(1.,.8+.36*n,near);
+float j=max(1.-smoothstep(.022,.022+k.x,abs(e.x-.5)),1.-smoothstep(.06,.06+k.y,min(e.y,1.-e.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.225,.18,.15),j*near*.6);
+}}
 `, STAIR_WEAR = { where: '1.-stair-door' };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .85 });
   const weather = mat.onBeforeCompile = sh => {
@@ -114,7 +129,7 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS);
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK);
   };
   wearProp(mat, STAIR_WEAR);
 
