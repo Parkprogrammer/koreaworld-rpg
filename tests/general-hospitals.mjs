@@ -22,7 +22,7 @@ for(const [id,{tile,name,english,top,far,lot,lotArea,hidden,cover}] of Object.en
   'seoul-st-marys-hospital':{tile:'4_14',name:'서울성모병원',english:"Seoul St. Mary's Hospital",top:112.64,far:1,lot:24,lotArea:[9000,11200],hidden:[],
     // Lot corners must stay behind the podium wall.
     cover:[[2300.3,7153.5],[2323.2,7149.3],[2322.2,7143.8],[2402.1,7128.4],[2421.9,7235],[2416.5,7236],[2417.5,7241.1],[2335.3,7256],[2334,7248.8],[2318.2,7251.6],[2315.1,7234.6],[2311.8,7217.2]]},
-  'snuh-main-building':{tile:'3_-3',name:'서울대학교병원 본관',english:'Seoul National University Hospital main building',top:54.51,far:5,lot:108,lotArea:[250,400],hidden:[85,106],
+  'snuh-main-building':{tile:'3_-3',name:'서울대학교병원 본관',english:'Seoul National University Hospital main building',top:60.01,far:6,lot:108,lotArea:[250,400],hidden:[85,106],
     cover:[[1815.8,-1455.4],[1833.9,-1465.6],[1868.2,-1465.3],[1888.6,-1455.4],[1865.9,-1442],[1837.8,-1442.2]]},
 })) {
   const meta=catalog.meta.find(m=>m.id===id), x=(meta.lon-O.lon)*O.kx, z=(O.lat-meta.lat)*O.kz;

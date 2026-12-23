@@ -30,7 +30,7 @@ if(!only||only==='mary') {
   };
   const {asset,coll,tower}=await stMary(site), L=site.levels3;
   report(site.name,asset);
-  installSlab(site,asset,coll,[slab(tower[0],tower[1],37,L.crown,L.top,0x7f9dab)],[2]);
+  installSlab(site,asset,coll,[slab(tower[0],tower[1],37,-4,L.top,0x7f9dab)],[2]);
 }
 if(!only||only==='snuh') {
   const x=1851,z=-1452,dem=heightAt(x,z),rel=v=>+(v-dem).toFixed(2),at=about(x,z),base=41.6;
@@ -58,5 +58,7 @@ if(!only||only==='snuh') {
   };
   const {asset,coll}=await snuh(site), T=site.levels3.top, r=site.ring;
   report(site.name,asset);
-  installSlab(site,asset,coll,[slab(r[0],r[1],42,-4,T,0xd6d6d2),slab(r[4],r[5],64,-4,T,0xd6d6d2),slab(r[8],r[9],42,-4,T,0xd6d6d2),slab(r[11],r[12],41,-4,T,0xd6d6d2),slab(r[17],r[18],41,-4,T,0xd6d6d2)],[2,2,2,2,2]);
+  installSlab(site,asset,coll,[slab(r[0],r[1],42,-4,T,0xd6d6d2),slab(r[4],r[5],64,-4,T,0xd6d6d2),slab(r[8],r[9],42,-4,T,0xd6d6d2),slab(r[11],r[12],41,-4,T,0xd6d6d2),slab(r[17],r[18],41,-4,T,0xd6d6d2),
+    // The middle block with the name rises over the wings.
+    slab(at([1839,-1460]),at([1865,-1460]),18,-4,site.levels3.hub,0xd6d6d2)],[2,2,2,2,2,2]);
 }
