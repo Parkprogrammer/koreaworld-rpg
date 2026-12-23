@@ -57,10 +57,10 @@ const seconds = {
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 45,
-  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'korea-crowd-time': 11, 'station-facades': 11,
+  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 60, 'scene-cost': 60, 'memory-growth': 240,
+  'webgpu-weather': 60, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240,
 };
 // The pipeline test runs once for each backend and part, about 75 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
@@ -290,8 +290,10 @@ const owners = [
   // The module test lists every import between these files, so a new one must run it.
   [/^public\/app-ext\/[^/]+\.js$/, ['app-ext-modules']],
   // Which houses open as shops decides whether a modelled building gets a second front.
+  // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
+  [/^public\/chunks\/[cs]_/, ['real-shops']],
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
-  [/^scripts\/(?:merge-main|lib\/json-merge)\.mjs$/, ['json-merge']],
+  [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
   [/^(?:public\/app-ext\/earcut\.js|src\/korea-stream-deps\.js|package-lock\.json)$/, ['earcut-copy', 'korea-stream', 'app-ext-modules']],
   [/^(?:index\.html|scripts\/vite-public-modules\.mjs)$/, ['module-versions', 'server-faults']],
@@ -576,9 +578,12 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   }
   // Include direct imports (also dynamic import and new URL paths) and
   // literal repository asset paths. Avoid matching generic filenames.
+  const shops = [...changes].find(f => /^public\/chunks\/s_/.test(f));
   for (const name of tests) {
     if (!changes.size || selected.has(name) || name === 'ci-tests.mjs') continue;
     const source = read(name);
+    // Most tests put the name of a shop file together from the tile. All that read any take two minutes.
+    if (shops && /\bs_(?:['"]|\$\{|-?\d+_-?\d+\.json)|\bsFile\b/.test(source)) { add(name, shops); continue; }
     for (const [, ref] of source.matchAll(/['"\x60]((?:\.\.?\/|src\/|public\/|scripts\/|data\/|tests\/)[^'"\x60\n$]+)['"\x60]/g)) {
       const f = ref.startsWith('.') ? posix.join('tests', ref) : ref;
       const match = changes.has(f) ? f : changes.has('public/' + f) ? 'public/' + f : null;
