@@ -10,8 +10,8 @@
 // The colour side of the shadow maps, which nobody reads, is one byte a texel instead of four. That pays for the third map.
 // A/B: __koopStill.enabled = false.
 const KEPT = 26, WAIT = 150, LOOK = 500, RESTLESS = 6;
-// Props in the street, by the names their makers give them. City tiles and landmarks carry userData.farShadow.
-const PROPS = /^(?!.*(-tree|cyclist|npc|crowd|hull|rider))(.+-levels|street-(boxes|clutter)|crossing-bollards|(bus-stops|speed-signs|conv-tables|ground-boxes)-(std|far|hi)|lm-shadow-batch)$/;
+// Props in the street, by the names their makers give them. Both renderers go by this list. City tiles and landmarks carry userData.farShadow.
+export const PROPS = /^(?!.*(-tree|cyclist|npc|crowd|hull|rider))(.+-levels|street-(boxes|clutter)|crossing-bollards|(bus-stops|speed-signs|conv-tables|ground-boxes)-(std|far|hi)|lm-shadow-batch)$/;
 
 export const holds = (want, held, half) => Math.hypot(want.x - held.x, want.y - held.y, want.z - held.z) < half / 12;
 

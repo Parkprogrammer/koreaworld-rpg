@@ -4,8 +4,8 @@
 // give them. Everything else, people, cars and swaying trees, is drawn in every picture of a box. A thing that changes
 // again and again within a second, as while a street arrives, counts as moving for some seconds.
 import { castersOf } from './casters.js';
+import { PROPS } from '../../../public/app-ext/still-shadow.js';
 
-const PROPS = /^(?!.*(-tree|cyclist|npc|crowd|hull|rider))(.+-levels|street-(boxes|clutter)|crossing-bollards|(bus-stops|speed-signs|conv-tables|ground-boxes)-(std|far|hi)|lm-shadow-batch)$/;
 const CITY = /^clusters /; // the houses, chosen on the graphics chip by cull/pool.js
 const RESTLESS = 6, SECOND = 60, CALM = 300; // pictures
 
