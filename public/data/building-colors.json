@@ -371,6 +371,18 @@
       "style": "stone",
       "detail": [],
       "estimated": ["wall", "roof", "accent", "style"]
+    },
+    {
+      "n": "세브란스병원 본관 저층부",
+      "lat": 37.5623398,
+      "lon": 126.9408976,
+      "r": 12,
+      "wall": "#d3d1ca",
+      "roof": "#9a9a94",
+      "accent": "#4b5560",
+      "style": "panel",
+      "detail": [],
+      "estimated": ["wall", "roof", "accent", "style"]
     }
   ]
 }
