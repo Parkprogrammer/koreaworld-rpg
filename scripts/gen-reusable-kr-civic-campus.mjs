@@ -1,5 +1,5 @@
 // Generator for 3 reusable Korean historic brick cathedral, open-port modern red-brick heritage hall,
-// and flagship regional university main-gate plaza GLB archetypes plus a declarative 18-site catalog.
+// and flagship regional university main-gate plaza GLB archetypes plus a declarative 16-site catalog.
 // Produces:
 //   - public/models/heroes/shared-kr-historic-cathedral.glb
 //   - public/models/heroes/shared-kr-modern-brick-hall.glb
@@ -953,27 +953,15 @@ const ARCHETYPES = {
 };
 
 // ============================================================================
-// 18 Major Regional Korean Civic, Heritage & Flagship University Sites
+// 16 Major Regional Korean Civic, Heritage & Flagship University Sites
 // (5 Historic Cathedrals + 5 Open-Port Modern Brick Halls + 8 University Gate Plazas)
 // ============================================================================
 
 const CIVIC_CAMPUS_SITES = [
   // --- Historic Cathedrals (5) ---
   // Note: Jeonju Jeondong Cathedral already exists in world-static.json as church-kr-jeondong (~18 m),
-  // so Iksan Nabawi Cathedral (Historic Site No. 318) represents Honam's early-modern cathedral heritage.
-  {
-    category: 'cathedral',
-    id: 'iksan-nabawi-cathedral',
-    variant: 'cathedral',
-    name: '익산 나바위성당',
-    enName: 'Iksan Nabawi Cathedral',
-    gu: '전북 익산시',
-    enGu: 'Iksan, Jeonbuk',
-    lat: 36.1103,
-    lon: 126.9585,
-    ry: -0.35,
-    scale: 0.94,
-  },
+  // and Iksan Nabawi has its own model.
+  // iksan-nabawi-cathedral: dedicated model, scripts/gen-iksan-nabawi-cathedral.mjs.
   {
     category: 'cathedral',
     id: 'daegu-gyesan-cathedral',
@@ -1028,19 +1016,7 @@ const CIVIC_CAMPUS_SITES = [
   },
 
   // --- Open-Port Modern Red-Brick Heritage Halls (5) ---
-  {
-    category: 'brick_hall',
-    id: 'gunsan-old-customs-house',
-    variant: 'brick_hall',
-    name: '구 군산세관 본관',
-    enName: 'Former Gunsan Customs House',
-    gu: '전북 군산시',
-    enGu: 'Gunsan, Jeonbuk',
-    lat: 35.9908,
-    lon: 126.7115,
-    ry: 0.24,
-    scale: 1.00,
-  },
+  // gunsan-old-customs-house: dedicated model, scripts/gen-gunsan-old-customs-house.mjs.
   {
     category: 'brick_hall',
     id: 'busan-provisional-capital-hall',
@@ -1323,7 +1299,7 @@ async function main() {
     });
   }
 
-  // 2) Sample real Terrarium DEM elevations for all 18 sites in one batch call.
+  // 2) Sample real Terrarium DEM elevations for all sites in one batch call.
   const ptsXZ = CIVIC_CAMPUS_SITES.map(s => latLonToXZ(s.lat, s.lon, REPO_ROOT));
   const demYs = sampleDemPoints(ptsXZ, DEM_CACHE);
 

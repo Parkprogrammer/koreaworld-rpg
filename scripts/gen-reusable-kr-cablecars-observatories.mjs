@@ -949,18 +949,7 @@ const CABLECAR_OBSERVATORY_SITES = [
     ry: 2.60,
     scale: 1.05,
   },
-  {
-    id: 'cablecar-yeosu-marine',
-    variant: 'marine',
-    name: '여수 해상케이블카 돌산탑승장',
-    enName: 'Yeosu Marine Cablecar Dolsan Station',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7310,
-    lon: 127.7478,
-    ry: -0.35,
-    scale: 1.04,
-  },
+  // cablecar-yeosu-marine has its own model: scripts/gen-cablecar-yeosu-marine.mjs
   {
     id: 'cablecar-chuncheon-samaksan',
     variant: 'marine',

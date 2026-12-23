@@ -600,6 +600,22 @@ function mergeWaterPk(a, b) {
   return { bed, pos: new Float32Array(pos), idx: new Uint32Array(idx), bs: [cx, cy, cz, r2 ** .5] };
 }
 
+// Tiles whose river bank is drawn lower than the stored ground. The road worker lays the riverside paths on them.
+const lowBanks = new WeakMap();
+// `own` names the Seoul tiles. The banks of other tiles are drawn as stored.
+export function lowTiles(bufs, own) {
+  const out = [];
+  for (const buf of bufs) {
+    if (!buf) continue;
+    let t = lowBanks.get(buf);
+    if (t === undefined) {
+      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = dryHanBank(decodeTerrainTile(buf, 1));
+      lowBanks.set(buf, t = wf?.some(f => f > 0) && (!own || own.has(terrainTileKey(tx, tz))) ? { tx, tz, x0, z0, n, cell, heights, cover } : null);
+    }
+    if (t) out.push(t);
+  }
+  return out;
+}
 // The raw and decoded LRUs evict independently. Tag the matching pair without
 // keeping either alive, and invalidate the match when the river data changes.
 const tileSources = new WeakMap();
@@ -2111,7 +2127,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const applyBv = (list, px, pz) => {
     bvRaw = [list, px, pz];
     bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
-    if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
+    if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt, mats.road.emissive))(bvList, px, pz);
     const A = [[], [], [], [], []];
     for (const t of bvList) A[t.k].push(...bvMatrix(t));
     for (const v of farBv.values()) farShow(v);
@@ -2680,7 +2696,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const waitSources = readers && { readers, next: performance.now() + 3000 };
     at('worker');
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
-      extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint },m.kr ? raw : cp), xf);
+      extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint, low:m.kr ? null : lowTiles([dr,...tiles], tSet) },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const ground = groundInputs(dr, tiles);
