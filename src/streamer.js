@@ -2115,7 +2115,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1);
 
   function* assemble(built, skipDet, sliced) {
-    const g = new THREE.Group(), near = built.lod === 'near', sh = shEn, sn = sh && near;
+    const g = new THREE.Group(), near = built.lod === 'near', sh = shEn;
     function* add(k, mat, cs, rs) {
       if (!built[k]) return null;
       if (shell) {
@@ -2137,14 +2137,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         built.facadeGrid = yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
         if (sliced && built.facadeGrid) yield;
       }
-      yield* add('wall', mats.wall, sn, sn);
+      // Distant tiles take part too, or the shade of the streets would stop at a tile edge.
+      yield* add('wall', mats.wall, sh, sh);
       if (sliced && built.wall) yield;
       if (!skipDet && built.det) { g.userData.det = yield* add('det', mats.wall, sh, sh); if (sliced) yield; }
-      yield* add('glass', mats.glass, sn, sn);
+      yield* add('glass', mats.glass, sh, sh);
       if (sliced && built.glass) yield;
       const sp = yield* add('shop', mats.shop, 0, sh); if (sp) g.userData.shopGeo = sp.geometry;
       if (sliced && sp) yield;
-      yield* add('road', mats.road, 0, sn);
+      yield* add('road', mats.road, 0, sh);
       if (sliced && built.road) yield;
       if (sliced && near && built.roadSegs?.length) {
         built.roadCells=yield* roadCells(built.tx,built.tz,built.roadSegs,true);
