@@ -311,10 +311,39 @@ export function createHeritageBuilder({
   return builder;
 }
 
+// Three materials that differ only in gloss, metalness and night glow become one draw: a strip of one texel for each.
+async function joinBuckets(doc, scene, buffer, prefix) {
+  const { default: sharp } = await import('sharp');
+  const nodes = scene.listChildren(), prims = nodes.map(n => n.getMesh().listPrimitives()[0]), mats = prims.map(p => p.getMaterial()), n = prims.length > 2 ? 4 : 2;
+  const png = px => sharp(Buffer.from(Array.from({ length: n }, (_, i) => px[i] ?? px[0]).flat()), { raw: { width: n, height: 1, channels: 3 } }).png().toBuffer();
+  const image = async (name, px) => doc.createTexture(name).setMimeType('image/png').setImage(new Uint8Array(await png(px)));
+  const glow = mats.map(m => m.getEmissiveFactor()).find(e => e.some(v => v > 0));
+  const mat = doc.createMaterial(`${prefix}_panel`).setDoubleSided(true).setRoughnessFactor(1).setMetallicFactor(1)
+    .setMetallicRoughnessTexture(await image('gloss', mats.map(m => [0, Math.round(m.getRoughnessFactor() * 255), Math.round(m.getMetallicFactor() * 255)])));
+  const infos = [mat.getMetallicRoughnessTextureInfo()];
+  if (glow) { mat.setEmissiveFactor(glow).setEmissiveTexture(await image('glow', mats.map(m => Array(3).fill(m.getEmissiveFactor().some(v => v > 0) ? 255 : 0)))); infos.push(mat.getEmissiveTextureInfo()); }
+  for (const i of infos) i.setMagFilter(9728).setMinFilter(9728).setWrapS(33071).setWrapT(33071);
+  const all = name => Float32Array.from(prims.flatMap(p => [...p.getAttribute(name).getArray()]));
+  const count = prims.map(p => p.getAttribute('POSITION').getCount()), idx = [], uv = [];
+  prims.forEach((p, k) => {
+    const base = uv.length / 2;
+    for (const i of p.getIndices().getArray()) idx.push(base + i);
+    for (let i = 0; i < count[k]; i++) uv.push(Math.round((k + .5) / n * 255), 128);
+  });
+  const attr = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
+  const prim = doc.createPrimitive().setMaterial(mat).setIndices(attr('SCALAR', uv.length / 2 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)))
+    .setAttribute('TEXCOORD_0', attr('VEC2', new Uint8Array(uv)).setNormalized(true));
+  for (const name of ['POSITION', 'NORMAL', 'COLOR_0']) prim.setAttribute(name, attr('VEC3', all(name)));
+  for (const node of nodes) node.dispose();
+  for (const p of prims) { for (const a of [p.getIndices(), ...p.listAttributes()]) a.dispose(); p.dispose(); }
+  for (const m of [...doc.getRoot().listMeshes(), ...mats]) if (m !== mat) m.dispose();
+  scene.addChild(doc.createNode(`${prefix}_panel`).setMesh(doc.createMesh(`${prefix}_panel`).addPrimitive(prim)));
+}
+
 /**
  * Export builder geometry to an uncompressed glTF 2.0 binary (.glb).
  */
-export async function exportHeritageGlb(b, { prefix, outPath, millimetres = false, quantum = millimetres ? .001 : 0 }) {
+export async function exportHeritageGlb(b, { prefix, outPath, millimetres = false, quantum = millimetres ? .001 : 0, oneDraw = false }) {
   if (!prefix || typeof prefix !== 'string') throw new Error('exportHeritageGlb: prefix is required');
   if (!outPath || typeof outPath !== 'string') throw new Error('exportHeritageGlb: outPath is required');
 
@@ -401,6 +430,8 @@ export async function exportHeritageGlb(b, { prefix, outPath, millimetres = fals
     totalTris += bk.idx.length / 3;
     drawCalls++;
   }
+
+  if (oneDraw && drawCalls > 1) { await joinBuckets(doc, scene, buffer, prefix); drawCalls = 1; }
 
   if (drawCalls === 0 || totalTris === 0) {
     throw new Error(`exportHeritageGlb(${prefix}): builder has 0 valid triangles`);

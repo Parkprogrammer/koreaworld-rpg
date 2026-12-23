@@ -309,7 +309,7 @@ export async function finishSite(b, site) {
   for (const k of ['group', 'id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
   if (bad.length) throw new Error(id + ': ' + bad.join(', '));
   const glb = `models/heroes/${id}.glb`;
-  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b) });
+  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true });
   if (s.triangles > maxTris) bad.push(`${s.triangles} triangles, limit ${maxTris}`);
   if (s.bytes > 9e5) bad.push(`${round(s.bytes / 1024)} KB, limit 878 KB`);
   if (s.minY > -1) bad.push(`lowest point ${s.minY.toFixed(1)}: walls and bases need a skirt below the ground (y -3 or lower)`);
