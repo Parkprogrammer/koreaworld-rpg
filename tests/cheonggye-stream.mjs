@@ -36,7 +36,7 @@ let most = 0, green = 0;
 for (let s = RANGE; s < end - RANGE; s += PIECE / 2) { let t = 0, g = 0; for (let j = Math.floor((s - RANGE) / PIECE); j <= Math.floor((s + RANGE) / PIECE); j++) { t += Math.abs((j + .5) * PIECE - s) <= NEAR ? tri[j] : solidsFar(j); g += leaf[j] ?? 0; } most = Math.max(most, t); green = Math.max(green, g); }
 function solidsFar(k) { return (solidsFar.c ||= new Map()).get(k) ?? (solidsFar.c.set(k, solids(C, k, true).idx.length / 3), solidsFar.c.get(k)); }
 assert.ok(most < 13500, `${most} triangles of stone near one viewer`);
-assert.equal(CAP, 800);
+assert.ok(CAP * 12 + most < 21500, 'stone and plants together');
 
 // stairs join the street to the walkway: every step at most 20 cm, on the way down as the player walks it
 assert.ok(C.stairs.length >= 30, `${C.stairs.length} stairs`);

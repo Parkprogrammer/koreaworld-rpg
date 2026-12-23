@@ -11,7 +11,7 @@
 import { bareAt, foliageAt } from '../lib/tree-season.js';
 const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 
-export const RANGE = 130, NEAR = 62, MOVE = 18, PIECE = 10, CAP = 800, LAMP = 9, RIFFLE = 46;
+export const RANGE = 130, NEAR = 62, MOVE = 18, PIECE = 10, CAP = 640, LAMP = 9, RIFFLE = 46;
 export const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 // Riffles: the same sum in the water shader puts the broken water where the rocks lie.
 export const riffleAt = k => k * RIFFLE + 9 * sin(k * 2.399);
@@ -79,7 +79,7 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
       c=mix(c*(1.-.35*dens),vine,cover);
       if(fine>.01)cgTilt.xy=mix(cgTilt.xy,vec2(leaf-texture2D(tCg,lv+vec2(.006,0.)).b,leaf-texture2D(tCg,lv+vec2(0.,.006)).b)*1.4*fine,cover);
     }
-    cgGlow=c*vec3(1.,.66,.36)*uCgNight*4.6*exp(-lamp*lamp*.42)*exp(-abs(y-.35)*.95);
+    cgGlow=c*vec3(1.,.66,.36)*uCgNight*4.6*exp(-lamp*lamp*.26)*exp(-abs(y-.35)*.95);
   }else if(cgK<3.5){ // the walkway: worn slabs, a kerb of long stones at the water
     float kerb=smoothstep(3.16,3.17,p.y);
     vec3 b=kerb>.5?cgBond(vec2(p.x,.2),1.3,1.,0.):cgBond(p.yx,.62,.42,0.);
@@ -94,7 +94,7 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     c=mix(c,vec3(.085,.078,.05),clamp(dirt*(.25+big.y),0.,.7));
     if(fine>.01)cgTilt.xy=vec2(t-texture2D(tCg,cgW.xz*.71+b.z+vec2(.01,0.)).r,t-texture2D(tCg,cgW.xz*.71+b.z+vec2(0.,.01)).r)*1.6*fine;
     cgRough=.86;
-    cgGlow=c*vec3(1.,.66,.36)*uCgNight*3.4*exp(-lamp*lamp*.3)*exp(-p.y*.75);
+    cgGlow=c*vec3(1.,.66,.36)*uCgNight*3.4*exp(-lamp*lamp*.2)*exp(-p.y*.75);
   }else if(cgK<5.5){ // the bank: matted grass and soil running down into wet pebbles
     float g=texture2D(tCg,cgW.xz*.62).g,t=texture2D(tCg,cgW.xz*.9).r,n=texture2D(tCg,cgW.xz*.13).r;
     float stony=smoothstep(.2,.36,p.y+.55*(n-.45)),wet=smoothstep(.3,.42,p.y+.1*(t-.5));
@@ -125,7 +125,7 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
   diffuseColor.rgb=c;
 }`;
 const TILT = `#include <normal_fragment_maps>
-if(dot(cgTilt,cgTilt)>1e-6){
+{
   vec3 qx=dFdx(cgW),qy=dFdy(cgW);vec2 sx=dFdx(cgP.xy),sy=dFdy(cgP.xy);float dt=sx.x*sy.y-sx.y*sy.x;
   vec3 T=cgK>2.5?vec3(1.,0.,0.):normalize((qx*sy.y-qy*sx.y)*sign(dt)+1e-6),B=cgK>2.5?vec3(0.,0.,1.):vec3(0.,1.,0.);
   normal=normalize(normal+(viewMatrix*vec4(T*cgTilt.x+B*cgTilt.y,0.)).xyz);
@@ -155,14 +155,14 @@ const WATER = `#include <color_fragment>
   vec3 vr=refract(-V,cgUp,.75);
   vec2 under=cgW.xz+vr.xz/max(-vr.y,.35)*d;
   float peb=texture2D(tCg,under*.58).g,sand=texture2D(tCg,under*.11).r,algae=smoothstep(.42,.62,texture2D(tCg,under*vec2(.05,.08)+.2).r);
-  vec3 bed=mix(vec3(.06,.054,.04),mix(vec3(.21,.195,.16),vec3(.34,.3,.225),fract(peb*9.)),peb);
+  vec3 bed=mix(vec3(.06,.054,.04),mix(vec3(.22,.2,.17),vec3(.37,.32,.25),fract(peb*9.)),peb);
   bed=mix(bed,vec3(.2,.175,.125)*(.7+.6*sand),smoothstep(.5,.62,sand)*.7);
-  bed=mix(bed,vec3(.062,.07,.032)*(.5+peb),algae*.34);
+  bed=mix(bed,vec3(.07,.07,.036)*(.5+peb),algae*.28);
   float ca=cgN(under*4.1+a.yz*.3+vec2(t*.5,-t*.34)).x+cgN(under*6.3-vec2(t*.4,t*.2)).x;
   bed*=1.+near*.42*smoothstep(.8,1.,1.-abs(ca-1.));
   float path=d*(1.+1./max(-vr.y,.35));
-  vec3 thru=exp(-path*vec3(.95,.55,.72));
-  diffuseColor.rgb=bed*thru+vec3(.024,.032,.027)*(1.-thru);
+  vec3 thru=exp(-path*vec3(.78,.56,.66));
+  diffuseColor.rgb=bed*thru+vec3(.027,.031,.027)*(1.-thru);
   // broken water below each line of rocks, a thin fringe at the stones on the edge
   float f1=cgN(vec2(p.x*1.6-t*2.3,p.y*5.5)).x,f2=cgN(vec2(p.x*5.-t*4.6,p.y*13.+f1*3.)).x;
   float foam=smoothstep(.62,.95,f1*.62+f2*.5*mid+.2*(1.-mid)+rush*.42-.08)*rush+.25*edge*smoothstep(.55,.8,f2)*near;
@@ -177,7 +177,7 @@ const WATER = `#include <color_fragment>
   // towers stand behind both walls: the sky only opens well above the coping
   cgHit=max(cgHit,.5*(1.-smoothstep(9.,34.,y)));
   cgFres=.02+.98*pow(1.-nv,5.);
-  totalCg=cgWall*vec3(1.,.66,.36)*uCgNight*4.*exp(-lamp*lamp*.42)*exp(-abs(y-.35)*.95)*cgFres*(1.-foam);
+  totalCg=cgWall*vec3(1.,.66,.36)*uCgNight*4.*exp(-lamp*lamp*.26)*exp(-abs(y-.35)*.95)*cgFres*(1.-foam);
 }`;
 const G = () => globalThis.__game;
 
@@ -332,7 +332,8 @@ export function createCheonggyeStream({ THREE: T0 }, scene) {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, { tCgPlant: { value: atlas } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cgUv;varying vec2 cgS;uniform float uCgTime;').replace('#include <color_vertex>', '').replace('#include <begin_vertex>', PLANT_V);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 cgUv;varying vec2 cgS;uniform sampler2D tCgPlant;uniform float uCgGreen;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 cgUv;varying vec2 cgS;uniform sampler2D tCgPlant;uniform float uCgGreen,uCgNight;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.36)*uCgNight*.34;')
         .replace('#include <color_fragment>', `vec4 cgT=texture2D(tCgPlant,cgUv);
 float cgSoft=max(fwidth(cgUv.x)*1024.,fwidth(cgUv.y)*512.);
 if(cgT.a*(1.+.22*clamp(cgSoft-1.,0.,5.))<.42)discard;
