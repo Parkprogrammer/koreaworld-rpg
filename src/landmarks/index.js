@@ -997,12 +997,12 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js');
+const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js'), farLists = modelModule('lib/far-lists.js');
 export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   // 그래픽 카드에 올린 그림은 메모리에서 비운다. WebGPU 판은 올리는 방식이 달라 그대로 둔다.
-  afterRoot(r) { return globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {}); },
+  afterRoot(r) { return Promise.all([farLists().then(m => m.joinFarLists(THREE, p, r)).catch(() => {}), globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {})]); },
   loadTexture(i) {
     const t = p.json.textures[i], u = p.json.images[t.source]?.uri;
     if (!/^tex\//.test(u || '')) return null;
@@ -1550,7 +1550,7 @@ export function* landmarkSteps({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
-    e.detailParts = null;
+    e.detailParts = e.showFar = e.strips = null;
     e.viewBox = null;
     e.jets = null;
     if (e.ride) e.carriage = null;
@@ -1619,6 +1619,7 @@ export function* landmarkSteps({
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
+          e.showFar = gltf.showFar;
           await warmObj(gltf.scene);
           const g = gltf.scene;
           e.pics = gltf.pics;
@@ -1631,7 +1632,9 @@ export function* landmarkSteps({
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
-            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+            // Fine parts wait for e.fit.strips (landmark-ground.js)
+            if (o.userData.strips) o.geometry.setDrawRange(0, n);
+            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
               (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
@@ -1826,6 +1829,8 @@ export function* landmarkSteps({
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
+      if (isNear) e.showFar?.(distanceSquared);
+      if (isNear) e.fit?.strips?.(dx, dz);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {

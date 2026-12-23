@@ -126,10 +126,11 @@ try {
   render();
   assert.deepEqual(rows(high), [0]);
   st.mode = 'fly'; st.pos.y = 61; st.flyVel = new THREE.Vector3(0, 0, 50);
-  low.update(.016, st.pos, null); render();
+  // Traffic keeps driving in flight (feac83329), so the update moves the buses: put the two back before the frame.
+  low.update(.016, st.pos, null); for (const a of low.agents) if (a.isBus) a.active = true; for (const im of [blue, green]) im.instanceMatrix.array.fill(0); place(blue, 0, -12); place(blue, 4, -55); render();
   assert.equal(high.count, 0);
   assert.deepEqual(rows(blue.rIM), [0, 4]);
-  st.pos.y = 0; low.update(.016, st.pos, null); render();
+  st.pos.y = 0; low.update(.016, st.pos, null); for (const a of low.agents) if (a.isBus) a.active = true; for (const im of [blue, green]) im.instanceMatrix.array.fill(0); place(blue, 0, -12); place(blue, 4, -55); render();
   assert.deepEqual(rows(high), [0]);
   let freed = 0;
   high.geometry.addEventListener('dispose', () => freed++);
