@@ -78,5 +78,5 @@ export function units(T, { mesh }, { scene }) {
 function join(T, a, b) {
   const g = new T.BufferGeometry(), n = a.attributes.position.count;
   for (const k of ['position', 'normal', 'color']) { const v = new Float32Array((n + b.attributes.position.count) * 3); for (const [s, o] of [[a.attributes[k], 0], [b.attributes[k], n]]) for (let i = 0; i < s.count; i++) { v[(o + i) * 3] = s.getX(i); v[(o + i) * 3 + 1] = s.getY(i); v[(o + i) * 3 + 2] = s.getZ(i); } g.setAttribute(k, new T.BufferAttribute(v, 3)); }
-  g.setIndex([...a.index ? a.index.array : Array(n).keys(), ...[...b.index.array].map(i => i + n)]); a.dispose(); b.dispose(); return g;
+  g.setIndex([...a.index ? a.index.array : Array(n).keys(), ...[...b.index.array].map(i => i + n)]); g.userData.pair = a.index ? a.index.count : n; /* 실외기는 창살 없이, 창살은 실외기 없이 그린다 */ a.dispose(); b.dispose(); return g;
 }
