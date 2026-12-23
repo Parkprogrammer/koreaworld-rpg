@@ -43,11 +43,11 @@ export class Site {
     if (bottom) this.face([[a, y0, c], [b, y0, c], [b, y0, e], [a, y0, e]], col, { shade: [lo, lo, lo, lo].map(v => v * .6), glow });
   }
   // Square timber or steel bar between two points; w across, h deep.
-  bar(p, q, w, h, color, { vary = 0, ends = false, glow = false } = {}) {
+  bar(p, q, w, h, color, { vary = 0, ends = false, glow = false, open = false } = {}) {
     const d = unit(sub(q, p)), s = unit(Math.abs(d[1]) > .97 ? [0, 0, 1] : cross(d, [0, 1, 0])), u = cross(s, d), col = this.tint(color, vary);
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => add(mul(s, i * w / 2), mul(u, j * h / 2)));
     const A = c.map(o => add(p, o)), B = c.map(o => add(q, o));
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([A[j], A[i], B[i], B[j]], col, { glow, shade: i === 0 ? [.7, .7, .7, .7] : undefined }); }
+    for (let i = 0; i < 4; i++) { if (open && i === 2) continue; const j = (i + 1) % 4; this.face([A[j], A[i], B[i], B[j]], col, { glow, shade: i === 0 ? [.7, .7, .7, .7] : undefined }); }
     if (ends) { this.face(A, col, { glow }); this.face([...B].reverse(), col, { glow }); }
   }
   // Turned post, tank or cone: profile [[y, r], ...], smooth sided.
@@ -131,7 +131,7 @@ export class Site {
     for (let i = 0; i < 8; i++) { this.bar(top[i], top[i + 1], .26, .42, edge, { vary: .08, ends: i === 0 || i === 7 }); this.bar(add(top[i], [0, .24, 0]), add(top[i + 1], [0, .24, 0]), .34, .07, '#5a5f65'); }
     for (const s of [0, 8]) this.box(top[s][0] * .985, top[s][1] + .1, 0, .32, top[s][1] + .62, .24, edge);
     if (rafters) {
-      const put = (p, q, col) => { this.bar(p, q, round * 2, round * 2, col, { vary: .12 }); this.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const d = unit(sub(p, q)), sd = unit(cross([0, 1, 0], d)), up = cross(d, sd); return add(add(p, mul(d, .004)), add(mul(sd, i * round), mul(up, j * round))); }), '#c9a36b'); };
+      const put = (p, q, col) => { this.bar(p, q, round * 2, round * 2, col, { vary: .12, open: true }); this.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const d = unit(sub(p, q)), sd = unit(cross([0, 1, 0], d)), up = cross(d, sd); return add(add(p, mul(d, .004)), add(mul(sd, i * round), mul(up, j * round))); }), '#c9a36b'); };
       const nx = Math.round(hx * 2 / rafterPitch);
       for (const s of [1, -1]) for (let i = 0; i < nx; i++) { const u = -1 + 2 * (i + .5) / nx, e = long(s)(u, .03), f = long(s)(u * .97, .3); put([e[0], e[1] - .28, e[2]], [f[0], f[1] - .34, f[2]], rafters); }
       if (hip) { const nz = Math.round(hz * 2 / rafterPitch); for (const s of [1, -1]) for (let i = 1; i < nz - 1; i++) { const z = hz * (-1 + 2 * (i + .5) / nz), y = eave + L(z / hz); put([s * (hx - .1), y - .24, z], [s * (hx - hz * .34), y + H * .16 - .2, z * .92], rafters); } }
@@ -178,3 +178,8 @@ export class Site {
   }
 }
 export const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+// Bilinear lookup into a sampled elevation grid stored in decimetres.
+export const terrain = (x0, z0, step, nx, dm) => (x, z) => {
+  const nz = dm.length / nx, u = Math.min(nx - 1.001, Math.max(0, (x - x0) / step)), v = Math.min(nz - 1.001, Math.max(0, (z - z0) / step)), i = u | 0, j = v | 0, a = u - i, b = v - j, g = (p, q) => dm[q * nx + p] / 10;
+  return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
+};

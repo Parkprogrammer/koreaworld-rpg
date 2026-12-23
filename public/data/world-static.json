@@ -33852,7 +33852,7 @@
       "gu": "강원 강릉시",
       "lat": 37.76441,
       "lon": 128.899536,
-      "h": 22,
+      "h": 21.7,
       "exclusionRadius": 36,
       "kr": 1,
       "est": 1
@@ -34166,8 +34166,26 @@
       "gu": "강원 강릉시",
       "lat": 37.77914,
       "lon": 128.87942,
-      "h": 7.8,
-      "exclusionRadius": 14,
+      "h": 10.97,
+      "exclusionRadius": 6,
+      "exclusionOutline": [
+        [
+          -49.82,
+          -11.91
+        ],
+        [
+          13.51,
+          -41.73
+        ],
+        [
+          33.96,
+          1.7
+        ],
+        [
+          -29.38,
+          31.51
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -34237,10 +34255,10 @@
       "id": "yangyang-naksansa-uisangdae",
       "name": "양양 낙산사 의상대",
       "gu": "강원 양양군",
-      "lat": 38.12575,
-      "lon": 128.63055,
-      "h": 7.4,
-      "exclusionRadius": 10,
+      "lat": 38.12538,
+      "lon": 128.630786,
+      "h": 9.28,
+      "exclusionRadius": 8,
       "kr": 1,
       "est": 1
     },
@@ -34324,7 +34342,41 @@
       "lat": 37.73168,
       "lon": 128.59247,
       "h": 15.2,
-      "exclusionRadius": 12,
+      "exclusionOutline": [
+        [
+          -4,
+          -10
+        ],
+        [
+          -14,
+          -9
+        ],
+        [
+          -11.5,
+          -27
+        ],
+        [
+          15.5,
+          -24.8
+        ],
+        [
+          14,
+          -9
+        ],
+        [
+          27,
+          -6
+        ],
+        [
+          22.5,
+          29
+        ],
+        [
+          -8.5,
+          25.2
+        ]
+      ],
+      "exclusionRadius": 32,
       "kr": 1,
       "est": 1
     },
@@ -35617,10 +35669,10 @@
       "id": "npark-seoraksan-sogongwon",
       "name": "설악산 국립공원 소공원 입구",
       "gu": "강원 속초시",
-      "lat": 38.1731,
-      "lon": 128.4857,
-      "h": 11.66,
-      "exclusionRadius": 18,
+      "lat": 38.17392,
+      "lon": 128.48704,
+      "h": 11.12,
+      "exclusionRadius": 8,
       "kr": 1,
       "est": 1
     },
@@ -41802,8 +41854,26 @@
       "gu": "강원 평창군",
       "lat": 37.6885,
       "lon": 128.7525,
-      "h": 16.12,
-      "exclusionRadius": 22,
+      "h": 32.56,
+      "exclusionRadius": 200,
+      "exclusionOutline": [
+        [
+          34,
+          66
+        ],
+        [
+          84,
+          66
+        ],
+        [
+          84,
+          132
+        ],
+        [
+          34,
+          132
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -42626,10 +42696,10 @@
       "id": "pavilion-samcheok-jukseoru",
       "name": "삼척 죽서루",
       "gu": "강원 삼척시",
-      "lat": 37.440894,
-      "lon": 129.160504,
-      "h": 12.27,
-      "exclusionRadius": 22,
+      "lat": 37.440938,
+      "lon": 129.160526,
+      "h": 9.52,
+      "exclusionRadius": 15,
       "kr": 1,
       "est": 1
     },
@@ -50431,6 +50501,80 @@
       "exclusionRadius": 24,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "pyeongchang-seonjaryeong-wind",
+      "name": "평창 선자령 풍력발전기",
+      "gu": "강원 평창군",
+      "lat": 37.7225,
+      "lon": 128.7455,
+      "h": 89.52,
+      "exclusionRadius": 300,
+      "exclusionOutline": [
+        [
+          -140,
+          -280
+        ],
+        [
+          -20,
+          -280
+        ],
+        [
+          90,
+          60
+        ],
+        [
+          90,
+          140
+        ],
+        [
+          60,
+          280
+        ],
+        [
+          20,
+          280
+        ],
+        [
+          -90,
+          -20
+        ],
+        [
+          -150,
+          -80
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "taebaek-cheoram-coal-yard",
+      "name": "태백 철암역두 선탄시설",
+      "gu": "강원 태백시",
+      "lat": 37.114726,
+      "lon": 129.036208,
+      "h": 25.65,
+      "exclusionRadius": 60,
+      "exclusionOutline": [
+        [
+          -3.4,
+          79.8
+        ],
+        [
+          48.2,
+          -116.6
+        ],
+        [
+          -51.4,
+          -142.7
+        ],
+        [
+          -103,
+          53.6
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -51247,7 +51391,7 @@
     "gurye-hwaeomsa-gakhwangjeon": 263.95,
     "miryang-yeongnamnu": 5.46,
     "andong-bongjeongsa-geungnakjeon": 303.15,
-    "yangyang-naksansa-uisangdae": 7.71,
+    "yangyang-naksansa-uisangdae": 14.7,
     "yesan-sudeoksa-daeungjeon": 162.64,
     "jeju-samseonghyeol": 58.45,
     "andong-byeongsanseowon-mandaeru": 87.35,
@@ -51346,7 +51490,7 @@
     "tongyeong-jungang-market": 5.98,
     "jeju-dongmun-market": 11.12,
     "seogwipo-olle-market": 63,
-    "npark-seoraksan-sogongwon": 214.72,
+    "npark-seoraksan-sogongwon": 214.7,
     "npark-jirisan-baekmudong": 390.47,
     "npark-hallasan-seongpanak": 748.3,
     "npark-bukhansan-ui": 89.76,
@@ -51978,7 +52122,7 @@
     "fort-tongyeong-jeseungdang": 19.71,
     "fort-namwon-gyoryong": 326.26,
     "fort-ganghwa-chamseongdan": 448.12,
-    "pavilion-samcheok-jukseoru": 13.06,
+    "pavilion-samcheok-jukseoru": 13.01,
     "pavilion-uljin-mangyangjeong": 9.99,
     "pavilion-uljin-wolsongjeong": 8.95,
     "pavilion-goseong-cheongganjeong": 11.82,
@@ -52349,7 +52493,9 @@
     "seoul-forest-sharp-101": 20.95,
     "seoul-forest-sharp-102": 16.44,
     "seoul-forest-sharp-103": 17.48,
-    "cheorwon-labor-party-hq": 215.75
+    "cheorwon-labor-party-hq": 215.75,
+    "pyeongchang-seonjaryeong-wind": 1147.32,
+    "taebaek-cheoram-coal-yard": 583.78
   },
   "jumpSpots": [
     [

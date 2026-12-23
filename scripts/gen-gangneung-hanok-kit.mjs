@@ -1,5 +1,6 @@
 // Shared parts for the walled hanok sites of Gangneung: halls, gates, tiled walls and trees set on the sampled terrain.
 // Imported by scripts/gen-<site>.mjs. Model axes are the site axes: +Z is the front, y = 0 is the terrain at the origin.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,7 +9,7 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const C = {
-  tile: '#3d4247', tileEnd: '#9b9a94', ridge: '#50545a', ridgeSide: '#7c7d7b', wood: '#5f4430', woodDark: '#3d2c21',
+  tile: '#3d4247', tileEnd: '#87867f', ridge: '#43474c', ridgeSide: '#66686a', wood: '#5f4430', woodDark: '#3d2c21',
   woodPale: '#8a6a49', maru: '#9b7046', plaster: '#ddd5c3', soffit: '#a89a82', paper: '#efe3c4', stone: '#a39c90',
   stoneDark: '#7d776d', earth: '#b39a78', soil: '#b6a78c', red: '#7c3026', green: '#2f6656', blue: '#345a72', white: '#d9d4c8',
   leaf: '#4d7038', pine: '#355934', gravel: '#b9b2a4',
@@ -62,7 +63,7 @@ export class Site {
   frame(x, z, rot = 0, y = 0) { return new Frame(this, x, z, rot, y); }
 
   /** Tiled wall along a polyline. Each length is level and steps with the ground. */
-  wall(pts, { h = 1.75, t = .42, seg = 3, body = C.plaster, base = C.stoneDark, cap = true, stones = 3 } = {}) {
+  wall(pts, { h = 1.75, t = .42, seg = 5, body = C.plaster, base = C.stoneDark, cap = true, stones = 0, tile = 1.4, block = 2.2 } = {}) {
     for (let q = 1; q < pts.length; q++) {
       const [ax, az] = pts[q - 1], [bx, bz] = pts[q], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / seg));
       const ux = (bx - ax) / L, uz = (bz - az) / L, rot = Math.atan2(-uz, ux);
@@ -71,7 +72,8 @@ export class Site {
         const g0 = this.g(ax + ux * a, az + uz * a), g1 = this.g(ax + ux * b, az + uz * b), top = Math.max(g0, g1) + h;
         const f = this.frame(ax + ux * m, az + uz * m, rot, 0), lo = Math.min(g0, g1) - .8, mid = Math.max(g0, g1) + h * .42;
         for (const s of [-1, 1]) {
-          f.quad([-w, lo, s * t * .56], [w, lo, s * t * .56], [w, mid, s * t * .53], [-w, mid, s * t * .53], this.tint(base, .1), [0, 0, s]);
+const nb = Math.max(1, Math.round(w * 2 / block)), bx = k => -w + 2 * w * k / nb;
+          for (let k = 0; k < nb; k++) f.quad([bx(k), lo, s * t * .56], [bx(k + 1), lo, s * t * .56], [bx(k + 1), mid, s * t * .53], [bx(k), mid, s * t * .53], this.tint(base, .2), [0, 0, s]);
           f.quad([-w, mid, s * t * .5], [w, mid, s * t * .5], [w, top, s * t * .46], [-w, top, s * t * .46], [this.tint(body, .05, .92), this.tint(body, .05, .92), this.tint(body, .04, .72), this.tint(body, .04, .72)], [0, 0, s]);
           for (let r = 0; r < stones; r++) {
             const cx = -w + (r + .2 + this.rng() * .5) / stones * 2 * w, cy = Math.max(g0, g1) + .1 + this.rng() * h * .24, rw = .16 + this.rng() * .14, rh = .09 + this.rng() * .06;
@@ -80,17 +82,15 @@ export class Site {
         }
         for (const s of [-1, 1]) f.quad([s * w, lo, -t / 2], [s * w, lo, t / 2], [s * w, top, t * .46], [s * w, top, -t * .46], this.tint(body, .05, .8), [s, 0, 0]);
         if (!cap) { f.quad([-w, top, -t * .46], [w, top, -t * .46], [w, top, t * .46], [-w, top, t * .46], this.tint(C.stone), [0, 1, 0]); continue; }
-        const e = t / 2 + .24, k = Math.max(1, Math.round(w * 2 / .75));
+        const e = t / 2 + .24, k = Math.max(1, Math.round(w * 2 / tile));
         for (const s of [-1, 1]) {
           for (let j = 0; j < k; j++) {
-            const x0 = -w + j / k * 2 * w, x1 = -w + (j + 1) / k * 2 * w, xm = (x0 + x1) / 2, c = this.tint(C.tile, .16);
-            f.quad([x0, top - .02, s * e], [xm, top + .06, s * e], [xm, top + .34, s * .06], [x0, top + .26, s * .06], c, [0, 1, s]);
-            f.quad([xm, top + .06, s * e], [x1, top - .02, s * e], [x1, top + .26, s * .06], [xm, top + .34, s * .06], mul(c, .8), [0, 1, s]);
+            const x0 = -w + j / k * 2 * w, x1 = -w + (j + 1) / k * 2 * w, c = this.tint(C.tile, .16);
+f.quad([x0, top + .02, s * e], [x1, top + .02, s * e], [x1, top + .3, s * .06], [x0, top + .3, s * .06], j % 2 ? c : mul(c, .8), [0, 1, s]);
           }
           f.quad([-w, top - .12, s * e], [w, top - .12, s * e], [w, top + .02, s * e], [-w, top + .02, s * e], this.tint(C.tileEnd, .08, .8), [0, 0, s]);
-          f.quad([-w, top - .12, s * e], [w, top - .12, s * e], [w, top - .02, s * t * .45], [-w, top - .02, s * t * .45], this.tint(C.woodDark), [0, -1, 0]);
         }
-        f.box(-w, w, top + .22, top + .42, -.1, .1, this.tint(C.ridge, .08));
+        for (const s of [-1, 1]) f.quad([-w, top + .2, s * .12], [w, top + .2, s * .12], [w, top + .45, 0], [-w, top + .45, 0], this.tint(C.ridge, .08), [0, .4, s]);
       }
     }
   }
@@ -116,7 +116,7 @@ export class Site {
       const t = .66 + i / pads * .33, d = (1 - t) * h * .42 + .25, w = a + i * 2.3 + r(), c = at(t), e = [c[0] + Math.cos(w) * d, c[1] + .25, c[2] + Math.sin(w) * d];
       if (i < 4) this.log(c, e, h * .006, h * .004, '#8a5539', 3);
       const k = h * (.125 + r() * .05);
-      addBlob(b, { x: e[0], y: e[1] + .2, z: e[2], rx: k * 1.15, ry: k * .42, rz: k, shadeHex: '#1d3420', midHex: '#355934', sunHex: '#557844', jit: .2, sub: i < 2 ? 1 : 0, flattenBottom: .55, seed: seed * 13 + i });
+      addBlob(b, { x: e[0], y: e[1] + .2, z: e[2], rx: k * 1.15, ry: k * .42, rz: k, shadeHex: '#1d3420', midHex: '#355934', sunHex: '#557844', jit: .2, sub: i < 1 ? 1 : 0, flattenBottom: .55, seed: seed * 13 + i });
     }
   }
 
@@ -136,8 +136,8 @@ export class Site {
       this.log([x + Math.cos(a) * .12, y - .4, z + Math.sin(a) * .12], m, h * r, h * r * .75, bark); this.log(m, e, h * r * .75, h * r * .3, bark, 4);
     }
     for (let i = 0; i < pads; i++) {
-      const a = i / (pads - 1) * 6.28 + k() * .5, d = i === pads - 1 ? 0 : h * spread * .6, q = h * (.19 + k() * .06);
-      addBlob(this.b, { x: x + Math.cos(a) * d, y: y + h * (i === pads - 1 ? .88 : .7 + k() * .1), z: z + Math.sin(a) * d, rx: q * 1.15, ry: q * .8, rz: q * 1.05, shadeHex: shade, midHex: mid, sunHex: sun, jit: .12, sub: 1, flattenBottom: .7, seed: seed + i * 7 });
+      const a = i / (pads - 1) * 6.28 + k() * .5, d = i === pads - 1 ? 0 : h * spread * .6, q = h * (.15 + k() * .05);
+      addBlob(this.b, { x: x + Math.cos(a) * d, y: y + h * (i === pads - 1 ? .88 : .7 + k() * .1), z: z + Math.sin(a) * d, rx: q * 1.15, ry: q * .8, rz: q * 1.05, shadeHex: shade, midHex: mid, sunHex: sun, jit: .12, sub: i % 3 ? 0 : 1, flattenBottom: .7, seed: seed + i * 7 });
     }
   }
 
@@ -148,8 +148,8 @@ export class Site {
       const a = i * 2.4, d = r * Math.sqrt((i + .4) / n), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, y = this.g(px, pz), H = h * (.75 + k() * .4), l = .35 + k() * .5, w = a + k();
       const t = [px + Math.cos(w) * l, y + H, pz + Math.sin(w) * l], m = [px + Math.cos(w) * l * .3, y + H * .55, pz + Math.sin(w) * l * .3];
       this.log([px, y - .3, pz], m, .035, .03, '#241d20', 3); this.log(m, t, .03, .012, '#2e2627', 3);
-      for (let j = 0; j < 9; j++) {
-        const f = .38 + j * .075, o = f < .55 ? .3 + (f / .55) * .1 : f, c = [px + Math.cos(w) * l * o * o, y + H * f, pz + Math.sin(w) * l * o * o], b = k() * 6.28, L = .55 + k() * .35, dx = Math.cos(b), dz = Math.sin(b), W = .13;
+      for (let j = 0; j < 7; j++) {
+        const f = .38 + j * .1, o = f < .55 ? .3 + (f / .55) * .1 : f, c = [px + Math.cos(w) * l * o * o, y + H * f, pz + Math.sin(w) * l * o * o], b = k() * 6.28, L = .55 + k() * .35, dx = Math.cos(b), dz = Math.sin(b), W = .13;
         this.poly([c, [c[0] + dx * L * .5 - dz * W, c[1] + .1, c[2] + dz * L * .5 + dx * W], [c[0] + dx * L, c[1] - .16, c[2] + dz * L], [c[0] + dx * L * .5 + dz * W, c[1] + .1, c[2] + dz * L * .5 - dx * W]], this.tint(j % 3 ? '#4f7038' : '#7d9450', .2), [0, 1, 0]);
       }
     }
@@ -160,6 +160,7 @@ export class Site {
   }
 
   async write({ preview = process.env.PREVIEW } = {}) {
+    if (process.env.TRIS) console.log('total', this.b.buckets.map(q => q.idx.length / 3));
     if (preview) { // terrain for looking at the model on its slope, never shipped
       const { n, step, half } = this, up = 12;
       for (const B of this.b.buckets) for (let i = 1; i < B.pos.length; i += 3) B.pos[i] += up;
@@ -186,8 +187,8 @@ class Frame {
   xz(a, c) { const p = this.p([a, 0, c]); return [p[0], p[2]]; }
   poly(pts, col, hint, bucket) { this.s.poly(pts.map(p => this.p(p)), col, this.v(hint), bucket); }
   quad(a, b, c, d, col, hint, bucket) { this.poly([a, b, c, d], col, hint, bucket); }
-  box(x0, x1, y0, y1, z0, z1, col, { bottom = false, top = true, ends = true, bucket = 0 } = {}) {
-    const q = (a, b, c, d, h, k = 1) => this.quad(a, b, c, d, mul(col, k), h, bucket);
+  box(x0, x1, y0, y1, z0, z1, col, { bottom = false, top = true, ends = true, bucket = 0, skip = null } = {}) {
+    const q = (a, b, c, d, h, k = 1) => skip && skip[0] === h[0] && skip[1] === h[2] ? 0 : this.quad(a, b, c, d, mul(col, k), h, bucket);
     q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]); q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, -1]);
     if (ends) { q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]); q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [1, 0, 0]); }
     if (top) q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, 1, 0]);
@@ -222,26 +223,57 @@ class Frame {
   }
 }
 
+
+/** Collision for walls made with Site.wall, cut where the ground changes. */
+export function wallColl(s, walls, h = 1.7) {
+  const out = [];
+  for (const pts of walls) for (let q = 1; q < pts.length; q++) {
+    const [ax, az] = pts[q - 1], [bx, bz] = pts[q], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 11)), px = -(bz - az) / L * .3, pz = (bx - ax) / L * .3;
+    for (let i = 0; i < n; i++) {
+      const P = t => [ax + (bx - ax) * t, az + (bz - az) * t], a = P(i / n), b = P((i + 1) / n), r = v => +v.toFixed(2);
+      out.push({ pts: [[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]].map(p => p.map(r)), h: r(Math.max(s.g(...a), s.g(...b), s.g(...P((i + .5) / n))) + h) });
+    }
+  }
+  return out;
+}
+
+/** Write this site's catalog entry and manifest. solid lists the closed rooms, podiums the decks people can stand on. */
+export function publish(s, r, { name, en, gu = '강원 강릉시', guEn = 'Gangneung, Gangwon', treeLabel, treeR, outline, coll, podiums = [], meta = {}, title, notes }) {
+  const c = Math.cos(s.ry), n = Math.sin(s.ry), turn = ([x, z]) => [+(x * c + z * n).toFixed(2), +(-x * n + z * c).toFixed(2)];
+  const reach = Math.ceil(Math.max(...outline.map(p => Math.hypot(...p)), r.spanX / 2)), file = path.join(ROOT, 'scripts/regional-landmarks/gangwon/gangneung-heritage.json');
+  const book = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { catalog: 'gangwon-gangneung-heritage', landmarks: [] };
+  const order = ['gangneung-ojukheon', 'folk-gangneung-seongyojang', 'pavilion-gangneung-haeunjeong', 'lit-gangneung-heogyun', 'hyanggyo-gangneung', 'gangneung-chilsadang'];
+  const entry = {
+    hero: { id: s.id, name, gu, lat: s.lat, lon: s.lon, h: +r.maxY.toFixed(2), exclusionRadius: 6, exclusionOutline: outline.map(turn), kr: 1, est: 1 }, demY: s.demY,
+    meta: { id: s.id, r: reach, far: false, near: 1400, pre: 300, ev: 600, approxFacade: true, approxDims: true, emissiveNight: 1.1, glb: `models/heroes/${s.id}.glb`, ry: s.ry, coll, ...(podiums.length ? { plat: podiums.map(p => ({ pts: p.pts.map(turn), h: p.h })) } : {}), yOff: 0, ...meta },
+    treeClear: [s.lat, s.lon, treeR ?? reach, treeLabel ?? name], i18n: { [name]: en, [gu]: guEn },
+  };
+  book.landmarks = [...book.landmarks.filter(e => e.hero.id !== s.id), entry].sort((a, b) => order.indexOf(a.hero.id) - order.indexOf(b.hero.id));
+  writeFileSync(file, JSON.stringify(book, null, 1) + '\n');
+  writeFileSync(path.join(ROOT, 'contributions/assets', `${s.id}.json`), JSON.stringify({ id: s.id, kind: 'landmark', name: title, files: [`models/heroes/${s.id}.glb`], license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true, origin: [s.lon, s.lat], notes }, null, 2) + '\n');
+}
+
 /** Timber hall under a curved giwa roof. Bays are listed left to right (x) and front to back. Returns its frame and key heights. */
 export function hall(s, o) {
-  const { x, z, rot = 0, bays, deep, wall = {}, pal = {} } = o;
+  const count = () => s.b.buckets.reduce((a, q) => a + q.idx.length / 3, 0), t0 = count();
+  const { x, z, rot = 0, bays, deep, wall = {}, pal = {}, fine = true } = o;
   const P = { wood: C.wood, beam: C.wood, rafter: C.woodPale, plaster: C.plaster, end: C.woodPale, door: C.woodDark, sof: C.soffit, bracket: C.woodPale, ...pal };
   const pod = { h: .55, over: .9, steps: [], ...o.pod }, floor = o.floor ?? .45, colH = o.colH ?? 2.6, colR = o.colR ?? .14, round = o.round ?? false;
-  const R = { type: 'paljak', ex: 1.25, ez: 1.25, slope: .62, lift: .42, pitch: .42, n: 4, raft: .5, double: false, ridge: .42, ...o.roof };
+  const R = { type: 'paljak', ex: 1.25, ez: 1.25, slope: .62, lift: .42, pitch: fine ? .48 : .9, n: fine ? 3 : 2, raft: fine ? .62 : 1.5, double: false, ridge: .36, ...o.roof };
   const W = bays.reduce((a, b) => a + b) / 2, D = deep.reduce((a, b) => a + b) / 2;
   const xs = [-W], zs = [D]; for (const b of bays) xs.push(xs.at(-1) + b); for (const b of deep) zs.push(zs.at(-1) - b);
   const f0 = s.frame(x, z, rot, 0), corner = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => s.g(...f0.xz(a * (W + pod.over), b * (D + pod.over)))));
-  const gmax = Math.max(...corner), gmin = Math.min(...corner), y0 = (o.y ?? gmax) + pod.h, f = s.frame(x, z, rot, y0), low = gmin - y0 - .9;
+  const gmax = Math.max(...corner), gmin = Math.min(...corner), y0 = (o.y ?? gmin + (gmax - gmin) * .7) + pod.h, f = s.frame(x, z, rot, y0), low = gmin - y0 - .9;
 
   // Coursed stone podium
   const pw = W + pod.over, pd = D + pod.over;
   if (!o.noPod) {
     for (const [ax, len, off] of [[0, pw, pd], [1, pd, pw]]) for (const k of [-1, 1]) {
       const at = (u, y, e = 0) => ax ? [k * (off + e), y, u] : [u, y, k * (off + e)], hint = ax ? [k, 0, 0] : [0, 0, k];
-      const deepest = gmin - y0 - .25, rows = Math.min(o.podRows ?? 3, Math.max(1, Math.round(-deepest / .42)));
+      const deepest = gmin - y0 - .25, rows = Math.min(o.podRows ?? (fine ? 3 : 1), Math.max(1, Math.round(-deepest / .42)));
       f.quad(at(-len, low), at(len, low), at(len, deepest), at(-len, deepest), s.tint(C.stoneDark, .05, .8), hint);
       for (let r = 0; r < rows; r++) {
-        const a = deepest + (-.17 - deepest) * r / rows, b = deepest + (-.17 - deepest) * (r + 1) / rows, m = Math.max(2, Math.round(len * 2 / (o.stoneW ?? 1.1)));
+        const a = deepest + (-.17 - deepest) * r / rows, b = deepest + (-.17 - deepest) * (r + 1) / rows, m = Math.max(2, Math.round(len * 2 / (o.stoneW ?? (fine ? 1.1 : 1.8))));
         for (let i = 0; i < m; i++) f.quad(at(-len + i / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, a), at(-len + (i + 1) / m * 2 * len, b), at(-len + i / m * 2 * len, b), s.tint(C.stone, .16, .86), hint);
       }
       const e = .07; // capstones
@@ -256,8 +288,8 @@ export function hall(s, o) {
       const top = -.18 * (i + 1), px = k ? at : m * (pw + out + .16), pz = k ? k * (pd + out + .16) : at, ground = s.g(...f.xz(px, pz)) - y0;
       if (top < ground - .02) break;
       const c = s.tint(C.stone, .08, 1.02);
-      if (k) f.box(at - w / 2, at + w / 2, ground - .4, top, Math.min(k * (pd + out), k * (pd + out + .36)), Math.max(k * (pd + out), k * (pd + out + .36)), c);
-      else f.box(Math.min(m * (pw + out), m * (pw + out + .36)), Math.max(m * (pw + out), m * (pw + out + .36)), ground - .4, top, at - w / 2, at + w / 2, c);
+      if (k) f.box(at - w / 2, at + w / 2, ground - .4, top, Math.min(k * (pd + out), k * (pd + out + .36)), Math.max(k * (pd + out), k * (pd + out + .36)), c, { skip: [0, -k] });
+      else f.box(Math.min(m * (pw + out), m * (pw + out + .36)), Math.max(m * (pw + out), m * (pw + out + .36)), ground - .4, top, at - w / 2, at + w / 2, c, { skip: [-m, 0] });
     }
   }
 
@@ -266,15 +298,15 @@ export function hall(s, o) {
   const inner = o.inner ?? [];
   const spots = [...xs.flatMap((px, i) => zs.map((pz, j) => [px, pz, i, j])).filter(([, , i, j]) => i === 0 || j === 0 || i === xs.length - 1 || j === zs.length - 1 || inner.some(q => q[0] === i && q[1] === j))];
   for (const [px, pz] of spots) {
-    f.prism(px, pz, [[-.06, colR * 1.9], [.16, colR * 1.55]], round ? 8 : 4, s.tint(C.stone, .1), true);
+    f.prism(px, pz, [[-.06, colR * 1.9], [.16, colR * 1.55]], round && fine ? 8 : 4, s.tint(C.stone, .1), true);
     const c = s.tint(P.wood, .1);
-    f.prism(px, pz, round ? [[.12, colR * 1.02], [ct * .4, colR * 1.08], [ct, colR * .86]] : [[.12, colR * 1.25], [ct, colR * 1.2]], round ? 8 : 4, c);
+    f.prism(px, pz, round && !fine ? [[.12, colR * 1.05], [ct, colR * .9]] : round ? [[.12, colR * 1.02], [ct * .4, colR * 1.08], [ct, colR * .86]] : [[.12, colR * 1.25], [ct, colR * 1.2]], round ? (fine ? 8 : 6) : 4, c);
   }
   // Raised floor
   const fl = o.floors ?? [[-W, W, -D, D, 'maru']];
   for (const [a, b, c, d, kind] of floor > .05 ? fl : []) {
     if (kind === 'maru') {
-      const n = Math.max(2, Math.round((b - a) / .55));
+      const n = Math.max(2, Math.round((b - a) / (fine ? .55 : 1.1)));
       for (let i = 0; i < n; i++) f.quad([a + (b - a) * i / n, floor, c], [a + (b - a) * (i + 1) / n, floor, c], [a + (b - a) * (i + 1) / n, floor, d], [a + (b - a) * i / n, floor, d], s.tint(C.maru, .12, .82), [0, 1, 0]);
     } else f.quad([a, floor, c], [b, floor, c], [b, floor, d], [a, floor, d], s.tint('#c9b27e', .03, .8), [0, 1, 0]);
     for (const [p, q, h] of [[[a, d], [b, d], [0, 0, 1]], [[a, c], [b, c], [0, 0, -1]], [[a, c], [a, d], [-1, 0, 0]], [[b, c], [b, d], [1, 0, 0]]]) f.quad([p[0], floor - .24, p[1]], [q[0], floor - .24, q[1]], [q[0], floor, q[1]], [p[0], floor, p[1]], s.tint(P.wood, .06, .95), h);
@@ -293,9 +325,9 @@ export function hall(s, o) {
     F.q(u0, u1, a, b, .0, wood);
     F.q(u0 + fr, u1 - fr, sill + fr, b - fr, .012, s.tint(C.paper, .03), 2);
     if (kind === 'full') F.q(u0 + fr, u1 - fr, a + fr, sill - .02, .012, s.tint(P.panel ?? P.wood, .06, .85));
-    const n = Math.max(2, Math.round((u1 - u0) / .16)), t = .011;
+    const n = Math.max(2, Math.round((u1 - u0) / (fine ? .16 : .24))), t = fine ? .011 : .014;
     for (let i = 1; i < n; i++) { const u = u0 + fr + (u1 - u0 - 2 * fr) * i / n; F.q(u - t, u + t, sill + fr, b - fr, .026, wood); }
-    const rows = o.lattice === 'grid' ? Array.from({ length: 7 }, (_, i) => (i + 1) / 8) : [.08, .14, .46, .52, .58, .88, .94];
+    const rows = o.lattice === 'grid' ? Array.from({ length: 7 }, (_, i) => (i + 1) / 8) : fine ? [.08, .14, .46, .52, .58, .88, .94] : [.12, .5, .88];
     for (const r of rows) { const y = sill + fr + (b - sill - 2 * fr) * r; F.q(u0 + fr, u1 - fr, y - t, y + t, .03, wood); }
   };
   const infill = (F, kind, ext) => {
@@ -310,7 +342,7 @@ export function hall(s, o) {
     F.slab(a, b, bot, bot + .17, -.08, .085, beam);
     if (kind === 'board') {
       F.q(a, b, 0, bot, -.02, s.tint(C.stoneDark, .1));
-      const n = Math.max(3, Math.round((b - a) / .32));
+      const n = Math.max(3, Math.round((b - a) / (fine ? .32 : .6)));
       for (let i = 0; i < n; i++) { const w = (b - a) / n, c = s.tint(P.board ?? P.wood, .16, .95); F.q(a + w * i, a + w * (i + 1), bot + .17, top, .01, [c, c, mul(c, .7), mul(c, .7)]); }
       F.slab(a, b, bot + (top - bot) * .5, bot + (top - bot) * .5 + .12, 0, .07, beam); return;
     }
@@ -348,17 +380,19 @@ export function hall(s, o) {
     }
   }
 
-  const top = roof(s, f, { W, D, yw: ct + .32, P, ...R });
+  const t1 = count(), top = roof(s, f, { W, D, yw: ct + .32, P, fine, ...R });
   if (o.plaque) { // name board over the given bay, strokes only hint at the lettering
     const [i, chars, w = 1.5] = o.plaque, m = (xs[i] + xs[i + 1]) / 2, y = ct + .02, F = face([m - w / 2, D + .22], [m + w / 2, D + .22], [0, 1]);
     f.quad(F.at(0, y - .1, 0), F.at(w, y - .1, 0), F.at(w, y + .5, .16), F.at(0, y + .5, .16), s.tint(P.plaqueFrame ?? '#4a3024', .03), F.h); f.quad(F.at(.06, y - .04, .02), F.at(w - .06, y - .04, .02), F.at(w - .06, y + .44, .165), F.at(.06, y + .44, .165), s.tint(P.plaque ?? '#1d1a18', .02), F.h);
     const cw = (w - .2) / chars; for (let c = 0; c < chars; c++) for (let j = 0; j < 6; j++) { const u = .1 + cw * (c + .14 + (j > 2 ? (j - 3) * .28 : 0)), L = j > 2 ? .045 : cw * .7, v = j > 2 ? 0 : .06 + j * .13, h = j > 2 ? .34 : .045, e = q => .035 + (q + .04) / .54 * .16; f.quad(F.at(u, y + v, e(v)), F.at(u + L, y + v, e(v)), F.at(u + L, y + v + h, e(v + h)), F.at(u, y + v + h, e(v + h)), s.tint(P.ink ?? '#e8e0cb', .02), F.h); }
   }
+  if (process.env.TRIS) console.log(x, z, 'body', t1 - t0, 'roof', count() - t1);
   const box = (ax, az, h) => { const c = [[-ax, -az], [ax, -az], [ax, az], [-ax, az]].map(q => f.xz(...q).map(v => +v.toFixed(2))); return { pts: c, h: +(y0 + h).toFixed(2) }; };
-  return { f, y0, floorY: y0 + floor, ct, top: y0 + top, W, D, xs, zs, pw, pd, body: box(W + .1, D + .1, top), podium: { pts: box(pw, pd, 0).pts, h: +y0.toFixed(2) } };
+  const solid = (o.solid ?? [[-W - .1, W + .1, -D - .1, D + .1]]).map(([a, b, c, d]) => ({ pts: [[a, c], [b, c], [b, d], [a, d]].map(q => f.xz(...q).map(v => +v.toFixed(2))), h: +(y0 + top).toFixed(2) }));
+  return { solid, f, y0, floorY: y0 + floor, ct, top: y0 + top, W, D, xs, zs, pw, pd, body: box(W + .1, D + .1, top), podium: { pts: box(pw, pd, 0).pts, h: +y0.toFixed(2) } };
 }
 
-export function roof(s, f, { W, D, yw, P, type, ex, ez, slope, lift, pitch, n, raft, double: dbl, ridge, gable, gableHex = C.plaster }) {
+export function roof(s, f, { fine = true, W, D, yw, P, type, ex, ez, slope, lift, pitch, n, raft, double: dbl, ridge, gable, gableHex = C.plaster }) {
   const X = W + ex, Z = D + ez, rise = Z * slope, mat = type === 'matbae', dg = mat ? 0 : (gable ?? Math.min(Z * .52, ex + W * .35)), gx = X - dg, eave = yw + .02;
   const curve = t => t * (.66 + .34 * t), up = (c, d) => lift * Math.pow(Math.max(0, 1 - c / Math.max(3.4, Math.min(X, Z) * .85)), 2.1) * Math.max(0, 1 - d / (Z * .8));
   const flare = (c, d) => .22 * Math.pow(Math.max(0, 1 - c / 3), 2) * Math.max(0, 1 - d / 1.2);
@@ -372,7 +406,8 @@ export function roof(s, f, { W, D, yw, P, type, ex, ez, slope, lift, pitch, n, r
       const u = [a + (b - a) * i / m, a + (b - a) * (i + .5) / m, a + (b - a) * (i + 1) / m], dm = q => da + (db - da) * (q - a) / (b - a), base = s.tint(C.tile, .13), ns = Math.max(1, Math.round(segs * Math.max(dm(u[1]), .1) / Z + .3));
       const at = (j, k) => { const p = pt(u[j], dm(u[j]) * k / ns); return j === 1 ? [p[0], p[1] + .075, p[2]] : p; };
       for (let k = 0; k < ns; k++) { const c = mul(base, .9 + s.rng() * .2); f.quad(at(0, k), at(1, k), at(1, k + 1), at(0, k + 1), c, hint); f.quad(at(1, k), at(2, k), at(2, k + 1), at(1, k + 1), mul(c, .78), hint); }
-      const [A, B, E] = [at(0, 0), at(1, 0), at(2, 0)], down = q => [q[0], q[1] - .1, q[2]], h = [hint[0], 0, hint[2]];
+      const [A, B, E] = [at(0, 0), at(1, 0), at(2, 0)], down = q => [q[0], q[1] - (fine ? .1 : .19), q[2]], h = [hint[0], 0, hint[2]];
+      if (!fine) { f.poly([down(A), down(E), E, B, A], s.tint(C.tileEnd, .1, .5), h); continue; }
       f.poly([down(A), down(E), E, B, A], s.tint(C.tileEnd, .1, .9), h); const lo = q => [q[0], q[1] - .24, q[2]]; f.quad(lo(A), lo(E), down(E), down(A), s.tint(P.fascia ?? C.woodDark, .06), h);
     }
   };
@@ -401,7 +436,7 @@ export function roof(s, f, { W, D, yw, P, type, ex, ez, slope, lift, pitch, n, r
   // Soffit and rafters
   const wallAt = (u, L) => Math.max(-L, Math.min(L, u));
   const under = (pt, half, wl, other, k, side) => {
-    const m = 10, inn = u => side ? [k * other, yw + .22, wallAt(u, wl)] : [wallAt(u, wl), yw + .22, k * other], col = s.tint(P.sof, .03, .62), outc = s.tint(P.sof, .03, .95), drop = p => [p[0], p[1] - .23, p[2]];
+    const m = raft && raft < .8 ? 8 : 6, inn = u => side ? [k * other, yw + .22, wallAt(u, wl)] : [wallAt(u, wl), yw + .22, k * other], col = s.tint(P.sof, .03, .62), outc = s.tint(P.sof, .03, .95), drop = p => [p[0], p[1] - .23, p[2]];
     for (let i = 0; i < m; i++) { const a = -half + 2 * half * i / m, b = -half + 2 * half * (i + 1) / m; f.quad(drop(pt(a, .04, k)), drop(pt(b, .04, k)), inn(b), inn(a), [outc, outc, col, col], [0, -1, 0]); }
     if (!raft) return;
     const c = Math.round(2 * half / raft);
@@ -412,12 +447,12 @@ export function roof(s, f, { W, D, yw, P, type, ex, ez, slope, lift, pitch, n, r
   };
   for (const k of [-1, 1]) { under(long, X, mat ? X : W, D, k, false); if (!mat) under(end, Z, D, W, k, true); }
   // Ridges
-  const crest = yy(Z, 99), rr = Array.from({ length: 7 }, (_, i) => { const u = -1 + i / 3; return [u * (gx - .02), crest + .1 + Math.pow(Math.abs(u), 3) * .2, 0]; });
+  const nr = fine ? 4 : 2, crest = yy(Z, 99), rr = Array.from({ length: fine ? 7 : 5 }, (_, i) => { const u = -1 + i / (fine ? 3 : 2); return [u * (gx - .02), crest + .1 + Math.pow(Math.abs(u), 3) * .2, 0]; });
   f.ridge(rr, .34, ridge);
   for (const k of [-1, 1]) for (const m of [-1, 1]) {
-    const rake = Array.from({ length: 5 }, (_, i) => { const d = Z - .12 - (Z - .12 - dg - (mat ? .1 : 0)) * i / 4, p = long(k * (gx - .16), d, m); return [p[0], p[1] + .06 + (i === 4 ? .1 : 0), p[2]]; });
+    const rake = Array.from({ length: nr + 1 }, (_, i) => { const d = Z - .12 - (Z - .12 - dg - (mat ? .1 : 0)) * i / nr, p = long(k * (gx - .16), d, m); return [p[0], p[1] + .06 + (i === nr ? .1 : 0), p[2]]; });
     f.ridge(rake, .26, ridge * .55, .95);
-    if (!mat) f.ridge(Array.from({ length: 5 }, (_, i) => { const d = dg - (dg - .1) * i / 4, p = long(k * (X - d), d, m); return [p[0], p[1] + .05 + (i === 4 ? .12 : 0), p[2]]; }), .27, ridge * .58, .95);
+    if (!mat) f.ridge(Array.from({ length: nr + 1 }, (_, i) => { const d = dg - (dg - .1) * i / nr, p = long(k * (X - d), d, m); return [p[0], p[1] + .05 + (i === nr ? .12 : 0), p[2]]; }), .27, ridge * .58, .95);
   }
   return crest + .3 + ridge * 1.12;
 }
