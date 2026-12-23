@@ -183,6 +183,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
-  m.customProgramCacheKey = () => 'box-surface-4';
+  m.customProgramCacheKey = () => 'box-surface-5';
   return m;
 }
