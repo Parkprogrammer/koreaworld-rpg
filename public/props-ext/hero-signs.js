@@ -101,7 +101,7 @@ function* soilSteps(mesh, heightAt, THREE) {
   const g = mesh.geometry, p = g.attributes.position, m = mesh.matrixWorld, v = new THREE.Vector3(), seen = new Map();
   const out = g.attributes.aSoil || new THREE.BufferAttribute(new Float32Array(p.count), 1);
   for (let i = 0; i < p.count; i++) {
-    if (i % 32 === 0) yield;
+    if (i % 32 === 0) do yield; while (!(globalThis.__koopRest?.whole(g) ?? true)); // its numbers may rest on disk
     v.fromBufferAttribute(p, i).applyMatrix4(m);
     const k = Math.round(v.x * 4) + ',' + Math.round(v.z * 4);
     if (!seen.has(k)) seen.set(k, heightAt(v.x, v.z));
@@ -288,9 +288,13 @@ export function createHeroSigns(scene, THREE) {
   }
 
   // A block is measured once and again only after it has moved.
-  function* measured(mesh, steps) {
-    const at = mesh.matrixWorld.elements.join();
-    if (found.get(mesh)?.at !== at) found.set(mesh, { at, list: yield* steps() });
+  function* measured(mesh, steps, frames) {
+    const at = mesh.matrixWorld.elements.join(), rest = globalThis.__koopRest, whole = () => !rest || rest.whole(mesh.geometry) && (!frames || rest.whole(frames.geometry));
+    if (found.get(mesh)?.at !== at) {
+      let list;
+      do { while (!whole()) yield; list = yield* steps(); } while (!whole()); // the numbers are away for a moment after a lost graphics context
+      found.set(mesh, { at, list });
+    }
     return found.get(mesh).list;
   }
 
@@ -298,7 +302,7 @@ export function createHeroSigns(scene, THREE) {
     const list = [], open = [];
     for (const [o, labels, glass, frames] of near) {
       list.push(...yield* measured(o, () => plateSteps(o, labels, THREE)));
-      if (glass) open.push(...yield* measured(glass, () => windowSteps(glass, frames, THREE)));
+      if (glass) open.push(...yield* measured(glass, () => windowSteps(glass, frames, THREE), frames));
     }
     if (list.length || open.length) yield* draw(list, open); else clear();
     stats.signs = list.length; stats.windows = open.length;
