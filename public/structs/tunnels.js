@@ -92,7 +92,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         const end = (p, q, y) => { const r = t == 2 && portalRamp(items, p, q); return r ? Object.assign(mkP(r.P[0], [2 * r.P[0][0] - r.P[1][0], 2 * r.P[0][1] - r.P[1][1]], w, r.Y[0], t), { op: true }) : mkP(p, q, w, y, t); };
         const A = end(P[0], insidePoint(P, false), Y[0]), B = end(P.at(-1), insidePoint(P, true), Y.at(-1));
         A.o = B; B.o = A; A.nm = B.nm = nm; L.push(A, B);
-        tunnels.push(A.tu = B.tu = { P, Y, w: t == 2 ? w + 1.2 : w + .5, nm, t });
+        tunnels.push(A.tu = B.tu = { P, Y, w: t == 2 ? w + 1.2 : w + .5, w0: w, nm, t });
       } else if (t == 3) { ramps.push({ P, Y, w }); addRamp(P, Y, w); }
       else if (t == 5) addRamp(P, null, w - .6, 1);
       else if (t == 7 && nm) tolls.push({ x: (P[0][0] + P[1][0]) / 2, z: (P[0][1] + P[1][1]) / 2, y: min(Y[0], Y[1]), P, d: w, nm, toll: 1 });
@@ -199,7 +199,8 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
     const tun = a.t == 2, off = mw ? .82 : tun ? 1.36 : .9;
     // over the arch, clear of its keystone; an open cutting has less face above the opening
     const gy = streamer.terrainHeightAt?.(a.x, a.z) ?? a.y + 6, y = a.y + (mw ? 4.15 : tun && !a.op ? 8.6 : max(5.9, min(6.1, gy - a.y - .7) + 1.45));
-    m.position.set(a.x - a.ux * off, y, a.z - a.uz * off);
+    const c2 = (a.wide || 0) / 2; // a face shared by two close bores
+    m.position.set(a.x - a.ux * off - a.uz * c2, y, a.z - a.uz * off + a.ux * c2);
     if (mw) {
       const p=a.tu.P[a.x===a.tu.P[0][0] ? 1 : 2];
       m.position.set(p[0]-.63*a.ux,y,p[1]-.63*a.uz);
@@ -395,7 +396,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       if (full) {
         tHole = .4;
         if (THREE && scene) {
-          const want = [...L, ...tolls].filter(a => a.nm && a.t != 8 && hypot(a.x - P.x, a.z - P.z) < 450).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z)).slice(0, 6);
+          const want = [...L, ...tolls].filter(a => a.nm && a.t != 8 && (a.face !== false || !a.mate) && hypot(a.x - P.x, a.z - P.z) < 450).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z)).slice(0, 6);
           for (let i = plates.length; i--;) if (!want.includes(plates[i].a)) {
             const m = plates[i].m; scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); plates.splice(i, 1);
           }

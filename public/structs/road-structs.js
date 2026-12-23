@@ -16,6 +16,7 @@ import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
+import { borePair } from './tunnel-pairs.js';
 import * as corners from './sidewalk-corners.js';
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
 const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
@@ -147,6 +148,7 @@ export function mk(I, b, h) {
     const r = portalRamp(items, p, insidePoint(it.P, end));
     return r ? plen(r.P) : 0;
   });
+  for (const it of items) if (it.t == 2 && !umyeon(it.P)) it.pair = borePair(items, it);
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
@@ -1190,6 +1192,20 @@ function umyeon(P) {
 
 // 지상의 바깥 옹벽과 굴 중심선은 그대로 두고, 이웃 차로로 나온 안쪽 벽만
 // 두 축의 중간으로 모은다. 양쪽 갓길에서 폭을 줄여 도색 간격은 유지한다.
+// Bores closer than their width: bring everything past the middle of the two axes back to it (tunnel-pairs.js).
+function splitBores(B, start, P, pair) {
+  for (let j = start; j < B.p.length; j += 3) {
+    const x = B.p[j], z = B.p[j + 2]; let bd = 1e9, o = 0, u;
+    for (let i = 1; i < P.length; i++) {
+      const [ux, uz, L] = dir(P[i - 1], P[i]), dx = x - P[i - 1][0], dz = z - P[i - 1][1], s = dx * ux + dz * uz, c = max(0, min(L, s)), d = hypot(dx - ux * c, dz - uz * c);
+      if (d < bd) { bd = d; o = dz * ux - dx * uz; u = [ux, uz, s - c]; }
+    }
+    if (o * pair.side <= 0 || abs(u[2]) > 3) continue;
+    const ax = x + u[1] * o, az = z - u[0] * o, lim = pair.near(ax, az), k = abs(o) - lim;
+    if (k > 0) { B.p[j] = x + u[1] * k * pair.side; B.p[j + 2] = z - u[0] * k * pair.side; }
+  }
+}
+
 function pairBores(B, start, side, half) {
   for (let j=start; j<B.p.length; j+=3) {
     const x=B.p[j], z=B.p[j+2];
@@ -1289,7 +1305,7 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0, um, hood) => { // hood: the first 13.4 m behind an open-hillside portal stand under its roof (tunnel-detail.js draws the lining)
+  const tube = (P, Y, W, H0, um, hood, pair) => { // hood: the first 13.4 m behind an open-hillside portal stand under its roof (tunnel-detail.js draws the lining)
     const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, HS = plen(P) / (Q.length - 1), EO = hood ? 1.2 : .45, runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
@@ -1301,10 +1317,11 @@ function build(items, ch, [B, ways]) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && (hood[0] && i + i0 < 13.4 / HS || hood[1] && Q.length - 1 - i - i0 < 13.4 / HS) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       ext(q, h, [[-h2, 0], [h2, 0]], ASP);
       for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
-      ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW);
-      ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
+      const open = pair?.open ? pair.side : 0;
+      if (open <= 0) { ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW); }
+      if (open >= 0) { ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE); }
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
-      ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
+      ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]].slice(open < 0 ? 1 : 0, open > 0 ? 3 : 4), conc);
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
       const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
@@ -1514,14 +1531,19 @@ function build(items, ch, [B, ways]) {
         const hb = (s, o, y0, a, h, d, c) => { const [x, z] = at(s, o); box(B, x, y0, z, a, h, d, c, ux, uz, -1); };
         // 열린 진입로 끝: 산 입구벽 대신 상자형 입구(지하차도처럼 덮개 앞면만, 땅 위 1 m까지)
         if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), um && p[1]<9460 ? 8.9 : W + .6, conc); continue; }
-        hb(-.3, 0, y + H, 1.4, 3.6, W + 9, conc);                  // 상부 면벽
-        for (const s of [1, -1]) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
+        // a mouth just behind the one beside it: its face starts no lower, so no beam hangs in the shared opening
+        const j = it.pair ? [0, it.pair.P.length - 1].find(k => { const f = it.pair.P[k], dx = f[0] - p[0], dz = f[1] - p[1]; return hypot(dx, dz) < 16 && dx * ux + dz * uz < 0; }) : undefined;
+        const up = j === undefined ? 0 : min(3, max(0, it.pair.Y[j] - y));
+        hb(-.3, 0, y + H + up, 1.4, 3.6 - up, W + 9, conc);        // 상부 면벽
+        const legs = [1, -1].filter(s => s !== (e ? -1 : 1) * it.pair?.side); // no leg in the lanes of a bore this close
+        for (const s of legs) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
         hb(7, 0, y + H - .2, 13, 1.4, W + 2, TB[8]);               // 갱문 후드 지붕
-        for (const s of [1, -1]) hb(7, s * (W / 2 + .5), y - 1, 13, H + .8, 1, TB[8]);
+        for (const s of legs) hb(7, s * (W / 2 + .5), y - 1, 13, H + .8, 1, TB[8]);
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [!it.op?.[0], !it.op?.[1]]);
+      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [!it.op?.[0], !it.op?.[1]], it.pair);
+      if (it.pair) splitBores(B, from, P, it.pair);
       if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
     }

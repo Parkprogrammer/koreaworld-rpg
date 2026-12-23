@@ -1,4 +1,5 @@
 import { hypot } from '../lib/hyp.js';
+import { borePair } from './tunnel-pairs.js';
 // Close-up finish of road tunnels and underpasses: portal face, arched lining, wall panels, inspection walkway,
 // lamps, jet fans, safety equipment and lane signals. One mesh (one draw call) around the player only; the chunk
 // worker (road-structs.js) still owns the shell, the collision and everything seen from farther away.
@@ -72,11 +73,11 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
 
   // ---- cross section ----
   // Arch between the springing line and the crown: a flattened curve that keeps lorry height over the lanes
-  const archPts = (h2, H, n) => {
+  const archPts = (h2, H, n, hl = h2) => {
     const rise = min(2.05, max(.25, H - 3.6)), sp = H - rise, A = [];
     for (let i = 0; i <= n; i++) {
       const a = PI * i / n, c = cos(a), t = abs(c) ** (2 / 2.7) * (c < 0 ? -1 : 1), y = sin(a) ** (2 / 2.7);
-      A.push([h2 * t, sp + rise * y]);
+      A.push([(c < 0 ? hl : h2) * t, sp + rise * y]);
     }
     return [A, sp];
   };
@@ -106,40 +107,53 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   function* interior(tu, sa, sb, eye) {
     const mt = tu.t === 2, h2 = tu.w / 2 - .06, L = len(tu), top = mt ? 6.1 : 4.9;
     const hood = [tu.ends[0].op || tu.ends[0].fit ? 0 : 13.4, tu.ends[1].op || tu.ends[1].fit ? 0 : 13.4];
+    const pair = tu.pair, open = pair?.open ? pair.side : 0;
+    // half width on side sd: less where a neighbouring bore runs closer than one bore is wide
+    const half = (f, sd) => pair && sd === pair.side ? max(.4, min(h2, pair.near(f.x, f.z) - .03)) : h2;
     const hAt = f => mt && (f.s < hood[0] && f.s >= tu.ends[0].s - .1 || L - f.s < hood[1]) ? top : cover(ground(f.x, f.z) - f.y, top);
     // Rings: joints and bends of the axis together
     const S = []; { const st = 6; for (let s = sa; s < sb - 2; s = floor(s / st + 1.0001) * st) S.push(s); S.push(sb); }
-    const R = S.map(s => { const f = along(tu, s); f.H = hAt(f) - .1; f.F = frame(f.x, f.z, f.y, f.ux, f.uz); return f; });
+    const R = S.map(s => { const f = along(tu, s); f.H = hAt(f) - .1; f.F = frame(f.x, f.z, f.y, f.ux, f.uz); f.r = half(f, 1); f.l = half(f, -1); return f; });
     // Smooth directions so neighbouring rings meet at a bend
     const N = mt ? 10 : 2, lw = .75, lr = .95, ll = .32;   // ledge width, height right (with rail) and left
-    const wall = R.map(r => { const A = mt ? archPts(h2, r.H, N) : [[[h2, r.H], [0, r.H], [-h2, r.H]], r.H]; return { A: A[0], sp: A[1] }; });
+    const wall = R.map(r => { const A = mt ? archPts(r.r, r.H, N, r.l) : [[[h2, r.H], [0, r.H], [-h2, r.H]], r.H];
+      if (open) A[0].forEach((p, k) => { if ((p[0] * open > .01)) p[1] = r.H; if (k === (open > 0 ? 0 : N)) p[1] = r.H; });
+      return { A: A[0], sp: A[1] }; });
     for (let i = 1; i < R.length; i++) {
       if (i % 6 === 0) yield;
       const a = R[i - 1], b = R[i], wa = wall[i - 1], wb = wall[i], n = floor(a.s / 6), far = abs(a.s - eye) > 100;
       const seg = (oa, ha, ob, hb, oc, hc, od, hd, fx, c, g, c2) => quad(a.F(0, oa, ha), b.F(0, ob, hb), b.F(0, oc, hc), a.F(0, od, hd), ...fx, c, g, c2);
+      if (open) { // one tube carrying both directions: close the step where the two halves differ in height
+        const da = a.y - pair.level(a.x, a.z), db = b.y - pair.level(b.x, b.z), o = open * ((open > 0 ? a.r : a.l) - .1), O = open * ((open > 0 ? b.r : b.l) - .1);
+        if (max(da, db) > .02) {
+          seg(o, a.H, O, b.H, O, b.H - max(0, db) - .25, o, a.H - max(0, da) - .25, [a.uz * open, 0, -a.ux * open], mul(CONC, .5), .08);
+          seg(o, .02, O, .02, O, -max(0, db) - .1, o, -max(0, da) - .1, [-a.uz * open, 0, a.ux * open], mul(CONC, .8), .06);
+        }
+      }
       for (const sd of [1, -1]) {
-        const o = sd * h2, inn = [a.uz * sd, 0, -a.ux * sd], up = [0, 1, 0], lh = sd > 0 ? lr : ll, i0 = sd * (h2 - lw);
+        if (sd === open) continue;
+        const o = sd * (sd > 0 ? a.r : a.l), O = sd * (sd > 0 ? b.r : b.l), j0 = O - sd * lw, inn = [a.uz * sd, 0, -a.ux * sd], up = [0, 1, 0], lh = sd > 0 ? lr : ll, i0 = o - sd * lw;
         const pt = min(3, wa.sp, wb.sp), sh = .94 + .1 * rnd(n * 2 + sd);
         // ledge: face, painted edge, top
-        seg(i0, 0, i0, 0, i0, lh, i0, lh, inn, mul(LEDGE, .72), .10, LEDGE);
-        seg(i0, lh, i0, lh, o, lh, o, lh, up, mul(LEDGE, 1.05), .12);
-        seg(i0 - sd * .34, .03, i0 - sd * .34, .03, i0 - sd * .04, .03, i0 - sd * .04, .03, up, [.05, .05, .055], 0);   // gutter
+        seg(i0, 0, j0, 0, j0, lh, i0, lh, inn, mul(LEDGE, .72), .10, LEDGE);
+        seg(i0, lh, j0, lh, O, lh, o, lh, up, mul(LEDGE, 1.05), .12);
+        seg(i0 - sd * .34, .03, j0 - sd * .34, .03, j0 - sd * .04, .03, i0 - sd * .04, .03, up, [.05, .05, .055], 0);   // gutter
         // panels: road film low down, clean above, coloured band and trim at 3 m
-        seg(o, lh, o, lh, o, 1.5, o, 1.5, inn, mul(TILE, .74 * sh), .20, mul(TILE, sh));
-        seg(o, 1.5, o, 1.5, o, pt - .32, o, pt - .32, inn, mul(TILE, sh), .30, mul(TILE2, sh));
-        seg(o, pt - .32, o, pt - .32, o, pt - .1, o, pt - .1, inn, BAND, .30);
-        seg(o - sd * .05, pt - .1, o - sd * .05, pt - .1, o - sd * .05, pt, o - sd * .05, pt, inn, LINE, .25);
-        if (wa.sp > pt + .02 || wb.sp > pt + .02) seg(o, pt, o, pt, o, wb.sp, o, wa.sp, inn, mul(CONC, .85), .13, mul(CONC, .8));
+        seg(o, lh, O, lh, O, 1.5, o, 1.5, inn, mul(TILE, .74 * sh), .20, mul(TILE, sh));
+        seg(o, 1.5, O, 1.5, O, pt - .32, o, pt - .32, inn, mul(TILE, sh), .30, mul(TILE2, sh));
+        seg(o, pt - .32, O, pt - .32, O, pt - .1, o, pt - .1, inn, BAND, .30);
+        seg(o - sd * .05, pt - .1, O - sd * .05, pt - .1, O - sd * .05, pt, o - sd * .05, pt, inn, LINE, .25);
+        if (wa.sp > pt + .02 || wb.sp > pt + .02) seg(o, pt, O, pt, O, wb.sp, o, wa.sp, inn, mul(CONC, .85), .13, mul(CONC, .8));
         // panel joints, every 3 m close by
         if (!far) for (const t of [0, .5]) {
-          const f = t ? along(tu, (a.s + b.s) / 2) : a, G = t ? frame(f.x, f.z, f.y, f.ux, f.uz) : a.F;
-          quad(G(-.025, o - sd * .02, lh), G(.025, o - sd * .02, lh), G(.025, o - sd * .02, pt - .1), G(-.025, o - sd * .02, pt - .1), ...inn, mul(TILE, .35), .08);
+          const f = t ? along(tu, (a.s + b.s) / 2) : a, G = t ? frame(f.x, f.z, f.y, f.ux, f.uz) : a.F, q = (t ? (o + O) / 2 : o) - sd * .02;
+          quad(G(-.025, q, lh), G(.025, q, lh), G(.025, q, pt - .1), G(-.025, q, pt - .1), ...inn, mul(TILE, .35), .08);
         }
         // handrail along the higher ledge
         if (sd > 0) {
-          const r = i0 + .06;
-          for (const h of far ? [1.95] : [1.95, 1.5]) { seg(r, h - .04, r, h - .04, r, h + .02, r, h + .02, inn, STEEL, .12); seg(r, h + .02, r, h + .02, r + .05, h + .02, r + .05, h + .02, up, STEEL, .12); }
-          if (!far) for (const t of [0, .333, .667]) { const f = along(tu, a.s + (b.s - a.s) * t), G = frame(f.x, f.z, f.y, f.ux, f.uz); box(G, f.ux, f.uz, -.025, .025, r, r + .05, lr, 1.95, STEEL, 'btr', .1); }
+          const r = i0 + .06, r1 = j0 + .06;
+          for (const h of far ? [1.95] : [1.95, 1.5]) { seg(r, h - .04, r1, h - .04, r1, h + .02, r, h + .02, inn, STEEL, .12); seg(r, h + .02, r1, h + .02, r1 + .05, h + .02, r + .05, h + .02, up, STEEL, .12); }
+          if (!far) for (const t of [0, .333, .667]) { const f = along(tu, a.s + (b.s - a.s) * t), G = frame(f.x, f.z, f.y, f.ux, f.uz); const q = r + (r1 - r) * t; box(G, f.ux, f.uz, -.025, .025, q, q + .05, lr, 1.95, STEEL, 'btr', .1); }
           else { box(a.F, a.ux, a.uz, -.03, .03, r, r + .05, lr, 1.95, STEEL, 'btr', .1); }
         }
       }
@@ -154,37 +168,38 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       }
     }
     yield;
-    for (const [r, e, q] of [[R[0], 0, -1], [R[R.length - 1], 1, 1]]) if (abs(r.s - tu.ends[e].s) < .1) for (const sd of [1, -1]) {
-      const h = sd > 0 ? lr : ll, i = sd * (h2 - lw); quad(r.F(0, i, 0), r.F(0, sd * h2, 0), r.F(0, sd * h2, h), r.F(0, i, h), r.ux * q, 0, r.uz * q, LEDGE);
+    for (const [r, e, q] of [[R[0], 0, -1], [R[R.length - 1], 1, 1]]) if (abs(r.s - tu.ends[e].s) < .1) for (const sd of [1, -1]) if (sd !== open) {
+      const h = sd > 0 ? lr : ll, o = sd * (sd > 0 ? r.r : r.l), i = o - sd * lw; quad(r.F(0, i, 0), r.F(0, o, 0), r.F(0, o, h), r.F(0, i, h), r.ux * q, 0, r.uz * q, LEDGE);
     }
     // Lamps: one continuous row on each side of the crown, closer together behind the mouth
     const lo = mt ? h2 * .5 : h2 * .62;
     for (let s = ceil(sa / 4) * 4 + .5, n = 0; s < sb; n++) {
       const f = along(tu, s), H = hAt(f) - .1, G = frame(f.x, f.z, f.y, f.ux, f.uz), mouth = min(s - tu.ends[0].s, tu.ends[1].s - s) < 36, far = abs(s - eye) > 110;
       const h = mt ? archPts(h2, H, 2)[1] + min(2.05, max(.25, H - 3.6)) * (1 - .5 ** 2.7) ** (1 / 2.7) : H;
-      for (const o of [lo, -lo]) box(G, f.ux, f.uz, 0, far ? 2.2 : 1.5, o - .17, o + .17, h - .2, h - .06, LAMP, far ? 'tfi' : 't', .97);
+      for (const o of [lo, -lo]) if (abs(o) < half(f, o > 0 ? 1 : -1) - .3) box(G, f.ux, f.uz, 0, far ? 2.2 : 1.5, o - .17, o + .17, h - .2, h - .06, LAMP, far ? 'tfi' : 't', .97);
       s += mouth ? 2 : 4; if (n % 24 === 23) yield;
     }
     const each = (d, off, fn) => { for (let s = ceil((sa - off) / d) * d + off; s < sb; s += d) if (s > tu.ends[0].s + 6 && s < tu.ends[1].s - 6 && abs(s - eye) < 170) { const f = along(tu, s); fn(frame(f.x, f.z, f.y, f.ux, f.uz), f, hAt(f) - .1); } };
+    const right = open !== 1, left = open !== -1;
     // Extinguisher and hydrant cabinet (right), every 50 m: steel frame round a dark recess, red door, lit sign above
-    each(50, 18, (G, f) => {
-      const o = h2 - .02, x = [f.uz, 0, -f.ux];
+    if (right) each(50, 18, (G, f) => {
+      const o = half(f, 1) - .02, x = [f.uz, 0, -f.ux];
       const p = (s0, s1, y0, y1, d, c, g) => quad(G(s0, o - d, y0), G(s1, o - d, y0), G(s1, o - d, y1), G(s0, o - d, y1), ...x, c, g);
       p(-.95, .95, 1.05, 2.2, .03, STEEL, .15); p(-.87, -.02, 1.12, 2.13, .05, RED, .35); p(.05, .87, 1.12, 2.13, .05, mul(RED, .8), .3);
       p(-.62, -.3, 1.55, 1.85, .07, WHITE, .5); p(.12, .3, 1.55, 1.7, .07, WHITE, .3);
       box(G, f.ux, f.uz, -.5, .5, o - .22, o, 2.32, 2.62, RED, 'r', .85);
     });
     // Emergency phone booth every 200 m
-    each(200, 43, (G, f) => {
-      const o = h2 - .02;
+    if (right) each(200, 43, (G, f) => {
+      const o = half(f, 1) - .02;
       box(G, f.ux, f.uz, -.55, .55, o - .3, o, .95, 2.55, ORANGE, 'rb', .3);
       box(G, f.ux, f.uz, -.4, .4, o - .33, o - .3, 1.15, 2.1, [.05, .06, .07], 'rb', .1);
       box(G, f.ux, f.uz, -.16, .16, o - .45, o - .33, 1.45, 1.85, YEL, 'r', .4);
       box(G, f.ux, f.uz, -.6, .6, o - .5, o - .1, 2.65, 2.95, ORANGE, 'r', .9);
     });
     // Exit sign every 50 m (left): green box, white arrow towards the nearer mouth
-    each(50, 31, (G, f) => {
-      const o = .02 - h2, way = f.s < L / 2 ? -1 : 1, x = [-f.uz, 0, f.ux], p = (a, b, c, d, cl) => quad(G(a[0], o + .1, a[1]), G(b[0], o + .1, b[1]), G(c[0], o + .1, c[1]), G(d[0], o + .1, d[1]), ...x, cl, .95);
+    if (left) each(50, 31, (G, f) => {
+      const o = .02 - half(f, -1), way = f.s < L / 2 ? -1 : 1, x = [-f.uz, 0, f.ux], p = (a, b, c, d, cl) => quad(G(a[0], o + .1, a[1]), G(b[0], o + .1, b[1]), G(c[0], o + .1, c[1]), G(d[0], o + .1, d[1]), ...x, cl, .95);
       box(G, f.ux, f.uz, -.6, .6, o, o + .08, 1.5, 1.95, GREEN, 'l', .9);
       p([-.42 * way, 1.68], [.12 * way, 1.68], [.12 * way, 1.77], [-.42 * way, 1.77], WHITE);
       p([.1 * way, 1.57], [.45 * way, 1.725], [.45 * way, 1.725], [.1 * way, 1.88], WHITE);
@@ -205,13 +220,14 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       }
     });
     // Lane signals inside, shown to both directions of view
-    each(200, 100, (G, f, H) => { if (H > 5.6) signals(G, f, tu.w / 2, H - .95, tu.ends[0].out ? 1 : 0, 0); });
+    each(200, 100, (G, f, H) => { if (H > 5.6 && !open) signals(G, f, tu.w / 2, H - .95, tu.ends[0].out ? 1 : 0, 0); });
   }
 
   // Lane control signals: black housings, a green arrow over open lanes, a red cross over closed ones.
   // out: 1 when the bore leads out towards this viewer (red cross from outside), 0 when it is entered here, 2 two-way
   function signals(G, f, half, y, out, s) {
-    const n = max(2, Math.round((half * 2 - 2.6) / 3.5)), lw = 3.45, x = [-f.ux, 0, -f.uz];
+    let n = max(2, Math.round((half * 2 - 2.6) / 3.5)); if (out === 2) n += n % 2;
+    const lw = 3.45, x = [-f.ux, 0, -f.uz];
     for (let k = 0; k < n; k++) {
       const o = (k - (n - 1) / 2) * lw, stop = out === 2 ? o < 0 : out;
       box(G, f.ux, f.uz, s, s + .22, o - .4, o + .4, y, y + .72, BLACK, '', .02);
@@ -223,8 +239,10 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
 
   // ---- portal ----
   function* portal(a, all) {
-    const tu = a.tu, mt = tu.t === 2, g = ground(a.x, a.z), G = frame(a.x, a.z, a.y, a.ux, a.uz), { ux, uz } = a, out = [-ux, 0, -uz];
-    const w = a.w, W = tu.w, H = mt && !a.op ? 6.1 : cover(g - a.y, mt ? 6.1 : 4.9);
+    const tu = a.tu, mt = tu.t === 2, g = ground(a.x, a.z), { ux, uz } = a, out = [-ux, 0, -uz], m2 = a.wide || 0, mid = m2 / 2;
+    // two bores closer than their width share one wide face, centred between them
+    const G = frame(a.x - uz * mid, a.z + ux * mid, a.y, ux, uz);
+    const w = a.w + abs(m2), W = tu.w + abs(m2), H = mt && !a.op ? 6.1 : cover(g - a.y, mt ? 6.1 : 4.9);
     // face: half width, top, front plane; opening: half width
     const boxy = !mt || a.op, fh = boxy ? w / 2 + (mt ? .25 : .6) : W / 2 + 4.5, top = boxy ? max(H + .6, g + 1 - a.y) : 10, s0 = boxy ? -.8 : -1, h2 = boxy ? w / 2 - (mt ? .02 : -.2) : W / 2 - .1;
     const seed = a.x * .37 + a.z * .11, stone = mt && L(tu) < 2200 && !/^(홍지문|정릉|우면산|월드컵)/.test(tu.nm || '');
@@ -291,10 +309,10 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     for (const y of [.75, 1.3]) box(G, ux, uz, s0 + .1, s0 + .15, -cw + .1, cw - .1, top + y, top + y + .05, [.10, .22, .14], 'lr');
     yield;
     // twin bore: from outside, the bore on the right is the one to enter (right-hand traffic)
-    let twin = null, td = 60; for (const b of all) if (b !== a && b.t === a.t && b.tu !== tu) { const d = hypot(b.x - a.x, b.z - a.z); if (d < td && b.ux * ux + b.uz * uz > .8) { td = d; twin = b; } }
+    let twin = null, td = 60; for (const b of all) if (b !== a && b.t === a.t && b.tu !== tu && b.tu !== a.mate?.tu) { const d = hypot(b.x - a.x, b.z - a.z); if (d < td && b.ux * ux + b.uz * uz > .8) { td = d; twin = b; } }
     const side = twin ? (twin.x - a.x) * -uz + (twin.z - a.z) * ux : 0, exit = twin ? (side > 0 ? 1 : 0) : 2;
     a.exit = exit;
-    if (mt && H > 5.4 && top > H + 1) { box(G, ux, uz, s0 - .62, s0 - .5, -h2 * .8, h2 * .8, H + .98, H + 1.06, STEEL, ''); signals(G, a, W / 2, min(top - .75, H + .3), exit, s0 - .72); }
+    if (mt && H > 5.4 && top > H + 1) { box(G, ux, uz, s0 - .62, s0 - .5, -h2 * .8, h2 * .8, H + .98, H + 1.06, STEEL, ''); signals(G, a, W / 2, min(top - .75, H + .3), m2 ? 2 : exit, s0 - .72); }
     // planted top, only over the natural ground behind the face
     const m = mt ? Math.round(cw * 1.5) : 0; // a street runs over an underpass
     for (let k = 0; k < m; k++) {
@@ -375,6 +393,14 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       if (a.tu.t === 8 || !a.tu.ends[0] || !a.tu.ends[1]) { a.plain = true; continue; }
       // two bores joined under ground: no face between them
       a.face = !portals.some(b => b !== a && b.tu !== a.tu && hypot(b.x - a.x, b.z - a.z) < 4 && b.ux * a.ux + b.uz * a.uz < -.5);
+    }
+    for (const tu of tunnels) if (tu.ends) tu.pair = tu.t === 2 ? borePair(tunnels, tu) : null;
+    for (const a of portals) if (!a.plain && a.tu.pair && !a.mate) for (const b of portals) {
+      if (b.plain || b.tu.P !== a.tu.pair.P || b.ux * a.ux + b.uz * a.uz < .8) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, o = -dx * a.uz + dz * a.ux, s = dx * a.ux + dz * a.uz;
+      if (abs(o) > a.tu.w + 1 || abs(s) > 14) continue;
+      a.mate = b; b.mate = a; const front = s >= 0 ? a : b, back = s >= 0 ? b : a;
+      front.wide = front === a ? o : -((a.x - b.x) * b.uz - (a.z - b.z) * b.ux); back.face = false;
     }
   }
   return {
