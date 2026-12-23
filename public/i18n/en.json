@@ -2866,6 +2866,7 @@
   "⚖️ 균형발전 배분 (부족한 지역 우선)": "⚖️ Balanced development (needy regions first)",
   "⚖️ 취약 지역 우선 배분": "⚖️ Priority for underserved areas",
   "⚙️ AI 추론 연결(Nemotron) 및 연구 데이터 내보내기": "⚙️ AI inference connection (Nemotron) and research data export",
+  "📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)": "📱 This phone ran short of memory, so fewer far buildings are kept (pick a quality in Menu, Settings to undo)",
   "⚙️ 화면이 끊겨 화질을 한 단계 낮췄습니다 (메뉴, 설정)": "⚙️ Frames were dropping, so quality was lowered one step (Menu, Settings)",
   "⚙️ 화질: {0}": "⚙️ Quality: {0}",
   "⚠️ 함께하기 모듈을 받지 못했어요": "⚠️ Couldn't load the Together module",
