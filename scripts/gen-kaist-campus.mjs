@@ -366,6 +366,7 @@ async function main() {
   for (const b of data.b) {
     if (!b.in) continue;
     if (!b.n) { skipped.push(b.osm); continue; }
+    if (b.d === 'E1') continue; // the gatehouse stands in models/heroes/daejeon-kaist-main-gate.glb
     const K = { hAt, tier: 'mid', scene: { background: new T.Color('#bcd7ee'), add() {} }, renderer: { shadowMap: { enabled: false } }, onFrame() {}, buildings: [] };
     const F = win.KaistCampusFacades(K), fp = F.footprint(b);
     const p = (fp?.outer || b.p).slice(), holes = (fp?.holes || b.holes || []).map(h => h.slice());

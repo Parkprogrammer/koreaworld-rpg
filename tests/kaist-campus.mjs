@@ -11,7 +11,10 @@ const world = json('public/data/world-static.json'), meta = json('public/data/la
 const heroes = new Map(world.heroLandmarks.map(h => [h.id, h])), metas = new Map(meta.map(m => [m.id, m]));
 const campus = landmarks.find(l => l.meta), buildings = landmarks.filter(l => !l.meta);
 assert.ok(buildings.length >= 120, 'the campus lost buildings');
-assert.ok(!heroes.has('daejeon-kaist-main-gate'), 'the generic gate would stand inside the campus');
+// The main gate is a model of its own and brings the gatehouse (E1).
+const gate = heroes.get('daejeon-kaist-main-gate'), north = 110574, east = 111320 * Math.cos(gate.lat * Math.PI / 180);
+assert.ok(!heroes.has('kaist-e1'), 'the gatehouse would stand twice');
+for (const { hero } of buildings) for (const [lat, lon] of hero.exclusionPoly) assert.ok(Math.hypot((lat - gate.lat) * north, (lon - gate.lon) * east) > gate.exclusionRadius, `${hero.id} stands in the main gate`);
 assert.equal(new Set(landmarks.map(l => l.hero.name)).size, landmarks.length, 'duplicate names');
 
 const glb = readFileSync('public/' + campus.meta.glb), doc = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
