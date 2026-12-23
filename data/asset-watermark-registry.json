@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2272,
-  "layer2Assets": 2167,
+  "totalAssets": 2275,
+  "layer2Assets": 2170,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -52161,6 +52161,129 @@
       "matchRate": 0.999459,
       "zScore": 42.9302,
       "tris": 13013
+    },
+    {
+      "path": "models/heroes/dong-seoul-terminal.glb",
+      "watermarkId": "models/heroes/dong-seoul-terminal.glb",
+      "sha256": "8e80c73334dffa97f2a76170524bd16e7684a676ae7db129def28681ae24a7ff",
+      "bytes": 527768,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1705,
+      "matchedBits": 1691,
+      "matchRate": 0.991789,
+      "zScore": 40.6135,
+      "tris": 11974,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018005920590838343,
+            0.0018005920590838343,
+            0.0018005920590838343
+          ],
+          "t": [
+            0.40000152587890625,
+            17.60025978088379,
+            -2.075267791748047
+          ]
+        },
+        {
+          "s": [
+            0.001740448671413646,
+            0.001740448671413646,
+            0.001740448671413646
+          ],
+          "t": [
+            0.31987762451171875,
+            19.325200647115707,
+            -2.7972946166992188
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/nambu-terminal.glb",
+      "watermarkId": "models/heroes/nambu-terminal.glb",
+      "sha256": "14547f703ebf1fd550f7312427755b3703ce64b538a955a08790119dc6d7b2fd",
+      "bytes": 432732,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1287,
+      "matchedBits": 1227,
+      "matchRate": 0.95338,
+      "zScore": 32.5298,
+      "tris": 10150,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002199621477347398,
+            0.002199621477347398,
+            0.002199621477347398
+          ],
+          "t": [
+            -3.9350051879882812,
+            4.049554347991943,
+            -16.000205039978027
+          ]
+        },
+        {
+          "s": [
+            0.002101144497564897,
+            0.002101144497564897,
+            0.002101144497564897
+          ],
+          "t": [
+            -1.0689430236816406,
+            6.499895334243774,
+            -18.901460647583008
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/suseo-station.glb",
+      "watermarkId": "models/heroes/suseo-station.glb",
+      "sha256": "97114e1a8f671c849e317c0a2845db28c1d2a94e8099fa4761c790d5b40418ab",
+      "bytes": 575740,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1764,
+      "matchedBits": 1723,
+      "matchRate": 0.976757,
+      "zScore": 40.0476,
+      "tris": 13865,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0028386301279366317,
+            0.0028386301279366317,
+            0.0028386301279366317
+          ],
+          "t": [
+            -1.864480972290039,
+            7.64484965801239,
+            -10.776607513427734
+          ]
+        },
+        {
+          "s": [
+            0.002738702568976004,
+            0.002738702568976004,
+            0.002738702568976004
+          ],
+          "t": [
+            -2.8687992095947266,
+            7.609999179840088,
+            -8.462242126464844
+          ]
+        }
+      ]
     }
   ]
 }
