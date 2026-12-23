@@ -169,7 +169,9 @@ async function write({ M, ox, oy, oz }, id) {
 
 function register({ A, coll, far, oy }, id, reach) {
   const file = path.join(ROOT, 'public/data/landmarks-meta.json'), L = JSON.parse(fs.readFileSync(file, 'utf8')), i = L.meta.findIndex(m => m.id === id), R = Math.ceil(reach);
-  L.meta[i] = { ...L.meta[i], r: R, near: R + 700, coll }; L.farShapes[id] = far; fs.writeFileSync(file, JSON.stringify(L));
+  L.meta[i] = { ...L.meta[i], r: R, near: R + 700, coll: JSON.parse(JSON.stringify(coll)) }; L.farShapes[id] = JSON.parse(JSON.stringify(far));
+  // Other landmarks hold -0, which JSON.stringify alone would turn into 0
+  fs.writeFileSync(file, JSON.stringify(L, (_, v) => Object.is(v, -0) ? '__NEG_ZERO__' : v).replaceAll('"__NEG_ZERO__"', '-0'));
   // world-static.json is laid out by hand elsewhere: change only our own values
   const ws = path.join(ROOT, 'public/data/world-static.json'); let s = fs.readFileSync(ws, 'utf8'); const at = s.indexOf(`"id": "${id}"`), end = s.indexOf('}', at); let e = s.slice(at, end);
   const put = (k, v) => { e = e.replace(new RegExp(`("${k}": )("[^"]*"|-?[\\d.]+)`), (_, q) => q + JSON.stringify(v)); };
