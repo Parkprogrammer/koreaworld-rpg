@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "gongju-jungdong-cathedral",
+  "name": "공주 중동성당",
+  "gu": "충남 공주시",
+  "lat": 36.454967,
+  "lon": 127.1274,
+  "h": 27.67,
+  "exclusionRadius": 21,
+  "exclusionOutline": [
+   [
+    17.5,
+    -8.1
+   ],
+   [
+    14.82,
+    12.43
+   ],
+   [
+    -18.41,
+    8.08
+   ],
+   [
+    -15.72,
+    -12.45
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 40.54,
+ "meta": {
+  "id": "gongju-jungdong-cathedral",
+  "r": 21,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/gongju-jungdong-cathedral.glb",
+  "ry": -1.701,
+  "coll": [
+   [
+    -6.6,
+    6.6,
+    -10.5,
+    11.4,
+    12
+   ],
+   [
+    -8.4,
+    8.4,
+    -10.7,
+    -4.8,
+    11
+   ],
+   [
+    -4,
+    4,
+    -15.4,
+    -10.4,
+    10
+   ],
+   [
+    -2.8,
+    2.8,
+    10.4,
+    15.6,
+    24
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.454967,
+  127.1274,
+  24,
+  "실제 건물 공주 중동성당"
+ ],
+ "i18n": {
+  "공주 중동성당": "Gongju Jungdong Cathedral",
+  "충남 공주시": "Gongju, Chungnam"
+ }
+}

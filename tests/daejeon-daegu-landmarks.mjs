@@ -50,8 +50,8 @@ function checkTower({ id, name, enName, gu, h, maxTris, maxBytes }) {
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(1) };
 }
 
-const tower83 = checkTower({
-  id: 'daegu-83-tower', name: '대구 83타워', enName: 'Daegu 83 Tower',
-  gu: '대구 달서구', h: 202, maxTris: 2000, maxBytes: 80000
+const hanbit = checkTower({
+  id: 'daejeon-hanbit-tower', name: '대전 한빛탑', enName: 'Daejeon Hanbit Tower',
+  gu: '대전 유성구', h: 93, maxTris: 2000, maxBytes: 80000
 });
-console.log('[PASS] Daegu regional tower (83 Tower)', tower83);
+console.log('[PASS] Daejeon regional tower (Hanbit Tower)', hanbit);

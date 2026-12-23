@@ -1,0 +1,88 @@
+{
+ "hero": {
+  "id": "station-city-jecheon",
+  "name": "제천역 역사",
+  "gu": "충북 제천시",
+  "lat": 37.127871,
+  "lon": 128.205532,
+  "h": 18.6,
+  "exclusionRadius": 41,
+  "exclusionOutline": [
+   [
+    25.93,
+    19.9
+   ],
+   [
+    -2.44,
+    7.67
+   ],
+   [
+    -6.08,
+    16.11
+   ],
+   [
+    -35.75,
+    3.08
+   ],
+   [
+    -19.9,
+    -35.16
+   ],
+   [
+    -3.6,
+    -32.04
+   ],
+   [
+    20.28,
+    -21.75
+   ],
+   [
+    38.77,
+    -9.84
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 243.18,
+ "meta": {
+  "id": "station-city-jecheon",
+  "r": 41,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.25,
+  "glb": "models/heroes/station-city-jecheon.glb",
+  "ry": 2.7342,
+  "coll": [
+   [
+    -29.8,
+    30.6,
+    -6.8,
+    19.9,
+    16.4
+   ],
+   [
+    3,
+    29.5,
+    -11.3,
+    -6.8,
+    12.2
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  37.127871,
+  128.205532,
+  44,
+  "실제 건물 제천역 역사"
+ ],
+ "i18n": {
+  "제천역 역사": "Jecheon Train Station",
+  "충북 제천시": "Jecheon, Chungbuk"
+ }
+}

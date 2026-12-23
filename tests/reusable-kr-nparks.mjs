@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { bespokeSites } from './helpers/bespoke-sites.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats } from '../public/contribute/asset-checks.mjs';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { getManifestOrigin } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 
@@ -155,12 +155,15 @@ for (const spec of EXPECTED_ARCHETYPES) {
 
 // 2) Verify declarative placement catalog across all 23 official South Korean National Parks.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/nparks.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-nparks');
 assert.equal(catalog.testFile, 'tests/reusable-kr-nparks.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'nparks.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 23, `nparks.json: expected 23 official national parks, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 23, `nparks.json: expected 23 official national parks, got ${catalog.landmarks.length}`);
 
-const foundParks = catalog.landmarks.map(e => e.park);
+// Juwangsan has its own model, so its id stands for the park.
+const foundParks = [...catalog.landmarks.map(e => e.park), ...('npark-juwangsan-daejeonsa' in (catalog.own || {}) ? ['juwangsan'] : [])];
 assert.deepEqual([...foundParks].sort(), [...EXPECTED_23_PARKS].sort(), 'nparks.json: park set does not match all 23 official South Korean National Parks');
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
@@ -172,9 +175,10 @@ const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2
 
 const existingHeroes = Array.isArray(worldStatic.heroLandmarks) ? worldStatic.heroLandmarks : [];
 const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
-assert.equal(catalogIdSet.size, 23, 'nparks.json: duplicate landmark IDs detected');
+assert.equal(catalogIdSet.size + own.length, 23, 'nparks.json: duplicate landmark IDs detected');
 
 const variantCounts = { iljumun: 0, visitor: 0, trailhead: 0 };
+for (const variant of own) variantCounts[variant]++;
 const seenNames = new Set();
 const seenI18n = new Map();
 let minHeroClearance = Infinity;
@@ -253,7 +257,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
   for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id) || bespokeSites.has(h.id)) continue;
+    if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     assert.ok(d >= 250, `${id} vs existing ${h.id}: distance ${d.toFixed(1)} m < 250 m`);
@@ -268,15 +272,15 @@ const registeredInMeta = (metaDoc.meta || []).filter(m => catalogIdSet.has(m.id)
 const isIntegrated = registeredInWorld > 0 || registeredInMeta > 0;
 
 if (isIntegrated) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
-    if (bespokeSites.has(id)) continue;
     const wMatches = existingHeroes.filter(h => h.id === id);
     const mMatches = (metaDoc.meta || []).filter(m => m.id === id);
     assert.equal(wMatches.length, 1, `${id}: expected 1 entry in world-static.json, got ${wMatches.length}`);
     assert.equal(typeof worldStatic.landmarkDemY?.[id], 'number', `${id}: missing landmarkDemY in world-static.json`);
     assert.equal(mMatches.length, 1, `${id}: expected 1 entry in landmarks-meta.json, got ${mMatches.length}`);
+    if (mMatches[0].glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(mMatches[0].glb, meta.glb, `${id}: landmarks-meta.json glb mismatch`);
     assert.equal(mMatches[0].scale, meta.scale, `${id}: landmarks-meta.json scale mismatch`);
     assert.equal(mMatches[0].ry, meta.ry, `${id}: landmarks-meta.json ry mismatch`);

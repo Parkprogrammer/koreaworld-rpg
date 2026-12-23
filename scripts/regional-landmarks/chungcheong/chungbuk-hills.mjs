@@ -7,9 +7,9 @@ import {
   letters, finishSite, toWorld, groundAt,
 } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'chungbuk-hills';
+const only = process.argv.slice(2), sites = {};
 const { sin, cos, PI, max, min, abs, floor, hypot, round, sign } = Math;
-const site = (b, o) => finishSite(b, { group, ...o });
+const site = (b, o) => finishSite(b, { ...o });
 const lerp = (a, c, t) => a + (c - a) * t;
 // Piecewise linear table [[t, a, b, ...], ...]
 const table = (T, t) => { let i = 0; while (i + 2 < T.length && T[i + 1][0] < t) i++; const A = T[i], B = T[i + 1], k = max(0, min(1, (t - A[0]) / (B[0] - A[0]))), s = k * k * (3 - 2 * k); return A.map((v, j) => (j ? lerp(v, B[j], s) : t)); };

@@ -1,0 +1,65 @@
+{
+ "hero": {
+  "id": "lib-national-sejong",
+  "name": "국립세종도서관",
+  "gu": "세종특별자치시",
+  "lat": 36.498856,
+  "lon": 127.268358,
+  "h": 26.5,
+  "exclusionRadius": 56,
+  "exclusionOutline": [
+   [
+    42.46,
+    -28.1
+   ],
+   [
+    12.58,
+    49.34
+   ],
+   [
+    -49.17,
+    25.51
+   ],
+   [
+    -19.31,
+    -51.92
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 34.03,
+ "meta": {
+  "id": "lib-national-sejong",
+  "r": 56,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/lib-national-sejong.glb",
+  "ry": -1.939,
+  "coll": [
+   [
+    -32.5,
+    32.5,
+    -26.4,
+    26.4,
+    18
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.498856,
+  127.268358,
+  59,
+  "실제 건물 국립세종도서관"
+ ],
+ "i18n": {
+  "국립세종도서관": "National Library of Korea, Sejong",
+  "세종특별자치시": "Sejong Special Self-Governing City"
+ }
+}

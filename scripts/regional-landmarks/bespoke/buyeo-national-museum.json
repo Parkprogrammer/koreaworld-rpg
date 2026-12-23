@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "buyeo-national-museum",
+  "name": "국립부여박물관",
+  "gu": "충남 부여군",
+  "lat": 36.27636,
+  "lon": 126.917546,
+  "h": 17.93,
+  "exclusionRadius": 55,
+  "exclusionOutline": [
+   [
+    -39.8,
+    -32.94
+   ],
+   [
+    33.04,
+    -42.84
+   ],
+   [
+    41.11,
+    16.62
+   ],
+   [
+    -31.72,
+    26.51
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 25.11,
+ "meta": {
+  "id": "buyeo-national-museum",
+  "r": 55,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/buyeo-national-museum.glb",
+  "ry": 0.135,
+  "coll": [
+   [
+    -32.8,
+    -1.2,
+    -36,
+    13.9,
+    14
+   ],
+   [
+    -1.2,
+    36.9,
+    -29.6,
+    13.9,
+    14
+   ],
+   [
+    -32.8,
+    -6.4,
+    13.9,
+    18.8,
+    14
+   ],
+   [
+    5.7,
+    36.9,
+    13.9,
+    19.8,
+    14
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.27636,
+  126.917546,
+  58,
+  "실제 건물 국립부여박물관"
+ ],
+ "i18n": {
+  "국립부여박물관": "Buyeo National Museum",
+  "충남 부여군": "Buyeo, Chungnam"
+ }
+}

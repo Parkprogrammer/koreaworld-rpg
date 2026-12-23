@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "sejong-presidential-archives",
+  "name": "대통령기록관",
+  "gu": "세종특별자치시",
+  "lat": 36.500284,
+  "lon": 127.271184,
+  "h": 29,
+  "exclusionRadius": 49,
+  "exclusionOutline": [
+   [
+    -43.88,
+    0.21
+   ],
+   [
+    16.99,
+    -40.45
+   ],
+   [
+    48.38,
+    6.52
+   ],
+   [
+    -12.49,
+    47.19
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 22.7,
+ "meta": {
+  "id": "sejong-presidential-archives",
+  "r": 49,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/sejong-presidential-archives.glb",
+  "ry": 0.589,
+  "coll": [
+   [
+    -36.2,
+    -7.6,
+    -23.8,
+    23.8,
+    26
+   ],
+   [
+    7.6,
+    36.2,
+    -23.8,
+    23.8,
+    26
+   ],
+   [
+    -7.6,
+    7.6,
+    -23.8,
+    22.8,
+    26
+   ],
+   [
+    -20,
+    -13.5,
+    28.2,
+    29.2,
+    1.9
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.500284,
+  127.271184,
+  52,
+  "실제 건물 대통령기록관"
+ ],
+ "i18n": {
+  "대통령기록관": "Presidential Archives",
+  "세종특별자치시": "Sejong Special Self-Governing City"
+ }
+}

@@ -5,7 +5,7 @@
 import { createHeritageBuilder, addPaljakRoof, addDancheongBand, addKoreanPine } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, ellipse, inset, outward, prism, flat, parapet, pane, rib, wallFrame, windows, windowsAll, lathe, tube, sheet, stairs, flagpole, letters, finishSite } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'daejeon-oldtown';
+const only = process.argv.slice(2), sites = {};
 const { sin, cos, PI, abs, min, max } = Math;
 const mk = (seed, o = {}) => createHeritageBuilder({ seed, emissive: [.72, .6, .38], waterOpts: { rough: .16, metal: .35 }, ...o });
 const box = (b, x0, x1, y0, y1, z0, z1, hex, o = {}) => prism(b, rect(x0, x1, z0, z1), y0, y1, hex, { bottom: y0 > .3, ...o });
@@ -54,7 +54,7 @@ sites['daejeon-korail-towers'] = async () => {
   for (const z of [-11, -3, 5]) tube(b, [[-40.2, -4, z], [-40.2, 4.7, z]], .3, '#d9dcdc', { sides: 8 });
   for (let z = -40; z <= 38; z += 6) tube(b, [[-43, -3.5, z], [-43, .8, z]], .13, '#8d9294', { sides: 6 });
   for (let i = 0; i < 3; i++) flagpole(b, -42, 18 + i * 2.6, 11, ['#f4f4f2', '#dfe8f4', '#e6efe4'][i]);
-  await finishSite(b, { group, id: 'daejeon-korail-towers', name: '대전역 철도기관사옥', en: 'Daejeon Station Twin Towers (Korail HQ)', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-korail-towers', name: '대전역 철도기관사옥', en: 'Daejeon Station Twin Towers (Korail HQ)', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.331469, lon: 127.4363089, ry: PI / 8, h: 150, near: 2200, night: 1, clear: -40,
     footprint: [[-34, -46], [-30, -90], [10.4, -90], [10, -52], [20.6, -52], [23.6, -9], [16, -1.5], [23.8, 13], [21, 43], [18.8, 84.6], [14.6, 87.6], [-10, 95.6], [-15, 92], [-24.2, 75], [-30.6, 68], [-29.4, 41], [-34, 15]],
     coll: [[-23.3, 15, -87, -47, 150], [-23.3, 15, 47, 87, 150], [-28, 10, -89, -44, 14], [-23.8, 20, 41, 84, 14], [-30, 20, -43.6, 41, 10]],
@@ -115,7 +115,7 @@ sites['daejeon-old-chungnam-office'] = async () => {
     const L = [[s * 12, 24.5], [s * 40, 24.5], [s * 40, 37], [s * 12, 37]]; prism(b, L, -4, .35, '#8d8a80', { roofHex: '#5f7442' });
     for (const [x, z, k] of [[18, 31, .95], [29, 30, 1.15], [36.5, 32, .85]]) addKoreanPine(b, { x: s * x, z, y: .3, scale: k, seed: x + s, detail: 'low' });
   }
-  await finishSite(b, { group, id: 'daejeon-old-chungnam-office', name: '대전 근현대사전시관 구 충남도청', en: 'Daejeon Modern History Exhibition Hall (Former Chungnam Provincial Office)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-old-chungnam-office', name: '대전 근현대사전시관 구 충남도청', en: 'Daejeon Modern History Exhibition Hall (Former Chungnam Provincial Office)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
     lat: 36.326781, lon: 127.420794, ry: 1.9933, near: 1600, clear: -14,
     footprint: [[-47.6, 20], [-47.6, -39.4], [-34.8, -39.4], [-34.8, -17.8], [-27, -17.8], [-13, -12], [13, -12], [25.2, -12], [25.2, -42.6], [46.2, -42.6], [47, 20], [10, 21], [8, 29], [-8, 29], [-10, 21]],
     coll: [[-46.4, 46.4, 6, 19.9, 13.4], [-47.3, -35, -38.9, 6, 13.4], [30, 46, -42, 6, 13.4], [-14, 13.6, -4.6, 6, 13.4], [-9.6, 9.6, 19.9, 20.8, 13.4], ...[-6.3, -2.1, 2.1, 6.3].map(x => [x - .6, x + .6, 27, 28.2, 5.8])],
@@ -167,7 +167,7 @@ sites['terminal-daejeon'] = async () => {
   // Roof plant, skylight and parking ramp house.
   for (const [x0, x1, z0, z1, y, h] of [[-100, -76, 10, 30, hW, 4], [-60, -40, -8, 16, hW, 3.2], [-34, -20, 40, 62, hW, 4.4], [30, 48, -50, -30, hE, 3.6], [28, 40, -14, -2, hE, 4.2]]) { box(b, x0, x1, y, y + h, z0, z1, '#a7abaa'); for (let x = x0 + 2; x < x1 - 2; x += 4) box(b, x, x + 2.4, y + h, y + h + 1, z0 + 2, z1 - 2, shade); }
   for (let i = 0; i < 9; i++) { const z = 44 + i * 4.5; b.pushQuad(GLASS, [-86, hW + .1, z + 4.2], [-66, hW + .1, z + 4.2], [-66, hW + 2.4, z + 1.6], [-86, hW + 2.4, z + 1.6], '#7fa3b0'); b.pushQuad(WALL, [-66, hW + .1, z], [-86, hW + .1, z], [-86, hW + 2.4, z + 1.6], [-66, hW + 2.4, z + 1.6], shade); for (const [x, s] of [[-86, 1], [-66, -1]]) { const t = [[x, hW, z], [x, hW, z + 4.2], [x, hW + 2.4, z + 1.6]]; b.pushTri(WALL, ...(s > 0 ? t : t.reverse()), shade); } }
-  await finishSite(b, { group, id: 'terminal-daejeon', name: '대전 복합터미널', en: 'Daejeon Complex Bus Terminal', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { id: 'terminal-daejeon', name: '대전 복합터미널', en: 'Daejeon Complex Bus Terminal', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.3509, lon: 127.4372, ry: .4076, near: 1800, clear: -60,
     footprint: [[-119, -28], [-119, 108.8], [-88, 108.8], [-79, 97], [-24, 97], [-18, 108.4], [-10.8, 108.4], [-10.8, 12], [19, 12], [19, 26.4], [93.8, 26.8], [93.8, 8], [57.4, 7.6], [58.4, -78], [63, -78], [63.2, -98], [66, -106], [65, -118], [60, -122.4], [41, -122], [35, -114], [36, -103.8], [21.2, -98.8], [19, 4], [-10.8, 4], [-10.8, -27.4], [-21.8, -27], [-22.2, -43], [-27, -51], [-62, -53], [-69.4, -44.8], [-70, -28]],
     coll: [[-116, -80, -26, 107, hW], [-80, -11.4, -26, 95, hW], [-68, -23, -51, -26, hW], [-18, -11.4, 95, 108, hW], [20.6, 56.5, -98, 25, hE], [56.5, 92, 8.4, 25.6, hE], [37, 64, -121, -98, hE], [56, 62, -97, -79, hE], [-9.6, -8.4, 7, 9, 8.6], [16.4, 17.6, 7, 9, 8.6]],
@@ -194,7 +194,7 @@ sites['daejeon-jungang-market'] = async () => {
   sheet(b, (u, v) => { const p = arc(.4 + .2 * u, z0 + (z1 - z0) * v, .75); return p; }, 4, 1, '#a9b6b6', { thick: .06 });
   for (let k = 0; k <= 8; k++) for (const u of [.42, .58]) tube(b, [arc(u, z0 + .1 + (z1 - z0 - .2) * k / 8, .1), arc(u, z0 + .1 + (z1 - z0 - .2) * k / 8, .75)], .05, steel, { sides: 4 });
   for (const x of [-2.2, 2.2]) tube(b, [[x, -3.6, 21], [x, .8, 21]], .11, '#9da1a0', { sides: 6 });
-  await finishSite(b, { group, id: 'daejeon-jungang-market', name: '대전 중앙시장', en: 'Daejeon Jungang Market', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-jungang-market', name: '대전 중앙시장', en: 'Daejeon Jungang Market', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.329272, lon: 127.433277, ry: 1.979, near: 1100, clear: 0,
     footprint: rect(-4.6, 4.6, -19, 20), coll: [-1, 1].flatMap(s => [...Array.from({ length: 8 }, (_, k) => { const z = z0 + (z1 - z0) * k / 8; return [s * hw - .3, s * hw + .3, z - .3, z + .3, H]; })]),
     notes: 'Central market of Daejeon, covered shopping lanes between the stream and Daejeon-ro. The arcade stands at the Daejeon-ro end of a mapped market lane and follows its heading and the gap between the mapped shops. Which lane is covered, and the shape, size and colours of the roof are estimates. The shop signs are blank. Outlines from OpenStreetMap contributors (ODbL).' });
@@ -233,7 +233,7 @@ sites['daejeon-skyroad'] = async () => {
     coll.push([x - .34, x + .34, z - .34, z + .34, 11.5]);
   }
   letters(b, 'SKY ROAD', { x: xc, y: under + 1.78, z: z1 + .02, h: 1, hex: '#e9f2ff', bucket: LIT, depth: .12 });
-  await finishSite(b, { group, id: 'daejeon-skyroad', lines: true, name: '대전 으능정이 스카이로드', en: 'Daejeon Skyroad (Eunhaeng-dong LED Arcade)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-skyroad', lines: true, name: '대전 으능정이 스카이로드', en: 'Daejeon Skyroad (Eunhaeng-dong LED Arcade)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
     lat: 36.328407, lon: 127.428216, ry: 3.5716, near: 1800, night: .9, clear: -118,
     footprint: rect(-6.4, 4.6, -128, 77), coll,
     notes: 'LED screen 214 m long and 13.3 m wide over the Eunhaeng-dong shopping street, built May 2012 to August 2013 (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=5825). The street line and the free width between the mapped shops come from the map; the canopy starts near Jungang-ro. The height of about 20 m, the vault, the number, places and branching of the columns, the ribs, the lettering and the colours on the screen are estimates. The street below stays open, only the columns collide. Streets and outlines from OpenStreetMap contributors (ODbL).' });
@@ -275,7 +275,7 @@ sites['daejeon-mokcheok-bridge'] = async () => {
   }
   for (const [x, dir, z] of [[L + .06, [0, -1], -14.6], [-L - .06, [0, 1], 14.6]]) letters(b, '목척교', { x, y: .95, z, h: .3, hex: '#3d3b36', dir, depth: .02 });
   for (const x of [-17, 0, 17]) for (const s of [-1, 1]) box(b, x - .8, x + .8, -8, -1.4, s * 13 - 1.6, s * 13 + 1.6, '#a3a199');
-  await finishSite(b, { group, id: 'daejeon-mokcheok-bridge', lines: true, name: '대전 목척교', en: 'Mokcheokgyo Bridge, Daejeon', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-mokcheok-bridge', lines: true, name: '대전 목척교', en: 'Mokcheokgyo Bridge, Daejeon', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.329904, lon: 127.429177, ry: .436, near: 1500, night: 1.3, clear: -26,
     footprint: rect(-35, 35, -17, 17), coll,
     notes: 'Bridge of 73 m over Daejeoncheon, rebuilt with a sculpture in the 2010 stream restoration (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=2236). Six lanes, form taken from the cells of a tree trunk (https://www.seoul.co.kr/news/2010/05/03/20100503026003). Line and width of the road from the map. Height, curve and number of cells of the steel shells, railings, name stones, piers and night lighting are estimates. The game road itself crosses between the shells and is not changed. Streets from OpenStreetMap contributors (ODbL).' });
@@ -332,7 +332,7 @@ sites['memorial-daejeon-national-cemetery'] = async () => {
   // Curved memorial wall behind the tower.
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const g = j => { const a = -PI / 2 + s * (.36 + j * .125); return [[19 * cos(a), Z + 1 + 12.4 * sin(a)], [18.2 * cos(a), Z + 1 + 11.6 * sin(a)]]; }, [p, q] = [g(i), g(i + 1)], h = Y + 5.2 - i * .28; prism(b, [p[0], q[0], q[1], p[1]], -6, h, '#cbc7bb', { roofHex: '#a9a498' }); }
   for (const s of [-1, 1]) for (const z of [18, 27]) { const x = s * 11; box(b, x - .55, x + .55, -5, .4, z - .55, z + .55, stone); lathe(b, x, z, [[.3, .4], [.22, 1.7], [.5, 1.9], [.5, 2]], pale, { sides: 6, smooth: false }); lathe(b, x, z, [[.34, 2], [.34, 2.6]], '#ffe4ad', { sides: 6, bucket: LIT, smooth: false }); lathe(b, x, z, [[.75, 2.6], [.2, 3], [.02, 3.3]], stone, { sides: 6, smooth: false }); }
-  await finishSite(b, { group, id: 'memorial-daejeon-national-cemetery', name: '국립대전현충원', en: 'Daejeon National Cemetery', gu: '대전 유성구', enGu: 'Yuseong-gu, Daejeon',
+  await finishSite(b, { id: 'memorial-daejeon-national-cemetery', name: '국립대전현충원', en: 'Daejeon National Cemetery', gu: '대전 유성구', enGu: 'Yuseong-gu, Daejeon',
     lat: 36.369072, lon: 127.295695, ry: 1.058, near: 1800, town: false,
     footprint: [[-25, 14], [-25, -14], [-24, -64], [-12, -77], [12, -77], [24, -64], [25, -14], [25, 14], [8.4, 17.6], [-8.4, 17.6]],
     coll: [[-12.9, -7.9, -6.6, 6.6, 8], [7.9, 12.9, -6.6, 6.6, 8], ...[-2.7, 2.7].flatMap(x => [-6.6, 6.6].map(z => [x - .45, x + .45, z - .45, z + .45, 6.5])), [-24.4, -20, -7, 7, 4], [20, 24.4, -7, 7, 4], [-6.6, 6.6, c0 - 2.2, c0 + 2.2, 31], [-5.2, 5.2, c0 + 3, c0 + 5.6, 3.3], [-2.4, 2.4, Z + 6.6, Z + 7.8, 2.5], ...[-1, 1].flatMap(s => [[s * 13 - 4.5, s * 13 + 4.5, Z - 10, Z - 6.6, 6]])],
@@ -381,7 +381,7 @@ sites['zoo-daejeon-bomunsan'] = async () => {
   }
   for (let i = 0; i < 4; i++) flagpole(b, 21 + i * 2, 8 + i * .9, 8, [orange, teal, green, '#d9c06a'][i]);
   coll.push([-34, -27.8, 4, 24, 6], [30, 36, 10.5, 21, 5], [30, 33.5, 21, 25.3, 5]);
-  await finishSite(b, { group, id: 'zoo-daejeon-bomunsan', name: '대전 보문산 동물원 광장', en: 'Daejeon Bomunsan Zoo Plaza', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
+  await finishSite(b, { id: 'zoo-daejeon-bomunsan', name: '대전 보문산 동물원 광장', en: 'Daejeon Bomunsan Zoo Plaza', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
     lat: 36.288654, lon: 127.39697, ry: -2.244, near: 1300, town: false,
     footprint: [[-34.6, 24.8], [-34.8, 3.2], [-20.8, -3], [20.8, -3], [29.6, 8.4], [36, 13], [37.2, 16.2], [36, 21], [34, 25.8], [29.8, 25.8], [20.8, 3], [-20.8, 3], [-24.8, 14], [-27.2, 24.6]], coll,
     notes: 'Main entrance of Daejeon O-World, the zoo and theme park on Bomunsan. No source on the look of the gate was found. The 40.5 m long and 3 m wide entrance canopy and the two small houses in front stand on their mapped outlines, and the park lies behind them. What each of the mapped parts is was inferred from their layout. The wave of the canopy, masts, centre piers, ring and globe, sign text, animal figures, colours and heights are estimates and not the park logo. Outlines from OpenStreetMap contributors (ODbL).' });

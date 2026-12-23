@@ -1,0 +1,65 @@
+{
+ "hero": {
+  "id": "cablecar-jecheon-cheongpung",
+  "name": "제천 청풍호반 케이블카",
+  "gu": "충북 제천시",
+  "lat": 37.001219,
+  "lon": 128.166568,
+  "h": 20,
+  "exclusionRadius": 43,
+  "exclusionOutline": [
+   [
+    -26.13,
+    30.59
+   ],
+   [
+    -19.65,
+    -35.09
+   ],
+   [
+    30.5,
+    -30.16
+   ],
+   [
+    24.04,
+    35.53
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 160.43,
+ "meta": {
+  "id": "cablecar-jecheon-cheongpung",
+  "r": 45,
+  "far": false,
+  "near": 2200,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/cablecar-jecheon-cheongpung.glb",
+  "ry": 1.4726,
+  "coll": [
+   [
+    -29,
+    29,
+    -13.6,
+    18.5,
+    9
+   ]
+  ],
+  "yOff": 7.4
+ },
+ "treeClear": [
+  37.001219,
+  128.166568,
+  46,
+  "실제 건물 제천 청풍호반 케이블카"
+ ],
+ "i18n": {
+  "제천 청풍호반 케이블카": "Jecheon Cheongpung Lake Cablecar",
+  "충북 제천시": "Jecheon, Chungbuk"
+ }
+}

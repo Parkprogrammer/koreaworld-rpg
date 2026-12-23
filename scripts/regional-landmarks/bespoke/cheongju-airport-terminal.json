@@ -1,0 +1,97 @@
+{
+ "hero": {
+  "id": "cheongju-airport-terminal",
+  "name": "청주국제공항 여객터미널",
+  "gu": "충북 청주시",
+  "lat": 36.72188,
+  "lon": 127.496,
+  "h": 23.92,
+  "exclusionRadius": 112,
+  "exclusionOutline": [
+   [
+    102.69,
+    -39.6
+   ],
+   [
+    -62.36,
+    91.85
+   ],
+   [
+    -69.34,
+    83.09
+   ],
+   [
+    -61.91,
+    77.17
+   ],
+   [
+    -74.24,
+    61.68
+   ],
+   [
+    -69.16,
+    57.63
+   ],
+   [
+    -103.11,
+    15
+   ],
+   [
+    -76.36,
+    -6.31
+   ],
+   [
+    -82.27,
+    -13.74
+   ],
+   [
+    16.52,
+    -92.42
+   ],
+   [
+    57.56,
+    -40.09
+   ],
+   [
+    84.94,
+    -61.89
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 54.62,
+ "meta": {
+  "id": "cheongju-airport-terminal",
+  "r": 112,
+  "far": false,
+  "near": 1600,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/cheongju-airport-terminal.glb",
+  "ry": -2.4691,
+  "coll": [
+   [
+    -63.8,
+    63.8,
+    -23.6,
+    20,
+    20
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.72188,
+  127.496,
+  115,
+  "실제 건물 청주국제공항 여객터미널"
+ ],
+ "i18n": {
+  "청주국제공항 여객터미널": "Cheongju International Airport Terminal",
+  "충북 청주시": "Cheongju, Chungbuk"
+ }
+}

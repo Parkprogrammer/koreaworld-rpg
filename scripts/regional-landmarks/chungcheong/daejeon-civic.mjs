@@ -70,7 +70,7 @@ sites['civic-daejeon-city-hall'] = async () => {
   doors(b, -18, -8, 19.8, 2.8); doors(b, -4, 6, 18.8, 2.8);
   for (let i = 0; i < 5; i++) flagpole(b, 24 + i * 2.6, 27, 12, ['#f4f4f2', '#dfe8f4', '#f4f4f2', '#cfe5d4', '#f4f4f2'][i]);
   for (let i = 0; i < 9; i++) tube(b, [[-25 + i * 5, -2, 33], [-25 + i * 5, .7, 33]], .13, '#77797a', { sides: 6 });
-  await finishSite(b, { group: 'daejeon-civic', id: 'civic-daejeon-city-hall', name: '대전광역시청', en: 'Daejeon Metropolitan City Hall', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  await finishSite(b, { id: 'civic-daejeon-city-hall', name: '대전광역시청', en: 'Daejeon Metropolitan City Hall', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.350415, lon: 127.385031, ry: 0, footprint: [[-76, -39], [63.5, -39], [64, 5.5], [47.5, 5.5], [47.5, 30], [-76, 30]], coll: [{ pts: pts(pod), h: 13.2 }, [-64, 52, -23, 3, 86]],
     notes: 'Podium outline and heading are the mapped building. Two basement and 21 upper floors, each split into an east and a west side with the shared part between them, and public rooms on floors 2, 3 and 20: city floor guide, https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=1848. Tower widths, height, crown, window rhythm, colours, entrance canopy and night lighting are estimates. Hand-drawn lettering, no imagery or logos.' });
 };
@@ -126,7 +126,7 @@ sites['daejeon-government-complex'] = async () => {
   box(b, -8, 8, 58.2, 59.4, -12, 1.7, '#8f8c85'); letters(b, '정부대전청사', { y: .35, z: 59.4, h: 1, hex: '#efece2', depth: .08 });
   for (let i = 0; i < 5; i++) flagpole(b, -7 + i * 3.4, 56, 13, ['#dfe8f4', '#f4f4f2', '#f4f4f2', '#cfe5d4', '#dfe8f4'][i]);
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tube(b, [[s * 4.5, -4, 36 + i * 4], [s * 4.5, .75, 36 + i * 4]], .14, '#77797a', { sides: 6 });
-  await finishSite(b, { group: 'daejeon-civic', id: 'daejeon-government-complex', name: '정부대전청사', en: 'Government Complex Daejeon', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-government-complex', name: '정부대전청사', en: 'Government Complex Daejeon', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.361268, lon: 127.384903, ry: 0, footprint: [[-41, -75], [0, -45], [41, -75], [73, -42], [40, 0], [73, 43], [41, 75], [9, 60.5], [-9, 60.5], [-41, 75], [-73, 41], [-40, 0], [-73, -43]],
     coll: [...T.map(P => ({ pts: pts(P), h: 90 })), { pts: pts(hall), h: 19 }], notes: 'The four towers and the hall between them stand on their mapped outlines, turned 45 degrees to the streets. Four main buildings of 20 floors, completed in December 1997: https://en.wikipedia.org/wiki/Government_Complex,_Daejeon. Grey exterior: https://m.go.seoul.co.kr/news/2018/01/29/20180129029004. About 95 m is the height of the map data. Facade rhythm, crown, hall roof, links, colours of glass and the forecourt wall are estimates. Hand-drawn lettering, no emblems.' });
 };
@@ -163,7 +163,7 @@ sites['arts-daejeon-center'] = async () => {
   for (const x of [-32, -19, -6]) doors(b, x, x + 7, 56.35, 2.9);
   letters(b, '대전예술의전당', { x: 44, y: 11.75, z: 36.6, h: 1.8, bucket: LIT, hex: '#5d6a70', depth: .25, dir: [.9954, -.0958] });
   prism(b, [[32, 37.75], [56, 35.44], [56, 34.9], [32, 37.2]], 10.4, 14, '#dedbd3');
-  await finishSite(b, { group: 'daejeon-civic', id: 'arts-daejeon-center', name: '대전예술의전당', en: 'Daejeon Arts Center', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  await finishSite(b, { id: 'arts-daejeon-center', name: '대전예술의전당', en: 'Daejeon Arts Center', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.366591, lon: 127.383584, ry: 0, town: false, yOff: 1, footprint: [[-47, 74], [-47, 47.5], [-59, 47.5], [-40, -2], [-40, -18], [-48, -27], [10, -67], [33, -56.5], [96, -56], [68, -22], [68, 37], [20, 41], [22, 74]],
     coll: [{ pts: pts(P), h: 10.4 }, [-33, 13, -36, 34, 21]], notes: 'Stands on the mapped outline. A 1,546 seat hall with a full stage and a 634 seat second hall: https://www.daejeon.go.kr/english/EngContentsHtmlView.do?menuSeq=7049. No published text describes the exterior, so the massing of the halls, the swept roof, glazing, columns, entrance side, heights and colours are estimates from that programme and the outline. Hand-drawn lettering, no imagery.' });
 };
@@ -195,7 +195,7 @@ sites['daejeon-museum-of-art'] = async () => {
   // plaza in front of the lobby
   box(b, -12, 15.5, 19.5, 36, -14, .02, '#b4afa4'); stairs(b, -12, 15.5, 36, -2.4, .02, '#bdb8ad');
   doors(b, 1.4, 9.4, 27.62, 2.8); box(b, -1, 11.8, 25, 32, 3.7, 4.1, '#e2dfd6', { bottom: true }); for (const x of [-.4, 11.2]) tube(b, [[x, 0, 31.4], [x, 3.7, 31.4]], .16, '#8b9092', { sides: 8 });
-  await finishSite(b, { group: 'daejeon-civic', id: 'daejeon-museum-of-art', name: '대전시립미술관', en: 'Daejeon Museum of Art', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-museum-of-art', name: '대전시립미술관', en: 'Daejeon Museum of Art', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.366836, lon: 127.38572, ry: 0, town: false, yOff: -1, footprint: [[-46, -33], [43.5, -33], [43.5, 32], [17, 39], [-13, 39], [-36, 22], [-46, -3]],
     coll: [{ pts: pts(P), h: 11.5 }, { pts: pts(drum), h: 12.4 }], notes: 'Stands on the mapped outline. Opened on 15 April 1998 with about 8,400 m2 of floor and five exhibition halls: https://en.wikipedia.org/wiki/Daejeon_Museum_of_Art and https://encykorea.aks.ac.kr/Article/E0069284. No published text describes the exterior, so the stone colour, gallery blocks, skylights, round lobby front, heights and entrance side are estimates. Hand-drawn lettering, no artworks or imagery.' });
 };
@@ -232,7 +232,7 @@ sites['daejeon-leeungno-museum'] = async () => {
   const pine = (x, z, h) => { tube(b, [[x, -1, z], [x + .3, h * .45, z + .15], [x - .1, h * .8, z]], .17, '#6e4f3c', { sides: 6 });
     for (const [dx, y, dz, r] of [[0, h, 0, 1.5], [1.1, h * .82, .5, 1.25], [-1, h * .74, -.5, 1.2]]) sheet(b, (u, v) => { const a = u * 2 * Math.PI, p = (v - .5) * Math.PI; return [x + dx - r * Math.cos(p) * Math.cos(a), y + r * .5 * Math.sin(p), z + dz + r * Math.cos(p) * Math.sin(a)]; }, 9, 4, (u, v) => (v > .5 ? '#4d6a45' : '#36503a')); };
   pine(10, 1, 7); pine(9.6, 11, 5.6); pine(27.6, 13.4, 6.2); pine(15.6, 14, 5); pine(-26.6, 5, 5);
-  await finishSite(b, { group: 'daejeon-civic', id: 'daejeon-leeungno-museum', name: '이응노미술관', en: 'Lee Ungno Museum', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  await finishSite(b, { id: 'daejeon-leeungno-museum', name: '이응노미술관', en: 'Lee Ungno Museum', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.366902, lon: 127.387023, ry: 0, yOff: 1.5, footprint: rect(-30.5, 30.5, -17.5, 23), coll: [[-24, 2, -11, 8, 8.2], [2, 11, -11, -4, 5.2], [11, 25, -11, 4, 7.2], ...W],
     notes: 'Site outline from the map. Architect Laurent Beaudouin: https://en.wikipedia.org/wiki/Lee_Ungno_Museum. One basement and two upper floors, 1,139.87 m2 building area, 1,703.20 m2 of floor, mostly glazed walls, a lattice ceiling and a roof that filters daylight, walls and courtyards of the Korean house: https://junglim.com/en/?p=2367 and https://artsandculture.google.com/story/pwXBSDJCA1gHIw. White colour, heights, positions of the walls and courts, water and pines are estimates. Hand-drawn lettering, no artworks.' });
 };
@@ -261,7 +261,7 @@ sites['hospital-cnuh-daejeon'] = async () => {
   box(b, 4, 27, 34, 46, 4.9, 5.7, '#e3e1da', { bottom: true }); for (const x of [6, 15.5, 25]) tube(b, [[x, -7, 44.4], [x, 4.9, 44.4]], .4, '#d5d2ca', { sides: 10 });
   { const f = wallFrame([27, 46], [4, 46]); pane(b, f, .3, f.L - .3, 5.1, 5.5, .04, '#5f8f9b', LIT); }
   box(b, 5.9, 27, 35, 46.5, -9, .02, '#aeaba3'); stairs(b, 6, 27, 46.5, -2.2, .02, '#b8b5ad'); doors(b, 7.5, 13.5, 35.1, 2.8); doors(b, 16, 22, 35.1, 2.8);
-  await finishSite(b, { group: 'daejeon-civic', id: 'hospital-cnuh-daejeon', name: '충남대학교병원', en: 'Chungnam National University Hospital', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
+  await finishSite(b, { id: 'hospital-cnuh-daejeon', name: '충남대학교병원', en: 'Chungnam National University Hospital', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
     lat: 36.316853, lon: 127.415395, ry: Math.PI, yOff: -.6, footprint: [[-64.5, 44], [-64.5, -5.5], [-54.5, -5.5], [-54.5, -24], [-16, -24.3], [-14, -37.4], [12.8, -35.6], [13, -18], [50.6, -19.2], [51.2, 9.8], [61, 9.8], [61, 25.6], [27.6, 27], [27.6, 51], [5, 51], [5, 44]],
     coll: [{ pts: pts(P), h: 14 }, [5.9, 24, 24, 35, 9.4], [-51, 48, -12, 9, 38], [-51, -27, 9, 35, 38]], notes: 'The main building on its mapped outline. Eight floors above two basements and 46,643 m2 of floor, with outpatients, wards, intensive care and operating rooms: https://plus.cnu.ac.kr/Upl/kr/70y/20.pdf. The other hospital buildings stay as mapped blocks. The shape of the ward floors, entrance side, facade, colours and roof sign are estimates. Hand-drawn lettering, no emblem.' });
 };

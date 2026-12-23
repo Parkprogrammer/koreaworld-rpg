@@ -1,0 +1,91 @@
+{
+ "hero": {
+  "id": "arts-sejong-center",
+  "name": "세종예술의전당",
+  "gu": "세종특별자치시",
+  "lat": 36.486579,
+  "lon": 127.267259,
+  "h": 31.4,
+  "exclusionRadius": 65,
+  "exclusionOutline": [
+   [
+    -56.94,
+    -14.39
+   ],
+   [
+    25.47,
+    -59.6
+   ],
+   [
+    63.51,
+    10.77
+   ],
+   [
+    40.52,
+    23.97
+   ],
+   [
+    -9.8,
+    36.18
+   ],
+   [
+    -34.13,
+    43.81
+   ],
+   [
+    -49.04,
+    16.64
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 21.78,
+ "meta": {
+  "id": "arts-sejong-center",
+  "r": 65,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/arts-sejong-center.glb",
+  "ry": 0.5018,
+  "coll": [
+   {
+    "pts": [
+     [
+      -42.4,
+      17.6
+     ],
+     [
+      42,
+      32.2
+     ],
+     [
+      43.3,
+      -33.5
+     ],
+     [
+      -35.7,
+      -34.6
+     ]
+    ],
+    "h": 14
+   }
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.486579,
+  127.267259,
+  68,
+  "실제 건물 세종예술의전당"
+ ],
+ "i18n": {
+  "세종예술의전당": "Sejong Arts Center",
+  "세종특별자치시": "Sejong Special Self-Governing City"
+ }
+}

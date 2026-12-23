@@ -1,0 +1,90 @@
+{
+ "hero": {
+  "id": "memorial-yesan-yunbonggil",
+  "name": "예산 윤봉길의사기념관",
+  "gu": "충남 예산군",
+  "lat": 36.686556,
+  "lon": 126.651386,
+  "h": 19.38,
+  "exclusionRadius": 32,
+  "exclusionOutline": [
+   [
+    10.71,
+    -29.87
+   ],
+   [
+    20.74,
+    24.01
+   ],
+   [
+    -10.71,
+    29.87
+   ],
+   [
+    -20.74,
+    -24.01
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 45.65,
+ "meta": {
+  "id": "memorial-yesan-yunbonggil",
+  "r": 32,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/memorial-yesan-yunbonggil.glb",
+  "ry": -1.3867,
+  "coll": [
+   [
+    -24.1,
+    24.1,
+    -12.7,
+    12.7,
+    14
+   ],
+   {
+    "pts": [
+     [
+      -25,
+      -13.8
+     ],
+     [
+      25,
+      -13.8
+     ],
+     [
+      25,
+      13.8
+     ],
+     [
+      -20.5,
+      13.8
+     ],
+     [
+      -25,
+      10
+     ]
+    ],
+    "h": 1.35
+   }
+  ],
+  "yOff": 0.3
+ },
+ "treeClear": [
+  36.686556,
+  126.651386,
+  33,
+  "실제 건물 예산 윤봉길의사기념관"
+ ],
+ "i18n": {
+  "예산 윤봉길의사기념관": "Yesan Yun Bong-gil Memorial Hall",
+  "충남 예산군": "Yesan, Chungnam"
+ }
+}

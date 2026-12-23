@@ -8,6 +8,7 @@ import path from 'node:path';
 import { ShapeUtils, Vector2 } from 'three';
 import { exportHeritageGlb, hexToLinear, latLonToXZ, xzToLatLon, sampleDemPoints } from './heritage-park-kit.mjs';
 import { createKoreaTiles } from './korea-tiles.mjs';
+import { BESPOKE_DIR } from './bespoke-sites.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 export const WALL = 0, GLASS = 1, LIT = 2;
@@ -297,19 +298,19 @@ export function groundAt(pts, town = true) {
 }
 
 /**
- * Check a finished model, write its GLB and manifest, and put its placement into scripts/regional-landmarks/bespoke/<group>.json.
- * site: { group, id, name, en, gu, enGu, lat, lon, ry, h?, footprint: [[x, z], ...] local outline that hides mapped buildings,
+ * Check a finished model, write its GLB and manifest, and write its placement to scripts/regional-landmarks/bespoke/<id>.json.
+ * site: { id, name, en, gu, enGu, lat, lon, ry, h?, footprint: [[x, z], ...] local outline that hides mapped buildings,
  *   coll: [[x0, x1, z0, z1, top], { pts: [[x, z], ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods),
  *   lines = false (true when cables, spokes or a lattice make the look: such a model keeps every part from afar) }
  */
 export async function finishSite(b, site) {
-  const { group, id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll: walls, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true, lines = false } = site;
+  const { id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll: walls, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true, lines = false } = site;
   // The runtime reads corner pairs. A flat list of numbers is accepted here for convenience. Steps below the origin need no wall.
   const cm = v => (v == null ? v : round(v * 100) / 100);
   const coll = walls?.map(c => (Array.isArray(c) ? c.map(cm) : { ...c, h: cm(c.h), pts: (Array.isArray(c.pts[0]) ? c.pts : Array.from({ length: c.pts.length / 2 }, (_, i) => c.pts.slice(i * 2, i * 2 + 2))).map(p => p.map(cm)) }))
     .filter(c => (Array.isArray(c) ? c[4] : c.h) > .15);
   const bad = [];
-  for (const k of ['group', 'id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
+  for (const k of ['id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
   if (bad.length) throw new Error(id + ': ' + bad.join(', '));
   const glb = `models/heroes/${id}.glb`;
   const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true, detailRange: lines ? 0 : 300 + Math.ceil(max(...footprint.map(p => hypot(...p)))) });
@@ -334,18 +335,16 @@ export async function finishSite(b, site) {
   const hidden = buildings.filter(o => inside(...o.at, FP)), cut = buildings.filter(o => !hidden.includes(o) && o.P.some(p => inside(...p, FP)));
   if (cut.length) warn.push(`${cut.length} mapped buildings stick into the outline: ${cut.map(o => o.area + ' m2 at ' + o.at).join('; ')}`);
   if (bad.length) throw new Error(`${id}: ${bad.join('; ')}`);
-  const r2 = (v, k = 6) => +v.toFixed(k), h = r2(site.h ?? s.maxY, 2);
+  const lamps = fs.readFileSync(path.join(ROOT, 'public', glb)).includes('emissiveFactor');
+  const r2 = (v, k = 6) => +v.toFixed(k), h = r2(site.h ?? s.maxY + yOff, 2);
   const entry = {
-    hero: { id, name, gu, lat: r2(lat), lon: r2(lon), h, exclusionRadius: Math.ceil(rMax), exclusionPoly: pts.slice(1).map(([x, z]) => xzToLatLon(x, z).map(v => r2(v, 7))), kr: 1, est: 1 },
+    hero: { id, name, gu, lat: r2(lat), lon: r2(lon), h, exclusionRadius: Math.ceil(rMax), exclusionOutline: pts.slice(1).map(([x, z]) => [r2(x - X, 2), r2(z - Z, 2)]), kr: 1, est: 1 },
     demY: r2(dem[0], 2),
-    meta: { id, r: Math.ceil(max(rMax, hypot(s.spanX, s.spanZ) / 2)), far: false, near, pre: 300, ev: 600, approxFacade: true, approxDims: true, emissiveNight: night, glb, ry: r2(ry, 4), coll, yOff, ...(treePts && { treePts }) },
+    meta: { id, r: Math.ceil(max(rMax, hypot(s.spanX, s.spanZ) / 2)), far: false, near, pre: 300, ev: 600, approxFacade: true, approxDims: true, ...(lamps && { emissiveNight: night }), glb, ry: r2(ry, 4), coll, yOff, ...(treePts && { treePts }) },
     treeClear: [r2(lat), r2(lon), Math.ceil(rMax + clear), `실제 건물 ${name}`],
     i18n: { [name]: en, [gu]: enGu },
   };
-  const dir = path.join(ROOT, 'scripts/regional-landmarks/bespoke'), file = path.join(dir, group + '.json');
-  const doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { group, landmarks: [] }, i = doc.landmarks.findIndex(e => e.hero.id === id);
-  if (i < 0) doc.landmarks.push(entry); else doc.landmarks[i] = entry;
-  fs.writeFileSync(file, JSON.stringify(doc, null, 1) + '\n');
+  fs.writeFileSync(path.join(BESPOKE_DIR, id + '.json'), JSON.stringify(entry, null, 1) + '\n');
   const O = { id, kind: 'landmark', name: `${en} (${name})`, files: [glb], license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true, origin: [r2(lon), r2(lat)], notes };
   fs.writeFileSync(path.join(ROOT, 'contributions/assets', id + '.json'), JSON.stringify(O, null, 2) + '\n');
   console.log(`${id}: ${s.triangles} triangles (${s.farTriangles} from afar), ${s.drawCalls} draws, ${round(s.bytes / 1024)} KB, ${s.spanX.toFixed(0)} x ${s.spanZ.toFixed(0)} x ${h} m, ground ${slope.join(' to +')} m, hides ${hidden.length} mapped buildings`);

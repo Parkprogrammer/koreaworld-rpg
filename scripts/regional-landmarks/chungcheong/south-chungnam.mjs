@@ -3,7 +3,7 @@
 import { createHeritageBuilder, addStoneWall, addPaljakRoof, addMatbaeRoof, addBox, addPolyFrustum, addStrut, addZelkovaTree, addKoreanPine, addStonePodium, mulberry32, latLonToXZ, xzToLatLon } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, ellipse, inset, outward, flat, prism, parapet, wallFrame, pane, rib, windows, windowsAll, lathe, dome, tube, sheet, stairs, flagpole, letters, toWorld, groundAt, finishSite } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'south-chungnam';
+const only = process.argv.slice(2), sites = {};
 const { sin, cos, PI, abs, min, max, hypot, sqrt, exp, pow, round, floor, sign } = Math;
 const g = (x, m, s) => exp(-(((x - m) / s) ** 2));
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -112,7 +112,7 @@ sites['nonsan-gwanchoksa-buddha'] = async () => {
   for (let q = 0; q < 4; q++) { const T = (x, z) => [[x, z], [-z, x], [-x, -z], [z, -x]][q];
     for (let i = 0; i < 5; i++) { post(...T(-4.9 + i * 1.96, 4.9)); for (const y of [.5, .85]) { const [x0, z0] = T(-4.9 + i * 1.96, 4.9), [x1, z1] = T(-4.9 + (i + 1) * 1.96, 4.9); addStrut(b, [x0, y, z0], [x1, y, z1], .07, '#b0aca0'); } } }
   prism(b, rect(-1, 1, 3.4, 4.3), 0, .75, '#bcb8ab', { roofHex: '#c8c4b7' }); lathe(b, 0, 3.85, [[.2, .75], [.26, 1], [.22, 1.05]], '#5d5648', { sides: 10 });
-  await finishSite(b, { group, id: 'nonsan-gwanchoksa-buddha', name: '논산 관촉사 석조미륵보살입상', en: 'Stone Standing Maitreya of Gwanchoksa Temple, Nonsan', gu: '충남 논산시', enGu: 'Nonsan, Chungnam',
+  await finishSite(b, { id: 'nonsan-gwanchoksa-buddha', name: '논산 관촉사 석조미륵보살입상', en: 'Stone Standing Maitreya of Gwanchoksa Temple, Nonsan', gu: '충남 논산시', enGu: 'Nonsan, Chungnam',
     lat: 36.18811, lon: 127.112876, ry: 2.64, town: false, near: 2200, night: .4, footprint: rect(-5.2, 5.2, -5.2, 5.2),
     coll: [[-3.1, 3.1, -3, 3.3, 18.4], [-5.05, 5.05, 4.8, 5, 1.1], [-5.05, 5.05, -5, -4.8, 1.1], [-5.05, -4.85, -5, 5, 1.1], [4.85, 5.05, -5, 5, 1.1]],
     notes: NOTE.buddha });
@@ -169,7 +169,7 @@ sites['sky-nonsan-tapjeong-bridge'] = async () => {
     for (const k of [-1, 1]) for (let i = 0; i < 5; i++) addStrut(b, [s * (287.5 + i * 2.5), 6.9, k * 5.8], [s * (287.5 + i * 2.5), 8.1, k * 5.8], .05, white);
     for (const k of [-1, 1]) addStrut(b, [s * 287.5, 8.1, k * 5.8], [s * 297.5, 8.1, k * 5.8], .05, white);
   }
-  await finishSite(b, { group, id: 'sky-nonsan-tapjeong-bridge', lines: true, name: '논산 탑정호 출렁다리', en: 'Nonsan Tapjeong Lake Suspension Bridge', gu: '충남 논산시', enGu: 'Nonsan, Chungnam',
+  await finishSite(b, { id: 'sky-nonsan-tapjeong-bridge', lines: true, name: '논산 탑정호 출렁다리', en: 'Nonsan Tapjeong Lake Suspension Bridge', gu: '충남 논산시', enGu: 'Nonsan, Chungnam',
     lat: 36.1817, lon: 127.1589, ry: -.899, town: false, near: 2600, night: 1.4, footprint: rect(-298, 298, -9, 9),
     coll: [-1, 1].flatMap(s => [[s * 238 - 3, s * 238 + 3, 3.8, 9, 46], [s * 238 - 3, s * 238 + 3, -9, -3.8, 46]]),
     notes: NOTE.tapjeong });
@@ -259,7 +259,7 @@ sites['boryeong-chungcheong-suyeongseong'] = async () => {
   tileRoof(b, { hx: 9.15, hz: 6.5, rx: 5.5, y: yb + .95, h: 3.5, lift: .85, wx: 7.5, wz: 4.85, timber: '#5e7a68', under: '#6e5a45', gable: '#9d4b3a' });
   box(b, -1.5, 1.5, yb - .25, yb + .65, 5.2, 5.32, '#262421'); letters(b, '영보정', { y: yb - .1, z: 5.32, h: .6, hex: '#e6e0cc', depth: .03 });
   b.pushQuad(LIT, [-6.8, yb - .03, -.3], [6.8, yb - .03, -.3], [6.8, yb - .03, .3], [-6.8, yb - .03, .3], '#d9c79a');
-  await finishSite(b, { group, id: 'boryeong-chungcheong-suyeongseong', name: '보령 충청수영성 영보정', en: 'Yeongbojeong Pavilion, Chungcheong Naval Fortress, Boryeong', gu: '충남 보령시', enGu: 'Boryeong, Chungnam',
+  await finishSite(b, { id: 'boryeong-chungcheong-suyeongseong', name: '보령 충청수영성 영보정', en: 'Yeongbojeong Pavilion, Chungcheong Naval Fortress, Boryeong', gu: '충남 보령시', enGu: 'Boryeong, Chungnam',
     lat: 36.439866, lon: 126.523025, ry: -PI / 2, town: false, near: 2000, night: 1.1, footprint: rect(-9.4, 9.4, -6.8, 6.8), yOff: 0,
     coll: [[-8.4, 8.4, -5.7, 5.7, .8], ...[-1, 1].map(s => [s * 7.9 - .1, s * 7.9 + .1, -5.3, 5.3, 2.5]), ...[-1, 1].flatMap(s => [[-7.9, -1.4, s * 5.2 - .1, s * 5.2 + .1, 2.5], [1.4, 7.9, s * 5.2 - .1, s * 5.2 + .1, 2.5]])],
     notes: NOTE.yeongbo });
@@ -296,8 +296,8 @@ sites['sky-cheongyang-cheonjang-bridge'] = async () => {
   stairs(turned(b, E + 8, 0, PI / 2), -2.2, 2.2, 0, -4.6, 3.18, '#aaa69b', { n: 44, tread: .3 }); for (const k of [-1, 1]) { prism(b, rect(E + 8, E + 21.4, k * 2.4 - .2, k * 2.4 + .2), -12, (x, z) => lerp(4.1, -3.6, (x - E - 8) / 13.4), conc); b.pushQuad(WALL, [E + 8, 4.1, k * 2.4 + .2], [E + 21.4, -3.6, k * 2.4 + .2], [E + 21.4, -3.6, k * 2.4 - .2], [E + 8, 4.1, k * 2.4 - .2], '#bdb9ad');
     addStrut(b, [E, 4.4, k * 3], [E + 8, 4.4, k * 3], .05, '#b9bdbf'); for (let i = 0; i < 5; i++) addStrut(b, [E + i * 2, 3.1, k * 3], [E + i * 2, 4.4, k * 3], .04, '#b9bdbf'); }
   prism(b, rect(E + 8, E + 21.2, -2.2, 2.2), -12, -4.62, conc);
-  await finishSite(b, { group, id: 'sky-cheongyang-cheonjang-bridge', lines: true, name: '청양 천장호 출렁다리', en: 'Cheongyang Cheonjang Lake Suspension Bridge', gu: '충남 청양군', enGu: 'Cheongyang, Chungnam',
-    lat: 36.414625, lon: 126.915965, ry: -.5567, town: false, near: 2200, night: .9, footprint: rect(-112, 125, -6, 6), coll: [[80.2, 83.8, 2.4, 6, 20], [80.2, 83.8, -6, -2.4, 20], [-97.2, -94.8, 1, 2.8, 18], [-97.2, -94.8, -2.8, -1, 18]], notes: NOTE.cheonjang });
+  await finishSite(b, { id: 'sky-cheongyang-cheonjang-bridge', lines: true, name: '청양 천장호 출렁다리', en: 'Cheongyang Cheonjang Lake Suspension Bridge', gu: '충남 청양군', enGu: 'Cheongyang, Chungnam',
+    lat: 36.414625, lon: 126.915965, ry: -.5567, town: false, near: 2200, night: .9, footprint: rect(-112, 125, -6, 6), coll: [[80.2, 83.8, 2.4, 6, 18.8], [80.2, 83.8, -6, -2.4, 18.8], [-97.2, -94.8, 1, 2.8, 18], [-97.2, -94.8, -2.8, -1, 18]], notes: NOTE.cheonjang });
 };
 
 // Raw ground at local x, z relative to the origin of a site, for parts that stand on a slope.
@@ -339,7 +339,7 @@ sites['folk-nonsan-myeongjae-gotaek'] = async () => {
     prism(b, rect(x - .74, x + .74, z0 - .7, z1 - .4), g - 5, g, '#968f80', { roofHex: '#aaa08c' });
     for (let j = 0; j < nJ; j++) { const k = .78 + .34 * rj(), R0 = .4 * k, H = .86 * k, z = z0 + j * 1.16, t = tones[floor(rj() * 4)]; lathe(b, x, z, [[R0 * .6, g], [R0 * 1.02, g + H * .62], [R0 * .72, g + H], [R0 * .84, g + H + .03], [.04, g + H + .15]], [t, t, '#3a2d27', '#5f4a3c'], { sides: 6 }); } }
   addZelkovaTree(b, { x: 36.5, z: 1, y: G(36.5, 1) - .3, scale: 2.1, seed: 4, detail: 'low' }); addZelkovaTree(b, { x: 36, z: 17, y: G(36, 17) - .3, scale: 1.7, seed: 7, detail: 'low' });
-  await finishSite(b, { group, id: 'folk-nonsan-myeongjae-gotaek', name: '논산 명재고택', en: 'Nonsan Myeongjae Historic House', gu: '충남 논산시', enGu: 'Nonsan, Chungnam', lat, lon, ry, town: false, near: 1800, night: 1,
+  await finishSite(b, { id: 'folk-nonsan-myeongjae-gotaek', name: '논산 명재고택', en: 'Nonsan Myeongjae Historic House', gu: '충남 논산시', enGu: 'Nonsan, Chungnam', lat, lon, ry, town: false, near: 1800, night: 1,
     footprint: [[-18.8, -8], [-12, -8], [11, -8], [11, -22], [25, -22], [25, -12.5], [40, -4], [40, 20], [20.5, 20], [15, 19.6], [0, 19.6], [-1, 10], [-18.9, 10]],
     coll: [[-10.2, 10.2, -7, -2.2, 5.6], [-10.2, -6.1, -2.2, 3.1, 4.6], [6.1, 10.2, -2.2, 3.1, 4.6], [-10.4, -3, 4.2, 6.8, 4.3], [-.5, 10.4, 4.2, 6.8, 4.3], [1.3, 13, 11.5, 17.2, 6.7], { pts: [-17.6, 8.8, -13.8, 9.1, -13, -4.1, -16.8, -4.4], h: 4.2 }, [12, 24, -21.6, -21.2, 5], [14.4, 21.6, -19.8, -15.2, 8], [20.7, 32.8, -2.2, 17.7, 1.6]], notes: NOTE.myeongjae });
 };
@@ -366,7 +366,7 @@ sites['boryeong-suyeongseong-west-gate'] = async () => {
   const top = span(-L, L, 16); for (let i = 0; i < 16; i++) { const [a, c] = [top[i], top[i + 1]]; b.pushQuad(WALL, [a, ht(a), T], [c, ht(c), T], [c, ht(c) + .35, 0], [a, ht(a) + .35, 0], '#6d7550'); b.pushQuad(WALL, [c, ht(c), -T], [a, ht(a), -T], [a, ht(a) + .35, 0], [c, ht(c) + .35, 0], '#626b48'); }
   for (const k of [-1, 1]) { const q = [[k * L, y0, T + .3], [k * L, y0, -T - .3], [k * L, ht(L), -T], [k * L, ht(L) + .35, 0], [k * L, ht(L), T]]; for (let i = 1; i < 4; i++) k > 0 ? b.pushTri(WALL, q[0], q[i], q[i + 1], '#7f796d') : b.pushTri(WALL, q[0], q[i + 1], q[i], '#7f796d'); }
   prism(b, rect(-aw, aw, -T - .4, T + .4), -6, .02, '#a59f90'); prism(b, rect(-2.2, 2.2, T + .3, T + 1.6), -6, .02, '#a59f90'); stairs(b, -2, 2, T + 1.6, -2.4, .02, '#a59f90', { n: 14, tread: .34 }); prism(b, rect(-2, 2, T + 1.6, T + 6.2), -7, -2.42, '#8d8678', { top: false });
-  await finishSite(b, { group, id: 'boryeong-suyeongseong-west-gate', name: '보령 충청수영성 서문', en: 'West Gate of Chungcheong Naval Fortress, Boryeong', gu: '충남 보령시', enGu: 'Boryeong, Chungnam', lat, lon, ry, town: false, near: 1200, night: .3,
+  await finishSite(b, { id: 'boryeong-suyeongseong-west-gate', name: '보령 충청수영성 서문', en: 'West Gate of Chungcheong Naval Fortress, Boryeong', gu: '충남 보령시', enGu: 'Boryeong, Chungnam', lat, lon, ry, town: false, near: 1200, night: .3,
     footprint: rect(-13, 13, -2.3, 4), coll: [[-13, -1.5, -2.1, 2.1, 4.8], [1.5, 13, -2.1, 2.1, 4.8]], notes: NOTE.westgate });
 };
 
@@ -428,7 +428,7 @@ sites['eco-seocheon-ecorium'] = async () => {
   prism(b, rect(ex - 12, ex + 12, 2, fz + 9), -9, F, conc, { roofHex: '#bfbcb3' }); stairs(b, ex - 12, ex + 12, fz + 9, -1.55, F, '#c9c6bd', { tread: .36 });
   for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) addStrut(b, [ex + s * 11.8, F, fz + 1.5 + i * 1.5], [ex + s * 11.8, F + 1.05, fz + 1.5 + i * 1.5], .04, steel); addStrut(b, [ex + s * 11.8, F + 1.05, fz + 1.5], [ex + s * 11.8, F + 1.05, fz + 9], .05, steel); }
   const flatP = P => P.flat().map(v => round(v * 10) / 10);
-  await finishSite(b, { group, id: 'eco-seocheon-ecorium', lines: true, name: '서천 국립생태원 에코리움', en: 'National Institute of Ecology Ecorium, Seocheon', gu: '충남 서천군', enGu: 'Seocheon, Chungnam',
+  await finishSite(b, { id: 'eco-seocheon-ecorium', lines: true, name: '서천 국립생태원 에코리움', en: 'National Institute of Ecology Ecorium, Seocheon', gu: '충남 서천군', enGu: 'Seocheon, Chungnam',
     ...ECO, ry: -PI / 2, near: 2600, night: .8, footprint: ECOFP,
     coll: [...colls.map((P, i) => ({ pts: flatP(P), h: [27, 20, 14, 16][i] })), { pts: flatP(linkD), h: 6 }, { pts: flatP(lobby), h: 8 }, [ex - 12, ex + 12, 5, fz + 9, F]],
     notes: NOTE.ecorium });

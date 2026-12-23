@@ -2,15 +2,14 @@
 // Look at landmark models before they enter the game: six views on one sheet, with the mapped outlines (red), roads (grey)
 // and collision boxes (blue) around them, plus a person of 1.7 m at the front.
 //   node scripts/regional-landmarks/preview.mjs <id> [out.png] [--night] [--close]
-// Reads the placement from bespoke/*.json. Waits for its turn, one browser at a time.
+// Reads the placement from bespoke/<id>.json. Waits for its turn, one browser at a time.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { survey } from '../lib/modern-kit.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), args = process.argv.slice(2), flags = args.filter(a => a.startsWith('--')), [id, out = `/tmp/preview/${id}.png`] = args.filter(a => !a.startsWith('--'));
-const dir = path.join(ROOT, 'scripts/regional-landmarks/bespoke');
-const e = fs.readdirSync(dir).flatMap(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).landmarks).find(e => e.hero.id === id);
+const file = path.join(ROOT, 'scripts/regional-landmarks/bespoke', id + '.json'), e = fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'));
 if (!e) throw new Error('no placement for ' + id);
 const { hero, meta } = e, R = meta.r, S = survey(hero.lat, hero.lon, meta.ry, Math.max(60, R * 1.6));
 const data = { r: R, h: hero.h, yOff: meta.yOff || 0, night: flags.includes('--night'), close: flags.includes('--close'), power: meta.emissiveNight, coll: meta.coll, b: S.buildings.map(b => b.P), roads: S.roads };

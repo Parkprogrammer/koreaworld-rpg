@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "boeun-beopjusa-buddha",
+  "name": "보은 법주사 금동미륵대불",
+  "gu": "보은",
+  "lat": 36.54201,
+  "lon": 127.832664,
+  "h": 33,
+  "exclusionRadius": 22,
+  "exclusionOutline": [
+   [
+    -6.82,
+    -17.69
+   ],
+   [
+    17.68,
+    -6.82
+   ],
+   [
+    5.36,
+    20.97
+   ],
+   [
+    -19.14,
+    10.11
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 360.51,
+ "meta": {
+  "id": "boeun-beopjusa-buddha",
+  "r": 22,
+  "far": false,
+  "near": 2200,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/boeun-beopjusa-buddha.glb",
+  "ry": -0.4172,
+  "coll": [
+   [
+    -13,
+    13,
+    -13,
+    13,
+    1.1
+   ],
+   [
+    -10.2,
+    10.2,
+    -10.2,
+    10.2,
+    2.3
+   ],
+   [
+    -7.6,
+    7.6,
+    -7.6,
+    7.6,
+    8
+   ],
+   [
+    -4.6,
+    4.6,
+    -2.4,
+    3,
+    33
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.54201,
+  127.832664,
+  25,
+  "실제 건물 보은 법주사 금동미륵대불"
+ ],
+ "i18n": {
+  "보은 법주사 금동미륵대불": "Beopjusa Gilt-bronze Maitreya, Boeun",
+  "보은": "Boeun"
+ }
+}

@@ -5,7 +5,7 @@ import { createHeritageBuilder } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, ellipse, inset, flat, prism, parapet, wallFrame, pane, rib, windows, windowsAll, tube, sheet, letters, stairs, flagpole, toLocal, finishSite } from '../../lib/modern-kit.mjs';
 
 const only = process.argv.slice(2), sites = {}, { sin, cos, PI, hypot, min, max, abs, round, sqrt } = Math;
-const group = 'sejong', gu = '세종특별자치시', enGu = 'Sejong Special Self-Governing City';
+const gu = '세종특별자치시', enGu = 'Sejong Special Self-Governing City';
 const lerp = (a, c, t) => a + (c - a) * t;
 const box = (b, x0, x1, z0, z1, y0, y1, hex, o) => prism(b, rect(x0, x1, z0, z1), y0, y1, hex, o);
 
@@ -55,7 +55,7 @@ sites['lib-national-sejong'] = async () => {
   box(b, -24, 24, zf, zf + 9, -9, .12, '#b4b1a8');
   for (const s of [-1, 1]) { box(b, s * 18 - 4, s * 18 + 4, zf + 3, zf + 6, -3, .65, '#9a988f'); box(b, s * 18 - 3.7, s * 18 + 3.7, zf + 3.3, zf + 5.7, .6, .85, '#5c7048'); }
   for (let i = 0; i < 9; i++) if (abs(i - 4) > 0) box(b, (i - 4) * 5 - .12, (i - 4) * 5 + .12, zf + 8.4, zf + 8.65, -1, .85, '#6c7072');
-  await finishSite(b, { group, id: 'lib-national-sejong', name: '국립세종도서관', en: 'National Library of Korea, Sejong', gu, enGu, lat: 36.498856, lon: 127.268358, ry: -1.939, clear: 3,
+  await finishSite(b, { id: 'lib-national-sejong', name: '국립세종도서관', en: 'National Library of Korea, Sejong', gu, enGu, lat: 36.498856, lon: 127.268358, ry: -1.939, clear: 3,
     footprint: rect(-X - .3, X + .3, -Zf - .3, Zf + 7.5), coll: [[-base - 1.5, base + 1.5, -zf, zf, 18]],
     notes: 'Outline, heading and position from the mapped building (82 x 58 m). Documented: a curved form like a page being turned, a glazed curtain wall front with a pedestrian plaza, four storeys above ground (https://www.arch2o.com/?p=62505, https://www.re-thinkingthefuture.com/2023/03/13/a9564-national-library-of-sejong-city-by-samoo-architects-engineers/). The height, how far the roof sags and the ends curl, mullion widths, canopy, roof plant, colours and night lighting are estimates. Hand-drawn lettering, no imagery or logos.' });
 };
@@ -95,7 +95,7 @@ sites['sejong-presidential-archives'] = async () => {
   box(b, -12, 12, Z, Z + 7, -4, .4, '#b1ada3'); stairs(b, -12, 12, Z + 7, 0, .4, '#b8b4aa');
   box(b, -20, -13.5, Z + 4.4, Z + 5.4, -3, 1.9, '#8c8473'); letters(b, '대통령기록관', { x: -16.75, y: .75, z: Z + 5.4, h: .78, hex: '#f0eee6', depth: .08 });
   for (let i = 0; i < 3; i++) flagpole(b, 15 + i * 2.6, Z + 5, 11, ['#f4f4f2', '#e4ebf3', '#f4f4f2'][i]);
-  await finishSite(b, { group, id: 'sejong-presidential-archives', name: '대통령기록관', en: 'Presidential Archives', gu, enGu, lat: 36.500284, lon: 127.271184, ry: .589, town: false,
+  await finishSite(b, { id: 'sejong-presidential-archives', name: '대통령기록관', en: 'Presidential Archives', gu, enGu, lat: 36.500284, lon: 127.271184, ry: .589, town: false,
     footprint: rect(-X - .4, X + .4, -Z - .4, Z + 8.5), coll: [[-X, -7.6, -Z, Z, H], [7.6, X, -Z, Z, H], [-7.6, 7.6, -Z, Z - 1, H], [-20, -13.5, Z + 4.4, Z + 5.4, 1.9]],
     notes: 'Position, size and heading from the mapped outline of 73 x 48 m beside Sejong Lake Park; which of the outlines there is the exhibition cube is a judgement from its shape. Documented: a cube-like box of stone and glass after a royal seal casket, across from the Prime Minister\'s office and beside the lake park, four floors above ground and two below, a rooftop garden (https://m.go.seoul.co.kr/news/2015/05/13/20150513012014, https://www.designboom.com/?p=279847). Height, panel grid, inner box size, entrance side and colours are estimates. Hand-drawn lettering, no imagery or logos.' });
 };
@@ -141,7 +141,7 @@ sites['arboretum-sejong'] = async () => {
   const wing = [[9.1, -28.2], [23.5, -62], [12, -58], [-14, -43.4], [-6, -20]].map(p => L(...p)); prism(b, wing, -6, 5.2, '#cfd0cb', { roofHex: '#97a08d' }); windowsAll(b, wing, { y0: .4, fh: 4.4, bay: 3, style: 'ribbon', glass: '#58727c', minEdge: 9 });
   box(b, -19, 15, 33.5, 43, -5, .15, '#b8b4a8');
   for (const x of [-17, 13]) { box(b, x - 1.6, x + 1.6, 38, 41.4, -3, .7, '#9d9a90'); box(b, x - 1.4, x + 1.4, 38.2, 41.2, .6, 1, '#5e7a48'); }
-  await finishSite(b, { group, id: 'arboretum-sejong', lines: true, name: '국립세종수목원 사계절온실', en: 'Sejong National Arboretum Four Seasons Conservatory', gu, enGu, lat: 36.49754, lon: 127.287951, ry, town: false, maxTris: 18000,
+  await finishSite(b, { id: 'arboretum-sejong', lines: true, name: '국립세종수목원 사계절온실', en: 'Sejong National Arboretum Four Seasons Conservatory', gu, enGu, lat: 36.49754, lon: 127.287951, ry, town: false, maxTris: 18000,
     footprint: inset(map, 1.5), coll: petals.map(({ r, t, w }) => { const [rx, rz] = L(...r), [tx, tz] = L(...t), D = hypot(tx - rx, tz - rz), ux = (tx - rx) / D, uz = (tz - rz) / D, cx = (rx + tx) / 2, cz = (rz + tz) / 2;
       return { pts: Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 2 * PI, l = D / 2 * cos(a), m = w * sin(a); return [cx + ux * l - uz * m, cz + uz * l + ux * m].map(v => +v.toFixed(1)); }).flat(), h: 20 }; }).concat([{ pts: hall.flat(), h: 8 }]),
     notes: 'Position and the three lobes from the mapped outline (about 10,700 m2 of roof). Documented: shaped like an iris with Mediterranean, tropical and special exhibition greenhouses, about 9,815 m2, up to 32 m high with a 32 m observation deck (https://www.telltrip.com/domestic-travel/national-sejong-arboretum-winter-greenhouse-garden/). The height of each petal, the steel pattern, the entrance hall and its side, and all colours are estimates. Hand-drawn lettering, no imagery or logos.' });
@@ -174,7 +174,7 @@ sites['civic-sejong-city-hall'] = async () => {
   doors(b, -19, zf + 2.5, 8, 3); box(b, -34, -4, zf, zf + 10, -4, .3, '#b2afa5'); stairs(b, -34, -4, zf + 10, 0, .3, '#bab6ac');
   letters(b, '세종특별자치시청', { x: -19, y: 5.6, z: zf + 8.7, h: 1.5, hex: '#36434b', depth: .2 });
   for (let i = 0; i < 4; i++) flagpole(b, 4 + i * 2.6, zf + 9, 12, ['#f4f4f2', '#dfe8f4', '#f4f4f2', '#dcebdf'][i]);
-  await finishSite(b, { group, id: 'civic-sejong-city-hall', name: '세종특별자치시청', en: 'Sejong City Hall', gu, enGu, lat: 36.480022, lon: 127.288894, ry: .4951,
+  await finishSite(b, { id: 'civic-sejong-city-hall', name: '세종특별자치시청', en: 'Sejong City Hall', gu, enGu, lat: 36.480022, lon: 127.288894, ry: .4951,
     footprint: [[64, -23.6], [-56, -23.6], [-67.6, 6.8], [-36, 19], [-36, 30], [16, 30], [16, 21.5], [67.6, 6.2]], coll: [{ pts: map.map(([x, z]) => [x * .97, z * .97]).flat().map(v => +v.toFixed(1)), h: 28 }, [-30, -8, 8, zf + 2.4, 13.6]],
     notes: 'Outline, heading and position from the mapped building. Documented: six floors above ground and one below, 32,870 m2, a design that stacks the form of traditional roof tiles, with solar power among its energy sources (https://www.ajunews.com/view/20150430150459375). Floor height, how far each floor shifts, glazing, entrance hall, roof panels, sign and colours are estimates. The council building beside it is not part of this model. Hand-drawn lettering, no imagery or logos.' });
 };
@@ -207,7 +207,7 @@ sites['arts-sejong-center'] = async () => {
   letters(b, '세종예술의전당', { x: ex, y: 5.2, z: ez + 4.7, h: 1.35, hex: '#3b4146', depth: .2 });
   box(b, ex - 14, ex + 12, ez - 6, ez + 7, -5, .15, '#b5b1a7');
   for (let i = 0; i < 5; i++) box(b, ex - 13 + i * 5.6, ex - 12.7 + i * 5.6, ez + 6.4, ez + 6.7, -1, .9, '#6d7173');
-  await finishSite(b, { group, id: 'arts-sejong-center', name: '세종예술의전당', en: 'Sejong Arts Center', gu, enGu, lat: 36.486579, lon: 127.267259, ry: .5018,
+  await finishSite(b, { id: 'arts-sejong-center', name: '세종예술의전당', en: 'Sejong Arts Center', gu, enGu, lat: 36.486579, lon: 127.267259, ry: .5018,
     footprint: [[-43, -40], [51, -40], [50.5, 40], [24, 40.5], [-26, 27], [-51, 22], [-51, -9]], coll: [{ pts: ring.map(r => r.p.map(v => +v.toFixed(1))).flat(), h: 14 }],
     notes: 'Position, heading and size from the mapped outline at its address (https://www.ktriptips.com/kor/culture/3028068, five floors above ground and one below). Documented: the architects describe a piece of the ground cut loose with its two ends lifted in opposite directions, which opens both fronts to the city and to the park, in concrete (https://www.archdaily.com/976688/sejong-art-center-designcamp-moonpark-dmp). Which corners rise and by how much, the stage tower, glazing, entrance, sign and colours are estimates. Hand-drawn lettering, no imagery or logos.' });
 };
@@ -236,7 +236,7 @@ sites['lake-sejong-park'] = async () => {
   const rail = ellipse(0, 4, 30.6, 34.6, 48).filter(([x, z]) => z < 37 || abs(x) > 6); const i0 = rail.findIndex(([x, z], i) => { const p = rail[(i + rail.length - 1) % rail.length]; return hypot(x - p[0], z - p[1]) > 8; }), R = [...rail.slice(i0), ...rail.slice(0, i0)];
   for (const y of [1.15, 1.65]) tube(b, R.map(([x, z]) => [x, y, z]), .04, '#6d7274', { sides: 3 }); for (const [x, z] of R) box(b, x - .05, x + .05, z - .05, z + .05, .5, 1.65, '#6d7274');
   for (const [x, z] of [[-24, 17], [24, 17], [-27, 0], [27, 0]]) { tube(b, [[x, .4, z], [x, 6.4, z]], .09, '#5b6063', { sides: 6 }); box(b, x - .35, x + .35, z - .35, z + .35, 6.4, 6.65, '#fff0cf', { bucket: LIT, bottom: true }); }
-  await finishSite(b, { group, id: 'lake-sejong-park', name: '세종호수공원 수상무대 광장', en: 'Sejong Lake Park Floating Stage Plaza', gu, enGu, lat: 36.4989, lon: 127.27315, ry: -PI / 2, town: false,
+  await finishSite(b, { id: 'lake-sejong-park', name: '세종호수공원 수상무대 광장', en: 'Sejong Lake Park Floating Stage Plaza', gu, enGu, lat: 36.4989, lon: 127.27315, ry: -PI / 2, town: false,
     footprint: [...ellipse(0, 4, 32, 36, 30, -PI * 1.42, PI * .42), [5, 62], [-5, 62]], coll: [{ pts: [[-15.5, -4], [-14.5, -9], [-8, -18.5], [8, -18.5], [14.5, -9], [15.5, -4]].flat(), h: 9 }, { pts: stage.filter((_, i) => i % 4 === 0).flat().map(v => +v.toFixed(1)), h: 1.5 }],
     notes: 'Documented: a stage island on the lake shaped after a pebble of the Geum river, with 672 seats (https://www.telltrip.com/domestic-travel/sejong-lake-park-spring-flower-trail/). The map used here has no outline of the island, so its position off the west shore, its size, the shell height and opening, seating plan, footbridge and colours are estimates. No imagery or logos.' });
 };
@@ -279,7 +279,7 @@ sites['sejong-ieung-bridge'] = async () => {
     for (const s of [-2.9, 2.9]) { tube(b, [f.at(0, up + 1.2, s), f.at(f.L, 2.7, s)], .05, '#8a9092', { sides: 4 }); for (let i = 0; i <= 20; i++) tube(b, [f.at(i * f.L / 20, h(i * f.L / 20), s), f.at(i * f.L / 20, h(i * f.L / 20) + 1.2, s)], .04, '#8a9092', { sides: 3 }); }
     for (const u of [18, 40, 62]) { const v = f.at(u, 0, 0); prism(b, ellipse(v[0], v[2], .9, .9, 10), -9, h(u) - .7, '#c0c0ba', { top: false }); } const v = f.at(f.L, 0, 0); prism(b, ellipse(v[0], v[2], 3.2, 3.2, 12), -9, 1.4, '#b3b1a8'); }
   const M = 24, ringPts = r => Array.from({ length: M + 1 }, (_, i) => { const a = i / M * 2 * PI * .998; const q = r > R && i === 18 ? r + 11 : r; return [q * cos(a), q * sin(a)].map(v => +v.toFixed(1)); }); // 18: room for the tower
-  await finishSite(b, { group, id: 'sejong-ieung-bridge', lines: true, name: '금강보행교 (이응다리)', en: 'Geumgang Pedestrian Bridge (Ieung Bridge)', gu, enGu, lat: 36.483648, lon: 127.28581, ry: 0, town: false, near: 2600, h: 34, clear: 0,
+  await finishSite(b, { id: 'sejong-ieung-bridge', lines: true, name: '금강보행교 (이응다리)', en: 'Geumgang Pedestrian Bridge (Ieung Bridge)', gu, enGu, lat: 36.483648, lon: 127.28581, ry: 0, town: false, near: 2600, h: 34, clear: 0,
     footprint: [...ringPts(R + 8), ...ringPts(R - 8).reverse()], coll: [...piers.map(([x, , z]) => [x - .7, x + .7, z - .7, z + .7, 6.5].map(v => +v.toFixed(1))), [-3, 3, -R - 16, -R - 10, 28]],
     notes: 'Centre and radius (235 m) fitted to the mapped ring path. Documented: a ring bridge of 1,446 m over the Geum river, about 460 m across, walking on the upper deck and bicycles below, on a steel tube truss (https://www.asiae.co.kr/en/article/2021011210291282585, https://www.news-wa.com/article/travel/tour-korea/2026/11/28/20261128500011). Deck heights and widths, truss panels, pier count and form, the observation tower and its place, the ramp and colours are estimates. No imagery or logos.' });
 };

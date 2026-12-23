@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "asan-gongseri-cathedral",
+  "name": "아산 공세리성당",
+  "gu": "충남 아산시",
+  "lat": 36.883439,
+  "lon": 126.914089,
+  "h": 28.3,
+  "exclusionRadius": 16,
+  "exclusionOutline": [
+   [
+    -11.1,
+    -10.91
+   ],
+   [
+    1.71,
+    -15.47
+   ],
+   [
+    11.1,
+    10.91
+   ],
+   [
+    -1.71,
+    15.47
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 31.09,
+ "meta": {
+  "id": "asan-gongseri-cathedral",
+  "r": 27,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.1,
+  "glb": "models/heroes/asan-gongseri-cathedral.glb",
+  "ry": 0.342,
+  "coll": [
+   [
+    -5.6,
+    5.6,
+    -13,
+    9.3,
+    12
+   ],
+   [
+    -2.4,
+    2.4,
+    9.3,
+    13.1,
+    26
+   ],
+   [
+    -6.4,
+    -4.5,
+    8.3,
+    10.2,
+    11
+   ],
+   [
+    4.5,
+    6.4,
+    8.3,
+    10.2,
+    11
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.883439,
+  126.914089,
+  19,
+  "실제 건물 아산 공세리성당"
+ ],
+ "i18n": {
+  "아산 공세리성당": "Asan Gongseri Cathedral",
+  "충남 아산시": "Asan, Chungnam"
+ }
+}

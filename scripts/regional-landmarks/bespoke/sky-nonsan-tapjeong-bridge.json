@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "sky-nonsan-tapjeong-bridge",
+  "name": "논산 탑정호 출렁다리",
+  "gu": "충남 논산시",
+  "lat": 36.1817,
+  "lon": 127.1589,
+  "h": 46.5,
+  "exclusionRadius": 299,
+  "exclusionOutline": [
+   [
+    -178.42,
+    -238.84
+   ],
+   [
+    192.52,
+    227.65
+   ],
+   [
+    178.42,
+    238.84
+   ],
+   [
+    -192.52,
+    -227.65
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 27.91,
+ "meta": {
+  "id": "sky-nonsan-tapjeong-bridge",
+  "r": 299,
+  "far": false,
+  "near": 2600,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.4,
+  "glb": "models/heroes/sky-nonsan-tapjeong-bridge.glb",
+  "ry": -0.899,
+  "coll": [
+   [
+    -241,
+    -235,
+    3.8,
+    9,
+    46
+   ],
+   [
+    -241,
+    -235,
+    -9,
+    -3.8,
+    46
+   ],
+   [
+    235,
+    241,
+    3.8,
+    9,
+    46
+   ],
+   [
+    235,
+    241,
+    -9,
+    -3.8,
+    46
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.1817,
+  127.1589,
+  302,
+  "실제 건물 논산 탑정호 출렁다리"
+ ],
+ "i18n": {
+  "논산 탑정호 출렁다리": "Nonsan Tapjeong Lake Suspension Bridge",
+  "충남 논산시": "Nonsan, Chungnam"
+ }
+}

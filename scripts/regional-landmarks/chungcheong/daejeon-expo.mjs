@@ -6,18 +6,18 @@ import path from 'node:path';
 import { createHeritageBuilder, addBox } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, ellipse, outward, inset, flat, prism, parapet, windows, windowsAll, wallFrame, pane, rib, lathe, dome, tube, sheet, letters, stairs, flagpole, toWorld, finishSite } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'daejeon-expo', gu = '대전 유성구', enGu = 'Yuseong-gu, Daejeon';
+const only = process.argv.slice(2), sites = {}, gu = '대전 유성구', enGu = 'Yuseong-gu, Daejeon';
 const { PI, cos, sin, min, max, abs, round, hypot } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
 const r2 = v => +v.toFixed(3);
 // Floors people can stand on (meta.plat): local outlines at a height, or a slope [y at x0 z0, x0, z0, dy/dx, dy/dz] in the local frame.
 function walkable(id, ry, list) {
-  const file = path.resolve(import.meta.dirname, '../bespoke', group + '.json'), doc = JSON.parse(fs.readFileSync(file, 'utf8')), e = doc.landmarks.find(o => o.hero.id === id);
+  const file = path.resolve(import.meta.dirname, '../bespoke', id + '.json'), e = JSON.parse(fs.readFileSync(file, 'utf8'));
   e.meta.plat = list.map(({ pts, h, slope }) => {
     const P = pts.map(([x, z]) => toWorld(x, z, ry).map(r2)); if (!slope) return { pts: P, h };
     const [y, x0, z0, sx, sz] = slope, [X, Z] = toWorld(x0, z0, ry), [a, c] = toWorld(sx, sz, ry); return { pts: P, slope: [r2(y), +c.toFixed(5), r2(-Z), +a.toFixed(5), r2(-X)] };
   });
-  fs.writeFileSync(file, JSON.stringify(doc, null, 1) + '\n');
+  fs.writeFileSync(file, JSON.stringify(e, null, 1) + '\n');
 }
 const ring = (r, a, y) => [r * cos(a), y, r * sin(a)];
 
@@ -68,7 +68,7 @@ sites['daejeon-hanbit-tower'] = async () => {
   for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 2 * PI; tube(b, [ring(cone(45.6) + .2, a, 45.6), ring(cone(88) + .2, a, 88)], .11, pale, { sides: 4 }); }
   lathe(b, 0, 0, [[.75, 88], [.75, 88.6], [.3, 88.9], [.08, 93], [0, 93]], [pale, silver, silver, silver], { sides: 12, smooth: false });
   for (const a of [.4, .8, 2.35, 2.75, 4.2, 5.2]) { const [x, , z] = ring(15.4, a, 0); addBox(b, x - .22, x + .22, -3, .8, z - .22, z + .22, '#8f8a80'); }
-  await finishSite(b, { group, id: 'daejeon-hanbit-tower', name: '대전 한빛탑', en: 'Daejeon Hanbit Tower', gu, enGu, lat: 36.376638, lon: 127.388055, ry: 0, night: 1.25,
+  await finishSite(b, { id: 'daejeon-hanbit-tower', name: '대전 한빛탑', en: 'Daejeon Hanbit Tower', gu, enGu, lat: 36.376638, lon: 127.388055, ry: 0, night: 1.25,
     footprint: ellipse(0, 0, 13, 13, 12), coll: [{ pts: ellipse(0, 0, 8.6, 8.6, 10).flat(), h: 31 }, [-3, 3, 5, 10.2, 4.2]],
     notes: 'Stands on the mapped outline (about 19 m across). Documented: 93 m high, shaped after a Silla stone observatory, base of 1,993 granite blocks, middle observation platform reached by lift (https://aroundus.com/p/8338306-hanbit-tower, https://coord.info/WM531N, https://en.wikipedia.org/wiki/Expo_%2793). Estimated: level and profile of the observation deck, shaft curve, block count shown, window slits, ring spacing of the cone, entrance, colours and night lighting. No imagery or logos.' });
 };
@@ -116,7 +116,7 @@ sites['daejeon-expo-bridge'] = async () => {
     for (const z of [-9.2, 9.2]) addBox(b, s * E - .9, s * E + .9, -5, y + 2.6, z - .7, z + .7, '#b4afa5');
   }
   const pier = x => [x - 2.2, x + 2.2, -9.2, 9.2, 2.7], cols = [-127, -88, 88, 127].flatMap(x => [-3.6, 3.6].map(z => [x - .9, x + .9, z - .9, z + .9, 5]));
-  await finishSite(b, { group, id: 'daejeon-expo-bridge', lines: true, name: '대전 엑스포다리', en: 'Daejeon Expo Bridge', gu, enGu, lat: 36.37261, lon: 127.38805, ry: -PI / 2, night: 1.1, near: 2200,
+  await finishSite(b, { id: 'daejeon-expo-bridge', lines: true, name: '대전 엑스포다리', en: 'Daejeon Expo Bridge', gu, enGu, lat: 36.37261, lon: 127.38805, ry: -PI / 2, night: 1.1, near: 2200,
     footprint: rect(-172, 172, -10, 10), coll: [pier(-50), pier(50), ...cols],
     notes: 'Documented: total length about 330 m, twin steel arches with a 100 m main span and 32 m rise, deck 18 m wide with 4.5 m walks, 100 suspender ropes (https://structurae.net/en/literature/journal-article/design-of-the-expo-bridge-daejon-korea), one red and one blue arch, footbridge (https://www.reportera.co.kr/travel/daejeon-expo-bridge-night-view-2/), position (https://aroundus.com/p/177487013-expo-bridge). Estimated: heading (towards the Hanbit Tower), which side is red, vertical unshifted arches, arch section, pier positions, deck level over the river plain, railings and lamps. The deck is walkable.' });
   walkable('daejeon-expo-bridge', -PI / 2, [{ pts: rect(-172, -E, -9, 9), h: r2(deck(-E)) }, { pts: rect(E, 172, -9, 9), h: r2(deck(E)) },
@@ -212,7 +212,7 @@ sites['daejeon-worldcup-stadium'] = async () => {
   for (let i = 0; i < 5; i++) flagpole(b, -34 + i * 4, 90, 13, ['#f4f4f2', '#d9e2f0', '#f4f4f2', '#cfe0d2', '#f4f4f2'][i]);
   // collision: stands in twelve wedges, the two tunnels stay open
   const coll = []; for (const h of [0, 1]) for (let k = 0; k < 6; k++) { const T = Array.from({ length: 4 }, (_, j) => ang(1) + (PI - 2 * ang(1)) * (k + j / 3) / 6 + h * PI), I = T.map(t => at(66, 46, 0, t)), J = T.map(t => out(-7.9, 0, t)).reverse(); coll.push({ pts: [...I, ...J].flatMap(p => [+p[0].toFixed(2), +p[2].toFixed(2)]), h: 24 }); }
-  await finishSite(b, { group, id: 'daejeon-worldcup-stadium', name: '대전 월드컵경기장', en: 'Daejeon World Cup Stadium', gu, enGu, lat: 36.365217, lon: 127.324889, ry: -1.6259, night: 1.3, near: 2400, yOff: 2.9,
+  await finishSite(b, { id: 'daejeon-worldcup-stadium', name: '대전 월드컵경기장', en: 'Daejeon World Cup Stadium', gu, enGu, lat: 36.365217, lon: 127.324889, ry: -1.6259, night: 1.3, near: 2400, yOff: 2.9,
     footprint: O, coll,
     notes: 'On the mapped outline (about 234 x 210 m, 42,376 m2). Documented: roofs over the two long sides only, made of dozens of tile shaped aluminium panels about 8.4 m wide and 40 m long of which a row slides 15 m, ends uncovered, seats dark blue at the pitch and grey higher up in 2001 (https://www.khan.co.kr/article/200109111927221, https://www.seoul.co.kr/news/2001/09/06/20010906018001). Estimated: height, bowl section, ribs, truss and pylon layout, scoreboards, lettering, colours, gates, terrace above the sloping ground and night lighting. No imagery or logos.' });
   walkable('daejeon-worldcup-stadium', -1.6259, [{ pts: O, h: .12 }, { pts: rect(-72.5, -41.5, 86.4, 93.8), slope: [.12, 0, 86.4, 0, -.5] }]);
@@ -270,7 +270,7 @@ sites['civic-daejeon-convention'] = async () => {
   for (const [x, z, w] of [[-60, -18, 7], [-38, -16, 5], [-10, -13, 6], [18, -11, 4]]) { addBox(b, x - w, x + w, 11.5, 14, z - 3, z + 3, '#9ba1a3'); for (let k = 0; k < 4; k++) addBox(b, x - w - .06, x + w + .06, 12 + k * .5, 12.2 + k * .5, z - 3.06, z + 3.06, '#7e8588', 0, { top: false }); }
   for (let i = 0; i < 6; i++) flagpole(b, -17 + i * 3.2, 46, 11, ['#f4f4f2', '#d7e2f1', '#f3e6c8', '#cfe3d3', '#f4f4f2', '#e6d3d3'][i]);
   posts(b, 56, [4, 8, 12, 16, 20, 24]); stairs(b, -14, 26, 59, -2.9, .1, '#bdb9b0', { n: 19 });
-  await finishSite(b, { group, id: 'civic-daejeon-convention', name: '대전컨벤션센터', en: 'Daejeon Convention Center', gu, enGu, lat: 36.375104, lon: 127.39187, ry: 0, yOff: 2, night: 1.2,
+  await finishSite(b, { id: 'civic-daejeon-convention', name: '대전컨벤션센터', en: 'Daejeon Convention Center', gu, enGu, lat: 36.375104, lon: 127.39187, ry: 0, yOff: 2, night: 1.2,
     footprint: [[-90, -34], [38, -24], [42, -40], [62, -40], [64, 46], [30, 64], [-80, 63]], coll: [{ pts: rear.flat(), h: 12.4 }, { pts: west.flat(), h: 14 }, { pts: east.flat(), h: 21 }, { pts: ellipse(50, -27, 8.6, 8.6, 8).flat(), h: 17 }],
     notes: 'Two wings, rear strip and lobby gap follow the mapped outline (9,336 m2) at the published position. Documented: designed by Tomoon, exhibition halls on the first floor, two ballrooms on the second, first hall about 2,500 m2 (https://en.wikipedia.org/wiki/Daejeon_Convention_Center, https://kpinews.kr/newsView/179548367153235&dt=m). Estimated because no measured drawing was found: height, arched roofs, floor heights, facade division, canopy, columns, colours, sign and night lighting. No imagery or logos.' });
   walkable('civic-daejeon-convention', 0, [{ pts: [[-90, -34], [62, -34], [64, 58], [-80, 62]], h: .1 }, { pts: rect(-14, 26, 59, 65), slope: [.1, 0, 59, 0, -.5] }]);
@@ -313,7 +313,7 @@ sites['daejeon-convention-center-2'] = async () => {
   for (let i = 0; i < 7; i++) { const z = -56 + i * 16; for (const [s, h] of [[1, 2.2]]) { b.pushQuad(GLASS, [-55, 21.6, z + 3], [22, 21.6, z + 3], [22, 21.6 + h, z], [-55, 21.6 + h, z], '#5b7480'); b.pushQuad(WALL, [22, 21.6, z - 1], [-55, 21.6, z - 1], [-55, 21.6 + h, z], [22, 21.6 + h, z], shade); b.pushTri(WALL, [22, 21.6, z + 3], [22, 21.6, z - 1], [22, 21.6 + h, z], shade); b.pushTri(WALL, [-55, 21.6, z - 1], [-55, 21.6, z + 3], [-55, 21.6 + h, z], shade); } }
   for (const z of [-40, -22, -4, 14]) { addBox(b, 29, 38, 21.5, 24.4, z - 4, z + 4, '#9aa0a2'); for (const x of [31.4, 35.6]) lathe(b, x, z, [[1.3, 24.4], [1.3, 25], [0, 25]], '#7d8487', { sides: 12, smooth: false }); }
   for (let i = 0; i < 5; i++) flagpole(b, 28 + i * 3.6, 82.6, 12, ['#f4f4f2', '#d9e2f0', '#f1e4c6', '#cfe3d3', '#f4f4f2'][i]);
-  await finishSite(b, { group, id: 'daejeon-convention-center-2', name: '대전컨벤션센터 제2전시장', en: 'Daejeon Convention Center Exhibition Hall 2', gu, enGu, lat: 36.375329, lon: 127.389482, ry: 0, yOff: .6, night: 1.2,
+  await finishSite(b, { id: 'daejeon-convention-center-2', name: '대전컨벤션센터 제2전시장', en: 'Daejeon Convention Center Exhibition Hall 2', gu, enGu, lat: 36.375329, lon: 127.389482, ry: 0, yOff: .6, night: 1.2,
     footprint: [[-70, -69], [33, -69], [33, -53], [46, -53], [45, 7], [51, 60], [53, 85], [-70, 85]], coll: [{ pts: hall.flat(), h: 22 }, { pts: lobby.flat(), h: 19 }, [-69, -67.6, 54, 83, 20], [50.4, 52, 54, 83, 20]],
     notes: 'On the mapped outline (16,239 m2) west of the first hall. Documented: opened 2022 on the former trade exhibition hall site, 2 basement and 3 upper floors, 49,754 m2 floor area, 10,151 m2 exhibition hall on the first floor for 8,000 people, meeting rooms on the third floor (https://kpinews.kr/newsView/179548367153235&dt=m, https://en.wikipedia.org/wiki/Daejeon_Convention_Center). Estimated because no drawing or facade description was found: height, cladding, lobby glazing and frame, roof lights, docks, stairs, colours, sign and night lighting. No imagery or logos.' });
   walkable('daejeon-convention-center-2', 0, [{ pts: [[-66.5, -68], [32, -68], [32, -52], [45, -51.5], [44, 7], [52, 84], [-69, 84]], h: .1 }, { pts: rect(-30, 22, 84, 91.4), slope: [.1, 0, 84, 0, -.5] }]);
@@ -362,7 +362,7 @@ sites['daejeon-national-science-museum'] = async () => {
   addBox(b, CX - 3.6, CX + 3.6, 3.5, 3.9, CZ + 13, CZ + 18, trim, 0, { bottom: true }); for (const x of [-3, 3]) lathe(b, CX + x, CZ + 17.2, [[.22, -6], [.22, 3.5]], frame, { sides: 8 }); doors(b, CX, CZ + 14.1, .12, 2, 2); prism(b, rect(CX - 4, CX + 4, CZ + 10, CZ + 18), -7, .1, '#a8a196'); stairs(b, CX - 4, CX + 4, CZ + 18, -3.2, .1, '#b9b3a8', { n: 20 });
   for (const [x, z] of [[-18, 10], [-6, -27], [22, -26], [29, 4]]) addBox(b, x - 2.6, x + 2.6, 13.6, 15.8, z - 1.8, z + 1.8, '#a3a7a5');
   for (let i = 0; i < 3; i++) flagpole(b, -32 + i * 3, 40, 11, ['#f4f4f2', '#dbe4ef', '#d2e3d5'][i]);
-  await finishSite(b, { group, id: 'daejeon-national-science-museum', name: '국립중앙과학관', en: 'National Science Museum, Daejeon', gu, enGu, lat: 36.376271, lon: 127.375281, ry: 1.3994, yOff: 1.8, night: 1.2,
+  await finishSite(b, { id: 'daejeon-national-science-museum', name: '국립중앙과학관', en: 'National Science Museum, Daejeon', gu, enGu, lat: 36.376271, lon: 127.375281, ry: 1.3994, yOff: 1.8, night: 1.2,
     footprint: [[-39, -36], [51, -36], [52, -9], [66, -13], [77, -12], [85.5, -4], [86, 7], [80, 17], [74, 24], [62, 24], [55, 15], [39, 15], [39, 44], [-39, 44]],
     coll: [[-36.5, 36.5, -33.5, 33.5, 14.8], { pts: ellipse(CX, CZ, 14.2, 14.2, 12).flat(), h: 18 }, [36, 56, -1.5, 7.5, 5], [41.2, 49.7, -30.6, 7.5, 5.6], ...[-11, -4.2, 4.2, 11].map(x => [x - .9, x + .9, 39.4, 41.2, 10])],
     notes: 'Hall (73 x 67 m), narrow link wing and round planetarium stand on three mapped outlines of the campus. Documented: moved here in 1990, permanent exhibition of 8,550 m2, planetarium with a 23 m dome (https://encykorea.aks.ac.kr/Article/E0006246). Taking the square outline for the exhibition hall and the round one for the planetarium is inferred from size and shape. Estimated because no facade description was found: heights, two storey division, stone cladding, stepped roof and lantern, portal, link, colours, signs and night lighting. The other campus buildings stay as mapped. No imagery or logos.' });
@@ -402,7 +402,7 @@ sites['astro-daejeon-citizen'] = async () => {
   for (const [x0, x1] of [[-22, -4], [4, 22]]) { tube(b, [[x0, 1.1, 16.7], [x1, 1.1, 16.7]], .05, frame, { sides: 4 }); tube(b, [[x0, .6, 16.7], [x1, .6, 16.7]], .035, frame, { sides: 4 }); const n = round((x1 - x0) / 2); for (let i = 0; i <= n; i++) tube(b, [[mix(x0, x1, i / n), .1, 16.7], [mix(x0, x1, i / n), 1.1, 16.7]], .045, frame, { sides: 4 }); }
   // sundial on the forecourt
   lathe(b, -13, 13, [[1.4, .1], [1.4, .5], [.5, .5], [.4, 1.2], [0, 1.2]], '#b8b3a7', { sides: 16, smooth: false }); b.pushTri(WALL, [-13.5, 1.2, 13], [-12.5, 1.2, 13], [-13, 2.1, 12.6], '#8a7a4c'); b.pushTri(WALL, [-12.5, 1.2, 13], [-13.5, 1.2, 13], [-13, 2.1, 12.6], '#8a7a4c');
-  await finishSite(b, { group, id: 'astro-daejeon-citizen', name: '대전시민천문대', en: 'Daejeon Citizen Observatory', gu, enGu, lat: 36.38149, lon: 127.3536, ry: 2.534, yOff: 1.4, night: 1.1, town: false,
+  await finishSite(b, { id: 'astro-daejeon-citizen', name: '대전시민천문대', en: 'Daejeon Citizen Observatory', gu, enGu, lat: 36.38149, lon: 127.3536, ry: 2.534, yOff: 1.4, night: 1.1, town: false,
     footprint: rect(-23, 23, -10.5, 18), coll: [[-19, -4, -8, 8, 8.2], [4, 20, -8, 6, 7.8], { pts: ellipse(0, 0, 5.6, 5.6, 10).flat(), h: 13 }],
     notes: 'No mapped outline here: placed on the hill at the coordinate of the national tourism listing (https://www.ktriptips.com/kor/tourspot/128344), which also documents a planetarium on the first floor, observing rooms on the third floor and a ramp to the auxiliary observing room. One directory lists the planetarium with 85 seats and a 20 m dome (https://go-astronomy.com/planetarium-global.php?ID=1602); that width does not suit 85 seats, so a 12 m dome is modelled as an estimate. Estimated: size, heading (facing downhill), all dimensions, tower with main dome, dome sizes, sliding roof room, terrace, colours, sign and night lighting. No imagery or logos.' });
   walkable('astro-daejeon-citizen', 2.534, [{ pts: rect(-22, 22, -9.5, 17), h: .1 }, { pts: rect(-4, 4, 17, 24.4), slope: [.1, 0, 17, 0, -.5] }]);

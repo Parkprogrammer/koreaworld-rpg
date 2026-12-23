@@ -4,7 +4,7 @@
 import { createHeritageBuilder, addBox, addStonePodium, addZelkovaTree, addHongsalmun } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, ellipse, outward, inset, flat, prism, parapet, wallFrame, pane, rib, windows, windowsAll, lathe, tube, letters, stairs, flagpole, finishSite } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'gongju-buyeo';
+const only = process.argv.slice(2), sites = {};
 const floor5 = b => Math.floor(b.rng() * 5);
 const { cos, sin, hypot, PI, max, min, round, abs } = Math;
 
@@ -181,7 +181,7 @@ sites['buyeo-baekje-neungsa'] = async () => {
     walls(h, 6.9, 4.2, .9, 4.2, ['pdp', 'p', 'pp', 'p'], { r: .2, brackets: .8, fine: 1, sides: 5, lite: true }); gabled(h, { gx: 7.6, gz: 6.4, y1: 4.9, yR: 8.8, over: .9, end: 0, soffit: 2.2, gable: LIME, pitch: 2, segs: 1 }); }
   for (const [x, z, L, a] of [[-22, 18.4, 31, PI], [23, 18.2, 34, PI], [-24, -5, 42, PI / 2], [28.8, -5, 42, -PI / 2]]) gallery(at(b, x, z, a, a === PI ? .7 : 1.4), L, 4.6);
   stonePath(b, -1.8, 1.8, 8.2, 13.5); 
-  await finishSite(b, { group, id: 'buyeo-baekje-neungsa', name: '백제문화단지 능사 오층목탑', en: 'Baekje Cultural Land, Neungsa Five-Storey Wooden Pagoda', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
+  await finishSite(b, { id: 'buyeo-baekje-neungsa', name: '백제문화단지 능사 오층목탑', en: 'Baekje Cultural Land, Neungsa Five-Storey Wooden Pagoda', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
     lat: 36.307558, lon: 126.908188, ry: 0, maxTris: 18000, footprint: [[-37.5, 21], [-37.5, 14.5], [-28.5, 14.5], [-28.5, -26], [-35, -26], [-35, -45.5], [-22, -45.5], [-22, -62], [19, -62], [19, -45.5], [39.5, -45.5], [39.5, -25], [32, -25], [32, 14.5], [41.5, 14.5], [41.5, 21.5]],
     coll: [[-6.2, 6.2, -6.2, 6.2, 8], [-11.6, 10.4, -28.7, -11.9, 9], [-20.5, 17.5, -60.4, -44.6, 8], [-6, -1.8, 15.8, 20.8, 5], [1.8, 6, 15.8, 20.8, 5], [-37.5, -6.5, 16, 20.7, 4], [6, 40, 16, 20.5, 4], [-26.3, -22, -26, 16, 4], [26.5, 31, -26, 16, 4], [-34, -21.5, -44.6, -27.4, 6], [25.8, 38.2, -44.3, -27.1, 6]],
     notes: `Rebuilt royal temple of Baekje. Documented: five storeys, three by three bays, 38 m to the top of the finial (37.5 m and a 16 pyeong ground floor in https://koreascience.kr/article/CFKO201230533391414.pdf), projecting lever brackets. Plan sizes and places of the pagoda, main hall, middle gate, lecture hall, side halls and galleries follow the mapped outlines. Tier heights, bay counts, brackets, colours, finial parts and the heights of the other halls are estimates. ${SRC_BJ}` });
@@ -210,7 +210,7 @@ sites['buyeo-baekje-jeongyangmun'] = async () => {
   // Board with the name over the middle bay.
   addBox(b, -2, 2, u0 + 1.55, u0 + 2.95, 3.6, 3.95, '#2a3a36', 0, { bottom: true }); letters(b, '정양문', { y: u0 + 1.8, z: 3.96, h: .9, hex: '#d9b968', depth: .04 });
   for (const s of [-1, 1]) { addBox(b, s * 11.2, s * 12, -5, 3.1, -.35, .35, '#d8d0bf'); addBox(b, s * 11.1, s * 12.1, 3.1, 3.4, -.75, .75, TILE.pan); }
-  await finishSite(b, { group, id: 'buyeo-baekje-jeongyangmun', name: '백제문화단지 정양문', en: 'Baekje Cultural Land, Jeongyangmun Gate', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
+  await finishSite(b, { id: 'buyeo-baekje-jeongyangmun', name: '백제문화단지 정양문', en: 'Baekje Cultural Land, Jeongyangmun Gate', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
     lat: 36.3055985, lon: 126.906579, ry: 0, footprint: rect(-12.2, 12.2, -8.2, 8.2),
     coll: [[-12, -x(2), -.5, .5, 5], [x(2), 12, -.5, .5, 5], [-9.7, -9.1, -4.8, 4.8, 6], [9.1, 9.7, -4.8, 4.8, 6]],
     notes: `Front gate of the rebuilt Sabi palace. Place, heading and roof size follow the mapped outline (24 x 16 m) on the palace axis. Two tiers, five by two bays, heights, brackets, colours and the name board are estimates, the real board is lettered in Chinese characters. ${SRC_BJ}` });
@@ -237,7 +237,7 @@ sites['buyeo-baekje-cheonjeongjeon'] = async () => {
   for (const [x, a, D] of [[-29.6, PI / 2, 7], [31.6, -PI / 2, 7]]) for (const [z, y] of [[-3.7, .3], [16.3, -1.7], [36.3, -3.7]]) gallery(at(b, x, z, a, y), 20, D, { over: .8, yR: 6 });
   for (const [x, L, y] of [[-26.3, 30, -4.9], [27.5, 36, -4.9]]) gallery(at(b, x, 58.3, PI, y), L, 6.4, { over: .8, yR: 6 });
   for (const [x, L] of [[-21, 10], [21.6, 12]]) gallery(at(b, x, -1, 0, .6), L, 7, { over: .8, yR: 6 });
-  await finishSite(b, { group, id: 'buyeo-baekje-cheonjeongjeon', name: '백제문화단지 천정전', en: 'Baekje Cultural Land, Cheonjeongjeon Throne Hall', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
+  await finishSite(b, { id: 'buyeo-baekje-cheonjeongjeon', name: '백제문화단지 천정전', en: 'Baekje Cultural Land, Cheonjeongjeon Throne Hall', gu: '충남 부여군', enGu: 'Buyeo, Chungnam',
     lat: 36.307428, lon: 126.906599, ry: 0, near: 2200, footprint: [[-33.6, -10.8], [34.8, -10.8], [34.8, 53.8], [36, 53.8], [36, 63], [-33.6, 63]],
     coll: [[-17.8, 17.8, -11.8, 15.8, .35], [-14.6, 14.6, -9.6, 9.6, 1.95], [-12.6, 12.6, -7.1, 7.1, 14], [-33, -26, -13.7, 46.3, 4], [28.1, 35, -13.7, 46.3, 4], [-41, -11.4, 55, 61.5, 0], [9.6, 45, 55, 61.5, 0], [-9.2, -5.9, 59, 59.8, 0], [3.9, 7.2, 59, 59.8, 0], [-26, -16, -4.5, 2.5, 5], [15.6, 27.6, -4.5, 2.5, 5]],
     notes: `Main hall of the rebuilt Sabi palace with its inner gate and galleries. Places and plan sizes follow the mapped outlines (hall roof 31 x 20 m). Two tiers, bay counts, heights, terraces, brackets and colours are estimates, the real board is lettered in Chinese characters. The court steps down with the slope of the elevation data. ${SRC_BJ}` });
@@ -300,7 +300,7 @@ sites['gongju-jungdong-cathedral'] = async () => {
   for (const a of [0, 1, 2, 3]) { const f = at(b, 0, zc, a * PI / 2); addBox(f, -.55, .55, 19.6, 21, 1.5, 2.25, SLATE); addBox(f, -.35, .35, 19.8, 20.8, 2.25, 2.3, '#6f6b64'); f.pushTri(WALL, [-.7, 21, 2.3], [.7, 21, 2.3], [0, 22, 2.1], SLATE); }
   tube(b, [[0, 29.3, zc], [0, 31.8, zc]], .07, '#d9d4c4', { sides: 5 }); addBox(b, -.55, .55, 30.8, 30.95, zc - .07, zc + .07, '#d9d4c4', 0, { bottom: true });
   prism(b, rect(-4.6, 4.6, zc + 2.2, zc + 5.2), -4, .72, '#b9b3a6'); stairs(b, -4.6, 4.6, zc + 5.2, -.6, .72, '#b9b3a6');
-  await finishSite(raw, { group, id: 'gongju-jungdong-cathedral', name: '공주 중동성당', en: 'Gongju Jungdong Cathedral', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.454967, lon: 127.127400, ry: -1.701, town: false,
+  await finishSite(raw, { id: 'gongju-jungdong-cathedral', name: '공주 중동성당', en: 'Gongju Jungdong Cathedral', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.454967, lon: 127.127400, ry: -1.701, town: false,
     footprint: [[-10.3, -16.3], [10.4, -16.3], [10.4, 17.2], [-10.3, 17.2]], coll: [[-6.6, 6.6, -10.5, 11.4, 12], [-8.4, 8.4, -10.7, -4.8, 11], [-4, 4, -15.4, -10.4, 10], [-2.8, 2.8, 10.4, 15.6, 24]],
     notes: 'Moved about 250 m from the old rough point to the church at Seongdang-gil 6 (coordinates in https://www.ktriptips.com/eng/tourspot/3459136). Mapped outline (about 30 x 19 m) gives place, axis, the chancel in the east and the front in the west. Documented there and in https://encykorea.aks.ac.kr/Article/E0004503 and https://www.gongju.go.kr/prog/tursmCn/tour/sub02_03/view.do?cntno=41: red brick Gothic church finished in 1937, Latin cross, three aisles and seven bays, tall pointed bell tower over the middle entrance, pointed arches over doors and windows, on a hill. Heights, window sizes, transept, roof colour and grey bands are estimates.' });
 };
@@ -323,7 +323,7 @@ sites['gongju-gongsanseong-gongbungnu'] = async () => {
   addBox(b, -1.2, 1.2, F + 2.55, F + 3.35, hz + .25, hz + .4, '#26332f', 0, { bottom: true }); letters(b, '공북루', { y: F + 2.7, z: hz + .41, h: .5, hex: '#e4dfcf', depth: .03 });
   for (const s of [-1, 1]) addBox(b, s * (W * .5 - .32), s * (W * .5 - .22), .1, 3.4, .1, 1.35, '#5e3626'); // open plank gate
   for (let i = 0; i < 12; i++) addBox(b, W * 1.05, W * 1.95, -1, F * (i + 1) / 13, -hz - 3.8 + i * .32, -hz - 3.48 + i * .32, '#8a5b40');
-  await finishSite(b, { group, id: 'gongju-gongsanseong-gongbungnu', name: '공주 공산성 공북루', en: 'Gongju Gongsanseong Fortress, Gongbungnu North Gate', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.464664, lon: 127.126666, ry: PI - .6136, town: false,
+  await finishSite(b, { id: 'gongju-gongsanseong-gongbungnu', name: '공주 공산성 공북루', en: 'Gongju Gongsanseong Fortress, Gongbungnu North Gate', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.464664, lon: 127.126666, ry: PI - .6136, town: false,
     footprint: rect(-9.2, 9.2, -5, 5), coll: [[-hx - 7, -W * 1.5, -2.2, 2.2, 4.1], [W * 1.5, hx + 7, -2.2, 2.2, 4.1]],
     notes: 'North gate of the fortress towards the Geum river. Documented (https://dh.aks.ac.kr/Edu/wiki/index.php/%EA%B3%B5%EC%A3%BC_%EA%B3%B5%EC%82%B0%EC%84%B1): two storey pavilion, five by two bays, hip and gable roof, passage through the middle bay, repaired in 1964. Place, heading and roof size follow the mapped outline (17.5 x 9 m). Heights, stonework, the short lengths of wall, stair, colours and board are estimates, the real board is lettered in Chinese characters.' });
 };
@@ -370,7 +370,7 @@ sites['gongju-national-museum'] = async () => {
     blob(0, 2.55, -.2, 1.05, .95, 2.15); blob(0, 3.05, 1.65, .8, .85, .85); addBox(s, -.5, .5, 2.55, 3.05, 2.2, 2.65, c); addBox(s, -.42, .42, 2.62, 2.74, 2.64, 2.68, '#7a3c30');
     for (const x of [-.6, .6]) for (const z of [-1.4, 1.1]) addBox(s, x - .3, x + .3, 1.05, 2.1, z - .35, z + .35, c); tube(s, [[0, 3.8, 1.6], [0, 4.5, 1.4], [.05, 4.75, 1]], .1, '#5b4c3f', { sides: 5 }); for (const x of [-.95, .95]) addBox(s, x - .08, x + .08, 2.3, 2.9, -1.2, .8, '#7d796d'); }
   for (const x of [-34, -38]) flagpole(b, x, 54, 9);
-  await finishSite(b, { group, id: 'gongju-national-museum', name: '국립공주박물관', en: 'Gongju National Museum', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.465486, lon: 127.112206, ry: -.781, town: false,
+  await finishSite(b, { id: 'gongju-national-museum', name: '국립공주박물관', en: 'Gongju National Museum', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.465486, lon: 127.112206, ry: -.781, town: false,
     footprint: [[-46, 14], [-20.6, 14], [-20.6, -71.8], [18.5, -71.8], [18.5, 16.4], [36.6, 16.4], [36.6, 50], [-46, 50]], coll: [[-19.2, 14.5, -70.2, 15.3, 14], [-44.4, 10.7, 15.3, 42, 13], [-25, -7, 42, 43.6, 9], [14.6, 35.3, 17.4, 48.5, 11], [1.6, 5.6, 53, 59, 4]],
     notes: 'Outline and heading from the mapped building. Documented by the architects (https://junglim.com/en/natl-gongju-museum/): two floors over one basement, building area 5,093 m2, exhibition wing apart from the education and office wing and joined to it by a second floor bridge, axis on the approach road, finished 2003. Which side holds the entrance, wall stone, roof form, window slots, porch, heights and the stone guardian beast by the approach are estimates.' });
 };
@@ -396,7 +396,7 @@ sites['buyeo-national-museum'] = async () => {
   // Stone basin of Buyeo on its stand in the front yard.
   lathe(b, 13, 25.6, [[1.1, -4], [1.1, .3], [.55, .35], [.5, .95], [.85, 1.05], [1.15, 1.6], [1.2, 2.4], [1.08, 2.4], [1, 1.9]], '#aaa396', { sides: 16 });
   for (const x of [-11, -13.5]) flagpole(b, x, 24, 9);
-  await finishSite(b, { group, id: 'buyeo-national-museum', name: '국립부여박물관', en: 'Buyeo National Museum', gu: '충남 부여군', enGu: 'Buyeo, Chungnam', lat: 36.27636, lon: 126.917546, ry: .135, town: false,
+  await finishSite(b, { id: 'buyeo-national-museum', name: '국립부여박물관', en: 'Buyeo National Museum', gu: '충남 부여군', enGu: 'Buyeo, Chungnam', lat: 36.27636, lon: 126.917546, ry: .135, town: false,
     footprint: [[-35, -38], [38.5, -38], [38.5, 22], [-35, 22]], coll: [[-32.8, -1.2, -36, 13.9, 14], [-1.2, 36.9, -29.6, 13.9, 14], [-32.8, -6.4, 13.9, 18.8, 14], [5.7, 36.9, 13.9, 19.8, 14]],
     notes: 'Outline and heading from the mapped building (70 x 56 m). Documented (https://encykorea.aks.ac.kr/Article/E0006225): opened in 1993 at the foot of Mt. Geumseong, exhibition, education, office and conservation buildings, the Buyeo stone basin among its stone works. Documented (https://www.ktriptips.com/kor/culture/130062): traditional Korean design with an octagonal central court and four galleries round it. The form of the four tiled roofs, the glass over the court, granite walls, bays, porch, heights, colours and where the basin stands are estimates.' });
 };
@@ -425,7 +425,7 @@ sites['ancient-gongju-seokjangri'] = async () => {
     const w = wallFrame([x - .6, z + r * .87], [x + .6, z + r * .87]); pane(b, w, 0, 1.2, y, y + 1.5, .12, '#2a221b'); }
   // Large copy of a hand axe on a plinth in the forecourt.
   { const x = -3, z = 22.5, y = -2.6; addBox(b, x - 1.1, x + 1.1, y - 3, y + .5, z - .8, z + .8, '#9b9488'); lathe(b, x, z, [[.5, y + .5], [.95, y + 1.1], [.9, y + 1.7], [.55, y + 2.5], [.04, y + 3.2]], (k, i) => ['#6d6a62', '#7f7b71', '#5f5c55'][(i * 2 + k) % 3], { sides: 9, sz: .45, smooth: false }); }
-  await finishSite(b, { group, id: 'ancient-gongju-seokjangri', name: '공주 석장리 구석기 유적', en: 'Gongju Seokjangri Paleolithic Site', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.447625, lon: 127.189542, ry: -.353, town: false,
+  await finishSite(b, { id: 'ancient-gongju-seokjangri', name: '공주 석장리 구석기 유적', en: 'Gongju Seokjangri Paleolithic Site', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.447625, lon: 127.189542, ry: -.353, town: false,
     footprint: [[-11.5, -13.5], [9.2, -11], [10, -20.3], [42, -15.4], [36.6, 17], [0, 17], [-13.4, 10.2], [-19, 14.6], [-24.4, 8.4], [-22.8, -5], [-11.8, -4.6]], coll: [{ pts: main.flat(), h: 9 }, { pts: small.flat(), h: 5 }, [10.8, 15.2, 24.8, 29.2, 0], [19.6, 23.4, 27.6, 31.4, 0], [26.7, 31.3, 23.7, 28.3, 0]],
     notes: 'Seokjangri Museum at the Paleolithic site by the Geum river. Outline and heading from the mapped building, moved here from a point on the river bank. Documented (https://encykorea.aks.ac.kr/Article/E0069359): opened in 2006, open air display with rebuilt Paleolithic shelters; https://www.ktriptips.com/kor/culture/1184872: position, statues and stone tool copies outside. Wall and roof materials, the single pitch roof, height, glass entrance and the number and place of the shelters and the hand axe are estimates.' });
 };
@@ -445,7 +445,7 @@ sites['county-buyeo-hall'] = async () => {
   prism(b, rect(-8.6, 10.5, 9, 13), -4, .2, '#b2ab9d'); stairs(b, -8.6, 10.5, 13, -.15, .2, '#b2ab9d', { n: 2 });
   prism(b, rect(14, 21, -12, -5), 15.6, 18.6, '#b8b0a0'); prism(b, rect(-22, -17, -11, -6), 15.6, 17.4, '#a7a69f'); for (const x of [-12, -9, 24]) prism(b, rect(x - .9, x + .9, -9, -7.2), 15.6, 16.9, '#9aa0a1');
   for (let i = 0; i < 4; i++) flagpole(b, -18 + i * 2.4, 14, 10, ['#f4f4f2', '#dfe8f4', '#e3efe0', '#f3ecd6'][i]); prism(b, rect(-19.4, -9.4, 13.2, 14.8), -3, .5, '#b2ab9d');
-  await finishSite(b, { group, id: 'county-buyeo-hall', name: '부여군청', en: 'Buyeo County Office', gu: '충남 부여군', enGu: 'Buyeo, Chungnam', lat: 36.275677, lon: 126.909899, ry: PI / 2,
+  await finishSite(b, { id: 'county-buyeo-hall', name: '부여군청', en: 'Buyeo County Office', gu: '충남 부여군', enGu: 'Buyeo, Chungnam', lat: 36.275677, lon: 126.909899, ry: PI / 2,
     footprint: [[-30.6, -17], [28.8, -17], [28.8, 5], [10.6, 5], [10.6, 14.8], [-8.7, 14.8], [-8.7, 5], [-30.6, 5]], coll: [[-29.6, 27.9, -16, 3.5, 16.8], [-7.5, 9.4, 3.5, 9, 6]],
     notes: 'Outline, heading and the projecting middle bay on the main road side come from the mapped building (57.5 x 19.5 m). No published description was found: the building is identified by its position, size and road front, and its four floors, stone, windows, porch, sign and roof plant are estimates.' });
 };
@@ -476,7 +476,7 @@ sites['hyanggyo-gongju'] = async () => {
   for (const [p, q, y] of [[[-15, -19.5], [15.4, -19.5], 1.2], [[-15, -19.5], [-15, -1.5], .9], [[15.4, -19.5], [15.4, -1.5], -.4], [[-15, -1.5], [-3.7, -1.5], .4], [[3.7, -1.5], [15.4, -1.5], -.7], [[-15, -1.5], [-15, 13], -.2], [[-15, 13], [-15, 27.2], -2], [[15.4, -1.5], [15.4, 13], -2], [[15.4, 13], [15.4, 27.2], -4], [[-15, 27.2], [-4.1, 27.2], -2.8], [[4.1, 27.2], [15.4, 27.2], -4.2]]) fence(...p, ...q, y);
   addHongsalmun(b, { cx: 0, cz: 34, y: -4.7, width: 3.8, height: 5.4, spikes: 9 });
   for (const [x, z, y, sd] of [[-11.5, 22, -2, 3], [11.5, 22.4, -3.4, 8]]) addZelkovaTree(b, { x, z, y, scale: .8, seed: sd, detail: 'low' });
-  await finishSite(b, { group, id: 'hyanggyo-gongju', name: '공주향교', en: 'Gongju Hyanggyo Confucian School', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.458455, lon: 127.116778, ry: .7, town: false,
+  await finishSite(b, { id: 'hyanggyo-gongju', name: '공주향교', en: 'Gongju Hyanggyo Confucian School', gu: '충남 공주시', enGu: 'Gongju, Chungnam', lat: 36.458455, lon: 127.116778, ry: .7, town: false,
     footprint: [[-16, -20.5], [16.4, -20.5], [16.4, 28.6], [-16, 28.6]], coll: [[-4.7, 5.9, -17.8, -9.4, 7], [-8.05, 5.95, 9.8, 18.4, 6], [-15.3, 15.7, -19.8, -19.2, 3], [-15.3, -14.7, -19.5, 27.2, 2.5], [15.1, 15.7, -19.5, 27.2, 2], [-15, -3.5, -1.8, -1.2, 2.2], [3.5, 15.4, -1.8, -1.2, 1.5], [-15, -4, 26.9, 27.5, 0], [4, 15.4, 26.9, 27.5, 0]],
     notes: 'Moved about 640 m from the old rough point to the address (Hyanggyo 1-gil 26, coordinates in https://www.ktriptips.com/kor/tourspot/1954463), where two mapped outlines stand behind each other on one axis up the slope: they are taken as the lecture hall (15.5 x 10 m) and the shrine hall (10.9 x 9 m). Documented (https://encykorea.aks.ac.kr/Article/E0004510): shrine hall of three bays with a gable roof, lecture hall with a hip and gable roof, inner and outer three door gates, side shrines, dormitory, book store, red spiked gate, moved here in 1623. Heights, colours, bay count of the lecture hall, and size and place of the gates, side buildings and walls are estimates. The lecture pavilion and keeper house are left out.' });
 };

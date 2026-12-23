@@ -1,0 +1,72 @@
+{
+ "hero": {
+  "id": "taean-ongdo-lighthouse",
+  "name": "태안 옹도 등대",
+  "gu": "충남 태안군",
+  "lat": 36.64772,
+  "lon": 126.00893,
+  "h": 14.6,
+  "exclusionRadius": 26,
+  "exclusionOutline": [
+   [
+    -24.1,
+    -3.91
+   ],
+   [
+    11.92,
+    -21.3
+   ],
+   [
+    24.97,
+    5.7
+   ],
+   [
+    -11.05,
+    23.11
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 44.91,
+ "meta": {
+  "id": "taean-ongdo-lighthouse",
+  "r": 27,
+  "far": false,
+  "near": 2600,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/taean-ongdo-lighthouse.glb",
+  "ry": 0.45,
+  "coll": [
+   [
+    -9.5,
+    5.5,
+    -5,
+    4,
+    4.4
+   ],
+   [
+    8.5,
+    16.5,
+    -8.5,
+    -1,
+    3.6
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.64772,
+  126.00893,
+  29,
+  "실제 건물 태안 옹도 등대"
+ ],
+ "i18n": {
+  "태안 옹도 등대": "Taean Ongdo Lighthouse",
+  "충남 태안군": "Taean, Chungnam"
+ }
+}

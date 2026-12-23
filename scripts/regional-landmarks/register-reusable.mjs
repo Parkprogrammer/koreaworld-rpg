@@ -6,7 +6,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bespokeIds } from './register-bespoke.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,7 +32,6 @@ function main() {
   const metaIdx = new Map(lm.meta.map((m, i) => [m.id, i]));
   const tcIdx = new Map(tc.circles.map((c, i) => [c[3], i]));
 
-  const replaced = bespokeIds();
   let added = 0;
   let updated = 0;
   let tcAdded = 0;
@@ -58,8 +56,9 @@ function main() {
       if (!hero?.id || !meta?.id) {
         throw new Error(`${path.basename(fp)}: invalid landmark entry missing hero.id or meta.id`);
       }
-      // A model of the real building already took over this place.
-      if (replaced.has(hero.id)) continue;
+
+      // A site that has gained its own model keeps it: rerunning a shared catalog must not put the archetype back.
+      if (lm.meta[metaIdx.get(meta.id)]?.glb === `models/heroes/${meta.id}.glb` && meta.glb.includes('/shared-kr-')) continue;
 
       if (heroIdx.has(hero.id)) {
         ws.heroLandmarks[heroIdx.get(hero.id)] = hero;

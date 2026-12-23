@@ -1,0 +1,110 @@
+{
+ "hero": {
+  "id": "civic-daejeon-city-hall",
+  "name": "대전광역시청",
+  "gu": "대전 서구",
+  "lat": 36.350415,
+  "lon": 127.385031,
+  "h": 93.2,
+  "exclusionRadius": 86,
+  "exclusionOutline": [
+   [
+    -76,
+    -39
+   ],
+   [
+    63.5,
+    -39
+   ],
+   [
+    64,
+    5.5
+   ],
+   [
+    47.5,
+    5.5
+   ],
+   [
+    47.5,
+    30
+   ],
+   [
+    -76,
+    30
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 58.05,
+ "meta": {
+  "id": "civic-daejeon-city-hall",
+  "r": 86,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/civic-daejeon-city-hall.glb",
+  "ry": 0,
+  "coll": [
+   {
+    "pts": [
+     [
+      -75,
+      15.2
+     ],
+     [
+      -33.7,
+      15.2
+     ],
+     [
+      -33.7,
+      20.9
+     ],
+     [
+      46.1,
+      15.1
+     ],
+     [
+      46.1,
+      4.3
+     ],
+     [
+      62.9,
+      4.3
+     ],
+     [
+      62.1,
+      -37.3
+     ],
+     [
+      -74.9,
+      -37.8
+     ]
+    ],
+    "h": 13.2
+   },
+   [
+    -64,
+    52,
+    -23,
+    3,
+    86
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.350415,
+  127.385031,
+  89,
+  "실제 건물 대전광역시청"
+ ],
+ "i18n": {
+  "대전광역시청": "Daejeon Metropolitan City Hall",
+  "대전 서구": "Seo-gu, Daejeon"
+ }
+}

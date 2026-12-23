@@ -1,0 +1,100 @@
+{
+ "hero": {
+  "id": "dangjin-sapgyoho-wheel",
+  "name": "삽교호 대관람차",
+  "gu": "충남 당진시",
+  "lat": 36.88996,
+  "lon": 126.82233,
+  "h": 44.14,
+  "exclusionRadius": 18,
+  "exclusionOutline": [
+   [
+    -4.24,
+    -14.15
+   ],
+   [
+    14.14,
+    4.24
+   ],
+   [
+    1.41,
+    16.98
+   ],
+   [
+    -16.97,
+    -1.41
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 10,
+ "meta": {
+  "id": "dangjin-sapgyoho-wheel",
+  "r": 23,
+  "far": false,
+  "near": 2200,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.5,
+  "glb": "models/heroes/dangjin-sapgyoho-wheel.glb",
+  "ry": -0.7854,
+  "coll": [
+   [
+    -10.1,
+    -8.3,
+    4.6,
+    6.4,
+    6
+   ],
+   [
+    8.3,
+    10.1,
+    4.6,
+    6.4,
+    6
+   ],
+   [
+    -10.1,
+    -8.3,
+    -6.4,
+    -4.6,
+    6
+   ],
+   [
+    8.3,
+    10.1,
+    -6.4,
+    -4.6,
+    6
+   ],
+   [
+    -6.5,
+    6.5,
+    -2.6,
+    4.4,
+    0.72
+   ],
+   [
+    8.6,
+    11.4,
+    6.6,
+    9,
+    2.9
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.88996,
+  126.82233,
+  21,
+  "실제 건물 삽교호 대관람차"
+ ],
+ "i18n": {
+  "삽교호 대관람차": "Sapgyoho Ferris Wheel",
+  "충남 당진시": "Dangjin, Chungnam"
+ }
+}

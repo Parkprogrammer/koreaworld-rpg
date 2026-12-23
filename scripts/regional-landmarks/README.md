@@ -12,7 +12,6 @@
 4. `node scripts/regional-landmarks/preview.mjs <id> [--night]`로 여섯 방향을 봅니다. 빨간 선은 지도 외곽, 파란 선은 충돌 범위입니다.
 5. `node scripts/regional-landmarks/register-bespoke.mjs`로 공용 표에 넣고 `node tests/bespoke-landmarks.mjs`로 확인합니다. 병합하다 공용 표가 부딪히면 main 쪽을 고른 뒤 등록을 다시 돌립니다.
 
-지역마다 다른 묶음 이름을 쓰면 서로 부딪히지 않습니다.
 
 ## English
 
@@ -20,8 +19,7 @@ How to replace a shared archetype (`shared-kr-*`) with a model of the actual bui
 
 1. `node scripts/regional-landmarks/survey.mjs lat lon [radius] [ry]` prints the mapped outlines, headings, roads and ground. Without an outline use published dimensions and say that they are estimates.
 2. Build with `scripts/lib/modern-kit.mjs` (windows, curtain walls, domes, steel, Korean lettering) and `scripts/lib/heritage-park-kit.mjs` (hanok roofs, walls, lanterns). The front faces +z, the ground is y 0, and walls and bases continue below it.
-3. `finishSite` checks size, ground, roads and overlapping buildings, then writes the GLB, its manifest and `bespoke/<group>.json`.
+3. `finishSite` checks size, ground, roads and overlapping buildings, then writes the GLB, its manifest and `bespoke/<id>.json`.
 4. `node scripts/regional-landmarks/preview.mjs <id> [--night]` renders six views. Red lines are mapped outlines, blue lines are collision.
 5. `node scripts/regional-landmarks/register-bespoke.mjs` updates the shared tables and `node tests/bespoke-landmarks.mjs` checks them. If the tables conflict in a merge take main's version and register again.
 
-Use a separate group name for each region to avoid conflicts.

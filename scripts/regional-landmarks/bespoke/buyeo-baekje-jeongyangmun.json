@@ -1,0 +1,85 @@
+{
+ "hero": {
+  "id": "buyeo-baekje-jeongyangmun",
+  "name": "백제문화단지 정양문",
+  "gu": "충남 부여군",
+  "lat": 36.305599,
+  "lon": 126.906579,
+  "h": 17.77,
+  "exclusionRadius": 15,
+  "exclusionOutline": [
+   [
+    -12.2,
+    -8.14
+   ],
+   [
+    12.2,
+    -8.14
+   ],
+   [
+    12.2,
+    8.25
+   ],
+   [
+    -12.2,
+    8.25
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 12.91,
+ "meta": {
+  "id": "buyeo-baekje-jeongyangmun",
+  "r": 15,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "glb": "models/heroes/buyeo-baekje-jeongyangmun.glb",
+  "ry": 0,
+  "coll": [
+   [
+    -12,
+    -5.78,
+    -0.5,
+    0.5,
+    5
+   ],
+   [
+    5.78,
+    12,
+    -0.5,
+    0.5,
+    5
+   ],
+   [
+    -9.7,
+    -9.1,
+    -4.8,
+    4.8,
+    6
+   ],
+   [
+    9.1,
+    9.7,
+    -4.8,
+    4.8,
+    6
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.305599,
+  126.906579,
+  18,
+  "실제 건물 백제문화단지 정양문"
+ ],
+ "i18n": {
+  "백제문화단지 정양문": "Baekje Cultural Land, Jeongyangmun Gate",
+  "충남 부여군": "Buyeo, Chungnam"
+ }
+}

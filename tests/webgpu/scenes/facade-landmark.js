@@ -1,7 +1,7 @@
 // Far boxes, sign letters, projecting signs and the landmark patches.
 import { json } from '../kit.js';
 import { blocks, camera, converted, daylight, picture, steady, steadySlopes, streetMaterials } from './facade-kit.js';
-import { prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
+import { eveningFill, eveningWall, prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
 import { lightPalace, prepareNight } from '/src/landmarks/night.js';
 import { flowChannel, flowSheet, jetGeometry, jetMaterial, useThree } from '/public/app-ext/fountains.js';
 import { mergeLandmarkGlb } from '/src/landmarks/merge-glb.js';
@@ -70,9 +70,11 @@ async function landmarks(T) {
     ['Curtainwall glass', {}, ''], ['Masonry', {}, ''], ['Pearl glazing', maps, ''], ['Station screens', maps, ''], ['Station dial', maps, ''], ['Sky glazing', maps, 'x', front], ['JonggakStone', {}, ''],
     ['stone', {}, 'gyeongju-cheomseongdae'], ['Timber_Dancheong', {}, 'jongmyo'], ['hall', {}, 'gwangmyeong-ktx'], ['DaejeonKorailTowers_panel', {}, 'daejeon-korail-towers'], ['gochang_panel', {}, 'gochang-dolmen-park'], ['mandaeru_panel', {}, 'andong-byeongsanseowon-mandaeru'], ['roof', {}, 'changdeokgung-donhwamun'], ['x_panel', {}, 'buyeo-naseong-east-gate'],
   ];
+  if (T.MeshStandardNodeMaterial && (await import('/src/webgpu/ports/facade.js')).patched.some(([is]) => is({ fragmentShader: 'uniform float uFacadeFill;' }))) throw new Error('a landmark is taken for a wall of the city');
   list.forEach(([name, more, id, frontage], i) => {
     const m = new T.MeshStandardMaterial({ name, color: C, roughness: .4, metalness: .2, emissive: 0x443322, ...more }), g = new T.BoxGeometry(8, 14, 8);
     prepareLandmarkMaterial(m, undefined, time, frontage, id);
+    eveningWall(m);
     const mesh = new T.Mesh(g, converted(T, m)); mesh.position.set((i % 8) * 11 - 38, 7, -(i / 8 | 0) * 22); scene.add(mesh);
   });
   const ashlar = patchedBy(T, { vertexColors: true, roughness: .8 }, s => {
@@ -81,7 +83,8 @@ async function landmarks(T) {
   });
   const stone = new T.Mesh(blocks(T, [{ x: 0, z: 0, w: 30, d: 8, h: 9, c: [.6, .56, .5] }]), converted(T, ashlar)); stone.position.set(0, 0, 24); scene.add(stone);
   daylight(T, scene);
-  return { scene, views: [['front', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70)], ['corner', camera(T, [46, 24, 40], [0, 4, -4], 60), () => { time.value = 9; }], ['close', camera(T, [-14, 5, 14], [-26, 7, 0], 60)], ['stone', camera(T, [3, 3, 38], [0, 4, 24], 50)]] };
+  return { scene, views: [['front', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70)], ['corner', camera(T, [46, 24, 40], [0, 4, -4], 60), () => { time.value = 9; }], ['close', camera(T, [-14, 5, 14], [-26, 7, 0], 60)], ['stone', camera(T, [3, 3, 38], [0, 4, 24], 50)],
+    ['evening', camera(T, [.3, 14.3, 62.4], [0, 6, 0], 70), () => { eveningFill.value = .05; }]] };
 }
 
 // Two merged landmarks share a program and must keep their own roughness, colours and maps.

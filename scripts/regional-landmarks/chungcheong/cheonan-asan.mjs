@@ -5,7 +5,7 @@ import {
   WALL, GLASS, LIT, rect, ellipse, prism, flat, parapet, windows, windowsAll, wallFrame, pane, rib, lathe, dome, tube, sheet, stairs, flagpole, letters, finishSite,
 } from '../../lib/modern-kit.mjs';
 
-const only = process.argv.slice(2), sites = {}, group = 'cheonan-asan';
+const only = process.argv.slice(2), sites = {};
 const { abs, min, max, hypot, PI, cos, sin, round } = Math;
 const CHEONAN = { gu: '충남 천안시', enGu: 'Cheonan, Chungnam' }, ASAN = { gu: '충남 아산시', enGu: 'Asan, Chungnam' };
 
@@ -185,8 +185,8 @@ sites['cheonan-independence-hall'] = async () => {
   const coll = [[-49, -20, -20, 20, 22], [20, 49, -20, 20, 22], [-8, 8, -11, -1, 7.2]];
   for (let i = 0; i < 9; i++) coll.push([i ? -33 : -61, i ? 33 : 61, i ? 30.3 : -39, i ? 38.6 - (i - 1) * .92 : 30.3, i ? .5 * i : 4.2]);
   for (const [x, z] of cols) coll.push([x - 1.2, x + 1.2, z - 1.2, z + 1.2, top]);
-  await finishSite(b, { group, id: 'cheonan-independence-hall', name: '천안 독립기념관 겨레의 집', en: 'Independence Hall of Korea (Gyeoreui Jip)', ...CHEONAN, lat: 36.783528, lon: 127.223089, ry: .8956, h: 45, near: 2200, night: 1.2,
-    footprint: rect(-63, 63, -39.6, 39.6), coll, notes: 'Position, heading and the front towards the square and the axis road come from the mapped outline (OpenStreetMap via Overture, ODbL, 111 x 78.5 m, taken as the terrace). Published size of the hall: 126 m long, 68 m deep, 45 m high, gable roof after the main hall of Sudeoksa, with the granite group of the Indomitable Koreans in the open central hall. The published pages could not be opened while modelling, these figures were given with the task. Estimated from general knowledge: number of columns, window pattern, roof colour, stairs, gable beams. The sculpture is a simplified group, not a copy.' });
+  await finishSite(b, { id: 'cheonan-independence-hall', name: '천안 독립기념관 겨레의 집', en: 'Independence Hall of Korea (Gyeoreui Jip)', ...CHEONAN, lat: 36.783528, lon: 127.223089, ry: .8956, h: 45, near: 2200, night: 1.2,
+    footprint: rect(-63, 63, -39.6, 39.6), coll, notes: 'Position, heading and the front towards the square and the axis road come from the mapped outline (OpenStreetMap via Overture, ODbL, 111 x 78.5 m, taken as the terrace). Published size of the hall: 126 m long, 68 m deep, 45 m high, gable roof after the main hall of Sudeoksa, with the granite group of the Indomitable Koreans in the open central hall. The published pages could not be opened while modelling, these figures were given with the task. Estimated from general knowledge: number of columns, window pattern, roof colour, stairs, gable beams. The sculpture is a simplified not a copy.' });
 };
 
 
@@ -244,7 +244,7 @@ sites['station-ktx-cheonan-asan'] = async () => {
     for (let x = -L + 6; x <= L - 6; x += 12) { addBox(b, x - 1.2, x + 1.2, 8.5, 8.98, zc - .45, zc + .45, '#7a6a55'); tube(b, [[x + 6, 8.5, zc], [x + 6, 24.4, zc]], .3, white, { sides: 7 }); }
   }
   for (let i = 0; i < 9; i++) lathe(b, -20 + i * 5, 41, [[.14, -3], [.14, .85], [.05, .9]], '#8e9496', { sides: 7 });
-  await finishSite(b, { group, id: 'station-ktx-cheonan-asan', name: '천안아산역 KTX 역사', en: 'Cheonan-Asan KTX Station', ...ASAN, lat: 36.79446, lon: 127.104382, ry: 1.769, near: 2200, night: 1.1,
+  await finishSite(b, { id: 'station-ktx-cheonan-asan', name: '천안아산역 KTX 역사', en: 'Cheonan-Asan KTX Station', ...ASAN, lat: 36.79446, lon: 127.104382, ry: 1.769, near: 2200, night: 1.1,
     footprint: rect(-67, 67, -41, 37), coll: [[-66, 66, -39.8, -39.3, 14], [-66, 66, 28.1, 28.6, 14], ...[-13, -4.5, 4.5, 13].flatMap(x => [[x - .4, x + .4, 34.8, 35.6, 5.3], [x - .4, x + .4, -46.8, -46, 5.3]])],
     notes: 'Tracks, heading and width come from the mapped rails and the mapped station area (OpenStreetMap via Overture, ODbL): six elevated tracks with two island platforms, hall about 67 m wide, forecourt on the east side. The game keeps drawing the mapped concourse under the viaduct, this model encloses it. Estimated: the form of the curved roof, all heights, facade, length of the hall and of the platform canopies. No source with drawings or dimensions could be opened.' });
 };
@@ -292,7 +292,7 @@ sites['terminal-cheonan'] = async () => {
   prism(b, rect(-14, 60, -17, -6), 5.6, 6.3, '#c9cccc', { bottom: true });
   for (let x = -10; x <= 58; x += 8.5) { lathe(b, x, -15.4, [[.28, -5], [.28, 5.6]], '#8f9698', { sides: 8 }); addBox(b, x - .12, x + .12, .02, .16, -16.5, -6, '#dcdcd6'); }
   for (let i = 0; i < 8; i++) addBox(b, -7 + i * 8.5, -4.6 + i * 8.5, 3.9, 4.9, -6.6, -6.4, '#3f6f94', LIT);
-  await finishSite(b, { group, id: 'terminal-cheonan', name: '천안 종합버스터미널', en: 'Cheonan Bus Terminal', ...CHEONAN, lat: 36.819589, lon: 127.156267, ry: .0471, near: 1900,
+  await finishSite(b, { id: 'terminal-cheonan', name: '천안 종합버스터미널', en: 'Cheonan Bus Terminal', ...CHEONAN, lat: 36.819589, lon: 127.156267, ry: .0471, near: 1900,
     footprint: [[-121, 50.5], [-6, 50.8], [-6, 30.5], [108.6, 30.5], [108.6, -11.4], [98.6, -11.4], [98.9, -31.2], [71, -17.4], [-18.5, -17.4], [-18.5, -27], [-116, -30], [-121, -26.5]],
     coll: [{ pts: W.flat(), h: 9.5 }, [-114, -21, -23, 46, 38], { pts: E.flat(), h: 17.6 }],
     notes: 'Outline and heading from the mapped building (OpenStreetMap via Overture, ODbL, 11,919 m2), the street side in the south agrees with the mapped bus stops of the terminal. Height of the tall part from the mapped building height of 43 m. Estimated: which part is tall, the height of the terminal wing, facade, canopies and coach bays. The department store in the same complex is shown without its name or logo.' });
@@ -340,7 +340,7 @@ sites['civic-cheonan-city-hall'] = async () => {
   // forecourt
   for (let i = 0; i < 5; i++) flagpole(b, -30 + i * 2.6, 16, 11, ['#dfe8f4', '#cfe5d4', '#f4f4f2', '#cfe5d4', '#dfe8f4'][i]);
   prism(b, rect(-38, -20, 20, 21), -5, 1.3, '#8f8b82'); letters(b, '천안시청', { x: -29, y: .3, z: 21, h: .75, hex: '#e6e4dc', depth: .06 });
-  await finishSite(b, { group, id: 'civic-cheonan-city-hall', name: '천안시청', en: 'Cheonan City Hall', ...CHEONAN, lat: 36.81496, lon: 127.11406, ry: -.2465, near: 1900, h: 41.4,
+  await finishSite(b, { id: 'civic-cheonan-city-hall', name: '천안시청', en: 'Cheonan City Hall', ...CHEONAN, lat: 36.81496, lon: 127.11406, ry: -.2465, near: 1900, h: 41.4,
     footprint: [[39.2, -33.9], [39.2, 40.8], [4.4, 40.8], [4.4, 13], [-46, 13], [-58, 8.4], [-72.5, 9.6], [-90, 2], [-93, -8], [-93, -33.9]],
     coll: [[6.8, 37.3, -8.7, 39.3, 37.6], [-45.4, 32.4, -33, -8.7, 17.4], [-45.4, 6.8, -8.7, 2, 17.4], [-13.4, 6.8, 2, 5.6, 16.4], [-91.9, -45.4, -32.9, -22.2, 9.4], { pts: ellipse(cx, cz, r, r, 12).flat(), h: 13 }],
     notes: 'All outlines (40 m office tower, long slab, link and round hall) and the tower height come from the mapped buildings (OpenStreetMap via Overture, ODbL). The ground rises about 5 m to the south-east, the lowest storey of the tower is cut into the slope there. Estimated: the front towards the square, height of the lower parts, number of storeys, facade, roof plate, use of the round hall. No page with drawings or photographs could be opened, so the facade is a plausible one, not the recorded one.' });
@@ -412,7 +412,7 @@ sites['asan-gongseri-cathedral'] = async () => {
   stairs(b, -2.2, 2.2, tz + tw + .25, -1.5, .9, stone, { n: 15, tread: .34 }); for (const s of [-1, 1]) prism(b, rect(s * 2.4 - .2, s * 2.4 + .2, tz + tw + .2, tz + tw + 3), -4, 1.2, stone);
   // the old zelkovas on both sides of the front and a low hedge
   addZelkovaTree(b, { x: -12.5, z: 15.5, y: -.6, scale: 1.75, seed: 4 }); addZelkovaTree(b, { x: 13, z: 12, y: -.6, scale: 1.5, seed: 9 });
-  await finishSite(b, { group, id: 'asan-gongseri-cathedral', name: '아산 공세리성당', en: 'Asan Gongseri Cathedral', ...ASAN, lat: 36.883439, lon: 126.914089, ry: .342, night: 1.1, town: false,
+  await finishSite(b, { id: 'asan-gongseri-cathedral', name: '아산 공세리성당', en: 'Asan Gongseri Cathedral', ...ASAN, lat: 36.883439, lon: 126.914089, ry: .342, night: 1.1, town: false,
     footprint: [[-6.8, -14], [6.8, -14], [6.8, 14], [-6.8, 14]], coll: [[-5.6, 5.6, -13, 9.3, 12], [-2.4, 2.4, 9.3, 13.1, 26], [-6.4, -4.5, 8.3, 10.2, 11], [4.5, 6.4, 8.3, 10.2, 11]],
     notes: 'Gothic brick church consecrated on 8 October 1922 to the design of its priest Devise with Chinese masons (https://encykorea.aks.ac.kr/Article/E0004356). Position, size and axis from the mapped outline of 25.5 x 11 m on the top of the church hill (OpenStreetMap via Overture, ODbL). The map gives no name: this outline was chosen for its place on the hilltop and its proportions, the entrance towards the village in the south is assumed. Estimated: heights, bays, windows, details of the tower. Red and grey brick, one pointed spire between two small turrets follow general descriptions.' });
 };
@@ -452,7 +452,7 @@ sites['asan-hyeonchungsa'] = async () => {
   for (let i = 1; i < 8; i++) for (const s of [-1, 1]) br(s * (wx + .1), -wz + 2 * wz * i / 8, s, 0);
   addBox(b, -1.9, 1.9, yc + .15, yc + 1.55, wz + .62, wz + .8, '#2d2a28', WALL, { bottom: true }); letters(b, '현충사', { x: 0, y: yc + .42, z: wz + .8, h: .86, hex: '#e6dcc0', depth: .04 });
   giwa(b, { hx: 12.5, hz: 8.1, g: 3.1, eave: 8.35, ridge: 13.2, lift: 1.1, pow: 1.36, step: .52, segs: 7, wx: wx + .3, wz: wz + .3, ridgeH: .75, ridgeW: .42, cap: '#d8d4c9', gable: '#a8674e', soffit: '#6f8a78', fascia: '#6b4634', drop: .26, rafters: .5, rafterHex: '#8a5240', board: .5 });
-  await finishSite(B, { group, id: 'asan-hyeonchungsa', name: '아산 현충사 본전', en: 'Hyeonchungsa Shrine Main Hall, Asan', ...ASAN, lat: 36.811343, lon: 127.032289, ry: .13, night: .9, town: false,
+  await finishSite(B, { id: 'asan-hyeonchungsa', name: '아산 현충사 본전', en: 'Hyeonchungsa Shrine Main Hall, Asan', ...ASAN, lat: 36.811343, lon: 127.032289, ry: .13, night: .9, town: false,
     footprint: rect(-13.4, 13.4, -12, 12.4), coll: [[-9.6, 9.6, -5.2, 2.5, 13 + up], ...X.map(x => [x - .3, x + .3, 4.9, 5.5, 7 + up]), [-12, 12, -8, 8, 1.7 + up], [-6, 6, 8, 9.2, 1.1 + up], [-13.2, 13.2, -10.4, 14.4, .5 + up], ...Array.from({ length: 12 }, (_, i) => [-4, 4, 14.4, 26.4 - i, up - 5.5 + i * .5])],
     notes: 'Shrine to Admiral Yi Sun-sin, main hall of the site enlarged in the 1960s, a concrete hall in timber forms. Position and heading from the mapped outline of 25.5 x 22.5 m on the wooded slope at the head of the precinct (OpenStreetMap via Overture, ODbL). The map gives no name: the outline was chosen because it is the only large building at the top of the axis. Estimated: five by three bays, heights, terrace, stairs, colours and brackets. The plaque in Hangul follows general knowledge of the site.' });
 };
@@ -494,7 +494,7 @@ sites['folk-asan-maengssi-haengdan'] = async () => {
   for (const x of [5.5, 8.5]) addBox(b, x - .16, x + .16, -3, 2.4, 12.84, 13.16, wood); addBox(b, 5, 9, 2.2, 2.45, 12.8, 13.2, wood, WALL, { bottom: true });
   { const g = place(b, 7, 13); giwa(g, { ...tile, hx: 2.3, hz: 1.2, eave: 2.5, ridge: 3.3, lift: .1, wx: 1.7, wz: .3, segs: 2, ridgeH: .24 }); }
   addGinkgoTree(b, { x: 12.6, z: 7.4, y: -.5, scale: 1.9, autumn: false, seed: 3 }); addGinkgoTree(b, { x: 12.8, z: -1.6, y: -.2, scale: 1.7, autumn: false, seed: 8 });
-  await finishSite(b, { group, id: 'folk-asan-maengssi-haengdan', name: '아산 맹씨행단', en: 'Asan Maengssi Haengdan Scholar House', ...ASAN, lat: 36.746432, lon: 127.041977, ry: 2.884, near: 1500, night: .9, town: false,
+  await finishSite(b, { id: 'folk-asan-maengssi-haengdan', name: '아산 맹씨행단', en: 'Asan Maengssi Haengdan Scholar House', ...ASAN, lat: 36.746432, lon: 127.041977, ry: 2.884, near: 1500, night: .9, town: false,
     footprint: rect(-7.2, 7.2, -5.4, 5.8), coll: [[-5.4, -2.6, -3.5, 3.5, 5], [2.6, 5.4, -3.5, 3.5, 5], [-6.1, 6.1, -4.3, 4.3, .45], [-9, 17, -7.5, -6.9, 1.1], [16.7, 17.3, -7.2, 13, 1.1], [8.6, 17, 12.7, 13.3, 1.1], [-8, 5.4, 12.7, 13.3, 1.1], [12, 13.2, 6.8, 8, 6], [12.2, 13.4, -2.2, -1, 6]],
     notes: 'House of four by three bays, an open boarded hall in the two middle bays, heated rooms at both ends, single eaves and a main ridge meeting a cross gable at each end with gables to the front and back, big ginkgo tree in the front yard (https://encykorea.aks.ac.kr/Article/E0034334). Position, heading and size from the mapped outline of 13 x 9.5 m, 25 m from the listed point (OpenStreetMap via Overture, ODbL), taken as the eaves. The front faces down the slope to the north, which is an assumption from the terrain. Estimated: bay widths, heights, doors, yard wall, gate and the places of the trees.' });
 };

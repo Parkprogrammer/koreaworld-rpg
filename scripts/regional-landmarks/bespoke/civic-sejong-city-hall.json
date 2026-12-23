@@ -1,0 +1,106 @@
+{
+ "hero": {
+  "id": "civic-sejong-city-hall",
+  "name": "세종특별자치시청",
+  "gu": "세종특별자치시",
+  "lat": 36.480022,
+  "lon": 127.288894,
+  "h": 33.9,
+  "exclusionRadius": 69,
+  "exclusionOutline": [
+   [
+    62.43,
+    -26.66
+   ],
+   [
+    24.29,
+    11.32
+   ],
+   [
+    28.33,
+    18.79
+   ],
+   [
+    -17.43,
+    43.5
+   ],
+   [
+    -22.65,
+    33.82
+   ],
+   [
+    -56.25,
+    38.1
+   ],
+   [
+    -60.49,
+    5.84
+   ],
+   [
+    45.1,
+    -51.17
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 20.23,
+ "meta": {
+  "id": "civic-sejong-city-hall",
+  "r": 71,
+  "far": false,
+  "near": 1800,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 1.2,
+  "glb": "models/heroes/civic-sejong-city-hall.glb",
+  "ry": 0.4951,
+  "coll": [
+   {
+    "pts": [
+     [
+      60.9,
+      -22
+     ],
+     [
+      -53.4,
+      -22
+     ],
+     [
+      -64.5,
+      6.3
+     ],
+     [
+      -20.3,
+      21.9
+     ],
+     [
+      64.5,
+      5.2
+     ]
+    ],
+    "h": 28
+   },
+   [
+    -30,
+    -8,
+    8,
+    21,
+    13.6
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.480022,
+  127.288894,
+  72,
+  "실제 건물 세종특별자치시청"
+ ],
+ "i18n": {
+  "세종특별자치시청": "Sejong City Hall",
+  "세종특별자치시": "Sejong Special Self-Governing City"
+ }
+}
