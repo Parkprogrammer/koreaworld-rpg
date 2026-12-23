@@ -65,7 +65,7 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
     const u = turn ? turn*r.v : sign*r.u, v = turn ? -turn*r.u : sign*r.v;
     // +across faces the public forecourt. The other side opens onto the apron.
     const shell=code==='ICN' && shells[label];
-    const core=shell ? w/2 : id ? ({ICN:70,GMP:100,CJU:76,CJJ:64,USN:40,PUS:84,TAE:44,KPO:69,HIN:36}[code]||26) : 0;
+    const core=shell ? w/2 : id ? ({ICN:70,GMP:100,CJU:78,CJJ:64,USN:40,PUS:84,TAE:44,KPO:69,HIN:36}[code]||26) : 0;
     const t = {x,z,u,v,w,id,label,core,ry:Math.atan2(-v,u)};
     // The elevated approach runs over one entrance at Jeju. Use the
     // ground-level walkway.
@@ -75,11 +75,13 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
     t.entry=point(t,t.door,41);
     terminals.push(t);
     const ramp = point(t,0,-t.ramp);
+    // The bent landmark at Jeju covers everything east of the west concourse.
+    t.bent=code==='CJU';
     if(shell) {
       const mid=-(shell.ramp+59)/2;
       aprons.push(segment(point(t,-shell.apron,mid),point(t,shell.apron,mid),shell.ramp+22));
       for(const [a,b,c,d,width] of shell.floor)floors.push(segment(point(t,a,b),point(t,c,d),width));
-    } else aprons.push(segment(point(t,-w*.55,-68),point(t,w*.55,-68),222));
+    } else aprons.push(segment(point(t,-w*.55,-68),point(t,t.bent?245:w*.55,-68),222));
     const link = links.get(r);
     t.link=link; t.runway=r; t.remote=code==="WJU"||code==="KUV";
     const attach = p => point(link,clamp(local(link,...p)[0],0,link.length));
@@ -101,6 +103,11 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
   if(code==='GMP') terminal(xz(37.56606,126.8007),235,null,'INTL');
   if(code==='PUS') terminal(xz(35.17028,128.94873),166,null,'DOM');
   const area = [...strips,...taxis,...aprons,...floors];
+  // Level ground, without paving, for the kerbs in front of the bent terminal.
+  if(code==='CJU') {
+    const [x,z]=center, k=[[-45,140],[25,22],[250,22]].map(p=>[x+p[0],z+p[1]]);
+    area.push(segment(k[0],k[1],44),segment(k[1],k[2],52));
+  }
   const xs = [], zs = [];
   for (const s of area) for(const a of [0,s.length]) {
     const [x,z]=point(s,a);
