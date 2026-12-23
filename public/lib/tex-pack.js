@@ -282,7 +282,7 @@ void main() {
   if (!(texelFetch(src, ivec2(0), level).r <= threshold)) discard;
   result = vec4(1.);
 }`);
-  let U, lut, vao, check, test, trusted = false;
+  let U, lut, vao, check, test, verified = false, trusted = false;
   // This program is never relinked. Even asking about an already finished compile can drain the GPU queue.
   let compiled = !parallel;
   const ready = () => compiled ||= gl.getProgramParameter(main, parallel.COMPLETION_STATUS_KHR) && (!judge || gl.getProgramParameter(judge, parallel.COMPLETION_STATUS_KHR));
@@ -318,7 +318,13 @@ void main() {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     // Only background textures with a known threshold take this path. Keep the full read for
     // the first decode check, explicit byte requests and devices without a working query shader.
-    const q = trusted && test && threshold != null && gl.createQuery();
+    const value = () => {
+      const f = new Float32Array(4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, f);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb);
+      return f[0] / 256;
+    };
+    const q = test && threshold != null && gl.createQuery();
     if (q) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, test.out, 0);
       gl.useProgram(judge); gl.uniform1i(test.level, top); gl.uniform1f(test.threshold, threshold * 256);
@@ -329,6 +335,15 @@ void main() {
         done: () => gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE),
         drop() { gl.deleteBuffer(pb); gl.deleteQuery(q); },
         accepted: () => gl.getQueryParameter(q, gl.QUERY_RESULT),
+        value() {
+          // Some contexts draw no samples. Check an accepted texture against its actual score
+          // before relying on occlusion results. A disagreement keeps the original numeric test.
+          const accepted = !!this.accepted(), error = value();
+          gl.deleteQuery(q);
+          if (accepted !== (error <= threshold)) { gl.deleteTexture(test.out); test = null; }
+          else if (accepted) verified = true;
+          return error;
+        },
         log: entry => scores(pb, entry),
       };
     }
@@ -337,7 +352,7 @@ void main() {
     return {
       done: () => gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED,
       drop() { gl.deleteBuffer(pb); gl.deleteSync(sync); },
-      value() { const f = new Float32Array(4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(pb); gl.deleteSync(sync); return f[0] / 256; },
+      value() { gl.deleteSync(sync); return value(); },
     };
   };
   // Encodes every level of a finished texture. Returns { done, finish }: call finish(limit) once done() is true.
@@ -427,7 +442,7 @@ void main() {
         if (limit < 0) { m.drop(); free(); this.error = 1; return false; } // stale upload, no readback
         const blind = limit === Infinity && trusted;
         let error, ok;
-        if (m.accepted) {
+        if (m.accepted && verified && trusted) {
           ok = !!m.accepted();
           this.log = entry => { m.log(entry); m.drop(); };
         } else {

@@ -242,6 +242,24 @@ try {
     const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
     e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
     e.levels.forEach((l, i) => gl.compressedTexImage2D(T, i, encoder.format(true), l.width, l.height, 0, l.data));
+    // A context can report no samples even when the measured error passes the limit.
+    // Require numeric decisions for both this texture and the next one in that context.
+    const getQuery = gl.getQueryParameter.bind(gl);
+    let decisions = 0;
+    gl.getQueryParameter = (q, k) => {
+      if (k === gl.QUERY_RESULT) { decisions++; return 0; }
+      return getQuery(q, k);
+    };
+    const fallback = M.createEncoder(gl, { bc7, scores() { throw Error('unverified score'); } });
+    while (!fallback.ready()) await new Promise(r => setTimeout(r, 20));
+    for (let i = 0; i < 2; i++) {
+      const task = fallback.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'new', 0, M.LIMIT);
+      while (!task.done()) await new Promise(r => setTimeout(r, 5));
+      if (!task.finish() || task.error > M.LIMIT) throw Error('numeric fallback lost a good texture');
+      gl.deleteTexture(task.tex);
+    }
+    if (decisions !== 1) throw Error('unexpected fallback query count ' + decisions);
+    gl.getQueryParameter = getQuery;
     const bytes = [encoder.name, e.levels.length, ...[0, 2, 4].map(l => off(level(plain, l, 128 >> l, 128 >> l), level(twin, l, 128 >> l, 128 >> l)))];
     stats.stop();
     return { bytes, cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
