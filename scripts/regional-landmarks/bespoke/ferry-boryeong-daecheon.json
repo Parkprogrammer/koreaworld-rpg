@@ -5,7 +5,7 @@
   "gu": "충남 보령시",
   "lat": 36.32722,
   "lon": 126.511658,
-  "h": 17.36,
+  "h": 20.56,
   "exclusionRadius": 56,
   "exclusionOutline": [
    [
@@ -77,7 +77,7 @@
   "id": "ferry-boryeong-daecheon",
   "r": 65,
   "far": false,
-  "near": 1100,
+  "near": 1300,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,
