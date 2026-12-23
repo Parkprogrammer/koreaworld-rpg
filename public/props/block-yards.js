@@ -643,6 +643,8 @@ export function make(L) {
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
     const exP = EX_POLYS.concat(st?.yardExclusions || []);
+    // 절, 서원, 고택 경내(korea-atlas.json cfg.hanok 원 중 넷째 값이 있는 것): 마당은 흙과 박석이므로 주차 칸을 두지 않음
+    const yards = () => { const C = st?.korea?.atlas?.cfg?.hanok, O = o.manifest?.origin; return C && O ? C.filter(c => c[3]).map(([la, lo, r]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz, r]) : []; };
     let ex = o.blockYardsEx || null, parks = o.blockYardsParks || null;
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
     if (!ex) {
@@ -699,7 +701,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex: ex.concat(yards()), parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)

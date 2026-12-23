@@ -9,9 +9,11 @@
 //   직교 아니면 넓이 ≥ 축 bbox × 0.8일 때 bbox 하나, 아니면 생략
 // 지붕(날개마다): 긴 축 반길이 A = A′ + 처마, 반폭 B = B′ + 처마(처마 0.6m, 처마 모서리가 다른 건물에 들면 0.15m), 높이 Hr = clamp(0.62 B′, 1.2, 3.2), 밑면 y = 옥상 + 0.02
 //   단위 지오메트리(x ±1 긴 축, z ±1, y 0~1): 앞뒤 사다리꼴 면 + 양 끝 삼각 면, 경사 오목 y = v^1.45, 처마 모서리 들림 0.14, e³, (1 − v)²(e = 모서리 쪽 0~1),
-//   용마루 반길이 ρ = 1 − B/A: 기본 꼴 ρ = 1에 morph 0(ρ = 0 사각뿔, 상대값) 영향 = B/A. 색 = 먹기와(팔레트 8, 처마 쪽 어둡게) × 집마다 ±6%
+//   용마루 반길이 ρ = 1 − B/A: 기본 꼴 ρ = 1에 morph 0(ρ = 0 사각뿔, 상대값) 영향 = B/A. 색 = 먹기와(팔레트 8, 처마 쪽 어둡게) × 집마다 ±6% × 기왓골 줄무늬
 //   용마루: 길이 2(A − B) + 0.5, 0.3 × 0.34m 먹색 기와 단(가운데 = 지붕 꼭대기 + 0.05). 전엔 회백 0.22 × 0.3m라 멀리서 흰 줄로 보였음(shots-1211-m 2)
 // 메시 2개(DC +2): 0 지붕(양면 Lambert, morph), 1 용마루 상자. 이 모듈 지붕 대상 중 워커 물탱크가 있는 집은 평지붕 그대로. 충돌체 없음(옥상 착지는 평지붕 그대로)
+// 절, 서원, 고택 경내 기와집 벽(public/props/precinct-walls.js)도 이 층이 같이 만듦(번들 그대로): 구역 원에서 PW_ON m 안일 때만, PW_OFF m 밖이면 해제
+import { make as makePrecinctWalls, ON as PW_ON, OFF as PW_OFF } from './precinct-walls.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, ring, run, isBldg, warm } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, abs: Mabs, round: Mround, PI } = Math;
@@ -97,7 +99,7 @@ export function make(L) {
   }
   // 단위 오목 우진각 지붕(ρ = 1 기본 + morph 0 = ρ 0 상대 이동)
   function buildRoofGeometry() {
-    const NU = 12, NV = 6, pos = [], pos0 = [], col = [], idx = [];
+    const NU = 12, NV = 6, uv = [], pos = [], pos0 = [], col = [], idx = [];
     const Y = (u, v) => v ** 1.45 + 0.14 * Mabs(2 * u - 1) ** 3 * (1 - v) ** 2;
     // 면: eave(u) → ridge(u, ρ). 앞(z +1), 뒤(z −1), 끝(x +1), 끝(x −1)
     const faces = [
@@ -113,12 +115,15 @@ export function make(L) {
         pos.push(ex + (r1x - ex) * v, y, ez + (r1z - ez) * v);
         pos0.push((r0x - r1x) * v, 0, (r0z - r1z) * v);
         const c = 0.72 + 0.28 * v; col.push(c, c, c);
+        const end = f.e(0)[0] === f.e(1)[0]; uv.push(end ? pos.at(-1) : pos.at(-3), end ? 1 : 0);
       }
       for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = b0 + j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
     }
     // 공용 L.THREE에 BufferGeometry가 없음: PlaneGeometry(BufferGeometry 하위)를 그릇으로 쓰고 속성을 갈아 끼움
     const g = new THREE.PlaneGeometry(1, 1);
-    g.deleteAttribute('uv'); g.deleteAttribute('normal');
+    g.deleteAttribute('normal');
+    // uv = (처마를 따라간 단위 좌표, 양 끝 면이면 1): 기왓골 셰이더용
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
     g.setIndex(idx);
@@ -127,6 +132,18 @@ export function make(L) {
     g.morphTargetsRelative = true;
     return g;
   }
+  // 기왓골: 처마를 따라 0.32 m마다 밝은 수키와 줄. 화소보다 가늘어지면 평균 밝기로 이어짐(멀리서 어른거리지 않게). 그리기와 삼각형은 그대로
+  const inc = (s, name, b) => { const re = new RegExp('#include\\s*<' + name + '>'); if (!re.test(s)) throw new Error('hanok-roofs shader: missing #include <' + name + '>'); return s.replace(re, () => b); };
+  const tiles = sh => {
+    sh.vertexShader = 'varying float vRow;\n' + inc(sh.vertexShader, 'begin_vertex', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vRow = uv.x * length(instanceMatrix[uv.y > 0.5 ? 2 : 0].xyz) / 0.32;
+#else
+vRow = uv.x;
+#endif`);
+    sh.fragmentShader = 'varying float vRow;\n' + inc(sh.fragmentShader, 'color_fragment', `#include <color_fragment>
+diffuseColor.rgb *= mix(0.75 + 1.5 * smoothstep(0.15, 0.95, abs(fract(vRow) * 2.0 - 1.0)), 1.45, smoothstep(0.25, 0.7, fwidth(vRow)));`);
+  };
   const MAX = [3000, 3000];
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), MO = { morphTargetInfluences: [0] };
@@ -151,9 +168,21 @@ export function make(L) {
     });
     // 모프 표는 첫 setMorphAt 때 그때 count 크기로 만들어지므로 용량으로 한 번 만듦(metal-roofs와 같음)
     const m0 = api.mesh, c0 = m0.count;
+    m0.material.onBeforeCompile = tiles; m0.material.customProgramCacheKey = () => 'hanok-roofs-tiles-1';
     m0.setColorAt(0, C.set(1, 1, 1)); m0.count = m0.instanceMatrix.count; m0.setMorphAt(0, MO); m0.count = c0; m0.morphTexture.needsUpdate = true;
     m0.name = 'hanok-roofs';
     api.meshes = all = [m0, cap];
+    const PW = makePrecinctWalls(L), up = api.update, off = api.dispose;
+    let zones = null, walls = null;
+    api.update = (t, p) => {
+      up(t, p);
+      if (!zones?.length) zones = PW.zonesOf(o);
+      const d = p ? Mmin(Infinity, ...zones.map(q => Mhypot(p.x - q.x, p.z - q.z) - q.r)) : Infinity;
+      if (!walls && d < PW_ON) walls = PW.create(o); else if (walls && d > PW_OFF) { walls.dispose(); walls = null; }
+      walls?.update(t, p);
+    };
+    api.dispose = () => { off(); walls?.dispose(); walls = null; };
+    Object.defineProperty(api, 'walls', { get: () => walls });
     return api;
   };
   return { circlesOf, inHanok, isHanokHouse, wings, placeSteps, place: o => run(placeSteps(o)), buildRoofGeometry, create };
