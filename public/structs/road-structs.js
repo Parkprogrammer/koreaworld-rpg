@@ -503,6 +503,7 @@ export function mk(I, b, h) {
     const before=I.deckPins && Y.slice();
     localOverpass(P,Y,r,crossing);
     if (r.f & 128) {
+      if (seongsuRamp(P,r)) r.g=SEONGSU_RED;
       if (r.c===0 && P[0][0]<-1990 && P[0][0]>-2582) noryangWest(P,Y);
       if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
       const p=profiles[deckKey(P,r)];
@@ -1013,6 +1014,14 @@ function banpoGrade(P, Y, b) {
   return true;
 }
 
+// Ramps and approaches of Seongsu Bridge: red steel girders under a concrete parapet. Photographs of October 2022,
+// commons.wikimedia.org/wiki/File:Seongsu_Bridge2.jpg to Seongsu_Bridge5.jpg (Glabb, CC BY-SA 4.0). Approximate linear RGB.
+const SEONGSU_RED=[136,28,28].map(v=>(v/255)**2.2);
+function seongsuRamp(P,r) {
+  if (!(r.c===1 && r.w>10 || r.c===0 && r.w<8)) return false;
+  const inside=([x,z])=>x>4770 && x<5440 && z>2700 && z<3830;
+  return inside(P[0]) || inside(P.at(-1));
+}
 function localOverpass(P, Y, r, crossing) {
   if (P[0][0] < -5800 && P[0][0] > -6100 && P[0][1] > 3600 && P[0][1] < 4000 && yeouiGrade(P,Y,r,ht,TB[5][0])) return;
   if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
