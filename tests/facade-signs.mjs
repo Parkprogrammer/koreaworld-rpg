@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts  } from '../src/signs.js';
+import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign } from '../src/signs.js';
 import { cleanSignName } from '../scripts/lib/sign-names.mjs';
 
 function pip(x, z, P) {
@@ -315,6 +315,59 @@ for (const c of builtChunks) {
   const stacked = planChunkSigns(twoShops, { shop: narrowShop, blds: [narrowBld], heightAt: () => 0, pip });
   assert.equal(stacked.length, 2, 'two shops on narrow tall facade should stack cleanly onto 1F + 2F');
   assert.deepEqual(stacked.map(s => s[6]).sort(), [1, 2]);
+}
+
+// The channel letters on a tower have two rails that run back
+// behind the original wall, even when set out past a mullion.
+{
+  const f = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12];
+  f[19] = .27;
+  const slot = [f, 6, 1.75, .7, 4.2, 4.9, 6, 0, '한글'];
+  const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
+  bakeGlyphSign(b, slot, { solidUv() {}, glyph() { return {}; }, uv() {}, adv() { return 1; } });
+  assert.deepEqual(countSignVerts([slot]), [b.v, b.i]);
+  for (const first of [0, 20]) {
+    const z = b.pos.slice(first * 3, (first + 20) * 3).filter((_, i) => i % 3 === 2);
+    assert.ok(Math.abs(Math.min(...z) + .02) < 1e-6 && Math.abs(Math.max(...z) - .30) < 1e-6);
+  }
+}
+
+// An uphill wall can lose its sign band when a streamable high-rise
+// replaces the upper storeys. Its downhill wall still has two safe rows.
+{
+  const host = {
+    x0: 0, x1: 38, z0: 0, z1: 60, pts: [0, 0, 38, 0, 38, 60, 0, 60], top: 6.5, k: 3,
+    glassLobby: true, porch: [38, 30, 6.5],
+  };
+  const layout = (blds, x, maxSigns = 400, hill = () => 3) => {
+    const shops = Array.from({ length: 18 }, (_, i) => [x, 30, 0, 0, '상업시설상호' + i]);
+    return planChunkSigns(shops, { blds, heightAt: (u, z) => u < 5 ? hill(z) : 0, pip, maxSigns }).filter(s => s[6] < 5);
+  };
+  const panels = layout([host], 15);
+  assert.equal(new Set(panels.map(s => s[8])).size, 18);
+  assert.ok(panels.some(s => s[6] === 2));
+  for (const [f, t, hw, , bot, top] of panels) {
+    assert.equal(f[11], host);
+    assert.equal(f[0] + f[8] * t, 38);
+    assert.ok(Math.abs(f[1] + f[9] * t - 30) - hw >= 6.5, 'keep the lobby free');
+    assert.ok(bot >= 2.6 && top <= 6.5 - .65);
+  }
+  assert.equal(layout([host], 15, 3).length, 3, 'respect the low-spec cap');
+  assert.deepEqual(layout([host], 18), [], 'no wall within 16 m of the source point');
+  assert.deepEqual(layout([host], 13), [], 'do not extend beyond 24 m on the same building');
+  assert.deepEqual(layout([{ ...host, glassLobby: false }], 15), [], 'leave ordinary lots alone');
+  assert.deepEqual(layout([host, { ...host }], 15), [], 'two possible addresses');
+  // A 3.85 m reveal still takes a first row, even though the ordinary
+  // shop planner requires 4.2 m before it considers a candidate wall.
+  const short = layout([host], 3, 400, () => 2.65);
+  assert.ok(short.length);
+  for (const [f, , , , bottom, top, row] of short) {
+    assert.equal(f[0], 0);
+    assert.equal(row, 1);
+    assert.ok(bottom >= 2.65 + 1.8 && top < 6.5);
+  }
+  assert.deepEqual(layout([host], 3, 400, z => z === 60 ? 3.2 : 2.65), [], 'no room at the uphill end');
+  assert.deepEqual(layout([{ ...host, glassLobby: false }], 3, 400, () => 2.65), [], 'no short row on a plain lot');
 }
 
 // 9) 3D 입체 채널 간판(bar/panel/halo) 알파 마스크 무결성 + createChannelSign() 공용 API 검증

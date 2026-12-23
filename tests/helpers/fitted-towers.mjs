@@ -8,7 +8,7 @@ import { clearDoors } from './clear-doors.mjs';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
 import { ChunkCollider, pointInPoly } from '../../src/streamer.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
-import { planChunkSigns } from '../../src/signs.js';
+import { planChunkSigns, bakeGlyphSign } from '../../src/signs.js';
 import { heightAt } from '../../scripts/bake-props.mjs';
 import { roofStop } from '../../public/interact/city-interact.js';
 
@@ -31,6 +31,47 @@ function checkProbes(coll,p,dir,stop){
   }
 }
 
+// Bake through the same path as the renderer. Test the front of the
+// letters, including both sides of a projecting sign. Cast only to the
+// sign face, so the frame and the wall behind it are valid supports.
+function checkShopSigns(id, meshes, slots) {
+  const atlas={solidUv(){},glyph(){return {}},adv(){return 1},uv(){}};
+  for(const it of slots){
+    const [f,t,hw,,lo,hi,floor,,label]=it;
+    const batch={v:0,i:0,pos:[],norm:[],col:[],uv:[],em:[],idx:[]};
+    bakeGlyphSign(batch,it,atlas);
+    const center=new Vector3(f[0]+t*f[8],0,f[1]+t*f[9]);
+    const normal=new Vector3(f[6],0,f[7]), side=new Vector3(f[8],0,f[9]);
+    const p=new Vector3();
+    let depth=0;
+    for(let k=0;k<batch.v;k++){
+      p.fromArray(batch.pos,k*3);
+      depth=Math.max(depth,p.sub(center).dot(normal));
+    }
+    assert.ok(depth>0 && Number.isFinite(depth),label);
+    function check(face,right,width){
+      const inward=face.clone().negate();
+      for(const y of [.18,.5,.82])for(const u of [-.96,-.5,0,.5,.96]){
+        p.copy(center).addScaledVector(face,.5).addScaledVector(right,width*u);
+        p.y=lo+(hi-lo)*y;
+        const hit=new Raycaster(p,inward,0,.504).intersectObjects(meshes,false)[0];
+        assert.ok(!hit,id+' covers '+label+' at '+p.toArray());
+      }
+    }
+    if(floor===5){
+      center.addScaledVector(normal,depth-.31);
+      for(const sign of [-1,1]){
+        center.addScaledVector(side,sign*.035);
+        check(side.clone().multiplyScalar(sign),normal,.31);
+        center.addScaledVector(side,-sign*.035);
+      }
+    }else{
+      center.addScaledVector(normal,depth);
+      check(normal,side,hw);
+    }
+  }
+}
+
 export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   const read = f => readFileSync('public/'+f);
   const raw = f => Uint8Array.from(read('chunks/'+f+'.bin')).buffer;
@@ -46,7 +87,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   try {
     globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
       new Response(null,{status:404});
-    const {tables,bldgColors} = await loadWorkerData(p=>p);
+    const {tables,bldgColors,signFaces} = await loadWorkerData(p=>p);
     let tile;
     globalThis.self = {postMessage(m) { tile=m; }};
     await import('../../src/chunk-worker.js');
@@ -61,7 +102,8 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       assert.equal(tile.type,'built',tile.message);
       coll.setChunk(key,tile.coll);
       const rows=JSON.parse(read('chunks/s_'+k+'.json'));
-      const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt});
+      const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt,
+        signFaces:signFaces.get(key),signMountCm:map.signMountCm?.[key]});
       const pins=[],doors=[];
       for(const {id,name,h} of meta){
         const site=sites.get(id);
@@ -90,6 +132,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         const entry=tile.coll.filter(b=>b.fittedRoof && b.porch && b.porch[0]===x && b.porch[1]===z);
         assert.equal(entry.length,1);
         const [door]=entry;
+        if(site.detail)site.signs=slots.filter(([face])=>face[11]===door);
         doors.push(door);
         pins.push(pin);
         for(const [f,t,hw,,,,,,label] of slots){
@@ -185,6 +228,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       close(actor.distanceTo(pane),.36,.02);
       assert.ok(actor.clone().sub(pane).dot(dir)<0);
       if(site.detail){
+        checkShopSigns(id,meshes,site.signs);
         // With the street tile unloaded the far shapes alone must
         // reach from grade to the top of the building.
         const blocks=catalog.farShapes[id].map(([op,,y,,,dy])=>{
