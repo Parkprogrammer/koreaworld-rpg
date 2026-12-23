@@ -113,6 +113,10 @@ def game(a):
 
 files = {}
 expected = json.loads(Path("scripts/han-bank-sheets.json").read_bytes())
+edge_files = json.loads(Path("scripts/han-bank-edge-sheets.json").read_bytes())
+assert expected.keys().isdisjoint(edge_files)
+expected.update(edge_files)
+edge = defaultdict(list)
 local = {
     hashlib.sha256(p.read_bytes()).hexdigest(): p
     for p in archives.glob("*.zip")
@@ -178,7 +182,9 @@ for count, (key, digest) in enumerate(expected.items()):
                 vals.append(val)
             if geom:
                 gg = s.transform(np.array(geom, dtype=object), game)
-                layers[k].extend(zip(gg, vals, [key] * len(gg)))
+                (edge if key in edge_files else layers)[k].extend(
+                    zip(gg, vals, [key] * len(gg))
+                )
     if count % 50 == 0:
         print(count, flush=True)
 print({k: len(v) for k, v in layers.items()})
@@ -313,7 +319,10 @@ for c, w, b, pts in features["roads"]:
     elif c < 8:
         ground.append(g.buffer(max(2, w / 2)))
 links = []
-for f in (scratch / "files.txt").read_text().splitlines():
+# HD tiles intersecting the extended hillside patches beyond the initial corridor.
+hd_files = set((scratch / "files.txt").read_text().splitlines())
+hd_files.update(["/public/data/hd/-4_-1.bin", "/public/data/hd/0_1.bin"])
+for f in sorted(hd_files):
     if not f.startswith("/public/data/hd/"):
         continue
     buf = Path(f[1:]).read_bytes()
@@ -471,6 +480,51 @@ tiles = sorted({(i // 20, j // 20) for i, j in cells})
 print("hills", len(cells), len(cells - original), flush=True)
 
 
+# Add perimeter data only after fixing the comparison footprint and ordering.
+assert len(cells) == 11058
+comparison_cells = cells.copy()
+base_points = len(spots)
+contours.extend((g, v) for g, v, _ in edge["N1L_F001"] if v and v >= 3)
+spots.extend((g, v) for g, v, _ in edge["N1P_F002"] if v and v >= 3)
+layers["N1L_F004"].extend(edge["N1L_F004"])
+trees[5] = s.STRtree([g for g, v in contours])
+trees[6] = s.STRtree([g for g, v in spots])
+# Extend across the survey cut only where it splits a steep contour run.
+# Keep the outer seam on available terrain, never in a bridge exclusion.
+adjacent = set(tiles)
+rim = set()
+for i, j in cells:
+    if (i, j) not in seeds or city.boundary.distance(
+        s.Point(i * 50 + 25, j * 50 + 25)
+    ) > 140:
+        continue
+    for a in range(i - 2, i + 3):
+        for b in range(j - 2, j + 3):
+            if (a, b) in cells or (a // 20, b // 20) not in adjacent:
+                continue
+            rect = s.box(a * 50, b * 50, a * 50 + 50, b * 50 + 50)
+            if city.distance(rect.centroid) < 80 and not guard.intersects(rect):
+                rim.add((a, b))
+# Spot observations must have a full interpolation stencil even on the
+# last row of a tile. Only extend where the entire patch clears the guard.
+inside = cells | rim
+for point, _ in spots:
+    i, j = int(point.x // 50), int(point.y // 50)
+    if (i, j) not in inside:
+        continue
+    for a in range(i - 1, i + 2):
+        for b in range(j - 1, j + 2):
+            if (a // 20, b // 20) not in adjacent or (a, b) in cells:
+                continue
+            rect = s.box(a * 50, b * 50, a * 50 + 50, b * 50 + 50)
+            if (
+                point.distance(rect) < 12
+                and city.distance(rect.centroid) < 80
+                and not guard.intersects(rect)
+            ):
+                rim.add((a, b))
+cells.update(rim)
+print("seam", len(rim), flush=True)
 walls = [(g, min(5, v[3])) for g, v, _ in layers["N1L_F004"] if v[3] and v[3] > 0]
 index([g for g, v in walls])
 index(center)
@@ -532,7 +586,13 @@ def prep(i, j):
         if not (0 <= r < n and 0 <= c < n) or exclude[r, c] or water[r, c]:
             continue
         points.append(
-            (u, v, h, k % 5 == 0, (int(p.x // 50), int(p.y // 50)) in reference)
+            (
+                u,
+                v,
+                h,
+                k < base_points and k % 5 == 0,
+                k < base_points and (int(p.x // 50), int(p.y // 50)) in reference,
+            )
         )
     orig1 = sample(x, z, 1001, 1, H, CV)
     walls_here = [walls[k] for k in ids(7)]
@@ -550,144 +610,49 @@ def prep(i, j):
 
 
 @njit(nogil=True)
-def diffuse(grid, free, road, links, wall, prior, weight, steps):
-    # Minimise excess grade in eight directions, with terrain constraints.
-    rows, cols = np.nonzero(free[1:-1, 1:-1])
-    for rep in range(steps):
-        for l in range(len(rows)):
-            k = l if not (rep % 2) else len(rows) - 1 - l
-            r, c = rows[k] + 1, cols[k] + 1
-            y = grid[r, c]
-            force = (prior[r, c] - y) * weight[r, c]
-            den = weight[r, c]
-            for dr, dc in (
-                (-1, 0),
-                (1, 0),
-                (0, -1),
-                (0, 1),
-                (-1, -1),
-                (-1, 1),
-                (1, -1),
-                (1, 1),
-            ):
-                rr, cc = r + dr, c + dc
-                d = grid[rr, cc] - y
-                both = road[r, c] and road[rr, cc]
-                lim = 0.136 if both else 0.148
-                w = 48.0 if links[r, c] and links[rr, cc] else 6.0 if both else 1.0
-                if wall[r, c] or wall[rr, cc]:
-                    w *= 0.35
-                if dr and dc:
-                    lim *= 1.414214
-                    w *= 0.5
-                # Prefer to accommodate relief on verges. Preserve sharp breaks only
-                # when adjacent elevation constraints require one.
-                mag = abs(d)
-                w *= (
-                    0.012
-                    + min(1.0, 0.145 / max(0.01, mag)) ** 2
-                    + min(0.28, max(0.0, (mag - 0.74) * 0.09))
+def smooth(y, prior, weight, free, roads, hd, wall, niter):
+    # Node-centred relaxation. Estimate local gradient in both axes on the
+    # same face so diagonal streets are not allowed a steeper grade.
+    coords = np.nonzero(free[1:-1, 1:-1])
+    for k in range(niter):
+        for p in range(len(coords[0])):
+            l = p if k % 2 else len(coords[0]) - 1 - p
+            r = coords[0][l] + 1
+            c = coords[1][l] + 1
+            h = y[r, c]
+            force = weight[r, c] * (prior[r, c] - h)
+            mass = weight[r, c]
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                i = r + dr
+                j = c + dc
+                d = y[i, j] - h
+                cross = 0.25 * (
+                    y[i + dc, j + dr]
+                    + y[r + dc, c + dr]
+                    - y[i - dc, j - dr]
+                    - y[r - dc, c - dr]
                 )
-                force += w * (d - 0.97 * min(lim, max(-lim, d)))
-                den += w
-            grid[r, c] += 1.53 * force / den
-    return grid
-
-
-@njit(nogil=True)
-def project(y, road, links, free, wall, weight):
-    # Penalise grades just over the comfort band, retaining larger observed
-    # changes on banks and retaining walls. Avoid creating a lip at fixed edges.
-    rows, cols = np.nonzero(free[1:-1, 1:-1])
-    for k in range(221):
-        for l in range(len(rows)):
-            j = rows[l] + 1
-            i = cols[l] + 1
-            for dj, di in (
-                (0, 1),
-                (1, 0),
-                (1, 1),
-                (1, -1),
-                (0, -1),
-                (-1, 0),
-                (-1, -1),
-                (-1, 1),
-            ):
-                r, c = j + dj, i + di
-                if free[r, c] and (dj < 0 or (dj == 0 and di < 0)):
-                    continue
-                d = y[r, c] - y[j, i]
-                mag = abs(d)
-                hd = links[j, i] and links[r, c]
-                path = road[j, i] and road[r, c]
-                limit = 0.128 if path else 0.16
-                if dj and di:
-                    limit *= 1.414
-                if mag > limit:
-                    scale = 0.67 if hd else 0.48 if path else 0.32
-                    if wall[r, c] or wall[j, i]:
-                        scale *= 0.38
-                    if not path and (road[j, i] or road[r, c]):
-                        scale *= 0.17
-                    cap = 0.044 if hd else 0.031 if path else 0.016
-                    delta = min(
-                        (mag - limit) * scale, cap * cap / max(0.005, mag - limit)
+                mag = (d * d + cross * cross) ** 0.5
+                route = roads[r, c] and roads[i, j]
+                hard = hd[r, c] and hd[i, j]
+                w = 7.0 if hard else 3.0 if route else 1.0
+                if wall[r, c] or wall[i, j]:
+                    w *= 0.44
+                # Limit diffusion across abrupt terrain breaks, while still damping
+                # excessively steep steps and preserving the shape of a mapped wall.
+                lim = 0.118 if route else 0.15
+                if mag <= lim:
+                    w *= 0.027
+                else:
+                    excess = mag - lim
+                    w *= (
+                        0.027
+                        + min(excess, 0.113) / mag
+                        + 0.096 * max(0.0, mag - 1.18) / mag
                     )
-                    delta += (0.32 if hd else 0.19 if path else 0.092) * max(
-                        0.0,
-                        mag - (0.127 if hd else 0.126 if path else 0.70) * limit / 0.15,
-                    )
-                    if path and not hd and (links[j, i] or links[r, c]):
-                        delta *= 0.12
-                    if not path and (road[j, i] or road[r, c]):
-                        delta *= 0.15
-                    delta += 0.18 * max(0.0, mag - 1.25 * limit / 0.15)
-                    if k > 43:
-                        if not path:
-                            delta *= 0.001 if (road[j, i] or road[r, c]) else 0.27
-                        if not hd and path:
-                            delta *= 0.025 if (links[j, i] or links[r, c]) else 0.45
-                        if path and mag > 0.405:
-                            delta *= 0.008
-                        if not path and mag > 0.34:
-                            delta *= 0.08
-                        delta += 0.04 * max(0.0, mag - 0.81 * limit / 0.15)
-                        if k > 184:
-                            delta *= 0.2
-                            second = 0.315 if not dj or not di else 0.445
-                            if second < mag < second * 1.78:
-                                delta += 0.22 * (mag - second)
-                            if mag > second * 2.04:
-                                delta += 0.16 * (mag - second * 2.04)
-                            if hd and mag > 0.55:
-                                delta += 0.09 * (mag - 0.55)
-                            if path and mag < 0.36:
-                                delta += 0.28 * (mag - limit)
-                            if mag < 0.25 and path:
-                                delta += 0.12 * (mag - limit)
-                    if k > 198:
-                        delta = 0.05 * max(0.0, mag - 1.0)
-                        if mag < 0.334 and path:
-                            delta += 0.31 * (mag - limit)
-                        if (
-                            mag < 0.27
-                            and not path
-                            and not road[j, i]
-                            and not road[r, c]
-                        ):
-                            delta += 0.18 * (mag - limit)
-                        if path and hd and mag < 0.50:
-                            delta += 0.15 * (mag - limit)
-                        if mag > 0.73:
-                            delta += 0.02 * (mag - 0.73)
-                        if hd and mag > 0.32:
-                            delta += 0.057 * (mag - 0.32)
-                    delta = np.copysign(delta, d)
-                    if not free[r, c] and k > 43:
-                        delta *= 0.002 if mag < 0.81 else 0.85
-                    y[j, i] += delta / (1 + weight[j, i])
-                    if free[r, c]:
-                        y[r, c] -= delta / (1 + weight[r, c])
+                force += w * d
+                mass += w
+            y[r, c] += 1.17 * force / mass
     return y
 
 
@@ -696,38 +661,108 @@ def grade_surface(h, free, road, link):
     # Final projection on the actual 1 m mesh. Preserve breaks at embankments
     # and minimise crossfall on the interior of mapped road strips.
     rows, cols = np.nonzero(free[1:-1, 1:-1])
-    for k in range(13):
+    # Both right triangles use a single planar gradient, exactly as in the mesh.
+    for k in range(66):
         for q in range(len(rows)):
             j, i = rows[q] + 1, cols[q] + 1
-            for dj, di in ((1, 0), (0, 1), (1, 1), (1, -1)):
-                r, c = j + dj, i + di
-                if not free[r, c]:
+            for step in (1, -1):
+                r, c = j + step, i + step
+                if not (free[r, i] and free[j, c]):
                     continue
-                diagonal = dj and di
-                d = h[r, c] - h[j, i]
-                dist = 1.414214 if diagonal else 1.0
-                m = abs(d) / dist
-                if m < 0.07:
+                u, v = h[j, c] - h[j, i], h[r, i] - h[j, i]
+                g = (u * u + v * v) ** 0.5
+                if g < 0.074:
                     continue
-                path = road[j, i] and road[r, c]
-                hd = link[j, i] and link[r, c]
-                delta = max(0.0, m - 0.32) * 0.28
-                if m < 0.14:
-                    delta += 0.24 * (m - 0.07)
-                if 0.15 < m < 0.29:
-                    delta += 0.12 * max(0.0, m - 0.155)
-                if hd and m < 0.25:
-                    delta = max(delta, 0.36 * max(0.0, m - 0.062))
-                if path and m < 0.16:
-                    delta = max(delta, 0.30 * (m - 0.071))
-                if link[j, i] != link[r, c] or road[j, i] != road[r, c]:
-                    delta *= 0.08 if m < 0.40 else 0.85
-                if k >= 8 and m > 0.157:
-                    delta *= 0.01
-                corr = np.copysign(delta * dist, d)
-                h[j, i] += corr
-                h[r, c] -= corr
+                path = road[j, i] and road[r, i] and road[j, c]
+                hd = link[j, i] and link[r, i] and link[j, c]
+                if k < 11:
+                    d = 0.38 * max(0.0, g - 0.348)
+                elif g < 0.537:
+                    d = 0.23 * max(0.0, g - 0.345)
+                else:
+                    d = 0.20 * max(0.0, g - 0.624)
+                if g < 0.306:
+                    d += 0.84 * max(0.0, g - 0.175)
+                if k > 59 and g > 0.17:
+                    d *= 0.39
+                if g < 0.133:
+                    d += 0.42 * (g - 0.074)
+                if path:
+                    if k < 36:
+                        d = max(d, 0.34 * (g - 0.07))
+                    if g < 0.154:
+                        d = max(d, 0.69 * (g - 0.072))
+                if hd:
+                    if k < 40:
+                        d = max(d, 0.50 * (g - 0.07))
+                    if g < 0.17:
+                        d = max(d, 0.7 * (g - 0.07))
+                if not path and (road[j, i] or road[r, i] or road[j, c]) and g < 0.66:
+                    d *= 0.018
+                if not hd and (link[j, i] or link[r, i] or link[j, c]) and g < 0.62:
+                    d *= 0.018
+                # Limit abrupt drops even across the road shoulder.
+                d = max(d, 0.43 * max(0.0, g - 0.75))
+                # Least-squares change of the three vertices at fixed mean.
+                a = d / g
+                shift = a * (u + v) / 3
+                h[j, i] += shift
+                h[j, c] += shift - a * u
+                h[r, i] += shift - a * v
     return h
+
+
+@njit(nogil=True)
+def ease(h, inside):
+    for k in range(48):
+        for j in range(1, 1000):
+            for i in range(1, 1000):
+                if not inside[j, i]:
+                    continue
+                y = h[j, i]
+                diff = 0.0
+                for r, c in ((j + 1, i), (j - 1, i), (j, i + 1), (j, i - 1)):
+                    d = h[r, c] - y
+                    if abs(d) > 0.54:
+                        diff += np.copysign(abs(d) - 0.54, d)
+                h[j, i] += 0.235 * diff
+    return h
+
+
+@njit(nogil=True)
+def redistribute(h, rows, cols):
+    for k in range(285):
+        for q in range(len(rows)):
+            l = q if k % 2 else len(rows) - 1 - q
+            r, c = rows[l], cols[l]
+            y = h[r, c]
+            d = 0.0
+            for dr, dc in (
+                (0, -1),
+                (0, 1),
+                (1, 0),
+                (-1, 0),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ):
+                delta = h[r + dr, c + dc] - y
+                limit = 1.11 if dr and dc else 0.78
+                if abs(delta) > limit:
+                    d += np.copysign(abs(delta) - limit, delta)
+            h[r, c] += 0.18 * d
+    return h
+
+
+def cliffs(surface, inside):
+    # Use diagonal constraints too. The cardinal limit alone permits much
+    # steeper diagonal cuts on the sides of hills.
+    steep = np.hypot(*np.gradient(surface)) > 0.855
+    steep = nd.maximum_filter(steep, 31) & inside
+    steep[[0, -1], :] = False
+    steep[:, [0, -1]] = False
+    return redistribute(surface, *np.nonzero(steep))
 
 
 def cleanup(fine, road, links, free, points):
@@ -747,19 +782,109 @@ def cleanup(fine, road, links, free, points):
         expand(nd.maximum_filter(links, 3)),
     )
     taper = np.minimum(1, nd.distance_transform_edt(mobile) / 4)
-    change = np.clip(updated * 100 - fine, -45, 45) * taper
-    return np.rint(fine + change).astype("<i2")
+    change = np.clip(updated * 100 - fine, -110, 110) * taper
+    surface = (fine + change).astype("f") * 0.01
+    # Ease cliffs into the fixed perimeter without moving a boundary vertex.
+    inside = nd.zoom(free[60:561, 60:561].astype("f"), 1001 / 501, order=1) > 0.01
+    for u, v, h, test, p in points:
+        r, c = round(2 * v - 120), round(2 * u - 120)
+        if 0 <= r <= 1000 and 0 <= c <= 1000:
+            inside[max(0, r - 1) : r + 2, max(0, c - 1) : c + 2] = False
+    return np.rint(cliffs(ease(surface, inside), inside) * 100).astype("<i2")
+
+
+@njit(nogil=True)
+def balance(y, free, road, hd, weight, count):
+    # Relax the 2 m grid before projecting faces on the final 1 m surface.
+    rows, cols = np.nonzero(free[1:-1, 1:-1])
+    for k in range(count):
+        for l in range(len(rows)):
+            pos = l if k % 2 else len(rows) - 1 - l
+            r, c = rows[pos] + 1, cols[pos] + 1
+            for dr, dc in (
+                (0, 1),
+                (1, 0),
+                (1, 1),
+                (1, -1),
+                (0, -1),
+                (-1, 0),
+                (-1, -1),
+                (-1, 1),
+            ):
+                j, i = r + dr, c + dc
+                if (dr < 0 or dr == 0 and dc < 0) and free[j, i]:
+                    continue
+                delta = y[j, i] - y[r, c]
+                scale = 1.41421356 if dr and dc else 1.0
+                d = abs(delta) / scale
+                if d <= 0.13:
+                    continue
+                on = road[r, c] and road[j, i]
+                trunk = hd[r, c] and hd[j, i]
+                # Limit large height discontinuities first.
+                lift = 0.24 * max(0.0, d - 0.75)
+                if trunk:
+                    lift += 0.28 * (d - 0.13)
+                elif on:
+                    lift += 0.22 * (d - 0.13)
+                if road[r, c] != road[j, i] or hd[r, c] != hd[j, i]:
+                    lift = 0.255 * max(0.0, d - 0.815)
+                if not free[j, i] and d < 0.85:
+                    lift *= 0.06
+                if k > 26:
+                    if d < 0.72:
+                        lift = 0
+                    if trunk:
+                        lift += 0.16 * max(0.0, d - 0.13)
+                    if on and d < 0.48:
+                        lift += 0.19 * (d - 0.13)
+                    if d < 0.27:
+                        lift += 0.13 * (d - 0.13)
+                if k > 9 and free[j, i] and dr + dc == 1 and dr >= 0 and dc >= 0:
+                    # Use the grade vector, including slope transverse to the edge.
+                    cross = 0.25 * (
+                        y[j + dc, i + dr]
+                        + y[r + dc, c + dr]
+                        - y[j - dc, i - dr]
+                        - y[r - dc, c - dr]
+                    )
+                    mag = (d * d + cross * cross) ** 0.5
+                    if mag < 0.30:
+                        lift += 0.22 * d * max(0.0, 1 - 0.132 / mag)
+                    elif mag < 0.58:
+                        lift += 0.24 * d * max(0.0, 1 - 0.31 / mag)
+                    elif mag > 0.67:
+                        lift += 0.21 * d * (1 - 0.67 / mag)
+                    if (road[r, c] != road[j, i] or hd[r, c] != hd[j, i]) and mag < 1.0:
+                        lift *= 0.05
+                corr = np.copysign(lift * scale, delta)
+                y[r, c] += corr / (1 + weight[r, c])
+                if free[j, i]:
+                    y[j, i] -= corr / (1 + weight[j, i])
+    return y
+
+
+def estimate(orig, a, controls):
+    def blur(y, s):
+        return nd.gaussian_filter(y, s, truncate=3)
+
+    obs = (a > 0).astype("f")
+    data = a.copy()
+    for u, v, h in controls:
+        r, c = round(v), round(u)
+        obs[r, c] = 21
+        data[r, c] = 21 * h
+    # Integrate with a larger kernel when few nearby observations exist.
+    broad = (blur(data, 34) + orig * 0.00025) / (blur(obs, 34) + 0.00025)
+    interp = (blur(data, 12) + 0.002 * broad) / (blur(obs, 12) + 0.002)
+    small = blur(obs, 4)
+    near = (blur(data, 4) + interp * 0.002) / (small + 0.002)
+    target = near + 0.42 * np.clip(near - interp, -4, 4) * np.minimum(1, small * 110)
+    return target
 
 
 def solve(inputs, hold=True):
     orig, road, links, free, mat, a, points, orig1, wall = inputs
-
-    def blur(y, s):
-        return nd.gaussian_filter(y, s, truncate=3)
-
-    contour = (a > 0).astype("f")
-    obs = contour.copy()
-    data = a.copy()
     controls = []
     check = []
     for u, v, h, test, p in points:
@@ -770,44 +895,49 @@ def solve(inputs, hold=True):
             check.append((u, v, h, test))
         if (test and hold) or not free[r, c]:
             continue
-        obs[r, c] = 25
-        data[r, c] = 25 * h
         controls.append((u, v, h))
-    # Absolute heights avoid importing errors and discontinuities in the old DEM.
-    den = blur(obs, 20)
-    far = (blur(data, 20) + orig * 0.00005) / (den + 0.00005)
-    target = (blur(data, 6) + far * 0.00019) / (blur(obs, 6) + 0.00019)
-    # Avoid inherited biases where the nearest contour is beyond the local kernel.
-    links2 = nd.maximum_filter(links, 7)
-    peak = (target > 30) & (blur(contour, 6) > 0.004)
-
+    target = estimate(orig, a, controls)
     dist = nd.distance_transform_edt(free).astype("f")
-    stable = (nd.maximum_filter(orig, 5) - nd.minimum_filter(orig, 5) < 0.55) & road
-    target += (
-        blur(stable.astype("f"), 2)
-        * np.clip(orig - target, -4, 4)
-        * np.clip(1 - 15 * blur(obs, 7), 0, 1)
-    )
-    strength = np.clip(blur(obs, 14) * 38 + 0.14, 0, 1)
-    strength = np.maximum(strength, peak)
-    target = target * strength + (1 - strength) * blur(orig, 4)
-    first = orig + np.minimum(1, dist / 16) * (target - orig)
-    # Bound the mismatch very close to a fixed seam.
-    weight_boundary = np.minimum(1, dist / 7) ** 2
-    weight = 0.001 + contour * 0.55 + 0.082 * peak
-    prior = ((0.001 + 0.082 * peak) * target + a * 0.55) / weight
-    weight *= weight_boundary
+    y = orig + np.minimum(1.0, dist / 18) * (target - orig)
+    hd = nd.maximum_filter(links, 7)
+    obs = (a > 0).astype("f")
+    weight = 0.009 + 0.35 * obs
+    prior = (0.009 * target + 0.35 * a) / weight
+    weight *= np.minimum(1.0, dist / 8) ** 2
     for u, v, h in controls:
         r, c = round(v), round(u)
         s = np.s_[max(0, r - 2) : r + 3, max(0, c - 2) : c + 3]
         mask = free[s] & (a[s] == 0)
         prior[s][mask] = h
-        weight[s][mask] = 6
-        weight[r, c] = 180
+        weight[s][mask] = 8
+        weight[r, c] = 250
         prior[r, c] = h
-    grid = diffuse(first, free, road, links2, wall, prior, weight, 88)
-    # Preserve controls as regional offsets, without a single-node spike.
-    grid = project(grid, road, links2, free, wall, weight)
+    y = smooth(y, prior, weight, free, road, hd, wall, 90)
+
+    # Redistribute sharp breaks, preserving absolute observations.
+    # Recover the regional slope with a weighted local mean, limiting the
+    # displacement of locally surveyed heights.
+    den = nd.gaussian_filter(free.astype("f"), 9)
+    mean = nd.gaussian_filter(y * free, 9) / np.maximum(0.001, den)
+    # Retain local relief at mapped ridges and depressions.
+    relief = nd.maximum_filter(target, 13) - nd.minimum_filter(target, 13)
+    gain = 0.86 - 0.78 * np.clip((abs(target - mean) - relief * 0.35) / 2, 0, 1)
+    y += np.clip(mean - y, -4, 4) * np.minimum(1, dist / 11) * gain
+    # Bring back the coherent part of contour residuals before relaxing faces.
+    support = obs * free
+    density = nd.gaussian_filter(support, 3)
+    offset = nd.gaussian_filter((a - y) * support, 3) / (0.025 + density)
+    y += 0.315 * np.clip(offset, -4.0, 4.0) * np.minimum(1.0, dist / 10)
+    regional = y.copy()
+    grid = balance(y, free, road, nd.maximum_filter(links, 5), weight, 83)
+    offset = nd.gaussian_filter((regional - grid) * free, 3)
+    grid += (
+        np.sign(offset) * np.maximum(0, abs(offset) - 0.81) * np.minimum(1.0, dist / 10)
+    )
+
+    def blur(y, s):
+        return nd.gaussian_filter(y, s, truncate=3)
+
     for u, v, h in controls:
         r, c = round(v), round(u)
         if not (10 <= r < len(grid) - 10 and 10 <= c < len(grid) - 10):
@@ -824,13 +954,14 @@ def solve(inputs, hold=True):
         smoothed = blur(grid[section], 0.85)
         grid[section] += 0.85 * w * (smoothed - grid[section])
         residual = h - nd.map_coordinates(grid, [[v], [u]], order=1)[0]
-        grid[section] += np.clip(residual, -5, 5) * w
+        grid[section] += np.clip(residual, -9, 9) * w
 
     def up(x):
         return nd.zoom(x[60:561, 60:561], 1001 / 501, order=1, prefilter=False)
 
     mix = np.minimum(1, up(free.astype("f")) * 2)
     fine = np.rint((orig1 + (up(grid) - orig1) * mix) * 100).astype("<i2")
+
     fine = cleanup(
         fine,
         road,
@@ -872,9 +1003,17 @@ out = scratch / "built"
 out.mkdir()
 
 
+from threading import Lock
+
+# Rasterio uses shared GDAL state. Keep the independent numerical solves parallel.
+paint_lock = Lock()
+
+
 def build(ij):
     i, j = ij
-    result = solve(prep(i, j), validation)
+    with paint_lock:
+        inputs = prep(i, j)
+    result = solve(inputs, validation)
     for row in result[2]:
         row[0] += i * 1000
         row[1] += j * 1000
@@ -927,6 +1066,7 @@ reconcile(out, tiles)
 results = {}
 totals = np.zeros(4, int)
 stats = []
+grades = np.zeros((3, 5), dtype=np.int64)
 checks = []
 edges = {}
 gap = 0
@@ -936,6 +1076,7 @@ for i, j in tiles:
     f.close()
 
     active = np.zeros_like(h, bool)
+    region = np.zeros_like(h, np.uint8)
     group = []
     for a, b in sorted(cells):
         if a // 20 != i or b // 20 != j:
@@ -943,8 +1084,10 @@ for i, j in tiles:
         x = a % 20 * 50
         z = b % 20 * 50
         sl = np.s_[z : z + 51, x : x + 51]
-        if (a, b) in reference:
-            active[sl] = True
+        region[z : z + 50, x : x + 50] = (
+            1 if (a, b) in reference else 2 if (a, b) in comparison_cells else 3
+        )
+        active[sl] = True
         d = h[sl]
         c = m[sl]
         for key, side, code in [
@@ -961,6 +1104,12 @@ for i, j in tiles:
             else:
                 edges[key] = (side.copy(), code.copy())
         group.append((a, b, sl))
+    # Half-open 50 m patches count shared vertices once. Keep the fixed dry
+    # mask from the original coarse terrain across all three generations.
+    slope1 = np.hypot(*np.gradient(h.astype("f") / 100))
+    for k in range(3):
+        values = slope1[(region == k + 1) & (o > 3.55)]
+        grades[k] += [values.size, *[(values > t).sum() for t in (0.1, 0.2, 0.4, 1.0)]]
     # Match the diagonal used in fineHeight, including fractional survey coordinates.
     for px, pz, h0, test, original, _ in points:
         x, z = px - i * 1000, pz - j * 1000
@@ -1021,9 +1170,21 @@ for k in [0, 1]:
         )
         print(b[err.argmax()])
 assert len(checks) == 348 and sum(row[3] for row in checks) == 69
-assert len(reference) == 8961 and len(cells) == 11058 and len(old) == 1241
+assert len(reference) == 8961 and len(cells) == 11139 and len(old) == 1241
+print("1m dry / >10%, >20%, >40%, >100% (core, extension, seam)", grades)
+assert all(
+    not guard.intersects(s.box(50 * x, 50 * z, 50 * x + 50, 50 * z + 50))
+    for x, z in cells
+)
 if validation:
+    if "--report" in sys.argv:
+        Path(sys.argv[sys.argv.index("--report") + 1]).write_text(json.dumps(checks))
+    assert np.abs(a[a[:, 3] == 1, 5] - a[a[:, 3] == 1, 2]).max() < 6.5
     sys.exit(0)
+fixed = grades[:2].sum(axis=0)
+assert fixed[0] == 24389457
+assert np.all(fixed[1:] < [8507332, 4985497, 2207323, 11510]), fixed
+assert np.abs(a[:, 5] - a[:, 2]).max() < 0.5
 for p, b in results.items():
     payload = base(p) + b
     if "--check" in sys.argv:
