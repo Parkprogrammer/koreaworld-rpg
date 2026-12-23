@@ -38,7 +38,7 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   assert.equal(stone(smooth,1,0,{y:.6},.18),0);
   assert.equal(stone(smooth,1,0,{y:1},1.5),0);
   assert.ok(terrain.includes('lotGroove=max(lotGroove,lotStone*mortar)'));
-  assert.ok(rough.includes('wetGround,uWet),.55,trSn),mix(.45,.18,uNight),wM)'));
+  assert.ok(rough.includes('wetGround,wetHere),.55,trSn),mix(.45,.18,uNight),wM)'));
   const expr = rough.slice(rough.indexOf('float lotPool='), rough.indexOf('roughnessFactor='));
   const response = new Function('S', 'mix', 'max', 'tMs', 'tMi', 'lotGroove', 'lotAsphalt', 'tU', 'gM', 'tRk',
     expr.replaceAll('float ', 'const ') + 'return wetGround;');
@@ -103,7 +103,7 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
 {
   const rough = sh.road[2][1];
   const film = rough.match(/rdFilm=mix\(([.\d]+),([.\d]+),rdPud\)/);
-  const paving = Number(rough.match(/mix\(([.\d]+),rdFilm,stRoad\),uWet\)/)?.[1]);
+  const paving = Number(rough.match(/mix\(([.\d]+),rdFilm,stRoad\),wetHere\)/)?.[1]);
   assert.ok(film && paving >= .55 && paving < .82);
   const wet = Number(film[1]), pool = Number(film[2]);
   // Evaluate the baked Fresnel term at both ends of the roughness range.

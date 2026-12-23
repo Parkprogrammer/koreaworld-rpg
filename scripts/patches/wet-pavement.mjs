@@ -214,7 +214,7 @@ if(uTrace>1.5 && rdFw<.14 && vR01N.y>.85){
     float fines=trN(r03(stPos,7.5,1024.));
     float scar=S(.57,.83,splotch*.67+fines*.33)*rdWt*stNear;
     diffuseColor.rgb*=1.-.32*scar;
-    rdPud=clamp(rdPud+uWet*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
+    rdPud=clamp(rdPud+wetHere*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
     rdRough-=.13*scar;
   }
 }
@@ -230,11 +230,11 @@ if(uTrace>1.5 && stRoad>.001 && rdAsp>.1){
   float dry=1.-max(.58*rdWet,.55*uNight);
   diffuseColor.rgb*=mix(vec3(1.),stone,asphalt*dry);
   // Water collects between the stones before it covers the high points.
-  rdPud=clamp(rdPud+uWet*asphalt*(.22*binder+.14*rdWt),0.,1.);
+  rdPud=clamp(rdPud+wetHere*asphalt*(.22*binder+.14*rdWt),0.,1.);
 }
 float rdWater=0.;
 vec2 rdRing=vec2(0.);
-if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
+if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
   float edge=(mac-.5)*.4+stGrain+roadScan.z;
   float pool=clamp(rdPud*(1.+edge*1.24+stWear*.7),0.,1.);
   // Micro hollows retain a little water. No standing pools on steep roads.
@@ -246,14 +246,14 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
     float basin=trN(r03(stPos,.44,1024.)+vec2(17.,4.));
     float worn=trN(r03(stPos,3.25,1024.));
     float fill=S(.48,.68,basin*.49+mac*.24+worn*.27+.14*stWear-.23*roadScan.z);
-    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,uWet);
+    float standing=fill*S(.985,.999,vR01N.y)*S(.18,.77,wetHere);
     float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
     pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
   float film=.16+.19*S(-.21,.19,edge);
-  rdWater=uWet*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
     rdRing=rainSlope(vR01L.xz,uTime,rdFw*.5)*uRain*(1.-S(.014,.072,rdFw));
   }
@@ -263,7 +263,7 @@ if(uWet>.001&&rdAsp>.1&&vR01N.y>.8){
 edit('normal_fragment_maps', `
 if(poreMix>.001){
   vec3 bump=mat3(viewMatrix)*vec3(walkSlope.x,0.,walkSlope.y);
-  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*uWet));
+  normal=normalize(normal+(bump-normal*dot(bump,normal))*(1.-.6*wetHere));
 }
 float rdFresnel=0.,rdGloss=0.;
 if(coat>.001)normal=normalize(normal+mat3(viewMatrix)*vec3(beadSlope.x,0.,beadSlope.y));
@@ -330,7 +330,7 @@ if(rdWater>.001){
   // Keep the screen reflection and the fallback probe on the same mask.
   if(uTrace>1.5){
     float film=stRoad*(1.-coat)*S(.045,.48,rdFresnel);
-    rdWater=mix(rdWater,max(rdWater,uWet*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
+    rdWater=mix(rdWater,max(rdWater,wetHere*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
   }
   float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;
