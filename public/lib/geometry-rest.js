@@ -5,11 +5,14 @@
 // the copy on disk (Cache Storage, a Blob where there is none). After a lost context that takes a moment: see whole().
 // Models that wait behind the camera have never been sent to the card at all. lay(group) puts their numbers on disk as well.
 // Vehicle shapes are left alone: they keep small whole numbers instead (src/fleet/packed-shape.js).
+// WebGPU can only read the card back later. There the copy on disk answers at once (now()), and memory.js calls up().
 // Pictures given as bytes (DataTexture) rest only when asked: restPixels(texture).
 const WAIT = 4000, LEAST = 4096, BATCH = 1 << 20, HOLD = 10000, STATIC = 35044, COPY = 36662;
 const queue = new Set(), sleepers = new Set(), pictures = new Set(), groups = new Map(), stats = { resting: 0, bytes: 0, stored: 0, wakes: 0, blind: 0, loads: 0, kept: 0, emptied: 0 };
 let timer = 0, writing = 0, surface = null, life = 0, disk, seq = 0;
 
+const KINDS = new Map(); // one empty array of each type
+const empty = T => KINDS.get(T) || KINDS.set(T, new T(0)).get(T);
 const later = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
 const wide = b => ArrayBuffer.isView(b) && b.byteLength;
 const main = () => globalThis.__game?.renderer;
@@ -33,19 +36,39 @@ async function open() {
   return caches.open(name);
 }
 
+// The bytes of a Blob, without waiting. A page may do this only as text, in which every character carries one byte.
+function now(blob, Type) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const x = new XMLHttpRequest(); x.open('GET', url, false); x.overrideMimeType('text/plain; charset=x-user-defined'); x.send();
+    const s = x.responseText, out = new Uint8Array(blob.size);
+    if (s.length !== out.length) throw new Error('koop-rest: ' + s.length + ' of ' + out.length + ' bytes');
+    for (let i = 0; i < out.length; i++) out[i] = s.charCodeAt(i);
+    return new Type(out.buffer);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+let sure = 0; // whether this browser lets a page read a file without waiting: 1 yes, -1 no
+function trust(blob, a) {
+  if (!sure) try { sure = sum(now(blob.slice(0, a.byteLength), a.constructor)) === sum(a) ? 1 : -1; } catch { sure = -1; }
+  if (sure < 0) throw new Error('no direct reading here');
+}
+
 // Several arrays become one file. Resolves with one reader per array, once the file is safe.
 async function store(arrays) {
-  const blob = new Blob(arrays), url = '/koop-rest/' + ++seq, file = { users: 0, remove: null };
+  let blob = new Blob(arrays); const url = '/koop-rest/' + ++seq, file = { users: 0, remove: null };
   let from = () => blob.arrayBuffer(), last = null;
   try {
     const box = await (disk ||= open());
     await box.put(url, new Response(blob));
     from = async () => { const r = await box.match(url); if (!r) throw new Error('koop-rest file is gone'); return r.arrayBuffer(); };
+    if (!main()?.isWebGLRenderer) blob = await (await box.match(url)).blob(); // the browser's handle of the file
     file.remove = () => box.delete(url).catch(() => {});
   } catch { /* no Cache Storage or no room there: the Blob stays */ }
+  if (!main()?.isWebGLRenderer) try { trust(blob, arrays[0]); } catch (e) { file.remove?.(); throw e; }
   const read = () => last ||= from().finally(() => later(() => { last = null; }, 2000));
   let at = 0;
-  return { file, reads: arrays.map(a => { const start = at, end = at += a.byteLength, Type = a.constructor; return () => read().then(b => new Type(b.slice(start, end))); }) };
+  return { file, reads: arrays.map(a => { const start = at, end = at += a.byteLength, Type = a.constructor; return Object.assign(() => read().then(b => new Type(b.slice(start, end))), main()?.isWebGLRenderer ? null : { now: () => now(blob.slice(start, end), Type) }); }) };
 }
 
 function sum(a) {
@@ -57,10 +80,10 @@ function sum(a) {
 
 const plan = ms => { timer ||= later(tick, ms); };
 const onCard = r => r.buffer !== null && r.life === life;
-const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, mine: null, weak: null, ref: null, form: null, Type: null, length: 0, bytes: 0 });
+const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, mine: null, weak: null, ref: null, form: null, Type: null, kind: null, length: 0, bytes: 0 });
 // A new shape that its maker gave up (src/spent.js giveUp): its array is kept here, out of sight. If nobody asks for it until it is on
 // disk, it is emptied on the spot instead of waiting for the browser's clean up.
-const take = (a, r) => { if (a._own && a._own === a._a && a._a.buffer instanceof ArrayBuffer) { r.mine = a._a; a._a = null; } a._own = null; };
+const take = (a, r) => { if (a._own && a._own === a._a && a._a.buffer instanceof ArrayBuffer) { r.mine = a._a; r.kind = empty(a._a.constructor); a._a = null; } a._own = null; };
 const numbers = (a, r) => r.mine || a._a;
 const still = a => a.usage === STATIC && !a.isInstancedBufferAttribute && !Object.hasOwn(a, 'onUploadCallback');
 
@@ -84,7 +107,7 @@ const hold = r => { if (!r.keep) { r.keep = true; r.read = null; stats.kept++; }
 
 function sleep(a) {
   const r = a._r, x = numbers(a, r);
-  r.Type = x.constructor; r.length = x.length; r.bytes = x.byteLength;
+  r.kind = empty(r.Type = x.constructor); r.length = x.length; r.bytes = x.byteLength;
   if (r.mine) { x.buffer.transfer?.(0); r.mine = null; stats.emptied += r.bytes; } else r.weak = new WeakRef(x);
   r.asleep = true; stats.resting++; stats.bytes += r.bytes; sleepers.add(r.ref ||= new WeakRef(a));
   a._a = null; queue.delete(a);
@@ -132,8 +155,8 @@ function wake(a) {
   let x = r.weak?.deref();
   awake(r); r.weak = null;
   if (!x) {
-    x = new r.Type(r.length);
-    if (onCard(r) && !r.gl.isContextLost()) {
+    try { x = r.read?.now?.(); } catch (e) { console.warn('Shape read later', e); }
+    if (x) stats.wakes++; else if (x = new r.Type(r.length), r.gl.getBufferSubData && onCard(r) && !r.gl.isContextLost()) {
       const gl = r.gl;
       gl.bindBuffer(COPY, r.buffer);
       if (r.form) { r.form(gl, COPY, x); r.sum = sum(x); } else gl.getBufferSubData(COPY, 0, x);
@@ -252,7 +275,7 @@ globalThis.__koopRest = { up, wake, remove, whole, lay, type, stats, queue };
 function putPixels(t) {
   const r = main(), image = t.image;
   if (!wide(image?.data)) return;
-  if (!r?.isWebGLRenderer || r.properties.get(t).__version !== t.version) return void later(() => putPixels(t), 1000);
+  if ((r?.isWebGLRenderer ? r.properties.get(t).__version : r?._textures?.has(t) ? r._textures.get(t).version : NaN) !== t.version) return void later(() => putPixels(t), 1000);
   const data = image.data, version = t.version;
   listen();
   store([data]).then(({ reads: [read] }) => {

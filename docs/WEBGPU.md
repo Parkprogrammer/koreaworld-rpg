@@ -104,6 +104,8 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 54. The buffer of an instanced mesh holds only the copies that are drawn (`memory.js`). It is replaced when `count` grows, so never keep it either. An attribute whose `onUpload` keeps the array sets `keepsArray = true`, others with an `onUpload` stay whole.
 55. Whole numbers of 8 and 16 bits stay small when a point fills whole groups of four bytes. Rooms for more than 1,024 copies start empty in this build too, and an empty matrix counts as the identity.
 56. `picture-stream.js` treats both renderers alike. `renderer.texPack.now(texture, skip)` in `pack.js` answers as in `lib/tex-pack.js`: it packs a picture that was just sent, without its finest levels. After it the texture on the card is smaller than its image, so read sizes from the card.
+57. Still shapes leave the page's memory here too (`public/lib/geometry-rest.js`). WebGPU reads the card back only later, so a shape that is asked for its numbers gets them from the copy on disk, at once, through a synchronous request. Ask for the type with `attribute.kind` (the array, or an empty one of the same type), because `attribute.array` wakes the shape. `scripts/vite-webgpu.mjs` changes the places where Three only wants the type. `__koopRestLog` names who wakes shapes.
+58. Three has no vertex format for floats that call themselves normalized and leaves the object out. The build ignores the word for floats, as WebGL does. The eyelids of the first avatar had it.
 
 ### Devices that cannot run it
 
