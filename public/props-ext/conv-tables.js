@@ -81,7 +81,7 @@ export function createConvTables({ THREE }, scene) {
           for (const dt of [0, .5, -.5, 1, -1, 1.5, -1.5]) {
             const q = dt ? spot(t + dt) : p;
             if (!q || taken(shown, q) || !clearOf(stuff, q[0], q[2], face, .87, .87) || coll.hits?.({ x: q[0], z: q[2] }, .8)) continue;
-            if (dt) body(q).forEach((v, i) => { item[i] = v; });
+            body(q).forEach((v, i) => { item[i] = v; });
             return true;
           }
           return false;

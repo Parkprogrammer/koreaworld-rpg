@@ -72,15 +72,16 @@ export function guideStrip(coll, x, z, nx, nz, most = 8) {
   }
   return Infinity;
 }
-// What the other layers put in front of the shops: [x, z, half width along the wall, half depth, yaw]. Doors keep a clear way out.
+// What the other layers put in front of the shops: [x, z, half width along the wall, half depth, yaw]. Doors keep a metre free.
 //   shop-fronts.js items: t 0 with a negative depth = glass door, t 1 in phase 2 = goods on show, t 2 = tables, t 3 = delivery bike.
 //   Things that are only there by day or by night count at all hours. far = how far out that layer is laid (0: not there yet).
 export function shopStuff(g, P) {
   const out = [], fronts = g.boards?.life, spread = L => { let m = 0; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d > m) m = d; } return m; };
-  if (!fronts?.items) return { out, far: Infinity, laid: () => true };
+  if (!g.boards) return { out, far: Infinity, laid: () => true };
+  if (!fronts?.items) return { out, far: 0 }; // still loading
   for (const q of fronts.items) {
     const nx = Math.sin(q.yaw), nz = Math.cos(q.yaw);
-    if (q.t === 0 && q.s?.[2] < 0) out.push([q.x + nx * .9, q.z + nz * .9, .55, .9, q.yaw]);
+    if (q.t === 0 && q.s?.[2] < 0) out.push([q.x + nx * .5, q.z + nz * .5, .55, .5, q.yaw]); // a metre to step out into
     else if (q.t === 1 && q.ph === 2) out.push([q.x + nx * .5, q.z + nz * .5, .72, .47, q.yaw]);
     else if (q.t === 2) out.push([q.x, q.z, .95, .95, q.yaw]);
     else if (q.t === 3) out.push([q.x, q.z, .4, .95, q.yaw]);
@@ -88,8 +89,8 @@ export function shopStuff(g, P) {
   for (const q of g.boards.items || []) out.push([q.x, q.z, .36, .36, 0]);
   for (const q of g.alleyPots?.items || []) out.push([q.x + Math.cos(q.yaw) * .15, q.z - Math.sin(q.yaw) * .15, q.tub ? 1.35 : 1.25, .35, q.yaw]);
   const far = spread(fronts.items);
-  // the fronts of one block come with its chunk: nothing at all by the wall means they are still on the way
-  const laid = item => fronts.items.some(q => Math.abs(q.x - item[0]) < 30 && Math.abs(q.z - item[2]) < 30);
+  // the fronts of one block come with its chunk: nothing at all by the wall means they are still on the way, or the wall has none
+  const laid = item => fronts.items.some(q => Math.abs(q.x - item[0]) < 8 && Math.abs(q.z - item[2]) < 8);
   return { out, laid, far: fronts.busy ? 0 : far < 40 ? 100 : far - 12 };
 }
 // Is a box (half sizes a along its local x, b along its local z) clear of all that? Two turned boxes, by the separating axes.
@@ -107,7 +108,7 @@ export function clearOf(list, x, z, yaw, a, b) {
 // Air conditioners and outdoor tables both need a real shop and its
 // current near building. Keep each layer's placement and drawing separate.
 // An item is [x, y, z, yaw, ..., collider]. With item.fit(stuff, shown) the layer decides once, near the player, whether and where
-//   it stands: true, or false for never.
+//   it stands, once the shop fronts beside it are laid out.
 export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }) {
   const tiles = new Map();
   let key = '', dead = false, owner = null, colls = [], wait = 0;
@@ -170,9 +171,10 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
         if (item.fit && !item.done) {
           stuff ||= shopStuff(g, P);
           if (far2 > stuff.far ** 2) { if (far2 < 1e4) wait = 1; continue; }
-          if (!stuff.laid(item) && (item.tries = (item.tries || 0) + 1) < 8) { wait = 1; continue; }
-          item.done = true;
-          if (!item.fit(stuff.out, visible)) { item.out = true; continue; }
+          // no shop front there yet: look again for a minute, meanwhile it shows where it is; every later redraw asks again
+          item.done = stuff.laid(item);
+          if (!item.done && (item.tries = (item.tries || 0) + 1) < 15) { wait = 1; if (item.tries < 3) continue; }
+          if (!item.fit(stuff.out, visible)) { item.out = item.done; continue; }
         }
         visible.push(item);
         colls.push(item[item.length - 1]);
@@ -244,7 +246,7 @@ export function createShopAc({ THREE }, scene) {
           // solid things that came in after the first choice (a street planter, a cabinet): points of the footprint, off the wall itself
           if (!p || !clearOf(stuff, p[0] + nx * .17, p[1] + nz * .17, yaw, h, d) || shown.some(q => (q[0] - p[0]) ** 2 + (q[2] - p[1]) ** 2 < 6.25)) continue;
           if ([-.45, 0, .45].some(a => [.05, .35].some(b2 => coll.hits?.({ x: p[0] + ux * a + nx * b2, z: p[1] + uz * a + nz * b2 }, .12)))) continue;
-          if (dt) body(p).forEach((v, i) => { item[i] = v; });
+          body(p).forEach((v, i) => { item[i] = v; });
           return true;
         }
         return false;
