@@ -295,7 +295,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     bIdx++;
     const { h, k, flags, pts: P } = b, isFill = !!(flags & BFLAG_FILL), n = P.length >> 1;
     if (n < 3) continue;
-    if (SM?.pr(key,P,wallB,roadB,isNear && coll) || hanok[bIdx] == 1 && h <= 5.5) { veto.push(bIdx); continue; }
+    if (SM?.pr(key,P,wallB,roadB,isNear && coll) || hanok[bIdx] == 1) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
     // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
