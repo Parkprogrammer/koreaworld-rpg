@@ -688,6 +688,24 @@ Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at
 
 After a rebuild of any of these three models run `node scripts/fold-landmark-draws.mjs <glb>` and then the watermark step: it folds the materials into two draws. 세 모델은 다시 만든 뒤 이 스크립트로 재질을 두 번의 그리기로 접고 워터마크를 넣습니다.
 
+#### Express Bus Terminal street fronts / 고속버스터미널 거리 쪽
+
+서울고속버스터미널과 센트럴시티의 호남선 승차장 쪽 1층, 백화점 저층부 유리벽, 경부선 건물 남북 끝 출입구, 옥상 설비를 `scripts/blender/terminal_street.py`가 만듭니다. 문턱은 게임 지형 높이에 맞췄습니다. 창 나눔, 차양 크기, 문 위치, 옥상 설비는 추정값이고 승차문 번호는 게임용입니다. 어디에서도 보이지 않는 삼각형은 생성 때 뺍니다.
+
+`scripts/blender/terminal_street.py` builds the Honam line coach concourse, the department store curtain walls, the entrances at both ends of the Gyeongbu building and the roof plant. Door sills follow the displayed terrain. Window modules, canopy sizes, door positions and roof equipment are estimates, and gate numbers are a game convention. Triangles that no viewpoint above the street can see are dropped when the model is built.
+
+#### Surface tracks and level crossings / 지상 선로와 건널목
+
+서울 지상 선로(`public/props-ext/railways.js`): 나란한 선로의 자갈을 하나로 잇고, 맨 바깥에 그물 울타리나 방음벽, 건널목에 경보기, 세운 차단봉, 초소와 고무판을 놓는다. 전주는 H형강 기둥과 경사 팔, 애자로 만든다. 치수, 울타리 종류와 구간, 건널목 설비 자리는 추정이다. 서울 건널목의 차단봉은 움직이지 않는다.
+
+Seoul surface railways (`public/props-ext/railways.js`): ballast is continuous between parallel tracks, the outermost side carries a mesh fence or a noise wall, and level crossings have warning posts, raised booms, a keeper's hut and rubber panels. Catenary masts are H-section posts with a sloped cantilever and insulators. Sizes, fence types and extents, and crossing equipment positions are estimates. Booms at Seoul crossings do not move.
+
+#### Elevated metro halls and metro trains / 고가 역 대합실과 전동차
+
+고가 역 대합실(`public/metro/metro-exterior.js`)은 보와 기둥, 중앙분리대 벽 교각, 패널과 창이 번갈아 나오는 외벽, 노선 번호가 든 역명판, 밑면 조명을 가집니다. 전동차(`public/metro/metro-train.js`)는 앞뒤와 옆에 행선지를 띄우고 문 위에도 손잡이가 있습니다. 보 깊이, 기둥 크기, 창 배열, 표시기 자리는 추정입니다.
+
+Elevated metro halls (`public/metro/metro-exterior.js`) have beams, columns, median wall piers, alternating panel and window bays, name boards with the line number and lights below. Metro trains (`public/metro/metro-train.js`) show the destination at both ends and on the sides, with strap handles over the doors. Beam depth, column size, window rhythm and display positions are estimates.
+
 #### 터널과 지하차도 / Road tunnels and underpasses
 
 - 가까운 터널 입구와 속(`public/structs/tunnel-detail.js`)은 플레이어 둘레에서만 한 메시로 만듭니다: 갱문 석재나 콘크리트 면, 아치 테와 갓돌, 날개벽, 3 m 벽 패널, 점검로와 난간, 조명, 제트팬, 소화함, 비상전화, 피난 표지, 차로 신호. 위치와 노면은 `road-structures.bin`, 마감과 크기, 돌이냐 콘크리트냐는 모두 추정입니다. 남산3호터널 한 굴의 폭 9.2 m, 2차로는 한국민족문화대백과사전 값과 맞습니다.

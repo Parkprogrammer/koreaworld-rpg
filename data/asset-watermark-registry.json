@@ -12181,17 +12181,17 @@
     {
       "path": "models/heroes/express-bus-terminal.glb",
       "watermarkId": "models/heroes/express-bus-terminal.glb",
-      "sha256": "dced8a28081b0fa69ffb072c31ac7f85c1712ec635d4fda7eea1d0e7e1235a03",
-      "bytes": 1354548,
+      "sha256": "3bb3a9427e7be245ccdb24c233be710e49c4ce70f95e3ca7d96b9afae603d1da",
+      "bytes": 1465252,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3977,
-      "matchedBits": 3466,
-      "matchRate": 0.871511,
-      "zScore": 46.8576,
-      "tris": 37480,
+      "geomBits": 5241,
+      "matchedBits": 4812,
+      "matchRate": 0.918145,
+      "zScore": 60.5431,
+      "tris": 41056,
       "quantTransforms": [
         {
           "s": [
@@ -12200,7 +12200,7 @@
             0.00325467298
           ],
           "t": [
-            -84.0049973,
+            -86.7300034,
             -3.5,
             -105.650002
           ]
