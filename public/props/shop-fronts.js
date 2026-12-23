@@ -30,9 +30,12 @@ import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 계단 입구 칸(shop-frames.js stairOf, 추정): 셔터 함과 셔터를 달지 않고, 유리문은 셰이더가 문 있는 입구로 그린 칸에만. 실제 간판이 그 칸에 있으면 보통 가게로
 //   문 색: 창틀이 어두운 가게(셰이더 h8 < .61)는 문도 어둡게(DARK)
 // 충돌체 없음(보행 통과). 색은 instanceColor(셔터 함,문 1, 플라스틱 세트,오토바이 색)
-// 물건 모양: 과일 진열대, 양동이 꽃, 옷걸이 봉 둘, 할인 매대 둘, 분식 조리대, 삼색등(마지막, POLE)
-export const GOODS = [[S.displayStand], [S.flowerBuckets], [S.clothesRail, { seed: 1 }], [S.clothesRail, { seed: 2 }], [S.bargainTable, { seed: 1 }], [S.bargainTable, { seed: 2 }], [S.snackCounter], [S.salonPole]];
-export const POLE = 4 + GOODS.length - 1;
+// 물건 모양: 과일 진열대, 양동이 꽃, 옷걸이 봉 둘, 할인 매대 둘, 분식 조리대, 틀 없는 강화유리문(물건이 아니라 문: DOOR), 삼색등(마지막, POLE)
+export const GOODS = [[S.displayStand], [S.flowerBuckets], [S.clothesRail, { seed: 1 }], [S.clothesRail, { seed: 2 }], [S.bargainTable, { seed: 1 }], [S.bargainTable, { seed: 2 }], [S.snackCounter], [S.patchDoor], [S.salonPole]];
+export const POLE = 4 + GOODS.length - 1, DOOR = POLE - 1;
+// 틀 없는 강화유리문을 단 가게의 몫(추정): 열에 넷. 계단 입구 문은 늘 틀이 있다
+export const FRAMELESS = .4;
+export const frameless = bay => !!bay && sample(...bay, 107) < FRAMELESS;
 // 업종 0 슈퍼, 1 꽃집, 2 옷 가게, 3 잡화, 4 분식: [처음 모양, 모양 수, 물건을 내놓는 몫(추정)]
 const SHARE = [[0, 1, .9], [1, 1, .95], [2, 2, .75], [4, 2, .6], [6, 1, .7]];
 /** 실제 간판 이름과 분류(cat 1 = 소매) → 업종, 물건을 내놓지 않는 가게는 -1. 편의점, 대형 마트, 큰 체인은 밖에 좌판을 두지 않는다 */
@@ -174,7 +177,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     // At night the light from the shop window falls on what is there: a white table top catches it, a dark bottle hardly.
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * 2.8 + .2;');
   });
-  const MAX = [3000, 2000, 800, 800, ...GOODS.map(() => 160)];
+  const MAX = [3000, 2000, 800, 800, ...GOODS.map(g => g[0] === S.patchDoor ? 1500 : 160)];
   // [gpu-a shots-1214-l 춘천 5] 밤 빛 번짐: 램버트 재질은 밤에 어스름 하늘빛만 받아(가로등 웅덩이는 빛이 아닌 바닥 판) 연 가게 앞 탁자,오토바이와 셔터 함,문이
   //   켜진 가게 면 앞 검은 덩어리로 보였음(빨간 탁자 약 0.016, 선형). 밤(isNight)엔 메시마다 따뜻한 emissive(선형): 탁자,오토바이(연 가게 바로 앞) 0.055, 셔터 함,문,셔터 0.028.
   //   값만 바뀌어 셰이더 다시 짜기 없음, 낮,노을 0. 값은 추정(가게 안 빛의 실측 아님)
@@ -279,11 +282,11 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         }
         if (stairs && !(it.door && it.stair[4])) continue;
         if (it.bay && !stairs && shuttered(...it.bay, 0, dark, rate)) continue;
-        const k = it.t === 1 && it.ph === 2 ? goodsOf(it, signs) : it.t;
+        const bare = it.door && !stairs && frameless(it.bay), k = bare ? DOOR : it.t === 1 && it.ph === 2 ? goodsOf(it, signs) : it.t;
         if (k < 0 || n[k] >= MAX[k] || blocked(it)) continue;
         const m = all[k], i = n[k]++;
-        m.setMatrixAt(i, M4.compose(V.set(it.x, it.y + lift(it), it.z), Q.setFromAxisAngle(UP, it.yaw), it.s ? SC.set(...it.s) : SC.set(1, 1, 1)));
-        m.setColorAt(i, C.setRGB(...it.col));
+        m.setMatrixAt(i, M4.compose(V.set(it.x, it.y + lift(it), it.z), Q.setFromAxisAngle(UP, it.yaw), bare ? SC.set(1, it.s[1], 1) : it.s ? SC.set(...it.s) : SC.set(1, 1, 1)));
+        m.setColorAt(i, C.setRGB(...(bare ? ONE : it.col)));
       }
       all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0 || !m.frustumCulled; });
     };
