@@ -424,7 +424,10 @@ if(uSnowAge<0.){
   // rim of thin cover into patches. Amounts are estimates from winter photographs.
   float snFar=S(.03,.3,rdFw),lump=mix(trN(r03(vR01L.xz,1.9,1024.)),.5,snFar);
   float crumb=mix(trN(r03(vR01L.xz,11.,1024.)),.5,S(.012,.06,rdFw));
-  float depth=mix(uSnow,.3+.7*uSnow,max(uSnowAge,0.))*rdSn+(mac-.5)*.22+(lump-.5)*.26+(crumb-.5)*.2;
+  // Feet pack the pavement snow from about a metre off the kerb: thinner and greyer, the blocks showing through in places,
+  // while the strip by the kerb and quiet stretches stay white. Widths and amounts are estimates by eye.
+  float tread=isWalk*S(.7,1.5,vRdUv.x+.6*(lump-.5))*(.5+.5*S(.3,.7,mac)),calm=S(.84,.98,rdSn);
+  float depth=mix(uSnow,.3+.7*uSnow,max(uSnowAge,0.))*rdSn*(1.-.38*tread)+(mac-.5)*.22+(lump-.5)*.26+(crumb-.5)*.2;
   // Two sizes of grain, each gone before it is smaller than a pixel.
   float grit=.55*(trN(r03(vR01L.xz,43.,1024.))-.5)*(1.-S(.007,.022,rdFw))+.45*(trN(r03(vR01L.xz+vR01L.zx*vec2(.37,-.37),89.,1024.))-.5)*(1.-S(.003,.011,rdFw));
   // Up close a rim is crumbs and grains, not a soft shadow.
@@ -436,9 +439,16 @@ if(uSnowAge<0.){
   if(paint&&rdSn+grit*1.1+(crumb-.5)*.5>mix(.12,.45,near))discard;
   rdGrime=clamp(rdGrime*(.55+.9*lump)*(1.25-.6*rdSn),0.,1.);
   // Feet press the pavement snow flat and grey along the middle.
-  if(isWalk>.5)rdGrime=max(.55*S(.42,.7,lump*.6+crumb*.4)*S(.3,1.,uSnow),uSnowAge*S(.35,.7,lump*.5+crumb*.5)*.8);
+  if(isWalk>.5)rdGrime=max(max(.55*S(.42,.7,lump*.6+crumb*.4),tread*(.75+.25*crumb))*S(.3,1.,uSnow),uSnowAge*S(.35,.7,lump*.5+crumb*.5)*.8);
   rdShade=mix(1.,.74+.26*lump+.26*crumb+.24*grit,rdSn);
   rdLie=rdSn*(.035+.03*lump+.014*crumb);
+  // Wheels churn carriageway snow into grey slush, lane lines included, so only deep snow nobody drives on (calm: the band
+  // by the kerb) stays white. The bare tracks run with melt water and are darker than dry asphalt. Frost is dry and keeps out of both.
+  // Tones are estimates: wet asphalt reflects about half of dry, slush lies between it and clean snow.
+  float thaw=S(.25,.6,uSnow)*step(.65,rdAsp),slush=thaw*S(.62,1.,rdAsp)*(1.-mix(.3,1.,calm)*S(.55,.95,depth));
+  rdGrime=mix(rdGrime,1.,slush);
+  rdShade*=1.-max(.3*slush,.22*tread*S(.3,1.,uSnow));
+  diffuseColor.rgb*=1.-.4*thaw*(1.-rdSn);
 }else rdSn=0.;
 // A road dries in patches: wheel tracks first, hollows last. Fully wet and fully dry stay as they are.
 float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.55+3.2*(mac-.5)-.35*rdWt,0.,1.));
