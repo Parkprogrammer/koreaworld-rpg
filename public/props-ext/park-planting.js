@@ -207,7 +207,7 @@ export function planter(env) {
       // furniture first, in the openings: a bench in most, lamps every 25 m or so on one side, a board at the start of long ways
       if (sd === 1 && S.len > 40) sign(line, 1.6);
       for (let i = 1; i < R.length; i++) { yield; const m = (R[i - 1][1] + R[i][0]) / 2; if (hash(seed + sd, i + 400) < .62) seat(line, m, seed + i); }
-      if (sd === 1 && !env.river /* the river paths have their own tall lamps */) for (let s = 6; s < S.len - 2; s += 24) { yield; lamp(line, s) || lamp(line, s + 1.5); }
+      if (sd === 1) for (let s = 6; s < S.len - 2; s += 24) { yield; const p = line(s); if (env.river && (env.lit?.(p[0], p[1]) || out.lamps.some(l => (l[0] - p[0]) ** 2 + (l[2] - p[1]) ** 2 < 256))) continue; /* walk and cycle ways run side by side there */ lamp(line, s) || lamp(line, s + 1.5); }
       for (let i = 0; i < R.length; i++) {
         const [a, b, k0, row] = R[i], kind = env.river ? RIVER[k0] || k0 : k0;
         if (row) for (let s = a + 2, pine = !env.river /* broad crowns by the water */ && hash(seed + sd, i + 500) < .3; s < b; s += 8.5) { yield; const p = line(s + 1.2 * h2(s, i, 17)), d = 3.1 + .7 * h2(s, i, 18); tree(p[0] + p[4] * d, p[1] + p[5] * d, pine); }
@@ -364,6 +364,8 @@ function lampGeometry(THREE) {
 }
 
 const YARD = 45; // metres to which the trees of an estate keep their full model. A yard is a wood of single trees
+const LIT = [[37.5270228, 126.9325317, 470]]; // yeouido-park-street: lat, lon, reach
+const PATH_LAMP = [3.9, .55]; // height of the light in m, strength against a street lamp (estimate)
 const SPARSE = .2; // share of the listed riverside trees that is planted, to stay within the frame budget. Raise it when there is room
 // the four side planes and the one the camera looks out of, each of unit length, for a point times (x, y, z, 1)
 export function viewPlanes(p, w, V) {
@@ -384,10 +386,10 @@ const F = 18; // floats per stored plant: matrix, tint, type
 export function createParkPlanting({ THREE }, scene) {
   const G = () => globalThis.__game, done = new Map(), wait = new Map(), jobs = new Map(), far = new Map(), Z = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let big = [], han = [], hanRaw = null, stand = null, asked = 0, yards = null, small = [], layers = null, lamps = null, pool = null, tex = null, dead = 0, raf = 0, lx = 1e9, lz = 1e9, bx = 1e9, bz = 1e9, ver = 0, seen = -1, day = '', sea = plantSeason(), glow = null;
+  let big = [], han = [], hanRaw = null, stand = null, asked = 0, yards = null, small = [], layers = null, lamps = null, pool = null, tex = null, dead = 0, raf = 0, lx = 1e9, lz = 1e9, bx = 1e9, bz = 1e9, ver = 0, seen = -1, told = null, day = '', sea = plantSeason(), glow = null;
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
   const MAXF = 9000, MAXL = 160, MAXB = 7000, BM = new Float32Array(MAXB * 16), BC = new Float32Array(MAXB * 3);
-  const U = { uBloom: { value: 0 }, uPlume: { value: 0 }, uTime: { value: 0 }, uTone: { value: sea.tones.map(c => new THREE.Vector3(...c)) } }, uGlow = { value: 0 };
+  const U = { uBloom: { value: 0 }, uPlume: { value: 0 }, uTime: { value: 0 }, uTone: { value: sea.tones.map(c => new THREE.Vector3(...c)) } }, uGlow = { value: 0 }, uDisc = { value: 1 };
   const stats = scene.userData.parkPlanting = { done, areas: 0, plants: 0, boxes: 0, lamps: 0, trees: 0, drawn: 0, maxMs: 0 };
   const applySeason = () => { sea = plantSeason(); U.uBloom.value = sea.bloom; U.uPlume.value = sea.plume; sea.tones.forEach((c, i) => U.uTone.value[i].set(...c)); };
   applySeason();
@@ -418,8 +420,8 @@ export function createParkPlanting({ THREE }, scene) {
       return L;
     });
     // post and light pool in one draw: colour is added as it is, alpha 1 covers (post), alpha 0 only adds (pool, thrown away by day)
-    const lm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor }); lm.onBeforeCompile = s => { s.uniforms.uGlow = uGlow; s.vertexShader = 'attribute float aLit;varying float vLit;varying vec2 vPool;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vPool=position.xz/6.5;'); s.fragmentShader = 'uniform float uGlow;varying float vLit;varying vec2 vPool;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if(vLit>1.5){float r2=dot(vPool,vPool);if(uGlow<.02||r2>=1.)discard;outgoingLight=vec3(1.,.82,.6)*uGlow*1.1*pow(1.-r2,2.)*(.3+.7/(1.+5.*r2));diffuseColor.a=0.;}\n#include <opaque_fragment>').replace('#include <fog_fragment>', 'if(vLit<1.5){\n#include <fog_fragment>\n}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=step(.5,vLit)*uGlow*vec3(2.2,1.75,1.2);'); };
-    lm.customProgramCacheKey = () => 'park-lamp-2';
+    const lm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor }); lm.onBeforeCompile = s => { s.uniforms.uGlow = uGlow; s.uniforms.uDisc = uDisc; s.vertexShader = 'attribute float aLit;varying float vLit;varying vec2 vPool;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit;vPool=position.xz/6.5;'); s.fragmentShader = 'uniform float uGlow,uDisc;varying float vLit;varying vec2 vPool;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if(vLit>1.5){float r2=dot(vPool,vPool);if(uGlow*uDisc<.02||r2>=1.)discard;outgoingLight=vec3(1.,.82,.6)*uGlow*.3*pow(1.-r2,2.)*(.3+.7/(1.+5.*r2));diffuseColor.a=0.;}\n#include <opaque_fragment>').replace('#include <fog_fragment>', 'if(vLit<1.5){\n#include <fog_fragment>\n}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=step(.5,vLit)*uGlow*vec3(2.2,1.75,1.2);'); };
+    lm.customProgramCacheKey = () => 'park-lamp-3';
     lamps = new THREE.InstancedMesh(lampGeometry(THREE), lm, MAXL); lamps.name = 'park-path-lamps'; lamps.count = 0; lamps.frustumCulled = false;
     pool = boxPool(THREE, scene);
     return true;
@@ -469,7 +471,9 @@ export function createParkPlanting({ THREE }, scene) {
       if (coll.kindAt(x, z) || (g.wadeAt?.(x, z, true) ?? null) !== null) return false; // the Cheonggyecheon plants its own banks
       at.x = x; at.z = z; return !coll.hits(at, r + .1);
     };
-    const pl = planter({ free, H: (x, z) => g.heightAt(x, z), river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
+    // The Yeouido street model brings tall lamps of its own.
+    const own = river && LIT.map(([la, lo, r]) => { const { lat, lon, kx, kz } = g.manifest.origin; return [(lo - lon) * kx, (lat - la) * kz, r]; }), lit = (x, z) => own.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2]);
+    const pl = planter({ free, H: (x, z) => g.heightAt(x, z), lit, river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
     if (job.P) { for (const [x, z, r] of job.taken) if (r !== 8) pl.take(x, z, r === 3 ? .15 : r * .62); yield* pl.edge(job.P); }
     else if (green) yield* pl.estate(x0, z0, job.yard.yaw, green);
     else {
@@ -560,7 +564,7 @@ export function createParkPlanting({ THREE }, scene) {
       if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
     }
     let l = 0; const la = lamps.instanceMatrix.array, lr = lo ? 90 : 220;
-    for (const d of done.values()) for (let i = 0; i < d.l.length && l < MAXL; i += 4) { const L = d.l; if ((L[i] - px) ** 2 + (L[i + 2] - pz) ** 2 > lr * lr) continue; M.makeRotationY(L[i + 3]).setPosition(L[i], L[i + 1], L[i + 2]).toArray(la, l++ * 16); }
+    for (const d of done.values()) for (let i = 0; i < d.l.length && l < MAXL; i += 4) { const L = d.l, r = d.river ? Math.min(lr, 110) : lr; /* further off only the lit head shows, from the light map */ if ((L[i] - px) ** 2 + (L[i + 2] - pz) ** 2 > r * r) continue; M.makeRotationY(L[i + 3]).setPosition(L[i], L[i + 1], L[i + 2]).toArray(la, l++ * 16); }
     lamps.count = l; lamps.instanceMatrix.needsUpdate = true; if (l && !lamps.parent) scene.add(lamps); else if (!l && lamps.parent) lamps.removeFromParent();
   }
   // What the camera sees goes to the front of the buffers, the nearest rings (they cast) first. The view is taken wider than it is: by 5 m, for the
@@ -606,16 +610,18 @@ export function createParkPlanting({ THREE }, scene) {
     scan(g, P.x, P.z); if (jobs.size || [...done.values(), ...far.values()].some(d => d.tr.length)) raf ||= requestAnimationFrame(pump);
     const d = new Date().toDateString(); if (d !== day) { day = d; applySeason(); ver++; }
     glow ||= scene.getObjectByName('streetlight-pools')?.material?.uniforms?.uGlow || null; if (glow) uGlow.value = glow.value;
+    // Where the street light map is on, the lamps light the ground, plants and people through it and the painted disc rests.
+    uDisc.value = +!g.streetlights?.mapped;
     if (!layers && (!done.size || !build())) return;
     const fresh = ver !== seen; seen = ver;
     if (fresh || Math.hypot(P.x - lx, P.z - lz) > 6) { lx = P.x; lz = P.z; fill(lx, lz); }
     if (fresh || Math.hypot(P.x - bx, P.z - bz) > 18) { bx = P.x; bz = P.z; fillBoxes(bx, bz); }
-    if (fresh) { stats.areas = done.size; stats.plants = stats.trees = stats.lamps = 0; for (const v of done.values()) { stats.plants += v.f.length / F; stats.trees += v.nt; stats.lamps += v.l.length / 4; } }
+    if (fresh || told !== g.streetlights) { const lit = []; stats.areas = done.size; stats.plants = stats.trees = stats.lamps = 0; for (const v of done.values()) { for (let i = 0; i < v.l.length; i += 4) lit.push({ hx: v.l[i], y: v.l[i + 1], hz: v.l[i + 2], h: PATH_LAMP[0], dim: PATH_LAMP[1] }); stats.plants += v.f.length / F; stats.trees += v.nt; stats.lamps += v.l.length / 4; } told = g.streetlights; told?.pathLamps?.(lit); }
   }, 700);
   return {
     get count() { return stats.drawn; }, done, stats,
     dispose() {
-      dead = 1; clearInterval(tick); if (scene.onBeforeRender === prepare) scene.onBeforeRender = before; cancelAnimationFrame(raf); jobs.clear(); for (const k of [...done.keys()]) drop(k); for (const d of far.values()) { d.tr.length = 0; for (const f of d.free) f(); } far.clear();
+      dead = 1; clearInterval(tick); told?.pathLamps?.([]); if (scene.onBeforeRender === prepare) scene.onBeforeRender = before; cancelAnimationFrame(raf); jobs.clear(); for (const k of [...done.keys()]) drop(k); for (const d of far.values()) { d.tr.length = 0; for (const f of d.free) f(); } far.clear();
       for (const m of [layers?.[0].mesh, layers?.[1].mesh, lamps]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); m.dispose(); }
       tex?.dispose(); if (pool) { pool.clear('park-planting'); pool.release(); } delete scene.userData.parkPlanting; delete scene.userData.riverTree;
     },

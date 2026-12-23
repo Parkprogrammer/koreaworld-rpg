@@ -82,4 +82,7 @@ let points = 0; for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) points
 assert.ok(Y.trees.length > points * .3 && Y.trees.length < points * 1.5, Y.trees.length + ' trees on ' + points + ' points'); assert.ok(Y.fol.length > points); assert.equal(Y.box.length, 0, 'no kerbs in the lawn');
 for (const [x, , z] of Y.trees) assert.ok(onGreen(x, z)); const nearGreen = (x, z) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => onGreen(x + a, z + b))); // a bed follows its 1 m pieces
 for (const f of Y.fol) assert.ok(nearGreen(f[1], f[3]) && f[0] !== T.silver && f[0] !== T.muhly);
+// river paths get lamps too, one row for a walk and a cycle way side by side, and none where a model brings its own
+const L2 = rv.out.lamps.length; assert.ok(L2 >= 4, 'lamps by the river'); for (const _ of rv.way(path.pts.map(([x, z]) => [x, z - 5]), 3)); rv.out.lamps.forEach((a, i) => { for (let j = 0; j < i; j++) assert.ok(Math.hypot(a[0] - rv.out.lamps[j][0], a[2] - rv.out.lamps[j][2]) > 13, 'lamps apart'); });
+const own = planter({ free, H, river: true, trees: [], lit: () => true }); for (const _ of own.way(path.pts, path.w)); assert.equal(own.out.lamps.length, 0);
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');
