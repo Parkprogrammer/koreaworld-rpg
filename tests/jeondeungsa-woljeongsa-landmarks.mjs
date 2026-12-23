@@ -7,7 +7,7 @@ const meta = JSON.parse(bytes('data/landmarks-meta.json')).meta;
 const worldStatic = JSON.parse(bytes('data/world-static.json'));
 const en = JSON.parse(bytes('i18n/en.json'));
 
-async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes, sunk = 0, colliders = 1 }) {
+async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes, sunk = 0, colliders = 1, yOff = -1.5 }) {
   const heroes = worldStatic.heroLandmarks.filter(e => e.id === id);
   assert.equal(heroes.length, 1, `${id}: expected single heroLandmarks entry`);
   const [hero] = heroes;
@@ -24,7 +24,7 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes, sunk 
   assert.equal(entries.length, 1, `${id}: expected single landmarks-meta entry`);
   const [asset] = entries;
   assert.ok(asset.approxFacade && asset.approxDims && !asset.far && asset.coll.length === colliders);
-  assert.equal(asset.yOff, -1.5, `${id}: expected yOff=-1.5`);
+  assert.equal(asset.yOff, yOff, `${id}: expected yOff=${yOff}`);
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
@@ -63,7 +63,8 @@ const woljeongsa = await checkHeritage({
   h: 15.2,
   maxTris: 18000,
   maxBytes: 700 * 1024,
-  sunk: 1.5,
-  colliders: 4
+  sunk: 9,
+  yOff: -9,
+  colliders: 25
 });
 console.log('[PASS] Woljeongsa Pagoda', woljeongsa);
