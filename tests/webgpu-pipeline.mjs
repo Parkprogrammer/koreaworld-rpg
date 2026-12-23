@@ -134,6 +134,21 @@ try {
       });
       assert.ok(drawn > 20 && written < drawn, `${mode} ${tier}: ${drawn} objects took the shortcut, ${written} of them were written again`);
       assert.ok(lists[0].length > 20 && lists[0] === lists[1] && lists[1] === lists[2], `${mode} ${tier}: shadow lists differ: ${lists.join(' | ')}`);
+      // Shadows of still things are kept in a map of their own. The picture is the same as when all are drawn, also after one moved.
+      if (quality === 'high') {
+        await page.evaluate(() => { api.boards.forEach(b => { b.name = 'street-boxes'; }); if (api.eye) api.eye.measure = () => {}; api.draw(24); });
+        const pictures = async name => {
+          const kept = await shot(`${tier}-kept-${name}`), used = await page.evaluate(() => { const c = api.picture.cascades, n = [...c.still.marks.keys()].length, on = c.boxes[0].kept >= 0; c.keeps = false; api.draw(16); return on ? n : 0; });
+          const all = await shot(`${tier}-all-${name}`); await page.evaluate(() => { api.picture.cascades.keeps = true; api.draw(16); });
+          assert.equal(used, 3, `${mode} ${tier}: ${used} still things`);
+          assert.ok(diff(kept, all) < .6, `${mode} ${tier}: kept shadows look different ${name}, ${diff(kept, all)}`);
+          return kept;
+        };
+        const before = await pictures('still');
+        await page.evaluate(() => { api.boards[0].position.x -= 1.5; api.draw(24); });
+        assert.ok(diff(before, await pictures('moved')) > .02);
+        await page.evaluate(() => { api.boards[0].position.x += 1.5; api.boards.forEach(b => { b.name = ''; }); if (api.eye) api.eye.measure = api.eye.kept; api.draw(24); });
+      }
       const own = await page.evaluate(() => api.lists());
       assert.ok(own.draws > 12 && own.changes > 2, `${mode} ${tier}: a list changed by its shadow was not tried: ${JSON.stringify(own)}`);
       assert.equal(own.early, 0, `${mode} ${tier}: ${own.early} of ${own.draws} draws used the list before it was sent`);
