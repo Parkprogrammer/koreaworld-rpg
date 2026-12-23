@@ -38,15 +38,17 @@ const local=createTimetable(regional,regionalServices(METRO_DATA,regional),coars
 const {PI}=Math;
 
 // Far exits stand on the coarse overview until their own terrain tile has
-// loaded. Lift every other exit a little to try a hall in that state too.
-export const lifts=[0,.3,-.3];
+// loaded, and terrain surveys move the tracks by a few centimetres. Each state
+// lifts every other exit and the platform a little: [exits, platform].
+export const lifts=[[0,0],[.3,0],[-.3,0],[0,.25],[0,-.25]];
 function hall(s,line,exits,deck) {
-  const states=lifts.map(lift=>{
+  const states=lifts.map(([lift,rise])=>{
+    const dock={...deck,y:deck.y+rise};
     const placed=exits.map((e,i)=>i%2?{...e,y:e.y+lift}:e);
-    return {placed,path:stationAccess(s,deck,placed,null,ground)};
+    return {placed,dock,path:stationAccess(s,dock,placed,null,ground)};
   });
   return {s,line,exits,deck,path:states[0].path,
-    plan:(fit,state=0)=>concourse(states[state].placed,ground,states[state].path,deck,fit)};
+    plan:(fit,state=0)=>concourse(states[state].placed,ground,states[state].path,states[state].dock,fit)};
 }
 
 export function* fareHalls() {

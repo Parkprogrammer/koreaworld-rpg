@@ -24,13 +24,13 @@ for(const hall of fareHalls()) {
     if(loops(walk)) wrong.push([s.name,line,number,walk.hit,Math.round(walk.turn*180/PI)].join(' '));
     if(s.id==='sadang' && number==='8') sadang={side:room.mouths[i].side,...walk};
   });
-  // Exits a little off their height while the terrain is still loading.
+  // Exits or tracks a little off their height, as while the terrain loads.
   for(let i=1;i<lifts.length;i++) early+=hall.plan(undefined,i).walks.filter(loops).length;
 }
 console.log('exits',count,'fitted halls',used.size,'widest turn',Math.round(worst*180/PI),'early',early,'Sadang 8',sadang);
 assert.ok(count>3500);
 assert.deepEqual(wrong,[],'run node scripts/bake-metro-halls.mjs');
-assert.ok(early<6,'loops before the terrain has loaded '+early);
+assert.ok(early<6,'loops when heights move a little '+early);
 assert.equal(used.size,Object.keys(hallFits).length,'unused fit, run node scripts/bake-metro-halls.mjs');
 assert.equal(sadang.side,2);
 assert.ok(sadang.length<75 && sadang.turn<PI/2);
