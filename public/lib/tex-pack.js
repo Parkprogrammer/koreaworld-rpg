@@ -424,7 +424,7 @@ export function start(renderer, uploads, { limit = LIMIT, rest = 1500, now = () 
   function first() {
     for (const a of [...asked]) try {
       if (gl.isContextLost()) { asked.splice(asked.indexOf(a), 1); a.done(false); continue; }
-      if (!encoder.ready()) return;
+      if (!encoder.ready()) break; // Keep polling while the shader compiles.
       if (!a.e) { a.tex = handle(a.t); a.e = encoder.encode(a.tex, a.w, a.h, a.levels, a.t.colorSpace === 'srgb', undefined, a.skip); clean(); continue; }
       const same = handle(a.t) === a.tex;
       if (same && !a.e.done()) continue;
