@@ -196,8 +196,13 @@ const street = `
     float out1=max(ctP.y,.05)*abs(Ro.x)/max(-Ro.y,.01),wide=1.4*max(-sign(Ro.x)*So.x,0.)/max(So.y,.1);
     float open=smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))*smoothstep(wide-.12,wide+.12+.6*r,out1);
     world=mix(world,mix(.11,.38,smoothstep(5.,6.5+6.*r,out1))*(fill*smoothstep(-.3,1.3,out1)+sunC*RECIPROCAL_PI*max(So.y,0.)*open),st0);
-    // black paint in its own shade has nothing but the road to show: the light grey band low on the doors, by eye
-    world+=.13*ctInk*(1.-n)*st0*fill*vec3(1.,.92,.82)*smoothstep(.2,1.6,out1)*(1.-.75*smoothstep(2.,6.,out1));
+    if(ctInk>.01&&n<.95){
+      // black paint has little but the road to show: a soft grey band low on the doors that thins out towards the horizon and is
+      // broken by patches and seams of the asphalt. The band and its strength are set by eye
+      float far=out1/max(abs(Ro.x),.03);
+      float band=smoothstep(.1,3.4,out1)*(1.-.8*smoothstep(2.2,7.,out1))*(.45+1.1*ctN(vec2(ctP.z+Ro.z*far,out1)*vec2(.8,1.7)+ctSeed*30.));
+      world=mix(world,(.19*sunC*RECIPROCAL_PI*max(So.y,0.)*smoothstep(wide-.4,wide+1.8,out1)*smoothstep(-.2,.3,2.2*So.y/sx-(So.x>0.?vStreet.x:vStreet.y))+.46*fill*vec3(1.,.93,.84))*band,st0*ctInk*(1.-n));
+    }
     if(n>.05){
       // after dark the same fronts show lit shops up to 4 m and scattered lit windows above them (estimated, not the real shops)
       float a=max(abs(Ro.x),.03),e=Ro.y/a,z=vStreet.z+14.*Ro.z/a,q=Ro.x>0.?3.:7.,w=.02+r;
