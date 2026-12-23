@@ -10,7 +10,12 @@
 //
 // The map travels in a spot light above the viewer. three then binds it for
 // every material without a new uniform. A negative decay marks the light.
-export const STRENGTH = 18;
+// The one knob for how bright lamp light is on the ground everywhere. 18 made a lit boulevard read like an overcast day
+// (Gangnam-daero at 21 h: asphalt 125, paving 197, brighter than the shop windows at 173). At 4.5 asphalt reads 76 and
+// paving 121, against 35 to 69 and 104 to 174 on a night photograph of the same street
+// (https://commons.wikimedia.org/wiki/File:Gangnam-daero.jpg). The value is an estimate fitted to that one photograph.
+// Raise it here (and the copy in src/webgpu/light/city-lights.js) if nights should be brighter.
+export const STRENGTH = 4.5;
 import { createBlockShade } from './block-shade.js';
 
 // Without shadows (phones and Low) the map is 2 m a texel and 1.5 MB instead of 8.
