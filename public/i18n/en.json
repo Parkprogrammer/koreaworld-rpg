@@ -16714,6 +16714,8 @@
   "일반석": "Economy class",
   "일어나기": "Get up",
   "조종석에 앉기": "Take the controls",
+  "이미 사용 중인 좌석입니다.": "That seat is occupied.",
+  "다른 승객이 먼저 앉았습니다.": "Another passenger took that seat first.",
   "일등석 좌석에 앉기": "Sit here (first class)",
   "비즈니스석 좌석에 앉기": "Sit here (business class)",
   "일반석 좌석에 앉기": "Sit here (economy class)",
