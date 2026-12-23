@@ -7,6 +7,7 @@ import { SEATS, BARS, Y1, Y2, Y3, DOORS, STAGE } from '../traffic-ext/river-crui
 import { boatGeo } from '../traffic-ext/boat-geometry.js';
 const { hypot, sin, cos, atan2, max, min, floor } = Math;
 
+const NIGHT = 2.7, DECKS = 0.06; // after dark: gain of the cabin lamps, and what the string lights throw on the open decks (by eye)
 export const IN = 75, OUT = 95, SHUT = 8; // metres to show and to drop the rooms; seconds before departure at which the gates close
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 const rnd = n => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - floor(v); };
@@ -26,7 +27,7 @@ export function company(boat, sailing, hour) {
 
 export function createAboard({ THREE, scene, solids, coarse, material }) {
   const G = () => globalThis.__game, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  let built = null, busy = false, mesh = null, glass = null, dead = false, cur = null, open = null, seat = null, crew = null, crewKey = '', free = [], told = '';
+  let built = null, busy = false, mesh = null, glass = null, dead = false, cur = null, open = null, seat = null, crew = null, crewKey = '', free = [], told = '', light = null, evening = false;
   const pause = () => new Promise(r => setTimeout(r));
   // in steps, so that no single frame waits for the whole boat
   async function build(outside) {
@@ -35,6 +36,14 @@ export function createAboard({ THREE, scene, solids, coarse, material }) {
       await pause(); const A = cruiserAboard(outside, coarse[0]); await pause(); if (dead) return;
       const g = boatGeo(THREE, A.G, true), w = new THREE.BufferGeometry(), p = new Float32Array(A.glass.length); for (let i = 0; i < p.length; i += 3) { p[i] = A.glass[i + 2]; p[i + 1] = A.glass[i + 1]; p[i + 2] = -A.glass[i]; }
       w.setAttribute('position', new THREE.BufferAttribute(p, 3)); await pause(); if (dead) return;
+      // surface values for the evening (boat-geometry.js boatMaterial): rooms brighter, the decks under the string lights not black
+      const day = g.attributes.surf.array.slice(), dark = day.slice(), q = g.attributes.position.array, nr = g.attributes.normal.array;
+      for (let i = 0; i < dark.length / 2; i++) { const y = q[3 * i + 1], v = dark[2 * i + 1]; if (v < 0) dark[2 * i + 1] = v * NIGHT; else if (v === 0 && nr[3 * i + 1] > .5 && y > Y1 - .05 && y < Y3 + .6) dark[2 * i + 1] = DECKS; }
+      // packed: normals and colours in a byte each, 16 bit indices. The boat takes 2 MB instead of 3.2
+      const small = (name, T, top) => { const a = g.attributes[name].array, n = a.length / 3, o = new T(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[4 * i + k] = Math.round(a[3 * i + k] * top); g.setAttribute(name, new THREE.BufferAttribute(o, 4, true)); };
+      small('normal', Int8Array, 127); const tint = g.attributes.color.array, rgb = new Uint8Array(tint.length); for (let i = 0; i < rgb.length; i++) rgb[i] = Math.round(max(0, min(1, tint[i])) * 255); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+      if (day.length / 2 < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(A.G.i), 1)); await pause(); if (dead) return;
+      light = on => { if (on === evening) return; evening = on; g.attributes.surf.array.set(on ? dark : day); g.attributes.surf.needsUpdate = true; if (glass) glass.material.opacity = on ? .07 : .2; };
       mesh = new THREE.InstancedMesh(g, material, 1); mesh.name = 'hangang-cruiser-aboard'; glass = new THREE.Mesh(w, new THREE.MeshBasicMaterial({ color: 0x35505a, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false })); glass.name = 'hangang-cruiser-glass'; glass.renderOrder = 3;
       for (const m of [mesh, glass]) { m.frustumCulled = false; m.visible = false; m.matrixAutoUpdate = false; scene.add(m); }
       built = { ...A, shut: [...A.solids, ...A.gates], all: A.G.i.length, G: { gate: A.G.gate } };
@@ -78,7 +87,7 @@ export function createAboard({ THREE, scene, solids, coarse, material }) {
       if (cur && (!on || cur.i !== b.i)) { cur.body.parts = coarse; cur.body.spots = null; cur = null; open = null; mesh.visible = glass.visible = false; }
       if (on && !cur) { cur = b; free = spots(b.body, new Set()); mesh.visible = glass.visible = true; crewKey = ''; }
       if (!cur) { people(null, 0, 0, false); tell(false); return -1; }
-      const o = b.s.pier >= 0 && b.s.left > SHUT; if (o !== open) { open = o; mesh.geometry.setDrawRange(0, o ? built.G.gate : built.all); b.body.parts = o ? built.solids : built.shut; }
+      light(material.userData.lit.value > .5); const o = b.s.pier >= 0 && b.s.left > SHUT; if (o !== open) { open = o; mesh.geometry.setDrawRange(0, o ? built.G.gate : built.all); b.body.parts = o ? built.solids : built.shut; }
       const y = b.body; Q.setFromAxisAngle(Y, atan2(-y.fz, y.fx)); V.set(y.x, y.y, y.z); M.compose(V, Q, one); mesh.setMatrixAt(0, M); mesh.instanceMatrix.needsUpdate = true; glass.matrix.copy(M); glass.matrixWorldNeedsUpdate = true;
       const aboard = G()?.st?.mode === 'walk' && solids.under(P, 2.5) === y; people(y, b.i, b.sailing, true); y.spots = aboard && !seat ? free : null; tell(aboard, b.s); return b.i;
     },

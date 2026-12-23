@@ -24,7 +24,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
   for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['./banks.js', 'createHanBanks']])
     import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl })); }).catch(e => console.warn('[han-water]', u, e));
   if (globalThis.__game) globalThis.__game.hanWater = api;
-  Promise.all(['data/hangang-water.json', 'data/hangang-lanes.json'].map(u => fetch(assetUrl(u)).then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
+  Promise.all([fetch(assetUrl('data/hangang-water.json')), fetch(assetUrl('data/hangang-lanes.json'))].map(q => q.then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
   fetch(assetUrl('data/hangang-pools.json')).then(r => r.json()).then(d => { if (!disposed) buildPools(d.pools); }).catch(e => console.warn('[han-water] pools', e));
   const poolParts = [];
 
