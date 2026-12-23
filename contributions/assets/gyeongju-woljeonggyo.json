@@ -1,0 +1,19 @@
+{
+  "id": "gyeongju-woljeonggyo",
+  "kind": "landmark",
+  "name": "Woljeonggyo Bridge, Gyeongju (경주 월정교)",
+  "files": [
+    "models/heroes/gyeongju-woljeonggyo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.218138,
+    35.829266
+  ],
+  "notes": "Roof outlines and place from OpenStreetMap (ODbL). Length and years from https://en.wikipedia.org/wiki/Woljeonggyo and pier sizes from https://koreascience.kr/article/JAKO200731235451692.do. Heights, bays, brackets, lattice and colours are estimated."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "busan-haedong-yonggungsa",
+  "kind": "landmark",
+  "name": "Haedong Yonggungsa Temple (해동용궁사)",
+  "files": [
+    "models/heroes/busan-haedong-yonggungsa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.2230983,
+    35.188419
+  ],
+  "notes": "Plan and places of the main hall, flank hall, bell pavilion and a lower hall from the OpenStreetMap footprints (ODbL). Temple and its Gwaneum by the sea: https://en.wikipedia.org/wiki/Haedong_Yonggungsa. Estimated: heights, bays, colours, stairs, and the exact places of the statue, the lion pagoda and the gilt figures."
+}

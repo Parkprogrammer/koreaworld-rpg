@@ -1,0 +1,19 @@
+{
+  "id": "daegu-modern-history-museum",
+  "kind": "landmark",
+  "name": "Daegu Modern History Museum (대구근대역사관)",
+  "files": [
+    "models/heroes/daegu-modern-history-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.591126,
+    35.871764
+  ],
+  "notes": "Two storey concrete bank of 1932 with granite below, tile above, piers with leaf panels, porches on the south and west: https://encykorea.aks.ac.kr/Article/E0067432. Plan and bearing from the map (OpenStreetMap, ODbL), trimmed about a metre clear of the streets. Heights, number of bays, window bars and ornament drawing are estimated."
+}
