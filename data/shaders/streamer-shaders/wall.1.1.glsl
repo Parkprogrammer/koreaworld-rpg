@@ -382,9 +382,12 @@ if(blank)diffuseColor.rgb*=1.-vec3(.24,.26,.30)*(1.-S(.05,.25+.7*trN(vec2(at.x*2
 /* /workshop front */
 /* parking bay */
 // The open ground floor of a villa: the worker draws one dark sheet and gives the height of the ground along it in uv.x.
-// Look through the sheet into a bay 4.6 m deep: concrete floor with stall lines, a rendered back wall, a slatted
-// ceiling, a car in about two stalls of five. Layout, cars and colours are estimated; nothing here is measured.
+// Look through the sheet into a bay 4.6 m deep: concrete floor with stall lines and wheel stops, a rendered back wall
+// with a drain pipe, columns with yellow and black corner guards, a slatted ceiling with lamps, a car in about two
+// stalls of five. Layout, cars and colours are estimated; nothing here is measured.
 if(wfw.y<1e-4&&abs(vR01D-2.)<.01&&abs(vMapUv.y-.06)<1e-3&&abs(vMapUv.x-.06)>1e-4&&abs(vColor.r-vColor.g)<.003&&abs(vColor.b/max(vColor.r,1e-3)-1.053)<.02){
+// The window branch above did not run for this sheet, so the view ray is made here.
+wEye=normalize(cameraPosition-vR01W);
 vec3 dr=vec3(-dot(wEye,wT),-wEye.y,max(dot(wEye,rN),.02)),po=vec3(wU,clamp(vR01W.y-vMapUv.x-.16,.0,2.7),0.);
 float far=4.6/dr.z,fl=dr.y>0.?(2.72-po.y)/dr.y:-po.y/min(dr.y,-1e-4),th=min(far,fl);
 vec3 hp=po+dr*th;
@@ -392,30 +395,52 @@ float px=max(length(vec2(wqX.x,wqY.x)),1e-4)*(1.+hp.z*.12),pl=dot(vR01L.xz,rN.xz
 float gr=trN(hp.xz*.9+pl),st=abs(fract(hp.x/2.5)-.5)*2.5,li=1.-S(.05,.05+px*1.5,1.25-st);
 vec3 c;
 if(far<fl){
-c=vec3(.40,.39,.36)*(.78+.3*trN(hp.xy*vec2(1.3,.8)+pl))*(.72+.28*S(.05,.5,hp.y));
+c=vec3(.40,.39,.36)*(.78+.3*trN(hp.xy*vec2(1.3,.8)+pl))*(.62+.38*S(.0,.6,hp.y));
+c=mix(c,vec3(.50,.50,.48)*(1.-.5*S(.02,.055,abs(fract(hp.x/5.)*5.-1.6))),1.-S(.05,.055+px,abs(fract(hp.x/5.)*5.-1.6)));
 }else if(dr.y>0.){
 c=vec3(.42,.42,.40)*(1.-.4*(1.-S(.012,.012+px*1.5,abs(fract(hp.z/.3)-.5)*.3))*min(1.,.03/px));
-em=1.-S(.25,.32,length(hp.xz-vec2(floor(hp.x/7.5)*7.5+3.75,2.3)));
+em=1.-S(.16,.17+px,length(hp.xz-vec2(floor(hp.x/7.5)*7.5+3.75,2.3)));
+c=mix(c,vec3(.78,.78,.74),em);
 }else{
 c=mix(vec3(.23,.228,.22)*(.75+.5*gr),vec3(.55,.55,.52),li*.7*min(1.,.05/px));
 c*=1.-.45*S(.55,.8,trN(hp.xz*vec2(1.7,1.3)+9.));
+vec2 ws=vec2(abs(abs(fract(hp.x/2.5)-.5)*2.5-.55),abs(hp.z-3.95));
+c=mix(c,mix(vec3(.03),vec3(.62,.42,.03),step(.5,fract(hp.x*5.))),(1.-S(.26,.27+px,ws.x))*(1.-S(.08,.09+px,ws.y)));
 }
-// Car: a body and a cabin, both boxes, seen from behind. The nearer hit wins.
+// Column on every second stall line, near the back, with foam guards on its corners.
+vec3 cl=po-vec3(floor((po.x+dr.x/dr.z*3.4)/5.+.5)*5.,0.,3.6),ci=1./(abs(dr)+1e-4)*sign(dr+1e-6);
+vec2 ca=(vec2(-.22)-cl.xz)*ci.xz,cb=(vec2(.22)-cl.xz)*ci.xz,cn=min(ca,cb),cx=max(ca,cb);
+float ct=max(cn.x,cn.y);
+if(ct>0.&&ct<min(cx.x,cx.y)&&ct<th){
+th=ct;hp=po+dr*ct;em=0.;
+vec3 g=cl+dr*ct;
+bool face=cn.y>cn.x;
+c=vec3(.44,.435,.41)*(face?1.:.72)*(.85+.2*trN(hp.xy*vec2(3.,1.1)));
+float side=.22-abs(face?g.x:g.z);
+c=mix(c,mix(vec3(.025),vec3(.66,.45,.03),S(.5-px*3.,.5+px*3.,abs(fract((hp.y+side)*2.6)-.5)*2.)),(1.-S(.09,.095+px,side))*(1.-S(1.18,1.185+px,hp.y))*S(.10,.105+px,hp.y));
+}
+// Car: a body and a cabin, both boxes, seen from behind. The nearer hit wins. The floor follows the street, so where
+// that climbs more than 9 cm a metre along the wall no car stands.
+float steep=wfw.x/max(abs(wqX.x)+abs(wqY.x),1e-6);
 float id=floor(po.x/2.5+dr.x/dr.z*.55/2.5);
 for(int q=0;q<2;q++){
 float cell=id+(q==0?0.:sign(dr.x+1e-5)),h=fract(sin(cell*41.3+floor(pl*.7)*17.7)*4375.85);
-if(h>.42)continue;
-vec3 o=po-vec3((cell+.5)*2.5+(h-.2)*.5,0.,.55),iv=1./(abs(dr)+1e-4)*sign(dr+1e-6);
+if(h>.42||steep>.09)continue;
+vec3 o=po-vec3((cell+.5)*2.5+(h-.2)*.5,0.,.55),fg=o+dr*th;
+c*=hp.y<.02?1.-.8*(1.-S(.72,1.05,abs(fg.x)))*(1.-S(1.7,2.15,abs(fg.z-1.95))):1.;
+vec3 iv=ci;
 for(int k=0;k<2;k++){
-vec3 lo=k==0?vec3(-.88,.24,0.):vec3(-.76,.86,.35),hi=k==0?vec3(.88,.90,3.9):vec3(.76,1.42,2.7);
+vec3 lo=k==0?vec3(-.88,0.,0.):vec3(-.76,.86,.35),hi=k==0?vec3(.88,.90,3.9):vec3(.76,1.42,2.7);
 vec3 a=(lo-o)*iv,b=(hi-o)*iv,n=min(a,b),x=max(a,b);
 float t0=max(max(n.x,n.y),n.z),t1=min(min(x.x,x.y),x.z);
 if(t0<0.||t0>t1||t0>th)continue;
 vec3 g=o+dr*t0;
+bool back=n.z>=max(n.x,n.y),top=n.y>max(n.x,n.z);
+// Under the sill only the tyres are solid.
+if(k==0&&g.y<.24&&(back?abs(g.x)<.62:min(length(g.yz-vec2(.32,.75)),length(g.yz-vec2(.32,3.2)))>.32))continue;
 if(k==1&&abs(g.x)>.80-.24*S(.86,1.42,g.y)-.1*S(1.34,1.42,g.y))continue;
 th=t0;hp=po+dr*t0;em=0.;
 vec3 body=h<.13?vec3(.62,.62,.60):h<.21?vec3(.30,.31,.33):h<.32?vec3(.045,.047,.052):vec3(.16,.17,.19);
-bool back=n.z>=max(n.x,n.y),top=n.y>max(n.x,n.z);
 c=body*(top?1.1:back?.9:.62);
 if(k==1&&!top)c=mix(vec3(.035,.042,.05),body*.8,max(S(.50,.53,g.y-.86),back?S(.58,.62,abs(g.x)):0.));
 if(k==0&&back){
@@ -427,9 +452,9 @@ if(k==0&&!back&&!top)c=mix(c,vec3(.02),1.-S(.31,.33+px,min(length(g.yz-vec2(.32,
 }
 }
 // Daylight fades inwards and under the ceiling. After dark one lamp in the ceiling is on in about half of the bays.
-float deep=exp(-hp.z*.42),lamp=step(.5,fract(sin(floor(pl*.7)*7.1)*913.7)),rl=length(hp-vec3(floor(hp.x/7.5)*7.5+3.75,2.6,2.3));
-diffuseColor.rgb=c*(.34+1.05*deep)*(.7+.3*S(2.72,1.6,hp.y));
-wLight=uNight*lamp*vec3(1.,.90,.74)*(c*.55/(1.+rl*rl*.55)+em*.9);
+float deep=exp(-hp.z*.5),lamp=step(.5,fract(sin(floor(pl*.7)*7.1)*913.7)),rl=length(hp-vec3(floor(hp.x/7.5)*7.5+3.75,2.6,2.3));
+diffuseColor.rgb=c*(.12+.88*deep)*(.66+.34*S(2.72,1.4,hp.y));
+wLight=uNight*lamp*vec3(1.,.90,.74)*(c*1.1/(1.+rl*rl*.45)+em*.9);
 wRg=.9;wTrim=1.;
 }
 /* /parking bay */
