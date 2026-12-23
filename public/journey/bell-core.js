@@ -82,12 +82,13 @@ export const TEMPLES = [
   ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],
   ["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],
   ["chuncheon-cheongpyeongsa-hoejeonmun","청평사",37.98616,127.80896],["inje-baekdamsa","백담사",38.16510,128.37453],
-  ["hongcheon-sutasa","수타사",37.69854,127.95923],["busan-chungnyeolsa","충렬사",35.20155,129.09598],["busan-haedong-yonggungsa","해동용궁사",35.18842,129.22310],
-  ["cheongdo-unmunsa","운문사",35.66128,128.96029],["gimcheon-jikjisa","직지사",36.11702,128.00447],["gyeongju-girimsa","기림사",35.83813,129.40347],
-  ["hadong-ssanggyesa-daeungjeon","쌍계사",35.23318,127.64964],["miryang-pyochungsa","표충사",35.53253,128.96101],
-  ["sancheong-daewonsa-pagoda","대원사",35.35608,127.80684],["tongyeong-chungnyeolsa","충렬사",34.84683,128.41745],
-  ["busan-samgwangsa","삼광사",35.17502,129.04341],["changnyeong-gwallyongsa","관룡사",35.53195,128.55346],["chilgok-songnimsa","송림사",35.98217,128.57765],
-  ["gyeongju-golgulsa","골굴사",35.80337,129.40539],
+  ["hongcheon-sutasa","수타사",37.69854,127.95923],["ganghwa-bomunsa","보문사",37.68855,126.32145],["namyangju-sujongsa","수종사",37.57105,127.30255],
+  ["yangpyeong-yongmunsa","용문사",37.55030,127.57125],["busan-chungnyeolsa","충렬사",35.20155,129.09598],
+  ["busan-haedong-yonggungsa","해동용궁사",35.18842,129.22310],["cheongdo-unmunsa","운문사",35.66128,128.96029],["gimcheon-jikjisa","직지사",36.11702,128.00447],
+  ["gyeongju-girimsa","기림사",35.83813,129.40347],["hadong-ssanggyesa-daeungjeon","쌍계사",35.23318,127.64964],
+  ["miryang-pyochungsa","표충사",35.53253,128.96101],["sancheong-daewonsa-pagoda","대원사",35.35608,127.80684],
+  ["tongyeong-chungnyeolsa","충렬사",34.84683,128.41745],["busan-samgwangsa","삼광사",35.17502,129.04341],["changnyeong-gwallyongsa","관룡사",35.53195,128.55346],
+  ["chilgok-songnimsa","송림사",35.98217,128.57765],["gyeongju-golgulsa","골굴사",35.80337,129.40539],
 ];
 export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, name, x, z }; });
 export function templeAt(sites, x, z) {

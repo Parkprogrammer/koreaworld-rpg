@@ -96,7 +96,7 @@ assert.equal(catalog.reusable, true);
 assert.equal(catalog.testFile, 'tests/reusable-kr-hospitals.mjs');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
 const own = Object.values(catalog.own || {});
-assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length === 18, `Expected 18 regional hospital sites, got ${catalog.landmarks?.length}`);
+assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length === 15, `Expected 15 regional hospital sites, got ${catalog.landmarks?.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));

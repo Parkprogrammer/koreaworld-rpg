@@ -137,7 +137,7 @@ assert.equal(catalog.testFile, 'tests/reusable-kr-dams.mjs');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
 const own = Object.values(catalog.own || {});
 assert.ok(Array.isArray(catalog.landmarks), 'dams.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 18, `dams.json: expected 18 dams and lake parks, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 17, `dams.json: expected 17 dams and lake parks, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -241,7 +241,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 for (const variant of own) variantCounts[variant]++;
-assert.equal(variantCounts.observatory, 9, `expected 9 dam observatories, got ${variantCounts.observatory}`);
+assert.equal(variantCounts.observatory, 8, `expected 8 dam observatories, got ${variantCounts.observatory}`);
 assert.equal(variantCounts.pavilion, 6, `expected 6 lake park pavilions, got ${variantCounts.pavilion}`);
 assert.equal(variantCounts.eco, 3, `expected 3 waterside eco towers, got ${variantCounts.eco}`);
 

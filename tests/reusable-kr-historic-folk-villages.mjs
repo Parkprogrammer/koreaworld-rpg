@@ -168,7 +168,7 @@ assert.equal(catalog.testFile, 'tests/reusable-kr-historic-folk-villages.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'historic-folk-villages.json: landmarks must be an array');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
 const own = Object.values(catalog.own || {});
-assert.equal(catalog.landmarks.length + own.length, 18, `historic-folk-villages.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 14, `historic-folk-villages.json: expected 14 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -285,9 +285,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 for (const variant of own) variantCounts[variant]++;
-assert.equal(variantCounts['yangban-gotaek'], 6, `expected 6 yangban-gotaek sites, got ${variantCounts['yangban-gotaek']}`);
+assert.equal(variantCounts['yangban-gotaek'], 4, `expected 4 yangban-gotaek sites, got ${variantCounts['yangban-gotaek']}`);
 assert.equal(variantCounts['folk-village-cluster'], 6, `expected 6 folk-village-cluster sites, got ${variantCounts['folk-village-cluster']}`);
-assert.equal(variantCounts['scholar-house'], 6, `expected 6 scholar-house sites, got ${variantCounts['scholar-house']}`);
+assert.equal(variantCounts['scholar-house'], 4, `expected 4 scholar-house sites, got ${variantCounts['scholar-house']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

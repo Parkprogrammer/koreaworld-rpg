@@ -168,7 +168,7 @@ assert.equal(catalog.testFile, 'tests/reusable-kr-rural-ranches-tea-gardens.mjs'
 assert.ok(Array.isArray(catalog.landmarks), 'rural-ranches-tea-gardens.json: landmarks must be an array');
 // Sites with their own model are checked by tests/leveled-landmarks.mjs.
 const own = Object.values(catalog.own || {});
-assert.equal(catalog.landmarks.length + own.length, 18, `rural-ranches-tea-gardens.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 14, `rural-ranches-tea-gardens.json: expected 14 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -284,9 +284,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 for (const variant of own) variantCounts[variant]++;
-assert.equal(variantCounts['highland-ranch'], 6, `expected 6 highland ranches, got ${variantCounts['highland-ranch']}`);
-assert.equal(variantCounts['tea-terrace'], 5, `expected 5 tea terrace gardens, got ${variantCounts['tea-terrace']}`);
-assert.equal(variantCounts['rural-eco-park'], 7, `expected 7 rural eco parks, got ${variantCounts['rural-eco-park']}`);
+assert.equal(variantCounts['highland-ranch'], 5, `expected 5 highland ranches, got ${variantCounts['highland-ranch']}`);
+assert.equal(variantCounts['tea-terrace'], 4, `expected 4 tea terrace gardens, got ${variantCounts['tea-terrace']}`);
+assert.equal(variantCounts['rural-eco-park'], 5, `expected 5 rural eco parks, got ${variantCounts['rural-eco-park']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;

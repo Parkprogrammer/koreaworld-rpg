@@ -240,11 +240,12 @@ export function createNpcManager(
   const activeActor = u => active.find(a => a.npc.uuid === u);
   const findAg = u => activeActor(u) || (u && crowd.find(a => a.npc?.uuid === u));
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
-  async function resolveCitizen(u) {
+  // at: 시작 화면에서 고른 사람의 { u, cell, h }. 없으면 이어하기 칸에서 찾는다
+  async function resolveCitizen(u, at) {
     const existing = findNpc(u);
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
-      const fix = ldJ('seoulworld-rpg.cont.v1');
+      const fix = at?.cell ? at : ldJ('seoulworld-rpg.cont.v1');
       return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
     }
     if (!existing && u?.startsWith('kr:')) {
@@ -1038,6 +1039,11 @@ export function createNpcManager(
   let refreshN = 0;
   // 거리 모델이 보도보다 늦게 도착한 경우에도 다음 55m 이동까지 기다리지 않는다.
   let garden, market, nextMarketCheck = 0, projected = false;
+  let nextGardenWalk = Infinity;
+  function offerGarden(cr,px,pz,h,low,wKey,entry) {
+    const waiting = pl.skyWalk(garden,cr,crowd,px,pz,h,low,wKey===NK[26],entry,ridersUnseen,toLL,simT);
+    nextGardenWalk = waiting ? simT + 6 : Infinity;
+  }
   function marketChanged(px,pz) {
     if (simT < nextMarketCheck) return false;
     nextMarketCheck = simT + 1;
@@ -1174,6 +1180,7 @@ export function createNpcManager(
   function refreshActive(px, pz, tod, wMode) {
     if (!ready || disposed) return;
     setNorth(northAt(px, pz));
+    nextGardenWalk = Infinity;
     if (inNorth) return;
     refreshN++;
     garden = pl?.skyAt(px,pz);
@@ -1705,7 +1712,7 @@ export function createNpcManager(
       cr.push(a); keptCr.add(a._cid);
     }
     for (const id of [...liveCr.keys()]) if (!keptCr.has(id)) liveCr.delete(id);
-    if (garden) pl.skyWalk(garden,cr,crowd,px,pz,h,low,wKey===NK[26],!crowd.length||moved>220,ridersUnseen,toLL,simT);
+    if (garden) offerGarden(cr,px,pz,h,low,wKey,!crowd.length||moved>220);
     audience.cast(nearStage);
     active = next; crowd = cr;
   }
@@ -2283,7 +2290,7 @@ export function createNpcManager(
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
-    const S = amb.sim, WK = S.STATES.WALK, CR = S.STATES.CROSS; ambGh.length = 0;
+    const S = amb.sim, WK = S.STATES.WALK, CR = S.STATES.CROSS; ambGh.length = 0; ambGh.sim = S; // lamp-shade.js reads every walker, not only these proxies
     if (air) return;
     for (let i = 0; i < S.N && ambGh.length < 96; i++) {
       if (!S.ch[i] || S.fade[i] <= 0) continue;
@@ -2298,7 +2305,7 @@ export function createNpcManager(
   // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
   const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
-  const ambGh = [], ambGhP = [], propGh = [];
+  const ambGh = [], ambGhP = [], propGh = [], lampWho = { people: null, crowd: ambGh, onFoot: false }; // lampWho: lamp-shade.js reads the joints of the realistic people
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
@@ -2576,6 +2583,8 @@ export function createNpcManager(
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
+    // Give walkers time to leave the view. Reuse the same crowd without rebuilding it.
+    else if (simT >= nextGardenWalk) offerGarden(crowd,px,pz,h,low,wKey,false);
     simT += dt; socClk += sdt; if (bubCd > 0) bubCd = max(0, bubCd - dt);
     if ((socAcc += sdt) >= 3.2) { socAcc = 0; stepSocialNow(); }
     if ((evAcc += dt) >= .8 && active.length) {
@@ -3478,9 +3487,9 @@ export function createNpcManager(
     ambFrame(dt, px, pz, h, wKey, low);
     if (!flyH) {
       // The realistic people bring their own ground shade. Vehicles still need this one.
-      const own = nearAv?.ownShade, feetDown = !own && walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
+      const own = nearAv?.ownShade, onFoot = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding, feetDown = !own && onFoot;
       (shade ||= footShade(THREE,scene,fittedWalk,true)).update(own ? [] : all,playerPos,feetDown,tod === 'night',
-        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,own ? null : ambGh);
+        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,own ? null : ambGh,own ? (lampWho.people = nearAv.levels, lampWho.onFoot = onFoot, lampWho) : null);
     } else shade?.hide();
 
     if (song) {
