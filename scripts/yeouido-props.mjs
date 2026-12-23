@@ -25,3 +25,38 @@ for(const name of paths){
   if(count)writeFileSync(new URL('../public/chunks/'+name,import.meta.url),JSON.stringify(data));
   console.log(name,count);
 }
+
+// Reproject the existing parking layout and routes without moving their XY geometry.
+import data from '../public/hanriver/yeouido-data.js';
+import {createPathSampler} from './yeouido-path-height.mjs';
+const buffer=name=>Uint8Array.from(readFileSync(new URL('../public/chunks/'+name,import.meta.url))).buffer;
+const sample=await createPathSampler(buffer,JSON.parse(new TextDecoder().decode(buffer('manifest.json'))));
+const round=n=>Math.round(n*1000)/1000;
+function point(row,i=0){
+  row[i+1]=round(heightAt(row[i],row[i+2]));
+}
+function grid(rows,x,z){
+  rows.forEach((row,j)=>row.forEach((_,i)=>row[i]=round(heightAt(x+i*10,z+j*10))));
+}
+grid(data.grid,-4200,4060);
+for(const site of data.sites)grid(site.grid,site.x0,site.z0);
+for(const row of [...data.bays,...data.aisles,data.gate,...data.verge]){
+  point(row);
+  const [x,,z,a]=row,c=Math.cos(a),s=Math.sin(a);
+  row[4]=round((heightAt(x+c,z-s)-heightAt(x-c,z+s))/2);
+  row[5]=round((heightAt(x+2*s,z+2*c)-heightAt(x-2*s,z-2*c))/4);
+}
+for(const row of [...data.lot.flat(),...data.trees,...data.borderTrees,...data.bank,...data.mats,...data.shades,...data.beds])point(row);
+for(const row of data.signs)point(row,1);
+for(const [k,path] of data.paths.entries()){
+  const height=await sample(7+k);
+  for(let i=0;i<path.length;i++){
+    const a=path[Math.max(i-1,0)],b=path[Math.min(i+1,path.length-1)];
+    const yaw=Math.atan2(b[0]-a[0],b[2]-a[2]),[x,,z]=path[i];
+    for(const side of [1,-1])path[i][side===1?4:5]=height(x-side*.568*Math.cos(yaw),z+side*.568*Math.sin(yaw));
+    path[i][1]=round((path[i][4]+path[i][5])/2);
+  }
+}
+const file=new URL('../public/hanriver/yeouido-data.js',import.meta.url);
+const prefix=readFileSync(file,'utf8').split('export default ')[0];
+writeFileSync(file,prefix+'export default '+JSON.stringify(data)+';\n');

@@ -485,4 +485,14 @@ def outer_shoulders(result, x0, z0, public):
         t = t * t * (3 - 2 * t)
         patch = patch * (1 - t) + edge[:, None] * t
         patches[i, j] = np.rint(patch[:, ::-1] if west else patch).astype("<i2")
+    # Fit the two transition cells to the road profiles. Their water and shared
+    # boundaries stay fixed. The western rim returns to the 18.6 m coarse
+    # DEM node at (-6190,3550) instead of extrapolating the lower bank.
+    from pathlib import Path
+
+    with np.load(Path(__file__).with_name("yeouido-inland.npz")) as fit:
+        for key, delta in zip([(-124, 70), (-55, 107)], fit["flanks"], strict=True):
+            if delta[0].any() or delta[:, [0, -1]].any() or (key[0] == -55 and delta[-1].any()):
+                raise ValueError("Outer alignment changed the shared DEM rim")
+            patches[key] += delta
     return patches

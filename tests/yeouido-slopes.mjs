@@ -68,6 +68,7 @@ for(const [k,g] of [...samples,joins].entries()){
   const q=g[Math.floor(.95*g.length)];
   assert(g.length>[44000,41000,600][k],'insufficient coverage');
   assert(q<[.08,.09,.09][k],'95th percentile grade '+[k,q]);
+  assert(g.at(-1)<=.10,'maximum grade '+[k,g.at(-1)]);
   console.log(['road','path','join'][k],g.length,'p95',q,'over 10%',g.filter(v=>v>.1).length);
 }
 // Fixed b87405a1 locations. Never reselect samples based on the new grades.
@@ -100,3 +101,17 @@ for(const [x,z,u,v,n] of fixture.riverbank){
 assert.equal(fixture.junctions.length,30);
 assert.equal(bankCount,12902);
 console.log({peakJoin,peakBank,bankCount});
+
+// Fixed positions and unit tangents from the 40388b28 inland audit.
+// A road becoming submerged or losing its terrain must not remove a failure.
+const inland=JSON.parse(fs.readFileSync(new URL('./yeouido-inland-samples.json',import.meta.url)));
+assert.equal(inland.length,535);
+let peakInland=0;
+for(const [x,z,u,v] of inland){
+  const h=[ground(x+u,z+v),ground(x-u,z-v),ground(x-v,z+u),ground(x+v,z-u)];
+  assert(h.every(y=>Number.isFinite(y)&&y>3.55),'missing inland road '+[x,z]);
+  const grade=Math.max(Math.abs(h[0]-h[1]),Math.abs(h[2]-h[3]))/2;
+  assert(grade<=.10,'inland grade '+[x,z,grade]);
+  peakInland=Math.max(peakInland,grade);
+}
+console.log({peakInland,count:inland.length});

@@ -1,4 +1,4 @@
-import {buildGrid} from './yeouido-grid.js';
+import {buildGrid,tileHeight} from './yeouido-grid.js';
 import {createCruise} from './yeouido-cruise.js';
 import {buildSites} from './yeouido-sites.js';
 import data from './yeouido-data.js';
@@ -760,7 +760,7 @@ function restAreas(T,scene) {
 }
 
 
-function parking(T,scene){
+function parking(T,scene,getMeter){
   const meshes=[],cars=Array.from({length:6},()=>[]);
   const road=batch(T,scene,'parking',g=>{
     for(const poly of data.lot)g.face(poly.map(([x,y,z])=>[x,y+.043,z]),0x565a5c);
@@ -768,6 +768,8 @@ function parking(T,scene){
       const c=Math.cos(a),s=Math.sin(a);
       return (u,h,d)=>{
         const X=x+u*c+d*s,Z=z-u*s+d*c;
+        const tx=Math.floor(X/50),tz=Math.floor(Z/50),tile=getMeter?.(tx,tz);
+        if(tile)return [X,.044+h+tileHeight(tile,X-tx*50,Z-tz*50),Z];
         const i=Math.floor(X/10),j=Math.floor(Z/10),r=X/10-i,t=Z/10-j;
         const [A,B]=data.grid[j-406].slice(i+420,i+422),[C,D]=data.grid[j-405].slice(i+420,i+422);
         return [X,.044+h+(r+t<=1?A+(B-A)*r+(C-A)*t:D+(C-D)*(1-r)+(B-D)*(1-t)),Z];
@@ -1036,7 +1038,7 @@ export function createYeouido(T,scene,getMeter) {
   const cruise=createCruise(T,scene,{batch,block,tube,shapes,figure});
   const sites=buildSites(T,scene,data.sites,{batch,block,tube,bicycle,wheel,shapes});
   const rest=restAreas(T,scene);
-  const lot=parking(T,scene),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
+  const lot=parking(T,scene,getMeter),runners=athletes(T,scene,false),riders=athletes(T,scene,true);
   const season={value:2},{crown:trees,trunk}=grove(T,scene,season,time);
   const grid=buildGrid(T,scene,{block,batch,tube,shapes,car},n=>grove(T,scene,season,time,n),
     [...data.trees,...data.bank,...data.borderTrees,...data.mats],getMeter);

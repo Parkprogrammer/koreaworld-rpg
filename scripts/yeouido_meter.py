@@ -663,7 +663,11 @@ def refine(
         z0,
     )
     result = np.round(result * 100).astype("<i2")
-    report("new", sample(result, test) / 100)
+    from yeouido_inland import calibrate
+
+    # Seoul elevations now also constrain the final fit.
+    result, transitions = calibrate(result, x0, z0)
+    report("calibration", sample(result, test) / 100)
     print("bias", np.mean(sample(result, test) / 100 - test[:, 2]))
     for d in [0, 1]:
         dv = np.diff(result, axis=d)
@@ -676,6 +680,7 @@ def refine(
         from yeouido_grades import outer_shoulders
 
         margins = outer_shoulders(result, x0, z0, public)
+        margins.update(transitions)
         for x, z in [*prior, *margins]:
             tiles[x // 20, z // 20].append((x, z))
         for (tx, tz), keys in tiles.items():
