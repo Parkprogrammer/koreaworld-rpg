@@ -2,7 +2,8 @@
 // node tests/night-street-light.mjs
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createStreetGlow, FRONT, falloff, glowSources, innerCity, lampHeads, lampWhite } from '../public/app-ext/street-glow.js';
+import { createStreetGlow, FRONT, STRENGTH, falloff, glowSources, innerCity, lampHeads, lampWhite } from '../public/app-ext/street-glow.js';
+import { DIM, mapLamps } from '../public/props-ext/viaduct-lights.js';
 
 let failed = 0;
 const check = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) failed++; };
@@ -70,6 +71,48 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
   const c = new THREE.Color(night.groundFill), y = .2126 * c.r + .7152 * c.g + .0722 * c.b;
   check(Math.abs(y - .052) < .003, `night ground fill keeps its level (${y.toFixed(4)})`);
   check(c.b <= c.r && c.r / c.b < 1.2 && Math.abs(c.g / c.r - 1) < .1, `night ground fill is neutral, slightly warm (${[c.r, c.g, c.b].map(v => v.toFixed(3))})`);
+}
+
+// 7. Phones and Low draw no shadow map, so by day the light map's slot carries the shade of buildings while the sun is up.
+// At night the same direction is the moon's, 26 degrees up in the night preset: the lamps keep the slot and give light.
+{
+  const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(); sun.castShadow = false;
+  const renderer = { isWebGLRenderer: true, shadowMap: { enabled: false }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render() {} };
+  const glow = createStreetGlow({ THREE, scene, sun, renderer }), lights = { glow: 1, version: 1, lamps: [mast(22)], lowLamps: [[], []] };
+  const house = { x0: 0, z0: 0, x1: 10, z1: 10, top: 30, pts: [0, 0, 10, 0, 10, 10, 0, 10] };
+  const game = tod => ({ streetlights: lights, clockH: () => 21, env: { tod }, streamer: { collider: { byChunk: new Map([['0,0', [house]]]), quads: b => [b] } } });
+  const moon = new THREE.Vector3().setFromSphericalCoords(1, 64 * Math.PI / 180, 4.9);
+  glow.update(0, 5, 0, 1e5, game('night'), moon);
+  check(glow.light.decay === -1 && glow.light.map === glow.target.texture && glow.light.intensity === STRENGTH, `without shadow maps a night with the moon up keeps the lamp light (${glow.light.intensity})`);
+  lights.glow = 0;
+  glow.update(0, 5, 0, 2e5, game('noon'), moon);
+  check(glow.light.decay === -2 && glow.light.intensity === 0, 'by day the same height of the sun hands the slot to the shade of buildings');
+  lights.glow = 1;
+  glow.update(0, 5, 0, 3e5, game('night'), moon);
+  check(glow.light.decay === -1 && glow.light.intensity === STRENGTH, 'and the lamps get it back at night');
+}
+
+// 8. Lamps under a rail viaduct are sources of the same map, not a second layer of light on top of it.
+{
+  const spots = [[10, 0, 23.7, 18.6], [22, 0, 23.7, 18.6]], low = mapLamps(spots);
+  check(low.length === 2 && low[0].hx === 10 && low[0].y === 18.6 && Math.abs(low[0].h - 5.1) < 1e-9 && low[0].dim === DIM, 'a viaduct lamp stands on the street and hangs 5.1 m above it');
+  const src = glowSources([], [[], [], low]);
+  check(src.length === 2 && Math.abs(src[0].k - 1.3 * DIM) < 1e-9 && src[0].k > .25 && src[0].k < .5, `it gives ${src[0].k.toFixed(2)} of a mast lamp at its foot`);
+  // Under a mast and a viaduct lamp together the road gets less than twice the mast alone, however many lamps overlap.
+  const level = s => s / (1 + .3 * s), both = 1 + src[0].k;
+  check(level(both) / level(1) < 1.3, `mast and viaduct lamp together: ${(level(both) / level(1)).toFixed(2)} times the mast alone`);
+  const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(); sun.castShadow = true;
+  let stage = null, draws = 0;
+  const renderer = { shadowMap: { enabled: true }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render(s) { stage = s; draws++; } };
+  const glow = createStreetGlow({ THREE, scene, sun, renderer }), lights = { glow: 1, version: 1, lamps: [], lowLamps: [[], []] }, game = { streetlights: lights, clockH: () => 21 };
+  check(glow.update(0, 18.6, 0, 1e5, game) === true && draws === 0, 'no lamps, nothing drawn into the map');
+  scene.userData.viaductLights = { lamps: 2, low };
+  check(glow.update(0, 18.6, 0, 1e5 + 16, game) === true && draws === 1 && stage.children[0].geometry.drawRange.count === 12, 'the viaduct lamps are drawn into the map as soon as they are placed');
+  check(glow.update(0, 18.6, 0, 1e5 + 32, game) === false, 'and the map is kept while they stay');
+  const pts = scene.getObjectByName('lamp-heads');
+  check(pts.geometry.drawRange.count === 2 && Math.abs(pts.geometry.attributes.position.getY(0) - 23.7) < 1e-4, 'their points of light sit at the fitting under the deck');
+  const code = fs.readFileSync('public/props-ext/viaduct-lights.js', 'utf8');
+  check(code.includes('pools.visible = heads.visible && !g.streetlights?.mapped') && !/heads\.visible = pools\.visible/.test(code), 'the additive pools are drawn only where no light map is');
 }
 
 console.log(failed ? `night street light: ${failed} failed` : 'night street light: ok');

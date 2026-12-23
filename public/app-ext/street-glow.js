@@ -311,7 +311,8 @@ void main() {
     update(x, y, z, now = performance.now(), game = globalThis.__game, dir) {
       const lights = game?.streetlights;
       // Without shadow maps the sun has the slot until it is about 4 degrees high. Lamp heads glow before that, their light hardly shows.
-      const collider = game?.streamer?.collider, high = !sun.castShadow && light.visible && collider?.byChunk && dir ? Math.min(1, Math.max(0, (dir.y - .06) / .08)) : 0;
+      // At night the same direction is the moon's (environment.js, 26 degrees up in the night preset): the slot stays with the lamps.
+      const collider = game?.streamer?.collider, high = !sun.castShadow && light.visible && collider?.byChunk && dir && game.env?.tod !== 'night' ? Math.min(1, Math.max(0, (dir.y - .06) / .08)) : 0;
       const glow = lights?.glow || 0, on = light.visible && glow > .01 && !high;
       if (lights) { lights.mapped = light.visible; lights.level = levelNow; }
       light.intensity = on ? STRENGTH * glow * glow : 0;
@@ -329,14 +330,15 @@ void main() {
       }
       if (light.decay < -1) { light.decay = -1; light.distance = 0; light.map = target.texture; shade.rest(); }
       if (!on) return false;
-      const next = lights.lowLamps;
+      // Lamps under rail viaducts (props-ext/viaduct-lights.js) are low lamps too. A new list means they were placed again.
+      const deck = scene.userData.viaductLights?.low, next = deck ? [lights.lowLamps[0], lights.lowLamps[1], deck] : lights.lowLamps;
       let shops = false;
       if (now - looked > 3000) {
         const found = shopFronts(cx, cz), share = openShare(game.clockH?.()), sum = frontLight(found) + (lights.screens?.length || 0);
         shops = Math.abs(sum - shine) > .01 || Math.abs(share - open) > .05;
         looked = now; open = share; shine = sum;
       }
-      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1]) return false;
+      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1] && next[2] === low[2]) return false;
       cx = Math.round(x); cz = Math.round(z); cy = Math.round(y); version = lights.version; low = [...next]; drawn = sun.castShadow;
       light.target.position.set(cx, cy, cz); light.position.set(cx, cy + UP, cz);
       const k = .5 / HALF;
