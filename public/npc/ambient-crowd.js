@@ -22,8 +22,13 @@
 // The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
 
 import { crossingPace } from './crosswalk.js';
+import { kerbDelay, crossLook } from './walk-style.js';
+import { uploadInstances, uploadTransforms } from './instance-uploads.js';
+import { drawKinds, lightBodies, pullInstances, READ_AMB } from './kind-draw.js';
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
 const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
+// Most steps change heading by only a few degrees. Wrap only turns across ±π.
+const turnDelta = a => abs(a) <= Math.PI ? a : atan2(sin(a), cos(a));
 const FREE = 0, WALK = 1, WAIT = 2, CROSS = 3, STOP = 4;
 // own random stream (mulberry32): the far crowd steps by a time budget, so drawing from Math.random shifted every other system's
 // random sequence by machine speed (a seeded test of a friend walk passed or failed by run)
@@ -41,9 +46,14 @@ export const AMB = {
   rOut: 200,       // simulated and drawn up to here
   seen: 110,       // within this distance nobody appears or vanishes in view
   lowN: 90,        // phones and low spec machines: at most this many, three body types (three draw calls), no outer ring
+  lowPeople: 160,  // the same with the realistic people, who are of every kind and share the draws of the near ones
+  lowTail: 240,    // and this many in the outer ring
   tIn: 130,        // the light outer ring (tail) lives past here; the full walkers fill the streets inside it
   tHand: 122,      // a tail walker coming nearer than this becomes a full walker (same look, place and pace)
   cOut: 145,       // a full walker going further than this becomes a tail walker
+  airFull: 80,     // seen from the air everybody glides like the outer ring; at most this many full walkers, for the zebra crossings
+  airMost: 560,    // people in reach then, and on phones
+  airLow: 330,
   stopRate: 1 / 70, // stops per second of walking on a commercial chain (window, phone), estimated
   churn: 1 / 240,  // doorway exits per second of walking (estimated)
 };
@@ -236,9 +246,9 @@ const gAt = (E, c, x, z) => c && c.low && E.groundLow ? E.groundLow(x, z) : E.gr
 export function createAmbientSim(N, rand = Math.random, TN = 0) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
-  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F(), stk = F();
+  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F(), stk = F(), lrT = F(), scT = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), g3 = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
-  const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
+  const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), red = new Uint8Array(N), hur = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
   const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
   let live = 0, cid = 0, cands = [], candW = [], candD = [], capped = false, candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
@@ -253,7 +263,14 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || (c._okF === frameN ? c._ok : (c._okF = frameN, c._ok = E.ok(c))); // once a chain a frame
-  const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
+  // Reuse a 64 x 64 grid of 2 m cells. Distant cells share a bucket, but
+  // all occupants are retained and tested in world coordinates below.
+  const heads = new Int32Array(64 * 64);
+  // Broad phase: the 2.2 m by 0.7 m avoidance check cannot reach beyond
+  // the neighbouring 4 m cells. Mark them once, before computing headings.
+  const occupied = new Uint32Array(64);
+  const cellKey = (gx, gz) => (gx & 63) * 64 + (gz & 63);
+  let nextOther = new Int32Array(0);
   const SH = new Int32Array(1024); let SN = new Int32Array(0); // far walkers by 1 m cell, hashed into 1024 buckets (separation pass; a shared bucket only costs a distance test)
   const shk = (gx, gz) => (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) & 1023;
 
@@ -323,7 +340,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
     tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
-    mate[i] = -1; g3[i] = -1; stk[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
+    mate[i] = -1; g3[i] = -1; stk[i] = lrT[i] = scT[i] = red[i] = hur[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
     fade[i] = fadeIn && !(newView && c.kp) ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
@@ -345,8 +362,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
 
   // Chains within reach and their weight (people). Rebuilt every 2 s or when the nets change.
   function candidates(E) {
-    cands = []; candW = []; candD = []; candT = 0; tcands = []; tcandW = []; tcandT = 0;
-    const R = AMB.rOut; tOn = TN > 0 && (E.tcap ?? TN) >= 40; let all = 0;
+    cands = []; candW = []; candD = []; candT = 0; tcands = []; tcandW = []; tcandT = 0; const tcandD = [];
+    const R = AMB.rOut; tOn = TN > 0 && (E.air || (E.tcap ?? TN) >= 40); let all = 0;
     for (const net of E.nets) for (const c of net.chs) {
       if (!(c.l > 0) || !c.u || !chainOk(E, c)) continue;
       const dx = c.x - E.px, dz = c.z - E.pz, r = R + c.l * .5;
@@ -356,16 +373,19 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
       all += w;
       if (tOn) { // the part of the chain inside AMB.tIn goes to the full walkers, the rest to the tail (5 samples)
-        let n = 0; for (let k = 0; k < 5; k++) { at(c, c.l * (k + .5) / 5, 0); if (hypot(P.x - E.px, P.z - E.pz) < AMB.tIn) n++; }
-        if (n < 5) { tcands.push(c); tcandW.push(w * (5 - n) / 5); tcandT += w * (5 - n) / 5; }
+        let n = 0; if (!E.air) for (let k = 0; k < 5; k++) { at(c, c.l * (k + .5) / 5, 0); if (hypot(P.x - E.px, P.z - E.pz) < AMB.tIn) n++; }
+        if (n < 5) { tcands.push(c); if (E.air) tcandD.push(dd); tcandW.push(w * (5 - n) / 5); tcandT += w * (5 - n) / 5; }
         if (!n) continue;
         const wi = w * n / 5; cands.push(c); candW.push(wi); candT += wi; candD.push(dd); continue;
       }
       cands.push(c); candW.push(w); candT += w; candD.push(dd);
     }
-    tTarget = tOn ? min(E.tcap ?? TN, TN, round(tcandT)) : 0; stats.tailTarget = tTarget;
+    // more people than are drawn from the air: the wide streets keep theirs, since a slanting look hides most of what walks between the
+    // buildings of a side street, and the edge thins out as below
+    if (E.air && tcandT > AMB.airMost) { tcandT = 0; for (let k = 0; k < tcands.length; k++) { const dd = tcandD[k]; tcandW[k] *= (tcands[k].c <= 2 ? 1 : .35) * (dd < 120 ? 1 : max(.3, 1 - (dd - 120) / 115)); tcandT += tcandW[k]; } }
+    tTarget = tOn ? min(E.air ? E.low ? AMB.airLow : min(AMB.airMost, (E.capN || N) + (E.tcap ?? TN)) : E.tcap ?? TN, TN, round(tcandT)) : 0; stats.tailTarget = tTarget;
     const NC = min(N, E.capN || N); // the render side lowers the cap when the far crowd runs over its time (capN)
-    target = min(NC, round(candT));
+    target = E.air ? min(live, AMB.airFull) : min(NC, round(candT));
     stats.target = target; stats.want = round(all); // before the cap
     // over the cap: fill the near streets first (beyond 120 m people are a few pixels tall), the outer ring thinned to 30% at 200 m
     capped = candT > NC * 1.05;
@@ -457,6 +477,12 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     const c = ch[i];
     if (st[i] === CROSS) {
       const P2 = path[i], pts = P2.pts;
+      // The walk light starts to blink with people still on the road: they step it out (1.35 x, at most 2.3 m/s, estimated).
+      if (!hur[i] && !P2.l[6]?.site && E.red && (tm[i] -= dt) <= 0) {
+        tm[i] = .4;
+        const n = pts.length, dx = pts[n - 2] - pts[0], dz = pts[n - 1] - pts[1];
+        if (hypot(pts[n - 2] - x[i], pts[n - 1] - z[i]) > 2 && E.red((pts[0] + pts[n - 2]) * .5, (pts[1] + pts[n - 1]) * .5, dx, dz)) { hur[i] = 1; v[i] = min(2.3, v[i] * 1.35); stats.hurried = (stats.hurried || 0) + 1; }
+      }
       let rem = v[i] * dt;
       while (rem > 0 && P2.k < pts.length - 2) {
         const bx = pts[P2.k + 2], bz = pts[P2.k + 3];
@@ -500,9 +526,13 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
           if (!speed || (approach + length/4) / speed > deadline) speed = 0;
         }
         if (speed && E.walk(sx + dx * .5, sz + dz * .5, dx, dz, x[i], z[i], y[i], l, speed)) {
+          // Nobody leaves the kerb in step with the light: each one takes their own moment, the rows behind a little longer. Companions
+          // share the leader's (kerbDelay, estimated). Who comes up while the light is already on walks straight over.
+          if (red[i]) { red[i] = 0; const L = mate[i] >= 0 && mate[i] < i ? mate[i] : g3[i] >= 0 ? g3[i] : i; tm[i] = kerbDelay(seed[L], (seed[i] >>> 3) % 4); return; }
           nx[i] = null; gait[i] = 1; v[i] = speed; startCross(i, l, E);
+          hur[i] = 0; tm[i] = .4; if (crossLook(seed[i])) lrT[i] = 1.35;
         }
-        else if ((cap[i] -= .4) < -110) { st[i] = WALK; d[i] = -d[i]; nx[i] = null; } // a light that never turns: give up (about 2 min)
+        else if (red[i] = 1, (cap[i] -= .4) < -110) { st[i] = WALK; d[i] = -d[i]; nx[i] = null; } // a light that never turns: give up (about 2 min)
       }
       return;
     }
@@ -564,16 +594,28 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     const prev = nOrd, el = ordOk; nOrd = 0; inO.fill(0);
     for (let k = 0; k < prev; k++) { const i = order[k]; if (el(i)) { order[nOrd++] = i; inO[i] = 1; } }
     for (let i = 0; i < N; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
-    for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
-    for (let k = 1; k < nOrd; k++) { const i = order[k]; let q = k - 1; while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; } order[q + 1] = i; }
-    OG.clear(); OGT.clear();
+    for (let k = 0; k < nOrd; k++) {
+      const i = order[k];
+      okey[i] = ch[i]._ai * 1e5 + s[i];
+      let q = k - 1;
+      while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; }
+      order[q + 1] = i;
+    }
     const oth = E.oth, no = E.nOth | 0;
-    // 2 m cells as small integer keys (cells 65 km apart share a key; the distance tests below drop them), people per cell as a list in index order
-    const gk = (gx, gz) => (gx & 32767) * 32768 + (gz & 32767);
-    if (ON.length < no) ON = new Int32Array(no * 2);
-    let ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9; // their box: walkers outside it (most of them) skip the grid
-    for (let k = 0; k < no; k++) { const X = oth[k * 2], Z = oth[k * 2 + 1], q = gk(floor(X / 2) + 32768, floor(Z / 2) + 32768), t = OGT.get(q); ON[k] = -1; if (t === undefined) OG.set(q, k); else ON[t] = k; OGT.set(q, k);
-      if (X < ox0) ox0 = X; if (X > ox1) ox1 = X; if (Z < oz0) oz0 = Z; if (Z > oz1) oz1 = Z; }
+    if (no) {
+      heads.fill(-1); occupied.fill(0);
+      if (nextOther.length < no) nextOther = new Int32Array(no * 2);
+      // Prepend backwards to keep the original order within each cell.
+      for (let k = no - 1; k >= 0; k--) {
+        const X = oth[k * 2], Z = oth[k * 2 + 1], key = cellKey(floor(X / 2), floor(Z / 2));
+        nextOther[k] = heads[key]; heads[key] = k;
+        const col = floor(X / 4), row = floor(Z / 4);
+        const bits = (1 << (col - 1)) | (1 << col) | (1 << (col + 1));
+        occupied[(row - 1) & 63] |= bits;
+        occupied[row & 63] |= bits;
+        occupied[(row + 1) & 63] |= bits;
+      }
+    }
     // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
     const uk = E.umb > 0 ? 1.45 : 1;
     for (let k = 0; k < nOrd; k++) {
@@ -595,11 +637,10 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       }
       // other people (near citizens, player) within 1.7 m ahead: like a slower leader
       let blockLat = 0, blocked = false;
-      if (no && x[i] > ox0 - 4 && x[i] < ox1 + 4 && z[i] > oz0 - 4 && z[i] < oz1 + 4) {
-        const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
+      if (no && (occupied[floor(z[i] / 4) & 63] & (1 << floor(x[i] / 4)))) {
+        const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2), gz = floor((z[i] + fz * .8) / 2);
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
-          const h0 = OG.get(gk(gx + ax, gz + az)); if (h0 === undefined) continue;
-          for (let q = h0; q >= 0; q = ON[q]) {
+          for (let q = heads[cellKey(gx + ax, gz + az)]; q >= 0; q = nextOther[q]) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }
           }
@@ -629,6 +670,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       v[i] += max(-3 * dI, min(dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
     }
+    separateWalkers(E);
+  }
+  function separateWalkers(E) {
     // bodies apart across chains (junctions, a square path beside the pavement, the two ends of a crossing) and oncoming people on
     // one chain: the chain pass above only sees people on the same chain. Under .55 m centre to centre (about a shoulder width and
     // a little), a walker steers off along its chain normal. 1 m cells, people standing or crossing
@@ -644,7 +688,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
         for (let j = SH[shk(gx + ax, gz + az)]; j >= 0; j = SN[j]) {
           if (j === i || mate[i] === j && mate[j] === i || g3[i] === j || g3[j] === i || g3[i] >= 0 && g3[i] === mate[j] || g3[j] >= 0 && g3[j] === mate[i]) continue;
-          const ox = x[i] - x[j], oz = z[i] - z[j], dd = hypot(ox, oz); if (dd >= sR || dd < 1e-4) continue;
+          const ox = x[i] - x[j], oz = z[i] - z[j], r2 = ox * ox + oz * oz;
+          if (r2 >= sR * sR || r2 < 1e-8) continue;
+          const dd = hypot(ox, oz);
           pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
         }
       }
@@ -665,6 +711,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     latT[i] = clampLat(c, lat[i] + side * .8);
     lat[i] += max(-2.5 * dt, min(2.5 * dt, latT[i] - lat[i]));
     if (st[i] === WALK || st[i] === STOP) { st[i] = STOP; tm[i] = max(tm[i], 1.5 + rand()); gait[i] = 0; }
+    scT[i] = 2.4;
   }
 
   let lastPx = NaN, lastPz = NaN, freshT = 0;
@@ -772,7 +819,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       let i = -1; for (let k = 0; k < N; k++) if (!ch[k] && st[k] === FREE) { i = k; break; } if (i < 0) break;
       spawn(i, tc[q], min(tc[q].l, max(0, tsB[q] - td[q] * hypot(tVx[q], tVz[q]) * max(0, tEnd[q] - clk))), td[q], E, false, null);
       const wk = hypot(tVx[q], tVz[q]) * (min(clk, tEnd[q]) - tt0[q]);
-      seed[i] = tseed[q]; arch[i] = tarch[q]; E.adopt?.(i, q); tph[q] = E.phase ? E.phase(tph[q], wk, tarch[q]) : tph[q]; v0[i] = v[i] = tv[q] / (E.pace ? E.pace(i) || 1 : 1); x[i] = tx[q]; y[i] = yG[i] = ty[q]; z[i] = tz[q]; yaw[i] = tyaw[q]; ph[i] = tph[q];
+      seed[i] = tseed[q]; arch[i] = tarch[q]; E.adopt?.(i, q); tph[q] = E.phase ? E.phase(tph[q], wk, tarch[q], null, q) : tph[q]; v0[i] = v[i] = tv[q] / (E.pace ? E.pace(i) || 1 : 1); x[i] = tx[q]; y[i] = yG[i] = ty[q]; z[i] = tz[q]; yaw[i] = tyaw[q]; ph[i] = tph[q];
       lat[i] = latT[i] = clampLat(tc[q], tl[q]); const lm = latMax(tc[q], td[q] * lat[i] >= 0 ? 1 : -1) || 1; rr[i] = max(-.8, min(1, td[q] * lat[i] / lm)); fade[i] = tfade[q];
       if (i0 >= 0) { mate[i] = i0; mate[i0] = i; v0[i] = v0[i0]; rr[i0] = .65; rr[i] = .05; } else i0 = i;
     }
@@ -784,27 +831,33 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   function tEndAt(b, E) {
     const du = tEnd[b] - tt0[b], len = hypot(tVx[b], tVz[b]) * du;
     tx[b] = tAx[b] + tVx[b] * du; ty[b] = tAy[b] + tVy[b] * du; tz[b] = tAz[b] + tVz[b] * du;
-    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
+    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b], null, b) : (tph[b] + len * .7) % 1;
   }
   // cut the piece short where the body is now (a turn back): place now, stride phase on by the part walked
   function tCut(b, E) {
     const e = max(0, min(clk, tEnd[b]) - tt0[b]), len = hypot(tVx[b], tVz[b]) * e;
     tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e;
-    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
+    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b], null, b) : (tph[b] + len * .7) % 1;
   }
   function tailFrame(dt, E, fresh, first) {
     if (!TN) return;
+    if (tOn && tcands.length && tLive < tTarget) fillTail(dt, E, fresh, first);
+    stepTail(dt, E);
+  }
+  function fillTail(dt, E, fresh, first) {
     // fill toward the tail target out past AMB.tIn (out of the seen range, so no fade is needed, but they fade in all the same)
     let budget = first ? TN : fresh ? max(12, ceil(TN * dt / 2.5)) : 6;
-    while (tOn && tcands.length && tLive < tTarget && budget-- > 0) {
+    while (tLive < tTarget && budget-- > 0) {
       const c = tPick();
-      let t = -1; for (let k = 0; k < 6; k++) { const u = rand() * c.l; at(c, u, 0); const dd = hypot(P.x - E.px, P.z - E.pz); if (dd >= AMB.tIn && dd <= AMB.rOut) { t = u; break; } }
+      let t = -1; for (let k = 0; k < 6; k++) { const u = rand() * c.l; at(c, u, 0); const dd = hypot(P.x - E.px, P.z - E.pz); if (dd >= (E.air ? 0 : AMB.tIn) && dd <= AMB.rOut && !(E.air && !fresh && E.seen?.(P.x, P.z, c.y0))) { t = u; break; } }
       if (t < 0) continue;
       const dir = pickDir(c, E), b = tSpawn(c, t, dir, E, !first, -1);
       // a child is never out alone here (no school gate check this far out): always with an adult
       if (b >= 0 && (E.tkid?.(b) || rand() < (E.pairs ?? AMB.pairs) && tLive < tTarget)) tSpawn(c, t, dir, E, !first, b);
     }
-    let over = tOn ? tLive - tTarget - max(4, tTarget * .1) | 0 : tLive;
+  }
+  function stepTail(dt, E) {
+    let tHands = 0, over = tOn ? tLive - tTarget - max(4, tTarget * .1) | 0 : tLive;
     // per frame only the piece ends and the fades; the place (tPos) is worked out where needed: by the renderer for the
     // bodies in view, here for the distance checks every 8th frame
     for (let b = 0; b < TN; b++) {
@@ -821,6 +874,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
           tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; tVx[b] = tVy[b] = tVz[b] = 0; tt0[b] = clk; tEnd[b] = clk + (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); tpid[b] = ++tPid;
           stats.tailStops = (stats.tailStops || 0) + 1;
         } else {
+          // from the air: where a zebra crossing leaves the end of the pavement a full walker takes over, waits for the light and
+          // crosses, and glides on from the other side (toTail)
+          if (atEnd && E.air && live < AMB.airFull && ((td[b] > 0 ? c.n1 : c.n0) || []).some(l => l[2]) && fromTail(b, E)) continue;
           if (atEnd && !tNext(b, E)) { tFree(b); continue; }
           tPiece(b, E, false);
         }
@@ -832,7 +888,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       tPos(b);
       const dd = hypot(tx[b] - E.px, tz[b] - E.pz);
       if (dd > AMB.rOut + 25 || !chainOk(E, tc[b])) { tFree(b); continue; }
-      if (dd < AMB.tHand && !fromTail(b, E)) {
+      // after a landing a whole street comes over at once: a few a frame
+      if (dd < AMB.tHand && !E.air && tHands++ > 11) continue;
+      if (dd < AMB.tHand && !E.air && !fromTail(b, E)) {
         // no room nearer: half go into a doorway (fade), half turn back the way they came, as people do
         // (already walking away and still too near, the player catching up: a doorway)
         if (tseed[b] >>> 19 & 1 || tVx[b] * (tx[b] - E.px) + tVz[b] * (tz[b] - E.pz) > 0) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; continue; }
@@ -851,22 +909,12 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     x[i] += dx * k; z[i] += dz * k;
     return gain ? dt || 1 : dl;
   }
-  function frame(dt, E) {
-    frameN++; EE = E; clk += dt;
-    if (!E.nets?.length) { ob.length = 0; stats.n = live; return; }
-    // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
-    const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
-    if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
-    if ((sinceCand += dt) > 2 || E.netsChanged) { sinceCand = 0; candidates(E); }
-    const first = !stats.spawned; if (first) freshT = 5;
-    // On a jump between disjoint views, populate the destination plaza immediately.
-    newView = jump > 2 * AMB.rOut;
-    const fresh = first || (freshT -= dt) > 0;
+  function fillWalkers(dt, E, first, fresh) {
     // spawn toward the target: everyone at the first fill, the whole cap within about 2.5 s while the place is fresh (so a slow
     // frame rate fills it just as fast), else a few per frame out of sight
     let budget = first ? N : fresh ? max(12, ceil(N * dt / 2.5)) : 4;
     const arrival = (first || newView) && !live && target >= 3 && E.arrival?.(cands, E, rand);
-    if (cands.length) for (let i = 0; i < N && live < target && budget > 0; i++) {
+    for (let i = 0; i < N && live < target && budget > 0; i++) {
       if (ch[i] || st[i] !== FREE) continue;
       const lead = !live && arrival;
       const c = lead ? lead.ch : pickChain(), t = lead ? lead.t : spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
@@ -886,17 +934,37 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         break;
       }
     }
-    let over = live - target - max(4, target * .1) | 0;
+  }
+  let wasAir = false;
+  function frame(dt, E) {
+    frameN++; EE = E; clk += dt;
+    if (!E.nets?.length) { ob.length = 0; stats.n = live; return; }
+    // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
+    const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
+    if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
+    if ((sinceCand += dt) > (E.air ? 1 : 2) || E.netsChanged || !!E.air !== wasAir) { wasAir = !!E.air; sinceCand = 0; candidates(E); }
+    const first = !stats.spawned; if (first) freshT = 5;
+    // On a jump between disjoint views, populate the destination plaza immediately.
+    newView = jump > 2 * AMB.rOut;
+    const fresh = first || (freshT -= dt) > 0;
+    if (live < target && cands.length) fillWalkers(dt, E, first, fresh);
     interact(dt, E);
+    advanceWalkers(dt, E);
+    stats.n = live;
+    tailFrame(dt, E, fresh, first);
+  }
+  function advanceWalkers(dt, E) {
+    let over = live - target - max(4, target * .1) | 0;
     stats.walk = stats.wait = stats.cross = stats.stop = 0;
     ob.length = 0;
+    const out2 = (AMB.rOut + 25) ** 2, handoff2 = E.air ? 0 : AMB.cOut ** 2;
     const av = E.avoid, avR = 45, phase3 = frameN % 3; let gN = 0;
     for (let i = 0; i < N; i++) {
       if (!ch[i]) continue;
-      const dd = hypot(x[i] - E.px, z[i] - E.pz);
+      const dx = x[i] - E.px, dz = z[i] - E.pz, dist2 = dx * dx + dz * dz;
       // Near the car use the same impulse as the individually simulated citizens.
-      let fall = falls.get(i);
-      if (!fall && E.car && dd < 15 && fade[i] > .5) {
+      let fall = falls.size && falls.get(i);
+      if (!fall && E.car && dist2 < 15 * 15 && fade[i] > .5) {
         const kick = E.pedestrianHit?.({ x:x[i], y:y[i], z:z[i] },dt);
         if (kick) {
           fall = { ...kick, t:0, angle:0 };
@@ -922,19 +990,20 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       }
       // Update every other frame past 50 m and every fourth past 110 m.
       // On the intervening frames use the last velocity.
-      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dd > 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
+      const lod = dist2 > 50 * 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dist2 > 110 * 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
       if (lod && (i + frameN) & (lk - 1)) {
         stats.walk++; const ex = vxS[i] * dt, ez = vzS[i] * dt; x[i] += ex; z[i] += ez;
         const e = hypot(ex, ez); if (e > 1e-5) ph[i] = E.phase ? E.phase(ph[i], e, arch[i], i) : (ph[i] + e * .7) % 1;
         continue;
       }
       const dl = dt * lk;
-      if (dd > AMB.rOut + 25 || !chainOk(E, ch[i]) && st[i] !== CROSS) { free(i); continue; }
-      if (tOn && dd > AMB.cOut && fdir[i] > 0 && st[i] === WALK && fade[i] >= 1 && g3[i] < 0 && !hl[i] && toTail(i, E)) continue;
-      if (over > 0 && fdir[i] > 0 && st[i] === WALK && !seen(i, E)) { leave(i); over--; }
+      if (dist2 > out2 || !chainOk(E, ch[i]) && st[i] !== CROSS) { free(i); continue; }
+      if (tOn && dist2 > handoff2 && fdir[i] > 0 && st[i] === WALK && fade[i] >= 1 && g3[i] < 0 && !hl[i] && !(E.air && (d[i] > 0 ? ch[i].l - s[i] : s[i]) < 1.5) && toTail(i, E)) continue;
+      // The target drops while tiles ahead are still being linked. A passing car (E.passing) keeps the people beside it.
+      if (over > 0 && fdir[i] > 0 && st[i] === WALK && !(E.passing && dist2 < 80 * 80) && !seen(i, E)) { leave(i); over--; }
       // over the cap the outer ring keeps its thinner share: walkers who drift past 150 m turn off unseen (a doorway, a side
       // street) about once a minute, and their places respawn by the weights above, mostly near the player
-      else if (capped && dd > 150 && fdir[i] > 0 && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && ((seed[i] + frameN) % 1800) < lk && !seen(i, E)) leave(i);
+      else if (capped && dist2 > 150 * 150 && fdir[i] > 0 && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && ((seed[i] + frameN) % 1800) < lk && !seen(i, E)) leave(i);
       fade[i] += fdir[i] * dl / (fdir[i] > 0 ? 1.4 : .9);
       if (fade[i] <= 0 && fdir[i] < 0) { free(i); continue; }
       if (fade[i] > 1) fade[i] = 1;
@@ -953,7 +1022,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         lat[i] += max(-.7 * dl, min(.7 * dl, clampLat(c3, tl === null ? lat[L3] : tl) - lat[i]));
       } else step(i, dl, E);
       if (!ch[i]) continue;
-      if (E.car && dd < 60) carScare(i, E, dl);
+      if (E.car && dist2 < 60 * 60) carScare(i, E, dl);
       const S = st[i];
       if (S === WALK) {
         stats.walk++;
@@ -965,7 +1034,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         const ox = x[i], oz = z[i]; nxW[i] = -P.tz; nzW[i] = P.tx;
         const interval = moveOnPath(i, dl, 7, ch[i].strideGain, dt, lk);
         // props, the player and the near citizens: the carjack avoid() through a proxy, every third frame near the player
-        if (av && dd < avR && i % 3 === phase3) {
+        if (av && dist2 < avR * avR && i % 3 === phase3) {
           const o = px[i] ||= { x: 0, y: 0, z: 0 };
           o.x = x[i]; o.z = z[i]; o.y = y[i];
           av(o, dl * 3);
@@ -979,7 +1048,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         }
         const mx = x[i] - ox, mz = z[i] - oz, ml = hypot(mx, mz);
         vxS[i] = mx / interval; vzS[i] = mz / interval;
-        if (ml > 1e-4) { const ty = atan2(mx, mz), dy = atan2(sin(ty - yaw[i]), cos(ty - yaw[i])); yaw[i] += dy * min(1, dl * 6); }
+        if (ml > 1e-4) { const ty = atan2(mx, mz), dy = turnDelta(ty - yaw[i]); yaw[i] += dy * min(1, dl * 6); }
         gait[i] = v[i] > .12 ? 1 : 0;
         ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1;
       } else if (S === WAIT) {
@@ -990,7 +1059,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         const ml = hypot(x[i] - ox, z[i] - oz);
         if (ml > .01 * dl * 60) { gait[i] = 1; ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1; } else gait[i] = 0;
         // face the crossing
-        const l = nx[i]; if (l) { const p = l[0].p, j = l[1] === -1 ? 2 * l[4] : l[1] ? p.length - 2 : 0, ty = atan2(p[j] - x[i], p[j + 1] - z[i]); yaw[i] += atan2(sin(ty - yaw[i]), cos(ty - yaw[i])) * min(1, dl * 4); }
+        const l = nx[i]; if (l) { const p = l[0].p, j = l[1] === -1 ? 2 * l[4] : l[1] ? p.length - 2 : 0, ty = atan2(p[j] - x[i], p[j + 1] - z[i]); yaw[i] += turnDelta(ty - yaw[i]) * min(1, dl * 4); }
       } else if (S === CROSS) {
         stats.cross++; gait[i] = 1;
         ph[i] = E.phase ? E.phase(ph[i], v[i] * dl, arch[i], i) : (ph[i] + v[i] * dl * .7) % 1;
@@ -999,7 +1068,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         // a taxi stopped for them: walk off the kerb to its door (the traffic sets the door point and takes them in, door())
         stats.stop++;
         const ox = drX[i] - x[i], oz = drZ[i] - z[i], L = hypot(ox, oz), st2 = min(L, 1.25 * dl);
-        if (L > .02) { x[i] += ox / L * st2; z[i] += oz / L * st2; const ty = atan2(ox, oz); yaw[i] += atan2(sin(ty - yaw[i]), cos(ty - yaw[i])) * min(1, dl * 6); }
+        if (L > .02) { x[i] += ox / L * st2; z[i] += oz / L * st2; const ty = atan2(ox, oz); yaw[i] += turnDelta(ty - yaw[i]) * min(1, dl * 6); }
         gait[i] = L > .1 ? 1 : 0; ph[i] = E.phase ? E.phase(ph[i], st2, arch[i], i) : (ph[i] + st2 * .7) % 1;
       } else {
         stats.stop++;
@@ -1018,18 +1087,25 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       // head: companions glance at each other, people glance at a player within 5 m ahead (like the near citizens), else ahead
       let ht = 0;
       if ((hdT[i] -= dl) <= 0) { hdT[i] = 3 + rand() * 7; hdA[i] = m >= 0 && mate[m] === i ? (rand() < .6 ? 1.2 : 0) : rand() < .25 ? 1 : 0; }
-      if (hdA[i] > 0) {
+      if (scT[i] > 0 && E.car) {
+        // jumped aside: the eyes stay on the car until it is well past
+        scT[i] -= dl;
+        const r = atan2(E.car.x - x[i], E.car.z - z[i]) - yaw[i]; ht = max(-1, min(1, atan2(sin(r), cos(r))));
+      } else if (lrT[i] > 0) {
+        // stepping off the kerb: left first, where the near lane's cars come from, then right
+        lrT[i] -= dl; ht = lrT[i] > .65 ? .95 : -.85;
+      } else if (hdA[i] > 0) {
         hdA[i] -= dl;
         if (m >= 0 && mate[m] === i) { const r = atan2(x[m] - x[i], z[m] - z[i]) - yaw[i]; ht = max(-1, min(1, atan2(sin(r), cos(r)))); }
         else ht = (seed[i] >>> 2) & 1 ? .6 : -.6;
-      } else if (dd < 5 && S !== CROSS) {
+      } else if (dist2 < 5 * 5 && S !== CROSS) {
         const r = atan2(E.px - x[i], E.pz - z[i]) - yaw[i], rr2 = atan2(sin(r), cos(r));
         if (abs(rr2) < 1.6 && ((seed[i] >>> 5) % 10) < 6) ht = max(-1, min(1, rr2));
       }
       hd[i] += (ht - hd[i]) * min(1, dl * 3.5);
       // Compare before the doubled time step beyond 50 m can hide a stale
       // timer. Round like the Float32Array, so .075 is not always overdue.
-      const delay = dd < 55 ? Math.fround(ch[i]?.groundDelay ?? .5) : .5;
+      const delay = dist2 < 55 * 55 ? Math.fround(ch[i]?.groundDelay ?? .5) : .5;
       yT[i] = yT[i] > delay ? 0 : yT[i] - dl;
       if (yT[i] <= 0 && gN < 32) {
         gN++;
@@ -1039,8 +1115,6 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       }
       y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
     }
-    stats.n = live;
-    tailFrame(dt, E, fresh, first);
   }
 
   return {
@@ -1049,7 +1123,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     door(i, X, Z) { if (!hl[i] || st[i] !== STOP) return; if (X == null) { dr[i] = 0; return; } dr[i] = 1; drX[i] = X; drZ[i] = Z; },
     board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, g3, hd,
     get live() { return live; }, get target() { return target; },
-    tail: { TN, tc, tx, ty, tz, tyaw, tph, tarch, tseed, tfade, tlead, tAx, tAy, tAz, tVx, tVy, tVz, tt0, tEnd, pos: tPos, get clk() { return clk; }, get live() { return tLive; } },
+    tail: { TN, tc, tx, ty, tz, tyaw, tph, tarch, tseed, tfade, tlead, tpid, tAx, tAy, tAz, tVx, tVy, tVz, tt0, tEnd, pos: tPos, get clk() { return clk; }, get live() { return tLive; } },
     clear() { ob.length = 0; for (let i = 0; i < N; i++) if (ch[i]) free(i); for (let b = 0; b < TN; b++) tFree(b); stats.spawned = 0; sinceCand = 1e9; },
     STATES: { FREE, WALK, WAIT, CROSS, STOP },
   };
@@ -1077,17 +1151,28 @@ export function createAmbientCrowd(o) {
     let k0 = kd[idx[0]], st0 = 0;
     for (let t = 3; t <= idx.length; t += 3) if (t === idx.length || kd[idx[t]] !== k0) { ranges[k0] = [st0, t - st0]; if (t < idx.length) { k0 = kd[idx[t]]; st0 = t; } }
   }
-  const amat = mat.clone();
+  // With the realistic people (npc.js: people) everybody is drawn by people/walkers.js. The figures below are then built only
+  // when its files do not load.
+  let W = null, waiting = !!(N && o.people), closed = false, failed = false;
+  const uRows = o.kinds ? { value: null } : null, amat = mat.clone();
   amat.onBeforeCompile = sh => {
     mat.onBeforeCompile(sh);
     o.fabric?.(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAmb;\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){vAmb=aAmb;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifndef KIND_PULL\nattribute float aAmb;\n#endif\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, `void main(){\n${o.kinds ? READ_AMB : ''}vAmb=aAmb;`);
+    if (uRows) sh.uniforms.tKindRow = uRows; // the near citizens have rows of their own
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){if(vAmb<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAmb)discard;');
   };
   amat.customProgramCacheKey = () => o.fabric ? 'koop-amb-kp' : 'koop-amb';
   amat.userData = mat.userData;
   const cap = N + TN;
-  if (N) archs.forEach((a, k) => {
+  let all = null; // one draw for every body type (kind-draw.js). o.kinds is missing where the shader has no rows (WebGPU)
+  const figures = () => {
+    archs.forEach(figure);
+    const own = meshes.filter(Boolean).map(M => M.m); if (!uRows || !own.length) return;
+    const depth = new o.kinds.MeshDepthMaterial(); depth.onBeforeCompile = sh => pullInstances(sh, uRows); depth.customProgramCacheKey = () => 'koop-amb-depth';
+    scene.add(all = drawKinds({ THREE, DataTexture: o.kinds.DataTexture, meshes: own, uRows, depth, light: lightBodies(THREE, G) }));
+  };
+  const figure = (a, k) => {
     const r = ranges[k]; if (!r) return;
     const g = new THREE.BufferGeometry();
     for (const n in G.attributes) g.setAttribute(n, G.attributes[n]);
@@ -1095,7 +1180,6 @@ export function createAmbientCrowd(o) {
     const m = new THREE.InstancedMesh(g, amat, cap);
     const IA = m.instanceMatrix.constructor;
     const an = new IA(new Float32Array(cap * 3), 3), fa = new IA(new Float32Array(cap * 4), 4), am = new IA(new Float32Array(cap), 1);
-    fa.setUsage(THREE.DynamicDrawUsage);
     for (const b of [an, fa, am]) b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute(animName, an); g.setAttribute('aFade', fa); g.setAttribute('aAmb', am);
     let la = null; if (G.attributes.aCls) { la = new IA(new Float32Array(cap * 3), 3); la.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aLk', la); }
@@ -1103,12 +1187,18 @@ export function createAmbientCrowd(o) {
     // shadows like the near tier (bind pose depth, no bone pass); the near citizens cast, so a far walker beside them must too
     Object.assign(m, { count: 0, visible: false, castShadow: true, receiveShadow: true, frustumCulled: false, name: 'ambient-crowd' });
     scene.add(m);
-    meshes[k] = { m, an, am, la, fa, k: 0, h: a.h || 1.68, id: a.id, gw: 0 };
-  });
-  const usable = meshes.map((m, k) => m ? k : -1).filter(k => k >= 0);
+    const batch = { m, an, am, la, fa, k: 0, h: a.h || 1.68, id: a.id, grip: 0, gripEnd: 0 };
+    // A camera turn can drop a pending draw. Keep the old hands in the
+    // dirty range until the renderer has actually consumed their reset.
+    fa.onUpload(() => { batch.gripEnd = batch.grip; });
+    meshes[k] = batch;
+  };
+  const kinds = archs.map((a, k) => ranges[k] ? { id: a.id, h: a.heightM || a.h || 1.68 } : null);
+  if (N && !waiting) figures();
+  const usable = kinds.map((m, k) => m ? k : -1).filter(k => k >= 0);
   // low spec: an office worker, a young adult and a senior (one draw call each), so a phone gets a street crowd within its budget
-  const lowUse = [/office/, /youth/, /senior/].map(r => usable.find(k => r.test(meshes[k].id))).filter(k => k != null);
-  let lowOn = false;
+  const lowUse = [/office/, /youth/, /senior/].map(r => usable.find(k => r.test(kinds[k].id))).filter(k => k != null);
+  let lowOn = false; const lowCap = () => W ? AMB.lowPeople : AMB.lowN;
   // Umbrellas in the rain: the near tier's canopy (npc-places k.umbrellaMesh), one InstancedMesh, held in the same baked grip
   // as the near citizens (aFade.w: hand position packed for the arm reach in gait.js blendPoses). Sway from k.umbrellaStride.
   let U = null;
@@ -1121,33 +1211,36 @@ export function createAmbientCrowd(o) {
     Object.assign(m, { count: 0, visible: false, castShadow: true, frustumCulled: false, name: 'ambient-umbrellas' });
     m.setColorAt(0, new THREE.Color(1, 1, 1));
     scene.add(m);
-    U = { m, n: 0, cl: [] };
+    U = { m, n: 0, cl: [], hex: [] };
   }
   const byte = v => min(255, max(0, round(v)));
-  const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0, spentT = 0, capN = N, tcap = TN >> 1, wv = 16, lastW = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
+  const lookOf = (M, sd, k) => W ? W.person(k, sd, M.id) : look(M.id, sd, M.h);
+  const whoOf = (M, sd, L) => { const p = crowdPerson(M.id, sd); if (W) { p.age = L.m.age; p.male = !L.m.female; p.cane = p.carry = false; } return p; }; // sticks and bags are not drawn on them yet
   const lookAs = (i, sd, old, adult) => {
-    const U2 = lowOn && lowUse.length ? lowUse : usable, k = o.pick ? o.pick(sd, old, U2, sim.x[i], sim.z[i], adult) : U2[sd % U2.length];
-    const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
+    const U2 = lowOn && !W && lowUse.length ? lowUse : usable, k = o.pick ? o.pick(sd, old, U2, sim.x[i], sim.z[i], adult) : U2[sd % U2.length];
+    const M = kinds[k]; looks[i] = lookOf(M, sd, k); pers[i] = whoOf(M, sd, looks[i]); styT[i] = 0;
     kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
     return k;
   };
   const tLookAs = (b, sd, old, adult) => {
     let k = o.pick ? o.pick(sd, old, usable, undefined, undefined, adult) : usable[sd % usable.length];
-    const M = meshes[k]; tlooks[b] = look(M.id, sd, M.h); tpers[b] = crowdPerson(M.id, sd); tsty[b] = tpers[b] ? pickStyle(tpers[b], tctx) : 0;
+    const M = kinds[k]; tlooks[b] = lookOf(M, sd, k); tpers[b] = whoOf(M, sd, tlooks[b]); tsty[b] = tpers[b] ? pickStyle(tpers[b], tctx) : 0;
     return k;
   };
   const tctx = { tempC: undefined, hour: 12, rain: false, t: 0, umbrella: false };
-  const E0 = { tlook: tLookAs, tkid: b => /child/.test(meshes[sim.tail.tarch[b]]?.id || ''),
+  const E0 = { tlook: tLookAs, tkid: b => /child/.test(kinds[sim.tail.tarch[b]]?.id || ''),
     adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = styP[i] = tsty[b]; styB[i] = 0; styT[i] = styClock + 1 + (i & 7) * .1; },
     toTail: (b, i) => { tlooks[b] = looks[i]; tpers[b] = pers[i]; tsty[b] = sty[i]; },
-    look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(meshes[sim.arch[i]]?.id || ''), phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
+    look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(kinds[sim.arch[i]]?.id || ''), phase: (p, dist, k, i, b) => W ? stepOf(p, dist, i, b) : phase(p, i == null ? dist : dist / strideOf(sty[i]), kinds[k]?.id), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
+  const stepOf = (p, dist, i, b) => { const w = i != null ? looks[i] : b != null ? tlooks[b] : null; return w ? W.phase(w, p, dist, i != null ? sty[i] : tsty[b]) : p; };
   // caught by the rain: in the first minute and a half, people with no umbrella yet (still getting it out, or none at all) walk faster
   const caught = i => { const sd = sim.seed[i], a = styClock - umbT; return a < 2 + ((sd >>> 17) % 64) * .9 || (sd >>> 5) % 100 >= umbS * 100; }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
   let camX = 0, camZ = 0;
-  const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
+  let pass = false; // in a passing car: people ahead come closer while they fade, so nobody starts to leave in view
+  const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > (pass ? AMB.tIn : AMB.seen)) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   // umbrella in the hand: to the side and forward, over the couple when shared (sh, toward sgn); returns the packed grip
   function umbPut(X, Y, Z, YW, PH, hs, w, L, M, sd, sh, sgn) {
     let gw = 0;
@@ -1165,6 +1258,16 @@ export function createAmbientCrowd(o) {
     const uy = sqrt(.5929 - ux * ux - uz * uz) / .77; ux /= .77; uz /= .77;
     // local x: the walker's right made square to the leaned shaft, z = x cross up
     const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); rx /= rn; ry /= rn; rz /= rn;
+    lay(hx, hy, hz, ux, uy, uz, rx, ry, rz, sd);
+    return gw;
+  }
+  // a canopy leaning along u from the hand at h; cy, sy: which way its owner faces
+  function putCanopy(hx, hy, hz, ux, uy, uz, cy, sy, sd) { ux /= .77; uz /= .77; const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); lay(hx, hy, hz, ux, uy, uz, rx / rn, ry / rn, rz / rn, sd); }
+  function lay(hx, hy, hz, ux, uy, uz, rx, ry, rz, sd) {
+    if (W) { // the umbrella people close by carry, with fewer triangles; for a frame or two the old one until its shape is there
+      const n = (sd >>> 11) % (umb.colors?.length || 1), e = pm.elements; e[0] = rx; e[1] = ry; e[2] = rz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = ry * uz - rz * uy; e[9] = rz * ux - rx * uz; e[10] = rx * uy - ry * ux; e[12] = hx; e[13] = hy; e[14] = hz; e[3] = e[7] = e[11] = 0; e[15] = 1;
+      if (W.thing('umbrella', pm, U.hex[n] ||= '#' + (umb.colors?.[n] ?? 0x1f2937).toString(16).padStart(6, '0'))) return;
+    }
     const u = U.n++, ue = U.m.instanceMatrix.array, uq = u * 16;
     ue[uq] = rx; ue[uq + 1] = ry; ue[uq + 2] = rz; ue[uq + 3] = 0; ue[uq + 4] = ux; ue[uq + 5] = uy; ue[uq + 6] = uz; ue[uq + 7] = 0;
     ue[uq + 8] = ry * uz - rz * uy; ue[uq + 9] = rz * ux - rx * uz; ue[uq + 10] = rx * uy - ry * ux; ue[uq + 11] = 0;
@@ -1172,11 +1275,85 @@ export function createAmbientCrowd(o) {
     // canopy colour converted to linear once per colour (setHex runs the sRGB curve on every call)
     const ci = (sd >>> 11) % (umb.colors?.length || 1), uc = U.cl[ci] || (U.cl[ci] = (col.setHex(umb.colors?.[ci] ?? 0x1f2937), [col.r, col.g, col.b]));
     const ua = U.m.instanceColor; if (ua) ua.array.set(uc, u * 3); else U.m.setColorAt(u, col.setRGB(uc[0], uc[1], uc[2]));
-    return gw;
+  }
+  // Outer walkers move at a fixed speed and heading until the next path
+  // segment. Cache these values per slot, including turns and handovers.
+  const tailPose = Array.from({ length: 16 }, (_, style) => .38 * styPose(0, style, style, 0));
+  const lastPiece = new Uint32Array(TN), tailSpeed = new Float64Array(TN);
+  const tailCos = new Float64Array(TN), tailSin = new Float64Array(TN);
+  function drawTail(share, umbAge, solid) {
+    // the tail: placed by the sim (straight pieces), drawn after the full walkers in the same meshes (no extra draw calls)
+    const T = sim.tail, tk = T.clk, { tc: Tc, tfade: Tf, tarch: Ta, tEnd: Te, tt0: T0, tAx: Ax, tAy: Ay, tAz: Az, tVx: Vx, tVy: Vy, tVz: Vz } = T; let tvis = 0;
+    if (TN) for (let b = 0; b < TN; b++) {
+      if (Tf[b] <= .02 || !Tc[b]) continue;
+      const L = tlooks[b], M = meshes[Ta[b]]; if (!L || !M) continue;
+      const te = min(tk, Te[b]) - T0[b], X = Ax[b] + Vx[b] * te, Y = Ay[b] + Vy[b] * te, Z = Az[b] + Vz[b] * te;
+      sp.center.set(X, Y + .9, Z); if (!fr.intersectsSphere(sp)) continue;
+      const yw = T.tyaw[b];
+      if (lastPiece[b] !== T.tpid[b]) {
+        lastPiece[b] = T.tpid[b];
+        tailSpeed[b] = hypot(Vx[b], Vz[b]);
+        tailCos[b] = cos(yw); tailSin[b] = sin(yw);
+      }
+      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = tailCos[b] * w, s = tailSin[b] * w, e = M.m.instanceMatrix.array, q = k * 16;
+      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
+      e[q + 12] = X; e[q + 13] = Y; e[q + 14] = Z; e[q + 15] = 1;
+      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
+      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
+      const ph = E0.phase(T.tph[b], tailSpeed[b] * te, T.tarch[b]), sd = T.tseed[b];
+      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = ((Vx[b] !== 0 || Vz[b] !== 0) && tk < Te[b] ? 1 : 0) + tailPose[tsty[b] & 15]; M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
+      M.am.array[k] = T.tfade[b] * solid;
+      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
+      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100;
+      const gw = holder && T.tfade[b] > .5 ? umbPut(X, Y, Z, yw, ph, hs, w, L, M, sd, false, sd & 1 ? 1 : -1) : 0;
+      M.fa.array[k * 4 + 3] = gw; if (gw) M.grip = k + 1;
+      tvis++;
+    }
+    return tvis;
+  }
+  // ---- the same crowd as realistic people
+  function openPeople() {
+    waiting = false;
+    import('../people/walkers.js').then(m => m.createWalkers({ archs: kinds.map((k, i) => k || { id: 'none' + i }),
+      dress: o.dress, look: (id, sd, garment) => look(id, sd, 1.68, garment) }))
+      .then(w => { if (closed) w.dispose(); else { W = w; sim.clear(); } })
+      .catch(e => { console.warn('[amb] people', e); if (!closed) { figures(); failed = true; sim.clear(); } });
+  }
+  // The umbrella over a walker, its handle in the hand at H: upright, leaning back so that the crown is over the head.
+  function canopy(H, X, Z, YW, sd, sh, sgn) {
+    const cy = cos(YW), sy = sin(YW), cl = sh ? sgn * .25 : sgn * .03, cf = .1;
+    let ux = X + cy * cl + sy * cf - H[0], uz = Z - sy * cl + cy * cf - H[2]; const hl = hypot(ux, uz), lim = .77 * .42; if (hl > lim) { ux *= lim / hl; uz *= lim / hl; }
+    putCanopy(H[0], H[1], H[2], ux, sqrt(.5929 - ux * ux - uz * uz) / .77, uz, cy, sy, sd);
+  }
+  const HOW = { plain: false, waiting: false, held: false, tipsy: false, turn: 0, seen: true, fall: 0 };
+  function drawPeople(dt, E, camera) {
+    const { x, y, z, yaw, ph, gait, fade, ch, hd, seed, mate, st, tp } = sim, T = sim.tail, tk = T.clk;
+    const solid = E.show ?? 1, wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
+    const share = umbOn ? wet : umbS, umbAge = styClock - umbT, open = sd => share > 0 && (umbOn ? umbAge >= 2 + ((sd >>> 17) % 64) * .9 : umbAge < 2 + ((sd >>> 17) % 64) * .9) && (sd >>> 5) % 100 < share * 100;
+    W.begin(dt, camera, o.height?.() || globalThis.__game?.renderer?.domElement.height || 900);
+    HOW.plain = !!E.air; // from the air: nobody gets a full body, and whoever is out of the picture is left out
+    for (let i = 0; i < N; i++) {
+      const L = looks[i]; if (!ch[i] || fade[i] <= .02 || !L) continue; const sd = seed[i], m2 = mate[i], pair = m2 >= 0 && mate[m2] === i, fol = pair && m2 < i, held = !!U && fade[i] * solid > .5 && open(sd) && !(fol && sim.shareUmb(m2)), fresh = styT[i] === 0;
+      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; tctx.umbrella = held; tctx.wait = st[i] === 2; styN[i] = pickStyle(pers[i], tctx); }
+      if (styN[i] !== sty[i] && (fresh || gait[i] !== 1 || abs(ph[i] % .5 - .25) < .06)) sty[i] = styN[i]; // in the middle of a step, where most walks look alike
+      sp.center.set(x[i], y[i] + .9, z[i]); const f = sim.falls.size && sim.falls.get(i);
+      HOW.waiting = st[i] === 2; HOW.held = held && gait[i] !== -3; HOW.tipsy = !!tp[i]; HOW.turn = abs(hd[i]) > .01 ? hd[i] : 0; HOW.seen = fr.intersectsSphere(sp); HOW.fall = f ? f.angle : 0; if (HOW.plain && !HOW.seen) continue;
+      const H = W.add(L, x[i], y[i], z[i], yaw[i], ph[i], gait[i], sty[i], fade[i] * solid, HOW);
+      if (H && HOW.seen) { const sh = pair && !fol && sim.shareUmb(i); canopy(H, x[i], z[i], yaw[i], sd, sh, sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : -1); }
+    }
+    HOW.waiting = HOW.tipsy = false; HOW.turn = HOW.fall = 0;
+    for (let b = 0; b < TN; b++) {
+      const L = tlooks[b]; if (T.tfade[b] <= .02 || !T.tc[b] || !L) continue; const te = min(tk, T.tEnd[b]) - T.tt0[b], X = T.tAx[b] + T.tVx[b] * te, Y = T.tAy[b] + T.tVy[b] * te, Z = T.tAz[b] + T.tVz[b] * te, v = hypot(T.tVx[b], T.tVz[b]), sd = T.tseed[b];
+      sp.center.set(X, Y + .9, Z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen) continue; HOW.held = !!U && T.tfade[b] * solid > .5 && open(sd);
+      const H = W.add(L, X, Y, Z, T.tyaw[b], v > 0 ? stepOf(T.tph[b], v * te, null, b) : T.tph[b], v > 0 && tk < T.tEnd[b] ? 1 : 0, tsty[b], T.tfade[b] * solid, HOW); if (H && HOW.seen) canopy(H, X, Z, T.tyaw[b], sd, false, -1);
+    }
+    W.end(); visible = W.stats().seen; if (U) { U.m.count = U.n; U.m.visible = U.n > 0; if (U.n) uploadTransforms(U.m, U.n); }
   }
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
-    if (!E.nets?.length) return hide();
+    if (waiting) openPeople();
+    if (!E.nets?.length || o.people && !W && !failed) return hide(); // nobody rather than the figures of before while the files load
     obFrame++;
     const t0 = performance.now();
     // the tail costs little CPU to walk but its bodies are full meshes to draw: held by the frame interval (a GPU bound machine
@@ -1185,11 +1362,11 @@ export function createAmbientCrowd(o) {
       const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : wv > 24 || ms > .85 ? max(0, tcap - 3) : wv < 19 && ms < .75 ? min(TN, tcap + 1) : tcap; E.tcap = tcap; }
     // low spec on or off: start again with the other set of body types
     if (!!E.low !== lowOn) { lowOn = !!E.low; sim.clear(); }
-    if (lowOn) { tcap = 0; E.tcap = 0; E.capN = min(capN, AMB.lowN); }
+    if (lowOn) { E.tcap = tcap = W ? min(tcap, AMB.lowTail) : 0; E.capN = min(capN, lowCap()); }
     E.tlook = E0.tlook; E.tkid = E0.tkid; E.adopt = E0.adopt; E.toTail = E0.toTail;
     E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-    camX = camera.position.x; camZ = camera.position.z;
+    camX = camera.position.x; camZ = camera.position.z; pass = !!E.passing;
     // The outer ring picks a style at spawn, inside sim.frame. Give both
     // tiers the same clock and reset the previous walker's umbrella.
     const gm = globalThis.__game, wx = gm?.weather;
@@ -1201,7 +1378,8 @@ export function createAmbientCrowd(o) {
     sim.frame(dt, E);
     syncHail();
     styClock += dt;
-    for (const M of meshes) if (M) M.k = 0;
+    for (const M of meshes) if (M) M.k = M.grip = 0;
+    if (W) { drawPeople(dt, E, camera); return spent(t0, E); }
     const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
     // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
     const wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
@@ -1210,14 +1388,15 @@ export function createAmbientCrowd(o) {
     visible = 0;
     for (let i = 0; i < N; i++) {
       if (!ch[i] || fade[i] <= 0) continue;
-      const dd = hypot(x[i] - E.px, z[i] - E.pz); if (dd < rIn) continue;
-      const f = fade[i] * min(1, (dd - rIn) / band); if (f <= .02) continue;
-      const L = looks[i], M = meshes[arch[i]]; if (!L || !M) continue;
       sp.center.set(x[i], y[i] + .9, z[i]); if (!fr.intersectsSphere(sp)) continue;
+      const dx = x[i] - E.px, dz = z[i] - E.pz;
+      const f = dx * dx + dz * dz >= (rIn + band) ** 2 ? fade[i] : fade[i] * (hypot(dx, dz) - rIn) / band;
+      if (f <= .02) continue;
+      const L = looks[i], M = meshes[arch[i]]; if (!L || !M) continue;
       const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
       e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
       e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
-      const fall = sim.falls.get(i);
+      const fall = sim.falls.size && sim.falls.get(i);
       if (fall) {
         const u = sin(fall.angle), v = cos(fall.angle);
         e[q+4] = hs*u*s/w; e[q+5] = hs*v; e[q+6] = hs*u*c/w;
@@ -1239,7 +1418,7 @@ export function createAmbientCrowd(o) {
       if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
       if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
       M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
-      M.am.array[k] = f;
+      M.am.array[k] = f * (E.show ?? 1);
       if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
       // umbrella in the hand: to the side and forward, over the couple when shared
       let gw = 0;
@@ -1250,47 +1429,37 @@ export function createAmbientCrowd(o) {
           gw = umbPut(x[i], y[i], z[i], yaw[i], ph[i], hs, w, L, M, sd, sh, sgn);
         }
       }
-      M.fa.array[k * 4 + 3] = gw; if (gw) M.gw = 2;
+      M.fa.array[k * 4 + 3] = gw; if (gw) M.grip = k + 1;
       visible++;
     }
-    // the tail: placed by the sim (straight pieces), drawn after the full walkers in the same meshes (no extra draw calls)
-    const T = sim.tail, tk = T.clk, { tc: Tc, tfade: Tf, tarch: Ta, tEnd: Te, tt0: T0, tAx: Ax, tAy: Ay, tAz: Az, tVx: Vx, tVy: Vy, tVz: Vz } = T; let tvis = 0;
-    if (TN) for (let b = 0; b < TN; b++) {
-      if (Tf[b] <= .02 || !Tc[b]) continue;
-      const L = tlooks[b], M = meshes[Ta[b]]; if (!L || !M) continue;
-      const te = min(tk, Te[b]) - T0[b], X = Ax[b] + Vx[b] * te, Y = Ay[b] + Vy[b] * te, Z = Az[b] + Vz[b] * te;
-      sp.center.set(X, Y + .9, Z); if (!fr.intersectsSphere(sp)) continue;
-      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), yw = T.tyaw[b], c = cos(yw) * w, s = sin(yw) * w, e = M.m.instanceMatrix.array, q = k * 16;
-      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
-      e[q + 12] = X; e[q + 13] = Y; e[q + 14] = Z; e[q + 15] = 1;
-      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
-      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
-      const ph = E0.phase(T.tph[b], hypot(T.tVx[b], T.tVz[b]) * te, T.tarch[b]), sd = T.tseed[b];
-      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = ((Vx[b] !== 0 || Vz[b] !== 0) && tk < Te[b] ? 1 : 0) + .38 * styPose(0, tsty[b], tsty[b], 0); M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
-      M.am.array[k] = T.tfade[b];
-      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
-      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100;
-      const gw = holder && T.tfade[b] > .5 ? umbPut(X, Y, Z, yw, ph, hs, w, L, M, sd, false, sd & 1 ? 1 : -1) : 0;
-      M.fa.array[k * 4 + 3] = gw; if (gw) M.gw = 2;
-      tvis++;
-    }
+    const tvis = drawTail(share, umbAge, E.show ?? 1);
     visible += tvis; sim.stats.tailSeen = tvis;
     for (const M of meshes) if (M) {
       const m = M.m; m.count = M.k; m.visible = M.k > 0;
       if (!m.visible) continue;
       // upload only the drawn instances (bufferSubData of k items, not the whole capacity of every archetype each frame)
-      up(m.instanceMatrix, M.k); up(M.an, M.k); up(M.am, M.k);
-      if (M.la) up(M.la, M.k); if (m.instanceColor) up(m.instanceColor, M.k);
-      // the grip column only while someone holds one (and one more frame to clear it)
-      if (M.gw > 0) { up(M.fa, max(M.k, M.gk || 0)); M.gw--; }
-      M.gk = M.k;
+      uploadTransforms(m, M.k);
+      uploadInstances(M.an, M.k);
+      uploadInstances(M.am, M.k);
+      if (M.la) uploadInstances(M.la, M.k);
+      // Clear slots that left the view with an umbrella. A dry walker may
+      // take their place without triggering another grip upload.
+      M.gripEnd = max(M.gripEnd, M.grip);
+      if (M.gripEnd) {
+        if (M.k < M.gripEnd) M.fa.array.fill(0, M.k * 4, M.gripEnd * 4);
+        uploadInstances(M.fa, M.gripEnd);
+      }
     }
-    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
+    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) uploadTransforms(m, U.n); }
+    spent(t0, E);
+  }
+  function spent(t0, E) {
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
     // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
-    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, AMB.lowN) : capN;
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, lowCap()) : capN;
   }
   function hide() {
+    W?.hide();
     for (const M of meshes) if (M) M.m.visible = false;
     if (U) { U.m.visible = false; U.n = 0; }
     visible = sim.stats.tailSeen = 0;
@@ -1301,7 +1470,7 @@ export function createAmbientCrowd(o) {
     }
     hp.clear();
   }
-  function dispose() { hide(); for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
+  function dispose() { closed = true; hide(); W?.dispose(); if (all) { scene.remove(all); all._matricesTexture.dispose(); all.customDepthMaterial.dispose(); all = null; } for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
   // objects for the traffic obstacle grid (people on the carriageway)
   // Traffic stores the previous position on the object. A list index can
   // switch to a different pedestrian hundreds of metres away in one tick.
@@ -1321,7 +1490,7 @@ export function createAmbientCrowd(o) {
     for (let i = 0; i < sim.N && hp.size < 16; i++) if (ch[i] && hl[i] && st[i] === 4 && !hp.has(i) && sim.fade[i] >= 1) hp.set(i, { x: x[i], y: y[i], z: z[i], isCrowd: true, amb: 1, ab: 0, st: 0, wt: 0 });
   }
   return {
-    sim, frame, hide, dispose,
+    sim, frame, hide, dispose, get people() { return W; },
     // Some northern plazas supply their own paths without a road tile.
     prepareNets(nets, north, x, z) {
       north?.addPromenades?.(nets, x, z);
@@ -1344,6 +1513,6 @@ export function createAmbientCrowd(o) {
       for (const [i, h] of hp) obList.push(h);
       return obList;
     },
-    stats: () => ({ ...sim.stats, visible, umbrellas: U?.n || 0, ms: +ms.toFixed(3), cap: N }), spent: () => spentT,
+    stats: () => ({ ...sim.stats, visible, umbrellas: U?.n || 0, people: W?.stats(), ms: +ms.toFixed(3), cap: N }), spent: () => spentT,
   };
 }

@@ -5,6 +5,11 @@ import { setImmediate as tick } from 'node:timers/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
+import { airports } from '../public/airports/layout.js';
+import { passengerTrip, period, schedule } from '../public/airports/service.js';
+import { seatPeer,standPeer } from '../public/online/seated.js';
+import { seats } from '../public/airports/cabin.js';
+import { aircrew, attitude, flightPose } from '../public/online/aircrew.js';
 import { createOnline } from '../public/online/univ-online.js';
 import { collection } from '../public/avatar/collection.js';
 
@@ -145,3 +150,174 @@ try {
   receive(null);
 } finally { globalThis.performance = clock; }
 console.log('[PASS] bounded avatar retries, invalid code, late replacement and cleanup');
+
+// Walking packets use station-local coordinates and the existing look channel.
+const visibleIn = room => {
+  st.metro=room ? {net:{x:0,y:-14,z:40,room}} : null;
+  online.update(.1);
+  return online.peers()[0].shown;
+};
+for (const room of ['s1','r1x4xq']) {
+  st.metro={net:{x:0,y:-14,z:40,room}};
+  const {look}=online._encode();
+  assert.equal(look[1],'mw'+room);
+  receive(look);
+  assert.equal(visibleIn(room),true);
+  assert.equal(visibleIn('s3'),false);
+  assert.equal(visibleIn(null),false);
+}
+for(const inside of [true,false]) {
+  const own=inside?'r1x4xq':'s1', room=inside?'s1':'r1x4xq';
+  const pose={x:3,y:0,z:0,yaw:Math.PI/2};
+  st.metro={net:{room:own,x:0,y:0,z:0},adjacent:{room,pose,inside}};
+  receive(['c100x100y0','mw'+room]);
+  online.update(.1);
+  assert.ok(online.peers()[0].shown);
+  st.metro.adjacent=null;
+  online.update(.1);
+  assert.ok(!online.peers()[0].shown);
+}
+receive(['c100x100y0','mw']);
+assert.equal(visibleIn(null),true);
+assert.equal(visibleIn('s1'),false);
+receive(null);
+console.log('[PASS] subway peers share only their station or carriage');
+
+// A scheduled flight uses one local room despite missed simulation ticks.
+// Two departures can reuse a flight number without sharing passengers.
+st.metro=null;
+{
+  let now=1800000150000;
+  const origin=airports[0], [t1,t2]=origin.terminals;
+  const flight=(who,t=t1,when=now)=>passengerTrip(who,origin,t,schedule(origin,t,when),()=>{},{now:()=>now});
+  const other={mode:'walk',pos:new THREE.Vector3()};
+  const second=createOnline({THREE,st:other,scene:new THREE.Scene(),COLORS:['#778899'],makePerson:()=>new THREE.Group()});
+  const later=flight(other,t1,now+20*period*1000);
+  st.airRide=flight(st);
+  other.airRide=flight(other);
+  assert.equal(later.run.number,st.airRide.run.number);
+  assert.notEqual(later.net.room,st.airRide.net.room);
+  assert.notEqual(flight(other,t2).net.room,st.airRide.net.room);
+  const {look}=second._encode();
+  assert.match(look[1],/^mwjet[a-z0-9]{1,11}$/);
+  assert.equal(online._encode().look[1],look[1]);
+  receive(look,['A','B']);
+  const members=()=>online.peers().filter(e=>e.aboard).length;
+  online.update(.1);
+  assert.equal(members(),2);
+  assert.ok(online.peers().every(e=>!e.shown),'no airborne pedestrians');
+  const plate=()=>scene.getObjectByName('mp-peers').children.find(o=>o.isSprite);
+  assert.ok(plate());
+  const step=who=>who.airRide.step(.1,scene,()=>new THREE.Group(),{},new THREE.Vector3());
+  now=st.airRide.run.at*1000;
+  for(let i=0;i<120;i++){now+=100;step(st);}
+  step(other);
+  assert.equal(other.airRide.elapsed,12);
+  const mine=st.airRide.seats;
+  assert.equal(mine.mine.label,'12C');
+  assert.ok(mine.choose(seats.at(-1)));
+  assert.equal(st.airRide.net.x,seats.length);
+  assert.equal(online._encode().look[1],look[1],'seat changes preserve the flight and avatar tokens');
+  assert.deepEqual(st.pos.toArray(),other.pos.toArray());
+  now+=91000;
+  step(st);step(other);online.update(.1);
+  assert.equal(st.airRide.stage,'cruise');
+  assert.deepEqual(st.pos.toArray(),other.pos.toArray());
+  assert.equal(plate().position.x,st.pos.x);
+  now-=1500;step(other);
+  assert.equal(other.airRide.elapsed,103,'a clock adjustment never rewinds the aircraft');
+  other.airRide=later;
+  receive(second._encode().look);
+  online.update(.1);
+  assert.equal(members(),0);
+  assert.ok(!plate());
+  receive(look);online.update(.1);
+  assert.equal(members(),1);
+  receive(null);online.update(.1);
+  assert.ok(!plate());
+  st.airRide=null;
+  receive(look);online.update(.1);
+  assert.ok(!online.peers()[0].shown,'a flying passenger does not appear on the ground');
+  receive(['c100x100y0','mw']);online.update(.1);
+  assert.ok(online.peers()[0].shown,'peers reappear after arrival');
+  receive(null);
+  console.log('[PASS] scheduled flight sharing, clock catch-up, room isolation and arrival');
+}
+
+// Two independent passengers follow one real pose, not the scheduled curve.
+// All coordinates here are in the same units as a decoded room snapshot.
+{
+  const field=airports[0],t=field.terminals[0];
+  const run=schedule(field,t,1800000150000);
+  let ms=run.at*1000;
+  const ground=7;
+  const car={id:'airliner',pitch:.25,roll:-.45};
+  const pilot={mode:'drive',car,pos:new THREE.Vector3(),airPilot:{run,gear:0,net:{}}};
+  const sender=createOnline({THREE,st:pilot,scene:new THREE.Scene(),COLORS:['#778899'],isAircraft:()=>true});
+  const passengers=[0,1].map(()=>{
+    const peers=new Map(), airCrew=aircrew(()=>true,peers);
+    const who={mode:'walk',pos:new THREE.Vector3(),airCrew};
+    const ride=who.airRide=passengerTrip(who,field,t,run,()=>{},{now:()=>ms});
+    const jet=new THREE.Group();
+    const step=()=>ride.step(.1,scene,()=>jet,{},new THREE.Vector3(),()=>ground);
+    return {who,peers,ride,jet,step};
+  });
+  const [a,b]=passengers;
+  pilot.airPilot.net.room=a.ride.net.room;
+  const pilotLook=sender._encode().look;
+  assert.equal(pilotLook[1],'ma'+a.ride.net.room);
+  assert.ok(pilotLook[1].length<=16);
+  for(let gear=0;gear<=3;gear++)assert.deepEqual(attitude(flightPose(car,gear)),{gear,pitch:.25,roll:-.45});
+  for(let gear=0;gear<=3;gear++)assert.deepEqual(attitude(flightPose(car,gear,seats.length)),{gear,pitch:.25,roll:-.45,seat:seats.length});
+  const peer={id:'pilot',name:'Alex',has:true,flight:a.ride.net.room,received:performance.now(),
+    tx:1200,ty:400,tz:3300,tyaw:1.9,attitude:attitude(flightPose(car,0))};
+  for(const rider of passengers){
+    rider.peers.set(peer.id,peer);
+    rider.step();
+    assert.equal(rider.ride.stage,'manual');
+    assert.deepEqual(rider.who.pos.toArray(),[1200,400,3300]);
+    assert.equal(rider.jet.rotation.x,-.25);
+    assert.equal(rider.jet.rotation.z,-.45);
+    assert.ok(!rider.ride.canExit);
+    rider.ride.leave();rider.step();
+    assert.ok(rider.who.airRide);
+  }
+  ms+=600000;
+  peer.tx+=550;
+  a.step();b.step();
+  assert.equal(a.who.pos.x,1750,'the scheduled landing does not interrupt the pilot');
+  b.peers.clear();
+  b.step();assert.ok(b.who.airRide,'brief packet loss');
+  for(let i=0;i<22 && b.who.airRide;i++)b.step();
+  assert.ok(!b.who.airRide && b.who.airBail && !b.jet.parent);
+  peer.ty=ground;
+  peer.attitude=attitude(flightPose({pitch:0,roll:0},3));
+  a.step();assert.ok(a.ride.canExit);
+  a.ride.leave();a.step();
+  assert.ok(!a.who.airRide && a.who.onGround && !a.jet.parent);
+}
+console.log('[PASS] manual airliner, two passengers, pilot loss and disembarkation');
+
+// Exercise the same seated double and seat anchor used by the live peer loop.
+{
+  const av=await sender.makeDouble(outfit);
+  const jet=new THREE.Group(), root=new THREE.Group(), person=new THREE.Group();
+  const label=new THREE.Group();
+  root.add(person,av.obj,label);
+  const e={av,root,person,label,legs:{}};
+  const seat=seats.find(s=>s.label==='16D');
+  jet.position.set(-46000,320,13000);
+  jet.rotation.set(-.18,1.3,.55,'YXZ');
+  for(let i=0;i<3;i++)seatPeer(e,seat,{model:jet},.1);
+  assert.ok(root.position.distanceTo(jet.localToWorld(new THREE.Vector3(seat.x,3.45,15.7-seat.z)))<1e-6);
+  assert.ok(root.quaternion.angleTo(jet.quaternion)<1e-6);
+  assert.ok(e.seated==='16D' && !label.visible);
+  const y=av.obj.position.y;
+  jet.rotation.set(0,0,0);
+  seatPeer(e,seat,{model:jet},.1);
+  assert.ok(Math.abs(av.obj.position.y-y)<.025,'seat height stays stable during a bank');
+  standPeer(e);
+  assert.ok(!e.seated&&label.visible);
+  av.dispose();
+  console.log('[PASS] Occupied seat follows aircraft attitude and restores peer visibility');
+}

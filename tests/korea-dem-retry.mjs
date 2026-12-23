@@ -42,7 +42,16 @@ globalThis.fetch = async url => {
 // 캔버스 흉내: createImageBitmap(blob) -> RGBA, drawImage 가 그대로 담고 getImageData 가 돌려줌
 const canvasOn = () => {
   globalThis.createImageBitmap = async blob => { const p = PNG.sync.read(Buffer.from(await blob.arrayBuffer())); return { data: p.data, close() {} }; };
-  globalThis.OffscreenCanvas = class { getContext() { let d = new Uint8ClampedArray(256 * 256 * 4); return { clearRect() { d.fill(0); }, drawImage(b) { d = new Uint8ClampedArray(b.data); }, getImageData() { return { data: d }; } }; } };
+  globalThis.OffscreenCanvas = class {
+    constructor(width, height) { this.width = width; this.height = height; }
+    getContext(...args) {
+      // The same streamer also paints a sign atlas. Only the 256 px
+      // Terrarium tiles use this image decoder.
+      if (this.width !== 256 || this.height !== 256) return document.createElement('canvas').getContext(...args);
+      let d = new Uint8ClampedArray(256 * 256 * 4);
+      return { clearRect() { d.fill(0); }, drawImage(b) { d = new Uint8ClampedArray(b.data); }, getImageData() { return { data: d }; } };
+    }
+  };
 };
 let T = 1e12; Date.now = () => T;
 const mk = async () => { const kr = createKoreaStreamer({ scene: null, manifest: man, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() }); await kr.readyP; return kr; };
@@ -151,6 +160,6 @@ assert.ok(/if \(!cur\.fast \|\| lSpd > 28 \|\| \(!cur\.groundChanged && krMod\?\
   assert.equal(overviews, 2);
   console.log('[PASS] Yudalsan visible terrain and walking height', fallback, peak);
 }
-for (const s of [rd('src/korea-stream.js'), st, rd('tests/korea-dem-retry.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
+for (const s of [rd('public/app-ext/korea-stream.js'), st, rd('tests/korea-dem-retry.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 console.log(`[PASS] korea DEM retry: a tile built while a terrarium request failed (Mokpo Yudalsan, shots-1214-y: overview 16 m on a 199 m hill) is recorded, waits ${DEM_RETRY_MS / 1000} s (doubling, up to ${DEM_RETRY_MAX / 1000} s) and builds the hill once the DEM loads; 404 and no-canvas are not misses; the streamer keeps such a tile fast, serves its cached build while waiting and upgrades it after`);
 process.exit(0);

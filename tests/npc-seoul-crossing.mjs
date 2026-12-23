@@ -238,6 +238,26 @@ let plazaLow = false;
 let setupMs = 0;
 const setupClock = hongdae && mock.method(performance, 'now', () => setupMs += .04);
 const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, streamer, coll, st, env, weather, () => weatherRun || plazaLow, () => {});
+// Do not advance the frame between a confirmed crossing and these checks.
+const destination = { x: 24000, z: -86000 };
+function checkArrival() {
+  streamer.korea = { north: { has: (x,z) => x === destination.x && z === destination.z } };
+  npc.onTeleport(st.pos);
+  assert.equal(npc.inNorth, false);
+  const residents = npc.citizens;
+  npc.onTeleport(destination);
+  assert.equal(npc.inNorth, true);
+  assert.equal(npc.active.length + npc.crowd.length, 0);
+  assert.equal(npc.nearest, null);
+  assert.ok(npc.meshes.every(m => !m.visible && !m.count));
+  assert.equal(npc.openDrawer(), false);
+  assert.equal(npc.interactNearest(), false);
+  delete streamer.korea;
+  npc.onTeleport(st.pos);
+  assert.equal(npc.inNorth, false);
+  assert.equal(npc.citizens, residents);
+}
+if (!process.argv[2]) checkArrival();
 await npc.readyPromise;
 
 globalThis.__game.traffic = T;
@@ -1056,6 +1076,20 @@ if(hongdae){
 }
 
 for (let i=0; i<100; i++) step();
+if (!process.argv[2]) {
+  // No renderer has cleared the pending ranges in these 100 frames.
+  // The last complete batch must replace, not append to, earlier writes.
+  const visible = npc.meshes.filter(m => m.visible);
+  assert.ok(visible.some(m => m.count > 0 && m.count < m.instanceMatrix.count));
+  for (const m of visible) {
+    const { aAnim, aFade, aLk } = m.geometry.attributes;
+    for (const a of [m.instanceMatrix, m.instanceColor, aAnim, aFade, ...(aLk ? [aLk] : [])]) {
+      assert.ok(a.version > 0);
+      const ranges = m.count === a.count ? [] : [{ start: 0, count: m.count * a.itemSize }];
+      assert.deepEqual(a.updateRanges, ranges);
+    }
+  }
+}
 const chains=npc.walkNets.flatMap(n=>n.chs);
 const end=(c,e)=>e ? c.p.slice(-2) : c.p.slice(0,2);
 const order=new Map(chains.map((c,i)=>[c,i]));
@@ -1093,6 +1127,9 @@ if (alley || survey) {
     const [b,v,cross]=hop, [x,z]=end(a,e);
     const dx=b.p[v*2]-x,dz=b.p[v*2+1]-z,d=Math.hypot(dx,dz);
     assert.ok(b.c<=4 && !cross && v>0 && v<b.p.length/2-1 && d>0 && d<=5 && (b.n0.length||b.n1.length));
+    const tx=b.p[v*2],tz=b.p[v*2+1];
+    assert.ok(coll.crossingPaved([x,z,coll.sidewalkAt(x,z)],[tx,tz,coll.sidewalkAt(tx,tz)],true),
+      'the entire alley exit stays on the pavement between samples');
     for (let i=0,n=Math.ceil(d/.1),y0=coll.sidewalkAt(x,z);i<=n;i++) {
       const u=x+dx*i/n,w=z+dz*i/n,y=coll.sidewalkAt(u,w);
       assert.ok(Math.abs(y-y0)<.2 && cAt(u,w)!==3 && !coll.push({x:u,z:w},.4,y),'continuous pavement to the corner');
@@ -1369,6 +1406,45 @@ if (alleyCross) {
     assert.ok(!coll.inTrafficLane(q.x,q.z,q.y) && !coll.push({x:q.x,z:q.z},.29,q.y));
   }
   assert.ok(q.d===-1 && (q.x-sx)*dx+(q.z-sz)*dz<0,'recover along the previous leg');
+
+  // The opposite corner on the next block used to send walkers across
+  // 1.3 m of unmarked lane. Follow the original link in both directions.
+  const near=(c,e,x,z)=>{
+    const [u,v]=end(c,e);
+    return Math.hypot(u-x,v-z)<.02;
+  };
+  const a=chains.find(c=>c.c<=4 && (near(c,0,4683.97,7909.13)||near(c,1,4683.97,7909.13)));
+  assert.ok(a);
+  const e=near(a,0,4683.97,7909.13)?0:1;
+  const out=(e?a.n1:a.n0).find(([b,f])=>near(b,f,4673.92,7918.34));
+  assert.ok(out?.[3],'the corner has a marked route');
+  const [b,f]=out, back=(f?b.n1:b.n0).find(t=>t[0]===a && t[1]===e);
+  assert.ok(back?.[3],'the original return path still exists');
+  assert.deepEqual(back[3],[...out[3].slice(2),...out[3].slice(0,2)]);
+  st.pos.set(4684,hAt(4684,7909),7909);
+  for(let i=0;i<20;i++) step();
+  for (const [path,side,link] of [[a,e,out],[b,f,back]]) {
+    const {actor}=atEnd(path,side,link,'corner');
+    npc.crowd.length=npc.active.length=0;
+    npc.crowd.push(actor);
+    const [gx,gz]=end(link[0],link[1]);
+    let waited=false, crossed=false, arrived=false;
+    for(let i=0;i<1200 && !arrived;i++) {
+      const {x,z}=actor;
+      npc.update(.05,st.pos,env.tod,'clear');
+      T.update(.05,st.pos,null,npc);
+      assert.ok(npc.crowd.includes(actor) && Math.hypot(x-actor.x,z-actor.z)<.1);
+      const mark=stripe(actor.x,actor.z);
+      assert.ok(mark>=2 && !coll.push({x:actor.x,z:actor.z},.4,actor.y),'stay on paint or pavement');
+      if(actor.xg) { assert.equal(mark,3); waited=true; }
+      if(coll.inTrafficLane(actor.x,actor.z,hAt(actor.x,actor.z))) {
+        assert.ok(waited && actor._crossWalk && mark===2);
+        crossed=true;
+      }
+      arrived=actor.ch===link[0] && Math.hypot(actor.x-gx,actor.z-gz)<.35;
+    }
+    assert.ok(crossed && arrived,'wait on the kerb and finish at the same destination');
+  }
 
   console.log('[PASS] From a Gangnam alley across the junction at 20 Hz',{reached,held,start,finish,road});
   process.exit(0);
@@ -1661,5 +1737,15 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
   assert.match(again.gl,delay>200?/걸을까요/:request==='askCheer'?/저도 기운/:request==='askQuiet'?/편했어요/:/혼자 웃었어요/);
 }
 console.log('[PASS] Friends match a real W-key walk, wait for a reply and remember the outcome');
-if (!process.argv[2]) await checkParkWalks();
+if (!process.argv[2]) {
+  // Rebuild the street roster after the one-friend walk above.
+  st.pos.set(X,hAt(X,Z),Z);
+  npc.update(1/30,st.pos,env.tod,'clear');
+  assert.ok(npc.active.length && npc.crowd.length && npc.meshes.some(m => m.visible && m.count));
+  checkArrival();
+  npc.update(1/30,st.pos,env.tod,'clear');
+  assert.ok(npc.active.length && npc.crowd.length);
+  console.log('[PASS] Citizen region at arrival before and after loading');
+  await checkParkWalks();
+}
 process.exit(0);

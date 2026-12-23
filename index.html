@@ -19,6 +19,61 @@
       if (a) { S.setItem('koop.app', a); document.documentElement.classList.add('koop-app', 'koop-' + a); window.__koopApp = a; }
     } catch {} })();
   </script>
+  <script>
+    // 지난 페이지가 어떻게 끝났는지 기기에만 남긴다(koop.ends, 최근 20건, 좌표 없이 동네 이름만). 휴대폰 브라우저는 메모리가 모자라면
+    // 아무 신호 없이 페이지를 닫고 다시 불러온다. pagehide 없이 끝난 페이지가 그 경우라, 놀던 중이었다면 같은 자리에서 저절로 잇는다.
+    (() => { try {
+      const S = sessionStorage, W = window, D = document, K = 'koop.run', t0 = Date.now();
+      const read = (s, k) => { try { return JSON.parse(s.getItem(k)); } catch { return null; } };
+      const note = (why, r) => { try {
+        const a = read(localStorage, 'koop.ends') || [];
+        a.push({ at: new Date().toISOString().slice(0, 19), why, sec: Math.round((r.t - r.t0) / 1e3), play: !!r.play, tex: r.tex, geo: r.geo, heap: r.heap, build: r.build,
+          ch: r.ch, scr: r.scr, lean: r.lean, n: r.n });
+        localStorage.setItem('koop.ends', JSON.stringify(a.slice(-20)));
+      } catch {} };
+      // 휴대폰 브라우저가 노는 중에 페이지를 닫았으면 메모리가 모자랐다고 보고, 다음 판은 한 단계 가볍게 연다: 도시를 올려 두는
+      // 범위와 청크 워커를 줄인다(src/streamer.js). 두 단계까지이고, 사흘 동안 다시 닫히지 않으면 한 단계씩 되돌린다. ?lean=0..2로 시험.
+      const phone = matchMedia('(pointer: coarse)').matches, L = 'koop.lean', DAYS = 3 * 864e5, was = read(localStorage, L);
+      let lean = phone ? was?.n | 0 : 0;
+      const keep = n => { lean = W.__koopLean = n; try { n ? localStorage.setItem(L, JSON.stringify({ n, until: Date.now() + DAYS })) : localStorage.removeItem(L); } catch {} };
+      const lighter = from => { if (phone) { keep(Math.min(2, from + 1)); W.__koopLeaner = 1; } };
+      W.__koopLean = lean; W.__koopFull = () => keep(0); // 화질을 직접 고르면 원래 범위로
+      if (lean && !(t0 < was.until)) keep(lean - 1);
+      const old = read(S, K), run = { t0, t: t0, build: '', crashes: [] };
+      if (old && !old.end) {
+        const why = old.hid ? 'background' : 'closed-by-browser';
+        note(why, old);
+        run.crashes = (old.crashes || []).filter(t => t0 - t < 6e5);
+        if (!old.hid) { run.crashes.push(t0); if (old.t - old.t0 > 5e3) lighter(old.lean | 0); }
+        // 10분 안에 세 번째면 저절로 시작하지 않고 그 자리만 골라 둔다. 켜자마자 다시 닫히는 고리를 끊는다.
+        if (old.play && old.lat && t0 - old.t < (old.hid ? 36e5 : 3e5) && !S.getItem('koop.resume'))
+          S.setItem('koop.resume', JSON.stringify({ lat: old.lat, lon: old.lon, t: t0, go: run.crashes.length < 3 }));
+      }
+      const ask = new URLSearchParams(location.search).get('lean'); if (ask) W.__koopLean = lean = Math.min(2, ask | 0);
+      const save = () => { try { S.setItem(K, JSON.stringify(run)); } catch {} };
+      const at = W.__koopRun = () => {
+        const g = W.__game, P = g?.st?.pos, O = g?.manifest?.origin, I = g?.renderer?.info;
+        run.t = Date.now(); run.hid = D.hidden;
+        run.build ||= D.querySelector('script[data-build]')?.dataset.build || '';
+        run.play = !!P && D.getElementById('loading')?.style.display === 'none';
+        if (run.play && O && isFinite(P.x) && isFinite(P.z)) { run.lat = +(O.lat - P.z / O.kz).toFixed(5); run.lon = +(O.lon + P.x / O.kx).toFixed(5); }
+        if (I) { run.tex = I.memory.textures; run.geo = I.memory.geometries; }
+        run.lean = W.__koopLean; run.ch = g?.streamer?.committedCount; run.scr = innerWidth + 'x' + innerHeight + '@' + (g?.renderer?.getPixelRatio?.() || devicePixelRatio);
+        if (run.play) run.n = read(localStorage, 'seoulworld.lastpos.v1')?.n;
+        run.heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : undefined;
+        save(); return run;
+      };
+      at(); setInterval(() => { if (!D.hidden) at(); }, 3e3);
+      D.addEventListener('visibilitychange', at);
+      addEventListener('pagehide', () => { run.end = 1; save(); });
+      addEventListener('pageshow', e => { if (e.persisted) { delete run.end; at(); } });
+      addEventListener('webglcontextlost', () => {
+        const r = at(); note('graphics-lost', r);
+        if (r.play && !r.hid) lighter(lean); // 보고 있는데 그래픽을 빼앗겼다면 이것도 메모리가 모자란 것이다
+      }, true);
+      W.__koopEnd = why => note(why, at());
+    } catch {} })();
+  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <script>
     // 언어: English가 기본, 한국어는 한 번 눌러 전환 (저장된 선택 우선, ?lang=ko|en 주소로도 고름)
@@ -108,8 +163,11 @@
       font-size: 12.5px; font-weight: 700; line-height: 16px; letter-spacing: normal;
       white-space: normal; text-align: center; overflow-wrap: anywhere;
     }
-    #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=ride] .ride { display: inline-flex; }
-    #keys .k-hint b:not(:first-child) { margin-left: 5px; }
+    #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=boat] .boat, #keys[data-mode=ride] .ride { display: inline-flex; }
+    #keys .k-hint b:not(:first-child), #keys .k-brake b { margin-left: 5px; }
+    #keys .k-brake { display: contents; }
+    /* 좁은 창에서는 속도계를 덮지 않게 접는다. 단축키 창의 조작 탭에는 남는다. */
+    @media (max-width: 799px) { #keys .k-brake { display: none; } }
     #keys-toggle::after, #more-btn::after { content: ""; width: 5px; height: 5px; margin: 2px 2px 0 3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
     #more-btn::after, #keys-toggle[aria-expanded=true]::after { transform: rotate(135deg); margin-block: -3px 0; }
     #more-btn[aria-expanded=true]::after { transform: rotate(-45deg); margin-block: 2px 0; }
@@ -386,8 +444,9 @@
   <div id="keys" class="glass" data-mode="walk">
     <button type="button" class="k-tab" id="keys-toggle" aria-controls="keys-pop" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M4 8h.2M8 8h.2M12 8h.2M16 8h.2M6 12h8"/></svg>단축키</button>
     <span class="k-hint walk"><b>WASD</b>이동 <b>Shift</b>달리기 <b>Space</b>점프 <b>F</b>상호작용</span>
-    <span class="k-hint drive"><b>WASD</b>운전 <b>F</b>내리기</span>
+    <span class="k-hint drive"><b>WASD</b>운전 <span class="k-brake"><b>Space</b>핸드브레이크</span> <b>F</b>내리기</span>
     <span class="k-hint fly"><b>Space/C</b>상승,하강 <b>Shift</b>가속</span>
+    <span class="k-hint boat"><b>WASD</b>운전 <b>Shift</b>부스트 <b>F</b>내리기</span>
     <span class="k-hint air"><b>WASD</b>조종 <b>Space/C</b>상승,하강</span>
     <span class="k-hint ride"><b>B</b>내리기</span>
     <div id="keys-pop" hidden>
@@ -637,6 +696,7 @@
       </section>
       <section><h3>그래픽과 소리</h3>
         <div class="ui-row"><div><b id="pref-1">그래픽 화질</b><small>자동은 끊기면 알아서 낮춥니다</small><small id="pref-traffic" hidden></small><small class="ui-kb-only" id="cinema-hint" hidden>반사와 조명이 정교해져 GPU 사용량이 늘어납니다</small></div><div class="ui-seg" data-s="q"><button type="button" data-v="">자동</button><button type="button" data-v="low">낮음</button><button type="button" data-v="med">보통</button><button type="button" data-v="high">높음</button><button type="button" data-v="ultra" class="ui-app-only">최고</button><button type="button" class="ui-kb-only" data-v="cinematic">시네마틱</button></div></div>
+        <div class="ui-row" id="ui-next" hidden><div><b id="pref-next">새 그래픽 (시험)</b><small>WebGPU로 그립니다. 바꾸면 있던 자리에서 다시 열리고, 이 기기에서 더 느리면 다음부터 지금 그래픽으로 엽니다</small></div><button type="button" class="ui-tog" aria-labelledby="pref-next" data-a="next"><i></i></button></div>
         <div class="ui-row" id="ui-sky" hidden>
           <div><b id="pref-2">시간대 고정</b><small>혼자 할 때 하늘과 조명을 고정합니다. 시민의 일과는 계속됩니다.</small></div>
           <div class="ui-seg" role="group" aria-label="시간대 고정">
@@ -792,7 +852,9 @@
       // 22차 비평: 영어 화면의 자리는 HUD처럼 작은 단위부터 쉼표로 ('Yeon-dong, Jeju-si'). 한국어는 그대로 '제주시 연동'
       const plH = pl => { const w = String(pl || '').trim().split(/\s+/).filter(Boolean); return (window.__i18n?.on && w.length > 1 && w.every(x => /(?:시|군|구|읍|면|동|리|가)$/.test(x)) ? w.slice().reverse() : [w.join(' ')]).map(x => '<span data-pl>' + esc0(x) + '</span>').join(', '); };
       const stLabel = () => { if (bs?.cont) stBtn.innerHTML = '<span>이어서 살기:</span> <span data-pn>' + esc0(bs.nm) + '</span> (' + plH(bs.pl) + ', ' + hm(bs.h) + ')'; else stBtn.textContent = '누군가의 하루 살아보기'; ctaEl?.classList.toggle('cont', !!bs?.cont); };
-      if (!navigator.webdriver && qp0.get('spawn') !== 'default' && !qp0.get('lat')) {
+      // 로컬 PC 인물 저장을 열 때만 자동 검사 창에서도 원래 이어하기와 시민 선택을 쓴다.
+      // The local PC launcher opts into the existing continuation and citizen picker.
+      if ((!navigator.webdriver || (location.hostname === '127.0.0.1' && qp0.get('spawn') === 'life')) && qp0.get('spawn') !== 'default' && !qp0.get('lat')) {
         // 풀 받기가 5초를 넘으면(느린 휴대폰 망) 부팅은 서울대입구역으로 먼저 가고, 풀이 늦게 오면 그때 시민을 골라 고르기 칸을 띄운다
         // (main.js가 window.__bootSpawn을 시작 버튼 때 다시 읽고, npc-spawn.js가 그 사람의 역 출구로 옮긴다)
         const poolP = fetch(new URL('data/npc/spawn-pool.json', document.baseURI)).then(r => r.json()).then(P => (window.__spawnPool = P));
@@ -928,6 +990,7 @@
       // 새 버전으로 '이 자리에서 다시 불러오기'를 한 직후(5분 안, 한 번만): 아까 있던 곳에서, 게임 중이었다면 로딩이 끝나자마자 저절로 시작
       let rs = null; try { rs = JSON.parse(sessionStorage.getItem('koop.resume')); sessionStorage.removeItem('koop.resume'); } catch {}
       if (rs && !(Date.now() - rs.t < 3e5)) rs = null;
+      window.__koopResume = rs; // 시작 전에 다른 렌더러로 넘어가면 다시 남긴다 (src/webgpu/guard.js)
       if (inKR(qlat, qlon)) { manual = true; setPick(qlat, qlon, qp.get('label') || '', false); }
       else if (rs && inKR(rs.lat, rs.lon)) { manual = true; setPick(rs.lat, rs.lon, '아까 있던 곳', false); }
       if (rs && rs.go) new MutationObserver((_, o) => { if (stBtn.style.display === 'block') { o.disconnect(); setTimeout(() => stBtn.click(), 50); } }).observe(stBtn, { attributes: true, attributeFilter: ['style'] });
@@ -1004,8 +1067,8 @@
         ]],
         ctrl: ['기본 조작 / 도움말', 'CONTROLS', [
           ['시점 둘러보기', '드래그'], ['마우스 잠금', '우클릭'], ['커서 풀기 / 닫기', 'Esc', 'Escape', 1],
-          ['이동', 'WASD'], ['달리기 / 니트로', 'Shift'],
-          ['점프 / 드리프트', 'Space'], ['이 막대 숨기기', 'H', 'KeyH', 1],
+          ['이동', 'WASD'], ['달리기 / 부스트', 'Shift'],
+          ['점프 / 핸드브레이크', 'Space'], ['이 막대 숨기기', 'H', 'KeyH', 1],
           ['전체 도움말', 'F1', 'F1', 1], ['사진 모드', 'F2', 'F2', 1], ['메뉴, 설정', 'Esc'],
         ]],
       };
@@ -1169,25 +1232,38 @@
       (function w(n) { const G = window.__game; if (G && G.st) { (G.phoneApps ||= []).push(app); if (document.querySelector('.ph-hb')) G.phone?.().then(p => p.addApp?.(app), () => {}); if (auto) setTimeout(() => load().catch(() => {}), 20000); } else if (n < 400) setTimeout(() => w(n + 1), 1500); })(0);
     })();
   </script>
+  <script>
+    // WebGPU 화면에서 넘어온 경우에만 받는다 (public/lib/come-back.js)
+    try { if (sessionStorage.getItem('seoulworld-rpg.back.v1')) import(new URL('lib/come-back.js', document.baseURI).href).then(m => m.comeBack()).catch(() => {}); } catch {}
+  </script>
+  <script>
+    // 속도 표시와 비교 (public/app-ext/speed-card.js): 새 그래픽 시험 페이지, ?meter=1, 비교가 이어질 때만 받는다
+    try { if (window.__koopClassic || /[?&]meter=1\b/.test(location.search) || sessionStorage.getItem('seoulworld-rpg.speed.v1')) import(new URL('app-ext/speed-card.js', document.baseURI).href).then(m => { window.__koopSpeed = m.speedCard(); }).catch(() => {}); } catch {}
+  </script>
   <script type="module" src="/src/main.js"></script>
   <script>
     // 배포 도중에 열려 있던 탭: 메모리의 옛 코드가 새 형식 청크, 지형 타일을 받으면 땅과 도로가 빠진다.
-    // 청크나 지형을 못 풀었을 때(streamer가 koop:skew를 보냄)만 새 빌드인지 보고 지금 자리로 다시 불러온다.
+    // 청크나 지형을 못 풀었을 때(streamer가 koop:skew를 보냄), 같은 오류가 프레임마다 되풀이될 때, 모듈을 못 불러올 때만 새 빌드인지 본다.
+    // 놀이 중에는 절대 저절로 다시 불러오지 않고 누르면 옮겨 가는 알림만 띄운다. 새 배포 31초 뒤 놀던 화면이 처음부터 다시 로딩됐다(2026-12-23 사용자 아이폰).
     // 10분 넘게 숨겨졌다 돌아왔을 때는 저절로 다시 불러오지 않는다: 배포가 몇 분마다 있어 폰에서 앱을 잠깐 바꿨다 오면
     // 로딩이 처음부터 다시 시작됐다(2026-12-12 사용자 아이폰). 옛 해시 JS는 pages-keep-assets가 남겨 두므로 옛 탭도 계속 돈다.
     // 대신 누르면 다시 불러오는 작은 알림만 띄운다.
     (() => {
       const cur = document.querySelector('script[type="module"][src*="assets/"]')?.getAttribute('src');
       if (!cur) return;
+      // 번들 밖 모듈과 데이터만 바뀐 배포도 새 빌드다 (scripts/vite-public-modules.mjs의 data-build)
+      const id = document.querySelector('script[data-build]')?.dataset.build;
       const busy = [0, 0]; let hidAt = 0;
       const en = () => document.documentElement.lang === 'en';
       const go = () => {
-        const q = new URLSearchParams(location.search), g = window.__game, P = g && g.st && g.st.pos;
+        const g = window.__game, P = g && g.st && g.st.pos;
+        window.__koopEnd?.('new-version');
         // 지금 자리는 주소(?lat)가 아니라 sessionStorage에 한 번만 남긴다. 주소에 남기면 그 뒤 새로고침마다 빙의 고르기와 랜덤 시민 시작이 꺼졌다.
         // 다시 불러온 페이지는 로딩이 끝나면 저절로 시작해 그 자리로 가고, 깃든 시민은 npc-ui가 저장값으로 되살린다
         const O = g && g.manifest && g.manifest.origin, on = document.getElementById('loading')?.style.display === 'none';
         try { if (on && P && O && isFinite(P.x)) sessionStorage.setItem('koop.resume', JSON.stringify({ lat: +(O.lat - P.z / O.kz).toFixed(5), lon: +(O.lon + P.x / O.kx).toFixed(5), t: Date.now(), go: 1 })); } catch {}
-        location.replace(location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+        // reload는 캐시에 남은 옛 index.html 대신 서버에 새로 묻는다
+        location.reload();
       };
       // 알림 자리는 이미 있는 #toast를 빌려 쓴다(화면 겹침 0 규칙). 10초 동안만 누를 수 있다.
       const offer = () => {
@@ -1200,16 +1276,27 @@
         const k = force ? 1 : 0; if (busy[k]) return; busy[k] = 1; setTimeout(() => { busy[k] = 0; }, 6e4);
         try {
           const t = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '');
-          const m = t.match(/<script[^>]*type="module"[^>]*src="([^"]*assets\/[^"]+)"/), nx = m && m[1];
-          if (!nx || nx === cur) return;
-          if (!force) { offer(); return; }
+          // 새 렌더러가 기본이 되면 페이지 하나에 시작 스크립트가 둘이다 (scripts/webgpu-page.mjs)
+          const m = [...t.matchAll(/<script[^>]*type=\\?"module\\?"[^>]*src=\\?"([^"]*assets\/[^"\\]+)/g)].map(x => x[1]), ni = t.match(/data-build="([^"]+)"/)?.[1], nx = m[0] && m[0] + ' ' + ni;
+          if (!nx || ni === id && m.includes(cur)) return;
+          // 로딩이 막 시작됐을 때만 바로 옮겨 간다. 한참 기다린 화면이나 놀던 화면은 되돌리지 않는다.
+          const playing = () => document.getElementById('loading')?.style.display === 'none';
+          if (!force || playing()) { offer(); return; }
+          if (performance.now() > 8e3) { const w = setInterval(() => { if (playing()) { clearInterval(w); setTimeout(offer, 4e3); } }, 2e3); return; }
           if (sessionStorage.getItem('koop.skew') === nx) return;
           sessionStorage.setItem('koop.skew', nx);
-          const tt = document.getElementById('toast'); if (tt) { tt.textContent = en() ? 'A new version is out. Reloading here.' : '새 버전이 나와 이 자리에서 다시 불러옵니다.'; tt.style.display = 'block'; tt.style.opacity = 1; }
-          setTimeout(go, 1200);
+          go();
         } catch {}
       };
       addEventListener('koop:skew', () => check(1));
+      // 배포 뒤 10분 동안 브라우저는 옛 index.html을 다시 쓸 수 있다. 옛 코드가 새 데이터를 받으면 가로수가 통째로 사라졌다(2026-12-22).
+      // 시작할 때 작은 번호 파일로 확인하고, 새 빌드가 있으면 놀이를 시작하기 전에 옮겨 간다.
+      if (id) fetch((location.pathname.split('/').pop() || 'index.html') + '.id', { cache: 'no-store' }).then(r => r.ok ? r.text() : id)
+        .then(now => { if (now.trim() !== id) check(1); }).catch(() => {});
+      // 새 빌드가 있을 때만, 빌드마다 한 번만 다시 불러온다. 같은 빌드의 버그라면 그대로 둔다.
+      let last = '', same = 0;
+      addEventListener('error', e => { if (!e.message) return; same = e.message === last ? same + 1 : 1; last = e.message; if (same === 30) check(1); });
+      addEventListener('unhandledrejection', e => { if (/dynamically imported module|importing a module script|does not provide an export|import .*not found/i.test(e.reason?.message)) check(1); });
       document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 6e5) { hidAt = 0; check(0); } });
     })();
   </script>

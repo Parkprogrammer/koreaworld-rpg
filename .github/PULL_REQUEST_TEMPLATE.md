@@ -4,6 +4,8 @@
 ## What changed
 <!-- A place, building color, campus, asset or code change. Coordinates or a screenshot help review. -->
 
+Cost: <!-- What it adds for players: `none`, or measured draws, triangles, ms and MB, such as `+1 draw, +0.05 ms`. / 플레이어에게 더하는 비용: 없음 또는 잰 값 -->
+
 ## Checks
 - [ ] 작업을 마쳤고 이 PR은 일반 PR 상태입니다. / Work is complete and this PR is ready for review.
 - [ ] Reviewed `npm run ci:plan` and ran `npm run ci:related` for the changed features
@@ -12,7 +14,7 @@
 - [ ] New data or assets have a compatible license (MIT, CC0-1.0, CC-BY-4.0, ODbL-1.0) and no personal information
 
 ## UI/UX improvements and additions
-<!-- Applies even to a single control or a new screen. See AGENTS.md §6.1 and design-principle/README.en.md. -->
+<!-- Applies even to a single control or a new screen. See AGENTS.md §6.1 and design-principle/ui-ux/README.en.md. -->
 - [ ] Followed the KO-OP design principles and described the affected screens and input modes.
 - [ ] Ran `npm run ui:visual` manually for changed views. Embedded Before, After and Diff below, with both commit IDs, fixed conditions and an explanation of the changes.
 <!-- Repeat for each affected device and view. Replace placeholders with image URLs. -->

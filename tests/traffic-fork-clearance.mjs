@@ -7,7 +7,7 @@ import { setFleetSpecs } from '../src/fleet/specs.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
 import { createTrafficManager, turnOf } from '../src/traffic/index.js';
-import { sampleEdgeAt } from '../src/traffic/road-graph.js';
+import { mkEdge, sampleEdgeAt } from '../src/traffic/road-graph.js';
 import { laneOffset } from '../src/traffic/lanes.js';
 import { createAutopilot } from '../public/traffic-ext/autopilot.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
@@ -192,6 +192,32 @@ try {
     traffic.update(1/30, st.pos, null, npc);
     assert.ok(bus.active && bus.edge === exit && bus.lo > 0 && bus.lo + bus.wid/2 <= exit.w/2,
       'The turning bus must stay on its own carriageway past the bend');
+  }
+  // 왕십리에서 초록불에 함께 출발한 버스(북측 진입, 우회전)와 해치백(남측 진입, 좌회전). 상자 안에서야 서로를 알아채면
+  // 코를 맞대고 서고, 순번이 앞선 해치백이 버스를 뚫고 지나갔다(가장 깊이 2.3m). 버스가 정지선 앞에서 먼저 양보해야 한다.
+  {
+    const north = approaches[0].road, south = approaches[1].road, exits = traffic.graph.nodes[north.v][3].map(i => traffic.graph.edges[i]);
+    const left = exits.find(e => e.id === north.forkExit), right = exits.find(e => turnOf(north, e) === 2 && e !== left && e.id !== south.forkExit && e.v !== north.u);
+    assert.ok(left && right, 'The turning pair needs both exits');
+    const bus = traffic.agents.find(a => a.kind === 'blueBus'), hatch = traffic.agents.find(a => a.kind === 'hatch');
+    for (const a of traffic.agents) a.active = false;
+    const put = (a, e, nx, lane, turn, lo, bt, motion) => {
+      Object.assign(a, { active: true, edge: e, nf: e, rc: e, nx, n2: null, n2e: null, lane, turn, lo, cv: null, swT: 0, blockT: 0, rw: 0, bx: e.el, bt, sr: false, goR: null, _wr: null, _who: -1 });
+      a.motion.set(motion);
+    };
+    put(bus, north, right, 2, 2, 3.68, 1, [17.39, 2.65, 0, 5, 5065.27, 0, 564.42, -.12, .99]);
+    put(hatch, south, left, 0, 1, .23, 1.1, [19.46, 4.39, 0, 5, 5065.37, 0, 615.83, .59, -.81]);
+    let gap = Infinity, passed = 0;
+    for (let k = 0; k < 450; k++) {
+      for (const a of traffic.agents) if (a !== bus && a !== hatch) a.active = false;
+      traffic.update(1 / 30, st.pos, null, npc);
+      if (!bus.active || !hatch.active) break;
+      const dx = hatch.motion[4] - bus.motion[4], dz = hatch.motion[6] - bus.motion[6];
+      gap = Math.min(gap, Math.max(clearance(bus, hatch, dx, dz), clearance(hatch, bus, -dx, -dz)));
+      if (hatch.edge === left && hatch.motion[0] > 20) { passed = k; break; }
+    }
+    console.log('Wangsimni left turn past a waiting bus', { exit: right.id, gap, passed });
+    assert.ok(gap > .3 && passed, 'The bus must wait at its line until the left turn is clear, gap ' + gap);
   }
   // 노량진 두 고가 진출입로는 7.5m 상판에 있고 지상 보도와 높이가 다르다.
   for (const [x,z,bx,bz] of [[-3590,5608,-3348,5636],[-3228,5616,-2943,5455]]) {
@@ -546,7 +572,8 @@ try {
     const queued=place('taxi',5,westbound,nextWest,2,6.80,0,[2.90,10.83,0,5,-2174.03,0,9466.61,-.92,-.39]);
     const leaving=place('taxi',9,eastIn,slip,0,-5.34,turnOf(eastIn,slip),[92.24,16.3,0,5,-2046.09,0,9543.01,-.90,-.44]);
     let smallest=Infinity, entryStep=0;
-    for (let k=0;k<348;k++) {
+    // 운전자마다 속도가 달라(이 택시는 16.3이 아니라 15.6 m/s) 같은 거리를 지나는 데 0.5초를 더 준다.
+    for (let k=0;k<363;k++) {
       const m=leaving.motion, x=m[4],z=m[6];
       traffic.setSimTime(114+k/30);
       traffic.update(1/30,st.pos,null);
@@ -636,7 +663,8 @@ try {
         step=Math.max(step,Math.abs(car.lo-before));
         off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
         // 4초에서 4.8초로 옮김: 발진 가속도 2.6 m/s²(추정)로는 서 있는 트럭 옆을 지나기까지 조금 더 걸린다(트럭은 5초 동안 서 있다).
-        if (k===143) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
+        // 4.97초로 한 번 더 옮김: 발이 페달을 밟아 들어가는 만큼(0.1초 남짓) 출발이 부드럽다. 트럭이 아직 서 있는 마지막 순간이다.
+        if (k===149) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
         if (protruding && k===156) assert.ok(truck.lo>=t-.001);
       }
       console.log('Jangseungbaegi stopped truck',{kind,adjacent,protruding,gap,off,step,at4,end:car.motion[0]});
@@ -783,8 +811,8 @@ try {
         [51.939,14.7,0,0,3050.791,51.599,9442.797,.346,.938]);
       face(bus); face(suv);
       let gap=Infinity,off=0,yaw=0,step=0;
-      // 6초: 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
-      for (let k=0;k<180;k++) {
+      // 6.3초(큰 차 운전자는 평균보다 조금 느리다): 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
+      for (let k=0;k<190;k++) {
         const m=bus.motion,x=m[4],z=m[6],angle=m[9];
         traffic.setSimTime(180+(416+k)/30);
         traffic.update(1/30,st.pos,null);
@@ -831,13 +859,8 @@ try {
       for (let k=0;k<120;k++) traffic.update(1/30,st.pos,st.car.pos);
       assert.ok(car.active && car.edge===exit && car.motion[0]>6,'follow the departing player');
     }
-    // 여의도 짧은 좌회전 진입로. 11 m 버스가 차로 변경을 시작하자마자
-    // 적색에서 멈추면 뒤차는 안쪽 차로가 비었다고 보고 매 주기 앞질러 갔다.
-    {
-      const entry=road(-2284,5738,-1980,5851), link=road(-1980,5851,-1953,5864);
-      const exit=road(-1953,5864,-1907,5841), light=traffic.graph.lights[link.el];
-      assert.ok(entry.v===link.u && link.v===exit.u && turnOf(link,exit)===1 && (light[6]&1));
-      st.mode='walk'; st.car=null; st.pos.set(-1972,0,5820);
+    const visitHD=async (x,z) => {
+      st.mode='walk'; st.car=null; st.pos.set(x,0,z);
       loadSpot(st.pos.x,st.pos.z);
       const fetchLocal=globalThis.fetch;
       try {
@@ -848,17 +871,25 @@ try {
         traffic.onTeleport(st.pos);
         await new Promise(setImmediate);
       } finally { globalThis.fetch=fetchLocal; }
+    };
+    const put=(kind,id,e,nx,lane,s,v,turn=1) => {
+      const p=[];
+      sampleEdgeAt(e,[s],p);
+      const [x,z,tx,tz]=p, a=traffic.agents.find(q=>q.kind===kind && q.slot===id);
+      const lo=laneOffset(e,lane,a.wid,s);
+      const q=place(kind,id,e,nx,lane,lo,turn,[s,v,0,0,x-tz*lo,0,z+tx*lo,tx,tz]);
+      q.lv=0; q.shiftE=q.pk=null;
+      face(q);
+      return q;
+    };
+    // 여의도 짧은 좌회전 진입로. 11 m 버스가 차로 변경을 시작하자마자
+    // 적색에서 멈추면 뒤차는 안쪽 차로가 비었다고 보고 매 주기 앞질러 갔다.
+    {
+      const entry=road(-2284,5738,-1980,5851), link=road(-1980,5851,-1953,5864);
+      const exit=road(-1953,5864,-1907,5841), light=traffic.graph.lights[link.el];
+      assert.ok(entry.v===link.u && link.v===exit.u && turnOf(link,exit)===1 && (light[6]&1));
+      await visitHD(-1972,5820);
       assert.equal(link.hd?.ln?.n,2);
-      const put=(kind,id,e,nx,lane,s,v) => {
-        const p=[];
-        sampleEdgeAt(e,[s],p);
-        const [x,z,tx,tz]=p, a=traffic.agents.find(q=>q.kind===kind && q.slot===id);
-        const lo=laneOffset(e,lane,a.wid,s);
-        const q=place(kind,id,e,nx,lane,lo,1,[s,v,0,0,x-tz*lo,0,z+tx*lo,tx,tz]);
-        q.lv=0; q.shiftE=q.pk=null;
-        face(q);
-        return q;
-      };
       // A sedan already alongside keeps its place. A later one must
       // leave room and still follow through on the next green arrow.
       for (const delay of [0,4,14]) {
@@ -886,6 +917,68 @@ try {
         assert.ok(gap>(delay ? 1 : 0) && busOut && carOut && Math.min(busOut,carOut)<36*30);
         assert.ok(delay ? busOut<carOut : carOut<busOut);
       }
+    }
+    // 노들로 지상 진입로와 고가 바깥 차로는 정밀지도에서 같은 차로로 합쳐진다.
+    // 합류점 약 55 m 전부터 차량 두 대가 모두 30 m를 더 갈 때까지 매 프레임 잰다.
+    {
+      const spur=road(-1933,5831,-2339,5691), deck=road(-1701,6003,-2339,5691);
+      const exit=road(-2339,5691,-2702,5525);
+      await visitHD(-2350,5630);
+      assert.ok(spur.v===exit.u && deck.v===exit.u && exit.hd?.ln?.n===2);
+      // 지상 승용차가 2 m 앞선 경우와 순서를 바꿔 나란히 출발한 경우,
+      // 최고속도가 같은 트럭 두 대가 차체를 거의 맞댔던 경우를 검사한다.
+      for (const [kind,i,j,lead,hz,first] of [
+        ['sedan',0,1,2,60,0], ['sedan',1,0,0,30,1], ['truck',0,5,0,20,0],
+      ]) {
+        for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+        const pair=[put(kind,i,spur,exit,0,spur.L-55+lead,10,0),
+                    put(kind,j,deck,exit,1,deck.L-55,10,0)];
+        const spawned=pair.map(q=>q.spawnN), passed=[];
+        let gap=Infinity, brake=0;
+        const since=[0,0]; // frames since the car's last full step: cars take turns, and the speed changes on a full step only
+        for (let k=0;k<12*hz && passed.length<2;k++) {
+          const speed=pair.map(q=>q.motion[1]);
+          traffic.update(1/hz,st.pos);
+          gap=Math.min(gap,bodyGap(...pair));
+          for (const [n,q] of pair.entries()) {
+            assert.ok(q.active && !q.respawn && q.spawnN===spawned[n], 'Nodeul respawn');
+            assert.ok(q.motion[1]>.35, 'Nodeul stopped in a free merge');
+            since[n]++;
+            if (!(q._hs>0)) { brake=Math.max(brake,(speed[n]-q.motion[1])*hz/since[n]); since[n]=0; }
+            if (q.edge===exit) {
+              assert.equal(q.lane,1,'Nodeul outside lane');
+              if (q.motion[0]>=30 && !passed.includes(n)) passed.push(n);
+            } else assert.ok(q.edge===(n ? deck : spur),'Nodeul approach changed');
+          }
+        }
+        console.log('Nodeul merge',{kind,i,j,hz,lead,gap,brake,passed});
+        assert.deepEqual(passed,[first,1-first]);
+        assert.ok(gap>=.5, 'Nodeul body clearance '+gap);
+        assert.ok(brake<=3.01, 'Nodeul deceleration '+brake);
+      }
+      // 합성 직선. 배달 정차는 차로 번호를 유지한 채 연석으로 이동한다.
+      // 바깥 차로 대기 차량을 지날 때 뒷부분까지 간격을 지켜야 한다.
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const line=mkEdge(spur.id,spur.u,spur.v,2,10.2,[-2184,5691,-2339,5691]);
+      Object.assign(line,{ow:1,cr:5.1,cl:5.1});
+      const bike=put('delivery',0,line,exit,0,50,8,0);
+      const car=put('sedan',0,line,exit,2,69.75,0,0);
+      const speed=car.maxSpeed, spawn=bike.spawnN;
+      bike.hl={a:null,s:75,t:0};
+      car.maxSpeed=0;
+      let gap=Infinity;
+      try {
+        for (let k=0;k<119;k++) {
+          traffic.update(1/30,st.pos);
+          gap=Math.min(gap,bodyGap(bike,car));
+        }
+      } finally { car.maxSpeed=speed; }
+      console.log('Delivery passing a queue',{gap,s:bike.motion[0],lateral:bike.lo});
+      assert.equal(bike.spawnN,spawn);
+      assert.equal(car.motion[0],69.75);
+      assert.ok(bike.active && car.active && bike.edge===line && car.edge===line);
+      assert.ok(bike.motion[0]>72 && bike.lo>1 && bike.lane===0 && car.lane===2 && !car.motion[2]);
+      assert.ok(gap>=.05,'Delivery entering a queue '+gap);
     }
   }
 

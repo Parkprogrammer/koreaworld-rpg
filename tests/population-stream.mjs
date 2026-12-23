@@ -2,8 +2,11 @@ import { citizenMemory } from '../public/npc/citizen-memory.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { clock, decodeTile, schedule, tileKey, SCHOOL, HOME } from '../public/npc/population-clock.js';
+import { clock, decodeTile, schedule, tileKey, EARLY, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
 import { populationStream } from '../public/npc/population-stream.js';
+import { homeCell } from '../public/npc/population-clock.js';
+import { restoreCensus } from '../public/npc/census-return.js';
+import { censusCitizen } from '../public/npc/npc-sim.js';
 
 function load(k) {
   const raw = gunzipSync(readFileSync(new URL('../public/population-v1/'+k+'.bin',import.meta.url)));
@@ -27,6 +30,9 @@ for (const k of meta.tiles) {
       continue;
     }
     assert.equal(ids[j],0);
+    const o=meta.origin;
+    const home={lat:o.lat-t.z[i]/o.kz,lon:o.lon+t.x[i]/o.kx};
+    assert.equal(homeCell(home,lon=>(lon-o.lon)*o.kx,lat=>(o.lat-lat)*o.kz),k);
     ids[j]=id;
     const family = households.get(h) || {size:t.unit[i]&7,count:0,home:t.home[i],code:familyDay[j]};
     family.count++;
@@ -77,6 +83,15 @@ const slot=schedule(codes[j],1,false,false)[0][0];
 const query={tiles:[[x,z]],key:'here',slot,day:1,weekend:false,vacation:false};
 await stream(query);
 assert(response.rows[x+','+z].some(r=>r.id===id && r.name && r.act==='commute_transit'));
+const walker=censusCitizen(response.rows[x+','+z].find(r=>r.id===id));
+const fix={u:walker.uuid,cell:tileKey(x,z),h:slot/4};
+const weekday=Date.parse('2026-01-02T00:00:00Z');
+const restored=await restoreCensus(walker.uuid,fix,weekday,false,load);
+assert.deepEqual(restored,walker);
+const afterHours=await restoreCensus(walker.uuid,{...fix,h:0},weekday,false,load);
+assert.deepEqual(afterHours,walker);
+for (const invalid of [{u:'census:0'},{cell:'../../bad'},{cell:'0_0.bin'},{cell:'1_2?x'},{h:25}])
+  assert.equal(await restoreCensus(walker.uuid,{...fix,...invalid},weekday,false,()=>assert.fail('unexpected file read')),undefined);
 await stream({...query,slot:0});
 assert.deepEqual(response.rows,{});
 await Promise.all([stream(query),stream({...query,key:'away',tiles:[[10000,10000]]})]);
@@ -178,6 +193,32 @@ try {
 }
 
 // 출근 시각(통계청 통근 근로자 이동 특성 2024: 7시 이전 출근 31.5 %, 5시 전 퇴근은 수도권 2023 32.4 %): 일하는 사람 코드 64개 x 7일
-{ const { schedule: sc, EARLY } = await import('../public/npc/population-clock.js'); let n = 0, e = 0, l = 0, l19 = 0;
-  for (let c = 64; c < 128; c++) for (let d = 0; d < 7; d++) { const p = sc(c, d, false, false); n++; if (p[0][0] < 28) e++; const w = p[p.findIndex(r => r[1] === 6) - 1][0]; if (w < 68) l++; if (w >= 76) l19++; }
-  assert(Math.abs(e / n - EARLY) < .03 && Math.abs(l / n - .3) < .05 && l19 / n > .08 && l19 / n < .2, 'early ' + e / n + ' ' + l / n + ' ' + l19 / n); console.log('commute start OK', (e / n).toFixed(3), (l19 / n).toFixed(3)); }
+{
+  let n = 0, early = 0, beforeFive = 0, afterSeven = 0;
+  const departing = new Uint8Array(256);
+  for (let c = 64; c < 128; c++) {
+    for (let d = 0; d < 64; d++) {
+      const p = schedule(c, d, false, false);
+      assert.ok(p.every(([end], i) => end > (p[i-1]?.[0] || 0)), 'nonpositive interval ' + c + ' day ' + d);
+      assert.equal(p.at(-1)[0], 96);
+      if (!d) departing[c] = p[0][0];
+      if (d >= 7) continue;
+      n++;
+      if (p[0][0] < 28) early++;
+      const at = p.findIndex(r => r[1] === RETURN);
+      assert.ok(at > 0);
+      const w = p[at-1][0];
+      if (w < 68) beforeFive++;
+      if (w >= 76) afterSeven++;
+    }
+  }
+  assert.ok(Math.abs(early/n - EARLY) <= .5/64, 'round to the nearest worker code');
+  assert.ok(Math.abs(beforeFive/n - .3) < .05 && afterSeven/n > .08 && afterSeven/n < .2);
+  let workers = 0, first = 0;
+  for (const code of codes) if (departing[code]) {
+    workers++;
+    if (departing[code] < 28) first++;
+  }
+  assert.ok(Math.abs(first/workers - EARLY) < .01, 'resident-weighted departure share');
+  console.log('Weekday departures before 07:00', first, 'of', workers);
+}

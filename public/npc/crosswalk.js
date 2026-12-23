@@ -157,7 +157,8 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
   // first visit order while doing the ground checks once per search.
   const seen=new Uint32Array(all.length);
   let search=0;
-  function nearest(a, corners) {
+  // Every ground check along a way takes up to a millisecond on a fresh street: hand the slice back after each one.
+  function* nearest(a, corners) {
     search++;
     let best, spare, limit=16;
     for (let x=-1;x<=1;x++) for (let z=-1;z<=1;z++) {
@@ -172,9 +173,12 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
           const k=e?c.p.length-2:0, px=c.p[k], pz=c.p[k+1], y=e?c.y1:c.y0;
           const d=hypot(px-a[0],pz-a[1]);
           if (corners && d<=8 && edges.get(c)[e?'n1':'n0'].some(q=>q[2] && !q[3] && q[0].c<=4))
-            corners.push([c,e,d]);
+            corners.push([c,e]);
           if (d>=16 || d>=limit && (d>=(spare?.[2]??7) || edges.get(c)[e?'n1':'n0'].length)) continue;
-          if (d>=limit && c===best[0] || !floorOk(px,pz,y) || !clear(a,[px,pz,y],false)) continue;
+          if (d>=limit && c===best[0] || !floorOk(px,pz,y)) continue;
+          const open=clear(a,[px,pz,y],false);
+          yield;
+          if (!open) continue;
           if (d<limit) {
             if (best && c!==best[0] && limit<7 && !edges.get(best[0])[best[1]?'n1':'n0'].length) spare=best;
             if (spare?.[0]===c) spare=null;
@@ -185,7 +189,7 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
     }
     return best && [best,spare];
   }
-  function kerbLip(p,site) {
+  function* kerbLip(p,site) {
     const {x,z,ux,uz,w}=p;
     if (!coll || p.p || abs(w-site.w)>.02 || abs(p.depth-site.depth)>.02 ||
         abs(ux-site.ux)>.002 || abs(uz-site.uz)>.002) return;
@@ -207,17 +211,17 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
       if (i===n) b=[px,pz,y];
       last=y;
     }
-    const l=nearest(a)?.[0], r=nearest(b)?.[0];
+    const l=(yield* nearest(a))?.[0], r=(yield* nearest(b))?.[0];
     if (l?.[2]<=1.5 && r?.[2]<=1.5) add(l,r,a,b,{...p,site});
   }
   function* connect(p) {
     if (p.w<2.5 || p.w>16.5 || p.depth<.85) return;
     const a=landing(p,-1,sidewalk,floorOk), b=a && landing(p,1,sidewalk,floorOk);
     if (!b) {
-      for(const site of approaches) if(abs(site.x-p.x)<.02 && abs(site.z-p.z)<.02) kerbLip(p,site);
+      for(const site of approaches) if(abs(site.x-p.x)<.02 && abs(site.z-p.z)<.02) yield* kerbLip(p,site);
       return;
     }
-    if (!coll?.crossingPaved || coll.crossingPaved(a,b)) return route(p,a,b);
+    if (!coll?.crossingPaved || coll.crossingPaved(a,b)) return yield* route(p,a,b);
     // A clipped pad can stop short at just one end. Work outwards to
     // the usable edges, keeping shoulder room within the same paint.
     const reach=min(2.4,p.depth-.57), stride=.2, steps=ceil(reach/stride);
@@ -227,26 +231,30 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
         yield;
         const side=sign*min(reach,i*stride);
         const l=landing(p,-1,sidewalk,floorOk,side), r=landing(p,1,sidewalk,floorOk,side);
-        if (tryLine(l,r) || tryLine(l,right) || tryLine(left,r)) return;
+        if ((yield* tryLine(l,r)) || (yield* tryLine(l,right)) || (yield* tryLine(left,r))) return;
         left=l; right=r;
       }
     }
-    function tryLine(l,r) {
-      return l && r && coll.crossingPaved(l,r) && route(p,l,r);
+    function* tryLine(l,r) {
+      return l && r && coll.crossingPaved(l,r) && (yield* route(p,l,r));
     }
   }
-  function route(p,a,b) {
+  function padFor(p,a,b) {
     // A curved corner can put the kerb beyond the end of the first pad.
     const reachW=max(...[a,b].map(q=>abs((q[0]-p.x)*p.ux+(q[1]-p.z)*p.uz)-.6));
-    if (reachW>p.w) p={...p,ext:reachW};
+    return reachW>p.w ? {...p,ext:reachW} : p;
+  }
+  function* route(bar,a,b) {
+    const p=padFor(bar,a,b);
     if (hypot(a[0]-b[0],a[1]-b[1])>34 || !clear(a,b,p)) return;
     const corners=coll?.crossingPaved && [];
-    const l=nearest(a,corners), r=l && nearest(b);
+    yield;
+    const l=yield* nearest(a,corners), r=l && (yield* nearest(b));
     if (!r) return;
     add(l[0],r[0],a,b,p);
     if (l[1]) add(l[1],r[0],a,b,p);
     if (r[1]) add(l[0],r[1],a,b,p);
-    if (corners?.length) queue.push({corners,a,b,p});
+    if (corners?.length) queue.push({corners,a,b,p,bar});
     return true;
   }
   // If this kerb already lies on the last straight section of the
@@ -305,22 +313,50 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
   // Both approaches must be short (8 m), and the detour at most 65%.
   // These are routing estimates, in addition to the actual ground checks.
   const endpoint=([c,e])=>e?[c.p.at(-2),c.p.at(-1),c.y1]:[c.p[0],c.p[1],c.y0];
+  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
+  const approach=(a,from)=>clear(a,from,false) && coll.crossingPaved(a,from,true);
+  function corner(p,dir,point) {
+    // The centre line can be reachable from the nearest path but cut
+    // across asphalt from a side street. Project each end independently
+    // inside the paint, leaving the same shoulder room as connect().
+    const side=(point[1]-p.z)*p.ux-(point[0]-p.x)*p.uz, reach=min(2.4,p.depth-.57);
+    return landing(p,dir,sidewalk,floorOk,max(-reach,min(side,reach)));
+  }
+  function distanceVia(from,to,d,a,b) {
+    const r=dist(to,b);
+    if (r>8) return Infinity;
+    const l=dist(from,a), len=dist(a,b);
+    if (l>8 || len>34 || l+r+len>1.65*d ||
+        (from[0]-to[0])*(a[0]-b[0])+(from[1]-to[1])*(a[1]-b[1])<d*len*.65) return Infinity;
+    return l+r+len;
+  }
   const best=new Map();
-  for (const {corners,a,b,p} of queue) for (const A of corners) {
+  for (const {corners,a,b,p,bar} of queue) for (const A of corners) {
     yield;
     const from=endpoint(A);
     for (const q of links(A)) {
       if (!q[2] || q[3] || q[0].c>4) continue;
-      const to=endpoint(q), r=hypot(to[0]-b[0],to[1]-b[1]);
-      if (r>8) continue;
-      const d=hypot(from[0]-to[0],from[1]-to[1]), len=hypot(a[0]-b[0],a[1]-b[1]), walk=A[2]+r+len;
-      if (d<7 || walk>1.65*d || walk>=(best.get(q)?.walk??Infinity) ||
-          (from[0]-to[0])*(a[0]-b[0])+(from[1]-to[1])*(a[1]-b[1])<d*len*.65) continue;
+      const to=endpoint(q), d=dist(from,to), limit=best.get(q)?.walk??Infinity;
+      if (d<7) continue;
+      let l=a, r=b, walk=distanceVia(from,to,d,a,b);
+      if (walk>=limit) continue;
       const back=links(q).find(v=>v[0]===A[0] && v[1]===A[1]);
       if (!back?.[2] || back[3] || !floorOk(...from) || !floorOk(...to) ||
-          !clear(a,from,false) || !clear(b,to,false) || coll.crossingPaved(from,to) ||
-          !coll.crossingPaved(a,from,true) || !coll.crossingPaved(b,to,true)) continue;
-      const choice={back,a,b,p,A,walk,q};
+          coll.crossingPaved(from,to)) continue;
+      let pad=p;
+      const left=approach(a,from), right=approach(b,to);
+      if (!left || !right) {
+        yield;
+        if (!left) l=corner(bar,-1,from);
+        if (!right) r=corner(bar,1,to);
+        if (!l || !r) continue;
+        walk=distanceVia(from,to,d,l,r);
+        if (walk>=limit || (!left && !approach(l,from)) || (!right && !approach(r,to))) continue;
+        if (!coll.crossingPaved(l,r)) continue;
+        pad=padFor(bar,l,r);
+        if (!clear(l,r,pad)) continue;
+      }
+      const choice={back,a:l,b:r,p:pad,A,walk,q};
       best.set(q,choice);
       best.set(back,choice);
     }

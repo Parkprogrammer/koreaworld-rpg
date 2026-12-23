@@ -37,13 +37,14 @@ function measuredDay(T, map) {
   };
 }
 
-// The pane shader fades to zero at 36 m. Start a complete capture early
+// The pane shader fades to zero at 150 m. Start a complete capture early
 // and allow the previous panorama to lag by the 20 m camera cut distance.
 // A pending tile may still have its predecessor on screen.
 // Test the distance to each covered cell, not its centre. Keep a 6 m
 // lead for the first four faces. Tiles without a grid use the broad test.
-function nearPane({cells,x0,z0,nx,nz,cell}, x, z, frustum, box) {
-  const r=42/cell;
+const NEAR = 42, REACH = 156;
+function nearPane({cells,x0,z0,nx,nz,cell}, r, x, z, frustum, box) {
+  r/=cell;
   x=x/cell-x0;
   z=z/cell-z0;
   for(let j=Math.max(0,Math.floor(z-r));j<nz && j<=z+r;j++){
@@ -61,35 +62,74 @@ function nearPane({cells,x0,z0,nx,nz,cell}, x, z, frustum, box) {
   }
   return false;
 }
-// Return 0 only in open areas. A dense junction with no near pane still
-// has enough indirect light that testing for empty kernels wastes four
-// full-resolution texture reads per non-reflective pixel.
-const OPEN = 0, JUNCTION = 1, CAPTURE = 2;
+// JUNCTION is absent only in open areas. A dense junction with no near
+// pane still has enough indirect light that testing for empty kernels
+// wastes four full-resolution texture reads per non-reflective pixel.
+// DISTANT: the nearest pane in view is beyond 42 m. Its reflection is
+// small and moves slowly, so the caller refreshes at half the rate.
+const OPEN = 0, JUNCTION = 1, DISTANT = 2, CAPTURE = 4;
 function panoramaCoverage(tiles, {x,y,z}, frustum, box) {
   let result=OPEN;
   for (const tile of tiles.values()) {
     for (let t=tile; t; t=t.back) {
       for (const b of t.facades) {
         if (!b) return CAPTURE;
-        if (x>=b[0]-60 && x<=b[3]+60 && y>=b[1]-60 && y<=b[4]+60 && z>=b[2]-60 && z<=b[5]+60) {
+        if (y<b[1]-60 || y>b[4]+60) continue;
+        const away=Math.max(b[0]-x,x-b[3],b[2]-z,z-b[5]);
+        if (away>REACH+18) continue;
+        if (away<=NEAR+18) {
           if (!t.facadeGrid) return CAPTURE;
-          // Each batch may have different vertical bounds even though
-          // it shares the tile's combined horizontal occupancy grid.
-          box.min.y=b[1]-8; box.max.y=b[4]+8;
-          if (nearPane(t.facadeGrid,x,z,frustum,box)) return CAPTURE;
-          result=JUNCTION;
-        }
+          result|=JUNCTION;
+        } else if (!t.facadeGrid) continue;
+        // Each batch may have different vertical bounds even though
+        // it shares the tile's combined horizontal occupancy grid.
+        box.min.y=b[1]-8; box.max.y=b[4]+8;
+        if (away<=NEAR+18 && nearPane(t.facadeGrid,NEAR,x,z,frustum,box)) return CAPTURE;
+        if (!(result&DISTANT) && nearPane(t.facadeGrid,REACH,x,z,frustum,box)) result|=DISTANT;
       }
     }
   }
   return result;
 }
 
+// Sending a 3072 px picture at once held the frame for 114 to 214 ms on an M5 Mac, unpacked or not: the time goes by the bytes.
+// Resolves with 1 when it is on the card, null when the context or the owner went away meanwhile, and 0 when nothing was sent: on phones public/lib/tex-pack.js needs three's own upload to pack the picture later.
+export const STRIP = 128;
+export async function sendInStrips(renderer, texture, stopped = () => false) {
+  const gl = renderer.getContext(), {image, source, mipmapsAutoUpdate} = texture, {width, height} = image;
+  if (globalThis.__koopTexUp !== undefined || !globalThis.createImageBitmap || gl.isContextLost()) return 0;
+  source.dataReady = false; texture.mipmapsAutoUpdate = false;
+  renderer.initTexture(texture); // room only
+  source.dataReady = true; texture.mipmapsAutoUpdate = mipmapsAutoUpdate;
+  const held = renderer.properties.get(texture).__webglTexture;
+  const bind = () => !stopped() && !gl.isContextLost() && renderer.properties.get(texture).__webglTexture === held && (renderer.state.bindTexture(gl.TEXTURE_2D, held), true);
+  for (let y = 0; y < height; y += STRIP) {
+    const strip = await createImageBitmap(image, 0, y, width, Math.min(STRIP, height - y), {premultiplyAlpha:'none', colorSpaceConversion:'none'});
+    await globalThis.__koopWork?.turn();
+    if (!bind()) { strip.close(); return null; }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+    renderer.state.unbindTexture(); strip.close();
+  }
+  await globalThis.__koopWork?.turn();
+  if (!bind()) return null;
+  gl.generateMipmap(gl.TEXTURE_2D); renderer.state.unbindTexture();
+  return 1;
+}
+
 // Four 90 degree perspective views for upright glazing. Render one face
 // per update, never expose a partial panorama or sample the active target.
-export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles}) {
+// The centre follows the character when the caller provides one, so that
+// turning the orbit camera does not move it. A finished strip is blended
+// into the displayed one over the next cycle instead of replacing it at once:
+// the pane shader assumes a 38 m ball, and a hard swap between two centres
+// makes every nearer reflection jump.
+// ticks: ms per face at 512 px, Ultra and High. restMs: per face once the view is still.
+// stepM: below driving speed a face waits until the centre has moved this far, up to slowMs. The strip
+// then lags the same 6 m at most (four faces), but walking takes a face every 250 ms instead of every
+// 100: each face is a whole extra render of the city, about a tenth of all script time on a busy street.
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, ticks=[48,66,100], restMs=2000, stepM=1.5, slowMs=250}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
-  const origin = new T.Vector3();
+  const origin = new T.Vector3(), centre = new T.Vector3(), next = new T.Vector3();
   const frustum = new T.Frustum(), clip = new T.Matrix4(), box = new T.Box3();
   let coverage=CAPTURE;
   let size = 256;
@@ -102,19 +142,98 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     return rt;
   }
   const yaw=[-Math.PI/2,Math.PI/2,Math.PI,0];
-  let read=target(), write=target(), face=0, due=0, preset, stopped=false, dome;
-  const load = key => loadPbr('textures/'+key+'.webp',false,1);
+  // Materials only ever sample `show`. `write` receives faces and `done`
+  // holds the last complete strip while it is blended in.
+  let show=target(), done=target(), write=target(), face=0, due=0, preset, stopped=false, dome;
+  let fading=false, fadeLast=0, fadeEnd=0, rest=true;
+  // Cars, people and street furniture are a few pixels of a 256 px face and
+  // move faster than a strip refreshes, while each costs a draw per face.
+  // The capture keeps buildings, terrain, water, signs on walls and lamps.
+  const SMALL=/^(seoul-ai-traffic|ambient-crowd|seoul-cyclists|pedestrian-|npc|street-clutter|seoul-street-furniture|speed-|street-boxes|ground-boxes|docked-bikes|road-covers|conv-tables|alley-mirrors|exit-nosmoke|bus-stops|bus-boards|school-|recycling-bins|power-wires)/;
+  const hidden=[];
+  // A still view keeps its strip: the same origin, sun and time of day give the
+  // same faces. Refresh slowly then, for lit windows and the moving sun.
+  const stillAt=new T.Vector3(1e9,0,0);
+  let stillSun='', still=0, missing=0, retries=0;
+  const paceAt=new T.Vector3(1e9,0,0); let paceT=0, speed=0;
+  const blend = new T.ShaderMaterial({
+    uniforms: { strip: { value: null }, weight: { value: 1 } },
+    vertexShader: `
+      varying vec2 at;
+      void main(){
+        at=uv;
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 at;
+      uniform sampler2D strip;
+      uniform float weight;
+      void main(){
+        gl_FragColor=vec4(textureLod(strip,at,0.).rgb,weight);
+      }`,
+    transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const quad = new T.Mesh(new T.PlaneGeometry(2,2),blend);
+  quad.frustumCulled = false;
+  const flat = new T.OrthographicCamera();
+  // Display RGB is copied as stored. The alpha written here is unused.
+  function mix(weight) {
+    const previous=renderer.getRenderTarget(), clear=renderer.autoClear;
+    blend.uniforms.strip.value=done.texture;
+    blend.uniforms.weight.value=weight;
+    try {
+      renderer.autoClear=false;
+      renderer.setRenderTarget(show);
+      renderer.render(quad,flat);
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.autoClear=clear;
+    }
+  }
+  // Equal steps of the remaining difference give a linear blend in place.
+  function settle(now) {
+    const left=fadeEnd-fadeLast, weight=left>0 ? Math.min(1,(now-fadeLast)/left) : 1;
+    if (weight<=0) return;
+    mix(weight);
+    u.uBlockEye.value.lerp(next,weight);
+    fadeLast=now;
+    if (weight>=1) fading=false;
+  }
+  const load = (key,apart) => loadPbr('textures/'+key+'.webp',false,1,apart);
   load('urban_light').then(map => {
     if (!map) return;
     if (stopped) return map.dispose();
     dome = measuredDay(T,map);
     env.setDaylight(dome);
   });
-  Promise.all([load('cladding_tint'),load('cladding_relief')]).then(([tint,relief]) => {
-    if (stopped || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
+  const sheets = () => Promise.all([load('cladding_tint',true),load('cladding_relief',true)]).then(async ([tint,relief]) => {
+    // 36 MB each. Room is made first and the picture follows a strip a frame, then the unpacked picture is let go.
+    let gone = false;
+    if (tint && relief) for (const sheet of [tint,relief]) {
+      await globalThis.__koopWork?.turn();
+      if (stopped) break;
+      if (!renderer.isWebGLRenderer || !sheet.image.close) { renderer.initTexture?.(sheet); continue; }
+      const image=sheet.image;
+      const sent=await sendInStrips(renderer,sheet,() => stopped);
+      if (sent===0) renderer.initTexture(sheet);
+      sheet.image={width:image.width,height:image.height}; image.close();
+      if (sent===null) { gone=true; break; } // a restored context starts over
+    }
+    if (stopped || gone || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
     u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
     u.uCladding.value=1;
   });
+  function noSheets() {
+    u.tScanTint?.dispose(); u.tScanRelief?.dispose();
+    delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
+    u.uCladding.value=0;
+  }
+  const canvas=renderer.isWebGLRenderer && renderer.domElement;
+  if (canvas) {
+    canvas.addEventListener('webglcontextlost',noSheets);
+    canvas.addEventListener('webglcontextrestored',sheets);
+  }
+  sheets();
   function update(now=performance.now()) {
     if (stopped) return;
     const nextSize = env.quality === 'cinematic' ? 512 : 256;
@@ -122,30 +241,50 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       // Discard incomplete faces and detach the old image before resize.
       size = nextSize;
       face = due = 0;
+      fading = false;
       u.uBlockMix.value = 0;
       u.uBlock.value = null;
-      read.setSize(4*size,size);
+      show.setSize(4*size,size);
+      done.setSize(4*size,size);
       write.setSize(4*size,size);
     }
-    const pos=camera.position;
+    const pos=anchor?.(centre) ? centre : camera.position;
     if (env.cutaway || preset!==env.tod || pos.distanceToSquared(origin)>400) {
       face=0; due=0; preset=env.tod;
+      fading=false;
       u.uBlockMix.value=0;
       if (env.cutaway) return;
     }
-    if (now<due) return coverage===OPEN;
-    due=now+(size===512 ? 24 : env.quality==='ultra' ? 32 : 49);
+    if (fading) settle(now);
+    if (now<due) return !(coverage&(JUNCTION|CAPTURE));
     if (facadeTiles) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       coverage=panoramaCoverage(facadeTiles,pos,frustum,box);
     }
-    if (coverage !== CAPTURE) {
+    // One face per 100 ms (four per 0.4 s) on High; the strip lags at most 6 m at 14 m/s.
+    // The frame guard (public/lib/frame-guard.js) slows captures before it lowers the preset.
+    const base=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2];
+    // Centre speed (m/s), smoothed over a few ticks. A jump (teleport, cut) counts as fast.
+    const gone=Math.sqrt(pos.distanceToSquared(paceAt)), dt=(now-paceT)/1e3;
+    speed=gone>20 || !(dt>0) ? 99 : speed*.5+Math.min(60,gone/dt)*.5;
+    paceAt.copy(pos); paceT=now;
+    const tick=Math.max(base,Math.min(slowMs,stepM*1e3/Math.max(speed,.1)))*(globalThis.__koopReflectSlow||1);
+    due=now+tick;
+    const sparse=!(coverage&(JUNCTION|CAPTURE));
+    if (!(coverage&(DISTANT|CAPTURE))) {
       face=0;
       origin.copy(pos);
+      fading=false;
+      rest=true;
       u.uBlockMix.value=0;
-      return coverage === OPEN;
+      return sparse;
     }
+    // Coverage is still tested on every tick. With only distant panes in
+    // view a face is rendered on every second one.
+    if (coverage&CAPTURE) rest=true;
+    else if (rest=!rest) return sparse;
+    const interval=coverage&CAPTURE ? tick : 2*tick;
     if (face===0) origin.copy(pos);
     view.position.copy(origin);
     // local -Z points along +X, -X, +Z and -Z in that order.
@@ -158,21 +297,52 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       // Exclude last cycle's reflections from this capture. Otherwise two
       // opposing panes repeatedly feed back into one another.
       u.uBlockMix.value=0;
+      // This target has one sample per texel. Without a firm cut every faint
+      // twig texel turns solid and bare crowns look leafy in the glass.
+      if (u.uTwigCut) u.uTwigCut.value=.6;
       shadow.autoUpdate=shadow.needsUpdate=false;
       renderer.setRenderTarget(write);
-      renderer.render(scene,view);
+      // globalThis.__koopReflectAll = 1 keeps everything in the capture for an A/B.
+      if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
+      // Per-camera detail choices (prop-levels.js) keep the main view's.
+      globalThis.__koopCapture=true;
+      // Leave out what still waits for its shader (src/zero-hitch.js) instead of stopping the game for it.
+      const draw=() => renderer.render(scene,view), z=globalThis.__game?.zeroHitch;
+      missing=z?.partial ? z.partial(draw) : (draw(),0);
     } finally {
+      globalThis.__koopCapture=false;
+      for (const o of hidden.splice(0)) o.visible=true;
       u.uBlockMix.value=weight;
+      if (u.uTwigCut) u.uTwigCut.value=0;
       renderer.setRenderTarget(previous);
       shadow.autoUpdate=auto; shadow.needsUpdate=pending;
     }
+    // Nothing is on screen yet: take the face again rather than show a strip with holes.
+    if (missing && u.uBlockMix.value<1 && retries++<60) return sparse;
+    retries=0;
     if (++face===4) {
       face=0;
-      [read,write]=[write,read];
-      u.uBlock.value=read.texture;
-      u.uBlockEye.value.copy(origin);
-      u.uBlockMix.value=1;
+      // Two complete strips from the same place in the same light: slow down.
+      const sun=preset+':'+(env.sunDir?.toArray?.().map(v=>v.toFixed(2)).join() ?? '');
+      still=origin.distanceToSquared(stillAt)<.09 && sun===stillSun ? still+1 : 0;
+      stillAt.copy(origin); stillSun=sun;
+      if (still>1 && restMs && !globalThis.__koopReflectAll) due=now+restMs;
+      [done,write]=[write,done];
+      next.copy(origin);
+      if (u.uBlockMix.value<1) {
+        // Nothing valid is on screen after a cut. Show the whole strip.
+        fading=false;
+        mix(1);
+        u.uBlock.value=show.texture;
+        u.uBlockEye.value.copy(next);
+        u.uBlockMix.value=1;
+      } else {
+        fading=true;
+        fadeLast=now;
+        fadeEnd=now+4*interval;
+      }
     }
+    return sparse;
   }
   return {
     update,
@@ -180,10 +350,13 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       stopped=true;
       if (dome) { env.setDaylight(null); dome.dispose(); }
       u.uBlock.value=null; u.uBlockMix.value=0;
-      read.dispose(); write.dispose();
-      u.tScanTint?.dispose(); u.tScanRelief?.dispose();
-      delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
-      u.uCladding.value=0;
+      show.dispose(); done.dispose(); write.dispose();
+      blend.dispose(); quad.geometry.dispose();
+      if (canvas) {
+        canvas.removeEventListener('webglcontextlost',noSheets);
+        canvas.removeEventListener('webglcontextrestored',sheets);
+      }
+      noSheets();
     },
   };
 }

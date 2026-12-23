@@ -8,8 +8,14 @@ import { createStreetlightPlacementScratch, placeStreetlights, placeStreetlights
 import { typeAttribute } from './prop-kit.js';
 import { streetLight } from '../surface-highlights.js';
 import { warmHidden } from '../zero-hitch.js';
+import { modelModule } from '../model-module.js';
 
 export { placeStreetlights };
+
+// The shapes players see are in public/app-ext/road-models.js, in three versions. Until that file is in, and in Node, a mesh keeps
+// the plain shape it was built with.
+const roadModels = modelModule('app-ext/road-models.js');
+export const dressRoad = (scene, mesh, name, split) => { globalThis.document?.baseURI && roadModels().then(m => m.dress(THREE, scene, mesh, name, split), () => {}); };
 
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, cos: Mcos, sin: Msin, exp: Mexp, floor: Mfloor, PI } = Math;
 const TOD_GLOW = { sunset: 0.6, night: 1 }, TEE_ARM = 0.5; // T 자형 한쪽 팔 길이 = 도로용 팔 길이 × TEE_ARM
@@ -48,20 +54,25 @@ export function makePoolMat(uGlow, rgb, fragBody) {
 }
 
 // tee: 팔,등기구,LED(기둥 축에서 벗어난 부재)를 반대쪽에도 달아 양쪽으로 비추는 T 자형. 같은 부재 정의(traffic-meta.json)에서 파생한다.
-function buildPoleGeometry(tee) {
-  if (!TM.poleParts) return new THREE.BoxGeometry(1, 1, 1);
-  const C = TM.polePal, arm = q => q[5] ? q.map((v, i) => i === 5 || (i === 1 && Mabs(q[1] - 2 * q[5]) < 1e-6) ? v * TEE_ARM : v) : q; // 팔(폭 = 2 × 중심 거리)과 그 끝 부재를 안쪽으로 당긴다
-  const src = tee ? [...TM.poleParts.map(arm), ...TM.poleParts.filter(q => q[5]).map(q => arm(q).map((v, i) => i === 5 ? -v : v))] : TM.poleParts;
+export function lampParts(meta, tee) {
+  const arm = q => q[5] ? q.map((v, i) => i === 5 || (i === 1 && Mabs(q[1] - 2 * q[5]) < 1e-6) ? v * TEE_ARM : v) : q; // 팔(폭 = 2 × 중심 거리)과 그 끝 부재를 안쪽으로 당긴다
+  const src = tee ? [...meta.poleParts.map(arm), ...meta.poleParts.filter(q => q[5]).map(q => arm(q).map((v, i) => i === 5 ? -v : v))] : meta.poleParts;
   // Estimated shoe, clamp rings, six anchors and service hatch. These
   // off-axis parts stay on the foot even when the lamp arms are mirrored.
-  const parts = src.concat(TM.poleFoot || []).map(([cyl, a, b, c, d, x, y, z, ci]) =>
+  return src.concat(meta.poleFoot || []);
+}
+
+function buildPoleGeometry(tee) {
+  if (!TM.poleParts) return new THREE.BoxGeometry(1, 1, 1);
+  const C = TM.polePal;
+  const parts = lampParts(TM, tee).map(([cyl, a, b, c, d, x, y, z, ci]) =>
     colorPart(cyl ? new THREE.CylinderGeometry(a, b, c, d) : new THREE.BoxGeometry(a, b, c), x, y, z, C[ci]));
   const merged = mergeGeometries(parts, false);
   parts.forEach(g => g.dispose());
   return merged;
 }
 
-export function createPropBlocker({ manifest, streamer, coll }) {
+export function createPropBlocker({ manifest, streamer, coll, heightAt }) {
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
   const inLm = heroExclusionIndex(SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ)));
@@ -71,7 +82,7 @@ export function createPropBlocker({ manifest, streamer, coll }) {
   const probe = { x: 0, z: 0 };
   // lit: 캠퍼스 존이 내준 간선 차도의 가로등. 캠퍼스 경계 안이라는 이유로는 막지 않는다.
   return (x, z, c = 0.45, lit = false) => {
-    if (!streamer.hasTerrainAt(x, z) || inLm(x, z, c) || streamer.korea?.north?.blocked?.(x,z,c) ||
+    if (!streamer.hasTerrainAt(x, z) || streamer.rail?.blocked(x,z,heightAt(x,z),12,3) || inLm(x, z, c) || streamer.korea?.north?.blocked?.(x,z,c) ||
         (!lit && camps.some(([p, a, b, c, d]) => x >= a && x <= b && z >= c && z <= d && pointInPoly(x, z, p))) || gates.some(g => Mabs(x - g.x) < 14 && Mabs(z - g.z) < 6)) return true;
     probe.x = x; probe.z = z;
     return coll.hits ? coll.hits(probe, Mmax(0.45, c)) : !!coll.push(probe, Mmax(0.45, c));
@@ -142,10 +153,13 @@ export function poolOverlapDims(pools) {
 // it reaches the cutoff, so a slot is never reused while its lamp still lights a tree. TREE_LAMP_K is a fit: a trunk in a pool
 // reads about as bright as the lit paving at its foot (estimate, not a photometric value).
 export const TREE_LAMP_R = 100, TREE_LAMP_K = 80, LED_Y = 9.91;
+// Lower lights that share the list (more): alley security lights on utility poles and the two ends of a bus shelter
+// canopy, as [height above the ground in m, strength against a street lamp]. Estimates fitted to their light pools.
+export const ALLEY_LAMP = [5.2, .3], SHELTER_LAMP = [2.4, .2];
 const _tlD = new Float64Array(17), _tlP = [];
-export function treeLampList(lamps, x, z, k, out, limit = 16) {
+export function treeLampList(lamps, x, z, k, out, limit = 16, more) {
   let n = 0, cut = TREE_LAMP_R;
-  if (k > 0) for (const p of lamps) {
+  if (k > 0) for (let s = -1; s < (more ? more.length : 0); s++) for (const p of s < 0 ? lamps : more[s]) {
     const d = Mhypot((p.tee ? p.x : p.hx) - x, (p.tee ? p.z : p.hz) - z);
     if (d >= cut) continue;
     let i = Mmin(n, limit);
@@ -158,14 +172,16 @@ export function treeLampList(lamps, x, z, k, out, limit = 16) {
   for (let i = 0; i < n; i++) {
     const p = _tlP[i], t = Mmin(1, (cut - _tlD[i]) / soft), w = t * t * (3 - 2 * t) * k * (p.dim || 1);
     if (w <= 0) break;
-    out[i * 4] = p.tee ? p.x : p.hx; out[i * 4 + 1] = p.y + LED_Y; out[i * 4 + 2] = p.tee ? p.z : p.hz; out[i * 4 + 3] = w;
+    out[i * 4] = p.tee ? p.x : p.hx; out[i * 4 + 1] = p.y + (p.h ?? LED_Y); out[i * 4 + 2] = p.tee ? p.z : p.hz; out[i * 4 + 3] = w;
   }
   _tlP.length = 0;
   return n;
 }
 
+// app-ext/street-glow.js replaces this so lamps come on with the real sunset.
+let lampNow = tod => TOD_GLOW[tod] || 0;
 export function stepTodGlow(uGlow, tod, dt) {
-  const t = TOD_GLOW[tod] || 0;
+  const t = lampNow(tod);
   uGlow.value += (t - uGlow.value) * (1 - Mexp(-1.5 * dt));
   if (Mabs(t - uGlow.value) < 1e-3) uGlow.value = t;
 }
@@ -182,6 +198,28 @@ export function makePoolMesh(maxCount, poolMat, name, head = false) {
   return { poolGeo: g, pools: im };
 }
 
+// Foot of an instanced post standing at local y 0 (streetlights here, signal poles in traffic/index.js): rain splash and kerb dirt in an
+//   uneven band over the lowest 30 cm, broom and boot marks, rust blooming from chips at the very foot (amounts are estimates).
+//   Defines vPostY (local height) for later patches. Call after the material's other roughness patches.
+export function postFoot(s) {
+  s.vertexShader = patchShader(s.vertexShader, [
+    ['common', '#include <common>\nvarying float vPostY;\nvarying vec2 vPostA;'],
+    ['begin_vertex', '#include <begin_vertex>\nvPostY=position.y;\n#ifdef USE_INSTANCING\nvPostA=vec2(atan(position.z,position.x),(instanceMatrix[3].x+instanceMatrix[3].z)*.37);\n#else\nvPostA=vec2(atan(position.z,position.x),0.);\n#endif'],
+  ]);
+  s.fragmentShader = patchShader(s.fragmentShader, [
+    ['common', '#include <common>\nvarying float vPostY;\nvarying vec2 vPostA;\nfloat pH(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}'],
+    ['roughnessmap_fragment', `#include <roughnessmap_fragment>
+        vec2 pa=vec2(vPostA.x*6.,vPostY*14.);
+        float sp=pH(floor(pa)+floor(vPostA.y)),sp2=pH(floor(pa*vec2(2.,3.))+7.);
+        float band=1.-smoothstep(.12+.16*sp,.3+.06*sp2,vPostY);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.1,.085),band*(.55+.35*sp2));
+        float rst=step(.86,sp)*step(.35,sp2)*(1.-smoothstep(.05,.22,vPostY));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.13,.06),rst*.85);
+        roughnessFactor=max(roughnessFactor,band*.9);`],
+    ['metalnessmap_fragment', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-band*.8;'],
+  ]);
+}
+
 export function createStreetlights({ scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec, zones, getPoles }) {
   const maxCount = 600, geo = buildPoleGeometry(), uGlow = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.55 });
@@ -189,25 +227,19 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     streetLight(s);
     s.uniforms.uGlow = uGlow;
     // Pavement grime fades up the post. Keep it off the light and arm.
-    s.vertexShader = patchShader(s.vertexShader, [
-      ['common', '#include <common>\nvarying float vPostY;'],
-      ['begin_vertex', '#include <begin_vertex>\nvPostY=position.y;'],
-    ]);
-    s.fragmentShader = patchShader(s.fragmentShader, [
-      ['common', '#include <common>\nvarying float vPostY;'],
-      ['roughnessmap_fragment', `#include <roughnessmap_fragment>
+    s.fragmentShader = patchShader(s.fragmentShader, [['roughnessmap_fragment', `#include <roughnessmap_fragment>
         float grit=1.-smoothstep(.04,.78,vPostY);
         diffuseColor.rgb*=1.-grit*vec3(.39,.45,.51);
-        roughnessFactor=mix(roughnessFactor,.84,grit);`],
-    ]);
+        roughnessFactor=mix(roughnessFactor,.84,grit);`]]);
+    postFoot(s);
     s.fragmentShader = patchShader(s.fragmentShader, [['common', '#include <common>\nuniform float uGlow;'], ['emissivemap_fragment', TM.poleEmissive || '#include <emissivemap_fragment>']]);
   };
   const poles = new THREE.InstancedMesh(geo, mat, maxCount);
-  poles.name = 'streetlights'; poles.count = 0; poles.receiveShadow = true;
+  poles.name = 'streetlights'; poles.count = 0; poles.receiveShadow = poles.castShadow = true;
   poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   // T 자형(lamp.tee)은 쓰는 곳이 생길 때만 만든다. 재질은 공유, Draw Call +1.
   const TEE_MAX = 64; let tees = null, teeGeo = null;
-  const teeMesh = () => { if (!tees) { tees = new THREE.InstancedMesh(teeGeo = buildPoleGeometry(true), mat, TEE_MAX); tees.name = 'streetlights-tee'; tees.count = 0; tees.receiveShadow = true; scene.add(tees); } return tees; };
+  const teeMesh = () => { if (!tees) { tees = new THREE.InstancedMesh(teeGeo = buildPoleGeometry(true), mat, TEE_MAX); tees.name = 'streetlights-tee'; tees.count = 0; tees.receiveShadow = tees.castShadow = true; scene.add(tees); dressRoad(scene, tees, 'lampTee'); } return tees; };
   const poolMat = makePoolMat(uGlow, TM.led || [1, 0.82, 0.64], TM.lightPoolFrag);
   // lampVert sends the raised quad in camera coordinates (vP.x > 2).
   // vW.x then carries a fade under the LED from 68 to 240 m. The
@@ -215,9 +247,13 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // 등마다 바닥 빛 세기를 달리한다(lamp.dim): 평평한 웅덩이라 쓰이지 않는 인스턴스 행렬의 y 축 길이에 세기를 싣는다. 기본 1.
   poolMat.vertexShader = (TM.lampVert || poolMat.vertexShader).replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
   poolMat.uniforms.uTrace = tracePass;
-  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace;varying float vK;void main(){')
+  poolMat.uniforms.uPool = { value: 1 };
+  poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'uniform float uTrace,uPool;varying float vK;void main(){')
     .replace('#include <tonemapping_fragment>', `
       gl_FragColor.rgb*=vK;
+      // The city light map (app-ext/street-glow.js) lights the ground
+      // and draws the lamp heads.
+      gl_FragColor.rgb*=uPool;
       if(uTrace>1.5 && vP.x<=2.){
         // This pool sits above the road and cannot read the opaque surface.
         // Limit the additive veil and filter its estimated aggregate by footprint.
@@ -237,34 +273,37 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   //   서울 이면도로는 전봇대에 보안등을 다는 경우가 많다(위치는 추정, 실측 아님). 전봇대 목록이 바뀔 때만 다시 쓴다.
   const AL_MAX = 900, { poolGeo: alGeo, pools: alPools } = makePoolMesh(AL_MAX, poolMat, 'alley-light-pools');
   alPools.frustumCulled = true; scene.add(alPools); warmHidden(pools); warmHidden(alPools);
-  let alItems = null;
+  let alItems = null, mapped = false;
+  const near = [[], []];
   const alleyRebuild = items => {
     alItems = items; let n = 0;
+    near[0] = []; tlV = NaN;
     for (const q of items || []) {
       if (n >= AL_MAX) break;
       if (((Math.sin(q.x * 12.9898 + q.z * 78.233) * 43758.5453) % 1 + 1) % 1 > 0.6) continue;
       const nx = Mcos(q.yaw), nz = -Msin(q.yaw), pm = tiltPool(q.x - nx * 1.6, q.z - nz * 1.6, q.yaw, 2, 0.27, 4.2, 6, POOL_EDGE, 0.35);
       if (!pm) continue;
       const e = pm.elements; e[4] *= .62; e[5] *= .62; e[6] *= .62;
+      near[0].push({ hx: e[12], hz: e[14], y: e[13], h: ALLEY_LAMP[0], dim: ALLEY_LAMP[1] });
       alPools.setMatrixAt(n++, pm);
     }
     alPools.count = n; alPools.instanceMatrix.needsUpdate = true; alPools.computeBoundingSphere();
   };
-  scene.add(poles, pools);
+  scene.add(poles, pools); dressRoad(scene, poles, 'lamp');
 
   // 작업 공간 둘을 번갈아 쓴다: 계산이 여러 프레임에 걸치는 동안 지금 세운 등(placedLamps, 같은 등 객체)을 건드리지 않게
   const matrix = new THREE.Matrix4(), scratches = [createStreetlightPlacementScratch(), createStreetlightPlacementScratch()];
   let scrI = 0, job = null;
-  const isBlocked = createPropBlocker({ manifest, streamer, coll }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
+  const isBlocked = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
   // [BLDG-B] pavement at a lamp foot (collider kind 2), for c3 roads with no sidewalk ribbon (streetlight-placement.js pavedAt)
-  const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null;
+  const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null, asphaltAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 1 : null;
   let bx, bz, lastCommit, lastLit, sinceRebuild = Infinity, disposed = false, radius = 0, placedLamps = [], version = 0, tlV, tlG, tlX, tlZ;
 
   // 다시 놓기는 여러 프레임(프레임당 3 ms)에 나눠 계산하고 다 되면 한 프레임에 바꿔 단다(차 속도로 달리면 0.5 초마다 40 ms쯤 멈췄다).
-  // requestAnimationFrame이 없거나(node 시험) 처음이면 바로 끝낸다
+  // requestAnimationFrame이 없으면(node 시험) 바로 끝낸다
   function rebuild(x, z, sync) {
     scrI ^= 1;
-    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt }, scratches[scrI]) };
+    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt, asphaltAt }, scratches[scrI]) };
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
@@ -311,14 +350,14 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
 
   function update(dt, p, tod) {
     if (disposed || !p) return;
-    const nextRadius = isLowSpec() ? 280 : 420, commit = streamer.committedCount;
+    const nextRadius = isLowSpec() ? 280 : 420, commit = streamer.committedCount + (streamer.rail?.version || 0);
     sinceRebuild += dt;
     if (job) stepJob(3);
     else if (!streamer?.isFastFlight?.() && (nextRadius !== radius || !(Mhypot(p.x - bx, p.z - bz) < 110) || (commit !== lastCommit && sinceRebuild >= 0.5) || zones?.litVersion !== lastLit)) {
-      lastCommit = commit; lastLit = zones?.litVersion; sinceRebuild = 0; radius = nextRadius; rebuild(p.x, p.z, typeof requestAnimationFrame === 'undefined' || bx === undefined);
+      lastCommit = commit; lastLit = zones?.litVersion; sinceRebuild = 0; radius = nextRadius; rebuild(p.x, p.z, typeof requestAnimationFrame === 'undefined');
     }
     stepTodGlow(uGlow, tod, dt);
-    { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16); } }
+    { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, mapped ? 0 : g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16, near); } }
     poles.visible = poles.count > 0;
     pools.visible = pools.count > 0 && uGlow.value > 0.01;
     const it = getPoles?.();
@@ -330,7 +369,12 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     poles, pools, update,
     get glow() { return uGlow.value; },
     get lamps() { return placedLamps; },
+    // Alley lights and shelter canopies: [{ hx, hz, y, h, dim }].
+    get lowLamps() { return near; }, set level(f) { lampNow = f; },
+    set mapped(on) { if (on !== mapped) { mapped = on; poolMat.uniforms.uPool.value = +!on; tlV = NaN; } },
     get version() { return version; },
+    // Not a placement change: the version stays, only the lamp list is built again.
+    shelterLamps(list) { near[1] = list; tlV = NaN; },
     dispose() {
       if (disposed) return;
       disposed = true; job = null; scene.remove(poles, pools, alPools); alPools.dispose(); alGeo.dispose();

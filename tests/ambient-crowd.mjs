@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople } from '../public/npc/ambient-crowd.js';
+import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -115,7 +115,10 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   let q = 99; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296); const m = createAmbientSim(240, r);
   const c0 = chs.find(c => c.ax === 'x' && c.r === 2 && c.k === 1 && c.s === 1); // a pavement through the middle
   const ox = (c0.p[0] + c0.p[2]) / 2, oz = c0.p[1];
-  const E2 = { ...E, oth: new Float32Array([ox, oz]), nOth: 1, seen: () => true, kerb: () => 1, flow: () => [1, 0, .8], car: null };
+  // The two distant people share the same grid bucket. Neither may
+  // displace the person in the middle or affect the walker's path.
+  const blockers = new Float32Array([ox - 384, oz, ox, oz, ox + 384, oz]);
+  const E2 = { ...E, oth: blockers, nOth: 3, seen: () => true, kerb: () => 1, flow: () => [1, 0, .8], car: null };
   T = 0; let minD = 9, stopLat = [], dirs = [0, 0];
   for (let f = 0; f < 30 * 120; f++) {
     T += dt; m.frame(dt, E2);
@@ -345,6 +348,39 @@ console.log('[ambient] ok');
   assert.ok(off <= samples * .01, 'tail walkers stay on the pavement lines');
 }
 
+// Seen from the air (E.air): the same street, but everybody glides like the outer ring, except the few who cross at a zebra. Nobody
+// jumps when the player takes off, flies on and lands, nobody new appears in the open close by, and crossings still wait for the light.
+{
+  const m = createAmbientSim(300, ambRand(77), 600), T8 = m.tail;
+  const E8 = { ...E, px: -40, pz: 10, density: () => .3, tcap: 300, capN: 300, seen: (x, z) => Math.hypot(x - E8.px, z - E8.pz) < AMB.seen };
+  const run = (sec, vx, each) => { for (let f = 0; f < 30 * sec; f++) { T += dt; E8.px += vx * dt; m.frame(dt, E8); each?.(f); } };
+  run(40, 0); const before = m.live + T8.live, red0 = m.stats.redStarts;
+  const at = new Map(); let jumps = 0, popped = 0, most = 0;
+  const look = () => { // a full walker lining up at the kerb slides up to a metre in one step, on the ground too
+    const now = new Map();
+    for (let i = 0; i < m.N; i++) if (m.ch[i]) now.set(m.seed[i], [m.x[i], m.z[i], m.fade[i]]);
+    for (let b = 0; b < T8.TN; b++) if (T8.tc[b]) { T8.pos(b); now.set(T8.tseed[b], [T8.tx[b], T8.tz[b], T8.tfade[b]]); }
+    if (at.size) for (const [k, [x, z, f]] of now) {
+      const o = at.get(k), near = Math.hypot(x - E8.px, z - E8.pz) < AMB.seen - 5;
+      if (o) { if (Math.hypot(x - o[0], z - o[1]) > 2.6 * dt + 1) jumps++; } else if (near) popped++;
+    }
+    for (const [k, [x, z, f]] of at) if (f > .5 && !now.has(k) && Math.hypot(x - E8.px, z - E8.pz) < AMB.seen - 5) popped++;
+    at.clear(); for (const e of now) at.set(...e);
+  };
+  look(); E8.air = true; run(30, 0, look); const up = m.live + T8.live, full = m.live, cross0 = m.stats.crossings;
+  run(60, 0, () => { look(); most = Math.max(most, m.live); }); const crossed = m.stats.crossings - cross0;
+  run(6, 20, look); // on over the city
+  E8.air = false; run(20, 0, look); const down = m.live;
+  console.log(`[ambient] air: ${before} people before, ${up} in the air (${full} full, most ${most}), ${crossed} crossings, ${down} full after landing, jumps ${jumps}, popped ${popped}`);
+  assert.ok(up > before * .8 && up < before * 1.35, 'about as many people as from the ground');
+  assert.ok(most <= AMB.airFull + 2, 'only the few at the crossings take the full step');
+  assert.ok(crossed > 10, 'people still cross the street');
+  assert.equal(m.stats.redStarts, red0, 'and never start on red');
+  assert.equal(jumps, 0, 'nobody jumps at take-off, in flight or at landing');
+  assert.ok(popped <= 3, 'nobody appears or vanishes close by');
+  assert.ok(down > 100, 'the street is full again after landing');
+}
+
 // Traffic estimates velocity from the previous position on each obstacle.
 // A walker entering the list must not inherit somebody else's last frame.
 {
@@ -354,8 +390,8 @@ console.log('[ambient] ok');
   camera.lookAt(0, 0, -90);
   const G = new THREE.BufferGeometry(), mat = new THREE.MeshBasicMaterial();
   G.setAttribute('aKd', new THREE.Float32BufferAttribute([0,0,0], 1));
-  const make = (tail = 0) => createAmbientCrowd({
-    THREE, scene, G, mat, max: 240, tail, archs: [{ id: 'kr-office-m' }],
+  const make = (tail = 0, umb) => createAmbientCrowd({
+    THREE, scene, G, mat, max: 240, tail, umb, archs: [{ id: 'kr-office-m' }],
     animName: 'aAnim', look: () => ({ c: 0x112233 }), phase: (p, d) => p + d,
   });
   // A plaza can have its own paths before any ordinary pavement loads.
@@ -416,6 +452,47 @@ console.log('[ambient] ok');
   crowd.dispose();
   assert.ok(fare.ab, 'release the waiting taxi');
   assert.equal(crowd.ob.length, 0);
+
+  // A turn hides the last walkers as the rain stops. Reuse the same slots
+  // after the turn, including turns where the middle frame was never drawn.
+  mat.userData.grip = true;
+  const rainy = make(120, { mesh: { p: [0,0,0, 1,0,0, 0,0,1], c: [50,50,50], i: [0,1,2] } });
+  const residents = scene.children.find(m => m.name === 'ambient-crowd');
+  const parasols = scene.children.find(m => m.name === 'ambient-umbrellas');
+  const fade = residents.geometry.getAttribute('aFade'), mirror = fade.array.slice();
+  let version = -1;
+  const turn = (umb, fov, render = true) => {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    rainy.frame(1/30, { ...E, umb, rain: !!umb }, camera);
+    assert.ok(residents.count > 0);
+    assert.equal(parasols.count > 0, !!umb);
+    if (!render) return;
+    if (version !== fade.version) {
+      if (!fade.updateRanges.length || version < 0) mirror.set(fade.array);
+      else for (const { start, count } of fade.updateRanges)
+        mirror.set(fade.array.subarray(start, start + count), start);
+      fade.clearUpdateRanges();
+      version = fade.version;
+      fade.onUploadCallback();
+    }
+    for (let i = 0; i < residents.count; i++)
+      assert.equal(mirror[4 * i + 3], fade.getW(i), 'stale umbrella grip at slot ' + i);
+  };
+  for (const skip of [false, true]) {
+    turn(.65, 90);
+    const full = residents.count;
+    if (skip) turn(.65, 28, false);
+    turn(0, 28);
+    assert.ok(residents.count < full);
+    const dry = fade.version;
+    turn(0, 90);
+    assert.equal(fade.version, dry, 'a dry frame needs no further hand upload');
+  }
+  rainy.dispose();
+  delete mat.userData.grip;
+  camera.fov = 90;
+  camera.updateProjectionMatrix();
 
   // Sample the real per-instance walking clips, including the outer ring
   // that chooses its style before its first draw.

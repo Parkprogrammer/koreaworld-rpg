@@ -59,25 +59,32 @@ assert.ok(s.by.me, 'me 는 지우지 않는다'); assert.ok(Object.keys(s.by).le
 assert.equal(s.cur, 'u' + (KEEP + 4));
 // 한 몸의 값은 한 곳에만: 지금 몸 칸은 비워 두고 저장 키에 둔다
 assert.equal(s.by[s.cur].d, null);
-assert.ok(STORE && Object.keys(SCOPE).length === 12);
+assert.ok(STORE && Object.keys(SCOPE).length === 14);
 assert.equal(SCOPE[SPEND.monthKey], '*');
 assert.equal(SCOPE[SPEND.key], '*');
+assert.equal(SCOPE[SPEND.monthKey], '*');
 // 구버전 몸 저장에는 결제 기록이 없다. 기존 기록은 지금 몸에 두고, 다른 몸에는 복사하지 않는다.
 {
   const k = new Mem();
   swap(k, 'b', () => ({}), 1);
   swap(k, 'a', () => ({}), 2);
   logSpend('🍚', '진우리참치', 11000, 3, k);
+  assert.deepEqual(monthSpend(3, k), {m:'1970-01', by:{'🍚':11000}, n:1});
   swap(k, 'b', null, 4);
+  assert.equal(monthSpend(4, k).n, 0);
   assert.deepEqual(recentSpend(8, k), []);
   assert.equal(monthSpend(4, k).n, 0);
   logSpend('☕', '메가MGC커피', 3500, 5, k);
   swap(k, 'new', () => ({}), 6);
+  assert.equal(monthSpend(6, k).n, 0);
   assert.deepEqual(recentSpend(8, k), []);
   assert.equal(monthSpend(6, k).n, 0);
   swap(k, 'a', null, 7);
+  assert.deepEqual(monthSpend(7, k), {m:'1970-01', by:{'🍚':11000}, n:1});
   assert.deepEqual(recentSpend(8, k), [[3, '🍚', '진우리참치', 11000]]);
   swap(k, 'b', null, 8);
+  assert.deepEqual(monthSpend(8, k), {m:'1970-01', by:{'☕':3500}, n:1});
+  assert.deepEqual(monthSpend(Date.UTC(1970,1,1), k).prev, {m:'1970-01',won:3500,n:1});
   assert.deepEqual(recentSpend(8, k), [[5, '☕', '메가MGC커피', 3500]]);
 }
 assert.equal(SCOPE['seoulsim.nim.key.citizen-memory'], '*');
@@ -199,6 +206,12 @@ console.log('god-body family and wallet: ok');
   const R = JSON.parse(fs.readFileSync(new URL('../public/data/npc/routines.json', import.meta.url)));
   for (const c of C) { c.plan = c.planW = R.plans?.[c.uuid]; c.planR = R.plansRest?.[c.uuid]; }
   const n = { uuid: 'tst', displayName: '김승익', age: 41, sex: '남자', family_type: '배우자,자녀와 거주', anchors: { home: { lat: 37.59, lon: 126.96, label: '집' }, shelter: { lat: 37.58, lon: 126.96, label: '역' }, leisure: { lat: 37.58, lon: 126.97, label: '공원' } } };
+  // '배우자 별거'는 동거 가족이 아니다. 자녀는 집과 생활비 계산에 남긴다.
+  const apart = { ...n, marital_status: '배우자있음', family_type: '자녀와 거주 (배우자 별거)' };
+  assert.deepEqual(F.famCitizens(apart, C).map(c => c.fam.k), ['ch']);
+  const { monthOf } = await import('../public/god/body.js');
+  assert.equal(monthOf(apart).sp, null);
+  assert.deepEqual(familyOf({ ...n, marital_status: '사별' }).map(f => f.k), ['ch'], '이전 가족 표기보다 혼인 상태 우선');
   const L = F.famCitizens(n, C), L2 = F.famCitizens(n, [...C, ...L]);
   assert.equal(L.length, 2);
   assert.deepEqual(L.map(c => c.displayName), L2.map(c => c.displayName), '가족 시민이 섞인 목록으로 다시 만들어도 같은 사람');
