@@ -1,0 +1,19 @@
+{
+  "id": "incheon-jemulpo-club",
+  "kind": "landmark",
+  "name": "Jemulpo Club, Incheon (인천 제물포구락부)",
+  "files": [
+    "models/heroes/incheon-jemulpo-club.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.6225515,
+    37.4746352
+  ],
+  "notes": "Original Blender model. Position and ground plan follow the building outline in Overture Maps and OpenStreetMap (ODbL). Two-storey brick building of 1901 designed by A. I. Seredin-Sabatin (https://www.incheon.go.kr/goodmorning/GOOD010101/view?nttNo=2040989), tin roof (https://encykorea.aks.ac.kr/Article/E0047078), 586.6 m2 on one basement and one ground floor (https://dh.aks.ac.kr/~heritage/wiki/index.php/%EA%B5%AC)%EC%A0%9C%EB%AC%BC%ED%8F%AC%EA%B5%AC%EB%9D%BD%EB%B6%80), lattice timber windows and a stone lower storey. The side of the entrance, wing, porch, gable, balcony, wall render, roof form and colour, chimneys and storey heights are estimates (est 1, approxDims, approxFacade). Generated via scripts/blender/gen_hero_incheon_jemulpo_club.py with three vertex-coloured finishes, no copied imagery or logos."
+}

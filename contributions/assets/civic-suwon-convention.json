@@ -1,0 +1,19 @@
+{
+  "id": "civic-suwon-convention",
+  "kind": "landmark",
+  "name": "Suwon Convention Center (수원컨벤션센터)",
+  "files": [
+    "models/heroes/civic-suwon-convention.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.059377,
+    37.285826
+  ],
+  "notes": "Original Blender model of the convention hall. The city reported 5 storeys above ground, 2 below and 95,460 square metres of floor (https://www.ajunews.com/view/20160317095350209). Outline, position and direction from the unnamed large map building between the department store and Woncheon Lake (OpenStreetMap contributors, ODbL). The waved roof between 19 and 33 m, metal shells, glazing, doors, skylights, colours and lighting are estimates from general knowledge of the building, not measured (est 1, approxDims, approxFacade). Generated via scripts/blender/gen_hero_civic_suwon_convention.py with three vertex-coloured finishes, no copied imagery, lettering or logos."
+}

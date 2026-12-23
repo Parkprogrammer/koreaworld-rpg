@@ -1,0 +1,19 @@
+{
+  "id": "lake-gwanggyo-suwon",
+  "kind": "landmark",
+  "name": "Observatory in Gwanggyo Lake Park (광교호수공원 전망대)",
+  "files": [
+    "models/heroes/lake-gwanggyo-suwon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.066007,
+    37.280725
+  ],
+  "notes": "Original Blender model of the observatory beside the forest library, which is what stands on the hill between the lakes. The city gives 33 m, 345 square metres, a cafe, an exhibition floor, a rest terrace and the lookout with a lift (https://www.suwon.go.kr/sw-www/sw-suwonpark/sw-suwonpark-04/sw-suwonpark-04-03.jsp). It is an enlarged timber version of the Seepark tower in Freiburg (https://de.wikipedia.org/wiki/Seeparkturm). Position from https://www.ktriptips.com/ger/tourspot/3488967. Diameters, the waisted timber lattice, spiral stair, roof, slats, colours and lighting are estimates (est 1, approxDims, approxFacade). Generated via scripts/blender/gen_hero_lake_gwanggyo_suwon.py with three vertex-coloured finishes, no copied imagery, lettering or logos."
+}
