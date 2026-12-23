@@ -73,6 +73,30 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   assert.equal(scan(),'shop'); // a real sign on this level
   st.pos.set(0,0,0);
 }
+// The 2F and 3F clinics in Gongdeok use one XZ anchor. Moving along
+// the normal must reach both, without toggling on tiny changes of distance.
+{
+  const clinic = (y,name,floor) => [21,32,y,name,2,0,1,floor];
+  const lower = clinic(4.5,'공덕마디탄탄의원',2), higher = clinic(5.3,'한스비뇨기과의원',3);
+  for (const signInfo of [[lower,higher],[higher,lower]]) {
+    const root = {children:[{children:[{userData:{signInfo}}]}]};
+    const panel = await openPanel(null, undefined, undefined, {root});
+    const check = (d, row) => {
+      st.pos.set(21,0,32+d);
+      panel.update(.2);
+      const {x,z,name} = panel.current;
+      assert.deepEqual([x,z,name],[21,32,row[3]]);
+    };
+    check(1,lower); check(3.05,lower); check(3.4,higher);
+    check(2.95,higher); check(2.6,lower);
+    worker = {life:{goal:{shop:'clinic',name:higher[3],cat:2,x:21,z:32,sx:21,sz:32}}};
+    check(1,higher);
+    worker = null;
+    signInfo.push(clinic(6.2,'동네약국',4));
+    check(1,lower); check(2.8,higher); check(4.6,signInfo[2]);
+  }
+  st.pos.set(0,0,0);
+}
 // 영업 시각, 배치, 지갑의 비동기 결과를 실제 E 키 경로로 함께 확인한다.
 {
   const scene = new THREE.Scene(), old = wallet.addWon, paid = [], receipts = [];

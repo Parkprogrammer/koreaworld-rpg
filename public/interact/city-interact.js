@@ -271,7 +271,7 @@ export async function createCityInteract(g) {
             out.push({name:s[3],sk:k,x:s[0],z:s[1],d,nx:s[5],nz:s[6]});
           continue;
         }
-        out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
+        out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], signY: s[2], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
       }
     }
   };
@@ -432,6 +432,24 @@ export async function createCityInteract(g) {
         cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
     if (gs) {} else if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
     else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.y - held.y, p.z - held.z) < 1.5) cur = held.c;
+    // Some upper floors have the very same point on the map. At the wall
+    // take the lower door. Stepping back reaches the higher signs in order.
+    // Keep the original anchors for goals, companions and receipts.
+    if (!inside && !gs && st.mode === 'walk' && cur?.kind === 'shop' && cur.signY != null && out.length > 1) {
+      let stack;
+      for (const c of out) {
+        if (c.kind === 'shop' && c.x === cur.x && c.z === cur.z && c.signY != null && c.signY !== cur.signY)
+          (stack ??= [cur]).push(c);
+      }
+      if (stack) {
+        stack.sort((a, b) => a.signY - b.signY);
+        // Leave the first metre at the doorway. Split the remaining
+        // reach evenly, with 15 cm of hysteresis at each boundary.
+        const step = (cur.r - 1) / stack.length, d = cur.d - 1, i = stack.indexOf(keep);
+        if (i >= 0 && d >= i * step - .15 && d <= (i + 1) * step + .15) cur = keep;
+        else cur = stack[Math.max(0, Math.min(stack.length - 1, Math.floor(d / step)))];
+      }
+    }
     // An upstairs sign can be nearer than the ground-floor door. A
     // walking pair only takes priority when both are safely at that door.
     const walker = !inside && cur?.kind === 'shop' && g.npc()?.life?.lastWalk;
