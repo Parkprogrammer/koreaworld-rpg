@@ -186,6 +186,17 @@ const ARRAY_AT = '\t\tthis.array = array;\n';
 const ARRAY_GET = '\tget array() {\n\n\t\treturn this._a !== null ? this._a : globalThis.__koopRest?.wake( this ) ?? null;\n\n\t}\n\n' +
   '\tset array( value ) {\n\n\t\tthis._a = value;\n\t\tthis._r = null;\n\n\t}\n\n';
 const restingArray = (code, name) => once(once(code, ARRAY_AT, '\t\tthis._a = array;\n\t\tthis._r = null;\n', name), '\tset needsUpdate( value ) {', ARRAY_GET + '\tset needsUpdate( value ) {', name);
+// The WebGPU build takes three in one file and asks for the kind of numbers at every draw. `kind` answers without waking a shape: the
+// array, or an empty one of the same type.
+const KIND_GET = '\tget kind() {\n\n\t\treturn this._a || ( this._r !== null && this._r.asleep ? this._r.kind : this.array );\n\n\t}\n\n';
+export const restingCore = code => {
+  for (const name of ['BufferAttribute', 'InterleavedBuffer']) {
+    const from = code.indexOf(`\nclass ${name} `), to = code.indexOf('\nclass ', from + 1), part = code.slice(from, to);
+    if (from < 0 || to < 0) throw new Error('vite-three-lean: ' + name + ' not found');
+    code = code.slice(0, from) + once(restingArray(part, name), '\tget array() {', KIND_GET + '\tget array() {', name) + code.slice(to);
+  }
+  return once(code, '\tget array() {\n\n\t\treturn this.data.array;', '\tget kind() {\n\n\t\treturn this.data.kind;\n\n\t}\n\n\tget array() {\n\n\t\treturn this.data.array;', 'InterleavedBufferAttribute');
+};
 const SENT = '\t\tattribute.onUploadCallback();\n';
 const GONE = 'gl.deleteBuffer( data.buffer );';
 const noteShapes = code => {
