@@ -143,7 +143,7 @@ export function buildHonamPatch(placements = HONAM_PLACEMENTS, overrides = HONAM
   return {
     'public/data/world-static.json': text(world, 2, '\n'),
     'public/data/landmarks-meta.json': text(catalog, undefined, ''),
-    'public/data/landmark-tree-clear.json': text(trees, 2, '\n'),
+    'public/data/landmark-tree-clear.json': text(trees, 2, fs.readFileSync(path.join(ROOT, 'public/data/landmark-tree-clear.json'), 'utf8').endsWith('\n') ? '\n' : ''),
     'public/i18n/en.json': text(en, 2, '\n'),
   };
 }

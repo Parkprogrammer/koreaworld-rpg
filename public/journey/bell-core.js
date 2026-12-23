@@ -82,7 +82,8 @@ export const TEMPLES = [
   ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],
   ["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],
   ["chuncheon-cheongpyeongsa-hoejeonmun","청평사",37.98616,127.80896],["inje-baekdamsa","백담사",38.16510,128.37453],
-  ["hongcheon-sutasa","수타사",37.69854,127.95923],["jeju-yakcheonsa","약천사",33.24621,126.44946],
+  ["hongcheon-sutasa","수타사",37.69854,127.95923],["ganghwa-bomunsa","보문사",37.68855,126.32145],["namyangju-sujongsa","수종사",37.57105,127.30255],
+  ["yangpyeong-yongmunsa","용문사",37.55030,127.57125],["jeju-yakcheonsa","약천사",33.24621,126.44946],
   ["jangseong-baegyangsa-ssanggyeru","백양사",35.44003,126.88414],["gunsan-dongguksa","동국사",35.98277,126.70751],
   ["gochang-seonunsa-daeungbojeon","선운사",35.49724,126.57822],
 ];

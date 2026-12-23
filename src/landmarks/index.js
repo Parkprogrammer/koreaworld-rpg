@@ -1383,7 +1383,9 @@ export function* landmarkSteps({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water || hasFixedGround(meta.id),
+      // heights measured from the sea (a bridge over an island): never seated on the ground below
+      seaLevel: !!meta.seaLevel,
+      demSynced: !!meta.water || !!meta.seaLevel || hasFixedGround(meta.id),
       nearRadius: COVERS.test(meta.id) ? 0 : meta.near ?? 2300,
       pre: COVERS.test(meta.id) ? 0 : meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
@@ -1806,7 +1808,7 @@ export function* landmarkSteps({
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
-      if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
+      if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
         const liveY = approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;
@@ -1930,9 +1932,21 @@ export function* landmarkSteps({
 
   // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   addBridgePlatforms(entries);
-  const platE = entries.filter(e => e.plat);
+  // Only the horizontal footprint is fixed. Read the live deck, step and water heights on every query.
+  const platforms = new Map(), cell = n => Math.floor(n / 256);
+  for (const e of entries) if (e.plat) {
+    for (let i = cell(e.x - e.r); i <= cell(e.x + e.r); i++) {
+      for (let j = cell(e.z - e.r); j <= cell(e.z + e.r); j++) {
+        const key = i * 65536 + j;
+        if (!platforms.has(key)) platforms.set(key, []);
+        platforms.get(key).push(e);
+      }
+    }
+  }
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
+    const platE = platforms.get(cell(x) * 65536 + cell(z));
+    if (!platE) return best;
     for (let index = 0; index < platE.length; index++) {
       const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
@@ -1951,12 +1965,7 @@ export function* landmarkSteps({
       }
       for (const { pts, h, slope: s, d } of e.plat) {
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
-        let inside = false;
-        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[j];
-          if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
-        }
-        if (!inside) continue;
+        if (!pointInLocalPoly(lx, lz, pts)) continue;
         let y;
         if (d != null) y = heightAt(x, z) + d;
         else if (s) {

@@ -22,14 +22,14 @@ export const tollCommute = (h, rest, km) => rest || !(km < TOLL_CW.km) ? 0 : TOL
 export const tollFee = m => Math.round((TOLL.base + TOLL.perKm * m * TOLL.detour / 1000) / 100) * 100;
 // 요금소 t의 길 방향 거리(부호), 가로 위치
 const tollUV = (t, x, z) => { const dx = x - t.x, dz = z - t.z; return [dx * t.sin + dz * t.cos, -dx * t.cos + dz * t.sin]; };
-// 자기 3D 모델이 선 요금소(전주 기와지붕): 지붕과 이름판은 그리지 않고 통행료와 감속은 그대로
-export const TOLL_OWN = new Set(['전주 요금소']);
 /** (x0,z0) -> (x1,z1) 사이에 요금소 지붕 아래를 가로질렀는지 */
 export function tollCrossed(t, x0, z0, x1, z1) {
   const [a0, s0] = tollUV(t, x0, z0), [a1, s1] = tollUV(t, x1, z1);
   if ((a0 < 0) === (a1 < 0) || Math.abs(a0) > 60 || Math.abs(a1) > 60) return false;
   const f = a0 / (a0 - a1), s = s0 + (s1 - s0) * f; return s > t.lo - 2 && s < t.hi + 2;
 }
+// Plazas with their own landmark model (Dongseoul, Incheon, Seoseoul, Seoul, Jeonju): fees and approach speeds stay, the estimated canopy is not drawn.
+export const TOLL_OWN = new Set(['21452.2,5466.4', '-20260.4,4709.6', '-10128.5,23364.8', '11074.6,22327.3', '7208.9,187349.1']);
 // Estimated toll canopies and approach speeds from mapped OSM booth clusters.
 // One instanced draw per nearby plaza. Distant sites have no scene objects.
 export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data) {
@@ -131,7 +131,7 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
       }
     }
     near.sort((p,q)=>p.d-q.d);
-    const visible=near.filter(t=>!TOLL_OWN.has(t.name)&&t.d<(lowSpec?450:900)**2).slice(0,lowSpec?1:3);
+    const visible=near.filter(t=>t.d<(lowSpec?450:900)**2&&!TOLL_OWN.has(t.x+','+t.z)).slice(0,lowSpec?1:3);
     for (const [t,g] of rendered) if (!visible.includes(t)) remove(t,g);
     if (!scene?.add) return;
     for (const t of visible) {
