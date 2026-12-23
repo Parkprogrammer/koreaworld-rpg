@@ -113,4 +113,4 @@ for (const s of BOTH) {
   for (const k of BOTH) addStrut(b, [x + k * .24, .4, zz], [x + k * .24, DECK + 1, zz], .035, 0xa8874a);
   for (let y = .7; y < DECK; y += .32) addStrut(b, [x - .24, y, zz], [x + .24, y, zz], .02, 0xa8874a);
 }
-await finishModel(b, id, { quantum: .002, fine: 1.2 });
+await finishModel(b, id, { quantum: .002, fine: .8 });

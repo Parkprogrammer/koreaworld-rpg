@@ -98,4 +98,4 @@ for (const s of BOTH) {
   oldTree(b, s * 8.9, 5.9, 1.3, { h: 5.4, spread: 2.3, lean: [-s * .9, .1], leaves: 170, blobs: 7, hex: s > 0 ? 0x4a6338 : 0x38523a });
   oldTree(b, s * 8.7, -5.6, 1.3, { h: 5.6, spread: 2, lean: [s * .2, .3], leaves: 130, blobs: 5, hex: 0x46603a });
 }
-await finishModel(b, id, { fine: 1.3 });
+await finishModel(b, id, { fine: 1 });
