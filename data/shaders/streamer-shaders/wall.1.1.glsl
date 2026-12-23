@@ -15,7 +15,7 @@ ivec4 wCl=ivec4(0);\
 vec3 wBk=vColor.rgb;\
 vec2 wFu=vec2(.06,.5);\
 vec3 wEye=vec3(0.),wSpill=vec3(0.);\
-float wRim=0.;
+float wRim=0.,slatN=0.,poured=0.;
 #ifdef USE_MAP
 vec2 wfw=fwidth(vMapUv);\
 if(wFc>.01){\
@@ -325,7 +325,50 @@ diffuseColor.rgb*=wBk/max(pC,vec3(.02));\
 diffuseColor.rgb=r02Brk(diffuseColor.rgb,wqM,wqX,wqY);\
 wQb=1.;\
 }\
-else if(uR01Fac>.5)diffuseColor.rgb*=r02Pl(wqM,wqX,wqY);\
+else if(uR01Fac>.5)diffuseColor.rgb*=r02Pl(wqM,wqX,wqY);
+/* workshop front */
+// The street side of a workshop comes in three flat colours: the bays, the band above them and the posts between.
+// Read the bays as roller shutters (about two walls in three) or cement render. Which one, its paint and its rust
+// are estimated. They follow the plane of the wall, so the posts and the band agree with their bays.
+vec3 fc=vColor.rgb;
+float bay=1.-step(.004,abs(fc.r-.2)+abs(fc.b-.22)),band=1.-step(.004,abs(fc.r-.5)+abs(fc.g-.5)+abs(fc.b-.48)),post=1.-step(.004,abs(fc.r-.03)+abs(fc.b-.03));
+bool front=vR01D>9000.&&abs(rN.y)<.1&&bay+band+post>.5,blank=vR01D<5000.&&wfw.x<1e-5&&wfw.y>1e-5&&!(wQb>.5);
+if(front||blank){
+vec2 at=vec2(wU,vR01W.y),fw=vec2(length(vec2(wqX.x,wqY.x)),length(vec2(wqX.y,wqY.y)));
+float px=max(max(fw.x,fw.y),1e-4),plane=dot(vR01W.xz,rN.xz),k=trN(vec2(plane*.37,3.));
+if(front&&k>.4){
+float t=trN(vec2(plane*.29+9.,1.)),g=trN(at*vec2(.7,.45)+k*31.),r=trN(at*vec2(8.3,1.7)+5.)*.6+trN(at*vec2(23.,7.))*.4;
+vec3 paint=mix(vec3(.36,.365,.355),vec3(.43,.405,.33),S(.36,.38,t));
+paint=mix(mix(paint,vec3(.17,.235,.205),S(.52,.54,t)),vec3(.185,.222,.255),S(.66,.68,t));
+float worn=S(.56,.80,g*.5+r*.5);
+if(bay>.5){
+// Slats 75 mm high: a rounded face, a dark lap under each. They melt into their mean before they alias.
+float s=fract(at.y/.075),a=fw.y/.075,near=1.-S(.30,.75,a);
+float lap=1.-S(.10,.16+a,min(s,1.-s));
+slatN=(s-.5)*.9*near*(1.-lap);
+paint*=mix(.86,(.82+.30*s)*(1.-.52*lap),near);
+worn=clamp(worn*(.55+.45*lap)+.45*lap*near*S(.4,.7,g*.6+r*.4),0.,1.);
+wRg=mix(.48,.86,worn);
+wMt=.30*(1.-worn);
+}else{
+float seam=abs(fract(at.x/2.4+k*5.)-.5)*2.4,w=.004+px*.6;
+paint=mix(paint,vec3(.40,.40,.38),.35)*(post>.5?.62:1.04)*(1.-band*.4*S(1.2-w*1.5,1.2-w*.5,seam)*min(1.,.012/px));
+wRg=.6;
+wMt=.2;
+}
+diffuseColor.rgb=mix(paint*(.88+.24*g),vec3(.105,.058,.034)*(.7+.6*r),worn*(bay>.5?.55:.28));
+wTrim=1.;
+}else{
+if(front){
+diffuseColor.rgb*=(bay>.5?vec3(.255,.253,.242):band>.5?vec3(.37,.36,.34):vec3(.17,.167,.16))/max(fc,vec3(.02));
+}
+poured=1.;
+// Bright gables are mostly repainted apartment blocks: keep them cleaner.
+diffuseColor.rgb*=mix(vec3(1.),cementWear(at,px,k),front?1.:1.-.6*S(.55,.68,fc.b));
+if(blank)diffuseColor.rgb*=1.-vec3(.24,.26,.30)*(1.-S(.05,.25+.7*trN(vec2(at.x*2.3,7.)),vR01D));
+}
+}
+/* /workshop front */
 }\
 }
 #endif
@@ -392,6 +435,7 @@ float id;
 if(rPl>.5)id=seed<.52?4.:5.;
 else if(wQb>.5)id=seed<.64?0.:1.;
 else if(wQt>.5)id=seed<.48?2.:3.;
+else if(poured>.5)id=6.;
 else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
 else if(wA==6)id=8.;
 else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
