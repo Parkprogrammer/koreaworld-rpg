@@ -240,11 +240,12 @@ export function createNpcManager(
   const activeActor = u => active.find(a => a.npc.uuid === u);
   const findAg = u => activeActor(u) || (u && crowd.find(a => a.npc?.uuid === u));
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
-  async function resolveCitizen(u) {
+  // at: 시작 화면에서 고른 사람의 { u, cell, h }. 없으면 이어하기 칸에서 찾는다
+  async function resolveCitizen(u, at) {
     const existing = findNpc(u);
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
-      const fix = ldJ('seoulworld-rpg.cont.v1');
+      const fix = at?.cell ? at : ldJ('seoulworld-rpg.cont.v1');
       return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
     }
     if (!existing && u?.startsWith('kr:')) {
@@ -1038,6 +1039,11 @@ export function createNpcManager(
   let refreshN = 0;
   // 거리 모델이 보도보다 늦게 도착한 경우에도 다음 55m 이동까지 기다리지 않는다.
   let garden, market, nextMarketCheck = 0, projected = false;
+  let nextGardenWalk = Infinity;
+  function offerGarden(cr,px,pz,h,low,wKey,entry) {
+    const waiting = pl.skyWalk(garden,cr,crowd,px,pz,h,low,wKey===NK[26],entry,ridersUnseen,toLL,simT);
+    nextGardenWalk = waiting ? simT + 6 : Infinity;
+  }
   function marketChanged(px,pz) {
     if (simT < nextMarketCheck) return false;
     nextMarketCheck = simT + 1;
@@ -1174,6 +1180,7 @@ export function createNpcManager(
   function refreshActive(px, pz, tod, wMode) {
     if (!ready || disposed) return;
     setNorth(northAt(px, pz));
+    nextGardenWalk = Infinity;
     if (inNorth) return;
     refreshN++;
     garden = pl?.skyAt(px,pz);
@@ -1705,7 +1712,7 @@ export function createNpcManager(
       cr.push(a); keptCr.add(a._cid);
     }
     for (const id of [...liveCr.keys()]) if (!keptCr.has(id)) liveCr.delete(id);
-    if (garden) pl.skyWalk(garden,cr,crowd,px,pz,h,low,wKey===NK[26],!crowd.length||moved>220,ridersUnseen,toLL,simT);
+    if (garden) offerGarden(cr,px,pz,h,low,wKey,!crowd.length||moved>220);
     audience.cast(nearStage);
     active = next; crowd = cr;
   }
@@ -2576,6 +2583,8 @@ export function createNpcManager(
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
+    // Give walkers time to leave the view. Reuse the same crowd without rebuilding it.
+    else if (simT >= nextGardenWalk) offerGarden(crowd,px,pz,h,low,wKey,false);
     simT += dt; socClk += sdt; if (bubCd > 0) bubCd = max(0, bubCd - dt);
     if ((socAcc += sdt) >= 3.2) { socAcc = 0; stepSocialNow(); }
     if ((evAcc += dt) >= .8 && active.length) {
