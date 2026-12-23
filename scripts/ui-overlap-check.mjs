@@ -572,6 +572,8 @@ async function walkWithCitizen(p, touch, sample, setTag, selected, res, log = co
     // Exercise both the first-play guide and the wish that follows it.
     if (await p.locator('#god-vg').count()) throw Error('story started over the guide');
     const skip = p.locator('#ui-coach.open #uc-skip');
+    // An arrival banner hides the guide while it is up. It must come back.
+    await skip.waitFor({ state: 'visible', timeout: 60000 });
     if (touch) await skip.tap(); else await skip.click();
     await p.locator('#god-wish.min .chip').waitFor({ state: 'visible', timeout: 60000 });
     if (touch) {
