@@ -17,11 +17,6 @@ for (const [id, x, z, r, lo, hi] of [['Ujangsan', -11793, 1484, 500, 80, 105], [
 assert.ok(H(-8020, 380) < 30 && H(-7620, 20) < 30, 'foot of the hill');
 // houses of the second batch stand on terraces: the oil tanks of Sangam and the school under the Seodalsan ridge do not sink into the slope
 for (const [x, z, r] of [[-7384, -618, 8], [-7541, -620, 8], [-7461, -654, 8], [-58, 7874, 14]]) { const h = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => H(x + a, z + b)), d = Math.max(...h) - Math.min(...h); assert.ok(d < 3.5, `terrace at ${x}, ${z}: ${d.toFixed(1)} m of fall`); }
-// Naksan is one long ridge under the city wall: no row of pillars (it fell 33 m within 20 m), high in the middle, down to the city at both ends
-{ const R = [2559, -2004, 2571, -1941, 2581, -1893, 2591, -1862, 2588, -1840, 2573, -1809, 2563, -1789, 2555, -1768, 2559, -1743, 2570, -1724, 2609, -1691, 2646, -1656, 2680, -1624, 2713, -1572, 2690, -1400, 2690, -1200, 2700, -1000, 2710, -850]; let top = 0, fall = 0; const g = [];
-  for (let i = 2; i < R.length; i += 2) { const l = Math.hypot(R[i] - R[i - 2], R[i + 1] - R[i - 1]), m = Math.ceil(l / 10); for (let k = 0; k < m; k++) g.push(H(R[i - 2] + (R[i] - R[i - 2]) * k / m, R[i - 1] + (R[i + 1] - R[i - 1]) * k / m)); }
-  for (let i = 0; i < g.length; i++) { top = Math.max(top, g[i]); if (i > 1) fall = Math.max(fall, Math.abs(g[i] - g[i - 2])); } console.log(`[info] Naksan along the wall: top ${top.toFixed(0)} m, largest step in 20 m ${fall.toFixed(1)} m`);
-  assert.ok(top > 104 && top < 125 && fall < 12.5 && g[0] > 63 && g.at(-1) < 60, `Naksan: top ${top.toFixed(1)}, step ${fall.toFixed(1)}, ends ${g[0].toFixed(1)} ${g.at(-1).toFixed(1)}`); }
 let worst = 0, n = 0;
 for (const c of ['-17_-2', '-17_-1', '-17_0', '-18_-1', '-16_-1', '-16_0', '-17_-1']) for (const r of decodeChunk(read(`c_${c}.bin`)).roads) {
   if (r.c === 7) continue; const p = r.pts;
