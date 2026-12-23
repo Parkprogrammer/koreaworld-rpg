@@ -102,7 +102,7 @@ for (const entry of batch.landmarks) {
   assert.ok(meta.r >= Math.ceil(Math.hypot(spanX, spanZ) / 2), `${id}: meta.r=${meta.r} too small`);
   if (id === 'buyeo-gungnamji-poryongjeong') {
     assert.ok(maxZ > 65 && meta.r > maxZ, 'the bridge reaches the south shore');
-    assert.deepEqual(meta.groundOffset, [26, 12, 0], 'height is taken from the pond bed');
+    assert.deepEqual(meta.groundOffset, [26, 12, 1.25], 'the bridge meets the bank and the lawn stands just over the levelled island');
     assert.ok(meta.plat.some(p => p.h > 1.15 && p.pts.some(q => q[1] > 70)), 'walkable bridge deck above the water');
   }
   if (id === 'danyang-dodamsambong') assert.ok(spanZ > 95 && spanX > 50, 'three rocks in a north to south row');

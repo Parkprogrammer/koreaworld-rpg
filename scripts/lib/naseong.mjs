@@ -64,7 +64,7 @@ export async function buildNaseongEastGate(){
   const bucket=b.buckets[0];
   function rowAt(z,firstRow){
     const p=section(z),left=section(z-.1),right=section(z+.1);
-    const tones=[[.23,.18,.064],[.25,.305,.06],[.27,.345,.071],[.238,.303,.054],[.18,.24,.046],[.148,.20,.04]];
+    const tones=[[.23,.18,.064],[.302,.282,.09],[.334,.318,.103],[.294,.279,.087],[.228,.22,.07],[.189,.183,.059]];
     const first=bucket.pos.length/3;
     for(let i=2;i<=7;i++){
       const [x,y]=p[i],a=p[Math.max(2,i-1)],c=p[Math.min(7,i+1)];

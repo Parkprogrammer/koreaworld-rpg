@@ -5714,17 +5714,17 @@
     {
       "path": "models/heroes/buyeo-gungnamji-poryongjeong.glb",
       "watermarkId": "models/heroes/buyeo-gungnamji-poryongjeong.glb",
-      "sha256": "58f10e79ab4308b566d737f83f6eb1e43b660ec36d24094987e3a52cd362934e",
-      "bytes": 534988,
+      "sha256": "cc342c46ee6552c0c289ec1d7e737013dcabf78734f913688d1b8263999bb4cd",
+      "bytes": 666200,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 896,
-      "matchedBits": 896,
+      "geomBits": 786,
+      "matchedBits": 786,
       "matchRate": 1,
-      "zScore": 29.9333,
-      "tris": 8786
+      "zScore": 28.0357,
+      "tris": 8304
     },
     {
       "path": "models/heroes/buyeo-jeongnimsa-pagoda.glb",
@@ -5759,7 +5759,7 @@
     {
       "path": "models/heroes/buyeo-naseong-east-gate.glb",
       "watermarkId": "models/heroes/buyeo-naseong-east-gate.glb",
-      "sha256": "ebc3a1007d314cdd940259bfcbafa376cb76be3dfc82bd6491ba8f6595983db2",
+      "sha256": "5bba4d928e466a1c688fa75321120861019628cec658a54abf39c5d15b45f714",
       "bytes": 82472,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -5817,7 +5817,7 @@
     {
       "path": "models/heroes/buyeo-neungsanri-tombs.glb",
       "watermarkId": "models/heroes/buyeo-neungsanri-tombs.glb",
-      "sha256": "21b52eca1d1ff9b89e8439231d5a1a94c235cc96e9a9ab15ab9eee44cf967a65",
+      "sha256": "94b8d5b6cbda91e161589ddac0bb821dd8e8ce0b3779154383aeff2bada890ff",
       "bytes": 91804,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -13071,17 +13071,17 @@
     {
       "path": "models/heroes/danyang-dodamsambong.glb",
       "watermarkId": "models/heroes/danyang-dodamsambong.glb",
-      "sha256": "36ec2e27c43f0a0ef3fb6c1462b674cf14c95e1b9b7e34d9f88c9b3bd9ba2cab",
-      "bytes": 267996,
+      "sha256": "ddc59a466befdbfd98ee297fcd152d76947e7abfd71ce51c7a19240b6759f9a6",
+      "bytes": 433204,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 397,
-      "matchedBits": 397,
+      "geomBits": 330,
+      "matchedBits": 330,
       "matchRate": 1,
-      "zScore": 19.9249,
-      "tris": 4708
+      "zScore": 18.1659,
+      "tris": 4610
     },
     {
       "path": "models/heroes/danyang-hyangsan-pagoda.glb",
@@ -16604,7 +16604,7 @@
     {
       "path": "models/heroes/gongju-gongsanseong-geumseoru.glb",
       "watermarkId": "models/heroes/gongju-gongsanseong-geumseoru.glb",
-      "sha256": "df85965d4b976212515491951c048e835bbe9c9e392fa53cc80351acafd093ca",
+      "sha256": "38f32dd55fe7aea2f9dcb1593c7286451e03abb0e9db5b67e6e455999736bba6",
       "bytes": 1073360,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -16735,7 +16735,7 @@
     {
       "path": "models/heroes/gongju-muryeong-royal-tombs.glb",
       "watermarkId": "models/heroes/gongju-muryeong-royal-tombs.glb",
-      "sha256": "626d04b5856b038e30ad13454f792f5efec67f5f5382dcdb5a6f20d073530935",
+      "sha256": "0ca1e06fe6fd419562f8e9c7f9db065e8e7715a76257d4487c559262c76ca468",
       "bytes": 222000,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",

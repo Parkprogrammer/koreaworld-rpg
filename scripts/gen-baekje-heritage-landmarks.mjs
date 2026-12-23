@@ -258,8 +258,8 @@ async function gate(){
     const [x0,y0,d0]=bank[i-1],[x1,y1,d1]=bank[i];
     const a=[x0,foot(x0)-.4,FRONT+d0+1.2],d=[x1,foot(x1)-.4,FRONT+d1+1.2];
     const e=[x1,y1-.65,FRONT+d1*.55],f=[x0,y0-.65,FRONT+d0*.55];
-    addQuad(b,a,d,e,f,0x5f7440);
-    addQuad(b,f,e,[x1,y1,FRONT],[x0,y0,FRONT],0x6b8048);
+    addQuad(b,a,d,e,f,0x74704a);
+    addQuad(b,f,e,[x1,y1,FRONT],[x0,y0,FRONT],0x827d53);
   }
   // Upright banners along the inner edge of the walk.
   for(const x of [-20,-16,-12.2,9,13.4,17.6]){

@@ -63,7 +63,7 @@ export async function buildNeungsanriTombs(){
     for(let i=0;i<=14;i++){
       const z=-101.75+j*7.25,x=-53+i*7;
       const y=surface(x,z)-(j>=17?.09:0)-(j===0||j===19||i===0||i===14?.49:0)-(open(x,z)?0:.3);
-      const c=turf(x,z),floor=open(x,z)?[.165,.263,.051]:[.075,.105,.036];
+      const c=turf(x,z),floor=open(x,z)?[.232,.237,.075]:[.075,.105,.036];
       row.push(vertex(x,y,z,floor.map(v=>v*c),terrain(x-1,z)-terrain(x+1,z),2,terrain(x,z-1)-terrain(x,z+1)));
       // Leave the forest floor beyond the first row of trees to the live terrain.
       if(i&&j&&[-1,0,1,2].some(p=>[-1,0,1,2].some(q=>open(x-p*7,z-q*7.25)))){
@@ -76,7 +76,7 @@ export async function buildNeungsanriTombs(){
   neungsanri.coll.length=0;
   for(const [cx,cz,rx,rz,rise] of mounds){
     const y0=surface(cx,cz),n=24;
-    const peak=vertex(cx,y0+rise,cz,[.265,.39,.09],0,1,0);
+    const peak=vertex(cx,y0+rise,cz,[.356,.355,.118],0,1,0);
     let prev;
     for(const r of [.21,.4,.57,.73,.87,.97,1.055]){
       const ring=[];
@@ -87,7 +87,7 @@ export async function buildNeungsanriTombs(){
         const c=turf(x,z)*(1-.39*r*r);
         const dx=2*r*u*(rise-slope)/rx+.5*r*r*(terrain(x-1,z)-terrain(x+1,z));
         const dz=2*r*v*(rise-slope)/rz+.5*r*r*(terrain(x,z-1)-terrain(x,z+1));
-        ring.push(vertex(x,y,z,[.25*c,.38*c,.072*c],dx,1,dz));
+        ring.push(vertex(x,y,z,[.341*c,.344*c,.111*c],dx,1,dz));
       }
       for(let i=0;i<n;i++){
         const j=(i+1)%n;

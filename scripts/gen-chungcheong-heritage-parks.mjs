@@ -140,8 +140,8 @@ function buildBuyeoGungnamji() {
       b.pushQuad(BUCKET.MATTE, rim(i + 1, R + 0.1 - k * 0.03, y), rim(i, R + 0.1 - k * 0.03, y), rim(i, R + 0.07 - k * 0.03, y + h), rim(i + 1, R + 0.07 - k * 0.03, y + h), stones[Math.floor(rng() * 5)]);
     }
     b.pushQuad(BUCKET.MATTE, rim(i + 1, R + 0.01, lawn), rim(i, R + 0.01, lawn), rim(i, R - 0.55, lawn + 0.03), rim(i + 1, R - 0.55, lawn + 0.03), stones[Math.floor(rng() * 5)]);
-    b.pushQuad(BUCKET.MATTE, rim(i + 1, R - 0.55, lawn + 0.03), rim(i, R - 0.55, lawn + 0.03), rim(i, 6, lawn + 0.05), rim(i + 1, 6, lawn + 0.05), i % 2 ? '#84934a' : '#78893f');
-    b.pushTri(BUCKET.MATTE, rim(i + 1, 6, lawn + 0.05), rim(i, 6, lawn + 0.05), [0, lawn + 0.06, 0], '#808f49');
+    b.pushQuad(BUCKET.MATTE, rim(i + 1, R - 0.55, lawn + 0.03), rim(i, R - 0.55, lawn + 0.03), rim(i, 6, lawn + 0.05), rim(i + 1, 6, lawn + 0.05), i % 2 ? '#938f58' : '#898450');
+    b.pushTri(BUCKET.MATTE, rim(i + 1, 6, lawn + 0.05), rim(i, 6, lawn + 0.05), [0, lawn + 0.06, 0], '#8f8a55');
     // Knee-high posts and rope round the turf, open where the bridge arrives.
     const a = rim(i, R - 1.1, lawn), c = rim(i + 1, R - 1.1, lawn);
     if (i === 9) continue;
@@ -251,7 +251,7 @@ function buildGongjuMuryeong(dem) {
       + rise * (bump(x, z, -4.5, -8, 3.6, 4.3) + bump(x, z, 4.4, 1.5, 3.6, 4) + bump(x, z, -6.5, 6, 1.2, 4.6) + bump(x, z, DX, DZ - 3, 2.6, 2.5));
   };
   const mix = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
-  const dry = [0.27, 0.25, 0.075], lush = [0.115, 0.18, 0.035];
+  const dry = [0.27, 0.25, 0.075], lush = [.16,.163,.051];
   const pos = [], nor = [], col = [], idx = [];
   const rows = [0.004, 0.08, 0.16, 0.24, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.79, 0.85, 0.9, 0.94, 0.97, 0.99, 1];
   const at = (a, r) => { const q = r * rim(a); return [Math.cos(a) * q, Math.sin(a) * q]; };
@@ -644,7 +644,7 @@ const TARGETS = [
     r: 74,
     exclusionRadius: 32,
     treeClearR: 34,
-    groundOffset: [26, 12, 0],
+    groundOffset: [26, 12, 1.25],
     build: buildBuyeoGungnamji,
     makeColl: () => [
       ...[-3.75, -1.25, 1.25, 3.75].flatMap(x => [-2.7, 0, 2.7].filter(z => z || Math.abs(x) > 2).map(z => [x - 0.2, x + 0.2, z - 0.2, z + 0.2, 5.1])),
