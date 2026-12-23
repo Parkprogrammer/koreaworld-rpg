@@ -33,7 +33,7 @@
   "id": "sky-cheongyang-cheonjang-bridge",
   "r": 100,
   "far": false,
-  "near": 2200,
+  "near": 1500,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

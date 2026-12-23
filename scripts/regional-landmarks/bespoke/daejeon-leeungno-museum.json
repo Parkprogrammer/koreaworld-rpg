@@ -33,7 +33,7 @@
   "id": "daejeon-leeungno-museum",
   "r": 39,
   "far": false,
-  "near": 1800,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

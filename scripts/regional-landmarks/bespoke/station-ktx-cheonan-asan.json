@@ -81,7 +81,7 @@
   "id": "station-ktx-cheonan-asan",
   "r": 253,
   "far": false,
-  "near": 2600,
+  "near": 2400,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

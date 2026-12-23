@@ -33,7 +33,7 @@
   "id": "asan-gongseri-cathedral",
   "r": 28,
   "far": false,
-  "near": 1800,
+  "near": 1400,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

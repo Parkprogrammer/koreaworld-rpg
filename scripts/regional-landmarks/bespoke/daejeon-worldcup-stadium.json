@@ -265,7 +265,7 @@
   "id": "daejeon-worldcup-stadium",
   "r": 158,
   "far": false,
-  "near": 2400,
+  "near": 1900,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

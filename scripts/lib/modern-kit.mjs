@@ -337,10 +337,12 @@ export async function finishSite(b, site) {
   if (bad.length) throw new Error(`${id}: ${bad.join('; ')}`);
   const lamps = fs.readFileSync(path.join(ROOT, 'public', glb)).includes('emissiveFactor');
   const r2 = (v, k = 6) => +v.toFixed(k), h = r2(site.h ?? s.maxY + yOff, 2);
+  // Low sites are only a few pixels tall from afar: they stop earlier than `near`, so that neighbours do not all draw at once.
+  const reach = min(near, max(1000, round((45 * h + 6 * rMax) / 100) * 100));
   const entry = {
     hero: { id, name, gu, lat: r2(lat), lon: r2(lon), h, exclusionRadius: Math.ceil(rMax), exclusionOutline: pts.slice(1).map(([x, z]) => [r2(x - X, 2), r2(z - Z, 2)]), kr: 1, est: 1 },
     demY: r2(dem[0], 2),
-    meta: { id, r: Math.ceil(max(rMax, hypot(s.spanX, s.spanZ) / 2)), far: false, near, pre: 300, ev: 600, approxFacade: true, approxDims: true, ...(lamps && { emissiveNight: night }), glb, ry: r2(ry, 4), coll, yOff, ...(treePts && { treePts }) },
+    meta: { id, r: Math.ceil(max(rMax, hypot(s.spanX, s.spanZ) / 2)), far: false, near: reach, pre: 300, ev: 600, approxFacade: true, approxDims: true, ...(lamps && { emissiveNight: night }), glb, ry: r2(ry, 4), coll, yOff, ...(treePts && { treePts }) },
     treeClear: [r2(lat), r2(lon), Math.ceil(rMax + clear), `실제 건물 ${name}`],
     i18n: { [name]: en, [gu]: enGu },
   };

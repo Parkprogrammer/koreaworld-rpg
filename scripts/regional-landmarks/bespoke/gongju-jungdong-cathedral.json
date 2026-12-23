@@ -33,7 +33,7 @@
   "id": "gongju-jungdong-cathedral",
   "r": 20,
   "far": false,
-  "near": 1800,
+  "near": 1400,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

@@ -65,7 +65,7 @@
   "id": "fort-cheongju-sangdang",
   "r": 47,
   "far": false,
-  "near": 1700,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

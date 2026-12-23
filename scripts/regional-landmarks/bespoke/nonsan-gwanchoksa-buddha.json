@@ -41,7 +41,7 @@
   "id": "nonsan-gwanchoksa-buddha",
   "r": 20,
   "far": false,
-  "near": 2200,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

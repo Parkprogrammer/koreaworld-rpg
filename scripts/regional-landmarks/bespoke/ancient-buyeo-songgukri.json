@@ -45,7 +45,7 @@
   "id": "ancient-buyeo-songgukri",
   "r": 29,
   "far": false,
-  "near": 1300,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

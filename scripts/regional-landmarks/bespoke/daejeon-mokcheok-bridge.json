@@ -33,7 +33,7 @@
   "id": "daejeon-mokcheok-bridge",
   "r": 44,
   "far": false,
-  "near": 1500,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

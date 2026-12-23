@@ -73,7 +73,7 @@
   "id": "civic-chungbuk-office",
   "r": 45,
   "far": false,
-  "near": 1800,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

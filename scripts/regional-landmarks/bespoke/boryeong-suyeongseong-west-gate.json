@@ -33,7 +33,7 @@
   "id": "boryeong-suyeongseong-west-gate",
   "r": 15,
   "far": false,
-  "near": 1200,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

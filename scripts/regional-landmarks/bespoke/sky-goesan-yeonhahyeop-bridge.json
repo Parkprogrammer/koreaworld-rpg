@@ -41,7 +41,7 @@
   "id": "sky-goesan-yeonhahyeop-bridge",
   "r": 87,
   "far": false,
-  "near": 2200,
+  "near": 2000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

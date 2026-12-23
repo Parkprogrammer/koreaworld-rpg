@@ -65,7 +65,7 @@
   "id": "beach-taean-mallipo",
   "r": 19,
   "far": false,
-  "near": 3000,
+  "near": 1800,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

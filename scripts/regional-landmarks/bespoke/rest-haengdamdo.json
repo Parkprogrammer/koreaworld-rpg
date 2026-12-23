@@ -69,7 +69,7 @@
   "id": "rest-haengdamdo",
   "r": 75,
   "far": false,
-  "near": 2000,
+  "near": 1200,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

@@ -381,7 +381,7 @@
   "id": "boryeong-daecheon-lighthouse",
   "r": 244,
   "far": false,
-  "near": 2600,
+  "near": 2200,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

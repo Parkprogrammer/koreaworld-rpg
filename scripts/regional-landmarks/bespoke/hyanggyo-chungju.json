@@ -33,7 +33,7 @@
   "id": "hyanggyo-chungju",
   "r": 45,
   "far": false,
-  "near": 1500,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

@@ -275,7 +275,7 @@ sites['daejeon-skyroad'] = async () => {
   }
   letters(b, 'SKY ROAD', { x: xc(z1), y: under + 1.78, z: z1 + .02, h: 1, hex: '#e9f2ff', bucket: LIT, depth: .12 });
   await finishSite(b, { id: 'daejeon-skyroad', lines: true, name: '대전 으능정이 스카이로드', en: 'Daejeon Skyroad (Eunhaeng-dong LED Arcade)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
-    lat: 36.328407, lon: 127.428216, ry: 3.5716, near: 1800, night: .9, clear: -118,
+    lat: 36.328407, lon: 127.428216, ry: 3.5716, near: 1100, night: .9, clear: -118,
     footprint: rect(-6.4, 4.6, -134, 71), coll,
     notes: 'LED screen 214 m long and 13.3 m wide over the Eunhaeng-dong shopping street, built May 2012 to August 2013 (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=5825). The street line and the free width between the mapped shops come from the map. Position and outline compared with satellite imagery: both ends, the slight bend, the plain metal barrel roof and the open truss part of about 29 m over the crossing. That the screen is interrupted there, the height of about 20 m, the curve of the ceiling, the number, places and branching of the columns, the lettering and the colours on the screen are estimates. The street below stays open, only the columns collide. Streets and outlines from OpenStreetMap contributors (ODbL).' });
 };

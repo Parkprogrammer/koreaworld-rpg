@@ -53,7 +53,7 @@
   "id": "cheongyang-police-station",
   "r": 52,
   "far": false,
-  "near": 1800,
+  "near": 1300,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

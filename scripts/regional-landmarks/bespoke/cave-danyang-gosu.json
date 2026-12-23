@@ -65,7 +65,7 @@
   "id": "cave-danyang-gosu",
   "r": 49,
   "far": false,
-  "near": 1800,
+  "near": 1100,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

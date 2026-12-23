@@ -65,7 +65,7 @@
   "id": "taean-ongdo-lighthouse",
   "r": 65,
   "far": false,
-  "near": 2600,
+  "near": 1100,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,

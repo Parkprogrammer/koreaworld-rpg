@@ -33,7 +33,7 @@
   "id": "boryeong-chungcheong-suyeongseong",
   "r": 50,
   "far": false,
-  "near": 2000,
+  "near": 1000,
   "pre": 300,
   "ev": 600,
   "approxFacade": true,
