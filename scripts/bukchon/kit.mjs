@@ -9,13 +9,14 @@ const AW = 1024, AH = 512, SPAN = 4;
 export const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 export const COL = { white: 0xffffff, wood: 0x7a5b40, woodDark: 0x553d2a, tile: 0xaeb2b7, ridge: 0x484c51, ridgeCap: 0x3d4146, stone: 0xb3aea3, step: 0xa39d92, mortar: 0xd9d3c6 };
 
-/** Triangle store: `s` standard, `d` fine parts drawn close up. Vertices are shared inside one grid only. */
+/** Triangle store: `s` standard, `d` fine parts drawn close up, left out while `bare` is set. Vertices are shared inside one grid only. */
 export class Mesh {
-  constructor() { this.parts = { atlas: { s: this.#new(), d: this.#new() }, giwa: { s: this.#new(), d: this.#new() } }; this.fine = false; }
+  constructor() { this.parts = { atlas: { s: this.#new(), d: this.#new() }, giwa: { s: this.#new(), d: this.#new() } }; this.fine = this.bare = false; }
   #new() { return { pos: [], nor: [], uv: [], idx: [] }; }
   part(kind) { return this.parts[kind][this.fine ? 'd' : 's']; }
   /** Convex face with one normal. Plain faces take `hex` from the swatches, pictures keep their own colours. `hint` is a direction the face must look to. */
   face(kind, P, uv, hex, hint) {
+    if (this.fine && this.bare) return;
     const k = this.part(kind), n0 = k.pos.length / 3, [a, b, c] = P, d = P[3] ?? P[2];
     let n = cross(sub(c, a), sub(d === c ? b : d, d === c ? a : b)); if (d === c) n = cross(sub(b, a), sub(c, a));
     const l = Math.hypot(...n); if (l < 1e-7) return;
@@ -28,6 +29,7 @@ export class Mesh {
   }
   /** Smooth grid of points rows[j][i] looking up. */
   grid(kind, rows, uvs) {
+    if (this.fine && this.bare) return;
     const k = this.part(kind), n0 = k.pos.length / 3, m = rows[0].length, N = rows.map(r => r.map(() => [0, 0, 0])), T = [];
     for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < m; i++) for (const t of [[j, i, j, i + 1, j + 1, i + 1], [j, i, j + 1, i + 1, j + 1, i]]) {
       const [A, B, D] = [0, 2, 4].map(q => rows[t[q]][t[q + 1]]); let n = cross(sub(B, A), sub(D, A)); if (Math.hypot(...n) < 1e-6) continue;

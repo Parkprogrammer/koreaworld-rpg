@@ -31,6 +31,9 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 | `gateKind` | `pyeong` `soseul` | Level gate or raised gate |
 | `court` | `false` | No walls round the court |
 | `wallH`, `wallTop` | metres, `plaster` `brick` `sago` | Court walls |
+| `bare` | `true` | No fine parts, for a house that no street or lane can see. Saves memory |
+| `parts` | list of options | Several houses on one outline, each with its own `outline` and options (a large house with separate halls) |
+| `terrace` | `true` | Dressed stone platform with steps and double eaves, for the main hall of a large house (`shapes-south.mjs`) |
 | `floor` | metres | Raises the floor, for a stone platform |
 | `hw`, `pitch`, `eave` | metres, factor, metres | Wall height, roof slope, eaves beyond the outline |
 
@@ -47,5 +50,5 @@ Houses give way to lanes by themselves: edges move back, and a lane through the 
 - Plain colours are swatches in the atlas. A new one goes at the end of `SWATCHES`, in `kit.mjs` and in `atlas.py`.
 - New shapes go in `kit.mjs`, one thread at a time. `plan.mjs` decides, `kit.mjs` draws, `atlas.py` paints the shared picture.
 - After a merge conflict in the models, `landmarks-meta.json`, `world-static.json`, `worker-tables.json` or `src/bukchon-mask.js`, take either side and run the build without a name.
-- Old gate props beside the houses are taken out of `public/chunks/bake*.json` by `node scripts/bukchon/clear-gates.mjs`. Run it again after adding houses.
+- The street props had gates on the walls of the old boxes. After a change of houses run `node scripts/bukchon/clear-gates.mjs`, also after a merge conflict in `public/chunks/bake*.json`.
 - Check: `node tests/bukchon-hanok.mjs`.
