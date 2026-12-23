@@ -41,6 +41,12 @@ export const femaleShare = (ro, age) => {
 // (1인 19.3, 2인 25.2, 3인 26.3, 4인 22.4, 5인 이상 6.8), 3, 4인 가구에 반씩 넣는 20세 미만(13.8%)을 뺀 성인 몫. 137회차.
 // 가구 기준 비율(1인 40.5%)을 사람에게 그대로 쓰면 혼자 사는 사람이 두 배로 나온다. 20세 미만 배분은 추정.
 export const HH = [[1, 22.4], [2, 29.2], [3, 22.5], [4, 18.0], [5, 7.9]];
+// 나이대별 혼자 사는 성인의 비율(20대부터 70세 이상까지 10세 단위). '2025 통계로 보는 1인 가구'의 1인 가구 연령 구성(전국, 2024:
+// 29세 이하 17.8, 30대 17.4, 40대 12.3, 50대 15.1, 60대 17.6, 70세 이상 19.8%)을 서울 주민등록 연령 구성으로 나누고 성인 평균이 HH 의 22.4% 가
+// 되게 맞춘 값. 전국 구성을 서울에 쓴 추정이다. 141회차.
+export const ALONE_AGE = [.267, .214, .166, .188, .244, .274];
+export const aloneShare = age => ALONE_AGE[Math.min(5, Math.max(0, (age / 10 | 0) - 2))];
+const HH_REST = HH.slice(1);
 const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'];
 // 일과 활동 → 게임 활동 키(templates.json ib, ui.ak)
 export const today = t => {
@@ -425,7 +431,7 @@ export function create(capBuf, o = {}) {
     const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : a0 + (r % (a1 - a0 + 1));
     const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : band < 0 ? +(((((r >>> 9) & 1) ^ 1) * 512 + ((r >>> 10) & 511)) / 1024 < femaleShare(ro, age)) : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
     const g1 = G1[sx ? 'f' : 'm'], g2 = G2[sx ? 'f' : 'm'], name = wpick(SUR, ((r >>> 11) % 1e4) / 1e4) + g1[(r >>> 3) % g1.length] + g2[(r >>> 17) % g2.length];
-    const hsz = age < 20 ? 3 + ((r >>> 5) & 1) : wpick(HH, ((r >>> 13) % 1e3) / 1e3);
+    const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : wpick(HH_REST, (hu - pa) / (1 - pa));
     const same = (pool || []).filter(p => p.sex === sex), v = (same.length ? same : pool || [])[(r >>> 4) % Math.max(1, (same.length ? same : pool || []).length)] || {};
     return { r, age, sx, sex, name, hsz, v };
   }

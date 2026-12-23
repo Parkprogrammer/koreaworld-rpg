@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { create, FEMALE_AGE, HOME_FEMALE, femaleShare } from '../public/npc/npc-sim.js';
+import { create, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE } from '../public/npc/npc-sim.js';
 import { daySchedule, ACT, ROLE } from '../public/npc/citizen-sim.js';
 import { dailyNeeds, planOutings } from '../public/npc/daily-life.js';
 import { createWill } from '../public/npc/will.js';
@@ -102,4 +102,16 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   const pct = got.map(v => 100 * v / n);
   for (let j = 0; j < 5; j++) assert.ok(Math.abs(pct[j] - real[j]) < 2.5, FT[j] + ' ' + pct[j].toFixed(1) + '% of people against ' + real[j].toFixed(1));
   console.log('people by household size (%):', pct.map(v => v.toFixed(1)).join(' '), '| census', real.map(v => v.toFixed(1)).join(' '));
+}
+
+// 혼자 사는 비율은 나이에 따라 다르다: 20대와 60대 이상이 높고 40대가 가장 낮다 (1인 가구 연령 구성에서 얻은 추정).
+{
+  const n = new Array(6).fill(0), a = new Array(6).fill(0);
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
+    const p = S.person(i, k, 12, false, []).npc; if (p.age < 20) { assert.notEqual(p.family_type, '1인 가구'); continue; }
+    const d = Math.min(5, (p.age / 10 | 0) - 2); n[d]++; if (p.family_type === '1인 가구') a[d]++;
+  }
+  for (let d = 0; d < 6; d++) assert.ok(Math.abs(a[d] / n[d] - ALONE_AGE[d]) < .035, 'living alone at ' + (d + 2) * 10 + ': ' + (100 * a[d] / n[d]).toFixed(1) + '% against ' + ALONE_AGE[d] * 100);
+  assert.ok(a[2] / n[2] < a[0] / n[0] && a[2] / n[2] < a[5] / n[5], 'people in their forties live alone least');
+  console.log('living alone by decade from the twenties (%):', a.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '));
 }
