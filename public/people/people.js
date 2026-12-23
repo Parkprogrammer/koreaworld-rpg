@@ -3,6 +3,8 @@
 import { createSwing } from './swing.js';
 import { createStore } from './pack.js';
 import { get } from './fetch.js';
+import { useOf } from './pictures.js';
+import { second } from './squeeze.js';
 import { createMaterials } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
@@ -20,10 +22,13 @@ const breathe = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Pro
 
 export function createPeople({ THREE, base, image, pictures = null, pack = createStore(base), shade = true }) {
   const mats = createMaterials(THREE), ground = shade ? createGround(THREE) : null, textures = new Map(); let moves = null;
-  const load = image || (async u => { return createImageBitmap(await get(u, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
+  const load = image || (async (u, name) => {
+    const b = await createImageBitmap(await get(u, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (useOf(name) !== 'pair') return b;
+    const c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d'); x.drawImage(b, 0, 0); b.close(); const d = x.getImageData(0, 0, c.width, c.height); second(d.data); x.putImageData(d, 0, 0); return c; // as pictures-worker.js does it
+  });
   const texture = (name, { colour = false, repeat = false } = {}) => {
     if (pictures) return pictures.get(name, { colour, repeat }).ready;
-    if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`).then(img => {
+    if (!textures.has(name)) textures.set(name, load(`${base}${name}.webp`, name).then(img => {
       const t = new THREE.CanvasTexture(img); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     }).catch(e => { textures.delete(name); throw e; }));
     return textures.get(name);
