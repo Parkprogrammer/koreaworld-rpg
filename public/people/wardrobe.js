@@ -2,7 +2,7 @@
 // Pure: no THREE, no page, and the profile is only read. A saved avatar stays exactly as it was stored, so the old
 // characters can still draw it. Everything today's wardrobe can choose is in one of the tables below; tests/people-wardrobe.mjs
 // holds them against the wardrobe itself.
-import { faceFor, skinTone, PRESETS } from './faces.js';
+import { faceFor, readFaceCode, skinTone, PRESETS } from './faces.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), step = x => (Number.isInteger(x) ? clamp(x, -2, 2) : 0), round = x => Math.round(x * 1000) / 1000;
 const isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c), number = c => parseInt(c.slice(1), 16);
@@ -133,6 +133,25 @@ const EXTRAS = {
 };
 const EXTRA_COLOUR = { glasses: '#1d1d1d', mask: '#f2f3f4', ear: '#d9b45a', hat: '#2c2b30', back: '#2f3338', scarf: '#8a2f35' };
 export const accessory = (kind, item) => (kind === 'mask' ? 'mask' : EXTRAS[kind]?.[item] || null);
+// Glasses on Korean streets by age: [shape, how often, colours]. Estimates. Thin metal and large light frames are for the young, slim ones for the old.
+const FRAMES = { gold: '#9c8460', silver: '#8f9296', dark: '#33343a', black: '#1a1a1c', brown: '#4a2f20', amber: '#7a5232', clear: '#b9b4ab', wine: '#4b2027' };
+const GLASSES = age => (age < 40
+  ? [['round', 24, 'gold silver silver dark black'], ['square', 26, 'black black brown dark'], ['big', 20, 'black brown amber clear clear'], ['oval', 14, 'silver gold dark'], ['slim', 6, 'dark silver'], ['brow', 10, 'black brown']]
+  : age < 60 ? [['round', 14, 'gold silver dark'], ['square', 34, 'black dark brown wine'], ['big', 8, 'brown black'], ['oval', 14, 'gold silver'], ['slim', 16, 'dark silver black'], ['brow', 14, 'black brown dark']]
+    : [['round', 6, 'gold silver'], ['square', 28, 'brown wine black dark'], ['oval', 30, 'gold gold silver'], ['slim', 28, 'gold silver dark'], ['brow', 8, 'brown black']]).map(([k, n, c]) => [['glasses-' + k, c.split(' ')], n]);
+// What sets people of the street apart beyond the citizen's profile. Its own stream of chances, so nothing else about anybody changes. Shares are estimates.
+function ownLook(look, props, { id, sex, years, job, bw }) {
+  const r = random(hash('own:' + id)), m = sex === 'm', any = [r(), r(), r(), r(), r(), r(), r(), r()], adult = years >= 18;
+  // build: nobody is exactly one of five widths, and some train or work with their hands
+  const wide = (look.shape.heavy || 0) - (look.shape.light || 0) + (any[0] + any[1] - 1) * (adult ? .26 : .12); delete look.shape.heavy; delete look.shape.light;
+  if (Math.abs(wide) > .03) look.shape[wide > 0 ? 'heavy' : 'light'] = round(Math.min(.95, Math.abs(wide)));
+  if (adult && years < 65 && any[2] < (job === 'worker' ? .6 : m ? .24 : .1) && bw > -2) look.shape.strong = round((m ? .35 : .2) + any[3] * (m ? .45 : .25));
+  // sun: outdoor work and the old of the fields and markets are darker, on top of the undertone that the face code gives
+  const under = ((readFaceCode(look.code)?.under ?? 4) - 4) / 4, sun = job === 'worker' ? .5 + any[4] * .5 : years > 60 && any[4] < .3 ? .5 : years > 17 && any[4] < (m ? .12 : .05) ? .6 : 0;
+  look.skin = look.skin.map((x, i) => round(x * [1 - sun * .10, 1 - sun * .17, 1 - sun * .20][i] * (1 + under * [.014, .004, -.045][i])));
+  const worn = props.get('glasses'); if (worn && worn.name !== 'sunglasses') { const [name, colours] = pick(r, GLASSES(years)); props.set('glasses', { name, colour: FRAMES[colours[Math.floor(any[5] * colours.length)]] }); }
+  if (adult && !props.has('ear') && any[6] < (m ? (years < 32 ? .10 : 0) : years < 40 ? .38 : years < 65 ? .3 : .1)) props.set('ear', { name: any[7] < (m || years > 50 ? .1 : .35) ? 'ear-hoops' : 'ear-studs', colour: any[5] < .5 ? '#d9b45a' : any[5] < .85 ? '#c9ccd0' : '#efe8df' });
+}
 const named = s => { const [name, colour] = s.split(' '); return { name, colour }; };
 
 // Things a role wears on top (role-people.js, police): hat, chest list, sleeve colour, colours of cloth.
@@ -268,6 +287,7 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
   // accessories: a chosen hat replaces the one that belongs to the head
   if (!street && !p.hair && head[2]?.hat) props.set('hat', named(head[2].hat));
   for (const [k, v] of Object.entries(p.acc)) { const name = Array.isArray(v) && accessory(k, v[0]); if (name) props.set(k, { name, colour: isHex(v[1]) ? v[1] : EXTRA_COLOUR[k] }); }
+  if (street) ownLook(look, props, { id, sex, years, job, bw: p.bw });
   if (gear) roleProps(gear, props);
   look.props = [...props.values()];
   return look;
