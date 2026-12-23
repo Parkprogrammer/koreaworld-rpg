@@ -55,7 +55,7 @@ assert.notEqual(frontLight([[0, 0, 3, '', 0, 0, 1, 1, .5]]), frontLight([[0, 0, 
 const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
 sun.castShadow = true;
 let drawn = 0;
-const renderer = { shadowMap: { enabled: true }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render() { drawn++; } };
+const renderer = { isWebGLRenderer: true, shadowMap: { enabled: true }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render() { drawn++; } };
 const glow = createStreetGlow({ THREE, scene, sun, renderer });
 assert.ok(!scene.children.some(o => o.isDirectionalLight), 'not mistaken for a sun');
 const lights = { glow: 0, version: 1, lamps: [lamp], lowLamps: [[], []] };
@@ -71,6 +71,9 @@ assert.equal(drawn, 3);
 // The viewer stands in the middle of the map, north up.
 const at = new THREE.Vector4(60, 5, -44, 1).applyMatrix4(glow.light.shadow.matrix);
 assert.ok(Math.abs(at.x - .5) < 1e-6 && Math.abs(at.y - .55) < 1e-6);
-sun.castShadow = false;
-assert.equal(step(500), false); assert.equal(glow.light.visible, false); assert.equal(lights.mapped, false, 'phones keep the decals');
+// Phones draw no shadows. They keep the lamp light, in a smaller map.
+const size = glow.target.width;
+sun.castShadow = renderer.shadowMap.enabled = false;
+assert.equal(step(60), true, 'drawn again at the other size'); assert.ok(glow.light.visible && lights.mapped && glow.target.width <= size / 2);
+assert.equal(step(60), false);
 console.log('street glow: ok');
