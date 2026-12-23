@@ -365,9 +365,9 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 
 ## Street sounds / 거리 소리
 
-`public/sfx/street/` holds field recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/street/LICENSE.txt`). They were mixed to mono, cut, filtered, levelled and folded into loops with `scripts/sfx/build_street_sounds.py`, 692 KB in all, and each is requested only when it is first needed with the Sound effects setting on.
+`public/sfx/street/` holds field recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/street/LICENSE.txt`). They were mixed to mono, cut, filtered, levelled and folded into loops with `scripts/sfx/build_street_sounds.py`, 892 KB in all, and each is requested only when it is first needed with the Sound effects setting on.
 
-`public/sfx/street/`는 Freesound에 CC0 또는 CC BY로 공개되고 [FSD50K 데이터셋](https://zenodo.org/records/4060432)이 다시 배포하는 현장 녹음입니다. 파일마다 원본의 라이선스를 그대로 따릅니다(`public/sfx/street/LICENSE.txt`에도 적음). `scripts/sfx/build_street_sounds.py`로 모노로 섞고 자르고 거르고 크기를 고르게 한 뒤 고리로 이었습니다. 모두 692 KB이고 효과음 설정이 켜져 있을 때 처음 필요한 순간에만 받습니다.
+`public/sfx/street/`는 Freesound에 CC0 또는 CC BY로 공개되고 [FSD50K 데이터셋](https://zenodo.org/records/4060432)이 다시 배포하는 현장 녹음입니다. 파일마다 원본의 라이선스를 그대로 따릅니다(`public/sfx/street/LICENSE.txt`에도 적음). `scripts/sfx/build_street_sounds.py`로 모노로 섞고 자르고 거르고 크기를 고르게 한 뒤 고리로 이었습니다. 모두 892 KB이고 효과음 설정이 켜져 있을 때 처음 필요한 순간에만 받습니다.
 
 | File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
 | --- | --- | --- | --- | --- |
@@ -384,14 +384,27 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `shore.mp3` | [Water Waves](https://freesound.org/s/364694/) | alegemaate | CC0 | river and sea shore / 강과 바다 물가 |
 | `stream.mp3` | [Bubble, murmur of small stream in Sweden, Spring (01)](https://freesound.org/s/394304/) | dankri2 | CC0 | small streams / 개울 |
 | `horn.mp3` | [0029 Horn](https://freesound.org/s/145577/) | bmoreno | CC BY 3.0 | second car horn, recorded in Seoul / 두 번째 경적, 서울 녹음 |
+| `market.mp3` | [Market 02 090430](https://freesound.org/s/72006/) | LG | CC BY 3.0 | traditional markets / 전통시장 |
+| `children.mp3` | [children1](https://freesound.org/s/190894/) | yacou | CC0 | school yards in breaks / 쉬는 시간 운동장 |
+| `metro_gate.mp3` | [0023 Metro_ticket](https://freesound.org/s/145528/) | bmoreno | CC BY 3.0 | metro entrances, recorded in Seoul / 지하철 출입구, 서울 녹음 |
+| `waterfall.mp3` | [torrential1](https://freesound.org/s/395105/) | AGC66 | CC0 | waterfalls / 폭포 |
+| `dog.mp3` | [0248 Dog_barking](https://freesound.org/s/155294/) | bmoreno | CC BY 3.0 | a dog in the alleys, recorded in Seoul / 골목의 개, 서울 녹음 |
 
 Crossing signals sound at the official positions of Seoul's acoustic pedestrian signals (`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), Seoul Metropolitan Government, file of 2026-05-28; 16,847 of its 21,451 rows have a position, the rest are left out, and points are rounded to 4 m). The tone is synthesized in `public/sfx/street-core.js` from the published description of the Korean signal: a cricket-like tone on an 800 to 900 Hz base, 1 s on and 0.5 s off through the green and flashing green, after a three-note start chime ([study of a standard sound](https://koreascience.kr/article/JAKO201121641925129.page)). The trill rate, timbre and chime pitches are estimates and the spoken guidance is left out. All Seoul units are push-button, and no count of presses was found, so the share of greens that sound (35% by day, 15% in the early morning and evening, none from 22:00 to 07:00) is an estimate. Other cities have no signal sound yet.
 
-Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover, so a waterfall has no sound of its own.
+Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover. Fountains and falls are heard where the game shows moving water (`public/app-ext/fountains.js`); other waterfalls are still silent.
+
+`public/sfx/street-places.js` holds what makes places differ. Buildings between the listener and a car, signal or fountain muffle it, and nearby walls, decks and tunnels echo; the strength of both is an estimate. Markets, school yards and metro entrances use the positions already in the game (Overture, OpenStreetMap), for now mostly in Seoul. Market hours, the school timetable (a common elementary one) and the hum of outdoor air conditioners in alleys, which is computed without a recording, are estimates.
+
+Outside Seoul no positions of acoustic signals were found, so junctions are picked by share: Sejong 74 %, Daegu 8 % and Ulsan 8 % in 2021 ([The Indigo](https://theindigo.co.kr/archives/25212)), and an estimated 28 % elsewhere (34 % nationwide, 66 % in Seoul). Within 14 m the device's own Korean speech voice says the standard message that the light is green, without the street name.
 
 횡단보도 소리는 서울시 음향신호기의 공식 위치에서 납니다(`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), 서울특별시, 2026-05-28 파일. 21,451행 가운데 위치가 있는 16,847행만 쓰고 4 m 단위로 반올림). 소리는 국내 신호기 설명대로 `public/sfx/street-core.js`에서 합성합니다. 시작음 세 음 뒤에 800 ~ 900 Hz 바탕의 귀뚜라미 같은 소리가 녹색과 녹색 점멸 동안 1초 울리고 0.5초 쉽니다([표준음 연구](https://koreascience.kr/article/JAKO201121641925129.page)). 떨림 빠르기, 음색, 시작음 높이는 추정이고 음성 안내는 넣지 않았습니다. 서울 신호기는 모두 버튼식인데 누르는 횟수 자료를 찾지 못해, 울리는 비율(낮 35%, 이른 아침과 저녁 15%, 22시 ~ 7시 없음)은 추정입니다. 다른 도시에는 아직 신호음이 없습니다.
 
-차는 한 번에 여섯 대(터치 기기는 네 대)까지 들립니다. 타이어와 엔진 크기, 시각별 먼 도로 소음, 새와 곤충의 철, 가게 문이 열리는 빈도는 추정입니다. 강과 개울 소리는 지표 피복의 물에서 얻으므로 폭포는 따로 소리가 없습니다.
+차는 한 번에 여섯 대(터치 기기는 네 대)까지 들립니다. 타이어와 엔진 크기, 시각별 먼 도로 소음, 새와 곤충의 철, 가게 문이 열리는 빈도는 추정입니다. 강과 개울 소리는 지표 피복의 물에서 얻습니다. 분수와 폭포는 게임에서 물이 움직이는 곳(`public/app-ext/fountains.js`)에서 들리고, 그 밖의 폭포는 아직 소리가 없습니다.
+
+장소마다 다른 소리는 `public/sfx/street-places.js`에 있습니다. 듣는 사람과 차, 신호기, 분수 사이의 건물은 소리를 가리고, 가까운 벽과 고가 밑, 터널은 소리를 되울립니다. 두 정도는 모두 추정입니다. 시장, 학교 운동장, 지하철 출입구는 게임에 이미 있는 위치(Overture, OpenStreetMap)를 쓰며 지금은 대부분 서울입니다. 시장이 붐비는 시각, 학교 시간표(흔한 초등학교 시간표), 녹음 없이 계산한 골목 실외기 소리는 추정입니다.
+
+서울 밖 음향신호기는 위치 자료를 찾지 못해 설치율로 교차로를 고릅니다. 2021년 세종 74 %, 대구 8 %, 울산 8 %([더인디고](https://theindigo.co.kr/archives/25212))이고 나머지는 28 %로 추정했습니다(전국 34 %, 서울 66 %). 14 m 안에서는 기기의 한국어 음성이 길 이름을 뺀 표준 안내 문장으로 녹색불을 알립니다.
 
 ## Characters
 
@@ -413,7 +426,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Group | Files | Placement data | Notes |
 |---|---|---|---|
 | Landmarks and palaces | `public/models/heroes/*.glb` | OSM and Overture footprints (ODbL) | Shapes and heights of landmark buildings, palace halls and city walls are simplified and partly estimated from public photos and maps |
-| Bukchon hanok | `public/models/heroes/palace-hanok-bukchon-*.glb` | Existing Seoul footprints (V-World, Overture), `scripts/blender/gen_palaces.py` | Four sectors, 830 single-storey footprints up to 5.5 m. Village boundary, house types and roof forms are estimated. 북촌 4개 구역의 단층 건물 830동으로, 경계와 한옥 여부, 지붕 형태는 추정값입니다. |
+| Bukchon hanok | `public/models/heroes/palace-hanok-bukchon-*.glb`, `public/models/heroes/tex/bukchon-atlas.jpg` | Existing Seoul footprints (V-World, Overture), `scripts/bukchon/build.mjs` | One model per area (Gahoe, Gye and Wonseo, Samcheong, Jae and Anguk) from `data/palaces/bukchon/*.json`. Which buildings are hanok, their wings, walls and gates are estimated from outline, height, lanes and ground. 구역마다 모델 하나이며, 한옥 여부와 채 나눔, 담, 대문은 외곽선, 높이, 길, 지형으로 추정한 값입니다. |
 | Building archetypes | `public/models/arch/*.glb` | V-World building footprints, Overture | Generic Seoul building types, not specific buildings |
 | Street props, transit, parks | `public/models/seoul-*.glb`, `park-*`, `market-*`, `trail-*`, `stream-*`, `hanriver-*` | OSM, Overture, Seoul Open Data | Generic designs. Dimensions are typical values, marked estimated where not measured |
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
@@ -651,6 +664,63 @@ The door frames, folded screens and glass reflections are estimates based on a
 [plaza photograph](https://commons.wikimedia.org/wiki/File:Yongsan_Station_20230408_006.jpg)
 and a [closer view](https://commons.wikimedia.org/wiki/File:20261029_용산역_역사.jpg).
 
+### Seoul stations and elevated lines / 서울 역과 고가
+
+Its mall blocks now meet the street with stone piers, shop windows, doors under canopies, louvres and
+service shutters, set to the local terrain. The rail side shows the deck beams, pier heads, guard rail
+and hall windows, and the roofs carry screened plant. Bay use, member sizes and roof plant are estimates.
+No shop is named.
+
+용산역 상가 건물의 1층에 돌기둥과 진열창, 차양이 달린 출입문, 환기 루버와 하역 셔터를 넣고 바닥 높이를 지형에 맞췄습니다.
+선로 쪽에는 상판의 보와 기둥머리, 안전 난간, 대합실 유리벽을, 옥상에는 가림막을 두른 설비를 표현했습니다.
+칸별 용도와 부재 치수, 옥상 설비는 추정이며 상호는 넣지 않았습니다.
+
+문화역서울284와 서울역은 [생성기](../scripts/blender/station_seoul.py)와 [입체 표현](../scripts/blender/station_seoul_relief.py)으로 만듭니다. 화강석 띠와 귀돌, 창 머릿돌, 처마 받침, 채광탑, 유리벽 가로대와 고정구, 저층부 기둥, 옥외 에스컬레이터, 서쪽 출입구, 보행 차양을 형태로 세웠고 치수와 시설 위치는 추정입니다.
+
+Culture Station Seoul 284 and Seoul Station come from the [generator](../scripts/blender/station_seoul.py) and its [relief pass](../scripts/blender/station_seoul_relief.py): granite courses, quoins, window dressings, eaves brackets, dome lantern, glazing rails and point fittings, podium piers, an outdoor escalator, the west entrance and a covered walk. Sizes and the placing of these features are estimates.
+
+왕십리역 근접 모델은 삼각형 19,576개, 4회 그리기입니다. 상가 전면의 석재 기둥과 굽도리, 유리 앞 멀리언과 문 손잡이, 회랑 아치의 깊이, 루버 날개, 옥상 냉각기와 난간을 형상으로 만들었습니다. 청량리역 전면은 삼각형 18,474개, 6회 그리기이며, 곡면 상업동 1층 상가와 외벽 줄눈, 역사 유리벽의 깊은 멀리언과 출입구 기둥을 더했습니다. 두 모델의 치수와 창 배치는 추정이고 상호는 넣지 않았습니다.
+
+The Wangsimni near model has 19,576 triangles in 4 draws. Stone piers and plinths, mullions and door hardware, arcade reveals, louvre blades, rooftop chillers and rails are modelled. The Cheongnyangni frontage has 18,474 triangles in 6 draws, with a street storey and cladding ribs on the curved commercial wing, deep mullions and entrance columns on the station. Dimensions and window layouts are estimates. No shop names appear.
+
+고가 철도와 고가역 (`public/props-ext/rail-viaduct.js`, `railways.js`가 실행 중에 생성, CC-BY-SA-4.0): 나란한 고가 선로를 한 상판으로 잇고, 중앙분리대 T형 교각 또는 문형 교각, 받침, 방호벽, 난간, 방음벽, 케이블 트로프, 승강장 지붕과 트러스, 스크린도어, 바깥벽을 기존 선로 메시 하나에 넣는다. 선로와 승강장 위치는 OSM(ODbL). 교각 형식과 간격(약 25 m), 방음벽 구간, 지붕, 스크린도어 치수는 추정이다.
+
+Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at run time by `railways.js`, CC-BY-SA-4.0): parallel elevated tracks share one deck, with T piers in the road median or portal bents, bearings, parapets, handrails, noise barriers, cable troughs, platform roofs with trusses, platform screen doors and side walls, all in the existing rail mesh. Track and platform positions are OSM (ODbL). Pier type and spacing (about 25 m), noise barrier sections, roofs and screen door sizes are estimates.
+
+#### Suseo Station / 수서역
+
+[Suseo Station / 수서역](../scripts/blender/gen_suseo_station.py): `suseo-station.glb`. Plan: OpenStreetMap contributors (chunk 22,17 building 61). [Construction paper](https://koreascience.kr/article/JAKO201658851733393.pdf): three storeys, highest point 19.05 m, random water drop pattern. [2012 competition text](https://architect-1.blogspot.com/2015/07/architecture-competition-annual-2012.html): aluminium panels, coloured low-e glass, one sloping roof. One sweeping roof over a set-back glazed hall, fork columns, two entrances with doors and canopies, a drop-off shelter. No photograph was opened: roof curve, eaves, doors, drop positions, shelter and lights are estimates. Re-register with `node scripts/register-suseo-station.mjs`.
+
+하나로 이어진 큰 지붕 아래 유리 대합실, 두 갈래 기둥, 문과 캐노피가 있는 출입구 두 곳, 하차장 캐노피를 만들었습니다. 층수와 최고 높이 19.05 m, 물방울 무늬는 공사 논문을 따랐고, 지붕 곡선, 처마, 문, 물방울 자리, 하차장, 조명은 추정입니다.
+
+#### Dong Seoul and Nambu bus terminals / 동서울종합터미널과 서울남부터미널
+
+`dong-seoul-terminal.glb` and `nambu-terminal.glb` in `public/models/heroes/` are original KO-OP models (CC-BY-SA-4.0). Rebuild with `python scripts/blender/gen_dong_seoul_terminal.py` and `gen_nambu_terminal.py` (bpy as a module, Node dependencies installed), then place them with `node scripts/fit-bus-terminals.mjs`. Outlines and heights come from the map (Overture Maps Foundation and OpenStreetMap contributors, ODbL, and V-World). Storeys, the raised single-storey hall and its steps follow the Encyclopedia of Korean Culture ([Dong Seoul](https://encykorea.aks.ac.kr/Article/E0068000), [Nambu](https://encykorea.aks.ac.kr/Article/E0081069)). Facade modules, colours, signs, canopies, gate order, lighting and roof plant are estimates. No photographs are embedded and shop fascias are blank.
+
+두 터미널은 KO-OP가 직접 만든 모델입니다. 건물 외곽과 높이는 지도 자료를, 층수와 보도보다 높은 단층 건물, 출입구 계단은 한국민족문화대백과사전의 설명을 따랐습니다. 외벽 분할과 색, 간판, 승차장 지붕, 홈 번호 배치, 조명과 옥상 설비는 추정입니다. 사진은 넣지 않았고 상가 간판은 비워 두었습니다.
+
+After a rebuild of any of these three models run `node scripts/fold-landmark-draws.mjs <glb>` and then the watermark step: it folds the materials into two draws. 세 모델은 다시 만든 뒤 이 스크립트로 재질을 두 번의 그리기로 접고 워터마크를 넣습니다.
+
+#### 터널과 지하차도 / Road tunnels and underpasses
+
+- 가까운 터널 입구와 속(`public/structs/tunnel-detail.js`)은 플레이어 둘레에서만 한 메시로 만듭니다: 갱문 석재나 콘크리트 면, 아치 테와 갓돌, 날개벽, 3 m 벽 패널, 점검로와 난간, 조명, 제트팬, 소화함, 비상전화, 피난 표지, 차로 신호. 위치와 노면은 `road-structures.bin`, 마감과 크기, 돌이냐 콘크리트냐는 모두 추정입니다. 남산3호터널 한 굴의 폭 9.2 m, 2차로는 한국민족문화대백과사전 값과 맞습니다.
+- 이름이 없던 산악 터널 12곳의 이름은 위치로 붙였습니다. 서로 가까이 겹치던 두 굴은 가운데에서 나누고, 남산2호터널은 두 방향이 한 굴을 씁니다.
+- The close-up of tunnel mouths and bores (`public/structs/tunnel-detail.js`) is one mesh around the player: stone or cast face, arch ring and coping, wing walls, wall panels to 3 m, inspection walkway with rail, lamps, jet fans, extinguishers, emergency phones, exit signs and lane signals. Positions and road levels come from `road-structures.bin`. Finishes, sizes and the choice of stone or concrete are estimates. The two lanes and 9.2 m width of one Namsan 3 bore match the published figures.
+- Twelve unnamed mountain tunnels are named by position. Bores mapped closer than their width are divided at the middle. Namsan 2 is one tube for both directions.
+
+- 서울 지상 전철(`public/metro/metro-street.js`, 모양은 `public/props-ext/train-models.js`의 `cityHead`, `cityTail`, `cityBoth`): 성수 2호선 고가, 1호선과 경의중앙선 지상 구간을 달리는 두 량이 상자 대신 실제 전동차 모양입니다. 앞 유리, 전조등과 후미등, 행선 표시, 연결기, 두 짝 문, 노선색 띠, 냉방기, 집전장치, 차 밑 기기, 통로, 밤에 켜지는 창을 그립니다. 가까운 두 량은 량마다 삼각형 약 7,700개, 280 m까지는 약 1,900개, 그 밖은 약 900개이고 그리기는 량마다 1번 그대로입니다. 집전장치 윗면은 그려진 전차선(레일 위 4.98 m)에 맞추고 제3궤조 노선에는 없습니다. 치수와 차량 번호는 추정이거나 지어낸 값이고 상표는 없습니다.
+- Seoul surface trains (`public/metro/metro-street.js`, shapes `cityHead`, `cityTail`, `cityBoth` in `public/props-ext/train-models.js`): the two cars that run on the Line 2 viaduct at Seongsu and on the surface parts of Line 1 and the Gyeongui-Jungang line are real train shapes instead of boxes, with windscreen, head and tail lamps, destination display, coupler, two-leaf doors, line colour bands, air conditioners, pantograph, underframe equipment, gangway and windows lit at night. About 7,700 triangles a car for the nearest two, 1,900 to 280 m and 900 beyond, still one draw a car. The pantograph meets the drawn wire 4.98 m over the rails and is absent on conductor rail lines. Sizes and car numbers are estimates or invented, with no emblems.
+
+**시내버스, 고속버스, 셔틀버스 (2026-12-23)**: 시내버스와 셔틀버스에 지붕 덮개(앞쪽 배선함, 뒤쪽 배터리 두 칸), 두 등을 잇는 검은 앞판, 검은 모서리 기둥, 짙은 아래 범퍼를 더했다. 시내버스와 고속버스 번호판은 영업용 노란색이다. 가까운 시내버스 문에는 "타는문", "내리는문"을 적었다. 고속버스는 지붕 냉방기, 크롬 띠, 급유구, 비상구 글자를 더했다. 먼 모델은 삼각형을 늘리지 않고 떠 있던 거울, 묻혀 있던 뒤 등과 행선판, 비스듬하던 바퀴집 끝을 고쳤다. 크기와 배치는 추정이고 상표와 엠블럼은 없다. 원본: `scripts/lib/fleet-bake/buses.js`.
+
+**City bus, coach and shuttle bus (2026-12-23)**: The city bus and shuttle gained roof covers (a front housing and two rear battery pods), a black panel joining the head lamps, black corner pillars and a dark lower bumper. City bus and coach plates are commercial yellow. Close up, the city bus doors read "타는문" (board) and "내리는문" (alight). The coach gained a fuller roof air conditioner, chrome strips, a fuel flap and emergency exit lettering. With no added triangles, the far models no longer show floating mirrors, buried tail lamps and route sign, or slanted wheel arch ends. Sizes and layout are estimates, with no brands or emblems. Source: `scripts/lib/fleet-bake/buses.js`.
+
+#### 도시 고가도로 세부 / Elevated road details
+
+`public/structs/road-structs.js` (`dressDeck`, `shaft`)가 가까운 청크의 도로 메시 안에 그린다. 도시고속도로는 콘크리트 방호벽과 주택가 쪽 방음벽, 시내 고가차도는 연석과 강관 난간, 거더 사이 어두운 틈과 가로보, 약 96 m마다 신축이음, 받침, 빗물 자국이 있는 원형 또는 모따기 기둥, 배수관, 차로 옆 기둥의 노랑 검정 안전띠를 더한다. 추가 그리기는 0회다. 치수, 방음벽 위치(가장자리 34 m 안의 주택), 배수관과 안전띠 위치는 모두 추정이다. 방호벽과 방음벽은 아직 충돌 벽이 아니다.
+
+Drawn by `public/structs/road-structs.js` (`dressDeck`, `shaft`) inside the road mesh of near chunks. Urban expressways get concrete parapets and noise barriers beside homes, city overpasses a kerb with a steel rail. Both get the dark gap and cross beams between box girders, expansion joints about every 96 m, visible bearings, round or chamfered shafts with rain staining, a down pipe and yellow and black sheeting beside lanes. No extra draw call. Sizes, barrier sites (homes within 34 m of the edge), pipes and sheeting are estimates. Parapets and barriers are not collision walls yet.
+
 In the [pedestrian plaza](https://www.openstreetmap.org/way/926264165), two estimated houses
 give way to planting and [three metal units](https://commons.wikimedia.org/wiki/File:용산역.jpg).
 Their precise positions, function and dimensions are uncertain.
@@ -788,7 +858,7 @@ The same command without `--write` checks them.
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
 | [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
 | [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
-| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant reaching 42.9 m, east wing and lighting are estimates. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 42.9m, 동쪽 외관, 점등 방식은 추정했고 선로 아래 통로 두 곳을 남겼습니다. |
+| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant and air terminals reaching 43.6 m, east wing and lighting are estimates. The track side and both ends (deep-set windows, louvres, glazed stair bays, downpipes), the roof membrane, chillers and tanks, the street doors, the hanging signs and the east canopy are also estimates in a common local idiom. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 43.6m, 동쪽 외관, 점등 방식은 추정했습니다. 선로 쪽과 양 끝 외벽(깊은 창, 환기 루버, 유리 계단실, 홈통), 옥상 방수면과 냉방기, 물탱크, 출입문, 매단 안내판, 동쪽 차양도 흔한 방식으로 추정했습니다. 선로 아래 통로 두 곳을 남겼습니다. |
 | [Times Square / 영등포 타임스퀘어](../scripts/blender/yeongdeungpo_times_square.py) `yeongdeungpo-times-square.glb` | [Site and roof garden / 전경과 옥상 정원](https://www.timessquare.co.kr/web/www/introduce), [night view / 경방 야경](https://www.kyungbang.co.kr/images/bus_retail.jpg), [hotel / 호텔](https://www.marriott.com/en-us/hotels/selcy-courtyard-seoul-times-square/photos/), [2025 glazing / 창호](https://commons.wikimedia.org/wiki/File:경방타임스퀘어_외관_2025.jpg). The original 82-point footprint supports a 27.6 m podium. The existing 7 m hotel entrance block and its stair portal stay in place. Tower A retains the map maximum of 94.8 m. Other heights, the service elevations and lighting are estimates. 외곽선 82점과 호텔 입구의 기존 7m 건물, 계단실을 보존하고 지도의 최고 높이 94.8m를 오피스 A동에 적용했습니다. 원형 유리 입구, 곡면 차양과 은빛 창틀은 사진을 참고했고 저층부 27.6m를 비롯한 나머지 높이와 후면, 야간 불빛은 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
@@ -847,6 +917,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |
 | School and pitch ground (dirt, turf, plants, paved) | Copernicus Sentinel-2 L2A 2024 to 2025, classified by scripts/build-korea-school-grounds.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
+| Planted ground of Seoul apartment estates (seoul-estate-green.bin; single trees and beds are estimates) | Copernicus Sentinel-2 L2A 2025 to 2026, estate outlines from OpenStreetMap through Overture Maps 2026-12-16, scripts/build-estate-green.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data), ODbL 1.0 |
 | Size of the large cruise ship (`public/traffic-ext/cruise-plan.js`: length 347.1 m, beam 41.4 m, draught 8.8 m, order of the decks) | Published figures of a cruise ship class of about 169,000 GT. The model, rooms and furniture are original KO-OP geometry (CC-BY-SA-4.0). Deck heights, room sizes and colours are estimates. The three models of the outside (detailed, normal, far), the wave pattern and the name KO-OP on the hull are the project's own. No name, logo or livery of an operator is used | public facts |
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |
