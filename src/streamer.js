@@ -38,6 +38,7 @@ import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
 import { createShellPool, SMALL, planes } from './shell-pool.js';
+import { restBuilders } from './builder-rest.js';
 import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
@@ -1838,22 +1839,25 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   }).catch(() => { tGlbDone = true; tSwap.length = 0; });
 
   const hlod = hlodBuf ? buildHLODMesh(scene, hlodBuf) : null;
-  const poolSize = globalThis.__koopLean ? 2 : Mx(2, Mn(4, navigator.hardwareConcurrency || 2)), workers = [], pendingJobs = new Map(); let nextJobId = 1;
+  // Two city builders on phones. Four finished the first tiles no sooner, since the page adds them one by one, and took 300 MB more while loading.
+  const poolSize = SMALL || globalThis.__koopLean ? 2 : Mx(2, Mn(4, navigator.hardwareConcurrency || 2)), workers = [], pendingJobs = new Map(); let nextJobId = 1;
 
   const initDataP = loadWorkerData(assetUrl);
 
-  const readyPromises = [];
-  for (let i = 0; i < poolSize; i++) {
-    const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), sl = { w, busy: 0 };
-    readyPromises.push(new Promise(res => { const f = e => { if (e.data?.type === 'ready') { w.removeEventListener('message', f); res(); } }; w.addEventListener('message', f); }));
+  let init; // what every builder is told first
+  const builder = () => {
+    const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), sl = { w, busy: 0, done: 0 };
+    sl.ready = new Promise(res => { const f = e => { if (e.data?.type === 'ready') { w.removeEventListener('message', f); res(); } }; w.addEventListener('message', f); });
     w.addEventListener('message', e => {
       const m = e.data; if (m.type !== 'built' && m.type !== 'error') return;
-      sl.busy = Mx(0, sl.busy - 1); const j = pendingJobs.get(m.id);
+      sl.busy = Mx(0, sl.busy - 1); sl.done++; const j = pendingJobs.get(m.id);
       if (j) { pendingJobs.delete(m.id); m.type === 'error' ? j.reject(Error(m.message)) : j.resolve(m); }
       pumpQ();
     });
-    workers.push(sl);
-  }
+    if (init) w.postMessage(init);
+    return sl;
+  };
+  for (let i = 0; i < poolSize; i++) workers.push(builder());
   const hanB = getWorkerBridges();
   let communityData = null, commSignsMap = new Map(), signFaces, treeClearC = [];
   const O = SEOUL_ORIGIN, toX = lo => (lo - O.lon) * O.kx, toZ = la => (O.lat - la) * O.kz;
@@ -1864,18 +1868,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
-    const init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
+    init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
     workers.forEach(sl => sl.w.postMessage(init));
   });
-  const workersReady = Promise.all(readyPromises);
-  // Phones start the city with every builder (about 25 MB each) and keep two once nothing has been waiting for 10 s.
-  // Not before all are ready: stopping one earlier would leave workersReady open and the city empty.
-  if (SMALL) workersReady.then(() => {
-    let idle = 0; const rest = setInterval(() => {
-      idle = pendingJobs.size || cQ.length || tQ.length ? 0 : idle + 1;
-      if (workers.length <= 2) clearInterval(rest); else if (idle > 1) workers.pop().w.terminate();
-    }, 5e3);
-  });
+  const workersReady = Promise.all(workers.map(sl => sl.ready));
+  if (SMALL) workersReady.then(() => restBuilders(workers, builder, () => !pendingJobs.size && !cQ.length && !tQ.length));
 
   const loaded = new Map(), rawC = new Map(), inFl = new Map(), cQ = [];
   const { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround } = createRoadQueries(loaded);

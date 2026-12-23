@@ -83,6 +83,19 @@ assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
   assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
   console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
 }
+{ // A used builder is replaced by a fresh one when the city is idle, never before the new one is ready.
+  const { restBuilders, USED } = await import('../src/builder-rest.js'), gone = [], made = [];
+  const one = n => { const b = { n, done: 0 }; b.ready = new Promise(r => { b.start = r; }); b.w = { terminate: () => gone.push(n) }; return b; };
+  const workers = [one('a'), one('b')], names = () => workers.map(b => b.n).join(); let quiet = false, step;
+  const real = globalThis.setInterval; globalThis.setInterval = f => { step = f; };
+  try { restBuilders(workers, () => { made.push(one('new' + made.length)); return made.at(-1); }, () => quiet); } finally { globalThis.setInterval = real; }
+  const run = async n => { while (n--) { step(); await null; } };
+  workers[0].done = workers[1].done = USED; await run(5); assert.equal(made.length, 0, 'not while tiles wait');
+  quiet = true; await run(9); assert.deepEqual([made.length, names(), gone.length], [1, 'a,b', 0], 'the old one works until the new one is ready');
+  quiet = false; made[0].start(); await run(3); assert.equal(names(), 'a,b', 'nor with a tile in hand');
+  quiet = true; await run(1); assert.deepEqual([names(), gone], ['new0,b', ['a']]);
+  await run(3); made[1].start(); await run(20); assert.deepEqual([names(), gone, made.length], ['new0,new1', ['a', 'b'], 2], 'fresh ones stay');
+}
 console.log('instanced buffers ok');
 
 const chrome = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find(p => p && existsSync(p));
