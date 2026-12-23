@@ -2,8 +2,31 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import vite from '../vite.config.js';
 import { inflateRawSync } from 'node:zlib';
 import { figures } from '../scripts/project-peninsula.mjs';
+
+// A research link under public/ must resolve before Vite's fallback to the game.
+for (const base of ['/', '/koreaworld-rpg/']) {
+  let handler;
+  vite.plugins.find(p => p.name === 'project-directory').configureServer({
+    config:{base}, middlewares:{use(fn) { handler = fn; }}
+  });
+  function resolve(url, method = 'GET') {
+    let result;
+    const req = {url:base+url, method};
+    handler(req, {
+      writeHead(status, {Location}) { result = [status, Location]; }, end() {}
+    }, () => { result = req.url; });
+    return result;
+  }
+  const selection = '?lang=en&view=gangnam&mode=light&split=41';
+  assert.deepEqual(resolve('project'+selection), [302, base+'project/'+selection]);
+  assert.equal(resolve('project/'+selection), base+'project/index.html'+selection);
+  assert.equal(resolve('project/', 'HEAD'), base+'project/index.html');
+  for (const path of ['', 'projects/', 'project/img/seoul-namsan.webp', 'project/tour.html'])
+    assert.equal(resolve(path), base+path);
+}
 
 const file = path => new URL('../' + path, import.meta.url);
 const read = path => readFileSync(file(path), 'utf8').replaceAll('\r\n', '\n');
