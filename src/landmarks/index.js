@@ -1383,7 +1383,9 @@ export function* landmarkSteps({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water || hasFixedGround(meta.id),
+      // heights measured from the sea (a bridge over an island): never seated on the ground below
+      seaLevel: !!meta.seaLevel,
+      demSynced: !!meta.water || !!meta.seaLevel || hasFixedGround(meta.id),
       nearRadius: COVERS.test(meta.id) ? 0 : meta.near ?? 2300,
       pre: COVERS.test(meta.id) ? 0 : meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
@@ -1806,7 +1808,7 @@ export function* landmarkSteps({
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
-      if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
+      if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
         const liveY = approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;
