@@ -5,6 +5,8 @@
 //   into through the cage; 41.7 mm a window filled in with block or render.
 //   Gates: a leaf of a house gate (house-gates.js), told by its thickness, has ribs or pressed panels between plain rails.
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
+//   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
+//   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
 export const MASONRY = `
 // base: the box colour (red = brick, pale = block), p: metres along the wall and up, cap: height where the upright course starts
@@ -68,6 +70,48 @@ vec3 sideWall(vec3 base, vec3 blocks, vec3 p, vec3 S, vec3 n, vec3 v, float px) 
   return mix(c, vec3(.3, .29, .265) * (.8 + .4 * grain), old);
 }
 `;
+// laid: the box colour as brick or block, p metres from the middle of the box, S its size, n the face, v toward the eye
+const GARDEN = `
+float ventHole(vec2 g) { float r = length(g); return min(min(.082 - r, r - .026), min(abs(g.x), abs(g.y)) - .011); }
+vec3 gardenWall(vec3 base, vec3 laid, vec3 p, vec3 S, vec3 n, vec3 v, float px) {
+  float t = (S.z - .2) * 500., kind = floor(t), k = floor(fract(t) * 100.) + (n.z < 0. ? 31. : 0.);
+  float along = abs(n.x) > .5 ? p.z : p.x, y = p.y + S.y * .5, h = y - .6, top = S.y - y, render = mod(kind, 2.);
+  vec2 q = vec2(along + k * 3.7, y);
+  float broad = sideN(q * vec2(1.3, 1.9)), mid = sideN(q * vec2(7., 5.) + 3.1), fine = mix(sideN(q * 43.), .5, smoothstep(.006, .02, px));
+  vec3 c = laid, cement = vec3(.42, .405, .37) * (.82 + .25 * mid + .15 * fine);
+  if (render > .5) {
+    // trowelled render, its paint gone in flakes from the foot up
+    c = base * (.84 + .16 * broad + .08 * mid + .08 * fine);
+    float flake = broad * .3 + sideN(q * vec2(4., 5.)) * .4 + sideN(q * 19.) * .3 - mix(.56, .84, smoothstep(0., .5, h));
+    c = mix(c, cement * mix(vec3(1.), base * 1.6, .35), smoothstep(0., .03 + px, flake) * .8);
+  } else if (kind < .5) {
+    // salts drawn out of the brick
+    c = mix(c, vec3(.52, .37, .28), smoothstep(.5, .85, broad) * smoothstep(.05, .3, h) * smoothstep(1.1, .5, h) * .4 * (.4 + mid));
+  } else {
+    // grey blocks: raked joints in shadow, every block its own shade
+    vec2 b = vec2(.4, .2), f = vec2(p.x / b.x + .5 * mod(floor(y / b.y), 2.), y / b.y), a = fract(f) * b, d = min(a, b - a);
+    c *= mix(.6, 1., smoothstep(.003 - px * .5, .008 + px * .7, min(d.x, d.y))) * (.86 + .26 * sideH(floor(f) + k));
+  }
+  if (kind > 2.5 && y > 1.62 && y < 2.02 && abs(n.z) > .5) {
+    // two courses of pierced blocks 0.2 m square, looked through to the yard behind
+    float w = S.x / floor(S.x / .2 + .5);
+    vec2 cell = vec2((fract((p.x + S.x * .5) / w) - .5) * w, mod(y - 1.62, .2) - .1), e = vec2(w * .5, .1) - abs(cell);
+    vec2 back = cell - v.xy * vec2(1., 1.) / max(abs(v.z), .05) * .075;
+    float hole = smoothstep(-.5 * px - .001, .5 * px + .001, ventHole(cell)), through = smoothstep(-.004, .004, ventHole(back));
+    vec3 face = mix(cement * 1.25, base, render * .6) * mix(.6, 1., smoothstep(.002, .006 + px, min(e.x, e.y)));
+    vec3 inner = mix(face * (back.y < cell.y ? .62 : .3), vec3(.045, .048, .045), through);
+    c = mix(face, inner, hole);
+  }
+  // black rain streaks from the joints of the coping
+  float s = smoothstep(.55, .9, sideN(vec2(q.x * 2.3, k)) * .6 + sideN(vec2(q.x * 9. + y * .2, y * .7)) * .5) * (.55 + .45 * sideN(vec2(q.x * 17., y * 2.3)));
+  s *= 1. - smoothstep(.1, .25 + 1.1 * sideN(vec2(q.x * 3.1, k + 9.)), top);
+  c *= mix(vec3(1.), vec3(.42, .41, .39), s * .7);
+  c *= mix(.72, 1., smoothstep(0., .07, top));
+  // splashed, damp and green at the foot, with an uneven upper edge
+  float edge = .1 + .32 * sideN(vec2(q.x * 2.1, k + 4.)) + .06 * mid, damp = 1. - smoothstep(edge * .35, edge, h);
+  return mix(c, c * mix(vec3(.5, .52, .44), vec3(.4, .43, .29), smoothstep(.45, .75, broad)), damp * .85);
+}
+`;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
     sh.vertexShader = HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -84,12 +128,13 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
-    sh.fragmentShader = HEAD + MASONRY + SIDE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
-  vec3 pier = masonry(diffuseColor.rgb, bw, 99.);
+  vec3 pier = masonry(diffuseColor.rgb, bw, vBxS.z > .2 && vBxS.z < .202 ? 1.91 : 99.);
   if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
   float wall = min(abs(vBxS.z - .1317), abs(vBxS.z - .0417)), step1 = max(fwidth(bw.x), fwidth(bw.y));
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
+  if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   float r = length(vBxP.xy), R = vBxS.x * .5, px = fwidth(r), a = atan(vBxP.y, vBxP.x);
   if (vBxS.x > .3 && abs(vBxS.x - vBxS.y) < .003 && vBxS.z < .03) {
     // three broad blades, the hub, wire rings 28 mm apart and eight spokes, the ring of the opening, the case outside it
@@ -120,6 +165,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`);
   };
-  m.customProgramCacheKey = () => 'box-surface-3';
+  m.customProgramCacheKey = () => 'box-surface-4';
   return m;
 }
