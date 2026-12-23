@@ -9,6 +9,7 @@ import { riverBus, riverCruiser } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
 import { restGeometry } from '../lib/geometry-rest.js';
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
+import { wear } from '../traffic-ext/vehicle-wear.js';
 import { berth, boatAt, KIND, routes } from './boat-routes.js';
 const { hypot, sin, atan2, min, max } = Math;
 
@@ -194,17 +195,20 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     });
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     // 부딪히고 올라설 수 있는 선체(traffic-ext/moving-solids.js)
-    const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'])) : [];
+    const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'], i < NB ? 'riverBus' : 'riverCruiser', 'han-' + i)) : [];
     const states = Array.from({ length: N }, (_, i) => ({ kind: i < NB ? 'bus' : 'cruise', x: 0, z: 0, yaw: 0, h: 0, v: 0, pier: -1, left: 0 }));
     const cruisers = states.slice(NB).map((s, j) => ({ i: j, body: bodies[NB + j], s, sailing: 0 }));
     let aboard = null, asked2 = false, t0 = Date.now() / 1000;
+    // 상한 배는 시간표에서 뒤처지고, 가라앉는 배는 그 자리에 선다. 새 배가 오면 다시 제시간이다
+    const behind = new Float64Array(N), sank = new Uint8Array(N);
+    const lag = (i, step) => { const pace = wear().pace('han-' + i); if (sank[i] && pace) behind[i] = 0; sank[i] = pace ? 0 : 1; return (behind[i] += step * (1 - pace)); };
     hanUpdate = (dt, P, tod) => {
       // 시각표는 실제 시계를 따른다. 화면이 멈췄다 이어지면 조금씩 따라잡고, 배에 탄 사람이 없을 때만 한 번에 맞춘다
-      const late = Date.now() / 1000 - t0; t0 += Math.abs(late) > 90 && !(P && solids?.under(P, 3)) ? late : dt * (1 + max(-.25, min(.5, late * .02)));
+      const late = Date.now() / 1000 - t0, was = t0; t0 += Math.abs(late) > 90 && !(P && solids?.under(P, 3)) ? late : dt * (1 + max(-.25, min(.5, late * .02)));
       for (const k of kinds) k.d = 1e9;
       for (let i = 0; i < N; i++) {
-        const s = states[i], bus = i < NB, r = bus ? R.bus : R.cruise, off = t0 + (bus ? i * r.T / NB : (i - NB) * r.T / NC); boatAt(r, off, s); s.yaw = -s.h; if (!bus) cruisers[i - NB].sailing = Math.floor(off / r.T) % 1000;
-        s.y = WY + 0.05 + sin(t0 % 1e5 * 0.9 + i) * 0.06 * (bus ? 1 : 0.5); solids?.move(bodies[i], s.x, s.y, s.z, Math.cos(s.yaw), -sin(s.yaw));
+        const s = states[i], bus = i < NB, r = bus ? R.bus : R.cruise, off = t0 - lag(i, t0 - was) + (bus ? i * r.T / NB : (i - NB) * r.T / NC); boatAt(r, off, s); s.yaw = -s.h; if (!bus) cruisers[i - NB].sailing = Math.floor(off / r.T) % 1000;
+        s.y = WY + 0.05 + sin(t0 % 1e5 * 0.9 + i) * 0.06 * (bus ? 1 : 0.5) - wear().sunk('han-' + i); solids?.move(bodies[i], s.x, s.y, s.z, Math.cos(s.yaw), -sin(s.yaw));
         const k = kinds[bus ? 0 : 1]; if (P) { s.d = hypot(s.x - P.x, s.z - P.z); k.d = min(k.d, s.d); }
       }
       const hi = kinds.some(k => k.n && k.d < BOAT_FINE) && fineOn(scene);
