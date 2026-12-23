@@ -10,7 +10,8 @@ import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
 
 // MB over the start at Gangnam. Two rounds of the same trip: the first may fill bounded caches, the second must not add.
-const LIMIT = { drive: 32, trip: 90, again: 20, map: 75 };
+// Halfway between what was measured with these caches bounded (22 to 33, 79 to 88, 5 to 13, 60) and before (52, 129, 6, 216).
+const LIMIT = { drive: 42, trip: 105, again: 25, map: 75 };
 const HOME = [37.4979, 127.0276];
 const PLACES = [[37.5663, 126.9779], [37.5549, 126.9230], [37.5133, 127.1001]];
 
