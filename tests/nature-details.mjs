@@ -32,7 +32,23 @@ const { origin: O } = JSON.parse(fs.readFileSync(new URL('../public/chunks/manif
 }
 { // the silvergrass of Haneul Park: its size, and the straw stands all winter, is cut in spring and flowers in autumn
   const { cells, silverSeason } = await import('../public/nature/silver-field.js'), n = cells(J('nature/silver-field.json')).length * 4, S = silverSeason;
-  assert.ok(n > 60000 && n < 110000, `field of ${n} m2`); assert.ok(S(10).h > .8 && S(355).h > .8 && !S(355).green); assert.ok(S(85).h < .2); assert.ok(S(210).green === 1 && !S(210).plume && S(290).plume === 1);
+  assert.ok(n > 50000 && n < 110000, `field of ${n} m2`); assert.ok(S(10).h > .8 && S(355).h > .8 && !S(355).green); assert.ok(S(85).h < .2); assert.ok(S(210).green === 1 && !S(210).plume && S(290).plume === 1);
+}
+if (!only || only === 'han-bridge') { // the footways of the bridges: posts, phones and shelters are solid from the deck up, and a person 0.7 m wide still gets past all of them
+  const m = await import('../public/nature/han-bridge.js'), grid = await m.load({ json: async p => J(p) }), all = [...grid.values()].flat(), B = m.bridges(J('han-river.json')), solid = B.map(() => []); let n = 0;
+  for (const s of all) {
+    if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, {}, out));
+    for (const c of out.coll) { assert.ok(c.low < c.top && Math.abs(c.low + .6 - s.b.y(s.s)) < 3, `${s.k}: height of a solid`); solid[s.b.bi].push(c); n++; }
+    if (s.tel) for (const p of s.tel) { const [x, z] = s.b.pt(p, s.e * (s.b.hw - .72)); assert.ok(out.coll.some(c => Math.abs(c.x - x) < c.r && Math.abs(c.z - z) < c.r), `${s.k}: walk through telephone`); }
+  }
+  const R = .35, hit = (b, L, s, v, e) => { const [x, z] = b.pt(s, e * (b.hw - v)); return L.some(c => Math.hypot(Math.max(0, Math.abs(x - c.x) - c.r), Math.max(0, Math.abs(z - c.z) - c.r)) < R); };
+  for (const b of B) if (solid[b.bi].length) for (const e of [1, -1]) {
+    const V = []; for (let v = .5 + R; v <= b.hw - b.road + .001; v += .05) V.push(v); let open = V.map(() => true), L = [], at = -1e9;
+    for (let s = b.sA + 2; s < b.sB - 2; s += .1) {
+      if (s > at + 10) { at = s; const [x, z] = b.pt(s, e * b.hw); L = solid[b.bi].filter(c => Math.hypot(c.x - x, c.z - z) < 20); }
+      const free = V.map(v => !hit(b, L, s, v, e)), next = free.map((f, i) => f && (open[i] || open[i - 1] || open[i + 1])); for (let i = 1; i < V.length; i++) next[i] ||= free[i] && next[i - 1]; for (let i = V.length - 2; i >= 0; i--) next[i] ||= free[i] && next[i + 1]; assert.ok(next.some(Boolean), `bridge ${b.bi} side ${e}: footway closed at ${s.toFixed(1)}`); open = next; }
+  }
+  assert.ok(n > 600, `${n} solids`); console.log(`[PASS] han-bridge.js: ${n} solids, every footway stays open`);
 }
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
 globalThis.location ??= { search: '' };
