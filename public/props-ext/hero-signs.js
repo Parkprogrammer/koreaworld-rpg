@@ -144,7 +144,7 @@ function* soilSteps(mesh, heightAt, THREE) {
   g.setAttribute('aSoil', out);
 }
 
-function* quads(mesh, pick, THREE) {
+export function* quads(mesh, pick, THREE) {
   const g = mesh.geometry, p = g.attributes.position, t = g.attributes.uv, ix = g.index, map = mesh.material.map, out = [];
   if (!ix || !t || !map) return out;
   map.updateMatrix?.();
@@ -155,7 +155,7 @@ function* quads(mesh, pick, THREE) {
     if (v.length !== 4) continue;
     i += 3;
     const uv = v.map(uvOf), mean = a => uv.reduce((s, q) => s + q[a], 0) / 4;
-    const text = pick(mean(0), mean(1));
+    const text = pick(mean(0), mean(1), uv);
     if (!text) continue;
     const P = v.map(k => new THREE.Vector3().fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld));
     const c = P.reduce((s, q) => s.add(q), new THREE.Vector3()).multiplyScalar(.25);
