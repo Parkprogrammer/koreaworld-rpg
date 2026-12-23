@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2399,
-  "layer2Assets": 2294,
+  "totalAssets": 2402,
+  "layer2Assets": 2297,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -33330,19 +33330,106 @@
       ]
     },
     {
-      "path": "models/heroes/sejong-government-complex.glb",
-      "watermarkId": "models/heroes/sejong-government-complex.glb",
-      "sha256": "515b886baec1cdc098fbe4a406206015ce5d9fdb0627688841a60401f8c81105",
-      "bytes": 797384,
+      "path": "models/heroes/sejong-government-complex-northeast.glb",
+      "watermarkId": "models/heroes/sejong-government-complex-northeast.glb",
+      "sha256": "0085d773cbf489df934580bdd6fee14768462ae1bc35171e19792bea00b3594f",
+      "bytes": 225144,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2826,
-      "matchedBits": 2768,
-      "matchRate": 0.979476,
-      "zScore": 50.978,
-      "tris": 17919,
+      "geomBits": 727,
+      "matchedBits": 727,
+      "matchRate": 1,
+      "zScore": 26.9629,
+      "tris": 4270,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/sejong-government-complex-northwest.glb",
+      "watermarkId": "models/heroes/sejong-government-complex-northwest.glb",
+      "sha256": "4e1f69d7f2e0ceb9b1b2ae9726307059f19d3e89cc6e3bce7966e5d9e06871f4",
+      "bytes": 233544,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 740,
+      "matchedBits": 736,
+      "matchRate": 0.994595,
+      "zScore": 26.9089,
+      "tris": 4708,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/sejong-government-complex-south.glb",
+      "watermarkId": "models/heroes/sejong-government-complex-south.glb",
+      "sha256": "0db0d391014c4ba283169c76c8e34dc6dde9ee94ece8a1dce23a851c111bceb1",
+      "bytes": 247496,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 732,
+      "matchedBits": 720,
+      "matchRate": 0.983607,
+      "zScore": 26.1684,
+      "tris": 5076,
+      "quantTransforms": [
+        {
+          "s": [
+            0.02,
+            0.02,
+            0.02
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/sejong-government-complex.glb",
+      "watermarkId": "models/heroes/sejong-government-complex.glb",
+      "sha256": "422b6b31b2d0fb9f5c280e615d2e857ed5f17c413f1c48fdbab5f428027038c1",
+      "bytes": 182092,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 582,
+      "matchedBits": 566,
+      "matchRate": 0.972509,
+      "zScore": 22.7982,
+      "tris": 3763,
       "quantTransforms": [
         {
           "s": [
