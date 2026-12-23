@@ -22,7 +22,8 @@ for (let seed = 0; seed < 2000; seed++) {
 }
 assert.ok(ends > 330 && ends < 640, 'about 12 % of 4000 ends ' + ends);
 assert.equal(new Set(BANNERS.map(b => b[0])).size, BANNERS.length, 'unique texts');
-for (const [t] of BANNERS) {
+for (const [t, , , tag, sub, from, to] of BANNERS) {
+  assert.ok(from < to && to <= t.length && tag.length === 2 && sub.length < 32 && !/\d{3}/.test(sub), 'layout of ' + t);
   assert.ok(t.length <= 24, 'fits a banner: ' + t);
   assert.ok(!/\d{2,4}-\d{3,4}/.test(t), 'no phone number: ' + t);
   assert.ok(!/[\u2014\u2013\u00b7]/.test(t), 'no forbidden punctuation: ' + t);

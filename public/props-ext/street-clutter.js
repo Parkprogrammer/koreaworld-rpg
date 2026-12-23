@@ -21,6 +21,7 @@ import { restCanvas } from '../lib/canvas-rest.js';
 import { dressScooter, scooterStub, sharedPaint } from '../props/parked-scooter.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 import { streetLit } from '../app-ext/prop-wear.js';
+import { keepClear } from '../app-ext/keep-clear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
@@ -28,6 +29,8 @@ export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto
 // Delivery motorbikes: paint by tint (white, dark red, black, blue; no fleet or brand livery), and room beside each other. They stand
 // across the pavement, 1.05 m from the kerb to the middle, so that both wheels are on it.
 const MOTO = { max: 160, paint: [[.7, .68, .64], [.36, .03, .02], [.035, .035, .04], [.025, .07, .2]], beside: .85 };
+// Boards, banners, parcels, crates, light boxes and bags: half their size, kept off subway stairs and guide strips (keep-clear.js).
+const LOOSE = { 0: .3, 1: .35, 2: .3, 4: .45, 6: .25, 8: .25 };
 export const BANNERS = 5;
 export const DESIGNS = 8;
 
@@ -168,7 +171,7 @@ function* bannerSteps(g) {
     if (k === 0) {
       const gr = g.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, '#f3c6d3'); gr.addColorStop(1, '#f7f3f5'); g.fillStyle = gr; g.fillRect(0, 0, 204, 300);
       T('겨울 피부관리', 26, '800', '#8a2c4f', 102, 70); T('레이저 토닝', 34, '900', '#5a1730', 102, 130); T('이벤트', 44, '900', '#d63a6e', 102, 200);
-      g.fillStyle = '#e9d6dd'; g.beginPath(); g.arc(102, 360, 62, 0, 6.3); g.fill(); g.fillStyle = '#f7e6ea'; g.beginPath(); g.ellipse(102, 352, 34, 44, 0, 0, 6.3); g.fill();
+      ['기미 잡티', '모공 탄력', '여드름 흉터'].forEach((a, i) => { g.fillStyle = '#ffffff'; g.fillRect(22, 252 + i * 58, 160, 46); g.fillStyle = '#d63a6e'; g.fillRect(22, 252 + i * 58, 6, 46); T(a, 25, '800', '#5a1730', 106, 276 + i * 58, 140); });
       T('진료시간', 22, '700', '#5a1730', 102, 470); T('평일 10:00 ~ 19:00', 20, '600', '#444', 102, 505); T('토 10:00 ~ 15:00', 20, '600', '#444', 102, 535);
     } else if (k === 1) {
       T('겨울방학', 34, '900', '#ffffff', 102, 70); T('특강', 64, '900', '#ffd23f', 102, 150);
@@ -403,7 +406,8 @@ export function createStreetClutter({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, page = null, kinds = null, material = null, atlas = null, shown = 0, moto = null, dress = null, bikes = 0;
   const rows = Array.from({ length: PARTS + 1 }, () => ({ at: [], color: [] }));
-  let making = null;
+  let making = null, clear = null;
+  const keep = coll => (clear ||= keepClear(scene, coll));
   const setup = function* () {
     const cv = document.createElement('canvas');
     if (yield* boardSteps(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
@@ -516,11 +520,13 @@ export function createStreetClutter({ THREE }, scene) {
           if ((from === 1 && kerb == null) || (from === 2 && !wall)) continue;
           // kerb items: dz back from the kerb, but never nearer the shop than the spot; wall items: on the wall face
           const dz = from === 1 ? Math.max(0, kerb - dz0) : dz0;
-          const wx = (from === 2 ? wall[0] : ax) + vx * dx + ux * dz, wz = (from === 2 ? wall[1] : az) + vz * dx + uz * dz;
+          let wx = (from === 2 ? wall[0] : ax) + vx * dx + ux * dz, wz = (from === 2 ? wall[1] : az) + vz * dx + uz * dz;
+          if (LOOSE[part]) { const d = keep(coll).back(wx, wz, ux, uz, LOOSE[part], from ? 0 : .75); if (d === null) continue; wx -= ux * d; wz -= uz * d; }
           const y = from === 2 ? (coll.sidewalkAt(wx, wz) > -1e8 ? ay : null) : isPave(coll, wx, wz);
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
           if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
           if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
           if (from !== 2) used.push([wx, wz, part]);
           if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
@@ -574,6 +580,8 @@ export function createStreetClutter({ THREE }, scene) {
         //   4: frontage slot al (3 m steps), o out from that slot's wall (0 = on it)
         const back = from === 1 ? -(at.kerb + o) : from === 2 ? at.wall : from === 3 ? at.wall - .5 : sw4 - o;
         const wx = t.x - ux * back + vx * (from === 4 ? al * 3 : al), wz = t.z - uz * back + vz * (from === 4 ? al * 3 : al);
+        if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue;
+        if (LOOSE[part] && keep(coll).back(wx, wz, ux, uz, LOOSE[part], 0) === null) continue;
         const onWall = from === 2 || (from === 4 && part === PART.standpipe);
         // the tree strip and the paving by the wall are often not 'pavement' kind in the collider: accept any non-road, building-free
         //   ground near the tree's height
@@ -588,16 +596,16 @@ export function createStreetClutter({ THREE }, scene) {
         put(part, tint, design); n++;
       }
     }
-    publish(n);
+    publish(n); scene.userData.clutterRows = rows;
     moto.count = bikes; moto.instanceMatrix.needsUpdate = moto.instanceColor.needsUpdate = true; moto.boundingSphere = null; if (bikes) moto.computeBoundingSphere();
     return !cold;
   }
   const run = () => {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
-    { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0); }
+    { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0, Math.min(1, g?.streetlights?.glow || 0)); }
     if (!P || !g.streamer?.shopsAt) return;
-    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
+    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0); // hydrants, poles, subway exits and guide tiles arrive later
     if (k === key) return;
     if (!page) { // painted and shaped once, a piece a frame
       const steps = making ? null : setup(), work = globalThis.__koopWork;
