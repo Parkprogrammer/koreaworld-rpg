@@ -1,0 +1,19 @@
+{
+  "id": "civic-jeonbuk-office",
+  "kind": "landmark",
+  "name": "Jeonbuk Provincial Government (전북특별자치도청)",
+  "files": [
+    "models/heroes/civic-jeonbuk-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.1088,
+    35.8204
+  ],
+  "notes": "Jeonbuk State government office, Jeonju (2005), rebuilt from its real layout: an 18-storey slab whose east half falls in one long slope to a four-storey podium with roof garden, green coating and solar rows; a round council chamber with a twelve-spoke ring roof and glass dome; a white elliptical hall; a white roof with a round light well; and a half-round glass foyer. The storey count is published (https://ko.wikipedia.org/wiki/전북특별자치도청 names the building; an earlier press report gives 18 storeys). Plan follows our map outline; roof forms, colours and the sloping profile (also visible in the shadow) were read by eye from public aerial imagery, looked at for comparison only. No front photograph was available (the photo host asked for a pause), so window rhythm, wall materials, entrance canopy, sign position and all heights are estimated."
+}

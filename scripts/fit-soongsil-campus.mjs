@@ -67,7 +67,7 @@ for (const [name, x, z] of doors) {
   }
   if (rows.length) {
     if (!process.argv.includes('--write')) throw Error('Wall colours missing in ' + file);
-    const end = '\n    }\n  ]\n}\n';
+    const end = '}\n  ]\n}\n';
     if (!text.endsWith(end)) throw Error('Unexpected format in ' + file);
     writeFileSync(file, text.slice(0, -'\n  ]\n}\n'.length) + rows.map(r => ',\n    ' + r).join('') + '\n  ]\n}\n');
   }

@@ -49,7 +49,7 @@ const at = (row, m, f) => { const [a, b] = ROWS[row]; return [m / SPAN, (b - 1.5
 const PLAIN = [992 / AW, 484 / AH];
 /** Plain colours, 16 px swatches at the right end of the last row. Colours live in the picture, so the corners carry none (4 bytes each).
  *  A new colour goes at the end, here and in SWATCHES in atlas.py. */
-const SWATCHES = [0x7a5b40, 0x553d2a, 0x484c51, 0x3d4146, 0xa39d92, 0xd9d3c6, 0xddd5c4, 0xe4ddcd, 0x8f897e, 0xffffff, 0xb3aea3];
+const SWATCHES = [0x7a5b40, 0x553d2a, 0x484c51, 0x3d4146, 0xa39d92, 0xd9d3c6, 0xddd5c4, 0xe4ddcd, 0x8f897e, 0xffffff, 0xb3aea3, 0x6e3c2f];
 function swatch(hex) {
   const i = SWATCHES.indexOf(hex); if (i < 0) throw Error(`colour ${hex.toString(16)} has no swatch`);
   return [(968 + i % 4 * 16) / AW, (472 + (i >> 2) * 16) / AH];

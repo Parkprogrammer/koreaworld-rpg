@@ -25,6 +25,7 @@ import { facadeGrid } from './facade-grid.js';
 import { TILE, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
+import { lotGrid, layLots } from './lot-grid.js';
 import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
@@ -827,7 +828,7 @@ cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
-const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const _px = { ...street, tLots: { value: lotGrid }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -1722,6 +1723,17 @@ export function createRoadQueries(loaded) {
   return { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround };
 }
 
+// Prepares a tile a slice at a time until the deadline. A tile whose last slice ends after it.late waits for the next frame, whose
+// share is still whole, because showing it costs more than a slice.
+export function resumeCommit(it, deadline, now = () => performance.now()) {
+  if (it.ready) return it.ready;
+  let step;
+  do step = it.prep.next(); while (!step.done && now() < deadline);
+  if (!step.done || deadline === Infinity || now() < it.late) return step;
+  it.ready = step;
+  return { done: false };
+}
+
 // Where each chunk and DEM job waits, for a test that finds one still in
 // flight. Chunk stages live on the job's own in-flight entry. DEM entries
 // are bare tokens, so their stages sit beside them and only for the live
@@ -2039,7 +2051,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const syncBv = (px, pz) => {
     if (!shell || !bvFn || !treeClearC.length) return;
     const cmt = totCmt + loaded.size * 100003;
-    if (cmt !== bvCmt || Mh(px - bvX, pz - bvZ) >= 60) startBv(px, pz, cmt);
+    if (globalThis.__koopRush ? Mh(px - bvX, pz - bvZ) >= 180 : cmt !== bvCmt || Mh(px - bvX, pz - bvZ) >= 60) startBv(px, pz, cmt);
     if (!bvJob) return farBvStep(px, pz);
     const t0 = performance.now(); let r;
     while (!(r = bvJob.g.next()).done) if (performance.now() - t0 > 3) return;
@@ -2239,7 +2251,6 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (!tGlbDone) tSwap.push({ im, sl }); g.add(im);
         }
       }
-      for (const range of g.userData.shell || []) if (range.vis) range.vis.visible = true;
       complete = true;
       return g;
     } finally {
@@ -2429,7 +2440,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
     return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
-      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors) {
+      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors, open) {
+      shop.userData.open = open; // bays that never close, see putRoom in signs.js
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
       if (range) return shell.recolor(range, colors);
       // The non-batched renderer shares its geometry with placement queries.
@@ -2461,12 +2473,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
 
   // A queued job keeps its iterator and token until its replacement is ready.
-  const resumeCommit = (it, deadline) => {
-    let step;
-    do step = it.prep.next(); while (!step.done && performance.now() < deadline);
-    return step;
+  const dropCommit = it => {
+    if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
+    else it.prep?.return();
   };
-  const dropCommit = it => it.prep?.return();
 
   function cmtChunk(e, deadline = Infinity) {
     const { k, m, lod, b, sg, tk, i } = e, cur = cCur(k, lod, tk);
@@ -2478,6 +2488,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!e.prep) { e.deferDet = fast && lod === 'near' && !!b.det; e.prep = assemble(b, e.deferDet, deadline !== Infinity); }
     const step = resumeCommit(e, deadline);
     if (!step.done) return null;
+    // Not before now: a finished tile may have waited a frame beside the one it replaces.
+    for (const range of step.value.userData.shell || []) if (range.vis) range.vis.visible = true;
     cClr(k, tk); cancelSign(k);
     const prev = loaded.get(k), defD = e.deferDet, group = step.value;
     let signMesh = null, ps = null;
@@ -2500,7 +2512,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
     loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, towers: lod === 'near' && !ARCH_ON && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
-    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
+    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells); if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
@@ -2513,10 +2525,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const plazaTile = tx === Mf(stnO.x / TERRAIN_TILE_SIZE) && tz === Mf(stnO.y / TERRAIN_TILE_SIZE), mat = plazaTile ? plazaMat : terrainMat;
     let mesh;
     if (shell) {
-      if (!e.prep) e.prep = shell.prepare(plazaTile ? 'plaza' : 'terrain', mat, 1, 0, b, new THREE.Object3D(), deadline !== Infinity, ['pos', 'detail', 'norm', 'col', 'uv', 'idx']);
+      if (!e.prep) { const vis = new THREE.Object3D(); vis.visible = false; e.prep = shell.prepare(plazaTile ? 'plaza' : 'terrain', mat, 1, 0, b, vis, deadline !== Infinity, ['pos', 'detail', 'norm', 'col', 'uv', 'idx']); }
       const step = resumeCommit(e, deadline);
       if (!step.done) return null;
-      if (step.value) { mesh = step.value.vis; mesh.userData.shell = [step.value]; }
+      if (step.value) { mesh = step.value.vis; mesh.visible = true; mesh.userData.shell = [step.value]; }
     }
     tClr(k, tk);
     const prev = tLoaded.get(k);
@@ -2538,6 +2550,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return true;
   }
 
+  // The ground between houses reads four texels a near tile (src/lot-grid.js). Lay them on the tick after the
+  // commit, in commit order: a tile 4 km away shares the texels, so the latest must stay the last one written.
+  const lotQ = new Map();
+  const lotNext = () => { for (const [k, j] of lotQ) { lotQ.delete(k); layLots(...j); return; } };
+  const lotFlush = () => { while (lotQ.size) lotNext(); };
   let spikeSeq = 0;
   function presentTiles(batch, camera) {
     // Include the deferred mask/swap work in the flight CPU gate, separately
@@ -2568,7 +2585,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       for (let i = 0; i < cmtQ.length; i++) { const s = (cmtQ[i].s ?? 0) - (cmtQ[i].t ? 50 : 0); if (s < bs) { bs = s; bi = i; } }
       const by = cmtQ[bi].y || 0;
       if (budget > 0 && cmt > 0 && fB + by > MAX_UP) { P[6]++; break; }
-      const it = cmtQ[bi], result = it.t ? cmtTerr(it, deadline) : cmtChunk(it, deadline);
+      const it = cmtQ[bi]; it.late = deadline;
+      const result = it.t ? cmtTerr(it, deadline) : cmtChunk(it, deadline);
       if (result === null) { preparing = true; break; }
       const last = cmtQ.pop(); if (bi < cmtQ.length) cmtQ[bi] = last;
       if (!result) dropCommit(it);
@@ -2576,7 +2594,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       cmt++; totCmt++;
       if (budget > 0 && performance.now() - t0 >= budget) break;
     }
-    if (budget <= 0) drainDisposals();
+    if (budget <= 0) { drainDisposals(); lotFlush(); }
     else if (pDisp.length && !cmt) {
       // A flight can spend hundreds of frames alternating preparation slices
       // and commits. Retire one detached resource after a short slice too.
@@ -2783,7 +2801,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
   }
 
-  let winT = 0;
+  let winT = 0, lFrT = 0;
   function update(pos, vel = null, force = false, fwdCam = null, ahead = null) {
     if (typeof force === 'object' && force !== null) { fwdCam = force; force = false; }
     if (archM) try { if (archD) { archD = false; archM.flush(archC); } archM.sync(); } catch (e) { archM = null; console.warn(e); }
@@ -2795,14 +2813,26 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); snowLineSync(); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, gy = heightAt(pos?.x || 0, pos?.z || 0), ts = treeSeason(Date.now(), la, gy); SWAY_U.uBloom.value = cherryBloom(Date.now(), la, gy, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) { const su = sunSetAt(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); _px.uWindowRates.value = windowRatesForHour(h, restDayNow(), su?.set, su?.rise, occK(globalThis.__game?.streamer?.korea?.detectRegion?.(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx)?.sido)); } }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
+    lotNext(); visual.prepare(.25);
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
+    // Over 320 km/h up in the air. Modules that dress the street (public/props-ext) rest until the flight slows down: what they
+    // build is centimetres in size and left behind within a second.
+    globalThis.__koopRush = lSpd > 90 && lAlt > 60;
     const now = performance.now(), due = force || now - lUpT >= 160, fast = !force && isFast();
     _px.uTime.value = SWAY_U.uSwayT.value = now * .001;
     krMod?.north?.vehicles?.frame(now,pos);
     { const o = _px.uR01O.value; if (Mh(pos.x - o.x, pos.z - o.z) > 6e3) o.set(Mr(pos.x / 8192) * 8192, 0, Mr(pos.z / 8192) * 8192); }
     if (due && fast && !cmtNx) cmtNx = true;
-    else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }
+    else {
+      cmtNx = false; flushCommits(1.8);
+      // In a fast flight one call prepares for a tenth of its share only, so that showing a tile still fits. One call a frame left
+      // the city behind (2 of 45 tiles around the player at 1000 km/h and 13 fps): two calls for each 60th of a second that has
+      // passed keep the pace the same on every machine, and all of them together stay under 2 ms of preparing.
+      for (let n = fast ? Mn(9, ((now - lFrT) / 17 | 0) * 2 + 1) : 0; n > 0 && cmtQ.length && performance.now() - now < 2; n--) flushCommits(1.8);
+      lFrT = now;
+      if (due && fast) return;
+    }
     if (!due) return;
     krMod?.scenery(pos, loaded, collider, treeSeason, seasonTint, THREE, lodCfg === UI.lods.low);
     lUpT = now; const wu = ++upSer;

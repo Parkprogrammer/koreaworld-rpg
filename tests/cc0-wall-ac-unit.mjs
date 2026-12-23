@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { liteGeometryPaths } from '../scripts/lib/lite-geometry-paths.mjs';
 import { parseGlbGeometries, loadGlbGeometries } from '../src/glb-lite.js';
-import { createWallUnits } from '../src/wall-units.js';
+import { createWallUnits, placeUnits } from '../src/wall-units.js';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -51,14 +51,34 @@ ok('window bars drawn with the units: 12 bars and 3 rails, one plane each', asyn
   assert.equal(shape(unitBars, 1).tris, 30);
 });
 
-ok('createWallUnits keeps a single InstancedMesh (draw calls flat) and disposes cleanly', () => {
+ok('createWallUnits keeps one page (draw calls flat) and disposes cleanly', () => {
   const scene = new Scene();
   const api = createWallUnits({ scene, heightAt: () => 0, streamer: { root: null, roadWaysAround: () => [], hasTerrainAt: () => false, committedCount: 0 }, coll: { byChunk: new Map() }, isLowSpec: () => false });
   const meshes = scene.children.filter(o => o.isInstancedMesh);
-  assert.equal(meshes.length, 1, 'one InstancedMesh');
+  // pipes and hoses share the units' material, attributes and shadow settings, which is what puts them on the same page (prop-levels.js): one draw
+  assert.deepEqual(meshes.map(m => m.name).slice(1), ['wall-unit-pipes', 'wall-unit-hoses']);
+  for (const m of meshes) {
+    assert.equal(m.material, meshes[0].material, 'one material, one page');
+    assert.deepEqual([m.castShadow, m.receiveShadow, m.renderOrder], [meshes[0].castShadow, meshes[0].receiveShadow, meshes[0].renderOrder]);
+  }
+  for (const m of meshes.slice(1)) {
+    assert.deepEqual(Object.entries(m.geometry.attributes).map(([k, a]) => k + a.itemSize), ['position3', 'normal3', 'color3']);
+    assert.ok(m.geometry.index.count / 3 <= 64, 'a run stays light');
+    m.geometry.computeBoundingBox();
+    assert.ok(m.geometry.boundingBox.min.z > 0, 'in front of the wall');
+  }
   assert.equal(meshes[0].instanceMatrix.count, 4800, 'capacity unchanged');
   api.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+ok('under a hipped roof the storeys end at the eaves, not at the ridge, so no unit climbs in front of the glass', () => {
+  const pts = [0, 0, 20, 0, 20, 12, 0, 12], base = { pts, x0: 0, z0: 0, x1: 20, z1: 12, k: 2, fl: 4 };
+  const at = b => placeUnits({ coll: [b], rd: () => false, bAt: () => [b], H: () => 0, ter: () => true }).map(({ x, y, z, s }) => [x, y, z, !!s]);
+  const flat = at({ ...base, top: 13.3 }), hip = at({ ...base, top: 15.7, ridge: [0, 0, 0, 0, 2.4, 3, 0] });
+  assert.ok(flat.some(q => !q[3]) && flat.some(q => q[3]));
+  assert.equal(hip.length, flat.length);
+  hip.forEach((q, i) => q.forEach((v, k) => assert.ok(Math.abs(v - flat[i][k]) < 1e-9)));
 });
 
 ok('licence record complete (manifest, ASSETS.md, LICENSE file, validator)', () => {
