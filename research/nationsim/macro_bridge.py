@@ -211,8 +211,22 @@ class MacroHttpClient(_BaseJsonClient):
     def post_policy(self, payload: dict) -> dict | None:
         return self._call("POST", "/policy", payload=payload)
 
+    def post_shock_detailed(self, payload: dict) -> tuple[int | None, dict | None, str]:
+        body = dict(payload) if isinstance(payload, dict) else {}
+        status, data, err = self._call_detailed(
+            "POST",
+            "/shock",
+            payload=body,
+            optional_404=False,
+            preserve_conn_on_400=True,
+        )
+        return status, (data if isinstance(data, dict) else None), err
+
     def post_shock(self, payload: dict) -> dict | None:
-        return self._call("POST", "/shock", payload=payload)
+        status, data, _err = self.post_shock_detailed(payload)
+        if status == 200 and isinstance(data, dict):
+            return data
+        return None
 
     def get_calibration(self) -> dict | None:
         return self._call("GET", "/calibration", optional_404=True)
@@ -260,6 +274,9 @@ class MacroHttpClient(_BaseJsonClient):
 
     def get_social_problems(self) -> dict | None:
         return self._call("GET", "/social-problems", optional_404=True)
+
+    def get_epidemiology(self) -> dict | None:
+        return self._call("GET", "/epidemiology", optional_404=True)
 
     def post_policy_advise(self, payload: dict, *, timeout: float = 25.0) -> tuple[int, dict | None, str]:
         body = dict(payload) if isinstance(payload, dict) else {}
@@ -908,9 +925,21 @@ class MacroCoupler:
         if self.macro_client is None:
             return {"ok": False, "error": "macro client not configured"}
 
-        res = self.macro_client.post_shock(payload)
-        if res is None:
-            return {"ok": False, "error": self.macro_client.last_error or "macro service unreachable"}
+        status, res, err = self.macro_client.post_shock_detailed(payload)
+        if status == 400:
+            detail = ""
+            if isinstance(res, dict):
+                detail = str(res.get("detail") or res.get("error") or err or "HTTP 400")
+            else:
+                detail = str(err or "HTTP 400")
+            return {
+                "ok": False,
+                "error": "bad_request",
+                "detail": detail,
+                "_http_status": 400,
+            }
+        if status != 200 or res is None:
+            return {"ok": False, "error": err or self.macro_client.last_error or "macro service unreachable"}
 
         state = self.macro_client.get_state()
         directives = self.macro_client.get_directives()

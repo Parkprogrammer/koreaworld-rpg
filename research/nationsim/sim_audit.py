@@ -77,6 +77,7 @@ REF_PANEL_SD_RATIO = 1.0                # Human survey dispersion ratio benchmar
 REF_EMS_SURVIVAL_PCT = 9.5              # KDCA/NFA 2025 Acute Cardiac Arrest Survey survival to discharge (%)
 REF_ISO_SURVEY_60P = 0.407              # Statistics Korea 2023 Social Survey age 60+ social isolation rate
 REF_COMMUTE_SURVEY_MIN = 32.66          # Seoul Survey 2025 DT_201011_I050008 one-way commute/school mean (min)
+REF_KDCA_ILI_THRESHOLD = 8.6            # KDCA 2024-2025 seasonal influenza epidemic threshold (ILI per 1,000 outpatients)
 
 
 def _reject_nonfinite_constant(token: str) -> None:
@@ -233,6 +234,7 @@ class RealityAuditor:
         self.ref_life_sat_10: float = REF_LIFE_SAT_10
         self.ref_daily_contacts_mean: float = REF_DAILY_CONTACTS_MEAN
         self.ref_contact_layer_targets: dict[str, float] = dict(DEFAULT_CONTACT_LAYER_TARGETS)
+        self.ref_kdca_ili_threshold: float = REF_KDCA_ILI_THRESHOLD
 
         self._load_references()
 
@@ -2188,6 +2190,293 @@ class RealityAuditor:
             action="Inspect 7-domain social-problems engine state and shock/policy clamps in macro-service.",
         )
 
+    def _eval_epidemiology(self, checks: list[dict], gaps: list[dict], macro_state: dict) -> None:
+        """Presence-gated epidemiology & public-health checks (KDCA 2024-2025 ILI sentinel baseline)."""
+        epi = macro_state.get("epidemiology")
+        if not isinstance(epi, dict):
+            return
+
+        seoul_epi = epi.get("seoul") if isinstance(epi.get("seoul"), dict) else {}
+        nation_epi = epi.get("nation") if isinstance(epi.get("nation"), dict) else (
+            epi.get("national") if isinstance(epi.get("national"), dict) else {}
+        )
+
+        def _extract_metric(paths: tuple[tuple[dict, str], ...]) -> tuple[bool, float | None]:
+            for container, key in paths:
+                if isinstance(container, dict) and key in container and container.get(key) is not None:
+                    return True, _to_float(container.get(key))
+            return False, None
+
+        # 1. Effective reproduction number (R_eff) bounds
+        has_reff, reff = _extract_metric((
+            (seoul_epi, "rEff"),
+            (nation_epi, "rEff"),
+            (epi, "rEff"),
+        ))
+        if has_reff:
+            if reff is None:
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_r_eff_bounds",
+                    domain="epidemiology",
+                    status="alert",
+                    measured={
+                        "seasonal_influenza_range": [0.8, 1.8],
+                        "plausible_range": [0.25, 2.8],
+                        "measured": False,
+                        "source": "Seasonal influenza transmission model envelope",
+                    },
+                    estimated=None,
+                    delta=None,
+                    unit="ratio",
+                    note="Epidemiology rEff field is present but non-finite or non-numeric.",
+                    action="Inspect SEIR-V transmission calculation and clamping in epidemiology-live.mjs.",
+                )
+            else:
+                if 0.25 <= reff <= 2.8:
+                    st = "ok"
+                elif 0.10 <= reff <= 4.0:
+                    st = "drift"
+                else:
+                    st = "alert"
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_r_eff_bounds",
+                    domain="epidemiology",
+                    status=st,
+                    measured={
+                        "seasonal_influenza_range": [0.8, 1.8],
+                        "plausible_range": [0.25, 2.8],
+                        "measured": False,
+                        "source": "Seasonal influenza transmission model envelope",
+                    },
+                    estimated=round(reff, 3),
+                    delta=round(reff - 1.0, 3),
+                    unit="ratio",
+                    note="Effective reproduction number R_eff from 5-layer Korean contact SEIR-V model (estimated).",
+                    action="Review contact matrix scaling, seasonal forcing, and active influenza_surge shocks.",
+                )
+
+        # 2. ILI rate per 1,000 outpatients vs KDCA 2024-2025 sentinel epidemic threshold (8.6/1,000)
+        has_ili, ili = _extract_metric((
+            (seoul_epi, "iliPer1000"),
+            (nation_epi, "iliPer1000"),
+            (epi, "iliPer1000"),
+        ))
+        if has_ili:
+            if ili is None:
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_ili_rate",
+                    domain="epidemiology",
+                    status="alert",
+                    measured={
+                        "epidemic_threshold_per_1000": self.ref_kdca_ili_threshold,
+                        "plausible_range": [0.5, 90.0],
+                        "period": "2024-2025",
+                        "agency": "KDCA",
+                        "source": "KDCA 2024-2025 seasonal influenza ILI epidemic threshold (8.6 per 1,000 outpatients)",
+                        "measured": True,
+                    },
+                    estimated=None,
+                    delta=None,
+                    unit="per_1000_outpatients",
+                    note="Epidemiology iliPer1000 field is present but non-finite or non-numeric.",
+                    action="Inspect ILI mapping and infectious compartment bounds in epidemiology-live.mjs.",
+                )
+            else:
+                if 0.5 <= ili <= 90.0:
+                    st = "ok"
+                elif 0.0 <= ili <= 160.0:
+                    st = "drift"
+                else:
+                    st = "alert"
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_ili_rate",
+                    domain="epidemiology",
+                    status=st,
+                    measured={
+                        "epidemic_threshold_per_1000": self.ref_kdca_ili_threshold,
+                        "plausible_range": [0.5, 90.0],
+                        "period": "2024-2025",
+                        "agency": "KDCA",
+                        "source": "KDCA 2024-2025 seasonal influenza ILI epidemic threshold (8.6 per 1,000 outpatients)",
+                        "measured": True,
+                    },
+                    estimated=round(ili, 2),
+                    delta=round(ili - self.ref_kdca_ili_threshold, 2),
+                    unit="per_1000_outpatients",
+                    note=(
+                        "Estimated ILI per 1,000 outpatients compared against KDCA 2024-2025 measured "
+                        f"sentinel epidemic threshold ({self.ref_kdca_ili_threshold:.1f}/1,000)."
+                    ),
+                    action="Check WFH, vaccination uptake, and active influenza_surge shocks.",
+                )
+
+        # 3. Hospital/ER surge utilization (%) and work/school absenteeism (%)
+        has_er, er_raw = _extract_metric((
+            (seoul_epi, "erSurgeUtilizationPct"),
+            (seoul_epi, "erOccupancyPct"),
+            (seoul_epi, "hospitalSurgePct"),
+            (nation_epi, "erSurgeUtilizationPct"),
+            (nation_epi, "erOccupancyPct"),
+            (epi, "erSurgeUtilizationPct"),
+            (epi, "erOccupancyPct"),
+            (epi, "hospitalSurgePct"),
+        ))
+        has_abs, abs_raw = _extract_metric((
+            (seoul_epi, "absenteeismSharePct"),
+            (seoul_epi, "absenteeismPct"),
+            (nation_epi, "absenteeismSharePct"),
+            (epi, "absenteeismSharePct"),
+            (epi, "absenteeismPct"),
+        ))
+        if has_er or has_abs:
+            if (has_er and er_raw is None) or (has_abs and abs_raw is None):
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_hospital_er_surge",
+                    domain="epidemiology",
+                    status="alert",
+                    measured={
+                        "er_ok_range_pct": [15.0, 95.0],
+                        "absenteeism_ok_range_pct": [0.0, 18.0],
+                        "measured": False,
+                        "source": "Acute ER surge utilization and absenteeism model bounds",
+                    },
+                    estimated=None,
+                    delta=None,
+                    unit="pct",
+                    note="Epidemiology ER surge utilization or absenteeism field is present but non-finite or non-numeric.",
+                    action="Inspect ER surge and absenteeism formulas in epidemiology-live.mjs.",
+                )
+            else:
+                er_pct = er_raw
+                abs_pct = abs_raw
+                er_ok = er_pct is None or (15.0 <= er_pct <= 95.0)
+                abs_ok = abs_pct is None or (0.0 <= abs_pct <= 18.0)
+                er_drift = er_pct is None or (5.0 <= er_pct <= 120.0)
+                abs_drift = abs_pct is None or (0.0 <= abs_pct <= 30.0)
+                if er_ok and abs_ok:
+                    st = "ok"
+                elif er_drift and abs_drift:
+                    st = "drift"
+                else:
+                    st = "alert"
+                est_val = round(er_pct, 2) if er_pct is not None else round(abs_pct, 2)
+                delta_val = round(er_pct - 62.5, 2) if er_pct is not None else round(abs_pct, 2)
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="epi_hospital_er_surge",
+                    domain="epidemiology",
+                    status=st,
+                    measured={
+                        "er_ok_range_pct": [15.0, 95.0],
+                        "absenteeism_ok_range_pct": [0.0, 18.0],
+                        "measured": False,
+                        "source": "Acute ER surge utilization and absenteeism model bounds",
+                    },
+                    estimated=est_val,
+                    delta=delta_val,
+                    unit="pct",
+                    note="Estimated acute ER surge utilization and work/school absenteeism bounds check.",
+                    action="Inspect health budget share, vaccination coverage, and severe influenza or heatwave shocks.",
+                )
+
+        # 4. SEIR-V simplex conservation, temperature illness non-negativity, and estimated provenance tag
+        comp = seoul_epi.get("compartments") if isinstance(seoul_epi.get("compartments"), dict) else (
+            nation_epi.get("compartments") if isinstance(nation_epi.get("compartments"), dict) else (
+                epi.get("compartments") if isinstance(epi.get("compartments"), dict) else None
+            )
+        )
+        comp_sum: float | None = None
+        comp_status = "ok"
+        issues: list[str] = []
+
+        if comp is not None:
+            cvals: list[float] = []
+            for ck in ("S", "E", "I", "R", "V"):
+                cv = _to_float(comp.get(ck))
+                if cv is None or cv < 0.0 or cv > 1.0:
+                    issues.append(f"invalid_compartment:{ck}")
+                else:
+                    cvals.append(cv)
+            if len(cvals) == 5 and not issues:
+                comp_sum = sum(cvals)
+                diff = abs(comp_sum - 1.0)
+                if diff > 0.05:
+                    comp_status = "alert"
+                    issues.append(f"simplex_sum={comp_sum:.4f}")
+                elif diff > 0.02:
+                    comp_status = "drift"
+            else:
+                comp_status = "alert"
+
+        if epi.get("estimated") is not True:
+            comp_status = "alert"
+            issues.append("estimated_flag_not_true")
+
+        for label, container, key in (
+            ("seoul_heat", seoul_epi, "heatIllnessIndex"),
+            ("seoul_cold", seoul_epi, "coldIllnessIndex"),
+            ("nation_heat", nation_epi, "heatIllnessIndex"),
+            ("nation_cold", nation_epi, "coldIllnessIndex"),
+            ("heat_illness", epi, "heatIllnessIndex"),
+            ("cold_illness", epi, "coldIllnessIndex"),
+        ):
+            if isinstance(container, dict) and key in container and container.get(key) is not None:
+                tv = _to_float(container.get(key))
+                if tv is None or tv < 0.0 or tv > 100.0:
+                    comp_status = "alert"
+                    issues.append(f"invalid_{label}")
+
+        gu_count_raw = epi.get("guCount")
+        if gu_count_raw is not None:
+            gu_c = _to_float(gu_count_raw)
+            if gu_c is None or int(gu_c) != 25:
+                comp_status = "alert"
+                issues.append("guCount_ne_25")
+        sido_count_raw = epi.get("sidoCount")
+        if sido_count_raw is not None:
+            sido_c = _to_float(sido_count_raw)
+            if sido_c is None or int(sido_c) != 17:
+                comp_status = "alert"
+                issues.append("sidoCount_ne_17")
+
+        est_comp = round(comp_sum, 4) if comp_sum is not None else None
+        delta_comp = round(comp_sum - 1.0, 4) if comp_sum is not None else None
+        note_comp = (
+            "SEIR-V compartment simplex conservation (S+E+I+R+V=1), heat/cold illness bounds, and estimated provenance verified."
+            if not issues
+            else f"Epidemiology compartment or provenance check flagged issues ({', '.join(issues)})."
+        )
+        self._add_check(
+            checks,
+            gaps,
+            check_id="epi_compartment_and_provenance",
+            domain="epidemiology",
+            status=comp_status,
+            measured={
+                "simplex_target": 1.0,
+                "ok_tolerance": 0.02,
+                "drift_tolerance": 0.05,
+                "requires_estimated_true": True,
+                "source": "SEIR-V simplex conservation and honest provenance invariant",
+            },
+            estimated=est_comp,
+            delta=delta_comp,
+            unit="simplex_sum",
+            note=note_comp,
+            action="Verify normalizeSimplex/quantizeSimplex6 and estimated: true flags in epidemiology-live.mjs.",
+        )
+
     def evaluate(
         self,
         world_snapshot: dict,
@@ -2229,6 +2518,8 @@ class RealityAuditor:
                 self._eval_macro(checks, gaps, macro_state)
                 if isinstance(macro_state.get("socialProblems"), dict):
                     self._eval_social_problems(checks, gaps, macro_state)
+                if isinstance(macro_state.get("epidemiology"), dict):
+                    self._eval_epidemiology(checks, gaps, macro_state)
 
             # Domain 4
             if isinstance(sentiment, dict) and sentiment:

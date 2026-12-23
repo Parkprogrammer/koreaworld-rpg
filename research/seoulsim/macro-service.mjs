@@ -48,6 +48,14 @@ import {
   serializeSocialProblemsState,
   restoreSocialProblemsState,
 } from './social-problems-live.mjs';
+import {
+  loadEpidemiologyData,
+  initEpidemiologyState,
+  stepEpidemiologyWeek,
+  summarizeEpidemiology,
+  serializeEpidemiologyState,
+  restoreEpidemiologyState,
+} from './epidemiology-live.mjs';
 import { advisePolicies as runPolicyAdvisor } from './policy-advisor.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
@@ -69,6 +77,7 @@ export const SUPPORTED_SHOCK_KINDS = Object.freeze([
   'transit_strike',
   'inflation_shock',
   'fiscal_stimulus',
+  'influenza_surge',
 ]);
 
 export const OPINION_TOPICS = Object.freeze(['tax', 'local', 'jobs', 'wfh']);
@@ -106,6 +115,7 @@ const SHOCK_LABELS = Object.freeze({
   transit_strike: { ko: '대중교통 운행 차질', en: 'public transit disruption', weather: null, event: 'transit_strike' },
   inflation_shock: { ko: '물가 상승 충격', en: 'inflation supply shock', weather: null, event: null },
   fiscal_stimulus: { ko: '재정 경기 부양', en: 'fiscal stimulus package', weather: null, event: null },
+  influenza_surge: { ko: '계절 독감 유행 급증', en: 'seasonal influenza surge advisory', weather: null, event: 'influenza_surge' },
 });
 
 const SIDO_EN = Object.freeze({
@@ -213,6 +223,7 @@ export function loadDefaultMacroData(root = REPO_ROOT) {
     koreaGov: readJson(path.join(root, 'public/data/gov/korea-gov.json')),
     demographyData: loadDemographyData(root),
     socialProblemsData: loadSocialProblemsData(root),
+    epidemiologyData: loadEpidemiologyData(root),
   };
   if (root === REPO_ROOT) cachedDefaultData = data;
   return data;
@@ -886,6 +897,7 @@ export class MacroEngine {
     this.koreaGov = data.koreaGov;
     this.demographyData = data.demographyData || loadDemographyData(options.root || REPO_ROOT);
     this.socialProblemsData = data.socialProblemsData || loadSocialProblemsData(options.root || REPO_ROOT);
+    this.epidemiologyData = data.epidemiologyData || loadEpidemiologyData(options.root || REPO_ROOT);
 
     this.seed = sanitizeSeed(options.seed, DEFAULT_SEED);
     this.week = 0;
@@ -895,6 +907,7 @@ export class MacroEngine {
     this.natEconState = econ.initState(this.natEcon);
     this.demographyState = initDemographyState(this.demographyData);
     this.socialProblemsState = initSocialProblemsState(this.socialProblemsData);
+    this.epidemiologyState = initEpidemiologyState(this.epidemiologyData);
 
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, options.seoulPolicy || {});
     this.nationPolicy = govNation.normNation(options.nationPolicy || {});
@@ -991,6 +1004,9 @@ export class MacroEngine {
             hMult += 0.18 * s.severity;
             fMult += 0.12 * s.severity;
           }
+          if (s.kind === 'influenza_surge') {
+            hMult += 0.20 * s.severity;
+          }
           if (s.kind === 'festival') {
             tMult += 0.08 * s.severity;
             festLift += 0.8 * s.severity;
@@ -1050,6 +1066,8 @@ export class MacroEngine {
           if (s.kind === 'heatwave') {
             hMult += 0.16 * s.severity;
             fMult += 0.12 * s.severity;
+          } else if (s.kind === 'influenza_surge') {
+            hMult += 0.18 * s.severity;
           } else if (s.kind === 'weather') {
             fMult += 0.08 * s.severity;
           } else if (s.kind === 'transit_strike') {
@@ -1210,6 +1228,11 @@ export class MacroEngine {
         st.pie = clamp(st.pie + 0.35 * sev, -5, 15);
       } else if (s.kind === 'fiscal_stimulus') {
         aggDelta += 0.018 * sev;
+      } else if (s.kind === 'influenza_surge') {
+        for (const g of targetGs) {
+          if (foodS >= 0) st.shock[g * S + foodS] = clamp(st.shock[g * S + foodS] - 0.015 * sev, -0.25, 0.25);
+          if (artsS >= 0) st.shock[g * S + artsS] = clamp(st.shock[g * S + artsS] - 0.02 * sev, -0.25, 0.25);
+        }
       }
     }
 
@@ -1859,6 +1882,15 @@ export class MacroEngine {
       micro: this.micro,
       demography: this.getDemographySnapshot(),
     });
+    stepEpidemiologyWeek(this.epidemiologyState, {
+      seoulPolicy: this.seoulPolicy,
+      nationPolicy: this.nationPolicy,
+      econPolicy: seoulPol,
+      activeShocks: this._activeShocks(),
+      micro: this.micro,
+      demography: this.getDemographySnapshot(),
+      socialProblems: this.getSocialProblemsSnapshot(),
+    });
     this._updateOpinion(3);
     this._emitWeeklyNews(prevCityInd, prevNatInd, prevCitySat, prevNatSat, seoulEvents, natEvents);
   }
@@ -2103,6 +2135,7 @@ export class MacroEngine {
 
     const demo = this.getDemographySnapshot();
     const socialSnap = this.getSocialProblemsSnapshot();
+    const epiSnap = this.getEpidemiologySnapshot();
     return {
       name: this.seoulGov.city?.name || '서울특별시',
       week: this.week,
@@ -2150,6 +2183,15 @@ export class MacroEngine {
         commuteMeanMin: socialSnap.domains.commute.meanMin,
         estimated: true,
       },
+      epidemiology: {
+        rEff: epiSnap.seoul.rEff,
+        iliPer1000: epiSnap.seoul.iliPer1000,
+        aboveEpidemicThreshold: epiSnap.seoul.aboveEpidemicThreshold,
+        erSurgeUtilizationPct: epiSnap.seoul.erSurgeUtilizationPct,
+        absenteeismSharePct: epiSnap.seoul.absenteeismSharePct,
+        temperatureIllnessIndex: epiSnap.seoul.temperatureIllnessIndex,
+        estimated: true,
+      },
       topStressedGu,
       districts,
       policy: exposeSeoulPolicy(this.seoulPolicy),
@@ -2190,6 +2232,7 @@ export class MacroEngine {
     });
 
     const demo = this.getDemographySnapshot();
+    const epiSnap = this.getEpidemiologySnapshot();
     return {
       name: this.koreaGov.nation?.name || '대한민국',
       week: this.week,
@@ -2229,6 +2272,15 @@ export class MacroEngine {
         extinctionRiskUnits: demo.extinctionRisk.riskUnits,
         highRiskUnits: demo.extinctionRisk.highRiskUnits,
         meanRiskIndex: demo.extinctionRisk.meanRiskIndex,
+        estimated: true,
+      },
+      epidemiology: {
+        rEff: epiSnap.nation.rEff,
+        iliPer1000: epiSnap.nation.iliPer1000,
+        aboveEpidemicThreshold: epiSnap.nation.aboveEpidemicThreshold,
+        erSurgeUtilizationPct: epiSnap.nation.erSurgeUtilizationPct,
+        absenteeismSharePct: epiSnap.nation.absenteeismSharePct,
+        temperatureIllnessIndex: epiSnap.nation.temperatureIllnessIndex,
         estimated: true,
       },
       sido,
@@ -2282,6 +2334,7 @@ export class MacroEngine {
     const effEcon = this._effectiveEconPolicy('nation');
     const demo = this.getDemographySnapshot();
     const socialSnap = this.getSocialProblemsSnapshot();
+    const epiSnap = this.getEpidemiologySnapshot();
 
     return {
       gameDay: this.gameDay,
@@ -2310,6 +2363,15 @@ export class MacroEngine {
           isoSurveyEqRate: socialSnap.domains.lonely.surveyEquivalentIsolationRate,
           heatUncovered: socialSnap.domains.heat.uncovered,
           floodWeakFar: socialSnap.domains.flood.weakFar,
+        },
+        epidemiology: {
+          seoulReff: epiSnap.seoul.rEff,
+          seoulIliPer1000: epiSnap.seoul.iliPer1000,
+          nationIliPer1000: epiSnap.nation.iliPer1000,
+          erSurgeUtilizationPct: epiSnap.seoul.erSurgeUtilizationPct,
+          aboveEpidemicThreshold: epiSnap.seoul.aboveEpidemicThreshold,
+          influenzaAlertActive: epiSnap.seoul.influenzaAlertActive,
+          heatIllnessAlertActive: epiSnap.seoul.heatIllnessAlertActive,
         },
         activePolicies: {
           seoul: {
@@ -2344,6 +2406,10 @@ export class MacroEngine {
     return summarizeSocialProblems(this.socialProblemsState);
   }
 
+  getEpidemiologySnapshot() {
+    return summarizeEpidemiology(this.epidemiologyState);
+  }
+
   getNews(limit = 20) {
     const n = Math.floor(clamp(finiteOr(limit, 20), 1, MAX_NEWS));
     return this.news.slice(-n).reverse().map(item => ({ ...item }));
@@ -2370,6 +2436,7 @@ export class MacroEngine {
       nation: this.getNationSnapshot(),
       demography: this.getDemographySnapshot(),
       socialProblems: this.getSocialProblemsSnapshot(),
+      epidemiology: this.getEpidemiologySnapshot(),
       opinion: {
         support: { ...this.opinion.support },
         mean: { ...this.opinion.mean },
@@ -2408,6 +2475,7 @@ export class MacroEngine {
       natEconState: serializeEconState(this.natEconState),
       demographyState: serializeDemographyState(this.demographyState),
       socialProblemsState: serializeSocialProblemsState(this.socialProblemsState),
+      epidemiologyState: serializeEpidemiologyState(this.epidemiologyState),
       seoulPolicy: { ...this.seoulPolicy, share: { ...this.seoulPolicy.share } },
       nationPolicy: { ...this.nationPolicy, share: { ...this.nationPolicy.share } },
       econPolicy: { ...this.econPolicy },
@@ -2484,6 +2552,7 @@ export class MacroEngine {
     const rawCalibration = data.calibration;
     const rawDemographyState = data.demographyState;
     const rawSocialProblemsState = data.socialProblemsState;
+    const rawEpidemiologyState = data.epidemiologyState;
 
     this.seed = nextSeed;
     this.week = cleanZero(rawWeek);
@@ -2586,6 +2655,10 @@ export class MacroEngine {
     this.socialProblemsState = rawSocialProblemsState
       ? restoreSocialProblemsState(rawSocialProblemsState, this.socialProblemsData)
       : initSocialProblemsState(this.socialProblemsData);
+
+    this.epidemiologyState = rawEpidemiologyState
+      ? restoreEpidemiologyState(rawEpidemiologyState, this.epidemiologyData)
+      : initEpidemiologyState(this.epidemiologyData);
 
     this._reevaluateGovernance();
     this.opinion = this._summarizeOpinion();
@@ -2752,6 +2825,7 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/nation') return send(res, 200, engine.getNationSnapshot());
         if (pathname === '/demography') return send(res, 200, engine.getDemographySnapshot());
         if (pathname === '/social-problems') return send(res, 200, engine.getSocialProblemsSnapshot());
+        if (pathname === '/epidemiology') return send(res, 200, engine.getEpidemiologySnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
         if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
         if (pathname === '/news') {

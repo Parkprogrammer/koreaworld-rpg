@@ -1862,6 +1862,145 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
         ask_bool = asyncio.run(stub._ask({"agent": True}))
         self.assertEqual(ask_bool["error"], "bad id")
 
+    def test_epidemiology_shock_parity_and_oracle_hardening(self):
+        # 1. influenza_surge accepted in experiment, policy_advise, and shock validators
+        self.assertIsNone(
+            backbone._validate_experiment_payload(
+                {
+                    "weeks": 6,
+                    "treatment": {
+                        "shocks": [{"kind": "influenza_surge", "region": "서울", "severity": 0.7, "durationDays": 14}]
+                    },
+                }
+            )
+        )
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {
+                    "objective": "social_resilience",
+                    "weeks": 6,
+                    "shocks": [{"kind": "influenza_surge", "region": "서울", "severity": 0.7, "durationDays": 14}],
+                }
+            )
+        )
+        self.assertIsNone(backbone._validate_shock_payload({"kind": "influenza_surge", "region": "서울", "severity": 0.7}))
+        self.assertIsNone(backbone._validate_shock_payload({"action": "clear_all"}))
+        self.assertIsNone(backbone._validate_shock_payload({"action": "clear", "kind": "influenza_surge"}))
+
+        for bad_shock in (
+            {},
+            {"kind": "bogus_flu"},
+            {"action": "invalid"},
+            {"kind": "influenza_surge", "severity": float("nan")},
+            {"kind": "influenza_surge", "severity": float("inf")},
+            {"kind": "influenza_surge", "__proto__": {"x": 1}},
+        ):
+            err = backbone._validate_shock_payload(bad_shock)
+            self.assertIsNotNone(err, f"expected shock validation error for {bad_shock}")
+            for ch in ("\u2013", "\u2014", "\u00b7"):
+                self.assertNotIn(ch, err)
+
+        # 2. Oracle public-health / flu / hospital-surge / heat-cold illness routing to social_resilience
+        for prompt in (
+            "서울 독감 유행과 응급실 병상 대응은?",
+            "온열질환과 한랭질환 취약계층 보호 대책",
+            "flu outbreak hospital surge vaccination response",
+            "heat illness and cold illness public health burden",
+        ):
+            self.assertEqual(backbone._infer_oracle_policy_objective(prompt), "social_resilience")
+
+        # 3. Hostile NaN/Inf/huge/banned-punctuation epidemiology state in _macro_summary & _oracle_local_reply
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 4,
+                "gameDay": 28,
+                "city": {"economy": {"cpiYoY": 2.4, "unemployment": 3.5}, "governance": {"sat": 61.0, "approval": 0.6}},
+                "nation": {"economy": {"cpiYoY": 2.4, "unemployment": 3.5, "rate": 2.5}, "governance": {"sat": 60.0}},
+                "epidemiology": {
+                    "seoul": {
+                        "rEff": float("nan"),
+                        "iliPer1000": float("inf"),
+                        "epidemicThresholdPer1000": 8.6,
+                        "erSurgeUtilizationPct": 10**400,
+                        "absenteeismSharePct": "bad",
+                        "vaccinatedSharePct": 38.5,
+                        "temperatureIllnessIndex": 14.2,
+                        "topHubGu": "중구\u2014도심",
+                        "topResidentialLagGu": "은평구\u00b7외곽",
+                    },
+                    "nation": {"rEff": 1.05, "iliPer1000": 11.4},
+                },
+            },
+            sentiment=None,
+            panel_survey=None,
+            cognition=None,
+            audit_report=None,
+            news=[],
+        )
+        stub._calibration_summary = lambda: None
+        msum = stub._macro_summary()
+        self.assertIsInstance(msum.get("epidemiology"), dict)
+        json.dumps(msum, allow_nan=False)
+        self.assertIsNone(msum["epidemiology"]["rEff"])
+        self.assertIsNone(msum["epidemiology"]["iliPer1000"])
+        self.assertIsNone(msum["epidemiology"]["erSurgeUtilizationPct"])
+        self.assertEqual(msum["epidemiology"]["vaccinatedSharePct"], 38.5)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, msum["epidemiology"]["topHubGu"])
+            self.assertNotIn(ch, msum["epidemiology"]["topResidentialLagGu"])
+
+        stub._repo_context = {}
+        reply = stub._oracle_local_reply(
+            prompt="독감 대응",
+            scope="city",
+            world={"agents": 4000, "clock": {"day": 1, "hhmm": "09:00"}, "macro_summary": msum},
+        )
+        self.assertIn("공중보건, 역학 [모형 추정]", reply)
+        self.assertNotIn("nan", reply.lower())
+        self.assertNotIn("inf", reply.lower())
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, reply)
+
+        # 4. Live loopback without --macro: offline 400 shock parity & 503 /api/epidemiology
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            c_epi, _, r_epi = _http_req(f"{base}/api/epidemiology")
+            self.assertEqual(c_epi, 503)
+            self.assertEqual(r_epi["error"], "macro_not_configured")
+
+            c_bad, _, r_bad = _http_req(f"{base}/api/shock", method="POST", body={"kind": "bogus_flu"})
+            self.assertEqual(c_bad, 400)
+            self.assertEqual(r_bad["error"], "bad_request")
+
+            c_ok, _, r_ok = _http_req(
+                f"{base}/api/shock",
+                method="POST",
+                body={"kind": "influenza_surge", "region": "서울", "severity": 0.6},
+            )
+            self.assertEqual(c_ok, 503)
+            self.assertEqual(r_ok["error"], "macro_not_configured")
+
+            c_orc, _, r_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "서울 독감 유행과 응급실 병상 대응은?", "scope": "city"},
+            )
+            self.assertEqual(c_orc, 200)
+            self.assertTrue(r_orc["ok"])
+        finally:
+            close_service(proc)
+
 
 if __name__ == "__main__":
     unittest.main()

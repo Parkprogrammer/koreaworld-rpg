@@ -39,6 +39,7 @@ const SUPPORTED_SHOCK_KINDS = new Set([
   'transit_strike',
   'inflation_shock',
   'fiscal_stimulus',
+  'influenza_surge',
 ]);
 
 const SEOUL_POLICY_KEYS = new Set(['wfh', 'fare', 'transitFare', 'tax', 'localTax', 'housing', 'equity', 'share']);
@@ -807,6 +808,10 @@ export function advisePolicies(liveEngine, rawSpec = {}) {
         emsSurvivalPct: exp.control.finalSocialProblems?.emsSurvivalPct ?? null,
         isoSurveyEqRate: exp.control.finalSocialProblems?.isoSurveyEqRate ?? null,
         commuteMeanMin: exp.control.finalSocialProblems?.commuteMeanMin ?? null,
+        seoulIliPer1000: exp.control.finalEpidemiology?.seoulIliPer1000 ?? null,
+        seoulReff: exp.control.finalEpidemiology?.seoulReff ?? null,
+        seoulErSurgeUtilizationPct: exp.control.finalEpidemiology?.seoulErSurgeUtilizationPct ?? null,
+        nationIliPer1000: exp.control.finalEpidemiology?.nationIliPer1000 ?? null,
       };
     }
 
@@ -822,6 +827,14 @@ export function advisePolicies(liveEngine, rawSpec = {}) {
       emsSurvivalPct: 0,
       isoSurveyEqRate: 0,
       commuteMeanMin: 0,
+    };
+    const ateEpi = exp.ate.epidemiology || {
+      seoulReff: 0,
+      seoulIliPer1000: 0,
+      seoulErSurgeUtilizationPct: 0,
+      seoulAbsenteeismSharePct: 0,
+      seoulTempIllnessIndex: 0,
+      nationIliPer1000: 0,
     };
 
     const paretoVector = {
@@ -862,6 +875,13 @@ export function advisePolicies(liveEngine, rawSpec = {}) {
         emsSurvivalPctDelta: ateSocial.emsSurvivalPct,
         isoSurveyEqRateDelta: ateSocial.isoSurveyEqRate,
         commuteMeanMinDelta: ateSocial.commuteMeanMin,
+        seoulIliPer1000: exp.treatment.finalEpidemiology?.seoulIliPer1000 ?? null,
+        seoulIliPer1000Delta: ateEpi.seoulIliPer1000,
+        seoulReffDelta: ateEpi.seoulReff,
+        seoulErSurgeUtilizationPctDelta: ateEpi.seoulErSurgeUtilizationPct,
+        seoulAbsenteeismSharePctDelta: ateEpi.seoulAbsenteeismSharePct,
+        seoulTempIllnessIndexDelta: ateEpi.seoulTempIllnessIndex,
+        nationIliPer1000Delta: ateEpi.nationIliPer1000,
         seoulSatDelta: exp.ate.seoul.sat,
         nationSatDelta: exp.ate.nation.sat,
         governanceSatDelta: r2(0.5 * exp.ate.seoul.sat + 0.5 * exp.ate.nation.sat),
