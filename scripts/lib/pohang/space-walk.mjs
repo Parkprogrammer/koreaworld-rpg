@@ -1,11 +1,13 @@
 // Pohang Space Walk, Hwanho Park. Published: 333 m track, 60 m by 57 m (717 steps is the usual count),
 // 25 m high, a loop at the centre that is closed to walkers, all steel, lit at night.
 // Place, loop direction and the lobes of the track follow aerial imagery (viewed only, 2026).
+// Round blue grey columns, close upright bars in the railing, broad stepped underside: visitor photo
+// https://tong.visitkorea.or.kr/cms/resource/63/4078963_image2_1.jpg (viewed only).
 // Estimated: heights along the path, tube sizes, track width, column places.
 import { tube, GLOW, addPolyFrustum } from '../leveled-kit.mjs';
 import { createLeveled, add, unit, cross, spline, resample, beam, post, lerp } from './common.mjs';
 
-const STEEL = 0xaeb4b8, DARK = 0x8d9498, TREAD = 0xa4a9ab, R = 5.7;
+const STEEL = 0xaeb4b8, DARK = 0x8d9498, TREAD = 0xa4a9ab, R = 5.7, COL = 0x8796a1;
 // u runs along the loop (south east), v to its right.
 const turn = ([u, v, y]) => [(u - v) * Math.SQRT1_2, y, (u + v) * Math.SQRT1_2];
 // Terrain height relative to the origin (public elevation tiles, 15 m grid, from x -50, z -45).
@@ -47,8 +49,9 @@ export function build() {
       b.pushQuad(GLOW, at(f, k * (W - .05), 1.03), at(f, k * (W - .05), 1.07), at(g, k * (W - .05), 1.07), at(g, k * (W - .05), 1.03), 0xffe3b4);
       const p = at(f, k * W, -.06), q = at(f, k * W, 1.1), w = f.h.map(v => v * .028);
       b.pushQuad(0, add(p, w), add(q, w), add(q, w, -1), add(p, w, -1), STEEL);
-      // Three fine wires between posts, close up only.
-      for (const y of [.3, .56, .82]) d.pushQuad(0, at(f, k * W, y), at(f, k * W, y + .02), at(g, k * W, y + .02), at(g, k * W, y), 0xb7bcbe);
+      // Upright bars between posts, close up only, on one low rail.
+      d.pushQuad(0, at(f, k * W, .1), at(f, k * W, .14), at(g, k * W, .14), at(g, k * W, .1), 0xa3abb0);
+      for (const t of f.loop ? [.5] : [.33, .67]) { const a = at(f, k * W, .12), c = at(g, k * W, .12), a1 = at(f, k * W, 1.08), c1 = at(g, k * W, 1.08), m = a.map((v, z) => lerp(v, c[z], t)), m1 = a1.map((v, z) => lerp(v, c1[z], t)), v = f.h.map(v => v * .016); d.pushQuad(0, add(m, v), add(m1, v), add(m1, v, -1), add(m, v, -1), 0xa3abb0); }
       // Bracket from tube to post.
       d.pushQuad(0, at(f, k * .42, -.3), at(f, k * W, -.1), at(f, k * W, -.03), at(f, k * .42, -.12), DARK);
     }
@@ -66,22 +69,22 @@ export function build() {
   const plan = open.filter((_, k) => k % 3 === 0).map(o => o.p);
   S.forEach((f, j) => {
     if (f.loop || j < next) return;
-    const lean = (j % 2 ? .9 : -.9), top = at(f, 0, -.4), foot = [top[0] + f.side[0] * lean, 0, top[2] + f.side[2] * lean];
+    const lean = (j % 2 ? .3 : -.3), top = at(f, 0, -.4), foot = [top[0] + f.side[0] * lean, 0, top[2] + f.side[2] * lean];
     const g = ground(foot[0], foot[2]);
     if (top[1] - g < 1.6) { next = j + 2; return; }
     // Keep clear of the lower track.
     if (plan.some(p => p[1] < top[1] - 2 && Math.hypot(p[0] - foot[0], p[2] - foot[2]) < 1.6)) return;
     next = j + 4; foot[1] = g - 1.5;
-    tube(b, [foot, top], t => lerp(.17, .11, t), STEEL, { sides: 6 });
-    tube(b, [at(f, -.42, -.32), at(f, .42, -.32)], .08, STEEL, { sides: 4 });
-    addPolyFrustum(b, { cx: foot[0], cz: foot[2], y0: g - 1.5, y1: g + .12, r0: .5, r1: .5, sides: 6, hex: 0xa9a69e });
+    tube(b, [foot, top], t => lerp(.27, .23, t), COL, { sides: 5 });
+    tube(b, [at(f, -.42, -.32), at(f, .42, -.32)], .1, COL, { sides: 4 });
+    addPolyFrustum(b, { cx: foot[0], cz: foot[2], y0: g - 1.5, y1: g + .12, r0: .62, r1: .62, sides: 6, hex: 0xa9a69e });
     coll.push([foot[0], foot[2], g]);
   });
   // Four leaning struts carry the loop.
   for (const [e, k] of [[-1, -1], [1, 1]]) for (const s of [0, 1]) {
     const f = loop[Math.round(e < 0 ? N * .78 : N * .2)], p = add(f.p, turn([e * .1, k * .2, 0])), foot = turn([e * (6 + s * 4), k * (3.5 + s * 3), 0]);
     foot[1] = ground(foot[0], foot[2]) - 1.5;
-    tube(b, [foot, p], .15, STEEL, { sides: 6 }); coll.push([foot[0], foot[2], foot[1] + 1.5]);
+    tube(b, [foot, p], .2, COL, { sides: 5 }); coll.push([foot[0], foot[2], foot[1] + 1.5]);
   }
   // Entrance deck at the low point with stairs down to the ground.
   const e = open.reduce((a, o) => o.p[1] < a.p[1] ? o : a), n0 = unit([e.h[2], 0, -e.h[0]]), g0 = ground(...[0, 2].map(k => e.p[k] + n0[k] * 5));

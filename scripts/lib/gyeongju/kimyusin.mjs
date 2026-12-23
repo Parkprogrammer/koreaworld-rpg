@@ -1,7 +1,8 @@
 // Tomb of General Kim Yusin: round mound with guard stones 95 cm high that alternate plain
 // and zodiac figures in plain robes, paved ring and stone railing. Place, size over the
 // railing (about 27 m) and the approach from the south-east were read from an aerial view;
-// published sizes speak of 30 m. Mound height, railing and steles are estimated.
+// published sizes speak of 30 m. Mound height and its pointed outline are scaled from a visitor
+// photo (viewed only). Railing sizes and steles are estimated.
 import { addBox, GLOW } from '../leveled-kit.mjs';
 import { altar, block, both, guardStones, kit, railRing, ring, shades, stele, turfMound } from './parts.mjs';
 
@@ -10,7 +11,7 @@ export function build() {
   const W = kit({ flat: true, matte: { rough: .94, metal: 0 }, emissive: [1, .85, .6], seed: 6 }), L = both(W, { ry: FACE }), { b, d } = L, S = shades(61);
   const R = 10.9, from = Math.PI / 2 - Math.PI / 28;
   const top = guardStones(L, { r: R, h: 1.02, bays: 24, seed: 7 });
-  turfMound(b, R + .12, top - .02, 5.1, { nu: 48, nv: 11, pow: 2.2 });
+  turfMound(b, R + .12, top - .02, 6.1, { nu: 48, nv: 11, pow: 1.7 });
   // Paved walk of wedge stones between wall and railing.
   ring(b, R + .3, 13.5, -3, .1, 48, () => S.stone(), { inner: false });
   ring(d, 12.3, 12.33, .1, .112, 48, 0x787266, { inner: false });

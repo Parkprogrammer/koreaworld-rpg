@@ -59,7 +59,7 @@ export const TEMPLES = [
   ["jangheung-borimsa-south-pagoda","보림사",34.80774,126.89626],["jeju-bultapsa-pagoda","불탑사",33.52938,126.59854],
   ["jinju-cheonggoksa-pagoda","청곡사",35.19029,128.18168],["miryang-maneosa-pagoda","만어사",35.45468,128.84647],
   ["nonsan-gwanchoksa-stone-lantern","관촉사",36.18821,127.11294],["okcheon-yongamsa-twin-pagodas","용암사",36.25982,127.56422],
-  ["pohang-bogyeongsa-pagoda","보경사",36.25238,129.31850],["sancheong-beopgyesa-pagoda","법계사",35.32762,127.73613],
+  ["pohang-bogyeongsa-pagoda","보경사",36.25213,129.31782],["sancheong-beopgyesa-pagoda","법계사",35.32762,127.73613],
   ["suncheon-seonamsa-east-pagoda","선암사",34.99643,127.33120],["taean-heungjusa-pagoda","흥주사",36.77126,126.31392],
   ["yangsan-tongdosa-pagoda","통도사",35.48787,129.06493],["yeoju-silleuksa-brick-pagoda","신륵사",37.29712,127.66223],
   ["yeongam-dogapsa-pagoda","도갑사",34.75282,126.66287],["yeongdeok-yugeumsa-pagoda","유금사",36.64580,129.36568],

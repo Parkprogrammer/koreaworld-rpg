@@ -1,83 +1,92 @@
-// Dadaepo boardwalk: timber path winding through the reed bed behind the beach, rest deck, sunset lookout.
-import { createLeveled, ribbon, tube, mulberry32, GLOW } from '../leveled-kit.mjs';
+// Dadaepo reed bed walk: the west part of the real timber trail with its three shade decks and the way up to the coast road.
+// Course, deck places and the outlines of the shade roofs are read by eye from an aerial view (reference only). Heights follow the terrain model.
+import { createLeveled, ribbon, slab, tube, mulberry32 } from '../leveled-kit.mjs';
 import { prism } from './frame.mjs';
 
-const { cos, sin, PI, hypot } = Math;
-const WOOD = 0xa38768, WOOD2 = 0x957a5c, POST = 0x7f6850, STEEL = 0xaab1b3, TOP = .5;
-// Middle line of the walk (x east, z south). It follows the edge of grass and sand; the exact bends are estimated.
-const KEY = [[-84, -14], [-58, -15], [-42, -3], [-27, 7], [-8, 4], [6, -9], [24, -13], [42, -3], [58, 7], [84, 3]];
-const at = t => { const s = Math.min(.99999, Math.max(0, t)) * (KEY.length - 1), i = Math.floor(s), f = s - i, g = k => KEY[Math.min(KEY.length - 1, Math.max(0, k))];
-  return [0, 1].map(m => { const [a, b, c, e] = [g(i - 1)[m], g(i)[m], g(i + 1)[m], g(i + 2)[m]]; return .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - e) * f * f + (3 * b - a - 3 * c + e) * f ** 3); }); };
-const LOOK = [-12, 26, 6.4], REST = [31, -18.5];
-const octo = ([x, z, r], k = 0) => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) / 8 * 2 * PI; return [x + (r + k) * cos(a), z + (r + k) * sin(a)]; });
+const { cos, sin, PI, hypot, max, round } = Math;
+const WOOD = 0xa08b72, WOOD2 = 0x8d775e, POST = 0x7a664f, ROOF = 0xd6d5cf, GREEN = 0x9fb0a6;
+// Origin: middle of the central deck. Points are [x, z, ground] in metres from 35.0485, 128.9617; ground as the game draws it.
+const O = [-4.4, -4.1], G0 = .8, UP = .72;
+const WEST = [[-75, -64, 6.1], [-62, -59.5, 5.6], [-49, -54.4, 4.85], [-43, -51.8, 4.25]];
+const MID = [[-34.5, -48, 4.2], [-24, -44.5, 3.3], [-9, -39.3, 2.8], [5.5, -34.4, 2.6]];
+const ROAD = [[5.5, -34.4, 2.6], [13, -32, 2.75], [20.5, -31, 3.15], [27, -33.4, 3.85], [32.7, -37.5, 4.65], [37.5, -42.6, 5.45], [41, -47.7, 6.05], [45.4, -58, 7], [49.8, -69, 8]];
+const NORTH = [[5, -33, 2.5], [2.2, -24, 1.85], [-1.2, -13.4, 1.05], [-2.4, -9.2, .84]];
+const SOUTH = [[-7.4, .6, .84], [-10, 9, 1.05], [-13.6, 20, .4], [-16, 27.5, .2]];
+const EAST = [[1.2, -3, .84], [12, -4.4, 1.7], [18, -4.5, 2.1], [22.5, -3.8, 2.45], [27, -1.4, 2.8], [30.7, 2, 3.1], [34, 7.6, 3.45], [36.8, 13.6, 3.75], [40.4, 18.4, 4.25], [45, 22.5, 4.85]];
+
+/** Even steps along a rounded line. */
+function smooth(K, step) {
+  const at = (i, f) => { const g = k => K[max(0, Math.min(K.length - 1, k))]; return [0, 1, 2].map(m => { const [a, b, c, e] = [g(i - 1)[m], g(i)[m], g(i + 1)[m], g(i + 2)[m]]; return .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - e) * f * f + (3 * b - a - 3 * c + e) * f ** 3); }); };
+  const fine = []; for (let i = 0; i < K.length - 1; i++) for (let k = 0; k < 24; k++) fine.push(at(i, k / 24)); fine.push(K.at(-1));
+  const s = [0]; for (let i = 1; i < fine.length; i++) s.push(s[i - 1] + hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]));
+  const n = round(s.at(-1) / step), out = []; let j = 0;
+  for (let i = 0; i <= n; i++) { const t = s.at(-1) * i / n; while (j < s.length - 2 && s[j + 1] < t) j++; const f = (t - s[j]) / (s[j + 1] - s[j] || 1); out.push(fine[j].map((v, m) => v + (fine[j + 1][m] - v) * f)); }
+  return out;
+}
 
 export function dadaepo() {
-  const L = createLeveled({ emissive: [1, .82, .52], matte: { rough: .85, metal: 0 }, seed: 61, flat: true }), { b, d } = L, rand = mulberry32(35047);
-  const M = 72, mid = Array.from({ length: M + 1 }, (_, i) => at(i / M));
-  // One stretch of deck: boards, edge beams, piles, rails. gaps(i, side) leaves an opening in the rail.
-  const walk = (line, w, gaps = () => false) => {
-    const n = line.length - 1, nr = line.map((p, i) => { const a = line[Math.max(0, i - 1)], c = line[Math.min(n, i + 1)], l = hypot(c[0] - a[0], c[1] - a[1]); return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l]; });
-    const q = (i, s, y) => [line[i][0] + nr[i][0] * s, y, line[i][1] + nr[i][1] * s];
+  const L = createLeveled({ matte: { rough: .88, metal: 0 }, seed: 61 }), { b, d } = L, rand = mulberry32(35047);
+  const P = ([x, z, g]) => [x - O[0], g - G0 + UP, z - O[1]], all = [];
+  const board = i => [WOOD, 0xa9957c, 0x978269][(i * 7 + 3) % 3];
+  const walk = (K, w = 1.25, { closed = false, skip = -1 } = {}) => {
+    const p = smooth(K, 2.9).map(P), n = p.length - 1, nr = p.map((q, i) => { const a = p[max(0, i - 1)], c = p[Math.min(n, i + 1)], l = hypot(c[0] - a[0], c[2] - a[2]); return [-(c[2] - a[2]) / l, (c[0] - a[0]) / l]; });
+    const q = (i, s, y = 0) => [p[i][0] + nr[i][0] * s, p[i][1] + y, p[i][2] + nr[i][1] * s]; all.push(...p.map((v, i) => [v, nr[i]]));
     for (let i = 0; i < n; i++) {
-      b.pushQuad(0, q(i, -w, TOP), q(i, w, TOP), q(i + 1, w, TOP), q(i + 1, -w, TOP), i % 3 ? WOOD : 0xab9071, [0, 1, 0]);
+      b.pushQuad(0, q(i, -w), q(i, w), q(i + 1, w), q(i + 1, -w), board(i), [0, 1, 0]);
+      const f = (k, s) => q(i, s, .008).map((v, j) => v + (q(i + 1, s, .008)[j] - v) * k), t = p[i + 1].map((v, j) => v - p[i][j]), l = hypot(t[0], t[2]);
+      for (let k = 0; k < 5; k++) ribbon(d, [f(k / 5, -w), f(k / 5, w)], .035, 0x6c5a47, { across: [t[0] / l, t[1] / l, t[2] / l] });
       for (const s of [-1, 1]) {
-        b.pushQuad(0, q(i, s * w, TOP + .05), q(i + 1, s * w, TOP + .05), q(i + 1, s * w, TOP - .32), q(i, s * w, TOP - .32), WOOD2);
-        if (gaps(i, s)) continue;
-        const o = s * (w - .1); ribbon(b, [q(i, o, TOP + 1.12), q(i + 1, o, TOP + 1.12)], .12, WOOD); b.pushQuad(0, q(i, o - .08, TOP + 1.18), q(i, o + .08, TOP + 1.18), q(i + 1, o + .08, TOP + 1.18), q(i + 1, o - .08, TOP + 1.18), 0xb39877, [0, 1, 0]);
-        for (const y of [.35, .72]) ribbon(y > .5 ? b : d, [q(i, o, TOP + y), q(i + 1, o, TOP + y)], .07, WOOD2);
-        const p = q(i, o, 0); tube(b, [[p[0], TOP - .1, p[2]], [p[0], TOP + 1.12, p[2]]], .075, POST, { sides: 3 });
-        const far = i % 2 === 0; if (far) tube(b, [[p[0], -3, p[2]], [p[0], TOP - .1, p[2]]], .12, POST, { sides: 4 });
-        if (i % 4 === 2) { const g = q(i, s * (w - .22), 0); prism(b, [[g[0] - .06, g[2] - .06], [g[0] + .06, g[2] - .06], [g[0] + .06, g[2] + .06], [g[0] - .06, g[2] + .06]], TOP + .12, TOP + .26, 0xe3cb98, { bucket: GLOW }); }
+        ribbon(b, [q(i, s * w, -.12), q(i + 1, s * w, -.12)], .3, WOOD2);
+        const o = s * (w - .08); if (s > 0 && i === (skip < 0 ? n - 1 : skip) && skip !== -1) { const e = skip < 0 ? i : i + 1, m = q(e, o), c = q(skip < 0 ? i + 1 : i, o), h = m.map((v, j) => v + (c[j] - v) * .5); for (const [y, hh] of [[1.08, .12], [.62, .08]]) ribbon(b, [[m[0], m[1] + y, m[2]], [h[0], h[1] + y, h[2]]], hh, WOOD); for (const v of [m, h]) ribbon(b, [v, [v[0], v[1] + 1.12, v[2]]], .13, POST, { across: [t[0] / l, 0, t[2] / l] }); continue; }
+        ribbon(b, [q(i, o, 1.08), q(i + 1, o, 1.08)], .12, WOOD); d.pushQuad(0, q(i, o - .09, 1.145), q(i, o + .09, 1.145), q(i + 1, o + .09, 1.145), q(i + 1, o - .09, 1.145), 0xb09c82, [0, 1, 0]);
+        ribbon(b, [q(i, o, .62), q(i + 1, o, .62)], .08, WOOD2); ribbon(d, [q(i, o, .3), q(i + 1, o, .3)], .08, WOOD2);
+        const v = q(i, o); ribbon(b, [[v[0], v[1] - .1, v[2]], [v[0], v[1] + 1.12, v[2]]], .13, POST, { across: [t[0] / l, 0, t[2] / l] }); ribbon(d, [[v[0], v[1], v[2]], [v[0], v[1] + 1.12, v[2]]], .13, POST, { across: [nr[i][0], 0, nr[i][1]] });
+        if (i % 2 === 0) tube(b, [[v[0], v[1] - 3.2, v[2]], [v[0], v[1] - .1, v[2]]], .1, POST, { sides: 3 });
       }
-      for (let k = 1; k < 5; k++) { const f = k / 5, m = s => q(i, s, TOP + .006).map((v, j) => v + (q(i + 1, s, TOP + .006)[j] - v) * f), t = [line[i + 1][0] - line[i][0], 0, line[i + 1][1] - line[i][1]], l = hypot(t[0], t[2]); ribbon(d, [m(-w), m(w)], .035, 0x6f5a45, { across: t.map(v => v / l) }); }
     }
-    return q;
+    if (closed) for (const y of [.3, .62, 1.08]) ribbon(b, [q(n, -w, y), q(n, w, y)], .1, WOOD);
+    return p;
   };
-  const near = (p, r) => { let m = 0, e = 1e9; mid.forEach((c, i) => { const l = hypot(c[0] - p[0], c[1] - p[1]); if (l < e) { e = l; m = i; } }); return r ? e : m; };
-  const js = near([LOOK[0], LOOK[1]]), jr = near(REST);
-  walk(mid, 1.5, (i, s) => (s > 0 && Math.abs(i + .5 - js) < 1) || (s < 0 && Math.abs(i + .5 - jr) < 2.6));
-  // Spur to the lookout over the sand, with an eight-sided deck facing the sunset.
-  const a0 = mid[js], v = [LOOK[0] - a0[0], LOOK[1] - a0[1]], vl = hypot(...v), sp = t => [a0[0] + v[0] / vl * t, a0[1] + v[1] / vl * t], end = vl - LOOK[2] + .5;
-  walk(Array.from({ length: 6 }, (_, i) => sp(1.45 + (end - 1.45) * i / 5)), 1.3);
-  const O = octo(LOOK), back = Math.floor((Math.atan2(-v[1], -v[0]) / (2 * PI) + 1) * 8 - .5 + 8) % 8;
-  prism(b, O, TOP - .4, TOP + .02, WOOD2, { top: 0xab9071 });
-  for (let k = -11; k <= 11; k++) { const x = LOOK[0] + k * .54, h = Math.min(LOOK[2] * .92, LOOK[2] * 1.3 - Math.abs(x - LOOK[0]) * 1.0); ribbon(d, [[x, TOP + .03, LOOK[1] - h], [x, TOP + .03, LOOK[1] + h]], .035, 0x6f5a45, { across: [1, 0, 0] }); }
-  O.forEach((p, i) => {
-    tube(b, [[p[0], -3, p[1]], [p[0], TOP + 1.15, p[1]]], .12, POST, { sides: 5 }); const c = O[(i + 1) % 8]; if (i === back) return;
-    const r = (y, k = .985) => [p, c].map(m => [LOOK[0] + (m[0] - LOOK[0]) * k, TOP + y, LOOK[1] + (m[1] - LOOK[1]) * k]);
-    ribbon(b, r(1.12), .12, WOOD); { const [e, f] = [r(1.18, .97), r(1.18, 1)]; b.pushQuad(0, e[0], f[0], f[1], e[1], 0xb39877, [0, 1, 0]); }
-    ribbon(b, r(.72), .07, WOOD2); ribbon(d, r(.35), .07, WOOD2); for (const t of [1 / 3, 2 / 3]) { const g = r(0).reduce((m, n) => m.map((x, j) => x + (n[j] - x) * t)); tube(d, [g, [g[0], TOP + 1.1, g[2]]], .05, POST, { sides: 3 }); }
-    if (i !== back && (i + 4) % 8 !== back) { const e = r(.42, .9), f = r(.42, .8); b.pushQuad(0, e[0], f[0], f[1], e[1], WOOD, [0, 1, 0]); ribbon(b, r(.36, .8), .12, WOOD2); for (const k of [.15, .85]) { const g = e[0].map((x, j) => x + (f[1][j] - x) * k); tube(b, [[g[0], TOP, g[2]], [g[0], TOP + .4, g[2]]], .09, 0x8c9092, { sides: 4 }); } }
-  });
-  // Fixed binoculars and a bird board at the lookout.
-  { const x = LOOK[0] - 3.4, z = LOOK[1] + 4; tube(b, [[x, TOP, z], [x, TOP + 1.25, z]], .06, STEEL, { sides: 5 }); tube(b, [[x + .22, TOP + 1.42, z - .28], [x - .2, TOP + 1.36, z + .3]], .13, 0x4a6f80, { sides: 6 }); }
-  // Rest deck with a slatted shade roof beside the walk.
-  const [rx, rz] = REST, R = [[rx - 5, rz - 3.2], [rx + 5, rz - 3.2], [rx + 5, rz + 3.2], [rx - 5, rz + 3.2]];
-  { const c = mid[jr], t = [mid[jr + 1][0] - mid[jr - 1][0], mid[jr + 1][1] - mid[jr - 1][1]], l = hypot(...t), dir = [t[0] / l, t[1] / l], out = [dir[1], -dir[0]];
-    const g = (u, w) => [c[0] + dir[0] * u + out[0] * w, c[1] + dir[1] * u + out[1] * w], ring = [g(-5, 1.45), g(5, 1.45), g(5, 7.2), g(-5, 7.2)];
-    prism(b, ring, TOP - .4, TOP - .01, WOOD2, { top: WOOD }); for (let k = 1; k < 10; k++) { const [e, f] = [g(-5, 1.45 + k * .575), g(5, 1.45 + k * .575)]; ribbon(d, [[e[0], TOP, e[1]], [f[0], TOP, f[1]]], .035, 0x6f5a45, { across: [out[0], 0, out[1]] }); }
-    for (const [e, f] of [[ring[1], ring[2]], [ring[2], ring[3]], [ring[3], ring[0]]]) for (const [y, h] of [[1.12, .12], [.72, .07], [.35, .07]]) ribbon(b, [[e[0], TOP + y, e[1]], [f[0], TOP + y, f[1]]], h, WOOD);
-    for (const u of [-4.9, -1.6, 1.6, 4.9]) for (const w of [2.2, 7.1]) { const p = g(u, w); tube(b, [[p[0], -3, p[1]], [p[0], TOP + 2.95, p[1]]], .1, POST, { sides: 5 }); }
-    for (const w of [2.2, 7.1]) { const [e, f] = [g(-5.6, w), g(5.6, w)]; tube(b, [[e[0], TOP + 2.95, e[1]], [f[0], TOP + 2.95, f[1]]], .12, WOOD2, { sides: 4 }); }
-    for (let k = 0; k <= 20; k++) { const [e, f] = [g(-5.4 + k * .54, 1.5), g(-5.4 + k * .54, 7.8)], y = TOP + 3.14; ribbon(b, [[e[0], y, e[1]], [f[0], y, f[1]]], .2, WOOD); if (k % 2) b.pushQuad(0, [e[0] - .06, y + .1, e[1]], [e[0] + .06, y + .1, e[1]], [f[0] + .06, y + .1, f[1]], [f[0] - .06, y + .1, f[1]], 0xb39877, [0, 1, 0]); }
-    for (const u of [-3.2, 0, 3.2]) { prism(b, [g(u - 1.2, 5.6), g(u + 1.2, 5.6), g(u + 1.2, 6.1), g(u - 1.2, 6.1)], TOP + .4, TOP + .52, WOOD, { bottom: POST }); for (const s of [-.9, .9]) { const p = g(u + s, 5.85); tube(b, [[p[0], TOP, p[1]], [p[0], TOP + .4, p[1]]], .09, 0x8c9092, { sides: 4 }); } }
-    prism(b, [g(-.4, 6.95), g(.4, 6.95), g(.4, 7), g(-.4, 7)], TOP + 2.7, TOP + 2.78, 0xf0dfb8, { bucket: GLOW }); }
-  // Map boards at both ends.
-  for (const [i, s] of [[2, 1], [M - 3, -1]]) { const p = mid[i], x = p[0], z = p[1] + s * 2.4; for (const k of [-.8, .8]) tube(b, [[x + k, -2, z], [x + k, 2.6, z]], .06, POST, { sides: 4 }); prism(b, [[x - .85, z - .04], [x + .85, z - .04], [x + .85, z + .04], [x - .85, z + .04]], 1.3, 2.45, 0x4f7a6c); prism(b, [[x - .72, z - .06], [x + .72, z - .06], [x + .72, z + .06], [x - .72, z + .06]], 1.42, 2.33, 0xd3d0c4); }
+  walk([...WEST].reverse(), 1.25, { closed: true }); walk(MID, 1.25, { skip: -2 }); walk(ROAD, 1.25, { skip: 0 }); walk(NORTH); walk(SOUTH); walk(EAST, 1.25, { closed: true });
 
-  // Reeds: fans of blades with buff plumes, thick on the land side, thinner towards the sand.
-  const clear = (x, z) => near([x, z], 1) < 2.5 || hypot(x - LOOK[0], z - LOOK[1]) < 8 || (Math.abs(x - mid[jr][0]) < 8 && z < mid[jr][1] + 2 && z > mid[jr][1] - 10) || (z > a0[1] && z < LOOK[1] && Math.abs(x - (a0[0] + v[0] * (z - a0[1]) / v[1])) < 2.6);
-  const GREEN = [0xa3a56c, 0x969c62, 0xb0a876, 0xb8ab80], PLUME = [0xcbb796, 0xbda684, 0xd2c2a4];
-  const clump = (k, x, z, h) => {
-    const n = 3 + (rand() * 2 | 0), hex = GREEN[rand() * 4 | 0];
-    for (let i = 0; i < n; i++) { const a = rand() * 2 * PI, t = a + 1.4, r = .55 * rand(), px = x + cos(a) * r, pz = z + sin(a) * r, y = h * (.7 + rand() * .4), lx = cos(a) * .35 + .22, lz = sin(a) * .35 + .1;
-      k.pushTri(0, [px - cos(t) * .24, -.6, pz - sin(t) * .24], [px + lx, y, pz + lz], [px + cos(t) * .24, -.6, pz + sin(t) * .24], hex);
-      if (i < 2) { const e = [px + lx * .8, y * .9, pz + lz * .8], c = PLUME[rand() * 3 | 0]; k.pushTri(0, [e[0] - .035, e[1], e[2]], [e[0] + .16, e[1] + .52, e[2] + .06], [e[0] + .1, e[1] + .08, e[2] + .08], c); } }
+  /** Deck of straight sides with rails where wanted, and a flat shade roof with openings on thin splayed posts. */
+  const deck = ([cx, cz, g], X, Z, a, open, roof, holes, h, hex, posts) => {
+    const y = g - G0 + UP + .02, at = (u, w, yy) => [cx + u * cos(a) - w * sin(a) - O[0], yy, cz + u * sin(a) + w * cos(a) - O[1]], C = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]];
+    prism(b, C.map(([u, w]) => { const p = at(u, w, 0); return [p[0], p[2]]; }), y - .32, y, WOOD2, { top: false });
+    for (let k = 0; k < 6; k++) { const w0 = -Z + 2 * Z * k / 6, w1 = w0 + 2 * Z / 6; b.pushQuad(0, at(-X, w0, y), at(X, w0, y), at(X, w1, y), at(-X, w1, y), board(k), [0, 1, 0]); for (let m = 0; m < 3; m++) ribbon(d, [at(-X, w0 + m * Z / 9, y + .008), at(X, w0 + m * Z / 9, y + .008)], .03, 0x6c5a47, { across: [-sin(a), 0, cos(a)] }); }
+    for (const [u, w] of [[-X, -Z], [0, -Z], [X, -Z], [-X, Z], [0, Z], [X, Z]]) { const p = at(u * .96, w * .96, 0); tube(b, [[p[0], y - 3.4, p[2]], [p[0], y - .3, p[2]]], .13, POST, { sides: 4 }); }
+    C.forEach((p, i) => { const q = C[(i + 1) % 4], n = round(hypot(q[0] - p[0], q[1] - p[1]) / 1.6), m = k => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n];
+      for (let k = 0; k < n; k++) { const [s, t] = [m(k), m(k + 1)], c = [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2], pc = at(c[0], c[1], 0); if (open.some(([x, z, r]) => hypot(pc[0] + O[0] - x, pc[2] + O[1] - z) < r)) continue;
+        for (const [v, hh] of [[1.08, .12], [.62, .08]]) ribbon(b, [at(...s, y + v), at(...t, y + v)], hh, WOOD); ribbon(d, [at(...s, y + .3), at(...t, y + .3)], .08, WOOD2); for (const e of [s, t]) ribbon(b, [at(...e, y), at(...e, y + 1.12)], .13, POST, { across: [cos(a), 0, sin(a)] }); } });
+    const R = roof.map(([x, z]) => [x - O[0], z - O[1]]), H = holes.map(([x, z, r, s]) => [[-r, -r * .7], [r, -r * .7], [r, r * .7], [-r, r * .7]].map(([u, w]) => [x - O[0] + u * cos(s) - w * sin(s), z - O[1] + u * sin(s) + w * cos(s)]));
+    slab(b, R, y + h + .2, hex, { holes: H }); slab(b, R, y + h, hex, { holes: H, down: true });
+    const side = (r, q) => r.forEach((p, i) => { const n = r[(i + 1) % r.length]; q.pushQuad(0, [p[0], y + h, p[1]], [n[0], y + h, n[1]], [n[0], y + h + .2, n[1]], [p[0], y + h + .2, p[1]], hex); }); side(R, b); H.forEach(r => side(r, d));
+    for (const [x, z, dx, dz] of posts) for (const s of [0, 1]) tube(b, [[x - O[0], y, z - O[1]], [x + (s ? dx : -dx) - O[0], y + h, z + (s ? dz : -dz) - O[1]]], .07, hex, { sides: 5 });
+    // Benches in the shade.
+    for (const [x, z, dx, dz] of posts.slice(0, 2)) { const l = hypot(dx, dz), ux = dx / l, uz = dz / l, B = (u, w, yy) => [x - O[0] + ux * u - uz * w, yy, z - O[1] + uz * u + ux * w]; b.pushQuad(0, B(-1.1, .35, y + .45), B(1.1, .35, y + .45), B(1.1, .8, y + .45), B(-1.1, .8, y + .45), 0xb39f85, [0, 1, 0]); for (const w of [.35, .8]) ribbon(b, [B(-1.1, w, y + .41), B(1.1, w, y + .41)], .09, WOOD2); for (const u of [-.9, .9]) ribbon(b, [B(u, .57, y), B(u, .57, y + .42)], .36, WOOD2, { across: [-uz, 0, ux] }); }
   };
-  // Dense stands with gaps between them, as reeds grow.
-  let done = 0; for (let g = 0; g < 400 && done < 640; g++) {
-    const p = at(.02 + .96 * rand()), side = rand() < .7 ? -1 : 1, x0 = p[0], z0 = p[1] + side * (4.5 + rand() * (side < 0 ? 9 : 4)), r = 2.2 + rand() * 2.6, tall = 1.5 + rand() * .7;
-    for (let k = 0; k < 24; k++) { const a = rand() * 2 * PI, q = Math.sqrt(rand()), x = x0 + cos(a) * r * 1.5 * q, z = z0 + sin(a) * r * q; if (clear(x, z)) continue; clump(done % 11 < 4 ? b : d, x, z, tall * (1.1 - .35 * q)); done++; }
+  deck([-4.9, -4.9, .82], 6.4, 4.1, .3, [[-2.4, -9.6, 1.6], [-7.4, 1, 1.6], [1.6, -3, 1.6]],
+    [[-6.85, -6.85], [-4.9, -6.55], [-3.4, -5.1], [.2, -5.3], [.05, -3.1], [-1.9, .95], [-5.1, -.85], [-4.3, -2.8], [-8.2, -3.4]],
+    [[-6.6, -5.9, .42, 1.2], [-4.8, -5.1, .42, .9], [-6.4, -4, .75, .1], [-3.5, -2.1, .5, .8], [-1.1, -4.1, .42, .4], [-2.3, -.6, .4, .8]], 2.8, ROOF, [[-6.6, -4.9, .9, .3], [-2.8, -.9, .6, .5], [-1.2, -3.4, .5, -.7]]);
+  deck([-38.8, -49.6, 4.2], 4.4, 3.3, .36, [[-43, -51.8, 2.2], [-34.5, -48, 2.2]],
+    [[-37, -51.5], [-35.5, -48.1], [-37.3, -46], [-39.4, -44.9], [-40.7, -45.9], [-40.4, -49.3]],
+    [[-37.1, -49.1, .4, 1.2], [-39.2, -48.3, .4, .8], [-38, -47.1, .55, .4], [-39.6, -46.3, .4, .2]], 3.2, GREEN, [[-38, -49.8, .5, .6], [-38.4, -47.2, .8, .3]]);
+  deck([-17.2, 32, .1], 4, 4.8, .3, [[-16, 27.5, 1.7]],
+    [[-20.4, 31], [-16.8, 30.4], [-13.6, 33.4], [-15.8, 37], [-20, 35.8]],
+    [[-18.6, 32.4, .45, .5], [-16, 32.6, .5, .9], [-17.6, 34.8, .5, .2], [-15.6, 35, .4, 1.2]], 3.2, GREEN, [[-18.4, 33.4, .8, .5], [-15.6, 33.6, .5, .8]]);
+
+  // Reeds beside the walk, brown as in winter: loose clumps of thin blades with buff plumes.
+  const near = (x, z) => Math.min(...all.map(([p]) => hypot(p[0] - x, p[2] - z)));
+  const clump = (q, x, z, y, h) => {
+    const hex = [0x8f7250, 0x9c8059, 0x826748, 0xa58a62][rand() * 4 | 0];
+    for (let i = 0; i < (q === b ? 4 : 3); i++) { const a = rand() * 2 * PI, t = a + 1.4, r = .5 * rand(), X = x + cos(a) * r, Z = z + sin(a) * r, H = h * (.7 + rand() * .4), lx = cos(a) * .3 + .2, lz = sin(a) * .3 + .1;
+      q.pushTri(0, [X - cos(t) * .17, y - .5, Z - sin(t) * .17], [X + lx, y + H, Z + lz], [X + cos(t) * .17, y - .5, Z + sin(t) * .17], hex);
+      if (i === 0) q.pushTri(0, [X + lx * .75, y + H * .82, Z + lz * .75], [X + lx + .12, y + H + .42, Z + lz + .05], [X + lx * .9 + .1, y + H * .86, Z + lz * .9 + .07], 0xbfa680); }
+  };
+  let k = 0; for (const [p, n] of all) for (const s of [-1, 1]) for (let m = 0; m < 3 - (n[0] > .4); m++) {
+    const o = s * (2.1 + (m + rand()) * 1.1), f = (rand() - .5) * 3, x = p[0] + n[0] * o + n[1] * f, z = p[2] + n[1] * o - n[0] * f;
+    if (near(x, z) < 1.95 || hypot(x + .5, z + .8) < 7.6 || hypot(x + 34.4, z + 45.5) < 5.6 || hypot(x + 12.8, z - 36) < 6.6) continue;
+    clump(k++ % 9 < 4 ? b : d, x, z, p[1] - UP - .1, 1.5 + rand() * .8);
   }
-  return { L, coll: [], line: mid.filter((_, i) => i % 12 === 0).map(p => p.map(q => +q.toFixed(1))), look: LOOK };
+  return { L, coll: [] };
 }

@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    129.14,
-    35.1596661
+    129.13966,
+    35.1591253
   ],
-  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. Moved about 170 m from open water to the quay. Club house outline and 12.5 m height and the shore line from OpenStreetMap contributors (ODbL); opened 1986, 317 sea berths planned in the rebuild that began in November 2025: https://www.khan.co.kr/article/202511241550011/. Shows the marina before that rebuild. Estimated: facades, decks, control room, masts, number and place of jetties and boats."
+  "notes": "Original geometry by scripts/gen-haeundae-details.mjs. Quay edge, eight floating jetties, the club house plan with its low hipped teal roof, dark ridge lantern, white frame on the city side and awnings, the round pavilion and the two brown boat sheds are read by eye from an aerial view (reference only); club house and shed outlines agree with OpenStreetMap contributors (ODbL). Opened 1986; shown before the rebuild that began in November 2025: https://www.khan.co.kr/article/202511241550011/. The origin is on open water between the jetties. Estimated: all facades, floor split, heights, and the number, types and exact berths of the boats."
 }

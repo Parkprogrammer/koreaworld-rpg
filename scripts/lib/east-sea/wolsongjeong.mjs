@@ -1,22 +1,25 @@
-// Wolsongjeong, Pyeonghae, Uljin: one of the eight views of Gwandong. The present building of 1980 follows
-// Goryeo forms and replaced a concrete one of 1964 (https://www.ktriptips.com/kor/tourspot/126220).
-// Position, bearing and the 16 by 7 m outline 9.5 m high: OpenStreetMap footprint (ODbL).
-// Estimated: five by three bays, floor and column heights, painted beams, rail, stair, steps, which side is the front.
-import { createLeveled, addPolyFrustum, addBox, slab, walls, GLOW } from '../leveled-kit.mjs';
+// Wolsongjeong, Pyeonghae, Uljin: one of the eight views of Gwandong, in the pine wood behind the beach. The building of 1980
+// follows Goryeo forms and replaced a concrete one of 1964 (https://www.ktriptips.com/kor/tourspot/126220).
+// Front of five bays on tall red posts, two inner stairs, rail, painted brackets, name board and roof form: visitor photo
+// https://tong.visitkorea.or.kr/cms/resource/24/3500524_image2_1.jpg (viewed only). Place, bearing and the 18 by 12.5 m roof:
+// aerial view (viewed only). Estimated: three bays in depth, heights scaled from the photo, small parts.
+import { createLeveled, addBox, slab, walls } from '../leveled-kit.mjs';
 import { place } from './common.mjs';
-import { pavilion, flight, STONE } from './pavilion.mjs';
+import { pavilion, STONE } from '../r8-eastsea/pavilion.mjs';
 
-export const FRAME = { ry: -1.215 };
+export const FRAME = { ry: -Math.PI / 2 };
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .82, metal: 0 }, emissive: [1, .82, .55], seed: 10 });
   place(L, FRAME, L => {
-    const { b, d } = L, X = 9.4, Z0 = -5.4, Z1 = 8.4, ring = [[-X, Z0], [X, Z0], [X, Z1], [-X, Z1]];
-    // Low earth court edged with granite.
-    walls(ring, e => { e.quad(b, 0, e.len, -3, .16, 0, 0x99938a); e.bar(b, 0, e.len, .02, .18, 0, .12, STONE); }); slab(b, ring, .16, 0xb3a68f);
-    flight(b, d, { x0: -1.8, x1: 1.8, z: Z1 + .1, y0: -.55, y1: .16 });
-    pavilion(L, { nx: 5, nz: 3, hx: 6.7, hz: 2.7, base: .55, F: 3.35, T: 5.75, ex: 8.3, ez: 4.25, y0: 6.35, y1: 8.95, gx: 6, lower: 'stone', r: .2, plaque: 2.6, stairW: 1.9 });
-    for (const s of [-1, 1]) for (const z of [Z1 - .8, Z0 + .8]) { addPolyFrustum(b, { cx: s * 8.6, cz: z, y0: .16, y1: .62, r0: .1, r1: .1, sides: 6, hex: 0x54585a, capTop: false }); addBox(b, s * 8.6 - .13, s * 8.6 + .13, .62, .8, z - .13, z + .13, 0xc9bc98, GLOW); }
-    addBox(b, 5.6, 7.1, .16, .42, 6.5, 7.3, 0x8f897f); addBox(b, 5.9, 6.8, .42, 1.9, 6.75, 7.05, STONE);
+    const { b, d } = L, X = 9.3, Z = 6.4, ring = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]];
+    // Stone flags flush with the ground and a boardwalk along the front.
+    walls(ring, e => e.quad(b, 0, e.len, -1.6, .1, 0, 0x99938a)); slab(b, ring, .1, 0xaaa294);
+    for (let i = -5; i <= 5; i++) d.pushQuad(0, [i * 1.7, .106, -Z], [i * 1.7, .106, Z], [i * 1.7 + .03, .106, Z], [i * 1.7 + .03, .106, -Z], 0x847d72, [0, 1, 0]);
+    for (let i = -3; i <= 3; i++) d.pushQuad(0, [-X, .106, i * 1.8], [-X, .106, i * 1.8 + .03], [X, .106, i * 1.8 + .03], [X, .106, i * 1.8], 0x847d72, [0, 1, 0]);
+    addBox(b, -X - 1, X + 1, -1.2, .16, Z, Z + 2.2, 0x7d6857); for (let i = 1; i < 6; i++) d.pushQuad(0, [-X - 1, .166, Z + i * .37], [-X - 1, .166, Z + i * .37 + .03], [X + 1, .166, Z + i * .37 + .03], [X + 1, .166, Z + i * .37], 0x54463b, [0, 1, 0]);
+    for (const s of [-1, 1]) addBox(b, s * 2.1 - .25, s * 2.1 + .25, -1, .3, Z + 2.2, Z + 3.4, STONE);
+    addBox(b, -1.85, 1.85, -1, .02, Z + 2.2, Z + 3.2, 0x7d6857);
+    pavilion(L, { xs: [-6.8, -4.45, -1.45, 1.45, 4.45, 6.8], zs: [-3.95, -1.3, 1.3, 3.95], base: .1, F: 2.95, T: 5.15, ex: 9.05, ez: 6.2, y0: 6.75, y1: 9.45, gx: 5, lift: .78, plaque: 1.75, stairs: [{ x: -5.6, z0: .4, z1: -2.7 }, { x: 5.6, z0: .4, z1: -2.7 }] });
   });
   return L;
 }

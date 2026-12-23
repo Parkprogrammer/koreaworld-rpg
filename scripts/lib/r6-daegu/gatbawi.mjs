@@ -16,23 +16,23 @@ function rock(B, x, y, z, rx, ry, rz, seed, nu = 12, nv = 8, hex = ROCK) {
 
 function figure({ b, d }, y0) {
   const drape = (x, y, c) => { const h = y - y0; if (h > 2.35) return 0; const k = Math.min(1, Math.max(0, (h - .5) / .7)), t = .016 * Math.cos((h + x * .5 * k) * 13); return t * Math.max(0, c) * Math.min(1, (2.35 - h) / .3); };
-  const shade = (x, y, c) => mix(G, DEEP, Math.max(0, Math.min(.6, -drape(x, y, c) * 26)));
+  const shade = (x, y, c) => mix(mix(G, 0x877f71, Math.max(0, Math.min(.8, .3 + .5 * Math.sin(x * 7.3 + Math.sin(y * 2.1) * 1.4) + (y - y0 - 1.6) * .22))), DEEP, Math.max(0, Math.min(.6, -drape(x, y, c) * 26)));
   // crossed legs, trunk, sloping shoulders and the short neck
   loft(b, [[0, 0, .3, 1.45, 1.0], [.3, 0, .32, 1.55, 1.08], [.62, 0, .26, 1.4, .95], [.9, 0, .08, 1.0, .66], [1.35, 0, -.02, .82, .5], [1.9, 0, -.04, .95, .52], [2.3, 0, -.06, .98, .47], [2.55, 0, -.06, .72, .4], [2.7, 0, -.02, .36, .33], [2.85, 0, 0, .33, .32]].map(r => [r[0] + y0, ...r.slice(1)]), 28, 24, { fold: drape, tint: shade });
-  for (const s of [-1, 1]) { ball(b, s * 1.12, y0 + .36, .62, .55, .36, .6, G, 10, 6); ball(b, s * .84, y0 + 2.24, -.04, .33, .34, .33, G, 9, 6); }
+  for (const s of [-1, 1]) { ball(b, s * 1.12, y0 + .36, .62, .55, .36, .6, G, 10, 6); ball(b, s * .84, y0 + 2.2, -.04, .37, .37, .36, G, 10, 6); }
   tube(b, [[-.95, .36, 1.12], [-.3, .3, 1.38], [.35, .32, 1.38], [.95, .4, 1.1]].map(p => [p[0], p[1] + y0, p[2]]), .2, G2, { sides: 7 });
   // hem spread over the seat
   for (let i = -6; i <= 6; i++) { const x = i * .2; tube(d, [[x * .95, .2, 1.42 - x * x * .22], [x, -.15, 1.52 - x * x * .2], [x * 1.04, -.5 + Math.abs(i % 2) * .1, 1.5 - x * x * .2]].map(p => [p[0], p[1] + y0, p[2]]), .085, i % 2 ? G : G2, { sides: 5 }); }
   // right hand over the knee with the fingers down, left hand in the lap
-  tube(b, [[-.92, 2.3, -.02], [-1.16, 1.7, .05], [-1.2, 1.2, .3], [-1.05, .85, .82]].map(p => [p[0], p[1] + y0, p[2]]), t => .37 - t * .16, G, { sides: 8 });
+  tube(b, [[-.74, 2.44, -.05], [-1.0, 2.14, -.02], [-1.16, 1.7, .05], [-1.2, 1.2, .3], [-1.05, .85, .82]].map(p => [p[0], p[1] + y0, p[2]]), t => t ? .4 - t * .19 : .12, G, { sides: 8 });
   ball(b, -1.02, y0 + .74, 1.02, .17, .1, .2, G, 8, 5); for (let i = 0; i < 4; i++) tube(b, [[-1.13 + i * .075, .74, 1.14], [-1.13 + i * .078, .6, 1.24], [-1.13 + i * .078, .42, 1.24 - i * .005]].map(p => [p[0], p[1] + y0, p[2]]), .037, G, { sides: 5 });
-  tube(b, [[.92, 2.3, -.02], [1.15, 1.7, .05], [1.08, 1.15, .35], [.45, .82, .85]].map(p => [p[0], p[1] + y0, p[2]]), t => .37 - t * .16, G, { sides: 8 });
+  tube(b, [[.74, 2.44, -.05], [1.0, 2.14, -.02], [1.15, 1.7, .05], [1.08, 1.15, .35], [.45, .82, .85]].map(p => [p[0], p[1] + y0, p[2]]), t => t ? .4 - t * .19 : .12, G, { sides: 8 });
   ball(b, .22, y0 + .78, .98, .3, .09, .17, G, 9, 5); for (let i = 0; i < 4; i++) tube(d, [[.1, .8, .86 + i * .07], [-.12, .81, .88 + i * .07], [-.2, .86, .88 + i * .07]].map(p => [p[0], p[1] + y0, p[2]]), .035, G, { sides: 4 });
   // robe edge across the chest
   for (const [o, B, h] of [[0, b, G2], [.13, d, G2]]) tube(B, [[-.36, 2.6, .24], [-.42, 2.3, .4], [-.33, 2.0, .47], [-.05, 1.8, .5], [.3, 1.9, .49], [.52, 2.2, .43], [.5, 2.55, .28]].map(p => [p[0] * (1 + o * .5), p[1] + y0 - o, p[2]]), o ? .02 : .026, h, { sides: 5 });
   // broad face, solemn eyes, small mouth, long ears, bare head with a low knot
   const H = y0 + 3.32;
-  loft(b, [[-.62, 0, .06, .14, .14], [-.54, 0, .05, .34, .32], [-.3, 0, .03, .49, .48], [0, 0, 0, .52, .53], [.25, 0, -.02, .5, .52], [.48, 0, -.03, .38, .4], [.6, 0, -.04, .27, .28], [.72, 0, -.04, .24, .24], [.78, 0, -.04, .1, .1]].map(r => [r[0] + H, ...r.slice(1)]), 18, 12, { tint: (x, y, c) => y > H + .27 + .1 * c ? 0x8b8477 : G });
+  loft(b, [[-.62, 0, .06, .14, .14], [-.54, 0, .05, .34, .32], [-.3, 0, .03, .49, .48], [0, 0, 0, .52, .53], [.25, 0, -.02, .5, .52], [.48, 0, -.03, .38, .4], [.6, 0, -.04, .27, .28], [.72, 0, -.04, .24, .24], [.78, 0, -.04, .1, .1]].map(r => [r[0] + H, ...r.slice(1)]), 18, 12, { tint: (x, y, c) => y > H + .27 + .1 * c ? 0x857e71 : mix(G, G2, .5 + .5 * Math.sin(x * 9 + y * 4)) });
   const on = (x, k = 1) => .53 * Math.sqrt(Math.max(0, 1 - (x / .53) ** 2)) * k;
   for (const s of [-1, 1]) {
     ball(b, s * .53, H - .1, -.02, .05, .34, .12, G2, 7, 6); ball(d, s * .575, H - .05, .01, .02, .2, .06, DEEP, 5, 4);
@@ -43,10 +43,17 @@ function figure({ b, d }, y0) {
   b.pushTri(0, [0, H + .12, .52], [-.095, H - .2, .5], [0, H - .17, .64], G, [-.8, 0, .6]); b.pushTri(0, [0, H + .12, .52], [.095, H - .2, .5], [0, H - .17, .64], G, [.8, 0, .6]); b.pushTri(0, [-.095, H - .2, .5], [.095, H - .2, .5], [0, H - .17, .64], DEEP, [0, -1, 0]);
   ball(b, 0, H - .3, .485, .13, .028, .045, 0x8f8272, 8, 4); ball(b, 0, H - .35, .465, .1, .032, .045, 0x988b7a, 8, 4); ball(d, 0, H + .24, .5, .03, .03, .025, G2, 6, 4);
   for (const y of [-.66, -.58]) tube(d, Array.from({ length: 7 }, (_, i) => { const a = (i / 6 - .5) * 2.4; return [Math.sin(a) * .35, H + y, Math.cos(a) * .35]; }), .018, DEEP, { sides: 4 });
-  // the flat rock, broken round the edge
-  const T = H + .5, r = mulberry32(7), rim = Array.from({ length: 13 }, (_, i) => { const a = i / 13 * Math.PI * 2, k = .86 + r() * .16; return [Math.cos(a) * k * 1.1, Math.sin(a) * k * 1.0]; });
-  rim.forEach((p, i) => { const q = rim[(i + 1) % 13], o = [p[0] + q[0], 0, p[1] + q[1]], up = [0, T + .34, -.04], lo = [0, T, -.04]; const y1 = v => T + .14 + .03 * Math.sin(v[0] * 5), P = (v, y, k = 1) => [v[0] * k, y, v[1] * k - .04];
-    b.pushTri(0, up, P(p, y1(p)), P(q, y1(q)), G2, [o[0] * .1, 1, o[2] * .1]); b.pushQuad(0, P(p, y1(p)), P(q, y1(q)), P(q, T - .1, .9), P(p, T - .1, .9), i % 2 ? 0x8a8376 : ROCK2, o); b.pushTri(0, lo, P(p, T - .1, .9), P(q, T - .1, .9), DEEP, [0, -1, 0]); });
+  // The flat natural rock: a level plate about 0.2 m thick, long from side to side, its
+  // edge broken into short straight chips, paler where it has split and dark on top.
+  const T = H + .56, r = mulberry32(11), N = 17, rim = Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, k = (.9 + r() * .13) * (i === 4 || i === 5 ? .84 : i === 12 ? .88 : 1); return [Math.cos(a) * k * 1.22, Math.sin(a) * k * .98]; });
+  const th = rim.map((_, i) => .17 + .05 * Math.sin(i * 1.9)), tip = v => T + v[0] * .035 - v[1] * .02;
+  rim.forEach((p, i) => {
+    const j = (i + 1) % N, q = rim[j], o = [p[0] + q[0], 0, p[1] + q[1]], P = (v, y, k = 1) => [v[0] * k, tip(v) + y, v[1] * k - .04], face = [0x9b9384, 0x837b6d, 0xa79f8f, 0x746c60][(i * 3) % 4];
+    b.pushTri(0, [0, T + .27, -.04], P(p, th[i] + .03, .8), P(q, th[j] + .03, .8), 0x7d7669, [0, 1, 0]);
+    b.pushQuad(0, P(p, th[i] + .03, .8), P(q, th[j] + .03, .8), P(q, th[j]), P(p, th[i]), i % 3 ? 0x868072 : 0x726b5f, [o[0] * .1, 1, o[2] * .1]);
+    b.pushQuad(0, P(p, th[i]), P(q, th[j]), P(q, .02, .97), P(p, .02, .97), face, o);
+    b.pushTri(0, [0, T - .04, -.04], P(p, .02, .97), P(q, .02, .97), DEEP, [0, -1, 0]);
+  });
 }
 
 

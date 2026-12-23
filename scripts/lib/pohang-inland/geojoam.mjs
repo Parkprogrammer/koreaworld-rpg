@@ -7,6 +7,7 @@
 // Estimated: bay widths, heights, slatted windows, fronts of the side halls, walls and entrance pavilion.
 // Local frame: x along the hall, z to the front (down the slope, north-east).
 import { GLOW, createLeveled, place, at, tube, addBox, addTaperedBox, addPolyFrustum, quadUp, lerp, ringLatLon } from './shared.mjs';
+import { gableEnds } from '../r8-daegu/songnim-hall.mjs';
 import { C, giwaRoof, masonry, terrace, steps, outEdges, tone, body, balustrade } from './hanok.mjs';
 
 const WOOD = 0x84705a, OLD = 0x6a5846, PLASTER = 0xcfc6b0, SLAT = 0x776450, HOLE = 0x2f2b27, STONE = 0xa9a398, EARTH = 0xb5aa92;
@@ -79,9 +80,10 @@ export function build() {
     // Low halls closing the two ends of the court, gable roofs across the line of the main hall.
     for (const [x, z, ry, X] of [[31.2, 15.2, -Math.PI / 2, 8.6], [-35, 15.2, Math.PI / 2, 9.4]]) place(L, { x, z, ry }, () => {
       const HX2 = X - 1.4, xs = [-1, -.6, -.2, .2, .6, 1].map(k => k * HX2), zs2 = [-3.6, 0, 3.6], T = .35;
-      terrace(b, -HX2 - 1, HX2 + 1, -4.6, 4.7, -4, T, { course: 1.1, len: 3.6, vary: .14, cap: 0xb0a99c, floor: 0xb3a88f, hex: STONE });
+      terrace(b, -HX2 - 1, HX2 + 1, -4.6, 4.7, -4, T, { course: 1.45, len: 4.6, vary: .14, cap: 0xb0a99c, floor: 0xb3a88f, hex: STONE });
       steps(b, -1.3, 1.3, 4.7, 5.6, Y0, T, 2, 0xaea89c);
       body(L, { xs, zs: zs2, y0: T, y1: T + 2.75, r: .16, wood: WOOD, base: .16, head: .3, round: 4, lite: true, sides: SIDES });
+      gableEnds(L, HX2, zs2, T + 2.75, T + 3.85, { wood: OLD, plaster: PLASTER }); // plaster between the wall plate and the gable
       giwaRoof(L, { X, Z: 5.3, y: T + 2.85, h: 3, kind: 'matbae', lift: .12, ridgeLift: .1, wx: HX2, wz: 3.6, flat: true, rafters: 1.5, gap: 1.15, soffit: OLD, rafter: WOOD, ornament: 0, ridgeH: .42, gable: PLASTER, nu: 3 });
     });
     // Entrance pavilion: open ground floor at the foot of the wall, hall above level with the court.

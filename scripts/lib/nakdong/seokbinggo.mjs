@@ -2,8 +2,11 @@
 // south, at right angles to the stream, south door, inside 11 m long, 3.6 m wide and 3.7 m
 // high, vents through the turf; the 1742 stele stands right of the door (dh.aks.ac.kr).
 // Mound outline, its turn of 19 degrees, front wall and the fence line follow aerial views (viewed
-// only). Estimated: mound height, three vents, door size, wall courses, stele size, fence.
-import { addBox, addBlob, surface, tube, ribbon } from '../leveled-kit.mjs';
+// only). Front after a tourism photograph (korean.visitkorea.or.kr, viewed only): a low stepped wall of big
+// brown field stones set into the turf, square iron-barred door under one long lintel, grassy stone path
+// between clipped hedges, rough kerb wall and steps, two steles on the right.
+// Estimated: mound height, three vents, exact stone sizes, hedge line behind the mound.
+import { addBox, addBlob, surface, ribbon } from '../leveled-kit.mjs';
 import { kit, place, block, shades, terrain, turf } from './parts.mjs';
 
 // Ground heights every 5 m from x -20, z -30 (terrain model).
@@ -17,56 +20,58 @@ const world = (x, z) => [FRAME.x + x * Math.cos(FRAME.ry) + z * Math.sin(FRAME.r
 export function build() {
   const L = kit({ matte: { rough: .95, metal: 0 }, seed: 5 }), { b, d } = L, S = shades(1742);
   place(L, FRAME, () => {
-  const A = 8.2, C0 = -25.3, F = 7.2, H = 5.1, y0 = .28; // half width, north foot, front wall, top, yard level
+  const A = 8.2, C0 = -25.3, F = 7.2, H = 5.1; // half width, north foot, front wall, top
   // Turf: a long whale back that dips to the north, cut off by the south wall.
   const prof = z => { const t = (z - C0) / (F - C0); return Math.pow(Math.sin(Math.min(1, t / .3) * Math.PI / 2), .8); };
   const top = z => H * (.97 + .03 * Math.cos(z * .5)) * prof(z), wid = z => A * Math.pow(prof(z), .4) * (1 - .12 * Math.max(0, (z + 12) / 19));
-  const hill = (x, z) => { const w = wid(z), k = Math.min(1, Math.abs(x) / Math.max(.01, w)); return top(z) * Math.pow(Math.max(0, 1 - Math.pow(k, 2.1)), .8); };
-  surface(b, (u, v) => { const z = C0 + .02 + (F - .4 - C0) * Math.pow(v, 1.5), q = Math.sin((.5 - u) * Math.PI), x = q * wid(z), g = at(q * A, z) - .1, k = Math.abs(q), y = Math.max(hill(x, z), 0) + g * k * k + (1 - prof(z)) * g; return [x, Math.min(y, 3.95 + (F - .4 - z) * .8 + Math.max(0, k * wid(z) - 2.2) * 2), z]; }, 20, 24, turf());
-  // Skirt under the foot line, down the slope.
-  surface(b, (u, v) => { const z = C0 + .02 + (F - .4 - C0) * (1 - Math.abs(u * 2 - 1)) ** 1.5, s = u < .5 ? -1 : 1, x = s * wid(z); return [x + s * (1 - v) * .5, at(s * A, z) - .08 - (1 - v) * 2.5, z - (1 - v) * .4]; }, 36, 1, 0x66724c);
-  // Shoulders that fall away beside the front wall.
-  const fade = z => { const v = Math.min(1, Math.max(0, (z - F + .8) / 4.6)); return Math.pow(1 - v * v, .75); }, edgeTop = z => (Math.min(hill(2.75, F - .8), 3.95 + 1.1) - .02) * fade(z);
-  for (const s of [-1, 1]) {
-    surface(b, (u, v) => { const q = Math.sin((s > 0 ? 1 - u : u) * Math.PI / 2), z = F - .8 + v * 4.6, m = 2.75 + 4.3 * q, x = 2.75 + (4.3 - 2.1 * v * v) * q, g = at(s * x, z) - .12, h = Math.min(hill(Math.min(m, A), F - .8), 3.95 + (m - 2.2) * 2) * fade(z); return [s * x, Math.max(h, 0) + g * (.15 + .85 * q), z]; }, 8, 8, turf());
-    surface(b, (u, v) => { const z = F - .8 + u * 4.6; return [s * 2.76, -.8 + (edgeTop(z) + .8 + at(s * 2.75, z) * .15) * v, z]; }, 8, 1, 0x7d7768);
-  }
-  // Front retaining wall: rough courses, big lintel over a square door.
-  const W = 3.1, D = .72, dh = 1.75;
-  addBox(b, -W, W, -1, 3.9, F - .62, F + .02, 0x7b7568);
-  const course = (x0, x1, y, h, n) => { let x = x0; const w = Array.from({ length: n }, () => .7 + S.r() * .6), t = w.reduce((a, c) => a + c, 0); for (const k of w) { const e = x + (x1 - x0) * k / t; addBox(b, x + .015, e - .015, y + .012, y + h - .012, F - .1, F + .1 + S.r() * .09, S.stone()); x = e; } };
-  let y = y0 - .35; [.75, .62, .6, .48].forEach((h, i) => { course(-W, -D - .3, y, h, 3 - i % 2); course(D + .3, W, y, h, 2 + i % 2); y += h; });
-  for (const s of [-1, 1]) addBox(b, s * D, s * (D + .3), y0, y0 + dh, F - .6, F + .22, S.stone());
-  addBox(b, -1.5, 1.5, y0 + dh, y0 + dh + .42, F - .6, F + .26, S.stone(), 0, { bottom: true });
-  course(-W, -1.5, y, y0 + dh + .42 - y, 2); course(1.5, W, y, y0 + dh + .42 - y, 2); y = y0 + dh + .42;
-  course(-W + .1, W - .1, y, .45, 6); course(-W + .45, W - .45, y + .45, .42, 5); course(-W + .9, W - .9, y + .87, .36, 4);
-  addBox(b, -W + .75, W - .75, y + 1.23, y + 1.43, F - .7, F + .24, S.stone(), 0, { bottom: true });
-  // Dark inside, steps down, iron gate.
-  addBox(b, -D, D, y0, y0 + dh, F + .025, F + .035, 0x23211d);
-  for (let i = 0; i <= 8; i++) ribbon(b, [[-D + .02 + i * .17, y0 + .05, F + .12], [-D + .02 + i * .17, y0 + dh - .04, F + .12]], .03, 0x44463f, { across: [1, 0, 0] });
-  for (const h of [.1, .9, 1.65]) ribbon(b, [[-D, y0 + h, F + .13], [D, y0 + h, F + .13]], .05, 0x44463f);
-  block(d, .1, y0 + .84, F + .15, .16, .16, .06, 0x2c2d2b);
-  // Wing walls along the sunken approach, five steps lower toward the yard.
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = F + .12 + i * .92, h = Math.max(.4, edgeTop(F + .58 + i * .92) - .22), x = s * (2.6 + i * .04); for (let r = 0; r * .48 < h; r++) block(b, x + S.r() * .05, y0 + r * .48 - (r ? 0 : .8), z + .46, .56, (r ? 0 : .8) + Math.min(.47, h - r * .48 + .1), .9, S.stone()); }
-  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) block(b, (k - 2) * .92, -1.2, F + .72 + i * .86, .89, y0 + 1.22 + S.r() * .03, .83, S.stone());
+  // The south end is rounded and closes round the front wall.
+  const SR = 6.6, end = z => Math.sqrt(Math.max(0, 1 - Math.max(0, (z - F + 5) / SR) ** 2)), wd = z => wid(z) * end(z);
+  const hill = (x, z) => { const k = Math.min(1, Math.abs(x) / Math.max(.01, wd(z))); return top(z) * Math.pow(end(z), .8) * Math.pow(Math.max(0, 1 - Math.pow(k, 2.1)), .8); };
+  const y0 = .28, WT = 2.62, green = turf(0x68763f, 0x86905a);
+  // Turf in front follows the stepped outline of the wall and rises behind it.
+  const LINE = [[0, WT + .1], [2.7, WT], [3.2, 1.75], [4, 1.35], [4.5, .62], [9, .2]], lid = (x, z) => { const a = Math.abs(x), i = Math.max(1, LINE.findIndex(p => p[0] >= a)), [p, q] = [LINE[i - 1], LINE[i]]; return y0 + p[1] + (q[1] - p[1]) * (a - p[0]) / (q[0] - p[0]) + (F - z) * 1.05; };
+  surface(b, (u, v) => { const z = C0 + .02 + (F - .05 - C0) * Math.pow(v, .85), q = Math.sin((.5 - u) * Math.PI), x = q * wd(z), g = at(x, z) - .1, k = Math.abs(q), y = Math.max(hill(x, z), 0) + g * k * k + (1 - prof(z)) * g; return [x, Math.min(y, lid(x, z)), z]; }, 28, 26, green);
+  surface(b, (u, v) => { const x = (u - .5) * 2 * wd(F), g = at(x, F) - .1, y = Math.min(Math.max(hill(x, F - .05), 0) + g * (x / wd(F)) ** 2, lid(x, F)); return [x, -.6 + (y + .6) * v, F - .05]; }, 28, 1, 0x5d5a40);
+  surface(b, (u, v) => { const z = C0 + .02 + (F - .05 - C0) * (1 - Math.abs(u * 2 - 1)) ** 1.2, s = u < .5 ? -1 : 1, x = s * wd(z); return [x + s * (1 - v) * .5, at(x, z) - .08 - (1 - v) * 2.5, z + (1 - v) * (z > F - 4 ? .2 : -.4)]; }, 36, 1, 0x66724c);
+  // Front wall: three courses of big rough field stones, stepped in toward the top.
+  const D = .74, dh = 1.95, BROWN = [0x96795c, 0x836d55, 0xa68e70, 0x8e7657, 0x74645a, 0x99866c], field = () => S.vary(S.pick(BROWN), .07);
+  const boulder = (x0, x1, a, h, z, dep = .5, hex = field()) => { // faceted block with a bulged, slightly turned face
+    const j = () => (S.r() - .5) * .09, m = .07, P = [[x0 + m, a + m], [x1 - m, a + m], [x1 - m, a + h - m], [x0 + m, a + h - m]].map(([x, y]) => [x + j(), y + j(), z + .12 + S.r() * .08]), Q = [[x0, a], [x1, a], [x1, a + h], [x0, a + h]].map(([x, y]) => [x, y, z - .02]);
+    b.pushQuad(0, ...P, hex, [0, 0, 1]); for (let i = 0; i < 4; i++) { const n = (i + 1) % 4, o = [[0, -1], [1, 0], [0, 1], [-1, 0]][i]; b.pushQuad(0, Q[i], Q[n], P[n], P[i], hex, [o[0] * .8, o[1] * .8, .6]); if (dep) b.pushQuad(0, [Q[i][0], Q[i][1], z - dep], [Q[n][0], Q[n][1], z - dep], Q[n], Q[i], hex, [...o, 0]); } };
+  addBox(b, -3.9, 3.9, -.6, y0 + 1.4, F - .5, F - .03, 0x4c4539); addBox(b, -2.6, 2.6, y0 + 1.4, y0 + WT - .1, F - .5, F - .03, 0x4c4539);
+  const rows = [[-.25, .95, 4.45, [1.25, 1, 1.2]], [.7, .74, 4.02, [1, .8, .85, .7]], [1.42, .56, 3.05, [.75, 1.15, .5]]];
+  for (const s of [-1, 1]) rows.forEach(([a, h, hw, w], i) => { const t = w.reduce((p, c) => p + c, 0); let x = D + .02; w.forEach(k => { const n = x + (hw - D) * k / t; boulder(Math.min(s * x, s * n) + .012, Math.max(s * x, s * n) - .012, y0 + a + .012 + (S.r() - .5) * .05, h - .02 + (S.r() - .5) * .06, F + S.r() * .06); x = n; }); if (!i) { boulder(s > 0 ? 4.45 : -5.3, s > 0 ? 5.3 : -4.45, y0 - .4, .72, F + .06); boulder(s > 0 ? 5.2 : -6, s > 0 ? 6 : -5.2, y0 - .5, .6, F - .35); }; });
+  boulder(-1.32, 1.3, y0 + dh + .02, .56, F + .06, .5, S.vary(0x8c7a63, .03)); for (const [x0, x1] of [[-2.95, -2.15], [-2.13, -1.35], [1.33, 2.2], [2.22, 2.95]]) boulder(x0, x1, y0 + dh + .04, .5 + S.r() * .08, F + S.r() * .05);
+  for (let i = 0; i < 5; i++) boulder(-1.5 + i * .62, -.9 + i * .62, y0 + dh + .58, .18 + S.r() * .06, F - .04, .4);
+  // Dark inside, iron bars.
+  addBox(b, -D, D, y0 - .1, y0 + dh + .02, F - .03, F - .02, 0x1d1b18);
+  for (let i = 0; i <= 8; i++) ribbon(b, [[-D + .02 + i * .18, y0 + .02, F + .1], [-D + .02 + i * .18, y0 + dh, F + .1]], .035, 0x2d2e2b, { across: [1, 0, 0] });
+  for (const h of [.12, 1, 1.8]) ribbon(b, [[-D, y0 + h, F + .11], [D, y0 + h, F + .11]], .05, 0x2d2e2b);
+  // Path: grass with worn flat stones.
+  surface(b, (u, v) => { const x = (u - .5) * 2.7, z = F + .1 + v * 7.4; return [x, Math.max(at(x, z) + .1, y0 - .16 * v), z]; }, 2, 6, (u, v) => (Math.round(v * 6) + Math.round(u * 2)) % 2 ? 0x80845a : 0x747a50);
+  for (let i = 0; i < 20; i++) { const z = F + .55 + (i >> 1) * .72 + S.r() * .2, x = (i % 2 ? .55 : -.5) + (S.r() - .5) * .5, w = .24 + S.r() * .16, g = Math.max(at(x, z) + .1, y0 - .16 * (z - F) / 7.4); block(i % 3 ? b : d, x, g - .1, z, w * 2, .135, .4 + S.r() * .16, field()); }
   // Vents: stone box frames with a cap on the back of the mound.
   for (const z of [-10, -6.6, -3.2]) { const v = hill(0, z) + at(0, z) * (1 - prof(z)) - .25;
     for (const s of [-1, 1]) { block(b, s * .42, v, z, .24, .62, 1.08, S.stone()); block(b, 0, v, z + s * .42, .6, .62, .24, S.stone()); }
     addBox(b, -.3, .3, v + .3, v + .32, z - .3, z + .3, 0x1f1d19);
     for (const s of [-1, 1]) block(b, s * .42, v + .62, z, .2, .16, .7, S.stone());
     block(b, 0, v + .78, z, 1.35, .2, 1.3, S.stone(), { bottom: true }); block(d, 0, v + .98, z, 1.1, .06, 1.05, S.stone()); }
-  // Stele right of the door as you face it (east), with a plain base.
-  const sx = 4.7, sz = F + 3.4, sy = at(sx, sz);
-  block(b, sx, sy - .8, sz, 1.05, 1.1, .7, S.stone()); block(b, sx, sy + .3, sz, .56, 1.12, .2, 0x8b867a);
-  addBlob(b, { x: sx, y: sy + 1.42, z: sz, rx: .28, ry: .14, rz: .1, hex: 0x8b867a, jit: 0, sub: 1, flattenBottom: 1 });
-  for (let c = -1; c <= 1; c++) for (let k = 0; k < 7; k++) d.pushQuad(0, ...[[-.03, 0], [.03, 0], [.03, .085], [-.03, .085]].map(([u, w]) => [sx + c * .15 + u, sy + .42 + k * .13 + w, sz + .106]), 0x66625a, [0, 0, 1]);
+  // Steles right of the door: the 1742 one broad and pale on a flat base, a small one beside it.
+  { const [sx, sz] = [6.3, F + 2.6], sy = at(sx, sz); block(b, sx, sy - .5, sz, 1.5, .68, .85, 0x8d7f6b); block(b, sx, sy + .18, sz, .95, 1.85, .24, 0xa8987e); block(b, sx, sy + 2.03, sz, .8, .07, .22, 0xa8987e);
+    const [tx, tz] = [8, F + 2], ty = at(tx, tz); block(b, tx, ty - .4, tz, .5, 1.42, .2, 0xb3aa98); block(b, tx, ty + 1.02, tz, .38, .07, .18, 0xb3aa98); }
+  // Small slanted notice stands on the lawn, blank.
+  for (const [x, z] of [[-3.7, F + 1.9], [-2.1, F + 2.2], [3.1, F + 2.1]]) { const g = at(x, z); block(b, x, g - .4, z, .55, 1, .18, 0x6f7476); b.pushQuad(0, [x - .33, g + .58, z + .16], [x + .33, g + .58, z + .16], [x + .33, g + .94, z - .1], [x - .33, g + .94, z - .1], 0xb7b9b6, [0, .6, .8]); }
   // Loose stones at the mound foot.
   for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, z = -20 + i * 2.1, x = s * (wid(z) + .2); addBlob(i < 7 ? b : d, { x, y: at(x, z) + .05, z, rx: .4 + S.r() * .2, ry: .25, rz: .35, hex: S.stone(), jit: .2, sub: 0, flattenBottom: 1, seed: i + 1 }); }
-  place(L, { x: -4.6, z: F + 4.4, y: at(-4.6, F + 4.4), ry: .25 }, L => { for (const s of [-1, 1]) block(L.b, s * .72, -.6, 0, .09, 2.1, .09, 0x5b4a3a); block(L.b, 0, .7, .06, 1.4, .8, .06, 0x5f6a66); block(L.d, 0, .76, .1, 1.24, .68, .02, 0xb9b8ae); });
+  // Clipped hedge either side of the path, round the lawn in front of the mound.
+  const hedge = (pts, ht = .72, w = .95) => { for (let i = 0; i + 1 < pts.length; i++) { const [p, q] = [pts[i], pts[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / 1.5)), nx = -(q[1] - p[1]) / l * w / 2, nz = (q[0] - p[0]) / l * w / 2;
+    const P = (k, m, up) => { const t = k / n, x = p[0] + (q[0] - p[0]) * t + nx * m, z = p[1] + (q[1] - p[1]) * t + nz * m; return [x, at(x, z) + (up ? ht * (1 + .06 * Math.sin(x * 5 + z * 3)) : -.5), z]; };
+    for (let k = 0; k < n; k++) { const c = [0x55643a, 0x4c5b35, 0x5d6b40][(k + i) % 3]; b.pushQuad(0, P(k, -.86, 1), P(k + 1, -.86, 1), P(k + 1, .86, 1), P(k, .86, 1), 0x6b7a47, [0, 1, 0]); for (const m of [-1, 1]) b.pushQuad(0, P(k, m, 0), P(k + 1, m, 0), P(k + 1, m * .86, 1), P(k, m * .86, 1), c, [nx * m, .1, nz * m]); }
+    for (const [k, t] of [[0, -1], [n, 1]]) b.pushQuad(0, P(k, -1, 0), P(k, 1, 0), P(k, .86, 1), P(k, -.86, 1), 0x4c5b35, [nz * t, 0, -nx * t]); } };
+  for (const s of [-1, 1]) hedge([[1.75, 2.4], [2, 4.6], [3.1, 5.6], [5.6, 5.9], [9.4, 5.2]].map(([x, z]) => [s * x, F + z]));
+  // Kerb wall of field stones along the street side, two rough steps at the path.
+  for (const s of [-1, 1]) { let x = 1.5; while (x < 11.4) { const w = .55 + S.r() * .55, z = F + 7.3 - Math.max(0, x - 5) * .1, g = at(s * (x + w / 2), z); block(b, s * (x + w / 2), g - .9, z, w - .03, 1.02 + S.r() * .05, .5, field()); if (x < 10) block(b, s * (x + w / 2 + .1), g + .1, z - .06, w - .05, .3 + S.r() * .06, .44, field()); x += w; } }
+  for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) { const x = -1 + k, z = F + 7.35 + i * .42, g = at(x, z); block(b, x, g - .8, z, .97, 1.1 - i * .17, .42, field()); }
   });
-  // Low timber post and rope fence, open to the south path; notice panel without text.
-  const F1 = [[7.8, 16.9], [.3, 17.2], [-7, 15.4], [-11, 12.4], [-15.4, 0], [-19, -14.6], [-15.4, -21], [-8, -24.6], [8.4, -29.4], [14.6, -29.6], [18, -15], [21.6, -2.6], [21.8, 9.6], [18.4, 13.4], [11.2, 16.2]], posts = [];
-  for (let i = 0; i + 1 < F1.length; i++) { const [p, q] = [F1[i], F1[i + 1]], n = Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2.4); for (let k = i ? 1 : 0; k <= n; k++) posts.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
-  posts.forEach(([x, z], i) => { const g = ground(x, z); addBox(b, x - .055, x + .055, g - .6, g + .85, z - .055, z + .055, 0x6d5a45); const n = posts[i + 1]; if (!n) return; const h = ground(...n); for (const o of [.42, .74]) ribbon(b, [[x, g + o, z], [(x + n[0]) / 2, (g + h) / 2 + o - .05, (z + n[1]) / 2], [n[0], h + o, n[1]]], .035, 0xb7ab90); });
   return L;
 }

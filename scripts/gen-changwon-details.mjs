@@ -7,7 +7,8 @@ import { wind } from './lib/changwon/giwa.mjs';
 import { yeongnamnu } from './lib/changwon/yeongnamnu.mjs';
 import { ballpark } from './lib/changwon/ballpark.mjs';
 import { ceco } from './lib/changwon/ceco.mjs';
-import { gyeongnam, changwon } from './lib/changwon/civic.mjs';
+import { gyeongnam } from './lib/changwon/civic.mjs';
+import { changwonHall } from './lib/r8-coast/changwon-hall.mjs';
 import { jeodo } from './lib/changwon/jeodo.mjs';
 import { jinju } from './lib/changwon/jinju.mjs';
 import { gimhae } from './lib/changwon/gimhae.mjs';
@@ -39,8 +40,8 @@ const RECIPES = {
   // Black brick, one storey below and three above ground: https://m.go.seoul.co.kr/news/2017/01/24/20170124017008
   // Square outline from the map footprint; the drum size, steel ring, entrance side and heights are estimated.
   'gimhae-national-museum': { build: gimhae, opts: { matte: { rough: .85, metal: .04 }, emissive: [1, .84, .58] } },
-  // Bent plan open to the round plaza from the map footprint. Storeys, front and porch are estimated.
-  'civic-changwon-city-hall': { build: changwon, opts: { emissive: [1, .9, .72] } },
+  // Bent plan from the map footprint, front after a photo on Wikimedia Commons. Heights and rear are estimated.
+  'civic-changwon-city-hall': { build: changwonHall, opts: { emissive: [1, .9, .72] } },
   // Two storeys above ground were planned in 2009: https://itwiki.kr/w/%EC%B0%BD%EC%9B%90%EC%A4%91%EC%95%99%EC%97%AD
   // Hall plan from the map footprint. The roof wave, front and heights are estimated.
   'station-ktx-changwon-jungang': { build: jungang, opts: { emissive: [.96, .95, .86] } },

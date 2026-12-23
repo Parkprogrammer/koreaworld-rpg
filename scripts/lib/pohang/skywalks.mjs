@@ -8,7 +8,7 @@
 import { tube, lathe, surface, addBox, addPolyFrustum, slab, GLASS, GLOW } from '../leveled-kit.mjs';
 import { createLeveled, add, unit, spline, resample, sweep, offset, fence, beam, post, rbox, lerp } from './common.mjs';
 
-const STEEL = 0xbfc4c5, WOOD = 0x97826c, PLANK = 0x756150;
+const RUST = 0xa8884f, STEEL = 0xbfc4c5, WOOD = 0x97826c, PLANK = 0x756150;
 /** Deck strip with fascia, girders below, plank joints and small lights at the edge. */
 function walk(L, line, w, { deck = WOOD, joint = PLANK, fascia = STEEL, glass = null, girder = .5, fenceOpt = {}, rails = true, lights = 2 } = {}) {
   const { b, d } = L, left = offset(line, w), right = offset(line, -w), dl = offset(line, w - .12), dr = offset(line, -w + .12);
@@ -36,11 +36,12 @@ function walk(L, line, w, { deck = WOOD, joint = PLANK, fascia = STEEL, glass = 
 }
 function offsetAt(line, i, o) { return offset(line, o)[i]; }
 /** Pile bent across the walk: two or one round piles, cap beam, brace. */
-function bent(L, line, i, w, low, { r = .28, hex = 0xb9bdbd, drop = .64, two = true, brace = true, foot = null } = {}) {
+function bent(L, line, i, w, low, { r = .28, hex = 0xb9bdbd, drop = .64, two = true, brace = true, foot = null, stain = false } = {}) {
   const { b } = L, a = offsetAt(line, i, w), c = offsetAt(line, i, -w), y = line[i][1] - drop;
   beam(b, [...a.slice(0, 1), y, a[2]], [c[0], y, c[2]], .24, .42, 0xaaaead);
   for (const p of two ? [add(a, add(c, a, -1), .16), add(c, add(a, c, -1), .16)] : [line[i]]) {
     lathe(b, p[0], p[2], [[r, low], [r, y - .42]], hex, { sides: 10 });
+    if (stain) { lathe(b, p[0], p[2], [[r + .012, low], [r + .012, 2.2]], RUST, { sides: 10 }); (L.coll ??= []).push([p[0], p[2], r + .2, y]); continue; }
     lathe(b, p[0], p[2], [[r + .22, low], [r + .22, foot ?? .9], [r, (foot ?? .9) + .12]], 0x9d9b93, { sides: 10 }); (L.coll ??= []).push([p[0], p[2], r + .2, y]);
   }
   if (two && brace && y > 4) { const p = add(a, add(c, a, -1), .16), q = add(c, add(a, c, -1), .16); for (const [s, t] of [[p, q], [q, p]]) tube(L.b, [[s[0], 1.8, s[2]], [t[0], y - .7, t[2]]], .06, hex, { sides: 4 }); }
@@ -48,45 +49,47 @@ function bent(L, line, i, w, low, { r = .28, hex = 0xb9bdbd, drop = .64, two = t
 
 /** Igari plan traced from aerial imagery (viewed only): bent shank, round deck, stock, crown and arms. */
 function igari() {
+  const WOOD = 0x776b61, PLANK = 0x584e47, PILE = 0xbfc9cd, EDGE = 0x8b9194, RED = 0xb8352b;
   const L = createLeveled({ emissive: [1, .84, .56] }), { b, d } = L, Y = 10, P = (x, z, y = Y) => [x, y, z], rail = { hex: STEEL, wires: 4, h: 1.15 };
   const split = (pts, n) => pts.flatMap((p, i) => i + 1 < pts.length ? Array.from({ length: n }, (_, k) => p.map((v, m) => lerp(v, pts[i + 1][m], k / n))) : [p]);
   const C = [3, -20.6], R = 5.2, S = unit([.855, 0, -.52]), N = [-S[2], 0, S[0]], at = (s, t, y = Y) => add(add([C[0], y, C[1]], S, s), N, t);
   // Shank from the bluff to the round deck.
   const shank = resample(spline([[-57, 16.8], [-53, 14.6], [-45, 10.6], [-40, 7.8], [-35, 4], [-30, -.6], [-26, -5], [-22, -9.2], [-17, -12.6], [-12, -15.6], [-7, -18], [-1.3, -20]].map(q => P(...q)), 4), 2.9).points;
-  walk(L, shank, 1.6, { fenceOpt: { gaps: [[-37.4, 7.9, 1.5]] } });
-  [3, 7, 11, 15, 19].forEach(i => bent(L, shank, i, 1.5, -4, { foot: i < 7 ? 6 : 2.4 }));
+  walk(L, shank, 1.6, { deck: WOOD, joint: PLANK, fascia: EDGE, fenceOpt: { gaps: [[-37.4, 7.9, 1.5]] } });
+  [3, 7, 11, 15, 19].forEach(i => bent(L, shank, i, 1.5, -4, { foot: i < 7 ? 6 : 2.4, hex: PILE, brace: false, stain: i > 8 }));
   // Round deck with the red light tower, opening to the shank and to the neck.
   const circ = (r, y, n) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * Math.PI; return [C[0] + Math.cos(a) * r, y, C[1] + Math.sin(a) * r]; });
-  slabbed(L, circ(R, Y - .012, 32).slice(1), WOOD, STEEL);
+  slabbed(L, circ(R, Y - .012, 32).slice(1), WOOD, EDGE);
   fence(b, d, circ(R - .08, Y + .05, 24), { ...rail, gaps: [[-2.1, -19.9, 1.7], [...[at(R, 0)[0], at(R, 0)[2]], 2.9]] });
   lathe(b, ...C, [[3.6, Y + .004], [3.42, Y + .004]], PLANK, { sides: 32 });
-  for (const a of [.5, 2.1, 3.7, 5.3]) { const x = C[0] + Math.cos(a) * 3.7, z = C[1] + Math.sin(a) * 3.7; lathe(b, x, z, [[.27, -4], [.27, Y - .4]], 0xb9bdbd, { sides: 10 }); (L.coll ??= []).push([x, z, .5, Y]); }
+  for (const a of [.5, 2.1, 3.7, 5.3]) { const x = C[0] + Math.cos(a) * 3.7, z = C[1] + Math.sin(a) * 3.7; lathe(b, x, z, [[.3, 2.2], [.3, Y - .4]], PILE, { sides: 8 }); lathe(b, x, z, [[.3, -4], [.31, 2.2]], RUST, { sides: 8 }); (L.coll ??= []).push([x, z, .5, Y]); }
   // Neck, stock across it, then the narrow stem out to the arms.
-  const deck = pts => slabbed(L, pts, WOOD, STEEL);
+  const deck = pts => slabbed(L, pts, WOOD, EDGE);
   deck([at(4.4, -2.7), at(9.8, -2.7), at(9.8, 2.7), at(4.4, 2.7)]);
   deck([at(6.3, -6), at(8.3, -6), at(8.3, -2.7), at(6.3, -2.7)]); deck([at(6.3, 2.7), at(8.3, 2.7), at(8.3, 6), at(6.3, 6)]);
   for (const k of [-1, 1]) {
     fence(b, d, split([at(4.7, k * 2.62, Y + .06), at(6.38, k * 2.62, Y + .06), at(6.38, k * 5.92, Y + .06), at(8.22, k * 5.92, Y + .06), at(8.22, k * 2.62, Y + .06), at(9.72, k * 2.62, Y + .06), at(9.72, k * 1.2, Y + .06)], 2), rail);
-    const q = at(7.3, k * 4.6); lathe(b, q[0], q[2], [[.24, -4], [.24, Y - .4]], 0xb9bdbd, { sides: 10 }); L.coll.push([q[0], q[2], .45, Y]);
+    const q = at(7.3, k * 4.6); lathe(b, q[0], q[2], [[.28, 2.2], [.28, Y - .4]], PILE, { sides: 8 }); lathe(b, q[0], q[2], [[.28, -4], [.29, 2.2]], RUST, { sides: 8 }); L.coll.push([q[0], q[2], .45, Y]);
   }
-  const stem = resample([at(9.7, 0), at(15.9, 0)], 2.1).points; walk(L, stem, 1.2, { fenceOpt: { gaps: [[...[at(16.6, 0)[0], at(16.6, 0)[2]], 1.6]] } });
+  const stem = resample([at(9.7, 0), at(15.9, 0)], 2.1).points; walk(L, stem, 1.2, { deck: WOOD, joint: PLANK, fascia: EDGE, fenceOpt: { gaps: [[...[at(16.6, 0)[0], at(16.6, 0)[2]], 1.6]] } });
   // Arms swept back to the land, with a barb on each tip.
   const arm = resample(spline([[5, -34.4], [8, -35], [11.5, -34.4], [15, -32.6], [18, -29.8], [19.6, -26.4], [19.4, -22.6], [18.2, -19.2], [16.6, -16.6]].map(q => P(...q)), 4), 2.3).points;
-  walk(L, arm, 1.35, { fenceOpt: { gaps: [[16.3, -29, 1.5], [20, -30.8, 1.2], [20.9, -25.6, .9], [8.6, -36.4, 1.3], [19.6, -18, 1.3]] } });
+  walk(L, arm, 1.35, { deck: WOOD, joint: PLANK, fascia: EDGE, fenceOpt: { gaps: [[16.3, -29, 1.5], [20, -30.8, 1.2], [20.9, -25.6, .9], [8.6, -36.4, 1.3], [19.6, -18, 1.3]] } });
   for (const t of [[[6, -35.7], [10.2, -36.2], [9.6, -37.6]], [[17.9, -16.4], [22, -18.5], [19.7, -19.8]]]) {
     deck(t.map(q => P(...q, Y - .015))); const g = t.map(q => P(...q, Y + .06)); fence(b, d, split([g[0], g[2], g[1]], 2), rail);
   }
-  for (const i of [1, 4, 8, arm.length - 2]) bent(L, arm, i, 1.2, -4, { r: .24 });
+  for (const i of [1, 4, 8, arm.length - 2]) bent(L, arm, i, 1.2, -4, { r: .3, hex: PILE, brace: false, stain: true, foot: -3 });
   // Two short prongs at the crown, toward the open sea.
   for (const [p, q] of [[[19.6, -31], [23.8, -32.2]], [[20.7, -25.5], [23.9, -25]]]) { const line = split([P(...p), P(...q)], 2); beam(b, line[0], line[2], .75, .3, WOOD); for (const k of [-1, 1]) fence(b, d, offset(line, k * .7, .05), rail); const e = offset(line, .7, .05)[2], f = offset(line, -.7, .05)[2]; fence(b, d, [e, f], rail); }
   // Light tower ornament.
-  const [cx, cz] = C;
-  lathe(b, cx, cz, [[1.35, Y], [1.35, Y + .3], [1.1, Y + .32]], 0xcfcdc6, { sides: 20 });
-  lathe(b, cx, cz, [[1.05, Y + .3], [.8, Y + 3]], 0xb83a2e, { sides: 20 }); lathe(b, cx, cz, [[.8, Y + 3], [.74, Y + 3.7]], 0xdad8d1, { sides: 20 }); lathe(b, cx, cz, [[.74, Y + 3.7], [.68, Y + 4.4], [1.05, Y + 4.6], [1.05, Y + 4.75], [.5, Y + 4.76]], 0xb83a2e, { sides: 20 });
-  fence(d, d, circ(.98, Y + 4.75, 10).map(p => [cx + (p[0] - cx) / .98 * .98, p[1], cz + (p[2] - cz)]), { hex: 0xb83a2e, wires: 1, h: .6 });
-  lathe(b, cx, cz, [[.48, Y + 4.75], [.48, Y + 5.6]], 0xffe2a8, { sides: 12, bucket: GLOW }); lathe(b, cx, cz, [[.48, Y + 5.6], [.66, Y + 5.62], [.36, Y + 6.05], [.02, Y + 6.3]], 0xb83a2e, { sides: 16 });
-  // Doorway and round windows of the tower, close up.
-  { const q = a => [cx + Math.cos(a), cz + Math.sin(a)]; const [x, z] = q(2.6); rbox(d, x - .03, z, 2.6 + Math.PI / 2, .62, .12, Y + .32, Y + 2.1, 0x5c2a24); }
+  const [cx, cz] = C, WHITE = 0xd6d4cd;
+  lathe(b, cx, cz, [[1.5, Y], [1.5, Y + .22], [1.22, Y + .24], [1.22, Y + .5]], RED, { sides: 16 });
+  lathe(b, cx, cz, [[1.18, Y + .5], [1.02, Y + 2.75]], WHITE, { sides: 16 });
+  lathe(b, cx, cz, [[1.03, Y + 2.7], [1.5, Y + 2.8], [1.5, Y + 3.02], [1.02, Y + 3.1], [.62, Y + 4.5], [.3, Y + 5.75], [.05, Y + 6.1]], RED, { sides: 16 });
+  lathe(b, cx, cz, [[.13, Y + 5.95], [.16, Y + 6.1], [.05, Y + 6.25], [0, Y + 6.26]], WHITE, { sides: 6 });
+  // Blue band windows under the eave with one lit pane, and a red arched door.
+  for (let k = 0; k < 8; k++) { const a = k / 4 * Math.PI + .2, x = cx + Math.cos(a) * 1.035, z = cz + Math.sin(a) * 1.035; rbox(b, x, z, a + Math.PI / 2, .42, .1, Y + 1.72, Y + 2.35, k % 4 ? 0x3d6a92 : 0xe6cf98, k % 4 ? 0 : GLOW); }
+  { const a = 2.6, x = cx + Math.cos(a) * 1.1, z = cz + Math.sin(a) * 1.1; rbox(b, x, z, a + Math.PI / 2, .66, .2, Y + .5, Y + 1.55, 0x8d2f27); }
   // Ship wheel on a stand on the neck, facing the sea.
   const c = at(8.8, 0, Y + 1.35); post(b, at(8.8, 0), 1.35, .09, 0x6d5136);
   const wheel = (r, a) => add(c, [N[0] * Math.cos(a) * r, Math.sin(a) * r, N[2] * Math.cos(a) * r]);

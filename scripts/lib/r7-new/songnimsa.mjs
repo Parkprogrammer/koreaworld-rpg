@@ -2,10 +2,12 @@
 // Places, outlines and angles: aerial view and OpenStreetMap (ODbL). Known: pagoda about 16 m high with a copper
 // finial, main hall five by three bays with a gable roof and multi brackets
 // (https://encykorea.aks.ac.kr/Article/E0073302). Shapes and colours compared with public tourism photographs.
+// Doors, narrow end bays and brackets of the main hall follow the same article.
 // Estimated: storey heights read off a photograph, bay widths, halls' heights, balustrade and terrace sizes.
 import { addBox, addPolyFrustum, addTaperedBox, addStoneLantern, createLeveled, mulberry32, edge } from '../leveled-kit.mjs';
 import { place, boxPts, C, tone, frame, gable, stoneBase, outEdges, masonry } from './hanok.mjs';
-import { hall, stairs, rubbleTerrace, P } from './temple.mjs';
+import { stairs, rubbleTerrace, P } from './temple.mjs';
+import { mainHall, gableEnds } from '../r8-daegu/songnim-hall.mjs';
 
 const M = { x: -10.9, y: .9, z: -28.4, ry: .045 }, E_ = { x: 18.9, y: .5, z: -12.8, ry: .04 - Math.PI / 2 }, S = { x: -12.8, y: -.7, z: 31.2, ry: -.02 };
 export const SITE = { lat: 35.982172, lon: 128.577652, near: 900, name: '칠곡 송림사', nameEn: 'Songnimsa Temple, Chilgok', gu: '경북 칠곡군',
@@ -30,8 +32,8 @@ function pagoda(L) {
     sq(w * 1.015, a, c, BR, w);
     // bricks of uneven tone, visible from the court
     outEdges(-w / 2, w / 2, -w / 2, w / 2).forEach((q, k) => {
-      const rows = Math.round((c - a) / (i ? .42 : .36)), h = (c - a) / rows;
-      for (let r = 0; r < rows; r++) { let s = 0; while (s < w - .05) { const n = Math.min(w, s + .85 + rng() * .9), low = !i && r < 3; q.quad(d, s + .01, n - .01, a + r * h + .012, a + (r + 1) * h - .012, .035, low && rng() > .35 ? tone(0x7c6052, .85 + rng() * .3) : tone(BR, .78 + rng() * .42)); s = n; } }
+      const rows = Math.round((c - a) / (i ? .52 : .38)), h = (c - a) / rows;
+      for (let r = 0; r < rows; r++) { let s = 0; while (s < w - .05) { const n = Math.min(w, s + 1.05 + rng() * 1.1), low = !i && r < 3; q.quad(d, s + .01, n - .01, a + r * h + .012, a + (r + 1) * h - .012, .035, low && rng() > .35 ? tone(0x7c6052, .85 + rng() * .3) : tone(BR, .78 + rng() * .42)); s = n; } }
     });
     const up = 4, dn = i < 4 ? 6 : 4;
     for (let k = 0; k < up; k++) { const t = (k + 1) / up, u = w + (W - w) * t, y = c + (e - c) * k / up; addBox(b, -u / 2, u / 2, y, y + (e - c) / up, -u / 2, u / 2, tone(BR, .8 + .1 * (k % 2) + .06 * t), 0, { bottom: true, top: false }); }
@@ -68,21 +70,17 @@ export function build() {
     const fy = 1.05;
     rubbleTerrace(L, -13.6, 22, -8, 10.4, -2.4, .35, { faces: [0, 1], course: .5, len: 2, hex: 0x86857f, floor: 0xb7a98c });
     stoneBase(L, -9.6, 9.6, -6, 6, -1, fy - .2); stairs(L, 1, 6.2, 10.46, 12.6, -1.2, .35, { hex: 0x8f8e88 });
-    hall(L, { xs: [-8.6, -5.7, -2, 2, 5.7, 8.6], zs: [-5.1, -1.8, 1.8, 5.1], y0: fy - .2, colH: 3.7, br: 1.15, over: 2.35, rise: 3.7, kind: 'matbae', pal: OLD, per: 1.85, out: .8, lift: .35, gap: 1.2, raf: 2.2, leaves: 3, lattice: 'plain',
-      sides: { front: 'door', right: ['wall', 'wall', 'door'], left: ['door', 'wall', 'wall'], back: 'wall' }, plaque: 2.6, r: .27, nu: 6, ridgeH: .42, ornament: .35 });
-    // open leaves and the dark interior, as on most days
-    for (const x of [-3.9, 0, 3.9]) { addBox(b, x - .55, x + .55, fy + .1, fy + 2.75, 5.02, 5.1, 0x241d18); }
-    for (const x of [-7.15, -5.7, -2, 2, 5.7, 7.15]) if (Math.abs(x) < 6 ) d.pushQuad(0, [x - .14, fy + .4, 5.42], [x + .14, fy + .4, 5.42], [x + .14, fy + 2.6, 5.42], [x - .14, fy + 2.6, 5.42], 0x2a2724, [0, 0, 1]);
+    mainHall(L, { xs: [-8.6, -6.3, -2.3, 2.3, 6.3, 8.6], zs: [-5.1, -1.8, 1.8, 5.1], y0: fy - .2, colH: 3.7, br: 1.15, over: 2.35, rise: 3.7, pal: OLD, r: .27 });
   });
   place(L, E_, () => { stoneBase(L, -9, 9, -4.6, 4.6, -2, .45); const xs = [-8, -4.8, -1.6, 1.6, 4.8, 8], y1 = 3.6;
     frame(L, { xs, zs: [-3.4, 0, 3.4], y0: .45, y1, r: .2, wood: TEAL.post, sides: { front: ['window', 'door', 'door', 'door', 'window'], back: 'wall', left: 'wall', right: 'wall' }, opt: { paper: TEAL.paper, plaster: 0xd6cdb6, leaves: 4 } });
-    gable(L, { X: 9.8, Z: 5.3, y: 3.95, h: 2.7, wx: 8, wz: 3.4, nu: 4, gap: 1.9 }); band(L, 8, 3.4, 3.6, 4.6); addBox(b, -.9, .9, 3.2, 3.75, 3.6, 3.7, P.plaque); });
+    gable(L, { X: 9.8, Z: 5.3, y: 3.95, h: 2.7, wx: 8, wz: 3.4, nu: 4, gap: 2.5 }); band(L, 8, 3.4, 3.6, 4.6); gableEnds(L, 8, [-3.4, 0, 3.4], 3.6, 5.05, { wood: TEAL.post, plaster: 0xd6cdb6 }); addBox(b, -.9, .9, 3.2, 3.75, 3.6, 3.7, P.plaque); });
   place(L, S, () => { // lecture hall: timber floor raised on tall stones
     addBox(b, -12.2, 12.2, -2.5, .25, -5.6, 5.6, 0x9c9383); outEdges(-12.2, 12.2, -5.6, 5.6).forEach((e, i) => { if (i < 2) masonry(d, e, { y0: -1, y1: .2, course: .5, len: 1.4, seed: 9 + i, o: .02, hex: 0x988f7f }); });
     const xs = [-10.6, -6.4, -2.1, 2.1, 6.4, 10.6], zs = [-4.2, 0, 4.2]; for (const x of xs) for (const z of zs) addTaperedBox(b, x - .32, x + .32, z - .32, z + .32, x - .22, x + .22, z - .22, z + .22, .25, 1.15, 0xc2beb4);
     addBox(b, -11, 11, 1.1, 1.45, -4.6, 4.6, 0x77402f, 0, { bottom: true });
     frame(L, { xs, zs, y0: 1.4, y1: 4.7, r: .2, wood: TEAL.post, sides: { front: 'door', back: 'door', left: 'door', right: 'door' }, opt: { paper: 0x6fa296, plaster: 0xd6cdb6, leaves: 4 } });
-    gable(L, { X: 12.5, Z: 6.2, y: 5.1, h: 3.1, wx: 10.6, wz: 4.2, nu: 4, gap: 1.9 }); band(L, 10.6, 4.2, 4.7, 5.75); addBox(b, -1.1, 1.1, 4.25, 4.85, 4.35, 4.45, P.plaque);
+    gable(L, { X: 12.5, Z: 6.2, y: 5.1, h: 3.1, wx: 10.6, wz: 4.2, nu: 4, gap: 2.5 }); band(L, 10.6, 4.2, 4.7, 5.75); gableEnds(L, 10.6, zs, 4.7, 6.2, { wood: TEAL.post, plaster: 0xd6cdb6 }); addBox(b, -1.1, 1.1, 4.25, 4.85, 4.35, 4.45, P.plaque);
     for (let i = 0; i < 5; i++) addBox(b, -1.2, 1.2, -1, 1.3 - i * .25, 4.6 + i * .32, 4.92 + i * .32, 0xa7a195);
   });
   for (const x of [-7.6, 8.4]) { addPolyFrustum(b, { cx: x, cz: 11, y0: -.6, y1: .25, r0: .5, r1: .4, sides: 6, hex: 0xaaa699 }); addPolyFrustum(b, { cx: x, cz: 11, y0: .25, y1: 1.3, r0: .15, r1: .15, sides: 6, hex: 0xb1ada1 }); addPolyFrustum(b, { cx: x, cz: 11, y0: 1.3, y1: 1.8, r0: .32, r1: .3, sides: 6, hex: 0xb1ada1 }); addPolyFrustum(b, { cx: x, cz: 11, y0: 1.8, y1: 2.25, r0: .55, r1: .08, sides: 6, hex: 0xa09c90 }); }

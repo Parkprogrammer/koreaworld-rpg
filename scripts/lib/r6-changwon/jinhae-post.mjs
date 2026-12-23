@@ -3,7 +3,7 @@
 // Russian traits, about 452 m2, on the wedge between two roads of the rotary; narrow at the entrance and wider
 // inside; two Tuscan columns with a strong swelling beside the front door; copper sheet roof, restored in 1984, with half round roof lights.
 // Entrance at the sharp corner of the wedge, zinc sheet roof: https://encykorea.aks.ac.kr/Article/E0054990
-// Front form (gabled entrance block with two columns under a curved canopy, long wings, round roof lights, bow shaped gables at the far ends,
+// Front form (gabled entrance block with two columns under a curved canopy, long wings, half round roof lights, bow shaped gables at the far ends,
 // ochre cornice, sage green door) after the visitor photo on https://www.ktriptips.com/kor/tourspot/250365 (looked at only).
 // Plan: the five sided OpenStreetMap outline (ODbL), taken as the eave line. Estimated: heights from the photo, the sides away
 // from the rotary, window counts, upper roof.
@@ -12,7 +12,7 @@ import { createLeveled, addBox, edge, lathe, ribbon, slab, GLASS, GLOW } from '.
 import { tone } from './modern.mjs';
 
 export const EAVE = [[3.9, -19.7], [18.8, -9.4], [16.8, 8.7], [-11.6, 5.4], [-10, -8.6]];
-const WALL = 0xd3d1c9, TRIM = 0xdddbd3, BASE = 0xa39e93, ROOF = 0x606b66, OCHRE = 0x9a8259, PANE = 0x46545a;
+const WALL = 0xd3d1c9, TRIM = 0xdddbd3, BASE = 0xa39e93, ROOF = 0x606b66, OCHRE = 0x9a8259, PANE = 0x6f7b7c;
 const Y0 = .75, H = 5.1;
 
 const inset = (ring, t) => { const n = ring.length, line = i => { const [a, c] = [ring[i], ring[(i + 1) % n]], l = Math.hypot(c[0] - a[0], c[1] - a[1]), u = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; return { p: [a[0] - u[1] * t, a[1] + u[0] * t], u }; };
@@ -82,7 +82,7 @@ export function build() {
   // Two swelling columns on pedestals and the curved canopy over them.
   for (const s of [-1, 1]) { const x = m + s * 1.42, c = F.p(x, 0, .52); F.bar(b, x - .42, x + .42, -1.5, 1.42, 0, .95, TRIM); b.pushQuad(0, F.p(x - .42, 1.42, 0), F.p(x - .42, 1.42, .95), F.p(x + .42, 1.42, .95), F.p(x + .42, 1.42, 0), TRIM, [0, 1, 0]);
     lathe(b, c[0], c[2], [[.38, 1.42], [.38, 1.54], [.31, 1.62], [.3, 1.9], [.33, 2.6], [.31, 3.2], [.235, 4.0], [.29, 4.06], [.25, 4.12], [.36, 4.24], [.36, 4.32]], TRIM, { sides: 12 }); F.bar(b, x - .26, x + .26, 1.42, 4.3, 0, .12, TRIM); }
-  F.bar(b, m - 1.95, m + 1.95, 4.32, 4.55, 0, 1.02, TRIM);
+  for (const s of [-1, 1]) { F.bar(b, m + s * 1.42 - .4, m + s * 1.42 + .4, 4.32, 4.62, 0, 1.0, TRIM); F.bar(b, m + s * 1.42 - .52, m + s * 1.42 + .52, 4.62, 4.76, 0, 1.14, tone(TRIM, 1.03)); } F.bar(b, m - 1.02, m + 1.02, 4.44, 4.55, 0, .3, TRIM);
   { const K = 12, A = (k, h) => { const t = -1 + 2 * k / K; return [m + t * 2.05, 4.55 + h * (1 - t * t)]; }; for (let k = 0; k < K; k++) { const [p, q] = [A(k, .72), A(k + 1, .72)]; b.pushQuad(0, F.p(p[0], 4.55, .92), F.p(p[0], p[1], .92), F.p(q[0], q[1], .92), F.p(q[0], 4.55, .92), WALL, nF); b.pushQuad(0, F.p(p[0], p[1] - .04, 1.16), F.p(p[0], p[1] + .14, 1.16), F.p(q[0], q[1] + .14, 1.16), F.p(q[0], q[1] - .04, 1.16), TRIM, nF); b.pushQuad(0, F.p(p[0], p[1] + .14, 0), F.p(p[0], p[1] + .14, 1.16), F.p(q[0], q[1] + .14, 1.16), F.p(q[0], q[1] + .14, 0), 0xa9aca6, [0, 1, 0]); b.pushQuad(0, F.p(p[0], p[1] - .04, .92), F.p(p[0], p[1] - .04, 1.16), F.p(q[0], q[1] - .04, 1.16), F.p(q[0], q[1] - .04, .92), tone(TRIM, .8), [0, -1, 0]); } }
   // Steps between low curved cheeks.
   for (let i = 0; i < 5; i++) F.bar(b, m - 1.35, m + 1.35, -1.2, Y0 - i * .15, i ? .5 + i * .33 : 0, .83 + i * .33, tone(0xa8a499, i % 2 ? .94 : 1.03)); for (const s of [-1, 1]) { const x = m + s * 1.55; F.bar(b, x - .17, x + .17, -1.2, .62, .95, 1.75, 0xb5b1a7); F.bar(b, x - .17, x + .17, -1.2, .3, 1.75, 2.35, 0xb5b1a7); }
@@ -102,8 +102,12 @@ export function build() {
       const ln = Math.hypot(B[j][0] - B[i][0], B[j][1] - B[i][1]), c = Math.round(ln / (k ? 1.2 : .7)); for (let q = 0; q <= c; q++) { const mx = (P, u) => [P[i][0] + (P[j][0] - P[i][0]) * u, P[i][1] + (P[j][1] - P[i][1]) * u], p1 = mx(B, q / c), p0 = [p1[0] + e.dz * (t1 - t0), p1[1] - e.dx * (t1 - t0)]; ribbon(d, [[p0[0], ye + h0 + .03, p0[1]], [p1[0], ye + h1 + .03, p1[1]]], .06, tone(hex, .8), { across: [e.dx, .2, e.dz] }); }
       if (!k) for (const f of [.33, .66]) ribbon(d, [i, j].map(q => { const p = [0, 1].map(m2 => A[q][m2] + (B[q][m2] - A[q][m2]) * f); return [p[0], ye + 1.55 * f + .03, p[1]]; }), .05, tone(hex, .75)); ribbon(b, [V(B[i], h1 + .06), V(B[j], h1 + .06)], .16, tone(OCHRE, .7)); } }
   slab(b, inset(EAVE, 5.4), ye + 2.35, 0x8d9591);
-  // Round roof lights with a cap, on the bands toward the two streets.
-  for (const [i, ss] of [[0, [4.6, 8.6]], [4, [9.4, 13.4]]]) { const e = edge(EAVE[i], EAVE[(i + 1) % 5], 1), nor = [e.dz, 0, -e.dx]; for (const s of ss) { const r = .52, y = ye + .85, o = -.62, K = 12, c = (k, q, oo) => { const a = k / K * Math.PI * 2; return e.p(s + Math.cos(a) * q, y + Math.sin(a) * q, oo); }; for (let k = 0; k < K; k++) { b.pushQuad(0, c(k, r * .62, o), c(k, r, o), c(k + 1, r, o), c(k + 1, r * .62, o), 0x8f8c7f, nor); b.pushTri(GLASS, e.p(s, y, o - .04), c(k, r * .62, o - .04), c(k + 1, r * .62, o - .04), 0x55605f, nor); const a = (k + .5) / K * Math.PI * 2; if (Math.sin(a) > -.5) b.pushQuad(0, c(k, r, o), c(k, r, -1.95), c(k + 1, r, -1.95), c(k + 1, r, o), tone(ROOF, .9), [e.dx * Math.cos(a), Math.sin(a), e.dz * Math.cos(a)]); } e.bar(d, s - .07, s + .07, y + r, y + r + .3, o - .2, o, 0x8f8c7f); for (const v of [-.18, 0, .18]) e.quad(d, s - .3, s + .3, y + v - .02, y + v + .02, o - .02, 0x8f8c7f); } }
+  // Half round roof lights: broad moulded hood on a sill, louvred lunette, a knob on top.
+  for (const [i, ss] of [[0, [4.6, 8.6]], [4, [9.4, 13.4]]]) { const e = edge(EAVE[i], EAVE[(i + 1) % 5], 1), nor = [e.dz, 0, -e.dx], SH = 0x9d9a8c;
+    for (const s of ss) { const y = ye + .5, o = -.42, K = 10, c = (k, r, oo) => { const a = k / K * Math.PI; return e.p(s + Math.cos(a) * r, y + Math.sin(a) * r * .92, oo); };
+      for (let k = 0; k < K; k++) { const a = (k + .5) / K * Math.PI, N = [e.dx * Math.cos(a), Math.sin(a), e.dz * Math.cos(a)]; b.pushQuad(0, c(k, .5, o), c(k, .8, o), c(k + 1, .8, o), c(k + 1, .5, o), SH, nor); b.pushQuad(0, c(k, .72, o + .1), c(k, .86, o + .1), c(k + 1, .86, o + .1), c(k + 1, .72, o + .1), tone(SH, 1.12), nor); b.pushQuad(0, c(k, .86, o + .1), c(k, .86, -1.75), c(k + 1, .86, -1.75), c(k + 1, .86, o + .1), tone(ROOF, .92), N); d.pushQuad(0, c(k, .5, o), c(k, .5, o - .12), c(k + 1, .5, o - .12), c(k + 1, .5, o), tone(SH, .7), N.map(v => -v)); b.pushTri(0, e.p(s, y, o - .1), c(k, .5, o - .1), c(k + 1, .5, o - .1), 0x4d5552, nor); }
+      for (let k = 0; k < 4; k++) { const v = .06 + k * .11, w = .47 * Math.sqrt(Math.max(.05, 1 - (v / .46) ** 2)); e.bar(d, s - w, s + w, y + v, y + v + .05, o - .1, o - .03, tone(SH, .92)); }
+      e.bar(b, s - .95, s + .95, y - .14, y + .02, o - .5, o + .16, SH); e.bar(b, s - .1, s + .1, y + .72, y + .98, o - .16, o + .16, tone(SH, 1.05)); const q = e.p(s, 0, o); lathe(d, q[0], q[2], [[.05, y + .96], [.12, y + 1.08], [.05, y + 1.2], [0, y + 1.3]], SH, { sides: 6 }); } }
   // Downpipes.
   for (const i of [1, 2, 3]) { const q = E[i].p(.3, 0, .1); addBox(b, q[0] - .05, q[0] + .05, 0, H, q[2] - .05, q[2] + .05, 0x6f6d64); }
   return L;

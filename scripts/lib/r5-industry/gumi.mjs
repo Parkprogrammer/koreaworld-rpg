@@ -1,92 +1,84 @@
 // Export industry tower at the Gwangpyeong rotary, Gumi. Published: 40 m tall,
 // 18 m across, 1976, a pointed spire over a hexagonal turtle shaped base of red
-// brick, a shaft in three parts. The curve of the fins, bands, colours of the
-// shaft, plaza and fittings are estimated.
-import { createLeveled, addPolyFrustum, lathe, ribbon, tube, slab } from '../leveled-kit.mjs';
-import { flood, island, prism, turned } from './parts.mjs';
+// brick, a shaft in three parts. From an aerial view and the shadow it throws:
+// six white curved ribs (one 16 degrees north of east), brick faces behind a
+// white rim, a stout lower shaft up to a shoulder near 10 m, a slim tapering
+// spire, a round pale court and three low curved walls. Rib curve, joints,
+// wall height, plate and lamps are estimated.
+import { createLeveled, lathe, ribbon } from '../leveled-kit.mjs';
+import { flood, prism } from './parts.mjs';
 
-const TAU = Math.PI * 2, CON = 0xcfccc2, CON2 = 0xbab6ab, BRICK = 0x855041, BRICK2 = 0x744437, STONE = 0xb4b0a5;
-const hex6 = (r, off = 0) => Array.from({ length: 6 }, (_, i) => [Math.cos(off + i * TAU / 6) * r, Math.sin(off + i * TAU / 6) * r]);
+const RAD = Math.PI / 180, CON = 0xd3d1c9, CON2 = 0xbdbab0, BRICK = [0x84604b, 0x7d5945, 0x8a6650], STONE = 0xc4c1b8;
+const dir = a => [Math.cos(a), Math.sin(a)];
+export const wallsAt = [[43, 92], [163, 220], [281, 342]]; // degrees, east to south
+export const wallR = 14.6;
 
 export function gumi() {
   const L = createLeveled({ flat: true, emissive: [1, .84, .6], matte: { rough: .82, metal: 0 } }), { b, d } = L;
-  island(b, 10.4, { paved: 9.4 });
-  // Shell: six sloping brick faces with stone ribs, resting on a stone foot.
-  const off = 0;
-  const foot = hex6(9, off), low = hex6(8.5, off), mid = hex6(7.1, off), top = hex6(4.2, off);
-  prism(b, foot, -3, .55, STONE);
-  const face = (r0, r1, y0, y1, hex) => r0.forEach((p, i) => { const j = (i + 1) % 6; b.pushQuad(0, [p[0], y0, p[1]], [r1[i][0], y1, r1[i][1]], [r1[j][0], y1, r1[j][1]], [r0[j][0], y0, r0[j][1]], hex); });
-  face(low, mid, .55, 2.1, BRICK); face(mid, top, 2.1, 3.5, BRICK2);
-  slab(b, top, 3.5, STONE);
-  for (let i = 0; i < 6; i++) {
-    tube(b, [[low[i][0], .5, low[i][1]], [mid[i][0], 2.12, mid[i][1]], [top[i][0], 3.55, top[i][1]]], .17, STONE, { sides: 4 });
-    const j = (i + 1) % 6;
-    tube(b, [[mid[i][0], 2.12, mid[i][1]], [mid[j][0], 2.12, mid[j][1]]], .13, STONE, { sides: 4 });
-    // Brick courses and staggered joints on the lower faces.
-    const at = (s, t) => { const p = low[i], q = low[j], m = mid[i], n = mid[j]; return [0, 1].map(k => (p[k] + (q[k] - p[k]) * s) * (1 - t) + (m[k] + (n[k] - m[k]) * s) * t); };
-    const nx = Math.cos(off + (i + .5) * TAU / 6) * .015, nz = Math.sin(off + (i + .5) * TAU / 6) * .015;
-    for (let c = 1; c < 9; c++) {
-      const t = c / 9, y = .55 + t * 1.55 + .012, [p, q] = [at(.02, t), at(.98, t)];
-      ribbon(d, [[p[0] + nx, y, p[1] + nz], [q[0] + nx, y, q[1] + nz]], .02, 0x9c7f70);
-      for (let k = 0; k < 6; k++) {
-        const s = (k + (c % 2 ? .3 : .75)) / 6.2, [u, w] = [at(s, t), at(s, t + 1 / 9 - .01)];
-        ribbon(d, [[u[0] + nx, y, u[1] + nz], [w[0] + nx, y + 1.55 / 9, w[1] + nz]], .02, 0x9c7f70, { across: [-Math.sin(off + (i + .5) * TAU / 6), 0, Math.cos(off + (i + .5) * TAU / 6)] });
-      }
-    }
-    // Shell plate on each upper face.
-    const e = (s, t) => { const p = mid[i], q = mid[j], m = top[i], n = top[j]; const v = [0, 1].map(k => (p[k] + (q[k] - p[k]) * s) * (1 - t) + (m[k] + (n[k] - m[k]) * s) * t); return [v[0], 2.1 + 1.4 * t + .04, v[1]]; };
-    const ring = [e(.2, .15), e(.8, .15), e(.72, .5), e(.62, .82), e(.38, .82), e(.28, .5), e(.2, .15)];
-    for (let k = 0; k < 6; k++) ribbon(d, [ring[k], ring[k + 1]], .09, STONE);
-  }
-  // Head and tail of the turtle on the south to north line.
-  const nub = (z0, z1, w, h, sz) => { // neck and rounded head, or tail, as a sloping wedge
-    const q = (x, y, z) => [x, y, z * sz], m = (z0 + z1) / 2;
-    b.pushQuad(0, q(-w, h, z0), q(w, h, z0), q(w * .9, h * .92, m), q(-w * .9, h * .92, m), STONE, [0, 1, 0]);
-    b.pushQuad(0, q(-w * .9, h * .92, m), q(w * .9, h * .92, m), q(w * .45, h * .6, z1), q(-w * .45, h * .6, z1), STONE, [0, 1, .4 * sz]);
-    b.pushQuad(0, q(-w * .45, h * .6, z1), q(w * .45, h * .6, z1), q(w * .45, .1, z1), q(-w * .45, .1, z1), BRICK, [0, 0, sz]);
-    for (const k of [-1, 1]) {
-      b.pushQuad(0, q(k * w, .1, z0), q(k * w, h, z0), q(k * w * .9, h * .92, m), q(k * w * .9, .1, m), BRICK, [k, 0, 0]);
-      b.pushQuad(0, q(k * w * .9, .1, m), q(k * w * .9, h * .92, m), q(k * w * .45, h * .6, z1), q(k * w * .45, .1, z1), BRICK, [k, 0, .5 * sz]);
-    }
-  };
-  nub(7, 9.25, .8, 1.3, 1); nub(7, 8.7, .4, .85, -1);
+  const A = i => (-16 + 60 * i) * RAD;
+  // Court: pale middle, greyer outer ring, kerb down into the slope.
+  lathe(b, 0, 0, [[13.9, -4], [13.9, .16], [13.6, .16]], 0xa9a69c, { sides: 40, hard: false });
+  lathe(b, 0, 0, [[13.6, .16], [12, .17]], 0x9d9b92, { sides: 40 });
+  lathe(b, 0, 0, [[12, .17], [12, .26], [5, .27]], 0xc0bdb3, { sides: 40 });
+  for (let i = 0; i < 36; i++) { const [x, z] = dir(i * 10 * RAD), p = r => [x * r, .285, z * r]; ribbon(d, [p(6.6), p(11.95)], .035, 0x97948a, { across: [-z, 0, x] }); }
+  for (const r of [8.4, 10.2]) for (let i = 0; i < 48; i++) { const p = k => { const [x, z] = dir(k * 7.5 * RAD); return [x * r, .285, z * r]; }; const [x, z] = dir((i + .5) * 7.5 * RAD); ribbon(d, [p(i), p(i + 1)], .035, 0x97948a, { across: [x, 0, z] }); }
 
-  // Shaft: three concave fins that lean into one needle.
-  const Y0 = 3.5, Y1 = 33, out = t => .42 + 3.35 * (1 - t) ** 2.1, wide = t => .42 + .8 * (1 - t) ** 1.3;
-  const N = 12, parts = [0, .33, .64, 1];
-  for (let k = 0; k < 3; k++) {
-    const a = Math.PI / 2 + k * TAU / 3, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]];
-    const p = (t, r, s) => [u[0] * r + v[0] * s, Y0 + (Y1 - Y0) * t, u[1] * r + v[1] * s];
-    for (let i = 0; i < N; i++) {
-      const t0 = i / N, t1 = (i + 1) / N, R0 = out(t0), R1 = out(t1), w0 = wide(t0) / 2, w1 = wide(t1) / 2;
-      const in0 = Math.max(.05, R0 * .42), in1 = Math.max(.05, R1 * .42), n = [u[0], .1, u[1]];
-      b.pushQuad(0, p(t0, R0, -w0), p(t1, R1, -w1), p(t1, R1, w1), p(t0, R0, w0), CON, n);
-      b.pushQuad(0, p(t0, in0, -w0 * .7), p(t1, in1, -w1 * .7), p(t1, in1, w1 * .7), p(t0, in0, w0 * .7), CON2, [-u[0], 0, -u[1]]);
-      for (const s of [-1, 1]) b.pushQuad(0, p(t0, in0, s * w0 * .7), p(t1, in1, s * w1 * .7), p(t1, R1, s * w1), p(t0, R0, s * w0), CON, [v[0] * s, 0, v[1] * s]);
-      // Sunk groove down the outer face.
-      d.pushQuad(0, p(t0, R0 + .012, -w0 * .22), p(t1, R1 + .012, -w1 * .22), p(t1, R1 + .012, w1 * .22), p(t0, R0 + .012, w0 * .22), 0xa7a398, n);
+  // Brick shell: upright foot, white rim, sloping faces.
+  const ring = r => Array.from({ length: 6 }, (_, i) => dir(A(i)).map(v => v * r));
+  const r0 = ring(6.6), r1 = ring(5.65), r2 = ring(1.6), Y = [-3, 1.15, 1.35, 3.75];
+  const face = (p, q, y0, y1, hex, up) => p.forEach((_, i) => { const j = (i + 1) % 6, [x, z] = dir(A(i + .5)); b.pushQuad(0, [p[i][0], y0, p[i][1]], [q[i][0], y1, q[i][1]], [q[j][0], y1, q[j][1]], [p[j][0], y0, p[j][1]], typeof hex === 'number' ? hex : hex[i % 3], [x * (1 - up), up, z * (1 - up)]); });
+  face(r0, r0, Y[0], Y[1], BRICK, 0); face(r0, r0, Y[1], Y[2], STONE, 0); face(r0, r1, Y[2], Y[2] + .04, CON, 1); face(r1, r2, Y[2] + .04, Y[3], BRICK, .8);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6, [nx, nz] = dir(A(i + .5)), side = [-nz, 0, nx];
+    const at = (s, t) => { const k = [0, 1].map(n => (r1[i][n] + (r1[j][n] - r1[i][n]) * s) * (1 - t) + (r2[i][n] + (r2[j][n] - r2[i][n]) * s) * t); return [k[0] + nx * .012, Y[2] + .055 + (Y[3] - Y[2] - .04) * t, k[1] + nz * .012]; };
+    for (let c = 1; c < 13; c++) { const t = c / 14; ribbon(d, [at(.02, t), at(.98, t)], .025, 0xa88c7e); }
+    for (let c = 0; c < 9; c++) for (let k = 1; k < 7; k++) { const s = (k + (c % 2 ? .25 : -.25)) / 7; if (s > .06 && s < .94) ribbon(d, [at(s, c / 14), at(s, (c + 1) / 14)], .025, 0xa88c7e, { across: side }); }
+    const w = (s, y) => [r0[i][0] + (r0[j][0] - r0[i][0]) * s + nx * .012, y, r0[i][1] + (r0[j][1] - r0[i][1]) * s + nz * .012];
+    for (let c = 0; c < 5; c++) ribbon(d, [w(.06, .42 + c * .15), w(.94, .42 + c * .15)], .02, 0xa88c7e);
+    const f = A(i + .5); flood(b, Math.cos(f) * 7.4, Math.sin(f) * 7.4, .27);
+  }
+
+  // Six ribs: one curve from the court up into the lower shaft.
+  const P = [[8.9, .55], [8, .95], [6.8, 1.65], [5.4, 2.55], [4.15, 3.6], [3.2, 4.9], [2.6, 6.4], [2.25, 8], [2.12, 9.75]];
+  const I = [[8.7, -1.2], [7.6, -.4], [6.3, .6], [4.9, 1.5], [3.4, 2.5], [2.2, 3.6], [1.2, 5], [.9, 8], [.9, 9.75]];
+  for (let i = 0; i < 6; i++) {
+    const [x, z] = dir(A(i)), p = ([r, y], s, w) => [x * r - z * s * w, y, z * r + x * s * w], W = k => .56 - k * .012;
+    for (let k = 0; k + 1 < P.length; k++) {
+      const [a, c, e, f] = [P[k], P[k + 1], I[k], I[k + 1]], w0 = W(k), w1 = W(k + 1), dy = c[1] - a[1], dr = a[0] - c[0], l = Math.hypot(dy, dr);
+      b.pushQuad(0, p(a, -1, w0), p(c, -1, w1), p(c, 1, w1), p(a, 1, w0), CON, [x * dy / l, dr / l, z * dy / l]);
+      for (const s of [-1, 1]) b.pushQuad(0, p(e, s, w0), p(f, s, w1), p(c, s, w1), p(a, s, w0), k < 1 ? CON2 : 0xcac8bf, [-z * s, 0, x * s]);
+      if (k > 1) for (const s of [-1, 1]) { const q = v => { const u = p(v, s, w0 * .62); return [u[0] + x * .012 * dy / l, u[1] + .012 * dr / l, u[2] + z * .012 * dy / l]; }; ribbon(d, [q(a), q(c)], .03, 0xa3a097, { across: [-z, 0, x] }); }
+    }
+    b.pushQuad(0, p([8.9, -1.2], -1, .56), p(P[0], -1, .56), p(P[0], 1, .56), p([8.9, -1.2], 1, .56), CON2, [x, 0, z]);
+  }
+  // Core between the ribs and the shoulder on top of them.
+  prism(b, ring(1.75), 3, 9.75, 0x9f9c93, { top: false });
+  const star = (r, k) => Array.from({ length: 12 }, (_, i) => dir(A(i / 2)).map(v => v * r * (i % 2 ? k : 1)));
+  prism(b, ring(2.45), 9.75, 10.2, CON, { bottom: true }); prism(b, ring(2.1), 10.2, 10.45, CON2);
+  // Spire: fluted, two more parts with a joint ring between them, then the point.
+  const tiers = [[10.45, 1.12, 24.6, .8], [25, .72, 37, .38]];
+  for (const [y0, a, y1, c] of tiers) {
+    const n = 3;
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, p = star(a + (c - a) * t0, .74), q = star(a + (c - a) * t1, .74), h0 = y0 + (y1 - y0) * t0, h1 = y0 + (y1 - y0) * t1;
+      p.forEach((v, i) => { const j = (i + 1) % 12, m = [p[j][1] - v[1], 0, v[0] - p[j][0]]; b.pushQuad(0, [v[0], h0, v[1]], [q[i][0], h1, q[i][1]], [q[j][0], h1, q[j][1]], [p[j][0], h0, p[j][1]], CON, m); });
+      if (k) { const o = star((a + (c - a) * t0) * 1.01, .74); o.forEach((v, i) => ribbon(d, [[v[0], h0, v[1]], [o[(i + 1) % 12][0], h0, o[(i + 1) % 12][1]]], .05, 0xa3a097)); }
     }
   }
-  // Rings divide the shaft into its three parts.
-  for (const [i, t] of parts.entries()) {
-    if (!i || i === 3) continue;
-    const y = Y0 + (Y1 - Y0) * t, r = out(t) + .28;
-    const tri = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 2 + Math.floor((k + 1) / 2) * TAU / 3 + (k % 2 ? -1 : 1) * .28; return [Math.cos(a) * r, Math.sin(a) * r]; });
-    prism(b, tri, y - .45, y + .45, CON2, { bottom: true });
-    prism(d, tri.map(p => p.map(v => v * 1.05)), y + .45, y + .57, STONE, { bottom: true });
+  prism(b, ring(.98), 24.6, 25, CON2, { bottom: true });
+  lathe(b, 0, 0, [[.5, 36.9], [.5, 37.25], [.28, 37.5], [.03, 40]], CON, { sides: 10 });
+  // Low curved walls round the court.
+  for (const [f, t] of wallsAt) {
+    const n = 9, R = wallR, o = R + .45, H = 1.25;
+    for (let k = 0; k < n; k++) {
+      const [u, v] = [k, k + 1].map(m => dir((f + (t - f) * m / n) * RAD)), m = dir((f + (t - f) * (k + .5) / n) * RAD), q = (c, r, y) => [c[0] * r, y, c[1] * r];
+      b.pushQuad(0, q(u, R, -3), q(u, R, H), q(v, R, H), q(v, R, -3), STONE, [-m[0], 0, -m[1]]);
+      b.pushQuad(0, q(u, o, -3), q(u, o, H), q(v, o, H), q(v, o, -3), 0xaaa79d, [m[0], 0, m[1]]);
+      b.pushQuad(0, q(u, R - .06, H), q(u, o + .06, H), q(v, o + .06, H), q(v, R - .06, H), CON, [0, 1, 0]);
+      ribbon(d, [q(u, R - .06, H - .05), q(v, R - .06, H - .05)], .1, CON); ribbon(d, [q(u, o + .06, H - .05), q(v, o + .06, H - .05)], .1, CON);
+      ribbon(d, [q(u, R - .012, .2), q(u, R - .012, H - .1)], .03, 0x96938a, { across: [-u[1], 0, u[0]] });
+    }
+    for (const a of [f, t]) { const c = dir(a * RAD), s = a === f ? -1 : 1; b.pushQuad(0, [c[0] * R, -3, c[1] * R], [c[0] * R, H, c[1] * R], [c[0] * o, H, c[1] * o], [c[0] * o, -3, c[1] * o], CON2, [-c[1] * s, 0, c[0] * s]); }
   }
-  // Core column and needle.
-  tube(b, [[0, 3.4, 0], [0, 33.4, 0]], t => .95 - t * .6, 0xa9a59a, { sides: 8 });
-  lathe(b, 0, 0, [[.75, 32.7], [.75, 33.3], [.4, 33.9], [.3, 36], [.05, 40]], CON, { sides: 10 });
-  lathe(d, 0, 0, [[.5, 34.4], [.5, 34.55]], CON2, { sides: 10 });
-  // Name plate with its frame. The lettering is left out.
-  turned(b, 0, 4.25, 0, 1.5, .24, 3.5, 8.6, 0x4a4744);
-  for (const s of [-1, 1]) turned(d, s * .68, 4.4, 0, .1, .1, 3.6, 8.5, 0xc2a35c);
-  for (const y of [3.6, 8.42]) turned(d, 0, 4.4, 0, 1.3, .1, y, y + .1, 0xc2a35c, { bottom: true });
-  // Small memorial stone of 2023 beside the front walk.
-  turned(b, 3.4, 9, -.35, 1.5, .5, .1, .5, STONE); turned(b, 3.4, 9, -.35, 1.15, .24, .5, 1.45, 0x55524e);
-  for (let i = 0; i < 6; i++) { const a = (i + .5) * TAU / 6 + off; flood(b, Math.cos(a) * 8.9, Math.sin(a) * 8.9, .26); }
-  // Paving joints round the foot.
-  for (let i = 0; i < 24; i++) { const a = i * TAU / 24; const p = r => [Math.cos(a) * r, .275, Math.sin(a) * r]; ribbon(d, [p(8.2), p(9.35)], .04, 0x8b877d, { across: [-Math.sin(a), 0, Math.cos(a)] }); }
   return { L };
 }

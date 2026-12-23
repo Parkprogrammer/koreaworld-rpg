@@ -21,7 +21,7 @@ export function build() {
     const n = Math.round((s1 - s0) / .62); for (let i = 0; i < n; i++) { const s = s0 + (i + .5) * (s1 - s0) / n; e.quad(d, s - .15, s + .15, EAVE - .46, EAVE - .22, .13, C.gran); }
   };
   const bay = (e, m, k, fine) => {
-    const lit = q => hash(k, q, 5) < .16, w = .68, o = { sill: null, trim: fine ? .13 : 0, frame: C.brickD, sash: C.sash, glass: 0x4b5a63, cols: 2, rows: 2 };
+    const lit = q => hash(k, q, 5) < .16, w = .68, o = { glow: 0x5d6a70, sill: null, trim: fine ? .13 : 0, frame: C.brickD, sash: C.sash, glass: 0x4b5a63, cols: 2, rows: 2 };
     pane(L, e, m - w, m + w, FL + .8, FL + 3.1, { ...o, lit: lit(1), rows: 3 });
     pane(L, e, m - w, m + w, MID + .78, MID + 2.6, { ...o, lit: lit(2), arch: w, seg: 5 });
     // Granite key stones: a flat arch below, a wedge above.
@@ -30,7 +30,8 @@ export function build() {
   const run = (e, s0, s1, n, seed, fine) => { const w = (s1 - s0) / n; for (let i = 0; i < n; i++) bay(e, s0 + (i + .5) * w, seed * 40 + i, fine); };
   // Long front, both sides of the centre, with shallow end pavilions.
   const C0 = -6.4, C1 = 6.4, front = (u0, u1, v) => F.E([u0, v], [u1, v], 1);
-  for (const [u0, u1, k] of [[-X + 9, C0, 1], [C1, X - 9, 2]]) { const e = front(u0, u1, V0); wall(e); run(e, .5, e.len - .5, 6, k, true); for (const s of [.62, e.len / 2, e.len - .62]) { e.bar(b, s - .3, s + .3, FL, 9.62, 0, .16, C.brickD); e.bar(d, s - .38, s + .38, 9.2, 9.62, 0, .24, C.gran); } }
+  for (const [u0, u1, k] of [[-X + 9, C0, 1], [C1, X - 9, 2]]) { const e = front(u0, u1, V0); wall(e); for (let i = 0; i < 6; i++) bay(e, .62 + (e.len - 1.24) * ((i >> 1) + .5) / 3 + (i % 2 ? 1.12 : -1.12), k * 40 + i, true); // windows in pairs between pilasters
+    for (const s of [0, 1, 2, 3].map(i => .62 + (e.len - 1.24) * i / 3)) { e.bar(b, s - .3, s + .3, FL, 9.62, 0, .16, C.brickD); e.bar(d, s - .38, s + .38, 9.2, 9.62, 0, .24, C.gran); } }
   for (const [u0, u1, k] of [[-X, -X + 9, 3], [X - 9, X, 4]]) { const v = V0 - .8, e = front(u0, u1, v); wall(e); run(e, .9, e.len - .9, 2, k, true);
     for (const s of [.45, e.len - .45]) e.bar(b, s - .45, s + .45, FL, EAVE, 0, .1, C.brickD); for (let y = FL + .3; y < 9.4; y += 1.1) for (const s of [.45, e.len - .45]) e.quad(d, s - .47, s + .47, y, y + .45, .12, C.gran);
     for (const [q, r] of [[u0, 1], [u1, -1]]) { const w = r > 0 ? F.E([q, V0], [q, v], 1) : F.E([q, v], [q, V0], 1); wall(w, { fine: false }); }
@@ -44,7 +45,7 @@ export function build() {
   // Centre: projecting brick bay, porch with round arches, stepped gable, square tower.
   const cv = V0 - 1.6, ce = front(C0, C1, cv); wall(ce, { s0: 0, s1: ce.len }); for (const [q, r] of [[C0, 1], [C1, -1]]) wall(r > 0 ? F.E([q, V0], [q, cv], 1) : F.E([q, cv], [q, V0], 1), { fine: false });
   for (const m of [1.25, ce.len - 1.25]) bay(ce, m, 300 + m, true);
-  for (const [m, w, r] of [[ce.len / 2 - 2.6, .6, .6], [ce.len / 2, 1.05, 1.05], [ce.len / 2 + 2.6, .6, .6]]) pane(L, ce, m - w, m + w, MID + .78, MID + 2.4, { arch: r, seg: 7, sill: null, frame: C.gran, trim: .2, cols: w > 1 ? 4 : 2, rows: 2, sash: C.sash, glass: 0x4b5a63, lit: w > 1 });
+  for (const [m, w, r] of [[ce.len / 2 - 2.6, .6, .6], [ce.len / 2, 1.05, 1.05], [ce.len / 2 + 2.6, .6, .6]]) pane(L, ce, m - w, m + w, MID + .78, MID + 2.4, { arch: r, seg: 7, sill: null, frame: C.gran, trim: .2, cols: w > 1 ? 4 : 2, rows: 2, sash: C.sash, glass: 0x4b5a63, glow: 0x5d6a70, lit: w > 1 });
   for (const s of [.32, 4.35 - 2, ce.len - 2.35, ce.len - .32]) { ce.bar(b, s - .3, s + .3, FL, 9.62, 0, .18, C.brickD); ce.bar(b, s - .4, s + .4, 9.2, 9.62, 0, .28, C.gran); ce.bar(d, s - .4, s + .4, FL, FL + .5, 0, .28, C.gran); }
   { // Pediment.
     const m = ce.len / 2, w = 6.4, h = 2.5; for (const o of [.12, -.4]) b.pushTri(0, ce.p(m - w, EAVE, o), ce.p(m, EAVE + h, o), ce.p(m + w, EAVE, o), C.brick, n3(ce).map(t => o > 0 ? t : -t));
@@ -62,7 +63,7 @@ export function build() {
     for (const [p, q] of [[[-w, v], [w, v]], [[-w, cv], [-w, v]], [[w, v], [w, cv]]]) { const e = F.E(p, q, 1); e.bar(b, 0, e.len, T + 1, T + 1.18, -.15, .1, C.gran); const n = Math.round(e.len / .42); for (let i = 0; i <= n; i++) { const s = i * e.len / n; e.quad(i % 9 === 0 ? b : d, s - .08, s + .08, T + .35, T + 1, .02, C.gran); } }
     for (const u of [-w, 0 - w / 3, w / 3, w]) F.box(b, u - .24, u + .24, T + .35, T + 1.35, v - .16, v + .32, C.gran);
     // Doors under a fanlight, lamp, steps.
-    pane(L, ce, 4.75, 8.05, FL + .05, FL + 2.5, { cols: 4, rows: 1, sill: null, frame: C.wood, sash: C.wood, glass: 0x59666c }); pane(L, ce, 4.75, 8.05, FL + 2.75, FL + 2.85, { arch: .95, seg: 8, sill: null, frame: C.wood, sash: C.wood, glow: 0xffdf9f, lit: true, trim: .1 }); ce.quad(b, 4.75, 8.05, FL + 2.5, FL + 2.75, .06, C.wood);
+    pane(L, ce, 4.75, 8.05, FL + .05, FL + 2.5, { cols: 4, rows: 1, sill: null, frame: C.wood, sash: C.wood, glass: 0x59666c }); pane(L, ce, 4.75, 8.05, FL + 2.75, FL + 2.85, { arch: .95, seg: 8, sill: null, frame: C.wood, sash: C.wood, glow: 0x7a7d74, lit: true, trim: .1 }); ce.quad(b, 4.75, 8.05, FL + 2.5, FL + 2.75, .06, C.wood);
     const [lx, lz] = F.T(0, v + 2.3); lathe(b, lx, lz, [[.05, T - .95], [.26, T - .75], [.2, T - .4], [.04, T - .3]], 0xffe2a8, { sides: 6, bucket: GLOW, hard: true }); addStrut(d, [lx, T - .3, lz], [lx, T, lz], .03, C.roofD);
     for (let i = 0; i < 13; i++) F.box(b, -2.6, 2.6, i === 12 ? -2.5 : FL - (i + 2) * .165, FL - (i + 1) * .165, v - (i + 1) * .34, v - i * .34, 0xb3aea3, 0, 'bs');
     for (const u of [-3.1, 3.1]) { F.box(b, u - .42, u + .42, -3, FL - .3, v - 3.6, v, C.gran); const [x, z] = F.T(u, v - 3.1); addStrut(b, [x, FL - .3, z], [x, FL + 1.5, z], .06, C.roofD); lathe(b, x, z, [[.08, FL + 1.5], [.2, FL + 1.62], [.23, FL + 1.95], [.05, FL + 2.15]], 0xffe2a8, { sides: 6, bucket: GLOW, hard: true }); } }
@@ -77,7 +78,7 @@ export function build() {
   const slope = (RIDGE - EAVE) / 8;
   for (const u of [-27, -19, -11.5, 11.5, 19, 27]) for (const s of [-1, 1]) { if (s > 0 && (u > W0 - 3 || Math.abs(u) < 15)) continue;
     const v = s < 0 ? V0 + 1.1 : V1 - 1.1, y = EAVE + 1.6 * slope, h = y + 1.35, back = 1.35 / slope + 1, e = s < 0 ? front(u - .95, u + .95, v) : F.E([u + .95, v], [u - .95, v], 1);
-    e.quad(b, 0, 1.9, y - .3, h, 0, C.gran); b.pushTri(0, e.p(0, h, 0), e.p(.95, h + .75, 0), e.p(1.9, h, 0), C.gran, n3(e)); pane(L, e, .42, 1.48, y + .15, y + .85, { arch: .45, seg: 5, sill: null, trim: 0, cols: 2, sash: C.sash, lit: hash(u, s) < .3 });
+    e.quad(b, 0, 1.9, y - .3, h, 0, C.gran); b.pushTri(0, e.p(0, h, 0), e.p(.95, h + .75, 0), e.p(1.9, h, 0), C.gran, n3(e)); pane(L, e, .42, 1.48, y + .15, y + .85, { arch: .45, seg: 5, sill: null, trim: 0, cols: 2, sash: C.sash, glow: 0x5d6a70, lit: hash(u, s) < .3 });
     for (const k of [0, 1]) { b.pushTri(0, e.p(k * 1.9, y - .1, 0), e.p(k * 1.9, h, 0), e.p(k * 1.9, h, -1.45 / slope), C.gran); b.pushQuad(0, e.p(k * 1.9 + (k ? .15 : -.15), h - .1, .2), e.p(.95, h + .75, .2), e.p(.95, h + .75, -back - 1.1), e.p(k * 1.9 + (k ? .15 : -.15), h - .1, -back), C.roofD, [0, 1, 0]); } }
   for (const [u, v] of [[-23, 2.4], [15.5, 2.4], [33, 8]]) { F.box(b, u - .55, u + .55, 12, 16.3, v - .4, v + .4, C.brick); F.box(b, u - .68, u + .68, 16.3, 16.55, v - .53, v + .53, C.gran, 0, ''); }
   // Square tower behind the pediment with a pyramid roof.

@@ -15,5 +15,5 @@
     128.9852909,
     35.1727283
   ],
-  "notes": "Original geometry by scripts/gen-seomyeon-details.mjs. Facts: https://www.ytn.co.kr/_ln/0128_202106181640416645 and https://www.busan.com/view/busan/view.php?code=2021020318503464891 . Outline and roof form compared by eye with public aerial imagery (no image stored). Outline from OpenStreetMap contributors (ODbL). Estimated: roof heights, facades, window pattern, colours."
+  "notes": "Original geometry by scripts/gen-seomyeon-details.mjs. The south front (tall glass box with rounded corners and white louvres, entrance recess framed in white, pale stone wings with tall slit windows on square columns) compared by eye with a visitor photo (Korea Tourism Organization, no image stored): https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=26b8ac74-ea75-4a26-b140-a794f332e51b . Plan: OpenStreetMap outline (ODbL); roof block, terraces, light well and panels by eye from public aerial imagery. Estimated: heights, the wing left of the glass box, the other three sides, exact window places, lit rooms."
 }

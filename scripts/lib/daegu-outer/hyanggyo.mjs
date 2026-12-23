@@ -25,7 +25,10 @@ export const WALLS = [[-38.3, -46, 17, -46], [-38.3, -5.6, -38.3, -46], [-4.3, -
 export function hyanggyo() {
   const L = createLeveled({ flat: true, matte: { rough: .84, metal: 0 }, seed: 6 });
   const line = (n, w) => Array.from({ length: n + 1 }, (_, i) => -w / 2 + w * i / n);
-  const roof = o => giwaRoof(L, { nu: 3, ribW: .11, flat: true, rafterR: .09, soffit: 0x94816a, rafter: 0x5f4c3a, gable: PL, rafters: 2, gap: 1, ridgeH: .55, ridgeW: .4, ornament: .4, lift: .34, ridgeLift: .14, ...o });
+  const roof = o => giwaRoof(L, { nu: 3, ribW: .11, flat: true, rafterR: .09, soffit: 0x94816a, rafter: 0x5f4c3a, gable: PL, rafters: 2.8, gap: 1.25, ridgeH: .55, ridgeW: .4, ornament: .4, lift: .34, ridgeLift: .14, ...o });
+  // Plaster and posts closing each gable end between the wall plate and the gable board.
+  const ends = ({ b }, X, zz, y0, y1, wood, posts = [0]) => { for (const s of [-1, 1]) { const x = s * (X + .02), o = x + s * .05, n = [s, 0, 0], q = (z0, z1, a, c, hex, u) => b.pushQuad(0, [u, a, z0], [u, a, z1], [u, c, z1], [u, c, z0], hex, n);
+    q(-zz, zz, y0, y1, PL, x); q(-zz, zz, y1 - .16, y1, wood, o); for (const z of posts) q(z - .1, z + .1, y0, y1, wood, o); } };
   const put = (h, fn) => place(L, { x: h.x, y: h.y, z: h.z, ry: (h.f || 0) * Math.PI / 2 }, fn);
   put(H.shrine, L => { // Daeseongjeon on a tall stone base with two stairs.
     const xs = line(3, 13.8), zs = [-4.1, -1.4, 1.4, 4.1], y = 1.35;
@@ -33,12 +36,14 @@ export function hyanggyo() {
     for (const x of [-4.6, 4.6]) steps(L.b, x - .9, x + .9, 5.9, 7.6, -.4, y, 4);
     body(L, { xs, zs, y0: y, y1: y + 3.6, r: .23, wood: RED, round: 6, sides: { front: 'door', back: 'plaster', left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: 0xb08f70, leaves: 4 } });
     for (const s of [-1, 1]) { addBox(L.b, -7, 7, y + 3.6, y + 3.86, s * 4 - .16, s * 4 + .16, GREEN); for (let i = 0; i < 7; i++) addBox(L.d, -6.9 + i * 2.3 - .1, -6.9 + i * 2.3 + .1, y + 3.25, y + 3.75, s > 0 ? 4.05 : -4.75, s > 0 ? 4.75 : -4.05, i % 2 ? GREEN : 0x6b4438, 0, { bottom: true }); }
+    ends(L, 6.9, 4.1, y + 3.55, y + 4.55, RED, [-1.4, 1.4]);
     roof({ X: 8.75, Z: 6.25, kind: 'matbae', y: y + 3.65, h: 3.5, wx: 6.95, wz: 4.05, ridgeH: .6, rafter: 0x55705f });
     addBox(L.b, -.95, .95, y + 3.1, y + 3.9, 4.45, 4.55, 0x2f3230); L.d.pushQuad(0, [-.8, y + 3.22, 4.57], [.8, y + 3.22, 4.57], [.8, y + 3.78, 4.57], [-.8, y + 3.78, 4.57], 0x45504c, [0, 0, 1]);
   });
   for (const k of ['muE', 'muW']) put(H[k], L => { // Side shrines, plank doors to the court.
     const xs = line(3, 9.9), y = .7; terrace(L, -5.4, 5.4, -2.6, 2.7, -2.6, y); steps(L.b, -.8, .8, 2.7, 3.6, -.5, y, 2);
     body(L, { xs, zs: [-1.9, 1.9], y0: y, y1: y + 2.5, r: .15, wood: RED, sides: { front: ['plank', 'door', 'plank'], back: 'plaster', left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: 0xb08f70 } });
+    ends(L, 4.95, 1.9, y + 2.45, y + 3, RED);
     gable(L, { ...H[k], y: y + 2.45, h: 1.9, wx: 5, wz: 1.95 });
   });
   put(H.hall, L => { // Myeongnyundang: open floor between two rooms, hipped gable roof.
@@ -55,6 +60,7 @@ export function hyanggyo() {
     terrace(L, -w - .1, w + .1, -zz - .6, zz + 1.05, -2.6, y - .3); addBox(L.b, -w, w, y - .3, y, -zz - .1, zz + .7, tone(WOOD, .92));
     body(L, { xs, zs: [-zz, zz], y0: y, y1: y + 2.4, r: .14, wood: WOOD, head: .22, sides: { front: side, back: side.map(t => t === 'door' ? 'window' : 'plank'), left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: PAPER } });
     const m = side.indexOf('open'); for (const x of [xs[m], xs[m + 1]]) addBox(L.b, x - .05, x + .05, y, y + 2.3, -zz, zz, PL);
+    ends(L, w - .3, zz, y + 2.35, y + 2.88, WOOD);
     gable(L, { ...h, y: y + 2.35, h: h.Z * .64, wx: w - .25, wz: zz + .05 });
   });
   // Gates: three plank doors under one roof, long front gates with rooms on both sides.
@@ -64,6 +70,7 @@ export function hyanggyo() {
     body(L, { xs, zs: [-wz, wz], y0: .3, y1: .3 + t, r: .16, wood: RED, sides: { front: wall, back: wall, left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: PAPER } });
     if (rooms) for (const x of [xs[c], xs[c + 1]]) addBox(L.b, x - .06, x + .06, .3, .3 + t, -wz, wz, PL);
     for (let i = rooms ? c : 0; i < (rooms ? c + 1 : n); i++) for (const s of [-1, 1]) { const a = (xs[i] + xs[i + 1]) / 2, q = (xs[i + 1] - xs[i]) / 2 - .18; if (i === c) addBox(L.b, a + s * q - .05, a + s * q + .05, .45, t, .05, .05 + q, tone(RED, .9)); else addBox(L.b, a + (s < 0 ? -q : .02), a + (s < 0 ? -.02 : q), .45, t, -.05, .05, tone(RED, .95)); }
+    ends(L, w, wz, .25 + t, .92 + t, RED);
     gable(L, { ...h, y: .25 + t, h: h.Z * .62, wx: w + .05, wz: wz + .05 });
   });
   gate(H.gate, [-3.9, -1.35, 1.35, 3.9], 1.5, 2.9); gate(H.outW, [-8.5, -5.1, -1.6, 1.6, 5.1, 8.5], 1.8, 2.8, true); gate(H.outE, [-8.2, -5, -1.7, 1.7, 5, 8.2], 2.2, 3.1, true);
