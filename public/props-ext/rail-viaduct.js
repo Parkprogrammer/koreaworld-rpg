@@ -110,8 +110,8 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
   const W = hi - lo, mid = (lo + hi) / 2, cx = x + nx * mid, cz = z + nz * mid;
   if (!solo && placed.some(p => (p[0] - cx) ** 2 + (p[1] - cz) ** 2 < 13 * 13 && Math.abs(p[2] - y) < 3)) return [];
   const tee = W <= 6, tries = [];
-  // 넓은 묶음의 기둥 사이는 9 m 안쪽. 차로에 걸리면 기둥을 바깥으로 벌린 문형으로 바꾼다
-  const cols = e => { const h = W / 2 + e, n = Math.max(1, Math.ceil(2 * h / 10)); return Array.from({ length: n + 1 }, (_, i) => -h + 2 * h * i / n); };
+  // 넓은 묶음의 기둥 사이는 12.5 m 안쪽. 차로에 걸리면 기둥을 바깥으로 벌린 문형으로 바꾼다
+  const cols = e => { const h = W / 2 + e, n = Math.max(1, Math.ceil(2 * h / 12.5)); return Array.from({ length: n + 1 }, (_, i) => -h + 2 * h * i / n); };
   if (solo) tries.push([0, [0]]);
   else for (const d of [0, 5, -5]) { if (tee) tries.push([d, [0]]); else tries.push([d, cols(-.6)], [d, cols(1.4)]); }
   if (!solo) for (const d of [0, 5, -5, 10, -10]) for (const e of [2.8, 4.4]) tries.push([d, [-W / 2 - e, W / 2 + e]]);
