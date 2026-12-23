@@ -15,7 +15,7 @@ const room = (seed, bay) => { const h = (sample(seed, +pick[1], +pick[2]) + bay 
 
 // A sign shows a room of its own trade: roomKind in src/signs.js, then the turns in the shader (even bay, odd bay).
 const signs = readFileSync(new URL('../src/signs.js', import.meta.url), 'utf8');
-const roomKind = Function(signs.match(/function roomKind\(cat, name\) \{[\s\S]*?\n\}/)[0] + ';return roomKind')();
+const roomKind = Function(signs.match(/const ALL_NIGHT = .*/)[0] + ';' + signs.match(/function roomKind\(cat, name\) \{[\s\S]*?\n\}/)[0] + ';return roomKind')();
 const turns = {};
 for (const [, test, odd, even] of shader.matchAll(/if\(((?:kind==\d+|signed15==1|\|\|)+)\)id=turn==1\?(\d+)\.:(\d+)\.;/g)) for (const t of test.split('||')) turns[t === 'signed15==1' ? 15 : +t.slice(6)] = [+even, +odd];
 assert.deepEqual(Object.keys(turns), ['8', '9', '11', '15']);
