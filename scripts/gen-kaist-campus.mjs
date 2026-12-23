@@ -439,12 +439,6 @@ async function main() {
     meta: { id: ID, r: Math.ceil(reach), far: false, near: Math.ceil(reach) + 900, pre: 250, ev: 500, approxFacade: true, approxDims: true, emissiveNight: .9, glb: glbFile, ry: 0, coll },
     i18n: { [NAME]: 'KAIST Main Campus' },
   });
-  fs.writeFileSync(path.join(ROOT, `contributions/assets/${ID}.json`), JSON.stringify({
-    id: ID, kind: 'landmark', name: `KAIST Main Campus (${NAME})`, files: [glbFile], license: 'CC-BY-SA-4.0',
-    attribution: 'KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true,
-    origin: [lon, lat],
-    notes: `${built.length} exteriors converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at ${sha.slice(0, 12)}. Outlines: OpenStreetMap contributors (ODbL), way numbers in scripts/regional-landmarks/reusable/kaist-campus.json. Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded.`,
-  }, null, 2) + '\n');
   const pads = terrainPads(data, terrain, plans, KX, KZ);
   const atlasFile = path.join(ROOT, 'public/data/korea-atlas.json'), atlas = JSON.parse(fs.readFileSync(atlasFile, 'utf8'));
   const mine = new Set(pads.map(q => q[0] + ',' + q[1]));
@@ -452,7 +446,9 @@ async function main() {
   fs.writeFileSync(atlasFile, JSON.stringify(atlas) + (fs.readFileSync(atlasFile, 'utf8').endsWith('\n') ? '\n' : ''));
   console.log(`${pads.length} terrain tiles levelled, ${pads.reduce((k, q) => k + q[3].length, 0)} cells`);
   fs.writeFileSync(path.join(ROOT, 'scripts/regional-landmarks/reusable/kaist-campus.json'), JSON.stringify({
-    catalog: 'kaist-campus', batch: 'kaist-campus', source: { repo: 'https://github.com/yj-yu/kaist-rpg', commit: sha },
+    catalog: 'kaist-campus', batch: 'kaist-campus', // The per-model limits of contributions/assets are for one building. This is a whole campus: tests/kaist-campus.mjs keeps its own.
+    source: { repo: 'https://github.com/yj-yu/kaist-rpg', commit: sha, license: 'CC-BY-SA-4.0', attribution: 'KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)', ownWork: true, noBrands: true, aiAssisted: true,
+      notes: 'Exteriors converted from the procedural building code of the campus game. Outlines: OpenStreetMap contributors (ODbL), way numbers under archetypes. Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded.' },
     testFile: 'tests/kaist-campus.mjs', archetypes, landmarks }, null, 1) + '\n');
   console.log(`${built.length} buildings, ${total} triangles (${standard} from afar), ${(bytes / 1048576).toFixed(1)} MB, ${skipped.length} unnamed left as map blocks, ${coll.filter(c => c.solid).length} hide what is behind them`);
   if (process.env.DEBUG) console.log(built.map(b => `${b.id} ${b.h} ${b.closed} ${!!b.wall}`).join('\n'));

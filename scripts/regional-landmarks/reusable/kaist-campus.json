@@ -3,7 +3,13 @@
  "batch": "kaist-campus",
  "source": {
   "repo": "https://github.com/yj-yu/kaist-rpg",
-  "commit": "3124806726cee47b54b473f2348872338798fa1f"
+  "commit": "3124806726cee47b54b473f2348872338798fa1f",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "notes": "Exteriors converted from the procedural building code of the campus game. Outlines: OpenStreetMap contributors (ODbL), way numbers under archetypes. Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded."
  },
  "testFile": "tests/kaist-campus.mjs",
  "archetypes": [
