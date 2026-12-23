@@ -10,6 +10,7 @@
 //   Drawing: 3 instanced meshes (bags, cardboard, food bins), only within 230 m and only while some pile is out (+0 draw calls by day).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
 import { drawBagPrint } from './street-clutter.js';
+import { streetFill } from './cabinet-wear.js';
 import { restCanvas } from '../lib/canvas-rest.js';
 const R = 230, MAX = { bag: 900, box: 260, bin: 260 };
 
@@ -88,8 +89,9 @@ float bagH(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719
   vec3 it = h < .3 ? vec3(.56, .64, .68) : h < .45 ? vec3(.13, .29, .5) : h < .58 ? vec3(.14, .34, .18) : h < .76 ? vec3(.7, .7, .67) : h < .86 ? vec3(.45, .14, .09) : vec3(.36, .27, .16);
   vec3 c = abs(fract(g) - .5);
   diffuseColor.rgb = clear > .5 ? mix(it * (.75 + .4 * v), diffuseColor.rgb, .38 + .4 * smoothstep(.3, .5, max(c.x, max(c.y, c.z)))) : diffuseColor.rgb * mix(vec3(1.), pr / vec3(.716, .723, .686), e.x * e.y); }`);
+    streetFill(sh);
   };
-  m.customProgramCacheKey = () => 'night-bag-1';
+  m.customProgramCacheKey = () => 'night-bag-2';
   return m;
 }
 function printTexture(THREE) {
@@ -117,7 +119,7 @@ function binGeometry(THREE) {
 export function createNightTrash({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), meshes = {}, o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, built = false, print = null;
-  const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 })) => {
+  const mk = (name, geo, rough, mat = Object.assign(new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 }), { onBeforeCompile: streetFill, customProgramCacheKey: () => 'night-trash-1' })) => {
     const m = new THREE.InstancedMesh(geo, mat, MAX[name]);
     m.name = 'night-trash-' + name; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
     return m;
