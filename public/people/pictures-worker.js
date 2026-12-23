@@ -1,5 +1,5 @@
 // Opens pictures and packs away from the frame: fetch, resize, all smaller steps, and packing for the graphics chip (squeeze.js).
-import { squeeze, half } from './squeeze.js';
+import { squeeze, half, second } from './squeeze.js';
 import { openPack } from './pack.js';
 import { get } from './fetch.js';
 
@@ -11,7 +11,7 @@ self.onmessage = async ({ data: { id, url, w, h, use, kind, pack } }) => {
     let b = await createImageBitmap(blob, straight); w ||= b.width; h ||= b.height; if (kind) { w -= w % 4; h -= h % 4; }          // whole blocks only
     if (b.width !== w || b.height !== h) { b.close(); b = await createImageBitmap(blob, { ...straight, resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' }); }
     const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close();
-    let step = { data: c.getImageData(0, 0, w, h).data, w, h }; const levels = [];
+    let step = { data: c.getImageData(0, 0, w, h).data, w, h }; const levels = []; if (use === 'pair') second(step.data);
     for (;;) { levels.push({ width: step.w, height: step.h, data: kind ? squeeze(kind, use, step.data, step.w, step.h) : new Uint8Array(step.data.buffer) }); if (step.w === 1 && step.h === 1) break; step = half(step.data, step.w, step.h, use === 'slope'); }
     self.postMessage({ id, out: levels }, levels.map(l => l.data.buffer));
   } catch (e) { self.postMessage({ id, error: String(e?.message || e) }); }
