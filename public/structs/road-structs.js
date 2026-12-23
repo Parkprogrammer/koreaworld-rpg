@@ -1335,7 +1335,7 @@ function build(items, ch, [B, ways]) {
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]].slice(open < 0 ? 1 : 0, open > 0 ? 3 : 4), conc);
       if (hood && (hood[0] || hood[1])) { // earth over the shallow first metres, sloped down to the hillside
-        const on = q.map((_, i) => inHood(i + i0)), g = q.map((p, i) => min(H6[i], ht(...p) - h[i]) - .3), roof = i => H0 + 1.65 + max(0, hood[0] && (i + i0) * HS < 15 ? Hs[0] - h[i] : hood[1] && (Q.length - 1 - i - i0) * HS < 15 ? Hs.at(-1) - h[i] : 0), t = H6.map((_, i) => roof(i)), SOIL = [.12, .125, .085];
+        const by = (i, n) => { for (let k = -n; k <= n; k++) if (i + i0 + k >= 0 && i + i0 + k < Q.length && inHood(i + i0 + k)) return true; }, on = q.map((_, i) => by(i, 2)), g = q.map((p, i) => min(H6[i], ht(...p) - h[i]) - .3), roof = i => H0 + 1.65 + max(0, hood[0] && (i + i0) * HS < 18 ? Hs[0] - h[i] : hood[1] && (Q.length - 1 - i - i0) * HS < 18 ? Hs.at(-1) - h[i] : 0), t = H6.map((_, i) => by(i, 1) ? roof(i) : ht(...q[i]) - h[i] + .1), SOIL = [.12, .125, .085];
         for (let i = 0, c = -1; i <= q.length; i++) {
           if (i < q.length && on[i]) { if (c < 0) c = i; } else if (c >= 0) { if (i - c > 1) ext(q.slice(c, i), h.slice(c, i), [[-h2 - 6.5, g.slice(c, i)], [-h2 - 1.1, t.slice(c, i)], [h2 + 1.1, t.slice(c, i)], [h2 + 6.5, g.slice(c, i)]].slice(pair?.side < 0 ? 1 : 0, pair?.side > 0 ? 3 : 4), SOIL); c = -1; }
         }
