@@ -3,8 +3,10 @@
 // The function it returns draws the list for a squared distance.
 export async function joinFarLists(THREE, parser, result) {
   const lists = [];
-  for (const { geometry: g } of result.scene.getObjectsByProperty('isMesh', true)) {
-    const { far, farFrom } = g.userData;
+  // Models of scripts/lib/heritage-park-kit.mjs have one mesh: its light list is the accessor named `far`, its distance the node's detailRange.
+  const named = parser.json.accessors?.findIndex(a => a.name === 'far') ?? -1;
+  for (const { geometry: g, userData: u } of result.scene.getObjectsByProperty('isMesh', true)) {
+    const own = named >= 0 && u.detailRange > 0, far = g.userData.far ?? (own ? named : null), farFrom = g.userData.farFrom ?? u.detailRange;
     if (far == null || !g.index) continue;
     const arrays = [g.index.array], ranges = [[0, g.index.count, 0]], from = [farFrom].flat();
     let n = g.index.count;
