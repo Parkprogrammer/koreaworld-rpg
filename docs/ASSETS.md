@@ -785,6 +785,13 @@ Seoul surface railways (`public/props-ext/railways.js`): ballast is continuous b
 
 Elevated metro halls (`public/metro/metro-exterior.js`) have beams, columns, median wall piers, alternating panel and window bays, name boards with the line number and lights below. Metro trains (`public/metro/metro-train.js`) show the destination at both ends and on the sides, with strap handles over the doors. Beam depth, column size, window rhythm and display positions are estimates.
 
+#### Cars, trucks and two-wheelers / 승용차, 트럭, 이륜차
+
+- 승용차, SUV, 택시: 일반 형상(~std)의 문틈과 트렁크 선을 줄어든 철판 위에 다시 얹어 끊기지 않게 하고, SUV와 경차의 지붕 스포일러를 지붕에서 이어지는 쐐기로 바꾸고, 택시 표시등 앞뒤에 "택시" 글자를 넣었습니다. `scripts/bake-fleet-models.mjs`로 굽습니다. 스포일러와 표시등 치수는 추정입니다.
+- Cars, SUVs and taxis: shut lines in the standard level now lie on the reduced panels without breaks, SUV and small car roof spoilers grow out of the roof, and the taxi roof lamp reads "택시" front and back. Baked by `scripts/bake-fleet-models.mjs`. Spoiler and lamp sizes are estimates.
+- 트럭: 먼 형상에서도 거울, 등, 그릴이 남고 덤프 적재함 뒷문에 세로 골을 넣었습니다. / Trucks keep mirrors, lamps and grilles on the far models, and the dump tailgate is ribbed.
+- 이륜차: 배달 기사는 풀페이스나 오픈페이스 헬멧과 장갑을 쓰고, 공유 킥보드는 굽은 발판, 포크, 흙받이, 둥근 바퀴로 다시 그렸습니다. / Delivery riders wear full or open face helmets and gloves, and shared kick scooters have a curved deck, fork, mudguards and rounded tyres.
+
 #### 터널과 지하차도 / Road tunnels and underpasses
 
 - 가까운 터널 입구와 속(`public/structs/tunnel-detail.js`)은 플레이어 둘레에서만 한 메시로 만듭니다: 갱문 석재나 콘크리트 면, 아치 테와 갓돌, 날개벽, 3 m 벽 패널, 점검로와 난간, 조명, 제트팬, 소화함, 비상전화, 피난 표지, 차로 신호. 위치와 노면은 `road-structures.bin`, 마감과 크기, 돌이냐 콘크리트냐는 모두 추정입니다. 남산3호터널 한 굴의 폭 9.2 m, 2차로는 한국민족문화대백과사전 값과 맞습니다.
