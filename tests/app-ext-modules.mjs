@@ -91,8 +91,8 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (f === 'public/app-ext/north-kiosks.js' || f === 'public/app-ext/north-posters.js') {
-    // Both build one opaque surface and a rotated footprint per display.
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes)\.js$/.test(f)) {
+    // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');

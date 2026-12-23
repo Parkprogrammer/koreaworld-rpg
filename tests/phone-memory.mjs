@@ -50,10 +50,38 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
   objects.update(once); once.count = 50; objects.instances(once, true);
   assert.equal(attributes.get(dropped).buffer.data.length, 800, 'a mesh that drops its own copy is uploaded whole');
 }
+{ // A large room is not filled at the start. Slots nobody set still read, and arrive, as identity matrices.
+  const id = 'node_modules/three/src/objects/InstancedMesh.js', url = f => new URL('../node_modules/three/src/' + f, import.meta.url).href;
+  const code = threeLeanPlugin().transform(readFileSync(id, 'utf8'), id).code.replace(/from '\.\.\/([^']+)'/g, (_, f) => `from '${url(f)}'`).replace(/from '\.\/([^']+)'/g, (_, f) => `from '${url('objects/' + f)}'`);
+  const [{ InstancedMesh }, { Matrix4, BoxGeometry }] = await Promise.all([load(code), import(url('Three.Core.js'))]);
+  const big = new InstancedMesh(new BoxGeometry(), null, 5000), few = new InstancedMesh(new BoxGeometry(), null, 10), m = new Matrix4();
+  assert.ok(big.instanceMatrix.array.every(v => v === 0)); assert.equal(few.instanceMatrix.array[9 * 16 + 15], 1);
+  assert.ok(big.getMatrixAt(4000, m).equals(new Matrix4()));
+  big.setMatrixAt(3, m.makeTranslation(5, 6, 7)); big.setMatrixAt(4, m.makeScale(0, 0, 0)); big.count = 6; big.computeBoundingSphere();
+  assert.ok(Number.isFinite(big.boundingSphere.radius));
+  const { WebGLAttributes } = await load(lean('webgl/WebGLAttributes.js')); let sent;
+  const at = WebGLAttributes({ FLOAT: 5126, createBuffer: () => ({}), bindBuffer() {}, bufferData(t, a) { sent = a.slice(); }, bufferSubData(t, o, a, from, n) { sent.set(a.subarray(from, from + n), o / 4); } });
+  at.instances(big.instanceMatrix, 1, 6, false);
+  const slot = i => new Matrix4().fromArray(sent, i * 16);
+  assert.ok(slot(0).equals(new Matrix4()) && slot(5).equals(new Matrix4()) && slot(3).equals(new Matrix4().makeTranslation(5, 6, 7)) && slot(4).equals(new Matrix4().makeScale(0, 0, 0)));
+  assert.equal(big.instanceMatrix.array[4999 * 16], 0, 'the rest of the room stays untouched');
+}
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
 {
   const t = tables(); // every endpoint level is within one step of what was asked
   for (let v = 0; v < 256; v++) { assert.ok(Math.abs(t[v * 4 + 2] - v) <= 1); assert.ok(Math.abs(t[(512 + v) * 4 + 2] - v) <= 1); }
+}
+{ // A city builder keeps no index of the whole city. One of 13,000 road pieces took 16 MB in every builder.
+  const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm');
+  setFlagsFromString('--expose_gc'); const gc = runInNewContext('gc');
+  const { roadWorker, manifest } = await import('../scripts/lib/seoul-road-worker.mjs'), { haloRoadSegs } = await import('../src/streamer.js');
+  const haloRoads = haloRoadSegs(manifest.mapRoads); assert.ok(haloRoads.length > 5e4, 'no road pieces to test with');
+  const build = await roadWorker({ haloRoads }), held = () => { gc(); gc(); return process.memoryUsage().heapUsed / 2 ** 20; };
+  const before = held();
+  for (const [x, z] of [[2, 1], [2, -1], [4, -3], [8, 5]]) assert.ok(build(x, z)?.road, 'a street tile');
+  const more = held() - before;
+  assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
+  console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
 }
 console.log('instanced buffers ok');
 
@@ -101,8 +129,15 @@ try {
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
     up.push([holes, 128, 128, 8]); await rest(); // the same picture uploaded by a second renderer
     upload(smooth, 202, 130, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
+    // Without its first two levels: the texture is a quarter as wide and holds the same small levels.
+    const large = { name: 'large', colorSpace: 'srgb' }; upload(large, 256, 192, (x, y) => [x, y, 128 + 60 * Math.sin(x / 19), 255]);
+    const level = (t, l, w, h) => { // as a shader sees it when the texture starts at that level
+      const base = v => { gl.bindTexture(T, props.get(t).__webglTexture); gl.texParameteri(T, gl.TEXTURE_BASE_LEVEL, v); }, view = { size: [w, h] };
+      props.set(view, props.get(t)); base(l); const d = read(view); base(0); return d;
+    };
+    const third = level(large, 2, 64, 48), skipped = [await stats.now(large, 2), off(third, level(large, 0, 64, 48)), await stats.now(large, 2)];
     stats.stop();
-    return { list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+    return { skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
   });
   if (!out) console.log('[SKIP] texture packer: no ASTC here');
   else {
@@ -110,6 +145,7 @@ try {
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
+    assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
     assert.equal(out.repacked, 5); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
     console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));

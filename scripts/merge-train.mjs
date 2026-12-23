@@ -70,11 +70,13 @@ export function tooCostly(body, files) {
 // Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
 export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
 
-// Suspects are groups known to fail together. Everyone else rides in one group.
-export function nextTrials(ready, suspects, max = lanes) {
+// Suspects are groups known to fail together. Urgent PRs ride in a group of their own, so that no other PR
+// can hold them up. Everyone else rides in one group.
+export function nextTrials(ready, suspects, max = lanes, first = []) {
   const groups = suspects.map(g => g.filter(n => ready.includes(n))).filter(g => g.length);
-  const held = new Set(groups.flat()), rest = ready.filter(n => !held.has(n));
-  const all = [...(rest.length ? [rest] : []), ...groups];
+  const held = new Set(groups.flat()), free = ready.filter(n => !held.has(n));
+  const front = free.filter(n => first.includes(n)), rest = free.filter(n => !first.includes(n));
+  const all = (front.length ? [front, ...groups, rest] : [rest, ...groups]).filter(g => g.length);
   return { trials: all.slice(0, max), later: all.slice(max).filter(g => g !== rest) };
 }
 
@@ -345,7 +347,8 @@ async function run() {
     const kept = new Set(trials.flatMap(t => t.aboard.map(p => p.number)));
     // GitHub can list a PR as open for a moment after it landed.
     for (const [n, pr] of ready) if (within(pr.head.sha, base)) { ready.delete(n); unlabel(n); }
-    const next = nextTrials([...ready.keys()].filter(n => !kept.has(n)), suspects.map(g => g.filter(n => !kept.has(n))), lanes - trials.length);
+    const next = nextTrials([...ready.keys()].filter(n => !kept.has(n)), suspects.map(g => g.filter(n => !kept.has(n))), lanes - trials.length,
+      [...ready.values()].filter(p => p.labels.some(l => l.name === urgent)).map(p => p.number));
     suspects = next.later;
     trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
     for (const t of trials) for (const pr of t.alone) {

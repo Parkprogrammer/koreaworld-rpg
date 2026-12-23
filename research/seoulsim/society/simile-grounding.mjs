@@ -15,7 +15,7 @@
 // explicit consented transcript is passed via options.transcripts[id].
 
 import { hashStr } from '../../../public/npc/psyche.js';
-import { SOCIAL_TOPICS, TOPIC_IDS, computeMindPsyche } from './social-loop.mjs';
+import { SOCIAL_TOPICS, TOPIC_IDS, CONTACT_LAYERS, computeMindPsyche } from './social-loop.mjs';
 import { normalizedAccuracy as surveyNormalizedAccuracy, testRetest, tvd } from './survey.mjs';
 
 const AI_PUNCT_RE = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
@@ -46,8 +46,10 @@ const cleanText = s => safeStr(s, '').replace(AI_PUNCT_RE, ',').trim();
 const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sig = x => 1 / (1 + Math.exp(-x));
 const round = (v, digits = 4) => {
+  if (!Number.isFinite(v)) return 0;
   const m = 10 ** digits;
-  return Math.round(v * m) / m;
+  const r = Math.round(v * m) / m;
+  return r === 0 || !Number.isFinite(r) ? 0 : r;
 };
 const u01 = key => (hashStr(String(key)) + 0.5) / 4294967296;
 const zNorm = key => Math.sqrt(-2 * Math.log(u01(key + ':u1'))) * Math.cos(2 * Math.PI * u01(key + ':u2'));
@@ -124,15 +126,15 @@ function normalizeDemographics(id, profile = {}, psyche = null) {
     ? Boolean(p.emp)
     : !(age < 20 || age >= 65 || /학생|어린이|은퇴|무직|구직|가사|주부/.test(job));
   const fzNum = safeNum(p.fz, NaN);
-  const fz = Number.isFinite(fzNum) && fzNum > 0 ? Math.round(fzNum) : (1 + (hashStr(key + ':fz') % 4));
+  const fz = Number.isFinite(fzNum) && fzNum > 0 ? cl(Math.round(fzNum), 1, 50) : (1 + (hashStr(key + ':fz') % 4));
   const whNum = safeNum(p.workH, NaN);
-  const workH = Number.isFinite(whNum) ? Math.max(0, whNum) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
+  const workH = Number.isFinite(whNum) ? cl(whNum, 0, 168) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
   const chNum = safeNum(p.commH, NaN);
-  const commH = Number.isFinite(chNum) ? Math.max(0, chNum) : (emp ? round(0.4 + ((hashStr(key + ':ch') % 16) / 10), 1) : 0);
+  const commH = Number.isFinite(chNum) ? cl(chNum, 0, 24) : (emp ? round(0.4 + ((hashStr(key + ':ch') % 16) / 10), 1) : 0);
   const incMed = [300, 520, 620, 600, 330];
   const bandIdx = age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : age < 60 ? 3 : 4;
   const incNum = safeNum(p.inc, NaN);
-  const inc = Number.isFinite(incNum) && incNum > 0 ? Math.round(incNum) : Math.round(incMed[bandIdx] * (0.75 + u01(key + ':inc') * 0.55));
+  const inc = Number.isFinite(incNum) && incNum > 0 ? cl(Math.round(incNum), 0, 1e8) : Math.round(incMed[bandIdx] * (0.75 + u01(key + ':inc') * 0.55));
   const ps = psyche || computeMindPsyche(id, { ...p, age, fz, workH, commH, inc });
   const b5 = Array.isArray(ps.b5) && ps.b5.length === 5 ? ps.b5 : [0, 0, 0, 0, 0];
   const traits = {
@@ -903,6 +905,10 @@ export function runCitizenPanel(mindsMap, options = {}) {
   };
 }
 
+function defaultContactLayerScales() {
+  return { household: 1, work: 1, school: 1, community: 1, transit: 1 };
+}
+
 export function defaultCalibrationState() {
   return {
     moodBias: 0,
@@ -910,6 +916,8 @@ export function defaultCalibrationState() {
     lonelyBias: 0,
     lifeSatBias: 0,
     varianceFloor: 0.30,
+    contactScale: 1.0,
+    contactLayerScales: defaultContactLayerScales(),
     cycles: 0,
     lastUtcMs: null,
     history: [],
@@ -922,6 +930,8 @@ const CALIBRATION_BOUNDS = Object.freeze({
   lonelyBias: [-0.20, 0.20],
   lifeSatBias: [-1.0, 1.0],
   varianceFloor: [0.25, 0.50],
+  contactScale: [0.5, 1.5],
+  contactLayerScale: [0.6, 1.5],
 });
 
 function resolveRawDelta(prevVal, payload, field, shortDeltaKey, targetKeys, obsKeys) {
@@ -957,10 +967,30 @@ function resolveRawDelta(prevVal, payload, field, shortDeltaKey, targetKeys, obs
 }
 
 export function applyCalibrationNudge(calibrationState, payload = {}) {
+  const baseDef = defaultCalibrationState();
+  const prevRaw = calibrationState && typeof calibrationState === 'object' ? calibrationState : {};
+  const prevLayerRaw = prevRaw.contactLayerScales && typeof prevRaw.contactLayerScales === 'object' && !Array.isArray(prevRaw.contactLayerScales)
+    ? prevRaw.contactLayerScales
+    : {};
+  const prevLayerScales = {};
+  for (const l of CONTACT_LAYERS) {
+    prevLayerScales[l] = round(
+      cl(safeNum(Object.hasOwn(prevLayerRaw, l) ? prevLayerRaw[l] : 1.0, 1.0), ...CALIBRATION_BOUNDS.contactLayerScale),
+      4,
+    );
+  }
   const prev = {
-    ...defaultCalibrationState(),
-    ...(calibrationState && typeof calibrationState === 'object' ? calibrationState : {}),
-    history: Array.isArray(calibrationState?.history) ? calibrationState.history.slice(-19) : [],
+    ...baseDef,
+    moodBias: safeNum(prevRaw.moodBias, baseDef.moodBias),
+    stressBias: safeNum(prevRaw.stressBias, baseDef.stressBias),
+    lonelyBias: safeNum(prevRaw.lonelyBias, baseDef.lonelyBias),
+    lifeSatBias: safeNum(prevRaw.lifeSatBias, baseDef.lifeSatBias),
+    varianceFloor: safeNum(prevRaw.varianceFloor, baseDef.varianceFloor),
+    contactScale: round(cl(safeNum(prevRaw.contactScale, baseDef.contactScale), ...CALIBRATION_BOUNDS.contactScale), 4),
+    contactLayerScales: prevLayerScales,
+    cycles: Math.max(0, Math.floor(safeNum(prevRaw.cycles, 0))),
+    lastUtcMs: prevRaw.lastUtcMs ?? null,
+    history: Array.isArray(prevRaw.history) ? prevRaw.history.slice(-19) : [],
   };
   const p = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
   const rawGain = safeNum(p.gain, safeNum(p.gainK, safeNum(p.k, 0.25)));
@@ -988,12 +1018,76 @@ export function applyCalibrationNudge(calibrationState, payload = {}) {
     nextFloor = round(cl(prev.varianceFloor + effectiveGain * vfDeltaNum, ...CALIBRATION_BOUNDS.varianceFloor), 4);
   }
 
+  // Contact scale calibration: supports contactScaleDelta, target/observed dailyContactsMean, or contactScale target.
+  const targetsObj = p.targets && typeof p.targets === 'object' && !Array.isArray(p.targets) ? p.targets : {};
+  const observedObj = p.observed && typeof p.observed === 'object' && !Array.isArray(p.observed) ? p.observed : {};
+  let nextContactScale = prev.contactScale;
+  const csDelta = safeNum(Object.hasOwn(p, 'contactScaleDelta') ? p.contactScaleDelta : undefined, NaN);
+  const csDirect = safeNum(Object.hasOwn(p, 'contactScale') ? p.contactScale : undefined, NaN);
+  const targetContacts = safeNum(
+    Object.hasOwn(targetsObj, 'dailyContactsMean')
+      ? targetsObj.dailyContactsMean
+      : (Object.hasOwn(p, 'targetDailyContacts') ? p.targetDailyContacts : undefined),
+    NaN,
+  );
+  const obsContacts = safeNum(
+    Object.hasOwn(observedObj, 'dailyContactsMean')
+      ? observedObj.dailyContactsMean
+      : (Object.hasOwn(p, 'observedDailyContacts') ? p.observedDailyContacts : undefined),
+    NaN,
+  );
+  if (Number.isFinite(csDelta)) {
+    nextContactScale = round(cl(prev.contactScale + effectiveGain * csDelta, ...CALIBRATION_BOUNDS.contactScale), 4);
+  } else if (Number.isFinite(targetContacts) && Number.isFinite(obsContacts) && obsContacts > 0.05) {
+    const desiredScale = cl(prev.contactScale * (targetContacts / obsContacts), ...CALIBRATION_BOUNDS.contactScale);
+    nextContactScale = round(cl(prev.contactScale + effectiveGain * (desiredScale - prev.contactScale), ...CALIBRATION_BOUNDS.contactScale), 4);
+  } else if (Number.isFinite(csDirect)) {
+    nextContactScale = round(cl(prev.contactScale + effectiveGain * (csDirect - prev.contactScale), ...CALIBRATION_BOUNDS.contactScale), 4);
+  }
+
+  // Per-layer contact scale calibration: supports contactLayerScales, contactLayerScaleDeltas, or targets/observed contactsByLayer.
+  const nextLayerScales = { ...prev.contactLayerScales };
+  const appliedLayerScales = {};
+  const rawLayerPatch = p.contactLayerScales && typeof p.contactLayerScales === 'object' && !Array.isArray(p.contactLayerScales)
+    ? p.contactLayerScales
+    : null;
+  const rawLayerDeltaPatch = p.contactLayerScaleDeltas && typeof p.contactLayerScaleDeltas === 'object' && !Array.isArray(p.contactLayerScaleDeltas)
+    ? p.contactLayerScaleDeltas
+    : null;
+  const targetByLayer = targetsObj.contactsByLayer && typeof targetsObj.contactsByLayer === 'object' && !Array.isArray(targetsObj.contactsByLayer)
+    ? targetsObj.contactsByLayer
+    : null;
+  const obsByLayer = observedObj.contactsByLayer && typeof observedObj.contactsByLayer === 'object' && !Array.isArray(observedObj.contactsByLayer)
+    ? observedObj.contactsByLayer
+    : null;
+
+  for (const l of CONTACT_LAYERS) {
+    const prevL = prev.contactLayerScales[l];
+    let nextL = prevL;
+    const dL = rawLayerDeltaPatch && Object.hasOwn(rawLayerDeltaPatch, l) ? safeNum(rawLayerDeltaPatch[l], NaN) : NaN;
+    const dirL = rawLayerPatch && Object.hasOwn(rawLayerPatch, l) ? safeNum(rawLayerPatch[l], NaN) : NaN;
+    const tL = targetByLayer && Object.hasOwn(targetByLayer, l) ? safeNum(targetByLayer[l], NaN) : NaN;
+    const oL = obsByLayer && Object.hasOwn(obsByLayer, l) ? safeNum(obsByLayer[l], NaN) : NaN;
+    if (Number.isFinite(dL)) {
+      nextL = round(cl(prevL + effectiveGain * dL, ...CALIBRATION_BOUNDS.contactLayerScale), 4);
+    } else if (Number.isFinite(tL) && Number.isFinite(oL) && oL > 0.01) {
+      const desiredL = cl(prevL * (tL / oL), ...CALIBRATION_BOUNDS.contactLayerScale);
+      nextL = round(cl(prevL + effectiveGain * (desiredL - prevL), ...CALIBRATION_BOUNDS.contactLayerScale), 4);
+    } else if (Number.isFinite(dirL)) {
+      nextL = round(cl(prevL + effectiveGain * (dirL - prevL), ...CALIBRATION_BOUNDS.contactLayerScale), 4);
+    }
+    nextLayerScales[l] = nextL;
+    appliedLayerScales[l] = round(nextL - prevL, 4);
+  }
+
   const applied = {
     moodBias: round(nextMood - prev.moodBias, 4),
     stressBias: round(nextStress - prev.stressBias, 4),
     lonelyBias: round(nextLonely - prev.lonelyBias, 4),
     lifeSatBias: round(nextLifeSat - prev.lifeSatBias, 4),
     varianceFloor: round(nextFloor - prev.varianceFloor, 4),
+    contactScale: round(nextContactScale - prev.contactScale, 4),
+    contactLayerScales: appliedLayerScales,
   };
 
   const utcMs = Date.now();
@@ -1009,6 +1103,8 @@ export function applyCalibrationNudge(calibrationState, payload = {}) {
     lonelyBias: nextLonely,
     lifeSatBias: nextLifeSat,
     varianceFloor: nextFloor,
+    contactScale: nextContactScale,
+    contactLayerScales: nextLayerScales,
     cycles,
     lastUtcMs: utcMs,
     history,

@@ -1,29 +1,40 @@
-// Check each booth and poster case in the packed world. Keep the nearest lane
+// Check each booth, poster case, post box and bicycle lot in the packed world. Keep the nearest lane
 // walkable and make sure moving away releases both render and contact data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import * as T from '../src/three-ns.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
+import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
 import { createScenery as posters } from '../public/app-ext/north-posters.js';
-import { kioskSites, posterSites } from '../public/app-ext/north-world.js';
+import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
+import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
+import { kioskSites, posterSites, cycleLots, postBoxes } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
 const manifest=JSON.parse(read('chunks/manifest.json'));
 const savedFetch=globalThis.fetch,savedDoc=globalThis.document;
-function measure(scene){
+function measure(scene,painted=true){
   let tris=0,bytes=0,released=0;
   const material=scene.children[0].material;
-  const {width,height}=material.map.image;
-  bytes+=Math.ceil(width*height*4*4/3);
-  for(const asset of [material,material.map])asset.addEventListener('dispose',()=>released++);
-  for(const mesh of scene.children){
+  if(painted){
+    const {width,height}=material.map.image;
+    bytes+=Math.ceil(width*height*4*4/3);
+    material.map.addEventListener('dispose',()=>released++);
+  }else assert.equal(material.map,null);
+  material.addEventListener('dispose',()=>released++);
+  scene.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    if(mesh.isInstancedMesh){
+      bytes+=mesh.instanceMatrix.array.byteLength+mesh.instanceColor.array.byteLength;
+      mesh.addEventListener('dispose',()=>released++);
+    }
     assert.equal(mesh.material,material);
     const geo=mesh.geometry;
     geo.addEventListener('dispose',()=>released++);
-    tris+=geo.index.count/3;
+    tris+=geo.index.count/3*(mesh.isInstancedMesh?mesh.count:1);
     for(const buf of [geo.index,...Object.values(geo.attributes)])bytes+=buf.array.byteLength;
     const {position,normal,uv,color}=geo.attributes;
     for(const a of [normal,uv,color]){
@@ -39,7 +50,7 @@ function measure(scene){
       d.fromBufferAttribute(position,geo.index.getX(i+2)).sub(a);
       assert.ok(b.cross(d).normalize().dot(a.fromBufferAttribute(normal,j))>.98);
     }
-  }
+  });
   return {tris,bytes,getReleased:()=>released};
 }
 
@@ -53,8 +64,8 @@ try{
   await world.readyP;
   assert.equal(world.north,null);
   await world.enableNorth();
-  const points=[...kioskSites,...posterSites].map(p=>[p.x,p.z]);
-  const {collider,surfaceAt,coverAt,trees}=await streetSampler(world,manifest,points);
+  const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes].map(p=>[p.x,p.z]);
+  const {collider,surfaceAt,heightAt,coverAt,trees,roadsOfChunk}=await streetSampler(world,manifest,points);
   const context={
     beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},
     closePath(){},scale(){},ellipse(){},rect(){},clip(){},
@@ -138,12 +149,135 @@ try{
     assert.ok(!collider.push(at(0,.3),.32,y+1));
   }
   assert.ok(most<=2500 && largest<1600000);
+  assert.equal(postBoxes.length,4);
+  assert.equal(postBoxes.filter(p=>p.museum).length,1);
+  assert.equal(postBoxes.filter(p=>p.stand).length,2);
+  for(const p of postBoxes){
+    const {x,z,angle,y}=p,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    // The 172 m request and 250 m retention circles never overlap.
+    for(const q of postBoxes)if(q!==p)assert.ok(Math.hypot(q.x-x,q.z-z)>500);
+    for(const u of [-.29,0,.29])for(const v of [0,.2,.415]){
+      const q=at(u,v);
+      assert.ok(collider.roadAt(q.x,q.z,Infinity)<-1e4);
+      assert.notEqual(coverAt(q.x,q.z),3);
+      assert.ok(Math.abs(surfaceAt(q.x,q.z)+(p.museum ? .128 : 0)-y)<.023);
+    }
+    // Rebuild the short walls that appear only when the civic props
+    // arrive. At Saesallim an apartment fence cuts across the old spot.
+    const tx=Math.floor(x/500),tz=Math.floor(z/500);
+    const coll=(collider.byChunk.get(tx+','+tz)||[]).filter(b=>
+      b.x0<x+4 && b.x1>x-4 && b.z0<z+4 && b.z1>z-4);
+    const props=placeCivic({coll,own:roadsOfChunk(tx,tz),H:heightAt});
+    const walls=props.filter(q=>q.sc&&Math.hypot(q.x-x,q.z-z)<7).map(q=>q.sc);
+    collider.addExtra(walls);
+    if(p===postBoxes[1])assert.ok(collider.push(at(0,-.44),.08,y+.75));
+    if(p.stand)for(const u of [-.31,0,.31])assert.ok(!collider.push(at(u,-.064),.05,y+.75));
+    const current=base+walls.length;
+    if(!p.stand && !p.museum)assert.ok(collider.push(at(0,0),.08,y+.75));
+    assert.ok(!collider.push(at(0,.53),.31,y+.77));
+    const box=mail({T,scene,collider,sites:[p]});
+    await box.ready;
+    const model=scene.getObjectByName('KP post boxes');
+    const {tris,bytes,getReleased}=measure(scene,false);
+    assert.equal(scene.children.length,1);
+    assert.ok(tris<1100 && bytes<65000);
+    assert.equal(collider.extra.length,current+1);
+    assert.ok(collider.push(at(0,.53),.31,y+.77));
+    // A letter can pass the .22 m slit. Either side of it is enamel.
+    const probe=(u,h)=>{
+      const q=at(u,.51);
+      const ray=new T.Raycaster(new T.Vector3(q.x,y+h,q.z),
+        new T.Vector3(s,0,-c));
+      return .51-ray.intersectObject(model)[0].distance;
+    };
+    model.updateMatrixWorld();
+    const slot=probe(0,1.406);
+    assert.ok(Math.abs(slot-.352)<.001);
+    for(const u of [-.16,.16])assert.ok(probe(u,1.406)>slot+.003);
+    for(let i=-14;i<=14;i++)assert.ok(!collider.push(at(i/10,1.05),.33,y+.77));
+    console.log('Pyongyang post box',tris,'triangles,',bytes,'bytes');
+    box.dispose();
+    box.dispose();
+    assert.equal(getReleased(),2);
+    assert.equal(collider.extra.length,current);
+    collider.removeExtra(walls);
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    assert.ok(!collider.push(at(0,.53),.31,y+.77));
+  }
+  // Each wheel channel and the two aisles are in the same sloping
+  // frame as the slab. Test the full footprint against the game terrain.
+  assert.equal(cycleLots.length,2);
+  assert.ok(Math.hypot(cycleLots[0].x-cycleLots[1].x,cycleLots[0].z-cycleLots[1].z)>696);
+  for(const p of cycleLots){
+    const {x,z,y,angle,dx,dz,covered}=p,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const level=(u,v)=>y+u*dx+v*dz;
+    const half=covered?21.11:2.935,deep=covered?4.545:2.145;
+    for(let i=-48;i<=48;i++)for(let j=-12;j<=12;j++){
+      const u=half*i/48,v=deep*j/12,q=at(u,v);
+      const rise=level(u,v)+.036-surfaceAt(q.x,q.z);
+      assert.ok(rise>.004 && rise<.096,'Parking floor '+[u,v,rise]);
+      assert.notEqual(coverAt(q.x,q.z),3);
+      assert.ok(collider.roadAt(q.x,q.z,Infinity)<-1e4);
+      assert.ok(!collider.push(q,.35,level(u,v)+.5));
+    }
+    const lot=parking({T,scene,collider,sites:[p]});
+    await lot.ready;
+    const body=scene.getObjectByName('KP cycle parking'),bikes=scene.getObjectByName('KP parked bicycles');
+    assert.equal(scene.children.length,1);
+    assert.ok(bikes.isInstancedMesh && bikes.parent===body && body.children.length===1);
+    assert.equal(bikes.count,covered?8:2);
+    scene.updateMatrixWorld();
+    for(let i=0;i<bikes.count;i++){
+      const m=new T.Matrix4();
+      bikes.getMatrixAt(i,m);
+      const u=m.elements[12],v=m.elements[14];
+      const q=at(u,v),pos=new T.Vector3(0,0,0).applyMatrix4(m).applyMatrix4(bikes.matrixWorld);
+      assert.ok(Math.hypot(pos.x-q.x,pos.y-level(u,v),pos.z-q.z)<.001,'Unseated rack');
+      assert.ok(collider.push(q,.3,pos.y+.62));
+    }
+    for(const offset of [-.78,0,.78]){
+      for(let u=-half;u<half;u+=.11){
+        const v=covered?offset:1.21+offset*.6;
+        assert.ok(!collider.push(at(u,v),.35,level(u,v)+.6),'Long aisle '+[u,v]);
+      }
+      if(covered)for(let v=-6;v<=6;v+=.09){
+        assert.ok(!collider.push(at(offset,v),.35,level(offset,v)+.6),'Cross aisle '+[offset,v]);
+      }
+    }
+    const {tris,bytes,getReleased}=measure(scene,false);
+    assert.ok(tris<20000 && bytes<400000);
+    console.log('Rajin parking',3*bikes.count,'bicycles,',tris,'triangles,',bytes,'bytes');
+    lot.dispose();
+    lot.dispose();
+    assert.equal(getReleased(),4);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+  }
   // Leave while building the case or painting a sheet. A later frame
   // resuming the job must not attach the previous district's displays.
   const work=globalThis.__koopWork;
   try{
     let task;
     globalThis.__koopWork={run(job){task=job;}};
+    for(const steps of [0,1,3,5]){
+      const box=mail({T,scene,collider,sites:postBoxes.slice(0,1)});
+      for(let i=0;i<steps;i++)assert.ok(!task.next().done);
+      box.dispose();
+      assert.equal(task.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }
+    for(const steps of [0,1,6,10,12,15]){
+      const lot=parking({T,scene,collider,sites:[cycleLots[0]]});
+      for(let i=0;i<steps;i++)assert.ok(!task.next().done);
+      lot.dispose();
+      assert.equal(task.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }
     for(const steps of [0,1,2,4,5]){
       const stand=posters({T,scene,collider,sites:posterSites.slice(0,1)});
       for(let i=0;i<steps;i++)assert.ok(!task.next().done);
