@@ -2,7 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
-const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
+const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -144,8 +144,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   function runFountains(p, on) {
     if (water) return water.update?.(p, on);
     const slots = meshes.map((m, i) => [m, meta.files[i]]).filter(([m, f]) => m && FOUNTAIN.test(f));
-    if (performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
-    water = import(new URL('./fountains.js', import.meta.url).href)
+    if (!importExt || performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
+    water = importExt('fountains.js')
       .then(F => { water = disposed ? {} : F.propFountains(THREE, scene, slots.map(([m, f]) => [m, /rect/.test(f)])); })
       .catch(() => { water = null; waterAt = performance.now() + 30000; });
   }

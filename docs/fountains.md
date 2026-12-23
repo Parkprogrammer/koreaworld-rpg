@@ -11,7 +11,7 @@
 | 서울광장 / Seoul Plaza | 121개 노즐, 0.7 ~ 2.5 m ([서울시](https://plaza.seoul.go.kr/archives/367)) / 121 nozzles, 0.7 to 2.5 m |
 | 덕수궁 석조전 / Seokjojeon | 위 수반의 물보라와 청동상 네 곳 / Spray of the upper bowl and four bronze figures |
 | 도청 / Provincial offices | 같은 모형의 물기둥 셋 / Three plumes of the shared model |
-| 공원 분수 / Park fountains | `plaza-fountain-round`, `plaza-fountain-rect` 142곳 / 142 placed props |
+| 공원 분수 / Park fountains | `plaza-fountain-round`, `plaza-fountain-rect` 141곳 / 141 placed props |
 | 광주 5.18 민주광장 / Gwangju 5.18 square | `public/props/civic-squares.js` |
 | 대학 분수 / Campus fountains | OSM 분수 구역 / OSM fountain areas |
 
