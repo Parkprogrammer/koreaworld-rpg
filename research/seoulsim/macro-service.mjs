@@ -133,7 +133,8 @@ export const REPO_ROOT = path.resolve(MODULE_DIR, '../..');
 let cachedDefaultData = null;
 
 function clamp(v, a, b) {
-  return v < a ? a : v > b ? b : v;
+  if (!Number.isFinite(v)) return cleanZero(a);
+  return cleanZero(v < a ? a : v > b ? b : v);
 }
 
 function cleanZero(v) {
@@ -160,7 +161,16 @@ function safeStr(v, maxLen = 32) {
 
 function finiteOr(v, fallback) {
   const n = safeNum(v);
-  return Number.isFinite(n) ? n : fallback;
+  return Number.isFinite(n) ? n : cleanZero(fallback);
+}
+
+function sanitizeSeed(rawSeed, fallback) {
+  if (typeof rawSeed === 'number' && Number.isFinite(rawSeed)) return cleanZero(rawSeed);
+  if (typeof rawSeed === 'string') {
+    const trimmed = rawSeed.trim().slice(0, 64);
+    if (trimmed) return trimmed;
+  }
+  return fallback;
 }
 
 function r1(v) {
@@ -605,12 +615,89 @@ function serializeEconState(st) {
   };
 }
 
+function sanitizeNumericDict(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) return undefined;
+  const out = Object.create(null);
+  let hasAny = false;
+  for (const k of Object.getOwnPropertyNames(rawObj)) {
+    const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 64).trim();
+    if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
+    const n = safeNum(rawObj[k]);
+    if (Number.isFinite(n)) {
+      out[cleanKey] = cleanZero(n);
+      hasAny = true;
+    }
+  }
+  return hasAny ? Object.assign({}, out) : undefined;
+}
+
+function sanitizeCalibrationLedgerEntry(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const rawScope = typeof e.scope === 'string' ? e.scope.trim().slice(0, 32).trim() : '';
+  if (!rawScope || COGNITION_FORBIDDEN_KEYS.has(rawScope)) return null;
+
+  const cleanAdj = [];
+  if (Array.isArray(e.adjustments)) {
+    for (const a of e.adjustments) {
+      if (!a || typeof a !== 'object' || Array.isArray(a)) continue;
+      const metric = typeof a.metric === 'string' ? a.metric.trim().slice(0, 64).trim() : '';
+      if (!metric || COGNITION_FORBIDDEN_KEYS.has(metric)) continue;
+      const measured = safeNum(a.measured);
+      const priorEstimated = safeNum(a.priorEstimated);
+      const posteriorEstimated = safeNum(a.posteriorEstimated);
+      const innovation = safeNum(a.innovation);
+      const appliedNudge = safeNum(a.appliedNudge);
+      const item = {
+        metric,
+        measured: Number.isFinite(measured) ? cleanZero(measured) : null,
+        priorEstimated: Number.isFinite(priorEstimated) ? cleanZero(priorEstimated) : null,
+        posteriorEstimated: Number.isFinite(posteriorEstimated) ? cleanZero(posteriorEstimated) : null,
+        innovation: Number.isFinite(innovation) ? cleanZero(innovation) : null,
+        appliedNudge: Number.isFinite(appliedNudge) ? cleanZero(appliedNudge) : null,
+      };
+      if (typeof a.targetField === 'string' && a.targetField.trim()) {
+        item.targetField = a.targetField.trim().slice(0, 32);
+      }
+      if (typeof a.unit === 'string') item.unit = a.unit.slice(0, 32);
+      if (typeof a.source === 'string') item.source = a.source.slice(0, 240);
+      cleanAdj.push(item);
+    }
+  }
+
+  const utcMs = safeNum(e.utcMs);
+  const gainK = safeNum(e.gainK);
+  const baseGainK = safeNum(e.baseGainK);
+
+  return {
+    cycle: cleanZero(Math.max(0, Math.floor(finiteOr(e.cycle, 0)))),
+    utcMs: Number.isFinite(utcMs) ? cleanZero(utcMs) : null,
+    scope: rawScope,
+    week: cleanZero(Math.max(0, Math.floor(finiteOr(e.week, 0)))),
+    gameDay: cleanZero(Math.max(0, Math.floor(finiteOr(e.gameDay, 0)))),
+    gainK: Number.isFinite(gainK) ? clamp(gainK, 0, 1) : 0,
+    baseGainK: Number.isFinite(baseGainK) ? clamp(baseGainK, 0, 1) : undefined,
+    shockDampened: Boolean(e.shockDampened),
+    policyDampened: Boolean(e.policyDampened),
+    forced: Boolean(e.forced),
+    priorEstimated: sanitizeNumericDict(e.priorEstimated),
+    posteriorEstimated: sanitizeNumericDict(e.posteriorEstimated),
+    adjustments: cleanAdj,
+    estimated: true,
+  };
+}
+
 function restoreEconState(B, raw) {
   if (!raw || typeof raw !== 'object') return null;
   const G = B.gus.length;
   const S = B.sectors.length;
   const GS = G * S;
-  const checkArr = (arr, len) => Array.isArray(arr) && arr.length === len && arr.every(v => Number.isFinite(safeNum(v)));
+  const checkArr = (arr, len) => {
+    if (!Array.isArray(arr) || arr.length !== len) return false;
+    for (let i = 0; i < len; i++) {
+      if (!Object.hasOwn(arr, i) || !Number.isFinite(safeNum(arr[i]))) return false;
+    }
+    return true;
+  };
   if (
     !Number.isInteger(raw.week) ||
     raw.week < 0 ||
@@ -647,7 +734,7 @@ function restoreEconState(B, raw) {
     return null;
   }
   const st = {
-    week: raw.week,
+    week: cleanZero(raw.week),
     E: Float64Array.from(raw.E, safeNum),
     D: Float64Array.from(raw.D, safeNum),
     O: Float64Array.from(raw.O, safeNum),
@@ -666,8 +753,8 @@ function restoreEconState(B, raw) {
     mw,
     closed: Float64Array.from(raw.closed, safeNum),
     opened: Float64Array.from(raw.opened, safeNum),
-    hires: finiteOr(raw.hires, 0),
-    seps: finiteOr(raw.seps, 0),
+    hires: cleanZero(finiteOr(raw.hires, 0)),
+    seps: cleanZero(finiteOr(raw.seps, 0)),
     last: null,
   };
   if (raw.rg) st.rg = Float64Array.from(raw.rg, safeNum);
@@ -697,7 +784,7 @@ export class MacroEngine {
     this.demographyData = data.demographyData || loadDemographyData(options.root || REPO_ROOT);
     this.socialProblemsData = data.socialProblemsData || loadSocialProblemsData(options.root || REPO_ROOT);
 
-    this.seed = options.seed ?? DEFAULT_SEED;
+    this.seed = sanitizeSeed(options.seed, DEFAULT_SEED);
     this.week = 0;
     this.gameDay = 0;
 
@@ -1380,16 +1467,16 @@ export class MacroEngine {
     const cycle = this.calibration.cycles + 1;
     const rawUtcMs = safeNum(cleanOpts.utcMs);
     const utcMs = Number.isFinite(rawUtcMs)
-      ? rawUtcMs
+      ? cleanZero(rawUtcMs)
       : cleanOpts._deterministic
         ? this._simUtcMs()
         : Date.now();
     const rawGainK = safeNum(cleanOpts.gainK);
-    const gainK = Number.isFinite(rawGainK) ? rawGainK : undefined;
+    const gainK = Number.isFinite(rawGainK) ? clamp(rawGainK, 0, 1) : undefined;
     const rawTargetCpiYoY = safeNum(cleanOpts.targetCpiYoY);
-    const targetCpiYoY = Number.isFinite(rawTargetCpiYoY) ? rawTargetCpiYoY : undefined;
+    const targetCpiYoY = Number.isFinite(rawTargetCpiYoY) ? clamp(rawTargetCpiYoY, -50, 100) : undefined;
     const rawTargetUnemploymentPct = safeNum(cleanOpts.targetUnemploymentPct);
-    const targetUnemploymentPct = Number.isFinite(rawTargetUnemploymentPct) ? rawTargetUnemploymentPct : undefined;
+    const targetUnemploymentPct = Number.isFinite(rawTargetUnemploymentPct) ? clamp(rawTargetUnemploymentPct, 0, 50) : undefined;
 
     const activeShocks = this._activeShocks();
     const cityShockCount = activeShocks.filter(shockMatchesSeoul).length;
@@ -2216,19 +2303,36 @@ export class MacroEngine {
     const natSt = restoreEconState(this.natEcon, data.natEconState);
     if (!seoulSt || !natSt) return false;
 
-    const cohort = buildOpinionCohort(data.seed ?? this.seed, this.natEcon.gus);
+    const nextSeed = sanitizeSeed(data.seed, this.seed);
+    const cohort = buildOpinionCohort(nextSeed, this.natEcon.gus);
     if (data.opinionX && typeof data.opinionX === 'object') {
       for (const t of OPINION_TOPICS) {
         const arr = data.opinionX[t];
-        if (Array.isArray(arr) && arr.length === cohort.people.length && arr.every(v => Number.isFinite(safeNum(v)))) {
-          cohort.x[t] = arr.map(v => clamp(safeNum(v), -1, 1));
+        if (Array.isArray(arr) && arr.length === cohort.people.length) {
+          let allFinite = true;
+          const cleaned = new Array(arr.length);
+          for (let i = 0; i < arr.length; i++) {
+            if (!Object.hasOwn(arr, i)) {
+              allFinite = false;
+              break;
+            }
+            const num = safeNum(arr[i]);
+            if (!Number.isFinite(num)) {
+              allFinite = false;
+              break;
+            }
+            cleaned[i] = clamp(num, -1, 1);
+          }
+          if (allFinite) {
+            cohort.x[t] = cleaned;
+          }
         }
       }
     }
 
-    this.seed = data.seed ?? this.seed;
-    this.week = data.week;
-    this.gameDay = data.gameDay;
+    this.seed = nextSeed;
+    this.week = cleanZero(data.week);
+    this.gameDay = cleanZero(data.gameDay);
     this.seoulEconState = seoulSt;
     this.natEconState = natSt;
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, data.seoulPolicy || {});
@@ -2244,14 +2348,14 @@ export class MacroEngine {
             kind: s.kind,
             region: safeStr(s.region, 32) || 'all',
             severity: r2(clamp(finiteOr(s.severity, 0.5), 0.05, 1)),
-            startDay: Math.max(0, Math.floor(finiteOr(s.startDay, 0))),
-            durationDays: Math.floor(clamp(finiteOr(s.durationDays, 7), 1, 365)),
+            startDay: cleanZero(Math.max(0, Math.floor(finiteOr(s.startDay, 0)))),
+            durationDays: cleanZero(Math.floor(clamp(finiteOr(s.durationDays, 7), 1, 365))),
             label: safeStr(s.label, 80) || SHOCK_LABELS[s.kind].ko,
             weather: s.weather === null || s.weather === undefined ? null : (safeStr(s.weather, 32) || null),
             event: s.event === null || s.event === undefined ? null : (safeStr(s.event, 32) || null),
           }))
       : [];
-    this.shockSeq = Math.max(this.shocks.length, Math.floor(finiteOr(data.shockSeq, this.shocks.length)));
+    this.shockSeq = cleanZero(Math.max(this.shocks.length, Math.floor(finiteOr(data.shockSeq, this.shocks.length))));
 
     this.news = Array.isArray(data.news)
       ? data.news
@@ -2259,7 +2363,7 @@ export class MacroEngine {
           .slice(-MAX_NEWS)
           .map(n => ({ ...n, estimated: true }))
       : [];
-    this.newsSeq = Math.max(this.news.length, Math.floor(finiteOr(data.newsSeq, this.news.length)));
+    this.newsSeq = cleanZero(Math.max(this.news.length, Math.floor(finiteOr(data.newsSeq, this.news.length))));
     this.micro = sanitizeMicro(defaultMicro(), data.micro || {});
     this.opinionCohort = cohort;
 
@@ -2271,26 +2375,21 @@ export class MacroEngine {
     const prevReloadedUtcMs = this.calibration?.anchorsReloadedUtcMs ?? null;
     if (data.calibration && typeof data.calibration === 'object') {
       const c = data.calibration;
+      const lastUtcMs = safeNum(c.lastUtcMs);
       this.calibration = {
         enabled: c.enabled !== undefined ? Boolean(c.enabled) : true,
-        cycles: Math.max(0, Math.floor(finiteOr(c.cycles, 0))),
+        cycles: cleanZero(Math.max(0, Math.floor(finiteOr(c.cycles, 0)))),
         autoEveryWeeks: c.autoEveryWeeks !== undefined
-          ? Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4))))
+          ? cleanZero(Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4)))))
           : 4,
-        lastUtcMs: Number.isFinite(safeNum(c.lastUtcMs)) ? safeNum(c.lastUtcMs) : null,
+        lastUtcMs: Number.isFinite(lastUtcMs) ? cleanZero(lastUtcMs) : null,
         anchorsReloadCount: prevReloadCount,
         anchorsReloadedUtcMs: prevReloadedUtcMs,
         ledger: Array.isArray(c.ledger)
           ? c.ledger
-              .filter(e => e && typeof e === 'object' && typeof e.scope === 'string')
+              .map(sanitizeCalibrationLedgerEntry)
+              .filter(Boolean)
               .slice(-maxEntries)
-              .map(e => ({
-                ...e,
-                priorEstimated: e.priorEstimated ? { ...e.priorEstimated } : undefined,
-                posteriorEstimated: e.posteriorEstimated ? { ...e.posteriorEstimated } : undefined,
-                adjustments: Array.isArray(e.adjustments) ? e.adjustments.map(a => ({ ...a })) : [],
-                estimated: true,
-              }))
           : [],
       };
     } else {

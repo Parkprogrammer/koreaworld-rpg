@@ -623,6 +623,181 @@ await test('calibrateMacroState, calibrateNow, and HTTP POST /calibrate reject h
   assert.equal(eng.importCheckpoint(ckptBadArr), false);
 });
 
+// 5d. Regression tests for prototype/Object.entries safety, extreme target/VAT clamping, sparse arrays, hostile seed, and -0 normalization
+await test('calibration summary, HTTP /calibration, extreme targets/VAT, sparse arrays, hostile seed, and -0 week/gameDay are fully hardened', async () => {
+  const anchors = loadKoreanAnchors();
+  const data = loadDefaultMacroData();
+  const assertNoNegZero = (val, pfx = 'root') => {
+    if (typeof val === 'number') {
+      assert.equal(Object.is(val, -0), false, `unexpected -0 at ${pfx}`);
+      assert.ok(Number.isFinite(val), `expected finite at ${pfx}, got ${val}`);
+      return;
+    }
+    if (Array.isArray(val)) {
+      val.forEach((v, i) => assertNoNegZero(v, `${pfx}[${i}]`));
+      return;
+    }
+    if (val && typeof val === 'object') {
+      for (const [k, v] of Object.entries(val)) assertNoNegZero(v, `${pfx}.${k}`);
+    }
+  };
+
+  // Defect 1A: Direct buildCalibrationSummary with forbidden scopes/metrics, null adjustments, and -0 fields
+  const origEntries = Object.entries;
+  const hostileLedger = [
+    { scope: 'constructor', cycle: 1, week: -0, gainK: -0, adjustments: [{ metric: 'cpiYoY', innovation: 0.5 }] },
+    { scope: 'toString', cycle: 2, week: 1, gainK: 0.25, adjustments: [null, 42, { metric: 'constructor', innovation: 1.0 }] },
+    { scope: '__proto__', cycle: 3, week: 2, gainK: 0.25, adjustments: [{ metric: '__proto__', innovation: 0.2 }] },
+    { scope: '  constructor  ', cycle: 4, week: 3, gainK: 0.25, adjustments: [{ metric: 'cpiYoY', innovation: 0.3 }] },
+    {
+      scope: 'city',
+      cycle: 5,
+      week: -0,
+      gainK: -0,
+      adjustments: [
+        null,
+        { metric: 'constructor', innovation: 9.9 },
+        { metric: 'cpiYoY', measured: -0, priorEstimated: -0, posteriorEstimated: -0, innovation: -0, appliedNudge: -0, unit: '%' },
+      ],
+    },
+  ];
+  const summary = buildCalibrationSummary(hostileLedger);
+  assert.equal(Object.entries, origEntries, 'Object.entries must remain intact');
+  assert.equal(typeof Object.entries, 'function');
+  assert.equal(Object.prototype.toString.entries, undefined, 'Object.prototype.toString must not be mutated');
+  assert.equal(Object.getPrototypeOf(summary.byScope), Object.prototype);
+  assert.equal(Object.getPrototypeOf(summary.meanAbsInnovation), Object.prototype);
+  for (const fk of ['constructor', 'toString', '__proto__', 'prototype', 'valueOf', 'hasOwnProperty']) {
+    assert.equal(Object.hasOwn(summary.byScope, fk), false, `byScope must not contain ${fk}`);
+    assert.equal(Object.hasOwn(summary.meanAbsInnovation, fk), false, `meanAbsInnovation must not contain ${fk}`);
+  }
+  assert.equal(summary.totalEntries, 1);
+  assert.equal(summary.byScope.city.entries, 1);
+  assert.equal(summary.byScope.city.latestAdjustments.length, 1);
+  assertNoNegZero(summary, 'buildCalibrationSummary');
+
+  // Defect 1B: Live HTTP GET /calibration and GET /state after importing checkpoint with scope: 'constructor'
+  const engProto = new MacroEngine({ seed: 2026 });
+  const ckProto = engProto.exportCheckpoint();
+  ckProto.calibration.ledger = [
+    { scope: 'constructor', cycle: 1, week: 1, gainK: 0.25, adjustments: [{ metric: 'cpiYoY', innovation: 0.5 }] },
+    {
+      scope: 'city',
+      cycle: 2,
+      week: -0,
+      gainK: 0.25,
+      adjustments: [null, { metric: 'constructor', innovation: 1.0 }, { metric: 'cpiYoY', measured: 2.35, innovation: -0 }],
+    },
+  ];
+  assert.equal(engProto.importCheckpoint(ckProto), true);
+  assert.equal(engProto.getCalibrationState().ledger.length, 1);
+  assert.equal(engProto.getCalibrationState().ledger[0].scope, 'city');
+  assert.equal(engProto.getCalibrationState().ledger[0].adjustments.length, 1);
+
+  const srvProto = await serveMacro(engProto, { host: '127.0.0.1', port: 0, token: 'proto-tok', checkpointEveryS: 0 });
+  try {
+    const base = `http://127.0.0.1:${srvProto.port}`;
+    const hdrs = { authorization: 'Bearer proto-tok', 'content-type': 'application/json' };
+    const rCal = await httpJson(`${base}/calibration`, { headers: hdrs });
+    assert.equal(rCal.status, 200);
+    assert.equal(rCal.json.ok, true);
+    assert.equal(Object.entries, origEntries, 'Object.entries must remain intact after GET /calibration');
+    const rState = await httpJson(`${base}/state`, { headers: hdrs });
+    assert.equal(rState.status, 200);
+    assert.equal(typeof rState.json.week, 'number');
+    assert.ok(rState.json.calibration && typeof rState.json.calibration.cycles === 'number');
+
+    // Defect 2: Extreme finite targets over live HTTP POST /calibrate (never Infinity/null or negative priceLevel)
+    for (const body of [
+      { targetCpiYoY: 1e308, force: true },
+      { targetCpiYoY: -1e308, force: true },
+      { targetCpiYoY: -500, force: true },
+      { targetUnemploymentPct: 1e308, force: true },
+      { targetUnemploymentPct: -1e308, force: true },
+    ]) {
+      const rExt = await httpJson(`${base}/calibrate`, {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify(body),
+      });
+      assert.equal(rExt.status, 200, `POST /calibrate must return 200 for ${JSON.stringify(body)}`);
+      assert.equal(rExt.json.ok, true);
+      for (const scopeKey of ['city', 'nation']) {
+        const entry = rExt.json[scopeKey];
+        for (const adj of entry.adjustments) {
+          assert.equal(typeof adj.measured, 'number', `${scopeKey}.${adj.metric}.measured must be numeric, not null`);
+          assert.equal(typeof adj.innovation, 'number', `${scopeKey}.${adj.metric}.innovation must be numeric, not null`);
+          assert.ok(Number.isFinite(adj.measured), `${scopeKey}.${adj.metric}.measured must be finite`);
+          assert.ok(Number.isFinite(adj.innovation), `${scopeKey}.${adj.metric}.innovation must be finite`);
+        }
+        const cpiAdj = entry.adjustments.find(a => a.metric === 'cpiYoY');
+        const unempAdj = entry.adjustments.find(a => a.metric === 'unemployment');
+        const priceAdj = entry.adjustments.find(a => a.metric === 'priceLevel');
+        assert.ok(cpiAdj.measured >= -50 && cpiAdj.measured <= 100, `cpiYoY target out of clamp: ${cpiAdj.measured}`);
+        assert.ok(unempAdj.measured >= 0 && unempAdj.measured <= 50, `unemployment target out of clamp: ${unempAdj.measured}`);
+        assert.ok(priceAdj.measured > 0, `priceLevel target must stay positive, got ${priceAdj.measured}`);
+      }
+    }
+  } finally {
+    await srvProto.close();
+  }
+
+  // Defect 2B: Direct calibrateMacroState with extreme VAT override (1e308 / -5) keeps econState.cpi positive and finite
+  for (const badVat of [1e308, -5, -1e308]) {
+    const stVat = econ.initState(data.natEcon);
+    const entryVat = calibrateMacroState('nation', data.natEcon, stVat, null, anchors, {
+      targetCpiYoY: 1e308,
+      targetUnemploymentPct: 1e308,
+      vat: badVat,
+      force: true,
+    });
+    assertNoNegZero(entryVat, `calibrateMacroState vat=${badVat}`);
+    assert.ok(Number.isFinite(stVat.cpi) && stVat.cpi > 0.2 && stVat.cpi < 10, `econState.cpi corrupted: ${stVat.cpi}`);
+  }
+
+  // Defect 3: Sparse arrays in restoreEconState / opinionX, hostile seed, and -0 week/gameDay
+  const engCk = new MacroEngine({ seed: 2026 });
+  engCk.stepWeek(1);
+
+  // Sparse array in seoulEconState.E must be rejected cleanly with zero NaN
+  const ckSparseSeoul = engCk.exportCheckpoint();
+  ckSparseSeoul.seoulEconState.E = new Array(ckSparseSeoul.seoulEconState.E.length);
+  assert.equal(engCk.importCheckpoint(ckSparseSeoul), false, 'sparse seoulEconState.E must be rejected');
+  assert.equal(Number.isNaN(engCk.seoulEconState.E[0]), false);
+
+  // Sparse array in natEconState.hist must be rejected cleanly
+  const ckSparseHist = engCk.exportCheckpoint();
+  ckSparseHist.natEconState.hist = new Array(52);
+  assert.equal(engCk.importCheckpoint(ckSparseHist), false, 'sparse natEconState.hist must be rejected');
+
+  // Sparse array in opinionX must be ignored without NaN
+  const ckSparseOp = engCk.exportCheckpoint();
+  ckSparseOp.opinionX.tax = new Array(ckSparseOp.opinionX.tax.length);
+  assert.equal(engCk.importCheckpoint(ckSparseOp), true);
+  assert.ok(engCk.opinionCohort.x.tax.every(v => Number.isFinite(v)), 'opinionX must remain finite after sparse import');
+
+  // Hostile seed ({ toString: 1 } and Object.create(null)) must not throw TypeError
+  for (const hostileSeed of [{ toString: 1 }, Object.create(null), '   ', Number.NaN, Number.POSITIVE_INFINITY]) {
+    const ckHostileSeed = engCk.exportCheckpoint();
+    ckHostileSeed.seed = hostileSeed;
+    assert.equal(engCk.importCheckpoint(ckHostileSeed), true);
+    assert.equal(engCk.seed, 2026, 'hostile seed must fall back cleanly to existing valid seed');
+  }
+
+  // -0 week / gameDay / econ week must be normalized to +0
+  const ckNegZero = engCk.exportCheckpoint();
+  ckNegZero.week = -0;
+  ckNegZero.gameDay = -0;
+  ckNegZero.seoulEconState.week = -0;
+  ckNegZero.natEconState.week = -0;
+  assert.equal(engCk.importCheckpoint(ckNegZero), true);
+  const stAfterNegZero = engCk.getState();
+  assert.equal(Object.is(stAfterNegZero.week, 0), true, 'getState().week must not leak -0');
+  assert.equal(Object.is(stAfterNegZero.gameDay, 0), true, 'getState().gameDay must not leak -0');
+  assert.equal(Object.is(stAfterNegZero.city.economy.week, 0), true, 'city.economy.week must not leak -0');
+  assert.equal(Object.is(stAfterNegZero.nation.economy.week, 0), true, 'nation.economy.week must not leak -0');
+});
+
 // 6. Punctuation hygiene check across all 4 owned files and live JSON outputs
 await test('zero banned punctuation (U+2013, U+2014, U+00B7) across all 4 files and outputs', () => {
   const banned = [0x2013, 0x2014, 0x00b7].map(c => String.fromCharCode(c));

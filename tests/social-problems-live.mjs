@@ -619,6 +619,40 @@ async function run() {
   ckptHostileEcon.seoulEconState.agg = { toString: 1 };
   assert.equal(engPad.importCheckpoint(ckptHostileEcon), false);
 
+  // 16. Opposing extreme policy shares (1e308 / -1e308) must stay strictly within domain bounds with zero NaN or 0-collapse
+  const stExtremeShare = initSocialProblemsState(data);
+  stepSocialProblemsWeek(stExtremeShare, {
+    seoulPolicy: {
+      share: { safety: 1e308, health: 1e308, edu: 1e308, transit: 1e308, admin: -1e308 },
+      welfare: 1e308,
+      transit: -1e308,
+    },
+    nationPolicy: {
+      share: { safety: -1e308, health: -1e308, edu: -1e308, welfare: -1e308, soc: -1e308 },
+      balance: 1e308,
+    },
+    econPolicy: { basicPension: 1e308 },
+    demography: { seoulTfr: 1e308 },
+  });
+  const snapExtremeShare = summarizeSocialProblems(stExtremeShare);
+  assertNoNegZero(snapExtremeShare, 'snapExtremeShare');
+  assert.ok(
+    snapExtremeShare.domains.ems.arrivalMeanMin >= 2.5 && snapExtremeShare.domains.ems.arrivalMeanMin <= 14.0,
+    `EMS arrivalMeanMin collapsed out of bounds: ${snapExtremeShare.domains.ems.arrivalMeanMin}`,
+  );
+  assert.ok(
+    snapExtremeShare.domains.ems.bystanderCprRate >= 0.20 && snapExtremeShare.domains.ems.bystanderCprRate <= 0.68,
+    `EMS bystanderCprRate collapsed out of bounds: ${snapExtremeShare.domains.ems.bystanderCprRate}`,
+  );
+  assert.ok(
+    snapExtremeShare.domains.commute.meanMin >= 16.0 && snapExtremeShare.domains.commute.meanMin <= 75.0,
+    `commute.meanMin collapsed out of bounds: ${snapExtremeShare.domains.commute.meanMin}`,
+  );
+  assert.ok(
+    snapExtremeShare.vulnerabilityIndex >= 0 && snapExtremeShare.vulnerabilityIndex <= 100,
+    `vulnerabilityIndex out of [0, 100]: ${snapExtremeShare.vulnerabilityIndex}`,
+  );
+
   console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, regional shock isolation, hardening, HTTP 200/401)');
 }
 

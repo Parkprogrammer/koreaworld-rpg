@@ -68,7 +68,8 @@ const FALLBACK_GU_ROWS = Object.freeze([
 ]);
 
 function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
+  if (!Number.isFinite(v)) return cleanZero(lo);
+  return cleanZero(v < lo ? lo : v > hi ? hi : v);
 }
 
 function cleanZero(v) {
@@ -487,19 +488,19 @@ function extractPolicyDeltas(ctx) {
   const sShare = sp.share && typeof sp.share === 'object' ? sp.share : {};
   const nShare = np.share && typeof np.share === 'object' ? np.share : {};
 
-  const sSafety = finiteOr(sShare.safety, 0.22);
-  const sHealth = finiteOr(sShare.health, 0.20);
-  const sEdu = finiteOr(sShare.edu, 0.18);
-  const sTransit = finiteOr(sShare.transit, 0.26);
-  const sAdmin = finiteOr(sShare.admin, 0.14);
+  const sSafety = clamp(finiteOr(sShare.safety, 0.22), 0, 1);
+  const sHealth = clamp(finiteOr(sShare.health, 0.20), 0, 1);
+  const sEdu = clamp(finiteOr(sShare.edu, 0.18), 0, 1);
+  const sTransit = clamp(finiteOr(sShare.transit, 0.26), 0, 1);
+  const sAdmin = clamp(finiteOr(sShare.admin, 0.14), 0, 1);
 
-  const nWelfare = finiteOr(nShare.welfare, 0.34);
-  const nHealth = finiteOr(nShare.health, 0.04);
-  const nEdu = finiteOr(nShare.edu, 0.14);
-  const nSafety = finiteOr(nShare.safety, 0.04);
-  const nSoc = finiteOr(nShare.soc, 0.04);
+  const nWelfare = clamp(finiteOr(nShare.welfare, 0.34), 0, 1);
+  const nHealth = clamp(finiteOr(nShare.health, 0.04), 0, 1);
+  const nEdu = clamp(finiteOr(nShare.edu, 0.14), 0, 1);
+  const nSafety = clamp(finiteOr(nShare.safety, 0.04), 0, 1);
+  const nSoc = clamp(finiteOr(nShare.soc, 0.04), 0, 1);
 
-  const basicPension = finiteOr(ep.basicPension, 349700);
+  const basicPension = clamp(finiteOr(ep.basicPension, 349700), 0, 5000000);
   const seoulWelfareDirect = clamp(finiteOr(sp.welfare, 0), -0.5, 1.0);
   const seoulTransitDirect = clamp(finiteOr(sp.transit, 0), -0.5, 1.0);
 
@@ -507,7 +508,7 @@ function extractPolicyDeltas(ctx) {
   const wfh = clamp(finiteOr(sp.wfh, 0), 0, 0.45);
   const equity = clamp(finiteOr(sp.equity, 0), 0, 1);
   const housingLift = sp.housing ? 1 : 0;
-  const balanceDelta = clamp(finiteOr(np.balance, 0.30) - 0.30, -0.30, 0.70);
+  const balanceDelta = clamp(clamp(finiteOr(np.balance, 0.30), 0, 1) - 0.30, -0.30, 0.70);
 
   const safetyDelta = (sSafety - 0.22) * 3.0 + (nSafety - 0.04) * 4.0;
   const healthDelta = (sHealth - 0.20) * 3.0 + (nHealth - 0.04) * 4.5;
@@ -539,7 +540,7 @@ function extractMicroSignals(ctx) {
   const sent = micro.sentiment && typeof micro.sentiment === 'object' ? micro.sentiment : {};
   const mindSample = Math.max(0, Math.floor(finiteOr(sent.sampleCount, 0)));
   const mindLonelyDelta = mindSample > 0
-    ? clamp(finiteOr(sent.lonelyRate, 0.211) - 0.211, -0.20, 0.35)
+    ? clamp(clamp(finiteOr(sent.lonelyRate, 0.211), 0, 1) - 0.211, -0.20, 0.35)
     : 0;
 
   const rawCog = (micro.cognition && typeof micro.cognition === 'object' && finiteOr(micro.cognition.sampleCount, 0) > 0)
@@ -555,12 +556,20 @@ function extractMicroSignals(ctx) {
 
   const helperShare = cogSample > 0 ? clamp(finiteOr(roleShares.neighbor_helper, 0), 0, 1) : 0;
   const careAllyShare = cogSample > 0 ? clamp(finiteOr(roleShares.senior_care_ally, 0), 0, 1) : 0;
-  const mutualAidRaw = civicNorms.mutualAid !== undefined
-    ? finiteOr(civicNorms.mutualAid, 0.5)
-    : finiteOr(rawNorms.mutual_aid, 0.5);
-  const seniorCareRaw = civicNorms.seniorCare !== undefined
-    ? finiteOr(civicNorms.seniorCare, 0.5)
-    : finiteOr(rawNorms.senior_check_in, 0.5);
+  const mutualAidRaw = clamp(
+    civicNorms.mutualAid !== undefined
+      ? finiteOr(civicNorms.mutualAid, 0.5)
+      : finiteOr(rawNorms.mutual_aid, 0.5),
+    0,
+    1,
+  );
+  const seniorCareRaw = clamp(
+    civicNorms.seniorCare !== undefined
+      ? finiteOr(civicNorms.seniorCare, 0.5)
+      : finiteOr(rawNorms.senior_check_in, 0.5),
+    0,
+    1,
+  );
   const mutualAidNorm = cogSample > 0 ? clamp(mutualAidRaw - 0.5, -0.5, 0.5) : 0;
   const seniorCareNorm = cogSample > 0 ? clamp(seniorCareRaw - 0.5, -0.5, 0.5) : 0;
   const civicCareIndex = cogSample > 0
@@ -590,7 +599,7 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
   const sig = extractMicroSignals(ctx);
   const shocks = Array.isArray(ctx?.activeShocks) ? ctx.activeShocks : [];
 
-  const demoTfr = finiteOr(ctx?.demography?.seoulTfr, 0.58);
+  const demoTfr = clamp(finiteOr(ctx?.demography?.seoulTfr, 0.58), 0.1, 10);
   const tfrScaleTarget = clamp(demoTfr / 0.58, 0.85, 1.25);
 
   const alphaShock = 0.25;
