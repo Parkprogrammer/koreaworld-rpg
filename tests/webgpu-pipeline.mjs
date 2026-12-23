@@ -58,6 +58,14 @@ try {
         assert.ok(diff(clean, there) > 1.5, `${mode}: the box in the test is not seen`);
         assert.ok(diff(clean, gone) < .3, `${mode}: a shadow stays behind when its box has left, ${diff(clean, gone)}, still shadows ${keeps ? 'kept' : 'drawn'}`);
       }
+      // The signs turn where they stand, once. Then one goes on turning like a carousel and has to leave the kept ones.
+      const straight = await look(64, () => { api.picture.cascades.keeps = true; api.boards.forEach(b => { b.visible = true; }); });
+      await look(32, () => { api.boards.forEach(b => { b.rotation.y = Math.PI / 2; }); });
+      const turned = await look(32), truly = await look(32, () => { api.picture.cascades.keeps = false; });
+      assert.ok(diff(straight, turned) > .6, `${mode}: the signs in the test do not turn`);
+      assert.ok(diff(turned, truly) < .6, `${mode}: signs turned where they stand and their shadows did not, ${diff(turned, truly)}`);
+      const spun = await cold.evaluate(() => { api.picture.cascades.keeps = true; const [b, other] = api.boards, { still } = api.picture.cascades; api.draw(60, () => { b.rotation.y += .02; }); return [still.has(b), still.has(other)]; });
+      assert.deepEqual(spun, [false, true], `${mode}: a sign that turns all the time is taken for a still one`);
       assert.deepEqual(errors, []); await cold.close();
     }
     for (const [quality, tier] of [['med', 'medium'], ['low', 'phone'], ['high', 'high'], ['ultra', mode === 'webgpu' ? 'top' : 'high']]) {

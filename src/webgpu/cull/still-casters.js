@@ -17,14 +17,15 @@ function standsStill(scene, o) {
 }
 
 // What would show in the map, as numbers. All zero while something above is hidden.
-const now = new Float64Array(9);
+const SIZE = 18, now = new Float64Array(SIZE);
 function look(scene, o) {
   now.fill(0);
   for (let p = o; ; p = p.parent) { if (p === null || p.visible === false) return; if (p === scene) break; }
   const e = o.matrixWorld.elements, { geometry: g } = o;
   now[0] = 1; now[1] = o.count ?? 1; now[2] = o.instanceMatrix?.version ?? o._matricesTexture?.version ?? 0; now[3] = g.id; now[4] = g.index?.version ?? 0;
   if (CITY.test(o.name)) now[4] = scene.onShadowView?.revision() ?? 0;
-  now[5] = e[12]; now[6] = e[13]; now[7] = e[14]; now[8] = o.castShadow ? 1 : 0;
+  now[5] = o.castShadow ? 1 : 0;
+  for (let i = 0; i < 12; i++) now[6 + i] = e[i + (i / 3 | 0)]; // where it is, how it is turned and how large
 }
 
 export class StillCasters {
@@ -42,7 +43,7 @@ export class StillCasters {
         const c = this.calls.get(o);
         if (c && this.tick - c.tick > CALM) c.times = 0;
         if (c && c.times >= RESTLESS || !standsStill(scene, o)) continue;
-        this.marks.set(o, had.get(o) || new Float64Array(9));
+        this.marks.set(o, had.get(o) || new Float64Array(SIZE));
         this.city ||= CITY.test(o.name);
       }
       for (const [o, was] of had) if (was[0] && !this.marks.has(o)) this.stamp++;
@@ -50,7 +51,7 @@ export class StillCasters {
     for (const [o, was] of this.marks) {
       look(scene, o);
       let same = true;
-      for (let i = 0; i < 9; i++) if (was[i] !== now[i]) { same = false; break; }
+      for (let i = 0; i < SIZE; i++) if (was[i] !== now[i]) { same = false; break; }
       if (same) continue;
       if (was[0] && now[0] && !CITY.test(o.name)) {
         const c = this.calls.get(o) || { times: 0, tick: -1e9 };
