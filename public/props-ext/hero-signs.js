@@ -115,7 +115,7 @@ export function litBays(bays, rates) {
     const t = b.area / (c.area += b.area);
     for (const a of ['x', 'y', 'z']) c[a] += (b[a] - c[a]) * t;
   }
-  return [...cells.values()].map(c => [c.x, c.z, c.y + 2.9, '', 0, c.nx, c.nz, 1, Math.min(1, c.area / 12), 1, true]);
+  return [...cells.values()].map(c => [c.x, c.z, c.y + 2.9, '', 0, c.nx, c.nz, 1, 1.2 * Math.min(1, c.area / 12), 1.3, true]);
 }
 
 // Upright and level bars of one bare window: offsets from its centre, half sizes, in metres.
