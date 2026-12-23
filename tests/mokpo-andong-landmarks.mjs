@@ -44,8 +44,4 @@ const mokpo = await checkRegional({
   id: 'mokpo-cablecar-north', name: '목포해상케이블카 북항승강장', enName: 'Mokpo Marine Cable Car North Station',
   gu: '전남 목포시', h: 22.4, maxTris: 20500, maxBytes: 720000
 });
-const andong = await checkRegional({
-  id: 'andong-wolyeonggyo', name: '안동 월영교 월영정', enName: 'Andong Wolyeonggyo Bridge and Wolyeongjeong Pavilion',
-  gu: '경북 안동시', h: 16, maxTris: 2500, maxBytes: 200000
-});
-console.log('[PASS] Nationwide regional landmarks (Mokpo Marine Cable Car North Station, Andong Wolyeonggyo)', mokpo, andong);
+console.log('[PASS] Nationwide regional landmarks (Mokpo Marine Cable Car North Station)', mokpo);

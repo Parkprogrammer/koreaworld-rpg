@@ -54,70 +54,6 @@
       "category": "cathedral",
       "variant": "cathedral",
       "hero": {
-        "id": "daegu-gyesan-cathedral",
-        "name": "대구 계산성당",
-        "gu": "대구 중구",
-        "lat": 35.8685,
-        "lon": 128.5877,
-        "h": 29.64,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 47.55,
-      "meta": {
-        "id": "daegu-gyesan-cathedral",
-        "r": 23,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-historic-cathedral.glb",
-        "ry": 1.57,
-        "scale": 1.04,
-        "coll": [
-          [
-            -6.19,
-            6.19,
-            -15.5,
-            7.8,
-            16.6
-          ],
-          [
-            -8.53,
-            8.53,
-            -6.55,
-            -1.14,
-            14.82
-          ],
-          [
-            -2.7,
-            2.7,
-            3.22,
-            8.58,
-            29.64
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.8685,
-        128.5877,
-        26,
-        "대구 계산성당"
-      ],
-      "i18n": {
-        "대구 계산성당": "Daegu Gyesan Cathedral",
-        "대구 중구": "Jung-gu, Daegu"
-      }
-    },
-    {
-      "category": "cathedral",
-      "variant": "cathedral",
-      "hero": {
         "id": "incheon-dapdong-cathedral",
         "name": "인천 답동성당",
         "gu": "인천 중구",
@@ -1186,5 +1122,8 @@
         "제주 제주시": "Jeju City, Jeju"
       }
     }
-  ]
+  ],
+  "own": {
+    "daegu-gyesan-cathedral": "cathedral"
+  }
 }

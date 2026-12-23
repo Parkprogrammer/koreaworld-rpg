@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk, decodeHLOD, encodeHLOD, BFLAG_GLASS } from '../src/chunk-format.js';
+import { markFittedBlock } from './lib/skyline-lots.mjs';
 import { monacoPlan } from './lib/monaco-plan.mjs';
 import { heightAt } from './bake-props.mjs';
 
@@ -246,13 +247,14 @@ function plan(i, rows, center) {
   const roof = Math.max(Math.min(sum/n, heightAt(cx,cz)) + h, crest + 2.6);
   return { cx, cz, ring, street, h, top: roof - base };
 }
-const lots = {}, hosts = {}, owners = {};
+const lots = {}, hosts = {}, owners = {}, parcels = {};
 for (const [key, indices, alias, center] of sections) {
   const rows = checkLots(key.replace(',', '_'), indices);
   for (const i of indices.keys()) {
     const id = alias(i);
     assert.ok(!hosts[id], 'Repeated lot ' + id);
     hosts[id] = rows[i];
+    parcels[id] = key + '#' + i;
     owners[id] = center(i);
     lots[id] = plan(i, rows, owners[id]);
   }
@@ -477,7 +479,7 @@ for (const [key, indices, alias] of sections) {
 const mounts = {
   1109: {0:46}, 1110: {5:29}, 1111: {3:74},
   1113: {3:106}, 1115: {16:12,18:36}, 1116: {2:28},
-  1117: {11:80}, 1120: {4:75}, 1121: {5:12,9:34}, 1825: {1:71,4:20,5:20},
+  1117: {11:80}, 1120: {4:75}, 1121: {5:12,9:34}, 1825: {1:71,4:20,5:20,6:20},
   7: { 15:86, 19:21, 20:13, 21:21, 23:21 },
   38: { 9:36, 15:33 }, 43: { 5:20 },
   321: { 4:35, 5:30 }, 318: { 4:26 }, 257: { 1:74 }, 255: { 19:39, 4:24 },
@@ -554,6 +556,7 @@ for (const i of [30, 106, 110, 1119]) {
   const x = (Math.max(...xs) + Math.min(...xs)) / 2;
   const z = (Math.max(...zs) + Math.min(...zs)) / 2;
   const cx = (owners[i].lon-lon)*kx + c*x + s*z, cz = (lat-owners[i].lat)*kz - s*x + c*z;
+  markFittedBlock(manifest.hlod, blocks, parcels[i], hosts[i], cx, cz);
   const hits = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < 6);
   if (!hits.length) {
     blocks.push({ cx, cz, h: site.h, kind: 3,
