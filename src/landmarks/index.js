@@ -1927,8 +1927,8 @@ export function* landmarkSteps({
   const platE = entries.filter(e => e.plat);
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
-    for (const e of platE) {
-      const lx = x - e.x, lz = z - e.z;
+    for (let index = 0; index < platE.length; index++) {
+      const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
