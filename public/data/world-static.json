@@ -65098,35 +65098,6 @@
       ]
     },
     {
-      "id": "daegu-modern-history-museum",
-      "name": "대구근대역사관",
-      "gu": "대구 중구",
-      "lat": 35.871764,
-      "lon": 128.591126,
-      "h": 12.8,
-      "exclusionRadius": 23,
-      "kr": 1,
-      "est": 1,
-      "exclusionPoly": [
-        [
-          35.871911,
-          128.59097
-        ],
-        [
-          35.871927,
-          128.59125
-        ],
-        [
-          35.871616,
-          128.591279
-        ],
-        [
-          35.8716,
-          128.590998
-        ]
-      ]
-    },
-    {
       "id": "daegu-old-jeil-church",
       "name": "대구제일교회 옛 예배당",
       "gu": "대구 중구",
@@ -65157,7 +65128,7 @@
     },
     {
       "id": "daegu-switzer-house",
-      "name": "대구 청라언덕 선교사 스윗즈 주택",
+      "name": "대구 청라언덕 스윗즈 주택",
       "gu": "대구 중구",
       "lat": 35.86758,
       "lon": 128.584972,
@@ -67953,7 +67924,6 @@
     "cheongdo-unmunsa": 215.4,
     "chilgok-gasil-church": 37.8,
     "daegu-gyeongsang-gamyeong": 47.26,
-    "daegu-modern-history-museum": 48.01,
     "daegu-old-jeil-church": 46.9,
     "daegu-switzer-house": 56.55,
     "geochang-suseungdae-gwansuru": 294,

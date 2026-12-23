@@ -20,8 +20,12 @@ const MODELS = {
   'daegu-old-jeil-church': 'church',
   'gyeongsan-gatbawi': 'gatbawi',
 };
+// The old town centre holds many models in one view, so these draw in one call.
+const ONE_DRAW = new Set(['daegu-gyeongsang-gamyeong', 'daegu-old-jeil-church', 'daegu-switzer-house']);
 const want = process.argv.slice(2);
 for (const id of want.length ? want : Object.keys(MODELS)) {
   const { build } = await import(`./lib/r6-daegu/${MODELS[id]}.mjs`);
-  console.log(JSON.stringify(await exportLeveled(build(), id)));
+  const levels = build();
+  if (ONE_DRAW.has(id)) levels.b.flat = 'all';
+  console.log(JSON.stringify(await exportLeveled(levels, id)));
 }
