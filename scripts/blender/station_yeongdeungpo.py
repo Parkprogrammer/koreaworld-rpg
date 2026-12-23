@@ -328,18 +328,19 @@ def concourse(u, v, w, text, columns):
 
 
 def capitals(columns, u, v, w):
-    # The railway layer draws 90 cm square piers on the map axes. Collars hang
-    # from the lining, so they never float if a pier gives way to a road.
+    # The railway layer draws 90 cm square piers on the map axes. These drop
+    # panels stay in the 40 cm ceiling zone and hang from the lining, so they
+    # never float if a pier gives way to a road.
     east = Plane(lambda x,y,z: (x,y,z))
     for a,b in columns:
         if abs(a-u) > w/2-1 or not v+16.4 < b < 39:
             continue
         x,_,z = world(a,0,b)
-        for y,h,size,color in ((8.42,.75,1.26,0x8f979a),(8.17,.25,1.09,RAIL)):
+        for y,h,size,color in ((8.99,.19,1.42,0x8f979a),(8.9,.09,1.22,RAIL)):
             east.box(metal,x,y,z,size,h,size,color)
         for sx,sz in ((1,0),(-1,0),(0,1),(0,-1)):
-            q = Plane(lambda x,y,z: (x,y,z),x+sx*.63,z+sz*.63,sz,-sx)
-            q.panel(warm,-.5,.5,8.47,8.53,.02,GLOW)
+            q = Plane(lambda x,y,z: (x,y,z),x+sx*.71,z+sz*.71,sz,-sx)
+            q.panel(warm,-.55,.55,9.03,9.08,.02,GLOW)
 
 
 def doorway(p, x, w, *, steps=False, label=None):
