@@ -1,7 +1,7 @@
 // Merge train: who may board, how a failing group is narrowed down, and that joined commits keep every PR.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
@@ -166,6 +166,28 @@ try {
   assert.equal(git('rev-parse', t.tip + '~2'), base, 'main only moves forward');
   assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
+
+  // Shared lists keep the entries of both PRs. A made group that both changed stays as the earlier one has it, whole.
+  const list = entries => JSON.stringify({ version: 1, meta: entries }).replace('"Z"', '-0'), meta = 'public/data/landmarks-meta.json';
+  const page = (count, stamp, hand = '') => `<h1>${hand}</h1>\n<p>one\n<p>two\n<span data-atlas-count>${count}</span>\n<script src="atlas.js?v=${stamp}"></script>\n`;
+  const sheet = (names, cols, hand = 'old') => `// ${hand}\nconst names = ${JSON.stringify(names)};\nconst cols = ${cols};\nconst rows = 1;\n`;
+  const made = (names, cols, stamp, hand) => ({ 'public/project/img/landmarks.webp': 'small' + stamp, 'public/project/img/landmarks-full.webp': 'full' + stamp,
+    'public/project/atlas.js': sheet(names, cols), 'public/project/index.html': page(names.length, stamp, hand), 'public/project/tour.html': page(names.length, stamp),
+    'public/data/repo-context.json': '{"n":' + names.length + '}' });
+  for (const folder of ['public/data', 'public/project/img']) mkdirSync(folder, { recursive: true });
+  git('checkout', '-q', 'main');
+  const first = { id: 'a', y: 'Z' }, lists = commit({ [meta]: list([first]), ...made(['a'], 1, 'aa') });
+  const add = (number, files) => { git('checkout', '-q', '--detach', lists); return { number, title: 'T' + number, head: { sha: commit(files), label: 'o:b' + number } }; };
+  const p5 = add(5, { [meta]: list([first, { id: 'b', r: 1 }]), ...made(['a', 'b'], 2, 'bb') });
+  const p6 = add(6, { [meta]: list([first, { id: 'c' }]), ...made(['a', 'c'], 3, 'cc', 'by hand') });
+  const p7 = add(7, { [meta]: list([{ id: 'a', y: 1 }, { id: 'b', r: 2 }]) }), p8 = add(8, { 'public/project/atlas.js': sheet(['a'], 1, 'new') });
+  const p9 = add(9, { [meta]: list([first, { id: 'd' }]), 'public/project/index.html': page(1, 'aa', 'other') });
+  const joined = assemble(lists, [p5, p6, p7, p8, p9]);
+  assert.deepEqual([joined.aboard, joined.later, joined.alone].map(l => l.map(p => p.number)), [[5, 6, 8], [7, 9], []]);
+  const at = file => execFileSync('git', ['show', joined.tip + ':' + file], { encoding: 'utf8' });
+  assert.equal(at(meta), '{"version":1,"meta":[{"id":"a","y":-0},{"id":"b","r":1},{"id":"c"}]}', 'both entries, digits as written');
+  for (const [file, text] of Object.entries(made(['a', 'b'], 2, 'bb', 'by hand')))
+    assert.equal(at(file), file.endsWith('atlas.js') ? sheet(['a', 'b'], 2, 'new') : text, file + ' is the first PR\'s, with what the others wrote by hand');
 } finally {
   process.chdir(start);
   rmSync(dir, { recursive: true, force: true });
