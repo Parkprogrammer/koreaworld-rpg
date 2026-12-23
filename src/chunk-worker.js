@@ -396,7 +396,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4, p = 2) => onRoad(mx + nx * d, mz + nz * d, p, c);
         if ((k != 2 || fr(4, 3) || fr(10, 3) || (RS ? open : hr(11, 11) < .22)) && (fr(4) || fr(10) || fr(16, 4, 1) ||
           // Behind a wide pavement, with nothing in between.
-          fr(22, 4) && ![4, 9, 14].some(d => inB(mx + nx * d, mz + nz * d)))) {
+          // Seoul City Tower has six street-facing shops. Across the plaza
+          // the 22 m probe would add a storefront behind the glass on edge 9.
+          fr(22, 4) && !(atCh([-1, 2]) && bIdx == 320) &&
+          ![4, 9, 14].some(d => inB(mx + nx * d, mz + nz * d)))) {
           // Anchor the door to the street-facing wall. A large building's
           // centre can sit a storey above or below its downhill shops.
           // Keep up to 2.6 m of clearance under low roofs. Compress the
