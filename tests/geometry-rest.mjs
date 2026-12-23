@@ -28,7 +28,8 @@ try {
     globalThis.__game = { renderer };
     const camera = new T.PerspectiveCamera(50, 1, .1, 10), scene = new T.Scene(); camera.position.set(1, 1, 3); camera.lookAt(0, 0, 0);
     const g = new T.TorusKnotGeometry(.6, .2, 90, 12), h = new T.BoxGeometry(.5, .5, .5, 14, 14, 14), small = new T.BoxGeometry(.2, .2, .2), mat = new T.MeshNormalMaterial();
-    const box = new T.Mesh(h, mat); box.position.set(-.9, .8, 0); scene.add(new T.Mesh(g, mat), box, new T.Mesh(small, mat));
+    h.setAttribute('color', new T.BufferAttribute(Float32Array.from({ length: h.attributes.position.count * 3 }, (_, i) => i * 29 % 97 / 96), 3));
+    const box = new T.Mesh(h, new T.MeshBasicMaterial({ vertexColors: true })); box.position.set(-.9, .8, 0); scene.add(new T.Mesh(g, mat), box, new T.Mesh(small, mat));
     const packed = new T.BufferGeometry(), ib = new T.InterleavedBuffer(new Float32Array(1200).map((_, i) => Math.sin(i * 7) * .4), 3);
     packed.setAttribute('position', new T.InterleavedBufferAttribute(ib, 3, 0)); const cloud = new T.Points(packed, new T.PointsMaterial({ size: .1 })); cloud.position.set(-.8, -.8, 0); scene.add(cloud);
     const bytes = (n, k) => Uint8Array.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 255 : i * k % 251), flat = new T.DataTexture(bytes(64, 37), 8, 8), deep = new T.DataArrayTexture(bytes(128, 53), 8, 8, 2);
@@ -40,8 +41,10 @@ try {
     const until = async f => { const t = performance.now(); while (!f()) { if (performance.now() - t > 20000) return false; await new Promise(r => setTimeout(r, 15)); } return true; };
     const parts = [...[g, h].flatMap(x => [...Object.values(x.attributes), x.index]), ib];
     const rests = () => until(() => parts.every(a => a._a === null) && !flat.image.data && !deep.image.data);
-    const copy = parts.map(a => a.array.slice()), equal = () => parts.every((a, i) => { const x = a.array; return x.constructor === copy[i].constructor && x.length === copy[i].length && x.every((v, k) => v === copy[i][k]); });
+    const normals = new Set([g.attributes.normal, h.attributes.normal]); // the card holds normals and colours rounded (vite-three-lean.mjs)
+    const copy = parts.map(a => a.array.slice()), equal = () => parts.every((a, i) => { const x = a.array; return x.constructor === copy[i].constructor && x.length === copy[i].length && x.every((v, k) => Math.abs(v - copy[i][k]) <= (normals.has(a) ? .001 : a === h.attributes.color ? 8e-6 : 0)); });
     const want = shot(), res = { rests: await rests(), small: small.attributes.position._a !== null, same: shot() === want, back: [] };
+    await new Promise(r => setTimeout(r, 50)); gc(); // nobody holds the arrays any more, the card has to give them back
     res.read = equal() && shot() === want && await rests(); // everyone gets the numbers, then they rest again
     // Someone who kept the array writes into it while the attribute rests: the same array comes back, and the change arrives.
     const p = h.attributes.position, held = p.array, kept = held.slice();

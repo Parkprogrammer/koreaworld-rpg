@@ -100,6 +100,10 @@ Until it is complete, the new renderer only exists as a separate build. The defa
 50. A small extra renderer (exhibits) is not ready when it is first drawn, and asks for smooth edges itself. `renderer.js` keeps the last request and draws it once the device is there.
 51. `quick.js` draws an object that Three has drawn before without asking Three again. It compares position, shape, copies, material and sky itself, writes only the values that differ and hands everything else back. All objects go through Three once in 32 pictures. Something that changes without a version, a new texture object or a value read by a node is seen only then. A material that has been the same for nine pictures is compared in every fourth one. `__koopRenderer.picture.quick.off = true` switches it off, and `tests/webgpu-pipeline.mjs` compares both ways.
 52. Shadow boxes use a short list of casters (`cull/casters.js`), looked up again every seventh box and whenever the scene has more or fewer direct parts. `castShadow` switched on deep inside a group shows up to seven boxes later.
+53. On phones finished pictures become ASTC blocks on the card (`pack.js`, `?texpack=0` keeps them whole). The texture behind a picture is then another one, so never keep `backend.get(texture).texture`. A picture that code paints in parts must have `source.dataReady = false`, or its blocks cannot be painted.
+54. The buffer of an instanced mesh holds only the copies that are drawn (`memory.js`). It is replaced when `count` grows, so never keep it either. An attribute whose `onUpload` keeps the array sets `keepsArray = true`, others with an `onUpload` stay whole.
+55. Whole numbers of 8 and 16 bits stay small when a point fills whole groups of four bytes. Rooms for more than 1,024 copies start empty in this build too, and an empty matrix counts as the identity.
+56. `picture-stream.js` treats both renderers alike. `renderer.texPack.now(texture, skip)` in `pack.js` answers as in `lib/tex-pack.js`: it packs a picture that was just sent, without its finest levels. After it the texture on the card is smaller than its image, so read sizes from the card.
 
 ### Devices that cannot run it
 
