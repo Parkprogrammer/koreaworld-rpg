@@ -6,6 +6,7 @@ import { sample } from './facade-relief.js';
 import { shopFronts, HEIGHT, boardDepth } from './shop-frames.js';
 
 export const REACH = 150;
+export const STORE = [2.73, 3.43]; // half width and height of seoul-convenience-front.glb in metres
 const MIDDLE = 3.64, LETTER = .5; // metres above the foot of the shop front
 // Room picture -> words. The same order of shares as "Tenant unknown" in data/shaders/streamer-shaders/shop.1.1.glsl.
 export const ROOMS = [[.17, 8], [.29, 0], [.39, 9], [.45, 2], [.51, 6], [.55, 4], [.60, 7], [.65, 10], [.69, 11], [.72, 5]];
@@ -39,6 +40,16 @@ export function gap(a, b, taken) {
     from = Math.max(from, q);
   }
   return best;
+}
+
+// Convenience store fronts stand over the shop's own board. Their boards in the layout of the street signs' rects.
+export function storeFronts(mesh, px, pz) {
+  const out = [], M = mesh?.instanceMatrix?.array;
+  for (let i = 0; i < (M && mesh.count); i++) {
+    const at = i * 16, x = M[at + 12], y = M[at + 13], z = M[at + 14], sx = Math.hypot(M[at], M[at + 2]), sz = Math.hypot(M[at + 8], M[at + 10]);
+    if (Math.hypot(x - px, z - pz) < REACH + 12) out.push(x, z, y, y + STORE[1], STORE[0] * sx, M[at + 8] / sz, M[at + 10] / sz);
+  }
+  return out;
 }
 
 // write(x, z, nx, nz, distance, word, width, y, letter height, dark board)
