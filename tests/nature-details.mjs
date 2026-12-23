@@ -50,6 +50,22 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
   }
   assert.ok(n > 600, `${n} solids`); console.log(`[PASS] han-bridge.js: ${n} solids, every footway stays open`);
 }
+// small parks: nothing solid on the way in from the street, on a tree or outside the park; parks differ from each other; open squares stay open
+if (!only || only === 'play-parks') {
+  const m = await import('../public/nature/play-parks.js'), env = { H: () => 20, free: () => true, road: () => null, winter: true, json: async p => J(p) }, all = [...(await m.load(env)).values()].flat(), kinds = {}, sets = new Set();
+  assert.ok(!all.some(s => /광장|테니스장|옥상|탑골/.test(s.nm) && s.rest)); let ways = 0, n = 0;
+  const pip = (x, z, P) => { let c = false; for (let i = 0, k = P.length / 2, j = k - 1; i < k; j = i++) if ((P[i * 2 + 1] > z) !== (P[j * 2 + 1] > z) && x < (P[j * 2] - P[i * 2]) * (z - P[i * 2 + 1]) / (P[j * 2 + 1] - P[i * 2 + 1]) + P[i * 2]) c = !c; return c; };
+  for (const s0 of all.filter((_, i) => i % 9 === 0)) {
+    const taken = [], s = { ...s0, taken }, solid = []; for (let x = Math.ceil(s.x0 / 17) * 17; x < s.x1; x += 17) for (let z = Math.ceil(s.z0 / 17) * 17; z < s.z1; z += 17) if (pip(x, z, s.P)) taken.push([x, z, 3]);
+    for (const _ of m.build(s, env, { far: sculpt(), near: sculpt(), text() {}, path() {}, solid(...a) { solid.push(a); } }));
+    if (!s.kinds) continue; n++; sets.add(s.kinds.join()); for (const k of s.kinds) kinds[k] = (kinds[k] || 0) + 1; if (s.way) ways++;
+    for (const [x, z, r] of solid) {
+      assert.ok(pip(x, z, s.P), `${s.k}: a solid outside the park`); for (const t of taken) assert.ok(Math.hypot(t[0] - x, t[1] - z) > r + .25, `${s.k}: a solid on a tree`);
+      for (const [a, b] of (s.way || []).slice(0, -1)) assert.ok(Math.hypot(a - x, b - z) > r + .4, `${s.k}: a solid of ${r} m on the way in, ${Math.hypot(a - x, b - z).toFixed(2)} m from its middle`);
+    }
+  }
+  assert.ok(ways > n * .6, `${ways} of ${n} parks have a way in`); assert.ok(Object.keys(kinds).length === 9 && sets.size > 40, `kinds ${JSON.stringify(kinds)}, ${sets.size} mixes`); console.log(`[PASS] small parks: ${n} laid out, ${ways} with a way in, ${sets.size} mixes, ${JSON.stringify(kinds)}`);
+}
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
 globalThis.location ??= { search: '' };
 for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field)\.js$/.test(f) && (!only || f === only + '.js'))) {
