@@ -9,6 +9,8 @@ jambs, revolving doors and suspended canopies. See 111.jpg for the lit crown.
 Facade dimensions, rear, podium terraces adapted to game DEM, and lit office
 pattern are estimates. Keep the existing colliders, far shape and 208.15 m
 tip above the local datum. No reference imagery is embedded.
+Satellite pictures (view only) give the grey green glass, the pale steps that
+cut the sloping roof in three and the terrace roofs of the south annex.
 Run blender -b -t 1 --python-exit-code 1 -P scripts/blender/gen_hero_gfc_tower.py
 then node scripts/compress-heroes.mjs public/models/heroes/gfc-tower.glb
 """
@@ -88,12 +90,12 @@ def portal(t, wall, floor, bays):
     wall.block(t.stone, 0, 2*half+3.95, -3.5, floor, -.1, 2.03, 0x52565B)
 
 
-def pavilion(t, x, z):
+def pavilion(t, x, z, floor):
     # Faceted corner lifts with a hipped skylight. The lower portions
     # sink into their podium, avoiding separate floating foundations.
     def ring(r, y):
         return [(x+r*sin(tau*i/8), y, z+r*cos(tau*i/8)) for i in range(8)]
-    bottom, top, roof = ring(5.1, 1.), ring(5.1, 18.8), ring(2.1, 23.5)
+    bottom, top, roof = ring(5.1, floor-.1), ring(5.1, 18.8), ring(2.1, 23.5)
     for i in range(8):
         j = i-1
         t.glass.face([bottom[j], bottom[i], top[i], top[j]], 0x1B303B, 0x618390)
@@ -101,6 +103,8 @@ def pavilion(t, x, z):
         t.metal.rod(top[i], roof[i], .10, TRIM)
         t.metal.rod(bottom[i], top[i], .15, TRIM)
         for y in [5.8, 9., 12.2, 15.4, 18.6]:
+            if y < floor:
+                continue
             a, b = ring(5.25, y), ring(5.25, y+.27)
             t.metal.face([a[j], a[i], b[i], b[j]], GRANITE, TRIM)
     t.metal.face(roof, TRIM)
@@ -121,13 +125,13 @@ def podium(t):
         portal(t, edge, floor, 2)
         edge.block(t.stone, 0, 31., -3.5, floor-.04, 1.97, 6.03, GRANITE)
         for z in [-26.6, 12.8]:
-            pavilion(t, sign*33.25, z)
+            pavilion(t, sign*33.25, z, floor)
             t.stone.box(sign*33.25, z, 10.4, 10.4, -3.5, floor, 0x42494C)
         front.block(t.stone, sign*25.4, 6.72, -3.4, 23.98, -.06, 1.1, GRANITE)
         for j in range(7):
             h = floor+j*2.11
             front.panel(t.metal, sign*25.4-3.28, sign*25.4+3.28, h, h+.1, 0x454950, off=1.14)
-    t.stone.box(0, 24.5, 30.8, 20.25, -3.5, 23.8, GRANITE)
+    annex(t)
     for w in walls(0, 24.5, 30.8, 20.25):
         if w.side == 'N':
             continue
@@ -137,6 +141,49 @@ def podium(t):
             w.panel(t.glass, x-2.12, x+2.12, 6.4, 20.74, 0x223540, 0x4D6D7A, .06)
         for h in [10., 13.6, 17.2, 20.8]:
             w.block(t.metal, 0, w.width, h, h+.24, -.04, .19, TRIM)
+
+
+def annex(t):
+    """South annex: walls to a parapet at 23.8 m with sunk roof terraces inside it."""
+    x0, x1, z0, z1, roof, top = -15.4, 15.4, 14.375, 34.625, 22.6, 23.8
+    for w in walls(0, 24.5, 30.8, 20.25):
+        if w.side == 'N':
+            continue
+        h = w.width/2
+        w.panel(t.stone, -h, h, -3.5, top, 0x6E7174, 0x8A8C8B)
+        p = w.at
+        t.stone.face([p(-h, top), p(h, top), p(h-.6, top, -.6), p(-h+.6, top, -.6)], TRIM)
+        t.stone.face([p(h-.6, roof, -.6), p(-h+.6, roof, -.6), p(-h+.6, top, -.6), p(h-.6, top, -.6)], 0x74777A)
+        for y in [-1.4, .2, 1.8, 3.4, 5.0]:
+            w.panel(t.stone, -h, h, y, y+.09, 0x3C4044, off=.03)
+        n = 6 if w.side == 'S' else 4
+        for j in range(n+1):
+            u = (j-n/2)*w.width/n
+            w.panel(t.stone, max(-h, u-.42), min(h, u+.42), 5.6, 21.2, 0x95968F, off=.13)
+
+    def floor(a, b, c, d, y, colour):
+        t.stone.face([(b, y, c), (a, y, c), (a, y, d), (b, y, d)], colour)
+    floor(x0, x1, z0, z1, roof, 0x8B8273)
+    # planted strips, timber deck and the long skylight between them
+    floor(-14, -8.6, 16, 23.6, roof+.06, 0x55694C)
+    floor(8, 14.2, 25.5, 33.4, roof+.06, 0x55694C)
+    floor(-14, -2, 27, 33.4, roof+.06, 0x9C8468)
+    t.glass.box(0, 21., 12., 7., roof, roof+.75, 0x3E5658)
+    for i in range(6):
+        t.metal.box(-5+i*2, 21., .14, 7.1, roof+.7, roof+.84, TRIM)
+    t.metal.box(11., 18.6, 5., 3.4, roof, 23.6, 0x7B8081)
+
+
+def back(t):
+    """Granite joints and windows on the podium wall beside the annex."""
+    w = Wall(0, 13.35, 'S', 65.4)
+    for a, b in [(-26.4, -16.4), (16.4, 26.4)]:
+        for y in [8.4, 12.6, 16.8, 21.]:
+            w.panel(t.stone, a, b, y, y+.12, 0x34393D, off=.03)
+        for y in [9.2, 13.4, 17.6]:
+            for i in range(3):
+                u = a+.5+i*3.15
+                w.panel(t.glass, u, u+2.7, y, y+2.6, 0x223238, 0x4F686C, .05)
 
 
 def crown(t):
@@ -179,6 +226,12 @@ def crown(t):
                     return (x*1.005, h, (z+7)*1.005-7)
                 t.cool.face([point(y+2.63, .16), point(y+2.63, .84),
                              point(y+2.94, .84), point(y+2.94, .16)], 0xA0BBCE)
+    # Pale steps cut the roof in three, seen clearly from above.
+    for y in [182.0, 191.6]:
+        d = 9.*(y-172.4)/25.6
+        a, b = [ring(h, 31.7-d, 21.3-d) for h in (y, y+.75)]
+        strip(t.metal, a, b, 0xC9C8C0, 0xD6D5CC)
+        t.metal.face(b, 0xD6D5CC)
     for i in range(4):
         t.metal.rod(slope(172.4)[i], slope(198.)[i], .18, TRIM)
     t.metal.box(0, -7, 44., 23.2, 198., 201.1, 0x252B32)
@@ -206,4 +259,8 @@ if __name__ == '__main__':
         model.office(wall, rng, 24.68, 165., 35, grid=7 if wall.dz else 4)
     model.metal.box(0, -7, 67.45, 44.43, 164.84, 165.08, GRANITE)
     crown(model)
+    back(model)
+    # The shared palette is a saturated blue. The real glass is a grey green.
+    for batch in (model.glass, model.cool, model.warm):
+        batch.colours = [(c[0]*.8+c[1]*.22, c[1]*.84, c[2]*.6+c[0]*.05, 1.) if c[2] > c[0]*1.25 else c for c in batch.colours]
     model.export('gfc-tower')
