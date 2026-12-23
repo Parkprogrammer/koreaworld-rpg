@@ -1,6 +1,5 @@
 // 부산 영화의전당과 광주 국립아시아문화전당(ACC) 문화 랜드마크 외장.
 // 부산 영화의전당: 부산 해운대구 수영강변대로 120 (35.1712, 129.1271), 높이 약 35m (더블콘 기둥과 대형 캔틸레버 빅루프, 야간 LED 천장).
-// 국립아시아문화전당(ACC): 광주 동구 문화전당로 38 (35.1467, 126.9204), 높이 약 18m (빛의 숲 채광정 유리 파사드, 알루미늄 지붕과 스카이워크).
 // 위치와 대표 높이는 공개 기록 기준이며, 평면 치수, 창 분할, 패널 색, 야간 조명은 추정(approxFacade, approxDims, est: 1).
 import { Document, NodeIO } from '@gltf-transform/core';
 import { Color } from 'three';
@@ -154,53 +153,6 @@ async function buildBusanCinemaCenter() {
   console.log('Generated public/models/heroes/busan-cinema-center.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
-// 2. 광주 국립아시아문화전당 (ACC, 18.0m, 빛의 숲 채광정, 알루미늄 파빌리온, 스카이워크, 야간 채광창)
-async function buildGwangjuAcc() {
-  const buckets = [[], []];
-  const alumA = '#cfd5db', alumB = '#bdc4cc', roofGrey = '#8e969e';
-  const stonePlaza = '#9c9890', greenRoof = '#5f7a58', glass = '#2e5569';
-
-  // 1) 외부 광장 기단과 중앙 채광정 둘레 테라스 (0 ~ 4.5m)
-  // 북측, 남측, 서측, 동측 4개 테라스가 중앙 채광정(-18..+18, -11..+11)을 둘러싼다
-  addBox(buckets, 0, -38, 38, 0, 4.5, -26, -11, stonePlaza, greenRoof);
-  addBox(buckets, 0, -38, 38, 0, 4.5, 11, 26, stonePlaza, greenRoof);
-  addBox(buckets, 0, -38, -18, 0, 4.5, -11, 11, stonePlaza, '#aba79e');
-  addBox(buckets, 0, 18, 38, 0, 4.5, -11, 11, stonePlaza, '#aba79e');
-  // 중앙 채광정 바닥 (y = 0.2m)
-  addQuad(buckets, 0, [-18, 0.2, 11], [18, 0.2, 11], [18, 0.2, -11], [-18, 0.2, -11], '#7c7872');
-
-  // 2) 서측과 동측 알루미늄/유리 문화 파빌리온 (y = 4.5 ~ 16.5m)
-  addBox(buckets, 0, -35, -19, 4.5, 16.5, -19, 19, alumA, roofGrey);
-  addBox(buckets, 0, 19, 35, 4.5, 15.8, -19, 19, alumB, roofGrey);
-  // 파빌리온 유리 파사드와 수직 루버
-  for (const [xFace, dir] of [[-18.85, 1], [18.85, -1]]) {
-    const zA = dir > 0 ? 17 : -17, zB = dir > 0 ? -17 : 17;
-    addQuad(buckets, 0, [xFace, 5.2, zA], [xFace, 5.2, zB], [xFace, 14.8, zB], [xFace, 14.8, zA], glass);
-    addQuad(buckets, 1, [xFace + dir * 0.08, 6.2, zA * 0.88], [xFace + dir * 0.08, 6.2, zB * 0.88], [xFace + dir * 0.08, 13.8, zB * 0.88], [xFace + dir * 0.08, 13.8, zA * 0.88], '#f2dfb8');
-  }
-  // 서측/동측 지붕 캔틸레버 알루미늄 처마 (y = 16.5 ~ 18.0m)
-  addBox(buckets, 0, -37, -17, 16.5, 18.0, -21, 21, '#dce1e6', '#a4acb4');
-  addBox(buckets, 0, 17, 37, 15.8, 17.2, -21, 21, '#d6dce2', '#a4acb4');
-
-  // 3) 중앙 채광정을 가로지르는 유리 스카이워크 브리지 (x = -19..+19, y = 10.2..14.0m)
-  addBox(buckets, 0, -19, 19, 10.2, 11.0, -3.2, 3.2, alumA, '#9ba3ab');
-  addBox(buckets, 0, -19, 19, 13.4, 14.2, -3.4, 3.4, alumA, roofGrey);
-  addQuad(buckets, 0, [-19, 11.0, 3.1], [19, 11.0, 3.1], [19, 13.4, 3.1], [-19, 13.4, 3.1], glass);
-  addQuad(buckets, 0, [19, 11.0, -3.1], [-19, 11.0, -3.1], [-19, 13.4, -3.1], [19, 13.4, -3.1], glass);
-  addQuad(buckets, 1, [-17, 11.4, 3.18], [17, 11.4, 3.18], [17, 13.0, 3.18], [-17, 13.0, 3.18], '#f5e4c2');
-  addQuad(buckets, 1, [17, 11.4, -3.18], [-17, 11.4, -3.18], [-17, 13.0, -3.18], [17, 13.0, -3.18], '#f5e4c2');
-
-  // 4) "빛의 숲" 광장 채광창(Skylight Lanterns) 6개 (북측과 남측 지붕 광장, 야간 온백색 발광)
-  for (const zc of [-18.5, 18.5]) {
-    for (const xc of [-14, 0, 14]) {
-      addBox(buckets, 0, xc - 3.6, xc + 3.6, 4.5, 7.6, zc - 2.6, zc + 2.6, '#d6dce2', '#b8c0c8');
-      addBox(buckets, 1, xc - 3.3, xc + 3.3, 5.0, 7.2, zc - 2.7, zc + 2.7, '#f7e6c4', '#fff2d8');
-    }
-  }
-
-  await exportBuckets(buckets, ['GwangjuACC_panel', 'GwangjuACC_glow'], [0.72, 0.64, 0.50], 'public/models/heroes/gwangju-acc.glb');
-  console.log('Generated public/models/heroes/gwangju-acc.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
-}
+// 2. 광주 국립아시아문화전당은 scripts/gen-gwangju-acc.mjs가 만든다.
 
 await buildBusanCinemaCenter();
-await buildGwangjuAcc();

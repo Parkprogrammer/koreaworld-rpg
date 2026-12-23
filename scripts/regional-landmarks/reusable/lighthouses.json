@@ -63,8 +63,6 @@
     "경남 거제시": "Geoje, Gyeongnam",
     "통영 소매물도 등대": "Tongyeong Somaemuldo Lighthouse",
     "경남 통영시": "Tongyeong, Gyeongnam",
-    "여수 오동도 등대": "Yeosu Odongdo Lighthouse",
-    "전남 여수시": "Yeosu, Jeonnam",
     "해남 목포구등대": "Haenam Mokpogu Lighthouse",
     "전남 해남군": "Haenam, Jeonnam",
     "고흥 소록도 등대": "Goheung Sorokdo Lighthouse",
@@ -719,76 +717,6 @@
       "i18n": {
         "통영 소매물도 등대": "Tongyeong Somaemuldo Lighthouse",
         "경남 통영시": "Tongyeong, Gyeongnam"
-      }
-    },
-    {
-      "variant": "octagonal",
-      "hero": {
-        "id": "yeosu-odongdo-lighthouse",
-        "name": "여수 오동도 등대",
-        "gu": "전남 여수시",
-        "lat": 34.74553,
-        "lon": 127.76811,
-        "h": 18.15,
-        "exclusionRadius": 17,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 25.45,
-      "meta": {
-        "id": "yeosu-odongdo-lighthouse",
-        "r": 18,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.5,
-        "glb": "models/heroes/shared-kr-lighthouse-octagonal.glb",
-        "ry": 0.7,
-        "scale": 1.1,
-        "coll": [
-          [
-            -4.51,
-            4.51,
-            -5.39,
-            3.63,
-            18.15
-          ],
-          [
-            -10.34,
-            10.34,
-            -8.91,
-            -8.36,
-            2.86
-          ],
-          [
-            -10.34,
-            -9.79,
-            -8.69,
-            8.91,
-            2.86
-          ],
-          [
-            9.79,
-            10.34,
-            -8.69,
-            8.91,
-            2.86
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.74553,
-        127.76811,
-        19,
-        "지방 랜드마크 여수 오동도 등대"
-      ],
-      "i18n": {
-        "여수 오동도 등대": "Yeosu Odongdo Lighthouse",
-        "전남 여수시": "Yeosu, Jeonnam"
       }
     },
     {
