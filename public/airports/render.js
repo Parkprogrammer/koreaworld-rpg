@@ -210,11 +210,8 @@ export function buildAirport(T,scene,collider,field,time) {
     // Keep the concourse connected while a streamed landmark is still
     // loading. The recessed wall sits inside the central model.
     if(core && !t.shell)box(t,0,0,core*2,10,0,high*.74,0x426077,glass);
-    // Hang the sign beneath the canopy where an elevated road
-    // passes immediately in front of the building.
-    const low=t.label==='T2';
-    const d=t.door, z=28.12, h=low ? .92 : 1.92, w=2.1*h;
-    const base=low?2.8:5.18;
+    const d=t.door, z=28.12, h=1.92, w=2.1*h;
+    const base=5.18;
     box(t,d,27.92,w*2,.32,base,h*2,0x123553);
     for(let k=0;k<2;k++) {
       const y=base+(1-k)*h;
