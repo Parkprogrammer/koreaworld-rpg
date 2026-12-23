@@ -217,7 +217,6 @@ for (const check of [plan(['package.json']), withPackage(pc, 'package-lock.json'
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
-assert.ok(names(['public/chunks/s_0_-2.json']).includes('real-shops.mjs'), 'changed shops require a fresh building table');
 assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
 // A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
 assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
@@ -267,6 +266,10 @@ assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
 assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
+// Shop files and chunks feed the list of real shops, and tests name shop files by tile.
+for (const name of ['real-shops.mjs', 'pharmacies.mjs', 'facade-signs.mjs', 'station-facades.mjs', 'will.mjs', 'data-contracts.mjs'])
+  assert.ok(names(['public/chunks/s_0_-1.json']).includes(name), name);
+assert.ok(names(['public/chunks/c_0_-1.bin']).includes('real-shops.mjs'));
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
