@@ -1,6 +1,5 @@
 import { giveUp } from '../spent.js';
 import { runAll } from '../frame-work.js';
-import { discGrid } from '../disc-grid.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
@@ -1930,11 +1929,9 @@ export function* landmarkSteps({
   // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   addBridgePlatforms(entries);
   const platE = entries.filter(e => e.plat);
-  // every ground query (walkers, camera, citizens) used to test all platform landmarks; the grid gives the few whose disc can hold the point
-  const platNear = discGrid(platE);
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
-    for (const index of platNear(x, z) || []) {
+    for (let index = 0; index < platE.length; index++) {
       const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       // The streamed Seokjojeon stair starts closer to the facade than the
