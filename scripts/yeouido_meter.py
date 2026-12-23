@@ -695,7 +695,10 @@ def refine(
                 105,
                 2,
             )
-            assert len(buf) == 33091 or buf[33091:33095] == b"YDM1"
+            end = 33091
+            if buf[end:end+4] == b"YDM1":
+                end += 6 + struct.unpack_from("<H", buf, end+4)[0] * 5206
+            assert end == len(buf) or buf[end:end+4] == b"HBM1"
             payload = bytearray(struct.pack("<4sH", b"YDM1", len(keys)))
             for x, z in sorted(keys):
                 a, b = x * 50 - x0, z * 50 - z0
@@ -708,7 +711,7 @@ def refine(
                 payload += (
                     struct.pack("<hh", x, z) + d.astype("u1").tobytes() + (d >> 8).astype("u1").tobytes()
                 )
-            p.write_bytes(buf[:33091] + payload)
+            p.write_bytes(buf[:33091] + payload + buf[end:])
         print(len(tiles), len(prior) + len(margins))
         with (out / "Yeouido-1m.csv").open("w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f)

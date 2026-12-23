@@ -1,3 +1,5 @@
+// Linear RGB for paved road, walkway and dedicated cycle route.
+const paving=[null,[.155,.16,.165],[.355,.327,.283],[.32,.117,.085]];
 // Optional 50 m patches replace the matching 25 coarse quads.
 export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=100) {
   if (!fine?.size) return base;
@@ -27,7 +29,11 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
       norm[p]=nx*scale;norm[p+1]=scale;norm[p+2]=nz*scale;
       const u=Math.min(4,Math.floor(x/10)),v=Math.min(4,Math.floor(z/10)),rx=x/10-u,rz=z/10-v;
       const row=(size+1)*3,q=(j+v)*row+(i+u)*3,C=base.col;
-      for(let k=q;k<q+3;k++) col[p++]=(1-rz)*((1-rx)*C[k]+rx*C[k+3])+rz*((1-rx)*C[k+row]+rx*C[k+row+3]);
+      const tint=h.length>2601 && paving[(h[2601+(t>>3)]>>((t&7)*2))&3];
+      for(let k=q;k<q+3;k++){
+        const baseColor=(1-rz)*((1-rx)*C[k]+rx*C[k+3])+rz*((1-rx)*C[k+row]+rx*C[k+row+3]);
+        col[p++]=tint?baseColor*.14+tint[k-q]*.86:baseColor;
+      }
     }
   }
   if(n!==idx.length || p!==length) throw Error("Misaligned terrain patch");

@@ -152,31 +152,41 @@ export function decodeTerrainTile(buf, fixWater) {
 export function decodeMeter(buf, offset) {
   if(buf.byteLength<offset+4) return;
   const v=new DataView(buf.buffer||buf,buf.byteOffset||0,buf.byteLength);
-  if(v.getUint32(offset)!==0x59444d31) return;
-  const count=v.getUint16(offset+4,true), fine=new Map();
-  if(offset+6+count*5206!==v.byteLength) throw Error("Invalid YDM1 size");
-  let p=offset+6;
-  for(let i=0;i<count;i++){
-    const x=v.getInt16(p,true),z=v.getInt16(p+2,true),h=new Int16Array(2601);
-    p+=4;
-    for(let j=0;j<2601;j++){
-      const delta=v.getUint8(p+j)|(v.getUint8(p+j+2601)<<8);
-      h[j]=delta+(j?h[j%51?j-1:j-51]:0);
+  const fine=new Map();
+  // HBM1 follows optional YDM1. Eight 2-bit surface codes per extra word.
+  // Keep the codes on the array so transfer to a worker retains the distinction.
+  for(const tag of [0x59444d31,0x48424d31]){
+    if(offset+4>v.byteLength || v.getUint32(offset)!==tag) continue;
+    const count=v.getUint16(offset+4,true), words=tag===0x48424d31?326:0;
+    offset+=6;
+    if(offset+count*(5206+words*2)>v.byteLength) throw Error('Invalid terrain section');
+    for(let i=0;i<count;i++){
+      const key=v.getInt16(offset,true)*2048+v.getInt16(offset+2,true);
+      if(fine.has(key)) throw Error('Duplicate terrain patch');
+      const h=new Int16Array(2601+words);
+      offset+=4;
+      for(let j=0;j<2601;j++){
+        const delta=v.getUint8(offset+j)|(v.getUint8(offset+j+2601)<<8);
+        h[j]=delta+(j?h[j%51?j-1:j-51]:0);
+      }
+      offset+=5202;
+      for(let j=0;j<words;j++,offset+=2) h[2601+j]=v.getInt16(offset,true);
+      fine.set(key,h);
     }
-    fine.set(x*2048+z,h);
-    p+=5202;
   }
+  if(!fine.size) return;
+  if(offset!==v.byteLength) throw Error('Invalid terrain size');
   return fine;
 }
 
-export function fineHeight(t,x,z) {
+export function fineHeight(t,x,z,yeouidoOnly=false) {
   if(!t.fine) return;
   const i=Math.floor(x/50),j=Math.floor(z/50),key=i*2048+j;
   let h=t.fine.get(key),u=x-i*50,v=z-j*50;
   if(!h && !u && (h=t.fine.get(key-2048))) u=50;
   if(!h && !v && (h=t.fine.get(key-1))) v=50;
   if(!h && !u && !v && (h=t.fine.get(key-2049))) u=v=50;
-  if(!h) return;
+  if(!h || (yeouidoOnly && h.length!==2601)) return;
   const a=Math.min(49,Math.floor(u)),b=Math.min(49,Math.floor(v)),n=b*51+a;
   u-=a;v-=b;
   return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+51]*v:
