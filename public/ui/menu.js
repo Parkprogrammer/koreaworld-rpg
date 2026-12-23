@@ -33,9 +33,17 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const levels = ['high', 'med', 'low'];
   if (desktop) levels.push('ultra');
   if (!touch) levels.push('cinematic');
-  const defaultQuality = touch ? 'low' : desktop ? 'ultra' : 'high';
+  // A weak integrated chip (Intel HD or UHD, not Iris or Arc) opens on Low: on one (UHD 770, 1886 x 1020) High ran at
+  // 5 to 8 fps and Low at 11 (graphics judge, 2026-12-23). The guard then lowers resolution further if needed;
+  // the menu still offers every preset, and a chosen one is kept.
+  const weakGpu = !touch && (() => { try {
+    const gl = window.__game?.renderer?.getContext?.(), e = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl ? gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '');
+    return /intel/i.test(name) && /\bU?HD Graphics/i.test(name) && !/iris|arc/i.test(name);
+  } catch { return false; } })();
+  const defaultQuality = touch || weakGpu ? 'low' : desktop ? 'ultra' : 'high';
   if (!levels.includes(s.q)) s.q = '';
-  if (s.q || desktop) env.setQuality(s.q || defaultQuality);
+  if (s.q || desktop || weakGpu) env.setQuality(s.q || defaultQuality);
   // 끊김 보호 (lib/frame-guard.js): 몇 초 동안 느리면 CPU와 GPU 중 어느 쪽이 막혔는지 보고 한 단계씩 낮추고,
   // 한동안 여유가 있으면 거꾸로 되돌린다. 화질을 직접 고른 경우에는 반사 갱신만 늦춘다.
   let slowSaid = 0;
