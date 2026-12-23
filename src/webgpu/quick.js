@@ -54,7 +54,7 @@ export function push(pipe, o, camera, order, items, clipping) {
 }
 
 export function quicken(renderer, still, again) {
-  const { _nodes: nodes, _objects: objects, _bindings: bindings, _pipelines: pipelines, _geometries: geometries, backend } = renderer, pipe = renderer.drawingPipeline, quick = { off: false, drawn: 0, written: 0, late: 0 }, { FULL, SHARED } = RenderObjectRefreshType;
+  const { _nodes: nodes, _objects: objects, _bindings: bindings, _pipelines: pipelines, _geometries: geometries, backend } = renderer, pipe = renderer.drawingPipeline, quick = { off: false, drawn: 0, written: 0 }, { FULL, SHARED } = RenderObjectRefreshType;
   latest = quick;
   const chains = {}, { info } = renderer;
   // A second picture on the same renderer, as in the tests, starts from Three's own functions again.
@@ -335,8 +335,6 @@ export function quicken(renderer, still, again) {
       values(o, false);
       for (const g of o.getBindings()) if (g.bindings[0].groupNode?.shared === true) { if (known(g)) sendShared(g); else { slow.shared.call(bindings, o); break; } }
     } else { const { events } = k.study; for (let i = 0; i < events.length; i++) events[i].update(frame); }
-    // A list for the shadows is chosen by the events above, after the comparison. New entries have to be on the card before the draw.
-    if (what === SAME && object.isBatchedMesh === true && object._indirectTexture.version !== k.tables[2]) { bindings.updateForRender(o); keep(o); quick.late++; }
     quick.drawn++;
     backend.draw(o, info);
     return true;

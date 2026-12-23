@@ -124,6 +124,9 @@ try {
       });
       assert.ok(drawn > 20 && written < drawn, `${mode} ${tier}: ${drawn} objects took the shortcut, ${written} of them were written again`);
       assert.ok(lists[0].length > 20 && lists[0] === lists[1] && lists[1] === lists[2], `${mode} ${tier}: shadow lists differ: ${lists.join(' | ')}`);
+      const own = await page.evaluate(() => api.lists());
+      assert.ok(own.draws > 12 && own.changes > 2, `${mode} ${tier}: a list changed by its shadow was not tried: ${JSON.stringify(own)}`);
+      assert.equal(own.early, 0, `${mode} ${tier}: ${own.early} of ${own.draws} draws used the list before it was sent`);
       // Three skips objects that did not change. None of them may keep the motion of an older camera or its own last step.
       const move = await page.evaluate(async () => {
         const out = {};
