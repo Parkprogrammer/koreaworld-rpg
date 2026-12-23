@@ -1,6 +1,6 @@
 # 길 찾기와 현재 목표 / Finding a destination
 
-[Before a9f2c36dd](https://github.com/yj-yu/koreaworld-rpg/commit/a9f2c36dd33a6cf8f8cbe9278e1efc2d6ee8ac51) / [After 4ad16e6b1](https://github.com/yj-yu/koreaworld-rpg/commit/4ad16e6b1cb1cc60228567f7b95d016722659a22) / [시나리오 / Scenario](review.mjs)
+[Before 980c05295](https://github.com/yj-yu/koreaworld-rpg/commit/980c052956973cc0ca7e2cdbf95236483592f0da) / [After 236585b29](https://github.com/yj-yu/koreaworld-rpg/commit/236585b29023daa109ccaae2c654a83238dad536) / [시나리오 / Scenario](review.mjs)
 
 ## 한국어
 
