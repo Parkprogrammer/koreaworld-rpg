@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2996,
-  "layer2Assets": 2891,
+  "totalAssets": 2997,
+  "layer2Assets": 2892,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -29931,6 +29931,35 @@
       "matchRate": 0.928689,
       "zScore": 42.3513,
       "tris": 14524,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-east-c2.glb",
+      "watermarkId": "models/heroes/pangyo2-east-c2.glb",
+      "sha256": "57bc3cf78d94b9346dedbbbc4e6ff34de8e9a2d44c934e53ecf7dbc068ec5fb3",
+      "bytes": 706004,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3293,
+      "matchedBits": 3078,
+      "matchRate": 0.93471,
+      "zScore": 49.8914,
+      "tris": 18478,
       "quantTransforms": [
         {
           "s": [
