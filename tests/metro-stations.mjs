@@ -5,6 +5,7 @@ import { platformFinishes } from '../public/metro/platform-finishes.js';
 import { architectureFor } from '../public/metro/metro-architecture.js';
 import * as entrances from '../public/metro/metro-entrance.js';
 import { readerTypes, pitch } from '../public/metro/metro-readers.js';
+import { WALL } from '../public/metro/metro-path.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -195,7 +196,7 @@ function checkWayfinding(t) {
   group.traverse(o=>{if(o.visible && o.name.startsWith('metro-sign-')) signs.push(o);});
   const count=kind=>signs.filter(m=>m.name==='metro-sign-'+kind).length;
   assert.equal(count('station'),1,t.station.name);
-  assert.equal(count('boarding'),5);
+  assert.equal(count('boarding'),t.line.brand?5:7);
   const half=t.station.name==='강변' && t.line.id==='2';
   assert.equal(count('neighbours'),half?0:1);
   const screen=group.getObjectByName(half?'metro-half-height':'metro-full-height');
@@ -204,7 +205,7 @@ function checkWayfinding(t) {
   assert.equal(leaves.length,2);
   for(const leaf of leaves) {
     assert.ok(leaf.children.some(o=>o.material.transparent));
-    assert.equal(leaf.getObjectByName('metro-sign-caution').count,5);
+    assert.equal(leaf.getObjectByName('metro-sign-caution').count,7);
   }
   assert.equal(count('exit'),1);
   assert.equal(count('passage'),t.doors.length+(t.opposite?2:0));
@@ -662,6 +663,38 @@ try {
     travel(branch);
     walkOff(branch);
     assert.equal(st.metro.station.name,next);
+    await exitStation();
+  }
+  // The first and the last door of the train open onto the platform too.
+  for(const end of [-1,1]) {
+    enter(stations.findIndex(s=>s.name==='종각'));
+    const t=await board();
+    travel(t);
+    st.camYaw=t.yaw;
+    for(let j=0;j<120;j++) t.step(.05,[t.z<t.path.edge+1.6?-1:0,end,true]);
+    assert.ok(Math.abs(t.x-end*15.85)<.01,'the aisle runs to the cab partition '+t.x);
+    st.camYaw=t.yaw;
+    const side=Math.sign(t.x);
+    for(let j=0;j<40 && Math.abs(t.x)>14.45;j++) t.step(.05,[0,-side,false]);
+    walkOff(t);
+    const out=st.metro;
+    assert.ok(Math.abs(Math.abs(out.x)-14.4)<.05,'left by the end door '+out.x);
+    assert.ok(Math.abs(out.x)<WALL && out.z<out.path.edge-1,'standing on the platform');
+    // Wait there for the next train and board it through the same door.
+    const next=(Math.ceil(now/1000/out.run.headway)+2)*out.run.headway+out.run.times[out.dock]%out.run.headway;
+    now=next*1000+3000;
+    st.camYaw=out.yaw+Math.PI;
+    for(let j=0;j<40 && !out.ride;j++) out.step(.05,[1,0,false]);
+    assert.ok(out.ride,'boarded by the end door');
+    assert.ok(Math.abs(Math.abs(out.x)-14.4)<.7);
+    now+=900;
+    out.step(.05,[0,0,false]);
+    walkOff(out);
+    // Walk the length of the platform back to the stairs.
+    const last=st.metro;
+    st.camYaw=last.yaw;
+    for(let j=0;j<80 && Math.abs(last.x)>.3;j++) last.step(.05,[0,-Math.sign(last.x),true]);
+    assert.ok(Math.abs(last.x)<.31,'the platform is clear from end to end');
     await exitStation();
   }
   // Re-enter from just outside the reader, without going to street level.
