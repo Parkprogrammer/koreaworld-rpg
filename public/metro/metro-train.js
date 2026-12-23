@@ -126,6 +126,19 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
       [.067,-.146],[.08,-.135],[.08,-.113],[.024,-.013],[0,0]];
     tube(loop.map(([a,b])=>[u+a,y+b,rail]),.016,colour,2,0,6);
   }
+  // Passengers standing at the doors hold on too. The rail runs on across
+  // the doorway between two bench rails, or ends in a hanger beyond it.
+  if(!line.brand) for(const side of sides) {
+    const rail=1.7+side*.612;
+    for(const x of [-9.6,-4.8,0,4.8,9.6]) {
+      const to=u=>benches.some(b=>Math.abs(Math.abs(u-b)-1.36)<.3);
+      const ends=sides.map(k=>k*(to(x+k*1.04)?1.04:.92));
+      tube(ends.map(d=>[x+d,2.092,rail]),.021,steel,2);
+      for(const d of ends) if(Math.abs(d)<1) tube([[x+d,2.092,rail],[x+d,2.212,rail],[x+d,2.315,1.7+side*.56],[x+d,2.393,1.7+side*.49]],.018,steel);
+      // Clear of the middle, where the display over the door has its text.
+      for(const d of [-.62,.62]) handle(x+d,1.83,rail,strap);
+    }
+  }
   for(const side of sides) {
     for(const x of benches) bench(x,side);
     if(line.brand) {
