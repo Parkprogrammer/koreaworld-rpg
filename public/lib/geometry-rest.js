@@ -57,11 +57,12 @@ function sum(a) {
 
 const plan = ms => { timer ||= later(tick, ms); };
 const onCard = r => r.buffer !== null && r.life === life;
-const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, Type: null, length: 0, bytes: 0 });
+const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, form: null, Type: null, length: 0, bytes: 0 });
 const still = a => a.usage === STATIC && !a.isInstancedBufferAttribute && !Object.hasOwn(a, 'onUploadCallback');
 
-// three calls this right after a buffer went to the card.
-function up(a, buffer, gl) {
+// three calls this right after a buffer went to the card. `form` reads it back when the card holds tighter numbers than the page
+// (normals and colours, scripts/vite-three-lean.mjs): they come back rounded, the copy on disk stays exact.
+function up(a, buffer, gl, form = null) {
   let r = a._r;
   if (!r) {
     if (!a._a || !still(a) || a.array.byteLength < LEAST) return;
@@ -71,7 +72,7 @@ function up(a, buffer, gl) {
     if (++r.ups > 2) hold(r); // someone keeps changing it
   }
   if (r.buffer !== buffer) r.wakes = 0; // read only to make the lost buffer again
-  r.buffer = buffer; r.gl = gl; r.life = life; r.laid = false; r.at = performance.now();
+  r.buffer = buffer; r.gl = gl; r.form = form; r.life = life; r.laid = false; r.at = performance.now();
   if (!r.keep) { queue.add(a); plan(1000); }
 }
 const hold = r => { if (!r.keep) { r.keep = true; r.read = null; stats.kept++; } };
@@ -126,7 +127,9 @@ function wake(a) {
     x = new r.Type(r.length);
     if (onCard(r) && !r.gl.isContextLost()) {
       const gl = r.gl;
-      gl.bindBuffer(COPY, r.buffer); gl.getBufferSubData(COPY, 0, x); gl.bindBuffer(COPY, null);
+      gl.bindBuffer(COPY, r.buffer);
+      if (r.form) { r.form(gl, COPY, x); r.sum = sum(x); } else gl.getBufferSubData(COPY, 0, x);
+      gl.bindBuffer(COPY, null);
       stats.wakes++;
     } else { stats.blind++; r.hole = x; load(a); } // empty numbers go out first, the real ones follow in the same array
     globalThis.__koopRestLog?.(a, r);
@@ -143,6 +146,7 @@ function load(a) {
   r.laid = false;
   return r.loading ||= r.read().then(data => {
     stats.loads++;
+    if (r.form) r.sum = sum(data); // exact again, no longer the rounded numbers from the card
     if (a._r !== r) return;
     if (a._a === null) { awake(r); r.weak = null; a._a = data; r.at = performance.now(); queue.add(a); plan(1000); }
     else if (r.hole === a._a) { r.hole.set(data); a.version++; r.version = a.version; }
