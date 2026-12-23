@@ -16,9 +16,10 @@ const decal = (s, x, y, z, w, h, col, [u0, v0, u1, v1] = [0, 0, 1, 1], yaw = 0, 
 // Street light: tapered steel pole, a swept arm and a flat LED head. The lens stays at 9.915 m, 2.2 m out.
 // The shaft tapers from 19 cm to 8 cm: catalogue 10 m poles are 175 to 189 mm at the foot and 75 mm at the top
 // (www2.panasonic.biz taperd-pole/lineup, Japanese standard poles, taken as an estimate for Seoul). Foot cover and number plate are estimates.
+export const lampRadius = y => .095 - (y - .66) * .0061; // of the shaft at height y; the bills of props-ext/pole-stickers.js lie on it
 function lamp(s, pick, tee) {
   const POLE = [.33, .35, .37], CAST = [.18, .19, .2], SEAM = [.095, .106, .115], LED = [.84, .9, .97], n = pick(12, 8, 5);
-  const R = y => .095 - (y - .66) * .0061; // radius of the shaft at height y
+  const R = lampRadius;
   s.turn(0, 0, pick(
     [[.24, -.3, CAST, 1], [.24, .02, CAST, 1], [.225, .05, CAST, 1], [.17, .07, CAST], [.145, .16, CAST], [.122, .5, CAST], [.114, .585, SEAM, 1], [.118, .59, SEAM, 1], [.118, .655, SEAM, 1], [R(.66), .66, POLE, 1], [R(9.62), 9.62, SEAM, 1], [.06, 9.625, SEAM, 1], [.06, 9.86, SEAM, 1], [.048, 9.9, SEAM], [.02, 9.95]],
     [[.24, -.3, CAST, 1], [.24, .03, CAST, 1], [.17, .07, CAST], [.114, .585, SEAM, 1], [.118, .655, SEAM, 1], [R(.66), .66, POLE, 1], [R(9.62), 9.62, SEAM, 1], [.06, 9.63, SEAM, 1], [.06, 9.86, SEAM, 1], [.02, 9.95]],
@@ -152,8 +153,11 @@ const FIGURES = [
 // Which bars each digit lights, bit 0 = top.
 export const DIGITS = [125, 80, 55, 87, 90, 79, 111, 81, 127, 95];
 
+// Four lamps in a row: the case is 1420 x 355 mm with 300 mm lamps, one unit every 355 mm (Road Traffic Act rules, table 3,
+// www.law.go.kr flSeq=144234863). [x of the middle, y, spacing, lamp radius]. The back plate round it is an estimate.
+const HEAD = [3.92, 5.79, .355, .15];
 // Traffic light: tapered pole, mast arm to 5.2 m, one four-lamp head facing -Z and the pedestrian head. The lamps are a mesh of
-// their own (seoul-signal.glb, Lenses): hoods and housings are built around those.
+// their own (countdown below): hoods and housings are built around those.
 function signal(s, pick) {
   const P = [.319, .342, .366], D = [.133, .147, .171], B = [.01, .012, .014], VISOR = [.005, .006, .007], BACK = [.03, .033, .036], EDGE = [.871, .888, .913], Y = [.708, .418, .018], n = pick(12, 8, 5);
   s.turn(0, 0, pick([[.303, -.5, undefined, 1], [.303, .04, undefined, 1], [.285, .06]], [[.303, -.5, undefined, 1], [.303, .06]]), 8, [.195, .195, .178], { phase: T / 16, sharp: true });
@@ -175,18 +179,19 @@ function signal(s, pick) {
   }
   // Four-lamp head: bright-edged backboard, bevelled case, one hood per lamp.
   s.at(3.92, 5.79, 0, Math.PI, () => { // facing us now: x is mirrored
-    s.box(0, -.3, .115, 1.9, .6, .03, B);
-    s.at(0, 0, .1465, 0, () => { for (const [x, y, w, h] of [[0, .27, 1.84, .036], [0, -.27, 1.84, .036], [.902, 0, .036, .504], [-.902, 0, .036, .504]]) if (s.level < 2) s.plate(x, y, 0, w, h, EDGE); });
-    s.box(0, -.21, .17, 1.7, .42, pick(.24, .24, .24), B, { bevel: pick(.035, .03, 0), skip: 'k' });
-    for (let i = 0; i < 4; i++) hood(-(3.33 + i * .393 - 3.92), 0, .286, .145, .26);
+    const [, , D4, LR] = HEAD, W = D4 * 2;
+    s.box(0, -.28, .115, 1.66, .56, .03, B);
+    s.at(0, 0, .1465, 0, () => { for (const [x, y, w, h] of [[0, .252, 1.604, .03], [0, -.252, 1.604, .03], [.787, 0, .03, .474], [-.787, 0, .03, .474]]) if (s.level < 2) s.plate(x, y, 0, w, h, EDGE); });
+    s.box(0, -.1775, .17, W * 2, .355, .24, B, { bevel: pick(.02, .02, 0), skip: 'k' });
+    for (let i = 0; i < 4; i++) hood((1.5 - i) * D4, 0, .286, LR + .014, .27);
     // Seen from behind: the backs of the four lamp units stand out of the board, on the two rails that hold them (estimate).
     if (s.level < 2) s.at(0, 0, .116, Math.PI, () => {
-      for (let i = 0; i < 4; i++) s.box(3.33 + i * .393 - 3.92, -.185, .016, .37, .37, .034, BACK, { skip: 'k', bevel: pick(.02, 0) });
-      for (const y of [-.24, .215]) s.box(0, y, .012, 1.78, .025, .024, D, { skip: 'k' });
+      for (let i = 0; i < 4; i++) s.box((i - 1.5) * D4, -.165, .016, .335, .33, .034, BACK, { skip: 'k', bevel: pick(.02, 0) });
+      for (const y of [-.22, .195]) s.box(0, y, .012, 1.56, .025, .024, D, { skip: 'k' });
     });
   });
   function hood(x, y, z, r, len) { // open below, longer above
-    const m = pick(10, 6, 3), e = (k, q, zz) => { const a = -.35 + k / m * (Math.PI + .7); return [x + Math.cos(a) * r * q, y + Math.sin(a) * r * q, zz]; }, reach = k => z + len * (.42 + .58 * Math.sin(Math.max(0, Math.min(Math.PI, -.35 + k / m * (Math.PI + .7)))));
+    const m = pick(11, 9, 3), e = (k, q, zz) => { const a = -.35 + k / m * (Math.PI + .7); return [x + Math.cos(a) * r * q, y + Math.sin(a) * r * q, zz]; }, reach = k => z + len * (.42 + .58 * Math.sin(Math.max(0, Math.min(Math.PI, -.35 + k / m * (Math.PI + .7)))));
     for (let k = 0; k < m; k++) {
       s.quad(e(k, 1, z), e(k, 1, reach(k)), e(k + 1, 1, reach(k + 1)), e(k + 1, 1, z), VISOR);
       s.quad(e(k + 1, .96, z), e(k + 1, .96, reach(k + 1)), e(k, .96, reach(k)), e(k, .96, z), VISOR);
@@ -736,11 +741,28 @@ export const roadLevels = (THREE, scene, mesh, name, split) => {
 };
 // Seconds left to cross. Seoul's signals show them for the whole walk light (mediahub.seoul.go.kr/archives/2013423). The lit bars join
 // the lens mesh (no draw call of their own); src/traffic/index.js adds 2 x seconds to the pedestrian value in instanceColor.g.
+// The four round lamps of the file were ten-sided, 268 mm across, and brighter at the rim than in the middle. Here each is a plate a
+// little larger than its lamp, and the shader draws the 300 mm circle, its dark gasket and the points of the LED module (their 20 mm
+// spacing is an estimate). A lamp that is off is dark smoked glass; the left arrow shows as an arrow whether it is lit or not.
+const LAMP_FACE = `
+if (sl < 3.5) {
+  vec2 lampAt = vLampAt; float lampR = length(lampAt), lampPx = fwidth(lampR) + 1e-4;
+  float glass = 1. - smoothstep(1. - lampPx, 1. + lampPx, lampR), mark = 1.;
+  if (sl > .5 && sl < 1.5) {
+    float shaft = max(abs(lampAt.y) - .13, max(-.66 - lampAt.x, lampAt.x - .2)), tip = max(-.04 - lampAt.x, (lampAt.x - .7 + abs(lampAt.y) * 1.25) * .62);
+    mark = 1. - smoothstep(-lampPx, lampPx, min(shaft, tip));
+  }
+  float isOn = (sl < .5 ? gOn : sl < 1.5 ? arOn : sl < 2.5 ? yOn : rOn) * (1. - step(1.5, r));
+  vec2 dotAt = fract(lampAt * 7.5) - .5;
+  float grain = mix(1.25 - 2.6 * dot(dotAt, dotAt), .82, smoothstep(.12, .45, lampPx * 7.5));
+  vec3 off = vec3(.011, .012, .013) + lc * .012 * grain * (.35 + .65 * mark), lit = lc * (1.5 - .35 * lampR * lampR) * grain * boost;
+  diffuseColor.rgb = mix(vec3(.006), mix(off, mix(off, lit, mark), isOn), glass);
+}`;
 // The round pedestrian lenses of the file become the figures of the real lamps: a standing person in red, a walking one in green.
 // The figure flashes at the end, the number stays on. Colour as the green figure (estimate); red while the light is red, at the crossings that count that too.
 function countdown(THREE, mesh) {
   const old = mesh.geometry, A = ['position', 'normal', 'color', 'uv'], V = Object.fromEntries(A.map(n => [n, []])), I = [], U = old.attributes.uv, lamp = i => Math.floor(U.getX(i) * 6);
-  for (let i = 0; i < old.index.count; i += 3) if (lamp(old.index.getX(i)) < 4) for (let k = 0; k < 3; k++) I.push(old.index.getX(i + k));
+  for (let i = 0; i < old.index.count; i += 3) if (lamp(old.index.getX(i)) > 5) for (let k = 0; k < 3; k++) I.push(old.index.getX(i + k));
   let red = [1, .05, .02], green = [0, 1, .5];
   for (let i = 0; i < old.attributes.position.count; i++) for (const n of A) { const a = old.attributes[n]; for (let k = 0; k < (n === 'uv' ? 2 : 3); k++) V[n].push(a.getComponent(i, k)); if (n === 'uv' && lamp(i) === 4) red = V.color.slice(-3); if (n === 'uv' && lamp(i) === 5) green = V.color.slice(-3); }
   // a convex shape facing the walker: x to their right, y up from the ground
@@ -749,6 +771,11 @@ function countdown(THREE, mesh) {
     for (const [x, y] of pts) { V.position.push(-x, y, -.3855); V.normal.push(0, 0, -1); V.color.push(...c); V.uv.push((slot + .5) / 6, slot === 4 ? .32 : .5); } // v: how far the lit colour goes to white
     for (let i = 2; i < pts.length; i++) I.push(n, n + i - 1, n + i);
   };
+  for (let k = 0; k < 4; k++) { // green, arrow, yellow, red from the pole outwards; 12 sides
+    const n = V.position.length / 3;
+    shape(Array.from({ length: 12 }, (_, i) => [-(HEAD[0] + (k - 1.5) * HEAD[2]) + Math.cos(i * Math.PI / 6) * .163, HEAD[1] + Math.sin(i * Math.PI / 6) * .163]), k, [1, 1, 1]);
+    for (let i = n; i < V.position.length / 3; i++) V.position[i * 3 + 2] = -.2925;
+  }
   for (let k = 0; k < 14; k++) {
     const [a, b, w, h] = SEGMENTS[k % 7], x = (k < 7 ? .3 : .4) + a, y = 2.87 + b;
     shape([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], k + 6, green);
@@ -763,6 +790,10 @@ function countdown(THREE, mesh) {
   const m = mesh.material, first = m.onBeforeCompile;
   m.onBeforeCompile = function (s, r) {
     first.call(this, s, r);
+    if (s.fragmentShader.includes('float sl=')) { // the lamp colours of traffic-meta.json are in
+      s.vertexShader = 'varying vec2 vLampAt;\n' + s.vertexShader.replace('vSU=uv;', `vSU=uv;vLampAt=(position.xy-vec2(${HEAD[0]}+(floor(uv.x*6.)-1.5)*${HEAD[2]},${HEAD[1]}))/${HEAD[3]};`);
+      s.fragmentShader = 'varying vec2 vLampAt;\n' + s.fragmentShader.replace('#include <alphamap_fragment>', LAMP_FACE + '\n#include <alphamap_fragment>');
+    }
     s.vertexShader = s.vertexShader.replace('vSC=instanceColor;', `vSC=instanceColor;
 float left = floor(vSC.g * .5 + .01); vSC.g -= left * 2.;
 int bar = int(floor(uv.x * 6.)) - 6;
