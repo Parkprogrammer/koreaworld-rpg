@@ -95,6 +95,14 @@ export function portText(material, { vertex, prepare, light = false, onError = e
     if (point) position.assign(vec4(position.xy.add(TSL.positionGeometry.xy.mul(size).mul(pointScale).mul(2).div(TSL.viewportSize).mul(position.w)), position.zw));
     return position;
   }, () => vec4(2, 2, 2, 1));
+  // userData.lone: GLSL that is above .5 where the shader draws something that moves by itself, such as the lens of a car lamp.
+  // The step that joins several frames would take it for a fault of one frame and wipe it out (light/motion.js).
+  const { lone } = material.userData;
+  if (lone) material.airborneNode = guard(builder => {
+    const said = vec4(0).toVar(), { shader, main } = stage(material, builder, lone, macrosOf(material, builder), { gl_FragColor: val(said, 'vec4') });
+    shader.body(main.body, shader.scope(), null);
+    return said.x;
+  }, () => float(0));
   material.fragmentNode = guard(builder => {
     const colour = vec4(0, 0, 0, 1).toVar();
     const { shader, main } = stage(material, builder, material.fragmentShader, macrosOf(material, builder), {
