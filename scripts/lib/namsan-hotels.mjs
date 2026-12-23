@@ -183,7 +183,7 @@ export async function shilla(site,plan) {
 }
 
 // Circle through three points, as "n" chords.
-function arc([ax,az],[bx,bz],[cx,cz],n) {
+export function arc([ax,az],[bx,bz],[cx,cz],n) {
   const k=2*(ax*(bz-cz)+bx*(cz-az)+cx*(az-bz)), A=ax*ax+az*az,B=bx*bx+bz*bz,C=cx*cx+cz*cz;
   const x=(A*(bz-cz)+B*(cz-az)+C*(az-bz))/k, z=(A*(cx-bx)+B*(ax-cx)+C*(bx-ax))/k, r=hypot(ax-x,az-z);
   const p=Math.atan2(az-z,ax-x); let q=Math.atan2(cz-z,cx-x)-p;
@@ -294,7 +294,7 @@ export async function hyatt(site) {
   ]};
 }
 
-async function pack(mesh,png) {
+export async function pack(mesh,png) {
   const buffer=Buffer.from((await mesh.finish(await png())).buffer);
   const view=new DataView(buffer.buffer,buffer.byteOffset), json=JSON.parse(Buffer.from(buffer).toString('utf8',20,20+view.getUint32(12,true)));
   const tris=json.meshes.reduce((s,m)=>s+json.accessors[m.primitives[0].indices].count/3,0);
