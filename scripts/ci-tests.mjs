@@ -332,6 +332,7 @@ const owners = [
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/(?:hanriver\/(?:han-water|port-boats)|traffic-ext\/(?:boat-models|ferries|moving-solids|police-heli))\.js$/, ['moving-solids']],
   [/^(?:public\/(?:models\/(?:fleet-pack\.fmb|seoul-bus-fine\.glb)$|craft\/|ui\/(?:turntable\.js$|job-|vehicles\/))|scripts\/(?:render-vehicle-stills\.mjs|lib\/vehicle-stills\.json)$)/, ['vehicle-stills']],
+  [/^(?:public\/(?:hanriver\/(?:boat-routes|cruiser-aboard|han-water)\.js|traffic-ext\/(?:boat-\w+|river-cruiser-\w+|moving-solids)\.js|data\/hangang-(?:lanes|water)\.json)|scripts\/(?:build-hangang-lanes|lib\/han-obstacles)\.mjs)$/, ['boat-models', 'boat-routes', 'river-cruiser']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
   [/^(?:public\/avatar-assets\/|scripts\/bake-avatar-lite\.mjs)/, ['people-animal-tiers']],
   [/^(?:public\/avatar\/face\.js|scripts\/render-wardrobe\.mjs)$/, ['avatar-face']],

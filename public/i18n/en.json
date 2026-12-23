@@ -16665,5 +16665,9 @@
   "🖥️ 새 그래픽이 이 기기에서 더 느려 다음부터 지금 그래픽으로 엽니다. 메뉴, 설정에서 바로 바꿀 수 있습니다": "🖥️ The new graphics run slower on this device, so the next visit uses the current ones. You can change it now in Menu, Settings",
   "🖥️ 있던 자리에서 다시 엽니다": "🖥️ Reopening where you are",
   "🖥️ 새 그래픽으로 열었습니다. 메뉴, 설정에서 언제든 되돌릴 수 있습니다": "🖥️ Opened with the new graphics. You can go back any time in Menu, Settings",
-  "🖥️ 지금 그래픽으로 열었습니다": "🖥️ Opened with the current graphics"
+  "🖥️ 지금 그래픽으로 열었습니다": "🖥️ Opened with the current graphics",
+  "유람선에 탔습니다. {0}분 뒤 떠납니다": "You are on the sightseeing boat. It leaves in {0} min",
+  "유람선이 선착장에 도착했습니다": "The sightseeing boat has arrived at the pier",
+  "유람선이 떠납니다. 선착장에 돌아올 때까지 배 안과 갑판을 둘러보세요": "The sightseeing boat is leaving. Look around the rooms and decks until it returns to the pier",
+  "유람선": "Sightseeing boat"
 }

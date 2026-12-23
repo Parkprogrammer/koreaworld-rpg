@@ -5,11 +5,12 @@
 //   coastalFerry  coastal passenger ship, 46 x 11 m
 //   carFerry      double ended open deck car ferry, 40 x 11 m plus ramps (deck height, lanes and ramps fixed by ferries.js)
 //   riverBus      Han river commuter catamaran, 33.6 x 9.8 m
-//   riverCruiser  Han river sightseeing boat with two saloon decks and an open top, 48 x 13.6 m
+//   riverCruiser  Han river sightseeing boat with two halls and an open top, 66 x 13.8 m (./river-cruiser-plan.js)
 import {
   kit, openKit, smooth, poly, grid, block, tube, sweep, lathe, hull, deckIn, plan, walls, cap, slab, pane, sheet, mullion, spans, windows, door, rail, edge,
   bollard, buoy, tyre, raft, radar, dome, lamp, stair, PAINT, DECK, STEEL, RUBBER, CABIN, LAMP,
 } from './boat-geometry.js';
+import * as C from './river-cruiser-plan.js';
 const { sin, cos, PI, max, min } = Math;
 
 const W = [0.93, 0.94, 0.94], OFF = [0.8, 0.82, 0.83], K = [0.045, 0.05, 0.06], GR = [0.42, 0.45, 0.47], ST = [0.62, 0.64, 0.66], RED = [0.72, 0.045, 0.035], GRN = [0.03, 0.42, 0.12], BRASS = [0.95, 0.9, 0.72];
@@ -277,31 +278,48 @@ export function riverBus(level = 0) {
   }
   G.on = { w, bridge }; return G;
 }
-export function riverCruiser(level = 0) {
-  const G = kit(level), lod = G.lod, CR = [0.9, 0.86, 0.76], GD = [0.6, 0.4, 0.12];
-  const top = t => 2.0 + 1.0 * smooth(0.72, 1, t), o = { z0: y => -23.4 - 0.5 * clamp(y / 2, 0, 1), z1: y => 20.9 + 3.2 * clamp((y + 0.6) / 3.6, 0, 1), half: t => 6.72 * (0.94 + 0.06 * smooth(0, 0.2, t)) * bow(t, 0.7, 0.68) + 0.03, keel: t => -0.95 + 0.4 * smooth(0.15, 0, t), top, vee: t => 0.85 * smooth(0.74, 1, t), wl: 0.15, bot: [NAVY, PAINT], bands: [[0.12, [W, PAINT]], [0.55, [NAVY, PAINT]], [0.62, [GD, PAINT]], [1, [W, PAINT]]] };
-  const H = hull(G, o); deckIn(G, H, o, 1.75, { th: 0.12, deck: [AFT, DECK], inner: [OFF, PAINT], cap: [W, PAINT], capW: 0.22, capH: 0.08 }); anchor(G, H, 0.9, 1.15, 0.85);
-  for (const s of [1, -1]) { sweep(G, H.line(t => 1.5 + 0.5 * smooth(0.72, 1, t), s, 0.03, 0, 0.98), 0.2, 0.18, K, RUBBER); rail(G, H.line(t => top(t) + 0.08, s, -0.06, 0.74, 0.97, 12), 0.85, W, { bars: 3, step: 1.1 }); for (const t of [0.15, 0.35, 0.55]) { const p = H.at(t, 0.9); tyre(G, s * (p[0] + 0.16), 0.9, p[2], 'x', 0.4); } }
-  // two saloon decks with tall glass and rounded fronts
-  const w1 = walls(G, plan(G, 5.9, -19.6, 15.4, 0.6, 3.6), 1.75, plan(G, 5.9, -19.6, 14.9, 0.6, 3.6), 4.55, W); wrapGlass(G, w1, 2.45, 4.1, 2.3, 7); if (!lod) for (const s of [1, -1]) sweep(G, [[s * 5.92, 2.12, -19], [s * 5.92, 2.12, 11]], 0.05, 0.1, GD);
-  const D2 = plan(G, 6.6, -21.6, 15.6, 0.8, 4.2), q = D2.length / 4; slab(G, D2, 4.55, 0.24, W, PAINT, CR); cap(G, plan(G, 6.45, -21.45, 15.4, 0.7, 4.1), 4.802, AFT, DECK);
-  const w2 = walls(G, plan(G, 5.1, -14.6, 11.6, 0.6, 3.2), 4.78, plan(G, 5.1, -14.6, 10.7, 0.6, 3.2), 7.2, W); wrapGlass(G, w2, 5.35, 6.8, 2.2, 6);
-  const D3 = plan(G, 5.7, -16.6, 11.4, 0.8, 3.8); slab(G, D3, 7.2, 0.22, TEAL, PAINT, CR); cap(G, plan(G, 5.5, -16.4, 11.1, 0.7, 3.6), 7.432, [0.36, 0.22, 0.11], DECK);
-  for (const w of [w1, w2]) { const y = w.y0; for (const s of ['B']) { windows(G, w, s, 2, y + 0.8, y + 2.1, { pad: 0.5, gap: 4.2 }); door(G, w, s, w === w1 ? 4.55 : 3.75, y, { w: 1.0, h: 2.0 }); door(G, w, s, w === w1 ? 5.75 : 4.95, y, { w: 1.0, h: 2.0 }); } }
-  rail(G, edge(D2, 4.8, 0, 4 * q, 0.14), 1.1, W, { step: 1.5, bars: 4 }); rail(G, edge(D3, 7.43, 2 * q - 1, 4 * q - 1, 0.14).map(p => [p[0], p[1], min(p[2], 3.2)]), 1.1, W, { step: 1.5, bars: 4 });
-  const bridge = wheelhouse(G, 7.42, 3.4, 8.9, 2.7, 1.9, K, 1.5); tube(G, [[0, 9.45, 4.6], [0, 10.25, 4.4]], 0.07, W, PAINT, 8);
-  if (!lod) {
-    radar(G, 0, 9.48, 5.8, 1.5); lamp(G, 0, 10.15, 4.4, BRASS, 0.05); navLights(G, 2.7, 9.48, 7.0); dome(G, 1.5, 9.48, 4.4, 0.3);
-    // open deck: canopy frame aft, benches, light strings on posts, rafts
-    for (const z of [-13.8, -11.8, -9.8, -7.8, -5.8]) for (const s of [1, -1]) { block(G, s * 2.4, 7.82, z, 3.0, 0.06, 0.44, [0.5, 0.26, 0.1], DECK); block(G, s * 2.4, 7.95, z - 0.25, 3.0, 0.38, 0.05, [0.5, 0.26, 0.1], DECK); for (const e of [-1.3, 0, 1.3]) block(G, s * 2.4 + e, 7.43, z, 0.06, 0.42, 0.42, GR, STEEL); }
-    for (const s of [1, -1]) {
-      fire(G, s * 5.1, 5.3, -13.6, s); // and planters
-      for (const z of [-15.2, -3.6]) { block(G, s * 4.7, 7.43, z, 0.42, 0.42, 1.3, [0.3, 0.17, 0.08], DECK); for (let k = 0; k < 6; k++) lathe(G, [s * 4.7 + 0.07 * sin(k * 2.1), 7.95 + 0.04 * sin(k * 1.3), z - 0.5 + k * 0.2], [[0.001, -0.14], [0.17, -0.03], [0.13, 0.12], [0.001, 0.2]], [0.05 + 0.02 * (k % 2), 0.2 + 0.04 * (k % 3), 0.05], DECK, { n: 6, sharp: false }); }
-      const P = [-15.9, -11.4, -6.9, -2.4, 2.1]; P.forEach((z, k) => { tube(G, [[s * 5.35, 7.43, z], [s * 5.35, 9.75, z]], 0.05, W, PAINT, 8); if (k + 1 < P.length) { const L = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [s * 5.35, 9.7 - 1.6 * t * (1 - t), z + 4.5 * t]; }); tube(G, L, 0.014, K, STEEL, 4); for (let i = 1; i < 8; i++) lathe(G, [L[i][0], L[i][1] - 0.13, L[i][2]], [[0.001, -0.07], [0.06, 0], [0.001, 0.1]], BRASS, LAMP, { n: 5, sharp: false }); } });
-      for (const z of [-1.2, 0.4]) raft(G, s * 4.6, 7.43, z, 'z'); stair(G, s * 4.3, 1.75, -22.6, 4.8, -20.0, 0.95); buoy(G, s * 5.97, 2.12, -17.2, 'x', 0.3); bollard(G, s * 5.6, 1.75, -22.4, 1.2); bollard(G, s * 2.6, 1.75, 18.8, 1.2);
-      for (const z of [-20.2, -18.6, -17.0]) { lathe(G, [s * 3.6, 4.8, z], [[0.3, 0], [0.3, 0.03], [0.04, 0.05], [0.04, 0.72], [0.48, 0.74], [0.48, 0.78]], W); for (const e of [1, -1]) block(G, s * 3.6 + e * 0.75, 4.8, z, 0.42, 0.45, 0.42, SEAT, DECK); }
+// open: an openKit takes the windows and doors of the two halls, so that ./river-cruiser-cabin.js can open the walls and furnish the rooms
+export function riverCruiser(level = 0, open = null) {
+  const G = kit(level), lod = G.lod, CR = [0.9, 0.86, 0.76], GD = [0.6, 0.4, 0.12], { Y1, Y2, Y3, SLAB } = C;
+  const top = t => 2.0 + 1.0 * smooth(0.8, 1, t), o = { z0: y => -32.5 - 0.45 * clamp(y / 2, 0, 1), z1: y => 30.1 + 2.9 * clamp((y + 0.6) / 3.6, 0, 1), half: t => 6.82 * (0.94 + 0.06 * smooth(0, 0.2, t)) * bow(t, 0.7, 0.68) + 0.03, keel: t => -0.95 + 0.4 * smooth(0.15, 0, t), top, vee: t => 0.85 * smooth(0.74, 1, t), wl: 0.15, bot: [NAVY, PAINT], bands: [[0.12, [W, PAINT]], [0.55, [NAVY, PAINT]], [0.62, [GD, PAINT]], [1, [W, PAINT]]] };
+  const H = hull(G, o); deckIn(G, H, o, Y1, { th: 0.12, deck: [AFT, DECK], inner: [OFF, PAINT], cap: [W, PAINT], capW: 0.22, capH: 0.08 }); anchor(G, H, 0.92, 1.15, 0.85);
+  for (const s of [1, -1]) {
+    sweep(G, H.line(t => 1.5 + 0.5 * smooth(0.8, 1, t), s, 0.03, 0, 0.98), 0.2, 0.18, K, RUBBER); for (const t of [0.24, 0.35, 0.46, 0.57]) { const p = H.at(t, 0.9); tyre(G, s * (p[0] + 0.16), 0.9, p[2], 'x', 0.4); }
+    // rail on the bulwark all round, with a gate at the boarding door
+    const r = C.sideRail(s); for (const P of [r.aft, r.fore]) rail(G, P.map(([x, z]) => [x, top((z + 32.5) / 65) + 0.08, z]), 0.8, W, { bars: 3, step: 1.5 });
+  }
+  // two saloon decks with tall glass and rounded fronts (drawn with their openings by openWalls when the rooms are shown)
+  const X = open || G, house = (h, y, y1, step, nf) => { const w = walls(open ? kit(level) : G, plan(G, h.hw, h.zb, h.zf, h.rb, h.rf), y, plan(G, h.hw, h.zb, h.zf - 0.4, h.rb, h.rf), y1, W); wrapGlass(X, w, y + C.SILL, y + C.HEAD, step, nf); return w; };
+  const w1 = house(C.H1, Y1, Y2 - SLAB, 2.3, 7), w2 = house(C.H2, Y2, Y3 - SLAB, 2.2, 6);
+  if (!lod) for (const s of [1, -1]) for (const [a, b] of [[-25, C.GATE.z - 1.1], [C.GATE.z + 1.1, 17]]) sweep(G, [[s * 5.42, 2.2, a], [s * 5.42, 2.2, b]], 0.05, 0.1, GD);
+  const D2 = plan(G, C.D2.hw, C.D2.zb, C.D2.zf, C.D2.rb, C.D2.rf); slab(G, D2, Y2 - SLAB, SLAB - 0.02, W, PAINT, CR); cap(G, plan(G, C.D2.hw - 0.15, C.D2.zb + 0.15, C.D2.zf - 0.15, C.D2.rb, C.D2.rf), Y2, AFT, DECK);
+  const D3 = plan(G, C.D3.hw, C.D3.zb, C.D3.zf, C.D3.rb, C.D3.rf); slab(G, D3, Y3 - SLAB, SLAB - 0.02, TEAL, PAINT, CR); cap(G, plan(G, C.D3.hw - 0.2, C.D3.zb + 0.2, C.D3.zf - 0.2, C.D3.rb, C.D3.rf), Y3, [0.36, 0.22, 0.11], DECK);
+  // windows of the stern walls, then the doors: a door listed here is opened by the cabin model
+  for (const [w, h, y, list] of [[w1, C.H1, Y1, C.DOORS1], [w2, C.H2, Y2, C.DOORS2]]) {
+    const side = { 1: 'P', '-1': 'N', 0: 'B' }, L = h.hw - h.rb;
+    for (const d of list) { // metres from the start of the side: P runs forward, N aft, the stern wall from -x to +x
+      const at = d.side > 0 ? d.at - h.zb - h.rb : d.side < 0 ? h.zf - h.rf - d.at : d.at + L; door(X, w, side[d.side], at - d.w / 2, y, { w: d.w, h: C.HEAD, col: [0.08, 0.11, 0.14], port: false });
     }
-    stair(G, 0, 4.8, -18.2, 7.43, -15.9, 1.0); block(G, 0, 1.75, 17.4, 1.3, 0.3, 0.7, GR, STEEL); lathe(G, [0, 2.28, 17.4], [[0.28, -0.9], [0.28, -0.75], [0.18, -0.7], [0.18, 0.7], [0.28, 0.75], [0.28, 0.9]], [0.05, 0.25, 0.2], PAINT, { axis: 'x' });
+    const S = spans(w).B, d = list.find(q => q.side === 0), f = x => S[0] + (x + L) / (2 * L); if (!lod) for (const [a, b] of [[-L + 0.25, d.at - 1.05], [d.at + 1.05, L - 0.25]]) if (b - a > 0.6) pane(X, w, f(a), f(b), y + C.SILL, y + C.HEAD);
+  }
+  for (const P of C.rails2(edge(D2, 0, 0, D2.length - 1, 0.14).map(p => [p[0], p[2]]))) rail(G, P.map(([x, z]) => [x, Y2, z]), 1.1, W, { step: 1.5, bars: 4 });
+  for (const P of C.rails3(edge(D3, 0, 0, D3.length - 1, 0.14).map(p => [p[0], p[2]]))) rail(G, P.map(([x, z]) => [x, Y3, z]), 1.1, W, { step: 1.5, bars: 4 });
+  const B = C.BRIDGE, bridge = wheelhouse(G, Y3 - 0.01, B.zb, B.zf, B.hw, 1.95, K, 1.5), yb = Y3 + 1.99; tube(G, [[0, yb + 0.1, 8.0], [0, yb + 0.85, 7.8]], 0.07, W, PAINT, 8);
+  if (!lod) {
+    radar(G, 0, yb + 0.1, 9.3, 1.5); lamp(G, 0, yb + 0.75, 7.8, BRASS, 0.05); navLights(G, 2.7, yb + 0.1, 10.4); dome(G, 1.5, yb + 0.1, 7.6, 0.3);
+    // open top: benches facing the bow, light strings on posts, planters, rafts beside the wheelhouse
+    const WD = [0.5, 0.26, 0.1]; for (const { x, z, len } of C.DECK_BENCHES) { block(G, x, Y3 + 0.4, z, len, 0.06, 0.44, WD, DECK); block(G, x, Y3 + 0.52, z - 0.25, len, 0.38, 0.05, WD, DECK); for (const e of [-1.3, 0, 1.3]) block(G, x + e, Y3, z, 0.06, 0.42, 0.42, GR, STEEL); }
+    for (const s of [1, -1]) {
+      fire(G, s * 4.9, 5.5, -18.6, s); fire(G, s * 5.4, 2.3, -19.6, s);
+      for (const z of [-19.6, 2.6]) { block(G, s * 5.0, Y3, z, 0.42, 0.42, 1.3, [0.3, 0.17, 0.08], DECK); for (let k = 0; k < 6; k++) lathe(G, [s * 5.0 + 0.07 * sin(k * 2.1), Y3 + 0.52 + 0.04 * sin(k * 1.3), z - 0.5 + k * 0.2], [[0.001, -0.14], [0.17, -0.03], [0.13, 0.12], [0.001, 0.2]], [0.05 + 0.02 * (k % 2), 0.2 + 0.04 * (k % 3), 0.05], DECK, { n: 6, sharp: false }); }
+      const P = [-20.7, -14.4, -8.1, -1.8, 4.5]; P.forEach((z, k) => { tube(G, [[s * 5.35, Y3, z], [s * 5.35, Y3 + 2.35, z]], 0.05, W, PAINT, 8); if (k + 1 < P.length) { const L = Array.from({ length: 11 }, (_, i) => { const t = i / 10; return [s * 5.35, Y3 + 2.3 - 2 * t * (1 - t), z + 6.3 * t]; }); tube(G, L, 0.014, K, STEEL, 4); for (let i = 1; i < 10; i++) lathe(G, [L[i][0], L[i][1] - 0.13, L[i][2]], [[0.001, -0.07], [0.06, 0], [0.001, 0.1]], BRASS, LAMP, { n: 5, sharp: false }); } });
+      for (const z of [7.4, 9.2, 11]) raft(G, s * 4.6, Y3, z, 'z'); buoy(G, s * 5.47, 2.2, -23.6, 'x', 0.3); buoy(G, s * 5.47, 2.2, 9, 'x', 0.3); bollard(G, s * 5.6, Y1, -31.8, 1.2); bollard(G, s * 2.6, Y1, 27.2, 1.2);
+    }
+    // stern terrace: small round tables with two seats
+    for (const t of C.TABLES) if (t.out) lathe(G, [t.x, t.y, t.z], [[0.24, 0], [0.24, 0.03], [0.04, 0.05], [0.04, t.h - 0.05], [t.r, t.h - 0.03], [t.r, t.h]], W);
+    for (const c of C.CHAIRS) if (c.out) { block(G, c.x, c.y, c.z, 0.42, 0.45, 0.42, SEAT, DECK); block(G, c.x + (c.x > 0 ? 1 : -1) * Math.sign(Math.abs(c.x) - 3.7) * 0.2, c.y + 0.45, c.z, 0.05, 0.4, 0.42, SEAT, DECK); }
+    for (const t of C.STAIRS) if (!t.room) stair(G, t.x, t.y0, t.z0, t.y1, t.z1, t.w);
+    block(G, 0, Y1, 26, 1.3, 0.3, 0.7, GR, STEEL); lathe(G, [0, 2.28, 26], [[0.28, -0.9], [0.28, -0.75], [0.18, -0.7], [0.18, 0.7], [0.28, 0.75], [0.28, 0.9]], [0.05, 0.25, 0.2], PAINT, { axis: 'x' });
   }
   G.on = { H, top, w1, w2, bridge }; return G;
 }

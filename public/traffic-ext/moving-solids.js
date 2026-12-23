@@ -41,7 +41,7 @@ export const SHAPES = {
   coastalFerry: [hull(5.42, -22.7, 9.5, 22.6, 3.0), box(5.3, -20.4, 13.2, 5.83), box(4.4, -13.4, 11.1, 8.33), box(3.9, 5.6, 11, 10.51), box(1.15, -9.4, -5.3, 11.96)],
   carFerry: [box(5.5, -19.6, 19.6, 1.45), box(3, -23.4, 23.4, 1.44, -9, -1.85), box(1.75, -6.6, 6.6, 6.2, -9, 3.9), box(1.85, -2.9, 2.9, 7.97, -9, 3.9)],
   riverBus: [hull(4.86, -16, 13, 17.4, 1.59, 0.7), hull(4.6, -13.4, 6.5, 11.2, 4.44, 0.5), box(2.6, 1.3, 7.4, 6.13)],
-  riverCruiser: [hull(6.8, -23.8, 10.5, 23.8, 1.75), hull(6.5, -21.6, 9.5, 15.5, 4.8, 0.4), hull(5.6, -16.6, 6, 11.3, 7.43, 0.4), box(2.75, 3.2, 8.9, 9.48)],
+  riverCruiser: Object.assign([hull(6.9, -33, 16, 33, 1.75), hull(6.6, -27, 12, 22.2, 5, 0.4), hull(5.7, -21.6, 8, 17.6, 8, 0.4), box(2.85, 6.4, 12.6, 10.1)], { doors: [1, -1].map(s => ({ x: s * 6.75, z: -21.5, y: 1.75, w: 1.8 })) }), // rooms: river-cruiser-cabin.js
   helicopter: [{ ...box(1.2, -7.6, 2.7, 3.3, 0), air: true }],
 };
 // where people come aboard, both sides alike: side, ahead, top of the coaming above the water, width (m). The deck inside is at 3.0 m

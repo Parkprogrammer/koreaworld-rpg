@@ -2,6 +2,7 @@
 // graphics quality and above, when a boat is near; low quality never downloads this file. Everything here is added on top, so the outline,
 // colours and size stay those of the normal model. Positions are estimates from the usual layout of each kind of vessel.
 import * as M from './boat-models.js';
+import * as C from './river-cruiser-plan.js';
 import { poly, block, tube, sweep, lathe, onWall, spans, PAINT, DECK, STEEL, RUBBER, LAMP } from './boat-geometry.js';
 const { sin, cos, PI, max, min, abs, hypot } = Math;
 
@@ -183,28 +184,28 @@ export function riverBus() {
   return G;
 }
 
-export function riverCruiser() {
-  const G = M.riverCruiser(2), { H, w1, bridge } = G.on, S = spans(bridge), GD = [0.6, 0.4, 0.12];
+export function riverCruiser(open = null) {
+  const G = M.riverCruiser(2, open), { H, w1, bridge } = G.on, S = spans(bridge), GD = [0.6, 0.4, 0.12], { Y1, Y2, Y3 } = C, yb = Y3 + 2.09;
   seams(G, H, [0.02, 0.07, 0.2], [0.62], 0.02, 0.95, [0.1, 0.24, 0.38, 0.52, 0.66, 0.8], 0.38, 1.1); draught(G, H, 0.95, 0.3, 1.2); draught(G, H, 0.02, 0.3, 1.0); loadLine(G, H, 0.46, 0.75);
   both(s => {
     // main deck: scuppers, lamps, fairleads, coils, boarding gate mat
-    for (const t of [0.12, 0.26, 0.4, 0.54, 0.66]) mark(G, H, t, s, [[-0.3, 1.78], [0.3, 1.78], [0.3, 1.88], [-0.3, 1.88]], K); for (const z of steps(-18, 10, 4.6)) bulkhead(G, s * 5.93, 4.3, z, s); fairlead(G, s * 6.3, 2.08, -20.6); fairlead(G, s * 6.5, 2.08, 8.4); coil(G, s * 4.6, 1.75, -21.9, 0.32, 5); coil(G, s * 1.9, 1.75, 19.9, 0.28, 4); mat(G, s * 6.12, 1.76, -10, 0.36, 2.2); vent(G, s * 3.4, 1.75, 17.2, 1);
-    locker(G, s * 1.7, 1.75, 16.2, 1.1, 0.42, 0.5);
+    for (const t of [0.08, 0.28, 0.4, 0.54, 0.66]) mark(G, H, t, s, [[-0.3, 1.78], [0.3, 1.78], [0.3, 1.88], [-0.3, 1.88]], K); for (const z of steps(-18, 16, 5.6)) bulkhead(G, s * 5.43, 4.4, z, s); fairlead(G, s * 6.3, 2.08, -30); fairlead(G, s * 6.55, 2.08, 12); coil(G, s * 3.2, Y1, -32, 0.32, 5); coil(G, s * 1.9, Y1, 28.4, 0.28, 4); mat(G, s * 6.1, Y1 + 0.01, C.GATE.z, 0.7, 1.6); vent(G, s * 3.4, Y1, 25.4, 1);
+    locker(G, s * 1.7, Y1, 23.6, 1.1, 0.42, 0.5);
     // promenade: lamps, lockers, tables' foot plates and seat backs
-    for (const z of steps(-13, 7, 4.4)) bulkhead(G, s * 5.13, 6.95, z, s); for (const z of [-9, 1.5]) locker(G, s * 5.5, 4.8, z, 0.42, 0.45, 1.4);
-    for (const z of [-20.2, -18.6, -17.0]) { for (const e of [1, -1]) { block(G, s * 3.6 + e * 0.95, 5.25, z, 0.05, 0.42, 0.42, [0.05, 0.16, 0.24], DECK); for (const k of [-0.17, 0.17]) block(G, s * 3.6 + e * 0.75, 4.8, z + k, 0.44, 0.03, 0.03, ST, STEEL); } lathe(G, [s * 3.6, 5.58, z], [[0.05, 0], [0.05, 0.11], [0.03, 0.12]], BRASS, LAMP, { n: 6 }); }
-    // open deck: bench slats and arm rests, post caps, loudhailers, search lights
-    for (const z of [-13.8, -11.8, -9.8, -7.8, -5.8]) { for (const d of [-0.13, 0, 0.13]) poly(G, [[s * 2.4 - 1.5, 7.885, z + d], [s * 2.4 + 1.5, 7.885, z + d], [s * 2.4 + 1.5, 7.885, z + d + 0.022], [s * 2.4 - 1.5, 7.885, z + d + 0.022]], WOOD, DECK, [0, 1, 0]); for (const d of [0.12, 0.25]) block(G, s * 2.4, 7.95 + d, z - 0.223, 3.0, 0.02, 0.01, WOOD, DECK); for (const e of [-1.5, 0, 1.5]) tube(G, [[s * 2.4 + e, 7.9, z + 0.18], [s * 2.4 + e, 8.1, z + 0.18], [s * 2.4 + e, 8.12, z - 0.22]], 0.022, GR, STEEL, 5); }
-    for (const z of [-15.9, -11.4, -6.9, -2.4, 2.1]) { lathe(G, [s * 5.35, 9.75, z], [[0.08, 0], [0.08, 0.04], [0.001, 0.12]], GD, STEEL, { n: 8 }); block(G, s * 5.35, 7.43, z, 0.2, 0.03, 0.2, W); }
-    speaker(G, s * 2.2, 9.48, 7.4); searchlight(G, s * 1.4, 9.48, 7.4, 0.8); cleat(G, s * 6.1, 1.75, -14, 1.1);
+    for (const z of steps(-17, 13, 5)) bulkhead(G, s * 4.93, 7.45, z, s); for (const z of [-12, 3]) locker(G, s * 6.15, Y2, z, 0.42, 0.45, 1.4);
+    // open deck: bench slats, post caps, loudhailers, search lights
+    for (const { x, z } of C.DECK_BENCHES) if (x * s > 0) { for (const d of [-0.13, 0, 0.13]) poly(G, [[x - 1.5, Y3 + 0.464, z + d], [x + 1.5, Y3 + 0.464, z + d], [x + 1.5, Y3 + 0.464, z + d + 0.022], [x - 1.5, Y3 + 0.464, z + d + 0.022]], WOOD, DECK, [0, 1, 0]); for (const e of [-1.5, 1.5]) tube(G, [[x + e, Y3 + 0.46, z + 0.18], [x + e, Y3 + 0.67, z + 0.18], [x + e, Y3 + 0.69, z - 0.22]], 0.022, GR, STEEL, 5); }
+    for (const z of [-20.7, -14.4, -8.1, -1.8, 4.5]) { lathe(G, [s * 5.35, Y3 + 2.35, z], [[0.08, 0], [0.08, 0.04], [0.001, 0.12]], GD, STEEL, { n: 8 }); block(G, s * 5.35, Y3, z, 0.2, 0.03, 0.2, W); }
+    speaker(G, s * 2.2, yb, 10.9); searchlight(G, s * 1.4, yb, 10.9, 0.8); cleat(G, s * 6.4, Y1, -14, 1.1);
   });
+  for (const t of C.TABLES) if (t.out) lathe(G, [t.x, t.y + t.h, t.z], [[0.05, 0], [0.05, 0.11], [0.03, 0.12]], BRASS, LAMP, { n: 6 });
   // teak joints on the open deck, plate joints below, yellow stair heads
-  joints(G, steps(-5.1, 5.1, 0.3), 7.437, -15.9, 2.9, WOOD, 0.01); across(G, steps(-20.8, -15.4, 0.9), 4.808, -6.0, 6.0, [0.2, 0.22, 0.24]); block(G, 0, 7.437, -15.72, 1.0, 0.012, 0.12, YEL, DECK); both(s => block(G, s * 4.3, 4.805, -19.82, 0.95, 0.012, 0.12, YEL, DECK));
-  // glass: wipers on the bridge and the two saloon fronts, gutters
-  for (const f of [0.14, 0.46, 0.78]) wiper(G, bridge, S.F[0] + f, 0.08, 8.1, 9.13); { const q = spans(w1).F; for (const f of [0.18, 0.5, 0.82]) wiper(G, w1, q[0] + f, 0.05, 2.45, 4.1); }
-  both(s => tube(G, [[s * 5.17, 6.98, -14], [s * 5.17, 6.98, 7]], 0.02, OFF, PAINT, 4));
+  joints(G, steps(-5.1, 5.1, 0.3), Y3 + 0.007, -20.8, 6.2, WOOD, 0.01); across(G, steps(-26.4, -20.6, 0.9), Y2 + 0.008, -6.0, 6.0, [0.2, 0.22, 0.24]); for (const t of C.STAIRS) if (!t.room) block(G, t.x, t.y1 + 0.006, t.z1 + 0.18, t.w, 0.012, 0.12, YEL, DECK);
+  // glass: wipers on the bridge and the front of the main hall, gutters
+  for (const f of [0.14, 0.46, 0.78]) wiper(G, bridge, S.F[0] + f, 0.08, Y3 + 0.68, Y3 + 1.71); { const q = spans(w1).F; for (const f of [0.18, 0.5, 0.82]) wiper(G, w1, q[0] + f, 0.05, Y1 + C.SILL, Y1 + C.HEAD); }
+  both(s => tube(G, [[s * 4.97, 7.62, -19], [s * 4.97, 7.62, 13]], 0.02, OFF, PAINT, 4));
   // mast: yard with halyards and aerials; windlass chain; ensign staff
-  tube(G, [[-0.8, 9.95, 4.48], [0.8, 9.95, 4.48]], 0.03, W, PAINT, 5); both(s => { tube(G, [[s * 0.7, 9.94, 4.48], [s * 0.75, 9.48, 4.0]], 0.008, OFF, DECK, 3); whip(G, s * 1.9, 9.48, 4.2, 1.9); chain(G, [s * 0.35, 2.3, 17.7], [s * 0.6, 1.82, 19.2], 0.05, 9, 0.04); }); horn(G, 0.6, 9.48, 6.6);
-  tube(G, [[0, 4.8, -21.3], [0, 6.9, -21.6]], 0.03, W, PAINT, 5); for (const o of [1, -1]) poly(G, [[o * 0.003, 6.85, -21.59], [o * 0.003, 6.25, -21.51], [0.07 + o * 0.003, 6.4, -21.56 - 0.02]], TEAL, DECK, [o, 0, 0]);
+  tube(G, [[-0.8, yb + 0.5, 7.88], [0.8, yb + 0.5, 7.88]], 0.03, W, PAINT, 5); both(s => { tube(G, [[s * 0.7, yb + 0.49, 7.88], [s * 0.75, yb, 7.4]], 0.008, OFF, DECK, 3); whip(G, s * 1.9, yb, 7.6, 1.9); chain(G, [s * 0.35, 2.3, 26.3], [s * 0.6, 1.82, 28], 0.05, 9, 0.04); }); horn(G, 0.6, yb, 10);
+  tube(G, [[0, Y1, -32.3], [0, 4.6, -32.7]], 0.03, W, PAINT, 5); for (const o of [1, -1]) poly(G, [[o * 0.003, 4.55, -32.69], [o * 0.003, 3.95, -32.6], [0.07 + o * 0.003, 4.1, -32.65]], TEAL, DECK, [o, 0, 0]);
   return G;
 }
