@@ -1,0 +1,19 @@
+{
+  "id": "bike-daegu-gangjeong",
+  "kind": "landmark",
+  "name": "Daegu Gangjeong-Goryeongbo Bike Certification Center (대구 강정고령보 자전거길 인증센터)",
+  "files": [
+    "models/heroes/bike-daegu-gangjeong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.462414,
+    35.841927
+  ],
+  "notes": "Moved to the open ground between the riverside path and the end of the weir bridge as mapped (OpenStreetMap, ODbL). The red stamp booth follows the common form of the national bike path booths; the guide house, shade roof, racks, bikes, board and all sizes are estimated."
+}

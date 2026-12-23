@@ -1,0 +1,19 @@
+{
+  "id": "ruin-gyeongju-chilbulam",
+  "kind": "landmark",
+  "name": "Gyeongju Namsan Chilbulam Rock-Carved Buddhas (경주 남산 칠불암 마애불상군)",
+  "files": [
+    "models/heroes/ruin-gyeongju-chilbulam.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.235351,
+    35.771456
+  ],
+  "notes": "Rock face 4.26 m high, main Buddha 2.6 m, attendants 2.1 m and the four Buddhas on the pillar 2.23 to 2.42 m with their poses from https://encykorea.aks.ac.kr/Article/E0002854; hermitage outline from OpenStreetMap (ODbL). Estimated: facing direction, rock widths, terrace wall, small rebuilt pagoda, hall front and roof."
+}

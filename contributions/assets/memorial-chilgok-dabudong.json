@@ -1,0 +1,19 @@
+{
+  "id": "memorial-chilgok-dabudong",
+  "kind": "landmark",
+  "name": "Chilgok Dabudong War Memorial Museum (칠곡 다부동 전적기념관)",
+  "files": [
+    "models/heroes/memorial-chilgok-dabudong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.51867,
+    36.042674
+  ],
+  "notes": "Moved about 5.5 km to the memorial park beside the Dabu interchange, where the hall outline and its 6.5 m height are mapped (OpenStreetMap, ODbL). The hall is known for its tank shape, but no source with drawings or sizes was read: turret, gun, openings, colours, the two exhibit tanks, the jet, the stele and the flagpoles are all estimated."
+}

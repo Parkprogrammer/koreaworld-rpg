@@ -1,0 +1,19 @@
+{
+  "id": "marina-tongyeong-donam",
+  "kind": "landmark",
+  "name": "Tongyeong Donam Yacht Marina (통영 도남 요트마리나)",
+  "files": [
+    "models/heroes/marina-tongyeong-donam.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.434989,
+    34.827675
+  ],
+  "notes": "Resort marina at Donam, opened in 1995 (https://www.seoul.co.kr/news/1995/04/27/19950427014001). Club house outline and 11 m height from OpenStreetMap (ODbL). That this footprint is the club house, its facade, the place and number of jetties and boats and all colours are estimated. Moved about 390 m from open water north of the harbour to the pier beside the resort. y = 0 is the sea and the quay stands at 2.6 m."
+}

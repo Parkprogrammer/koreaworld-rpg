@@ -51,7 +51,9 @@
   ],
   "own": {
     "ferry-busan-intl": "terminal",
-    "ferry-tongyeong-coastal": "excursion"
+    "ferry-tongyeong-coastal": "excursion",
+    "ferry-pohang-coastal": "terminal",
+    "ferry-ulleung-dodong": "island"
   },
   "landmarks": [
     {
@@ -342,77 +344,6 @@
       "category": "ferry-pier",
       "variant": "terminal",
       "hero": {
-        "id": "ferry-pohang-coastal",
-        "name": "포항항 여객선터미널",
-        "gu": "경북 포항시",
-        "lat": 36.0462,
-        "lon": 129.3812,
-        "h": 14.7,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 0,
-      "meta": {
-        "id": "ferry-pohang-coastal",
-        "r": 29,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-ferry-terminal.glb",
-        "ry": 1.95,
-        "scale": 0.98,
-        "coll": [
-          [
-            -16.27,
-            12.35,
-            -6.76,
-            5.59,
-            12.15
-          ],
-          [
-            -6.08,
-            -1.57,
-            -13.52,
-            -6.76,
-            8.28
-          ],
-          [
-            -5.49,
-            3.53,
-            5.59,
-            6.76,
-            4.46
-          ],
-          [
-            15.09,
-            19.21,
-            -3.92,
-            0.2,
-            14.7
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.0462,
-        129.3812,
-        26,
-        "연안여객 선착장 포항항 여객선터미널"
-      ],
-      "i18n": {
-        "포항항 여객선터미널": "Pohang Coastal Ferry Terminal",
-        "경북 포항시": "Pohang, Gyeongbuk"
-      }
-    },
-    {
-      "category": "ferry-pier",
-      "variant": "terminal",
-      "hero": {
         "id": "ferry-jeju-coastal",
         "name": "제주항 연안여객터미널",
         "gu": "제주 제주시",
@@ -478,70 +409,6 @@
       "i18n": {
         "제주항 연안여객터미널": "Jeju Coastal Passenger Terminal",
         "제주 제주시": "Jeju City, Jeju"
-      }
-    },
-    {
-      "category": "ferry-pier",
-      "variant": "island",
-      "hero": {
-        "id": "ferry-ulleung-dodong",
-        "name": "울릉도 도동항 여객선선착장",
-        "gu": "경북 울릉군",
-        "lat": 37.4827,
-        "lon": 130.9082,
-        "h": 10.71,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 17.79,
-      "meta": {
-        "id": "ferry-ulleung-dodong",
-        "r": 25,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-ferry-island-pier.glb",
-        "ry": 2.3,
-        "scale": 1.02,
-        "coll": [
-          [
-            -13.87,
-            2.65,
-            1.73,
-            10.51,
-            8.62
-          ],
-          [
-            2.65,
-            8.57,
-            3.67,
-            9.79,
-            4.74
-          ],
-          [
-            11.83,
-            15.3,
-            1.63,
-            5.1,
-            10.71
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        37.4827,
-        130.9082,
-        22,
-        "연안여객 선착장 울릉도 도동항 여객선선착장"
-      ],
-      "i18n": {
-        "울릉도 도동항 여객선선착장": "Ulleungdo Dodong Port Ferry Pier",
-        "경북 울릉군": "Ulleung, Gyeongbuk"
       }
     },
     {

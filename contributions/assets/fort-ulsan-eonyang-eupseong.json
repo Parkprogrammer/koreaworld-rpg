@@ -1,0 +1,19 @@
+{
+  "id": "fort-ulsan-eonyang-eupseong",
+  "kind": "landmark",
+  "name": "Ulsan Eonyang Eupseong Fortress (울산 언양읍성)",
+  "files": [
+    "models/heroes/fort-ulsan-eonyang-eupseong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.12282,
+    35.566698
+  ],
+  "notes": "Moved about 360 m to the south gate of the mapped fortress block (OpenStreetMap, ODbL). Wall 6 m wide and up to 4.5 m high, half-round barbican 10.3 m out with a 4.5 m opening, 3.5 m passage and gate bastions: https://encykorea.aks.ac.kr/Article/E0036174. Pavilion bays, parapet, stone sizes, side of the opening and the length of wall shown are estimated."
+}

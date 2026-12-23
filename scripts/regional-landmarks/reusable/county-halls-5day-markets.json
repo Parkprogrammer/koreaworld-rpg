@@ -49,6 +49,9 @@
       ]
     }
   ],
+  "own": {
+    "county-hadong-hwagae-market": "market5"
+  },
   "landmarks": [
     {
       "category": "county-hall-5day-market",
@@ -773,77 +776,6 @@
       "i18n": {
         "담양 5일장": "Damyang 5-Day Traditional Market",
         "전남 담양군": "Damyang, Jeonnam"
-      }
-    },
-    {
-      "category": "county-hall-5day-market",
-      "variant": "market5",
-      "hero": {
-        "id": "county-hadong-hwagae-market",
-        "name": "하동 화개장터",
-        "gu": "경남 하동군",
-        "lat": 35.18864,
-        "lon": 127.6214,
-        "h": 9.87,
-        "exclusionRadius": 22,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 22.94,
-      "meta": {
-        "id": "county-hadong-hwagae-market",
-        "r": 27,
-        "far": false,
-        "near": 1450,
-        "pre": 290,
-        "ev": 580,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.3,
-        "glb": "models/heroes/shared-kr-5day-market.glb",
-        "ry": 0.4,
-        "scale": 1.05,
-        "coll": [
-          [
-            -17.85,
-            -3.68,
-            -11.03,
-            -1.58,
-            9.87
-          ],
-          [
-            3.68,
-            17.85,
-            -11.03,
-            -1.58,
-            9.87
-          ],
-          [
-            -17.32,
-            -7.88,
-            4.73,
-            11.03,
-            5.46
-          ],
-          [
-            7.88,
-            17.32,
-            4.73,
-            11.03,
-            5.46
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.18864,
-        127.6214,
-        24,
-        "전통5일장 하동 화개장터"
-      ],
-      "i18n": {
-        "하동 화개장터": "Hadong Hwagae Traditional Market",
-        "경남 하동군": "Hadong, Gyeongnam"
       }
     },
     {

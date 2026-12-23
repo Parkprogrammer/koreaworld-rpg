@@ -50,7 +50,8 @@
     }
   ],
   "own": {
-    "arboretum-geoje-jungle": "dome"
+    "arboretum-geoje-jungle": "dome",
+    "arboretum-baekdudaegan": "forest"
   },
   "landmarks": [
     {
@@ -172,63 +173,6 @@
       "i18n": {
         "국립세종수목원 사계절온실": "Sejong National Arboretum Four Seasons Conservatory",
         "세종특별자치시": "Sejong Special Self-Governing City"
-      }
-    },
-    {
-      "category": "arboretum",
-      "variant": "forest",
-      "hero": {
-        "id": "arboretum-baekdudaegan",
-        "name": "국립백두대간수목원",
-        "gu": "경북 봉화군",
-        "lat": 36.9896,
-        "lon": 128.795,
-        "h": 10.53,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 790.83,
-      "meta": {
-        "id": "arboretum-baekdudaegan",
-        "r": 29,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
-        "ry": 0.72,
-        "scale": 1.05,
-        "coll": [
-          [
-            -16.17,
-            2.31,
-            -11.13,
-            0.42,
-            10.53
-          ],
-          [
-            -10.82,
-            -7.25,
-            9.97,
-            12.29,
-            2.31
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.9896,
-        128.795,
-        26,
-        "수목원 국립백두대간수목원"
-      ],
-      "i18n": {
-        "국립백두대간수목원": "Baekdudaegan National Arboretum",
-        "경북 봉화군": "Bonghwa, Gyeongbuk"
       }
     },
     {

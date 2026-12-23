@@ -53,73 +53,13 @@
     "airport-ulsan-terminal": "airport",
     "airport-daegu-terminal": "airport",
     "airport-gimhae-terminal": "airport",
-    "marina-busan-suyeongman": "marina"
+    "marina-busan-suyeongman": "marina",
+    "airport-pohang-gyeongju": "airport",
+    "airport-sacheon-terminal": "airport",
+    "bike-daegu-gangjeong": "bike",
+    "marina-tongyeong-donam": "marina"
   },
   "landmarks": [
-    {
-      "category": "marina-bike-airport",
-      "variant": "marina",
-      "hero": {
-        "id": "marina-tongyeong-donam",
-        "name": "통영 도남 요트마리나",
-        "gu": "경남 통영시",
-        "lat": 34.8307,
-        "lon": 128.4331,
-        "h": 14.5,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 0.28,
-      "meta": {
-        "id": "marina-tongyeong-donam",
-        "r": 30,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-marina-yacht.glb",
-        "ry": 0.4,
-        "scale": 1,
-        "coll": [
-          [
-            -17.4,
-            4.4,
-            1.8,
-            13,
-            14.5
-          ],
-          [
-            7.4,
-            15.8,
-            3.8,
-            11.4,
-            5.5
-          ],
-          [
-            16.2,
-            20.4,
-            1.4,
-            7.6,
-            3.3
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.8307,
-        128.4331,
-        26,
-        "마리나 통영 도남 요트마리나"
-      ],
-      "i18n": {
-        "통영 도남 요트마리나": "Tongyeong Donam Yacht Marina",
-        "경남 통영시": "Tongyeong, Gyeongnam"
-      }
-    },
     {
       "category": "marina-bike-airport",
       "variant": "marina",
@@ -508,70 +448,6 @@
       "category": "marina-bike-airport",
       "variant": "bike",
       "hero": {
-        "id": "bike-daegu-gangjeong",
-        "name": "대구 강정고령보 자전거길 인증센터",
-        "gu": "대구 달성군",
-        "lat": 35.8442,
-        "lon": 128.4648,
-        "h": 7.8,
-        "exclusionRadius": 16,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 26.9,
-      "meta": {
-        "id": "bike-daegu-gangjeong",
-        "r": 17,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-bike-cert-center.glb",
-        "ry": 0.45,
-        "scale": 1.04,
-        "coll": [
-          [
-            -7.9,
-            -4.99,
-            -3.74,
-            -0.83,
-            4.32
-          ],
-          [
-            0.42,
-            9.98,
-            -6.86,
-            -2.5,
-            4.89
-          ],
-          [
-            -10.61,
-            -1.25,
-            -7.7,
-            -4.58,
-            7.8
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.8442,
-        128.4648,
-        18,
-        "자전거길 인증센터 대구 강정고령보 자전거길 인증센터"
-      ],
-      "i18n": {
-        "대구 강정고령보 자전거길 인증센터": "Daegu Gangjeong-Goryeongbo Bike Certification Center",
-        "대구 달성군": "Dalseong, Daegu"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "bike",
-      "hero": {
         "id": "bike-changnyeong-hamanbo",
         "name": "창녕 함안보 자전거길 인증센터",
         "gu": "경남 창녕군",
@@ -892,70 +768,6 @@
       "category": "marina-bike-airport",
       "variant": "airport",
       "hero": {
-        "id": "airport-pohang-gyeongju",
-        "name": "포항경주공항 여객터미널",
-        "gu": "경북 포항시",
-        "lat": 35.98412,
-        "lon": 129.43403,
-        "h": 24.96,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 20,
-      "meta": {
-        "id": "airport-pohang-gyeongju",
-        "r": 34,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-airport-regional.glb",
-        "ry": 0.01628,
-        "scale": 0.96,
-        "coll": [
-          [
-            -23.23,
-            11.71,
-            -6.14,
-            8.54,
-            12.96
-          ],
-          [
-            -11.33,
-            -5.95,
-            -15.36,
-            -6.14,
-            7.87
-          ],
-          [
-            14.02,
-            23.23,
-            -6.72,
-            2.5,
-            24.96
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.98412,
-        129.43403,
-        30,
-        "공항 포항경주공항 여객터미널"
-      ],
-      "i18n": {
-        "포항경주공항 여객터미널": "Pohang-Gyeongju Airport Terminal",
-        "경북 포항시": "Pohang, Gyeongbuk"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "airport",
-      "hero": {
         "id": "airport-yangyang-terminal",
         "name": "양양국제공항 여객터미널",
         "gu": "강원 양양군",
@@ -1014,70 +826,6 @@
       "i18n": {
         "양양국제공항 여객터미널": "Yangyang International Airport Terminal",
         "강원 양양군": "Yangyang, Gangwon"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "airport",
-      "hero": {
-        "id": "airport-sacheon-terminal",
-        "name": "사천공항 여객터미널",
-        "gu": "경남 사천시",
-        "lat": 35.09219,
-        "lon": 128.0865,
-        "h": 24.96,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 8,
-      "meta": {
-        "id": "airport-sacheon-terminal",
-        "r": 34,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-airport-regional.glb",
-        "ry": 0.61,
-        "scale": 0.96,
-        "coll": [
-          [
-            -23.23,
-            11.71,
-            -6.14,
-            8.54,
-            12.96
-          ],
-          [
-            -11.33,
-            -5.95,
-            -15.36,
-            -6.14,
-            7.87
-          ],
-          [
-            14.02,
-            23.23,
-            -6.72,
-            2.5,
-            24.96
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.09219,
-        128.0865,
-        30,
-        "공항 사천공항 여객터미널"
-      ],
-      "i18n": {
-        "사천공항 여객터미널": "Sacheon Airport Terminal",
-        "경남 사천시": "Sacheon, Gyeongnam"
       }
     }
   ]

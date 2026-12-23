@@ -1,0 +1,19 @@
+{
+  "id": "station-ktx-gimcheon-gumi",
+  "kind": "landmark",
+  "name": "Gimcheon-Gumi KTX Station (김천구미역 KTX 역사)",
+  "files": [
+    "models/heroes/station-ktx-gimcheon-gumi.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.181,
+    36.1135
+  ],
+  "notes": "Plan, orientation and the two forecourt walkway roofs from the map footprint (OpenStreetMap, ODbL) at the station lot. White asymmetric shell follows the description in docs/metro-platforms/rail-stations.md (no photograph was measured); its exact curve, heights, bays, wings and entrances are estimated."
+}

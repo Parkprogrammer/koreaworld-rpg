@@ -1,0 +1,19 @@
+{
+  "id": "craft-gimhae-buncheong",
+  "kind": "landmark",
+  "name": "Gimhae Buncheong Ceramics Museum (김해 분청도자박물관)",
+  "files": [
+    "models/heroes/craft-gimhae-buncheong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.7458544,
+    35.2514862
+  ],
+  "notes": "Two exhibition floors: https://www.idomin.com/news/articleView.html?idxno=948949. Place: https://www.ktriptips.com/kor/culture/2615069; plan 19.5 x 27 m, angle and 11 m height from OpenStreetMap (ODbL). No description of the facade could be read: front side, bowl shaped porch, patterns, windows, colours and yard jars are estimated after buncheong ware."
+}

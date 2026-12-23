@@ -1,0 +1,19 @@
+{
+  "id": "geoje-jisimdo-lighthouse",
+  "kind": "landmark",
+  "name": "Geoje Jisimdo Lighthouse (거제 지심도 등대)",
+  "files": [
+    "models/heroes/geoje-jisimdo-lighthouse.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.747992,
+    34.817584
+  ],
+  "notes": "A round structure about 12 m across and 15 m tall above the west shore of Jisimdo in OpenStreetMap (ODbL) is taken as the light and its terrace. No published dimensions were found, so the white tower, its size, colours and fittings are estimated. Moved about 285 m from the south shore."
+}

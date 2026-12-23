@@ -45,7 +45,7 @@ export const sites = [
   ['RSU', '여수공항', 'Yeosu', 11, 34.84026, 127.61399, 128, 'airport-yeosu-terminal', [
     ['17', '35', 45, 34.851101, 127.612999, 34.833599, 127.621002],
   ]],
-  ['KPO', '포항경주공항', 'Pohang-Gyeongju', 20, 35.98412, 129.43403, 105, 'airport-pohang-gyeongju', [
+  ['KPO', '포항경주공항', 'Pohang-Gyeongju', 20, 35.98412, 129.43403, 150, 'airport-pohang-gyeongju', [
     ['10', '28', 45, 35.987701, 129.408997, 35.987999, 129.432007],
   ]],
   ['HIN', '사천공항', 'Sacheon', 8, 35.09219, 128.0865, 98, 'airport-sacheon-terminal', [

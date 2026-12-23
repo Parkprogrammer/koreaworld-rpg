@@ -56,7 +56,8 @@
     "station-ktx-gyeongju": "ktx",
     "station-ktx-pohang": "ktx",
     "station-ktx-ulsan": "ktx",
-    "station-city-masan": "city"
+    "station-city-masan": "city",
+    "station-ktx-gimcheon-gumi": "ktx"
   },
   "landmarks": [
     {
@@ -185,70 +186,6 @@
       "i18n": {
         "오송역 KTX 역사": "Osong KTX Station",
         "충북 청주시": "Cheongju, Chungbuk"
-      }
-    },
-    {
-      "category": "regional-stations",
-      "variant": "ktx",
-      "hero": {
-        "id": "station-ktx-gimcheon-gumi",
-        "name": "김천구미역 KTX 역사",
-        "gu": "경북 김천시",
-        "lat": 36.1135,
-        "lon": 128.181,
-        "h": 18,
-        "exclusionRadius": 26,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 67.07,
-      "meta": {
-        "id": "station-ktx-gimcheon-gumi",
-        "r": 34,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-station-ktx.glb",
-        "ry": -0.35,
-        "scale": 1,
-        "coll": [
-          [
-            -17,
-            17,
-            -14.8,
-            2.6,
-            18
-          ],
-          [
-            -24.2,
-            -17,
-            -10,
-            1.4,
-            10.8
-          ],
-          [
-            17,
-            24.2,
-            -10,
-            1.4,
-            10.8
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.1135,
-        128.181,
-        28,
-        "기차역 김천구미역 KTX 역사"
-      ],
-      "i18n": {
-        "김천구미역 KTX 역사": "Gimcheon-Gumi KTX Station",
-        "경북 김천시": "Gimcheon, Gyeongbuk"
       }
     },
     {

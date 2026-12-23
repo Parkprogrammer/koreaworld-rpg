@@ -49,6 +49,10 @@
       ]
     }
   ],
+  "own": {
+    "folk-bonghwa-daksil-village": "yangban-gotaek",
+    "folk-yeongju-museom-village": "folk-village-cluster"
+  },
   "landmarks": [
     {
       "category": "historic-folk-villages",
@@ -360,84 +364,6 @@
       "i18n": {
         "구례 운조루 고택": "Gurye Unjoru Historic House",
         "전남 구례군": "Gurye, Jeonnam"
-      }
-    },
-    {
-      "category": "historic-folk-villages",
-      "variant": "folk-village-cluster",
-      "hero": {
-        "id": "folk-yeongju-museom-village",
-        "name": "영주 무섬마을",
-        "gu": "경북 영주시",
-        "lat": 36.732297,
-        "lon": 128.623605,
-        "h": 10.29,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 142.2,
-      "meta": {
-        "id": "folk-yeongju-museom-village",
-        "r": 31,
-        "far": false,
-        "near": 1550,
-        "pre": 310,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.22,
-        "glb": "models/heroes/shared-kr-folk-village-cluster.glb",
-        "ry": 0.4,
-        "scale": 1.02,
-        "coll": [
-          [
-            -7.65,
-            7.65,
-            -13.77,
-            -5.1,
-            7.04
-          ],
-          [
-            -18.67,
-            -9.69,
-            -1.63,
-            8.57,
-            5.3
-          ],
-          [
-            9.69,
-            18.67,
-            -2.65,
-            7.55,
-            5.3
-          ],
-          [
-            -14.79,
-            -9.89,
-            -11.73,
-            -7.65,
-            1.84
-          ],
-          [
-            -1.53,
-            1.94,
-            2.14,
-            5.61,
-            10.29
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.732297,
-        128.623605,
-        30,
-        "민속마을 영주 무섬마을"
-      ],
-      "i18n": {
-        "영주 무섬마을": "Yeongju Museom Traditional Village",
-        "경북 영주시": "Yeongju, Gyeongbuk"
       }
     },
     {
@@ -899,84 +825,6 @@
       "i18n": {
         "영덕 괴시리 전통마을": "Yeongdeok Goesiri Traditional Village",
         "경북 영덕군": "Yeongdeok, Gyeongbuk"
-      }
-    },
-    {
-      "category": "historic-folk-villages",
-      "variant": "yangban-gotaek",
-      "hero": {
-        "id": "folk-bonghwa-daksil-village",
-        "name": "봉화 닭실마을 충재고택",
-        "gu": "경북 봉화군",
-        "lat": 36.904777,
-        "lon": 128.738747,
-        "h": 9.8,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 218.22,
-      "meta": {
-        "id": "folk-bonghwa-daksil-village",
-        "r": 30,
-        "far": false,
-        "near": 1550,
-        "pre": 310,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.24,
-        "glb": "models/heroes/shared-kr-yangban-gotaek.glb",
-        "ry": 0.35,
-        "scale": 1,
-        "coll": [
-          [
-            -12,
-            12,
-            -13,
-            -4.5,
-            9.8
-          ],
-          [
-            -17.8,
-            -12,
-            -4,
-            7.8,
-            5.4
-          ],
-          [
-            12,
-            18,
-            -4,
-            8.6,
-            5.6
-          ],
-          [
-            -15,
-            -3,
-            11.6,
-            15.4,
-            5.2
-          ],
-          [
-            3,
-            15,
-            11.6,
-            15.4,
-            5.2
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.904777,
-        128.738747,
-        30,
-        "양반고택 봉화 닭실마을 충재고택"
-      ],
-      "i18n": {
-        "봉화 닭실마을 충재고택": "Bonghwa Daksil Village Chungjae Historic House",
-        "경북 봉화군": "Bonghwa, Gyeongbuk"
       }
     },
     {

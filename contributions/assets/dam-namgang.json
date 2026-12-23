@@ -1,0 +1,19 @@
+{
+  "id": "dam-namgang",
+  "kind": "landmark",
+  "name": "Namgang Dam Water Culture Hall (남강댐 물문화관)",
+  "files": [
+    "models/heroes/dam-namgang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.030315,
+    35.162521
+  ],
+  "notes": "Site: https://www.ktriptips.com/kor/tourspot/2554550 (address Samgye-ro 455-46, two floors, exhibition below, hall and open viewing terrace above). Plan 38 x 25 m and 13.5 m height from the OpenStreetMap footprint (ODbL). Wall design, wave roof, blue relief and glazing are estimated."
+}
