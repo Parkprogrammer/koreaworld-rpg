@@ -146,7 +146,9 @@ export function planter(env) {
       const inBed = s => good[Math.floor(s - a)];
       // granite kerb on the path side and across both ends, dark soil behind it
       for (let i = 0; i < n; i++) {
-        if (!good[i]) continue; yield; const s = a + i + .5, [x, z, yaw, p] = at(s, .26), [mx, mz] = at(s, .26 + D / 2), pit = slope(x, z, p[2], p[3], .5), col = mix(GRANITE, lin([.44, .44, .43]), hash(seed, i + 40));
+        if (!good[i]) continue; yield; const s = a + i + .5, [x, z, yaw, p] = at(s, .26), [mx, mz] = at(s, .26 + D / 2);
+        if (env.yard) { take(mx, mz, .5); continue; } // in the lawn of an estate, no kerb: from the air it would outlast its plants
+        const pit = slope(x, z, p[2], p[3], .5), col = mix(GRANITE, lin([.44, .44, .43]), hash(seed, i + 40));
         out.box.push([x, H(x, z) + .02, z, yaw, 0, 1.0, .18, .12, col, pit]);
         const cross = Math.atan2(H(mx + p[4] * D / 2, mz + p[5] * D / 2) - H(mx - p[4] * D / 2, mz - p[5] * D / 2), D) * (Math.sin(yaw) * p[4] + Math.cos(yaw) * p[5] > 0 ? 1 : -1);
         out.box.push([mx, H(mx, mz) - .01, mz, yaw, 0, 1.03, .07, D, SOIL, pit, cross]);
@@ -450,7 +452,7 @@ export function createParkPlanting({ THREE }, scene) {
       if (coll.kindAt(x, z) || (g.wadeAt?.(x, z, true) ?? null) !== null) return false; // the Cheonggyecheon plants its own banks
       at.x = x; at.z = z; return !coll.hits(at, r + .1);
     };
-    const pl = planter({ free, H: (x, z) => g.heightAt(x, z), river, trees: river ? stand?.get(job.k) || [] : null });
+    const pl = planter({ free, H: (x, z) => g.heightAt(x, z), river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
     if (job.P) { for (const [x, z, r] of job.taken) if (r !== 8) pl.take(x, z, r === 3 ? .15 : r * .62); yield* pl.edge(job.P); }
     else if (green) yield* pl.estate(x0, z0, job.yard.yaw, green);
     else {

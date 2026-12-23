@@ -61,10 +61,10 @@ assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);
 const helio = [...yards].find(([k]) => { const [i, j] = k.slice(1).split(',').map(Number); return i === Math.floor((127.107 - 126.978) * 88237.38 / TILE) && j === Math.floor((37.5665 - 37.4975) * 110950 / TILE); });
 assert.ok(helio, 'Helio City has planted ground');
 const [ex, ez] = helio[0].slice(1).split(',').map(v => v * TILE), onGreen = (x, z) => greenAt(helio[1], x - ex, z - ez);
-const yard = () => { const p = planter({ free: (x, z) => x >= ex && x < ex + TILE && z >= ez && z < ez + TILE && onGreen(x, z), H: () => 20 }); for (const _ of p.estate(ex, ez, helio[1].yaw, onGreen)); return p.out; };
+const yard = () => { const p = planter({ free: (x, z) => x >= ex && x < ex + TILE && z >= ez && z < ez + TILE && onGreen(x, z), H: () => 20, yard: true }); for (const _ of p.estate(ex, ez, helio[1].yaw, onGreen)); return p.out; };
 const Y = yard(); assert.deepEqual(Y, yard(), 'the same estate gets the same planting');
 let points = 0; for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) points += onGreen(ex + i * 10, ez + j * 10);
-assert.ok(Y.trees.length > points * .3 && Y.trees.length < points * 1.5, Y.trees.length + ' trees on ' + points + ' points'); assert.ok(Y.fol.length > points);
+assert.ok(Y.trees.length > points * .3 && Y.trees.length < points * 1.5, Y.trees.length + ' trees on ' + points + ' points'); assert.ok(Y.fol.length > points); assert.equal(Y.box.length, 0, 'no kerbs in the lawn');
 for (const [x, , z] of Y.trees) assert.ok(onGreen(x, z)); const nearGreen = (x, z) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => onGreen(x + a, z + b))); // a bed follows its 1 m pieces
 for (const f of Y.fol) assert.ok(nearGreen(f[1], f[3]) && f[0] !== T.silver && f[0] !== T.muhly);
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');
