@@ -164,6 +164,8 @@ export async function checkJourney(page, touch, sample) {
   const wants = area => all || areas.includes(area);
   for (const area of areas) assert.ok(['all', 'home', 'phone', 'screens', 'map', 'drive'].includes(area), 'Unknown UI area ' + area);
   const menu = touch ? '#mb-menu' : '#menu-btn';
+  // An arrival banner hides the guide while it is up. It must come back.
+  await page.locator('#ui-coach.open #uc-skip').waitFor({ state: 'visible', timeout: 60000 });
   await press('#ui-coach.open #uc-skip');
   await checkWalk(page, touch);
   await page.locator('#life-pill .explore-name [data-pn]').waitFor({ timeout: 20000 });
