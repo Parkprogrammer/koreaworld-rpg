@@ -224,7 +224,7 @@ const TIGHT_FN = `
 			for ( let i = 0, j = 0; j < out.length; j ++ ) {
 
 				const v = array[ i ++ ];
-				if ( ! ( v >= 0 && v <= 1 ) ) return null;
+				if ( ! ( v >= 0 && v <= 1 ) ) { out.buffer.transfer?.( 0 ); return null; }
 				out[ j ] = v * 65535 + .5;
 				if ( ( j & 3 ) === 2 ) j ++;
 
@@ -238,7 +238,7 @@ const TIGHT_FN = `
 		for ( let i = 0, j = 0; j < n; j ++ ) {
 
 			const x = array[ i ++ ], y = array[ i ++ ], z = array[ i ++ ], l = x * x + y * y + z * z;
-			if ( ! ( l > .98 && l < 1.02 || l === 0 ) ) return null;
+			if ( ! ( l > .98 && l < 1.02 || l === 0 ) ) { out.buffer.transfer?.( 0 ); return null; }
 			if ( wide ) {
 
 				out[ j * 4 ] = Math.max( - 32767, Math.min( 32767, Math.round( x * 32767 ) ) );
@@ -290,6 +290,7 @@ const TIGHT_FN = `
 		const buffer = gl.createBuffer();
 		gl.bindBuffer( bufferType, buffer );
 		gl.bufferData( bufferType, data, gl.STATIC_DRAW );
+		data.buffer.transfer?.( 0 );
 		noteTight( attribute, buffer, name );
 		return { buffer, type: name === 'color' ? gl.UNSIGNED_SHORT : wide ? gl.SHORT : gl.INT_2_10_10_10_REV, bytesPerElement: name === 'color' || wide ? 2 : 1,
 			version: attribute.version, size: array.byteLength, tight: true, again: false };
@@ -307,6 +308,7 @@ const TIGHT_FN = `
 		if ( tight !== null ) {
 
 			gl.bufferSubData( bufferType, 0, tight );
+			tight.buffer.transfer?.( 0 );
 			attribute.clearUpdateRanges();
 			noteTight( attribute, data.buffer, name );
 			return;
