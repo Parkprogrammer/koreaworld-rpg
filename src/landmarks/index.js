@@ -1550,7 +1550,7 @@ export function* landmarkSteps({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
-    e.detailParts = null;
+    e.detailParts = e.strips = null;
     e.viewBox = null;
     e.jets = null;
     if (e.ride) e.carriage = null;
@@ -1633,6 +1633,7 @@ export function* landmarkSteps({
             const n = o.userData.standardCount;
             if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
               (e.detailParts ??= []).push(o);
+            if (o.userData.strips) (e.strips ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1825,6 +1826,12 @@ export function* landmarkSteps({
         // `everyDevice`: small parts of the building itself, which phones show close up too.
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
+      }
+      // Fine parts sorted from west to east: only the strips within 75 m of the camera
+      if (e.strips && isNear) for (const o of e.strips) {
+        const [x0, w, z0, z1, ...at] = o.userData.strips, f = d => at[Math.max(0, Math.min(at.length - 1, Math.floor((d - dx - x0) / w)))];
+        const a = f(-75), b = -dz < z0 - 75 || -dz > z1 + 75 ? a : f(75 + w);
+        o.visible = b > a; o.geometry.setDrawRange(a, b - a);
       }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;

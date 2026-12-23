@@ -25126,18 +25126,30 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-1.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-1.glb",
-      "sha256": "0b2264bd09809dfd1be3cbc36acfd5786f2f29edb42f350e8e715e6ea96dbf2c",
-      "bytes": 1995856,
+      "sha256": "a65278d522184ed788882eb098b887725a7185dc0c02770b53318de5d8cfad0c",
+      "bytes": 2012500,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 17557,
-      "matchedBits": 16362,
-      "matchRate": 0.931936,
-      "zScore": 114.4655,
+      "geomBits": 17905,
+      "matchedBits": 16695,
+      "matchRate": 0.932421,
+      "zScore": 115.7242,
       "tris": 132435,
       "quantTransforms": [
+        {
+          "s": [
+            0.009952463321150209,
+            0.009952463321150209,
+            0.009952463321150209
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
         {
           "s": [
             0.009973040208318818,
@@ -25155,18 +25167,30 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-2.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-2.glb",
-      "sha256": "1d8eee6704b2ad9dab2785f519b737a8323444c7ceed2af348f1b17f97406db8",
-      "bytes": 1846440,
+      "sha256": "f11a61fbfa6129852a25b305cc893ad10becdf704469da2b744d4c39b0813c34",
+      "bytes": 1860468,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 16319,
-      "matchedBits": 15409,
-      "matchRate": 0.944237,
-      "zScore": 113.4988,
+      "geomBits": 16665,
+      "matchedBits": 15719,
+      "matchRate": 0.943234,
+      "zScore": 114.4369,
       "tris": 122317,
       "quantTransforms": [
+        {
+          "s": [
+            0.009192051033379287,
+            0.009192051033379287,
+            0.009192051033379287
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
         {
           "s": [
             0.009210902452871983,
@@ -25184,18 +25208,30 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-3.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-3.glb",
-      "sha256": "8bd938a9e3bde0e857d4e48d0fbc74f63e5912b25105754bed6fa5e7c23a6205",
-      "bytes": 1701252,
+      "sha256": "83ecb2700eab66289def17087547531f65c9f6a7998fa7f1f8becdec6080ea8b",
+      "bytes": 1715308,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 15025,
-      "matchedBits": 13167,
-      "matchRate": 0.876339,
-      "zScore": 92.2607,
+      "geomBits": 15470,
+      "matchedBits": 13595,
+      "matchRate": 0.878798,
+      "zScore": 94.2285,
       "tris": 115530,
       "quantTransforms": [
+        {
+          "s": [
+            0.015371581379160842,
+            0.015371581379160842,
+            0.015371581379160842
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
         {
           "s": [
             0.015375124059400601,
@@ -25213,18 +25249,30 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "783f062f6f72eadebb0f1012979cd4497841d5b397529c58829670e9c48a424a",
-      "bytes": 632868,
+      "sha256": "8a82a88f713bf86cc8233d76c37ac2ab8f4e0c9f3af4da8a8aa7f52284037bea",
+      "bytes": 636384,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5538,
-      "matchedBits": 4950,
-      "matchRate": 0.893824,
-      "zScore": 58.6151,
+      "geomBits": 5639,
+      "matchedBits": 5057,
+      "matchRate": 0.89679,
+      "zScore": 59.5926,
       "tris": 42427,
       "quantTransforms": [
+        {
+          "s": [
+            0.014277056474946564,
+            0.014277056474946564,
+            0.014277056474946564
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
         {
           "s": [
             0.01429002933170682,

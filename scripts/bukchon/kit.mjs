@@ -126,8 +126,8 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
     for (let i = 0; i < ne; i++) {
       const a = c0 + (c1 - c0) * i / ne, b = c0 + (c1 - c0) * (i + 1) / ne, v = vc + sg * hd, w = v - sg * wallIn, ya = Y(a, 0), yb = Y(b, 0), k = rise * G(wallIn / hd) * .8;
       const ua = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), a)), ub = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), b));
-      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(b, yb + .02, v), F.p(a, ya + .02, v)], [at('tile', a, 0), at('tile', b, 0), at('tile', b, 1), at('tile', a, 1)], COL.white, F.d(0, sg));
       M.fine = true;
+      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(b, yb + .02, v), F.p(a, ya + .02, v)], [at('tile', a, 0), at('tile', b, 0), at('tile', b, 1), at('tile', a, 1)], COL.white, F.d(0, sg));
       M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(hip[1] || ends[1] === 'gable' ? ub : b, y - thick + k, w), F.p(hip[0] || ends[0] === 'gable' ? ua : a, y - thick + k, w)], [at('raft', a, 0), at('raft', b, 0), at('raft', ub, 1), at('raft', ua, 1)], COL.white, [0, -1, 0]); M.fine = false;
     }
   }
@@ -141,8 +141,8 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
       const wu = ue - sg * wallIn, k = rise * G(wallIn / hd) * .8;
       for (let i = 0; i < 3; i++) {
         const [a, b] = [S[i], S[i + 1]], A = pt(a, 0), B = pt(b, 0), dn = (p, o) => [p[0], p[1] + o, p[2]], va = a * hd, vb = b * hd, ia = Math.max(-hd + wallIn, Math.min(hd - wallIn, va)), ib = Math.max(-hd + wallIn, Math.min(hd - wallIn, vb));
-        M.face('atlas', [dn(A, -thick), dn(B, -thick), dn(B, .02), dn(A, .02)], [at('tile', va, 0), at('tile', vb, 0), at('tile', vb, 1), at('tile', va, 1)], COL.white, F.d(sg, 0));
         M.fine = true;
+        M.face('atlas', [dn(A, -thick), dn(B, -thick), dn(B, .02), dn(A, .02)], [at('tile', va, 0), at('tile', vb, 0), at('tile', vb, 1), at('tile', va, 1)], COL.white, F.d(sg, 0));
         M.face('atlas', [dn(A, -thick), dn(B, -thick), F.p(wu, y - thick + k, vc + ib), F.p(wu, y - thick + k, vc + ia)], [at('raft', va, 0), at('raft', vb, 0), at('raft', ib, 1), at('raft', ia, 1)], COL.white, [0, -1, 0]); M.fine = false;
       }
     }
@@ -226,7 +226,9 @@ export function tiledWall(M, F, a, b, low, high, { h = 1.9, base = 'sago', upper
     // Coping: a small tiled roof
     const e = hw + .17, ye = y2 + .02, yr = y2 + .24;
     M.face('giwa', [f.p(0, ye, s * e), f.p(L, ye, s * e), f.p(L, yr, 0), f.p(0, yr, 0)], [[0, 0], [L / TILE, 0], [L / TILE, .3], [0, .3]], COL.tile, [0, 1, 0]);
+    M.fine = true;
     M.face('atlas', [f.p(0, ye - .1, s * e), f.p(L, ye - .1, s * e), f.p(L, ye + .01, s * e), f.p(0, ye + .01, s * e)], [at('tile', 0, .1), at('tile', L, .1), at('tile', L, 1), at('tile', 0, 1)], COL.white, f.d(0, s));
+    M.fine = false;
   }
   ridge(M, f, [[0, y2 + .24, 0], [L, y2 + .24, 0]], .2, .1, .07, { ends: [false, false] });
   for (const [k, u, s] of [[0, 0, -1], [1, L, 1]]) if (caps[k]) {
