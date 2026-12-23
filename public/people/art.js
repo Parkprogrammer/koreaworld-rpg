@@ -4,6 +4,7 @@ import { createPictures } from './pictures.js';
 import { FORMAT } from './squeeze.js';
 import { trouble } from './switch.js';
 
+export const WEAVES = 8; // kinds of cloth seen close up, scripts/people/weave.py has six
 const LINEAR = 1006, LINEAR_MIPMAP = 1008;
 
 export function createArt({ THREE, renderer, base, sizes, pictures }) {
@@ -26,7 +27,7 @@ export function createArt({ THREE, renderer, base, sizes, pictures }) {
   // a lost graphics context comes back empty: fill every layer again
   const again = () => { for (const s of stacks) for (const [layer, name] of s.filled) steps(name, s).then(l => jobs.push(() => { if (s.filled.get(layer) === name) upload(s, layer, l); }), () => {}); }; renderer.domElement?.addEventListener?.('webglcontextrestored', again);
 
-  const skin = stack('uSkins', 'at_skin', sizes.skin, sizes.skin, 2), old = stack('uOlds', 'at_old', 736, 760, 2), weave = stack('uWeaves', 'at_weave', 256, 256, 12, { use: 'mask', repeat: true });
+  const skin = stack('uSkins', 'at_skin', sizes.skin, sizes.skin, 2), old = stack('uOlds', 'at_old', 736, 760, 2), weave = stack('uWeaves', 'at_weave', 256, 256, WEAVES, { use: 'mask', repeat: true });
   const pair = (n, s, depth, small) => ({ c: stack(n + 'C', 'at_' + n, s, s, depth, { small }), n: stack(n + 'N', 'at_' + n, s, s, depth, { small, use: 'slope' }) }), big = pair('big', sizes.big, sizes.bigLayers), small = pair('small', sizes.small, sizes.smallLayers, true), stacks = [skin, old, weave, big.c, big.n, small.c, small.n];
 
   // fixed layers: skins and weaves, loaded when somebody needs them

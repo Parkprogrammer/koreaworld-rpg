@@ -91,8 +91,8 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (f === 'public/app-ext/north-kiosks.js' || f === 'public/app-ext/north-posters.js') {
-    // Both build one opaque surface and a rotated footprint per display.
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking)\.js$/.test(f)) {
+    // Share the compact geometry and rotated footprint builders.
     assert.deepEqual(imps, ['./north-display-kit.js']);
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');
@@ -215,6 +215,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
+  } else if (f === 'public/app-ext/lm-shadow.js') {
+    // Its merged shapes leave memory after the upload and return after a lost graphics context.
+    assert.deepEqual(imps, ['../lib/geometry-rest.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js']);
