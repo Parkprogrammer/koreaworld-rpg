@@ -148,6 +148,7 @@ export function createStreetClear({ THREE }, scene) {
       }
       const paint = m.geometry.attributes.color, sets = paint ? yield* findSets(bb, i => [paint.getX(i), paint.getY(i), paint.getZ(i)]) : [];
       for (const s of sets) {
+        yield;
         const at = drop.has(s.post) ? null : settle(s, st.collider, g.heightAt);
         if (at) terraces.push(at);
         for (const r of s.roots) drop.add(r);
