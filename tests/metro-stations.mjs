@@ -17,6 +17,7 @@ import { measure, trackBetween, ACCEL, DECK, platformTrain, trainRoom } from '..
 import { createMetroWalk } from '../public/metro/metro-walk.js';
 import { setImmediate as tick } from 'node:timers/promises';
 import make from '../public/app-ext/subway.js';
+import { aimSeat, places } from '../public/metro/metro-passengers.js';
 
 // Neither end of a clear gallery may vanish at a fixed walking distance.
 const corridor=measure([0,8,24,80].map(z=>({x:0,y:0,z,yaw:0})));
@@ -666,11 +667,49 @@ try {
   // Re-enter from just outside the reader, without going to street level.
   enter(stations.findIndex(s=>s.name==='종각'));
   const initial=await board(), initialEntries=entries;
+  // Every free seat of the coach can be taken with F, from either face.
+  initial.ride.manual=true;
+  const car=initial.view.train, centre=initial.path.edge+1.7;
+  const face=initial.run.platforms[initial.shown].island?-1:1;
+  const free=places(false).filter(q=>!initial.view.crowd.taken(q));
+  assert.equal(places(false).length,40);
+  assert.ok(free.length>=30 && free.length<40);
+  for(const q of free) {
+    initial.x=Math.max(-12.7,Math.min(12.7,face*q.x)); initial.z=centre;
+    st.camYaw=initial.yaw+Math.atan2(initial.x-face*q.x,-face*q.z); st.camPitch=.12;
+    initial.step(.05,[0,0,false]);
+    assert.ok(car.getObjectByName('metro-seat-mark').visible,'the seat is shown before sitting');
+    initial.action();
+    assert.equal(initial.ride.seated,q);
+    initial.step(.05,[0,0,false]);
+    car.updateWorldMatrix(true,false);
+    const p=car.worldToLocal(st.pos.clone());
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.01,'sits on that seat');
+    assert.ok(!car.getObjectByName('metro-seat-mark').visible);
+    initial.draw();
+    for(const g of guests) if(g.mode==='sit') {
+      const a=car.worldToLocal(new THREE.Vector3(g.x,g.y,g.z));
+      assert.ok(Math.hypot(a.x-q.x,a.z-q.z)>.4,'nobody shares the seat');
+    }
+    initial.action();
+    assert.ok(!initial.ride.seated);
+  }
+  // An occupied seat gives its place to a free one beside it.
+  const busy=places(false).find(q=>initial.view.crowd.taken(q));
+  initial.x=face*busy.x; initial.z=centre;
+  st.camYaw=initial.yaw+(face*busy.z>0?Math.PI:0);
   controls[1].onclick();
-  assert.equal(initial.ride.seated,true);
-  assert.equal(Math.abs(initial.x),2.4,'seat is between the doors');
+  assert.ok(initial.ride.seated && initial.ride.seated!==busy && !initial.view.crowd.taken(initial.ride.seated));
   controls[1].onclick();
-  assert.equal(initial.ride.seated,false);
+  // Level looks reach the window seat of an express, a look down the aisle seat.
+  for(const q of places(true)) {
+    const s=Math.sign(q.z), window=Math.abs(q.z)>1;
+    assert.equal(aimSeat(true,q.x,0,0,s,window?.1:.4,()=>false),q);
+    assert.notEqual(aimSeat(true,q.x,0,0,s,.1,p=>p===q),q);
+  }
+  initial.front(); assert.ok(initial.ride.cab);
+  initial.action(); assert.ok(!initial.ride.cab,'F leaves the cab');
+  initial.x=2.4; initial.z=centre;
   // Cross the aisle from the seat, then walk along it to the centre door.
   st.camYaw=initial.yaw;
   forward(5);
