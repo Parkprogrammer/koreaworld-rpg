@@ -428,7 +428,19 @@ try{
       const r={pts,D,L:dist},runs=[r];
       for(const dir of [1,-1]){
         const at=dir===1?D[center]:dist-D[center];
-        const t={r,dir,u:at-700,v:17,len:111.42};
+        const t={r,dir,u:at+58,v:17,len:111.42};
+        // Direct travel can first load this road while a carriage is
+        // already across it, or with just two seconds to spare.
+        cx.set([]);cx.set(gates);
+        cx.update(.016,[t],runs);display.watch(12);
+        assert.equal(cx.list[0].a,1,'arrival during a passing train');
+        tips(false);
+        assert.equal(cx.shut().length,4);
+        cx.set([]);cx.set(gates);
+        t.u=at-2*t.v;
+        cx.update(.016,[t],runs);
+        assert.ok(cx.list[0].a>=2/3&&cx.list[0].a<.68);
+        cx.set([]);t.u=at-700;
         cx.set(gates);cx.update(.01,[t],runs);display.watch(12);
         assert.equal(cx.open().length,4);assert.equal(cx.shut().length,0);
         assert.deepEqual(position.array,open);

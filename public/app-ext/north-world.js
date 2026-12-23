@@ -89,7 +89,7 @@ export function fitChimchon(samples,crossings,px,pz){
   }
   // The train controller handles the warning, both traffic queues and
   // the six second movement. The local display owns the two arms.
-  crossings.push({x,z,p,posts:[],chimchon:true});
+  crossings.push({x,z,p,posts:[],chimchon:true,resumeApproach:true});
 }
 
 // The entrance map faces the path to the first gate at the Koryo Museum.
