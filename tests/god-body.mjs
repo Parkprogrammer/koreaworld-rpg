@@ -109,7 +109,7 @@ assert.equal(SCOPE['seoulsim.nim.key.citizen-memory'], '*');
 // 6) 지갑, 능력 추정의 범위
 // 대학생의 지갑은 용돈 받은 날(24일) 한 달 용돈 51만 원을 넘지 않고, 보름쯤 지나면 절반 아래다. 날짜를 고정하지 않으면 매달 24일부터 13일까지 실패한다
 { const w = d => walletOf({ uuid: 'z', age: 22, occupation: '대학생' }, Date.parse(d + 'T12:00:00+09:00')); assert.ok(w('2026-12-24') <= 510000 && w('2026-12-24') > 4e5); assert.ok(w('2026-12-15') <= 260000 && w('2026-12-23') < w('2026-12-15')); }
-{ const w = walletOf({ uuid: 'z', age: 45, occupation: '사무원', family_type: '혼자 거주' }); assert.ok(w >= 3e5 && w <= 2.2e6, '1인 가구 직장인의 생활비 통장'); }
+{ let s = 0; for (let i = 0; i < 400; i++) { const w = walletOf({ uuid: 'z' + i, age: 45, occupation: '사무원', family_type: '혼자 거주' }); assert.ok(w >= 1e5 && w <= 7e6, '1인 가구 직장인의 생활비 통장 ' + w); s += w; } assert.ok(s / 400 >= 3e5 && s / 400 <= 2.4e6, '평균 ' + s / 400); }
 { const { monthOf, hhSpend } = await import('../public/god/body.js');
   assert.ok(Math.abs(hhSpend(1) / 1e4 - 168) < 3, '1인 가구 소비지출 (2023 163만원을 2024로)');
   const one = monthOf({ age: 41, occupation: '사무원', family_type: '혼자 거주' }), fam = monthOf({ age: 41, occupation: '사무원', family_type: '배우자,자녀와 거주' });
@@ -465,7 +465,7 @@ console.log('god-body family and wallet: ok');
       const m = monthOf(one(age, i), t), y = monthOf(one(age, i), Date.parse('2027-02-10T12:00:00+09:00'));
       assert.ok(age >= 65 || m.pen === 0 || m.pen === won); if (m.pen) { k++; sum += m.pen; }
       assert.ok(Math.abs(m.net + m.pen - m.C - m.save) < 1, 'wages and pension are spent or saved');
-      assert.ok(m.C <= (m.net + m.pen) * .69 + 1 && y.gross === m.gross, 'the pension is not part of the wage');
+      assert.ok(m.C <= (m.net + m.pen) * 2 + 1 && y.gross === m.gross, 'the pension is not part of the wage');
     }
     assert.ok(Math.abs(k / 2000 - share) < .03, `working at ${age}: ${k / 20}% draw a pension`);
     if (won) assert.ok(Math.abs(sum / k / won - 1) < .06, `mean pension at ${age}: ${sum / k}`);
@@ -488,4 +488,22 @@ console.log('god-body family and wallet: ok');
   assert.ok(Math.abs(mean(inc) - 120) < 4 && inc[2000] < 105 && inc[0] > 40, `income mean ${mean(inc)}, median ${inc[2000]}`);
   assert.equal(oldIncome({ age: 72 }), 120, 'an unknown person has the average');
   console.log('god-body old age income spread: ok');
+}
+
+// 생활비는 소득을 따라가고 달마다 달라서, 버는 돈보다 많이 쓰는 집이 있다 (2026년 3분기 가계동향조사: 적자 가구 24.0%, 소득 하위 20% 는 56.6%, 평균 소비성향 70.4%)
+{
+  const { monthOf, settleWallet } = await import('../public/god/body.js'), t = Date.parse('2026-09-12T12:00:00+09:00');
+  const one = (i, man) => ({ uuid: 'sp' + i, age: 45, occupation: '사무원', family_type: '혼자 거주', districtShort: '마포구', sim: { wageMan: man } });
+  const at = man => { let dip = 0, c = 0, inc = 0; for (let i = 0; i < 1500; i++) { const m = monthOf(one(i, man), t); dip += m.save < 0; c += m.C; inc += m.net; assert.ok(Math.abs(m.net - m.C - m.save) < 1 && m.housingShare >= 0 && m.housingShare <= 1); } return { dip: dip / 1500, apc: c / inc }; };
+  const lo = at(220), mid = at(370), hi = at(900);
+  assert.ok(lo.dip > mid.dip && mid.dip > hi.dip && hi.dip < .1 && lo.dip > .2, JSON.stringify([lo, mid, hi]));
+  assert.ok(lo.apc > mid.apc && mid.apc > hi.apc && hi.apc > .35, 'the share spent falls with income');
+  const p = one(7, 370), a = monthOf(p, t), b = monthOf(p, t + 40 * 864e5);
+  assert.notEqual(a.C, b.C); assert.ok(Math.abs(a.C * a.housingShare - b.C * b.housingShare) < 1, 'rent does not change from month to month');
+  // 월급날에 떼어 둔 생활비로 다음 월급날까지 산다: 적자인 달에도 지갑이 비지 않는다
+  let empty = 0, dips = 0;
+  for (let i = 0; i < 300; i++) { const q = one(i, 300), pay = Date.parse('2026-08-26T12:00:00+09:00'), s = settleWallet(q, 0, 24 * 3, pay), e = settleWallet(q, s.w, 24 * 27, pay + 27 * 864e5); if (s.save < 0) dips++; if (e.w <= 0) empty++; }
+  assert.ok(dips > 30, 'some months draw on savings'); assert.ok(empty < 30, empty + ' of 300 wallets run dry before payday');
+  for (const [age, occupation, family_type] of [[21, '대학생', '부모와 동거'], [10, '초등학생', '부모와 동거']]) { const m = monthOf({ uuid: 'k', age, occupation, family_type }, t); assert.ok(m.save >= 0, 'children and students live within their allowance'); }
+  console.log('months in the red: wage 220', lo.dip.toFixed(2), '370', mid.dip.toFixed(2), '900', hi.dip.toFixed(2), '| dry wallets', empty, 'of 300');
 }

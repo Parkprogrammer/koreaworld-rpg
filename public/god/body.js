@@ -283,6 +283,15 @@ export function dailyHousing(n, won, now = Date.now()) {
 }
 
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
+// 생활비는 소득을 따라가지만 덜 가파르고(소득 1% 에 0.6%), 달마다 다르다. 그래서 버는 돈보다 많이 쓰는 달이 있다. 152회차.
+//   2026년 3분기 가계동향조사(국가데이터처): 소비지출 / 처분가능소득 70.4%, 적자 가구 24.0%(소득 하위 20% 는 56.6%). 하위 20% 의 소비성향 132%, 상위 20% 59%.
+//   세 값은 서울 거리 시민으로 재어 고른 추정: SPEND_EL 소득 탄력성, SPEND_REF 평균 가구(2.3명)가 hhSpend 만큼 쓰는 소득(만원), SPEND_SD 달마다 다른 정도
+export const SPEND_EL = .55, SPEND_REF = 460, SPEND_SD = .4, SPEND_MAX = 2;
+/** 가구 소득(원)에 따른 생활비 배율 */
+export const spendRate = (income, size) => (Math.max(0, income) / (SPEND_REF * 1e4 * (Math.max(1, size) / 2.3) ** .65)) ** SPEND_EL;
+// 월급날부터 다음 월급날까지 같은 달로 본다 (생활비를 월급날에 그만큼 떼어 두므로, 휴일로 당겨지는 며칠까지 넉넉히)
+const spendCycle = (n, t) => { const k = kd(t - (pays20(n, t) ? 16 : 21) * 864e5); return k.y * 12 + k.m; };
+const spendLuck = (n, cycle) => { const s = 'sp' + (n.uuid || n.name || '') + ':' + cycle, z = Math.sqrt(-2 * Math.log(1 - unit(s))) * Math.cos(2 * Math.PI * unit(s + 'b')); return Math.exp(SPEND_SD * Math.max(-2.5, Math.min(2.5, z)) - SPEND_SD * SPEND_SD / 2); };
 export function monthOf(n, now = null) {
   const t = now ?? Date.now();
   const job = payroll(n), gross = payOf(n, t) * 1e4, pc = job ? takeHome(gross, t, n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
@@ -293,9 +302,13 @@ export function monthOf(n, now = null) {
   const pen = job ? workPension(n.age, unit('wpen' + (n.uuid || n.name || ''))) : 0; /* 일하는 60세 이상의 연금: 월급이 아니라 따로 들어오고 보험료, 세금, 장려금 계산에 넣지 않음 (단순화) */
   const share = shareOf(n, fam, net + pen, t, sp);
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
-  const C = Math.min((net + pen) * (job ? APC : 0.95), rawC);
   const tn = tenureOf(n, reg.id); /* 자가, 전세, 월세, 무상 (시도와 거처 종류로 고정, 추정) */
-  const housingShare = !job && ((+n.age || 35) < 19 || ((+n.age || 35) < 25 && withParents(n))) ? 0 : housingShareOf(reg, tn, publicRent(n, reg.id, tn)); /* 공공임대는 시세보다 싸게(lib/tenure.js PUBLIC_SIDO) */ /* 용돈 받는 아이, 부모와 사는 학생은 주거비를 내지 않음 */
+  const hs = !job && ((+n.age || 35) < 19 || ((+n.age || 35) < 25 && withParents(n))) ? 0 : housingShareOf(reg, tn, publicRent(n, reg.id, tn)); /* 공공임대는 시세보다 싸게(lib/tenure.js PUBLIC_SIDO) */ /* 용돈 받는 아이, 부모와 사는 학생은 주거비를 내지 않음 */
+  // 부모와 살거나 용돈, 생계급여로 지내는 몸은 받은 돈 안에서 쓴다. 그 밖은 가구 소득을 따라 쓰고, 모자라는 달은 모아 둔 돈에서 (모아 둔 돈의 크기는 세지 않는 단순화)
+  const kept = (+n.age || 35) < 25 && !job || (+n.age || 35) < 40 && withParents(n) || onLivelihood(n, t), inc = net + pen;
+  const usual = kept ? Math.min(inc * (job ? APC : 0.95), rawC) : (rawC - util.extraWon * share) * spendRate(inc + (sp?.net || 0), fam.length + 1), rent = Math.min(usual * hs, inc);
+  const C = kept ? usual : Math.min(inc * SPEND_MAX, rent + (usual - usual * hs) * (now != null ? spendLuck(n, spendCycle(n, t)) : 1) + util.extraWon * share); /* 집세는 달마다 같고, 나머지와 난방비가 달마다 다르다 */
+  const housingShare = kept ? hs : C > 0 ? rent / C : 0;
   // 2월이면 이번 달 월급날 연말정산(환급 +, 추가 납부 -, 해마다 다른 운). 일하는 사람만
   const wj = wageJob(n); /* 자영업자 빼고 */
   const ye = wj && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;
@@ -337,8 +350,9 @@ export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
   let month, mo, early;
   for (let t = first; t <= now; t += 864e5) {
     const { y, m, d } = kd(t);
-    if (month !== y * 12 + m) {
-      month = y * 12 + m;
+    const key = y * 12 + m + ':' + spendCycle(n, t);
+    if (month !== key) {
+      month = key;
       mo = monthOf(n, t);
       early = pays20(n, t);
     }
