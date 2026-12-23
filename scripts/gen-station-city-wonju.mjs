@@ -71,21 +71,7 @@ k.poly([[-37.5, -4, 11], [-4.4, -4, 16.5], [-4.4, 0, 16.5], [-37.5, 0, 11]], lin
 panelWall(38.9, 3.4, 49.6, 3.4, 0.2, () => 7.4, [5, 6.2]); panelWall(49.6, 3.4, 49.6, -0.6, 0.2, () => 7.4, [5, 6.2]); panelWall(49.6, -0.6, 42.6, -0.6, 0.2, () => 7.4, [5, 6.2]); panelWall(42.6, -0.6, 42.6, -9.1, 0.2, () => 9, [6.4, 7.8]); panelWall(42.6, -9.1, 38.9, -9.1, 0.2, () => 9, [6.4, 7.8]);
 k.box(38.7, 49.9, 7.4, 7.75, -0.9, 3.7, ROOF, { skip: '' }); k.box(38.7, 42.9, 9, 9.35, -9.4, 0, ROOF, { skip: '' });
 panelWall(4, -11.3, 3.6, -29.3, 0.2, () => 12, [9, 10.6]); panelWall(-4.3, -29.1, -5, -11.4, 0.2, () => 12, [9, 10.6]); panelWall(3.6, -29.3, -4.3, -29.1, 0.2, () => 12, [9, 10.6]);
-k.box(-3.6, 3, 8, 8.3, -36, -29, STONE_D, { skip: '' }); k.box(-3.8, 3.2, 11.5, 11.8, -36.2, -29, ROOF, { skip: '' }); for (const s of [-3.6, 3]) k.box(s - 0.06, s + 0.06, 8.3, 11.5, -36, -29, GLASS[1], { skip: '' });
 k.box(-5.4, 4.4, 12, 12.4, -29.8, -11, ROOF, { skip: '' });
 
-// two platforms on their retaining walls with butterfly canopies
-function platform(x0, x1, z, bays, PY = 8.2) {
-  const w = 3.25, n = Math.round((x1 - x0) / 7);
-  for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, c = x0 + (x1 - x0) * (i + 1) / n; for (const s of [1, -1]) { const q = (y0, y1, h, d = 0) => { const v = [[a + 0.02, y0, z + s * (w + d)], [c - 0.02, y0, z + s * (w + d)], [c - 0.02, y1, z + s * (w + d)], [a + 0.02, y1, z + s * (w + d)]]; k.poly(s > 0 ? v : v.reverse(), k.v(h, 0.1)); }; q(-4.5, PY - 0.2, '#9a968c'); q(PY - 0.2, PY, '#c9c6bd', 0.12); k.poly([[a, PY + 0.012, z + s * w - (s > 0 ? 0.95 : -0.55)], [c, PY + 0.012, z + s * w - (s > 0 ? 0.95 : -0.55)], [c, PY + 0.012, z + s * w - (s > 0 ? 0.55 : -0.95)], [a, PY + 0.012, z + s * w - (s > 0 ? 0.55 : -0.95)]], lin('#c9a227')); } k.poly([[a, PY, z + w + 0.12], [c, PY, z + w + 0.12], [c, PY, z - w - 0.12], [a, PY, z - w - 0.12]], k.v('#a5a49e', 0.07)); }
-  for (const [x, s] of [[x0, -1], [x1, 1]]) { const q = [[x, -4.5, z + w], [x, -4.5, z - w], [x, PY, z - w], [x, PY, z + w]]; k.poly(s > 0 ? q : q.reverse(), lin('#9a968c')); }
-  for (const [b0, b1] of bays) {
-    const m = Math.round((b1 - b0) / 8);
-    for (let i = 0; i < m; i++) { const a = b0 + (b1 - b0) * i / m, c = b0 + (b1 - b0) * (i + 1) / m, x = (a + c) / 2, y = PY + 3.7;
-      k.box(x - 0.16, x + 0.16, PY, y, z - 0.16, z + 0.16, METAL, { skip: 'bt' }); for (const s of [1, -1]) { k.beam([x, y - 0.5, z], [x, y + 0.55, z + s * 3.1], 0.16, 0.24, METAL, { ends: '' }); const q = [[a, y + 0.2, z], [c, y + 0.2, z], [c, y + 0.85, z + s * 3.4], [a, y + 0.85, z + s * 3.4]], up = s > 0 ? q.slice().reverse() : q; k.poly(up, k.v(ROOF, 0.05)); k.poly(up.map(p => [p[0], p[1] - 0.14, p[2]]).reverse(), lin('#8d9395')); const e = [[a, y + 0.71, z + s * 3.4], [c, y + 0.71, z + s * 3.4], [c, y + 0.87, z + s * 3.4], [a, y + 0.87, z + s * 3.4]]; k.poly(s > 0 ? e : e.reverse(), lin('#e2e4e2')); k.box(a + 1.5, c - 1.5, y - 0.02, y + 0.06, z + s * 0.9 - 0.08, z + s * 0.9 + 0.08, '#f4edda', { skip: 't', bucket: 2 }); }
-      if (i % 3 === 1) { k.box(x + 1.6, x + 3.4, PY + 0.42, PY + 0.5, z - 0.25, z + 0.25, SOFFIT, { skip: '' }); for (const d of [1.8, 3.2]) k.box(x + d - 0.05, x + d + 0.05, PY, PY + 0.42, z - 0.2, z + 0.2, FRAME, { skip: 'bt' }); } }
-  }
-}
-platform(-93, 76.2, -39.3, [[-93, -41.3], [-19.9, 76.1]]); platform(2, 77.5, -55.5, [[2, 77]]);
-k.box(-36, -26, 8.2, 11.9, -41.6, -36.8, '#a7aeb0', { skip: 'b' }); k.box(-36.3, -25.7, 11.9, 12.2, -42, -36.4, ROOF, { skip: '' }); for (const z of [-36.78, -41.62]) for (let i = 0; i < 4; i++) { const a = -35.4 + i * 2.35, q = [[a, 9, z], [a + 1.95, 9, z], [a + 1.95, 11.3, z], [a, 11.3, z]]; k.poly(z > -40 ? q : q.reverse(), lin(GLASS[i])); }
+// Tracks and platforms are drawn by the game's rail layer.
 await k.save('station-city-wonju');
