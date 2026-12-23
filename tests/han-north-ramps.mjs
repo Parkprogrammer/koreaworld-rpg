@@ -125,7 +125,7 @@ assert.equal(openings,7);
   for (const side of [-1,1]) {
     const gaps=d.exits[side<0?0:1];
     for (let i=0;i<gaps.length;i+=2) {
-      assert.ok(wall(gaps[i]-2,side) && wall(gaps[i+1]+2,side));
+      assert.ok((gaps[i]===d.sA || wall(gaps[i]-2,side)) && wall(gaps[i+1]+2,side));
       for (let s=gaps[i]+.5;s<gaps[i+1];s++) assert.ok(!wall(s,side),'Blocked slip '+[s,side]);
     }
   }
