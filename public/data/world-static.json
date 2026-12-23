@@ -36378,60 +36378,10 @@
       "id": "taean-ongdo-lighthouse",
       "name": "태안 옹도 등대",
       "gu": "충남 태안군",
-      "lat": 36.64767,
-      "lon": 126.0088,
-      "h": 15,
-      "exclusionRadius": 65,
-      "exclusionOutline": [
-        [
-          -27.4,
-          17.3
-        ],
-        [
-          -22.7,
-          -2
-        ],
-        [
-          -14,
-          -12
-        ],
-        [
-          5.2,
-          -22.5
-        ],
-        [
-          24,
-          -18
-        ],
-        [
-          61,
-          -22
-        ],
-        [
-          61,
-          0
-        ],
-        [
-          30,
-          7
-        ],
-        [
-          21,
-          7
-        ],
-        [
-          9,
-          14.6
-        ],
-        [
-          -15.1,
-          31
-        ],
-        [
-          -26,
-          21
-        ]
-      ],
+      "lat": 36.64761,
+      "lon": 126.00806,
+      "h": 15.51,
+      "exclusionRadius": 16,
       "kr": 1,
       "est": 1
     },
@@ -37980,28 +37930,10 @@
       "id": "daejeon-cnu-main-gate",
       "name": "충남대학교 정문 광장",
       "gu": "대전 유성구",
-      "lat": 36.362671,
-      "lon": 127.344867,
-      "h": 13,
-      "exclusionRadius": 16,
-      "exclusionOutline": [
-        [
-          -14.6,
-          -5.46
-        ],
-        [
-          15.43,
-          -2.2
-        ],
-        [
-          14.49,
-          6.45
-        ],
-        [
-          -15.53,
-          3.19
-        ]
-      ],
+      "lat": 36.3624,
+      "lon": 127.3449,
+      "h": 14.04,
+      "exclusionRadius": 18,
       "kr": 1,
       "est": 1
     },
@@ -43270,64 +43202,10 @@
       "id": "dam-daecheong",
       "name": "대청댐 물문화관",
       "gu": "대전 대덕구",
-      "lat": 36.476767,
-      "lon": 127.481218,
-      "h": 21.92,
-      "exclusionRadius": 290,
-      "exclusionOutline": [
-        [
-          -74.48,
-          -259.72
-        ],
-        [
-          63.94,
-          163.21
-        ],
-        [
-          67.46,
-          270.43
-        ],
-        [
-          15.81,
-          289.44
-        ],
-        [
-          -6.98,
-          235.87
-        ],
-        [
-          43.03,
-          170.05
-        ],
-        [
-          -19.08,
-          18.87
-        ],
-        [
-          -61.83,
-          -28.17
-        ],
-        [
-          -105.72,
-          -97.98
-        ],
-        [
-          -140.82,
-          -99.12
-        ],
-        [
-          -144.55,
-          -110.52
-        ],
-        [
-          -156.49,
-          -182.37
-        ],
-        [
-          -118.2,
-          -245.41
-        ]
-      ],
+      "lat": 36.4762,
+      "lon": 127.4803,
+      "h": 15.86,
+      "exclusionRadius": 20,
       "kr": 1,
       "est": 1
     },
@@ -49614,36 +49492,10 @@
       "id": "sky-nonsan-tapjeong-bridge",
       "name": "논산 탑정호 출렁다리",
       "gu": "충남 논산시",
-      "lat": 36.1817,
-      "lon": 127.1589,
-      "h": 46.5,
-      "exclusionRadius": 327,
-      "exclusionOutline": [
-        [
-          -180.36,
-          -271.81
-        ],
-        [
-          -178.43,
-          -238.85
-        ],
-        [
-          192.52,
-          227.64
-        ],
-        [
-          178.43,
-          238.85
-        ],
-        [
-          -192.52,
-          -227.64
-        ],
-        [
-          -183.49,
-          -269.32
-        ]
-      ],
+      "lat": 36.1769,
+      "lon": 127.1774,
+      "h": 16.8,
+      "exclusionRadius": 22,
       "kr": 1,
       "est": 1
     },
@@ -65164,7 +65016,7 @@
     "goheung-sorokdo-lighthouse": 23.75,
     "yeonggwang-beopseongpo-lighthouse": 3,
     "buan-wido-lighthouse": 25.58,
-    "taean-ongdo-lighthouse": 44.76,
+    "taean-ongdo-lighthouse": 28.52,
     "boryeong-daecheon-lighthouse": -0.1,
     "incheon-wolmido-lighthouse": 1.6,
     "jeju-seopjikoji-lighthouse": 8.31,
@@ -65234,7 +65086,7 @@
     "busan-pnu-main-gate": 30.62,
     "daegu-knu-main-gate": 47.75,
     "gwangju-cnu-main-gate": 51.84,
-    "daejeon-cnu-main-gate": 48.57,
+    "daejeon-cnu-main-gate": 48.33,
     "jeonju-jbnu-main-gate": 38.83,
     "pohang-postech-plaza": 53.32,
     "jeju-jnu-main-gate": 279.35,
@@ -65408,7 +65260,7 @@
     "hospital-andong-trauma": 124.78,
     "dam-soyanggang": 142.42,
     "dam-chungju": 151.4,
-    "dam-daecheong": 80.11,
+    "dam-daecheong": 54.73,
     "dam-andong": 156.13,
     "dam-hapcheon": 189.68,
     "dam-namgang": 38.74,
@@ -65686,7 +65538,7 @@
     "civic-daejeon-central-post": 59.47,
     "civic-cheongju-central-post": 49.57,
     "sky-paju-majang-bridge": 128.8,
-    "sky-nonsan-tapjeong-bridge": 27.91,
+    "sky-nonsan-tapjeong-bridge": 26.9,
     "sky-yesan-yedang-bridge": 21.9,
     "sky-cheongyang-cheonjang-bridge": 113.27,
     "sky-imsil-okjeong-bridge": 198.33,

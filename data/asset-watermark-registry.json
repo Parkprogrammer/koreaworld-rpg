@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2374,
-  "layer2Assets": 2269,
+  "totalAssets": 2371,
+  "layer2Assets": 2266,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -34918,31 +34918,17 @@
     {
       "path": "models/heroes/taean-ongdo-lighthouse.glb",
       "watermarkId": "models/heroes/taean-ongdo-lighthouse.glb",
-      "sha256": "5e0fd9070dccee9a98047bfff5eb0e8bd9b0b9dc4cbef34f59d74c6561c00f84",
-      "bytes": 288812,
+      "sha256": "ff0cfccbaec999c5157a5e60ebb99d83e975078c65a55c85509d907e744ca8f5",
+      "bytes": 917696,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 1,
+      "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 835,
-      "matchedBits": 771,
-      "matchRate": 0.923353,
-      "zScore": 24.4667,
-      "tris": 7035,
-      "quantTransforms": [
-        {
-          "s": [
-            0.002,
-            0.002,
-            0.002
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
+      "geomBits": 1273,
+      "matchedBits": 1271,
+      "matchRate": 0.998429,
+      "zScore": 35.567,
+      "tris": 19327
     },
     {
       "path": "models/heroes/taebaek-bonjeoksa-pagoda.glb",
@@ -53412,35 +53398,6 @@
       ]
     },
     {
-      "path": "models/heroes/daejeon-cnu-main-gate.glb",
-      "watermarkId": "models/heroes/daejeon-cnu-main-gate.glb",
-      "sha256": "af5cbb2dccdabf0e163a7f63fea4312f5e81f2a56882e0c18d4cdc88e64c0d9f",
-      "bytes": 60016,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1310,
-      "matchedBits": 1282,
-      "matchRate": 0.978626,
-      "zScore": 34.6467,
-      "tris": 1206,
-      "quantTransforms": [
-        {
-          "s": [
-            0.001,
-            0.001,
-            0.001
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
       "path": "models/heroes/daejeon-jungang-market.glb",
       "watermarkId": "models/heroes/daejeon-jungang-market.glb",
       "sha256": "ec519b5cee567051ae051af3e15076d692f1f2ea4bb2ffdb3cec744bfa111563",
@@ -53634,35 +53591,6 @@
             0.001,
             0.001,
             0.001
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/heroes/dam-daecheong.glb",
-      "watermarkId": "models/heroes/dam-daecheong.glb",
-      "sha256": "8c711f8710008a46e2842f7070c045d60230630665137016fef005afad502da9",
-      "bytes": 239840,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 636,
-      "matchedBits": 553,
-      "matchRate": 0.869497,
-      "zScore": 18.6367,
-      "tris": 5869,
-      "quantTransforms": [
-        {
-          "s": [
-            0.01,
-            0.01,
-            0.01
           ],
           "t": [
             0,
@@ -54794,35 +54722,6 @@
             0.005,
             0.005,
             0.005
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/heroes/sky-nonsan-tapjeong-bridge.glb",
-      "watermarkId": "models/heroes/sky-nonsan-tapjeong-bridge.glb",
-      "sha256": "cbdcf84d2dcb61cb590c97e34f9f0c2dea0cc000a4fa67a37978e6cb565a291a",
-      "bytes": 599216,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 1454,
-      "matchedBits": 1250,
-      "matchRate": 0.859697,
-      "zScore": 27.4315,
-      "tris": 17264,
-      "quantTransforms": [
-        {
-          "s": [
-            0.01,
-            0.01,
-            0.01
           ],
           "t": [
             0,
