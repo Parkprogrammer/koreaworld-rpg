@@ -45,11 +45,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       const r = G()?.renderer; if (s.q || !r) return null;
       // With the world drawn into its own targets only those shrink (app-ext/street-ao.js). Changing the canvas itself stops the Mac for 300 ms.
       if (r.worldPass) {
-        const full = r.getPixelRatio(), was = r.viewScale || 1, now = Math.max(.75 / full, was * f); if (now >= was - .01) return null;
+        const floor = guard.far ? .6 : .75; // far behind (a weak integrated chip): a softer picture beats 5 fps
+        const full = r.getPixelRatio(), was = r.viewScale || 1, now = Math.max(floor / full, was * f); if (now >= was - .01) return null;
         r.viewScale = now;
         return () => { if (Math.abs(r.viewScale - now) < .001) r.viewScale = was; };
       }
-      const was = r.getPixelRatio(), now = Math.max(.75, was * f); if (now >= was - .01) return null;
+      const was = r.getPixelRatio(), now = Math.max(guard.far ? .6 : .75, was * f); if (now >= was - .01) return null;
       r.setPixelRatio(now);
       return () => { if (Math.abs(r.getPixelRatio() - now) < .01) r.setPixelRatio(was); };
     },
