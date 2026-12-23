@@ -997,18 +997,8 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-// The accessor `far` holds a lighter index for the same vertices (scripts/lib/heritage-park-kit.mjs). Put it before the full one.
-async function addFarIndex({ parser, scene: model }) {
-  const at = parser.json.accessors?.findIndex(a => a.name === 'far') ?? -1;
-  let mesh; if (at >= 0) model.traverse(o => { if (o.isMesh) mesh ??= o; });
-  if (!mesh?.userData.detailRange) return;
-  const far = (await parser.getDependency('accessor', at)).array, g = mesh.geometry, full = g.index.array, both = new full.constructor(far.length + full.length);
-  both.set(far); both.set(full, far.length);
-  g.setIndex(new THREE.BufferAttribute(both, 1)); g.setDrawRange(far.length, Infinity);
-  mesh.userData.standardCount = mesh.userData.fullStart = far.length;
-}
 const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js');
-export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
+export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader, addFarIndex }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   // 그래픽 카드에 올린 그림은 메모리에서 비운다. WebGPU 판은 올리는 방식이 달라 그대로 둔다.
