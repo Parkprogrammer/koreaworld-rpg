@@ -855,6 +855,14 @@ function isSeoulGuRegion(normalizedRegion) {
   return Boolean(gu) && SEOUL_GU_SET.has(gu);
 }
 
+function canonicalShockRegionKey(region) {
+  const r = normalizeShockRegion(region);
+  if (r === 'all' || r === '전국') return 'all';
+  if (r === 'seoul' || r === '서울') return '서울';
+  if (isSeoulGuRegion(r)) return extractSeoulGuName(r);
+  return r;
+}
+
 function shockMatchesSeoul(shock) {
   const r = normalizeShockRegion(shock?.region);
   return r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || isSeoulGuRegion(r);
@@ -958,19 +966,21 @@ export class MacroEngine {
     const cong = clamp(this.micro.avgCongestion || 0, 0, 1);
 
     // Apply bounded shock and congestion service-load multipliers to Seoul 25 gu
-    if (active.length > 0 || cong > 0) {
+    const seoulActive = active.filter(shockMatchesSeoul);
+    if (seoulActive.length > 0 || cong > 0) {
       const ti = govModel.SERVICES.findIndex(s => s[0] === 'transit');
       const hi = govModel.SERVICES.findIndex(s => s[0] === 'health');
       const fi = govModel.SERVICES.findIndex(s => s[0] === 'fire');
       let cityN = 0;
       let citySat = 0;
       let cityApp = 0;
+      let anySeoulChanged = false;
       for (const g of seoulEval.gus) {
         let tMult = 1 + cong * 0.12;
         let hMult = 1;
         let fMult = 1;
         let festLift = 0;
-        for (const s of active) {
+        for (const s of seoulActive) {
           const r = normalizeShockRegion(s.region);
           const guTarget = extractSeoulGuName(r);
           const matches = r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || guTarget === g.name || guTarget === g.code;
@@ -990,21 +1000,27 @@ export class MacroEngine {
         hMult = clamp(hMult, 0.85, 1.5);
         fMult = clamp(fMult, 0.85, 1.5);
 
-        if (ti >= 0) g.load[ti] = r3(g.load[ti] * tMult);
-        if (hi >= 0) g.load[hi] = r3(g.load[hi] * hMult);
-        if (fi >= 0) g.load[fi] = r3(g.load[fi] * fMult);
+        const guChanged = tMult !== 1 || hMult !== 1 || fMult !== 1 || festLift !== 0;
+        let sat = g.sat;
+        let app = g.approval;
+        if (guChanged) {
+          if (ti >= 0 && tMult !== 1) g.load[ti] = r3(g.load[ti] * tMult);
+          if (hi >= 0 && hMult !== 1) g.load[hi] = r3(g.load[hi] * hMult);
+          if (fi >= 0 && fMult !== 1) g.load[fi] = r3(g.load[fi] * fMult);
 
-        const penalty =
-          govModel.K.scale * (0.25 * Math.log2(tMult) + 0.16 * Math.log2(hMult) + 0.1 * Math.log2(fMult)) - festLift;
-        const sat = clamp(g.sat - penalty, 0, 100);
-        const app = govModel.phi((sat - 50) / govModel.K.spread);
-        g.sat = r1(sat);
-        g.approval = r3(app);
+          const penalty =
+            govModel.K.scale * (0.25 * Math.log2(tMult) + 0.16 * Math.log2(hMult) + 0.1 * Math.log2(fMult)) - festLift;
+          sat = clamp(g.sat - penalty, 0, 100);
+          app = govModel.phi((sat - 50) / govModel.K.spread);
+          g.sat = r1(sat);
+          g.approval = r3(app);
+          anySeoulChanged = true;
+        }
         cityN += g.residents;
         citySat += g.residents * sat;
         cityApp += g.residents * app;
       }
-      if (cityN > 0) {
+      if (anySeoulChanged && cityN > 0) {
         seoulEval.city.sat = r1(citySat / cityN);
         seoulEval.city.approval = r3(cityApp / cityN);
       }
@@ -1018,6 +1034,8 @@ export class MacroEngine {
       let totalPop = 0;
       let totalSat = 0;
       let totalApp = 0;
+      let anyNationChanged = false;
+      const origSidoByName = new Map(nationEval.sido.map(s => [s.name, s]));
       const sidoAcc = new Map();
 
       for (let i = 0; i < nationEval.units.length; i++) {
@@ -1042,36 +1060,49 @@ export class MacroEngine {
         }
         hMult = clamp(hMult, 0.85, 1.5);
         fMult = clamp(fMult, 0.85, 1.5);
-        if (hi >= 0) u.load[hi] = r3(u.load[hi] * hMult);
-        if (fi >= 0) u.load[fi] = r3(u.load[fi] * fMult);
+        const unitChanged = hMult !== 1 || fMult !== 1 || extraSat !== 0;
+        let sat = u.sat;
+        let app = u.approval;
+        if (unitChanged) {
+          if (hi >= 0 && hMult !== 1) u.load[hi] = r3(u.load[hi] * hMult);
+          if (fi >= 0 && fMult !== 1) u.load[fi] = r3(u.load[fi] * fMult);
 
-        const penalty = govNation.NK.scale * (govNation.NK.w[hi] * Math.log2(hMult) + govNation.NK.w[fi] * Math.log2(fMult));
-        const sat = clamp(u.sat - penalty + extraSat, 0, 100);
-        const app = govNation.phiN((sat - 50) / govNation.NK.spread);
-        u.sat = r1(sat);
-        u.approval = r3(app);
+          const penalty = govNation.NK.scale * (govNation.NK.w[hi] * Math.log2(hMult) + govNation.NK.w[fi] * Math.log2(fMult));
+          sat = clamp(u.sat - penalty + extraSat, 0, 100);
+          app = govNation.phiN((sat - 50) / govNation.NK.spread);
+          u.sat = r1(sat);
+          u.approval = r3(app);
+          anyNationChanged = true;
+        }
 
         totalPop += meta.pop;
         totalSat += meta.pop * sat;
         totalApp += meta.pop * app;
-        const sa = sidoAcc.get(meta.sido) || { name: meta.sido, pop: 0, sat: 0, app: 0, n: 0 };
+        const sa = sidoAcc.get(meta.sido) || { name: meta.sido, pop: 0, sat: 0, app: 0, n: 0, changed: false };
         sa.pop += meta.pop;
         sa.sat += meta.pop * sat;
         sa.app += meta.pop * app;
         sa.n += 1;
+        if (unitChanged) sa.changed = true;
         sidoAcc.set(meta.sido, sa);
       }
 
-      if (totalPop > 0) {
+      if (anyNationChanged && totalPop > 0) {
         nationEval.nation.sat = r1(totalSat / totalPop);
         nationEval.nation.approval = r3(totalApp / totalPop);
-        nationEval.sido = [...sidoAcc.values()].map(s => ({
-          name: s.name,
-          pop: s.pop,
-          n: s.n,
-          sat: r1(s.sat / s.pop),
-          approval: r3(s.app / s.pop),
-        }));
+        nationEval.sido = [...sidoAcc.values()].map(s => {
+          if (!s.changed) {
+            const orig = origSidoByName.get(s.name);
+            if (orig) return orig;
+          }
+          return {
+            name: s.name,
+            pop: s.pop,
+            n: s.n,
+            sat: r1(s.sat / s.pop),
+            approval: r3(s.app / s.pop),
+          };
+        });
       }
     }
 
@@ -1967,11 +1998,11 @@ export class MacroEngine {
       const clearId = safeStr(spec.id, 64);
       const clearKind = safeStr(spec.kind, 32).trim();
       const clearRegion = safeStr(spec.region, 32).trim();
-      const clearRegionNorm = clearRegion ? normalizeShockRegion(clearRegion) : '';
+      const clearRegionKey = clearRegion ? canonicalShockRegionKey(clearRegion) : '';
       const before = this.shocks.length;
       this.shocks = this.shocks.filter(s => {
         if (clearId && s.id === clearId) return false;
-        if (!clearId && clearKind && s.kind === clearKind && (!clearRegionNorm || normalizeShockRegion(s.region) === clearRegionNorm)) return false;
+        if (!clearId && clearKind && s.kind === clearKind && (!clearRegionKey || canonicalShockRegionKey(s.region) === clearRegionKey)) return false;
         return true;
       });
       const cleared = before - this.shocks.length;

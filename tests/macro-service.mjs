@@ -663,6 +663,113 @@ await test('importCheckpoint tolerates getter TOCTOU on micro.hot_tiles, micro.c
   assert.equal(dst.calibration.ledger[0].adjustments.length, validAdj.length);
 });
 
+// 9e. Regression test: non-Seoul and malformed shocks isolate Seoul governance, Daegu sido, demography, and socialProblems
+await test('non-Seoul and malformed shocks cause zero shift in Seoul approval, Daegu under invalid region, seoulTfr, and socialProblems', () => {
+  const ctrl = new MacroEngine({ seed: 2026 });
+  const ctrlCity0 = ctrl.getCitySnapshot();
+  const ctrlNation0 = ctrl.getNationSnapshot();
+  ctrl.stepWeek(1);
+  const ctrlCity1 = ctrl.getCitySnapshot();
+  const ctrlDemo1 = ctrl.getDemographySnapshot();
+  const ctrlSp1 = ctrl.getSocialProblemsSnapshot();
+
+  const daeguCtrl0 = ctrlNation0.sido.find(s => s.name.includes('대구'));
+  assert.ok(daeguCtrl0, 'Daegu sido entry must exist');
+
+  for (const region of ['대구', '해운대구', '부산/중구', '서울/']) {
+    const eng = new MacroEngine({ seed: 2026 });
+    eng.applyShock({ kind: 'heatwave', region, severity: 0.9, durationDays: 14 });
+    const c0 = eng.getCitySnapshot();
+    assert.equal(c0.governance.sat, ctrlCity0.governance.sat, `${region} must not shift Seoul city sat`);
+    assert.equal(c0.governance.approval, ctrlCity0.governance.approval, `${region} must not shift Seoul city approval`);
+    assert.deepEqual(c0.districts, ctrlCity0.districts, `${region} must not shift any of 25 Seoul districts`);
+
+    if (region === '서울/') {
+      const n0 = eng.getNationSnapshot();
+      const daeguTest0 = n0.sido.find(s => s.name.includes('대구'));
+      assert.deepEqual(daeguTest0, daeguCtrl0, 'invalid 서울/ region must not shift Daegu sido approval');
+      assert.deepEqual(n0.governance, ctrlNation0.governance, 'invalid 서울/ region must not shift nation governance');
+    }
+
+    eng.stepWeek(1);
+    const c1 = eng.getCitySnapshot();
+    const d1 = eng.getDemographySnapshot();
+    const sp1 = eng.getSocialProblemsSnapshot();
+    assert.equal(c1.governance.approval, ctrlCity1.governance.approval, `${region} post-tick Seoul approval must match control`);
+    assert.deepEqual(c1.districts, ctrlCity1.districts, `${region} post-tick Seoul 25-gu must match control`);
+    assert.equal(d1.seoulTfr, ctrlDemo1.seoulTfr, `${region} post-tick seoulTfr must match control`);
+    assert.equal(sp1.vulnerabilityIndex, ctrlSp1.vulnerabilityIndex, `${region} post-tick socialProblems vulnerabilityIndex must match control`);
+    assert.deepEqual(sp1.districts, ctrlSp1.districts, `${region} post-tick socialProblems districts must match control`);
+  }
+});
+
+// 9f. Regression test: cross-alias applyShock({ action: 'clear' }) without clearing distinct non-Seoul regions
+await test('applyShock clear matches cross-alias Seoul regions while preserving distinct non-Seoul regions', () => {
+  const eng = new MacroEngine({ seed: 2026 });
+
+  eng.applyShock({ kind: 'heatwave', region: '서울/강남구', severity: 0.9, durationDays: 14 });
+  const r1 = eng.applyShock({ action: 'clear', kind: 'heatwave', region: '강남구' });
+  assert.equal(r1.cleared, 1, 'clearing 강남구 must clear 서울/강남구');
+  assert.equal(eng.shocks.length, 0);
+
+  eng.applyShock({ kind: 'heatwave', region: '강남구', severity: 0.9, durationDays: 14 });
+  const r2 = eng.applyShock({ action: 'clear', kind: 'heatwave', region: '서울/강남구' });
+  assert.equal(r2.cleared, 1, 'clearing 서울/강남구 must clear 강남구');
+  assert.equal(eng.shocks.length, 0);
+
+  eng.applyShock({ kind: 'heatwave', region: 'Seoul', severity: 0.9, durationDays: 14 });
+  const r3 = eng.applyShock({ action: 'clear', kind: 'heatwave', region: '서울' });
+  assert.equal(r3.cleared, 1, 'clearing 서울 must clear Seoul');
+  assert.equal(eng.shocks.length, 0);
+
+  eng.applyShock({ kind: 'heatwave', region: '서울', severity: 0.9, durationDays: 14 });
+  const r4 = eng.applyShock({ action: 'clear', kind: 'heatwave', region: 'Seoul' });
+  assert.equal(r4.cleared, 1, 'clearing Seoul must clear 서울');
+  assert.equal(eng.shocks.length, 0);
+
+  eng.applyShock({ kind: 'heatwave', region: '부산/중구', severity: 0.9, durationDays: 14 });
+  const r5 = eng.applyShock({ action: 'clear', kind: 'heatwave', region: '중구' });
+  assert.equal(r5.cleared, 0, 'clearing Seoul 중구 must not clear 부산/중구');
+  assert.equal(eng.shocks.length, 1);
+  assert.equal(eng.shocks[0].region, '부산/중구');
+});
+
+// 9g. Regression test: getter TOCTOU single-read safety in restoreDemographyState during importCheckpoint
+await test('importCheckpoint tolerates getter TOCTOU on demographyState.sidoTfr and demographyState.units', () => {
+  const src = new MacroEngine({ seed: 2026 });
+  src.stepWeek(2);
+  const ckpt = src.exportCheckpoint();
+  const origSidoTfr = ckpt.demographyState.sidoTfr;
+  const origUnits = ckpt.demographyState.units;
+
+  let sidoReads = 0;
+  Object.defineProperty(ckpt.demographyState, 'sidoTfr', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      sidoReads += 1;
+      return sidoReads === 1 ? origSidoTfr : null;
+    },
+  });
+
+  let unitsReads = 0;
+  Object.defineProperty(ckpt.demographyState, 'units', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      unitsReads += 1;
+      return unitsReads === 1 ? origUnits : null;
+    },
+  });
+
+  const dst = new MacroEngine({ seed: 9999 });
+  const ok = dst.importCheckpoint(ckpt);
+  assert.equal(ok, true, 'importCheckpoint must succeed when demographyState getters flip to null on read 2');
+  assert.equal(sidoReads, 1, 'demographyState.sidoTfr must be read exactly once');
+  assert.equal(unitsReads, 1, 'demographyState.units must be read exactly once');
+  assert.deepEqual(dst.getDemographySnapshot(), src.getDemographySnapshot());
+});
+
 // 10. Punctuation hygiene check (zero U+2014, U+2013, U+00B7 in both files and live JSON outputs)
 await test('zero banned punctuation (U+2014, U+2013, U+00B7) in files and outputs', () => {
   const banned = [0x2014, 0x2013, 0x00b7].map(c => String.fromCharCode(c));
