@@ -2430,7 +2430,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
     return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
-      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors) {
+      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors, open) {
+      shop.userData.open = open; // bays that never close, see putRoom in signs.js
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
       if (range) return shell.recolor(range, colors);
       // The non-batched renderer shares its geometry with placement queries.
