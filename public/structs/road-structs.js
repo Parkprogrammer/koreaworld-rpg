@@ -1381,8 +1381,17 @@ function build(items, ch, [B, ways]) {
   if (near) {
     // 지하차도 진입로 자리의 땅 위 길(차도,보도)은 판 자리에서 끊는다 (4 m 간격으로 잘게 나눠 진입로 안 점을 뺀다)
     const ramps = mine.filter(it => it.t == 3);
+    // a street that runs into an open-hillside portal climbed the slope inside the bore: end it at the mouth
+    const mouths = mine.filter(it => it.t == 2 && !umyeon(it.P)).flatMap(it => [0, 1].filter(e => !it.op?.[e]).map(e => {
+      const L = plen(it.P), [Q, H] = e ? cut(it.P, it.Y, max(0, L - 30), L) : cut(it.P, it.Y, 0, min(30, L));
+      return { P: Q, y: e ? H.at(-1) : H[0], w: it.w, u: dir(Q[0], Q.at(-1)) };
+    }));
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
-    if (ramps.length) for (const r of ways.slice()) {
+    const inMouth = (D, i) => mouths.some(({ P, y, w, u }) => {
+      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // streets crossing over the bore stay
+      return abs(v[0] * u[0] + v[1] * u[1]) > .8 && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
+    });
+    if (ramps.length || mouths.length) for (const r of ways.slice()) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
       // The final cross-section at the fork is clipped by openUmyeon.
       if (r.c===0 && hypot(r.pts[0][0]-3007.8,r.pts[0][1]-9288.1)<.1) continue;
@@ -1391,7 +1400,7 @@ function build(items, ch, [B, ways]) {
       // The old Jamsu approach starts under the road. Keep only its open end.
       const exit=ch.tx===3 && ch.tz===12 && r.c===3 && jamsuStub(D) &&
         ramps.find(r=>jamsuMouth(r.P[0],true));
-      const ins = D.map(p => inRamp(...p) || exit && p[1]>6252 && p[1]<6373);
+      const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
       const runs = []; let cur = [];
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });

@@ -24,10 +24,10 @@ export function tunnelName(P) {
 }
 
 // Linear colours
-const TILE = [.60, .60, .54], TILE2 = [.54, .55, .50], BAND = [.10, .27, .36], LINE = [.70, .70, .66], CONC = [.30, .30, .285],
-  LEDGE = [.34, .34, .32], DARK = [.02, .02, .022], STEEL = [.30, .32, .33], LAMP = [1, .93, .78], RED = [.55, .03, .02],
-  GREEN = [.02, .55, .20], WHITE = [.8, .8, .78], YEL = [.75, .48, .03], BLACK = [.025, .025, .028], STONE = [.47, .43, .375],
-  CAP = [.50, .485, .45], LEAF = [.045, .10, .028], ORANGE = [.85, .28, .03];
+const TILE = [.43, .43, .395], TILE2 = [.38, .385, .355], BAND = [.06, .17, .23], LINE = [.50, .50, .47], CONC = [.19, .19, .18],
+  LEDGE = [.21, .21, .20], DARK = [.015, .015, .017], STEEL = [.21, .225, .23], LAMP = [1, .93, .78], RED = [.42, .02, .015],
+  GREEN = [.015, .42, .15], WHITE = [.62, .62, .60], YEL = [.62, .36, .02], BLACK = [.02, .02, .022], STONE = [.225, .212, .192],
+  CAP = [.25, .245, .23], LEAF = [.035, .075, .022], ORANGE = [.70, .19, .02];
 const mul = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
 const rnd = n => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - floor(v); };
 // Ceiling height over the road, the same rule as tH() in road-structs.js
@@ -49,11 +49,11 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   const room = (v, i) => nv + v <= VMAX && ni + i <= IMAX;
   // Four corners in order, facing the side of (fx, fy, fz)
   const quad = (a, b, c, d, fx, fy, fz, cl, glow = 0, cl2 = cl) => {
-    if (!room(4, 6)) return;
     let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     if (nx * nx + ny * ny + nz * nz < 1e-14) { vx = d[0] - a[0]; vy = d[1] - a[1]; vz = d[2] - a[2]; nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; }
-    const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, s = nx * fx + ny * fy + nz * fz < 0 ? -1 : 1; nx *= s / L; ny *= s / L; nz *= s / L;
+    const L = Math.sqrt(nx * nx + ny * ny + nz * nz); if (L < 1e-9 || !room(4, 6)) return;
+    const s = nx * fx + ny * fy + nz * fz < 0 ? -1 : 1; nx *= s / L; ny *= s / L; nz *= s / L;
     const i = vert(a[0], a[1], a[2], nx, ny, nz, cl, glow); vert(b[0], b[1], b[2], nx, ny, nz, cl, glow); vert(c[0], c[1], c[2], nx, ny, nz, cl2, glow); vert(d[0], d[1], d[2], nx, ny, nz, cl2, glow);
     const p = s > 0 ? 1 : 2, q = 3 - p;
     idx[ni] = i; idx[ni + 1] = i + p; idx[ni + 2] = i + q; idx[ni + 3] = i; idx[ni + 4] = i + p + 1; idx[ni + 5] = i + q + 1; ni += 6;
@@ -362,7 +362,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   function material() {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .02 });
     // the alpha channel carries how much of the colour is lamp light (baked), not transparency
-    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat tunGlow=1.-vColor.a;totalEmissiveRadiance+=vColor.rgb*(tunGlow+2.2*smoothstep(.8,1.,tunGlow));diffuseColor.a=1.;'); };
+    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat tunGlow=1.-vColor.a;totalEmissiveRadiance+=vColor.rgb*(1.5*tunGlow+1.7*smoothstep(.8,1.,tunGlow));diffuseColor.a=1.;'); };
     m.customProgramCacheKey = () => 'tunnel-detail-1';
     return m;
   }
