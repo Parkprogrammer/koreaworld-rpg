@@ -233,7 +233,7 @@ sites['daejeon-skyroad'] = async () => {
     coll.push([x - .34, x + .34, z - .34, z + .34, 11.5]);
   }
   letters(b, 'SKY ROAD', { x: xc, y: under + 1.78, z: z1 + .02, h: 1, hex: '#e9f2ff', bucket: LIT, depth: .12 });
-  await finishSite(b, { group, id: 'daejeon-skyroad', name: '대전 으능정이 스카이로드', en: 'Daejeon Skyroad (Eunhaeng-dong LED Arcade)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
+  await finishSite(b, { group, id: 'daejeon-skyroad', lines: true, name: '대전 으능정이 스카이로드', en: 'Daejeon Skyroad (Eunhaeng-dong LED Arcade)', gu: '대전 중구', enGu: 'Jung-gu, Daejeon',
     lat: 36.328407, lon: 127.428216, ry: 3.5716, near: 1800, night: .9, clear: -118,
     footprint: rect(-6.4, 4.6, -128, 77), coll,
     notes: 'LED screen 214 m long and 13.3 m wide over the Eunhaeng-dong shopping street, built May 2012 to August 2013 (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=5825). The street line and the free width between the mapped shops come from the map; the canopy starts near Jungang-ro. The height of about 20 m, the vault, the number, places and branching of the columns, the ribs, the lettering and the colours on the screen are estimates. The street below stays open, only the columns collide. Streets and outlines from OpenStreetMap contributors (ODbL).' });
@@ -275,7 +275,7 @@ sites['daejeon-mokcheok-bridge'] = async () => {
   }
   for (const [x, dir, z] of [[L + .06, [0, -1], -14.6], [-L - .06, [0, 1], 14.6]]) letters(b, '목척교', { x, y: .95, z, h: .3, hex: '#3d3b36', dir, depth: .02 });
   for (const x of [-17, 0, 17]) for (const s of [-1, 1]) box(b, x - .8, x + .8, -8, -1.4, s * 13 - 1.6, s * 13 + 1.6, '#a3a199');
-  await finishSite(b, { group, id: 'daejeon-mokcheok-bridge', name: '대전 목척교', en: 'Mokcheokgyo Bridge, Daejeon', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { group, id: 'daejeon-mokcheok-bridge', lines: true, name: '대전 목척교', en: 'Mokcheokgyo Bridge, Daejeon', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.329904, lon: 127.429177, ry: .436, near: 1500, night: 1.3, clear: -26,
     footprint: rect(-35, 35, -17, 17), coll,
     notes: 'Bridge of 73 m over Daejeoncheon, rebuilt with a sculpture in the 2010 stream restoration (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=2236). Six lanes, form taken from the cells of a tree trunk (https://www.seoul.co.kr/news/2010/05/03/20100503026003). Line and width of the road from the map. Height, curve and number of cells of the steel shells, railings, name stones, piers and night lighting are estimates. The game road itself crosses between the shells and is not changed. Streets from OpenStreetMap contributors (ODbL).' });

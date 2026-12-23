@@ -116,7 +116,7 @@ sites['daejeon-expo-bridge'] = async () => {
     for (const z of [-9.2, 9.2]) addBox(b, s * E - .9, s * E + .9, -5, y + 2.6, z - .7, z + .7, '#b4afa5');
   }
   const pier = x => [x - 2.2, x + 2.2, -9.2, 9.2, 2.7], cols = [-127, -88, 88, 127].flatMap(x => [-3.6, 3.6].map(z => [x - .9, x + .9, z - .9, z + .9, 5]));
-  await finishSite(b, { group, id: 'daejeon-expo-bridge', name: '대전 엑스포다리', en: 'Daejeon Expo Bridge', gu, enGu, lat: 36.37261, lon: 127.38805, ry: -PI / 2, night: 1.1, near: 2200,
+  await finishSite(b, { group, id: 'daejeon-expo-bridge', lines: true, name: '대전 엑스포다리', en: 'Daejeon Expo Bridge', gu, enGu, lat: 36.37261, lon: 127.38805, ry: -PI / 2, night: 1.1, near: 2200,
     footprint: rect(-172, 172, -10, 10), coll: [pier(-50), pier(50), ...cols],
     notes: 'Documented: total length about 330 m, twin steel arches with a 100 m main span and 32 m rise, deck 18 m wide with 4.5 m walks, 100 suspender ropes (https://structurae.net/en/literature/journal-article/design-of-the-expo-bridge-daejon-korea), one red and one blue arch, footbridge (https://www.reportera.co.kr/travel/daejeon-expo-bridge-night-view-2/), position (https://aroundus.com/p/177487013-expo-bridge). Estimated: heading (towards the Hanbit Tower), which side is red, vertical unshifted arches, arch section, pier positions, deck level over the river plain, railings and lamps. The deck is walkable.' });
   walkable('daejeon-expo-bridge', -PI / 2, [{ pts: rect(-172, -E, -9, 9), h: r2(deck(-E)) }, { pts: rect(E, 172, -9, 9), h: r2(deck(E)) },

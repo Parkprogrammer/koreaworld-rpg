@@ -299,10 +299,11 @@ export function groundAt(pts, town = true) {
 /**
  * Check a finished model, write its GLB and manifest, and put its placement into scripts/regional-landmarks/bespoke/<group>.json.
  * site: { group, id, name, en, gu, enGu, lat, lon, ry, h?, footprint: [[x, z], ...] local outline that hides mapped buildings,
- *   coll: [[x0, x1, z0, z1, top], { pts: [[x, z], ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods) }
+ *   coll: [[x0, x1, z0, z1, top], { pts: [[x, z], ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods),
+ *   lines = false (true when cables, spokes or a lattice make the look: such a model keeps every part from afar) }
  */
 export async function finishSite(b, site) {
-  const { group, id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll: walls, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true } = site;
+  const { group, id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll: walls, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true, lines = false } = site;
   // The runtime reads corner pairs. A flat list of numbers is accepted here for convenience. Steps below the origin need no wall.
   const cm = v => (v == null ? v : round(v * 100) / 100);
   const coll = walls?.map(c => (Array.isArray(c) ? c.map(cm) : { ...c, h: cm(c.h), pts: (Array.isArray(c.pts[0]) ? c.pts : Array.from({ length: c.pts.length / 2 }, (_, i) => c.pts.slice(i * 2, i * 2 + 2))).map(p => p.map(cm)) }))
@@ -311,7 +312,7 @@ export async function finishSite(b, site) {
   for (const k of ['group', 'id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
   if (bad.length) throw new Error(id + ': ' + bad.join(', '));
   const glb = `models/heroes/${id}.glb`;
-  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true, detailRange: 220 + Math.ceil(max(...footprint.map(p => hypot(...p)))) });
+  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true, detailRange: lines ? 0 : 300 + Math.ceil(max(...footprint.map(p => hypot(...p)))) });
   if (s.triangles > maxTris) bad.push(`${s.triangles} triangles, limit ${maxTris}`);
   if (s.bytes > 9e5) bad.push(`${round(s.bytes / 1024)} KB, limit 878 KB`);
   if (s.minY > -1) bad.push(`lowest point ${s.minY.toFixed(1)}: walls and bases need a skirt below the ground (y -3 or lower)`);

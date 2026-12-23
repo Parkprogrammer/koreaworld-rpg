@@ -314,7 +314,7 @@ export function createHeritageBuilder({
 // A second index named `far` for the same vertices, which the game uses from detailRange metres on. It leaves out separate
 // thin or small pieces (mullions, rails, bollards) and merges what moves by less than `error` metres. Viewers that do not
 // know the name draw the full model. A piece is what shares corners, so curved surfaces stay whole.
-export async function farIndex(doc, node, unit, range, error = .3) {
+export async function farIndex(doc, node, unit, range, error = .1) {
   const { MeshoptSimplifier } = await import('meshoptimizer');
   await MeshoptSimplifier.ready;
   const prim = node.getMesh().listPrimitives()[0], P = Float32Array.from(prim.getAttribute('POSITION').getArray(), v => v * unit), I = prim.getIndices().getArray(), n = P.length / 3;
@@ -328,7 +328,7 @@ export async function farIndex(doc, node, unit, range, error = .3) {
     for (const p of abc.map(point)) for (let k = 0; k < 3; k++) { q.lo[k] = Math.min(q.lo[k], p[k]); q.hi[k] = Math.max(q.hi[k], p[k]); }
     q.area += triCross(...abc.map(point)).len / 2; q.idx.push(...abc);
   }
-  const main = [...pieces.values()].filter(q => { const long = Math.hypot(...q.hi.map((v, k) => v - q.lo[k])); return long >= .8 && q.area / long >= .7; }).flatMap(q => q.idx);
+  const main = [...pieces.values()].filter(q => { const long = Math.hypot(...q.hi.map((v, k) => v - q.lo[k])); return long >= .5 && q.area / long >= .25; }).flatMap(q => q.idx);
   const tint = prim.getAttribute('COLOR_0'), part = prim.getAttribute('TEXCOORD_0'), A = new Float32Array(n * 4), e = [];
   for (let i = 0; i < n; i++) { A.set(tint.getElement(i, e), i * 4); A[i * 4 + 3] = part ? part.getElement(i, e)[0] : 0; }
   const [far] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(main), P, 3, A, 4, [1, 1, 1, 3], null, 0, error, ['ErrorAbsolute', 'Prune', 'Permissive']);
