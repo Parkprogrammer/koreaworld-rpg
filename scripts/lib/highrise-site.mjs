@@ -53,7 +53,9 @@ export function mountSigns(tile, host, offsets, manifest) {
     assert.ok(!used.has(key),'duplicate sign anchor '+key);
     used.add(key);
     // Only a retained podium can have a taller sign wall on the GLB.
-    const extension=cm.length===4 && host.h===podium && cm[3]>0;
+    // Optional visible width and compact character spacing in cm.
+    const extension=cm.length>=4 && cm.length<=6 && host.h===podium && cm[3]>0 &&
+      (cm.length<5 || cm[4]>=46 && cm[4]<=62) && (cm.length<6 || cm[5]>=34 && cm[5]<=40);
     assert.ok((cm.length===2 || cm.length===3 || extension) && cm.every(n=>Number.isInteger(n) && n>=0));
     rows[key]=cm;
   }
