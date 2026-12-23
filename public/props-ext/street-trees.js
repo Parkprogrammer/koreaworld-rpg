@@ -10,7 +10,7 @@ import { treeWork } from './street-tree-work.js';
 
 // species that share a crown material in the streamer
 const CROWNS = [['gink', 'zelk', 'plan', 'chry'], ['pine']], SPECIES = CROWNS.flat();
-const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pine' }, CLOSE = 24, FAR = 60, FAR_LOW = 36, CAP = [32, 128], CAP_LOW = 40;
+const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pine' }, CLOSE = 24, FAR = 60, FAR_LOW = 36, CAP = [32, 128], CAP_LOW = 40, RIVER = 22;
 const RED_BARK = [1.5, .95, .7], NEEDLES = [.95, .95, .95]; // by eye
 const THICKER = .022; // metres added to the radius of the wood in the shadow map
 const STEP = 3; // metres the viewer moves before the trees are sorted again
@@ -257,7 +257,8 @@ normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):
 
   function sort(camera) {
     const { x, z } = camera.position, rows = [], reach = lowSpec() ? FAR_LOW : FAR;
-    let radius = reach;
+    // Riverside parks: branches in full only within RIVER metres. The radius shrinks step by step on the way there.
+    let radius = Math.min(reach, Math.max(RIVER, scene.userData.riverTree?.(x, z) ?? Infinity));
     for (const species of SPECIES) {
       if (!kit[species]?.meshes) continue;
       const im = pools[species + 'C'], a = im?.instanceMatrix.array, list = [];
