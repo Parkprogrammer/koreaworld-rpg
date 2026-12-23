@@ -56,7 +56,8 @@ export function fence(line, ground, near, out) {
   return out;
 }
 
-export function createMedianStops({ THREE }, scene) {
+/** closed: true once the owner is disposed; this then clears itself within a second (no entry in the owner's shared dispose line) */
+export function createMedianStops({ THREE }, scene, closed = () => false) {
   let D = null, mesh = null, key = '', dead = false, mat = null;
   fetch(new URL('data/median-stops.json', document.baseURI)).then(r => r.json()).then(list => {
     if (dead) return;
@@ -93,7 +94,12 @@ export function createMedianStops({ THREE }, scene) {
     mesh.name = 'median-stop-fence'; mesh.position.set(ox, 0, oz); mesh.receiveShadow = true;
     scene.add(mesh);
   }
-  const iv = setInterval(() => { const p = globalThis.__game?.st?.pos; if (p) update(p.x, p.z); }, 1000);
+  function dispose() {
+    if (dead) return;
+    dead = true; clearInterval(iv); clear(); mat?.dispose();
+    if (scene.userData.md?.length) { scene.userData.md = []; scene.userData.mdV++; }
+  }
+  const iv = setInterval(() => { if (closed()) return dispose(); const p = globalThis.__game?.st?.pos; if (p) update(p.x, p.z); }, 1000);
   iv.unref?.();
-  return { update, get mesh() { return mesh; }, dispose() { dead = true; clearInterval(iv); clear(); mat?.dispose(); if (scene.userData.md?.length) { scene.userData.md = []; scene.userData.mdV++; } } };
+  return { update, get mesh() { return mesh; }, dispose };
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fence } from '../public/props-ext/median-stops.js';
+import { createMedianStops, fence } from '../public/props-ext/median-stops.js';
 
 execFileSync(process.execPath, ['scripts/build-median-stops.mjs', '--check']);
 const D = JSON.parse(readFileSync('public/data/median-stops.json', 'utf8'));
@@ -26,6 +26,13 @@ for (const p of D) {
 }
 const mean = n / D.length;
 assert.ok(mean > 1.9 && mean < 2.7, 'about 2.3 shelters a stop, as in the city figures: ' + mean);
+
+// the owner closes: the shelters are taken back
+globalThis.document = { baseURI: 'http://x/' }; globalThis.fetch = async () => ({ json: async () => D });
+let shut = false; const scene = { userData: {} };
+createMedianStops({ THREE: {} }, scene, () => shut);
+await new Promise(r => setTimeout(r, 20)); assert.equal(scene.userData.md.length, n);
+shut = true; await new Promise(r => setTimeout(r, 1100)); assert.equal(scene.userData.md.length, 0);
 
 const ground = (x, z) => 10 + x * .02, count = near => {
   const o = fence([0, 0, 12, 0, 24, 1], ground, () => near, { P: [], N: [], C: [], I: [] });
