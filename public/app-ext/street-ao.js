@@ -678,6 +678,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           mirror.ready = !indoor && scene.samples > 0;
           if (mirror.ready) Object.assign(mirror,{ target:scene, texture:scene.texture, depth:scene.depthTexture, linear:hdr, camera });
           mirror.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+          mirror.near = camera.near;
         }
         clip.set(camera.near, camera.far);
         const m = camera.projectionMatrix.elements;

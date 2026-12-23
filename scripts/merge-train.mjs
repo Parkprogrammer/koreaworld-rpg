@@ -10,7 +10,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { overlap, plan } from './ci-tests.mjs';
+import { overlap, plan, readsBuild } from './ci-tests.mjs';
 
 export const label = 'ready to merge';
 const urgent = 'urgent'; // Published as soon as it lands.
@@ -248,11 +248,31 @@ async function findBad(lane, base, aboard, runId) {
   const commit = git('commit-tree', base + '^{tree}', '-p', base, '-m', 'Merge train blame\n\nBlame: ' + JSON.stringify({ tests, prs: aboard.map(p => [p.number, p.head.sha]) }));
   const done = await dispatch('merge-train-blame.yml', 'merge-train/blame-' + lane, commit, aboard);
   if (done.gone) return { cancelled: true, gone: done.gone };
-  if (done.conclusion !== 'success') return {};
+  // A failed preparation or a timeout gives no evidence against a PR. Keep its place.
+  if (done.conclusion !== 'success') return { cancelled: true };
   const answer = /BLAME (\{.*\})/.exec(jobLog(api(`actions/runs/${done.id}/jobs`).jobs[0].id));
   if (!answer) return {};
   const { main, bad } = JSON.parse(answer[1]);
   return { main, bad: bad.filter(b => aboard.some(p => p.number === b.number)) };
+}
+
+// Every checkout has its own inputs, even if the preceding comparison left a dist folder.
+// Run this only in the read-only job. Child output must never supply the BLAME result.
+export function repeatTests(tests, run = spawnSync, exists = existsSync) {
+  const here = tests.filter(t => exists(t.split(' ')[0]));
+  if (!here.length) return []; // A PR can bring a new test.
+  const options = { timeout: 9 * 60e3, stdio: 'ignore' };
+  if (run('node', ['scripts/shaders.mjs'], options).status !== 0) throw new Error('Could not prepare shader tables');
+  if (here.some(t => readsBuild(t.split(' ')[0]))) {
+    if (run('npm', ['run', 'build'], options).status !== 0 || !exists('dist/index.html'))
+      throw new Error('Could not build this checkout for comparison');
+  }
+  // Twice, so that one slow moment on the runner blames nobody.
+  return here.filter(t => [0, 1].every(() => {
+    const { status } = run('node', t.split(' '), options);
+    if (status === null) throw new Error('Could not finish ' + t);
+    return status !== 0;
+  }));
 }
 
 // Runs in the read-only blame job, on a checkout of main, because it executes code from the PRs.
@@ -265,10 +285,7 @@ function blameHere() {
     const tip = numbers.reduce((at, n) => at && join(at, sha.get(n), 'blame'), base);
     if (!tip) return [];
     git('checkout', '--quiet', '--force', '--detach', tip);
-    spawnSync('node', ['scripts/shaders.mjs']);
-    // Twice, so that one slow moment on the runner blames nobody.
-    // A test that a PR brings along does not fail where it does not exist yet.
-    const failed = tests.filter(t => existsSync(t.split(' ')[0]) && [0, 1].every(() => spawnSync('node', t.split(' '), { timeout: 9 * 60e3 }).status !== 0));
+    const failed = repeatTests(tests);
     console.log(numbers.map(n => '#' + n).join(' + ') || 'main', failed.length ? 'breaks ' + failed.join(', ') : 'ok');
     return failed;
   });

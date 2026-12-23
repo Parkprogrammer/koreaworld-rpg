@@ -395,7 +395,7 @@ addEventListener('keydown', e => {
   if(st.airView && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code==='KeyC' || (e.code==='KeyV' && st.airRide && !e.shiftKey))){
     e.preventDefault();if(!e.repeat)st.airView.next();return;
   }
-  if(e.code==='KeyE' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && st.airView?.act())return e.preventDefault();
+  if(e.code==='KeyE' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && (st.airView||st.airCabin)?.act())return e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
@@ -677,8 +677,20 @@ const upSun = (x, y, z) => {
   farShadow?.update(x, g, z, alt, sunDir);
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+// Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
+// lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
+// Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
+let airNear = CAMERA_NEAR;
+const flyNear = h => {
+  if (st.mode !== 'fly' || photo || suitCine.on) return airNear = CAMERA_NEAR;
+  const room = Mn(h - 30, camera.position.distanceTo(P) - 4) / 2.5;
+  const open = room > CAMERA_NEAR ? Mn(room, coll.viewRoom(camera.position) / 2.5) : 0;
+  while (airNear > CAMERA_NEAR && airNear > open) airNear /= 2;
+  while (airNear < 2 && airNear * 2.5 < open) airNear *= 2;
+  return airNear;
+};
 const upFog = h => {
-  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
+  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, flyNear(h)) ?? CAMERA_NEAR;
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
@@ -737,7 +749,10 @@ function updateCamera(dt) {
   if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) R.walkCam?.(camera.position, tgt, dt, R.busStops?.stops);
   if(st.hallEye){
-    camera.position.copy(P);camera.position.y+=1.6;
+    camera.position.copy(P);
+    const seat=st.airCabin?.mine;
+    if(seat){camera.position.x-=Ms(st.yaw)*seat.cls.eye[1];camera.position.z-=Mc(st.yaw)*seat.cls.eye[1];}
+    camera.position.y+=seat?seat.eye[1]:1.6;
     tgt.copy(camera.position);tgt.x-=Ms(st.camYaw)*cp;tgt.z-=Mc(st.camYaw)*cp;tgt.y-=Ms(pt);
   }
   if(!st.airView?.inside)st.airRide?.view(camera,tgt);
@@ -1033,11 +1048,14 @@ function drawWorld() {
 // 고른 프레임 간격 (번들 밖 lib/frame-pacer.js). 실기기에서 더 빠르고 고르다고 확인될 때까지 ?pace=1일 때만 켠다.
 let pacer = null;
 if (qP.get('pace') === '1') import(/* @vite-ignore */ new URL('lib/frame-pacer.js', D.baseURI).href).then(m => { pacer = G.pacer = m.framePacer({ phone: isCL }); }, () => {});
+let drawnW = 0, drawnH = 0; // a new canvas size empties it: the next frame must draw, or a blank one flashes by
 function loop(now) {
   requestAnimationFrame(loop);
-  if (D.hidden || contextLost || !warmFrames.ready()) return;
-  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now)) return; }
-  else if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  if (D.hidden || contextLost) return;
+  const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
+  if (!warmFrames.ready() && !(blank && drawnW)) return;
+  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
+  else if (!blank && st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const t0 = performance.now();
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
@@ -1046,7 +1064,7 @@ function loop(now) {
   try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
   if (exploration) piece('exploration', stepExploration, dt);
-  worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  worldFrames++; drawnW = width; drawnH = height; warmFrames.submitted(); env.recordFrame(fdt);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
