@@ -108,7 +108,17 @@ vWearN = normal;
 // Lamps as in misc.lampBody of data/shaders/streamer-shaders, with batches, and weaker: pools are small and lie on the ground only. A pane is wide, so its light falls off slowly and bends
 // round an edge; nothing goes backwards through the wall.
 const NEAR = `#include <project_vertex>
-vStreetNear = vec4(0., 0., 0., inverseTransformDirection(transformedNormal, viewMatrix).y);
+vStreetNear = vec4(0.);
+// World normal from objectNormal: the WebGPU port has no transformedNormal. Scale is divided out as in webgpu/ports/life-patch.js.
+vec3 face = objectNormal;
+#ifdef USE_BATCHING
+face = mat3(batchingMatrix) * face;
+#endif
+#ifdef USE_INSTANCING
+{ mat3 propTurn = mat3(instanceMatrix); face = propTurn * (face / vec3(dot(propTurn[0], propTurn[0]), dot(propTurn[1], propTurn[1]), dot(propTurn[2], propTurn[2]))); }
+#endif
+face = normalize(mat3(modelMatrix) * face);
+vStreetNear.w = face.y;
 if (uLamp[0].w > 0. || uFront[0].w > 0.) {
   vec4 lit = vec4(transformed, 1.);
 #ifdef USE_BATCHING
@@ -118,7 +128,6 @@ if (uLamp[0].w > 0. || uFront[0].w > 0.) {
   lit = instanceMatrix * lit;
 #endif
   lit = modelMatrix * lit;
-  vec3 face = inverseTransformDirection(transformedNormal, viewMatrix);
   float lamp = 0., shop = 0.;
   for (int i = 0; i < 16; i++) {
     if (uLamp[i].w <= 0.) break;
