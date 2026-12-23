@@ -40,7 +40,13 @@ const run = async () => { for (let i = 0; i < 3; i++) await Promise.resolve(); }
   };
   const scene = new THREE.Group();
   for (const map of [a, webp, uri, twice, again, shared]) scene.add(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ map })));
+  const surface = new EventTarget(); globalThis.__game = { renderer: { domElement: surface } };
   await releaseModelPictures(parser, scene);
   assert.deepEqual([a, webp, uri, twice, shared].map(t => !!Object.getOwnPropertyDescriptor(t.source, 'data').get), [true, true, false, false, false], 'shared files and pictures with two settings stay');
+  surface.dispatchEvent(new Event('webglcontextlost'));
+  const sent = a.image; // some code sends the picture while the graphics are away: it never arrives
+  assert.ok(sent); assert.equal(card.losses, 2);
+  surface.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(card.losses, 3); assert.equal(a.image, sent, 'the picture goes up again, not the stand-in for one on the card');
 }
 console.log('[PASS] Landmark pictures leave memory after upload and return when the graphics context is lost');

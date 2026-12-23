@@ -140,6 +140,12 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 개성 고려박물관 안내도 / Koryo Museum visitor map in Kaesong
+
+**고려성균관 (고려박물관)** 정문에서 남쪽 주차장으로 약 55 m 내려가면 길 동쪽에 기와를 얹은 [안내도](NORTH_PHOTOS.md#koryo-map)가 보인다. 그림 오른쪽의 두 마당과 왼쪽의 탑들을 찾아보자. 6번 불일사 탑은 다섯 층이고 8번 현화사 탑은 일곱 층이다. 작은 번호와 건물은 알아보기 쉽게 키웠다.
+
+From the main gate of **Koryo Songgyungwan (Koryo Museum)**, walk about 55 m south toward the car park. A [tiled visitor map](NORTH_PHOTOS.md#koryo-map) stands east of the path. Find the two courts on the right and the pagodas on the left. Count five storeys on the Puril pagoda at number 6 and seven on Hyonhwa at number 8. The picture enlarges small details for legibility.
+
 ### 평양의 파란 우편함 / Blue post boxes in Pyongyang
 
 **조선우표박물관**을 검색하고 정면에서 오른쪽 출입문으로 가면 왼쪽 기둥에 25번 우편함이 보인다. 옆으로 돌아 수집 시간과 작은 자물쇠를 보자. 청년거리와 새살림거리 교차로 부근(39.01056, 125.76893), 새살림거리 서쪽 골목(39.01042, 125.76293), 신원동(39.03120, 125.73900)에도 파란 우편함이 있다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#post-boxes)를 기록했다. 우편함은 거리 장식이며 편지를 보내는 기능은 없다.

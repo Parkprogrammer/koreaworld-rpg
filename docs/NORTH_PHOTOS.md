@@ -259,6 +259,17 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 
 OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
 
+<a id="koryo-map"></a>
+### 고려박물관 입구 안내도 / Koryo Museum entrance map
+
+[정면](https://commons.wikimedia.org/?curid=21466550)과 [비스듬히 본 모습](https://commons.wikimedia.org/?curid=31812908)에서 흰 벽, 아래가 파인 돌 받침, 나무 받침과 처마의 둥근 막새 아홉 개를 확인했다. [위치](https://www.openstreetmap.org/node/10047804256)는 지도에 표시된 곳이다. [매표소 쪽에서 올라오는 길](https://www.openstreetmap.org/way/1097334104)을 바라보도록 세웠다. 방향과 치수, 보이지 않는 뒷면과 막새 가운데의 얕은 무늬는 추정이다.
+
+The [front](https://commons.wikimedia.org/?curid=21466550) and [oblique view](https://commons.wikimedia.org/?curid=31812908) show the white wall, recessed stone footing, exposed timber and nine circular tile ends across the eaves. The [mapped sign](https://www.openstreetmap.org/node/10047804256) faces the [path from reception](https://www.openstreetmap.org/way/1097334104) in the game. Orientation, dimensions, the back and the shallow pattern on the tile ends are estimates.
+
+[2015년 사진](https://commons.wikimedia.org/?curid=47777852)의 붉은 제목과 번호를 참고했다. 그림은 게임 속 [두 마당과 서쪽 석물](NORTH_HERITAGE.md)을 위에서 비스듬히 내려다본 모습으로 새로 그렸다. 네 유물전시관과 개국사 석등, 불일사 오층탑, 흥국사 석탑, 현화사 칠층탑과 비, 탑동 삼층탑, 샘물터를 표시했다. 작은 탑은 키워 그렸고 범례는 줄였다. 길의 굽이와 나무의 위치, 단풍 색은 그림을 위한 추정이다. 사진은 게임에 넣지 않았다.
+
+The red heading and numbers refer to the [2015 photograph](https://commons.wikimedia.org/?curid=47777852). The original drawing projects the game's [two courts and western stone garden](NORTH_HERITAGE.md). The key covers the four exhibition halls, the Kaeguk lantern, the Puril, Hungguk and Hyonhwa pagodas, the Hyonhwa stele, the Tapdong pagoda and the well. It enlarges the smaller monuments and shortens their labels. Path bends, trees and autumn colours are illustrative. No photographs ship with the game.
+
 <a id="post-boxes"></a>
 ### 평양의 우편함 / Pyongyang post boxes
 

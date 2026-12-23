@@ -197,6 +197,7 @@ function putPixels(t) {
   store([data]).then(({ reads: [read] }) => {
     if (image.data !== data || t.version !== version) return putPixels(t);
     image.data = null; t.source.dataReady = false;
+    if (t.isDataArrayTexture) r.texPack?.stack?.(t).catch(e => console.warn('Stack not packed', e)); // smaller on phones (tex-pack.js)
     pictures.add([new WeakRef(t), read]);
   }).catch(e => console.warn('Picture stays in memory', e));
 }
