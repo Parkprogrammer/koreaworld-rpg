@@ -97,9 +97,10 @@ export function pierMarks(a, b) {
   return out;
 }
 // 교각 놓기. ok(x, z, y, r)는 차로, 지하철 출입구와 부딪히지 않는지, floor(x, z)는 땅 높이
+// solo: 한강 접속 고가처럼 실측한 자리에 선로마다 하나씩(옮기거나 묶지 않음)
 // 돌려주는 값: 기둥 [x, z, 땅 높이, 반지름] 목록(놓을 곳이 없으면 null)
-export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed, onDeck }) {
-  const nx = uz, nz = -ux, all = lanes.lateral(x, z, y, ux, uz, 32); let lo = 0, hi = 0;
+export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed, onDeck, solo }) {
+  const nx = uz, nz = -ux, all = solo ? [0] : lanes.lateral(x, z, y, ux, uz, 32); let lo = 0, hi = 0;
   for (const o of all) if (o > hi + .25 && o - hi < LANE_GAP) hi = o;
   for (let i = all.length; i--;) if (all[i] < lo - .25 && lo - all[i] < LANE_GAP) lo = all[i];
   // 바깥에 승강장이 붙은 상대식 역: 머리보와 기둥 사이를 승강장 밑까지 넓힌다
@@ -107,13 +108,14 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
   if (onDeck?.(x + nx * (lo - 3.2), z + nz * (lo - 3.2))) lo -= 3;
   if (onDeck?.(x + nx * (hi + 3.2), z + nz * (hi + 3.2))) hi += 3;
   const W = hi - lo, mid = (lo + hi) / 2, cx = x + nx * mid, cz = z + nz * mid;
-  if (placed.some(p => (p[0] - cx) ** 2 + (p[1] - cz) ** 2 < 13 * 13 && Math.abs(p[2] - y) < 3)) return [];
+  if (!solo && placed.some(p => (p[0] - cx) ** 2 + (p[1] - cz) ** 2 < 13 * 13 && Math.abs(p[2] - y) < 3)) return [];
   const tee = W <= 6, tries = [];
   // 넓은 묶음의 기둥 사이는 9 m 안쪽. 차로에 걸리면 기둥을 바깥으로 벌린 문형으로 바꾼다
   const cols = e => { const h = W / 2 + e, n = Math.max(1, Math.ceil(2 * h / 10)); return Array.from({ length: n + 1 }, (_, i) => -h + 2 * h * i / n); };
-  for (const d of [0, 5, -5]) { if (tee) tries.push([d, [0]]); else tries.push([d, cols(-.6)], [d, cols(1.4)]); }
-  for (const d of [0, 5, -5, 10, -10]) for (const e of [2.8, 4.4]) tries.push([d, [-W / 2 - e, W / 2 + e]]);
-  if (tee) for (const d of [10, -10]) tries.push([d, [0]]);
+  if (solo) tries.push([0, [0]]);
+  else for (const d of [0, 5, -5]) { if (tee) tries.push([d, [0]]); else tries.push([d, cols(-.6)], [d, cols(1.4)]); }
+  if (!solo) for (const d of [0, 5, -5, 10, -10]) for (const e of [2.8, 4.4]) tries.push([d, [-W / 2 - e, W / 2 + e]]);
+  if (tee && !solo) for (const d of [10, -10]) tries.push([d, [0]]);
   const at = (d, o) => [cx + ux * d + nx * o, cz + uz * d + nz * o];
   for (const [d, os] of tries) {
     const Y = y + slope * d, one = os.length === 1, r = one ? 1.2 : .85, foot = [];
@@ -143,7 +145,7 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
       for (const [o, b] of [pts[0], pts[pts.length - 1]]) quad(P(o, -hd, b), P(o, hd, b), P(o, hd, top), P(o, -hd, top), CAP);
       quad(P(pts[0][0], -hd, top), P(pts[pts.length - 1][0], -hd, top), P(pts[pts.length - 1][0], hd, top), P(pts[0][0], hd, top), CAP);
     };
-    const top = Y - 2.04, wing = W / 2 + 2.05;
+    const top = Y - 2.04, wing = W / 2 + (solo ? 1.9 : 2.05);
     if (one) {
       const hw = W > 1 ? 1.05 : .85, low = Math.max(foot[0][2] + 1, top - 2);
       shaft(0, hw, .85, foot[0][2] - .5, low);
