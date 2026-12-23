@@ -1,6 +1,6 @@
 // Fish landing shed and working yard on the quay of Jisepo port, Geoje. The
-// square shed follows the plan and single storey height mapped in OpenStreetMap;
-// its open sides, roof form, tanks, crane, racks and colours are estimated.
+// shed follows the plan and single storey height mapped in OpenStreetMap; its flat
+// grey roof and the white annex follow aerial views. Open sides, tanks, crane, racks and colours are estimated.
 import { createLeveled, addPolyFrustum, addStrut, edge, lathe, ribbon, tube, GLASS, GLOW } from '../leveled-kit.mjs';
 import { lamp, prism, turned } from './parts.mjs';
 
@@ -8,7 +8,7 @@ import { lamp, prism, turned } from './parts.mjs';
 export const SHED = [[0, -11.2], [11.4, .7], [-.2, 11.7], [-11.6, -.2]];
 const A = Math.atan2(11.9, 11.4), C = Math.cos(A), S = Math.sin(A);
 export const at = (s, t) => [s * C - t * S, s * S + t * C]; // s along the quay, t to the town
-const HX = 8.24, HZ = 8.0, ROOF = 0x567a85, STEEL = 0xb9bfc0, CON = 0xb1ada2, BLUE = 0x4a7393;
+const HX = 8.24, HZ = 8.0, ROOF = 0x9a958b, STEEL = 0xb9bfc0, CON = 0xb1ada2, BLUE = 0x4a7393;
 
 export function jisepo() {
   const L = createLeveled({ flat: true, emissive: [1, .95, .82], matte: { rough: .7, metal: .06 } }), { b, d } = L;
@@ -16,7 +16,7 @@ export function jisepo() {
   prism(b, [at(-HX, -HZ), at(HX, -HZ), at(HX, HZ), at(-HX, HZ)], -4, .16, CON);
   prism(b, [at(-17.4, -HZ + .5), at(-HX, -HZ + .5), at(-HX, HZ - .5), at(-17.4, HZ - .5)], -4, .1, 0xa5a196);
   // Steel frames and a low gable roof with wide eaves.
-  const yr = t => 5.35 - Math.abs(t) * .15;
+  const yr = t => 4.75 - Math.abs(t) * .012;
   const P3 = (s, y, t) => { const [x, z] = at(s, t); return [x, y, z]; };
   const SX = [-7.8, -3.9, 0, 3.9, 7.8];
   for (const s of SX) {
@@ -28,16 +28,17 @@ export function jisepo() {
     ribbon(d, [P3(s, 3.95, 0), P3(s, yr(0) - .2, 0)], .07, STEEL, { across: [C, 0, S] });
   }
   for (const k of [-1, 1]) {
-    const q = [P3(-9.3, yr(0), 0), P3(9.3, yr(0), 0), P3(9.3, yr(9), 9 * k), P3(-9.3, yr(9), 9 * k)], n = [-S * k * .15, 1, C * k * .15];
+    const q = [P3(-9.3, yr(0), 0), P3(9.3, yr(0), 0), P3(9.3, yr(7.7), 7.7 * k), P3(-9.3, yr(7.7), 7.7 * k)], n = [0, 1, 0];
     b.pushQuad(0, ...q, ROOF, n); b.pushQuad(0, ...q.map(([x, y, z]) => [x, y - .1, z]), 0xaab2b2, n.map(v => -v));
-    ribbon(b, [P3(-9.3, yr(9) - .1, 9.02 * k), P3(9.3, yr(9) - .1, 9.02 * k)], .32, 0xd0d2ce);
-    for (const s of [-9.32, 9.32]) ribbon(b, [P3(s, yr(9) - .06, 9 * k), P3(s, yr(0) - .06, 0)], .34, 0xd0d2ce);
-    for (let i = 1; i < 32; i++) ribbon(d, [P3(-9.3 + i * .581, yr(0) + .025, .1 * k), P3(-9.3 + i * .581, yr(9) + .025, 9 * k)], .05, 0x4c727d);
-    for (const s of [-6, -2, 2, 6]) b.pushQuad(0, ...[[s - .45, .8], [s + .45, .8], [s + .45, 8.4], [s - .45, 8.4]].map(([u, t]) => P3(u, yr(t) + .02, t * k)), 0xa9bcbc, n); // light sheets
+    ribbon(b, [P3(-9.3, yr(7.7) + .02, 7.72 * k), P3(9.3, yr(7.7) + .02, 7.72 * k)], .5, 0xd0d2ce);
+    for (const s of [-9.32, 9.32]) ribbon(b, [P3(s, yr(7.7) + .02, 7.7 * k), P3(s, yr(0) + .02, 0)], .5, 0xd0d2ce);
+    for (let i = 1; i < 5; i++) ribbon(d, [P3(-9.3 + i * 3.72, yr(0) + .025, .1 * k), P3(-9.3 + i * 3.72, yr(7.6) + .025, 7.6 * k)], .1, 0x847f75);
     for (const t of [2.5, 5, 7.5]) ribbon(d, [P3(-9.2, yr(t) - .16, t * k), P3(9.2, yr(t) - .16, t * k)], .1, STEEL);
     for (const s of [-5.8, -1.9, 1.9, 5.8]) box(b, s, 3.4 * k, 1.3, .16, 3.78, 3.88, 0xe6e6dc, { bucket: GLOW, bottom: true });
   }
-  ribbon(b, [P3(-9.3, yr(0) + .06, 0), P3(9.3, yr(0) + .06, 0)], .5, 0x4c727d, { across: [-S, 0, C] });
+  // Low white annex against the end wall: pale roof, strip windows and a door to the quay road.
+  { const N = [at(9.4, -5.2), at(18.4, -5.2), at(18.4, 4.2), at(9.4, 4.2)]; prism(b, N, -4, 3.7, 0xd3d0c7, { cap: 0xd9d6cd });
+    N.forEach((p, i) => { const e = edge(p, N[(i + 1) % 4], 1); e.bar(b, 0, e.len, 3.5, 3.95, 0, .12, 0xb9b6ad); if (i === 3) return; for (let k = 0; k < 3; k++) { const a = .8 + k * e.len / 3, dr = i === 0 && k === 1, y = dr ? .15 : 1.2; e.quad(b, a, a + 1.7, y, 2.6, .03, dr ? 0x64727a : 0x4a6273, k === 2 ? GLOW : GLASS); e.bar(d, a - .06, a + 1.76, 2.6, 2.68, 0, .08, 0xb9b6ad); e.quad(d, a + .82, a + .88, y, 2.6, .05, 0xd8d8d2); if (!dr) e.bar(d, a - .06, a + 1.76, 1.12, 1.2, 0, .1, 0xb9b6ad); } }); }
   // Site office in the inland corner.
   const O = [at(3.7, 3.9), at(7.65, 3.9), at(7.65, 7.35), at(3.7, 7.35)];
   prism(b, O, .16, 3.1, 0xcfccc2, { cap: 0xa9a69c });
@@ -71,8 +72,8 @@ export function jisepo() {
     for (let i = 0; i < 26; i++) { const s = -16.4 + i * .222, q = (i * 37 % 10) / 10 - .45; d.pushQuad(0, P3(s, 1.075, t + q - .15), P3(s + .07, 1.075, t + q - .12), P3(s + .1, 1.075, t + q + .15), P3(s + .04, 1.075, t + q + .14), 0xb4b7b4, [0, 1, 0]); }
   }
   for (const [s, t, h] of [[-9.4, 5.2, 0xc06a3e], [-9.3, 4.1, 0xc06a3e], [-9.9, 4.6, 0xd0ccbe]]) { const [x, z] = at(s, t); lathe(b, x, z, [[.05, .1], [.36, .3], [.44, .55], [.34, .8], [.06, .95]], h, { sides: 9 }); }
-  // Blank sign board on the gable to the quay road.
-  turned(b, ...at(9.36, 0), A, .1, 5.4, 3.72, 4.72, 0x48708a, { bottom: true }); turned(b, ...at(9.42, 0), A, .02, 5.1, 3.86, 4.58, 0xd3d1c8);
+  // Blank sign board on the fascia toward the yard.
+  turned(b, ...at(-9.4, 0), A, .1, 5.4, 3.62, 4.62, 0x48708a, { bottom: true }); turned(b, ...at(-9.46, 0), A, .02, 5.1, 3.76, 4.48, 0xd3d1c8);
   lamp(b, d, ...at(-17, -6.9), 5.4, { a: A }); lamp(b, d, ...at(-17, 6.9), 5.4, { a: A });
   return { L };
 }

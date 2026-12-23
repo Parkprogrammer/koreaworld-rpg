@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    129.3435,
-    36.019
+    129.343743,
+    36.018763
   ],
-  "notes": "14 floors above ground, 3 below, 54,160 m2 from https://www.imaeil.com/page/view/2006112909153415661 and https://skyscraperpage.com/b133633; street angle from OpenStreetMap (ODbL). The outline, heights, facade, roof canopy, podium and round council hall are estimated."
+  "notes": "Own model of Pohang City Hall: tower with folded louvre bays, grid crown and helicopter pad, paved deck, low gallery, south and west wings. 14 floors, 54,160 m2 (https://www.imaeil.com/page/view/2006112909153415661). The outline and roof parts were read off an aerial view, which was only looked at and is not stored. Heights, glazing, wall panels, colours and doors are estimated."
 }

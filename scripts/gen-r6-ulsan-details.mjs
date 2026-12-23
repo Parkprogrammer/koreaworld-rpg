@@ -7,14 +7,9 @@ import { exportLeveled } from './lib/leveled-kit.mjs';
 
 export const MODELS = {
   'ulsan-taehwaru': 'taehwaru',
-  'ulsan-art-museum': 'art-museum',
-  'ulsan-museum': 'museum',
-  'ulsan-whale-museum': 'whale-museum',
-  'ulsan-industrial-tower': 'industrial-tower',
   'ulsan-daewangam-bridge': 'daewangam-bridge',
   'ulsan-petroglyph-museum': 'petroglyph-museum',
   'ulsan-onggi-museum': 'onggi-museum',
-  'ulsan-dongheon': 'dongheon',
   'ulsan-hyanggyo': 'hyanggyo',
 };
 const ids = process.argv.slice(2);

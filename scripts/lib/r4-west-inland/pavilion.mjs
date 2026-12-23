@@ -133,7 +133,7 @@ export function geoyeonjeong(L) {
       room: { box: [-1.2, 1.2, -2.2, 0], sides: ['open', 'plank', 'plank', 'plank'] }, gate: [-3, -1.75] });
     rearSteps(L, -2.9, -1.85, -2.9, 2.75, 1.3, 0xa9a59b, .3);
     // Hwarimgyo: arched steel footbridge to the road bank on the local -x side.
-    const x0 = -6.6, x1 = -25.5, P = t => [x0 + (x1 - x0) * t, 1.35 + 2.1 * t + 1.25 * Math.sin(Math.PI * t), -3.1], S = 0x7e8a84, N = 9;
+    const x0 = -6.6, x1 = -21, P = t => [x0 + (x1 - x0) * t, 1.35 + .7 * t + 1.1 * Math.sin(Math.PI * t), -3.1], S = 0x7e8a84, N = 9;
     const pts = Array.from({ length: N + 1 }, (_, i) => P(i / N)), sh = (p, z, y = 0) => [p[0], p[1] + y, p[2] + z];
     strip(b, pts.map(p => sh(p, 0, -.1)), 1.7, .1, 0xa8a294); for (let i = 0; i < N; i++) b.pushQuad(0, sh(pts[i], -.85, -.1), sh(pts[i + 1], -.85, -.1), sh(pts[i + 1], .85, -.1), sh(pts[i], .85, -.1), 0x6e716c, [0, -1, 0]);
     for (const s of [-1, 1]) {
@@ -142,7 +142,7 @@ export function geoyeonjeong(L) {
       for (let i = 0; i <= N; i++) addStrut(b, sh(pts[i], s * .88), sh(pts[i], s * .88, 1.08), .035, S);
     }
     for (let i = 1; i < 32; i++) { const p = P(i / 32); d.pushQuad(0, [p[0] - .015, p[1] + .012, p[2] - .84], [p[0] - .015, p[1] + .012, p[2] + .84], [p[0] + .015, p[1] + .012, p[2] + .84], [p[0] + .015, p[1] + .012, p[2] - .84], 0x7d786c); }
-    addBox(b, -26.4, -24.9, -3, 3.4, -4.3, -1.9, 0x99958b); rock(b, -6.6, -3.2, -3.5, 1.4, 1.5, 4.7, 41, { hex: G, flat: .7, n: 8 });
+    addBox(b, -21.9, -20.4, -3, 2, -4.3, -1.9, 0x99958b); rock(b, -6.6, -3.2, -3.5, 1.4, 1.5, 4.7, 41, { hex: G, flat: .7, n: 8 });
     pine(L, 5.6, -3.4, .8, 8.2, 5); pine(L, -7.2, 1.6, -.6, 9, 8); pine(L, -5.2, -5.2, .6, 7.2, 13);
   });
 }
@@ -168,7 +168,7 @@ export function nongwoljeong(L) {
 }
 
 // ---- Hambyeongnu: painted pavilion on a riverside wall under the cliff; rain from the eaves falls in the Hwanggang. ----
-export const HAM = { x: 0, z: 0, ry: -.2 };
+export const HAM = { x: 0, z: 0, ry: .235 };
 export function hambyeongnu(L) {
   const { b, d } = L;
   place(L, HAM, L => {

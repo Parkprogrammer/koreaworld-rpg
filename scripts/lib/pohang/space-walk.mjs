@@ -1,22 +1,25 @@
 // Pohang Space Walk, Hwanho Park. Published: 333 m track, 60 m by 57 m (717 steps is the usual count),
 // 25 m high, a loop at the centre that is closed to walkers, all steel, lit at night.
-// Estimated: the exact path, tube sizes, track width, column places.
+// Place, loop direction and the lobes of the track follow aerial imagery (viewed only, 2026).
+// Estimated: heights along the path, tube sizes, track width, column places.
 import { tube, GLOW, addPolyFrustum } from '../leveled-kit.mjs';
 import { createLeveled, add, unit, cross, spline, resample, beam, post, lerp } from './common.mjs';
 
 const STEEL = 0xaeb4b8, DARK = 0x8d9498, TREAD = 0xa4a9ab, R = 5.7;
-const turn = ([u, v, y]) => [(u + v) * Math.SQRT1_2, y, (v - u) * Math.SQRT1_2];
-// Terrain height relative to the origin (public elevation tiles, 15 m grid, x and z from -45).
-const DEM = [[34.4, 34.6, 31.9, 27.9, 25.5, 23.8, 21.2], [37.2, 36.4, 32.9, 28.2, 24.5, 22.4, 20.4], [40, 38.1, 33.5, 28.2, 24.1, 21.9, 20.4], [43.5, 39.9, 33.4, 27.4, 23.6, 22.1, 21.4], [48, 42, 33.8, 27.3, 23.6, 22.8, 22.8], [51.9, 44.5, 35.6, 28.9, 25.3, 24.8, 25.2], [54.2, 46.8, 38.8, 32.5, 28.8, 27.8, 28.1]];
+// u runs along the loop (south east), v to its right.
+const turn = ([u, v, y]) => [(u - v) * Math.SQRT1_2, y, (u + v) * Math.SQRT1_2];
+// Terrain height relative to the origin (public elevation tiles, 15 m grid, from x -50, z -45).
+const DEM = [[50.3, 55.3, 57.3, 56.3, 54.3, 51.7, 49.3], [50.5, 56, 58.4, 57.7, 55.4, 53.5, 52.1], [52, 57, 59.4, 58.6, 56.4, 54.4, 52.8], [53.2, 56.9, 59.2, 58.2, 56.3, 54.1, 51.7], [52.4, 55.2, 56.9, 56.7, 55.1, 52.6, 49.8], [49.5, 52.1, 53.2, 53.9, 53, 50.1, 47.4], [45.6, 48.3, 49.7, 50.6, 50.2, 47.7, 45.1]];
 export function ground(x, z) {
-  const u = Math.max(0, Math.min(5.999, (x + 60) / 15)), v = Math.max(0, Math.min(5.999, (z + 45) / 15)), i = u | 0, j = v | 0;
-  return lerp(lerp(DEM[j][i], DEM[j][i + 1], u - i), lerp(DEM[j + 1][i], DEM[j + 1][i + 1], u - i), v - j) - 23.6;
+  const u = Math.max(0, Math.min(5.999, (x + 50) / 15)), v = Math.max(0, Math.min(5.999, (z + 45) / 15)), i = u | 0, j = v | 0;
+  return lerp(lerp(DEM[j][i], DEM[j][i + 1], u - i), lerp(DEM[j + 1][i], DEM[j + 1][i + 1], u - i), v - j) - 57.57;
 }
 export function build() {
   const L = createLeveled({ matte: { rough: .42, metal: .55 }, emissive: [1, .84, .6] }), { b, d } = L;
-  const ctrl = [[2, 1.4, 13.3], [6, 1.6, 12.9], [13, 1.5, 12.4], [23, -3, 16], [31, 7, 17], [26, 19, 11], [15, 25, 5.8], [4, 21, 2.2], [-3, 21, 2], [-10, 25, 4], [-20, 27.5, 8.4],
-    [-30, 20, 12.3], [-26.5, 6, 14.4], [-29, -7, 17.4], [-24.5, -20, 19], [-13, -27, 15.8], [0, -21.5, 11], [12, -27.5, 13.6], [23, -22, 16.8], [20.5, -12.5, 14.8], [8, -10.5, 11.6], [-5, -13, 10.6], [-19.5, -10, 11], [-20.5, -2.8, 12.2], [-8, -1.5, 12.9], [-2, -1.4, 13.3]];
-  const open = resample(spline(ctrl, 14), .3).points.map(p => ({ p: turn(p) }));
+  // x, z from the loop, height above the origin. Clockwise from the south east end of the loop.
+  const plan0 = [[.4, 2.4, 13.3], [3.5, 5.5, 12.9], [8, 7.6, 12.6], [13.5, 4, 14.2], [17.5, -4, 16.6], [17.5, -11.5, 17.6], [14.5, -17, 16.6], [10.5, -23, 14.2], [6, -29, 11.2], [.5, -30, 8.6], [-1.6, -24.5, 6.6], [.2, -18.5, 5], [-3.5, -13.4, 3.9], [-10, -13, 3.3], [-16, -11.4, 3.2], [-20.5, -15, 4.2], [-24.5, -21.5, 7.4], [-29, -27.4, 11.6], [-36, -29, 15.4], [-42.5, -22.5, 18.2], [-44.5, -13, 19], [-40.5, -6.6, 17.6], [-32.5, -6.6, 15],
+    [-24.5, -2, 12.6], [-18.6, 1, 11.8], [-15.4, 7, 12.2], [-12.4, 13, 13.4], [-8.6, 21, 15.6], [-4.4, 28, 16.9], [.8, 30.4, 16.7], [4.6, 26.6, 15.5], [3.6, 19.6, 13.9], [-1, 13.4, 12.5], [-6, 9, 11.9], [-9, 3, 12.1], [-8.8, -3.4, 12.8], [-6, -6.6, 13.1], [-3.2, -5.4, 13.3], [-.4, -2.4, 13.3]];
+  const open = resample(spline(plan0.map(([x, z, y]) => [x, y, z]), 14), .3).points.map(p => ({ p }));
   // Heading per point keeps the steps upright, also upside down in the loop.
   open.forEach((o, i) => { const a = open[Math.max(0, i - 1)].p, c = open[Math.min(open.length - 1, i + 1)].p; o.t = unit(add(c, a, -1)); o.h = unit([o.t[0], 0, o.t[2]]); });
   const loop = [], h = turn([1, 0, 0]), N = 130;
@@ -81,7 +84,7 @@ export function build() {
     tube(b, [foot, p], .15, STEEL, { sides: 6 }); coll.push([foot[0], foot[2], foot[1] + 1.5]);
   }
   // Entrance deck at the low point with stairs down to the ground.
-  const e = open.reduce((a, o) => o.p[1] < a.p[1] ? o : a), n0 = unit([-e.h[2], 0, e.h[0]]), g0 = ground(...[0, 2].map(k => e.p[k] + n0[k] * 5));
+  const e = open.reduce((a, o) => o.p[1] < a.p[1] ? o : a), n0 = unit([e.h[2], 0, -e.h[0]]), g0 = ground(...[0, 2].map(k => e.p[k] + n0[k] * 5));
   const pt = (o, a, y) => add(add([e.p[0], y, e.p[2]], n0, o), e.h, a), Y = e.p[1] - .04;
   beam(b, pt(.75, 0, Y), pt(3, 0, Y), 1.6, .18, TREAD);
   const rise = Y - g0, m = Math.max(4, Math.round(rise / .17)), run = .3;

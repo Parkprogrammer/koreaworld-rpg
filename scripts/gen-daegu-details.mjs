@@ -38,5 +38,7 @@ for (const [id, [file, fn]] of Object.entries(MODELS)) {
   if (only.length && !only.includes(id)) continue;
   const m = await import(`./lib/daegu/${file}.mjs`);
   const L = m[fn]();
+  // The old town centre holds many models in one view: glass goes into the wall call.
+  if (id === 'daegu-gyesan-cathedral') L.b.flat = true;
   console.log(JSON.stringify(await exportLeveled(L, id)));
 }

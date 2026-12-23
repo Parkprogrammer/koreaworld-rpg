@@ -1,13 +1,14 @@
-// Gyeongju rest area, Busan-bound side of the Gyeongbu Expressway (35.7237, 129.19263).
-// Mapped (OSM, ODbL): entry and exit ramps, service lane, fuel station and the small buildings of
-// the site, whose bearing the hall follows. The main hall itself is missing from the map, so its
-// place within the site, its size and its look are estimated: a tile-roofed hall in the manner of
-// the old capital, a two-tier centre with a lower wing on each side on a stone terrace.
+// Gyeongju rest area, Busan-bound side of the Gyeongbu Expressway.
+// Plan: aerial views (Esri World Imagery, viewed only): a long tiled hall, a 92 m tiled gallery with a
+// raised middle in front of it, a square pavilion roof set at 45 degrees at the south end, a flat
+// annex at the north end, a blue lean-to behind and pale kiosks at the car park.
+// Estimated: heights, wall panels, windows, colours, terrace and stair levels.
 import { addBox, ribbon, GLOW } from '../leveled-kit.mjs';
-import { newModel, place, glazed, stall, bench, column, planter, lamp, sides, tiled, surf, ridge } from './parts.mjs';
+import { newModel, place, glazed, stall, bench, column, planter, lamp, sides, tiled, shell } from './parts.mjs';
 
 export const AZ = Math.atan2(.978, .207);
-const PLASTER = 0xd3cfc3, RED = 0x84453a, GREEN = 0x5d7a6c, STONE = 0xb3ada0, TILE = 0x4d535a;
+const PLASTER = 0xd3cfc3, RED = 0x84453a, GREEN = 0x5d7a6c, STONE = 0xb3ada0, TILE = 0x4d535a, ROOF = { tile: TILE, under: 0x6d8475 };
+export const FRONT = 18.6, X0 = -53, X1 = 50, LOW = -4.3; // terrace front line and ends, car park level at the stair
 
 /** Wall face divided by timber posts: glass below, plaster panel above. */
 function bays(L, e, s0, s1, top, n, { doors = [], solid = [], lit = null } = {}) {
@@ -35,96 +36,72 @@ function gallery({ b, d }, x0, x1, z, y, n) {
   for (const s of [-.14, .14]) ribbon(d, [[x0, y + .06, z + s], [x1, y + .06, z + s]], .07, 0xb98a5a);
 }
 
+/** Broad stair from the terrace to the car park, with cheek walls. */
+function stair({ b, d }, x0, x1) {
+  const n = 26, h = -LOW / n, t = .32;
+  for (let i = 0; i < n; i++) {
+    const y = -(i + 1) * h, z = FRONT + i * t;
+    b.pushQuad(0, [x0, y, z], [x1, y, z], [x1, y, z + t], [x0, y, z + t], 0xbdb7aa, [0, 1, 0]);
+    d.pushQuad(0, [x0, y - h, z + t], [x1, y - h, z + t], [x1, y, z + t], [x0, y, z + t], 0x9f998c, [0, 0, 1]);
+  }
+  b.pushQuad(0, [x0, LOW - .2, FRONT + n * t - .12], [x1, LOW - .2, FRONT + n * t - .12], [x1, -.2, FRONT - .12], [x0, -.2, FRONT - .12], 0x9f998c, [0, .5, 1]);
+  const ze = FRONT + n * t;
+  for (const x of [x0 - .4, x1 + .4]) {
+    for (const o of [-.4, .4]) b.pushQuad(0, [x + o, .1, FRONT], [x + o, LOW + .3, ze], [x + o, LOW - 2, ze], [x + o, LOW - 2, FRONT], STONE, [o, 0, 0]);
+    b.pushQuad(0, [x - .4, .1, FRONT], [x + .4, .1, FRONT], [x + .4, LOW + .3, ze], [x - .4, LOW + .3, ze], 0xc4beb1, [0, 1, .4]);
+    b.pushQuad(0, [x - .4, LOW - 2, ze], [x + .4, LOW - 2, ze], [x + .4, LOW + .3, ze], [x - .4, LOW + .3, ze], STONE, [0, 0, 1]);
+    ribbon(b, [[x, 1, FRONT], [x, LOW + 1.2, ze]], .1, 0x6a5145); for (let i = 0; i < 6; i++) { const k = i / 5.4, y = .1 + (LOW + .2) * k, z = FRONT + (ze - FRONT) * k; ribbon(b, [[x, y, z], [x, y + .9, z]], .08, 0x6a5145, { across: [0, 0, 1] }); }
+  }
+}
+
 export function build() {
   const L = newModel(12), { b, d } = L;
-  // Stone terrace with a broad stair toward the parking lot.
-  addBox(b, -36, 53, -5.5, 0, -10.5, 14.5, STONE);
-  for (const y of [-.25]) for (const [x0, x1] of [[-36, -10], [10, 53]]) addBox(b, x0 - .15, x1 + .15, y, .02, 14.45, 14.8, 0xc4beb1);
-  for (let y = -1; y > -4; y -= .75) for (const [x0, x1] of [[-36, -10], [10, 53]]) ribbon(d, [[x0, y, 14.53], [x1, y, 14.53]], .05, 0x8d877a);
-  for (let i = 0; i < 40; i++) { const x = -34.6 + i * 2.2 + (i % 3) * .3; if (Math.abs(x) > 10.4) ribbon(d, [[x, -1 - (i % 2) * .75, 14.53], [x, -1.75 - (i % 2) * .75, 14.53]], .05, 0x8d877a, { across: [1, 0, 0] }); }
-  for (let i = 0; i < 20; i++) {
-    const y = -(i + 1) * .165, z = 14.5 + i * .34;
-    b.pushQuad(0, [-9, y, z], [9, y, z], [9, y, z + .34], [-9, y, z + .34], 0xbdb7aa, [0, 1, 0]);
-    b.pushQuad(0, [-9, y - .165, z + .34], [9, y - .165, z + .34], [9, y, z + .34], [-9, y, z + .34], 0x9f998c, [0, 0, 1]);
+  // Stone terrace with a balustrade; two stairs lead down to the car park.
+  addBox(b, X0, X1, -7, 0, -16, FRONT, STONE); const gaps = [[-6.8, 8.4], [28, 34]], parts = [[X0, -7.6], [9.2, 27.2], [34.8, X1]];
+  for (const [p, q] of parts) {
+    addBox(b, p, q, -.25, .02, FRONT - .05, FRONT + .3, 0xc4beb1); for (let y = -1; y > -4.5; y -= .75) ribbon(d, [[p, y, FRONT + .03], [q, y, FRONT + .03]], .05, 0x8d877a);
+    const n = Math.round((q - p) / 3.6); addBox(b, p, q, .72, .88, FRONT - .5, FRONT - .3, 0xc4beb1); ribbon(d, [[p, .35, FRONT - .4], [q, .35, FRONT - .4]], .1, 0xbdb7aa);
+    for (let i = 0; i <= n; i++) { const x = p + (q - p) * i / n; addBox(i % 2 ? d : b, x - .12, x + .12, 0, 1.08, FRONT - .52, FRONT - .28, 0xbdb7aa); }
   }
-  for (const s of [-1, 1]) { // cheek walls
-    const x = s * 9.5;
-    for (const o of [-.5, .5]) b.pushQuad(0, [x + o, 0, 14.5], [x + o, -3.3, 21.6], [x + o, -5.5, 21.6], [x + o, -5.5, 14.5], STONE, [o, 0, 0]);
-    b.pushQuad(0, [x - .5, 0, 14.5], [x + .5, 0, 14.5], [x + .5, -3.3, 21.6], [x - .5, -3.3, 21.6], 0xc4beb1, [0, 1, .4]);
-    b.pushQuad(0, [x - .5, -5.5, 21.6], [x + .5, -5.5, 21.6], [x + .5, -3.3, 21.6], [x - .5, -3.3, 21.6], STONE, [0, 0, 1]);
-    ribbon(b, [[x, .95, 14.4], [x, -2.35, 21.4]], .1, 0x6a5145); for (let i = 0; i < 6; i++) ribbon(b, [[x, -i * .66, 14.4 + i * 1.4], [x, .95 - i * .66, 14.4 + i * 1.4]], .08, 0x6a5145, { across: [0, 0, 1] });
-  }
-  // Stone balustrade along the terrace edge.
-  for (const [x0, x1] of [[-35.6, -10], [10, 52.6]]) {
-    const n = Math.round((x1 - x0) / 2.6);
-    addBox(b, x0, x1, .72, .88, 14, 14.2, 0xc4beb1);
-    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; addBox(b, x - .12, x + .12, 0, 1.08, 13.98, 14.22, 0xbdb7aa); }
-    ribbon(d, [[x0, .35, 14.1], [x1, .35, 14.1]], .1, 0xbdb7aa);
-  }
+  for (const [p, q] of gaps) stair(L, p, q);
 
-  // Centre: tall ground floor, clerestory, two roofs.
-  const c = sides(-11, 11, -8, 8);
-  bays(L, c.front, 0, 22, 5, 5, { doors: [1, 3], lit: i => i === 2 }); bays(L, c.back, 0, 22, 5, 5, { solid: [0, 2, 4] });
-  for (const e of [c.left, c.right]) e.quad(b, 0, 16, 0, 5, 0, PLASTER);
-  gallery(L, -11, 11, 10.6, 4.7, 5);
-  const EX = 13.6, EZ = 12.4, TX = 8.8, TZ = 5.6, Y = (t, s) => 5.1 + 2.7 * (1 - t) ** 1.3 + .7 * t * s ** 4;
-  for (const s of [-1, 1]) {
-    surf(b, (u, v) => { const k = u * 2 - 1; return [k * (TX + (EX - TX) * v), Y(v, Math.abs(k)), s * (TZ + (EZ - TZ) * v)]; }, 12, 3, TILE);
-    surf(b, (u, v) => { const k = u * 2 - 1; return [s * (TX + (EX - TX) * v), Y(v, Math.abs(k)), k * (TZ + (EZ - TZ) * v)]; }, 8, 3, TILE);
-    for (const q of [-1, 1]) ridge(b, [0, .35, .7, .97].map(v => [s * (TX + (EX - TX) * v), Y(v, 1) + .03, q * (TZ + (EZ - TZ) * v)]), .45, .34, 0x3b4046);
-    for (let i = 1; i < 21; i++) {
-      const x = -EX + i * EX * 2 / 21, v0 = Math.max(0, (Math.abs(x) - TX) / (EX - TX));
-      ribbon(d, [0, .5, 1].map(k => { const v = v0 + (1 - v0) * k; return [x, Y(v, Math.abs(x) / (TX + (EX - TX) * v)) + .05, s * (TZ + (EZ - TZ) * v)]; }), .22, 0x575d64, { across: [1, 0, 0] });
-    }
-    // Eave edge and soffit.
-    for (let i = 0; i < 12; i++) {
-      const p = i / 6 - 1, q = (i + 1) / 6 - 1, y = k => Y(1, Math.abs(k));
-      b.pushQuad(0, [p * EX, y(p), s * EZ], [q * EX, y(q), s * EZ], [q * EX, y(q) - .4, s * EZ], [p * EX, y(p) - .4, s * EZ], 0x8a8580, [0, 0, s]);
-      b.pushQuad(0, [p * EX, y(p) - .4, s * EZ], [q * EX, y(q) - .4, s * EZ], [q * 11, 5.25, s * 8], [p * 11, 5.25, s * 8], 0x6d8475, [0, -1, 0]);
-      b.pushQuad(0, [s * EX, y(p), p * EZ], [s * EX, y(q), q * EZ], [s * EX, y(q) - .4, q * EZ], [s * EX, y(p) - .4, p * EZ], 0x8a8580, [s, 0, 0]);
-      b.pushQuad(0, [s * EX, y(p) - .4, p * EZ], [s * EX, y(q) - .4, q * EZ], [s * 11, 5.25, q * 8], [s * 11, 5.25, p * 8], 0x6d8475, [0, -1, 0]);
-    }
-  }
-  const u = sides(-8.4, 8.4, -5.2, 5.2);
-  for (const e of [u.front, u.back, u.left, u.right]) {
-    e.quad(b, 0, e.len, 7, 9.5, 0, PLASTER); e.quad(b, 0, e.len, 9.1, 9.6, .1, GREEN); e.quad(b, 0, e.len, 7.7, 7.9, .1, RED);
-    const n = Math.round(e.len / 2.8);
-    for (let i = 0; i < n; i++) e.quad(b, i * e.len / n + .3, (i + 1) * e.len / n - .3, 7.95, 9, .06, i % 2 ? 0x77868c : 0x52697a, i % 2 ? GLOW : 0);
-    for (let i = 0; i <= n; i++) e.bar(d, Math.max(0, i * e.len / n - .13), Math.min(e.len, i * e.len / n + .13), 7, 9.5, 0, .1, RED);
-  }
-  tiled(L, { hx: 11, hz: 7.8, eave: 9.7, ridgeY: 13.6, gx: 7.6, lift: .75, tile: TILE, under: 0x6d8475, over: 2.3, nx: 10, ribs: 1.3 });
-  for (const s of [-1, 1]) { // ridge-end ornaments
-    addBox(b, s * 7.5 - .25, s * 7.5 + .25, 14, 15.2, -.3, .3, 0x4a5056); b.pushTri(0, [s * 7.75, 15.2, 0], [s * 6.7, 14.5, 0], [s * 7.75, 14.4, 0], 0x4a5056);
-  }
-  // Name board above the entrance.
-  addBox(b, -2.4, 2.4, 5.75, 6.95, 9.1, 9.35, 0x3f2f28); ribbon(b, [[-2.1, 6.35, 9.38], [2.1, 6.35, 9.38]], .85, 0xd9d3c0);
+  // Main hall: long tiled gable roof; the shop front stands forward under a flat roof.
+  const h = sides(-21.4, 23, -12, 5.6), s = sides(-21.4, 23, 5.6, 10.6);
+  bays(L, h.back, 0, 44.4, 5.2, 9, { solid: [0, 1, 3, 4, 6, 8] }); for (const e of [h.left, h.right]) { e.quad(b, 0, e.len, 0, 5.2, 0, PLASTER); e.quad(b, 0, e.len, 4.7, 5.2, .1, GREEN); for (let i = 0; i <= 4; i++) e.bar(b, Math.max(0, i * e.len / 4 - .16), Math.min(e.len, i * e.len / 4 + .16), 0, 5.2, 0, .12, RED); for (const u of [3, 8, 13]) e.quad(b, u - 1, u + 1, 1.8, 3.6, .06, 0x52697a); }
+  b.pushQuad(0, [-21.4, 4, 5.6], [23, 4, 5.6], [23, 6, 5.6], [-21.4, 6, 5.6], PLASTER, [0, 0, 1]);
+  tiled(L, { x: .8, z: -3.2, hx: 23.2, hz: 10.2, eave: 5.3, ridgeY: 10.4, hip: false, lift: .5, ...ROOF, over: 1.6, nx: 8, ribs: 2.6, gable: PLASTER });
+  bays(L, s.front, 0, 44.4, 3.9, 11, { doors: [1, 4, 6, 9], lit: i => i % 3 === 1 }); for (const e of [s.left, s.right]) e.quad(b, 0, e.len, 0, 4.2, 0, PLASTER);
+  addBox(b, -21.7, 23.3, 3.9, 4.25, 5.6, 10.9, 0xc2beb2, 0, { bottom: true }); for (const x of [-17, -9, 9.5, 18]) { addBox(b, x - .8, x + .8, 4.25, 5.1, 6.4, 7.6, 0x9da2a3); for (let k = 0; k < 3; k++) addBox(d, x - .7, x + .7, 4.4 + k * .22, 4.48 + k * .22, 7.6, 7.65, 0x5b6063); }
 
-  // Lower wings.
-  for (const s of [-1, 1]) {
-    const x0 = s < 0 ? -32 : 11, w = sides(x0, x0 + 21, -7, 7);
-    bays(L, w.front, 0, 21, 4.3, 5, { doors: [2], lit: i => i % 4 === (s < 0 ? 1 : 3) }); bays(L, w.back, 0, 21, 4.3, 5, { solid: [0, 1, 3] });
-    bays(L, s < 0 ? w.left : w.right, 0, 14, 4.3, 3, { solid: [0, 2] });
-    gallery(L, s < 0 ? -31.6 : 15.6, s < 0 ? -15.6 : 31.6, 9.3, 4.05, 4);
-    tiled(L, { x: s * 23.4, hx: 11, hz: 11, eave: 4.55, ridgeY: 9.1, gx: 6.2, lift: .6, tile: TILE, under: 0x6d8475, over: 3.6, nx: 8, ribs: 1.4 });
-    for (const [i, c] of [0xa8553c, 0x6f8c7c, 0xc39a4a].entries()) stall(L, s * (18.4 + i * 4.6), 7.35, 3.4, c);
+  // Gallery: two low lengths and the raised middle over the entrance.
+  for (const [x0, x1, n] of [[-43, -11.4, 9], [12.9, 48.6, 10]]) {
+    for (const z of [11.4, 16.6]) for (let i = 0; i <= n; i++) { const x = x0 + .8 + (x1 - x0 - 1.6) * i / n; column(b, x, z, .2, 3.6, .17, RED, 5); addBox(d, x - .3, x + .3, 0, .22, z - .3, z + .3, STONE); }
+    for (const z of [11.4, 16.6]) { addBox(b, x0 + .4, x1 - .4, 3.55, 3.9, z - .12, z + .12, GREEN); ribbon(d, [[x0 + .4, 3.7, z + .14], [x1 - .4, 3.7, z + .14]], .07, 0xb98a5a); }
+    tiled(L, { x: (x0 + x1) / 2, z: 14, hx: (x1 - x0) / 2, hz: 3.5, eave: 3.95, ridgeY: 5.7, hip: false, lift: .15, ...ROOF, over: .8, nx: 4, ribs: 2.6, gable: PLASTER });
   }
+  for (const z of [10.9, 17.2]) gallery(L, -9.9, 11.4, z, 5, 4);
+  for (const x of [-9.9, 11.4]) addBox(b, x - .13, x + .13, 4.95, 5.4, 10.9, 17.2, GREEN);
+  tiled(L, { x: .75, z: 14, hx: 12.2, hz: 5, gx: 8.6, eave: 5.5, ridgeY: 9, lift: .6, ...ROOF, over: 1.6, nx: 8, ribs: 2.6 });
+  addBox(b, -1.7, 3.2, 4.1, 5.05, 17.36, 17.5, 0x3f2f28); ribbon(b, [[-1.4, 4.57, 17.53], [2.9, 4.57, 17.53]], .6, 0xd9d3c0);
+  for (const [i, c] of [0xa8553c, 0x6f8c7c, 0xc39a4a, 0x7c8a5a].entries()) stall(L, [-17.4, -13, 15.5, 20][i], 10.75, 3.6, c);
 
-  // Restroom pavilion under a plain gable.
-  const r = sides(39, 51, -5, 5);
-  for (const e of [r.front, r.back, r.left, r.right]) { e.quad(b, 0, e.len, 0, 4.2, 0, PLASTER); e.quad(b, 0, e.len, 0, 1, .05, 0xa39d90); e.quad(b, 0, e.len, 3.8, 4.2, .1, RED); for (let i = 0; i <= 3; i++) e.bar(b, Math.max(0, i * e.len / 3 - .15), Math.min(e.len, i * e.len / 3 + .15), 0, 4.2, 0, .12, RED); }
-  for (const s of [2, 10]) { r.front.quad(b, s - 1, s + 1, 0, 2.7, .08, 0x38434a); r.front.quad(b, s - 1, s + 1, 2.8, 3.4, .08, 0xe5dcc4, GLOW); }
-  for (const e of [r.left, r.right, r.back]) for (let i = 0; i < 3; i++) e.quad(b, (i + .25) * e.len / 3, (i + .75) * e.len / 3, 2.4, 3.4, .06, 0x52697a);
-  tiled(L, { x: 45, hx: 7.8, hz: 7.2, eave: 4.3, ridgeY: 7.7, hip: false, lift: .35, tile: TILE, under: 0x7a5540, over: 1.8, nx: 6, ribs: 1.4, gable: PLASTER });
+  // South pavilion: square hipped roof turned by 45 degrees.
+  { const p = newModel(12), w = sides(-6.9, 6.9, -6.9, 6.9);
+    for (const [i, e] of [w.front, w.back, w.left, w.right].entries()) bays(p, e, 0, 13.8, 4.4, 4, i % 2 ? { solid: [0, 2] } : { doors: [1], lit: i ? null : k => k === 2 });
+    tiled(p, { hx: 9.1, hz: 9.1, gx: 2.6, split: .3, eave: 4.6, ridgeY: 9.6, lift: .7, ...ROOF, over: 2.1, nx: 8, ribs: 2.6, gable: PLASTER });
+    place(L, p, -38.6, 0, -2, Math.PI / 4); }
 
-  for (const x of [-30, -21, 21, 30]) bench(L, x, 12.2, 2);
-  planter(L, 34, 38, 11, 13); planter(L, -35.4, -33.6, -4, 8);
-  // Stone lanterns by the stair, lit at night.
-  for (const s of [-1, 1]) {
-    const x = s * 11.8, z = 12.4;
-    addBox(b, x - .4, x + .4, 0, .3, z - .4, z + .4, STONE); column(b, x, z, .3, 1.5, .13, STONE, 6);
-    addBox(b, x - .33, x + .33, 1.5, 1.65, z - .33, z + .33, STONE); addBox(b, x - .2, x + .2, 1.65, 2.05, z - .2, z + .2, 0xe8d9b4, GLOW);
-    addBox(b, x - .42, x + .42, 2.05, 2.25, z - .42, z + .42, 0xa39d90);
+  // North annex: restrooms and store with flat roofs, blue lean-to along the back of the hall.
+  shell(b, 33, 46, -7, 6, -2, 4.9, PLASTER, 0x50585c); shell(b, 25, 31.5, 2.6, 8, -1, 3.6, 0xb9c4c0, 0x3f7d7a, .2);
+  const r = sides(33, 46, -7, 6); r.front.quad(b, 0, 13, 0, .9, .05, 0xa39d90); for (const u of [2.6, 10.4]) { r.front.quad(b, u - 1.1, u + 1.1, 0, 2.7, .08, 0x38434a); r.front.quad(b, u - 1.1, u + 1.1, 2.85, 3.5, .08, 0xe5dcc4, GLOW); } r.front.quad(b, 0, 13, 4.3, 4.9, .08, GREEN); for (const e of [r.left, r.right, r.back]) for (let i = 0; i < 3; i++) e.quad(b, (i + .25) * 13 / 3, (i + .75) * 13 / 3, 2.4, 3.5, .06, 0x52697a);
+  for (const [x0, x1] of [[-37, -23], [-20, -2], [4, 22]]) { b.pushQuad(0, [x0, 5.3, -14.6], [x1, 5.3, -14.6], [x1, 4.7, -17.4], [x0, 4.7, -17.4], 0x3f669b, [0, 1, 0]); for (const x of [x0 + .2, x1 - .2]) for (const z of [-14.8, -17.2]) column(b, x, z, 1, 4.8, .07, 0x7d8588, 4); }
+
+  // Kiosks at the car park, with pale awning roofs.
+  for (const [x, z, w, y, c] of [[39.3, 27, 11, -3.9, 0xa9c3cf], [22, 27, 6.6, -5.2, 0xa9c3cf], [13.2, 28, 5.6, -5.3, 0xb4c8cf]]) {
+    addBox(b, x - w / 2 + .4, x + w / 2 - .4, y - 1.6, y + 2.6, z - 1.8, z + .6, 0xc9c7be); addBox(b, x - w / 2, x + w / 2, y + 2.7, y + 2.9, z - 2.4, z + 2.4, c, 0, { bottom: true }); for (const s of [-1, 1]) column(b, x + s * (w / 2 - .25), z + 2.1, y - 1.6, y + 2.7, .06, 0x8a8f91, 4);
+    for (let k = 0; k < Math.floor(w / 5); k++) stall(L, x - w / 2 + 1.9 + k * 3.3, z + .65, 2.9, [0xa8553c, 0x6f8c7c, 0xc39a4a][k % 3], y);
   }
-  for (const x of [-34, 36.5]) lamp(L, x, 13.2, 6.5);
+  for (const x of [-30, -20, 20, 40]) bench(L, x, 17.4, 2); planter(L, -31, -24, 6, 9); planter(L, X0 + .6, X0 + 3, -4, 12);
+  for (const x of [-46, 26.4]) lamp(L, x, 17.6, 6.5);
   return place(newModel(12), L, 0, 0, 0, AZ);
 }

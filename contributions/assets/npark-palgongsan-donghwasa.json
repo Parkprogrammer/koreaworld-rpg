@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    128.6991438,
-    35.9848576
+    128.699263,
+    35.984858
   ],
-  "notes": "Moved about 20 m onto the mapped building (OpenStreetMap, ODbL): 20.5 by 11 m, about 6 m high. No published drawing was found, so walls, porch, deck, windows, map board and colours are estimated in the usual stone and timber style of park buildings."
+  "notes": "Place read from an aerial view (Esri World Imagery, looked at only), 10 m east of the mapped outline (OpenStreetMap, ODbL): 20.5 by 11 m, about 6 m high. No published drawing was found, so walls, porch, deck, windows, map board and colours are estimated in the usual stone and timber style of park buildings."
 }

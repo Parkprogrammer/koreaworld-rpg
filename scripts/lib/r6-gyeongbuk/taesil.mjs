@@ -1,60 +1,61 @@
 // Seongju, the placenta chambers of King Sejong's sons: two rows of small stone chambers with a stele before each, on a flat hilltop.
-// Known: 19 chambers (18 sons and one grandson), 11 in the front row and 8 in the rear; each has a square stone, a round
-// middle stone and a lotus bud cap; five lost everything above the square stone; the later king's has a second stele on a
-// turtle (recalled facts; reference page not opened: https://encykorea.aks.ac.kr/Article/E0067199). The hilltop is the terrain model's peak of 253 m just south of the temple Seonseoksa.
-// Estimated: the rows' direction and spacing, which five are bare, every size, lawn edge, rope fence, steps and colours.
-import { createLeveled, addBox, lathe, addTaperedBox, ribbon, addPolyFrustum, mulberry32 } from '../leveled-kit.mjs';
-import { outEdges, tone, C } from './hanok.mjs';
+// Known: 19 chambers, 11 in one row and 8 in the other; each has a square stone, a round middle stone and a flat cap with a bud;
+// five lost everything above the square stone. Shapes, plain square steles and the white stone railing follow the visitor photo on
+// https://www.ktriptips.com/kor/tourspot/127131 ; place, slanted outline and direction follow the aerial view (viewed only).
+// Estimated: spacing, which five are bare, every size, the east end of the railing, the grass bank and which side the steles face.
+import { createLeveled, addBox, lathe, addTaperedBox, addPolyFrustum, mulberry32 } from '../leveled-kit.mjs';
+import { place } from '../r6-south-coast/parts.mjs';
+import { tone } from './hanok.mjs';
 
-export const SITE = { lat: 36.01447, lon: 128.295044, dem: 252.9, h: 2.8, near: 700 };
-export const POLY = [[-17, -8.5], [17, -8.5], [17, 11], [-17, 11]];
-const S = 0xa9a396, X = 15.2, Z0 = -6.6, Z1 = 7.4, Y = .35;
+export const RY = -.385;
+const S = 0x9b9488, W = 0xdcdad3, Y = .15, H = 5.1;
+/** Slanted outline: the west and east ends run at an angle to the rows. */
+const P = [[-14.3, -H], [13.6, -H], [17.6, H], [-10.3, H]];
+export const FRONT = Array.from({ length: 11 }, (_, i) => -8.6 + i * 2.42), REAR = Array.from({ length: 8 }, (_, i) => -11.2 + i * 3.1);
 
 /** One chamber. bare: only the square ground stone is left. */
 function chamber({ b, d }, x, z, k, bare) {
-  const g = tone(S, .9 + .16 * k), w = .62;
-  addBox(b, x - .74, x + .74, Y - .1, Y + .14, z - .74, z + .74, tone(g, .93));
-  addTaperedBox(b, x - w, x + w, z - w, z + w, x - w * .94, x + w * .94, z - w * .94, z + w * .94, Y + .14, Y + .42, g);
-  // Lotus petals carved on the shoulder of the square stone.
-  for (let i = 0; i < 4; i++) for (const u of [-.36, 0, .36]) { const o = w * .955 + .012, p = (s, y) => [[x + s, y, z + o], [x + o, y, z - s], [x - s, y, z - o], [x - o, y, z + s]][i]; d.pushTri(0, p(u - .16, Y + .4), p(u + .16, Y + .4), p(u, Y + .2), tone(g, 1.12)); }
-  if (bare) { addPolyFrustum(b, { cx: x, cz: z, y0: Y + .42, y1: Y + .47, r0: .4, r1: .38, sides: 10, hex: tone(g, .8) }); return; }
-  lathe(b, x, z, [[.4, Y + .42], [.47, Y + .56], [.49, Y + .72], [.46, Y + .88], [.4, Y + 1.0]], g, { sides: 10 });
-  lathe(b, x, z, [[.4, Y + 1.0], [.68, Y + 1.06], [.7, Y + 1.14], [.56, Y + 1.32], [.3, Y + 1.46], [.16, Y + 1.5]], tone(g, 1.03), { sides: 10 });
-  lathe(b, x, z, [[.13, Y + 1.5], [.2, Y + 1.6], [.17, Y + 1.7], [.02, Y + 1.82]], tone(g, .97), { sides: 6 });
-  // Petals on the cap.
-  for (let i = 0; i < 10; i++) { const p = (a, r, y) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r], a = i / 10 * Math.PI * 2 + .3; d.pushTri(0, p(a - .24, .575, Y + 1.32), p(a + .24, .575, Y + 1.32), p(a, .715, Y + 1.15), tone(g, 1.1), 0); }
+  const g = tone(S, .88 + .2 * k), w = .8, y = Y + .42;
+  addTaperedBox(b, x - w, x + w, z - w, z + w, x - w * .95, x + w * .95, z - w * .95, z + w * .95, Y - .15, y, g);
+  // Worn lotus petals round the shoulder of the square stone.
+  for (let i = 0; i < 4; i++) for (const u of [-.5, -.17, .17, .5]) { const p = (s, h) => { const o = w * (1 - .05 * (h - Y) / .42) + .008; return [[x + s, h, z + o], [x + o, h, z - s], [x - s, h, z - o], [x - o, h, z + s]][i]; }; d.pushTri(0, p(u - .15, Y + .4), p(u + .15, Y + .4), p(u, Y + .16), tone(g, .91)); }
+  if (bare) { lathe(b, x, z, [[.46, y], [.44, y + .05], [.02, y + .055]], tone(g, 1.12), { sides: 9 }); return; }
+  lathe(b, x, z, [[.5, y], [.56, y + .1], [.57, y + .24], [.52, y + .38]], tone(g, .97), { sides: 9 });
+  lathe(b, x, z, [[.5, y + .38], [.73, y + .37], [.76, y + .48], [.56, y + .66], [.24, y + .76]], tone(g, 1.04), { sides: 9 });
+  lathe(b, x, z, [[.25, y + .74], [.24, y + .84], [.15, y + .91], [.01, y + .93]], tone(g, .93), { sides: 6 });
+  for (let i = 0; i < 8; i++) { const p = (a, r, h) => [x + Math.cos(a) * r, h, z + Math.sin(a) * r], a = i / 8 * Math.PI * 2 + .3; d.pushTri(0, p(a - .3, .585, y + .665), p(a + .3, .585, y + .665), p(a, .75, y + .51), tone(g, .93), 0); }
 }
-/** Name stele on a small base, letters worn away. */
-function stele({ b, d }, x, z, k, h = .95) {
-  const g = tone(S, .84 + .14 * k), w = .24, t = .085, y = Y + .22;
-  addTaperedBox(b, x - .42, x + .42, z - .3, z + .3, x - .34, x + .34, z - .22, z + .22, Y - .1, y, tone(g, 1.05));
-  addBox(b, x - w, x + w, y, y + h, z - t, z + t, g, 0, { top: false });
-  // Leaf shaped head.
-  const ring = [[-w * 1.1, 0], [w * 1.1, 0], [w * 1.25, .14], [w * .8, .3], [0, .4], [-w * .8, .3], [-w * 1.25, .14]], hy = y + h, q = t * 1.25, hc = tone(g, 1.06);
-  for (let i = 1; i + 1 < ring.length; i++) for (const f of [-1, 1]) b.pushTri(0, [x + ring[0][0], hy + ring[0][1], z + q * f], [x + ring[i][0], hy + ring[i][1], z + q * f], [x + ring[i + 1][0], hy + ring[i + 1][1], z + q * f], hc);
-  for (let i = 0; i < ring.length; i++) { const [p, r] = [ring[i], ring[(i + 1) % ring.length]]; b.pushQuad(0, [x + p[0], hy + p[1], z - q], [x + p[0], hy + p[1], z + q], [x + r[0], hy + r[1], z + q], [x + r[0], hy + r[1], z - q], hc); }
-  // Two columns of worn letters, small and shallow.
-  for (const s of [-.075, .075]) for (let i = 0; i < 5; i++) d.pushQuad(0, [x + s - .02, y + .24 + i * .125, z + t + .005], [x + s + .02, y + .24 + i * .125, z + t + .005], [x + s + .02, y + .3 + i * .125, z + t + .005], [x + s - .02, y + .3 + i * .125, z + t + .005], tone(g, .86), [0, 0, 1]);
+/** Plain square name post, letters worn away. */
+function stele({ b, d }, x, z, k) {
+  const g = tone(S, .92 + .16 * k), w = .19, t = .14, h = .95 + k * .2;
+  addBox(b, x - w, x + w, Y - .1, Y + h, z - t, z + t, g); addTaperedBox(b, x - w, x + w, z - t, z + t, x - w * .75, x + w * .75, z - t * .7, z + t * .7, Y + h, Y + h + .05, tone(g, 1.08));
+  for (let i = 0; i < 5; i++) d.pushQuad(0, [x - .035, Y + .3 + i * .13, z + t + .005], [x + .035, Y + .3 + i * .13, z + t + .005], [x + .035, Y + .37 + i * .13, z + t + .005], [x - .035, Y + .37 + i * .13, z + t + .005], tone(g, .84), [0, 0, 1]);
 }
-
+/** White railing along one side: posts with round buds, beam and turned balusters. */
+function rail({ b, d }, p, q, rng) {
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(len / 1.95), ry = -Math.atan2(q[1] - p[1], q[0] - p[0]);
+  place({ b, d }, { x: p[0], z: p[1], ry }, () => { const s = len / n;
+    addBox(b, 0, len, -.35, Y + .12, -.2, .2, tone(W, .9), 0, { bottom: true }); addBox(b, 0, len, Y + .55, Y + .69, -.11, .11, W, 0, { bottom: false });
+    for (let i = 0; i < n; i++) { const x = i * s, c = tone(W, .95 + rng() * .07); addBox(b, x - .13, x + .13, Y + .1, Y + .82, -.13, .13, c, 0, { bottom: true });
+      lathe(b, x, 0, [[.09, Y + .82], [.15, Y + .92], [.13, Y + 1.02], [.01, Y + 1.08]], c, { sides: 5 });
+      lathe(d, x + s / 2, 0, [[.17, Y + .12], [.09, Y + .3], [.17, Y + .55]], c, { sides: 6 }); } });
+}
 export function build() {
-  const L = createLeveled({ flat: true, matte: { rough: .9 } }), { b, d } = L, rng = mulberry32(19), grass = 0x817b56;
-  // Lawn with a cut stone edge, gravel walk in front.
-  outEdges(-X, X, Z0, Z1).forEach(e => { e.quad(b, 0, e.len, -2.2, Y - .2, 0, tone(S, .8)); e.bar(b, -.05, e.len + .05, Y - .2, Y, -.32, .05, tone(S, 1.04)); for (let s = 1.5; s < e.len; s += 1.5) e.quad(d, s - .012, s + .012, Y - .2, Y, .056, C.joint); });
-  // Lawn as uneven tones so it does not read as one slab.
-  const nx = 12, nz = 5, cx = i => -X + .32 + (2 * X - .64) * i / nx, cz = j => Z0 + .32 + (Z1 - Z0 - .64) * j / nz;
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.pushQuad(0, [cx(i), Y - .02, cz(j)], [cx(i), Y - .02, cz(j + 1)], [cx(i + 1), Y - .02, cz(j + 1)], [cx(i + 1), Y - .02, cz(j)], j === nz - 1 ? tone(0xa89d86, .985 + rng() * .03) : tone(grass, .975 + rng() * .05), [0, 1, 0]);
-  const bareF = [3, 4, 8, 9], bareR = [2];
-  for (let i = 0; i < 11; i++) { const x = (i - 5) * 2.5; chamber(L, x, 1.1, rng(), bareF.includes(i)); stele(L, x, 2.75, rng(), .8 + rng() * .15); }
-  for (let i = 0; i < 8; i++) { const x = (i - 3.5) * 2.7 - 1.4 + (i === 7 ? 1.3 : 0); chamber(L, x, -4, rng(), bareR.includes(i)); if (i) stele(L, x, -2.4, rng(), .8 + rng() * .15); }
-  // The later king's second stele: turtle base and dragon cap.
-  { const x = -3.5 * 2.7 - 1.4, z = -2.2, g = tone(S, .92); lathe(b, x, z, [[.62, Y], [.66, Y + .16], [.5, Y + .36], [.2, Y + .44]], g, { sides: 10 }); addTaperedBox(b, x - .16, x + .16, z + .5, z + .95, x - .13, x + .13, z + .6, z + .92, Y + .1, Y + .46, tone(g, 1.05)); for (const [u, v] of [[-.5, .42], [.5, .42], [-.5, -.42], [.5, -.42]]) addBox(b, x + u - .13, x + u + .13, Y, Y + .13, z + v - .15, z + v + .15, tone(g, .95));
-    addBox(b, x - .32, x + .32, Y + .36, Y + 1.75, z - .11, z + .11, tone(g, 1.03)); lathe(b, x, z, [[.4, Y + 1.72], [.44, Y + 1.95], [.34, Y + 2.2], [.02, Y + 2.38]], g, { sides: 8 }); }
-  // Rope fence and steps in front.
-  for (const [p, q] of [[[-X + .5, Z1 - 2.9], [-1.4, Z1 - 2.9]], [[1.4, Z1 - 2.9], [X - .5, Z1 - 2.9]]]) { const n = 6; for (let i = 0; i <= n; i++) { const x = p[0] + (q[0] - p[0]) * i / n; addPolyFrustum(i % 2 ? d : b, { cx: x, cz: p[1], y0: Y - .05, y1: Y + .72, r0: .055, r1: .05, sides: 5, hex: 0x6a5743 }); if (i < n) { const m = (q[0] - p[0]) / n; ribbon(d, [[x, Y + .62, p[1]], [x + m / 2, Y + .5, p[1]], [x + m, Y + .62, p[1]]], .035, 0xb7a98a); } } }
-  for (let i = 0; i < 2; i++) addBox(b, -1.6, 1.6, -1.4, .2 - i * .18, Z1, Z1 + .4 * (i + 1), tone(S, 1 - i * .05));
-  // Low blank panel at the corner of the walk.
-  addBox(b, X - 2.3, X - 2.2, Y, Y + .8, Z1 - 1.3, Z1 - 1.2, 0x5d5348); addBox(b, X - 1.1, X - 1, Y, Y + .8, Z1 - 1.3, Z1 - 1.2, 0x5d5348); addTaperedBox(b, X - 2.5, X - .8, Z1 - 1.35, Z1 - .8, X - 2.5, X - .8, Z1 - 1.75, Z1 - 1.2, Y + .72, Y + 1.12, 0x6b6052);
+  const L = createLeveled({ flat: true, matte: { rough: .92 } }), { b } = L, rng = mulberry32(19);
+  place(L, { ry: RY }, () => {
+    // Dry lawn in uneven tones, and the grass bank below it.
+    const nx = 14, nz = 6, at = (i, j) => { const v = j / nz, a = P[0][0] + (P[3][0] - P[0][0]) * v, c = P[1][0] + (P[2][0] - P[1][0]) * v; return [a + (c - a) * i / nx, Y, -H + 2 * H * v]; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.pushQuad(0, at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), rng() < .16 ? tone(0x9a8a66, .96 + rng() * .08) : tone(0x8f8a5a, .95 + rng() * .1), [0, 1, 0]);
+    const O = P.map(([x, z]) => [x + Math.sign(x) * 1.1, z + Math.sign(z) * 1.1]), E = P.map(([x, z]) => [x + Math.sign(x) * 7.5, z + Math.sign(z) * 8]);
+    for (let i = 0; i < 4; i++) { const k = (i + 1) % 4, m = [(P[i][0] + P[k][0]) / 2, 1, (P[i][1] + P[k][1]) / 2], v = (p, y) => [p[0], y, p[1]];
+      b.pushQuad(0, v(P[i], Y - .12), v(O[i], Y - .14), v(O[k], Y - .14), v(P[k], Y - .12), 0xb5a78a, [0, 1, 0]); b.pushQuad(0, v(O[i], Y - .14), v(E[i], -9), v(E[k], -9), v(O[k], Y - .14), 0x6d7048, [m[0] / 14, 1, m[2] / H]); }
+    FRONT.forEach((x, i) => { chamber(L, x, 1.3, rng(), [3, 4, 8, 9].includes(i)); stele(L, x, 3.1, rng()); });
+    REAR.forEach((x, i) => { chamber(L, x, -3, rng(), i === 2); stele(L, x, -1.25, rng()); });
+    for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4];
+      if (i === 1) { const m = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; rail(L, p, m(.4), rng); rail(L, m(.6), q, rng); for (const t of [.4, .6]) { const [x, z] = m(t); addPolyFrustum(b, { cx: x, cz: z, y0: 0, y1: Y + .95, r0: .16, r1: .15, sides: 6, hex: W }); } } else rail(L, p, q, rng); }
+  });
   return L;
 }
-export const COLL = () => [[-X, X, Z0, Z1, Y], ...Array.from({ length: 11 }, (_, i) => { const x = (i - 5) * 2.5; return [x - .7, x + .7, .4, 2.95, 1.9]; }), ...Array.from({ length: 8 }, (_, i) => { const x = (i - 3.5) * 2.7 - 1.4 + (i === 7 ? 1.3 : 0); return [+(x - .7).toFixed(2), +(x + .7).toFixed(2), -4.7, -2.2, 1.9]; })];
+const box = (x0, x1, z0, z1, h) => { const c = Math.cos(RY), s = Math.sin(RY); return { pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [+(x * c + z * s).toFixed(2), +(-x * s + z * c).toFixed(2)]), h }; };
+export const COLL = () => [...FRONT.flatMap(x => [box(x - .8, x + .8, .5, 2.1, 1.4), box(x - .2, x + .2, 2.95, 3.25, 1.2)]), ...REAR.flatMap(x => [box(x - .8, x + .8, -3.8, -2.2, 1.4), box(x - .2, x + .2, -1.4, -1.1, 1.2)]), box(P[0][0], P[1][0], -H - .2, -H + .2, .9), box(P[3][0], P[2][0], H - .2, H + .2, .9)];
+export const PLAT = () => [box(-10.3, 13.6, -H, H, Y)];

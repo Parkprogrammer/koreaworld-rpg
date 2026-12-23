@@ -1,13 +1,13 @@
 // Hansan Battle Plaza, Tongyeong: group of bronze soldiers and rowers, eight poem stones and two gate pillars with warships on top.
 // Sources: 30 figures of soldiers and rowers, 8 folding-screen stones with the admiral's poem, 2 gate pillars carrying a turtle ship and a
 // panokseon, crane-wing motif in the paving (https://www.khan.co.kr/article/201608281547001); address 267 Tongyeonghaean-ro
-// (https://www.ktriptips.com/kor/festival/507454). Estimated: every size, the grouping and poses, colours, paving, and the exact spot between
-// the mapped buildings and roads (OpenStreetMap, ODbL). The stones carry plain grooves, not the text.
+// (https://www.ktriptips.com/kor/festival/507454). Spot, length and turn of the bronze group in the plaza
+// and the two bases by the road from an aerial view (viewed only). Estimated: every other size, poses, colours, and that those bases are the gate pillars. The stones carry plain grooves, not the text.
 import { createLeveled, addBox, addStrut, ribbon, tube, GLOW } from '../leveled-kit.mjs';
 import { placedL, facet, loft, TAU } from './parts.mjs';
 import { blob } from './shapes.mjs';
 
-const BR = 0x655842, BR2 = 0x574c3b, BR3 = 0x76674d, GRAN = 0xbdb8ac, GRAN2 = 0xa9a498, DARK = 0x6f6e6a, STEEL = 0x8f999c;
+const BR = 0x655842, BR2 = 0x574c3b, BR3 = 0x76674d, GRAN = 0xbdb8ac, GRAN2 = 0xa9a498, DARK = 0x6f6e6a;
 
 /** Thin three-sided bar. */
 const stick = (b, p, q, r, hex) => tube(b, [p, q], r * 1.15, hex, { sides: 3 });
@@ -53,30 +53,25 @@ function warship(L, o, turtle) {
 }
 
 export function hansan() {
-  const R = createLeveled({ seed: 76, flat: true, matte: { rough: .62, metal: .12 } }), L = placedL(R, { ry: .311 }), { b, d } = L, X = 12, Z = 7.2, Y = .16;
-  // Granite paving with a dark crane wing opening to the harbour.
-  addBox(b, -X, X, -3, Y, -Z, Z, GRAN); addBox(b, -X - .25, X + .25, -3, Y - .06, -Z - .25, Z + .25, GRAN2, 0, { top: true });
-  for (let k = -11; k <= 11; k++) ribbon(d, [[k * 1.05, Y + .004, -Z], [k * 1.05, Y + .004, Z]], .025, 0x9d988c, { across: [1, 0, 0] }); for (let k = -6; k <= 6; k++) ribbon(d, [[-X, Y + .004, k * 1.05], [X, Y + .004, k * 1.05]], .025, 0x9d988c, { across: [0, 0, 1] });
-  const wing = (r, w, h) => { for (let i = 0; i < 16; i++) { const a = t => Math.PI * (1.12 + .76 * t / 16), p = (t, q) => [Math.cos(a(t)) * q * 1.28, Y + .01, 8.2 + Math.sin(a(t)) * q]; b.pushQuad(0, p(i, r), p(i, r + w), p(i + 1, r + w), p(i + 1, r), h, [0, 1, 0]); } }; wing(5, .5, DARK); wing(5.8, .22, 0x8d8a82); wing(6.4, .12, DARK);
+  const R = createLeveled({ seed: 76, flat: true, matte: { rough: .62, metal: .12 } }), L = placedL(R, { ry: .13 }), { b, d } = L, X = 5.6, Z = 10.6, Y = .16;
+  // Long low base for the group, granite joints.
+  addBox(b, -X, X, -2, Y, -Z, Z, GRAN); addBox(b, -X - .25, X + .25, -2, Y - .08, -Z - .25, Z + .25, GRAN2, 0, { top: true });
+  for (let k = -5; k <= 5; k++) ribbon(d, [[k * 1.05, Y + .004, -Z], [k * 1.05, Y + .004, Z]], .025, 0x9d988c, { across: [1, 0, 0] }); for (let k = -10; k <= 10; k++) ribbon(d, [[-X, Y + .004, k * 1.05], [X, Y + .004, k * 1.05]], .025, 0x9d988c, { across: [0, 0, 1] });
   // Eight poem stones set like a folding screen, each with plain grooves.
-  for (let k = 0; k < 8; k++) { const S = placedL(L, { x: -5.25 + k * 1.5, y: Y, z: -5.9, ry: k % 2 ? .3 : -.3 }); addBox(S.b, -.8, .8, 0, .28, -.32, .32, GRAN2); addBox(S.b, -.72, .72, .28, 2.95, -.11, .11, 0x5f6163); addBox(S.b, -.77, .77, 2.95, 3.07, -.16, .16, GRAN2, 0, { bottom: true }); addBox(S.d, -.62, .62, .5, 2.8, .11, .125, 0x54575a); for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if ((c * 3 + r + k) % 7) ribbon(S.d, [[.44 - c * .22, 2.6 - r * .52, .13], [.44 - c * .22, 2.22 - r * .52, .13]], .045, 0xb9b5a8, { across: [1, 0, 0] }); }
+  for (let k = 0; k < 8; k++) { const S = placedL(R, { x: 13.8 + k * 1.5, y: Y, z: -16.6 - k * .27, ry: .18 + (k % 2 ? .3 : -.3) }); addBox(S.b, -.8, .8, -1.5, .28, -.32, .32, GRAN2); addBox(S.b, -.72, .72, .28, 2.95, -.11, .11, 0x5f6163); addBox(S.b, -.77, .77, 2.95, 3.07, -.16, .16, GRAN2, 0, { bottom: true }); addBox(S.d, -.62, .62, .5, 2.8, .11, .125, 0x54575a); for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) if ((c * 3 + r + k) % 7) ribbon(S.d, [[.44 - c * .22, 2.6 - r * .52, .13], [.44 - c * .22, 2.22 - r * .52, .13]], .045, 0xb9b5a8, { across: [1, 0, 0] }); }
   // Gate pillars.
-  for (const [s, turtle] of [[-1, true], [1, false]]) { const x = s * 9.3, z = 1.6; addBox(b, x - 1.35, x + 1.35, Y, .6, z - 1.35, z + 1.35, GRAN2); addBox(b, x - 1.1, x + 1.1, .6, .95, z - 1.1, z + 1.1, GRAN);
+  for (const [s, turtle, px, pz, py] of [[-1, true, -15.5, 52, -.95], [1, false, 31.5, 41, -2.25]]) { const L = placedL(R, { x: px, y: py - .16, z: pz, ry: .27 }), { b, d } = L, x = 0, z = 0; addBox(b, -1.7, 1.7, -1.6, Y, -1.7, 1.7, GRAN2); addBox(b, x - 1.35, x + 1.35, Y, .6, z - 1.35, z + 1.35, GRAN2); addBox(b, x - 1.1, x + 1.1, .6, .95, z - 1.1, z + 1.1, GRAN);
     const P = placedL(L, { x, z }); for (let k = 0; k < 6; k++) { const y0 = .95 + k * .95, r = .86 - k * .025; addBox(P.b, -r, r, y0, y0 + .9, -r, r, k % 2 ? GRAN : 0xb5b0a4); addBox(k === 5 ? P.b : P.d, -r + .06, r - .06, y0 + .9, y0 + .95, -r + .06, r - .06, 0x8b877c); }
     for (const q of [0, 1, 2, 3]) { const F = placedL(P, { ry: q * TAU / 4 }); addBox(F.d, -.42, .42, 2.95, 4.6, .8, .87, BR); addBox(F.d, -.34, .34, 3.05, 4.5, .87, .89, BR2); for (let i = 0; i < 3; i++) ribbon(F.d, Array.from({ length: 6 }, (_, j) => [-.3 + j * .12, 3.3 + i * .4 + Math.sin(j * 1.3 + i) * .08, .9]), .05, BR3); }
     addBox(b, x - 1.05, x + 1.05, 6.65, 6.95, z - 1.05, z + 1.05, GRAN2, 0, { bottom: true }); addBox(b, x - 1.5, x + 1.5, 6.95, 7.25, z - 1.2, z + 1.2, GRAN, 0, { bottom: true });
     for (let k = 0; k < 7; k++) blob(b, [x - 1.5 + k * .5, 7.3, z + (k % 2 ? .25 : -.2)], [.42, .2, .75], 0x7f9095, { nu: 5, nv: 3, turn: k }); warship(L, { x, y: 7.35, z, ry: s > 0 ? Math.PI : 0 }, turtle); for (const q of [1, -1]) addBox(b, x + q * 1.1 - .14, x + q * 1.1 + .14, .95, 1.1, z + .98, z + 1.12, 0xffe4b4, GLOW); }
-  // Figures: the admiral in front, archers and spearmen in two wings behind, a drummer and two benches of rowers. Thirty in all.
-  addBox(b, -5.4, 5.4, Y, .62, -4.3, -.2, GRAN2); addBox(b, -1.7, 1.7, Y, .8, -.2, 1.5, GRAN2); addBox(b, -5.4, 5.4, .62, .98, -4.3, -2.7, GRAN);
+  // Figures: the admiral and the drummer in front, seven rows behind with rowers outside and soldiers inside. Thirty in all.
+  addBox(b, -4.4, 4.4, Y, .5, -9.6, 5.6, GRAN2); addBox(b, -1.7, 1.7, Y, .72, 6.9, 9.4, GRAN2);
   let n = 0; const add = (x, y, z, ry, p) => man(L, x, y, z, ry, p, n++);
-  add(0, .8, .5, 0, 3); add(-1.15, .62, -.9, -.1, 0); add(1.15, .62, -.9, .1, 0); add(0, .62, -1.6, 0, 4);
-  for (let k = 0; k < 4; k++) for (const s of [1, -1]) add(s * (2.1 + k * .85), .62, -1 - (k % 2) * .75, s * (.12 + k * .07), 1);
-  for (let k = 0; k < 6; k++) for (const s of [1, -1]) add(s * (.45 + k * .85), .98, -3.5 - (k % 2) * .42, s * k * .05, 0);
-  for (let k = 0; k < 3; k++) for (const s of [1, -1]) add(s * (4 + k * .1), Y, 1.1 + k * 1.15, s > 0 ? Math.PI * .5 : -Math.PI * .5, 2);
+  add(0, .72, 8.2, 0, 3); add(0, .5, 3.6, 0, 4);
+  for (let k = 0; k < 7; k++) for (const s of [1, -1]) { const z = 2.9 - k * 1.95; add(s * 3.3, .5, z, s > 0 ? .35 : -.35, k % 3 === 2 ? 0 : 2); add(s * (1.15 + (k % 2) * .25), .5, z - .7, s * .06, k < 2 ? 1 : 0); }
   // War drum on its stand.
-  const D = placedL(L, { x: 0, y: .62, z: -1.6 }); tube(D.b, [[0, 1.0, .72], [0, 1.0, .82], [0, 1.0, 1.1], [0, 1.0, 1.2]], t => t > .1 && t < .9 ? .4 : .33, BR2, { sides: 10 }); for (const z of [.72, 1.2]) facet(D.b, Array.from({ length: 4 }, (_, i) => [Math.cos(i * TAU / 4) * .33, 1 + Math.sin(i * TAU / 4) * .33, z]), [0, 1, .96], BR3); for (const s of [1, -1]) addStrut(D.b, [s * .35, 0, .96], [s * .2, .75, .96], .04, BR2);
-  // Ground lights and a low guard rail of bronze posts.
-  for (const x of [-4.8, -1.6, 1.6, 4.8]) addBox(b, x - .12, x + .12, .62, .7, -.42, -.3, 0xffe4b4, GLOW);
-  for (let k = 0; k <= 8; k++) { const x = -6.4 + k * 1.6; if (Math.abs(x) > 2) addBox(b, x - .1, x + .1, Y, .72, 6.5, 6.7, STEEL); }
+  const D = placedL(L, { x: 0, y: .5, z: 3.6 }); tube(D.b, [[0, 1.0, .72], [0, 1.0, .82], [0, 1.0, 1.1], [0, 1.0, 1.2]], t => t > .1 && t < .9 ? .4 : .33, BR2, { sides: 10 }); for (const z of [.72, 1.2]) facet(D.b, Array.from({ length: 4 }, (_, i) => [Math.cos(i * TAU / 4) * .33, 1 + Math.sin(i * TAU / 4) * .33, z]), [0, 1, .96], BR3); for (const s of [1, -1]) addStrut(D.b, [s * .35, 0, .96], [s * .2, .75, .96], .04, BR2);
+  for (const z of [-7.5, -2.5, 2.5]) for (const s of [1, -1]) addBox(b, s * 5 - .12, s * 5 + .12, Y, .26, z - .1, z + .1, 0xffe4b4, GLOW);
   return R;
 }

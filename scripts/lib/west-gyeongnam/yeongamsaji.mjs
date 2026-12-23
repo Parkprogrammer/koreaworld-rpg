@@ -1,10 +1,10 @@
 // Yeongamsa temple site: main hall podium on an upper terrace, twin lion lantern on a bastion between two arched
 // one piece stairs, three storey pagoda in the court below and the two tortoise stele bases to the south west.
-// Local z runs downhill (east south east) along the temple axis, local x to the north. y = 0 is the pagoda court.
+// Local z runs downhill (east) along the temple axis, local x to the north. y = 0 is the pagoda court.
 import { addBox, addPolyFrustum, edge, surface, tube, lathe } from '../leveled-kit.mjs';
 import { place, masonry, outEdges, steps, tone } from './timber.mjs';
 
-export const FRAME_OF = { x: 0, z: 0, ry: 68 * Math.PI / 180 };
+export const FRAME_OF = { x: 0, z: 0, ry: 84 * Math.PI / 180 };
 const G = 0xa49e93, G1 = 0x958f84, G2 = 0xb0aa9e, G3 = 0x827d73, TURF = 0x77845a, SOIL = 0xa39678, U = 2.9;
 
 const box = (b, w, dp, y0, y1, hex, x = 0, z = 0, o) => addBox(b, x - w / 2, x + w / 2, y0, y1, z - dp / 2, z + dp / 2, hex, 0, o);

@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    129.207437,
-    35.180429
+    129.2074789,
+    35.1805092
   ],
-  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. White round concrete light of 10 m with a gallery and a green light on the south breakwater; position and facts from https://ibiblio.org/lighthouse/krbusn.htm. Estimated: tower profile, breakwater width, height, length and direction, tetrapods. The red light on the north breakwater is not modelled, its position is not confirmed."
+  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). White round concrete light of 10 m with a gallery and a green light: https://ibiblio.org/lighthouse/krbusn.htm. Bend, quay and rubble slope of the breakwater follow the aerial view. Estimated: tower profile, heights, tetrapods."
 }

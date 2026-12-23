@@ -15,5 +15,5 @@
     129.106311,
     35.278981
   ],
-  "notes": "Canopy plan and place from OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright); lanes, 2010 remodelling and the 2019 split for free-flow lanes from https://namu.moe/w/%EB%B6%80%EC%82%B0TG. Heights, wave edge, colours and island places are estimated."
+  "notes": "Original geometry by scripts/gen-r5-tollgates-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Canopy outline from OpenStreetMap contributors (ODbL). Estimated: heights, edge profile, islands, gantries."
 }

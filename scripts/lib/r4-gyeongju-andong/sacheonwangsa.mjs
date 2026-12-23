@@ -6,15 +6,15 @@
 // without heads; one pair of flagpole stones. koreascience JAKO201527359533233: pagoda base of
 // stone frame and brick about 1.4 m high, small posts every 0.7 m, 1.1 m walkway round it; hall
 // base 1.3 m high. Estimated: side lengths, distances between the parts, the rebuilt height shown
-// (lower than the old one), which base stones survive, turtle and flagpole sizes. The place of the
-// west pagoda follows the 18 m square roof mapped there in OpenStreetMap (ODbL), read as its dig cover.
+// (lower than the old one), which base stones survive, turtle and flagpole sizes. The places of the two
+// pagodas, the hall and the two altar sites were read off an aerial view (viewed only, not stored).
 import { ball, block, both, groundOf, kit, place, shades } from './stone.mjs';
 import { addBox, addPolyFrustum, addTaperedBox, surface } from '../leveled-kit.mjs';
 
-export const ground = groundOf({ x0: -48, z0: -64, step: 16, lift: .5, rows: [ // terrain model above 54 m
-  [2.8, 3.3, 3.7, 3.6, 3.9, 4, 4.7], [1.6, 2.3, 2.9, 2.6, 3.5, 3.8, 3.7], [.9, 1.5, 1.7, 1.8, 2.5, 2.6, 2.6], [1, .7, .8, 1.5, 1.6, 1.6, 1.6],
-  [1.1, .3, .5, .7, .6, .6, .6], [.9, 0, -.6, -.5, -.5, -.5, -.5], [-.1, -.9, -1, -1, -1.1, -1, -1.4], [-.7, -1.3, -1.6, -1.1, -.9, -1.3, -2.4]] });
-export const PX = 18, HALL = -21, ALTAR = -38, GATE = 15, CW = 36, NORTH = -58, PH = .95, HH = .9;
+export const ground = groundOf({ x0: -48, z0: -64, step: 16, lift: 1, rows: [ // terrain model above 54 m
+  [3, 3.8, 4.2, 4.2, 4.1, 4.1, 5], [2, 2.8, 3.1, 3, 3.9, 3.9, 4.1], [.9, 1.8, 2, 2, 2.9, 3, 3], [1, 1, 1, 1.8, 2, 1.9, 1.9],
+  [1.1, .2, .8, 1, .9, .9, .8], [1, .1, -.2, -.1, -.1, -.1, -.2], [.2, -.9, -1.1, -1, -1.1, -1, -1.2], [-.8, -1.1, -1.1, -1, -1, -1.1, -2.3]] });
+export const PX = 21, HALL = -24.6, ALTAR = -45, AX = 21, GATE = 17, CW = 36, NORTH = -58, PH = .95, HH = .9;
 export const TURTLE = [[14, 22.2], [-9.5, 21.8]], POLE = [-25.5, 25];
 const GRASS = 0x88875f, BRICK = [0x8f7d6a, 0x86745f, 0x978471];
 
@@ -51,7 +51,7 @@ export function build() {
     for (const x of [-8.2, -4.9, -1.65, 1.65, 4.9, 8.2]) for (const z of [-5, -1.75, 1.75, 5]) if (Math.abs(x) > 2 || Math.abs(z) > 2) seat(x, y, HALL + z, 1);
     for (let i = 0; i < 5; i++) block(b, -2.6 + i * 1.3, y - .3, HALL - 1, 1.2, .5, .8, S.stone()); }
   // Two altar sites behind: nine holed stones each on a low turf step.
-  for (const s of [-1, 1]) { const x = s * 9.5, g = ground(x, ALTAR), P = both(L, { x, y: g, z: ALTAR }); addTaperedBox(P.b, -4.1, 4.1, -4.1, 4.1, -3.6, 3.6, -3.6, 3.6, -1.2, .3, GRASS);
+  for (const s of [-1, 1]) { const x = s * AX, g = ground(x, ALTAR), P = both(L, { x, y: g, z: ALTAR }); addTaperedBox(P.b, -4.1, 4.1, -4.1, 4.1, -3.6, 3.6, -3.6, 3.6, -1.2, .3, GRASS);
     for (const u of [-2.7, -.9, .9, 2.7]) for (const v of [-2.7, -.9, .9, 2.7]) if (S.r() < .85) { const c = S.stone(); addBox(P.b, u - .38, u + .38, .1, .44, v - .38, v + .38, c); addPolyFrustum(P.d, { cx: u, cz: v, y0: .43, y1: .445, r0: .13, r1: .11, sides: 7, hex: 0x4c473f }); }
   }
   // Corridor rows: base stones, thinner where the rail line and fields took them.
@@ -76,7 +76,7 @@ export function build() {
   // Pair of flagpole stones, holed for the bars that held the pole.
   { const P = both(L, { x: POLE[0], y: ground(...POLE), z: POLE[1] }); for (const s of [-1, 1]) { addTaperedBox(P.b, s * .56 - .2, s * .56 + .2, -.31, .31, s * .54 - .17, s * .54 + .17, -.27, .27, -.8, 2.25, 0xa69f8f); addTaperedBox(P.b, s * .54 - .17, s * .54 + .17, -.27, .27, s * .5 - .1, s * .5 + .1, -.2, .2, 2.25, 2.42, 0xaaa393); for (const y of [.5, 1.3, 2]) for (const f of [-1, 1]) P.d.pushQuad(0, [s * .55 + f * .195, y - .08, -.08], [s * .55 + f * .195, y - .08, .08], [s * .55 + f * .195, y + .08, .08], [s * .55 + f * .195, y + .08, -.08], 0x4b463e, [f, 0, 0]); } addBox(P.b, -.3, .3, -.6, .14, -.3, .3, 0x989182); }
   // Loose dressed stones gathered beside the hall, and the information board.
-  for (let i = 0; i < 12; i++) { const x = 17 + (i % 4) * 1.5 + S.r() * .4, z = -30 + Math.floor(i / 4) * 1.4 + S.r() * .3; block(place(b, { x, y: ground(x, z), z, ry: S.r() }), 0, -.3, 0, .7 + S.r() * .5, .55 + S.r() * .25, .5 + S.r() * .3, S.stone()); }
+  for (let i = 0; i < 12; i++) { const x = 17 + (i % 4) * 1.5 + S.r() * .4, z = -33 + Math.floor(i / 4) * 1.4 + S.r() * .3; block(place(b, { x, y: ground(x, z), z, ry: S.r() }), 0, -.3, 0, .7 + S.r() * .5, .55 + S.r() * .25, .5 + S.r() * .3, S.stone()); }
   { const x = 6.5, z = 21.5, P = both(L, { x, y: ground(x, z), z }); for (const s of [-1, 1]) addBox(P.b, s * 1.05 - .06, s * 1.05 + .06, -.6, 1.9, -.06, .06, 0x55504a); addBox(P.b, -1, 1, .75, 1.85, -.04, .04, 0x5f5a52); P.d.pushQuad(0, [-.92, .82, .05], [.92, .82, .05], [.92, 1.78, .05], [-.92, 1.78, .05], 0xcac6b9, [0, 0, 1]); for (let i = 0; i < 6; i++) P.d.pushQuad(0, [-.82, 1.6 - i * .1, .056], [-.1 + (i % 2) * .1, 1.6 - i * .1, .056], [-.1 + (i % 2) * .1, 1.63 - i * .1, .056], [-.82, 1.63 - i * .1, .056], 0x6e6a60, [0, 0, 1]); P.d.pushQuad(0, [.2, .95, .056], [.82, .95, .056], [.82, 1.65, .056], [.2, 1.65, .056], 0x9aa08a, [0, 0, 1]); }
   return L;
 }

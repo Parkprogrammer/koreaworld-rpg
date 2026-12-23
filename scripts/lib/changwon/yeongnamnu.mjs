@@ -1,4 +1,4 @@
-// Yeongnamnu: five by four bay raised hall, with a rear side pavilion and a lower one down a stepped corridor.
+// Yeongnamnu: five by four bay raised hall, with a side pavilion to its east and a lower one down a stepped corridor.
 import { addBox, addStrut, edge, GLOW } from '../leveled-kit.mjs';
 import { paljak, matbae, column, gyeja, turn } from './giwa.mjs';
 
@@ -53,7 +53,7 @@ export function yeongnamnu(L) {
   for (const z of zs) addBox(b, -hx, hx, F - .75, F - .3, z - .14, z + .14, 0x7a4b3a, 0, { bottom: true });
   addBox(b, -hx - 1, hx + 1, F - .3, F, -hz - 1, hz + 1, WOOD, 0, { bottom: true });
   for (let x = -hx - .7; x < hx + 1; x += .75) for (const s of [-1, 1]) addBox(d, x - .08, x + .08, F - .5, F - .3, s * (hz + .1), s * (hz + .96), 0x7a4b3a);
-  gyeja(L, [[-hx - .9, hz + .9], [hx + .9, hz + .9], [hx + .9, -4.4]], F);
+  gyeja(L, [[-hx - .9, hz + .9], [hx + .9, hz + .9], [hx + .9, -4.3]], F);
   gyeja(L, [[-hx - .9, hz + .9], [-hx - .9, 7]], F); gyeja(L, [[-hx - .9, 3.6], [-hx - .9, -hz - .9], [hx + .9, -hz - .9]], F);
   for (const [x, z] of rim(xs, zs)) column(b, x, z, F, T, .27, RED);
   for (const x of xs.slice(1, -1)) for (const z of [zs[1], zs[3]]) column(b, x, z, F, T + 1.2, .27, RED, 6);
@@ -71,21 +71,21 @@ export function yeongnamnu(L) {
   for (const s of [-1, 1]) { for (const [a, c] of [[-hx, hx]]) addBox(b, a + .3, c - .3, T - .24, T - .18, s * (hz + .2) - .05, s * (hz + .2) + .05, 0xffe2b0, GLOW, { bottom: true }); addBox(b, s * (hx + .2) - .05, s * (hx + .2) + .05, T - .24, T - .18, -hz + .3, hz - .3, 0xffe2b0, GLOW, { bottom: true }); }
 
   // Rear east pavilion (Neungpa) on tall posts, half of it closed rooms.
-  const nx = 16.9, nz = -13, Nx = span(nx - 4, nx + 4, 3), Nz = span(nz - 3.4, nz + 3.4, 2);
+  const nx = 18, nz = -6.2, Nx = span(nx - 4, nx + 4, 3), Nz = span(nz - 3.4, nz + 3.4, 2);
   addBox(b, nx - 4.9, nx + 4.9, -4, .55, nz - 4.3, nz + 4.3, 0xaea89d);
   for (const x of Nx) for (const z of Nz) column(b, x, z, .55, F - .25, .25, RED);
   addBox(b, nx - 4.7, nx + 4.7, F - .25, F, nz - 4.1, nz + 4.1, WOOD, 0, { bottom: true });
   for (const [x, z] of rim(Nx, Nz)) column(b, x, z, F, F + 2.55, .2, RED);
   frieze(L, nx, nz, 4, 3.4, Nx, Nz, F + 2.45, 1);
   doors(L, nx + 1.333 - 2.667, nx + 4, nz - 3.4, nz + 3.4, F, F + 2.45);
-  gyeja(L, [[nx - 2.2, nz + 4], [nx + 4.6, nz + 4], [nx + 4.6, nz - 4], [nx - 4.6, nz - 4], [nx - 4.6, nz + 4]], F, { h: .8 });
+  gyeja(L, [[nx - 4.6, nz + 1.9], [nx - 4.6, nz + 4], [nx + 4.6, nz + 4], [nx + 4.6, nz - 4], [nx - 4.6, nz - 4], [nx - 4.6, nz - 2]], F, { h: .8 });
   paljak(L, { cx: nx, cz: nz, ex: 5.7, ez: 5.1, gx: 3.4, y0: F + 3, y1: F + 5.9, lift: .5, bx: 4.1, bz: 3.5, yb: F + 3.45, nu: 8 });
   // Covered link from the hall to that pavilion.
-  addBox(b, hx + .8, nx - 2.2, F - .25, F - .02, -9.1, -4.4, WOOD, 0, { bottom: true });
-  for (const x of [10.6, 14.4]) for (const z of [-8.6, -5]) { column(b, x, z, -3, F + 2.1, .19, RED, 6); addBox(b, x - .35, x + .35, -4, .3, z - .35, z + .35, 0xaca69b); }
-  gyeja(L, [[hx + 1, -4.5], [nx - 2.3, -4.5], [nx - 2.3, -8.9]], F, { h: .8 });
-  for (const z of [-8.6, -5]) addBox(b, 9.6, 14.8, F + 2.1, F + 2.4, z - .1, z + .1, GREEN, 0, { bottom: true });
-  matbae(L, { x0: 9.7, x1: 15.2, cz: -6.8, ez: 2.6, y0: F + 2.1, y1: F + 3.5, bz: 1.8 });
+  addBox(b, hx + .8, nx - 4.6, F - .25, F - .02, -8.2, -4.4, WOOD, 0, { bottom: true });
+  for (const x of [11.6]) for (const z of [-7.8, -4.8]) { column(b, x, z, -3, F + 2.1, .19, RED, 6); addBox(b, x - .35, x + .35, -4, .3, z - .35, z + .35, 0xaca69b); }
+  for (const z of [-4.5, -8.1]) gyeja(L, [[hx + 1, z], [nx - 4.6, z]], F, { h: .8 });
+  for (const z of [-7.8, -4.8]) addBox(b, 9.6, 14, F + 2.1, F + 2.4, z - .1, z + .1, GREEN, 0, { bottom: true });
+  matbae(L, { x0: 9.7, x1: 13.8, cz: -6.3, ez: 2.4, y0: F + 2.1, y1: F + 3.5, bz: 1.8 });
 
   // Lower west pavilion (Chimnyu) at the end of the stepped corridor.
   const cx = -21.2, cz = 5.6, G = -3.6, f = -.7, Cx = span(cx - 3.7, cx + 3.7, 3), Cz = span(cz - 3, cz + 3, 2);
@@ -109,7 +109,7 @@ export function yeongnamnu(L) {
     }
     matbae(L, { x0: c - .1, x1: a + .2, cz, ez: 2.75, y0: y + .05, y1: y + 1.55, bz: 1.8 });
   }
-  turn(L, -4.3);
+  turn(L, -1.5);
 }
 
 /** Papered lattice doors round a closed room. */

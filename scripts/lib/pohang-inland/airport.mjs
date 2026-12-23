@@ -1,11 +1,11 @@
 // Pohang Gyeongju Airport passenger terminal, opened June 2002 (https://en.wikipedia.org/wiki/Pohang_Airport).
 // Plan: OpenStreetMap outline, a 98 m x 40 m street side hall and a 134 m x 35 m wing with splayed
-// ends toward the apron on the north. Estimated: heights, curved roofs, bays, canopy, two boarding
-// bridges, doors and colours. The street side stands 2 m higher than the middle of the model on the
+// ends toward the apron on the north. Roof colours, skylights, plant rooms and the place of
+// the two boarding bridges: aerial imagery (viewed only). Estimated: heights, curved roofs, bays, canopy, doors. The street side stands 2 m higher than the middle of the model on the
 // game terrain, so the floor sits at 2.3 m on a base wall.
 import { GLASS, GLOW, createLeveled, slab, edge, surface, tube, addBox, ringWall, grow, letters, quadUp, quadDown, lerp } from './shared.mjs';
 
-const WHITE = 0xd5d5d1, METAL = 0xaab1b5, SEAM = 0x8f979c, BASE = 0x9d9a93, PANEL = 0xbfc4c5, PANE = 0x4c6a7c, DARK = 0x4a5257, LIT = 0x43606f, SOFF = 0xc2c3bf;
+const WHITE = 0xd5d5d1, METAL = 0xaab1b5, SEAM = 0x8f979c, BASE = 0x9d9a93, PANEL = 0xbfc4c5, PANE = 0x4c6a7c, DARK = 0x4a5257, LIT = 0x43606f, SOFF = 0xc2c3bf, SLATE = 0x5d6c76;
 const F = 2.3, X0 = -48.6, X1 = 50.3, ZF = 31, ZE = 37.6, ZB = -2.4;
 const WING = [[-67.2, -37.2], [66.5, -36.7], [59.6, -2.4], [-55.3, -2.4]];
 const hall = z => { const t = (ZE - z) / (ZE - ZB + 1); return F + 9.6 + 6.4 * Math.sin(t * Math.PI * .62); };
@@ -18,14 +18,14 @@ export function build() {
   ringWall(b, grow(HALL, .35), -4, F, BASE); ringWall(b, grow(WING, .35), -8, F, BASE);
 
   // Roof shells: top, underside and edge fascia, standing seams up close.
-  const shell = (fy, xa, xb, z0, z1, n, seam) => {
+  const shell = (fy, xa, xb, z0, z1, n, seam, top = METAL) => {
     const P = (u, v, o) => { const z = lerp(z0, z1, v); return [lerp(xa(z), xb(z), u), fy(z) + o, z]; };
-    surface(b, (u, v) => P(u, v, .7), 1, n, METAL); surface(b, (u, v) => P(u, v, 0), 1, n, SOFF);
+    surface(b, (u, v) => P(u, v, .7), 1, n, top); surface(b, (u, v) => P(u, v, 0), 1, n, SOFF);
     for (let i = 0; i < n; i++) for (const u of [0, 1]) b.pushQuad(0, P(u, i / n, 0), P(u, i / n, .7), P(u, (i + 1) / n, .7), P(u, (i + 1) / n, 0), WHITE, [u ? 1 : -1, 0, 0]);
     for (const v of [0, 1]) b.pushQuad(0, P(0, v, 0), P(0, v, .7), P(1, v, .7), P(1, v, 0), WHITE, [0, 0, v ? 1 : -1]);
-    for (let i = 1; i < seam; i++) for (let k = 0; k < n; k++) { const u = i / seam, e = .0011; d.pushQuad(0, P(u - e, k / n, .74), P(u - e, (k + 1) / n, .74), P(u + e, (k + 1) / n, .74), P(u + e, k / n, .74), SEAM, [0, 1, 0]); }
+    for (let i = 1; i < seam; i++) for (let k = 0; k < n; k++) { const u = i / seam, e = .0009; d.pushQuad(0, P(u - e, k / n, .74), P(u - e, (k + 1) / n, .74), P(u + e, (k + 1) / n, .74), P(u + e, k / n, .74), top === METAL ? SEAM : 0x4e5c66, [0, 1, 0]); }
   };
-  shell(hall, () => X0 - 2.4, () => X1 + 2.4, ZB - 1, ZE, 9, 34);
+  shell(hall, () => X0 - 2.4, () => X1 + 2.4, ZB - 1, ZE, 9, 34, SLATE);
   shell(wing, z => wx(z, -1) - 1.6, z => wx(z, 1) + 1.6, -38.8, ZB, 5, 40);
 
   // Street front: tall glass wall between white columns, floor band, entrances.
@@ -53,12 +53,14 @@ export function build() {
   for (let i = 1; i < n; i += 2) { const x = X0 + (i + .5) * w; quadDown(b, x - 1.2, x + 1.2, ZE - 3.2, ZE - 2.9, hall(ZE - 3) - .02, 0xe6dfcf, GLOW); }
 
   for (let i = 0; i < 4; i++) addBox(b, X0 - 1, X1 + 1, F - .4 - .22 * i, F - .2 - .22 * i, ZE, ZE + .4 * (i + 1), i % 2 ? 0xa39f97 : 0xb1ada4);
-  // Skylight strip and plant units on the roofs.
-  for (let i = 0; i < 7; i++) { const x = -39 + i * 13.3, P = (u, z, o) => [x + u, hall(z) + .7 + o, z];
-    for (const o of [-1, 1]) b.pushQuad(GLASS, P(o * 3.6, 4, .1), P(o * 3.6, 11, .1), P(0, 11, 1.1), P(0, 4, 1.1), PANE, [o, 3, 0]);
-    for (const z of [4, 11]) b.pushTri(0, P(-3.6, z, 0), P(0, z, 1.1), P(3.6, z, 0), WHITE, [0, 0, z > 5 ? 1 : -1]);
-    for (const o of [-1, 1]) for (const z of [4, 6.3, 8.7, 11]) d.pushQuad(0, P(o * 3.6, z - .06, .13), P(o * 3.6, z + .06, .13), P(0, z + .06, 1.14), P(0, z - .06, 1.14), WHITE, [o, 3, 0]); }
-  for (const [x, w0] of [[-44, 5], [-8, 7], [36, 5]]) { const y = wing(-14); addBox(b, x - w0, x + w0, y, y + 2.6, -17, -11, 0xb9bcba); for (let k = 0; k < 4; k++) addBox(d, x - w0 + .5, x + w0 - .5, y + 1 + k * .35, y + 1.15 + k * .35, -17.06, -10.94, 0x858d92); }
+  // Seven long narrow skylights on the street side roof and two plant rooms between the roofs (aerial imagery).
+  for (let i = 0; i < 7; i++) { const x = 1.3 + (i - 3) * 12, n = 4, P = (u, t, o) => { const z = lerp(0, 20.5, t); return [x + u, hall(z) + .7 + o, z]; };
+    for (let k = 0; k < n; k++) for (const o of [-1, 1]) { const a = k / n, c = (k + 1) / n;
+      b.pushQuad(0, P(o * 1.05, a, -.2), P(o * 1.05, a, .35), P(o * 1.05, c, .35), P(o * 1.05, c, -.2), WHITE, [o, 0, 0]);
+      b.pushQuad(GLASS, P(o * 1.05, a, .35), P(o * 1.05, c, .35), P(0, c, 1.05), P(0, a, 1.05), 0x7d949c, [o, 1.5, 0]); }
+    for (const [t, g] of [[0, -1], [1, 1]]) { b.pushTri(0, P(-1.05, t, .35), P(0, t, 1.05), P(1.05, t, .35), WHITE, [0, 0, g]); b.pushQuad(0, P(-1.05, t, -.3), P(-1.05, t, .35), P(1.05, t, .35), P(1.05, t, -.3), WHITE, [0, 0, g]); }
+    for (let k = 1; k < 12; k++) for (const o of [-1, 1]) d.pushQuad(0, P(o * 1.06, k / 12 - .004, .37), P(o * 1.06, k / 12 + .004, .37), P(0, k / 12 + .004, 1.07), P(0, k / 12 - .004, 1.07), WHITE, [o, 1.5, 0]); }
+  for (const [x0, x1, z0] of [[-20.5, -2.5, -13.5], [.5, 10.5, -13.5], [10.5, 21.5, -14.6], [6, 15, -8.6]]) { const y = wing(z0), t = hall(ZB) + (z0 < -9 ? 1.5 : .9); addBox(b, x0, x1, y - .5, t, z0, ZB - 1.3, 0xb3bbbd); addBox(b, x0 - .15, x1 + .15, t, t + .18, z0 - .15, ZB - 1.15, 0xc6cbcb); for (let k = 0; k < 4; k++) addBox(d, x0 + 1, x1 - 1, t - 1.5 + k * .3, t - 1.36 + k * .3, z0 - .05, z0, 0x7d868b); }
 
   // End walls and gables follow the curved roofs.
   const flank = (pts, fy, cols, rows) => { for (let i = 0; i + 1 < pts.length; i++) {
@@ -89,8 +91,8 @@ export function build() {
     Q(b, s - .14, s + .14, F, tp, .22, WHITE); for (let k = 1; k < 4; k++) Q(d, s + v * k / 4 - .04, s + v * k / 4 + .04, F + 5.3, tp, 0, WHITE); Q(d, s, s + v, F + 7.4, F + 7.5, 0, WHITE);
   }
   // Two boarding bridges: fixed link, round pivot, sloping tunnel on wheels, cab.
-  for (const x of [-20, 24]) {
-    const y = F + 4.9, z0 = -37, zp = -45, t = [x - 13, y - 1, -62];
+  for (const [x, zp, tx, tz] of [[-41, -42, -48, -61], [15.5, -49, 5, -68]]) {
+    const y = F + 4.9, z0 = -37, t = [tx, y - 1, tz];
     addBox(b, x - 1.6, x + 1.6, y, y + 3, zp, z0, WHITE, 0, { bottom: true }); for (const s of [-1, 1]) b.pushQuad(GLASS, [x + s * 1.63, y + 1, zp + 1.8], [x + s * 1.63, y + 2.2, zp + 1.8], [x + s * 1.63, y + 2.2, z0 - .4], [x + s * 1.63, y + 1, z0 - .4], PANE);
     tube(b, [[x, -8, zp], [x, y, zp]], .5, METAL, { sides: 8 }); ringWall(b, Array.from({ length: 12 }, (_, i) => [x + 2.3 * Math.cos(i * Math.PI / 6), zp + 2.3 * Math.sin(i * Math.PI / 6)]), y - .2, y + 3.3, PANEL);
     for (const [k, dn] of [[y + 3.3, false], [y - .2, true]]) slab(b, Array.from({ length: 12 }, (_, i) => [x + 2.3 * Math.cos(i * Math.PI / 6), zp + 2.3 * Math.sin(i * Math.PI / 6)]), k, METAL, { down: dn });
@@ -108,6 +110,6 @@ export function build() {
   return L;
 }
 export const SITE = { at: [35.98412, 129.43403], er: 40, ring: [[-69, -63], [69, -63], [69, -2], [53, 0], [53, 39], [-51, 39], [-51, 0], [-69, -2]], dem: 27.6, h: 20.1, r: 82, near: 1500, night: 1,
-  coll: [[X0, X1, ZB, ZF, 16], { pts: WING, h: 13 }, ...[-20, 24].flatMap(x => [[x - .5, x + .5, -45.5, -44.5, 9]]), ...Array.from({ length: 8 }, (_, i) => { const x = +(X0 + i * 2 * 98.9 / 14).toFixed(1); return [x - .25, x + .25, 35.7, 36.3, 11]; })],
+  coll: [[X0, X1, ZB, ZF, 16], { pts: WING, h: 13 }, ...[[-41, -42], [15.5, -49]].map(([x, z]) => [x - .5, x + .5, z - .5, z + .5, 9]), ...Array.from({ length: 8 }, (_, i) => { const x = +(X0 + i * 2 * 98.9 / 14).toFixed(1); return [x - .25, x + .25, 35.7, 36.3, 11]; })],
   notes: 'Outline from OpenStreetMap (ODbL). Opening in June 2002 from https://en.wikipedia.org/wiki/Pohang_Airport. Heights, curved roofs, glazing bays, canopy, boarding bridges and colours are estimated.',
   note: '포항경주공항 터미널이 지도에 있는 실제 평면대로 서고, 도로 쪽 유리벽과 휘어진 지붕, 활주로 쪽 탑승교 두 개가 보입니다.' };

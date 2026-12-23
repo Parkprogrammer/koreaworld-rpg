@@ -1,6 +1,7 @@
-// Masan station: long white station house on the plaza side, hall raised over the tracks behind it.
-import { addBox, addStrut, edge, walls, ribbon, slab, GLASS, GLOW } from '../leveled-kit.mjs';
-import { panels, fin, parapet, plant, steps, poles, curtain, bands, rect } from './modern.mjs';
+// Masan station: white framed glass front on the plaza side with low wings, and a hall under a bowed metal roof over the tracks behind it.
+// Outlines and roof forms follow aerial views; heights, fronts and piers are estimated.
+import { addBox, addStrut, edge, walls, slab, surface, GLASS, GLOW } from '../leveled-kit.mjs';
+import { panels, fin, parapet, plant, steps, poles, curtain, bands, rect, sheet } from './modern.mjs';
 import { column, turn } from './giwa.mjs';
 
 const WHITE = 0xd4d3cd, GREY = 0xa3a9ab, STONE = 0xaea99e, FRAME = 0xbcc3c5, PANE = 0x5e7c8b, BLUE = 0x3f6a8e, WARM = 0xa8a190;
@@ -18,43 +19,40 @@ function name(b, x, y, z, size) {
 }
 
 export function masan(L) {
-  const { b, d } = L, low = -4, y0 = .45, B = 7, F = 23.4, lit = (c, f) => f === 0 ? c % 3 !== 1 : (c * 5 + f * 3) % 7 < 2;
-  // Two storey wings with window ribbons and white piers.
-  const W = { y0, floors: 2, h: 4.3, low, bay: 4.4, band: 1.25, wall: WHITE, pier: WHITE, pierW: .55, out: .45, glass: PANE, lit, frame: FRAME };
-  for (const [p, q] of [[[-12, F], [-29.5, F]], [[81.5, F - 1.2], [30, F - 1.2]], [[30, B], [81.5, B]], [[-29.5, B], [-18, B]]]) bands(L, edge(p, q, 1), W);
-  const top = y0 + 8.6;
-  for (const [x, s, f] of [[81.5, 1, F - 1.2], [-29.5, -1, F]]) { const e = edge([x, s > 0 ? B : f], [x, s > 0 ? f : B], 1); panels(L, e, 0, e.len, low, top, WHITE, { w: 2.6, h: 1.1 }); for (const y of [1.7, 6]) { e.quad(b, 5.4, 9.4, y, y + 2, .04, PANE, GLASS); fin(d, e, 7.3, 7.42, y, y + 2, .04, .1, FRAME); } }
-  parapet(b, rect(-29.5, -11.9, B, F), top, .9, WHITE); parapet(b, rect(29.9, 81.5, B, F - 1.2), top, .9, WHITE);
-  // Lower annex at the south west end.
-  const A = rect(-58.1, -29.4, 8, 17.8); walls(A, (e, i) => { if (i === 1) return; panels(L, e, 0, e.len, low, 5, 0xcac8c0, { w: 2.4, h: 1 }); const n = Math.round(e.len / 4.6); for (let k = 0; k < n; k++) { const s = e.len * (k + .5) / n; e.quad(b, s - 1.3, s + 1.3, 1.3, 3.4, .04, k % 3 ? PANE : WARM, k % 3 ? GLASS : GLOW); fin(d, e, s - .05, s + .05, 1.3, 3.4, .04, .1, FRAME); fin(b, e, s - 1.45, s + 1.45, 1.12, 1.3, 0, .16, GREY); } });
-  parapet(b, A, 5, .7, WHITE);
-  // Middle hall: glass front in a deep white frame, slim vertical blades, name on the roof.
-  const X0 = -12, X1 = 30, T = 14.4, Z = F + 1.8, e = edge([X1 - 1.2, Z - .9], [X0 + 1.2, Z - .9], 1);
+  const { b, d } = L, low = -4, y0 = .45, lit = (c, f) => f === 0 ? c % 3 !== 1 : (c * 5 + f * 3) % 7 < 2;
+  const W = { y0, floors: 2, h: 4.2, low, bay: 4.4, band: 1.25, wall: WHITE, pier: WHITE, pierW: .55, out: .45, glass: PANE, lit, frame: FRAME }, top = y0 + 8.4;
+  // Narrow wings in stepped sections with roof upstands.
+  const wing = (x0, x1, z0, z1, floors) => { const t = y0 + floors * 4.2; walls(rect(x0, x1, z0, z1), (e, i) => { if (i % 2 === 0) bands(L, e, { ...W, floors }); else { panels(L, e, 0, e.len, low, t, WHITE, { w: 2.4, h: 1.1 }); for (let f = 0; f < floors; f++) { const y = 1.7 + f * 4.2; e.quad(b, e.len / 2 - 1.6, e.len / 2 + 1.6, y, y + 1.9, .04, PANE, GLASS); fin(d, e, e.len / 2 - .05, e.len / 2 + .05, y, y + 1.9, .04, .1, FRAME); } } }); parapet(b, rect(x0, x1, z0, z1), t, .9, WHITE, 0x8d8878); };
+  wing(14.2, 21, 11, 18.4, 2); wing(21, 36.4, 9.4, 18.6, 2); wing(36.4, 48, 9.6, 18.4, 1); wing(48, 60, 9.6, 18.4, 1); wing(60, 84.3, 9, 18, 2); wing(-45.5, -30.8, 9.4, 18, 2); wing(-57.2, -45.5, 9.4, 18.2, 1);
+  // Front hall: glass set in a deep white frame, name on the roof edge, a glazed strip in the middle of the roof.
+  const X0 = -30.7, X1 = 14.1, B = 16, Z = 29, T = 14.4, e = edge([X1 - 1.2, Z - .9], [X0 + 1.2, Z - .9], 1), back = edge([X0, B], [X1, B], 1);
   e.quad(b, 0, e.len, low, y0, .1, STONE); curtain(L, e, 0, e.len, y0, 11.7, { step: 2.2, rows: 5, depth: 0, glass: 0x6b8c99, frame: FRAME, lit: (i, r) => r < 2 ? i % 4 !== 2 : r === 3 && i % 5 < 2, glow: WARM });
-  for (let i = 0; i <= 9; i++) { const s = .2 + (e.len - .4) * i / 9; fin(b, e, s - .16, s + .16, 5, 11.7, 0, .75, WHITE); }
-  for (const x of [X0, X1 - 1.2]) addBox(b, x, x + 1.2, low, T, B, Z, WHITE);
-  addBox(b, X0, X1, 11.7, T, Z - 1.6, Z, WHITE, 0, { bottom: true }); addBox(b, X0 + .01, X1 - .01, 11.95, 12.35, Z - .02, Z + .05, BLUE); addBox(b, X0, X1, 11.7, T - 1, B, B + .5, WHITE); addBox(b, X0, X1, T - 1, T - .9, B, Z - 1.5, 0x9b9d99);
-  // Track side of the ground floor: panelled wall with doors to the platforms.
-  const k = edge([-18, B - .02], [X1, B - .02], 1); panels(L, k, 0, k.len, low, 11.7, 0xc6c5be, { w: 3, h: 1.4 }); for (let i = 0; i < 8; i++) { const s = 3 + i * 6; k.quad(b, s - 1.5, s + 1.5, y0, 3.1, .04, i % 3 ? PANE : WARM, i % 3 ? GLASS : GLOW); fin(d, k, s - .05, s + .05, y0, 3.1, .04, .12, FRAME); fin(b, k, s - 1.8, s + 1.8, 3.1, 3.35, 0, .7, GREY); }
-  for (const x of [X0, X1]) { const s = x === X0 ? -1 : 1, f = edge([x, s > 0 ? B : Z], [x, s > 0 ? Z : B], 1); for (let y = 10; y < 14; y += 1.4) f.quad(d, 0, f.len, y, y + .05, .02, 0x9b9c98); }
-  addBox(b, 1, 17, T, T + .35, Z - 1.3, Z - .5, GREY); name(b, 2.7, T + .5, Z - .8, 3.4); for (const x of [3, 6.4, 9.6, 12.8, 15.6]) { addBox(b, x - .06, x + .06, T + .3, T + 3.8, Z - 1.06, Z - .96, GREY); addStrut(d, [x, T + 3.4, Z - 1], [x, T, Z - 3.2], .05, GREY); } for (const y of [1.2, 3.1]) addBox(b, 2.6, 16, T + y, T + y + .1, Z - 1.02, Z - .92, GREY);
-  // Entrance canopy across the hall with slender posts, then a lower one along the right wing.
+  for (let i = 0; i <= 10; i++) { const s = .2 + (e.len - .4) * i / 10; fin(b, e, s - .16, s + .16, 5, 11.7, 0, .75, WHITE); }
+  for (const x of [X0, X1 - 1.2]) addBox(b, x, x + 1.2, low, T, B, Z, WHITE); for (const x of [X0, X1]) { const s = x === X0 ? -1 : 1, f = edge([x, s > 0 ? B : Z], [x, s > 0 ? Z : B], 1); for (let y = 2; y < 14; y += 1.4) f.quad(d, 0, f.len, y, y + .05, .02, 0x9b9c98); }
+  addBox(b, X0, X1, 11.7, T, Z - 1.6, Z, WHITE, 0, { bottom: true }); addBox(b, X0 + .01, X1 - .01, 11.95, 12.35, Z - .02, Z + .05, BLUE); panels(L, back, 0, back.len, 8, T, WHITE, { w: 3, h: 1.4 });
+  parapet(b, rect(X0 + 1.2, X1 - 1.2, B + .1, Z - 1.6), T - .6, .6, WHITE, 0xc4c3bc, .5); addBox(b, -17.5, .5, T - .6, T - .35, B + 1.6, Z - 2.6, 0x7995a0, GLASS); for (let i = 0; i <= 9; i++) addBox(i % 3 ? d : b, -17.55 + i * 2, -17.45 + i * 2, T - .4, T - .25, B + 1.5, Z - 2.5, FRAME); plant(L, 8, 22, T - .6, 5, 3.4, 1.5);
+  addBox(b, -17.3, .7, T, T + .35, Z - 1.3, Z - .5, GREY); name(b, -14.6, T + .5, Z - .8, 3.4); for (const x of [-14.3, -10.9, -7.7, -4.5, -1.7]) { addBox(b, x - .06, x + .06, T + .3, T + 3.8, Z - 1.06, Z - .96, GREY); addStrut(d, [x, T + 3.4, Z - 1], [x, T, Z - 3.2], .05, GREY); } for (const y of [1.2, 3.1]) addBox(b, -14.7, -1.3, T + y, T + y + .1, Z - 1.02, Z - .92, GREY);
+  // Entrance canopy with slender posts, terrace and steps.
   addBox(b, X0 + 2, X1 - 2, 4.5, 5, Z - .9, Z + 5.2, WHITE, 0, { bottom: true }); addBox(b, X0 + 1.98, X1 - 1.98, 4.62, 4.86, Z + 5.18, Z + 5.26, BLUE);
-  for (let i = 0; i < 6; i++) { const x = X0 + 4 + i * 6.8; column(b, x, Z + 4.2, low, 4.5, .2, GREY, 8); addBox(b, x + 2.9, x + 3.9, 4.43, 4.48, Z + 2, Z + 2.3, WARM, GLOW, { bottom: true, top: false }); }
-  addBox(b, 33, 79, 3.7, 3.95, F - 1.2, F + 2.6, 0xc7cbca, 0, { bottom: true }); for (let i = 0; i < 8; i++) column(b, 34 + i * 6.3, F + 2.2, low, 3.7, .1, GREY, 6);
-  for (let i = 0; i <= 8; i++) fin(d, e, 6 + i * 3.2, 6.1 + i * 3.2, y0, 2.9, .02, .14, 0x6d7678);
-  addBox(b, X0 + 1, X1 - 1, low, y0, Z - 1, Z + 5.6, STONE); steps(b, X0 + 1, X1 - 1, Z + 5.6, y0, 2, 1, 0xb7b2a7, .4, .15); for (let i = 1; i < 14; i++) addBox(d, X0 + 1 + i * 2.85, X0 + 1.04 + i * 2.85, y0, y0 + .012, Z, Z + 5.6, 0x8f8a80); for (let i = 0; i < 20; i++) addBox(d, X0 + 3 + i * 1.95, X0 + 4.6 + i * 1.95, y0, y0 + .02, Z + 4.6, Z + 4.95, 0xb99c4c);
-  // Concourse over the tracks on piers that stand between them.
-  const CX0 = -34.9, CX1 = 15, C0 = -55, y1 = 7.2, y2 = 14; const C = rect(CX0, CX1, C0, B);
-  walls(C, (g, i) => { if (i === 2) { panels(L, g, 0, g.len, top - 1, y2, WHITE, { w: 3, h: 1.4 }); return; } g.quad(b, 0, g.len, y1 - 1.1, y1, 0, GREY); bands(L, g, { ...W, y0: y1, floors: 1, h: 5.4, low: y1, bay: 5.2, band: 1.5, lit: (c) => c % 3 === 1 }); fin(b, g, 0, g.len, y1 + 5.4, y2, -.25, .3, WHITE); fin(b, g, 0, g.len, y1 - .3, y1 - .02, 0, .3, GREY); });
-  parapet(b, C, y2, .8, WHITE, 0xa3a5a1); slab(b, C, y1 - 1.1, 0x8b8e8c, { down: true });
-  for (const z of [-45, -28.6, -12.2, 1]) { for (let i = 0; i < 6; i++) { const x = CX0 + 3 + i * 8.8; addBox(b, x - .45, x + .45, low, y1 - 2, z - .45, z + .45, 0xb6b4ac, 0, { top: false }); } addBox(b, CX0 + .5, CX1 - .5, y1 - 2.1, y1 - 1.05, z - .6, z + .6, 0xa9a8a1, 0, { bottom: true }); }
-  for (const z of [-45, -28.6, -12.2]) for (const x of [-22, -4.4]) addBox(b, x - 1.5, x + 1.5, y1 - 2.25, y1 - 2.12, z - .15, z + .15, WARM, GLOW, { bottom: true, top: false });
-  // Raised roof lights and machines.
-  for (const x of [-26, -10, 6]) { addBox(b, x - 4, x + 4, y2, y2 + 1.7, -46, -20, FRAME); for (const s of [-4.03, 4.03]) addBox(b, x + Math.min(s, s * .99), x + Math.max(s, s * .99), y2 + .5, y2 + 1.4, -45, -21, PANE, GLASS); for (let i = 1; i < 8; i++) addBox(d, x - 4.06, x + 4.06, y2 + .4, y2 + 1.76, -46 + i * 3.25 - .06, -46 + i * 3.25 + .06, GREY); }
-  plant(L, -24, -8, y2, 6, 5, 2.4); plant(L, -4, -6, y2, 5, 5, 2.4); plant(L, 9, 14, T - .9, 6, 4, 1.6); plant(L, 50, 14, top, 5, 5, 2); plant(L, 68, 14, top, 4, 4, 1.8);
-  // Lift core on the right of the concourse, reaching the ground.
-  addBox(b, 15, 19, low, y2 + 1.6, -4, 2.4, WHITE); addBox(b, 15.6, 18.4, .3, y2, -4.06, -3.96, PANE, GLASS); for (let i = 1; i < 9; i++) addBox(d, 14.96, 19.04, i * 1.6, i * 1.6 + .05, -4.08, 2.44, GREY, 0, { top: false });
-  poles(L, [36, 38.6, 41.2], 33, 10); for (const x of [-24, 48, 66]) { addBox(b, x - .07, x + .07, -1, 5, 31, 31.14, 0x6c7072); addBox(b, x - .6, x + .6, 5, 5.12, 30.9, 31.24, 0x6c7072); addBox(b, x - .5, x + .5, 4.95, 5, 30.95, 31.2, WARM, GLOW, { bottom: true }); }
+  for (let i = 0; i < 7; i++) { const x = X0 + 3.4 + i * 6.33; column(b, x, Z + 4.2, low, 4.5, .2, GREY, 8); if (i < 6) addBox(b, x + 2.7, x + 3.7, 4.43, 4.48, Z + 2, Z + 2.3, WARM, GLOW, { bottom: true, top: false }); }
+  for (let i = 0; i <= 8; i++) fin(d, e, 8 + i * 3.2, 8.1 + i * 3.2, y0, 2.9, .02, .14, 0x6d7678);
+  addBox(b, X0 + 1, X1 - 1, low, y0, Z - 1, Z + 5.6, STONE); steps(b, X0 + 1, X1 - 1, Z + 5.6, y0, 2, 1, 0xb7b2a7, .4, .15); for (let i = 1; i < 15; i++) addBox(d, X0 + 1 + i * 2.85, X0 + 1.04 + i * 2.85, y0, y0 + .012, Z, Z + 5.6, 0x8f8a80); for (let i = 0; i < 21; i++) addBox(d, X0 + 3 + i * 1.95, X0 + 4.6 + i * 1.95, y0, y0 + .02, Z + 4.6, Z + 4.95, 0xb99c4c);
+  // Hall over the tracks: bowed standing seam roof between two lower flat galleries, on piers between the tracks.
+  const H0 = -25.6, H1 = 5.8, C0 = -50, C1 = B, y1 = 7.2, E = 14.2, bow = 3.6, arc = u => [H0 - .6 + u * (H1 - H0 + 1.2), E + bow * (1 - (2 * u - 1) ** 2)];
+  const roof = (u, v) => [...arc(u), C0 - 1 + v * (C1 - C0 - 1)]; sheet(b, (u, v) => { const [x, y, z] = roof(u, v); return [x, y, z]; }, 14, 1, .4, 0xaab2b4, 0x90979a, WHITE);
+  for (let i = 1; i < 44; i++) { const z = C0 - 1 + i * (C1 - C0 - 1) / 44; for (let k = 0; k < 7; k++) { const p = arc(k / 7), q = arc((k + 1) / 7); d.pushQuad(0, [p[0], p[1] + .02, z], [q[0], q[1] + .02, z], [q[0], q[1] + .1, z + .05], [p[0], p[1] + .1, z + .05], 0x8d979a, [0, 1, .3]); } }
+  for (const z of [-1, 3, 7]) surface(b, (u, v) => { const p = arc(.05 + .9 * u); return [p[0], p[1] + .12, z - v * .7]; }, 10, 1, 0x6f7a7e); // snow rails and a walkway near the plaza end
+  const end = (z, s) => { const g = edge(s < 0 ? [H0, z] : [H1, z], s < 0 ? [H1, z] : [H0, z], 1); bands(L, g, { ...W, y0: y1, floors: 1, h: 5, low: y1, bay: 5.2, band: 1.4, lit: c => c % 3 === 1 }); for (let i = 0; i < 12; i++) { const p = arc(.02 + .96 * i / 12), q = arc(.02 + .96 * (i + 1) / 12); b.pushQuad(0, [p[0], y1 + 5, z], [p[0], p[1] - .3, z], [q[0], q[1] - .3, z], [q[0], y1 + 5, z], WHITE, [0, 0, s]); } }; end(C0, -1);
+  for (let i = 0; i < 12; i++) { const p = arc(.02 + .96 * i / 12), q = arc(.02 + .96 * (i + 1) / 12); b.pushQuad(0, [p[0], 8.6, C1 - 2.4], [p[0], p[1] - .3, C1 - 2.4], [q[0], q[1] - .3, C1 - 2.4], [q[0], 8.6, C1 - 2.4], WHITE, [0, 0, 1]); }
+  for (const [x, s] of [[H0, -1], [H1, 1]]) { const g = edge([x, s < 0 ? C1 : C0], [x, s < 0 ? C0 : C1], 1); g.quad(b, 0, g.len, y1 - 1, 10.6, 0, WHITE); curtain(L, g, 0, g.len, 11.6, E - .3, { step: 3, rows: 1, depth: 0, frame: FRAME }); g.quad(b, 0, g.len, 10.6, 11.6, .02, GREY); }
+  for (const [x0, x1, z0, z1] of [[H1, 15.6, C0, 3.2], [-37.2, H0, -53, 3.6]]) { walls(rect(x0, x1, z0, z1), (g, i) => { if (i === (x0 === H1 ? 3 : 1)) return; g.quad(b, 0, g.len, y1 - 1, y1, 0, GREY); bands(L, g, { ...W, y0: y1, floors: 1, h: 3.6, low: y1, bay: 5.2, band: 1.3, lit: c => c % 3 === 1 }); fin(b, g, 0, g.len, y1 - .3, y1 - .02, 0, .3, GREY); }); parapet(b, rect(x0, x1, z0, z1), y1 + 3.6, .7, WHITE, 0x8f8a7c); }
+  slab(b, rect(-37.2, 15.6, C0, 3.2), y1 - 1, 0x8b8e8c, { down: true });
+  for (const z of [-45, -28.6, -12.2, 1]) { for (let i = 0; i < 6; i++) { const x = -34 + i * 9.2; addBox(b, x - .45, x + .45, low, y1 - 2, z - .45, z + .45, 0xb6b4ac, 0, { top: false }); } addBox(b, -36.8, 15.2, y1 - 2, y1 - 1, z - .6, z + .6, 0xa9a8a1, 0, { bottom: true }); }
+  for (const z of [-45, -28.6, -12.2]) for (const x of [-22, -4.4]) addBox(b, x - 1.5, x + 1.5, y1 - 2.12, y1 - 2.02, z - .15, z + .15, WARM, GLOW, { bottom: true, top: false });
+  // Ground floor behind the front hall, with doors to the platforms.
+  const k = edge([X0, 4], [X1, 4], 1); panels(L, k, 0, k.len, low, y1 - 1, 0xc6c5be, { w: 3, h: 1.4 }); for (const x of [X0, X1]) { const s = x === X0 ? -1 : 1, f = edge([x, s > 0 ? 4 : B], [x, s > 0 ? B : 4], 1); f.quad(b, 0, f.len, low, 8.6, 0, 0xc6c5be); }
+  slab(b, rect(X0, X1, 4, B), 8.6, 0x8d8878); for (let i = 0; i < 8; i++) { const s = 3 + i * 5.4; k.quad(b, s - 1.5, s + 1.5, y0, 3.1, .04, i % 3 ? PANE : WARM, i % 3 ? GLASS : GLOW); fin(d, k, s - .05, s + .05, y0, 3.1, .04, .12, FRAME); fin(b, k, s - 1.8, s + 1.8, 3.1, 3.35, 0, .7, GREY); }
+  plant(L, 11, -20, y1 + 3.6, 3, 6, 1.6); plant(L, -32, -34, y1 + 3.6, 3, 5, 1.6); plant(L, 72, 13.5, top, 4, 3, 1.6); plant(L, 28, 14, top, 3, 3, 1.4);
+  poles(L, [36, 38.6, 41.2], 30, 10); for (const x of [-42, 30, 58]) { addBox(b, x - .07, x + .07, -1, 5, 27, 27.14, 0x6c7072); addBox(b, x - .6, x + .6, 5, 5.12, 26.9, 27.24, 0x6c7072); addBox(b, x - .5, x + .5, 4.95, 5, 26.95, 27.2, WARM, GLOW, { bottom: true }); }
   turn(L, -49);
 }

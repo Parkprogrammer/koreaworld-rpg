@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    129.2348967,
-    35.2184507
+    129.2333758,
+    35.2154314
   ],
-  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Shows the World Cup light of Daebyeon harbour as rebuilt in 2026: raised from 17 to 20 m, trophy design with gold outer supports (https://localsegye.co.kr/news/view/1065566083900504); round red tower with lantern, gallery and a ball around it (https://ibiblio.org/lighthouse/krbusn.htm), ball about 5 m on the east breakwater (https://www.busan.go.kr/news/storyreport/view?dataNo=66974). Estimated: exact spot (moved about 950 m to the breakwater seen in the terrain model), curve of the supports, green base ring, ball height and pattern, plaza."
+  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). World Cup light of Daebyeon harbour as rebuilt in 2026: 20 m, trophy design with gold outer supports (https://localsegye.co.kr/news/view/1065566083900504); round red tower with a ball (https://ibiblio.org/lighthouse/krbusn.htm, https://www.busan.go.kr/news/storyreport/view?dataNo=66974). Placed where aerial imagery shows the red light at the head of the east breakwater. Estimated: supports, base ring, ball pattern, deck height, tetrapods."
 }

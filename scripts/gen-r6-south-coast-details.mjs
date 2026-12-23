@@ -13,9 +13,13 @@ const BUILD = {
   'tongyeong-chungnyeolsa': ['chungnyeolsa', 'chungnyeolsa'],
   'geoje-windy-hill-windmill': ['windmill', 'windmill'],
 };
+// Both stand in one view of the old harbour town, so they draw in one call each.
+const ONE_DRAW = new Set(['tongyeong-dongporu', 'tongyeong-chungnyeolsa']);
 const ids = process.argv.slice(2);
 for (const id of ids.length ? ids : Object.keys(BUILD)) {
   if (!BUILD[id]) throw Error(`unknown id ${id}`);
   const [file, name] = BUILD[id], make = (await import(`./lib/r6-south-coast/${file}.mjs`))[name];
-  console.log(JSON.stringify(await exportLeveled(make(), id)));
+  const levels = make();
+  if (ONE_DRAW.has(id)) levels.b.flat = 'all';
+  console.log(JSON.stringify(await exportLeveled(levels, id)));
 }

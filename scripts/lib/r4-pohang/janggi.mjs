@@ -1,37 +1,37 @@
 // Janggi walled town: east gate, its half round outer wall and wall runs with
 // bastions along the ridge. x east, z south, true size.
 import { createLeveled, addBox, addPolyFrustum, mulberry32, surface, ribbon } from '../leveled-kit.mjs';
-import { tone } from './hanok.mjs';
+import { tone, place } from './hanok.mjs';
 
-// Ground heights (m) every 10 m, x -20..80, z -110..110, from the public DEM.
+// Ground heights (m) every 10 m, x -60..100, z -100..120, from the public DEM.
 const DEM = [
-  [87.8, 86.7, 86.2, 86.2, 86.3, 86.5, 86.4, 85.8, 84.8, 83.5, 82.1],
-  [89.1, 87.9, 87.2, 87.1, 87.6, 88.2, 88.5, 88.3, 87.7, 86.7, 85.3],
-  [90.2, 88.8, 87.8, 87.8, 88.4, 89.4, 90.1, 90.4, 89.9, 89.2, 88.1],
-  [91.0, 89.3, 88.3, 88.2, 88.9, 90.1, 91.1, 91.7, 91.4, 90.8, 90.0],
-  [91.2, 89.4, 88.4, 88.3, 89.0, 90.2, 91.2, 91.8, 91.8, 91.5, 90.7],
-  [91.5, 89.7, 88.8, 88.6, 89.0, 89.9, 90.7, 91.0, 91.1, 91.0, 90.5],
-  [92.1, 90.4, 89.4, 89.1, 89.0, 89.5, 89.9, 90.0, 89.9, 89.8, 89.5],
-  [92.3, 91.0, 90.1, 89.5, 89.1, 89.2, 89.3, 89.2, 88.8, 88.4, 87.8],
-  [92.5, 91.5, 90.7, 90.0, 89.2, 89.0, 88.9, 88.6, 87.8, 87.0, 86.0],
-  [92.8, 92.0, 91.3, 90.4, 89.4, 89.0, 88.7, 88.0, 86.9, 85.6, 84.3],
-  [93.2, 92.1, 91.4, 90.6, 89.8, 89.3, 88.6, 87.5, 86.2, 84.8, 83.0],
-  [93.8, 92.8, 91.8, 91.0, 90.3, 89.4, 88.1, 86.6, 85.0, 83.4, 81.7],
-  [94.7, 93.8, 92.7, 91.6, 90.7, 89.2, 87.3, 85.4, 83.4, 81.7, 80.2],
-  [95.7, 94.7, 93.4, 92.0, 90.5, 88.7, 86.5, 84.2, 82.0, 80.3, 78.9],
-  [96.8, 95.6, 94.2, 92.3, 90.0, 87.8, 85.4, 82.9, 80.9, 79.2, 77.7],
-  [97.6, 96.7, 95.0, 92.6, 89.6, 86.9, 84.3, 81.8, 80.0, 78.5, 76.7],
-  [98.7, 97.5, 95.4, 92.7, 89.4, 86.3, 83.5, 81.0, 79.3, 77.9, 76.3],
-  [99.8, 98.2, 95.6, 92.7, 89.4, 86.1, 83.0, 80.3, 78.7, 77.4, 76.1],
-  [100.8, 98.8, 95.9, 92.7, 89.4, 86.1, 82.9, 79.9, 78.1, 77.0, 76.1],
-  [101.6, 99.5, 96.5, 93.0, 89.4, 86.1, 82.9, 80.1, 78.3, 77.3, 76.5],
-  [102.3, 100.1, 97.1, 93.5, 89.7, 86.2, 83.2, 80.6, 79.0, 77.9, 77.1],
-  [102.9, 100.8, 97.7, 94.2, 90.3, 86.9, 83.8, 81.3, 79.7, 78.6, 77.8],
-  [103.6, 101.4, 98.4, 94.9, 91.3, 87.9, 85.0, 82.7, 81.2, 79.9, 78.6],
+  [94.4, 93.1, 91.8, 90.5, 89.1, 87.9, 87.2, 87.1, 87.6, 88.2, 88.5, 88.3, 87.7, 86.7, 85.3, 83.5, 81.2],
+  [95.5, 94.4, 93.1, 91.8, 90.2, 88.8, 87.8, 87.8, 88.4, 89.4, 90.1, 90.4, 89.9, 89.2, 88.1, 86.4, 84.2],
+  [96.4, 95.5, 94.1, 92.7, 91, 89.3, 88.3, 88.2, 88.9, 90.1, 91.1, 91.7, 91.4, 90.8, 90, 88.4, 86.2],
+  [97.1, 96.1, 94.7, 93, 91.2, 89.4, 88.4, 88.3, 89, 90.2, 91.2, 91.8, 91.8, 91.5, 90.7, 89.2, 86.9],
+  [97.4, 96.4, 95, 93.4, 91.5, 89.7, 88.8, 88.6, 89, 89.9, 90.7, 91, 91.1, 91, 90.5, 89, 86.9],
+  [97.2, 96.2, 94.9, 93.6, 92.1, 90.4, 89.4, 89.1, 89, 89.5, 89.9, 90, 89.9, 89.8, 89.5, 88.1, 86.4],
+  [96.7, 95.6, 94.4, 93.5, 92.3, 91, 90.1, 89.5, 89.1, 89.2, 89.3, 89.2, 88.8, 88.4, 87.8, 86.6, 85.4],
+  [96.2, 95.5, 94.5, 93.5, 92.5, 91.5, 90.7, 90, 89.2, 89, 88.9, 88.6, 87.8, 87, 86, 85, 84],
+  [96, 95.7, 94.9, 93.8, 92.8, 92, 91.3, 90.4, 89.4, 89, 88.7, 88, 86.9, 85.6, 84.3, 83.4, 82.4],
+  [96, 95.7, 95, 94.2, 93.2, 92.1, 91.4, 90.6, 89.8, 89.3, 88.6, 87.5, 86.2, 84.8, 83, 81.7, 80.5],
+  [96.1, 95.7, 95.1, 94.6, 93.8, 92.8, 91.8, 91, 90.3, 89.4, 88.1, 86.6, 85, 83.4, 81.7, 79.9, 78.4],
+  [96.4, 95.8, 95.3, 95.2, 94.7, 93.8, 92.7, 91.6, 90.7, 89.2, 87.3, 85.4, 83.4, 81.7, 80.2, 78, 76],
+  [96.8, 96.5, 96.3, 96.3, 95.7, 94.7, 93.4, 92, 90.5, 88.7, 86.5, 84.2, 82, 80.3, 78.9, 76.6, 74.3],
+  [97.4, 97.6, 97.5, 97.4, 96.8, 95.6, 94.2, 92.3, 90, 87.8, 85.4, 82.9, 80.9, 79.2, 77.7, 75.4, 73.1],
+  [98.5, 98.9, 98.8, 98.3, 97.6, 96.7, 95, 92.6, 89.6, 86.9, 84.3, 81.8, 80, 78.5, 76.7, 74.6, 72.3],
+  [99.8, 100.3, 100.5, 99.7, 98.7, 97.5, 95.4, 92.7, 89.4, 86.3, 83.5, 81, 79.3, 77.9, 76.3, 74, 71.8],
+  [101.1, 101.7, 101.9, 101.1, 99.8, 98.2, 95.6, 92.7, 89.4, 86.1, 83, 80.3, 78.7, 77.4, 76.1, 74, 71.6],
+  [102.7, 102.7, 102.7, 102.1, 100.8, 98.8, 95.9, 92.7, 89.4, 86.1, 82.9, 79.9, 78.1, 77, 76.1, 74.3, 72],
+  [104.2, 103.8, 103.5, 102.8, 101.6, 99.5, 96.5, 93, 89.4, 86.1, 82.9, 80.1, 78.3, 77.3, 76.5, 74.8, 72.7],
+  [105.4, 104.9, 104.3, 103.6, 102.3, 100.1, 97.1, 93.5, 89.7, 86.2, 83.2, 80.6, 79, 77.9, 77.1, 75.5, 73.3],
+  [106.1, 105.7, 105.4, 104.5, 102.9, 100.8, 97.7, 94.2, 90.3, 86.9, 83.8, 81.3, 79.7, 78.6, 77.8, 76.1, 74.2],
+  [106.7, 106.4, 106.2, 105.2, 103.6, 101.4, 98.4, 94.9, 91.3, 87.9, 85, 82.7, 81.2, 79.9, 78.6, 76.8, 75],
+  [107.1, 107.1, 106.9, 105.9, 104.3, 102.2, 99.3, 96.1, 92.7, 89.5, 86.7, 84.6, 83, 81.5, 79.6, 77.6, 75.8],
 ];
-export const Y0 = 91.8;
+export const Y0 = 91.85;
 export const ground = (x, z) => {
-  const u = Math.max(0, Math.min(9.999, (x + 20) / 10)), v = Math.max(0, Math.min(21.999, (z + 110) / 10)), i = u | 0, j = v | 0, f = u - i, g = v - j;
+  const u = Math.max(0, Math.min(15.999, (x + 60) / 10)), v = Math.max(0, Math.min(21.999, (z + 100) / 10)), i = u | 0, j = v | 0, f = u - i, g = v - j;
   return (DEM[j][i] * (1 - f) + DEM[j][i + 1] * f) * (1 - g) + (DEM[j + 1][i] * (1 - f) + DEM[j + 1][i + 1] * f) * g - Y0;
 };
 const STONE = 0xa39b8c, GRASS = 0x8a8a5c, EARTH = 0x9c8f72, H = 3.5, HALF = 2;
@@ -50,11 +50,11 @@ function run(pts, step, side = 1) {
   return out;
 }
 const off = (p, o) => [p.x + p.nx * o, p.z + p.nz * o];
-// Outward is east on every run. The road enters between the two gate ends.
-export const south = run([[5.5, -.2], [6, 20], [5, 45], [4, 75]], 3.8, -1);
-export const north = run([[5.5, -9.8], [6.5, -20], [10, -31], [19, -43], [32, -58]], 3.8, 1);
-export const arc = run(Array.from({ length: 13 }, (_, i) => { const a = (-98 + i * 9.4) / 180 * Math.PI; return [10 + 14.5 * Math.cos(a), 2 + 14.5 * Math.sin(a)]; }), 3, -1);
-arc.forEach((p, i) => { p.top = Math.min(p.top - 1.1, .9 + 1.6 - i * .12); });
+// Outward is south east on every run. Lines follow aerial imagery. The road enters between the two gate ends.
+export const south = run([[13.6, 4], [8.5, 21], [-9.5, 53.5], [-18.5, 70.5], [-40.5, 105.5]], 4.4, -1);
+export const north = run([[20.6, -5.2], [28, -10.4], [40.5, -23], [59, -45], [68.5, -59], [80.5, -78.5]], 4.4, 1);
+export const arc = run([[25.5, -6.5], [31, -2.5], [35, 2.2], [35.6, 7], [32, 13], [25.2, 20.4]], 3, -1);
+arc.forEach((p, i) => { p.top -= 1.3 + i * .08; });
 const ramp = r => r.forEach((p, i) => { const left = r.length - 1 - i; if (left < 3) p.top -= [2.6, 1.5, .5][left]; });
 ramp(south); ramp(north);
 
@@ -99,7 +99,7 @@ const sect = (r, o, sign = 1) => r.map(p => { const [x, z] = off(p, o * sign); r
 /** One wall run: stone face outside, walk on top, grassed bank inside. */
 function wall(L, r, { seed, from = 0 }) {
   const { b } = L;
-  face(L, sect(r, HALF), { seed });
+  face(L, sect(r, HALF), { seed, big: 1.24 });
   // Beside the gate the inner side is a stone face too.
   face(L, sect(r, HALF, -1).slice(0, from + 1), { seed: seed + 9, batter: .1 });
   for (let i = 0; i + 1 < r.length; i++) {
@@ -114,19 +114,23 @@ function wall(L, r, { seed, from = 0 }) {
   }
 }
 
+/** Turn of a run section: local x points outward, local z back along the run. */
+const turn = p => Math.atan2(-p.nz, p.nx);
 /** Flat end of a run at the gate: tall squared stones, thickness of the wall. */
 function gateEnd(L, p, dir, seed, inner = -HALF) {
-  const { b, d } = L, rng = mulberry32(seed), z = p.z + dir * .02, lo = ground(p.x, p.z) - 1.6, top = p.top + .02;
-  const [a, c] = [off(p, inner)[0], off(p, HALF + .55)[0]].sort((u, v) => u - v);
-  b.pushQuad(0, [a, lo, z], [c, lo, z], [c - .5, top, z], [a, top, z], 0x6f695f, [0, 0, dir]);
-  let y = ground(p.x, p.z) - .3;
-  for (let r = 0; y < top - .1; r++) { const h = [.95, .85, .8, .7, .55][r] ?? .5, y1 = Math.min(top, y + h), n = r % 2 ? 3 : 2; for (let i = 0; i < n; i++) { const w = (c - .5 * (y / 4 + .3) - a) / n; b.pushQuad(0, [a + i * w + .02, y + .02, z + dir * .06], [a + (i + 1) * w - .02, y + .02, z + dir * .06], [a + (i + 1) * w - .02, y1 - .02, z + dir * .06], [a + i * w + .02, y1 - .02, z + dir * .06], tone(0xada697, .92 + rng() * .14), [0, 0, dir]); } y = y1; }
-  // Door pivot stone and threshold post seat at the foot.
-  const g = ground(p.x, p.z + dir * .5); addBox(b, p.x - .5, p.x + .5, g - .6, g + .32, Math.min(z, z + dir * .75), Math.max(z, z + dir * .75), 0xb4ad9f); addPolyFrustum(d, { cx: p.x, cz: z + dir * .42, y0: g + .32, y1: g + .335, r0: .16, r1: .16, sides: 10, hex: 0x5d574e });
+  const { b, d } = L, rng = mulberry32(seed), z = dir * .02, foot = ground(p.x, p.z), lo = foot - 1.6, top = p.top + .02, a = inner, c = HALF + .55;
+  place(L, { x: p.x, z: p.z, ry: turn(p) }, () => {
+    b.pushQuad(0, [a, lo, z], [c, lo, z], [c - .5, top, z], [a, top, z], 0x6f695f, [0, 0, dir]);
+    let y = foot - .3;
+    for (let r = 0; y < top - .1; r++) { const h = [.95, .85, .8, .7, .55][r] ?? .5, y1 = Math.min(top, y + h), n = r % 2 ? 3 : 2; for (let i = 0; i < n; i++) { const w = (c - .5 * ((y - foot) / 4 + .3) - a) / n; b.pushQuad(0, [a + i * w + .02, y + .02, z + dir * .06], [a + (i + 1) * w - .02, y + .02, z + dir * .06], [a + (i + 1) * w - .02, y1 - .02, z + dir * .06], [a + i * w + .02, y1 - .02, z + dir * .06], tone(0xada697, .92 + rng() * .14), [0, 0, dir]); } y = y1; }
+    // Door pivot stone and threshold post seat at the foot.
+    addBox(b, -.5, .5, foot - .6, foot + .32, Math.min(z, z + dir * .75), Math.max(z, z + dir * .75), 0xb4ad9f); addPolyFrustum(d, { cx: 0, cz: z + dir * .42, y0: foot + .32, y1: foot + .335, r0: .16, r1: .16, sides: 10, hex: 0x5d574e });
+  });
 }
 
 /** Square bastion standing out from the wall at section i. */
-export const BAST = [[south, 14, 4.6, 3.6], [north, 10, 5.4, 3.8]];
+export const near = (r, x, z) => r.reduce((m, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(r[m].x - x, r[m].z - z) ? i : m, 0);
+export const BAST = [[south, near(south, -11, 56.5), 9, 4.2], [north, near(north, 61.5, -48.5), 5.6, 3.6]];
 function bastion(L, r, i, out, half, seed) {
   const p = r[i], tx = p.nz, tz = -p.nx, C = (u, o) => ({ x: p.x + tx * u + p.nx * o, z: p.z + tz * u + p.nz * o }), top = p.top + .06;
   const line = [[-half, HALF - .3], [-half, HALF + out], [half, HALF + out], [half, HALF - .3]].map(a => C(...a));
@@ -141,11 +145,12 @@ function bastion(L, r, i, out, half, seed) {
 }
 
 /** Stone stairs up the inside of the north wall beside the gate. */
-export const STAIR = { x1: 3.5, x0: 1.7, z0: -20.4, n: 9, run: .62 };
 function stairs(L) {
-  const { x0, x1, z0, n, run: t } = STAIR, top = north[1].top + .1, g = ground(2.6, z0 + n * t) - .1;
-  for (let i = 0; i < n; i++) addBox(L.b, x0, x1, g - 1.6, g + (top - g) * (i + 1) / n, z0 + (n - 1 - i) * t, z0 + (n - i) * t, i % 2 ? 0xaba496 : 0xa19a8b);
-  addBox(L.b, x0, x1 + .3, g - 1.6, top, z0 - 1.6, z0, 0xa79f90);
+  const p = north[3], n = 9, t = .62, at = off(p, -3), top = p.top + .1, g = ground(...off(p, -5)) - .1;
+  place(L, { x: at[0], z: at[1], ry: turn(p) }, () => {
+    for (let i = 0; i < n; i++) addBox(L.b, -.9, .9, g - 1.6, g + (top - g) * (i + 1) / n, (n - 1 - i) * t, (n - i) * t, i % 2 ? 0xaba496 : 0xa19a8b);
+    addBox(L.b, -.9, 1.2, g - 1.6, top, -1.6, 0, 0xa79f90);
+  });
 }
 
 export function janggi() {
@@ -164,8 +169,8 @@ export function janggi() {
     ring.forEach((_, i) => b.pushTri(0, lay[3][i], lay[3][(i + 1) % 7], [p.x, y + 1.08, p.z], 0x979184, [0, 1, 0])); }
   BAST.forEach((a, k) => bastion(L, ...a, 40 + k * 10)); stairs(L);
   // Rubble where the runs fade into the ground.
-  for (const r of [south, north, arc]) { const p = r.at(-1); for (let i = 0; i < 16; i++) { const a = rng() * 6.28, q = 1 + rng() * 3.4, x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, s = .22 + rng() * .35; if (r === arc && x < 21.6) continue; const g = ground(x, z); addPolyFrustum(i % 2 ? b : d, { cx: x, cz: z, y0: g - .4, y1: g + s * .8, r0: s, r1: s * .55, sides: 5, hex: tone(STONE, .88 + rng() * .24), angleOff: a }); } }
+  for (const r of [south, north, arc]) { const p = r.at(-1); for (let i = 0; i < 16; i++) { const a = rng() * 6.28, q = 1 + rng() * 3.4, x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, s = .22 + rng() * .35; if (r === arc && x < 24) continue; const g = ground(x, z); addPolyFrustum(i % 2 ? b : d, { cx: x, cz: z, y0: g - .4, y1: g + s * .8, r0: s, r1: s * .55, sides: 5, hex: tone(STONE, .88 + rng() * .24), angleOff: a }); } }
   // Blank site board at the inner side of the gate.
-  { const x = -1.5, z = -11.6, g = ground(x, z); for (const s of [-.9, .9]) addBox(b, x + s - .06, x + s + .06, g - .5, g + 2, z - .06, z + .06, 0x6b5440); addBox(b, x - 1.05, x + 1.05, g + .85, g + 1.9, z - .05, z + .05, 0x7a6048); addBox(b, x - .95, x + .95, g + .95, g + 1.8, z + .05, z + .07, 0xc9c4b4); addBox(d, x - 1.2, x + 1.2, g + 2, g + 2.1, z - .25, z + .25, 0x6b5440); }
+  { const x = 2.6, z = 13.5, g = ground(x, z); for (const s of [-.9, .9]) addBox(b, x + s - .06, x + s + .06, g - .5, g + 2, z - .06, z + .06, 0x6b5440); addBox(b, x - 1.05, x + 1.05, g + .85, g + 1.9, z - .05, z + .05, 0x7a6048); addBox(b, x - .95, x + .95, g + .95, g + 1.8, z + .05, z + .07, 0xc9c4b4); addBox(d, x - 1.2, x + 1.2, g + 2, g + 2.1, z - .25, z + .25, 0x6b5440); }
   return L;
 }

@@ -15,5 +15,5 @@
     129.29694,
     35.512606
   ],
-  "notes": "Research campus block in the Ulsan Techno industrial complex, on the C shaped plan with a lecture hall wedge mapped in OpenStreetMap (ODbL) near 35.5126, 129.2969, about 270 m south of the old point. Five floors, facade, entrance, roof units and colours are estimated."
+  "notes": "Original geometry by scripts/gen-r5-industry-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Place from OpenStreetMap contributors (ODbL); the map outline is skewed, so the blocks follow the aerial view. Estimated: floor counts, heights, facades, entrance, colours."
 }

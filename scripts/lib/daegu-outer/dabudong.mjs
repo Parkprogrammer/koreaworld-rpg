@@ -1,16 +1,16 @@
 // Dabudong war memorial hall, Gasan: a hall built in the shape of a tank, with tanks, a
-// jet on a stand and a memorial stele in the yard inside the loop road.
-// Outline, position and the 6.5 m body height: map footprint (OpenStreetMap, ODbL). The
+// jet on a stand and a memorial stele in the terraced yard north and east of it.
+// Position, direction, body size and the places of the jet and tanks: aerial view. The 6.5 m body height is estimated. The
 // tank shape is general knowledge, not read from a drawing; turret, gun, openings, colours and exhibits are estimated.
-// Frame: true axes, x east, z south, origin in the middle of the hall.
+// Frame: front toward -z (turned by the placement), origin in the middle of the hall.
 import { createLeveled, addBox, addTaperedBox, addPolyFrustum, addStrut, ribbon, slab, tube, walls, edge, GLASS, GLOW } from '../leveled-kit.mjs';
 import { place, boxPts, tone } from './hanok.mjs';
 import { write, textWidth } from './letters.mjs';
 
 const OLIVE = 0x8f927b, OLIVE2 = 0x7d806b, TRACK = 0x5b5e53, STEEL = 0x6b7062, CONC = 0xa8a498, GRAN = 0xb3aea3, GL = 0x55707a, LIT = 0xaaa68f, DARK = 0x3a3e39, ARMY = 0x59624a;
-export const RING = [[-7.7, 14], [-7.7, -3.4], [-11.3, -4.4], [-7.2, -12.2], [8.1, -7.6], [8.4, 14]];
+export const RING = [[-6.8, 13.4], [-6.8, -4], [-7.4, -5], [-7.2, -10.6], [7.2, -10.6], [7, 13.4]];
 const MID = [-.6, 1.6], inset = (r, k) => r.map(([x, z]) => { const l = Math.hypot(x - MID[0], z - MID[1]); return [x - (x - MID[0]) / l * k, z - (z - MID[1]) / l * k]; });
-const T = { x: -.4, z: 2.6, ry: -.32 }; // turret, aimed along the front
+const T = { x: 0, z: 4, ry: 0 }; // turret, aimed along the front
 
 /** Ring wall leaning from one outline to another. */
 function band(b, r0, y0, r1, y1, hex) { r0.forEach((p, i) => { const q = r0[(i + 1) % r0.length], s = r1[(i + 1) % r0.length], t = r1[i], n = [(p[0] + q[0]) / 2 - MID[0], .3, (p[1] + q[1]) / 2 - MID[1]]; const e = [q[1] - p[1], p[0] - q[0]], k = e[0] * n[0] + e[1] * n[2] > 0 ? 1 : -1; b.pushQuad(0, [p[0], y0, p[1]], [q[0], y0, q[1]], [s[0], y1, s[1]], [t[0], y1, t[1]], hex, [e[0] * k, Math.hypot(...e) * .3, e[1] * k]); }); }
@@ -51,8 +51,8 @@ export function dabudong() {
   // Front: glass doors under the overhang, name on a stone beam, low steps.
   const A = low[3], B = low[4], e0 = edge(A, B, 1), F0 = e0.p(0, 0, 1)[2] < e0.p(0, 0)[2] ? e0 : edge(A, B, -1), m = F0.len / 2;
   F0.quad(b, m - 3.2, m + 3.2, .5, 3.1, .05, GL, GLASS); F0.quad(b, m - 1.4, m + 1.4, .55, 2.7, .08, LIT, GLOW); for (const s of [-3.2, -1.4, 0, 1.4, 3.2]) F0.bar(d, m + s - .05, m + s + .05, .5, 3.1, .05, .14, DARK); F0.bar(b, m - 3.4, m + 3.4, 3.1, 3.4, 0, .5, OLIVE2);
-  for (let i = 0; i < 3; i++) F0.bar(b, m - 3 - i * .3, m + 3 + i * .3, -.6, .5 - i * .17, 0, 1.1 + i * .32, tone(GRAN, 1 - i * .04));
-  for (const s of [-5.4, 5.4]) { F0.bar(b, m + s - .35, m + s + .35, -.6, 3.4, 0, .7, OLIVE); }
+  for (let i = 0; i < 3; i++) F0.bar(b, m - 3 - i * .3, m + 3 + i * .3, -1.7, .5 - i * .17, 0, 1.1 + i * .32, tone(GRAN, 1 - i * .04));
+  for (const s of [-5.4, 5.4]) { F0.bar(b, m + s - .35, m + s + .35, -1.7, 3.4, 0, .7, OLIVE); }
   { const f = inset(RING, -.25), e = edge(f[3], f[4], 1), g = e.p(0, 0, 1)[2] < e.p(0, 0)[2] ? e : edge(f[3], f[4], -1), name = '다부동전적기념관', size = 1.05, tw = textWidth(name, size, .2);
     g.bar(b, g.len / 2 - tw / 2 - .6, g.len / 2 + tw / 2 + .6, 3.7, 5.25, -.6, .06, 0xc4bfb2); write(b, g, name, { s: g.len / 2 + tw / 2, y: 3.95, size, gap: .2, dir: -1, o: .075, hex: 0x34382f }); }
   // Turret, mantlet and gun on the roof.
@@ -69,8 +69,8 @@ export function dabudong() {
     for (let i = 0; i < 4; i++) { const z = 2 + i * .7; for (const s of [-1, 1]) addStrut(d, [s * 4.3, 8.7, z], [s * 4.3, 9.3, z], .025, DARK); } for (const s of [-1, 1]) addStrut(d, [s * 4.3, 9.3, 2], [s * 4.3, 9.3, 4.1], .025, DARK);
   });
   // Yard inside the loop road: tanks, jet on a stand, stele, flags.
-  tank(L, { x: -20.4, y: 1.3, z: 1, ry: -.25 }, ARMY); tank(L, { x: -14.6, y: .85, z: 1.6, ry: -.25 }, 0x6d6f56);
-  place(L, { x: -17.6, y: 1.75, z: -14, ry: -.5 }, ({ b, d }) => {
+  tank(L, { x: 22.2, y: -2.6, z: -21.9, ry: -1.4 }, ARMY); tank(L, { x: 22.2, y: -1.7, z: -13.6, ry: -1.4 }, 0x6d6f56);
+  place(L, { x: 19.8, y: -3.6, z: -35.5, ry: .1 }, ({ b, d }) => {
     addBox(b, -1.1, 1.1, -.9, .5, -1.5, 1.5, GRAN); addTaperedBox(b, -.4, .4, -.7, .9, -.22, .22, -.5, .5, .5, 3.4, CONC);
     const G = 0xa7adb0, G2 = 0x8b9296, Y = v => 4 - v * .1, R = [.2, .42, .6, .66, .66, .6, .5, .42], pts = [-5.4, -4.6, -3.2, -1.4, .6, 2.6, 4.2, 5.2].map(z => [0, Y(z), z]);
     tube(b, pts, t => R[Math.round(t * 7)], G, { sides: 8 });
@@ -79,11 +79,11 @@ export function dabudong() {
     b.pushQuad(0, [0, 4.2, 2.7], [0, 5.9, 4.7], [0, 5.9, 5.5], [0, 3.9, 5], G, [1, 0, 0]); addTaperedBox(b, -.36, .36, -3.4, -1, -.2, .2, -2.9, -1.6, 4.6, 5.12, 0x3f5560);
     d.pushQuad(0, [-.17, 4.38, -5.42], [.17, 4.38, -5.42], [.17, 4.7, -5.42], [-.17, 4.7, -5.42], 0x222527, [0, 0, -1]);
   });
-  { const x = -17.4, z = 13.4, y = .8; // stele on three granite steps
+  { const x = -10, z = -26.6, y = -1.7; // stele on three granite steps
     for (let i = 0; i < 3; i++) addBox(b, x - 3 + i * .55, x + 3 - i * .55, y - 2 + (i ? 1.8 : 0), y + .28 * (i + 1), z - 2.4 + i * .5, z + 2.4 - i * .5, tone(GRAN, .94 + i * .04));
     for (const s of [-1, 1]) addTaperedBox(b, x + (s < 0 ? -1.15 : .2), x + (s < 0 ? -.2 : 1.15), z - .65, z + .65, x + (s < 0 ? -.7 : .16), x + (s < 0 ? -.16 : .7), z - .38, z + .38, y + .84, y + 10.2 + s * .5, 0xbab5aa); addBox(b, x - .2, x + .2, y + .84, y + 7.6, z - .3, z + .3, 0x77736a);
     addBox(b, x - .95, x + .95, y + 1.6, y + 3, z - .82, z - .6, 0x4c4f4a, 0, { bottom: true }); for (let i = 0; i < 4; i++) d.pushQuad(0, [x - .75, y + 1.8 + i * .3, z - .83], [x + .75, y + 1.8 + i * .3, z - .83], [x + .75, y + 1.86 + i * .3, z - .83], [x - .75, y + 1.86 + i * .3, z - .83], 0xb9b4a4, [0, 0, -1]);
     for (let i = 1; i < 7; i++) for (const s of [-1, 1]) d.pushQuad(0, ...[[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, c]) => { const v = i * 1.35 + c * .03, k = v / 9.4; return [x + s * (.67 - k * .24) + a * (.47 - k * .2), y + .84 + v, z - .66 + k * .27]; }), 0x8d887d, [0, 0, -1]); }
-  for (let i = 0; i < 3; i++) { const x = -11.8, z = -2 + i * 2.2 + 8; addStrut(b, [x, -.5, z], [x, 8.5, z], .055, 0xc4c6c4); addBox(b, x - .3, x + .3, -.8, .9, z - .3, z + .3, GRAN); addPolyFrustum(d, { cx: x, cz: z, y0: 8.5, y1: 8.68, r0: .1, r1: .04, sides: 6, hex: 0xc6a24a }); }
-  return { L, coll: [{ pts: RING.map(p => p.map(v => +v.toFixed(2))), h: 6.5 }, ...[[-20.4, 1], [-14.6, 1.6]].map(([x, z]) => ({ pts: boxPts({ x, z, ry: -.25 }, -1.9, 1.9, -3.5, 3.5), h: 3.6 })), [-18.8, -16.4, -15.6, -12.4, 4], [-20.4, -14.4, 11, 15.8, 6]], poly: [[-11.6, -4.6], [-7.5, -14], [9, -10], [9, 15], [-8.2, 15], [-8.2, -2.8]] };
+  for (let i = 0; i < 3; i++) { const x = -11.8, z = -18 + i * 2.2; addStrut(b, [x, -1, z], [x, 7.6, z], .055, 0xc4c6c4); addBox(b, x - .3, x + .3, -1.8, .1, z - .3, z + .3, GRAN); addPolyFrustum(d, { cx: x, cz: z, y0: 7.6, y1: 7.78, r0: .1, r1: .04, sides: 6, hex: 0xc6a24a }); }
+  return { L, coll: [{ pts: RING.map(p => p.map(v => +v.toFixed(2))), h: 6.5 }, ...[[22.2, -21.9], [22.2, -13.6]].map(([x, z]) => ({ pts: boxPts({ x, z, ry: -1.4 }, -1.9, 1.9, -3.5, 3.5), h: 1 })), [18.6, 21, -36.9, -34.1, 1], [-13, -7, -29, -24.2, 5]], poly: [[-8.4, 14.8], [-8.4, -13], [8.4, -13], [8.4, 14.8]] };
 }

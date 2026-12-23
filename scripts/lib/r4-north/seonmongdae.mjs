@@ -3,8 +3,8 @@
 // veranda carried on extra posts along the front like a raised floor; a gate building six bays long
 // with an upper room over the gate in the middle, heated rooms and a kitchen on both sides.
 // The pavilion stands on its OpenStreetMap outline (ODbL, 10.4 by 6.6 m) on the river bank. Estimated:
-// that this mapped outline is the pavilion, the place of the gate building (not mapped), heights, bay
-// widths, roof forms, rock shapes, steps and walls.
+// that this mapped outline is the pavilion, heights, bay
+// widths, roof forms (place and turn of the gate building follow an aerial view), rock shapes, steps and walls.
 // Local frame: z toward the river (north-north-east), x to the west; y = 0 at 89.7 m.
 import { createLeveled, addBox, addPolyFrustum, addKoreanPine, edge } from '../leveled-kit.mjs';
 import { C, giwaRoof, balustrade, steps, tone, masonry, outEdges, body, rock, noise } from './hanok.mjs';
@@ -13,7 +13,7 @@ import { place, tileWall, wing, room, board, heights, line } from './parts.mjs';
 export const RY = 2.686;
 export const ground = heights(-12, -8, 4, [
   [4.6, 4, 3.4, 2.8, 2.6, 2.2, 0, 0, -.2, -.7, -1.2, -1.9], [3.3, 2.7, 2.6, 2.4, 0, 0, -.2, -.6, -1.1, -1.7, -2.3, -2.9], [2.5, 2.4, 0, 0, -.2, -.6, -1, -1.5, -2, -2.6, -3.2, -3.9], [-.2, 0, -.2, -.5, -1, -1.4, -1.9, -2.4, -2.9, -3.5, -4.2, -4.9], [-.4, -.6, -.8, -1.2, -1.7, -2.1, -2.6, -3.2, -3.7, -3.8, -4.9, -5.8]]);
-export const GATE = { x: 14.9, z: 2.6 };
+export const GATE = { x: 18.4, z: 3.1, ry: .77 };
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .86, metal: 0 }, emissive: [.95, .74, .44], seed: 7 }), { b, d } = L, W = tone(C.wood, .9), n = noise(4);
   place(L, { ry: RY }, () => {
@@ -37,7 +37,7 @@ export function build() {
     place(L, { x: 4.55, z: .1, ry: Math.PI / 2 }, () => { steps(b, -.7, .7, 0, 4.2, -.9, 3.1, 11, 0xa39b8c); for (const s of [-1, 1]) b.pushQuad(0, [s * .72, -3, 0], [s * .72, -3, 4.3], [s * .72, -.75, 4.3], [s * .72, 3, 0], 0x938b7d); });
     // Gate building: low wings with a two-storey gate bay between them.
     place(L, GATE, () => { const y = -.1;
-      for (const s of [-1, 1]) place(L, { x: s * 3.95 }, () => { room(L, { bays: s < 0 ? 3 : 2, w: 5.2, z: 2.5, y, deep: -6.4, h: 2.25, r: .12, out: [.3, .45], sides: { front: s < 0 ? ['window', 'plaster', 'window'] : ['plaster', 'window'], back: s < 0 ? ['door', 'door', 'plaster'] : ['plank', 'open'], left: 'plaster', right: 'plaster' } }); wing(L, 3.25, 2.05, y + 2.2, 1.3, { kind: 'matbae', nu: 2, wx: 2.6, wz: 1.3, gap: .5, ribW: .09, rafters: .8 }); });
+      for (const s of [-1, 1]) place(L, { x: s * 3.95 }, () => { room(L, { bays: s < 0 ? 3 : 2, w: 5.2, z: 3.8, y, deep: -6.4, h: 2.25, r: .12, out: [.3, .45], sides: { front: s < 0 ? ['window', 'plaster', 'window'] : ['plaster', 'window'], back: s < 0 ? ['door', 'door', 'plaster'] : ['plank', 'open'], left: 'plaster', right: 'plaster' } }); wing(L, 3.25, 2.8, y + 2.2, 1.75, { kind: 'matbae', nu: 2, wx: 2.6, wz: 1.95, gap: .5, ribW: .09, rafters: .8 }); });
       const f = 2.35, u = f + 1.75; for (const e of outEdges(-1.35, 1.35, -1.75, 1.75)) masonry(b, e, { y0: -5.8, y1: -.42, course: .9, len: 1.4, seed: 60, hex: 0x968e7f }); b.pushQuad(0, [-1.35, -.4, -1.75], [-1.35, -.4, 1.75], [1.35, -.4, 1.75], [1.35, -.4, -1.75], 0xa9a192, [0, 1, 0]);
       for (const x of [-1.2, 1.2]) for (const z of [-1.3, 1.3]) addPolyFrustum(b, { cx: x, cz: z, y0: -.4, y1: u, r0: .15, r1: .14, sides: 6, hex: W, capTop: false });
       addBox(b, -1.5, 1.5, f - .22, f, -1.7, 1.7, W, 0, { bottom: true }); for (const z of [-1.3, 1.3]) addBox(b, -1.3, 1.3, u - .2, u + .05, z - .09, z + .09, W, 0, { bottom: true }); for (const x of [-1.2, 1.2]) addBox(b, x - .08, x + .08, u - .2, u + .05, -1.3, 1.3, W, 0, { bottom: true });
@@ -45,7 +45,7 @@ export function build() {
       wing(L, 2.35, 2.35, u + .02, 1.55, { kind: 'paljak', nu: 4, g: .45, wx: 1.25, wz: 1.35, gap: .42, ribW: .08, rafters: .6, rafterR: .05, lift: .3 });
       steps(b, -1, 1, 1.75, 4.6, -3, -.4, 7, 0xa39b8c); });
     // Walls tie the gate building to the slope.
-    tileWall(L, [[21.4, 1.4], [21.4, -6.5], [12, -6.5]], ground, { seed: 3, h: 1.3, len: 4 });
+    tileWall(L, [[24.6, -3.6], [21.4, -8.4], [11, -8]], ground, { seed: 3, h: 1.3, len: 4 }); tileWall(L, [[12.8, 11.2], [6.9, 5]], ground, { seed: 5, h: 1.3, len: 3 });
     addKoreanPine(b, { x: -9.6, z: 5.4, y: -1.6, scale: 1.7, leanX: -.5, leanZ: .9, seed: 5, detail: 'low' }); addKoreanPine(b, { x: 8.2, z: -6.5, y: -.4, scale: 1.8, leanX: .3, leanZ: -.4, seed: 14, detail: 'low' });
   });
   return L;

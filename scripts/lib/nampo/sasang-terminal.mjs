@@ -69,9 +69,17 @@ export function build(L) {
     }
     const t = e.p(s1 - .2, 0, 4.9); tube(b, [[t[0], -4, t[2]], [t[0], 4.8, t[2]]], .17, WHITE, { sides: 7 });
   });
-  // Roof plant, stair heads, water tank, vent rows
-  const R = frame(0, 0, .9345, -.356), box = R.box;
-  box(b, -12, -2, H, H + 4.4, -14, -4, IVORY); box(b, -12.4, -1.6, H + 4.4, H + 4.75, -14.4, -3.6, TILE, 0, { bottom: true }); box(b, 8, 16, H, H + 3.6, 4, 11, TILE); box(b, -16, -9, H + .6, H + 3.4, 6, 13, 0x8fa0a8); for (const s of [-15.5, -10]) for (const t of [6.5, 12]) box(b, s, s + .5, H, H + .6, t, t + .5, GREY);
-  for (let k = 0; k < 6; k++) { const s = 0 + (k % 3) * 5, t = -20 + (k > 2 ? 4.4 : 0); box(b, s, s + 3.6, H + .3, H + 2.4, t, t + 2.4, 0xa9adac); const p = R.P(s + 1.8, H + 2.4, t + 1.2); tube(d, [p, [p[0], p[1] + .28, p[2]]], .9, 0x5e6466, { sides: 8 }); }
-  addStrut(b, R.P(-7, H + 4.7, -9), R.P(-7, H + 9.6, -9), .1, STEEL); for (const y of [6.5, 8]) addStrut(d, R.P(-8, H + y, -9), R.P(-6, H + y, -9), .04, STEEL);
+  // Six sided pyramid roof over the hall, dark glazed cap in the middle, corner pads and plant on the flat edge.
+  // Plan from an aerial view (reference only), height estimated.
+  const HX = [[2.5, -22.2], [22.2, -6.3], [17.8, 19.5], [-6.3, 28.5], [-26, 11.8], [-22.5, -14.5]], C0 = [-2.4, 2.9], lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const EV = H + 2.4, AP = H + 9.4, at = (p, t) => { const q = lerp(p, C0, t); return [q[0], EV + (AP - EV) * t, q[1]]; };
+  walls(HX, e => { e.quad(b, 0, e.len, H, EV - .35, -.7, 0x8f8b84); const n = Math.round(e.len / 3); for (let k = 0; k < n; k++) e.quad(b, (k + .15) * e.len / n, (k + .85) * e.len / n, H + .6, H + 1.7, -.65, 0x4b606a, GLASS); e.bar(b, 0, e.len, EV - .4, EV, -1.2, .35, 0xcfc6bf); });
+  HX.forEach((p, i) => { const q = HX[(i + 1) % 6], T = .885; b.pushQuad(0, at(p, 0), at(p, T), at(q, T), at(q, 0), i === 0 || i === 1 ? 0xcdb3ab : 0xd0bfb8);
+    addStrut(b, at(p, 0), at(p, T), .13, 0xdacdc6);
+    for (let k = 1; k < 11; k++) { const t = k / 11 * T, a = at(p, t), c = at(q, t); d.pushQuad(0, [a[0], a[1] + .04, a[2]], [c[0], c[1] + .04, c[2]], ...[at(q, t + .006), at(p, t + .006)].map(v => [v[0], v[1] + .04, v[2]]), 0xb39a92); }
+    for (let k = 1; k < 9; k++) { const f = lerp(p, q, k / 9), g = at(f, 0), h = at(f, T); d.pushQuad(0, [g[0], g[1] + .04, g[2]], [g[0] + .09, g[1] + .04, g[2]], [h[0] + .05, h[1] + .04, h[2]], [h[0], h[1] + .04, h[2]], 0xbba49c); }
+    const cp = [at(p, T), at(q, T)].map(v => [v[0] + (v[0] - C0[0]) * .12, v[1] + .3, v[2] + (v[2] - C0[1]) * .12]); b.pushTri(GLASS, cp[0], [C0[0], AP + .9, C0[1]], cp[1], 0x5b6f73); b.pushQuad(0, at(p, T - .02), cp[0], cp[1], at(q, T - .02), 0x8d9896); });
+  for (const [x, z, a, r] of [[-26.5, -17.5, .5, 3.6], [27.5, -10, -.6, 4], [-31, 13.5, -.2, 3.6], [23, 24, .6, 3.2], [4, -29.5, .3, 3.2], [-7.5, 32.5, 0, 2.2]]) { const o = [[-r, -r * .75], [r, -r * .75], [r, r * .75], [-r, r * .75]].map(([u, w]) => [x + u * Math.cos(a) - w * Math.sin(a), z + u * Math.sin(a) + w * Math.cos(a)]); prism(b, o, H, H + 1.9, 0xc9b9aa, { roof: 0xc6ae9c }); }
+  const R = frame(13.5, -19.5, .78, .63), box = R.box; // green shed and plant on the north-east strip
+  box(b, -6, 5, H, H + 2.2, -4, 2.6, 0x8a9a94, 0); box(b, -6.2, 5.2, H + 2.2, H + 2.35, -4.2, 2.8, 0x4f7468); for (let k = 0; k < 3; k++) box(b, 6.4 + k * 2.6, 8.4 + k * 2.6, H + .3, H + 1.8, -3, -1, 0xa9adac);
 }

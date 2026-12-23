@@ -1,4 +1,6 @@
 // Ulsan Bridge Observatory: leaf shaped base with a roof terrace and a round tower.
+// Compared by eye with public aerial imagery (nothing stored): pale terrace with seating steps in the round south end,
+// brown wedge roof at the foot of the shaft, square planted roof house on the round head. Heights there are estimated.
 import { lathe, slab, tube, walls, railing, addBox, GLASS, GLOW } from '../leveled-kit.mjs';
 import { circle, grow, ringWall, ringRail, TAU } from './shared.mjs';
 
@@ -23,12 +25,16 @@ export function observatory(L) {
   walls(PLAN, (e, i) => { if ([5, 14, 15].includes(i)) e.bar(b, .6, e.len - .6, 4.02, 4.2, -.39, -.3, 0xdfe9ee, GLOW); });
   const eave = grow(PLAN, .5);
   ringWall(b, eave, H1, H1 + .75, WHITE); slab(b, eave, H1, PALE, { down: true });
-  slab(b, eave, H1 + .75, 0xa58f73);
+  slab(b, eave, H1 + .75, 0xbfb5a4);
   const rail = grow(PLAN, .25), y = H1 + .75;
   railing(d, [...rail, rail[0]].map(([x, z]) => [x, y, z]), { h: 1.15, gap: 2.2, bars: 3, hex: 0xb9c0c2 });
   walls(rail, e => e.quad(b, 0, e.len, y + 1.12, y + 1.2, 0, 0xb9c0c2));
   // Deck boards and seats on the terrace.
-  for (const [x, z] of [[2, 14], [5, 19], [0, -14], [5, -13]]) { addBox(d, x - 1.1, x + 1.1, y, y + .42, z - .25, z + .25, 0x7c6148); }
+  for (let k = 0; k < 6; k++) { const z = 15.2 + k * 1.45, w = [6.6, 6.8, 6.6, 6, 4.9, 3][k], c = 4.6 + k * .1; addBox(b, c - w, c + w, y, y + .32 + k * .3, z, z + 1.45, k % 2 ? 0x5a6462 : 0x67716e); }
+  { // Wedge roof between the shaft and the terrace edge, on glazed walls.
+    const q = [[-10.4, -1.2], [-8.8, -8.6], [-3.6, -8.2], [6.4, -4.6], [6, .6], [2, 2.8]]; walls(q, e => { e.quad(b, 0, e.len, y, y + 3, 0, GL, GLASS); e.bar(b, 0, e.len, y + 3, y + 3.5, 0, .3, WHITE); const n = Math.max(1, Math.round(e.len / 2)); for (let k = 0; k <= n; k++) { const s = Math.min(e.len - .06, Math.max(.06, k * e.len / n)); e.quad(d, s - .05, s + .05, y, y + 3, .04, 0xe0e0dc); } });
+    slab(b, grow(q, .3), y + 3.5, WHITE); slab(b, [[-6.6, -7.4], [-3.4, -7.4], [5.6, -4.2], [5.4, 0], [1.8, 2], [-4.6, -2.6]], y + 3.54, 0x8c6249); }
+  for (const [x, z] of [[2, 12], [6, 9], [0, -14], [5, -13]]) { addBox(d, x - 1.1, x + 1.1, y, y + .42, z - .25, z + .25, 0x7c6148); }
   // Entrance canopy on the east side.
   addBox(b, 7.2, 12.6, 3.3, 3.55, -4, 3, WHITE, 0, { bottom: true });
   for (const z of [-3.4, 2.4]) tube(b, [[12.1, -4, z], [12.1, 3.3, z]], .11, 0x8f989c, { sides: 8 });
@@ -61,10 +67,11 @@ export function observatory(L) {
   slab(b, circle(0, 0, 9.6, 32), 53.5, 0x9a9a92);
   lathe(b, 0, 0, [[9.35, 53.5], [9.35, 54.75]], 0x86a6b4, { sides: 32, bucket: GLASS });
   ringRail(d, 0, 0, 9.35, 53.5, 1.3, { n: 32, bars: 1, hex: 0xc8cccb, t: .035 });
-  lathe(b, 0, 0, [[3.4, 53.5], [3.4, 57.2]], WHITE, { sides: 20 });
-  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) lathe(b, 0, 0, [[3.45, 53.6], [3.45, 55.9]], 0x465a66, { sides: 3, bucket: GLASS, from: a - .22, to: a + .22 });
-  lathe(b, 0, 0, [[3.4, 57.2], [6.6, 57.9], [6.7, 58.25], [0, 59.3]], WHITE, { sides: 32 });
-  tube(b, circle(0, 0, 6.72, 32).map(([x, z]) => [x, 58.05, z]), .07, 0xcfe6f5, { sides: 4, closed: true, bucket: GLOW });
-  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU, c = Math.cos(a), s = Math.sin(a); tube(b, [[c * 6.1, 53.5, s * 6.1], [c * 6.1, 57.8, s * 6.1]], .1, PALE, { sides: 6 }); }
-  tube(b, [[0, 59.2, 0], [0, 61.4, 0], [0, 63, 0]], t => .14 - t * .09, 0xb4b9ba, { sides: 6 });
+  { // Roof house: planted roof to the south, open louvred plant well to the north.
+    const T = 56.8, a = -.1, c = Math.cos(a), t = Math.sin(a), at = (x, z) => [x * c - z * t, x * t + z * c], box = (x0, x1, z0, z1) => [at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], q = box(-4.9, 4.9, -6.4, 6.4);
+    walls(q, (e, i) => { e.quad(b, 0, e.len, 53.5, T, 0, WHITE); const n = Math.round(e.len / 2.4), w = e.len / n; for (let k = 0; k < n; k++) if ((k + i) % 3) e.quad(b, k * w + .25, (k + 1) * w - .25, 54, 56, .04, 0x465a66, GLASS); e.bar(b, 0, e.len, T - .1, T + .5, -.35, .2, PALE); });
+    slab(b, box(-4.9, 4.9, -1.6, 6.4), T, 0x6f8a63); slab(b, box(-4.9, 4.9, -6.4, -1.6), T - .6, 0x3f4f52); for (let k = 0; k < 6; k++) { const x = -4.4 + k * 1.76; slab(b, box(x - .12, x + .12, -6.3, -1.7), T + .2, PALE); }
+    for (const z of [.4, 2.4, 4.4]) slab(d, box(-4.4, 4.4, z - .08, z + .08), T + .04, 0xa9ada0); ringWall(b, box(-1.2, 1.2, -1.6, .8), T, T + 1.6, WHITE); slab(b, box(-1.2, 1.2, -1.6, .8), T + 1.6, PALE);
+    walls(q, e => e.quad(b, .3, e.len - .3, T + .1, T + .2, .22, 0xcfe6f5, GLOW)); }
+  tube(b, [[0, 58.3, 0], [0, 61.4, 0], [0, 63, 0]], t => .14 - t * .09, 0xb4b9ba, { sides: 6 });
 }

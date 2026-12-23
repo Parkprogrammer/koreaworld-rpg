@@ -3,19 +3,30 @@
 // spikes; large men's hall five by two bays, hipped and gabled roof; small men's range six bays with the
 // middle gate, gable roof; women's house six bays with wings closing a square court; a yard house of
 // three bays beside the gate, a straw-roofed mill beyond the court, low screen walls in the front yard.
-// Hall, gate range, yard house and mill stand on their OpenStreetMap outlines (ODbL); the house faces
-// east-south-east, back to the hill. Estimated: heights, bay widths, the small range and court (not
-// mapped, set in the gap the outlines leave), the walls, and terraces fitted to the terrain model.
+// The plan follows aerial views (Esri World Imagery, viewed only) and OpenStreetMap outlines (ODbL): a deep
+// women's house along the back, one long wing on the right, the hall and its link on the left, two small
+// houses in the north-east corner, and the enclosing walls. The house faces east-south-east, back to the
+// hill. Estimated: heights, bay widths, openings, and terraces fitted to the terrain model.
 // Local frame: x to the right seen from the gate, z to the front; y = 0 at 188 m.
 import { createLeveled, addBox, addPolyFrustum, GLOW } from '../leveled-kit.mjs';
 import { C, giwaRoof, balustrade, steps, tone, masonry, outEdges, body } from './hanok.mjs';
 import { place, tileWall, thatch, wing, room, board, heights, line } from './parts.mjs';
 
 export const RY = 1.1307;
-export const ground = heights(-22, -20, 6, [
-  [11.6, 9.8, 8.1, 6.5, 5, 3.6, 2.1, .8, -.3, -.8], [9.9, 8.6, 7.2, 5.9, 4.7, 3.4, 2.1, .8, -.2, -.9], [8.4, 7.4, 6.4, 5.3, 4.2, 3.2, 2, .8, -.3, -1], [7.1, 6.3, 5.4, 4.5, 3.5, 2.7, 1.6, .6, -.4, -1.2],
-  [5.8, 5.2, 4.4, 3.6, 2.7, 1.9, 1.1, .2, -.7, -1.4], [4.5, 4.1, 3.5, 2.7, 1.9, 1.2, .5, -.2, -1, -1.7], [3.1, 3, 2.7, 2, 1.3, .6, -.1, -.7, -1.4, -1.9], [1.9, 1.9, 1.9, 1.6, .8, .2, -.5, -1.1, -1.7, -2.1], [.8, 1, 1.1, .9, .4, -.2, -.7, -1.3, -1.8, -2], [-.1, .3, .3, .2, -.1, -.5, -.9, -1.2, -1.5, -1.7]]);
-export const PARTS = { hall: { x: -5.3, z: 3.5 }, small: { x: 12.6, z: 3 }, inner: { x: 12.6, z: -10.4 }, gate: { x: 4.25, z: 27.9 }, yard: { x: 20.45, z: 25.4 }, mill: { x: 25.2, z: -5.7 } };
+export const ground = heights(-28, -30, 6, [
+  [16.6, 14.8, 12.6, 10.4, 8.4, 6.3, 4.3, 2.7, 1.3, 0.3, -0.3, -0.7, -0.9, -0.9],
+  [14.4, 12.7, 10.9, 8.9, 7, 5.4, 3.7, 2.2, 0.9, -0.2, -0.7, -1, -1.1, -0.9],
+  [12.3, 11, 9.4, 7.8, 6.3, 4.9, 3.5, 2.1, 0.8, -0.3, -0.9, -1.1, -1, -0.6],
+  [10.4, 9.4, 8.1, 6.9, 5.7, 4.6, 3.3, 2.1, 0.9, -0.2, -0.9, -1.2, -1, -0.6],
+  [8.7, 7.9, 7.1, 6.1, 5, 4, 3.1, 1.9, 0.8, -0.3, -1.1, -1.3, -1.2, -0.8],
+  [7.3, 6.6, 5.9, 5.1, 4.2, 3.3, 2.4, 1.5, 0.5, -0.5, -1.2, -1.6, -1.4, -1],
+  [5.9, 5.4, 4.8, 4.2, 3.3, 2.4, 1.7, 0.9, 0.1, -0.8, -1.5, -1.8, -1.6, -1.2],
+  [4.5, 4.1, 3.7, 3.2, 2.5, 1.7, 0.9, 0.3, -0.4, -1.1, -1.8, -2, -1.8, -1.4],
+  [2.9, 2.7, 2.7, 2.4, 1.9, 1.1, 0.4, -0.2, -0.8, -1.5, -2, -2.2, -1.9, -1.5],
+  [1.5, 1.5, 1.6, 1.6, 1.4, 0.7, 0, -0.6, -1.2, -1.7, -2.1, -2.2, -1.8, -1.5],
+  [0.3, 0.5, 0.7, 0.9, 0.7, 0.2, -0.3, -0.8, -1.3, -1.7, -1.9, -1.8, -1.6, -1.3],
+  [-0.5, -0.2, 0, 0.1, 0, -0.3, -0.7, -0.9, -1.1, -1.4, -1.5, -1.4, -1.2, -1.1]]);
+export const PARTS = { hall: { x: -4.4, z: 4.2 }, small: { x: 12.6, z: 3 }, inner: { x: 5.4, z: -12.6 }, gate: { x: 5, z: 28.1 }, yard: { x: 21.4, z: 25.7 }, mill: { x: 25.2, z: -5.7 } };
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .86, metal: 0 }, emissive: [.95, .74, .44], seed: 4 }), { b, d } = L, W = tone(C.wood, .94);
   place(L, { ry: RY }, () => {
@@ -40,10 +51,13 @@ export function build() {
       addBox(b, -2.4, 2.4, y - .1, y + .02, 1.5, 2.15, W, 0, { bottom: true }); steps(b, g - .9, g + .9, 2.32, 3.7, 1.1, y - .3, 4, 0xa59d8e); steps(b, -.8, .8, 2.32, 4.1, .7, y - .3, 4, 0x9d9587);
       wing(L, 8.3, 2.75, y + 2.4, 1.85, { kind: 'matbae', nu: 4, wx: 7.45, wz: 1.55, rafters: 1.8 }); });
     // Women's house at the back, higher, with an open floor in the middle.
-    place(L, PARTS.inner, () => { const y = 5.35; room(L, { bays: 6, w: 15.6, z: 4.2, y, deep: 1, h: 2.7, r: .15, out: [.5, .9], sides: { front: ['door', 'door', 'open', 'open', 'door', 'plank'], back: ['window', 'plaster', 'plank', 'plank', 'window', 'plaster'], left: 'plaster', right: 'window' }, opt: { bars: 4 } });
-      for (const x of [-2.6, 2.6]) b.pushQuad(0, [x, y, -2.1], [x, y, 2.1], [x, y + 2.5, 2.1], [x, y + 2.5, -2.1], C.plaster, [1, 0, 0]);
-      wing(L, 9, 3.6, y + 2.65, 2.4, { kind: 'paljak', nu: 6, wx: 7.8, wz: 2.15, g: .42, gap: .88, lift: .3 }); steps(b, -1.2, 1.2, 3.02, 4.6, 3, y - .3, 4, 0x9d9587); });
-    for (const s of [-1, 1]) place(L, { x: PARTS.small.x + s * 5.9, z: -3.1, ry: -s * Math.PI / 2 }, () => { const y = s < 0 ? 4.5 : 3.7; room(L, { bays: 3, w: 8, z: 2.9, y, deep: 0, h: 2.3, out: [.02, .5], sides: { front: ['door', 'plank', 'door'], back: ['plaster', 'window', 'plaster'], left: 'none', right: 'none' } }); wing(L, 4.7, 2.4, y + 2.25, 1.45, { kind: 'matbae', nu: 2, wx: 4, wz: 1.5, ornament: 0 }); });
+    place(L, PARTS.inner, () => { const y = 6; room(L, { bays: 6, w: 16.4, z: 7, y, deep: 1, h: 2.7, r: .15, out: [.5, .9], sides: { front: ['door', 'door', 'open', 'open', 'door', 'plank'], back: ['window', 'plaster', 'plank', 'plank', 'window', 'plaster'], left: 'plaster', right: 'window' }, opt: { bars: 4 } });
+      for (const x of [-2.6, 2.6]) b.pushQuad(0, [x, y, -3.5], [x, y, 3.5], [x, y + 2.5, 3.5], [x, y + 2.5, -3.5], C.plaster, [1, 0, 0]);
+      wing(L, 9.6, 4.9, y + 2.65, 3.1, { kind: 'paljak', nu: 6, wx: 8.2, wz: 3.55, g: .42, gap: .88, lift: .3 }); steps(b, -1.2, 1.2, 4.42, 6.2, 2.9, y - .3, 5, 0x9d9587); });
+    // Right wing, stepping down from the women's house to the small range; roof ridges run front to back.
+    for (const [z, w, y, n] of [[-11.6, 10.4, 4.9, 3], [-2.2, 8, 3.9, 2]]) place(L, { x: 17.4, z, ry: -Math.PI / 2 }, () => { room(L, { bays: n, w, z: 4.4, y, deep: 0, h: 2.4, out: [.02, .5], sides: { front: ['door', 'plank', 'window', 'door'].slice(0, n), back: ['plaster', 'window', 'plaster', 'plank'].slice(0, n), left: 'plaster', right: 'plaster' } }); wing(L, w / 2 + .7, 3.3, y + 2.35, 1.95, { kind: 'matbae', nu: 2, wx: w / 2, wz: 2.25, ornament: 0 }); });
+    // Two small houses in the walled corner on the right.
+    for (const [x, z, w, dp, n] of [[29.6, 8.4, 5, 2.8, 2], [37, 23, 9, 4, 3]]) place(L, { x, z, ry: x > 30 ? Math.PI / 2 : 0 }, () => { const y = ground(x, z) + .75; room(L, { bays: n, w, z: dp, y, deep: y - 2.6, h: 2.2, out: [.2, .4], sides: { front: ['door', 'window', 'door'].slice(0, n), back: ['plaster', 'window', 'plaster'].slice(0, n), left: 'plaster', right: 'plaster' } }); wing(L, w / 2 + .7, dp / 2 + .85, y + 2.15, dp * .42, { kind: 'matbae', nu: 2, wx: w / 2, wz: dp / 2 + .05 }); });
     // Gate range: three bays, the raised gate with red spikes, three bays.
     place(L, PARTS.gate, () => {
       const y = 1.35, h = 2.35;
@@ -63,10 +77,11 @@ export function build() {
     place(L, PARTS.yard, () => { const y = 0; room(L, { bays: 3, w: 7, z: 2.6, y, deep: -3, h: 2.2, out: [.3, .4], sides: { front: ['plaster', 'window', 'plaster'], back: ['door', 'open', 'plank'], left: 'plaster', right: 'plaster' } }); wing(L, 4.2, 2.1, y + 2.15, 1.35, { kind: 'matbae', nu: 2, wx: 3.5, wz: 1.35 }); });
     place(L, { ...PARTS.mill, ry: -Math.PI / 2 }, () => { const y = 1.5; room(L, { bays: 3, w: 7.8, z: 3.4, y, deep: -2.4, h: 2, out: [.3, .4], opt: { plaster: 0xb39c78 }, sides: { front: ['plank', 'open', 'plaster'], back: ['plaster', 'window', 'plaster'], left: 'plaster', right: 'plaster' } }); thatch(L, { X: 5, Z: 2.8, y: y + 1.95, h: 1.75, seed: 6 }); });
     // Walls: the enclosure, and the low screens that hide the hall from the gate.
-    const g = ground; tileWall(L, [[-5.6, 27.9], [-17.5, 27.9], [-17.5, 4], [-17.5, -15.5]], g, { seed: 1, h: 1.7 }); tileWall(L, [[-17.5, -15.5], [28.5, -15.5], [28.5, 25.4], [24.7, 25.4]], g, { seed: 2, h: 1.7 }); tileWall(L, [[14.2, 27], [16.4, 26]], g, { seed: 3, h: 1.7 });
-    tileWall(L, [[1.6, 11.5], [1.6, 21.5]], g, { seed: 4, h: 1.25, w: .36, len: 11 }); tileWall(L, [[-13.4, 1], [-17.2, 1]], g, { seed: 5, h: 1.5 });
+    const g = ground, w = (pts, seed, h = 1.7, o = {}) => tileWall(L, pts, g, { seed, h, len: 8, ...o });
+    w([[-4.8, 28.1], [-23.9, 28.5], [-21.8, -17.8], [-6, -20]], 1); w([[-6, -20], [24.7, -24.2], [33, 2.5]], 2); w([[33, 2.5], [45, 29.8], [27.8, 29.7], [25.7, 27.4]], 6); w([[14.9, 27.2], [17.4, 26.3]], 3);
+    w([[33, 2.5], [25, 3.3], [25.4, 11.6], [27.8, 29.7]], 7, 1.5); w([[6.3, 11.4], [5.6, 21.6]], 4, 1.25, { w: .36, len: 11 }); w([[-13.4, 1], [-21.9, 1]], 5, 1.5);
     // Jar stand behind the women's house.
-    for (let i = 0; i < 6; i++) { const x = 20.6 + (i % 3) * .85, z = -13.6 + (i > 2 ? .85 : 0), q = g(x, z) - .1, h = .7 + .13 * (i % 3), a = [0x5c4636, 0x664e3c][i % 2]; addPolyFrustum(b, { cx: x, cz: z, y0: q - .3, y1: q + h * .6, r0: .2, r1: .36, sides: 5, hex: a, capTop: false }); addPolyFrustum(b, { cx: x, cz: z, y0: q + h * .6, y1: q + h, r0: .36, r1: .22, sides: 5, hex: a }); }
+    for (let i = 0; i < 6; i++) { const x = 23.4 + (i % 3) * .85, z = -10.6 + (i > 2 ? .85 : 0), q = g(x, z) - .1, h = .7 + .13 * (i % 3), a = [0x5c4636, 0x664e3c][i % 2]; addPolyFrustum(b, { cx: x, cz: z, y0: q - .3, y1: q + h * .6, r0: .2, r1: .36, sides: 5, hex: a, capTop: false }); addPolyFrustum(b, { cx: x, cz: z, y0: q + h * .6, y1: q + h, r0: .36, r1: .22, sides: 5, hex: a }); }
   });
   return L;
 }

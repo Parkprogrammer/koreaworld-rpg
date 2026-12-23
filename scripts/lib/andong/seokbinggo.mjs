@@ -4,6 +4,8 @@ import { createLeveled, addBox, addPolyFrustum, surface, edge, mulberry32 } from
 import { C, place, masonry, tone, steps, strip } from './hanok.mjs';
 
 export const SPEC = { a: 6.9, c: 10.4, h: 4.9 };
+// Turned so that the long axis leans a little east of north, as in the aerial view.
+export const RY = -0.21;
 export function seokbinggo() {
   const L = createLeveled({ matte: { rough: .92, metal: 0 }, seed: 5 }), { b, d } = L, { a: A, c: B, h: H } = SPEC, rng = mulberry32(21);
   const G = 0x7f8d58, GR = 0x9f988b;
@@ -46,5 +48,11 @@ export function seokbinggo() {
   });
   // Low stone sign base with a blank panel by the path.
   addBox(b, -9.6, -9.2, -4, .7, -3.4, -1.9, GR); b.pushQuad(0, [-9.75, .72, -3.45], [-9.75, .72, -1.85], [-9.15, 1.15, -1.85], [-9.15, 1.15, -3.45], 0x5c4a3a); d.pushQuad(0, [-9.7, .765, -3.38], [-9.7, .765, -1.92], [-9.2, 1.12, -1.92], [-9.2, 1.12, -3.38], 0xd2cdc0);
-  return { L };
+  return { L: turn(L, RY) };
+}
+/** Turn everything built so far about the origin. */
+function turn(L, ry) {
+  const c = Math.cos(ry), s = Math.sin(ry);
+  for (const k of [L.b, L.d]) for (const m of k.buckets) for (const a of [m.pos, m.norm]) for (let i = 0; i < a.length; i += 3) { const x = a[i], z = a[i + 2]; a[i] = x * c + z * s; a[i + 2] = z * c - x * s; }
+  return L;
 }

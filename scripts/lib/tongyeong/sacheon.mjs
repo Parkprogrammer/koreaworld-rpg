@@ -1,4 +1,4 @@
-// Sacheon sea cable car, Daebang station on its map outline: one mouth to the sea (south-west), one to Gaksan (north-north-east).
+// Sacheon sea cable car, Daebang station on its map outline, blue grey folded roof as in an aerial view (viewed only): one mouth to the sea (south-west), one to Gaksan (north-north-east).
 import { createLeveled, addBox, addStrut, tube, lathe, slab, walls, edge, windowGrid, railing, GLASS, GLOW } from '../leveled-kit.mjs';
 import { placedL, plate, cabin, steps, lamp } from './kit.mjs';
 
@@ -36,8 +36,8 @@ export function sacheonDaebang() {
   });
   const wing = (F, width, len, y, rise, cabins, colors) => { // F: +z out of the mouth, origin on the mouth edge
     const h = width / 2, roof = (x, z, lift = 0) => y + rise * Math.cos(x / h * 1.35) + 2.6 * Math.max(0, (z + 14) / 20) ** 2 + .9 * ((-z) / len) ** 2 + lift;
-    plate(F.b, (u, v) => { const x = -h + width * u, z = 5.5 - (len + 5.5) * v; return [x, roof(x, z), z]; }, 12, 10, 0xcdd2d2, 0xcfcac0, .35);
-    for (let k = 0; k <= 14; k++) { const x = (-h + width * k / 14) * .995; tube(F.d, [5.45, -2, -9, -len * .55, -len].map(z => [x, roof(x, z, .04), z]), .04, 0xb3babb, { sides: 3 }); }
+    plate(F.b, (u, v) => { const x = -h + width * u, z = 5.5 - (len + 5.5) * v; return [x, roof(x, z), z]; }, 12, 10, 0x6d7d8e, 0xcfcac0, .45);
+    for (let k = 0; k <= 14; k++) { const x = (-h + width * k / 14) * .995; tube(F.d, [5.45, -2, -9, -len * .55, -len].map(z => [x, roof(x, z, .04), z]), .04, 0x5d6c7c, { sides: 3 }); }
     F.b.pushQuad(0, [-h, 0, 0], [-h, 0, 0], [h, 0, 0], [h, 0, 0], STEEL);
     for (const s of [1, -1]) for (let k = 0; k < Math.floor(len / 8.5); k++) { const z = -2 - k * 8.5, x = s * (h - 2.4), t = roof(x, z) - .4; tube(F.b, [[x, FL, z], [x, FL + 3.6, z]], .26, WHITE, { sides: 8 }); for (const [p, q] of [[1.9, 2.6], [1.9, -2.6], [-2.8, 0]]) addStrut(F.b, [x, FL + 3.5, z], [x + s * p * .9, roof(x + s * p * .9, z + q) - .35, z + q], .12, WHITE); void t; }
     // Rails, carrying ropes, platform edges and lights.
@@ -52,8 +52,8 @@ export function sacheonDaebang() {
     tube(F.b, Array.from({ length: 13 }, (_, k) => { const x = -h + width * k / 12; return [x, roof(x, 5.5) - .17, 5.52]; }), .2, SEA, { sides: 6 });
   };
   const A = placedL(L, { x: -17.9, z: 23.75, ry: -.849 }), B = placedL(L, { x: 14.75, z: -25.85, ry: 2.666 });
-  wing(B, 21, 40, 14.9, 1.3, [[1, -4], [-1, -9], [1, -16]], [0x3f78a0, 0xb8443c, 0xcfcdc6]);
-  wing(A, 33, 33, 16.4, 2.4, [[1, -3], [-1, -6.5], [1, -10], [-1, -14]], [0xb8443c, 0xcfcdc6, 0x3f78a0]);
+  wing(B, 21, 40, 15.8, .35, [[1, -4], [-1, -9], [1, -16]], [0x3f78a0, 0xb8443c, 0xcfcdc6]);
+  wing(A, 33, 33, 17.9, .6, [[1, -3], [-1, -6.5], [1, -10], [-1, -14]], [0xb8443c, 0xcfcdc6, 0x3f78a0]);
   for (const s of [1, -1]) addStrut(b, [-4.9 + s * 3.3 * .66, FL + 4.2, 12.3 + s * 3.3 * .75], [-4.9 - s * 3.3 * .889, FL + 4.2, 12.3 - s * 3.3 * .458], .09, DARK);
   // Main entrance on the south-east side: canopy, sign, steps from the car park.
   const E = placedL(L, { x: 2.25, z: 25.45, ry: .75 }); // +z south-east

@@ -1,4 +1,5 @@
 // Sacheon airport passenger terminal: two storey hall under one long arched roof, glazed toward the road (south east),
+// green roof with white ribs and a red annex roof after an aerial view (viewed only),
 // departure lounge and ground level gates toward the apron (north west), office annex with a glazed link.
 import { addBox, addStrut, edge, ribbon, slab, tube, surface, GLASS, GLOW } from '../leveled-kit.mjs';
 import { place, at } from './timber.mjs';
@@ -6,7 +7,7 @@ import { bands, curtain, fin, panels, parapet, plant, rect, sheet, walls } from 
 
 export const FRAME_OF = { x: 6.6, z: -9.8, ry: Math.atan2(.652, .757) };
 export const ANNEX = [-42.5, -18.4, 1, 46.5], LINK = [[-18, 21], [-5.6, 10.6], [-.8, 16.2], [-18, 30.4]];
-const WHITE = 0xd5d3cb, PANEL = 0xc2c5c4, GREY = 0x8f9493, FRAME = 0xc6caca, PANE = 0x4f7488, ROOF = 0xb3b9ba, WARM = 0xe3cfa4, low = -4, y0 = .25;
+const WHITE = 0xd5d3cb, PANEL = 0xc2c5c4, GREY = 0x8f9493, FRAME = 0xc6caca, PANE = 0x4f7488, ROOF = 0x4f7f69, WARM = 0xe3cfa4, low = -4, y0 = .25;
 const X = 22.9, Z = 29.6, arc = v => 8.9 + 4.1 * Math.sin(v * 2.15), Z0 = -31.4, Z1 = 33.4, roofY = z => arc((z - Z0) / (Z1 - Z0));
 
 // Place name in plain strokes, unit cells: [x0, y0, x1, y1] thick lines and [x, y, r] rings.
@@ -43,10 +44,11 @@ export function airport(L) {
     // Roof: one thin arched shell with standing seams, deep eaves front and back.
     const shell = (u, v) => [-X - 1.4 + u * (2 * X + 2.8), arc(v), Z0 + v * (Z1 - Z0)];
     sheet(b, shell, 1, 14, .45, ROOF, 0xc4c1b8, WHITE);
-    for (let k = 1; k < 24; k++) ribbon(d, Array.from({ length: 9 }, (_, i) => { const p = shell(k / 24, i / 8); return [p[0], p[1] + .04, p[2]]; }), .09, 0x949b9c);
-    // Raised skylight ridge along the top and vents.
-    for (const x of [-11, 0, 11]) { const z = 8, y = roofY(z); addBox(b, x - 3.4, x + 3.4, y - .5, y + .75, z - 2, z + 2, WHITE); addBox(b, x - 3.1, x + 3.1, y + .75, y + .9, z - 1.7, z + 1.7, 0x6d8d99, GLASS); for (const s of [-1, 0, 1]) addBox(d, x + s * 1.55 - .04, x + s * 1.55 + .04, y + .9, y + .95, z - 1.7, z + 1.7, FRAME); }
-    for (const x of [-15, -5, 6, 16]) { const y = roofY(-18); addBox(b, x - 1.5, x + 1.5, y - .8, y + 1.1, -19.4, -16.6, 0xa0a4a2); for (let k = 0; k < 3; k++) addBox(d, x - 1.53, x + 1.53, y + .2 + k * .28, y + .28 + k * .28, -19.43, -16.57, 0x7c817f, 0, { top: false }); }
+    for (let k = 1; k < 24; k++) ribbon(d, Array.from({ length: 9 }, (_, i) => { const p = shell(k / 24, i / 8); return [p[0], p[1] + .04, p[2]]; }), .07, 0x446e5b);
+    for (const z of [Z0 + .3, -20.8, -15.1, 12.2, 22.2, Z1 - .3]) { const y = roofY(z), w = X + 1.4; addBox(b, -w, w, y - .3, y + .38, z - .22, z + .22, WHITE); } for (const s of [-1, 1]) ribbon(b, Array.from({ length: 11 }, (_, i) => { const p = shell(s < 0 ? .008 : .992, i / 10); return [p[0], p[1] + .3, p[2]]; }), .5, WHITE);
+    // Low screen and machines by the south west edge.
+    for (const z of [-2, 2.4, 6.8]) { const y = roofY(z); addBox(b, -17, -13.6, y - .4, y + 1.1, z - 1.3, z + 1.3, 0xb9bdb9); for (let k = 0; k < 3; k++) addBox(d, -17.03, -13.57, y + .2 + k * .28, y + .28 + k * .28, z - 1.33, z + 1.33, 0x7c817f, 0, { top: false }); }
+    addBox(b, -11.6, -11.3, roofY(3) - .8, roofY(3) + .9, -5, 11, WHITE); addBox(b, -22, -11.6, roofY(-5) - .5, roofY(-5) + .5, -5.15, -4.85, WHITE);
     // Slanted columns holding the front eave.
     for (let i = 0; i < 6; i++) { const x = -17.5 + i * 7; for (const s of [-1, 1]) tube(b, [[x, y0, 31.6], [x + s * 1.9, roofY(32.4) - .4, 32.4]], .15, WHITE, { sides: 6 }); addBox(b, x - .4, x + .4, low, .75, 31.2, 32, 0xa39f96); }
     // Drop off canopy along the front with lights, sign field with the place name above it.
@@ -67,8 +69,8 @@ export function airport(L) {
   // Office annex on its own axis and the glazed link to the hall.
   const { b, d } = L, [x0, x1, z0, z1] = ANNEX, H = y0 + 2 * 3.9;
   walls(rect(x0, x1, z0, z1), (e, i) => bands(L, e, { y0, floors: 2, h: 3.9, low, bay: 4, band: 1.5, wall: WHITE, pier: PANEL, pierW: .8, out: .18, glass: PANE, frame: FRAME, mull: 2, lit: (c, f) => (c * 3 + f * 5 + i) % 6 === 0 }));
-  parapet(b, rect(x0, x1, z0, z1), H, .9, WHITE); plant(L, -36, 12, H, 6, 8, 2); plant(L, -26, 34, H, 5, 6, 1.6); addBox(b, -33, -28, H, H + 2.6, 20, 26, WHITE); addBox(d, -28, -27.94, H, H + 2.1, 22.4, 23.4, GREY);
+  parapet(b, rect(x0, x1, z0, z1), H, .9, 0xc08a84, 0x8c4a48); for (const [u, v] of [[x0 + 2.2, x0 + 2.6], [x1 - 2.6, x1 - 2.2]]) addBox(b, u, v, H, H + .1, z0 + 2.2, z1 - 2.2, 0xc08a84); plant(L, x1 - 5, z0 + 9, H, 3, 4, 1.4);
   addBox(b, -32.5, -28.5, 3.2, 3.5, z1, z1 + 2.2, WHITE, 0, { bottom: true }); addBox(b, -31.6, -29.4, y0, 2.9, z1 + .1, z1 + .28, 0x64828e, GLASS); addBox(b, -32.5, -28.5, low, .2, z1, z1 + 2.2, 0xa9a69e);
-  walls(LINK, (e, i) => { if (i % 2) return; e.quad(b, 0, e.len, low, y0, .03, GREY); curtain(L, e, 0, e.len, y0, 3.7, { step: 1.8, rows: 2, depth: 0, glass: PANE, frame: FRAME, major: 2, lit: (c, r) => !r && c % 3 === 0, glow: WARM }); fin(b, e, 0, e.len, 3.7, 4.3, 0, .3, WHITE); }); slab(b, LINK, 4.3, 0x9c9f9e); slab(b, LINK, y0, 0xa9a69e);
+  walls(LINK, (e, i) => { if (i % 2) return; e.quad(b, 0, e.len, low, y0, .03, GREY); curtain(L, e, 0, e.len, y0, 3.7, { step: 1.8, rows: 2, depth: 0, glass: PANE, frame: FRAME, major: 2, lit: (c, r) => !r && c % 3 === 0, glow: WARM }); fin(b, e, 0, e.len, 3.7, 4.3, 0, .3, WHITE); }); slab(b, LINK, 4.3, 0x5a8570); slab(b, LINK, y0, 0xa9a69e);
 }
 export { at };

@@ -1,7 +1,8 @@
 // Yeongildae sea pavilion off the Pohang beach. Published at planning (Seoul Shinmun, April 2013):
 // 80 m footbridge, 738 m2 viewing deck, 123 m2 traditional pavilion. Plan, angle and position of
 // the 20 m by 11.5 m roof: OpenStreetMap (ODbL). Estimated: two storeys of five by three bays,
-// heights, eaves, brackets, colours, deck outline, piles, balustrade, lamps and stair.
+// heights, eaves, brackets, colours, piles, balustrade, lamps and stair.
+// Deck (27 m by 26 m, the pavilion on its sea side) and bridge length: aerial imagery (viewed only).
 // y = 0 is the sea. Local frame: x along the ridge (north-east), -z toward the beach.
 import { addBox, addPolyFrustum, addTaperedBox, ribbon, GLOW } from '../leveled-kit.mjs';
 import { createLeveled } from './common.mjs';
@@ -9,7 +10,7 @@ import { place, at, boxPts, steps } from '../andong/hanok.mjs';
 import { paljak, column, gyeja } from '../changwon/giwa.mjs';
 
 const RED = 0x86402f, GREEN = 0x4f7a68, BLUE = 0x4f6c8c, CREAM = 0xd2c8ae, WOOD = 0x9a7c5e, STONE = 0xbab4a8, PALE = 0xc9c5bb, LAMP = 0xffe0a8;
-const RY = Math.atan2(15.2, 13), Y = 3.5, HX = 15.2, HZ = 12.1, BW = 2.6, END = -93;
+const RY = Math.atan2(15.2, 13), Y = 3.5, HX = 13.6, HN = 17, HZ = 9.4, BW = 2.3, END = -103;
 const span = (a, c, n) => Array.from({ length: n + 1 }, (_, i) => a + (c - a) * i / n);
 
 /** Stone post balustrade along x or z with two rails, a sill and panels up close. */
@@ -52,24 +53,24 @@ export function build() {
   place(L, f, L => {
     const { b, d } = L;
     // Deck on round piles, boards along the shore, pale edge beam.
-    addBox(b, -HX, HX, Y - .55, Y, -HZ, HZ, PALE, 0, { bottom: true });
-    b.pushQuad(0, [-HX + .35, Y + .012, -HZ + .35], [-HX + .35, Y + .012, HZ - .35], [HX - .35, Y + .012, HZ - .35], [HX - .35, Y + .012, -HZ + .35], WOOD, [0, 1, 0]);
-    for (let z = -HZ + 1; z < HZ - .5; z += .8) d.pushQuad(0, [-HX + .35, Y + .022, z], [-HX + .35, Y + .022, z + .04], [HX - .35, Y + .022, z + .04], [HX - .35, Y + .022, z], 0x6f5945, [0, 1, 0]);
-    for (const x of [-12.6, -4.2, 4.2, 12.6]) { addBox(b, x - .5, x + .5, Y - 1.2, Y - .55, -11, 11, 0xaaa79f, 0, { bottom: true }); for (const z of [-9.6, 0, 9.6]) addPolyFrustum(b, { cx: x, cz: z, y0: -7, y1: Y - 1.2, r0: .52, r1: .52, sides: 9, hex: 0xa19f98, capTop: false }); }
+    addBox(b, -HX, HX, Y - .55, Y, -HN, HZ, PALE, 0, { bottom: true });
+    b.pushQuad(0, [-HX + .35, Y + .012, -HN + .35], [-HX + .35, Y + .012, HZ - .35], [HX - .35, Y + .012, HZ - .35], [HX - .35, Y + .012, -HN + .35], WOOD, [0, 1, 0]);
+    for (let z = -HN + 1; z < HZ - .5; z += .8) d.pushQuad(0, [-HX + .35, Y + .022, z], [-HX + .35, Y + .022, z + .04], [HX - .35, Y + .022, z + .04], [HX - .35, Y + .022, z], 0x6f5945, [0, 1, 0]);
+    for (const x of [-11.6, -3.9, 3.9, 11.6]) { addBox(b, x - .5, x + .5, Y - 1.2, Y - .55, -16, 8.4, 0xaaa79f, 0, { bottom: true }); for (const z of [-14.4, -3.8, 6.8]) addPolyFrustum(b, { cx: x, cz: z, y0: -7, y1: Y - 1.2, r0: .52, r1: .52, sides: 9, hex: 0xa19f98, capTop: false }); }
     // Footbridge.
-    addBox(b, -BW, BW, Y - .7, Y, END, -HZ, PALE, 0, { bottom: true });
-    b.pushQuad(0, [-BW + .3, Y + .012, END], [-BW + .3, Y + .012, -HZ + .35], [BW - .3, Y + .012, -HZ + .35], [BW - .3, Y + .012, END], WOOD, [0, 1, 0]);
-    for (let z = END + 1; z < -HZ; z += 1) d.pushQuad(0, [-BW + .3, Y + .022, z], [-BW + .3, Y + .022, z + .05], [BW - .3, Y + .022, z + .05], [BW - .3, Y + .022, z], 0x6f5945, [0, 1, 0]);
+    addBox(b, -BW, BW, Y - .7, Y, END, -HN, PALE, 0, { bottom: true });
+    b.pushQuad(0, [-BW + .3, Y + .012, END], [-BW + .3, Y + .012, -HN + .35], [BW - .3, Y + .012, -HN + .35], [BW - .3, Y + .012, END], WOOD, [0, 1, 0]);
+    for (let z = END + 1; z < -HN; z += 1) d.pushQuad(0, [-BW + .3, Y + .022, z], [-BW + .3, Y + .022, z + .05], [BW - .3, Y + .022, z + .05], [BW - .3, Y + .022, z], 0x6f5945, [0, 1, 0]);
     for (let z = -23; z > END + 6; z -= 11.4) { addBox(b, -2.3, 2.3, Y - 1.4, Y - .7, z - .5, z + .5, 0xaaa79f, 0, { bottom: true }); for (const x of [-1.6, 1.6]) addPolyFrustum(b, { cx: x, cz: z, y0: -6, y1: Y - 1.4, r0: .42, r1: .42, sides: 8, hex: 0xa19f98, capTop: false }); }
     addBox(b, -BW - .5, BW + .5, -1, Y - .02, END - .8, END + 1, STONE);
     for (const s of [-1, 1]) {
-      balustrade(L, s * (BW - .15), END, s * (BW - .15), -HZ + .15, Y, 4);
-      balustrade(L, s * (HX - .2), -HZ + .2, s * (HX - .2), HZ - .2, Y, 4);
-      balustrade(L, s * (HX - .2), -HZ + .2, s * (BW - .15), -HZ + .2, Y);
+      balustrade(L, s * (BW - .15), END, s * (BW - .15), -HN + .15, Y, 4);
+      balustrade(L, s * (HX - .2), -HN + .2, s * (HX - .2), HZ - .2, Y, 4);
+      balustrade(L, s * (HX - .2), -HN + .2, s * (BW - .15), -HN + .2, Y);
       // Gate posts at the beach.
       addBox(b, s * BW - .38, s * BW + .38, -.5, Y + 2.1, END - .5, END + .26, STONE); addTaperedBox(b, s * BW - .52, s * BW + .52, END - .64, END + .4, s * BW - .1, s * BW + .1, END - .22, END - .02, Y + 2.1, Y + 2.55, 0x565b61);
       // Warm line under the bridge edge.
-      b.pushQuad(GLOW, [s * (BW + .01), Y - .3, END + 1], [s * (BW + .01), Y - .3, -HZ], [s * (BW + .01), Y - .2, -HZ], [s * (BW + .01), Y - .2, END + 1], LAMP, [s, 0, 0]);
+      b.pushQuad(GLOW, [s * (BW + .01), Y - .3, END + 1], [s * (BW + .01), Y - .3, -HN], [s * (BW + .01), Y - .2, -HN], [s * (BW + .01), Y - .2, END + 1], LAMP, [s, 0, 0]);
     }
     balustrade(L, -HX + .2, HZ - .2, HX - .2, HZ - .2, Y);
     // Stone base with stairs on both long sides.
@@ -103,10 +104,10 @@ export function build() {
       b.pushQuad(GLOW, [s * (hx + .2), T + 1.2, -hz], [s * (hx + .2), T + 1.2, hz], [s * (hx + .5), T + 1.12, hz], [s * (hx + .5), T + 1.12, -hz], LAMP, [0, -1, 0]); }
     for (const x of [-4.56, 0]) { addBox(b, x - .22, x + .22, U - .62, U - .32, -.22, .22, LAMP, GLOW, { bottom: true }); }
   });
-  L.coll = [[-HX, HX, -HZ, HZ, Y, 0], [-BW, BW, END - .8, -HZ, Y, 0], [-hx - 1.62, hx + 1.62, -hz - 1.57, hz + 1.57, F, Y]].map(([x0, x1, z0, z1, h]) => ({ pts: boxPts(f, x0, x1, z0, z1), h }));
+  L.coll = [[-HX, HX, -HN, HZ, Y, 0], [-BW, BW, END - .8, -HN, Y, 0], [-hx - 1.62, hx + 1.62, -hz - 1.57, hz + 1.57, F, Y]].map(([x0, x1, z0, z1, h]) => ({ pts: boxPts(f, x0, x1, z0, z1), h }));
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const z = hz + 1.57, o = z + 1.4 - i * .7; L.coll.push({ pts: boxPts(f, -1.7, 1.7, s > 0 ? z : -o, s > 0 ? o : -z), h: Y + .38 * (i + 1) - .1 }); }
   for (const x of xs) for (const z of zs) L.coll.push({ pts: boxPts(f, x - .25, x + .25, z - .25, z + .25), h: U - .4 });
-  L.exPoly = boxPts(f, -HX - 1, HX + 1, -HZ - 1, HZ + 1);
+  L.exPoly = boxPts(f, -HX - 1, HX + 1, -HN - 1, HZ + 1);
   L.top = T + 5.1;
   return L;
 }

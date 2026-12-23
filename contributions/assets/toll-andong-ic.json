@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    128.621289,
-    36.588415
+    128.6213627,
+    36.588388
   ],
-  "notes": "Canopy plan and place from OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), moved to the mapped interchange. Roof curve, timber colour, height, posts and island places are estimated."
+  "notes": "Canopy plan and place from OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), moved to the mapped interchange. Roof curve, timber colour, height, posts and island places are estimated. Place read from an Esri World Imagery aerial view (looked at only). That view shows a flat canopy of the same size, so the tiled roof stays an estimate."
 }

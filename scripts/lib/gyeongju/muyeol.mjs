@@ -2,19 +2,20 @@
 // mound, perimeter 112 m, about 13 m high, plain ring of natural stones, lowest of five mounds
 // on an east slope; tortoise base with a hexagon shell and a dragon capstone, 2.1 m high
 // together, stele body lost, stone base under the tortoise. The 13 m is read from the low east
-// foot. Ground heights: terrain model. Estimated: mound profile, stones, altar, the pavilion
-// over the tortoise (three by two bays), its place, and the figure detail.
+// foot. Ground heights: terrain model. Places of the mound, the paved
+// altar court on its east side and the pavilion follow aerial views. Estimated: mound profile,
+// stones, altar, the pavilion's bays (three by two) and the figure detail.
 import { addBlob, addBox, addTaperedBox, addPolyFrustum, surface, tube, ribbon, mulberry32, hexToLinear } from '../leveled-kit.mjs';
 import { kit, both, block, ball, shades, altar, stele } from './parts.mjs';
 import { body, giwaRoof, place, terrace, steps, rewind } from '../andong/hanok.mjs';
 
 // Ground height above the origin, every 12 m from x = -36 and z = -36.
-const G = [[2.5, 1.5, .6, .2, .2, -.6, -1, -1.6, -2.3], [2.4, 1.5, .7, .3, .2, -.6, -.6, -.9, -2.1], [2.5, 1.6, .7, .2, 0, -.6, -.7, -1.2, -2.4], [3.2, 1.7, .7, 0, -.5, -.7, -1.3, -2.1, -2.9], [3.4, 1.7, .7, -.1, -.8, -1.3, -2.1, -2.8, -3.8], [3.4, 1.7, .7, 0, -.9, -2.1, -2.9, -3.8, -5.1], [3.4, 1.7, .7, .1, -1, -2.6, -3.6, -4.9, -6.4]];
+const G = [[2.8, 1.9, 1, 0.2, -0.4, -1.7, -3.2, -3.9, -4.7, -4.9, -5.1], [2.4, 1.9, 1.2, 0.3, -0.5, -1.5, -2.8, -3.8, -4.7, -5.2, -5.5], [2, 1.7, 0.9, 0.3, -0.4, -1.1, -2.2, -3.7, -4.7, -5.6, -6], [1.6, 0.9, 0.2, 0, 0.1, -0.5, -2.2, -3.8, -4.7, -5.5, -6.3], [1.1, 0.9, 0.1, -0.1, 0.3, -0.4, -2.3, -3.8, -4.7, -5.4, -6.5], [1, 0.5, 0.2, 0.1, -0.1, -0.8, -2.2, -3.8, -4.7, -5.3, -6.5], [0.3, -0.4, -0.2, -0.1, -0.8, -1.6, -2.5, -3.8, -4.9, -5.6, -6.7]];
 export const ground = (x, z) => {
-  const u = Math.min(7.999, Math.max(0, (x + 36) / 12)), v = Math.min(5.999, Math.max(0, (z + 36) / 12)), i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j;
+  const u = Math.min(9.999, Math.max(0, (x + 36) / 12)), v = Math.min(5.999, Math.max(0, (z + 36) / 12)), i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j;
   return (G[j][i] * (1 - a) + G[j][i + 1] * a) * (1 - c) + (G[j + 1][i] * (1 - a) + G[j + 1][i + 1] * a) * c;
 };
-export const R = 17.8, TOP = 11.6, PAV = { x: 31, z: -25, ry: -.12 }, ALTAR = [0, 21.2];
+export const R = 17.8, TOP = 11.6, PAV = { x: 71.5, z: -21.5, ry: -.12 }, ALTAR = [0, 22.6];
 
 export function build() {
   const L = kit({ flat: true, matte: { rough: .92, metal: 0 }, seed: 14 }), { b, d } = L, S = shades(77), q = mulberry32(8);
@@ -30,8 +31,8 @@ export function build() {
     if (i % 2) { const e = r + .55; addBlob(d, { x: Math.cos(a + .03) * e, y: ground(x, z) + .04, z: Math.sin(a + .03) * e, rx: .28, ry: .2, rz: .24, hex: S.stone(), jit: .2, sub: 0, flattenBottom: 1, seed: i + 200 }); }
   }
   // Altar and name stone in front.
-  const ay = ground(...ALTAR); place(L, { x: 0, y: ay, z: 0 }, L => { altar(L, ALTAR[0], ALTAR[1], 0, S); stele(L, 5.2, 22.4, 0, 1.55, S, { w: .62, t: .26 }); });
-  for (let i = 0; i < 5; i++) for (let k = 0; k < 7; k++) block(b, -3.6 + k * 1.2, ground(0, 23) - .55, 22.4 + i * .8, 1.17, .62, .77, S.stone());
+  const ay = ground(ALTAR[1], 0); place(L, { x: 0, y: ay, z: 0, ry: Math.PI / 2 }, L => { altar(L, ALTAR[0], ALTAR[1], 0, S); stele(L, 5.2, 23.4, 0, 1.55, S, { w: .62, t: .26 }); });
+  for (let i = 0; i < 6; i++) for (let k = 0; k < 9; k++) { const x = 21.4 + i * 1.36 - (k - 4) * .22, z = -6 + k * 1.52; block(b, x, ground(x, z) - 1.1, z, 1.33, 1.16, 1.49, S.stone()); }
 
   // Pavilion over the tortoise.
   const py = Math.max(ground(PAV.x - 3, PAV.z), ground(PAV.x, PAV.z)) + .1;

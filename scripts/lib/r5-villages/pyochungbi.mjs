@@ -2,20 +2,26 @@
 // encykorea.aks.ac.kr E0060274: about 4 m tall in all, body 270 by 96 by 54.5 cm, dark stone on a plain
 // base with a capstone, in a one-storey shelter with a hipped and gabled roof; E0020406: the old juniper,
 // 1.5 m high, girth 1.1 m, flat crown spread wide on props. Position from the map point of
-// ktriptips.com 126598. Estimated: shelter 7.2 by 5 m, its heights and red picket sides, crown width
-// (about 10 m), three-door gate, walls and where they stand.
-// World axes: x east, z south; y = 0 at 18.3 m.
+// ktriptips.com 126598. Shelter, juniper, gate and wall lines stand where aerial views show them (viewed
+// only): the stele looks east south east down a long court to the gate. Estimated: shelter 7.2 by 5 m,
+// its heights and red picket sides, gate and wall details.
+// World axes: x east, z south; y = 0 at 19.45 m. The court is built in FRAME: its z runs to the gate.
 import { createLeveled, addBox, addPolyFrustum, tube, surface } from '../leveled-kit.mjs';
 import { C, steps, tone, masonry, outEdges, rock, noise } from './hanok.mjs';
 import { place, tileWall, wing, board, heights, line } from './parts.mjs';
 import { lightRoof } from './light.mjs';
 
 export const RY = 0;
-export const ground = heights(-20, -20, 5, [[2.7, 2.3, 1.8, 1, .1, -.8, -1.6, -2.4, -3.1], [2, 1.7, 1.3, .7, 0, -.8, -1.7, -2.5, -3.4], [1.7, 1.4, 1, .5, -.1, -.8, -1.7, -2.7, -3.6], [1.5, 1.2, .8, .4, -.1, -.7, -1.7, -2.7, -3.8], [1.6, 1.3, .9, .5, 0, -.7, -1.7, -2.8, -3.9],
-  [1.6, 1.3, .9, .4, -.1, -.8, -1.8, -2.8, -3.8], [1.4, 1.2, .8, .3, -.4, -1.1, -1.9, -2.7, -3.6], [1.1, .8, .5, -.1, -.8, -1.5, -2.2, -2.8, -3.3], [.7, .4, .1, -.5, -1.2, -1.9, -2.3, -2.7, -3.1]]);
+export const world = heights(-30, -25, 5, [[1.9,1.6,1.3,0.9,0.7,0.4,0.1,-0.3,-0.6,-1.3,-1.9,-2.8,-3.8,-4.8],[1.4,1.2,0.9,0.8,0.6,0.4,0.1,-0.3,-0.6,-1.3,-1.8,-2.8,-3.9,-4.9],[0.9,0.8,0.7,0.7,0.7,0.4,0.2,-0.3,-0.6,-1.1,-1.8,-2.8,-3.9,-5],[0.4,0.4,0.4,0.6,0.6,0.4,0.1,-0.3,-0.8,-1.3,-2.1,-2.9,-3.9,-4.8],[-0.1,0.2,0.3,0.4,0.3,0.2,-0.1,-0.6,-1.1,-1.8,-2.4,-3.1,-3.9,-4.6],[-0.4,-0.3,-0.1,0.1,-0.1,-0.3,-0.6,-0.8,-1.4,-2.1,-2.8,-3.4,-3.9,-4.3],[-1.1,-0.8,-0.6,-0.4,-0.4,-0.6,-0.8,-1.3,-1.8,-2.4,-3.1,-3.5,-3.8,-4.1],[-1.8,-1.6,-1.1,-0.9,-0.8,-1.1,-1.3,-1.6,-2.1,-2.6,-3.3,-3.5,-3.8,-4.1],[-2.6,-2.3,-1.8,-1.6,-1.3,-1.3,-1.6,-1.8,-2.3,-2.8,-3.3,-3.5,-3.8,-4.3],[-2.9,-2.6,-2.1,-1.8,-1.6,-1.6,-1.8,-2.3,-2.6,-3.1,-3.3,-3.6,-3.9,-4.3],[-3.1,-2.8,-2.3,-2.1,-1.8,-1.9,-2.1,-2.6,-2.9,-3.3,-3.6,-3.8,-4.1,-4.3],[-3.1,-2.6,-2.3,-2.1,-2.1,-2.3,-2.6,-2.8,-3.3,-3.8,-4,-4.1,-4.3,-4.3]]);
+export const FRAME = { x: -9.6, z: -5.8, ry: 73 * Math.PI / 180 };
+/** From the court frame to world axes. */
+export const out = ([x, z]) => [FRAME.x + x * Math.cos(FRAME.ry) + z * Math.sin(FRAME.ry), FRAME.z - x * Math.sin(FRAME.ry) + z * Math.cos(FRAME.ry)];
+export const ground = (x, z) => world(...out([x, z]));
+export const GATE = { x: -1, z: 33.1, y: -2.95 }, TREE = { x: -8.3, z: 18.3 };
 const RED = 0x773b2f, GREEN = 0x4f7565, PALE = 0xc9b98f;
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .84, metal: 0 }, emissive: [.95, .74, .44], seed: 7 }), { b, d } = L, g = ground, n = noise(5);
+  place(L, FRAME, () => {
   // Shelter: three bays by two on a two-step stone base, pickets on all sides so the stele shows through.
   place(L, { z: -3 }, () => {
     const y = 1.35, x0 = 3.6, z0 = 2.5, xs = [-3.6, -1.35, 1.35, 3.6], zs = [-z0, 0, z0], h = 3.2, top = y + h;
@@ -37,7 +43,7 @@ export function build() {
     addBox(b, -.62, .62, y + 3.38, y + 3.52, -.4, .4, 0x9d978b, 0, { bottom: true }); const q = y + 3.52; for (const [a, c] of [[[-.72, -.5], [.72, -.5]], [[.72, -.5], [.72, .5]], [[.72, .5], [-.72, .5]], [[-.72, .5], [-.72, -.5]]]) b.pushQuad(0, [a[0], q, a[1]], [c[0], q, c[1]], [c[0] * .5, q + .4, c[1] * .12], [a[0] * .5, q + .4, a[1] * .12], 0x969084, [a[0] + c[0], 1, a[1] + c[1]]);
   });
   // Old juniper: a low trunk, a crown trained flat like an umbrella, held up on props.
-  place(L, { x: -.4, z: 10.4, y: -.35 }, () => {
+  place(L, { ...TREE, y: g(TREE.x, TREE.z) + .05 }, () => {
     const R = a => 5 * (1 + .1 * Math.sin(a * 3 + 1) + .07 * Math.sin(a * 5)), Y = (r, a) => 1.52 + .24 * n(r * 1.6, a * 3) - .3 * (r / 5) ** 4;
     surface(b, (u, v) => { const a = -u * Math.PI * 2, r = R(a) * v; return [Math.cos(a) * r, Y(r, a), Math.sin(a) * r]; }, 22, 4, (u, v) => tone(0x55643f, .94 + .2 * n(u * 30, v * 6)));
     for (let i = 0; i < 22; i++) { const [p, q] = [i, i + 1].map(k => { const a = k / 22 * Math.PI * 2, r = R(a); return [Math.cos(a) * r, Y(r, a), Math.sin(a) * r]; }), f = v => [v[0] * .93, v[1] - .34, v[2] * .93]; b.pushQuad(0, p, q, f(q), f(p), tone(0x465437, 1 + .08 * (i % 3)), [p[0], 0, p[2]]); b.pushTri(0, f(p), f(q), [0, 1.05, 0], 0x4a4a35); }
@@ -47,10 +53,10 @@ export function build() {
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .2, r = i % 2 ? 3.9 : 2.7, x = Math.cos(a) * r, z = Math.sin(a) * r; addBox(b, x - .045, x + .045, -1.4, 1.2, z - .045, z + .045, 0x7a6a55); addBox(d, x - .3, x + .3, 1.14, 1.22, z - .05, z + .05, 0x7a6a55, 0, { bottom: true }); }
   });
   // Low stone kerb and rail round the tree.
-  const pts = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, x = -.4 + Math.cos(a) * 6.1, z = 10.4 + Math.sin(a) * 6.1; return [x, g(x, z), z]; });
+  const pts = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, x = TREE.x + Math.cos(a) * 6.1, z = TREE.z + Math.sin(a) * 6.1; return [x, g(x, z), z]; });
   pts.forEach((p, i) => { const q = pts[(i + 1) % 12]; addBox(b, p[0] - .1, p[0] + .1, p[1] - .5, p[1] + .75, p[2] - .1, p[2] + .1, 0xa8a297); for (const y of [.35, .62]) (y > .5 ? b : d).pushQuad(0, [p[0], p[1] + y - .05, p[2]], [q[0], q[1] + y - .05, q[2]], [q[0], q[1] + y + .05, q[2]], [p[0], p[1] + y + .05, p[2]], 0x9e988c); });
   // Three-door gate toward the town.
-  place(L, { z: 20.4, y: -.75 }, () => {
+  place(L, GATE, () => {
     const xs = [-3.5, -1.3, 1.3, 3.5], t = 3.1; for (const e of outEdges(-4, 4, -1.1, 1.1)) e.quad(b, 0, e.len, -2.2, .2, 0, 0x9d978b); b.pushQuad(0, [-4, .2, -1.1], [-4, .2, 1.1], [4, .2, 1.1], [4, .2, -1.1], 0xaea798, [0, 1, 0]); steps(b, -2.6, 2.6, 1.1, 2.7, -.75, .02, 4, 0xa59d8e);
     for (const x of xs) addPolyFrustum(b, { cx: x, cz: 0, y0: .2, y1: t, r0: .17, r1: .16, sides: 7, hex: RED, capTop: false });
     addBox(b, -3.75, 3.75, t - .28, t, -.1, .1, GREEN, 0, { bottom: true }); addBox(b, -3.5, 3.5, t - .62, t - .46, -.07, .07, RED, 0, { bottom: true }); b.pushQuad(0, [-3.5, t - .46, 0], [3.5, t - .46, 0], [3.5, t - .28, 0], [-3.5, t - .28, 0], PALE, [0, 0, 1]);
@@ -60,9 +66,10 @@ export function build() {
     lightRoof(L, { X: 4.55, Z: 1.75, y: t + .02, h: 1.35, wx: 3.7, wz: .16, gap: .6, lift: .3, gable: 0x9b5a43 }); board(L, 0, t - .14, .36, 1.3, .4);
   });
   // Walls, two later stone tablets and a notice board.
-  tileWall(L, [[-4.2, 20.4], [-11.5, 20.4], [-11.5, -9.5], [10.5, -9.5]], g, { seed: 1, h: 1.35, len: 7, deep: 1 }); tileWall(L, [[10.5, -9.5], [10.5, 20.4], [4.2, 20.4]], g, { seed: 2, h: 1.35, len: 7, deep: 1 });
   for (const [x, z, h] of [[-8.6, -4.6, 1.75], [-8.6, -2.6, 1.45]]) { const y = g(x, z); addBox(b, x - .32, x + .32, y - .4, y + .28, z - .5, z + .5, 0x9c968a); addBox(b, x - .1, x + .1, y + .28, y + h, z - .3, z + .3, 0x85817a); addBox(b, x - .16, x + .16, y + h, y + h + .16, z - .38, z + .38, 0x9c968a, 0, { bottom: true }); }
   { const x = 6.6, z = 16.8, y = g(x, z); for (const s of [-.85, .85]) addBox(b, x + s - .05, x + s + .05, y - .5, y + 1.9, z - .05, z + .05, 0x5b4a3a); addBox(b, x - .8, x + .8, y + .75, y + 1.75, z - .03, z + .03, 0xc9c4b6, 0, { bottom: true }); for (let i = 0; i < 6; i++) d.pushQuad(0, [x - .65, y + 1.55 - i * .12, z + .04], [x + .6 - .2 * (i % 3), y + 1.55 - i * .12, z + .04], [x + .6 - .2 * (i % 3), y + 1.59 - i * .12, z + .04], [x - .65, y + 1.59 - i * .12, z + .04], 0x77736a, [0, 0, 1]); }
+  });
+  tileWall(L, [[20.5, 8.9], [15, 20.5], [-5.5, 11.3], [-24.5, 6], [-18.5, -19.7]], world, { seed: 1, h: 1.35, len: 7, deep: 1 }); tileWall(L, [[-18.5, -19.7], [2, -13.8], [24, -8.4], [23, .7]], world, { seed: 2, h: 1.35, len: 7, deep: 1 });
   return L;
 }
 /** Small painted bracket under the eave at s along an edge. */

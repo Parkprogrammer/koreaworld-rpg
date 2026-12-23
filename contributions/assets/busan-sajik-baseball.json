@@ -15,5 +15,5 @@
     129.0614819,
     35.1941821
   ],
-  "notes": "Outline and axis of the round bowl from OpenStreetMap (ODbL). The field size (95.8 m to the poles, 121 m to centre) is from general knowledge without a checked source; home plate side, all heights, six light towers, roof, facade and seat colours are estimated."
+  "notes": "Original geometry by scripts/gen-seomyeon-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Outline from OpenStreetMap contributors (ODbL). Estimated: heights, outside walls, dugouts, stairs."
 }

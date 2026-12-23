@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    129.346145,
-    35.383489
+    129.3459829,
+    35.3834926
   ],
-  "notes": "Place names and ground: OpenStreetMap contributors (ODbL) and Terrarium elevation tiles. The beach front square, stage, surf hut, board sculpture, name letters, lifeguard tower and parasols are an estimated design for this shore, not a survey of real structures."
+  "notes": "Original geometry by scripts/gen-ulsan-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Moved onto the dry sand between the buildings and the water. The deck, stage, surf hut, board sculpture, name letters, lifeguard tower and parasols are an estimated design for this shore, not a survey. Map: OpenStreetMap contributors (ODbL)."
 }

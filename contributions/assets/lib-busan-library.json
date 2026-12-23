@@ -15,5 +15,5 @@
     128.9852909,
     35.1727283
   ],
-  "notes": "Square 63 x 64.5 m outline and 21 m height from OpenStreetMap (ODbL), matched to the library by its size, form and distance from Deokpo station. Four floors above ground, raised mass on pilotis, curved curtain wall and roof garden from https://www.ytn.co.kr/_ln/0128_202106181640416645 and glass front from https://www.busan.com/view/busan/view.php?code=2021020318503464891. Estimated: which side has the curve, columns, fins, window pattern, roof layout, colours, lit rooms."
+  "notes": "Original geometry by scripts/gen-seomyeon-details.mjs. Facts: https://www.ytn.co.kr/_ln/0128_202106181640416645 and https://www.busan.com/view/busan/view.php?code=2021020318503464891 . Outline and roof form compared by eye with public aerial imagery (no image stored). Outline from OpenStreetMap contributors (ODbL). Estimated: roof heights, facades, window pattern, colours."
 }

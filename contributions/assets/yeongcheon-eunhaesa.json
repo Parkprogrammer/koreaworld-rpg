@@ -1,0 +1,19 @@
+{
+  "id": "yeongcheon-eunhaesa",
+  "kind": "landmark",
+  "name": "Eunhaesa Temple, Yeongcheon (영천 은해사)",
+  "files": [
+    "models/heroes/yeongcheon-eunhaesa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.789534,
+    35.991835
+  ],
+  "notes": "Places and roof outlines from OpenStreetMap (ODbL) and an aerial view; the gate pavilion was compared with a public tourism photograph, the halls only by their roofs. Heights, bay widths and the front of the main hall are estimated."
+}

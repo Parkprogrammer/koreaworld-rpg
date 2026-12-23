@@ -1,12 +1,16 @@
 // Geumjangdae: the painted riverside pavilion rebuilt in 2012 on the spur over the Hyeongsan river.
 // Published: hanok pavilion with dancheong, 154 square metres, finished in summer 2012 above the
-// meeting of the streams (kbmaeil.com 201211200051351). Estimated: exact place on the ridge, 5 by 4
-// bays, heights, raised floor on stone posts, stairs, terrace, colours, lights.
+// meeting of the streams (kbmaeil.com 201211200051351). Place, bearing, near square roof outline and ridge
+// direction follow an aerial view (looked at only). Estimated: 5 by 4 bays, heights, raised floor on stone
+// posts, stairs, terrace, colours, lights.
 import { createLeveled, addBox, addPolyFrustum, GLOW } from '../leveled-kit.mjs';
 import { giwaRoof, outEdges, tone } from './hanok.mjs';
 import { P, brackets, posts, rail } from './parts.mjs';
 
 const X = [-7, -4.3, -1.5, 1.5, 4.3, 7], Z = [-5.4, -2.7, 0, 2.7, 5.4], FL = 2.3, HD = 6;
+// Built on a plain grid, then fitted to the plan seen from above and turned with the front to the river (south east).
+const KX = .9, KZ = 1.185, RY = 54.6 * Math.PI / 180, c0 = Math.cos(RY), s0 = Math.sin(RY), W = ([x, z]) => [x * KX * c0 + z * KZ * s0, -x * KX * s0 + z * KZ * c0];
+function fit(L) { for (const k of [L.b, L.d]) for (const q of k.buckets) for (let i = 0; i < q.pos.length; i += 3) { [q.pos[i], q.pos[i + 2]] = W([q.pos[i], q.pos[i + 2]]); let a = q.norm[i] / KX, y = q.norm[i + 1], e = q.norm[i + 2] / KZ; const l = Math.hypot(a, y, e) || 1; a /= l; y /= l; e /= l; q.norm[i] = a * c0 + e * s0; q.norm[i + 1] = y; q.norm[i + 2] = -a * s0 + e * c0; } return L; }
 export function build() {
   const L = createLeveled({ flat: true, emissive: [1, .74, .42], matte: { rough: .82, metal: .02 } }), { b, d } = L;
   // Terrace of dressed stone, deep on the river side.
@@ -24,7 +28,7 @@ export function build() {
   b.pushQuad(0, [-7, HD + .3, -5.4], [-7, HD + .3, 5.4], [7, HD + .3, 5.4], [7, HD + .3, -5.4], 0x5d7a66, [0, -1, 0]); b.pushQuad(GLOW, [-4.1, HD + .27, -2.5], [-4.1, HD + .27, 2.5], [4.1, HD + .27, 2.5], [4.1, HD + .27, -2.5], 0xc99c62, [0, -1, 0]);
   for (const x of [-4.3, -1.5, 1.5, 4.3]) addBox(b, x - .16, x + .16, HD - .3, HD + .25, -5.4, 5.4, P.tealDark, 0, { bottom: true, top: false }); for (const z of [-2.7, 2.7]) addBox(b, -7, 7, HD - .2, HD + .28, z - .15, z + .15, P.tealDark, 0, { bottom: true, top: false });
   brackets(L, -7, 7, -5.4, 5.4, HD, HD + .95, { gap: 2.75, out: 1 });
-  giwaRoof(L, { X: 9.9, Z: 8.3, y: HD + 1, h: 4, g: .46, lift: .7, wx: 7, wz: 5.4, nu: 8, gap: .95, flat: true, soffit: P.teal, rafter: P.redDark, rafters: 1, gable: P.red, ornament: .6, ridgeH: .55 });
+  giwaRoof(L, { X: 10.4, Z: 8.3, y: HD + 1, h: 4, g: .46, lift: .7, wx: 7, wz: 5.4, nu: 8, gap: .95, flat: true, soffit: P.teal, rafter: P.redDark, rafters: 1, gable: P.red, ornament: .6, ridgeH: .55 });
   // Leaning-rail gallery, open where the stairs arrive on the hill side (north).
   const q = (p, r) => rail(L, p, r, FL, { gap: 1.45, h: .95 }); q([-7.75, 6.15], [7.75, 6.15]); q([7.75, 6.15], [7.75, -6.15]); q([-7.75, -6.15], [-7.75, 6.15]); q([7.75, -6.15], [1.7, -6.15]); q([-1.7, -6.15], [-7.75, -6.15]);
   const n = 11, y = i => FL - .18 * i; for (let i = 0; i < n; i++) { const z = -6.35 - i * .3; b.pushQuad(0, [-1.6, y(i), z], [1.6, y(i), z], [1.6, y(i), z - .3], [-1.6, y(i), z - .3], 0xb7b1a4, [0, 1, 0]); b.pushQuad(0, [-1.6, y(i + 1), z - .3], [1.6, y(i + 1), z - .3], [1.6, y(i), z - .3], [-1.6, y(i), z - .3], 0x979084, [0, 0, -1]); }
@@ -32,9 +36,9 @@ export function build() {
   // Blank name board toward the river, floodlights on the terrace.
   b.pushQuad(0, [-1.35, HD - .1, 6.05], [1.35, HD - .1, 6.05], [1.35, HD + .95, 6.45], [-1.35, HD + .95, 6.45], 0x2f3431, [0, -.3, 1]); d.pushQuad(0, [-1.5, HD - .22, 6.0], [1.5, HD - .22, 6.0], [1.5, HD + 1.02, 6.42], [-1.5, HD + 1.02, 6.42], P.ochre, [0, -.3, 1]);
   for (const [x, z] of [[-9, -7.4], [9, -7.4], [-9, 7.4], [9, 7.4], [0, 7.5]]) { addBox(b, x - .16, x + .16, .3, .56, z - .12, z + .12, 0x4b4d4b); b.pushQuad(GLOW, [x - .13, .575, z - .1], [x - .13, .575, z + .1], [x + .13, .575, z + .1], [x + .13, .575, z - .1], 0xf0d9a8, [0, 1, 0]); }
-  return L;
+  return fit(L);
 }
-const bp = (x0, x1, z0, z1, h, low) => ({ pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h, ...(low != null ? { low } : {}) });
+const bp = (x0, x1, z0, z1, h, low) => ({ pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(W), h, ...(low != null ? { low } : {}) });
 export const coll = [bp(-9.75, 9.75, -8.15, 8.15, .32), bp(-7.95, 7.95, -6.35, 6.35, FL, FL - .45), bp(-7.85, 7.85, 6.05, 6.25, 3.25, FL), bp(7.65, 7.85, -6.25, 6.25, 3.25, FL), bp(-7.85, -7.65, -6.25, 6.25, 3.25, FL), bp(1.7, 7.75, -6.25, -6.05, 3.25, FL), bp(-7.75, -1.7, -6.25, -6.05, 3.25, FL),
   ...X.flatMap(x => Z.filter(z => Math.abs(x) > 6 || Math.abs(z) > 5).map(z => bp(x - .25, x + .25, z - .25, z + .25, HD, FL))), bp(-7, 7, -5.4, 5.4, 11.5, HD + .3)];
-export const plat = [{ pts: bp(-7.95, 7.95, -6.35, 6.35).pts, h: FL }, { pts: bp(-9.75, 9.75, -8.15, 8.15).pts, h: .32 }, { pts: bp(-1.6, 1.6, -9.65, -6.35).pts, slope: [FL, .6, 6.35, 0, 0] }];
+export const plat = [{ pts: bp(-7.95, 7.95, -6.35, 6.35).pts, h: FL }, { pts: bp(-9.75, 9.75, -8.15, 8.15).pts, h: .32 }, { pts: bp(-1.6, 1.6, -9.65, -6.35).pts, slope: [FL + .6 * 6.35, .6 / KZ * c0, 0, .6 / KZ * s0] }];

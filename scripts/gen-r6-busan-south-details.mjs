@@ -8,9 +8,6 @@ import { exportLeveled } from './lib/leveled-kit.mjs';
 export const MODELS = {
   'busan-provisional-residence': 'residence',
   'busan-taejongdae-observatory': 'observatory',
-  'busan-samgwangsa': 'samgwangsa',
-  'busan-40-steps': 'stairs40',
-  'busan-citizens-hall': 'citizens-hall',
 };
 const ids = process.argv.slice(2);
 for (const [id, file] of Object.entries(MODELS)) {

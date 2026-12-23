@@ -1,91 +1,60 @@
-// Jeon Hyuck Lim Art Museum in Bongpyeong-dong, Tongyeong, opened on 11 May 2003 on the site of the painter's house.
-// Facts: walls of more than 7,500 ceramic tiles on white, a form between a lighthouse and a temple pagoda, three floors, a tile mural about
-//   10 m by 3 m on the front of the third floor, a blue front door, an outdoor stair from the second to the third floor with a roof terrace,
-//   an ivy covered art shop beside it: http://www.cultura.co.kr/news/articleView.html?idxno=3512 , https://www.ktriptips.com/kor/culture/130692
-// Plan, height class and position: OpenStreetMap footprint (ODbL) at the coordinate of the second page.
-// Estimated: which side is the front (east, away from the hill), floor heights, setbacks, tower, windows, which neighbour is the shop.
-// The colour patterns are new abstract compositions, not copies of the artist's works.
-import { createLeveled, addBox, addPolyFrustum, addStrut, ribbon, mulberry32, GLOW } from '../leveled-kit.mjs';
-import { place, faces, tone, rail, bench } from './parts.mjs';
+// Jeon Hyuck-lim Art Museum, 10 Bongsu 1-gil, Tongyeong, on the site of the painter's house.
+// Facts: opened 2003, outside walls covered with some 7,500 painted tiles by the painter and his son, three floors
+//   (https://www.news-wa.com/amp/travel/tour-korea/2026/08/22/20260822500061 and the older pages of the city).
+// Form of the front (porch, stair, windows, tile bands, mural on the third floor, corner block with a tall banner) after the visitor photo
+//   on https://www.ktriptips.com/kor/culture/130692 (looked at only); the tile pictures are simplified, the portrait and letters left out.
+// Plan: OpenStreetMap footprint of the main block (ODbL), corner block set after the aerial view; ground from the terrain model.
+// Estimated: heights, sizes of the corner block, sides and back.
+// Local frame: +x to the yard (east), +z south.
+import { createLeveled, addBox, ribbon, mulberry32, GLASS, GLOW } from '../leveled-kit.mjs';
+import { place, faces, tone, rail } from './parts.mjs';
 
-const WHITE = 0xd4d3cc, BLUE = 0x2f5f9e, SKY = 0x7fa9c9, RED = 0xb5503f, YEL = 0xd3aa4e, GRN = 0x4f8a74, INK = 0x2c3a4a, FRAME = 0x3f4a52;
-const ART = [BLUE, BLUE, 0x3f78b5, SKY, RED, YEL, GRN, INK, 0xdbd8cd];
-
-/** Tiled wall: joints up close, some painted tiles in both versions. skip(s, y) leaves openings free. */
-function tiles(L, e, y0, y1, rng, { size = .6, art = .05, skip = null, s0 = 0, s1 = e.len, plain = false } = {}) {
-  if (!skip) e.quad(L.b, s0, s1, y0, y1, 0, WHITE);
-  const n = Math.max(1, Math.round((s1 - s0) / size)), m = Math.max(1, Math.round((y1 - y0) / size)), w = (s1 - s0) / n, h = (y1 - y0) / m;
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const a = s0 + i * w, y = y0 + j * h; if (skip?.(a + w / 2, y + h / 2)) continue; const r = rng(), painted = r < art;
-    if (painted) motif(L, e, a + .02, a + w - .02, y + .02, y + h - .02, rng);
-    else if (!plain) e.quad(L.d, a + .015, a + w - .015, y + .015, y + h - .015, .012, tone(WHITE, .93 + rng() * .1));
-  }
-}
-/** One painted tile: a field and one or two shapes on it. */
-function motif(L, e, a, c, y0, y1, rng, B = L.b) {
-  const pick = () => ART[Math.floor(rng() * ART.length)], bg = pick(), w = c - a, h = y1 - y0, m = (a + c) / 2, y = (y0 + y1) / 2, k = Math.floor(rng() * 4); let fg = pick(); if (fg === bg) fg = WHITE;
-  e.quad(B, a, c, y0, y1, .016, bg);
-  if (k === 0) { L.d.pushTri(0, e.p(a + w * .1, y0 + h * .12, .024), e.p(c - w * .1, y0 + h * .12, .024), e.p(m, y1 - h * .1, .024), fg, [e.p(0, 0, 1)[0] - e.p(0, 0, 0)[0], 0, e.p(0, 0, 1)[2] - e.p(0, 0, 0)[2]]); }
-  else if (k === 1) { const q = [0, 1, 2, 3, 4, 5].map(i => i / 6 * 6.283); q.forEach((t, i) => { const u = q[(i + 1) % 6]; L.d.pushTri(0, e.p(m, y, .024), e.p(m + Math.cos(t) * w * .34, y + Math.sin(t) * h * .34, .024), e.p(m + Math.cos(u) * w * .34, y + Math.sin(u) * h * .34, .024), fg); }); }
-  else if (k === 2) { e.quad(L.d, a, a + w * .5, y0, y0 + h * .5, .024, fg); e.quad(L.d, m, c, y, y1, .024, fg); }
-  else { for (const t of [.2, .5, .8]) e.quad(L.d, a, c, y0 + h * (t - .07), y0 + h * (t + .07), .024, fg); }
-}
-/** Window with a deep dark frame. */
-function win(L, e, a, c, y0, y1, n = 2, lit = false) {
-  e.bar(L.b, a - .1, c + .1, y0 - .1, y1 + .1, 0, .1, FRAME); e.quad(L.b, a, c, y0, y1, .105, lit ? 0xf0dcb4 : 0x5c7482, lit ? GLOW : 1);
-  for (let i = 1; i < n; i++) e.bar(L.d, a + (c - a) * i / n - .03, a + (c - a) * i / n + .03, y0, y1, .105, .15, FRAME); e.bar(L.d, a, c, y0 + (y1 - y0) * .72 - .025, y0 + (y1 - y0) * .72 + .025, .105, .14, FRAME);
-}
+const W = 0xd6d6d2, J = 0xb9bab6, RIM = 0x4a4c4c, BLUE = 0x2f7fae, NAVY = 0x33477f, PLUM = 0x83506f, BRICK = 0x9a4f45, G = -1.25;
 
 export function tileMuseum() {
-  const L = createLeveled({ flat: true, matte: { rough: .5 }, emissive: [1, .84, .58], seed: 75 }), { b, d } = L, rng = mulberry32(2003);
-  // Local frame: front looks to +z, which is set to east by the turn.
-  place(L, { ry: Math.PI / 2 - .162 }, () => {
-    const box = (x0, x1, z0, z1, y0, y1, o = {}) => { const f = faces(x0, x1, z0, z1); f.forEach((e, k) => { const s = o[k] ?? {}; if (s !== null) tiles(L, e, y0, y1, rng, s); }); b.pushQuad(0, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0xa9a59b, [0, 1, 0]); return f; };
-    const coping = (x0, x1, z0, z1, y, h = .5, t = .22, hex = WHITE) => { for (const [a, c, u, v] of [[x0, x1, z1 - t, z1], [x0, x1, z0, z0 + t], [x0, x0 + t, z0 + t, z1 - t], [x1 - t, x1, z0 + t, z1 - t]]) addBox(b, a, c, y, y + h, u, v, hex); };
-    const X = 6, F1 = 3.9, F2 = 7.6, F3 = 11.3;
-    addBox(b, -X - .05, X + .05, -4.5, .02, -6.55, 6.55, 0x8d8a82);
-    // Ground floor over the whole plan, then two setbacks like the tiers of a pagoda.
-    const f1 = box(-X, X, -6.5, 6.5, 0, F1, { 0: { art: .07 }, 1: { art: .05 }, 2: { art: .02 }, 3: { art: .05 } });
-    const f2 = box(-X, X, -6.5, 4.1, F1, F2, { 0: { art: .1 }, 1: { art: .05 }, 2: { art: .02 }, 3: { art: .05 } });
-    const f3 = box(-5.15, 5.6, -6.2, 1.7, F2, F3, { 0: { art: 0 }, 1: { art: .06 }, 2: { art: .03 }, 3: { art: .06 } });
-    // Thin eaves between the floors in blue glaze.
-    for (const [x0, x1, z0, z1, y] of [[-X, X, -6.5, 6.5, F1], [-X, X, -6.5, 4.1, F2], [-5.15, 5.6, -6.2, 1.7, F3]]) { addBox(b, x0 - .2, x1 + .2, y - .2, y - .03, z0 - .2, z1 + .2, tone(BLUE, .92), 0, { bottom: true }); }
-    coping(-X, X, 4.1, 6.5, F1, .85); coping(-X, X, 1.7, 4.1, F2, .85); coping(-5.15, 5.6, -6.2, 1.7, F3, .45);
-    // The 10 m by 3 m mural: an own window like composition of eleven kinds of fields.
-    const e = f3[0], ms = .38, W = 10, y0 = F2 + .35, cell = W / 20; e.bar(b, ms - .08, ms + W + .08, y0 - .08, y0 + 3.08, 0, .05, INK);
-    const plan = ['BBSSWWRRBBBBWWYYSSBB', 'BBSSWKKRBBGGWWYYSKKB', 'BWWSWKKRRBGGBBYWSKKB', 'BWWSSWWYRBBBBWWWSSRR', 'BBBRRWWYYSSBKKWGGSRR', 'SSBRRBBYYSSBKKWGGBBB'], C = { B: BLUE, S: SKY, W: 0xdbd8cd, R: RED, Y: YEL, G: GRN, K: INK };
-    plan.forEach((row, j) => { for (let i = 0; i < 20;) { let q = i; while (q < 20 && row[q] === row[i]) q++; e.quad(b, ms + i * cell, ms + q * cell, y0 + (5 - j) * .5, y0 + (6 - j) * .5, .055, C[row[i]]); for (let t = i; t < q; t++) { e.quad(d, ms + t * cell + .02, ms + (t + 1) * cell - .02, y0 + (5 - j) * .5 + .02, y0 + (6 - j) * .5 - .02, .066, tone(C[row[i]], .92 + rng() * .18)); } i = q; } });
-    for (const [s, y, r, c] of [[1.6, 2.1, .62, RED], [4.7, 1.3, .8, SKY], [7.5, 1.9, .7, YEL], [9.1, .8, .5, 0xdbd8cd]]) for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, g = (k + 1) / 14 * 6.283, p = (t, u) => e.p(ms + s + Math.cos(t) * r * u, y0 + y + Math.sin(t) * r * u, .078); b.pushQuad(0, p(a, .72), p(g, .72), p(g, 1), p(a, 1), c); if (k % 2 === 0) d.pushTri(0, p(a, 0), p(a, .55), p(g, .55), tone(c, .8)); }
-    // Corner tower with stepped cornices and a glazed lantern, the lighthouse half of the design.
-    const tx = -6.5, tw = 2.5, tz = 1.4, T = faces(tx, tx + tw, tz, tz + tw); addBox(b, tx, tx + tw, -4.5, 0, tz, tz + tw, 0x8d8a82);
-    for (const [k, t] of T.entries()) { tiles(L, t, 0, 12.2, rng, { art: k === 0 || k === 3 ? .16 : .06, size: .62 }); }
-    for (const [y, o] of [[F1, .22], [F2, .22], [F3 - .1, .24], [12.2, .34]]) { addBox(b, tx - o, tx + tw + o, y - .14, y + .02, tz - o, tz + tw + o, tone(BLUE, .92), 0, { bottom: true }); addBox(d, tx - o * .55, tx + tw + o * .55, y - .26, y - .14, tz - o * .55, tz + tw + o * .55, WHITE, 0, { bottom: true }); }
-    const cx = tx + tw / 2, cz = tz + tw / 2; addPolyFrustum(b, { cx, cz, y0: 12.2, y1: 12.55, r0: 1.05, r1: .95, sides: 8, hex: WHITE }); addPolyFrustum(b, { cx, cz, y0: 12.55, y1: 13.45, r0: .72, r1: .72, sides: 8, hex: 0xf3e2b8, bucket: GLOW, capTop: false }); for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * 6.283; addStrut(b, [cx + Math.cos(a) * .76, 12.5, cz + Math.sin(a) * .76], [cx + Math.cos(a) * .76, 13.5, cz + Math.sin(a) * .76], .035, FRAME); }
-    addPolyFrustum(b, { cx, cz, y0: 13.45, y1: 14.1, r0: 1, r1: .08, sides: 8, hex: BLUE }); addStrut(b, [cx, 14, cz], [cx, 14.7, cz], .035, FRAME);
-    T[0].bar(b, .85, 1.65, 4.6, 7, 0, .1, FRAME); T[0].quad(b, .93, 1.57, 4.68, 6.92, .105, 0x5c7482, 1); T[3].bar(b, .85, 1.65, 8.2, 10.6, 0, .1, FRAME); T[3].quad(b, .93, 1.57, 8.28, 10.52, .105, 0xf0dcb4, GLOW);
-    // Blue door under a small canopy, ground floor windows.
-    const g = f1[0]; g.bar(b, 5, 7.3, .02, 2.75, 0, .12, WHITE); for (const [a, c] of [[5.12, 6.13], [6.17, 7.18]]) { g.quad(b, a, c, .1, 2.62, .125, BLUE); g.bar(d, a + .12, c - .12, .25, 1.05, .125, .15, tone(BLUE, .8)); g.bar(d, a + .12, c - .12, 1.2, 2.45, .125, .15, tone(BLUE, .8)); } for (const s of [6.02, 6.22]) g.bar(d, s, s + .06, 1, 1.5, .15, .2, 0xc9b27a);
-    g.bar(b, 4.6, 7.7, 2.95, 3.08, 0, 1.5, tone(BLUE, .92)); for (const s of [4.8, 7.5]) addStrut(d, g.p(s, 3.6, .05), g.p(s, 3.05, 1.4), .025, FRAME); g.quad(d, 5.2, 7.1, 3.2, 3.6, .03, 0x3a4650);
-    win(L, g, 1.2, 3.8, .8, 2.7, 3, true); win(L, g, 8.6, 11.2, .8, 2.7, 3, true);
-    win(L, f2[0], 1, 2.2, F1 + .15, F1 + 2.4, 1, true); win(L, f1[1], 2, 5.5, 1.9, 2.7, 4); win(L, f1[1], 8, 11, 1.9, 2.7, 3); win(L, f2[1], 1.5, 3.2, 5, 6.7, 2, true); win(L, f2[1], 5, 8.8, 6.1, 6.8, 4); win(L, f3[1], 3, 6, 9.9, 10.6, 3); win(L, f1[3], 2.5, 6.2, 1.9, 2.7, 4); win(L, f2[3], 2.2, 5.6, 5.9, 6.7, 4); win(L, f3[3], 2, 5, 9.6, 10.5, 3); win(L, f1[2], 3, 9, 2, 2.8, 5); win(L, f2[2], 3, 9, 6, 6.8, 5);
-    // Outdoor stair along the second floor wall up to the roof terrace.
-    const n = 20, sx = 4.9, run = .33, rise = (F2 - F1) / n; for (let i = 0; i < n; i++) { const x = sx - i * run, y = F1 + (i + 1) * rise; b.pushQuad(0, [x, y, 4.25], [x - run, y, 4.25], [x - run, y, 5.45], [x, y, 5.45], 0xb4b0a6, [0, 1, 0]); b.pushQuad(0, [x, y - rise, 4.25], [x, y, 4.25], [x, y, 5.45], [x, y - rise, 5.45], 0x969289, [1, 0, 0]); }
-    const xe = sx - n * run; b.pushQuad(0, [sx, F1, 5.45], [sx, F1 + rise, 5.45], [xe, F2, 5.45], [xe, F2 - .35, 5.45], WHITE, [0, 0, 1]); b.pushQuad(0, [sx, F1 - .1, 4.25], [xe, F2 - .35, 4.25], [xe, F2 - .35, 5.45], [sx, F1 - .1, 5.45], 0x9a968c, [0, -1, 0]); addBox(b, xe - 1.3, xe, F2 - .3, F2 + .02, 4.1, 5.45, 0xb4b0a6, 0, { bottom: true });
-    rail(b, [[sx, F1 + .1, 5.42], [xe, F2, 5.42], [xe - 1.27, F2, 5.42], [xe - 1.27, F2, 4.2]], { h: 1, gap: 1.6, hex: FRAME, bars: [.33, .66, 1] });
-    // Roof terrace with chairs and flower boxes, forecourt with a low tiled wall.
-    for (const [x, z, y] of [[3.6, 2.9, F2], [1.6, 2.9, F2], [-2.8, 5.9, F1]]) { addBox(d, x - .25, x + .25, y + .42, y + .48, z - .25, z + .25, BLUE, 0, { bottom: true }); addBox(d, x - .25, x + .25, y + .48, y + .95, z - .27, z - .22, BLUE, 0, { bottom: true }); for (const s of [-.2, .2]) for (const t of [-.2, .2]) ribbon(d, [[x + s, y, z + t], [x + s, y + .43, z + t]], .05, FRAME, { across: [1, 0, 0] }); }
-    addBox(b, 4.6, 5.6, F2, F2 + .4, 3.3, 3.8, 0x8a5b45); addPolyFrustum(b, { cx: 5.1, cz: 3.55, y0: F2 + .38, y1: F2 + .8, r0: .5, r1: .25, sides: 6, hex: 0x6f7c4d });
-    addBox(b, -5.4, 6, -4.5, -.06, 6.55, 11.4, 0xb3ada0); for (let i = 1; i < 12; i++) ribbon(d, [[-5.4 + i * .95, -.05, 6.6], [-5.4 + i * .95, -.05, 11.4]], .025, 0x89847a, { across: [1, 0, 0] }); for (let i = 1; i < 5; i++) ribbon(d, [[-5.4, -.05, 6.6 + i * .95], [6, -.05, 6.6 + i * .95]], .025, 0x89847a, { across: [0, 0, 1] });
-    addBox(b, 2.6, 6, -.1, .75, 11.1, 11.4, WHITE); addBox(b, -5.4, -.6, -.1, .75, 11.1, 11.4, WHITE); for (const [x0, x1] of [[2.6, 6], [-5.4, -.6]]) { const w = faces(x0, x1, 11.1, 11.4)[0]; tiles(L, w, -.05, .7, rng, { art: .35, size: .68 }); tiles(L, faces(x0, x1, 11.1, 11.4)[2], -.05, .7, rng, { art: .2, size: .68 }); }
-    bench(L, 4.4, 10, -.06, 1.8, BLUE);
-  });
-  // Art shop next door, wrapped in ivy.
-  place(L, { x: 6.75, y: 0, z: 14.9, ry: -.19 }, () => {
-    const X = 3.95, Z = 5, H = 5.6, r2 = mulberry32(9); addBox(b, -X, X, -4.5, 0, -Z, Z, 0x8d8a82); addBox(b, -X, X, H - .02, H + .35, -Z, Z, 0x9a968c);
-    for (const [k, e] of faces(-X, X, -Z, Z).entries()) { e.quad(b, 0, e.len, 0, H, 0, 0x6b7450); const n = Math.round(e.len / 1.25), m = 4;
-      const pt = Array.from({ length: (n + 1) * (m + 1) }, () => .04 + r2() * .2), at = (i, j) => e.p(Math.min(e.len + .1, Math.max(-.1, e.len * i / n)), H * j / m * 1.05, pt[j * (n + 1) + i]);
-      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const c = [0x6a7050, 0x73795a, 0x626a4b, 0x7a7b5b][Math.floor(r2() * 4)]; b.pushTri(0, at(i, j), at(i + 1, j), at(i + 1, j + 1), c); b.pushTri(0, at(i, j), at(i + 1, j + 1), at(i, j + 1), tone(c, 1.08)); for (let q = 0; q < 7; q++) { const s = e.len * (i + r2()) / n, y = H * (j + r2()) / m, w = .16 + r2() * .14; const t = r2() * 6.283, v = k => e.p(s + Math.cos(t + k) * w * 1.05, y + Math.sin(t + k) * w * 1.05, .2 + r2() * .1); d.pushTri(0, v(0), v(1.9), v(4), [0x7d8a5a, 0x69764b, 0x8a835c][Math.floor(r2() * 3)]); } }
-      if (k === 2 || k === 1) { for (const [a, c, y0, y1] of k === 2 ? [[1, 2.2, .05, 2.4], [3.4, 6.6, .7, 2.5]] : [[2, 5, .8, 2.4], [6.5, 8.4, 3.4, 4.7]]) { e.bar(b, a - .08, c + .08, y0 - .06, y1 + .08, 0, .3, FRAME); e.quad(b, a, c, y0, y1, .31, y0 < .1 ? 0x6d4a38 : 0xf0dcb4, y0 < .1 ? 0 : GLOW); e.bar(d, (a + c) / 2 - .03, (a + c) / 2 + .03, y0, y1, .31, .35, FRAME); } } }
+  const L = createLeveled({ flat: true, matte: { rough: .5, metal: 0 }, emissive: [1, .86, .6], seed: 7500 }), { b, d } = L, rng = mulberry32(12);
+  const poly = (k, e, pts, o, hex) => { for (let i = 1; i + 1 < pts.length; i++) k.pushTri(0, e.p(...pts[0], o), e.p(...pts[i], o), e.p(...pts[i + 1], o), hex, [e.dz, 0, -e.dx].map((v, m) => e.p(0, 0, 1)[m] - e.p(0, 0, 0)[m])); };
+  const disc = (k, e, s, y, r, o, hex, n = 12, a0 = 0, a1 = 6.2832) => poly(k, e, [[s, y], ...Array.from({ length: n + 1 }, (_, i) => [s + Math.cos(a0 + (a1 - a0) * i / n) * r, y + Math.sin(a0 + (a1 - a0) * i / n) * r])], o, hex);
+  // White tiles with fine joints up close.
+  const skin = (e, s0, s1, y0, y1, o = .012, g = .5) => { for (let y = y0 + g; y < y1 - .05; y += g) e.quad(d, s0, s1, y - .008, y + .008, o, J); for (let s = s0 + g; s < s1 - .05; s += g) e.quad(d, s - .008, s + .008, y0, y1, o, J); };
+  // Rows of round flower tiles: a pale field from afar, single tiles up close.
+  const dots = (e, s0, s1, y0, y1, hex, g = .3, field = .55) => { const mix = (a, c, t) => [16, 8, 0].reduce((v, n) => v | Math.round((a >> n & 255) * (1 - t) + (c >> n & 255) * t) << n, 0); e.quad(b, s0, s1, y0, y1, .014, mix(W, hex, field)); for (let y = y0 + g / 2; y < y1; y += g) for (let s = s0 + g / 2; s < s1; s += g) { const r = g * .4; poly(d, e, [[s - r, y], [s, y - r], [s + r, y], [s, y + r]], .024, tone(hex, .85 + rng() * .3)); } };
+  const win = (e, s, y, w, h, { on = false, green = false, bars = 1 } = {}) => { e.bar(b, s - w / 2 - .08, s + w / 2 + .08, y - .08, y + h + .08, 0, .07, green ? 0x9fb7ad : 0xe0e0dc); e.quad(b, s - w / 2, s + w / 2, y, y + h, .075, on ? 0x77796c : green ? 0x4c7a72 : 0x5b7772, on ? GLOW : GLASS); for (let i = 1; i <= bars; i++) e.quad(d, s - w / 2 + w * i / (bars + 1) - .03, s - w / 2 + w * i / (bars + 1) + .03, y, y + h, .09, 0xe0e0dc); e.bar(b, s - w / 2 - .12, s + w / 2 + .12, y - .14, y - .08, 0, .14, W); };
+  const cap = (x0, x1, z0, z1, y, hex = 0x8f928d) => { addBox(b, x0 - .18, x1 + .18, y - .3, y, z0 - .18, z1 + .18, 0xc6c7c2, 0, { bottom: true }); addBox(b, x0 - .26, x1 + .26, y, y + .12, z0 - .26, z1 + .26, RIM, 0, { bottom: true }); addBox(b, x0 - .1, x1 + .1, y + .12, y + .14, z0 - .1, z1 + .1, hex); };
+  place(L, { y: G, ry: -.154 }, () => {
+    const X = 6.5, Z = 6, H = 6.4, f = faces(-X, X, -Z, Z);
+    f.forEach((e, k) => { e.quad(b, 0, e.len, -3.5, .35, .02, 0x8b8a85); e.quad(b, 0, e.len, .35, H, 0, W); skin(e, 0, e.len, .35, H - .3); });
+    cap(-X, X, -Z, Z, H);
+    // East front: s runs from the south end to the north end.
+    const e = f[1]; dots(e, .3, 4.4, .45, .95, BRICK); dots(e, .15, 2.3, 5.45, 5.95, PLUM, .3); dots(e, .15, .75, 4.6, 5.45, PLUM); dots(e, 3.3, 4.6, 3.35, 3.95, BRICK); dots(e, 7.1, 7.7, 3.35, 3.95, BRICK); dots(e, 4.5, 8.4, .4, .7, NAVY); dots(e, 8.9, 11.85, .4, .95, NAVY);
+    for (let i = 0; i < 8; i++) dots(e, 8.65 + i * .41, 8.91 + i * .41, 1.25, 5.95, i % 2 ? PLUM : 0x9a5a5a, .26, .45);
+    for (let i = 0; i < 90; i++) { const s = 2.4 + rng() * 6, y = 1 + rng() * 5; if (s > 4.4 && s < 8.5 && y < 3.4) continue; poly(d, e, [[s - .07, y], [s, y - .05], [s + .07, y], [s, y + .05]], .02, [0x93a3b8, 0xb59a9a, 0x9fae9f][i % 3]); }
+    win(e, 2.4, 4.05, 1.05, 1.1); win(e, 6.4, 4.05, 1.25, 1.1, { on: true }); win(e, 9.9, 4.05, 1.05, 1.05); win(e, 2.6, 1.3, .95, 1.1, { on: true });
+    // Porch with a low gable on two posts, blue doors and dark steps.
+    const m = 6.3; e.bar(b, m - 1.5, m + 1.5, .1, 2.75, 0, .04, BLUE); e.quad(b, m - .06, m + .06, .3, 2.7, .05, 0x1f5a80); for (const s of [-1, 1]) { e.quad(d, m + s * .12 - .02, m + s * .12 + .02, 1.1, 1.6, .09, 0xb9b7ad); for (const [u, y] of [[.5, 2.0], [.75, 1.7], [.45, 1.35]]) e.quad(b, m + s * u - .1, m + s * u + .1, y, y + .2, .055, 0x16323f, GLASS); }
+    const P = 1.9; for (const s of [-1, 1]) { const q = e.p(m + s * 1.75, 0, P - .25); addBox(b, q[0] - .17, q[0] + .17, -.4, 2.95, q[2] - .17, q[2] + .17, 0xdad7cc); b.pushQuad(0, e.p(m + s * 2.35, 2.95, 0), e.p(m + s * 2.35, 2.95, P + .2), e.p(m, 3.75, P + .2), e.p(m, 3.75, 0), 0x77716a, [0, 1, e.dz * 0]); b.pushQuad(0, e.p(m + s * 2.35, 2.95, P + .18), e.p(m + s * 2.35, 3.08, P + .2), e.p(m, 3.9, P + .2), e.p(m, 3.72, P + .18), 0xc9c4b6, [1, 0, 0]); b.pushQuad(0, e.p(m + s * 2.35, 3.08, 0), e.p(m + s * 2.35, 3.08, P + .24), e.p(m, 3.9, P + .24), e.p(m, 3.9, 0), 0x6d5a50, [0, 1, 0]); }
+    e.quad(b, m - 2.1, m + 2.1, 2.88, 2.97, P + .1, 0xd8d5ca); poly(b, e, [[m - 2.1, 2.97], [m + 2.1, 2.97], [m, 3.7]], P + .1, 0xcfd0cb); disc(b, e, m - .7, 3.2, .13, P + .12, 0x3b6fa0, 8); poly(b, e, [[m - .15, 3.06], [m + .25, 3.06], [m + .05, 3.42]], P + .12, 0xd0a03c); disc(b, e, m + .7, 3.2, .12, P + .12, 0x5f8f5a, 8); b.pushQuad(0, e.p(m - 2.2, 2.9, 0), e.p(m + 2.2, 2.9, 0), e.p(m + 2.2, 2.9, P), e.p(m - 2.2, 2.9, P), 0xc4c1b6, [0, -1, 0]); { const q = e.p(m, 2.72, 1); addBox(b, q[0] - .13, q[0] + .13, 2.72, 2.9, q[2] - .13, q[2] + .13, 0xe5d6ae, GLOW, { bottom: true }); }
+    for (let i = 0; i < 3; i++) e.bar(b, m - 1.7 + i * .1, m + 1.7 - i * .1, -.6, .12 - i * .15 + .0, i ? 1.5 + i * .33 : 0, 1.83 + i * .33, i % 2 ? 0x57585a : 0x66676a);
+    // Third floor set back, with the long tile picture toward the yard.
+    const x1 = 5.1, z0 = -5.2, z1 = 4.6, T = 9.7, u = faces(-X + .6, x1, z0, z1); u.forEach((q, k) => { q.quad(b, 0, q.len, H, T, 0, W); skin(q, 0, q.len, H, T - .3); }); cap(-X + .6, x1, z0, z1, T, 0x6a8272);
+    { const q = u[1], y = H + .55, l = q.len; const A = [[.5, 2.7, .1, 2.15, 0xc9b63e], [2.7, 3.7, .1, 1.5, 0xd4d5d0], [3.7, 4.5, .9, 2.2, 0x7a4a80], [4.4, 5.6, 1.5, 2.2, 0xa9c4cc], [4.2, 4.9, .1, .9, 0xc06a3a], [4.9, 5.7, .3, 1.5, 0xc9a43c], [5.6, 6.3, .1, 1.3, 0xa8433c], [6.3, 7.4, .9, 2.1, 0x7fb0c4], [7.3, 8.2, .1, 1.2, 0x415a94], [7.4, 7.9, 1.2, 2.1, 0xc9963a], [8.2, 9.1, .9, 1.8, 0xd2cfc2]]; for (const [a, c, y0, y1, h] of A) q.quad(b, a, c, y + y0, y + y1, .014, h);
+      for (const [s, v, r, h] of [[1.5, 1.35, .36, 0x5a7f45], [1.55, 1.85, .16, 0xc9603a], [2.9, 1.75, .27, 0x8a4a5c], [5.2, 1.0, .24, 0xb0453f], [6.0, 1.65, .24, 0x9a4458], [7.85, .55, .34, 0x8a4a5c], [8.65, 1.35, .42, 0x4f8a5c]]) { disc(b, q, s, y + v, r, .026, h); disc(d, q, s, y + v, r * .55, .034, tone(h, 1.3)); }
+      disc(b, q, 5.2, y + .05, .8, .03, 0x8fc3cc, 10, 0, Math.PI); disc(b, q, 8.1, y + .1, .45, .03, 0x5f9a4c, 8, 0, Math.PI); for (const [a, c, y0, y1, h] of [[4.55, 5.5, .35, 1.1, 0x9a3f4c], [6.35, 7.2, .2, .85, 0x7a4070], [2.8, 3.6, .15, .5, 0xb06a4a]]) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) q.quad(d, a + (c - a) * i / 6, a + (c - a) * (i + 1) / 6, y + y0 + (y1 - y0) * j / 4, y + y0 + (y1 - y0) * (j + 1) / 4, .036, h);
+      for (const [p0, p1] of [[[.6, .2], [2.6, 1.3]], [[1.9, .3], [2.4, 2.0]], [[6.5, .2], [7.2, 1.9]]]) ribbon(b, [q.p(p0[0], y + p0[1], .03), q.p(p1[0], y + p1[1], .03)], .07, 0x2f3d4a); }
+    // South, west and north sides: plain tiles and a few windows.
+    for (const [k, ss] of [[0, [3, 8]], [3, [3, 9.5]], [2, [4, 9]]]) for (const s of ss) { win(f[k], s, 4.05, 1.1, 1.1, { on: s === 8 }); if (k === 0) win(f[k], s, 1.4, 1.1, 1.1); } win(u[0], 6, 7.4, 1.6, 1, { bars: 2 });
+    // Outside stair up between the two blocks, white treads and blue rails.
+    { const N = 14, xs0 = 7.0, xs1 = 8.05, za = -1.2, run = .3, rise = 3.35 / N; for (let i = 0; i < N; i++) { const y = rise * (i + 1), z = za - i * run; addBox(b, xs0, xs1, y - .13, y, z - run, z + .04, i % 2 ? 0xd4d2ca : 0xc9c7be, 0, { bottom: true }); } for (const x of [xs0, xs1]) { b.pushQuad(0, [x, -.2, za], [x, .12, za], [x, 3.3, za - N * run], [x, 2.9, za - N * run], 0xc1bfb6, [x > 7.5 ? 1 : -1, 0, 0]); rail(b, [[x, rise, za], [x, 3.35, za - N * run]], { h: .95, gap: .9, hex: 0x4a8aa0, bars: [.35, .68, 1], r: .02 }); } addBox(b, X, 8.2, 3.15, 3.35, -8.6, za - N * run + .02, 0xc3c1b8, 0, { bottom: true }); }
+    // Corner block: tall slab with the banner toward the yard, a lower range behind it.
+    const c0 = 8.2, c1 = 12.1, k0 = -6.6, k1 = -3.4, TH = 7.5, B = faces(c0, c1, k0, k1); B.forEach((q, k) => { q.quad(b, 0, q.len, -3, 2.95, k === 0 ? -.55 : 0, k === 0 ? 0xb9b8b0 : W); q.quad(b, 0, q.len, 2.95, TH, 0, W); if (k < 2) skin(q, 0, q.len, 2.95, TH, .012, .45); }); addBox(b, c0 - .06, c1 + .06, TH, TH + .1, k0 - .06, k1 + .06, 0x9a9c99);
+    { const q = B[0]; b.pushQuad(0, q.p(0, 2.95, 0), q.p(q.len, 2.95, 0), q.p(q.len, 2.95, -.55), q.p(0, 2.95, -.55), 0xbdbbb2, [0, -1, 0]); q.bar(b, -.05, q.len + .05, 2.85, 3.05, -.5, .25, 0xcac8bf); q.quad(b, .2, 1.75, .1, 2.5, -.53, 0x2f8a78); q.quad(b, 1.85, 2.75, .1, 2.6, -.53, 0xc9c3c6); q.bar(b, 2.85, q.len, 0, 2.85, -.55, 0, 0x26364a); for (let i = 0; i < 4; i++) for (let j = 0; j < 9; j++) q.quad(d, 2.88 + i * .25, 3.08 + i * .25, .1 + j * .3, .34 + j * .3, .015, tone(0x4f6f92, .75 + rng() * .5), GLASS);
+      win(q, .95, 4.2, 1.05, 2.5, { green: true, bars: 1 }); for (const y of [4.95, 5.8]) q.bar(b, .4, 1.5, y, y + .09, .07, .1, 0x9fb7ad); q.quad(b, 1.85, 3.7, 3.2, 5.0, .014, 0x9b998f); poly(b, q, [[2.35, 3.2], [3.65, 3.2], [3.45, 3.7], [3.05, 3.95], [3.1, 4.5], [2.85, 4.75], [2.5, 4.65], [2.45, 4.1], [2.6, 3.8]], .022, 0x6b6a5c);
+      for (let i = 0; i < 60; i++) { const s = 1.8 + rng() * 2, y = 5.2 + rng() * 2.1, a = rng() * 3, dx = Math.cos(a) * .13, dy = Math.sin(a) * .13; poly(i % 3 ? d : b, q, [[s - dx, y - dy], [s + dy * .25, y - dx * .25], [s + dx, y + dy]], .02, [0x4a7fa8, 0xb8544a, 0x6a9a5c, 0xc9a23c][i % 4]); } }
+    { const q = B[1]; dots(q, 0, q.len, .05, .75, NAVY); q.quad(b, .15, 2.6, 3.7, TH - .15, .016, NAVY); q.quad(b, .8, 1.95, 4.4, 6.75, .024, 0xd5d6d8); for (let i = 0; i < 26; i++) { const side = i % 2, s = side ? 2.05 + rng() * .45 : .22 + rng() * .45, y = 3.85 + rng() * 3.4, r = .1 + rng() * .12; (i % 3 === 2 ? poly(b, q, [[s - r, y - r * .6], [s + r, y - r], [s, y + r]], .026, [0xc9a23c, 0xb8544a, 0x6fa3b8][i % 7 % 3]) : disc(b, q, s, y, r, .026, [0xb8544a, 0xc9a23c, 0x5f9a8a, 0x8fb4c9][i % 4], 7)); }
+      for (let j = 0; j < 5; j++) { const y = 6.3 - j * .4; q.quad(d, 1.22, 1.52, y, y + .06, .03, 0x33425f); q.quad(d, 1.22, 1.28, y - .2, y, .03, 0x33425f); q.quad(d, 1.36, 1.54, y - .2, y - .14, .03, 0x33425f); }
+      q.bar(b, .45, 2.4, .95, 3.5, 0, .06, 0x5e6d74); q.quad(b, .55, 2.3, 1.05, 3.4, .065, 0x8fb0b8); for (const [a, c, y0, y1, h] of [[.55, 1.1, 2.3, 3.4, 0x34599a], [1.7, 2.3, 1.05, 2.0, 0xc79a3e], [.55, 1.2, 1.05, 1.6, 0xa9483f], [1.8, 2.3, 2.7, 3.4, 0x3f6f58]]) q.quad(b, a, c, y0, y1, .072, h); disc(b, q, 1.4, 1.75, .42, .08, 0x9a5a34, 12); disc(b, q, 1.45, 2.4, .32, .08, 0xb97a3f, 10); ribbon(b, [q.p(1.4, 1.7, .09), q.p(1.75, 3.3, .09)], .12, 0x2d2a2a, { across: [0, 0, 1] }); disc(b, q, 1.42, 1.95, .13, .088, 0x2a2626, 8); }
+    const R = faces(c0, c1 - .5, -11.6, k0); R.forEach((q, k) => { if (k === 0) return; q.quad(b, 0, q.len, -3, 6, 0, W); if (k === 1) { skin(q, 0, q.len, .8, 5.7, .012, .5); dots(q, 0, q.len, .05, .75, NAVY); for (let i = 0; i < 70; i++) { const s = .1 + rng() * 4.8, y = .9 + rng() * 4.7; poly(d, q, [[s - .07, y], [s, y - .05], [s + .07, y], [s, y + .05]], .02, 0x9aa7bb); } } }); cap(c0, c1 - .5, -11.6, k0, 6);
+    { const q = R[1]; win(q, 1.1, 4.2, .75, .9); win(q, 3.4, 4.2, .9, .9, { on: true }); win(q, 1.1, 1.9, .7, .8); q.quad(b, 2.6, 3.7, .05, 2.3, .03, BLUE); q.bar(b, 2.3, 4, 2.55, 2.67, 0, .9, 0x3f7296); q.quad(d, 3.5, 3.55, 1, 1.4, .05, 0xc9c9c2); }
   });
   return L;
 }

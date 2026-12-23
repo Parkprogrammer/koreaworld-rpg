@@ -39,12 +39,12 @@ import { jinha } from './lib/ulsan/jinha.mjs';
 
 const MODELS = {
   'ulsan-bridge-observatory': [observatory, { emissive: [.75, .88, 1], seed: 11 }],
-  'ulsan-munsu-stadium': [munsu, { emissive: [1, .95, .82], seed: 12, matte: { rough: .62 } }],
+  'ulsan-munsu-stadium': [munsu, { emissive: [1, .95, .82], seed: 12, flat: true, matte: { rough: .62 } }],
   'ulsan-ganjeolgot-lighthouse': [ganjeolgot, { emissive: [1, .86, .58], seed: 13 }],
   'ulsan-ulgi-lighthouse': [ulgi, { emissive: [1, .86, .58], seed: 14 }],
-  'civic-ulsan-city-hall': [cityHall, { emissive: [1, .87, .64], seed: 15 }],
+  'civic-ulsan-city-hall': [cityHall, { emissive: [1, .87, .64], seed: 15, flat: true }],
   'station-ktx-ulsan': [station, { emissive: [1, .9, .72], seed: 16, matte: { rough: .5 } }],
-  'airport-ulsan-terminal': [airport, { emissive: [1, .9, .72], seed: 17, matte: { rough: .55 } }],
+  'airport-ulsan-terminal': [airport, { emissive: [1, .9, .72], seed: 17, flat: true, matte: { rough: .55 } }],
   'civic-ulsan-ueco': [ueco, { emissive: [1, .9, .72], seed: 18, flat: true, matte: { rough: .5 } }],
   'arts-ulsan-culture': [arts, { emissive: [1, .87, .64], seed: 19, flat: true }],
   'terminal-ulsan': [terminal, { emissive: [1, .93, .8], seed: 20, flat: true, matte: { rough: .6 } }],

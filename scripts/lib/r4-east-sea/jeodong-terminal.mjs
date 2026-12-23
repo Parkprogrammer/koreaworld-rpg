@@ -1,13 +1,12 @@
 // Jeodong passenger terminal, Ulleungdo. Plan 39.5 x 26 m, bearing and 9.5 m height: OpenStreetMap footprint
-// on the wharf south of the harbour (ODbL). Estimated: two storeys, fronts, canopy, curved metal roof, terrace,
-// stair, colours, lettering. The hill rises behind it, so the rear ground floor is a blank retaining wall.
-import { createLeveled, addBox, addPolyFrustum, surface, ribbon, GLASS, GLOW } from '../leveled-kit.mjs';
-import { place, win, rail, south, north, east, west, plate, write, lamp } from './common.mjs';
+// on the wharf south of the harbour (ODbL). Estimated: two storeys, fronts, canopy, colours,
+// lettering. The flat pale roof with its slatted light well follows aerial imagery (viewed only). The hill rises behind it, so the rear ground floor is a blank retaining wall.
+import { createLeveled, addBox, addPolyFrustum, ribbon, GLASS, GLOW } from '../leveled-kit.mjs';
+import { place, win, south, north, east, west, plate, write, lamp } from './common.mjs';
 
-const W = 0xd3d2cc, SH = 0xb0b2af, CON = 0x9f9d95, G = 0x47616e, F = 0xbfc4c4, ROOF = 0x6f8795, NAVY = 0x36566b, ST = 0x7f898d;
+const W = 0xd3d2cc, SH = 0xb0b2af, CON = 0x9f9d95, G = 0x47616e, F = 0xbfc4c4, NAVY = 0x36566b, ST = 0x7f898d;
 export const FRAME = { ry: -.2689 };
-const X = 19.75, Z0 = -11, Z1 = 13, T = 7.6, H1 = 4.4, H2 = 8.3;
-const roofY = x => 8.45 + 1.15 * Math.cos((x + 9) / 28 * 1.5) ** 2;
+const X = 19.75, Z0 = -11, Z1 = 13, T = X, H1 = 4.4, H2 = 9.1;
 
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .66 }, emissive: [1, .87, .64], seed: 11 }), { b, d } = L;
@@ -38,8 +37,8 @@ export function build() {
       for (const s of stair ? [17.5, 20.8] : [3, 9]) win(L, e, s, 1.3, 2.6, 1.9, { bars: [1, 1], frame: F });
     }
     south(-X, X, Z1).quad(b, 0, 2 * X, .15, H1, 0, CON);
-    // Upper floor, 27 m long, pushed out over the canopy line. The rest is a terrace.
-    const U0 = -12.4, u = north(-X, T, U0), sl = 10.9;
+    // Upper floor over the whole plan, pushed out over the canopy line.
+    const U0 = -12.4, u = north(-X, T, U0);
     const uw = west(U0, Z1, -X), ue = east(U0, Z1, T), us = south(-X, T, Z1);
     for (const e of [u, uw, ue, us]) e.quad(b, 0, e.len, H1 - .15, H2, 0, e === u ? W : 0xcbcbc6);
     b.pushQuad(0, [-X, H1 - .15, U0], [T, H1 - .15, U0], [T, H1 - .15, Z0], [-X, H1 - .15, Z0], SH, [0, -1, 0]);
@@ -47,38 +46,26 @@ export function build() {
     const y0 = 6.05, y1 = 7.85;
     u.quad(b, .9, u.len - .9, y0, y1, .02, G, GLASS);
     for (const [a, c, p, q] of [[.7, u.len - .7, y0 - .2, y0], [.7, u.len - .7, y1, y1 + .2], [.7, .9, y0, y1], [u.len - .9, u.len - .7, y0, y1]]) u.bar(b, a, c, p, q, 0, .3, NAVY);
-    for (let k = 1; k < 18; k++) u.quad(k % 3 ? d : b, .9 + k * (u.len - 1.8) / 18 - .04, .9 + k * (u.len - 1.8) / 18 + .04, y0, y1, .06, F);
-    for (const k of [2, 3, 8, 9, 13]) u.quad(b, .95 + k * (u.len - 1.8) / 18, .85 + (k + 1) * (u.len - 1.8) / 18, y0 + .1, y1 - .1, .035, 0x6a6e64, GLOW);
+    for (let k = 1; k < 24; k++) u.quad(k % 3 ? d : b, .9 + k * (u.len - 1.8) / 24 - .04, .9 + k * (u.len - 1.8) / 24 + .04, y0, y1, .06, F);
+    for (const k of [2, 3, 8, 9, 16, 17]) u.quad(b, .95 + k * (u.len - 1.8) / 24, .85 + (k + 1) * (u.len - 1.8) / 24, y0 + .1, y1 - .1, .035, 0x6a6e64, GLOW);
     write(b, u, '저동항여객선터미널', { s: (u.len - 9 * 1.2 * 1.02) / 2, y: 4.72, size: 1.02, w: .06, o: .07, hex: NAVY });
     for (const y of [5.9, 8.1]) u.quad(d, 0, u.len, y, y + .03, .012, SH);
-    for (const [e, ss] of [[uw, [2, 8, 14, 19.5]], [us, [3, 9, 15, 21]], [ue, [3, 9.5]]]) for (const s of ss) win(L, e, s, 5.6, 2.8, 1.5, { bars: [1, 0], frame: F });
-    // Terrace door wall.
-    ue.quad(b, 17, 24.5, H1 + .1, 7.3, .03, G, GLASS); for (let k = 0; k <= 5; k++) ue.quad(b, 17 + k * 1.5 - .05, 17 + k * 1.5 + .05, H1 + .1, 7.3, .06, F); ue.bar(b, 16.8, 24.7, 7.3, 7.5, 0, 1.1, W); ue.quad(b, 18.6, 21.4, H1 + .15, 7.1, .045, 0x6a6e64, GLOW);
-    // Curved standing seam roof with a deep front eave.
-    const R0 = -20.6, R1 = 8.5, V0 = -13.7, V1 = 13.6, gx = t => R0 + (R1 - R0) * t;
-    surface(b, (t, v) => [gx(t), roofY(gx(t)), V1 + (V0 - V1) * v], 12, 1, ROOF);
-    surface(b, (t, v) => [gx(t), roofY(gx(t)) - .3, V0 + (V1 - V0) * v], 12, 1, 0xc2c2bc);
-    for (const z of [V0, V1]) surface(b, (t, v) => [gx(t), roofY(gx(t)) - .3 * v, z], 12, 1, 0xa8b2b6);
-    for (const x of [R0, R1]) b.pushQuad(0, [x, roofY(x), V0], [x, roofY(x), V1], [x, roofY(x) - .3, V1], [x, roofY(x) - .3, V0], 0xa8b2b6, [Math.sign(x), 0, 0]);
-    for (let i = 1; i < 36; i++) { const x = gx(i / 36); d.pushQuad(0, [x - .03, roofY(x) + .035, V0], [x + .03, roofY(x) + .035, V0], [x + .03, roofY(x) + .035, V1], [x - .03, roofY(x) + .035, V1], 0x5f7684, [0, 1, 0]); }
-    for (const [e, dir] of [[u, 0], [us, 1]]) for (let k = 0; k < 6; k++) { // wall up to the curve
-      const a = e.len * k / 6, c = e.len * (k + 1) / 6, xs = s => dir ? -X + s : T - s;
-      b.pushQuad(0, e.p(a, H2), e.p(a, roofY(xs(a)) - .25), e.p(c, roofY(xs(c)) - .25), e.p(c, H2), dir ? 0xcbcbc6 : W);
-    }
-    for (const [e, x] of [[uw, -X], [ue, T]]) e.quad(b, 0, e.len, H2, roofY(x) - .25, 0, 0xcbcbc6);
-    // Terrace: deck, parapet, rail, benches, plant boxes and cooling units.
-    b.pushQuad(0, [T, H1 + .02, Z0], [X, H1 + .02, Z0], [X, H1 + .02, Z1], [T, H1 + .02, Z1], 0xa09484, [0, 1, 0]);
-    for (let z = Z0 + .6; z < 2; z += .6) d.pushQuad(0, [T, H1 + .035, z], [X, H1 + .035, z], [X, H1 + .035, z + .05], [T, H1 + .035, z + .05], 0x83786a, [0, 1, 0]);
-    for (const [e, l] of [[north(T, X, Z0), X - T], [east(Z0, Z1, X), 0], [south(T, X, Z1), X - T]]) { if (l) e.bar(b, 0, l, H1, H1 + .35, -.2, .08, W); else { e.bar(b, 0, 14, H1, H1 + .35, -.2, .08, W); e.bar(b, 16, e.len, H1, H1 + .35, -.2, .08, W); } }
-    rail(L, [[T + .1, H1 + .3, Z0 + .1], [X - .1, H1 + .3, Z0 + .1], [X - .1, H1 + .3, -3]], { h: .85, hex: ST });
-    rail(L, [[X - .1, H1 + .3, -.8], [X - .1, H1 + .3, Z1 - .1], [T + .1, H1 + .3, Z1 - .1]], { h: .85, hex: ST });
-    for (const z of [-8.5, -5]) { plate(b, 12, 15, H1 + .45, H1 + .55, z, z + .5, 0x8a6d50); for (const x of [12.2, 14.6]) addBox(b, x, x + .15, H1 + .02, H1 + .45, z + .05, z + .45, ST); }
-    for (const z of [5, 7.4, 9.8]) { plate(b, 9.5, 11.6, H1 + .15, H1 + 1.65, z, z + 1.1, 0xb9bcb8); for (const x of [10, 11.05]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = a + Math.PI / 4; d.pushTri(0, [x, H1 + 1, z - .02], [x + Math.cos(a) * .42, H1 + 1 + Math.sin(a) * .42, z - .02], [x + Math.cos(c) * .42, H1 + 1 + Math.sin(c) * .42, z - .02], 0x5b6468, [0, 0, -1]); } }
-    // Outside stair up the east side to the terrace gate, inside the plan line of the wharf.
-    const S = 22, dz = .3, rise = (H1 - .15) / S, zs = z => 8.6 - z;
-    for (let k = 0; k < S; k++) { const z = 5.8 - k * dz, y = .15 + (k + 1) * rise; b.pushQuad(0, [X, y, z], [X + 1.5, y, z], [X + 1.5, y, z - dz], [X, y, z - dz], 0xb3b1a9, [0, 1, 0]); b.pushQuad(0, [X, y, z], [X + 1.5, y, z], [X + 1.5, y - rise, z], [X, y - rise, z], 0x8c8a83, [0, 0, 1]); }
-    { const z0 = 5.8, z1 = 5.8 - S * dz; b.pushQuad(0, [X + 1.5, -4, z0], [X + 1.5, .15, z0], [X + 1.5, H1, z1], [X + 1.5, -4, z1], W, [1, 0, 0]); plate(b, X, X + 1.5, -4, H1, z1 - 1.8, z1, W, false); plate(b, X, X + 1.5, -4, .1, z0, z0 + 1.2, CON, false);
-      rail(L, [[X + 1.42, .2, z0], [X + 1.42, H1, z1], [X + 1.42, H1, z1 - 1.72], [X, H1, z1 - 1.72]], { h: 1, hex: ST }); }
+    for (const [e, ss] of [[uw, [2, 8, 14, 19.5]], [us, [3, 9, 15, 21, 27, 33]], [ue, [3, 8, 14, 19.5]]]) for (const s of ss) win(L, e, s, 5.6, 2.8, 1.5, { bars: [1, 0], frame: F });
+    // Flat pale roof with a low kerb, as seen from above: a slatted light well and a step line near the middle.
+    const RY = H2, V0 = U0 - .25, V1 = Z1 + .2, R = X + .25, TOP = 0xb9ab97;
+    addBox(b, -R, R, RY - .3, RY, V0, V1, 0xcfcbc2, 0, { bottom: true });
+    for (const [x0, x1, z0, z1] of [[-R, R, V0, V0 + .3], [-R, R, V1 - .3, V1], [-R, -R + .3, V0, V1], [R - .3, R, V0, V1]]) addBox(b, x0, x1, RY, RY + .4, z0, z1, 0xcac3b6);
+    b.pushQuad(0, [-R + .3, RY + .02, V0 + .3], [R - .3, RY + .02, V0 + .3], [R - .3, RY + .02, V1 - .3], [-R + .3, RY + .02, V1 - .3], TOP, [0, 1, 0]);
+    for (let x = -R + 3.3; x < R - 1; x += 3.3) d.pushQuad(0, [x, RY + .03, V0 + .3], [x + .06, RY + .03, V0 + .3], [x + .06, RY + .03, V1 - .3], [x, RY + .03, V1 - .3], 0xa79a87, [0, 1, 0]);
+    // Light well: dark slots between slats in a raised frame.
+    const wx0 = -6.4, wx1 = 1.8, wz0 = -11, wz1 = .6;
+    for (const [x0, x1, z0, z1] of [[wx0, wx1, wz0, wz0 + .35], [wx0, wx1, wz1 - .35, wz1], [wx0, wx0 + .35, wz0, wz1], [wx1 - .35, wx1, wz0, wz1]]) addBox(b, x0, x1, RY, RY + .7, z0, z1, 0xc3baab);
+    b.pushQuad(0, [wx0 + .35, RY + .05, wz0 + .35], [wx1 - .35, RY + .05, wz0 + .35], [wx1 - .35, RY + .05, wz1 - .35], [wx0 + .35, RY + .05, wz1 - .35], 0x5c5954, [0, 1, 0]);
+    for (let i = 0; i < 5; i++) { const z = wz0 + 1 + i * 2.1; addBox(b, wx0 + .8, wx1 - .8, RY + .05, RY + .55, z, z + 1.25, 0xc0b5a3); }
+    addBox(b, wx1, wx1 + 3.4, RY, RY + .35, wz1 - .3, wz1, 0x8b8377); addBox(b, wx1 + 3.1, wx1 + 3.4, RY, RY + .35, wz1, wz1 + 5, 0x8b8377);
+    // Cooling units and a mast at the rear.
+    for (const x of [9, 11.6]) { addBox(b, x, x + 1.9, RY + .1, RY + 1.5, 9.4, 10.5, 0xb9bcb8); for (const z of [9.38]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = a + Math.PI / 4, m = x + .95; d.pushTri(0, [m, RY + .8, z], [m + Math.cos(a) * .45, RY + .8 + Math.sin(a) * .45, z], [m + Math.cos(c) * .45, RY + .8 + Math.sin(c) * .45, z], 0x5b6468, [0, 0, -1]); } }
+    addPolyFrustum(b, { cx: -16.5, cz: 9.5, y0: RY, y1: RY + 3.4, r0: .07, r1: .04, sides: 6, hex: ST });
     // Boarding queue rails, a notice board and downpipes.
     for (const x of [-15.4, -4.9]) ribbon(d, [[x, .15, Z0 - .12], [x, H1, Z0 - .12]], .12, SH, { across: [1, 0, 0] });
     addBox(b, 16.2, 18.6, 1, 2.5, -11.12, -11.02, NAVY); d.pushQuad(0, [16.35, 1.12, -11.14], [16.35, 2.38, -11.14], [18.45, 2.38, -11.14], [18.45, 1.12, -11.14], 0xcfd2cd, [0, 0, -1]);

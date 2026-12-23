@@ -1,0 +1,19 @@
+{
+  "id": "namhae-german-village",
+  "kind": "landmark",
+  "name": "German Village Square, Namhae (남해 독일마을 광장)",
+  "files": [
+    "models/heroes/namhae-german-village.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.038527,
+    34.7997839
+  ],
+  "notes": "Homes of returned miners and nurses, German style with tiled roofs: https://www.ktriptips.com/kor/tourspot/129489. Plan from OpenStreetMap footprints (ODbL) set right after the aerial view (viewed only), which also gives ridge directions, round turret, stalls and white tents. Heights, timber framing, wall colours, windows and doors are estimated."
+}

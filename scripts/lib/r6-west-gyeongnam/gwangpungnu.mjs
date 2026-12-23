@@ -1,16 +1,14 @@
 // Gwangpungnu in Anui, Hamyang: long two storey pavilion by the stream road, five by two bays.
-// Bays, storeys and position 35.629047, 127.812914 (moved about 10 m back from the road in 2014):
-// dh.aks.ac.kr heritage wiki. Outline 18.6 x 9.9 m at the eaves, 9.5 m height and angle: OpenStreetMap (ODbL).
+// Bays and storeys (moved about 10 m back from the road in 2014):
+// dh.aks.ac.kr heritage wiki. Outline 18.6 x 9.9 m at the eaves, 9.5 m height and angle: OpenStreetMap (ODbL); place after the aerial view (viewed only).
 // The roof form, side of the front, bay widths, stone posts, terrace and stairs are estimated.
 import { createLeveled, addBox } from '../leveled-kit.mjs';
 import { place, boxPts, at, steps, terrace } from './timber.mjs';
 import { pavilion, plankStair } from './pavilion.mjs';
-import { stele, field } from './stones.mjs';
 import { ramp } from './temple.mjs';
 
 export const F = { ry: 2.145 };
 const Y = .5;
-const G = field(-16, -16, 8, [[.6, 1.2, 1.7, 2.5, 2.7], [-.3, .3, .9, 1.5, 1.8], [-1.3, -.7, 0, .6, .9], [-2.2, -1.5, -1, -.4, -.1], [-2.8, -2.4, -1.8, -1.2, -.7]]);
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .85, metal: 0 }, seed: 67 });
   place(L, F, L => {
@@ -19,8 +17,6 @@ export function build() {
     steps(b, -1.6, 1.6, 4.1, 6.3, -1.1, Y, 8, 0xaaa395); for (const s of [-1, 1]) addBox(b, s * 1.78 - .16, s * 1.78 + .16, -2, Y + .06, 4.1, 5.1, 0xaaa395), addBox(b, s * 1.78 - .16, s * 1.78 + .16, -2, -.25, 5.1, 6.4, 0xaaa395);
     pavilion(L, { xs, zs, foot: () => Y + 1, ground: () => Y, dressed: true, yf, top: 2.5, X: 9.45, Z: 5.05, rise: 3, r: .21, bend: .03, seed: 17, props: 0, gap: .95, rafters: 1, H: .55, out: .65, lift: .7, ridgeLift: .3, board: [2.4, .85], lower: 0x84452f, wood: 0x84452f, floor: 0x80634a, over: .6, rail: .8, stone: 0xa7a094, nu: 10 });
     for (const x of [-5.7, 5.7]) place(L, { x, z: -5.5, ry: 0 }, L => plankStair(L, 0, 1.1, -.6, 2, Y - .1, yf, 0x7b5d46, 8));
-    // Old magistrates' tablets in a row beside the terrace.
-    for (let i = 0; i < 5; i++) { const x = -10.4, z = -3.2 + i * 1.35; place(L, { x, z, ry: -Math.PI / 2 }, L => stele(L, 0, 0, G(x, z), { w: .5 + (i % 2) * .08, h: 1.15 + (i * 7 % 3) * .14, t: .18, base: .3, roof: i % 2 === 0, hex: [0x7b7871, 0x8a867d, 0x6f6d69][i % 3] })); }
     d.pushQuad(0, [1, yf + 2.4, -3.04], [-1, yf + 2.4, -3.04], [-1, yf + 3.05, -3.2], [1, yf + 3.05, -3.2], 0x23211f, [0, -.2, -1]);
   });
   return { L };

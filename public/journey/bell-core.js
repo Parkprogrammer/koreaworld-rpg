@@ -77,7 +77,7 @@ export const TEMPLES = [
   ["suncheon-seonamsa-seungseongyo","선암사",34.99187,127.34510],["haenam-daeheungsa-daeungbojeon","대흥사",34.47636,126.61595],
   ["npark-odaesan-woljeongsa","월정사",37.72396,128.59871],["npark-songnisan-beopjusa","법주사",36.53308,127.82229],
   ["npark-gyeryongsan-donghaksa","동학사",36.35858,127.23892],["npark-naejangsan-naejangsa","내장사",35.48936,126.90264],
-  ["npark-mudeungsan-jeungsimsa","증심사",35.13410,126.95620],["npark-palgongsan-donghwasa","동화사",35.98486,128.69914],
+  ["npark-mudeungsan-jeungsimsa","증심사",35.13410,126.95620],["npark-palgongsan-donghwasa","동화사",35.98486,128.69926],
   ["npark-byeonsanbando-naesosa","내소사",35.61012,126.59001],["namwon-baekjangam-pagoda","실상사",35.44294,127.62005],
   ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],
   ["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],
@@ -86,6 +86,8 @@ export const TEMPLES = [
   ["cheongdo-unmunsa","운문사",35.66128,128.96029],["gimcheon-jikjisa","직지사",36.11702,128.00447],["gyeongju-girimsa","기림사",35.83813,129.40347],
   ["hadong-ssanggyesa-daeungjeon","쌍계사",35.23318,127.64964],["miryang-pyochungsa","표충사",35.53253,128.96101],
   ["sancheong-daewonsa-pagoda","대원사",35.35608,127.80684],["tongyeong-chungnyeolsa","충렬사",34.84683,128.41745],
+  ["busan-samgwangsa","삼광사",35.17502,129.04341],["changnyeong-gwallyongsa","관룡사",35.53195,128.55346],["chilgok-songnimsa","송림사",35.98217,128.57765],
+  ["gyeongju-golgulsa","골굴사",35.80337,129.40539],["yeongcheon-eunhaesa","은해사",35.99184,128.78953],
 ];
 export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, name, x, z }; });
 export function templeAt(sites, x, z) {

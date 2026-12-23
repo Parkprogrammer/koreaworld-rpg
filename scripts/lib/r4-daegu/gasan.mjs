@@ -11,7 +11,7 @@ import { STONE, CAP, TURF, facing, face, parapet, pavilion } from './rampart.mjs
 
 const T = 5.4, X = 8, ZF = 3.4, ZB = -3.6, W = 1.8, SP = 2.1; // walk height, half length, faces, arch half width, spring line
 /** Wall runs: x0, x1, top, ground outside, ground inside. */
-export const RUNS = [[-42, -33, 3.6, -.9, .9], [-33, -21, 4.2, -.5, 1.2], [-21, -X, 4.8, -.4, 1.2], [X, 19, 5, -.3, 1.4], [19, 29, 5.8, .1, 2], [29, 38, 7, 1, 3], [38, 46, 8.4, 2.2, 4.4]];
+export const RUNS = [[-42, -33, 6.7, 3.1, 4.6], [-33, -21, 5.9, 1.8, 3.6], [-21, -X, 5, .6, 2.6], [X, 19, 4.9, -.3, 1.4], [19, 29, 5.1, -.5, 1], [29, 38, 5.6, -.2, 1.5], [38, 46, 6.6, .7, 2.3]];
 const arch = (x, r = W) => SP + Math.sqrt(Math.max(0, r * r - x * x));
 
 /** Gate face at z with blocks laid round the arch. */

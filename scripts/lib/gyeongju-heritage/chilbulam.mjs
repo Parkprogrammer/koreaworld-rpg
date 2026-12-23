@@ -10,8 +10,7 @@ import { frame, panel, tiledRoof } from './hall.mjs';
 export const RY = 1.13, HALL = [-13.4, 4.35];
 // Terrace outline in the turned frame: +z looks down the valley, +x is the north side.
 export const TERRACE = [[8.5, -5.5], [8.8, 3.5], [6.2, 5.6], [-4.5, 5.9], [-7.4, 8.4], [-19.6, 8.6], [-20.2, 1], [-19, -.5], [-8.5, -1.5], [-7, -5.5]];
-export const ground = groundOf({ x0: -16, z0: -16, step: 8, lift: 2.2, rows: [
-  [9.3, 3.7, -.8, -5, -9.3], [9.6, 4.2, -.3, -4.4, -8.9], [9.7, 4.5, 0, -4.1, -8.8], [9.6, 4.4, -.2, -4.6, -9.8], [9.2, 4, -.9, -6.1, -11.9], [8.6, 3.2, -2.1, -8, -14.4]] });
+export const ground = groundOf({ x0: -16, z0: -16, step: 8, lift: 2.2, rows: [[7.8, 3.2, -1.1, -5.3, -9.5], [8.4, 3.8, -0.4, -4.7, -9.5], [8.8, 4.1, 0, -4.3, -9.6], [8.9, 4.2, 0, -4.6, -10.4], [8.6, 3.8, -0.9, -6.2, -12.3], [8, 3, -2.5, -8.6, -15]] });
 export const turn = (x, z) => [x * Math.cos(RY) + z * Math.sin(RY), -x * Math.sin(RY) + z * Math.cos(RY)];
 
 export function build() {

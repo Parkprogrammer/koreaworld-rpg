@@ -1,18 +1,11 @@
-// Goseong Dinosaur Museum: a body shaped hall on its map outline and the 24 m mosaic Brachiosaurus tower.
-import { createLeveled, addBox, addStrut, tube, lathe, slab, edge, railing, mulberry32, GLASS, GLOW } from '../leveled-kit.mjs';
-import { placedL, placed, plate, steps, lamp, lampPost } from './kit.mjs';
+// Goseong Dinosaur Museum: a white ribbed vault on the hill crest, open to the south west with a low metal prow on a round court,
+// and the 24 m mosaic Brachiosaurus tower beside the path to the north east.
+// Plan, vault, ribs, prow, court, red pergola and the place of the tower from an aerial view (viewed only). Three storeys, 24 m tower of
+// steel truss and mosaic tile: https://encykorea.aks.ac.kr/Article/E0069246 . Heights of the vault, glazing, doors and colours are estimated.
+import { createLeveled, addBox, addStrut, tube, lathe, walls, mulberry32, placedL, lamp, lampPost, GLASS, GLOW } from '../r7-a0/kit.mjs';
 
-const TAU = Math.PI * 2;
-const curve = t => s => { let i = 0; while (i < t.length - 2 && s > t[i + 1][0]) i++; const [a, u] = t[i], [c, v] = t[i + 1], k = Math.min(1, Math.max(0, (s - a) / (c - a))), g = j => { const p = t[Math.max(0, j - 1)], q = t[Math.min(t.length - 1, j + 1)]; return (q[1] - p[1]) / (q[0] - p[0]); }, h = c - a, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * u + (k3 - 2 * k2 + k) * h * g(i) + (3 * k2 - 2 * k3) * v + (k3 - k2) * h * g(i + 1); };
-// Half widths left and right of the spine, wall height and spine height, from head (-32) to tail (34).
-const RIGHT = curve([[-32.5, 5], [-27, 6], [-23, 6.2], [-18, 10], [-10, 13.4], [0, 15], [12, 14.2], [22, 10.6], [30, 5.4], [34.5, 1.5]]);
-const LEFT = curve([[-32.5, 0], [-27, -.2], [-23, -4], [-18, -9], [-10, -12.6], [0, -15], [12, -13.8], [22, -11.4], [30, -7], [34.5, -3]]);
-const WALL = curve([[-32.5, 5.2], [-24, 5.8], [-16, 9], [-4, 12.4], [8, 12.6], [20, 9.4], [30, 6], [34.5, 4.4]]);
-const SPINE = curve([[-32.5, 6.6], [-24, 8.2], [-16, 14], [-4, 20.4], [6, 21], [18, 15.4], [28, 9], [34.5, 5.6]]);
-const A = [-.46, .888], P = [.888, .46];
-const at = (s, w, y) => [A[0] * s + P[0] * w, y, A[1] * s + P[1] * w];
-export const outline = (n = 16) => { const S = Array.from({ length: n }, (_, i) => -32.5 + 67 * i / (n - 1)); return [...S.map(s => at(s, RIGHT(s), 0)), ...S.reverse().map(s => at(s, LEFT(s), 0))].map(p => [+p[0].toFixed(2), +p[2].toFixed(2)]); };
-export const TOWER = { x: 25, z: -45 };
+const TAU = Math.PI * 2, U = [-.524, .852], V = [.852, .524], END = [13, -29], LEN = 48.7;
+export const TOWER = { x: 77, z: -108, y: -.4 };
 
 const MOSAIC = [0xc98a3c, 0xd3a552, 0xb9693a, 0x6f9a5c, 0x4f8a80, 0xd6c79a, 0x9c5a44, 0x86a86a];
 /** Lofted animal body in flat mosaic patches. rings = [[x, y, z, ry, rz]] along the spine. */
@@ -41,45 +34,46 @@ function brachiosaurus(L) { // faces +x, ground at 0, head top at 24
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) { const [x, z] = T[k], [u, w] = T[(k + 1) % 4], y = i * 1.8 + .3; addStrut(i % 2 ? d : b, [x - .6, y, z], [u - .6, y + 1.8, w], .07, st); addStrut(d, [x - .6, y + 1.8, z], [u - .6, y + 1.8, w], .07, st); }
 }
 
+const curve = t => s => { let i = 0; while (i < t.length - 2 && s > t[i + 1][0]) i++; const [a, u] = t[i], [c, v] = t[i + 1], k = Math.min(1, Math.max(0, (s - a) / (c - a))), g = k * k * (3 - 2 * k) * .35 + k * .65; return u + (v - u) * g; };
+const HALF = curve([[0, 5.2], [.05, 7.6], [.15, 10], [.32, 12.6], [.6, 14.9], [.85, 15.6], [1.05, 15.6]]), RISE = curve([[0, 7], [.05, 9.4], [.15, 12.4], [.32, 15.6], [.6, 18.8], [.85, 20.4], [1.05, 20.8]]), LOW = -4.5;
+/** Point of the vault: v along (0 north east, 1 at the open end), a = 0..PI from the south east foot over the top, o outward. */
+const shell = (v, a, o = 0) => { const w = HALF(v) + o, h = RISE(v) - LOW + o, c = Math.cos(a), s = Math.sin(a), x = Math.sign(c) * Math.abs(c) ** .82 * w, y = LOW + s ** .74 * h, t = v * LEN; return [END[0] + U[0] * t + V[0] * x, y, END[1] + U[1] * t + V[1] * x]; };
+export const outline = () => { const S = [0, .05, .15, .32, .6, .85, 1.02], r = v => [shell(v, 0), shell(v, Math.PI)].map(p => [+p[0].toFixed(2), +p[2].toFixed(2)]), q = S.map(r); return [...q.map(p => p[0]), ...q.reverse().map(p => p[1])]; };
+
 export function dinosaurMuseum() {
-  const R = createLeveled({ seed: 6, emissive: [1, .84, .56] }), { b, d } = R;
-  const N = 34, sAt = i => -32.5 + 67 * i / N;
-  const ring = [...Array.from({ length: N + 1 }, (_, i) => [sAt(i), 1]), ...Array.from({ length: N + 1 }, (_, i) => [sAt(N - i), -1])];
-  const PT = ([s, k], y) => at(s, k > 0 ? RIGHT(s) : LEFT(s), y), TILE = [0xcac2b0, 0xc3baa7], BAND = 0x9a7f63;
-  ring.forEach((g, i) => { // three storeys clipped by the falling wall top
-    const h = ring[(i + 1) % ring.length], p = PT(g, 0), q = PT(h, 0), e = edge([p[0], p[2]], [q[0], q[2]], 1), t0 = WALL(g[0]), t1 = WALL(h[0]), end = g[0] === h[0], low = Math.min(t0, t1);
-    e.quad(b, 0, e.len, -4, .5, .06, 0x8d8679);
-    let y = .5;
-    for (let f = 0; f < 3; f++) { const y1 = .5 + (f + 1) * 3.7; if (y1 > low + .4) break; const lit = (i * 5 + f * 3) % 7 === 0, wide = f === 0 && (end || g[0] < -9);
-      e.quad(b, 0, e.len, y, y + (wide ? .15 : 1.15), 0, TILE[(i + f) % 2]); const a = y + (wide ? .15 : 1.15), c = y1 - .75;
-      e.quad(b, 0, e.len, a, c, -.12, lit ? 0xf0dcb0 : 0x41616a, lit ? GLOW : GLASS); e.quad(b, 0, e.len, c, y1, 0, TILE[(i + f) % 2]); e.bar(b, 0, e.len, c, c + .22, 0, .3, BAND);
-      e.bar(b, -.08, .08, a, c, -.12, .08, 0xd0ccc0); if (e.len > 1.2) e.bar(d, e.len / 2 - .03, e.len / 2 + .03, a, c, -.12, -.02, 0xd0ccc0); e.bar(d, 0, e.len, a, a + .08, -.12, .06, 0xd0ccc0); if (wide) e.bar(d, 0, e.len, 2.6, 2.68, -.12, -.02, 0xd0ccc0);
-      y = y1; }
-    const o = (k, v) => e.p(k, v, 0); b.pushQuad(0, o(0, y), o(0, t0), o(e.len, t1), o(e.len, y), TILE[i % 2]);
-    // Dark eave line under the roof edge.
-    const m = .75; b.pushQuad(0, e.p(0, t0 - .1, m), e.p(0, t0 + .3, m), e.p(e.len, t1 + .3, m), e.p(e.len, t1 - .1, m), 0x5d7480); b.pushQuad(0, e.p(0, t0 - .1, 0), e.p(0, t0 - .1, m), e.p(e.len, t1 - .1, m), e.p(e.len, t1 - .1, 0), 0xb9b4a8, [0, -1, 0]);
-  });
-  // Roof like a back: metal scales from the eaves to a glazed spine.
-  const over = .75, rng = mulberry32(3), M = 7;
-  const rp = (s, side, v) => { const E = side > 0 ? RIGHT(s) + over : LEFT(s) - over, mid = (RIGHT(s) + LEFT(s)) / 2, w0 = mid + side * .8, h0 = WALL(s) + .3, h1 = SPINE(s); return at(s + (Math.abs(s) > 32 ? Math.sign(s) * over : 0), E + (w0 - E) * v, h0 + (h1 - h0) * Math.sin(v * Math.PI / 2) ** .85); };
-  for (let i = 0; i < N; i++) for (const side of [1, -1]) for (let k = 0; k < M; k++) {
-    const s0 = sAt(i), s1 = sAt(i + 1), v0 = k / M, v1 = (k + 1) / M, q = [rp(s0, side, v0), rp(s1, side, v0), rp(s1, side, v1), rp(s0, side, v1)], g = .93 + rng() * .14, c = [0x6d, 0x8a, 0x8e].map(x => ((x / 255 * g) ** 2.2));
-    b.pushQuad(0, ...(side > 0 ? q.reverse() : q), c); }
-  for (let i = 0; i <= N; i++) for (const side of [1, -1]) { const s = sAt(i); for (let k = 0; k < M; k += 1) { const p = rp(s, side, k / M), q = rp(s, side, (k + 1) / M); addStrut(d, [p[0], p[1] + .03, p[2]], [q[0], q[1] + .03, q[2]], .07, 0x56727a); } }
-  for (let i = 0; i < N; i++) { const s0 = sAt(i), s1 = sAt(i + 1), a = rp(s0, 1, 1), c = rp(s1, 1, 1), e = rp(s1, -1, 1), g = rp(s0, -1, 1), up = p => [p[0], p[1] + .35, p[2]], m0 = up(a.map((v, k) => (v + g[k]) / 2)), m1 = up(c.map((v, k) => (v + e[k]) / 2)); b.pushQuad(GLASS, a, m0, m1, c, 0x7fa6ae); b.pushQuad(GLASS, m0, g, e, m1, 0x7fa6ae); addStrut(i % 2 ? d : b, m0, m1, .1, 0xd0ccc0); }
-  // End walls under the roof: head and tail closers.
-  for (const s of [-32.5, 34.5]) { const g = [0, .34, .67, 1].map(v => rp(s, 1, v)), h = [1, .67, .34, 0].map(v => rp(s, -1, v)), pts = [...g, ...h]; for (let k = 1; k + 1 < pts.length; k++) { const T = [pts[0], pts[k], pts[k + 1]]; b.pushTri(0, ...(s < 0 ? T : T.reverse()), 0xc3baa7); } }
-  // Entrance at the head end: canopy, doors, steps, blank sign.
-  const H = placedL(R, { ...(([x, , z]) => ({ x, z }))(at(-32.5, 2.5, 0)), ry: Math.atan2(-A[0], -A[1]) });
-  addBox(H.b, -6.5, 6.5, -4, .35, 0, 6.2, 0xb4ae9f); steps(H.b, { z: 7.45, y: -.25, n: 4, rise: .15, run: .31, w: 13, foot: -4, hex: 0xbab4a6 });
-  addBox(H.b, -6, 6, 3.7, 4.05, .4, 5.8, 0x6d8a8e, 0, { bottom: true }); addBox(H.b, -4, 4, 4.05, 5.1, 5.3, 5.5, 0xb9693a);
-  for (const x of [-5.4, 5.4]) lathe(H.b, x, 5.2, [[.42, .35], [.26, 1], [.24, 3], [.36, 3.7]], 0xcac2b0, { sides: 10 });
-  for (const x of [-3.5, 0, 3.5]) lamp(H, x, 3.6, 3, .9, .08, .3);
-  railing(d, [[-6.4, .35, .8], [-6.4, .35, 6]].map(p => H.b.at(p)), { h: 1, gap: 1.4 }); railing(d, [[6.4, .35, .8], [6.4, .35, 6]].map(p => H.b.at(p)), { h: 1, gap: 1.4 });
-  // Tower on a round stone base with a low rim and uplights.
-  const T = placedL(R, { ...TOWER, ry: -.5 });
-  lathe(b, TOWER.x - .5, TOWER.z, [[9, -4], [9, .35], [8.6, .5], [0, .5]], 0xb7b0a1, { sides: 28 }); lathe(b, TOWER.x - .5, TOWER.z, [[9.6, -4], [9.6, .12], [9, .12]], 0x8d8679, { sides: 28 });
-  const Q = placedL(T, { y: .5 }); brachiosaurus(Q);
-  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + .3; addBox(b, TOWER.x - .5 + Math.cos(a) * 7.4 - .22, TOWER.x - .5 + Math.cos(a) * 7.4 + .22, .5, .72, TOWER.z + Math.sin(a) * 7.4 - .22, TOWER.z + Math.sin(a) * 7.4 + .22, 0xffe6b8, GLOW); }
+  const R = createLeveled({ seed: 6, emissive: [1, .84, .56] }), { b, d } = R, WHITE = 0xd6d7d4, SEAM = 0xaab0b1, RIB = 0x5a6266, STEEL = 0xc3c8c9, PANE = 0x40606b;
+  const NV = 16, NA = 20, vAt = i => [0, .02, .05, .1, .15, .22, .3, .38, .46, .54, .62, .7, .78, .86, .93, 1, 1.05][i], aAt = k => Math.PI * k / NA;
+  const nrm = (v, a) => { const e = .01, p = shell(v, a), q = shell(Math.min(1.05, v + e), a), r = shell(v, Math.min(Math.PI, a + e)), m = shell(v, Math.max(0, a - e)), A = q.map((x, i) => x - p[i]), B = r.map((x, i) => x - m[i]), n = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]], l = Math.hypot(...n) || 1, o = [p[0] - END[0] - U[0] * v * LEN, p[1] - 3, p[2] - END[1] - U[1] * v * LEN], s = Math.sign(n[0] * o[0] + n[1] * o[1] + n[2] * o[2]) || 1; return n.map(x => x / l * s); };
+  // White metal skin with fine seams, a plain lining at the open end.
+  { const pos = [], nor = [], col = [], idx = [], c = [.66, .67, .65]; for (let i = 0; i <= NV; i++) for (let k = 0; k <= NA; k++) { pos.push(shell(vAt(i), aAt(k))); nor.push(nrm(Math.max(.004, vAt(i)), Math.min(Math.PI - .02, Math.max(.02, aAt(k))))); col.push(c); if (i < NV && k < NA) { const m = i * (NA + 1) + k; idx.push(m, m + 1, m + NA + 2, m, m + NA + 2, m + NA + 1); } } b.pushIndexedMesh(0, pos, nor, col, idx); }
+  for (let k = 2; k <= NA - 2; k++) tube(d, Array.from({ length: 9 }, (_, i) => shell(.03 + i * .125, aAt(k), .03)), .035, SEAM, { sides: 3 }); for (let i = 3; i < 14; i++) tube(d, Array.from({ length: 11 }, (_, k) => shell(vAt(i), Math.PI * (.04 + .092 * k), .03)), .04, SEAM, { sides: 3 });
+  // Dark ribs that stand out near the open end, and the deep lip.
+  const hoop = (v0, v1, o, hex, m = 18) => { for (let k = 0; k < m; k++) { const a = Math.PI * k / m, c = Math.PI * (k + 1) / m, n = nrm(v0, (a + c) / 2); b.pushQuad(0, shell(v0, a, o), shell(v1, a, o), shell(v1, c, o), shell(v0, c, o), hex, n); for (const [v, s] of [[v0, -1], [v1, 1]]) b.pushQuad(0, shell(v, a, -.02), shell(v, a, o), shell(v, c, o), shell(v, c, -.02), hex, [U[0] * s, 0, U[1] * s]); } };
+  hoop(.7, .717, .4, RIB); hoop(.86, .877, .4, RIB); hoop(1.03, 1.055, .25, STEEL);
+  for (let k = 0; k < 18; k++) { const a = Math.PI * k / 18, c = Math.PI * (k + 1) / 18; b.pushQuad(0, shell(1.055, a, -1), shell(1.055, a, .25), shell(1.055, c, .25), shell(1.055, c, -1), STEEL, [U[0], 0, U[1]]); b.pushQuad(0, shell(.93, a, -1), shell(1.055, a, -1), shell(1.055, c, -1), shell(.93, c, -1), 0xb9b6ac, nrm(.95, (a + c) / 2).map(x => -x)); }
+  // Portholes along both sides, frames up close.
+  for (const s of [0, 1]) for (let k = 0; k < 12; k++) { const v = .16 + k * .056 + (k > 8 ? .02 : 0), a = s ? Math.PI - .3 : .3, q = [[v - .011, -.028], [v + .011, -.028], [v + .011, .028], [v - .011, .028]], lit = k % 5 === 2; if (Math.abs(v - .708) < .025) continue; b.pushQuad(lit ? GLOW : GLASS, ...q.map(([x, y]) => shell(x, a + y, .06)), lit ? 0xf0dcb0 : 0x33474f, nrm(v, a)); q.forEach((p, i) => { const r = q[(i + 1) % 4]; addStrut(d, shell(p[0], a + p[1], .08), shell(r[0], a + r[1], .08), .07, RIB); }); }
+  // North east end: glazed gable with doors under a small canopy.
+  const gable = (v, o, hex, lit, cols, rows, dir) => { const f = a => shell(v, a, o), C = f(0), D = f(Math.PI), n = [U[0] * dir, 0, U[1] * dir], M = 16; for (let k = 0; k < M; k++) { const a = Math.PI * k / M / 1, c = Math.PI * (k + 1) / M, p = f(a), q = f(c); b.pushQuad(GLASS, [p[0], LOW, p[2]], p, q, [q[0], LOW, q[2]], hex, n); }
+    const W = HALF(v) + o; for (let k = 1; k < cols; k++) { const x = -W + 2 * W * k / cols, t = Math.abs(x / W) ** (1 / .82), top = LOW + (RISE(v) - LOW + o) * Math.sqrt(1 - t * t) ** .74, P = [END[0] + U[0] * v * LEN + V[0] * x + n[0] * .06, END[1] + U[1] * v * LEN + V[1] * x + n[2] * .06]; tube(k % 2 ? d : b, [[P[0], 0, P[1]], [P[0], top, P[1]]], k % 2 ? .06 : .12, STEEL, { sides: 4 }); }
+    for (let r = 1; r < rows; r++) { const y = 1 + r * 3.7, k = ((y - LOW) / (RISE(v) - LOW + o)) ** (1 / .74); if (k >= .98) break; const x = Math.sqrt(1 - k * k) ** .82 * W, g = s => [END[0] + U[0] * v * LEN + V[0] * x * s + n[0] * .08, y, END[1] + U[1] * v * LEN + V[1] * x * s + n[2] * .08]; addStrut(b, g(-1), g(1), .16, STEEL); } };
+  gable(0, 0, PANE, 0, 6, 3, -1); gable(.93, -1, 0x35505a, 0, 12, 6, 1);
+  const N = placedL(R, { x: END[0], z: END[1], y: -1, ry: Math.atan2(-U[0], -U[1]) });
+  addBox(N.b, -4.4, 4.4, 3.2, 3.5, 0, 3.6, 0x5f8a6c, 0, { bottom: true }); for (const x of [-4, 4]) addBox(N.b, x - .12, x + .12, -2, 3.2, 3.2, 3.44, STEEL); addBox(N.b, -4.8, 4.8, -3, .06, 0, 4.2, 0xb4ae9f); addBox(N.b, -2.4, 2.4, .1, 2.7, .02, .14, 0xe6d2a6, GLOW); for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) addBox(N.d, x - .05, x + .05, .06, 2.75, .1, .22, STEEL); addBox(N.b, -2.6, 2.6, 2.7, 2.9, .02, .3, STEEL); lamp(N, 0, 3.1, 2, 1.2, .08, .3);
+  // Prow: low faceted entrance hall in grey metal, glass sides.
+  const y0 = .75, prow = [[-24.2, 10.5], [-21, 29], [-9.4, 27.6], [-.5, 20.2]], hi = [12.2, 6.2, 6.8, 12.6]; walls(prow, (e, i) => { if (i === 3) return; const j = (i + 1) % 4; b.pushQuad(0, e.p(0, -2, 0), e.p(0, y0 + .5, 0), e.p(e.len, y0 + .5, 0), e.p(e.len, -2, 0), 0x8f8a80); b.pushQuad(GLASS, e.p(0, y0 + .5, 0), e.p(0, hi[i] - 1.1, 0), e.p(e.len, hi[j] - 1.1, 0), e.p(e.len, y0 + .5, 0), PANE); b.pushQuad(0, e.p(0, hi[i] - 1.1, .12), e.p(0, hi[i], .12), e.p(e.len, hi[j], .12), e.p(e.len, hi[j] - 1.1, .12), 0xa9b0b2);
+    const n = Math.round(e.len / 1.8); for (let k = 0; k <= n; k++) { const t = k / n, s = Math.min(e.len - .06, Math.max(.06, e.len * t)), h = hi[i] + (hi[j] - hi[i]) * t - 1.1; e.bar(k % 2 ? d : b, s - .06, s + .06, y0 + .5, h, 0, .12, STEEL); } e.bar(b, 0, e.len, y0 + 3.1, y0 + 3.35, 0, .1, STEEL); if (i === 1) { e.quad(b, 3.2, 8.2, y0, y0 + 2.9, .1, 0xe6d2a6, GLOW); for (const s of [3.2, 4.45, 5.7, 6.95, 8.2]) e.bar(d, s - .05, s + .05, y0, y0 + 2.9, .1, .2, STEEL); e.bar(b, 2.2, 9.2, y0 + 3.1, y0 + 3.5, 0, 2.6, 0xa9b0b2); } });
+  { const P = prow.map(([x, z], i) => [x, hi[i], z]), c = [-15, 12, 19]; for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; b.pushTri(0, p, q, c, [0x8d979b, 0x99a3a6, 0x848e93, 0x848e93][i], [0, 1, 0]); addStrut(d, [p[0], p[1] + .05, p[2]], [c[0], c[1] + .05, c[2]], .08, 0x6f797d); } }
+  // Round court with a low curved wall.
+  const C = [-19, 21], K = (a, r, y) => [C[0] + Math.cos(a) * r, y, C[1] + Math.sin(a) * r]; lathe(b, ...C, [[16.4, -3], [16.4, y0], [0, y0]], 0xaea99d, { sides: 36 }); for (const r of [12.5, 14.6]) lathe(d, ...C, [[r + .07, y0 + .012], [r, y0 + .012]], 0x8d877b, { sides: 36 });
+  for (let k = 0; k < 20; k++) { const a = 1.75 + k * .125, c = a + .125, w = 0xa8745c; b.pushQuad(0, K(a, 16.4, -3), K(c, 16.4, -3), K(c, 16.4, y0 + .95), K(a, 16.4, y0 + .95), w, [Math.cos(a), 0, Math.sin(a)]); b.pushQuad(0, K(a, 16, y0), K(c, 16, y0), K(c, 16, y0 + .95), K(a, 16, y0 + .95), w, [-Math.cos(a), 0, -Math.sin(a)]); b.pushQuad(0, K(a, 16, y0 + .95), K(c, 16, y0 + .95), K(c, 16.4, y0 + .95), K(a, 16.4, y0 + .95), 0xc3b8a6, [0, 1, 0]); }
+  // Red brick terrace with a timber pergola on the south.
+  const G = placedL(R, { x: -2.5, z: 34, y: -.4, ry: .1 }); addBox(G.b, -7.6, 7.6, -5, .05, -9, 9, 0xa56a55); for (let k = 1; k < 9; k++) addBox(G.d, -7.6, 7.6, .05, .06, -9 + k * 2 - .04, -9 + k * 2 + .04, 0x8b5644); for (let i = 0; i < 4; i++) { const x = -6.6 + i * 4.4; for (let k = 0; k < 4; k++) addBox(G.b, x - .14, x + .14, 0, 3, -8 + k * 5.33 - .14, -8 + k * 5.33 + .14, 0x9c5a45); addBox(G.b, x - .1, x + .1, 3, 3.26, -9, 9, 0xa8624b, 0, { bottom: true }); } for (let k = 0; k < 13; k++) addBox(G.b, -7.6, 7.6, 3.26, 3.44, -8.8 + k * 1.46 - .06, -8.8 + k * 1.46 + .06, 0xb06a52, 0, { bottom: true });
+  for (const [x, z] of [[-4.4, -4], [0, 1.4], [4.4, 5]]) { addBox(G.b, x - .9, x + .9, .4, .48, z - .25, z + .25, 0x9a7555, 0, { bottom: true }); for (const o of [-.7, .7]) addBox(G.d, x + o - .06, x + o + .06, 0, .4, z - .2, z + .2, STEEL); }
+  for (const p of [[-34, 26], [-24, 36.5], [22, -36]]) lampPost(R, p[0], p[1], 4.2, p[1] < 0 ? -1.4 : y0);
+  // Tower on a stepped star shaped base.
+  const T = placedL(R, { x: TOWER.x, y: TOWER.y, z: TOWER.z, ry: 2.2 }); lathe(b, TOWER.x, TOWER.z, [[10.6, TOWER.y - 7], [10.6, TOWER.y], [9, TOWER.y]], 0x8d8796, { sides: 9, hard: true }); lathe(b, TOWER.x, TOWER.z, [[9, TOWER.y], [9, TOWER.y + .45], [0, TOWER.y + .5]], 0xb7b0a1, { sides: 9, hard: true });
+  brachiosaurus(placedL(T, { y: .5 }));
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + .3, x = TOWER.x + Math.cos(a) * 7.4, z = TOWER.z + Math.sin(a) * 7.4; addBox(b, x - .22, x + .22, TOWER.y + .5, TOWER.y + .72, z - .22, z + .22, 0xffe6b8, GLOW); }
   return R;
 }

@@ -1,7 +1,7 @@
 // Dokdo observatory, upper cable car station on Manghyangbong above Dodong, Ulleungdo. Plan 26.5 x 18.3 m, bearing
 // and 20.5 m height: OpenStreetMap footprint (ODbL); it points straight at the lower station by the mineral spring
 // park. Published: line 488 m long (https://www.ktriptips.com/kor/tourspot/128825), cabins repainted orange in 2026
-// (https://www.segye.com/newsView/20260602514778). Estimated: storeys, fronts, dock, decks, pylon, cabin shape, colours.
+// (https://www.segye.com/newsView/20260602514778). White roof, skylight strip and the wide ridge deck follow aerial imagery (viewed only). Estimated: storeys, fronts, dock, pylon, cabin shape, colours.
 import { createLeveled, addBox, addPolyFrustum, addStrut, surface, tube, ribbon, GLASS, GLOW } from '../leveled-kit.mjs';
 import { place, win, rail, south, north, east, west, plate, lamp } from './common.mjs';
 
@@ -65,19 +65,27 @@ export function build() {
     for (let x = -X + .5; x < A; x += .45) d.pushQuad(0, [x, H2 + .035, -Z + .1], [x + .04, H2 + .035, -Z + .1], [x + .04, H2 + .035, Z - .1], [x, H2 + .035, Z - .1], WOOD2, [0, 1, 0]);
     for (const z of [-6, -1.5, 3, 7]) scope(L, -X + 1, H2 + .04, z);
     plate(b, A - 2.4, X + .3, H3, H3 + .4, -Z - .3, Z + .3, W);
-    // Roof deck with rail, machine room and stair tower.
-    rail(L, [[A - 1.9, H3 + .4, Z - .1], [X - .1, H3 + .4, Z - .1], [X - .1, H3 + .4, -Z + .1], [A - 1.9, H3 + .4, -Z + .1], [A - 1.9, H3 + .4, Z - .1]], { h: 1.1, hex: ST, gap: 2.2 });
-    b.pushQuad(0, [A - 1.8, H3 + .42, -Z + .2], [X - .2, H3 + .42, -Z + .2], [X - .2, H3 + .42, Z - .2], [A - 1.8, H3 + .42, Z - .2], 0xa08c78, [0, 1, 0]);
-    for (const [e, i] of [[south(3, 10, 4.5), 0], [north(3, 10, -1.5), 1], [east(-1.5, 4.5, 10), 2], [west(-1.5, 4.5, 3), 3]]) { e.quad(b, 0, e.len, H3 + .4, HT + .6, 0, i % 2 ? W : 0x9b8570); if (i === 3) { e.quad(b, 2, 4, H3 + .42, H3 + 2.6, .03, 0x55666c); } if (i % 2 === 0) for (let s = .4; s < e.len; s += .4) e.quad(d, s, s + .04, H3 + .4, HT + .6, .015, WOOD2); }
-    plate(b, 2.7, 10.3, HT + .6, HT + .9, -1.8, 4.8, W); addBox(b, 7, 9.4, HT + .9, HT + 1.9, .4, 2.6, 0xb9bcb8); addStrut(b, [4.4, HT + .9, 3.6], [4.4, 20.4, 3.6], .06, ST);
-    for (const x of [-7.4, 11.5]) { addStrut(b, [x, H3 + .4, 0], [x, H3 + 3.6, 0], .06, ST); lamp(b, x, H3 + 3.65, 0, 0xd8cfae, .2); }
-    // Ridge deck beyond the station, on posts, with telescopes and a map board.
-    const dk = [[X, X + 9.5, -8.6, -1.4]], y = 5.25;
+    // Plain white roof after aerial imagery: kerb, seams, a slightly bowed skylight along the ridge side, a hatch.
+    const RX0 = A - 2.4, RX1 = X + .3, RY = H3 + .4;
+    for (const [x0, x1, z0, z1] of [[RX0, RX1, -Z - .3, -Z], [RX0, RX1, Z, Z + .3], [RX0, RX0 + .3, -Z, Z], [RX1 - .3, RX1, -Z, Z]]) addBox(b, x0, x1, RY, RY + .22, z0, z1, W);
+    b.pushQuad(0, [RX0 + .3, RY + .02, -Z], [RX1 - .3, RY + .02, -Z], [RX1 - .3, RY + .02, Z], [RX0 + .3, RY + .02, Z], 0xdcdbd5, [0, 1, 0]);
+    for (let x = RX0 + 2; x < RX1 - 1; x += 1.6) d.pushQuad(0, [x, RY + .035, -Z], [x + .05, RY + .035, -Z], [x + .05, RY + .035, Z], [x, RY + .035, Z], 0xc3c3bd, [0, 1, 0]);
+    const sky = t => [-4.5 + 16 * t, -7.3 + 1.5 * (2 * t - 1) ** 2 * .8], n = 10;
+    for (let k = 0; k < n; k++) {
+      const [x0, z0] = sky(k / n), [x1, z1] = sky((k + 1) / n), y0 = RY + .02, y1 = RY + .55;
+      b.pushQuad(GLASS, [x0, y1, z0], [x1, y1, z1], [x1, y1, z1 + 1.5], [x0, y1, z0 + 1.5], G, [0, 1, 0]);
+      for (const [o, q] of [[0, -1], [1.5, 1]]) b.pushQuad(0, [x0, y0, z0 + o], [x1, y0, z1 + o], [x1, y1, z1 + o], [x0, y1, z0 + o], F, [0, 0, q]);
+      ribbon(d, [[x0, y1 + .02, z0], [x0, y1 + .02, z0 + 1.5]], .09, F);
+    }
+    for (const t of [0, 1]) { const [x, z] = sky(t); b.pushQuad(0, [x, RY, z], [x, RY + .55, z], [x, RY + .55, z + 1.5], [x, RY, z + 1.5], F, [t * 2 - 1, 0, 0]); }
+    addBox(b, -6.9, -5.3, RY, RY + 1.1, 1, 2.6, 0x59666b); addBox(b, 6.4, 8.8, RY, RY + 1.2, 4.6, 6.8, 0xb9bcb8); addStrut(b, [-7.6, RY, 7.4], [-7.6, RY + 4.4, 7.4], .06, ST);
+    // Brown deck across the whole ridge end, on posts, with telescopes and a map board.
+    const dk = [[X, X + 7.6, -9.6, 9.2]], y = 5.25;
     for (const [x0, x1, z0, z1] of dk) {
-      plate(b, x0, x1, y - .22, y, z0, z1, WOOD); for (let z = z0 + .3; z < z1; z += .3) d.pushQuad(0, [x0, y + .012, z], [x1, y + .012, z], [x1, y + .012, z + .03], [x0, y + .012, z + .03], WOOD2, [0, 1, 0]);
-      for (let k = 1; k <= 3; k++) for (const z of [z0 + .3, z1 - .3]) addPolyFrustum(b, { cx: x0 + (x1 - x0) * k / 3 - .3, cz: z, y0: -4, y1: y - .2, r0: .12, r1: .12, sides: 5, hex: ST, capTop: false });
-      rail(L, [[x0 + .1, y, z0 + .06], [x1 - .06, y, z0 + .06], [x1 - .06, y, z1 - .06]], { hex: WOOD, wide: .1, post: .1 });
-      scope(L, x1 - 1, y, z0 + 1.6); scope(L, x1 - 1, y, z0 + 4.4); addBox(b, x0 + 3, x0 + 5.6, y + .7, y + 1.1, z0 + .25, z0 + .5, 0x4f6673); for (const q of [3.2, 5.3]) addBox(b, x0 + q, x0 + q + .1, y, y + .7, z0 + .3, z0 + .42, ST);
+      plate(b, x0, x1, y - .22, y, z0, z1, WOOD); for (let z = z0 + .3; z < z1; z += .45) d.pushQuad(0, [x0, y + .012, z], [x1, y + .012, z], [x1, y + .012, z + .04], [x0, y + .012, z + .04], WOOD2, [0, 1, 0]);
+      for (let k = 1; k <= 3; k++) for (const z of [z0 + .3, (z0 + z1) / 2, z1 - .3]) addPolyFrustum(b, { cx: x0 + (x1 - x0) * k / 3 - .3, cz: z, y0: -4, y1: y - .2, r0: .12, r1: .12, sides: 5, hex: ST, capTop: false });
+      rail(L, [[x0 + .1, y, z0 + .06], [x1 - .06, y, z0 + .06], [x1 - .06, y, z1 - .06], [x0 + .1, y, z1 - .06]], { hex: WOOD, wide: .1, post: .1 });
+      scope(L, x1 - 1, y, z0 + 1.6); scope(L, x1 - 1, y, z0 + 4.4); scope(L, x1 - 1, y, z1 - 2); addBox(b, x0 + 3, x0 + 5.6, y + .7, y + 1.1, z0 + .25, z0 + .5, 0x4f6673); for (const q of [3.2, 5.3]) addBox(b, x0 + q, x0 + q + .1, y, y + .7, z0 + .3, z0 + .42, ST);
       for (const q of [4, 7]) { plate(b, x0 + q, x0 + q + 1.8, y + .4, y + .48, z1 - 1.1, z1 - .65, WOOD2); for (const u of [.1, 1.55]) addBox(b, x0 + q + u, x0 + q + u + .12, y, y + .4, z1 - 1.05, z1 - .7, ST); }
     }
     // Line: track and haul ropes to a pylon on the slope, one cabin coming in.

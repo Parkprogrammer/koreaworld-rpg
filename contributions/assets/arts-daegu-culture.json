@@ -15,5 +15,5 @@
     128.55884,
     35.844477
   ],
-  "notes": "Four building outlines and their layout from OpenStreetMap (ODbL). Joined hexagon plan, stacked granite masses, petal image of the exhibition block and the hood image of the performance roof: https://www.jjan.kr/articleAmp/20240805580193 . Heights, exact roof shapes, openings, colours and which outline is which hall are estimated."
+  "notes": "Rebuilt from an aerial view (Esri World Imagery, looked at only): roof outlines, green flat roofs, glass skylights, solar panels, hexagon rooms and the folded roof planes of the concert hall. Heights, windows and entrances are estimated."
 }

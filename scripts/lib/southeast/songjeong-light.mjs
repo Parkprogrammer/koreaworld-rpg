@@ -1,7 +1,8 @@
 // White light on the end of the south breakwater of Songjeong harbour. Published: round
 // white concrete tower of 10 m with a gallery, focal plane 10 m, green flash every five
 // seconds, and its map point (ibiblio.org/lighthouse/krbusn.htm). Estimated: tower
-// profile, breakwater width, height and direction, tetrapods, steps, bollards.
+// profile, heights, tetrapods, steps, bollards. Bend, width and rubble slope of the breakwater and the
+// tower spot at its head are compared by eye with public aerial views.
 // y = 0 is sea level.
 import { createLeveled, lathe, ribbon, slab, walls, tube, addBox, mulberry32, GLOW } from '../leveled-kit.mjs';
 import { gallery, tetrapod, circle } from './light-parts.mjs';
@@ -11,29 +12,32 @@ const WHITE = 0xd7d5ce, SHADE = 0xc3c3bd, GREEN = 0x4d7f66, CONC = 0xaaa79d, CON
 
 export function songjeongLight() {
   const L = createLeveled({ flat: true, emissive: [.45, 1, .62], matte: { rough: .6, metal: .02 }, seed: 9 }), { b, d } = L, rand = mulberry32(23);
-  // Frame: u runs along the mole to the shore (south-west), w to the open sea (south-east).
-  const c = cos(2.55), s = sin(2.55), at = (u, w) => [u * c + w * s, u * s - w * c], P = (u, y, w) => { const [x, z] = at(u, w); return [x, y, z]; };
-  const R = 6.2, LEN = 46, head = Array.from({ length: 13 }, (_, i) => { const a = PI / 2 + PI * i / 12; return [R * cos(a), R * sin(a)]; }), plan = [...head, [LEN, -4.1], [LEN, 4.1]];
-  const block = (ring, y0, y1, hex, top) => { walls(ring.map(p => at(...p)), e => e.quad(b, 0, e.len, y0, y1, 0, hex)); if (top) slab(b, ring.map(p => at(...p)), y1, top); };
-  const box = (k, u0, u1, y0, y1, w0, w1, hex) => { const r = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(p => at(...p)); walls(r, e => e.quad(k, 0, e.len, y0, y1, 0, hex)); slab(k, r, y1, hex); };
-  block(plan.map(([u, w]) => [u * 1.05, w * 1.14]), -4, .9, CONC2, CONC2); block(plan, .9, TOP, CONC, 0xb4b0a5);
-  // Ramp down to the shore road at the landward end.
-  b.pushQuad(0, P(LEN, TOP, -4.1), P(LEN + 11, .9, -4.1), P(LEN + 11, .9, 4.1), P(LEN, TOP, 4.1), 0xb4b0a5, [0, 1, 0]);
-  for (const w of [-4.1, 4.1]) b.pushQuad(0, P(LEN, TOP, w), P(LEN + 11, .9, w), P(LEN + 11, -4, w), P(LEN, -4, w), CONC2, [s * w, 0, -c * w]);
-  b.pushQuad(0, P(LEN + 11, .9, -4.1), P(LEN + 11, .9, 4.1), P(LEN + 11, -4, 4.1), P(LEN + 11, -4, -4.1), CONC2, [c, 0, s]);
-  // Sea wall along the open side with a step, stairs and bollards on the harbour side.
-  box(b, 5.6, LEN, TOP, TOP + 1.15, 3.1, 4, 0xb0ada2); box(b, 5.6, LEN, TOP, TOP + .42, 2.65, 3.1, 0xa39f94);
-  for (let k = 0; k < 5; k++) box(b, 14, 17.4 - k * .55, TOP - 2.5 + k * .5, TOP - 2 + k * .5, -5.3, -4.1, k % 2 ? CONC : 0xb4b0a5);
-  for (let u = 8; u < LEN; u += 4.75) { const [p, q] = [P(u, TOP + .012, -4.1), P(u, TOP + .012, 2.65)]; ribbon(d, [p, q], .05, 0x7d7a71, { across: [c, 0, s] }); const [x, y] = [P(u, .9, -4.12), P(u, TOP, -4.12)]; ribbon(d, [x, y], .05, 0x7d7a71, { across: [c, 0, s] }); }
-  for (const u of [10, 21, 32, 43]) { const [x, z] = at(u, -3.5); lathe(b, x, z, [[.24, TOP], [.18, TOP + .3], [.3, TOP + .38], [.27, TOP + .52], [0, TOP + .56]], 0xb49b45, { sides: 8 }); }
-  for (const u of [12, 24.5, 37]) for (const y of [1.4, 2.5]) { const [x, z] = at(u, -4.25); addBox(d, x - .22, x + .22, y - .35, y + .35, z - .22, z + .22, 0x33363a); }
-  // Yellow edge line on the harbour side.
-  ribbon(d, [P(5.6, TOP + .014, -3.92), P(LEN, TOP + .014, -3.92)], .16, 0xc2a548, { across: [-s, 0, c] });
-  // Tetrapods round the head and along the open side, two rows.
-  for (let i = 0; i < 34; i++) {
-    const on = i < 17, row = i % 2, a = PI * .42 + PI * .98 * i / 16, [u, w] = on ? [(R + 1.6 + row * 1.7) * cos(a), (R + 1.6 + row * 1.7) * sin(a)] : [1.5 + (i - 17) * 2.65, 5.9 + row * 1.6];
-    tetrapod(b, P(u, row ? .15 : 1.15 + rand() * .3, w), rand() * T, .2 + rand() * 1.1, 1.12, i % 3 ? 0x97948b : 0x88857c);
-  }
+  // Frame: u runs along the bent mole from its head to the shore, w to the open sea (east, then south).
+  const PATH = [[0, 0], [-10.4, 22.9], [-17.8, 42], [-47, 57]], DIR = PATH.slice(1).map((p, i) => { const v = [p[0] - PATH[i][0], p[1] - PATH[i][1]], l = Math.hypot(...v); return [v[0] / l, v[1] / l, l]; });
+  const [c, s] = DIR[0], END = DIR.reduce((t, v) => t + v[2], 0);
+  const at = (u, w) => { let i = 0, r = u; while (i < DIR.length - 1 && r > DIR[i][2]) r -= DIR[i++][2]; const [x, z, l] = DIR[i], n = [z, -x], B = 7, mixN = (o, k) => { const q = [n[0] * (1 - k) + o[1] * k, n[1] * (1 - k) - o[0] * k], m = Math.hypot(...q); return [q[0] / m, q[1] / m]; };
+    const v = r > l - B && DIR[i + 1] ? mixN(DIR[i + 1], (r - l + B) / B / 2) : r < B && i ? mixN(DIR[i - 1], (B - r) / B / 2) : n; return [PATH[i][0] + x * r + v[0] * w, PATH[i][1] + z * r + v[1] * w]; };
+  const P = (u, y, w) => { const [x, z] = at(u, w); return [x, y, z]; }, STEP = [0, 6, 12, 18, 23, 26, 32, 38, 43, 46, 52, 60, 68, END], cutU = (a, e) => [a, ...STEP.filter(v => v > a + .5 && v < e - .5), e];
+  const strip = (k, u0, u1, w0, w1, y0, y1, hex, top = hex) => { const U = cutU(u0, u1); for (let i = 0; i + 1 < U.length; i++) { const a = U[i], e = U[i + 1]; k.pushQuad(0, P(a, y1, w0), P(e, y1, w0), P(e, y1, w1), P(a, y1, w1), top, [0, 1, 0]);
+      for (const [w, g] of [[w0, -1], [w1, 1]]) { const p = P(a, y0, w), q = P(e, y0, w), o = at((a + e) / 2, w + g), m = at((a + e) / 2, w); k.pushQuad(0, p, q, P(e, y1, w), P(a, y1, w), hex, [o[0] - m[0], 0, o[1] - m[1]]); } }
+    for (const [u, g] of [[u0, -1], [u1, 1]]) { const o = at(u + g * .1, 0), m = at(u, 0); k.pushQuad(0, P(u, y0, w0), P(u, y1, w0), P(u, y1, w1), P(u, y0, w1), hex, [(o[0] - m[0]) || -c, 0, (o[1] - m[1]) || -s]); } };
+  const R = 4.3, W0 = 3.4; lathe(b, 0, 0, [[R + .5, -4], [R + .5, .9], [R, .9], [R, TOP], [0, TOP]], CONC, { sides: 24 });
+  strip(b, 0, END, -W0, W0, -4, TOP, CONC, 0xb4b0a5); strip(b, 24, END, W0 - .1, W0 + 1.3, -2, TOP + .02, CONC2, 0xb4b0a5);
+  strip(b, 1.5, 24, -W0 - .9, -W0, -4, 1.1, CONC2, 0xa29f96);                       // low step on the harbour side
+  strip(b, 25.5, END, -W0 - 6.2, -W0, -4, 1.7, CONC, 0xb7b2a6);                    // wide mooring quay behind the bend
+  // Sea wall along the open side with a step.
+  strip(b, 5, END, 2.6, 3.4, TOP, TOP + 1.15, 0xb0ada2, 0xbab6ab); strip(b, 5, END, 2.15, 2.6, TOP, TOP + .42, 0xa39f94);
+  for (let k = 0; k < 4; k++) strip(b, 28, 31.4 - k * .6, -W0 - 1.2, -W0 + .01, 1.7 + k * .42, 2.12 + k * .42, k % 2 ? CONC : 0xb4b0a5);
+  for (let u = 6; u < END; u += 4.75) { const [f, g] = [at(u, 0), at(u + .1, 0)], a = [(g[0] - f[0]) * 10, 0, (g[1] - f[1]) * 10]; ribbon(d, [P(u, TOP + .012, -W0), P(u, TOP + .012, 2.15)], .05, 0x7d7a71, { across: a }); ribbon(d, [P(u, 1.2, -W0 - .02), P(u, TOP, -W0 - .02)], .05, 0x7d7a71, { across: a }); }
+  for (const u of [29, 38, 47, 56, 65, 74]) { const [x, z] = at(u, -W0 - 5.6); lathe(b, x, z, [[.24, 1.7], [.18, 2], [.3, 2.08], [.27, 2.22], [0, 2.26]], 0xb49b45, { sides: 8 }); }
+  for (const u of [31, 42, 53, 64]) { const [x, z] = at(u, -W0 - 6.35); addBox(d, x - .22, x + .22, .5, 1.4, z - .22, z + .22, 0x33363a); }
+  ribbon(d, cutU(5, END).map(u => P(u, TOP + .014, -W0 + .2)), .16, 0xc2a548, { across: [-s, 0, c] });
+  // Rubble slope of the sea side and round the head, then tetrapods laid over it.
+  const slope = [[-1, 3.6, 2.7], [1, 8.5, 1.5], [2, 14, -1.4]], grey = [0x8b8880, 0x7f7c74, 0x96938a, 0x85827a];
+  const rim = [...Array.from({ length: 7 }, (_, i) => ({ a: PI * (.97 - i * .16) })), ...cutU(0, END).map(u => ({ u }))], pt = (q, k) => { const [, w, y] = slope[k], j = 1 + .1 * sin((q.a ?? q.u) * 9 + k * 2); if (q.a == null) return P(q.u, y, w * j); const f = k ? w * j * (.62 + .38 * (1 - q.a / PI)) : 4.2; return [-c * f * sin(q.a) + s * f * cos(q.a), y, -s * f * sin(q.a) - c * f * cos(q.a)]; };
+  for (let i = 0; i + 1 < rim.length; i++) for (let k = 0; k < 2; k++) b.pushQuad(0, pt(rim[i], k), pt(rim[i + 1], k), pt(rim[i + 1], k + 1), pt(rim[i], k + 1), grey[(i * 3 + k) % 4]);
+  const NT = 58; for (let i = 0; i < NT; i++) { const v = i / NT, row = i % 3, k = (row + .5 + rand() * .5) / 3, q = v < .24 ? { a: PI * (.95 - v / .24 * .9) } : { u: (v - .24) / .76 * (END - 1) }, A = pt(q, 0), B = pt(q, 1), C = pt(q, 2), t = k * 2, p = t < 1 ? A.map((x, m) => x + (B[m] - x) * t) : B.map((x, m) => x + (C[m] - x) * (t - 1));
+    tetrapod(b, [p[0], p[1] + .55, p[2]], rand() * T, .2 + rand() * 1.1, 1.25, i % 3 ? 0xa19e94 : 0x8f8c83); }
   // Two round steps, flared foot, slim tower with two raised bands.
   const B = TOP + .55; lathe(b, 0, 0, [[3.5, TOP - .1], [3.5, TOP + .28], [3, TOP + .28], [3, B], [0, B]], SHADE, { sides: 28 });
   lathe(b, 0, 0, [[1.95, B], [1.95, B + .3], [1.62, B + .8], [1.4, B + 3], [1.24, B + 5.6], [1.18, B + 7.1]], WHITE, { sides: 28 });
@@ -54,6 +58,6 @@ export function songjeongLight() {
   { const a = a0 + PI * .62; for (let i = 0; i < 18; i++) ribbon(d, [W(B + 1 + i * .34, -.2, .12, a), W(B + 1 + i * .34, .2, .12, a)], .035, 0x9ba2a4); for (const w of [-.2, .2]) ribbon(b, [W(B + .9, w, .12, a), W(B + 3, w, .12, a), W(B + 7, w, .12, a)], .045, 0x9ba2a4, { across: [-sin(a), 0, cos(a)] }); }
   // Rail on the round step, open at the door; life ring post and a blank notice.
   const N = 20, rail = circle(3.3, TOP + .28, N); for (let i = 0; i < N; i++) { const a = (i + .5) / N * T, k = Math.abs(Math.atan2(sin(a - a0), cos(a - a0))); if (k < .5) continue; for (const h of [.55, 1.05]) ribbon(h > 1 ? b : d, [rail[i], rail[i + 1]].map(p => [p[0], p[1] + h, p[2]]), .06, 0xb9bfc0); const p = rail[i]; ribbon(b, [p, [p[0], p[1] + 1.05, p[2]]], .06, 0xb9bfc0, { across: [-p[2] / 3.3, 0, p[0] / 3.3] }); }
-  { const [x, , z] = P(8.2, 0, 2.2); addBox(b, x - .06, x + .06, TOP, TOP + 1.9, z - .06, z + .06, 0x9ba2a4); addBox(b, x - .42, x + .42, TOP + 1, TOP + 1.8, z - .12, z + .12, 0xc05a38); }
+  { const [x, , z] = P(6.2, 0, 1.6); addBox(b, x - .06, x + .06, TOP, TOP + 1.9, z - .06, z + .06, 0x9ba2a4); addBox(b, x - .42, x + .42, TOP + 1, TOP + 1.8, z - .12, z + .12, 0xc05a38); }
   return { L, at };
 }

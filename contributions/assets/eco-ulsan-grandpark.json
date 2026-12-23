@@ -15,5 +15,5 @@
     129.2852,
     35.5286
   ],
-  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Moved about 460 m to the only large building the map shows in the wooded middle of the park (OpenStreetMap, ODbL), whose two shifted wings give the plan; that it is the ecology hall is an assumption. Park exhibition halls: https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=1c47ed0e-3086-4fe8-abf8-c5d967d4e87d . Estimated: everything above the plan, with levels, timber fins, planted roof, glasshouse and entrance deck."
+  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Placement and plan from OpenStreetMap contributors (ODbL). Estimated: every height, slope of the curved roofs, walls, windows, entrance, deck."
 }

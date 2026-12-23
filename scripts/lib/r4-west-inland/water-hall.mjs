@@ -1,56 +1,49 @@
-// Water culture hall of Hapcheon dam: a round glazed hall between two angled stone wings, on the knoll
-// above the lake at the south end of the dam. The plan is the mapped outline; the front looks south.
-import { addBox, lathe, ribbon, slab, tube, GLASS, GLOW } from '../leveled-kit.mjs';
+// Water culture hall of Hapcheon dam: a pale two-storey bar bent along the lake shore, a low curved
+// foyer on its inner side and a second bar set back to the south. Plan, bends and roof levels drawn after
+// aerial views, which were only looked at. Heights, window layout, entrance, rails and colours are estimated.
+import { addBox, ribbon, slab, tube, edge, GLASS, GLOW } from '../leveled-kit.mjs';
 import { bands, fin, panels, parapet, plant, steps, walls } from './modern.mjs';
 
-export const RING = [[-26.1, 2.2], [-15.6, 18.3], [-11.9, 14.6], [-5.4, 17.7], [.8, 17.4], [7.9, 12.3], [15.9, 16.5], [18.6, 9.8], [18, -2.8], [10.9, -13.3], [16.2, -17], [7.9, -27.5], [-10.1, -9.1], [-12.8, -11.4]];
-const WEST = [[-26.1, 2.2], [-15.6, 18.3], [-9.6, 12.2], [-9.6, -8.2], [-12.8, -11.4]], EAST = [[10.9, -13.3], [16.2, -17], [7.9, -27.5], [-10.1, -9.1], [-2, -5]];
-const STONE = 0xb5ab99, PALE = 0xcfccc3, DARK = 0x77756f, FRAME = 0xb9bfc0, PANE = 0x587682, LOW = -11, WARM = 0xe8d3a4;
+export const NORTH = [[12.5, -23.5], [20, -8.5], [8.5, 0], [-3.5, .5], [-7, -3.5]], WEST = [[-7, -3.5], [-3.5, .5], [-6, 4], [-9.5, 12], [-13.3, 21], [-19.5, 17.8], [-14.5, 8], [-10.5, .5]];
+export const COURT = [[-3.5, .5], [-1, 3.5], [-4.8, 9.5], [-4.8, 17.5], [-10, 26.5], [-15, 24], [-13.3, 21], [-9.5, 12], [-6, 4]], FOYER = [[-3.5, .5], [8.5, 0], [9.4, 3], [3.4, 5], [-1.4, 11], [-4.8, 9.5], [-1, 3.5]];
+export const SOUTH = [[-4.8, 17.5], [.2, 19.8], [-8, 34], [-13.5, 42.5], [-20, 36], [-10, 26.5]];
+const WHITE = 0xd3d0c7, STONE = 0xb3a996, DARK = 0x6f6d67, FRAME = 0xb4babb, PANE = 0x526f7c, LOW = -13, WARM = 0xe8d3a4, ROOF = 0xc4bfb2, TOP = 8.4;
 
 export function hapcheonHall(L) {
-  const { b, d } = L, F = 4.8, y0 = .3, R = 11.6, cx = 1.2, cz = 1.2;
-  // Ground storey over the mapped outline.
-  walls(RING, (e, i) => {
-    e.quad(b, 0, e.len, LOW, y0, .04, 0x8b867b); fin(b, e, 0, e.len, y0 - .12, y0 + .1, 0, .16, DARK);
-    if (e.len < 9 && i !== 2 && i !== 3 && i !== 4) { panels(L, e, 0, e.len, y0, F, STONE, { w: 1.9, h: .95, joint: 0x8b8374 }); if (e.len > 4) { e.quad(b, e.len * .3, e.len * .7, 1.3, 3.9, .03, PANE, GLASS); fin(b, e, e.len * .3, e.len * .7, 1.18, 1.3, 0, .12, PALE); e.bar(d, e.len / 2 - .04, e.len / 2 + .04, 1.3, 3.9, .03, .1, FRAME); } }
-    else bands(L, e, { y0, floors: 1, h: F - y0, low: y0, bay: 2.9, band: i === 3 ? .15 : 1.05, wall: STONE, pier: STONE, pierW: i === 3 ? .16 : .6, out: .16, glass: PANE, frame: FRAME, mull: 2, lit: (c, f) => i === 3 || (c + i) % 3 === 0 });
-    fin(b, e, 0, e.len, F - .3, F + .15, 0, .3, PALE);
-  });
-  slab(b, RING, F + .02, 0x9b9a94);
-  walls(RING, (e, i) => { if (i === 7 || i === 6 || i === 5) { e.quad(b, 0, e.len, F + .15, F + 1.15, .1, 0x86a0a8, GLASS); fin(b, e, 0, e.len, F + 1.15, F + 1.23, .06, .14, FRAME); for (let k = 0; k <= 4; k++) fin(d, e, e.len * k / 4 - .025, e.len * k / 4 + .025, F + .15, F + 1.15, .06, .13, FRAME); } });
-  // Upper storey of the two wings.
-  for (const [ring, own] of [[WEST, [0, 1, 4]], [EAST, [0, 1, 2]]]) {
-    walls(ring, (e, i) => { if (!own.includes(i)) { e.quad(b, 0, e.len, F, 9.6, 0, STONE); return; }
-      if (i === 1 && ring === EAST || i === 0 && ring === WEST) { panels(L, e, 0, e.len, F + .15, 9.6, STONE, { w: 2.1, h: .95, joint: 0x8b8374 });
-        for (let k = 0; k < 4; k++) { const s = e.len * (k + .5) / 4 - .5; e.quad(b, s, s + 1, F + .9, 8.7, .03, PANE, GLASS); fin(b, e, s - .1, s, F + .8, 8.8, 0, .2, PALE); fin(b, e, s + 1, s + 1.1, F + .8, 8.8, 0, .2, PALE); e.bar(d, s, s + 1, 6.9, 7, .03, .1, FRAME); } return; }
-      bands(L, e, { y0: F + .15, floors: 1, h: 4.65, low: F + .15, bay: 2.9, band: 1, wall: STONE, pier: STONE, pierW: .6, out: .16, glass: PANE, frame: FRAME, mull: 2, lit: (c, f) => (c + i) % 3 === 1 }); });
-    parapet(b, ring, 9.6, .75, PALE);
-  }
-  // Round hall: glass drum with slender piers, floor rings, and the lookout storey under a broad disc.
-  const N = 28, T = 14.6, pt = (a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, c = (i + 1) / N * Math.PI * 2, m = (a + c) / 2, nrm = [Math.cos(m), 0, Math.sin(m)];
-    for (const [u, v, r, k] of [[F + .1, 9.2, R, 0], [10.1, T - .4, R - .9, 1]]) {
-      const on = (i * 5 + k * 3) % 7 < 3; b.pushQuad(GLASS, pt(a, r, u), pt(a, r, v), pt(c, r, v), pt(c, r, u), 0x5a7c89, nrm);
-      if (on) b.pushQuad(GLOW, pt(a + .02, r + .02, u + .9), pt(a + .02, r + .02, v - .6), pt(c - .02, r + .02, v - .6), pt(c - .02, r + .02, u + .9), 0x68848e, nrm);
-      for (const y of [u + .85, v - .55]) d.pushQuad(0, pt(a, r + .05, y), pt(a, r + .05, y + .07), pt(c, r + .05, y + .07), pt(c, r + .05, y), FRAME, nrm); }
-    const p = pt(a, R + .14, 0), w = .11, s = [-Math.sin(a) * w, Math.cos(a) * w], f = [Math.cos(a), 0, Math.sin(a)], q = pt(a, R - .02, 0), g = i % 2 ? d : b;
-    g.pushQuad(0, [p[0] - s[0], F, p[2] - s[1]], [p[0] - s[0], 9.3, p[2] - s[1]], [p[0] + s[0], 9.3, p[2] + s[1]], [p[0] + s[0], F, p[2] + s[1]], PALE, f);
-    for (const o of [-1, 1]) g.pushQuad(0, [p[0] + o * s[0], F, p[2] + o * s[1]], [p[0] + o * s[0], 9.3, p[2] + o * s[1]], [q[0] + o * s[0], 9.3, q[2] + o * s[1]], [q[0] + o * s[0], F, q[2] + o * s[1]], PALE, [o * s[0], 0, o * s[1]]);
-  }
-  lathe(b, cx, cz, [[R, 9.05], [R + .5, 9.05], [R + .5, 10.05], [R - .9, 10.05]], PALE, { sides: N });
-  lathe(b, cx, cz, [[R + .38, 11.05], [R + .38, 11.12], [R + .3, 11.12]], FRAME, { sides: N }); lathe(d, cx, cz, [[R + .37, 10.6], [R + .37, 10.64]], FRAME, { sides: N });
-  for (let i = 0; i < N * 2; i++) { const p = pt(i / N * Math.PI, R + .36, 10.05); addBox(i % 2 ? d : b, p[0] - .025, p[0] + .025, 10.05, 11.08, p[2] - .025, p[2] + .025, FRAME, 0, { top: false }); }
-  lathe(b, cx, cz, [[R - 1, T - .45], [R + 1.9, T - .1], [R + 2.1, T + .2], [R + 1.9, T + .45], [4.4, T + 1.15], [4.4, T + 1.15]], PALE, { sides: N });
-  for (let i = 0; i < N; i += 2) ribbon(d, [pt(i / N * Math.PI * 2, R + 1.85, T + .49), pt(i / N * Math.PI * 2, 4.4, T + 1.18)], .08, 0x999a94, { across: [-Math.sin(i / N * Math.PI * 2), 0, Math.cos(i / N * Math.PI * 2)] });
-  // Roof lantern and mast.
-  lathe(b, cx, cz, [[4.2, T + 1.1], [4.2, T + 2.3]], 0x6f8c96, { sides: 16, bucket: GLASS }); lathe(b, cx, cz, [[4.6, T + 2.3], [4.6, T + 2.6], [0, T + 3.3]], PALE, { sides: 16 }); tube(b, [[cx, T + 3.2, cz], [cx, T + 6, cz]], .06, 0xb5b9b8, { sides: 5 });
-  // Entrance on the south front: canopy, doors and forecourt steps.
-  addBox(b, -5.6, 1.8, 3.35, 3.75, 17.2, 21.4, PALE, 0, { bottom: true }); for (const x of [-5, 1.2]) tube(b, [[x, -1, 20.8], [x, 3.4, 20.8]], .13, FRAME, { sides: 7 });
-  for (const x of [-4, -1.9, .2]) addBox(b, x - .2, x + .2, 3.28, 3.34, 19, 19.4, WARM, GLOW, { bottom: true, top: false });
-  addBox(b, -6.4, 2.6, -2.5, y0, 16.9, 21.8, 0xa8a398); steps(b, -6.4, 2.6, 21.8, y0, 3, 1, 0xaeaa9e);
-  for (let k = 0; k <= 4; k++) addBox(d, -4.6 + k * 1.1 - .04, -4.6 + k * 1.1 + .04, y0, 2.9, 17.75, 17.95, 0x565b5d); addBox(b, -4.6, -.2, 2.8, 3, 17.6, 17.98, 0x565b5d);
-  // Lake terrace on the inner side with scopes, and roof plant on the wings.
-  plant(L, -17, 6, 9.6, 4, 3.4, 1.4); plant(L, 6, -18, 9.6, 3.6, 3.6, 1.4);
-  for (const [x, z] of [[14.6, 11.6], [15.8, 5], [15.4, -1]]) { tube(d, [[x, F, z], [x, F + 1.1, z]], .06, DARK); tube(d, [[x - .3, F + 1.15, z], [x + .45, F + 1.3, z]], .11, 0x4d7f95); }
-  for (const [x, z] of [[-8.6, 23], [4.8, 23], [-15.8, 21.6]]) { addBox(b, x - .1, x + .1, -3, 3.4, z - .1, z + .1, DARK); addBox(b, x - .16, x + .16, 3.4, 3.75, z - .16, z + .16, WARM, GLOW); }
+  const { b, d } = L;
+  const base = e => { e.quad(b, 0, e.len, LOW, 0, .05, 0x8f897c); fin(b, e, 0, e.len, -.14, .06, 0, .14, DARK); const n = Math.round(e.len / 1.3); for (let i = 1; i < n; i++) e.quad(d, e.len * i / n - .02, e.len * i / n + .02, -5, -.14, .07, 0x736e64); for (let k = 1; k < 6; k++) e.quad(d, 0, e.len, -.14 - k * .85, -.1 - k * .85, .07, 0x736e64); };
+  const office = (e, i) => bands(L, e, { y0: 0, floors: 2, h: TOP / 2, low: 0, bay: 3, band: .95, wall: WHITE, pier: STONE, pierW: .5, out: .18, glass: PANE, frame: FRAME, mull: 2, lit: (c, f) => (c * 2 + f + i) % 5 === 1 });
+  // Lake side: tall glass between slender piers with a deep white head.
+  const lake = (e, i) => { const n = Math.max(2, Math.round(e.len / 2.4)), w = e.len / n; e.quad(b, 0, e.len, 0, .6, 0, STONE); e.quad(b, 0, e.len, .6, TOP - .9, -.35, PANE, GLASS); fin(b, e, 0, e.len, TOP - .9, TOP, -.35, .3, WHITE); fin(b, e, 0, e.len, 3.9, 4.3, -.35, .02, WHITE);
+    b.pushQuad(0, e.p(0, .6, 0), e.p(0, .6, -.35), e.p(e.len, .6, -.35), e.p(e.len, .6, 0), STONE, [0, 1, 0]);
+    for (let k = 0; k <= n; k++) { const s = Math.min(e.len - .16, Math.max(.16, k * w)); fin(b, e, s - .16, s + .16, .6, TOP - .9, -.35, .22, WHITE); if (k < n) { e.quad(d, s + w / 2 - .03, s + w / 2 + .03, .6, TOP - .9, -.3, FRAME); if ((k + i) % 3 === 0) e.quad(b, k * w + .25, (k + 1) * w - .25, 4.4, TOP - 1, -.31, 0x7f9296, GLOW); } }
+    for (const y of [1.7, 5.6]) e.quad(d, 0, e.len, y, y + .06, -.3, FRAME); };
+  const blank = e => panels(L, e, 0, e.len, 0, TOP, WHITE, { w: 1.9, h: 1.05, joint: 0xa9a69c });
+
+  walls(NORTH, (e, i) => { if (i === 3) return; if (i === 2) { e.quad(b, 0, e.len, 4, TOP, 0, WHITE); fin(b, e, 1, e.len - 1, 5.6, 7, 0, .05, PANE); return; } base(e);
+    if (i === 4) lake(e, i); else if (i === 1) office(e, i); else { blank(e); e.quad(b, 5, e.len - 4, 1, 7, .03, PANE, GLASS); fin(b, e, 4.8, e.len - 3.8, .8, 1, 0, .3, WHITE); fin(b, e, 4.8, e.len - 3.8, 7, 7.2, 0, .3, WHITE); for (let s = 7; s < e.len - 4.5; s += 2) fin(b, e, s - .06, s + .06, 1, 7, .03, .14, FRAME); fin(b, e, 5, e.len - 4, 3.9, 4.1, .03, .14, FRAME); } });
+  walls(WEST, (e, i) => { if (i === 0) return; if (i < 4) { e.quad(b, 0, e.len, 4, TOP, 0, WHITE); const n = Math.max(1, Math.round(e.len / 2)); for (let k = 0; k < n; k++) { const a = (k + .25) * e.len / n, c = (k + .75) * e.len / n; e.quad(b, a, c, 5.4, 7.2, .03, (k + i) % 3 ? PANE : 0x7f9296, (k + i) % 3 ? GLASS : GLOW); fin(b, e, a - .1, c + .1, 5.25, 5.4, 0, .1, STONE); } return; }
+    base(e); if (i === 4) blank(e); else lake(e, i); });
+  // Foyer: curved low glass front under a broad flat eave, doors in the middle.
+  walls(FOYER, (e, i) => { if (i === 0 || i > 4) return; base(e); if (i === 1) { e.quad(b, 0, e.len, 0, 4.2, 0, STONE); return; } if (i === 4) { panels(L, e, 0, e.len, 0, 4.2, STONE, { w: 1.4, h: .7, joint: 0x8b8374 }); return; }
+    e.quad(b, 0, e.len, 0, 3.7, -.2, PANE, GLASS); e.quad(b, 0, e.len, 3.7, 4.2, 0, WHITE); const n = Math.round(e.len / 1.5); for (let k = 0; k <= n; k++) { const s = Math.min(e.len - .06, Math.max(.06, e.len * k / n)); fin(b, e, s - .06, s + .06, 0, 3.7, -.2, .06, FRAME); if (k < n && k % 2) e.quad(b, s + .1, s + 1.2, 3, 3.6, -.16, WARM, GLOW); } e.quad(d, 0, e.len, 2.5, 2.58, -.14, FRAME);
+    if (i === 3) { const m = e.len / 2; e.quad(b, m - 1.7, m + 1.7, 0, 2.6, -.14, 0x33424a, GLASS); for (const s of [-1.7, -.85, 0, .85, 1.7]) e.bar(b, m + s - .05, m + s + .05, 0, 2.6, -.14, -.02, 0x50565a);
+      e.bar(b, m - 3.2, m + 3.2, 2.95, 3.3, 0, 3.6, WHITE); for (const s of [-2.8, 2.8]) { const p = e.p(m + s, 0, 3.2); tube(b, [[p[0], -3, p[2]], [p[0], 2.95, p[2]]], .11, FRAME, { sides: 7 }); }
+      for (const s of [-1.6, 1.6]) e.bar(b, m + s - .2, m + s + .2, 2.88, 2.95, 1.4, 1.8, WARM, GLOW);
+      e.bar(b, m - 3.6, m + 3.6, LOW + 8, -.02, 0, 4.4, 0xa8a398); for (let k = 1; k < 5; k++) e.bar(b, m - 3.6, m + 3.6, -5, -.02 - k * .16, 4.4 + (k - 1) * .36, 4.4 + k * .36, 0xaeaa9e); } });
+  parapet(b, FOYER, 4.2, .45, WHITE, 0xcbc7bb);
+  // Sunken link roof with timber deck strips.
+  slab(b, COURT, 4, 0x8c8272); walls(COURT, (e, i) => { if (i === 3 || i === 4 || i === 2) { base(e); if (i === 2) { e.quad(b, 0, e.len, 0, 3.4, -.1, PANE, GLASS); e.quad(b, 0, e.len, 3.4, 4.6, 0, WHITE); for (let s = 1.6; s < e.len; s += 1.6) fin(b, e, s - .05, s + .05, 0, 3.4, -.1, .05, FRAME); } else { e.quad(b, 0, e.len, 0, 4.6, 0, i === 3 ? STONE : WHITE); } } });
+  { const A = [[-4.6, 3.2], [-8, 11.6], [-11.8, 20.6], [-13.6, 23.4]], B = [[-1.6, 4], [-5.4, 10], [-6.4, 17.8], [-10.4, 25]]; for (let i = 0; i < 3; i++) for (let k = 0; k < 7; k++) { const f = (P, t) => P[i].map((v, n) => v + (P[i + 1][n] - v) * t), m = f(A, k / 7), n = f(B, k / 7), u = f(A, (k + .86) / 7), v = f(B, (k + .86) / 7); (k % 2 ? d : b).pushQuad(0, [m[0], 4.06, m[1]], [n[0], 4.06, n[1]], [v[0], 4.06, v[1]], [u[0], 4.06, u[1]], k % 2 ? 0x75654f : 0x7f6e57, [0, 1, 0]); } }
+  // South bar.
+  walls(SOUTH, (e, i) => { if (i === 5) { e.quad(b, 0, e.len, 0, TOP, 0, WHITE); return; } base(e); if (i === 1 || i === 2) office(e, i + 1); else if (i === 4) lake(e, i); else { blank(e); if (e.len > 5) { e.quad(b, 1.8, e.len - 1.8, 4.9, 7.1, .03, PANE, GLASS); fin(b, e, 1.6, e.len - 1.6, 4.75, 4.9, 0, .15, STONE); } } });
+  for (const r of [NORTH, WEST, SOUTH]) { parapet(b, r, TOP, .8, WHITE, ROOF, .5); }
+  // Roof details: hatch, small lights, membrane seams, plant.
+  plant(L, 9.6, -5.6, TOP, 3, 1.2, .5, 0x9b988f); plant(L, -12.5, 9.5, TOP, 1.2, 1.2, .9); plant(L, -9.6, 32, TOP, 2.6, 2, 1.1);
+  for (const [x, z] of [[4.4, -9.4], [8.4, -13], [12.4, -16.4], [-13, 13.6], [-8.4, 27]]) { addBox(b, x - .5, x + .5, TOP, TOP + .4, z - .5, z + .5, 0xb9b6ac); slab(d, [[x - .4, z - .4], [x + .4, z - .4], [x + .4, z + .4], [x - .4, z + .4]], TOP + .42, 0x6f8c96); }
+  for (let k = 1; k < 7; k++) { const t = k / 7, p = [12.5 - 19.5 * t, -23.5 + 20 * t], q = [20 - 11.5 * Math.min(1, t), -8.5 + 8.5 * t]; ribbon(d, [[p[0] + .4, TOP + .03, p[1] + .3], [q[0] - .5, TOP + .03, q[1] - .3]], .06, 0x9f9b90, { across: [.7, 0, -.7] }); }
+  // Lake terrace on the west: paving, glass rail and viewing scopes.
+  { const T = [[-19.5, 17.8], [-13.3, 21], [-15, 24], [-10, 26.5], [-20, 36], [-27, 27]], y = -.5; slab(b, T, y, 0x9a9184); walls(T, (e, i) => { if (i < 3) return; if (i > 3) { e.quad(b, 0, e.len, LOW, y, 0, 0x8f897c); e.quad(b, 0, e.len, y + .1, y + 1.05, -.08, 0x86a0a8, GLASS); fin(b, e, 0, e.len, y + 1.05, y + 1.13, -.12, 0, FRAME); const n = Math.round(e.len / 1.6); for (let k = 0; k <= n; k++) fin(k % 2 ? d : b, e, Math.max(0, e.len * k / n - .03), Math.min(e.len, e.len * k / n + .03), y, y + 1.05, -.12, -.02, FRAME); } });
+    L.terrace = T; for (const [x, z] of [[-24.6, 26.4], [-22, 30]]) { tube(d, [[x, y, z], [x, y + 1.1, z]], .06, DARK, { sides: 6 }); tube(d, [[x - .45, y + 1.3, z - .1], [x + .35, y + 1.15, z + .1]], .11, 0x4d7f95, { sides: 6 }); } for (const [x, z] of [[-20.5, 24], [-18, 28.5]]) { addBox(b, x - .9, x + .9, y + .4, y + .47, z - .25, z + .25, 0x8a6d4d, 0, { bottom: true }); addBox(b, x - .7, x + .7, y, y + .4, z - .15, z + .15, 0x6b6a65); } }
+  for (const [x, z] of [[10.5, 6], [3.5, 14], [2.6, 22]]) { addBox(b, x - .08, x + .08, -3, 3.4, z - .08, z + .08, DARK); addBox(b, x - .14, x + .14, 3.4, 3.7, z - .14, z + .14, WARM, GLOW); }
 }

@@ -24,6 +24,12 @@ function lantern(L, cx, cz, y, r, h, { roof = WHITE, dome = null, bars = 8, lens
   return top + 1.05 * r;
 }
 
+/** Run fn, then move everything it added. */
+function moved(L, [dx, dy, dz], fn) {
+  const all = [...L.b.buckets, ...L.d.buckets], from = all.map(k => k.pos.length); fn();
+  all.forEach((k, n) => { for (let i = from[n]; i < k.pos.length; i += 3) { k.pos[i] += dx; k.pos[i + 1] += dy; k.pos[i + 2] += dz; } });
+}
+
 /** Gallery slab with moulded underside and rail. */
 function gallery(L, cx, cz, y, r0, r1, { sides = 8, h = 1.05, hex = WHITE, rail = WHITE, posts = 16 } = {}) {
   const off = sides === 8 ? OFFS : 0, C = (r, n = sides) => circle(cx, cz, r, n, off);
@@ -56,8 +62,9 @@ function hipRoof(L, q, y, h, o, hex = TILE) {
 
 export function ganjeolgot(L) {
   const { b, d } = L;
-  // The keepers' hall is one bent block (OSM outline); the tower stands in its elbow.
-  // Local metres from the tower foot.
+  // The keepers' hall is one bent block (OSM outline); the tower stands free on a
+  // round white base at its east end, the old lantern at the south end of the yard (seen in public aerial views).
+  // Local metres from the inner corner of the hall.
   const cor = [[-13.7, 1.3], [2, -12.1], [.4, -2.4], [-7.2, 1.9]];
   const E2 = [[2, -12.1], [17.6, -7.0], [13.4, .7], [.4, -2.4]];
   const west = [[-13.7, 1.3], [-7.2, 1.9], [-7.4, 13.6], [-14.7, 11.4]];
@@ -73,17 +80,24 @@ export function ganjeolgot(L) {
       }
       e.bar(d, 0, e.len, h - .35, h - .2, 0, .06, OFF);
     });
+    if (q === E2) { // flat roof garden behind a white parapet
+      const e = grow(q, .35), n = grow(q, -.5); ringWall(b, e, h, h + .75, WHITE); ringWall(b, n.slice().reverse(), h, h + .75, WHITE); slab(b, e, h, OFF, { down: true }); slab(b, e, h + .75, 0xe0ded8, { holes: [n] }); slab(b, n, h + .15, 0xa69b8a);
+      const c = [8.3, -5.6], g = grow(q, -.9).map(([x, z]) => [c[0] + (x - c[0]) * .72 - 1, c[1] + (z - c[1]) * .7 + .4]); prism(b, g, h + .15, h + .45, 0x8f8b80, { top: 0x6f7a47 }); continue;
+    }
     hipRoof(L, q, h, q === cor ? 2.3 : 1.7, .75);
   }
   // Tower: tapered octagon, 17 m to the lantern top.
+  moved(L, [20.8, -1.5, -1.3], () => {
   const tx = 0, tz = 0, prof = [[2.55, -4], [2.5, .6], [2.3, .9], [1.75, 11.2]];
   for (let k = 0; k + 1 < prof.length; k++) addPolyFrustum(b, { cx: tx, cz: tz, y0: prof[k][1], y1: prof[k + 1][1], r0: prof[k][0], r1: prof[k + 1][0], sides: 8, hex: k ? WHITE : 0xb9b6ad, capTop: false });
   for (const y of [4.6, 8]) { const r = 2.3 - (y - .9) / 10.3 * .55 + .05; addPolyFrustum(d, { cx: tx, cz: tz, y0: y, y1: y + .14, r0: r, r1: r - .01, sides: 8, hex: OFF }); }
+  lathe(b, tx, tz, [[5.6, -4], [5.6, .45], [5.4, .5], [4.3, .5], [4.3, 1], [4.15, 1.05], [2.4, 1.05]], 0xd2cfc7, { sides: 24 });
+  ringRail(d, tx, tz, 5.35, .5, 1, { n: 20, bars: 2, hex: WHITE });
   // Door to the south and small windows up the shaft.
   const south = facet(oct(2.32, tx, tz), 1);
-  opening(L, south, .42, south.len - .42, .55, 2.7, { hex: 0x55707e, bucket: 0, bars: 1 });
-  addBox(b, -1.1, 1.1, 2.95, 3.1, 1.9, 3.1, WHITE, 0, { bottom: true });
-  addBox(b, -1.3, 1.3, -3, .3, 1.9, 3.4, 0xa9a59b); addBox(b, -1.6, 1.6, -3, .15, 3.4, 3.8, 0xa9a59b);
+  opening(L, south, .42, south.len - .42, 1.08, 3, { hex: 0x55707e, bucket: 0, bars: 1 });
+  addBox(b, tx - 1.1, tx + 1.1, 3.25, 3.4, tz + 1.9, tz + 3.1, WHITE, 0, { bottom: true });
+  for (let i = 0; i < 3; i++) addBox(b, tx - 1.4, tx + 1.4, -3, .85 - i * .28, tz + 4 + i * .7, tz + 4.9 + i * .7, 0xb9b5ab);
   for (const [i, y] of [[1, 5.6], [5, 7.2], [1, 9], [7, 6.4], [3, 6.4]]) { const r = 2.3 - (y + .5 - .9) / 10.3 * .55 + .04, e = facet(oct(r, tx, tz), i); opening(L, e, e.len / 2 - .28, e.len / 2 + .28, y, y + 1.1, { bars: 0, cross: 1 }); }
   gallery(L, tx, tz, 11.6, 1.75, 2.7);
   addPolyFrustum(b, { cx: tx, cz: tz, y0: 11.62, y1: 12.9, r0: 1.5, r1: 1.5, sides: 8, hex: WHITE });
@@ -92,8 +106,10 @@ export function ganjeolgot(L) {
   lantern(L, tx, tz, 13.16, 1.12, 1.75, { roof: 0x6d7478, dome: [[1.5, .04], [1.56, .12], [1.12, .34], [.72, .62], [.38, .95], [.14, 1.18]] });
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; tube(d, [[1.56, .13], [1.12, .36], [.72, .64], [.38, .97], [.14, 1.2]].map(([k, v]) => at(tx, tz, k * 1.12, a, 14.93 + v * 1.12)), .04, 0x545a5e, { sides: 4 }); }
 
+  });
+
   // Old lantern of 1920, set down on an octagonal base south of the tower.
-  const ox = 13.5, oz = 15.5, oy = -.9;
+  const ox = -1.1, oz = 35.8, oy = 0;
   const base = oct(2.9, ox, oz);
   ringWall(b, grow(base, .2), oy - 3, oy + .3, 0xa29e94); slab(b, grow(base, .2), oy + .3, 0xb3afa5);
   ringWall(b, base, oy + .3, oy + 1.9, WHITE);
@@ -104,7 +120,7 @@ export function ganjeolgot(L) {
   for (let i = 0; i < 6; i++) addBox(b, ox - .8, ox + .8, oy - 2, oy + 2 - i * .32, oz + 2.95 + i * .3, oz + 3.25 + i * .3, 0xb3afa5);
   for (const s of [-.8, .8]) tube(d, [[ox + s, oy + 3, oz + 2.95], [ox + s, oy + 1.4, oz + 4.75]], .035, WHITE, { sides: 4 });
 
-  postbox(L, 54, 15, -11.1);
+  postbox(L, 59.7, 11.3, -11.8);
 }
 
 /** Wish postbox: 5 m high, 2.4 by 2 m, after an old street postbox. */

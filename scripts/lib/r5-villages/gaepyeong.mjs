@@ -3,9 +3,9 @@
 // hall on a high stone base with a raised pavilion room thrust forward, corner props and a rock garden;
 // a one-bay gate and a middle gate lead to the straight eight-bay women's house, a three-bay lower house
 // on its left; storehouse, shrine and an inner men's house of four bays behind.
-// Women's house, men's hall, inner men's house, storehouse and shrine stand on their OpenStreetMap
-// outlines (ODbL, read as eave lines). Estimated: all heights, bay widths, which side the hall faces,
-// and the gate, middle gate range, lower house and walls, which the map lacks.
+// All houses, the gate range on the lane and the walls stand where aerial views show their roofs (viewed
+// only) and on their OpenStreetMap outlines (ODbL). Estimated: all heights, bay widths, which side the
+// halls face, doors, and the use of the side houses.
 // Local frame: x to the east end, z to the front (south); y = 0 at 171.9 m.
 import { createLeveled, addBox, addPolyFrustum } from '../leveled-kit.mjs';
 import { C, steps, tone, masonry, outEdges, body } from './hanok.mjs';
@@ -15,10 +15,21 @@ import { pavilionRoom } from './hall.mjs';
 import { gateRange, yardGate, jars, gardenRock } from './gate.mjs';
 
 export const RY = -.196;
+export const GATE = { x: 25.1, z: 21, ry: 1.06 };
 export const ground = heights(-36, -36, 8, [
   [2.3, 2.1, 2, 1.5, .9, .4, .1, -.3, -1.1, -2.2], [2.2, 2, 1.7, 1.1, .4, .2, .1, -.2, -.8, -1.7], [2.3, 1.8, 1.2, .6, .1, 0, 0, 0, -.2, -1], [2.3, 1.4, .7, .3, .1, 0, .1, .3, .4, 0], [2.2, 1.1, .4, .1, 0, .2, .4, .7, 1, .8],
   [2.1, 1.2, .5, .1, -.1, .1, .6, 1.1, 1.3, 1.1], [1.8, 1.2, .6, .3, 0, .1, .6, 1.1, 1.4, 1.2], [1.4, .8, .4, .2, .2, .1, .3, .8, 1.1, .9], [1.1, .5, 0, -.1, -.3, -.4, -.2, .3, .5, .4], [.9, .6, 0, -.4, -.8, -.9, -.8, -.3, -.1, -.3], [1, .8, .2, -.4, -.7, -.8, -.9, -.8, -.7, -.9]]);
+const blocks = [];
+/** Blocking outlines in world axes, filled by build(). */
+export const COLL = blocks;
+const turn = (a, x, z) => ([u, v]) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
+/** Side house: light range at a place, noted as an obstacle. */
+function house(L, x, z, ry, o) {
+  place(L, { x, z, ry }, () => shed(L, { gap: 2.2, ...o })); hit(x, z, ry, o.w / 2 + .3, o.z / 2 + .4, o.y + (o.h ?? 2.35) + 1.2);
+}
+function hit(x, z, ry, X, Z, h) { const p = turn(ry, x, z), q = turn(RY, 0, 0); blocks.push({ pts: [[-X, -Z], [X, -Z], [X, Z], [-X, Z]].map(v => q(p(v)).map(c => +c.toFixed(2))), h: +h.toFixed(1) }); }
 export function build() {
+  blocks.length = 0;
   const L = createLeveled({ flat: true, matte: { rough: .86, metal: 0 }, emissive: [.95, .74, .44], seed: 5 }), { b, d } = L, W = tone(C.wood, .94);
   place(L, { ry: RY }, () => {
     // Women's house: eight bays in one straight range, facing south.
@@ -39,28 +50,34 @@ export function build() {
       steps(b, -4.2, -2.4, 3.14, 5.3, .75, base, 5, 0xa59d8e); addBox(b, -4, -2.6, base, base + .25, 2.5, 2.95, 0x958d7f);
       place(L, { x: 5.35, z: 4.1 }, () => pavilionRoom(L, { y, gap: 1.4 }));
     });
-    // Inner men's house: four bays, facing east.
-    place(L, { x: 17.8, z: -24.4, ry: Math.PI / 2 }, () => shed(L, { bays: 5, w: 13.6, z: 5, y: .9, h: 2.5, side: .95, over: 1.2, deep: -1.6, out: [.4, .8], front: ['door', 'plank', 'door', 'door', 'plank'], back: ['plaster', 'window'] }));
+    hit(-6.75, 2.35, 0, 9.8, 2.8, 5.8); hit(9.15, 7, Math.PI / 2, 8, 3, 6.6); hit(13.25, 1.65, 0, 1.6, 2.6, 6.6);
+    // West wing, lower range and middle range close the women's court on the west and south.
+    house(L, -16.3, 9, Math.PI / 2, { bays: 3, w: 9.4, z: 4.2, y: 1.1, deep: -1, over: 1, side: .7, out: [.3, .7], front: ['door', 'plank', 'door'], back: ['plaster', 'window'] });
+    house(L, -10.9, 16.3, Math.PI, { bays: 3, w: 8.6, z: 3.6, y: .95, deep: -1.2, over: .9, front: ['plank', 'door', 'plank'], back: ['plaster', 'window', 'plaster'] });
+    house(L, -.6, 13.6, Math.PI, { bays: 4, w: 10.2, z: 3, y: .9, h: 2.3, deep: -1, over: .85, front: ['open', 'door', 'plank', 'door'], back: ['plaster', 'window'] });
+    // Two halls behind the women's house.
+    house(L, -10.3, -13.2, 0, { bays: 3, w: 8, z: 4.4, y: .95, deep: -1, over: 1, side: .8, front: ['door', 'open', 'door'], back: ['plaster', 'window'] });
+    house(L, 3, -13.4, 0, { bays: 4, w: 10.4, z: 5.4, y: 1, h: 2.5, deep: -1.2, over: 1.15, side: .95, front: ['plank', 'door', 'door', 'plank'], back: ['plaster', 'window'] });
+    // Long house at the north-east, house below it, low hall with the walled garden, small house by the lane.
+    house(L, 17.8, -24.4, Math.PI / 2, { bays: 5, w: 13.6, z: 5, y: .9, h: 2.5, side: .95, over: 1.2, deep: -1.6, out: [.4, .8], front: ['door', 'plank', 'door', 'door', 'plank'], back: ['plaster', 'window'] });
+    house(L, 23.7, -11.4, 0, { bays: 5, w: 12.4, z: 4.8, y: 1.05, h: 2.45, deep: -1.8, over: 1.1, side: .8, front: ['door', 'open', 'door', 'door', 'plank'], back: ['plaster', 'window'] });
+    house(L, 7.8, 21.5, 0, { bays: 6, w: 15.6, z: 3.1, y: .95, h: 2.2, deep: -1.2, over: .75, front: ['plank', 'plaster', 'plank', 'window'], back: ['door', 'plaster'] });
+    house(L, 19.2, 33.4, 0, { bays: 2, w: 4.4, z: 3.4, y: .55, h: 2.2, deep: -1.6, over: .7, front: ['door', 'plank'] });
     // L-shaped storehouse behind the women's court.
-    place(L, { x: 3.2, z: -27.6 }, () => shed(L, { bays: 4, w: 11.6, z: 4.6, y: .6, deep: -1.2, over: 1.05, front: ['plaster', 'plank', 'plank', 'plank'] }));
-    place(L, { x: .4, z: -21.8, ry: Math.PI / 2 }, () => shed(L, { bays: 2, w: 5.4, z: 3.9, y: .6, h: 2.25, deep: -1.2, front: ['plank'], ends: [1, 0] }));
-    // Shrine with its own wall.
-    place(L, { x: 7.5, z: -13, ry: Math.PI / 2 }, () => shed(L, { bays: 3, w: 5, z: 2.5, y: 1, h: 2.3, deep: -1, over: .65, front: ['plank'], gap: .8 }));
-    // Lower house on the left of the women's court, facing east.
-    place(L, { x: -21, z: 13, ry: Math.PI / 2 }, () => shed(L, { bays: 3, w: 8.4, z: 3.7, y: 1.15, deep: -1, over: .9, out: [.3, .7], front: ['door', 'plank', 'door'], back: ['plaster', 'window'] }));
-    // Middle gate range between the outer yard and the women's court.
-    place(L, { x: -9, z: 21 }, () => gateRange(L, { y: .75, deep: -1.4, half: 1.15, t: 2.9, lift: 1.15, spikes: false, sign: false, left: { bays: 2, w: 5.4, front: ['plank', 'plaster'] }, right: { bays: 3, w: 8, front: ['open', 'door', 'window'] }, frontSteps: 0 }));
-    // Raised gate facing the paved lane.
-    place(L, { x: 12, z: 29.4 }, () => gateRange(L, { y: .75, deep: -1.6, t: 4.1, plaques: 5, sign: false, left: { bays: 2, w: 5.2 }, right: { bays: 2, w: 5.2, front: ['plaster', 'window'] } }));
+    house(L, 3.2, -27.6, 0, { bays: 4, w: 11.6, z: 4.6, y: .6, deep: -1.2, over: 1.05, front: ['plaster', 'plank', 'plank', 'plank'] });
+    house(L, .4, -21.8, Math.PI / 2, { bays: 2, w: 5.4, z: 3.9, y: .6, h: 2.25, deep: -1.2, front: ['plank'], ends: [1, 0] });
+    // Raised gate in its range along the lane, facing south-east.
+    place(L, GATE, () => gateRange(L, { y: 1.35, deep: -1.6, t: 4.1, plaques: 5, sign: false, left: { bays: 2, w: 5.2 }, right: { bays: 2, w: 5.2, front: ['plaster', 'window'] } })); { const p = turn(GATE.ry, GATE.x, GATE.z); for (const k of [-1, 1]) hit(...p([k * 4.4, 0]), GATE.ry, 2.7, 1.6, 4.4); }
     const g = ground;
-    tileWall(L, [[5, 29.4], [-25, 29.4], [-25, 12], [-25, -11], [-6, -11], [-6, -32.5]], g, { seed: 1, h: 1.7, len: 15 }); tileWall(L, [[-6, -32.5], [23.5, -32.5], [23.5, 29.4], [18.9, 29.4]], g, { seed: 2, h: 1.7, len: 15 });
-    tileWall(L, [[-16, 21], [-25, 21]], g, { seed: 3, h: 1.6, len: 15 }); tileWall(L, [[3.8, 17], [2.6, 17], [2.6, 22.5], [2.6, 27.9]], g, { seed: 4, h: 1.5, len: 7 }); tileWall(L, [[.3, 21], [2.6, 21]], g, { seed: 6, h: 1.5 });
-    place(L, { x: 4.85, z: 17 }, () => yardGate(L, { y: .5 })); tileWall(L, [[5.9, 17], [7.5, 17]], g, { seed: 7, h: 1.5 });
-    tileWall(L, [[12.6, -8], [23.5, -8]], g, { seed: 8, h: 1.5, len: 11 }); tileWall(L, [[4.6, -8.4], [4.6, -17.6], [11, -17.6]], g, { seed: 9, h: 1.4, len: 11 });
-    for (const [x, z, r, h, s] of [[18.6, 12.6, .9, 1.3, 1], [19.7, 13.8, .7, .8, 2], [18.2, 14.4, .6, .6, 3]]) gardenRock(L, x, z, g(x, z), r, h, s);
-    jars(L, -16, -4.6, .15, 2);
-    // Flagstones from the gate to the hall and to the yard gate.
-    for (let i = 0; i < 14; i++) { const [x, z] = i < 9 ? [12.6 + i * .5, 26.6 - i * 1.15] : [10.6 - (i - 9) * .95, 26 - (i - 9) * 1.15], y = g(x, z) + .1; b.pushQuad(0, [x - .55, y, z - .32], [x - .5, y, z + .34], [x + .52, y, z + .3], [x + .46, y, z - .36], tone(0x9c9587, .94 + .04 * (i % 4)), [0, 1, 0]); }
+    // Walls, given in world axes.
+    const q = -RY, W2 = pts => pts.map(turn(q, 0, 0)), wall = (pts, seed, h, len) => { tileWall(L, W2(pts), g, { seed, h, len }); pts.slice(1).forEach((b1, i) => { const a = pts[i], l = Math.hypot(b1[0] - a[0], b1[1] - a[1]), n = [-(b1[1] - a[1]) / l * .21, (b1[0] - a[0]) / l * .21]; blocks.push({ pts: [[a[0] + n[0], a[1] + n[1]], [b1[0] + n[0], b1[1] + n[1]], [b1[0] - n[0], b1[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(v => v.map(c => +c.toFixed(2))), h: +(Math.max(g(...turn(q, 0, 0)(a)), g(...turn(q, 0, 0)(b1))) + h).toFixed(1) }); }); };
+    wall([[-20.6, 18.6], [-21.8, 12], [-21.8, -7], [-15.6, -10], [-14.8, -20.4], [.5, -21]], 1, 1.7, 12); wall([[27.4, -13.8], [35, -11], [34.6, -1], [26.4, 18.6]], 2, 1.7, 11);
+    wall([[-8, 20], [-7, 37.4], [9.8, 39.6]], 3, 1.5, 11); wall([[15.6, 34.6], [15.4, 32.6]], 4, 1.5, 7); wall([[-14.4, -9.2], [.2, -5.6]], 6, 1.4, 8);
+    place(L, { x: 7.7, z: 17 }, () => yardGate(L, { y: .75 }));
+    for (const [x, z, r, h, s] of [[18.4, 4.6, .9, 1.3, 1], [19.5, 5.8, .7, .8, 2], [18, 6.6, .6, .6, 3]]) gardenRock(L, x, z, g(x, z), r, h, s);
+    jars(L, -11, -5.2, .3, 4);
+    // Flagstones from the gate to the hall steps.
+    for (let i = 0; i < 11; i++) { const t = i / 10, x = 22.6 - 7.6 * t, z = 19.4 - 8.4 * t, y = g(x, z) + .1; b.pushQuad(0, [x - .55, y, z - .32], [x - .5, y, z + .34], [x + .52, y, z + .3], [x + .46, y, z - .36], tone(0x9c9587, .94 + .04 * (i % 4)), [0, 1, 0]); }
   });
   return L;
 }

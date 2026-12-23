@@ -3,45 +3,52 @@
 // under a nearly square, box shaped rotating dome with an L shaped one panel slit and a rear window,
 // over control and instrument floors 1 and 2. Solar telescope: a white cylinder with five small
 // telescopes (https://m.seoul.co.kr/news/plan/WeekendSearch/2008/12/05/20081205017002).
-// Plan: OpenStreetMap outlines of a 44 m x 17.5 m block and an 18 m square block in one line.
-// Estimated: which block is which, all heights, windows, colours, terrace walls, telescope frame
-// and the spot of the solar telescope. The slit is modelled open so the telescope can be seen.
-// Local frame: x along the ridge (north-east), z down the slope (south-east).
+// Plan: aerial views (Esri World Imagery, viewed only): the white telescope building stands alone on a
+// square paved pad above a long flat roofed research block with annexes, and a low building with a
+// green roof deck and two silver domes stands to the south-west.
+// Estimated: all heights, windows, colours, telescope frame, dome heights. The slit is modelled open.
+// Local frame of the research block: x along the ridge (north-east), z down the slope (south-east).
 import { GLASS, GLOW, createLeveled, place, at, walls, tube, addBox, lathe, surface, slab, ringWall, parapet, windowGrid, circle, ribbon, quadUp, lerp, TAU, ringLatLon } from './shared.mjs';
 
-const WHITE = 0xd7d6d1, WALL = 0xcdcac2, CONC = 0x9d9b95, SILVER = 0xb4babd, SEAM = 0x8b9397, PANE = 0x456172, LIT = 0x3f5a68, DARK = 0x43494d, STEEL = 0x8f979b, INNER = 0x3a3e42, BLUE = 0x44688a;
-export const FRAME = { ry: Math.atan2(.643, .766) };
-const F = 4.2, A = [-32.6, 11.9], B = [14.6, 32.6], V = 8.75, ring = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const WHITE = 0xd7d6d1, WALL = 0xcdcac2, CONC = 0x9d9b95, SILVER = 0xd3d6d6, SEAM = 0x8b9397, PANE = 0x456172, LIT = 0x3f5a68, DARK = 0x43494d, STEEL = 0x8f979b, INNER = 0x3a3e42, BLUE = 0x44688a;
+export const FRAME = { ry: Math.atan2(.607, .794) };
+const F = 0, B = [-7.4, 7.4], V = 7.6, PAD = { x: -40, z: -47, y: 14.2 }, TEL = { x: -44, z: -53, ry: Math.PI + .06 }, ring = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .55, metal: .15 }, emissive: [1, .8, .5], seed: 4 }), { b, d } = L;
   place(L, FRAME, () => {
-    // Terrace walls that carry both blocks on the slope.
-    const base = ring(A[0] - 2, B[1] + 2, -V - 3.2, V + 1.6); ringWall(b, base, -7, F - .1, CONC); slab(b, base, F - .1, 0xa9a69e);
-    for (let i = 0; i < 12; i++) { const x = lerp(A[0] - 1.4, B[1] + 1.4, i / 11); addBox(b, x - .3, x + .3, -7, F - .5, V + 1.6, V + 2.1, 0x928f88); } for (const y of [-2, .6]) addBox(d, A[0] - 2, B[1] + 2, y, y + .06, V + 1.6, V + 1.64, 0x807d77);
-    const rl = base.map(([x, z]) => [x - Math.sign(x) * .15, F, z - Math.sign(z) * .15]), rails = [rl[1], rl[2], rl[3], rl[0]];
-    ribbon(b, rails.map(p => [p[0], F + 1.05, p[2]]), .08, STEEL); for (const h of [.3, .6]) ribbon(d, rails.map(p => [p[0], F + h, p[2]]), .04, STEEL);
-    for (let k = 0; k < 3; k++) { const [p, q] = [rails[k], rails[k + 1]], n = Math.round(Math.hypot(q[0] - p[0], q[2] - p[2]) / 2); for (let i = 0; i <= n; i++) ribbon(d, [[lerp(p[0], q[0], i / n), F - .1, lerp(p[2], q[2], i / n)], [lerp(p[0], q[0], i / n), F + 1.05, lerp(p[2], q[2], i / n)]], .05, STEEL, { across: k === 1 ? [1, 0, 0] : [0, 0, 1] }); }
+    // Research block. Parts: x0, x1, z0, z1, roof height, roof colour.
+    const roof = 0x8b9290, parts = [[-31.3, 18, -.3, 10, 7.8, roof], [18, 35.2, -.3, 7.9, 6.9, 0xa9a9a4], [-32, -18, 10, 18, 4.3, 0x868d8c], [-18, .6, 10, 23.7, 5.2, 0x7f8886], [.6, 18, 10, 18.4, 4.3, 0x8a908b]];
+    for (const [x0, x1, z0, z1, h, hex] of parts) {
+      const p = ring(x0, x1, z0, z1), up = h > 6, step = up ? 3.3 : 3;
+      walls(p, (e, i) => {
+        e.quad(b, 0, e.len, -13, .3, .06, CONC);
+        // Only the open sides get windows: the south-east fronts and the two ends.
+        if (i === 0 || (i === 3 && x0 > -30) || (i === 1 && x1 < 1)) { e.quad(b, 0, e.len, .3, h, 0, WHITE); return; }
+        if (i === 2) { const lo = up ? (z1 > 9 ? 5.4 : 3.6) : .3; e.quad(b, 0, e.len, .3, Math.max(.31, lo), 0, WHITE); windowGrid(L, e, { y0: lo, y1: h - .3, rows: 1, cols: Math.round(e.len / step), wall: WHITE, glass: PANE, pierW: .7, spandrel: up ? .35 : .8, lit: (c, r) => c === 2, glow: LIT }); e.quad(b, 0, e.len, h - .3, h, .01, WHITE); }
+        else windowGrid(L, e, { y0: .3, y1: h, rows: up ? 2 : 1, cols: 3, wall: WHITE, glass: PANE, pierW: 1, spandrel: .9 });
+      });
+      parapet(b, p, h - .2, .4, .3, WHITE, hex);
+      for (let x = x0 + 2; x < x1 - 1; x += 2) d.pushQuad(0, [x, h - .185, z0 + .4], [x + .06, h - .185, z0 + .4], [x + .06, h - .185, z1 - .4], [x, h - .185, z1 - .4], 0x767d7c, [0, 1, 0]);
+    }
+    // Dark lean-to roof along the whole uphill side.
+    { const y1 = 7.7, y0 = 5, hex = 0x33504b; b.pushQuad(0, [-31.4, y0, -6.7], [36, y0, -6.7], [36, y1, -.2], [-31.4, y1, -.2], hex, [0, 1, -.4]); b.pushQuad(0, [-31.4, -4, -6.5], [36, -4, -6.5], [36, y0, -6.5], [-31.4, y0, -6.5], WHITE, [0, 0, -1]);
+      for (const [x, k] of [[-31.3, -1], [35.9, 1]]) { b.pushQuad(0, [x, -6, -6.5], [x, -6, -.3], [x, y1 - .1, -.3], [x, y0, -6.5], WHITE, [k, 0, 0]); b.pushQuad(GLASS, [x + k * .03, 1.2, -5], [x + k * .03, 1.2, -2], [x + k * .03, 3.4, -2], [x + k * .03, 3.4, -5], PANE, [k, 0, 0]); }
+      for (let i = 0; i <= 34; i++) { const x = -31.3 + i * 1.98; d.pushQuad(0, [x, y0 + .02, -6.7], [x + .07, y0 + .02, -6.7], [x + .07, y1 + .02, -.25], [x, y1 + .02, -.25], 0x52706a, [0, 1, -.4]); }
+      for (let i = 0; i < 15; i++) { const x = -29 + i * 4.4; b.pushQuad(GLASS, [x, 3.4, -6.53], [x + 2.2, 3.4, -6.53], [x + 2.2, 4.6, -6.53], [x, 4.6, -6.53], PANE, [0, 0, -1]); } }
+    // Green skylights on the middle annex and one on the main roof.
+    for (let i = 0; i < 4; i++) { const x = -14.6 + i * 3; addBox(b, x, x + 2.2, 5, 5.5, 11.4, 16.4, STEEL); b.pushQuad(0, [x + .1, 5.52, 11.5], [x + 2.1, 5.52, 11.5], [x + 2.1, 5.52, 16.3], [x + .1, 5.52, 16.3], 0x4f7d53, [0, 1, 0]); for (let k = 1; k < 4; k++) addBox(d, x, x + 2.2, 5.5, 5.56, 11.4 + k * 1.25 - .04, 11.4 + k * 1.25 + .04, STEEL); }
+    addBox(b, 13.6, 16.6, 7.6, 8.1, 3.4, 8, STEEL); quadUp(b, 13.8, 16.4, 3.6, 7.8, 8.12, 0x4f7d53);
+    // Entrance and service door on the annex fronts.
+    b.pushQuad(GLOW, [-10, .1, 23.74], [-6.6, .1, 23.74], [-6.6, 2.6, 23.74], [-10, 2.6, 23.74], LIT, [0, 0, 1]); addBox(b, -11, -5.6, 2.8, 3.05, 23.7, 25.4, WHITE, 0, { bottom: true }); addBox(b, -11.4, -5.2, -13, .02, 23.7, 26, CONC);
+    addBox(b, 7, 11, .1, 3.2, 18.4, 18.48, 0x9aa3a6); addBox(b, .6, 18, -13, 0, 18.4, 21, CONC);
+  });
 
-    // Research block: two floors, ribbon of windows, stair tower with the entrance on the uphill side.
-    const H = F + 7.6, a = ring(...A, -V, V);
-    walls(a, (e, i) => {
-      const long = i % 2 === 0; e.quad(b, 0, e.len, F - .1, F + .3, .03, CONC);
-      if (long) { const n = 11; if (i === 0) { windowGrid(L, e, { s0: 0, s1: e.len * 6 / 11, y0: F + .3, y1: H - .3, rows: 2, cols: 6, wall: WHITE, glass: PANE, pierW: .5, spandrel: .4, lit: (c, r) => c === 2 && r === 0, glow: LIT }); windowGrid(L, e, { s0: e.len * 8 / 11, y0: F + .3, y1: H - .3, rows: 2, cols: 3, wall: WHITE, glass: PANE, pierW: .5, spandrel: .4 }); e.quad(b, e.len * 6 / 11, e.len * 8 / 11, F + .3, H, 0, WHITE); e.quad(b, 0, e.len, H - .3, H, .01, WHITE); }
-        else { windowGrid(L, e, { y0: F + .3, y1: H - .3, rows: 2, cols: n, wall: WHITE, glass: PANE, pierW: .45, spandrel: .38, lit: (c, r) => c === 4 && r === 1, glow: LIT }); e.quad(b, 0, e.len, H - .3, H, .01, WHITE); }
-        e.bar(b, 0, e.len, F + 3.85, F + 4.1, 0, .12, WALL); }
-      else { e.quad(b, 0, e.len, F + .3, H, 0, WHITE); for (const y of [1.6, 5.2]) { e.quad(b, e.len / 2 - 1.2, e.len / 2 + 1.2, F + y, F + y + 1.7, .03, PANE, GLASS); for (const o of [-1.25, 0, 1.25]) e.bar(d, e.len / 2 + o - .04, e.len / 2 + o + .04, F + y, F + y + 1.7, .03, .1, WHITE); e.bar(d, e.len / 2 - 1.3, e.len / 2 + 1.3, F + y - .1, F + y, 0, .14, WALL); } for (const y of [2.5, 5]) e.quad(d, 0, e.len, F + y, F + y + .025, .012, 0xa9a8a3); }
-    });
-    parapet(b, a, H - .25, .85, .35, WHITE, 0x90918c);
-    const ex = -4.6; addBox(b, ex - 3.4, ex + 3.4, F - .1, H + 2.4, -V - 1.6, -V + 2.5, WALL); addBox(b, ex - 3.7, ex + 3.7, H + 2.4, H + 2.75, -V - 1.9, -V + 2.8, WHITE, 0, { bottom: true });
-    b.pushQuad(GLASS, [ex - 1, F + 3.6, -V - 1.63], [ex - 1, H + 1.6, -V - 1.63], [ex + 1, H + 1.6, -V - 1.63], [ex + 1, F + 3.6, -V - 1.63], PANE, [0, 0, -1]); b.pushQuad(GLOW, [ex - 1.3, F, -V - 1.63], [ex - 1.3, F + 2.4, -V - 1.63], [ex + 1.3, F + 2.4, -V - 1.63], [ex + 1.3, F, -V - 1.63], LIT, [0, 0, -1]);
-    for (const x of [-1.3, 0, 1.3]) addBox(d, ex + x - .05, ex + x + .05, F, F + 2.4, -V - 1.7, -V - 1.6, WHITE); for (let y = 4.6; y < 9; y += 1.1) addBox(d, ex - 1, ex + 1, F + y, F + y + .06, -V - 1.68, -V - 1.6, WHITE); addBox(b, ex - 2.3, ex + 2.3, F + 2.7, F + 2.95, -V - 3.1, -V - 1.6, WHITE, 0, { bottom: true });
-    for (const x of [-25, -18]) { addBox(b, x - 1.4, x + 1.4, H - .2, H + 1.3, 1, 3.4, STEEL); for (let k = 0; k < 4; k++) addBox(d, x - 1.2, x + 1.2, H + .2 + k * .25, H + .3 + k * .25, .95, 3.45, DARK); }
-    lathe(b, 4.5, 2, [[.5, H - .3], [.5, H + .6], [1.35, H + 1], [1.5, H + 1.6], [1.25, H + 2.4], [.7, H + 2.9], [.02, H + 3.05]], WHITE, { sides: 14 }); // all-sky camera dome
-    tube(b, [[-29, H - .3, -5], [-29, H + 7, -5]], t => .09 - .04 * t, STEEL, { sides: 5 }); for (const y of [4.5, 6.3]) { ribbon(b, [[-30, H + y, -5], [-28, H + y, -5]], .07, STEEL); for (const x of [-30, -28]) lathe(d, x, -5, [[.02, H + y], [.12, H + y + .1], [.02, H + y + .25]], DARK, { sides: 6 }); }
-    // Covered link between the blocks.
-    addBox(b, A[1], B[0], F, F + 3.2, -3, 3, WALL); for (const z of [-3.04, 3.04]) b.pushQuad(GLASS, [A[1] + .4, F + 1, z], [A[1] + .4, F + 2.5, z], [B[0] - .4, F + 2.5, z], [B[0] - .4, F + 1, z], PANE, [0, 0, z]);
-
+  // Paved pad cut into the crest, with the telescope building in its north-west corner.
+  { const q = ring(-54.3, -25.2, -63, -31), y = PAD.y; ringWall(b, q, 4, y, CONC); slab(b, q, y, 0xb5ab98); for (let i = 1; i < 6; i++) d.pushQuad(0, [-54.3 + i * 4.85, y + .015, -63], [-54.26 + i * 4.85, y + .015, -63], [-54.26 + i * 4.85, y + .015, -31], [-54.3 + i * 4.85, y + .015, -31], 0x958d7d, [0, 1, 0]); for (let i = 1; i < 6; i++) quadUp(d, -54.3, -25.2, -63 + i * 5.3, -62.96 + i * 5.3, y + .015, 0x958d7d);
+    const rail = [[-25.5, -31.4], [-25.5, -62.7], [-54, -62.7], [-54, -31.4]]; ribbon(b, rail.map(([x, z]) => [x, y + 1.05, z]), .08, STEEL); for (const h of [.35, .7]) ribbon(d, rail.map(([x, z]) => [x, y + h, z]), .04, STEEL);
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 14; i++) { const [p, r] = [rail[k], rail[k + 1]], x = lerp(p[0], r[0], i / 14), z = lerp(p[1], r[1], i / 14); ribbon(d, [[x, y, z], [x, y + 1.05, z]], .05, STEEL, { across: k === 1 ? [1, 0, 0] : [0, 0, 1] }); } }
+  place(L, { ...TEL, y: PAD.y }, () => {
     // Telescope block: two closed floors, almost no windows so no light leaks out.
     const T = F + 8.4, t = ring(...B, -V, V), cx = (B[0] + B[1]) / 2;
     walls(t, (e, i) => {
@@ -56,7 +63,7 @@ export function build() {
     for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) { const p = rr[k], q = rr[k + 1], m = [lerp(p[0], q[0], i / 9), lerp(p[2], q[2], i / 9)]; ribbon(d, [[m[0], T + .35, m[1]], [m[0], T + 1.35, m[1]]], .05, STEEL, { across: k % 2 ? [0, 0, 1] : [1, 0, 0] }); }
     // Ring wall with the rail, then the rotating box dome turned to the south.
     ringWall(b, circle(cx, 0, 7, 28), T - .1, T + 1.5, WHITE); lathe(b, cx, 0, [[7, T + 1.5], [7.3, T + 1.5], [7.3, T + 1.85], [6.4, T + 1.85]], STEEL, { sides: 28 });
-    place(L, { x: cx, ry: .5 }, () => {
+    place(L, { x: cx, ry: .5 + Math.PI }, () => {
       const X = 6.5, y0 = T + 1.7, y1 = y0 + 9.6, ch = 1.5, w = 1.9, face = [[-X, y0], [-X, y1 - ch], [-X + ch, y1], [X - ch, y1], [X, y1 - ch], [X, y0]];
       const pan = (p, q, z0, z1, n, hex = SILVER, k = b) => k.pushQuad(0, [p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], hex, n);
       for (const [i, n] of [[0, [-1, 0, 0]], [1, [-1, 1, 0]], [3, [1, 1, 0]], [4, [1, 0, 0]]]) pan(face[i], face[i + 1], -X, X, n);
@@ -84,19 +91,27 @@ export function build() {
       for (let k = 0; k < 8; k++) { const g = k / 8 * TAU, h = (k + (k % 2 ? 1 : -1) * .9) / 8 * TAU; tube(b, [P(1.05, g, .4), P(1.05, h, 2.9)], .05, WHITE, { sides: 4 }); } for (let k = 0; k < 4; k++) ribbon(b, [P(.3, k * TAU / 4, 3.1), P(1.1, k * TAU / 4, 3.1)], .06, DARK, { across: U });
     });
 
-    // Solar telescope: white round tower with an outside rail and five tubes on one mount.
-    const sx = -41, f = 1.2; ringWall(b, circle(sx, 0, 4.4, 20), -5, f, CONC); slab(b, circle(sx, 0, 4.4, 20), f, 0xa9a69e); lathe(b, sx, 0, [[3, f], [3, f + 6.2], [3.35, f + 6.2], [3.35, f + 6.5], [0, f + 6.5]], WHITE, { sides: 22 });
-    for (const y of [2.2, 4.3]) lathe(d, sx, 0, [[3.012, f + y], [3.012, f + y + .03]], 0xa5a5a1, { sides: 22 }); addBox(b, sx - .55, sx + .55, f, f + 2.1, -3.06, -2.7, DARK); addBox(b, sx - .8, sx + .8, f + 2.25, f + 2.4, -3.7, -2.7, WHITE, 0, { bottom: true });
-    for (const g of [.2, 1.4, 2.6]) addBox(b, sx + Math.cos(g) * 2.9 - .4, sx + Math.cos(g) * 2.9 + .4, f + 4, f + 5, Math.sin(g) * 2.9 - .15, Math.sin(g) * 2.9 + .15, PANE, GLASS);
-    const cr = circle(sx, 0, 3.25, 12); for (const [h, k] of [[1, b], [.5, d]]) ribbon(k, [...cr, cr[0]].map(([x, z]) => [x, f + 6.5 + h, z]), h === 1 ? .08 : .04, STEEL); for (const [x, z] of cr) tube(d, [[x, f + 6.5, z], [x, f + 7.5, z]], .025, STEEL, { sides: 3 });
-    lathe(b, sx, 0, [[.5, f + 6.5], [.35, f + 8.1]], STEEL, { sides: 10 }); const dir = [.25, .72, .65], o0 = [sx, f + 8.7, 0]; const ax = [.93, 0, -.36], ay = [.26, -.695, .67];
-    for (const [i, j, r] of [[0, 0, .2], [-.5, -.42, .17], [.5, -.42, .17], [-.5, .42, .17], [.5, .42, .17]]) { const q = k => o0.map((v, m) => v + ax[m] * i + ay[m] * j + dir[m] * k); tube(b, [q(-1.1), q(1.2)], r, WHITE, { sides: 8 }); tube(b, [q(1.2), q(1.21)], u => r * (1 - u), DARK, { sides: 8 }); tube(b, [q(-1.1), q(-1.12)], u => r * (1 - u), DARK, { sides: 8 }); }
-    const box = k => [[-.8, -.65], [.8, -.65], [.8, .65], [-.8, .65]].map(([i, j]) => o0.map((v, m) => v + ax[m] * i + ay[m] * j + dir[m] * k)); const [p, q] = [box(-.25), box(.25)]; b.pushQuad(0, ...p, WHITE); b.pushQuad(0, ...q, WHITE); for (let k = 0; k < 4; k++) b.pushQuad(0, p[k], p[(k + 1) % 4], q[(k + 1) % 4], q[k], WHITE);
+    // Outside stair up the east side.
+    for (let i = 0; i < 14; i++) addBox(b, -9.2, -7.5, i * .3, i * .3 + .1, -5 + i * .6, -4.35 + i * .6, STEEL, 0, { bottom: true }); addBox(b, -9.2, -7.5, 4.1, 4.2, 3.4, 5.6, STEEL, 0, { bottom: true }); ribbon(b, [[-9.2, 1, -5], [-9.2, 5.2, 3.4], [-9.2, 5.2, 5.6]], .07, STEEL, { across: [0, 1, 0] });
   });
+
+  // Low building with a green roof deck and two silver domes.
+  const deck = [[-93, 73.5], [-91.2, 70.5], [-83.8, 76], [-82.6, 82], [-88.5, 84.6], [-96.6, 92.4], [-100, 93.6], [-101.2, 97.4], [-105, 95.8], [-104.4, 92.4], [-103.4, 87.6], [-100, 86.4]], g = -5.4, t = g + 3.9;
+  walls(deck, (e, i) => { e.quad(b, 0, e.len, g - 5, t, 0, WHITE); if (e.len > 5) { const n = Math.floor(e.len / 3); for (let k = 0; k < n; k++) { const s = (k + .5) * e.len / n; e.quad(b, s - .9, s + .9, g + 1, g + 2.8, .03, PANE, GLASS); e.bar(d, s - 1, s + 1, g + .88, g + 1, 0, .14, WALL); e.bar(d, s - .03, s + .03, g + 1, g + 2.8, .03, .08, WHITE); } } });
+  slab(b, deck, t, 0x2f7f58); { const r = [...deck, deck[0]]; ribbon(b, r.map(([x, z]) => [x, t + 1, z]), .08, STEEL); ribbon(d, r.map(([x, z]) => [x, t + .5, z]), .04, STEEL); r.slice(1).forEach((q, i) => { const p = r[i], n = Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.8); for (let k = 0; k < n; k++) { const x = lerp(p[0], q[0], k / n), z = lerp(p[1], q[1], k / n); tube(k ? d : b, [[x, t, z], [x, t + 1, z]], .03, STEEL, { sides: 4 }); } }); }
+  for (const [x, z, r] of [[-87.5, 73, 4.1], [-99.7, 90, 3.3]]) {
+    const y = t + 2.1, dome = Array.from({ length: 6 }, (_, i) => { const a = i / 5 * Math.PI / 2; return [Math.max(.02, Math.cos(a) * r), y + .35 + Math.sin(a) * r]; });
+    lathe(b, x, z, [[r - .1, g - 5], [r - .1, y], [r + .12, y], [r + .12, y + .3], ...dome], 0xb7bcbe, { sides: 20 });
+    // Closed shutter, slit frame and panel seams on the dome.
+    const arc = (g0, k, q, n = 7) => Array.from({ length: n }, (_, i) => { const a = i / (n - 1) * 1.45; return [x + Math.cos(a) * Math.cos(g0) * q - Math.sin(g0) * k, y + .4 + Math.sin(a) * q, z + Math.cos(a) * Math.sin(g0) * q + Math.cos(g0) * k]; });
+    ribbon(b, arc(.8, 0, r + .1), 1.3, 0x9da4a7, { across: [-Math.sin(.8), 0, Math.cos(.8)] }); for (const k of [-.68, .68]) ribbon(b, arc(.8, k, r + .13), .12, WHITE, { across: [-Math.sin(.8), 0, Math.cos(.8)] });
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; ribbon(d, arc(a, 0, r + .02, 6), .05, SEAM, { across: [-Math.sin(a), 0, Math.cos(a)] }); }
+  }
   return L;
 }
-const p2 = (x, z) => at(FRAME, [x, z]), bx = (x0, x1, z0, z1, h) => ({ pts: ring(x0, x1, z0, z1).map(p => p2(...p)), h });
-export const SITE = { at: ringLatLon(36.1647, 128.9767, [[29.2, 37.9]])[0], er: 38, ring: [[-46, -5], [-35, -12.4], [35, -12.4], [35, 11], [-35, 11], [-46, 5]].map(p => p2(...p)), dem: 1109.6, h: 24.6, r: 47, near: 1800, night: .9,
-  coll: [bx(-34.6, 34.6, -11.95, 10.35, F - .1), bx(...A, -V, V, F + 8), bx(...B, -V, V, F + 8.8), bx(-8, -1.2, -10.4, -V, F + 10), bx(A[1], B[0], -3, 3, F + 3.2), bx(B[0] + 2.5, B[1] - 2.5, -6.5, 6.5, 23), bx(-44, -38, -3, 3, 7.7)],
-  notes: 'Box shaped rotating dome, L shaped slit, rear window and four floors from https://www.kasi.re.kr/boao/pageView/183, solar telescope form from https://m.seoul.co.kr/news/plan/WeekendSearch/2008/12/05/20081205017002, outlines from OpenStreetMap (ODbL). Which mapped block holds the telescope, heights, windows, colours, terrace walls and the solar telescope position are estimated. The slit is modelled open.',
-  note: '보현산 정상 능선에 네모난 은색 회전 돔이 열려 1.8 m 망원경이 들여다보이고, 이어진 연구동과 흰 원통 태양망원경이 함께 보입니다.' };
+const bx = (f, x0, x1, z0, z1, h) => ({ pts: ring(x0, x1, z0, z1).map(p => at(f, p)), h });
+export const SITE = { at: [36.164358, 128.977031], ring: [[-56, -65], [-23, -65], [-23, -29], [23, -28], [40, -14], [14, 24], [-2, 32], [-30, 32], [-76, 78], [-100, 100], [-108, 98], [-96, 68], [-56, 22], [-56, -28]], dem: 1109.9, h: 34, r: 125, near: 1800, night: .9,
+  coll: [bx(FRAME, -31.3, 35.9, -6.5, -.3, 6.5), bx(FRAME, -31.3, 18, -.3, 10, 8), bx(FRAME, 18, 35.2, -.3, 7.9, 7.1), bx(FRAME, -32, 18, 10, 18.2, 4.5), bx(FRAME, -18, .6, 18.2, 23.7, 5.4), { pts: ring(-54.3, -25.2, -63, -31), h: PAD.y }, bx(TEL, ...B, -V, V, PAD.y + 8.8), bx(TEL, -6.5, 6.5, -6.5, 6.5, 34),
+    { pts: [[-93, 73.5], [-91.2, 70.5], [-83.8, 76], [-82.6, 82], [-88.5, 84.6], [-96, 82]], h: -1.5 }, { pts: [[-96, 82], [-88.5, 84.6], [-96.6, 92.4], [-101.2, 97.4], [-105, 95.8], [-103.4, 87.6]], h: -1.5 }],
+  notes: 'Box shaped rotating dome, L shaped slit, rear window and four floors from https://www.kasi.re.kr/boao/pageView/183. The plan of the telescope pad, research block, annexes and the two-dome building follows aerial views (Esri World Imagery, viewed only). Heights, windows, colours and terrace walls are estimated. The slit is modelled open.',
+  note: '보현산 정상의 네모난 회전 돔 건물을 실제처럼 따로 떨어진 포장 마당 위로 옮기고, 긴 연구동과 초록 옥상에 은색 돔 두 개가 있는 건물을 항공 사진 윤곽대로 다시 만들었습니다.' };

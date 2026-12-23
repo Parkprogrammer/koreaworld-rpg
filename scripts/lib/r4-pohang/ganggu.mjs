@@ -1,52 +1,42 @@
-// Ganggu harbour, Haeparang Park: a giant snow crab on a seaside deck.
+// Ganggu harbour, Haeparang Park: a giant snow crab on a round blue plinth by the sea wall. The round base, the pale
+// walk behind it and the red raised bed follow aerial imagery (viewed only); the crab itself and its height are estimated.
 // Local frame: x along the shore (north east), z toward the sea (south east).
-import { createLeveled, addBox, addStrut, addPolyFrustum, lathe, tube, ribbon, surface, slab, mulberry32, GLOW } from '../leveled-kit.mjs';
+import { createLeveled, addBox, addStrut, addPolyFrustum, lathe, tube, ribbon, surface, slab, walls, mulberry32, GLOW } from '../leveled-kit.mjs';
 import { place, tone } from './hanok.mjs';
 
 export const SHORE = { ry: 1.02 };
-const SHELL = 0xc05a30, SHELL2 = 0xa94a28, PALE = 0xdcb893, TIP = 0x4a352c, STONE = 0xb3aea3, DECK = 0xa9a498, WOOD = 0x86694c, STEEL = 0x9aa3a6;
+const SHELL = 0xc05a30, SHELL2 = 0xa94a28, PALE = 0xdcb893, TIP = 0x4a352c, STONE = 0xb3aea3, WOOD = 0x86694c;
 
 export function ganggu() {
   const L = createLeveled({ seed: 21, flat: true, emissive: [1, .88, .62], matte: { rough: .55 } });
-  place(L, SHORE, () => { deck(L); place(L, { y: 1.15 }, () => crab(L)); });
+  grounds(L); place(L, SHORE, () => { plinth(L); place(L, { y: 1.15 }, () => crab(L)); });
   return L;
 }
 
-function deck(L) {
-  const { b, d } = L, X = 19, Z0 = -12, Z1 = 12.5;
-  // Terrace with a retaining wall on the sea side; its back edge meets the slope.
-  addBox(b, -X, X, -4, 0, Z0, Z1, 0x8f8b82);
-  addBox(b, -X - .15, X + .15, 0, .14, Z0 - .15, Z1 + .15, STONE);
-  // Paving fields: rings around the plinth and long bands beside them.
-  const ring = (r0, r1, y, hex, k = b) => { for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, c = (i + 1) / 28 * 6.2832, p = (r, t) => [Math.cos(t) * r, y, Math.sin(t) * r]; k.pushQuad(0, p(r0, a), p(r1, a), p(r1, c), p(r0, c), i % 2 ? hex : tone(hex, .95), [0, 1, 0]); } };
-  ring(5.6, 8.6, .16, 0x8e8a83); ring(8.6, 9.1, .165, 0xc4beb1); ring(9.1, 11.2, .16, 0xa19c92); ring(11.2, 11.5, .165, 0xc4beb1);
-  for (let i = -6; i <= 6; i++) if (Math.abs(i) > 4) for (let k = 0; k < 6; k++) d.pushQuad(0, [i * 2.8 - 1.3, .16, Z0 + .6 + k * 4], [i * 2.8 + 1.3, .16, Z0 + .6 + k * 4], [i * 2.8 + 1.3, .16, Z0 + 4.4 + k * 4], [i * 2.8 - 1.3, .16, Z0 + 4.4 + k * 4], (i + k) % 2 ? DECK : 0xb9b4a8, [0, 1, 0]);
+/** Around the plinth, in map axes: round base, walk to the west, raised bed to the south. */
+function grounds(L) {
+  const { b, d } = L, RED = 0xc8694f;
+  addPolyFrustum(b, { y0: -3, y1: .12, r0: 6.7, r1: 6.7, sides: 36, hex: 0x8fb0b0 });
+  for (let i = 0; i < 36; i++) { const a = i / 36 * 6.2832, c = (i + 1) / 36 * 6.2832, p = (r, t) => [Math.cos(t) * r, .13, Math.sin(t) * r]; b.pushQuad(0, p(5.5, a), p(6.45, a), p(6.45, c), p(5.5, c), i % 3 ? 0x84a9ab : 0x9dbcbb, [0, 1, 0]); }
+  // Pale walk in slabs, ending at a round paved spot.
+  addBox(b, -22, -10.8, -3, .1, -3.8, -.4, 0xc9cdc6);
+  for (let x = -20.6; x < -11; x += 1.6) d.pushQuad(0, [x, .11, -3.8], [x + .05, .11, -3.8], [x + .05, .11, -.4], [x, .11, -.4], 0x9da29c, [0, 1, 0]);
+  // Raised bed with a pale kerb.
+  const bed = [[.9, 6.4], [2.5, 6.2], [2.9, 9], [2.8, 13.5], [1.6, 19.6], [-1.2, 24], [-4.6, 25.4], [-2.6, 20.4], [-1.1, 14.6], [-.1, 9.4]];
+  walls(bed, e => { e.quad(b, 0, e.len, -2, .55, 0, 0xc9bfae); e.bar(b, 0, e.len, .5, .62, -.16, .04, 0xd8cdbb); }); slab(b, bed, .56, RED);
+  // Benches and two lamps on the land side.
+  for (const [x, z, ry] of [[-7.6, 3.4, 1], [-6.9, -6.8, -.6]]) place(L, { x, z, ry }, () => { for (const o of [-.85, .85]) addBox(b, o - .12, o + .12, -.6, .5, -.25, .25, STONE); for (let k = 0; k < 4; k++) addBox(k % 3 ? d : b, -1.1, 1.1, .5, .56, -.28 + k * .145, -.16 + k * .145, WOOD, 0, { bottom: true }); addBox(b, -1.1, 1.1, .49, .54, -.25, .27, tone(WOOD, .8)); });
+  for (const [x, z] of [[-9.6, -5], [-9.6, 1]]) { addPolyFrustum(b, { cx: x, cz: z, y0: -.6, y1: .45, r0: .2, r1: .14, sides: 8, hex: 0x4e585c }); addPolyFrustum(b, { cx: x, cz: z, y0: .45, y1: 5, r0: .08, r1: .06, sides: 6, hex: 0x5b666a }); addStrut(b, [x, 4.95, z], [x + 1.1, 5.2, z], .05, 0x5b666a); addBox(b, x + .75, x + 1.5, 5.12, 5.24, z - .14, z + .14, 0x5b666a); addBox(b, x + .8, x + 1.45, 5.07, 5.12, z - .11, z + .11, 0xf1e6cc, GLOW, { bottom: true }); }
+}
+
+function plinth(L) {
+  const { b, d } = L;
   // Round plinth: two steps, stone band, wave of blue tiles.
   addPolyFrustum(b, { y0: .1, y1: .45, r0: 5.6, r1: 5.6, sides: 28, hex: STONE });
   lathe(b, 0, 0, [[4.7, .45], [4.6, 1.05]], 0x4e7f94, { sides: 28 }); lathe(b, 0, 0, [[4.6, 1.05], [4.75, 1.05], [4.75, 1.2]], 0xc4beb1, { sides: 28 }); addPolyFrustum(b, { y0: 1.19, y1: 1.2, r0: 4.75, r1: 4.75, sides: 28, hex: 0xc4beb1 });
   for (let i = 0; i < 28; i++) { const a = (i + .5) / 28 * 6.2832, r = 4.72, y = .72 + .12 * Math.sin(i * 1.35), p = (t, v) => [Math.cos(t) * r, v, Math.sin(t) * r]; d.pushQuad(0, p(a - .1, y), p(a + .1, y + .05), p(a + .1, y + .18), p(a - .1, y + .13), 0xd3ddde); }
   // Uplights set in the lower step.
   for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * 6.2832; addPolyFrustum(b, { cx: Math.cos(a) * 5.2, cz: Math.sin(a) * 5.2, y0: .45, y1: .62, r0: .16, r1: .13, sides: 6, hex: 0xe8dfc8, bucket: GLOW }); }
-  // Land side steps along the whole back, sea side railing.
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) addBox(b, s * (X + .1), s * (X + 1.5 - i * .45), -3, -.32 + i * .15, Z0 + 2, Z1 - 3, i % 2 ? STONE : 0xa7a297);
-  const rail = [[-X, Z1 - 3], [-X, Z1], [X, Z1], [X, Z1 - 3]];
-  for (let i = 0; i < 3; i++) {
-    const [x0, z0] = rail[i], [x1, z1] = rail[i + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.9));
-    for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; addBox(b, x - .05, x + .05, .14, 1.24, z - .05, z + .05, STEEL); }
-    addStrut(b, [x0, 1.26, z0], [x1, 1.26, z1], .055, WOOD);
-    for (const y of [.4, .68, .96]) ribbon(y === .68 ? b : d, [[x0, y, z0], [x1, y, z1]], .035, STEEL);
-  }
-  // Benches, lamp posts, blank name stone.
-  for (const [x, z] of [[-13, 9.8], [-6.5, 10.6], [6.5, 10.6], [13, 9.8]]) {
-    for (const o of [-.85, .85]) addBox(b, x + o - .12, x + o + .12, .14, .5, z - .25, z + .25, STONE);
-    for (let k = 0; k < 4; k++) addBox(k % 3 ? d : b, x - 1.1, x + 1.1, .5, .56, z - .28 + k * .145, z - .16 + k * .145, WOOD, 0, { bottom: true });
-    addBox(b, x - 1.1, x + 1.1, .49, .54, z - .25, z + .27, tone(WOOD, .8));
-  }
-  for (const x of [-16.5, 16.5]) for (const z of [-9, 9]) {
-    addPolyFrustum(b, { cx: x, cz: z, y0: .14, y1: .55, r0: .2, r1: .14, sides: 8, hex: 0x4e585c }); addPolyFrustum(b, { cx: x, cz: z, y0: .55, y1: 5, r0: .08, r1: .06, sides: 6, hex: 0x5b666a });
-    const s = -Math.sign(x); addStrut(b, [x, 4.95, z], [x + s * 1.1, 5.2, z], .05, 0x5b666a); addBox(b, x + s * .75, x + s * 1.5, 5.12, 5.24, z - .14, z + .14, 0x5b666a); addBox(b, x + s * .8, x + s * 1.45, 5.07, 5.12, z - .11, z + .11, 0xf1e6cc, GLOW, { bottom: true });
-  }
-  addBox(b, -14.6, -10.4, .1, .5, -9.7, -8.7, STONE); addBox(b, -14.2, -10.8, .5, 2, -9.45, -8.95, 0x77736b); for (const s of [-1, 1]) addBox(d, -13.8, -11.2, .85, 1.65, -9.2 + s * .25, -9.2 + s * .27, 0xc4beb1);
 }
 
 /** Snow crab: flat rounded triangular shell, ten long jointed legs, claws up. */

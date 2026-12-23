@@ -4,8 +4,8 @@
 // large natural stones 0.6 to 1.2 m long with small filling stones; gate rebuilt after a
 // gate of Himeji castle on four base stones and two post holes; stele of the 1592 victory
 // on the south-west side and an air force memorial (encykorea.aks.ac.kr E0026014, knnews.co.kr
-// 1067407). Estimated: course of the wall and place of the gate on the hill edge of the
-// terrain model, gate size and joinery, memorials, that the tall one stands on the base.
+// 1067407). Tower base, west, south and east walls and the gate placed from an aerial view
+// (viewed only; trees hide part of the line). Estimated: wall heights, gate size and joinery, memorials, that the tall one stands on the base.
 // y = 0 is the ground at the middle of the summit. x east, z south.
 import { createLeveled, addBox, addPolyFrustum, ribbon, slab, mulberry32, GLOW } from '../leveled-kit.mjs';
 import { C, place, giwaRoof, tone, boxPts } from './hanok.mjs';
@@ -24,8 +24,8 @@ const ground = groundOf([-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90
     [-8.6,-7.3,-7.9,-8.8,-9.4,-9.2,-8.6,-8.5,-8.5,-8.3,-7.9,-9.4,-10.9],
     [-12.5,-11.7,-11.6,-11.6,-11.4,-10.6,-9.7,-9.5,-9.5,-9.3,-8.8,-9.8,-11.4]]);
 const STONE = 0xa29a8a, JOINT = 0x67614f, CAP = 0xaaa392, TURF = 0x87865a, TIMBER = 0x4d3f33, TIMBER2 = 0x5d4d3e, PLASTER = 0xd4d0c4, IRON = 0x35383a;
-const GATE = { x: 64, z: 20, ry: Math.PI / 2 - .06 }, KEEP = { x: -35, z: -27, w: 9, l: 10, h: 4 };
-const NORTH = [[56, -68], [64, -46], [66, -20], [64.6, 12.6]], SOUTH = [[63.6, 27.4], [58, 44], [42, 54]];
+const GATE = { x: 25.6, z: 18.6, ry: -.13 }, KEEP = { x: -54.5, z: -48, ry: -.5, w: 6.4, l: 7.2, h: 4 };
+const EAST = [[44, -14], [52, 3], [52, 27], [47, 34]], SOUTH = [[18.4, 18.4], [-10, 20], [-40, 17]], WEST = [[-66.5, -2], [-64, -22], [-62.5, -36]];
 
 /** Stone wall along points: sloped outer face to the right of travel or left (side), walk on top. */
 function rampart({ b, d }, pts, side, hAt, seed) {
@@ -48,7 +48,7 @@ function rampart({ b, d }, pts, side, hAt, seed) {
 
 export function seonjinri() {
   const L = createLeveled({ flat: true, emissive: [1, .8, .5], matte: { rough: .86, metal: 0 }, seed: 17 }), { b, d } = L;
-  rampart(L, NORTH, -1, t => 2.9 - .5 * t, 3); rampart(L, SOUTH, -1, t => 2.4 - .8 * t, 8);
+  rampart(L, EAST, -1, t => 1.5 + .3 * t, 3); rampart(L, SOUTH, -1, t => 2.3 - 1 * t, 8); rampart(L, WEST, -1, t => 1.2 + .6 * t, 5);
 
   // Gate: timber passage between stone shoulders, plastered room above, tiled roof.
   const gy = +(ground(GATE.x, GATE.z) + .15).toFixed(2), G = { ...GATE, y: gy };
@@ -76,7 +76,7 @@ export function seonjinri() {
   });
 
   // Tower base on the summit: four battered faces, stairs on the east, paved top.
-  const ky = +(ground(KEEP.x, KEEP.z) - .1).toFixed(2), K = { x: KEEP.x, z: KEEP.z, y: ky, ry: .08 }, { w, l, h } = KEEP;
+  const ky = +(ground(KEEP.x, KEEP.z) - .1).toFixed(2), K = { x: KEEP.x, z: KEEP.z, y: ky, ry: KEEP.ry }, { w, l, h } = KEEP;
   place(L, K, L => {
     const o = 1.9, lo = [[-w - o, -1.8, l + o], [w + o, -1.8, l + o], [w + o, -1.8, -l - o], [-w - o, -1.8, -l - o]], hi = [[-w, h, l], [w, h, l], [w, h, -l], [-w, h, -l]], nn = [[0, .35, 1], [1, .35, 0], [0, .35, -1], [-1, .35, 0]], rng = mulberry32(77);
     slab(b, hi.map(p => [p[0], p[2]]), h, 0xa7a08c);
@@ -94,8 +94,8 @@ export function seonjinri() {
     // Posts and chains round the plinth.
     for (let i = 0; i < 4; i++) { const c = [[-4.8, 4.2], [4.8, 4.2], [4.8, -5.8], [-4.8, -5.8]], p = c[i], q = c[(i + 1) % 4]; addPolyFrustum(b, { cx: p[0], cz: p[1], y0: h, y1: h + .8, r0: .16, r1: .12, sides: 5, hex: 0xb3ad9f }); if (i) ribbon(d, [0, .25, .5, .75, 1].map(t => [p[0] + (q[0] - p[0]) * t, h + .68 - .3 * (1 - (2 * t - 1) ** 2), p[1] + (q[1] - p[1]) * t]), .05, 0x585c5e); }
   });
-  // Side enclosure below the base: a low wall of field stones on three sides.
-  const low = [[[-45.5, -14.5], [-48.5, 22]], [[-48.5, 22], [-31, 24]], [[-31, 24], [-27.5, 4]]];
+  // Side enclosure below the base: a low wall of field stones on the inner side.
+  const low = [[[-43, -49], [-30, -41.5]], [[-41, -34], [-44, -22]]];
   low.forEach(([p, q], i) => rampartLow(L, p, q, 1.6 - i * .15, 50 + i));
   // Stele of the victory of 1592 on the seaward side.
   const S = { x: -60, z: 28, ry: -.5 }; S.y = +(ground(S.x, S.z) + .2).toFixed(2);
@@ -106,10 +106,10 @@ export function seonjinri() {
     for (const [x, z] of [[-3.7, 3.7], [3.7, 3.7], [3.7, -3.1], [-3.7, -3.1]]) addPolyFrustum(b, { cx: x, cz: z, y0: .1, y1: 1, r0: .17, r1: .13, sides: 5, hex: 0xb3ad9f }); for (const y of [.5, .85]) { ribbon(d, [[-3.7, y, 3.7], [-3.7, y, -3.1], [3.7, y, -3.1], [3.7, y, 3.7]], .05, 0x7d8284); }
   });
   // Board with a blank plan of the fort beside the gate path.
-  { const x = 73, z = 28, y = ground(x, z); for (const s of [-1, 1]) addBox(b, x - .06, x + .06, y - .5, y + 1.9, z + s * 1.1 - .06, z + s * 1.1 + .06, TIMBER2); addBox(b, x - .05, x + .08, y + .8, y + 1.8, z - 1, z + 1, 0xb9b39f); }
+  { const x = 14.5, z = 25, y = ground(x, z); for (const s of [-1, 1]) addBox(b, x - .06, x + .06, y - .5, y + 1.9, z + s * 1.1 - .06, z + s * 1.1 + .06, TIMBER2); addBox(b, x - .05, x + .08, y + .8, y + 1.8, z - 1, z + 1, 0xb9b39f); }
 
   const r2 = p => p.map(v => +v.toFixed(2)), strip = (pts, side, hs) => pts.slice(1).map((q, i) => { const p = pts[i], k = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / k * side, (q[0] - p[0]) / k * side]; return { pts: [[p[0] + n[0] * 1.2, p[1] + n[1] * 1.2], [q[0] + n[0] * 1.2, q[1] + n[1] * 1.2], [q[0] - n[0] * 2.4, q[1] - n[1] * 2.4], [p[0] - n[0] * 2.4, p[1] - n[1] * 2.4]].map(r2), h: +(Math.max(ground(...p), ground(...q)) + hs).toFixed(1) }; });
-  const coll = [...strip(NORTH, -1, 2.6), ...strip(SOUTH, -1, 2), { pts: boxPts(G, -7.6, -2.1, -3.2, 3.2), h: +(gy + 7).toFixed(1) }, { pts: boxPts(G, 2.1, 7.6, -3.2, 3.2), h: +(gy + 7).toFixed(1) }, { pts: boxPts(K, -w - .8, w + .8, -l - .8, l + .8), h: +(ky + h).toFixed(1) }, { pts: boxPts(K, -2.7, 2.7, -3.5, 1.9), h: +(ky + h + 5).toFixed(1) }, { pts: boxPts(S, -1.9, 1.9, -1.5, .9), h: +(S.y + 6).toFixed(1) }];
+  const coll = [...strip(EAST, -1, 1.7), ...strip(SOUTH, -1, 1.8), ...strip(WEST, -1, 1.5), { pts: boxPts(G, -7.6, -2.1, -3.2, 3.2), h: +(gy + 7).toFixed(1) }, { pts: boxPts(G, 2.1, 7.6, -3.2, 3.2), h: +(gy + 7).toFixed(1) }, { pts: boxPts(K, -w - .8, w + .8, -l - .8, l + .8), h: +(ky + h).toFixed(1) }, { pts: boxPts(K, -2.7, 2.7, -3.5, 1.9), h: +(ky + h + 5).toFixed(1) }, { pts: boxPts(S, -1.9, 1.9, -1.5, .9), h: +(S.y + 6).toFixed(1) }];
   return { L, coll, ground, extent: [-88, 88, -72, 72], G, K, S };
 }
 /** Low wall of field stones, one metre and a half thick, level steps every six metres. */

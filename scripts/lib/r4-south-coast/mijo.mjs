@@ -2,8 +2,8 @@
 // Sources: built 1986, reopened 2022, four floors, concrete frame, large picture windows, roof light, rusted refrigerant pipes kept at the entrance
 // (https://www.knnews.co.kr/news/articleView.php?idxno=1545752, https://knnews.co.kr/news/articleView.php?idxno=1423054, https://xn--ok0b236bp0a.com/place/26832).
 // Plan 17 x 45 m and height 18 m from OpenStreetMap (ODbL). Estimated: which windows sit where, stair, pipes, dock, roof plant and colours.
-import { createLeveled, addBox, addStrut, ribbon, tube, slab, walls, GLASS, GLOW } from '../leveled-kit.mjs';
-import { placedL, rail, lampPost, stairs, TAU } from './parts.mjs';
+import { createLeveled, addBox, addStrut, ribbon, tube, walls, GLASS, GLOW } from '../leveled-kit.mjs';
+import { placedL, rail, lampPost, TAU } from './parts.mjs';
 
 const WALL = 0xc6c3ba, WALL2 = 0xbcb9b0, CONC = 0xa6a298, RUST = 0x8d5a42, STEEL = 0x8f999c, DARK = 0x3d464a, PANE = 0x587480, WARM = 0xf0dbb0, WHITE = 0xd6d4cd;
 export function mijo() {
@@ -43,13 +43,18 @@ export function mijo() {
     for (let s = 1.8, k = 0; s < e.len; s += 1.8, k++) for (let f = 0; f < 4; f++) if (free(s, F[f], F[f + 1])) e.quad(d, s - .012, s + .012, F[f] + .1, F[f + 1] - .1, .006, 0xa3a097);
     for (let k = 0; k < Math.round(e.len / 2.4); k++) { const s = 1 + ((k * 7.3 + i * 3.1) % (e.len - 2)), h = 1.2 + (k * 1.9 % 2.4), w = .18 + (k % 3) * .14; if (free(s, H - h, H)) { b.pushQuad(0, e.p(s, H - .02, .012), e.p(s + w, H - .02, .012), e.p(s + w * .75, H - h, .012), e.p(s + w * .3, H - h, .012), k % 4 ? 0xaeaaa0 : 0xa8917c, [e.dz, 0, -e.dx]); } }
   });
-  // Roof: parapet, long roof light, stair head, water tank, plant.
-  slab(b, ring, H - .05, 0x9a9a94); const cap = .28; for (const [x0, x1, z0, z1] of [[-X, X, -Z, -Z + cap], [-X, X, Z - cap, Z], [-X, -X + cap, -Z + cap, Z - cap], [X - cap, X, -Z + cap, Z - cap]]) addBox(b, x0 - .02, x1 + .02, H, H + .95, z0 - .02, z1 + .02, WALL);
-  addBox(b, -2, 2, H - .05, H + .5, -2, 14, WALL2); for (let k = 0; k < 8; k++) for (const s of [1, -1]) { const z = -2 + k * 2, lit = k % 3 === 1; b.pushQuad(lit ? GLOW : GLASS, [s * 2, H + .5, z], [s * 2, H + .5, z + 2], [0, H + 1.5, z + 2], [0, H + 1.5, z], lit ? WARM : 0x7c99a3, [s * .45, .9, 0]); ribbon(d, [[s * 2, H + .53, z], [0, H + 1.53, z]], .08, WHITE, { across: [0, 0, 1] }); }
-  for (const z of [-2, 14]) b.pushTri(0, [-2, H + .5, z], [2, H + .5, z], [0, H + 1.5, z], WALL2, [0, 0, z < 0 ? -1 : 1]);
-  addBox(b, -7.6, -3, H - .05, H + 3, -20.5, -14, WALL); addBox(b, -7.9, -2.7, H + 3, H + 3.25, -20.8, -13.7, CONC, 0, { bottom: true }); addBox(b, -3, -2.94, H, H + 2.1, -18, -17, 0x6b7f86);
-  tube(b, [[4.4, H, -17.5], [4.4, H + 2.4, -17.5]], 1.35, 0x6f94a2, { sides: 12 }); tube(b, [[4.4, H + 2.4, -17.5], [4.4, H + 2.75, -17.5]], t => 1.35 - t * 1.3, 0x7fa0ac, { sides: 12 });
-  for (const z of [-11, -8.2]) { addBox(b, 3.4, 5.6, H + .3, H + 1.8, z - 1, z + 1, 0xb3b6b2); tube(d, Array.from({ length: 10 }, (_, i) => [4.5 + Math.cos(i / 10 * TAU) * .7, H + 1.83, z + Math.sin(i / 10 * TAU) * .7]), .04, DARK, { sides: 4, closed: true }); }
+  // Roof after an aerial view (viewed only): white decks, a deep open light court, a flat glass roof to the north of it and a long raised hall on the harbour side.
+  const cap = .28, Y = H - .05, C = [-6, .4, -4.6, 7.4], S = [-7, -.8, -14.4, -8.6], B = [1.3, X, -10.4, 18.2], top = H + 2.3, deck = (x0, x1, z0, z1, y = Y, hex = 0xcdccc6) => b.pushQuad(0, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], hex, [0, 1, 0]);
+  deck(-X, X, -Z, S[2]); deck(-X, S[0], S[2], S[3]); deck(S[1], X, S[2], B[2]); deck(S[1], B[0], B[2], S[3]); deck(-X, B[0], S[3], C[2]); deck(-X, C[0], C[2], C[3]); deck(C[1], B[0], C[2], C[3]); deck(-X, B[0], C[3], Z); deck(B[0], X, B[3], Z); deck(C[0], C[1], C[2], C[3], Y - 8, 0x75796c);
+  for (const [p, q, n] of [[[C[0], C[2]], [C[1], C[2]], [0, 0, 1]], [[C[0], C[3]], [C[1], C[3]], [0, 0, -1]], [[C[0], C[2]], [C[0], C[3]], [1, 0, 0]], [[C[1], C[2]], [C[1], C[3]], [-1, 0, 0]]]) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), P = (t, y, o) => [p[0] + (q[0] - p[0]) * t + n[0] * o, y, p[1] + (q[1] - p[1]) * t + n[2] * o], m = Math.round(l / 2.2); b.pushQuad(0, P(0, Y - 8, 0), P(1, Y - 8, 0), P(1, H + .7, 0), P(0, H + .7, 0), WALL2, n); for (let k = 0; k < m; k++) for (const [u, v] of [[-7.4, -4.6], [-3.6, -.9]]) b.pushQuad(k % 3 === 1 ? GLOW : GLASS, P((k + .1) / m, Y + u, .03), P((k + .9) / m, Y + u, .03), P((k + .9) / m, Y + v, .03), P((k + .1) / m, Y + v, .03), k % 3 === 1 ? WARM : PANE, n); b.pushQuad(0, P(0, Y, -.25), P(1, Y, -.25), P(1, H + .7, -.25), P(0, H + .7, -.25), WALL, n.map(v => -v)); b.pushQuad(0, P(0, H + .7, -.25), P(1, H + .7, -.25), P(1, H + .7, 0), P(0, H + .7, 0), WHITE, [0, 1, 0]); }
+  addBox(b, S[0], S[1], Y, H + .5, S[2], S[3], WALL2); b.pushQuad(GLASS, [S[0], H + .52, S[2]], [S[0], H + .52, S[3]], [S[1], H + .52, S[3]], [S[1], H + .52, S[2]], 0x9fb4b8, [0, 1, 0]); for (let k = 0; k <= 6; k++) { const x = S[0] + (S[1] - S[0]) * k / 6, z = S[2] + (S[3] - S[2]) * k / 6; addBox(b, x - .05, x + .05, H + .5, H + .6, S[2], S[3], WHITE); addBox(d, S[0], S[1], H + .5, H + .59, z - .04, z + .04, WHITE); }
+  addBox(b, S[0], S[1], Y, H + .35, -8.2, -5.6, 0xc9c8c1);
+  for (const [x0, x1, z0, z1] of [[-X, X, -Z, -Z + cap], [-X, X, Z - cap, Z], [-X, -X + cap, -Z + cap, Z - cap], [X - cap, X, -Z + cap, B[2]], [X - cap, X, B[3], Z - cap]]) addBox(b, x0 - .02, x1 + .02, H, H + .8, z0 - .02, z1 + .02, WALL);
+  addBox(b, B[0], X + .01, Y, top, B[2], B[3], WALL); addBox(b, B[0] - .15, X + .12, top, top + .22, B[2] - .15, B[3] + .15, WHITE, 0, { bottom: true }); for (let k = 1; k < 16; k++) addBox(d, B[0], X, top + .22, top + .25, B[2] + k * 1.79 - .03, B[2] + k * 1.79 + .03, 0xb9b8b1);
+  for (let k = 0; k < 9; k++) { const z = B[2] + 1.4 + k * 3; b.pushQuad(k % 4 === 1 ? GLOW : GLASS, [B[0] - .03, H + .7, z], [B[0] - .03, H + .7, z + 2], [B[0] - .03, H + 1.8, z + 2], [B[0] - .03, H + 1.8, z], k % 4 === 1 ? WARM : PANE, [-1, 0, 0]); }
+  addBox(b, 5.2, 7.6, top + .2, top + .7, -8.4, -5.6, 0xa9a29a); addBox(d, 5.4, 7.4, top + .7, top + .74, -8.2, -5.8, 0x7e8380); addBox(b, -7.4, .4, H - .02, H + .25, 20.6, 21.3, 0x757a79);
+  addBox(b, -7.4, -4.6, Y, H + 2.4, -20.6, -16.8, WALL); addBox(b, -7.6, -4.4, H + 2.4, H + 2.6, -20.8, -16.6, CONC, 0, { bottom: true }); addBox(b, -4.6, -4.54, H, H + 2, -19.2, -18.2, 0x6b7f86);
+  for (const z of [-19.5, -17]) { addBox(b, 3.4, 5.6, H + .3, H + 1.8, z - 1, z + 1, 0xb3b6b2); tube(d, Array.from({ length: 10 }, (_, i) => [4.5 + Math.cos(i / 10 * TAU) * .7, H + 1.83, z + Math.sin(i / 10 * TAU) * .7]), .04, DARK, { sides: 4, closed: true }); }
   // Entrance: concrete canopy, wide steps, kept refrigerant coils on a frame.
   addBox(b, X, X + 2.1, 3.95, 4.2, 5.2, 9.6, CONC, 0, { bottom: true }); addBox(b, X + .05, X + 2, 3.88, 3.95, 6.1, 8.7, WARM, GLOW, { bottom: true });
   for (let k = 0; k < 2; k++) addBox(b, X, X + 1.9 - k * .5, -2, -.02 + (k - 1) * .16, 5.4, 9.4, CONC);

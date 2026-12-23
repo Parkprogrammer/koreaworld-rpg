@@ -4,16 +4,18 @@
 // and gabled roof, and on the west a room one bay wide and two deep with raised floors front and back
 // under a gable roof with wind boards; square posts on tall stone bases set straight on the bedrock,
 // rubble and mud walls with round vent holes below the floor, carved rail round the raised floors.
-// Estimated: every size, the facing, the study (three bays, gable roof), pond outline, tree and the exact
-// spot. The pavilion is not in OpenStreetMap; it stands on the level ground beside the mapped houses.
-// Local frame: x along the ridge of the hall (east), z to the front; y = 0 the pond bank at 213 m.
+// Estimated: every size, the facing, the study (three bays, gable roof), pond outline and trees. Place and
+// turn of the pavilion, the study and the ring of trees follow an aerial view.
+// Local frame: x along the ridge of the hall (east), z to the front; y = 0 the pond bank at 209 m.
 import { createLeveled, addBox, addPolyFrustum, addZelkovaTree, addKoreanPine, edge, slab } from '../leveled-kit.mjs';
 import { C, place, giwaRoof, body, bay, balustrade, steps, tone, noise, rock, masonry, outEdges, strip } from './hanok.mjs';
 
-export const RY = .894, POND = 10.6;
+export const STUDY = { x: 17.9, y: .2, z: 4.8, ry: -1.74 };
+export const RY = -.2, POND = 11.2;
 // Terrain model, 10 m grid from (-23, -23) of the origin in world axes.
-const T = [[219.6, 217.3, 215.3, 213.6, 212.1, 211.2, 211], [216.9, 214.8, 212.9, 211.5, 210.5, 210, 209.9], [213.9, 212.3, 210.8, 209.7, 209.4, 209.3, 208.8], [211.7, 210.8, 209.9, 209.2, 208.9, 208.7, 208], [210.2, 209.9, 209.9, 209.3, 208.7, 208, 207.4], [208.4, 208.9, 209.4, 208.9, 208, 207.3, 207.1]];
-export const ground = (x, z) => { const w = x * Math.cos(RY) + z * Math.sin(RY), k = -x * Math.sin(RY) + z * Math.cos(RY), u = Math.max(0, Math.min(5.99, (w + 23) / 10)), v = Math.max(0, Math.min(4.99, (k + 23) / 10)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; return (T[j][i] * (1 - f) + T[j][i + 1] * f) * (1 - g) + (T[j + 1][i] * (1 - f) + T[j + 1][i + 1] * f) * g - 213; };
+const T = [[206.7, 206.5, 206.9, 207.8, 208.6, 209.1, 209.9], [206.1, 206.6, 207.5, 208.3, 208.8, 209, 209.6], [205.8, 206.7, 208, 208.8, 209.1, 209.4, 209.8], [205.8, 206.6, 208, 208.7, 209.3, 209.8, 209.9], [205.5, 206.3, 207.4, 208.3, 209.1, 209.4, 209.5], [205.5, 206, 206.7, 207.7, 208.8, 208.9, 209.1]];
+export const BANK = 209;
+export const ground = (x, z) => { const w = x * Math.cos(RY) + z * Math.sin(RY), k = -x * Math.sin(RY) + z * Math.cos(RY), u = Math.max(0, Math.min(5.99, (w + 23) / 10)), v = Math.max(0, Math.min(4.99, (k + 23) / 10)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j; return (T[j][i] * (1 - f) + T[j][i + 1] * f) * (1 - g) + (T[j + 1][i] * (1 - f) + T[j + 1][i + 1] * f) * g - BANK; };
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .84, metal: 0 }, emissive: [.95, .72, .42], seed: 2 }), { b, d } = L, n = noise(6);
   place(L, { ry: RY }, () => {
@@ -53,10 +55,11 @@ export function build() {
     for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) d.pushQuad(0, [-2.8 + k * .3 - .02, t + .3, s * 4.09], [-2.8 + k * .3 + .02, t + .3, s * 4.09], [-2.8 + k * .3 + .02, t + 1.95 - Math.abs(k) * .42, s * 4.09], [-2.8 + k * .3 - .02, t + 1.95 - Math.abs(k) * .42, s * 4.09], 0x44382c, [0, 0, s]);
     addBox(b, .5, 1.9, t - .36, t + .18, 2.72, 2.8, 0x2f2d2a); for (let i = 0; i < 3; i++) for (const [a, c, u, v] of [[-.14, .14, .1, .13], [-.14, .14, -.13, -.1], [-.02, .02, -.17, .15]]) d.pushQuad(0, [1.2 + (i - 1) * .43 + a, t - .09 + u, 2.806], [1.2 + (i - 1) * .43 + c, t - .09 + u, 2.806], [1.2 + (i - 1) * .43 + c, t - .09 + v, 2.806], [1.2 + (i - 1) * .43 + a, t - .09 + v, 2.806], 0xcfc8b6, [0, 0, 1]);
     // Chungjae: a small three-bay study facing the bridge.
-    place(L, { x: 18.2, y: -.7, z: 1.2, ry: -Math.PI / 2 }, () => { const q = .7; for (const e of outEdges(-4, 4, -1.9, 2.2)) { masonry(b, e, { y0: -.7, y1: .4, course: .37, len: .9, hex: 0x9f988a, seed: 41 }); e.quad(b, 0, e.len, -4, -.7, 0, 0x8d867a); } addBox(b, -4.05, 4.05, .38, .46, -1.95, 2.25, 0xb0a998); steps(b, -.6, .6, 2.25, 3.3, -.6, .4, 3);
+    place(L, STUDY, () => { const q = .7; for (const e of outEdges(-4, 4, -1.9, 2.2)) { masonry(b, e, { y0: -.7, y1: .4, course: .37, len: .9, hex: 0x9f988a, seed: 41 }); e.quad(b, 0, e.len, -4, -.7, 0, 0x8d867a); } addBox(b, -4.05, 4.05, .38, .46, -1.95, 2.25, 0xb0a998); steps(b, -.6, .6, 2.25, 3.3, -.6, .4, 3);
       body(L, { xs: [-3.45, -1.15, 1.15, 3.45], zs: [-1.4, 1.4], y0: q, y1: q + 2.3, r: .13, round: 4, wood: W, base: .02, head: .22, sides: { front: ['door', 'door', 'open'], back: ['plaster', 'window', 'plank'], left: 'plaster', right: 'open' }, opt: { bars: 6 } }); addBox(b, -3.5, 3.5, .46, q, -1.45, 1.75, W); b.pushQuad(0, [1.15, q, -1.4], [1.15, q, 1.4], [1.15, q + 2.2, 1.4], [1.15, q + 2.2, -1.4], C.plaster, [1, 0, 0]);
       giwaRoof(L, { ...roof, X: 4.55, Z: 2.75, y: q + 2.25, h: 1.75, kind: 'matbae', nu: 4, wx: 3.55, wz: 1.45, lift: .18, ridgeLift: .1, gap: .62, ornament: .16, ridgeH: .28 }); addBox(b, -.55, .55, q + 2.02, q + 2.4, 1.53, 1.58, 0x34322e); });
-    addZelkovaTree(b, { x: -9.5, z: -9.8, y: ground(-9.5, -9.8) - .1, scale: .95, seed: 5, detail: 'low' }); addKoreanPine(b, { x: 9.2, z: 10.8, y: -1, scale: 1.25, leanX: -.6, leanZ: -.3, seed: 12, detail: 'low' });
+    for (const [x, z, k, q] of [[-13.4, -8.6, .95, 5], [-14.6, 4.8, .8, 9]]) addZelkovaTree(b, { x, z, y: ground(x, z) - .15, scale: k, seed: q, detail: 'low' });
+    addKoreanPine(b, { x: -2.5, z: 14.6, y: ground(-2.5, 14.6) - .1, scale: 1.25, leanX: .5, leanZ: -.3, seed: 12, detail: 'low' });
   });
   return L;
 }

@@ -2,7 +2,8 @@
 // Sources: tower 30 m, shaped after the crane wing formation, warships and a mountain; Okporu is a 74 pyeong (about
 // 245 m2) hip and gable pavilion, park of 1996 (https://kieury.tistory.com/9794301,
 // https://www.ktriptips.com/kor/tourspot/127258). Pavilion outline 20 x 14 m from OpenStreetMap (ODbL).
-// Estimated: the exact shape, place and stone of the tower, pavilion heights, column counts and colours.
+// The tower on its pale paved court and the pavilion 88 m to the north-east stand where aerial views show them.
+// Estimated: the exact shape and stone of the tower, pavilion heights, column counts and colours.
 import { createLeveled, addBox, addStrut, ribbon, lathe, slab, GLOW } from '../leveled-kit.mjs';
 import { placedL, facet, loft, stairs, rail, lampPost, giwa, beams, column, TAU } from './parts.mjs';
 
@@ -20,7 +21,7 @@ export function okpo() {
   const L = createLeveled({ seed: 21, flat: true, emissive: [1, .84, .55] }), { b } = L;
 
   // Tower on a round stepped terrace. Its front (local +z) looks east to the pavilion and the bay.
-  const cx = -20, cz = 4, T = placedL(L, { x: cx, y: 1, z: cz, ry: Math.PI / 2 });
+  const cx = 0, cz = 0, T = placedL(L, { x: cx, y: 1, z: cz, ry: Math.PI / 2 });
   for (const [r, y0, y1, c] of [[11.5, -4, .1, PAVE], [9.6, .1, .5, SHADE], [9.0, .5, .9, STONE]]) { lathe(T.b, 0, 0, [[r, y0], [r, y1]], c, { sides: 28 }); slab(T.b, Array.from({ length: 28 }, (_, i) => [Math.cos(i / 28 * TAU) * r, Math.sin(i / 28 * TAU) * r]), y1, c); }
   for (let i = 0; i < 28; i += 2) { const a = i / 28 * TAU; ribbon(T.d, [[Math.cos(a) * 9.7, .115, Math.sin(a) * 9.7], [Math.cos(a) * 11.4, .115, Math.sin(a) * 11.4]], .05, DARK, { across: [Math.sin(a), 0, -Math.cos(a)] }); }
   // Twin main blades with a slot of sky between them, cut like sails.
@@ -42,11 +43,14 @@ export function okpo() {
   for (const s of [1, -1]) lathe(T.b, s * 2.6, 6.2, [[.34, .9], [.3, 1.2], [.16, 1.3], [.16, 2.0], [.4, 2.15]], STONE, { sides: 8 });
   for (const s of [1, -1]) { lathe(T.b, s * 2.6, 6.2, [[.22, 2.15], [.22, 2.55]], 0xffe0a8, { sides: 6, hard: true, bucket: GLOW }); lathe(T.b, s * 2.6, 6.2, [[.46, 2.55], [.2, 2.85], [0, 3.0]], SHADE, { sides: 8 }); }
   for (const x of [-2.2, 2.2]) addBox(T.b, x - .3, x + .3, .9, 1.08, 5.05, 5.35, 0xffe0a8, GLOW); // uplights
-  // Walk from the tower to the pavilion steps.
-  { const run = [[-8.7, 3.6], [-3, 2.9], [3, 1.9], [9.6, .9]]; for (let i = 0; i < 3; i++) { const [x0, z0] = run[i], [x1, z1] = run[i + 1], y = [1.08, .2, -.5, -1]; b.pushQuad(0, [x0, y[i], z0 - 2], [x0, y[i], z0 + 2], [x1, y[i + 1], z1 + 2], [x1, y[i + 1], z1 - 2], PAVE, [0, 1, 0]); for (const o of [-2, 2]) facet(b, [[x0, y[i], z0 + o], [x1, y[i + 1], z1 + o], [x1, y[i + 1] - 2.5, z1 + o], [x0, y[i] - 2.5, z0 + o]], [0, 0, 2], SHADE); } }
+  // Pale paved court lying on the gentle slope: square to the west, rounded to the east, with a stair of broad treads.
+  const g = (x, z) => -.058 * x - .1 * z, court = [[-24, -12.4], [-3, -17.6], [13, -20.9], [20, -17.8], [24.6, -10.4], [24.4, -3.5], [21, 2.6], [15.5, 7.4], [8, 11], [-18.6, 18.6]], up = [.058, 1, .1];
+  court.forEach(([x, z], i) => { const [u, v] = court[(i + 1) % court.length], y = g(x, z) + .22, w = g(u, v) + .22; b.pushTri(0, [0, .22, 0], [x, y, z], [u, w, v], 0xc6c2b8, up); facet(b, [[x, y - 2.2, z], [u, w - 2.2, v], [u, w, v], [x, y, z]], [0, -1, 0], SHADE); });
+  for (const k of [.62, .8]) court.forEach(([x, z], i) => { const [u, v] = court[(i + 1) % court.length]; ribbon(T.d, [[x * k, z * k], [u * k, v * k]].map(([a, c]) => [-c, g(a, c) + .235 - 1, a]), .16, 0x9d988d, { across: [1, 0, 0] }); });
+  for (const [x, z] of [[-14, -11], [-12, 13.5], [17, -13], [16.5, 3]]) { addBox(b, x - .9, x + .9, g(x, z) - 1, g(x, z) + .65, z - .9, z + .9, STONE); lathe(b, x, z, [[.45, g(x, z) + .65], [.5, g(x, z) + 1.1], [.2, g(x, z) + 1.5], [0, g(x, z) + 1.6]], SHADE, { sides: 8 }); }
 
   // Okporu.
-  const P = placedL(L, { x: 22, y: -1.5, z: 0, ry: -1.313 }), X = 7.7, Z = 4.7, F = 3.2, xs = [-7.7, -4.62, -1.54, 1.54, 4.62, 7.7], zs = [-1.57, 1.57];
+  const P = placedL(L, { x: 83, y: -4.3, z: -28.2, ry: -1.313 }), X = 7.7, Z = 4.7, F = 3.2, xs = [-7.7, -4.62, -1.54, 1.54, 4.62, 7.7], zs = [-1.57, 1.57];
   addBox(P.b, -9, 9, -6, .35, -6, 6, SHADE); addBox(P.b, -8.8, 8.8, .35, .5, -5.8, 5.8, PAVE);
   for (const x of xs) for (const z of [-Z, ...zs, Z]) { const edge = Math.abs(x) === X || Math.abs(z) === Z; if (edge || Math.abs(x) < 5) { lathe(P.b, x, z, [[.36, .5], [.3, 1.5], [.27, F - .4]], STONE, { sides: 7 }); } if (edge) column(P, x, z, F, 6.35, .2, RED); }
   addBox(P.b, -8.6, 8.6, F - .42, F, -5.6, 5.6, 0x7b5641, 0, { bottom: true }); addBox(P.d, -8.63, 8.63, F - .3, F - .12, -5.63, 5.63, GREEN);
@@ -68,6 +72,6 @@ export function okpo() {
   rail(P, [[-9.6, -.6, -8], [9.6, -.6, -8]].map(p => [p[0], p[1] + .4, p[2]]), { gap: 1.9, hex: 0x8b7257 });
   for (const s of [1, -1]) addBox(P.b, -9.8, 9.8, -7, -.2, -8.3, -7.9, SHADE);
   slab(P.b, [[-9.8, -8], [9.8, -8], [9.8, -6], [-9.8, -6]], -.2, PAVE);
-  lampPost(L, -7.2, 7.2, 4, .2); lampPost(L, 4.5, -1.6, 4, -.8);
+  lampPost(L, 14, 7, 4, -1.4); lampPost(L, 70, -20, 4, -4); lampPost(L, 73, -36, 4, -3.8);
   return L;
 }

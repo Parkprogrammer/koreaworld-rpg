@@ -55,7 +55,7 @@ export function build() {
     for (let y = 7.75; y < H + .6; y += .22) e.quad(d, 0, e.len, y, y + .025, .012, C.tileD);
     tube(d, [e.p(.35, 4.1, .1), e.p(.35, H, .1)], .06, 0x8d9291, { sides: 4 });
   });
-  parapet(b, HALL, H, .8, C.tile, { top: 0x7f9076, cap: C.tileD });
+  parapet(b, HALL, H, .8, C.tile, { top: 0x5a8fbb, cap: C.tileD });
   const R = frame([16.3, 2.6], 1.55, 11); // axis of the hall
   R.box(b, 2.5, 6.8, H, H + 2.7, 5.5, 10.6, C.tile); R.box(b, 2.2, 7.1, H + 2.7, H + 2.95, 5.2, 10.9, C.tileD, 0, ''); R.box(d, 2.44, 2.5, H + .1, H + 2, 7, 8, C.blue);
   for (const [v, h] of [[-6, C.blue], [-8.8, C.yel]]) { const [x, z] = R.T(4.6, v); lathe(b, x, z, [[1.05, H + .5], [1.05, H + 2.1], [.25, H + 2.5]], h, { sides: 10 }); R.box(b, 3.6, 5.6, H, H + .5, v - 1, v + 1, C.base); }

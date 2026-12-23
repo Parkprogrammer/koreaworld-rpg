@@ -15,5 +15,5 @@
     129.006,
     35.3275
   ],
-  "notes": "Outlines of the joined blocks and heights of 40, 26, 18.5 and 15 m from the map footprints (ODbL). The 33 m street side ward, storeys, fronts, lobby, links, rooftops, colours and lights are estimated."
+  "notes": "Original geometry by scripts/gen-changwon-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Footprints and block heights from OpenStreetMap contributors (ODbL). Estimated: roof garden level, drum height, facades, roof units, colours."
 }

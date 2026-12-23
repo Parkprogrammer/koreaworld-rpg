@@ -3,8 +3,8 @@
 import { addBox, addPolyFrustum, addStrut, surface, mulberry32, GLOW } from '../leveled-kit.mjs';
 import { C, place, giwaRoof, strip, steps, terrace, outEdges, masonry, tone } from './timber.mjs';
 
-export const FRAME_OF = { x: 0, z: 0, ry: 15 * Math.PI / 180 };
-export const ROCK = { x: 24, y: -6.3, z: 38, ry: .5 };
+export const FRAME_OF = { x: 0, z: 0, ry: 52 * Math.PI / 180 };
+export const ROCK = { x: 26.4, y: -6.3, z: 40.2, ry: .5 };
 const RED = 0x7a4436, GREEN = 0x4f7466, BLUE = 0x50687f, CREAM = 0xcfc4a9, WOOD = 0x93775a, OCHRE = 0xb4834b;
 
 /** Lumpy rock, flat facets, wider at the shoulder than at the foot when under is less than one. */

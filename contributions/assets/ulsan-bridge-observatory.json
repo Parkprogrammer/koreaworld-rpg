@@ -15,5 +15,5 @@
     129.40622,
     35.50174
   ],
-  "notes": "Footprint: OpenStreetMap contributors (ODbL). 63 m height, floors and terrace: https://www.sidae.com/article/2019110115248031046 , position: https://info.koreacharts.com/tour/2612976/contents.html . Place of the shaft on the plan, shaft width, head profile and colours are estimated."
+  "notes": "Original geometry by scripts/gen-ulsan-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Base outline and 63 m height from OpenStreetMap contributors (ODbL). Estimated: shaft and head profile, roof house height, facades, terrace furniture."
 }

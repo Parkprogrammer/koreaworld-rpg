@@ -1,98 +1,114 @@
 // Gyeongju Arts Center (opened 2010). Published: 21,232 m2, glass, steel and concrete
-// (archdaily.com/356854). Plan, angle and position of the lens-shaped lobby building and the
-// 135 m hall block: OpenStreetMap (ODbL). Estimated: all heights (map gives an estimated 20.5 m),
-// the leaning lens wall and its bronze fins, storey lines, link hall, stage towers, doors, steps.
-// World axes, x east, z south. Origin is the middle of the two buildings.
-import { GLASS, GLOW, addBox, slab, walls, edge, surface, tube } from '../leveled-kit.mjs';
-import { createLeveled, spline } from '../pohang/common.mjs';
-import { grow, prism, parapet, ringWall } from '../ulsan/shared.mjs';
-import { rewind } from '../andong/hanok.mjs';
+// (archdaily.com/356854). Positions and outlines: OpenStreetMap (ODbL) and aerial views (Esri
+// World Imagery, viewed only): a long hall block under one pale roof that sweeps up and out at
+// both ends, with a sunken stage tower, two roof seams, a plant slot and a round skylight; a
+// small hall of three overlapping shells inside an oval wall, with curved seat rows running
+// down to an open-air stage under a square white canopy. Estimated: all heights, the facades,
+// doors, the glass and panel pattern. World axes, x east, z south.
+import { GLASS, GLOW, createLeveled, addBox, slab, walls, edge, surface, tube } from '../leveled-kit.mjs';
+import { spline } from '../pohang/common.mjs';
+import { grow, ringWall } from '../ulsan/shared.mjs';
+import { place, rewind } from '../andong/hanok.mjs';
 
-export const OX = -46;
-const at = ps => ps.map(([x, z]) => [x - OX, z]);
-export const LENS = at([[-27.9, -.3], [-25, 37.1], [-10.2, 57.7], [5.9, 38.8], [17, -7], [6.7, -49.4], [-6.9, -58.2], [-19.7, -45.2]]);
-export const BLOCK = at([[-26.5, -59.3], [-76.5, -74.8], [-110.2, 54.9], [-60.2, 71.5]]);
-const BRONZE = 0x9a7d5a, BRONZED = 0x7f6647, STONE = 0xc4beb1, STONED = 0xaaa497, PALE = 0xd2cfc6, PANE = 0x4a626e, DARK = 0x4a4d4e, PAVE = 0xaca79c;
+export const OVAL = [[18.1, -.3], [21, 37.1], [35.8, 57.7], [51.9, 38.8], [63, -7], [52.7, -49.4], [39.1, -58.2], [26.3, -45.2]];
+export const MAIN = { x: -22.4, z: -2, ry: -.262 };
+const ROOF = 0xd3d3cf, PANEL = 0xc2beb4, PANELD = 0xb1ada3, STONE = 0xb5ae9f, PANE = 0x4a626e, PALE = 0xd0cec7, DARK = 0x4a4d4e, PAVE = 0x9f9a8f, BRICK = 0x9c6a55;
+const mix = (a, c, t) => a + (c - a) * t;
+
+/** Roof of the hall block: half width and height along z, north -67 to south 47. */
+const half = z => 19.3 + 4 * Math.max(0, (z + 5) / 52) ** 2 + 2.2 * Math.max(0, (-40 - z) / 27) ** 2;
+const top = z => 23.5 + 3.6 * Math.max(0, (z - 2) / 45) ** 2 + 4 * Math.max(0, (-34 - z) / 33) ** 2;
+const endS = u => 47 - 7.2 * (1 - u * u), endN = u => -67 + 4 * (1 - u * u);
+const P = (u, z, dy = 0) => [u * half(z), top(z) + .9 * u ** 4 + dy, z];
+
+function hall(L) {
+  const { b, d } = L, zc = v => v, Z0 = -40;
+  const skin = (z0, z1, n, dy, hex) => surface(b, (u, v) => { const U = u * 2 - 1, a = typeof z0 === 'function' ? z0(U) : z0, c = typeof z1 === 'function' ? z1(U) : z1; return P(U, mix(c, a, v), dy); }, 12, n, hex);
+  // Skin in three sheets with seams; the north part is a frame round the stage tower.
+  skin(12, endS, 6, 0, ROOF); skin(-13, 11.6, 4, 0, 0xcfcfca); skin(-32, -13.4, 3, 0, ROOF); skin(endN, -58.5, 2, 0, ROOF);
+  for (const s of [-1, 1]) surface(b, (u, v) => { const z = -32 - 26.5 * v, a = mix(14, half(z), u), y = top(z) + .9 * (a / half(z)) ** 4; return [s * a, y, z]; }, 2, 4, 0xc3cbcd);
+  skin(endN, endS, 8, -1.1, 0xb9b8b1);
+  // Rim all round.
+  const rim = (p, q, n) => { const k = p.map((v, i) => i === 1 ? v - 1.1 : v), m = q.map((v, i) => i === 1 ? v - 1.1 : v); b.pushQuad(0, k, m, q, p, 0xdad9d5, n); };
+  for (const s of [-1, 1]) for (let i = 0; i < 16; i++) rim(P(s, mix(-67, 47, i / 16)), P(s, mix(-67, 47, (i + 1) / 16)), [s, 0, 0]);
+  for (let i = 0; i < 12; i++) { const [u, v] = [i, i + 1].map(k => k / 6 - 1); rim(P(u, endS(u)), P(v, endS(v)), [0, 0, 1]); rim(P(u, endN(u)), P(v, endN(v)), [0, 0, -1]); }
+  for (const z of [-13.2, 11.8]) surface(b, (u, v) => P(u * 2 - 1, z + .22 - .44 * v, .05), 8, 1, 0x7d8182);
+  // Plant slot with two fans, the round skylight, the stage tower in its white frame.
+  const y6 = top(6); addBox(b, -12, 12, y6, y6 + .35, 2.8, 8.8, 0xdad9d5); addBox(b, -11.4, 11.4, y6 + .3, y6 + .4, 3.4, 8.2, 0x4d5a57);
+  for (const x of [-6.2, 6.2]) { tube(b, [[x, y6 + .4, 5.8], [x, y6 + 1.4, 5.8]], 1.7, 0xa9adab, { sides: 10 }); slab(b, Array.from({ length: 10 }, (_, i) => [x + 1.7 * Math.cos(i * .6283), 5.8 + 1.7 * Math.sin(i * .6283)]), y6 + 1.4, 0x6a706e); }
+  { const y = top(25), c = Array.from({ length: 20 }, (_, i) => [5.1 * Math.cos(i * Math.PI / 10), 25 + 5.1 * Math.sin(i * Math.PI / 10)]); ringWall(b, c, y - .6, y + .75, 0xc9cbc8); slab(b, c, y + .74, 0x3f6a69, { bucket: GLASS }); for (let i = 0; i < 5; i++) { const a = i * Math.PI / 5; d.pushQuad(0, [Math.cos(a) * 5 - .06, y + .77, 25 + Math.sin(a) * 5], [Math.cos(a) * 5 + .06, y + .77, 25 + Math.sin(a) * 5], [-Math.cos(a) * 5 + .06, y + .77, 25 - Math.sin(a) * 5], [-Math.cos(a) * 5 - .06, y + .77, 25 - Math.sin(a) * 5], 0xb9c2c0, [0, 1, 0]); } }
+  const T = [[-14, -58], [14, -58], [14, -32.4], [-14, -32.4]], TI = grow(T, -1.3), ty = 26.2; ringWall(b, T, 20, ty, PANEL); ringWall(b, TI, 24.6, ty, 0xc6c3ba); slab(b, T, ty, 0xdad9d5, { holes: [TI] }); slab(b, TI, 24.6, 0x4e4740);
+  for (let i = 1; i < 11; i++) d.pushQuad(0, [-12.6, 24.62, -56.7 + i * 2.2], [12.6, 24.62, -56.7 + i * 2.2], [12.6, 24.62, -56.6 + i * 2.2], [-12.6, 24.62, -56.6 + i * 2.2], 0x37322d, [0, 1, 0]);
+  for (const x of [-3, 0, 3]) addBox(b, x - .7, x + .7, 24.6, 25.8, -54, -52.6, 0xa5a9a7);
+
+  // Side walls under the roof: panel bays with tall glass slots, a stone plinth.
+  for (const s of [-1, 1]) for (let i = 0; i < 17; i++) {
+    const za = mix(-62, 39, i / 17), zb = mix(-62, 39, (i + 1) / 17), w = z => half(z) - 1.9, p = [s * w(za), za], q = [s * w(zb), zb];
+    const e = s > 0 ? edge(q, p, 1) : edge(p, q, 1), f = e.p(1, 0, 1)[0] * s > e.p(1, 0, 0)[0] * s ? e : edge(...(s > 0 ? [q, p] : [p, q]), -1), h = Math.min(top(za), top(zb)) - .9, glass = i > 12 || i % 4 === 2, on = i === 14 || i === 16;
+    f.quad(b, 0, f.len, -4, 1, .12, STONE); b.pushQuad(0, f.p(0, 1, .12), f.p(0, 1, -.2), f.p(f.len, 1, -.2), f.p(f.len, 1, .12), STONE, [0, 1, 0]);
+    if (glass) { f.quad(b, 0, f.len, 1, h, -.15, i % 2 ? PANE : 0x536b75, GLASS); for (let k = 0; k <= 4; k++) f.bar(k % 2 ? d : b, Math.max(0, f.len * k / 4 - .06), f.len * k / 4 + .06, 1, h, -.15, .12, PALE); for (let y = 4.6; y < h - 1; y += 3.8) f.bar(b, 0, f.len, y, y + .28, -.15, .08, PALE); if (on) f.quad(b, .2, f.len - .2, 1, 4.6, -.1, 0x6d7f80, GLOW); continue; }
+    f.quad(b, 0, f.len, 1, h, 0, i % 2 ? PANEL : 0xbdb9ae);
+    if (i % 2 === 0) { f.quad(b, f.len * .4, f.len * .56, 2.2, h - 1.6, .02, PANE, GLASS); for (let y = 5; y < h - 2; y += 3) f.quad(d, f.len * .4, f.len * .56, y, y + .12, .04, PALE); }
+    for (const k of [.2, .8, .995]) f.quad(d, f.len * k - .025, f.len * k + .025, 1, h, .02, 0x96928a); for (let y = 4.4; y < h - 1; y += 3.2) f.quad(d, 0, f.len, y - .02, y + .02, .02, 0x96928a);
+  }
+  // North end: tall glass under the upswept roof edge.
+  { const e0 = edge([-half(-62) + 1.9, -62], [half(-62) - 1.9, -62], 1), e = e0.p(0, 0, 1)[2] < -62 ? e0 : edge([half(-62) - 1.9, -62], [-half(-62) + 1.9, -62], 1), h = top(-62) - 1; e.quad(b, 0, e.len, -4, 1, 0, STONE); e.quad(b, 0, e.len, 1, h, 0, 0x5d7883, GLASS); for (let k = 0; k <= 12; k++) e.bar(k % 2 ? d : b, e.len * k / 12 - .07, e.len * k / 12 + .07, 1, h, 0, .25, PALE); for (let y = 5; y < h; y += 4.2) e.bar(b, 0, e.len, y, y + .3, 0, .18, PALE); e.bar(b, e.len / 2 - 3, e.len / 2 + 3, 1, 4.6, 0, .2, 0x6e7475); }
+  // South front: curved glass wall behind round columns, doors under a crescent canopy.
+  const F = u => [u * 20.5, 36.5 - 5 * (1 - u * u)], n = 12;
+  for (let i = 0; i < n; i++) { const p = F(i / 6 - 1), q = F((i + 1) / 6 - 1), a = edge(p, q, 1), e = a.p(0, 0, 1)[2] > a.p(0, 0, 0)[2] ? a : edge(p, q, -1), h = top(34) - .8, door = i > 3 && i < 8;
+    e.quad(b, 0, e.len, .3, 4.8, 0, door || i % 3 ? 0x74857f : 0x4f656e, door || i % 3 ? GLOW : GLASS); for (const [y0, y1, k] of [[5.3, 11, 0], [11.4, 17, 1], [17.4, h, 0]]) e.quad(b, 0, e.len, y0, y1, 0, (i + k) % 2 ? PANE : 0x546d78, GLASS);
+    for (const [y, t] of [[4.8, .5], [11, .4], [17, .4]]) e.bar(b, 0, e.len, y, y + t, 0, .3, PALE); for (const k of [0, .5]) e.bar(k ? d : b, e.len * k - .07, e.len * k + .07, .3, h, 0, .3, PALE); for (const y of [2.7, 8.1, 14.2, 19.6]) e.quad(d, 0, e.len, y, y + .1, .08, PALE); e.quad(b, 0, e.len, -4, .3, .05, STONE); }
+  for (const u of [-.86, -.52, -.18, .18, .52, .86]) { const [x] = F(u), z = endS(u) - 2.6; tube(b, [[x, -2, z], [x, top(z) - 1, z]], .55, 0xcac7be, { sides: 10 }); }
+  // Crescent canopy (white, thick) and the two sweeping wing walls that hold the forecourt.
+  const outer = u => 47.5 + 7 * (1 - u * u), inner = u => 45.5 + 2.6 * (1 - u * u), cy = 5.6;
+  for (let i = 0; i < 12; i++) { const [u, v] = [i, i + 1].map(k => k / 6 - 1), X = 12.5; const q = (t, f, y) => [t * X, y, f(t)];
+    b.pushQuad(0, q(u, inner, cy + .7), q(v, inner, cy + .7), q(v, outer, cy + .7), q(u, outer, cy + .7), 0xd8d6cf, [0, 1, 0]); b.pushQuad(0, q(u, inner, cy), q(v, inner, cy), q(v, outer, cy), q(u, outer, cy), 0xb9b6ad, [0, -1, 0]); b.pushQuad(0, q(u, outer, cy), q(v, outer, cy), q(v, outer, cy + .7), q(u, outer, cy + .7), 0xdedcd6, [0, 0, 1]); b.pushQuad(0, q(u, inner, cy), q(v, inner, cy), q(v, inner, cy + .7), q(u, inner, cy + .7), 0xcfcdc6, [0, 0, -1]); }
+  for (const x of [-9, -3.2, 3.2, 9]) tube(b, [[x, -2, 48.4], [x, cy, 48.4]], .2, PALE, { sides: 6 });
+  for (const s of [-1, 1]) { const W = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [s * mix(14.5, 24.6, t ** .55), mix(44.5, s > 0 ? 67 : 64, t ** 1.7), mix(8.6, 3.2, t)]; });
+    for (let i = 0; i < 8; i++) { const [p, q] = [W[i], W[i + 1]], T = 3.4 * (1 - i / 9), T2 = 3.4 * (1 - (i + 1) / 9), o = s; b.pushQuad(0, [p[0], -4, p[1]], [q[0], -4, q[1]], [q[0], q[2], q[1]], [p[0], p[2], p[1]], i % 2 ? STONE : 0xbab3a5, [-s, 0, 1]); b.pushQuad(0, [p[0], p[2], p[1]], [q[0], q[2], q[1]], [q[0] + o * T2, q[2] + .3, q[1]], [p[0] + o * T, p[2] + .3, p[1]], 0xc8c2b5, [0, 1, 0]); b.pushQuad(0, [p[0] + o * T, -4, p[1]], [q[0] + o * T2, -4, q[1]], [q[0] + o * T2, q[2] + .3, q[1]], [p[0] + o * T, p[2] + .3, p[1]], 0xa9a294, [s, 0, 0]); } }
+  // Paved forecourt with curved joints; low strips along the east side.
+  const court = Array.from({ length: 11 }, (_, i) => { const u = i / 5 - 1; return [u * 24, 60 + 6 * (1 - u * u)]; }); slab(b, [[-20, 32], [20, 32], ...court.reverse()], .12, PAVE); ringWall(b, [[-20, 32], [20, 32], ...court], -4, .12, STONE);
+  for (let k = 1; k < 5; k++) for (let i = 0; i < 10; i++) { const f = (u, r) => [u * 21, .135, 42 + k * 4 + 5 * (1 - u * u) + r], [u, v] = [i / 5 - 1, (i + 1) / 5 - 1]; d.pushQuad(0, f(u, 0), f(v, 0), f(v, .22), f(u, .22), 0xb9b4a9, [0, 1, 0]); }
+  addBox(b, 21.5, 24.8, -4, 3.4, -52, 2, PANELD); addBox(b, 21.3, 25, 3.4, 3.7, -52.2, 2.2, PALE); for (let i = 0; i < 12; i++) addBox(i % 2 ? d : b, 24.8, 24.95, .8, 2.8, -50 + i * 4.3, -47.6 + i * 4.3, PANE, GLASS);
+}
+
+/** One curved shell of the small hall: rear height, front height, straight front lip. */
+function shell(L, cx, cz, rx, rz, y0, y1, hex, lip, open = .42) {
+  const { b, d } = L, nu = 18, up = v => Math.sqrt(1 - (1 - v) ** 2);
+  surface(b, (u, v) => { const a = u * Math.PI * 2, k = 1 - v; return [cx + Math.cos(-a) * rx * k, y0 + (y1 - y0) * (1 - k ** 2.2) - .6 * k * Math.max(0, Math.sin(-a)), cz + Math.sin(-a) * rz * k]; }, nu * 2, 4, (u, v) => v > .7 ? tint(hex, 1.03) : hex);
+  for (let i = 0; i < nu * 2; i++) { const [a, c] = [i, i + 1].map(k => k / (nu * 2) * Math.PI * 2), q = (t, y) => [cx + Math.cos(t) * rx, y - .6 * Math.max(0, Math.sin(t)), cz + Math.sin(t) * rz], m = (a + c) / 2, n = [Math.cos(m), 0, Math.sin(m)], front = Math.sin(m) > open;
+    b.pushQuad(0, q(a, y0 - .5), q(c, y0 - .5), q(c, y0), q(a, y0), 0xdedcd6, n);
+    const w = t => [cx + Math.cos(t) * (rx - .7), 0, cz + Math.sin(t) * (rz - .7)], P2 = (t, y) => { const p = w(t); p[1] = y; return p; }; b.pushQuad(front ? GLASS : 0, P2(a, lip), P2(c, lip), P2(c, y0 - .3), P2(a, y0 - .3), front ? 0x3c4a4e : PALE, n); if (front) addBox(d, P2(a, 0)[0] - .07, P2(a, 0)[0] + .07, lip, y0 - .4, P2(a, 0)[2] - .02, P2(a, 0)[2] + .12, PALE); }
+}
+const tint = (hex, k) => [16, 8, 0].reduce((v, s) => v | Math.min(255, Math.round((hex >> s & 255) * k)) << s, 0);
+
+function theatre(L) {
+  const { b, d } = L, ring = spline(OVAL, 5, true), C = [41, -18];
+  // Oval wall with a pale cap, open toward the bridge from the hall block.
+  walls(ring, (e, i) => { const m = e.p(e.len / 2, 0), h = m[2] > 38 ? 4.2 : 1.5, gate = m[0] < 24 && m[2] > 3 && m[2] < 13; if (gate) return; e.bar(b, 0, e.len, -4, h, -.5, 0, i % 2 ? STONE : 0xbab3a5); b.pushQuad(0, e.p(0, -4, -.5), e.p(e.len, -4, -.5), e.p(e.len, h, -.5), e.p(0, h, -.5), 0xaca596, [-(e.p(0, 0, 1)[0] - e.p(0, 0, 0)[0]), 0, -(e.p(0, 0, 1)[2] - e.p(0, 0, 0)[2])]); e.bar(b, 0, e.len, h, h + .16, -.6, .1, 0xc6c1b5); });
+  slab(b, grow(ring, -.4), .12, 0x8f8b81);
+  // Curved seat rows, fanned from the stage up toward the small hall.
+  const S = [41, 42]; for (let k = 0; k < 9; k++) { const r0 = 18 + k * 2.5, r1 = r0 + 2.5, y = .3 + k * .3, w = .6 - .008 * k, n = 10; for (let i = 0; i < n; i++) { const [a, c] = [i, i + 1].map(j => -Math.PI / 2 - w + 2 * w * j / n), q = (t, r, v) => [S[0] + Math.cos(t) * r * .92, v, S[1] + Math.sin(t) * r], m = (a + c) / 2; b.pushQuad(0, q(a, r0, y), q(c, r0, y), q(c, r1, y), q(a, r1, y), k % 2 ? 0xa39d91 : 0x98938a, [0, 1, 0]); b.pushQuad(0, q(a, r0, y - .5), q(c, r0, y - .5), q(c, r0, y), q(a, r0, y), 0xb8b2a5, [-Math.cos(m), 0, -Math.sin(m)]); if (Math.abs(i - 4.5) > 1) d.pushQuad(0, q(a, r0 + .05, y + .02), q(c, r0 + .05, y + .02), q(c, r0 + .5, y + .02), q(a, r0 + .5, y + .02), 0x8a6a4e, [0, 1, 0]); } for (const j of [0, n]) { const a = -Math.PI / 2 - w + 2 * w * j / n; b.pushQuad(0, [S[0] + Math.cos(a) * r0 * .92, -.4, S[1] + Math.sin(a) * r0], [S[0] + Math.cos(a) * r1 * .92, -.4, S[1] + Math.sin(a) * r1], [S[0] + Math.cos(a) * r1 * .92, y, S[1] + Math.sin(a) * r1], [S[0] + Math.cos(a) * r0 * .92, y, S[1] + Math.sin(a) * r0], 0xa39d91, [Math.sign(j - 1), 0, 0]); } }
+  // Lawn crescent, stage and its square canopy on four masts.
+  slab(b, Array.from({ length: 17 }, (_, i) => { const a = -Math.PI + Math.PI * i / 16; return [41 + Math.cos(a) * 15.4, 38 + Math.sin(a) * 11]; }), .16, 0x6d7350);
+  addBox(b, 31, 51, -1, 1, 37, 50.5, 0x8c8073); addBox(b, 30.8, 51.2, .8, 1.02, 36.8, 50.6, 0x9d8b74);
+  const cy = 8.4; surface(b, (u, v) => [32.4 + 17 * u, cy + 1.1 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), 51.4 - 14.6 * v], 6, 6, 0xdcdcd8); b.pushQuad(0, [32.4, cy - .35, 36.8], [49.4, cy - .35, 36.8], [49.4, cy - .35, 51.4], [32.4, cy - .35, 51.4], 0xbdbcb5, [0, -1, 0]); ringWall(b, [[32.4, 36.8], [49.4, 36.8], [49.4, 51.4], [32.4, 51.4]], cy - .35, cy + .02, 0xd4d3cd);
+  for (const x of [33, 48.8]) for (const z of [37.4, 50.8]) tube(b, [[x, 0, z], [x, cy - .3, z]], .22, 0xb9bdbb, { sides: 6 }); for (const z of [37.6, 50.6]) tube(d, [[33, cy - .9, z], [48.8, cy - .9, z]], .1, 0x8d9391, { sides: 4 }); addBox(b, 33.5, 48.3, 1, 7.2, 50.3, 50.6, 0x6f6a63);
+  // Small hall: skirt with two swept corners, then two overlapping shells.
+  const sk = [[-9.5, -25], [-12, -14], [-14, -2], [-18.6, 6], [-11.5, 13.2], [-6, 17.2], [0, 18.5], [6, 17.2], [11.5, 13.2], [18.6, 6], [14, -2], [12, -14], [9.5, -25]].map(([x, z]) => [C[0] + x, C[1] + z]), sin = sk.map(([x, z]) => [C[0] + (x - C[0]) * .86, C[1] - 1 + (z - C[1]) * .86]);
+  walls(sin, e => { const m = e.p(e.len / 2, 0), front = m[2] > C[1] + 6; e.quad(b, 0, e.len, -3, .9, 0, STONE); e.quad(b, 0, e.len, .9, 6.3, 0, front ? 0x7b8780 : PALE, front ? GLOW : 0); if (front) for (let k = 0; k <= 3; k++) e.bar(k % 3 ? d : b, e.len * k / 3 - .07, e.len * k / 3 + .07, .3, 6.3, 0, .2, PALE); });
+  const eave = i => 6.2 + (i === 3 || i === 9 ? 1.5 : 0), top2 = [C[0], 11.5, C[1] - 6];
+  for (let i = 0; i < 13; i++) { const j = (i + 1) % 13, p = [sk[i][0], eave(i), sk[i][1]], q = [sk[j][0], eave(j), sk[j][1]], f = (a, t) => a.map((v, k) => v + (top2[k] - v) * t - (k === 1 ? 1.3 * Math.sin(t * Math.PI) : 0)); for (const [t, w] of [[0, .22], [.22, .46], [.46, .72]]) b.pushQuad(0, f(p, t), f(q, t), f(q, w), f(p, w), t ? 0xd2d1cb : 0xcbcac3); const mx = (p[0] + q[0]) / 2 - C[0], mz = (p[2] + q[2]) / 2 - C[1]; b.pushQuad(0, [p[0], p[1] - .8, p[2]], [q[0], q[1] - .8, q[2]], q, p, 0xdcdad4, [mx, 0, mz]); const I = [sin[i][0], 6.2, sin[i][1]], J = [sin[j][0], 6.2, sin[j][1]]; b.pushQuad(0, I, J, [q[0], q[1] - .8, q[2]], [p[0], p[1] - .8, p[2]], 0xb5b3ab, [0, -1, 0]); }
+  shell(L, C[0], C[1] - 6.5, 12.2, 12.6, 11, 13.4, 0xd4d3cd, 6.4); shell(L, C[0], C[1] - 11.6, 8.9, 8.3, 14.6, 16.6, 0xdad9d4, 9, .3);
+  // Two tall side blades that rise at the back.
+  for (const s of [-1, 1]) for (const o of [0, .7]) b.pushQuad(0, [C[0] + s * (9.8 + o), -2, C[1] - 27], [C[0] + s * (13.6 + o), -2, C[1] - 2], [C[0] + s * (13.6 + o), 9.4, C[1] - 2], [C[0] + s * (9.8 + o), 13, C[1] - 27], 0xc9c7bf, [s * (o ? 1 : -1), 0, 0]);
+  for (const s of [-1, 1]) { b.pushQuad(0, [C[0] + s * 9.8, 13, C[1] - 27], [C[0] + s * 10.5, 13, C[1] - 27], [C[0] + s * 14.3, 9.4, C[1] - 2], [C[0] + s * 13.6, 9.4, C[1] - 2], 0xdedcd6, [0, 1, 0]); b.pushQuad(0, [C[0] + s * 9.8, -2, C[1] - 27], [C[0] + s * 10.5, -2, C[1] - 27], [C[0] + s * 10.5, 13, C[1] - 27], [C[0] + s * 9.8, 13, C[1] - 27], 0xc0beb6, [0, 0, -1]); }
+  // Brick-paved bridge between the two buildings.
+  place(L, { x: 11, y: 0, z: 4.6, ry: -.1 }, () => { addBox(b, -10, 16, -3, .2, -3.4, 3.4, BRICK); for (const z of [-3.4, 3.2]) addBox(b, -10, 16, .2, 1.15, z, z + .2, PALE); for (let i = 1; i < 13; i++) d.pushQuad(0, [-10 + i * 2, .21, -3.2], [-9.92 + i * 2, .21, -3.2], [-9.92 + i * 2, .21, 3.2], [-10 + i * 2, .21, 3.2], 0x7d5545, [0, 1, 0]); });
+}
 
 export function build() {
-  const L = createLeveled({ flat: true, matte: { rough: .7, metal: .08 }, emissive: [1, .84, .58], seed: 2 }), { b, d } = L;
-  const ring = spline(LENS, 6, true), H = 22.5, cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-  const lean = y => .4 + 2.6 * Math.max(0, (y - 5) / (H - 5)) ** 1.3, at3 = y => grow(ring, lean(y) - 2.2);
-  // Lens: glazed foyer below, leaning glass above with floor bands and bronze fins.
-  const base = grow(ring, -2.6); prism(b, grow(ring, -.2), -4, .35, STONED, { top: PAVE });
-  walls(base, (e, i) => {
-    const lit = i % 3 !== 1; e.quad(b, 0, e.len, .35, 4.9, 0, lit ? 0x587078 : PANE, lit ? GLOW : GLASS);
-    e.bar(b, -.12, .12, .35, 4.9, 0, .25, PALE); e.quad(d, 0, e.len, 2.75, 2.85, .06, PALE); e.quad(d, e.len / 2 - .04, e.len / 2 + .04, .35, 4.9, .06, PALE);
-  });
-  for (let i = 0; i < ring.length; i += 4) { const p = grow(ring, -1.1)[i]; if (Math.hypot(p[0] - 62, p[1] + 7) > 5) tube(b, [[p[0], .35, p[1]], [p[0], 5, p[1]]], .32, PALE, { sides: 8 }); }
-  const Y = [5, 9.2, 13.4, 17.6, H], R = Y.map(at3), n = ring.length;
-  slab(b, R[0], 5, PALE, { down: true });
-  for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, y0 = Y[k], y1 = Y[k + 1], p = R[k][i], q = R[k][j], r = R[k + 1][j], s = R[k + 1][i], on = (i * 7 + k * 11) % 13 === 0;
-    b.pushQuad(on ? GLOW : GLASS, [p[0], y0, p[1]], [q[0], y0, q[1]], [r[0], y1, r[1]], [s[0], y1, s[1]], on ? 0x576e78 : k % 2 ? 0x536b75 : PANE, [(p[0] - cx), 0, (p[1] - cz)]);
-  }
-  for (let k = 0; k <= 4; k++) { const o = grow(R[k], .28), a = Y[k] - (k === 4 ? .1 : .3), c = Y[k] + (k === 4 ? 1.1 : .3); ringWall(b, o, a, c, k === 4 ? BRONZE : PALE); slab(b, o, c, PALE, { holes: [grow(R[k], -.4)] }); if (k === 1 || k === 2) slab(b, o, a, PALE, { holes: [grow(R[k], -.4)], down: true }); }
-  // Fins follow the lean; every other one only close up.
-  const fin = (k, t, w, dep, hex, y0, y1) => {
-    const p = pt(t, y0), q = pt(t, y1), l = Math.hypot(p.n[0], p.n[1]), nx = p.n[0] / l, nz = p.n[1] / l, P = (c, y, s, o) => [c.p[0] + nx * o - nz * s, y, c.p[1] + nz * o + nx * s];
-    k.pushQuad(0, P(p, y0, -w, dep), P(p, y0, w, dep), P(q, y1, w, dep), P(q, y1, -w, dep), hex, [nx, 0, nz]);
-    for (const s of [-1, 1]) k.pushQuad(0, P(p, y0, s * w, 0), P(p, y0, s * w, dep), P(q, y1, s * w, dep), P(q, y1, s * w, 0), hex, [-nz * s, 0, nx * s]);
-  };
-  const pt = (t, y) => { const i = Math.floor(t) % n, f = t - Math.floor(t), g = lean(y) - 2.2, a = ring[i], c = ring[(i + 1) % n], N = (u, v) => { const m = [v[1] - u[1], -(v[0] - u[0])], l = Math.hypot(...m); return m.map(x => x / l); }, m = N(a, c), out = (m[0] * (a[0] - cx) + m[1] * (a[1] - cz)) > 0 ? 1 : -1; return { p: [a[0] + (c[0] - a[0]) * f + m[0] * out * g, a[1] + (c[1] - a[1]) * f + m[1] * out * g], n: m.map(x => x * out) }; };
-  for (let i = 0; i < n * 2; i++) { const t = i / 2 + .25, wave = 11 + 5 * Math.sin(i / (n * 2) * Math.PI * 4); fin(b, t, .13, .8, BRONZE, 5.3, Math.max(9, wave)); fin(b, t, .13, .8, i % 2 ? BRONZE : BRONZED, Math.max(9, wave) + .9, H); }
-  for (let i = 0; i < n * 4; i += 1) if (i % 2 === 0) fin(d, i / 4 + .02, .06, .5, BRONZED, 5.3, H);
-  // Roof tray, a long skylight and plant screens.
-  slab(b, grow(R[4], .1), H + .3, 0x8f918e);
-  addBox(b, cx - 5, cx + 5, H + .3, H + 2.2, cz - 22, cz + 18, 0xa3a7a6); addBox(b, cx - 4.4, cx + 4.4, H + 2.2, H + 2.35, cz - 21.4, cz + 17.4, PANE, GLASS);
-  for (let i = 0; i < 10; i++) addBox(d, cx - 4.5, cx + 4.5, H + 2.35, H + 2.5, cz - 20 + i * 4, cz - 19.7 + i * 4, PALE);
-
-  // Hall block: stone panels on a dark base, slim slots, a glazed east corner.
-  const B = 17; prism(b, grow(BLOCK, .15), -4, .9, STONED, { top: null });
-  walls(BLOCK, (e, i) => {
-    const long = i % 2 === 1, m = long ? 14 : 6, w = e.len / m;
-    for (let k = 0; k < m; k++) {
-      const s = k * w, y = [6.1, 11.5, B];
-      for (let r = 0; r < 3; r++) {
-        const y0 = r ? y[r - 1] : .9, tone = (k * 3 + r * 5 + i) % 4 === 0 ? 0xb9b3a5 : STONE, slot = (k + r + i) % 3 === 0, w0 = s + w * .22, w1 = s + w * .66;
-        if (!slot) { e.quad(b, s, s + w, y0, y[r], 0, tone); continue; }
-        e.quad(b, s, w0, y0, y[r], 0, tone); e.quad(b, w1, s + w, y0, y[r], 0, tone);
-        const on = (k + i) % 4 === 1; e.quad(b, w0, w1, y0, y[r], -.35, on ? 0x576a72 : PANE, on ? GLOW : GLASS);
-        for (const [u, v] of [[w0, 1], [w1, -1]]) b.pushQuad(0, e.p(u, y0, 0), e.p(u, y[r], 0), e.p(u, y[r], -.35), e.p(u, y0, -.35), STONED, [e.dx * v, 0, e.dz * v]);
-        e.quad(d, (w0 + w1) / 2 - .05, (w0 + w1) / 2 + .05, y0, y[r], -.28, PALE); for (let t = 1; t < 4; t++) e.quad(d, w0, w1, y0 + (y[r] - y0) * t / 4 - .03, y0 + (y[r] - y0) * t / 4 + .03, -.28, PALE);
-      }
-      for (const u of [.32, .66, 1]) e.quad(d, s + w * u - .02, s + w * u + .02, .9, B, .015, 0x99937f);
-    }
-    for (const y of [6.1, 11.5]) e.bar(b, 0, e.len, y - .08, y + .08, 0, .12, PALE);
-    for (const y of [2.6, 4.35, 7.9, 9.7, 13.3, 15.1]) e.quad(d, 0, e.len, y - .015, y + .015, .015, 0x99937f);
-    e.quad(b, 0, e.len, -.1, .9, .2, STONED);
-  });
-  parapet(b, grow(BLOCK, .2), B, 1, .5, PALE, 0x92938f);
-  // Block frame: u across (east), v along (south), from the north-west corner.
-  const [A, NW, SW] = BLOCK, len = Math.hypot(SW[0] - NW[0], SW[1] - NW[1]), wid = Math.hypot(A[0] - NW[0], A[1] - NW[1]);
-  const q = (u, v) => [NW[0] + (A[0] - NW[0]) * u / wid + (SW[0] - NW[0]) * v / len, NW[1] + (A[1] - NW[1]) * u / wid + (SW[1] - NW[1]) * v / len];
-  const rect = (u0, u1, v0, v1) => [q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)];
-  // Auditorium roof, stage tower of the large hall, and the small hall behind.
-  const vol = (r, y, hex) => { ringWall(b, r, B, y, hex); parapet(b, r, y, .6, .4, PALE, 0x92938f); walls(r, e => { const m = Math.round(e.len / 3); for (let i = 1; i < m; i++) e.quad(d, e.len * i / m - .03, e.len * i / m + .03, B + .2, y, .02, 0x99937f); }); };
-  vol(rect(11, 41, 40, 60), 28.5, STONE); vol(rect(9, 43, 60, 92), 21.5, 0xb6b0a3); vol(rect(15, 37, 14, 31), 22, 0xb6b0a3);
-  for (const [u, v] of [[20, 104], [30, 104], [20, 112], [30, 112]]) { const [x, z] = q(u, v); addBox(b, x - 2, x + 2, B, B + 2.2, z - 1.6, z + 1.6, 0x9a9d9b); addBox(d, x - 1.6, x + 1.6, B + 2.2, B + 2.5, z - 1.2, z + 1.2, DARK); }
-  // Loading dock and stage doors on the west side.
-  const west = edge(NW, SW, edge(NW, SW, 1).p(1, 0, 1)[0] < edge(NW, SW, 1).p(1, 0, 0)[0] ? 1 : -1);
-  for (let i = 0; i < 3; i++) { west.bar(b, 44 + i * 6, 48.6 + i * 6, .1, 4.4, 0, .22, 0x767a7b); for (let k = 1; k < 9; k++) west.quad(d, 44.1 + i * 6, 48.5 + i * 6, .1 + k * .47, .13 + k * .47, .235, 0x5d6162); }
-  west.bar(b, 42.5, 63.5, 4.7, 5, 0, 3, PALE);
-
-  // Glazed link hall between the two buildings, tucked under the lens wall.
-  const link = [[-42, -24], [-20, -24], [-22, 28], [-47.5, 28]].map(([x, z]) => [x - OX, z]);
-  walls(link, (e, i) => { if (i % 2) return; const m = Math.round(e.len / 2.4); e.quad(b, 0, e.len, .2, 11, 0, PANE, GLASS); for (let k = 0; k <= m; k++) e.bar(b, e.len * k / m - .06, e.len * k / m + .06, .2, 11, 0, .22, PALE); for (const y of [3.2, 6.8]) e.bar(b, 0, e.len, y - .1, y + .1, 0, .15, PALE); e.quad(b, e.len * .3, e.len * .7, .3, 3.1, .03, 0x5b727a, GLOW); });
-  ringWall(b, grow(link, .4), 11, 11.7, PALE); slab(b, grow(link, .4), 11.7, 0x9b9f9d); slab(b, grow(link, .4), 11, PALE, { down: true }); prism(b, link, -4, .2, STONED, { top: PAVE });
-
-  // East entrance: broad steps, canopy on slim posts, dark door frames.
-  const ex = 17 - OX, ez = -7;
-  for (let i = 0; i < 3; i++) addBox(b, ex - 5, ex + 1.6 + (2 - i) * .5, -3, .02 + i * .12, ez - 9 - (2 - i) * .4, ez + 9 + (2 - i) * .4, i % 2 ? PAVE : 0xb8b3a8);
-  addBox(b, ex - 4, ex + 4.2, 4.3, 4.72, ez - 8, ez + 8, PALE, 0, { bottom: true }); b.pushQuad(GLOW, [ex - 1.6, 4.28, ez - 7], [ex - 1.6, 4.28, ez + 7], [ex + 3.4, 4.28, ez + 7], [ex + 3.4, 4.28, ez - 7], 0xe6d3ae, [0, -1, 0]);
-  // Door frames behind the canopy.
-  const door = edge([ex - 2.35, ez - 5], [ex - 2.1, ez + 5], edge([ex - 2.35, ez - 5], [ex - 2.1, ez + 5], 1).p(5, 0, 1)[0] > ex - 2.2 ? 1 : -1);
-  for (let i = 0; i <= 5; i++) door.bar(b, i * 2 - .08, i * 2 + .08, .35, 3, 0, .2, DARK);
-  door.bar(b, -.1, 10.1, 2.9, 3.15, 0, .25, DARK); for (let i = 0; i < 5; i++) { door.quad(d, i * 2 + .98, i * 2 + 1.02, .35, 2.9, .1, DARK); door.quad(d, i * 2 + .8, i * 2 + .86, 1, 1.9, .16, PALE); door.quad(d, i * 2 + 1.14, i * 2 + 1.2, 1, 1.9, .16, PALE); }
-  for (const z of [-7, -2.4, 2.4, 7]) tube(b, [[ex + 3.4, -1, ez + z], [ex + 3.4, 4.3, ez + z]], .12, DARK, { sides: 6 });
-  rewind(L); L.ring = ring; L.link = link; return L;
+  const L = createLeveled({ flat: true, matte: { rough: .68, metal: .06 }, emissive: [1, .84, .58], seed: 2 });
+  place(L, MAIN, hall); theatre(L);
+  return rewind(L);
 }

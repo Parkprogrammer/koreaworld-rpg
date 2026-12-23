@@ -16,34 +16,37 @@ export function guryongpo() {
 }
 const toWorld = (u, v) => ({ x: u * Math.cos(PIER.ry) + v * Math.sin(PIER.ry), z: -u * Math.sin(PIER.ry) + v * Math.cos(PIER.ry) });
 
+// The road side eave steps back here, as in aerial imagery.
+const NOTCH = 15.4, HALL = 0x3f7cc4, HALL2 = 0x3872b8;
 function auction(L) {
-  const { b, d } = L, x0 = -29, x1 = 31.5, z0 = 9, z1 = 24.6, eave = 4.3, top = 6.6, zc = (z0 + z1) / 2, n = 11, rng = mulberry32(5);
+  const { b, d } = L, x0 = -22.4, x1 = 22, z0 = 11.4, z1 = 24.6, eave = 4.3, top = 6.1, zc = (z0 + z1) / 2, n = 8, rng = mulberry32(5);
   addBox(b, x0 - .4, x1 + .4, -3, .16, z0 - .4, z1 + .4, 0xa19f97);
   // Drain grooves across the wet floor.
   for (const z of [z0 + 3.2, zc, z1 - 3.2]) addBox(d, x0, x1, .16, .17, z - .12, z + .12, 0x6c6e6c);
   const at = i => x0 + .4 + (x1 - x0 - .8) * i / n;
   for (let i = 0; i <= n; i++) {
     const x = at(i);
-    for (const z of [z0 + .3, z1 - .3]) {
+    const cutIn = x > -17.2 && x < -11.2, zs = cutIn ? NOTCH + .3 : z0 + .3;
+    for (const z of [zs, z1 - .3]) {
       addBox(b, x - .16, x + .16, .1, eave, z - .16, z + .16, STEEL);
       addBox(b, x - .3, x + .3, .1, 1.05, z - .3, z + .3, i % 2 ? 0xd0a93a : 0xc8c5bb);
       const s = z < zc ? 1 : -1;
       addStrut(d, [x, eave - .9, z + s * .1], [x, eave + .15, z + s * 1.3], .06, STEEL);
     }
     // Rafter pair with a tie bar.
-    for (const s of [-1, 1]) addStrut(b, [x, eave - .05, zc + s * (z1 - zc - .3)], [x, top - .15, zc], .1, STEEL);
-    addStrut(d, [x, eave + .1, z0 + .5], [x, eave + .1, z1 - .5], .04, STEEL);
+    for (const s of [-1, 1]) addStrut(b, [x, eave - .05 + (s < 0 ? (zs - z0 - .3) / (zc - z0) * (top - eave) : 0), s < 0 ? zs : z1 - .3], [x, top - .15, zc], .1, STEEL);
+    addStrut(d, [x, eave + .1, zs + .2], [x, eave + .1, z1 - .5], .04, STEEL);
     if (i < n) addStrut(d, [x, top - .3, zc], [x, eave + .1, zc], .04, STEEL);
   }
   // Ribbed sheet roof with a few clear strips, seen from both sides.
-  const cols = 24, w = (x1 - x0 + 2) / cols;
+  const cols = 18, w = (x1 - x0 + 2) / cols;
   for (const s of [-1, 1]) for (let i = 0; i < cols; i++) {
-    const a = x0 - 1 + i * w, e = zc + s * (z1 - zc + 1.3), hex = i % 6 === 3 ? 0xb9c6c6 : i % 2 ? ROOF : ROOF2;
-    b.pushQuad(0, [a, eave - .1, e], [a + w, eave - .1, e], [a + w, top, zc], [a, top, zc], hex, [0, 1, s * .3]);
-    for (let k = 0; k < 4; k++) { const x = a + w * (k + .5) / 4; d.pushQuad(0, [x - .04, eave - .04, e], [x + .04, eave - .04, e], [x + .04, top + .06, zc], [x - .04, top + .06, zc], 0x3d667f, [0, 1, s * .3]); }
+    const a = x0 - 1 + i * w, full = zc + s * (z1 - zc + 1.3), e = s < 0 && a + w / 2 > -17 && a + w / 2 < -11 ? NOTCH : full, ye = eave - .1 + (full - e) * s / (z1 - zc + 1.3) * (top - eave + .1), hex = i % 2 ? HALL : HALL2;
+    b.pushQuad(0, [a, ye, e], [a + w, ye, e], [a + w, top, zc], [a, top, zc], hex, [0, 1, s * .3]);
+    for (let k = 0; k < 4; k++) { const x = a + w * (k + .5) / 4; d.pushQuad(0, [x - .04, ye + .06, e], [x + .04, ye + .06, e], [x + .04, top + .06, zc], [x - .04, top + .06, zc], 0x2c62a3, [0, 1, s * .3]); }
   }
-  for (const s of [-1, 1]) { const e = zc + s * (z1 - zc + 1.3); addBox(b, x0 - 1, x1 + 1, eave - .32, eave - .1, e - .09, e + .09, WHITE); for (let i = 0; i <= n; i += 3) addBox(d, at(i) - .06, at(i) + .06, .2, eave - .2, e - s * .95 - .06, e - s * .95 + .06, WHITE); }
-  addBox(b, x0 - 1, x1 + 1, top - .02, top + .16, zc - .3, zc + .3, 0x3d667f);
+  for (const s of [-1, 1]) { const e = zc + s * (z1 - zc + 1.3); for (const [p, q, z] of s < 0 ? [[x0 - 1, -17.3, e], [-10.8, x1 + 1, e], [-17.3, -10.8, NOTCH]] : [[x0 - 1, x1 + 1, e]]) { const y = z === e ? 0 : (NOTCH - e) / (zc - e) * (top - eave); addBox(b, p, q, eave - .32 + y, eave - .1 + y, z - .09, z + .09, WHITE); } for (let i = 0; i <= n; i += 4) addBox(d, at(i) - .06, at(i) + .06, .2, eave - .2, e - s * .95 - .06, e - s * .95 + .06, WHITE); }
+  addBox(b, x0 - 1, x1 + 1, top - .02, top + .16, zc - .3, zc + .3, 0x2c62a3);
   // Gable sheets, blank name board at the road end.
   for (const [x, s] of [[x0 - .1, -1], [x1 + .1, 1]]) { b.pushTri(0, [x, eave, z0], [x, eave, z1], [x, top - .05, zc], 0xc5cac7, [s, 0, 0]); addBox(b, x - .08, x + .08, eave - .45, eave + .02, z0, z1, WHITE); }
   addBox(b, x0 - .42, x0 - .2, eave - 1.1, eave + .5, zc - 5, zc + 5, BLUE); addBox(d, x0 - .46, x0 - .4, eave - .75, eave + .15, zc - 4.4, zc + 4.4, WHITE);
@@ -55,17 +58,33 @@ function auction(L) {
   for (let i = 0; i < n; i += 2) { const x = (at(i) + at(i + 1)) / 2; for (const z of [zc - 4, zc + 4]) { addBox(b, x - 1.1, x + 1.1, 4.02, 4.1, z - .1, z + .1, 0xe8e6dc, GLOW, { bottom: true }); addStrut(d, [x, 4.1, z], [x, 5.3, z], .02, DARK); } }
   // Fish boxes in rows on the auction floor, and pallets of empty ones.
   const tint = [0x3b78a6, 0x3b78a6, 0xc9a53a, 0xb8c0be, 0x3f8b72];
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) {
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
     if (rng() < .16) continue;
-    const x = -19 + i * 3.6 + rng() * .3, z = z0 + 2 + r * 3.1 + (r > 1 ? 1.4 : 0), h = 1 + Math.floor(rng() * 4), c = tint[Math.floor(rng() * 5)];
-    if (z > z1 - 1) continue;
+    const x = -12 + i * 3.6 + rng() * .3, z = z0 + 1.6 + r * 2.7 + (r > 1 ? 1.4 : 0), h = 1 + Math.floor(rng() * 4), c = tint[Math.floor(rng() * 5)];
+    if (z > z1 - 1 || x < -10 && z < NOTCH + 1) continue;
     addBox(b, x - .55, x + .55, .28, .28 + h * .27, z - .38, z + .38, c); addBox(d, x - .6, x + .6, .16, .28, z - .42, z + .42, 0x8b7452);
     for (let k = 1; k < h; k++) for (const s of [-1, 1]) d.pushQuad(0, [x - .55, .28 + k * .27 - .02, z + s * .385], [x + .55, .28 + k * .27 - .02, z + s * .385], [x + .55, .28 + k * .27 + .02, z + s * .385], [x - .55, .28 + k * .27 + .02, z + s * .385], 0x2c3a42, [0, 0, s]);
   }
   // Two platform scales.
-  for (const x of [-10, 14]) { addBox(d, x - .5, x + .5, .16, .3, zc - .4, zc + .4, 0x8b9296); addBox(d, x - .05, x + .05, .3, 1.3, zc - .42, zc - .34, STEEL); addBox(d, x - .22, x + .22, 1.2, 1.5, zc - .48, zc - .32, 0x40494e); }
+  annex(L);
+  for (const x of [-6, 12]) { addBox(d, x - .5, x + .5, .16, .3, zc - .4, zc + .4, 0x8b9296); addBox(d, x - .05, x + .05, .3, 1.3, zc - .42, zc - .34, STEEL); addBox(d, x - .22, x + .22, 1.2, 1.5, zc - .48, zc - .32, 0x40494e); }
   // Quay side: bollards with rope marks and tyre fenders on the hall apron.
   for (let i = 0; i < 6; i++) { const x = -22 + i * 9.5; addPolyFrustum(b, { cx: x, cz: z1 + 1.6, y0: -.6, y1: .55, r0: .24, r1: .2, sides: 6, hex: 0xc7a03a }); addPolyFrustum(b, { cx: x, cz: z1 + 1.6, y0: .55, y1: .72, r0: .34, r1: .3, sides: 6, hex: 0x3f4345 }); }
+}
+
+/** Low flat roofed ends of the hall: net store with a rounded corner by the quay, office at the road end. */
+function annex(L) {
+  const { b, d } = L, arc = [0, 1, 2, 3, 4].map(k => { const a = -Math.PI / 2 + k * Math.PI / 8; return [28 + Math.cos(a) * 3.6, 14.6 + Math.sin(a) * 3.6]; });
+  for (const [ring, h, hex, open] of [[[[22.2, 11], ...arc, [31.6, 24.4], [22.2, 24.4]], 4, 0xb5a98c, 1], [[[-29.4, 10], [-23.6, 10], [-23.6, 20], [-29.4, 20]], 3.8, 0xb9c4c1, 0]]) {
+    slab(b, ring, h, hex);
+    ring.forEach((p, i) => {
+      const e = edge(p, ring[(i + 1) % ring.length]); e.quad(b, 0, e.len, -2, h, 0, WHITE); e.bar(b, 0, e.len, h - .1, h + .45, -.25, .06, 0xcfc9ba);
+      if (e.len > 5) for (let k = 0; k < Math.floor(e.len / 3.2); k++) { const s = .8 + k * 3.2; if (open && k % 2) { e.quad(b, s, s + 2.4, .1, 2.9, .04, 0x8d9ba0); for (let y = .5; y < 2.9; y += .4) e.quad(d, s, s + 2.4, y, y + .05, .06, 0x74838a); } else { e.quad(b, s, s + 1.9, 1.2, 2.5, .04, WHITE); e.quad(b, s + .1, s + 1.8, 1.3, 2.4, .06, 0x4b6272); e.quad(d, s + .92, s + .98, 1.3, 2.4, .08, WHITE); } }
+    });
+  }
+  // Pale sheet strip over the road end door, folded nets on the roof.
+  addBox(b, -29.9, -27.4, 3.9, 4.35, 9.4, 20.6, 0xd2dcd8);
+  for (const [x, z, r] of [[25, 14, .9], [26.4, 21.5, 1.2]]) addPolyFrustum(b, { cx: x, cz: z, y0: 4, y1: 4.5, r0: r, r1: r * .7, sides: 9, hex: 0x5f7a6a });
 }
 
 /** Ice and cold store, 45 by 20 m with a lower wing. Four storeys by the map height. */
@@ -73,7 +92,7 @@ function store(L) {
   const { b, d } = L, H = 15.2, ring = [[-29.7, -28.8], [16, -30.2], [16.6, -3.6], [-2.6, -3.6], [-2.6, -9.4], [-28.6, -9.4]];
   const front = edge([-28.6, -9.4], [-2.6, -9.4], -1), wing = edge([-2.6, -3.6], [16.6, -3.6], -1), road = edge([-29.7, -28.8], [-28.6, -9.4], -1);
   const east = edge([16, -30.2], [16.6, -3.6]), back = edge([-29.7, -28.8], [16, -30.2]), step = edge([-2.6, -9.4], [-2.6, -3.6], -1);
-  slab(b, ring, H - .5, 0x8f9189);
+  slab(b, ring, H - .5, 0xb28c6b);
   const wall = 0xcac9c1, band = 0x4d86a8;
   for (const [e, kind] of [[front, 'dock'], [wing, 'dock'], [road, 'office'], [step, ''], [east, ''], [back, '']]) {
     e.quad(b, 0, e.len, -3, .7, 0, 0x8d8c85);
@@ -106,16 +125,22 @@ function store(L) {
     // Insulated panel joints.
     for (let y = 5.6; y < H - 1; y += 1.2) if (y < 10.2 || y > 11.4) e.quad(d, 0, e.len, y - .015, y + .015, .02, 0xaeada5);
   }
-  // Roof plant: cooling units, tank, stair head.
-  addBox(b, -24, -18, H - .5, H + 2.4, -26, -21, WHITE);
-  for (let i = 0; i < 4; i++) { const x = -12 + i * 5.4; addBox(b, x, x + 3.6, H - .2, H + 1.6, -24, -20.6, 0xa9b0b0); for (const q of [.95, 2.65]) addPolyFrustum(d, { cx: x + q, cz: -22.3, y0: H + 1.6, y1: H + 1.85, r0: .7, r1: .7, sides: 8, hex: 0x6c7577 }); }
-  addPolyFrustum(b, { cx: 11, cz: -8, y0: H - .3, y1: H + 2.3, r0: 1.6, r1: 1.5, sides: 10, hex: 0xc9ab52 });
+  // Roof after aerial imagery: tan terrace, a blue grey sheet roof over the middle, a red brown strip on the yard side.
+  {
+    const y0 = H - .45, y1 = H + 1.3, y2 = H + 2, x0 = -23, x1 = 6, z0 = -23, z1 = -14.6, zc = (z0 + z1) / 2;
+    for (const [z, o] of [[z0, -1], [z1, 1]]) { b.pushQuad(0, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], wall, [0, 0, o]); for (let i = 0; i < 12; i++) { const p = x0 - .3 + i * (x1 - x0 + .6) / 12, q = p + (x1 - x0 + .6) / 12; b.pushQuad(0, [p, y1, z + o * .3], [q, y1, z + o * .3], [q, y2, zc], [p, y2, zc], i > 9 ? 0x5f87a8 : i % 2 ? 0x66747f : 0x6f7d87, [0, 1, o * .2]); d.pushQuad(0, [p, y1 + .04, z + o * .3], [p + .07, y1 + .04, z + o * .3], [p + .07, y2 + .04, zc], [p, y2 + .04, zc], 0x55636d, [0, 1, o * .2]); } }
+    for (const [x, o] of [[x0, -1], [x1, 1]]) { b.pushQuad(0, [x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], wall, [o, 0, 0]); b.pushTri(0, [x, y1, z0], [x, y1, z1], [x, y2 - .02, zc], wall, [o, 0, 0]); }
+    b.pushQuad(0, [-28.2, y0 + .06, -13.4], [-3, y0 + .06, -13.4], [-3, y0 + .06, -9.8], [-28.2, y0 + .06, -9.8], 0x6f4a40, [0, 1, 0]);
+    b.pushQuad(0, [-3, y0 + .06, -13.4], [7, y0 + .06, -13.4], [7, y0 + .06, -4], [-3, y0 + .06, -4], 0x7a5a4c, [0, 1, 0]);
+    for (let i = 0; i < 3; i++) { const x = 9 + i * 2.2; addBox(b, x, x + 1.7, H - .4, H + 1, -21, -19.6, 0xa9b0b0); addPolyFrustum(d, { cx: x + .85, cz: -20.3, y0: H + 1, y1: H + 1.12, r0: .5, r1: .5, sides: 8, hex: 0x6c7577 }); }
+    addPolyFrustum(b, { cx: 12, cz: -8, y0: H - .4, y1: H + 1.5, r0: 1.2, r1: 1.1, sides: 10, hex: 0xc9ab52 });
+  }
   // Ice conveyor across the yard: covered trough from the third floor to the hall eave.
-  const p = [-14, 9.6, -9.3], q = [-14, 7.2, 9.6];
+  const p = [-6.4, 9.6, -9.3], q = [-6.4, 6.2, 11.6];
   for (const s of [-1, 1]) b.pushQuad(0, [p[0] + s, p[1], p[2]], [q[0] + s, q[1], q[2]], [q[0] + s, q[1] + 1.5, q[2]], [p[0] + s, p[1] + 1.5, p[2]], 0x8fa3ab, [s, 0, 0]);
   for (const [o, m] of [[0, -1], [1.5, 1]]) b.pushQuad(0, [p[0] - 1, p[1] + o, p[2]], [p[0] + 1, p[1] + o, p[2]], [q[0] + 1, q[1] + o, q[2]], [q[0] - 1, q[1] + o, q[2]], m > 0 ? 0x7d929b : 0x6a7a80, [0, m, 0]);
   b.pushQuad(0, [q[0] - 1, q[1], q[2]], [q[0] + 1, q[1], q[2]], [q[0] + 1, q[1] + 1.5, q[2]], [q[0] - 1, q[1] + 1.5, q[2]], 0x7d929b, [0, 0, 1]);
-  for (const s of [-1, 1]) addStrut(b, [-14 + s, 0, 8.2], [-14 + s, 7.4, 8.2], .13, STEEL);
+  for (const s of [-1, 1]) addStrut(b, [-6.4 + s, 0, 9.6], [-6.4 + s, 6.6, 9.6], .13, STEEL);
 }
 
 /** Squid jigging boat, about 24 m, on keel blocks. Bow toward +x. */

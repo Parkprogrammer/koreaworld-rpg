@@ -47,7 +47,17 @@ export function centum() {
   // Cooling towers, ducts and a landing circle.
   const on = (P, Q, s, w) => { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), a = [(Q[0] - P[0]) / l, (Q[1] - P[1]) / l]; return [P[0] + a[0] * s - a[1] * w, P[1] + a[1] * s + a[0] * w]; };
   for (const s of [12, 21, 30, 52, 61]) { const r = [[s, 5], [s + 6, 5], [s + 6, 11], [s, 11]].map(q => on(K, M, ...q)); prism(b, r, t1 + .1, t1 + 2.8, 0xa3aaa9, { top: 0x737c7d }); const c = on(K, M, s + 3, 8); lathe(b, c[0], c[1], [[2, t1 + 2.8], [1.8, t1 + 3.3], [1.5, t1 + 3.1]], 0x8d9596, { sides: 9 }); }
-  { const c = on(G, D, 36, 8.2), y = t2 + 2; lathe(b, c[0], c[1], [[7.4, y - .5], [7.4, y], [0, y]], 0x5f7a6e, { sides: 20 }); lathe(b, c[0], c[1], [[5.8, y + .03], [5.3, y + .03]], 0xd0c06a, { sides: 20 }); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; tube(b, [[c[0] + 5.5 * Math.cos(a), t2, c[1] + 5.5 * Math.sin(a)], [c[0] + 5.5 * Math.cos(a), y - .4, c[1] + 5.5 * Math.sin(a)]], .15, STEEL, { sides: 4 }); }
+  // Seen in public aerial imagery (compared by eye, nothing stored): square brown landing deck in the middle,
+  // white louvred roof beside it, long grey plant roof on the south slab, brown terrace at the north-east end.
+  { const m = LINK.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]), l = Math.hypot(M[0] - K[0], M[1] - K[1]), u = [(M[0] - K[0]) / l, (M[1] - K[1]) / l];
+    const R = (s0, s1, w0, w1) => [[s0, w0], [s1, w0], [s1, w1], [s0, w1]].map(([x, w]) => [m[0] + u[0] * x - u[1] * w, m[1] + u[1] * x + u[0] * w]), y = t3 + 6.6;
+    prism(b, R(-1.5, 12.5, -7, 7), y - .5, y, WHITE, { top: 0x9c6f58, bottom: 0x7d8482 }); for (const [x, w] of [[0, -5.5], [11, -5.5], [0, 5.5], [11, 5.5], [5.5, 0]]) prism(b, R(x - .3, x + .3, w - .3, w + .3), t3 + 4, y - .5, STEEL);
+    const pt = r => Array.from({ length: 20 }, (_, k) => { const a = k / 20 * 6.2832; return [m[0] + u[0] * 5.5 + Math.cos(a) * r, m[1] + u[1] * 5.5 + Math.sin(a) * r]; }); slab(b, pt(4), y + .03, 0xd8d2b4, { holes: [pt(3.5)] }); slab(b, R(-1, 12, -6.5, 6.5), y + .02, 0xd8d6d0, { holes: [R(-.7, 11.7, -6.2, 6.2)] });
+    for (const x of [4, 6.4]) slab(b, R(x, x + .5, -1.8, 1.8), y + .03, 0xd8d2b4); slab(b, R(4.5, 6.4, -.25, .25), y + .03, 0xd8d2b4);
+    prism(b, R(-14.5, -2, -4.6, 4.6), t3 + 4, t3 + 5.6, WHITE); for (let k = 0; k < 5; k++) slab(b, R(-12.6 + k * 2.1, -11.6 + k * 2.1, -2.6, 2.6), t3 + 5.64, 0x3a4247);
+    const q = (s0, s1, w0, w1) => [[s0, w0], [s1, w0], [s1, w1], [s0, w1]].map(v => on(G, D, ...v)), sl = Math.hypot(D[0] - G[0], D[1] - G[1]); prism(b, q(7, sl - 15, 4.4, 9.6), t2 + .1, t2 + 3, 0x9a9d9b, { top: 0x85898a }); for (let k = 0; k < 7; k++) prism(d, q(10 + k * 6, 13 + k * 6, 5.4, 8.6), t2 + 3, t2 + 3.5, 0xa3aaa9);
+    slab(b, q(sl - 13, sl - 2, 2, 11.5), t2 + .16, 0x93735b); slab(b, [[K, M, 66, 3], [K, M, 72, 3], [K, M, 72, 12], [K, M, 66, 12]].map(v => on(...v)), t1 + .16, 0x93735b); }
+  {
     const [p, q] = [on(G, D, 8, 8), on(G, D, 60, 8)]; for (const [k, h] of [[p, 9], [q, 5]]) tube(b, [[k[0], t2, k[1]], [k[0], t2 + h, k[1]]], .12, WHITE, { sides: 5 }); }
   // Two-storey base: stone piers, tall shop glass, sign band left blank, glass canopies at both core recesses.
   walls(CENTUM_PLAN, (e, i) => {

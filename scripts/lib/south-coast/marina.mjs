@@ -1,11 +1,11 @@
-// Resort marina at Donam, Tongyeong: club house on the small pier, two floating jetties and moored yachts.
-// Sources: club house outline 14.5 x 14.5 m and 11 m height from OpenStreetMap (ODbL); the marina for yachts
-// opened in 1995 (https://www.seoul.co.kr/news/1995/04/27/19950427014001). Estimated: that this footprint is the club house, its facade
-// and storeys, the place, length and number of jetties and boats, and all colours. y = 0 is the sea, the quay is at 2.6 m.
-import { createLeveled, addBox, addStrut, ribbon, tube, lathe, slab, edge, GLASS, GLOW } from '../leveled-kit.mjs';
+// Resort marina at Donam, Tongyeong: round red roofed club house on the paved point, floating jetties and yachts.
+// Plan, quay line, jetties, berths and roofs follow public aerial imagery (viewed only); the marina opened in 1995
+// (https://www.seoul.co.kr/news/1995/04/27/19950427014001); height 11 m from OpenStreetMap (ODbL).
+// Estimated: facade, storeys, boat types and colours. y = 0 is the paved point, the sea lies at -6 m.
+import { createLeveled, addBox, addStrut, ribbon, tube, lathe, slab, GLASS, GLOW } from '../leveled-kit.mjs';
 import { placedL, facet, loft, rail, lampPost, TAU } from './parts.mjs';
 
-const WHITE = 0xd8d6d0, OFF = 0xc6c5bf, NAVY = 0x36566f, WOOD = 0x9d8162, STEEL = 0xaab1b4, DARK = 0x3f4a50, PANE = 0x5f808d, CONC = 0xb0aba0, ALU = 0xc4c8c9;
+const WHITE = 0xd8d6d0, NAVY = 0x36566f, WOOD = 0x9d8162, STEEL = 0xaab1b4, DARK = 0x3f4a50, PANE = 0x5f808d, CONC = 0xb0aba0, ALU = 0xc4c8c9;
 
 /** Sailing boat, bow toward local +x, waterline at y = 0. */
 function yacht(L, x, z, ry, len, { hull = WHITE, band = NAVY, cover = NAVY, wood = false } = {}) {
@@ -37,44 +37,70 @@ function cruiser(L, x, z, ry, len) {
   for (const s of [1, -1]) { addStrut(b, [-.26 * len, 2.6, s * w * .6], [-.2 * len, 4.1, s * w * .5], .06, WHITE); addStrut(b, [-.43 * len, 1.2, s * w * .75], [-.43 * len, 2.5, s * w * .75], .04, STEEL); ribbon(d, [[-.05 * len, 2.0, s * w * 1.0], [.2 * len, 2.1, s * w * .9], [.38 * len, 2.35, s * w * .5], [.5 * len, 2.5, 0]], .035, STEEL); } addBox(b, -.24 * len, -.17 * len, 4.05, 4.2, -w * .55, w * .55, WHITE, 0, { bottom: true });
 }
 
+/** Round club house: glazed storeys between white piers, deck, tent shaped red roof. */
+function clubHouse(L) {
+  const { b, d } = L, N = 16, P = (r, a, y) => [Math.cos(a) * r, y, Math.sin(a) * r], RED = 0xb9423a;
+  lathe(b, 0, 0, [[8.6, -4], [8.6, .3], [0, .3]], CONC, { sides: 32 });
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU, e = (i + 1) / N * TAU, m = (a + e) / 2, sea = Math.sin(m - .5) > -.55;
+    for (const [y0, y1, r, f] of [[.3, 3.6, 7.0, 0], [3.95, 7.0, 6.6, 1]]) {
+      const lo = sea ? y0 + .12 : y0 + 1, hi = y1 - .5, c = (t, y, o = 0) => { const p = P(r + o, a, y), q = P(r + o, e, y); return p.map((v, j) => v + (q[j] - v) * t); }, n = P(1, m, 0), lit = (i * 3 + f * 5) % 7 === 1;
+      b.pushQuad(0, c(0, y0), c(1, y0), c(1, lo), c(0, lo), WHITE, n); b.pushQuad(0, c(0, hi), c(1, hi), c(1, y1), c(0, y1), WHITE, n);
+      for (const [t, u] of [[0, .09], [.91, 1]]) b.pushQuad(0, c(t, lo), c(u, lo), c(u, hi), c(t, hi), WHITE, n);
+      b.pushQuad(lit ? GLOW : GLASS, c(.09, lo, -.12), c(.91, lo, -.12), c(.91, hi, -.12), c(.09, hi, -.12), lit ? 0xffdda6 : PANE, n);
+      for (const t of [.36, .64]) d.pushQuad(0, c(t - .015, lo, -.07), c(t + .015, lo, -.07), c(t + .015, hi, -.07), c(t - .015, hi, -.07), DARK, n);
+      d.pushQuad(0, c(.09, hi - .7, -.07), c(.91, hi - .7, -.07), c(.91, hi - .63, -.07), c(.09, hi - .63, -.07), DARK, n);
+    }
+    addStrut(b, P(7.7, a, .3), P(7.7, a, 7.1), .11, WHITE); // pier line that carries deck and eave
+    ribbon(d, [P(8.62, a, 7.24), P(5.2, a, 8.85), P(1.35, a, 11)], .09, 0x9a332d);
+  }
+  lathe(b, 0, 0, [[7.0, 3.6], [8.2, 3.6], [8.2, 3.9], [6.6, 3.95]], WHITE, { sides: 32 }); lathe(b, 0, 0, [[8.22, 3.68], [8.22, 3.82]], NAVY, { sides: 32 });
+  rail(L, Array.from({ length: 25 }, (_, i) => P(8.05, i / 24 * TAU, 3.9)), { hex: WHITE, bars: 2, gap: 2.2 });
+  lathe(b, 0, 0, [[6.6, 7], [8.5, 7]], 0xc9c6be, { sides: 32 }); lathe(b, 0, 0, [[8.5, 7], [8.6, 7.2]], WHITE, { sides: 32 });
+  lathe(b, 0, 0, [[8.6, 7.2], [5.2, 8.8], [1.4, 10.95], [1.4, 11.35], [0, 12.1]], RED, { sides: 32 }); addStrut(b, [0, 12, 0], [0, 13.6, 0], .04, STEEL);
+  const D = placedL(L, { ry: Math.PI / 2 - .39 }); // door to the plaza
+  addBox(D.b, -1.6, 1.6, .3, 2.85, 6.6, 7.35, DARK); D.b.pushQuad(GLASS, [-1.45, .35, 7.37], [1.45, .35, 7.37], [1.45, 2.65, 7.37], [-1.45, 2.65, 7.37], 0x3f5a66, [0, 0, 1]); for (const x of [-.06, .06]) addBox(D.d, x - .02, x + .02, 1, 1.7, 7.37, 7.45, ALU);
+  addBox(D.b, -2.1, 2.1, 2.85, 3.05, 6.6, 8.6, WHITE, 0, { bottom: true }); addBox(D.b, -1.9, 1.9, -1, .15, 7.6, 9.2, 0xa9a498);
+}
+
+/** Survey grid of .178 m used for the plan, to metres from the club house. */
+export const plan = (u, v) => [+(.178 * u - 45.4).toFixed(2), +(.178 * v - 45.1).toFixed(2)];
+export const JETTIES = [ // from, to, width: landing stage, east walk and arm, south walks
+  [plan(343, 62), plan(503, 217), 5, { hex: 0xb7b1a3 }], [plan(396, 380), plan(545, 525), 2.4], [plan(490, 600), plan(697, 395), 2.8],
+  [plan(217, 535), plan(178, 785), 2.3], [plan(0, 760), plan(372, 848), 2.4], [plan(372, 848), plan(399, 684), 2.6], [plan(230, 812), plan(214, 905), 2.2], [plan(42, 768), plan(14, 905), 2.2]];
+const FINGERS = [[600, 488, 542, 435], [648, 460, 693, 510], [690, 402, 740, 462], [555, 545, 603, 595], [510, 585, 560, 640], [208, 608, 295, 622], [196, 680, 268, 690]];
+
 export function marina() {
-  const L = createLeveled({ seed: 61, flat: true, emissive: [1, .87, .6], matte: { rough: .7 } }), { b, d } = L, G = 2.6, O = [8, 58]; // metres from the club house to the model origin
-  // Club house: three storeys that step back like decks toward the water (local +z).
-  const C = placedL(L, { x: -O[0], y: G, z: -O[1], ry: -.346 }), H = 7.25, box = (z1, y0, y1, hex, x = H, o = 0) => addBox(C.b, -x - o, x + o, y0, y1, -H - o, z1 + o, hex, 0, { bottom: true });
-  addBox(C.b, -H - 1, H + 1, -4, .15, -H - 1, H + 1, CONC);
-  const floors = [[.15, 3.6, 7.0], [3.9, 7.1, 4.4], [7.4, 10.3, 1.2]];
-  floors.forEach(([y0, y1, z1], f) => { const x = f === 2 ? 5.2 : H - .25, ring = [[-x, z1], [x, z1], [x, -H + .25], [-x, -H + .25]];
-    ring.forEach((p, i) => { const e = edge(p, ring[(i + 1) % 4], -1), front = i === 0, n = front ? 6 : i === 2 ? 5 : 4, w = e.len / n, lo = front ? .1 : 1, hi = y1 - y0 - .45; e.quad(C.b, 0, e.len, y0, y0 + lo, 0, WHITE); e.quad(C.b, 0, e.len, y0 + hi, y1, 0, WHITE);
-      for (let k = 0; k < n; k++) { const g = front ? .1 : .7, a = k * w + g, c = (k + 1) * w - g, lit = (k * 3 + i + f * 2) % 7 === 1; e.quad(C.b, k * w, a, y0 + lo, y0 + hi, 0, WHITE); e.quad(C.b, c, (k + 1) * w, y0 + lo, y0 + hi, 0, WHITE); e.quad(C.b, a, c, y0 + lo, y0 + hi, -.15, lit ? 0xffdda6 : PANE, lit ? GLOW : GLASS); e.bar(C.d, (a + c) / 2 - .035, (a + c) / 2 + .035, y0 + lo, y0 + hi, -.15, -.06, DARK); e.bar(C.d, a, c, y0 + hi - .75, y0 + hi - .69, -.15, -.06, DARK); if (!front) e.bar(C.d, a - .08, c + .08, y0 + lo - .1, y0 + lo, -.1, .1, OFF); } }); });
-  // Floor plates that run out as terraces, navy edge line, rails.
-  for (const [y, x, z] of [[3.6, H, H + .6], [7.1, H, 5.2], [10.3, 5.7, 2.4]]) { addBox(C.b, -x, x, y, y + .3, -H, z, WHITE, 0, { bottom: true }); addBox(C.b, -x - .03, x + .03, y + .08, y + .2, -H + .1, z + .03, NAVY); }
-  for (const [y, z0, z1] of [[3.9, 4.4, H + .5], [7.4, 1.2, 5.1]]) { slab(C.b, [[-H + .1, z0], [H - .1, z0], [H - .1, z1], [-H + .1, z1]], y + .015, WOOD); rail(C, [[-H + .1, y, z0], [-H + .1, y, z1], [H - .1, y, z1], [H - .1, y, z0]], { hex: WHITE, bars: 3, gap: 1.8 }); }
-  for (const x of [-6.6, -2.2, 2.2, 6.6]) { lathe(C.b, x, H + .25, [[.15, .15], [.15, 3.6]], WHITE, { sides: 8 }); lathe(C.b, x, 4.9, [[.13, 3.9], [.13, 7.1]], WHITE, { sides: 8 }); }
-  for (const x of [-5, 0, 5]) addBox(C.b, x - .4, x + .4, 3.54, 3.6, 7.2, 7.5, 0xffdda6, GLOW, { bottom: true, top: false });
-  addBox(C.b, -1.6, 1.6, .15, 2.7, 7.0, 7.06, DARK); C.b.pushQuad(GLASS, [-1.45, .25, 7.08], [1.45, .25, 7.08], [1.45, 2.5, 7.08], [-1.45, 2.5, 7.08], 0x3f5a66, [0, 0, 1]); for (const x of [-.05, .05]) addBox(C.d, x - .02, x + .02, 1, 1.6, 7.08, 7.16, ALU);
-  // Lookout cab and signal mast on the roof.
-  addBox(C.b, -1.9, 1.9, 10.6, 11.0, -5.6, -2.0, WHITE);
-  tube(C.b, [[0, 11, -3.8], [0, 16.4, -3.8]], .07, WHITE, { sides: 6 }); addStrut(C.b, [-1.5, 14.3, -3.8], [1.5, 14.3, -3.8], .04, WHITE); for (const s of [1, -1]) ribbon(C.d, [[s * 1.45, 14.3, -3.8], [s * 1.75, 11, -3.8]], .025, DARK, { across: [1, 0, 0] });
-  [0xb4483c, 0xd0b24a, 0x3f6d95, 0xd8d6d0].forEach((h, k) => C.d.pushQuad(0, [-1.35 + .02 * k, 13.8 - k * .5, -3.8], [-.8 + .02 * k, 13.85 - k * .5, -3.7], [-.8 + .02 * k, 14.15 - k * .5, -3.7], [-1.35 + .02 * k, 14.15 - k * .5, -3.8], h, [0, 0, 1]));
+  const L = createLeveled({ seed: 61, flat: true, emissive: [1, .87, .6], matte: { rough: .7 } }), { b, d } = L, SEA = -6;
+  clubHouse(L);
+  // Paved point: quay wall with a pale coping and fenders, red paving band, lawn behind.
+  const Q = [[62, 140], [295, 145], [345, 196], [420, 275], [270, 420], [100, 430], [95, 540], [0, 545], [0, 142]].map(p => plan(...p));
+  slab(b, Q, .1, 0xa8745f); slab(b, [[-14, -10], [-10.5, -5], [-9.5, 5], [-6, 12], [-12, 22], [-26, 24], [-34, 27], [-36, 42], [-45, 43], [-45, -15], [-30, -16]], .16, 0x6f7f52);
+  for (let i = 0; i < 7; i++) { const [x, z] = Q[i], [u, v] = Q[i + 1], l = Math.hypot(u - x, v - z), n = Math.round(l / 6), nx = (v - z) / l, nz = -(u - x) / l;
+    b.pushQuad(0, [x, SEA - 2, z], [u, SEA - 2, v], [u, .1, v], [x, .1, z], CONC, [nx, 0, nz]); ribbon(b, [[x - nx * .4, .24, z - nz * .4], [u - nx * .4, .24, v - nz * .4]], .85, 0xcac5b8); b.pushQuad(0, [x + nx * .03, -.35, z + nz * .03], [u + nx * .03, -.35, v + nz * .03], [u + nx * .03, .24, v + nz * .03], [x + nx * .03, .24, z + nz * .03], 0xcac5b8, [nx, 0, nz]);
+    for (let k = 1; k < n; k++) { const t = k / n, X = x + (u - x) * t + nx * .18, Z = z + (v - z) * t + nz * .18; tube(k % 2 ? b : d, [[X, SEA + .1, Z], [X, -.5, Z]], .18, 0x2f3233, { sides: 6 }); if (k % 2) lathe(d, X - nx * 1.1, Z - nz * 1.1, [[.16, .1], [.14, .5], [.24, .6], [0, .68]], 0x4a4f50, { sides: 8 }); } }
+  for (const p of [[310, 200], [385, 285], [300, 370], [150, 410], [80, 500], [140, 160]]) lampPost(L, ...plan(...p), 4, .1);
 
-  // Quay edge along the west shore with fenders, bollards, a boat crane and lamps.
-  const qx = -31, z0 = 8, z1 = 62; addBox(b, qx - 3.4, qx, -3, G + .12, z0, z1, CONC); addBox(b, qx - .35, qx + .06, G + .12, G + .3, z0, z1, 0xc3beb2);
-  for (let k = 0; k < 9; k++) { const z = z0 + 3 + k * 6; tube(k % 2 ? d : b, [[qx + .16, .1, z], [qx + .16, G - .3, z]], .2, 0x2f3233, { sides: 6 }); if (k % 2) lathe(d, qx - .9, z, [[.16, G + .12], [.14, G + .42], [.24, G + .5], [0, G + .58]], 0x4a4f50, { sides: 8 }); } for (let k = 1; k < 6; k++) ribbon(d, [[qx - 3.4, G + .13, z0 + k * 9], [qx, G + .13, z0 + k * 9]], .04, 0x8b867b, { across: [0, 0, 1] });
-  { const K = placedL(L, { x: qx - 1.8, y: G + .12, z: 33 }); lathe(K.b, 0, 0, [[.55, 0], [.55, .25], [.3, .25], [.26, 4.6], [0, 4.7]], 0xc7a040, { sides: 10 }); addStrut(K.b, [0, 4.4, 0], [5.6, 5.6, 0], .16, 0xc7a040); addStrut(K.b, [0, 2.4, 0], [2.7, 4.95, 0], .1, 0xc7a040); ribbon(K.b, [[5.5, 5.5, 0], [5.5, 2.6, 0]], .04, DARK, { across: [1, 0, 0] }); addBox(K.d, 5.35, 5.65, 2.3, 2.6, -.1, .1, 0xc7a040); }
-  for (const z of [11, 45, 60]) lampPost(L, qx - 2.6, z, 4, G + .1);
-
-  // Two floating jetties held by steel piles, reached by sloped gangways.
-  const berth = (z, x1, fingers) => {
-    addBox(b, -26, x1, .1, .55, z - 1.2, z + 1.2, 0x9a978f); slab(b, [[-26, z - 1.15], [x1, z - 1.15], [x1, z + 1.15], [-26, z + 1.15]], .565, WOOD); for (const s of [1, -1]) addBox(b, -26, x1, .38, .56, z + s * 1.2 - .06, z + s * 1.2 + .06, ALU);
-    for (let k = 0, n = Math.round((x1 + 26) / 1.5); k < n; k++) ribbon(d, [[-26 + k * 1.5, .575, z - 1.12], [-26 + k * 1.5, .575, z + 1.12]], .03, 0x6f5a43, { across: [1, 0, 0] });
-    facet(b, [[qx - .2, G + .3, z - .75], [qx - .2, G + .3, z + .75], [-24.4, .62, z + .75], [-24.4, .62, z - .75]], [-28, -9, z], ALU); for (const s of [1, -1]) { ribbon(b, [[qx - .2, G + .2, z + s * .75], [-24.4, .55, z + s * .75]], .22, STEEL); rail(L, [[qx - .2, G + .3, z + s * .75], [-24.4, .62, z + s * .75]], { h: 1, hex: STEEL, gap: 1.6, bars: 1 }); }
-    for (const [x, s] of fingers) { addBox(b, x - .45, x + .45, .15, .54, z + (s > 0 ? 1.2 : -9.6), z + (s > 0 ? 9.6 : -1.2), 0xa8a295); addBox(b, x - .38, x + .38, .54, .56, z + (s > 0 ? 1.2 : -9.5), z + (s > 0 ? 9.5 : -1.2), WOOD); tube(b, [[x, -3, z + s * 9.9], [x, 3.1, z + s * 9.9]], .2, 0x5a6468, { sides: 7 }); lathe(d, x, z + s * 9.9, [[.24, 3.1], [0, 3.4]], WHITE, { sides: 7 }); addBox(d, x - .14, x + .14, .56, 1.5, z + s * 1.5 - .14, z + s * 1.5 + .14, WHITE); addBox(d, x - .15, x + .15, 1.5, 1.62, z + s * 1.5 - .15, z + s * 1.5 + .15, 0xffdda6, GLOW); }
-    for (const x of [-18, x1 - 1]) tube(b, [[x, -3, z + 1.42], [x, 3.2, z + 1.42]], .2, 0x5a6468, { sides: 7 });
+  // Everything afloat, measured from the sea.
+  const S = placedL(L, { y: SEA }), along = (P, [x, z], [u, v]) => placedL(P, { x, z, ry: -Math.atan2(v - z, u - x) }), len = ([x, z], [u, v]) => Math.hypot(u - x, v - z);
+  const pontoon = (p, q, w, { hex = WOOD, piles = 1 } = {}) => {
+    const l = len(p, q), J = along(S, p, q), h = w / 2; // runs along local +x
+    addBox(J.b, 0, l, .1, .55, -h, h, 0x9a978f); slab(J.b, [[.06, -h + .06], [l - .06, -h + .06], [l - .06, h - .06], [.06, h - .06]], .565, hex);
+    for (let k = 1; k < l / 2; k++) ribbon(J.d, [[k * 2, .575, -h + .08], [k * 2, .575, h - .08]], .04, 0x6f6455, { across: [1, 0, 0] });
+    if (piles) for (const t of l > 16 ? [.12, .95] : [.95]) { tube(J.b, [[l * t, -3, h + .22], [l * t, 3.1, h + .22]], .2, 0x5a6468, { sides: 7 }); lathe(J.d, l * t, h + .22, [[.24, 3.1], [0, 3.4]], WHITE, { sides: 7 }); }
+    if (l > 12) for (let k = 4; k < l; k += 8) { addBox(J.d, k - .14, k + .14, .56, 1.5, -h + .1, -h + .38, WHITE); addBox(J.d, k - .15, k + .15, 1.5, 1.62, -h + .09, -h + .39, 0xffdda6, GLOW); }
   };
-  const A = 20, B = 48; berth(A, 24, [[-15, 1], [-4.5, 1], [6, 1], [16.5, 1], [-4.5, -1], [6, -1], [16.5, -1]]); berth(B, 22, [[-15, -1], [-4.5, -1], [6, -1], [16.5, -1], [-9.5, 1], [3, 1], [15.5, 1]]);
-  const up = Math.PI / 2, dn = -Math.PI / 2; // bow toward -z or +z
-  yacht(L, -12.6, A + 7.2, dn, 10, {}); yacht(L, -7.0, A + 7.6, up, 11.2, { cover: 0x8d3b36 }); yacht(L, 3.7, A + 7.3, dn, 10.4, { hull: 0x3f5d74, band: 0xb9b6ac }); yacht(L, 8.4, A + 7.8, dn, 12, { wood: true, cover: 0x4b6a58 });
-  yacht(L, -2.1, A - 7.4, up, 11.4, { cover: 0x5b6d78 }); yacht(L, 8.4, A - 7.0, dn, 9.6, {}); cruiser(L, 19.4, A - 7.4, up, 11.5);
-  yacht(L, -12.6, B - 7.1, up, 9.6, { cover: 0x8d3b36 }); yacht(L, 14.0, B - 7.2, up, 10.2, {}); yacht(L, -6.8, B + 7.5, dn, 11.6, { band: 0x7d3a34, cover: 0x5b6d78 }); yacht(L, 5.7, B + 7.2, up, 10.4, {}); cruiser(L, 18.6, B + 7.0, dn, 10.5);
+  JETTIES.forEach(j => pontoon(...j)); FINGERS.forEach(([a, c, e, f]) => pontoon(plan(a, c), plan(e, f), 1.1, { piles: 0 }));
+  for (const [a, c, e, f] of [[350, 205, 404, 160], [362, 342, 400, 384]]) { const p = plan(a, c), q = plan(e, f), l = len(p, q), J = along(L, p, q), y = SEA + .62, w = .75;
+    facet(J.b, [[0, .3, -w], [0, .3, w], [l, y, w], [l, y, -w]], [l / 2, -30, 0], ALU); for (const s of [1, -1]) { ribbon(J.b, [[0, .2, s * w], [l, y - .08, s * w]], .24, STEEL, { across: [0, 1, 0] }); rail(J, [[0, .3, s * w], [l, y, s * w]], { h: 1, hex: STEEL, gap: 2, bars: 1 }); } }
+  // Blue tarpaulin canopies over boats.
+  for (const [u, v, ry, l, w] of [[470, 350, .73, 17, 7], [405, 428, .73, 8, 6], [212, 765, -.14, 8, 7]]) { const [x, z] = plan(u, v), C = placedL(S, { x, z, ry }), h = l / 2, g = w / 2;
+    for (const s of [1, -1]) { addBox(C.b, -h, h, .1, .5, s * g - .5, s * g + .5, 0xa8a295); facet(C.b, [[-h, 3.9, 0], [h, 3.9, 0], [h, 3, s * g], [-h, 3, s * g]], [0, 0, 0], 0x35508f); facet(C.b, [[-h, 3, s * g], [h, 3, s * g], [h, 2.6, s * g], [-h, 2.6, s * g]], [0, 2.8, 0], 0x2f477f); facet(C.b, [[s * h, 3.9, 0], [s * h, 3, g], [s * h, 3, -g]], [0, 3.2, 0], 0x2f477f); for (let i = 0; i < 4; i++) addStrut(C.b, [-h + .2 + i * (l - .4) / 3, .5, s * (g - .15)], [-h + .2 + i * (l - .4) / 3, 3.05, s * (g - .15)], .05, STEEL); } }
+  // Boats at the berths seen from above.
+  const LOOK = [{ cover: 0x8d3b36 }, { band: 0x7d3a34, cover: 0x5b6d78 }, { hull: 0x3f5d74, band: 0xb9b6ac }, { wood: true, cover: 0x4b6a58 }, {}], deg = Math.PI / 180;
+  [[472, 440, 130, 8], [422, 474, 40, 9], [472, 512, 40, 11.5], [652, 362, 130, 10], [598, 418, 130, 11], [727, 432, 130, 9.5], [190, 818, -8, 9], [262, 884, -14, 11], [412, 704, 76, 9.5], [46, 746, 170, 6.5], [112, 762, 170, 7.5]].forEach(([u, v, a, l], i) => yacht(S, ...plan(u, v), a * deg, l, LOOK[i % 5]));
+  for (const [u, v, a, l] of [[508, 290, 45, 11], [615, 545, -45, 12.5], [552, 602, -45, 12], [256, 588, -8, 14], [244, 650, -8, 13], [405, 782, 78, 12]]) cruiser(S, ...plan(u, v), a * deg, l);
+  // Boats laid up ashore on the point.
+  for (const [u, v, a] of [[203, 338, -1.4], [226, 345, -1.4], [316, 340, .7]]) { const [x, z] = plan(u, v), K = placedL(L, { x, z, ry: a }); loft(K.b, [[-3, .75, .55], [-3, .75, -.55], [2.4, .75, -.3], [2.4, .75, .3]], [[-3.1, 1.75, .95], [-3.1, 1.75, -.95], [3.5, 1.95, -.08], [3.5, 1.95, .08]], WHITE); for (const t of [-2, 1.4]) addBox(K.b, t - .08, t + .08, .1, .8, -.7, .7, 0x5a6468); }
   return L;
 }

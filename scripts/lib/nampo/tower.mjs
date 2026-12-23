@@ -1,9 +1,10 @@
 // Busan Tower, Yongdusan Park. Section radii follow the earlier photo study in
 // audit/regional-landmarks/busan-tower.md. The hall plan is the OSM footprint.
-import { GLASS, GLOW, addBox, lathe, tube, railing, slab, walls, surface } from '../leveled-kit.mjs';
-import { WHITE, CONC, STONE, STEEL, curtain, prism, offsetRing, lamp, stairs } from './common.mjs';
+import { GLASS, GLOW, ribbon, addBox, lathe, tube, railing, slab, walls, surface } from '../leveled-kit.mjs';
+import { WHITE, STONE, STEEL, curtain, prism, offsetRing, lamp, frame } from './common.mjs';
 
-export const HALL = [[46.9, 39.4], [.5, 59.3], [-.1, 57.7], [-3.4, 59.1], [-9.2, 44.3], [-12, 7.1], [-6.9, -1.8], [26.3, -15.6], [32, -16.3], [43.6, -10.3], [53.4, 9.2], [57.2, 10.7], [54, 21.4], [48.4, 19.5], [39.6, 23.5]];
+// Origin is the shaft foot, read from an aerial view: 6 m east and 16 m south of the earlier guess.
+export const HALL = [[46.9, 39.4], [.5, 59.3], [-.1, 57.7], [-3.4, 59.1], [-9.2, 44.3], [-12, 7.1], [-6.9, -1.8], [26.3, -15.6], [32, -16.3], [43.6, -10.3], [53.4, 9.2], [57.2, 10.7], [54, 21.4], [48.4, 19.5], [39.6, 23.5]].map(([x, z]) => [+(x - 6).toFixed(1), +(z - 16).toFixed(1)]);
 export const TOP = 5.6;
 const RED = 0x8e463a;
 const oct = (r, i) => { const a = (i + .5) * Math.PI / 4; return [Math.cos(a) * r, Math.sin(a) * r]; };
@@ -21,38 +22,54 @@ export function build(L) {
       const a = k * w + .55, c = (k + 1) * w - .55, on = (k * 7 + i * 3 + (y > 0 ? 1 : 0)) % 6 === 0;
       e.quad(b, a, c, y, y + h, .03, on ? 0x7a766a : 0x486069, on ? GLOW : GLASS);
       e.bar(d, a - .12, c + .12, y - .14, y, 0, .22, WHITE); e.bar(d, a - .12, c + .12, y + h, y + h + .1, 0, .16, WHITE);
-      for (const t of [0, .5, 1]) e.bar(d, a + (c - a) * t - .05, a + (c - a) * t + .05, y, y + h, .03, .12, 0x6d757a);
+      e.quad(d, (a + c) / 2 - .05, (a + c) / 2 + .05, y, y + h, .1, 0x6d757a);
     }
     for (let k = 0; k <= n; k++) e.bar(b, Math.max(0, k * w - .3), Math.min(e.len, k * w + .3), -5, TOP - .7, 0, .16, 0xcbc5b9);
   });
   const rail = offsetRing(HALL, -.3).map(([x, z]) => [x, TOP + .25, z]);
-  railing(d, [[10, TOP + .25, -8.4], ...rail.slice(7), ...rail.slice(0, 5), [-11.4, TOP + .25, 13]], { gap: 2.6, bars: 2, hex: 0x868d90 });
-  addBox(b, 22, 31, TOP, TOP + 2.7, 16, 24, 0xc6c1b6); addBox(b, 21.6, 31.4, TOP + 2.7, TOP + 2.95, 15.6, 24.4, WHITE, 0, { bottom: true });
-  addBox(b, 24.6, 28.4, TOP + .1, TOP + 2.3, 24, 24.06, 0x486069, GLASS);
-  for (const [x, z] of [[-4, 40], [14, 46], [36, 36], [44, 4], [28, -9], [-5, 21]]) lamp(d, x, z, TOP, 3.6);
-  for (const [x, z] of [[10, 38], [24, 32], [36, 10]]) { addBox(d, x - 1, x + 1, TOP + .38, TOP + .46, z - .25, z + .25, 0x86613f, 0, { bottom: true }); for (const k of [-.8, .8]) addBox(d, x + k - .06, x + k + .06, TOP, TOP + .38, z - .2, z + .2, 0x55595c); }
-
-  // Tower lobby: 16 sided glazed drum with an upper ring on the terrace
-  const P = (r, y, hex, o = {}) => lathe(b, 0, 0, [[r, y[0]], [r, y[1]]], hex, { sides: 16, hard: true, ...o });
+  railing(d, [...rail.slice(7), ...rail.slice(0, 5), [-17.4, TOP + .25, -3]], { gap: 4, bars: 2, hex: 0x868d90 });
+  for (const [x, z] of [[-7, 26], [8, 30], [30, 20], [41, -8], [-14, 14]]) lamp(d, x, z, TOP, 3.6);
   const Y = TOP;
-  lathe(b, 0, 0, [[11, -8], [11, Y + .3], [9.2, Y + .3]], STONE, { sides: 16, hard: true });
-  P(9.2, [Y + .3, Y + 3.3], 0x486069, { bucket: GLASS });
-  lathe(b, 0, 0, [[9.2, Y + 3.05], [9.9, Y + 3.1], [9.9, Y + 3.8], [7.2, Y + 3.8]], WHITE, { sides: 16, hard: true });
-  P(7.2, [Y + 3.8, Y + 5.5], 0x486069, { bucket: GLASS });
-  lathe(b, 0, 0, [[7.2, Y + 5.45], [7.7, Y + 5.5], [7.7, Y + 6], [5, Y + 6.1]], WHITE, { sides: 16, hard: true });
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    tube(b, [[c * 9.35, Y + .3, s * 9.35], [c * 9.35, Y + 3.2, s * 9.35]], .2, WHITE, { sides: 5 });
-    tube(d, [[c * 7.25, Y + 3.8, s * 7.25], [c * 7.25, Y + 5.5, s * 7.25]], .1, WHITE, { sides: 4 });
-    const m = a + Math.PI / 16, r = 9.2 * Math.cos(Math.PI / 16) + .04;
-    tube(d, [[Math.cos(m) * r, Y + .3, Math.sin(m) * r], [Math.cos(m) * r, Y + 3.1, Math.sin(m) * r]], .05, STEEL, { sides: 4 });
-    addBox(d, Math.cos(m) * 9.55 - .16, Math.cos(m) * 9.55 + .16, Y + 3.02, Y + 3.08, Math.sin(m) * 9.55 - .16, Math.sin(m) * 9.55 + .16, 0xffe2b4, GLOW, { bottom: true });
+  // White two storey base house the shaft rises from, turned with the terrace. Height estimated.
+  const G = frame(0, 0, .886, -.464), BH = 5.4;
+  const base = G.ring([[-13.2, -10], [12.8, -10], [12.8, 10], [-13.2, 10]]);
+  prism(b, base, Y - .6, Y + BH, WHITE, { roof: null });
+  walls(base, (e, i) => {
+    curtain(L, e, { s0: 1.2, s1: e.len - 1.2, ys: [Y + .35, Y + 2.9, Y + 5], bay: 2.6, band: .5, bandOut: .12, o: .04, lit: .22, seed: 5 + i });
+    e.bar(b, -.35, e.len + .35, Y + BH, Y + BH + 1, 0, .35, WHITE);
+    e.quad(b, 0, e.len, Y + BH - .1, Y + BH + 1, -.35, 0xc6c3bb);
+  });
+  slab(b, base, Y + BH + .05, 0xb6b4ac);
+  G.box(b, -11, -7.4, Y + BH, Y + BH + 1.9, -7, 7, 0xc2c0b8); G.box(b, 8, 10.6, Y + BH, Y + BH + 1.1, -7.6, -1, 0x9aa0a2); G.box(d, 8, 9.8, Y + BH, Y + BH + .9, 1, 5, 0x9aa0a2);
+  lathe(b, 0, 0, [[7.2, Y + BH], [7.2, Y + BH + .8], [5.6, Y + BH + 1.1]], 0xc9c6be, { sides: 24 });
+  // Octagonal pavilion east of the tower: stone base, red posts, dark tiled roof with white ridges.
+  const [px, pz] = [27, -10.5], O = (r, i, y) => { const a = (i + .5) * Math.PI / 4 + .1; return [px + Math.cos(a) * r, y, pz + Math.sin(a) * r]; };
+  const eight = (r0, y0, r1, y1, hex, k = 0) => { for (let i = 0; i < 8; i++) b.pushQuad(k, O(r0, i, y0), O(r1, i, y1), O(r1, i + 1, y1), O(r0, i + 1, y0), hex); };
+  eight(9.6, Y - .5, 9.6, Y + .7, STONE); eight(9.6, Y + .7, 0, Y + .7, 0xb3aea3);
+  eight(7.4, Y + .7, 7.4, Y + 1.5, 0x8d8478); eight(7.4, Y + 1.5, 7.4, Y + 4.1, 0x4a5c60, GLASS); eight(7.45, Y + 4.1, 7.45, Y + 4.7, 0x5d7466);
+  for (let i = 0; i < 8; i++) {
+    tube(b, [O(8.3, i, Y + .7), O(8.3, i, Y + 4.6)], .24, 0x7d3d31, { sides: 7 });
+    for (let m = 1; m < 5; m++) { const p = O(7.44, i, 0), q = O(7.44, i + 1, 0), t = m / 5, x = p[0] + (q[0] - p[0]) * t, z = p[2] + (q[2] - p[2]) * t; tube(m % 2 ? d : b, [[x, Y + 1.5, z], [x, Y + 4.1, z]], .07, 0x7d3d31, { sides: 4 }); }
+    const line = [[8.3, 4.6], [8.3, 5]].map(([r, h]) => [O(r, i, Y + h), O(r, i + 1, Y + h)]); b.pushQuad(0, line[0][0], line[1][0], line[1][1], line[0][1], 0x54705f);
+    // Roof panel: concave slope, eave line lifted at the corners.
+    const f = (u, v) => { const r = 11.6 * (1 - v) + .7 * v, y = Y + 5 + 5.4 * Math.pow(v, 1.35) + .7 * Math.pow(Math.abs(2 * u - 1), 3) * (1 - v), p = O(r, i, 0), q = O(r, i + 1, 0); return [p[0] + (q[0] - p[0]) * u, y, p[2] + (q[2] - p[2]) * u]; };
+    surface(b, f, 6, 5, (u, v) => v < .05 ? 0x6a6c6c : 0x4b5052);
+    surface(b, (u, v) => { const p = f(1 - u, 0), k = v * .3; return [p[0] + (px - p[0]) * k, p[1] - .3 * v - .02, p[2] + (pz - p[2]) * k]; }, 6, 1, 0x5b6f5f);
+    tube(b, [0, .25, .5, .75, 1].map(v => { const p = f(0, v); return [p[0], p[1] + .12, p[2]]; }), .19, WHITE, { sides: 4 });
+    for (let m = 1; m < 12; m++) ribbon(d, [0, .3, .6].map(v => { const p = f(m / 12, v); return [p[0], p[1] + .05, p[2]]; }), .09, 0x5f6466);
   }
+  lathe(b, px, pz, [[.8, Y + 10.3], [.9, Y + 10.8], [.35, Y + 11.2], [.5, Y + 11.7], [0, Y + 12.5]], WHITE, { sides: 10 });
+  // Timber lattice canopy and small sheds on the south side of the terrace.
+  const T = frame(26.4, 8.4, .895, -.446);
+  for (let k = 0; k <= 8; k++) { T.box(k % 2 ? d : b, -7.5, 7.5, Y + 3, Y + 3.16, -5 + k * 1.25 - .07, -5 + k * 1.25 + .07, 0x9a7350, 0, { bottom: true }); T.box(k % 2 ? d : b, -7.5 + k * 1.875 - .06, -7.5 + k * 1.875 + .06, Y + 2.84, Y + 3, -5, 5, 0x8c6746, 0, { bottom: true }); }
+  for (const s of [-7, 0, 7]) for (const t of [-4.6, 4.6]) T.box(b, s - .11, s + .11, Y, Y + 2.9, t - .11, t + .11, 0x84603f);
+  const K = frame(13, 20, .905, -.425); K.box(b, -6.5, 6.5, Y, Y + 2.7, -5, 4.2, 0xbab6ad); K.box(b, -6.9, 6.9, Y + 2.7, Y + 2.9, -.6, 4.6, 0x4a6a9c); K.box(b, -6.9, 6.9, Y + 2.7, Y + 2.9, -5.4, -.6, WHITE);
+  for (let k = 0; k < 5; k++) K.box(b, -5.8 + k * 2.4, -3.9 + k * 2.4, Y + .5, Y + 2.2, 4.2, 4.24, 0x486069, GLASS);
 
   // Shaft: smooth concrete, tapering, with casting joints and a narrow slot of windows
   const R = y => 4.25 + (3.8 - 4.25) * (y - Y - 6.6) / (95.7 - Y - 6.6);
-  lathe(b, 0, 0, [[5.3, Y + 6], [5.2, Y + 6.5], [4.25, Y + 7]], 0xcfccc4, { sides: 32 });
-  lathe(b, 0, 0, [[4.25, Y + 7], [R(40), 40], [R(68), 68], [3.8, 95.7]], WHITE, { sides: 32 });
+  lathe(b, 0, 0, [[5.3, Y + 6], [5.1, Y + 6.6], [4.25, Y + 7.3]], 0xcfccc4, { sides: 32 });
+  lathe(b, 0, 0, [[4.25, Y + 7.3], [R(40), 40], [R(68), 68], [3.8, 95.7]], WHITE, { sides: 32 });
   for (let y = 18; y < 95; y += 5.5) lathe(d, 0, 0, [[R(y) + .015, y - .05], [R(y) + .015, y + .05]], 0xb1aea6, { sides: 32 });
   for (const q of [0, 1, 2, 3]) {
     const a = q * Math.PI / 2 + Math.PI / 4, t = [-Math.sin(a), Math.cos(a)];
@@ -62,7 +79,7 @@ export function build(L) {
     }
   }
   // Up-lights on the terrace ring
-  for (let i = 0; i < 8; i++) { const [x, z] = oct(6.4, i); addBox(b, x - .22, x + .22, Y + 6.02, Y + 6.35, z - .22, z + .22, 0x9a968a, GLOW); }
+  for (let i = 0; i < 8; i++) { const [x, z] = oct(6.4, i); addBox(b, x - .22, x + .22, Y + 6.3, Y + 6.62, z - .22, z + .22, 0x9a968a, GLOW); }
 
   // Collar and the canopy-like head: octagon leaning outwards, deep eaves, stepped roof
   lathe(b, 0, 0, [[3.8, 95.7], [4.05, 95.85], [4.05, 96.25], [4.65, 97.5], [5.6, 98.2], [6.7, 99.1]], WHITE, { sides: 32 });

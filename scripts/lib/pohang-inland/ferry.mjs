@@ -1,82 +1,50 @@
 // Pohang ferry terminal, 44 Haean-ro, Hanggu-dong: two floors, 2,916 m2
-// (https://pohang.mof.go.kr/ko/page.do?menuIdx=2743), boats to Ulleungdo and Dokdo.
-// Plan: OpenStreetMap outline of 1,642 m2 at that address, bent street front, entrance block on
-// the street and a low wing at the west end. Estimated: heights, the roof rising to both ends,
-// glazing, upper walkway, boarding canopy on the quay, letters and colours.
-// Local frame: u along the building (east-south-east), v toward the quay.
-import { GLASS, GLOW, createLeveled, place, at, edge, surface, tube, addBox, slab, ringWall, grow, letters, quadUp, quadDown, lerp, ribbon, parapet, ringLatLon } from './shared.mjs';
+// (https://pohang.mof.go.kr/ko/page.do?menuIdx=2743), boats to Ulleungdo and Dokdo. Read off an
+// aerial view (viewed only): two white flat-roofed blocks, the metal barrel vault that runs through
+// between them toward the quay, the stepped street side, the blue glass wedge at the east end and
+// the glass canopies on the quay. Estimated: heights, openings, stone joints, letters, colours.
+import { createLeveled, GLASS, GLOW } from '../leveled-kit.mjs';
+import { reader, slab, walls, edge, tube, ribbon, ringWall, grow, roof, panels, curtain, punched, plant, shade, frame, prism } from '../r7-a8/blocks.mjs';
+import { letters } from '../pohang/common.mjs';
 
-const WHITE = 0xd6d5d1, PANEL = 0xc6c8c6, METAL = 0x9fb0ba, SEAM = 0x84969f, BASE = 0x99958d, PANE = 0x47677a, LIT = 0x3e5a69, DARK = 0x454d52, BLUE = 0x3f6f9e, STEEL = 0x9ba4a8;
-export const FRAME = { ry: -.2382 };
-const F = .45, W = -33.3, E = 37.8, S = 11.2, M = [-6.9, 3.4], PORCH = -15.8;
-const north = u => u < M[0] ? lerp(-13.4, -7.9, (u - W) / (M[0] - W)) : u > M[1] ? lerp(-7.2, -13.2, (u - M[1]) / (E - M[1])) : -7.6;
-const roof = u => F + 8.6 + 4 * ((u - 1.5) / 36) ** 2;
+const WHITE = 0xd8d6cf, STONE = 0xc9bca6, STONE2 = 0xa3988a, METAL = 0xb3ac9c, SEAM = 0x8f897c, PANE = 0x44677c, BLUE = 0x5b8fc0, STEEL = 0x9ba4a8, DARK = 0x454d52;
+const p = reader(800, 49.09), H = 9.8;
+export const WESTB = [p(105, 235), p(200, 250), p(178, 310), p(300, 337), p(262, 478), p(65, 430), p(88, 310)];
+export const EASTB = [p(384, 356), p(520, 390), p(540, 335), p(590, 326), p(735, 362), p(722, 415), p(672, 448), p(632, 577), p(338, 503)];
+export const WING = [p(12, 312), p(88, 296), p(78, 366), p(4, 350)];
+const N = p(352, 292), S = p(293, 546), LEN = Math.hypot(S[0] - N[0], S[1] - N[1]), A = Math.atan2(S[1] - N[1], S[0] - N[0]);
+export const VAULT = frame(...N, A), HW = 5.4;
 
 export function build() {
-  const L = createLeveled({ flat: true, matte: { rough: .58, metal: .12 }, emissive: [1, .89, .68], seed: 5 }), { b, d } = L;
-  place(L, FRAME, () => {
-    const body = [[W, north(W)], [M[0], -7.9], [M[1], -7.2], [E, north(E)], [E, S], [W, S]];
-    ringWall(b, grow(body, .3), -4, F, BASE); slab(b, grow(body, .3), F, BASE);
-    // Glazed run on a facing edge. The head follows the roof.
-    const run = (p, q, n, { solid = () => 0, lit = () => 0, mid = true } = {}) => {
-      const e = edge(p, q, 1), w = e.len / n, sg = (() => { const m = e.p(e.len / 2, 0, 1), c = e.p(e.len / 2, 0, 0); return (m[0] - c[0]) * (c[0] - 2) + (m[2] - c[2]) * (c[2] + 1) > 0 ? 1 : -1; })();
-      const P = (s, y, o = 0) => e.p(s, y, o * sg), top = s => roof(P(s, 0)[0]), nn = P(0, 0, 1).map((v, k) => v - P(0, 0, 0)[k]);
-      const Q = (k, s0, s1, y0, y1, o, hex, bk = 0) => { const Y = (y, s) => y == null ? top(s) : y; k.pushQuad(bk, P(s0, Y(y0, s0), o), P(s0, Y(y1, s0), o), P(s1, Y(y1, s1), o), P(s1, Y(y0, s1), o), hex, nn); };
-      for (let i = 0; i < n; i++) {
-        const s = i * w, r = s + w;
-        if (solid(i)) { Q(b, s, r, F, null, 0, WHITE); for (const y of [2.6, 5.2, 7.8]) Q(d, s, r, F + y, F + y + .05, .02, 0xa9aaa6); Q(d, s + w / 2 - .025, s + w / 2 + .025, F, null, .02, 0xa9aaa6);
-          if (solid(i) > 1) { for (const y of [1.2, 5.6]) { Q(b, s + w * .3, s + w * .7, F + y, F + y + 1.6, .03, PANE, GLASS); Q(d, s + w * .28, s + w * .72, F + y - .1, F + y, .1, STEEL); Q(d, s + w * .5 - .03, s + w * .5 + .03, F + y, F + y + 1.6, .06, WHITE); } } continue; }
-        const g = lit(i) ? [LIT, GLOW] : [PANE, GLASS];
-        Q(b, s, r, F, F + .5, 0, BASE); Q(b, s, r, F + .5, F + 3.7, -.12, ...g); Q(b, s, r, F + 3.7, F + 4.7, .05, PANEL); Q(b, s, r, F + 4.7, null, -.12, ...(lit(i + 3) ? [LIT, GLOW] : [PANE, GLASS]));
-        for (const t of [1 / 3, 2 / 3]) Q(d, r - w * t - .035, r - w * t + .035, F + .5, null, .08, WHITE); for (const y of [2.6, 7.2]) Q(d, s, r, F + y, F + y + .06, .08, WHITE);
-      }
-      for (let i = 0; i <= n; i++) { const s = i * w; Q(b, s - .16, s + .16, F, null, .28, WHITE); for (const o of [-.16, .16]) b.pushQuad(0, P(s + o, F, -.1), P(s + o, top(s), -.1), P(s + o, top(s), .28), P(s + o, F, .28), PANEL); }
-      return { P, Q, w, n, top };
-    };
-    run([W, north(W)], [M[0], -7.9], 6, { solid: i => i === 0 ? 2 : 0, lit: i => i % 3 === 1 });
-    run([M[1], -7.2], [E, north(E)], 8, { solid: i => i === 7 ? 2 : 0, lit: i => i % 4 === 2 });
-    run([E, S], [W, S], 16, { solid: i => i === 0 || i === 15 ? 2 : 0, lit: i => i % 4 === 2 });
-    run([E, north(E)], [E, S], 5, { solid: i => i === 0 || i === 4 ? 1 : 2 }); run([W, S], [W, north(W)], 5, { solid: i => i === 0 || i === 4 ? 1 : 2 });
-
-    // Roof: one sheet that lifts at both ends, wide eaves, white edge.
-    const N = 18, uu = i => lerp(W - 2.2, E + 2.2, i / N), nv = u => north(Math.max(W, Math.min(E, u))) - 1.9, sv = S + 2.2;
-    const P = (u, k, o) => [u, roof(u) + o, k ? sv : nv(u)];
-    for (let i = 0; i < N; i++) { const a = uu(i), c = uu(i + 1);
-      b.pushQuad(0, P(a, 0, .6), P(a, 1, .6), P(c, 1, .6), P(c, 0, .6), METAL, [0, 1, 0]); b.pushQuad(0, P(a, 0, 0), P(c, 0, 0), P(c, 1, 0), P(a, 1, 0), 0xc4c5c1, [0, -1, 0]);
-      for (const k of [0, 1]) b.pushQuad(0, P(a, k, 0), P(a, k, .6), P(c, k, .6), P(c, k, 0), WHITE, [0, 0, k ? 1 : -1]); }
-    for (const [u, s] of [[W - 2.2, -1], [E + 2.2, 1]]) b.pushQuad(0, P(u, 0, 0), P(u, 0, .6), P(u, 1, .6), P(u, 1, 0), WHITE, [s, 0, 0]);
-    for (let i = 1; i < 60; i++) { const u = lerp(W - 2.2, E + 2.2, i / 60); d.pushQuad(0, [u - .05, roof(u) + .65, nv(u)], [u - .05, roof(u) + .65, sv], [u + .05, roof(u) + .65, sv], [u + .05, roof(u) + .65, nv(u)], SEAM, [0, 1, 0]); }
-    for (const [u, w] of [[-20, 3.4], [21, 4.2]]) { addBox(b, u - w, u + w, roof(u), roof(u) + 2.3, -1.5, 3.5, 0xb6bab9); for (let k = 0; k < 4; k++) addBox(d, u - w + .4, u + w - .4, roof(u) + 1 + k * .3, roof(u) + 1.14 + k * .3, -1.56, 3.56, 0x7f888c); }
-
-    // Entrance block on the street: tall glass box in a white frame, doors, canopy and name.
-    const H = F + 12.2, [a, c] = M; ringWall(b, [[a, PORCH], [c, PORCH], [c, -7], [a, -7]], -4, F, BASE);
-    addBox(b, a, a + 1.1, F, H, PORCH, -7, WHITE); addBox(b, c - 1.1, c, F, H, PORCH, -7, WHITE); addBox(b, a, c, H - 2.9, H, PORCH, -4, WHITE, 0, { bottom: true });
-    b.pushQuad(0, [a, F + 8, -4], [a, H, -4], [c, H, -4], [c, F + 8, -4], WHITE, [0, 0, 1]);
-    const z = PORCH + .5; b.pushQuad(GLOW, [a + 1.1, F, z], [a + 1.1, F + 3.3, z], [c - 1.1, F + 3.3, z], [c - 1.1, F, z], LIT, [0, 0, -1]); b.pushQuad(GLASS, [a + 1.1, F + 3.3, z], [a + 1.1, H - 2.9, z], [c - 1.1, H - 2.9, z], [c - 1.1, F + 3.3, z], PANE, [0, 0, -1]);
-    for (let i = 1; i < 6; i++) { const u = lerp(a + 1.1, c - 1.1, i / 6); addBox(i % 2 ? d : b, u - .05, u + .05, F, H - 2.9, z - .14, z, WHITE); } for (const y of [5.4, 7.4]) addBox(d, a + 1.1, c - 1.1, F + y, F + y + .08, z - .1, z, WHITE);
-    for (const u of [-3.1, -.4]) for (const o of [-.07, .07]) addBox(d, u + o - .02, u + o + .02, F + 1, F + 1.8, z - .22, z - .14, DARK);
-    addBox(b, a - 2.2, c + 2.2, F + 3.35, F + 3.75, PORCH - 3.4, z, WHITE, 0, { bottom: true }); for (const u of [a - 1.4, c + 1.4]) tube(b, [[u, -1, PORCH - 2.7], [u, F + 3.4, PORCH - 2.7]], .15, STEEL, { sides: 7 });
-    for (const u of [-4.3, -1.75, .8]) quadDown(b, u - .5, u + .5, PORCH - 2, PORCH - 1.6, F + 3.33, 0xe8e0cc, GLOW);
-    for (let i = 0; i < 3; i++) addBox(b, a - 2.2, c + 2.2, i ? F - .15 * (i + 1) : -1, F - .15 * i, PORCH - 3.6 - .35 * i, i ? PORCH - 3.25 - .35 * i : PORCH, i % 2 ? 0xa39f96 : 0xb0aca2);
-    letters(b, '포항여객선터미널', (x, y) => [-1.75 - x, H - 2.35 + y, PORCH - .06], 1.02, BLUE, [0, 0, -1], GLOW, { gap: 1.13 });
-
-    // Low service wing at the west end.
-    const low = [[W, -5], [-40.4, -4.9], [W - .1, S]]; ringWall(b, low, -4, F + 4.4, PANEL); parapet(b, low, F + 3.9, .5, .3, WHITE, 0x8f9190);
-    const le = edge([-40.4, -4.9], [W, S], 1), lo = le.p(0, 0, 1)[0] < -40.4 ? 1 : -1; for (const s of [3, 7.4, 11.8]) { le.quad(b, s - 1.1, s + 1.1, F + 1.2, F + 2.9, .04 * lo, PANE, GLASS); le.quad(d, s - 1.25, s + 1.25, F + 1.08, F + 1.2, .1 * lo, WHITE); le.quad(d, s - .03, s + .03, F + 1.2, F + 2.9, .08 * lo, WHITE); }
-
-    // Quay side: upper walkway with rail, stair, and a boarding canopy on Y posts.
-    const y2 = F + 4.2, vz = S + 2.6; addBox(b, W + 5, E - 5, y2 - .3, y2, S, vz, PANEL, 0, { bottom: true });
-    for (let i = 0; i <= 10; i++) { const u = lerp(W + 5.3, E - 5.3, i / 10); addBox(b, u - .12, u + .12, -1, y2 - .3, vz - .4, vz - .16, STEEL); }
-    const rl = [[W + 5, S], [W + 5, vz - .05], [E - 5, vz - .05], [E - 5, S]].map(([x, v]) => [x, y2, v]); ribbon(b, rl.map(p => [p[0], y2 + 1.1, p[2]]), .08, STEEL); for (const h of [.25, .5, .8]) ribbon(d, rl.map(p => [p[0], y2 + h, p[2]]), .035, STEEL);
-    for (let i = 0; i <= 40; i++) { const u = lerp(W + 5, E - 5, i / 40); d.pushQuad(0, [u - .025, y2, vz - .05], [u - .025, y2 + 1.1, vz - .05], [u + .025, y2 + 1.1, vz - .05], [u + .025, y2, vz - .05], STEEL, [0, 0, 1]); }
-    const cv = [S + 3.6, S + 9.2]; for (let i = 0; i <= 7; i++) { const u = -24 + i * 7.6, m = (cv[0] + cv[1]) / 2; tube(b, [[u, -3, m], [u, 2.3, m]], .14, WHITE, { sides: 6 }); for (const s of [-1, 1]) ribbon(b, [[u, 2.2, m], [u, 3.55, m + s * 2.2]], .18, WHITE, { across: [1, 0, 0] }); }
-    for (const [v0, v1, h0, h1] of [[cv[0], (cv[0] + cv[1]) / 2, 3.95, 3.45], [(cv[0] + cv[1]) / 2, cv[1], 3.45, 3.95]]) for (const [o, n] of [[.1, 1], [0, -1]]) b.pushQuad(0, [-26, h0 + o, v0], [-26, h1 + o, v1], [31.5, h1 + o, v1], [31.5, h0 + o, v0], n > 0 ? 0x5b7f99 : 0xc4c8c8, [0, n, 0]);
-    for (const v of cv) ribbon(b, [[-26, 4, v], [31.5, 4, v]], .22, WHITE); for (let i = 0; i < 7; i++) quadDown(b, -21 + i * 7.6, -19.6 + i * 7.6, S + 5.1, S + 5.3, 3.55, 0xe8e0cc, GLOW);
-  });
-  return L;
+  const L = createLeveled({ flat: true, matte: { rough: .62, metal: .08 }, emissive: [1, .88, .66], seed: 6 }), { b, d } = L, F0 = .4;
+  for (const R of [WESTB, EASTB, WING]) ringWall(b, grow(R, .25), -3, F0, STONE2);
+  const face = (R, h, quay) => { const list = []; walls(R, e => list.push(e)); for (const [i, e] of list.entries()) {
+    if (quay.includes(i)) { curtain(L, e, F0, h, { floors: 2, bay: 4.2, band: 1.3, pier: .8, out: .35, hex: STONE, glass: PANE, lit: .2, top: 1.6 }); continue; }
+    if (e.len < 5) { panels(L, e, F0, h, { hex: STONE, w: 3, h: 3 }); continue; }
+    punched(L, e, F0, h, h > 7 ? [[1.5, 3.6], [5.8, 7.9]] : [[1.4, 3.3]], { hex: STONE, bay: 3.6, win: 1.9, glass: PANE, lit: .14, w: 3.6, h: 2.4 });
+    if (h > 7) e.bar(b, 0, e.len, 4.5, 4.9, 0, .14, WHITE); } };
+  face(WESTB, H, [4]); face(EASTB, H, [7]); face(WING, 5.6, []);
+  roof(L, WESTB, H, { h: .9, cap: WHITE, hex: 0xcfcec8, w: .4 }); roof(L, EASTB, H, { h: .9, cap: WHITE, hex: 0xcfcec8, w: .4 }); roof(L, WING, 5.6, { h: .6, cap: WHITE, hex: 0xc4c3bd });
+  // Blue glass wedge rising over the east end, and its small porch.
+  { const a = p(655, 452), c = p(735, 392), g = p(662, 372), t = p(590, 372), Y = H + .9; for (const [q0, q1, k] of [[a, c, 0], [c, g, 1]]) b.pushQuad(GLASS, [q0[0], F0 + (k ? H : 0), q0[1]], [q0[0], Y + (k ? 0 : 2.4), q0[1]], [q1[0], Y + (k ? 2.4 : 0), q1[1]], [q1[0], F0 + (k ? H : 0), q1[1]], BLUE);
+    b.pushTri(0, [a[0], Y + 2.4, a[1]], [c[0], Y, c[1]], [t[0], Y, t[1]], 0x7fa3c0, [0, 1, 0]); b.pushTri(0, [a[0], Y + 2.4, a[1]], [t[0], Y, t[1]], [a[0], Y, a[1]], WHITE); const r = [p(668, 470), p(742, 446), p(748, 470), p(676, 502)]; prism(b, r, 3.4, 3.8, BLUE, { under: true }); for (const q of [r[1], r[2]]) tube(b, [[q[0], -1, q[1]], [q[0], 3.4, q[1]]], .13, STEEL, { sides: 6 }); const e = edge(a, c, 1); for (const y of [2.8, 5.4, 8]) ribbon(d, [e.p(.1, y, .05), e.p(e.len - .1, y, .05), ], .1, WHITE); for (let s = 1.4; s < e.len; s += 1.6) for (const o of [-.05, .05]) ribbon(d, [e.p(s, F0, o), e.p(s, H, o)], .07, WHITE, { across: [e.dx, 0, e.dz] }); }
+  // Barrel vault: straight foot walls, metal half pipe with seams, glazed ends.
+  const V = (u, a, r = HW) => { const [x, z] = VAULT(u, Math.cos(a) * r); return [x, 8.6 + Math.sin(a) * r * 1.06, z]; }, K = 14, U0 = -1.2, U1 = LEN + 1;
+  for (let k = 0; k < K; k++) { const a = Math.PI * k / K, c = Math.PI * (k + 1) / K, m = (a + c) / 2, n = [0, 1, 2].map(i => V(0, m)[i] - [VAULT(0, 0)[0], 8.6, VAULT(0, 0)[1]][i]), l = Math.hypot(...n); for (let j = 0; j < 4; j++) { const u = U0 + (U1 - U0) * j / 4, v = U0 + (U1 - U0) * (j + 1) / 4; b.pushQuad(0, V(u, a), V(u, c), V(v, c), V(v, a), shade(METAL, .94 + ((k * 3 + j * 5) % 4) * .03), n.map(x => x / l)); } b.pushQuad(0, V(U0 + .1, a, HW - .3), V(U0 + .1, c, HW - .3), V(U1 - .1, c, HW - .3), V(U1 - .1, a, HW - .3), 0x9a958a, n.map(x => -x / l)); for (const u of [U0, U1]) b.pushQuad(0, V(u, a), V(u, c), V(u, c, HW - .5), V(u, a, HW - .5), WHITE); }
+  for (let j = 1; j < 18; j++) { const u = U0 + (U1 - U0) * j / 18; for (let k = 0; k < K; k += 2) ribbon(d, [V(u, Math.PI * k / K, HW + .04), V(u, Math.PI * (k + 1) / K, HW + .05), V(u, Math.PI * (k + 2) / K, HW + .04)], .09, SEAM, { across: [Math.cos(A), 0, Math.sin(A)] }); }
+  for (const s of [-1, 1]) { const q0 = VAULT(U0, s * HW), q1 = VAULT(U1, s * HW), e = edge(s > 0 ? q1 : q0, s > 0 ? q0 : q1, 1); for (const o of [0]) { e.quad(b, 0, e.len, -3, 8.6, o, STONE); } }
+  // Ends set back: tall glass, a fan of bars and the doors.
+  for (const [u, s] of [[.6, -1], [LEN - .8, 1]]) { const w = HW - .4, P = (v, y, o = 0) => { const [x, z] = VAULT(u + s * o, v); return [x, y, z]; }; b.pushQuad(GLASS, P(-w, F0), P(-w, 8.6), P(w, 8.6), P(w, F0), PANE); for (let k = 0; k < K; k++) { const g = a => P(Math.cos(a) * w, 8.6 + Math.sin(a) * w * 1.06); b.pushTri(GLASS, P(0, 8.6), g(Math.PI * k / K), g(Math.PI * (k + 1) / K), PANE); } b.pushQuad(GLOW, P(-w + .3, F0 + .1, .04), P(-w + .3, 3.5, .04), P(w - .3, 3.5, .04), P(w - .3, F0 + .1, .04), 0xa9a898);
+    const bar = (k, v0, y0, v1, y1, t, hex) => { const l = Math.hypot(v1 - v0, y1 - y0) || 1, a = (y1 - y0) / l * t, c = -(v1 - v0) / l * t; k.pushQuad(0, P(v0 - a, y0 - c, .1), P(v1 - a, y1 - c, .1), P(v1 + a, y1 + c, .1), P(v0 + a, y0 + c, .1), hex); };
+    for (const y of [3.7, 6.1, 8.6]) bar(b, -w, y, w, y, .12, WHITE); for (const v of [-3.3, -1.1, 1.1, 3.3]) bar(b, v, F0, v, 8.6 + Math.sqrt(w * w - v * v) * 1.06, .08, WHITE); for (const v of [-2.2, 0, 2.2]) bar(d, v, F0, v, 3.6, .05, DARK); for (const v of [-.35, .35]) bar(d, v, 1.1, v, 2, .03, STEEL);
+    prism(b, [VAULT(u + s * .2, -4.4), VAULT(u + s * 4.6, -4.4), VAULT(u + s * 4.6, 4.4), VAULT(u + s * .2, 4.4)], -2, .28, 0xaaa599); }
+  // Name over the street end.
+  { const s = -1, T = { pushQuad: (k, ...r) => b.pushQuad(k, ...r.slice(0, 4).map(([x, y, z]) => { const [X, Z] = VAULT(U0 + s * z, x); return [X, y, Z]; }), r[4]) }; letters(T, '포항', 0, 9.6, .12, 1.5, 0xe9e6da, GLOW, { gap: 1.2, w: .12 }); }
+  // Quay canopies: tilted blue glass on steel posts.
+  for (const [r, y] of [[[p(82, 452), p(258, 492), p(246, 524), p(76, 488)], 3.6], [[p(350, 520), p(470, 545), p(462, 574), p(340, 548)], 3.6], [[p(470, 548), p(584, 566), p(574, 620), p(478, 606)], 3.4], [[p(574, 624), p(704, 650), p(698, 682), p(566, 654)], 3.2]]) {
+    const G = r.map(([x, z], i) => [x, y + (i > 1 ? .5 : 0), z]); b.pushQuad(GLASS, ...G, 0x6d93ad, [0, 1, 0]); const m = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t);
+    for (let i = 0; i <= 8; i++) ribbon(i % 4 ? d : b, [m(G[0], G[1], i / 8), m(G[3], G[2], i / 8)].map(q => [q[0], q[1] + .03, q[2]]), .1, 0xd0d4d4, { across: [1, 0, 0] }); for (const [a, c] of [[G[0], G[1]], [G[3], G[2]]]) { ribbon(b, [a, c], .22, 0xc3c8c9); for (const t of [.02, .34, .66, .98]) { const q = m(a, c, t); tube(b, [[q[0], -1.5, q[2]], q], .08, STEEL, { sides: 5 }); } } }
+  // Roof fittings.
+  { const G = frame(...p(170, 385), .24), Q = frame(...p(560, 450), .24); plant(L, G, -9, 4, 2.4, 1.6, H, 1.6); plant(L, G, -5.5, 4.4, 2, 1.6, H, 1.4); plant(L, Q, 5, 8.6, 3, 1.8, H, 1.6); plant(L, Q, 14, -9, 3.2, 2.4, H, 1.9); prism(b, [Q(7, -4), Q(13.5, -4), Q(13.5, 1), Q(7, 1)], H, H + 2.3, STONE, { top: WHITE }); }
+  L.info = { top: 8.6 + HW * 1.06 }; return L;
 }
-const r2 = (u, v) => at(FRAME, [u, v]);
-export const SITE = { at: ringLatLon(36.0520, 129.3790, [[-16, 52]])[0], er: 30, dem: 5.7, ring: [[-42, -7], [-35, -15.5], [-10, -10], [-10, -20.5], [6, -20.5], [6, -9], [40.5, -15.6], [40.5, 21], [-35, 21]].map(p => r2(...p)), h: 14.2, r: 46, near: 1400, night: 1,
-  coll: [{ pts: [[W, -13.4], [-6.9, -7.9], [3.4, -7.2], [E, -13.2], [E, S], [W, S]].map(p => r2(...p)), h: 9.3 }, { pts: [[-6.9, -15.4], [3.4, -15.4], [3.4, -7], [-6.9, -7]].map(p => r2(...p)), h: 12.6 }, { pts: [[W, -5], [-40.4, -4.9], [W, S]].map(p => r2(...p)), h: 4.8 }],
-  notes: 'Two floors, 2,916 m2 and the address from https://pohang.mof.go.kr/ko/page.do?menuIdx=2743, outline from OpenStreetMap (ODbL). Heights, roof curve, glazing, walkway, boarding canopy, letters and colours are estimated.',
-  note: '바다 한가운데로 잘못 놓여 있던 포항 여객선터미널이 항구동 부두의 실제 자리로 옮겨지고, 꺾인 유리 정면과 양 끝이 들린 지붕, 부두 쪽 승선 지붕이 보입니다.' };

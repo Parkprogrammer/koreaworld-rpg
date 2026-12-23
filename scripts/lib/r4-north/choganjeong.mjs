@@ -1,8 +1,8 @@
 // Choganjeong pavilion, Yongmun, Yecheon. Published (dh.aks.ac.kr heritage wiki, encykorea.aks.ac.kr
 // E0056934): rebuilt 1739; three bays by two under a double-eaved hipped and gabled roof, on a stacked
 // stone base over bedrock at a bend of the stream; two heated rooms at the front left, open floor
-// round them, rails on all four sides. The pavilion and the two houses beside it stand on their
-// OpenStreetMap outlines (ODbL). Estimated: which long side is the front, all heights and bay widths,
+// round them, rails on all four sides. The pavilion's turn is that of its OpenStreetMap outline
+// (ODbL); its place and the L of two houses beside it follow an aerial view. Estimated: which long side is the front, all heights and bay widths,
 // rock and base shapes, the four-post gate, walls and pines. The stream itself is left to the map.
 // Local frame: x north-north-east, z east-south-east (the gate side); y = 0 at 170 m.
 import { createLeveled, addBox, addPolyFrustum, addKoreanPine, edge } from '../leveled-kit.mjs';
@@ -10,6 +10,7 @@ import { C, giwaRoof, balustrade, steps, tone, masonry, outEdges, body, rock, no
 import { place, tileWall, wing, room, board, line } from './parts.mjs';
 
 export const RY = 1.196;
+export const HOUSE = { bar: { x: 5.2, z: 10.6, ry: -.315 }, wing: { x: 8.7, z: 18.7, ry: -.315 - Math.PI / 2 } };
 export function build() {
   const L = createLeveled({ flat: true, matte: { rough: .86, metal: 0 }, emissive: [.95, .74, .44], seed: 6 }), { b, d } = L, W = tone(C.wood, .92), n = noise(8);
   place(L, { ry: RY }, () => {
@@ -42,11 +43,11 @@ export function build() {
       wing(L, 1.75, 1.15, 2.42, .85, { kind: 'matbae', nu: 2, wx: 1.25, wz: .5, gap: .42, ribW: .08, rafters: .5, rafterR: .045, lift: .16 }); });
     steps(b, .35, 1.95, 9.22, 11.3, -.6, 1.9, 7, 0xa39b8c); for (const x of [.2, 2.1]) b.pushQuad(0, [x, -.8, 9.2], [x, -.8, 11.4], [x, .1, 11.4], [x, 1.9, 9.2], 0x938b7d);
     // Pines leaning over the roof from the rock.
-    addKoreanPine(b, { x: 8.6, z: -4.2, y: -.6, scale: 1.55, leanX: .4, leanZ: -.7, seed: 5, detail: 'medium' }); addKoreanPine(b, { x: 8.6, z: 5.6, y: -.8, scale: 1.75, leanX: .7, leanZ: .4, seed: 11, detail: 'low' });
+    addKoreanPine(b, { x: 8.6, z: -4.2, y: -.6, scale: 1.55, leanX: .4, leanZ: -.7, seed: 5, detail: 'low' }); addKoreanPine(b, { x: 8.6, z: 5.6, y: -.8, scale: 1.75, leanX: .7, leanZ: .4, seed: 11, detail: 'low' });
   });
-  // Houses beside the pavilion on their mapped outlines, world axes from here on.
-  place(L, { x: 9.3, z: 10.9, ry: -.2705 }, () => { const y = .15; room(L, { bays: 5, w: 12.2, z: 3.5, y, deep: -2.6, h: 2.3, out: [.5, .7], sides: { front: ['door', 'plank', 'door', 'door', 'plaster'], back: ['window', 'plaster', 'window', 'plaster', 'plaster'], left: 'plaster', right: 'window' } }); wing(L, 7.1, 2.75, y + 2.25, 1.8, { kind: 'paljak', nu: 4, g: .42, wx: 6.1, wz: 1.75, gap: .66, rafters: 1.2 }); });
-  place(L, { x: 8.3, z: 21.7, ry: RY + Math.PI }, () => { const y = -.05; room(L, { bays: 4, w: 9.3, z: 2.7, y, deep: -2.4, h: 2.2, out: [.3, .5], sides: { front: ['door', 'door', 'open', 'none'], back: ['plaster', 'window', 'plank', 'plaster'], left: 'plaster', right: 'plaster' } }); wing(L, 5.3, 2.1, y + 2.15, 1.35, { kind: 'matbae', nu: 2, wx: 4.65, wz: 1.35 }); });
-  place(L, { x: 2.9, z: 23.4, ry: RY + Math.PI / 2 }, () => { const y = -.05; room(L, { bays: 2, w: 4.6, z: 2.6, y, deep: -2.4, h: 2.1, out: [.3, .5], sides: { front: ['door', 'plank'], back: 'plaster', left: 'none', right: 'plaster' } }); wing(L, 2.9, 2, y + 2.05, 1.25, { kind: 'matbae', nu: 2, wx: 2.35, wz: 1.3 }); });
+  // Houses beside the pavilion where the aerial view shows them: a long bar and a wing that
+  // meet in an L round a yard on the south-west side. World axes from here on.
+  place(L, HOUSE.bar, () => { const y = .15; room(L, { bays: 6, w: 14.4, z: 3.3, y, deep: -2.6, h: 2.3, out: [.5, .7], sides: { front: ['door', 'plank', 'door', 'door', 'door', 'plaster'], back: ['window', 'plaster', 'window', 'plaster', 'window', 'plaster'], left: 'plaster', right: 'window' } }); wing(L, 8.1, 2.6, y + 2.25, 1.7, { kind: 'paljak', nu: 3, g: .42, wx: 7.2, wz: 1.65, gap: .8, rafters: 1.3 }); });
+  place(L, HOUSE.wing, () => { const y = -.05; room(L, { bays: 4, w: 9.3, z: 2.8, y, deep: -2.4, h: 2.2, out: [.3, .5], sides: { front: ['door', 'door', 'open', 'none'], back: ['plaster', 'window', 'plank', 'plaster'], left: 'plaster', right: 'plaster' } }); wing(L, 5.3, 2.2, y + 2.15, 1.4, { kind: 'matbae', nu: 2, wx: 4.65, wz: 1.4 }); });
   return L;
 }

@@ -15,5 +15,5 @@
     129.42933,
     35.51995
   ],
-  "notes": "Footprint: OpenStreetMap contributors (ODbL). Heights 34.5 m and 41 m from the same map data. Floor counts, facade grid, canopy, helipad place, the bridges between the two buildings and colours are estimated."
+  "notes": "Original geometry by scripts/gen-ulsan-details.mjs. Outline and roof form compared by eye with public aerial imagery (no image stored). Outlines from OpenStreetMap contributors (ODbL). Estimated: heights of the west and south blocks, facades, entrances."
 }

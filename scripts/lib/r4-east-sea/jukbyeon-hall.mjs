@@ -1,81 +1,68 @@
-// Fish auction hall of Jukbyeon harbour, Uljin. Plan 86 x 18.5 m, bearing and 7 m height: OpenStreetMap footprint of
-// the long low building at the inner corner of the harbour (ODbL), made 2 m narrower and moved 2 m toward the yard
-// because the mapped street runs along its north side. That it is the auction hall is inferred from its shape and place. Estimated: steel shed form, bays,
-// shutters, office block, crab panel, crates, tanks, drying racks, lettering, colours.
-import { createLeveled, addBox, addPolyFrustum, addStrut, ribbon, edge, GLASS, GLOW } from '../leveled-kit.mjs';
-import { place, win, rail, south, north, east, west, plate, write, lamp, hash } from './common.mjs';
+// Long market building at the inner corner of Jukbyeon harbour, Uljin. Plan 86 x 18.5 m, bearing and 7 m height:
+// OpenStreetMap footprint (ODbL), made 2 m narrower and moved 2 m toward the yard because the mapped street runs along
+// its north side. Flat green roof, white coping, awning along the yard side and roof tanks: aerial imagery (viewed only).
+// That it is the harbour's fish hall is inferred from its shape and place.
+// Estimated: two storeys, bays, shutters, windows, crates, tanks, drying racks, lettering, wall colours.
+import { createLeveled, addBox, addPolyFrustum, addStrut, ribbon, lathe, GLASS, GLOW } from '../leveled-kit.mjs';
+import { place, win, rail, south, north, east, west, plate, write, lamp, hash, mix } from './common.mjs';
 
-const W = 0xd0cfc9, CLAD = 0xb9c1c3, CLAD2 = 0x99a4a8, ROOF = 0x54788f, ROOF2 = 0x486a80, CON = 0x9a988f, FLOOR = 0x85857f, ST = 0x6d797e, BLUE = 0x2f5f84, G = 0x48616d;
+const W = 0xcfccc2, W2 = 0xbfbcb1, BAND = 0x5d7f90, CON = 0x9a988f, FLOOR = 0x82827c, ST = 0x6d797e, G = 0x48616d, GREEN = 0x37713e, GREEN2 = 0x447d49, SHUT = 0x9fa9ac;
 export const FRAME = { ry: .5521 };
-const X0 = -42.6, XM = 27.5, X1 = 42.6, Z = 8.3, EV = 5, RG = 6.75, N = 11, BW = (XM - X0) / N;
-const rY = z => EV + (RG - EV) * (1 - Math.abs(z) / (Z + .9));
+const X0 = -42.6, X1 = 42.6, Z = 8.3, H1 = 3.7, H = 6.9, N = 16, BW = (X1 - X0) / N, OPEN = new Set([1, 2, 5, 6, 9, 12]);
 
 export function build() {
-  const L = createLeveled({ flat: true, matte: { rough: .7 }, emissive: [.95, .95, .86], seed: 16 }), { b, d } = L;
+  const L = createLeveled({ flat: true, matte: { rough: .8 }, emissive: [.95, .95, .86], seed: 16 }), { b, d } = L;
   place(L, FRAME, () => {
-    // Raised floor with a kerb and painted sale lanes.
-    plate(b, X0, X1, -3, .12, -Z, Z, CON, false); b.pushQuad(0, [X0 + .3, .13, -Z + .4], [XM, .13, -Z + .4], [XM, .13, Z - .4], [X0 + .3, .13, Z - .4], FLOOR, [0, 1, 0]);
-    for (const z of [-5.6, -1.4, 1.4, 5.6]) b.pushQuad(0, [X0 + 1, .142, z - .06], [XM - 1, .142, z - .06], [XM - 1, .142, z + .06], [X0 + 1, .142, z + .06], 0xc2a748, [0, 1, 0]);
-    for (const z of [-3.5, 3.5]) d.pushQuad(0, [X0 + 1, .141, z - .15], [XM - 1, .141, z - .15], [XM - 1, .141, z + .15], [X0 + 1, .141, z + .15], 0x4c4f4d, [0, 1, 0]);
-    // Loading apron on the yard side and steps to the office door.
-    plate(b, X0, XM, -3, .02, Z, Z + 1.5, 0xa3a198, false); for (let k = 0; k < 6; k++) plate(b, XM + .3, XM + 7.5, -3, .1 - k * .2, Z + k * .24, Z + (k + 1) * .24, k % 2 ? CON : 0xa9a79e, false);
-    // Steel frames: columns, eave ties, sloped rafters with a web of struts.
-    for (let k = 0; k <= N; k++) {
-      const x = X0 + .15 + (XM - X0 - .3) * k / N;
-      for (const s of [-1, 1]) { addBox(b, x - .14, x + .14, .12, EV, s * (Z - .15) - .16, s * (Z - .15) + .16, ST); addBox(b, x - .24, x + .24, .12, 1, s * (Z - .15) - .26, s * (Z - .15) + .26, k % 2 ? 0xbd9f3a : 0x3c3f3e); addStrut(b, [x, EV - .1, s * Z], [x, RG - .25, 0], .1, ST); addStrut(d, [x, EV - .15, s * 5.2], [x, rY(5.2) - .15, s * 3.4], .04, ST); addStrut(d, [x, EV - .15, s * 1.8], [x, rY(1.8) - .15, s * 3.4], .04, ST); }
-      addStrut(b, [x, EV - .15, -Z], [x, EV - .15, Z], .06, ST);
+    plate(b, X0 - .1, X1 + .1, -3, .1, -Z - .1, Z + .1, CON, false);
+    plate(b, X0, X1, -3, .04, Z, Z + 1.6, 0xa3a198, false);
+    const fs = south(X0, X1, Z), fn = north(X0, X1, -Z), fe = east(-Z, Z, X1), fw = west(-Z, Z, X0);
+    // Upper floor walls in slightly different panels, darker by the ground.
+    for (const [e, s] of [[fs, 0], [fn, 1]]) for (let k = 0; k < N; k++) {
+      const a = k * BW, tone = mix(W, W2, hash(k, s, 3) * .6);
+      e.quad(b, a, a + BW, H1, H, 0, tone); e.quad(b, a + BW - .2, a + BW + .2 * (k < N - 1), .1, H, .05, W2);
+      if (s) { e.quad(b, a, a + BW, .1, H1, 0, tone); e.quad(b, a, a + BW, .1, .7, .015, 0x9c9789); if (k % 3 !== 1) win(L, e, a + 1.5, 1.4, 2.2, 1.3, { bars: [1, 0] }); else { e.quad(b, a + 1.7, a + 2.9, .1, 2.3, .03, 0x6d7a80); e.quad(d, a + 1.8, a + 2.8, 1.2, 2.1, .05, G, GLASS); } }
+      win(L, e, a + 1, H1 + 1.05, BW - 2, 1.35, { bars: [2, 0], glow: hash(k, s, 5) > .8 });
+      if (hash(k, s, 8) > .62) { const x = X0 + a + .8, z = s ? -Z - .3 : Z + .3; addBox(d, s ? -x - .4 : x - .4, s ? -x + .4 : x + .4, H1 + .3, H1 + .85, z - .22, z + .22, 0xc4c5c0); }
     }
-    // Long sides: clad band over open bays, shutters in different positions, low splash wall.
-    for (const [e, s] of [[south(X0, XM, Z), 1], [north(X0, XM, -Z), -1]]) {
-      e.quad(b, 0, e.len, 3.75, EV + .1, .02, CLAD); e.quad(b, 0, e.len, 3.75, 4, .035, BLUE); e.quad(b, 0, e.len, 3.75, EV + .1, -.06, 0x8f989b);
-      for (let q = .5; q < e.len; q += .5) e.quad(d, q, q + .05, 4, EV + .1, .03, CLAD2);
-      for (let k = 0; k < N; k++) {
-        const a = k * BW + .28, c = (k + 1) * BW - .28, h = hash(k, s, 5), low = h < .28 ? .15 : h < .6 ? 3.1 : 3.55;
-        e.bar(b, a, c, 3.45, 3.75, -.2, .12, CLAD2); e.quad(b, a, c, low, 3.45, -.06, 0x9fa9ac); for (let y = low + .1; y < 3.45; y += .3) e.quad(d, a, c, y, y + .04, -.045, 0x828d91);
-        if (low > 1 && k % 3 === 1) { e.quad(b, a, a + 1.7, .12, .95, -.1, W); }
-      }
+    for (const e of [fs, fn]) { e.bar(b, 0, e.len, H1 - .12, H1 + .16, 0, .1, BAND); for (let k = 0; k <= N; k += 4) { const s = Math.min(e.len - .15, Math.max(.15, k * BW + .3)); ribbon(d, [e.p(s, .2, .14), e.p(s, H, .14)], .1, SHUT, { across: [e.dx, 0, e.dz] }); } }
+    // Yard side ground floor: open sale bays, half or fully closed shutters, shop glass.
+    for (let k = 0; k < N; k++) {
+      const a = k * BW + .28, c = (k + 1) * BW - .28, open = OPEN.has(k), shop = k > 12;
+      fs.quad(b, a, c, 3.2, H1 - .12, -.02, 0x8b969a);
+      if (open) { // a room 9 m deep behind the bay
+        const x0 = X0 + k * BW, x1 = x0 + BW; b.pushQuad(0, [x0, .12, Z], [x1, .12, Z], [x1, .12, -.8], [x0, .12, -.8], FLOOR, [0, 1, 0]); b.pushQuad(0, [x0, .12, -.8], [x1, .12, -.8], [x1, H1, -.8], [x0, H1, -.8], 0xb4b2a8, [0, 0, 1]);
+        for (const [x, n, s] of [[x0, 1, !OPEN.has(k - 1)], [x1, -1, !OPEN.has(k + 1)]]) if (s) b.pushQuad(0, [x, .12, -.8], [x, .12, Z], [x, H1, Z], [x, H1, -.8], 0xa9a79d, [n, 0, 0]);
+        b.pushQuad(0, [x0, H1 - .02, -.8], [x1, H1 - .02, -.8], [x1, H1 - .02, Z], [x0, H1 - .02, Z], 0x9a9a92, [0, -1, 0]); addBox(b, x0 + BW / 2 - .7, x0 + BW / 2 + .7, 3.1, 3.2, 3, 3.2, 0xc9cbbd, GLOW);
+        b.pushQuad(0, [x0 + .4, .13, 5.6], [x1 - .4, .13, 5.6], [x1 - .4, .13, 5.72], [x0 + .4, .13, 5.72], 0xb59b45, [0, 1, 0]);
+      } else if (shop) { fs.quad(b, a, c, .1, .6, 0, 0x8f8b80); fs.quad(b, a, c, .6, 3.2, -.05, k === 14 ? 0x73756b : G, k === 14 ? GLOW : GLASS); for (let i = 0; i <= 4; i++) { const s = a + (c - a) * i / 4; fs.quad(i % 2 ? d : b, s - .05, s + .05, .1, 3.2, .03, 0xc3c7c6); } fs.quad(b, a, c, 2.45, 2.53, .03, 0xc3c7c6); }
+      else { fs.quad(b, a, c, .1, 3.2, -.05, SHUT); for (let y = .35; y < 3.2; y += .26) fs.quad(d, a, c, y, y + .04, -.035, 0x828d91); fs.quad(d, a + 2, a + 2.4, .5, .62, -.02, 0x3f4649); }
     }
-    // Ends: gable walls. West one has two tall openings.
-    { const w = west(-Z, Z, X0), g = (e, x, n) => { b.pushTri(0, [x, EV, -Z - .85], [x, RG - .05, 0], [x, EV, Z + .85], CLAD, [n, 0, 0]); };
-      w.quad(b, 0, w.len, 3.9, EV, 0, CLAD); for (const [a, c] of [[0, 1.2], [7.1, 9.5], [15.4, 16.6]]) w.quad(b, a, c, .12, 3.9, 0, CLAD); w.quad(b, 0, w.len, 3.75, 4, .02, BLUE); g(w, X0, -1);
-      write(b, w, '죽변항', { s: w.len / 2 - 2.35, y: 4.35, size: 1.35, o: .06, hex: BLUE, w: .07 }); for (const s of [1.2, 6.95, 9.5, 15.25]) w.bar(b, s, s + .15, .12, 3.9, 0, .1, 0xbd9f3a); for (let q = .4; q < w.len; q += .45) d.pushQuad(0, w.p(q, 4, .012), w.p(q, Math.min(rY(q - Z) - .1, 6.5), .012), w.p(q + .05, Math.min(rY(q - Z) - .1, 6.5), .012), w.p(q + .05, 4, .012), CLAD2, [-1, 0, 0]); }
-    // Sheet roof with rooflights, ridge vents and gutters.
-    const R0 = X0 - .7, R1 = XM + .02, ze = Z + .9;
-    for (const s of [1, -1]) {
-      b.pushQuad(0, [R0, EV, s * ze], [R1, EV, s * ze], [R1, RG, 0], [R0, RG, 0], ROOF, [0, ze, s * (RG - EV)]); b.pushQuad(0, [R0, EV - .1, s * ze], [R1, EV - .1, s * ze], [R1, RG - .1, 0], [R0, RG - .1, 0], 0xa3a7a4, [0, -ze, -s * (RG - EV)]);
-      addBox(b, R0, R1, EV - .16, EV + .06, s * ze - .09, s * ze + .09, CLAD2);
-      for (let k = 0; k < N; k++) { const x = X0 + (k + .5) * BW, f = t => [EV + (RG - EV) * t + .035, s * ze * (1 - t)], [ya, za] = f(.2), [yb, zb] = f(.78); b.pushQuad(0, [x - .55, ya, za], [x + .55, ya, za], [x + .55, yb, zb], [x - .55, yb, zb], 0xa9bcc0, [0, ze, s * (RG - EV)]); }
-      for (let x = R0 + .7; x < R1; x += .7) d.pushQuad(0, [x, EV + .03, s * ze], [x + .06, EV + .03, s * ze], [x + .06, RG + .03, 0], [x, RG + .03, 0], ROOF2, [0, ze, s * (RG - EV)]);
-      for (let k = 0; k <= N; k += 2) ribbon(d, [[X0 + .1 + (XM - X0 - .2) * k / N, EV - .1, s * (Z + .1)], [X0 + .1 + (XM - X0 - .2) * k / N, .1, s * (Z + .1)]], .12, CLAD2, { across: [1, 0, 0] });
-    }
-    b.pushQuad(0, [R0 - .01, EV - .1, ze], [R0 - .01, EV + .02, ze], [R0 - .01, RG + .02, 0], [R0 - .01, RG - .16, 0], BLUE, [-1, 0, 0]); b.pushQuad(0, [R0 - .01, EV - .1, -ze], [R0 - .01, EV + .02, -ze], [R0 - .01, RG + .02, 0], [R0 - .01, RG - .16, 0], BLUE, [-1, 0, 0]);
-    addBox(b, R0, R1, RG - .05, RG + .08, -.35, .35, ROOF2); for (let k = 1; k < N; k += 2) { const x = X0 + k * BW; addBox(b, x - 1.1, x + 1.1, RG, RG + .55, -.5, .5, CLAD); addBox(b, x - 1.25, x + 1.25, RG + .55, RG + .65, -.75, .75, ROOF2); }
-    // Working lights under the rafters.
-    for (let k = 0; k < N; k++) for (const z of k % 2 ? [-3.5, 3.5] : [0]) addBox(b, X0 + (k + .5) * BW - .75, X0 + (k + .5) * BW + .75, 4.62, 4.72, z - .1, z + .1, 0xc3c5b8, GLOW);
-    // Office block: two storeys, stair window, outside sign and a roof rail.
-    const H = 7.4, fs = south(XM, X1, Z), fn = north(XM, X1, -Z), fe = east(-Z, Z, X1), fw = west(-Z, Z, XM);
-    for (const e of [fs, fn, fe]) { e.quad(b, 0, e.len, .12, H, 0, W); e.quad(b, 0, e.len, .12, .75, .02, CON); e.bar(b, 0, e === fs ? 8.4 : e.len, 3.62, 3.82, 0, .08, BLUE); }
-    fw.quad(b, 0, fw.len, .12, H, 0, W); b.pushQuad(0, [XM, H - .5, -Z], [X1, H - .5, -Z], [X1, H - .5, Z], [XM, H - .5, Z], 0xa3a198, [0, 1, 0]);
-    for (const e of [fs, fn, fe, fw]) e.bar(b, 0, e.len, H - .1, H + .1, -.25, .1, W);
-    for (const [e, ss] of [[fs, [.9, 4.4]], [fn, [1, 4.6, 8.2, 11.8]], [fe, [1.2, 5.4, 9.6, 13.8]]]) for (const [i, s] of ss.entries()) { win(L, e, s, 4.75, 2.3, 1.45, { bars: [1, 0], glow: i === 1 }); if (e !== fs) win(L, e, s, 1.35, 2.3, 1.45, { bars: [1, 0] }); }
-    fs.quad(b, .8, 7, .3, 3, .03, G, GLASS); for (const s of [.8, 2.35, 3.9, 5.45, 6.95]) fs.quad(b, s - .05, s + .05, .3, 3, .06, 0xc3c7c6); fs.quad(b, .8, 7, 2.35, 2.43, .06, 0xc3c7c6); fs.quad(b, 2.4, 5.4, .3, 2.35, .045, 0x73756b, GLOW); fs.bar(b, .4, 7.4, 3.05, 3.25, 0, 1.5, BLUE);
-    // Painted snow crab panel on the blank bay by the yard.
-    { const cx = 11.4, cy = 5.35, C = 0xb4532f, o = .07; fs.quad(b, 8.5, 14.3, 1, 6.9, .03, 0xc9d3d6); for (const [a, c, p, q] of [[8.4, 14.4, .9, 1], [8.4, 14.4, 6.9, 7], [8.4, 8.5, 1, 6.9], [14.3, 14.4, 1, 6.9]]) fs.quad(b, a, c, p, q, .06, BLUE);
-      const P = (x, y) => fs.p(cx + x, cy - 1 + y, o), out = [0, 0, 1], line = (p, w0, w1) => { for (let i = 0; i + 1 < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[i + 1], l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l, ny = (x1 - x0) / l, a = w0 + (w1 - w0) * i / (p.length - 1), c = w0 + (w1 - w0) * (i + 1) / (p.length - 1); b.pushQuad(0, P(x0 + nx * a, y0 + ny * a), P(x1 + nx * c, y1 + ny * c), P(x1 - nx * c, y1 - ny * c), P(x0 - nx * a, y0 - ny * a), C, out); } };
-      for (let k = 0; k < 14; k++) { const f = j => { const a = j / 7 * Math.PI, r = 1 + .12 * Math.sin(a); return P(Math.cos(a) * .88 * r, Math.sin(a) * .74 * (Math.sin(a) > 0 ? .85 : 1.05)); }; b.pushTri(0, P(0, 0), f(k), f(k + 1), C, out); }
-      for (const s of [-1, 1]) { for (const [a, m, t] of [[.35, [1.75, 1.15], [2.5, .3]], [.1, [1.95, .5], [2.65, -.55]], [-.15, [1.9, -.15], [2.45, -1.3]], [-.4, [1.6, -.75], [1.85, -1.95]]]) line([[s * .7, a], [s * m[0], m[1]], [s * t[0], t[1]]], .13, .035); line([[s * .55, .5], [s * 1.25, 1.5], [s * .75, 2.05]], .13, .12); line([[s * .8, 2], [s * .45, 2.45]], .14, .03); line([[s * .75, 2], [s * .8, 2.5]], .1, .03); for (const q of [0]) fs.quad(b, cx + s * .28 - .07, cx + s * .28 + .07, cy - .6, cy - .44, .085, 0x2c2a28); } }
-    write(b, fs, '죽변항', { s: 9.75, y: 1.35, size: 1, o: .06, hex: BLUE, w: .065 });
-    addBox(b, 31, 34, H - .5, H + .9, -4, -1.6, 0xb9bcb8); addBox(b, 37, 40, H - .5, H + 1.6, 1, 4, CLAD); plate(b, 36.8, 40.2, H + 1.6, H + 1.75, .8, 4.2, W); rail(L, [[XM + .3, H + .1, Z - .2], [X1 - .2, H + .1, Z - .2], [X1 - .2, H + .1, -Z + .2], [XM + .3, H + .1, -Z + .2]], { h: .8, hex: ST, gap: 3 });
-    // Catch on the floor: rows of crates, round tubs, live tanks, weighing scale.
-    const COL = [0x3a6f96, 0xb99a3b, 0x9d4a35, 0xc4c6c1, 0x3f7a68];
-    for (let k = 0; k < 24; k++) { const x = X0 + 2.5 + (k % 12) * 4.9 + hash(k) * .8, z = k < 12 ? 3.4 : -3.5; if (Math.abs(x - 6) < 4 && z < 0) continue; const n = 1 + Math.floor(hash(k, 3) * 3); for (let i = 0; i < 2; i++) for (let j = 0; j < (i ? Math.max(1, n - 1) : n); j++) { const y = .14 + j * .3, q = x + i * .92, c = COL[Math.floor(hash(k, i, 9) * 5)]; addBox(k % 2 && i ? d : b, q, q + .85, y, y + .27, z - .3, z + .3, c, 0, { bottom: false }); if (j === (i ? Math.max(1, n - 1) : n) - 1) d.pushQuad(0, [q + .06, y + .275, z - .24], [q + .79, y + .275, z - .24], [q + .79, y + .275, z + .24], [q + .06, y + .275, z + .24], hash(k, i) > .5 ? 0x8f9ba0 : 0xa8634a, [0, 1, 0]); } }
-    for (let k = 0; k < 9; k++) { const x = -26 + k * 2.1; addPolyFrustum(k % 2 ? d : b, { cx: x, cz: 0, y0: .13, y1: .62, r0: .42, r1: .55, sides: 9, hex: 0x9b3f2e, capTop: false }); addPolyFrustum(k % 2 ? d : b, { cx: x, cz: 0, y0: .4, y1: .5, r0: .5, r1: .5, sides: 9, hex: k % 3 ? 0x7f9296 : 0xa8634a }); }
-    for (const x of [2.5, 5.5, 8.5]) { plate(b, x, x + 2.6, .13, 1, -7.6, -5.9, 0x5a7f93); b.pushQuad(0, [x + .1, 1.01, -7.5], [x + 2.5, 1.01, -7.5], [x + 2.5, 1.01, -6], [x + .1, 1.01, -6], 0x6e9292, [0, 1, 0]); addStrut(d, [x + .4, 1, -7.55], [x + .4, 2.1, -7.55], .04, CLAD2); }
-    addBox(b, 14, 15.2, .13, .25, -.6, .6, ST); addStrut(b, [15.1, .2, 0], [15.1, 1.35, 0], .05, ST); addBox(b, 14.95, 15.25, 1.3, 1.65, -.25, .25, 0x3c4a50);
-    // Yard side: racks with split squid, net heap, floats. All inside 1.5 m of the wall.
-    for (const x of [-24, -17.5]) { for (const q of [0, 5]) for (const s of [-.4, .4]) addStrut(b, [x + q, -.6, Z + .85 + s], [x + q, 1.85, Z + .85], .04, 0x7d654e); for (const y of [1.15, 1.8]) addStrut(b, [x - .2, y, Z + .85], [x + 5.2, y, Z + .85], .035, 0x7d654e); for (let k = 0; k < 15; k++) { const q = x + .25 + k * .33; b.pushTri(0, [q, 1.8, Z + .85], [q + .26, 1.8, Z + .85], [q + .13, 1.25, Z + .88], 0xc9b6a0, [0, 0, 1]); (k % 2 ? d : b).pushTri(0, [q, 1.14, Z + .85], [q + .26, 1.14, Z + .85], [q + .13, .62, Z + .88], 0xbfa992, [0, 0, 1]); } }
-    for (const [x, r, h] of [[2, .72, .7], [3.4, .7, .5], [18.5, .8, .6]]) { addPolyFrustum(b, { cx: x, cz: Z + .75, y0: -.5, y1: h * .6, r0: r, r1: r * .85, sides: 9, hex: 0x3f6a5c }); addPolyFrustum(b, { cx: x, cz: Z + .75, y0: h * .6, y1: h, r0: r * .85, r1: r * .35, sides: 9, hex: 0x4a7867 }); } for (let k = 0; k < 7; k++) addPolyFrustum(b, { cx: 5 + k * .42, cz: Z + .4 + (k % 2) * .4, y0: -.3, y1: .32, r0: .17, r1: .17, sides: 6, hex: k % 3 ? 0xb8642f : 0xc7b04a });
-    for (const x of [-36, -6, 20]) { addStrut(b, [x, 4.35, Z], [x, 4.75, Z + .855], .05, ST); lamp(b, x, 4.68, Z + 1.1, 0xc3c5b8, .17); }
+    // Continuous white awning on brackets with stained edge.
+    addBox(b, X0 + .3, X1 - .3, H1 + .1, H1 + .28, Z, Z + 1.55, 0xd2d0c8, 0, { bottom: true }); fs.quad(d, .3, fs.len - .3, H1 + .02, H1 + .1, 1.5, 0x9d9a90);
+    for (let k = 0; k <= N; k++) { const x = Math.min(X1 - .4, Math.max(X0 + .4, X0 + k * BW)); addStrut(b, [x, 2.95, Z + .05], [x, H1 + .1, Z + 1.35], .05, ST); }
+    // End walls: stair window on the east, name on the west.
+    for (const [e, k] of [[fe, 0], [fw, 1]]) { e.quad(b, 0, e.len, .1, H, 0, k ? W : W2); e.quad(b, 0, e.len, .1, .7, .015, 0x9c9789); e.bar(b, 0, e.len, H1 - .12, H1 + .16, 0, .1, BAND); }
+    for (const s of [1.6, 6, 10.4]) { win(L, fe, s, H1 + 1.05, 2.4, 1.35, { bars: [1, 0] }); win(L, fe, s, 1.2, 2.4, 1.4, { bars: [1, 0] }); } fe.quad(b, 13.7, 15.1, .1, 2.4, .03, 0x6d7a80);
+    write(b, fw, '죽변항', { s: 5.4, y: 4.55, size: 1.6, o: .04, hex: BAND, w: .07 }); for (const s of [2, 9.6]) { fw.quad(b, s, s + 4.6, .1, 3.2, .03, SHUT); for (let y = .4; y < 3.2; y += .28) fw.quad(d, s, s + 4.6, y, y + .04, .045, 0x828d91); }
+    // Flat green roof with worn patches, white coping, joints.
+    b.pushQuad(0, [X0 + .3, H + .1, -Z + .3], [X1 - .3, H + .1, -Z + .3], [X1 - .3, H + .1, Z - .3], [X0 + .3, H + .1, Z - .3], GREEN, [0, 1, 0]);
+    for (const [x0, x1, z0, z1, hex, o] of [[-42, -33, -8, 8, GREEN2, .012], [4, 42, -8, 8, 0x3c7843, .012], [-21.5, -15.5, -2.6, 5, 0x7fae80, .024], [12, 22, -7.4, -3, 0x4a8250, .024], [27, 31, 1, 6, 0x4a8250, .024]]) b.pushQuad(0, [x0, H + .1 + o, z0], [x1, H + .1 + o, z0], [x1, H + .1 + o, z1], [x0, H + .1 + o, z1], hex, [0, 1, 0]);
+    for (const e of [fs, fn, fe, fw]) { e.bar(b, 0, e.len, H, H + .75, -.28, .06, W); e.quad(b, .28, e.len - .28, H + .1, H + .75, -.28, 0x5c8d60); e.quad(b, 0, e.len, H + .55, H + .75, .08, 0xdad8d0); }
+    addBox(b, -33.1, -32.9, H, H + .45, -Z + .3, Z - .3, 0xbcbab0); addBox(b, 3.9, 4.1, H, H + .45, -Z + .3, Z - .3, 0xbcbab0);
+    // Stair head, water tanks, vents.
+    addBox(b, -3.5, .8, H, H + 2.7, -7.6, -3.6, W); addBox(b, -3.8, 1.1, H + 2.7, H + 2.9, -7.9, -3.3, 0xbcbab0); b.pushQuad(0, [-1.8, H + .1, -3.58], [-.8, H + .1, -3.58], [-.8, H + 2.15, -3.58], [-1.8, H + 2.15, -3.58], 0x6d7a80, [0, 0, 1]);
+    lathe(b, -4.8, -1.6, [[1.05, H + .1], [1.1, H + 1.5], [.7, H + 1.95], [.02, H + 2.05]], 0x3f6d9c, { sides: 14 }); lathe(b, -5.6, .9, [[.9, H + .1], [.95, H + 1.2], [.55, H + 1.6], [.02, H + 1.7]], 0xcfd0cb, { sides: 14 });
+    for (const [x, z] of [[-27, -5], [-12, 5.5], [10, 4], [18, 5.6], [33, -5.5], [38, 3]]) { addBox(b, x - .5, x + .5, H, H + .75, z - .4, z + .4, 0xb4b8b6); addPolyFrustum(d, { cx: x, cz: z, y0: H + .75, y1: H + 1.05, r0: .22, r1: .22, sides: 7, hex: 0x8d9699 }); }
+    // Catch and gear in the open bays: crates, tubs, live tanks.
+    const COL = [0x3a6f96, 0xb99a3b, 0x9d4a35, 0xc4c6c1, 0x3f7a68]; let q = 0;
+    for (const k of OPEN) { const x0 = X0 + k * BW;
+      for (let i = 0; i < 5; i++) { const x = x0 + .5 + i * .95, n = 1 + Math.floor(hash(k, i) * 3), z = 4.4 + hash(i, k) * .4; for (let j = 0; j < n; j++) addBox(j ? d : b, x, x + .85, .13 + j * .3, .4 + j * .3, z - .3, z + .3, COL[q++ * 7 % 5], 0, { bottom: false }); }
+      if (k % 3 === 2) { plate(b, x0 + .8, x0 + 4, .13, 1, .2, 1.8, 0x5a7f93); b.pushQuad(0, [x0 + .9, 1.01, .3], [x0 + 3.9, 1.01, .3], [x0 + 3.9, 1.01, 1.7], [x0 + .9, 1.01, 1.7], 0x6e9292, [0, 1, 0]); } else for (let i = 0; i < 3; i++) addPolyFrustum(b, { cx: x0 + 1.2 + i * 1.3, cz: 2, y0: .13, y1: .62, r0: .42, r1: .55, sides: 9, hex: 0x9b3f2e, capTop: false }); }
+    // Kerb line: racks with split squid, net heaps, floats, lamps under the awning.
+    for (const x of [-27.6, -11.5]) { for (const p of [0, 4.6]) for (const s of [-.35, .35]) addStrut(b, [x + p, -.3, Z + .9 + s], [x + p, 1.85, Z + .9], .04, 0x7d654e); for (const y of [1.15, 1.8]) addStrut(b, [x - .2, y, Z + .9], [x + 4.8, y, Z + .9], .035, 0x7d654e); for (let k = 0; k < 14; k++) { const p = x + .2 + k * .32; b.pushTri(0, [p, 1.8, Z + .9], [p + .25, 1.8, Z + .9], [p + .12, 1.25, Z + .93], 0xc9b6a0, [0, 0, 1]); (k % 2 ? d : b).pushTri(0, [p, 1.14, Z + .9], [p + .25, 1.14, Z + .9], [p + .12, .62, Z + .93], 0xbfa992, [0, 0, 1]); } }
+    for (const [x, r, h] of [[1.5, .7, .7], [2.9, .66, .5]]) { addPolyFrustum(b, { cx: x, cz: Z + .85, y0: -.2, y1: h * .6, r0: r, r1: r * .85, sides: 9, hex: 0x3f6a5c }); addPolyFrustum(b, { cx: x, cz: Z + .85, y0: h * .6, y1: h, r0: r * .85, r1: r * .35, sides: 9, hex: 0x4a7867 }); }
+    for (let k = 1; k < N; k += 3) lamp(b, X0 + (k + .5) * BW, H1 + .02, Z + .9, 0xc3c5b8, .17);
+    rail(L, [[-2.9, H + 2.9, -7.5], [.5, H + 2.9, -7.5]], { h: .5, hex: ST });
   });
   return L;
 }

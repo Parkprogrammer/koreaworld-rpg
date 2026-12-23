@@ -2,10 +2,11 @@
 // Published (knnews.co.kr idxno=595350): a cylinder clad with more than 5,500 hand painted fired tiles, 48 cm
 // square on aluminium rails, a ring shaped hall inside and a transparent glass dome over its middle; plaza and
 // paths of old stone slabs. Plan: the round OpenStreetMap outline (ODbL), about 43 m across.
-// Estimated: wall height (tile count against the outline length gives about 9 m), tile colours, glass dome size,
+// Estimated: wall height (tile count against the outline length gives about 9 m), tile colours, glass dome height,
 // entrance side and canopy, roof plant. The tower on the hill behind is not modelled, its place is not published.
+// Roof opening, dome plan and the east terrace follow the aerial view (looked at only, nothing copied).
 // y = 0 at the plaza; x east, z south.
-import { createLeveled, addBox, addPolyFrustum, lathe, ribbon, surface, mulberry32, GLASS, GLOW } from '../leveled-kit.mjs';
+import { createLeveled, addBox, addPolyFrustum, lathe, ribbon, slab, surface, mulberry32, GLASS, GLOW } from '../leveled-kit.mjs';
 import { tone, noise } from './timber.mjs';
 
 export const R = 21.4;
@@ -42,17 +43,31 @@ export function build() {
   }
   for (let r = 1; r < ROWS; r += 1) for (let i = 0; i < N; i += 2) { if (door(i) && r < 5) continue; const y = Y0 + r * ROW, a = [ang(i - .5), ang(i + 1.5)]; ribbon(d, a.map(t => P(t, y, R + .035)), .035, 0x6b6c6a); }
   // Stone foot, cap and flat roof.
-  const seg = { sides: 66 };
   lathe(b, 0, 0, [[R + .5, -3], [R + .5, .12], [R + .12, .12], [R + .12, Y0]], STONE, { sides: 48, hard: false });
   lathe(b, 0, 0, [[R + .1, TOP - .04], [R + .22, TOP], [R + .22, TOP + .55], [R - .35, TOP + .55], [R - .35, TOP + .1]], METAL, { sides: 66 });
-  lathe(b, 0, 0, [[R - .3, TOP + .12], [9.2, TOP + .3]], 0x8d8f8a, { sides: 48 });
-  // Drum and glass dome over the central hall.
-  const D0 = TOP + .3, rd = 8.8, hd = 5.2, rib = 24, rings = 5;
-  lathe(b, 0, 0, [[rd + .35, D0 - .3], [rd + .35, D0 + .9], [rd, D0 + 1]], WHITE, { sides: rib * 2 });
-  const dome = (u, v) => { const a = u * Math.PI * 2, t = v * Math.PI / 2; return P(a, D0 + 1 + Math.sin(t) * hd, Math.cos(t) * rd); };
-  surface(b, (u, v) => dome(-u, v), rib, rings, (u, v) => tone(0x7f9aa3, .92 + .12 * v + .05 * Math.sin(u * 63)), GLASS);
-  for (let i = 0; i < rib; i++) { const pts = Array.from({ length: rings + 1 }, (_, k) => dome(i / rib, Math.min(.985, k / rings)).map((v, m) => m === 1 ? v + .05 : v * 1.004)), a = i / rib * Math.PI * 2; ribbon(b, pts, .13, WHITE, { across: [-Math.sin(a), 0, Math.cos(a)] }); }
-  for (let k = 1; k < rings; k++) ribbon(k % 2 ? d : b, Array.from({ length: rib + 1 }, (_, i) => dome(i / rib, k / rings).map((v, m) => m === 1 ? v + .06 : v * 1.006)), .11, WHITE);
+  // Pale roof with a wide oval opening, off centre to the west as seen from above.
+  const CX = -1.2, CZ = 1.6, rd = 11.9, D0 = TOP - .5, hd = 3.4, seg2 = 40, rings = 6;
+  const oval = (a, k = 0) => [-.8 + Math.cos(a) * (12.7 + k), -1.2 + Math.sin(a) * (14.95 + k)];
+  const loop = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
+  slab(b, loop(66, a => [Math.cos(a) * (R - .3), Math.sin(a) * (R - .3)]), TOP + .12, 0xc2bbac, { holes: [loop(48, a => oval(a))] });
+  for (let i = 0; i < 48; i++) { const [p, q] = [i, i + 1].map(k => k / 48 * Math.PI * 2), o = [Math.cos(p), 0, Math.sin(p)], Q = (a, k, y) => { const [x, z] = oval(a, k); return [x, y, z]; };
+    b.pushQuad(0, Q(p, .3, TOP + .12), Q(p, .3, TOP + .5), Q(q, .3, TOP + .5), Q(q, .3, TOP + .12), WHITE, o); b.pushQuad(0, Q(p, .3, TOP + .5), Q(p, 0, TOP + .5), Q(q, 0, TOP + .5), Q(q, .3, TOP + .5), WHITE, [0, 1, 0]); }
+  // Blue glass between the edge of the opening and the ring of the dome, widest on the north side.
+  const edgeAt = a => { let lo = 8, hi = 22; for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2, x = CX + Math.cos(a) * m + .8, z = CZ + Math.sin(a) * m + 1.2; if ((x / 12.7) ** 2 + (z / 14.95) ** 2 < 1) lo = m; else hi = m; } return Math.max(lo, rd + .05); };
+  const at = (a, r, y) => [CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r];
+  surface(b, (u, v) => { const a = -u * Math.PI * 2; return at(a, rd + (edgeAt(a) - rd) * v, D0 + (TOP + .4 - D0) * v); }, 48, 1, (u, v) => tone(0x2c5a70, .85 + .2 * v + .06 * Math.sin(u * 151)), GLASS);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; if (Math.sin(a) < .3) ribbon(b, [at(a, rd, D0 + .06), at(a, edgeAt(a), TOP + .46)], .12, 0x9fb0b4, { across: [-Math.sin(a), 0, Math.cos(a)] }); }
+  // Low dome: glass on a woven steel lattice.
+  const cap = (i, k) => { const t = k / rings * Math.PI / 2 * .999; return at((i + (k % 2) / 2) / seg2 * Math.PI * 2, Math.cos(t) * rd, D0 + .1 + Math.sin(t) * hd); };
+  surface(b, (u, v) => { const t = v * Math.PI / 2; return at(-u * Math.PI * 2, Math.cos(t) * rd, D0 + Math.sin(t) * hd); }, seg2, rings, (u, v) => tone(0x4f7f86, .9 + .12 * Math.sin(u * 37 + v * 19) + .1 * v), GLASS);
+  for (let k = 0; k < rings - 1; k++) for (let i = 0; i < seg2; i++) for (const s of [0, 1]) {
+    if (k > 3 && i % 2) continue;
+    ribbon(k > 2 ? d : b, [cap(i, k), cap(i + (k % 2 ? s : s - 1), k + 1)], .13, 0xc3d2d2, { across: [Math.sin(i / seg2 * 6.283), 0, -Math.cos(i / seg2 * 6.283)] });
+  }
+  lathe(b, CX, CZ, [[rd + .25, D0 - .2], [rd + .25, D0 + .22], [rd - .1, D0 + .22]], WHITE, { sides: 48 });
+  // Paved terrace that widens round the east side.
+  for (let i = 0; i < 8; i++) { const [p, q] = [i, i + 1].map(k => (-6 + 40 * k / 8) * Math.PI / 180), w = a => R + .5 + 6.4 * Math.sin(Math.min(1, (a * 180 / Math.PI + 6) / 16) * Math.PI / 2), c = tone(0x9c8d79, .95 + .1 * (i % 2)), n = [Math.cos(p), 0, Math.sin(p)];
+    b.pushQuad(0, P(p, .16, R + .4), P(p, .16, w(p)), P(q, .16, w(q)), P(q, .16, R + .4), c, [0, 1, 0]); b.pushQuad(0, P(p, -2.5, w(p)), P(p, .16, w(p)), P(q, .16, w(q)), P(q, -2.5, w(q)), STONE, n); }
   // Entrance: set back glass hall, steel portal and stone steps.
   const a0 = FRONT - DOOR / N * Math.PI * 2, a1 = FRONT + DOOR / N * Math.PI * 2, H = Y0 + 5 * ROW, X = Math.sin(DOOR / N * Math.PI * 2) * R, zf = -R * Math.cos(DOOR / N * Math.PI * 2), zi = zf + 1.1;
   for (const s of [-1, 1]) b.pushQuad(0, [s * X, .1, zf], [s * X, H, zf], [s * X, H, zi], [s * X, .1, zi], STONE, [-s, 0, 0]);
@@ -61,7 +76,7 @@ export function build() {
   for (let k = 0; k <= 10; k++) { const x = -X + X * k / 5; addBox(k % 2 ? d : b, x - .05, x + .05, .95, H, zi - .12, zi, 0xc4c6c4); }
   for (const y of [.95, 3.25]) addBox(b, -X, X, y, y + .12, zi - .13, zi, 0xc4c6c4);
   for (const i of [-4, -3, -1, 0, 2, 3]) b.pushQuad(GLOW, [X * i / 5 + .1, 3.45, zi - .02], [X * (i + 1) / 5 - .1, 3.45, zi - .02], [X * (i + 1) / 5 - .1, H - .15, zi - .02], [X * i / 5 + .1, H - .15, zi - .02], 0x66757a, [0, 0, -1]);
-  for (let i = 0; i < rib; i++) { const [p, q] = [i, i + 1].map(k => k / rib * Math.PI * 2), r = rd + .37; b.pushQuad(GLOW, P(p, D0 + .62, r), P(p, D0 + .74, r), P(q, D0 + .74, r), P(q, D0 + .62, r), 0xb9ad92, [Math.cos(p), 0, Math.sin(p)]); }
+  for (let i = 0; i < 24; i++) { const [p, q] = [i, i + 1].map(k => k / 24 * Math.PI * 2); b.pushQuad(GLOW, at(p, rd + .27, D0 - .05), at(p, rd + .27, D0 + .08), at(q, rd + .27, D0 + .08), at(q, rd + .27, D0 - .05), 0xb9ad92, [Math.cos(p), 0, Math.sin(p)]); }
   for (const x of [-1.1, 1.1]) { addBox(b, x - .95, x + .95, .97, 3.2, zi - .2, zi - .1, 0x7d8384); b.pushQuad(GLASS, [x - .85, 1.05, zi - .21], [x + .85, 1.05, zi - .21], [x + .85, 3.1, zi - .21], [x - .85, 3.1, zi - .21], 0x6f8890, [0, 0, -1]); for (const s of [-1, 1]) addBox(d, x + s * .12 - .02, x + s * .12 + .02, 1.7, 2.5, zi - .28, zi - .24, 0xd6d8d6); }
   const zo = -R - 2.2; addBox(b, -X - .4, X + .4, 4.35, 4.72, zo, zf + .3, METAL, 0, { bottom: true });
   for (const x of [-X + .3, X - .3]) { addPolyFrustum(b, { cx: x, cz: zo + .5, y0: .1, y1: 4.4, r0: .16, r1: .16, sides: 8, hex: 0x8f9596 }); }
@@ -70,6 +85,6 @@ export function build() {
   for (const s of [-1, 1]) for (const h of [.5, .95]) ribbon(d, [[s * X, .95 + h, zf - 2.5], [s * X, .05 + h, zf - 4.4]], .05, 0x9da3a4);
   // Side doors and roof plant.
   for (const [a, w] of [[.35, 1.1], [2.75, 1.1], [Math.PI / 2 + .2, 1.5]]) { const c = Math.cos(a), s = Math.sin(a), q = (u, y, o) => [c * (R + o) - s * u, y, s * (R + o) + c * u]; b.pushQuad(0, q(-w, .1, .16), q(w, .1, .16), q(w, 2.6, .16), q(-w, 2.6, .16), 0x73787a, [c, 0, s]); d.pushQuad(0, q(-.02, .1, .18), q(.02, .1, .18), q(.02, 2.5, .18), q(-.02, 2.5, .18), 0x4d5254, [c, 0, s]); b.pushQuad(0, q(-w - .3, 2.75, .1), q(w + .3, 2.75, .1), q(w + .3, 2.75, 1.2), q(-w - .3, 2.75, 1.2), METAL, [0, 1, 0]); }
-  for (const [x, z, w, l] of [[13, 9, 2.6, 1.4], [14.6, 5.4, 1.6, 1.2], [-13.5, 9, 3, 1.6]]) { addBox(b, x - w / 2, x + w / 2, TOP + .1, TOP + 1.5, z - l / 2, z + l / 2, 0xa7aaa8); }
+  for (const [x, z, w, l] of [[-14.6, -11.6, 1.5, 1.1], [-12.2, -13.6, 1.3, .9]]) { addBox(b, x - w / 2, x + w / 2, TOP + .1, TOP + 1.5, z - l / 2, z + l / 2, 0xa7aaa8); }
   return L;
 }

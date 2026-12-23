@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    128.0752785,
-    36.7683786
+    128.075223,
+    36.768448
   ],
-  "notes": "First gate of Mungyeong Saejae on its OpenStreetMap footprint (ODbL). Arch 3.4 m wide, 3.6 m high and 5.4 m long, three by two bay pavilion, two side doors and a water gate after https://encykorea.aks.ac.kr/Article/E0019388. Only about 90 m of the wall is built; its steps follow the terrain data, and wall and pavilion heights and colours are estimated."
+  "notes": "First gate of Mungyeong Saejae. Arch 3.4 m wide, 3.6 m high and 5.4 m long, three by two bay pavilion, two side doors and a water gate after https://encykorea.aks.ac.kr/Article/E0019388. Gate position, the walls that curve round the front lawn and the grassed steps behind them were read from an Esri World Imagery aerial view (looked at only). About 105 m of the wall is built; its heights follow the terrain data, and wall and pavilion heights and colours are estimated."
 }

@@ -4,7 +4,9 @@
 //   https://www.ytn.co.kr/_ln/0128_202106181640416645
 //   Glass front over the full height. https://www.busan.com/view/busan/view.php?code=2021020318503464891
 // Plan: the 63 x 64.5 m square outline, 21 m high, of OpenStreetMap 200 m from Deokpo station (matched by size and form).
-// Estimated: which side holds the curved wall, column grid, fin spacing, window pattern, roof garden layout, colours, lit rooms.
+// Compared by eye with public aerial imagery (nothing stored): higher roof block with solar panels standing out over the
+//   south front, sunken brown roof terraces on both sides of it, square light well, two dark courts, second panel field.
+// Estimated: which side holds the curved wall, column grid, fin spacing, window pattern, heights on the roof, colours, lit rooms.
 import { createLeveled, GLASS, GLOW, addBlob, ribbon, slab, tube, walls } from '../leveled-kit.mjs';
 import { lettering } from '../nampo/jamo.mjs';
 import { blend, hash } from './common.mjs';
@@ -53,13 +55,26 @@ export function build() {
   for (const x of [-15.5, -5.5, 4.5]) col(x, Z - 1, TOP - 2, .36);
   { const z = Z - 7.9, e = F.line([-10.5, z + .9], [-.5, z + .9], [0, 1]); box(b, -10.5, -.5, 3.1, 3.4, z - .5, z + 3.6, DARK, { bottom: true }); box(b, -9.5, -1.5, 3.06, 3.09, z + 2.2, z + 2.4, 0xe2d8c0, { bucket: GLOW, bottom: true }); e.quad(b, 1, e.len - 1, .14, 3.1, 0, 0x7b8f94, GLOW); for (let k = 0; k <= 5; k++) e.bar(d, 1 + k * 1.6 - .05, 1 + k * 1.6 + .05, .14, 3.1, 0, .1, DARK); for (const x of [-10.5, -.5]) box(b, x - .08, x + .08, .1, 3.1, z - .2, z + 1, DARK); }
   lettering(b, '부산도서관', 1.25, (u, v) => P(21.6 + u, TOP - 1.65 + v, Z + .64), DARK, { weight: .13 });
-  // Roof: parapet, garden with paths, skylights, plant screen.
-  walls(ring(-X + .4, X - .4, -Z + .4, Z - .4), e => e.quad(b, 0, e.len, TOP - 1.1, TOP, 0, PANEL)); slab(b, ring(-X - .6, X + .6, -Z - .6, Z + .6), TOP, WHITE, { holes: [ring(-X + .4, X - .4, -Z + .4, Z - .4)] }); slab(b, ring(-X + .4, X - .4, -Z + .4, Z - .4), TOP - 1.1, 0xa9a9a2);
-  const y = TOP - 1.1; box(b, -26, -4, y, y + .06, 10, 27, WOOD);
-  for (const [x0, x1, z0, z1, s] of [[-29, -26.6, 8, 29, 1], [-22, -8, 13, 15.5, 2], [-22, -8, 20.5, 23, 3], [2, 24, 22, 28, 4]]) { box(b, x0, x1, y, y + .5, z0, z1, WHITE, { top: false }); box(b, x0 + .15, x1 - .15, y + .3, y + .44, z0 + .15, z1 - .15, 0x71865a); const c = Math.round((x1 - x0) * (z1 - z0) / 9); for (let k = 0; k < c; k++) { const p = P(x0 + .7 + hash(k, s) * (x1 - x0 - 1.4), y + .45, z0 + .6 + hash(s, k, 2) * (z1 - z0 - 1.2)); addBlob(d, { x: p[0], y: p[1], z: p[2], rx: .7, ry: .55, rz: .65, shadeHex: 0x4d6341, midHex: 0x637c4d, sunHex: 0x839a5e, sub: 0, jit: .1, flattenBottom: .5, seed: 60 + k + s * 20 }); } }
-  for (let k = 0; k < 5; k++) { const x = -2 + k * 5.2; box(b, x, x + 3.6, y, y + 1.05, 4, 14, WHITE, { top: false }); for (const [u, t] of [[0, 1], [1.8, -1]]) b.pushQuad(GLASS, P(x + u, y + (t > 0 ? 1.05 : 1.75), 4), P(x + u + 1.8, y + (t > 0 ? 1.75 : 1.05), 4), P(x + u + 1.8, y + (t > 0 ? 1.75 : 1.05), 14), P(x + u, y + (t > 0 ? 1.05 : 1.75), 14), 0x7b959f, [0, 1, 0]); for (const z of [4, 14]) b.pushTri(0, P(x, y + 1.05, z), P(x + 1.8, y + 1.75, z), P(x + 3.6, y + 1.05, z), WHITE, V(0, 0, z < 9 ? -1 : 1)); }
-  { const [x0, x1, z0, z1] = [-24, 22, -26, -6]; walls(ring(x0, x1, z0, z1), e => { e.quad(b, 0, e.len, y, y + 3.4, 0, 0xb3b5b1); for (let k = 1; k < 7; k++) e.quad(d, 0, e.len, y + k * .48, y + k * .48 + .12, .03, 0x8e9391); }); slab(b, ring(x0, x1, z0, z1), y + 2.6, GREY); for (let k = 0; k < 5; k++) box(b, x0 + 4 + k * 8, x0 + 9 + k * 8, y + 2.6, y + 4, z0 + 5, z0 + 12, 0xa5a9a7); }
-  box(b, -10, -3, y, y + 3.6, 0, 7, WHITE); { const e = F.line([-10, 7], [-3, 7], [0, 1]); e.quad(b, .5, 6.5, y + .2, y + 3, .03, 0x7b8f94, GLOW); for (let k = 0; k < 5; k++) e.quad(d, .5 + k * 1.5 - .04, .5 + k * 1.5 + .04, y + .2, y + 3, .05, DARK); }
+  // Roof: parapet, pale gravel, sunken terraces, light well and courts.
+  const y = TOP - 1.1, inner = ring(-X + .4, X - .4, -Z + .4, Z - .4), GRAVEL = 0xa0977f, EARTH = 0x8c5f45, PV = 0x5f717d;
+  const wells = [[-29.5, -14.6, 12.2, 28, y - 3.6, EARTH], [6.2, 29, 12.2, 28.8, y - 3.6, EARTH], [-20.4, -12.4, -16, -7.8, y - 9, 0x3d4a45], [12.6, 30.4, 3.2, 9.4, y - 6, 0x46534f], [-30.4, -12.6, 4, 7.6, y - 6, 0x46534f]];
+  walls(inner, e => e.quad(b, 0, e.len, y, TOP, 0, PANEL)); slab(b, ring(-X - .6, X + .6, -Z - .6, Z + .6), TOP, WHITE, { holes: [inner] }); slab(b, inner, y, GRAVEL, { holes: wells.map(([x0, x1, z0, z1]) => ring(x0, x1, z0, z1)) });
+  wells.forEach(([x0, x1, z0, z1, f, hex], k) => { const q = ring(x0, x1, z0, z1), o = ring(x0 - .45, x1 + .45, z0 - .45, z1 + .45); slab(b, q, f, hex); walls(q, e => { e.quad(b, 0, e.len, f, y + .5, 0, k < 2 ? 0xb9b5a9 : 0x8f9592); if (k > 1) { const n = Math.round(e.len / 2); for (let c = 0; c < n; c++) e.quad(d, c * e.len / n + .15, (c + 1) * e.len / n - .15, f + 1, y - .7, -.05, GLS, GLASS); } }); slab(b, o, y + .5, WHITE, { holes: [q] }); walls(o, e => e.quad(b, 0, e.len, y, y + .5, 0, WHITE)); });
+  // Planting, benches and tables on the terraces, and pale paving toward the parapet.
+  for (const [x0, x1, z0, z1] of [[-29.4, -26, 12.4, 27.8], [6.4, 14.6, 12.4, 28.6]]) slab(b, ring(x0, x1, z0, z1), y - 3.56, x0 < 0 ? 0xb1aa9a : 0x6f5341);
+  for (const [x, z, s] of [[-22, 15, 1], [-20, 21, 2], [-23, 25.5, 3], [19, 16, 4], [24, 21, 5], [18, 25, 6]]) { box(b, x - 1.8, x + 1.8, y - 3.6, y - 3.1, z - .9, z + .9, WHITE); for (let k = 0; k < 3; k++) { const p = P(x - 1.1 + k * 1.1, y - 2.8, z); addBlob(d, { x: p[0], y: p[1], z: p[2], rx: .7, ry: .55, rz: .65, shadeHex: 0x4d6341, midHex: 0x637c4d, sunHex: 0x839a5e, sub: 0, jit: .1, flattenBottom: .5, seed: 60 + k + s * 20 }); } }
+  for (const [x, z] of [[9, 16], [11.5, 18.4], [9.4, 21], [11.8, 23.6]]) { box(b, x - .5, x + .5, y - 2.9, y - 2.84, z - .5, z + .5, WHITE); box(d, x - .05, x + .05, y - 3.6, y - 2.9, z - .05, z + .05, DARK, { top: false }); }
+  // Open white beams along the west and south-east rims.
+  for (let k = 0; k < 9; k++) box(b, 6.6 + k * 2.75, 7 + k * 2.75, TOP - .3, TOP, 29.2, 31.9, WHITE, { bottom: true }); for (let k = 0; k < 6; k++) box(b, 29.4, 31.2, TOP - .3, TOP, 12.6 + k * 2.8, 13 + k * 2.8, WHITE, { bottom: true });
+  for (const [x0, x1, z0, z1, n, v] of [[-30.4, -28.2, -26, -6, 14, 1], [-30.4, -12, -31, -28, 14, 0], [8, 28, -31, -27.4, 15, 0]]) { slab(b, ring(x0, x1, z0, z1), y + .05, 0x565f5c); for (let k = 0; k <= n; k++) v ? box(b, x0, x1, y + .2, y + .5, z0 + (z1 - z0) * k / n - .12, z0 + (z1 - z0) * k / n + .12, 0xb9bbb6) : box(b, x0 + (x1 - x0) * k / n - .12, x0 + (x1 - x0) * k / n + .12, y + .2, y + .5, z0, z1, 0xb9bbb6); }
+  // Raised block over the entrance: glazed front, white frame, solar panels on top.
+  const panels = (x0, x1, z0, z1, h, nx, nz) => { slab(b, ring(x0, x1, z0, z1), h, PV); for (let k = 1; k < nx; k++) slab(b, ring(x0 + (x1 - x0) * k / nx - .07, x0 + (x1 - x0) * k / nx + .07, z0, z1), h + .03, 0x9fa9ad); for (let k = 1; k < nz; k++) slab(d, ring(x0, x1, z0 + (z1 - z0) * k / nz - .04, z0 + (z1 - z0) * k / nz + .04), h + .04, 0x8d999f); };
+  { const [x0, x1, z0, z1, q0, q1] = [-14.4, 6, 12, Z + 3.4, TOP - 6.6, TOP + 4], q = ring(x0, x1, z0, z1);
+    walls(q, (e, i) => { e.quad(b, 0, e.len, i === 2 ? q0 : TOP - 1.2, q1, 0, i === 2 ? WHITE : PANEL); if (i === 2) { const n = 7, w = (e.len - 1.6) / n; for (let k = 0; k < n; k++) for (let f = 0; f < 3; f++) { const [h, m] = pane(k, 90 + f, .3); e.quad(b, .8 + k * w + .06, .8 + (k + 1) * w - .06, q0 + .8 + f * 3.1, q0 + 3.7 + f * 3.1, .04, h, m); e.quad(d, .8 + (k + .5) * w - .04, .8 + (k + .5) * w + .04, q0 + .8 + f * 3.1, q0 + 3.7 + f * 3.1, .07, STEEL); } } else for (let k = 1; k < 12; k++) e.quad(d, e.len * k / 12 - .03, e.len * k / 12 + .03, TOP, q1 - .4, .02, GREY); });
+    box(b, x0, x1, q0, q1, Z - .2, z1 - .02, PANEL, { bottom: true, top: false }); slab(b, q, q1 + .3, WHITE, { holes: [ring(x0 + .7, x1 - .7, z0 + .7, z1 - .7)] }); walls(q, e => e.quad(b, 0, e.len, q1, q1 + .3, 0, WHITE)); panels(x0 + .7, x1 - .7, z0 + .7, z1 - .7, q1 + .1, 13, 12); }
+  { const [x0, x1, z0, z1] = [12, 29.6, -23.6, -14.6]; box(b, x0, x1, y, y + 2.4, z0, z1, WHITE); panels(x0 + .5, x1 - .5, z0 + .5, z1 - .5, y + 2.46, 11, 5); for (const x of [15, 22]) box(d, x, x + 1, y, y + 2, z1, z1 + .04, DARK); }
+  // Plant units between the panel fields.
+  for (let k = 0; k < 6; k++) { box(b, -6 + k * 2.7, -4.2 + k * 2.7, y, y + 1.6, -21.6 + (k % 2) * 2.4, -19.8 + (k % 2) * 2.4, 0xb9bdba); box(d, -5.6 + k * 2.7, -4.6 + k * 2.7, y + 1.6, y + 1.7, -21.2 + (k % 2) * 2.4, -20.2 + (k % 2) * 2.4, DARK); }
   // Steps, seats and lamps on the open ground.
   for (const x of [-22, 8, 16]) { box(b, x, x + 4, 0, .5, Z - 1.6, Z - .9, WHITE); box(d, x, x + 4, .5, .56, Z - 1.62, Z - .88, WOOD); }
   return L;

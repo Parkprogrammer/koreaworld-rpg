@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    128.625383,
-    35.865656
+    128.6289,
+    35.8623
   ],
-  "notes": "Three building outlines and their map heights from OpenStreetMap (ODbL): a long bar with wings, a higher block behind and an annex. The court house is known to be over fifty years old (https://www.lawtimes.co.kr/news/articleViewAmp.html?idxno=228100). Floors, porch with six columns, stairs, windows, annex look and colours are estimated; no emblem is shown."
+  "notes": "Moved about 490 m onto the real court and rebuilt from an aerial view (Esri World Imagery, looked at only) and the mapped outline (OpenStreetMap, ODbL). Floors, porch, windows and heights are estimated."
 }
