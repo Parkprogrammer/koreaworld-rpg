@@ -36,6 +36,7 @@ function checkSite(e) {
   const glb = inspectGlb(readFileSync('public/' + e.glb));
   const museum = id === 'busan-maritime-museum';
   const [triangles, kib] = {
+    'jeju-dream-tower': [12000, 450],
     'busan-maritime-museum': [14000, 500],
     'gangneung-skybay': [14000, 490],
     'busan-nurimaru': [15000, 510],
