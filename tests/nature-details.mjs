@@ -67,13 +67,21 @@ if (!only || only === 'play-parks') {
   assert.ok(ways > n * .6, `${ways} of ${n} parks have a way in`); assert.ok(Object.keys(kinds).length === 9 && sets.size > 40, `kinds ${JSON.stringify(kinds)}, ${sets.size} mixes`); console.log(`[PASS] small parks: ${n} laid out, ${ways} with a way in, ${sets.size} mixes, ${JSON.stringify(kinds)}`);
 }
 if (!only || only === 'han-park') { // the courts and fields of the river parks: laid on the ground, open somewhere, and no fitting stands on them
-  const m = await import('../public/nature/han-park.js'), all = [...(await m.load({ json: async p => J(p) })).values()].flat(), C = all.filter(s => s.kind > 9), G = (x, z) => 12 + .2 * Math.sin(x / 40) + .3 * Math.sin(z / 55), n = {}; let most = 0;
+  const m = await import('../public/nature/han-park.js'), all = [...(await m.load({ json: async p => J(p) })).values()].flat(), C = all.filter(s => s.kind > 9 && s.kind < 15), G = (x, z) => 12 + .2 * Math.sin(x / 40) + .3 * Math.sin(z / 55), n = {}; let most = 0;
   assert.equal(C.length, 33); for (const s of C) {
     const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid() {} }; for (const _ of m.build(s, { H: G, road: () => null, cover: () => 1 }, out)); n[s.kind] = (n[s.kind] || 0) + 1; most = Math.max(most, out.far.tris + out.near.tris);
     for (const g of [out.far.done(), out.near.done()]) for (let i = 0; i < g.p.length; i += 3) { const y = g.p[i + 1] - G(g.p[i], g.p[i + 2]); assert.ok(y > -.6 && y < 11, `${s.k}: ${y} m from the ground`); }
     const c = Math.cos(s.yaw), q = Math.sin(s.yaw); for (const o of all) if (o.kind < 10) { const u = o.x - s.x, v = o.z - s.z; assert.ok(s.kind === 14 || Math.abs(q * u + c * v) > s.L / 2 || Math.abs(c * u - q * v) > s.W / 2, `${o.k} stands on ${s.k}`); }
   }
-  assert.ok(most < 4000, `${most} triangles in a court`); console.log(`[PASS] river park courts: ${JSON.stringify(n)}, at most ${most} triangles`);
+  assert.ok(most < 4000, `${most} triangles in a court`); { // car parks and squares: every corner near the ground and facing up or out, the bays inside the outline, no fitting on them
+    const big = all.filter(s => s.kind > 14); let top = 0, bays = 0; assert.equal(big.length, 17);
+    for (const s of big) { const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid() {} }; for (const _ of m.build(s, { H: G, road: () => null, cover: () => 1, free: () => true }, out)); const t = out.far.tris + out.near.tris; top = Math.max(top, t); assert.ok(t > 100 && t < 5500, `${s.k}: ${t} triangles`);
+      for (const g of [out.far.done(), out.near.done()]) for (let i = 0; i < g.p.length; i += 3) { const y = g.p[i + 1] - G(g.p[i], g.p[i + 2]); assert.ok(y > -.25 && y < 4, `${s.k}: ${y} m from the ground`); assert.ok(Math.hypot(g.p[i] - s.x, g.p[i + 2] - s.z) < s.r + 3, `${s.k}: a corner outside`); }
+      if (s.kind === 15) { const P = s.P, inside = (x, z) => P.every((a, i) => { const b = P[(i + 1) % P.length]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) > -Math.hypot(b[0] - a[0], b[1] - a[1]); }); for (const [x, z, a, n] of s.rows) { bays += n; const u = Math.sin(a / 1000), v = Math.cos(a / 1000); for (const [t, d] of [[0, 0], [n * 2.5, 0], [n * 2.5, 5], [0, 5]]) assert.ok(inside(x + u * t - v * d, z + v * t + u * d), `${s.k}: a bay outside`); } for (const o of all) if (o.kind < 10) assert.ok(!inside(o.x, o.z), `${o.k} stands on ${s.k}`); }
+    }
+    console.log(`[PASS] river park car parks and squares: ${big.length}, ${bays} bays, at most ${top} triangles`);
+  }
+  console.log(`[PASS] river park courts: ${JSON.stringify(n)}, at most ${most} triangles`);
 }
 { // the granite domes: every index in range, faces outwards, never over the allowance, solids that rise, pines that stand on the rock
   const { assemble, picture, LIMIT } = await import('../public/nature/rock-domes.js'), D = J('nature/rock-domes.json'), run = g => { let r; do r = g.next(); while (!r.done); return r.value; }, M = run(assemble(D)), n = M.p.length / 3;
