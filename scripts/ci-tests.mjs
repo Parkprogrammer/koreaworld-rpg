@@ -290,6 +290,8 @@ const owners = [
   // The module test lists every import between these files, so a new one must run it.
   [/^public\/app-ext\/[^/]+\.js$/, ['app-ext-modules']],
   // Which houses open as shops decides whether a modelled building gets a second front.
+  // The real shop table also reads storefronts in adjacent chunks.
+  [/^public\/chunks\/s_-?\d+_-?\d+\.json$/, ['real-shops']],
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   [/^scripts\/(?:merge-main|lib\/json-merge)\.mjs$/, ['json-merge']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
