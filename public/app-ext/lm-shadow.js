@@ -20,14 +20,66 @@
 // globalThis.__koopLmShadow = 0 turns it off for an A/B.
 const SUN = 29, FAR = 28, SLICE_MS = 3, MIN_VERTS = 256, CHECK = 30;
 
+// Large batches used to upload up to 11 MB in one bufferData during the
+// shadow pass. Keep the previous casters live while uploading the replacement.
+const SLICE_BYTES = 1024 * 1024;
+function* stage(gl, geo, attr, target) {
+  const data = attr.array;
+  if (data.byteLength <= SLICE_BYTES || gl.isContextLost()) return;
+  const buffer = gl.createBuffer();
+  if (!buffer) return;
+  // Until WebGLAttributes takes ownership, an unseen batch may be cancelled,
+  // culled, disposed or outlive its graphics context.
+  let live = true;
+  function release(taken) {
+    if (!live) return;
+    live = false;
+    geo.removeEventListener('dispose', discard);
+    gl.canvas.removeEventListener('webglcontextlost', discard);
+    delete attr.takeStagedBuffer;
+    if (!taken) gl.deleteBuffer(buffer);
+  }
+  function discard() { release(false); }
+  geo.addEventListener('dispose', discard);
+  gl.canvas.addEventListener('webglcontextlost', discard);
+  const prev = gl.getParameter(target === gl.ARRAY_BUFFER ? gl.ARRAY_BUFFER_BINDING : gl.ELEMENT_ARRAY_BUFFER_BINDING);
+  try {
+    gl.bindBuffer(target, buffer);
+    gl.bufferData(target, data.byteLength, attr.usage);
+  } finally {
+    gl.bindBuffer(target, prev);
+  }
+  // COPY_WRITE_BUFFER leaves the renderer's current vertex array alone.
+  const write = gl.COPY_WRITE_BUFFER, step = SLICE_BYTES / data.BYTES_PER_ELEMENT;
+  for (let at = 0; at < data.length; at += step) {
+    if (!live || gl.isContextLost()) return discard();
+    const before = gl.getParameter(gl.COPY_WRITE_BUFFER_BINDING);
+    try {
+      gl.bindBuffer(write, buffer);
+      gl.bufferSubData(write, at * data.BYTES_PER_ELEMENT, data, at, Math.min(step, data.length - at));
+    } finally {
+      gl.bindBuffer(write, before);
+    }
+    yield;
+  }
+  if (live) attr.takeStagedBuffer = ctx => {
+    if (ctx !== gl || gl.isContextLost()) return;
+    release(true);
+    return buffer;
+  };
+}
+
 function usable(o) {
   const m = o.material;
   if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || o.morphTargetInfluences) return false;
   if (Array.isArray(m) || !m || o.customDepthMaterial || o.customDistanceMaterial || (o.userData.lmMove || 0) > 1) return false;
   if (m.alphaTest > 0 || m.alphaMap || m.displacementMap || m.clippingPlanes?.length || m.alphaToCoverage) return false;
   const g = o.geometry, p = g?.attributes?.position;
-  return !!p && p.count >= MIN_VERTS && p.array.length > 0 && (!g.index || g.index.array.length > 0) && g.drawRange.start === 0 && g.drawRange.count === Infinity;
+  return !!p && p.count >= MIN_VERTS && p.array.length > 0 && (!g.index || g.index.array.length > 0) && g.drawRange.start === 0 && (g.drawRange.count === Infinity || !!o.userData.standardVerts);
 }
+// Points and indices of a part that cast: all, or the standard part when fine parts follow it (nearStrips in landmark-ground.js)
+const points = o => o.userData.standardVerts || o.geometry.attributes.position.count;
+const indices = o => !o.geometry.index ? points(o) : o.userData.standardVerts ? o.userData.standardCount : o.geometry.index.count;
 
 export function createLmShadow({ THREE, scene, renderer }) {
   let root = null, parts = [], meshes = [], job = null, sig = '', frame = 0, sun = null;
@@ -77,15 +129,15 @@ export function createLmShadow({ THREE, scene, renderer }) {
     const made = [];
     for (const [side, items] of bySide) {
       let nv = 0, ni = 0;
-      for (const o of items) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      for (const o of items) { nv += points(o); ni += indices(o); }
       const pos = new Float32Array(nv * 3), idx = new Uint32Array(ni), mats = [], spans = [];
       let vo = 0, io = 0;
       for (const o of items) {
-        const g = o.geometry, p = g.attributes.position, n = p.count;
+        const g = o.geometry, p = g.attributes.position, n = points(o), ic = indices(o);
         m4.multiplyMatrices(inv, o.matrixWorld);
         mats.push([o, o.matrixWorld.clone()]);
         for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m4); pos[3 * (vo + i)] = v.x; pos[3 * (vo + i) + 1] = v.y; pos[3 * (vo + i) + 2] = v.z; if (!(i + 1 & 4095) && performance.now() - t > SLICE_MS) { yield; t = performance.now(); } }
-        if (g.index) { const a = g.index.array; for (let i = 0; i < g.index.count; i++) idx[io + i] = a[i] + vo; io += g.index.count; }
+        if (g.index) { const a = g.index.array; for (let i = 0; i < ic; i++) idx[io + i] = a[i] + vo; io += ic; }
         else { for (let i = 0; i < n; i++) idx[io + i] = vo + i; io += n; }
         vo += n;
         spans.push({ end: io, ball: g.boundingSphere.clone().applyMatrix4(m4) });
@@ -112,6 +164,19 @@ export function createLmShadow({ THREE, scene, renderer }) {
       made.push(mesh);
       yield; t = performance.now();
     }
+    if (renderer.isWebGLRenderer) {
+      const gl = renderer.getContext();
+      let complete = false;
+      try {
+        for (const { geometry: g } of made) {
+          yield* stage(gl, g, g.attributes.position, gl.ARRAY_BUFFER);
+          yield* stage(gl, g, g.index, gl.ELEMENT_ARRAY_BUFFER);
+        }
+        complete = true;
+      } finally {
+        if (!complete) for (const m of made) { m.geometry.dispose(); m.material.dispose(); }
+      }
+    }
     return made;
   }
 
@@ -129,8 +194,12 @@ export function createLmShadow({ THREE, scene, renderer }) {
     get draws() { return meshes.length; },
     get parts() { return parts.length; },
     update() {
-      if (!root || !root.parent) { root = scene.getObjectByName('seoul-hero-landmarks'); if (!root) return; }
-      if (off() || !renderer.shadowMap.enabled) { if (meshes.length) { job = null; sig = ''; swap([]); } return; }
+      if (!root?.parent) {
+        if (root) { job?.return(); job = null; sig = ''; swap([]); }
+        root = scene.getObjectByName('seoul-hero-landmarks');
+        if (!root) return;
+      }
+      if (off() || !renderer.shadowMap.enabled) { if (job || meshes.length) { job?.return(); job = null; sig = ''; swap([]); } return; }
       // The sun's camera sees layer 29 once traffic starts; until then add it here.
       if (!sun?.parent) sun = scene.children.find(o => o.isDirectionalLight && o.castShadow && o.name !== 'far-shadow') || null;
       if (sun && sun.shadow.camera.layers.mask === 1) sun.shadow.camera.layers.enable(SUN);
@@ -143,9 +212,10 @@ export function createLmShadow({ THREE, scene, renderer }) {
         if (Math.abs(a[12] - b[12]) + Math.abs(a[13] - b[13]) + Math.abs(a[14] - b[14]) + Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) > 1e-4) { o.userData.lmMove = (o.userData.lmMove || 0) + 1; moved = true; }
       }
       const list = candidates();
-      const s = list.length + ':' + list.reduce((h, o) => (h * 31 + o.id) % 2147483647, 7);
+      // Landmark props are set down on the ground after they load, which rewrites their points in place.
+      const s = list.length + ':' + list.reduce((h, o) => (h * 31 + o.id + 1009 * (o.geometry.attributes.position.version || 0)) % 2147483647, 7);
       if (s !== sig || moved) { sig = s; job = build(list); }
     },
-    dispose() { job = null; if (root) swap([]); },
+    dispose() { job?.return(); job = null; if (root) swap([]); },
   };
 }

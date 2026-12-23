@@ -8,11 +8,16 @@
 //   node scripts/merge-train.mjs blame               name the PRs that break given tests (merge-train-blame.yml)
 // `run` reads PR branches as git objects only. Their code runs in checks.yml, with a read-only token.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
+import { groupOf, isSharedList, keepParts, mergeJsonText } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
+// Works on branches that are older than the script too.
+const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
@@ -41,7 +46,7 @@ export function admit(pr, runs, labelled) {
   // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
   const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
   // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
-  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Merge `main` into the branch.' };
+  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Run `node scripts/merge-main.mjs` on the branch and push.' };
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
@@ -145,12 +150,65 @@ export function missing(ours, theirs) {
 
 function join(base, head, message) {
   let tree;
-  try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', base, head).split('\n')[0]; }
+  try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', '-z', base, head).split('\0')[0]; }
   catch (e) {
-    if (e.status === 1) return null;
-    throw e;
+    if (e.status !== 1) throw e;
+    tree = settle(base, e.stdout.split('\0'));
+    if (!tree) return null;
   }
   return git('commit-tree', tree, '-p', base, '-p', head, '-m', message);
+}
+
+// Conflicts that need no decision, settled as scripts/merge-main.mjs does: shared lists keep the entries of both sides,
+// and a made group that both sides changed stays as `base` has it (see GENERATED). Anything else: null.
+function settle(base, [tree, ...rows]) {
+  const open = new Map(), put = new Map(), groups = new Set();
+  for (const row of rows) {
+    const found = /^(\d+) ([0-9a-f]+) ([123])\t(.+)$/s.exec(row);
+    if (!found) break;
+    const [, mode, oid, stage, file] = found;
+    if (mode !== '100644') return null;
+    open.set(file, Object.assign(open.get(file) || [], { [stage]: oid }));
+  }
+  const blob = oid => execFileSync('git', ['cat-file', 'blob', oid], options);
+  const save = text => execFileSync('git', ['hash-object', '-w', '--stdin'], { ...options, stdio: ['pipe', 'pipe', 'pipe'], input: text }).trim();
+  const all = stages => stages[1] && stages[2] && stages[3];
+  for (const [file, stages] of open) {
+    const group = groupOf(file);
+    if (group) groups.add(group);
+    else if (isSharedList(file) && all(stages)) {
+      const { conflicts, text } = mergeJsonText(blob(stages[1]), blob(stages[2]), blob(stages[3]));
+      if (conflicts.length) return null;
+      put.set(file, save(text));
+    } else return null;
+  }
+  const dir = mkdtempSync(join_(tmpdir(), 'koop-settle-'));
+  try {
+    for (const group of groups) {
+      for (const file of group.whole) put.set(file, git('rev-parse', `${base}:${file}`));
+      for (const [file, patterns] of Object.entries(group.parts)) {
+        const stages = open.get(file), mine = blob(git('rev-parse', `${base}:${file}`));
+        let text;
+        if (!stages) text = keepParts(blob(git('rev-parse', `${tree}:${file}`)), mine, patterns);
+        else if (all(stages)) {
+          // With the made parts alike on all three sides, what is left to merge was written by hand.
+          const sides = [mine, keepParts(blob(stages[1]), mine, patterns), keepParts(blob(stages[3]), mine, patterns)];
+          if (sides.includes(null)) return null;
+          sides.forEach((side, i) => writeFileSync(join_(dir, String(i)), side));
+          const merged = spawnSync('git', ['merge-file', '-p', '0', '1', '2'], { ...options, cwd: dir });
+          if (merged.status !== 0) return null;
+          text = merged.stdout;
+        }
+        if (text == null) return null;
+        put.set(file, save(text));
+      }
+    }
+    const env = { ...process.env, GIT_INDEX_FILE: join_(dir, 'index') }, index = (...args) => execFileSync('git', args, { ...options, env }).trim();
+    index('read-tree', tree);
+    for (const [file, oid] of put) index('update-index', '--add', '--cacheinfo', `100644,${oid},${file}`);
+    // The clone of the train holds no file contents, and none are needed to write a tree.
+    return index('write-tree', '--missing-ok');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 export function within(commit, base) {
@@ -202,12 +260,12 @@ function waiting() {
   });
 }
 
-// The tests that failed in a run, or null when something else failed as well.
+// The tests that failed in a run. A job may fail without naming one (a browser budget, the bundle size). Then the PRs that break
+// a named test still leave, and the others ride again: on 2026-12-23 two such PRs came back round after round beside a slow flight.
 export function failedTests(jobs, log) {
   const names = new Set();
   for (const j of jobs.filter(j => j.conclusion !== 'success' && j.conclusion !== 'skipped' && j.name !== 'verify')) {
     const found = [...log(j.id).matchAll(/Failed tests: (.+)/g)].flatMap(m => m[1].trim().split(/,\s*/));
-    if (!found.length) return null;
     found.forEach(f => names.add(f));
   }
   return names.size && [...names].every(f => /^tests\/[\w-]+\.mjs(?: --[\w-]+)?$/.test(f)) ? [...names] : null;
@@ -295,6 +353,16 @@ function blameHere() {
 // Who left while the checks run: closed, or the label is gone.
 export const left = (aboard, open) => aboard.filter(p => !open.some(i => i.number === p.number)).map(p => p.number);
 
+// GitHub lists `verify` only once the jobs it needs have ended, and it only reads their results. On a busy day it
+// waited ten minutes for a runner to do that (2026-12-23), so the same rule is applied here meanwhile.
+export function settled(jobs) {
+  const verify = jobs.find(j => j.name === 'verify'), others = jobs.filter(j => j !== verify);
+  if (!verify || verify.status === 'completed' || others.some(j => j.status !== 'completed')) return;
+  const passed = name => others.some(j => j.name === name && j.conclusion === 'success');
+  // `checks` is skipped when the plan selected no more jobs.
+  return passed('plan') && passed('build') && others.every(j => j.conclusion === 'success' || j.name === 'checks' && j.conclusion === 'skipped') ? 'success' : 'failure';
+}
+
 // Start a workflow on one commit and wait for its result. When somebody aboard leaves, nothing can land from it any more,
 // so it is stopped and the others ride again at once.
 async function dispatch(workflow, branch, commit, aboard) {
@@ -306,6 +374,8 @@ async function dispatch(workflow, branch, commit, aboard) {
     publish(false);
     const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
     if (run?.status === 'completed') return run;
+    const early = run && i % 2 === 0 && settled(api(`actions/runs/${run.id}/jobs?per_page=100`).jobs);
+    if (early) return { ...run, conclusion: early };
     const gone = run && i % 4 === 0 ? left(aboard, labelled()) : []; // once a minute, the hourly number of requests is limited
     if (gone.length) {
       say(gone.map(n => '#' + n).join(', ') + ' left during the checks. The others ride again.');
@@ -363,6 +433,15 @@ export function withdrawn(aboard, fresh, files) {
     const { state, labels, body } = fresh[i], has = name => labels.some(l => l.name === name);
     return state !== 'open' || !has(label) || !has(urgent) && !!tooCostly(body, files[i]);
   }).map(p => p.number);
+}
+
+// A group that passed on an earlier main, joined with the new one, and what is left to check. Nothing when main did not move
+// (somebody was withdrawn), when a PR conflicts now, or when everything has to be checked again.
+export function onward({ aboard, base, tip }, now) {
+  if (now === base) return;
+  const joined = assemble(now, aboard);
+  const only = joined.aboard.length === aboard.length && missing(changes(base, tip), changes(base, now));
+  return only ? { ...joined, base: now, only } : undefined;
 }
 
 // Land a passed result. Returns false when main moved in a way that needs more checks, or when somebody aboard was withdrawn.
@@ -425,8 +504,8 @@ async function run() {
     const trials = [];
     passed = passed.filter(p => p.prs.every(q => ready.get(q.number)?.head.sha === q.head.sha));
     for (const p of passed.slice(0, lanes)) {
-      const joined = assemble(base, p.prs), only = joined.aboard.length === p.prs.length && missing(changes(p.base, p.tip), changes(p.base, base));
-      if (only) trials.push({ ...joined, only });
+      const next = onward({ aboard: p.prs, base: p.base, tip: p.tip }, base);
+      if (next) trials.push(next);
     }
     passed = [];
     const kept = new Set(trials.flatMap(t => t.aboard.map(p => p.number)));
@@ -438,19 +517,26 @@ async function run() {
     trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
     for (const t of trials) for (const pr of t.alone) {
       ready.delete(pr.number);
-      sendBack(pr, 'It conflicts with `main`. Merge `main` into the branch.', '`main`과 충돌합니다. 브랜치에 `main`을 병합합니다.');
+      sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN, '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
     }
     const riding = trials.filter(t => t.aboard.length);
     if (!riding.length) continue;
     say('On ' + base.slice(0, 10) + ': ' + riding.map(t => t.aboard.map(p => '#' + p.number).join(' + ')).join(' | '));
     const results = await Promise.all(riding.map(async (t, i) => {
-      const result = t.only?.done ? { ok: true } : await check(i + 1, base, t);
-      // At once, without waiting for the other group.
-      if (result.ok) result.landed = land(base, t.tip, t.aboard);
-      return result;
+      t.base = base;
+      for (let round = 0; ; round++) {
+        const result = t.only?.done ? { ok: true } : await check(i + 1, t.base, t);
+        // At once, without waiting for the other group.
+        if (!result.ok || (result.landed = land(t.base, t.tip, t.aboard)) || round === 3) return result;
+        // Main moved in a way that needs more checks. They start now too: the other group may take a quarter of an hour.
+        const next = onward(t, mainNow());
+        if (!next) return result;
+        say('Passed, but main moved. Repeating the shared checks: ' + t.aboard.map(p => '#' + p.number).join(', '));
+        Object.assign(t, next);
+      }
     }));
     let cancelled = false, broken;
-    for (const [i, { tip, aboard }] of riding.entries()) {
+    for (const [i, { base, tip, aboard }] of riding.entries()) {
       const { ok, url } = results[i], numbers = aboard.map(p => p.number);
       cancelled ||= results[i].cancelled && !results[i].gone;
       if (results[i].cancelled) say('Cancelled, will be repeated: ' + url);

@@ -1,5 +1,5 @@
 // Generator for 3 reusable Korean Regional Hyanggyo Confucian School GLB
-// archetypes plus a declarative 18-site nationwide placement catalog
+// archetypes plus a declarative 17-site nationwide placement catalog
 // (outside Seoul 25-gu).
 // Produces:
 //   - public/models/heroes/shared-kr-hyanggyo-grand.glb
@@ -817,25 +817,14 @@ const ARCHETYPES = {
 };
 
 // ============================================================================
-// 18 Verified Korean Regional Hyanggyo Confucian Schools
-// (6 grand, 6 lecture, 6 sanctuary; outside Seoul 25-gu; >= 250 m clearance;
+// 17 Verified Korean Regional Hyanggyo Confucian Schools
+// (5 grand, 6 lecture, 6 sanctuary; outside Seoul 25-gu; >= 250 m clearance;
 // avoids existing incheon-bupyeonghyanggyo-daeseongjeon and
 // seogwipo-daejeonghyanggyo-daeseongjeon)
 // ============================================================================
 
 const HYANGGYO_SITES = [
-  {
-    id: 'hyanggyo-jeonju',
-    variant: 'grand',
-    name: '전주향교',
-    enName: 'Jeonju Hyanggyo Confucian School',
-    gu: '전북 전주시',
-    enGu: 'Jeonju, Jeonbuk',
-    lat: 35.8108,
-    lon: 127.1607,
-    ry: 0.15,
-    scale: 1.04,
-  },
+  // Jeonju Hyanggyo has its own model: scripts/gen-hyanggyo-jeonju.mjs
   {
     id: 'hyanggyo-gyeongju',
     variant: 'grand',
@@ -873,18 +862,6 @@ const HYANGGYO_SITES = [
     scale: 1.02,
   },
   {
-    id: 'hyanggyo-naju',
-    variant: 'grand',
-    name: '나주향교',
-    enName: 'Naju Hyanggyo Confucian School',
-    gu: '전남 나주시',
-    enGu: 'Naju, Jeonnam',
-    lat: 35.0326,
-    lon: 126.71325,
-    ry: 0.20,
-    scale: 1.05,
-  },
-  {
     id: 'hyanggyo-daegu',
     variant: 'lecture',
     name: '대구향교',
@@ -918,18 +895,6 @@ const HYANGGYO_SITES = [
     lat: 35.14647,
     lon: 126.90413,
     ry: 0.12,
-    scale: 1.02,
-  },
-  {
-    id: 'hyanggyo-jeju',
-    variant: 'sanctuary',
-    name: '제주향교',
-    enName: 'Jeju Hyanggyo Confucian School',
-    gu: '제주 제주시',
-    enGu: 'Jeju City, Jeju',
-    lat: 33.50805,
-    lon: 126.51563,
-    ry: 0.08,
     scale: 1.02,
   },
   {
@@ -1002,18 +967,6 @@ const HYANGGYO_SITES = [
     lat: 35.505,
     lon: 128.7539,
     ry: 0.10,
-    scale: 1.00,
-  },
-  {
-    id: 'hyanggyo-namwon',
-    variant: 'sanctuary',
-    name: '남원향교',
-    enName: 'Namwon Hyanggyo Confucian School',
-    gu: '전북 남원시',
-    enGu: 'Namwon, Jeonbuk',
-    lat: 35.421,
-    lon: 127.3863,
-    ry: 0.16,
     scale: 1.00,
   },
   {
@@ -1233,7 +1186,7 @@ async function main() {
     resolvedSites.push({ ...s, lat: res.lat, lon: res.lon, nearestDist: res.nearestDist, nearestId: res.nearestId, nudgedM: res.nudgedM });
   }
 
-  // 3) Sample real Terrarium DEM elevations for all 18 resolved sites in batches of 6.
+  // 3) Sample real Terrarium DEM elevations for all 17 resolved sites in batches of 6.
   fs.mkdirSync(DEM_CACHE, { recursive: true });
   const ptsXZ = resolvedSites.map(s => latLonToXZ(s.lat, s.lon, REPO_ROOT));
   const demYs = sampleDemBatched(ptsXZ, DEM_CACHE);

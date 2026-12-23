@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -934,42 +935,6 @@ const FERRY_SITES = [
     scale: 1.08,
   },
   {
-    id: 'ferry-mokpo-coastal',
-    variant: 'terminal',
-    name: '목포항 연안여객터미널',
-    enName: 'Mokpo Coastal Passenger Terminal',
-    gu: '전남 목포시',
-    enGu: 'Mokpo, Jeonnam',
-    lat: 34.7820,
-    lon: 126.3845,
-    ry: 0.45,
-    scale: 1.02,
-  },
-  {
-    id: 'ferry-yeosu-coastal',
-    variant: 'terminal',
-    name: '여수항 연안여객선터미널',
-    enName: 'Yeosu Coastal Ferry Terminal',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7372,
-    lon: 127.7418,
-    ry: 2.80,
-    scale: 1.00,
-  },
-  {
-    id: 'ferry-wando-coastal',
-    variant: 'terminal',
-    name: '완도항 연안여객터미널',
-    enName: 'Wando Coastal Ferry Terminal',
-    gu: '전남 완도군',
-    enGu: 'Wando, Jeonnam',
-    lat: 34.3168,
-    lon: 126.7582,
-    ry: 1.50,
-    scale: 1.00,
-  },
-  {
     id: 'ferry-pohang-coastal',
     variant: 'terminal',
     name: '포항항 여객선터미널',
@@ -1100,18 +1065,6 @@ const FERRY_SITES = [
     lon: 128.9529,
     ry: 1.75,
     scale: 1.00,
-  },
-  {
-    id: 'ferry-gunsan-coastal',
-    variant: 'excursion',
-    name: '군산항 연안여객유람선터미널',
-    enName: 'Gunsan Coastal Ferry and Excursion Pier',
-    gu: '전북 군산시',
-    enGu: 'Gunsan, Jeonbuk',
-    lat: 35.9735,
-    lon: 126.6203,
-    ry: -0.60,
-    scale: 1.02,
   },
   {
     id: 'ferry-geoje-jangseungpo',
@@ -1424,7 +1377,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-ferry-piers] Generated 3 reusable Korean coastal ferry archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

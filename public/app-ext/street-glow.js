@@ -11,10 +11,14 @@
 // The map travels in a spot light above the viewer. three then binds it for
 // every material without a new uniform. A negative decay marks the light.
 export const STRENGTH = 18;
-const LED = 9.7, SIZE = 1024, HALF = 440, UP = 1000, MAX = 1500;
+import { createBlockShade } from './block-shade.js';
+
+// Without shadows (phones and Low) the map is 2 m a texel and 1.5 MB instead of 8.
+const LED = 9.7, SIZE = 1024, SMALL = 448, HALF = 440, UP = 1000, MAX = 1500;
 
 const INFO = /getSpotLightInfo\s*\(\s*spotLight\s*,\s*geometryPosition\s*,\s*directLight\s*\)\s*;/;
 const DIRECT = /(getSpotLightInfo\s*\([^;]*;)([\s\S]*?RE_Direct\s*\([^;]*;)/;
+const SUNLIGHT = /getDirectionalLightInfo\s*\([^;]*;/;
 const TAP = /spotColor\s*=\s*(texture2D\s*\(\s*spotLightMap\s*\[[^\]]*\]\s*,\s*spotLightCoord\s*\.\s*xy)\s*\)\s*;/;
 const MIX = /directLight\s*\.\s*color\s*=\s*inSpotLightMap\s*\?[^;]*;/;
 
@@ -23,7 +27,37 @@ export function patchGlow(chunk) {
   if (light.includes('glowLevel')) return true;
   if (!INFO.test(light) || !MIX.test(light)) return false;
   // By day the light is black. Skip the map and the material for every pixel.
-  const gated = light.replace(DIRECT, (_, info, rest) => `if (any(greaterThan(spotLight.color, vec3(0.)))) {\n${info}${rest}\n}`);
+  // Without shadows (phones and Low) lamps light matt surfaces only. The gloss costs more than the map.
+  const matt = call => `
+#if !defined(USE_SHADOWMAP) && (defined(STANDARD) || defined(LAMBERT) || defined(PHONG))
+  #ifdef STANDARD
+  vec3 glowSkin = material.diffuseContribution;
+  #else
+  vec3 glowSkin = material.diffuseColor;
+  #endif
+  reflectedLight.directDiffuse += directLight.color * (saturate(dot(geometryNormal, directLight.direction)) * RECIPROCAL_PI) * glowSkin;
+#else
+  ${call}
+#endif
+`;
+  // By day the same slot carries the shade of buildings (block-shade.js) where no shadow map is drawn: decay below -1.5.
+  const shade = `
+#if !defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_MAPS > 0
+if (spotLight.decay < -1.5) {
+  vec2 shadeAt = vSpotLightCoord[ i ].xy / vSpotLightCoord[ i ].w, shadeRim = abs(shadeAt * 2. - 1.);
+  float shadeK = spotLight.distance * (1. - smoothstep(.86, .99, max(shadeRim.x, shadeRim.y)));
+  if (shadeK > 0.) {
+    // Heights jump at the rim of the shade, so compare the four texels around first and blend the answers.
+    vec2 shadeP = shadeAt * vec2(textureSize(spotLightMap[ 0 ], 0)) - .5, shadeF = fract(shadeP);
+    ivec2 shadeI = ivec2(floor(shadeP));
+    vec4 shadeH = vec4(texelFetch(spotLightMap[ 0 ], shadeI, 0).r, texelFetch(spotLightMap[ 0 ], shadeI + ivec2(1, 0), 0).r, texelFetch(spotLightMap[ 0 ], shadeI + ivec2(0, 1), 0).r, texelFetch(spotLightMap[ 0 ], shadeI + ivec2(1), 0).r);
+    shadeH = smoothstep(.1, .8, shadeH + dot(spotLight.position - geometryPosition, spotLight.direction) - ${UP}.);
+    glowShade = 1. - shadeK * mix(mix(shadeH.x, shadeH.y, shadeF.x), mix(shadeH.z, shadeH.w, shadeF.x), shadeF.y);
+  }
+}
+#endif
+`;
+  const gated = ('float glowShade = 1.;\n' + light).replace(DIRECT, (_, info, rest) => `${shade}if (any(greaterThan(spotLight.color, vec3(0.)))) {\n${info}${rest.replace(/RE_Direct\s*\([^;]*;/, matt)}\n}`);
   // People are round and stand upright, so they show where light comes from:
   // compare the light 5 m away on four sides (GLOW_BODY, people/materials.js).
   const step = (5 / HALF / 2).toFixed(6), at = (tap, x, y) => `${tap} + vec2(${x}, ${y})).r`;
@@ -31,7 +65,11 @@ export function patchGlow(chunk) {
 #ifdef GLOW_BODY
   vec2 glowSide = vec2(${at(tap, step, '0.')} - ${at(tap, '-' + step, '0.')}, ${at(tap, '0.', '-' + step)} - ${at(tap, '0.', step)}) / max(2. * spotColor.r, 1e-3);
 #endif`);
-  chunk.lights_fragment_begin = tapped.replace(MIX, call => `
+  chunk.lights_fragment_begin = tapped.replace(SUNLIGHT, info => `${info}
+#if UNROLLED_LOOP_INDEX == 0 && !defined(USE_SHADOWMAP)
+directLight.color *= glowShade;
+#endif
+`).replace(MIX, call => `
 if (spotLight.decay < 0.) {
   // Alpha holds brightness times lamp foot height, so overlapping lamps average.
   float glowSum = max(spotColor.r, 1e-5);
@@ -92,7 +130,7 @@ const levelNow = tod => {
   return lampLevel(tod, game?.clockH?.(), sun?.set, sun?.rise);
 };
 
-// Height of the light, reach in metres, strength, white (0 lamp, 1 shop).
+// Height of the light, reach in metres, strength, white (0 lamp, 1 shop, 2 screen).
 // Strengths are relative to a street lamp and estimated, as are the lamp
 // positions themselves. Shop fronts come from the ground floor signs. A ninth
 // entry in a row scales its light, a tenth its reach (floodlit landmark walls). An eleventh
@@ -111,8 +149,10 @@ export function unsigned(rows, painted = []) {
 
 // What a list of fronts gives off together. A change calls for a new map.
 export const frontLight = fronts => fronts.reduce((sum, s) => sum + (s[7] === 1 ? s[8] ?? 1.2 : 0), fronts.length * 1e3);
-export function glowSources(lamps, low, fronts = [], open = 1, out = []) {
+export function glowSources(lamps, low, fronts = [], open = 1, out = [], screens = []) {
   out.length = 0;
+  // Screens stand upright, so they reach far for their strength. Pale blue is what their changing pictures add up to.
+  for (const p of screens) out.push({ x: p.x, z: p.z, y: p.y, h: 5, r: 24, k: .55, w: 2 });
   for (const p of lamps) out.push({ x: p.tee ? p.x : p.hx, z: p.tee ? p.z : p.hz, y: p.y, h: 9.9, r: 50, k: p.tee ? 1.25 : 1, w: 0 });
   for (const list of low) for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * 1.3, w: 0 });
   for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: .42 * (own ? 1 : open) * share, w: 1 });
@@ -181,7 +221,7 @@ export function createStreetGlow({ THREE, scene, sun, renderer }) {
   const light = Object.assign(new THREE.DirectionalLight(0xffffff, 0), { type: 'SpotLight', isDirectionalLight: false, isSpotLight: true, distance: 0, angle: 1.5, penumbra: 0, decay: -1, map: target.texture });
   light.name = 'street-glow';
   light.shadow = { matrix: new THREE.Matrix4(), updateMatrices() {}, dispose() {} };
-  Object.defineProperty(light, 'visible', { get: () => sun.castShadow && renderer.shadowMap.enabled, set() {}, configurable: true });
+  Object.defineProperty(light, 'visible', { get: () => !!renderer.isWebGLRenderer || sun.castShadow && renderer.shadowMap.enabled, set() {}, configurable: true });
   const heads = createHeads(THREE, renderer);
   scene.add(light, light.target, heads.points);
 
@@ -196,19 +236,20 @@ export function createStreetGlow({ THREE, scene, sun, renderer }) {
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `attribute vec4 aLamp; varying vec2 vP; varying vec4 vL; varying float vW;
 void main() {
-  float v = mod(position.z, 4.) + .01; vW = step(3.5, position.z); vP = vec2(floor(mod(v, 2.)) * 2. - 1., floor(v * .5) * 2. - 1.) * aLamp.x; vL = aLamp;
+  float v = mod(position.z, 4.) + .01; vW = floor(position.z * .25 + .01); vP = vec2(floor(mod(v, 2.)) * 2. - 1., floor(v * .5) * 2. - 1.) * aLamp.x; vL = aLamp;
   gl_Position = vec4((position.xy + vP) / ${HALF}., 0., 1.);
 }`,
     fragmentShader: `varying vec2 vP; varying vec4 vL; varying float vW;
 void main() {
   float r2 = dot(vP, vP), h = vL.y, edge = max(0., 1. - r2 / (vL.x * vL.x));
   float e = vL.z * edge * edge * pow(1. + .75 * r2 / (h * h), -1.5);
-  gl_FragColor = vec4(e * mix(vec3(1., .80, .58), vec3(1., .91, .78), vW), e * vL.w);
+  gl_FragColor = vec4(e * (vW > 1.5 ? vec3(.80, .89, 1.1) : mix(vec3(1., .80, .58), vec3(1., .91, .78), vW)), e * vL.w);
 }`,
   });
   const mesh = new THREE.Mesh(geometry, material), stage = new THREE.Scene(), camera = new THREE.OrthographicCamera(), sources = [], black = new THREE.Color(0), clear = new THREE.Color();
   mesh.frustumCulled = false; stage.add(mesh);
-  let cx = 1e9, cz = 1e9, cy = 0, version, low = [], fronts = [], shine = 0, open = 1, looked = -1e9;
+  const shade = createBlockShade({ THREE, renderer });
+  let cx = 1e9, cz = 1e9, cy = 0, drawn = sun.castShadow, version, low = [], fronts = [], shine = 0, open = 1, looked = -1e9;
   renderer.domElement.addEventListener?.('webglcontextrestored', () => { cx = 1e9; });
 
   function shopFronts(x, z) {
@@ -223,9 +264,9 @@ void main() {
     return near.concat(painted);
   }
 
-  function draw(lamps, lowLamps, fronts, open, x, y, z) {
+  function draw(lamps, lowLamps, fronts, open, x, y, z, screens) {
     let n = 0;
-    for (const s of glowSources(lamps, lowLamps, fronts, open, sources)) {
+    for (const s of glowSources(lamps, lowLamps, fronts, open, sources, screens)) {
       const dx = s.x - x, dz = s.z - z;
       if (n === MAX || Math.abs(dx) > HALF + s.r || Math.abs(dz) > HALF + s.r) continue;
       for (let v = 0; v < 4; v++) { spot.setXYZ(n * 4 + v, dx, -dz, v + 4 * s.w); lamp.setXYZW(n * 4 + v, s.r, s.h, s.k, s.y - y); }
@@ -233,6 +274,8 @@ void main() {
     }
     spot.needsUpdate = lamp.needsUpdate = true;
     geometry.setDrawRange(0, n * 6);
+    const size = sun.castShadow ? SIZE : SMALL;
+    if (target.width !== size) target.setSize(size, size);
     const before = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.shadowMap.autoUpdate;
     renderer.getClearColor(clear);
     renderer.shadowMap.autoUpdate = false;
@@ -242,31 +285,51 @@ void main() {
   }
 
   return {
-    light, target,
-    update(x, y, z, now = performance.now(), game = globalThis.__game) {
+    light, target, shade,
+    update(x, y, z, now = performance.now(), game = globalThis.__game, dir) {
       const lights = game?.streetlights;
-      const glow = lights?.glow || 0, on = light.visible && glow > .01;
+      // Without shadow maps the sun has the slot until it is about 4 degrees high. Lamp heads glow before that, their light hardly shows.
+      const collider = game?.streamer?.collider, high = !sun.castShadow && light.visible && collider?.byChunk && dir ? Math.min(1, Math.max(0, (dir.y - .06) / .08)) : 0;
+      const glow = lights?.glow || 0, on = light.visible && glow > .01 && !high;
       if (lights) { lights.mapped = light.visible; lights.level = levelNow; }
       light.intensity = on ? STRENGTH * glow * glow : 0;
-      heads.show(on ? glow : 0);
+      heads.show(on || high && glow > .01 ? glow : 0);
+      if (high) {
+        if (light.decay > -2) { light.decay = -2; light.map = shade.target.texture; target.dispose(); cx = 1e9; }
+        const drawn = shade.update(x, y, z, dir, collider, now);
+        if (drawn) {
+          const [sx, sy, sz] = shade.at, [nx, ny, nz] = shade.nudge(dir), k = .5 / shade.half;
+          light.target.position.set(sx, sy, sz); light.position.set(sx, sy + UP - ny, sz);
+          light.shadow.matrix.set(k, 0, 0, .5 - (sx - nx) * k, 0, 0, -k, .5 + (sz - nz) * k, 0, 0, 0, .5, 0, 0, 0, 1);
+        }
+        light.distance = high;
+        return drawn;
+      }
+      if (light.decay < -1) { light.decay = -1; light.distance = 0; light.map = target.texture; shade.rest(); }
       if (!on) return false;
       const next = lights.lowLamps;
       let shops = false;
       if (now - looked > 3000) {
-        const found = shopFronts(cx, cz), share = openShare(game.clockH?.()), sum = frontLight(found);
+        const found = shopFronts(cx, cz), share = openShare(game.clockH?.()), sum = frontLight(found) + (lights.screens?.length || 0);
         shops = Math.abs(sum - shine) > .01 || Math.abs(share - open) > .05;
         looked = now; open = share; shine = sum;
       }
-      if (!shops && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1]) return false;
-      cx = Math.round(x); cz = Math.round(z); cy = Math.round(y); version = lights.version; low = [...next];
+      if (!shops && drawn === sun.castShadow && Math.hypot(x - cx, z - cz) < 40 && version === lights.version && next[0] === low[0] && next[1] === low[1]) return false;
+      cx = Math.round(x); cz = Math.round(z); cy = Math.round(y); version = lights.version; low = [...next]; drawn = sun.castShadow;
       light.target.position.set(cx, cy, cz); light.position.set(cx, cy + UP, cz);
       const k = .5 / HALF;
       light.shadow.matrix.set(k, 0, 0, .5 - cx * k, 0, 0, -k, .5 + cz * k, 0, 0, 0, .5, 0, 0, 0, 1);
       heads.set(lampHeads(lights.lamps, low));
-      fronts = shopFronts(cx, cz); shine = frontLight(fronts);
-      draw(lights.lamps, low, fronts, open, cx, cy, cz);
+      fronts = shopFronts(cx, cz); shine = frontLight(fronts) + (lights.screens?.length || 0);
+      draw(lights.lamps, low, fronts, open, cx, cy, cz, lights.screens);
       return true;
     },
   };
 }
 
+// Alone in the place of the wide shadow (far-shadow.js), which loads this file itself.
+export function createFarShadow({ THREE, scene, sun, renderer }) {
+  let glow;
+  try { glow = patchGlow(THREE.ShaderChunk) && createStreetGlow({ THREE, scene, sun, renderer }); } catch (e) { console.warn('Street glow', e); }
+  return glow ? { light: glow.light, count: 0, update: (x, y, z, altitude, dir) => glow.update(x, y, z, undefined, undefined, dir) } : null;
+}

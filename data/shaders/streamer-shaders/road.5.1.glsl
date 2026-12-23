@@ -1,6 +1,13 @@
 #if NUM_HEMI_LIGHTS>0
 reflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*dot(hemisphereLights[0].skyColor,vec3(.8,1.1,.8))*clamp(-vR01N.y,0.,1.);
 #endif
+/* dry sheen */
+{
+  float graze=1.-clamp(dot(normalize(mat3(viewMatrix)*vR01N),normalize(vViewPosition)),0.,1.);
+  float hide=.7*graze*graze*graze*clamp(stRoad,0.,1.)*(1.-coat)*(1.-max(max(uWet,uSnow),uNight));
+  reflectedLight.directSpecular*=1.-hide;
+  reflectedLight.indirectSpecular*=1.-hide;
+}
 /* rain film */
 if(rdWater>.001){
   vec3 v=normalize(cameraPosition-vR01W);
@@ -30,6 +37,12 @@ if(rdWater>.001){
   }
   // Local grain remains visible in the reflection as the view turns.
   float reflectance=uTrace>1.5?mix(filmGrain,1.,rdGloss*.64):1.;
+  // Shallow wet tracks return a continuous strip of sky at grazing angles.
+  // Keep the screen reflection and the fallback probe on the same mask.
+  if(uTrace>1.5){
+    float film=stRoad*(1.-coat)*S(.045,.48,rdFresnel);
+    rdWater=mix(rdWater,max(rdWater,wetHere*(.52+.36*rdPud)*(1.-rdSn)),film*(1.-S(.08,.38,rdFw)));
+  }
   float reflected=min(1.,rdWater*rdFresnel*reflectance);
   reflectedLight.directDiffuse*=1.-reflected;
   reflectedLight.indirectDiffuse*=1.-reflected;

@@ -289,7 +289,9 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
         vec2 p=.5+.5*q.xy/max(q.w,.1);
         if(q.w<=.1||p.y>.998)break;
         float z=mirrorDepth(clamp(p,vec2(.002),vec2(.998)));
-        if(q.w>z*1.0005+.02){
+        // The river itself is in the depth too. Far out one pixel spans many
+        // metres of it, so what lies at water level is never an obstacle.
+        if(q.w>z*1.0005+.02&&mix(cameraPosition.y,vW.y+ray.y*far,z/q.w)>vW.y+.12){
           travel=length(cameraPosition+(vW+ray*far-cameraPosition)*(z/q.w)-vW);
           break;
         }
@@ -310,6 +312,8 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
     // Someone standing between the eye and this water is not in the mirror.
     float z=mirrorDepth(clamp(uv,vec2(.002),vec2(.998)));
     trust*=S(.72,.94,z*length(at-cameraPosition)/(clip.w*dist));
+    // Nor is the river's own surface.
+    trust*=S(.05,.3,mix(cameraPosition.y,at.y,z/clip.w)-vW.y);
   }
   // Past the top of the picture, hold its last row for a while.
   trust*=1.-S(1.02,1.75,uv.y);
@@ -344,7 +348,7 @@ void main(){
   }
   float h=w.x*2.-.93,spk=.5;
   if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
-  float de=exp(-dm*.0017),ea=S(.0002,.0025,min(vU,1.-vU)+(h-.07)*.004),wb=1.-ea;
+  float de=exp(-dm*.0017),ea=S(-79.,-64.,min(vU,1.-vU)*length(vBank.xy)),wb=1.-ea;
   // Keep the broad motion, but reduce its slope to 40% of the old
   // value. Reuse the moving noise to bend and vary short wave packets
   // independently of the camera, without an extra noise lookup.
@@ -845,10 +849,7 @@ export function hanWater(){
   }).join('\n');
   const sevit=`  vec2 site=vW.xz-vec2(${centre});
   if(uF.z>.01 && dot(site,site)<160000. && dm<1800. && eye>.01){
-    // The standard 18 percent bank blend covers the whole Banpo inlet.
-    // Fade at the actual edge of the ribbon and keep the terrain depth test.
     float radius=length(site);
-    ea=mix(ea,max(ea,S(-.089,-.052,vU)),(1.-S(165.,270.,radius))*uF.z);
     vec2 chop=vn(vW.xz*2.9+vec2(t*1.75,-t*1.85)).yz;
     vec2 ripple=wave+vec2(spk-.5,dot(g,view)*.21)+chop*.51;
     float nearest=500.;
@@ -871,18 +872,13 @@ ${walk}
   const deck=bridge.replace('PIER_OFFSETS',offsets.join('\n        ')).replace('SKIP_PIERS',[11,13,18].map(atPier).join('||'))
                     .replace('WEST_PIERS',[8,9].map(atPier).join('||'))
                     .replace('WIDE_PIERS',atPier(4));
-  // The Banpo shore bows past the coarse river edge. Add a single fan
-  // triangle under the dry bank, sharing the two original shore vertices.
-  const segment=spine.findIndex((p,i)=>p[1]<=island.lon && spine[i+1]?.[1]>island.lon);
-  assert.ok(segment>=0);
-  const bank=[2*segment,+centre[0],+centre[1]+180];
   const {sections,shore,split}=bankLighting(spine,origin,mapRoads);
   const table=sections.map(row=>'vec4('+row.map(number).join(',')+')').join(',');
   const v=vertex.replaceAll('BANK_N',sections.length).replace('BANK_AXES',table);
   assert.ok(split>=5 && shore.length-split>=5);
   const rows=shore.flatMap(([[x,,z],[u,,v]])=>[x,z,u,v]);
   const surface=common.replaceAll('ROWS_SPLIT',split).replaceAll('ROWS_COUNT',shore.length);
-  return {concrete,lattice,bank,shore,rows,v, f:surface+city+deck.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')').replace('SEONGSAN_X','('+number(seongsan)+')'), beam:[beamVertex,beamFragment]};
+  return {concrete,lattice,shore,rows,v, f:surface+city+deck.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')').replace('SEONGSAN_X','('+number(seongsan)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
@@ -890,9 +886,11 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const fragment=lakeRipples(lake[1]);
   const lakeVertex=lake[0].replace('void main(){vec4 w=', 'varying vec2 lakeBed;void main(){lakeBed=uv;vec4 w=');
   const fresh=hanWater();
+  const rowText=JSON.stringify(row);
+  delete row.bank; // the ribbon itself now reaches under the shore
   if (process.argv.includes('--write')) {
     const patched=source.replace(JSON.stringify(lake[0]),()=>JSON.stringify(lakeVertex)).replace(JSON.stringify(lake[1]),()=>JSON.stringify(fragment))
-      .replace(JSON.stringify(row),()=>JSON.stringify({...row,...fresh}));
+      .replace(rowText,()=>JSON.stringify({...row,...fresh}));
     assert.deepEqual(JSON.parse(patched).hanWater,{...row,...fresh});
     writeFileSync(url,patched);
   } else {

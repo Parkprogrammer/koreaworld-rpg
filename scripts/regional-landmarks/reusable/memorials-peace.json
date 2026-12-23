@@ -49,6 +49,9 @@
       ]
     }
   ],
+  "own": {
+    "memorial-busan-un-cemetery": "national-cemetery-gate"
+  },
   "landmarks": [
     {
       "category": "memorials-peace",
@@ -432,70 +435,6 @@
       "i18n": {
         "국립괴산호국원": "Goesan National Cemetery",
         "충북 괴산군": "Goesan, Chungbuk"
-      }
-    },
-    {
-      "category": "memorials-peace",
-      "variant": "national-cemetery-gate",
-      "hero": {
-        "id": "memorial-busan-un-cemetery",
-        "name": "부산 유엔기념공원",
-        "gu": "부산 남구",
-        "lat": 35.1266,
-        "lon": 129.0981,
-        "h": 16.64,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 6.5,
-      "meta": {
-        "id": "memorial-busan-un-cemetery",
-        "r": 30,
-        "far": false,
-        "near": 1600,
-        "pre": 320,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.2,
-        "glb": "models/heroes/shared-kr-national-cemetery-gate.glb",
-        "ry": 0.05,
-        "scale": 1.04,
-        "coll": [
-          [
-            -19.76,
-            -4.68,
-            -7.8,
-            2.6,
-            16.64
-          ],
-          [
-            4.68,
-            19.76,
-            -7.8,
-            2.6,
-            16.64
-          ],
-          [
-            -2.29,
-            2.29,
-            6.76,
-            9.88,
-            2.5
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.1266,
-        129.0981,
-        28,
-        "기념공원 평화전망대 부산 유엔기념공원"
-      ],
-      "i18n": {
-        "부산 유엔기념공원": "UN Memorial Cemetery in Korea, Busan",
-        "부산 남구": "Nam-gu, Busan"
       }
     },
     {
@@ -1066,63 +1005,6 @@
       "i18n": {
         "통영 한산대첩광장": "Tongyeong Hansan Victory Square",
         "경남 통영시": "Tongyeong, Gyeongnam"
-      }
-    },
-    {
-      "category": "memorials-peace",
-      "variant": "history-memorial-hall",
-      "hero": {
-        "id": "memorial-haenam-myeongnyang",
-        "name": "해남 우수영 명량대첩기념공원",
-        "gu": "전남 해남군",
-        "lat": 34.5736,
-        "lon": 126.30725,
-        "h": 18.2,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 2.06,
-      "meta": {
-        "id": "memorial-haenam-myeongnyang",
-        "r": 29,
-        "far": false,
-        "near": 1600,
-        "pre": 320,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-history-memorial-hall.glb",
-        "ry": 0.45,
-        "scale": 1.04,
-        "coll": [
-          [
-            -18.72,
-            18.72,
-            -11.44,
-            2.6,
-            16.12
-          ],
-          [
-            -2.91,
-            2.91,
-            8.32,
-            13,
-            18.2
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.5736,
-        126.30725,
-        28,
-        "기념공원 평화전망대 해남 우수영 명량대첩기념공원"
-      ],
-      "i18n": {
-        "해남 우수영 명량대첩기념공원": "Haenam Usuyeong Myeongnyang Victory Memorial Park",
-        "전남 해남군": "Haenam, Jeonnam"
       }
     }
   ]

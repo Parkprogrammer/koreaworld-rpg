@@ -4,6 +4,7 @@ import { makePlate } from './metro-signs.js';
 import { cabEye, drivingCab, expressSeat, saloon } from './metro-coach.js';
 import { exterior } from './metro-shell.js';
 import { fineGraphics } from '../props-ext/rail-kit.js';
+import { conductorRail } from './metro-surface.js';
 
 const steel=0x8394a0, ivory=0xe4eaec, rubber=0x202730, frost=0xcad5db, white=0xf8fbff;
 const sides=[-1,1];
@@ -14,14 +15,15 @@ function signs(T,parent,kind,w,h,list) {
   const copies=new T.InstancedMesh(panel.geometry,panel.material,list.length);
   copies.name=panel.name;
   panel.removeFromParent();
-  list.forEach(([x,y,z,angle],i)=>{
+  list.forEach(([x,y,z,angle,size=1],i)=>{
     panel.position.set(x,y,z);
     panel.rotation.y=angle;
+    panel.scale.setScalar(size);
     panel.updateMatrix();
     copies.setMatrixAt(i,panel.matrix);
   });
   parent.add(copies);
-  if(kind!=='rail-entry') (parent.userData.saloon??=[]).push(copies);
+  if(kind!=='rail-entry' && kind!=='headcode') (parent.userData.saloon??=[]).push(copies);
   return paint;
 }
 
@@ -114,13 +116,27 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
       const u=x+end*1.21;
       tube([[u,2.092,rail],[u,2.212,rail],[u,2.315,z(.56)],[u,2.393,z(.49)]],.018,steel);
     }
-    for(let i=-2;i<=2;i++) {
-      const u=x+.52*i, y=1.903-(i%2===0?.073:0);
-      body.push([.042,2.092-y,.016,u,(2.092+y)/2,rail,0xd8d6c8],
-        [.082,.054,.051,u,2.09,rail,steel],[.058,.049,.036,u,y,rail,0xe6e4d8]);
-      const loop=[[0,0],[-.024,-.013],[-.08,-.113],[-.08,-.135],[-.067,-.146],
-        [.067,-.146],[.08,-.135],[.08,-.113],[.024,-.013],[0,0]];
-      tube(loop.map(([a,b])=>[u+a,y+b,rail]),.016,Math.abs(x)>10 && i*x>=0?priority:strap,2,0,6);
+    for(let i=-2;i<=2;i++) handle(x+.52*i,1.903-(i%2===0?.073:0),rail,
+      Math.abs(x)>10 && i*x>=0?priority:strap);
+  }
+  function handle(u,y,rail,colour) {
+    body.push([.042,2.092-y,.016,u,(2.092+y)/2,rail,0xd8d6c8],
+      [.082,.054,.051,u,2.09,rail,steel],[.058,.049,.036,u,y,rail,0xe6e4d8]);
+    const loop=[[0,0],[-.024,-.013],[-.08,-.113],[-.08,-.135],[-.067,-.146],
+      [.067,-.146],[.08,-.135],[.08,-.113],[.024,-.013],[0,0]];
+    tube(loop.map(([a,b])=>[u+a,y+b,rail]),.016,colour,2,0,6);
+  }
+  // Passengers standing at the doors hold on too. The rail runs on across
+  // the doorway between two bench rails, or ends in a hanger beyond it.
+  if(!line.brand) for(const side of sides) {
+    const rail=1.7+side*.612;
+    for(const x of [-9.6,-4.8,0,4.8,9.6]) {
+      const to=u=>benches.some(b=>Math.abs(Math.abs(u-b)-1.36)<.3);
+      const ends=sides.map(k=>k*(to(x+k*1.04)?1.04:.92));
+      tube(ends.map(d=>[x+d,2.092,rail]),.021,steel,2);
+      for(const d of ends) if(Math.abs(d)<1) tube([[x+d,2.092,rail],[x+d,2.212,rail],[x+d,2.315,1.7+side*.56],[x+d,2.393,1.7+side*.49]],.018,steel);
+      // Clear of the middle, where the display over the door has its text.
+      for(const d of [-.62,.62]) handle(x+d,1.83,rail,strap);
     }
   }
   for(const side of sides) {
@@ -196,20 +212,22 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     body.push([2.51,.451,2.21,x,-.395,1.7,0x3c484f]);
   // Flat front of the metro and the conventional train. The high-speed nose
   // brings its own windscreen, so nothing may stand across the cab there.
+  // The glass sits in one dark mask, as on the newer sets of most lines.
+  const mask=0x1b2126;
   function front(s,at) {
     body.push([.12,.937,2.87,at(17.643),.358,1.7,0xa7b4bc],
-      [.108,.356,2.737,at(17.61),2.214,1.7,band],[.113,1.379,.092,at(17.62),1.453,.966,steel],
+      [.108,.356,2.737,at(17.61),2.214,1.7,mask],[.113,1.379,.092,at(17.62),1.453,.966,mask],
       [.086,.152,2.851,at(17.72),.46,1.7,band],[.094,.044,2.853,at(17.722),.599,1.7,keyline],
       [.12,.31,2.673,at(17.637),.237,1.7,steel],[.114,.096,1.07,at(17.755),-.249,1.7,rubber],
       [.56,.155,.241,at(17.825),-.243,1.7,0x32363a],
-      [.084,.262,.61,at(17.669),2.227,.643,band],
+      [.084,.262,.61,at(17.669),2.227,.643,mask],
       [.074,.198,2.736,at(17.713),.689,1.7,steel],
       [.049,.142,1.342,at(17.737),.348,1.7,band]);
     for(const d of [.29,.71,1.24,2.15,2.68,3.11])
       body.push([.032,.048,.042,at(17.764),.665,d,0x44515c]);
-    trim(at(17.62),1.159,1.7,2.989,2.626,.288,.184,.124,steel,true,3);
+    trim(at(17.62),1.159,1.7,2.989,2.626,.288,.184,.124,mask,true,3);
     trim(at(17.657),1.445,2.04,2.128,1.31,.102,.104,.069,rubber,true);
-    trim(at(17.647),1.445,.638,.57,1.32,.074,.108,.075,ivory,true);
+    trim(at(17.647),1.445,.638,.57,1.32,.074,.108,.075,rubber,true);
     windows.push([.036,1.228,2.02,at(17.62),1.445,2.04,white],
       [.036,1.202,.449,at(17.62),1.445,.638,white]);
     tube([[at(17.729),.758,1.506],[at(17.731),.983,2.247]],.018,rubber,0,0);
@@ -242,7 +260,12 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     const label=express?line.brand.toUpperCase():'무궁화호';
     signs(T,cabin,'rail-entry',1.15,.31,sides.flatMap(k=>[-6.32,6.32].map(x=>[x,1.4,1.7+k*1.503,k>0?0:Math.PI])))(label,line.id,line);
   }
-  const destination=makePlate(T,cabin,'headcode',1.759,.249,17.681,2.235,2.061,Math.PI/2);
+  // Both ends name the terminal. So do small panels over the windows, where
+  // the newer city trains show it to people on the platform.
+  const outside=line.brand?[]:[-12,2.4,12].flatMap(x=>sides.map(s=>[x,2.137,1.7+s*1.506,s>0?0:Math.PI,.7]));
+  const destination=signs(T,cabin,'headcode',1.759,.249,
+    [...sides.map(s=>[s*17.681,2.235,2.061,s*Math.PI/2]),...outside]);
+  for(const [x,y,z] of outside) body.push([1.3,.204,.03,x,y,z-Math.sign(z-1.7)*.017,rubber]);
   // The desk is visible from the front camera as well as through the glass.
   const before=cabin.children.length, cab=drivingCab(T,cabin,metal,{express});
   const instruments=cab.plates.map(([x,y,z],i)=>{
@@ -282,7 +305,8 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     const level=away>160?'lite':away<45 && fineGraphics()?'fine':'normal';
     if(!shells[level]) {
       cabin.add(shells[level]=new T.Group());
-      exterior(T,shells[level],{express,band,keyline},{metal,glass,lamps},level);
+      exterior(T,shells[level],{express,band,keyline,wire:!conductorRail(line.id),
+        number:line.brand?'10243':(/^[1-9]$/.test(line.id)?line.id:'3')+'0124'},{metal,glass,lamps},level);
     }
     for(const name in shells) shells[name].visible=name===level;
     // From the driver's seat the nose falls away below the glass. Leave its
@@ -312,7 +336,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     if(key===stop) return;
     stop=key;
     const terminal=run.lap?'순환':run.order.at(-1).labelName+'행';
-    destination.paint(terminal,line.name,line);
+    destination(terminal,line.name,line);
     const from=Math.max(0,Math.min(index-2,run.order.length-6));
     const names=run.order.slice(from,from+6).map(st=>st.labelName);
     for(const write of maps) write(names,index-from,line);

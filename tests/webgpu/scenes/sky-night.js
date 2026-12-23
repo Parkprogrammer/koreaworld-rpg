@@ -55,7 +55,9 @@ async function weatherLight(T, gl) {
   const pillar = new T.Mesh(new T.CylinderGeometry(2, 1, 6, 24, 1, true), await material(T, gl, pillarOptions));
   const all = [bow, exhaust, breath, pillar]; scene.add(...all);
   const face = camera(T, [0, 0, 4], [0, 0, 0]), show = o => () => all.forEach(x => { x.visible = x === o; });
-  return { scene, views: [['rainbow', face, show(bow)], ['exhaust', face, show(exhaust)], ['breath', face, show(breath)], ['pillar', camera(T, [0, .5, 6], [0, 0, 0]), show(pillar)]] };
+  // From the side too: a normal left in world space looks right only when the camera looks along an axis.
+  const side = camera(T, [3.2, .8, 2.4], [0, 0, 0]);
+  return { scene, views: [['rainbow', face, show(bow)], ['exhaust', face, show(exhaust)], ['breath', face, show(breath)], ['exhaust from the side', side, show(exhaust)], ['breath from the side', side, show(breath)], ['pillar', camera(T, [0, .5, 6], [0, 0, 0]), show(pillar)]] };
 }
 
 async function lightPools(T, gl) {
@@ -105,7 +107,11 @@ async function flightLights(T, gl) {
 async function cityLights(T, gl, renderer) {
   const { createStreetGlow, patchGlow } = await import('/public/app-ext/street-glow.js'), scene = backdrop(T, new T.Scene()), add = (...a) => { const m = new T.Mesh(...a); scene.add(m); return m; };
   let THREE = T;
-  if (gl) patchGlow(T.ShaderChunk);
+  if (gl) {
+    patchGlow(T.ShaderChunk);
+    // The scene has no shadow maps, but the port follows the look with shadows on: keep the gloss that phones leave out.
+    T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('!defined(USE_SHADOWMAP)', '0');
+  }
   else {
     (await import('/src/webgpu/light/city-lights.js')).useCityLights();
     THREE = { ...T, Points: (await import('/src/webgpu/ports/sky-points.js')).Points, WebGLRenderTarget: T.RenderTarget, ShaderMaterial: (await import('/src/webgpu/glsl-material.js')).GlslMaterial };

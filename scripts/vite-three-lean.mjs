@@ -111,12 +111,14 @@ const INST_FN = `
 
 	function instances( attribute, bufferType, count, drawing ) {
 
-		const array = attribute.array;
 		let data = buffers.get( attribute );
+		// A full buffer already had its empty slots filled on upload. The draw pass never uploads it again.
+		if ( data !== undefined && data.held === undefined && ( drawing || data.version === attribute.version ) ) return;
+		const array = attribute.array;
 		if ( data === undefined ? ! ( array instanceof Float32Array ) || Object.hasOwn( attribute, 'onUploadCallback' ) : data.held === undefined ) {
 
-			if ( attribute.itemSize === 16 ) place( attribute.array, 0, attribute.array.length );
-			if ( ! drawing || data === undefined ) update( attribute, bufferType );
+			if ( attribute.itemSize === 16 ) place( array, 0, array.length );
+			update( attribute, bufferType );
 			return;
 
 		}
@@ -336,6 +338,10 @@ const TIGHT_FN = `
 	}
 `;
 const tightAttributes = code => [
+  // Large immutable landmark shadows can arrive in slices. Adopt the finished buffer
+  // inside createBuffer so type detection, rest tracking and disposal stay unchanged.
+  ['const buffer = gl.createBuffer();', 'const staged = attribute.takeStagedBuffer?.( gl ); const buffer = staged || gl.createBuffer();'],
+  ['gl.bufferData( bufferType, array, usage );', 'if ( ! staged ) gl.bufferData( bufferType, array, usage );'],
   ['\n\tfunction get( attribute ) {', TIGHT_FN + '\n\tfunction get( attribute ) {'],
   ['function update( attribute, bufferType ) {', 'function update( attribute, bufferType, name ) {'],
   ['buffers.set( attribute, createBuffer( attribute, bufferType ) );', 'buffers.set( attribute, createTight( attribute, bufferType, name ) || createBuffer( attribute, bufferType ) );'],

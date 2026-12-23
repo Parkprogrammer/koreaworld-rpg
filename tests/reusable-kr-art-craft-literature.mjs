@@ -6,6 +6,7 @@ import { inspectGlb, checkGlbStats } from '../public/contribute/asset-checks.mjs
 import { templeName } from '../public/journey/bell-core.js';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { getManifestOrigin, latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 const PRIVATE_PATH_RE = new RegExp(['', 'home', ''].join('/') + '|' + ['', 'Users', ''].join('/') + '|[A-Za-z]:\\\\Users\\\\');
@@ -165,7 +166,7 @@ assert.equal(catalog.catalog, 'reusable-kr-art-craft-literature');
 assert.equal(catalog.batch, 'reusable-kr-art-craft-literature');
 assert.equal(catalog.testFile, 'tests/reusable-kr-art-craft-literature.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'art-craft-literature.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `art-craft-literature.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 13, `art-craft-literature.json: expected 13 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -272,17 +273,18 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
-  for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id)) continue;
+  const ownModel = (metaDoc.meta || []).some(m => m.id === id && m.glb === `models/heroes/${id}.glb`);
+  for (const h of ownModel ? [] : existingHeroes) {
+    if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     assert.ok(d >= 250, `${id} vs existing ${h.id}: distance ${d.toFixed(1)} m < 250 m`);
   }
 }
 
-assert.equal(variantCounts['art-village'], 6, `expected 6 art-village sites, got ${variantCounts['art-village']}`);
-assert.equal(variantCounts['ceramic-craft'], 6, `expected 6 ceramic-craft sites, got ${variantCounts['ceramic-craft']}`);
-assert.equal(variantCounts['literature-hall'], 6, `expected 6 literature-hall sites, got ${variantCounts['literature-hall']}`);
+assert.equal(variantCounts['art-village'], 4, `expected 4 art-village sites, got ${variantCounts['art-village']}`);
+assert.equal(variantCounts['ceramic-craft'], 4, `expected 4 ceramic-craft sites, got ${variantCounts['ceramic-craft']}`);
+assert.equal(variantCounts['literature-hall'], 5, `expected 5 literature-hall sites, got ${variantCounts['literature-hall']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
 const registeredInWorld = existingHeroes.filter(h => catalogIdSet.has(h.id)).length;
@@ -290,7 +292,7 @@ const registeredInMeta = (metaDoc.meta || []).filter(m => catalogIdSet.has(m.id)
 const isIntegrated = registeredInWorld > 0 || registeredInMeta > 0;
 
 if (isIntegrated) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     const wMatches = existingHeroes.filter(h => h.id === id);
@@ -298,6 +300,7 @@ if (isIntegrated) {
     assert.equal(wMatches.length, 1, `${id}: expected 1 entry in world-static.json, got ${wMatches.length}`);
     assert.equal(typeof worldStatic.landmarkDemY?.[id], 'number', `${id}: missing landmarkDemY in world-static.json`);
     assert.equal(mMatches.length, 1, `${id}: expected 1 entry in landmarks-meta.json, got ${mMatches.length}`);
+    if (mMatches[0].glb === `models/heroes/${id}.glb`) continue; // the site has since gained its own model
     assert.equal(mMatches[0].glb, meta.glb, `${id}: landmarks-meta.json glb mismatch`);
     assert.equal(mMatches[0].scale, meta.scale, `${id}: landmarks-meta.json scale mismatch`);
     assert.equal(mMatches[0].ry, meta.ry, `${id}: landmarks-meta.json ry mismatch`);
