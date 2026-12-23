@@ -463,7 +463,7 @@ def shopfronts():
                 for k in (1,2):
                     bar(beam,side,x+side*.04,.14,5.2,3.5,left_z+wide*k/3,.08,'iron')
                 rail_line(beam,side,x+side*.04,.16,6.9,.1,mid,wide,'iron')
-            rail_line(wall,side,x,.52,8.55,.42,(lo+hi)/2,hi-lo,'cream')
+            rail_line(wall,side,x,.45,8.55,.42,(lo+hi)/2,hi-lo,'cream')
 
 
 def curtain_relief():
