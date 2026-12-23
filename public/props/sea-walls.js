@@ -30,7 +30,7 @@ export function make(L) {
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
   // 반환 [{ x, y, z, yaw, s, col, lh? }], 기록 placeSteps.last = { walls, posts, lamps, skip: { bldg, road, sand, prom, port, deep } }
-  //   avoid = [[x, z]...](산책로 선 표본), quays = [[ax, az, bx, bz]...](항만 안벽)
+  //   avoid = [[x, z]...](산책로 선 표본), quays = [[ax, az, bx, bz, 거리 = 120]...](항만 안벽, 여객 항구 부두 34 m)
   function* placeSteps({ tx, tz, bAt, rd, H, cover, avoid = [], quays = [] }) {
     const out = [], rec = { walls: 0, posts: 0, lamps: 0, segs: [], skip: { bldg: 0, road: 0, sand: 0, prom: 0, port: 0, deep: 0 } };
     placeSteps.last = rec;
@@ -71,7 +71,7 @@ export function make(L) {
         const cc = cover(px, pz);
         if (cc === 9) { rec.skip.sand++; continue; }
         if (near.some(([x, z]) => Mhypot(x - mx, z - mz) < 8)) { rec.skip.prom++; continue; }
-        if (quays.some(([qa, qb, qc, qd]) => segD(mx, mz, qa, qb, qc, qd) < 120)) { rec.skip.port++; continue; }
+        if (quays.some(([qa, qb, qc, qd, r = 120]) => segD(mx, mz, qa, qb, qc, qd) < r)) { rec.skip.port++; continue; }
         // 로컬 x = 선분(u), 로컬 z = 법선(n): yaw = atan2(nx, nz)일 때 로컬 z → (sin yaw, cos yaw) = n, 로컬 x → (cos yaw, −sin yaw) = (nz, −nx) = ±u
         const yaw = Matan2(nx, nz), y0 = -1.5, y1 = top + 0.06;
         out.push({ x: px, y: (y0 + y1) / 2, z: pz, yaw, s: [l + 0.3, y1 - y0, D + 0.1], col: STONE });
@@ -102,7 +102,10 @@ export function make(L) {
     const { scene } = o, Hh = o.heightAt;
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), CC = new THREE.Color();
     let Qs = quays, inner = null, dead = false;
-    if (!Qs) fetch(new URL('./ports.json', import.meta.url).href).then(r => (r.ok ? r.json() : null)).then(j => { Qs = (j?.quays || []).map(q => q.p); }).catch(() => { Qs = []; });
+    if (!Qs) Promise.all([
+      fetch(new URL('./ports.json', import.meta.url).href).then(r => (r.ok ? r.json() : null)).then(j => (j?.quays || []).map(q => q.p.slice(0, 4))).catch(() => []),
+      import('../harbours/ports.js').then(m => Object.values(m.PORTS).map(({ at: [x, z], ship }) => [x, z, x, z, ship ? 125 : 34])).catch(() => []),
+    ]).then(l => { Qs = l.flat(); });
     let heads = null, hm = null, hg = null, pools = null, pg = null, src = null, lit = [], dirty = false;
     const build = () => {
       inner = createStreetProps({
