@@ -1747,7 +1747,7 @@ export function* landmarkSteps({
     return cutaway;
   }
 
-  function nk() { return nearScale?.() || 1; }
+  function nk() { return nearScale?.() || [1, .8, .6][globalThis.__koopLean | 0]; } // koop.lean: index.html
   let fitTick = 0;
   function update(pos, camera = null, elapsed = 0) {
     fitTick++;
