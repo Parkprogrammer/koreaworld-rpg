@@ -240,11 +240,12 @@ export function createNpcManager(
   const activeActor = u => active.find(a => a.npc.uuid === u);
   const findAg = u => activeActor(u) || (u && crowd.find(a => a.npc?.uuid === u));
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
-  async function resolveCitizen(u) {
+  // at: 시작 화면에서 고른 사람의 { u, cell, h }. 없으면 이어하기 칸에서 찾는다
+  async function resolveCitizen(u, at) {
     const existing = findNpc(u);
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
-      const fix = ldJ('seoulworld-rpg.cont.v1');
+      const fix = at?.cell ? at : ldJ('seoulworld-rpg.cont.v1');
       return restoreCensus(u,fix,Date.now(),restOn).catch(() => null);
     }
     if (!existing && u?.startsWith('kr:')) {
