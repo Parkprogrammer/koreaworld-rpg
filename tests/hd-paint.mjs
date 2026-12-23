@@ -382,9 +382,10 @@ assert.ok(express.detail.includes(4) && !express.detail.includes(5),'surface exp
 // Every thin line says how far its edge lies off the middle, or the shader could not keep it from twinkling in flight.
 {
   let thin=0;
-  for(let i=0;i<express.detail.length;i++)if(express.detail[i]===4 && Math.abs(express.norm[3*i+1]-1)>1e-5) {
-    const off=(express.norm[3*i+1]-1)*100,x=express.norm[3*i]*1000,z=express.norm[3*i+2]*1000;
-    assert.ok(Math.abs(Math.hypot(x,z)-1)<1e-3 && Math.abs(Math.abs(off)-.08)<.006,'Line edge '+off);
+  for(let i=0;i<express.detail.length;i++)if(express.detail[i]===4 && express.norm[3*i+1]<.995) {
+    const n=[...express.norm.subarray(3*i,3*i+3)].map(v=>Math.trunc(v*32767)/32767); // as the card keeps it (src/shell-pool.js)
+    const off=(n[1]-.98)*10,x=n[0]*250,z=n[2]*250;
+    assert.ok(Math.abs(Math.hypot(x,z)-1)<.03 && Math.abs(Math.abs(off)-.08)<.006,'Line edge '+off);
     assert.ok(Math.abs(express.pos[3*i]-off*x-103)<.02,'Line middle '+express.pos[3*i]);
     thin++;
   }
