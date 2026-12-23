@@ -61,7 +61,7 @@ let rows = [], rowsAt = [1e9, 1e9, -1e9], placed = -1e9;
 const shops = { list: new Float32Array(FRONTS * 8), get value() {
   const g = globalThis.__game, lights = g?.streetlights, glow = lights?.glow || 0, eye = g?.camera?.position, out = this.list;
   // streetlights.mapped can only be set. Its effect is that the pools on the ground are not drawn.
-  if (!eye || lights.pools?.material.uniforms?.uPool?.value === 0 || !(glow > .01)) { if (out[3]) out.fill(0); return out; }
+  if (!eye || !lights || lights.pools?.material.uniforms?.uPool?.value === 0 || !(glow > .01)) { if (out[3]) out.fill(0); return out; }
   const now = performance.now();
   if (now - placed < 100) return out; // once for all props of a frame
   placed = now;
