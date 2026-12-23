@@ -58,7 +58,6 @@ const px = [23.6, 41], pz = [30.6, 44.5], bank = parts.bank = hall(s, {
   x: 31.4, z: 27.2, bays: [2.55, 2.55, 2.55, 2.55], deep: [2.3, 2.3], floor: .55, colH: 2.5, colR: .11, fine, pod: { h: .55, over: .75, steps: [['b', -1.2, 1.6]] }, crossBeams: false,
   roof: { ex: 1.35, ez: 1.35, lift: .55, pitch: .82, raft: 1.05, gable: 2.3 }, wall: { f: ['2'], b: ['2'], l: ['2'], r: ['2'] }, pal: { panel: C.woodPale },
 });
-console.log('pond ground', [px[0], px[1]].flatMap(x => pz.map(z => s.g(x, z).toFixed(2))));
 const water = s.pond(...px, ...pz, { leaves: 26, islet: [27.4, 39.8, 1.6], keep: (x, z) => !(x > 31 && x < 39.4 && z < 38) });
 const lou = parts.lou = hall(s, {
   x: 33.95, z: 32.1, rot: -Math.PI / 2, fine, noPod: true, y: bank.y0 - .01, pod: { h: .01, over: .3, steps: [] }, bays: [2.6, 2.6], deep: [2.55, 2.55], floor: .55, colH: 2.5, colR: .11, crossBeams: false,

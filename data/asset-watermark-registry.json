@@ -11338,28 +11338,28 @@
     {
       "path": "models/heroes/folk-gangneung-seongyojang.glb",
       "watermarkId": "models/heroes/folk-gangneung-seongyojang.glb",
-      "sha256": "2653588791c7608cc7795d201ddc2f58de1794914482dfd8d1759d8f3d9e9ca7",
-      "bytes": 657324,
+      "sha256": "9fca6b068b70090e56d0aba49ae42fe7f3846cf30e173264f6d437f8d3dfa897",
+      "bytes": 658372,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2521,
-      "matchedBits": 2509,
-      "matchRate": 0.99524,
-      "zScore": 49.7316,
-      "tris": 17927,
+      "geomBits": 2590,
+      "matchedBits": 2583,
+      "matchRate": 0.997297,
+      "zScore": 50.617,
+      "tris": 17955,
       "quantTransforms": [
         {
           "s": [
-            0.0016813184772095282,
-            0.0016813184772095282,
-            0.0016813184772095282
+            0.0016983550406973562,
+            0.0016983550406973562,
+            0.0016983550406973562
           ],
           "t": [
             -7.858238220214844,
             8.999517917633057,
-            -9
+            -7.30000114440918
           ]
         },
         {
