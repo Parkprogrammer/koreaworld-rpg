@@ -1,6 +1,6 @@
 // Chuncheon intercity bus terminal: two-storey hall, the boarding canopy round the bays, and the bus yard toward the main road.
 // Plans follow the mapped footprints beside the large store it shares the block with. +Z faces the main road, +X the side street.
-// Storeys, cladding, canopy section, bay count and signs are estimated.
+// Green roof decks and the low office beside the hall follow satellite imagery. Storeys, cladding, canopy section, bay count and signs are estimated.
 import { createKit, lerp } from './regional-landmarks/gangwon/chuncheon-kit.mjs';
 import { sampleDemPoints } from './lib/heritage-park-kit.mjs';
 
@@ -35,9 +35,16 @@ const front = (p, q, n, doors) => K.face(p, q, 0, w => {
 front([B, S], [B, N], 20, [4, 13]); front([A, S], [B, S], 8, [3]); front([A, N], [A, S], 18, [3, 8, 13]);
 upper([B, S], [B, N], 12); upper([A, S], [B, S], 5); upper([A, N], [A, S], 12); upper([B, N], [A, N], 5, .2);
 K.face([B, N], [A, N], 0, w => { K.q([0, 0, 0], [w, 0, 0], [w, F2, 0], [0, F2, 0], PANEL_D); for (let i = 0; i < 2; i++) { K.box(2 + i * 6, 5.4 + i * 6, 0, 3, 0, .06, '#7d868a', 's'); for (let j = 1; j < 8; j++) K.box(2 + i * 6, 5.4 + i * 6, j * .37, j * .37 + .04, .06, .09, '#5f686c', 's'); } });
-K.box(A + .1, B - .1, TOP + .3, TOP + .42, N + .1, S - .1, '#9a9c98', 't');
-for (const [x, z, a, h] of [[33, -7, 1.5, 1.6], [38.5, -6, 1.2, 1.3], [33, 4, 1.7, 1.7], [38.5, 15, 1.3, 1.4]]) { K.box(x - a, x + a, TOP + .42, TOP + .42 + h, z - 1.1, z + 1.1, '#aeb3b2', 'nsewt'); for (let i = 0; i < 4; i++) K.box(x - a + .15, x + a - .15, TOP + .7 + i * .26, TOP + .8 + i * .26, z + 1.1, z + 1.15, '#646c6f', 's'); K.cyl(x, z, TOP + .42 + h, TOP + .55 + h, .62, .62, 10, '#4e5659'); }
-K.box(34, 40, TOP + .42, TOP + 3, 7, 11, PANEL, 'nsewt'); K.box(33.8, 40.2, TOP + 3, TOP + 3.2, 6.8, 11.2, ROOF, 'nsewtb');
+K.box(A + .1, B - .1, TOP + .3, TOP + .42, N + .1, S - .1, '#62a07c', 't'); K.box(A + .1, A + 7, TOP + .3, TOP + .46, 10, S - .1, '#a8a49a', 't'); for (const [a, b, c, d] of [[A, A + .3, N, S], [B - .3, B, N, S], [A, B, N, N + .3], [A, B, S - .3, S], [A, A + 7.3, 9.7, 10], [A + 7, A + 7.3, 10, S]]) K.box(a, b, TOP + .42, TOP + 1.05, c, d, '#e3e3dc', 'nsewt');
+for (const [x, z] of [[38.5, -6], [38.5, 3]]) K.box(x - 1.2, x + 1.2, TOP + .42, TOP + 1.7, z - 1.1, z + 1.1, '#aeb3b2', 'nsewt');
+K.box(28.4, 34.6, TOP + .42, TOP + 3, 5.6, 9.6, PANEL, 'nsewt'); K.box(28.2, 34.8, TOP + 3, TOP + 3.2, 5.4, 9.8, ROOF, 'nsewtb');
+// low office block between the hall and the bays: grey deck with a green wing round it
+{
+  const H = 6.6, W = '#dcdad2'; K.box(-8, 5.6, -4, H, -6.6, 6, W, 'nsew'); K.box(5.6, 21.6, -4, H - 1, -6.8, 7.6, W, 'nsew');
+  K.box(-8, 5.6, H - .6, H - .5, -6.6, 6, '#a29d94', 't'); K.box(5.6, 21.6, H - 1.5, H - 1.4, -6.8, 7.6, '#62a07c', 't');
+  for (const [x0, x1, z, t] of [[-8, 5.6, 6, H], [5.6, 21.6, 7.6, H - 1]]) { K.box(x0, x1, t - .5, t + .1, z - .25, z + .05, '#e6e5de', 'nst'); const n = Math.round((x1 - x0) / 2.7), w = (x1 - x0) / n; for (let i = 0; i < n; i++) for (const y of t === H ? [.9, 4] : [.9]) { const a = x0 + i * w + .5, b = a + w - 1, g = [[a, y, z + .03], [b, y, z + .03], [b, y + 1.6, z + .03], [a, y + 1.6, z + .03]]; K.rng() < .35 ? K.glow(...g, '#c2c3b0', .5) : K.q(...g, '#3f5864', .8 + K.rng() * .4); K.box(a - .08, b + .08, y - .1, y, z, z + .1, '#b9b8b0', 'st'); } }
+  for (const [x, z0, z1, t] of [[-8, -6.6, 6, H], [21.35, -6.8, 7.6, H - 1], [5.35, -6.6, 6, H]]) K.box(x, x + .25, t - .5, t + .1, z0, z1, '#e6e5de', 'ewt');
+}
 // name boards: long one over the side-street doors, one toward the main road
 K.face([B, S], [B, N], 0, w => { K.box(5, w - 5, TOP + .75, TOP + 3.05, -.5, -.2, BLUE, 'nsewt'); K.sign('춘천시외버스터미널', w / 2, TOP + 1.2, 1.5, -.16, '#f6f8f4', { glow: true, gap: .3 }); for (let i = 0; i < 9; i++) K.beam([6 + i * 3, TOP + .7, -2], [6 + i * 3, TOP + 2.8, -.5], .08, .08, FRAME); });
 K.face([A, S], [B, S], 0, w => { K.box(1, w - 1, TOP + .75, TOP + 2.35, -.5, -.2, BLUE, 'nsewt'); K.sign('시외버스터미널', w / 2, TOP + 1.05, 1, -.16, '#f6f8f4', { glow: true, gap: .3 }); });
@@ -79,7 +86,7 @@ roof(-58, -11, -13.2, -7.4, 11, true); roof(-10.8, 24.5, -12.6, -7.8, 8, true);
     for (const e of [-1, 1]) for (const t of [-3.3, 3.6]) { const a = e * (w + .01); for (let k = 0; k < 8; k++) { const p = k / 8 * Math.PI * 2, q = (k + 1) / 8 * Math.PI * 2; K.t([a, .5, t], [a, .5 + Math.sin(p) * .5, t + Math.cos(p) * .5], [a, .5 + Math.sin(q) * .5, t + Math.cos(q) * .5], k % 2 ? '#1d1f20' : '#252829'); } }
     for (const e of [-.85, .85]) K.glow([e - .25, .75, L + .02], [e + .25, .75, L + .02], [e + .25, .95, L + .02], [e - .25, .95, L + .02], '#e8e6da', .8); K.box(-.9, .9, 2.8, 3.05, L - .1, L - .05, '#1f2426', 's');
   });
-  coach(-41.3, 0, Math.PI + .18, '#d8dad6', '#3f6f9b'); coach(-24.7, .3, Math.PI + .18, '#d9d4c6', '#a34a3c'); coach(-4.6, .2, Math.PI + .18, '#d8dad6', '#4d7d5b'); coach(11.6, .4, Math.PI + .18, '#cfd6da', '#2f5f91');
+  coach(-41.3, 0, Math.PI + .18, '#d8dad6', '#3f6f9b'); coach(-24.7, .3, Math.PI + .18, '#d9d4c6', '#a34a3c'); coach(-9.5, 25, .1, '#d8dad6', '#4d7d5b'); coach(-5, 26, .1, '#cfd6da', '#2f5f91');
   // retained edge and light masts toward the road
   for (const [x, z] of [[-46, 24], [-16, 32], [14, 40]]) { const y = at(x, z); K.cyl(x, z, y - 1, y + 9, .14, .09, 8, STEEL, { cap: false }); K.box(x - 1.1, x + 1.1, y + 9, y + 9.15, z - .25, z + .25, STEEL, 'nsewt'); K.glow([x - 1, y + 8.98, z - .2], [x + 1, y + 8.98, z - .2], [x + 1, y + 8.98, z + .2], [x - 1, y + 8.98, z + .2], '#fff3d8'); }
 }

@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    127.749531,
-    37.893852
+    127.743662,
+    37.892322
   ],
-  "notes": "Original model by scripts/gen-tech-chuncheon-bio.mjs. The address (Soyanggang-ro 32, Hupyeong-dong) is from https://www.cbf.or.kr/user_sub.php?pagecode=01_06_08_00_00 , and the campus of six bio centres on a 36,000 m2 site from https://www.cbf.or.kr/user_sub.php?pagecode=01_02_01_00_00 . The earlier point lay on empty ground 300 m away. The site was matched, as an inference, to the group of larger blocks on the even side of the road about 320 m from its southern junction in the game's mapped regional footprints; plans and heights follow them. Which centre is which block, storeys, colours, stair glazing, bridge, tanks, plant, forecourt and signs are estimates. No emblem is used."
+  "notes": "Riverside campus on the river road, moved from an unrelated industrial plot. The address (Soyanggang-ro 32, Hupyeong-dong) and the campus of bio centres come from the foundation's public pages. The site is an inference from that address, from the mapped river road and from satellite imagery. Plan, roof colours and roof equipment follow satellite imagery and mapped regional footprints. Storeys, windows, entrances and the name lettering are estimates. No emblem is used."
 }
