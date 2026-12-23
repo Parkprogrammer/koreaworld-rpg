@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { create, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE } from '../public/npc/npc-sim.js';
+import { SEOUL_AGES } from '../research/seoulsim/seoul-ages.mjs';
+import { create, AGE, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE } from '../public/npc/npc-sim.js';
 import { daySchedule, ACT, ROLE } from '../public/npc/citizen-sim.js';
 import { dailyNeeds, planOutings } from '../public/npc/daily-life.js';
 import { createWill } from '../public/npc/will.js';
@@ -64,14 +65,21 @@ assert.equal(lunch(12).do.shop.name, 'meal');
 assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal ends');
 
 // 거리 인구의 나이 구성은 서울 주민등록 연령 구조(행정안전부, 2026년 11월, 10세 단위 %)를 따른다.
-// 역할별 균등 분포라는 단순화 때문에 70대는 2점쯤 모자란다(추정). 60대가 10.7% 로 비던 것을 막는다.
+// 6만 명에서는 차이의 합이 0.7점이고, 여기 2,500명에서는 역할 뽑기의 우연 때문에 3점쯤 된다. 65 ~ 69세에도 일하는 사람이 있다.
 {
-  const REAL = [4.85, 7.65, 13.05, 15.91, 14.55, 15.71, 14.15, 9.32, 4.82], got = new Array(9).fill(0);
-  let n = 0;
-  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) { got[Math.min(8, S.person(i, k, 12, false, []).npc.age / 10 | 0)]++; n++; }
+  const REAL = SEOUL_AGES, got = new Array(9).fill(0);
+  let n = 0, late = 0, work = 0;
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
+    const { age } = S.person(i, k, 12, false, []).npc, ro = P.role[i], [a0, a1] = AGE[ro];
+    assert.ok(age >= a0 && age <= a1, `role ${ro} aged ${age}`);
+    got[Math.min(8, age / 10 | 0)]++; n++;
+    if (age >= 65 && age < 70) { late++; work += ro === ROLE.WORKER || ro === ROLE.SHOPKEEPER; }
+  }
   const pct = got.map(v => 100 * v / n), gap = pct.reduce((s, v, j) => s + Math.abs(v - REAL[j]), 0);
-  assert.ok(gap < 9.5, 'age mix against Seoul registration: ' + pct.map(v => v.toFixed(1)).join(' ') + ' (sum of gaps ' + gap.toFixed(1) + ')');
+  assert.ok(gap < 5, 'age mix against Seoul registration: ' + pct.map(v => v.toFixed(1)).join(' ') + ' (sum of gaps ' + gap.toFixed(1) + ')');
   assert.ok(pct[6] > 12.5 && pct[6] < 16, 'people in their sixties ' + pct[6].toFixed(1) + '%');
+  assert.ok(pct[7] > 8, 'people in their seventies ' + pct[7].toFixed(1) + '%');
+  assert.ok(work / late > .35 && work / late < .65, 'working at 65 to 69: ' + (100 * work / late).toFixed(1) + '%');
   assert.ok(pct[8] < 6.5, 'people aged 80 and over ' + pct[8].toFixed(1) + '%');
   console.log('street population age mix by decade (%):', pct.map(v => v.toFixed(1)).join(' '), '| sum of gaps', gap.toFixed(1));
 }
