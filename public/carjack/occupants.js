@@ -357,14 +357,19 @@ function* openWalls(THREE, list, rels, glass, parts) {
 }
 // 나눈 형상은 마지막 네 가지를 남겨 두어, 다시 타거나 거리에 따라 형상이 바뀔 때 새로 나누지 않는다
 const made = new Map(), KEEP = 4;
-function store(key, r) {
+function free(r) {
+  if (r.uses) return; // 쓰는 중이면 hide()가 놓는다
+  r.glass?.dispose(); r.glass = null;
+  for (const { to, own } of r.parts.values()) if (to) { if (!own) for (const n in to.attributes) to.deleteAttribute(n); to.dispose(); } // 정점 자료는 차체와 같이 쓴다
+  r.parts.clear();
+}
+function store(key, r, list) {
   r.uses = 0; made.set(key, r);
-  for (const [k, old] of made) {
-    if (made.size <= KEEP) break;
-    if (old.uses || old === r) continue;
-    made.delete(k); old.glass?.dispose();
-    for (const { to, own } of old.parts.values()) if (to) { if (!own) for (const n in to.attributes) to.deleteAttribute(n); to.dispose(); } // 정점 자료는 차체와 같이 쓴다
-  }
+  // 거리 차의 겉모습처럼 원래 형상이 버려지면 나눈 것도 버린다
+  const gone = () => { for (const g of r.from) g.removeEventListener('dispose', gone); if (made.get(key) === r) made.delete(key); r.dead = true; free(r); };
+  r.from = new Set(list.map(o => o.geometry)); for (const g of r.from) g.addEventListener('dispose', gone);
+  for (const old of [...made.values()]) { if (made.size <= KEEP) break; if (!old.uses && old !== r) old.gone(); }
+  r.gone = gone;
   return r;
 }
 
@@ -375,7 +380,7 @@ export function createPanes(THREE, budget = 3) {
     job = null; if (!shell) return;
     for (const [o, { from, to }] of swaps) if (o.geometry === to) o.geometry = from;
     for (const o of hidden) o.visible = true;
-    pane?.removeFromParent(); if (now) now.uses--;
+    pane?.removeFromParent(); if (now) { now.uses--; if (now.dead) free(now); }
     swaps = new Map(); hidden = []; shell = pane = now = null; key = '';
   }
   const list = [];
@@ -391,7 +396,7 @@ export function createPanes(THREE, budget = 3) {
       const end = performance.now() + budget; let step;
       do step = job.run.next(); while (!step.done && performance.now() < end);
       if (!step.done) return false;
-      r = store(k, step.value);
+      r = store(k, step.value, list);
     }
     job = null; shell = ext; key = k; now = r; r.uses++;
     for (const [m, { to }] of r.parts) {

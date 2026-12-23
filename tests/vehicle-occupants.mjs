@@ -104,7 +104,7 @@ for (const id of ids.filter(id => !/plane|heli|boat/.test(specs[id].kind))) {
   const a = await peer('a', 'd', 0), b = await peer('b', 'p', .4), c = await peer('c', 'p', -.4);
   a.car = new THREE.Group(); a.car.rotation.y = 1; const m = Models.create('suv_mid'); m.userData.fleetId ||= 'suv_mid'; m.rotation.y = Math.PI; a.car.add(m); a.root.add(a.car);
   const crew = createCrew({ THREE, st: { mode: 'walk' }, peers, getPerson: () => null, myId: () => 'me', riding: () => null }), cam = new THREE.Vector3(0, 2, 5);
-  for (let i = 0; i < 200 && crew.seated.length < 3; i++) { crew.step(.016, cam); await new Promise(r => setTimeout(r, 5)); }
+  for (let i = 0; i < 200 && (crew.seated.length < 3 || !m.getObjectByName('cabin-glass')); i++) { crew.step(.016, cam); await new Promise(r => setTimeout(r, 5)); }
   assert.deepEqual(crew.seated.sort(), ['a', 'b', 'c']);
   scene.updateMatrixWorld(true);
   const heads = [a, b, c].map(e => m.worldToLocal(e.av.obj.getObjectByName('Head').getWorldPosition(new THREE.Vector3())));
