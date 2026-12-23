@@ -27,8 +27,8 @@ export function createNature({ THREE, atlas, line, legendMesh }, scene) {
     THREE, H: (x, z) => G().heightAt(x, z), cover: (x, z) => G().coverAt(x, z),
     xz(lat, lon) { const o = G().manifest.origin; return [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz]; },
     json: f => fetch(new URL('data/' + f, document.baseURI)).then(r => r.json()),
-    // nearest way whose edge lies within r: { way, d } (d: metres from its edge, below 0 on it). way: { pts, w, c, bridge }
-    road(x, z, r) { let best = null, bd = r; for (const w of G().streamer.roadWaysAround(x, z, r + 20)) for (let i = 0; i + 3 < w.pts.length; i += 2) { const d = segD(x, z, w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3]) - w.w / 2; if (d < bd) { bd = d; best = w; } } return best && { way: best, d: bd }; },
+    // nearest way whose edge lies within r: { way, d } (d: metres from its edge, below 0 on it). way: { pts [[x, z], ...], w, c, bridge }
+    road(x, z, r) { let best = null, bd = r; for (const w of G().streamer.roadWaysAround(x, z, r + 20)) for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], b = w.pts[i + 1], d = segD(x, z, a[0], a[1], b[0], b[1]) - w.w / 2; if (d < bd) { bd = d; best = w; } } return best && { way: best, d: bd }; },
     free(x, z, r) { const g = G(), c = g.streamer.collider; if (g.coverAt(x, z) === 3 || c.kindAt(x, z)) return false; at.x = x; at.z = z; return !c.hits(at, r + .1) && !env.road(x, z, r); },
     get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); },
   };
