@@ -16,6 +16,7 @@ import * as THREE from './three-ns.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from './districts.js';
 import { HAN_RIVER_SPINE } from './hanriver.js';
 import { dressRoad } from './props/streetlights.js';
+import { modelModule } from './model-module.js';
 import { createStreetProps, pip, hash, CELL, segD, run, mergeParts, gridSteps, warm, Mmax, Mmin, Mabs, Mhypot, Matan2, Mfloor } from './street-props.js';
 import { thinLine } from '../public/lib/thin-line.js';
 
@@ -116,23 +117,7 @@ function* addWires(poles, bAt) {
   let k = 0;
   for (const p of poles) {
     if (++k % 16 === 0) yield;
-    // 인입선: 저압 랙(7.6 m)에서 14 m 안 가까운 건물 셋의 벽으로. 7층 넘는 건물은 땅속으로 받는다. 닿는 자리와 수는 추정
-    const near = new Set(), hits = [];
-    for (let i = 0; i < 9; i++) for (const b of bAt(p.x + (i % 3 - 1) * 14, p.z + (i / 3 | 0) * 14 - 14)) near.add(b);
-    for (const { pts, top } of near) {
-      let m = [14];
-      for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
-        const ex = pts[i] - pts[j], ez = pts[i + 1] - pts[j + 1], t = Mmax(0, Mmin(1, ((p.x - pts[j]) * ex + (p.z - pts[j + 1]) * ez) / (ex * ex + ez * ez || 1)));
-        const x = pts[j] + ex * t - p.x, z = pts[j + 1] + ez * t - p.z, d = Mhypot(x, z);
-        if (d < m[0]) m = [d, x, z, Mmin(top - .4, p.y + 4.6 + hash(x, z) * 1.8) - p.y - 7.6];
-      }
-      if (m[0] > 1 && m[0] < 14 && top > p.y + 3 && top < p.y + 24) hits.push(m);
-    }
-    p.drop = new Float32Array(72);
-    hits.sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([, x, z, h], n) => {
-      const at = t => [p.x + x * t, p.y + 7.6 + h * t - 1.2 * t * (1 - t), p.z + z * t];
-      if (![.2, .4, .6, .8, .95].some(t => { const [a, y, c] = at(t); return inColl(a, c, y); })) for (let k = 0; k < 8; k++) p.drop.set(at((k + 1 >> 1) / 4), n * 24 + k * 3);
-    });
+    p.at = bAt; drop?.(p); // 인입선(public/app-ext/service-drops.js)
     const q = p.prev;
     if (!q) continue;
     if (inColl((p.x + q.x) / 2, (p.z + q.z) / 2, -Infinity)) continue;
@@ -148,6 +133,9 @@ function* addWires(poles, bAt) {
   }
   return poles;
 }
+
+let drop; // 모듈이 오기 전에 놓인 기둥은 다음 재배치 때 인입선을 받는다
+globalThis.document?.baseURI && modelModule('app-ext/service-drops.js')().then(m => { drop = m.serviceDrop; }, () => {});
 
 export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새로 넘어가는 키는 heightAt뿐이고 이 compute는 ctx H를 안 씀
   const { scene, manifest, heightAt, coverAt } = o;
@@ -199,7 +187,7 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
       wireN = 0;
       for (const p of placed) if (p.wire && on.has(p.prev) && wireN < 600) wirePos.set(p.wire, wireN++ * 360);
       let end = wireN * 360;
-      for (const p of placed) if (end < 600 * 432 - 72) { wirePos.set(p.drop, end); end += 72; }
+      if (drop) for (const p of placed) if (end < 600 * 432 - 72) { wirePos.set(p.drop || drop(p), end); end += 72; }
       wireGeo.setDrawRange(0, end / 3);
       if (end) { // 0개면 갱신 범위를 쌓지 않음(리뷰 nit 1: 숨긴 객체라 렌더러가 범위를 비우지 않음)
         wireGeo.attributes.position.addUpdateRange?.(0, end);

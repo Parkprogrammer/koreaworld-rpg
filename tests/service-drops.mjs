@@ -1,14 +1,12 @@
-// Service drops of the alley poles (src/street-poles.js): wires from a pole to the walls near it, in the mesh of the street wires.
+// Service drops of the alley poles (public/app-ext/service-drops.js, src/street-poles.js): wires from a pole to the walls near it, in the mesh of the street wires.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { serviceDrop } from '../public/app-ext/service-drops.js';
 const src = readFileSync('src/street-poles.js', 'utf8');
-const body = src.slice(src.indexOf('function* addWires'), src.indexOf('\nexport function createStreetPoles'));
-const { pip, hash, Mmax, Mmin, Mhypot } = await import('../src/street-props.js');
-const addWires = new Function('pip', 'hash', 'Mmax', 'Mmin', 'Mhypot', 'STRANDS', `${body}; return addWires;`)(pip, hash, Mmax, Mmin, Mhypot, []);
 const box = (x0, z0, x1, z1, top) => ({ x0, z0, x1, z1, top, pts: [x0, z0, x1, z0, x1, z1, x0, z1] });
 const run = (blds, p = { x: 0, y: 20, z: 0, yaw: 0 }) => {
-  const g = addWires([p], (x, z) => blds.filter(b => x > b.x0 - 20 && x < b.x1 + 20 && z > b.z0 - 20 && z < b.z1 + 20));
-  while (!g.next().done); 
+  p.at = (x, z) => blds.filter(b => x > b.x0 - 20 && x < b.x1 + 20 && z > b.z0 - 20 && z < b.z1 + 20);
+  assert.equal(serviceDrop(p), p.drop);
   const drops = [];
   for (let i = 0; i < 72; i += 24) if (p.drop[i + 1]) drops.push([...p.drop.slice(i, i + 24)]);
   return drops;
