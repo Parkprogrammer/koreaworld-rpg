@@ -1,0 +1,19 @@
+{
+  "id": "arts-sejong-center",
+  "kind": "landmark",
+  "name": "Sejong Arts Center (세종예술의전당)",
+  "files": [
+    "models/heroes/arts-sejong-center.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.267259,
+    36.486579
+  ],
+  "notes": "Position, heading and size from the mapped outline at its address (https://www.ktriptips.com/kor/culture/3028068, five floors above ground and one below). Documented: the architects describe a piece of the ground cut loose with its two ends lifted in opposite directions, which opens both fronts to the city and to the park, in concrete (https://www.archdaily.com/976688/sejong-art-center-designcamp-moonpark-dmp). Which corners rise and by how much, the stage tower, glazing, entrance, sign and colours are estimates. Hand-drawn lettering, no imagery or logos."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "folk-nonsan-myeongjae-gotaek",
+  "kind": "landmark",
+  "name": "Nonsan Myeongjae Historic House (논산 명재고택)",
+  "files": [
+    "models/heroes/folk-nonsan-myeongjae-gotaek.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.131195,
+    36.282198
+  ],
+  "notes": "Own hand-made model of the 18th century scholar house. From the map: outlines, place and headings of the inner house block and of the slightly oblique store house. General knowledge of the well known house, no single page could be read, not measured: U-shaped inner house closed by a gate wing, separate men's hall with a raised room, shrine behind, no outer wall, hundreds of sauce jars in rows on the east slope under zelkova trees. Estimated: place of the men's hall, shrine and jar rows, all bays, heights, doors, jar count (136) and trees. The square pond in front is left out because its place could not be confirmed. No imagery used."
+}

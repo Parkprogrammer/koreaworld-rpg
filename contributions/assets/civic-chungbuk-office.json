@@ -1,0 +1,19 @@
+{
+  "id": "civic-chungbuk-office",
+  "kind": "landmark",
+  "name": "Chungbuk Provincial Government (충청북도청)",
+  "files": [
+    "models/heroes/civic-chungbuk-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.491482,
+    36.635484
+  ],
+  "notes": "Main building of 1937, registered heritage no. 55, long rectangular plan in brick with tile facing (https://hangyo.com/mobile/article.html?no=56106 and https://theme.archives.go.kr/next/place/govLoaclAdmin.do?flag=3). Outline and heading from the mapped building. Three storeys, heights, window rhythm, porch, colours, lettering and flagpoles are estimates. No imagery or logos."
+}

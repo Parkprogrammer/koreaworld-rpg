@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-jungang-market",
+  "kind": "landmark",
+  "name": "Daejeon Jungang Market (대전 중앙시장)",
+  "files": [
+    "models/heroes/daejeon-jungang-market.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.433277,
+    36.329272
+  ],
+  "notes": "Central market of Daejeon, covered shopping lanes between the stream and Daejeon-ro. No source on the look of a gate was found. The portal stands at the Daejeon-ro end of a mapped market lane and follows its heading and the gap between the mapped shops. Which lane carries which gate, and the shape, size, colours and lettering of the portal and roof are estimates, not a survey of one gate. The shop signs are blank. Outlines from OpenStreetMap contributors (ODbL)."
+}

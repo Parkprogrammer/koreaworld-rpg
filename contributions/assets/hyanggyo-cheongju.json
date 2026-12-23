@@ -1,0 +1,19 @@
+{
+  "id": "hyanggyo-cheongju",
+  "kind": "landmark",
+  "name": "Cheongju Hyanggyo Confucian School (청주향교)",
+  "files": [
+    "models/heroes/hyanggyo-cheongju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.49631,
+    36.641655
+  ],
+  "notes": "Teaching hall Myeongnyundang in front and shrine hall Daeseongjeon behind, with side halls (https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%B2%AD%EC%A3%BC%ED%96%A5%EA%B5%90, https://encykorea.aks.ac.kr/Article/E0056766). Placed on three mapped outlines on the slope at the end of Daeseong-ro 122beon-gil whose sizes and order fit that plan; that they are the school is inferred, not confirmed. Bay counts, roof forms, heights, terrace, gates, walls, red gate and colours are estimates. The second side hall of the shrine burned in the Korean War. No imagery."
+}

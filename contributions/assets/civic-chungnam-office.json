@@ -1,0 +1,19 @@
+{
+  "id": "civic-chungnam-office",
+  "kind": "landmark",
+  "name": "Chungnam Provincial Government Naepo (충청남도청 내포청사)",
+  "files": [
+    "models/heroes/civic-chungnam-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.6737,
+    36.6596
+  ],
+  "notes": "Outline and heading from the mapped building (31,800 m2, simplified in the map). Documented: called The Great Hill, seven storeys and two basements, 22,365 m2 footprint, 104,933 m2 floor area, four buildings (main, council, annex, culture hall) joined by a mall, several low hills rising to one peak, soft curves (https://www.chungnam.go.kr/cnportal/main/contents.do?menuNo=500993). Which part of the outline holds which building, storey heights, facade grid, glass, roof edge, entrance and lettering are estimates."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "dangjin-sapgyoho-wheel",
+  "kind": "landmark",
+  "name": "Sapgyoho Ferris Wheel (삽교호 대관람차)",
+  "files": [
+    "models/heroes/dangjin-sapgyoho-wheel.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.82233,
+    36.88996
+  ],
+  "notes": "Static wheel. Documented: stands in the amusement park at Sapgyocheon 3-gil 15, park position 36.88996,126.82284, retro and many coloured (https://www.ktriptips.com/kor/tourspot/2718545), LED lights that change colour, rice fields on one side and the sea with Seohae Bridge on the other (https://brunch.co.kr/@qrssa/5050). The wheel is not in the map data: it stands on free ground 45 m west of the published park position. No published height or cabin count was found, so the 45 m height, 30 cabins, heading, stands, boarding deck and colours are estimates. The changing light is shown as one steady glow."
+}

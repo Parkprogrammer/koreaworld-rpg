@@ -1,0 +1,19 @@
+{
+  "id": "civic-daejeon-convention",
+  "kind": "landmark",
+  "name": "Daejeon Convention Center (대전컨벤션센터)",
+  "files": [
+    "models/heroes/civic-daejeon-convention.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.39187,
+    36.375104
+  ],
+  "notes": "Two wings, rear strip and lobby gap follow the mapped outline (9,336 m2) at the published position. Documented: designed by Tomoon, exhibition halls on the first floor, two ballrooms on the second, first hall about 2,500 m2 (https://en.wikipedia.org/wiki/Daejeon_Convention_Center, https://kpinews.kr/newsView/179548367153235&dt=m). Estimated because no measured drawing was found: height, arched roofs, floor heights, facade division, canopy, columns, colours, sign and night lighting. No imagery or logos."
+}

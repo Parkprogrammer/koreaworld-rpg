@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-old-chungnam-office",
+  "kind": "landmark",
+  "name": "Daejeon Modern History Exhibition Hall (Former Chungnam Provincial Office) (대전 근현대사전시관 구 충남도청)",
+  "files": [
+    "models/heroes/daejeon-old-chungnam-office.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.420794,
+    36.326781
+  ],
+  "notes": "U plan and heading from the mapped outline. Built in 1932, two storeys at first, third floor added in 1960, flat roof, long horizontal front, patterned blocks under the sills of the first floor windows, raised entrance and stair bays, three tall windows on the stairs (https://www.jjan.kr/article/20240219580248). Now the Daejeon modern history exhibition hall. Storey heights, number of bays, tile and paint colours, the exact porch, the size of the letters, lawn and pines are estimates. Outlines from OpenStreetMap contributors (ODbL)."
+}

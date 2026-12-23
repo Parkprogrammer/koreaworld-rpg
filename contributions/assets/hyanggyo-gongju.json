@@ -1,0 +1,19 @@
+{
+  "id": "hyanggyo-gongju",
+  "kind": "landmark",
+  "name": "Gongju Hyanggyo Confucian School (공주향교)",
+  "files": [
+    "models/heroes/hyanggyo-gongju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.116778,
+    36.458455
+  ],
+  "notes": "Moved about 640 m from the old rough point to the address (Hyanggyo 1-gil 26, coordinates in https://www.ktriptips.com/kor/tourspot/1954463), where two mapped outlines stand behind each other on one axis up the slope: they are taken as the lecture hall (15.5 x 10 m) and the shrine hall (10.9 x 9 m). Documented (https://encykorea.aks.ac.kr/Article/E0004510): shrine hall of three bays with a gable roof, lecture hall with a hip and gable roof, inner and outer three door gates, side shrines, dormitory, book store, red spiked gate, moved here in 1623. Heights, colours, bay count of the lecture hall, and size and place of the gates, side buildings and walls are estimates. The lecture pavilion and keeper house are left out."
+}

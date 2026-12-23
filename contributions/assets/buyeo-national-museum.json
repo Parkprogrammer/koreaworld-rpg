@@ -1,0 +1,19 @@
+{
+  "id": "buyeo-national-museum",
+  "kind": "landmark",
+  "name": "Buyeo National Museum (국립부여박물관)",
+  "files": [
+    "models/heroes/buyeo-national-museum.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.917546,
+    36.27636
+  ],
+  "notes": "Outline and heading from the mapped building (70 x 56 m). Documented (https://encykorea.aks.ac.kr/Article/E0006225): opened in 1993 at the foot of Mt. Geumseong, exhibition, education, office and conservation buildings, the Buyeo stone basin among its stone works. Documented (https://www.ktriptips.com/kor/culture/130062): traditional Korean design with an octagonal central court and four galleries round it. The form of the four tiled roofs, the glass over the court, granite walls, bays, porch, heights, colours and where the basin stands are estimates."
+}

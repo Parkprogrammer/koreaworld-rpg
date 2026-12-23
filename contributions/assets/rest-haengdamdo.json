@@ -1,0 +1,19 @@
+{
+  "id": "rest-haengdamdo",
+  "kind": "landmark",
+  "name": "Haengdamdo Service Area (행담도휴게소)",
+  "files": [
+    "models/heroes/rest-haengdamdo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.807558,
+    36.944766
+  ],
+  "notes": "Outline and heading from the mapped main building (4,516 m2, 134 x 42 m) between the two car parks on the island. Documented: one building for both directions, food halls and shops on the first floor, an outlet on the second, a windmill sculpture at one side (https://www.wassupkorea.com/Travel/discovering-haengdamdo-rest-area-a-unique-coastal-stopover/?page=4). No description of the facade was found: height, glazing, canopy, curved entrance roof, end lanterns, colours, sign and forecourt are estimates shaped by the outline. Shop signs are plain colour panels without brands."
+}

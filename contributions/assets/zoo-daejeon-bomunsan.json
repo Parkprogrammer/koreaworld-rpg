@@ -1,0 +1,19 @@
+{
+  "id": "zoo-daejeon-bomunsan",
+  "kind": "landmark",
+  "name": "Daejeon Bomunsan Zoo Plaza (대전 보문산 동물원 광장)",
+  "files": [
+    "models/heroes/zoo-daejeon-bomunsan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.39697,
+    36.288654
+  ],
+  "notes": "Main entrance of Daejeon O-World, the zoo and theme park on Bomunsan. No source on the look of the gate was found. The 40.5 m long and 3 m wide entrance canopy and the two small houses in front stand on their mapped outlines, and the park lies behind them. What each of the mapped parts is was inferred from their layout. The wave of the canopy, masts, centre piers, ring and globe, sign text, animal figures, colours and heights are estimates and not the park logo. Outlines from OpenStreetMap contributors (ODbL)."
+}

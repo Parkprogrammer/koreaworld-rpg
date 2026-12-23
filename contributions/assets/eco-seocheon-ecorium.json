@@ -1,0 +1,19 @@
+{
+  "id": "eco-seocheon-ecorium",
+  "kind": "landmark",
+  "name": "National Institute of Ecology Ecorium, Seocheon (서천 국립생태원 에코리움)",
+  "files": [
+    "models/heroes/eco-seocheon-ecorium.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.7201,
+    36.03727
+  ],
+  "notes": "Own hand-made model of the Ecorium greenhouses. From the map: place, size and shape of the five greenhouse outlines (1,376, 1,450, 1,224, 1,111 and 2,370 m2) and how they follow each other in a curve. Documented: five climate zones (tropical, desert, Mediterranean, temperate, polar), continuous curved series on a linear podium, one steel ridge arch with a band truss for each greenhouse, sloped curtain wall glazing (https://e-architect.com/korea/ecorium-national-ecological-institute). Estimated: heights (14 to 27 m), which side of each house is the shell and which the straight curtain wall, pane pattern, the low lobby and links between the houses (not mapped), entrance side, canopy and sign. No imagery used."
+}

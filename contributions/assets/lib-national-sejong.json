@@ -1,0 +1,19 @@
+{
+  "id": "lib-national-sejong",
+  "kind": "landmark",
+  "name": "National Library of Korea, Sejong (국립세종도서관)",
+  "files": [
+    "models/heroes/lib-national-sejong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.268358,
+    36.498856
+  ],
+  "notes": "Outline, heading and position from the mapped building (82 x 58 m). Documented: a curved form like a page being turned, a glazed curtain wall front with a pedestrian plaza, four storeys above ground (https://www.arch2o.com/?p=62505, https://www.re-thinkingthefuture.com/2023/03/13/a9564-national-library-of-sejong-city-by-samoo-architects-engineers/). The height, how far the roof sags and the ends curl, mullion widths, canopy, roof plant, colours and night lighting are estimates. Hand-drawn lettering, no imagery or logos."
+}

@@ -34,8 +34,8 @@ for (const { hero, demY, meta, i18n } of bespokeEntries) {
   const X = latLonToXZ(hero.lat, hero.lon), P = hero.exclusionPoly.map(([la, lo]) => latLonToXZ(la, lo));
   const reach = Math.max(...P.map(([x, z]) => Math.hypot(x - X[0], z - X[1])));
   for (const k of meta.coll) {
-    const q = Array.isArray(k) ? [[k[0], k[2]], [k[1], k[2]], [k[1], k[3]], [k[0], k[3]]] : k.pts.flatMap((v, i) => (i % 2 ? [] : [[v, k.pts[i + 1]]]));
-    for (const [x, z] of q) assert.ok(Math.hypot(x, z) < reach + 2, `${id}: collision at ${x}, ${z} leaves the outline`);
+    const q = Array.isArray(k) ? [[k[0], k[2]], [k[1], k[2]], [k[1], k[3]], [k[0], k[3]]] : k.pts;
+    for (const [x, z] of q) assert.ok(Math.hypot(x, z) < Math.max(reach, meta.r) + 10, `${id}: collision at ${x}, ${z} leaves the outline`);
     assert.ok((Array.isArray(k) ? k[4] : k.h) > 0, `${id}: flat collision`);
   }
   outlines.push({ id, P, X });

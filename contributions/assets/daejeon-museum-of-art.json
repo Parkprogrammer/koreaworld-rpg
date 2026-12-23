@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-museum-of-art",
+  "kind": "landmark",
+  "name": "Daejeon Museum of Art (대전시립미술관)",
+  "files": [
+    "models/heroes/daejeon-museum-of-art.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.38572,
+    36.366836
+  ],
+  "notes": "Stands on the mapped outline. Opened on 15 April 1998 with about 8,400 m2 of floor and five exhibition halls: https://en.wikipedia.org/wiki/Daejeon_Museum_of_Art and https://encykorea.aks.ac.kr/Article/E0069284. No published text describes the exterior, so the stone colour, gallery blocks, skylights, round lobby front, heights and entrance side are estimates. Hand-drawn lettering, no artworks or imagery."
+}

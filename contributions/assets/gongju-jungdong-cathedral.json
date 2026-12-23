@@ -1,0 +1,19 @@
+{
+  "id": "gongju-jungdong-cathedral",
+  "kind": "landmark",
+  "name": "Gongju Jungdong Cathedral (공주 중동성당)",
+  "files": [
+    "models/heroes/gongju-jungdong-cathedral.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.1274,
+    36.454967
+  ],
+  "notes": "Moved about 250 m from the old rough point to the church at Seongdang-gil 6 (coordinates in https://www.ktriptips.com/eng/tourspot/3459136). Mapped outline (about 30 x 19 m) gives place, axis, the chancel in the east and the front in the west. Documented there and in https://encykorea.aks.ac.kr/Article/E0004503 and https://www.gongju.go.kr/prog/tursmCn/tour/sub02_03/view.do?cntno=41: red brick Gothic church finished in 1937, Latin cross, three aisles and seven bays, tall pointed bell tower over the middle entrance, pointed arches over doors and windows, on a hill. Heights, window sizes, transept, roof colour and grey bands are estimates."
+}

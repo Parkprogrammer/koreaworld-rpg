@@ -1,0 +1,19 @@
+{
+  "id": "buyeo-baekje-cheonjeongjeon",
+  "kind": "landmark",
+  "name": "Baekje Cultural Land, Cheonjeongjeon Throne Hall (백제문화단지 천정전)",
+  "files": [
+    "models/heroes/buyeo-baekje-cheonjeongjeon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.906599,
+    36.307428
+  ],
+  "notes": "Main hall of the rebuilt Sabi palace with its inner gate and galleries. Places and plan sizes follow the mapped outlines (hall roof 31 x 20 m). Two tiers, bay counts, heights, terraces, brackets and colours are estimates, the real board is lettered in Chinese characters. The court steps down with the slope of the elevation data. Sources: https://www.wikitree.co.kr/articles/1126487 (five storeys, 38 m, first rebuilt Baekje wooden pagoda, painted timber and tiled roofs) and https://www.chungnam.go.kr/cnportal/main/contents.do?menuNo=500248 (parts of the complex)."
+}

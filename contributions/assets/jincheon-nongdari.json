@@ -1,0 +1,19 @@
+{
+  "id": "jincheon-nongdari",
+  "kind": "landmark",
+  "name": "Nongdari Bridge, Jincheon (진천 농다리)",
+  "files": [
+    "models/heroes/jincheon-nongdari.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.493056,
+    36.826254
+  ],
+  "notes": "Documented (Encyclopedia of Korean Culture, https://encykorea.aks.ac.kr/Article/E0054945 , and https://en.wikipedia.org/wiki/Jincheon_Nongdari_Bridge ): 93.6 m long, 3.6 m wide deck line with piers reaching out about 1 m on each side, purple red stones stacked like fish scales without mortar, slabs of 70 to 95 by 130 to 175 cm and 16 to 23 cm thick, 28 openings after the restoration. The published coordinates are rounded to a second, so the line follows the mapped footpath across the stream; the exact end points, the slight bends, the shape of single stones, the pier ends and the height above the terrain model are estimates. Modelled by hand, no imagery used."
+}

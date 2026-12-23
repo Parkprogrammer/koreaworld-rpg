@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-korail-towers",
+  "kind": "landmark",
+  "name": "Daejeon Station Twin Towers (Korail HQ) (대전역 철도기관사옥)",
+  "files": [
+    "models/heroes/daejeon-korail-towers.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.436309,
+    36.331469
+  ],
+  "notes": "Railway institutions building, two towers of 28 storeys, 150 m high (https://wiki.onul.works/w/철도기관_공동사옥, whose page also gives other floor counts). The roof at 136 m is taken over from the earlier model of this place, which cites https://ko.wikipedia.org/wiki/철도기관_공동사옥. Tower places from OSM ways 470130745 and 470130746. The convex blue glass front to the station square, the blade walls and the plant core follow the visual study made for the earlier model of this place. Bay widths, podium windows, canopies, plant screen, colours and night lighting are estimates. No logo. Outlines from OpenStreetMap contributors (ODbL)."
+}

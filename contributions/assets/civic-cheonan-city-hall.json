@@ -1,0 +1,19 @@
+{
+  "id": "civic-cheonan-city-hall",
+  "kind": "landmark",
+  "name": "Cheonan City Hall (천안시청)",
+  "files": [
+    "models/heroes/civic-cheonan-city-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.11406,
+    36.81496
+  ],
+  "notes": "All outlines (40 m office tower, long slab, link and round hall) and the tower height come from the mapped buildings (OpenStreetMap via Overture, ODbL). The ground rises about 5 m to the south-east, the lowest storey of the tower is cut into the slope there. Estimated: the front towards the square, height of the lower parts, number of storeys, facade, roof plate, use of the round hall. No page with drawings or photographs could be opened, so the facade is a plausible one, not the recorded one."
+}

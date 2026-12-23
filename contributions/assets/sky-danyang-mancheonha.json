@@ -1,0 +1,19 @@
+{
+  "id": "sky-danyang-mancheonha",
+  "kind": "landmark",
+  "name": "Danyang Mancheonha Skywalk (단양 만천하스카이워크)",
+  "files": [
+    "models/heroes/sky-danyang-mancheonha.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.339575,
+    36.980438
+  ],
+  "notes": "Documented: steel tower 25 m high on Manhakcheonbong at about 320 m above sea level, reached by a spiral ramp, horseshoe shaped deck and three finger walkways 15 m long and 2 m wide of three layer safety glass, https://www.telltrip.com/domestic-travel/danyang-mancheonha-skywalk-namhangang-vista/ , https://www.ktriptips.com/kor/leisure/2519536 and https://m.go.seoul.co.kr/news/2017/06/20/20170620013021 . Position and diameter come from the round outline of 25 m on the map on that summit, 1.4 km north-west of the point used before. The number of turns, the taper, timber boards, columns, colours, the fan of the fingers towards the river in the east-south-east and the entrance canopy are estimates. Modelled by hand, no imagery used."
+}

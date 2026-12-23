@@ -1,0 +1,19 @@
+{
+  "id": "terminal-cheongju",
+  "kind": "landmark",
+  "name": "Cheongju Express Bus Terminal (청주 고속버스터미널)",
+  "files": [
+    "models/heroes/terminal-cheongju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.431254,
+    36.626097
+  ],
+  "notes": "The old express terminal on the second ring road (2sunhwan-ro 1229, Gagyeong-dong) closed for a mixed-use rebuilding with a temporary terminal from 2021: two blocks of 49 storeys, 173 m and 185 m in the published listing, with the terminal in the podium (https://wiki.onul.works/w/%ED%9E%90%EC%8A%A4%ED%85%8C%EC%9D%B4%ED%8A%B8_%EC%B2%AD%EC%A3%BC_%EC%84%BC%ED%8A%B8%EB%9F%B4). Shown as the finished project. The mapped outline on the ring road north of the intercity terminal is taken as the site; which outline belongs to the complex, the tower plans and positions, podium height, facades, colours, sign and coach bays are estimates. No imagery, brands or logos."
+}

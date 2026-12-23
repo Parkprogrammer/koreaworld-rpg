@@ -33,7 +33,7 @@ const gr = new T.Mesh(new T.CircleGeometry(D.r * 6, 40).rotateX(-Math.PI / 2), n
 const line = (P, y, col) => { const o = new T.LineLoop(new T.BufferGeometry().setFromPoints(P.map(p => new T.Vector3(p[0], y, p[1]))), new T.LineBasicMaterial({ color: col })); s.add(o); return o; };
 const marks = D.b.map(P => line(P, .4, 0xff2020));
 for (const w of D.roads) { const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], l = Math.hypot(dx, dz) || 1, m = new T.Mesh(new T.PlaneGeometry(l, w.hw * 2).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x55585c })); m.position.set((w.a[0] + w.b[0]) / 2, .05, (w.a[1] + w.b[1]) / 2); m.rotation.y = Math.atan2(-dz, dx); m.receiveShadow = true; s.add(m); }
-for (const k of D.coll) marks.push(line(Array.isArray(k) ? [[k[0], k[2]], [k[1], k[2]], [k[1], k[3]], [k[0], k[3]]] : k.pts.flatMap((v, i) => (i % 2 ? [] : [[v, k.pts[i + 1]]])), .7, 0x2050ff));
+for (const k of D.coll) marks.push(line(Array.isArray(k) ? [[k[0], k[2]], [k[1], k[2]], [k[1], k[3]], [k[0], k[3]]] : k.pts, .7, 0x2050ff));
 const man = new T.Mesh(new T.CapsuleGeometry(.24, 1.2, 4, 8), new T.MeshStandardMaterial({ color: 0xd04020 })); s.add(man);
 const m = (await new GLTFLoader().loadAsync('/m.glb')).scene; m.position.y = D.yOff;
 m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const e = o.material.emissive; o.material.emissiveIntensity = e.r + e.g + e.b > .01 && D.night ? D.power : 0; }); s.add(m);

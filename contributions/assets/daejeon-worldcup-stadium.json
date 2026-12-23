@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-worldcup-stadium",
+  "kind": "landmark",
+  "name": "Daejeon World Cup Stadium (대전 월드컵경기장)",
+  "files": [
+    "models/heroes/daejeon-worldcup-stadium.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.324889,
+    36.365217
+  ],
+  "notes": "On the mapped outline (about 234 x 210 m, 42,376 m2). Documented: roofs over the two long sides only, made of dozens of tile shaped aluminium panels about 8.4 m wide and 40 m long of which a row slides 15 m, ends uncovered, seats dark blue at the pitch and grey higher up in 2001 (https://www.khan.co.kr/article/200109111927221, https://www.seoul.co.kr/news/2001/09/06/20010906018001). Estimated: height, bowl section, ribs, truss and pylon layout, scoreboards, lettering, colours, gates, terrace above the sloping ground and night lighting. No imagery or logos."
+}

@@ -297,10 +297,14 @@ export function groundAt(pts, town = true) {
 /**
  * Check a finished model, write its GLB and manifest, and put its placement into scripts/regional-landmarks/bespoke/<group>.json.
  * site: { group, id, name, en, gu, enGu, lat, lon, ry, h?, footprint: [[x, z], ...] local outline that hides mapped buildings,
- *   coll: [[x0, x1, z0, z1, top], { pts: [x, z, x, z, ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods) }
+ *   coll: [[x0, x1, z0, z1, top], { pts: [[x, z], ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods) }
  */
 export async function finishSite(b, site) {
-  const { group, id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true } = site;
+  const { group, id, name, en, gu, enGu, lat, lon, ry = 0, footprint, coll: walls, yOff = 0, notes, near = 1800, night = 1.2, treePts, maxTris = 18000, clear = 3, town = true } = site;
+  // The runtime reads corner pairs. A flat list of numbers is accepted here for convenience. Steps below the origin need no wall.
+  const cm = v => (v == null ? v : round(v * 100) / 100);
+  const coll = walls?.map(c => (Array.isArray(c) ? c.map(cm) : { ...c, h: cm(c.h), pts: (Array.isArray(c.pts[0]) ? c.pts : Array.from({ length: c.pts.length / 2 }, (_, i) => c.pts.slice(i * 2, i * 2 + 2))).map(p => p.map(cm)) }))
+    .filter(c => (Array.isArray(c) ? c[4] : c.h) > .15);
   const bad = [];
   for (const k of ['group', 'id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
   if (bad.length) throw new Error(id + ': ' + bad.join(', '));
@@ -317,7 +321,7 @@ export async function finishSite(b, site) {
   const warn = [];
   if (slope[1] > 2.5) warn.push(`ground rises to +${slope[1]} m at the outline: check that floors are not buried`);
   for (const c of coll) {
-    const q = Array.isArray(c) ? rect(c[0], c[1], c[2], c[3]) : Array.from({ length: c.pts.length / 2 }, (_, i) => [c.pts[i * 2], c.pts[i * 2 + 1]]);
+    const q = Array.isArray(c) ? rect(c[0], c[1], c[2], c[3]) : c.pts;
     for (const w of roads) for (let i = 0; i < q.length; i++) for (let t = 0; t < 1; t += .1) {
       const p = q[i], n = q[(i + 1) % q.length], x = p[0] + (n[0] - p[0]) * t, z = p[1] + (n[1] - p[1]) * t, dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1];
       const k = max(0, min(1, ((x - w.a[0]) * dx + (z - w.a[1]) * dz) / (dx * dx + dz * dz || 1)));

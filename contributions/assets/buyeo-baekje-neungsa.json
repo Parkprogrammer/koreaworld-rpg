@@ -1,0 +1,19 @@
+{
+  "id": "buyeo-baekje-neungsa",
+  "kind": "landmark",
+  "name": "Baekje Cultural Land, Neungsa Five-Storey Wooden Pagoda (백제문화단지 능사 오층목탑)",
+  "files": [
+    "models/heroes/buyeo-baekje-neungsa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.908188,
+    36.307558
+  ],
+  "notes": "Rebuilt royal temple of Baekje. Documented: five storeys, three by three bays, 38 m to the top of the finial (37.5 m and a 16 pyeong ground floor in https://koreascience.kr/article/CFKO201230533391414.pdf), projecting lever brackets. Plan sizes and places of the pagoda, main hall, middle gate, lecture hall, side halls and galleries follow the mapped outlines. Tier heights, bay counts, brackets, colours, finial parts and the heights of the other halls are estimates. Sources: https://www.wikitree.co.kr/articles/1126487 (five storeys, 38 m, first rebuilt Baekje wooden pagoda, painted timber and tiled roofs) and https://www.chungnam.go.kr/cnportal/main/contents.do?menuNo=500248 (parts of the complex)."
+}

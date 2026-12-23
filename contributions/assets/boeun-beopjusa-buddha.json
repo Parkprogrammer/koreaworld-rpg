@@ -1,0 +1,19 @@
+{
+  "id": "boeun-beopjusa-buddha",
+  "kind": "landmark",
+  "name": "Beopjusa Gilt-bronze Maitreya, Boeun (보은 법주사 금동미륵대불)",
+  "files": [
+    "models/heroes/boeun-beopjusa-buddha.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.832664,
+    36.54201
+  ],
+  "notes": "Documented: bronze standing Maitreya 33 m high, consecrated in 1989 on the site of the lost Yonghwabojeon hall, with the Yonghwajeon hall below its pedestal since 1990, https://encykorea.aks.ac.kr/Article/E0022716 . Generally known but not found in a source that could be read: the gilding, the split into a 25 m figure on an 8 m pedestal, and the place west of the wooden pagoda Palsangjeon. The map has no outline: the position 35 m west of the mapped Palsangjeon and the heading (parallel to the temple axis) are estimates, as are the terraces, the door in the pedestal, the drapery, the hands and the lettering. Modelled by hand, no imagery used."
+}

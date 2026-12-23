@@ -1,0 +1,19 @@
+{
+  "id": "lake-sejong-park",
+  "kind": "landmark",
+  "name": "Sejong Lake Park Floating Stage Plaza (세종호수공원 수상무대 광장)",
+  "files": [
+    "models/heroes/lake-sejong-park.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.27315,
+    36.4989
+  ],
+  "notes": "Documented: a stage island on the lake shaped after a pebble of the Geum river, with 672 seats (https://www.telltrip.com/domestic-travel/sejong-lake-park-spring-flower-trail/). The map used here has no outline of the island, so its position off the west shore, its size, the shell height and opening, seating plan, footbridge and colours are estimates. No imagery or logos."
+}

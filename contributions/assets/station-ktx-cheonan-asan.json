@@ -1,0 +1,19 @@
+{
+  "id": "station-ktx-cheonan-asan",
+  "kind": "landmark",
+  "name": "Cheonan-Asan KTX Station (천안아산역 KTX 역사)",
+  "files": [
+    "models/heroes/station-ktx-cheonan-asan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.104382,
+    36.79446
+  ],
+  "notes": "Tracks, heading and width come from the mapped rails and the mapped station area (OpenStreetMap via Overture, ODbL): six elevated tracks with two island platforms, hall about 67 m wide, forecourt on the east side. The game keeps drawing the mapped concourse under the viaduct, this model encloses it. Estimated: the form of the curved roof, all heights, facade, length of the hall and of the platform canopies. No source with drawings or dimensions could be opened."
+}

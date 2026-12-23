@@ -1,0 +1,19 @@
+{
+  "id": "fort-danyang-ondal",
+  "kind": "landmark",
+  "name": "Danyang Ondalsanseong Mountain Fortress (단양 온달산성)",
+  "files": [
+    "models/heroes/fort-danyang-ondal.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.485607,
+    37.057123
+  ],
+  "notes": "Documented: half moon shaped ring on a summit at about 427 m, double faced walls of squared slabs laid nearly upright, 6 to 8.5 m high and 3.6 to 4 m thick, north and south gates 3.9 m wide, a bastion of 5.2 by 5.3 m and up to 8 m high next to the gate, https://encykorea.aks.ac.kr/Article/E0013626 . The map has no outline and no source with coordinates was reachable: the summit was identified from the terrain model (the 447 m radar surface crest above the Namhan river, south-west of the drama set). This is one stretch of about 145 m on the east side following the terrain, not the whole circuit of about 680 m; its exact line, the gate position and the stones are estimates. Modelled by hand, no imagery used."
+}

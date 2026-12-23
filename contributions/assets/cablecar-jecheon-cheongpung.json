@@ -1,0 +1,19 @@
+{
+  "id": "cablecar-jecheon-cheongpung",
+  "kind": "landmark",
+  "name": "Jecheon Cheongpung Lake Cablecar (제천 청풍호반 케이블카)",
+  "files": [
+    "models/heroes/cablecar-jecheon-cheongpung.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.166568,
+    37.001219
+  ],
+  "notes": "Documented: lower station Multae-ri at 166 Munhwajae-gil, open since 29 March 2019, 2.3 km line to the top of Bibongsan, cafe in the station, https://www.ktriptips.com/kor/tourspot/2606296 . Position, heading and size come from the mapped outline of 61 by 40.5 m at the published address, about 1.8 km west of the point used before. The entrance on the uphill road side and the cable mouth towards Bibongsan follow from the terrain and the direction of the summit. Heights, the wing shaped roof, facades, colours, bull wheel, cabins and plaza are estimates; only short stubs of the ropes are shown. Modelled by hand, no imagery used."
+}
