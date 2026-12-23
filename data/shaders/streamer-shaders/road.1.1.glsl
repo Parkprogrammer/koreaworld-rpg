@@ -1,6 +1,6 @@
 float lanePaint=0.;\
 float pathEdge=1.;\
-float rdDet=vR01D,rdRough=-1.,rdAsp=0.,rdWt=0.,rdPud=0.,rdSn=0.,rdGrime=0.,rdLie=0.,rdShade=1.,rdAx=fwidth(vRdUv.x*5.),rdAz=fwidth(vRdUv.y*5.),rdAa=clamp(rdAx,.002,.9),rdFw=length(fwidth(vR01L.xz)),mac=trN(r03(vR01L.xz,.14,1024.))*.65+trN(r03(vR01L.xz,.52,1024.)+7.1)*.35;
+float rdDet=vR01D,rdRough=-1.,rdAsp=0.,rdWt=0.,rdPud=0.,rdGut=0.,rdSn=0.,rdGrime=0.,rdLie=0.,rdShade=1.,rdAx=fwidth(vRdUv.x*5.),rdAz=fwidth(vRdUv.y*5.),rdAa=clamp(rdAx,.002,.9),rdFw=length(fwidth(vR01L.xz)),mac=trN(r03(vR01L.xz,.14,1024.))*.65+trN(r03(vR01L.xz,.52,1024.)+7.1)*.35;
 vec3 rdStud=vec3(0.),rdSpill=vec3(0.);
 vec2 uvDx=dFdx(vRdUv)*5.,uvDy=dFdy(vRdUv)*5.;
 float isWalk=step(.5,rdDet)*(1.-step(1.5,rdDet));
@@ -261,6 +261,18 @@ float isOne=max(ow,isRbt),island=(1.-isOne)*med*step(.5,vHdPaint.x),sideW=max(2.
 if(sharedRoad)nL=min(nL+max(0.,floor(vRdControl.z/lw+.5)),floor((useW+.5-origin)/lw+.35));\
 float wheel=(abs(laneU-.5)-.23)*3.38,track=max(0.,1.-wheel*wheel),wt=inRoad*mix(track*track*track,.54,S(.22,.82,rdAx))*(1.-max(0.,vRdLine.w))*S(-1.,2.,jDist),boxW=(1.-S(0.,2.,jDist))*(.35+.35*trN(r03(vR01L.xz,.45,1024.)));
 float rdDrain=gtr*(.26+.08*mac);rdPud=wt*.23+rdDrain;
+// Standing water in the gutter. The carriageway falls from the crown to the kerb (cross slope 1.5 to 2.0 % for asphalt in the
+// Rules on Structure and Facilities Standards for Roads, cross slope article, https://www.law.go.kr; article number not
+// rechecked here), so rain runs to the kerb and stands there, deepest at the kerb face. The sheet thins out toward the lane, so its edge is a ragged line that follows the kerb, wide where the gutter sags
+// between two drains and narrow elsewhere. Widths (.2 to 1.5 m), the 20 m sag and the ragged edge are estimates: no survey of
+// gutter levels or drain inlets is packed. As the road dries the sheet narrows and is the last water left.
+if(uWet>.01){
+  float gIn=hw-absA,gSag=trN(vec2(mod(al,4096.)*.05,ac<0.?3.3:11.7)+floor(vR01W.xz/400.));
+  float gW=(.2+1.3*S(.3,.78,.62*gSag+.38*mac))*(.25+.75*uWet);
+  float gRag=.34*(trN(r03(vR01L.xz,1.1,1024.)+5.3)-.5)+.2*(trN(r03(vR01L.xz,4.7,1024.)+1.9)-.5)+.12*stGrain;
+  gRag*=1.-S(.06,.2,rdFw);
+  rdGut=(1.-S(.55,1.,gIn/gW+gRag))*S(1.5,5.,jDist)*S(.02,.22,uWet);
+}
 RoadAge age=RoadAge(1.,0.,0.,0.);
 if(uRoadAge>.5){
     float jl=(laneF-floor(laneF+.5))*lw;
@@ -455,7 +467,13 @@ float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.55+3.2*(mac-.5)-.35*rdWt,0.,1.));
 float rdSl=uSnow*max(1.-abs(uSnowAge),0.)*rdAsp*(rdWt*.85+.25)*(1.-rdSn),rdWet=max(wetHere,rdSl*.5);\
 rdPud=max(S(.50,.70,mac+rdPud)*wetHere,rdSl*.45);
 if(isWalk>.5)rdPud*=.45+.25*walkSeal;
-diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.78,.66,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,vec3(.385,.385,.38)*mix(vec3(1.),vec3(.47,.56,.56),uNight),.72*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
+// The gutter sheet outlasts the lanes as the road dries.
+rdGut*=1.-rdSn;wetHere=max(wetHere,rdGut);rdWet=max(rdWet,rdGut);rdPud=max(rdPud,rdGut);
+// Wet asphalt is clearly darker than dry: water fills the pores, so light scattered in the surface is reflected back down at
+// the water to air boundary and absorbed (Lekner and Dorf 1988, Why some things are darker when wet, Applied Optics 27(7),
+// https://doi.org/10.1364/AO.27.001278). .64 under a film and .52 under standing water are estimates inside the range that
+// model gives for a dark rough surface; .78 left a rained-on lane looking nearly dry from close by.
+diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,vec3(.385,.385,.38)*mix(vec3(1.),vec3(.47,.56,.56),uNight),.72*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
 /* rain film */
 if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
   float grit=trN(r03(stPos,21.,1024.));
@@ -565,6 +583,8 @@ if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
+  // The gutter sheet is one body of water, not hollows between stones.
+  pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
   rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){

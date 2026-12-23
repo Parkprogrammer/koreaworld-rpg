@@ -253,6 +253,8 @@ if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
     rdPud=mix(rdPud,pool,rim*.69);
   }
+  // The gutter sheet is one body of water, not hollows between stones.
+  pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
   rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){

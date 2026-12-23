@@ -1,8 +1,8 @@
 
-/* Wet asphalt is as dark by lamp light as by day: road.1 eases the wet darkening by .35 at night, which left a rained-on road pale grey under the lamps. Restore the day ratio (.78 film, .66 puddle) before the night light reads the colour. */
-diffuseColor.rgb*=1.-uNight*uWet*rdAsp*(1.-rdSn)*mix(.09,.15,rdPud);
-/* Rained-on paving blocks and kerbs: porous concrete soaks water and reads about a third darker (road.1 alone took off 13 %, so the pavement looked dry beside a wet road). .26 film to .32 pooled is an estimate; with road.1 the wet block is about .64 of dry. */
-if(isWalk>.5)diffuseColor.rgb*=1.-uWet*(1.-rdSn)*mix(.26,.32,rdPud);
+/* Wet asphalt is as dark by lamp light as by day: road.1 eases the wet darkening by .35 at night, which left a rained-on road pale grey under the lamps. Restore the day ratio (.64 film, .52 puddle) before the night light reads the colour. */
+diffuseColor.rgb*=1.-uNight*uWet*rdAsp*(1.-rdSn)*mix(.16,.24,rdPud);
+/* Rained-on paving blocks and kerbs: porous concrete soaks water and reads about a third darker (road.1 alone takes off 22 %, so the pavement looked dry beside a wet road). .18 film to .24 pooled is an estimate; with road.1 the wet block is about .64 of dry. */
+if(isWalk>.5)diffuseColor.rgb*=1.-uWet*(1.-rdSn)*mix(.18,.24,rdPud);
 if(uNight>.3){
   float wash=S(.30,.93,uNight);
   float rdFill=rdDet>=9.5?1.:0.;
