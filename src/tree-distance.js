@@ -18,10 +18,11 @@ export function midTreeGeometry(species = 'pine') {
   const pine = species === 'pine', fan = species === 'ginkgo', radial = new Vector3();
   // Tuck a tapered trunk into the soil. Its top stays inside the crown when
   // wind deflects the higher vertices. V = 0 marks bark, clear of the atlas.
+  // Broadleaf trunks end where the drawn boughs fork: a bare crown would show the tip as a spike.
   // The tip faces down into the shaded canopy, so no snow lies on it.
   for (const [x, y, z, ...c] of pine
     ? [[.006, .69, -.008, 46, 24, 16], [0, -.11, .033, 40, 16, 12], [.03, -.11, -.017, 32, 14, 10], [-.03, -.11, -.017, 38, 15, 12]]
-    : [[.006, .69, -.008, 50, 43, 37], [0, -.11, .025, 46, 40, 34], [.023, -.11, -.013, 38, 33, 28], [-.023, -.11, -.013, 44, 38, 32]]) {
+    : [[.006, .5, -.008, 66, 57, 49], [0, -.11, .021, 58, 50, 43], [.019, -.11, -.011, 48, 42, 36], [-.019, -.11, -.011, 55, 48, 41]]) {
     points.push(x, y, z); colours.push(...c); corner.push(0, 0); uv.push(fan ? 192 : 64, 0);
     if (y > 0) normals.push(0, -1, 0);
     else radial.set(x, .001, z + .008).normalize().toArray(normals, normals.length);
