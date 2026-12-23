@@ -1,5 +1,5 @@
 // three 0.187.0 src/extras/lib/earcut.js, unchanged below this line (mapbox/earcut 3.0.2, ISC License, Copyright (c) 2024, Mapbox).
-// Only the terrain outside Seoul cuts lakes with islands, so it travels with public/app-ext/korea-stream.js. tests/earcut-copy.mjs compares it.
+// Only the terrain outside Seoul cuts lakes with islands, so it travels with korea-stream.js. tests/earcut-copy.mjs compares it.
 /* eslint-disable */
 // copy of mapbox/earcut version 3.0.2
 // https://github.com/mapbox/earcut/tree/v3.0.2

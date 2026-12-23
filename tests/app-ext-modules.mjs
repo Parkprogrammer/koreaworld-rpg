@@ -206,6 +206,10 @@ for (const f of walk('public/app-ext')) {
     // The road and rail vehicles share the route sampler and window paint.
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
+  } else if (f === 'public/app-ext/korea-stream.js') {
+    // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
+    assert.deepEqual(imps, ['./earcut.js']);
+    assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js']);
