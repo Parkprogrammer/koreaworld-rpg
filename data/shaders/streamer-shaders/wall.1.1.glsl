@@ -269,8 +269,8 @@ vec3 roomTone=mix(vec3(.087,.105,.126),vec3(.22,.19,.15),w1);
 view=mix(view,light*roomTone,openRoom*.64);
 view*=1.-openRoom*.39*S(.74,.95,y);
 }
-// Shops and small offices by day: every floor is one tenant, so its blinds share one cloth, and what stands behind the
-// glass differs from floor to floor: ceiling lamps of an academy or gym, cartons, a sash left open.
+// Shops and small offices by day: every floor is one tenant, so its blinds share one cloth. What stands behind clear
+// glass differs along the floor: mostly nothing, else chair backs, a monitor, a plant or a blind let down over one sash.
 // Blinds hang exactly where the night picture has them. After dark this fades out. Shares and colours are estimated.
 float sun=clear*(1.-uNight);
 if(sun>.01&&(wA==0||wA==2||wA==5||wA==6)){
@@ -286,28 +286,55 @@ float slit=abs(fract(wFu.x*4.)-.5)*mb.x*.25,cut=(1.-S(.006,.010+pa.x,slit))*min(
 float dye=fract(tenant*7.31),roll=step(.45,fract(tenant*13.7));
 vec3 own=dye<.36?vec3(.62,.62,.59):dye<.62?vec3(.56,.50,.40):dye<.84?vec3(.36,.38,.39):vec3(.13,.18,.23);
 view=mix(view,own*(1.-.26*slats*(1.-roll)-.45*pull)*(.80+.24*y)*(1.-.5*cut),shut*sun*.88*see);
-if(tenant<.48){
-// Lamps on the ceiling, seen from the street through clear glass.
+if(tenant<.40){
+// Lamps on the ceiling, seen from the street through clear glass: tubes, or small square panels on some floors.
 float rise=max(-way.y,.02),d=(.95-wFu.y)*3.35/rise;
 vec2 at=vec2((wU-way.x*d)*.55,d*.52+tenant*9.);
 vec2 soft=vec2(pa.x+pa.y*abs(way.x)/rise,pa.y/rise)*vec2(.55,.52)+.012;
-vec2 box=clamp((vec2(.34,.075)-abs(fract(at)-.5))/soft+.5,0.,1.)*min(vec2(1.),vec2(.68,.15)/soft);
+vec2 lamp=tenant<.14?vec2(.10,.09):vec2(.34,.06),box=clamp((lamp-abs(fract(at)-.5))/soft+.5,0.,1.)*min(vec2(1.),2.*lamp/soft);
 float roof=(1.-S(5.,7.,d))*step(.02,-way.y)*free;
 view=mix(view,vec3(.21,.215,.21)*(1.-.07*d),roof*.8*see);
 wLight*=1.-.35*free;
-wLight+=vec3(.46,.49,.51)*box.x*box.y*roof*see;
-}else if(small&&tenant<.72){
-vec2 at=vec2(wU,yd*3.35)-slope*vec2(.18,.10);
-// Cartons piled up against the pane, in about half of the bays.
-float col=floor(at.x/.47),n=t45Sample(wCl.x,int(col),wCl.z+701),part=fract(at.x/.47),lay=.27+.10*fract(n*5.);
-float top=lay*floor(.6+n*3.9),level=floor(at.y/lay),h=fract(n*17.3+level*.37);
-float solid=clamp((top-at.y)/pa.y+.5,0.,1.)*step(item,.68)*free;
-float gapX=min(part,1.-part)*.47,gapY=fract(at.y/lay)*lay;
-vec3 box=h<.72?vec3(.40,.285,.175)*(.8+.5*h):h<.88?vec3(.52,.52,.49):vec3(.13,.20,.29);
-box*=1.-.55*(1.-S(.004,.014+pa.x,gapX));
-box*=1.-.5*(1.-S(.004,.014+pa.y,min(gapY,lay-gapY)));
-box=mix(box,vec3(.55,.45,.30),(1.-S(.022,.026+pa.x,abs(part-.5)*.47))*.55*step(h,.72));
-view=mix(view,box*.85,solid*.93*see);
+wLight+=vec3(.30,.315,.32)*box.x*box.y*roof*see;
+}
+// Things stand along the wall in steps of 2.4 m, seen through whichever pane is in front: the position in metres is
+// steady close up, a bay width taken from derivatives is not. It moves with the eye by the distance from the pane.
+if(wCl.w==1&&free>.01){
+vec2 at=vec2(wU,yd*3.35)-slope*.34;
+float place=floor(at.x/2.4),what=t45Sample(wCl.x,int(place),wCl.z+777),vary=fract(what*977.3),fine=max(pa.x,pa.y),solid=0.;
+vec2 q=vec2(at.x-(place+.5)*2.4-(vary-.5)*1.3,at.y);
+vec3 thing=vec3(0.);
+if(what<.20){
+// The back of an office chair.
+solid=clamp(.5-(length(max(abs(q)-vec2(.13,.18+.10*vary),0.))-.09)/fine,0.,1.);
+thing=(what<.12?vec3(.075,.08,.088):vec3(.15,.165,.19))*(.8+.35*S(.0,.35,q.y));
+}else if(what<.34){
+// A monitor on a desk at the window.
+float d=max(abs(q.x)-.27,abs(q.y-.29)-.165),leg=max(abs(q.x)-.035,q.y-.2);
+solid=clamp(.5-min(d,leg)/fine,0.,1.);
+thing=what<.28?vec3(.055,.058,.063):vec3(.28,.29,.295);
+}else if(what<.42){
+// A pot plant.
+q.y=(q.y-.16-.16*vary)*.8;
+float leaf=abs(sin(atan(q.y,q.x)*3.5+vary*9.)),len=length(q);
+solid=clamp(.5-(len-(.20+.16*vary)*(.45+.55*sqrt(leaf)))/fine,0.,1.);
+thing=mix(vec3(.045,.075,.035),vec3(.13,.19,.075),leaf*S(.02,.3,len))*(.8+.5*S(-.2,.3,q.y));
+}else if(small&&wCl.z<6&&what>.94&&t45Sample(wCl.x,-71,-9)<.3){
+// Now and then an older small building has a few cartons left at the window.
+float x=q.x/.45+.5*step(.5,vary),col=floor(x),n=fract(vary*37.7+col*.383),lay=.26+.09*fract(n*5.);
+float level=floor(at.y/lay),h=fract(n*17.3+level*.37),gap=(.40+.10*h-abs(x-col-.5))*.45,rung=fract(at.y/lay)*lay;
+solid=clamp((lay*floor(1.+n*2.4)-at.y)/fine+.5,0.,1.)*clamp(gap/fine+.5,0.,1.)*step(-1.5,col)*step(col,.5);
+thing=(h<.75?vec3(.33,.245,.16)*(.8+.4*h):vec3(.42,.42,.40))*(1.-.45*(1.-S(.004,.012+fine,min(rung,lay-rung))));
+}
+if(item>.42&&item<.55){
+// One roller blind let down in front of one sash only.
+float drop=(yd-span*mix(.15,.75,fract(item*61.7)))*3.35,lean=step(.485,item)*2.-1.;
+float cloth=clamp(drop/fine+.5,0.,1.)*clamp(((wFu.x-.5)*lean*mb.x-.02)/fine+.5,0.,1.);
+thing=mix(thing,own*(.72+.2*y)*(1.-.4*(1.-S(.012,.02+fine,drop))),cloth);
+solid=max(solid,cloth);
+}
+solid*=free;
+view=mix(view,thing,solid*.92*see);
 wLight*=1.-.5*solid;
 }
 if(small&&item>.90){
