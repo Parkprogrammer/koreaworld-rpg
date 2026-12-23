@@ -60591,6 +60591,109 @@
       "excludeYards": true
     },
     {
+      "id": "suseo-station",
+      "name": "수서역",
+      "gu": "강남구",
+      "lat": 37.4854017,
+      "lon": 127.10451,
+      "h": 19,
+      "exclusionRadius": 30,
+      "exclusionOutline": [
+        [
+          -29.9,
+          -66
+        ],
+        [
+          1.8,
+          -65.3
+        ],
+        [
+          2.4,
+          -74.9
+        ],
+        [
+          0.8,
+          -81.6
+        ],
+        [
+          -34.1,
+          -82.8
+        ],
+        [
+          -41.9,
+          -85
+        ],
+        [
+          -61,
+          -85.1
+        ],
+        [
+          -43,
+          -35.1
+        ],
+        [
+          -24.8,
+          6.6
+        ],
+        [
+          -10.8,
+          37.8
+        ],
+        [
+          9,
+          67
+        ],
+        [
+          6.2,
+          77.1
+        ],
+        [
+          10.4,
+          86.4
+        ],
+        [
+          19.2,
+          81.7
+        ],
+        [
+          25.2,
+          80.3
+        ],
+        [
+          38.1,
+          73.7
+        ],
+        [
+          33.4,
+          64.4
+        ],
+        [
+          51.7,
+          50.8
+        ],
+        [
+          53.4,
+          43.2
+        ],
+        [
+          49.4,
+          35.5
+        ],
+        [
+          25,
+          -11.2
+        ],
+        [
+          10,
+          -38.1
+        ],
+        [
+          -10,
+          -28.6
+        ]
+      ]
+    },
+    {
       "id": "asan-hyeonchungsa",
       "name": "아산 현충사 본전",
       "gu": "충남 아산시",
@@ -61139,6 +61242,71 @@
       "est": 1
     },
     {
+      "id": "daejeon-government-complex",
+      "name": "정부대전청사",
+      "gu": "대전 서구",
+      "lat": 36.361268,
+      "lon": 127.384903,
+      "h": 104,
+      "exclusionRadius": 86,
+      "exclusionOutline": [
+        [
+          -41,
+          -75
+        ],
+        [
+          0,
+          -45
+        ],
+        [
+          41,
+          -75
+        ],
+        [
+          73,
+          -41.99
+        ],
+        [
+          40,
+          0
+        ],
+        [
+          73,
+          43
+        ],
+        [
+          41,
+          75
+        ],
+        [
+          9,
+          60.5
+        ],
+        [
+          -9,
+          60.5
+        ],
+        [
+          -41,
+          75
+        ],
+        [
+          -73,
+          41
+        ],
+        [
+          -40,
+          0
+        ],
+        [
+          -73,
+          -43
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
       "id": "daejeon-mokcheok-bridge",
       "name": "대전 목척교",
       "gu": "대전 동구",
@@ -61375,71 +61543,6 @@
         [
           227,
           0
-        ]
-      ],
-      "kr": 1,
-      "est": 1
-    },
-    {
-      "id": "daejeon-government-complex",
-      "name": "정부대전청사",
-      "gu": "대전 서구",
-      "lat": 36.361268,
-      "lon": 127.384903,
-      "h": 104,
-      "exclusionRadius": 86,
-      "exclusionOutline": [
-        [
-          -41,
-          -75
-        ],
-        [
-          0,
-          -45
-        ],
-        [
-          41,
-          -75
-        ],
-        [
-          73,
-          -41.99
-        ],
-        [
-          40,
-          0
-        ],
-        [
-          73,
-          43
-        ],
-        [
-          41,
-          75
-        ],
-        [
-          9,
-          60.5
-        ],
-        [
-          -9,
-          60.5
-        ],
-        [
-          -41,
-          75
-        ],
-        [
-          -73,
-          41
-        ],
-        [
-          -40,
-          0
-        ],
-        [
-          -73,
-          -43
         ]
       ],
       "kr": 1,
@@ -63421,6 +63524,9 @@
     "yeongwol-cheongnyeongpo": 205.96,
     "hoengseong-pungsuwon-church": 332.8,
     "hongcheon-sutasa": 187.3,
+    "suseo-station": 17.93,
+    "dong-seoul-terminal": 23.4,
+    "nambu-terminal": 42.08,
     "asan-hyeonchungsa": 83.6,
     "boeun-beopjusa-buddha": 360.51,
     "boryeong-chungcheong-suyeongseong": 20.78,
@@ -63437,9 +63543,9 @@
     "nonsan-gwanchoksa-buddha": 52.05,
     "buyeo-baekje-neungsa": 18.25,
     "daejeon-expo-bridge": 37.58,
+    "daejeon-government-complex": 48.62,
     "daejeon-mokcheok-bridge": 55.72,
-    "sejong-ieung-bridge": 11.9,
-    "daejeon-government-complex": 48.62
+    "sejong-ieung-bridge": 11.9
   },
   "jumpSpots": [
     [
