@@ -155,17 +155,34 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   };
   const fascT = cTex(fCv, 1), L = 0xff00ff, E = 0x00ff00;
   const sV = [['common', 'attribute float aIdx,aNo;varying float vIdx,vNo;'], ['begin_vertex', 'vIdx=aIdx;vNo=aNo;'], ...SH.subV];
+  // A constant instance index can interpolate just below an integer.
+  // At the start of a row (8, 16, ...) that samples the *previous* row.
+  // Round before both the remainder and division, including the side plates.
+  const face = `
+    float qB=step(.8,vColor.g*vColor.b-vColor.r);
+    float exitCell=floor(vNo+.5);
+    if(qB>.5) {
+      float nameCell=floor(vIdx+.5);
+      vec2 l=vMapUv;
+      vec2 tile=vec2(mod(nameCell,${FC}.),${FR-1}.-floor(nameCell/${FC}.));
+      diffuseColor.rgb=texture2D(map,(tile+clamp(l,.01,.99))/vec2(${FC}.,${FR}.)).rgb;
+      if(exitCell<62.5 && l.x>.805 && l.x<.91 && l.y>.09 && l.y<.79) {
+        vec2 digit=vec2((l.x-.805)/.105,(l.y-.09)/.7);
+        diffuseColor.rgb=texture2D(uNo,(vec2(mod(exitCell,8.),7.-floor(exitCell/8.))+clamp(digit,.012,.988))/8.).rgb;
+      }
+    }
+  `;
   const sideNumber=`
     if(vColor.r>.98 && vColor.g>.98 && vColor.b<.01) {
-      if(vNo>62.5) discard;
-      vec2 uv=(vec2(mod(vNo,8.),7.-floor(vNo/8.))+clamp(vMapUv,.012,.988))/8.;
+      if(exitCell>62.5) discard;
+      vec2 uv=(vec2(mod(exitCell,8.),7.-floor(exitCell/8.))+clamp(vMapUv,.012,.988))/8.;
       if(texture2D(uNo,uv).r>.27) discard;
       diffuseColor.rgb=vec3(.94);
     }
   `;
   const sF = [
     ['common', 'varying float vIdx,vNo;uniform sampler2D uNo;'], ['map_fragment', ''],
-    ['color_fragment', 'float qB=step(.8,vColor.g*vColor.b-vColor.r);if(qB>.5)diffuseColor.rgb=texture2D(map,(vec2(mod(vIdx,' + FC + '.),' + (FR - 1) + '.-floor(vIdx/' + FC + '.))+clamp(vMapUv,.01,.99))/vec2(' + FC + '.,' + FR + '.)).rgb;vec2 l=vMapUv;if(qB>.5&&vNo<62.5&&l.x>.805&&l.x<.91&&l.y>.09&&l.y<.79)diffuseColor.rgb=texture2D(uNo,(vec2(mod(vNo,8.),7.-floor(vNo/8.))+vec2((l.x-.805)/.105,(l.y-.09)/.7))/8.).rgb;'+sideNumber],
+    ['color_fragment', face+sideNumber],
     ['metalnessmap_fragment', 'metalnessFactor*=1.-qB;'],
     ['emissivemap_fragment', 'totalEmissiveRadiance+=diffuseColor.rgb*(qB*(.08+uNight)+vec3(.6,.45,.25)*sbIn*uNight);'],
     ...SH.subF,

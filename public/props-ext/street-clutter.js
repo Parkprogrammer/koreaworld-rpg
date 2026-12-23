@@ -398,6 +398,31 @@ diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
   return m;
 }
 
+// Keep the roof footprint and space to turn at the foot of the sign clear.
+// Both the metro and regional layers return new arrays when entrances move.
+// Precompute only the nearby rectangles, without reading distant height tiles.
+export function entranceSpace(px, pz, range, seoul, regional) {
+  const near = [];
+  for (const list of [seoul, regional]) {
+    if (!list) continue;
+    for (const m of list) {
+      if (Math.abs(m.x-px) > range+24 || Math.abs(m.z-pz) > range+24) continue;
+      const scale = Math.hypot(m.mx-m.x, m.mz-m.z) / 2.6 || 1;
+      near.push({ m, c: Math.cos(m.yaw), s: Math.sin(m.yaw), half: 2*scale, end: 3.05*scale });
+    }
+  }
+  return (x, z, y, part) => {
+    const r = part === PART.moto ? 1.15 : part === PART.scooter ? .85 : .48;
+    for (const { m, c, s, half, end } of near) {
+      const dx = x-m.x, dz = z-m.z;
+      if (Math.abs(dx*c-dz*s) > half+r) continue;
+      const along = dx*s+dz*c;
+      if (along >= -end-1.8-r && along <= end+r && Math.abs(y-m.y) < 3.4) return false;
+    }
+    return true;
+  };
+}
+
 export function createStreetClutter({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
   let key = '', dead = 0, page = null, kinds = null, material = null, atlas = null, shown = 0, moto = null, dress = null, bikes = 0;
@@ -490,6 +515,7 @@ export function createStreetClutter({ THREE }, scene) {
     if (e?.k !== k) sets.set(seed, e = { k, items: cat === KERB ? [...treeClutterOf(seed, h), ...frontageOf(seed, h)] : clutterOf(cat, name, seed, h) });
     return e.items;
   };
+  let metro, local, cell, clear;
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
@@ -519,7 +545,7 @@ export function createStreetClutter({ THREE }, scene) {
           const y = from === 2 ? (coll.sidewalkAt(wx, wz) > -1e8 ? ay : null) : isPave(coll, wx, wz);
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
-          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (y == null || !clear(wx, wz, y, part) || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
           if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
           if (from !== 2) used.push([wx, wz, part]);
           if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
@@ -578,7 +604,7 @@ export function createStreetClutter({ THREE }, scene) {
         //   ground near the tree's height
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
         const y = onWall ? t.y : !road && !blocked(coll, wx, wz, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
-        if (y == null || Math.abs(y - t.y) > .4) continue;
+        if (y == null || Math.abs(y - t.y) > .4 || !clear(wx, wz, y, part)) continue;
         if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
         if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
         if (!onWall) used.push([wx, wz, part]);
@@ -597,6 +623,13 @@ export function createStreetClutter({ THREE }, scene) {
     { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0); }
     if (!P || !g.streamer?.shopsAt) return;
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
+    const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
+    const tile = Math.round(P.x / 50) + ',' + Math.round(P.z / 50);
+    if (tile !== cell || metro !== seoul || local !== regional) {
+      cell = tile; metro = seoul; local = regional;
+      clear = entranceSpace(P.x, P.z, R + 50, metro, local);
+      key = '';
+    }
     if (k === key) return;
     if (!page) { // painted and shaped once, a piece a frame
       const steps = making ? null : setup(), work = globalThis.__koopWork;
