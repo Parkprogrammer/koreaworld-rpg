@@ -123,7 +123,7 @@ try {
     upload(holes, 128, 128, (x, y) => [200, x, 40, Math.hypot(x - 64, y - 64) < 40 ? 255 : 0]);
     upload(packed, 128, 128, (x, y) => [128 + 90 * Math.sin(x / 5), 128 + 90 * Math.cos(y / 6), (x * y >> 5) & 127, 255]); // three unrelated channels
     upload(noise, 128, 128, () => [rnd(), rnd(), rnd(), 255]);
-    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, up, { rest: 0 });
+    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0 });
     const rest = async () => { const t0 = performance.now(); while (stats.waiting() && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 20)); };
     await rest();
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
@@ -136,8 +136,26 @@ try {
       props.set(view, props.get(t)); base(l); const d = read(view); base(0); return d;
     };
     const third = level(large, 2, 64, 48), skipped = [await stats.now(large, 2), off(third, level(large, 0, 64, 48)), await stats.now(large, 2)];
+    // A sheet of fixed storage with cells that are drawn again: every level must equal the one of a whole sheet drawn anew.
+    const cell = (hue, word) => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = `hsl(${hue} 60% 35%)`; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '20px sans-serif'; g.fillText(word, 6, 23); return c; };
+    const sheet = (t, cells) => {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); cells.forEach((k, i) => g.drawImage(k, (i & 1) * 128, (i >> 1) * 32));
+      props.set(t, { __webglTexture: gl.createTexture() }); gl.bindTexture(T, props.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); t === names ? (gl.texStorage2D(T, 9, gl.SRGB8_ALPHA8, 256, 256), gl.texSubImage2D(T, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c)) : gl.texImage2D(T, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    };
+    const words = Array.from({ length: 16 }, (_, i) => cell(i * 20, 'Road ' + i)), names = { name: 'names', colorSpace: 'srgb', image: { width: 256, height: 256 } }, want = { name: 'want', colorSpace: 'srgb' };
+    sheet(names, words); const old = props.get(names).__webglTexture, write = await stats.cells(names, 128, 32);
+    const next = [...words]; next[5] = cell(200, 'New name'); next[14] = cell(90, 'Other'); sheet(want, next);
+    for (const i of [5, 14]) write(next[i], (i & 1) * 128, 224 - (i >> 1) * 32);
+    const cells = Array.from({ length: 9 }, (_, l) => off(level(names, l, 256 >> l, 256 >> l), level(want, l, 256 >> l, 256 >> l)));
+    gl.bindTexture(T, props.get(names).__webglTexture); cells.push(gl.isTexture(old), gl.getTexParameter(T, gl.TEXTURE_WRAP_S) === gl.MIRRORED_REPEAT);
+    // The layers of an array.
+    const A = gl.TEXTURE_2D_ARRAY, walls = { name: 'walls', colorSpace: '', image: { width: 128, height: 128, depth: 2 } }, pix = new Uint8Array(128 * 128 * 8).map((_, i) => 128 + 90 * Math.sin((i >> 2) / (i < 65536 ? 7 : 1000)) * (i % 4 === 3 ? 0 : 1));
+    for (let i = 3; i < pix.length; i += 4) pix[i] = 255;
+    props.set(walls, { __webglTexture: gl.createTexture() }); gl.bindTexture(A, props.get(walls).__webglTexture); gl.texStorage3D(A, 8, gl.RGBA8, 128, 128, 2); gl.texSubImage3D(A, 0, 0, 0, 0, 128, 128, 2, gl.RGBA, gl.UNSIGNED_BYTE, pix); gl.generateMipmap(A);
+    const stacked = await stats.stack(walls); gl.bindTexture(A, props.get(walls).__webglTexture); const format = gl.getTexParameter(A, gl.TEXTURE_IMMUTABLE_LEVELS);
     stats.stop();
-    return { skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+    return { cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
   });
   if (!out) console.log('[SKIP] texture packer: no ASTC here');
   else {
@@ -145,8 +163,10 @@ try {
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
+    assert.ok(out.cells.slice(0, 9).every((e, l) => e < (l < 5 ? 5 : 14)), 'cells drawn into a packed sheet: ' + out.cells); assert.deepEqual(out.cells.slice(9), [false, true]);
+    assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
-    assert.equal(out.repacked, 5); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
+    assert.equal(out.repacked, 7); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
     console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));
   }
