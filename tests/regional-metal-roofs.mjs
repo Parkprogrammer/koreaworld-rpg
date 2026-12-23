@@ -109,7 +109,7 @@ for (const c of built) {
 }
 assert.ok(checked > 0);
 
-assert.equal(rl.buildRoofGeometries().length, 6, 'roof life keeps its six meshes');
+assert.equal(rl.buildRoofGeometries().length, 8, 'roof life keeps its eight meshes');
 const RG = rl.buildMetalRoofGeometry();
 const tris = (RG.index ? RG.index.count : RG.attributes.position.count) / 3;
 assert.ok(tris <= 90, `roof triangles ${tris}`);
