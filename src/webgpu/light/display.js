@@ -30,6 +30,8 @@ export const displayColour = (from, material) => Fn(builder => {
   const c = vec4(from || output).toVar();
   // Only the world picture gets the curve. A still in a scene of its own is already in screen colours.
   if (!builder.renderer.getMRT()) return c;
+  // A shade only takes light away. With a colour of its own it would shine on asphalt that is darker than that colour.
+  if (material.userData.shade) return vec4(0, 0, 0, cover(c, material));
   return lightOf(c.rgb, c, material);
 })();
 

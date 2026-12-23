@@ -84,7 +84,8 @@ export function portText(material, { vertex, prepare, light = false, onError = e
     if (vertex) return vertex(builder);
     const point = builder.hasGeometryAttribute('pointAt'), position = vec4(2, 2, 2, 1).toVar(), size = float(1).toVar();
     const { shader, main } = stage(material, builder, material.vertexShader, macrosOf(material, builder), {
-      ...camera(), modelMatrix: val(TSL.modelWorldMatrix, 'mat4'), modelViewMatrix: val(TSL.modelViewMatrix, 'mat4'), normalMatrix: val(TSL.modelNormalMatrix, 'mat3'),
+      ...camera(), modelMatrix: val(TSL.modelWorldMatrix, 'mat4'), modelViewMatrix: val(TSL.modelViewMatrix, 'mat4'), 
+      normalMatrix: val(TSL.mat3(TSL.cameraViewMatrix).mul(TSL.modelNormalMatrix), 'mat3'), // into the camera's view, as in GLSL
       position: point ? attributeOf('pointAt', 'vec3', builder) : val(TSL.positionGeometry, 'vec3'),
       normal: () => attributeOf('normal', 'vec3', builder), uv: () => attributeOf('uv', 'vec2', builder), color: () => attributeOf('color', 'vec3', builder),
       instanceMatrix: () => val(referenceAttribute('instanceMatrix', 'mat4'), 'mat4'), instanceColor: () => val(referenceAttribute('instanceColor', 'vec3'), 'vec3'),
