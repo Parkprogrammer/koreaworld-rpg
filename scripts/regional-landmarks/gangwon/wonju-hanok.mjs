@@ -245,7 +245,7 @@ export function stairs(k, w, y, { rise = 0.17, tread = 0.3, y0 = 0, cheek = true
 }
 
 /** Whole hall. bx/bz are bay widths. faces: {s,n,e,w: type or array of types}. */
-export function hall(k, o) { const n00 = k.b.buckets.reduce((s, b) => s + b.idx.length / 3, 0);
+export function hall(k, o) {
   const { lod = 0, relief = false, bx, bz, base = 0.8, colH = 3.2, over = 1.5, rise = 3, kind = 'paljak', bracket = 'ik', faces = {}, r = 0.2, podiumOut = 1.2, steps = [{ side: 's', at: 0, w: 2.4 }], deep = 4,
     colCol = C.timber, beamCol = C.timber, wood = C.timber, panel = C.plaster, painted = false, double = false, bandAll = false, pitch = 0.42, rows = 4, rafters = 0.5, glow = [], porch = 0, inner = false, split = 0.42, lift = 0.35, sides = 8, gable = C.board, overEnd = null, plasterRidge = false, floor = null, colBase = 0 } = o;
   const sum = a => a.reduce((s, v) => s + v, 0), W = sum(bx), D = sum(bz), X = W / 2, Z = D / 2, y0 = base, plate = base + colH + (bracket === 'dapo' ? 1.0 : bracket === 'ik' ? 0.55 : 0.32), acc = (a, h) => a.reduce((s, v) => [...s, s.at(-1) + v], [-h]);
@@ -286,7 +286,6 @@ export function hall(k, o) { const n00 = k.b.buckets.reduce((s, b) => s + b.idx.
   }
   const eave = plate + 0.42 - over * 0.12;
   const rf = roof(k, { lod, relief, EX: X + (overEnd ?? over), EZ: Z + over, eave, rise, kind, pitch, rows, rafters, double, plate, wallX: X, wallZ: Z, split, lift, gable, plasterRidge, rafterCol: painted ? C.red : C.timber, tip: painted ? C.greenHi : C.timberDark });
-  if (globalThis.HALLS) console.log(bx.length + 'x' + bz.length, 'lod', lod, k.b.buckets.reduce((s, b) => s + b.idx.length / 3, 0) - n00);
   return { X, Z, eave, plate, top: rf.top, EX: X + (overEnd ?? over), EZ: Z + over };
 }
 

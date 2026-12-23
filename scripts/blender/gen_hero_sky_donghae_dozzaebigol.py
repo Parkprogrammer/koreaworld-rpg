@@ -172,7 +172,7 @@ def sky_cycle(k):
     """Portal frames each side of the valley with two cables and hanging bicycles."""
     a, b = (-44, 7, 25), (-8, 5.5, -44)
     for x, y, z in (a, b):
-        top = 17.5
+        top = 21.0
         k.push(x, 0, z, atan2(b[0] - a[0], b[2] - a[2]))
         for s in (-2.2, 2.2):
             k.box(FRAME, s, y - 6, 0, .45, top - y + 6, .45)
@@ -180,16 +180,16 @@ def sky_cycle(k):
         k.box('b3b5ae', 0, top - 4.2, 0, 4.4, .25, 3.6, bottom=True)
         for s in (-2.2, 2.2):
             k.rail(FRAME, [(s, top - 3.95, -1.8), (s, top - 3.95, 1.8)], 1.1, 1.2)
-        k.steps('a7a49a', (3.4, y, 5), (3.4, top - 3.95, -1), 1.2, 16, skirt=.3)
+        k.steps('a7a49a', (3.4, y, 5), (3.4, top - 3.95, -1), 1.2, 24, skirt=.3)
         k.pop()
     for s in (-1, 1):
         dx = s * .9
-        for y in (17.1, 15.0):
+        for y in (20.6, 18.5):
             k.tube(DARK, [(a[0] + dx + (b[0] - a[0]) * t, y - 1.1 * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t) for t in [i / 12 for i in range(13)]], .035, 3)
     # Two cycles out on the wire.
-    for t, s, c in ((.35, -1, 'c8452f'), (.6, 1, '2f7fb0')):
+    for t, s, c in ((.16, -1, 'c8452f'), (.72, 1, '2f7fb0')):
         x, z = a[0] + s * .9 + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t
-        k.push(x, 15.0 - 4.4 * t * (1 - t), z, atan2(b[0] - a[0], b[2] - a[2]))
+        k.push(x, 18.5 - 4.4 * t * (1 - t), z, atan2(b[0] - a[0], b[2] - a[2]))
         for d in (-.52, .52):
             k.push(0, .33, d, pi / 2)
             k.tube(DARK, [(.33 * cos(tau * i / 12), .33 * sin(tau * i / 12), 0) for i in range(13)], .035, 4)
