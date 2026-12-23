@@ -6,7 +6,7 @@
 import { createLeveled, tube, ribbon, addBox, addStrut, addBlob, surface, mulberry32 } from '../leveled-kit.mjs';
 import { rail, plate, north, south, gable } from './common.mjs';
 
-const ROCK = [0x8f8478, 0x9b8f81, 0x857a70, 0xa1968a, 0x938575], MOSS = [0x7c7b58, 0x86835f, 0x737152];
+const ROCK = [0x645c53, 0x6c645a, 0x5c554e, 0x726a60, 0x685f54], MOSS = [0x5c5b41, 0x636046, 0x55543b];
 const WATER = 0x6d8480, DEEP = 0x586f6b, FOAM = 0xd3d9d6, DECK = 0x8d7357, POST = 0x6d5843;
 
 /** Faceted rock skin over a grid of points. Steep facets are rock, flat ones carry soil and moss. */
@@ -41,7 +41,7 @@ function ridge(b, { z0, z1, nu, sec, seed, joint, ends = [.35, .35], cut = () =>
 }
 
 function boulder(b, x, y, z, r, seed) {
-  addBlob(b, { x, y, z, rx: r * 1.15, ry: r * .75, rz: r, hex: ROCK[seed % 5], shadeHex: 0x746a61, sunHex: 0xa79d91, jit: .2, sub: 0, flattenBottom: 1, skyBias: .1, seed });
+  addBlob(b, { x, y, z, rx: r * 1.15, ry: r * .75, rz: r, hex: ROCK[seed % 5], shadeHex: 0x544d46, sunHex: 0x7a7167, jit: .2, sub: 0, flattenBottom: 1, skyBias: .1, seed });
 }
 
 export function yongchu() {

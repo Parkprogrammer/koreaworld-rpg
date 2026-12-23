@@ -9,7 +9,7 @@ import { createLeveled, addBox, addStrut, addPolyFrustum, lathe, ribbon, surface
 import { place, at, boxPts, faces, glazing, rail, bench, floor, steps, tone } from './parts.mjs';
 
 export const LAT = 36.13491, LON = 129.39175, DEM = 182.6;
-const TURF = 0x5f7d45, TURF2 = 0x688750, EDGE = 0x6c5a45, WOOD = 0x8d6e4e, STEEL = 0x9aa1a3, RED = 0xb8452f, WHITE = 0xdcdad2;
+const TURF = 0x64744a, TURF2 = 0x6b7b50, EDGE = 0x6c5a45, WOOD = 0x8d6e4e, STEEL = 0x9aa1a3, RED = 0xb8452f, WHITE = 0xdcdad2;
 const SX = 27, SZ = 21, N = 14;
 const [X0, Z0] = latLonToXZ(LAT, LON), key = [];
 for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) key.push([X0 - 34 + 68 * i / N, Z0 - 34 + 68 * j / N]);
