@@ -147,6 +147,7 @@
     "sim:experiments": "node --max-old-space-size=12000 research/seoulsim/experiments.mjs",
     "sim:policy": "node --max-old-space-size=12000 research/seoulsim/governance.mjs && node research/seoulsim/governance-korea.mjs",
     "sim:social": "node --max-old-space-size=12000 research/seoulsim/social.mjs && node research/seoulsim/social-korea.mjs",
+    "agent:walk": "node tools/world-patrol/scripts/agent-walk.mjs",
     "critic:motion": "node scripts/avatar-motion-critic.mjs",
     "critic:walk-style": "node scripts/walk-style-shot.mjs && node scripts/walk-style-near-shot.mjs",
     "critic:face": "node scripts/avatar-face-critic.mjs"
