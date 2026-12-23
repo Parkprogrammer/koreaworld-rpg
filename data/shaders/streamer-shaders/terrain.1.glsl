@@ -220,6 +220,18 @@ if(aged>.5&&uFw<.3){
 }
 }
 tB=mix(tB,vec3(.6,.6,.56),pL);\
+// The foot of walls: the building hides half the sky there, rain splashes soot and soil against it, and moss and dry weeds
+// hold on where nobody walks. The distance to the wall comes from src/wall-map.js.
+if(uRoadAge>.5&&far<900.&&tU>.01){
+  float d=surfaceRead(tWall,vTrW.xz/2000.,vec2(0.),vec2(0.)).r*8.-2.,here=tU*(1.-S(600.,900.,far));
+  if(d<4.&&here>.001){
+    float rag=d+(tMs-.5)*.9+(tMi-.5)*.35;
+    float dirt=1.-S(-.1,.8+.9*tMs,rag),shade=1.-S(-.6,4.,d);
+    tB*=1.-here*(.38*dirt+.3*shade);
+    float moss=(1.-S(.05,.3,rag))*S(.5,.68,tMs)*(1.-ballast);
+    tB=mix(tB,vec3(.075,.078,.045)*(.6+.8*tMi),.55*moss*here);
+  }
+}
 }\
 {\
 float kP=length(fwidth(vTrL.xz)),kD=tGq/tGw*kP,kB=S(-.23,-.17,kD)*(1.-S(-.05,-.01,kD))*(1.-S(.06,.16,kP))*tGs*tU;\
