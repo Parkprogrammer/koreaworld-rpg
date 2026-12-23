@@ -162,13 +162,13 @@ export class SunCascades extends ShadowNode {
     const height = Math.max(0, view.position.y - light.target.position.y);
     const wide = 1.3 ** Math.round(Math.log(1 + height / 60) / Math.log(1.3));
     map.scissorTest = true;
-    if (this.keeps) this.keepStill(scene, across, m); else if (this.still) this.dropStill();
+    if (this.keeps) this.keepStill(scene, across, m);
     renderer.autoClear = false;
     // The hooks of the game sort cars, props and far blocks for the eye. Run for a shadow box they sorted for the sun,
     // sent the lists again, and the picture had to undo it. WebGLRenderer does not call them for shadows either.
     // Cars are the exception: their places are written there, and a shadow must not trail behind its car.
-    scene.onBeforeRender = (r, s, camera, target) => { scene.onSunView?.(camera); scene.onShadowView?.(r, s, camera, target); };
-    let drawn = 0;
+    scene.onBeforeRender = (r, s, camera, target) => { scene.onSunView?.(camera); if (!apart) scene.onShadowView?.(r, s, camera, target); };
+    let drawn = 0, apart = false; // the houses are in the kept map
     const pipe = renderer.drawingPipeline, kept = Object.getOwnPropertyDescriptor(pipe, 'project');
     pipe.project = projectCasters;
     try {
@@ -180,8 +180,8 @@ export class SunCascades extends ShadowNode {
         box.camera.coordinateSystem = view.coordinateSystem;
         box.camera.layers.mask = light.shadow.camera.layers.mask & ~1 ? light.shadow.camera.layers.mask : view.layers.mask;
         box.camera.viewer = view; // hooks that pick what to draw pick for the view, not for the box
-        const keep = this.still !== null && i < KEEP, stays = keep && this.stays(box, half);
-        if (!stays) { this.aim(box, half); box.kept = -1; }
+        const keep = this.keeps && i < KEEP, stays = keep && this.stays(box, half);
+        if (!stays) { this.aim(box, half); box.kept = -1; } else box.seen.copy(view.position);
         // A box that moves in every picture, as in flight, is drawn as a whole.
         const whole = !keep || !stays && box.moved; box.moved = !stays;
         const x = (i % GRID) * m, y = (i >> 1) * m;
@@ -201,11 +201,12 @@ export class SunCascades extends ShadowNode {
           if (box.kept < 0 || box.stamp !== still.stamp && this.tick - box.kept > WAIT) {
             const { keptMap } = this, before = scene.onBeforeRender;
             keptMap.viewport.set(x, y, m, m); keptMap.scissor.set(x, y, m, m);
-            scene.onBeforeRender = () => {};
+            scene.onBeforeRender = (r, s, camera, target) => { if (still.city) scene.onShadowView?.(r, s, camera, target); };
             fill(keptMap, this.wipe, o => still.has(o));
             scene.onBeforeRender = before; box.kept = this.tick; box.stamp = still.stamp;
           }
-          fill(map, this.copy, o => !still.has(o));
+          apart = still.city;
+          try { fill(map, this.copy, o => !still.has(o)); } finally { apart = false; }
         }
         drawn++;
       }
