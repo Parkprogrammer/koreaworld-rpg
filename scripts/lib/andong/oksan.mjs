@@ -17,18 +17,18 @@ export function oksan() {
   const W = 0x77604a, PL = 0xd0c9b8, P = 0xdad1ba, RED = 0x74463a;
   const line = (n, w, o = 0) => Array.from({ length: n + 1 }, (_, i) => o - w / 2 + w * i / n);
   const at = (h, fn) => place(L, { x: h.x, y: h.y, z: h.z, ry: h.ry ?? RY }, fn);
-  const roof = (h, o) => giwaRoof(L, { X: h.X, Z: h.Z, nu: 4, gap: 1.05, ribW: .15, flat: true, rafters: 1.3, rafterR: .08, soffit: 0x9a8a72, rafter: 0x5f4c3a, gable: PL, ornament: .18, ridgeH: .34, ridgeW: .3, lift: .28, ridgeLift: .12, ...o });
+  const roof = (h, o) => giwaRoof(L, { X: h.X, Z: h.Z, nu: 4, gap: 1.5, ribW: .18, flat: true, rafters: 1.9, rafterR: .08, soffit: 0x9a8a72, rafter: 0x5f4c3a, gable: PL, ornament: .18, ridgeH: .34, ridgeW: .3, lift: .28, ridgeLift: .12, ...o });
 
   at(HALLS.gate, L => { // Yeongnakmun, three plank doors.
     const xs = line(3, 6.4), zs = [-.95, .95]; terrace(L.b, -3.7, 3.7, -1.5, 1.5, -4, .3, { course: .95, len: 2.3 });
-    body(L, { xs, zs, y0: .3, y1: 3.1, r: .14, wood: W, round: 5, lite: true, sides: { front: 'open', back: ['plank', 'open', 'plank'], left: 'plaster', right: 'plaster' }, opt: { plaster: PL } });
+    body(L, { xs, zs, y0: .3, y1: 3.1, r: .14, wood: W, round: 4, lite: true, sides: { front: 'open', back: ['plank', 'open', 'plank'], left: 'plaster', right: 'plaster' }, opt: { plaster: PL } });
     roof(HALLS.gate, { kind: 'matbae', y: 3.05, h: 1.5, wx: 3.2, wz: .95 }); steps(L.b, -1.2, 1.2, 1.5, 2.5, -.4, .3, 3);
   });
   at(HALLS.pavilion, L => { // Mubyeonru: seven bays, open middle, rooms and end porches.
     const w = 12.6, xs = line(7, w), zs = [-2, 0, 2], fl = 2.3; terrace(L.b, -6.9, 6.9, -2.6, 2.6, -4, .22, { course: .95, len: 2.3 });
-    body(L, { xs, zs: [-2, 2], y0: .2, y1: fl, r: .16, wood: W, round: 5, lite: true, head: .22, sides: { front: ['plaster', 'plaster', 'plaster', 'open', 'plaster', 'plaster', 'plaster'], back: ['plaster', 'plaster', 'plaster', 'open', 'plaster', 'plaster', 'plaster'], left: 'plaster', right: 'plaster' }, opt: { plaster: 0xb9ac95 } });
+    body(L, { xs, zs: [-2, 2], y0: .2, y1: fl, r: .16, wood: W, round: 4, lite: true, head: .22, sides: { front: ['plaster', 'plaster', 'plaster', 'open', 'plaster', 'plaster', 'plaster'], back: ['plaster', 'plaster', 'plaster', 'open', 'plaster', 'plaster', 'plaster'], left: 'plaster', right: 'plaster' }, opt: { plaster: 0xb9ac95 } });
     addBox(L.b, -6.75, 6.75, fl, fl + .2, -2.6, 2.6, W, 0, { bottom: true });
-    body(L, { xs, zs, y0: fl + .2, y1: 4.75, r: .13, wood: W, round: 5, lite: true, base: .02, head: .24, sides: { front: ['open', 'window', 'plank', 'plank', 'plank', 'window', 'open'], back: ['open', 'door', 'open', 'open', 'open', 'door', 'open'], left: 'open', right: 'open' }, opt: { plaster: PL, paper: P } });
+    body(L, { xs, zs, y0: fl + .2, y1: 4.75, r: .13, wood: W, round: 4, lite: true, base: .02, head: .24, sides: { front: ['open', 'window', 'plank', 'plank', 'plank', 'window', 'open'], back: ['open', 'door', 'open', 'open', 'open', 'door', 'open'], left: 'open', right: 'open' }, opt: { plaster: PL, paper: P } });
     for (const s of [-1, 1]) addBox(L.b, s * 4.5 - .05, s * 4.5 + .05, fl + .2, 4.6, -2, 2, PL);
     balustrade(L, [[-6.7, fl + .2, 2.5], [6.7, fl + .2, 2.5], [6.7, fl + .2, -2.5], [2.8, fl + .2, -2.5]], { h: .5, gap: 1.8, wood: W }); balustrade(L, [[-2.8, fl + .2, -2.5], [-6.7, fl + .2, -2.5], [-6.7, fl + .2, 2.5]], { h: .5, gap: 1.8, wood: W });
     roof({ X: 7.5, Z: 3.35 }, { kind: 'matbae', y: 4.75, h: 1.95, wx: 6.3, wz: 2 });
@@ -42,23 +42,23 @@ export function oksan() {
     L.b.pushQuad(0, [-7, y + 3.05, -2.3], [-7, y + 3.05, 2.3], [7, y + 3.05, 2.3], [7, y + 3.05, -2.3], 0xb5a98f, [0, -1, 0]);
     addBox(L.b, -1.25, 1.25, y + 2.75, y + 3.5, 2.55, 2.63, 0xcfc8b6); L.d.pushQuad(0, [-1.15, y + 2.83, 2.64], [1.15, y + 2.83, 2.64], [1.15, y + 3.42, 2.64], [-1.15, y + 3.42, 2.64], 0x2e2c29, [0, 0, 1]);
     for (let i = 1; i < 5; i++) addStrut(L.b, [xs[i], y + 2.9, -2.4], [xs[i], y + 2.9, 2.4], .15, tone(W, .9));
-    roof({ X: 9, Z: 4.1 }, { y: y + 2.95, h: 2.7, g: .46, wx: 7, wz: 2.35, nu: 8, lift: .38, rafters: .7, gap: .56, flat: false, ribW: .09, ornament: .25, ridgeH: .45 });
+    roof({ X: 9, Z: 4.1 }, { y: y + 2.95, h: 2.7, g: .46, wx: 7, wz: 2.35, nu: 8, lift: .38, rafters: .9, gap: 1, flat: false, ribW: .09, ornament: .25, ridgeH: .45 });
   });
   for (const k of ['north', 'south']) at(HALLS[k], L => { // Dormitories facing the court.
     const xs = line(5, 10.2), zs = [-1.35, 1.35], y = .8; terrace(L.b, -5.6, 5.6, -1.9, 2.1, -4, .5, { course: .95, len: 2.3 });
     addBox(L.b, -5.2, 5.2, .5, y, -1.45, 1.75, tone(W, .92));
-    body(L, { xs, zs, y0: y, y1: y + 2.3, r: .13, wood: W, round: 5, lite: true, base: .02, head: .2, sides: { front: ['door', 'open', 'open', 'door', 'door'], back: ['window', 'plank', 'plank', 'window', 'window'], left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: P } });
+    body(L, { xs, zs, y0: y, y1: y + 2.3, r: .13, wood: W, round: 4, lite: true, base: .02, head: .2, sides: { front: ['door', 'open', 'open', 'door', 'door'], back: ['window', 'plank', 'plank', 'window', 'window'], left: 'plaster', right: 'plaster' }, opt: { plaster: PL, paper: P } });
     L.b.pushQuad(0, [-3, y + .01, -1.3], [-3, y + .01, 1.3], [1, y + .01, 1.3], [1, y + .01, -1.3], 0x9a7f60);
     for (const x of [xs[1], xs[3]]) addBox(L.b, x - .05, x + .05, y, y + 2.2, -1.3, 1.3, PL);
     roof(HALLS[k], { kind: 'matbae', y: y + 2.25, h: 1.6, wx: 5.1, wz: 1.35 });
   });
   const small = (h, y, o) => at(h, L => { // Shrine side buildings.
     const w = h.X * 2 - 1.6, q = h.Z - .9, xs = line(o.n, w); terrace(L.b, -w / 2 - .45, w / 2 + .45, -q - .5, q + .6, -4, y, { course: .95, len: 2.3 });
-    body(L, { xs, zs: [-q, q], y0: y, y1: y + o.t, r: .14, wood: o.wood ?? W, round: 5, lite: true, sides: o.sides, opt: { plaster: PL, paper: P } });
+    body(L, { xs, zs: [-q, q], y0: y, y1: y + o.t, r: .14, wood: o.wood ?? W, round: 4, lite: true, sides: o.sides, opt: { plaster: PL, paper: P } });
     roof(h, { kind: 'matbae', y: y + o.t - .02, h: h.Z * .62, wx: w / 2, wz: q, ...o.roof }); if (o.stair) for (const x of o.stair) steps(L.b, x - .55, x + .55, q + .6, q + 1.6, y - .9, y, 4);
   });
   small(HALLS.inner, .8, { n: 3, t: 2.5, wood: RED, sides: { front: ['plank', 'open', 'plank'], back: 'open', left: 'plaster', right: 'plaster' }, stair: [0] });
-  small(HALLS.shrine, 1.5, { n: 3, t: 2.8, wood: RED, sides: { front: 'plank', back: 'plaster', left: 'plaster', right: 'plaster' }, stair: [-1.8, 1.8], roof: { rafters: .6 } });
+  small(HALLS.shrine, 1.5, { n: 3, t: 2.8, wood: RED, sides: { front: 'plank', back: 'plaster', left: 'plaster', right: 'plaster' }, stair: [-1.8, 1.8], roof: { rafters: 1 } });
 
   // Stores and the keepers' houses: earth walls, small doors, plain gabled roofs.
   for (const [x, z, y, X, Z, turn, h] of HOUSES) place(L, { x, y, z, ry: RY + (turn ? Math.PI / 2 : 0) }, L => {
@@ -66,7 +66,7 @@ export function oksan() {
     outEdges(-w, w, -q, q).forEach((e, i) => { e.quad(L.b, 0, e.len, .35, t, 0, i % 2 ? 0xc3b494 : 0xcabb9b); e.quad(L.b, 0, e.len, t - .2, t, .05, W); e.quad(L.b, 0, e.len, .35, .55, .04, W);
       const m = i % 2 ? 2 : n; for (let k = 0; k <= m; k++) { const s = Math.max(.08, Math.min(e.len - .08, e.len * k / m)); e.quad(L.b, s - .08, s + .08, .35, t, .06, tone(W, .92)); }
       if (i % 2 === 0) for (let k = 0; k < m; k++) if ((k + i) % 2 === 0) { const s = e.len * (k + .5) / m, a = Math.min(.55, e.len / m * .36); e.quad(L.b, s - a, s + a, .6, t - .45, .05, i ? 0x86694c : P); for (const u of [-1, 0, 1]) e.quad(L.d, s + u * a - .03, s + u * a + .03, .6, t - .45, .07, tone(W, .8)); for (const v of [1.1, 1.6]) e.quad(L.d, s - a, s + a, v, v + .03, .07, tone(W, .8)); } });
-    giwaRoof(L, { X, Z, y: t - .02, h: Z * .56, kind: 'matbae', nu: 2, gap: 1.45, ribW: .17, flat: true, rafters: 0, soffit: 0x9a8a72, rafter: 0x5f4c3a, gable: 0xc3b494, ornament: .12, ridgeH: .28, ridgeW: .26, lift: .15, ridgeLift: .08, wx: w, wz: q });
+    giwaRoof(L, { X, Z, y: t - .02, h: Z * .56, kind: 'matbae', nu: 2, gap: 1.6, ribW: .18, flat: true, rafters: 0, soffit: 0x9a8a72, rafter: 0x5f4c3a, gable: 0xc3b494, ornament: .12, ridgeH: .28, ridgeW: .26, lift: .15, ridgeLift: .08, wx: w, wz: q });
   });
   // Tile-capped earth and stone walls round the court and the shrine.
   const wall = (p, q, y = 0, h = 1.7) => place(L, { x: p[0], z: p[1], ry: Math.atan2(-(q[1] - p[1]), q[0] - p[0]), y }, L => {

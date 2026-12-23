@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2527,
-  "layer2Assets": 2422,
+  "totalAssets": 2525,
+  "layer2Assets": 2420,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -19829,17 +19829,17 @@
     {
       "path": "models/heroes/gyeongju-oksanseowon.glb",
       "watermarkId": "models/heroes/gyeongju-oksanseowon.glb",
-      "sha256": "acad60d1e5d528a5b65a04da837ae0ebe9b23384c474d8cf052a08ca105d5a8d",
-      "bytes": 596412,
+      "sha256": "52f42a233228962e1f59c90dca845d8a51f13d8174fdea0be049372e0352376f",
+      "bytes": 552484,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2403,
-      "matchedBits": 2340,
-      "matchRate": 0.973783,
-      "zScore": 46.45,
-      "tris": 17062,
+      "geomBits": 2271,
+      "matchedBits": 2208,
+      "matchRate": 0.972259,
+      "zScore": 45.011,
+      "tris": 15906,
       "quantTransforms": [
         {
           "s": [
