@@ -151,8 +151,8 @@ pnt=q<.08?step(-.08,q):pnt*step(.3,q);\
 }\
 if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;\
 // Bars narrower than a pixel cannot be cut out one by one: they would come and go as the view moves. Show their share instead.
-float zFar=S(.12,.3,fwidth(ac));
-if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.52),S(.35,.8,fwidth(ac)));
+float zFar=S(.6,1.5,rdAx);
+if(al<=3.6)pnt=mix(pnt,.5*S(-.05,.05,al)*(1.-S(3.55,3.65,al))*step(abs(ac),hw-.52),S(1.75,4.,rdAx));
 if(pnt<mix(.48,.03,zFar))discard;
 float wr=.84+.12*trN(r03(vR01L.xz,1.3,1024.))+.06*trN(r03(vR01L.xz,6.5,1024.));\
 diffuseColor.rgb=vec3(.67,.66,.62)*wr;\
@@ -166,7 +166,7 @@ rdSn=S(hw-1.35,hw-.55,abs(ac))*(1.-S(hw-.4,hw-.2,abs(ac)));}
 else if(rdDet>2.5&&rdDet<5.5){
 float dFar=0.;
 if(rdDet>3.5&&rdDet<4.5){
-  dFar=S(1.5,4.,fwidth(vRdUv.y));
+  dFar=S(7.5,20.,rdAz);
   if(dFar<.5&&mod(vRdUv.y,8.)>(vRdUv.x>1.?4.:3.))discard;
 }
 diffuseColor.rgb=rdDet>4.5?mix(vec3(.78,.47,.03),vec3(.68,.67,.63),step(.5,fract((vRdUv.x+vRdUv.y)*.82))):vColor.rgb;
