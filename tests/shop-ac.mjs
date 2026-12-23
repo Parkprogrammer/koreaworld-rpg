@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { ChunkCollider } from '../src/streamer.js';
 import { createConvTables } from '../public/props-ext/conv-tables.js';
-import { createShopAc, FAR, frontFace, share, UNIT } from '../public/props-ext/shop-ac.js';
+import { clearOf, createShopAc, FAR, frontFace, guideStrip, share, shopStuff, UNIT } from '../public/props-ext/shop-ac.js';
 
 // a 12 x 10 m shop building; street (road) along its south side at z = 14 to 20 with a 4 m pavement, a 1 m gap to a neighbour on the east
 const P = [0, 0, 12, 0, 12, 10, 0, 10];
@@ -24,17 +24,29 @@ assert.ok(back && back[5] > .99, 'back yard is not a front');
 assert.equal(frontFace(P, 6, 5, free, () => false), null);
 // the street face blocked by a neighbour right against it: none
 assert.equal(frontFace(P, 6, 5, (x, z) => free(x, z) && !(z > 10 && z < 12), road), null);
+// the guide strip lies 2.35 m behind the kerb; none on ground without a kerbed pavement
+const kinds = f => ({ kindAt: (x, z) => f(z) });
+assert.ok(Math.abs(guideStrip(kinds(z => z > 5 ? 1 : 2), 0, 0, 0, 1) - 2.7) < .12);
+assert.equal(guideStrip(kinds(z => z > 5 ? 1 : 0), 0, 0, 0, 1), Infinity);
+// a unit beside a delivery bike along the wall is clear, one in it is not; the way out of a door stays open
+const life = { busy: false, items: [{ t: 3, x: 0, z: .75, yaw: Math.PI / 2 }, { t: 0, x: 4, z: 0, yaw: 0, s: [1, 1, -1] }, { t: 0, x: 8, z: 0, yaw: 0, s: [4, 1, 50] }] };
+const { out: things } = shopStuff({ boards: { life, items: [] } }, { x: 0, z: 0 });
+assert.ok(shopStuff({ boards: { life } }, { x: 0, z: 0 }).laid([5, 0, 5]) && !shopStuff({ boards: { life } }, { x: 0, z: 0 }).laid([90, 0, 5]));
+assert.equal(things.length, 2, 'the shutter box over the shop is no obstacle');
+assert.ok(!clearOf(things, 1.2, .37, 0, .48, .2) && clearOf(things, 1.5, .37, 0, .48, .2), 'bike');
+assert.ok(!clearOf(things, 3.1, .37, 0, .48, .2) && clearOf(things, 2.9, .37, 0, .48, .2), 'door');
+assert.equal(shopStuff({ boards: { life }, scene: { userData: { streetGoods: { by: new Map([['a', [[1, 1, .3, .3, 0], [900, 1, .3, .3, 0]]]]) } } } }, { x: 0, z: 0 }).out.length, 3, 'planters of a street model count, near ones only');
 assert.equal(share(0), .45); assert.equal(share(2), .3); assert.equal(share(6), 0);
 assert.ok(fs.readFileSync(new URL('../public/props-ext/sign-extras.js', import.meta.url), 'utf8').includes('acu?.dispose()'));
 
 // Stay at one location across a near to mid switch, eviction and
 // replacement by a different building list at the same coordinates.
 const saved = { setInterval, clearInterval, requestAnimationFrame: globalThis.requestAnimationFrame,
-  cancelAnimationFrame: globalThis.cancelAnimationFrame, __game: globalThis.__game };
+  cancelAnimationFrame: globalThis.cancelAnimationFrame, location: globalThis.location, __game: globalThis.__game };
 const scene = new THREE.Scene(), collider = new ChunkCollider();
 const other = { x0: 0, x1: 1, z0: 0, z1: 1, pts: [0, 0, 1, 0, 1, 1, 0, 1], top: 2 };
 collider.addExtra([other]);
-collider.kindAt = (x, z) => z >= 264 && z <= 269 ? 1 : 2;
+collider.kindAt = (x, z) => z >= 265.5 && z <= 269 ? 1 : 2;
 collider.sidewalkAt = (x, z, mode) => mode === 2 ? -1e9 : 0;
 collider.warmAt = () => true;
 const shops = [], buildings = [];
@@ -49,6 +61,7 @@ try {
   globalThis.clearInterval = () => { tick = null; };
   globalThis.requestAnimationFrame = fn => { flush = fn; return 1; };
   globalThis.cancelAnimationFrame = () => { flush = null; };
+  globalThis.location = { search: '?season=summer' };
   globalThis.__game = { streamer, st: { pos: { x: 250, z: 250 } }, heightAt: () => 0, weather: {} };
   async function exercise(create, label, expected) {
     calls = 0;
