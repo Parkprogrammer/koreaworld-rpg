@@ -135,7 +135,7 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   console.log('street population age mix by decade (%):', pct.map(v => v.toFixed(1)).join(' '), '| sum of gaps', gap.toFixed(1));
 }
 
-// 여성 비율은 나이대별로 서울 주민등록을 따르고, 가사 역할은 대부분 여성이다(경제활동인구조사 가사, 육아 인구의 96%).
+// 여성 비율은 나이대별로 서울 주민등록을 따르고, 일하지 않고 집에 있는 역할은 여성이 7할쯤이다(경제활동인구조사 남녀 고용률에서 셈).
 {
   const n = new Array(9).fill(0), f = new Array(9).fill(0);
   let hn = 0, hf = 0;
@@ -146,9 +146,30 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   }
   for (let d = 0; d < 9; d++) assert.ok(Math.abs(f[d] / n[d] - FEMALE_AGE[d]) < .035, 'women among people aged ' + d * 10 + ': ' + (100 * f[d] / n[d]).toFixed(1) + '% against ' + FEMALE_AGE[d] * 100);
   assert.ok(f[8] / n[8] > f[3] / n[3] + .05, 'more women among the oldest');
-  assert.ok(Math.abs(hf / hn - HOME_FEMALE) < .03, 'homemakers ' + (100 * hf / hn).toFixed(1) + '% women');
+  assert.ok(hf / hn > .64 && hf / hn < .78, 'people at home ' + (100 * hf / hn).toFixed(1) + '% women');
+  assert.ok(HOME_FEMALE.every(v => v > .5 && v < .8));
   assert.ok(femaleShare(ROLE.WORKER, 45) < FEMALE_AGE[4] && femaleShare(ROLE.WORKER, 20) === FEMALE_AGE[2], 'other roles give way only at ages with homemakers');
   console.log('women by decade (%):', f.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '), '| homemakers', (100 * hf / hn).toFixed(1));
+}
+
+// 나이대별 일하는 비율은 경제활동인구조사(2025년 11월, 전국)를 따라간다. 대학생이 24세에서 끊기면 20대 후반이 모두 일하고,
+// 집에 있는 남성이 없으면 30 ~ 50대 남성이 99% 일한다. 162회차.
+{
+  const REAL = { m: { 2: 57.7, 3: 87.0, 4: 91.2, 5: 87.4 }, f: { 2: 61.4, 3: 74.0, 4: 69.8, 5: 68.6 } }, T = {}, W = {};
+  let lateN = 0, lateW = 0, y = 0, yw = 0;
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
+    const p = S.person(i, k, 12, false, []).npc, ro = P.role[i], w = ro === ROLE.WORKER || ro === ROLE.SHOPKEEPER || ro === ROLE.NIGHT, key = (p.sex === '여자' ? 'f' : 'm') + (p.age / 10 | 0);
+    T[key] = (T[key] || 0) + 1; W[key] = (W[key] || 0) + w;
+    if (p.age >= 70 && p.age < 80) { lateN++; lateW += w; }
+    if (p.age >= 25 && p.age < 30) { y++; yw += w; }
+    if (ro === ROLE.HOMEMAKER) assert.equal(p.occupation, p.sex === '여자' ? '가사' : '무직');
+  }
+  let sum = 0, n = 0;
+  for (const s of ['m', 'f']) for (const d in REAL[s]) { sum += Math.abs(100 * W[s + d] / T[s + d] - REAL[s][d]); n++; }
+  assert.ok(sum / n < 6, 'employment by age and sex, mean gap ' + (sum / n).toFixed(1));
+  assert.ok(yw / y > .55 && yw / y < .85, 'working at 25 to 29: ' + (100 * yw / y).toFixed(1) + '%');
+  assert.ok(lateW / lateN > .2 && lateW / lateN < .5, 'working in their seventies: ' + (100 * lateW / lateN).toFixed(1) + '%');
+  console.log('employment by age and sex, mean gap (points):', (sum / n).toFixed(1));
 }
 
 // 가구 크기는 사람 기준이다: 2025 센서스 서울에서 혼자 사는 사람은 일반가구원의 19.3% (가구로는 40.5%).
@@ -183,4 +204,34 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   assert.match(ui, /n\.sim\?\.role === 1 \|\| n\.sim\?\.role === 2 \|\| \/학생\|어린이\/\.test\(n\.occupation \|\| ''\)\) \? '등하굣길'/);
   assert.equal(ROLE.STUDENT, 1); assert.equal(ROLE.CHILD, 2);
   assert.ok(en['등하굣길'], 'English for 등하굣길');
+}
+
+// 거리 직장인의 월급은 사람마다 다르다: 월 250만 원 이상의 구간 비율이 2024년 임금근로 일자리 소득과 비슷하고, 하루를 다 일하므로 최저임금 아래는 없다.
+{
+  const rj = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const E = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 4000, econ: false, econBase: rj('public/data/economy/base.json'), dongs: rj('public/data/seoul-dongs.json'), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
+  const LO = [250, 350, 450, 550, 650, 800, 1000, Infinity], REAL = [34.4, 20, 13.3, 9.1, 9.6, 6.3, 7.4], pay = [], age = { 30: [], 40: [], 60: [] };
+  for (let i = 0; i < E.P.N; i++) for (let k = 0; k < 3; k++) {
+    const n = E.person(i, k, 12, false, []).npc; if (E.P.role[i] !== ROLE.WORKER && E.P.role[i] !== ROLE.NIGHT) continue;
+    pay.push(n.sim.wageMan); age[Math.floor(n.age / 10) * 10]?.push(n.sim.wageMan);
+  }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, top = pay.filter(v => v >= 250), got = REAL.map((_, j) => 100 * top.filter(v => v >= LO[j] && v < LO[j + 1]).length / top.length);
+  const gap = got.reduce((s, v, j) => s + Math.abs(v - REAL[j]), 0), med = pay.sort((a, b) => a - b)[pay.length >> 1];
+  assert.ok(gap < 16, 'wage bands ' + got.map(v => v.toFixed(1)).join(' ') + ' (sum of gaps ' + gap.toFixed(1) + ')');
+  assert.ok(pay[0] >= 216 && med < mean(pay) * .87, `lowest ${pay[0]}, median ${med}, mean ${mean(pay).toFixed(0)}`);
+  assert.ok(mean(age[60]) < mean(age[30]) && mean(age[30]) < mean(age[40]), 'forties earn most, sixties least');
+  assert.equal(E.person(5, 1, 12, false, []).npc.sim.wageMan, E.person(5, 1, 20, true, []).npc.sim.wageMan, 'the same person keeps the same wage');
+  console.log('street wages (%), 2.5 million won and over:', got.map(v => v.toFixed(1)).join(' '), '| sum of gaps', gap.toFixed(1), '| median', med, 'mean', mean(pay).toFixed(0));
+}
+// 가게 사장의 소득: 소상공인연합회 2026년 1월 조사(100만원 미만 17.9%, 200 미만 38.4%, 300 미만 58.2%)와 임차 소상공인 연 4,800만원
+{
+  const { shopIncome } = await import('../public/lib/kr-wage.js'), { hourly } = await import('../public/npc/life-pay.js');
+  const { create } = await import('../public/npc/npc-sim.js'), fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../public/data/' + f, import.meta.url));
+  const raw = rd('citizens/capacity.bin'), sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 30000, econ: false, econBase: JSON.parse(rd('economy/base.json')), dongs: JSON.parse(rd('seoul-dongs.json')), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
+  const w = []; for (let i = 0; i < sim.P.N; i++) { const n = sim.person(i, 0, 12, false, []).npc; if (/가게 사장$/.test(n.occupation)) w.push(n.sim.wageMan); }
+  const under = x => w.filter(v => v < x).length / w.length, mean = w.reduce((a, b) => a + b, 0) / w.length;
+  for (const [x, p] of [[100, .179], [200, .384], [300, .582]]) assert.ok(Math.abs(under(x) - p) < .04, `shop owners under ${x}: ${under(x).toFixed(3)} vs ${p}`);
+  assert.ok(Math.abs(mean / 400 - 1) < .08 && Math.min(...w) > 0, 'mean ' + mean);
+  const poor = { uuid: 'own', age: 50, occupation: '음식숙박 가게 사장', sim: { wageMan: shopIncome(220, -1.5) } };
+  assert.ok(hourly(poor) < 5000, 'no minimum wage for an owner: ' + hourly(poor));
 }
