@@ -223,7 +223,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
         const t = L * (0.35 + 0.3 * hr(433, 439)), at = u => [ax + ux * (t + u) + ix * 1.1, az + uz * (t + u) + iz * 1.1];
         if ([-1.6, -0.8, 0, 0.8, 1.6].every(u => { const [x, z] = at(u); return inside(x, z, 0.4) && !inR(x, z, 0.6) && fr(x, z, 0.6); })) {
           for (const u of [-1.1, 0, 1.1]) O.push([...at(u), 0.75]);
-          const [x, z] = at(0); out.push({ t: 11, x, y: top, z, yaw: Matan2(ix, iz), r: 220 }); break;
+          const [x, z] = at(0); out.push({ t: 11, x, y: top, z, yaw: Matan2(ix, iz), r: 110 }); break;
         }
       }
       // 6) 난간: 변마다 안쪽 0.2m, 2m 이하 마디(마디마다 기둥 1개 + 위,중간 가로대), 높이 1.07m. 파라펫 충돌체 있으면 없음,

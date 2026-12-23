@@ -425,12 +425,12 @@ export function room(L) {
   const F = K.wall('f', Z), R = K.wall('r', X), B = K.wall('k', Z), Q = K.wall('l', X);
   const wall = (G, a, n, marks) => {
     const xs = Array.from({ length: n + 1 }, (_, i) => -a + 2 * a * i / n);
-    sheet(G, xs, L ? [0, .14, .6, 1.7, H] : [0, .4, H], (x, y) => {
+    sheet(G, xs, L ? L > 1 ? [0, .14, .6, 1.7, H] : [0, .2, 1.7, H] : [0, .4, H], (x, y) => {
       const v = y < .01 ? .5 : y < .2 ? .72 : y < .7 ? .92 : y > H - .01 ? .66 : 1; // 밑단 흙때, 처마 그늘
       return mix(w(v * (L ? .92 + .08 * noise(x * 7, y * 5) : 1)), [.3, .28, .25], L ? marks * noise(x * 3, 8) ** 2 * (y / H) : 0);
     });
   };
-  wall(F, X, [1, 5, 8][L], .25); wall(B, X, [1, 5, 8][L], .6); wall(R, Z, [1, 3, 5][L], .5); wall(Q, Z, [1, 3, 5][L], .5);
+  wall(F, X, [1, 3, 8][L], .25); wall(B, X, [1, 4, 8][L], .6); wall(R, Z, [1, 2, 5][L], .5); wall(Q, Z, [1, 2, 5][L], .5);
   // 철문: 아래로 갈수록 녹, 윗유리, 문턱
   const a = -.95, b = -.1, y0 = .14, y1 = 2.1;
   F.quad(a - .05, y0, b + .05, y1 + .05, w(.2), .006); F.quad(a, y0 + .02, b, y1, fade(mix(door, rust, .35), door), .014);
@@ -465,7 +465,7 @@ export function room(L) {
 export function lid(L) {
   const K = kit(), X = .5, Z = .5, hf = .4, hb = .14, at = z => hb + (hf - hb) * (z + Z), n = [1, 12, 16][L], rust = [.5, .4, .32];
   K.poly([[-X, 0, -Z], [X, 0, -Z], [X, 0, Z], [-X, 0, Z]], w(.4));
-  const zs = [[Z, -Z], [Z, -Z * .5, -Z], [Z, .1, -.32, -Z]][L], dirt = (i, z) => mix(W, rust, z < -.2 ? noise(i, 4) ** 2 * .5 * (z < -.45 ? 1 : .4) : .06 * noise(i, z * 9));
+  const zs = [[Z, -Z], [Z, -Z], [Z, .1, -.32, -Z]][L], dirt = (i, z) => mix(W, rust, z < -.2 ? noise(i, 4) ** 2 * .5 * (z < -.45 ? 1 : .4) : .06 * noise(i, z * 9));
   const strip = (x0, x1, d0, d1, k, i) => { for (let j = 1; j < zs.length; j++) { const p = zs[j - 1], q = zs[j]; K.poly([[x0, at(p) + d0, p], [x1, at(p) + d1, p], [x1, at(q) + d1, q], [x0, at(q) + d0, q]], each(v => mul(dirt(i, v < 2 ? p : q), k))); } };
   for (let i = 0; i < n; i++) {
     const x = -X + i / n, e = 1 / n;
@@ -482,7 +482,7 @@ export function lid(L) {
 
 /** 장독대와 빨래 건조대: 3.2 × 1.2 m 자리. 낮은 시멘트 단 위 옹기 여섯, 옆에 접이식 건조대와 널린 빨래. 살림 구성은 추정 */
 export function yard(L) {
-  const K = kit(), pot = hex('#3f2e27'), pot2 = hex('#4c3a31'), rim = hex('#2f2522'), n = [5, 9, 16][L], cem = hex('#a5a39a');
+  const K = kit(), pot = hex('#3f2e27'), pot2 = hex('#4c3a31'), rim = hex('#2f2522'), n = [4, 7, 16][L], cem = hex('#a5a39a');
   K.box(-1.6, 0, -.5, -.1, .16, .5, fade(mul(cem, .6), cem));
   for (const [i, [x, z, s]] of [[-1.3, -.2, 1], [-.83, -.24, .86], [-.4, -.22, .92], [-1.36, .27, .62], [-.98, .26, .55], [-.55, .27, .66]].slice(0, L ? 6 : 3).entries()) {
     const c = i % 2 ? pot2 : pot, p = [[.15, 0], [.24, .2], [.25, .36], [.17, .53]].map(([r, y]) => [r * s, .16 + y * s]), t = .16 + .53 * s;
@@ -491,7 +491,7 @@ export function yard(L) {
   }
   // 건조대: X자 다리 둘, 가로살, 걸친 빨래(앞뒤 두 겹)
   const st = hex('#aeb4b8'), th = L > 1 ? .018 : .024;
-  for (const x of [.25, 1.55]) { K.bar([x, .012, -.4], [x, .95, .32], th, st); K.bar([x, .012, .4], [x, .95, -.32], th, st); }
+  for (const x of [.25, 1.55]) { if (L) K.bar([x, .012, -.4], [x, .95, .32], th, st); K.bar([x, .012, .4], [x, .95, -.32], th, st); }
   for (const z of L ? [-.32, -.11, .11, .32] : [-.32, .32]) K.bar([.25, .95, z], [1.55, .95, z], th * .8, st);
   const cloth = [hex('#d8d6ce'), hex('#7f8fa3'), hex('#b9a79a'), hex('#4d5563'), hex('#c9ccd0'), hex('#94625c')];
   for (const [i, [z, x, wd, h]] of [[.32, .33, .5, .62], [.32, .9, .56, .5], [-.32, .4, .62, .55], [-.32, 1.1, .38, .7], [.11, .6, .7, .4]].slice(0, L ? 5 : 3).entries()) {
