@@ -72,6 +72,7 @@ const seasons = 'wms'; const wear = new Set(), FIT = { pin: /^(blazer|shirt)/, c
 for (const arch in ARCH) for (let i = 0; i < 60; i++) for (const season of seasons) {
   const job = arch.split('-')[1], age = { child: 9, youth: 26, office: 40, senior: 71, worker: 46 }[job], n = { uuid: arch + i, age }, look = archLook(n, arch), raw = archAvatar(n, arch, { heightM: job === 'child' ? 1.3 : 1.66 }, look);
   const l = check(raw, { id: n.uuid, age, season, job }); l.wear.forEach(w => wear.add(w.name)); wear.add(l.shoes.name); street++; patterned += l.wear.some(w => w.pattern);
+  assert.ok(!l.wear.some(w => w.name === 'jacket-field') || !l.wear.some(w => /skirt/.test(w.name)), 'the hips of a skirt come through the hem of a field jacket');
   for (const w of l.wear) if (w.pattern) assert.match(w.name, FIT[w.pattern], w.pattern + ' cloth is not made into a ' + w.name);
   if (season === 's') assert.ok(!l.wear.some(w => /coat|puffer|fleece|leggings/.test(w.name))); if (season === 'w') assert.ok(!l.wear.some(w => /shorts|tee/.test(w.name)) && l.shoes.name !== 'slides');
 }
