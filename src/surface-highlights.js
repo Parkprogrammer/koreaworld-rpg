@@ -386,6 +386,21 @@ function coatedGlazing(shader) {
   reflectedLight.indirectDiffuse *= 1.+min(0.,detail)*.52;
   reflectedLight.directDiffuse *= 1.+min(0.,detail)*.42;
   reflectedLight.indirectSpecular *= 1.-.85*bead;
+  vec2 coord=vec2(.5),uvRoom=vec2(0.);
+  int tile=0;
+  if(uCrossingAtlas && uTrace>1.5){
+    vec2 sheet=vMapUv*1024.-2.5;
+    tile=clamp(int(sheet.x/144.),0,6);
+    const vec2 bays[7]=vec2[7](vec2(13,18),vec2(10,6),vec2(16,16),
+      vec2(8,19),vec2(15,21),vec2(21,17),vec2(14,14));
+    uvRoom=(sheet-vec2(float(tile)*144.,0.))/vec2(139.,439.);
+    uvRoom.y=1.-uvRoom.y;
+    coord=uvRoom*bays[tile];
+    // Small changes in pane angle split reflected edges at the actual seals.
+    vec2 bow=fract(coord)-.5;
+    float tilt=fract(dot(floor(coord),vec2(.371,.727)))-.5;
+    hit+=(bow*vec2(.009,.004)+tilt*vec2(.012,.006))*clamp(travel,0.,80.)*closeUp;
+  }
 #endif
   // Local curvature changes the reflected ray, never the baked floor lines.
   vec2 film = sin(vec2(p.y*2.26,at.y*1.57)+.22*sin(p.y+at.y));
@@ -424,13 +439,6 @@ function coatedGlazing(shader) {
   // then separate night, poster and lobby regions. Follow the model's UVs
   // through clipped panels and corners, including its half-texel insets.
   if(uCrossingAtlas && uTrace>1.5){
-    vec2 sheet=vMapUv*1024.-2.5;
-    int tile=clamp(int(sheet.x/144.),0,6);
-    const vec2 bays[7]=vec2[7](vec2(13,18),vec2(10,6),vec2(16,16),
-      vec2(8,19),vec2(15,21),vec2(21,17),vec2(14,14));
-    vec2 uvRoom=(sheet-vec2(float(tile)*144.,0.))/vec2(139.,439.);
-    uvRoom.y=1.-uvRoom.y;
-    vec2 coord=uvRoom*bays[tile];
     // Project the eye independently on each elevation. Derivatives recover
     // the local UV scale even on a narrow return or a curved corner.
     vec2 tangent=vec2(N.z,-N.x);
@@ -458,7 +466,13 @@ function coatedGlazing(shader) {
       float cover=nearPane*(1.-smoothstep(.025,.09,aa))*smoothstep(.14,.69,facing)*(1.-bead);
       // Reflect the street in front of the room. The emissive map still
       // controls the night schedule, including the unoccupied rooms.
-      vec3 filterLight=mix(vec3(1.),light,.76*cover*pane);
+      // Darken the reveal behind the glass, not the street reflected on it.
+      vec2 edgeDist=.5-abs(fract(coord)-.5);
+      float gap=min(edgeDist.x,edgeDist.y*2.);
+      float seal=1.-smoothstep(.0,.066+2.*aa,gap);
+      light*=1.-.38*seal*(1.-smoothstep(.008,.034,aa));
+      vec3 coating=mix(vec3(.83,.94,.97),vec3(1.),facing);
+      vec3 filterLight=mix(vec3(1.),light*coating,.87*cover*pane);
       reflectedLight.indirectDiffuse*=filterLight;
       reflectedLight.directDiffuse*=filterLight;
       totalEmissiveRadiance*=mix(vec3(1.),light*1.44,.84*cover);
