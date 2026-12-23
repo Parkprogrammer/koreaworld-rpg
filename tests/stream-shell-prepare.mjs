@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { createShellPool } from '../src/shell-pool.js';
+import { wasRead } from '../src/spent.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
@@ -695,5 +696,15 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.deepEqual([given.pos, given.norm, given.idx].map(a => a.length), [0, 0, 0]);
   assert.deepEqual([kept.pos, kept.norm, kept.idx].map(a => a.length), [9, 9, 3]);
   assert.equal(shared.pos.length, 9);
+
+  // Read by the facade parts as well: the last of the two empties the pack, whoever that is.
+  const early = tile(), late = tile(), unread = tile(), full = p => p.pos.length + p.norm.length + p.idx.length;
+  for (const p of [early, late, unread]) pool.prepare('wall', material, true, true, p, new Object3D(), false, null, true).next();
+  wasRead(early); assert.equal(full(early), 21, 'the card still needs it');
+  draw(); draw();
+  assert.equal(full(early), 0); assert.equal(full(late), 21, 'the parts still need it');
+  wasRead(late); assert.equal(full(late), 0);
+  assert.equal(full(unread), 21);
+  wasRead(null);
 }
 console.log('stream shell prepare: given up arrays ok');
