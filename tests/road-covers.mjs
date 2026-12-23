@@ -40,18 +40,22 @@ for (const [c, w] of [[1, 20], [3, 10], [4, 6], [5, 5]]) for (let k = 0; k < 200
   assert.equal(tactileEnd(bar, 1, () => null), null, 'no pavement, no pad');
   assert.equal(tactileEnd(bar, 1, paved, () => false).length, 1, 'no guide strip into an obstacle');
 }
-// night ground fill (street realism round 20): covers take the same after-dark lift as the road, scaled by their own shade and never above it
+// night ground fill (street realism round 20): covers take the same after-dark lift as the road, scaled by their own shade
 {
   const src = (await import('node:fs')).readFileSync(new URL('../public/props-ext/road-covers.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));'), 'covers get the ground fill');
+  assert.ok(src.includes('uFill * (min(c / .17, vec3(1.)) + vec3(3., 2.9, 2.2) * c)'), 'covers get the ground fill');
   assert.ok(src.includes('uFill.value.copy(sr.mats.road.emissive)'), 'fill follows the road material');
 }
 // lying snow: same amount as on the road, all of it behind one uniform test, and derivatives stay outside that branch
 {
   const src = (await import('node:fs')).readFileSync(new URL('../public/props-ext/road-covers.js', import.meta.url), 'utf8');
-  assert.match(src, /uSnow\.value = Math\.min\(1, Math\.max\(0, g\?\.weather\?\.snow \|\| 0, g\?\.weather\?\.snowCover \|\| 0\)\)/);
+  assert.match(src, /uSnow\.value = groundSnow\.value/);
   const branch = src.slice(src.indexOf('if (uSnow > .01) {'), src.indexOf('diffuseColor.rgb = c;'));
   assert.ok(branch.length > 200 && !/fwidth|dFd/.test(branch), 'snow on covers, no derivative inside the branch');
+}
+{
+  const { groundSnow } = await import('../public/props-ext/road-covers.js'), at = w => { globalThis.__game = { weather: w }; const v = groundSnow.value; delete globalThis.__game; return v; };
+  assert.deepEqual([at({ snow: 1, lying: 0 }), at({ snow: 0, lying: .6 }), at({ snow: .3, snowCover: .5 }), at(undefined)], [0, .6, .5, 0], 'lying snow, not falling snow');
 }
 // bollards: about 55 % of crossing landings, on the kerb side of the warning pad, 1.5 m apart or closer, across the pad width
 {
@@ -64,5 +68,13 @@ for (const [c, w] of [[1, 20], [3, 10], [4, 6], [5, 5]]) for (let k = 0; k < 200
     for (let i = 1; i < L.length; i++) assert.ok(Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]) <= 1.5 + 1e-6);
   }
   assert.ok(Math.abs(lines / 2000 - BOLLARD_SHARE) < .04, 'share ' + lines / 2000);
+}
+// after dark: humps, school zone markings and leaves take the light the road and its paint take (they were black)
+{
+  const fs = await import('node:fs');
+  for (const f of ['speed-humps', 'school-zone', 'fallen-leaves']) {
+    const s = fs.readFileSync(new URL(`../public/props-ext/${f}.js`, import.meta.url), 'utf8');
+    assert.ok(/uniforms\.uFill = groundFill/.test(s) && /totalEmissiveRadiance \+= /.test(s), f + ' has the night ground light');
+  }
 }
 console.log('road-covers: PASS', { grates: gr, manholes: mh, vaults: vt });
