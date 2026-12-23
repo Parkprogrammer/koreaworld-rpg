@@ -827,7 +827,7 @@ cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
-const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const _px = { ...street, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -848,7 +848,8 @@ let skyTod, skyO = 0, skyDark = 0;
 const _skyN = new THREE.Color();
 // Around dusk and dawn the glass mirrors a sky on its way to the night.
 const skySync = () => { const c = skyTint(skyTod, skyO, _px.uSkyTint.value); if (skyDark) c.lerp(skyTint('night', skyO, _skyN), skyDark); };
-export const setWeatherPbr = (w, s, rain = 0) => {
+export const setWeatherPbr = (w, s, rain = 0, age = 0) => {
+  _px.uSnowAge.value = age; // 0 fresh, 1 old and cleared from roads, -1 frost
   _px.uRain.value = cl01(rain);
   _px.uWet.value = cl01(w);
   _px.uSnow.value = cl01(s);
