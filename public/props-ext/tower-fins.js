@@ -133,5 +133,5 @@ export function createTowerFins({ THREE }, scene) {
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, dispose() { dead = true; cancelAnimationFrame?.(raf); set.dispose(); } };
+  return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); set.dispose(); } };
 }

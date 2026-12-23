@@ -24,7 +24,8 @@ import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
 import { TILE, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
-import { softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates } from './surface-highlights.js';
+import { roomLayer, useRooms } from './window-interior.js';
+import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
@@ -1749,7 +1750,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // aperture with it, without cutting through a road on another level.
   const metroOpening=new Float32Array(8);
   const uS = [{ uRS: { value: new THREE.Vector2(.5, 1) }, uRD: { value: .72 } }, r01W, null, r01R];
-  for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
+  for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, (s, renderer) => {
     Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'road' ? null : glazing);
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
     // Static shells already carry world coordinates. Only the coloured
@@ -1766,6 +1767,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if(abs(vR01W.y-b.z)<.8 && abs(dot(d,a.zw))<b.x && abs(dot(d,vec2(-a.w,a.z)))<b.y) discard;
         }`]]);
     }
+    if (fk === 'wall' || fk === 'px') useRooms(s, renderer);
     softenHighlights(s, fk);
     streetLight(s);
   });
@@ -2940,7 +2942,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const t=inOv(x,z)?OV:grid;
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
-    relief: { mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
+    relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
     setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
