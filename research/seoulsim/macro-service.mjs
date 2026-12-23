@@ -224,16 +224,18 @@ function unitSidoShort(u) {
 }
 
 function regionLabelEn(region) {
-  const r = safeStr(region, 32);
-  if (!r || r === 'all' || r === '전국') return 'nationwide';
-  if (r === '서울' || r === 'seoul') return 'Seoul';
+  const r = safeStr(region, 32).trim();
+  const norm = r.toLowerCase();
+  if (!norm || norm === 'all' || norm === '전국') return 'nationwide';
+  if (norm === '서울' || norm === 'seoul') return 'Seoul';
   return SIDO_EN[r] || r;
 }
 
 function regionLabelKo(region) {
-  const r = safeStr(region, 32);
-  if (!r || r === 'all') return '전국';
-  if (r === 'seoul') return '서울';
+  const r = safeStr(region, 32).trim();
+  const norm = r.toLowerCase();
+  if (!norm || norm === 'all') return '전국';
+  if (norm === 'seoul') return '서울';
   return r;
 }
 
@@ -266,15 +268,22 @@ function normalizeSeoulPolicyPatch(current, patch) {
     ...cleanBase,
     share: pickShare(cleanBase.share, patch.share, SEOUL_SHARE_KEYS, govModel.DEFAULT_SHARE),
   };
-  if (patch.wfh !== undefined) merged.wfh = finiteOr(patch.wfh, merged.wfh);
-  if (patch.fare !== undefined) merged.fare = finiteOr(patch.fare, merged.fare);
-  if (patch.transitFare !== undefined) merged.fare = finiteOr(patch.transitFare, merged.fare);
-  if (patch.tax !== undefined) merged.tax = finiteOr(patch.tax, merged.tax);
-  if (patch.localTax !== undefined) merged.tax = finiteOr(patch.localTax, merged.tax);
-  if (patch.housing !== undefined) {
-    merged.housing = typeof patch.housing === 'boolean' ? (patch.housing ? 1 : 0) : finiteOr(patch.housing, merged.housing);
+  const rawWfh = patch.wfh;
+  if (rawWfh !== undefined) merged.wfh = finiteOr(rawWfh, merged.wfh);
+  const rawFare = patch.fare;
+  if (rawFare !== undefined) merged.fare = finiteOr(rawFare, merged.fare);
+  const rawTransitFare = patch.transitFare;
+  if (rawTransitFare !== undefined) merged.fare = finiteOr(rawTransitFare, merged.fare);
+  const rawTax = patch.tax;
+  if (rawTax !== undefined) merged.tax = finiteOr(rawTax, merged.tax);
+  const rawLocalTax = patch.localTax;
+  if (rawLocalTax !== undefined) merged.tax = finiteOr(rawLocalTax, merged.tax);
+  const rawHousing = patch.housing;
+  if (rawHousing !== undefined) {
+    merged.housing = typeof rawHousing === 'boolean' ? (rawHousing ? 1 : 0) : finiteOr(rawHousing, merged.housing);
   }
-  if (patch.equity !== undefined) merged.equity = finiteOr(patch.equity, merged.equity);
+  const rawEquity = patch.equity;
+  if (rawEquity !== undefined) merged.equity = finiteOr(rawEquity, merged.equity);
   return govModel.normPolicy(merged);
 }
 
@@ -287,10 +296,13 @@ function normalizeNationPolicyPatch(current, patch) {
     share: pickShare(base.share, null, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
   };
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return govNation.normNation(cleanBase);
+  const rawTax = patch.tax;
+  const rawLocal = patch.local;
+  const rawBalance = patch.balance;
   const merged = {
-    tax: patch.tax !== undefined ? finiteOr(patch.tax, cleanBase.tax) : cleanBase.tax,
-    local: patch.local !== undefined ? finiteOr(patch.local, cleanBase.local) : cleanBase.local,
-    balance: patch.balance !== undefined ? finiteOr(patch.balance, cleanBase.balance) : cleanBase.balance,
+    tax: rawTax !== undefined ? finiteOr(rawTax, cleanBase.tax) : cleanBase.tax,
+    local: rawLocal !== undefined ? finiteOr(rawLocal, cleanBase.local) : cleanBase.local,
+    balance: rawBalance !== undefined ? finiteOr(rawBalance, cleanBase.balance) : cleanBase.balance,
     share: pickShare(cleanBase.share, patch.share, NATION_SHARE_KEYS, govNation.NDEFAULT_SHARE),
   };
   return govNation.normNation(merged);
@@ -321,43 +333,54 @@ function exposeNationPolicy(p) {
 function normalizeEconPolicyPatch(current, patch) {
   const out = { ...current };
   if (!patch || typeof patch !== 'object') return out;
-  if (patch.baseRate !== undefined || patch.interestRate !== undefined) {
-    const raw = patch.baseRate !== undefined ? patch.baseRate : patch.interestRate;
+  const rawBaseRate = patch.baseRate;
+  const rawInterestRate = rawBaseRate === undefined ? patch.interestRate : undefined;
+  if (rawBaseRate !== undefined || rawInterestRate !== undefined) {
+    const raw = rawBaseRate !== undefined ? rawBaseRate : rawInterestRate;
     if (raw === null) delete out.baseRate;
     else out.baseRate = r3(clamp(finiteOr(raw, econ.DEFAULT_POLICY.baseRate), 0.25, 12));
   }
-  if (patch.minWage !== undefined) {
-    if (patch.minWage === null) delete out.minWage;
-    else out.minWage = Math.round(clamp(finiteOr(patch.minWage, econ.DEFAULT_POLICY.minWage), 5000, 30000));
+  const rawMinWage = patch.minWage;
+  if (rawMinWage !== undefined) {
+    if (rawMinWage === null) delete out.minWage;
+    else out.minWage = Math.round(clamp(finiteOr(rawMinWage, econ.DEFAULT_POLICY.minWage), 5000, 30000));
   }
-  if (patch.vat !== undefined) {
-    if (patch.vat === null) delete out.vat;
-    else out.vat = r3(clamp(finiteOr(patch.vat, econ.DEFAULT_POLICY.vat), 0, 0.25));
+  const rawVat = patch.vat;
+  if (rawVat !== undefined) {
+    if (rawVat === null) delete out.vat;
+    else out.vat = r3(clamp(finiteOr(rawVat, econ.DEFAULT_POLICY.vat), 0, 0.25));
   }
-  if (patch.incomeTaxScale !== undefined) {
-    if (patch.incomeTaxScale === null) delete out.incomeTaxScale;
-    else out.incomeTaxScale = r3(clamp(finiteOr(patch.incomeTaxScale, 1), 0.5, 1.8));
+  const rawIncomeTaxScale = patch.incomeTaxScale;
+  if (rawIncomeTaxScale !== undefined) {
+    if (rawIncomeTaxScale === null) delete out.incomeTaxScale;
+    else out.incomeTaxScale = r3(clamp(finiteOr(rawIncomeTaxScale, 1), 0.5, 1.8));
   }
-  if (patch.basicPension !== undefined) {
-    if (patch.basicPension === null) delete out.basicPension;
-    else out.basicPension = Math.round(clamp(finiteOr(patch.basicPension, econ.DEFAULT_POLICY.basicPension), 0, 2000000));
+  const rawBasicPension = patch.basicPension;
+  if (rawBasicPension !== undefined) {
+    if (rawBasicPension === null) delete out.basicPension;
+    else out.basicPension = Math.round(clamp(finiteOr(rawBasicPension, econ.DEFAULT_POLICY.basicPension), 0, 2000000));
   }
-  if (patch.rentCapPct !== undefined) {
-    out.rentCapPct = patch.rentCapPct === null ? null : r2(clamp(finiteOr(patch.rentCapPct, 5), 0, 20));
+  const rawRentCapPct = patch.rentCapPct;
+  if (rawRentCapPct !== undefined) {
+    out.rentCapPct = rawRentCapPct === null ? null : r2(clamp(finiteOr(rawRentCapPct, 5), 0, 20));
   }
-  if (patch.commRentCapPct !== undefined) {
-    out.commRentCapPct = patch.commRentCapPct === null ? null : r2(clamp(finiteOr(patch.commRentCapPct, 5), 0, 20));
+  const rawCommRentCapPct = patch.commRentCapPct;
+  if (rawCommRentCapPct !== undefined) {
+    out.commRentCapPct = rawCommRentCapPct === null ? null : r2(clamp(finiteOr(rawCommRentCapPct, 5), 0, 20));
   }
-  if (patch.smallBizSubsidy !== undefined) {
-    if (patch.smallBizSubsidy === null) delete out.smallBizSubsidy;
-    else out.smallBizSubsidy = Math.round(clamp(finiteOr(patch.smallBizSubsidy, 0), 0, 3000000));
+  const rawSmallBizSubsidy = patch.smallBizSubsidy;
+  if (rawSmallBizSubsidy !== undefined) {
+    if (rawSmallBizSubsidy === null) delete out.smallBizSubsidy;
+    else out.smallBizSubsidy = Math.round(clamp(finiteOr(rawSmallBizSubsidy, 0), 0, 3000000));
   }
-  if (patch.autoRate !== undefined) {
-    out.autoRate = Boolean(patch.autoRate);
+  const rawAutoRate = patch.autoRate;
+  if (rawAutoRate !== undefined) {
+    out.autoRate = Boolean(rawAutoRate);
   }
-  if (patch.wfh !== undefined) {
-    if (patch.wfh === null) delete out.wfh;
-    else out.wfh = r3(clamp(finiteOr(patch.wfh, 0), 0, 0.45));
+  const rawWfh = patch.wfh;
+  if (rawWfh !== undefined) {
+    if (rawWfh === null) delete out.wfh;
+    else out.wfh = r3(clamp(finiteOr(rawWfh, 0), 0, 0.45));
   }
   return out;
 }
@@ -417,14 +440,17 @@ function sanitizeCognition(prev, rawCog) {
   if (Number.isFinite(sampleCountNum)) {
     base.sampleCount = cleanZero(Math.max(0, Math.floor(sampleCountNum)));
   }
-  if (rawCog.roleShares && typeof rawCog.roleShares === 'object' && !Array.isArray(rawCog.roleShares)) {
-    base.roleShares = sanitizeUnitMap(rawCog.roleShares, 16);
+  const rawRoleShares = rawCog.roleShares;
+  if (rawRoleShares && typeof rawRoleShares === 'object' && !Array.isArray(rawRoleShares)) {
+    base.roleShares = sanitizeUnitMap(rawRoleShares, 16);
   }
-  if (rawCog.norms && typeof rawCog.norms === 'object' && !Array.isArray(rawCog.norms)) {
-    base.norms = sanitizeUnitMap(rawCog.norms, 16);
+  const rawNorms = rawCog.norms;
+  if (rawNorms && typeof rawNorms === 'object' && !Array.isArray(rawNorms)) {
+    base.norms = sanitizeUnitMap(rawNorms, 16);
   }
-  if (rawCog.civicNorms && typeof rawCog.civicNorms === 'object' && !Array.isArray(rawCog.civicNorms)) {
-    base.civicNorms = sanitizeUnitMap(rawCog.civicNorms, 16);
+  const rawCivicNorms = rawCog.civicNorms;
+  if (rawCivicNorms && typeof rawCivicNorms === 'object' && !Array.isArray(rawCivicNorms)) {
+    base.civicNorms = sanitizeUnitMap(rawCivicNorms, 16);
   }
   const replanRateNum = safeNum(rawCog.replanRate);
   if (Number.isFinite(replanRateNum)) {
@@ -470,7 +496,8 @@ function sanitizeMicro(prev, raw) {
       }
     : defaultMicro();
   if (!raw || typeof raw !== 'object') return base;
-  const rawClock = raw.clock && typeof raw.clock === 'object' ? raw.clock : null;
+  const rawClockVal = raw.clock;
+  const rawClock = rawClockVal && typeof rawClockVal === 'object' && !Array.isArray(rawClockVal) ? rawClockVal : null;
   const rawGameDay = raw.gameDay;
   const rawDay = rawGameDay !== undefined ? rawGameDay : rawClock?.day;
   const dayNum = safeNum(rawDay);
@@ -508,7 +535,15 @@ function sanitizeMicro(prev, raw) {
     base.activities = acts;
   }
   const rawHotTiles = raw.hotTiles;
-  const rawHot = Array.isArray(rawHotTiles) ? rawHotTiles : (Array.isArray(raw.hot_tiles) ? raw.hot_tiles : null);
+  let rawHot = null;
+  if (Array.isArray(rawHotTiles)) {
+    rawHot = rawHotTiles;
+  } else {
+    const rawHotTilesSnake = raw.hot_tiles;
+    if (Array.isArray(rawHotTilesSnake)) {
+      rawHot = rawHotTilesSnake;
+    }
+  }
   if (rawHot) {
     base.hotTiles = rawHot.slice(0, 20).map(t => {
       if (Array.isArray(t) && t.length >= 2) {
@@ -651,14 +686,17 @@ function sanitizeNumericDict(rawObj) {
 
 function sanitizeCalibrationLedgerEntry(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
-  const rawScope = typeof e.scope === 'string' ? e.scope.trim().slice(0, 32).trim() : '';
+  const rawScopeVal = e.scope;
+  const rawScope = typeof rawScopeVal === 'string' ? rawScopeVal.trim().slice(0, 32).trim() : '';
   if (!rawScope || COGNITION_FORBIDDEN_KEYS.has(rawScope)) return null;
 
   const cleanAdj = [];
-  if (Array.isArray(e.adjustments)) {
-    for (const a of e.adjustments) {
+  const rawAdjustments = e.adjustments;
+  if (Array.isArray(rawAdjustments)) {
+    for (const a of rawAdjustments) {
       if (!a || typeof a !== 'object' || Array.isArray(a)) continue;
-      const metric = typeof a.metric === 'string' ? a.metric.trim().slice(0, 64).trim() : '';
+      const rawMetric = a.metric;
+      const metric = typeof rawMetric === 'string' ? rawMetric.trim().slice(0, 64).trim() : '';
       if (!metric || COGNITION_FORBIDDEN_KEYS.has(metric)) continue;
       const measured = safeNum(a.measured);
       const priorEstimated = safeNum(a.priorEstimated);
@@ -673,11 +711,14 @@ function sanitizeCalibrationLedgerEntry(e) {
         innovation: Number.isFinite(innovation) ? cleanZero(innovation) : null,
         appliedNudge: Number.isFinite(appliedNudge) ? cleanZero(appliedNudge) : null,
       };
-      if (typeof a.targetField === 'string' && a.targetField.trim()) {
-        item.targetField = a.targetField.trim().slice(0, 32);
+      const rawTargetField = a.targetField;
+      if (typeof rawTargetField === 'string' && rawTargetField.trim()) {
+        item.targetField = rawTargetField.trim().slice(0, 32);
       }
-      if (typeof a.unit === 'string') item.unit = a.unit.slice(0, 32);
-      if (typeof a.source === 'string') item.source = a.source.slice(0, 240);
+      const rawUnit = a.unit;
+      if (typeof rawUnit === 'string') item.unit = rawUnit.slice(0, 32);
+      const rawSource = a.source;
+      if (typeof rawSource === 'string') item.source = rawSource.slice(0, 240);
       cleanAdj.push(item);
     }
   }
@@ -930,8 +971,9 @@ export class MacroEngine {
         let fMult = 1;
         let festLift = 0;
         for (const s of active) {
-          const r = String(s.region || 'all');
-          const matches = r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || r === g.name || r === g.code;
+          const r = normalizeShockRegion(s.region);
+          const guTarget = extractSeoulGuName(r);
+          const matches = r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || guTarget === g.name || guTarget === g.code;
           if (!matches) continue;
           if (s.kind === 'transit_strike') tMult += 0.35 * s.severity;
           if (s.kind === 'weather') tMult += 0.12 * s.severity;
@@ -1924,11 +1966,12 @@ export class MacroEngine {
     if (action === 'clear') {
       const clearId = safeStr(spec.id, 64);
       const clearKind = safeStr(spec.kind, 32).trim();
-      const clearRegion = safeStr(spec.region, 32);
+      const clearRegion = safeStr(spec.region, 32).trim();
+      const clearRegionNorm = clearRegion ? normalizeShockRegion(clearRegion) : '';
       const before = this.shocks.length;
       this.shocks = this.shocks.filter(s => {
         if (clearId && s.id === clearId) return false;
-        if (!clearId && clearKind && s.kind === clearKind && (!clearRegion || s.region === clearRegion)) return false;
+        if (!clearId && clearKind && s.kind === clearKind && (!clearRegionNorm || normalizeShockRegion(s.region) === clearRegionNorm)) return false;
         return true;
       });
       const cleared = before - this.shocks.length;

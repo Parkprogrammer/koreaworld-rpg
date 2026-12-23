@@ -1168,6 +1168,22 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 self.assertEqual(res["error"], "bad_request")
                 self.assertFalse(res["ok"])
 
+            # Non-finite float id (1e309 -> Infinity) must return strict JSON without Infinity
+            raw_inf_req = urllib.request.Request(
+                f"{base}/api/chat",
+                data='{"id": 1e309, "text": "안녕"}'.encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as inf_ctx:
+                urllib.request.urlopen(raw_inf_req, timeout=5.0)
+            self.assertEqual(inf_ctx.exception.code, 400)
+            inf_body = inf_ctx.exception.read().decode("utf-8")
+            self.assertNotIn("Infinity", inf_body)
+            inf_parsed = json.loads(inf_body, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+            self.assertEqual(inf_parsed["error"], "bad_request")
+            self.assertIsNone(inf_parsed["id"])
+
             _, _, wd_after = _http_req(f"{base}/api/world")
             self.assertTrue(wd_after["minds_connected"], "invalid chat ids must not poison minds_connected")
             self.assertEqual(_MockMindHandler.chat_calls, [], "invalid chat ids must not call mind-service")

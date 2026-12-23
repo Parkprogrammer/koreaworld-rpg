@@ -557,6 +557,112 @@ await test('POST /micro clamps 1e308 activities and POST /shock isolates Daegu a
   }
 });
 
+// 9c. Regression test: _reevaluateGovernance normalizes Seoul shock region variants identically
+await test('POST /shock region normalization yields identical district maxLoad and sat in GET /city', async () => {
+  async function measureRegion(region) {
+    const eng = new MacroEngine({ seed: 2026 });
+    const srv = await serveMacro(eng, { host: '127.0.0.1', port: 0, checkpointEveryS: 0 });
+    const base = `http://127.0.0.1:${srv.port}`;
+    try {
+      if (region !== null) {
+        const rShock = await httpJson(`${base}/shock`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ kind: 'heatwave', region, severity: 0.9, durationDays: 14 }),
+        });
+        assert.equal(rShock.status, 200);
+        assert.equal(rShock.json.ok, true);
+      }
+      const rCity = await httpJson(`${base}/city`);
+      assert.equal(rCity.status, 200);
+      const gangnam = rCity.json.districts.find(d => d.name === '강남구');
+      const jongno = rCity.json.districts.find(d => d.name === '종로구');
+      assert.ok(gangnam && jongno);
+      return {
+        citySat: rCity.json.governance.sat,
+        gangnamLoad: gangnam.maxLoad,
+        gangnamSat: gangnam.sat,
+        jongnoLoad: jongno.maxLoad,
+        jongnoSat: jongno.sat,
+      };
+    } finally {
+      await srv.close();
+    }
+  }
+
+  const ctrl = await measureRegion(null);
+  const gnBase = await measureRegion('강남구');
+  const gnSlash = await measureRegion('서울/강남구');
+  const gnPadded = await measureRegion(' 강남구 ');
+  assert.ok(gnBase.gangnamLoad > ctrl.gangnamLoad, '강남구 heatwave must elevate Gangnam maxLoad');
+  assert.ok(gnBase.gangnamSat < ctrl.gangnamSat, '강남구 heatwave must reduce Gangnam sat');
+  assert.deepEqual(gnSlash, gnBase, '서울/강남구 must match 강남구 exactly');
+  assert.deepEqual(gnPadded, gnBase, 'padded 강남구 must match 강남구 exactly');
+
+  const seoulBase = await measureRegion('seoul');
+  const seoulCap = await measureRegion('Seoul');
+  const seoulPadded = await measureRegion(' 서울 ');
+  assert.ok(seoulBase.gangnamLoad > ctrl.gangnamLoad, 'seoul heatwave must elevate Gangnam maxLoad');
+  assert.ok(seoulBase.jongnoSat < ctrl.jongnoSat, 'seoul heatwave must reduce Jongno sat');
+  assert.ok(seoulBase.citySat < gnBase.citySat, 'citywide seoul heatwave must lower citySat more than single-gu shock');
+  assert.deepEqual(seoulCap, seoulBase, 'Seoul must match seoul exactly');
+  assert.deepEqual(seoulPadded, seoulBase, 'padded 서울 must match seoul exactly');
+});
+
+// 9d. Regression test: single-read getter TOCTOU protection in sanitizeMicro and sanitizeCalibrationLedgerEntry
+await test('importCheckpoint tolerates getter TOCTOU on micro.hot_tiles, micro.clock, and calibration.ledger[0].adjustments', () => {
+  const src = new MacroEngine({ seed: 2026 });
+  src.stepWeek(2);
+  src.calibrateNow({ force: true });
+  const ckpt = src.exportCheckpoint();
+  assert.ok(Array.isArray(ckpt.calibration.ledger) && ckpt.calibration.ledger.length >= 1);
+
+  const validHotTiles = [{ tile: '0_0', region: '강남구', count: 12 }];
+  const validClock = { day: 14, hour: 9 };
+  const validAdj = ckpt.calibration.ledger[0].adjustments.slice();
+
+  delete ckpt.micro.hotTiles;
+  let hotTilesReads = 0;
+  Object.defineProperty(ckpt.micro, 'hot_tiles', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      hotTilesReads += 1;
+      return hotTilesReads === 1 ? validHotTiles : 42;
+    },
+  });
+
+  let clockReads = 0;
+  Object.defineProperty(ckpt.micro, 'clock', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      clockReads += 1;
+      return clockReads === 1 ? validClock : 42;
+    },
+  });
+
+  let adjReads = 0;
+  Object.defineProperty(ckpt.calibration.ledger[0], 'adjustments', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      adjReads += 1;
+      return adjReads === 1 ? validAdj : 42;
+    },
+  });
+
+  const dst = new MacroEngine({ seed: 1 });
+  const ok = dst.importCheckpoint(ckpt);
+  assert.equal(ok, true, 'importCheckpoint must succeed without throwing TypeError');
+  assert.equal(hotTilesReads, 1, 'micro.hot_tiles must be read exactly once');
+  assert.equal(clockReads, 1, 'micro.clock must be read exactly once');
+  assert.equal(adjReads, 1, 'calibration.ledger[0].adjustments must be read exactly once');
+  assert.equal(dst.micro.hotTiles.length, 1);
+  assert.equal(dst.micro.hotTiles[0].tile, '0_0');
+  assert.equal(dst.calibration.ledger[0].adjustments.length, validAdj.length);
+});
+
 // 10. Punctuation hygiene check (zero U+2014, U+2013, U+00B7 in both files and live JSON outputs)
 await test('zero banned punctuation (U+2014, U+2013, U+00B7) in files and outputs', () => {
   const banned = [0x2014, 0x2013, 0x00b7].map(c => String.fromCharCode(c));

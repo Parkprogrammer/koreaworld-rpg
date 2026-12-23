@@ -2355,10 +2355,16 @@ class BackboneServer:
         valid_int_id = isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id >= 0
         valid_str_id = isinstance(raw_id, str) and raw_id.strip() != ""
         if not (valid_int_id or valid_str_id) or not isinstance(text, str) or not text.strip():
+            safe_id = (
+                raw_id
+                if isinstance(raw_id, (str, int, bool))
+                or (isinstance(raw_id, float) and math.isfinite(raw_id))
+                else None
+            )
             return {
                 "ok": False,
                 "available": False,
-                "id": raw_id,
+                "id": safe_id,
                 "mind_id": None,
                 "reply": None,
                 "error": "bad_request",
