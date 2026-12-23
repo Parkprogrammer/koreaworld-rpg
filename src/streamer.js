@@ -1395,6 +1395,16 @@ export class ChunkCollider {
     }
     return false;
   }
+  // Metres of open air around a camera up to 8: the nearest building box, with 6 m above each roof for masts and tanks.
+  viewRoom(p) {
+    const lists = this._buildingLists(Mf(p.x / CHUNK_SIZE), Mf(p.z / CHUNK_SIZE));
+    let d = 64;
+    for (let i = 0; i <= lists.length; i++) for (const b of this._bc(this._contactList(i, null, lists), p, 0)) {
+      const x = Mx(b.x0 - p.x, p.x - b.x1, 0), z = Mx(b.z0 - p.z, p.z - b.z1, 0), y = Mx(p.y - b.top - 6, 0);
+      d = Mn(d, x * x + y * y + z * z);
+    }
+    return Math.sqrt(d);
+  }
   // The suit travels up to 14 m at 20 Hz near the ground.
   // Check the intervening wall contacts at less than a body radius.
   // Leave integration untouched in open space. A wall removes only
