@@ -137,8 +137,10 @@ export function plan(G, hw, zb, zf, rb = 0.3, rf = rb, cx = 0) {
 const lift = (P, y) => P.map(([x, z]) => [x, y, z]);
 const middle = P => { let x = 0, z = 0; for (const p of P) { x += p[0]; z += p[1]; } return [x / P.length, z / P.length]; };
 // walls between two plans of the same corner counts; returns helpers for windows on it
-export function walls(G, A, y0, B, y1, col, m = PAINT) {
-  const c = middle(A); grid(G, [lift(A, y0), lift(B, y1)], [col, m], q => [c[0], q[1], c[1]], { loop: true });
+// gap [x0, x1]: leaves a doorway open in the back wall
+export function walls(G, A, y0, B, y1, col, m = PAINT, gap = null) {
+  const c = middle(A), k = 3 * A.length / 4, open = P => [[gap[1], P[k][1]], ...P.slice(k), ...P.slice(0, k), [gap[0], P[k][1]]];
+  grid(G, (gap ? [open(A), open(B)] : [A, B]).map((P, i) => lift(P, i ? y1 : y0)), [col, m], q => [c[0], q[1], c[1]], { loop: !gap });
   return { A, B, y0, y1, c };
 }
 export function cap(G, P, y, col, m = PAINT, up = 1) { poly(G, lift(P, y), col, m, [0, up, 0]); }
@@ -156,14 +158,14 @@ export const onWall = (W, q, y, d) => {
   const n0 = f < 1e-6 ? nrm(h, k) : nrm(i, k), sgn = (x - W.c[0]) * n0[0] + (z - W.c[1]) * n0[1] < 0 ? -1 : 1;
   return [x + n0[0] * d * sgn, y, z + n0[1] * d * sgn];
 };
-// one glass sheet with a gasket frame between outline positions q0 and q1 (follows round corners)
+// one glass sheet with a gasket frame between outline positions q0 and q1 (follows round corners); glass null draws the frame alone
 export function pane(G, W, q0, q1, y0, y1, { frame = [0.08, 0.09, 0.1], glass = [0.05, 0.075, 0.1], m = CABIN, r = 0.1, bead = 0.05 } = {}) {
   if (q1 < q0) [q0, q1] = [q1, q0];
   const Q = [q0]; for (let k = Math.floor(q0) + 1; k < q1 - 1e-6; k++) Q.push(k); Q.push(q1);
   const ref = q => [W.c[0], q[1], W.c[1]];
   if (G.lod) { grid(G, [y0, y1].map(y => Q.map(q => onWall(W, q, y, 0.05))), [glass, m], ref); return; }
   if (Q.length > 2) { // curved sheet: glass and a flat bead at the top and bottom
-    grid(G, [y0, y1].map(y => Q.map(q => onWall(W, q, y, 0.03))), [glass, m], ref);
+    if (glass) grid(G, [y0, y1].map(y => Q.map(q => onWall(W, q, y, 0.03))), [glass, m], ref);
     for (const [a, b] of [[y0 - bead, y0], [y1, y1 + bead]]) grid(G, [a, b].map(y => Q.map(q => onWall(W, q, y, 0.045))), [frame, PAINT], ref);
     for (const q of [q0, q1]) mullion(G, W, q, y0 - bead, y1 + bead, bead * 1.4, frame);
     return;
@@ -178,7 +180,7 @@ export function sheet(G, C, w, h, nn, { frame = [0.08, 0.09, 0.1], glass = [0.05
   const at = (u, v, d) => { const p = mix(mix(C[0], C[1], u / w), mix(C[3], C[2], u / w), v / h); return [p[0] + nn[0] * d, p[1] + nn[1] * d, p[2] + nn[2] * d]; };
   if (G.lod) { poly(G, [at(0, 0, 0.05), at(w, 0, 0.05), at(w, h, 0.05), at(0, h, 0.05)], glass, m, nn); return; }
   const nc = G.fine ? 3 : 2, loop = (e, d) => { const o = [], R = max(0.01, min(r, w / 2.05, h / 2.05) + e); for (const [cx, cy, a0] of [[w - R + e, h - R + e, 0], [R - e, h - R + e, 1], [R - e, R - e, 2], [w - R + e, R - e, 3]]) for (let i = 0; i <= nc; i++) { const a = (a0 + i / nc) * PI / 2; o.push(at(cx + R * cos(a), cy + R * sin(a), d)); } return o; };
-  poly(G, loop(0, 0.035), glass, m, nn);
+  if (glass) poly(G, loop(0, 0.035), glass, m, nn);
   const face = q => [q[0] - nn[0], q[1] - nn[1], q[2] - nn[2]];
   if (bead > 0) grid(G, G.fine ? [loop(0, 0.03), loop(0.012, 0.05), loop(bead * 0.8, 0.05), loop(bead, 0)] : [loop(0, 0.035), loop(bead, 0)], [frame, PAINT], face, { loop: true });
 }
