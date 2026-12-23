@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import start, { COVER_GLSL, coverMaterial, takesSnow } from '../public/app-ext/snow-cover.js';
+import start, { COVER_GLSL, coverMaterial, building, takesSnow } from '../public/app-ext/snow-cover.js';
 const { SNOW_U } = await import('../src/tree-wind.js');
 const { setWeatherPbr } = await import('../src/streamer.js');
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -24,6 +24,10 @@ assert.ok(takes(at('seoul-street-furniture', undefined, false))); assert.ok(!tak
 assert.ok(!takes(at('anything', new THREE.MeshBasicMaterial()))); assert.ok(!takes(at('pane', new THREE.MeshLambertMaterial({ transparent: true })))); assert.ok(takes(at('bus-stops', new THREE.MeshStandardMaterial({ transparent: true }))));
 const own = new THREE.MeshStandardMaterial(); own.onBeforeCompile = s => { s.uniforms.uSnow = SNOW_U; }; assert.ok(!takes(at('has-its-own', own)));
 const street = new THREE.Group(); street.name = 'lm-near-gangnam-alley-street'; const part = at('mesh_0', undefined, false); street.add(part); assert.ok(takes(part));
+// 광장 바닥은 하늘에 열린 땅이라 건물(4 m 위만)로 치지 않고, 이름이 비슷한 건물은 그대로 건물이다
+for (const [n, open] of [['lm-near-seoul-plaza', 1], ['lm-near-cheonggye-plaza', 1], ['lm-near-gwanghwamun-square', 1], ['lm-near-seoul-city-hall', 0], ['lm-near-ddp', 0]]) {
+  const g = new THREE.Group(), q = at('mesh_0', new THREE.MeshStandardMaterial(), false); g.name = n; g.add(q); assert.equal(building(q), open ? null : g, n); assert.ok(takes(q), n);
+}
 // 4. 재질: 원래 고친 글은 그대로 두고 뒤에 덧대며, 프로그램 열쇠는 재질마다 다르고 덧대기 전과도 다르다
 const lit = () => ({ uniforms: {}, vertexShader: '', fragmentShader: THREE.ShaderLib.lambert.fragmentShader });
 const a = new THREE.MeshLambertMaterial(), b = new THREE.MeshLambertMaterial(); b.onBeforeCompile = s => { s.fragmentShader += '// b'; };
@@ -42,5 +46,14 @@ SNOW_U.value = .5; sync(); sync(); await new Promise(r => setTimeout(r, 80));
 assert.equal(compiled.length, 1); assert.notEqual(compiled[0].material, mesh.material); assert.match(mesh.material.customProgramCacheKey(), /cover1/);
 assert.equal(compiled[0].material.customProgramCacheKey(), mesh.material.customProgramCacheKey());
 SNOW_U.value = 0;
+// 5-1. 소품 재질이 많이 밀려 있어도 광장 바닥부터 바꾼다
+{
+  const props = ['conv-tables', 'alley-pots', 'street-boxes'].map(n => at(n, new THREE.MeshLambertMaterial()));
+  const plaza = new THREE.Group(), paving = at('mesh_0', new THREE.MeshStandardMaterial(), false); plaza.name = 'lm-near-seoul-plaza'; plaza.add(paving);
+  const order = []; globalThis.__game.renderer.compile = o => order.push(o.geometry === paving.geometry && o.material.isMeshStandardMaterial ? 'plaza' : 'prop');
+  globalThis.__game.scene.traverseVisible = f => [...props, paving].forEach(f);
+  const run = start(SNOW_U, wet); SNOW_U.value = 1; run(); await new Promise(r => setTimeout(r, 250)); SNOW_U.value = 0;
+  assert.deepEqual(order, ['plaza', 'prop', 'prop', 'prop']);
+}
 console.log('shelter-snow OK');
 process.exit(0);

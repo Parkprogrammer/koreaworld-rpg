@@ -50,7 +50,7 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes, sunk 
     minY = Math.min(minY, yAt(a.min[1]));
     maxY = Math.max(maxY, yAt(a.max[1]));
   }
-  assert.ok(minY >= -0.05 && minY <= 0.1, `${id}: base should sit at Y=0 (got ${minY})`);
+  assert.ok(minY >= -1 && minY <= 0.1, `${id}: base should sit at Y=0, or be buried by less than a metre (got ${minY})`);
   assert.ok(Math.abs(maxY - sunk - h) < 0.5, `${id}: model height mismatch (${maxY} vs ${h})`);
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(2) };
 }

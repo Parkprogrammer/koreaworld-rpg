@@ -8,6 +8,8 @@ import { mrt, output, pass, texture, uniform } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { TIERS, createPacer, isHandheld, pickTier, pinnedTier } from './light/tiers.js';
 import { createMotion } from './light/motion.js';
+import { withAirLight } from './light/air.js';
+import { drawnAt } from './light/pixel.js';
 import { createOcclusion, occlusionContext } from './light/ambient-occlusion.js';
 import { createContact } from './light/contact.js';
 import { createReflections, surfaceOutput } from './light/reflections.js';
@@ -93,7 +95,7 @@ function createChain(renderer, scene, camera, tier) {
       exposure.use(!!sun && !draw);
       const { width, height } = renderer.domElement;
       world.setResolutionScale(scale);
-      pointScale.value = scale;
+      pointScale.value = scale; drawnAt(scale);
       finish.texel.value.set(1 / width, 1 / height);
       threshold.value = 1.25 / Math.max(.05, renderer.toneMappingExposure);
       // Two pictures in one browser frame, as in photo mode, both need fresh passes.
@@ -129,18 +131,20 @@ export function createPicture(renderer) {
   let uncovered = false;
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
   const pacer = handheld ? createPacer(1000 / 60, 1000 / 30) : createPacer(1000 / 60);
-  let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0, spare = true;
+  let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0, spare = true, limit = Infinity;
   // Storage buffers in the vertex stage need WebGPU. The WebGL 2 backend keeps the rain and snow of the game.
   const weather = webgpu ? createWeather(renderer) : null;
   const chains = new Map();
   mirrors.on = Object.values(TIERS).some(t => t.reflections);
   const drop = () => { for (const c of chains.values()) c.dispose(); chains.clear(); };
+  // Canvas pixels per CSS pixel. limit is what the frame guard asks for on a graphics chip far too weak for the tier.
+  const ratio = () => Math.min(pixelRatioOf(tier), limit, !handheld && !pinnedTier && tier.deskRatio || Infinity);
   function use(next) {
     if (next === name) return;
     renew = 3;
     name = next; tier = TIERS[name]; scale = tier.scale; tracePass.value = tier.detail;
     for (const [scene, c] of chains) if (!c.retune(tier)) { c.dispose(); chains.delete(scene); }
-    renderer.applyPixelRatio(pixelRatioOf(tier));
+    renderer.applyPixelRatio(ratio());
   }
   const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
   choose();
@@ -170,7 +174,11 @@ export function createPicture(renderer) {
   }
   return {
     get tier() { return name; }, still, quick, lamps: cityLamps, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
-    get pixelRatio() { return pixelRatioOf(tier); },
+    get pixelRatio() { return ratio(); },
+    get limit() { return limit; },
+    set limit(value) { limit = value; renew = 3; renderer.applyPixelRatio(ratio()); },
+    // True when the world is already drawn as small as the tier allows, so only the frame guard can help further.
+    get spent() { return scale <= tier.minScale; },
     weather,
     // Every object writes its values again in the next pictures.
     refresh() { renew = 4; },
@@ -184,7 +192,7 @@ export function createPicture(renderer) {
     takes: (scene, camera) => !failed && !busy && scene.isScene === true && camera.isPerspectiveCamera === true && renderer.autoClear && !renderer.getRenderTarget(),
     // draw, if given, draws the scenes of others over this one. See GameRenderer.layers.
     render(scene, camera, draw = null, others = []) {
-      if (frames++ % 30 === 0) choose();
+      frames++; choose();
       // Behind the loading screen everything is built at once.
       const { builds } = renderer;
       if (builds) { builds.next([scene, ...others]); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
@@ -210,7 +218,7 @@ export function createPicture(renderer) {
         if (lit) { if (lit !== scene) lit.updateMatrixWorld(); cascades.follow(camera, tier); cascades.draw(renderer, lit); }
         if (sun?.parent === scene) cityLamps.follow(renderer, camera, tier);
         if (draw) scene.matrixWorldAutoUpdate = auto;
-        chainFor(scene, camera).render(scale, sun?.parent === scene ? sun : null, draw, spare);
+        withAirLight(scene, renderer.toneMappingExposure, () => chainFor(scene, camera).render(scale, sun?.parent === scene ? sun : null, draw, spare));
       }
       catch (e) {
         // Never leave the player with a frozen picture. Draw plainly from now on.
