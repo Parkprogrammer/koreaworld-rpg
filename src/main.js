@@ -90,7 +90,7 @@ try {
   await step(UI.st[6], .35);
   const [overviewBuf, hlodBuf] = await Promise.all([
     getJ(assetUrl(manifest.terrain.overview), 'arrayBuffer'),
-    manifest.hlod?.file ? fetch(assetUrl(manifest.hlod.file)).then(r => r.arrayBuffer()) : Promise.resolve(null),
+    manifest.hlod?.file ? getJ(assetUrl(manifest.hlod.file), 'arrayBuffer') : null,
   ]);
   initTerrainOverview(manifest.grid, overviewBuf);
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
