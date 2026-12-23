@@ -23,6 +23,7 @@ spans the rail corridor so exit 2 and the tracks stay clear at ground level.
 Usage:
   /usr/bin/blender --background --python-exit-code 1 --python scripts/blender/gen_a56_yongsan_station.py
 """
+import json
 import math
 import os
 import bpy
@@ -31,6 +32,7 @@ import bmesh
 OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public", "models", "heroes"))
 os.makedirs(OUT_DIR, exist_ok=True)
 OUT_GLB = os.path.join(OUT_DIR, "yongsan-station.glb")
+FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
 
 def srgb_to_linear(c):
@@ -411,9 +413,17 @@ def build_complex(granite, steel, glass, clad, warm, amber):
 
 def lettering(bucket, text, width, project, spacing=1.0, color=STEEL_BRIGHT):
     """Bake Noto Sans CJK Bold outlines into the LED mesh. No canvas at runtime."""
+    if not os.path.exists(FONT):
+        # Same outlines, already flattened, for machines without the font.
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "yongsan_station_glyphs.json"), encoding="utf-8") as f:
+            glyph = json.load(f)["glyphs"][text]
+        points = [project(u*width, v*width) for u, v in glyph["pts"]]
+        for i in range(0, len(glyph["tri"]), 3):
+            bucket.tri(*(points[j] for j in glyph["tri"][i:i+3]), color)
+        return
     curve = bpy.data.curves.new("Station name", "FONT")
-    curve.font = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-                                     check_existing=True)
+    curve.font = bpy.data.fonts.load(FONT, check_existing=True)
     curve.body = text
     curve.space_character = spacing
     curve.resolution_u = 2
