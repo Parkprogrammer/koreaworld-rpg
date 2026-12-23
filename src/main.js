@@ -14,7 +14,8 @@ import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, lendJetLight, capsuleGeo } from './suit.js';
-import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
+import { HAN_BRIDGES } from './hanriver.js';
+import { hanRiverDeps } from './han-river-deps.js';
 import { bridgeSurfaceAt } from './han-geo.js';
 import { planes, inSphere } from './shell-pool.js';
 import { ROOF_PALETTE, CHUNK_SIZE } from './chunk-format.js';
@@ -73,6 +74,8 @@ if (renderer.isWebGLRenderer && qP.get('texpack') !== '0') {
   import(/* @vite-ignore */ new URL('lib/tex-pack.js', D.baseURI).href).then(m => { renderer.texPack = m.start(renderer, up, { bc7, limit: desk ? 2e-4 : undefined }); }, () => { globalThis.__koopTexUp = undefined; });
 }
 // The wide building shadow has to exist before the first shader is compiled.
+// The river and bridge builder lives outside the bundle (public/app-ext/han-river.js); fetch it alongside the map.
+const hanUrl = new URL('app-ext/han-river.js', D.baseURI).href, hanMod = import(/* @vite-ignore */ hanUrl).catch(() => import(/* @vite-ignore */ hanUrl + '?again')).catch(e => (console.warn('[river]', e), null));
 const farMod = sun.castShadow && qP.get('far') !== '0' && import(/* @vite-ignore */ new URL('app-ext/far-shadow.js', D.baseURI).href).catch(() => 0);
 let farShadow;
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
@@ -102,7 +105,7 @@ try {
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene);
-  hanRiver = buildHanRiverSystem(scene, manifest.origin, undefined, renderer);
+  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
