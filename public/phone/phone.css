@@ -468,6 +468,11 @@ body.mb-touch #ph:has(#ph-chat) .ph-hb::before { top: -16px; }
 #ph .ph-agenda small { margin:0 0 5px; font-size:3.1cqw; color:#e1ebff; }
 #ph .ph-agenda b, #ph .ph-agenda small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #ph .ph-agenda b { font-size:4.1cqw; font-weight:750; }
+/* Keep the destination readable next to the balance on a narrow phone. */
+#ph .ph-agenda button:first-child b {
+  white-space:normal; overflow-wrap:anywhere; word-break:keep-all; text-wrap:balance; line-height:1.22;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+}
 #ph .ph-agenda button+button { flex:none; text-align:right; }
 #ph .ph-agenda svg { color:#ffdd8b; width:22px; flex:none; }
 #ph .ph-w button.ph-now { margin-top:7px; display:flex; align-items:center; gap:6px; background:#172648b3; padding:5px 12px; border-radius:18px; }

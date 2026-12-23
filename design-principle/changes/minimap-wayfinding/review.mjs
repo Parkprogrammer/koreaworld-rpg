@@ -89,5 +89,68 @@ export async function run({ page, url, device, side, capture }) {
       await writeFile(join(out,device+'-'+side+'.png'), Buffer.from(data,'base64'));
     }
     await capture(name,'#mini');
+    if (name === 'yeouido') {
+      const radar = page.locator('#mini');
+      const {x,y,width,height} = await radar.boundingBox();
+      const cx=x+width/2, cy=y+height/2;
+      const touch = views[device][2];
+      const cd = touch ? await page.context().newCDPSession(page) : null;
+      if (cd) {
+        await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy,id:0}]});
+      } else {
+        await page.mouse.move(cx,cy);
+        await page.mouse.down();
+      }
+      await page.waitForTimeout(600);
+      const enlarged = await radar.boundingBox();
+      if (side === 'after' && enlarged.width < 205) throw Error('Local map did not enlarge');
+      await capture('held','#mini');
+      if (cd) await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      else await page.mouse.up();
+      if (side === 'after') {
+        await page.waitForTimeout(150);
+        if (await page.evaluate(() => window.__game.map.bigOpen)) throw Error('Hold opened the travel map');
+        if ((await radar.boundingBox()).width !== width) throw Error('Local map stayed enlarged');
+        if (cd) {
+          await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx,y:cy,id:0}]});
+          await page.waitForTimeout(420);
+          await cd.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+          if ((await radar.boundingBox()).width !== width) throw Error('Cancelled touch stayed enlarged');
+          await radar.tap();
+        } else await radar.click();
+      }
+      await page.waitForFunction(() => window.__game.map.bigOpen);
+      await page.evaluate(() => window.__game.map.toggleBig());
+    }
+  }
+  if (target.searchParams.get('lang') === 'en') {
+    // Hold the time, sky and errand constant. Use the phone's normal home view.
+    await page.clock.setFixedTime(new Date('2026-12-10T03:30:00Z'));
+    await page.evaluate(async () => {
+      const g = window.__game, origin = g.manifest.origin;
+      const {createPhone} = await import(new URL('phone/phone.js', document.baseURI).href);
+      const pin = {label:'Gangnam Teheran-ro offices', x:(127.035002-origin.lon)*origin.kx,
+        z:(origin.lat-37.499793)*origin.kz};
+      g.clockH = () => 12.5;
+      const G = Object.create(g, {npc:{value:{life:{pin}}}, weather:{value:{skyLabel:'Clear'}}});
+      const phone = await createPhone({G, THREE:g.THREE, toast:g.toast});
+      await g.ensureQuests();
+      phone.toggle(true);
+    });
+    await page.locator('#ph.on .ph-agenda button+button').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    async function checkGoal(name) {
+      const label = page.locator('#ph .ph-agenda button:first-child b');
+      if (await label.innerText() !== 'Gangnam Teheran-ro offices') throw Error('Unexpected goal');
+      if (side === 'after' && await label.evaluate(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+        throw Error('Goal does not fit the agenda');
+      await capture(name,'#ph');
+    }
+    await checkGoal('phone');
+    if (device === 'mobile') {
+      await page.setViewportSize({width:390,height:664});
+      await page.waitForTimeout(250);
+      await checkGoal('short');
+    }
   }
 }
