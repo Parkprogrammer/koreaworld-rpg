@@ -26,7 +26,7 @@ export function remember(reason, store = localStorage, now = Date.now()) {
   try { store.setItem(FAILED, JSON.stringify({ reason, until: now + DAY })); } catch {}
 }
 export function failedLately(store = localStorage, now = Date.now()) {
-  try { const f = JSON.parse(store.getItem(FAILED)); return f && now < f.until && f.until <= now + DAY ? f.reason : ''; } catch { return ''; }
+  try { const f = JSON.parse(store.getItem(FAILED)); return f && now < f.until && f.until <= now + 7 * DAY ? f.reason : ''; } catch { return ''; }
 }
 // Why this device should not try, or an empty text.
 export async function unfit(gpu = globalThis.navigator?.gpu, patience = PATIENCE) {
@@ -65,7 +65,10 @@ export function leave(reason, inPlay = false) {
   // Also when it never started, so that the next visit does not open two pages.
   remember(reason);
   // Before play there is no place yet. A page on its way back to one (index.html) hands that on.
-  if (!(inPlay && keepPlace()) && globalThis.__koopResume) try { sessionStorage.setItem('koop.resume', JSON.stringify(__koopResume)); } catch {}
+  if (!(inPlay && keepPlace())) try {
+    if (globalThis.__koopResume) sessionStorage.setItem('koop.resume', JSON.stringify(__koopResume));
+    if (globalThis.__koopBack) sessionStorage.setItem(BACK, JSON.stringify({ ...__koopBack, why: '' }));
+  } catch {}
   const q = new URLSearchParams(location.search);
   for (const k of ['tier', 'time']) q.delete(k);
   q.set('gl', 1); // where both renderers share one address, see scripts/webgpu-page.mjs
