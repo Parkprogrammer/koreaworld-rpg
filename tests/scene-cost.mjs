@@ -89,15 +89,23 @@ async function measure(browser, name, view, query, quality) {
     if (g.traffic) g.traffic.update = () => {};
     if (g.npc) g.npc.update = () => {};
     const views = [];
+    let redrawn = 0;
     for (const h of headings) {
       await g.shot(lat, lon, h, 1.7, 0, 60, 0);
-      g.renderer.render(g.scene, g.camera);
-      const info = g.renderer.info.render;
+      // About one frame in sixteen draws the kept sun shadow anew (app-ext/still-shadow.js), half a million triangles more.
+      // Which frame that is depends on the machine, so count one that uses the kept map.
+      const info = g.renderer.info.render, kept = globalThis.__koopStill;
+      for (let i = 0; i < 100; i++) {
+        const drawn = kept?.count;
+        g.renderer.render(g.scene, g.camera);
+        if (!kept || !g.renderer.shadowMap.enabled || kept.rest > 1 && kept.count === drawn) break;
+        redrawn++; await delay(60);
+      }
       views.push([h, info.calls, +(info.triangles / 1e6).toFixed(2)]);
       g.endShot();
     }
     const [b, t] = window.__glBytes();
-    return { views, settled, calm, gpuMB: [+(b / 1048576).toFixed(1), +(t / 1048576).toFixed(1)], dpr: g.renderer.getPixelRatio(), quality: g.env?.quality };
+    return { views, redrawn, settled, calm, gpuMB: [+(b / 1048576).toFixed(1), +(t / 1048576).toFixed(1)], dpr: g.renderer.getPixelRatio(), quality: g.env?.quality };
   }, [AT[0], AT[1], HEADINGS]);
   await page.close();
   return { name, ...r, errors, seconds: (Date.now() - t0) / 1e3 };
@@ -114,7 +122,7 @@ try {
 let fail = [];
 for (const r of out) {
   const c = CEIL[r.name], draws = Math.max(...r.views.map(v => v[1])), tris = Math.max(...r.views.map(v => v[2])), gpu = r.gpuMB[0] + r.gpuMB[1];
-  console.log(`[scene-cost] ${r.name} (${r.quality}, dpr ${r.dpr}): draws ${r.views.map(v => v[1]).join('/')} (ceiling ${c.draws}), triangles ${r.views.map(v => v[2]).join('/')} M (ceiling ${c.tris}), GPU ${gpu.toFixed(1)} MB = buffers ${r.gpuMB[0]} + textures ${r.gpuMB[1]} (ceiling ${c.gpuMB})${r.settled < 3 ? ', streaming had not settled' : ''}, ${r.seconds.toFixed(0)} s`);
+  console.log(`[scene-cost] ${r.name} (${r.quality}, dpr ${r.dpr}): draws ${r.views.map(v => v[1]).join('/')} (ceiling ${c.draws}), triangles ${r.views.map(v => v[2]).join('/')} M (ceiling ${c.tris}), GPU ${gpu.toFixed(1)} MB = buffers ${r.gpuMB[0]} + textures ${r.gpuMB[1]} (ceiling ${c.gpuMB})${r.redrawn ? `, passed over ${r.redrawn} frames with a new sun shadow` : ''}${r.settled < 3 ? ', streaming had not settled' : ''}, ${r.seconds.toFixed(0)} s`);
   if (r.errors.length) fail.push(`${r.name} page errors: ${r.errors.join(' | ')}`);
   if (draws > c.draws) fail.push(`${r.name} draws ${draws} > ${c.draws}`);
   if (tris > c.tris) fail.push(`${r.name} triangles ${tris} M > ${c.tris} M`);
