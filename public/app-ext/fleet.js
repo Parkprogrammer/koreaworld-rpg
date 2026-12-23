@@ -502,6 +502,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     st.airView=null;
   }
   let departureModel;
+  const noKeys = new Set();
   function update(dt, keys, velVec) {
     // Assemble the closed flight model while its parked counterpart is visible.
     if(coll?.airport?.inside && !departureModel)
@@ -522,6 +523,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       }
     }
     const ride=st.airRide;
+    st.airView?.step(dt,keys);
     ride?.step(dt,scene,createAircraft,coll,velVec,sAt);
     const jet=st.airRide?.model || (st.mode==='drive' && currentId==='airliner' ? activeModel : null);
     if(st.airView && st.airView.model!==jet)clearView();
@@ -557,7 +559,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
         fall(c, dt, padAt, FleetSpecs[currentId].kind === 'plane', coll, currentId); clampWorld(c.pos); velVec.set(c.kickX, c.vy, c.kickZ); pose(c);
       } else {
         c.vid = currentId; c.ev = false; fuelSlot(c);
-        updateAircraft(root, currentId, c, keys, dt, padAt, clampWorld, velVec, coll, FleetSpecs[currentId]);
+        // 조종사가 기내를 걷는 동안 이동 키는 사람을 움직이고 기체는 자동 조종(c.auto)이 몬다
+        updateAircraft(root, currentId, c, st.airView?.away ? noKeys : keys, dt, padAt, clampWorld, velVec, coll, FleetSpecs[currentId]);
         burnTime(c, dt);
       }
     }

@@ -94,6 +94,8 @@ export class GameRenderer extends WebGPURenderer {
   render(scene, camera) {
     // An exhibit on a canvas of its own draws only when something moves, so its first picture must not be lost.
     if (!this.initialized) { if (!this.main) this.missed = [scene, camera]; return; }
+    // A step over the whole picture, one of twenty in each frame, has no cells, sky or tier of its own.
+    if (scene.isQuadMesh) return super.render(scene, camera);
     this.missed = null;
     this.release();
     if (this.main) paintCells(this);
@@ -163,6 +165,8 @@ export class GameRenderer extends WebGPURenderer {
     this.setMRT(outputs);
   }
   // WebGLRenderer copies a picture that was never uploaded straight from memory. Here it has to be uploaded first.
+  // Lists of draws cost one object on WebGPU (draw-lists.js), so props may share a page as with multi-draw. The WebGL 2 fallback keeps separate meshes.
+  get drawsLists() { return this.backend.isWebGPUBackend === true; }
   copyTextureToTexture(from, to, ...where) {
     if (from.version === 0 && from.image) { from.generateMipmaps = false; from.colorSpace = to.colorSpace; from.needsUpdate = true; }
     super.copyTextureToTexture(from, to, ...where);
