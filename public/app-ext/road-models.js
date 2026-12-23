@@ -53,19 +53,24 @@ function lamp(s, pick, tee) {
   });
 }
 
-// Concrete utility pole of a Seoul alley. Top to bottom as distribution poles are dressed here: earth wire on the top iron, three
-// 22.9 kV line posts on the crossarm (9.3 m), low voltage rack, transformers, telephone and cable bundles with closures and coiled
-// slack, the alley light, and at hand height a studded sheet that keeps bills off above the striped guard. Wires (src/street-poles.js
-// STRANDS) pass the same points. +X points away from the road, -X over it. The transformer bank with its cut-outs (fold) shows on a
-// quarter of the poles. Climbing steps start above 1.8 m. Sizes and heights are estimates; the plate carries lines, not a real number.
+// Concrete utility pole of a Seoul alley: the 14 m KEPCO distribution pole. 2.4 m of it are in the ground and 11.6 m above, as in the
+// table of its training centre (koreascience.kr/article/CFKO200703977435914.pdf: 10 m pole 1.7 m deep, 12 m 2.0, 14 m 2.4, 16 m 2.5).
+// It is 190 mm across at the top and widens by 1/75 to 377 mm at the butt (koreascience.kr/article/JAKO201405458147584.pdf, table 1).
+// Lines of 22.9 kV usually stand on 14 m or more (namu.wiki, utility pole); that an alley pole is the 14 m one is an estimate.
+// Top to bottom as distribution poles are dressed here: earth wire on the top iron, three 22.9 kV line posts on the crossarm (10.9 m),
+// cut-outs, transformers, low voltage rack, telephone and cable bundles with closures and coiled slack, the alley light, and at hand
+// height a studded sheet that keeps bills off above the striped guard. The wires (app-ext/service-drops.js POWER, BUNDLES) pass the
+// same points. +X points away from the road, -X over it. A quarter of the poles carry a transformer (fold 1), some of them a bank of
+// three single phase ones round the pole (fold 2 adds the outer two). Climbing steps start above 1.8 m. Other sizes and heights are
+// estimates; the plate carries lines, not a real number.
 export const POLE_LAMP = [-1.6, 5.2]; // over the light pool of streetlights.js (ALLEY_LAMP)
 function pole(s, pick) {
-  const C = [.6, .6, .57], STEEL = [.3, .31, .32], CAN = [.42, .47, .45], POR = [.42, .4, .36], RUB = [.028, .03, .033], n = pick(12, 8, 5), r = y => .19 - (y + .5) / 10.5 * .06, far = s.level === 2, up = { caps: false, up: [0, 0, 1] };
-  const wire = (path, q = .011) => s.tube(path, q, pick(4, 3), RUB, { caps: false });
-  s.turn(0, 0, !far ? [[r(-.5), -.5], [r(9.94), 9.94, C], [r(10) - .03, 10]] : [[r(-.2), -.2], [r(10), 10]], n, C);
+  const C = [.6, .6, .57], STEEL = [.3, .31, .32], CAN = [.42, .47, .45], POR = [.42, .4, .36], RUB = [.028, .03, .033], n = pick(12, 8, 4), r = y => .095 + (11.6 - y) / 150, far = s.level === 2, up = { caps: false, up: [0, 0, 1] };
+  const wire = (path, q = .011) => s.tube(path, q, 3, RUB, { caps: false });
+  s.turn(0, 0, !far ? [[r(-.5), -.5], [r(11.56), 11.56, C], [r(11.6) - .03, 11.6]] : [[r(-.2), -.2], [r(11.6), 11.6]], n, C);
   // Striped guard sleeve, and above it the studded sheet against bills.
   const Y = [.85, .51, .04], K = [.046, .052, .06], STUD = [.3, .33, .32];
-  s.turn(0, 0, [[r(.4) + .006, .4, K, 1], [r(.53) + .008, .53, Y, 1], [r(.66) + .008, .66, K, 1], [r(.79) + .008, .79, Y, 1], [r(.92) + .008, .92, K, 1], [r(1.05) + .008, 1.05, STUD, 1], [r(1.95) + .007, 1.95, STUD, 1]], n, K, { capTop: false });
+  s.turn(0, 0, far ? [[r(.4) + .008, .4, [.4, .28, .05], 1], [r(1.05) + .008, 1.05, STUD, 1], [r(1.95) + .007, 1.95, STUD, 1]] : [[r(.4) + .006, .4, K, 1], [r(.53) + .008, .53, Y, 1], [r(.66) + .008, .66, K, 1], [r(.79) + .008, .79, Y, 1], [r(.92) + .008, .92, K, 1], [r(1.05) + .008, 1.05, STUD, 1], [r(1.95) + .007, 1.95, STUD, 1]], n, K, { capTop: false });
   if (!s.level) for (let j = 0; j < 8; j++) ring(10, a => { // studs, in offset rows
     const y = 1.11 + j * .11, q = r(y) * .966 + .006, c = [Math.sin(a) * (q + .014), y, Math.cos(a) * (q + .014)], e = (da, dy) => [Math.sin(a + da) * q, y + dy, Math.cos(a + da) * q], k = [e(-.11, -.014), e(.11, -.014), e(0, .024)];
     k.forEach((p, i) => s.tri(p, k[(i + 1) % 3], c, STUD));
@@ -74,45 +79,47 @@ function pole(s, pick) {
     // Switch box of the light with its conduit, number plate towards the road, steel bands.
     s.box(0, 2.28, .19, .19, .34, .1, [.25, .27, .26], { skip: 'k', bevel: pick(.012, 0) });
     s.plate(0, 2.5, .2415, .13, .05, [.06, .065, .06]);
-    s.tube([[.05, 0, .205], [.05, 2.28, .2]], .017, pick(6, 3), STEEL, { caps: false });
-    s.tube([[-.04, 2.62, .185], [-.04, 5.1, .168]], .014, pick(6, 3), STEEL, { caps: false });
+    s.tube([[.05, 0, .186], [.05, 2.28, .175]], .017, pick(6, 3), STEEL, { caps: false });
+    s.tube([[-.04, 2.62, .165], [-.04, 5.1, .148]], .014, pick(6, 3), STEEL, { caps: false });
     s.at(-r(2.27) - .004, 2.27, 0, -Math.PI / 2, () => {
       s.box(0, -.16, 0, .15, .32, .012, [.78, .79, .76], { skip: 'k' });
       for (const [y, w, h] of pick([[.11, .11, .03], [.055, .09, .024], [-.01, .11, .04], [-.07, .11, .022], [-.115, .08, .022]], [[.09, .1, .05], [-.03, .1, .06]])) s.plate(0, y, .0135, w, h, [.03, .035, .04]);
     });
-    for (const y of pick([2.13, 2.38, 5.35, 5.95, 7.7, 8.3], [5.95, 8.3])) s.turn(0, 0, [[r(y) + .007, y], [r(y) + .007, y + .035]], n, STEEL, { sharp: true, capTop: false });
+    for (const y of pick([2.13, 2.38, 5.35, 6.1, 6.38, 7.82, 8.5], [6.2, 8.5])) s.turn(0, 0, [[r(y) + .007, y], [r(y) + .007, y + .035]], n, STEEL, { sharp: true, capTop: false });
     // Climbing steps on alternate sides.
-    for (let i = 0; i < pick(14, 7); i++) { const y = 2.1 + (s.level ? i * .9 : i * .45), k = (s.level ? i >> 1 : i) & 1 ? -1 : 1; s.bar([k * r(y) * .9, y, 0], [k * (r(y) + .13), y, 0], .02, .02, STEEL, { caps: !s.level }); }
+    for (let i = 0; i < pick(18, 6); i++) { const y = 2.1 + (s.level ? i * 1.35 : i * .45), k = i & 1 ? -1 : 1; s.bar([k * r(y) * .9, y, 0], [k * (r(y) + .13), y, 0], .02, .02, STEEL, { caps: !s.level }); }
     // Earth wire iron on the top, low voltage rack with three spools towards the houses.
-    s.bar([0, 9.55, r(9.6) + .012], [0, 10.17, r(9.6) + .012], .045, .02, STEEL, { up: [0, 0, 1] }); s.box(0, 10.165, .07, .05, .06, .2, STEEL);
-    s.box(r(8) + .012, 7.62, 0, .03, .74, .05, STEEL, { skip: 'l' });
-    for (const y of [7.74, 7.98, 8.22]) { if (!s.level) s.box(.2, y - .05, 0, .11, .012, .04, STEEL, { skip: 'l' }); s.turn(.24, 0, pick([[.026, y - .036, POR, 1], [.042, y - .03, POR, 1], [.03, y, POR, 1], [.042, y + .03, POR, 1], [.026, y + .036]], [[.042, y - .036, POR, 1], [.036, y + .036]]), pick(8, 4), POR); }
-    // Communication lines: hooks, two closures along the strand, coils of slack, loose tails down to them.
-    s.box(.17, 5.9, 0, .2, .03, .05, STEEL, { skip: 'l' }); s.box(-.18, 5.86, 0, .16, .03, .05, STEEL, { skip: 'r' });
-    s.tube([[.3, 5.48, -.34], [.3, 5.48, .2]], .07, pick(10, 5), IRON); s.tube([[-.27, 5.62, -.05], [-.27, 5.62, .32]], .05, pick(8, 5), IRON);
-    if (!s.level) for (const z of [-.28, .14]) s.tube([[.3, 5.48, z - .016], [.3, 5.48, z + .016]], .079, 8, IRON);
-    if (!s.level) for (const z of [-.24, .1]) s.bar([.3, 5.54, z], [.24, 5.92, z], .014, .006, STEEL, up);
-    if (!s.level) s.bar([-.27, 5.66, .14], [-.24, 5.9, .14], .014, .006, STEEL, up);
-    for (const [x, y, z, R, yaw] of [[.05, 5.62, .215, .2, .12], [-.07, 5.56, -.225, .23, -.2]]) s.at(x, y, z, yaw, () => {
-      const m = pick(12, 7);
-      for (let q = 0; q < pick(2, 1); q++) s.tube(Array.from({ length: m }, (_, k) => { const a = k / m * T; return [Math.cos(a) * R * (.8 + q * .06), Math.sin(a) * R * (1.12 - q * .05) - q * .015, (q - .5) * .024]; }), pick(.014, .024), pick(4, 3), RUB, { caps: false, closed: true });
+    s.bar([0, 11.15, r(11.2) + .012], [0, 11.77, r(11.2) + .012], .045, .02, STEEL, { up: [0, 0, 1] }); s.box(0, 11.765, .06, .05, .06, .18, STEEL);
+    s.box(r(8) + .012, 7.82, 0, .03, .74, .05, STEEL, { skip: 'l' });
+    for (const y of [7.94, 8.18, 8.42]) { if (!s.level) s.box(.2, y - .05, 0, .11, .012, .04, STEEL, { skip: 'l' }); s.turn(.24, 0, pick([[.026, y - .036, POR, 1], [.042, y - .03, POR, 1], [.03, y, POR, 1], [.042, y + .03, POR, 1], [.026, y + .036]], [[.042, y - .036, POR, 1], [.036, y + .036]]), pick(8, 4), POR); }
+    // Communication lines: brackets that hold the bundles off the pole, closures lashed under them, coils of slack, loose tails.
+    s.box(.21, 6.33, 0, .24, .035, .05, STEEL, { skip: 'l' }); s.box(-.19, 6.03, 0, .2, .035, .05, STEEL, { skip: 'r' });
+    s.tube([[.31, 6.05, -.62], [.31, 6.04, .06]], .085, pick(8, 5), IRON); s.tube([[-.28, 5.8, .1], [-.28, 5.81, .58]], .065, pick(8, 5), IRON);
+    if (!s.level) for (const z of [-.5, -.06]) s.tube([[.31, 6.048, z - .018], [.31, 6.046, z + .018]], .095, 8, IRON);
+    if (!s.level) for (const z of [-.5, -.06]) s.bar([.31, 6.12, z], [.3, 6.33, z], .014, .006, STEEL, up);
+    if (!s.level) for (const z of [.2, .5]) s.bar([-.28, 5.86, z], [-.27, 6.03, z], .014, .006, STEEL, up);
+    for (const [x, y, z, R, yaw] of [[.05, 5.98, .2, .26, .12], [-.07, 6.08, -.21, .3, -.2]]) s.at(x, y, z, yaw, () => {
+      const m = pick(10, 9);
+      for (let q = 0; q < pick(2, 1); q++) s.tube(Array.from({ length: m }, (_, k) => { const a = k / m * T; return [Math.cos(a) * R * (.8 + q * .06), Math.sin(a) * R * (1.12 - q * .05) - q * .015, (q - .5) * .026]; }), pick(.015, .022), pick(4, 3), RUB, { caps: false, closed: true });
     });
-    wire([[.24, 5.92, -.02], [.34, 5.74, -.36], [.3, 5.48, -.34]], pick(.014, .016)); if (!s.level) wire([[.3, 5.48, .2], [.3, 5.4, .36], [.12, 5.5, .27], [.05, 5.82, .2]], .014);
-    if (!s.level) { wire([[-.22, 5.95, -.2], [-.26, 5.7, -.3], [-.12, 5.42, -.24]]); wire([[-.27, 5.62, .32], [-.2, 5.44, .38], [0, 5.42, .23]]); wire([[.2, 7.74, .05], [.19, 7.2, .1], [.13, 6.5, .12], [.16, 5.95, .1]]); wire([[-.04, 5.1, .168], [-.1, 5.4, .16], [-.12, 6.8, .1], [.06, 7.6, .15], [.2, 7.98, .06]], .009); }
-  } else s.box(.28, 5.4, -.07, .14, .16, .54, IRON, { skip: 'b' });
-  // Crossarm. Line posts hold the wires at 9.3 m.
+    // The bundles run past the pole in one piece, thicker where the cables are gathered on the bracket.
+    s.tube([[.3, 6.32, -.55], [.3, 6.36, 0], [.3, 6.32, .55]], pick([.03, .062, .03], [.03, .062, .03]), pick(7, 4), RUB, { caps: false }); s.tube([[-.27, 6.02, -.45], [-.27, 6.06, 0], [-.27, 6.02, .45]], [.024, .048, .024], pick(6, 3), RUB, { caps: false });
+    wire([[.3, 6.33, -.2], [.42, 6.2, -.74], [.31, 6.05, -.62]], pick(.018, .02)); if (!s.level) wire([[.31, 6.04, .06], [.31, 5.86, .3], [.14, 5.8, .27], [.05, 6.2, .2]], .016);
+    if (!s.level) { wire([[-.27, 6.04, -.2], [-.3, 5.8, -.3], [-.12, 5.72, -.24]]); wire([[-.28, 5.81, .58], [-.22, 5.62, .5], [0, 5.72, .23]]); wire([[.2, 7.94, .05], [.18, 7.4, .1], [.12, 6.9, .11], [.16, 6.4, .1]]); wire([[-.04, 5.1, .148], [-.1, 5.6, .15], [-.11, 7.2, .1], [.06, 7.9, .14], [.2, 8.18, .06]], .009); }
+  } else s.box(.3, 5.96, -.28, .16, .18, .7, IRON, { skip: 'b' });
+  // Crossarm. Line posts hold the wires at 10.9 m.
   const arm = (y, half, z) => {
     s.box(0, y - .045, z, half * 2, .09, .07, STEEL, { skip: far ? 'lr' : '' });
     if (far) return;
-    for (const k of [-1, 1]) s.bar([k * half * .62, y - .03, z * .93], [k * .1, y - .5, z * .86], .035, .012, STEEL, up);
+    if (!s.level || z > 0) for (const k of [-1, 1]) s.bar([k * half * .62, y - .03, z * .93], [k * .1, y - .5, z * .86], .035, .012, STEEL, up);
     s.box(0, y - .06, z * .43, .2, .12, .13, STEEL);
   };
   const post = (x, y, z, h, w = .05) => { // a porcelain post with sheds
-    const m = far ? 0 : pick(3, 2), P = [[w * .7, y, POR, 1]];
+    const m = far ? 0 : pick(3, 1), P = [[w * .7, y, POR, 1]];
     for (let i = 0; i < m; i++) { const b = y + h * i / m, d = h / m; P.push([w * 1.3, b + d * .22, POR, 1], [w * .72, b + d * .8, POR, 1]); }
-    P.push([w * .5, y + h]); s.turn(x, z, P, pick(8, 5, 3), POR, { capTop: !far });
+    P.push([w * .5, y + h]); s.turn(x, z, P, pick(6, 5, 3), POR, { capTop: !s.level });
   };
-  arm(9, .9, .14); for (const x of [-.8, .4, .8]) post(x, 9.045, .14, .26);
+  arm(10.6, .9, .12); if (!far) for (const x of [-.8, .4, .8]) post(x, 10.645, .12, .26);
   // Alley light over the road: bent arm, flat head, lens facing down.
   const [LX, LY] = POLE_LAMP, G = [.33, .35, .37], hood = [.18, .19, .2];
   s.tube(pick([[-.1, 4.72, 0], [-.45, 5, 0], [-.9, 5.17, 0], [LX + .24, 5.23, 0]], [[-.1, 4.72, 0], [-.6, 5.09, 0], [LX + .24, 5.23, 0]], [[-.1, 4.74, 0], [LX + .24, 5.23, 0]]), .024, pick(8, 5, 3), G, { caps: false });
@@ -120,26 +127,31 @@ function pole(s, pick) {
   else s.box(LX, LY, 0, .56, .07, .22, hood, { skip: 'bk' });
   if (!s.level) { s.turn(LX + .16, 0, [[.026, 5.29], [.026, 5.33], [.018, 5.345]], 8, RUB); for (let i = 0; i < 4; i++) s.box(LX - .16 + i * .06, LY + .06, 0, .01, .035, .17, G, { skip: 'b' }); }
   s.at(LX, LY - .001, 0, 0, () => s.quad([-.27, 0, -.1], [.25, 0, -.1], [.25, 0, .1], [-.27, 0, .1], [.62, .64, .62]));
-  // Transformer bank: two cans on a pair of channels, cut-out switches and arresters on their own arm, leads from the line to the rack.
+  // Transformers hang from a band round the pole: one behind it, and in a bank one more on each side. Each has its cut-out switch and
+  // arrester on an arm of their own under the line, and leads down to the rack.
+  const can = (X, z, cx) => {
+    const m = pick(10, X ? 6 : 8, 4), Y = 8.55, out = Math.atan2(X, z), d = Math.hypot(X, z), nx = X / d, nz = z / d;
+    s.at(X, Y - 6.5, z, out, () => { // drawn round its own axis, front away from the pole
+      s.turn(0, 0, !far ? [[.225, 6.5, CAN, 1], [.24, 6.52, CAN, 1], [.24, 7.38, CAN, 1], [.262, 7.385, CAN, 1], [.262, 7.42, CAN, 1], [.21, 7.47, CAN, 1], [.05, 7.5]].filter((_, i) => !s.level || i > 1 && i !== 3 && i !== 5 || !i) : [[.25, 6.5, CAN, 1], [.23, 7.46, CAN, 1]], m, CAN, { capBottom: !far });
+      if (far) return;
+      for (let i = 0; i < pick(2, 0); i++) s.at(0, 0, 0, [.85, -.85][i], () => s.box(0, 6.62, .26, .014, .62, .05, CAN, { skip: 'k' })); // cooling fins
+      if (!s.level) { s.plate(0, 6.92, .2415, .12, .09, [.72, .73, .7]); for (const x of [-.09, 0, .09]) s.at(x, 7.24, .235, 0, () => s.turn(0, 0, [[.028, 0, RUB, 1], [.024, .07]], 4, RUB), Math.PI / 2); }
+      if (!s.level || !X) post(0, 7.46, 0, .3, .036); if (!s.level) s.turn(0, 0, [[.014, 7.76], [.01, 7.8]], 4, STEEL);
+      for (const y of pick([6.72, 7.2], [6.96])) s.box(0, y, -.27, .1, .09, .1, STEEL, { skip: 'k' }); // hanger between can and band
+    });
+    if (far) return;
+    s.at(cx, 9.76, -.24, 0, () => { post(0, 0, 0, .34, .04); s.bar([0, .02, -.1], [0, .34, -.08], .022, .022, [.35, .1, .05], { caps: false }); if (!s.level) for (const y of [.01, .32]) s.box(0, y, -.045, .04, .025, .13, STEEL); }, -.28);
+    if (!s.level) s.box(cx, 9.88, -.19, .04, .05, .12, STEEL); if (!s.level) post(cx + .13, 10.065, -.14, .2, .034);
+    const hx = cx < 0 ? -.8 : cx < .3 ? .4 : .8;
+    if (!s.level || !X) wire([[hx, 10.9, .1], ...pick([[(hx + cx) / 2, 10.5, -.16]], []), [cx, 10.12, -.34]], .008);
+    wire([[cx, 9.76, -.24], ...pick([[(cx + X) / 2, 9.6, z * .6 - .2]], []), [X, 9.86, z]], .008);
+    wire([[X + nx * .27, 9.29, z + nz * .27], [X + nx * .32, 9.05, z + nz * .32], [X * .6 + .08, 8.42, z * .7], [.24, 8.42, 0]], .014);
+  };
   s.tag({ aFold: 1 }, () => {
-    const z = -.5, m = pick(14, 8, 4);
-    for (const k of [-1, 1]) {
-      const X = k * .34;
-      s.turn(X, z, !far ? [[.25, 6.5, CAN, 1], [.265, 6.52, CAN, 1], [.265, 7.38, CAN, 1], [.285, 7.385, CAN, 1], [.285, 7.42, CAN, 1], [.24, 7.47, CAN, 1], [.05, 7.5]].filter((_, i) => !s.level || i !== 1 && i !== 3 && i !== 5) : [[.27, 6.5, CAN, 1], [.27, 7.42, CAN, 1], [.2, 7.48]], m, CAN, { capBottom: true });
-      if (far) continue;
-      for (let i = 0; i < pick(5, 2); i++) s.at(X, 0, z, Math.PI + k * (-.45 - i * pick(.3, .9)), () => s.box(0, 6.62, .285, .014, .62, .05, CAN, { skip: 'k' })); // cooling fins
-      post(X + k * .08, 7.46, z, .3, .036); if (!s.level) s.turn(X + k * .08, z, [[.014, 7.76], [.01, 7.8]], 6, STEEL);
-      s.at(X, 7.24, z, Math.PI, () => { s.plate(0, -.32, .2665, .12, .09, [.72, .73, .7]); for (const x of pick([-.1, 0, .1], [])) s.at(x, 0, .26, 0, () => s.turn(0, 0, [[.028, 0, RUB, 1], [.024, .07]], pick(6, 4), RUB), Math.PI / 2); });
-      // Cut-out: porcelain body leaning out from the arm, fuse tube in front; arrester beside it.
-      const cx = k * .42; s.at(cx, 8.24, -.24, 0, () => { post(0, 0, 0, .34, .04); s.bar([0, .02, -.1], [0, .34, -.08], .022, .022, [.35, .1, .05]); if (!s.level) for (const y of [.01, .32]) s.box(0, y, -.045, .04, .025, .13, STEEL); }, -.28);
-      s.box(cx, 8.36, -.19, .04, .05, .12, STEEL); post(k * .66, 8.545, -.14, .2, .034);
-      wire([[k * .8, 9.3, .1], [k * .74, 9, -.12], ...pick([[k * .6, 8.86, -.28]], []), [cx, 8.6, -.34]], .008); if (!s.level) wire([[k * .66, 8.75, -.14], [cx, 8.62, -.33]], .008);
-      wire([[cx, 8.24, -.24], [cx + k * .06, 8.02, -.42], [X + k * .08, 7.8, z]], .008);
-      wire([[X, 7.24, z - .32], ...pick([[X * 1.1, 7.05, z - .42]], []), [k * .02, 6.95, z - .3], [.05, 7.1, -.22], [.24, 7.98 + k * .24, 0]], .014);
-    }
-    arm(8.5, .75, -.14);
-    for (const y of [6.72, 7.2]) s.box(0, y, -.2, far ? .9 : 1.05, .09, .06, STEEL, { skip: far ? 'lrk' : '' });
+    can(0, -.44, 0); arm(10.02, .75, -.12);
+    for (const y of [8.77, 9.25]) if (!far) s.turn(0, 0, [[r(y) + .012, y], [r(y) + .012, y + .09]], n, STEEL, { sharp: true, capTop: false });
   });
+  s.tag({ aFold: 2 }, () => { can(-.46, .02, -.45); can(.46, .02, .45); });
 }
 
 // Seven bars of a digit: [x, y, width, height]. Top, middle, bottom, upper left, upper right, lower left, lower right.
@@ -705,14 +717,14 @@ export function roadModel(THREE, name, level = 1) {
   let solid = 0;
   const g = geometry(THREE, (s, pick) => { s.solid = () => { solid = s.I.length; }; model(s, pick); }, level, extra);
   if (solid) g.userData.solid = solid;
-  if (name === 'pole') { // the transformer is folded into a point inside the pole; morph 0 opens it
-    const P = g.attributes.position, F = g.attributes.aFold, d = [];
+  if (name === 'pole') { // transformers are folded into a point inside the pole; morph 0 opens the one behind it, morph 1 the two beside it
+    const P = g.attributes.position, F = g.attributes.aFold, d = [[], []];
     for (let i = 0; i < P.count; i++) {
       const f = F.getX(i), x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-      d.push(f * x, f * (y - 7), f * z); if (f) P.setXYZ(i, 0, 7, 0);
+      d.forEach((a, k) => a.push(...f === k + 1 ? [x, y - 7, z] : [0, 0, 0])); if (f) P.setXYZ(i, 0, 7, 0);
     }
     g.deleteAttribute('aFold');
-    g.morphAttributes.position = [new THREE.Float32BufferAttribute(d, 3)]; g.morphTargetsRelative = true;
+    g.morphAttributes.position = d.map(a => new THREE.Float32BufferAttribute(a, 3)); g.morphTargetsRelative = true;
   }
   return g;
 }
@@ -811,6 +823,7 @@ if (bar >= 0) {
 export function dress(THREE, scene, mesh, name, split) {
   if (name === 'count') return countdown(THREE, mesh);
   mesh.geometry = roadModel(THREE, name);
+  if (name === 'pole') mesh.morphTargetInfluences = [0, 0]; // two weights: the transformer, the bank
   if (mesh.count) mesh.computeBoundingSphere();
   const levels = roadLevels(THREE, scene, mesh, name, split);
   mesh.addEventListener('dispose', () => { levels.dispose(); mesh.geometry.dispose(); });
