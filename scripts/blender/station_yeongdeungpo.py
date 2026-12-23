@@ -359,7 +359,7 @@ def doorway(p, x, w, *, steps=False, label=None):
         p.panel(metal,a+.05,b-.05,1.50,1.56,.338,CAP)
         c,d = sorted((x+sign*r*.60,x+sign*r))
         reflected(p,c+.03,d-.03,.55,2.72,.31,0x3c545f,0x7f969f)
-        p.box(metal,x+sign*(r+.09),-.3,.31,.18,3.62,.52,0xb9c1c3)
+        p.box(metal,x+sign*(r+.09),-.9,.31,.18,4.22,.52,0xb9c1c3)
     p.box(metal,x,2.70,.36,2*r,.17,.17,0x59656b)
     p.box(stone,x,2.94,.52,2*r+.4,.38,.98,0x8d989c)
     p.box(metal,x,3.32,.52,2*r+.52,.06,1.08,RAIL)
@@ -368,11 +368,12 @@ def doorway(p, x, w, *, steps=False, label=None):
         cool.add([p(u-.32,2.935,.62),p(u+.32,2.935,.62),
                   p(u+.32,2.935,.82),p(u-.32,2.935,.82)],CAP)
     p.box(metal,x,.40,.36,2*r+.3,.07,.40,0xb3b0a8)
+    # The ground floor sits about 45 cm above the paving outside.
     if steps:
-        # The ground floor sits about 45 cm above the paving outside.
         p.box(stone,x,-1.1,.55,2*r+1.1,1.33,1.0,0xa9a59c)
-        p.box(stone,x,-1.1,.38,2*r+.8,1.51,.66,0xbcb7ad)
-        for y,d in ((.19,1.052),(.37,.712)):
+    p.box(stone,x,-1.1,.38,2*r+.8,1.51,.66,0xbcb7ad)
+    for y,d in ((.19,1.052),(.37,.712)):
+        if steps or d < 1:
             p.panel(metal,x-r-.35,x+r+.35,y,y+.035,d,0xcab56a)
     if label:
         Plane(p,x).letters(cool,label,1.5,3.13,1.02,CAP)
@@ -479,7 +480,8 @@ def arcade():
                     vestibule(p,x,bay,(i+round(p.x))%3 != 0)
                 if n > 1 and i == n//2 and p.tx < -.68:
                     doorway(p,x,bay,steps=True)
-                elif abs(p.tz) > .95 and i == 2 and abs(p.x) < 60 and p.x != 45:
+                elif abs(p.tz) > .95 and p.x in (-59,-34,-11,10) and 7 < p.z+x*p.tz < 10.6:
+                    # The paving drops towards the tracks, so enter near the street.
                     doorway(p,x,bay,label="맞이방")
             p.box(stone,w*.5,4.42,.095,w,.32,.39,CAP)
     tile = json.loads((ROOT / "public/rail/s_-2_1.json").read_text())
