@@ -15,6 +15,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { ROOT, around, building, chunk, heightAt, inPoly, toLL, toXZ } from './site.mjs';
 import { plan, lowest } from './plan.mjs';
+import { hall } from './shapes-west.mjs';
 import { Mesh, Frame, COL, HW, lin, box, doorway, gateHouse, roof, side, steps, stone, tiledWall, wall } from './kit.mjs';
 import { flyingEaves, terrace } from './shapes-south.mjs';
 
@@ -56,6 +57,11 @@ export function buildArea(name) {
     if (set.hide) continue;
     M.bare = !!set.bare;
     const b = { ...building(key) }; if (set.outline) b.pts = set.outline.map(toXZ);
+    if (set.kind === 'hall') {
+      for (const q of hall(M, b.pts, set)) { const { low, c } = solid(q.f, q.u0, q.u1, q.v0, q.v1, q.top); if (!q.body) { anchor(q.f, 0, 0, low); continue; }
+        far.push([999, ['b', r2(q.f.x - ox), r2(low - oy), r2(q.f.z - oz), r2(q.u1 - q.u0), r2(q.top - 1.5 - low), r2(q.v1 - q.v0), +(-q.f.a).toFixed(4), 0x50565c]]); }
+      report.houses++; continue;
+    }
     const xs = b.pts.map(p => p[0]), zs = b.pts.map(p => p[1]), R = around(Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
     const close = R.buildings.filter(q => q.key !== key && q.pts.some(([x, z]) => Math.hypot(x - mx, z - mz) < 40)).map(q => q.pts);
     const p = plan(b, set, { others: close, lanes: R.lanes.filter(l => Math.hypot((l.a[0] + l.b[0]) / 2 - mx, (l.a[1] + l.b[1]) / 2 - mz) < 45 + Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]) / 2) });
@@ -81,8 +87,9 @@ export function buildArea(name) {
         const at = Math.min(L - 1, Math.max(1, L * (p.H % 2 ? .3 : .7))), a = P(at - .85), e = P(at + .85), m = F.p((a[0] + e[0]) / 2 + s.d[0] * .6, 0, (a[1] + e[1]) / 2 + s.d[1] * .6), y = Math.min(floor, Math.max(low - .1, heightAt(m[0], m[2]) + .12));
         part(0, at - .85); part(at + .85, L); stone(M, F, a, e, low - .4, y, s.d); doorway(M, F, a, e, s.d, y, y1); report.gates++;
       }
-      // Under the wall plate: a timber beam closes the gap up to the rafters
-      M.fine = true; for (const s of w.sides) wall(M, F, s.a, s.b, y1, y1 + .3, s.d, 'plank', { m0: 2 }); M.fine = false;
+      // Under the wall plate: a timber beam closes the gap up to the rafters. It starts a little behind and below the wall top:
+      // the game stands each piece on the ground by itself, up to 3 cm apart, and light would show between them
+      M.fine = true; for (const s of w.sides) { const q = p => [p[0] - s.d[0] * .04, p[1] - s.d[1] * .04]; wall(M, F, q(s.a), q(s.b), y1 - .1, y1 + .36, s.d, 'plank', { m0: 2 }); } M.fine = false;
       if (area(w) > 42) far.push([area(w), ['b', r2((w.u0 + w.u1) / 2 * F.c - (w.v0 + w.v1) / 2 * F.s + F.x - ox), r2(low - oy), r2((w.u0 + w.u1) / 2 * F.s + (w.v0 + w.v1) / 2 * F.c + F.z - oz), r2(w.u1 - w.u0 - .6), r2(y1 + .6 - low), r2(w.v1 - w.v0 - .6), +(-F.a).toFixed(4), 0x50565c]]);
     });
     for (const q of p.runs) {
