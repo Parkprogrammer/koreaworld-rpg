@@ -129,8 +129,15 @@ try {
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
     up.push([holes, 128, 128, 8]); await rest(); // the same picture uploaded by a second renderer
     upload(smooth, 202, 130, () => [250, 0, 0, 255]); const again = read(smooth)[0]; await rest(); const red = read(smooth);
+    // Without its first two levels: the texture is a quarter as wide and holds the same small levels.
+    const large = { name: 'large', colorSpace: 'srgb' }; upload(large, 256, 192, (x, y) => [x, y, 128 + 60 * Math.sin(x / 19), 255]);
+    const level = (t, l, w, h) => { // as a shader sees it when the texture starts at that level
+      const base = v => { gl.bindTexture(T, props.get(t).__webglTexture); gl.texParameteri(T, gl.TEXTURE_BASE_LEVEL, v); }, view = { size: [w, h] };
+      props.set(view, props.get(t)); base(l); const d = read(view); base(0); return d;
+    };
+    const third = level(large, 2, 64, 48), skipped = [await stats.now(large, 2), off(third, level(large, 0, 64, 48)), await stats.now(large, 2)];
     stats.stop();
-    return { list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+    return { skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
   });
   if (!out) console.log('[SKIP] texture packer: no ASTC here');
   else {
@@ -138,6 +145,7 @@ try {
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
+    assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
     assert.equal(out.repacked, 5); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
     console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));
