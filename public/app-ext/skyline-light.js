@@ -92,6 +92,30 @@ function panoramaCoverage(tiles, {x,y,z}, frustum, box) {
   return result;
 }
 
+// Sending a 3072 px picture at once held the frame for 114 to 214 ms on an M5 Mac, unpacked or not: the time goes by the bytes.
+// Resolves with 1 when it is on the card, null when the context or the owner went away meanwhile, and 0 when nothing was sent: on phones public/lib/tex-pack.js needs three's own upload to pack the picture later.
+export const STRIP = 128;
+export async function sendInStrips(renderer, texture, stopped = () => false) {
+  const gl = renderer.getContext(), {image, source, mipmapsAutoUpdate} = texture, {width, height} = image;
+  if (globalThis.__koopTexUp !== undefined || !globalThis.createImageBitmap || gl.isContextLost()) return 0;
+  source.dataReady = false; texture.mipmapsAutoUpdate = false;
+  renderer.initTexture(texture); // room only
+  source.dataReady = true; texture.mipmapsAutoUpdate = mipmapsAutoUpdate;
+  const held = renderer.properties.get(texture).__webglTexture;
+  const bind = () => !stopped() && !gl.isContextLost() && renderer.properties.get(texture).__webglTexture === held && (renderer.state.bindTexture(gl.TEXTURE_2D, held), true);
+  for (let y = 0; y < height; y += STRIP) {
+    const strip = await createImageBitmap(image, 0, y, width, Math.min(STRIP, height - y), {premultiplyAlpha:'none', colorSpaceConversion:'none'});
+    await globalThis.__koopWork?.turn();
+    if (!bind()) { strip.close(); return null; }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+    renderer.state.unbindTexture(); strip.close();
+  }
+  await globalThis.__koopWork?.turn();
+  if (!bind()) return null;
+  gl.generateMipmap(gl.TEXTURE_2D); renderer.state.unbindTexture();
+  return 1;
+}
+
 // Four 90 degree perspective views for upright glazing. Render one face
 // per update, never expose a partial panorama or sample the active target.
 // The centre follows the character when the caller provides one, so that
@@ -183,17 +207,19 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     env.setDaylight(dome);
   });
   const sheets = () => Promise.all([load('cladding_tint',true),load('cladding_relief',true)]).then(async ([tint,relief]) => {
-    // 36 MB each: send one a frame, when it has room, then let go of the unpacked picture.
+    // 36 MB each. Room is made first and the picture follows a strip a frame, then the unpacked picture is let go.
+    let gone = false;
     if (tint && relief) for (const sheet of [tint,relief]) {
       await globalThis.__koopWork?.turn();
       if (stopped) break;
-      if (renderer.isWebGLRenderer && sheet.image.close) sheet.onUpdate = () => {
-        const {width,height}=sheet.image;
-        sheet.image.close(); sheet.image={width,height}; sheet.onUpdate=null;
-      };
-      renderer.initTexture?.(sheet);
+      if (!renderer.isWebGLRenderer || !sheet.image.close) { renderer.initTexture?.(sheet); continue; }
+      const image=sheet.image;
+      const sent=await sendInStrips(renderer,sheet,() => stopped);
+      if (sent===0) renderer.initTexture(sheet);
+      sheet.image={width:image.width,height:image.height}; image.close();
+      if (sent===null) { gone=true; break; } // a restored context starts over
     }
-    if (stopped || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
+    if (stopped || gone || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
     u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
     u.uCladding.value=1;
   });
