@@ -317,19 +317,25 @@ for (const c of builtChunks) {
   assert.deepEqual(stacked.map(s => s[6]).sort(), [1, 2]);
 }
 
-// The channel letters on a tower have two rails that run back
-// behind the original wall, even when set out past a mullion.
+// A mounted sign bridges the light mullions with a closed dark tray.
+// Its rear letter layer must stay clear of the front of the tray.
 {
-  const f = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12];
+  const f = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12, { glassLobby: true }];
   f[19] = .27;
   const slot = [f, 6, 1.75, .7, 4.2, 4.9, 6, 0, '한글'];
-  const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
-  bakeGlyphSign(b, slot, { solidUv() {}, glyph() { return {}; }, uv() {}, adv() { return 1; } });
-  assert.deepEqual(countSignVerts([slot]), [b.v, b.i]);
-  for (const first of [0, 20]) {
-    const z = b.pos.slice(first * 3, (first + 20) * 3).filter((_, i) => i % 3 === 2);
-    assert.ok(Math.abs(Math.min(...z) + .02) < 1e-6 && Math.abs(Math.max(...z) - .30) < 1e-6);
+  function bake() {
+    const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
+    bakeGlyphSign(b, slot, { solidUv() {}, glyph() { return {}; }, uv() {}, adv() { return 1; } });
+    assert.deepEqual(countSignVerts([slot]), [b.v, b.i]);
+    return b.pos.filter((_, i) => i % 3 === 2);
   }
+  const z = bake(), plate = z.slice(0, 20);
+  assert.ok(Math.abs(Math.min(...plate) + .02) < 1e-6 && Math.abs(Math.max(...plate) - .33) < 1e-6);
+  assert.ok(Math.min(...z.slice(20)) > Math.max(...plate) + .009);
+  f[11].glassLobby = false;
+  const ordinary = bake();
+  assert.equal(ordinary.length, z.length - 12, 'ordinary walls retain their two flat rails');
+  assert.ok(ordinary.slice(0, 8).every(t => Math.abs(t - .30) < 1e-6));
 }
 
 // An uphill wall can lose its sign band when a streamable high-rise

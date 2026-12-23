@@ -755,10 +755,14 @@ function signStyle(it) {
   return { style, bg, face, lt, accent: rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
 }
 
-// A rail on a curtain wall needs returns to the masonry behind it.
-// Flat painted rails are sufficient when the wall itself is the support.
 function signMount(it) {
   return it[0][it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
+}
+
+// On a projecting lobby sign the mullions are visible through
+// ordinary rails, sometimes in the same pale finish as the text.
+function backedLetters(it) {
+  return it[0][11]?.glassLobby && signMount(it) > 0;
 }
 
 export function countSignVerts(items) {
@@ -770,8 +774,8 @@ export function countSignVerts(items) {
     const { style, sp } = signStyle(it);
     if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; continue; }
     if (sp?.ch) { n = 0; for (const ch of sp.ch) if (ch !== ' ') n++; }
-    const rails = style === 'bar' && (signMount(it) ? 10 : 2);
-    const quads = (rails || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : 6)) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
+    const support = style === 'bar' && (backedLetters(it) ? 5 : 2);
+    const quads = (support || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : 6)) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
     v += quads * 4; i += quads * 6;
   }
   return [v, i];
@@ -882,9 +886,13 @@ export function bakeGlyphSign(B, it, atlas) {
   // 1) 판넬 또는 레일
   if (bar) {
     const rail = lin('#202630');
-    for (const y of [ym - h * .3, ym + h * .3]) {
-      if (mount) box(B, cx, cz, nx, nz, hw * .92, y - .025, y + .025, mount + .03, rail, rail, 0);
-      else quad(B, cx, cz, nx, nz, .03, -hw * .92, hw * .92, y - .025, y + .025, _su, rail, 0);
+    if (backedLetters(it)) {
+      // Keep a continuous dark background between the window frames
+      // and the rear letter layer, one centimetre ahead of this tray.
+      box(B, cx, cz, nx, nz, hw, yB, yT, mount + .06, lin('#293643'), rail, 0);
+    } else {
+      for (const y of [ym - h * .3, ym + h * .3])
+        quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, y - .025, y + .025, _su, rail, 0);
     }
   } else {
     box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, lin(S.bg, .45), halo ? .12 : .45); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)

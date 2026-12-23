@@ -15,7 +15,7 @@ const sites=[
     key:'5167df63f3978b27b001e73f9f7da9684670111e23f8569ba80fe40f9936773f'},
   {id:'seocho-superville-b',wing:'b',name:'현대슈퍼빌 B동',english:'Hyundai Superville B',
     index:12,x:3324,z:9258,flags:12,kind:3,previous:106.30000000000001,h:130,floors:37,door:13,sign:'B동',
-    signMountCm:{12:[0,18],21:[0,28]},
+    signMountCm:{12:[0,28],21:[0,37]},
     landing:[-5.53,3.45],r:33,base:8.57,addPin:true,
     key:'5360ddbb9c74e640edf6e5c4a00d0cd051de8a78270a0140b24ff47c52854181'},
   {id:'seocho-superville-c',wing:'c',name:'현대슈퍼빌 C동',english:'Hyundai Superville C',

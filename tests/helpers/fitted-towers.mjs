@@ -48,6 +48,10 @@ function checkShopSigns(id, meshes, slots) {
       p.fromArray(batch.pos,k*3);
       depth=Math.max(depth,p.sub(center).dot(normal));
     }
+    // On mounted boards the first face is the support for the lettering.
+    // Keep that continuous surface in front of the whole window frame.
+    if(floor!==5 && f[floor===1 || floor===7 ? 20 : 19])
+      depth=p.fromArray(batch.pos,0).sub(center).dot(normal);
     assert.ok(depth>0 && Number.isFinite(depth),label);
     function check(face,right,width){
       const inward=face.clone().negate();
