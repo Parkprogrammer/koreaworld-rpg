@@ -29,14 +29,6 @@ Sources viewed 2026-12-16. Photographs used for visual checks only.
 - https://commons.wikimedia.org/wiki/File:Heavy_snow_in_Seoul,_4_Jan._2010_-_the_road.jpg
   2010-01-04 view from east. Paired east recesses, square accents and roof title.
 
-- Esri World Imagery, tile level 19, viewed 2026-12-23. Long dark slits run down
-  a plain west wall, about 5.6 m apart. A pale roof with a shallow ridge fills
-  the southeast half of the plan, planting follows the north and west edges and
-  the plant yard sits at the southwest corner. Roof heights are estimates.
-
-The game mesh has a plain 15.2 m square, 3 m high block in the middle of the
-roof. The north end of the pale hall is lengthened to enclose it.
-
 Approximate dimensions and facade. A solid game chunk fills the real corner
 recess, so the lift wraps its outside edge under an extended soffit. No interior.
 Rear, west, fine mullion pitch, light levels and lighting patterns are estimates.
@@ -47,7 +39,6 @@ No photographic textures or corporate emblems.
 """
 import json
 from math import cos, hypot, pi, sin
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -64,9 +55,6 @@ from station_coex import Layer, UV, SIZE
 stone = Layer('Sinchon_porcelain', .57, .09)
 light = Layer('Sinchon_glow', .26, .24, 1)
 W, H = 512, 1024
-FONT = os.environ.get('KO_FONT', '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc')
-FACE = 1 if FONT.endswith('.ttc') else 0
-ROOF = 57
 TOP, CUT, LIFT = 54.87, 52.68, 47.32
 
 
@@ -320,7 +308,7 @@ def atlas():
             rect(a,y+16,18,2,'181919' if i else '365260')
 
     # Plain text in Noto Sans CJK (SIL OFL 1.1), with no brand glyphs.
-    font = ImageFont.truetype(FONT,45,index=FACE)
+    font = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',45,index=1)
     d.fontmode='1'
     for i,key in enumerate(['name','nameLit']):
         x=256*i
@@ -331,7 +319,7 @@ def atlas():
         d.text((x+128,748),'신촌백화점',font=font,anchor='mm',fill='#ffe4b3' if i else '#333941')
 
     # Entrance inscription over the recessed door line.
-    font = ImageFont.truetype(FONT,17,index=FACE)
+    font = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',17,index=1)
     tile('branch',389,81,111,27)
     rect(386,77,120,34,'201e25')
     d.text((445,95),'신 촌 점',font=font,anchor='mm',fill='#f2dfc2')
@@ -395,12 +383,6 @@ def atlas():
         x,y = 82+(j%8)*53,960+(j//8)*32
         rect(x,y,53,32,tone)
         tile(key,x+26,y+16,1,1)
-    # Roof finishes in the free strip beside the service grilles.
-    for j,(key,tone) in enumerate(dict(lawn='6f7d50',leaf='4c5f3c',leafy='5f7246',deck='a19b8f',
-                                       sheet='bfbcb2',seam='a5a298').items()):
-        x,y = 312+j*32,908
-        rect(x,y,32,40,tone)
-        tile(key,x+16,y+20,1,1)
     return image.quantize(colors=160,dither=Image.Dither.NONE)
 
 
@@ -433,14 +415,15 @@ class Edge:
     def shelf(self,l,r,y,d,e,up,key,night=None,uv=None):
         self.panel([(l,y,d),(r,y,d),(r,y,e),(l,y,e)],(0,up,0),key,night,uv)
 
-    def frame(self,l,r,b,t,d,e,key,night=None,uv=None):
+    def frame(self,l,r,b,t,d,e,key,night=None,uv=None,*,lid=True):
         self.wall(l,r,b,t,e,key,night,uv)
         if e-d<.19:
             return
         self.side(l,b,t,d,e,-1,'reveal')
         self.side(r,b,t,d,e,1,'reveal')
         self.shelf(l,r,b,d,e,-1,'black')
-        self.shelf(l,r,t,d,e,1,'nickel')
+        if lid:
+            self.shelf(l,r,t,d,e,1,'nickel')
 
     def curve(self,start,end,b,t,key,night=None,uv=None):
         a,d=start
@@ -528,21 +511,6 @@ def strip(f,x,b,t,w=1.32):
         f.curve((a,d),(c,e),b+.03,t-.03,'blade','bladeLit',uvrect(i*.5,(i+1)*.5))
 
 
-def slit(f,x,b,t,w=.92):
-    """Narrow dark window behind a stone lined reveal, with a pressed metal sill."""
-    l,r=x-w/2,x+w/2
-    f.wall(l,r,b,t,.37,'deep')
-    f.wall(x-.05,x+.05,b,t,.42,'rail')
-    for y in range(int(b/4.4)+1,int(t/4.4)+1):
-        f.wall(l,r,y*4.4-.16,y*4.4+.16,.40,'rail')
-    for a,sign in ((l-.2,-1),(r,1)):
-        f.wall(a,a+.2,b-.2,t+.2,.56,'highlight')
-        f.side(a,b-.2,t+.2,.35,.56,-1,'shade')
-        f.side(a+.2,b-.2,t+.2,.35,.56,1,'shade')
-    f.frame(l-.25,r+.25,b-.32,b,.35,.66,'lip')
-    f.frame(l-.2,r+.2,t,t+.2,.35,.56,'highlight')
-
-
 def restaurants(f):
     # 16, 12 and 8 panes. The central eight are bowed in plan, including
     # the opaque courses that run between the tiers of glazing.
@@ -578,12 +546,6 @@ def restaurants(f):
             if outer:
                 f.panel([(l,lo-h,.34),(r,lo-h,.34),(r,lo-h,e),(l,lo-h,d)],
                         (0,-1,0),'shade')
-        for j in range(1,num):
-            u=(j/num-.5)*2*radius
-            d=arc(u)
-            f.wall(x0+u-.045,x0+u+.045,lo,hi,d-.03,'silver')
-            f.side(x0+u-.045,lo,hi,d-.14,d-.03,-1,'rail')
-            f.side(x0+u+.045,lo,hi,d-.14,d-.03,1,'rail')
         for sign in [-1,1]:
             x=x0+sign*radius
             a,b=sorted([x,x+sign*.84])
@@ -637,19 +599,22 @@ def portal(f):
         f.wall(x-.052,x+.052,b,9.95,.96,'rail')
     # The square inner lintel projects over the existing row of shop doors.
     # Keep the whole shop canvas visible up to 3.36 m above the landmark origin.
+    # Both jambs meet the lighted soffit below and one sill above.
     for x in (13.79,29.36):
-        f.frame(x,x+3.95,b,7.97,.87,1.72,'entry',uv=uvrect(0,.5,0,.58))
+        f.wall(x,x+3.95,b-.03,7.97,1.72,'entry',uv=uvrect(0,.5,0,.58))
+        f.side(x,b-.03,7.97,.84,1.72,-1,'reveal')
+        f.side(x+3.95,b-.03,7.97,.84,1.72,1,'reveal')
     for i in range(2):
         x=17.74+i*5.81
         f.wall(x,x+5.81,4.51,7.97,1.72,'entry',uv=uvrect(0,.75,.5,1))
         f.shelf(x,x+5.81,4.51,.03,1.72,-1,'soffit','spots')
-    f.shelf(17.74,29.36,7.97,.86,1.72,1,'nickel')
+    f.shelf(13.79,33.31,7.97,.84,1.72,1,'nickel')
     f.wall(17.74,29.36,3.46,4.51,1.48,'deep')
     for x in (17.74,23.55):
         f.shelf(x,x+5.81,3.46,.06,1.49,-1,'soffit','spots')
     for x in (13.79,29.36):
         f.wall(x,x+3.95,b+.01,b+.17,1.75,'bronze')
-        f.shelf(x,x+3.95,b-.03,.09,1.74,-1,'soffit','spots')
+        f.shelf(x,x+3.95,b-.03,.09,1.72,-1,'soffit','spots')
     f.wall(17.92,29.18,3.54,3.62,1.51,'lamp','amber')
     f.wall(21.88,25.22,3.66,4.42,1.53,'branch','branch')
     for x in (17.79,29.14):
@@ -685,7 +650,11 @@ def corner(f,east):
         section=(p,q,a) if a==b else (p,q,b,a)
         for y,k in [(LIFT,-1),(TOP,1)]:
             f.panel([(x,y,d) for x,d in section],(0,k,0),'reveal' if k<0 else 'shade')
+    # Join the soffit to the two walls, following the curved bronze jambs.
+    # A fixed inner radius leaves a view up to the roof on either side.
+    wings=[]
     for side in (False,True):
+        wing=[]
         def pair(x,d):
             return (R+d,-x) if side else (R-x,d)
 
@@ -698,13 +667,13 @@ def corner(f,east):
         # Narrow vertical glass behind a rounded, cream-clad jamb.
         section((3.52,.42),(7.24,.42),4.9,LIFT,'drum','cab',uvrect(0,.15))
         for x,r,depth in [(4.39,.74,.69),(7.06,.46,.50)]:
-            for i in range(5):
-                a=pi*i/5
-                b=pi*(i+1)/5
-                p=(x-r*cos(a),.43+depth*sin(a))
-                q=(x-r*cos(b),.43+depth*sin(b))
-                section(p,q,4.89,6.36,'bronze')
+            curve=[(x-r*cos(i*pi/5),.43+depth*sin(i*pi/5)) for i in range(6)]
+            wing.append((pair(x,.34),[pair(*p) for p in curve]))
+            for p,q in zip(curve,curve[1:]):
+                section(p,q,4.90,6.36,'bronze')
                 section(p,q,6.36,LIFT,'tile',uv=uvrect(.003,.011,0,.70))
+
+        wings.append((*wing,pair(curve[-1][0],.34)))
 
     # The solid game shell passes behind the 45 degree point of the arc.
     # Keep radial clearance above the quantization tolerance.
@@ -719,18 +688,23 @@ def corner(f,east):
         f.curve(p,q,4.90,LIFT,'drum','cab',uvrect(i/steps,(i+1)/steps))
         u,v=drum(a,3.13),drum(b,3.13)
         f.curve(u,v,4.90,5.33,'bronze')
-        for k in range(1,10):
-            y=5.33+k*(LIFT-5.33)/10
-            f.curve(u,v,y-.09,y+.09,'silver')
-            f.panel([(m,y-.09,d) for m,d in (u,v,q,p)],(0,-1,0),'rail')
-        if i%2:
-            c,e=drum(a-.013,3.12),drum(a+.013,3.12)
-            f.curve(c,e,5.33,LIFT,'rail')
-        f.panel([(x,4.90,d) for x,d in (u,v,drum(b,2.50),drum(a,2.50))],(0,-1,0),'reveal')
+        f.panel([(x,5.33,d) for x,d in (u,v,q,p)],(0,1,0),'reveal')
+    arc=[drum(-.70+(pi/2+1.4)*i/steps,3.13) for i in range(steps+1)]
+    # Fan each round end from its own rear point, avoiding long slivers
+    # between the collinear backs when positions are quantized.
+    def soffit(center,chain):
+        for p,q in zip(chain,chain[1:]):
+            f.panel([(x,4.90,d) for x,d in (center,p,q)],(0,-1,0),'reveal')
+    inner=(R+.34,.34)
+    soffit(inner,arc)
+    for end,((a,first),(b,last),tip) in zip((arc[0],arc[-1]),wings):
+        # The first short facet begins behind the drum rim.
+        soffit(a,[inner,end,*first[1:],last[0],b])
+        soffit(b,[*last,tip])
     # One pier aligned to the first division of the eight live shop cells.
     east.frame(4.38,4.60,0,4.92,.01,.24,'bronze')
-    f.frame(R-4.66,R-4.12,3.47,4.90,.36,.84,'bronze')
-    f.frame(R-7.23,R-6.90,3.47,4.90,.36,.77,'bronze')
+    f.frame(R-4.66,R-4.12,3.47,4.90,.36,.84,'bronze',lid=False)
+    f.frame(R-7.23,R-6.90,3.47,4.90,.36,.77,'bronze',lid=False)
     f.frame(R-6.89,R-4.67,3.47,4.90,.36,.53,'rail')
     east.wall(4.40,4.45,.24,4.81,.259,'nickel')
     east.wall(.81,7.15,53.13,54.57,1.61,'name','nameLit')
@@ -755,13 +729,7 @@ def other_faces(edges):
         f.wall(x-.63,x+.63,15,29.9,.44,'blade','bladeLit')
     # On the unobserved service side, repeat the same ceramic panel system.
     # Do not infer retail names or place office windows behind the sales floors.
-    # Slits measured along the plain west wall from the satellite picture.
-    for i,places in ((24,((.25,27,43),(.49,8.4,43),(.63,8.4,43),(.79,14.6,43))),
-                     (1,((.11,8.4,43),(.33,8.4,43),(.55,8.4,43),(.77,8.4,43),(.93,8.4,43)))):
-        f=edges[i]
-        for at,lo,hi in places:
-            slit(f,f.w*at,max(lo,14.6) if i==24 else lo,hi)
-    for i in (19,):
+    for i in (1,19,24):
         f=edges[i]
         for x in [f.w*.15,f.w*.85]:
             f.wall(x-1.65,x+1.65,37.58,50.34,.39,'squares')
@@ -771,125 +739,6 @@ def other_faces(edges):
     for i in (0,15,16,18,25,26):
         f=edges[i]
         f.wall(.42,f.w-.41,39.2,48.72,.44,'pair')
-
-
-def put(pts,normal,key):
-    stone.panel(pts,Vector(normal),key,None,None)
-
-
-def flat(pts,y,key):
-    for i in range(1,len(pts)-1,2):
-        q=[pts[0]]+pts[i:i+3]
-        put([(x,y,z) for x,z in q],(0,1,0),key)
-
-
-def solid(pts,y,h,key,top=None):
-    """Upright convex prism on the roof, open below."""
-    cx,cz=(sum(p[i] for p in pts)/len(pts) for i in (0,1))
-    for (a,b),(c,d) in zip(pts,pts[1:]+pts[:1]):
-        n=(d-b,0,a-c)
-        if n[0]*(a-cx)+n[2]*(b-cz)<0:
-            n=(b-d,0,c-a)
-        put([(a,y,b),(c,y,d),(c,h,d),(a,h,b)],n,key)
-    if top:
-        flat(pts,h,top)
-
-
-def tree(x,z,r,h,y,key):
-    lo=[(x+r*.8*cos(k*pi/2.5+x),z+r*.8*sin(k*pi/2.5+x)) for k in range(5)]
-    hi=[(x+r*cos(k*pi/2.5+x),z+r*sin(k*pi/2.5+x)) for k in range(5)]
-    for k in range(5):
-        j=(k+1)%5
-        n=(lo[k][0]+lo[j][0]-2*x,.2,lo[k][1]+lo[j][1]-2*z)
-        put([(lo[k][0],y+h*.2,lo[k][1]),(lo[j][0],y+h*.2,lo[j][1]),
-             (hi[j][0],y+h*.6,hi[j][1]),(hi[k][0],y+h*.6,hi[k][1])],n,'leaf')
-        put([(hi[k][0],y+h*.6,hi[k][1]),(hi[j][0],y+h*.6,hi[j][1]),(x,y+h,z)],(n[0],2,n[2]),key)
-
-
-def roof(pts):
-    ring=[p for i,p in enumerate(pts) if hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1])>1.3]
-    edges=[Edge(a,b) for a,b in zip(ring,ring[1:]+ring[:1])]
-    inner=[]
-    for i,f in enumerate(edges):
-        # Bisect neighbouring walls half a metre inside the outer face.
-        g=edges[i-1]
-        n=(-f.s-g.s,f.c+g.c)
-        k=.5/(1+f.s*g.s+f.c*g.c)
-        inner.append((ring[i][0]-n[0]*k,ring[i][1]-n[1]*k))
-    for i,f in enumerate(edges):
-        j=(i+1)%len(edges)
-        f.wall(0,f.w,ROOF,ROOF+1.5,.02,'shell')
-        a,b=inner[i],inner[j]
-        put([(a[0],ROOF,a[1]),(b[0],ROOF,b[1]),(b[0],ROOF+1.5,b[1]),(a[0],ROOF+1.5,a[1])],
-            (f.s,0,-f.c),'lip')
-        c,d=f.pt(0,0,.02),f.pt(f.w,0,.02)
-        put([(c[0],ROOF+1.5,c[2]),(d[0],ROOF+1.5,d[2]),(b[0],ROOF+1.5,b[1]),(a[0],ROOF+1.5,a[1])],
-            (0,1,0),'highlight')
-    # Building axes: s runs east-southeast across the plan, t south-southwest.
-    S,T=(.903,.430),(-.430,.903)
-    def at(s,t):
-        return (s*S[0]+t*T[0],s*S[1]+t*T[1])
-
-    def box(s,t,w,d):
-        return [at(s-w/2,t-d/2),at(s+w/2,t-d/2),at(s+w/2,t+d/2),at(s-w/2,t+d/2)]
-
-    y=ROOF+.12
-    flat([at(-25,-7),at(26.6,-7),at(26.6,40.2),at(-25,40.2)],y,'deck')
-    flat([at(-23.5,-29),at(8,-29),at(20,-19),at(20,-7),at(-23.5,-7)],y,'deck')
-    # Pale metal hall with a shallow ridge down its length and standing seams.
-    l,r,n,e=-10.6,18.2,-10.8,38.6
-    eave,ridge,m=ROOF+4.9,ROOF+6.1,(l+r)/2
-    solid(box(m,(n+e)/2,r-l,e-n),ROOF,eave,'shell')
-    for side,x in ((-1,l-.35),(1,r+.35)):
-        a,b,c,d=at(x,n-.35),at(x,e+.35),at(m,e+.35),at(m,n-.35)
-        up=(side*S[0]*.08,1,side*S[1]*.08)
-        put([(a[0],eave,a[1]),(b[0],eave,b[1]),(c[0],ridge,c[1]),(d[0],ridge,d[1])],up,'sheet')
-        for k in range(1,17):
-            t=n+k*(e-n)/17
-            a,b,c,d=at(x,t-.05),at(x,t+.05),at(m,t+.05),at(m,t-.05)
-            put([(q[0],h+.05,q[1]) for q,h in ((a,eave),(b,eave),(c,ridge),(d,ridge))],up,'seam')
-        a,b=at(x,n-.35),at(x,e+.35)
-        put([(a[0],eave-.45,a[1]),(b[0],eave-.45,b[1]),(b[0],eave,b[1]),(a[0],eave,a[1])],
-            (side*S[0],0,side*S[1]),'lip')
-    for t,sign in ((n-.35,-1),(e+.35,1)):
-        a,b,c=at(l-.35,t),at(r+.35,t),at(m,t)
-        put([(a[0],eave-.45,a[1]),(b[0],eave-.45,b[1]),(b[0],eave,b[1]),(a[0],eave,a[1])],
-            (sign*T[0],0,sign*T[1]),'lip')
-        put([(a[0],eave,a[1]),(b[0],eave,b[1]),(c[0],ridge,c[1])],(sign*T[0],0,sign*T[1]),'shell')
-    # Terrace doors and louvres along the garden sides of the hall.
-    west=Edge(at(l,n),at(l,e))
-    north=Edge(at(r,n),at(l,n))
-    for f,count in ((west,9),(north,5)):
-        for k in range(count):
-            x=(k+.5)*f.w/count
-            f.wall(x-1.7,x+1.7,ROOF+.3,ROOF+3.3,.06,'dark' if k%4 else 'vent')
-            for u in (-1.7,0,1.7):
-                f.wall(x+u-.06,x+u+.06,ROOF+.2,ROOF+3.4,.12,'silver')
-            f.wall(x-1.8,x+1.8,ROOF+3.3,ROOF+3.5,.3,'silver')
-    # Planted border on the north and west, paths left between bed and hall.
-    for q in (box(-20.4,-3,4.4,44),box(-4,-26.3,27,4.2),box(-3,-16.5,14,4.4)):
-        solid(q,ROOF,ROOF+.62,'lip','lawn')
-    for k in range(14):
-        a=at(-20.4+.8*(k%3-1),-22.5+k*3.1)
-        tree(*a,1.35+.3*(k*2%3),2.5+.6*(k*5%4),ROOF+.5,'leafy' if k%3 else 'lawn')
-    for k in range(9):
-        a=at(-15.5+k*2.9,-26.3+.5*(k%2))
-        tree(*a,1.3+.3*(k%3),2.4+.55*(k*3%4),ROOF+.5,'leafy' if k%4 else 'lawn')
-    for k in range(5):
-        a=at(-8.5+k*2.7,-16.5)
-        tree(*a,1.1+.2*(k%2),2.0+.5*(k%3),ROOF+.5,'leafy')
-    # Skylight monitors, then the open plant yard at the southwest corner.
-    for k in range(3):
-        solid(box(-15.2,3+k*5.4,4.2,3.6),ROOF,ROOF+1.5,'silver','glass0')
-    for k in range(6):
-        s,t=-20+4.0*(k%2),24+5.4*(k//2)
-        h=ROOF+2.6+.4*(k%3)
-        solid(box(s,t,3.1,4.2),ROOF+.3,h,'vent','nickel')
-        for u in (-1.02,1.02):
-            c=at(s,t+u)
-            solid([(c[0]+.85*cos(v*pi/4),c[1]+.85*sin(v*pi/4)) for v in range(8)],h,h+.35,'silver','deep')
-    solid(box(-17.9,38.4,9.4,2.4),ROOF,ROOF+3.1,'shell','nickel')
-    solid(box(-13.1,30,.6,15),ROOF+.5,ROOF+1.1,'nickel','silver')
 
 
 def smooth_bends(mesh):
@@ -920,7 +769,6 @@ def build(out):
     portal(edges[5])
     corner(edges[5],edges[6])
     other_faces(edges)
-    roof(pts)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         path=Path(tmp)/'Sinchon.png'
         image.save(path,optimize=True)
@@ -928,9 +776,6 @@ def build(out):
         for layer in (stone,light):
             layer.build(tex)
             smooth_bends(bpy.data.meshes[layer.name])
-        # Keep the opaque cladding first whichever way this Blender sorts its objects.
-        for i,layer in enumerate((stone,light)):
-            bpy.data.objects[layer.name].name=str(i)+'_'+layer.name
         tex.pack()
         bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_yup=True,
                                   export_animations=False,export_cameras=False,export_lights=False)
