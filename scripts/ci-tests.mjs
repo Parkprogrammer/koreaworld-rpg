@@ -188,7 +188,7 @@ const shared = new Map(Object.entries({
   'src/shell-pool.js': ['heap-audit', 'stream-shell-prepare'],
   'src/chunk-worker.js': ['worker-geometry-check', 'phone-memory', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station',
     // Shop fronts and signs beside modelled buildings.
-    'real-shops', 'sowol', 'seoul-city-tower', 'seoul-station-plaza', 'station-facades'],
+    'real-shops', 'sowol', 'seoul-city-tower', 'seoul-station-plaza', 'station-facades', 'west-facade-clearance'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
@@ -276,6 +276,8 @@ const owners = [
   [/^(?:data\/shaders\/traffic-meta\/|public\/data\/traffic-meta\.json$)/, ['regional-share-cars', 'share-stripe-sides']],
   // The module test lists every import between these files, so a new one must run it.
   [/^public\/app-ext\/[^/]+\.js$/, ['app-ext-modules']],
+  // Which houses open as shops decides whether a modelled building gets a second front.
+  [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
   [/^(?:public\/app-ext\/earcut\.js|src\/korea-stream-deps\.js|package-lock\.json)$/, ['earcut-copy', 'korea-stream', 'app-ext-modules']],
   [/^(?:index\.html|scripts\/vite-public-modules\.mjs)$/, ['module-versions', 'server-faults']],
