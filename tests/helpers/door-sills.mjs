@@ -7,7 +7,7 @@ import {heightAt} from '../../scripts/bake-props.mjs';
 
 const {meta}=JSON.parse(readFileSync('public/data/landmarks-meta.json'));
 
-export function checkSills(sites,site,point,ray,count=1){
+export function checkSills(sites,site,point,ray,count=1,centres=[0]){
   const [id]=[...sites].find(([,s])=>s===site);
   const {coll}=meta.find(t=>t.id===id);
   const entrances=coll.filter(t=>{
@@ -21,8 +21,9 @@ export function checkSills(sites,site,point,ray,count=1){
     const [a,,q,r]=pts.map(p=>point(...p));
     const centre=r.clone().lerp(q,.5);
     const inward=a.sub(r).normalize(),along=q.sub(r).normalize();
-    for(const side of [-1,1])for(const x of [.12,.29,.46,.62,.77,.91]){
-      const wall=centre.clone().addScaledVector(along,side*x);
+    for(const offset of centres)for(const side of [-1,1])for(const x of [.12,.29,.46,.62,.77,.91]){
+      const u=offset+side*x;
+      const wall=centre.clone().addScaledVector(along,u);
       const plate=wall.clone().addScaledVector(inward,-.035);
       const grade=heightAt(plate.x,plate.z);
       assert.ok(centre.y+low<grade,id+' collision starts above grade');
@@ -32,7 +33,7 @@ export function checkSills(sites,site,point,ray,count=1){
         const start=wall.clone().addScaledVector(inward,-1).setY(grade+y);
         const hit=ray(start,inward);
         const gap=Math.hypot(hit.x-plane.x,hit.z-plane.z);
-        assert.ok(gap<.009,id+' at '+side*x+' m, height '+y+' m, error '+gap);
+        assert.ok(gap<.009,id+' at '+u+' m, height '+y+' m, error '+gap);
       }
     }
   }

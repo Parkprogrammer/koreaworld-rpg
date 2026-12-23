@@ -34,7 +34,7 @@ assert.deepEqual(FORMAT.bc.gl, [0x8E8D, 0x8DBD]); assert.deepEqual(FORMAT.astc.g
   for (let i = 0; i < hair.length; i += 4) assert(hair[i] === want[i] && hair[i + 1] === want[i + 3] && hair[i + 3] === 255); assert(noise('bc', 'pair', hair, (b, o) => { const x = bc4(b, o), y = bc4(b, o + 8); return x.map((v, i) => [v, y[i]]); }, 2) > 42, 'hair keeps its strands');
 }
 { const h = half(cloth, S, S, false); assert.equal(h.w, 32); assert.equal(half(new Uint8ClampedArray(8).fill(9), 2, 1).h, 1); assert(Math.abs(h.data[0] - (cloth[0] + cloth[4] + cloth[S * 4] + cloth[S * 4 + 4]) / 4) <= 1); }
-for (const [n, u] of [['jeans-f-c', 'colour'], ['jeans-f-n', 'slope'], ['strand', 'pair'], ['hairline', 'pair'], ['close', 'mask'], ['weave-knit', 'mask'], ['skin-f', 'colour']]) assert.equal(useOf(n), u, n);
+for (const [n, u] of [['jeans-f-c', 'colour'], ['jeans-f-n', 'slope'], ['strand', 'pair'], ['hairline', 'pair'], ['close', 'colour'], ['eye', 'colour'], ['marks', 'colour'], ['weave-knit', 'mask'], ['skin-f', 'colour']]) assert.equal(useOf(n), u, n);
 
 // ---- packs: whatever order and folding the writer picks, the reader gives the same numbers back
 const buffer = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
