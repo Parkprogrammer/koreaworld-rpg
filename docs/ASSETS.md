@@ -365,9 +365,9 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 
 ## Street sounds / 거리 소리
 
-`public/sfx/street/` holds field recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/street/LICENSE.txt`). They were mixed to mono, cut, filtered, levelled and folded into loops with `scripts/sfx/build_street_sounds.py`, 692 KB in all, and each is requested only when it is first needed with the Sound effects setting on.
+`public/sfx/street/` holds field recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/street/LICENSE.txt`). They were mixed to mono, cut, filtered, levelled and folded into loops with `scripts/sfx/build_street_sounds.py`, 892 KB in all, and each is requested only when it is first needed with the Sound effects setting on.
 
-`public/sfx/street/`는 Freesound에 CC0 또는 CC BY로 공개되고 [FSD50K 데이터셋](https://zenodo.org/records/4060432)이 다시 배포하는 현장 녹음입니다. 파일마다 원본의 라이선스를 그대로 따릅니다(`public/sfx/street/LICENSE.txt`에도 적음). `scripts/sfx/build_street_sounds.py`로 모노로 섞고 자르고 거르고 크기를 고르게 한 뒤 고리로 이었습니다. 모두 692 KB이고 효과음 설정이 켜져 있을 때 처음 필요한 순간에만 받습니다.
+`public/sfx/street/`는 Freesound에 CC0 또는 CC BY로 공개되고 [FSD50K 데이터셋](https://zenodo.org/records/4060432)이 다시 배포하는 현장 녹음입니다. 파일마다 원본의 라이선스를 그대로 따릅니다(`public/sfx/street/LICENSE.txt`에도 적음). `scripts/sfx/build_street_sounds.py`로 모노로 섞고 자르고 거르고 크기를 고르게 한 뒤 고리로 이었습니다. 모두 892 KB이고 효과음 설정이 켜져 있을 때 처음 필요한 순간에만 받습니다.
 
 | File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
 | --- | --- | --- | --- | --- |
@@ -384,14 +384,27 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `shore.mp3` | [Water Waves](https://freesound.org/s/364694/) | alegemaate | CC0 | river and sea shore / 강과 바다 물가 |
 | `stream.mp3` | [Bubble, murmur of small stream in Sweden, Spring (01)](https://freesound.org/s/394304/) | dankri2 | CC0 | small streams / 개울 |
 | `horn.mp3` | [0029 Horn](https://freesound.org/s/145577/) | bmoreno | CC BY 3.0 | second car horn, recorded in Seoul / 두 번째 경적, 서울 녹음 |
+| `market.mp3` | [Market 02 090430](https://freesound.org/s/72006/) | LG | CC BY 3.0 | traditional markets / 전통시장 |
+| `children.mp3` | [children1](https://freesound.org/s/190894/) | yacou | CC0 | school yards in breaks / 쉬는 시간 운동장 |
+| `metro_gate.mp3` | [0023 Metro_ticket](https://freesound.org/s/145528/) | bmoreno | CC BY 3.0 | metro entrances, recorded in Seoul / 지하철 출입구, 서울 녹음 |
+| `waterfall.mp3` | [torrential1](https://freesound.org/s/395105/) | AGC66 | CC0 | waterfalls / 폭포 |
+| `dog.mp3` | [0248 Dog_barking](https://freesound.org/s/155294/) | bmoreno | CC BY 3.0 | a dog in the alleys, recorded in Seoul / 골목의 개, 서울 녹음 |
 
 Crossing signals sound at the official positions of Seoul's acoustic pedestrian signals (`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), Seoul Metropolitan Government, file of 2026-05-28; 16,847 of its 21,451 rows have a position, the rest are left out, and points are rounded to 4 m). The tone is synthesized in `public/sfx/street-core.js` from the published description of the Korean signal: a cricket-like tone on an 800 to 900 Hz base, 1 s on and 0.5 s off through the green and flashing green, after a three-note start chime ([study of a standard sound](https://koreascience.kr/article/JAKO201121641925129.page)). The trill rate, timbre and chime pitches are estimates and the spoken guidance is left out. All Seoul units are push-button, and no count of presses was found, so the share of greens that sound (35% by day, 15% in the early morning and evening, none from 22:00 to 07:00) is an estimate. Other cities have no signal sound yet.
 
-Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover, so a waterfall has no sound of its own.
+Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover. Fountains and falls are heard where the game shows moving water (`public/app-ext/fountains.js`); other waterfalls are still silent.
+
+`public/sfx/street-places.js` holds what makes places differ. Buildings between the listener and a car, signal or fountain muffle it, and nearby walls, decks and tunnels echo; the strength of both is an estimate. Markets, school yards and metro entrances use the positions already in the game (Overture, OpenStreetMap), for now mostly in Seoul. Market hours, the school timetable (a common elementary one) and the hum of outdoor air conditioners in alleys, which is computed without a recording, are estimates.
+
+Outside Seoul no positions of acoustic signals were found, so junctions are picked by share: Sejong 74 %, Daegu 8 % and Ulsan 8 % in 2021 ([The Indigo](https://theindigo.co.kr/archives/25212)), and an estimated 28 % elsewhere (34 % nationwide, 66 % in Seoul). Within 14 m the device's own Korean speech voice says the standard message that the light is green, without the street name.
 
 횡단보도 소리는 서울시 음향신호기의 공식 위치에서 납니다(`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), 서울특별시, 2026-05-28 파일. 21,451행 가운데 위치가 있는 16,847행만 쓰고 4 m 단위로 반올림). 소리는 국내 신호기 설명대로 `public/sfx/street-core.js`에서 합성합니다. 시작음 세 음 뒤에 800 ~ 900 Hz 바탕의 귀뚜라미 같은 소리가 녹색과 녹색 점멸 동안 1초 울리고 0.5초 쉽니다([표준음 연구](https://koreascience.kr/article/JAKO201121641925129.page)). 떨림 빠르기, 음색, 시작음 높이는 추정이고 음성 안내는 넣지 않았습니다. 서울 신호기는 모두 버튼식인데 누르는 횟수 자료를 찾지 못해, 울리는 비율(낮 35%, 이른 아침과 저녁 15%, 22시 ~ 7시 없음)은 추정입니다. 다른 도시에는 아직 신호음이 없습니다.
 
-차는 한 번에 여섯 대(터치 기기는 네 대)까지 들립니다. 타이어와 엔진 크기, 시각별 먼 도로 소음, 새와 곤충의 철, 가게 문이 열리는 빈도는 추정입니다. 강과 개울 소리는 지표 피복의 물에서 얻으므로 폭포는 따로 소리가 없습니다.
+차는 한 번에 여섯 대(터치 기기는 네 대)까지 들립니다. 타이어와 엔진 크기, 시각별 먼 도로 소음, 새와 곤충의 철, 가게 문이 열리는 빈도는 추정입니다. 강과 개울 소리는 지표 피복의 물에서 얻습니다. 분수와 폭포는 게임에서 물이 움직이는 곳(`public/app-ext/fountains.js`)에서 들리고, 그 밖의 폭포는 아직 소리가 없습니다.
+
+장소마다 다른 소리는 `public/sfx/street-places.js`에 있습니다. 듣는 사람과 차, 신호기, 분수 사이의 건물은 소리를 가리고, 가까운 벽과 고가 밑, 터널은 소리를 되울립니다. 두 정도는 모두 추정입니다. 시장, 학교 운동장, 지하철 출입구는 게임에 이미 있는 위치(Overture, OpenStreetMap)를 쓰며 지금은 대부분 서울입니다. 시장이 붐비는 시각, 학교 시간표(흔한 초등학교 시간표), 녹음 없이 계산한 골목 실외기 소리는 추정입니다.
+
+서울 밖 음향신호기는 위치 자료를 찾지 못해 설치율로 교차로를 고릅니다. 2021년 세종 74 %, 대구 8 %, 울산 8 %([더인디고](https://theindigo.co.kr/archives/25212))이고 나머지는 28 %로 추정했습니다(전국 34 %, 서울 66 %). 14 m 안에서는 기기의 한국어 음성이 길 이름을 뺀 표준 안내 문장으로 녹색불을 알립니다.
 
 ## Characters
 
@@ -905,6 +918,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |
 | School and pitch ground (dirt, turf, plants, paved) | Copernicus Sentinel-2 L2A 2024 to 2025, classified by scripts/build-korea-school-grounds.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
+| Planted ground of Seoul apartment estates (seoul-estate-green.bin; single trees and beds are estimates) | Copernicus Sentinel-2 L2A 2025 to 2026, estate outlines from OpenStreetMap through Overture Maps 2026-12-16, scripts/build-estate-green.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data), ODbL 1.0 |
 | Size of the large cruise ship (`public/traffic-ext/cruise-plan.js`: length 347.1 m, beam 41.4 m, draught 8.8 m, order of the decks) | Published figures of a cruise ship class of about 169,000 GT. The model, rooms and furniture are original KO-OP geometry (CC-BY-SA-4.0). Deck heights, room sizes and colours are estimates. The three models of the outside (detailed, normal, far), the wave pattern and the name KO-OP on the hull are the project's own. No name, logo or livery of an operator is used | public facts |
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |
