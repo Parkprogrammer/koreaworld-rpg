@@ -2,19 +2,21 @@
 // One ship of 347 m with 13 decks you can walk: ./cruise-plan.js (measures), ./cruise-hull.js (outside), ./cruise-rooms.js (inside).
 // globalThis.__game.cruise = { pose(x, z, yaw), hide(), home(), spec, ... }: whoever runs the harbour puts it where it belongs, bow towards
 //   (sin yaw, cos yaw), as often as wanted; passengers on board move along. Until then it lies at BERTH, shown only where the game draws sea.
-// Draw calls: 3 from afar (ship, arm, capsule), up to 7 close by (hull, rails, deck gear, closed doors), on board 1 to 9 for the rooms round
+// Three models of the outside: far beyond NEAR, normal, and a detailed one within DETAIL m where the graphics setting is above low (fineOn). The
+//   chairs, posts and lamps of the balconies (./cruise-details.js) come within SMALL m, only for the side you can see.
+// Draw calls: 3 from afar (ship, arm, capsule), up to 9 close by (hull, glass, deck gear, closed doors, small things), on board 1 to 9 for the rooms round
 //   you and their glass (roomsAt). Nothing is loaded before you come within SEE m, the rooms within NEAR m. Solids: closed blocks (moving-solids.js) until you are beside or on the ship,
 //   then only the parts of the rooms within REACH m along the ship and a few decks up and down.
 // Simplified (estimates): most cabins stay closed, machinery and crew decks are not built, people are about is a guess by hour,
 //   the arm of the observation capsule moves faster than a real one, and the lifts take you to a deck at once.
-import { litAt } from './boat-geometry.js';
-import { cruiseMaterial } from './cruise-material.js';
+import { fineOn, litAt } from './boat-geometry.js';
+import { cruiseMaterial, screenMaterial } from './cruise-material.js';
 import { cabinGeo, glassGeo } from './coastal-ferry-cabin.js';
 import { SHAPES, solidsOf } from './moving-solids.js';
 import { L, HB, WING, DRAUGHT, Y, CABINS, CORES, DOORS, ARM, deckAt } from './cruise-plan.js';
 const { hypot, sin, cos, atan2, abs, min, max, floor, PI } = Math;
 
-export const SEE = 6000, NEAR = 900, FINE = 320, BESIDE = 45, REACH = 34;
+export const SEE = 6000, NEAR = 900, FINE = 320, DETAIL = 220, SMALL = 110, BESIDE = 45, REACH = 34;
 /** Busan, the cruise terminal of Yeongdo, as in public/harbours/ports.js, which moves the ship as soon as it runs */
 export const BERTH = { x: 185550, z: 275865, yaw: -2.6512 };
 export const FLOORS = [[15, '전망 갑판, 전망 캡슐'], [14, '수영장, 뷔페, 체육관'], [13, '객실'], [12, '객실, 조타실'], [11, '객실'], [10, '객실'], [9, '객실'], [8, '객실'], [7, '객실'], [6, '객실'], [5, '산책 갑판, 유리 라운지'], [4, '상점가, 뮤직홀, 극장'], [3, '승선 로비, 식당, 오락실']];
@@ -59,27 +61,30 @@ const load = what => new Promise((ok, no) => {
 
 export function createCruiseShip({ THREE, scene, fetchModel = load }) {
   const G = () => globalThis.__game, tr = s => globalThis.__i18n?.tr?.(s) ?? s, say = s => G()?.toast?.(tr(s));
-  const mat = cruiseMaterial(THREE), pane = new THREE.MeshBasicMaterial({ color: 0x2b3a42, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+  const mat = cruiseMaterial(THREE), screen = screenMaterial(THREE), pane = new THREE.MeshBasicMaterial({ color: 0x2b3a42, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   const root = new THREE.Group(), V = new THREE.Vector3(); root.name = 'cruise-ship'; root.visible = false; scene.add(root);
-  let at = { ...BERTH }, own = true, hidden = false, sea = 0, tSea = 0, dead = false, far = null, ship = null; const asked = {};
+  let at = { ...BERTH }, own = true, hidden = false, sea = 0, tSea = 0, dead = false, far = null, ship = null, fine = null; const asked = {};
   const M = {}; // meshes drawn now, by name
 
   // ── drawing ──
   const mesh = (name, geo, m = mat, y = 0) => { const o = new THREE.Mesh(geo, m); o.name = 'cruise-' + name; o.position.y = y; if (m === mat) o.receiveShadow = true; else o.renderOrder = 2; root.add(o); return o; };
   const drop = k => { const o = M[k]; if (!o) return; for (const m of o.list) root.remove(m); for (const g of o.geo) g.dispose(); delete M[k]; };
-  const make = (k, D, glass, heights = [0]) => {
-    const g = D && cabinGeo(THREE, D), w = glass?.length ? glassGeo(THREE, glass) : null, o = M[k] = { geo: [g, w].filter(Boolean), list: [], main: null, heights, g, w }; lay(k, o, heights); return o;
+  const make = (k, D, glass, heights = [0], gm = pane) => {
+    const g = D && cabinGeo(THREE, D), w = glass?.length ? glassGeo(THREE, glass) : null, o = M[k] = { geo: [g, w].filter(Boolean), list: [], main: null, heights, g, w, gm }; lay(k, o, heights); return o;
   };
   // the same rooms on several decks: one geometry, a mesh for each deck
-  const lay = (k, o, heights) => { for (const m of o.list) root.remove(m); o.heights = heights; o.list = heights.flatMap(y => [o.g && mesh(k, o.g, mat, y), o.w && mesh(k + '-glass', o.w, pane, y)].filter(Boolean)); o.main = o.list[0]; };
-  const want = (k, on, D, glass, heights) => { if (on && !M[k]) make(k, D(), glass?.(), heights); else if (!on && M[k]) drop(k); else if (on && heights && heights.join() !== M[k].heights.join()) lay(k, M[k], heights); return M[k]; };
+  const lay = (k, o, heights) => { for (const m of o.list) root.remove(m); o.heights = heights; o.list = heights.flatMap(y => [o.g && mesh(k, o.g, mat, y), o.w && mesh(k + '-glass', o.w, o.gm, y)].filter(Boolean)); o.main = o.list[0]; };
+  const want = (k, on, D, glass, heights, gm) => { if (on && !M[k]) make(k, D(), glass?.(), heights, gm); else if (!on && M[k]) drop(k); else if (on && heights && heights.join() !== M[k].heights.join()) lay(k, M[k], heights); return M[k]; };
   function draw(d, s, u, a) {
-    const near = ship && d < NEAR, fine = near && d < FINE, R = near && d < 70 ? roomsAt(s, u, a) : {}, below = !ride && abs(s) < HB - 1.8 && abs(a) < L / 2 && u > 5 && deckAt(u) <= 13 && deckAt(u) !== 5; // indoors: the open decks are out of sight
-    want('far', !near && far, () => far.far); want('hull', near, () => ship.hull); want('gear', fine && !below, () => ship.gear, () => ship.hullGlass);
-    want('arm', !below, () => (ship || far).arm); want('capsule', !below, () => (ship || far).capsule); want('capsule-glass', fine && !below, () => null, () => ship.capsuleGlass);
-    if (fine) for (const k of ['hull', 'gear', 'arm']) if (M[k]) M[k].main.castShadow = true;
+    const near = ship && d < NEAR, close = near && d < FINE, R = near && d < 70 ? roomsAt(s, u, a) : {}, below = !ride && abs(s) < HB - 1.8 && abs(a) < L / 2 && u > 5 && deckAt(u) <= 13 && deckAt(u) !== 5; // indoors: the open decks are out of sight
+    const best = near && fine && d < (M.fine ? DETAIL + 20 : DETAIL) && fineOn(scene), aboard = d === 0 && u > 5;
+    want('far', !near && far, () => far.far); want('hull', near && !best, () => ship.hull); want('fine', best, () => fine.hull);
+    want('gear', close && !below, () => ship.gear, () => ship.hullGlass, undefined, screen);
+    for (const k of [0, 1]) want('small-' + k, best && !below && d < SMALL && s * (k ? -1 : 1) > (aboard ? -3 : -HB), () => fine.sides[k]);
+    want('arm', !below, () => (ship || far).arm); want('capsule', !below, () => (ship || far).capsule); want('capsule-glass', close && !below, () => null, () => ship.capsuleGlass);
+    if (close) for (const k of ['hull', 'fine', 'gear', 'arm']) if (M[k]) M[k].main.castShadow = true;
     for (const k in ship?.rooms || {}) want('room-' + k, !!R[k], () => ship.rooms[k], () => ship.rooms[k].glass, R[k]);
-    const p = want('plugs', fine, () => ({ ...ship.plugs, i: ship.plugs.i.slice() }));
+    const p = want('plugs', close, () => ({ ...ship.plugs, i: ship.plugs.i.slice() }));
     if (p) { // doors stay closed where the room behind them is not drawn
       const open = g => (typeof g === 'number' ? R.cabins?.includes(Y[g]) : !!R[g]), key = ship.plugs.group.map(g => +open(g[2])).join('');
       if (p.key !== key) { p.key = key; const ix = p.g.index; for (const [i0, i1, k] of ship.plugs.group) for (let i = i0; i < i1; i++) ix.array[i] = open(k) ? 0 : ship.plugs.i[i]; ix.needsUpdate = true; }
@@ -169,7 +174,7 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
     for (const a of [0, 60, -60, 120, -120, 172, -172]) for (const s of [0, HB, -HB]) { const x = at.x + fx * a + fz * s, z = at.z + fz * a - fx * s; if (!S.hasTerrainAt(x, z)) return 0; if (g.coverAt(x, z) !== 3) return -1; }
     return 1;
   }
-  const ask = what => { if (asked[what]) return; asked[what] = true; fetchModel(what).then(D => { if (dead) return; if (what === 'far') far = D; else { ship = D; drop('arm'); drop('capsule'); } }).catch(e => console.warn('[cruise]', what, e)); };
+  const ask = what => { if (asked[what]) return; asked[what] = true; fetchModel(what).then(D => { if (dead) return; if (what === 'far') far = D; else if (what === 'fine') fine = D; else { ship = D; drop('arm'); drop('capsule'); } }).catch(e => console.warn('[cruise]', what, e)); };
   const local = P => { const dx = P.x - at.x, dz = P.z - at.z, x = sin(at.yaw), z = cos(at.yaw); return [dx * z - dz * x, P.y, dx * x + dz * z]; };
   const clear = () => { const S = solidsOf(); for (const b of [body, cap]) if (b) S?.remove(b); body = cap = open = null; spotsAt = null; people(false); shut(); if (ride) ride = null; };
 
@@ -187,7 +192,7 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
       if (own && !hidden) { tSea -= dt; if (tSea <= 0 && D < SEE) { tSea = 1.5; const v = afloat(); if (v) sea = v; } }
       const show = !hidden && D < SEE && (!own || sea > 0);
       if (!show) { if (root.visible) { root.visible = false; clear(); for (const k in M) drop(k); } return; }
-      ask('far'); const [s, u, a] = local(P), d = hypot(max(0, abs(s) - HB), max(0, abs(a) - L / 2), max(0, u - 62)); if (d < NEAR + 300) ask('ship');
+      ask('far'); const [s, u, a] = local(P), d = hypot(max(0, abs(s) - HB), max(0, abs(a) - L / 2), max(0, u - 62)); if (d < NEAR + 300) ask('ship'); if (ship && d < DETAIL + 200 && fineOn(scene)) ask('fine');
       if (!far && !ship) return; root.visible = true; mat.userData.lit.value = litAt(tod) * 0.85;
       const S = solidsOf(); root.position.set(at.x, 0, at.z); root.rotation.y = at.yaw; draw(d, s, u, a);
       const c = swing(dt);
@@ -197,7 +202,7 @@ export function createCruiseShip({ THREE, scene, fetchModel = load }) {
       const on = close && ship && api.aboard; if (close && ship) spots(s, u, a); people(on && !ride, s, u, a);
       if (panel && (!on || hypot(s - panel.side * 3.4, a - panel.core) > 3)) shut();
     },
-    dispose() { dead = true; clear(); for (const k in M) drop(k); scene.remove(root); mat.dispose(); pane.dispose(); if (G()?.cruise === api) delete G().cruise; },
+    dispose() { dead = true; clear(); for (const k in M) drop(k); scene.remove(root); mat.dispose(); pane.dispose(); screen.dispose(); if (G()?.cruise === api) delete G().cruise; },
   };
   if (G()) G().cruise = api;
   return api;

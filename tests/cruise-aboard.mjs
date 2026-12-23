@@ -9,7 +9,7 @@ import { createCruiseShip, roomsAt, armAt, capsuleAt, taken, RIDE, FLOORS, BERTH
 import { assemble } from '../public/traffic-ext/cruise-worker.js';
 import { solidsOf } from '../public/traffic-ext/moving-solids.js';
 
-const models = { far: assemble('far'), ship: assemble('ship') }, asked = [], coll = {}, said = [];
+const models = { far: assemble('far'), ship: assemble('ship'), fine: assemble('fine') }, asked = [], coll = {}, said = [];
 const st = { mode: 'walk', pos: new THREE.Vector3(0, 0, 0), yaw: 0, camYaw: 0, vy: 0 }, guests = { guests: [] }; let cover = 3, ground = true;
 globalThis.__game = { st, hour: 19, streamer: { collider: coll, hasTerrainAt: () => ground }, coverAt: () => cover, toast: s => said.push(s), keys: new Set(), npc: guests };
 const scene = new THREE.Scene(), ship = createCruiseShip({ THREE, scene, fetchModel: async k => { asked.push(k); return models[k]; } });
@@ -21,6 +21,12 @@ st.pos.set(BERTH.x + SEE + 500, 2, BERTH.z); await step(); assert.deepEqual([shi
 cover = 8; st.pos.set(BERTH.x + 3000, 2, BERTH.z); await step(40); assert.equal(ship.shown, false, 'not on land'); cover = 3; ground = false; await step(40); assert.equal(ship.shown, false, 'not before the terrain is there');
 ground = true; await step(80); assert.ok(ship.shown); assert.deepEqual([asked, names().sort()], [['far'], ['cruise-arm', 'cruise-capsule', 'cruise-far']]);
 st.pos.set(BERTH.x + NEAR, 2, BERTH.z); await step(); assert.deepEqual(asked, ['far', 'ship']); assert.equal(ship.body.cruise, 'closed');
+// three models: far, normal, and close by a detailed one where the sun casts shadows, with the small things of the side you look at
+const sun = new THREE.DirectionalLight(), at0 = async (s, u, a) => { st.pos.set(...world([s, u, a])); await step(4); return names(); }, has = (n, L) => L.every(k => n.includes('cruise-' + k)); scene.add(sun);
+let look = await at0(300, 2, 0); assert.ok(has(look, ['hull']) && !has(look, ['fine']) && asked.length === 2, 'low graphics keep the normal model'); look = await at0(60, 2, 0); assert.ok(has(look, ['hull', 'gear', 'gear-glass']) && asked.length === 2);
+sun.castShadow = true; look = await at0(300, 2, 0); assert.ok(has(look, ['hull']), 'normal beyond the detail'); look = await at0(200, 2, 0); assert.ok(has(look, ['fine']) && !has(look, ['hull']) && !look.some(n => /small/.test(n)), look.join()); assert.deepEqual(asked, ['far', 'ship', 'fine']);
+look = await at0(60, 2, 0); assert.ok(has(look, ['fine', 'small-0']) && !has(look, ['small-1']), look.join()); look = await at0(-60, 2, 0); assert.ok(has(look, ['small-1']) && !has(look, ['small-0'])); look = await at0(0, 14, 230); assert.ok(has(look, ['small-0', 'small-1']) && look.length <= 13, look.join());
+look = await at0(P.HB + 215, 2, 0); assert.ok(has(look, ['fine'])); look = await at0(P.HB + 235, 2, 0); assert.ok(has(look, ['fine']), 'no flicker at the edge'); look = await at0(P.HB + 245, 2, 0); assert.ok(has(look, ['hull'])); st.pos.set(BERTH.x + NEAR, 2, BERTH.z); await step();
 
 // on board, deck by deck with the lift
 const S = solidsOf(coll); let most = 0;
@@ -29,7 +35,7 @@ for (const [d, name] of FLOORS) for (const c of P.CORES) {
   assert.ok(ship.body.spots.some(q => q.name === '승강기'), 'lift button on deck ' + d); const n = names(); most = Math.max(most, n.length); assert.equal(new Set(ship.root.children).size, ship.root.children.length);
   assert.ok(Object.keys(roomsAt(3.3, P.Y[d], c)).every(k => n.includes('cruise-room-' + k)), 'rooms of deck ' + d);
 }
-assert.equal(FLOORS.length, 13); assert.ok(most <= 14, 'draw calls on board ' + most);
+assert.equal(FLOORS.length, 13); assert.ok(most <= 15, 'draw calls on board ' + most);
 // doors: closed where the room is not drawn, open where it is
 const plug = () => { const m = ship.root.children.find(o => o.name === 'cruise-plugs'), out = {}; for (const [a, b, k] of models.ship.plugs.group) out[k] = (out[k] ?? false) || Array.from(m.geometry.index.array.slice(a, b)).some(v => v); return out; };
 ship.go(9); await step(3); let p = plug(); assert.ok(p.d3 && p.d45 && p.top && p[12] && !p[9], JSON.stringify(p)); ship.go(3); await step(3); p = plug(); assert.ok(!p.d3 && p.top && p[9], JSON.stringify(p));
@@ -51,5 +57,5 @@ await step(30); assert.equal(ship.ride, null); assert.ok(high > 80 && Math.abs(s
 
 // away again
 ship.hide(); await step(2); assert.ok(!ship.shown && !S.list.length && !guests.guests.length && !ship.root.children.length, 'hidden: no solids, people or meshes'); ship.home(); await step(60); assert.ok(ship.shown);
-ship.dispose(); assert.ok(!scene.children.length && !S.list.length && !globalThis.__game.cruise);
+ship.dispose(); scene.remove(sun); assert.ok(!scene.children.length && !S.list.length && !globalThis.__game.cruise);
 console.log(`[PASS] cruise ship in play: ${most} draw calls at most on board, capsule up to ${high.toFixed(0)} m, 13 decks by lift, passengers carried along`);

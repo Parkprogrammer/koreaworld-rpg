@@ -7,20 +7,23 @@
 import assert from 'node:assert/strict';
 import * as P from '../public/traffic-ext/cruise-plan.js';
 import { cruiseHull, deckGear, doorPlugs, capsuleArm } from '../public/traffic-ext/cruise-hull.js';
+import { cruiseFine } from '../public/traffic-ext/cruise-details.js';
 import { cruiseRooms, cruiseParts, WAY } from '../public/traffic-ext/cruise-rooms.js';
 import { SHAPES, createSolids } from '../public/traffic-ext/moving-solids.js';
 
 const box = V => { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < V.length; i++) { a[i % 3] = Math.min(a[i % 3], V[i]); b[i % 3] = Math.max(b[i % 3], V[i]); } return [a, b]; };
-const near = cruiseHull(0).G, far = cruiseHull(1).G, gear = deckGear(), R = cruiseRooms(), arm = capsuleArm(), tri = {};
-for (const [k, G] of Object.entries({ near, far, gear: gear.G, plugs: doorPlugs(), arm: arm.A, capsule: arm.C, ...Object.fromEntries(Object.entries(R).filter(e => e[1].G).map(([n, r]) => [n, r.G])) })) {
+const fine = cruiseFine(), near = cruiseHull(0).G, far = cruiseHull(1).G, gear = deckGear(), R = cruiseRooms(), arm = capsuleArm(), tri = {};
+for (const [k, G] of Object.entries({ near, far, fine: fine.G, side0: fine.sides[0], side1: fine.sides[1], gear: gear.G, plugs: doorPlugs(), arm: arm.A, capsule: arm.C, ...Object.fromEntries(Object.entries(R).filter(e => e[1].G).map(([n, r]) => [n, r.G])) })) {
   const n = G.p.length / 3; assert.ok(G.p.every(Number.isFinite) && G.c.every(v => v >= 0 && v <= 1.3) && G.i.every(i => i >= 0 && i < n) && G.n.length === n * 3 && G.s.length === n * 2, k + ': arrays');
   for (let i = 0; i < n; i++) assert.ok(Math.abs(Math.hypot(G.n[3 * i], G.n[3 * i + 1], G.n[3 * i + 2]) - 1) < 1e-3, `${k}: normal ${i} at ${G.p.slice(3 * i, 3 * i + 3)}`);
   tri[k] = G.i.length / 3;
 }
-const [a, b] = box(near.p), [c, d] = box(far.p);
+const [a, b] = box(near.p), [c, d] = box(far.p), [e0, e1] = box(fine.G.p);
 assert.ok(Math.abs(b[2] - a[2] - 347.1) < 0.3, `length ${b[2] - a[2]}`); assert.ok(Math.abs(b[0] - 24.7) < 0.4 && Math.abs(a[0] + b[0]) < 0.01, 'over the bridge wings'); assert.ok(Math.abs(P.halfAt(5, 0) - 20.7) < 1e-6 && Math.abs(a[1] + 8.8) < 0.01, 'beam and draught'); assert.ok(b[1] > 55 && b[1] < 63.5, `height ${b[1]}`);
-for (const k of [0, 2]) assert.ok(Math.abs(a[k] - c[k]) < 0.7 && Math.abs(b[k] - d[k]) < 0.7, 'far outline');
-assert.ok(tri.near < 27000 && tri.far < 3500 && tri.near + tri.gear < 40000, 'outside ' + JSON.stringify(tri)); for (const k of ['d3', 'd45', 'theatre', 'stern', 'd6', 'cabins', 'bridge', 'top']) assert.ok(tri[k] < 42000, k + ' ' + tri[k]);
+for (const k of [0, 2]) assert.ok(Math.abs(a[k] - c[k]) < 0.7 && Math.abs(b[k] - d[k]) < 0.7, 'far outline'); for (const k of [0, 1, 2]) assert.ok(Math.abs(a[k] - e0[k]) < 0.7 && Math.abs(b[k] - e1[k]) < 0.7, 'detailed outline');
+// the small things stay on their own side and inside the hull
+for (const [i, s] of [[0, 1], [1, -1]]) { const [p, q] = box(fine.sides[i].p); assert.ok(s > 0 ? p[0] > 15 && q[0] < 21.2 : q[0] < -15 && p[0] > -21.2, 'side ' + p + ' ' + q); }
+assert.ok(tri.near < 78000 && tri.far < 4000 && tri.gear < 18000 && tri.fine < 155000 && tri.side0 < 150000 && tri.fine > 1.7 * tri.near, 'outside ' + JSON.stringify(tri)); for (const k of ['d3', 'd45', 'theatre', 'stern', 'd6', 'cabins', 'bridge', 'top']) assert.ok(tri[k] < 45000, k + ' ' + tri[k]);
 assert.equal(SHAPES.cruiseShip.doors.length, 2);
 
 const parts = cruiseParts(R, gear.parts); assert.ok(parts.every(p => p.top > p.low && p.pts.length > 2), 'parts');

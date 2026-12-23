@@ -31,7 +31,7 @@ function tiles(G, x0, x1, z0, z1, y, col, m, up, holes, size, tone) {
 function room(B, x0, x1, z0, z1, y, h, { floor = CAR1, ceil = CEIL, down = [], up = [], lamps = 0, m = GLOSS, lx = [0], tile = 3.2 } = {}) {
   const P = rect(x0, x1, z0, z1); tiles(B.G, x0, x1, z0, z1, y, floor, m, 1, down, tile, 0.97); B.S.push(...deckParts(P, y - 0.12, y, down));
   if (h) { tiles(B.G, x0, x1, z0, z1, y + h, ceil, ROOM, -1, up, tile * 1.5, 0.98); B.S.push(...deckParts(P, y + h, y + h + 0.12, up)); }
-  if (lamps) { const n = max(1, round((z1 - z0) / lamps)); for (let i = 0; i < n; i++) for (const x of lx) { const z = z0 + (z1 - z0) * (i + 0.5) / n; if (!up.some(q => x > q[0] - 0.8 && x < q[1] + 0.8 && z > q[2] - 0.8 && z < q[3] + 0.8)) strip(B.G, x, y + h - 0.015, z, 1.5, 0.3); } }
+  if (lamps) { const n = max(1, round((z1 - z0) / lamps)); for (let i = 0; i < n; i++) for (const x of lx) { const z = z0 + (z1 - z0) * (i + 0.5) / n; if (!up.some(q => x > q[0] - 0.8 && x < q[1] + 0.8 && z > q[2] - 0.8 && z < q[3] + 0.8)) strip(B.G, x, y + h - 0.015, z, 1.8, 0.11); } }
 }
 /** wall seen from one side only, facing [fx, fz], with door gaps [from, to] along x or z. dado = [height, colour] */
 function side(B, a, b, y, h, face, { col = CREAM, dado = null, gaps = [], head = 2.25, solidT = 0.14 } = {}) {
@@ -39,7 +39,7 @@ function side(B, a, b, y, h, face, { col = CREAM, dado = null, gaps = [], head =
   const cut = [v0, ...gaps.flat(), v1], fx = face[0], fz = face[1];
   for (let i = 0; i + 1 < cut.length; i++) {
     const p = at(cut[i]), q = at(cut[i + 1]), open = i % 2, base = open ? head : 0; if (cut[i + 1] - cut[i] < 1e-3 || h - base < 1e-3) continue;
-    const d = dado || [0.9, col.map(v => v * 0.72)], flute = (hh, c) => ({ h: hh, pitch: 2.2, pier: 0.1, col: c.map(v => v * 0.8), m: ROOM, pane: c, pm: ROOM });
+    const d = dado || [0.9, col.map(v => v * 0.72)], flute = (hh, c) => ({ h: hh, pitch: 2.2, pier: 0.1, deep: 0.03, col: c.map(v => v * 0.8), m: ROOM, pane: c, pm: ROOM });
     wall(B.G, [p, q], y + base, open ? [{ h: h - base, col, m: ROOM }] : [{ h: 0.12, col: DARK, m: ROOM }, flute(d[0] - 0.12, d[1]), { h: 0.06, col: GOLD, m: ROOM }, flute(h - d[0] - 0.06, col)], { face });
     const s = [min(p[0], p[0] - fx * solidT), max(p[0], p[0] - fx * solidT)], t = [min(p[1], p[1] - fz * solidT), max(p[1], p[1] - fz * solidT)];
     if (alongZ) solid(B.S, s[0], s[1], cut[i], cut[i + 1], y + base, y + h); else B.S.push(part(rect(cut[i], cut[i + 1], t[0], t[1]), y + base, y + h, IN));
