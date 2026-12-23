@@ -1,0 +1,19 @@
+{
+  "id": "dam-soyanggang",
+  "kind": "landmark",
+  "name": "Soyanggang Dam (소양강댐)",
+  "files": [
+    "models/heroes/dam-soyanggang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.81478,
+    37.945569
+  ],
+  "notes": "Original model by scripts/gen-dam-soyanggang.mjs. Height 123 m, crest length 530 m and the rock-fill type are from https://encykorea.aks.ac.kr/Article/E0030190 ; the crest walk from the right-bank entrance to the octagonal pavilion, with the discharge channel far below one side and the lake on the other, is from https://www.telltrip.com/domestic-travel/chuncheon-soyang-dam-spring-lake-view/ . The line of the crest is where a straight 530 m run fits the saddle between both abutments in the Terrarium z14 elevation tiles; the crest level EL 203 m, the 1:2 downstream slope, five gates, the chute route, service track, pavilion details, colours, huts, lamps and railings are estimates. The chute floor is raised to stay above the mapped ground, so the gates show less height than the real ones. The power station at the toe stands on its mapped footprints with an estimated plain front; the visitor hall remains the game's mapped block; the monument and statue are left out."
+}

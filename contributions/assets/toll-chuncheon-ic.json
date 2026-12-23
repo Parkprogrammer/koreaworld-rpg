@@ -1,0 +1,19 @@
+{
+  "id": "toll-chuncheon-ic",
+  "kind": "landmark",
+  "name": "Chuncheon Toll Plaza (춘천영업소)",
+  "files": [
+    "models/heroes/toll-chuncheon-ic.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.776037,
+    37.839316
+  ],
+  "notes": "Original model by scripts/gen-toll-chuncheon-ic.mjs, set at the Chuncheon toll plaza of the Jungang Expressway already listed in public/data/korea-highway.json (mapped OSM booths). The earlier shared model stood 3.4 km to the west in an industrial estate. The canopy and office plans follow the game's mapped regional footprints, and the islands sit in the gaps between the mapped carriageways. The roof section, two office storeys, lane signals, sign gantries, masts and colours are estimates. No operator emblem is used."
+}

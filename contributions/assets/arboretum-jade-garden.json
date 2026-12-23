@@ -1,0 +1,19 @@
+{
+  "id": "arboretum-jade-garden",
+  "kind": "landmark",
+  "name": "Jade Garden Arboretum, Chuncheon (춘천 제이드가든 수목원)",
+  "files": [
+    "models/heroes/arboretum-jade-garden.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.539859,
+    37.833747
+  ],
+  "notes": "Original model by scripts/gen-arboretum-jade-garden.mjs. That the visitor centre reproduces Tuscan architecture, that the garden holds a classic water channel, and that it follows the original valley are from https://www.telltrip.com/domestic-travel/jade-garden-chuncheon/ . No photograph could be opened while this was made, so the building plan, arched gateway, tower, colours, parterres, jets, loggia and basin are estimates in that manner, not a survey. The site was moved about 240 m down to the end of the mapped access road at the valley mouth; the earlier point lay on a wooded slope 45 m higher. The rest of the 24 gardens is not modelled. No artwork is reproduced."
+}
