@@ -206,7 +206,10 @@ assert.ok(dayC[1] <= ph[2] && nightC[1] + nightC[2] <= ph[1], 'phase items only 
   const known = new Set([...bays.values()].map(String));
   assert.ok(doors.every(it => known.has(String(it.bay))), 'doors use the bay numbers of the shader');
   const shown = () => { const m = new THREE.Matrix4(); let n = 0; for (let i = 0; i < layer.meshes[0].count; i++) { layer.meshes[0].getMatrixAt(i, m); n += m.determinant() < 0; } return n; };
-  const count = (night, rate) => doors.filter(it => !shuttered(...it.bay, 0, night, rate)).length;
+  // Stair bays: an open doorway has no glass door, one with a door keeps it day and night.
+  const shows = (it, night, rate) => it.stair ? it.stair[4] : !shuttered(...it.bay, 0, night, rate);
+  assert.ok(doors.some(it => it.stair?.[4]) && doors.some(it => it.stair && !it.stair[4]));
+  const count = (night, rate) => doors.filter(it => shows(it, night, rate)).length;
   streamer.relief = { night: { value: 0 } }; streamer.windowRates = [0, 0, 0, .93];
   const seen = [];
   for (const [night, rate] of [[0, .93], [1, .93], [1, .78]]) {

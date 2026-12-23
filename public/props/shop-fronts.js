@@ -4,7 +4,7 @@ import { levels, patch, tint } from './prop-dress.js';
 import * as S from './shop-alley-shapes.js';
 const GAP = 0.01, DEEP = 50;
 import { sample } from '../props-ext/facade-relief.js';
-import { shuttered } from '../props-ext/shop-frames.js';
+import { shuttered, stairOf, taken } from '../props-ext/shop-frames.js';
 import { roomOf } from '../props-ext/shop-words.js';
 import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 상가 1층 앞: 셔터(밤에 닫힌 가게), 유리 출입문, 낮 진열대, 밤 플라스틱 탁자,의자(식당,편의점 앞), 배달 오토바이. 절차적 추정(실측 아님: 업종,영업시간,설비 데이터 없음)
@@ -25,6 +25,7 @@ import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 //   ctx.ped(x, z)가 참인 곳(그 원 안 traffic-ext/car-free.json 보행 길 선 7 m 안, 차 없는 거리)은 길로 치지 않아 바닥 소품이 거리 위에 놓이고,
 //   그 거리의 가게는 지방 규칙(빈 가게, 일찍 닫는 식당, 밤 셔터 95%) 대신 서울 규칙, 낮에 물건을 더 자주 내놓음(추정). ped 없으면(노드 검사) 예전 그대로
 // 닫힌 칸: 상가 벽 셰이더가 셔터를 그린 칸(shop-frames.js shuttered와 같은 규칙, 낮에도 5%)에는 유리문, 진열대, 탁자를 두지 않음
+// 계단 입구 칸(shop-frames.js stairOf, 추정): 셔터 함과 셔터를 달지 않고, 유리문은 셰이더가 문 있는 입구로 그린 칸에만. 실제 간판이 그 칸에 있으면 보통 가게로
 //   문 색: 창틀이 어두운 가게(셰이더 h8 < .61)는 문도 어둡게(DARK)
 // 충돌체 없음(보행 통과). 색은 instanceColor(셔터 함,문 1, 플라스틱 세트,오토바이 색)
 // 물건 모양: 과일 진열대, 양동이 꽃, 옷걸이 봉 둘, 할인 매대 둘
@@ -100,16 +101,17 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         const at = (a, d, y, o) => { const [x, z] = P(t, a, d); out.push({ x, y, z, yaw, ...o }); };
         // 바닥 소품 자리(a, d, 반경 r)가 같은 때(ph: 1 밤, 2 낮) 놓인 소품과 안 겹치면 그 원을 등록하고 참
         const room = (a, d, r, ph) => { const [x, z] = P(t, a, d); return occ.every(([p, q, e, f]) => f && ph && f !== ph || Mhypot(p - x, q - z) > e + r) && occ.push([x, z, r, ph]); };
+        const foot = shop.attributes.position.array[(k-1)*12+1], up = bay && stairOf(w, ...bay, f.st - foot);
+        const stair = up ? [cx - nx * .2, cz - nz * .2, w, uv[(k-1)*8+2] > uv[(k-1)*8] ? j : -1, up.leaf] : null;
         if (hh >= 1.8 && hh <= 3.2) {
-          at(0, 0, top, { t: 0, ph: 0, s: [w - 0.4, 1, DEEP], col: ONE });
+          at(0, 0, top, { t: 0, ph: 0, s: [w - 0.4, 1, DEEP], col: ONE, stair });
           if (w >= 2.6) {
             // Match the glass lintel on a sloped street without burying the sill.
-            const foot = shop.attributes.position.array[(k-1)*12+1];
             const doorH = Mmin(2.35, Mmax(1.9, foot-g0+(f.st-foot)*2.12/4.2));
-            at(side * (w / 2 - 0.8), 0, g0, { t: 0, ph: 0, s: [1,doorH/2.12,-1], col: bay && sample(...bay, 31) < .61 ? DARK : ONE, bay });
+            at(side * (w / 2 - 0.8), 0, g0, { t: 0, ph: 0, s: [1,doorH/2.12,-1], col: bay && sample(...bay, 31) < .61 ? DARK : ONE, bay, stair, door: 1 });
           }
-          if (vac) at(0, 0, g0, { t: 1, ph: 0, s: [w - 0.45, hh, 1], col: DULL });
-          else if (!kind && h(2) < (krF ? 0.95 : 0.8) || rc) at(0, 0, g0, { t: 1, ph: 1, s: [w - 0.45, hh, 1], col: ONE });
+          if (vac) at(0, 0, g0, { t: 1, ph: 0, s: [w - 0.45, hh, 1], col: DULL, stair });
+          else if (!kind && h(2) < (krF ? 0.95 : 0.8) || rc) at(0, 0, g0, { t: 1, ph: 1, s: [w - 0.45, hh, 1], col: ONE, stair });
         }
         let y;
         // Leave the 95 cm door and a little elbow room clear up to the kerb.
@@ -223,6 +225,16 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       const [first, kinds, share] = SHARE[trade];
       return it.pick < share ? 4 + first + Math.floor(it.pick / share * 7919) % kinds : -1;
     };
+    // The bay is the way up to the other floors, unless a real shop has its sign there.
+    const wayUp = (it, signs) => {
+      if (!it.stair) return false;
+      const [x, z, w, index] = it.stair, nx = Math.sin(it.yaw), nz = Math.cos(it.yaw);
+      for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of signs.get(cell(x + a * 8, z + b * 8)) || []) {
+        const dx = s[0] - x, dz = s[1] - z;
+        if (Math.abs(dx * nx + dz * nz) < 1.2 && s[5] * nx + s[6] * nz > .9 && taken(dx * nz - dz * nx + w / 2, w, index)) return false;
+      }
+      return true;
+    };
     const draw = placed => {
       const n = MAX.map(() => 0), signs = floorSigns();
       night = isNight(); last = placed; hb = hbNow(); sb = shadeKey();
@@ -232,7 +244,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       for (const it of placed) {
         const open = h === null || !it.ph || isOpen(h, closesAt(shopKey(it), true));
         if (h !== null && it.t === 1 && it.ph === 1 ? open : it.ph && (it.ph !== 2 - night || !open)) continue;
-        if (it.bay && shuttered(...it.bay, 0, dark, rate)) continue;
+        const stairs = wayUp(it, signs);
+        if (stairs && !(it.door && it.stair[4])) continue;
+        if (it.bay && !stairs && shuttered(...it.bay, 0, dark, rate)) continue;
         const k = it.t === 1 && it.ph === 2 ? goodsOf(it, signs) : it.t;
         if (k < 0 || n[k] >= MAX[k] || blocked(it)) continue;
         const m = all[k], i = n[k]++;

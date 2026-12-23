@@ -378,8 +378,7 @@ function putRoom(packed, size, uv, f, t, cat, name) {
   const a = v * 3, channel = bay < 5 ? 1 : 2, shift = (bay % 5) * 4;
   const bits = packed?.[a + channel] || 0;
   if (bits & (15 << shift)) return packed;
-  const kind = roomKind(cat, name);
-  if (!kind) return packed;
+  const kind = roomKind(cat, name) || 15;
   packed ||= new Float32Array(size);
   for (let i = a; i < a + 12; i += 3) {
     packed[i] = -1 - u;
