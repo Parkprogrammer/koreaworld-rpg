@@ -178,6 +178,7 @@ normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):
         }
         img.close();
       }
+      if (!dead && mine === turn) renderer?.texPack?.sheet?.(t).catch(e => console.warn('Twigs not packed', e)); // a quarter of the memory on phones
     };
     refill.push(fill); listen(); await fill(); // the context may go while the first fill is still running
     return t;

@@ -464,9 +464,17 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 새로 그린 도로명 칸(512x128)만 GPU에 올린다. 예전에는 칸 하나가 바뀌어도 2048 아틀라스 전체를 다시 올려(16MB + 밉맵) 비행 중 끊겼다.
   // 아직 GPU 텍스처가 없으면 첫 업로드가 캔버스 전체를 올리므로 건너뛴다. 결과 텍스처는 전체 업로드와 픽셀 단위로 같다.
   const sQ = signTex.userData.q, sCv = sQ && Object.assign(document.createElement('canvas'), { width: 512, height: 128 });
+  // drawn: what each cell shows. sent: the card's copy. pack: writes a cell into its packed form on phones (lib/tex-pack.js), 1 while that is made
+  const drawn = new Map(); let sent = null, pack;
   signMesh.onBeforeRender = r => {
-    if (!sQ?.size) return;
-    let w = r.properties.get(signTex).__webglTexture;
+    if (!sQ || pack === 1) return;
+    const own = r.properties.get(signTex);
+    let w = own.__webglTexture;
+    if (sent && w !== sent) { sent = null; pack = undefined; for (const [c, v] of drawn) if (!sQ.has(c)) sQ.set(c, v); } // the graphics context was lost, and the names with it
+    if (!sQ.size) {
+      if (pack === undefined && r.texPack?.cells) { pack = 1; r.texPack.cells(signTex, 512, 128).then(f => { pack = f; if (f) sent = own.__webglTexture; }, () => { pack = null; }); }
+      return;
+    }
     const first = !w;
     if (first) { r.initTexture(signTex); w = r.properties.get(signTex).__webglTexture; if (!w) return; }
     const gl = r.getContext(), cx = sCv.getContext('2d');
@@ -479,9 +487,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const x = (c & 3) * 512, y = (c >> 2) * 128;
       cx.setTransform(1, 0, 0, 1, -x, -y);
       if (v) drawRoadSignCell(cx, c, v[0], v[1], v[2]); else { cx.fillStyle = '#004C97'; cx.fillRect(x, y, 512, 128); }
-      gl.texSubImage2D(3553, 0, x, 1920 - y, 6408, 5121, sCv);
+      drawn.set(c, v);
+      if (pack) { if (!pack(sCv, x, 1920 - y)) return void signTex.dispose(); } else gl.texSubImage2D(3553, 0, x, 1920 - y, 6408, 5121, sCv);
     }
-    gl.generateMipmap(3553);
+    if (!pack) gl.generateMipmap(3553);
+    sent = w;
   };
   // 교차로명판(서울시 교차로 관리번호별 이름, public/data/intersections.json): 교차로마다 첫 신호등 도로명판 아래에 같은 메시 인스턴스로(DC 0 추가)
   let ixGrid = null, plateN = 0;
