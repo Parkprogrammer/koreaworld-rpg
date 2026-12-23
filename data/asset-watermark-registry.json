@@ -9109,40 +9109,40 @@
     {
       "path": "models/heroes/chuncheon-cheongpyeongsa-hoejeonmun.glb",
       "watermarkId": "models/heroes/chuncheon-cheongpyeongsa-hoejeonmun.glb",
-      "sha256": "78bd2301cc07ba52f2fbb447271f4f28f56d2e7167c3cfacac3fff6b81078825",
-      "bytes": 607968,
+      "sha256": "cdf98d0be2d0c661028079d2ebebcbb1bb18e543ef73eb06013b83b5e668134e",
+      "bytes": 690892,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1994,
-      "matchedBits": 1986,
-      "matchRate": 0.995988,
-      "zScore": 44.2959,
-      "tris": 15806,
+      "geomBits": 2237,
+      "matchedBits": 2218,
+      "matchRate": 0.991506,
+      "zScore": 46.4935,
+      "tris": 17976,
       "quantTransforms": [
         {
           "s": [
-            0.0005209359294069324,
-            0.0005209359294069324,
-            0.0005209359294069324
+            0.0010490737632374036,
+            0.0010490737632374036,
+            0.0010490737632374036
           ],
           "t": [
-            -0.000240325927734375,
-            1.2599999904632568,
-            4.600000381469727
+            4.515061378479004,
+            7.450000047683716,
+            -18.174999237060547
           ]
         },
         {
           "s": [
-            0.00005514694787462983,
-            0.00005514694787462983,
-            0.00005514694787462983
+            0.0007031464571627866,
+            0.0007031464571627866,
+            0.0007031464571627866
           ],
           "t": [
-            0,
-            3.430000066757202,
-            2.1999999284744263
+            4.950000286102295,
+            9.18999981880188,
+            -20.710000038146973
           ]
         }
       ]
@@ -12213,17 +12213,17 @@
     {
       "path": "models/heroes/gangneung-chilsadang.glb",
       "watermarkId": "models/heroes/gangneung-chilsadang.glb",
-      "sha256": "95e6306c353732c261889f75513b9a1e9283f02697f5ea46a5c069f2db115f27",
-      "bytes": 650760,
+      "sha256": "07ce5a090ec0c1d17704227bd62a65457bf28d4c707d13ac2124ebd3cb64a4b5",
+      "bytes": 652172,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2384,
-      "matchedBits": 2347,
-      "matchRate": 0.98448,
-      "zScore": 47.3106,
-      "tris": 17956,
+      "geomBits": 2377,
+      "matchedBits": 2340,
+      "matchRate": 0.984434,
+      "zScore": 47.2367,
+      "tris": 17994,
       "quantTransforms": [
         {
           "s": [

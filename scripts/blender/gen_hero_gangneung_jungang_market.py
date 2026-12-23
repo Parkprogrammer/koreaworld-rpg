@@ -228,7 +228,7 @@ def roof(k):
 
 
 if __name__ == '__main__':
-    kit = Kit('Jungang Market', (.98, .8, .52), .8, 0, 13)
+    kit = Kit('Jungang Market', (.74, .58, .36), .8, 0, 13)
     hall(kit)
     entrance(kit)
     arcade(kit)

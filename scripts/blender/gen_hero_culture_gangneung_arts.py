@@ -260,7 +260,7 @@ def court(k):
 
 
 if __name__ == '__main__':
-    kit = Kit('Gangneung Arts Center', (.9, .82, .66), .6, .03, 17)
+    kit = Kit('Gangneung Arts Center', (.6, .54, .42), .6, .03, 17)
     cube(kit)
     link(kit)
     old_hall(kit)

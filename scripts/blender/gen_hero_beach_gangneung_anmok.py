@@ -218,7 +218,7 @@ def furniture(k):
 
 
 if __name__ == '__main__':
-    kit = Kit('Anmok Beach', (.98, .78, .48), .78, 0, 9)
+    kit = Kit('Anmok Beach', (.72, .56, .34), .78, 0, 9)
     planks(kit)
     cup(kit, -2.6, -.6)
     sign(kit)

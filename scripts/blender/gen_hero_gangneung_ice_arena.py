@@ -97,8 +97,8 @@ def arena(k):
             A, B, C, D = ((*scale(q0, lean(t0)), ya0), (*scale(q1, lean(t0)), yb0), (*scale(q1, lean(t1)), yb1), (*scale(q0, lean(t1)), ya1))
             A, B, C, D = [(v[0], v[2], v[1]) for v in (A, B, C, D)]
             # A diagonal glass ribbon rises round the hall.
-            band = (r * 9 + 5 * rows * 0 + i) % 40
-            if band in (0, 1, 2) and r < rows - 1:
+            band = (r * 9 + i) % 40
+            if band in (0, 1, 2) and r < rows - 1 and 6 < i < n - 7:
                 k.face([A, B, C, D], ['4c7086', '4c7086', '86a9ba', '86a9ba'], out, True)
                 continue
             w = .32 + .36 * ((i * 5 + r * 3) % 4) / 3
@@ -243,7 +243,7 @@ def oval(k):
 
 
 if __name__ == '__main__':
-    kit = Kit('Gangneung ice halls', (.72, .82, .86), .5, .08, 31)
+    kit = Kit('Gangneung ice halls', (.44, .52, .56), .5, .08, 31)
     with kit.at(-134.4, -20, atan2(.4, .917)):
         arena(kit)
     with kit.at(128, 10, .37, 19):
