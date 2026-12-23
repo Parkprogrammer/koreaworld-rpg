@@ -3456,17 +3456,17 @@
     {
       "path": "models/heroes/astro-hwacheon-chokyungchul.glb",
       "watermarkId": "models/heroes/astro-hwacheon-chokyungchul.glb",
-      "sha256": "3f452543bf9a7f536ebff61a28bb3cad74ac03a01810ab1dcff5d5034f6f8ddb",
-      "bytes": 487264,
+      "sha256": "b50730c5fde5750b83b1466461a758bc39d2fd3b5f80e2e19128553a2c60603c",
+      "bytes": 570452,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1208,
-      "matchedBits": 1196,
-      "matchRate": 0.990066,
-      "zScore": 34.0658,
-      "tris": 14396,
+      "geomBits": 1340,
+      "matchedBits": 1330,
+      "matchRate": 0.992537,
+      "zScore": 36.0597,
+      "tris": 16474,
       "quantTransforms": [
         {
           "s": [
@@ -3476,20 +3476,20 @@
           ],
           "t": [
             8.000000476837158,
-            4.02499994635582,
+            5.690000146627426,
             3.7175002098083496
           ]
         },
         {
           "s": [
-            0.0007978667453839562,
-            0.0007978667453839562,
-            0.0007978667453839562
+            0.0008012573868986722,
+            0.0008012573868986722,
+            0.0008012573868986722
           ],
           "t": [
-            8.19219970703125,
-            5.8897998332977295,
-            1.7994499206542969
+            7.941400527954102,
+            6.464800119400024,
+            1.664750099182129
           ]
         }
       ]
@@ -8900,17 +8900,17 @@
     {
       "path": "models/heroes/cheorwon-eunha-bridge.glb",
       "watermarkId": "models/heroes/cheorwon-eunha-bridge.glb",
-      "sha256": "f33f6473bd73b56ab352dee534ac4b6b67d4d55144e4d109ff7bc9f1bbc63921",
-      "bytes": 628800,
+      "sha256": "976d1d645c0ddbcace0bad1774dcd982929b1c08e298b42f8c71a651e578ad06",
+      "bytes": 615748,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1347,
-      "matchedBits": 932,
-      "matchRate": 0.691908,
-      "zScore": 14.0866,
-      "tris": 17752,
+      "geomBits": 1271,
+      "matchedBits": 874,
+      "matchRate": 0.687648,
+      "zScore": 13.3797,
+      "tris": 17368,
       "quantTransforms": [
         {
           "s": [
@@ -8920,7 +8920,7 @@
           ],
           "t": [
             0,
-            7.95499974489212,
+            11.029999554157257,
             0
           ]
         },
@@ -8932,7 +8932,7 @@
           ],
           "t": [
             14.099998474121094,
-            4.149999618530273,
+            10.549999237060547,
             0
           ]
         }
@@ -8941,17 +8941,17 @@
     {
       "path": "models/heroes/cheorwon-goseokjeong.glb",
       "watermarkId": "models/heroes/cheorwon-goseokjeong.glb",
-      "sha256": "228c61e5d488550509cf5beed0c0245756f7eb0c8529e774feaab2cdd024e50f",
-      "bytes": 675696,
+      "sha256": "0d123090ead6e5bc2461ff3634810804a25794bd129de77fe96e740dcea6ccf6",
+      "bytes": 669140,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1320,
-      "matchedBits": 1237,
-      "matchRate": 0.937121,
-      "zScore": 31.7628,
-      "tris": 17624,
+      "geomBits": 1289,
+      "matchedBits": 1206,
+      "matchRate": 0.935609,
+      "zScore": 31.279,
+      "tris": 17502,
       "quantTransforms": [
         {
           "s": [
@@ -20616,17 +20616,17 @@
     {
       "path": "models/heroes/lit-gangneung-heogyun.glb",
       "watermarkId": "models/heroes/lit-gangneung-heogyun.glb",
-      "sha256": "0c314505d75d8d99d25999205aca29ec1885884ea1915d5e445451c2f1f7c90b",
-      "bytes": 498816,
+      "sha256": "0c2dc35a1fca7b8b33eb197017f32135215975383ffe1859352b9b546faa1d1b",
+      "bytes": 504556,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1823,
+      "geomBits": 1824,
       "matchedBits": 1823,
-      "matchRate": 1,
-      "zScore": 42.6966,
-      "tris": 15069,
+      "matchRate": 0.999452,
+      "zScore": 42.6615,
+      "tris": 15233,
       "quantTransforms": [
         {
           "s": [
@@ -20636,20 +20636,20 @@
           ],
           "t": [
             -1.6000337600708008,
-            9.197542905807495,
+            8.35156798362732,
             1.1139488220214844
           ]
         },
         {
           "s": [
-            0.00044456312485921697,
-            0.00044456312485921697,
-            0.00044456312485921697
+            0.000450666835485832,
+            0.000450666835485832,
+            0.000450666835485832
           ],
           "t": [
-            -2.9635000228881836,
-            2.282265529036522,
-            3.325000286102295
+            -3.8635001182556152,
+            1.7311780750751495,
+            3.125
           ]
         }
       ]

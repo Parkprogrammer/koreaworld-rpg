@@ -1,8 +1,8 @@
 """Cho Kyung-chul observatory on the Gwangdeoksan ridge, Hwacheon.
 
 python3 scripts/blender/gen_hero_astro_hwacheon_chokyungchul.py
-+Z is the entrance side. The drum with the main dome stands on the round plan
-at the origin of the site, with the lower wing and the auxiliary dome beside it.
++Z is the entrance side. The planetarium drum stands on the round plan at the
+origin. The three storey wing carries the main dome, a smaller dome and a sliding cover.
 """
 from math import atan2, cos, pi, sin, tau
 from pathlib import Path
@@ -16,7 +16,7 @@ WHITE, PANEL, FRAME, GLASS = 'e2e4e2', 'aeb4b6', '474d50', '2a3c46'
 WOOD = '9a7350'
 
 
-def dome(x, z, r, y, slit, segs=36, rows=10, open_to=62):
+def dome(x, z, r, y, slit, segs=36, rows=10, open_to=62, closed=False):
     """Panelled metal dome with raised ribs, an open shutter and the tube inside."""
     half = .34 / r * 1.9
     step = tau / segs
@@ -40,7 +40,7 @@ def dome(x, z, r, y, slit, segs=36, rows=10, open_to=62):
         b0, b1 = pi / 2 * j / rows, pi / 2 * (j + 1) / rows
         q = [p(slit - half, b0, r - .02), p(slit + half, b0, r - .02), p(slit + half, b1, r - .02), p(slit - half, b1, r - .02)]
         deg = 90 * j / rows
-        c = '11181d' if 8 < deg < open_to else 'c9d0d3'
+        c = '11181d' if 8 < deg < open_to and not closed else 'd3d9db'
         if j == rows - 1:
             m.face(q[:3], c)
         else:
@@ -52,13 +52,18 @@ def dome(x, z, r, y, slit, segs=36, rows=10, open_to=62):
         m.cable(rail, .1, 'c2cacd', 4)
     # Telescope tube seen in the slot.
     a, b = p(slit, .82, r * .35), p(slit, .82, r * 1.0)
-    m.cable([a, b], r * .15, 'd8dad6', 10)
-    m.cable([p(slit, .82, r * .93), p(slit, .82, r * 1.02)], r * .17, '3b4145', 10)
+    if not closed:
+        tube(a, b, p, slit, r)
     # Track ring and skirt.
     m.lathe(x, z, [(r + .02, y - .5), (r + .2, y - .45), (r + .2, y - .05), (r, y + .04)], 'c4cacc', segs, False, cap=False)
     for i in range(segs // 2):
         t = i * tau / (segs // 2)
         m.box((x + (r + .22) * sin(t), y - .26, z + (r + .22) * cos(t)), (.22, .3, .12), '8d9598', t, bottom=False)
+
+
+def tube(a, b, p, slit, r):
+    m.cable([a, b], r * .15, 'd8dad6', 10)
+    m.cable([p(slit, .82, r * .93), p(slit, .82, r * 1.02)], r * .17, '3b4145', 10)
 
 
 def drum(r, y0, y1, base):
@@ -145,12 +150,38 @@ def wing():
             m.box((a[0] + (b[0] - a[0]) * t, 8.5, a[1] + (b[1] - a[1]) * t), (.07, 1.15, .07), 'aeb5b7', bottom=False)
         for y in (8.3, 8.6, 9.07):
             m.beam((a[0], y, a[1]), (b[0], y, b[1]), .05, .05, 'aeb5b7')
-    for x, z in ((9.5, 1.5), (12.4, -1.8), (15.2, 1.7)):
-        m.lathe(x, z, [(.32, 7.96), (.16, 8.1), (.15, 8.9), (.2, 8.95)], '6f7779', 10)
-        m.cable([(x, 9.1, z), (x - .5, 9.75, z + .9)], .16, 'd9dad5', 9)
-    # Auxiliary dome on its own low drum at the far end.
-    m.lathe(19.6, -2.4, [(2.9, 7.9, rgb_wall), (2.9, 9.4)], WHITE, 24, False, cap=False)
-    dome(19.6, -2.4, 2.75, 9.85, .4, 24, 8)
+    # Third floor: telescope rooms under the 8 m main dome and the smaller dome.
+    m.box((15.4, 9.75, -2.6), (15.6, 3.6, 7.4), WHITE, vary=0)
+    m.box((15.4, 11.62, -2.6), (16.0, .24, 7.8), 'c5c9c8')
+    windows(8.2, 22.8, 1.1, 8.7, 10.6, 6)
+    windows(-5.6, .4, 23.2, 8.7, 10.6, 3, 1, 'z')
+    windows(8.2, 22.8, -6.3, 8.7, 10.6, 6, -1)
+    m.lathe(12.3, -2.5, [(4.05, 11.7, rgb_wall), (4.05, 12.5)], WHITE, 32, False, cap=False)
+    dome(12.3, -2.5, 3.95, 12.9, .2, 33, 9)
+    m.lathe(20.1, -2.6, [(2.65, 11.7, rgb_wall), (2.65, 12.2)], WHITE, 24, False, cap=False)
+    dome(20.1, -2.6, 2.55, 12.6, .5, 24, 8)
+    shelter(14.2, 21.8, 3.35, 1.55, 7.96)
+
+
+def shelter(x0, x1, z, r, y):
+    """Sliding barrel cover for the row of smaller telescopes, two halves apart."""
+    mid = (x0 + x1) / 2
+    for a, b, k in ((x0, mid - .55, 1.0), (mid + .55, x1, 1.0)):
+        n = 12
+        for i in range(n):
+            t, u = pi * i / n, pi * (i + 1) / n
+            q = [(z - r * k * cos(v), y + .55 + r * k * sin(v)) for v in (t, u)]
+            m.face([(a, q[0][1], q[0][0]), (a, q[1][1], q[1][0]), (b, q[1][1], q[1][0]), (b, q[0][1], q[0][0])],
+                   tone('dfe4e6', .93 + .08 * (i % 2)), smooth=False)
+        for x, s in ((a, -1), (b, 1)):
+            ring = [(x, y + .55 + r * sin(pi * i / n), z - r * cos(pi * i / n)) for i in range(n + 1)]
+            m.face(ring if s > 0 else ring[::-1], 'b9c1c4')
+        for s in (-1, 1):
+            m.box(((a + b) / 2, y + .28, z + s * r), (b - a, .56, .1), 'c4cacc')
+    for s in (-1, 1):
+        m.box((mid, y + .05, z + s * r), (x1 - x0 + 1.4, .08, .16), '6f7779')
+    m.lathe(mid, z, [(.2, y), (.14, y + .1), (.13, y + .9)], '6f7779', 8)
+    m.cable([(mid, y + 1.0, z - .3), (mid, y + 1.75, z + .7)], .15, 'd9dad5', 9)
 
 
 def grounds():
@@ -186,13 +217,9 @@ def grounds():
 R = 6.35
 rgb_wall = tone(WHITE, .72)
 drum(R, -.6, 8.6, WHITE)
-m.lathe(0, 0, [(R - .3, 8.55, tone(WHITE, .7)), (5.45, 8.6), (5.45, 9.9)], WHITE, 40, False, cap=False)
-for i in range(24):
-    t = i * tau / 24
-    m.box((6.35 * sin(t), 9.15, 6.35 * cos(t)), (.06, 1.1, .06), 'aeb5b7', t, bottom=False)
-for y in (8.95, 9.3, 9.7):
-    m.cable([(6.35 * sin(i * tau / 30), y, 6.35 * cos(i * tau / 30)) for i in range(31)], .03, 'aeb5b7', 4)
-dome(0, 0, 5.35, 10.35, -.35)
+# The 12 m planetarium screen sits below a closed dome on the drum.
+m.lathe(0, 0, [(R - .3, 8.55, tone(WHITE, .7)), (6.05, 8.6), (6.05, 9.1)], WHITE, 40, False, cap=False)
+dome(0, 0, 5.95, 9.55, -.35, closed=True)
 wing()
 grounds()
 if __name__ == '__main__':

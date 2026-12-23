@@ -40860,7 +40860,7 @@
       "gu": "강원 화천군",
       "lat": 38.11737,
       "lon": 127.433601,
-      "h": 15.88,
+      "h": 17.03,
       "exclusionRadius": 16,
       "kr": 1,
       "est": 1
@@ -42604,9 +42604,9 @@
       "id": "lit-gangneung-heogyun",
       "name": "강릉 허균허난설헌기념관",
       "gu": "강원 강릉시",
-      "lat": 37.79091,
-      "lon": 128.90951,
-      "h": 20.13,
+      "lat": 37.79189,
+      "lon": 128.909733,
+      "h": 19.62,
       "exclusionRadius": 27,
       "exclusionOutline": [
         [
@@ -52424,7 +52424,7 @@
       "gu": "강원 철원군",
       "lat": 38.200191,
       "lon": 127.278474,
-      "h": 27.8,
+      "h": 40.6,
       "exclusionRadius": 10,
       "kr": 1,
       "est": 1
@@ -54101,7 +54101,7 @@
     "lit-chuncheon-kimyoujeong": 114.95,
     "lit-pyeongchang-leehyoseok": 586,
     "lit-wonju-parkkyongni": 161.45,
-    "lit-gangneung-heogyun": 3.83,
+    "lit-gangneung-heogyun": 10.36,
     "lit-andong-yiyuksa": 180.15,
     "lit-tongyeong-parkkyongni": 71.85,
     "lit-hadong-pyeongsari": 87.78,

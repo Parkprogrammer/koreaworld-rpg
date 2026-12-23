@@ -20,8 +20,15 @@ PALETTE.update(wood=(.27, .066, .042), jade=(.05, .24, .17), tile=(.085, .092, .
                ochre=(.58, .30, .10))
 
 
-def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, base=-3):
+def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, base=-3, cleft=None):
     """Jointed granite: vertical buttresses, ledges and a broken crown."""
+    def gap(a, t):
+        # A narrow crack that opens into the hollow inside the rock.
+        if cleft is None:
+            return 0
+        d = abs((a - cleft - .16 * sin(t * 7) + pi) % tau - pi)
+        return max(0, 1 - d / .2) * min(1, max(0, (.82 - t) * 6))
+
     def radius(a, t):
         joint = abs(((a * 3.5 / pi + noise(t * 2.2, seed) * .5) % 1) - .5) * 2
         r = 1 - taper * t ** 4 - .10 * t + .10 * (1 - t)
@@ -29,7 +36,7 @@ def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, bas
         r *= 1 + .24 * (noise(cos(a) * 4.5 + seed, t * 6.5, sin(a) * 4.5) - .5)
         r -= .15 * max(0, joint - .72) / .28 * (1 - .4 * t)
         ledge = (t * 5.3 + noise(a * 1.4, seed)) % 1
-        return r - .08 * ledge
+        return r - .08 * ledge - .5 * gap(a, t)
 
     grid = []
     for j in range(rows + 1):
@@ -52,7 +59,7 @@ def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, bas
         c = mix(c, '45443f', max(0, streak - .56) * 1.9)
         c = mix(c, '3b3d38', max(0, 1 - p[1] / 1.6) * .75)      # wet foot
         joint = abs(((a * 3.5 / pi + noise(t * 2.2, seed) * .5) % 1) - .5) * 2
-        return tone(c, 1 - .5 * max(0, joint - .72) / .28)
+        return tone(c, (1 - .5 * max(0, joint - .72) / .28) * (1 - .88 * gap(a, t)))
 
     for j in range(rows):
         for i in range(sides):
@@ -70,10 +77,10 @@ def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, bas
 
 
 def rocks():
-    top = crag(18, 19, 17.4, 7.0, 5.4, 5, .3)
-    side = crag(26.4, 23.5, 11.2, 5.6, 5.0, 19, -.2, 32, 14, .5)
-    crag(10.4, 24.4, 6.6, 5.0, 4.2, 31, .5, 28, 10, .5)
-    crag(19, 28.4, 3.6, 6.5, 3.8, 44, .1, 26, 7, .45)
+    top = crag(18, 19, 11.6, 6.4, 5.2, 5, .3, 46, 18, cleft=pi + .55)
+    side = crag(25.6, 22.7, 7.6, 5.0, 4.4, 19, -.2, 32, 12, .5)
+    crag(11.2, 24.0, 4.4, 4.4, 3.6, 31, .5, 28, 9, .5)
+    crag(19, 27.2, 2.6, 5.8, 3.4, 44, .1, 26, 7, .45)
     m.pine(top[0] - 1.4, top[1] - .5, top[2] + .3, 6.2, (-.12, .06), 1.15, 8)
     m.pine(top[0] + 1.6, top[1] - .8, top[2] - .8, 4.8, (.2, -.05), 1.15, 7)
     m.pine(side[0] + .3, side[1] - .4, side[2], 4.9, (.16, .1), 1.1, 7)
@@ -81,7 +88,7 @@ def rocks():
         a = i * 2.399
         r = 1.2 + .22 * i
         x, z = top[0] + r * cos(a) * .9, top[2] + r * sin(a) * .7
-        m.rock((x, 15.4 - .16 * i + (.6 if i % 3 else 0), z), (1.7, .95, 1.5), '4c5c34', 6, 2)
+        m.rock((x, 9.9 - .16 * i + (.6 if i % 3 else 0), z), (1.7, .95, 1.5), '4c5c34', 6, 2)
     for i in range(58):
         a, r = m.rng.random() * tau, m.rng.uniform(9, 27)
         x, z = 18 + r * cos(a) * 1.05, 20 + r * sin(a) * .95

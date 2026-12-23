@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_cheorwon_labor_party_hq import Sculpt, mix, noise, tone  # noqa: E402
 
 m = Sculpt('cheorwon-eunha-bridge', 12, rough=.62)
-HALF, TOWER, TOP = 90.0, -56.0, 27.0
+HALF, TOWER, TOP = 90.0, -56.0, 39.8
 WHITE, STEEL = 'dfe2e0', '8d9599'
 
 
@@ -24,20 +24,20 @@ def cable(x):
     """Main cable height, hung between the pylon and the anchor at each end."""
     if x < TOWER:
         t = (x + HALF + 5) / (TOWER + HALF + 5)
-        return .2 + (TOP - .2) * t - 1.4 * sin(pi * t)
+        return .2 + (TOP - .2) * t - 2.0 * sin(pi * t)
     t = (x - TOWER) / (HALF + 3 - TOWER)
-    return TOP * (1 - t) + 1.7 * t - 8.6 * 4 * t * (1 - t) * (.86 + .28 * t)
+    return TOP * (1 - t) + 1.7 * t - 13.5 * 4 * t * (1 - t) * (.86 + .28 * t)
 
 
 def pylon():
     # Slender legs bow around the walkway, meet, then open like raised wings.
-    curve = [(-13.5, 3.9), (-7, 3.65), (-1.2, 3.35), (4, 2.95), (9, 2.25), (14, 1.55),
-             (18.5, 1.25), (22.5, 1.5), (25.4, 2.05), (TOP + .7, 2.55)]
+    curve = [(-13.5, 3.95), (-7, 3.7), (-1.2, 3.45), (5, 3.1), (12, 2.5), (19, 1.8), (25.5, 1.4),
+             (31.5, 1.6), (36.3, 2.3), (TOP + .7, 3.2)]
     for s in (-1, 1):
         rows = []
         for y, z in curve:
-            w = 1.55 - .62 * (y + 13.5) / 41
-            d = 1.0 - .42 * (y + 13.5) / 41
+            w = 1.75 - .75 * (y + 13.5) / 54
+            d = 1.15 - .5 * (y + 13.5) / 54
             c, k = s * z, .16
             rows.append([(TOWER + a * (w / 2 - (k if q else 0)), y, c + b * (d / 2 - (0 if q else k)))
                          for a, b, q in ((-1, 1, 1), (1, 1, 1), (1, 1, 0), (1, -1, 0),
@@ -48,18 +48,18 @@ def pylon():
                 shade = tone(WHITE, (1.05, .96, .9, .96, 1.0, .96, .9, .96)[j])
                 m.face([A[j], A[k], B[k], B[j]], [tone(shade, .8 if i == 0 else .97)] * 2 + [shade] * 2, smooth=False)
         m.face(rows[-1], WHITE)
-        m.box((TOWER, TOP + .55, s * 2.4), (1.5, .5, .7), 'b9bfc0')
+        m.box((TOWER, TOP + .55, s * 3.0), (1.5, .5, .8), 'b9bfc0')
         for y, z in curve[3:9]:
-            m.box((TOWER, y, s * z), (1.6 - .62 * (y + 13.5) / 41, .07, 1.06 - .42 * (y + 13.5) / 41), 'aab2b4')
+            m.box((TOWER, y, s * z), (1.8 - .75 * (y + 13.5) / 54, .07, 1.21 - .5 * (y + 13.5) / 54), 'aab2b4')
         # Battered foundation on the gorge side.
         m.box((TOWER, -16.4, s * 3.9), (3.2, 6.2, 3.0), '98948a')
         m.box((TOWER, -13.35, s * 3.9), (2.4, .5, 2.2), 'aaa69b')
     m.box((TOWER, -1.35, 0), (1.15, .85, 6.4), WHITE)
-    m.box((TOWER, 17.2, 0), (.8, .7, 2.2), WHITE)
-    m.box((TOWER, 20.2, 0), (.7, .45, 2.2), WHITE)
+    m.box((TOWER, 23.4, 0), (.8, .8, 2.4), WHITE)
+    m.box((TOWER, 27.6, 0), (.7, .5, 2.4), WHITE)
     for s in (-1, 1):
         m.box((TOWER, -.75, s * 3.05), (.5, .3, .3), 'ffe9c2', glow=True)
-        m.box((TOWER, 16.7, s * .62), (.4, .22, .3), 'ffe9c2', glow=True)
+        m.box((TOWER, 22.85, s * .62), (.4, .22, .3), 'ffe9c2', glow=True)
 
 
 def walkway():
@@ -69,13 +69,13 @@ def walkway():
         a, b = -HALF + i * step, -HALF + (i + 1) * step
         ya, yb = deck(a), deck(b)
         mid = (a + b) / 2
-        glass = -20 < mid < 44
-        strips = [(-1.5, -.55, '6e7678'), (-.55, .55, '7fa2a6' if glass else '777f80'), (.55, 1.5, '6e7678')]
+        glass = -45 < mid < 55
+        strips = [(-1.5, -.5, '6e7678'), (-.5, .5, '7fa2a6' if glass else '777f80'), (.5, 1.5, '6e7678')]
         for z0, z1, c in strips:
             c = tone(c, .92 + .16 * noise(i * .9, z0))
             m.face([(a, ya, z1), (b, yb, z1), (b, yb, z0), (a, ya, z0)], c)
             m.face([(a, ya - .06, z0), (b, yb - .06, z0), (b, yb - .06, z1), (a, ya - .06, z1)], tone(c, .5))
-        for z in (-.55, .55):
+        for z in (-.5, .5):
             m.face([(a, ya + .012, z + .035), (b, yb + .012, z + .035), (b, yb + .012, z - .035), (a, ya + .012, z - .035)], '4d5557')
         m.box((a, ya - .24, 0), (.18, .34, 3.7), tone(STEEL, .85))
         for s in (-1, 1):
@@ -98,7 +98,7 @@ def suspension():
     for s in (-1, 1):
         def z(x):
             t = abs(x - TOWER) / ((HALF + 3 - TOWER) if x > TOWER else (HALF + 5 + TOWER))
-            return s * (2.4 - .6 * min(1, t * 2.2))
+            return s * (3.0 - 1.2 * min(1, t * 2.2))
         east = [TOWER + (HALF + 3 - TOWER) * i / n for i in range(n + 1)]
         m.cable([(x, max(cable(x), .5 if x > 80 else -9) + (.5 if x == TOWER else 0), z(x)) for x in east], .085, 'c9cecd', 6)
         west = [TOWER - (HALF + 5 + TOWER) * i / 9 for i in range(10)]
