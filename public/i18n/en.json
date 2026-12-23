@@ -16733,5 +16733,9 @@
   "목도리 장갑": "Scarves and gloves",
   "수제 캔들": "Handmade candles",
   "향초 공방": "Candle workshop",
-  "트리 장식": "Tree ornaments"
+  "트리 장식": "Tree ornaments",
+  "유람선에 탔습니다. {0}분 뒤 떠납니다": "You are on the sightseeing boat. It leaves in {0} min",
+  "유람선이 선착장에 도착했습니다": "The sightseeing boat has arrived at the pier",
+  "유람선이 떠납니다. 선착장에 돌아올 때까지 배 안과 갑판을 둘러보세요": "The sightseeing boat is leaving. Look around the rooms and decks until it returns to the pier",
+  "유람선": "Sightseeing boat"
 }
