@@ -69270,8 +69270,8 @@
       "gu": "강원 양양군",
       "lat": 38.123312,
       "lon": 128.627417,
-      "h": 11.35,
-      "exclusionRadius": 12,
+      "h": 11.8,
+      "exclusionRadius": 10,
       "kr": 1,
       "est": 1
     },
