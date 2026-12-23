@@ -360,7 +360,7 @@ const owners = [
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
-  [/^(?:src\/builder-rest\.js|public\/lib\/tex-pack\.js|scripts\/vite-three-lean\.mjs)$/, ['phone-memory', 'geometry-rest']],
+  [/^(?:src\/builder-rest\.js|public\/props-ext\/street-tree-work\.js|public\/lib\/tex-pack\.js|scripts\/vite-three-lean\.mjs)$/, ['phone-memory', 'geometry-rest']],
   [/^public\/npc\/(?:npc-places|motion-pick|walk-style)\.js$/, ['people-street']],
   [/^(?:scripts\/motion\/|public\/(?:avatar\/motion-clips\.js|npc\/motion-pick\.js|avatar-assets\/motion\.bin)$|tests\/fixtures\/motion-rigs\.json$)/, ['motion-pipeline', 'motion-clips']],
   [/^(?:src\/(?:chunk-worker|streamer|korea-stream)\.js|public\/app-ext\/korea-stream\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
