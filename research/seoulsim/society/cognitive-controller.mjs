@@ -655,8 +655,7 @@ export function diffuseCivicNorms(mindA, mindB, layer = 'community', t = 0, seed
   if (
     o.normsEnabled === false ||
     o.enableNormDiffusion === false ||
-    o.enableDialogueOrNorms === false ||
-    o.dialogueEnabled === false
+    o.enableDialogueOrNorms === false
   ) {
     return { updated: false, updates: 0, layer, disabled: true };
   }

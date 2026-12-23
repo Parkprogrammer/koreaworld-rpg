@@ -819,4 +819,70 @@ function assertNoNegZero(obj, label) {
   assert.ok(rDlgOnly.opinionUpdates > 0, `dialogueEnabled: true with normsEnabled: false must still update opinions, got ${rDlgOnly.opinionUpdates}`);
 }
 
+// 18. Regression Iteration 3: Post-clamp non-regression fallback, Array filter, and direct diffuseCivicNorms decoupling
+{
+  // 18a. Deterministic mean = 0.898 post-clamp counterexample (Tier-2 must fall back to Tier-1, never shrink SD)
+  const minds = Array.from({ length: 20 }, (_, i) => {
+    const v = i === 0 ? 0.30 : (i < 10 ? 0.98 : 0.884);
+    return {
+      id: `min:${i}`,
+      p: { age: 30 },
+      psyche: { traits: {} },
+      opinions: Object.fromEntries(TOPIC_IDS.map(k => [k, v])),
+    };
+  });
+  const rawD = Array.from({ length: 20 }, (_, i) => (i === 0 ? 1.5 : (i < 10 ? 2.5 : -2.4)));
+  const res = restoreTopicDispersion(minds, {
+    varianceFloor: 0.32,
+    opinionTopicFloor: 0.18,
+    initOpinionFn: id => Object.fromEntries(TOPIC_IDS.map(k => [k, rawD[Number(id.split(':')[1])]])),
+  });
+  const jobs = res.topics.find(t => t.topic === 'jobs');
+  assert.ok(jobs, 'jobs topic telemetry must be reported');
+  assert.ok(jobs.sdAfter >= 0.166, `expected sdAfter >= 0.166 via Tier-1 fallback, got ${jobs.sdAfter}`);
+  assert.ok(jobs.sdAfter >= jobs.sdBefore, `expected sdAfter >= sdBefore (${jobs.sdBefore}), got ${jobs.sdAfter}`);
+  assert.ok(Math.abs(jobs.meanAfter - jobs.meanBefore) < 0.01, `expected mean preservation, got ${jobs.meanBefore} -> ${jobs.meanAfter}`);
+  assert.ok(jobs.priorBlend <= 0.25, `expected priorBlend <= 0.25, got ${jobs.priorBlend}`);
+
+  const vals = minds.map(m => m.opinions.jobs);
+  const empMean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const empSd = Math.sqrt(vals.reduce((a, b) => a + (b - empMean) ** 2, 0) / vals.length);
+  const empClamped = vals.filter(v => v <= -1 + 1e-6 || v >= 1 - 1e-6).length;
+  assert.ok(Math.abs(jobs.meanAfter - empMean) <= 1.5e-4, `telemetry meanAfter mismatch: ${jobs.meanAfter} vs ${empMean}`);
+  assert.ok(Math.abs(jobs.sdAfter - empSd) <= 1.5e-4, `telemetry sdAfter mismatch: ${jobs.sdAfter} vs ${empSd}`);
+  assert.equal(jobs.clampedCount, empClamped, `telemetry clampedCount mismatch: ${jobs.clampedCount} vs ${empClamped}`);
+  for (const v of vals) {
+    assert.ok(Number.isFinite(v) && v >= -1 && v <= 1 && !Object.is(v, -0), `invalid written opinion ${v}`);
+  }
+
+  // 18b. Array elements are filtered out cleanly in restoreTopicDispersion
+  const arrElem = [];
+  const mindA = { id: 'arr:a', p: { age: 28 }, psyche: { traits: {} }, opinions: Object.fromEntries(TOPIC_IDS.map(k => [k, 0.1])) };
+  const mindB = { id: 'arr:b', p: { age: 58 }, psyche: { traits: {} }, opinions: Object.fromEntries(TOPIC_IDS.map(k => [k, 0.1])) };
+  const arrRes = restoreTopicDispersion([arrElem, null, mindA, mindB]);
+  assert.equal(arrRes.triggered, true, 'restoreTopicDispersion([[], null, mindA, mindB]) must filter arrays cleanly');
+  assert.equal(arrRes.topics.length, TOPIC_IDS.length);
+  assert.equal(arrElem.opinions, undefined, 'filtered Array element must not be mutated');
+
+  // 18c. Direct diffuseCivicNorms() call with dialogueEnabled: false, normsEnabled: true
+  const dmA = {
+    id: 'direct:a',
+    p: { age: 34, job: '회사원' },
+    psyche: { nunchi: 60, b5: [0, 0, 0, 1, 0] },
+    cognitive: { norms: { mutual_aid: 0.2, senior_check_in: 0.2, heat_safety: 0.2, transit_etiquette: 0.2, shop_solidarity: 0.2 }, normSpreadCount: 0 },
+  };
+  const dmB = {
+    id: 'direct:b',
+    p: { age: 48, job: '간호사' },
+    psyche: { nunchi: 70, b5: [0, 0, 0, 1, 0] },
+    cognitive: { norms: { mutual_aid: 0.85, senior_check_in: 0.85, heat_safety: 0.85, transit_etiquette: 0.85, shop_solidarity: 0.85 }, normSpreadCount: 0 },
+  };
+  const dRes = diffuseCivicNorms(dmA, dmB, 'community', 10, 1, { dialogueEnabled: false, normsEnabled: true });
+  assert.equal(dRes.updated, true, 'direct diffuseCivicNorms with dialogueEnabled: false and normsEnabled: true must diffuse norms');
+  assert.ok(dRes.updates > 0 && !dRes.disabled);
+  assert.ok(dmA.cognitive.norms.mutual_aid > 0.2, `expected mutual_aid to rise above 0.2, got ${dmA.cognitive.norms.mutual_aid}`);
+  const dOff = diffuseCivicNorms(dmA, dmB, 'community', 11, 1, { normsEnabled: false });
+  assert.equal(dOff.disabled, true, 'normsEnabled: false must disable direct diffuseCivicNorms');
+}
+
 console.log(`cognitive-controller ok (${Math.round(performance.now() - t0)} ms)`);

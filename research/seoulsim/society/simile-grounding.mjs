@@ -1182,7 +1182,7 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
   const rawMinds = mindsMap instanceof Map
     ? [...mindsMap.values()]
     : (Array.isArray(mindsMap) ? mindsMap : Object.values(mindsMap || {}));
-  const minds = rawMinds.filter(m => m && typeof m === 'object');
+  const minds = rawMinds.filter(m => m && typeof m === 'object' && !Array.isArray(m));
 
   const out = {
     triggered: false,
@@ -1339,17 +1339,49 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
       }
     }
 
+    // Post-clamp non-regression fallback: if Tier-2 prior blend interacts adversely with
+    // [-1, 1] boundary clamping and yields lower SD than Tier-1 alone, fall back to Tier 1.
+    if (priorBlend > 0) {
+      const zTier1 = projectMeanPreserving(u.map(ui => mean + ui));
+      const sdTier1 = sdOf(zTier1);
+      if (sdOf(z) < sdTier1 - 1e-9) {
+        z = zTier1;
+        priorBlend = 0;
+      }
+    }
+
+    // Final non-regression guard: never commit a dispersion vector whose pre- or post-rounding
+    // SD regresses below original sd; restore original xs with honest telemetry if so.
+    if (sdOf(z) < sd - 1e-9) {
+      z = xs.slice();
+      scale = 1;
+      priorBlend = 0;
+    }
+
+    let zOut = z.map(v => round(cl(v, -1, 1), 4));
+    let meanAfter = zOut.reduce((a, b) => a + b, 0) / n;
+    let sdAfter = Math.sqrt(zOut.reduce((a, b) => a + (b - meanAfter) ** 2, 0) / n);
+    if (sdAfter < sd - 1e-9 || round(sdAfter, 4) < round(sd, 4)) {
+      z = xs.slice();
+      scale = 1;
+      priorBlend = 0;
+      zOut = xs.map(v => {
+        const c = cl(v, -1, 1);
+        return c === 0 ? 0 : c;
+      });
+    }
+
     let clampedCount = 0;
     for (let i = 0; i < n; i++) {
-      const val = round(cl(z[i], -1, 1), 4);
+      const val = zOut[i];
       if (val <= -1 + 1e-6 || val >= 1 - 1e-6) clampedCount++;
       if (!minds[i].opinions || typeof minds[i].opinions !== 'object') minds[i].opinions = {};
       minds[i].opinions[k] = val;
     }
 
     const xsAfter = minds.map(m => safeNum(m.opinions?.[k], 0));
-    const meanAfter = xsAfter.reduce((a, b) => a + b, 0) / n;
-    const sdAfter = Math.sqrt(xsAfter.reduce((a, b) => a + (b - meanAfter) ** 2, 0) / n);
+    meanAfter = xsAfter.reduce((a, b) => a + b, 0) / n;
+    sdAfter = Math.sqrt(xsAfter.reduce((a, b) => a + (b - meanAfter) ** 2, 0) / n);
 
     out.topics.push({
       topic: k,
