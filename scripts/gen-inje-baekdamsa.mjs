@@ -47,9 +47,9 @@ if (isMain(import.meta.url)) {
   // Geumgangmun, then Burimun on the same axis
   const gate = (x, y, z, xs, d, roof) => k.at(x, y, z, 0, () => { const e = xs.at(-1) + .7; k.terrace(-e, e, -d - .8, d + .8, -2.8, 0, { rows: 2, len: 2.2 }); k.hall({ xs, zs: [-d, d], h: 2.9, post: .18, tiers: 1, bk: .85, mid: 0, plaque: 1.6, sides: { front: ['board', 'open', 'board'], back: ['board', 'open', 'board'], left: 'wall', right: 'wall' }, roof: { y: 3.55, H: 2, gable: 'matbae', lift: .3, pitch: 1, rows: 2, plate: 3.8, step: 1.2, dbl: false, seg: 6, ...roof } }); });
   gate(-1, 1.6, -13.7, [-3.4, -1.3, 1.3, 3.4], 2, { W: 4.7, D: 3.9 }); k.at(-1, 0, -10.85, 0, () => k.steps(-1.6, 1.6, 0, 1.6, .12, 5, { tread: .3, cheek: .3 }));
-  gate(0, 4.3, -44, [-3.1, -1.2, 1.2, 3.1], 1.5, { W: 4.2, D: 3.2 }); k.at(0, 0, -41.65, 0, () => k.steps(-1.6, 1.6, 0, 4.3, 3, 5, { tread: .32, cheek: .3 }));
+  gate(3, 3.1, -29, [-3.1, -1.2, 1.2, 3.1], 1.5, { W: 4.2, D: 3.2 }); k.at(3, 0, -26.65, 0, () => k.steps(-1.6, 1.6, 0, 3.1, 2, 4, { tread: .32, cheek: .3 }));
   // Paved walk between the gates
-  const P = z => z < -40 ? 3.25 : 1.75 + (-20 - z) * .075; for (let i = 0; i < 17; i++) { const z = -17.2 - i * 1.3, y = Math.max(1.72, P(z)) + .1; k.face([[-1.2, y - .04, z], [1.2, y - .04, z], [1.2, y, z - 1.22], [-1.2, y, z - 1.22]], k.v(C.stone, .14)); }
+  const P = z => z > -20 ? 1.72 : z > -30 ? 1.72 + (-20 - z) * .07 : 2.45 + (-30 - z) * .1; for (let i = 0; i < 22; i++) { const z = -17.2 - (i < 6 ? i : i + 4.6) * 1.32, x = i < 6 ? -1 + i * .7 : Math.max(0, 3 - (i - 6) * .22), y = P(z) + .1, e = P(z - 1.24) + .1; k.face([[x - 1.2, y, z], [x + 1.2, y, z], [x + 1.2, e, z - 1.24], [x - 1.2, e, z - 1.24]], k.v(C.stone, .14)); }
   // Main court, rising gently westward behind a stone retaining wall
   const cy = z => 6.6 + (-56 - z) * .045; k.box(-17.5, 17.5, 2.2, 6.5, -80, -56, C.stone, { skip: 'btsn' });
   k.ashlar([-17.5, -56], [17.5, -56], 2.4, 6.5, { rows: 4, len: 2.2, col: C.rock, rough: .05 }); k.box(-17.5, 17.5, 6.42, 6.62, -56.5, -55.92, mul(C.stone, 1.1), { skip: 'b' });
@@ -68,7 +68,7 @@ if (isMain(import.meta.url)) {
   const side = (x, z, ry, len, d) => k.at(x, cy(-65), z, ry, () => { k.terrace(-len / 2 + .9, len / 2 - .9, -d / 2 + 1, d / 2 - .9, -1, .55, { rows: 1, len: 2, sides: 'sew' }); k.steps(-.9, .9, d / 2 - .8, .55, 0, 2, { cheek: 0 }); k.hall({ xs: line(4, (len - 3) / 4), zs: [-d / 2 + 1.6, d / 2 - 1.6], y: .55, h: 2.55, post: .15, tiers: 0, leaves: 2, sides: { front: 'door' }, roof: { W: len / 2, D: d / 2, y: 3.1, H: d * .24, R: len / 2 - d * .23, tg: .45, lift: .38, pitch: 1.3, rows: 2, plate: 3.36, step: 1.9, dbl: false, seg: 6, rear: true } }); });
   side(9.6, -65, -Math.PI / 2, 15, 8.5); side(-10.2, -65, Math.PI / 2, 15, 10.6);
   // Low tile-capped rubble walls beside Burimun
-  for (const s of [-1, 1]) { const a = [s * 3.9, -44], b = [s * 13, -44]; capWall(k, s > 0 ? a : b, s > 0 ? b : a, 3.6, 5.6, { th: .5, buried: 2, rows: 3, len: 1.4, pitch: 1.1 }); }
-  for (const [x, z, h, s] of [[-6.5, -24, 11, 3], [8.5, -24, 12, 8]]) k.pine(x, 1.8 - (z + 20) * .075, z, { h, lean: .9, dir: s, r: .26, pads: 5, spread: 2.4, seed: s, sink: 2 });
+  for (const s of [-1, 1]) { const a = [3 + s * 3.9, -29], b = [3 + s * 9, -29]; capWall(k, s > 0 ? a : b, s > 0 ? b : a, 2.4, 4.4, { th: .5, buried: 2, rows: 3, len: 1.4, pitch: 1.1 }); }
+  for (const [x, z, h, s] of [[-5, -23, 11, 3], [9.5, -22, 12, 8]]) k.pine(x, 1.8 - (z + 20) * .075, z, { h, lean: .9, dir: s, r: .26, pads: 5, spread: 2.4, seed: s, sink: 2 });
   console.log(k.count()); await k.save('inje-baekdamsa');
 }

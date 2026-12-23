@@ -17961,17 +17961,17 @@
     {
       "path": "models/heroes/inje-baekdamsa.glb",
       "watermarkId": "models/heroes/inje-baekdamsa.glb",
-      "sha256": "9c48cf2ab88e1cade56c7466d02ad02e9564deaa3953842767bc9de2e4c8a22f",
-      "bytes": 594032,
+      "sha256": "82d4be267f260f1f287651ea0adcf5d8320bd255b3eb492080a69c75a3982b31",
+      "bytes": 590004,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2032,
-      "matchedBits": 1946,
-      "matchRate": 0.957677,
-      "zScore": 41.2621,
-      "tris": 17762,
+      "geomBits": 2003,
+      "matchedBits": 1918,
+      "matchRate": 0.957564,
+      "zScore": 40.9564,
+      "tris": 17656,
       "quantTransforms": [
         {
           "s": [
@@ -22601,17 +22601,17 @@
     {
       "path": "models/heroes/npark-seoraksan-sogongwon.glb",
       "watermarkId": "models/heroes/npark-seoraksan-sogongwon.glb",
-      "sha256": "d94990f95e0c087409b91fb35b59f69fccc264c722d135d287ef5f13a88d0583",
-      "bytes": 461420,
+      "sha256": "90fdb38da5ab147ec2d21f84b3dc4c737070acdc3711bd2337e0fd91e738e9a9",
+      "bytes": 450568,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1566,
-      "matchedBits": 1563,
-      "matchRate": 0.998084,
-      "zScore": 39.4211,
-      "tris": 13176,
+      "geomBits": 1525,
+      "matchedBits": 1524,
+      "matchRate": 0.999344,
+      "zScore": 39,
+      "tris": 12890,
       "quantTransforms": [
         {
           "s": [
@@ -22621,8 +22621,8 @@
           ],
           "t": [
             -0.35476064682006836,
-            4.300063252449036,
-            0
+            4.298672795295715,
+            0.30913734436035156
           ]
         },
         {
