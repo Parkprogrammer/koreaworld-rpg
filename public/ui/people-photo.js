@@ -28,6 +28,12 @@ export function unveil(obj) {
   obj.visible = true; return seen;
 }
 
+// Nobody blinks or glances aside while the picture is taken. Gives back the way to the living face.
+export function holdStill(face) {
+  const life = face?.uniforms?.uLife?.value, was = life?.[3]; if (was === undefined) return () => {};
+  face.lively(0); return () => face.lively(was);
+}
+
 // actor: what stage.solo() or makeDouble(raw, { alone: true }) gives. It must not be in the game's scene.
 export function photograph(T, renderer, actor, canvas, { view = 'half', background = null, yaw = VIEWS[view].yaw || 0 } = {}) {
   const V = VIEWS[view], width = canvas.width, height = canvas.height, ctx = canvas.getContext('2d'); if (!ctx || !width || !height) return null;
@@ -35,6 +41,7 @@ export function photograph(T, renderer, actor, canvas, { view = 'half', backgrou
   const old = renderer.getRenderTarget(), auto = renderer.autoClear;
   // four samples a pixel each way: strands of hair are thinner than a pixel
   const k = width * height > 3e5 ? 2 : 3, W = width * k, H = height * k, target = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace });
+  const wake = holdStill(actor.person.face);
   try {
     lightRoom(T, scene); scene.add(obj); obj.position.set(0, 0, 0); obj.rotation.y = yaw; obj.updateMatrixWorld(true);
     const eyes = new T.Box3().setFromObject(actor.person.group.getObjectByName('eyes'), true).getCenter(new T.Vector3()), size = Math.max(.62, (actor.look.height || 1.65) / 1.68);
@@ -54,7 +61,7 @@ export function photograph(T, renderer, actor, canvas, { view = 'half', backgrou
       ctx.putImageData(image, 0, 0); return image;
     });
   } finally {
-    renderer.setRenderTarget(old); renderer.autoClear = auto; target.dispose();
+    wake(); renderer.setRenderTarget(old); renderer.autoClear = auto; target.dispose();
     obj.position.copy(was.at); obj.rotation.y = was.yaw; obj.visible = was.seen; if (was.parent) { was.parent.add(obj); obj.updateWorldMatrix(true, true); } else obj.removeFromParent();
   }
 }
