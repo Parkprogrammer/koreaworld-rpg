@@ -231,6 +231,21 @@ function mastFrame(m, dests, uv, B) {
     at(WHITE, REFLEX, [[a, bar - tip, D], [a + e, bar, D], [a, bar + tip, D]], q > 0 ? [0, 1, 2] : [2, 1, 0]);
   }
 }
+// The two boards of a portal, both sides. The model's own green is plain dark paint and reads black against the sky, so the same sheeting as
+//   on the one-post signs is laid over it, with the model's white rule and lane arrows (sizes from gantry() in scripts/lib/prop-kit/road.mjs).
+function portalFrame(g, uv, { P, U, I, C, E }) {
+  const s = Math.sin(g.yaw), c = Math.cos(g.yaw);
+  for (const f of [1, -1]) for (const q of [-1, 1]) {
+    const at = (col, pts, d) => {
+      const o = P.length / 3;
+      for (const [a, y] of pts) { const x = (q * PANEL_X + a) * f * g.sx, z = d * f; P.push(g.x + c * x + s * z, g.y + PANEL_Y + y, g.z - s * x + c * z); U.push(uv[0], uv[1]); C.push(...col); E.push(REFLEX); }
+      for (let i = 2; i < pts.length; i++) I.push(o, o + i - 1, o + i);
+    };
+    const rect = (col, x, y, w, h, d) => at(col, [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]], d);
+    rect(FIELD, 0, 0, 3.44, 1.13, .495); rect(WHITE, 0, -.36, 3.1, .0175, .508);
+    for (const u of [-ARROW_X, ARROW_X]) { rect(WHITE, u, -.6, .085, .17, .508); at(WHITE, [[u - .3, -.72], [u, -1.07], [u + .3, -.72]], .508); }
+  }
+}
 function mastText(atlas, uv, P, U, I, m, [ahead, left, right]) {
   const { nx, nz, k } = m, mid = -(BOARD.gap + BOARD.w * k / 2), y = m.y + BOARD.y;
   const put = ([ko, en], a, h, half, up) => {
@@ -262,10 +277,10 @@ function createGuideSigns(host, toX, toZ) {
     if (k === key && on === H) return;
     key = k; on = H;
     mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
-    if (!gs.length || !H || (!D && !mounted)) return;
+    if (!gs.length || !H) return;
     const body = { P: [], U: [], I: [], C: [], E: [] }, text = [], flat = atlas.solidUv([]);
     if (samseong) for (const n in body) body[n] = frame[n].slice();
-    for (const g of gs) if (g.mount?.sides) for (const m of postsOf(g)) { const d = mastDests(D, g, m); mastFrame(m, d, flat, body); text.push([m, d]); }
+    for (const g of gs) if (!g.mount) portalFrame(g, flat, body); else if (g.mount.sides) for (const m of postsOf(g)) { const d = mastDests(D, g, m); mastFrame(m, d, flat, body); text.push([m, d]); }
     const { P, U, I } = body;
     for (const [m, d] of text) mastText(atlas, uv, P, U, I, m, d);
     if (D) for (const g of gs) for (const face of g.mount?.sides ? [] : [1, -1]) {
@@ -294,10 +309,8 @@ function createGuideSigns(host, toX, toZ) {
       });
     }
     H.add(mesh = legendMesh(atlas, P, U, I, 'guide-sign-legends'));
-    if (mounted) {
-      mesh.geometry.attributes.color.array.set(body.C);
-      mesh.geometry.attributes.aSgEm.array.set(body.E);
-    }
+    mesh.geometry.attributes.color.array.set(body.C);
+    mesh.geometry.attributes.aSgEm.array.set(body.E);
   }
   return {
     // The baked Samseong mast, a post at the roadside, or null for a portal.
