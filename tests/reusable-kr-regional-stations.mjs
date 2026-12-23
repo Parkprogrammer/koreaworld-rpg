@@ -5,6 +5,7 @@ import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats } from '../public/contribute/asset-checks.mjs';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { getManifestOrigin } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 
@@ -151,11 +152,13 @@ for (const spec of EXPECTED_ARCHETYPES) {
 
 // 2) Verify declarative placement catalog across 20 regional Korean railway stations.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/regional-stations.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-regional-stations');
 assert.equal(catalog.batch, 'reusable-kr-regional-stations');
 assert.equal(catalog.testFile, 'tests/reusable-kr-regional-stations.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'regional-stations.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 20, `regional-stations.json: expected 20 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 18, `regional-stations.json: expected 18 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -169,6 +172,7 @@ const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
 assert.equal(catalogIdSet.size, catalog.landmarks.length, 'regional-stations.json: duplicate landmark IDs detected');
 
 const variantCounts = { ktx: 0, city: 0, branch: 0 };
+for (const variant of own) variantCounts[variant]++;
 const seenNames = new Set();
 const seenEnNames = new Set();
 const seenI18n = new Map();
@@ -258,7 +262,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   // Check the two neighbours on the Expo grounds against their bounding
   // circles. Preserve the 250 m spacing rule for every other pair.
   for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id)) continue;
+    if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     if (id === 'station-ktx-yeosu-expo' && h.id === 'yeosu-sky-tower') {
@@ -272,8 +276,8 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.ktx, 8, `expected 8 KTX stations, got ${variantCounts.ktx}`);
-assert.equal(variantCounts.city, 8, `expected 8 regional city stations, got ${variantCounts.city}`);
+assert.equal(variantCounts.ktx, 7, `expected 7 KTX stations, got ${variantCounts.ktx}`);
+assert.equal(variantCounts.city, 7, `expected 7 regional city stations, got ${variantCounts.city}`);
 assert.equal(variantCounts.branch, 4, `expected 4 branch stations, got ${variantCounts.branch}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
@@ -282,7 +286,7 @@ const registeredInMeta = (metaDoc.meta || []).filter(m => catalogIdSet.has(m.id)
 const isIntegrated = registeredInWorld > 0 || registeredInMeta > 0;
 
 if (isIntegrated) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     const wMatches = existingHeroes.filter(h => h.id === id);

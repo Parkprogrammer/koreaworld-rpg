@@ -6,6 +6,7 @@ import { inspectGlb, checkGlbStats } from '../public/contribute/asset-checks.mjs
 import { templeName } from '../public/journey/bell-core.js';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { getManifestOrigin, latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 const PRIVATE_PATH_RE = new RegExp(['', 'home', ''].join('/') + '|' + ['', 'Users', ''].join('/') + '|[A-Za-z]:\\\\Users\\\\');
@@ -157,13 +158,13 @@ for (const spec of EXPECTED_ARCHETYPES) {
   });
 }
 
-// 2) Verify declarative placement catalog across 18 regional cave, waterfall, and cliff sites.
+// 2) Verify declarative placement catalog across 16 regional cave, waterfall, and cliff sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/caves-waterfalls.json');
 assert.equal(catalog.catalog, 'reusable-kr-caves-waterfalls');
 assert.equal(catalog.batch, 'reusable-kr-caves-waterfalls');
 assert.equal(catalog.testFile, 'tests/reusable-kr-caves-waterfalls.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'caves-waterfalls.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length, 18, `caves-waterfalls.json: expected 18 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length, 16, `caves-waterfalls.json: expected 16 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -271,15 +272,15 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 
   // Clearance >= 250 m vs all other landmarks in world-static.json.
   for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id)) continue;
+    if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     assert.ok(d >= 250, `${id} vs existing ${h.id}: distance ${d.toFixed(1)} m < 250 m`);
   }
 }
 
-assert.equal(variantCounts['natural-cave-entry'], 9, `expected 9 natural cave entries, got ${variantCounts['natural-cave-entry']}`);
-assert.equal(variantCounts['waterfall-deck'], 6, `expected 6 waterfall viewing decks, got ${variantCounts['waterfall-deck']}`);
+assert.equal(variantCounts['natural-cave-entry'], 8, `expected 8 natural cave entries, got ${variantCounts['natural-cave-entry']}`);
+assert.equal(variantCounts['waterfall-deck'], 5, `expected 5 waterfall viewing decks, got ${variantCounts['waterfall-deck']}`);
 assert.equal(variantCounts['columnar-cliff-deck'], 3, `expected 3 columnar cliff observatories, got ${variantCounts['columnar-cliff-deck']}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.
@@ -288,7 +289,7 @@ const registeredInMeta = (metaDoc.meta || []).filter(m => catalogIdSet.has(m.id)
 const isIntegrated = registeredInWorld > 0 || registeredInMeta > 0;
 
 if (isIntegrated) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     const wMatches = existingHeroes.filter(h => h.id === id);

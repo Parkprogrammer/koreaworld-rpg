@@ -50,7 +50,7 @@ export function portStandard(node, shader, material) {
   // One translation per build. The defines depend on the lights and maps of that build.
   const begin = builder => {
     const lights = builder.lightsNode?.getLights() || [], hemis = lights.filter(l => l.isHemisphereLight), suns = lights.filter(l => l.isDirectionalLight);
-    const defs = { STANDARD: 1, NUM_HEMI_LIGHTS: hemis.length, NUM_DIR_LIGHTS: suns.length, ...material.defines };
+    const defs = { STANDARD: 1, NUM_HEMI_LIGHTS: hemis.length, NUM_DIR_LIGHTS: suns.length, NUM_SPOT_LIGHTS: lights.filter(l => l.isSpotLight).length, ...material.defines };
     for (const [, d] of maps) defs['USE_' + d] = 1;
     if (material.normalMap) defs.USE_NORMALMAP_TANGENTSPACE = 1;
     if (material.vertexColors) defs.USE_COLOR = 1;

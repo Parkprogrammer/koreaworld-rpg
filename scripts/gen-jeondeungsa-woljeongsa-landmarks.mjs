@@ -1,6 +1,6 @@
 // 인천, 강원 지역 대표 문화유산 랜드마크 2종 (강화 전등사 대웅보전, 평창 월정사 팔각구층석탑).
 // 강화 전등사 대웅보전: 인천 강화군, 보물 제178호, 폭 약 13m x 11m, 높이 약 10.2m (화강암 기단과 전면 중앙 돌계단, 초석 위 붉은 기둥 정면 3칸 측면 3칸 조선 초중기 목조 불전, 주심포와 주간포가 촘촘한 다포 공포와 네 모서리 조각 귀포, 전면 꽃살문과 야간 은은한 불전 조명, 처마가 유려하게 들린 팔작 기와지붕).
-// 평창 월정사 팔각구층석탑은 scripts/gen-pyeongchang-woljeongsa-pagoda.mjs 에서 만든다.
+// 평창 월정사 팔각구층석탑: 강원 평창군, 국보 제48호, 기단 지름 약 7.2m, 높이 약 15.2m (연꽃무늬 이중 팔각 화강암 기단, 전면 석조보살좌상, 위로 갈수록 우아하게 체감하는 팔각 9층 탑신과 치켜올린 팔각 옥개석, 모서리 풍탁 장식, 금동 상륜부, 야간 문화재 은은한 경관 조명).
 // 치수, 외벽 비례, 공포, 창호, 상륜부와 야간 조명은 공개 문화재 정보에 맞춘 추정(est, approxFacade, approxDims).
 import { Document, NodeIO } from '@gltf-transform/core';
 import { Color, Vector3 } from 'three';
@@ -234,146 +234,213 @@ function addPolyFrustum(buckets, {
   }
 }
 
-// 1. 강화 전등사 대웅보전 (보물 제178호, 폭 13m x 11m, 높이 10.2m, 조선 초중기 정면 3칸 측면 3칸 다포 팔작지붕 불전)
-async function buildJeondeungsaDaeungbojeon() {
-  const buckets = [[], []];
-  const pushQuad = (a, b, c, d, hex, lit = 0) => {
-    buckets[lit].push([[a, b, c, d], null, new Color(hex).toArray()]);
+// 팔각 석탑 옥개석(지붕돌) 생성기: 계단식 받침, 모서리가 치켜올려진 팔각 처마, 상부 낙수면
+function addOctagonPagodaRoof(buckets, {
+  cx = 0, cz = 0, yBase, corbelH, eaveH, roofH,
+  rInner, rEave, rTop, eaveLift = 0.08,
+  hexUnderside = '#a5a095', hexRoof = '#bcb7ac', hexEdge = '#cfc9be',
+  capTop = false, withFascia = true,
+}) {
+  const sides = 8;
+  const angleOff = Math.PI / 8;
+  const cUnder = new Color(hexUnderside).toArray();
+  const cRoof = new Color(hexRoof).toArray();
+  const cRoofAlt = new Color('#b1aca1').toArray();
+  const cEdge = new Color(hexEdge).toArray();
+
+  const yEaveBot = yBase + corbelH;
+  const yEaveTop = yEaveBot + eaveH;
+  const yRoofTop = yEaveTop + roofH;
+
+  const ring = (y, r, lift = 0) => {
+    const pts = [];
+    for (let i = 0; i < sides; i++) {
+      const a = angleOff + (i / sides) * Math.PI * 2;
+      pts.push([cx + Math.cos(a) * r, y + lift, cz + Math.sin(a) * r]);
+    }
+    return pts;
   };
+  const baseRing = ring(yBase, rInner, 0);
+  const eaveBot = ring(yEaveBot + eaveLift * 0.35, rEave, eaveLift * 0.35);
+  const eaveTop = withFascia ? ring(yEaveTop + eaveLift * 0.45, rEave * 1.02, eaveLift * 0.55) : eaveBot;
+  const roofTop = ring(yRoofTop, rTop, 0);
 
-  // 1) 화강암 장대석 기단과 전면 중앙 돌계단 (y: 0 ~ 1.45m)
-  addBox(buckets, -5.85, 5.85, 0.0, 0.56, -4.75, 4.75, '#9d988d', 0);
-  addBox(buckets, -5.50, 5.50, 0.56, 1.28, -4.40, 4.40, '#b5afa3', 0);
-  addBox(buckets, -5.64, 5.64, 1.28, 1.45, -4.54, 4.54, '#c9c3b7', 0);
-
-  // 전면(+Z) 중앙 돌계단(4단)과 소맷돌
-  const stairHW = 1.35;
-  for (let s = 0; s < 4; s++) {
-    const y0 = (s / 4) * 1.44;
-    const y1 = ((s + 1) / 4) * 1.44;
-    const z0 = 4.40 + (3 - s) * 0.27;
-    const z1 = 4.40 + (4 - s) * 0.27;
-    addBox(buckets, -stairHW, stairHW, y0, y1, z0, z1, s % 2 === 0 ? '#c4beb2' : '#b2aca0', 0);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    // 옥개받침과 처마 밑면
+    buckets[0].push([[baseRing[i], eaveBot[i], eaveBot[j], baseRing[j]], null, cUnder]);
+    // 하층부 처마 마구리(외곽 테두리)
+    if (withFascia) {
+      buckets[0].push([[eaveBot[i], eaveTop[i], eaveTop[j], eaveBot[j]], null, cEdge]);
+    }
+    // 상부 낙수면
+    buckets[0].push([[eaveTop[i], roofTop[i], roofTop[j], eaveTop[j]], null, i % 2 === 0 ? cRoof : cRoofAlt]);
   }
-  for (const sx of [-1, 1]) {
-    const x0 = sx * stairHW;
-    const x1 = sx * (stairHW + 0.26);
-    addBox(buckets, Math.min(x0, x1), Math.max(x0, x1), 0.0, 1.32, 4.40, 5.48, '#a59f93', 0);
-  }
-
-  // 기단 전면/측면 야간 은은한 상향 조명 띠
-  pushQuad([-4.9, 1.06, 4.46], [-4.9, 1.24, 4.46], [-1.95, 1.24, 4.46], [-1.95, 1.06, 4.46], '#f3cf82', 1);
-  pushQuad([1.95, 1.06, 4.46], [1.95, 1.24, 4.46], [4.9, 1.24, 4.46], [4.9, 1.06, 4.46], '#f3cf82', 1);
-  pushQuad([5.56, 1.06, 3.3], [5.56, 1.24, 3.3], [5.56, 1.24, -3.3], [5.56, 1.06, -3.3], '#ecc87c', 1);
-  pushQuad([-5.56, 1.06, -3.3], [-5.56, 1.24, -3.3], [-5.56, 1.24, 3.3], [-5.56, 1.06, 3.3], '#ecc87c', 1);
-
-  // 2) 정면 3칸 측면 3칸 조선 목조 불전: 화강암 초석, 붉은 기둥, 회벽 (y: 1.45 ~ 5.05m)
-  const colXs = [-4.65, -1.55, 1.55, 4.65];
-  const colZs = [-3.6, -1.2, 1.2, 3.6];
-
-  // 본체 회벽 및 하부 목조 귀틀대
-  addBox(buckets, -4.52, 4.52, 1.45, 5.06, -3.46, 3.46, '#e6dfd2', 0);
-  addBox(buckets, -4.72, 4.72, 1.45, 1.66, -3.66, 3.66, '#7a5238', 0);
-
-  // 외곽 화강암 초석 및 붉은 원기둥(각기둥 표현)
-  for (let ix = 0; ix < colXs.length; ix++) {
-    for (let iz = 0; iz < colZs.length; iz++) {
-      const isPerimeter = ix === 0 || ix === colXs.length - 1 || iz === 0 || iz === colZs.length - 1;
-      if (!isPerimeter) continue;
-      const cx = colXs[ix], cz = colZs[iz];
-      addBox(buckets, cx - 0.28, cx + 0.28, 1.45, 1.74, cz - 0.28, cz + 0.28, '#c3bdb1', 0);
-      addPillar(buckets, cx - 0.20, cx + 0.20, 1.72, 4.92, cz - 0.20, cz + 0.20, '#8d372a');
+  if (capTop) {
+    const centerTop = [cx, yRoofTop, cz];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      buckets[0].push([[centerTop, roofTop[j], roofTop[i]], [0, 1, 0], cRoof]);
     }
   }
+}
 
-  // 3) 화려한 다포(多包) 공포 띠와 네 모서리 조각 귀포 (y: 4.82 ~ 5.72m)
-  // 붉은 창방, 청록 평방, 촘촘한 주심포/주간포 공포 군집, 상부 도리
-  addBox(buckets, -4.92, 4.92, 4.80, 5.02, -3.86, 3.86, '#8b3528', 0);
-  addBox(buckets, -5.12, 5.12, 5.02, 5.22, -4.06, 4.06, '#3e6d5a', 0);
+// 2. 평창 월정사 팔각구층석탑 (국보 제48호, 기단 지름 7.2m, 높이 15.2m, 고려 팔각 9층 석탑, 이중 연화 기단, 전면 석조보살좌상, 금동 상륜부)
+async function buildWoljeongsaPagoda() {
+  const buckets = [[], []];
 
-  // 전면/후면 다포 공포 (기둥 위 + 주간 2개씩 배치)
-  const dapoXs = [-4.65, -3.62, -2.58, -1.55, -0.52, 0.52, 1.55, 2.58, 3.62, 4.65];
-  for (let i = 0; i < dapoXs.length; i++) {
-    const bx = dapoXs[i];
-    const hex = i % 2 === 0 ? '#48755f' : '#9c3e2e';
-    addPillar(buckets, bx - 0.22, bx + 0.22, 5.20, 5.56, 3.72, 4.24, hex);
-    addPillar(buckets, bx - 0.22, bx + 0.22, 5.20, 5.56, -4.24, -3.72, hex);
+  // 1) 넓은 팔각 이중 연화 기단 (지름 7.2m = 반지름 3.6m, y: 0 ~ 2.45m)
+  // 지대석
+  addPolyFrustum(buckets, { y0: 0.0, y1: 0.38, r0: 3.60, r1: 3.55, hex: '#989388', altHex: '#918c81', capTop: true });
+  // 하층 기단 면석
+  addPolyFrustum(buckets, { y0: 0.38, y1: 1.12, r0: 3.06, r1: 3.02, hex: '#aba69b', altHex: '#a39e93', capTop: false });
+  // 하층 기단 복련(연꽃무늬 갑석)
+  addPolyFrustum(buckets, { y0: 1.12, y1: 1.38, r0: 3.26, r1: 2.86, hex: '#c5c0b5', altHex: '#bdb8ad', capTop: true });
+  // 상층 기단 면석
+  addPolyFrustum(buckets, { y0: 1.38, y1: 2.12, r0: 2.46, r1: 2.42, hex: '#b6b1a6', altHex: '#aeaaa0', capTop: false });
+  // 상층 기단 앙련(위로 핀 연꽃받침)
+  addPolyFrustum(buckets, { y0: 2.12, y1: 2.45, r0: 2.66, r1: 2.34, hex: '#ccc7bc', altHex: '#c3beb3', capTop: true });
+
+  // 기단 하부 야간 문화재 경관 조명 띠 (4방향)
+  const glowBand = (ang, r, y0, y1, halfW, hex) => {
+    const cx = Math.cos(ang) * r;
+    const cz = Math.sin(ang) * r;
+    const tx = -Math.sin(ang) * halfW;
+    const tz = Math.cos(ang) * halfW;
+    buckets[1].push([[
+      [cx - tx, y0, cz - tz],
+      [cx - tx, y1, cz - tz],
+      [cx + tx, y1, cz + tz],
+      [cx + tx, y0, cz + tz],
+    ], null, new Color(hex).toArray()]);
+  };
+  for (let i = 0; i < 4; i++) {
+    const ang = (i * Math.PI) / 2;
+    glowBand(ang, 3.08, 0.48, 0.66, 0.72, '#f5d285');
   }
-  // 좌우 측면 다포 공포 (기둥 위 + 주간 1개씩 배치)
-  const dapoZs = [-2.4, -1.2, 0.0, 1.2, 2.4];
-  for (let i = 0; i < dapoZs.length; i++) {
-    const bz = dapoZs[i];
-    const hex = i % 2 === 0 ? '#9c3e2e' : '#48755f';
-    addPillar(buckets, 4.78, 5.30, 5.20, 5.56, bz - 0.22, bz + 0.22, hex);
-    addPillar(buckets, -5.30, -4.78, 5.20, 5.56, bz - 0.22, bz + 0.22, hex);
-  }
-  // 전등사 대웅보전 특징: 네 모서리 돌출 조각 귀포 (나부상 조각 공포를 상징하는 금빛/붉은 단청 모서리 공포)
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const gx = sx * 4.92;
-      const gz = sz * 3.88;
-      addBox(buckets, gx - 0.34, gx + 0.34, 5.14, 5.58, gz - 0.34, gz + 0.34, '#b84933', 0);
-      addBox(buckets, gx + sx * 0.16 - 0.16, gx + sx * 0.16 + 0.16, 4.94, 5.34, gz + sz * 0.16 - 0.16, gz + sz * 0.16 + 0.16, '#d6b05c', 0);
+
+  // 2) 전면(+Z) 석조보살좌상 (약왕보살상, 탑을 향해 무릎 꿇고 공양하는 고려 석조상)
+  const bz = 2.98;
+  addPolyFrustum(buckets, { cx: 0, cz: bz, y0: 0.38, y1: 0.74, r0: 0.76, r1: 0.66, sides: 6, hex: '#b4afa3', capTop: false });
+  addPolyFrustum(buckets, { cx: 0, cz: bz, y0: 0.74, y1: 0.96, r0: 0.74, r1: 0.58, sides: 6, hex: '#c8c3b7', capTop: true });
+  // 무릎과 상체, 어깨, 보관 쓴 두상
+  addBox(buckets, -0.46, 0.46, 0.96, 1.30, bz - 0.38, bz + 0.38, '#c2bdb1', 0);
+  addBox(buckets, -0.34, 0.34, 1.30, 1.82, bz - 0.24, bz + 0.24, '#c7c2b6', 0);
+  addPolyFrustum(buckets, { cx: 0, cz: bz, y0: 1.82, y1: 2.16, r0: 0.20, r1: 0.16, sides: 6, hex: '#cfc9be', capTop: false });
+  addPolyFrustum(buckets, { cx: 0, cz: bz, y0: 2.16, y1: 2.42, r0: 0.23, r1: 0.12, sides: 6, hex: '#d7d1c6', capTop: true });
+  // 보살좌상 앞 은은한 야간 공양 조명 띠
+  buckets[1].push([[
+    [-0.36, 0.48, bz + 0.78],
+    [-0.36, 0.64, bz + 0.78],
+    [0.36, 0.64, bz + 0.78],
+    [0.36, 0.48, bz + 0.78],
+  ], null, new Color('#f8da92').toArray()]);
+
+  // 3) 우아하게 체감하는 팔각 9층 탑신 및 팔각 옥개석 + 모서리 풍탁 (y: 2.45 ~ 12.15m)
+  const stories = [
+    { bodyH: 1.26, bodyR: 1.72, corbelH: 0.16, eaveH: 0.14, roofH: 0.34, eaveR: 2.60, lift: 0.12 },
+    { bodyH: 0.78, bodyR: 1.54, corbelH: 0.14, eaveH: 0.13, roofH: 0.31, eaveR: 2.38, lift: 0.11 },
+    { bodyH: 0.70, bodyR: 1.39, corbelH: 0.13, eaveH: 0.12, roofH: 0.29, eaveR: 2.18, lift: 0.10 },
+    { bodyH: 0.62, bodyR: 1.26, corbelH: 0.12, eaveH: 0.11, roofH: 0.27, eaveR: 2.00, lift: 0.09 },
+    { bodyH: 0.56, bodyR: 1.14, corbelH: 0.11, eaveH: 0.10, roofH: 0.25, eaveR: 1.83, lift: 0.08 },
+    { bodyH: 0.50, bodyR: 1.03, corbelH: 0.10, eaveH: 0.10, roofH: 0.23, eaveR: 1.67, lift: 0.08 },
+    { bodyH: 0.45, bodyR: 0.92, corbelH: 0.10, eaveH: 0.09, roofH: 0.21, eaveR: 1.52, lift: 0.07 },
+    { bodyH: 0.40, bodyR: 0.82, corbelH: 0.09, eaveH: 0.09, roofH: 0.19, eaveR: 1.38, lift: 0.07 },
+    { bodyH: 0.36, bodyR: 0.72, corbelH: 0.09, eaveH: 0.08, roofH: 0.18, eaveR: 1.24, lift: 0.06 },
+  ];
+
+  let curY = 2.45;
+  for (let s = 0; s < stories.length; s++) {
+    const st = stories[s];
+    const nextBodyR = s + 1 < stories.length ? stories[s + 1].bodyR : 0.62;
+    // 팔각 탑신석
+    addPolyFrustum(buckets, {
+      y0: curY,
+      y1: curY + st.bodyH,
+      r0: st.bodyR,
+      r1: st.bodyR * 0.96,
+      hex: s % 2 === 0 ? '#c1bcb1' : '#b8b3a8',
+      altHex: s % 2 === 0 ? '#b7b2a7' : '#afa99e',
+      capTop: false,
+    });
+    // 1층 탑신 전면 감실(문비) 부조 표현
+    if (s === 0) {
+      addBox(buckets, -0.44, 0.44, curY + 0.16, curY + 1.08, st.bodyR * 0.90, st.bodyR * 0.97, '#8e887d', 0);
     }
-  }
-  // 처마 도리 띠
-  addBox(buckets, -5.38, 5.38, 5.54, 5.74, -4.34, 4.34, '#5e3c28', 0);
 
-  // 4) 전면(+Z) 3칸 꽃살문(화려한 격자/꽃무늬 분합문)과 야간 은은한 불전 발광, 측면/후면 창호
+    const roofBase = curY + st.bodyH;
+    addOctagonPagodaRoof(buckets, {
+      yBase: roofBase,
+      corbelH: st.corbelH,
+      eaveH: st.eaveH,
+      roofH: st.roofH,
+      rInner: st.bodyR * 0.96,
+      rEave: st.eaveR,
+      rTop: nextBodyR * 1.04,
+      eaveLift: st.lift,
+      capTop: s === stories.length - 1,
+      withFascia: s < 3,
+    });
+
+    // 모서리 풍탁(청동 바람종) 장식: 1, 4, 7, 9층 4개 대각 모서리에 교차 판형으로 경량 표현
+    if (s === 0 || s === 3 || s === 6 || s === 8) {
+      const bellY = roofBase + st.corbelH + st.lift * 0.35;
+      const bc = new Color('#596b5c').toArray();
+      for (let k = 0; k < 4; k++) {
+        const ang = Math.PI / 8 + (k * Math.PI) / 2;
+        const bx = Math.cos(ang) * (st.eaveR * 0.95);
+        const bz2 = Math.sin(ang) * (st.eaveR * 0.95);
+        const r = 0.06;
+        buckets[0].push([[[bx - r, bellY - 0.22, bz2], [bx - r, bellY, bz2], [bx + r, bellY, bz2], [bx + r, bellY - 0.22, bz2]], null, bc]);
+        buckets[0].push([[[bx, bellY - 0.22, bz2 - r], [bx, bellY, bz2 - r], [bx, bellY, bz2 + r], [bx, bellY - 0.22, bz2 + r]], null, bc]);
+      }
+    }
+
+    // 1, 4, 7층 옥개석 하부 은은한 야간 문화재 상향 조명
+    if (s === 0 || s === 3 || s === 6) {
+      const gy = roofBase + 0.02;
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 2;
+        glowBand(ang, st.bodyR * 1.02, gy, gy + 0.11, st.bodyR * 0.32, '#f4d182');
+      }
+    }
+
+    curY = roofBase + st.corbelH + st.eaveH + st.roofH;
+  }
+
+  // 4) 높고 화려한 금동 상륜부 (노반, 복발, 앙화, 보륜, 보개, 수연, 보주, y: curY ~ 15.20m)
+  const f0 = curY;
+  // 노반 (석조/청동 받침)
+  addPolyFrustum(buckets, { y0: f0, y1: f0 + 0.30, r0: 0.62, r1: 0.56, sides: 6, hex: '#948f84', capTop: false });
+  // 복발 (청동 엎어놓은 그릇 형태)
+  addPolyFrustum(buckets, { y0: f0 + 0.30, y1: f0 + 0.64, r0: 0.52, r1: 0.30, sides: 6, hex: '#637867', altHex: '#596e5d', capTop: false });
+  // 앙화 (위로 퍼지는 금동 연꽃 장식)
+  addPolyFrustum(buckets, { y0: f0 + 0.64, y1: f0 + 0.88, r0: 0.26, r1: 0.44, sides: 6, hex: '#a98c4a', capTop: false });
+  // 찰주 (중심 금동 기둥, topH = 15.20m까지)
+  const topH = 15.20;
+  addPolyFrustum(buckets, { y0: f0 + 0.88, y1: topH - 0.22, r0: 0.09, r1: 0.06, sides: 4, hex: '#7a683a', capTop: false });
+  // 3단 보륜 (금동 고리 장식)
   for (let i = 0; i < 3; i++) {
-    const x0 = colXs[i] + 0.28;
-    const x1 = colXs[i + 1] - 0.28;
-    const xm = (x0 + x1) * 0.5;
-    const yLo = 1.94;
-    const yHi = 4.54;
-    const ym = (yLo + yHi) * 0.5;
-    // 야간 한지 발광
-    pushQuad([x0, yLo, 3.51], [x0, yHi, 3.51], [x1, yHi, 3.51], [x1, yLo, 3.51], i === 1 ? '#f8da92' : '#eecc80', 1);
-    // 목조 문틀, 세로 문살, 가로 궁판 띠
-    pushQuad([xm - 0.05, yLo - 0.02, 3.55], [xm - 0.05, yHi + 0.02, 3.55], [xm + 0.05, yHi + 0.02, 3.55], [xm + 0.05, yLo - 0.02, 3.55], '#523020', 0);
-    pushQuad([x0, yLo + 0.62, 3.55], [x0, yLo + 0.72, 3.55], [x1, yLo + 0.72, 3.55], [x1, yLo + 0.62, 3.55], '#523020', 0);
-    pushQuad([x0, ym - 0.04, 3.55], [x0, ym + 0.04, 3.55], [x1, ym + 0.04, 3.55], [x1, ym - 0.04, 3.55], '#8f392a', 0);
-    // 꽃살문 특유의 빗살 마름모 장식 띠 (중앙칸과 좌우칸 상부)
-    const r = 0.26;
-    const fy = ym + 0.55;
-    for (const fx of [xm - 0.58, xm + 0.58]) {
-      pushQuad([fx, fy - r, 3.56], [fx + r, fy, 3.56], [fx, fy + r, 3.56], [fx - r, fy, 3.56], i === 1 ? '#a43f2d' : '#4a735c', 0);
-    }
-    // 후면 중앙 문
-    if (i === 1) {
-      pushQuad([x1, 2.02, -3.51], [x1, 4.46, -3.51], [x0, 4.46, -3.51], [x0, 2.02, -3.51], '#e6c178', 1);
-      pushQuad([xm + 0.05, 2.00, -3.55], [xm + 0.05, 4.48, -3.55], [xm - 0.05, 4.48, -3.55], [xm - 0.05, 2.00, -3.55], '#523020', 0);
-    }
+    const ry = f0 + 1.08 + i * 0.40;
+    const rr = 0.34 - i * 0.04;
+    addPolyFrustum(buckets, { y0: ry, y1: ry + 0.14, r0: rr, r1: rr * 0.92, sides: 6, hex: '#b99950', altHex: '#a58744', capTop: false });
   }
-  // 좌우 측면 중앙 창호
-  pushQuad([4.57, 2.55, 0.88], [4.57, 4.18, 0.88], [4.57, 4.18, -0.88], [4.57, 2.55, -0.88], '#e8c47a', 1);
-  pushQuad([4.60, 2.55, 0.05], [4.60, 4.18, 0.05], [4.60, 4.18, -0.05], [4.60, 2.55, -0.05], '#523020', 0);
-  pushQuad([-4.57, 2.55, -0.88], [-4.57, 4.18, -0.88], [-4.57, 4.18, 0.88], [-4.57, 2.55, 0.88], '#e8c47a', 1);
-  pushQuad([-4.60, 2.55, -0.05], [-4.60, 4.18, -0.05], [-4.60, 4.18, 0.05], [-4.60, 2.55, 0.05], '#523020', 0);
-
-  // 5) 처마가 유려하게 들린 팔작 기와지붕 (폭 13.0m x 11.0m, 높이 10.20m)
-  addPaljakRoof(buckets, {
-    eaveX: 6.50,
-    eaveZ: 5.50,
-    ridgeX: 3.35,
-    eaveH: 5.66,
-    ridgeH: 9.72,
-    topH: 10.20,
-    eaveLift: 0.62,
-    ridgeLift: 0.24,
-    xSegs: 4,
-    zSegs: 3,
-    glowHex: '#f6d486',
-  });
+  // 보개 및 수연 (상부 금동 천개)
+  const canopyY = topH - 0.78;
+  addPolyFrustum(buckets, { y0: canopyY, y1: canopyY + 0.20, r0: 0.40, r1: 0.24, sides: 6, hex: '#c8a656', capTop: false });
+  // 정상 보주 (불꽃 모양 금동 보주 + 야간 미세 발광)
+  addPolyFrustum(buckets, { y0: topH - 0.44, y1: topH - 0.18, r0: 0.15, r1: 0.21, sides: 6, hex: '#d8b662', capTop: false });
+  addPolyFrustum(buckets, { y0: topH - 0.18, y1: topH, r0: 0.21, r1: 0.02, sides: 6, hex: '#e2c16c', capTop: false });
+  addPolyFrustum(buckets, { y0: topH - 0.34, y1: topH - 0.22, r0: 0.22, r1: 0.22, sides: 6, hex: '#f8dc92', lit: 1, capTop: false });
 
   await exportBuckets(
     buckets,
-    ['GanghwaJeondeungsaDaeungbojeon_panel', 'GanghwaJeondeungsaDaeungbojeon_glow'],
+    ['PyeongchangWoljeongsaPagoda_panel', 'PyeongchangWoljeongsaPagoda_glow'],
     [0.72, 0.56, 0.28],
-    'public/models/heroes/ganghwa-jeondeungsa-daeungbojeon.glb',
-    { rough: 0.68, metal: 0.05 }
+    'public/models/heroes/pyeongchang-woljeongsa-pagoda.glb',
+    { rough: 0.72, metal: 0.08 }
   );
-  console.log('Generated public/models/heroes/ganghwa-jeondeungsa-daeungbojeon.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  console.log('Generated public/models/heroes/pyeongchang-woljeongsa-pagoda.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
-await buildJeondeungsaDaeungbojeon();
+await buildWoljeongsaPagoda();

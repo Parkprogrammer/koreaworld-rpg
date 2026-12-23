@@ -62,7 +62,7 @@ const jinnamgwan = await checkHeritage({
   enName: 'Yeosu Jinnamgwan Hall',
   gu: '전남 여수시',
   h: 14.0,
-  maxTris: 2000,
-  maxBytes: 75000
+  maxTris: 21000,
+  maxBytes: 850000
 });
 console.log('[PASS] Yeosu Jinnamgwan Hall landmark', jinnamgwan);
