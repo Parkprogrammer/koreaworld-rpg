@@ -59304,12 +59304,39 @@
       "id": "hyanggyo-chuncheon",
       "name": "춘천향교",
       "gu": "강원 춘천시",
-      "lat": 37.87972,
-      "lon": 127.73998,
-      "h": 9.2,
-      "exclusionRadius": 21,
+      "lat": 37.881754,
+      "lon": 127.734294,
+      "h": 12.07,
+      "exclusionRadius": 40,
+      "exclusionOutline": [
+        [
+          -18,
+          -35.5
+        ],
+        [
+          19,
+          -35.5
+        ],
+        [
+          19,
+          19
+        ],
+        [
+          13,
+          44
+        ],
+        [
+          -22,
+          44
+        ],
+        [
+          -18,
+          19
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hyanggyo-chungju",
@@ -95905,7 +95932,7 @@
     "hyanggyo-jinju": 57.72,
     "hyanggyo-miryang": 55.4,
     "hyanggyo-namwon": 118.94,
-    "hyanggyo-chuncheon": 105,
+    "hyanggyo-chuncheon": 110.16,
     "hyanggyo-chungju": 96.34,
     "astro-yeongcheon-bohyunsan": 1109.6,
     "astro-danyang-sobaeksan": 1339.35,

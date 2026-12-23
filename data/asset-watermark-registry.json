@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2970,
-  "layer2Assets": 2865,
+  "totalAssets": 2971,
+  "layer2Assets": 2866,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -73252,6 +73252,47 @@
             0,
             0,
             0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hyanggyo-chuncheon.glb",
+      "watermarkId": "models/heroes/hyanggyo-chuncheon.glb",
+      "sha256": "ee2a4d3c2a946fdd4a0be7666693bd5137d63cf00dcb1550ae99bfdf42f44467",
+      "bytes": 364824,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1366,
+      "matchedBits": 1366,
+      "matchRate": 1,
+      "zScore": 36.9594,
+      "tris": 9954,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0008522293538334466,
+            0.0008522293538334466,
+            0.0008522293538334466
+          ],
+          "t": [
+            0.3000001907348633,
+            3.8595001697540283,
+            -6.625
+          ]
+        },
+        {
+          "s": [
+            0.0006454664637754532,
+            0.0006454664637754532,
+            0.0006454664637754532
+          ],
+          "t": [
+            0.4650001525878906,
+            3.25199992954731,
+            -3.559999465942383
           ]
         }
       ]
