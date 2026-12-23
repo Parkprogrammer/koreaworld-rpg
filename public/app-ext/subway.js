@@ -151,7 +151,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     if (cell.size < BL) c = cell.size; else { const k = lru.findIndex(o => !keep.has(o)); if (k < 0) return BL; const o = lru.splice(k, 1)[0]; c = cell.get(o); cell.delete(o); }
     cell.set(s, c); lru.push(s); plate(s, s._i, c); fascT.needsUpdate = true; return c;
   };
-  const fascT = cTex(fCv, 1), L = 0xff00ff, E = 0x00ff00, K = 0x161b23;
+  const fascT = cTex(fCv, 1), L = 0xff00ff, E = 0x00ff00;
   const sV = [['common', 'attribute float aIdx,aNo;varying float vIdx,vNo;'], ['begin_vertex', 'vIdx=aIdx;vNo=aNo;'], ...SH.subV];
   const sideNumber=`
     if(vColor.r>.98 && vColor.g>.98 && vColor.b<.01) {
@@ -182,11 +182,16 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   // frosted dot band Korean glazing carries at eye height so people see the pane (SH.glF in subway-meta.json; band height estimated)
   const glM = wM(sm({ color:0x7d8f8f,roughness:.12,metalness:.3,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide }),
     [...SH.glV,...roofVertex], SH.glF, SUB.k[1]+'roof2'), glI = mkI(glG,glM,0,NI);
-  const totG = mBoxes(MG.totem, [
-    ...[[.35, .11, K], [.37, .055, L]].map(([r, l, cl]) => colGeo(new THREE.CylinderGeometry(r, r, l, 20), cl).rotateX(PI * .5).translate(0, 3.66, 0)),
+  // Round pole sign: a steel tube on a bolted flange, a slim drum with a bright rim and the lit face set inside it (sizes estimated).
+  // Light greys: the shader gives metal only to those.
+  // The tube stops under the drum: the old square post stood in front of the face, and the coloured disc behind showed as a slab.
+  const cyl = (r0, r1, h, n, hex, y, turn) => { const g = colGeo(new THREE.CylinderGeometry(r0, r1, h, n), hex); if (turn) g.rotateX(PI * .5); return g.translate(0, y, 0); };
+  const totG = mBoxes([MG.totem[0], ...MG.totem.slice(4), ...[0, 1, 2, 3].map(k => [.026, .03, .026, .1 * Mc(PI * (k * .5 + .25)), .195, .1 * Ms(PI * (k * .5 + .25)), 0xc6cdd0])], [
+    cyl(.14, .14, .09, 16, 0xc6cdd0, .135), cyl(.047, .047, 3.13, 14, 0xc6cdd0, 1.745), cyl(.052, .052, .07, 14, L, 2.75),
+    cyl(.365, .365, .1, 44, 0xc6cdd0, 3.66, 1),
     ...bnPl(.8, .14, 3.12, 0, .055),
   ]), totM = worn(mkM(.34, .45, 0)), totI = mkI(totG, totM);
-  const bdgG = mBoxes([], [0, 1].map(k => new THREE.CircleGeometry(.305, 20).rotateY(k * PI).translate(0, 3.66, k ? -.059 : .059)));
+  const bdgG = mBoxes([], [0, 1].map(k => new THREE.CircleGeometry(.345, 44).rotateY(k * PI).translate(0, 3.66, k ? -.053 : .053)));
   const bdgT = makeBadgeTex(), bdgM = wM(sm({ map: bdgT, roughness: .3, metalness: .08 }), SH.bdV, SH.bdF, SUB.k[2]), bdgI = mkI(bdgG, bdgM);
   const aI = aIx(NI), aT = aIx(NS), aN = aIx(NI); canG.setAttribute('aIdx', aI); totG.setAttribute('aIdx', aT); canG.setAttribute('aNo', aN); totG.setAttribute('aNo', aIx(NS));
   // 원거리(고도 60 m 위) 캐노피: 가장 큰 상자 8개만(약 100 삼각형, 원본 976). 비행 화면에서 전 역 320개가 31만 삼각형이었다. 토템,배지는 숨김
