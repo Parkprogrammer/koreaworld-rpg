@@ -34,6 +34,12 @@ function skipEmptyDraws(code) {
 // (src/horizon.js). Asked here it saves the sorting and the whole draw, and the shadow map, which has its own walk, is not touched.
 const VIEW_AT = 'else if ( object.isMesh || object.isLine || object.isPoints ) {\n\n\t\t\t\t\tconst frustum = camera.isArrayCamera ? _frustumArray : _frustum;\n\n\t\t\t\t\tif ( ! object.frustumCulled || object.intersectsFrustum( frustum ) ) {\n';
 const VIEW_NEW = VIEW_AT.replace('object.intersectsFrustum( frustum )', 'object.intersectsFrustum( frustum ) && ! ( _this.occluded && _this.occluded( object, camera ) )');
+// Point sizes follow the canvas. The world can be drawn into smaller targets (renderer.viewScale, public/app-ext/street-ao.js), points shrink with it.
+const DOT_AT = 'materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, ';
+function scaleDots(code) {
+  if (code.split(DOT_AT).length !== 2) throw new Error('vite-three-lean: refreshMaterialUniforms call changed, recheck the point sizes');
+  return code.replace(DOT_AT, DOT_AT.replace('_pixelRatio, ', '_pixelRatio * ( _currentRenderTarget !== null && _this.viewScale || 1 ), '));
+}
 function skipHidden(code) {
   if (code.split(VIEW_AT).length !== 2) throw new Error('vite-three-lean: projectObject changed, recheck the hidden mesh skip');
   return code.replace(VIEW_AT, VIEW_NEW);
@@ -347,7 +353,7 @@ export function threeLeanPlugin() {
       let rooms = false;
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
-      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: scaleDots(skipHidden(skipEmptyDraws(stubRenderer(code)))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: tightAttributes(instanceAttributes(noteShapes(code))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLGeometries\.js$/.test(id)) return { code: tightGeometries(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLBindingStates\.js$/.test(id)) return { code: tightBindings(code), map: null };

@@ -3,10 +3,11 @@
 // scripts/vite-three-lean.mjs). Code that reads `attribute.array` later simply gets it: the same array while anyone still holds it,
 // else the bytes come back from the card. If the browser took the graphics context away, or the buffer was disposed, they come from
 // the copy on disk (Cache Storage, a Blob where there is none). After a lost context that takes a moment: see whole().
+// Models that wait behind the camera have never been sent to the card at all. lay(group) puts their numbers on disk as well.
 // Vehicle shapes are left alone: they keep small whole numbers instead (src/fleet/packed-shape.js).
 // Pictures given as bytes (DataTexture) rest only when asked: restPixels(texture).
-const WAIT = 4000, LEAST = 4096, BATCH = 1 << 20, STATIC = 35044, COPY = 36662;
-const queue = new Set(), sleepers = new Set(), pictures = new Set(), stats = { resting: 0, bytes: 0, stored: 0, wakes: 0, blind: 0, loads: 0, kept: 0 };
+const WAIT = 4000, LEAST = 4096, BATCH = 1 << 20, HOLD = 10000, STATIC = 35044, COPY = 36662;
+const queue = new Set(), sleepers = new Set(), pictures = new Set(), groups = new Map(), stats = { resting: 0, bytes: 0, stored: 0, wakes: 0, blind: 0, loads: 0, kept: 0 };
 let timer = 0, writing = 0, surface = null, life = 0, disk, seq = 0;
 
 const later = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
@@ -56,20 +57,22 @@ function sum(a) {
 
 const plan = ms => { timer ||= later(tick, ms); };
 const onCard = r => r.buffer !== null && r.life === life;
+const record = (a, buffer, gl) => ({ buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, laid: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, form: null, Type: null, length: 0, bytes: 0 });
+const still = a => a.usage === STATIC && !a.isInstancedBufferAttribute && !Object.hasOwn(a, 'onUploadCallback');
 
 // three calls this right after a buffer went to the card. `form` reads it back when the card holds tighter numbers than the page
 // (normals and colours, scripts/vite-three-lean.mjs): they come back rounded, the copy on disk stays exact.
 function up(a, buffer, gl, form = null) {
   let r = a._r;
   if (!r) {
-    if (!a._a || a.usage !== STATIC || a.isInstancedBufferAttribute || a.array.byteLength < LEAST || Object.hasOwn(a, 'onUploadCallback')) return;
-    r = a._r = { buffer, gl, life, version: a.version, at: 0, wakes: 0, ups: 0, keep: false, asleep: false, writing: false, loading: null, hole: null, read: null, sum: 0, weak: null, ref: null, form, Type: null, length: 0, bytes: 0 };
+    if (!a._a || !still(a) || a.array.byteLength < LEAST) return;
+    r = a._r = record(a, buffer, gl);
   } else if (r.version !== a.version) {
     r.version = a.version; r.read = null;
     if (++r.ups > 2) hold(r); // someone keeps changing it
   }
   if (r.buffer !== buffer) r.wakes = 0; // read only to make the lost buffer again
-  r.buffer = buffer; r.gl = gl; r.form = form; r.life = life; r.at = performance.now();
+  r.buffer = buffer; r.gl = gl; r.form = form; r.life = life; r.laid = false; r.at = performance.now();
   if (!r.keep) { queue.add(a); plan(1000); }
 }
 const hold = r => { if (!r.keep) { r.keep = true; r.read = null; stats.kept++; } };
@@ -92,7 +95,7 @@ async function tick() {
     if (!r || r.keep || !a._a) { queue.delete(a); continue; }
     if (now - r.at < WAIT || r.loading || r.writing) continue;
     // Another renderer (portraits) made this buffer, it is gone, or a newer version waits for its upload: up() puts it back in the queue.
-    if (r.gl !== gl || !onCard(r) || r.version !== a.version) { queue.delete(a); continue; }
+    if (r.gl !== gl || !onCard(r) && !r.laid || r.version !== a.version) { queue.delete(a); continue; }
     if (r.read) { if (sum(a._a) === r.sum) sleep(a); else { queue.delete(a); hold(r); } if ((bytes += a._a?.byteLength || r.bytes) > BATCH) break; continue; }
     list.push([a, r, a._a, a.version]);
     if ((bytes += a._a.byteLength) >= BATCH || list.length >= 256) break;
@@ -104,7 +107,7 @@ async function tick() {
       for (const [, r, array] of list) { r.writing = true; r.sum = sum(array); }
       const { file, reads } = await store(list.map(e => e[2]));
       list.forEach(([a, r, array, version], i) => {
-        if (a._r !== r || a._a !== array || a.version !== version || r.version !== version || r.keep || !onCard(r)) return;
+        if (a._r !== r || a._a !== array || a.version !== version || r.version !== version || r.keep || !onCard(r) && !r.laid) return;
         r.read = reads[i]; stats.stored += array.byteLength; file.users++; gone?.register(a, { r, file }); sleep(a);
       });
     } catch (e) { for (const [a, r] of list) { hold(r); queue.delete(a); } console.warn('Shapes stay in memory', e); }
@@ -140,6 +143,7 @@ function wake(a) {
 // Bring the numbers back from disk.
 function load(a) {
   const r = a._r;
+  r.laid = false;
   return r.loading ||= r.read().then(data => {
     stats.loads++;
     if (r.form) r.sum = sum(data); // exact again, no longer the rounded numbers from the card
@@ -171,25 +175,65 @@ async function restoreShapes() {
   for (const ref of [...sleepers]) {
     const a = ref.deref();
     if (now !== life) return;
-    if (a?._r?.asleep && !onCard(a._r)) await load(a);
+    if (a?._r?.asleep && !a._r.laid && !onCard(a._r)) await load(a);
   }
 }
 
 // For code that copies numbers right after a lost context: true when all of them can be read now, else they are on their way.
 function whole(g) {
   let all = true;
-  for (let a of [...Object.values(g.attributes), g.index]) {
+  const look = a => {
     if (a?.isInterleavedBufferAttribute) a = a.data;
     const r = a?._r;
-    if (r && (r.hole || r.asleep && !onCard(r))) { load(a); all = false; }
-  }
+    if (!r || onCard(r) && !r.hole) return;
+    r.at = performance.now(); r.laid = false;
+    if (r.hole || r.asleep) { load(a); all = false; }
+  };
+  for (const k in g.attributes) look(g.attributes[k]);
+  look(g.index);
   return all;
+}
+
+// Parts that another module draws from a copy of its own (app-ext/block-draw.js) sit on a layer three does not draw.
+const drawn = o => (o.layers.mask & 1) !== 0;
+
+// For a model that is loaded ahead or stands out of view. Returns a check to call on every frame that is about to show it: true once
+// it can be drawn, else its numbers are on their way. When nobody has asked for a while, what the card does not hold goes to disk.
+function lay(group) {
+  const entry = { asked: performance.now() }, ask = o => { if (o.geometry && drawn(o) && !whole(o.geometry)) entry.all = false; };
+  groups.set(group, entry);
+  tidy ||= later(layDown, HOLD);
+  return () => { entry.asked = performance.now(); entry.all = true; group.traverse(ask); return entry.all; };
+}
+
+let tidy = 0;
+function layDown() {
+  tidy = 0;
+  const now = performance.now(), gl = main()?.getContext?.();
+  if (gl && !gl.isContextLost()) for (const [group, { asked }] of groups) {
+    if (!group.children.length) { groups.delete(group); continue; } // the model has left
+    group.traverse(o => {
+      const g = o.geometry;
+      if (!g || now - asked < HOLD && drawn(o)) return;
+      if (!g.boundingSphere || !g.boundingBox) { if (!whole(g)) return; g.computeBoundingSphere(); g.computeBoundingBox(); } // nobody should measure it from empty numbers
+      for (let a of [...Object.values(g.attributes), g.index]) {
+        if (a?.isInterleavedBufferAttribute) a = a.data;
+        if (!a || !a._a || !still(a) || a._a.buffer.byteLength < LEAST || !a._a.byteLength) continue;
+        const r = a._r ||= record(a, null, gl);
+        if (r.keep || r.loading || r.hole || onCard(r) || now - r.at < HOLD) continue;
+        r.buffer = null; r.gl = gl; r.laid = true; r.at = 0; r.version = a.version;
+        queue.add(a);
+      }
+    });
+  }
+  if (queue.size) plan(100);
+  if (groups.size) tidy = later(layDown, 3000);
 }
 
 // The kind of numbers, without waking them.
 const type = a => (a._r?.asleep ? a._r.Type : a.array.constructor);
 
-globalThis.__koopRest = { up, wake, remove, whole, type, stats, queue };
+globalThis.__koopRest = { up, wake, remove, whole, lay, type, stats, queue };
 
 // Only once three has sent the latest bytes. Asks again every second until then.
 function putPixels(t) {

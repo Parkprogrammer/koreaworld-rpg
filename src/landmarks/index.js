@@ -1544,7 +1544,7 @@ export function* landmarkSteps({
     e.detailParts = null;
     e.viewBox = null;
     if (e.ride) e.carriage = null;
-    e.pics = null;
+    e.pics = e.laid = null;
     e.fit = null;
     e.fitMs = null;
     e.nearGroup.visible = false;
@@ -1843,7 +1843,14 @@ export function* landmarkSteps({
       }
 
       // 비워 둔 그림을 다시 푸는 몇 프레임은 먼 모습으로 둔다 (public/lib/picture-release.js)
-      const wait = !!(showNear && inView && e.pics && !e.pics());
+      // 카드에 아직 안 간 모양의 숫자도 화면 밖에서는 디스크에서 쉰다. 그림과 같은 때에 함께 되읽는다 (public/lib/geometry-rest.js, 그림자를 따로 그리는 PC는 제외)
+      if (!e.laid && e.nearLoaded && !e.fit && !e.fitMs && !shadowMap?.enabled) e.laid = globalThis.__koopRest?.lay?.(e.nearGroup);
+      let wait = !!(showNear && inView && e.pics && !e.pics());
+      // 고개를 돌리는 동안 늦지 않게, 화면 가장자리에서 30도쯤 앞서 부른다
+      if (showNear && e.laid) {
+        const m = camera?.matrixWorld.elements, ahead = inView || !m || -m[8] * dx - m[10] * dz > .17 * Math.sqrt(distanceSquared) - e.boundR;
+        if (ahead && !e.laid() && inView) wait = true;
+      }
       e.nearGroup.visible = showNear && inView && !wait;
       // Keep street trees at either end of a long avenue when the player is
       // close to that end. Trees have their own bounds, outside the GLB box.

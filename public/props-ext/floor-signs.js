@@ -178,6 +178,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     ray.ray.origin.set(wall.ax + wall.rx * t + wall.nx * 4, y, wall.az + wall.rz * t + wall.nz * 4);
     ray.ray.direction.set(-wall.nx, 0, -wall.nz);
     for (const o of models) {
+      while (!(globalThis.__koopRest?.whole(o.geometry) ?? true)) yield; // the block's numbers may rest on disk (lib/geometry-rest.js)
       ray.far = far;
       const hit = ray.intersectObject(o, false)[0];
       if (hit) far = hit.distance;
