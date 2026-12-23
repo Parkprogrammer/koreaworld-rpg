@@ -363,12 +363,12 @@ export function panelTank(L) {
     // 패널 이음 볼트 줄
     if (L > 1) for (let i = 1; i < n; i++) for (let j = 0; j < 7; j++) F.box(-X + i * W2 - .009, B0 + .07 + j * .12, .003, -X + i * W2 + .009, B0 + .088 + j * .12, .016, steel, 'k');
   });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) K.box(x * X - .025, B0, z * X - .025, x * X + .025, T, z * X + .025, steel, 'bt');
+  if (L) for (const x of [-1, 1]) for (const z of [-1, 1]) K.box(x * X - .025, B0, z * X - .025, x * X + .025, T, z * X + .025, steel, 'bt');
   // 윗면: 가장자리보다 가운데가 조금 높고 먼지와 물때로 얼룩진다
   const g = L ? [-X - .02, -.36, 0, .36, X + .02] : [-X - .02, X + .02];
   sheet(K.top(T + .015), g, g, (x, z) => w((Math.abs(x) > X || Math.abs(z) > X ? .6 : .86) + .14 * noise(x * 7, z * 5)));
   for (const f of 'frkl') K.wall(f, X + .02).quad(-X - .02, T - .035, X + .02, T + .015, w(.62));
-  K.lathe(.3, -.28, [[.2, T + .015], [.2, .985], [.16, H], [0, H]], [8, 12, 20][L], w(.74));
+  K.lathe(.3, -.28, [[.2, T + .015], [.2, .985], [.16, H], [0, H]], [6, 12, 20][L], w(.74));
   if (L) {
     K.lathe(-.36, .3, [[.035, T], [.035, .985], [.06, .985], [0, H]], L > 1 ? 10 : 6, steel); // 갓 쓴 환기구
     for (const z of [-.35, .35]) K.box(-X, T + .012, z - .012, X, T + .026, z + .012, seam, 'bk');

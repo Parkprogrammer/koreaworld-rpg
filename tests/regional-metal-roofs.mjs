@@ -125,7 +125,7 @@ async function runtime(chunks) {
   const p = { x: cx + 250, y: 0, z: cz + 250 };
   for (let f = 0; f < 3000 && (!life.items.length || layer.busy); f++) { layer.update(1 / 60, p); life.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
   const n = layer.mesh.count;
-  assert.equal(scene.children.length, 7, 'one roof mesh + six roof life meshes');
+  assert.equal(scene.children.length, 9, 'one roof mesh + eight roof life meshes');
   for (const it of layer.items) assert.ok(!life.items.some(q => Math.hypot(q.x - it.x, q.z - it.z) < Math.min(it.s[0], it.s[2]) / 2), 'roof life clears metal-roof houses');
   layer.dispose(); life.dispose();
   assert.equal(scene.children.length, 0, 'dispose');
