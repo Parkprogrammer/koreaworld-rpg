@@ -53,7 +53,8 @@
     "aqua-busan-haeundae": "marine-aquarium",
     "eco-goseong-dinosaur": "eco-dome",
     "aqua-uljin-ocean-science": "marine-aquarium",
-    "eco-changnyeong-upo": "eco-dome"
+    "eco-changnyeong-upo": "eco-dome",
+    "eco-ulsan-grandpark": "eco-dome"
   },
   "landmarks": [
     {
@@ -708,70 +709,6 @@
       "i18n": {
         "청주 동물원": "Cheongju Zoo",
         "충북 청주시": "Cheongju, Chungbuk"
-      }
-    },
-    {
-      "category": "eco-aquarium-zoo",
-      "variant": "eco-dome",
-      "hero": {
-        "id": "eco-ulsan-grandpark",
-        "name": "울산 대공원 생태관",
-        "gu": "울산 남구",
-        "lat": 35.52688,
-        "lon": 129.28055,
-        "h": 16.17,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 59.3,
-      "meta": {
-        "id": "eco-ulsan-grandpark",
-        "r": 28,
-        "far": false,
-        "near": 1600,
-        "pre": 320,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-eco-dome.glb",
-        "ry": -0.45,
-        "scale": 0.98,
-        "coll": [
-          [
-            -15.68,
-            15.68,
-            -9.31,
-            6.37,
-            16.17
-          ],
-          [
-            -20.09,
-            -15.19,
-            -6.37,
-            4.41,
-            10.29
-          ],
-          [
-            15.19,
-            20.09,
-            -6.37,
-            4.41,
-            10.29
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.52688,
-        129.28055,
-        28,
-        "생태관 동물원 울산 대공원 생태관"
-      ],
-      "i18n": {
-        "울산 대공원 생태관": "Ulsan Grand Park Ecological Hall",
-        "울산 남구": "Nam-gu, Ulsan"
       }
     },
     {

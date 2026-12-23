@@ -1,0 +1,19 @@
+{
+  "id": "fport-pohang-guryongpo",
+  "kind": "landmark",
+  "name": "Pohang Guryongpo Port (포항 구룡포항)",
+  "files": [
+    "models/heroes/fport-pohang-guryongpo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.5556933,
+    35.9894285
+  ],
+  "notes": "Hall and store plans, angles and positions from OpenStreetMap (ODbL). The fishing cooperative runs five auction halls and an ice and cold store here (http://www.hdhy.co.kr/news/articleView.html?idxno=16418). Heights partly from the map; facades, ice conveyor, fish boxes and the squid boat on keel blocks are estimated."
+}

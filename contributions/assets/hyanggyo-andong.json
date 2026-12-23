@@ -1,0 +1,19 @@
+{
+  "id": "hyanggyo-andong",
+  "kind": "landmark",
+  "name": "Andong Hyanggyo Confucian School (안동향교)",
+  "files": [
+    "models/heroes/hyanggyo-andong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.7868621,
+    36.5510782
+  ],
+  "notes": "Six building group of shrine hall, lecture hall, two dormitories and the Cheongaru pavilion, rebuilt in 1986, from https://encykorea.aks.ac.kr/Article/E0034690; five bay gabled lecture hall and dormitory porch from http://www.dapsa.kr/blog/?p=12696; address and position from https://www.ktriptips.com/kor/tourspot/1955042. The pavilion and the angle follow an OpenStreetMap footprint (ODbL) at that address. Moved about 4.6 km from a hillside to the real site. Estimated: sizes, heights, terrace levels, inner gate and walls; the kitchen house is not built."
+}

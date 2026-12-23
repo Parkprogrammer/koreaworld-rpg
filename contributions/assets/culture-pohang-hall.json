@@ -1,0 +1,19 @@
+{
+  "id": "culture-pohang-hall",
+  "kind": "landmark",
+  "name": "Pohang Culture and Arts Hall (포항문화예술회관)",
+  "files": [
+    "models/heroes/culture-pohang-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.3675,
+    36.0097337
+  ],
+  "notes": "Position, seats (972 and 264, 300 outdoors) and floor area from https://info.koreacharts.com/tour/130246/contents.html , opening year 1995 from https://www.newsfreezone.co.kr/news/articleView.html?idxno=681466 . Plan of the building and the open air stage from OpenStreetMap (ODbL). Heights, facades, roofs and colours are estimated."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "fort-pohang-janggi-eupseong",
+  "kind": "landmark",
+  "name": "Pohang Janggi Eupseong Fortress (포항 장기읍성)",
+  "files": [
+    "models/heroes/fort-pohang-janggi-eupseong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.488821,
+    35.896304
+  ],
+  "notes": "Walls 3.7 to 4.2 m high of rough stones about 1 m long, half round gate enclosure and projecting bastions follow https://encykorea.aks.ac.kr/Article/E0037646 ; the Baeildae stone on the east enclosure follows https://www.yeongnam.com/web/view.php?key=20150327.010380811510001 . The wall line, laid on the terrain ridge beside the mapped road, and about 130 m of the 1.3 km circuit are estimated."
+}

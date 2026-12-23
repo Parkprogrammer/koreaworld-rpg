@@ -52,7 +52,8 @@
   "own": {
     "craft-gimhae-buncheong": "ceramic-craft",
     "lit-andong-yiyuksa": "literature-hall",
-    "lit-tongyeong-parkkyongni": "art-village"
+    "lit-tongyeong-parkkyongni": "art-village",
+    "craft-mungyeong-ceramic": "ceramic-craft"
   },
   "landmarks": [
     {
@@ -309,70 +310,6 @@
       "i18n": {
         "강진 고려청자박물관": "Gangjin Goryeo Celadon Museum",
         "전남 강진군": "Gangjin, Jeonnam"
-      }
-    },
-    {
-      "category": "art-craft-literature",
-      "variant": "ceramic-craft",
-      "hero": {
-        "id": "craft-mungyeong-ceramic",
-        "name": "문경 도자기박물관",
-        "gu": "경북 문경시",
-        "lat": 36.7372,
-        "lon": 128.1112,
-        "h": 12.74,
-        "exclusionRadius": 23,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 173.21,
-      "meta": {
-        "id": "craft-mungyeong-ceramic",
-        "r": 25,
-        "far": false,
-        "near": 1500,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.22,
-        "glb": "models/heroes/shared-kr-ceramic-craft-hall.glb",
-        "ry": -0.45,
-        "scale": 0.98,
-        "coll": [
-          [
-            -16.17,
-            7.35,
-            -9.8,
-            2.94,
-            12.74
-          ],
-          [
-            9.31,
-            17.15,
-            -6.86,
-            6.37,
-            5.68
-          ],
-          [
-            -11.76,
-            -7.35,
-            5.88,
-            9.31,
-            4.41
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.7372,
-        128.1112,
-        26,
-        "도자공예 문경 도자기박물관"
-      ],
-      "i18n": {
-        "문경 도자기박물관": "Mungyeong Ceramic Museum",
-        "경북 문경시": "Mungyeong, Gyeongbuk"
       }
     },
     {

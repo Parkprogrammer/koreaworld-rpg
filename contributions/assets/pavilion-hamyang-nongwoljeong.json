@@ -1,0 +1,19 @@
+{
+  "id": "pavilion-hamyang-nongwoljeong",
+  "kind": "landmark",
+  "name": "Hamyang Nongwoljeong Pavilion (함양 농월정)",
+  "files": [
+    "models/heroes/pavilion-hamyang-nongwoljeong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.7792315,
+    35.6236058
+  ],
+  "notes": "Form from a survey paper (https://koreascience.or.kr/article/JAKO202210242827028.pdf): three by two bays, five purlins, two-step wing brackets, room at the rear centre, curved bracket railing, corner props, rebuilt in 2015. The old point was 1.3 km too far south; it now stands on the wide bare rock in the stream 270 m west of the tourist village (listing point https://info.koreacharts.com/tour/126052/contents.html, bare rock cells in the land cover data). Exact spot, bay sizes, heights and rock shapes are estimated."
+}

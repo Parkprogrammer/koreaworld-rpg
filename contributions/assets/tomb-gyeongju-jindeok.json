@@ -1,0 +1,19 @@
+{
+  "id": "tomb-gyeongju-jindeok",
+  "kind": "landmark",
+  "name": "Gyeongju Tomb of Queen Jindeok (경주 진덕여왕릉)",
+  "files": [
+    "models/heroes/tomb-gyeongju-jindeok.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.201823,
+    35.886833
+  ],
+  "notes": "Mound 14.4 m across and 4 m high, slab wall with twelve animal guards on its struts, cap stones, paving and lost railing from https://encykorea.aks.ac.kr/Article/E0032856; position from the Academy of Korean Studies heritage wiki (dh.aks.ac.kr). Estimated: number of slabs, size of the rebuilt front terrace and steps, table and marker stone."
+}

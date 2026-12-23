@@ -1,0 +1,19 @@
+{
+  "id": "dam-andong",
+  "kind": "landmark",
+  "name": "Andong Dam Water Culture Hall Observatory (안동댐 물문화관 전망대)",
+  "files": [
+    "models/heroes/dam-andong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.758904,
+    36.5777163
+  ],
+  "notes": "Water culture museum of Andong Dam at Seokju-ro 202 beside the regulating lake; address and map marker from https://www.welfarehello.com/community/hometownNews/7a29f4e6-aa36-42fb-974c-639b551a193e. Quarter ring plan, entrance notch and 14 m height from the OpenStreetMap footprint (ODbL) at that marker. Moved about 1.6 km from the reservoir behind the dam. Estimated: facade, floors, viewing room, terrace, lake deck and colours."
+}

@@ -103,7 +103,8 @@
     "tongyeong-jungang-market": "seafood",
     "busan-bujeon-market": "arcade",
     "daegu-chilseong-market": "hanok-gate",
-    "ulsan-sinjeong-market": "arcade"
+    "ulsan-sinjeong-market": "arcade",
+    "andong-gu-market": "hanok-gate"
   },
   "landmarks": [
     {
@@ -832,62 +833,6 @@
       "i18n": {
         "여수 교동시장": "Yeosu Gyodong Seafood Market",
         "전남 여수시": "Yeosu, Jeonnam"
-      }
-    },
-    {
-      "variant": "hanok-gate",
-      "hero": {
-        "id": "andong-gu-market",
-        "name": "안동 구시장",
-        "gu": "경북 안동시",
-        "lat": 36.56465,
-        "lon": 128.72705,
-        "h": 9.12,
-        "exclusionRadius": 13,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 95.07,
-      "meta": {
-        "id": "andong-gu-market",
-        "r": 12,
-        "far": false,
-        "near": 1100,
-        "pre": 260,
-        "ev": 520,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.35,
-        "glb": "models/heroes/shared-kr-market-hanok-gate.glb",
-        "ry": 2.84,
-        "scale": 0.96,
-        "coll": [
-          [
-            -8.26,
-            -3.41,
-            -5.95,
-            3.94,
-            8.16
-          ],
-          [
-            3.41,
-            8.26,
-            -5.95,
-            3.94,
-            8.16
-          ]
-        ],
-        "yOff": -1
-      },
-      "treeClear": [
-        36.56465,
-        128.72705,
-        13,
-        "전통시장 안동 구시장"
-      ],
-      "i18n": {
-        "안동 구시장": "Andong Gu Traditional Market",
-        "경북 안동시": "Andong, Gyeongbuk"
       }
     },
     {

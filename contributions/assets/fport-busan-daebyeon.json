@@ -1,0 +1,19 @@
+{
+  "id": "fport-busan-daebyeon",
+  "kind": "landmark",
+  "name": "Busan Gijang Daebyeon Port (부산 기장 대변항)",
+  "files": [
+    "models/heroes/fport-busan-daebyeon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.2348967,
+    35.2184507
+  ],
+  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. Shows the World Cup light of Daebyeon harbour as rebuilt in 2026: raised from 17 to 20 m, trophy design with gold outer supports (https://localsegye.co.kr/news/view/1065566083900504); round red tower with lantern, gallery and a ball around it (https://ibiblio.org/lighthouse/krbusn.htm), ball about 5 m on the east breakwater (https://www.busan.go.kr/news/storyreport/view?dataNo=66974). Estimated: exact spot (moved about 950 m to the breakwater seen in the terrain model), curve of the supports, green base ring, ball height and pattern, plaza."
+}

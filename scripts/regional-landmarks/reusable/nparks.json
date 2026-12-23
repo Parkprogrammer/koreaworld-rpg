@@ -50,7 +50,9 @@
     }
   ],
   "own": {
-    "npark-juwangsan-daejeonsa": "iljumun"
+    "npark-juwangsan-daejeonsa": "iljumun",
+    "npark-gyeongju-namsan-samneung": "trailhead",
+    "npark-palgongsan-donghwasa": "iljumun"
   },
   "landmarks": [
     {
@@ -1244,91 +1246,6 @@
       }
     },
     {
-      "park": "gyeongju",
-      "variant": "trailhead",
-      "hero": {
-        "id": "npark-gyeongju-namsan-samneung",
-        "name": "경주 국립공원 남산 삼릉 탐방입구",
-        "gu": "경북 경주시",
-        "lat": 35.7889,
-        "lon": 129.2022,
-        "h": 8.16,
-        "exclusionRadius": 16,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 41.93,
-      "meta": {
-        "id": "npark-gyeongju-namsan-samneung",
-        "r": 16,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-npark-trailhead.glb",
-        "ry": -1.52,
-        "scale": 1,
-        "coll": [
-          [
-            -3.5,
-            -2,
-            2.9,
-            4.3,
-            6.4
-          ],
-          [
-            2,
-            3.5,
-            2.9,
-            4.3,
-            6.4
-          ],
-          [
-            2.6,
-            9.6,
-            -6,
-            1.2,
-            8.16
-          ],
-          [
-            -8,
-            -4.4,
-            3.4,
-            5.8,
-            2.6
-          ],
-          [
-            -7.8,
-            -4.6,
-            -2.5,
-            -0.7,
-            3.1
-          ],
-          [
-            -10.1,
-            -9.4,
-            -8,
-            7.5,
-            1.4
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.7889,
-        129.2022,
-        19,
-        "국립공원 경주 국립공원 남산 삼릉 탐방입구"
-      ],
-      "i18n": {
-        "경주 국립공원 남산 삼릉 탐방입구": "Gyeongju National Park Namsan Samneung Trailhead",
-        "경북 경주시": "Gyeongju, Gyeongbuk"
-      }
-    },
-    {
       "park": "wolchulsan",
       "variant": "trailhead",
       "hero": {
@@ -1496,91 +1413,6 @@
       "i18n": {
         "무등산 국립공원 증심사 탐방안내소": "Mudeungsan National Park Jeungsimsa Visitor Center",
         "광주 동구": "Dong-gu, Gwangju"
-      }
-    },
-    {
-      "park": "palgongsan",
-      "variant": "iljumun",
-      "hero": {
-        "id": "npark-palgongsan-donghwasa",
-        "name": "팔공산 국립공원 동화사 탐방안내소",
-        "gu": "대구 동구",
-        "lat": 35.98468,
-        "lon": 128.69909,
-        "h": 11.23,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 369.64,
-      "meta": {
-        "id": "npark-palgongsan-donghwasa",
-        "r": 17,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-npark-iljumun.glb",
-        "ry": 0.32,
-        "scale": 1.04,
-        "coll": [
-          [
-            -4.37,
-            -2.39,
-            -1.66,
-            1.25,
-            11.23
-          ],
-          [
-            2.39,
-            4.37,
-            -1.66,
-            1.25,
-            11.23
-          ],
-          [
-            -11.65,
-            -5.41,
-            -1.87,
-            -1.04,
-            1.87
-          ],
-          [
-            5.41,
-            11.65,
-            -1.87,
-            -1.04,
-            1.87
-          ],
-          [
-            -9.36,
-            -5.62,
-            3.54,
-            6.24,
-            2.7
-          ],
-          [
-            6.03,
-            9.36,
-            3.74,
-            5.62,
-            3.54
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.98468,
-        128.69909,
-        20,
-        "국립공원 팔공산 국립공원 동화사 탐방안내소"
-      ],
-      "i18n": {
-        "팔공산 국립공원 동화사 탐방안내소": "Palgongsan National Park Donghwasa Entrance",
-        "대구 동구": "Dong-gu, Daegu"
       }
     },
     {

@@ -1,0 +1,19 @@
+{
+  "id": "fport-uljin-jukbyeon",
+  "kind": "landmark",
+  "name": "Uljin Jukbyeon Port (울진 죽변항)",
+  "files": [
+    "models/heroes/fport-uljin-jukbyeon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.425192,
+    37.058148
+  ],
+  "notes": "Moved about 340 m to the long low building at the inner corner of the harbour in OpenStreetMap (ODbL), which gives the bearing, 86 x 18.5 m plan and 7 m height; that it is the auction hall is inferred from its shape and place. The hall is 2 m narrower and moved 2 m toward the yard because the mapped street runs along its north side. Steel shed, shutters, office block, crab panel, crates, racks, lettering and colours are estimated."
+}

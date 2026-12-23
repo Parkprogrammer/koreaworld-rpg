@@ -1,0 +1,19 @@
+{
+  "id": "craft-mungyeong-ceramic",
+  "kind": "landmark",
+  "name": "Mungyeong Ceramic Museum (문경 도자기박물관)",
+  "files": [
+    "models/heroes/craft-mungyeong-ceramic.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.08386,
+    36.7413797
+  ],
+  "notes": "Position, two floors and the Mungyeong clay lump kiln behind the building from https://www.ktriptips.com/kor/culture/2609839 . Plan with the eight sided wing from OpenStreetMap (ODbL). Heights, brick and tile facing, roofs, and the size, place and shelter of the kiln are estimated."
+}

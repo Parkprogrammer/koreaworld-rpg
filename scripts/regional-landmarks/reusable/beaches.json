@@ -94,7 +94,9 @@
     "beach-busan-gwangalli": "boardwalk",
     "beach-busan-songjeong": "surf",
     "beach-pohang-yeongildae": "pavilion",
-    "beach-ulsan-jinha": "surf"
+    "beach-ulsan-jinha": "surf",
+    "beach-geoje-hakdong": "boardwalk",
+    "beach-namhae-sangju": "pavilion"
   },
   "landmarks": [
     {
@@ -473,132 +475,6 @@
       "i18n": {
         "삼척 맹방 해수욕장 데크": "Samcheok Maengbang Beach Boardwalk",
         "강원 삼척시": "Samcheok, Gangwon"
-      }
-    },
-    {
-      "variant": "boardwalk",
-      "hero": {
-        "id": "beach-geoje-hakdong",
-        "name": "거제 학동 흑진주 몽돌해변 데크",
-        "gu": "경남 거제시",
-        "lat": 34.7736,
-        "lon": 128.6409,
-        "h": 7.2,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 9,
-      "meta": {
-        "id": "beach-geoje-hakdong",
-        "r": 21,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.5,
-        "glb": "models/heroes/shared-kr-beach-boardwalk.glb",
-        "ry": 0.7,
-        "scale": 0.96,
-        "coll": [
-          [
-            -8.35,
-            8.35,
-            0.1,
-            7.97,
-            2.5
-          ],
-          [
-            -13.92,
-            13.92,
-            -4.42,
-            4.32,
-            2.02
-          ],
-          [
-            -4.42,
-            4.42,
-            2.21,
-            3.74,
-            7.2
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.7736,
-        128.6409,
-        20,
-        "해수욕장 거제 학동 흑진주 몽돌해변 데크"
-      ],
-      "i18n": {
-        "거제 학동 흑진주 몽돌해변 데크": "Geoje Hakdong Black Pebble Beach Boardwalk",
-        "경남 거제시": "Geoje, Gyeongnam"
-      }
-    },
-    {
-      "variant": "pavilion",
-      "hero": {
-        "id": "beach-namhae-sangju",
-        "name": "남해 상주 은모래비치 광장",
-        "gu": "경남 남해군",
-        "lat": 34.7196,
-        "lon": 127.9885,
-        "h": 10.29,
-        "exclusionRadius": 18,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 0.3,
-      "meta": {
-        "id": "beach-namhae-sangju",
-        "r": 22,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.5,
-        "glb": "models/heroes/shared-kr-beach-pavilion.glb",
-        "ry": 0.05,
-        "scale": 0.98,
-        "coll": [
-          [
-            -9.02,
-            -3.53,
-            -5.29,
-            -0.39,
-            10.29
-          ],
-          [
-            -0.39,
-            11.76,
-            -6.37,
-            -0.39,
-            6.27
-          ],
-          [
-            -14.8,
-            14.8,
-            -8.72,
-            2.16,
-            2.06
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.7196,
-        127.9885,
-        20,
-        "해수욕장 남해 상주 은모래비치 광장"
-      ],
-      "i18n": {
-        "남해 상주 은모래비치 광장": "Namhae Sangju Silver Sand Beach Plaza",
-        "경남 남해군": "Namhae, Gyeongnam"
       }
     },
     {

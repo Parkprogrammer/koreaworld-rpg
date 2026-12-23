@@ -53,7 +53,9 @@
     "ferry-busan-intl": "terminal",
     "ferry-tongyeong-coastal": "excursion",
     "ferry-pohang-coastal": "terminal",
-    "ferry-ulleung-dodong": "island"
+    "ferry-ulleung-dodong": "island",
+    "ferry-geoje-jangseungpo": "excursion",
+    "ferry-ulleung-jeodong": "island"
   },
   "landmarks": [
     {
@@ -409,70 +411,6 @@
       "i18n": {
         "제주항 연안여객터미널": "Jeju Coastal Passenger Terminal",
         "제주 제주시": "Jeju City, Jeju"
-      }
-    },
-    {
-      "category": "ferry-pier",
-      "variant": "island",
-      "hero": {
-        "id": "ferry-ulleung-jeodong",
-        "name": "울릉도 저동항 여객선선착장",
-        "gu": "경북 울릉군",
-        "lat": 37.4926,
-        "lon": 130.9137,
-        "h": 10.29,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 1.14,
-      "meta": {
-        "id": "ferry-ulleung-jeodong",
-        "r": 24,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-ferry-island-pier.glb",
-        "ry": 2.1,
-        "scale": 0.98,
-        "coll": [
-          [
-            -13.33,
-            2.55,
-            1.67,
-            10.09,
-            8.28
-          ],
-          [
-            2.55,
-            8.23,
-            3.53,
-            9.41,
-            4.56
-          ],
-          [
-            11.37,
-            14.7,
-            1.57,
-            4.9,
-            10.29
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        37.4926,
-        130.9137,
-        22,
-        "연안여객 선착장 울릉도 저동항 여객선선착장"
-      ],
-      "i18n": {
-        "울릉도 저동항 여객선선착장": "Ulleungdo Jeodong Port Ferry Pier",
-        "경북 울릉군": "Ulleung, Gyeongbuk"
       }
     },
     {
@@ -942,77 +880,6 @@
       "i18n": {
         "군산항 연안여객유람선터미널": "Gunsan Coastal Ferry and Excursion Pier",
         "전북 군산시": "Gunsan, Jeonbuk"
-      }
-    },
-    {
-      "category": "ferry-pier",
-      "variant": "excursion",
-      "hero": {
-        "id": "ferry-geoje-jangseungpo",
-        "name": "거제 장승포 유람선선착장",
-        "gu": "경남 거제시",
-        "lat": 34.8648,
-        "lon": 128.7248,
-        "h": 9.31,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": -0.47,
-      "meta": {
-        "id": "ferry-geoje-jangseungpo",
-        "r": 22,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-ferry-excursion.glb",
-        "ry": 0.9,
-        "scale": 0.98,
-        "coll": [
-          [
-            -12.54,
-            1.96,
-            1.47,
-            8.62,
-            7.45
-          ],
-          [
-            -5.49,
-            -3.53,
-            -4.41,
-            -2.45,
-            9.31
-          ],
-          [
-            3.53,
-            5.49,
-            -4.41,
-            -2.45,
-            9.31
-          ],
-          [
-            7.06,
-            13.72,
-            1.96,
-            7.64,
-            4.12
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.8648,
-        128.7248,
-        22,
-        "연안여객 선착장 거제 장승포 유람선선착장"
-      ],
-      "i18n": {
-        "거제 장승포 유람선선착장": "Geoje Jangseungpo Excursion Pier",
-        "경남 거제시": "Geoje, Gyeongnam"
       }
     }
   ]

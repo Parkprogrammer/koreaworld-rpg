@@ -1,0 +1,19 @@
+{
+  "id": "dam-hapcheon",
+  "kind": "landmark",
+  "name": "Hapcheon Dam Water Culture Hall (합천댐 물문화관)",
+  "files": [
+    "models/heroes/dam-hapcheon.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.029436,
+    35.5314803
+  ],
+  "notes": "Plan and place from the OSM derived footprint (ODbL) of the large building on the knoll at the south end of Hapcheon dam, taken to be the water culture hall. Storeys, heights, round upper hall, materials, colours and entrance are estimated; no measured drawings were found."
+}

@@ -56,7 +56,8 @@
     "tomb-gimhae-suro-queen": "ancient-royal-tomb",
     "tomb-gyeongju-heungdeok": "royal-tomb-emperor",
     "tomb-gyeongju-munmu-igyeondae": "ancient-royal-tomb",
-    "tomb-gyeongju-seondeok": "ancient-royal-tomb"
+    "tomb-gyeongju-seondeok": "ancient-royal-tomb",
+    "tomb-gyeongju-jindeok": "ancient-royal-tomb"
   },
   "landmarks": [
     {
@@ -704,63 +705,6 @@
       "i18n": {
         "강화 고려 홍릉": "Ganghwa Goryeo Hongneung Royal Tomb",
         "인천 강화군": "Ganghwa, Incheon"
-      }
-    },
-    {
-      "category": "joseon-royal-tombs",
-      "variant": "ancient-royal-tomb",
-      "hero": {
-        "id": "tomb-gyeongju-jindeok",
-        "name": "경주 진덕여왕릉",
-        "gu": "경북 경주시",
-        "lat": 35.886935,
-        "lon": 129.201662,
-        "h": 10.22,
-        "exclusionRadius": 25,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 85.91,
-      "meta": {
-        "id": "tomb-gyeongju-jindeok",
-        "r": 29,
-        "far": false,
-        "near": 1600,
-        "pre": 320,
-        "ev": 640,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.22,
-        "glb": "models/heroes/shared-kr-ancient-royal-tomb.glb",
-        "ry": 0.12,
-        "scale": 1,
-        "coll": [
-          [
-            -10.2,
-            10.2,
-            -11.5,
-            7.5,
-            8.4
-          ],
-          [
-            -3.4,
-            3.4,
-            10.5,
-            14.5,
-            4.2
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.886935,
-        129.201662,
-        27,
-        "왕릉 경주 진덕여왕릉"
-      ],
-      "i18n": {
-        "경주 진덕여왕릉": "Gyeongju Tomb of Queen Jindeok",
-        "경북 경주시": "Gyeongju, Gyeongbuk"
       }
     }
   ]

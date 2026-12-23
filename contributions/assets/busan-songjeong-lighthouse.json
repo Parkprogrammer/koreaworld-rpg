@@ -1,0 +1,19 @@
+{
+  "id": "busan-songjeong-lighthouse",
+  "kind": "landmark",
+  "name": "Busan Songjeong Harbor Breakwater Lighthouse (부산 송정항 방파제등대)",
+  "files": [
+    "models/heroes/busan-songjeong-lighthouse.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.207437,
+    35.180429
+  ],
+  "notes": "Original geometry by scripts/gen-r4-southeast-details.mjs. White round concrete light of 10 m with a gallery and a green light on the south breakwater; position and facts from https://ibiblio.org/lighthouse/krbusn.htm. Estimated: tower profile, breakwater width, height, length and direction, tetrapods. The red light on the north breakwater is not modelled, its position is not confirmed."
+}

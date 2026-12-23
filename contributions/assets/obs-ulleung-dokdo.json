@@ -1,0 +1,19 @@
+{
+  "id": "obs-ulleung-dokdo",
+  "kind": "landmark",
+  "name": "Ulleungdo Dokdo Observatory (울릉도 독도전망대)",
+  "files": [
+    "models/heroes/obs-ulleung-dokdo.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    130.904076,
+    37.479974
+  ],
+  "notes": "Moved about 750 m to the upper cable car station on Manghyangbong, where OpenStreetMap (ODbL) has a 26.5 x 18.3 m, 20.5 m high footprint that points at the lower station. Published: 488 m line from Dodong mineral spring park (https://www.ktriptips.com/kor/tourspot/128825), cabins repainted orange in 2026 (https://www.segye.com/newsView/20260602514778). Storeys, fronts, dock, decks, pylon, cabin shape and colours are estimated."
+}

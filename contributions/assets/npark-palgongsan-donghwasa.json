@@ -1,0 +1,19 @@
+{
+  "id": "npark-palgongsan-donghwasa",
+  "kind": "landmark",
+  "name": "Palgongsan National Park Donghwasa Entrance (팔공산 국립공원 동화사 탐방안내소)",
+  "files": [
+    "models/heroes/npark-palgongsan-donghwasa.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.6991438,
+    35.9848576
+  ],
+  "notes": "Moved about 20 m onto the mapped building (OpenStreetMap, ODbL): 20.5 by 11 m, about 6 m high. No published drawing was found, so walls, porch, deck, windows, map board and colours are estimated in the usual stone and timber style of park buildings."
+}

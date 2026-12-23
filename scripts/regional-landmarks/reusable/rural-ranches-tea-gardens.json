@@ -49,6 +49,9 @@
       ]
     }
   ],
+  "own": {
+    "rural-ulleung-nari": "tea-terrace"
+  },
   "landmarks": [
     {
       "category": "rural-ranch-tea-garden",
@@ -960,63 +963,6 @@
       "i18n": {
         "부안 새만금전망대": "Buan Saemangeum Observatory",
         "전북 부안군": "Buan, Jeonbuk"
-      }
-    },
-    {
-      "category": "rural-ranch-tea-garden",
-      "variant": "tea-terrace",
-      "hero": {
-        "id": "rural-ulleung-nari",
-        "name": "울릉 나리분지 쉼터",
-        "gu": "경북 울릉군",
-        "lat": 37.52053,
-        "lon": 130.87126,
-        "h": 10.56,
-        "exclusionRadius": 22,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 356.98,
-      "meta": {
-        "id": "rural-ulleung-nari",
-        "r": 23,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.18,
-        "glb": "models/heroes/shared-kr-tea-terrace-pavilion.glb",
-        "ry": 0.55,
-        "scale": 0.96,
-        "coll": [
-          [
-            -13.92,
-            -4.32,
-            -8.16,
-            1.44,
-            8.16
-          ],
-          [
-            6.24,
-            13.44,
-            -7.2,
-            0.48,
-            10.56
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        37.52053,
-        130.87126,
-        25,
-        "녹차다원 울릉 나리분지 쉼터"
-      ],
-      "i18n": {
-        "울릉 나리분지 쉼터": "Ulleung Nari Basin Rest Pavilion",
-        "경북 울릉군": "Ulleung, Gyeongbuk"
       }
     },
     {

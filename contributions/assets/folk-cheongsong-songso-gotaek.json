@@ -1,0 +1,19 @@
+{
+  "id": "folk-cheongsong-songso-gotaek",
+  "kind": "landmark",
+  "name": "Cheongsong Songso Historic House (청송 송소고택 덕천마을)",
+  "files": [
+    "models/heroes/folk-cheongsong-songso-gotaek.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.026508,
+    36.436146
+  ],
+  "notes": "Plan, angle and position of the men's hall, gate range, yard house and mill from OpenStreetMap (ODbL); layout, bay counts and roof types from https://encykorea.aks.ac.kr/Article/E0015432 and https://csenh.com/bbs/content.php?co_id=songso. Heights, the unmapped small range and women's court, walls and terraces are estimated."
+}
