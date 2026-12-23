@@ -13,7 +13,7 @@ import { exitProfile } from './metro-entrance.js';
 import { laneAt, pitch as lanePitch } from './metro-readers.js';
 import { liftRide } from './metro-elevator.js';
 import { serviceClock } from './metro-clock.js';
-import { doorCenter as door, platformStep, regionalStations, roomFor, entrancePoint, fareBarrier, stationPath } from './metro-path.js';
+import { doorCenter as door, platformStep, regionalStations, roomFor, entrancePoint, fareBarrier, stationPath, AISLE, WALK } from './metro-path.js';
 import { DECK, connectStairs, rideAt, trainRoom, shift, DWELL } from './metro-rail.js';
 import { createTimetable, trainAtPlatform, regionalServices, otherFace, passingTrain } from './metro-service.js';
 import { WALL, stationDoors, nearestPortal, mouth, otherDoor, transferPath, betweenDecks, paidBranches } from './metro-transfer.js';
@@ -716,11 +716,11 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
         r.cab=false;
         const angle=st.camYaw+PI-Math.atan2(side,fwd),speed=run?4:1.95;
         const dx=sin(angle-t.yaw)*speed*dt,dz=cos(angle-t.yaw)*speed*dt;
-        let x=clamp(t.x+dx,-12.7,12.7);
+        let x=clamp(t.x+dx,-AISLE,AISLE);
         const open=doors===1 && age<DWELL-1 && abs(x-door(x,t.line.brand))<.68;
         let z=clamp(t.z+dz,edge+(open ? .18 : .53),edge+2.25);
         // Walk around the end dividers instead of clipping through seats.
-        if(t.line.brand && (benches.some(b=>abs(x-b)<1.48) || abs(abs(x)-4.8)<.94)) {
+        if(t.line.brand && (benches.some(b=>abs(x-b)<1.48) || abs(abs(abs(x)-9.6)-4.8)<.94)) {
           // Seats and luggage stands on both sides of the aisle.
           if(abs(t.z-edge-1.7)>.43) x=t.x;
           else z=clamp(z,edge+1.27,edge+2.13);
@@ -966,7 +966,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
     if (t.alighting) {
       const {time,x,z}=t.alighting;
       const u=clamp((now-time)/1300,0,1);
-      t.x=x+(clamp(door(x,t.line.brand),-9.6,9.6)-x)*Math.min(1,u*3);
+      t.x=x+(door(x,t.line.brand)-x)*Math.min(1,u*3);
       t.z=z+(path.edge-1.68-z)*Math.max(0,(u-.3)/.7);
       if (u===1) t.alighting=null;
     } else if (!modal() && !document.body.classList.contains('ui-modal') && (fwd||side)) {
@@ -978,7 +978,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       }
       const toward=Math.sign(dx);
       const sideDoor=t.z>path.platform+.32 && nearestPortal(t.doors,toward,path.edge-t.z);
-      const w=sideDoor?WALL:t.opposite && t.z>=path.platform ? 13.2 : path.width(t.z);
+      const w=sideDoor?WALL:t.opposite && t.z>=path.platform ? WALK : path.width(t.z);
       let x=clamp(t.x+dx,-w,w), z=t.z+dz;
       // A side lane rejoins the stairway on the other side of the gates.
       if (abs(dx)<.1*abs(dz) && abs(x)<2 && (
@@ -1069,7 +1069,7 @@ export function createMetroWalk({ T, boxes, scene, st, keys, velVec, camera, ren
       // both rear passages clear when crossing an island platform.
       if(z>=path.platform && z<path.platform+1.09) {
         const seat=abs(x+9.6)<1.8 || abs(x-(t.opposite?9.6:4.8))<1.8;
-        const pier=abs(abs(x)%4.8-2.4)<t.view.architecture.pierWidth;
+        const pier=abs(x)<14 && abs(abs(x)%4.8-2.4)<t.view.architecture.pierWidth;
         const cabinet=!t.opposite && abs(x+4.8)<.68;
         const limit=path.platform+(seat ? 1.09 : pier ? .98 : cabinet ? .62 : 0);
         if(z<limit) {
