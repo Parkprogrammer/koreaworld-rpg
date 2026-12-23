@@ -175,15 +175,12 @@ function farDest(P, anchor, r) {
 // 학생(STUDENT)은 대학생과 고등학생이 섞여 있어 사람마다 반은 대학 달력(추정: 재학생 수가 비슷함, 대학 약 290만, 중고 약 260만).
 let TERM = null;
 export const setTerm = fn => { TERM = typeof fn === 'function' ? fn : null; };
-// 주말 근무의 요일 차이 (128회차). 2023년 근로환경조사(한국노동연구원 노동리뷰 2025년 3월호 표 4)에서 토요일 근무 26.9%, 일요일 10.7%였다.
-//   WEEKEND.work, shopWork는 생활인구 주말 곡선(토, 일 구분 없음)에 맞춘 값이고 그대로 두면 취업 역할의 28.6%가 토요일에도 일요일에도 일한다.
-//   토요일은 조사와 비슷하므로 그대로 두고, 요일을 아는 호출자(게임)에서 일요일만 두 조사값의 비(SUN_RATIO 0.40, 추정)로 줄인다.
-//   요일을 모르면(연구 층, 굽기, 평일에 든 공휴일) 배수 1로 전과 같다. 거리 인파 수를 정하는 곡선(curves.json)은 주말 한 장 그대로다 (단순화).
-export const SUN_RATIO = .4;
+// 그날의 요일. 게임만 건다 (가게 쉬는 날 shopOff 가 쓴다). 연구 층과 굽기는 요일을 모른다.
+//   주말 근무 확률(WEEKEND.work, shopWork)은 생활인구 주말 곡선(토, 일 구분 없음)에 맞춘 값이라 이틀에 똑같이 쓴다. 근로환경조사(2023년)는
+//   토 26.9%, 일 10.7% 로 다르지만, 일요일만 줄이면 생활인구 적합이 나빠져 뺐다 (147회차, 단순화).
 let DOW = null;
-/** fn(day) → 0이면 일요일, 그 밖은 일요일 아님 또는 요일 모름 */
+/** fn(day) -> 0(일) ~ 6(토) */
 export const setWeekendDow = fn => { DOW = typeof fn === 'function' ? fn : null; };
-const dowScale = day => (DOW && DOW(day) === 0 ? SUN_RATIO : 1);
 // 평일 연차 휴가 (130회차). 문화체육관광부 근로자 휴가조사(2022년 기준, 5인 이상 사업체 상용근로자): 부여 16.6일, 소진율 76.2%이므로
 //   한 해 12.6일쯤 쓴다. 평일 근무일을 247일로 보면 하루에 5.1%가 쉰다 (LEAVE_DAY, 추정: 상용근로자 값을 직장인 역할 모두에게 쓰고,
 //   휴가가 여름과 연휴 둘레에 몰리는 것은 넣지 않았다). 휴가인 날은 일하지 않는 주말 일과를 따른다.
@@ -206,10 +203,10 @@ export const kidAcad = (P, i) => KIDACAD > 0 && P.role[i] === ROLE.CHILD && (has
 //   일과는 나이를 모르므로 대학생 나이(19 ~ 24세)를 가르지 못한다(추정, 단순화). 146회차.
 export const STU_ACAD = .68;
 export const stuSkip = (P, i) => KIDACAD > 0 && P.role[i] === ROLE.STUDENT && (hash2(P.seeds[i] ^ 0x4ac4d, 4) >>> 0) / 4294967296 >= STU_ACAD;
-// 가게 쉬는 날: 자영업 역할은 평일 닷새를 모두 열고 주말에도 66% 가 열어 한 주 5.9일 일했다. 음식점 사장 6.6만 명의 결제 자료(페이히어,
-//   헤럴드경제 2026-01-16)는 정기 휴무가 주 1.46일, 곧 주 5.54일 영업이다. 차이 0.39일만큼, 자영업 역할의 39% 가 정해진 평일 하루를 쉰다
-//   (SHOP_OFF; 음식점 값을 모든 자영업에 쓰고 요일은 월 ~ 금에서 고르게 고른 추정). 요일을 아는 게임에서만 켠다(setWeekendDow 와 함께). 144회차.
-export const SHOP_OFF = .39;
+// 가게 쉬는 날: 자영업 역할은 평일 닷새를 모두 열고 주말에도 66% 가 열어 한 주 6.3일 일했다. 음식점 사장 6.6만 명의 결제 자료(페이히어,
+//   헤럴드경제 2026-01-16)는 정기 휴무가 주 1.46일, 곧 주 5.54일 영업이다. 차이 0.79일만큼, 자영업 역할의 79% 가 정해진 평일 하루를 쉰다
+//   (SHOP_OFF; 음식점 값을 모든 자영업에 쓰고 요일은 월 ~ 금에서 고르게 고른 추정). 요일을 아는 게임에서만 켠다(setWeekendDow 와 함께). 144, 147회차.
+export const SHOP_OFF = .79;
 let SHOPOFF = 0;
 export const setShopOff = p => { SHOPOFF = p > 0 ? +p : 0; };
 export const shopOff = (P, i, day) => SHOPOFF > 0 && !!DOW && P.role[i] === ROLE.SHOPKEEPER && (hash2(P.seeds[i] ^ 0x5a0b0ff, 1) >>> 0) / 4294967296 < SHOPOFF
@@ -264,8 +261,7 @@ export function daySchedule(P, i, day, weekend, seg) {
   if (weekend && ro !== ROLE.NIGHT) {
     const Wk = WEEKEND;
     // 주말 근무: 서비스업 직장인 일부, 자영업 대부분
-    const ds = dowScale(day);
-    if (!leave && w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work * ds) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork * ds))) {
+    if (!leave && w !== NO_CHUNK && ((ro === ROLE.WORKER && r() < Wk.work) || (ro === ROLE.SHOPKEEPER && r() < Wk.shopWork))) {
       const leave = gauss(r, 9.6, 0.9), end = gauss(r, 18.6, 1.1);
       push(leave, ACT.HOME, h); go(w, ACT.WORK, Math.max(leave + 3, end));
       if (r() < 0.3) go(farDest(P, w, r), ACT.OUT, t + 0.8 + r() * 1.5);

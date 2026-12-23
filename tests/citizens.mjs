@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF, setKidAcad, kidAcad, KID_ACAD, stuSkip, STU_ACAD } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF, setKidAcad, kidAcad, KID_ACAD, stuSkip, STU_ACAD } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -126,22 +126,15 @@ let plus = 0; const SN = 2000;
 for (let k = 0; k < SN; k++) plus += ((((k * 2654435761) >>> 4) % 1e3) / 1e3 < 0.5 + 0.5 * Math.max(-0.9, Math.min(0.9, fm[2]))) ? 1 : 0;
 assert.ok(plus / SN > 0.6, `aligned sidewalk: ${(plus / SN * 100).toFixed(0)}% walk toward jobs at 08:30`);
 
-// 128회차: 요일을 아는 호출자에게는 일요일 근무가 토요일의 SUN_RATIO 배 (2023년 근로환경조사 토 26.9%, 일 10.7%). 요일을 모르면 전과 같다
+// 147회차: 요일을 알아도 주말 일과는 생활인구에 맞춘 그대로다 (일요일만 줄인 128회차 규칙은 적합을 나쁘게 해 뺐다)
 {
   const seg2 = new Float32Array(5 * 14), emp = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.WORKER || Q.role[i] === ROLE.SHOPKEEPER) emp.push(i);
   const snap = () => emp.map(i => Array.from(seg2.subarray(0, daySchedule(Q, i, 40, true, seg2) * 5)).join(','));
-  const share = rows => rows.filter(x => x.split(',').some((v, k) => k % 5 === 2 && +v === ACT.WORK)).length / rows.length;
   const base = snap();
-  setWeekendDow(() => 6); const sat = snap();
-  setWeekendDow(() => 0); const sun = snap();
-  setWeekendDow(() => 3); const hol = snap(); // 평일에 든 공휴일
+  for (const dow of [6, 0, 3]) { setWeekendDow(() => dow); assert.deepEqual(snap(), base, 'weekday ' + dow + ' keeps the fitted weekend rule'); }
   setWeekendDow(null);
-  assert.deepEqual(sat, base, 'Saturday keeps the fitted weekend rule'); assert.deepEqual(hol, base, 'a weekday holiday keeps it too'); assert.deepEqual(snap(), base, 'clearing the hook restores it');
-  const b = share(base), u = share(sun);
-  assert.equal(SUN_RATIO, .4); assert.ok(b > .2 && b < .4, `weekend work share ${b.toFixed(3)}`);
-  assert.ok(Math.abs(u / b - SUN_RATIO) < .08, `Sunday to Saturday work ratio ${(u / b).toFixed(2)}`);
-  setWeekendDow(() => 0); assert.equal(daySchedule(Q, emp[0], 40, false, seg2) > 0, true); const wd = Array.from(seg2.subarray(0, 10)).join(','); setWeekendDow(null);
-  daySchedule(Q, emp[0], 40, false, seg2); assert.equal(Array.from(seg2.subarray(0, 10)).join(','), wd, 'weekdays do not read the hook');
+  const b = base.filter(x => x.split(',').some((v, k) => k % 5 === 2 && +v === ACT.WORK)).length / base.length;
+  assert.ok(b > .2 && b < .4, `weekend work share ${b.toFixed(3)}`);
 }
 
 // 130회차: 게임이 켜면 직장인의 LEAVE_DAY가 그 평일에 쉰다 (근로자 휴가조사 2022년: 16.6일 x 76.2% / 평일 247일). 꺼져 있으면 전과 같다
@@ -175,6 +168,9 @@ console.log(`[PASS] citizens:${N} agents × ${P.bytesPerAgent} B, gen ${genMs.to
   assert.ok([...perShop.values()].every(v => v === 1), 'one fixed weekday each');
   assert.ok(Math.abs(offs / days - SHOP_OFF / 5) < .01);
   const wkr = Array.from({ length: Q.N }, (_, i) => i).find(i => Q.role[i] === ROLE.WORKER); for (let dow = 1; dow <= 5; dow++) { setWeekendDow(() => dow); assert.equal(shopOff(Q, wkr, 41), false); }
+  // 한 주에 여는 날: 음식점 결제 자료 5.54일
+  let open = 0; for (let k = 0; k < 7; k++) { setWeekendDow(() => (k + 1) % 7); for (const i of sh) { const c = daySchedule(Q, i, 41 + k, k > 4, seg4); for (let s = 0; s < c; s++) if (seg4[s * 5 + 2] === ACT.WORK) { open++; break; } } }
+  assert.ok(Math.abs(open / sh.length - 5.54) < .1, 'days open a week ' + (open / sh.length).toFixed(2));
   setShopOff(0); setWeekendDow(() => 2); assert.ok(sh.every(i => works(i, 41)), 'switching it off restores the day'); setWeekendDow(null);
 }
 

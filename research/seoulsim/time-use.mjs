@@ -38,17 +38,6 @@ for (const [label, days, weekend] of [['weekday', [1, 2, 3], false], ['weekend',
     }
     console.log('employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
   }
-  // 게임은 요일을 넘겨 토요일과 일요일을 가른다 (citizen-sim.js setWeekendDow, SUN_RATIO). 같은 인구를 게임처럼 잰다
-  for (const [label, dow] of [['saturday', 6], ['sunday', 0]]) {
-    CS.setWeekendDow(() => dow); let n = 0, w = 0;
-    for (let i = 0; i < N; i++) {
-      if (!EMP.has(ROLES[P.role[i]])) continue; n++;
-      const k = CS.daySchedule(P, i, 5, true, seg);
-      for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; }
-    }
-    console.log('in the game (weekday known), employed roles working on a', label + ':', (100 * w / n).toFixed(1) + '%');
-  }
-  CS.setWeekendDow(null);
   // 130회차: 게임은 평일 연차 휴가도 켠다 (LEAVE_DAY)
   { CS.setLeave(CS.LEAVE_DAY); let n = 0, w = 0;
     for (let i = 0; i < N; i++) { if (!EMP.has(ROLES[P.role[i]])) continue; n++; const k = CS.daySchedule(P, i, 2, false, seg); for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { w++; break; } }
@@ -60,18 +49,17 @@ for (const game of [false, true]) {
   const EMP = new Set(['WORKER', 'SHOPKEEPER', 'NIGHT']); CS.setLeave(game ? CS.LEAVE_DAY : 0);
   let emp = 0, hw = 0, all = 0;
   for (let d = 0; d < 7; d++) {
-    CS.setWeekendDow(game ? () => (d === 6 ? 0 : d === 5 ? 6 : d + 1) : null);
     for (let i = 0; i < N; i++) {
       const k = CS.daySchedule(P, i, 10 + d, d >= 5, seg), e = EMP.has(ROLES[P.role[i]]); let h = 0;
       for (let s = 0; s < k; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) h += seg[s * 5 + 1] - seg[s * 5];
       all += h; if (e) { hw += h; if (!d) emp++; }
     }
   }
-  console.log(game ? 'week mean with the game rules (Sunday, annual leave):' : 'week mean without them:', 'at work per employed role', (hw / 7 / emp).toFixed(2), 'h a day, per person', (all / 7 / N).toFixed(2), 'h a day');
+  console.log(game ? 'week mean with annual leave (game):' : 'week mean without it:', 'at work per employed role', (hw / 7 / emp).toFixed(2), 'h a day, per person', (all / 7 / N).toFixed(2), 'h a day');
 }
-CS.setLeave(0); CS.setWeekendDow(null);
+CS.setLeave(0);
 
-// 144회차: 자영업 역할이 한 주에 일하는 날 수. 게임은 일요일 규칙과 가게 쉬는 날(SHOP_OFF)을 켠다. 음식점 결제 자료는 주 5.54일 영업(정기 휴무 1.46일).
+// 144회차: 자영업 역할이 한 주에 일하는 날 수. 게임은 가게 쉬는 날(SHOP_OFF)을 켠다. 음식점 결제 자료는 주 5.54일 영업(정기 휴무 1.46일).
 for (const game of [false, true]) {
   CS.setShopOff(game ? CS.SHOP_OFF : 0); let n = 0, d = 0;
   for (let k = 0; k < 7; k++) { // k: 0 = 월 ... 4 = 금, 5 = 토, 6 = 일
