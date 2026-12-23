@@ -74,11 +74,39 @@ export const SOCIAL_TOPICS = (() => {
 
 export const TOPIC_IDS = SOCIAL_TOPICS.map(t => t.id);
 
+export const CONTACT_LAYERS = Object.freeze(['household', 'work', 'school', 'community', 'transit']);
+
+const TARGET_LAYER_MAP = Object.freeze({
+  household: 1.72,
+  work: 1.50,
+  school: 0.71,
+  community: 1.08,
+  transit: 0.15,
+});
+const TARGET_LAYER_SUM = 1.72 + 1.50 + 0.71 + 1.08 + 0.15;
+const TARGET_OVERLAP_RATIO = 4.81 / TARGET_LAYER_SUM;
+
+export const SON_2025_CONTACT_TARGETS = Object.freeze({
+  measuredTotalPerDay: 4.81,
+  measured: true,
+  period: '2023-12..2024-02',
+  source: 'Son et al. (2025) BMC Infectious Diseases 25',
+  layerTargets: TARGET_LAYER_MAP,
+  layerTargetsMeasured: false,
+  layerTargetsSource: 'SeoulSim calibrated 5-layer baseline (docs/research/AUDIT-2026-12.md)',
+});
+
+const TARGET_LAYER_SHARES = Object.freeze(
+  Object.fromEntries(CONTACT_LAYERS.map(l => [l, Math.round((TARGET_LAYER_MAP[l] / TARGET_LAYER_SUM) * 10000) / 10000])),
+);
+
 const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sig = x => 1 / (1 + Math.exp(-x));
 const round = (v, digits = 4) => {
+  if (!Number.isFinite(v)) return 0;
   const m = 10 ** digits;
-  return Math.round(v * m) / m;
+  const r = Math.round(v * m) / m;
+  return r === 0 || !Number.isFinite(r) ? 0 : r;
 };
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0x00b7) + ']', 'g');
@@ -201,14 +229,14 @@ function toPsycheInput(id, prof = {}) {
     : !(age < 20 || age >= 65 || /학생|어린이|은퇴|무직|구직|가사|주부/.test(job));
 
   const fzNum = safeNum(p.fz, NaN);
-  const fz = Number.isFinite(fzNum) && fzNum > 0 ? Math.round(fzNum) : (1 + (hashStr(key + ':fz') % 4));
+  const fz = Number.isFinite(fzNum) && fzNum > 0 ? cl(Math.round(fzNum), 1, 50) : (1 + (hashStr(key + ':fz') % 4));
   const ties = p.ties !== undefined ? tieCount(p.ties) : 2;
   const whNum = safeNum(p.workH, NaN);
-  const workH = Number.isFinite(whNum) ? Math.max(0, whNum) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
+  const workH = Number.isFinite(whNum) ? cl(whNum, 0, 168) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
   const chNum = safeNum(p.commH, NaN);
-  const commH = Number.isFinite(chNum) ? Math.max(0, chNum) : (emp ? 0.4 + ((hashStr(key + ':ch') % 16) / 10) : 0);
+  const commH = Number.isFinite(chNum) ? cl(chNum, 0, 24) : (emp ? 0.4 + ((hashStr(key + ':ch') % 16) / 10) : 0);
   const incNum = safeNum(p.inc, NaN);
-  const inc = Number.isFinite(incNum) && incNum > 0 ? incNum : 0;
+  const inc = Number.isFinite(incNum) && incNum > 0 ? cl(incNum, 0, 1e8) : 0;
   return { id: numId, age, sx, emp, fz, inc, workH, commH, ties };
 }
 
@@ -384,6 +412,39 @@ export function normalizeWorldBrief(brief = {}) {
     });
   }
 
+  const rawActivePolicies = b.activePolicies && typeof b.activePolicies === 'object' && !Array.isArray(b.activePolicies)
+    ? b.activePolicies
+    : null;
+  const rawSeoulPol = rawActivePolicies?.seoul && typeof rawActivePolicies.seoul === 'object' ? rawActivePolicies.seoul : null;
+  const rawNationPol = rawActivePolicies?.nation && typeof rawActivePolicies.nation === 'object' ? rawActivePolicies.nation : null;
+  const wfhVal = safeNum(rawSeoulPol?.wfh, safeNum(b.wfh, NaN));
+  const activePolicies = rawActivePolicies || Number.isFinite(wfhVal)
+    ? {
+        seoul: {
+          wfh: Number.isFinite(wfhVal) ? cl(wfhVal, 0, 1) : 0.1,
+          fare: cl(safeNum(rawSeoulPol?.fare, 1.0), 0.5, 2.0),
+          housing: rawSeoulPol?.housing ? 1 : 0,
+        },
+        nation: {
+          local: cl(safeNum(rawNationPol?.local, 0), -0.2, 0.2),
+          balance: cl(safeNum(rawNationPol?.balance, 0.3), 0, 1),
+        },
+      }
+    : null;
+
+  const hasShockKind = (list, kind) => Array.isArray(list) && list.some(s => (
+    s && typeof s === 'object' && (safeStr(s.kind) === kind || safeStr(s.event) === kind)
+  ));
+  const transitStrike = Boolean(
+    b.transitStrike ||
+    b.transit_strike ||
+    safeStr(b.event) === 'transit_strike' ||
+    hasShockKind(b.shocks, 'transit_strike') ||
+    hasShockKind(b.activeShocks, 'transit_strike') ||
+    hasShockKind(b.scheduleOverrides, 'transit_strike') ||
+    /대중교통.*파업|대중교통.*차질|transit_strike|transit disruption/i.test(topNewsKo + ' ' + topNewsEn),
+  );
+
   return {
     gameDay,
     week,
@@ -395,6 +456,8 @@ export function normalizeWorldBrief(brief = {}) {
     unemployment,
     seoulSat,
     nationSat,
+    ...(activePolicies ? { activePolicies } : {}),
+    transitStrike,
     news,
   };
 }
@@ -510,7 +573,8 @@ export function ingestWorldBrief(mindsMap, brief, state = {}) {
         affected.add(m.id);
       }
       for (const item of freshNews) {
-        if (item.region && m.p?.region && !String(m.p.region).includes(item.region) && item.salience < 6) continue;
+        const mindRegion = safeStr(m.p?.region);
+        if (item.region && mindRegion && !mindRegion.includes(item.region) && item.salience < 6) continue;
         if (!rememberNews(m, { ...item, t: briefT })) continue;
         if (m.mem && typeof m.mem.add === 'function') {
           const imp = cl(Math.round(item.salience), 3, 7);
@@ -562,8 +626,10 @@ function localityKey(m) {
 }
 
 function regionKey(m) {
-  const p = m.p || {};
-  return (safeStr(p.region) || safeStr(p.home) || safeStr(p.place) || 'unknown').trim() || 'unknown';
+  const p = m?.p && typeof m.p === 'object' ? m.p : {};
+  const raw = scrubText(safeStr(p.region) || safeStr(p.home) || safeStr(p.place), 80);
+  if (!raw || DANGEROUS_KEYS.has(raw)) return 'unknown';
+  return raw;
 }
 
 function trySpreadNews(src, dst, t, seed) {
@@ -589,6 +655,246 @@ function trySpreadNews(src, dst, t, seed) {
   return true;
 }
 
+function emptyLayerCounts() {
+  return { household: 0, work: 0, school: 0, community: 0, transit: 0 };
+}
+
+function isStudentMind(m, d) {
+  const job = safeStr(m?.p?.job, '');
+  return d.age < 25 || /학생|대학생|교사|교수|student|teacher/i.test(job);
+}
+
+export function classifyContactLayer(a, b, seed = 1, t = 0) {
+  const pa = a?.p && typeof a.p === 'object' ? a.p : {};
+  const pb = b?.p && typeof b.p === 'object' ? b.p : {};
+  const da = toPsycheInput(a?.id ?? 'a', pa);
+  const db = toPsycheInput(b?.id ?? 'b', pb);
+  const actA = safeStr(pa.activity, '').toLowerCase();
+  const actB = safeStr(pb.activity, '').toLowerCase();
+  const aid = safeStr(a?.id, 'a');
+  const bid = safeStr(b?.id, 'b');
+  const pairKey = aid <= bid ? `${aid}:${bid}` : `${bid}:${aid}`;
+  const u = (hashStr(`layer:${safeStr(seed, '1')}:${Math.floor(safeNum(t, 0) * 10)}:${pairKey}`) + 0.5) / 4294967296;
+
+  if (actA === 'transit' || actB === 'transit') return 'transit';
+  if (actA === 'school' || actB === 'school') return 'school';
+  if (actA === 'home' && actB === 'home') return 'household';
+  if (actA === 'work' && actB === 'work') return 'work';
+
+  const sameHome = Boolean(safeStr(pa.home) && safeStr(pa.home) === safeStr(pb.home));
+  const tieStrength = Math.max(
+    safeNum(a?.ties && Object.hasOwn(a.ties, bid) ? a.ties[bid] : 0, 0),
+    safeNum(b?.ties && Object.hasOwn(b.ties, aid) ? b.ties[aid] : 0, 0),
+  );
+  const studentPair = isStudentMind(a, da) || isStudentMind(b, db);
+  const workerPair = da.emp && db.emp;
+  const commuterPair = da.commH >= 0.8 || db.commH >= 0.8;
+
+  const w = {
+    household: TARGET_LAYER_MAP.household * (sameHome ? 1.5 : 1.0) * (tieStrength >= 0.4 ? 1.35 : 0.9) * ((da.fz + db.fz) >= 5 ? 1.2 : 0.85),
+    work: TARGET_LAYER_MAP.work * (workerPair ? 1.35 : (da.emp || db.emp ? 0.75 : 0.18)),
+    school: TARGET_LAYER_MAP.school * (studentPair ? 2.1 : 0.2),
+    community: TARGET_LAYER_MAP.community * (actA === 'out' || actB === 'out' ? 1.4 : 1.0),
+    transit: TARGET_LAYER_MAP.transit * (commuterPair ? 1.45 : 0.5),
+  };
+
+  let total = 0;
+  for (const l of CONTACT_LAYERS) total += w[l];
+  if (total <= 0) return 'community';
+
+  let acc = 0;
+  for (const l of CONTACT_LAYERS) {
+    acc += w[l] / total;
+    if (u <= acc) return l;
+  }
+  return 'community';
+}
+
+export function estimateDailyContacts(mindsMap, opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const wbRaw = o.worldBrief && typeof o.worldBrief === 'object' ? o.worldBrief : null;
+  const cal = o.calibration && typeof o.calibration === 'object' ? o.calibration : null;
+  const rawLayerCounts = o.layerCounts && typeof o.layerCounts === 'object' ? o.layerCounts : null;
+
+  const roundEncountersByLayer = emptyLayerCounts();
+  let roundPairsTotal = 0;
+  if (rawLayerCounts) {
+    for (const l of CONTACT_LAYERS) {
+      const c = Math.floor(cl(safeNum(Object.hasOwn(rawLayerCounts, l) ? rawLayerCounts[l] : 0, 0), 0, 1e9));
+      roundEncountersByLayer[l] = c;
+      roundPairsTotal += c;
+    }
+  }
+
+  const contactScale = cl(safeNum(cal?.contactScale, 1.0), 0.5, 1.5);
+  const rawLayerScales = cal?.contactLayerScales && typeof cal.contactLayerScales === 'object' ? cal.contactLayerScales : {};
+  const layerScales = {};
+  for (const l of CONTACT_LAYERS) {
+    layerScales[l] = cl(safeNum(Object.hasOwn(rawLayerScales, l) ? rawLayerScales[l] : 1.0, 1.0), 0.6, 1.5);
+  }
+
+  const minds = mindList(mindsMap);
+  const n = minds.length;
+  if (!n) {
+    return {
+      sampleCount: 0,
+      totalPerDay: 0,
+      rawLayerSum: 0,
+      overlapRatio: round(TARGET_OVERLAP_RATIO, 4),
+      byLayer: emptyLayerCounts(),
+      layerShares: emptyLayerCounts(),
+      targetLayerShares: { ...TARGET_LAYER_SHARES },
+      tvdVsTargetShares: 0,
+      roundEncountersByLayer,
+      appliedScale: {
+        contactScale: round(contactScale, 4),
+        contactLayerScales: Object.fromEntries(CONTACT_LAYERS.map(l => [l, round(layerScales[l], 4)])),
+      },
+      measuredTotalRef: {
+        value: SON_2025_CONTACT_TARGETS.measuredTotalPerDay,
+        measured: true,
+        period: SON_2025_CONTACT_TARGETS.period,
+        source: SON_2025_CONTACT_TARGETS.source,
+      },
+      layerTargetsRef: {
+        byLayer: { ...TARGET_LAYER_MAP },
+        measured: false,
+        source: SON_2025_CONTACT_TARGETS.layerTargetsSource,
+      },
+      estimated: true,
+    };
+  }
+
+  // Extract policy and shock modifiers cleanly from raw or normalized worldBrief.
+  const wfh = cl(
+    safeNum(wbRaw?.activePolicies?.seoul?.wfh, safeNum(wbRaw?.wfh, 0.1)),
+    0,
+    0.9,
+  );
+  const wfhDelta = wfh - 0.1;
+  const wfhWorkMult = cl(1 - 0.65 * wfhDelta, 0.35, 1.15);
+  const wfhTransitMult = cl(1 - 0.80 * wfhDelta, 0.25, 1.15);
+  const wfhHomeMult = cl(1 + 0.12 * wfhDelta, 0.95, 1.15);
+
+  const weather = parseWeather(wbRaw?.weather);
+  const weatherCommMult = weather.severe ? 0.84 : 1.0;
+  const weatherTransitMult = weather.severe ? 0.88 : 1.0;
+
+  const hasStrikeInList = list => Array.isArray(list) && list.some(s => (
+    s && typeof s === 'object' && (safeStr(s.kind) === 'transit_strike' || safeStr(s.event) === 'transit_strike')
+  ));
+  const transitStrike = Boolean(
+    wbRaw?.transitStrike ||
+    wbRaw?.transit_strike ||
+    safeStr(wbRaw?.event) === 'transit_strike' ||
+    hasStrikeInList(wbRaw?.shocks) ||
+    hasStrikeInList(wbRaw?.activeShocks) ||
+    hasStrikeInList(wbRaw?.scheduleOverrides),
+  );
+  const strikeTransitMult = transitStrike ? 0.52 : 1.0;
+  const strikeCommMult = transitStrike ? 0.86 : 1.0;
+  const strikeWorkMult = transitStrike ? 0.90 : 1.0;
+  const weekend = Boolean(wbRaw?.weekend);
+  const weekendWorkMult = weekend ? 0.72 : 1.0;
+  const weekendCommMult = weekend ? 1.16 : 1.0;
+  const weekendHomeMult = weekend ? 1.08 : 1.0;
+
+  const sums = emptyLayerCounts();
+  const observedMindTotals = emptyLayerCounts();
+  let observedMindSum = 0;
+
+  for (const m of minds) {
+    const p = m?.p && typeof m.p === 'object' ? m.p : {};
+    const d = toPsycheInput(m?.id ?? 'unknown', p);
+    const student = isStudentMind(m, d);
+    const openness = safeNum(m?.psyche?.traits?.openness, 0.5);
+    const ties = Math.min(8, tieCount(m?.ties ?? d.ties));
+
+    const hh = ((d.fz - 1) * 0.92 + 0.34) * wfhHomeMult * weekendHomeMult;
+    const wk = (d.emp ? (0.45 + 2.15 * cl(d.workH / 46.5, 0.2, 1.6)) : 0.18) * wfhWorkMult * strikeWorkMult * weekendWorkMult;
+    const sc = student ? (d.age < 25 ? 2.05 : 1.75) : 0.12;
+    const cm = (0.78 + 0.14 * ties + 0.12 * openness) * weatherCommMult * strikeCommMult * weekendCommMult;
+    const tr = (d.commH > 0 ? (0.05 + 0.18 * cl(d.commH, 0, 2.5)) : 0.035) * wfhTransitMult * strikeTransitMult * weatherTransitMult;
+
+    sums.household += hh;
+    sums.work += wk;
+    sums.school += sc;
+    sums.community += cm;
+    sums.transit += tr;
+
+    if (m?.contactsByLayer && typeof m.contactsByLayer === 'object') {
+      for (const l of CONTACT_LAYERS) {
+        const v = cl(safeNum(Object.hasOwn(m.contactsByLayer, l) ? m.contactsByLayer[l] : 0, 0), 0, 1e9);
+        observedMindTotals[l] += v;
+        observedMindSum += v;
+      }
+    }
+  }
+
+  const baseByLayer = {};
+  let baseSum = 0;
+  for (const l of CONTACT_LAYERS) {
+    baseByLayer[l] = sums[l] / n;
+    baseSum += baseByLayer[l];
+  }
+
+  // Gently blend observed encounter layer shares (weight <= 0.12) so real social rounds shift layer composition.
+  const obsMix = roundPairsTotal >= 4 ? roundEncountersByLayer : (observedMindSum >= 8 ? observedMindTotals : null);
+  const obsTotal = roundPairsTotal >= 4 ? roundPairsTotal : (observedMindSum >= 8 ? observedMindSum : 0);
+  if (obsMix && Number.isFinite(obsTotal) && obsTotal > 0 && Number.isFinite(baseSum) && baseSum > 0) {
+    const blend = 0.12;
+    for (const l of CONTACT_LAYERS) {
+      const obsLayerVal = baseSum * (obsMix[l] / obsTotal);
+      baseByLayer[l] = (1 - blend) * baseByLayer[l] + blend * obsLayerVal;
+    }
+  }
+
+  const byLayer = {};
+  let rawLayerSum = 0;
+  for (const l of CONTACT_LAYERS) {
+    const scaled = Math.max(0, baseByLayer[l] * contactScale * layerScales[l]);
+    byLayer[l] = round(scaled, 3);
+    rawLayerSum += byLayer[l];
+  }
+
+  const totalPerDay = round(rawLayerSum * TARGET_OVERLAP_RATIO, 3);
+  const layerShares = {};
+  let tvdAcc = 0;
+  for (const l of CONTACT_LAYERS) {
+    layerShares[l] = (Number.isFinite(rawLayerSum) && rawLayerSum > 0) ? round(byLayer[l] / rawLayerSum, 4) : 0;
+    tvdAcc += Math.abs(layerShares[l] - TARGET_LAYER_SHARES[l]);
+  }
+  const tvdVsTargetShares = round(0.5 * tvdAcc, 4);
+
+  return {
+    sampleCount: n,
+    totalPerDay,
+    rawLayerSum: round(rawLayerSum, 3),
+    overlapRatio: round(TARGET_OVERLAP_RATIO, 4),
+    byLayer,
+    layerShares,
+    targetLayerShares: { ...TARGET_LAYER_SHARES },
+    tvdVsTargetShares,
+    roundEncountersByLayer,
+    appliedScale: {
+      contactScale: round(contactScale, 4),
+      contactLayerScales: Object.fromEntries(CONTACT_LAYERS.map(l => [l, round(layerScales[l], 4)])),
+    },
+    measuredTotalRef: {
+      value: SON_2025_CONTACT_TARGETS.measuredTotalPerDay,
+      measured: true,
+      period: SON_2025_CONTACT_TARGETS.period,
+      source: SON_2025_CONTACT_TARGETS.source,
+    },
+    layerTargetsRef: {
+      byLayer: { ...TARGET_LAYER_MAP },
+      measured: false,
+      source: SON_2025_CONTACT_TARGETS.layerTargetsSource,
+    },
+    estimated: true,
+  };
+}
+
 export function runSocialRound(mindsMap, opts = {}) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const t = safeNum(o.t, 0);
@@ -598,15 +904,20 @@ export function runSocialRound(mindsMap, opts = {}) {
     ? scrubText(o.seed, 64)
     : Math.floor(safeNum(o.seed, 1));
   const worldBrief = o.worldBrief && typeof o.worldBrief === 'object' ? o.worldBrief : null;
+  const calibration = o.calibration && typeof o.calibration === 'object' ? o.calibration : null;
+  const layerCounts = emptyLayerCounts();
 
   const minds = mindList(mindsMap);
   if (minds.length < 2 || maxPairs <= 0) {
+    const contacts = estimateDailyContacts(mindsMap, { worldBrief, calibration, layerCounts });
     return {
       pairs: 0,
       opinionUpdates: 0,
       newsSpreads: 0,
       tieUpdates: 0,
-      sentiment: aggregateSentiment(mindsMap),
+      layerCounts,
+      contacts,
+      sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts }),
       estimated: true,
     };
   }
@@ -686,6 +997,15 @@ export function runSocialRound(mindsMap, opts = {}) {
   const gameDay = worldBrief?.gameDay ?? Math.floor(t / 24);
 
   for (const [a, b] of pairCandidates) {
+    const layer = classifyContactLayer(a, b, seed, t);
+    layerCounts[layer] = (layerCounts[layer] || 0) + 1;
+    for (const m of [a, b]) {
+      if (!m.contactsByLayer || typeof m.contactsByLayer !== 'object') {
+        m.contactsByLayer = emptyLayerCounts();
+      }
+      m.contactsByLayer[layer] = (m.contactsByLayer[layer] || 0) + 1;
+    }
+
     addMutualTie(a, b, 0.15);
     tieUpdates++;
 
@@ -715,17 +1035,22 @@ export function runSocialRound(mindsMap, opts = {}) {
     }
   }
 
+  const contacts = estimateDailyContacts(mindsMap, { worldBrief, calibration, layerCounts });
   return {
     pairs: pairCandidates.length,
     opinionUpdates,
     newsSpreads,
     tieUpdates,
-    sentiment: aggregateSentiment(mindsMap),
+    layerCounts,
+    contacts,
+    sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts }),
     estimated: true,
   };
 }
 
-export function aggregateSentiment(mindsMap) {
+export function aggregateSentiment(mindsMap, opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const contacts = estimateDailyContacts(mindsMap, o);
   const minds = mindList(mindsMap);
   const n = minds.length;
   if (!n) {
@@ -740,6 +1065,7 @@ export function aggregateSentiment(mindsMap) {
       lonelyRate: 0,
       stressRate: 0,
       avgTies: 0,
+      contacts,
       topicSupport,
       byRegion: {},
       estimated: true,
@@ -798,6 +1124,7 @@ export function aggregateSentiment(mindsMap) {
 
   const byRegion = {};
   for (const [rk, r] of regions.entries()) {
+    if (!rk || DANGEROUS_KEYS.has(rk)) continue;
     byRegion[rk] = {
       count: r.count,
       meanMood: round(r.moodSum / r.count, 4),
@@ -815,6 +1142,7 @@ export function aggregateSentiment(mindsMap) {
     lonelyRate: round(lonelyCount / n, 4),
     stressRate: round(stressCount / n, 4),
     avgTies: round(tiesSum / n, 3),
+    contacts,
     topicSupport,
     byRegion,
     estimated: true,
