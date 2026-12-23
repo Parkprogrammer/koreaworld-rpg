@@ -273,7 +273,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   //   서울 이면도로는 전봇대에 보안등을 다는 경우가 많다(위치는 추정, 실측 아님). 전봇대 목록이 바뀔 때만 다시 쓴다.
   const AL_MAX = 900, { poolGeo: alGeo, pools: alPools } = makePoolMesh(AL_MAX, poolMat, 'alley-light-pools');
   alPools.frustumCulled = true; scene.add(alPools); warmHidden(pools); warmHidden(alPools);
-  let alItems = null, mapped = false;
+  let alItems = null, mapped = false, shelter = [], paths = [];
   const near = [[], []];
   const alleyRebuild = items => {
     alItems = items; let n = 0;
@@ -359,10 +359,11 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     stepTodGlow(uGlow, tod, dt);
     { const g = uGlow.value * uGlow.value; if (tlV !== version || tlG !== g || tlX !== p.x || tlZ !== p.z) { tlV = version; tlG = g; tlX = p.x; tlZ = p.z; treeLampList(placedLamps, p.x, p.z, mapped ? 0 : g * TREE_LAMP_K, treeLamps.value, isLowSpec() ? 8 : 16, near); } }
     poles.visible = poles.count > 0;
-    pools.visible = pools.count > 0 && uGlow.value > 0.01;
+    // The light map replaces the painted pools. Drawing them black would still fill the road.
+    pools.visible = !mapped && pools.count > 0 && uGlow.value > 0.01;
     const it = getPoles?.();
     if (it && it !== alItems && uGlow.value > 0.01) alleyRebuild(it);
-    alPools.visible = alPools.count > 0 && uGlow.value > 0.01;
+    alPools.visible = !mapped && alPools.count > 0 && uGlow.value > 0.01;
   }
 
   return {
@@ -374,7 +375,10 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     set mapped(on) { if (on !== mapped) { mapped = on; poolMat.uniforms.uPool.value = +!on; tlV = NaN; } },
     get version() { return version; },
     // Not a placement change: the version stays, only the lamp list is built again.
-    shelterLamps(list) { near[1] = list; tlV = NaN; },
+    shelterLamps(list) { shelter = list; near[1] = [...shelter, ...paths]; tlV = NaN; },
+    // Low lamps along park paths (props-ext/park-planting.js), same row form.
+    pathLamps(list) { paths = list; near[1] = [...shelter, ...paths]; tlV = NaN; },
+    get mapped() { return mapped; },
     dispose() {
       if (disposed) return;
       disposed = true; job = null; scene.remove(poles, pools, alPools); alPools.dispose(); alGeo.dispose();
