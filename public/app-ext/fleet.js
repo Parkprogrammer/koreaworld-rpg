@@ -126,6 +126,7 @@ const { createAircraft, loadAircraft, createParachute, updateAircraft } = makeAi
 
 const { sin, cos, abs, min, max, atan2, pow, floor, PI } = Math, { clamp } = THREE.MathUtils, D = document;
 
+const DECK_MSG = '차는 이 배의 차량 갑판에 있어요. 걸어 내려가서 타세요.';
 function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, onToast, onModeChange }) {
   FleetSpecs[BOAT_ID] ||= BOAT_SPEC; // 차고 목록에는 없다. 항구에서만 탄다
   const say = (m, v) => onToast?.(Object.entries(v || {}).reduce((s, [k, x]) => s.replace('{' + k + '}', x), globalThis.__i18n?.tr?.(m) ?? m));
@@ -600,10 +601,11 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   selectVehicle(FC[4], true);
 
   return {
-    root, specs: FleetSpecs, order: FLEET_ORDER,
+    root, specs: FleetSpecs, order: FLEET_ORDER, pose: () => pose(st.car),
     board(force,nearest,setMode,toast) {
       if (coll.airport?.use(st,this,toast,setMode,force)) return;
       if (st.mode==='drive' && !force) return setMode('walk');
+      if (!force && st.deckCar && st.car.pos.distanceTo(st.pos)>9) return say(DECK_MSG); // 배 갑판에 세운 차는 걸어가서 탄다
       const boat=!force && boatNear();
       if (boat) { takeBoat(boat); return setMode('drive'); }
       // 배는 물에 두고, 땅에서 부르면 전에 몰던 차가 온다
