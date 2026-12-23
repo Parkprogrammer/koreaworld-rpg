@@ -5912,6 +5912,8 @@
   "역,KTX": "Stations, KTX",
   "역명,초성,자치구 검색 (예: ㄱㄴ, 광화문, 송파구)": "Search station, initials, district (e.g. ㄱㄴ, Gwanghwamun, Songpa-gu)",
   "역삼": "Yeoksam",
+  "포스코타워 역삼": "POSCO Tower Yeoksam",
+  "ARC PLACE": "Arc Place",
   "역에서 자리를 지나 주거지 안쪽으로 더 들어가는 노선 길이, 가정": "Route length that goes past the stop deeper into the residential area from the station, assumption",
   "연 단위 개인 기반 모형(미시 시뮬레이션)입니다. 시민마다 나이, 성별, 혼인 상태, 배우자, 부모, 가구, 사는 곳, 학업과 일자리가 있고, 해마다 사망, 출생, 혼인, 이혼, 부모 집에서 독립, 노부모 합가, 이사, 서울 전출입, 진학, 취업, 은퇴가 일어납니다. 첫 해만 2024년 통계(합계출산율 0.58, 조사망률 5.7, 혼인 4.2만 건, 이동률 12.3%, 순유출 4.5만 명)에 맞추고, 그 뒤의 고령화와 인구 감소, 가구 변화는 모형이 만든 결과입니다.": "A yearly individual based model (microsimulation). Every citizen has an age, sex, marital status, spouse, parents, household, home, schooling and job, and each year deaths, births, marriages, divorces, leaving the parents' home, moving in with elderly parents, moves, moving into or out of Seoul, school entry, jobs and retirement happen. Only the first year is fitted to 2024 statistics (TFR 0.58, crude death rate 5.7, 42k marriages, mobility 12.3%, net outflow 45k), and the aging, population decline and household changes after that are produced by the model.",
   "연구용: __game.twin.exportChunk() 로 이 500 m 구역을 출처 표시가 붙은 GeoJSON으로 받을 수 있습니다. ID 형식 c_{tx}_{tz}#b{번호}.": "For research: __game.twin.exportChunk() downloads this 500 m area as GeoJSON with sources. ID format c_{tx}_{tz}#b(number).",
