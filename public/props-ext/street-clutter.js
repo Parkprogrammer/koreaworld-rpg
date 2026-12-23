@@ -621,10 +621,10 @@ export function createStreetClutter({ THREE }, scene) {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
     { const h = hourNow(), dk = g?.env?.dark; uScN.value = Math.max(Number.isFinite(dk) ? Math.min(1, dk) : 0, h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0); }
-    if (!P || !g.streamer?.shopsAt) return;
-    const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
-    const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
+    if (!P || !g.streamer?.shopsAt || globalThis.__koopRush) return;
     const tile = Math.round(P.x / 50) + ',' + Math.round(P.z / 50);
+    const h = hourNow(), k = tile + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0); // hydrants and poles arrive later
+    const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
     if (tile !== cell || metro !== seoul || local !== regional) {
       cell = tile; metro = seoul; local = regional;
       clear = entranceSpace(P.x, P.z, R + 50, metro, local);
