@@ -9,7 +9,7 @@ import {
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
 import { part, piece, fault, faults, throwFaults, steadyBody } from './steady.js';
-import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
+import { afterStartPaint, faceArrival, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { regionTravel } from './region-travel.js';
@@ -869,15 +869,6 @@ function enterCity(pk, bs, named, loading) {
       const view = streamer.korea?.north?.view(pk.label, x, z);
       if (view && Mh(view[0]-x,view[1]-z)<2) {
         st.camYaw = view[2]; st.yaw = st.camYaw + PI; st.camPitch = view[3];
-      } else if (!streamer.korea?.north && pk.lat === +qP.get('lat') && pk.lon === +qP.get('lon')) {
-        // The project link faces a landmark. Keep the default camera if the player
-        // chose another point or the nearest safe landing is elsewhere.
-        const bearing = qP.get('bearing');
-        if (/^\d{1,3}$/.test(bearing) && +bearing < 360 && Mh(P.x-x, P.z-z) < 2) {
-          st.camYaw = -bearing * PI / 180;
-          st.yaw = st.camYaw + PI;
-          st.camPitch = PI / 180;
-        }
       }
     } else if (bs) {
       // run() requests the same manager and can prepare controls while its models load.
@@ -891,6 +882,7 @@ function enterCity(pk, bs, named, loading) {
   const crossing = pk && $('ld-north').getAttribute('aria-pressed') === 'true';
   if (crossing) $('ld-scene').textContent = '북한 지도와 주변 지형을 불러오는 중입니다.';
   void startWhenReady(async () => {
+    if (pk && !crossing && !streamer.korea?.north) faceArrival(st, pk, qP, toXZ);
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
     catch (e) { console.warn('[shell]', e); }
