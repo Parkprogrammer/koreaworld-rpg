@@ -10480,17 +10480,17 @@
     {
       "path": "models/heroes/civic-busan-bexco.glb",
       "watermarkId": "models/heroes/civic-busan-bexco.glb",
-      "sha256": "48cb62a630464ef4dc1257d089602eb297863c938fb63aa421d458b252ec03e2",
-      "bytes": 214616,
+      "sha256": "37db152fd37581aa0d71836d3757dc2091b1a094518ad054bf1adbae4c01fdc2",
+      "bytes": 254516,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1043,
-      "matchedBits": 966,
-      "matchRate": 0.926174,
-      "zScore": 27.527,
-      "tris": 8027,
+      "geomBits": 1235,
+      "matchedBits": 1106,
+      "matchRate": 0.895547,
+      "zScore": 27.801,
+      "tris": 8135,
       "quantTransforms": [
         {
           "s": [
