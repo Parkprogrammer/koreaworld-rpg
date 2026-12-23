@@ -55,6 +55,13 @@ assert.ok(csx / cs > .25 && csx / cs < .45, 'share across ' + csx / cs);
   assert.ok(src.includes('totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));'), 'covers get the ground fill');
   assert.ok(src.includes('uFill.value.copy(sr.mats.road.emissive)'), 'fill follows the road material');
 }
+// lying snow: same amount as on the road, all of it behind one uniform test, and derivatives stay outside that branch
+{
+  const src = (await import('node:fs')).readFileSync(new URL('../public/props-ext/road-covers.js', import.meta.url), 'utf8');
+  assert.match(src, /uSnow\.value = Math\.min\(1, Math\.max\(0, g\?\.weather\?\.snow \|\| 0, g\?\.weather\?\.snowCover \|\| 0\)\)/);
+  const branch = src.slice(src.indexOf('if (uSnow > .01) {'), src.indexOf('diffuseColor.rgb = c;'));
+  assert.ok(branch.length > 200 && !/fwidth|dFd/.test(branch), 'snow on covers, no derivative inside the branch');
+}
 // bollards: about 55 % of crossing landings, on the kerb side of the warning pad, 1.5 m apart or closer, across the pad width
 {
   let lines = 0;
