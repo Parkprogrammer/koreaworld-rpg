@@ -2,7 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
-const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
+const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -62,6 +62,10 @@ function detailPage(scene, material, meshes, from, end, cap, name, versions) {
 // files alone, tests/app-ext-diet2): the page resolves it from the document, node tests from the repository root.
 const dockedBikesUrl = () => globalThis.process?.versions?.node ? 'file://' + process.cwd().replace(/\\/g, '/') + '/public/traffic-ext/docked-bikes.js' : new URL('traffic-ext/docked-bikes.js', document.baseURI).href;
 
+// Half width of the square stair head chunk-worker.js puts on the middle of a flat roof (footprint box over 250 m2): .22 of the shorter
+// side, square to the map axes. Long slabs get theirs in other places, not counted here.
+const core = b => (b.x1 - b.x0) * (b.z1 - b.z0) > 250 && b.pts.length >= 8 ? .11 * Mmin(b.x1 - b.x0, b.z1 - b.z0) : 0;
+
 function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSpec, renderer }) {
   let detail, streets;
   const { lat, lon, kx, kz } = manifest.origin;
@@ -74,37 +78,150 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   const uN = { value: 0 };
   // Stairwell windows of villa entrances (villa-stair-entry) share the cream colour of lamps. By day they are glass with the
   // flight of stairs behind it. At night about a third are lit, since stair lamps there run on motion sensors (estimate).
+  // One digit as rounded strokes on a 5 x 9 cm field, distance in metres.
+  const DIGIT = `
+float plateBar(vec2 p,vec2 a,vec2 b){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.));}
+float plateDigit(vec2 p,float d){
+float x=.021,y=.038,m=1.;
+if(d==1.)return min(plateBar(p,vec2(.004,-y),vec2(.004,y)),plateBar(p,vec2(.004,y),vec2(-.012,y-.012)));
+if(d==7.)return min(plateBar(p,vec2(-x,y),vec2(x,y)),plateBar(p,vec2(x,y),vec2(-.006,-y)));
+if(d==4.)return min(plateBar(p,vec2(.009,-y),vec2(.009,y)),min(plateBar(p,vec2(.009,y),vec2(-x,-.012)),plateBar(p,vec2(-x,-.012),vec2(x,-.012))));
+if(d!=2.&&d!=3.)m=min(m,plateBar(p,vec2(-x,0.),vec2(-x,y*.8)));
+if(d==0.||d==2.||d==6.||d==8.)m=min(m,plateBar(p,vec2(-x,0.),vec2(-x,-y*.8)));
+if(d!=5.&&d!=6.)m=min(m,plateBar(p,vec2(x,0.),vec2(x,y*.8)));
+if(d!=2.)m=min(m,plateBar(p,vec2(x,0.),vec2(x,-y*.8)));
+m=min(m,plateBar(p,vec2(-x*.7,y),vec2(x*.7,y)));m=min(m,plateBar(p,vec2(-x*.7,-y),vec2(x*.7,-y)));
+if(d!=0.)m=min(m,plateBar(p,vec2(-x*.8,0.),vec2(x*.8,0.)));
+return m;}`;
   const STAIR_GLASS = `
-float stair=step(vStair.x,.5)*step(3.03,vLY)*step(vLY,5.2)*step(.86,vColor.r)*step(.68,vColor.g)*step(.26,vColor.b)*step(vColor.b,.48);
+float stair=step(vStair.x,.5)*step(2.99,vLY)*step(vLY,5.2)*step(.86,vColor.r)*step(.68,vColor.g)*step(.26,vColor.b)*step(vColor.b,.48);
 if(stair>.5){
 float flight=abs(fract((vLP.y-vLP.x*.62)/1.35)-.5);
 diffuseColor.rgb=mix(vec3(.045,.055,.06),vec3(.15,.145,.135),1.-smoothstep(.07,.085,flight))*(.8+.1*(vLY-3.));
 roughnessFactor=.1;metalnessFactor=0.;
-totalEmissiveRadiance*=step(vStair.y,.34)*mix(.62,1.,smoothstep(.07,.085,flight));
+totalEmissiveRadiance*=step(vStair.y,.34)*mix(.62,1.,smoothstep(.07,.085,flight))*mix(.5,1.08,fract((vLY-2.98)/1.3)/.66);
 }
-// The entrance door below, with the glare painted on it: dark glass with a pale tiled floor behind it, lit together with the stairs.
-float door=step(vStair.x,.5)*step(vColor.r,.1)*step(.07,vColor.g)*step(vColor.g,.19)*step(.09,vColor.b)*step(vColor.b,.25)*step(.195,vLP.z)*step(vLP.z,.225)*step(.2,vLY)*step(vLY,2.3);
+// Parts only the villa entrance has are told by the ratio of their colour (V in scripts/lib/shop-alley/fronts.mjs).
+vec3 vq=vColor.rgb;vec2 vr=vq.gb/max(vq.r,.001);
+float inPorch=step(abs(vLP.x),1.8)*step(vLY,5.7)*step(.1,vLP.z)*step(.004,vq.r);
+#define VILLA(a,b) (inPorch*step(abs(vr.x-a),.003)*step(abs(vr.y-b),.004))
+float door=VILLA(2.08,2.6)*step(vStair.x,.5),stone=VILLA(.95,.882),frame=VILLA(1.014,1.05),box=VILLA(1.01,1.04),lamp=VILLA(.8278,.4778);
+float sensor=step(fract(vStair.y*5.17),.6);
+// Behind the glass door: a tiled hall, walls painted in two tones, a flight of stairs with a steel rail on the left and a flat's door at
+// the end. The view ray is followed into that hall, so it shifts as one walks past. Lit together with the stairwell windows.
 if(door>.5){
-float tiles=1.-smoothstep(.55,.62,vLY+.12*vLP.x);
-diffuseColor.rgb=mix(vec3(.035,.041,.043),vec3(.12,.115,.105),tiles);
+vec3 n=normalize(vNormal),u=normalize(viewMatrix[1].xyz),e=normalize(-vViewPosition),v=vec3(dot(cross(u,n),e),dot(u,e),max(.02,-dot(n,e)));
+v.xy+=step(abs(v.xy),vec2(1e-4))*2e-4;
+vec3 o=vec3(vLP.xy,0.);
+vec2 far=(mix(vec2(-1.2,.12),vec2(.75,2.5),step(0.,v.xy))-o.xy)/v.xy;
+float t=min(min(far.x,far.y),3.4/v.z),k=.62*v.z-v.y;
+vec3 p=o+v*t,c=p.y<1.2?vec3(.27,.25,.19):vec3(.56,.54,.47);
+if(far.y<=t){vec2 g=abs(fract(p.xz/.4)-.5);c=v.y<0.?mix(vec3(.33,.31,.28),vec3(.16),step(.485,max(g.x,g.y))):vec3(.6);}
+else if(p.z>3.39&&p.x>-.05&&p.x<.65&&p.y<2.1)c=vec3(.13,.16,.17)*(p.x<.03&&abs(p.y-1.1)<.09?3.:1.);
+float ts=(o.y+.562)/max(k,.001);vec3 q=o+v*ts;
+if(k>.001&&ts<t&&q.x<-.25&&q.z>1.1){float r=fract((q.z-1.1)/.28);c=r<.42?vec3(.2,.19,.17):r<.56?vec3(.07):vec3(.42,.4,.36);p=q;t=ts;}
+float tc=(-.25-o.x)/v.x;q=o+v*tc;float rise=q.y-.12-(q.z-1.1)*.62;
+if(v.x<0.&&tc>0.&&tc<t&&q.z>1.02){
+if(rise<0.){c=vec3(.5,.48,.42);p=q;}
+else if(abs(rise-.82)<.024||rise<.82&&abs(fract((q.z-1.1)/.56)-.5)<.025){c=vec3(.36,.37,.38);p=q;}}
+vec3 l=p-vec3(-.1,2.3,1.3);
+diffuseColor.rgb=vec3(.006,.008,.008)+c*(.02+.3*exp(-.8*p.z));
 roughnessFactor=.1;metalnessFactor=0.;
-totalEmissiveRadiance+=vec3(.95,.8,.52)*mix(.5,.32,tiles)*smoothstep(-.4,2.2,vLY)*step(vStair.y,.34)*uN;
+totalEmissiveRadiance+=c*vec3(1.35,1.08,.68)*(.22+.95/(.7+dot(l,l)))*step(vStair.y,.34)*uN;
 }
+// Stone, door frame and mailboxes are ordered building by building: pale, pink, dark or buff stone, silver, bronze, charcoal or white
+// aluminium, steel, charcoal or ivory boxes (shares are estimates).
+if(stone>.5){float f=fract(vStair.y*13.7),g=hyH(vLP*vec3(110.)+7.);
+diffuseColor.rgb*=(f<.4?vec3(1.):f<.6?vec3(1.,.83,.74):f<.8?vec3(.4,.42,.45):vec3(1.02,.88,.64))*(1.+(g-.5)*.4*(1.-smoothstep(3.,9.,length(vViewPosition))));}
+if(frame>.5){float f=fract(vStair.y*23.3);diffuseColor.rgb*=f<.4?vec3(1.):f<.65?vec3(.3,.215,.15):f<.85?vec3(.11,.115,.12):vec3(1.45);}
+if(box>.5){float f=fract(vStair.y*31.9);diffuseColor.rgb*=f<.6?vec3(1.):f<.8?vec3(.17):vec3(1.35,1.2,.95);}
+// The lamp under the canopy has a motion sensor: at any time some are on (estimate), and then it lights the door, the wall and the steps.
+if(lamp>.5){totalEmissiveRadiance*=0.;totalEmissiveRadiance+=vec3(1.6,1.32,.82)*sensor*uN;diffuseColor.rgb=vec3(.6,.59,.55);}
+else if(max(stone,max(frame,box))>.5&&vLY<2.37){vec3 l=vec3(-.25,2.34,.7)-vLP;float d2=dot(l,l);
+totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.5,1.2,.74)*max(0.,dot(normalize(vWearN),l)/sqrt(d2)+.08)/(.35+d2)*sensor*uN;}
+// Number plate: a strip of road name too small to read and a made-up building number of one or two digits, no real address.
+if(inPorch>.5&&normalize(vWearN).z>.5&&abs(vLP.x+1.37)<.16&&vLP.z>.4&&vLY>1.77&&vLY<2.06&&vq.b>.15&&vq.r<.02){
+float no=1.+floor(fract(vStair.y*41.3)*98.),two=step(9.5,no),aa=.0015+length(vViewPosition)*.0007;
+vec2 p=vec2(vLP.x+1.37,vLY-1.845);
+float left=two*step(p.x,0.),dg=mod(floor(no/(left>.5?10.:1.)),10.);
+p.x-=two*(left>.5?-.037:.037);
+float ink=1.-smoothstep(.0068-aa,.0068+aa,plateDigit(p,dg));
+vec2 w=vec2((vLP.x+1.37)/.024,(vLY-1.945)/.026);
+ink=max(ink,.6*step(abs(vLP.x+1.37),.1)*step(abs(w.y),.5)*step(.12,fract(w.x))*step(.38,hyH(vec3(floor(w.x*4.),floor(w.y*4.),vStair.z))));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72),ink);
+}
+`;
+  // Brick of the villa entrances (scripts/lib/shop-alley/fronts.mjs villa: every brick face keeps the colour ratio 1 : .4 : .244). Running
+  // bond with uneven bricks, and one of four common finishes per building by its position: red, brown, buff or grey (shares are estimates).
+  const STAIR_BRICK = `
+{vec3 q=vColor.rgb;float r=max(q.r,.001);
+if(vLY>2.44&&abs(q.g/r-.4)<.006&&abs(q.b/r-.2444)<.006){
+float f=fract(vStair.y*7.31),w=(vLY-2.62)/.075,row=floor(w),u=(vLP.x+vLP.z)/.205+.5*mod(row,2.);
+vec3 b=f<.45?vec3(1.):f<.65?vec3(.52,.68,.78):f<.85?vec3(1.62,3.2,3.7):vec3(.95,2.2,3.3);
+diffuseColor.rgb*=b;
+vec2 e=vec2(fract(u),fract(w)),k=fwidth(vec2(u,w));
+float n=fract(sin(dot(vec2(floor(u),row),vec2(12.9898,78.233)))*43758.5453),near=1.-smoothstep(.25,.7,k.y);
+diffuseColor.rgb*=mix(1.,.8+.36*n,near);
+float j=max(1.-smoothstep(.022,.022+k.x,abs(e.x-.5)),1.-smoothstep(.06,.06+k.y,min(e.y,1.-e.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.225,.18,.15),j*near*.6);
+}}
 `, STAIR_WEAR = { where: '1.-stair-door' };
+  // Printed sheet of the rooftop billboards (seoul-rooftop-sign, face colour SHEET in scripts/lib/roof-props/models.mjs). Each board has one of
+  // four generic layouts and one of six inks by a whole number from its position, the same number props-ext/sign-extras.js uses to place the
+  // name: band below, emblem panel at the left, large discs, dusk hills. Vinyl seams, faded top, dust runs and the light of the five
+  // lamps at night on top. Artwork, colours and dirt are estimates; none of it copies a real advertisement.
+  const BOARD = `
+if(vLP.z>.45&&all(lessThan(abs(vColor.rgb-vec3(.012,.06,.13)),vec3(.004)))){
+float id=floor(vStair.z+.5),lay=mod(id,4.),ink=mod(floor(id/4.),6.);
+vec2 q=vec2(vLP.x,vLP.y-1.79);float px=max(fwidth(q.x),fwidth(q.y));
+vec3 c=ink<.5?vec3(.014,.05,.15):ink<1.5?vec3(.30,.022,.022):ink<2.5?vec3(.012,.115,.062):ink<3.5?vec3(.03,.034,.04):ink<4.5?vec3(.015,.13,.33):vec3(.2,.055,.015);
+vec3 a=ink<.5?vec3(.75,.34,.03):ink<1.5?vec3(.78,.6,.2):ink<2.5?vec3(.5,.6,.12):ink<3.5?vec3(.62,.05,.03):ink<4.5?vec3(.75,.62,.08):vec3(.75,.42,.1);
+vec3 paper=vec3(.68,.66,.6);
+#define BE(d) smoothstep(px,-px,d)
+if(lay<.5){c*=.82+.12*q.y;c=mix(c,a,BE(q.y-.78));c=mix(c,paper,BE(q.y-.66));c=mix(c,a*.8,BE(abs(q.y-.33)-.1)*BE(abs(q.x+3.2)-.9));c=mix(c,vec3(.12),BE(abs(q.y-.33)-.05)*BE(abs(q.x-2.6)-1.5));}
+else if(lay<1.5){c*=.9+.05*q.y;float e=BE(q.x+1.75);vec2 o=q-vec2(-3.17,1.95);vec3 k=paper;
+k=mix(k,o.y>0.?a:c,BE(length(o)-.92));k=mix(k,paper,BE(abs(o.y)-.05));k=mix(k,paper,BE(abs(o.y+.36)-.035-.05*step(o.y,-.36)));k=mix(k,paper,BE(abs(o.y+.64)-.07));k=mix(k,c,BE(abs(q.y-.6)-.045)*BE(abs(o.x)-.92));c=mix(c,k,e);c=mix(c,a,BE(abs(q.x+1.75)-.06));}
+else if(lay<2.5){c*=.72+.05*q.x+.08*q.y;c=mix(c,c*1.7+.02,.55*BE(length(q-vec2(3.6,.2))-2.3));c=mix(c,c*1.5+.02,.5*BE(length(q-vec2(2.1,4.1))-1.7));c=mix(c,a,.9*BE(length(q-vec2(4.1,-.3))-1.15));c=mix(c,paper,BE(abs(q.y-.62)-.03)*BE(abs(q.x+1.2)-2.6));}
+else{float t=clamp(q.y/3.76,0.,1.);c=mix(vec3(.62,.3,.12),mix(vec3(.12,.16,.27),vec3(.018,.05,.14),smoothstep(.35,1.,t)),smoothstep(.08,.5,t));
+c+=vec3(.5,.28,.1)*exp(-3.2*length(q-vec2(2.7,1.)));float h1=1.05+.32*sin(q.x*.9+id)+.12*sin(q.x*2.3+1.),h2=.55+.26*sin(q.x*.63+2.+id)+.07*sin(q.x*3.1);
+c=mix(c,vec3(.05,.075,.1),BE(q.y-h1));c=mix(c,vec3(.012,.03,.028),BE(q.y-h2));}
+float fade=.5+.5*sin(id*2.4);
+c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*1.1+.018,.1+.16*fade+.05*q.y/3.76);
+float seam=abs(fract((q.x+4.58)/1.526+.5)-.5)*1.526;c*=1.-.22*smoothstep(.012+px,.012,seam)*step(.1,4.5-abs(q.x));
+float run=hyH(vec3(q.x*9.,id,1.))*.6+hyH(vec3(q.x*31.,id,2.))*.4;
+c*=1.-.24*smoothstep(.45,1.,run)*smoothstep(.8,3.76,q.y)*(1.-smoothstep(.015,.07,px));
+c=mix(c,vec3(.12,.11,.095),.32*smoothstep(.35,0.,q.y));
+c*=.72+.28*smoothstep(0.,.16,min(min(4.58-abs(q.x),3.76-q.y),q.y+.08));
+diffuseColor.rgb=c;roughnessFactor=.62;metalnessFactor=0.;
+float lx=q.x-clamp(floor(q.x/1.9+.5),-2.,2.)*1.9;
+totalEmissiveRadiance=c*(.5+1.5*exp(-lx*lx/(.12+.3*q.y))*exp(-.55*q.y)+.35*exp(-.3*q.y))*uN*1.35;
+}
+// Fibreglass of the cooling towers (roof-hvac-tower body): ivory, grey green or pale blue by tower, chalky scale and algae runs under the inlet and the shoulder.
+if(all(lessThan(abs(vColor.rgb-vec3(.4851,.5149,.4910)),vec3(.004)))){
+float f=fract(vStair.y*5.3);vec3 c=f<.45?vec3(.56,.53,.43):f<.75?vec3(.36,.43,.37):vec3(.36,.45,.5);
+float t=atan(vLP.z-1.95*sign(vLP.z),vLP.x-3.25),r1=hyH(vec3(t*13.,sign(vLP.z)*3.,vStair.y*50.)),r2=hyH(vec3(t*29.,sign(vLP.z)*3.,vStair.y*90.));
+float lo=smoothstep(.62,.75,vLY)*(1.-smoothstep(.95,1.15,vLY)),hi=smoothstep(1.7,2.9,vLY)*(1.-smoothstep(3.,3.4,vLY)),nr=1.-smoothstep(.03,.12,fwidth(vLY));
+c=mix(c,vec3(.6,.59,.55),.5*lo*step(.45,r1)*nr);c=mix(c,c*vec3(.42,.47,.36),(.55*hi*r1*r2+.35*lo*step(.7,r2))*nr);
+c*=.9+.12*smoothstep(1.2,3.5,vLY);
+diffuseColor.rgb=c;roughnessFactor=.42;metalnessFactor=0.;
+}
+`;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: .85 });
   const weather = mat.onBeforeCompile = sh => {
     sh.uniforms.uN = uN;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;varying vec2 vStair;')
+      .replace('#include <common>', '#include <common>\nvarying float vLY;varying vec3 vLP;varying vec3 vStair;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vLY=position.y;vLP=position;vStair=vec2(1.-normal.z,0.);
+vLY=position.y;vLP=position;vStair=vec3(1.-normal.z,0.,0.);
 #ifdef USE_BATCHING
 vStair.y=fract(sin(dot(floor(batchingMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+vStair.z=mod(floor(batchingMatrix[3].x)+3.*floor(batchingMatrix[3].z),24.);
 #elif defined(USE_INSTANCING)
 vStair.y=fract(sin(dot(floor(instanceMatrix[3].xz*4.),vec2(12.9898,78.233)))*43758.5453);
+vStair.z=mod(floor(instanceMatrix[3].x)+3.*floor(instanceMatrix[3].z),24.);
 #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;varying vec2 vStair;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      .replace('#include <common>', '#include <common>\nuniform float uN;varying float vLY;varying vec3 vLP;varying vec3 vStair;float hyH(vec3 p){return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453);}' + DIGIT)
       // Street wear on the hydrant enamel (seoul-hydrant: body red .42 and base red .19, below 0.9 m): uneven sun-faded paint,
       // chipped spots down to dark iron and grime with rust at the foot. Same pattern in model space on every hydrant (estimate).
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -114,7 +231,7 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS);
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK + BOARD);
   };
   wearProp(mat, STAIR_WEAR);
 
@@ -128,7 +245,27 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   let levels = {};
   // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
   const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard|planter/;
-  const CLEAN = /convenience-front|rooftop-sign|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  const CLEAN = /convenience-front|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  // Park fountains: the model's water is frozen. Its two colours (scripts/lib/facility-props/water.mjs) are used by nothing else
+  // there, so those triangles are left out of every version, and near a fountain fountains.js draws moving jets instead.
+  const FOUNTAIN = /^plaza-fountain-/, SPRAY = [[.651, .776, .823], [.738, .823, .839]];
+  function dry(g) {
+    const c = g.attributes.color, ix = g.index, keep = [];
+    for (let k = 0; k < ix.count; k += 3) {
+      const v = ix.getX(k);
+      if (!SPRAY.some(([r, y, b]) => Mabs(c.getX(v) - r) + Mabs(c.getY(v) - y) + Mabs(c.getZ(v) - b) < .02)) keep.push(v, ix.getX(k + 1), ix.getX(k + 2));
+    }
+    g.setIndex(keep);
+  }
+  let water = null, waterAt = 0;
+  function runFountains(p, on) {
+    if (water) return water.update?.(p, on);
+    const slots = meshes.map((m, i) => [m, meta.files[i]]).filter(([m, f]) => m && FOUNTAIN.test(f));
+    if (!importExt || performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
+    water = importExt('fountains.js')
+      .then(F => { water = disposed ? {} : F.propFountains(THREE, scene, slots.map(([m, f]) => [m, /rect/.test(f)])); })
+      .catch(() => { water = null; waterAt = performance.now() + 30000; });
+  }
   // 화단(sedge-planter)의 겨울: 사초 잎은 마른 짚색, 가장자리 꽃은 흙 속으로 접는다. 잎이 지는 철(src/season.js 'bare')은 바깥에서 받는다(이 파일은 import하지 않는다)
   const bare = __lib.season?.().k === 'bare';
   const wither = g => {
@@ -143,7 +280,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   };
   const strut = (i, g) => {
     if (bare && meta.files[i] === 'sedge-planter') wither(g);
+    if (FOUNTAIN.test(meta.files[i])) dry(g);
     if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
+    // Billboard: the sheet and the lamps stay as BOARD draws them, the steel weathers and rusts like other street furniture
+    if (i === 19) for (let v = 0, c = g.attributes.color, n = g.attributes.normal; v < c.count; v++) if (Mabs(c.getX(v) - .012) < .004 && Mabs(c.getZ(v) - .13) < .004 || c.getX(v) > .99) n.setXYZ(v, n.getX(v) * .25, n.getY(v) * .25, n.getZ(v) * .25);
+    // Villa entrance: stone and aluminium never rust, whatever finish STAIR_GLASS gives them, and the number plate stays legible (soften() in prop-wear.js)
+    if (i === 17) for (let v = 0, c = g.attributes.color, n = g.attributes.normal; v < c.count; v++) {
+      const r = c.getX(v), y = c.getY(v) / r, b = c.getZ(v) / r, k = Mabs(y - .95) < .003 && Mabs(b - .882) < .004 || Mabs(y - 1.014) < .003 && Mabs(b - 1.05) < .004 ? .5 : r < .02 && b > 15 ? .25 : 1;
+      if (k < 1) n.setXYZ(v, n.getX(v) * k, n.getY(v) * k, n.getZ(v) * k);
+    }
     // 빌라 현관 캐노피 사선 지지대 2개(모델 정점 32개: |x| ≈ 1.28, 높이 2.48~3.08, 벽에서 0.42~1.18m, 이 조건에 드는 정점은 막대뿐, 검사로 확인)의 높이를 2.5m 기준 절반으로:
     //   위 끝(벽돌 기둥 앞면 z 0.44, 높이 3.06) → 2.78, 아래 끝(캐노피 윗면 안 2.5)은 그대로. 깊이 축소(C81b, 최소 0.5배)에서도 기둥 앞면,캐노피와 함께 줄어 붙어 있고 기울기 21°(1배)~38°(0.5배), 축소 시 거의 수직으로 솟던 막대 수정. 위 끝은 띠돌림(2.45~2.67m) 위
     if (i == 17) for (let a = g.attributes.position.array, v = 0; v < a.length; v += 3) if (Mabs(Mabs(a[v]) - 1.28) < .03 && a[v + 1] > 2.47 && a[v + 2] > .4) a[v + 1] = 1.25 + a[v + 1] / 2;
@@ -602,7 +747,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (over()) yield;
     // 병합: 통합본 충돌체 목록엔 파라펫 띠(in),옥상 부속(옥탑방,물탱크 등, 둘 다 소속 건물 표식 bx 보유, streamer _gNum과 같은 기준)이 건물과 따로 들어 있음 → 동 루프에서 빼야 입면 소품(villa-stair-entry 등)이 띠마다 중복,200개 상한 선점하지 않음
     let it = 0;
-    for (const list of [...coll.byChunk.values()]) for (const b of list) {
+    for (const list of [...coll.byChunk.values()]) bld: for (const b of list) {
       if (!(++it & 15) && over()) yield;
       const P = b.pts;
       if (b.fittedRoof || b.tank || b.ledge || b.bx !== undefined || !P || P.length < 6 || Mabs(P[0] - px) > 880 || Mabs(P[1] - pz) > 880) continue;
@@ -653,13 +798,25 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         if (ns && ((ns.ax + ns.bx) * .5 - cx) * fx + ((ns.az + ns.bz) * .5 - cz) * fz < 0) { ry += Math.PI; fx = -fx; fz = -fz; }
         const off = Mmax(0, vS * .5 - 2.3 * rs), sx = cx + fx * off, sz = cz + fz * off;
         if (inRect(P, sx, sz, ux, uz, 4.8 * rs, 1.75 * rs, 0)) { stage(19, sx, b.top, sz, ry, rs, rs, rs); n19++; continue; }
-        if (inRect(P, cx, cz, ux, uz, 4.8 * rs, 1.9 * rs, 1)) { stage(19, cx, b.top, cz, ry, rs, rs, rs); n19++; continue; }
+        // The stair head stands in the middle of the roof: stand in front of it, on the middle line only when the roof has none
+        const clear = core(b) * (Mabs(fx) + Mabs(fz)) + 1.75 * rs;
+        for (const k of [.8, .6, .4]) if (off * k > clear && inRect(P, cx + fx * off * k, cz + fz * off * k, ux, uz, 4.8 * rs, 1.75 * rs, 0)) { stage(19, cx + fx * off * k, b.top, cz + fz * off * k, ry, rs, rs, rs); n19++; continue bld; }
+        if (!core(b) && inRect(P, cx, cz, ux, uz, 4.8 * rs, 1.9 * rs, 1)) { stage(19, cx, b.top, cz, ry, rs, rs, rs); n19++; continue; }
       }
       if (h < 34 || vS < 14) continue;
       const s = clamp(vS * .058, .85, 2.1);
-      if (inRect(P, cx, cz, ux, uz, 5 * s, 5 * s, 1))
-        stage(((hv * 3 | 0) + (h >= 65 ? 2 : 0)) % 3,
-          cx, b.top, cz, yaw + (hv * 4 | 0) * 1.57, s, clamp(.85 + s * .2, .95, 1.22), s);
+      const kind = ((hv * 3 | 0) + (h >= 65 ? 2 : 0)) % 3, put = (x, z, s) => stage(kind, x, b.top, z, yaw + (hv * 4 | 0) * 1.57, s, clamp(.85 + s * .2, .95, 1.22), s);
+      // The room of the cooling towers sits to one side, so the stair head stuck out through its walls: stand beside it
+      // where there is space, smaller if that is what fits
+      if (kind === 1 && core(b)) {
+        for (const k of [1, .85, .7, .55]) for (let i = 0; i < 4; i++) {
+          const q = Mmax(.75, s * k), e = (i & 1) ^ (hv * 7 % 1 < .5) ? 1 : -1, ax = i < 2 ? ux : -uz, az = i < 2 ? uz : ux;
+          const o = e * (core(b) * (Mabs(ux) + Mabs(uz)) + 4.9 * q), x = cx + ax * o, z = cz + az * o;
+          if (inRect(P, x, z, ux, uz, 5 * q, 5 * q, 1)) { put(x, z, q); continue bld; }
+        }
+        continue; // no room beside it: the stair head alone
+      }
+      if (inRect(P, cx, cz, ux, uz, 5 * s, 5 * s, 1)) put(cx, cz, s);
     }
 
     // [BLDG-A48*A50] 빌드 단계 배치(chunks/bake.json 행, scripts/bake-props.mjs가 구움, 형식 .agent-shots/a48-format.md, 별도 파일):
@@ -791,6 +948,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
       fold?.show(!lite && !shOpen && !!meshes[shI]?.count);
       docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
+      if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -815,6 +973,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       docks?.dispose();
+      water?.dispose?.();
       mat.dispose(); bmat?.dispose();
     },
   };

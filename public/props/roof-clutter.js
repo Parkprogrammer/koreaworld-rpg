@@ -33,15 +33,15 @@ export function make(L) {
     }
     return true;
   };
-  // roof-life 항목 바닥 반폭,반깊이: 0 탱크,1 계단실 = 크기 s, 2 실외기 = 0.55(roof-life 점유 원), 3 안테나 = 0.4, 4 난간 = 길이 s0 × 0.1, 5 텃밭 = 길이 s0 × 폭 1.0
-  const lifeHalf = it => it.t === 2 ? [0.55, 0.55] : it.t === 3 ? [0.4, 0.4] : it.t === 4 ? [it.s[0] / 2, 0.1] : it.t === 5 ? [it.s[0] / 2, 0.5] : [it.s[0] / 2, it.s[2] / 2];
+  // roof-life 항목 바닥 반폭,반깊이: 0 탱크,1 계단실 = 크기 s, 2 실외기 = 0.55(roof-life 점유 원), 3 안테나 = 0.4, 4 난간 = 길이 s0 × 0.1, 5 텃밭 = 길이 s0 × 폭 1.0, 6 네모 물탱크 = 크기 s, 7 작은 실외기
+  const lifeHalf = it => it.t === 7 ? [0.5, 0.3] : it.t === 2 ? [0.55, 0.55] : it.t === 3 ? [0.4, 0.4] : it.t === 4 ? [it.s[0] / 2, 0.1] : it.t === 5 ? [it.s[0] / 2, 0.5] : [it.s[0] / 2, it.s[2] / 2];
   // 반환 [{ t: 0 상자 / 1 안테나, x, y(t 0 가운데 / t 1 밑), z, yaw, s, col, bi }], 기록 placeSteps.last = { downtown, faces, cand, lines, sheds, tanks, dishes }
   function* placeSteps({ tx, tz, coll: list, shop, H, bAt, hk = [] }) {
     const out = [], faces = shop ? facesFromShop(shop) : [], stat = { downtown: 0, faces: faces.length, cand: 0, lines: 0, sheds: 0, tanks: 0, dishes: 0 };
     placeSteps.last = stat;
     if (faces.length < MIN_FACES) return out;
     stat.downtown = 1;
-    const life = yield* RL.placeRoofLifeSteps({ coll: list, bAt, H, kr: true, hk });
+    const life = (yield* RL.placeRoofLifeSteps({ coll: list, bAt, H, kr: true, hk })).filter(it => it.t !== 8); // 파라펫 두겁은 자리를 차지하지 않음(변 0.4m 여유가 이미 있음)
     const parts = new Map();
     for (const b of list) if (b.bx !== undefined && !b.rl) { const k = b.bx + ',' + b.bz; (parts.get(k) || parts.set(k, []).get(k)).push(b); }
     let nb = 0;

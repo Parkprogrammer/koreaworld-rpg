@@ -168,7 +168,9 @@ float tRk=max(max((1.-S(.72,.9,tN.y+(tMc-.5)*.07))*(1.-tU),(1.-S(.58,.74,tN.y+(t
 float gAlt=S(65.,118.,vTrW.y),gHi=S(210.,430.,vTrW.y),gM=gAlt*(1.-S(.91,.94,tN.y))*(1.-w0)*(1.-tFd)*clamp(max(1.-S(.71,.885,tN.y+(tMc-.5)*.07),(1.-S(.82,.915,tN.y+(tMc-.5)*.045))*S(.42,.74,tMc+gHi*.3)),0.,1.);\
 float gEx=trFL(vTrL.xz,.055,vec2(vec2(vTrW.y*.025,-vTrW.y*.02))),gBn=.5+.5*sin(vTrW.y*.65+gEx*6.8+trN(r03(vTrL.xz,.16,1024.))*2.4),gGr=trN(r03(vTrL.xz,1.35,1024.)+vec2(vTrW.y*.9,-vTrW.y*.7))*.58+trN(r03(vTrL.xz,4.6,1024.)+vec2(-vTrW.y*2.4,vTrW.y*1.9))*.42;\
 float gJw=vTrW.y*.42+trFL(vTrL.xz,.08,vec2(0.))*2.1,gJf=fract(gJw),gJn=(1.-S(.015,.085,abs(gJf-.5)))*(.4+.6*S(.25,.7,gEx)),gFr=1.-S(.018,.095,abs(trN(r03(vTrL.xz,.32,1024.)+vec2(vTrW.y*.22,-vTrW.y*.18))-.5)),gCr2=1.-S(.02,.1,abs(trN(r03(vTrL.xz,.92,1024.)+vec2(-vTrW.y*.65,vTrW.y*.52))-.5));\
-float tFs=mix(1.,max(1.-S(.6,.76,tN.y+(tMc-.5)*.08),S(210.,430.,vTrW.y)),tFm);\
+// Seoul's low wooded hills keep their trees on steep ground too (seoulRock in src/streamer.js), so rock needs a cliff there.
+float woodLow=(1.-S(240.,430.,vTrW.y))*(1.-S(15500.,17500.,max(abs(vTrW.x),abs(vTrW.z))))*clamp((length(vTrW.xz+vec2(1800.,2050.))-800.)/300.,0.,1.);
+float tFs=mix(1.,max(1.-S(mix(.6,.34,woodLow),mix(.76,.48,woodLow),tN.y+(tMc-.5)*.08),S(mix(210.,240.,woodLow),430.,vTrW.y)),tFm);
 gM*=tFs;\
 tRk*=tFs;\
 float gRn=S(.46,.78,trFL(vTrL.xz,.32,vec2(vec2(vTrW.y*.018,-vTrW.y*.015)))*.65+trN(r03(vTrL.xz,.95,1024.)+vec2(vTrW.y*.035,vTrW.y*.025))*.35)*(1.-S(.84,.915,tN.y)),gMs=S(.02,.24,gM)*(1.-S(.32,.68,gM))*(.45+.55*tG)*(.5+.5*tMs),gLdg=gM*S(.56,.88,tN.y)*S(.04,.16,gJf)*(1.-S(.2,.38,gJf)),trSn=uSnow*(1.-w0)*clamp(S(.45,.88,tN.y+(tMc-.5)*.14)*(1.-max(tRk,gM)*.88)*(.75+.25*tMs)+gLdg*.72,0.,1.);\
@@ -176,6 +178,16 @@ float gRn=S(.46,.78,trFL(vTrL.xz,.32,vec2(vec2(vTrW.y*.018,-vTrW.y*.015)))*.65+t
 // Trees hold and shade the snow of the cold heights: patches on the floor, whole cover only while it snows.
 trSn*=mix(1.,.12+.6*S(.5,.7,tMs*.6+tCn*.4),tFm*(1.-uSnow));
 /* /wood */
+// Days after a fall the cover breaks up: the lawn keeps it longest, paved ground keeps scraps. Frost whitens grass, hardly any stone.
+if(uSnow>.001&&uSnowAge!=0.){
+  if(uSnowAge<0.)trSn*=mix(.22,1.5,tG)*(.55+.9*tMi);
+  else{
+    float px=length(fwidth(vTrL.xz)),near=1.-S(.01,.05,px);
+    float rag=(trN(r03(vTrL.xz,6.7,1024.))-.5)*.12*(1.-S(.04,.16,px))+((trN(r03(vTrL.xz,29.,1024.))-.5)*.12+(trN(r03(vTrL.zx,71.,1024.))-.5)*.1)*near;
+    float hold=uSnow*mix(.4,1.25,tG)-(tCn*.6+tMc*.3+tMi*.1)+.14+rag;
+    trSn=mix(trSn,min(1.,trSn/max(uSnow,.05))*S(-.05+.03*near,.06-.03*near,hold)*(.82+.18*S(0.,.2,hold)),uSnowAge);
+  }
+}
 vec3 gCol=mix(vec3(.16,.164,.162),vec3(.345,.322,.288),clamp(gBn*.48+gEx*.26+gGr*.26,0.,1.));\
 gCol*=(.74+.48*gGr)*mix(1.,.44,gRn*.85)*(1.-.52*gJn)*(1.-.36*gFr)*(1.-.22*gCr2);\
 gCol+=vec3(.045,.042,.036)*S(.52,.62,gJf)*(1.-S(.62,.76,gJf))*(1.-gRn*.7);\
@@ -193,16 +205,37 @@ if(tFm>.001){
   tB=mix(tB,litter*mix(1.,tone,.55),tFm*mix(mix(.62,.9,woodFall),.95,woodBare)*(1.-.45*(1.-woodBare)*S(.5,.72,tMs)));
 }
 /* /wood */
+float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.5+3.2*(tCn-.5),0.,1.));
 vec3 tL=mix(tB,mix(vec3(.14,.135,.128),vec3(.3,.29,.27),tSt*.64+tMi*.36)*(.66+.34*tCk),tRk);\
 tL=mix(tL,gMsC,gMs*.84);\
 tL=mix(tL,gCol,gM);\
 tL=mix(tL,mix(vec3(.038,.048,.034),vec3(.062,.072,.052),tMc)*(.82+.34*tMi),S(0.,.65,w0));\
-tL=mix(tL*mix(1.,mix(.78,.62,gM),uWet*(1.-w0)*(1.-.35*uNight)),WSN*(.94+.12*tMi),trSn);\
+tL=mix(tL*mix(1.,mix(.78,.62,gM),wetHere*(1.-w0)*(1.-.35*uNight)),WSN*(.94+.12*tMi),trSn);\
 /* wood */
 float canopyK=0.;
 vec3 crownN=vec3(0.);
 {
   float away=length(cameraPosition-vTrW);
+  // Lanes, yards and the shade between houses are not drawn far off. Their mean tone there is
+  // an estimate by eye, so that the city does not stand on pale, empty ground.
+  tL*=mix(vec3(1.),vec3(.55,.58,.62),tU*(1.-w0)*(1.-max(gM,tRk))*(1.-trSn)*(1.-uNight)*S(900.,2000.,away));
+  if(uTrace>1.5){
+    // North-facing folds retain moisture. Thin soils expose warmer dry
+    // grass on ridges, while sheltered hollows collect darker green turf.
+    float shelter=S(.24,.8,.48*tMc+.32*tMs+.2*tCn-.32*tN.z);
+    float clearGround=(1.-trSn)*(1.-w0)*(1.-woodBare);
+    float grass=tG*(1.-tFm)*(1.-max(gM,tRk))*clearGround;
+    tL*=mix(vec3(1.),mix(vec3(.91,.84,.72),vec3(.47,.77,.68),shelter),grass*(1.-woodFall));
+    // Reduce direct light through forest gaps before distant crowns take
+    // over. Keep bare rock visible on steep, exposed faces.
+    float rock=max(gM,tRk);
+    float under=tFm*(1.-rock)*(1.-S(300.,690.,away));
+    float cover=S(.15,.82,.42*tMc+.34*tCn+.24*tMs);
+    tL*=mix(vec3(1.),vec3(.57,.69,.60)*(1.-.46*cover),under*clearGround);
+    float granite=rock*(1.-w0)*(1.-trSn);
+    vec3 coolStone=mix(vec3(.81,.83,.85),vec3(.43,.52,.49),shelter);
+    tL*=mix(vec3(1.),coolStone*(.84+.24*gEx),granite);
+  }
   canopyK=tFm*S(400.,760.,away)*(1.-.9*max(tRk,gM));
   if(canopyK>.002){
     float px=length(fwidth(vTrL.xz))/7.5,fine=1.-S(.2,.75,px);
@@ -221,7 +254,12 @@ vec3 crownN=vec3(0.);
     tree*=mix(.86,mix(gap,1.16,S(0.,.85,dome.z)),fine)*(.86+.28*tMc);
     float white=trSn*mix(.5,.42,pine)*mix(.8,S(.35,.95,dome.z),fine);
     tree=mix(tree,WSN*.9,white);
-    tL=mix(tL,tree*mix(1.,.72,uWet),canopyK);
+    if(uTrace>1.5){
+      // Shade the overlap between neighbouring crowns, not the tips.
+      float gapShade=(1.-S(.03,.78,dome.z))*fine;
+      tree*=mix(vec3(1.),vec3(.69,.76,.82),gapShade*(1.-white));
+    }
+    tL=mix(tL,tree*mix(1.,.72,wetHere),canopyK);
     crownN=vec3(dome.x,0.,dome.y)*fine*mix(.95,.6,woodBare)*canopyK;
   }
 }

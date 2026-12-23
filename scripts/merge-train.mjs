@@ -13,6 +13,8 @@ import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
 
 export const label = 'ready to merge';
+// Works on branches that are older than the script too.
+const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
@@ -41,7 +43,7 @@ export function admit(pr, runs, labelled) {
   // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
   const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
   // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
-  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Merge `main` into the branch.' };
+  if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Run `node scripts/merge-main.mjs` on the branch and push.' };
   if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
@@ -295,6 +297,16 @@ function blameHere() {
 // Who left while the checks run: closed, or the label is gone.
 export const left = (aboard, open) => aboard.filter(p => !open.some(i => i.number === p.number)).map(p => p.number);
 
+// GitHub lists `verify` only once the jobs it needs have ended, and it only reads their results. On a busy day it
+// waited ten minutes for a runner to do that (2026-12-23), so the same rule is applied here meanwhile.
+export function settled(jobs) {
+  const verify = jobs.find(j => j.name === 'verify'), others = jobs.filter(j => j !== verify);
+  if (!verify || verify.status === 'completed' || others.some(j => j.status !== 'completed')) return;
+  const passed = name => others.some(j => j.name === name && j.conclusion === 'success');
+  // `checks` is skipped when the plan selected no more jobs.
+  return passed('plan') && passed('build') && others.every(j => j.conclusion === 'success' || j.name === 'checks' && j.conclusion === 'skipped') ? 'success' : 'failure';
+}
+
 // Start a workflow on one commit and wait for its result. When somebody aboard leaves, nothing can land from it any more,
 // so it is stopped and the others ride again at once.
 async function dispatch(workflow, branch, commit, aboard) {
@@ -306,6 +318,8 @@ async function dispatch(workflow, branch, commit, aboard) {
     publish(false);
     const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
     if (run?.status === 'completed') return run;
+    const early = run && i % 2 === 0 && settled(api(`actions/runs/${run.id}/jobs?per_page=100`).jobs);
+    if (early) return { ...run, conclusion: early };
     const gone = run && i % 4 === 0 ? left(aboard, labelled()) : []; // once a minute, the hourly number of requests is limited
     if (gone.length) {
       say(gone.map(n => '#' + n).join(', ') + ' left during the checks. The others ride again.');
@@ -438,7 +452,7 @@ async function run() {
     trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
     for (const t of trials) for (const pr of t.alone) {
       ready.delete(pr.number);
-      sendBack(pr, 'It conflicts with `main`. Merge `main` into the branch.', '`main`과 충돌합니다. 브랜치에 `main`을 병합합니다.');
+      sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN, '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
     }
     const riding = trials.filter(t => t.aboard.length);
     if (!riding.length) continue;
