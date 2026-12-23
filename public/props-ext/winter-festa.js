@@ -118,16 +118,16 @@ function box(cx, cz, hx, hz, top) {
   return { pts, x0: cx - hx, z0: cz - hz, x1: cx + hx, z1: cz + hz, top, festa: 1 };
 }
 
-// sign words, white on clear, 2 x 4 cells of 512 x 128; the board colour shows through
+// sign words, white on clear, one column of 8 cells of 512 x 64 (about the 7:1 board shape, 1 MB); the board colour shows through
 function signAtlas(THREE) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
   const g = cv.getContext('2d');
   g.textAlign = 'center'; g.textBaseline = 'middle';
   SIGNS.forEach((t, i) => {
-    const cx = (i % 2) * 512 + 256, cy = Math.floor(i / 2) * 128 + 66;
-    g.font = '700 74px sans-serif'; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(t, cx + 3, cy + 3, 470);
-    g.fillStyle = '#fff6e4'; g.fillText(t, cx, cy, 470);
-    g.strokeStyle = 'rgba(255,246,228,.8)'; g.lineWidth = 5; g.strokeRect((i % 2) * 512 + 14, Math.floor(i / 2) * 128 + 12, 484, 104);
+    const cx = 256, cy = i * 64 + 34;
+    g.font = '700 40px sans-serif'; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(t, cx + 2, cy + 2, 440);
+    g.fillStyle = '#fff6e4'; g.fillText(t, cx, cy, 440);
+    g.strokeStyle = 'rgba(255,246,228,.8)'; g.lineWidth = 3; g.strokeRect(8, i * 64 + 6, 496, 52);
   });
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx;
 }
@@ -161,7 +161,7 @@ function patchBoxes(mat, atlas, uN) {
           diffuseColor.rgb *= (.82 + tone * .3) * (.9 + grain * .14) * mix(.55, 1., smoothstep(.0, .08, fp) * smoothstep(1., .92, fp));
         } else if (kk > 1.5 && kk < 2.5 && abs(normalize(vFN).x) > .5) {
           float cell = floor(vK / 16.);
-          vec2 uv = vec2((mod(cell, 2.) + vFU.x) / 2., 1. - (floor(cell / 2.) + 1. - vFU.y) / 4.);
+          vec2 uv = vec2(vFU.x, 1. - (cell + 1. - vFU.y) / 8.);
           vec4 t = texture2D(uFA, uv);
           diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb, t.a);
         }`)
