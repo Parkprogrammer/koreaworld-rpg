@@ -127,7 +127,7 @@ export function gateBoxes(w, k, seed, room = 0, garden = null) {
 export function createHouseGates({ THREE }, scene, relief) {
   const G = () => globalThis.__game, tiles = new Map(), PM = new Float32Array(MAX * 16), PC = new Float32Array(MAX * 3);
   const M = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
-  const stats = scene.userData.houseGates = { gates: 0, boxes: 0, ms: 0, v: 0, list: [], all: [] };
+  const stats = scene.userData.houseGates = { gates: 0, boxes: 0, ms: 0, list: [], all: [] };
   const low = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
   let pool = null, dead = false, raf = 0, key = '', walls = null, inWalls = [];
 
@@ -239,7 +239,7 @@ export function createHouseGates({ THREE }, scene, relief) {
       if (performance.now() - t0 > 2) { if (t.job) raf = requestAnimationFrame(pump); break work; }
     }
     const next = Math.round(P.x / 8) + ',' + Math.round(P.z / 8);
-    if (changed || next !== key) { key = next; draw(P.x, P.z); if (changed) stats.v++; }
+    if (changed || next !== key) { key = next; draw(P.x, P.z); }
     stats.ms = Math.max(stats.ms, performance.now() - t0);
   }
   const timer = setInterval(() => { if (!raf && !dead) raf = requestAnimationFrame(pump); }, 500);

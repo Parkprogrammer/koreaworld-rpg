@@ -670,7 +670,7 @@ export function createAlleyLife({ THREE }, scene) {
     night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
     const x0 = Math.floor((P.x - RM) / 500), x1 = Math.floor((P.x + RM) / 500);
     const z0 = Math.floor((P.z - RM) / 500), z1 = Math.floor((P.z + RM) / 500);
-    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, scene.userData.houseGates?.v, x0, x1, z0, z1].join(',');
+    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, scene.userData.houseGates?.all.length, x0, x1, z0, z1].join(',');
     let changed = key !== next;
     key = next;
     // A near chunk can be rebuilt or replaced by a mid chunk at the
