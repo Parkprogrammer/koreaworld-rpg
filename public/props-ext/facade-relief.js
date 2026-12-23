@@ -277,7 +277,7 @@ vec2 rUv=rGlass?mix(iUv.xy,iUv.zw,vec2(rS,rT)):vec2(.06,.5);
 float rDet=!rGlass?1e4:iRise.w>=5000.?iRise.w:iRise.w+rT*(iRise.y-iRise.x);
 float rIn=place.z<0.?1.:0.;
 vec3 rCol=rGlass?iTint.rgb:rK<1.5?iBody.rgb*mix(.74,.5,rIn):rK<2.5?iBody.rgb*mix(.98,.76,rIn):rK<3.5?iBody.rgb*mix(.94,.66,rIn)
-:rK<6.5?vec3(.96,.99,1.02)*min(iBody.w,.5):iRise.y>iRise.x?iBody.rgb*.72+.1:iBody.rgb;
+:rK<6.5?vec3(.96,.99,1.02)*min(iBody.w,.5):iRise.y<=iRise.x?iBody.rgb:iBody.r-iBody.b>.125*(iBody.r+iBody.g+iBody.b)?vec3(.27,.245,.215):iBody.rgb*.72+.1;
 vPane=vec4(rS*length(iAt.zw),rT*(iRise.y-iRise.x),length(iAt.zw),iRise.y-iRise.x);
 vJoin=vec4(iBars.xyz,iBody.w<1.||rK>.5&&rK<3.5||rK>6.5?0.:rGlass?iBody.w:-iBody.w);`;
 // The joinery, back to front. p and the profiles are in metres. Layers further back shift with the view.
@@ -381,12 +381,12 @@ export function createFacadeRelief({ THREE }, scene) {
     mat = wall.clone();
     mat.defines = { ...mat.defines, FACADE_RELIEF: 1 };
     mat.onBeforeCompile = (s, r) => { wall.onBeforeCompile(s, r); s.vertexShader = main('varying vec4 vPane,vJoin;\n' + s.vertexShader, PLACE + SURFACE + SHAPE + LOOK);
-      // The wall paints its middle bar 14 cm wide. Here the pane is glass throughout and the joinery is laid over it.
+      // The wall paints its bars in short form (street-facades.mjs). Here the pane is glass throughout and the joinery is laid over it.
       const at = '#include <roughnessmap_fragment>', i = s.fragmentShader.indexOf(at);
       if (i > 0) s.fragmentShader = JOINERY + '\n' + s.fragmentShader.slice(0, i).replace('wWm=gMk*wFc;', 'gMk=1.;wWm=wFc;') + FRAMES + s.fragmentShader.slice(i);
     };
     const key = wall.customProgramCacheKey();
-    mat.customProgramCacheKey = () => key + '-relief2';
+    mat.customProgramCacheKey = () => key + '-relief3';
     let depth = null;
     if (T3?.MeshDepthMaterial) {
       depth = new T3.MeshDepthMaterial({ depthPacking: 3201 });

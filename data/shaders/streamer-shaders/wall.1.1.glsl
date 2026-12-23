@@ -57,7 +57,7 @@ wMt=mix(.56,.44,tr);\
 wRf=aa;\
 }\
 else if(wA==0){\
-gMk=step(.07,wFu.x)*step(wFu.x,.93)*step(.16,wFu.y)*step(wFu.y,.9)*mix(1.,step(.024,abs(wFu.x-.5)),aa);\
+gMk=step(.07,wFu.x)*step(wFu.x,.93)*step(.16,wFu.y)*step(wFu.y,.9);\
 vec4 clad=claddingOf(bC);
 wlC=clad.rgb*mix(1.,1.09,clamp(step(wFu.x,.07)+step(.93,wFu.x),0.,1.))*st;\
 gBs=vec3(.068,.084,.104);\
@@ -66,14 +66,14 @@ wRg=mix(.74,.42,clad.a);
 wMt=.24*step(.9,clad.a);\
 }\
 else if(wA==1){\
-gMk=step(.21,wFu.x)*step(wFu.x,.79)*step(.23,wFu.y)*step(wFu.y,.8)*mix(1.,step(.022,abs(wFu.x-.5))*step(.016,abs(wFu.y-.64)),aa);\
+gMk=step(.21,wFu.x)*step(wFu.x,.79)*step(.23,wFu.y)*step(wFu.y,.8);\
 wlC=bC*(1.-.28*S(.78,.84,wFu.y)*step(.18,wFu.x)*step(wFu.x,.82))*(.92+.1*step(.82,wFu.y))*mc;\
 shd=1.-.24*S(.72,.8,wFu.y);\
 wRg=.74;\
 wMt=.04;\
 }\
 else if(wA==2){\
-gMk=step(.24,wFu.y)*step(wFu.y,.79)*mix(1.,step(.022,wFu.x)*step(wFu.x,.978)*step(.016,abs(wFu.x-.5)),aa);\
+gMk=step(.24,wFu.y)*step(wFu.y,.79)*step(.02,wFu.x)*step(wFu.x,.98);\
 shd=1.-.34*S(.71,.79,wFu.y);\
 wlC=bC*(.94+.1*S(0.,.24,wFu.y))*st;\
 gBs=vec3(.04,.06,.08);\
@@ -83,7 +83,7 @@ wMt=.22;\
 }\
 else if(wA==3){\
 float rl=step(.12,wFu.x)*step(wFu.x,.88)*step(.16,wFu.y)*step(wFu.y,.41),cpH=pxH(floor(vR01W.xz/140.)+9.2),iBd=step(3.,float(wCl.z)+wFu.y)*(1.-step(.5,mod(fl,5.)))*(1.-step(.16,wFu.y)*step(wFu.y,.84));\
-gMk=step(.12,wFu.x)*step(wFu.x,.88)*step(.41,wFu.y)*step(wFu.y,.82)*mix(1.,step(.018,abs(wFu.x-.37))*step(.018,abs(wFu.x-.63)),aa);\
+gMk=step(.12,wFu.x)*step(wFu.x,.88)*step(.41,wFu.y)*step(wFu.y,.82);\
 wlC=mix(bC*vec3(.98,.97,.94)*mc,cpH<.34?vec3(.11,.145,.2):cpH<.68?vec3(.24,.135,.095):vec3(.15,.17,.14),iBd*.72);\
 if(rl>.5)wlC=mix(bC*.64,vec3(.18,.21,.24),.38)*(.86+.14*sin(wFu.x*52.)*aa);\
 wRg=mix(.84,.44,rl);\
@@ -93,17 +93,18 @@ else if(wA==4){\
 float lnt=step(.2,wFu.x)*step(wFu.x,.8)*step(.79,wFu.y)*step(wFu.y,.87),bR=floor(vR01W.y*14.9);\
 vec2 bU=vec2(wU*5.+mod(bR,2.)*.5,vR01W.y*14.9),bf=fract(bU),bW=fwidth(bU);\
 float bFd=1.-S(.18,.5,max(bW.x,bW.y)),mrt=(1.-S(.04,.1,min(bf.x,1.-bf.x))*S(.08,.17,min(bf.y,1.-bf.y)))*bFd;\
-gMk=step(.24,wFu.x)*step(wFu.x,.76)*step(.23,wFu.y)*step(wFu.y,.79)*mix(1.,step(.022,abs(wFu.x-.5)),aa);\
+gMk=step(.24,wFu.x)*step(wFu.x,.76)*step(.23,wFu.y)*step(wFu.y,.79);\
 wlC=mix(mix(bC*mix(.82,.94,wOv)*mix(.97,.86+.24*pxH(floor(bU)),bFd),vec3(.24,.22,.2),mrt*.55),vec3(.27,.245,.215),lnt);\
 if(uR01Fac>.5){\
 wlC=mix(r02Brk(bC*mix(.82,.94,wOv),wqM,wqX,wqY),vec3(.27,.245,.215),lnt);\
 wQb=1.-lnt;\
+poured=lnt;\
 }\
 wRg=.9;\
 wMt=.02;\
 }\
 else if(wA==6){\
-gMk=step(.12,wFu.x)*step(wFu.x,.88)*step(.24,wFu.y)*step(wFu.y,.76)*mix(1.,step(.022,abs(wFu.x-.5)),aa);\
+gMk=step(.12,wFu.x)*step(wFu.x,.88)*step(.24,wFu.y)*step(wFu.y,.76);\
 float pj=1.-.11*(1.-S(.02,.055,min(abs(fract(wU*.75)-.5)*2.,abs(fract(vR01W.y*.65)-.5)*2.)))*aa;\
 wlC=bC*pj*(.95+.07*S(0.,.24,wFu.y))*st*mc;\
 gBs=vec3(.06,.072,.09);\
@@ -113,7 +114,7 @@ wRg=.34;\
 wMt=.24;\
 }\
 else{\
-gMk=step(.09,wFu.x)*step(wFu.x,.91)*step(.2,wFu.y)*step(wFu.y,.84)*mix(1.,step(.14,fract(wFu.x*3.)),aa*.85);\
+gMk=step(.09,wFu.x)*step(wFu.x,.91)*step(.2,wFu.y)*step(wFu.y,.84);\
 wlC=bC*(.92+.14*S(0.,.22,wFu.y))*st;\
 gBs=vec3(.04,.06,.085);\
 skT=vec3(.4,.5,.62);\
@@ -147,6 +148,8 @@ float salt=fract(float(wCl.x)*.618+.27);
 float clear=1.-S(.06,.2,max(wfw.x,wfw.y));
 if(wOv<.5&&wA!=4&&wA!=3&&isR<.5)wlC*=mix(.93,1.07,fract(salt*4.3));
 if(wWm>.5){
+// Glass has no masonry courses. Without this the frame bars carried the relief of the brick around them.
+wQb=wQt=0.;
 float y=yd/span;
 float paneY=min(yd,lintel-wFu.y);
 float shade=1.-S(.01,.11,min(paneY,edgeX-frame));
@@ -164,10 +167,9 @@ vec2 fw=max(wfw*.52,vec2(.002));
 float gap=min(margin.x,margin.y);
 float width=margin.x<margin.y?fw.x:fw.y;
 float jamb=1.-S(.007-width,.007+width,gap);
-float rim=1.-S(.006,.013+width,abs(gap-.013));
 float resolved=1.-S(.018,.076,max(wfw.x,wfw.y));
 float face=margin.y<margin.x?(inset.y<.5?1.:.19):.39;
-float reveal=max(jamb,rim*.86)*resolved;
+float reveal=jamb*resolved;
 // Glass colour per building (estimated shares): mostly clear float glass, some
 // bronze, and green reflective coating on a few, as on older office blocks.
 float coat=fract(salt*7.7);
@@ -219,11 +221,36 @@ float height=S(endY-.016-aw,endY+aw,innerY);
 float slats=step(.82,fract(innerY*23.))*(1.-S(.15,.5,wfw.y*23./span));
 float pull=1.-S(.005,.017+aw,abs(innerY-endY)*span);
 vec3 fabric=mix(vec3(.34,.37,.37),vec3(.61,.55,.46),fract(w1*5.3));
+float shut=blind*height;
 view=mix(view,fabric*(1.-.24*slats-.48*pull)*(1.-uNight*.6),
-blind*height*.74*(1.-.65*wFr)*clear);
+shut*.74*(1.-.65*wFr)*clear);
+// Homes: about one window in five has curtains parted by hand, one in four obscured glass, whole or only its
+// lower half. Shares and colours are estimated.
+if(wCl.w!=1&&(wA==1||wA==3||wA==4)){
+float pick=fract(cover*17.3),thin=1.-S(.012,.05,wfw.x),veil=0.;
+vec3 cloth=vec3(0.);
+if(cover>.34&&cover<.56){
+float x=wFu.x-.05*slope.x;
+float part=(.5-frame)*.75*pick*S(.2,.4,pick);
+float fold=sin(x*155.+3.*sin(x*21.+w1*9.));
+veil=S(part-aw,part+.006+aw,abs(x-.5));
+cloth=mix(pick<.35?vec3(.50,.47,.41):pick<.7?vec3(.57,.56,.53):vec3(.31,.33,.35),vec3(.46,.39,.33),step(.86,w2))*(1.+.16*fold*thin)*(.74+.26*y);
+}else if(cover>.56&&cover<.80){
+veil=pick<.62?1.:1.-S(.5-aw,.5+aw,y);
+cloth=mix(vec3(.30,.345,.335),vec3(.40,.425,.42),w1)*(.80+.28*y);
+}
+view=mix(view,cloth*(1.-uNight*.6),veil*.80*(1.-.65*wFr)*clear);
+wLight*=1.-.45*veil*clear*step(.56,cover);
+shut=max(shut,veil);
+// Small panes face the houses opposite, not the open sky.
+float grey=.5*clear*(1.-uNight);
+vec3 lum=vec3(.3,.59,.11);
+view=mix(view,vec3(dot(view,lum))*vec3(.99,1.01,1.),grey);
+wLight=mix(wLight,vec3(dot(wLight,lum))*vec3(.99,1.01,1.),grey);
+}
 float head=S(.62,.95,innerY);
 float corner=S(.32,.48,abs(wFu.x-.5-.09*slope.x));
-float openRoom=(1.-blind*height)*resolved*(1.-wFr)*(1.-uNight);
+float openRoom=(1.-shut)*resolved*(1.-wFr)*(1.-uNight);
 view*=1.-.34*shade*clear;
 view*=1.+openRoom*(.53*head-.37*corner-.16);
 if(uTrace>1.5 && openRoom>.01){
@@ -240,7 +267,7 @@ float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
 float sideShade=S(.34,.49,abs(wFu.x-.5))*resolved;
 float occlusion=(.57*hood+.25*sideShade)*(1.-.74*uNight);
 view*=1.-occlusion;
-wLight*=(1.-.65*blind*height*clear)*(1.-occlusion);
+wLight*=(1.-.65*shut*clear)*(1.-occlusion);
 wLight*=mix(.70,1.18,w2);
 view=mix(view,vec3(.026,.032,.037),max(bar,seal*.8)*clear);
 view+=vec3(.12,.128,.125)*light*transom*clear;
@@ -248,8 +275,44 @@ wLight*=1.-.63*max(bar,seal)*clear;
 wLight*=1.-.6*opening*clear;
 vec3 metal=mix(vec3(.095,.109,.122),wlC*.69,.38);
 view=mix(view,metal*face,jamb*resolved);
-view+=vec3(.17,.18,.19)*rim*resolved*min(1.,.011/width);
-wTrim=max(reveal,max(bar,seal*.77)*clear);
+float joined=0.;
+#ifndef FACADE_RELIEF
+// The joinery of facade-relief.js in short: frame and sash in metres, with the same finish and the insect
+// screen on the same side, so a window keeps its look where the drawn parts take over. Thin bars melt into their mean.
+{
+vec2 mp=abs(wqX)+abs(wqY),mb=mp/max(wfw,vec2(1e-6)),q=margin*mb,pa=max(mp,vec2(.001));
+bool sashes=wA!=0&&wA!=5;
+float pick=t45Sample(wCl.x,-53,-59);
+vec3 tone=(!sashes?pick>.3:wA==2||wA==6?pick>.6:pick>.9)?vec3(.05,.053,.058)
+:sashes&&(wA==2||wA==6?pick<.25:pick<.5)?vec3(.7,.69,.66)
+:sashes&&wA!=2&&wA!=6&&pick>=.68?vec3(.105,.068,.045):vec3(.36,.37,.38);
+vec2 edge=clamp((vec2(sashes?.094:.045)-q)/pa+.5,0.,1.)*clamp(q/pa+.5,0.,1.)*min(vec2(1.),.13/pa);
+float at=wA==3?.13:wA==5?.1667:0.,off=(abs(inset.x-.5)-at)*mb.x,d=abs(off);
+float post=clamp((.028-d)/pa.x+.5,0.,1.)*min(1.,.056/pa.x);
+if(wA==1)post=max(post,clamp((.026-abs(inset.y-.64)*mb.y)/pa.y+.5,0.,1.)*min(1.,.052/pa.y));
+float solid=1.-(1.-edge.x)*(1.-edge.y)*(1.-post);
+float open=clamp(min(q.x/pa.x,q.y/pa.y)+.5,0.,1.);
+solid*=open;
+if(sashes){
+float run=wqX.x*dFdx(vMapUv.x)+wqY.x*dFdy(vMapUv.x),x=run<0.?1.-inset.x:inset.x;
+float behind=clamp((.5-at-x)*mb.x/pa.x+.5,0.,1.)*open;
+// the front sash shades the pane behind it
+view*=1.-.45*behind*(1.-S(.02,.12,(.5-at-x)*mb.x))*clear;
+float net=w2<.78?behind*clear:0.;
+view=mix(view,vec3(.075,.08,.085),.45*net);
+wLight*=1.-.6*net;
+// groove between the outer frame and the sash
+float groove=1.-S(.004,.006+pa.x,abs(min(q.x,q.y)-.042));
+tone*=1.-.55*groove*min(1.,.012/pa.x);
+tone*=mix(1.,.72,behind*(1.-edge.x)*(1.-edge.y)*S(0.,.02,-off));
+}
+view=mix(view,tone*(1.-.4*hood),solid);
+wRg=mix(wRg,.5,solid);
+joined=solid;
+wLight*=1.-solid;
+}
+#endif
+wTrim=max(max(reveal,joined),max(bar,seal*.77)*clear);
 wLight*=1.-reveal;
 wWm*=1.-.985*wTrim;
 }
@@ -274,10 +337,10 @@ sillProfile=vec3(cap,lip,cornerRun*wetEdge)*clear;
 wTrim=max(wTrim,cap*clear);
 float pocket=max(post*vert,line*within);
 float middle=within*step(0.,yd)*step(wFu.y,lintel);
-wTrim=max(wTrim,max(middle,pocket*.85)*clear);
+wTrim=max(wTrim,max(middle*.3,pocket*.5)*clear);
 float relief=1.-.37*pocket;
 wlC=mix(wlC,wlC*relief,clear);
-wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.91);
+wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.3);
 if(wA==6||wA==5||wA==1){
 float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
 float lit=1.-S(.006,.022+fx,abs(col+.051));
@@ -299,6 +362,10 @@ if(fF>.001)diffuseColor.rgb=mix(diffuseColor.rgb,mix(wlC,mix(gBs,skT*.42,.3)*(1.
 else{\
 diffuseColor.rgb*=(.95+.1*pxH(wB+3.1))*(.96+.08*pxH(floor(vec2(wU,vR01W.y)*6.)));
 /* roof edge */
+#ifdef FACADE_RELIEF
+// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern.
+if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004)poured=1.;
+#endif
 if(vR01D>9000.){
 vec3 eB=vColor.rgb,eC=eB;
 float eS=eB.r+eB.g+eB.b,eH=(eB.r-eB.b)/max(eS,1e-4);

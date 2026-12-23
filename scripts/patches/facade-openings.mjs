@@ -41,6 +41,10 @@ if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(f
   // Metal floor strips share this path and are darker. They stay dark metal.
   // Cool strips sum to 1.06 at most, cool walls start at 1.10 on their shaded sides.
   insert(wall[1], 'roof edge', 'else{diffuseColor.rgb*=(.95+.1*pxH(wB+3.1))*(.96+.08*pxH(floor(vec2(wU,vR01W.y)*6.)));', `
+#ifdef FACADE_RELIEF
+// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern.
+if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004)poured=1.;
+#endif
 if(vR01D>9000.){
 vec3 eB=vColor.rgb,eC=eB;
 float eS=eB.r+eB.g+eB.b,eH=(eB.r-eB.b)/max(eS,1e-4);
