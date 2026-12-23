@@ -1728,7 +1728,7 @@ function ichonRails(B,P,Y) {
 // concrete parapets on expressways, a kerb and steel rail on city overpasses, a twin steel box with cross beams underneath.
 // Every size, the noise barrier sites (homes within 34 m of the edge) and the staining are estimates, not surveyed.
 // None of it is a wall to the collider (which ignores faces that lean back more than 27 degrees): the lanes stay as wide as before.
-const LEAN=.48, RIM=TB=>TB[8].map(v=>v*1.12), PANEL=[.33,.40,.385], RAIL=[.30,.32,.33], SLOT=[.035,.036,.038], JOINT=[.03,.03,.032];
+const LEAN=.48, RIM=TB=>TB[8].map(v=>v*1.12), PANEL=[.33,.40,.385], RAIL=[.30,.32,.33], SLOT=[.10,.10,.095], JOINT=[.03,.03,.032];
 const STRIPE=[.72,.47,.02], INK=[.018,.018,.02], PIPE=[.25,.27,.28];
 const STAIN=[.62,.94,.7,1,.82,.58,.97,.74,.9,.66];
 let homes=null, decksNear=null, deckWays=null;
