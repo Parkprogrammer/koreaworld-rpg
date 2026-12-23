@@ -1282,6 +1282,35 @@ export const BUS_RIDE = { 서울: 26.3, 부산: 26.1, 대구: 19.0, 인천: 21.2
 export const BUS_RIDE_NAT = 20.8;
 export const busRideK = sido => (BUS_RIDE[sido] ? Math.min(1.3, Math.max(.5, BUS_RIDE[sido] / BUS_RIDE_NAT)) : 1);
 export const waitTarget = (h, hk, we = false, ev = 1, pk = WAIT_PEAK, mx = WAIT_MAX) => Math.min(mx, Math.floor(pk * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+// Seoul stops by their own boardings (public/data/seoul-bus-stop-hours.json: Seoul Open Data OA-12913 card taps per stop and hour,
+// OA-15067 stop positions; a month's daily mean, all routes at the stop). A shelter takes the stop within BS_NEAR m and the waiting
+// line follows it: the model's line (WAIT_SEOUL x the walking curve) x this stop's boardings at the hour over the average stop's
+// (the stop's day x its typical-day shape), so a trunk stop on Gangnam-daero fills and a side-street stop stays short, and an
+// office stop is busy at 18:00 while a stop in a housing estate is busy at 07:00. At most BS_MAX times the model, at least none; a
+// shelter with no stop near keeps the model. The month mixes weekdays and weekends (estimated).
+export const BS_NEAR = 30, BS_MAX = 2.5;
+let BS = null;
+export function setBusStopHours(j) {
+  BS = null; if (!j?.s || !Array.isArray(j.mean) || !Array.isArray(j.shapes)) return;
+  const b = typeof atob === 'function' ? Uint8Array.from(atob(j.s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(j.s, 'base64'));
+  const n = Math.floor(b.length / 7), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), X = new Float32Array(n), Z = new Float32Array(n), T = new Uint16Array(n), L = new Uint8Array(n), G = new Map();
+  for (let i = 0; i < n; i++) { X[i] = dv.getInt16(i * 7, true) * 2; Z[i] = dv.getInt16(i * 7 + 2, true) * 2; T[i] = dv.getUint16(i * 7 + 4, true); L[i] = dv.getUint8(i * 7 + 6); const k = Math.floor(X[i] / 64) + ',' + Math.floor(Z[i] / 64); (G.get(k) || G.set(k, []).get(k)).push(i); }
+  BS = { X, Z, T, L, G, mean: j.mean, shapes: j.shapes };
+}
+// the stop a shelter at (x, z) stands for: index or -1
+export function busStopAt(x, z) {
+  if (!BS) return -1; let best = -1, bd = BS_NEAR * BS_NEAR; const gx = Math.floor(x / 64), gz = Math.floor(z / 64);
+  for (let a = gx - 1; a <= gx + 1; a++) for (let c = gz - 1; c <= gz + 1; c++) for (const i of BS.G.get(a + ',' + c) || []) { const d = (BS.X[i] - x) ** 2 + (BS.Z[i] - z) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+// this stop's boardings at hour h over the average stop's (1 with no stop or no table)
+export function busStopF(i, h) {
+  if (!BS || !(i >= 0) || !Number.isFinite(h)) return 1;
+  const x = (((h - .5) % 24) + 24) % 24, k = Math.floor(x), f = x - k, sh = BS.shapes[BS.L[i]], m = BS.mean[k] * (1 - f) + BS.mean[(k + 1) % 24] * f;
+  if (!sh || !(m > .05)) return 1;
+  const v = BS.T[i] * (sh[k] * (1 - f) + sh[(k + 1) % 24] * f) / 1000;
+  return Math.min(BS_MAX, v / m);
+}
 export function createShelterWait(riders, opt = {}) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
@@ -1318,13 +1347,14 @@ export function createShelterWait(riders, opt = {}) {
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
         const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
-        S.set(k, { md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
+        S.set(k, { md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
       }
       for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { for (const a of q.line) release(a); q.line.length = 0; S.delete(k); }
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = opt.seoul ? waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1]) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_PEAK * (q.bk ?? 1));
+      const bi = opt.seoul && BS ? (q.bs ??= busStopAt(q.x, q.z)) : -1;
+      const want = opt.seoul ? (bi >= 0 ? Math.min(WAIT_SEOUL[1], Math.floor(WAIT_SEOUL[0] * pedDensity(h, !!ctx.we) * evCrowd(q.x, q.z) * busStopF(bi, h) + ((q.hk >>> 5) % 10) / 10)) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1])) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_PEAK * (q.bk ?? 1));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         // nobody is called over from the pavement to a median stop: they would walk through the traffic
