@@ -102,7 +102,8 @@ try {
       if (quality === 'high') for (const [what, change] of [['a colour asked from the material', 'api.paint[0].userData.tint.setRGB(.7, .1, .1)'], ['a shared value', 'api.level.value = .5'], ['a plain colour', 'api.grey.color.set(0x5a7a5a)'],
         ['the sun', 'api.sun.intensity = 2; api.sun.color.set(0xffc080)'], ['a swapped shape', 'api.boards[1].geometry = new api.T.BoxGeometry(.5, 1.4, .2)'], ['a moved board', 'api.boards[2].position.y = 3.2']]) {
         const before = await shot(tier + '-before');
-        await page.evaluate(`${change}; api.draw(10)`);
+        // Long enough for the blend over earlier frames to settle: after 10 frames its rest alone came to 0.6.
+        await page.evaluate(`${change}; api.draw(24)`);
         const skipped = await shot(tier + '-skipped');
         await page.evaluate('api.picture.still.off = true; api.draw(10); api.picture.still.off = false');
         const written = await shot(tier + '-written');
