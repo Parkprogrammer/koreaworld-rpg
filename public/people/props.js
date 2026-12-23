@@ -70,12 +70,13 @@ function shading(v, idx) { // smooth over points in the same place unless the fa
   return out;
 }
 
+const directions = a => (a.itemSize > 3 ? Float32Array.from({ length: a.count * 3 }, (_, i) => a.array[(i / 3 | 0) * 4 + i % 3] / 32767) : a.array); // people.js keeps them in 16 bits
 // ---- the person as points: skin, clothes and hair in the modelled pose
 const ARM = /Arm|Wrist|Index|Middle|Ring|Pinky|Thumb/;
 // What a fitting needs of a person, as plain arrays, so it can also run in a worker: names of the joints in order, J (joints
 // in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, j, w, n, no, ix, pt }.
 export function sourceOf(person) {
-  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: g.normal.array, ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
+  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
   return { names: person.skeleton.bones.map(b => b.name), J: jointsOf(person), marks: person.marks ||= measurePerson(person), layers };
 }
 function study({ names, J, marks, layers }) {

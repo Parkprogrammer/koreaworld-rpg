@@ -259,6 +259,32 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 
 OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
 
+<a id="terrace-lamps"></a>
+### 주체탑거리의 장식등 / Garden lamps on Juche Tower Street
+
+[강 쪽](https://commons.wikimedia.org/?curid=141036153)과 [도로 쪽](https://commons.wikimedia.org/?curid=141036152)을 내려다본 사진에 장식등이 두 개씩 보인다. 지도에는 [북서쪽](https://www.openstreetmap.org/way/1220624642), [남서쪽](https://www.openstreetmap.org/way/1220624643), [남동쪽](https://www.openstreetmap.org/way/1220624644), [북동쪽](https://www.openstreetmap.org/way/1220624645) 네 곳 모두 십자형 건물로 표시돼 있다. 건물 대신 등 중심과 팔의 길이를 정하는 데 썼다.
+
+The [river view](https://commons.wikimedia.org/?curid=141036153) and [road view](https://commons.wikimedia.org/?curid=141036152) each show two large light fittings. The four linked OpenStreetMap ways are cross-shaped building outlines. The game uses their centres and spans for the lamps and omits the generic buildings.
+
+[근접 사진](https://commons.wikimedia.org/?curid=21028286)의 검은 판과 금속 테두리, 고리 장식과 매단 원판, [옆에서 본 모습](https://commons.wikimedia.org/?curid=21028290)의 돌 받침과 세 층 유리등을 그렸다. [겨울 사진](https://commons.wikimedia.org/?curid=63970212)에서 조경수와 사람의 키를 비교했다. 기둥과 꼭대기 높이, 뒷면, 작은 무늬, 가려진 등 개수와 야간 점등은 추정이다.
+
+A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels with silver ribs, rings and hanging roundels. A [side view](https://commons.wikimedia.org/?curid=21028290) shows the stone foot and three tiers of glass. A [winter view](https://commons.wikimedia.org/?curid=63970212) gives scale against the trees and a person. Height, unseen faces, fine ornament, concealed lamps and night lighting are estimates.
+
+[화단 사진](https://commons.wikimedia.org/?curid=141045054)에서 보이는 작은 흰 등을 [북쪽](https://commons.wikimedia.org/?curid=141036151)과 [남쪽](https://commons.wikimedia.org/?curid=141036149)의 화단과 분수 옆 36곳에 놓았다. [강변](https://www.openstreetmap.org/node/11310710127) 네 곳은 지도 지점 11310710124부터 11310710127까지다. 기둥 위로 갈라지는 가지와 등 수는 강 쪽 사진을 보고 추정했다.
+
+The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
+
+<a id="koryo-map"></a>
+### 고려박물관 입구 안내도 / Koryo Museum entrance map
+
+[정면](https://commons.wikimedia.org/?curid=21466550)과 [비스듬히 본 모습](https://commons.wikimedia.org/?curid=31812908)에서 흰 벽, 아래가 파인 돌 받침, 나무 받침과 처마의 둥근 막새 아홉 개를 확인했다. [위치](https://www.openstreetmap.org/node/10047804256)는 지도에 표시된 곳이다. [매표소 쪽에서 올라오는 길](https://www.openstreetmap.org/way/1097334104)을 바라보도록 세웠다. 방향과 치수, 보이지 않는 뒷면과 막새 가운데의 얕은 무늬는 추정이다.
+
+The [front](https://commons.wikimedia.org/?curid=21466550) and [oblique view](https://commons.wikimedia.org/?curid=31812908) show the white wall, recessed stone footing, exposed timber and nine circular tile ends across the eaves. The [mapped sign](https://www.openstreetmap.org/node/10047804256) faces the [path from reception](https://www.openstreetmap.org/way/1097334104) in the game. Orientation, dimensions, the back and the shallow pattern on the tile ends are estimates.
+
+[2015년 사진](https://commons.wikimedia.org/?curid=47777852)의 붉은 제목과 번호를 참고했다. 그림은 게임 속 [두 마당과 서쪽 석물](NORTH_HERITAGE.md)을 위에서 비스듬히 내려다본 모습으로 새로 그렸다. 네 유물전시관과 개국사 석등, 불일사 오층탑, 흥국사 석탑, 현화사 칠층탑과 비, 탑동 삼층탑, 샘물터를 표시했다. 작은 탑은 키워 그렸고 범례는 줄였다. 길의 굽이와 나무의 위치, 단풍 색은 그림을 위한 추정이다. 사진은 게임에 넣지 않았다.
+
+The red heading and numbers refer to the [2015 photograph](https://commons.wikimedia.org/?curid=47777852). The original drawing projects the game's [two courts and western stone garden](NORTH_HERITAGE.md). The key covers the four exhibition halls, the Kaeguk lantern, the Puril, Hungguk and Hyonhwa pagodas, the Hyonhwa stele, the Tapdong pagoda and the well. It enlarges the smaller monuments and shortens their labels. Path bends, trees and autumn colours are illustrative. No photographs ship with the game.
+
 <a id="post-boxes"></a>
 ### 평양의 우편함 / Pyongyang post boxes
 
