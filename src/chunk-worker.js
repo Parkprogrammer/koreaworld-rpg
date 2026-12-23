@@ -469,7 +469,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
           const cuts = L < 2.5 ? [L] : L > 9 ? [.8, L * .5 - .25, L * .5 + .25, L - .8, L] : [.8, L - .8, L];
           for (let c = 0, a, e = 0, j; e < 1; c++) {
             a = e; e = cuts[c] / L; j = c & 1 && [a, e].every(t => inP(...ep(t, -.8), .7)) && .8;
-            edgeQuad(W, a, e, -j, lo, j ? facadeTop : y, c & 1 ? pc : kc, 2);
+            edgeQuad(W, a, e, -j, lo, j ? facadeTop : y, c & 1 ? pc : kc, 2, ht(...ep(e, 0)), .06, .06, ht(...ep(a, 0)));
             if (j) for (const [t, sg] of [[a, 1], [e, -1]]) wq(W, ...ep(t, 0), ...ep(t, -j), lo, facadeTop, ux * sg, uz * sg, kc, 2);
           }
         } else W.q(A, Bv, B2, A2);
