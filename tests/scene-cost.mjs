@@ -14,8 +14,8 @@ import { launch } from './helpers/webgpu-browser.mjs';
 
 // [draws (largest of the four views), triangles in millions (largest), GPU MB (buffers + textures)]
 const CEIL = {
-  phone: { draws: 102, tris: 1.15, gpuMB: 480 },
-  desktop: { draws: 185, tris: 2.7, gpuMB: 930 },
+  phone: { draws: 102, tris: 1.15, gpuMB: 400 },
+  desktop: { draws: 172, tris: 2.3, gpuMB: 860 },
 };
 const AT = [37.4985, 127.0274], HEADINGS = [0, 90, 180, 270];
 
