@@ -38,4 +38,4 @@ const f = wallFrame('front', Z);
 bar(b, f, -1.75, 1.75, H + .16, H + 1.35, .85, 1, 0x2a221c);
 panel(b, f, -1.55, 1.55, H + .28, H + 1.23, 1.012, 0x1d1a17);
 tiledRoof(b, { X: 27.2, Z: 8.55, eave: 8.35, ridge: 12.75, gx: 21.6, zg: 3.9, lift: .75, sag: .3, pitch: .78, seg: 4, ridgeH: .75, ridgeW: .5, gable: 0x6e4032, rafters: { step: .85, r: .12, hex: wood, inset: 2.3, tip: 0xb79d77 } });
-await finishModel(b, id);
+await finishModel(b, id, { fine: 1 });

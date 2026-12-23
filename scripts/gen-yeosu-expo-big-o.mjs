@@ -6,7 +6,7 @@ import { BOTH, GLOW, addBox, addPolyFrustum, addQuad, addStrut, finishModel, han
 
 const b = startModel(2012, [.42, .62, .7]), id = 'yeosu-expo-big-o';
 const SKIN = 0xa9b1b5, TUBE = 0x8b959b, DARK = 0x4b5459, CONC = 0x9a978e, SEA = 1.5, DECK = 4.3;
-const CY = 25.7, N = 96, TAU = Math.PI * 2;
+const CY = 25.7, N = 72, TAU = Math.PI * 2;
 // Ring section: k in 0..1 from the inner to the outer edge, z across. The
 // lower half is deeper than the crown, so the opening sits above centre.
 const deep = a => 3.6 - 1.3 * Math.sin(a), half = a => 1.95 - .55 * Math.sin(a);
@@ -36,7 +36,7 @@ for (let i = 0; i < N; i++) {
     const l = [w(a + g, .31, -.5), w(c - g, .31, -.5), w(c - g, .41, -.5), w(a + g, .41, -.5)];
     addQuad(b, ...(s > 0 ? l.reverse() : l), i % 8 < 6 ? 0x8fb8c2 : 0xb9a779, GLOW);
     // Moving heads on brackets: forty to a face.
-    if (i % 12 < 5) {
+    if (i % 9 < 5) {
       const m = (a + c) / 2, p = P(m, .5, s * half(m)), q = P(m, .5, s * (half(m) + .55));
       addStrut(b, p, q, .06, DARK);
       addBox(b, q[0] - .2, q[0] + .2, q[1] - .24, q[1] + .24, q[2] - .22, q[2] + .22, 0x2f3437);
@@ -113,4 +113,4 @@ for (const s of BOTH) {
   for (const k of BOTH) addStrut(b, [x + k * .24, .4, zz], [x + k * .24, DECK + 1, zz], .035, 0xa8874a);
   for (let y = .7; y < DECK; y += .32) addStrut(b, [x - .24, y, zz], [x + .24, y, zz], .02, 0xa8874a);
 }
-await finishModel(b, id, { quantum: .002 });
+await finishModel(b, id, { quantum: .002, fine: 1.2 });

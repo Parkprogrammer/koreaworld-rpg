@@ -147,4 +147,4 @@ for (const x of [18, 24]) {
   for (const s of BOTH) addBox(b, x + s * .85 - .05, x + s * .85 + .05, G, G + .44, 4.95, 5.36, DARK);
   addBox(b, x + 1.7, x + 3.6, G - .2, G + .5, 4.7, 5.6, 0x8d897f); addBox(b, x + 1.8, x + 3.5, G + .5, G + .72, 4.8, 5.5, 0x4c6140);
 }
-await finishModel(b, id, { quantum: .002 });
+await finishModel(b, id, { quantum: .002, slack: .01, fine: .8 });

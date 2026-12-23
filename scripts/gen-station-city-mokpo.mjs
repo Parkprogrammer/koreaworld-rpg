@@ -152,4 +152,4 @@ for (const x of [-11, -3, 17.7, 25.7]) {
 }
 for (const x of [X0 + 1, CX - 9, CX + 9, X1 - 1]) { addPolyFrustum(b, { cx: x, cz: ZF + 9.9, y0: G, y1: G + 5.4, r0: .1, r1: .06, sides: 8, hex: frame }); addBox(b, x - .5, x + .5, G + 5.4, G + 5.5, ZF + 9.75, ZF + 10.05, frame, 0, { bottom: true }); addBox(b, x - .42, x + .42, G + 5.35, G + 5.4, ZF + 9.8, ZF + 10, 0xffe9c6, GLOW, { bottom: true }); }
 handrail(b, [[X1 + .8, G + .05, 23.3], [WX, G + .05, 23.3]], { h: .95, step: 2, rails: 2 });
-await finishModel(b, id, { quantum: .002 });
+await finishModel(b, id, { quantum: .002, fine: 1 });

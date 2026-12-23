@@ -244,4 +244,4 @@ for (let i = 0; i < 9; i++) {
   addBox(b, 1.43, 1.55, S0 - .25, S0 - .17, lz - .6, lz + .6, 0xfff1d2, GLOW, { bottom: true });
   if (i % 2) { addStrut(b, [-A, S0 - .4, lz], [A, S0 - .4, lz], .012, dark); for (let k = 0; k < 11; k++) { const x = -2.6 + k * .52; addQuad(b, [x - .13, S0 - .72, lz], [x + .13, S0 - .72, lz], [x + .13, S0 - .4, lz], [x - .13, S0 - .4, lz], bright[(k + i) % 6]); addQuad(b, [x + .13, S0 - .72, lz], [x - .13, S0 - .72, lz], [x - .13, S0 - .4, lz], [x + .13, S0 - .4, lz], bright[(k + i) % 6]); } }
 }
-await finishModel(b, id);
+await finishModel(b, id, { fine: .8 });
