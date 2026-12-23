@@ -668,9 +668,34 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   // elsewhere it sank. Things that stand on the ground take the surface really drawn there, unless it is too far off (a deck, a roof).
   let stands = null; // slots, read from the catalogue once it is loaded
   const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
+  // One signal cabinet in four stood on the asphalt beside the kerb, some bins on the yellow guiding blocks: these move to the nearest free
+  // paving within 2.4 m. One that finds none and has its middle on the road is left out.
+  const SHARE = { 'parcel-locker': .02, 'seoul-postbox': .2 }, LITTER = 'park-litter-bin-illustrative-service-hinges', KERBSIDE = new Set(['seoul-signal-box', 'seoul-hydrant', 'seoul-postbox', 'parcel-locker', LITTER]);
+  const guides = new WeakMap(), spots = new Map(), EDGE = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  const guidesOf = (x, z) => {
+    const rows = scene.userData.roadCoverRows?.(Math.floor(x / 500), Math.floor(z / 500));
+    if (rows && !guides.has(rows)) guides.set(rows, rows.filter(r => r[4] === 3 || r[4] === 4));
+    return rows && guides.get(rows);
+  };
+  // R: half the width of the prop
+  const offRoad = (x, z, R) => {
+    const key = x + ',' + z, old = spots.get(key);
+    if (old !== undefined) return old; // the prop itself is in the collider from now on: decide once
+    if (!coll.kindAt) return [x, z];
+    const g = guidesOf(x, z), clear = (X, Z, ok) => EDGE.every(([a, b]) => ok(coll.kindAt(X + a * R, Z + b * R)))
+      && !g?.some(r => { const dx = X - r[0], dz = Z - r[2], c = Mcos(r[3]), s = Msin(r[3]); return Mabs(dx * c - dz * s) < r[5] / 2 + R && Mabs(dx * s + dz * c) < r[6] / 2 + R; });
+    let at = clear(x, z, k => k !== 1) ? [x, z] : null;
+    for (let d = .4; !at && d < 2.5; d += .4) for (let k = 0; k < 8 && !at; k++) {
+      const X = x + Mcos(k * Math.PI / 4) * d, Z = z + Msin(k * Math.PI / 4) * d;
+      if (clear(X, Z, q => q === 2) && !coll.hits?.({ x: X, z: Z }, R)) at = [X, Z];
+    }
+    if (!at && coll.kindAt(x, z) !== 1) at = [x, z];
+    if (g) spots.set(key, at);
+    return at;
+  };
   function* rebuildGen(px, pz) {
     if (!ready) return;
-    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
+    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|park-litter-bin|clothes-bin|recycling-bins|yeouido-phone-booth|alley-bags-\d)/.test(f) ? i : []));
     const S = [], stage = (...a) => S.push(a);
     gInfo.length = 0;
     let n19 = 0;
@@ -812,8 +837,21 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       // The rows for tree grates were baked without the trees: nine in ten lay on bare pavement (Gangnam, Jongno, Hongdae, Yeouido) and the
       // rest under a second grate. Every street tree brings its own (src/props/boulevard-grates.js).
       if (meta.files[i] === 'seoul-tree-grate') continue;
+      // The rows hold 12,007 parcel lockers and 8,205 post boxes for Seoul. The city runs about 220 locker sites (안심택배함,
+      // news.seoul.go.kr/welfare/archives/511589) and the whole country had 8,619 post boxes in 2022 (weekly.khan.co.kr/article/202310131106051),
+      // so Seoul has about 1,600 by its share of the people. Which ones stay is an estimate, always the same ones.
+      const share = SHARE[meta.files[i]];
+      if (share && Mabs(Msin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 > share) continue;
+      // a pair of street bins inside a recycling shed stood in its bins
+      if (meta.files[i] === LITTER && S.some(b => meta.files[b[0]] === 'recycling-bins' && d2(b[1], b[3], x, z) < 9)) continue;
       const own = stands.has(i);
       if (own && inExit(x, z)) continue;
+      if (KERBSIDE.has(meta.files[i])) {
+        const at = offRoad(x, z, meta.files[i] === 'parcel-locker' ? .8 : .4);
+        if (!at) continue;
+        put(obS, biS, i, at[0], settle(at[0], y, at[1]), at[1], ...r);
+        continue;
+      }
       put(obS, biS, i, x, own ? settle(x, y, z) : y, z, ...r);
     }
     yield 1;

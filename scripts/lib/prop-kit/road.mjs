@@ -29,20 +29,22 @@ function word(s, text, x, y, z, h, col, n) {
 const bolt = (s, x, y, z, r, col, h = r) => s.turn(x, z, [[r, y], [r, y + h]], 6, col, { sharp: true });
 const arc = (cx, cy, r, a0, a1, n, f) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return f(cx + Math.cos(a) * r, cy + Math.sin(a) * r); });
 
+// Korean above-ground hydrant (지상식 소화전): two 65 mm outlets and the spindle on top of the barrel (koreascience.kr/article/
+//   JAKO201935236777252.pdf). It has no third, larger outlet in front as American ones do. Heights, colours and the band are estimates.
 function hydrant(s, pick) {
   // rooftops.js paints wear on these two reds (r .42 and .19).
   const RED = [.42, .0144, .0103], DEEP = [.19, .0092, .007], BRASS = '#a98d4f', n = pick(14, 10, 7), m = pick(10, 8, 6);
   s.turn(0, 0, [[.125, -.25], [.125, 0]], pick(8, 6, 5), CONC, { capTop: false });
   s.turn(0, 0, pick(
-    [[.168, 0, IRON, 1], [.168, .035, IRON, 1], [.128, .035, DEEP, 1], [.112, .06, DEEP], [.104, .2, RED, 1], [.135, .2, RED, 1], [.135, .232, RED, 1], [.1, .232, RED, 1], [.1, .565, BAND, 1], [.1012, .565, BAND, 1], [.1012, .61, RED, 1], [.132, .61, DEEP, 1], [.132, .632, IRON, 1], [.132, .636, DEEP, 1], [.132, .655, RED, 1], [.112, .655, RED, 1], [.104, .705, RED], [.08, .752, RED], [.044, .784, RED, 1], [.044, .803, BRASS, 1], [.03, .803, BRASS, 1], [.026, .885, BRASS, 1]],
-    [[.168, 0, IRON, 1], [.168, .035, IRON, 1], [.12, .035, DEEP, 1], [.104, .2, RED, 1], [.135, .2, RED, 1], [.135, .232, RED, 1], [.1, .232, RED, 1], [.1, .565, BAND, 1], [.1, .61, RED, 1], [.132, .61, DEEP, 1], [.132, .655, RED, 1], [.112, .655, RED, 1], [.104, .705, RED], [.08, .752, RED], [.044, .784, BRASS, 1], [.03, .803, BRASS, 1], [.026, .885, BRASS, 1]],
-    [[.168, 0, IRON, 1], [.16, .035, DEEP, 1], [.108, .2, RED, 1], [.1, .565, BAND, 1], [.1, .61, RED, 1], [.132, .61, DEEP, 1], [.12, .655, RED, 1], [.08, .752, RED, 1], [.03, .803, BRASS, 1], [.026, .885, BRASS]]), n, RED);
+    [[.168, 0, IRON, 1], [.168, .035, IRON, 1], [.128, .035, DEEP, 1], [.112, .06, DEEP], [.104, .2, RED, 1], [.135, .2, RED, 1], [.135, .232, RED, 1], [.1, .232, RED, 1], [.1, .565, BAND, 1], [.1012, .565, BAND, 1], [.1012, .61, RED, 1], [.132, .61, DEEP, 1], [.132, .632, IRON, 1], [.132, .636, DEEP, 1], [.132, .655, RED, 1], [.112, .655, RED, 1], [.104, .705, RED], [.08, .752, RED], [.044, .782, RED, 1], [.044, .79, DEEP, 1], [.024, .79, STEEL, 1], [.022, .84, STEEL, 1]],
+    [[.168, 0, IRON, 1], [.168, .035, IRON, 1], [.12, .035, DEEP, 1], [.104, .2, RED, 1], [.135, .2, RED, 1], [.135, .232, RED, 1], [.1, .232, RED, 1], [.1, .565, BAND, 1], [.1, .61, RED, 1], [.132, .61, DEEP, 1], [.132, .655, RED, 1], [.112, .655, RED, 1], [.104, .705, RED], [.08, .752, RED], [.044, .786, DEEP, 1], [.024, .79, STEEL, 1], [.022, .84, STEEL, 1]],
+    [[.168, 0, IRON, 1], [.16, .035, DEEP, 1], [.108, .2, RED, 1], [.1, .565, BAND, 1], [.1, .61, RED, 1], [.132, .61, DEEP, 1], [.12, .655, RED, 1], [.08, .752, RED, 1], [.024, .79, STEEL, 1], [.022, .84, STEEL]]), n, RED);
   const outlet = (yaw, y, r, len, cap) => s.at(0, y, 0, yaw, () => s.at(0, 0, 0, 0, () => {
     s.turn(0, 0, pick([[r, .085], [r, len - .055, RED, 1], [r * 1.28, len - .055, RED, 1], [r * 1.28, len - .04, cap, 1], [r * 1.16, len - .04, cap, 1], [r * 1.16, len - .006, cap, 1], [r * .4, len, cap, 1], [r * .34, len + .022, cap, 1]],
       [[r, .085, RED, 1], [r, len - .05, cap, 1], [r * 1.22, len - .05, cap, 1], [r * 1.16, len, cap, 1], [r * .38, len, cap, 1], [r * .34, len + .022, cap, 1]], [[r, .08, RED, 1], [r * 1.1, len - .05, cap, 1], [r * 1.1, len + .01, cap, 1]]), m, RED);
     if (s.level === 0) for (let k = 0; k < 4; k++) s.at(0, 0, 0, k * T / 4, () => s.box(r * 1.2, len - .036, 0, .014, .026, .018, cap, { skip: 'bl' }));
   }, Math.PI / 2));
-  outlet(Math.PI / 2, .47, .046, .199, BRASS); outlet(-Math.PI / 2, .47, .046, .199, BRASS); outlet(0, .43, .064, .202, ZINC);
+  outlet(Math.PI / 2, .47, .046, .199, BRASS); outlet(-Math.PI / 2, .47, .046, .199, BRASS);
   if (s.level < 2) {
     for (let k = 0; k < pick(8, 4); k++) { const a = (k + .5) / pick(8, 4) * T; bolt(s, Math.sin(a) * .148, .034, Math.cos(a) * .148, .012, STEEL, .014); if (!s.level) bolt(s, Math.sin(a) * .119, .655, Math.cos(a) * .119, .009, STEEL, .012); }
   }
@@ -51,11 +53,13 @@ function hydrant(s, pick) {
 
 function postbox(s, pick) {
   const RED = '#bb1a16', DEEP = '#8c100e', n = pick(5, 3, 2), W = .22, y0 = .5, y1 = 1.27, r = .11;
-  s.turn(0, 0, [[.1, -.3], [.1, 0]], pick(8, 6, 4), CONC, { capTop: false });
-  s.turn(0, 0, s.level < 2 ? [[.15, 0, DARK, 1], [.15, .025, DARK, 1], [.062, .04, DARK, 1], [.055, .47]] : [[.12, 0, DARK, 1], [.055, .04, DARK, 1], [.055, .47]], pick(12, 8, 5), DARK, { capTop: false });
+  // The long-serving box of 1984: a square red box on a pedestal (weekly.khan.co.kr/article/202412250600041). Pedestal size and grey are estimates.
+  const P = '#4b4e50';
+  s.box(0, -.3, .01, .3, .34, .28, CONC, { skip: 'b', bevel: pick(.012, 0, 0) });
+  s.box(0, .04, .01, .25, .43, .23, P, { skip: 'bt', bevel: pick(.012, 0, 0) });
   // Body: one outline with rounded shoulders, front to back.
   const shell = (w, a, b, rr) => [[-w, a], [w, a], ...arc(w - rr, b - rr, rr, 0, Math.PI / 2, n, (x, y) => [x, y]), ...arc(-w + rr, b - rr, rr, Math.PI / 2, Math.PI, n, (x, y) => [x, y])];
-  s.box(0, .465, .01, .34, .035, .3, DARK, { skip: s.level === 2 ? 'tb' : 't' });
+  s.box(0, .465, .01, .34, .035, .3, P, { skip: s.level === 2 ? 'tb' : 't' });
   s.prism(shell(W, y0, y1, r), -.17, .19, RED);
   if (s.level < 2) { // raised rims at front and back
     const rim = (z0, z1) => { const o = shell(W + .02, y0 - .012, y1 + .01, r + .02), i = shell(W - .006, y0 + .014, y1 - .016, r - .01); o.forEach((p, k) => { const q = o[(k + 1) % o.length], a = i[k], b = i[(k + 1) % o.length]; s.quad([...p, z1], [...q, z1], [...b, z1], [...a, z1], RED); s.quad([...q, z0], [...p, z0], [...a, z0], [...b, z0], RED); s.quad([...p, z0], [...q, z0], [...q, z1], [...p, z1], RED); s.quad([...a, z1], [...b, z1], [...b, z0], [...a, z0], DEEP); }); };
