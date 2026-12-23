@@ -15,7 +15,8 @@ ivec4 wCl=ivec4(0);\
 vec3 wBk=vColor.rgb;\
 vec2 wFu=vec2(.06,.5);\
 vec3 wEye=vec3(0.),wSpill=vec3(0.);\
-float wRim=0.,slatN=0.,poured=0.,wKind=-1.;
+vec4 wCov=vec4(1.,1.,1.,0.);\
+float wNr=0.,wAa=0.,wRim=0.,slatN=0.,poured=0.,wKind=-1.;
 #ifdef USE_MAP
 vec2 wfw=fwidth(vMapUv);\
 if(wFc>.01){\
@@ -222,6 +223,8 @@ float slats=step(.82,fract(innerY*23.))*(1.-S(.15,.5,wfw.y*23./span));
 float pull=1.-S(.005,.017+aw,abs(innerY-endY)*span);
 vec3 fabric=mix(vec3(.34,.37,.37),vec3(.61,.55,.46),fract(w1*5.3));
 float shut=blind*height;
+// What hangs in front of the room lamps after dark. Read by the nightRoom section.
+vec3 lace=fabric*(1.10-.17*slats-.60*pull);
 view=mix(view,fabric*(1.-.24*slats-.48*pull)*(1.-uNight*.6),
 shut*.74*(1.-.65*wFr)*clear);
 // Homes: about one window in five has curtains parted by hand, one in four obscured glass, whole or only its
@@ -242,12 +245,16 @@ cloth=mix(vec3(.30,.345,.335),vec3(.40,.425,.42),w1)*(.80+.28*y);
 view=mix(view,cloth*(1.-uNight*.6),veil*.80*(1.-.65*wFr)*clear);
 wLight*=1.-.45*veil*clear*step(.56,cover);
 shut=max(shut,veil);
+if(veil>.0)lace=cloth*mix(vec3(1.2),vec3(2.2,2.02,2.),step(.56,cover));
 // Small panes face the houses opposite, not the open sky.
 float grey=.5*clear*(1.-uNight);
 vec3 lum=vec3(.3,.59,.11);
 view=mix(view,vec3(dot(view,lum))*vec3(.99,1.01,1.),grey);
 wLight=mix(wLight,vec3(dot(wLight,lum))*vec3(.99,1.01,1.),grey);
 }
+wCov=vec4(lace,shut);
+wNr=clear*S(.32,.7,uNight);
+wAa=.004+.6*max(wfw.x,wfw.y);
 float head=S(.62,.95,innerY);
 float corner=S(.32,.48,abs(wFu.x-.5-.09*slope.x));
 float openRoom=(1.-shut)*resolved*(1.-wFr)*(1.-uNight);
