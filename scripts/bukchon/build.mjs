@@ -15,7 +15,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { ROOT, around, building, chunk, heightAt, inPoly, toLL, toXZ } from './site.mjs';
 import { plan, lowest } from './plan.mjs';
-import { Mesh, Frame, COL, HW, box, doorway, gateHouse, roof, side, steps, stone, tiledWall, wall } from './kit.mjs';
+import { Mesh, Frame, COL, HW, lin, box, doorway, gateHouse, roof, side, steps, stone, tiledWall, wall } from './kit.mjs';
 
 export const AREAS = { gahoe: 1, gyedong: 2, samcheong: 3, jaedong: 4 };
 const DATA = path.join(ROOT, 'data/palaces/bukchon'), r2 = v => Math.round(v * 100) / 100;
@@ -52,6 +52,7 @@ export function buildArea(name) {
   };
 
   for (const [key, set] of H0) {
+    if (set.hide) continue;
     const b = { ...building(key) }; if (set.outline) b.pts = set.outline.map(toXZ);
     const xs = b.pts.map(p => p[0]), zs = b.pts.map(p => p[1]), R = around(Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
     const close = R.buildings.filter(q => q.key !== key && q.pts.some(([x, z]) => Math.hypot(x - mx, z - mz) < 40)).map(q => q.pts);
@@ -75,7 +76,7 @@ export function buildArea(name) {
         part(0, at - .85); part(at + .85, L); stone(M, F, a, e, low - .4, y, s.d); doorway(M, F, a, e, s.d, y, y1); report.gates++;
       }
       // Under the wall plate: a timber beam closes the gap up to the rafters
-      M.fine = true; for (const s of w.sides) wall(M, F, s.a, s.b, y1, y1 + .3, s.d, 'plank', { m0: 2, hex: 0x8a6243 }); M.fine = false;
+      M.fine = true; for (const s of w.sides) wall(M, F, s.a, s.b, y1, y1 + .3, s.d, 'plank', { m0: 2 }); M.fine = false;
       if (area(w) > 42) far.push([area(w), ['b', r2((w.u0 + w.u1) / 2 * F.c - (w.v0 + w.v1) / 2 * F.s + F.x - ox), r2(low - oy), r2((w.u0 + w.u1) / 2 * F.s + (w.v0 + w.v1) / 2 * F.c + F.z - oz), r2(w.u1 - w.u0 - .6), r2(y1 + .6 - low), r2(w.v1 - w.v0 - .6), +(-F.a).toFixed(4), 0x50565c]]);
     });
     for (const q of p.runs) {
@@ -97,6 +98,20 @@ export function buildArea(name) {
 }
 const area = r => (r.u1 - r.u0) * (r.v1 - r.v0);
 
+/** Joins corners that agree in place and picture and look almost the same way, so flat and gently bent strips share them. */
+function weld(k) {
+  const o = { pos: [], nor: [], uv: [], idx: [] }, seen = new Map(), to = [];
+  for (let i = 0; i < k.pos.length / 3; i++) {
+    const p = k.pos.slice(i * 3, i * 3 + 3), n = k.nor.slice(i * 3, i * 3 + 3), t = k.uv.slice(i * 2, i * 2 + 2), key = [...p.map(v => Math.round(v * 200)), ...t.map(v => Math.round(v * 2000))].join();
+    const list = seen.get(key) ?? []; if (!list.length) seen.set(key, list);
+    let j = list.find(q => n[0] * o.nor[q * 3] + n[1] * o.nor[q * 3 + 1] + n[2] * o.nor[q * 3 + 2] > .97);
+    if (j == null) { j = o.pos.length / 3; o.pos.push(...p); o.nor.push(...n); o.uv.push(...t); list.push(j); }
+    to.push(j);
+  }
+  for (let i = 0; i < k.idx.length; i += 3) { const q = [0, 1, 2].map(m => to[k.idx[i + m]]); if (q[0] !== q[1] && q[1] !== q[2] && q[0] !== q[2]) o.idx.push(...q); }
+  return o;
+}
+
 /** Two draws: the kit picture and the roof tiles, both shared files in heroes/tex. */
 async function write({ M, ox, oy, oz }, id) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready;
@@ -104,19 +119,18 @@ async function write({ M, ox, oy, oz }, id) {
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const acc = (a, t, n = false) => doc.createAccessor().setBuffer(buf).setType(t).setArray(a).setNormalized(n);
-  for (const [kind, { s, d }] of Object.entries(M.parts)) {
+  for (const [kind, raw] of Object.entries(M.parts)) {
+    const { s, d } = { s: weld(raw.s), d: weld(raw.d) };
     const n = s.pos.length / 3, pos = s.pos.concat(d.pos), uv = s.uv.concat(d.uv), idx = s.idx.concat(d.idx.map(v => v + n)), nv = pos.length / 3;
     let ext = 0; const P = pos.map((v, i) => v - [ox, oy, oz][i % 3]); for (let i = 0; i < P.length; i++) { ext = Math.max(ext, Math.abs(P[i])); if (i % 3 !== 1) reach = Math.max(reach, Math.abs(P[i])); }
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; uv.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
     // Whole repeats may be dropped from the offset without a change in the picture
     tx[kind] = { offset: [lo[0] - Math.floor(lo[0]), lo[1] - Math.floor(lo[1])], scale: [hi[0] - lo[0], hi[1] - lo[1]] };
-    const four = (src, T, f) => { const o = new T(nv * 4); for (let i = 0; i < nv; i++) { for (let c = 0; c < 3; c++) o[i * 4 + c] = f(src[i * 3 + c]); o[i * 4 + 3] = T === Uint8Array ? 255 : 0; } return o; };
-    const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false);
+    const mat = doc.createMaterial(kind).setRoughnessFactor(kind === 'giwa' ? .74 : .86).setMetallicFactor(0).setDoubleSided(false).setBaseColorFactor(kind === 'giwa' ? [...lin(COL.tile), 1] : [1, 1, 1, 1]);
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc(nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 'SCALAR'))
       .setAttribute('POSITION', acc(Int16Array.from(P, v => Math.round(v / ext * 32767)), 'VEC3', true))
       .setAttribute('NORMAL', acc(Int8Array.from(s.nor.concat(d.nor), v => Math.round(v * 127)), 'VEC3', true))
-      .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true))
-      .setAttribute('COLOR_0', acc(four(s.col.concat(d.col), Uint8Array, v => Math.round(v * 255)), 'VEC4', true));
+      .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
     const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
     if (d.idx.length) node.setExtras({ standardCount: s.idx.length, detailWithin: Math.ceil(reach + 90), everyDevice: true });
     scene.addChild(node); tris += idx.length / 3; verts += nv;

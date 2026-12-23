@@ -10,7 +10,7 @@ const json = p => JSON.parse(fs.readFileSync('public/data/' + p + '.json'));
 const world = json('world-static'), lm = json('landmarks-meta');
 const houses = world.heroLandmarks.filter(h => h.id.startsWith('palace-hanok-bukchon-'));
 assert.equal(houses.length, 4);
-const centers = [], listed = ['gahoe', 'gyedong', 'samcheong', 'jaedong'].flatMap(a => Object.keys(JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses));
+const centers = [], sets = Object.assign({}, ...['gahoe', 'gyedong', 'samcheong', 'jaedong'].map(a => JSON.parse(fs.readFileSync(`data/palaces/bukchon/${a}.json`)).houses)), listed = Object.keys(sets);
 assert.deepEqual(WORKER_TABLES[19], mask(), 'run node scripts/bukchon/build.mjs after changing data/palaces/bukchon');
 for (const h of houses) {
   const m = lm.meta.find(v => v.id === h.id);
@@ -43,7 +43,9 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
     if (mask[i] !== '1') return;
     const xs = pts.filter((_, j) => j % 2 === 0), zs = pts.filter((_, j) => j % 2);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    assert.ok(centers.some(([x,z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1), key + '/' + i);
+    // A hidden house has no model, one with its own outline may stand beside the old box
+    const set = sets[key + '/' + i];
+    if (!set.hide && !set.outline) assert.ok(centers.some(([x,z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1), key + '/' + i);
     indices.push(i);
   });
   for (const lod of ['near','mid']) {

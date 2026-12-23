@@ -11,6 +11,7 @@ from PIL import Image
 W, H = 1024, 512
 ROWS = {'street': (0, 112), 'sago': (112, 176), 'brick': (176, 232), 'doors': (232, 336), 'shop': (336, 408),
         'raft': (408, 436), 'tile': (436, 456), 'gate': (456, 512)}
+SWATCHES = [0x7a5b40, 0x553d2a, 0x484c51, 0x3d4146, 0xa39d92, 0xd9d3c6, 0xddd5c4, 0xe4ddcd, 0x8f897e, 0xffffff, 0xb3aea3]
 rng = np.random.default_rng(31)
 img = np.zeros((H, W, 3), np.float32)
 WOOD, DARK, LIGHT = (112, 78, 50), (74, 51, 34), (146, 106, 70)
@@ -133,7 +134,7 @@ for i in range(16):
     rect(cx + 20, a + 7, cx + 44, a + 15, (92, 95, 98)); rect(cx + 22, a + 10, cx + 42, a + 12, (60, 63, 66))
 rect(0, a, W, a + 2, (48, 50, 53))
 
-# Plank gate (0 to 2 m), bare planks (2 to 3.75 m), white field for plain colours (3.75 to 4 m)
+# Plank gate (0 to 2 m), bare planks (2 to 3.75 m), swatches of plain colours (3.75 to 4 m)
 a, b = ROWS['gate']
 for i in range(8):
     grain(i * 64, a, i * 64 + 64, b, (118, 78, 46), 'y'); rect(i * 64, a, i * 64 + 2, b, DARK)
@@ -142,8 +143,9 @@ for y in (a + 10, b - 14):
     rect(0, y, 512, y + 4, (52, 40, 32))
     for x in range(14, 512, 28): rect(x, y - 1, x + 7, y + 3, (150, 134, 104))
 for x in (226, 274): rect(x, a + 26, x + 12, a + 32, (168, 142, 86)); rect(x + 3, a + 28, x + 9, a + 30, (60, 46, 34))
-for i in range(7): grain(512 + i * 64, a, 576 + i * 64, b, (255 * .82, 255 * .8, 255 * .76), 'x')
-rect(960, a, W, b, (255, 255, 255))
+for i in range(7): grain(512 + i * 64, a, 576 + i * 64, b, (114, 79, 53), 'x')
+# Plain colours, the same list as SWATCHES in kit.mjs
+for i, c in enumerate(SWATCHES): rect(960 + i % 4 * 16, 464 + i // 4 * 16, 976 + i % 4 * 16, 480 + i // 4 * 16, (c >> 16, c >> 8 & 255, c & 255))
 
 out = os.path.join(os.path.dirname(__file__), '../../public/models/heroes/tex/bukchon-atlas.jpg')
 Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(out, quality=86, subsampling=0, optimize=True)

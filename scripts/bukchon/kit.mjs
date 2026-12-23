@@ -6,15 +6,15 @@
 /** Rows of bukchon-atlas.jpg in pixels, the same as ROWS in atlas.py. 1024 px = 4 m across. */
 const ROWS = { street: [0, 112], sago: [112, 176], brick: [176, 232], doors: [232, 336], shop: [336, 408], raft: [408, 436], tile: [436, 456], gate: [456, 512], plank: [456, 512], white: [470, 498] };
 const AW = 1024, AH = 512, SPAN = 4;
-const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+export const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 export const COL = { white: 0xffffff, wood: 0x7a5b40, woodDark: 0x553d2a, tile: 0xaeb2b7, ridge: 0x484c51, ridgeCap: 0x3d4146, stone: 0xb3aea3, step: 0xa39d92, mortar: 0xd9d3c6 };
 
 /** Triangle store: `s` standard, `d` fine parts drawn close up. Vertices are shared inside one grid only. */
 export class Mesh {
   constructor() { this.parts = { atlas: { s: this.#new(), d: this.#new() }, giwa: { s: this.#new(), d: this.#new() } }; this.fine = false; }
-  #new() { return { pos: [], nor: [], uv: [], col: [], idx: [] }; }
+  #new() { return { pos: [], nor: [], uv: [], idx: [] }; }
   part(kind) { return this.parts[kind][this.fine ? 'd' : 's']; }
-  /** Convex face with one normal. `hint` is a direction the face must look to. */
+  /** Convex face with one normal. Plain faces take `hex` from the swatches, pictures keep their own colours. `hint` is a direction the face must look to. */
   face(kind, P, uv, hex, hint) {
     const k = this.part(kind), n0 = k.pos.length / 3, [a, b, c] = P, d = P[3] ?? P[2];
     let n = cross(sub(c, a), sub(d === c ? b : d, d === c ? a : b)); if (d === c) n = cross(sub(b, a), sub(c, a));
@@ -22,20 +22,20 @@ export class Mesh {
     n = n.map(v => v / l);
     const flip = n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0; if (flip) n = n.map(v => -v);
     // Winding must follow the normal: materials are single sided.
-    const w = cross(sub(b, a), sub(c, a)), ccw = w[0] * n[0] + w[1] * n[1] + w[2] * n[2] > 0, C = lin(hex);
-    P.forEach((p, i) => { k.pos.push(...p); k.nor.push(...n); k.uv.push(...uv[i]); k.col.push(...C); });
+    const w = cross(sub(b, a), sub(c, a)), ccw = w[0] * n[0] + w[1] * n[1] + w[2] * n[2] > 0;
+    P.forEach((p, i) => { k.pos.push(...p); k.nor.push(...n); k.uv.push(...(uv[i] === PLAIN ? swatch(hex) : uv[i])); });
     for (let i = 1; i + 1 < P.length; i++) k.idx.push(...(ccw ? [n0, n0 + i, n0 + i + 1] : [n0, n0 + i + 1, n0 + i]));
   }
   /** Smooth grid of points rows[j][i] looking up. */
-  grid(kind, rows, uvs, hex) {
-    const k = this.part(kind), n0 = k.pos.length / 3, m = rows[0].length, C = lin(hex), N = rows.map(r => r.map(() => [0, 0, 0])), T = [];
+  grid(kind, rows, uvs) {
+    const k = this.part(kind), n0 = k.pos.length / 3, m = rows[0].length, N = rows.map(r => r.map(() => [0, 0, 0])), T = [];
     for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < m; i++) for (const t of [[j, i, j, i + 1, j + 1, i + 1], [j, i, j + 1, i + 1, j + 1, i]]) {
       const [A, B, D] = [0, 2, 4].map(q => rows[t[q]][t[q + 1]]); let n = cross(sub(B, A), sub(D, A)); if (Math.hypot(...n) < 1e-6) continue;
       const up = n[1] < 0; if (up) n = n.map(v => -v);
       for (let q = 0; q < 6; q += 2) N[t[q]][t[q + 1]].forEach((_, c, z) => { z[c] += n[c]; });
       const q = [0, 2, 4].map(q => n0 + t[q] * m + t[q + 1]); T.push(up ? [q[0], q[2], q[1]] : q);
     }
-    rows.forEach((r, j) => r.forEach((p, i) => { const n = N[j][i], l = Math.hypot(...n) || 1; k.pos.push(...p); k.nor.push(...(n[1] || n[0] || n[2] ? n.map(v => v / l) : [0, 1, 0])); k.uv.push(...uvs[j][i]); k.col.push(...C); }));
+    rows.forEach((r, j) => r.forEach((p, i) => { const n = N[j][i], l = Math.hypot(...n) || 1; k.pos.push(...p); k.nor.push(...(n[1] || n[0] || n[2] ? n.map(v => v / l) : [0, 1, 0])); k.uv.push(...uvs[j][i]); }));
     for (const t of T) k.idx.push(...t);
   }
   count() { const o = {}; for (const [k, v] of Object.entries(this.parts)) o[k] = [v.s.idx.length / 3, v.d.idx.length / 3, (v.s.pos.length + v.d.pos.length) / 3]; return o; }
@@ -45,6 +45,13 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 /** Atlas place: m metres along the row, f 0 at the foot and 1 at the top of the row. */
 const at = (row, m, f) => { const [a, b] = ROWS[row]; return [m / SPAN, (b - 1.5 - f * (b - a - 3)) / AH]; };
 const PLAIN = [992 / AW, 484 / AH];
+/** Plain colours, 16 px swatches at the right end of the last row. Colours live in the picture, so the corners carry none (4 bytes each).
+ *  A new colour goes at the end, here and in SWATCHES in atlas.py. */
+const SWATCHES = [0x7a5b40, 0x553d2a, 0x484c51, 0x3d4146, 0xa39d92, 0xd9d3c6, 0xddd5c4, 0xe4ddcd, 0x8f897e, 0xffffff, 0xb3aea3];
+function swatch(hex) {
+  const i = SWATCHES.indexOf(hex); if (i < 0) throw Error(`colour ${hex.toString(16)} has no swatch`);
+  return [(968 + i % 4 * 16) / AW, (472 + (i >> 2) * 16) / AH];
+}
 
 export class Frame {
   constructor(x, z, a) { Object.assign(this, { x, z, a, c: Math.cos(a), s: Math.sin(a) }); }
@@ -109,7 +116,7 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
   const any = hip[0] || hip[1];
   for (const sg of [1, -1]) {
     const row = (t, a, b) => Array.from({ length: nu + 1 }, (_, i) => { const u = a + (b - a) * i / nu; return [u, t]; });
-    const emit = rows => M.grid('giwa', rows.map(r => r.map(([u, t]) => F.p(u, Y(u, t), vc + sg * hd * (1 - t)))), rows.map(r => r.map(([u, t]) => giwa(u, t * SL))), COL.tile);
+    const emit = rows => M.grid('giwa', rows.map(r => r.map(([u, t]) => F.p(u, Y(u, t), vc + sg * hd * (1 - t)))), rows.map(r => r.map(([u, t]) => giwa(u, t * SL))));
     if (any) {
       const lo = [0, tg].map(t => row(t, U0 + (xg[0] - U0) * t / tg, U1 + (xg[1] - U1) * t / tg));
       emit(lo); emit([tg, 1].map(t => row(t, xg[0] - (hip[0] ? over : 0), xg[1] + (hip[1] ? over : 0))));
@@ -121,7 +128,7 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
       const ua = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), a)), ub = Math.max(U0 + (ends[0] === 'join' ? 0 : wallIn), Math.min(U1 - (ends[1] === 'join' ? 0 : wallIn), b));
       M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(b, yb + .02, v), F.p(a, ya + .02, v)], [at('tile', a, 0), at('tile', b, 0), at('tile', b, 1), at('tile', a, 1)], COL.white, F.d(0, sg));
       M.fine = true;
-      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(hip[1] || ends[1] === 'gable' ? ub : b, y - thick + k, w), F.p(hip[0] || ends[0] === 'gable' ? ua : a, y - thick + k, w)], [at('raft', a, 0), at('raft', b, 0), at('raft', ub, 1), at('raft', ua, 1)], 0xe6ddcf, [0, -1, 0]); M.fine = false;
+      M.face('atlas', [F.p(a, ya - thick, v), F.p(b, yb - thick, v), F.p(hip[1] || ends[1] === 'gable' ? ub : b, y - thick + k, w), F.p(hip[0] || ends[0] === 'gable' ? ua : a, y - thick + k, w)], [at('raft', a, 0), at('raft', b, 0), at('raft', ub, 1), at('raft', ua, 1)], COL.white, [0, -1, 0]); M.fine = false;
     }
   }
   for (const [e, sg] of [[0, -1], [1, 1]]) {
@@ -130,20 +137,20 @@ export function roof(M, F, { U0, U1, V0, V1, y, rise, ends = ['gable', 'gable'],
     if (hip[e]) {
       const pt = (s, t) => { const k = t / tg, u = ue + (ug - ue) * k; return F.p(u, y + rise * G(t) + lift * Math.abs(s) ** 2.4 * (1 - t) ** 2, vc + s * hd * (1 - t)); };
       const S = [-1, -.35, .35, 1];
-      M.grid('giwa', [0, tg].map(t => S.map(s => pt(s, t))), [0, tg].map(t => S.map(s => giwa(s * hd * (1 - t), t * SL))), COL.tile);
+      M.grid('giwa', [0, tg].map(t => S.map(s => pt(s, t))), [0, tg].map(t => S.map(s => giwa(s * hd * (1 - t), t * SL))));
       const wu = ue - sg * wallIn, k = rise * G(wallIn / hd) * .8;
       for (let i = 0; i < 3; i++) {
         const [a, b] = [S[i], S[i + 1]], A = pt(a, 0), B = pt(b, 0), dn = (p, o) => [p[0], p[1] + o, p[2]], va = a * hd, vb = b * hd, ia = Math.max(-hd + wallIn, Math.min(hd - wallIn, va)), ib = Math.max(-hd + wallIn, Math.min(hd - wallIn, vb));
         M.face('atlas', [dn(A, -thick), dn(B, -thick), dn(B, .02), dn(A, .02)], [at('tile', va, 0), at('tile', vb, 0), at('tile', vb, 1), at('tile', va, 1)], COL.white, F.d(sg, 0));
         M.fine = true;
-        M.face('atlas', [dn(A, -thick), dn(B, -thick), F.p(wu, y - thick + k, vc + ib), F.p(wu, y - thick + k, vc + ia)], [at('raft', va, 0), at('raft', vb, 0), at('raft', ib, 1), at('raft', ia, 1)], 0xe6ddcf, [0, -1, 0]); M.fine = false;
+        M.face('atlas', [dn(A, -thick), dn(B, -thick), F.p(wu, y - thick + k, vc + ib), F.p(wu, y - thick + k, vc + ia)], [at('raft', va, 0), at('raft', vb, 0), at('raft', ib, 1), at('raft', ia, 1)], COL.white, [0, -1, 0]); M.fine = false;
       }
     }
     // Gable: plaster panel set back under the verge, with a bargeboard
     const t0 = hip[e] ? tg : 0, uo = hip[e] ? ug + sg * over : ue, ui = hip[e] ? ug + sg * .02 : ue - sg * wallIn, zb = hd * (1 - t0) - (hip[e] ? 0 : wallIn), tb = 1 - zb / hd;
     const tm = (tb + 1) / 2, gy = t => y + rise * G(t) - .06, P = [[-zb / 2, tm], [-zb, tb], ...(hip[e] ? [[zb, tb]] : [[-zb, null], [zb, null], [zb, tb]]), [zb / 2, tm], [0, 1]].map(([v, t]) => F.p(ui, t == null ? y - foot : gy(t), vc + v));
     // Tile or brick pattern in the gable, plaster in the plain one
-    M.face('atlas', P, P.map((_, i) => hip[e] ? at('brick', [-zb / 2, -zb, zb, zb / 2, 0][i], [.5, .05, .05, .5, .95][i]) : PLAIN), hip[e] ? 0xcfc6bd : 0xe4ddcd, F.d(sg, 0));
+    M.face('atlas', P, P.map((_, i) => hip[e] ? at('brick', [-zb / 2, -zb, zb, zb / 2, 0][i], [.5, .05, .05, .5, .95][i]) : PLAIN), 0xe4ddcd, F.d(sg, 0));
     M.fine = true;
     for (const s of [-1, 1]) {
       const v = t => vc + s * hd * (1 - t), Q = t => Y(uo, t);
@@ -201,7 +208,7 @@ export function doorway(M, F, p, q, out, y, top) {
   const back = k => [k[0] - out[0] * .18, k[1] - out[1] * .18], h = Math.min(top - y, 2.1), pb = back(p), qb = back(q), L = Math.hypot(q[0] - p[0], q[1] - p[1]), s = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
   wall(M, F, pb, qb, y, y + h, out, 'gate', { scale: 2 / L });
   wall(M, F, p, pb, y, y + h, s, 'plain', { hex: COL.wood }); wall(M, F, qb, q, y, y + h, [-s[0], -s[1]], 'plain', { hex: COL.wood });
-  wall(M, F, p, q, y + h - .02, Math.min(top, y + h + .22), out, 'plank', { m0: 2, hex: 0x8a6243 });
+  wall(M, F, p, q, y + h - .02, Math.min(top, y + h + .22), out, 'plank', { m0: 2 });
   if (top > y + h + .25) wall(M, F, p, q, y + h + .22, top, out, 'plain', { hex: 0xe4ddcd });
   M.face('atlas', [F.p(p[0], y + h - .02, p[1]), F.p(q[0], y + h - .02, q[1]), F.p(qb[0], y + h - .02, qb[1]), F.p(pb[0], y + h - .02, pb[1])], Array(4).fill(PLAIN), COL.woodDark, [0, -1, 0]);
 }
@@ -233,7 +240,7 @@ export function tiledWall(M, F, a, b, low, high, { h = 1.9, base = 'sago', upper
 /** Retaining stone below a floor, in bands of about 1 m so that the blocks keep their size. */
 export function stone(M, F, a, b, y0, y1, out) {
   const n = Math.max(1, Math.round((y1 - y0) / 1.5 - .1)), h = (y1 - y0) / n;
-  for (let i = 0; i < n; i++) wall(M, F, a, b, y0 + i * h, y0 + (i + 1) * h, out, 'sago', { hex: 0xcfc9bf, f0: Math.max(0, .84 - h * .7), f1: .84, scale: .62, m0: i * .7 });
+  for (let i = 0; i < n; i++) wall(M, F, a, b, y0 + i * h, y0 + (i + 1) * h, out, 'sago', { f0: Math.max(0, .84 - h * .7), f1: .84, scale: .62, m0: i * .7 });
 }
 
 /**
@@ -246,6 +253,8 @@ export function gateHouse(M, f, y, low, { kind = 'pyeong', w = 1.8 } = {}) {
   for (const s of [-1, 1]) for (const v of tall ? [-dp + .14, dp - .14] : [0]) box(M, f, s * W / 2 - p, s * W / 2 + p, tall ? v - p : -.2, tall ? v + p : .2, y, y + h, COL.wood, { skip: 't' });
   box(M, f, -W / 2 - .12, W / 2 + .12, -.09, .09, y + h - .34, y + h, COL.wood, { skip: 'lr', bottom: true });
   for (const s of [1, -1]) wall(M, f, [-W / 2, s * .04], [W / 2, s * .04], y + .06, y + h - .3, [0, s], 'gate', { scale: 2 / W });
+  // Above the lintel, up to the roof
+  if (tall) for (const q of [1, -1]) wall(M, f, [-W / 2, q * .05], [W / 2, q * .05], y + h, y + h + .1 + .85 * .72, [0, q], 'plain', { hex: 0xe4ddcd });
   return roof(M, f, { U0: -W / 2 - .5, U1: W / 2 + .5, V0: -dp - .42, V1: dp + .42, y: y + h + .1, rise: tall ? .85 : .5, wallIn: .4, lift: .12, thick: .12, lite: !tall, foot: .12 });
 }
 /** Stone steps climbing from `low` to `y`, against the line v = v0 and going out along +v. */

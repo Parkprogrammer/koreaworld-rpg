@@ -31,6 +31,26 @@ export function rectangles(P) {
   return out;
 }
 
+/** The largest free rectangles of r, at most three. free(u, v) tells whether a point is clear of every lane. */
+function besideLanes(r, free) {
+  const nu = Math.max(1, Math.round((r.u1 - r.u0) / .4)), nv = Math.max(1, Math.round((r.v1 - r.v0) / .4)), du = (r.u1 - r.u0) / nu, dv = (r.v1 - r.v0) / nv, out = [];
+  const open = Array.from({ length: nu }, (_, i) => Array.from({ length: nv }, (_, j) => [0, 1].every(a => [0, 1].every(b => free(r.u0 + (i + a) * du, r.v0 + (j + b) * dv)))));
+  while (out.length < 3) {
+    let best = null;
+    for (let i0 = 0; i0 < nu; i0++) {
+      const ok = Array(nv).fill(true);
+      for (let i1 = i0; i1 < nu; i1++) for (let j = 0, run = 0; j < nv; j++) {
+        ok[j] &&= open[i1][j]; run = ok[j] ? run + 1 : 0;
+        const W = (i1 - i0 + 1) * du, D = run * dv; if (Math.min(W, D) >= 2.2 && W * D > (best?.size ?? 6)) best = { i0, i1, j0: j - run + 1, j1: j, size: W * D };
+      }
+    }
+    if (!best) break;
+    for (let i = best.i0; i <= best.i1; i++) for (let j = best.j0; j <= best.j1; j++) open[i][j] = false;
+    out.push({ u0: r.u0 + best.i0 * du, u1: r.u0 + (best.i1 + 1) * du, v0: r.v0 + best.j0 * dv, v1: r.v0 + (best.j1 + 1) * dv });
+  }
+  return out;
+}
+
 /** The deepest corner and centre of a collision outline, as the game samples it (public/props/landmark-ground.js lowGround). */
 export const lowest = P => Math.min(...P.map(([x, z]) => heightAt(x, z)), heightAt(P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length));
 
@@ -64,7 +84,13 @@ export function plan(b, set, { lanes, others }) {
     if (cut.u0 + cut.u1 < W * .55) { r.u0 += cut.u0; r.u1 -= cut.u1; }
     if (cut.v0 + cut.v1 < D * .55) { r.v0 += cut.v0; r.v1 -= cut.v1; }
   }
-  if (rects.some(r => r.blocked)) notes.push('lane');
+  // A lane through the middle: the house keeps the free parts on either side of it
+  rects = rects.flatMap(r => {
+    if (!r.blocked) return [r];
+    const kept = besideLanes(r, (u, v) => { const [x, z] = world(u, v); return near.every(l => segDist(x, z, l.a, l.b) > l.clear); });
+    if (area(r) - kept.reduce((t, q) => t + area(q), 0) > area(r) * .5) notes[0] = 'lane';
+    return kept;
+  });
   rects = rects.filter(r => Math.min(r.u1 - r.u0, r.v1 - r.v0) > 1.6); if (!rects.length) return { key: b.key, F, wings: [], runs: [], notes: ['gone'] };
   const bb = { u0: Math.min(...rects.map(r => r.u0)), u1: Math.max(...rects.map(r => r.u1)), v0: Math.min(...rects.map(r => r.v0)), v1: Math.max(...rects.map(r => r.v1)) };
 
@@ -131,6 +157,8 @@ export function plan(b, set, { lanes, others }) {
     for (let s = bb[o + 0] + .3; s <= bb[o + 1] - .3; s += step) { const [u, v] = pt(s); open.push([s, !inside(u, v, null, .05) && !inside(u - d[0] * .5, v - d[1] * .5, null, .05) && laneAt(u, v) > .1 && !party(u, v)]); }
     for (let i = 0; i < open.length; i++) if (open[i][1]) { let j = i; while (j + 1 < open.length && open[j + 1][1]) j++; if (open[j][0] - open[i][0] > .7) runs.push({ k, d, a: pt(open[i][0] - (i ? .2 : 0)), b: pt(open[j][0] + (j + 1 < open.length ? .2 : 0)), open: [!inside(...pt(open[i][0] - .45), null, .1), !inside(...pt(open[j][0] + .45), null, .1)], len: open[j][0] - open[i][0], lane: laneAt(...pt((open[i][0] + open[j][0]) / 2).map((q, n) => q + d[n])) }); i = j; }
   }
+  // A stub joined to nothing would stand in the lane like a post
+  for (let i = runs.length; i--;) if (runs[i].len < 1.6 && runs[i].open.every(Boolean)) runs.splice(i, 1);
   const gateRun = runs.filter(r => r.len > 2.3 && r.lane < 12).sort((p, q) => p.lane - q.lane)[0] ?? runs.filter(r => r.len > 2.3)[0];
   if (gateRun && set.gate !== false) gateRun.gate = set.gateKind ?? 'pyeong';
 

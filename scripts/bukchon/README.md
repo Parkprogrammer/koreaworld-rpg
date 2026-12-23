@@ -36,7 +36,7 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 `walls`: `[{ "line": [[lat, lon], ...], "h": 1.9, "base": "sago", "top": "plaster" }]`, tiled walls that climb with the ground.
 `gates`: `[{ "at": [lat, lon], "heading": 180, "kind": "pyeong", "w": 1.8 }]`. `heading` is the way the gate looks, 180 is south.
 
-Outlines are trimmed back from lanes by themselves. The build prints houses with a lane through the middle. Those need an `outline`, or have to leave the list.
+Houses give way to lanes by themselves: edges move back, and a lane through the middle splits the house. The build prints houses that lose more than half. An `outline` can improve them. Houses listed as `nothing left` stood on the lane and are only hidden.
 
 `node scripts/bukchon/build.mjs --list <area> <key> ...` prints the wings of a house.
 
