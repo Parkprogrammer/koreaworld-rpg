@@ -1,0 +1,19 @@
+{
+  "id": "resort-ski-edenvalley",
+  "kind": "landmark",
+  "name": "Yangsan Eden Valley Resort Ski Base (양산 에덴밸리 리조트 스키베이스)",
+  "files": [
+    "models/heroes/resort-ski-edenvalley.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.984013,
+    35.42959
+  ],
+  "notes": "Ski resort at Eosil-ro 1206, Wondong-myeon, Yangsan: https://info.koreacharts.com/tour/324429/contents.html . The base stands on the valley floor beside the long resort hotel mapped in OpenStreetMap (ODbL), which stays. The ski house, terrace, chair lift foot, tower, chairs and all colours and sizes are estimated."
+}

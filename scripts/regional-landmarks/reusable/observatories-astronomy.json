@@ -52,7 +52,9 @@
   "own": {
     "astro-gimhae": "planetarium",
     "astro-miryang-arirang": "planetarium",
-    "astro-yeongcheon-bohyunsan": "summit"
+    "astro-yeongcheon-bohyunsan": "summit",
+    "astro-uiryeong-hanusan": "summit",
+    "astro-yeongyang-firefly": "starlight"
   },
   "landmarks": [
     {
@@ -507,70 +509,6 @@
       "category": "observatory-astronomy",
       "variant": "starlight",
       "hero": {
-        "id": "astro-yeongyang-firefly",
-        "name": "영양 반딧불이천문대",
-        "gu": "경북 영양군",
-        "lat": 36.7745,
-        "lon": 129.2227,
-        "h": 10,
-        "exclusionRadius": 19,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 381.96,
-      "meta": {
-        "id": "astro-yeongyang-firefly",
-        "r": 23,
-        "far": false,
-        "near": 1500,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-astro-starlight-park.glb",
-        "ry": 0.55,
-        "scale": 1.02,
-        "coll": [
-          [
-            -10.71,
-            6.63,
-            -9.69,
-            0.51,
-            10
-          ],
-          [
-            7.14,
-            14.28,
-            -6.63,
-            1.53,
-            3.67
-          ],
-          [
-            -14.79,
-            -10.71,
-            4.59,
-            8.67,
-            3.47
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.7745,
-        129.2227,
-        21,
-        "별빛공원 영양 반딧불이천문대"
-      ],
-      "i18n": {
-        "영양 반딧불이천문대": "Yeongyang Firefly Observatory",
-        "경북 영양군": "Yeongyang, Gyeongbuk"
-      }
-    },
-    {
-      "category": "observatory-astronomy",
-      "variant": "starlight",
-      "hero": {
         "id": "astro-jeju-starlight",
         "name": "제주 별빛누리공원",
         "gu": "제주 제주시",
@@ -949,70 +887,6 @@
       "i18n": {
         "청양 칠갑산천문대": "Cheongyang Chilgapsan Observatory",
         "충남 청양군": "Cheongyang, Chungnam"
-      }
-    },
-    {
-      "category": "observatory-astronomy",
-      "variant": "summit",
-      "hero": {
-        "id": "astro-uiryeong-hanusan",
-        "name": "의령 한우산 별빛전망대",
-        "gu": "경남 의령군",
-        "lat": 35.38158,
-        "lon": 128.20461,
-        "h": 14.55,
-        "exclusionRadius": 21,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 705.49,
-      "meta": {
-        "id": "astro-uiryeong-hanusan",
-        "r": 24,
-        "far": false,
-        "near": 1800,
-        "pre": 360,
-        "ev": 700,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.3,
-        "glb": "models/heroes/shared-kr-astro-summit-dome.glb",
-        "ry": 0.6,
-        "scale": 1,
-        "coll": [
-          [
-            -11.5,
-            1.5,
-            -8.5,
-            4.5,
-            14.55
-          ],
-          [
-            1.5,
-            14.5,
-            -6.5,
-            4.5,
-            8.2
-          ],
-          [
-            -14.5,
-            -11.5,
-            -4,
-            2,
-            4.5
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.38158,
-        128.20461,
-        23,
-        "산정천문대 의령 한우산 별빛전망대"
-      ],
-      "i18n": {
-        "의령 한우산 별빛전망대": "Uiryeong Hanusan Starlight Observatory",
-        "경남 의령군": "Uiryeong, Gyeongnam"
       }
     }
   ]

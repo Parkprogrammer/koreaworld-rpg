@@ -1,0 +1,19 @@
+{
+  "id": "tech-ulsan-techno",
+  "kind": "landmark",
+  "name": "Ulsan Techno Industrial Complex (울산 테크노산업단지)",
+  "files": [
+    "models/heroes/tech-ulsan-techno.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.29694,
+    35.512606
+  ],
+  "notes": "Research campus block in the Ulsan Techno industrial complex, on the C shaped plan with a lecture hall wedge mapped in OpenStreetMap (ODbL) near 35.5126, 129.2969, about 270 m south of the old point. Five floors, facade, entrance, roof units and colours are estimated."
+}

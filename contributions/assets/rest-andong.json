@@ -1,0 +1,19 @@
+{
+  "id": "rest-andong",
+  "kind": "landmark",
+  "name": "Andong Service Area (안동휴게소)",
+  "files": [
+    "models/heroes/rest-andong.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.64197,
+    36.55324
+  ],
+  "notes": "Busan-bound side of the Jungang Expressway, moved about 6 km to the 70.5 by 30.5 m hall mapped in OpenStreetMap (ODbL) beside the rest area shop and fuel points. The eaves height of about 4.5 m is from the map. The tile-roofed look after an Andong gentry house, facades, colours and fittings are estimated."
+}

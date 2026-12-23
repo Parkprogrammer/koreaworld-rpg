@@ -1,0 +1,19 @@
+{
+  "id": "rest-gyeongju",
+  "kind": "landmark",
+  "name": "Gyeongju Service Area (경주휴게소)",
+  "files": [
+    "models/heroes/rest-gyeongju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.192631,
+    35.7237
+  ],
+  "notes": "Busan-bound side of the Gyeongbu Expressway, moved about 3.9 km to the site whose ramps, service lane and fuel station are in OpenStreetMap (ODbL); Busan-bound only: https://wiki.aaroads.com/wiki/Gyeongbu_Expressway . The main hall is missing from the map: its place within the site, size and tile-roofed look are estimated."
+}

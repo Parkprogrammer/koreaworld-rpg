@@ -50,7 +50,8 @@
     }
   ],
   "own": {
-    "cave-uljin-seongnyugul": "natural-cave-entry"
+    "cave-uljin-seongnyugul": "natural-cave-entry",
+    "waterfall-cheongsong-yongchu": "waterfall-deck"
   },
   "landmarks": [
     {
@@ -961,63 +962,6 @@
       "i18n": {
         "철원 직탕폭포 전망대": "Cheorwon Jiktang Waterfall Observatory",
         "강원 철원군": "Cheorwon, Gangwon"
-      }
-    },
-    {
-      "category": "caves-waterfalls",
-      "variant": "waterfall-deck",
-      "hero": {
-        "id": "waterfall-cheongsong-yongchu",
-        "name": "청송 주왕산 용추폭포 입구",
-        "gu": "경북 청송군",
-        "lat": 36.39416,
-        "lon": 129.16537,
-        "h": 10.5,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 503.75,
-      "meta": {
-        "id": "waterfall-cheongsong-yongchu",
-        "r": 21,
-        "far": false,
-        "near": 1200,
-        "pre": 240,
-        "ev": 480,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.15,
-        "glb": "models/heroes/shared-kr-waterfall-deck.glb",
-        "ry": -0.5,
-        "scale": 1,
-        "coll": [
-          [
-            5,
-            12.5,
-            -6.5,
-            1,
-            10.5
-          ],
-          [
-            -13.5,
-            -7.5,
-            2.5,
-            8,
-            4.8
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.39416,
-        129.16537,
-        22,
-        "동굴 폭포 청송 주왕산 용추폭포 입구"
-      ],
-      "i18n": {
-        "청송 주왕산 용추폭포 입구": "Cheongsong Juwangsan Yongchu Waterfall Entrance",
-        "경북 청송군": "Cheongsong, Gyeongbuk"
       }
     },
     {

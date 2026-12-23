@@ -54,7 +54,8 @@
     "fport-namhae-mijo": "pier",
     "fport-pohang-guryongpo": "auction",
     "fport-uljin-jukbyeon": "auction",
-    "fport-yeongdeok-ganggu": "plaza"
+    "fport-yeongdeok-ganggu": "plaza",
+    "fport-geoje-jisepo": "pier"
   },
   "landmarks": [
     {
@@ -190,70 +191,6 @@
       "i18n": {
         "강릉 주문진항": "Gangneung Jumunjin Port",
         "강원 강릉시": "Gangneung, Gangwon"
-      }
-    },
-    {
-      "category": "fishing-port",
-      "variant": "pier",
-      "hero": {
-        "id": "fport-geoje-jisepo",
-        "name": "거제 지세포항",
-        "gu": "경남 거제시",
-        "lat": 34.83162,
-        "lon": 128.70329,
-        "h": 8.8,
-        "exclusionRadius": 20,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 3,
-      "meta": {
-        "id": "fport-geoje-jisepo",
-        "r": 24,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.2,
-        "glb": "models/heroes/shared-kr-fishing-port-pier.glb",
-        "ry": 2.15,
-        "scale": 1,
-        "coll": [
-          [
-            -12.5,
-            -3.5,
-            -7.5,
-            1.5,
-            8.8
-          ],
-          [
-            6,
-            14,
-            -10.5,
-            -5.5,
-            4.4
-          ],
-          [
-            9.5,
-            15.5,
-            2,
-            11,
-            3.8
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.83162,
-        128.70329,
-        22,
-        "어촌포구 거제 지세포항"
-      ],
-      "i18n": {
-        "거제 지세포항": "Geoje Jisepo Port",
-        "경남 거제시": "Geoje, Gyeongnam"
       }
     },
     {

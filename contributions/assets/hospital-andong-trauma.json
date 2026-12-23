@@ -1,0 +1,19 @@
+{
+  "id": "hospital-andong-trauma",
+  "kind": "landmark",
+  "name": "Andong Regional Emergency Medical Center (안동권역응급의료센터)",
+  "files": [
+    "models/heroes/hospital-andong-trauma.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.7011227,
+    36.5466621
+  ],
+  "notes": "Moved about 2 km south from an apartment block to the hospital building in Susang-dong that holds the regional emergency centre; outline of 72.6 by 75 m and about 54 m of height from OpenStreetMap and open building data (ODbL). Fourteen floors with the helicopter pad on top follow an unchecked wiki article; podium, ward blocks, windows, colours, entrances and pad size are estimated."
+}

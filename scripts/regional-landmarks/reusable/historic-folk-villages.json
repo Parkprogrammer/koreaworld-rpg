@@ -56,7 +56,8 @@
     "folk-dalseong-nampyeong-mun": "yangban-gotaek",
     "folk-sancheong-namsa-yedamchon": "folk-village-cluster",
     "folk-seongju-hangae-village": "folk-village-cluster",
-    "folk-yeongdeok-goesi-village": "scholar-house"
+    "folk-yeongdeok-goesi-village": "scholar-house",
+    "folk-hamyang-gaepyeong-village": "folk-village-cluster"
   },
   "landmarks": [
     {
@@ -369,84 +370,6 @@
       "i18n": {
         "구례 운조루 고택": "Gurye Unjoru Historic House",
         "전남 구례군": "Gurye, Jeonnam"
-      }
-    },
-    {
-      "category": "historic-folk-villages",
-      "variant": "folk-village-cluster",
-      "hero": {
-        "id": "folk-hamyang-gaepyeong-village",
-        "name": "함양 개평한옥마을",
-        "gu": "경남 함양군",
-        "lat": 35.566302,
-        "lon": 127.768314,
-        "h": 10.09,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 171.91,
-      "meta": {
-        "id": "folk-hamyang-gaepyeong-village",
-        "r": 31,
-        "far": false,
-        "near": 1550,
-        "pre": 310,
-        "ev": 620,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.22,
-        "glb": "models/heroes/shared-kr-folk-village-cluster.glb",
-        "ry": 0.1,
-        "scale": 1,
-        "coll": [
-          [
-            -7.5,
-            7.5,
-            -13.5,
-            -5,
-            6.9
-          ],
-          [
-            -18.3,
-            -9.5,
-            -1.6,
-            8.4,
-            5.2
-          ],
-          [
-            9.5,
-            18.3,
-            -2.6,
-            7.4,
-            5.2
-          ],
-          [
-            -14.5,
-            -9.7,
-            -11.5,
-            -7.5,
-            1.8
-          ],
-          [
-            -1.5,
-            1.9,
-            2.1,
-            5.5,
-            10.09
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.566302,
-        127.768314,
-        30,
-        "민속마을 함양 개평한옥마을"
-      ],
-      "i18n": {
-        "함양 개평한옥마을": "Hamyang Gaepyeong Hanok Village",
-        "경남 함양군": "Hamyang, Gyeongnam"
       }
     },
     {

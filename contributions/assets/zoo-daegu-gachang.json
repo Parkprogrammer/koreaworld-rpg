@@ -1,0 +1,19 @@
+{
+  "id": "zoo-daegu-gachang",
+  "kind": "landmark",
+  "name": "Daegu Gachang Eco Zoo (대구 가창 생태동물원)",
+  "files": [
+    "models/heroes/zoo-daegu-gachang.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.635428,
+    35.788094
+  ],
+  "notes": "Indoor zoo in a large glass house at 891 Gachang-ro: https://www.ktriptips.com/kor/tourspot/2756646. The plan is a 73.5 by 30.5 m OpenStreetMap footprint (ODbL) on the site, which is assumed to be the glass house. Its arched section, height, lobby and colours are estimated."
+}

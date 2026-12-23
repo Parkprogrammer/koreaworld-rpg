@@ -1,0 +1,19 @@
+{
+  "id": "zoo-jinju-jinyangho",
+  "kind": "landmark",
+  "name": "Jinju Jinyangho Zoo (진주 진양호 동물원)",
+  "files": [
+    "models/heroes/zoo-jinju-jinyangho.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.037077,
+    35.174186
+  ],
+  "notes": "The site is taken from the published address and map point of the zoo, https://xn--ok0b236bp0a.com/place/11661, with roads from OpenStreetMap (ODbL). The gate, cages, aviary, all sizes and colours are estimated."
+}

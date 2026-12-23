@@ -1,0 +1,19 @@
+{
+  "id": "toll-andong-ic",
+  "kind": "landmark",
+  "name": "Seoandong Tollgate (서안동영업소)",
+  "files": [
+    "models/heroes/toll-andong-ic.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    128.621289,
+    36.588415
+  ],
+  "notes": "Canopy plan and place from OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), moved to the mapped interchange. Roof curve, timber colour, height, posts and island places are estimated."
+}

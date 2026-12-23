@@ -54,7 +54,9 @@
     "eco-goseong-dinosaur": "eco-dome",
     "aqua-uljin-ocean-science": "marine-aquarium",
     "eco-changnyeong-upo": "eco-dome",
-    "eco-ulsan-grandpark": "eco-dome"
+    "eco-ulsan-grandpark": "eco-dome",
+    "zoo-daegu-gachang": "regional-zoo-gate",
+    "zoo-jinju-jinyangho": "regional-zoo-gate"
   },
   "landmarks": [
     {
@@ -360,77 +362,6 @@
       "category": "eco-aquarium-zoo",
       "variant": "regional-zoo-gate",
       "hero": {
-        "id": "zoo-daegu-gachang",
-        "name": "대구 가창 생태동물원",
-        "gu": "대구 달성군",
-        "lat": 35.7897,
-        "lon": 128.6366,
-        "h": 11.26,
-        "exclusionRadius": 22,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 116.46,
-      "meta": {
-        "id": "zoo-daegu-gachang",
-        "r": 23,
-        "far": false,
-        "near": 1300,
-        "pre": 260,
-        "ev": 520,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.2,
-        "glb": "models/heroes/shared-kr-regional-zoo-gate.glb",
-        "ry": 0.1,
-        "scale": 0.98,
-        "coll": [
-          [
-            -15.19,
-            -5.39,
-            -4.9,
-            3.92,
-            8.33
-          ],
-          [
-            5.39,
-            15.19,
-            -4.9,
-            3.92,
-            8.33
-          ],
-          [
-            -11.76,
-            -10.29,
-            -10.29,
-            -8.33,
-            4.12
-          ],
-          [
-            10.29,
-            11.76,
-            -10.29,
-            -8.33,
-            4.12
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.7897,
-        128.6366,
-        24,
-        "생태관 동물원 대구 가창 생태동물원"
-      ],
-      "i18n": {
-        "대구 가창 생태동물원": "Daegu Gachang Eco Zoo",
-        "대구 달성군": "Dalseong, Daegu"
-      }
-    },
-    {
-      "category": "eco-aquarium-zoo",
-      "variant": "regional-zoo-gate",
-      "hero": {
         "id": "zoo-daejeon-bomunsan",
         "name": "대전 보문산 동물원 광장",
         "gu": "대전 중구",
@@ -709,77 +640,6 @@
       "i18n": {
         "청주 동물원": "Cheongju Zoo",
         "충북 청주시": "Cheongju, Chungbuk"
-      }
-    },
-    {
-      "category": "eco-aquarium-zoo",
-      "variant": "regional-zoo-gate",
-      "hero": {
-        "id": "zoo-jinju-jinyangho",
-        "name": "진주 진양호 동물원",
-        "gu": "경남 진주시",
-        "lat": 35.17394,
-        "lon": 128.03541,
-        "h": 11.03,
-        "exclusionRadius": 22,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 86.44,
-      "meta": {
-        "id": "zoo-jinju-jinyangho",
-        "r": 23,
-        "far": false,
-        "near": 1300,
-        "pre": 260,
-        "ev": 520,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.2,
-        "glb": "models/heroes/shared-kr-regional-zoo-gate.glb",
-        "ry": 0.6,
-        "scale": 0.96,
-        "coll": [
-          [
-            -14.88,
-            -5.28,
-            -4.8,
-            3.84,
-            8.16
-          ],
-          [
-            5.28,
-            14.88,
-            -4.8,
-            3.84,
-            8.16
-          ],
-          [
-            -11.52,
-            -10.08,
-            -10.08,
-            -8.16,
-            4.03
-          ],
-          [
-            10.08,
-            11.52,
-            -10.08,
-            -8.16,
-            4.03
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.17394,
-        128.03541,
-        24,
-        "생태관 동물원 진주 진양호 동물원"
-      ],
-      "i18n": {
-        "진주 진양호 동물원": "Jinju Jinyangho Zoo",
-        "경남 진주시": "Jinju, Gyeongnam"
       }
     },
     {
