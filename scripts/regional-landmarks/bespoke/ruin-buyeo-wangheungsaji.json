@@ -60,7 +60,15 @@
   "approxDims": true,
   "glb": "models/heroes/ruin-buyeo-wangheungsaji.glb",
   "ry": 0.2,
-  "coll": [],
+  "coll": [
+   [
+    5.7,
+    8.3,
+    13.86,
+    14.14,
+    1.6
+   ]
+  ],
   "yOff": 0
  },
  "treeClear": [

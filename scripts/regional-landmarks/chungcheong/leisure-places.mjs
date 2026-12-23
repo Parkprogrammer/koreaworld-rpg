@@ -1,6 +1,6 @@
 // Leisure places in Chungnam and Chungbuk, set on the real site found in satellite imagery and compared with photographs.
 // Run: node scripts/regional-landmarks/chungcheong/leisure-places.mjs [id ...]
-import { createHeritageBuilder, latLonToXZ, addKoreanPine, addZelkovaTree, addCherryTree } from '../../lib/heritage-park-kit.mjs';
+import { createHeritageBuilder, latLonToXZ, addKoreanPine, addZelkovaTree } from '../../lib/heritage-park-kit.mjs';
 import { WALL, GLASS, LIT, rect, flat, prism, pane, rib, wallFrame, tube, lathe, letters, toWorld, groundAt, finishSite } from '../../lib/modern-kit.mjs';
 
 const only = process.argv.slice(2), sites = {};
@@ -199,7 +199,7 @@ sites['rural-taean-herb'] = async () => {
     notes: 'Moved about 3 km to the real garden south of the pond at Uun-gil in Nam-myeon (address listed at https://www.ktriptips.com/kor/tourspot/630806; the exact plot was found in satellite imagery). Position, size and heading of the four orange-roofed houses, the dark-roofed hall, the green tunnel, the garden cut like a cake and the main path compared with satellite imagery. Cake garden and guest houses with second floor terraces are described at https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=c92a9dc1-2c91-4cbe-83bf-4652aa710927 and rem_detail.do?cotid=b7c8f6d0-e93f-49c5-be5a-24968768fa01. Gate (ivy hedge, green name letters, stone booth, blue awning, map board, green fence) compared with the public photograph at https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=aacc3e72-a74e-4f21-8b26-9e036b097ae9. Estimates: the spot of the gate at the road end of the path, all heights, fronts, wall colours and windows of the houses, hall and tunnel, kinds and colours of herbs, the basin, trees. The lookout tower on the Wind Hill is left out because no photograph of it was found.' });
 };
 
-// Suanbo foot bath path: the open foot bath hall on the stream bank, a long basin under a slatted roof, cherry trees and the stepped stone bank.
+// Suanbo foot bath path: the open foot bath hall on the stream bank, a long basin under a slatted roof and the stepped stone bank.
 // Local x runs along the path (north), +z looks west to the stream.
 sites['spa-chungju-suanbo'] = async () => {
   const b = builder(83), lat = 36.845341, lon = 127.989033, ry = -PI / 2 - .2, town = false;
@@ -240,7 +240,7 @@ sites['spa-chungju-suanbo'] = async () => {
     const x = -19.4 + i * 1.5 + (r % 2) * .7, z = 6.4 + r * 1.15, h = g(x, z), w = .66 + b.rng() * .12, t = .5 + b.rng() * .22, c = ['#c2b9a6', '#aea595', '#d0c7b5', '#b59f86', '#9c958a'][Math.floor(b.rng() * 5)], d = .5 + b.rng() * .1;
     prism(b, [[x - w, z - d * .8], [x - w * .6, z - d], [x + w * .8, z - d * .9], [x + w, z + d * .5], [x + w * .5, z + d], [x - w * .8, z + d * .8]], h - 1.3, h + t, c);
   }
-  for (const [x, z, s] of [[-17, 4.6, 1.1], [-10.5, 4.9, 1.2], [6.6, 4.9, 1.1], [17, 4.6, 1.1], [-13.5, -8.4, 1.15], [3, -8.8, 1.1]]) addCherryTree(b, { x, z, y: g(x, z) - .2, scale: s, seed: round(x * 5 + 300), detail: 'low' });
+  // The cherry trees along the bank are left to the season: a model cannot shed its blossom.
   await finishSite(b, { id: 'spa-chungju-suanbo', clear: 0, name: '충주 수안보온천 족욕공원', en: 'Suanbo Hot Spring Foot Bath Path, Chungju', gu: '충북 충주시', enGu: 'Chungju, Chungbuk', lat, lon, ry, town, maxTris: 9000,
     footprint: [[-21, -10], [8, -10], [21, -3], [21, 9.6], [-21, 9.6]],
     coll: [...[[-6.45, -4.6, 2.4, 2.6], [4.6, 6.45, 2.4, 2.6], [-6.45, -4.9, -2.6, -2.4], [-4.5, -2.2, -2.6, -2.4], [2.2, 4.5, -2.6, -2.4], [6.3, 6.5, -1.2, 1.1]].map(([a, c, d, e]) => [a * SX, c * SX, d, e, y + 3]), [9.1, 11.7, .4, 3, g(10.4, 1.7) + 2.8]],

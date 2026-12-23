@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHeritageBuilder, addBox } from '../../lib/heritage-park-kit.mjs';
-import { WALL, GLASS, LIT, rect, ellipse, outward, inset, flat, prism, parapet, windows, windowsAll, wallFrame, pane, rib, lathe, dome, tube, sheet, letters, stairs, flagpole, toWorld, finishSite } from '../../lib/modern-kit.mjs';
+import { WALL, GLASS, LIT, rect, ellipse, outward, inset, flat, prism, parapet, windows, windowsAll, wallFrame, pane, rib, lathe, dome, tube, sheet, letters, stairs, flagpole, toWorld, farBox, finishSite } from '../../lib/modern-kit.mjs';
 import { farFrom } from './far-from.mjs';
 
 const only = process.argv.slice(2), sites = {}, gu = '대전 유성구', enGu = 'Yuseong-gu, Daejeon';
@@ -80,6 +80,7 @@ sites['daejeon-hanbit-tower'] = async () => {
   // a row of windows under the first setback
   for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 2 * PI, d = .115; if (abs(a - F) < .3) continue; const P = (e, y) => ring(on(0)(y) + .12, a + e, y); b.pushQuad(i % 3 ? GLASS : LIT, P(d, 56.4), P(-d, 56.4), P(-d, 57.9), P(d, 57.9), '#475a5c'); }
   await finishSite(b, { id: 'daejeon-hanbit-tower', name: '대전 한빛탑', en: 'Daejeon Hanbit Tower', gu, enGu, lat: 36.376623, lon: 127.388066, ry: 0, night: 1.1,
+    farShapes: [farBox(0, 0, 13, 13, -2, 44, '#c3b49c'), farBox(0, 0, 25, 25, 41, 6, '#aab0b2'), farBox(0, 0, 7, 7, 47, 24, '#c9c4b8'), farBox(0, 0, 3, 3, 71, 21, '#d3d2cc')],
     footprint: ellipse(0, 0, 23.6, 23.6, 16), coll: [{ pts: ellipse(0, 0, 9.9, 9.9, 12).flat(), h: 38 }],
     notes: 'Documented: 93 m high, shaped after a Silla stone observatory, base of 1,993 granite blocks, middle observation platform reached by lift (https://aroundus.com/p/8338306-hanbit-tower, https://coord.info/WM531N, https://en.wikipedia.org/wiki/Expo_%2793). Fronts compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=c1e3c24f-69c8-4d46-9b86-20b2bb8fd58e), which confirm the broad tapering stone shaft, the stepped recess with a strip of red glass, the ring with windows between white ribs and two portholes, and an upright spire in setback tiers. Position compared with satellite imagery: tip, ring and plaza centre lie on one line there, so the lean seen from above is only the slant of the view and the foot stands in the middle of the plaza, as mapped. Ring 32 m across. Estimated: level of the ring (44 m), radii and tier heights, block count shown, back of the shaft, doors, colours and night lighting. No imagery or logos.' });
   farFrom('daejeon-hanbit-tower', 230);
