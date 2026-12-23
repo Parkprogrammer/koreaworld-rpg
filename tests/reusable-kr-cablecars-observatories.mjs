@@ -161,8 +161,8 @@ assert.equal(catalog.testFile, 'tests/reusable-kr-cablecars-observatories.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'cablecars-observatories.json: landmarks must be an array');
 assert.equal(
   catalog.landmarks.length + own.length,
-  18,
-  `cablecars-observatories.json: expected 18 sites, got ${catalog.landmarks.length}`
+  17,
+  `cablecars-observatories.json: expected 17 sites, got ${catalog.landmarks.length}`
 );
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
@@ -274,7 +274,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 }
 
 assert.equal(variantCounts.mountain, 7, `expected 7 mountain cablecars, got ${variantCounts.mountain}`);
-assert.equal(variantCounts.marine, 5, `expected 5 marine cablecars, got ${variantCounts.marine}`);
+assert.equal(variantCounts.marine, 4, `expected 4 marine cablecars, got ${variantCounts.marine}`);
 assert.equal(variantCounts.observatory, 6, `expected 6 sky observatories, got ${variantCounts.observatory}`);
 
 // 3) Conditional post-integration verification when merged into public/data/*.json and public/i18n/en.json.

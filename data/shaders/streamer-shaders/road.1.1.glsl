@@ -210,7 +210,7 @@ if(vColor.g<-.45)discard;\
 float code=floor(rdDet+.5),flg=mod(code,16.),ow=step(.5,mod(flg,2.)),isBus=step(.5,mod(floor(flg*.5),2.)),isRbt=step(.5,mod(floor(flg*.25),2.)),isExp=step(.5,floor(flg*.125)),fullW=floor(code/16.)*.1,narrow=max(0.,64.*(rdDet-code-.375)),hw=fullW-.5*narrow,ac=vRdUv.x*5.*(hw/fullW),al=vRdUv.y*5.,aa=rdAa,absA=abs(ac),jDist=vColor.g*24.-6.;
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
-  float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
+  float stationMix=NUM_SPOT_LIGHTS>0?S(300.,430.,distanceToEye):uTrace>1.5?S(38.,93.,distanceToEye):1.;
   vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){
@@ -459,6 +459,12 @@ float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
 if(poreMix>.001){
   SurfaceSample pores=groundScan(vec2(1.,0.),stPos,stDx,stDy,sight,.92);
   walkSlope=pores.slope*poreMix;
+  if(uTrace>1.5){
+    // Recessed joints retain dirt after the paving faces have worn clean.
+    float joint=1.-S(-.33,-.035,walkHeight);
+    vec3 paving=mix(vec3(.91,.935,.96),vec3(.56,.53,.49),joint);
+    diffuseColor.rgb*=mix(vec3(1.),paving,poreMix);
+  }
   diffuseColor.rgb*=mix(vec3(1.),clamp(pores.tint,.56,1.4),.86*poreMix);
 }
 // Pigment wears off the peaks of the aggregate. Lock pits and scuffs to
@@ -492,6 +498,20 @@ if(uTrace>1.5 && rdFw<.14 && vR01N.y>.85){
     rdPud=clamp(rdPud+uWet*stNear*(.37*(splotch-.5)+.25*scar),0.,1.);
     rdRough-=.13*scar;
   }
+}
+// Bitumen between the aggregate stays dark. Abrasion exposes mineral
+// faces on the wheel paths. The same filtered grain drives colour and relief.
+if(uTrace>1.5 && stRoad>.001 && rdAsp>.1){
+  float asphalt=clamp(stRoad*(1.-coat)*(1.-rdSn),0.,1.);
+  float exposed=S(-.11,.16,stGrain+.31*roadScan.z);
+  float binder=(1.-exposed)*stNear*(1.-.36*rdWt);
+  float scrub=rdWt*(.05+.12*exposed)*stNear;
+  vec3 stone=vec3(.64,.704,.795)*(.93+.14*mac+scrub-.24*binder);
+  // Night pools and wet patches already absorb some of the skylight.
+  float dry=1.-max(.58*rdWet,.55*uNight);
+  diffuseColor.rgb*=mix(vec3(1.),stone,asphalt*dry);
+  // Water collects between the stones before it covers the high points.
+  rdPud=clamp(rdPud+uWet*asphalt*(.22*binder+.14*rdWt),0.,1.);
 }
 float rdWater=0.;
 vec2 rdRing=vec2(0.);

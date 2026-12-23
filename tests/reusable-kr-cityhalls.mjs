@@ -133,7 +133,7 @@ const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-cityhalls');
 assert.equal(catalog.testFile, 'tests/reusable-kr-cityhalls.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'cityhalls.json: landmarks must be an array');
-assert.equal(catalog.landmarks.length + own.length, 20, `cityhalls.json: expected 20 sites, got ${catalog.landmarks.length}`);
+assert.equal(catalog.landmarks.length + own.length, 19, `cityhalls.json: expected 19 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -238,7 +238,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
   }
 }
 
-assert.equal(variantCounts.metro, 8, `expected 8 metro city halls, got ${variantCounts.metro}`);
+assert.equal(variantCounts.metro, 7, `expected 7 metro city halls, got ${variantCounts.metro}`);
 assert.equal(variantCounts.province, 8, `expected 8 provincial offices, got ${variantCounts.province}`);
 assert.equal(variantCounts.municipal, 4, `expected 4 municipal city halls, got ${variantCounts.municipal}`);
 

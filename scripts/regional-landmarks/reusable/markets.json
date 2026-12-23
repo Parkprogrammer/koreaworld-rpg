@@ -78,7 +78,6 @@
     "강원 속초시": "Sokcho, Gangwon",
     "청주 육거리종합시장": "Cheongju Yukgeori Traditional Market",
     "충북 청주시": "Cheongju, Chungbuk",
-    "전주 남부시장": "Jeonju Nambu Market",
     "전북 전주시": "Jeonju, Jeonbuk",
     "순천 웃장 전통시장": "Suncheon Utjang Traditional Market",
     "전남 순천시": "Suncheon, Jeonnam",
@@ -90,17 +89,8 @@
     "경북 포항시": "Pohang, Gyeongbuk",
     "통영 중앙전통시장": "Tongyeong Jungang Market",
     "경남 통영시": "Tongyeong, Gyeongnam",
-    "제주 동문재래시장": "Jeju Dongmun Traditional Market",
-    "제주 제주시": "Jeju City, Jeju",
     "서귀포 매일올레시장": "Seogwipo Maeil Olle Market",
     "제주 서귀포시": "Seogwipo, Jeju"
-  },
-  "own": {
-    "busan-gukje-market": "arcade",
-    "busan-jagalchi-market": "seafood",
-    "daegu-seomun-market": "arcade",
-    "pohang-jukdo-market": "seafood",
-    "tongyeong-jungang-market": "seafood"
   },
   "landmarks": [
     {
@@ -834,62 +824,6 @@
     {
       "variant": "hanok-gate",
       "hero": {
-        "id": "jeonju-nambu-market",
-        "name": "전주 남부시장",
-        "gu": "전북 전주시",
-        "lat": 35.8106,
-        "lon": 127.1476,
-        "h": 10.07,
-        "exclusionRadius": 13,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 47,
-      "meta": {
-        "id": "jeonju-nambu-market",
-        "r": 14,
-        "far": false,
-        "near": 1100,
-        "pre": 260,
-        "ev": 520,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.35,
-        "glb": "models/heroes/shared-kr-market-hanok-gate.glb",
-        "ry": 0.08,
-        "scale": 1.06,
-        "coll": [
-          [
-            -9.12,
-            -3.76,
-            -6.57,
-            4.35,
-            9.01
-          ],
-          [
-            3.76,
-            9.12,
-            -6.57,
-            4.35,
-            9.01
-          ]
-        ],
-        "yOff": -1
-      },
-      "treeClear": [
-        35.8106,
-        127.1476,
-        14,
-        "전통시장 전주 남부시장"
-      ],
-      "i18n": {
-        "전주 남부시장": "Jeonju Nambu Market",
-        "전북 전주시": "Jeonju, Jeonbuk"
-      }
-    },
-    {
-      "variant": "hanok-gate",
-      "hero": {
         "id": "suncheon-utjang-market",
         "name": "순천 웃장 전통시장",
         "gu": "전남 순천시",
@@ -1056,62 +990,6 @@
       }
     },
     {
-      "variant": "seafood",
-      "hero": {
-        "id": "jeju-dongmun-market",
-        "name": "제주 동문재래시장",
-        "gu": "제주 제주시",
-        "lat": 33.51225,
-        "lon": 126.52825,
-        "h": 9.45,
-        "exclusionRadius": 13,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 11.12,
-      "meta": {
-        "id": "jeju-dongmun-market",
-        "r": 14,
-        "far": false,
-        "near": 1100,
-        "pre": 260,
-        "ev": 520,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.4,
-        "glb": "models/heroes/shared-kr-market-seafood.glb",
-        "ry": 0.56,
-        "scale": 1.05,
-        "coll": [
-          [
-            -9.13,
-            -3.83,
-            -7.04,
-            4.73,
-            8.61
-          ],
-          [
-            3.83,
-            9.13,
-            -7.04,
-            4.73,
-            8.61
-          ]
-        ],
-        "yOff": -1
-      },
-      "treeClear": [
-        33.51225,
-        126.52825,
-        14,
-        "전통시장 제주 동문재래시장"
-      ],
-      "i18n": {
-        "제주 동문재래시장": "Jeju Dongmun Traditional Market",
-        "제주 제주시": "Jeju City, Jeju"
-      }
-    },
-    {
       "variant": "arcade",
       "hero": {
         "id": "seogwipo-olle-market",
@@ -1167,5 +1045,12 @@
         "제주 서귀포시": "Seogwipo, Jeju"
       }
     }
-  ]
+  ],
+  "own": {
+    "busan-gukje-market": "arcade",
+    "busan-jagalchi-market": "seafood",
+    "daegu-seomun-market": "arcade",
+    "pohang-jukdo-market": "seafood",
+    "tongyeong-jungang-market": "seafood"
+  }
 }
