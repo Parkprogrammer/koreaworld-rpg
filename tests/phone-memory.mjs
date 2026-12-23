@@ -176,8 +176,16 @@ try {
     for (let i = 3; i < pix.length; i += 4) pix[i] = 255;
     props.set(walls, { __webglTexture: gl.createTexture() }); gl.bindTexture(A, props.get(walls).__webglTexture); gl.texStorage3D(A, 8, gl.RGBA8, 128, 128, 2); gl.texSubImage3D(A, 0, 0, 0, 0, 128, 128, 2, gl.RGBA, gl.UNSIGNED_BYTE, pix); gl.generateMipmap(A);
     const stacked = await stats.stack(walls); gl.bindTexture(A, props.get(walls).__webglTexture); const format = gl.getTexParameter(A, gl.TEXTURE_IMMUTABLE_LEVELS);
+    // The blocks as bytes: sent level by level they must give the same texture as the packed one.
+    const encoder = M.createEncoder(gl, { bc7 }), plain = { name: 'plain', colorSpace: 'srgb' }, twin = { size: [128, 128] };
+    while (!encoder.ready()) await new Promise(r => setTimeout(r, 20));
+    upload(plain, 128, 128, (x, y) => [x, y, 90, 255]); up.length = 0;
+    const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
+    e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
+    e.levels.forEach((l, i) => gl.compressedTexImage2D(T, i, encoder.format(true), l.width, l.height, 0, l.data));
+    const bytes = [encoder.name, e.levels.length, ...[0, 2, 4].map(l => off(level(plain, l, 128 >> l, 128 >> l), level(twin, l, 128 >> l, 128 >> l)))];
     stats.stop();
-    return { cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+    return { bytes, cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
   }, bc7);
   if (!out) console.log(`[SKIP] texture packer: no ${bc7 ? 'BC7' : 'ASTC'} here`);
   else {
@@ -186,6 +194,7 @@ try {
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
     assert.ok(out.cells.slice(0, 9).every((e, l) => e < (l < 5 ? 5 : 14)), 'cells drawn into a packed sheet: ' + out.cells); assert.deepEqual(out.cells.slice(9), [false, true]);
+    assert.deepEqual(out.bytes.slice(0, 2), [bc7 ? 'bc7-rgba' : 'astc-4x4', 8]); assert.ok(out.bytes.slice(2).every(x => x < 2), 'blocks as bytes: ' + out.bytes);
     assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
     assert.ok(out.after[4] < 1.5, 'encoded in turns: ' + out.after[4]);

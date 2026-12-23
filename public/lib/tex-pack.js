@@ -311,6 +311,7 @@ export function createEncoder(gl, { bc7 = false, clean = () => {} } = {}) {
   // into: [array texture, layer] takes the blocks there and leaves the texture itself as it is.
   // or [texture, x, y]: takes them there at that place, for as many levels as the place is a whole number of blocks.
   // or 'new': puts them into a texture of their own, for a texture whose storage cannot change.
+  // or 'bytes': leaves them in .levels as [{ width, height, data }], for a renderer with a card context of its own (WebGPU).
   // skip: so many of the finest levels are left out, and the texture gets the size of the next one.
   function encode(tex, w, h, levels, srgb, into, skip = 0) {
     setup(); state();
@@ -370,6 +371,11 @@ export function createEncoder(gl, { bc7 = false, clean = () => {} } = {}) {
       for (let l = 0; l < levels; l++) { const [a, b, bw, bh] = dims[l], at = blocks(l); gl.compressedTexSubImage2D(T2, to ? to[l] : l, x >> l, y >> l, a, b, srgb ? FORM_S : FORM, bw * bh * 16, at); }
       gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
     };
+    const bytesOf = () => {
+      const all = parts.map(({ buf, rows }) => { const d = new Uint8Array(W * rows * 16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); return d; });
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      return dims.map(([width, height, bw, bh, first], l) => ({ width, height, data: all[l ? 1 : 0].subarray(first * 16, (first + bw * bh) * 16) }));
+    };
     const layer = () => {
       const T = gl.TEXTURE_2D_ARRAY;
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, into[0]);
@@ -396,13 +402,13 @@ export function createEncoder(gl, { bc7 = false, clean = () => {} } = {}) {
           trusted = e < Math.min(limit, 1) * 8 + 1e-3; this.check = e;
           if (!trusted) { free(); throw new Error('texture encoder: this card reads the blocks differently (' + e.toExponential(1) + ')'); }
         }
-        if (ok) into === 'new' ? put(this.tex = gl.createTexture()) : !into ? put(tex) : into.length > 2 ? place(into) : layer();
+        if (ok) into === 'bytes' ? this.levels = bytesOf() : into === 'new' ? put(this.tex = gl.createTexture()) : !into ? put(tex) : into.length > 2 ? place(into) : layer();
         free(); this.error = error;
         return ok;
       },
     };
   }
-  return { encode, ready, format: srgb => srgb ? FORM_S : FORM };
+  return { encode, ready, name: bptc ? 'bc7-rgba' : 'astc-4x4', format: srgb => srgb ? FORM_S : FORM };
 }
 
 // Follows three's uploads (globalThis.__koopTexUp, filled by the build patch) and packs each texture once it has been left
