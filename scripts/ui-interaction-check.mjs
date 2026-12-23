@@ -22,7 +22,7 @@ export async function checkWalk(page, touch) {
 
 // Tap the real toolbar entries in their shared PC / touch order, not a game API.
 export async function checkScreens(page, touch, sample) {
-  const tools = page.locator((touch ? '#mb-top' : '#topbar') + ' > .explore-tool');
+  const tools = page.locator((touch ? '#mb-top' : '#topbar') + ' > .explore-tool:not(#car-btn)'); // 25차: 데스크톱만 있는 차 단추는 순서에서 뺀다
   const press = locator => touch ? locator.tap({ timeout: 45000 }) : locator.click({ timeout: 45000 });
   const screens = [
     ['life', '#life-win .lf-x'], ['people', '#npc-drawer #ni-close'],
