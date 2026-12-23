@@ -5,6 +5,15 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import * as NS from '../src/three-ns.js';
 import { sculpt, naturePool, CAP } from '../public/nature/kit.js';
+import { strip } from '../public/nature/index.js';
+import { createSolids } from '../public/traffic-ext/moving-solids.js';
+
+// a crossing is one unbroken way: a floor at every 10 cm from bank to bank, above the water, in steps a person can take, and nothing beside it
+function crossing(s, ways) {
+  assert.equal(ways.length, 1, s.k); const reg = createSolids(), [x, z, y, yaw, P, hw, rail] = ways[0], fx = Math.cos(yaw), fz = -Math.sin(yaw), top = (t, v = 0) => reg.top(x + fx * t - fz * v, z + fz * t + fx * v, 1e9);
+  for (const { t, parts } of strip(P, hw, rail)) reg.move(reg.add(parts), x + fx * t, y, z + fz * t, fx, fz);
+  let last = null; for (let t = 0; t <= s.L; t += .1) { const h = top(t), w = s.w[Math.round(t) + 8]; assert.ok(Number.isFinite(h), `${s.k}: hole at ${t}`); if (w != null) assert.ok(h > y + w / 100 + .1, `${s.k}: under water at ${t}`); if (last != null) assert.ok(Math.abs(h - last) < .3, `${s.k}: step at ${t}`); last = h; assert.equal(top(t, hw + .3), -Infinity); }
+}
 
 const only = process.argv[2], dir = new URL('../public/nature/', import.meta.url), J = f => JSON.parse(fs.readFileSync(new URL('../public/data/' + f, import.meta.url)));
 const { origin: O } = JSON.parse(fs.readFileSync(new URL('../public/chunks/manifest.json', import.meta.url)));
@@ -30,10 +39,10 @@ for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index)\.js$/.test(f) && 
   for (let x = -14000; x <= 14000; x += 700) for (let z = -15500; z <= 15500; z += 700) for (const s of m.sites(data, x, z, 500, env)) { const o = seen.get(s.k); if (o) assert.ok(o.x === s.x && o.z === s.z, `${f} ${s.k} moved`); seen.set(s.k, s); }
   let max = 0, n = 0, step = Math.max(1, Math.floor(seen.size / 150));
   for (const s of [...seen.values()].filter((_, i) => i % step === 0)) {
-    const out = { far: sculpt(), near: sculpt(), text(t, ...a) { assert.ok(typeof t === 'string' && a.slice(0, 7).every(Number.isFinite)); }, solid(...a) { assert.ok(a.every(Number.isFinite)); } };
+    const out = { far: sculpt(), near: sculpt(), text(t, ...a) { assert.ok(typeof t === 'string' && a.slice(0, 7).every(Number.isFinite)); }, solid(...a) { assert.ok(a.every(Number.isFinite)); }, path(...a) { ways.push(a); } }, ways = [];
     for (const _ of m.build(s, env, out) || []);
     const t = out.far.tris + out.near.tris, a = out.far.done(), b = out.near.done(); for (const g of [a, b]) assert.ok(g.p.every(Number.isFinite), `${f} ${s.k}: not a number`);
-    max = Math.max(max, t); n++;
+    max = Math.max(max, t); n++; if (m.id === 'stream-stones' && s.kind < 2) crossing(s, ways);
   }
   assert.ok(max <= 6000, `${f}: ${max} triangles in one site`);
   console.log(`[PASS] ${f}: ${seen.size} sites, ${n} built, at most ${max} triangles`);

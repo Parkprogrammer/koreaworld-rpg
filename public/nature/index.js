@@ -4,18 +4,30 @@
 //   sites(data, x, z, R, env) -> [{ k, x, z, r }] near (x, z), always the same for the same place (k: short stable text, r: radius of the site)
 //   build(site, env, out) generator: out.far and out.near are sculpt() of kit.js (near parts are drawn within FINE), out.solid(x, z, r, top) blocks walkers.
 //   out.text(str, x, z, nx, nz, half width, y foot, height, [r, g, b]) letters on a face that looks along (nx, nz), the shared Korean sign glyphs
+//   out.path(x, z, y, yaw, [[t, h], ...], half width, rail) a walkable strip along local +x (t metres on, top h above y), rail: height of side rails or 0
 //   Only yield between small steps: work is cut at 2 ms a frame. Nothing is built before the ground and roads round the site are loaded.
 // env: { THREE, H(x, z) ground height, cover(x, z) land cover (3 = water), free(x, z, r) no building, road, water or solid prop within r,
 //   road(x, z, r) nearest way within r or null, bare (no leaves now), winter, xz(lat, lon), json(file in public/data), low }
 import { naturePool, sculpt, CAP, LOW } from './kit.js';
 import { bareAt } from '../lib/tree-season.js';
 import { wearProp } from '../app-ext/prop-wear.js';
+import { solidsOf } from '../traffic-ext/moving-solids.js';
 
 const LIST = [
   () => import('./han-park.js'), () => import('./han-bridge.js'), () => import('./stream-stones.js'), () => import('./stream-banks.js'), () => import('./water-birds.js'),
   () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'),
 ];
 const TEXT_R = 45; // metres: lettering is only drawn this near
+/** Solids of a walkable strip, in runs of 4 steps: the collider keeps things clear of a whole solid's circle, so a long one would claim the banks */
+export function strip(P, hw, rail) {
+  const out = [], q = (x0, x1, a, b, low, up, o) => ({ low, top: Math.max(a[1], b[1]) + up, rise: [a[0], a[1] + up, b[0], b[1] + up], pts: [[x0, a[0] - .03], [x1, a[0] - .03], [x1, b[0] + .03], [x0, b[0] + .03]], ...o });
+  for (let i = 0; i + 1 < P.length; i += 4) {
+    const seg = P.slice(i, i + 5), t = (seg[0][0] + seg.at(-1)[0]) / 2, parts = [];
+    for (let j = 0; j + 1 < seg.length; j++) { const a = [seg[j][0] - t, seg[j][1]], b = [seg[j + 1][0] - t, seg[j + 1][1]]; parts.push(q(-hw, hw, a, b, Math.min(a[1], b[1]) - .6, 0)); if (rail) for (const e of [-1, 1]) parts.push(q(e * hw - .04, e * hw + .04, a, b, Math.min(a[1], b[1]) - .2, rail, { in: true, see: true, guard: .5 })); }
+    out.push({ t, parts });
+  }
+  return out;
+}
 export function createNature({ THREE, atlas, line }, scene) {
   const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), atlas);
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
@@ -33,9 +45,9 @@ export function createNature({ THREE, atlas, line }, scene) {
     get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); },
   };
   for (const f of LIST) f().then(async m => { const data = await m.load?.(env); if (!dead) mods.push({ m, data }); }).catch(e => stats.failed.push(String(e)));
-  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } ver++; }
+  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); ver++; }
   function start(m, s, k) {
-    const out = { far: sculpt(), near: sculpt(), coll: [], words: [], text(...a) { out.words.push(a); }, solid(x, z, r, top) { out.coll.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top }); } };
+    const out = { far: sculpt(), near: sculpt(), coll: [], ways: [], words: [], path(x, z, y, yaw, P, hw, rail = 0) { const fx = Math.cos(yaw), fz = -Math.sin(yaw); for (const { t, parts } of strip(P, hw, rail)) out.ways.push([parts, x + fx * t, y, z + fz * t, fx, fz]); }, text(...a) { out.words.push(a); }, solid(x, z, r, top) { out.coll.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top }); } };
     jobs.push({ k, s, m, out, gen: m.build(s, env, out) });
   }
   // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
@@ -51,7 +63,8 @@ export function createNature({ THREE, atlas, line }, scene) {
     let r; try { do r = j.gen?.next?.() || { done: true }; while (!r.done && performance.now() - t0 < 2); } catch (e) { stats.failed.push(j.k + ' ' + e); j.out = null; r = { done: true }; }
     if (r.done) {
       jobs.shift(); const o = j.out;
-      built.set(j.k, { x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words) : null });
+      const reg = o?.ways.length ? solidsOf() : null, ways = reg ? o.ways.map(([parts, ...at]) => { const b = reg.add(parts); reg.move(b, ...at); return b; }) : [];
+      built.set(j.k, { ways, x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words) : null });
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
     stats.maxMs = Math.max(stats.maxMs, performance.now() - t0);

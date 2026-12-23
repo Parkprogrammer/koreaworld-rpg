@@ -67,6 +67,11 @@ function* stones(s, out, env) {
     block(S, t + (H(i, 2) - .5) * .06, 0, (H(i, 3) - .5) * .2, lx * (.94 + .14 * H(i, 4)), .95 + .27 * H(i, 5), y, min(w - .55, at8(s.g, t) / 100 - .1), seed + i * 13, w, { n: 8 });
     if (!(i % 6)) yield;
   }
+  // one unbroken way over the row (the 0.3 m gaps are a step) and down the slabs on either bank
+  const T = t => max(wy(t), lo + (hi - lo) * max(0, min(L, t)) / L) + .25, way = []; for (let t = -min(3, s.la); t < -.4; t += .8) way.push([t, at8(s.g, t) / 100 + .06]);
+  const m = round(L / 1.5); for (let i = 0; i <= m; i++) { const t = -.35 + (L + .7) * i / m; way.push([t, T(t)]); }
+  for (let t = L + 1.1; t <= L + min(3, s.lb); t += .8) way.push([t, at8(s.g, t) / 100 + .06]);
+  out.path(s.ax, s.az, s.y0, s.yaw, way, .58);
   // a loose boulder or two shed downstream of the row
   for (let i = 0; i < min(9, L / 3); i++) { const t = .8 + (L - 1.6) * H(i, 60), w = wy(t), k = .28 + .3 * H(i, 61); block(S, t, w, 1.15 + 1.1 * H(i, 62), k * 1.7, k * 1.4, .04 + .12 * H(i, 63), -.5, seed + 900 + i, 0, { n: 6, round: .8, chip: .18, tone: .8 }); }
   yield;
@@ -104,6 +109,7 @@ function* bridge(s, out, env) {
     if (wet && !cul && t0 > .5) S.box(t0, min(G(t0), wm - .5) - .1, 0, .34, D - .28 - min(G(t0), wm - .5) + .1, HW * 2 - .1, CONW); // piers
     if (!(i % 3)) yield;
   }
+  out.path(s.ax, s.az, s.y0, s.yaw, Array.from({ length: n + 1 }, (_, i) => [a + i * dt, yy(a + i * dt)]), HW - .08, .9);
   yield* toe(out, s, 0, -1, HW, seed + 5, env); yield* toe(out, s, L, 1, HW, seed + 6, env);
 }
 
