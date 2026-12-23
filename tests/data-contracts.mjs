@@ -111,6 +111,7 @@ const consumers = {
   'building-archetypes.json': ['src/arch-instancing.js'],
   'building-colors.json': ['src/worker-init-data.js'],
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
+  'seoul-metro-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd stationHourF (Seoul exits by station and hour, OA-12252)
   'citizens/curves.json': ['public/npc/npc.js'],
   'tunnel-roads.json': ['src/lazy-entry.js'],
   'road-links.json': ['src/lazy-entry.js'],
