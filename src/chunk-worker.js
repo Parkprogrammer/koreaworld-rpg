@@ -903,7 +903,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], ways[wi].g || TB[8]);
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
     // 바다를 건너는 긴 다리(public/structs/sea-decks.js)는 상판이 높아 중간 거리에서도 교각을 그린다
-    if (lowBr || ways[wi].piers || !isNear && !SM?.sea?.(P)) continue;
+    if (lowBr || ways[wi].piers) continue;
     SM?.piers(roadB, P, ys, w, wi, isNear && eAt, maskHan && hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
   }
 

@@ -11,7 +11,7 @@ import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
-import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers, seaSite } from './sea-decks.js';
+import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
@@ -508,7 +508,6 @@ export function mk(I, b, h) {
     }
     if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
-  f.sea = P => !!(seaSite(...P[0]) || seaSite(...P[P.length-1]));
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
@@ -1973,10 +1972,12 @@ function drawSeaPiers(B, P, ys, w, far) {
   });
 }
 function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
+  // no neighbour grid: a chunk at middle distance, where only the high sea crossings show their piers
+  if (!eAt) return void drawSeaPiers(B, P, ys, w, true);
   if (w===5 && (ichonUpper(P[0]) || ichonUpper(P[1]))) return ichonRails(B,P,ys);
   const r=deckWays?.[wi];
-  if (r && eAt) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
-  if (drawSeaPiers(B, P, ys, w, !eAt)) return;
+  if (r) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
+  if (drawSeaPiers(B, P, ys, w)) return;
   piers(B, P, ys, w, (x, z, y, ux, uz) => {
     for (const s of eAt(x,z)) if (s[7] !== wi) {
       const h = deckAt(x,z,1.6,...s);
