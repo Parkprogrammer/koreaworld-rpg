@@ -4,6 +4,7 @@ import { roadWorker, terrainY } from '../scripts/lib/seoul-road-worker.mjs';
 import { inspectProfile } from '../scripts/lib/deck-grades.mjs';
 import { applyRiverGrades } from '../scripts/lib/han-approaches.mjs';
 import { segmentGrid } from '../scripts/lib/road-reference.mjs';
+import { SEONGSU_PIERS } from '../public/structs/road-structs.js';
 import { HAN_BRIDGE_PROFILES as bridges, deckYAt, offsetAt, pushBridgeWalls } from '../src/han-geo.js';
 
 const { abs, hypot, max, min }=Math;
@@ -23,6 +24,16 @@ for (const [tx,tz] of [
     grid.add(r);
   }
 }
+// The surveyed piers of Seongsu Bridge stand under their own ramp, clear of every carriageway and lower deck.
+for (const [x,z,y,r,,dx=0,dz=0] of SEONGSU_PIERS) if (r) {
+  let own=0;
+  const base=terrainY(x+dx,z+dz);
+  grid.near(x,z,1.5,(s,d,t)=>{ if (d<1.5 && s.r.Y && abs(height(s,t,x,z)-y)<1) own++; });
+  assert.ok(own,`pier at ${x},${z} is not under its ramp`);
+  assert.ok(y-base>6,`pier at ${x},${z} has no room`);
+  grid.near(x+dx,z+dz,20,(s,d,t)=>{ if (d<s.r.w/2+r) assert.ok(height(s,t,x,z)>y-4,`pier at ${x},${z} blocks a road`); });
+}
+
 const fitted=rows.map(r=>({...r}));
 assert.equal(applyRiverGrades(fitted),84);
 

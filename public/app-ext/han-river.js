@@ -471,7 +471,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     near.push([b, parts, (e, d, K) => sides(e, K, d)]);
     const rPiers = (d, tw) => {
       const f = s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw);
-      run(d.sA + 14, d.sa - 20, 42, f);
+      // Seongsu: portals at 54, 87 and 111 m and the end of the truss at 132 m, from the photographs (to about 5 m).
+      if (bi === 16) { for (const [s, n] of [[54, 4], [87, 2], [111, 2]]) parts.bent(s, deckYAt(d, s) - d.t, n); pier(132, deckYAt(d, 132) - d.t - 4.9, d.w * .72, tw); }
+      else run(d.sA + 14, d.sa - 20, 42, f);
       // Leave the northbound landing clear of both riverside roads.
       run(d.sb + 40, d.sB - 12, 42, s => f(bi===4 && s===1170 ? 1159 : s));
     };
@@ -492,7 +494,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       // Leave both lower expressway carriageways open.
       else if (SPANS[bi]) at.push(...SPANS[bi]);
       else if (bi===8) { run(-26,1100,88,s => at.push(s)); at.push(1110,1208,1320,1390); }
-      else if (bi===16) run(d.sa + 40, d.sb - 70, 120, s => at.push(s));
+      else if (bi===16) run(d.sa + 160, d.sb - 70, 120, s => at.push(s));
       else if (!di && !L) run(d.sa + 24, d.sb - 16, 88, s => at.push(s));
       // 양 끝 8 m를 연장해 지상 도로와 상판 사이의 틈을 덮는다. 한강대교 남단은 주행면과 같은 경사를 쓴다.
       const KR = road ? [d.apron ?? [d.sA - 8, d.yA - 0.06], ...K, [d.sB + 8, d.yB - 0.06]] : K;
@@ -663,12 +665,12 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     } else if (bi === 16) {
       // Deck truss: the road runs on top, 120 m spans, an arched lower chord. Depths of 12.6 m over the piers and 6 to 7 m
       // in the span were measured on a 2022 photograph (commons.wikimedia.org/wiki/File:Seongsu_Bridge3.jpg, Glabb, CC BY-SA 4.0), to about 1 m.
-      const a = U.sa + 40, z = a + 600, y = s => deckYAt(U, s) - U.t - .35;
-      const foot = s => { const p = Math.abs(((s - a) / 120 + .5) % 1 - .5) * 2; return y(s) - 4 - 6 * (1 - p) ** 4; };
+      const p0 = U.sa + 40, a = 132, z = p0 + 600, y = s => deckYAt(U, s) - U.t - .35;
+      const foot = s => { const p = Math.abs(((s - p0) / 120 + .5) % 1 - .5) * 2; return y(s) - 4 - 6 * (1 - p) ** 4; };
       truss(a, z, foot, y, hw - .7, 0x93360a, 6);
-      for (let s = a; s < z; s += 120) for (const e of S) gl(pt(s, e * (hw - .1), y(s)), pt(s + 120, e * (hw - .1), y(s + 120)), -.6, lc(s));
+      for (let s = p0; s < z; s += 120) for (const e of S) { const v = Math.max(s, a), q = s + 120; gl(pt(v, e * (hw - .1), y(v)), pt(q, e * (hw - .1), y(q)), -.6, lc(s)); }
       for (let s = a; s <= z; s += 12) as(pt(s, hw - .7, y(s)), pt(s, .7 - hw, y(s)), .4, 0x6e2210);
-      for (let s = a; s < z; s += 24) for (const e of S) as(pt(s, e * (hw - .7), foot(s)), pt(s + 24, -e * (hw - .7), foot(s + 24)), .28, 0x6e2210);
+      for (let s = p0 + 48; s < z; s += 24) for (const e of S) as(pt(s, e * (hw - .7), foot(s)), pt(s + 24, -e * (hw - .7), foot(s + 24)), .28, 0x6e2210);
     }
     else if (bi === 15) { // 동호대교: 3호선 위 주황색 80 m 트러스 6개 (위치와 색은 위성 사진, 높이는 추정)
       railBed(dk(U), 5.4, 0.45, 2.8);

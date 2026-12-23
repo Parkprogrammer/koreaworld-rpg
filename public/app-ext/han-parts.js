@@ -146,6 +146,15 @@ export function bridgeParts({ q, pr, pt, b, bi, waterY, deckYAt }) {
     shafts.push([s, top, yT, half, base, wT, mid]);
   };
 
+  // Seongsu, south bank: a portal of two or four legs under a head that widens to the deck edges.
+  // The wide one also carries the two loops beside the deck.
+  const bent = (s, yT, legs) => {
+    const bot = waterY - 4, top = yT - .35, wide = legs > 2, half = wide ? 21 : b.w * .5 - .4, base = wide ? 14 : 8, r = wide ? 1.9 : 2.4, mid = top - 6.5, R = 1.5;
+    for (let i = 0; i < legs; i++) loft(s, -base + r + (base - r) * 2 * i / (legs - 1), bot, r, R, mid + .1, r, R, conc, mul(conc, .85));
+    lid(loft(s, 0, mid, base, R, top, half, R, mul(conc, .85), mul(conc, .7))[0], mul(conc, .4), down);
+    lid(loft(s, 0, top - .05, half, R, top, half, R, mul(conc, .7))[1], mul(conc, .5), up);
+  };
+
   // Parts that only matter within a few hundred metres. Called later, for one bridge at a time.
   const detail = (sides = (e, d, K) => [K], q1 = q, pr1 = pr) => {
     const box = (P, Q, w, h, c, k = STEEL) => pr1(P, Q, w, h, c, 0, 0, w, h, uv(k, 1, 1.5, .4, .5));
@@ -190,6 +199,6 @@ export function bridgeParts({ q, pr, pt, b, bi, waterY, deckYAt }) {
       if (sT - wT > 1.5) { box(pt(s + p, l, wT + .3), pt(s + p, l, yT + .3), .2, .2, 0x6d7274); box(pt(s + 1.4, l, wT + .35), pt(s + p + .1, l, wT + .35), .2, .2, 0x6d7274); }
     }
   };
-  return { deck, pier, wallPier, strip, cut, detail, haunch };
+  return { deck, pier, wallPier, bent, strip, cut, detail, haunch };
 }
 const NEG = v => [-v[0], -v[1], -v[2]];
