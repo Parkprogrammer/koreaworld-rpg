@@ -1631,7 +1631,8 @@ export function* landmarkSteps({
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
-            if (o.userData.strips) (e.strips ??= []).push(o);
+            // Fine parts wait for e.fit.strips (landmark-ground.js)
+            if (o.userData.strips) o.geometry.setDrawRange(0, n);
             else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
               (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
@@ -1827,25 +1828,7 @@ export function* landmarkSteps({
         for (const { geometry, userData: u } of e.detailParts)
           geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
-      // Fine parts sorted in strips: those within 60 m of the camera are copied behind the standard part, so all is one draw
-      if (e.strips && isNear && !e.fitMs && !e.fitPending) for (const o of e.strips) {
-        const G = o.geometry, u = o.userData, { z, p0, w, at, q0, q1, most } = u.strips, S = at[0], p = z ? -dz : -dx, q = z ? -dx : -dz, off = k => q < q0[k] - 60 || q > q1[k] + 60;
-        let a = Math.max(0, Math.floor((p - 60 - p0) / w)), b = Math.min(q0.length - 1, Math.floor((p + 60 - p0) / w));
-        while (a <= b && off(a)) a++;
-        while (b >= a && off(b)) b--;
-        if (!u.all) {
-          const old = G.index, T = old.array;
-          G.dispose(); u.all = T;
-          G.setIndex(new old.constructor(T.slice(0, S + most), 1));
-        }
-        const n = a > b ? 0 : at[b + 1] - at[a], ix = G.index;
-        if (n && u.from !== a + b / 1e3) {
-          u.from = a + b / 1e3;
-          ix.array.set(u.all.subarray(at[a], at[a] + n), S);
-          ix.addUpdateRange(S, n); ix.needsUpdate = true;
-        }
-        G.setDrawRange(0, S + n);
-      }
+      if (isNear) e.fit?.strips?.(dx, dz);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {
