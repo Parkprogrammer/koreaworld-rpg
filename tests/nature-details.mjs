@@ -67,6 +67,14 @@ if (!only || only === 'play-parks') {
   assert.ok(ways > n * .6, `${ways} of ${n} parks have a way in`); assert.ok(Object.keys(kinds).length === 9 && sets.size > 40, `kinds ${JSON.stringify(kinds)}, ${sets.size} mixes`); console.log(`[PASS] small parks: ${n} laid out, ${ways} with a way in, ${sets.size} mixes, ${JSON.stringify(kinds)}`);
 }
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
+{ // a deck walk is one floor from end to end: over the ground everywhere, never a step a person cannot take, level across
+  const m = await import('../public/nature/hill-walks.js'), G = (x, z) => 60 + x * .12 + 3 * Math.sin(z / 9) + 2 * Math.sin(x / 7), env = { H: G, cover: () => 1, json: async p => J(p) }, D = await m.load(env), reg = createSolids();
+  for (const way of new Set(D.demo.filter(s => s.t === 'e').map(s => s.w))) {
+    const runs = D.demo.filter(s => s.w === way && s.t === 'e'), P = way.pts; assert.ok(runs.length > 1);
+    for (const s of runs) for (const _ of m.build(s, env, { far: sculpt(), near: sculpt(), text() {}, solid() {}, path(x, z, y, yaw, L, hw, rail) { const fx = Math.cos(yaw), fz = -Math.sin(yaw); for (const { t, parts } of strip(L, hw, 0)) reg.move(reg.add(parts), x + fx * t, y, z + fz * t, fx, fz); } }));
+    let last = null; for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < l; d += .2) { const x = a[0] + (b[0] - a[0]) * d / l, z = a[1] + (b[1] - a[1]) * d / l, h = reg.top(x, z, 1e9); assert.ok(h > G(x, z) - .03, `deck: ${h - G(x, z)} over the ground at ${d} of ${i}`); if (last !== null) assert.ok(Math.abs(h - last) < .32, `deck: step of ${h - last}`); last = h; } }
+  }
+}
 globalThis.location ??= { search: '' };
 for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };
