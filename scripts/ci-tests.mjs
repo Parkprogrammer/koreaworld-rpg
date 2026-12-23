@@ -677,7 +677,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
         continue;
       }
       console.error('Failed ' + file);
-      failures.push(file);
+      failures.push([file, ...args].join(' '));
     }
   }
   await Promise.all(Array.from({ length: workers }, worker));

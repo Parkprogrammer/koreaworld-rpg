@@ -165,18 +165,28 @@ export function failedTests(jobs, log) {
     if (!found.length) return null;
     found.forEach(f => names.add(f));
   }
-  return names.size && [...names].every(f => /^tests\/[\w-]+\.mjs$/.test(f)) ? [...names] : null;
+  return names.size && [...names].every(f => /^tests\/[\w-]+\.mjs(?: --[\w-]+)?$/.test(f)) ? [...names] : null;
 }
 
-// Add PRs one at a time. One that breaks a test is left out, so later ones are judged without it.
-// A test that fails on main itself says nothing about them.
+// All together first. Tests that pass now name nobody: the runner was slow, or the culprit has left the train.
+// Otherwise halve the group until the first PR that breaks something is known, leave it out and go on, so that later
+// ones are judged without it. A test that fails on main itself says nothing about them.
 export function blame(numbers, tests, failing) {
-  const main = failing([], tests), rest = tests.filter(t => !main.includes(t));
+  const first = failing(numbers, tests);
+  if (!first.length) return { main: [], bad: [] };
+  const main = failing([], first), rest = tests.filter(t => !main.includes(t));
   const good = [], bad = [];
-  if (rest.length) for (const n of numbers) {
-    const failed = failing([...good, n], rest);
-    if (failed.length) bad.push({ number: n, tests: failed, beside: [...good] });
-    else good.push(n);
+  let left = numbers, failed = first.filter(t => !main.includes(t));
+  while (failed.length) {
+    let from = 0, to = left.length; // left up to `from` is fine, up to `to` is not
+    while (to - from > 1) {
+      const middle = (from + to) >> 1, now = failing([...good, ...left.slice(0, middle)], rest);
+      if (now.length) { to = middle; failed = now; } else from = middle;
+    }
+    good.push(...left.slice(0, from));
+    bad.push({ number: left[from], tests: failed, beside: [...good] });
+    left = left.slice(to);
+    failed = left.length ? failing([...good, ...left], rest) : [];
   }
   return { main, bad };
 }
@@ -205,14 +215,14 @@ function blameHere() {
   const base = git('rev-parse', 'HEAD^1'), sha = new Map(prs);
   git('fetch', '--quiet', 'origin', ...prs.map(([n]) => `pull/${n}/head`));
   const found = blame(prs.map(([n]) => n), tests, (numbers, tests) => {
-    // Joined the way they land. One that only conflicts now, without a PR left out before it, is judged in the next train.
+    // Joined the way they land. When some only conflict now, without a PR left out before them, the next train judges them.
     const tip = numbers.reduce((at, n) => at && join(at, sha.get(n), 'blame'), base);
     if (!tip) return [];
     git('checkout', '--quiet', '--force', '--detach', tip);
     spawnSync('node', ['scripts/shaders.mjs']);
     // Twice, so that one slow moment on the runner blames nobody.
-    const failed = tests.filter(t => [0, 1].every(() => spawnSync('node', [t], { timeout: 180e3 }).status !== 0));
-    console.log(numbers.length ? '#' + numbers.at(-1) : 'main', failed.length ? 'breaks ' + failed.join(', ') : 'ok');
+    const failed = tests.filter(t => [0, 1].every(() => spawnSync('node', t.split(' '), { timeout: 9 * 60e3 }).status !== 0));
+    console.log(numbers.map(n => '#' + n).join(' + ') || 'main', failed.length ? 'breaks ' + failed.join(', ') : 'ok');
     return failed;
   });
   console.log('BLAME ' + JSON.stringify(found));

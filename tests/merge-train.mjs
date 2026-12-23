@@ -80,12 +80,17 @@ const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['te
 const x = ['tests/x.mjs'], y = 'tests/y.mjs';
 assert.deepEqual(blame(ten, x, set => breaks(set, [[2], [3, 8]])).bad.map(b => b.number), [2, 8]);
 assert.deepEqual(blame(ten, x, () => []), { main: [], bad: [] });
+assert.deepEqual(blame(ten, x, set => breaks(set, [[1], [10]])).bad.map(b => b.number), [1, 10]);
+let runs = 0;
+blame(ten, x, set => (runs++, breaks(set, [[7]])));
+assert.ok(runs <= 7, 'one bad PR in ten took ' + runs + ' runs');
 // What main fails by itself is held against nobody, and hides nobody who breaks something else.
 assert.deepEqual(blame(ten, x, () => x), { main: x, bad: [] });
 assert.deepEqual(blame(ten, [...x, y], (set, tests) => tests.filter(t => t !== y || set.includes(4))), { main: x, bad: [{ number: 4, tests: [y], beside: [1, 2, 3] }] });
 const jobs1 = [{ id: 1, name: 'checks (tests-1)', conclusion: 'failure' }, { id: 2, name: 'checks (ui)', conclusion: 'success' }, { id: 3, name: 'verify', conclusion: 'failure' }];
 assert.deepEqual(failedTests(jobs1, () => 'z Failed tests: tests/a.mjs, tests/b-c.mjs\n'), ['tests/a.mjs', 'tests/b-c.mjs']);
 assert.equal(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), null);
+assert.deepEqual(failedTests(jobs1, () => 'Failed tests: tests/a.mjs --webgpu\n'), ['tests/a.mjs --webgpu'], 'only the mode that failed runs again');
 assert.equal(failedTests(jobs1, () => 'Failed tests: tests/a.mjs; rm x\n'), null);
 
 // A pass counts on a newer main only if no check could see both sides.
