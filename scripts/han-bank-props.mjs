@@ -3,6 +3,16 @@
 import fs from 'node:fs';
 import {decodeTerrainTile,fineHeight,quadH} from '../src/chunk-decode.js';
 const dir='public/chunks/';
+// Optional previous HDEM directory lets a second bake recognise props
+// previously snapped to HBM1 instead of assuming the 10 m base is current.
+const previous=process.argv[2],cache=new Map();
+function priorHeight(key,x,z){
+  if(!previous)return;
+  const file=previous+'/height_'+key+'.bin';
+  if(!cache.has(key))cache.set(key,fs.existsSync(file)?decodeTerrainTile(fs.readFileSync(file)):null);
+  const t=cache.get(key);
+  return t&&fineHeight(t,x,z);
+}
 const read=f=>fs.readFileSync(dir+f);
 const rows=JSON.parse(read('bake.json')),tiles=new Map(),changed=new Set();
 let count=0;
@@ -21,7 +31,9 @@ for(const row of rows){
   const u=(x-t.x0)/10,v=(z-t.z0)/10,i=Math.floor(u),j=Math.floor(v);
   const {heights:h,n}=t,a=j*n+i;
   const before=quadH(h[a],h[a+1],h[a+n],h[a+n+1],u-i,v-j,false);
-  if(Math.abs(before-y)>.055 || Math.abs(ground-y)<.06)continue;
+  const prior=priorHeight(key,x,z);
+  if(Math.abs(before-y)>.055 && !(prior!=null && Math.abs(prior-y)<.06))continue;
+  if(Math.abs(ground-y)<.025)continue;
   row[2]=Math.round(ground*100)/100;
   count++;changed.add(key);
 }

@@ -41,9 +41,25 @@ for(const f of fs.readdirSync(dir)){
     if(n>max){max=n;largest=buf;}
   }
 }
+assert.equal(joins,19832);
+assert.equal(han.packed.length,27);
 assert.equal(old,1241);
-assert.equal(count,8961);
-assert.equal(tiles,99);
+// These are calibration residuals, not unseen elevation error.
+// Re-run scripts/han_bank.py with --holdout for the 69 excluded points.
+const anchors=JSON.parse(fs.readFileSync(new URL('./han-bank-anchors.json',import.meta.url)));
+assert.equal(anchors.length,348);
+const cache=new Map();
+let peak=0;
+for(const [x,z,y] of anchors){
+  const f='height_'+Math.floor(x/1000)+'_'+Math.floor(z/1000)+'.bin';
+  if(!cache.has(f))cache.set(f,decodeTerrainTile(fs.readFileSync(new URL(f,dir))));
+  const error=Math.abs(fineHeight(cache.get(f),x,z)-y);
+  assert(error<1,'bank anchor '+[x,z,y,error]);
+  peak=Math.max(peak,error);
+}
+console.log({peak});
+assert.equal(count,11058);
+assert.equal(tiles,105);
 assert.throws(()=>decodeTerrainTile(largest.subarray(0,-1)));
 const mesh=await buildTerrainTileMesh(largest,true,true);
 assert.equal(mesh.idx.length,60000+14850*decodeTerrainTile(largest).fine.size);
