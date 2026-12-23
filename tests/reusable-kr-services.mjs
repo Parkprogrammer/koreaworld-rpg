@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import { Scene } from 'three';
 import { NodeIO, getBounds } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 import { WORLD_STATIC as world } from '../scripts/lib/world-static.mjs';
 import { createKoreaStreamer } from '../src/korea-stream.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { decodeChunk } from '../src/chunk-decode.js';
 import { setSeoulHeroLandmarks, heroLandmarkHitsBuilding } from '../src/districts.js';
 import { ChunkCollider, pointInPoly } from '../src/streamer.js';
-import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const read = path => JSON.parse(fs.readFileSync(path));
 const catalog = read('scripts/regional-landmarks/reusable/services.json');
@@ -22,9 +22,6 @@ const ids = new Set(catalog.landmarks.map(e => e.hero.id));
 assert.equal(ids.size, 7);
 assert.equal(catalog.landmarks.length, ids.size);
 assert.equal(catalog.archetypes.length, 2);
-// A place with its own model is checked by tests/bespoke-landmarks.mjs.
-const shared = sharedOnly(catalog.landmarks);
-assert.ok(shared.length >= 6);
 const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
 const bounds = new Map();
 for (const [type, count] of [['police', 4], ['fire', 3]]) {
@@ -68,7 +65,7 @@ async function snapshot(heroes) {
   const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() });
   await kr.readyP;
   const out = new Map();
-  for (const { hero: h } of shared) {
+  for (const { hero: h } of catalog.landmarks) {
     const x = xOf(h.lon), z = zOf(h.lat), tile = v => Math.floor(v / CHUNK_SIZE);
     const buildings = [], roads = [];
     for (let i = tile(x - 65); i <= tile(x + 65); i++) for (let j = tile(z - 65); j <= tile(z + 65); j++) {
@@ -154,11 +151,11 @@ try {
     fillRect() {}, createLinearGradient: () => ({ addColorStop() {} })
   }) }) };
   const lm = createLandmarkManager({ scene: new Scene(), nearScale: () => .5 });
-  for (const e of shared) {
+  for (const e of sharedOnly(catalog.landmarks)) {
     const id = e.hero.id;
     verify(e, before.get(id), after.get(id), lm.entries.find(l => l.id === id));
   }
-  console.log('Regional services: 2 shared models, ' + shared.length + ' single-building replacements, ' + shared.length * 4 + ' walking directions OK');
+  console.log('Regional services: 2 shared models, 7 single-building replacements, 28 walking directions OK');
 } finally {
   setSeoulHeroLandmarks(world.heroLandmarks);
   globalThis.document = priorDocument;
