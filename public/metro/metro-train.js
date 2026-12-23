@@ -34,11 +34,11 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   const {trim,tube,seat}=curved;
   const lineColour=parseInt(line.color.slice(1),16);
   const express=line.brand && line.brand!=='mugunghwa';
-  const upholstery=line.brand==='srt'?0x5e4660:express?0x35517a:0x7a444c;
+  const upholstery=line.brand==='srt'?0x5e4660:express?0x1d3d5e:0x7a444c;
   const band=line.brand==='srt'?0x622353:lineColour, keyline=0xb2bcc2;
   // The walls round the gangway and the strap handles take the line colour.
   const mix=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),t).getHex();
-  const portal=line.brand?ivory:mix(ivory,lineColour,.42), strap=mix(0x59636a,lineColour,.72);
+  const portal=line.brand?ivory:mix(ivory,lineColour,.42), strap=mix(0x59636a,lineColour,.8), priority=0xa3262f;
   const metal=finishes.coat(new T.MeshStandardMaterial({
     vertexColors:true,side:T.DoubleSide,roughness:.46
   }),0);
@@ -98,7 +98,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     if(line.brand) {
       return;
     }
-    for(let i=-2;i<=2;i++) seat(x+i*.52,s,i===2 && s===1 && x>0?0xbb5a80:Math.abs(x)>10 && i*x>=0?0xa98a3a:0x354979);
+    for(let i=-2;i<=2;i++) seat(x+i*.52,s,i===2 && s===1 && x>0?0xbb5a80:Math.abs(x)>10 && i*x>=0?priority:0x2f5f8c);
     for(const end of sides) {
       const u=x+end*1.328;
       body.push([.051,.61,.55,u,.619,z(1.061),ivory],[.067,.042,.55,u,.923,z(1.061),steel]);
@@ -115,11 +115,11 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     }
     for(let i=-2;i<=2;i++) {
       const u=x+.52*i, y=1.903-(i%2===0?.073:0);
-      body.push([.042,2.092-y,.016,u,(2.092+y)/2,rail,0x4b5360],
-        [.082,.054,.051,u,2.09,rail,steel],[.058,.049,.036,u,y,rail,0x515c66]);
+      body.push([.042,2.092-y,.016,u,(2.092+y)/2,rail,0xd8d6c8],
+        [.082,.054,.051,u,2.09,rail,steel],[.058,.049,.036,u,y,rail,0xe6e4d8]);
       const loop=[[0,0],[-.024,-.013],[-.08,-.113],[-.08,-.135],[-.067,-.146],
         [.067,-.146],[.08,-.135],[.08,-.113],[.024,-.013],[0,0]];
-      tube(loop.map(([a,b])=>[u+a,y+b,rail]),.016,strap,2,0,6);
+      tube(loop.map(([a,b])=>[u+a,y+b,rail]),.016,Math.abs(x)>10 && i*x>=0?priority:strap,2,0,6);
     }
   }
   for(const side of sides) {
@@ -181,6 +181,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     // Screens face both ways over the aisle instead of above the doors.
     panels.push(signs(T,cabin,'coachScreen',.42,.236,[-9.6,-6,6,9.6].flatMap(x=>sides.map(s=>[x+s*.027,2.13,1.7,s*Math.PI/2]))));
   } else {
+    panels.push(signs(T,cabin,'coachScreen',.44,.248,[-6,6].flatMap(x=>sides.flatMap(s=>sides.map(d=>[x+s*.079,2.165,1.7+d*.27,s*Math.PI/2])))));
     panels.push(signs(T,cabin,'led',1.78,.246,wall([-9.6,0,9.6],2.194,1.298)));
     maps.push(signs(T,cabin,'route',2.35,.209,wall([-12,-2.4,12],2.092,1.358)));
     signs(T,cabin,'safety',.62,.87,[6.62,-6.62].flatMap(x=>sides.filter(s=>s!==Math.sign(x)).map(s=>[x,1.5,1.7+s*1.368,s>0?Math.PI:0])))();
@@ -249,7 +250,7 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
     return screen.paint;
   });
   signs(T,cabin,'crew',.42,.11,sides.map(s=>[s*16.185,1.84,1.7,-s*Math.PI/2]))();
-  const room=saloon(T,metal,{brand:line.brand,accent:lineColour});
+  const room=saloon(T,metal,{brand:line.brand,accent:lineColour,cloth:upholstery});
   cabin.add(room);
   fittings.push(room);
   if(line.brand) {
