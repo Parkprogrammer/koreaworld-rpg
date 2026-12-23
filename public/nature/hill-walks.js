@@ -130,8 +130,8 @@ function* deck(s, env, out) {
   if (s.t === 'd') {
     for (let i = i0; i < i1; i++) {
       yield; if (skip[i]) continue; const n = steps(i), A = [E(i, -1), E(i, 1)], B = [E(i + 1, -1), E(i + 1, 1)], col = tint(plank, .8 + .1 * h(i, 2));
-      if (n) for (let k = 0; k < n; k++) { // treads run level, the riser stands at the lower end of each
-        const rise = B[0][1] > A[0][1], y = (rise ? A[0][1] + (B[0][1] - A[0][1]) * (k + 1) / n : A[0][1] + (B[0][1] - A[0][1]) * k / n), a = [0, 1].map(e => mid(A[e], B[e], k / n)), b = [0, 1].map(e => mid(A[e], B[e], (k + 1) / n)), q = p => [p[0], y, p[2]], lo = rise ? a : b, up = rise ? -1 : 1, dx = (B[0][0] - A[0][0]) * up, dz = (B[0][2] - A[0][2]) * up, r = abs(B[0][1] - A[0][1]) / n;
+      if (n) for (let k = 0; k < n; k++) { // treads run level and cross the walked slope in their middle: a foot is never more than half a step off
+        const rise = B[0][1] > A[0][1], y = A[0][1] + (B[0][1] - A[0][1]) * (k + .5) / n, a = [0, 1].map(e => mid(A[e], B[e], k / n)), b = [0, 1].map(e => mid(A[e], B[e], (k + 1) / n)), q = p => [p[0], y, p[2]], lo = rise ? a : b, up = rise ? -1 : 1, dx = (B[0][0] - A[0][0]) * up, dz = (B[0][2] - A[0][2]) * up, r = abs(B[0][1] - A[0][1]) / n;
         F.face(q(a[0]), q(a[1]), q(b[1]), q(b[0]), tint(col, 1.12), [0, 1, 0]); F.face(q(lo[0]), q(lo[1]), [lo[1][0], y - r, lo[1][2]], [lo[0][0], y - r, lo[0][2]], tint(col, .74), [dx, 0, dz]);
       } else F.face(A[0], A[1], B[1], B[0], col, [0, 1, 0]);
       for (const e of [0, 1]) {
@@ -171,7 +171,7 @@ function* deck(s, env, out) {
     for (let i = i0; i < i1; i++) {
     if (skip[i]) continue; const n = steps(i), m = n ? n : round((S[i + 1].s - S[i].s) / .148), A = [E(i, -1, .02), E(i, 1, .02)], B = [E(i + 1, -1, .02), E(i + 1, 1, .02)];
     for (let k = 0; k < m; k++) {
-      if (k % 3 === 0) yield; const t0 = k / m, t1 = (k + (n ? .86 : .945)) / m, r = h(i * 41 + k, 11), col = tint(mix(plank, AGED, .3 * h(i * 41 + k, 12)), .84 + .26 * r), q = (e, t) => { const p = mid(A[e], B[e], t); return n ? [p[0], (B[0][1] > A[0][1] ? A[0][1] + (B[0][1] - A[0][1]) * (k + 1) / n : A[0][1] + (B[0][1] - A[0][1]) * k / n) + .012, p[2]] : up(p, .013); };
+      if (k % 3 === 0) yield; const t0 = k / m, t1 = (k + (n ? .86 : .945)) / m, r = h(i * 41 + k, 11), col = tint(mix(plank, AGED, .3 * h(i * 41 + k, 12)), .84 + .26 * r), q = (e, t) => { const p = mid(A[e], B[e], t); return n ? [p[0], A[0][1] + (B[0][1] - A[0][1]) * (k + .5) / n + .012, p[2]] : up(p, .013); };
       if (n) { const f = B[0][1] > A[0][1] ? [0, .16] : [.84, 1]; F.face(q(0, t0), q(1, t0), q(1, (k + 1) / m), q(0, (k + 1) / m), col, [0, 1, 0]); F.face(up(q(0, (k + f[0]) / m), .004), up(q(1, (k + f[0]) / m), .004), up(q(1, (k + f[1]) / m), .004), up(q(0, (k + f[1]) / m), .004), [.30, .27, .24], [0, 1, 0]); } // dark nosing strip against slipping
       else F.face(q(0, t0), q(1, t0), q(1, t1), q(0, t1), col, [0, 1, 0]);
     }
@@ -182,17 +182,17 @@ function* deck(s, env, out) {
   }
 }
 
-const FLOOR = [.655, .555, .46], POST = [.56, .465, .38]; // the colours of the chunk's own boardwalk
+const STEP = .16, FLOOR = [.655, .555, .46], POST = [.56, .465, .38]; // the colours of the chunk's own boardwalk
 function* boards(s, env, out) {
   const o = out.near, F = kit(o), P = s.w.pts, Y = s.w.ys, N = P.length - 1, hw = s.w.w / 2, by = Y[(s.i + s.j) >> 1], h = (i, k) => hash(s.seed + i, k, 23); o.at(s.x, by, s.z);
   const nor = i => { const a = P[max(0, i - 1)], b = P[min(N, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }, E = (i, d, y) => { const n = nor(i); return [P[i][0] + n[0] * d - s.x, Y[i] - by + y, P[i][1] + n[1] * d - s.z]; };
-  const steps = i => abs(Y[i + 1] - Y[i]) > .19 * hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) ? ceil(abs(Y[i + 1] - Y[i]) / .17) : 0;
+  const steps = i => abs(Y[i + 1] - Y[i]) > .19 * hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) ? ceil(abs(Y[i + 1] - Y[i]) / STEP) : 0;
   if (s.t === 'k') { // two middle rails from post to post; treads and risers where the walk is a stair
     for (let i = s.i; i < s.j; i += 2) for (const e of [-1, 1]) { yield; const j = min(N, i + 2); for (const y of [.36, .7]) F.beam(E(i, e * (hw - .05), y), E(j, e * (hw - .05), y), .035, .09, tint(POST, .84 + .16 * h(i, 3 + e + y * 10))); }
     for (let i = s.i; i < s.j; i++) {
       const n = steps(i); yield; if (!n) continue; const A = [E(i, -hw, 0), E(i, hw, 0)], B = [E(i + 1, -hw, 0), E(i + 1, hw, 0)], rise = B[0][1] > A[0][1], up1 = rise ? -1 : 1, dx = (B[0][0] - A[0][0]) * up1, dz = (B[0][2] - A[0][2]) * up1, r = abs(B[0][1] - A[0][1]) / n;
       for (let k = 0; k < n; k++) {
-        const t0 = k / n, t1 = (k + 1) / n, y = A[0][1] + (B[0][1] - A[0][1]) * (rise ? t1 : t0) + .035, q = (e, t) => { const p = mid(A[e], B[e], t); return [p[0], y, p[2]]; }, lo = rise ? t0 : t1, c = tint(FLOOR, .92 + .16 * h(i * 9 + k, 5)), a = q(0, lo), b = q(1, lo), lip = rise ? min(t1, t0 + .05) : max(t0, t1 - .05);
+        const t0 = k / n, t1 = (k + 1) / n, y = A[0][1] + (B[0][1] - A[0][1]) * (t0 + t1) / 2 + .01, q = (e, t) => { const p = mid(A[e], B[e], t); return [p[0], y, p[2]]; }, lo = rise ? t0 : t1, c = tint(FLOOR, .92 + .16 * h(i * 9 + k, 5)), a = q(0, lo), b = q(1, lo), lip = rise ? min(t1, t0 + .05) : max(t0, t1 - .05);
         F.face(q(0, t0), q(1, t0), q(1, t1), q(0, t1), c, [0, 1, 0]); F.face(a, b, [b[0], y - r, b[2]], [a[0], y - r, a[2]], tint(FLOOR, .62), [dx, 0, dz]);
         F.face(up(q(0, lo), .004), up(q(1, lo), .004), up(q(1, lip), .004), up(q(0, lip), .004), [.30, .27, .24], [0, 1, 0]); // dark strip against slipping
         for (const e of [0, 1]) { const u = q(e, t0), v = q(e, t1), f = rise ? u : v, g = [f[0], y - r, f[2]]; (rise === (e === 1)) ? o.tri(u, v, g, tint(FLOOR, .7)) : o.tri(v, u, g, tint(FLOOR, .7)); } // the side of the step
@@ -201,7 +201,7 @@ function* boards(s, env, out) {
     return;
   }
   for (let i = s.i; i < s.j; i++) { // planks with open joints
-    if (steps(i)) continue; const A = [E(i, -hw, .035), E(i, hw, .035)], B = [E(i + 1, -hw, .035), E(i + 1, hw, .035)], m = 7;
+    if (steps(i)) continue; const A = [E(i, -hw, .014), E(i, hw, .014)], B = [E(i + 1, -hw, .014), E(i + 1, hw, .014)], m = 7;
     for (let k = 0; k < m; k++) { if (k % 3 === 0) yield; const t0 = k / m, t1 = (k + .94) / m; F.face(mid(A[0], B[0], t0), mid(A[1], B[1], t0), mid(A[1], B[1], t1), mid(A[0], B[0], t1), tint(mix(FLOOR, AGED, .35 * h(i * 7 + k, 12)), .82 + .26 * h(i * 7 + k, 11)), [0, 1, 0]); }
   }
   for (let i = s.i + (s.i & 1); i < s.j; i += 2) for (const e of [-1, 1]) { yield; const p = E(i, e * (hw - .05), 0), n = nor(i); o.at(p[0] + s.x, p[1] + by, p[2] + s.z, atan2(n[0], n[1])); o.box(0, 1.05, 0, .13, .035, .13, tint(POST, .85), { taper: .45 }); for (const y of [.31, .65]) o.box(0, y, -.055 * e, .02, .02, .012, STEEL); o.at(s.x, by, s.z); }
