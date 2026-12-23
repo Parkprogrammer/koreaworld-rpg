@@ -4,7 +4,7 @@
 //   11 cm slit (more on a slope) stayed open below the body, so a cart seemed to float on four black blocks.
 //   1. Wheels stand on the paving. 2. The dark skirt round the body follows the slope and ends 6 cm over the paving, between the wheels
 //   and the eye. 3. The fork plates, now behind the skirt, are gone. 4. Their triangles pay for an LPG cylinder on the work side.
-//   Sources: photographs of Myeongdong carts show closed bodies on small castors with a skirt near the ground. Korean LPG cylinders are
+//   Closed bodies on small castors with a skirt near the ground are an estimate from general knowledge: no photograph was compared. Korean LPG cylinders are
 //   painted grey. The 10 kg size (0.3 m wide, about 0.7 m tall), its place and which carts show one are estimates.
 //   scripts/blender/myeongdong_street.py has the same shapes for the next full export (cart, rubber, cylinder).
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
