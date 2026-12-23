@@ -286,12 +286,12 @@ export function doorLeaf(w = 1) {
   return { G, glass };
 }
 
-/** Lit by its own lamps and the sky; the sun does not reach through the roof. userData.lit: 0 day, 1 night. */
+/** The surf attribute comes packed: roughness * 255, kind. Lit by its own lamps and the sky; the sun does not reach through the roof. userData.lit: 0 day, 1 night. */
 export function interiorMaterial(THREE) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), lit = { value: 0 }; m.userData.lit = lit;
   m.onBeforeCompile = s => {
     s.uniforms.busLit = lit;
-    s.vertexShader = 'attribute vec2 surf;\nvarying vec2 vSurf;\nvarying vec3 vIn;\nvarying vec3 vInN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf; vIn = position; vInN = normal;');
+    s.vertexShader = 'attribute vec4 surf;\nvarying vec2 vSurf;\nvarying vec3 vIn;\nvarying vec3 vInN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = vec2(surf.x / 255., surf.y); vIn = position; vInN = normal;');
     s.fragmentShader = `uniform float busLit;
 varying vec2 vSurf; varying vec3 vIn; varying vec3 vInN;
 float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(41.3, 289.1))) * 43758.5453); }

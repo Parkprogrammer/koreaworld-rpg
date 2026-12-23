@@ -107,9 +107,9 @@ function drawSigns(c, no, stops) {
 function drawLed(c, w, h, no, head, name, bell) {
   c.fillStyle = '#050607'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left';
   const F = n => { c.font = `700 ${n}px "Pretendard","Noto Sans KR",sans-serif`; };
-  F(34); c.fillStyle = '#58c4ff'; c.fillText(no, 14, h / 2, 120); const x = no ? 24 + min(120, c.measureText(no).width) : 16;
-  F(26); c.fillStyle = '#9be36a'; c.fillText(head, x, h / 2); const y = x + c.measureText(head).width + 14;
-  F(36); c.fillStyle = '#ffb02e'; c.fillText(name, y, h / 2, w - y - (bell ? 96 : 12)); if (bell) { F(30); c.fillStyle = '#ff4a3c'; c.fillText('정차', w - 78, h / 2); }
+  F(24); c.fillStyle = '#58c4ff'; c.fillText(no, 9, h / 2, 80); const x = no ? 16 + min(80, c.measureText(no).width) : 11;
+  F(18); c.fillStyle = '#9be36a'; c.fillText(head, x, h / 2); const y = x + c.measureText(head).width + 9;
+  F(25); c.fillStyle = '#ffb02e'; c.fillText(name, y, h / 2, w - y - (bell ? 66 : 8)); if (bell) { F(21); c.fillStyle = '#ff4a3c'; c.fillText('정차', w - 54, h / 2); }
 }
 
 const CSS = `#bus-walk{position:fixed;left:50%;bottom:max(32px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:34;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:6px 8px 6px 16px;border:1px solid #b2def64d;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:#f5fbff;background:#0b1d30ed;box-shadow:0 4px 16px #0003}
@@ -139,25 +139,42 @@ function createRide(G, toast, traffic, trip) {
 
   // ---- drawing ----
   const group = new THREE.Group(); group.name = 'bus-cabin'; group.matrixAutoUpdate = false;
-  const I = busInterior(), geo = boatGeo(THREE, I.G), trash = [geo], tex = (w, h, draw) => { const c = D.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; trash.push(t); return [t, x]; };
-  // a byte for each part of a normal and colour: 0.6 MB instead of 0.9
+  // Two draws: everything solid, and one sheet for the glass, signs, display and seat mark. The doors are part of both, and only their corners are written again while they move.
+  const I = busInterior(), W = .46, leaf = doorLeaf(W), body0 = I.G.p.length, solid = { p: [...I.G.p], n: [...I.G.n], c: [...I.G.c], s: [...I.G.s], i: [...I.G.i] };
+  for (let k = 0; k < 4; k++) { const at = solid.p.length / 3; for (const q of ['p', 'n', 'c', 's']) solid[q].push(...leaf.G[q]); for (const i of leaf.G.i) solid.i.push(at + i); }
+  const geo = boatGeo(THREE, solid), rd = traffic.riding, ahead = rd?.seq ? nextStops(rd, 8).map(s => s.name) : [];
+  // a byte for each part of a normal, colour and surface: 0.5 MB instead of 0.9
   for (const [name, T, top] of [['normal', Int8Array, 127], ['color', Uint8Array, 255]]) { const a = geo.attributes[name].array, m = a.length / 3, o = new T(m * 4).fill(top); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) o[4 * i + k] = round(max(-1, min(1, a[3 * i + k])) * top); geo.setAttribute(name, new THREE.BufferAttribute(o, 4, true)); }
-  kept ||= { body: interiorMaterial(THREE), glass: new THREE.MeshBasicMaterial({ color: 0x24383c, transparent: true, opacity: .09, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), mark: new THREE.MeshBasicMaterial({ color: 0x7dffc4, transparent: true, opacity: .5, depthWrite: false }) };
-  const add = (g, m, o = null) => { const x = o || new THREE.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; group.add(x); if (!trash.includes(g)) trash.push(g); return x; };
-  const raw = (p, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g; };
-  add(geo, kept.body); add(raw(I.glass), kept.glass).renderOrder = 4;
-  const rd = traffic.riding, ahead = rd?.seq ? nextStops(rd, 8).map(s => s.name) : [];
-  const [signT0] = tex(SIGNS, SIGNS, c => drawSigns(c, no, ahead)), signMat = new THREE.MeshBasicMaterial({ map: signT0, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }); trash.push(signMat);
-  add(raw(I.signs.p, I.signs.uv), signMat);
-  const [ledT, ledC] = tex(768, 96, c => drawLed(c, 768, 96, no, '', '', false)), ledMat = new THREE.MeshBasicMaterial({ map: ledT }); trash.push(ledMat);
-  { const x = .62, y0 = 2.075, y1 = 2.23, z = 4.945; add(raw([x, y0, z, -x, y0, z, -x, y1, z, x, y0, z, -x, y1, z, x, y1, z], [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), ledMat); }
-  const W = .46, leaf = doorLeaf(W), [leaves, panes] = [[boatGeo(THREE, leaf.G), kept.body], [raw(leaf.glass), kept.glass]].map(([g, m]) => add(g, m, new THREE.InstancedMesh(g, m, 4))); panes.renderOrder = 4; trash.push(leaves, panes);
-  const mark = add(new THREE.PlaneGeometry(.36, .34).rotateX(-PI / 2), kept.mark); mark.visible = false; mark.renderOrder = 3;
+  { const a = geo.attributes.surf.array, m = a.length / 2, o = new Uint8Array(m * 4); for (let i = 0; i < m; i++) { o[4 * i] = round(a[2 * i] * 255); o[4 * i + 1] = a[2 * i + 1]; } geo.setAttribute('surf', new THREE.BufferAttribute(o, 4)); }
+  // the picture sheet: signs above, a white spot for plain colours, the display in the lowest rows
+  const SHEET = 496, LED = 64, TALL = SHEET + 8 + LED, canvas = D.createElement('canvas'); canvas.width = SHEET; canvas.height = TALL;
+  const pen = canvas.getContext('2d'); pen.save(); pen.scale(SHEET / SIGNS, SHEET / SIGNS); drawSigns(pen, no, ahead); pen.restore(); pen.fillStyle = '#fff'; pen.fillRect(SHEET - 8, SHEET - 8, 8, 8);
+  const sheetT = new THREE.CanvasTexture(canvas); sheetT.colorSpace = THREE.SRGBColorSpace; sheetT.anisotropy = 4;
+  const P = [], UV = [], C = [], white = [1 - 4 / SHEET, 1 - (SHEET - 4) / TALL], put = (p, uv, col) => { const at = P.length / 3; for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); UV.push(...(uv ? [uv[i / 3 * 2], uv[i / 3 * 2 + 1]] : white)); C.push(...col); } return at; };
+  const tint = new THREE.Color(0x24383c), green = new THREE.Color(0x7dffc4), GLASS = [tint.r, tint.g, tint.b, .09];
+  put(I.glass, null, GLASS); const panes = [0, 1, 2, 3].map(() => put(leaf.glass, null, GLASS)), glassEnd = P.length / 3;
+  put(I.signs.p, I.signs.uv.map((v, i) => i % 2 ? 1 - (1 - v) * SHEET / TALL : v), [1, 1, 1, 1]);
+  const signEnd = P.length / 3; { const x = .62, y0 = 2.075, y1 = 2.23, z = 4.945, v = LED / TALL; put([x, y0, z, -x, y0, z, -x, y1, z, x, y0, z, -x, y1, z, x, y1, z], [0, 0, 1, 0, 1, v, 0, 0, 1, v, 0, v], [1, 1, 1, 1]); }
+  const markAt = put(new Array(18).fill(0), null, [green.r, green.g, green.b, .5]);
+  const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sheet.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); sheet.setAttribute('color', new THREE.Float32BufferAttribute(C, 4));
+  const sheetMat = new THREE.MeshBasicMaterial({ map: sheetT, vertexColors: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), trash = [geo, sheet, sheetT, sheetMat];
+  const body = kept ||= interiorMaterial(THREE);
+  for (const [g, m, order] of [[geo, body, 0], [sheet, sheetMat, 4]]) { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.renderOrder = order; group.add(x); }
+  const N0 = new THREE.Vector3(), pos = geo.attributes.position, nor = geo.attributes.normal, spos = sheet.attributes.position, n = leaf.G.p.length / 3;
   function hang(t) {
     DOORS.forEach((d, i) => [[d.z0, 0, 1], [d.z1, PI, -1]].forEach(([z, base, s], k) => {
-      M.compose(V.set(-HALF - .028, .01, z), Q.setFromAxisAngle(Y, base + s * t * PI / 2 * .97), U.set(1, 1, (d.z1 - d.z0) / 2 / W)); leaves.setMatrixAt(i * 2 + k, M); panes.setMatrixAt(i * 2 + k, M);
+      M.compose(V.set(-HALF - .028, .01, z), Q.setFromAxisAngle(Y, base + s * t * PI / 2 * .97), U.set(1, 1, (d.z1 - d.z0) / 2 / W)); const at = body0 / 3 + (i * 2 + k) * n, G = leaf.G;
+      for (let j = 0; j < n; j++) { V.set(G.p[3 * j], G.p[3 * j + 1], G.p[3 * j + 2]).applyMatrix4(M); pos.setXYZ(at + j, V.x, V.y, V.z); N0.set(G.n[3 * j], G.n[3 * j + 1], G.n[3 * j + 2]).applyQuaternion(Q); nor.setXYZ(at + j, N0.x, N0.y, N0.z); }
+      for (let j = 0; j < leaf.glass.length / 3; j++) { V.fromArray(leaf.glass, 3 * j).applyMatrix4(M); spos.setXYZ(panes[i * 2 + k] + j, V.x, V.y, V.z); }
     }));
-    leaves.instanceMatrix.needsUpdate = panes.instanceMatrix.needsUpdate = true;
+    for (const a of [pos, nor]) { a.clearUpdateRanges(); a.addUpdateRange(body0 / 3 * a.itemSize, 4 * n * a.itemSize); a.needsUpdate = true; } spos.needsUpdate = true;
+  }
+  const display = (head, name, bell) => { pen.save(); pen.translate(0, SHEET + 8); drawLed(pen, SHEET, LED, no, head, name, bell); pen.restore(); sheetT.needsUpdate = true; }; display('', '', false);
+  let lamp = -1; const glow = lit => { if (lit === lamp) return; lamp = lit; const a = sheet.attributes.color; for (let i = 0; i < glassEnd; i++) a.setW(i, .09 + .08 * lit); for (let i = glassEnd, v = .86 - .14 * lit; i < signEnd; i++) a.setXYZ(i, v, v, v); a.needsUpdate = true; };
+  let marked = null;
+  function point(s) { // the green patch on the seat the player looks at
+    if (s === marked) return; marked = s;
+    [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]].forEach(([x, z], j) => s ? spos.setXYZ(markAt + j, s.x + x * .18, s.y + SEAT_TOP + .006, s.z + z * .17) : spos.setXYZ(markAt + j, 0, 0, 0)); spos.needsUpdate = true;
   }
   hang(0); place(); scene.add(group);
   function place() {
@@ -202,7 +219,7 @@ function createRide(G, toast, traffic, trip) {
   function step(dt) {
     if (over) return; if (st.airView !== view) { if (st.airView) return end(); st.airView = view; }
     place(); const inside = !outside && group.visible; view.inside = trip.cabinInside = inside; D.body.classList.toggle('bus-inside', inside);
-    if (shell[0].visible === outside) for (const c of shell) if (c !== mark) c.visible = !outside;
+    if (shell[0].visible === outside) for (const c of shell) c.visible = !outside;
     const person = G.getPerson?.(); if (person) person.visible = false;
     const m = bus.motion, want = traffic.busDoor ? traffic.busDoor(bus) : m[2] > .6 && abs(m[1]) < .3 ? 1 : 0; swing = traffic.busDoor ? want : swing + max(-dt * 1.4, min(dt * 1.4, want - swing));
     if (abs(swing - doors) > .001 || swing !== doors && (swing === 0 || swing === 1)) { doors = swing; hang(doors * doors * (3 - 2 * doors)); }
@@ -225,8 +242,8 @@ function createRide(G, toast, traffic, trip) {
     // "자리 양보하기" on the ride card: the passenger takes the seat the player was on
     if (g?.guided && g !== given) { given = g; const s = seated; if (s) { rise(); crew.give(s, { id: g.id, uid: g.id, age: 74 }); } }
     crew.step(dt, doors, inside && !seated ? me : null); people(N, inside);
-    aim = inside && !seated ? aimSeat(eye, look, crew.taken) : null; mark.visible = !!aim; if (aim) { mark.matrix.makeTranslation(aim.x, aim.y + SEAT_TOP + .006, aim.z); mark.matrixWorldNeedsUpdate = true; }
-    if ((signT -= dt) < 0) { signT = .5; led(); buttons(); const lit = litAt(G.env?.tod); kept.body.userData.lit.value = lit; kept.glass.opacity = .09 + .08 * lit; signMat.color.setScalar(.86 - .14 * lit); }
+    aim = inside && !seated ? aimSeat(eye, look, crew.taken) : null; point(aim);
+    if ((signT -= dt) < 0) { signT = .5; led(); buttons(); const lit = litAt(G.env?.tod); body.userData.lit.value = lit; glow(lit); }
     if (seated || aim) buttons(); else if (bar.endsWith('true')) buttons();
   }
   function people(N, inside) {
@@ -239,7 +256,7 @@ function createRide(G, toast, traffic, trip) {
     const r = traffic.riding; if (!r) return;
     const at = bus.motion[2] > 0 && r.e?.stopS >= 0 && abs(r.s - r.e.stopS) < 3, raw = at ? r.e.sn : null, name = at && raw ? (r.seq ? stopName(raw) : raw) : (r.seq ? nextStops(r, 1)[0] : aheadStop(r, traffic))?.name || '';
     const head = !name ? '' : at ? '이번 정류장' : '다음 정류장', key = [head, name, !!trip.bell].join('|'); if (key === shown) return; shown = key;
-    drawLed(ledC, 768, 96, no, head, name || '안전 운행합니다', !!trip.bell); ledT.needsUpdate = true;
+    display(head, name || '안전 운행합니다', !!trip.bell);
   }
   function end() {
     if (over) return; over = true; if (ride?.trip === trip) ride = null;
