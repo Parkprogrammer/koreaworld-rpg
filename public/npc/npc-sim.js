@@ -25,14 +25,22 @@ const SUR = [['김', 21.5], ['이', 14.7], ['박', 8.4], ['최', 4.7], ['정', 4
 const G1 = { m: '민서지현도준영성동재우승태진상정건시예하주', f: '지서민수은하유예채소다혜나윤가현미영아수' };
 const G2 = { m: '준호민우현진훈석수빈혁성원재완규영환기철', f: '연윤아은진희영서빈린원경정숙미지현주나수' };
 const JOB = ['회사원', '학생', '어린이', '은퇴', '가사', '자영업', '야간 근무'];
-// 역할별 나이 범위(균등). 135회차: 서울 주민등록 연령 구조(행정안전부, 2026년 11월)에 맞춰 조정한 추정. 60대 10.7% 에서 14.4%(실제 14.2%)
-const AGE = [[23, 64], [13, 24], [5, 12], [62, 87], [30, 72], [32, 68], [25, 58]];
+// 역할별 나이 범위와 5세 단위 가중치(마지막은 80세 이상). 전체 나이 구성이 서울 주민등록(행정안전부, 2026년 11월)과 같도록
+// research/seoulsim/fit-ages.mjs 가 맞춘 추정. 일하는 역할은 69 ~ 74세까지 이어진다 (2026년 5월 고령층 조사: 65 ~ 79세 고용률 47.8%). 148회차.
+export const AGE = [[20, 69], [13, 24], [5, 12], [62, 87], [30, 79], [30, 74], [25, 64]];
+const AGE_W = [.00584, .00584, .00632, .0731, .0925, 1.3, 1.06, 1.17, 1, 1.04, 1.13, 1.07, .806, .528, .803, .737, .631];
+const ageW = a => AGE_W[Math.min(16, a / 5 | 0)];
+// 나이 표: 뽑은 수를 AGE_N 으로 나눈 나머지의 자리에 있는 나이
+const AGE_N = 1009, AGE_T = AGE.map(([a0, a1]) => {
+  let sum = 0, c = 0, a = a0; for (let x = a0; x <= a1; x++) sum += ageW(x);
+  return Uint8Array.from({ length: AGE_N }, (_, i) => { while (a < a1 && c + ageW(a) / sum <= (i + .5) / AGE_N) c += ageW(a++) / sum; return a; });
+});
 // 나이대별 여성 비율: 서울 주민등록(행정안전부, 2026년 11월, 10세 단위, 마지막은 80세 이상). 가사 역할의 여성 비율은
 // 경제활동인구조사 2026년 1분기 가사, 육아 비경제활동인구(남 27.4만, 여 653.6만)에서 얻은 .96. 136회차.
 export const FEMALE_AGE = [.487, .49, .535, .501, .506, .509, .524, .551, .607], HOME_FEMALE = .96;
 // 가사 역할이 여성 쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜어, 나이대 전체 비율이 통계를 따르게 한다 (추정)
 const HOME_SHARE = Array.from({ length: 100 }, (_, a) => {
-  const d = AGE.map(([a0, a1], ro) => (a >= a0 && a <= a1 ? ROLE_MIX[ro] / (a1 - a0 + 1) : 0)), all = d.reduce((x, y) => x + y, 0);
+  const d = AGE_T.map((t, ro) => ROLE_MIX[ro] * t.reduce((n, x) => n + (x === a), 0) / AGE_N), all = d.reduce((x, y) => x + y, 0);
   return all ? d[ROLE.HOMEMAKER] / all : 0;
 });
 export const femaleShare = (ro, age) => {
@@ -429,8 +437,8 @@ export function create(capBuf, o = {}) {
   // id와 역할에서 이름, 나이, 성별, 가구 크기, 말투를 빌릴 페르소나 v (결정적)
   // band >= 0: 서버 나이대(0 = 0-9세, 1 = 10-14세, ..., 13 = 70세 이상) 안에서 고른다 [NSIM]
   function ident(id, ro, pool, band = -1, card) {
-    const r = mix(id, 2026), [a0, a1] = band < 0 ? AGE[ro] : band ? [band * 5 + 5, band < 13 ? band * 5 + 9 : 88] : [0, 9];
-    const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : a0 + (r % (a1 - a0 + 1));
+    const r = mix(id, 2026), [a0, a1] = band > 0 ? [band * 5 + 5, band < 13 ? band * 5 + 9 : 88] : [0, 9];
+    const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : band < 0 ? AGE_T[ro][r % AGE_N] : a0 + (r % (a1 - a0 + 1));
     const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : band < 0 ? +(((((r >>> 9) & 1) ^ 1) * 512 + ((r >>> 10) & 511)) / 1024 < femaleShare(ro, age)) : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
     const g1 = G1[sx ? 'f' : 'm'], g2 = G2[sx ? 'f' : 'm'], name = wpick(SUR, ((r >>> 11) % 1e4) / 1e4) + g1[(r >>> 3) % g1.length] + g2[(r >>> 17) % g2.length];
     const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : wpick(HH_REST, (hu - pa) / (1 - pa));
