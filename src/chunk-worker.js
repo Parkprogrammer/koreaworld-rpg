@@ -396,10 +396,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c);
         if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (fr(4) || fr(10) || fr(15, 4) ||
-          // Behind a wide pavement, with nothing in between. Towers keep to the walls that really face the road.
-          // LG Seoul Station has eight registered shops on the downhill
-          // side of the plaza, with sign mounts on this facade.
-          (h < 20 && !fitted || atCh([-1, 2]) && bIdx == 128) && fr(22, 4) &&
+          // Beyond a wide pavement keep the road and obstruction tests.
+          // On fitted podiums only open edges with measured shop mounts.
+          h < 20 && (!fitted || fitted.shopEdges?.[i]) && fr(22, 4) &&
           ![4, 9, 14].some(d => inB(mx + nx * d, mz + nz * d)))) {
           // Anchor the door to the street-facing wall. A large building's
           // centre can sit a storey above or below its downhill shops.
