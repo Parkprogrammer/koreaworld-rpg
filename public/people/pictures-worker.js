@@ -4,11 +4,11 @@ import { openPack } from './pack.js';
 import { get } from './fetch.js';
 
 const straight = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-self.onmessage = async ({ data: { id, url, w, h, use, kind, pack } }) => {
+self.onmessage = async ({ data: { id, url, w, h, half: less, use, kind, pack } }) => {
   try {
     if (pack) { const out = await openPack(pack); self.postMessage({ id, out }, [...new Set(Object.values(out.a).map(x => x.buffer))]); return; }
     const blob = await get(url, 'blob');
-    let b = await createImageBitmap(blob, straight); w ||= b.width; h ||= b.height; if (kind) { w -= w % 4; h -= h % 4; }          // whole blocks only
+    let b = await createImageBitmap(blob, straight); w ||= b.width >> (less ? 1 : 0); h ||= b.height >> (less ? 1 : 0); if (kind) { w -= w % 4; h -= h % 4; }          // whole blocks only
     if (b.width !== w || b.height !== h) { b.close(); b = await createImageBitmap(blob, { ...straight, resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' }); }
     const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); c.drawImage(b, 0, 0); b.close();
     let step = { data: c.getImageData(0, 0, w, h).data, w, h }; const levels = []; if (use === 'pair') second(step.data);
