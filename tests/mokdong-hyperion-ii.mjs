@@ -74,9 +74,14 @@ async function street(){
       coll.setRoad(key,chunk.road,chunk.roadSegs,chunk.roadCells);
       const rows=JSON.parse(read('chunks/s_'+tile+'.json'));
       const slots=planChunkSigns(rows,{blds:chunk.coll,shop:chunk.shop,pip:pointInPoly,heightAt});
+      // The real shop list stores steps from -1. Fitted lobbies must
+      // leave that list while keeping their own street signs.
+      let lot=-1;
+      const automatic=new Set(tables[21][key].map(d=>lot+=d));
       const doors=[],pins=[];
       for(const site of sites.filter(s=>s.tile===tile)){
         const {index,name,x,z,h,number}=site,b=buildings[index];
+        assert.ok(!automatic.has(index),name+' still in real-shops');
         assert.equal(b.h,6.5);
         assert.equal(b.hEst,1);
         const mean=axis=>b.pts.reduce((sum,v,i)=>sum+(i%2===axis?v:0),0)*2/b.pts.length;
@@ -95,6 +100,11 @@ async function street(){
         const found=chunk.coll.filter(d=>d.fittedRoof&&d.porch?.[0]===X&&d.porch[1]===Z);
         assert.equal(found.length,1);
         const [door]=found;
+        if(number>=205){
+          const labels=slots.filter(([f])=>f[11]===door).map(s=>s[8]);
+          const expected=number===205?['파스쿠찌','엘스퀘어 피트니스']:['크리스피크림도넛','목동 엘스퀘어'];
+          for(const label of expected)assert.ok(labels.includes(label),name+' missing '+label);
+        }
         for(const [f,t,hw,,,,,,label] of slots){
           if(f[11]!==door)continue;
           const d=Math.min(t+hw,Math.max(t-hw,(X-f[0])*f[8]+(Z-f[1])*f[9]));
