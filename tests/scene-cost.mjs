@@ -13,8 +13,10 @@ import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
 
 // [draws (largest of the four views), triangles in millions (largest), GPU MB (buffers + textures)]
+// The desktop memory with the realistic people is about 885 MB (782 without them, budget 1500), on phones 340 (304 without them, budget 400). On an M5 Pro Mac the
+// graphics time of the whole page was the same with both kinds of people (about 19 to 23 ms at 1620x1362).
 const CEIL = {
-  phone: { draws: 102, tris: 1.15, gpuMB: 480 },
+  phone: { draws: 102, tris: 1.15, gpuMB: 385 },
   desktop: { draws: 185, tris: 2.7, gpuMB: 930 },
 };
 const AT = [37.4985, 127.0274], HEADINGS = [0, 90, 180, 270];
