@@ -170,10 +170,22 @@ export function ribbon(b, points, h, hex, { across = [0, 1, 0], bucket = 0 } = {
   }
 }
 
+/** Turn triangles whose corner order disagrees with their stored normals. Both
+ * sides are drawn, so a wrong order would shade the visible side as its back. */
+function settle({ pos, norm, idx }) {
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
+    const u = [0, 1, 2].map(k => pos[b + k] - pos[a + k]), v = [0, 1, 2].map(k => pos[c + k] - pos[a + k]);
+    const f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if ([0, 1, 2].reduce((s, k) => s + f[k] * (norm[a + k] + norm[b + k] + norm[c + k]), 0) < 0) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+  }
+}
+
 /** Write a quantized and watermarked GLB. Returns its numbers. */
 export async function exportLeveled({ b, d }, id, { root = 'public', file = `models/heroes/${id}.glb` } = {}) {
   const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene(id);
   doc.createExtension(KHRMeshQuantization).setRequired(true);
+  for (const k of [b, d]) k.buckets.forEach(settle);
   let extent = 0, reach = 0, min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
   for (const k of [b, d]) for (const { pos } of k.buckets) for (let i = 0; i < pos.length; i++) {
     extent = Math.max(extent, Math.abs(pos[i]));

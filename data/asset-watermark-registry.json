@@ -2756,7 +2756,7 @@
     {
       "path": "models/heroes/airport-ulsan-terminal.glb",
       "watermarkId": "models/heroes/airport-ulsan-terminal.glb",
-      "sha256": "a7c057675b78cab012d7bb752c8508d07b793b462d4be90ee096f3656b69f324",
+      "sha256": "a6c47b28fb938909f1be5e77f33f0d58de0e1b73738f37c9cb810e918a589343",
       "bytes": 195164,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -3354,7 +3354,7 @@
     {
       "path": "models/heroes/arboretum-geoje-jungle.glb",
       "watermarkId": "models/heroes/arboretum-geoje-jungle.glb",
-      "sha256": "c7fce03cccb0a0f248a53c5b903ad1b7d35206fd342bd1a3b40c0b8db621fad4",
+      "sha256": "3064b1f4ee95be702377b1a921c5e88c086d513d6179152c2c1edf7c32962e5b",
       "bytes": 544588,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -3651,7 +3651,7 @@
     {
       "path": "models/heroes/beach-busan-haeundae.glb",
       "watermarkId": "models/heroes/beach-busan-haeundae.glb",
-      "sha256": "a2735eb6b472ef54ff724bc15d0fe60156a19504f4cf158899d8ec2c27ecc9ad",
+      "sha256": "1b9445d9275b7d9e4916d706f12abd178dc55e64e56e9e213e77835829daf4b2",
       "bytes": 159236,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -4091,7 +4091,7 @@
     {
       "path": "models/heroes/busan-cheongsapo-lighthouse.glb",
       "watermarkId": "models/heroes/busan-cheongsapo-lighthouse.glb",
-      "sha256": "e096f216f69e64c0414c54b1f2c44a078af34f3bdcd84eda70b8217747e13bb2",
+      "sha256": "9483aaddc206713062f726f6744ef9bfd59d28896216703bfff852c9a4f9c9f4",
       "bytes": 137344,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -4120,7 +4120,7 @@
     {
       "path": "models/heroes/busan-cinema-center.glb",
       "watermarkId": "models/heroes/busan-cinema-center.glb",
-      "sha256": "cc76c2e37591bb6bcccd0566fe26817ed6f4183b38581b38f3195e7531b0d174",
+      "sha256": "52eee3b709b2ebba444eb3c4c2e61241b7acd63b3a827d06eb4d909a44572454",
       "bytes": 305932,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -4701,7 +4701,7 @@
     {
       "path": "models/heroes/cablecar-sacheon-sea.glb",
       "watermarkId": "models/heroes/cablecar-sacheon-sea.glb",
-      "sha256": "e0085f4a3f2f9260abf2c7c58fa7fe9f444f1ccc6cf9e6358fb8a86066e2d0ea",
+      "sha256": "45c8b2f554ec02eb296250d6705810dae7d68d8e6b833fe39de07f3552498a54",
       "bytes": 429748,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -9299,7 +9299,7 @@
     {
       "path": "models/heroes/civic-busan-bexco.glb",
       "watermarkId": "models/heroes/civic-busan-bexco.glb",
-      "sha256": "f7ecae5c06ae8744fb94e4f7863093f5106186211598475c2e2dd024b1367f02",
+      "sha256": "cc17b9c651c54b4f89b77481834208ffb922afe68f091af4063fdd4c5de0c046",
       "bytes": 398708,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -9502,7 +9502,7 @@
     {
       "path": "models/heroes/civic-ulsan-city-hall.glb",
       "watermarkId": "models/heroes/civic-ulsan-city-hall.glb",
-      "sha256": "f487c8c3c13f5b9b946cf9b109c3e656b59f280d2d0c71a79ee58103b9fbcef8",
+      "sha256": "6c188624faaef693043af22556c7d18f9e567fef6c58e880be341a6ba66a786f",
       "bytes": 163032,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -10796,7 +10796,7 @@
     {
       "path": "models/heroes/eco-goseong-dinosaur.glb",
       "watermarkId": "models/heroes/eco-goseong-dinosaur.glb",
-      "sha256": "ba4e0c18cbd219e7d0b99b51bdb994201134feafee270fed905d7201fee2c1c1",
+      "sha256": "9102ce828aba3e63c4ac08ac3fc5e8cf4fbb150b936edc3a66f62f547e460fc3",
       "bytes": 563028,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -11156,7 +11156,7 @@
     {
       "path": "models/heroes/ferry-tongyeong-coastal.glb",
       "watermarkId": "models/heroes/ferry-tongyeong-coastal.glb",
-      "sha256": "03dacfad67ef256e395bf3b4dbfdab5a5e7cc0614f3a8902df666ebe4ced706b",
+      "sha256": "8f8b478e30732cc09f3f73890221e55b9fe941655194e8e5e4ee49a76350fe53",
       "bytes": 371992,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -11267,7 +11267,7 @@
     {
       "path": "models/heroes/fort-tongyeong-jeseungdang.glb",
       "watermarkId": "models/heroes/fort-tongyeong-jeseungdang.glb",
-      "sha256": "c73fcc52ca600ea32923425b43434af656cfcfe0c1dceb0fad2f02e725bac7ce",
+      "sha256": "236f3cd21cadd5e989bd5f1d792a7a1970f72fa477d7bfd0af8d71b378fafede",
       "bytes": 352616,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -14440,7 +14440,7 @@
     {
       "path": "models/heroes/gyeongju-tower.glb",
       "watermarkId": "models/heroes/gyeongju-tower.glb",
-      "sha256": "0b0ff1aaff96d773c3c108159f699274a2af5a953c148d33816aa5983e294987",
+      "sha256": "148fd871cd8a1c7fedc9a35eb6f7d9f89c69ccae535c5ff6cff299d7600ba1a8",
       "bytes": 331548,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -14657,7 +14657,7 @@
     {
       "path": "models/heroes/haeundae-lct.glb",
       "watermarkId": "models/heroes/haeundae-lct.glb",
-      "sha256": "74b73b7a0ac93d7bf7568a26ecb95dbce3eb294252b68051db2ae2edc4f608dd",
+      "sha256": "f1e1ceba3a80c83fad0e2c0f8fa7fccc24849003ed2eb243e8e70090d9337646",
       "bytes": 462600,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -21881,7 +21881,7 @@
     {
       "path": "models/heroes/obs-namhae-seolli-skywalk.glb",
       "watermarkId": "models/heroes/obs-namhae-seolli-skywalk.glb",
-      "sha256": "f8bab0fb7b315abc45c1cb5b54406a36e54791ed8311eea35c2c6eac2c1bcbb5",
+      "sha256": "25209c4b18f33945a66d8b79e245640a16b9ae59cb8bfffe13432d8aba821dcf",
       "bytes": 211552,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -26323,7 +26323,7 @@
     {
       "path": "models/heroes/pohang-space-walk.glb",
       "watermarkId": "models/heroes/pohang-space-walk.glb",
-      "sha256": "4e6bf92ff85b48bb421263410b5e574047cbdcbd67af79555685937b550fdcc7",
+      "sha256": "68953e9257d38e76221996e96477f1feca66ab0cb32843bc14e4d491c667d11b",
       "bytes": 415096,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -30711,7 +30711,7 @@
     {
       "path": "models/heroes/sky-pohang-igari-anchor.glb",
       "watermarkId": "models/heroes/sky-pohang-igari-anchor.glb",
-      "sha256": "617d486486a9dee0e1af02cd195b1831f76a91fd9f184edcaa1814ca64959bef",
+      "sha256": "70cd41c969a4ef0fc08cd83a665713c2f6fdf0b66e063ab8ba119da265e512e4",
       "bytes": 276320,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -31138,7 +31138,7 @@
     {
       "path": "models/heroes/station-ktx-ulsan.glb",
       "watermarkId": "models/heroes/station-ktx-ulsan.glb",
-      "sha256": "5c2d9ccea25fb1ad963ba9ef754e3d0fa95433cc459a287dbd33c01e3e969a79",
+      "sha256": "bfb202cbabd99cdbc4a4c946d4eb97d12b8ec22c123cb51e88f441b538a485db",
       "bytes": 274588,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -31710,7 +31710,7 @@
     {
       "path": "models/heroes/tongyeong-cablecar-station.glb",
       "watermarkId": "models/heroes/tongyeong-cablecar-station.glb",
-      "sha256": "767bb5f51fb1cf9b6ca02583577973457dded33e6c25c633b49e464964e987d8",
+      "sha256": "975de57f426509dd8d634ab4d03ffa8cf4eab40e4004fbe97cd3be4cbd5df276",
       "bytes": 303372,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -31739,7 +31739,7 @@
     {
       "path": "models/heroes/tongyeong-jungang-market.glb",
       "watermarkId": "models/heroes/tongyeong-jungang-market.glb",
-      "sha256": "aa7f8867e98c4441d30827897d5f126bc1b8e2795fa57d2e7604374e796ea134",
+      "sha256": "5506bf20ee1c4feede85573f6d5c4fae46b85880846fcf5fdc3fa647860c79d3",
       "bytes": 472680,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -31797,7 +31797,7 @@
     {
       "path": "models/heroes/tongyeong-somaemuldo-lighthouse.glb",
       "watermarkId": "models/heroes/tongyeong-somaemuldo-lighthouse.glb",
-      "sha256": "5862fc7b599eb0b31192daf3374d4537d84e44e75a72ab73ea88c81a3bde9096",
+      "sha256": "68b7783e2405932af682ee344d10ddf83a5f02ccd70b42913f4154246030b281",
       "bytes": 166804,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -32219,7 +32219,7 @@
     {
       "path": "models/heroes/ulsan-bridge-observatory.glb",
       "watermarkId": "models/heroes/ulsan-bridge-observatory.glb",
-      "sha256": "3787dae6329f5fe13b6ef6dde7d3e423ef8205314472980a51920e87e118c27c",
+      "sha256": "fc2854cc6f9367341130073b4c47a4e19007742ebf0e885e47a0697a4e2886ce",
       "bytes": 169508,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -32263,7 +32263,7 @@
     {
       "path": "models/heroes/ulsan-ganjeolgot-lighthouse.glb",
       "watermarkId": "models/heroes/ulsan-ganjeolgot-lighthouse.glb",
-      "sha256": "d626ccb6abce02e396cdb50190b56eba78db9554aa7617043e995d2013ab8b6c",
+      "sha256": "0d9d73856e8270a6d89e6bca2d2202afec601b91c1a37b8145115bc6ad86a9c7",
       "bytes": 185744,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -32292,7 +32292,7 @@
     {
       "path": "models/heroes/ulsan-munsu-stadium.glb",
       "watermarkId": "models/heroes/ulsan-munsu-stadium.glb",
-      "sha256": "77a0e5833abaf1f68ccb83d9099223c7d346766366bc9f7610a7fe0841b71db6",
+      "sha256": "38857713d7b8dede38233067a0a92ee20d405226410e0066d83d4028ee838cac",
       "bytes": 469356,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -32366,7 +32366,7 @@
     {
       "path": "models/heroes/ulsan-ulgi-lighthouse.glb",
       "watermarkId": "models/heroes/ulsan-ulgi-lighthouse.glb",
-      "sha256": "e9962fcc8e7359fac80592502084096f8dc746e57c64a0b00786daebe65a84ea",
+      "sha256": "e4d9de033f9a9f0457fdc9bc4dba23eaf80bf985388ef9873191a94b1fb4edf8",
       "bytes": 133672,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
