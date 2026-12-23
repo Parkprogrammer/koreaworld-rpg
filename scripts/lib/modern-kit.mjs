@@ -100,9 +100,11 @@ export function windows(b, p, q, {
   const glow = () => (b.rng() < lit ? LIT : GLASS);
   for (let k = 0; k < floors; k++) {
     const a = y0 + k * fh + (style === 'curtain' ? .0 : sill), c = y0 + (k + 1) * fh - (style === 'curtain' ? .55 : head);
+    let from = 0, kind = glow();
     for (let i = 0; i < n; i++) {
-      const u = margin + i * w, g = style === 'punched' ? gap / 2 : 0;
-      pane(b, f, u + g, u + w - g, a, c, .05, glass, glow());
+      const u = margin + i * w, g = style === 'punched' ? gap / 2 : 0, next = i + 1 < n ? glow() : -1;
+      // Neighbours that look the same share one pane. The mullion covers the joint.
+      if (next !== kind || g) { pane(b, f, margin + from * w + g, u + w - g, a, c, .05, glass, kind); from = i + 1; kind = next; }
       if (style === 'punched') rib(b, f, u + g - .06, u + w - g + .06, a - .1, a, .0, .14, sillHex, { under: false });
       else if (style === 'ribbon' && i) pane(b, f, u - .04, u + .04, a, c, .09, frame);
     }
@@ -309,7 +311,7 @@ export async function finishSite(b, site) {
   for (const k of ['group', 'id', 'name', 'en', 'gu', 'enGu', 'lat', 'lon', 'footprint', 'coll', 'notes']) if (site[k] == null) bad.push('missing ' + k);
   if (bad.length) throw new Error(id + ': ' + bad.join(', '));
   const glb = `models/heroes/${id}.glb`;
-  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true });
+  const s = await exportHeritageGlb(b, { prefix: id, outPath: path.join(ROOT, 'public', glb), quantum: s0(b), oneDraw: true, detailRange: 220 + Math.ceil(max(...footprint.map(p => hypot(...p)))) });
   if (s.triangles > maxTris) bad.push(`${s.triangles} triangles, limit ${maxTris}`);
   if (s.bytes > 9e5) bad.push(`${round(s.bytes / 1024)} KB, limit 878 KB`);
   if (s.minY > -1) bad.push(`lowest point ${s.minY.toFixed(1)}: walls and bases need a skirt below the ground (y -3 or lower)`);
@@ -345,7 +347,7 @@ export async function finishSite(b, site) {
   fs.writeFileSync(file, JSON.stringify(doc, null, 1) + '\n');
   const O = { id, kind: 'landmark', name: `${en} (${name})`, files: [glb], license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true, origin: [r2(lon), r2(lat)], notes };
   fs.writeFileSync(path.join(ROOT, 'contributions/assets', id + '.json'), JSON.stringify(O, null, 2) + '\n');
-  console.log(`${id}: ${s.triangles} triangles, ${s.drawCalls} draws, ${round(s.bytes / 1024)} KB, ${s.spanX.toFixed(0)} x ${s.spanZ.toFixed(0)} x ${h} m, ground ${slope.join(' to +')} m, hides ${hidden.length} mapped buildings`);
+  console.log(`${id}: ${s.triangles} triangles (${s.farTriangles} from afar), ${s.drawCalls} draws, ${round(s.bytes / 1024)} KB, ${s.spanX.toFixed(0)} x ${s.spanZ.toFixed(0)} x ${h} m, ground ${slope.join(' to +')} m, hides ${hidden.length} mapped buildings`);
   for (const w of warn) console.warn('  WARN ' + w);
   return entry;
 }

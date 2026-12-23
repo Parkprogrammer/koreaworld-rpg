@@ -193,24 +193,11 @@ sites['daejeon-jungang-market'] = async () => {
   for (const [a, c] of [[0, .43], [.57, 1]]) for (let k = 0; k < 8; k++) { const zz = z0 + (z1 - z0) * k / 8, L = (z1 - z0) / 8; sheet(b, (u, v) => arc(a + (c - a) * u, zz + .06 + (L - .12) * v, .12), 6, 1, k % 2 ? '#cfdcda' : '#c3d3d2', { thick: .05, underHex: '#dfe8e4', bucket: GLASS }); }
   sheet(b, (u, v) => { const p = arc(.4 + .2 * u, z0 + (z1 - z0) * v, .75); return p; }, 4, 1, '#a9b6b6', { thick: .06 });
   for (let k = 0; k <= 8; k++) for (const u of [.42, .58]) tube(b, [arc(u, z0 + .1 + (z1 - z0 - .2) * k / 8, .1), arc(u, z0 + .1 + (z1 - z0 - .2) * k / 8, .75)], .05, steel, { sides: 4 });
-  // Portal: two clad piers, a deep arched sign beam, lit letters.
-  for (const s of [-1, 1]) { const x = s * 5.35; box(b, x - .65, x + .65, -4, 8.6, 18.1, 19.4, light); box(b, x - .75, x + .75, -4, .7, 18, 19.5, '#77756f'); box(b, x - .45, x + .45, 1.4, 7.8, 19.4, 19.47, sign); for (let y = 1.8; y < 7.4; y += 1.1) box(b, x - .28, x + .28, y, y + .7, 19.47, 19.52, '#ffe2a6', { bucket: LIT }); }
-  const N = 14, top = u => 8.7 + 2.5 * sin(PI * u), bot = u => 6 + .6 * sin(PI * u);
-  for (let i = 0; i < N; i++) {
-    const X = u => -6.4 + 12.8 * u, u = i / N, v = (i + 1) / N, [a, c] = [18.2, 19.6];
-    b.pushQuad(WALL, [X(u), bot(u), c], [X(v), bot(v), c], [X(v), top(v), c], [X(u), top(u), c], sign);
-    b.pushQuad(WALL, [X(v), bot(v), a], [X(u), bot(u), a], [X(u), top(u), a], [X(v), top(v), a], sign);
-    b.pushQuad(WALL, [X(u), top(u), c + .15], [X(v), top(v), c + .15], [X(v), top(v), a - .15], [X(u), top(u), a - .15], light);
-    b.pushQuad(LIT, [X(u), top(u) - .3, c + .15], [X(v), top(v) - .3, c + .15], [X(v), top(v), c + .15], [X(u), top(u), c + .15], '#ffe6b0');
-    b.pushQuad(WALL, [X(u), bot(u), a], [X(v), bot(v), a], [X(v), bot(v), c], [X(u), bot(u), c], light);
-  }
-  for (const s of [-1, 1]) b.pushQuad(WALL, ...(s > 0 ? [[6.4, 6, 19.6], [6.4, 6, 18.2], [6.4, 8.7, 18.2], [6.4, 8.7, 19.6]] : [[-6.4, 6, 18.2], [-6.4, 6, 19.6], [-6.4, 8.7, 19.6], [-6.4, 8.7, 18.2]]), sign);
-  letters(b, '중앙시장', { y: 7.35, z: 19.6, h: 1.9, hex: '#fff4da', bucket: LIT, depth: .22 });
   for (const x of [-2.2, 2.2]) tube(b, [[x, -3.6, 21], [x, .8, 21]], .11, '#9da1a0', { sides: 6 });
   await finishSite(b, { group, id: 'daejeon-jungang-market', name: '대전 중앙시장', en: 'Daejeon Jungang Market', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.329272, lon: 127.433277, ry: 1.979, near: 1100, clear: 0,
-    footprint: rect(-4.6, 4.6, -19, 20), coll: [-1, 1].flatMap(s => [[s * 5.35 - .7, s * 5.35 + .7, 18, 19.5, 8.6], ...Array.from({ length: 8 }, (_, k) => { const z = z0 + (z1 - z0) * k / 8; return [s * hw - .3, s * hw + .3, z - .3, z + .3, H]; })]),
-    notes: 'Central market of Daejeon, covered shopping lanes between the stream and Daejeon-ro. No source on the look of a gate was found. The portal stands at the Daejeon-ro end of a mapped market lane and follows its heading and the gap between the mapped shops. Which lane carries which gate, and the shape, size, colours and lettering of the portal and roof are estimates, not a survey of one gate. The shop signs are blank. Outlines from OpenStreetMap contributors (ODbL).' });
+    footprint: rect(-4.6, 4.6, -19, 20), coll: [-1, 1].flatMap(s => [...Array.from({ length: 8 }, (_, k) => { const z = z0 + (z1 - z0) * k / 8; return [s * hw - .3, s * hw + .3, z - .3, z + .3, H]; })]),
+    notes: 'Central market of Daejeon, covered shopping lanes between the stream and Daejeon-ro. The arcade stands at the Daejeon-ro end of a mapped market lane and follows its heading and the gap between the mapped shops. Which lane is covered, and the shape, size and colours of the roof are estimates. The shop signs are blank. Outlines from OpenStreetMap contributors (ODbL).' });
 };
 
 // Skyroad: a 214 m LED ceiling, 13.3 m wide, about 20 m over the shopping street, on white steel columns that branch at the top.

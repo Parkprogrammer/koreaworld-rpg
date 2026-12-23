@@ -31,7 +31,7 @@ sites['daejeon-hanbit-tower'] = async () => {
   const N = 32, shaft = y => 4.7 + 4 * Math.pow(max(0, 1 - y / 27), 1.9), C = 24, H = 1.3;
   for (let k = 0; k < C; k++) {
     const y0 = .7 + k * H, tone = Array.from({ length: N / 2 }, () => stone[b.rng() * stone.length | 0]);
-    lathe(b, 0, 0, [[shaft(y0), y0], [shaft(y0 + H - .1), y0 + H - .1], [shaft(y0 + H) - .1, y0 + H - .1], [shaft(y0 + H) - .1, y0 + H]], (j, i) => (j ? '#807a70' : tone[((i + k % 2) >> 1) % (N / 2)]), { sides: N, smooth: false });
+    lathe(b, 0, 0, [[shaft(y0), y0], [shaft(y0 + H - .1), y0 + H - .1], [shaft(y0 + H) - .06, y0 + H]], (j, i) => (j ? '#807a70' : tone[((i + k % 2) >> 1) % (N / 2)]), { sides: N, smooth: false });
   }
   // tall glazed slits with dark frames, three round the shaft
   for (const a0 of [PI / 2, PI / 2 + 2 * PI / 3, PI / 2 - 2 * PI / 3]) for (let k = 0; k < 8; k++) {
@@ -62,8 +62,8 @@ sites['daejeon-hanbit-tower'] = async () => {
   const cone = y => mix(4.5, .5, (y - 45.6) / 42.4), M = 20;
   for (let k = 0; k < M; k++) {
     const y0 = 45.6 + 42.4 * k / M, h = 42.4 / M, r = cone(y0), r1 = cone(y0 + h), m = y0 + h * .52, rm = cone(m);
-    lathe(b, 0, 0, [[r - .1, y0], [rm - .1, m]], '#566f7e', { sides: 24, bucket: k % 2 ? LIT : GLASS });
-    lathe(b, 0, 0, [[rm - .1, m], [rm + .16, m], [r1 + .14, y0 + h], [r1 - .1, y0 + h]], [grey, k % 2 ? silver : pale, silver], { sides: 24, smooth: false });
+    lathe(b, 0, 0, [[r - .1, y0], [rm - .1, m]], '#566f7e', { sides: 16, bucket: k % 2 ? LIT : GLASS });
+    lathe(b, 0, 0, [[rm - .1, m], [rm + .16, m], [r1 + .14, y0 + h], [r1 - .1, y0 + h]], [grey, k % 2 ? silver : pale, silver], { sides: 16, smooth: false });
   }
   for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 2 * PI; tube(b, [ring(cone(45.6) + .2, a, 45.6), ring(cone(88) + .2, a, 88)], .11, pale, { sides: 4 }); }
   lathe(b, 0, 0, [[.75, 88], [.75, 88.6], [.3, 88.9], [.08, 93], [0, 93]], [pale, silver, silver, silver], { sides: 12, smooth: false });
@@ -89,14 +89,14 @@ sites['daejeon-expo-bridge'] = async () => {
   strip(5.5, -.9, 9, -.7, dark); strip(-9, -.7, -5.5, -.9, dark); strip(5, -2.2, 5.5, -.9, steel); strip(-5.5, -.9, -5, -2.2, steel); strip(-5, -2.2, 5, -2.2, dark);
   // railings and lamps
   for (const z of [-8.85, 8.85]) {
-    for (const h of [.55, .9, 1.3]) tube(b, Array.from({ length: n + 1 }, (_, i) => [X(i), deck(X(i)) + h, z]), h > 1 ? .06 : .035, steel, { sides: 4 });
+    for (const h of [.75, 1.3]) tube(b, Array.from({ length: n + 1 }, (_, i) => [X(i), deck(X(i)) + h, z]), h > 1 ? .06 : .035, steel, { sides: 3 });
     for (let i = 0; i <= 100; i++) { const x = -E + 3.3 * i, y = deck(x); addBox(b, x - .05, x + .05, y + .18, y + 1.3, z - .05, z + .05, '#9aa0a5', 0, { top: false }); }
     for (let i = 0; i <= 10; i++) { const x = -E + 6 + 31.8 * i, y = deck(x), s = -Math.sign(z); tube(b, [[x, y, z], [x, y + 4.6, z], [x, y + 5, z + s * .9]], .07, '#7d8489', { sides: 5 }); addBox(b, x - .16, x + .16, y + 4.9, y + 5.05, z + (s > 0 ? .7 : -1.6), z + (s > 0 ? 1.6 : -.7), '#efe9d8', LIT, { bottom: true }); }
   }
   // twin arches, 100 m apart at the springings and 32 m high, each with 25 pairs of ropes
   const y0 = 2.4, arch = x => y0 + 32 * (1 - (x / S) ** 2);
   for (const [z, hex, shade] of [[-4.7, red, '#96302a'], [4.7, blue, '#244878']]) {
-    const m = 36, w = .55, sec = i => { const x = -S + 2 * S * i / m, dy = -64 * x / S / S, l = hypot(1, dy), d = mix(.75, 1.15, abs(x) / S); return [[x - dy / l * d, arch(x) + d / l], [x + dy / l * d, arch(x) - d / l]]; };
+    const m = 32, w = .55, sec = i => { const x = -S + 2 * S * i / m, dy = -64 * x / S / S, l = hypot(1, dy), d = mix(.75, 1.15, abs(x) / S); return [[x - dy / l * d, arch(x) + d / l], [x + dy / l * d, arch(x) - d / l]]; };
     for (let i = 0; i < m; i++) {
       const [t, u] = sec(i), [T, U] = sec(i + 1);
       b.pushQuad(WALL, [u[0], u[1], z + w], [U[0], U[1], z + w], [T[0], T[1], z + w], [t[0], t[1], z + w], hex);

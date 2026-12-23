@@ -254,16 +254,16 @@ sites['sejong-ieung-bridge'] = async () => {
   for (let i = 0; i < N; i++) for (const [r0, r1, h] of [[R - .15, R + .15, '#e8e4d8']]) b.pushQuad(WALL, at(i, r0, up + .02), at(i + 1, r0, up + .02), at(i + 1, r1, up + .02), at(i, r1, up + .02), h);
   // truss: bottom chords, one zigzag each side, cross beams
   for (const s of [-1, 1]) {
-    tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, R + s * 3.9, low - .5)), .42, white, { sides: 5 }); tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, R + s * 5.2, up - .9)), .34, white, { sides: 5 });
+    tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, R + s * 3.9, low - .5)), .42, white, { sides: 4 }); tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, R + s * 5.2, up - .9)), .34, white, { sides: 4 });
     for (let i = 0; i < N; i++) { tube(b, [at(i, R + s * 3.9, low - .5), at(i + .5, R + s * 5.2, up - .9)], .2, white, { sides: 3 }); tube(b, [at(i + .5, R + s * 5.2, up - .9), at(i + 1, R + s * 3.9, low - .5)], .2, white, { sides: 3 }); }
-    for (const [r, y, st] of [[R + s * 5.8, up, 1]]) { for (const h of [.65, 1.25]) tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, r, y + h)), .05, '#8a9092', { sides: 3 });
+    for (const [r, y, st] of [[R + s * 5.8, up, 1]]) { for (const h of [1.25]) tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, r, y + h)), .05, '#8a9092', { sides: 3 });
       for (let i = 0; i < N; i += st) { const [x, , z] = at(i, r, 0); b.pushQuad(WALL, [x - .06, y, z], [x + .06, y, z], [x + .06, y + 1.25, z], [x - .06, y + 1.25, z], '#8a9092'); } }
     tube(b, Array.from({ length: N + 1 }, (_, i) => at(i, R + s * 6.05, up - .3)), .26, '#f3ead2', { sides: 3, bucket: LIT });
   }
   // piers every 15 degrees: a pair of columns astride the mapped path, a cross beam under the lower deck
   const piers = [];
   for (let i = 0; i < 24; i++) { const k = i * N / 24;
-    for (const s of [-1, 1]) { const p = at(k, R + s * 5.5, 0); piers.push(p); prism(b, ellipse(p[0], p[2], .85, .85, 10), -9, low - 1.5, '#c0c0ba', { top: false }); prism(b, ellipse(p[0], p[2], 1.7, 1.7, 10), -9, -.6, '#a3a29b'); }
+    for (const s of [-1, 1]) { const p = at(k, R + s * 5.5, 0); piers.push(p); prism(b, ellipse(p[0], p[2], .85, .85, 8), -9, low - 1.5, '#c0c0ba', { top: false }); prism(b, ellipse(p[0], p[2], 1.7, 1.7, 8), -9, -.6, '#a3a29b'); }
     tube(b, [at(k, R - 6.3, low - 1.5), at(k, R + 6.3, low - 1.5)], .75, white, { sides: 6 }); }
   // observation tower on the outside of the ring, north side
   const tx = 0, tz = -(R + 13), Y = 34;

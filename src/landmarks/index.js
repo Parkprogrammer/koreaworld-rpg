@@ -996,12 +996,25 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
+// The accessor `far` holds a lighter index for the same vertices (scripts/lib/heritage-park-kit.mjs). Put it before the full one.
+async function addFarIndex({ parser, scene: model }) {
+  const at = parser.json.accessors?.findIndex(a => a.name === 'far') ?? -1;
+  let mesh; if (at >= 0) model.traverse(o => { if (o.isMesh) mesh ??= o; });
+  if (!mesh?.userData.detailRange) return;
+  const far = (await parser.getDependency('accessor', at)).array, g = mesh.geometry, full = g.index.array, both = new full.constructor(far.length + full.length);
+  both.set(far); both.set(full, far.length);
+  g.setIndex(new THREE.BufferAttribute(both, 1)); g.setDrawRange(far.length, Infinity);
+  mesh.userData.standardCount = mesh.userData.fullStart = far.length;
+}
 const pictures = modelModule('lib/picture-release.js'), fountains = modelModule('app-ext/fountains.js');
 export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.js'), meshoptModule()]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   // 그래픽 카드에 올린 그림은 메모리에서 비운다. WebGPU 판은 올리는 방식이 달라 그대로 둔다.
-  afterRoot(r) { return globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {}); },
+  async afterRoot(r) {
+    await addFarIndex(r); // the loader frees the file after this hook
+    return globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {});
+  },
   loadTexture(i) {
     const t = p.json.textures[i], u = p.json.images[t.source]?.uri;
     if (!/^tex\//.test(u || '')) return null;
@@ -1818,7 +1831,11 @@ export function* landmarkSteps({
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.detailParts && isNear) {
         const full = k >= 1 && distanceSquared < 420 ** 2;
-        for (const o of e.detailParts) o.geometry.setDrawRange(0, full ? Infinity : o.userData.standardCount);
+        for (const { geometry, userData: u } of e.detailParts) {
+          // A model with its own `far` index switches at the distance where the difference is under a pixel, on every device.
+          const all = u.detailRange ? distanceSquared < u.detailRange ** 2 : full;
+          geometry.setDrawRange(all && u.fullStart || 0, all ? Infinity : u.standardCount);
+        }
       }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
