@@ -87,7 +87,7 @@ EDGE = (
 )
 # The chunk roof is 71.844 m, the DEM at Q20417 is 21.470 m.
 TOP = 50.374
-ZINC, IVORY, BASE, SEAM = 0xbcc4c7, 0xebe8df, 0x86898c, 0x636e71
+ZINC, IVORY, BASE, SEAM = 0xdcdfdc, 0xebe8df, 0x86898c, 0x636e71
 TUBE, ALLOY, DARK, SHADE = 0xbbcdd1, 0x8fa3a7, 0x3a4c54, 0x1c333d
 FRAME, PANE = 0x566c73, 0x8fbcbd
 # Lit rooms look like drawn blinds by day. The warm finish glows at night.
