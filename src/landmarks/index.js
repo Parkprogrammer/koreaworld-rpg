@@ -1925,11 +1925,14 @@ export function* landmarkSteps({
 
   // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   addBridgePlatforms(entries);
-  const platE = entries.filter(e => e.plat);
+  // Landmarks with a floor of their own, by 128 m cells: the question comes thousands of times a frame, almost always far from any.
+  const platE = new Map(), cell = v => Math.floor(v / 128);
+  for (const e of entries) if (e.plat) for (let i = cell(e.x - e.r); i <= cell(e.x + e.r); i++) for (let j = cell(e.z - e.r); j <= cell(e.z + e.r); j++) platE.set(i * 65536 + j, [...platE.get(i * 65536 + j) || [], e]);
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
-    for (let index = 0; index < platE.length; index++) {
-      const e = platE[index], lx = x - e.x, lz = z - e.z;
+    const near = platE.get(cell(x) * 65536 + cell(z));
+    for (let index = 0; index < near?.length; index++) {
+      const e = near[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
@@ -1944,12 +1947,14 @@ export function* landmarkSteps({
           continue;
         }
       }
-      for (const { pts, h, slope: s, d } of e.plat) {
+      // Asked for every walker and car each frame: no unpacking, which makes iterators.
+      for (let k = 0; k < e.plat.length; k++) {
+        const pl = e.plat[k], pts = pl.pts, h = pl.h, s = pl.slope, d = pl.d;
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         let inside = false;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[j];
-          if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
+          const a = pts[i], b = pts[j];
+          if ((a[1] > lz) !== (b[1] > lz) && lx < (b[0] - a[0]) * (lz - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
         }
         if (!inside) continue;
         let y;

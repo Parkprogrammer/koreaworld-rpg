@@ -1722,8 +1722,7 @@ export function createRoadQueries(loaded) {
 }
 
 // Prepares a tile a slice at a time until the deadline. A tile whose last slice ends after it.late waits for the next frame, whose
-// share is still whole, because showing it costs more than a slice. In a fast flight that point comes early, but the slices
-// themselves may go on to a quarter of the share: held to a tenth of it, the city fell behind (2 of 45 tiles around the player at 1000 km/h).
+// share is still whole, because showing it costs more than a slice.
 export function resumeCommit(it, deadline, now = () => performance.now()) {
   if (it.ready) return it.ready;
   let step;
@@ -2559,14 +2558,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const t0 = performance.now(); let cmt = 0, sw = false, sa = false, nearC = false, fB = 0, preparing = false;
     // Reserve the rest of a fast frame for the last slice, scene swap, road index and eviction.
-    const deadline = budget > 0 ? t0 + budget * (fast ? .25 : .65) : Infinity, late = t0 + budget * (fast ? .10 : .65);
+    const deadline = budget > 0 ? t0 + budget * (fast ? .10 : .65) : Infinity;
     while (cmtQ.length) {
       if (cmt > 0 && budget > 0 && (nearC || fast || performance.now() - t0 >= budget * .32)) break;
       let bi = 0, bs = Infinity;
       for (let i = 0; i < cmtQ.length; i++) { const s = (cmtQ[i].s ?? 0) - (cmtQ[i].t ? 50 : 0); if (s < bs) { bs = s; bi = i; } }
       const by = cmtQ[bi].y || 0;
       if (budget > 0 && cmt > 0 && fB + by > MAX_UP) { P[6]++; break; }
-      const it = cmtQ[bi]; it.late = late;
+      const it = cmtQ[bi]; it.late = deadline;
       const result = it.t ? cmtTerr(it, deadline) : cmtChunk(it, deadline);
       if (result === null) { preparing = true; break; }
       const last = cmtQ.pop(); if (bi < cmtQ.length) cmtQ[bi] = last;
@@ -2806,8 +2805,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (due && fast && !cmtNx) cmtNx = true;
     else {
       cmtNx = false; flushCommits(1.8);
-      // A slow machine draws fewer frames and flies just as fast: give each long frame the shares of the frames it stands for.
-      for (let n = fast ? Mn(4, (now - lFrT) / 17 | 0) : 0; n > 1 && cmtQ.length; n--) flushCommits(1.8);
+      // In a fast flight one call prepares for a tenth of its share only, so that showing a tile still fits. One call a frame left
+      // the city behind (2 of 45 tiles around the player at 1000 km/h and 13 fps): two calls for each 60th of a second that has
+      // passed keep the pace the same on every machine, and all of them together stay under 2 ms of preparing.
+      for (let n = fast ? Mn(9, ((now - lFrT) / 17 | 0) * 2 + 1) : 0; n > 0 && cmtQ.length && performance.now() - now < 2; n--) flushCommits(1.8);
       lFrT = now;
       if (due && fast) return;
     }

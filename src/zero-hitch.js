@@ -166,9 +166,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const ANY = gl?.ANY_SAMPLES_PASSED, proofs = new WeakMap();
   const count = (q, args) => { gl.beginQuery(ANY, q); try { rbd0.apply(renderer, args); } finally { gl.endQuery(ANY); } };
   const drawn = (cam, sc, geo, mat, obj, grp) => {
+    if (!mat.plain || !ANY) return rbd0.call(renderer, cam, sc, geo, mat, obj, grp); // almost every draw: no lists made
     const full = [cam, sc, geo, mat, obj, grp], plain = [cam, sc, geo, mat.plain, obj, grp];
     let p = mat.plain && ANY && props?.get(mat).currentProgram, s = p && proofs.get(p);
-    if (!mat.plain || !ANY || s?.ok) return rbd0.apply(renderer, full);
+    if (s?.ok) return rbd0.apply(renderer, full);
     if (s?.ok === false || p && catching && p.isReady && !p.isReady()) return rbd0.apply(renderer, plain);
     if (s?.wait && gl.getQueryParameter(s.b, gl.QUERY_RESULT_AVAILABLE)) {
       s.wait = false;
