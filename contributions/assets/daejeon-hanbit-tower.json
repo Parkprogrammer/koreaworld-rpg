@@ -12,8 +12,8 @@
   "noBrands": true,
   "aiAssisted": true,
   "origin": [
-    127.388055,
-    36.376638
+    127.3881,
+    36.3766
   ],
-  "notes": "Stands on the mapped outline (about 19 m across). Documented: 93 m high, shaped after a Silla stone observatory, base of 1,993 granite blocks, middle observation platform reached by lift (https://aroundus.com/p/8338306-hanbit-tower, https://coord.info/WM531N, https://en.wikipedia.org/wiki/Expo_%2793). Estimated: level and profile of the observation deck, shaft curve, block count shown, window slits, ring spacing of the cone, entrance, colours and night lighting. No imagery or logos."
+  "notes": "Procedural exterior shell for Daejeon Hanbit Tower (480 Daedeok-daero, Yuseong-gu, Daejeon). Public height 93 m (completed 1993 for Taejon Expo, conical masonry shaft with floating circular observation ring and spire). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-daejeon-daegu-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
 }
