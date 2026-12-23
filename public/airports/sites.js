@@ -3,7 +3,7 @@
 // See docs/airports.md for provenance. Heights and frontage spans are estimates.
 // IATA, Korean name, English name, level, terminal lat/lon, frontage, hero, strips.
 export const sites = [
-  ['ICN', '인천국제공항', 'Incheon', 7, 37.4493, 126.4514, 560, 'incheon-airport-t1', [
+  ['ICN', '인천국제공항', 'Incheon', 7, 37.4498274, 126.4503914, 560, 'incheon-airport-t1', [
     ['15L', '33R', 60, 37.483898, 126.440002, 37.456402, 126.464996],
     ['15R', '33L', 60, 37.4818, 126.435997, 37.454201, 126.460999],
     ['16L', '34R', 60, 37.47274, 126.415631, 37.443432, 126.441697],
