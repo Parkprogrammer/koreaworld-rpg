@@ -55,6 +55,8 @@ assert.ok(nt > 8000 && nt < 25000, nt + ' trees');
 // close by the given trees are checked against what stands there, and no other tree is planted
 const given = [[10, 0, -8, 1, 8, 0], [25, 0, 5, 0, 8, 0], [40, 0, -9, 0, 9, 0]], rv = planter({ free, H, river: true, trees: given }); for (const _ of rv.way(path.pts, path.w)); for (const _ of rv.groves(0, -60, 200, 14));
 assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that stand free'); assert.ok(rv.out.fol.length > 60 && !rv.out.fol.some(f => f[0] === T.hedge || f[0] === T.ball), 'no clipped beds by the river'); assert.ok(RIVER.hedge);
+// estate lawn lies in the terrain wherever plain ground was listed
+assert.match((await import('node:child_process')).execFileSync(process.execPath, ['scripts/paint-estate-green.mjs', '--check'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }), / 0 points/);
 // Apartment estates: beds and trees only on the measured ground, the same every time, and nothing of a wide park
 const raw = fs.readFileSync(new URL('../public/data/seoul-estate-green.bin', import.meta.url)), yards = readGreen(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
 assert.equal(raw.length, 2 + yards.size * 84); assert.ok(yards.size > 3000);
