@@ -259,6 +259,34 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 
 OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
 
+<a id="koryo-map"></a>
+### 고려박물관 입구 안내도 / Koryo Museum entrance map
+
+[정면](https://commons.wikimedia.org/?curid=21466550)과 [비스듬히 본 모습](https://commons.wikimedia.org/?curid=31812908)에서 흰 벽, 아래가 파인 돌 받침, 나무 받침과 처마의 둥근 막새 아홉 개를 확인했다. [위치](https://www.openstreetmap.org/node/10047804256)는 지도에 표시된 곳이다. [매표소 쪽에서 올라오는 길](https://www.openstreetmap.org/way/1097334104)을 바라보도록 세웠다. 방향과 치수, 보이지 않는 뒷면과 막새 가운데의 얕은 무늬는 추정이다.
+
+The [front](https://commons.wikimedia.org/?curid=21466550) and [oblique view](https://commons.wikimedia.org/?curid=31812908) show the white wall, recessed stone footing, exposed timber and nine circular tile ends across the eaves. The [mapped sign](https://www.openstreetmap.org/node/10047804256) faces the [path from reception](https://www.openstreetmap.org/way/1097334104) in the game. Orientation, dimensions, the back and the shallow pattern on the tile ends are estimates.
+
+[2015년 사진](https://commons.wikimedia.org/?curid=47777852)의 붉은 제목과 번호를 참고했다. 그림은 게임 속 [두 마당과 서쪽 석물](NORTH_HERITAGE.md)을 위에서 비스듬히 내려다본 모습으로 새로 그렸다. 네 유물전시관과 개국사 석등, 불일사 오층탑, 흥국사 석탑, 현화사 칠층탑과 비, 탑동 삼층탑, 샘물터를 표시했다. 작은 탑은 키워 그렸고 범례는 줄였다. 길의 굽이와 나무의 위치, 단풍 색은 그림을 위한 추정이다. 사진은 게임에 넣지 않았다.
+
+The red heading and numbers refer to the [2015 photograph](https://commons.wikimedia.org/?curid=47777852). The original drawing projects the game's [two courts and western stone garden](NORTH_HERITAGE.md). The key covers the four exhibition halls, the Kaeguk lantern, the Puril, Hungguk and Hyonhwa pagodas, the Hyonhwa stele, the Tapdong pagoda and the well. It enlarges the smaller monuments and shortens their labels. Path bends, trees and autumn colours are illustrative. No photographs ship with the game.
+
+<a id="post-boxes"></a>
+### 평양의 우편함 / Pyongyang post boxes
+
+[2013년 6월 근접 사진](https://commons.wikimedia.org/?curid=32406999)에서 파란 철판과 세로로 두 줄씩 그은 흰 선, 비를 막는 투입구 덮개, ‘우편’ 글자와 25번, 왼쪽 수집 시간과 열쇠 구멍을 확인했다. [같은 해 3월 정면](https://commons.wikimedia.org/?curid=32406998)과 [2019년의 전면](https://cdn.tongilnews.com/news/photo/201903/128279_70696_1310.png)은 현판과 출입구가 다르다. [박물관](https://www.openstreetmap.org/way/411428122)의 바뀐 외관을 유지하고 기둥에 옛 우편함을 달았다. 개수 뒤의 정확한 위치나 현재 남아 있는지는 확인되지 않았다.
+
+The [June 2013 close-up](https://commons.wikimedia.org/?curid=32406999) shows blue sheet metal, paired white stripes, the rain hood over the slit, the word 우편, number 25 and a left door below the collection times. Views in [March 2013](https://commons.wikimedia.org/?curid=32406998) and [2019](https://cdn.tongilnews.com/news/photo/201903/128279_70696_1310.png) show different entrances and signs. The game places the earlier box on a pillar of the later [museum](https://www.openstreetmap.org/way/411428122). Its survival and position after the alterations are uncertain.
+
+| 지도 기록 / OpenStreetMap | 게임에서의 배치 / Placement in the game |
+| --- | --- |
+| [청년거리와 새살림거리 부근 / Near Chongnyon and Saesallim streets](https://www.openstreetmap.org/node/526959249) | 게임 차도 안의 점에서 약 3.6 m 떨어진 길가에 받침대를 추정해 세웠다. / An inferred stand on the verge, about 3.6 m from a point in the simulated roadway. |
+| [새살림거리 부근 / Off Saesallim Street](https://www.openstreetmap.org/node/526959266) | 건물 안의 점에서 약 4.4 m 떨어진 담장 바깥에 받침대를 세웠다. / A stand clear of the apartment fence, about 4.4 m from the interior point. |
+| [신원동 / Sinwon-dong](https://www.openstreetmap.org/node/527460427) | 건물 안의 점에서 약 8.5 m 떨어진 길 쪽 두 창문 사이에 달았다. / Between two windows facing the lane, about 8.5 m from the interior point. |
+
+세 곳은 지도에 우편함으로 표시돼 있다. 치수와 부착 방식은 추정이며, 번호는 생략했다. 글자는 도형으로 직접 그렸다. 수집 시간은 옛 사진의 장식을 재구성한 것으로 현재의 배달 안내로 쓸 수 없다.
+
+The three street locations are mapped as post boxes. Dimensions and mountings are estimates. Numbers are omitted there. Lettering is original geometry. The collection times reproduce a detail of the old photograph and do not describe current postal service.
+
 <a id="hwanggumbol"></a>
 
 ### 황금벌역의 시계와 길가 화단 / Hwanggumbol clock and flower beds
