@@ -140,3 +140,5 @@ It goes in three steps, and none of them waits for one particular computer. 1) T
 | Known gaps / 알려진 빈틈 | none / 없음 | none. The dark line at the horizon while flying was far power wires drawn one pixel wide in both renderers; `public/lib/thin-line.js` now fades them by their real thickness / 없음. 비행 중 지평선의 검은 선은 두 화면 모두 한 화소로 그리던 먼 전선이었고, 이제 실제 굵기만큼만 보임 |
 | Safeguard / 보호장치 | missing, failed and lost devices reach the current game / 없거나 실패하거나 끊긴 기기가 지금 게임으로 감 | done / 끝남: `tests/webgpu-guard.mjs` |
 | Way back / 되돌리기 | one line in the build, and an address for one tab / 빌드 한 줄, 탭 하나만 바꾸는 주소 | done / 끝남: `DEFAULT` in `scripts/webgpu-page.mjs`, `?gl=1` |
+
+To compare both renderers on a real PC: `node scripts/perf-duel.mjs` (Node 22, Chrome). It opens its own windows with an empty profile, takes both in turn at Gangnam, standing and moving, and prints frames per second, the slowest frames and the graphics card that was used.
