@@ -68,8 +68,6 @@
     "울산 남구": "Nam-gu, Ulsan",
     "전주 월드컵경기장": "Jeonju World Cup Stadium",
     "전북 전주시": "Jeonju, Jeonbuk",
-    "제주 월드컵경기장": "Jeju World Cup Stadium",
-    "제주 서귀포시": "Seogwipo, Jeju",
     "청주 종합운동장": "Cheongju Sports Complex Stadium",
     "충북 청주시": "Cheongju, Chungbuk",
     "강릉 종합운동장": "Gangneung Sports Complex Stadium",
@@ -844,76 +842,6 @@
       "i18n": {
         "전주 월드컵경기장": "Jeonju World Cup Stadium",
         "전북 전주시": "Jeonju, Jeonbuk"
-      }
-    },
-    {
-      "variant": "worldcup",
-      "hero": {
-        "id": "jeju-worldcup-stadium",
-        "name": "제주 월드컵경기장",
-        "gu": "제주 서귀포시",
-        "lat": 33.2462,
-        "lon": 126.5094,
-        "h": 38.65,
-        "exclusionRadius": 48,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 66.84,
-      "meta": {
-        "id": "jeju-worldcup-stadium",
-        "r": 78,
-        "far": false,
-        "near": 1600,
-        "pre": 420,
-        "ev": 900,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.5,
-        "glb": "models/heroes/shared-kr-stadium-worldcup.glb",
-        "ry": 0.92,
-        "scale": 0.92,
-        "coll": [
-          [
-            -42.32,
-            42.32,
-            24.84,
-            41.4,
-            30.36
-          ],
-          [
-            -42.32,
-            42.32,
-            -41.4,
-            -24.84,
-            30.36
-          ],
-          [
-            -51.52,
-            -34.04,
-            -25.76,
-            25.76,
-            23
-          ],
-          [
-            34.04,
-            51.52,
-            -25.76,
-            25.76,
-            23
-          ]
-        ],
-        "yOff": -1
-      },
-      "treeClear": [
-        33.2462,
-        126.5094,
-        78,
-        "경기장 제주 월드컵경기장"
-      ],
-      "i18n": {
-        "제주 월드컵경기장": "Jeju World Cup Stadium",
-        "제주 서귀포시": "Seogwipo, Jeju"
       }
     },
     {

@@ -243,6 +243,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // plaza planters follow the season: no flowers or potted tree leaves in the bare months (plaza-season.js)
   let pzs = null;
   import('./plaza-season.js').then(m => { if (!dead) pzs = m.createPlazaSeason(deps, scene); }, () => {});
+  // river banks, streams, park and hill details in one shared mesh (public/nature)
+  let nat = null;
+  import('../nature/index.js').then(m => { if (!dead) nat = m.createNature(deps, scene); }, () => {});
   // lamps under elevated rail viaducts lighting the street below at night (viaduct-lights.js)
   let vdl = null;
   import('./viaduct-lights.js').then(m => { if (!dead) vdl = m.createViaductLights(deps, scene); }, () => {});
@@ -253,7 +256,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); ppl?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; nat?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); ppl?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

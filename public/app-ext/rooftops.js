@@ -2,7 +2,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
-const { wearProp = m => m, soften = g => g } = __lib; // a page kept open over an update hands over neither
+const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
@@ -190,6 +190,26 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   // Plastic, cloth, rubber, clay and painted ground: worn, but never rusty (prop-wear.js).
   const SOFT = /awning|canopy-|alley-bags|recycling|foam|umbrella|basin|crate|spring-rider|onggi|shade|playground|pallet|broom|squeegee|dustpan|wet-floor|chock|wedge|mat-|tile|watering|stool|school-yard|planter/;
   const CLEAN = /convenience-front|church-cross|glass-canopy|lantern|parking-lot|pitch-|turf|fountain/;
+  // Park fountains: the model's water is frozen. Its two colours (scripts/lib/facility-props/water.mjs) are used by nothing else
+  // there, so those triangles are left out of every version, and near a fountain fountains.js draws moving jets instead.
+  const FOUNTAIN = /^plaza-fountain-/, SPRAY = [[.651, .776, .823], [.738, .823, .839]];
+  function dry(g) {
+    const c = g.attributes.color, ix = g.index, keep = [];
+    for (let k = 0; k < ix.count; k += 3) {
+      const v = ix.getX(k);
+      if (!SPRAY.some(([r, y, b]) => Mabs(c.getX(v) - r) + Mabs(c.getY(v) - y) + Mabs(c.getZ(v) - b) < .02)) keep.push(v, ix.getX(k + 1), ix.getX(k + 2));
+    }
+    g.setIndex(keep);
+  }
+  let water = null, waterAt = 0;
+  function runFountains(p, on) {
+    if (water) return water.update?.(p, on);
+    const slots = meshes.map((m, i) => [m, meta.files[i]]).filter(([m, f]) => m && FOUNTAIN.test(f));
+    if (!importExt || performance.now() < waterAt || !slots.some(([m]) => m.count)) return;
+    water = importExt('fountains.js')
+      .then(F => { water = disposed ? {} : F.propFountains(THREE, scene, slots.map(([m, f]) => [m, /rect/.test(f)])); })
+      .catch(() => { water = null; waterAt = performance.now() + 30000; });
+  }
   // 화단(sedge-planter)의 겨울: 사초 잎은 마른 짚색, 가장자리 꽃은 흙 속으로 접는다. 잎이 지는 철(src/season.js 'bare')은 바깥에서 받는다(이 파일은 import하지 않는다)
   const bare = __lib.season?.().k === 'bare';
   const wither = g => {
@@ -204,6 +224,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   };
   const strut = (i, g) => {
     if (bare && meta.files[i] === 'sedge-planter') wither(g);
+    if (FOUNTAIN.test(meta.files[i])) dry(g);
     if (CLEAN.test(meta.files[i])) soften(g, .25); else if (SOFT.test(meta.files[i])) soften(g);
     // Billboard: the sheet and the lamps stay as BOARD draws them, the steel weathers and rusts like other street furniture
     if (i === 19) for (let v = 0, c = g.attributes.color, n = g.attributes.normal; v < c.count; v++) if (Mabs(c.getX(v) - .012) < .004 && Mabs(c.getZ(v) - .13) < .004 || c.getX(v) > .99) n.setXYZ(v, n.getX(v) * .25, n.getY(v) * .25, n.getZ(v) * .25);
@@ -866,6 +887,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
       fold?.show(!lite && !shOpen && !!meshes[shI]?.count);
       docks?.update(p.x, p.z, !lite && meshes[13]?.count > 0);
+      if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
@@ -890,6 +912,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       docks?.dispose();
+      water?.dispose?.();
       mat.dispose(); bmat?.dispose();
     },
   };
