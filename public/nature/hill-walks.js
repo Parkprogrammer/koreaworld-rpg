@@ -20,7 +20,7 @@ const FAR = d => d - R, NEAR = d => d - FINE;
 export async function load(env) {
   const d = await env.json('nature/hill-walks.json'), P = [];
   const put = (t, k, x, z, reach, o) => P.push({ k: t + k, t, x, z, r: FAR(reach), ...o });
-  d.pav.forEach(([x, z, n, a, b, yaw, open, name], i) => { const o = { n, a: a / 10, b: b / 10, yaw: yaw / 100, open, name, seed: i }; put('p', i, x, z, 100, o); P.push({ k: 'q' + i, t: 'q', x, z, r: NEAR(26), ...o }); });
+  d.pav.forEach(([x, z, n, a, b, yaw, open, name], i) => { if (d.spring.some(q => q[2] && hypot(q[0] - x, q[1] - z) < 3.5)) return; /* the roof mapped over a spring is the spring's own */ const o = { n, a: a / 10, b: b / 10, yaw: yaw / 100, open, name, seed: i }; put('p', i, x, z, 100, o); P.push({ k: 'q' + i, t: 'q', x, z, r: NEAR(26), ...o }); });
   d.spring.forEach(([x, z, s, name], i) => put(s ? 'y' : 'w', i, x, z, s ? 60 : 32, { name, seed: i }));
   d.view.forEach(([x, z, dir], i) => put('v', i, x, z, 75, { dir, seed: i }));
   d.board.forEach(([x, z], i) => put('b', i, x, z, 48, { seed: i }));
@@ -207,27 +207,41 @@ function* boards(s, env, out) {
   for (let i = s.i + (s.i & 1); i < s.j; i += 2) for (const e of [-1, 1]) { yield; const p = E(i, e * (hw - .05), 0), n = nor(i); o.at(p[0] + s.x, p[1] + by, p[2] + s.z, atan2(n[0], n[1])); o.box(0, 1.05, 0, .13, .035, .13, tint(POST, .85), { taper: .45 }); for (const y of [.31, .65]) o.box(0, y, -.055 * e, .02, .02, .012, STEEL); o.at(s.x, by, s.z); }
 }
 
-// ---- pavilions ----------------------------------------------------------------------------------------------------------------------------------
-const free = (env, x, z, r) => { const c = G()?.streamer?.collider; for (let i = 0; i < 9; i++) { const q = i ? r : 0, a = x + cos(i * PI / 4) * q, b = z + sin(i * PI / 4) * q; if (env.cover(a, b) === 3 || c?.kindAt?.(a, b)) return false; } return true; };
+// ---- pavilions (the red roof of 고구려정 and its size are those of the satellite picture) ----------------------------------------------------------------------------------------------------------------------------------
+const free = (env, x, z, r, roof) => { const c = G()?.streamer?.collider; for (let i = 0; i < 9; i++) { const q = i ? r : 0, a = x + cos(i * PI / 4) * q, b = z + sin(i * PI / 4) * q; if (!roof && env.cover(a, b) === 3 || c?.kindAt?.(a, b)) return false; } return true; }; // roof: the satellite's 10 m square of roofs may be the pavilion itself (고구려정)
 const onWay = (x, z, r) => { if (deckNear(x, z, HW + r) < HW + r) return true; const st = G()?.streamer; if (!st) return false; for (const w of st.roadWaysAround(x, z, r + 20)) if (w.c < 8 && w.pts.some((p, i) => i && segD(x, z, w.pts[i - 1], p) < w.w / 2 + r)) return true; return false; };
 // direction to the nearest foot path (or any way), and how far
 const toWay = (x, z) => { let b = null, bd = 30; const st = G()?.streamer; if (st) for (const w of st.roadWaysAround(x, z, 40)) if (w.c < 8) for (let i = 1; i < w.pts.length; i++) { const p = w.pts[i - 1], q = w.pts[i], dx = q[0] - p[0], dz = q[1] - p[1], t = max(0, min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))), u = p[0] + dx * t - x, v = p[1] + dz * t - z, d = hypot(u, v); if (d < bd) { bd = d; b = [u, v, d, dx, dz, w]; } } return b; };
+// a wall faced with stone from a to b [x, z], down to y1: courses of 32 cm at most, joints that do not line up, every stone in its own grey
+function courses(F, a, b, y0, y1, to, seed) {
+  if (y1 > y0 - .05) return;
+  const r = max(1, min(6, round((y0 - y1) / .32))), n = max(2, min(6, round(hypot(b[0] - a[0], b[1] - a[1]) / .62))), P = (t, y) => [a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t];
+  for (let j = 0; j < r; j++) for (let k = 0, m = n + (j & 1); k < m; k++) { const u = v => j & 1 ? max(0, min(1, (v - .5) / n)) : v / n, t = y0 + (y1 - y0) * j / r, d = y0 + (y1 - y0) * (j + 1) / r; F.face(P(u(k), t), P(u(k + 1), t), P(u(k + 1), d), P(u(k), d), tint(mix(STONE, [.47, .44, .39], hash(seed + j * 7, k, 24)), .74 + .3 * hash(seed + j * 7, k, 25)), to); }
+}
 function* pavilion(m, env, out) {
   // a path that rings the pavilion keeps its ground: the floor is drawn smaller, down to a radius of 2 m
-  const full = m.n === 4 ? hypot(m.a, m.b) : m.a, fit = [1, .85, .7, .56, .42].find(k => (k === 1 || full * k > 2) && free(env, m.x, m.z, full * k * .7)); if (!fit) return; const s = { ...m, a: m.a * fit, b: m.b * fit };
+  const full = m.n === 4 ? hypot(m.a, m.b) : m.a, fit = [1, .85, .7, .56, .42].find(k => (k === 1 || full * k > 2) && free(env, m.x, m.z, full * k * .7, true)); if (!fit) return; const s = { ...m, a: m.a * fit, b: m.b * fit };
   const { H } = env, near = s.t === 'q', o = near ? out.near : out.far, F = kit(o), n = s.n, R0 = n === 4 ? hypot(s.a, s.b) : s.a, big = R0 > 4.2;
   yield;
   // corners [side, ahead]; a rectangle keeps its two half sides
   const V = k => n === 4 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * s.a * k, b * s.b * k]) : Array.from({ length: n }, (_, i) => [sin(i / n * T2) * s.a * k, cos(i / n * T2) * s.a * k]);
-  const c = cos(s.yaw), q = sin(s.yaw), W = ([a, b]) => [s.x + c * a + q * b, s.z - q * a + c * b], hs = V(1).map(p => H(...W(p))); hs.push(H(s.x, s.z)); const lo = min(...hs), hi = max(...hs); if (hi - lo > 2.6) return;
-  const way = toWay(s.x, s.z), fl = s.open ? .06 : big ? .75 : .45, y = hi + fl, post = big ? 2.75 : 2.3, tone = hash(s.seed, 1, 31), wood = s.open ? RAIL : big ? RED : mix([.47, .345, .24], [.40, .30, .22], tone), roof = big ? TILE : ROOFS[floor(tone * 3)];
+  const c = cos(s.yaw), q = sin(s.yaw), W = ([a, b]) => [s.x + c * a + q * b, s.z - q * a + c * b], hs = V(1).map(p => H(...W(p))); hs.push(H(s.x, s.z)); const lo = min(...hs), hi = max(...hs); if (hi - lo > 3.6) return;
+  const way = toWay(s.x, s.z), fl = s.open ? .06 : big ? .75 : .45, y = hi + fl, post = big ? 2.75 : 2.3, tone = hash(s.seed, 1, 31), wood = s.open ? RAIL : big ? RED : mix([.47, .345, .24], [.40, .30, .22], tone), roof = s.name === '고구려정' ? [.55, .27, .19] : big ? TILE : ROOFS[floor(tone * 3)];
   o.at(s.x, y, s.z, s.yaw); const D = V(1), PO = V(big ? .86 : .88), EV = V(s.open ? 1.14 : big ? 1.3 : 1.25), t3 = (p, h) => [p[0], h, p[1]], out3 = (a, b) => [a[0] + b[0], 0, a[1] + b[1]];
-  // the side people come in by looks at the path, its steps keep off a deck beside it
-  let door = 0, best = -2; if (way) for (let i = 0; i < n; i++) { const a = D[i], b = D[(i + 1) % n], m = W([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), v = ((m[0] - s.x) * way[0] + (m[1] - s.z) * way[1]) / (hypot(m[0] - s.x, m[1] - s.z) * way[2] || 1) - (deckNear(m[0] + (m[0] - s.x) * .35, m[1] + (m[1] - s.z) * .35, 5) < 2.4 ? 3 : 0); if (v > best) { best = v; door = i; } }
+  // the side people come in by looks at the path and not over a drop, its steps keep off a deck beside it
+  let door = 0, best = -99; for (let i = 0; i < n; i++) { const a = D[i], b = D[(i + 1) % n], m = W([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), v = (way ? ((m[0] - s.x) * way[0] + (m[1] - s.z) * way[1]) / (hypot(m[0] - s.x, m[1] - s.z) * way[2] || 1) : 0) - (deckNear(m[0] + (m[0] - s.x) * .35, m[1] + (m[1] - s.z) * .35, 5) < 2.4 ? 3 : 0) - max(0, y - H(m[0], m[1]) - .8) * 2; if (v > best) { best = v; door = i; } }
   const eave = post + (big ? .42 : .28), peak = eave + R0 * (big ? .62 : .55), S3 = big ? 3 : 2;
   if (!near) {
     // stone foot down to the lowest ground, timber floor on it
-    const T = V(big ? 1.06 : 1); for (let i = 0; i < n; i++) { const a = T[i], b = T[(i + 1) % n]; F.face(t3(a, -.1), t3(b, -.1), t3(b, lo - y - .3), t3(a, lo - y - .3), tint(s.open ? CONC : STONE, .92 + .1 * hash(i, s.seed, 3)), out3(a, b)); F.face(t3(a, 0), t3(b, 0), t3(b, -.1), t3(a, -.1), tint(s.open ? CONC : wood, .85), out3(a, b)); }
+    // where the ground falls more than a metre a timber floor stands on posts with footings instead, a brace in every second side
+    const T = V(big ? 1.06 : 1), tall = !s.open && !big && y - lo > .95; for (let i = 0; i < n; i++) {
+      const a = T[i], b = T[(i + 1) % n], gy = p => H(...W(p)) - y, l = hypot(b[0] - a[0], b[1] - a[1]);
+      if (tall) {
+        const m = l > 3.4 ? 2 : 1, lg = tint(LEG, 1.05), f = t => [(a[0] + (b[0] - a[0]) * t) * .95, (a[1] + (b[1] - a[1]) * t) * .95]; F.beam(t3(f(0), -.1), t3(f(1), -.1), .12, .2, tint(wood, .8), true);
+        for (let k = 0; k < m; k++) { const p = f(k / m), g = gy(p); if (g < -.35) { o.box(p[0], g - .15, p[1], .14, -.15 - g, .14, lg); o.box(p[0], g - .2, p[1], .34, .3, .34, tint(STONE, .9)); } }
+        if (i % 2 === 0) { const p = f(0), q = f(1 / m), g = gy(p), h = gy(q), d = -.22; for (const [u, v, w, e] of [[p, q, g, d], [p, q, d, h]]) if (min(g, h) < -.9) F.beam(t3(u, w + (w < d ? .15 : 0)), t3(v, e + (e < d ? .15 : 0)), .05, .1, tint(lg, .92)); }
+      } else courses(F, [a[0], a[1]], [b[0], b[1]], -.1, min(gy(a), gy(b), gy([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])) - .25, out3(a, b), s.seed * 9 + i);
+      F.face(t3(a, 0), t3(b, 0), t3(b, -.1), t3(a, -.1), tint(s.open ? CONC : wood, .85), out3(a, b)); }
     o.slab(T, -.02, 0, s.open ? CONC : tint(DECK, .92));
     yield;
     PO.forEach(p => { o.bar(t3(p, 0), t3(p, post), big ? .15 : .085, big ? .14 : .08, big ? 10 : 8, tint(wood, .95)); });
@@ -244,7 +258,7 @@ function* pavilion(m, env, out) {
     o.bar([0, peak - .08, 0], [0, peak + .22, 0], big ? .2 : .11, big ? .13 : .07, 7, tint(roof, 1.1), 1).bar([0, peak + .2, 0], [0, peak + (big ? .62 : .4), 0], big ? .13 : .075, .02, 7, tint(roof, 1.2));
     yield;
     // steps on the side of the path
-    if (!s.open) { const a = D[door], b = D[(door + 1) % n], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = hypot(mx, mz), ux = mx / l, uz = mz / l, foot = p => H(...W(p)) - y, k = min(6, max(1, ceil(-foot([mx + ux * .5, mz + uz * .5]) / .19) - 1)), yw = atan2(ux, uz); for (let j = 0; j < k; j++) o.box(mx + ux * (.17 + j * .3), -fl * 0 - (j + 1) * .185 - .5, mz + uz * (.17 + j * .3), min(1.5, hypot(b[0] - a[0], b[1] - a[1]) * .7), .5, .32, tint(STONE, .96 + .1 * (j & 1)), { yaw: yw }); }
+    if (!s.open) { const a = D[door], b = D[(door + 1) % n], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = hypot(mx, mz), ux = mx / l, uz = mz / l, foot = p => H(...W(p)) - y, k = min(6, max(1, ceil(-foot([mx + ux * .5, mz + uz * .5]) / .19) - 1)), yw = atan2(ux, uz); for (let j = 0; j < k; j++) o.box(mx + ux * (.17 + j * .3), -(j + 1) * .185 - .8, mz + uz * (.17 + j * .3), min(1.5, hypot(b[0] - a[0], b[1] - a[1]) * .7), .8, .32, tint(STONE, .96 + .1 * (j & 1)), { yaw: yw }); }
     PO.forEach(p => { const w = W(p); out.solid(w[0], w[1], big ? .15 : .09, y + post); });
     // a floor to stand on
     const wd = n === 4 ? s.b : s.a * .88, ln = n === 4 ? s.a : s.a * .88; out.path?.(s.x, s.z, y, s.yaw, [[-ln, 0], [ln, 0]], wd, 0); return;
@@ -269,7 +283,10 @@ function* spring(s, env, out) {
   // the water comes out of the slope: its back wall stands uphill
   const gx = H(s.x + 3, s.z) - H(s.x - 3, s.z), gz = H(s.x, s.z + 3) - H(s.x, s.z - 3), way = toWay(s.x, s.z), yaw = hypot(gx, gz) > .4 ? atan2(-gx, -gz) : way ? atan2(way[0], way[1]) : 0, c = cos(yaw), q = sin(yaw), W = (a, b) => [s.x + c * a + q * b, s.z - q * a + c * b], hs = [[-1.3, -.6], [1.3, -.6], [-1.3, 1.5], [1.3, 1.5]].map(p => H(...W(...p))), y = min(max(hs[2], hs[3], H(s.x, s.z)), H(s.x, s.z) + .5) + .05, lo = min(...hs) - y;
   if (onWay(s.x, s.z, 1.3)) return; yield; o.at(s.x, y, s.z, yaw); m.at(s.x, y, s.z, yaw); const h = k => hash(s.seed, k, 41);
-  o.box(0, lo - .3, .45, 3.1, .3 - lo + .01, 2.3, tint(CONC, .96)); // paved stand
+  // a paved stand no larger than the shelter, faced with stone; steps down where its front stands high
+  { const F = kit(o), X = 1.48, Z = [-.8, 1.46], g = (a, b) => H(...W(a, b)) - y, C = [[-X, Z[0]], [X, Z[0]], [X, Z[1]], [-X, Z[1]]]; o.slab(C, -.02, .01, tint(CONC, .96));
+    for (const [i, j, to] of [[3, 2, [0, 0, 1]], [0, 3, [-1, 0, 0]], [1, 2, [1, 0, 0]]]) courses(F, C[i], C[j], .01, min(g(...C[i]), g(...C[j])) - .2, to, s.seed * 5 + i);
+    const k = min(6, ceil(-g(0, 1.8) / .19) - 1); for (let i = 0; i < k; i++) o.box(0, -(i + 1) * .185 - .75, 1.62 + i * .3, 1.25, .76, .32, tint(STONE, .96 + .1 * (i & 1))); }
   for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) { const w = 2.7 / 5, x = -1.35 + (i + .5 + (r & 1) * .24 - .12) * w, hh = .33; o.box(x, r * hh - .02, -.62 + h(r * 5 + i) * .04, w * (.94 + .1 * h(r * 7 + i)), hh * .96, .42, tint(mix(STONE, [.50, .48, .44], h(r * 5 + i + 30)), .78 + .26 * h(r * 5 + i + 60))); }
   yield; o.box(0, 1.3, -.62, 2.9, .11, .54, tint(STONE, 1.04), { bottom: true });
   // spout and the hollowed trough
