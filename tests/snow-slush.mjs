@@ -47,11 +47,11 @@ ok(tv(.3) === 0 && tv(.3, 1, 1, 1) === 0, 'strip by the kerb (0.3 m) is not trod
 ok(tv(2.4) > .7 && tv(2.4, 1, .5, 1) === 1, `walking line 2.4 m from the kerb is trodden: ${tv(2.4).toFixed(2)}`);
 ok(tv(2.4, 1, .5, 0) === .5, 'quiet stretches are trodden half as much');
 ok(tv(2.4, 0) === 0 && tv(-20) === 0, 'not on carriageways or decks');
-assert.match(road, /float depth=uSnow\*rdSn\*\(1\.-\.38\*tread\)\+/, 'trodden snow lies thinner');
+assert.match(road, /float depth=mix\(uSnow,\.3\+\.7\*uSnow,max\(uSnowAge,0\.\)\)\*rdSn\*\(1\.-\.38\*tread\)\+/, 'trodden snow lies thinner');
 const gr = stmt('if(isWalk>.5)rdGrime=', ';').replace('if(isWalk>.5)', '');
-const gv = (tread, crumb = .5, lump = .5, uSnow = 1) => run(gr, { tread, crumb, lump, uSnow, rdGrime: 0 }, ['rdGrime']).rdGrime;
+const gv = (tread, crumb = .5, lump = .5, uSnow = 1) => run(gr, { tread, crumb, lump, uSnow, uSnowAge: 0, rdGrime: 0 }, ['rdGrime']).rdGrime;
 ok(gv(1) >= .7 && gv(0) < .3 && gv(1, .5, .5, .2) === 0, `trodden snow is greyer: ${gv(1).toFixed(2)} against ${gv(0).toFixed(2)}, frost none`);
 // the earlier masks are still there (tests/snow-view.mjs checks their values)
-ok(road.split('float rdSl=uSnow*rdAsp*(rdWt*.85+.25)*(1.-rdSn)').length === 2, 'slush wetness line kept');
+ok(/float rdSl=uSnow\*[^;]*rdAsp\*\(rdWt\*\.85\+\.25\)\*\(1\.-rdSn\)/.test(road), 'slush wetness line kept');
 ok(!/[\u00b7\u2013\u2014]/.test(readFileSync(new URL('../data/shaders/streamer-shaders/road.1.1.glsl', import.meta.url), 'utf8')), 'no banned punctuation');
 process.exit(fail);
