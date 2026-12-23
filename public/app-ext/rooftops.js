@@ -580,8 +580,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   };
 
   const over = () => performance.now() - sliceT > 4;
+  // Baked heights assume a 24 cm kerb everywhere, so where the pavement is flush or missing a rack or planter hung in the air, and
+  // elsewhere it sank. Things that stand on the ground take the surface really drawn there, unless it is too far off (a deck, a roof).
+  let stands = null; // slots, read from the catalogue once it is loaded
+  const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   function* rebuildGen(px, pz) {
     if (!ready) return;
+    stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|tree-grate|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|alley-bags-\d)/.test(f) ? i : []));
     const S = [], stage = (...a) => S.push(a);
     gInfo.length = 0;
     let n19 = 0;
@@ -702,7 +707,11 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     shN.length = 0;
     const obS = [], biS = [];
     let k = 0;
-    for (const a of S) { if (!(++k & 63) && over()) yield; put(obS, biS, ...a); }
+    for (const a of S) {
+      if (!(++k & 63) && over()) yield;
+      const [i, x, y, z, ...r] = a;
+      put(obS, biS, i, x, stands.has(i) ? settle(x, y, z) : y, z, ...r);
+    }
     yield 1;
     nearCount = -1;
     obstacles.length = 0; for (const o of obS) obstacles.push(o);
