@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF, setKidAcad, kidAcad, KID_ACAD } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF, setKidAcad, kidAcad, KID_ACAD, stuSkip, STU_ACAD } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -197,4 +197,17 @@ console.log(`[PASS] citizens:${N} agents × ${P.bytesPerAgent} B, gen ${genMs.to
   setKidAcad(0); assert.deepEqual(snap(41), base, 'switching it off restores the day');
   assert.equal(KID_ACAD, .844);
   console.log('[PASS] children at an academy after school: ' + (100 * goers.size / kids.length).toFixed(1) + '% in a week, ' + (h / kids.length).toFixed(1) + ' h a week');
+}
+
+// 학생 학원(같은 스위치): 학생 역할의 STU_ACAD 만 학원에 다닌다(2025 사교육비 조사 중 73.0%, 고 63.0%). 끄면 그대로다.
+{
+  const Q = createPopulation(cap, { count: 20000, seed: 7 }), sg = new Float32Array(5 * 14), st = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.STUDENT && Q.work[i] !== NO_CHUNK) st.push(i);
+  const week = () => { let h = 0; const go = new Set(); for (let d = 0; d < 7; d++) for (const i of st) { const k = daySchedule(Q, i, 60 + d, d > 4, sg); for (let s = 0; s < k; s++) if (sg[s * 5 + 2] === ACT.SCHOOL && sg[s * 5 + 3] !== Q.work[i]) { h += sg[s * 5 + 1] - sg[s * 5]; go.add(i); } } return { share: go.size / st.length, h: h / st.length, go }; };
+  const off = week(); assert.ok(off.share > .95, 'without the game rule nearly every student attends in a week');
+  setKidAcad(KID_ACAD); const on = week(); setKidAcad(0);
+  assert.ok(Math.abs(on.share - STU_ACAD) < .04, 'students attending in a week ' + on.share.toFixed(3));
+  assert.ok(on.h > 5 && on.h < 7.5, 'academy hours a week per student ' + on.h.toFixed(2));
+  assert.ok([...on.go].every(i => off.go.has(i)), 'nobody new attends');
+  assert.deepEqual(week().h, off.h, 'switching it off restores the week');
+  console.log('[PASS] students at an academy: ' + (100 * on.share).toFixed(1) + '% in a week, ' + on.h.toFixed(1) + ' h a week (was ' + (100 * off.share).toFixed(1) + '%, ' + off.h.toFixed(1) + ' h)');
 }
