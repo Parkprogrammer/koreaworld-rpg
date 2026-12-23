@@ -126,6 +126,10 @@ The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim 
 
 The anonymous walkers around Pyongyang Station and in the capital wear dark suits, shirts, jackets and skirts. Other regions favour more grey greens, earth tones and flap pockets. Look for school scarves and flat caps. In cold weather, the walkers wear thicker coats and dark stockings. Some wear gloves. Children wear striped knit caps with winter jackets in colours including plum and orange. Street photos inform these combinations. Clothing and frequency are illustrative. The characters have no individual records or employment data.
 
+정밀 인물 표시를 사용하는 경우(`?people=1`)에도 북한의 익명 보행자에게만 별도의 옷 조합을 쓴다. 거리에서 여름 셔츠와 진한 양복, 접은 목수건과 주름치마, 회녹색 작업복을 볼 수 있다. 겨울에는 목수건 대신 외투를 입는다. 복장과 비율은 [거리 사진](NORTH_PHOTOS.md#street-clothes)을 참고한 추정이다. 옷을 입히기 전에 얼굴과 머리, 체형을 고르므로 옷에 따라 사람이 달라지지 않는다.
+
+With detailed people enabled (`?people=1`), anonymous northern pedestrians borrow suits, short-sleeved shirts, pleated skirts, folded neckerchiefs and work jackets from a regional wardrobe. Winter brings coats and padded jackets. The cuts and mix are estimates from [street photos](NORTH_PHOTOS.md#street-clothes). The game chooses each body, face and hair before fitting the clothes. The same person keeps the outfit when moving between distances.
+
 북한의 첫 군중을 그릴 때만 `npc/north-wardrobe.js`를 요청한다. 기존 시민 아홉 종류의 뼈대에 맞춰 옷깃과 주머니를 붙인다. 남한에 돌아오면 전용 메시를 해제한다. 실황이나 기후 자료로 체감온도를 알 수 없으면 게임의 기존 월별 옷차림 기준을 따른다.
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
