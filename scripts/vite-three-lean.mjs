@@ -166,6 +166,19 @@ const INST_UP = `				attributes.update( object.instanceMatrix, gl.ARRAY_BUFFER )
 
 				}
 `;
+// Shapes rest outside the page's memory once the card has them (public/lib/geometry-rest.js). `array` becomes a getter on the class, so all
+// attributes keep one object shape and code that reads the numbers later still gets them. Without that module nothing ever rests.
+const ARRAY_AT = '\t\tthis.array = array;\n';
+const ARRAY_GET = '\tget array() {\n\n\t\treturn this._a !== null ? this._a : globalThis.__koopRest?.wake( this ) ?? null;\n\n\t}\n\n' +
+  '\tset array( value ) {\n\n\t\tthis._a = value;\n\t\tthis._r = null;\n\n\t}\n\n';
+const restingArray = (code, name) => once(once(code, ARRAY_AT, '\t\tthis._a = array;\n\t\tthis._r = null;\n', name), '\tset needsUpdate( value ) {', ARRAY_GET + '\tset needsUpdate( value ) {', name);
+const SENT = '\t\tattribute.onUploadCallback();\n';
+const GONE = 'gl.deleteBuffer( data.buffer );';
+const noteShapes = code => {
+  if (code.split(SENT).length !== 3) throw new Error('vite-three-lean: WebGLAttributes upload changed, recheck the resting shapes');
+  code = once(code, GONE, `if ( ! globalThis.__koopRest?.remove( attribute, data.buffer ) ) ${GONE}`, 'WebGLAttributes.remove');
+  return code.replaceAll(SENT, SENT + '\t\tif ( globalThis.__koopRest !== undefined ) globalThis.__koopRest.up( attribute, buffer, gl );\n');
+};
 const instanceAttributes = code => once(code, '\n\treturn {\n\n\t\tget: get,', INST_FN, 'WebGLAttributes');
 const instanceObjects = code => once(once(code, INST_UP, '\t\t\t\tinstances( object, false );\n', 'WebGLObjects.update'), '\treturn {\n\n\t\tupdate: update,', `	function instances( object, drawing ) {
 
@@ -196,11 +209,13 @@ export function threeLeanPlugin() {
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
       if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: instanceAttributes(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: instanceAttributes(noteShapes(code)), map: null };
+      const holder = /three[\\/]src[\\/]core[\\/](BufferAttribute|InterleavedBuffer)\.js$/.exec(id);
+      if (holder) code = restingArray(code, holder[1]);
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
-      if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d || rooms ? { code, map: null } : undefined;
+      if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d || rooms || holder ? { code, map: null } : undefined;
       let out = '', i = 0, n = 0;
       for (;;) {
         const k = code.indexOf('\n\ttoJSON(', i);
@@ -210,7 +225,7 @@ export function threeLeanPlugin() {
         for (; j < code.length; j++) { const c = code[j]; if (c === '{') depth++; else if (c === '}' && !--depth) break; }
         out += code.slice(i, k + 1) + STUB; i = j + 1; n++;
       }
-      if (!n) return obj3d || rooms ? { code, map: null } : undefined;
+      if (!n) return obj3d || rooms || holder ? { code, map: null } : undefined;
       return { code: out + code.slice(i), map: null };
     },
   };

@@ -96,7 +96,7 @@ vEmissiveMapUv=${lit ? 'uv1' : 'uv'}*blockUv1[blockId].xy+blockUv1[blockId].zw;
 }
 
 const typed = a => (a.isInterleavedBufferAttribute ? a.data.array : a.array);
-const shape = a => a && a.itemSize + typed(a).constructor.name + a.normalized;
+const shape = a => a && a.itemSize + (globalThis.__koopRest?.type(a.data || a) ?? typed(a).constructor).name + a.normalized;
 // Copy one attribute into a page, `wide` numbers for each corner (four-byte steps suit the graphics chip).
 function* fill(dst, at, wide, a) {
   const src = typed(a), step = a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, from = a.isInterleavedBufferAttribute ? a.offset : 0, n = a.itemSize;
@@ -130,7 +130,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     const e = m.emissiveMap;
     if (e && (e.source !== t.source || !straight(e) || !a[e.channel ? 'uv' + e.channel : 'uv'] || e.channel > 1)) return false;
     return m.emissive.r === m.emissive.g && m.emissive.g === m.emissive.b && m.color.getHex() === 0xffffff && m.side === THREE.FrontSide
-      && typed(a.position).length > 0 && g.index.array.length > 0 && a.normal && a.uv && g.drawRange.start === 0 && g.drawRange.count === Infinity;
+      && a.position.count > 0 && g.index.count > 0 && a.normal && a.uv && g.drawRange.start === 0 && g.drawRange.count === Infinity;
   }
   // Models are fetched up to 270 m before they are due (landmarks-meta.json: near 586 to 688 m, less on slow machines). Until then
   // they cost nothing here. One that has joined stays until its model leaves.
@@ -140,7 +140,7 @@ export function createBlockDraw({ THREE, scene, renderer }) {
     if (enabled) for (const near of scene.getObjectByName('seoul-hero-landmarks')?.children || []) {
       if (!NAME.test(near.name) || !near.visible && !met.has(near) && !(me && Math.hypot(near.position.x - me.x, near.position.z - me.z) < REACH * (globalThis.__game.env?.quality === 'low' ? .6 : 1))) continue;
       met.add(near);
-      for (const o of near.children) if (fits(o)) out.push(o);
+      for (const o of near.children) if (fits(o) && (globalThis.__koopRest?.whole(o.geometry) ?? true)) out.push(o); // numbers are read back after a lost context
     }
     return out;
   }
