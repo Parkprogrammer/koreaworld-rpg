@@ -58061,6 +58061,109 @@
       "excludeYards": true
     },
     {
+      "id": "suseo-station",
+      "name": "수서역",
+      "gu": "강남구",
+      "lat": 37.4854017,
+      "lon": 127.10451,
+      "h": 19,
+      "exclusionRadius": 30,
+      "exclusionOutline": [
+        [
+          -29.9,
+          -66
+        ],
+        [
+          1.8,
+          -65.3
+        ],
+        [
+          2.4,
+          -74.9
+        ],
+        [
+          0.8,
+          -81.6
+        ],
+        [
+          -34.1,
+          -82.8
+        ],
+        [
+          -41.9,
+          -85
+        ],
+        [
+          -61,
+          -85.1
+        ],
+        [
+          -43,
+          -35.1
+        ],
+        [
+          -24.8,
+          6.6
+        ],
+        [
+          -10.8,
+          37.8
+        ],
+        [
+          9,
+          67
+        ],
+        [
+          6.2,
+          77.1
+        ],
+        [
+          10.4,
+          86.4
+        ],
+        [
+          19.2,
+          81.7
+        ],
+        [
+          25.2,
+          80.3
+        ],
+        [
+          38.1,
+          73.7
+        ],
+        [
+          33.4,
+          64.4
+        ],
+        [
+          51.7,
+          50.8
+        ],
+        [
+          53.4,
+          43.2
+        ],
+        [
+          49.4,
+          35.5
+        ],
+        [
+          25,
+          -11.2
+        ],
+        [
+          10,
+          -38.1
+        ],
+        [
+          -10,
+          -28.6
+        ]
+      ]
+    },
+    {
       "id": "cheorwon-goseokjeong",
       "name": "철원 고석정",
       "gu": "강원 철원군",
@@ -58809,7 +58912,7 @@
     "itaewon-street": 59.5,
     "hongdae-street": 24.2,
     "garosugil-street": 30.75,
-    "seongsu-street": 17.78,
+    "seongsu-street": 17.76,
     "ddp-street": 28.77,
     "lotte-mall-street": 15.1,
     "apgujeong-street": 25.36,
@@ -60396,6 +60499,11 @@
     "yeongwol-cheongnyeongpo": 205.96,
     "hoengseong-pungsuwon-church": 332.8,
     "hongcheon-sutasa": 187.3,
+    "suseo-station": 17.93,
+    "dong-seoul-terminal": 23.4,
+    "nambu-terminal": 42.08,
+    "mokdong-hyperion-ii-west": 12.55,
+    "mokdong-hyperion-ii-east": 10.06,
     "cheorwon-goseokjeong": 128,
     "gangneung-suncruise": 68.5,
     "gangneung-ice-arena": 17,
