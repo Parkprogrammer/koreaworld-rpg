@@ -1,9 +1,22 @@
 // 저층 옥상 살림 여섯 가지의 모양(물탱크, 옥탑방, 실외기, 위성 안테나, 난간, 텃밭). L: 2 디테일, 1 일반, 0 멀리.
 // 크기, 바닥 면적, 충돌은 public/props/roof-life.js의 인스턴스 크기를 그대로 따른다. 실제 제품을 재지 않은 일반형 추정이다.
 // 물탱크, 옥탑방은 흰 바탕에 인스턴스 색을 곱한다. 그래서 철물 색도 함께 물든다.
+// 빗물 자국, 바랜 방수 도료, 녹, 밑단 흙때는 꼭짓점 색으로만 칠한다(텍스처, 드로콜 없음). 자국의 자리와 세기는 추정이다.
 import { kit, hex } from './prop-kit.js';
 const W = [1, 1, 1], w = k => [k, k, k];
 const STEEL = hex('#8b9196'), DARK = hex('#33363a'), GLASS = hex('#4a5c66');
+// 꼭짓점마다 다른 색. kit은 면 색을 꼭짓점마다 펼쳐 넣으므로, 펼칠 때마다 다음 색을 준다(f = 몇 번째 꼭짓점 → 색)
+const each = f => { let i = 0; return { [Symbol.iterator]: () => f(i++)[Symbol.iterator]() }; };
+const fade = (lo, hi) => each(i => i % 4 < 2 ? lo : hi); // 옆면: 아래 lo, 위 hi
+const mul = (a, k) => a.map(v => v * k), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const noise = (i, j = 0) => { const s = Math.sin(i * 127.1 + j * 311.7 + 4.7) * 43758.5; return s - Math.floor(s); };
+/** 격자 면: xs × ys 꼭짓점마다 색 c(x, y). 사이는 부드럽게 이어진다 */
+function sheet(F, xs, ys, c, d = 0) {
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) {
+    const a = xs[i - 1], b = xs[i], e = ys[j - 1], g = ys[j], v = [c(a, e), c(b, e), c(b, g), c(a, g)];
+    F.quad(a, e, b, g, each(k => v[k]), d);
+  }
+}
 
 /** 물탱크: 지름 1 × 높이 1(인스턴스가 1.1~1.7 m, 높이 2.05~2.35 m로 늘림). 둥근 FRP 통, 보강 띠 셋, 맨홀 뚜껑, 배관 */
 export function tank(L) {
@@ -17,8 +30,16 @@ export function tank(L) {
   const prof = [[.485, H]], col = [], ribs = L ? [.36, .54, .72] : [];
   for (const y of ribs) { const r = .49 - (y - H) * .03; prof.push([r, y], [r + .014, y + .012], [r + .014, y + .032], [r, y + .044]); col.push(W, band, band, band); }
   prof.push([.468, .885], [.40, .945], [.17, .962]); col.push(W, w(.94), w(.9));
-  if (!L) { K.lathe(0, 0, [[.49, H], [.47, .885], [.40, .945], [.17, .962]], n, [W, w(.94), w(.9)]); for (const y of [.38, .56, .74]) K.lathe(0, 0, [[.497, y - .015], [.497, y + .02]], n, w(.72)); }
-  else K.lathe(0, 0, prof, n, col);
+  // 물때: 어깨에서 흘러내린 자국(몇 방향만 짙다), 밑동 흙때, 어깨 위 먼지. 회전체는 칸마다 (아래 a, 아래 b, 위 b, 위 a) 순서로 꼭짓점을 낸다
+  const soil = (pr, cs) => each(v => {
+    const i = Math.floor(v / 4 / n), q = v % 4, k = (Math.floor(v / 4) % n + (q === 1 || q === 2)) % n, [r, y] = pr[i + (q > 1)], c = cs[i];
+    const streak = y > .93 ? 0 : (noise(k * 24 / n | 0) ** 3) * .36 * Math.min(1, .35 + (y - H) / .8);
+    return mul(c, (1 - streak) * (y < .3 ? .7 : y > .93 ? .82 + .14 * noise(k, 3) : 1));
+  });
+  if (!L) { const pr = [[.49, H], [.47, .885], [.40, .945], [.17, .962]]; K.lathe(0, 0, pr, n, soil(pr, [W, w(.94), w(.9)])); for (const y of [.38, .56, .74]) K.lathe(0, 0, [[.497, y - .015], [.497, y + .02]], n, w(.72)); }
+  else K.lathe(0, 0, prof, n, soil(prof, col));
+  // 어깨에서 뚜껑 쪽으로 모이는 보강 살
+  if (L > 1) for (let i = 0; i < 8; i++) { const t = (i + .5) * Math.PI / 4, c = Math.cos(t), z = Math.sin(t); K.bar([c * .17, .962, z * .17], [c * .405, .945, z * .405], .018, w(.84)); }
   K.lathe(0, 0, [[.17, .955], [.17, .985], [.13, 1], [0, 1]], L ? n / 2 : 6, w(.7));
   // 배관: 급수관이 옆을 따라 올라가 어깨로 들어가고, 배수 밸브가 앞 아래에 있다
   const pipe = w(.5), pn = L > 1 ? 8 : 4;
@@ -34,47 +55,83 @@ export function tank(L) {
   if (L > 1) {
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; K.box(Math.cos(a) * .15 - .008, .984, Math.sin(a) * .15 - .008, Math.cos(a) * .15 + .008, .994, Math.sin(a) * .15 + .008, w(.4)); }
     K.path([[-.08, .985, .0], [-.08, .998, .0], [.08, .998, .0], [.08, .985, .0]], .012, w(.35));
+    // 볼탑 밸브: 급수관이 들어가는 자리의 몸통과 손잡이, 넘침관
+    K.box(.33, .925, .025, .41, .975, .095, w(.38), '-'); K.box(.355, .975, .02, .385, .985, .12, hex('#8c3a2c'), '-');
+    K.path([[.33, .86, -.33], [.4, .86, -.4], [.4, .24, -.4]], .03, pipe, { n: 6 });
     K.path([[-.3, .32, .4], [-.27, .32, .37]], .022, w(.35)); K.path([[-.3, .82, .385], [-.27, .82, .35]], .022, w(.35));
   }
   return K.done();
 }
 
-/** 옥탑방(계단실): 1 × 1 × 1(인스턴스가 2.4~2.6 × 2.5~2.8 × 3~3.4 m로 늘림). 2.5 × 2.65 × 3.2 m로 그린 뒤 단위 크기로 줄인다 */
+/** 옥탑방(계단실): 1 × 1 × 1(인스턴스가 2.4~2.6 × 2.5~2.8 × 3~3.4 m로 늘림). 2.5 × 2.65 × 3.2 m로 그린 뒤 단위 크기로 줄인다.
+ *  벽 밖으로 나온 콘크리트 지붕판(앞은 문 위까지 더 나와 차양을 겸함)과 낮은 턱, 바랜 초록 방수 도료, 처마와 창턱에서 흘러내린 자국 */
 export function stair(L) {
-  const K = kit(), X = 1.25, Z = 1.6, H = 2.65, T = 2.42, trim = w(.62), cap = w(.8), sash = w(.5);
-  const green = hex('#5b8066'), door = hex('#6d8a86'), dark = w(.05);
-  // 벽과 난간턱, 초록 방수 바닥
-  K.box(-X, 0, -Z, X, T, Z, W, 'bt');
-  K.box(-X - .012, 0, -Z - .012, X + .012, .14, Z + .012, w(.5), L ? 'b' : 'bt');
-  for (const f of ['f', 'k']) K.wall(f, Z).box(-X - .07, T, -.14, X + .07, H, .07, cap, '-');
-  for (const f of ['l', 'r']) K.wall(f, X).box(-Z + .14, T, -.14, Z - .14, H, .07, cap, 'lr');
-  K.top(T + .06).quad(-X + .13, -Z + .13, X - .13, Z - .13, green);
-  // 앞: 철문, 짧은 차양, 문턱, 벽등. 옆: 창과 방범살. 뒤: 환기창
-  const F = K.wall('f', Z), R = K.wall('r', X), S = K.wall('l', X), B = K.wall('k', Z);
-  F.door(.02, .14, .92, 2.08, door, trim, L);
-  F.box(-.1, 2.14, 0, 1.04, 2.2, .09, w(.45), 'k');
-  F.box(-.04, 0, 0, .98, .14, .09, w(.55), 'kb');
-  F.window(-.95, 1.05, -.3, 1.75, 2, sash, GLASS, L);
-  R.window(-.75, .95, .55, 1.85, 2, sash, GLASS, L);
-  if (L) for (let i = 0; i < (L > 1 ? 9 : 5); i++) { const x = -.75 + 1.3 * (i + .5) / (L > 1 ? 9 : 5); K.bar(R.at(x, .9, .07), R.at(x, 1.9, .07), .022, w(.4)); }
-  if (L) for (const y of [.95, 1.85]) K.bar(R.at(-.8, y, .07), R.at(.6, y, .07), .026, w(.4));
-  S.window(-.4, 1.2, .4, 1.75, 2, sash, GLASS, L);
-  B.louver(-.3, 1.7, .3, 2.1, 6, w(.55), dark, L);
-  // 창 아래 턱
-  if (L) { R.box(-.85, .84, 0, .65, .9, .09, cap); S.box(-.5, 1.09, 0, .5, 1.15, .09, cap); F.box(-1.03, .94, 0, -.22, 1, .09, cap); }
-  // 빗물 홈통
-  const dp = w(.45), pn = L > 1 ? 8 : 4;
-  K.bar(B.at(.98, 0, .06), B.at(.98, T + .04, .06), .08, dp, { n: pn });
-  if (L) { B.box(.88, T - .12, 0, 1.08, T + .02, .13, dp, 'k'); F.box(-.09, 1.88, 0, 0, 2.02, .08, w(.95)); }
+  const K = kit(), X = 1.25, Z = 1.6, H = 2.65, T = 2.38, S = 2.5, O = .13, OF = .34, trim = w(.42), cap = w(.74), sash = w(.62);
+  const green = hex('#93bd9f'), bare = hex('#adada2'), door = hex('#9fb0b9'), rust = hex('#6b4a36'), dark = w(.05);
+  const F = K.wall('f', Z), R = K.wall('r', X), B = K.wall('k', Z), Q = K.wall('l', X);
+  // 벽: 자국 [가운데 x, 반폭, 세기, 시작 높이]마다 격자선을 세우고 그 줄만 어둡게 한다. 밑단은 흙이 튀고 처마 밑은 그늘져 검다
+  const wall = (G, a, marks) => {
+    const m = L ? marks.slice(0, L > 1 ? 9 : 2) : [], xs = [-a, a, ...m.flatMap(([x, r]) => [x - r * .7, x, x + r * 1.5])].filter((x, i, A) => Math.abs(x) <= a && A.indexOf(x) === i).sort((p, q) => p - q);
+    const ys = L > 1 ? [0, .16, .5, 1.1, 1.8, 2.2, T] : L ? [0, .4, 1.7, T] : [0, .5, T];
+    sheet(G, xs, ys, (x, y) => {
+      const v = y < .01 ? .52 : y < .2 ? .68 : y < .6 ? .9 : y > T - .01 ? .72 : 1, k = m.reduce((s, [q, , t, top = 9]) => q === x && y <= top ? Math.max(s, t * (.12 + .88 * (y / Math.min(T, top)) ** (1 + 2 * noise(q)))) : s, 0);
+      return mix(w(v * (L > 1 ? .93 + .07 * noise(x * 7, y * 5) : 1)), [.27, .26, .23], k);
+    });
+  };
+  wall(F, X, [[-1.02, .08, .55], [.98, .07, .5, 2.38], [-.14, .1, .3], [-.87, .05, .45, 1.1], [-.38, .05, .4, 1.1]]);
+  wall(B, Z - .35, [[.62, .13, .6], [-.72, .1, .5], [-.2, .07, .35], [-1.05, .08, .45], [.1, .06, .4, 1.8]]);
+  wall(R, Z, [[-1.2, .14, .55], [.95, .1, .5], [.5, .06, .3], [-.68, .05, .5, 1.1], [.38, .05, .45, 1.1]]);
+  wall(Q, Z, [[1.1, .14, .55], [-.95, .11, .5], [-1.35, .06, .35], [-.4, .05, .5, 1.1], [.45, .05, .45, 1.1]]);
+  // 지붕판: 밑면은 그늘, 옆면은 물 끊기 홈 아래로 때가 맺힌다. 위에 낮은 턱, 턱 안쪽까지 방수 도료
+  const x1 = X + O, zf = Z + OF, zb = Z + O, edge = [[K.wall('f', zf), -x1, x1], [K.wall('k', zb), -x1, x1], [K.wall('r', x1), -zf, zb], [K.wall('l', x1), -zb, zf]];
+  K.poly([[-x1, T, -zb], [x1, T, -zb], [x1, T, zf], [-x1, T, zf]], w(.42));
+  for (const [G, a, b] of edge) {
+    const n = [1, 3, 8][L], xs = Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+    sheet(G, xs, L > 1 ? [T, S, H - .04] : [T, H - .04], (x, y) => mul(cap, y < T + .01 ? (L ? .5 + .4 * noise(x * 3, b) : .66) : y < H - .05 ? .8 + .2 * noise(x * 5, b) : 1.04));
+  }
+  // 턱 윗면(얇은 띠 넷)과 안쪽 면, 바랜 방수 바닥: 가장자리와 물 고이는 데는 도료가 벗겨져 시멘트 색
+  const Y = H - .04, t = .11, ix = x1 - t, i0 = -zf + t, i1 = zb - t, top = K.top(Y), rimC = mix(cap, green, .35);
+  top.quad(-x1, -zf, x1, i0, rimC); top.quad(-x1, i1, x1, zb, rimC); top.quad(-x1, i0, -ix, i1, rimC); top.quad(ix, i0, x1, i1, rimC);
+  const fy = Y - .1, deep = mul(green, .6), inn = fade(deep, green);
+  K.wall('k', -zf + t).quad(-ix, fy, ix, Y, inn); K.wall('f', -zb + t).quad(-ix, fy, ix, Y, inn); K.wall('l', -ix).quad(-i1, fy, -i0, Y, inn); K.wall('r', -ix).quad(i0, fy, i1, Y, inn);
+  const gx = [1, 3, 6][L], gz = [1, 4, 8][L], span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  sheet(K.top(fy), span(-ix, ix, gx), span(i0, i1, gz), (x, z) => {
+    const u = noise(x * 2.3, z * 1.7), rim = Math.abs(x) > ix - .01 || z < i0 + .01 || z > i1 - .01;
+    return mul(mix(green, bare, L ? (u > .62 ? (u - .5) * 1.7 : u * .3) : .3), (rim ? .74 : .92) + .14 * noise(z * 3, x));
+  });
+  // 앞: 틀을 두른 철문(작은 망입 유리, 손잡이, 아래로 갈수록 녹), 시멘트 문턱, 좁은 미닫이창
+  const d0 = .04, d1 = .92, dy = .16, dh = 2.06;
+  F.quad(d0 - .06, dy, d1 + .06, dh + .06, w(.16), .008); // 틀 안쪽 그늘
+  F.quad(d0, dy + .02, d1, L ? .5 : dh, fade(mix(door, rust, L ? .55 : .2), L ? door : mul(door, .9)), .014);
+  if (L) F.quad(d0, .5, d1, dh, fade(door, mul(door, .82)), .014);
+  F.box(d0 - .12, 0, 0, d1 + .12, dy, .24, fade(w(.42), w(.66)), 'kb'); // 문턱 겸 디딤
+  if (L) {
+    for (const [a, b] of [[d0 - .07, d0], [d1, d1 + .07]]) F.box(a, dy, 0, b, dh + .07, .07, trim, 'kb');
+    F.box(d0, dh, 0, d1, dh + .07, .07, trim, 'klr'); F.box(d0, dy, 0, d1, dy + .025, .06, hex('#8d9195'), 'kblr');
+    F.quad(.6, 1.36, .78, 1.82, GLASS, .02); F.box(d1 - .15, 1.02, .014, d1 - .05, 1.09, .08, STEEL);
+  }
+  F.window(-.95, 1.12, -.3, 1.72, 2, sash, GLASS, L); R.window(-.6, 1.15, .3, 1.8, 2, sash, GLASS, L); Q.window(-.35, 1.2, .4, 1.75, 2, sash, GLASS, L);
+  B.louver(-.2, 1.82, .3, 2.14, 5, w(.55), dark, Math.min(L, 1), .004);
+  if (L) {
+    // 창턱과 방범살
+    R.box(-.72, 1.03, 0, .42, 1.09, .09, cap, 'k'); Q.box(-.46, 1.08, 0, .51, 1.14, .09, cap, 'k'); F.box(-1.04, 1, 0, -.21, 1.06, .09, cap, 'k');
+    const n = L > 1 ? 7 : 4; for (let i = 0; i < n; i++) { const x = -.6 + .9 * (i + .5) / n; K.bar(R.at(x, 1.1, .08), R.at(x, 1.86, .08), .02, w(.5)); }
+    if (L > 1) for (const y of [1.14, 1.82]) K.bar(R.at(-.68, y, .08), R.at(.38, y, .08), .024, w(.5));
+  }
+  // 뒤 모서리 홈통: 지붕판을 뚫고 내려와 바닥에서 꺾인다. 고정쇠
+  const dp = w(.5), px = -.98;
+  K.path([B.at(px, T, .08), B.at(px, .12, .08), ...(L ? [B.at(px, .06, .2)] : [])], .08, dp, { n: L > 1 ? 8 : 4 });
+  if (L) F.box(-.12, 1.94, 0, -.04, 2.1, .1, w(.95)); // 벽등
   if (L > 1) {
-    for (const y of [.4, 1.2, 2]) B.box(.92, y, 0, 1.04, y + .05, .11, w(.3));
-    F.box(1.0, 1.25, 0, 1.16, 1.5, .08, w(.6)); F.quad(1.03, 1.36, 1.13, 1.46, GLASS, .085);
-    K.path([F.at(1.08, 1.5, .03), F.at(1.08, T, .03)], .025, dp);
-    for (const x of [.05, .47, .88]) K.bar(F.at(x, 2.2, .0), F.at(x, 2.32, .0), .02, w(.4));
-    // 벽 줄눈
-    for (const [Q, a] of [[F, X], [B, X], [R, Z], [S, Z]]) Q.quad(-a, 2.28, a, 2.3, w(.78), .004);
-    K.lathe(-.5, -.7, [[.08, T + .06], [.08, T + .2], [.13, T + .2], [0, T + .23]], 10, STEEL);
-    K.lathe(.95, 1.25, [[.07, T + .062], [.05, T + .09], [0, T + .1]], 8, DARK);
+    for (const y of [.4, 1.2, 2]) B.box(px - .06, y, 0, px + .06, y + .04, .13, w(.3));
+    for (const y of [.3, 1, 1.75]) F.box(d0 - .03, y, 0, d0 + .02, y + .11, .085, STEEL); // 경첩
+    F.box(d0 + .04, dy + .05, .014, d1 - .04, dy + .2, .02, mix(door, rust, .35)); // 발판 철판
+    F.box(.2, dh - .1, .014, .42, dh - .04, .06, w(.3)); K.bar(F.at(.4, dh - .07, .06), F.at(.6, dh + .01, .09), .018, w(.3)); // 도어 클로저
+    // 계량기함과 처마로 올라가는 전선관, 옥상 수도꼭지
+    F.box(1.03, 1.3, 0, 1.19, 1.56, .08, w(.62)); F.quad(1.06, 1.42, 1.16, 1.52, GLASS, .085); K.bar(F.at(1.11, 1.56, .03), F.at(1.11, T, .03), .025, dp);
+    K.path([Q.at(1.2, 0, .05), Q.at(1.2, .7, .05), Q.at(1.2, .7, .16), Q.at(1.2, .62, .16)], .03, STEEL);
+    // 지붕 위: 갓 달린 배기관, 배수구
+    K.lathe(-.5, -.7, [[.06, fy], [.06, fy + .26], [.12, fy + .26], [0, fy + .33]], 10, STEEL); K.lathe(.95, -1.35, [[.07, fy + .002], [.05, fy + .03], [0, fy + .04]], 8, DARK);
   }
   return K.scale(1 / (2 * X), 1 / H, 1 / (2 * Z)).done();
 }
@@ -83,7 +140,9 @@ export function stair(L) {
 export function condenser(L) {
   const K = kit(), body = hex('#d9d8cf'), seam = hex('#a9a89f'), dark = hex('#2a2c2f'), guard = hex('#75787a'), X = .45, Z = .18, Y0 = .08, Y1 = 1.38;
   for (const x of [-.36, .36]) K.box(x - .04, 0, -.2, x + .04, Y0, .2, DARK);
-  K.box(-X, Y0, -Z, X, Y1 - .04, Z, body, 'bt'); K.box(-X - .01, Y1 - .04, -Z - .01, X + .01, Y1, Z + .01, seam, L ? '-' : 'b');
+  // 밑단은 흙때와 녹물로 어둡고, 윗판은 볕에 바래고 먼지가 앉아 얼룩진다
+  K.box(-X, Y0, -Z, X, Y1 - .04, Z, fade(mix(body, hex('#6f5e4c'), .5), body), 'bt'); K.box(-X - .01, Y1 - .04, -Z - .01, X + .01, Y1, Z + .01, seam, L ? 't' : 'bt');
+  sheet(K.top(Y1), L ? [-X - .01, -.2, .15, X + .01] : [-X - .01, X + .01], L ? [-Z - .01, 0, Z + .01] : [-Z - .01, Z + .01], (x, z) => mul(seam, .72 + .4 * noise(x * 9, z * 11)));
   const F = K.wall('f', Z), n = [10, 16, 20][L];
   for (const y of [.42, 1.02]) {
     const c = -.06, pt = (r, t, d) => F.at(c + Math.cos(t) * r, y + Math.sin(t) * r, d), T = i => Math.PI * 2 * i / n;
