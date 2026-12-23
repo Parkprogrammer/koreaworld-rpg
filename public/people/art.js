@@ -5,7 +5,7 @@ import { createPictures } from './pictures.js';
 import { FORMAT } from './squeeze.js';
 import { trouble } from './switch.js';
 
-export const WEAVES = 8; // kinds of cloth seen close up, scripts/people/weave.py has six
+export const WEAVES = 6; // kinds of cloth seen close up, as many as scripts/people/weave.py makes
 const STEP = 1 / 4, LONG = 2e4; // of all layers: the start and every growth; ms a picture nobody wears stays before the stack would grow for another
 const LINEAR = 1006, LINEAR_MIPMAP = 1008;
 
@@ -22,7 +22,7 @@ export function createArt({ THREE, renderer, base, sizes, pictures }) {
   const stack = (name, slot, w, h, depth, { use = 'colour', repeat = false, small = false } = {}) => {
     const packed = use !== 'mask' && !!kind; return { name, at: slot, texture: { value: picture(w, h, depth, use, repeat) }, next: null, w, h, depth, use, packed, small, gl: packed ? FORMAT[kind].gl[use === 'colour' ? 0 : 1] : 0, size: packed ? 1 : 4, filled: new Map() };
   };
-  const steps = (file, s) => pictures.levels(file, { w: s.w, h: s.h, small: s.small });
+  let coming = 0; const steps = (file, s) => { coming++; return pictures.levels(file, { w: s.w, h: s.h, small: s.small }).finally(() => { coming--; }); };
   // while a stack grows, what changes goes into both
   function upload(s, layer, list, name) { if (name) s.filled.set(layer, name); write(s, s.texture.value, layer, list); if (s.next) write(s, s.next, layer, list); }
   function write(s, t, layer, list) {
@@ -77,7 +77,7 @@ export function createArt({ THREE, renderer, base, sizes, pictures }) {
     };
   };
   const bigShelf = shelf(big), smallShelf = shelf(small);
-  return { plain, skin, old, weave, big, small, skinLayer, oldLayer, weaveLayer, bigShelf, smallShelf, get ready() { return Promise.all(waiting); }, get waiting() { return jobs.length; },
+  return { plain, skin, old, weave, big, small, skinLayer, oldLayer, weaveLayer, bigShelf, smallShelf, get ready() { return Promise.all(waiting); }, get waiting() { return jobs.length + coming; },
     // uploads wait for their turn: `ms` a frame at most, but always one
     work(ms = 1.5) { const t = performance.now(); while (jobs.length) { jobs.shift()(); if (performance.now() - t > ms) break; } },
     bytes: () => stacks.reduce((a, s) => a + s.w * s.h * (s.depth + (s.next ? s.next.image.depth : 0)) * s.size * 4 / 3, 0) + pictures.bytes(), dispose() { renderer.domElement?.removeEventListener?.('webglcontextrestored', again); all.forEach(t => t.dispose()); names.forEach(n => pictures.drop(n)); own?.dispose(); } };
