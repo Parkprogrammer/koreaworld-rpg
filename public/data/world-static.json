@@ -36429,10 +36429,44 @@
       "id": "boryeong-daecheon-lighthouse",
       "name": "보령 대천항 방파제등대",
       "gu": "충남 보령시",
-      "lat": 36.32756,
-      "lon": 126.50614,
-      "h": 13.77,
-      "exclusionRadius": 15,
+      "lat": 36.33008,
+      "lon": 126.50534,
+      "h": 16.31,
+      "exclusionRadius": 72,
+      "exclusionOutline": [
+        [
+          -5.57,
+          -12.41
+        ],
+        [
+          3.49,
+          -14.14
+        ],
+        [
+          9.93,
+          -9.29
+        ],
+        [
+          10.67,
+          1.5
+        ],
+        [
+          6.19,
+          9.31
+        ],
+        [
+          -0.13,
+          10.29
+        ],
+        [
+          -30.44,
+          63.23
+        ],
+        [
+          -45.2,
+          54.78
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -39141,10 +39175,40 @@
       "id": "rest-geumgang",
       "name": "금강휴게소",
       "gu": "충북 옥천군",
-      "lat": 36.2789,
-      "lon": 127.6746,
-      "h": 11.66,
-      "exclusionRadius": 24,
+      "lat": 36.278979,
+      "lon": 127.672135,
+      "h": 15.23,
+      "exclusionRadius": 69,
+      "exclusionOutline": [
+        [
+          68.51,
+          1.63
+        ],
+        [
+          36.95,
+          5.52
+        ],
+        [
+          32.09,
+          19.22
+        ],
+        [
+          -26.46,
+          26.44
+        ],
+        [
+          -31.29,
+          -12.67
+        ],
+        [
+          27.52,
+          -17.9
+        ],
+        [
+          66.43,
+          -15.25
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -39607,12 +39671,62 @@
     },
     {
       "id": "beach-taean-mallipo",
-      "name": "태안 만리포 해수욕장 서핑광장",
+      "name": "태안 만리포 전망타워",
       "gu": "충남 태안군",
-      "lat": 36.7903,
-      "lon": 126.145,
-      "h": 7.8,
-      "exclusionRadius": 18,
+      "lat": 36.78341,
+      "lon": 126.14095,
+      "h": 37.5,
+      "exclusionRadius": 14,
+      "exclusionOutline": [
+        [
+          -12.06,
+          4.97
+        ],
+        [
+          -13.43,
+          -1.62
+        ],
+        [
+          -11.33,
+          -8.01
+        ],
+        [
+          -6.31,
+          -12.5
+        ],
+        [
+          0.28,
+          -13.87
+        ],
+        [
+          6.67,
+          -11.77
+        ],
+        [
+          11.15,
+          -6.75
+        ],
+        [
+          12.53,
+          -0.16
+        ],
+        [
+          10.43,
+          6.23
+        ],
+        [
+          5.41,
+          10.71
+        ],
+        [
+          -1.18,
+          12.09
+        ],
+        [
+          -7.57,
+          9.98
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -40204,10 +40318,40 @@
       "id": "arboretum-chollipo",
       "name": "태안 천리포수목원",
       "gu": "충남 태안군",
-      "lat": 36.7988,
-      "lon": 126.1506,
-      "h": 9.83,
-      "exclusionRadius": 24,
+      "lat": 36.798473,
+      "lon": 126.149877,
+      "h": 10.57,
+      "exclusionRadius": 21,
+      "exclusionOutline": [
+        [
+          -10.99,
+          -13.57
+        ],
+        [
+          0.51,
+          -7.19
+        ],
+        [
+          19.09,
+          7.2
+        ],
+        [
+          11.13,
+          17.47
+        ],
+        [
+          4.33,
+          17.27
+        ],
+        [
+          -14.64,
+          2.57
+        ],
+        [
+          -17.11,
+          -5.67
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -44831,10 +44975,44 @@
       "id": "fport-seocheon-hongwon",
       "name": "서천 홍원항",
       "gu": "충남 서천군",
-      "lat": 36.1566,
-      "lon": 126.5015,
-      "h": 8.8,
-      "exclusionRadius": 20,
+      "lat": 36.16161,
+      "lon": 126.5036,
+      "h": 17.84,
+      "exclusionRadius": 27,
+      "exclusionOutline": [
+        [
+          -3.09,
+          -13.24
+        ],
+        [
+          6.13,
+          -13.21
+        ],
+        [
+          11.53,
+          -7.22
+        ],
+        [
+          10.18,
+          3.51
+        ],
+        [
+          4.3,
+          10.32
+        ],
+        [
+          -2.1,
+          10.08
+        ],
+        [
+          -11.91,
+          21.43
+        ],
+        [
+          -24.77,
+          10.32
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -44853,10 +45031,52 @@
       "id": "fport-taean-anheung",
       "name": "태안 안흥항",
       "gu": "충남 태안군",
-      "lat": 36.6808,
-      "lon": 126.1355,
-      "h": 11.73,
-      "exclusionRadius": 24,
+      "lat": 36.677195,
+      "lon": 126.15413,
+      "h": 32.83,
+      "exclusionRadius": 158,
+      "exclusionOutline": [
+        [
+          -152.54,
+          37.38
+        ],
+        [
+          -98.06,
+          20.48
+        ],
+        [
+          -1.58,
+          -5.79
+        ],
+        [
+          94.91,
+          -32.06
+        ],
+        [
+          145.61,
+          -43.79
+        ],
+        [
+          147.71,
+          -36.07
+        ],
+        [
+          98.06,
+          -20.48
+        ],
+        [
+          1.58,
+          5.79
+        ],
+        [
+          -94.91,
+          32.06
+        ],
+        [
+          -150.44,
+          45.1
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -45204,10 +45424,28 @@
       "id": "hyanggyo-chungju",
       "name": "충주향교",
       "gu": "충북 충주시",
-      "lat": 36.9682,
-      "lon": 127.9445,
-      "h": 8.6,
-      "exclusionRadius": 19,
+      "lat": 36.974434,
+      "lon": 127.938922,
+      "h": 11.49,
+      "exclusionRadius": 42,
+      "exclusionOutline": [
+        [
+          -15.7,
+          -32.2
+        ],
+        [
+          19.44,
+          -30.09
+        ],
+        [
+          15.29,
+          38.99
+        ],
+        [
+          -19.85,
+          36.88
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -45481,10 +45719,28 @@
       "id": "astro-chungju-goguryeo",
       "name": "충주 고구려천문과학관",
       "gu": "충북 충주시",
-      "lat": 37.04557,
-      "lon": 127.8555,
-      "h": 12.47,
-      "exclusionRadius": 22,
+      "lat": 37.040306,
+      "lon": 127.848417,
+      "h": 14.37,
+      "exclusionRadius": 20,
+      "exclusionOutline": [
+        [
+          -2.06,
+          17.02
+        ],
+        [
+          -11.48,
+          -12.73
+        ],
+        [
+          6.73,
+          -18.5
+        ],
+        [
+          16.15,
+          11.25
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -45492,10 +45748,28 @@
       "id": "astro-cheongyang-chilgapsan",
       "name": "청양 칠갑산천문대",
       "gu": "충남 청양군",
-      "lat": 36.41723,
-      "lon": 126.86531,
-      "h": 12.47,
-      "exclusionRadius": 22,
+      "lat": 36.433776,
+      "lon": 126.889873,
+      "h": 18.57,
+      "exclusionRadius": 19,
+      "exclusionOutline": [
+        [
+          -8.86,
+          -12.09
+        ],
+        [
+          12.42,
+          -8.4
+        ],
+        [
+          8.08,
+          16.63
+        ],
+        [
+          -13.21,
+          12.93
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -46108,10 +46382,60 @@
       "id": "cave-danyang-gosu",
       "name": "단양 고수동굴",
       "gu": "충북 단양군",
-      "lat": 36.98808,
-      "lon": 128.38256,
-      "h": 13.77,
-      "exclusionRadius": 22,
+      "lat": 36.988424,
+      "lon": 128.381655,
+      "h": 26.4,
+      "exclusionRadius": 44,
+      "exclusionOutline": [
+        [
+          -19.95,
+          12.62
+        ],
+        [
+          -18.47,
+          -17.14
+        ],
+        [
+          -15.48,
+          -16.99
+        ],
+        [
+          -15.36,
+          -19.39
+        ],
+        [
+          -7.67,
+          -19
+        ],
+        [
+          -6.45,
+          -43.37
+        ],
+        [
+          1.14,
+          -43
+        ],
+        [
+          -0.07,
+          -18.73
+        ],
+        [
+          4.12,
+          -18.52
+        ],
+        [
+          3.47,
+          -5.43
+        ],
+        [
+          9.27,
+          -5.15
+        ],
+        [
+          8.31,
+          14.03
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -46741,10 +47065,28 @@
       "id": "memorial-cheonan-yugwansun",
       "name": "천안 유관순열사기념관",
       "gu": "충남 천안시",
-      "lat": 36.7597,
-      "lon": 127.3081,
-      "h": 17.5,
-      "exclusionRadius": 24,
+      "lat": 36.758849,
+      "lon": 127.308815,
+      "h": 11.77,
+      "exclusionRadius": 29,
+      "exclusionOutline": [
+        [
+          16.91,
+          -0.8
+        ],
+        [
+          -2.87,
+          16.68
+        ],
+        [
+          -26.55,
+          -10.1
+        ],
+        [
+          -6.77,
+          -27.58
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -47276,10 +47618,28 @@
       "id": "sky-goesan-yeonhahyeop-bridge",
       "name": "괴산 산막이 연하협구름다리",
       "gu": "충북 괴산군",
-      "lat": 36.75873,
-      "lon": 127.85272,
-      "h": 16,
-      "exclusionRadius": 22,
+      "lat": 36.739676,
+      "lon": 127.837299,
+      "h": 22.98,
+      "exclusionRadius": 85,
+      "exclusionOutline": [
+        [
+          -43.59,
+          -72.02
+        ],
+        [
+          52.76,
+          65.6
+        ],
+        [
+          43.59,
+          72.02
+        ],
+        [
+          -52.76,
+          -65.6
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -50318,10 +50678,52 @@
       "id": "folk-asan-oeam-village",
       "name": "아산 외암민속마을",
       "gu": "충남 아산시",
-      "lat": 36.730271,
-      "lon": 127.018409,
-      "h": 10.49,
-      "exclusionRadius": 28,
+      "lat": 36.730452,
+      "lon": 127.01623,
+      "h": 8.26,
+      "exclusionRadius": 38,
+      "exclusionOutline": [
+        [
+          -26.06,
+          -6.59
+        ],
+        [
+          -20.74,
+          -13.64
+        ],
+        [
+          -26.25,
+          -27.05
+        ],
+        [
+          -7.75,
+          -34.65
+        ],
+        [
+          -0.04,
+          -23.77
+        ],
+        [
+          5.02,
+          -19.36
+        ],
+        [
+          11.08,
+          -18.82
+        ],
+        [
+          23.41,
+          -20.64
+        ],
+        [
+          35.27,
+          8.21
+        ],
+        [
+          -12,
+          27.63
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -51384,10 +51786,28 @@
       "id": "ancient-cheonan-yugwansun-birthplace",
       "name": "천안 아우내 유관순 열사 생가 유적",
       "gu": "충남 천안시",
-      "lat": 36.757226,
-      "lon": 127.316794,
-      "h": 9.6,
-      "exclusionRadius": 24,
+      "lat": 36.757179,
+      "lon": 127.316777,
+      "h": 5.83,
+      "exclusionRadius": 14,
+      "exclusionOutline": [
+        [
+          -0.12,
+          -9.72
+        ],
+        [
+          9.19,
+          5.8
+        ],
+        [
+          -3.59,
+          13.46
+        ],
+        [
+          -12.9,
+          -2.06
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -61937,7 +62357,7 @@
     "itaewon-street": 59.5,
     "hongdae-street": 24.2,
     "garosugil-street": 30.75,
-    "seongsu-street": 17.78,
+    "seongsu-street": 17.76,
     "ddp-street": 28.77,
     "lotte-mall-street": 15.1,
     "apgujeong-street": 25.36,
@@ -62430,7 +62850,7 @@
     "yeonggwang-beopseongpo-lighthouse": 3,
     "buan-wido-lighthouse": 25.58,
     "taean-ongdo-lighthouse": 44.91,
-    "boryeong-daecheon-lighthouse": 5.33,
+    "boryeong-daecheon-lighthouse": 0.02,
     "incheon-wolmido-lighthouse": 1.6,
     "jeju-seopjikoji-lighthouse": 8.31,
     "jeju-sarabong-lighthouse": 83,
@@ -62556,7 +62976,7 @@
     "rest-manghyang": 56.46,
     "rest-cheonan-samgeori": 53.31,
     "rest-jukam": 62.1,
-    "rest-geumgang": 91.91,
+    "rest-geumgang": 87.51,
     "rest-chupungnyeong": 216.15,
     "rest-chilgok": 64.18,
     "rest-gyeongju": 69.83,
@@ -62592,7 +63012,7 @@
     "beach-yeosu-manseongni": 9,
     "beach-wando-sinji": 1.31,
     "beach-boryeong-daecheon": 10.14,
-    "beach-taean-mallipo": 2.15,
+    "beach-taean-mallipo": 32.59,
     "beach-incheon-eurwangni": 12.27,
     "beach-jeju-hyeopjae": 4.11,
     "beach-jeju-hamdeok": 7.98,
@@ -62621,7 +63041,7 @@
     "arboretum-sejong": 20,
     "arboretum-baekdudaegan": 790.83,
     "arboretum-morning-calm": 204.07,
-    "arboretum-chollipo": 20.7,
+    "arboretum-chollipo": 10.06,
     "arboretum-daegu": 80.98,
     "arboretum-hanbat": 42.79,
     "arboretum-jeonju": 25.59,
@@ -62835,9 +63255,9 @@
     "fport-yeosu-gukdong": 4.08,
     "fport-mokpo-bukhang": 1,
     "fport-buan-gyeokpo": 0.61,
-    "fport-seocheon-hongwon": 0.64,
+    "fport-seocheon-hongwon": 0,
     "fport-boryeong-ocheon": 0.9,
-    "fport-taean-anheung": 1.22,
+    "fport-taean-anheung": -1.73,
     "fport-hwaseong-gungpyeong": 0.9,
     "fport-incheon-jindu": 0.69,
     "fport-jeju-moseulpo": 2.98,
@@ -62859,7 +63279,7 @@
     "hyanggyo-miryang": 36.22,
     "hyanggyo-namwon": 107.8,
     "hyanggyo-chuncheon": 105,
-    "hyanggyo-chungju": 103.25,
+    "hyanggyo-chungju": 96.34,
     "astro-yeongcheon-bohyunsan": 1124.46,
     "astro-danyang-sobaeksan": 1339.35,
     "astro-yeongwol-byeolmaro": 779.8,
@@ -62875,8 +63295,8 @@
     "astro-yangpyeong-jungmisan": 387.47,
     "astro-hwacheon-chokyungchul": 1041.2,
     "astro-miryang-arirang": 51,
-    "astro-chungju-goguryeo": 260,
-    "astro-cheongyang-chilgapsan": 291.98,
+    "astro-chungju-goguryeo": 174.27,
+    "astro-cheongyang-chilgapsan": 345.23,
     "astro-uiryeong-hanusan": 705.49,
     "eco-seocheon-ecorium": 11.93,
     "aqua-seocheon-mabik": 3,
@@ -62898,7 +63318,7 @@
     "eco-haenam-dinosaur": 6,
     "cave-samcheok-hwanseongul": 368,
     "cave-samcheok-daegeumgul": 341,
-    "cave-danyang-gosu": 152.08,
+    "cave-danyang-gosu": 161.3,
     "cave-yeongwol-gossi": 179.65,
     "cave-uljin-seongnyugul": 8.16,
     "cave-jeongseon-hwaam": 440.18,
@@ -62928,7 +63348,7 @@
     "peace-paju-imjingak": 20,
     "peace-paju-odusan": 115,
     "peace-goseong-unification": 66,
-    "memorial-cheonan-yugwansun": 74.99,
+    "memorial-cheonan-yugwansun": 93.6,
     "memorial-yesan-yunbonggil": 45.65,
     "memorial-tongyeong-hansan": 4,
     "memorial-haenam-myeongnyang": 2.06,
@@ -62955,7 +63375,7 @@
     "sky-yesan-yedang-bridge": 21.9,
     "sky-cheongyang-cheonjang-bridge": 110.39,
     "sky-imsil-okjeong-bridge": 198.33,
-    "sky-goesan-yeonhahyeop-bridge": 230.56,
+    "sky-goesan-yeonhahyeop-bridge": 140.2,
     "sky-busan-oryukdo": 23.53,
     "sky-busan-cheongsapo": 0,
     "sky-pohang-igari-anchor": 0,
@@ -63113,7 +63533,7 @@
     "pavilion-hapcheon-hambyeongnu": 43.18,
     "pavilion-namhae-gwaneumpo": 26.67,
     "folk-gangneung-seongyojang": 12.16,
-    "folk-asan-oeam-village": 66.55,
+    "folk-asan-oeam-village": 60.62,
     "folk-haenam-nogudang": 86.37,
     "folk-gurye-unjoru": 70.46,
     "folk-yeongju-museom-village": 142.2,
@@ -63162,7 +63582,7 @@
     "ancient-andong-seokbinggo": 121.48,
     "ancient-changnyeong-seokbinggo": 76.32,
     "ancient-miryang-pyochungbi": 19.95,
-    "ancient-cheonan-yugwansun-birthplace": 65.87,
+    "ancient-cheonan-yugwansun-birthplace": 65.26,
     "ancient-jeongeup-hwangtohyeon": 37.08,
     "ancient-gongju-ugeumchi": 100.84,
     "ancient-geoje-okpo-victory": 31.77,

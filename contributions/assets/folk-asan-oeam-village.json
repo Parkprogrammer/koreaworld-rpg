@@ -1,0 +1,19 @@
+{
+  "id": "folk-asan-oeam-village",
+  "kind": "landmark",
+  "name": "Oeam Folk Village, Asan (아산 외암민속마을)",
+  "files": [
+    "models/heroes/folk-asan-oeam-village.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.01623,
+    36.730452
+  ],
+  "notes": "Geonjae house in the middle of Oeam village stands for the whole village, with field stone walls and one thatched servants house. Published: walled compound with gate range, five by two bay hipped and gabled men's hall with a raised open room at its west end, L-shaped women's hall, storehouses, family shrine, garden with pond, stone bridge and pines, thatched house outside the wall (https://encykorea.aks.ac.kr/Article/E0034329, https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%95%84%EC%82%B0_%EC%99%B8%EC%95%94%EB%A7%88%EC%9D%84_%EA%B1%B4%EC%9E%AC%EA%B3%A0%ED%83%9D). The L plan and main wing bays of 2.45, 2.25, 2.32 and 2.32 m of the thatched house are measured in https://koreascience.kr/article/JAKO201809258121170.pdf. The village has about 60 old houses and 5.3 km of stone walls (https://brunch.co.kr/@6fe5671e95844e0/596). The position is the tourist office pin of the house, https://www.ktriptips.com/kor/tourspot/2822429, in the gap that the map leaves between the lanes. Sources disagree on the heading, south-west or north-west, so it follows the lane between them. The arrangement inside the walls, all other sizes, heights, wall line, roof of the small wings, colours and planting are estimates."
+}

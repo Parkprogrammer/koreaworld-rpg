@@ -1,0 +1,19 @@
+{
+  "id": "astro-cheongyang-chilgapsan",
+  "kind": "landmark",
+  "name": "Chilgapsan Observatory, Cheongyang (청양 칠갑산천문대)",
+  "files": [
+    "models/heroes/astro-cheongyang-chilgapsan.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.889873,
+    36.433776
+  ],
+  "notes": "Three floors with 1,006 m2 on a 1,990 m2 plot: planetarium, audiovisual room and exhibition hall on the first floor, open-air observing deck on the second, main and auxiliary observing rooms and another deck on the third (https://ontrip.kr/en/travel-guides/details/1766781). Planetarium screen 10 m across, 304 mm refractor in the main room, hemispherical sliding dome over the auxiliary room (https://www.ktriptips.com/kor/tourspot/778975). Position from the published coordinates 36.43374, 126.88987 (https://info.koreacharts.com/tour/778975/contents.html), extent and heading from the mapped outline of 390 m2 there. No picture of the outside could be consulted: the arrangement of the parts on the plan, heights, materials, colours, windows, entrance side, dome sizes and lettering are estimates. No imagery or logos."
+}

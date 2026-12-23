@@ -1,0 +1,86 @@
+{
+ "hero": {
+  "id": "sky-goesan-yeonhahyeop-bridge",
+  "name": "괴산 산막이 연하협구름다리",
+  "gu": "충북 괴산군",
+  "lat": 36.739676,
+  "lon": 127.837299,
+  "h": 22.98,
+  "exclusionRadius": 85,
+  "exclusionOutline": [
+   [
+    -43.59,
+    -72.02
+   ],
+   [
+    52.76,
+    65.6
+   ],
+   [
+    43.59,
+    72.02
+   ],
+   [
+    -52.76,
+    -65.6
+   ]
+  ],
+  "kr": 1,
+  "est": 1
+ },
+ "demY": 140.2,
+ "meta": {
+  "id": "sky-goesan-yeonhahyeop-bridge",
+  "r": 85,
+  "far": false,
+  "near": 2200,
+  "pre": 300,
+  "ev": 600,
+  "approxFacade": true,
+  "approxDims": true,
+  "emissiveNight": 0.8,
+  "glb": "models/heroes/sky-goesan-yeonhahyeop-bridge.glb",
+  "ry": -0.96,
+  "coll": [
+   [
+    -68.2,
+    -65.8,
+    1.5,
+    3.6,
+    22.8
+   ],
+   [
+    -68.2,
+    -65.8,
+    -3.6,
+    -1.5,
+    22.8
+   ],
+   [
+    65.6,
+    68.4,
+    3.1,
+    5.5,
+    11.45
+   ],
+   [
+    65.6,
+    68.4,
+    -5.5,
+    -3.1,
+    11.45
+   ]
+  ],
+  "yOff": 0
+ },
+ "treeClear": [
+  36.739676,
+  127.837299,
+  87,
+  "실제 건물 괴산 산막이 연하협구름다리"
+ ],
+ "i18n": {
+  "괴산 산막이 연하협구름다리": "Yeonhahyeop Suspension Footbridge, Goesan Lake",
+  "충북 괴산군": "Goesan, Chungbuk"
+ }
+}

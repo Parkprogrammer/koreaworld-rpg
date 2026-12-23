@@ -1,0 +1,19 @@
+{
+  "id": "fport-taean-anheung",
+  "kind": "landmark",
+  "name": "Anheung Port, Taean (태안 안흥항)",
+  "files": [
+    "models/heroes/fport-taean-anheung.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.15413,
+    36.677195
+  ],
+  "notes": "The footbridge of Anheung port (Anheung Narae bridge). Documented: a sea footbridge between Sinjindo and the inner harbour whose shape follows a gull with its wings spread, https://info.koreacharts.com/tour/en/4247568/contents.html ; planned as a two-span arch bridge 300 m long in the form of a rising gull, http://www.ccnnews.co.kr/news/articleView.html?idxno=47068 . The place moved from the west harbour of Sinjindo to the coordinates that the first source gives for the bridge. The bridge is not in the map data: its exact position and heading are estimates from those coordinates, the end of the harbour road on the east shore and the width of the water. 300 m is the published plan, 290 m of deck are modelled. Rib form and lean, rise, width, clearance, piers, hangers, colours, boards and lighting are estimates. Modelled by hand, no imagery used."
+}

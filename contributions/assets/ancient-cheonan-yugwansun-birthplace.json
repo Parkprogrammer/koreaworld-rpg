@@ -1,0 +1,19 @@
+{
+  "id": "ancient-cheonan-yugwansun-birthplace",
+  "kind": "landmark",
+  "name": "Yu Gwan-sun Birthplace Historic Site, Cheonan (천안 아우내 유관순 열사 생가 유적)",
+  "files": [
+    "models/heroes/ancient-cheonan-yugwansun-birthplace.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.316777,
+    36.757179
+  ],
+  "notes": "Rebuilt thatched birthplace of Yu Gwan-sun in Yongdu-ri. Documented by the City of Cheonan (https://www.cheonan.go.kr/yugwansun/sub03_02_01.do): only an empty plot was left, the thatched house was rebuilt in 1991, and a monument with a poem stands beside it. The tourist office pin (https://www.ktriptips.com/kor/tourspot/2769773) lies 5 m from the mapped 14 x 8 m outline that is used here for place, heading and roof size. That this outline is the house is inferred from the pin. The number and kind of rooms, which side is the front, wall and roof heights, the shed, stone walls, gate, jars, firewood and the shape of the monument are estimates in the manner of central Korean farmhouses, no usable photograph was at hand."
+}

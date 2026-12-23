@@ -1,0 +1,19 @@
+{
+  "id": "boryeong-daecheon-lighthouse",
+  "kind": "landmark",
+  "name": "Daecheon Port Breakwater Lighthouse (보령 대천항 방파제등대)",
+  "files": [
+    "models/heroes/boryeong-daecheon-lighthouse.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.50534,
+    36.33008
+  ],
+  "notes": "Documented: West Breakwater Light of Daecheon port, a round concrete tower 10 m high painted red at the end of the west breakwater, focal plane 17 m, red flash every 6 s, https://ibiblio.org/lighthouse/krbory.htm . The point used before stood among harbour yards, about 290 m south of this one. The breakwater is not in the building or road map: its place and heading are read from a narrow built-up strip that runs north-north-east into the sea in the ESA WorldCover land cover, so the position is an estimate to about 40 m. Tower profile, gallery, lantern, door, height of the pier above the sea, wave wall, blocks and fittings are estimates. No imagery used."
+}

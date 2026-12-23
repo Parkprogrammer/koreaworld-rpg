@@ -1,0 +1,19 @@
+{
+  "id": "hyanggyo-chungju",
+  "kind": "landmark",
+  "name": "Chungju Hyanggyo Confucian School (충주향교)",
+  "files": [
+    "models/heroes/hyanggyo-chungju.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.938922,
+    36.974434
+  ],
+  "notes": "Moved about 800 m to the published address (Gyodong 8-gil 3, coordinates in https://www.ktriptips.com/kor/tourspot/1627220), where two mapped outlines stand behind each other on one axis: 13.9 x 9.3 m taken as the lecture hall and 16 x 10.5 m as the shrine hall. Documented: faces south on two levels, twelve stone steps between them; below the outer gate with a raised middle roof and the lecture hall, five by three bays, hip and gable roof; above the inner gate, the shrine hall, five by two bays, gable roof, and two gabled side shrines; round columns throughout (https://hangyo.com/mobile/article.html?no=64167). East and west dormitories are listed in the first source. Estimates: heights, colours, door patterns, size and place of the gates, side buildings, walls, red spiked gate and tree."
+}
