@@ -35,8 +35,9 @@ const EDITS = {
   // The shell pool writes GL buffers. The cluster store answers the same calls on WebGPU. It returns
   // null on the WebGL 2 backend, where the game uses its path with one mesh per material and tile.
   'src/streamer.js': [["import { createShellPool, SMALL, planes } from './shell-pool.js';", "import { SMALL, planes } from './shell-pool.js'; import { createClusterPool as createShellPool } from './webgpu/cull/pool.js';"],
-    // Boulevard trees are drawn from their own instances, with or without the cluster store.
-    ["if (!shell || !bvFn ||", "if (!bvFn ||"]],
+    // Trees are drawn from their own instances, with or without the cluster store. One mesh per tile would keep the
+    // crown it was made with, while street-trees.js gives the shared ones another crown and another picture.
+    ["if (!shell || !bvFn ||", "if (!bvFn ||"], ["if (shell) {\n            const crown = near", "{\n            const crown = near"]],
 };
 
 export const THREE_EDITS = [
@@ -59,6 +60,9 @@ const KINDS = [
   // A model may call plain floats normalized. WebGL pays no attention, WebGPU would have no format and leave the object out.
   ['const { itemSize, normalized } = geometryAttribute;', 'const { itemSize } = geometryAttribute, normalized = geometryAttribute.normalized && ! ( geometryAttribute.kind instanceof Float32Array );', 1],
   ['const array = dataAttribute.array;', 'const array = dataAttribute.kind;', 2],
+  // Shapes in floats and in whole numbers (packed models) read their points differently, so they cannot share a shader. Three
+  // did not tell them apart: whichever came second was left out of the picture.
+  ["if ( attribute.normalized ) cacheKey += 'n,';", "cacheKey += attribute.normalized ? 'n,' : attribute.kind instanceof Float32Array ? '' : attribute.kind?.constructor.name + ',';", 1],
   ['geometry.index.array instanceof Uint16Array', 'geometry.index.kind instanceof Uint16Array', 1],
   ['const indexFormat = ( index.array instanceof Uint16Array )', 'const indexFormat = ( index.kind instanceof Uint16Array )', 1],
   ['const bytesPerElement = geometryAttribute.array.BYTES_PER_ELEMENT;', 'const bytesPerElement = geometryAttribute.kind.BYTES_PER_ELEMENT;', 1],

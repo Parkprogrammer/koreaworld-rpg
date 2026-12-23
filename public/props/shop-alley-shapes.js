@@ -216,16 +216,19 @@ export function paintBoards(c, texts, CW = 192, CH = 320) {
 }
 
 // 가게 칸 차양 -------------------------------------------------------------
-export const AWN = { L: 4.2 };
-/** 접이 차양: 벽 쪽 말림통, 가운데가 처진 천, 앞 봉과 물결 드림, 팔꿈치가 안으로 꺾인 접이 팔. 폭 L = 4.2 m로 그리고 칸 폭에 맞춰 늘인다. 원점은 밑면, 벽은 z 0.
- *  색은 인스턴스 천 색에 곱한다: 볕을 받는 앞쪽은 바래고, 말림통 밑과 드림 끝단은 때가 탄다. 폭마다 바랜 정도가 조금 다르다(추정) */
+// drop: 1 m 나온 천이 앞으로 내려가는 높이(약 21도, 접이 차양의 시공 각도 5 ~ 25도 안), hem: 드림 길이(추정)
+export const AWN = { L: 4.2, top: .375, drop: .395, hem: .22 };
+/** 접이 차양: 벽 쪽 말림통, 가운데가 처진 천, 앞 봉과 물결 드림, 팔꿈치가 안으로 꺾인 접이 팔. 폭 L = 4.2 m로 그리고 칸 폭에 맞춰 늘인다. 원점은 어깨 받침 밑(천 앞쪽과 드림은 그 아래로 내려온다), 벽은 z 0.
+ *  ex: 0 쇠붙이(흰 분체 도장 알루미늄, 천 색을 안 탄다), 1 밝은 폭, 2 줄무늬 폭, 3과 4는 드림의 같은 폭. 얼마나 펼쳤는지, 민무늬인지 줄무늬인지는 입힌 쪽 셰이더가 자리마다 고른다(shop-alley-dress.js awnings)
+ *  천 색은 인스턴스 색에 곱한다: 볕을 받는 앞쪽은 바래고, 말림통 밑과 드림 끝단은 때가 탄다. 폭마다 바랜 정도가 조금 다르다(추정) */
 export function stallAwning(k) {
-  const lv = k.lv, L = AWN.L / 2, n = 12, D = 1.0, yt = .375, yf = .135, body = [.86, .86, .86], st = [.56, .56, .56], X = i => -L + i * 2 * L / n;
+  const lv = k.lv, L = AWN.L / 2, n = 12, D = 1.0, yt = AWN.top, yf = yt - AWN.drop, yh = yf - AWN.hem, body = [.86, .86, .86], st = [.56, .56, .56], X = i => -L + i * 2 * L / n;
   const r = rng(23), old = range(n, () => .92 + r() * .16), rows = [1, 2, 3][lv];
   // 천의 높이: 말림통과 앞 봉 사이에서 처지고, 솔기(칸 경계)는 팽팽하다
   const Y = (t, seam) => yt + (yf - yt) * t - (lv ? sin(t * PI) * (seam ? .034 : .047) : 0), Z = t => .06 + (D - .06) * t, fade = t => .8 + .3 * t;
   for (let i = 0; i < n; i++) {
     const a = X(i), b = X(i + 1), m = (a + b) / 2, h = (b - a) / 2, c = shade(i & 1 ? st : body, old[i]), U = lv > 1 ? [[a, 1], [m, 0], [b, 1]] : [[a, 1], [b, 1]];
+    k.ex = 1 + (i & 1);
     for (let j = 0; j < rows; j++) for (let q = 1; q < U.length; q++) {
       const [t0, t1] = [j / rows, (j + 1) / rows], [[u, su], [v, sv]] = [U[q - 1], U[q]], c0 = shade(c, fade(t0)), c1 = shade(c, fade(t1));
       k.face([[u, Y(t1, su), Z(t1)], [v, Y(t1, sv), Z(t1)], [v, Y(t0, sv), Z(t0)], [u, Y(t0, su), Z(t0)]], c, null, [c1, c1, c0, c0]);
@@ -233,25 +236,28 @@ export function stallAwning(k) {
       if (lv) k.face([[u, Y(t0, su) - .008, Z(t0)], [v, Y(t0, sv) - .008, Z(t0)], [v, Y(t1, sv) - .008, Z(t1)], [u, Y(t1, su) - .008, Z(t1)]], c, null, [shade(c, .42), shade(c, .42), shade(c, .42 + .3 * t1), shade(c, .42 + .3 * t1)]);
     }
     // 드림: 끝이 바람에 조금 들리고 폭마다 다르다
+    k.ex = 3 + (i & 1);
     const f = D + .012, o = lv ? .012 + .022 * r() : 0, e = lv ? [[-1, .035], [-.7, .012], [-.25, 0], [.25, 0], [.7, .012], [1, .035]] : [[-1, .035], [0, 0], [1, .035]], hem = shade(c, .74), top = shade(c, 1.06);
-    const P = [...e.map(([u, y]) => [m + u * h, y, f + o * (1 - u * u)]), [b, yf + .004, f], [a, yf + .004, f]], V = [...e.map(() => hem), top, top];
+    const P = [...e.map(([u, y]) => [m + u * h, yh + y, f + o * (1 - u * u)]), [b, yf + .004, f], [a, yf + .004, f]], V = [...e.map(() => hem), top, top];
     k.face(P, c, null, V);
     if (lv > 1) k.face(P.map(p => [p[0], p[1], p[2] - .006]).reverse(), c, null, V.map(q => shade(q, .6)).reverse());
-    if (lv > 1) k.plate(b - .003, b + .003, .04, yf, f + .002, shade(c, .6));   // 폭 이음 솔기
+    if (lv > 1) k.plate(b - .003, b + .003, yh + .04, yf, f + .002, shade(c, .6));   // 폭 이음 솔기
   }
+  k.ex = 1;
   if (!lv) k.face([[-L, yt - .014, .06], [L, yt - .014, .06], [L, yf - .014, D], [-L, yf - .014, D]], [.42, .42, .42]);
   // 말림통(벽에 붙은 상자), 앞 봉과 마개
-  k.box(-L, L, yt - .1, .4, 0, .075, [.3, .3, .3], lv ? '' : 'kb');
+  k.ex = 0;
+  k.box(-L, L, yt - .1, .4, 0, .075, [.42, .415, .4], lv ? '' : 'kb');
   if (!lv) return;
   k.box(-L, L, yf - .034, yf - .004, D - .034, D + .002, [.5, .5, .5]);
   for (const s of [-1, 1]) {
     k.box(s * L - .014, s * L + .014, yf - .044, yf + .004, D - .044, D + .008, [.1, .1, .1]);
     // 접이 팔: 어깨(벽 받침), 안쪽으로 꺾인 팔꿈치, 앞 봉 이음
-    const A = [s * L * .9, .225, .07], E = [s * L * .52, .16, .5], F = [s * L * .8, .1, D - .02], arm = [.62, .62, .62];
+    const A = [s * L * .9, .225, .07], E = [s * L * .52, .085, .5], F = [s * L * .8, yf - .035, D - .02], arm = [.62, .62, .62];
     k.rod(A, E, .02, 4, arm); k.rod(E, F, .016, 4, arm);
     k.box(A[0] - .055, A[0] + .055, .16, .29, 0, .06, [.2, .2, .2], 'k');
     k.cyl(E[0], E[1] - .03, E[2], .03, .06, lv > 1 ? 10 : 6, [.2, .2, .2], { caps: '01' });
-    if (lv > 1) { k.cyl(A[0], .195, .075, .028, .06, 10, [.26, .26, .26], { caps: '01' }); k.rod([A[0], .195, .085], [E[0], E[1] - .02, E[2] - .03], .004, 3, [.1, .1, .1]); k.box(F[0] - .03, F[0] + .03, .085, .125, D - .05, D - .002, [.2, .2, .2]); k.box(s * L - .02, s * L + .02, yt - .115, .405, 0, .09, [.12, .12, .12], 'k'); }
+    if (lv > 1) { k.cyl(A[0], .195, .075, .028, .06, 10, [.26, .26, .26], { caps: '01' }); k.rod([A[0], .195, .085], [E[0], E[1] - .02, E[2] - .03], .004, 3, [.1, .1, .1]); k.box(F[0] - .03, F[0] + .03, yf - .05, yf - .01, D - .05, D - .002, [.2, .2, .2]); k.box(s * L - .02, s * L + .02, yt - .115, .405, 0, .09, [.12, .12, .12], 'k'); }
   }
   // 손잡이로 감는 고리(벽 오른쪽)
   if (lv > 1) { k.pipe([[L - .12, .29, .06], [L - .12, .06, .1]], .007, 5, steel); k.ring(L - .12, .045, .1, .012, .02, 8, steel); }
@@ -396,6 +402,185 @@ function fruit(k, x, y, z, r, c, lv) {
     const top = j + 2 === H.length, E = top ? [V(H[j], i), V(H[j], i + 1), [0, 1, 0]] : [V(H[j], i), V(H[j], i + 1), V(H[j + 1], i + 1), V(H[j + 1], i)];
     k.face(E.map((e, q) => top && q > 1 ? [x, y + r * H[j + 1], z] : at(e)), c, E, top ? [T[j], T[j], T[j + 1]] : [T[j], T[j], T[j + 1], T[j + 1]]);
   }
+}
+
+// 옷 가게, 꽃집, 잡화 가게 앞 ----------------------------------------------------
+// 물 빠진 듯 차분한 옷 색(추정): 남색, 베이지, 회색, 흰색, 청, 카키, 검정, 와인, 연분홍, 겨자
+const CLOTH = [[.03, .042, .085], [.42, .33, .22], [.2, .2, .205], [.62, .6, .56], [.075, .13, .22], [.11, .115, .06], [.028, .028, .032], [.16, .03, .038], [.5, .3, .29], [.42, .26, .07]];
+/** 값 종이: 찢은 판지나 흰 종이에 매직으로 쓴 말과 값. 가까이서만 글자를 쓴다 */
+function priceCard(k, x, y, z, word, price, { w = .15, h = .11, rx = -.16, rz = 0, c = [.62, .58, .48] } = {}) {
+  k.at(x, y, z, k => {
+    const P = [[-w / 2, .002, 0], [w / 2, -.002, 0], [w / 2 - .003, h, 0], [-w / 2 + .002, h - .003, 0]];
+    k.face(P, c); if (!k.lv) return;
+    k.face(P.map(q => [q[0], q[1], -.003]).reverse(), shade(c, .6));
+    if (k.lv > 1) { k.text(word, 0, h * .57, .0012, h * .3, [.04, .036, .034], { t: h * .05, rn: 5 }); k.text(price, 0, h * .12, .0012, h * .36, [.42, .03, .022], { w: h * .24, gap: h * .06, t: h * .055, rn: 6 }); }
+    else { k.plate(-w * .28, w * .28, h * .6, h * .84, .0012, shade(c, .42)); k.plate(-w * .36, w * .36, h * .14, h * .46, .0012, [.46, .16, .1]); }
+  }, { rx, rz });
+}
+/** 바퀴 달린 옷걸이 봉 1.3 × .5 × 1.5: 옷걸이에 걸린 윗옷과 원피스가 봉을 따라 겹쳐 있고, 저마다 조금씩 돌아가 있다. seed가 옷을 바꾼다 */
+export function clothesRail(k, { seed = 1 } = {}) {
+  const lv = k.lv, r = rng(seed * 71), Z = .5, H = 1.46, tube = [.3, .305, .31], n = [7, 17, 19][lv], s0 = [4, 5, 8][lv];
+  for (const s of [-1, 1]) {
+    k.rod([s * .62, .07, Z], [s * .62, H, Z], .014, lv ? s0 : 3, tube);
+    k.box(s * .62 - .013, s * .62 + .013, .065, .09, Z - .24, Z + .24, tube, lv ? '' : 'bk');
+    if (lv) for (const e of [-1, 1]) k.lathe(s * .62 - .011, .03, Z + e * .215, [[.03, 0], [.03, .022]], lv > 1 ? 10 : 6, rubber, { axis: 'x', caps: '01' });
+  }
+  k.rod([-.655, H, Z], [.655, H, Z], .013, s0, shade(tube, 1.3), { caps: lv > 0 });
+  if (lv) k.rod([-.62, .2, Z], [.62, .2, Z], .009, 4, tube);
+  let last = -1;
+  for (let i = 0; i < n; i++) {
+    let q = r() * CLOTH.length | 0; if (q === last || r() < .25) q = (q + 3) % CLOTH.length; last = q;
+    const c = shade(CLOTH[q], .85 + r() * .3), x = -.56 + 1.12 * (i + r() * .5 - .25) / (n - 1), long = r() < .28, len = long ? .92 + r() * .14 : .6 + r() * .14, half = .19 + r() * .03, t = lv ? .016 + r() * .007 : .05, flare = long ? 1.12 : .96 + r() * .1;
+    k.at(x, H - .075, Z + (r() - .5) * .03, k => {
+      // 어깨가 처진 몸판. z 단면을 봉을 따라 얇게 뽑는다: 앞에서는 옷 옆선이, 비스듬히는 어깨와 몸판이 보인다
+      const S = [[-.055, 0], [-half, -.07], [-half * flare, -len], [half * flare, -len], [half, -.07], [.055, 0]];
+      k.prism(S, 'x', -t, t, [c, shade(c, .82), shade(c, .4), shade(c, 1.05), shade(c, 1.2), c], { caps: '01', cc: c });
+      if (!lv) return;
+      // 소매: 어깨에서 옆으로 늘어진다
+      const long2 = r() < .55, sl = long2 ? .5 : .2, d = shade(c, .9);
+      for (const e of [-1, 1]) k.prism([[e * (half - .015), -.055], [e * (half + .045), -.1 - sl * .5], [e * (half + .035), -.1 - sl], [e * (half - .03), -.1 - sl], [e * (half - .05), -.12]][e > 0 ? 'reverse' : 'slice'](), 'x', -t * .75, t * .75, d);
+      k.pipe([[0, 0, 0], [0, .06, 0], [0, .088, .012]], .0035, 3, steel);   // 옷걸이 고리
+      if (lv > 1) { for (const e of [-1, 1]) k.rod([0, .004, 0], [0, -.05, e * .15], .005, 4, [.45, .3, .16]); if (r() < .6) k.cb(t + .004, -.17, .09, .002, .06, .035, [.7, .69, .64]); }   // 나무 어깨, 꼬리표
+    }, { ry: (r() - .5) * (lv ? .42 : .2) });
+  }
+  // 봉 위에 끼운 값 종이
+  priceCard(k, seed % 2 ? .3 : -.3, H + .012, Z + .02, '균일', seed % 2 ? '10000' : '15000', { w: .24, h: .17, rx: -.08, c: [.62, .6, .54] });
+}
+/** 꽃송이 뭉치: 둥근 겉에 붙은 송이 m개와 받치는 잎 */
+function bouquet(k, x, y, z, R, col, seed, tall = .16) {
+  const lv = k.lv, r = rng(seed), leafC = [.05, .125, .032], m = [0, 9, 13][lv];
+  if (!lv) { k.lathe(x, y, z, [[R * .55, 0], [R * 1.05, tall * .7], [R * .7, tall + R * .4]], 5, [shade(leafC, .9), col], { caps: '1', smooth: false }); return; }
+  for (let i = 0; i < 7 + lv; i++) { const a = i * 2.4 + seed; leaf(k, x + cos(a) * R * .3, y + tall * (.1 + .5 * r()), z + sin(a) * R * .3, a, R * (.85 + r() * .4), .055, .035 + r() * .03, shade(leafC, .7 + r() * .7), lv > 1); }
+  for (let i = 0; i < m; i++) {
+    const a = i * 2.4 + seed, q = Math.sqrt((i + .4) / m), X = x + cos(a) * R * q, Z = z + sin(a) * R * q, Y = y + tall + R * .42 * (1 - q * q) + (r() - .5) * .03, b = R * (lv > 1 ? .33 : .37) * (.85 + r() * .3), c = shade(mix(col, [.6, .55, .42], r() * .25), .8 + r() * .4);
+    k.rod([x + cos(a) * R * q * .4, y, z + sin(a) * R * q * .4], [X, Y, Z], .0035, 3, shade(leafC, 1.1));
+    // 송이: 벌어진 겉잎과 밝은 가운데
+    k.lathe(X, Y - b * .35, Z, lv > 1 ? [[b * .35, 0], [b, b * .5], [b * .85, b * .85], [b * .35, b * .62]] : [[b * .4, 0], [b, b * .6], [b * .45, b * .8]], lv > 1 ? 6 : 5, lv > 1 ? [shade(c, .6), c, shade(c, 1.2)] : [shade(c, .75), shade(c, 1.12)], { caps: '1', smooth: lv > 1, phase: r() });
+  }
+}
+/** 꽃집 앞 1.35 × .85: 뒤에는 나무 상자 위 양동이에 꽂은 꽃, 앞에는 비닐 화분에 심은 작은 꽃과 잎 화분. 꽃 종류는 추정 */
+export function flowerBuckets(k) {
+  const lv = k.lv, n = [6, 9, 11][lv], r = rng(31), wood = [.27, .18, .1], tin = [.33, .34, .345], black = [.03, .031, .034];
+  // 뒤 단: 판자 상자 둘
+  for (const s of [-1, 1]) {
+    const x = s * .335;
+    k.box(x - .315, x + .315, 0, .3, .1, .42, shade(wood, .55), 'bk');
+    if (lv) for (let i = 0; i < 3; i++) { const c = shade(wood, .85 + r() * .35); k.box(x - .325, x + .325, .015 + i * .1, .1 + i * .1, .42, .432, c, 'k'); k.box(s > 0 ? x + .315 : x - .327, s > 0 ? x + .327 : x - .315, .015 + i * .1, .1 + i * .1, .1, .42, shade(c, .85), s > 0 ? 'l' : 'r'); }
+    k.box(x - .325, x + .325, .295, .31, .09, .435, wood, 'bk');
+  }
+  const bucket = (x, y, z, R, h, c) => {
+    k.lathe(x, y, z, lv ? [[R * .74, 0], [R * .97, h * .9], [R * 1.04, h * .9], [R * 1.04, h]] : [[R * .74, 0], [R, h]], n, lv ? [c, shade(c, .8), shade(c, 1.25)] : c, { caps: '' });
+    k.lathe(x, y + h * .84, z, [[R * .95, 0]], n, [.02, .03, .018]);
+    if (lv) k.lathe(x, y + h * .84, z, [[R * .95, 0], [R * 1.0, h * .16]].reverse(), n, shade(c, .5), { caps: '' });
+    if (lv > 1 && y) k.pipe([[x - R * 1.03, y + h * .88, z], [x - R * .7, y + h * .62, z + R * .8], [x + R * .7, y + h * .62, z + R * .8], [x + R * 1.03, y + h * .88, z]], .0035, 4, steel);
+  };
+  // 장미, 국화, 소국, 유칼립투스
+  [[-.5, [.42, .028, .045], tin], [-.17, [.58, .5, .36], black], [.17, [.5, .16, .2], tin], [.5, [.56, .33, .035], black]].forEach(([x, c, b], i) => { bucket(x, .31, .26 + (i & 1) * .02, .125, .25, b); bouquet(k, x, .52, .26 + (i & 1) * .02, .15, c, i + 3, .2 + (i % 3) * .035); });
+  // 앞 단: 바닥 화분
+  [[-.56, [.36, .07, .3]], [-.28, null], [0, [.55, .28, .02]], [.28, [.5, .47, .42]], [.56, null]].forEach(([x, c], i) => {
+    const z = .66 + (r() - .5) * .05, R = .092 + r() * .012, h = .15 + r() * .02;
+    bucket(x, 0, z, R, h, i & 1 ? [.22, .085, .045] : black);
+    if (c) bouquet(k, x, h * .8, z, .1, c, i + 11, .075);
+    else if (lv) { for (let a = 0; a < 11 + lv * 4; a++) leaf(k, x, h * .85, z, a * 2.4, .1 + r() * .09, .05, .13 + r() * .16, shade([.06, .16, .04], .6 + r() * .8)); }
+    else bush(k, x, h + .1, z, .12, .14, .12, 4, 3, [.055, .14, .036], i);
+  });
+  if (lv) for (const [x, z, w, p] of [[-.33, .455, '장미', '3000'], [.34, .455, '국화', '5000']]) priceCard(k, x, .2, z, w, p, { rx: -.06, rz: (r() - .5) * .1 });
+}
+/** 가게 앞 할인 매대 1.3 × .6: 천을 씌운 접이 탁자, 소쿠리마다 다른 작은 물건(상자, 튜브, 둘둘 만 양말), 위로 세운 균일가 종이. 상표 없음 */
+export function bargainTable(k, { seed = 1 } = {}) {
+  const lv = k.lv, r = rng(seed * 37), y = .7, x0 = .65, z0 = .22, z1 = .84, cloth = seed % 2 ? [.4, .39, .365] : [.05, .07, .13], leg = [.24, .245, .25];
+  for (const s of [-1, 1]) for (const z of [z0 + .05, z1 - .05]) k.box(s * .59 - .013, s * .59 + .013, 0, y - .02, z - .013, z + .013, leg, 'tb');
+  k.box(-x0, x0, y - .025, y, z0, z1, cloth, lv ? '' : 'bk');
+  // 앞과 옆으로 늘어진 천: 주름마다 밝기가 다르다
+  const m = [3, 13, 26][lv], drop = y - .42;
+  const hang = (P, N, len, cnt) => { for (let a = 0; a < cnt; a++) { const w = i => (i & 1 ? .02 : .004), [u, v] = [a / cnt * len, (a + 1) / cnt * len], g = shade(cloth, a & 1 ? .72 : 1.02), pt = (t, y, o) => [P[0] + N[2] * t + N[0] * o, y, P[1] - N[0] * t + N[2] * o]; k.face([pt(u, drop + .01 * (a % 3), w(a)), pt(v, drop + .01 * ((a + 1) % 3), w(a + 1)), pt(v, y, .002), pt(u, y, .002)], g, null, [shade(g, .75), shade(g, .75), g, g]); } };
+  hang([-x0, z1], [0, 0, 1], x0 * 2, m);
+  if (lv) { hang([x0, z1], [1, 0, 0], z1 - z0, m >> 1); hang([-x0, z0], [-1, 0, 0], z1 - z0, m >> 1); }
+  const PACK = [[.48, .2, .22], [.6, .58, .54], [.12, .25, .3], [.5, .36, .12], [.2, .3, .12], [.3, .2, .34], [.56, .42, .36], [.07, .1, .2]];
+  const TRAY = seed % 2 ? [[.55, .54, .5], [.42, .16, .17], [.09, .2, .28]] : [[.045, .1, .24], [.5, .49, .46], [.4, .3, .06]];
+  const w = .195, d = .135, X = [-.43, 0, .43], Zs = [z0 + .15, z1 - .15];
+  X.forEach((x, i) => Zs.forEach((z, j) => {
+    const c = TRAY[(i + j) % 3], h = .075, b = y + (j ? 0 : .06), kind = (i + j * 2 + seed) % 3, main = PACK[(i * 3 + j * 5 + seed) % PACK.length];
+    if (!j && lv) k.box(x - w + .02, x + w - .02, y, b, z - d + .02, z + d - .02, shade(card, .8), 'bk');
+    // 소쿠리 네 벽과 테
+    const top = b + h, wall = (P, g) => { k.face(P, g); if (lv) k.face([...P].reverse(), shade(g, .55)); };
+    wall([[x - w + .015, b, z + d - .01], [x + w - .015, b, z + d - .01], [x + w, top, z + d], [x - w, top, z + d]], c);
+    for (const s of [-1, 1]) { const P = [[x + s * (w - .015), b, z + d - .01], [x + s * (w - .015), b, z - d + .01], [x + s * w, top, z - d], [x + s * w, top, z + d]]; wall(s > 0 ? P : P.reverse(), shade(c, .85)); }
+    if (lv) { wall([[x + w - .015, b, z - d + .01], [x - w + .015, b, z - d + .01], [x - w, top, z - d], [x + w, top, z - d]], shade(c, .8)); k.box(x - w - .006, x + w + .006, top - .012, top, z + d, z + d + .008, shade(c, 1.25), 'k'); }
+    if (lv > 1) for (let q = 0; q < 9; q++) k.plate(x - w + .03 + q * .041, x - w + .042 + q * .041, b + .018, top - .02, z + d - .0015 + .002, shade(c, .5));
+    // 담긴 물건
+    const inside = b + h * .55;
+    if (!lv) { k.box(x - w + .02, x + w - .02, inside, top + .03, z - d + .02, z + d - .02, main, 'bk'); return; }
+    k.face([[x - w + .008, inside, z + d - .006], [x + w - .008, inside, z + d - .006], [x + w - .008, inside, z - d + .006], [x - w + .008, inside, z - d + .006]], shade(main, .4));
+    if (kind === 0) {   // 세운 작은 상자 두 줄
+      const a = lv > 1 ? 8 : 7; for (let v = 0; v < 2; v++) for (let q = 0; q < a; q++) { if (r() < .1) continue; const e = shade(q % 4 === 3 ? PACK[(i + j + 2) % 8] : main, .85 + r() * .3), hx = x - w + .03 + (q + .5) * (2 * w - .06) / a, hz = z + (v ? -.055 : .055), t = .085 + r() * .012 + (v ? .03 : 0); k.at(hx, inside, hz, k => { k.cb(0, 0, 0, .037, t, .06, e, 'bk'); k.plate(-.0145, .0145, t * .3, t * .62, .0308, shade(PACK[1], 1)); if (lv > 1) k.plate(-.0145, .0145, t * .74, t * .8, .0308, shade(e, .4)); }, { ry: (r() - .5) * .25, rx: -.1 }); }
+    } else if (kind === 1) {   // 뚜껑으로 세운 튜브와 병
+      const a = lv > 1 ? 8 : 6; for (let v = 0; v < 2; v++) for (let q = 0; q < a; q++) { if (r() < .1) continue; const e = shade(main, .8 + r() * .4), hx = x - w + .035 + (q + .5) * (2 * w - .07) / a, hz = z + (v ? -.06 : .05) + (r() - .5) * .02, t = .09 + (v ? .03 : 0); k.lathe(hx, inside, hz, [[.018, 0], [.018, t * .75], [.0095, t * .8], [.0095, t]], lv > 1 ? 8 : 5, [e, shade(e, .9), [.55, .54, .5]]); }
+    } else for (let v = 0; v < 3; v++) for (let q = 0; q < 5; q++) {   // 띠지로 묶은 양말
+      if (r() < .08) continue; const e = shade(PACK[(q * 3 + v + i + seed) % 8], .8 + r() * .35), hx = x - w + .045 + q * .075, hz = z + (v - 1) * .078; k.at(hx, inside + .02, hz, k => { k.lathe(0, 0, -.034, [[.022, 0], [.029, .012], [.029, .056], [.02, .068]], lv > 1 ? 8 : 6, [shade(e, .8), e, shade(e, .8)], { axis: 'z' }); if (lv > 1) k.lathe(0, 0, -.01, [[.0296, 0], [.0296, .02]], 8, [.62, .6, .55], { axis: 'z', caps: '' }); }, { ry: (r() - .5) * .5 });
+    }
+  }));
+  // 뒤에 세운 균일가 종이와 앞 소쿠리 값
+  if (lv) { k.rod([.22, y, z0 + .02], [.22, y + .46, z0 + .02], .005, 4, steel); }
+  priceCard(k, .22, y + .3, z0 + .028, '균일', seed % 2 ? '1000' : '3000', { w: .27, h: .19, rx: -.05, c: [.6, .52, .16] });
+  if (lv) X.forEach((x, i) => priceCard(k, x + .1, y + .012, z1 + .008, ['세일', '특가', '세일'][i], ['2000', '1000', '5000'][(i + seed) % 3], { w: .085, h: .062, rx: -.1, rz: (r() - .5) * .12 }));
+}
+
+/** 분식집 앞 조리대 1.36 × .72: 스테인리스 몸통, 떡볶이 철판, 튀김 쟁반, 꼬치 어묵이 꽂힌 어묵통, 종이컵과 국자. 차림, 치수는 추정, 상호 없음 */
+export function snackCounter(k) {
+  const lv = k.lv, r = rng(23), y = .8, x0 = .68, z0 = .12, z1 = .82, tin = [.4, .41, .415], sauce = [.4, .035, .012], cake = [.5, .3, .13], broth = [.2, .11, .04], wood = [.5, .35, .18];
+  // 몸통, 걸레받이, 윗판. 앞은 문짝 둘과 색 바랜 차림표
+  k.box(-x0 + .02, x0 - .02, .07, y - .03, z0, z1 - .03, shade(tin, .8), lv ? 'kt' : 'kbt');
+  if (lv) for (const a of [-1, 1]) for (const z of [z0 + .06, z1 - .1]) k.box(a * .6 - .02, a * .6 + .02, 0, .07, z - .02, z + .02, dark, 'tb');
+  k.box(-x0, x0, y - .03, y, z0, z1, tin, lv ? 'k' : 'kb');
+  k.plate(-.6, .6, .3, .7, z1 - .027, [.33, .045, .026]); k.plate(-.6, .6, .3, .34, z1 - .0255, [.6, .4, .08]);
+  if (lv) for (const [word, x] of [['떡볶이', -.36], ['튀김', .03], ['어묵', .38]]) k.text(word, x, .47, z1 - .025, .13, [.72, .67, .55], { w: .12, gap: .02, t: .016, rn: lv > 1 ? 10 : 6 });
+  if (lv > 1) for (const x of [-.02, .02]) k.plate(x - .002, x + .002, .09, .29, z1 - .0275, shade(tin, .35));
+  // 네모난 통: 벽 넷, 테, 담긴 것의 윗면
+  const pan = (a, b, c, d, h, fill, c0) => {
+    k.box(a, b, y, y + h, c, d, c0, 'kbt');
+    if (lv) { const t = .012; k.box(a - .008, b + .008, y + h - .01, y + h, d - t, d + .008, shade(c0, 1.3), 'b'); k.box(a - .008, b + .008, y + h - .01, y + h, c - .008, c + t, shade(c0, 1.3), 'b'); k.box(a - .008, a + t, y + h - .01, y + h, c + t, d - t, shade(c0, 1.3), 'bkf'); k.box(b - t, b + .008, y + h - .01, y + h, c + t, d - t, shade(c0, 1.3), 'bkf'); }
+    const u = y + h - (lv ? .022 : 0); k.face([[a, u, d], [b, u, d], [b, u, c], [a, u, c]], fill);
+    return u;
+  };
+  // 떡볶이 철판: 붉은 국물에 떡, 세모난 어묵, 파
+  const u = pan(-.65, -.1, .22, .72, .085, sauce, [.1, .1, .105]);
+  for (let i = 0, m = [7, 34, 60][lv]; i < m; i++) {
+    const x = -.6 + r() * .45, z = .28 + r() * .39, a = r() * 3.14, l = lv ? .042 : .07, q = lv ? .0105 : .02, c = shade([.7, .19, .07], .75 + r() * .5);
+    if (lv && i % 5 === 4) k.at(x, u + .008 + r() * .01, z, k => { k.face([[-.035, 0, .03], [.035, .004, .03], [0, .012, -.035]], shade([.55, .26, .09], .8 + r() * .4)); }, { ry: a });
+    else k.rod([x - cos(a) * l, u + .01 + r() * .014, z - sin(a) * l], [x + cos(a) * l, u + .01 + r() * .014, z + sin(a) * l], q, lv > 1 ? 6 : lv ? 4 : 3, c, { caps: lv > 1 });
+    if (lv && i % 4 === 0) k.face([[-.012, .012], [.012, .012], [.012, -.012], [-.012, -.012]].map(([p, w]) => [x + p + .03, u + .02, z + w]), [.09, .2, .03]);
+  }
+  if (lv) { k.rod([-.2, u + .01, .5], [-.05, u + .17, .66], .007, 5, steel); k.cb(-.215, u + .006, .49, .09, .006, .07, steel, 'b'); }   // 뒤집개
+  // 튀김 쟁반: 김말이, 오징어, 고구마
+  k.box(-.06, .2, y, y + .05, .22, .74, shade(tin, 1.1), 'kb');
+  for (let i = 0, m = [4, 16, 24][lv]; i < m; i++) { const j = lv ? i % 4 : i, row = lv ? i >> 2 : 0, x = lv ? -.02 + j * .06 : .07, z = lv ? .28 + (row % 4) * .125 : .3 + i * .12, t = lv ? .045 : .1, c = shade(row % 3 === 1 ? [.35, .17, .05] : [.52, .28, .07], .8 + r() * .45), h = y + .066 + (row > 3 ? .034 : 0); k.at(x + (r() - .5) * .015, h, z, k => k.lathe(0, 0, -t, [[.012, 0], [lv ? .022 : .05, t * .4], [lv ? .02 : .05, t * 1.5], [.01, t * 2]], lv ? 5 + lv - 1 : 4, c, { axis: 'z', caps: '1', smooth: lv > 1 }), { ry: (r() - .5) * .5 }); }
+  // 어묵통: 높은 통, 칸막이, 국물, 접어 꿴 어묵과 비스듬히 선 꼬치
+  const v = pan(.24, .65, .22, .72, .17, broth, tin);
+  if (lv) k.box(.24, .65, v, v + .02, .465, .475, tin, 'kblr');
+  for (let i = 0, m = [6, 18, 26][lv]; i < m; i++) {
+    const row = i % 2, n = m >> 1, x = .275 + (i >> 1) * .34 / (n - 1) + (r() - .5) * .012, z = row ? .63 : .37, lean = .05 + r() * .05, side = (r() - .5) * .07, top = .13 + r() * .035;
+    k.rod([x, v - .01, z], [x + side, v + top, z + lean], lv ? .0032 : .008, 3, wood);
+    if (lv) for (let q = 0; q < lv; q++) k.at(x + side * .1, v - .004 + q * .018, z + q * .008, k => k.cb(0, 0, 0, .013, .022, .055 - q * .012, shade(cake, .8 + r() * .4), 'b'), { ry: (r() - .5) * .4 });
+    else k.cb(x, v, z, .04, .025, .09, cake, 'bk');
+  }
+  if (!lv) return;
+  // 국자, 겹쳐 놓은 종이컵, 간장통
+  k.rod([.6, v - .01, .3], [.66, v + .2, .24], .006, 4, steel);
+  k.lathe(.225, y + .05, .27, [[.028, 0], [.036, .13], [.038, .13], [.039, .15]], lv > 1 ? 12 : 7, [[.62, .6, .55], [.4, .38, .35], [.7, .68, .62]]);
+  k.lathe(.225, y, .77, [[.026, 0], [.026, .09], [.012, .115], [.008, .15]], lv > 1 ? 10 : 6, [[.05, .025, .015], [.05, .025, .015], [.4, .04, .03]]);
+  for (const [x, w, p] of [[-.4, '떡볶이', '4000'], [.45, '어묵', '1000']]) priceCard(k, x, y + (x < 0 ? .075 : .16), z1 - .09, w, p, { w: .13, h: .085, rx: -.1, rz: (r() - .5) * .08 });
+}
+/** 미용실, 이용원 문 옆 벽의 삼색등(싸인볼): 벽 받침, 크롬 뚜껑 둘, 빨강, 하양, 파랑 줄이 비스듬히 감긴 등. 높이 .7, 지름 .17(추정). 도는 모습은 생략 */
+export function salonPole(k) {
+  const lv = k.lv, z = .135, R = .076, y0 = .12, y1 = .56, S = [[.52, .02, .02], [.72, .72, .7], [.025, .06, .3], [.72, .72, .7]], per = [1, 2, 3][lv], n = 8 * per, m = [3, 7, 12][lv], turn = lv ? .72 : .6, chrome = [.46, .47, .48];
+  const P = (i, j) => { const h = j / m, a = (i / n + turn * h) * PI * 2; return [cos(a) * R, y0 + (y1 - y0) * h, z - sin(a) * R]; }, N = (i, j) => { const a = (i / n + turn * j / m) * PI * 2; return [cos(a), 0, -sin(a)]; };
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) k.face([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], S[(i / per | 0) % 4], [N(i, j), N(i + 1, j), N(i + 1, j + 1), N(i, j + 1)]);
+  const q = [6, 12, 20][lv];
+  k.lathe(0, 0, z, lv ? [[.03, 0], [.055, .035], [.085, .07], [.087, .12], [.078, .124]] : [[.04, .01], [.087, .07], [.087, .124]], q, lv ? [shade(chrome, .5), shade(chrome, .7), chrome, shade(chrome, 1.3)] : shade(chrome, .8), { caps: '01' });
+  k.lathe(0, 0, z, lv ? [[.078, .556], [.087, .56], [.085, .61], [.055, .645], [.022, .655], [.026, .675], [.0, .7]] : [[.087, .556], [.085, .61], [.02, .69]], q, lv ? [chrome, chrome, shade(chrome, 1.2), shade(chrome, 1.4), chrome, shade(chrome, 1.3)] : chrome, { caps: '0' });
+  k.box(-.03, .03, .05, .65, .031, .042, shade(chrome, .6), 'k');
+  for (const y of [.075, .585]) k.box(-.018, .018, y, y + .028, .031, z - .06, shade(chrome, .7), 'kf');
 }
 
 // 편의점 파라솔 탁자 --------------------------------------------------------

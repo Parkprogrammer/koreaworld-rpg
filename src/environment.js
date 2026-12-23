@@ -239,6 +239,9 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       for (const k of ['groundFill', 'vegetationFill']) p[k] = _fg.setHex(dark[k]).multiplyScalar(late).getHex();
       p.facadeFill = dark.facadeFill * late;
     }
+    // Night groundFill (world-static.json) stands for sky glow and stray city light on ground no lamp reaches. It is a
+    // neutral dark grey, not moonlight blue: on night photographs of Seoul streets unlit asphalt has no blue cast.
+    // Colour and level are estimates (추정) by eye; tests/night-street-light.mjs holds them.
     const gf = p.groundFill ?? 0;
     streamer?.setGroundFill?.(gf);
     overviewMaterial?.emissive.setHex(gf);
@@ -269,14 +272,13 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   // 낮(정오 프리셋) 동안 3초마다 게임 시각의 실제 해로 방향만 옮김(src/sun-pos.js daySun): 오전엔 남동, 오후엔 남서에서 비추고 그림자가 돈다.
   //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
   let driftT = 0, dkNow = 0;
-  // 게임 시각 따라 해를 옮기는 프리셋과 고도 묶음: 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지
-  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
+  // 해를 옮기는 프리셋과 고도 묶음. 낮은 10도까지: 노을로 넘어갈 때 실제 해는 사철 10.7~14.3도
+  const driftRange = p => ({ noon: [10, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
   const lowSun = p => p?.id === 'sunset' || p?.id === 'morning';
-  // Around its own sunrise or sunset the sun goes below the horizon too, down to
-  // where night takes over. The same preset picked at another hour keeps a sun.
+  // Its own morning or evening follows the real sun.
   function realSun(p, lat, lon, h) {
     const R = driftRange(p); if (!R || !(h >= 0)) return null;
-    const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], R[1]);
+    const own = lowSun(p) && (p.id === 'sunset') === (h > 12), s = daySun(lat, lon, Date.now(), h, own ? -90 : R[0], own ? 35 : R[1]);
     return s && s.alt < -11 ? null : s;
   }
   // The sky keeps the real sun below the horizon, so dusk fades and dawn grows.
@@ -321,7 +323,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     hemi.intensity = B.hemi * (1 + (noon ? GREY_FILL : .5) * o) * gain * (1 + (CLEAR_FILL - 1) * (clear - local)) * (1 + (HIGH_FILL - 1) * above);
     scene.environmentIntensity = B.env * (1 + (noon ? GREY_PROBE : .6) * o) * gain * (1 + (CLEAR_PROBE - 1) * clear) * (1 + (HIGH_PROBE - 1) * above); renderer.toneMappingExposure = B.exp * (1 + (noon ? GREY_EXPOSURE : -.12) * o);
     if (noon) {
-      hemi.color.setHex(0xfff1df).lerp(_fg.setHex(0xf4f5f6), o);
+      // Low sun: the street lies in shade, so its fill is the blue sky (estimate).
+      hemi.color.setHex(0xfff1df).lerp(_fg.setHex(G.noon[2]), .6 * (1 - dkNow)).lerp(_fg.setHex(0xf4f5f6), o);
       if (local) hemi.color.lerp(_fg.setHex(0xc7deff), local * .68);
       hemi.groundColor.setHex(0xad9e8d);
       sun.color.copy(B.sunCol).lerp(_fg.setHex(0xf2f5fa), .85 * o); // cloud light has no warm sun in it
@@ -396,6 +399,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const [, cap, sm] = QUALITY[q];
     dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
+    renderer.shadowMap.never = q === 'low'; // src/zero-hitch.js warms one shadow variant only
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {
       if (tok !== qTok) return; sw(sh);
       if (sun.shadow.mapSize.width !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
