@@ -284,13 +284,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     page[kind] = n;
     give(kind === 'icap' ? page.xf : page.vf, from, n - from);
   }
-  // First fit, else more room at the end of the page up to its limit.
+  // First fit, else more room at the end of the page up to its limit. Phones keep less in reserve and grow more often.
   function room(page, kind, n) {
     const F = kind === 'icap' ? page.xf : page.vf, at = take(F, n), cap = page[kind], max = page.max[kind];
     if (at >= 0 || page.buf.size && page.buf.size !== page.n) return at;
     const last = F[F.length - 1], need = cap + n - (last && last[0] + last[1] === cap ? last[1] : 0);
     if (need > max) return -1;
-    grow(page, kind, Math.min(max, Math.max(need, Math.ceil(cap * 1.5))));
+    grow(page, kind, Math.min(max, Math.max(need, Math.ceil(cap * (SMALL ? 1.2 : 1.5)))));
     return take(F, n);
   }
   const makePage = (pool, vcap, icap, max) => {
