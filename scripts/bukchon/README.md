@@ -47,4 +47,5 @@ Houses give way to lanes by themselves: edges move back, and a lane through the 
 - Plain colours are swatches in the atlas. A new one goes at the end of `SWATCHES`, in `kit.mjs` and in `atlas.py`.
 - New shapes go in `kit.mjs`, one thread at a time. `plan.mjs` decides, `kit.mjs` draws, `atlas.py` paints the shared picture.
 - After a merge conflict in the models, `landmarks-meta.json`, `world-static.json`, `worker-tables.json` or `src/bukchon-mask.js`, take either side and run the build without a name.
+- Old gate props beside the houses are taken out of `public/chunks/bake*.json` by `node scripts/bukchon/trim-gates.mjs`. Run it again after adding houses.
 - Check: `node tests/bukchon-hanok.mjs`.
