@@ -333,6 +333,13 @@ export function monthOf(n, now = null) {
   const hb = wj && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month, CIVIL.test(n.occupation || '')) : { won: 0, kind: '' }; /* 공무원은 명절휴가비 */
   return { net, pen, C, save: net + pen - C, stock: kept ? 0 : stockOf(n, inc + (sp?.net || 0)), sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hi, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, t), pt: month && share >= .5 ? propTax(tn, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5, ca: now != null ? caOf(n, fam, reg.id, now) : 0, tenure: tn, pub: publicRent(n, reg.id, tn) }; /* 재산세는 가구 살림을 맡은 사람(head)만 */
 }
+/** 가구의 한 달 소득(만원, 세전 어림): 마음 모형(npc/psyche.js)이 지갑과 같은 소득을 보게 한다. 부모와 살거나 용돈으로 지내면 부모 소득을 모르므로 0. 161회차 */
+export function homeIncome(n) {
+  const age = +n.age || 35, ks = familyOf(n).map(f => f.k);
+  if (age < 25 && !payroll(n) || age < 40 && (ks.includes('mo') || ks.includes('fa'))) return 0;
+  const m = monthOf(n), sp = m.sp ? m.sp.net / (m.sp.work ? .9 : 1) : 0; /* 배우자 세전은 실수령 / 0.9 어림 (eitcOf와 같음) */
+  return Math.round(((m.gross || m.net) + m.pen + sp) / 1e4);
+}
 // 자녀(familyOf 'ch', 한 명으로 단순화) 나이 어림: 부모 나이에서 그 해의 평균 출산 연령(출생통계: 어머니 1995년 27.9세, 2024년 33.7세, 아버지 31.1세, 36.1세. 사이는 직선, 25세 아래로는 내리지 않음)을
 //   빼고 앞뒤 3살(추정). 지갑(아동수당)과 집에 있는 아이(famPerson)가 같은 값을 쓴다. 156회차
 const BIRTH_AGE = { mo: [27.9, 33.7], fa: [31.1, 36.1] }, BIRTH_Y = [1995, 2024], NOW_Y = 2026;

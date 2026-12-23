@@ -547,3 +547,14 @@ console.log('god-body family and wallet: ok');
   assert.ok(a > 0 && a === monthOf(n, Date.UTC(2026, 9, 12)).stock, 'savings do not jump between months');
   assert.equal(monthOf({ uuid: 'stock-b', age: 15, occupation: '학생', family_type: '부모와 동거' }, Date.UTC(2026, 6, 12)).stock, 0);
 }
+// 마음 모형(psyche.js)은 지갑과 같은 가구 소득을 본다. 부모 소득을 모르는 사람은 0 (연령대 중앙값)
+{
+  const { homeIncome, monthOf } = await import('../public/god/body.js'), { fromNpc } = await import('../public/npc/psyche.js');
+  for (let i = 0; i < 200; i++) {
+    const n = { uuid: 'hi' + i, age: 30 + i % 50, sex: i % 2 ? '여자' : '남자', occupation: i % 3 ? '사무원' : '무직', family_type: i % 4 ? '배우자와 거주' : '혼자 거주', district: '서울-마포구' };
+    const m = monthOf(n), h = fromNpc(n).inc;
+    assert.ok(h > 0 && h === homeIncome(n) && h * 1e4 >= m.net + m.pen + (m.sp?.net || 0) - 1e4, 'household income ' + h);
+  }
+  assert.equal(homeIncome({ uuid: 'hi-k', age: 22, occupation: '학생', family_type: '혼자 거주' }), 0);
+  assert.equal(homeIncome({ uuid: 'hi-p', age: 28, occupation: '사무원', family_type: '부모와 동거' }), 0);
+}
