@@ -35772,17 +35772,17 @@
     {
       "path": "models/heroes/sogong-lotte.glb",
       "watermarkId": "models/heroes/sogong-lotte.glb",
-      "sha256": "a5565233e55075d22d8a0aaef9b0287b607d643ba1174f8edc581b6d9c269785",
-      "bytes": 372232,
+      "sha256": "e973a50c037970970315a8c65b07be89a0ec15839bed0aeb1fd0c6b805b589c0",
+      "bytes": 472148,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1447,
-      "matchedBits": 1374,
-      "matchRate": 0.949551,
-      "zScore": 34.2013,
-      "tris": 8991,
+      "geomBits": 1668,
+      "matchedBits": 1559,
+      "matchRate": 0.934652,
+      "zScore": 35.5034,
+      "tris": 12041,
       "quantTransforms": [
         {
           "s": [
@@ -40599,27 +40599,27 @@
     {
       "path": "models/heroes/yonsei-severance.glb",
       "watermarkId": "models/heroes/yonsei-severance.glb",
-      "sha256": "39221e9484c0464990ef5b9c8b4bc5035ee693d9e4338a02aa5955d99f345256",
-      "bytes": 26608,
+      "sha256": "a8966f2e5dfeacfe7609cf03fbbdf7f9c61a90673dc0b70a43a1ba43ca95a87f",
+      "bytes": 27712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 832,
-      "matchedBits": 808,
-      "matchRate": 0.971154,
-      "zScore": 27.1803,
-      "tris": 1082,
+      "geomBits": 901,
+      "matchedBits": 857,
+      "matchRate": 0.951165,
+      "zScore": 27.085,
+      "tris": 1232,
       "quantTransforms": [
         {
           "s": [
-            0.00306314277,
-            0.00306314277,
-            0.00306314277
+            0.00306283752,
+            0.00306283752,
+            0.00306283752
           ],
           "t": [
             -30.3399658,
-            4.61000013,
+            4.61999989,
             -35.425396
           ]
         }
