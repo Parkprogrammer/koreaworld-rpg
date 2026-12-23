@@ -3599,8 +3599,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     breakables?.update(dt, px, pz);
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     syncHi(px, pz);
-    if (uNight.value > .05 && !beamsP) beamsP = trafficExt('headlamps.js').then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute); }, () => {});
-    beams?.update(agents, px, pz);
+    if (uNight.value > .05 && !beamsP) beamsP = trafficExt('headlamps.js').then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute, { edges, eachNear: (x, z, f, r) => eachNear(edgeBuckets, x, z, f, r), surfY, sampleEdgeAt, laneCount, laneOffset }); }, () => {});
+    beams?.update(agents, px, pz, dt, dn);
     // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
     const xT = globalThis.__game?.weather?.liveData?.tempC;
     if (xT < 6 && !lowSpec && !xhP) xhP = trafficExt('exhaust.js').then(m => { if (!disposed) xh = m.exhaust(THREE, root, lowSpec, uNight); }, () => {});
