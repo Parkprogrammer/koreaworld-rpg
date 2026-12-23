@@ -118,7 +118,8 @@ export function createSwim({ G, toast, THREE }) {
     }
     // 호수,소하천 수면: 실제 깊이로 가른다
     if (hit) return { S, deep: S - g >= .6, f: null, han: false };
-    if (coverAt(x, z) === 3) return { S: g, deep: true, f: null, han: false };
+    // the Cheonggyecheon is 40 cm deep at most: people wade there
+    if (coverAt(x, z) === 3 && (G.wadeAt?.(x, z, true) ?? null) === null) return { S: g, deep: true, f: null, han: false };
     return null;
   }
   const isW = (x, z) => { const w = waterAt(x, z); return !!(w && w.deep); };
