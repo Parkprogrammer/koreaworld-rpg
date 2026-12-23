@@ -8,12 +8,34 @@
 //   ground in front; never on a road, in a building or in baked solid furniture, and at least 2.5 m from another unit.
 //   Shop doors, goods on show, delivery bikes, flower pots and boards are laid out by other layers and arrive later, some only near the
 //   player. So the last word falls when the unit comes near (fit): it slides along the wall to a free place, or is left out.
+//   Before a painted shop front it stands at the pier between two windows without a door beside it (piers below), not before the
+//   middle of the glass. Convenience stores have none on the pavement: theirs are on the roof or behind the building (estimate).
 //   Drawing: 29 boxes per near unit (5 past about 90 m) in the shared street box pool (box-pool.js, no draw call of its own); units are solid (collider extra).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { hash, isBldg, pip } from './alley-life.js';
 import { boxPool } from './box-pool.js';
+import { shopFronts } from './shop-frames.js';
 const R = 200, MAX = 700;
+// Convenience stores by name.
+export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?ELEVEN|이마트24|emart24|미니스톱|씨스페이스|스토리웨이)|편의점/i.test(String(name || '').trim());
 export const share = cat => (cat === 0 ? .45 : cat <= 5 ? .3 : 0);
+// Piers of the painted shop fronts on the wall from (ax, az) along u: distances from its start, nearest to t first, at most 6 m
+// away. null = no painted front there. The doors of an odd and an even window stand beside each other, so only every
+// second pier has glass on both sides (door in shop.1.1.glsl).
+export function piers(fronts, [ax, az, ux, uz, nx, nz, t, L]) {
+  let out = null;
+  for (const [x, z, rx, rz, fx, fz, , , width, first, dir, bays] of fronts) {
+    if (fx * nx + fz * nz < .98 || Math.abs((x - ax) * nx + (z - az) * nz) > .8) continue;
+    const s = (x - ax) * ux + (z - az) * uz, way = rx * ux + rz * uz;
+    if (Math.max(s, s + way * width * bays) < t - .5 || Math.min(s, s + way * width * bays) > t + .5) continue;
+    out ||= [];
+    for (let i = 1; i < bays; i++) {
+      const at = s + way * width * i;
+      if (!(first + i * dir & 1) && Math.abs(at - t) < 6 && at > .6 && at < L - .6) out.push(at);
+    }
+  }
+  return out?.sort((a, b) => Math.abs(a - t) - Math.abs(b - t)) || null;
+}
 // The shop pin can lie behind a fitted tower entrance. Reserve its
 // approach even before the tall model and canopy finish loading.
 export function atPorch({ porch }, x, z, radius) {
@@ -207,6 +229,14 @@ export function createShopAc({ THREE }, scene) {
   const o3 = new THREE.Object3D(), lm = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
   const BM = new Float32Array(MAX * UNIT.length * 16), BC = new Float32Array(MAX * UNIT.length * 3);
   let mesh = null;
+  function paintedFronts(g, own) {
+    for (const e of g.streamer.relief?.tiles?.values() || []) {
+      if (g.streamer.collider.byChunk.get(e.tx + ',' + e.tz) !== own) continue;
+      const a = (e.waiting ? e.back : e)?.group?.userData.shopGeo?.attributes;
+      if (a?.position?.array?.length && a.normal?.array?.length && a.uv?.array?.length) return shopFronts(a.position.array, a.normal.array, a.uv.array, 0, 0, Infinity);
+    }
+    return [];
+  }
   function place(g, own, rows) {
     const coll = g.streamer.collider;
     const out = [], BG = new Map();
@@ -214,9 +244,11 @@ export function createShopAc({ THREE }, scene) {
     // wide pavements and forecourts are often plain paved ground (kind 0), not kerbed pavement strips (kind 2)
     const isPave = (x, z) => coll.kindAt(x, z) !== 1 && !coll.hits?.({ x, z }, .05) && g.coverAt?.(x, z) !== 3, isRoad = (x, z) => coll.kindAt(x, z) === 1;
     const yAt = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 ? y : g.heightAt(x, z); };
+    const stores = rows.filter(s => isConv(s[4]));
+    let fronts = null;
     for (const s of rows) {
-      const [x, z, , cat] = s, seed = Math.round(x * 10) * 7919 + Math.round(z * 10);
-      if (hash(seed, 71) >= share(cat)) continue;
+      const [x, z, , cat, name] = s, seed = Math.round(x * 10) * 7919 + Math.round(z * 10);
+      if (hash(seed, 71) >= share(cat) || isConv(name)) continue;
       if (coll.warmAt && coll.warmAt(x, z, .4) === false) { return null; }
       const b = (BG.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)) || []).find(o => x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && pip(x, z, o.pts));
       if (!b) continue;
@@ -224,9 +256,12 @@ export function createShopAc({ THREE }, scene) {
       if (!f) continue;
       const [ax, az, ux, uz, nx, nz, t0, L] = f, side = hash(seed, 72) < .5 ? -1 : 1, off = 1.6 + .8 * hash(seed, 73);
       let put = null;
+      fronts ||= paintedFronts(g, own);
+      const pier = piers(fronts, f);
       const spot = t => {
         if (t < .6 || t > L - .6) return null;
         const cx = ax + ux * t + nx * .2, cz = az + uz * t + nz * .2;
+        if (stores.some(q => Math.hypot(q[0] - cx, q[1] - cz) < 4.5)) return null;
         // Half diagonal of the .96 x .40 m collider, centred on the stand.
         if (atPorch(b, cx + nx * .17, cz + nz * .17, .52)) return null;
         // the whole footprint on plain pavement (no crossing paint), with room to walk past
@@ -234,7 +269,7 @@ export function createShopAc({ THREE }, scene) {
         return ok && Math.abs(guideStrip(coll, ax + ux * t, az + uz * t, nx, nz, 3.4) - .37) > .4 ? [cx, cz] : null;
       };
       let tp = 0;
-      for (const t of [t0 + side * off, t0 - side * off]) {
+      for (const t of pier || [t0 + side * off, t0 - side * off]) {
         const p = spot(t);
         if (p && !out.some(q => (q[0] - p[0]) ** 2 + (q[2] - p[1]) ** 2 < 6.25)) { put = p; tp = t; break; }
       }
@@ -249,8 +284,9 @@ export function createShopAc({ THREE }, scene) {
       };
       const item = body(put);
       item.fit = (stuff, shown) => {
-        for (const dt of [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) {
-          const p = dt ? spot(tp + dt) : put;
+        // before a painted front only its piers will do
+        for (const t of pier ? [tp, ...pier.filter(t => t !== tp)] : [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4].map(dt => tp + dt)) {
+          const p = t === tp ? put : spot(t);
           // solid things that came in after the first choice (a street planter, a cabinet): points of the footprint, off the wall itself
           if (!p || !clearOf(stuff, p[0] + nx * .17, p[1] + nz * .17, yaw, h, d) || shown.some(q => (q[0] - p[0]) ** 2 + (q[2] - p[1]) ** 2 < 6.25)) continue;
           if ([-.45, 0, .45].some(a => [.05, .35].some(b2 => coll.hits?.({ x: p[0] + ux * a + nx * b2, z: p[1] + uz * a + nz * b2 }, .12)))) continue;

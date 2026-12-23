@@ -18,9 +18,9 @@ import { levels, patch, tint } from '../props/prop-dress.js';
 import { parasolSet, shape } from '../props/shop-alley-shapes.js';
 import { streetLit } from '../app-ext/prop-wear.js';
 import { bareAt } from '../lib/tree-season.js';
-import { atPorch, clearOf, frontFace, guideStrip, trackShopFurniture } from './shop-ac.js';
+import { atPorch, clearOf, frontFace, guideStrip, isConv, trackShopFurniture } from './shop-ac.js';
+export { isConv };
 const R = 180, MAX = 240;
-export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?ELEVEN|이마트24|emart24|미니스톱|씨스페이스|스토리웨이)|편의점/i.test(String(name || '').trim());
 // share of the stores with a set outside
 export const share = winter => winter ? .33 : .55;
 // how far out from the wall the middle of a set stands (chairs reach .87 m from it), or null where the guide strip leaves no room

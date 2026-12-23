@@ -131,6 +131,35 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.deepEqual([tables[0].image.data[3 * 16 + 14], tables[1].image.data[3 * 4], tables[1].image.data[0]], [-6, .25, .75], 'the second kind moved along with its colour');
   page.dispose();
 }
+// One arrival can replace the page while another is waiting for its arrays. A disposed page must never be written again.
+for (const dispose of [false, true]) {
+  const A = make(), B = make(), sources = [
+    { mesh: A, far: box(1), room: [24, 144], load: () => box(4) },
+    { mesh: B, far: box(1), load: () => box(5) }
+  ];
+  const page = createLevelPage({ THREE, scene, material: A.material, cap: 16, sources });
+  page.sync(); page.show(true);
+  const first = page.mesh.geometry, seen = new Set();
+  let release;
+  globalThis.__koopRest = { whole(g, pending) {
+    seen.add(g);
+    if (g === first) pending.push(new Promise(resolve => { release = resolve; }));
+  } };
+  draw(page.mesh); await wait();
+  assert.ok(seen.has(A.geometry) && seen.has(B.geometry) && seen.has(sources[1].far));
+  assert.notEqual(page.mesh.geometry, first);
+  assert.deepEqual(draw(page.mesh), [2, 2, 1, 5, 2, 1]);
+  if (dispose) page.dispose();
+  release(); await wait();
+  if (dispose) assert.ok(!sources[0].hi);
+  else {
+    assert.ok(seen.has(page.mesh.geometry));
+    assert.deepEqual(draw(page.mesh), [4, 2, 1, 5, 2, 1]);
+    page.dispose();
+  }
+  delete globalThis.__koopRest;
+  scene.remove(A, B);
+}
 // Morphing meshes are split over three instanced meshes that keep each instance's weight.
 {
   const m = make(), mesh = new THREE.InstancedMesh(box(2), m.material, 8);
