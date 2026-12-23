@@ -1839,7 +1839,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   }).catch(() => { tGlbDone = true; tSwap.length = 0; });
 
   const hlod = hlodBuf ? buildHLODMesh(scene, hlodBuf) : null;
-  // Two city builders on phones. Four finished the first tiles no sooner, since the page adds them one by one, and took 300 MB more while loading.
+  // Two city builders on phones for the first tiles, then builder-rest.js decides. Four finished no sooner and took 300 MB more while loading.
   const poolSize = SMALL || globalThis.__koopLean ? 2 : Mx(2, Mn(4, navigator.hardwareConcurrency || 2)), workers = [], pendingJobs = new Map(); let nextJobId = 1;
 
   const initDataP = loadWorkerData(assetUrl);
