@@ -214,18 +214,13 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
     let dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    const hw = pts[i][2] * 0.5;
-    rPos.push(pts[i][0] - dz * hw, waterY, pts[i][1] + dx * hw, pts[i][0] + dz * hw, waterY, pts[i][1] - dx * hw);
-    rUv.push(0, i, 1, i);
+    // The real bank bows up to 80 m past this coarse ribbon. Run the water on under the land, the terrain cuts the shoreline.
+    // u keeps 0 and 1 at the ribbon's own edges, so everything measured across the river stays put.
+    // An old cached bundle has no shoreReach.
+    const w = pts[i][2], l = H.shoreReach?.(i, 0) || 0, r = H.shoreReach?.(i, 1) || 0, hl = w * .5 + l, hr = w * .5 + r;
+    rPos.push(pts[i][0] - dz * hl, waterY, pts[i][1] + dx * hl, pts[i][0] + dz * hr, waterY, pts[i][1] - dx * hr);
+    rUv.push(-l / w, i, 1 + r / w, i);
     if (i > 0) { const k = i * 2; rIdx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
-  }
-  // Cover the inlet in the same batch. Negative u keeps the existing
-  // daylight fade, the night shader extends it only inside Banpo Park.
-  if (H._hanWater?.bank) {
-    const [k,x,z] = H._hanWater.bank;
-    rIdx.push(k, rPos.length/3, k+2);
-    rPos.push(x,waterY,z);
-    rUv.push(-.1,k/2);
   }
   const waterMat = new THREE.ShaderMaterial({
     // Three refreshes these together with the terrain as altitude and weather change.

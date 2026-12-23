@@ -23,7 +23,10 @@ export function setHanRiverData(d) {
   setHanBridgePacked(d.packed,d.rail);
 }
 // Live view of the data above for the river builder (public/app-ext/han-river.js).
-export const H = { get HAN_BRIDGES() { return HAN_BRIDGES; }, get HAN_RIVER_SPINE() { return HAN_RIVER_SPINE; },
+// How far (m) the river mesh runs on under the land at one spine station, left (0) or right (1) bank. The shader fades the last 15 m of 80.
+// Behind the National Assembly (left bank, stations 17 and 18) dry ground lies lower than the river's one flat level and would flood.
+export const shoreReach = (i, side) => !side && (i === 17 || i === 18) ? 0 : 80;
+export const H = { shoreReach, get HAN_BRIDGES() { return HAN_BRIDGES; }, get HAN_RIVER_SPINE() { return HAN_RIVER_SPINE; },
   get railSpans() { return railSpans; }, get hangang() { return hangang; }, get _hanWater() { return _hanWater; } };
 
 // 반포 달빛무지개분수 가동: 3월 15일 ~ 10월 31일, 12:00, 19:30, 20:00, 20:30, 21:00부터 20분씩 (6 ~ 9월은 21:30 추가), 비나 눈이 오면 쉰다
