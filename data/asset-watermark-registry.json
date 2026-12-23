@@ -4283,8 +4283,8 @@
     {
       "path": "models/heroes/cablecar-yeosu-marine.glb",
       "watermarkId": "models/heroes/cablecar-yeosu-marine.glb",
-      "sha256": "5577f654b9ccbcabd21d0a65a4825eb55a4614cdb883f35e9d1582e79a56c102",
-      "bytes": 446652,
+      "sha256": "f9461d24710267216086cb9138f6438c206ef279dfb7995f60024937a9dfb9ec",
+      "bytes": 446764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -4293,7 +4293,7 @@
       "matchedBits": 1421,
       "matchRate": 0.988866,
       "zScore": 37.0636,
-      "tris": 12882,
+      "tris": 12890,
       "quantTransforms": [
         {
           "s": [
@@ -17132,17 +17132,17 @@
     {
       "path": "models/heroes/jeju-samseonghyeol.glb",
       "watermarkId": "models/heroes/jeju-samseonghyeol.glb",
-      "sha256": "066613d7ea022b2007e031f7f77efbf8e1bf23ee831668b74a61fea131779372",
-      "bytes": 616692,
+      "sha256": "35673ca09cfc6556262c64b1e98884abb9b6be1867385b32c0a82ee825c0d65f",
+      "bytes": 618592,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2611,
-      "matchedBits": 2605,
-      "matchRate": 0.997702,
-      "zScore": 50.8631,
-      "tris": 17449,
+      "geomBits": 2620,
+      "matchedBits": 2614,
+      "matchRate": 0.99771,
+      "zScore": 50.9515,
+      "tris": 17502,
       "quantTransforms": [
         {
           "s": [
@@ -29895,17 +29895,17 @@
     {
       "path": "models/heroes/station-ktx-yeosu-expo.glb",
       "watermarkId": "models/heroes/station-ktx-yeosu-expo.glb",
-      "sha256": "223249c4583a110338c0d0ce05023e97abe240e42461b3a358c0bfbe76b679b8",
-      "bytes": 473984,
+      "sha256": "bc635067ae86c8be495337502be7c3685f00d009f3bbb4aec15c83f14327dc49",
+      "bytes": 472836,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1270,
-      "matchedBits": 1157,
-      "matchRate": 0.911024,
-      "zScore": 29.2953,
-      "tris": 13024,
+      "geomBits": 1272,
+      "matchedBits": 1162,
+      "matchRate": 0.913522,
+      "zScore": 29.4966,
+      "tris": 13003,
       "quantTransforms": [
         {
           "s": [
@@ -32273,8 +32273,8 @@
     {
       "path": "models/heroes/yeosu-expo-big-o.glb",
       "watermarkId": "models/heroes/yeosu-expo-big-o.glb",
-      "sha256": "b17511d1c505495c25e0ad2483b03bb4c1bd9078046a7431c5d398785e08f287",
-      "bytes": 511092,
+      "sha256": "44be48b966738f7da51555df96228bf18b4edc909dad795bb3db44af265f32ec",
+      "bytes": 511096,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

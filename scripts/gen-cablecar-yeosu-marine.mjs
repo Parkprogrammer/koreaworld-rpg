@@ -187,4 +187,4 @@ addStrut(b, [0, 20.1, PZ], [0, 21.6, PZ], .06, DARK);
 for (let i = 0; i < 4; i++) addStrut(b, M(i, 20.1), [0, 20.9, PZ], .06, STEEL);
 addPolyFrustum(b, { cx: 0, cz: PZ, y0: 21.55, y1: 21.84, r0: .14, r1: .1, sides: 8, hex: 0xa5483c, bucket: GLOW });
 steps(b, { u: 0, w: 7.6, edge: Z1 + 4.3, y0: G - .1, y1: G + .05, n: 1, base: 0, cheek: false });
-await finishModel(b, id, { skirt: { boxes: [[-12.3, 12.3, -9.8, 11.3]], depth: 3, hex: 0xb7b4ad } });
+await finishModel(b, id, { skirt: { boxes: [[-12.3, 12.3, -9.8, 11.3]], depth: 3, hex: 0xb7b4ad }, fine: .8 });
