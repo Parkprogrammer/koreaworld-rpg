@@ -55,4 +55,7 @@ assert.ok(nt > 8000 && nt < 25000, nt + ' trees');
 // close by the given trees are checked against what stands there, and no other tree is planted
 const given = [[10, 0, -8, 1, 8, 0], [25, 0, 5, 0, 8, 0], [40, 0, -9, 0, 9, 0]], rv = planter({ free, H, river: true, trees: given }); for (const _ of rv.way(path.pts, path.w)); for (const _ of rv.groves(0, -60, 200, 14));
 assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that stand free'); assert.ok(rv.out.fol.length > 60 && !rv.out.fol.some(f => f[0] === T.hedge || f[0] === T.ball), 'no clipped beds by the river'); assert.ok(RIVER.hedge);
+// river paths get lamps too, one row for a walk and a cycle way side by side, and none where a model brings its own
+const L2 = rv.out.lamps.length; assert.ok(L2 >= 4, 'lamps by the river'); for (const _ of rv.way(path.pts.map(([x, z]) => [x, z - 5]), 3)); rv.out.lamps.forEach((a, i) => { for (let j = 0; j < i; j++) assert.ok(Math.hypot(a[0] - rv.out.lamps[j][0], a[2] - rv.out.lamps[j][2]) > 13, 'lamps apart'); });
+const own = planter({ free, H, river: true, trees: [], lit: () => true }); for (const _ of own.way(path.pts, path.w)); assert.equal(own.out.lamps.length, 0);
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');
