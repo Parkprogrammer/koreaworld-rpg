@@ -27,6 +27,16 @@ class Batch:
     def __init__(self, name, rough, metal, light=None):
         self.name, self.rough, self.metal, self.light = name, rough, metal, light
         self.vertices, self.faces, self.colours = [], [], []
+        self.smooth = []
+
+    def smooth_patch(self, points, faces, colours):
+        # Adjacent faces share vertices only within this patch. The adjoining
+        # architecture and trunks keep their hard edges and original normals.
+        start = len(self.vertices)
+        self.vertices.extend((x, -z, y) for x, y, z in points)
+        self.colours.extend(colours)
+        self.smooth.extend(range(len(self.faces), len(self.faces) + len(faces)))
+        self.faces.extend([start+i for i in face] for face in faces)
 
     def face(self, points, colour, upper=None):
         n = len(points)
@@ -63,6 +73,8 @@ class Batch:
     def emit(self):
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.vertices, [], self.faces)
+        for face in self.smooth:
+            mesh.polygons[face].use_smooth = True
         colour = mesh.color_attributes.new(name='Col', type='FLOAT_COLOR', domain='POINT')
         colour.data.foreach_set('color', [x for rgba in self.colours for x in rgba])
         mat = bpy.data.materials.new(self.name)
