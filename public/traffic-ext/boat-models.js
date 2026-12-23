@@ -14,6 +14,9 @@ const { sin, cos, PI, max, min } = Math;
 
 const W = [0.93, 0.94, 0.94], OFF = [0.8, 0.82, 0.83], K = [0.045, 0.05, 0.06], GR = [0.42, 0.45, 0.47], ST = [0.62, 0.64, 0.66], RED = [0.72, 0.045, 0.035], GRN = [0.03, 0.42, 0.12], BRASS = [0.95, 0.9, 0.72];
 const navLights = (G, x, y, z) => { lamp(G, x, y, z, RED, 0.08); lamp(G, -x, y, z, GRN, 0.08); };
+// doorway of the fishing boat's wheelhouse: x from, x to, height of its head (the room itself: ./boat-cabins.js)
+export const CABIN_DOOR = [-0.36, 0.44, 2.72];
+const S3 = (w, x) => { const [a, b] = spans(w).B, p = w.A[a % w.A.length][0], q = w.A[b % w.A.length][0]; return a + (x - p) / (q - p); };
 const clamp = (v, a, b) => max(a, min(b, v));
 // plan curve of the bow: full beam up to t0, rounding in to nothing at the stem
 const bow = (t, t0, p) => (t <= t0 ? 1 : max(0, cos(min(1, (t - t0) / (1 - t0)) * PI / 2)) ** p);
@@ -30,7 +33,8 @@ const anchor = (G, H, t, y, s) => {
 // fire station: red box with a white plate and a hose reel, on a wall facing +-x
 const fire = (G, x, y, z, s) => { block(G, x + s * 0.09, y, z, 0.18, 0.62, 0.56, RED); const X = x + s * 0.185; poly(G, [[X, y + 0.36, z - 0.16], [X, y + 0.36, z + 0.16], [X, y + 0.54, z + 0.16], [X, y + 0.54, z - 0.16]], W, PAINT, [s, 0, 0]); block(G, x + s * 0.19, y + 0.2, z + 0.2, 0.03, 0.1, 0.03, ST, STEEL); };
 
-export function fishingBoat(level = 0) {
+// open: the wheelhouse can be looked into. Its windows are left without glass and the wall around them to fishingCabin(true) (./boat-cabins.js)
+export function fishingBoat(level = 0, open = false) {
   const G = kit(level), lod = G.lod, Bl = [0.05, 0.2, 0.5], BlL = [0.1, 0.36, 0.62], RB = [0.42, 0.045, 0.035], T = [0.36, 0.5, 0.5], yd = 0.82;
   const top = t => 1.22 + 0.14 * smooth(0.2, 0, t) + 0.95 * smooth(0.5, 1, t);
   const o = { z0: y => -5.6 - 0.12 * clamp(y, 0, 1.3), z1: y => 4.3 + 1.42 * clamp((y + 0.7) / 2.9, 0, 1) ** 0.8, half: t => 1.76 * (0.9 + 0.1 * smooth(0, 0.3, t)) * bow(t, 0.56, 0.66) + 0.02, keel: t => -0.7 + 0.2 * smooth(0.25, 0, t) + 0.25 * smooth(0.8, 1, t), top, vee: t => 0.1 + 0.8 * smooth(0.6, 1, t), wl: 0.12, bot: [RB, PAINT], bands: [[0.1, [W, PAINT]], [0.17, [Bl, PAINT]], [0.8, [W, PAINT]], [1, [Bl, PAINT]]] };
@@ -51,9 +55,19 @@ export function fishingBoat(level = 0) {
   if (!lod) { lathe(G, [1.12, yd, -0.35], [[0.24, 0], [0.24, 0.24], [0.255, 0.25], [0.255, 0.28], [0.24, 0.29], [0.24, 0.54], [0.255, 0.55], [0.255, 0.58], [0.24, 0.59], [0.24, 0.78], [0.22, 0.8]], [0.04, 0.22, 0.5], PAINT, { n: 10 }); } // water drum
   if (!lod) for (const s of [1, -1]) { for (const z of [-4.9, -1.9]) { const t = (z + 5.6) / 10.5, p = H.at(t, 1.0); lathe(G, [s * (p[0] + 0.1), 0.75, z], [[0.001, -0.2], [0.09, -0.15], [0.12, 0], [0.09, 0.15], [0.04, 0.21], [0.04, 0.27]], [0.92, 0.27, 0.06], PAINT, { n: 9, sharp: false }); tube(G, [[s * (p[0] + 0.1), 1.0, z], [s * (p[0] + 0.02), 1.42, z]], 0.014, [0.72, 0.66, 0.5], DECK, 4); } } // fender balls
   // wheelhouse: rounded corners, windows leaning in, visor roof
-  const A = plan(G, 1.13, -3.6, -1.0, 0.14, 0.32), B = plan(G, 1.08, -3.55, -1.22, 0.14, 0.32), mid = walls(G, A, yd, A, 1.95, W), up = walls(G, A, 1.95, B, 3.0, W), S = spans(up);
-  pane(G, up, S.F[0] - 0.02, S.F[0] + 0.32, 2.12, 2.78); pane(G, up, S.F[0] + 0.36, S.F[0] + 0.64, 2.12, 2.78); pane(G, up, S.F[0] + 0.68, S.F[1] + 0.02, 2.12, 2.78);
-  for (const s of ['N', 'P']) windows(G, up, s, 2, 2.12, 2.78, { pad: 0.1, gap: 0.2 }); windows(G, up, 'B', 2, 2.15, 2.72, { pad: 0.22, gap: 0.5 }); door(G, mid, 'B', 0.72, yd - 0.05, { w: 0.7, h: 1.12, port: false });
+  const A = plan(G, 1.13, -3.6, -1.0, 0.14, 0.32), B = plan(G, 1.08, -3.55, -1.22, 0.14, 0.32), gap = lod ? null : [CABIN_DOOR[0], CABIN_DOOR[1]];
+  walls(G, A, yd, A, 1.95, W, PAINT, gap); const up = open ? walls(kit(0), A, 1.95, B, 3.0, W) : walls(G, A, 1.95, B, 3.0, W, PAINT, gap), S = spans(up), see = open ? { glass: null, r: 0.02 } : {};
+  pane(G, up, S.F[0] - 0.02, S.F[0] + 0.32, 2.12, 2.78, see); pane(G, up, S.F[0] + 0.36, S.F[0] + 0.64, 2.12, 2.78, see); pane(G, up, S.F[0] + 0.68, S.F[1] + 0.02, 2.12, 2.78, see);
+  for (const s of ['N', 'P']) windows(G, up, s, 2, 2.12, 2.78, { pad: 0.1, gap: 0.2, ...see }); 
+  if (lod) windows(G, up, 'B', 2, 2.15, 2.72, { pad: 0.22, gap: 0.5 });
+  else { // open doorway into the wheelhouse, its sliding door pushed aside on a rail
+    const [x0, x1, h] = CABIN_DOOR, z = t => -3.6 + 0.05 * (t - 1.95) / 1.05, S = [0.85, 0.87, 0.88], F = [0.5, 0.53, 0.56];
+    poly(G, [[x0, h, z(h)], [x1, h, z(h)], [x1, 3, -3.55], [x0, 3, -3.55]], W, PAINT, [0, 0, -1]);
+    for (const x of [x0, x1]) block(G, x, yd, -3.585, 0.05, h - yd, 0.1, F); block(G, (x0 + x1) / 2, h, -3.585, x1 - x0 + 0.05, 0.05, 0.1, F); block(G, (x0 + x1) / 2, yd, -3.585, x1 - x0, 0.02, 0.12, F, STEEL);
+    block(G, x0 - 0.39, yd + 0.03, -3.655, 0.74, h - yd - 0.05, 0.035, S); block(G, x0 - 0.02, h - 0.01, -3.65, 1.5, 0.05, 0.06, F, STEEL); block(G, x0 - 0.08, 1.8, -3.69, 0.03, 0.24, 0.04, ST, STEEL);
+    const X = x0 - 0.39; sheet(G, [[X - 0.2, 2.05, -3.673], [X + 0.2, 2.05, -3.673], [X + 0.2, 2.5, -3.673], [X - 0.2, 2.5, -3.673]], 0.4, 0.45, [0, 0, -1]);
+    pane(G, up, S3(up, x1 + 0.12), S3(up, 0.9), 2.15, 2.72);
+  }
   sweep(G, [[1.14, 1.9, -3.4], [1.14, 1.9, -1.35]], 0.05, 0.07, Bl); sweep(G, [[-1.14, 1.9, -3.4], [-1.14, 1.9, -1.35]], 0.05, 0.07, Bl); sweep(G, [[-0.8, 1.9, -0.99], [0.8, 1.9, -0.99]], 0.05, 0.07, Bl);
   slab(G, plan(G, 1.32, -3.85, -0.78, 0.2, 0.42), 3.0, 0.13, BlL, PAINT, W);
   if (!lod) { block(G, 1.17, 1.15, -2.2, 0.05, 0.5, 0.7, OFF); buoy(G, 1.21, 1.42, -2.95, 'x', 0.25); buoy(G, -1.21, 1.42, -2.95, 'x', 0.25); navLights(G, 1.2, 3.13, -1.15); }
