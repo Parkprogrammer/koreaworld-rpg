@@ -67,6 +67,12 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
   assert.equal(big.instanceMatrix.array[4999 * 16], 0, 'the rest of the room stays untouched');
 }
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
+assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMapSize\.x, _shadowMapSize\.y, \{ format: 1028 \} \);/);
+{ // a built program lets go of the text of its shaders: after the error check has read it, before the shaders are marked for deletion
+  const c = lean('webgl/WebGLProgram.js'), at = t => { const i = c.indexOf(t); assert.ok(i > 0 && c.indexOf(t, i + 1) < 0, t); return i; };
+  const checked = at('programLog: programLog');
+  for (const s of ['glVertexShader', 'glFragmentShader']) { const cut = at(`gl.shaderSource( ${s}, '' );`); assert.ok(checked < cut && cut < at(`gl.deleteShader( ${s} );`)); }
+}
 {
   const t = tables(); // every endpoint level is within one step of what was asked
   for (let v = 0; v < 256; v++) { assert.ok(Math.abs(t[v * 4 + 2] - v) <= 1); assert.ok(Math.abs(t[(512 + v) * 4 + 2] - v) <= 1); }
@@ -82,6 +88,19 @@ assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
   const more = held() - before;
   assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
   console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
+}
+{ // A used builder is replaced by a fresh one when the city is idle, never before the new one is ready.
+  const { restBuilders, USED } = await import('../src/builder-rest.js'), gone = [], made = [];
+  const one = n => { const b = { n, done: 0 }; b.ready = new Promise(r => { b.start = r; }); b.w = { terminate: () => gone.push(n) }; return b; };
+  const workers = [one('a'), one('b')], names = () => workers.map(b => b.n).join(); let quiet = false, step;
+  const real = globalThis.setInterval; globalThis.setInterval = f => { step = f; };
+  try { restBuilders(workers, () => { made.push(one('new' + made.length)); return made.at(-1); }, () => quiet); } finally { globalThis.setInterval = real; }
+  const run = async n => { while (n--) { step(); await null; } };
+  workers[0].done = workers[1].done = USED; await run(5); assert.equal(made.length, 0, 'not while tiles wait');
+  quiet = true; await run(9); assert.deepEqual([made.length, names(), gone.length], [1, 'a,b', 0], 'the old one works until the new one is ready');
+  quiet = false; made[0].start(); await run(3); assert.equal(names(), 'a,b', 'nor with a tile in hand');
+  quiet = true; await run(1); assert.deepEqual([names(), gone], ['new0,b', ['a']]);
+  await run(3); made[1].start(); await run(20); assert.deepEqual([names(), gone, made.length], ['new0,new1', ['a', 'b'], 2], 'fresh ones stay');
 }
 console.log('instanced buffers ok');
 
@@ -123,7 +142,7 @@ try {
     upload(holes, 128, 128, (x, y) => [200, x, 40, Math.hypot(x - 64, y - 64) < 40 ? 255 : 0]);
     upload(packed, 128, 128, (x, y) => [128 + 90 * Math.sin(x / 5), 128 + 90 * Math.cos(y / 6), (x * y >> 5) & 127, 255]); // three unrelated channels
     upload(noise, 128, 128, () => [rnd(), rnd(), rnd(), 255]);
-    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, up, { rest: 0 });
+    const all = [smooth, holes, packed, noise], before = all.map(read), stats = M.start(renderer, globalThis.__koopTexUp = up, { rest: 0 });
     const rest = async () => { const t0 = performance.now(); while (stats.waiting() && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 20)); };
     await rest();
     const after = all.map((t, i) => off(before[i], read(t))), list = stats.list.map(l => [l[0], l[4]]);
@@ -136,8 +155,26 @@ try {
       props.set(view, props.get(t)); base(l); const d = read(view); base(0); return d;
     };
     const third = level(large, 2, 64, 48), skipped = [await stats.now(large, 2), off(third, level(large, 0, 64, 48)), await stats.now(large, 2)];
+    // A sheet of fixed storage with cells that are drawn again: every level must equal the one of a whole sheet drawn anew.
+    const cell = (hue, word) => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = `hsl(${hue} 60% 35%)`; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '20px sans-serif'; g.fillText(word, 6, 23); return c; };
+    const sheet = (t, cells) => {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); cells.forEach((k, i) => g.drawImage(k, (i & 1) * 128, (i >> 1) * 32));
+      props.set(t, { __webglTexture: gl.createTexture() }); gl.bindTexture(T, props.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); t === names ? (gl.texStorage2D(T, 9, gl.SRGB8_ALPHA8, 256, 256), gl.texSubImage2D(T, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c)) : gl.texImage2D(T, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(T); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    };
+    const words = Array.from({ length: 16 }, (_, i) => cell(i * 20, 'Road ' + i)), names = { name: 'names', colorSpace: 'srgb', image: { width: 256, height: 256 } }, want = { name: 'want', colorSpace: 'srgb' };
+    sheet(names, words); const old = props.get(names).__webglTexture, write = await stats.cells(names, 128, 32);
+    const next = [...words]; next[5] = cell(200, 'New name'); next[14] = cell(90, 'Other'); sheet(want, next);
+    for (const i of [5, 14]) write(next[i], (i & 1) * 128, 224 - (i >> 1) * 32);
+    const cells = Array.from({ length: 9 }, (_, l) => off(level(names, l, 256 >> l, 256 >> l), level(want, l, 256 >> l, 256 >> l)));
+    gl.bindTexture(T, props.get(names).__webglTexture); cells.push(gl.isTexture(old), gl.getTexParameter(T, gl.TEXTURE_WRAP_S) === gl.MIRRORED_REPEAT);
+    // The layers of an array.
+    const A = gl.TEXTURE_2D_ARRAY, walls = { name: 'walls', colorSpace: '', image: { width: 128, height: 128, depth: 2 } }, pix = new Uint8Array(128 * 128 * 8).map((_, i) => 128 + 90 * Math.sin((i >> 2) / (i < 65536 ? 7 : 1000)) * (i % 4 === 3 ? 0 : 1));
+    for (let i = 3; i < pix.length; i += 4) pix[i] = 255;
+    props.set(walls, { __webglTexture: gl.createTexture() }); gl.bindTexture(A, props.get(walls).__webglTexture); gl.texStorage3D(A, 8, gl.RGBA8, 128, 128, 2); gl.texSubImage3D(A, 0, 0, 0, 0, 128, 128, 2, gl.RGBA, gl.UNSIGNED_BYTE, pix); gl.generateMipmap(A);
+    const stacked = await stats.stack(walls); gl.bindTexture(A, props.get(walls).__webglTexture); const format = gl.getTexParameter(A, gl.TEXTURE_IMMUTABLE_LEVELS);
     stats.stop();
-    return { skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
+    return { cells, stacked, format, skipped, list, after, saved: stats.saved, again, red: [...red.subarray(0, 4)], repacked: stats.list.length, gl: gl.getError() };
   });
   if (!out) console.log('[SKIP] texture packer: no ASTC here');
   else {
@@ -145,8 +182,10 @@ try {
     assert.ok(out.after[0] < 1.5 && out.after[1] < 1.5 && out.after[2] < 6, 'packed pictures look the same: ' + out.after);
     assert.equal(out.after[3], 0, 'a picture that would suffer stays whole');
     assert.ok(out.saved > 100000);
+    assert.ok(out.cells.slice(0, 9).every((e, l) => e < (l < 5 ? 5 : 14)), 'cells drawn into a packed sheet: ' + out.cells); assert.deepEqual(out.cells.slice(9), [false, true]);
+    assert.equal(out.stacked, true); assert.equal(out.format, 8);
     assert.equal(out.skipped[0], true); assert.ok(out.skipped[1] < 2, 'the small levels stay the same: ' + out.skipped[1]); assert.equal(out.skipped[2], false, 'nothing to pack without an upload');
-    assert.equal(out.repacked, 5); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
+    assert.equal(out.repacked, 7); assert.ok(out.red[0] > 235 && out.red[1] < 4, 'a canvas drawn again shows its new picture');
     assert.equal(out.gl, 0);
     console.log('texture packer ok, rms error ' + out.after.map(x => x.toFixed(2)));
   }

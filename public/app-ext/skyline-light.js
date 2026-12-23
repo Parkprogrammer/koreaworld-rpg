@@ -124,7 +124,10 @@ export async function sendInStrips(renderer, texture, stopped = () => false) {
 // the pane shader assumes a 38 m ball, and a hard swap between two centres
 // makes every nearer reflection jump.
 // ticks: ms per face at 512 px, Ultra and High. restMs: per face once the view is still.
-export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, ticks=[48,66,100], restMs=2000}) {
+// stepM: below driving speed a face waits until the centre has moved this far, up to slowMs. The strip
+// then lags the same 6 m at most (four faces), but walking takes a face every 250 ms instead of every
+// 100: each face is a whole extra render of the city, about a tenth of all script time on a busy street.
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, ticks=[48,66,100], restMs=2000, stepM=1.5, slowMs=250}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3(), centre = new T.Vector3(), next = new T.Vector3();
   const frustum = new T.Frustum(), clip = new T.Matrix4(), box = new T.Box3();
@@ -152,6 +155,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   // same faces. Refresh slowly then, for lit windows and the moving sun.
   const stillAt=new T.Vector3(1e9,0,0);
   let stillSun='', still=0, missing=0, retries=0;
+  const paceAt=new T.Vector3(1e9,0,0); let paceT=0, speed=0;
   const blend = new T.ShaderMaterial({
     uniforms: { strip: { value: null }, weight: { value: 1 } },
     vertexShader: `
@@ -260,7 +264,12 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     }
     // One face per 100 ms (four per 0.4 s) on High; the strip lags at most 6 m at 14 m/s.
     // The frame guard (public/lib/frame-guard.js) slows captures before it lowers the preset.
-    const tick=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2]*(globalThis.__koopReflectSlow||1);
+    const base=ticks[size===512 ? 0 : env.quality==='ultra' ? 1 : 2];
+    // Centre speed (m/s), smoothed over a few ticks. A jump (teleport, cut) counts as fast.
+    const gone=Math.sqrt(pos.distanceToSquared(paceAt)), dt=(now-paceT)/1e3;
+    speed=gone>20 || !(dt>0) ? 99 : speed*.5+Math.min(60,gone/dt)*.5;
+    paceAt.copy(pos); paceT=now;
+    const tick=Math.max(base,Math.min(slowMs,stepM*1e3/Math.max(speed,.1)))*(globalThis.__koopReflectSlow||1);
     due=now+tick;
     const sparse=!(coverage&(JUNCTION|CAPTURE));
     if (!(coverage&(DISTANT|CAPTURE))) {
