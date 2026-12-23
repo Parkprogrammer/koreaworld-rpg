@@ -37598,10 +37598,28 @@
       "id": "civic-daejeon-city-hall",
       "name": "대전광역시청",
       "gu": "대전 서구",
-      "lat": 36.3504,
-      "lon": 127.3845,
-      "h": 39.52,
-      "exclusionRadius": 26,
+      "lat": 36.350415,
+      "lon": 127.385031,
+      "h": 90.5,
+      "exclusionRadius": 79,
+      "exclusionPoly": [
+        [
+          36.3507034,
+          127.3842377
+        ],
+        [
+          36.3507034,
+          127.3858243
+        ],
+        [
+          36.3500905,
+          127.3858243
+        ],
+        [
+          36.3500905,
+          127.3842377
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -51510,7 +51528,7 @@
     "civic-daegu-city-hall": 54.03,
     "civic-incheon-city-hall": 48.84,
     "civic-gwangju-city-hall": 18.21,
-    "civic-daejeon-city-hall": 82.98,
+    "civic-daejeon-city-hall": 58.05,
     "civic-ulsan-city-hall": 13.6,
     "civic-sejong-city-hall": 22.28,
     "civic-gyeonggi-office": 72.09,

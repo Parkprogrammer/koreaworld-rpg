@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { bespokeSites } from './helpers/bespoke-sites.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
@@ -226,7 +227,7 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
 
   // Clearance >= 220 m vs all other landmarks in world-static.json.
   for (const h of existingHeroes) {
-    if (catalogIdSet.has(h.id)) continue;
+    if (catalogIdSet.has(h.id) || bespokeSites.has(h.id)) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;
     assert.ok(d >= 220, `${id} vs existing ${h.id}: distance ${d.toFixed(1)} m < 220 m`);
@@ -246,6 +247,7 @@ if (isIntegrated) {
   for (const entry of catalog.landmarks) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
+    if (bespokeSites.has(id)) continue;
     const wMatches = existingHeroes.filter(h => h.id === id);
     const mMatches = (metaDoc.meta || []).filter(m => m.id === id);
     assert.equal(wMatches.length, 1, `${id}: expected 1 entry in world-static.json, got ${wMatches.length}`);

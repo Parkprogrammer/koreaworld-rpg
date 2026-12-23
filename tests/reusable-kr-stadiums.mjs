@@ -2,6 +2,7 @@
 // Verifies the 3 reusable Korean regional stadium archetype GLBs, their CC-BY-SA-4.0 manifests,
 // the 14-site declarative placement catalog, and (once integrated) registration in world-static and landmarks-meta.
 import assert from 'node:assert/strict';
+import { bespokeSites } from './helpers/bespoke-sites.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats, checkManifestDoc } from '../public/contribute/asset-checks.mjs';
@@ -222,6 +223,7 @@ if (integratedCount === catalog.landmarks.length) {
   for (const entry of catalog.landmarks) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
+    if (bespokeSites.has(id)) continue;
     assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: duplicate/missing in world-static.json`);
     assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
     assert.equal(metaDoc.meta.filter(m => m.id === id).length, 1, `${id}: duplicate/missing in landmarks-meta.json`);

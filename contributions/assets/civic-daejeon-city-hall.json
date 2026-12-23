@@ -1,0 +1,19 @@
+{
+  "id": "civic-daejeon-city-hall",
+  "kind": "landmark",
+  "name": "Daejeon Metropolitan City Hall (대전광역시청)",
+  "files": [
+    "models/heroes/civic-daejeon-city-hall.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.385031,
+    36.350415
+  ],
+  "notes": "Outline and heading from the mapped building. 21 storeys above ground (public record). Height, bay widths, podium, colours, roof plant, entrance canopy and night lighting are estimates. Hand-drawn lettering, no imagery or logos."
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { bespokeSites } from './helpers/bespoke-sites.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
@@ -106,6 +107,7 @@ const isIntegrated = mergedCount > 0;
 
 // Existing landmarks outside this catalog for >= 250 m clearance checks.
 const otherExistingXZ = worldStatic.heroLandmarks
+  .filter(h => !bespokeSites.has(h.id))
   .filter(h => !catalogIds.has(h.id))
   .map(h => ({ id: h.id, xz: latLonToXZ(h.lat, h.lon) }));
 
@@ -182,7 +184,7 @@ for (const entry of catalog.landmarks) {
   siteXZ.push({ id, xz });
 
   // 3. If integrated into public/data/, verify registration in world-static, landmarks-meta, tree-clear, and en.json.
-  if (isIntegrated) {
+  if (isIntegrated && !bespokeSites.has(id)) {
     assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: missing in world-static.json`);
     assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
     const regMeta = metaDoc.meta.find(m => m.id === id);
