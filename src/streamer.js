@@ -2111,7 +2111,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const applyBv = (list, px, pz) => {
     bvRaw = [list, px, pz];
     bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
-    if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt))(bvList, px, pz);
+    if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt, mats.road.emissive))(bvList, px, pz);
     const A = [[], [], [], [], []];
     for (const t of bvList) A[t.k].push(...bvMatrix(t));
     for (const v of farBv.values()) farShow(v);
