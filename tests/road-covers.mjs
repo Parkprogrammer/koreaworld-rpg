@@ -77,4 +77,12 @@ for (const [c, w] of [[1, 20], [3, 10], [4, 6], [5, 5]]) for (let k = 0; k < 200
     assert.ok(/uniforms\.uFill = groundFill/.test(s) && /totalEmissiveRadiance \+= /.test(s), f + ' has the night ground light');
   }
 }
+// no cover under a speed hump: 3.6 m along the road, its full width across
+{
+  const { onHump } = await import('../public/props-ext/road-covers.js');
+  for (const a of [0, .7, Math.PI / 2, 3]) {
+    const s = Math.sin(a), c = Math.cos(a), at = (u, v) => onHump([[10, 0, 20, a, 5]], 10 + s * u + c * v, 20 + c * u - s * v);
+    assert.deepEqual([at(0, 0), at(2, 2.3), at(-2, -2.3), at(3, 0), at(0, 4)], [true, true, true, false, false], 'yaw ' + a);
+  }
+}
 console.log('road-covers: PASS', { grates: gr, manholes: mh, vaults: vt });

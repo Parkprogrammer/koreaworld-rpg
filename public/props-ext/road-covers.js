@@ -60,6 +60,10 @@ export function tactileEnd(bar, dir, paved, clear = () => true) {
   return null;
 }
 
+// is (x, z) under a speed hump (rows of speed-humps.js, yaw along the road)? Half a cover is added to its 3.6 m, and 0.6 m past the kerb ends.
+//   A grate stuck out of the end of a hump in the alleys south of Gangnam station, so covers keep off them (estimate: none is moved up into the hump)
+export const onHump = (rows, x, z) => rows.some(([hx, , hz, a, w]) => { const dx = x - hx, dz = z - hz, s = Math.sin(a), c = Math.cos(a); return Math.abs(dx * s + dz * c) < 1.8 + .5 && Math.abs(dx * c - dz * s) < w / 2 + .6; });
+
 // candidate covers of one way: [x, z, yaw, kind] (yaw turns local x onto the road direction), before the surface checks
 export function coverSpots(w, seed) {
   const out = [], P = w.pts;
@@ -129,7 +133,8 @@ export function createRoadCovers({ THREE }, scene) {
   scene.userData.roadCoverRows = chunkCovers;
   function* coversGen(tx, tz) {
     const g = G(), st = g.streamer, coll = st.collider;
-    const out = [];
+    const out = [], humps = scene.userData.speedHumpRows ? scene.userData.speedHumpRows(tx, tz) : [];
+    if (!humps) return null;
     let nS = 0;
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       const p0 = w.pts?.[0];
@@ -159,6 +164,7 @@ export function createRoadCovers({ THREE }, scene) {
           const sd = K[0][2], ix = -nx * sd, iz = -nz * sd, mx = (K[0][0] + K[1][0]) / 2 + ix * .26, mz = (K[0][1] + K[1][1]) / 2 + iz * .26;
           x = mx; z = mz; yaw = Math.atan2(-kz / kl, kx / kl);
         }
+        if (onHump(humps, x, z)) continue;
         const [l, b] = KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = .25;
         let ok = true;
         // corners plus 0.25 m (2 cm across a grate, which lies against the kerb): road surface everywhere, no paint (zebra, stop bar), level within 8 cm
