@@ -37153,17 +37153,17 @@
     {
       "path": "models/heroes/the-classic-500.glb",
       "watermarkId": "models/heroes/the-classic-500.glb",
-      "sha256": "4d9b6b409850205bf0f564e8ec6865b28bc2970e43237f16ec032274e737892c",
-      "bytes": 189424,
+      "sha256": "8f8d8f0b540872d37bd9e0ee7fcb513d0b056c1db0bf8ff86f94034421d4f587",
+      "bytes": 189724,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 765,
-      "matchedBits": 744,
-      "matchRate": 0.972549,
-      "zScore": 26.1401,
-      "tris": 4662,
+      "geomBits": 542,
+      "matchedBits": 519,
+      "matchRate": 0.957565,
+      "zScore": 21.305,
+      "tris": 4336,
       "quantTransforms": [
         {
           "s": [
