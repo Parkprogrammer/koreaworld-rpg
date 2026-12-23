@@ -28,6 +28,17 @@ export function unveil(obj) {
   obj.visible = true; return seen;
 }
 
+// The studio has lights of its own, so every material needs one more shader. Asking for them ahead and waiting here keeps the picture
+// from stopping the game while the graphics driver builds them. Without a way to ask the driver it does nothing.
+export async function warm(T, renderer, actor, most = 4000) {
+  if (!renderer.extensions?.has?.('KHR_parallel_shader_compile') || !renderer.info?.programs) return;
+  const scene = new T.Scene(), obj = actor.obj, parent = obj.parent, old = renderer.getRenderTarget(), target = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace }), before = new Set(renderer.info.programs);
+  try { lightRoom(T, scene); scene.add(obj); renderer.setRenderTarget(target); renderer.compile(scene, new T.PerspectiveCamera()); }
+  finally { renderer.setRenderTarget(old); target.dispose(); if (parent) parent.add(obj); else obj.removeFromParent(); }
+  const fresh = renderer.info.programs.filter(p => !before.has(p)), t0 = performance.now();
+  while (fresh.some(p => renderer.info.programs.includes(p) && !p.isReady()) && performance.now() - t0 < most) await new Promise(r => setTimeout(r, 50));
+}
+
 // actor: what stage.solo() or makeDouble(raw, { alone: true }) gives. It must not be in the game's scene.
 export function photograph(T, renderer, actor, canvas, { view = 'half', background = null, yaw = VIEWS[view].yaw || 0 } = {}) {
   const V = VIEWS[view], width = canvas.width, height = canvas.height, ctx = canvas.getContext('2d'); if (!ctx || !width || !height) return null;
