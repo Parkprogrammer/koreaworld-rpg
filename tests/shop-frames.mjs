@@ -1,7 +1,7 @@
 // The boxes of public/props-ext/shop-frames.js must cover the bars that the shop shader paints.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BOARD, bayBars, boardDepth, boardParts, isLobby, shopFronts, shuttered, shutShare } from '../public/props-ext/shop-frames.js';
+import { BOARD, bayBars, boardDepth, boardParts, isLobby, shopFronts, shuttered, shutShare, folds, windowParts } from '../public/props-ext/shop-frames.js';
 import { shutShare as spillShare } from '../src/shop-spill.js';
 
 // The painted layout. When it changes here, change bayBars with it.
@@ -20,6 +20,18 @@ for (const width of [2.6, 3.4, 4.5, 6.2]) for (const odd of [false, true]) {
   assert.ok(!bars.some(b => b[0] < door + .97 && b[1] > door - .02 && b[2] < 2.1), 'nothing over the door');
   for (const [a, b, c, d, e] of bars) assert.ok(a >= 0 && b <= width && a < b && c >= 0 && c < d && d <= 3 && e > 0 && e <= .08, 'bar inside its bay');
 }
+
+// The window beside the door: plinth or folding leaves, clear of the door, and one joint on the painted middle post.
+let folding = 0;
+for (let bay = 0; bay < 600; bay++) for (const width of [2.6, 3.7, 4.5, 6.2]) {
+  const odd = bay % 2 === 1, door = odd ? .325 : width - 1.275, parts = windowParts(width, odd, 7, bay, [.05, .06, .06]);
+  assert.ok(parts.length && parts.length <= 18);
+  for (const [a, b, c, d, e, rgb] of parts) assert.ok(a >= .2 && b <= width - .2 && a < b && c >= 0 && c < d && d < 2.4 && e > 0 && e <= .08 && (b <= door - .019 || a >= door + .969) && rgb.length === 3, 'part beside the door');
+  if (width === 4.5) folding += folds(width, 7, bay);
+  const middle = (width - 1.05) / 2 + (odd ? 1.05 : 0);
+  if (folds(width, 7, bay)) assert.ok(parts.some(p => p[0] <= middle - .02 && p[1] >= middle + .02 && p[2] < .1 && p[3] > 2.2), 'joint on the middle post');
+}
+assert.ok(folding > 140 && folding < 220, `folding ${folding} of 600`);
 
 // One wall of 9 m with two bays, seen from +z, once with its bays counted along the wall and once against it.
 const y = [5, 5, 9.2, 9.2], wall = flip => {

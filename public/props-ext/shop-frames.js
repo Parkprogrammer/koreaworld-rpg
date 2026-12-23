@@ -2,6 +2,9 @@
 //   Windows: transom, middle post, side frames, base rails and lip.
 //   Above them: the empty sign board as a box off the wall with a metal cap and a drip edge, lamps over some boards,
 //   a small canopy over the door of a lobby. Below: a stone step at the door. A board with a real sign gets only cap and drip edge.
+//   Fronts differ: about three wide windows in ten are folding glass (paired leaf posts with a dark joint, a kick panel
+//   under each leaf). The others stand on a stone, tile, metal or wood plinth that comes 8 cm off the wall.
+//   Which shop has what, the plinth colours and the leaf widths are estimates, not a survey.
 //   The doors have their own frames and handles (public/props/shop-fronts.js), so the bars leave the door itself out.
 //   The shop shader paints these parts flat on one quad per wall. This module reads the same quads (bay count, building seed)
 //   and puts a thin box over each painted bar, so the front has edges that catch the light and move against the room behind.
@@ -61,6 +64,31 @@ export function bayBars(width, odd) {
   bar(door - .02, door + .02, 2.12, 2.93, .05); bar(end - .02, end + .02, 2.12, 2.93, .05);
   bar(a, b, 2.325, 2.385, .055, .35);
   bar(a, b, 2.93, 2.99, .07);
+  return out;
+}
+
+// Share of folding fronts among bays wide enough for them (estimate).
+export const FOLD = .3;
+export const folds = (width, seed, bay) => width >= 3.65 && sample(seed, bay, 83) < FOLD;
+const PLINTH = [[.24, .20, .195, .185], [.44, .085, .088, .092], [.58, .30, .285, .255], [.70, .15, .075, .05], [.82, .135, .085, .05], [.92, .06, .085, .075], [2, .36, .355, .34]];
+const SEAM = [.012, .012, .013];
+// The window beside the door: [from, to, bottom, top, depth, colour]. frame = colour of the bars. close: also joints and handles.
+export function windowParts(width, odd, seed, bay, frame, close = true) {
+  const door = odd ? .325 : width - 1.275, [x0, x1] = odd ? [door + .97, width - .205] : [.205, door - .02], out = [];
+  if (x1 - x0 < .3) return out;
+  if (!folds(width, seed, bay)) {
+    const h = sample(seed, bay, 89), k = .88 + .24 * ((h * 23.7) % 1);
+    return [[x0, x1, 0, .285, .08, PLINTH.find(c => h < c[0]).slice(1).map(v => v * k)]];
+  }
+  // An even number of leaves, so that one joint covers the middle post.
+  const n = Math.max(2, 2 * Math.round((x1 - x0) / 1.4)), w = (x1 - x0) / n;
+  out.push([x0, x1, 0, .065, .06, frame], [x0, x1, .235, .345, .06, frame], [x0, x1, 2.25, 2.385, .062, frame]);
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + w * i, half = i && i < n ? .05 : .03, m = i === 0 ? x + half : i === n ? x - half : x;
+    out.push([m - half, m + half, .065, 2.25, .056, frame]);
+    if (close && i && i < n) out.push([x - .006, x + .006, .065, 2.25, .0575, SEAM]);
+  }
+  if (close) out.push([x0 + .06, x1 - .06, .065, .235, .024, frame.map(v => v * .72)], [x0 + w + .018, x0 + w + .036, .98, 1.14, .078, [.42, .42, .41]]);
   return out;
 }
 
@@ -192,6 +220,12 @@ export function createShopFrames({ THREE }, scene) {
       if (list.count + bars.length > MAX) break;
       for (const [x0, x1, y0, y1, depth, tone] of bars) {
         const t = s + (x0 + x1) / 2, [r, g, b] = (light ? [.30, .29, .27] : [.052, .058, .064]).map(v => v + (.42 - v) * tone);
+        list.add(x + rx * t, y + (y0 + y1) / 2 * ky, z + rz * t, rx, rz, nx, nz, x1 - x0, (y1 - y0) * ky, depth, r, g, b);
+      }
+      const glass = windowParts(width, ((bay % 2) + 2) % 2 === 1, seed, bay, light ? [.30, .29, .27] : [.052, .058, .064], d < CLOSE);
+      if (list.count + glass.length > MAX) break;
+      for (const [x0, x1, y0, y1, depth, [r, g, b]] of glass) {
+        const t = s + (x0 + x1) / 2;
         list.add(x + rx * t, y + (y0 + y1) / 2 * ky, z + rz * t, rx, rz, nx, nz, x1 - x0, (y1 - y0) * ky, depth, r, g, b);
       }
       if (!(++count & 7)) yield;
