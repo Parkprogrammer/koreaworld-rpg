@@ -67,6 +67,12 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
   assert.equal(big.instanceMatrix.array[4999 * 16], 0, 'the rest of the room stays untouched');
 }
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
+assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMapSize\.x, _shadowMapSize\.y, \{ format: 1028 \} \);/);
+{ // a built program lets go of the text of its shaders: after the error check has read it, before the shaders are marked for deletion
+  const c = lean('webgl/WebGLProgram.js'), at = t => { const i = c.indexOf(t); assert.ok(i > 0 && c.indexOf(t, i + 1) < 0, t); return i; };
+  const checked = at('programLog: programLog');
+  for (const s of ['glVertexShader', 'glFragmentShader']) { const cut = at(`gl.shaderSource( ${s}, '' );`); assert.ok(checked < cut && cut < at(`gl.deleteShader( ${s} );`)); }
+}
 {
   const t = tables(); // every endpoint level is within one step of what was asked
   for (let v = 0; v < 256; v++) { assert.ok(Math.abs(t[v * 4 + 2] - v) <= 1); assert.ok(Math.abs(t[(512 + v) * 4 + 2] - v) <= 1); }
