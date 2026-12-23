@@ -42,7 +42,7 @@ async function checkRegional({ id, name, enName, gu, h, maxTris, maxBytes }) {
 
 const mokpo = await checkRegional({
   id: 'mokpo-cablecar-north', name: '목포해상케이블카 북항승강장', enName: 'Mokpo Marine Cable Car North Station',
-  gu: '전남 목포시', h: 28, maxTris: 2500, maxBytes: 100000
+  gu: '전남 목포시', h: 28, maxTris: 20500, maxBytes: 720000
 });
 const andong = await checkRegional({
   id: 'andong-wolyeonggyo', name: '안동 월영교 월영정', enName: 'Andong Wolyeonggyo Bridge and Wolyeongjeong Pavilion',
