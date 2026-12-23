@@ -180,6 +180,9 @@ export function createRoadCovers({ THREE }, scene) {
   //   streamer.setGroundFill). Without the same lift a cover is a quarter as bright as the asphalt around it at night and reads as
   //   a black hole in the alley. The lift is scaled by the cover's own shade against the asphalt (.17, estimate), never above the road's.
   const uFill = { value: new THREE.Color(0) };
+  // Snow lying on the covers, the same amount as on the road (falling or lying, whichever is more). It packs into the low parts of the iron,
+  //   studs and frame stay dark, slots of a grate stay open. Where the ground has snow, the edge and the tactile tiles give way to it. By eye.
+  const uSnow = { value: 0 };
   function make() {
     // bollards: steel post with a domed cap and a yellow reflective band, kerb dirt at the foot (+1 draw call where there are any)
     {
@@ -202,16 +205,18 @@ export function createRoadCovers({ THREE }, scene) {
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     mat.onBeforeCompile = s => {
-      s.uniforms.uFill = uFill;
+      s.uniforms.uFill = uFill; s.uniforms.uSnow = uSnow;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvI = instanceMatrix[3].xz;\nvQ = uv;\nvK = floor(length(instanceMatrix[1].xyz) - .5);\nvS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));');
       // q: metres from the centre; iron base with a lighter worn top, darker gaps, a little rust toward the rim
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;\nuniform vec3 uFill;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying float vK;\nvarying vec2 vS;\nvarying vec2 vI;\nuniform vec3 uFill;\nuniform float uSnow;\nfloat h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }')
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 q = (vQ - .5) * vS;
+float fine = 1. - smoothstep(.006, .03, length(fwidth(q))); // taken here: WebGPU wants derivatives outside branches
 vec3 iron = vec3(.17, .165, .16), top = vec3(.33, .31, .29), gap = vec3(.03, .03, .03), rust = vec3(.32, .19, .1);
 vec3 c = iron;
 float n = h2(floor(q * 40.));
+float low = .5; // how deep this point lies: snow stays in the low parts
 if (vK < .5) {
   // 0.6 m cover in a steel frame, set in a cast collar that has sunk and cracked against the asphalt around it
   float r = length(q), ang = atan(q.y, q.x), t = h2(floor(vI * 3.1));
@@ -231,6 +236,7 @@ if (vK < .5) {
       : t < .75 ? step(.5, fract(r * 26.)) : step(.5, fract((q.x + q.y) * 11.)) * step(.5, fract((q.x - q.y) * 11.) + .25);
     pat *= 1. - step(.24, r);
     // tyres polish the raised pattern and the frame; dirt stays in the low parts and the gap
+    low = 1. - max(pat, rim);
     c = mix(iron * .8, top * 1.15, pat * .85 + rim * .6);
     c = mix(c, vec3(.03), (1. - smoothstep(.288, .295, r)) * smoothstep(.28, .288, r) * .9);
     c = mix(c, rust, smoothstep(.2, .3, r) * .35 * n * (1. - rim));
@@ -240,6 +246,7 @@ if (vK < .5) {
   vec2 a = abs(q) / (vS * .5);
   float frame = step(.84, max(a.x, a.y));
   float bar = step(.5, fract(q.x * 14.));
+  low = frame > .5 ? .6 : bar * .45;
   c = frame > .5 ? mix(iron, top, .4) : mix(gap, top * .85, bar);
   c = mix(c, rust, .25 * n * (1. - bar));
 } else if (vK > 2.5) {
@@ -259,6 +266,20 @@ if (vK < .5) {
   c = frame > .5 ? top * .9 : mix(iron, top, .3 + .35 * chk * step(max(g.x, g.y), .38));
 }
 c *= .9 + .2 * n;
+if (uSnow > .01) {
+  vec2 sp = q + fract(vI * .37) * 19.;
+  float lie = .5 * n2(sp * 4.) + .3 * n2(sp * 14.) + .2 * mix(.5, n2(sp * 70.), fine);
+  if (vK > 2.5) {
+    // tactile tiles and tar: only a few trodden spots stay clear
+    if (lie < .3 + .42 * uSnow) discard;
+  } else {
+    // the rim of the cover sinks into the snow around it
+    vec2 e = vS * .5 - abs(q);
+    float rimD = vK < .5 ? .41 - length(q) : min(e.x, e.y);
+    if (rimD < (.02 + .1 * uSnow) * smoothstep(.3, .62, lie)) discard;
+    c = mix(c, vec3(.8, .835, .89) * (.66 + .3 * lie), smoothstep(.62, .76, .8 * lie + .24 * uSnow * low + .08 * uSnow));
+  }
+}
 diffuseColor.rgb = c;
 totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));`);
     };
@@ -290,6 +311,7 @@ totalEmissiveRadiance += uFill * min(c / .17, vec3(1.));`);
   const tick = setInterval(() => {
     if (dead) return;
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
+    uSnow.value = Math.min(1, Math.max(0, g?.weather?.snow || 0, g?.weather?.snowCover || 0));
     if (sr?.mats?.road?.emissive) uFill.value.copy(sr.mats.road.emissive);
     if (!P || !sr?.roadsOfChunk || !sr.collider?.roadAt) return;
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
