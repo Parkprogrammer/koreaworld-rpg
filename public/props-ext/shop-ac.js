@@ -76,7 +76,7 @@ export function guideStrip(coll, x, z, nx, nz, most = 8) {
 //   shop-fronts.js items: t 0 with a negative depth = glass door, t 1 in phase 2 = goods on show, t 2 = tables, t 3 = delivery bike.
 //   Things that are only there by day or by night count at all hours. far = how far out that layer is laid (0: not there yet).
 export function shopStuff(g, P) {
-  const out = [], fronts = g.boards?.life, spread = L => { let m = 0; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d > m) m = d; } return m; };
+  const out = [...g.scene?.userData?.streetGoods?.by.values() || []].flat().filter(q => Math.abs(q[0] - P.x) < 220 && Math.abs(q[1] - P.z) < 220), fronts = g.boards?.life, spread = L => { let m = 0; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d > m) m = d; } return m; };
   if (!g.boards) return { out, far: Infinity, laid: () => false, none: true }; // the first seconds of a game
   if (!fronts?.items) return { out, far: 0 }; // still loading
   for (const q of fronts.items) {
@@ -111,7 +111,7 @@ export function clearOf(list, x, z, yaw, a, b) {
 //   it stands, once the shop fronts beside it are laid out.
 export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }) {
   const tiles = new Map();
-  let key = '', dead = false, owner = null, colls = [], wait = 0, open = false, fronts = null;
+  let key = '', dead = false, owner = null, colls = [], wait = 0, open = false, fronts = null, goods = 0;
   // A shop list belongs to this near building list. Never reattach a
   // pending result after the chunk has been replaced or unloaded.
   function request(st, k, tx, tz, own) {
@@ -153,6 +153,9 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
     const dark = +(sr.mats?.shop?.emissiveIntensity > .8);
     const k = [Math.round(P.x / 50), Math.round(P.z / 50), x0, x1, z0, z1, dark].join(',');
     const now = g.boards?.life?.items;
+    // a dressed street came or went (street-clear.js): everything finds its place anew
+    const v = g.scene?.userData?.streetGoods?.v || 0;
+    if (v !== goods) { goods = v; key = ''; for (const t of tiles.values()) for (const q of t.items || []) q.done = q.out = false; }
     if (k === key && !(wait && ++wait > 3) && !(open && now !== fronts)) return;
     key = k;
     wait = 0; open = false; fronts = now;

@@ -35,6 +35,7 @@ assert.ok(shopStuff({ boards: { life } }, { x: 0, z: 0 }).laid([5, 0, 5]) && !sh
 assert.equal(things.length, 2, 'the shutter box over the shop is no obstacle');
 assert.ok(!clearOf(things, 1.2, .37, 0, .48, .2) && clearOf(things, 1.5, .37, 0, .48, .2), 'bike');
 assert.ok(!clearOf(things, 3.1, .37, 0, .48, .2) && clearOf(things, 2.9, .37, 0, .48, .2), 'door');
+assert.equal(shopStuff({ boards: { life }, scene: { userData: { streetGoods: { by: new Map([['a', [[1, 1, .3, .3, 0], [900, 1, .3, .3, 0]]]]) } } } }, { x: 0, z: 0 }).out.length, 3, 'planters of a street model count, near ones only');
 assert.equal(share(0), .45); assert.equal(share(2), .3); assert.equal(share(6), 0);
 assert.ok(fs.readFileSync(new URL('../public/props-ext/sign-extras.js', import.meta.url), 'utf8').includes('acu?.dispose()'));
 
