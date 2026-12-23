@@ -480,6 +480,8 @@ export function createStreetClutter({ THREE }, scene) {
     const ex = x + ux * k * .95, ez = z + uz * k * .95; // the tyre tips
     return !blocked(coll, x + ux * k * .65, z + uz * k * .65, .4, y) && !(coll.kindAt?.(ex, ez) === 1 && coll.sidewalkAt(ex, ez, 2) <= -1e8);
   });
+  // a parked motorbike leaves the guide strip and the tiles free from tyre to tyre (keep-clear.js)
+  const onGuide = (coll, x, z, ux, uz) => [-.65, 0, .65].some(k => keep(coll).tactile(x + ux * k, z + uz * k, .3));
   // the model looks along z, half of them face the shop
   const park = (x, y, z, yaw, tint) => {
     if (bikes >= MOTO.max) return;
@@ -528,7 +530,7 @@ export function createStreetClutter({ THREE }, scene) {
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
           if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
           if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
-          if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+          if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
           if (from !== 2) used.push([wx, wz, part]);
           if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
           // local x is the scooter's length: a knocked-over one lies on its side (roll about local x, applied before the yaw)
@@ -590,7 +592,7 @@ export function createStreetClutter({ THREE }, scene) {
         const y = onWall ? t.y : !road && !blocked(coll, wx, wz, .35, t.y) ? (sw > -1e8 ? sw : t.y) : null;
         if (y == null || Math.abs(y - t.y) > .4) continue;
         if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
-        if (part === PART.moto && !fits(coll, wx, wz, y, ux, uz)) continue;
+        if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
         if (!onWall) used.push([wx, wz, part]);
         if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
         o3.position.set(wx, y - .005, wz); o3.rotation.order = 'YXZ'; o3.rotation.set(0, base + yaw, 0);

@@ -30,4 +30,21 @@ assert.equal(clear.back(100, 50, 0, -1), null, 'on the stairs');
 let asked = 0;
 const cold = keepClear({ userData: {} }, { kindAt: () => { asked++; return 1; }, warmAt: () => false });
 assert.equal(cold.back(0, 2.3, 0, -1), 0); assert.equal(asked, 0, 'never builds a cold road grid');
+
+// the goods, tables and motorbikes in front of the shops (public/props/shop-fronts.js) ask too: what stands on the strip is not drawn
+const THREE = await import('three'), { make } = await import('../public/props/shop-fronts.js');
+let rebuild = null;
+const front = make({
+  THREE, pip: () => false, hash: () => 0, run: () => {}, warm: () => {}, isBldg: () => true, groundIndex: function* () { return () => 0; }, facesFromShop: () => [], placeBoardsSteps: function* () { return []; }, lin: c => c,
+  mergeParts: () => new THREE.BoxGeometry(1, 1, 1),
+  createStreetProps: o => { rebuild = o.onRebuild; const mesh = new THREE.InstancedMesh(o.geometry, o.material, 10); mesh.setColorAt(0, new THREE.Color()); o.scene.add(mesh); return { mesh, update() {}, dispose() {} }; },
+});
+globalThis.__game = { st: { pos: { x: 0, z: 0 } } };
+const api = front.create({ scene: new THREE.Scene(), streamer: { mats: { shop: { emissiveIntensity: .04 } } }, coll: road, manifest: { chunks: {} }, shopFrontsPed: null });
+const bike = (x, z) => ({ t: 3, ph: 0, x, y: 0, z, yaw: Math.PI / 2, col: [1, 1, 1], r: 200 });
+rebuild([bike(0, STRIP[0]), bike(4, 6), bike(8, 1)]);
+assert.equal(api.meshes[3].count, 3, 'before the pavement was asked');
+api.update(.3, { x: 0, z: 0 });
+assert.equal(api.meshes[3].count, 2, 'the motorbike on the guide strip is gone');
 console.log('PASS keep-clear');
+process.exit(0);
