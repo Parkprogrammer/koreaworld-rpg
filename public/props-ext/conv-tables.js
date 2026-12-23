@@ -7,6 +7,7 @@
 //   shop point, only where 0.7 to 3.8 m in front of the wall is free ground (a walking strip stays) and not at a crossing landing (no road, building or baked solid furniture); 1 to 3 sets
 //   by how many fit. Where the pavement has a yellow guide strip the sets move in toward the wall, or stay away, to leave it open. When
 //   a set comes near the player it slides along the wall clear of shop doors, goods, bikes, boards and planters, or is left out.
+//   Where shop-fronts.js puts tables of its own out after dark, the set is there by day only.
 //   The parasols are folded in heavy rain or snow and through the months without leaves (December to early April in Seoul), when
 //   nobody sits in their shade and two stores in five have taken the set in. Season and share are estimates.
 //   Drawing: one instanced mesh (vertex colours; the instance colour tints only the canopy), +1 draw call within R.
@@ -78,10 +79,12 @@ export function createConvTables({ THREE }, scene) {
         const body = ([cx, y, cz]) => [cx, y, cz, yaw, c, { pts: new Float32Array([cx - r, cz - r, cx + r, cz - r, cx + r, cz + r, cx - r, cz + r]), x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r, top: y + .74, convTable: 1 }];
         const item = body(p);
         item.fit = (stuff, shown) => {
+          const eve = stuff.filter(q => q[5]), fixed = stuff.filter(q => !q[5]); // shop-fronts.js sets tables of its own out at night
           for (const dt of [0, .5, -.5, 1, -1, 1.5, -1.5]) {
             const q = dt ? spot(t + dt) : p;
-            if (!q || taken(shown, q) || !clearOf(stuff, q[0], q[2], face, .87, .87) || coll.hits?.({ x: q[0], z: q[2] }, .8)) continue;
+            if (!q || taken(shown, q) || !clearOf(fixed, q[0], q[2], face, .87, .87) || coll.hits?.({ x: q[0], z: q[2] }, .8)) continue;
             body(q).forEach((v, i) => { item[i] = v; });
+            item.dayOnly = !clearOf(eve, q[0], q[2], face, .87, .87);
             return true;
           }
           return false;

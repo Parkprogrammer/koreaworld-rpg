@@ -77,13 +77,13 @@ export function guideStrip(coll, x, z, nx, nz, most = 8) {
 //   Things that are only there by day or by night count at all hours. far = how far out that layer is laid (0: not there yet).
 export function shopStuff(g, P) {
   const out = [], fronts = g.boards?.life, spread = L => { let m = 0; for (const q of L) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d > m) m = d; } return m; };
-  if (!g.boards) return { out, far: Infinity, laid: () => true };
+  if (!g.boards) return { out, far: Infinity, laid: () => false, none: true }; // the first seconds of a game
   if (!fronts?.items) return { out, far: 0 }; // still loading
   for (const q of fronts.items) {
     const nx = Math.sin(q.yaw), nz = Math.cos(q.yaw);
     if (q.t === 0 && q.s?.[2] < 0) out.push([q.x + nx * .5, q.z + nz * .5, .55, .5, q.yaw]); // a metre to step out into
     else if (q.t === 1 && q.ph === 2) out.push([q.x + nx * .5, q.z + nz * .5, .72, .47, q.yaw]);
-    else if (q.t === 2) out.push([q.x, q.z, .95, .95, q.yaw]);
+    else if (q.t === 2) out.push([q.x, q.z, .95, .95, q.yaw, 1]); // stands there after dark only
     else if (q.t === 3) out.push([q.x, q.z, .4, .95, q.yaw]);
   }
   for (const q of g.boards.items || []) out.push([q.x, q.z, .36, .36, 0]);
@@ -111,7 +111,7 @@ export function clearOf(list, x, z, yaw, a, b) {
 //   it stands, once the shop fronts beside it are laid out.
 export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }) {
   const tiles = new Map();
-  let key = '', dead = false, owner = null, colls = [], wait = 0;
+  let key = '', dead = false, owner = null, colls = [], wait = 0, open = false, fronts = null;
   // A shop list belongs to this near building list. Never reattach a
   // pending result after the chunk has been replaced or unloaded.
   function request(st, k, tx, tz, own) {
@@ -150,10 +150,12 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
       const tile = tiles.get(k);
       if (tile?.rows) nearby.push(tile);
     }
-    const k = [Math.round(P.x / 50), Math.round(P.z / 50), x0, x1, z0, z1].join(',');
-    if (k === key && !(wait && ++wait > 3)) return;
+    const dark = +(sr.mats?.shop?.emissiveIntensity > .8);
+    const k = [Math.round(P.x / 50), Math.round(P.z / 50), x0, x1, z0, z1, dark].join(',');
+    const now = g.boards?.life?.items;
+    if (k === key && !(wait && ++wait > 3) && !(open && now !== fronts)) return;
     key = k;
-    wait = 0;
+    wait = 0; open = false; fronts = now;
     remove();
     owner = sr.collider;
     const visible = [], start = performance.now();
@@ -170,12 +172,15 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
         if (far2 > radius * radius || item.out) continue;
         if (item.fit && !item.done) {
           stuff ||= shopStuff(g, P);
-          if (far2 > stuff.far ** 2) { if (far2 < 1e4) wait = 1; continue; }
-          // no shop front there yet: look again for a minute, meanwhile it shows where it is; every later redraw asks again
+          if (far2 > stuff.far ** 2) { open = true; if (far2 < 1e4) wait = 1; if (item.seen) { visible.push(item); colls.push(item[item.length - 1]); } continue; }
+          // no shop front there yet: look again for a minute and whenever that layer is laid anew; meanwhile it shows where it is
           item.done = stuff.laid(item);
-          if (!item.done && (item.tries = (item.tries || 0) + 1) < 15) { wait = 1; if (item.tries < 3) continue; }
+          if (!item.done) open = true;
+          if (!item.done && !stuff.none && (item.tries = (item.tries || 0) + 1) < 15) wait = 1;
           if (!item.fit(stuff.out, visible)) { item.out = item.done; continue; }
         }
+        item.seen = true;
+        if (item.dayOnly && dark) continue;
         visible.push(item);
         colls.push(item[item.length - 1]);
       }
