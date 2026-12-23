@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats, checkManifestDoc } from '../public/contribute/asset-checks.mjs';
 import { latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 const MIN_CLEARANCE_M = 250;
@@ -81,10 +82,12 @@ for (const arch of ARCHETYPES) {
 const catalogPath = 'scripts/regional-landmarks/reusable/museums.json';
 assert.equal(existsSync(catalogPath), true, `Missing placement catalog: ${catalogPath}`);
 const catalog = readJsonChecked(catalogPath);
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.batch, 'reusable-kr-museums');
 assert.equal(catalog.reusable, true);
 assert.equal(catalog.testFile, 'tests/reusable-kr-museums.mjs');
-assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length >= 14, `Expected >= 14 sites, got ${catalog.landmarks?.length}`);
+assert.ok(Array.isArray(catalog.landmarks) && catalog.landmarks.length + own.length >= 14, `Expected >= 14 sites, got ${catalog.landmarks?.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -97,7 +100,7 @@ const isIntegrated = mergedCount > 0;
 
 // Existing landmarks outside this catalog for >= 250 m clearance checks.
 const otherExistingXZ = worldStatic.heroLandmarks
-  .filter(h => !catalogIds.has(h.id))
+  .filter(h => !catalogIds.has(h.id) && sharedOnly([{ hero: h }]).length)
   .map(h => ({ id: h.id, xz: latLonToXZ(h.lat, h.lon) }));
 
 const woljiEntry = otherExistingXZ.find(e => e.id === 'gyeongju-donggung-wolji');
@@ -169,7 +172,7 @@ for (const entry of catalog.landmarks) {
   siteXZ.push({ id, xz });
 
   // 3. If integrated into public/data/, verify registration in world-static, landmarks-meta, tree-clear, and en.json.
-  if (isIntegrated) {
+  if (isIntegrated && sharedOnly([entry]).length) {
     assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: missing in world-static.json`);
     assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
     const regMeta = metaDoc.meta.find(m => m.id === id);
