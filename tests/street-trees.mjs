@@ -99,7 +99,7 @@ close.onBeforeShadow(); const cast = close.geometry.drawRange.count; close.onAft
 assert.ok(cast > 0 && cast < close.geometry.index.count && close.geometry.drawRange.count === Infinity);
 assert.ok(close.geometry.index.array.subarray(0, cast).every(i => close.geometry.attributes.aBark.array[i]));
 assert.ok(!close.geometry.attributes.aNear);
-// Only trees in view are drawn, all of them cast a shadow, and other cameras get every tree.
+// Only trees in view are drawn, the casters come next, and other cameras get every tree.
 {
   const far = scene.getObjectByName('street-tree-gink-street'), look = (x, z) => { camera.lookAt(x, 0, z); camera.updateMatrixWorld(); render(); return [close.count, far.count]; };
   camera.position.set(15, 1.7, 0);
@@ -121,6 +121,35 @@ assert.ok(!close.geometry.attributes.aNear);
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.equal(twin.visible, false);
   pool.onBeforeRender(); assert.equal(pool.count, rows, 'another camera draws the pool itself'); pool.onAfterRender();
   scene.onBeforeRender({ drawsLists: true }, null, camera); assert.equal(twin.visible, false, 'WebGPU draws the pool itself');
+  // Casters: a tree behind the viewer still casts when the sun is behind it too, and not when its shadow falls away from the picture.
+  const sun = new THREE.DirectionalLight(), cone = new THREE.PerspectiveCamera(), shine = (x, y, z) => { sun.position.set(x, y, z); look(60, 0); };
+  sun.castShadow = true; sun.shadow.camera.layers.mask = 1 | 1 << 29; scene.add(sun);
+  let drop = () => 0; globalThis.__game.heightAt = (x, z) => drop(x, z);
+  const cast = m => { m.onBeforeShadow(); const n = m.count; m.onAfterShadow(); return n; };
+  for (const im of root.children) { let full; im.castShadow = true; im.onBeforeShadow = () => { full = im.count; im.count = 4; }; im.onAfterShadow = () => { im.count = full; }; }
+  camera.position.set(15, 1.7, 0);
+  shine(100, 100, 0); const shade = slot => scene.getObjectByName('street-tree-shade-' + slot);
+  assert.deepEqual([cast(close), cast(far)], [1, 2], 'shadows of the trees behind fall away from the picture');
+  assert.deepEqual([shade('ginkC').count, shade('ginkT').count, cast(pool), pool.count], [3, 3, 0, 6], 'the pool casts through its twin');
+  assert.equal(shade('ginkC').layers.mask, 1 << 29, 'on the layer of the sun alone');
+  assert.deepEqual([...Array(3)].map((_, i) => shade('ginkC').instanceMatrix.array[i * 16 + 12]), [30, 59, 61]);
+  shine(-100, 100, 0); assert.deepEqual([close.count, cast(close), shade('ginkC').count], [1, 3, 4], 'they fall into it');
+  assert.deepEqual(held(), both, 'no tree lost or doubled');
+  // A tree 17 m behind the viewer: its shadow ends short of the picture at a high sun, on a hillside that drops away it runs on.
+  camera.position.set(47, 1.7, 0); shine(-10, 100, 0); assert.equal(shade('ginkC').count, 2);
+  drop = x => -2 * x; shine(-10, 100, 1); assert.equal(shade('ginkC').count, 3);
+  drop = () => 0; camera.position.set(15, 1.7, 0); shine(-100, 100, 0);
+  // A low sun reaches further than the ground is followed: everything on its side stays.
+  shine(-100, 5, 0); assert.deepEqual([cast(close), shade('ginkC').count], [3, 4]);
+  // At rest nothing is written; a turned sun is followed.
+  shine(100, 100, 0); const sent = shade('ginkC').instanceMatrix.version; render(); assert.equal(shade('ginkC').instanceMatrix.version, sent);
+  // A mirror that borrows the map of the last picture gets it with every tree, and so do other cameras and WebGPU.
+  scene.onBeforeRender({ shadowMap: { autoUpdate: false } }, null, cone); render(); assert.deepEqual([cast(close), cast(pool), shade('ginkC').visible], [3, 4, false]);
+  const clock = performance.now; performance.now = () => clock.call(performance) + 5000; render(); assert.deepEqual([cast(close), cast(pool)], [1, 0]);
+  scene.onBeforeRender(null, null, cone); assert.deepEqual([cast(close), cast(pool)], [3, 4]);
+  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.deepEqual([cast(close), cast(pool)], [3, 4]);
+  sun.shadow.camera.layers.mask = 1; render(); assert.deepEqual([cast(close), cast(pool)], [3, 4], 'no layer for the twin, so the pool casts');
+  sun.shadow.camera.layers.mask = 1 | 1 << 29; delete performance.now;
   camera.position.set(0, 0, 0); look(60, 0);
 }
 // A knocked-down tree: the pool rewrites its row, the detailed tree follows in the same frame.
