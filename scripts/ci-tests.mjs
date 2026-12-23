@@ -413,6 +413,8 @@ const owners = [
   [/^src\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
   [/^public\/app-ext\/fountains\.js$/, ['webgpu-parity']],
   [/^(?:src\/landmarks\/index\.js|public\/(?:app-ext\/fountains\.js|models\/heroes\/(?:gwanghwamun-(?:square|statues)|cheonggye-plaza)\.glb))$/, ['fountains', 'gwanghwamun-square', 'cheonggye-falls']],
+  [/^(?:src\/landmarks\/heroes\/seokjojeon\.js|public\/(?:app-ext\/(?:rooftops|zones)\.js|props\/civic-squares\.js|palaces\/grounds\.js|models\/heroes\/(?:seoul-(?:plaza|arts-center)|shared-kr-cityhall-province)\.glb))$/, ['fountains']],
+  [/^public\/app-ext\/fountains\.js$/, ['facility-props', 'regional-gwangju-square', 'palace-grounds']],
   [/^(?:src\/landmarks\/(?:index|palace-detail)\.js|tests\/helpers\/landmark-meshes\.mjs)$/, ['landmark-disposal']],
   [/^(?:scripts\/(?:gen-boramae-park|lib\/(?:boramae-(?:park|north|south|hall|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:omni|twin-wings|construction-hall|arch|park-square)\.glb)$/, ['boramae-park']],
   [/^(?:scripts\/(?:gen-boramae-east|lib\/(?:boramae-(?:east|east-roofs|oval|roofs|lobby)|saemunan-glass|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/boramae-(?:academy|oval|terrace)\.glb)$/, ['boramae-east']],
