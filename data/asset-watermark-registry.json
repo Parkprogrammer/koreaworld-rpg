@@ -51913,7 +51913,7 @@
     {
       "path": "models/villa-stair-entry-far.glb",
       "watermarkId": "models/villa-stair-entry-far.glb",
-      "sha256": "29a3fae74ada6890630601828c34521f3e27ac0a3bde83614e4e5d364710ab37",
+      "sha256": "ea4956cf63475d4f0e0664eebe8738e000811717c56c41f637406e2a67e877e6",
       "bytes": 9440,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -51928,17 +51928,17 @@
     {
       "path": "models/villa-stair-entry-hi.glb",
       "watermarkId": "models/villa-stair-entry-hi.glb",
-      "sha256": "dc157ed8e50b2e31d579f79cecba4b6fe7771b6d3290c5a5dffd02af0f43e550",
-      "bytes": 77704,
+      "sha256": "45e416fedb77417f47e31d79f55565fe019f58d3cacec5d3f024968716256f7b",
+      "bytes": 77004,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 1521,
-      "matchedBits": 1521,
+      "geomBits": 1501,
+      "matchedBits": 1501,
       "matchRate": 1,
-      "zScore": 39,
-      "tris": 1160
+      "zScore": 38.7427,
+      "tris": 1150
     },
     {
       "path": "models/villa-stair-entry-illustrative-folded-canopy.glb",
@@ -51958,17 +51958,17 @@
     {
       "path": "models/villa-stair-entry.glb",
       "watermarkId": "models/villa-stair-entry.glb",
-      "sha256": "401e56e929a908fbe7781bf105d94a1f15e84e6fe92cff1064e09228c3df388a",
-      "bytes": 29600,
+      "sha256": "41e5700b2baf8875d99dd3403a4c850f304785bd17873cd7025e8ee52e1e9648",
+      "bytes": 28900,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 514,
-      "matchedBits": 514,
+      "geomBits": 494,
+      "matchedBits": 494,
       "matchRate": 1,
-      "zScore": 22.6716,
-      "tris": 408
+      "zScore": 22.2261,
+      "tris": 398
     },
     {
       "path": "models/wall-ac-unit-far.glb",
