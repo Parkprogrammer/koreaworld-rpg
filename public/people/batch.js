@@ -36,11 +36,13 @@ export function instancedDraws(renderer) {
 // A buffer that lives on the graphics chip alone. three takes it as it is; pieces are written straight into it.
 // They go through COPY_WRITE_BUFFER, a binding that belongs to no vertex array. Only the first binding of an index buffer has to be
 // its own kind, or the browser refuses it as an index for ever; that one is made with no vertex array in the way.
-const TYPES = { Float32Array: 0x1406, Int8Array: 0x1400, Uint8Array: 0x1401, Int16Array: 0x1402, Uint16Array: 0x1403, Uint32Array: 0x1405 }, WRITE = 0x8F37, OFTEN = 0x88E8, INDEX = 0x8893, ARRAYS = 0x85B5;
+const TYPES = { Float32Array: 0x1406, Int8Array: 0x1400, Uint8Array: 0x1401, Int16Array: 0x1402, Uint16Array: 0x1403, Uint32Array: 0x1405 }, READ = 0x8F36, WRITE = 0x8F37, OFTEN = 0x88E8, INDEX = 0x8893, ARRAYS = 0x85B5;
 export function chipBuffer(gl, T, count, itemSize, normalized, index = false) {
   const a = { isGLBufferAttribute: true, name: '', buffer: null, type: TYPES[T.name], elementSize: T.BYTES_PER_ELEMENT, itemSize, count, normalized, version: 0, gpuType: FLOAT,
     make() { a.buffer = gl.createBuffer(); if (index) { const was = gl.getParameter(ARRAYS); gl.bindVertexArray(null); gl.bindBuffer(INDEX, a.buffer); gl.bindBuffer(INDEX, null); gl.bindVertexArray(was); } gl.bindBuffer(WRITE, a.buffer); gl.bufferData(WRITE, count * itemSize * a.elementSize, OFTEN); gl.bindBuffer(WRITE, null); a.version++; },
     write(from, at) { if (from.constructor !== T) from = new T(from); gl.bindBuffer(WRITE, a.buffer); gl.bufferSubData(WRITE, at * a.elementSize, from); gl.bindBuffer(WRITE, null); },
+    // everything a smaller one holds, copied on the chip
+    take(from) { gl.bindBuffer(READ, from.buffer); gl.bindBuffer(WRITE, a.buffer); gl.copyBufferSubData(READ, WRITE, 0, 0, from.count * itemSize * a.elementSize); gl.bindBuffer(READ, null); gl.bindBuffer(WRITE, null); },
     free() { gl.deleteBuffer(a.buffer); } };
   a.make(); return a;
 }
@@ -53,11 +55,13 @@ function rendererBuffer(THREE, renderer, T, count, itemSize, normalized, index =
 // One vertex and index store with a free list. It is a plain mesh that tells the renderer it is a batched one.
 // make(kind of array, how many, numbers in each, normalized, index): gives buffers that live on the graphics chip only, which saves a
 // second copy of the same size in script memory. After a lost context such a store is empty (empty()), and whoever put something in
-// has to bring it again. Without make three keeps the copy. warm: draw nothing once, see show().
+// has to bring it again. Without make three keeps the copy. Buffers of the chip start small and grow up to the full size when somebody
+// needs the room (grow()), because the full size is what the worst crowd needs. warm: draw nothing once, see show().
+const FIRST = 1 / 8, MORE = 1 / 8; // of the full size: how a store starts, and the least it grows by
 export class Store {
   constructor(THREE, format, vertices, indices, draws, material, { geometry, make, warm = false } = {}) {
-    this.size = { v: vertices, i: indices }; this.free = { v: [[0, vertices]], i: [[0, indices]] }; const g = this.geometry = geometry || new THREE.BufferGeometry(); this.chip = make && !geometry ? [] : null;
-    if (this.chip) { const own = (T, n, count, norm, index) => { const a = make(T, count, n, !!norm, index); this.chip.push(a); return a; }; for (const [k, [T, n, norm]] of Object.entries(format)) g.setAttribute(k, own(T, n, vertices, norm)); g.setIndex(own(Uint32Array, 1, indices, false, true)); g.boundingSphere = new THREE.Sphere(); }
+    const g = this.geometry = geometry || new THREE.BufferGeometry(); this.chip = make && !geometry ? [] : null; this.size = { v: vertices, i: indices }; this.room = this.chip ? { v: Math.ceil(vertices * FIRST), i: Math.ceil(indices * FIRST) } : { ...this.size }; this.free = { v: [[0, this.room.v]], i: [[0, this.room.i]] };
+    if (this.chip) { const own = this.own = (T, n, count, norm, index) => { const a = make(T, count, n, !!norm, index); this.chip.push(a); return a; }; for (const [k, [T, n, norm]] of Object.entries(format)) g.setAttribute(k, own(T, n, this.room.v, norm)); g.setIndex(own(Uint32Array, 1, this.room.i, false, true)); g.boundingSphere = new THREE.Sphere(); }
     else if (!geometry) { for (const [k, [T, n, norm]] of Object.entries(format)) { const a = new THREE.BufferAttribute(new T(vertices * n), n, !!norm); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1)); }
     const m = this.mesh = new THREE.Mesh(g, material), side = Math.ceil(Math.sqrt(draws));
     Object.assign(m, { isBatchedMesh: true, frustumCulled: false, receiveShadow: true, raycast() {}, _multiDrawCounts: new Int32Array(draws), _multiDrawStarts: new Int32Array(draws), _multiDrawCount: 0, _colorsTexture: null,
@@ -66,16 +70,25 @@ export class Store {
   }
   static grab(list, n) { for (let k = 0; k < list.length; k++) { const f = list[k]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) list.splice(k, 1); return at; } return -1; }
   static give(list, at, n) { let k = 0; while (k < list.length && list[k][0] < at) k++; list.splice(k, 0, [at, n]); if (list[k + 1] && at + n === list[k + 1][0]) { list[k][1] += list[k + 1][1]; list.splice(k + 1, 1); } if (k && list[k - 1][0] + list[k - 1][1] === at) { list[k - 1][1] += list[k][1]; list.splice(k, 1); } }
-  // null when the store is full: that person then keeps the lighter shape
-  put(a) {
-    const nv = a.position.length / 3, ni = a.index.length, v = Store.grab(this.free.v, nv); if (v < 0) return null; const i = Store.grab(this.free.i, ni); if (i < 0) { Store.give(this.free.v, v, nv); return null; }
+  // Larger buffers, one after the other, so that at most one of them is there twice. A new attribute each time: that is how three
+  // notices. Nothing moves, so ranges stay good. k: 'v' or 'i'
+  grow(k, need) {
+    const had = this.room[k], last = this.free[k].at(-1), tail = last && last[0] + last[1] === had ? last[1] : 0, room = Math.min(this.size[k], had + Math.max(need - tail, Math.ceil(this.size[k] * MORE), had >> 2)); if (!this.chip || had - tail + need > this.size[k]) return false;
+    const g = this.geometry, larger = (old, T, n, norm, index) => { this.chip.splice(this.chip.indexOf(old), 1); const a = this.own(T, n, room, norm, index); a.take(old); old.free(); return a; };
+    if (k === 'i') g.setIndex(larger(g.index, Uint32Array, 1, false, true)); else for (const [name, [T, n, norm]] of Object.entries(this.format)) g.setAttribute(name, larger(g.attributes[name], T, n, norm));
+    this.room[k] = room; Store.give(this.free[k], had, room - had); return true;
+  }
+  grab(k, n, grow) { const at = Store.grab(this.free[k], n); return at < 0 && grow && this.grow(k, n) ? Store.grab(this.free[k], n) : at; }
+  // null when the store is full: that person then keeps the lighter shape. grow: false leaves the buffers as large as they are
+  put(a, grow = true) {
+    const nv = a.position.length / 3, ni = a.index.length, v = this.grab('v', nv, grow); if (v < 0) return null; const i = this.grab('i', ni, grow); if (i < 0) { Store.give(this.free.v, v, nv); return null; }
     for (const k of this.names) { const t = this.geometry.attributes[k], from = a[RENAME[k] || k], w = t.itemSize; if (this.chip) { t.write(from, v * w); continue; } t.array.set(from, v * w); t.addUpdateRange(v * w, nv * w); t.needsUpdate = true; }
     const x = this.geometry.index, to = this.chip ? new Uint32Array(ni) : x.array, o = this.chip ? 0 : i; for (let k = 0; k < ni; k++) to[o + k] = a.index[k] + v; if (this.chip) x.write(to, i); else { x.addUpdateRange(i, ni); x.needsUpdate = true; }
     return a.solid < ni ? { v, nv, i, ni, solid: a.solid, soft: { i: i + a.solid, ni: ni - a.solid } } : { v, nv, i, ni }; // hair up close: solid strips first, then what the blended pass draws
   }
   drop(r) { this.freed++; Store.give(this.free.v, r.v, r.nv); Store.give(this.free.i, r.i, r.ni); }
   // new buffers after a lost context; every range handed out before is void
-  empty() { if (!this.chip) return false; this.chip.forEach(a => a.make()); this.free = { v: [[0, this.size.v]], i: [[0, this.size.i]] }; this.freed++; return true; }
+  empty() { if (!this.chip) return false; this.chip.forEach(a => a.make()); this.free = { v: [[0, this.room.v]], i: [[0, this.room.i]] }; this.freed++; return true; }
   // list: [range, number, range, number, ...]; the number reaches the shader as `who`
   // many: [range, first number, how many, ...], people of one shape with numbers in a row
   show(list, n = list.length, many = null) {

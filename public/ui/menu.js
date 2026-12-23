@@ -63,6 +63,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       return () => { if (env.quality === to && !s.q) env.setQuality(was); }; // not automatic: its resolution comes back too
     },
   } });
+  if (globalThis.__koopLeaner) toast('📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)');
   // The guard judges the typical frame of each second (median gap and work), so a few loading or streaming
   // hitches do not count as a slow device. Those have their own fixes (zero-hitch, sliced jobs).
   const choice = graphicsChoice(), gaps = [], works = [], med = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 0;
@@ -423,7 +424,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       return;
     }
     if (d.g) { s[d.g] = s[d.g] ? 0 : 1; save(); apply(); return render(); }
-    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') env.setQuality(d.v || defaultQuality); apply(); return render(); }
+    if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
     if (d.rn) {
       const q = s.places[+d.rn], inp = D.createElement('input'); inp.className = 'ui-in'; inp.value = q.n; inp.maxLength = 30;
       b.parentElement.firstElementChild.replaceWith(inp); inp.focus(); inp.select();

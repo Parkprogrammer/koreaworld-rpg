@@ -31,6 +31,14 @@ import {
   loadKoreanAnchorsStrict,
 } from './korean-calibrator.mjs';
 import { runCounterfactualExperiment } from './experiment-runner.mjs';
+import {
+  loadDemographyData,
+  initDemographyState,
+  stepDemographyWeek,
+  summarizeDemography,
+  serializeDemographyState,
+  restoreDemographyState,
+} from './demography-live.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
 
@@ -153,6 +161,7 @@ export function loadDefaultMacroData(root = REPO_ROOT) {
     natEcon: readJson(path.join(root, 'public/data/economy/national.json')),
     seoulGov: readJson(path.join(root, 'public/data/gov/seoul-gov.json')),
     koreaGov: readJson(path.join(root, 'public/data/gov/korea-gov.json')),
+    demographyData: loadDemographyData(root),
   };
   if (root === REPO_ROOT) cachedDefaultData = data;
   return data;
@@ -536,6 +545,7 @@ export class MacroEngine {
     this.natEcon = data.natEcon;
     this.seoulGov = data.seoulGov;
     this.koreaGov = data.koreaGov;
+    this.demographyData = data.demographyData || loadDemographyData(options.root || REPO_ROOT);
 
     this.seed = options.seed ?? DEFAULT_SEED;
     this.week = 0;
@@ -543,6 +553,7 @@ export class MacroEngine {
 
     this.seoulEconState = econ.initState(this.seoulEcon);
     this.natEconState = econ.initState(this.natEcon);
+    this.demographyState = initDemographyState(this.demographyData);
 
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, options.seoulPolicy || {});
     this.nationPolicy = govNation.normNation(options.nationPolicy || {});
@@ -1445,6 +1456,20 @@ export class MacroEngine {
     const natEvents = econ.weekEvents(this.natEcon, this.natEconState, this.gameDay);
 
     this._reevaluateGovernance();
+    const curSeoulInd = econ.indicators(this.seoulEcon, this.seoulEconState);
+    const curNatInd = econ.indicators(this.natEcon, this.natEconState);
+    stepDemographyWeek(this.demographyState, {
+      nationPolicy: this.nationPolicy,
+      seoulPolicy: this.seoulPolicy,
+      macro: {
+        cpiYoY: curNatInd.cpiYoY,
+        unemployment: curNatInd.unemployment,
+        rentIdx: curNatInd.rentIdx,
+        seoulRentIdx: curSeoulInd.rentIdx,
+        sidoJobsChangePct: this._sidoJobsChangePct(),
+      },
+      activeShocks: this._activeShocks(),
+    });
     this._updateOpinion(3);
     this._emitWeeklyNews(prevCityInd, prevNatInd, prevCitySat, prevNatSat, seoulEvents, natEvents);
   }
@@ -1682,6 +1707,7 @@ export class MacroEngine {
       .sort((a, b) => a.sat - b.sat || b.maxLoad - a.maxLoad || a.code.localeCompare(b.code))
       .slice(0, 5);
 
+    const demo = this.getDemographySnapshot();
     return {
       name: this.seoulGov.city?.name || '서울특별시',
       week: this.week,
@@ -1714,6 +1740,13 @@ export class MacroEngine {
         },
         topComplaint,
         complaints: complaints.slice(0, 5),
+      },
+      demography: {
+        seoulTfr: demo.seoulTfr,
+        nationalTfr: demo.nationalTfr,
+        age65SharePct: demo.age65SharePct,
+        youthRetentionIndex: demo.youthRetentionIndex,
+        estimated: true,
       },
       topStressedGu,
       districts,
@@ -1754,6 +1787,7 @@ export class MacroEngine {
       };
     });
 
+    const demo = this.getDemographySnapshot();
     return {
       name: this.koreaGov.nation?.name || '대한민국',
       week: this.week,
@@ -1783,6 +1817,17 @@ export class MacroEngine {
         },
         topComplaint: topComplaints[0] || null,
         topComplaints: topComplaints.slice(0, 5),
+      },
+      demography: {
+        nationalTfr: demo.nationalTfr,
+        seoulTfr: demo.seoulTfr,
+        age65SharePct: demo.age65SharePct,
+        sigunguAge65SharePct: demo.sigunguAge65SharePct,
+        youthRetentionIndex: demo.youthRetentionIndex,
+        extinctionRiskUnits: demo.extinctionRisk.riskUnits,
+        highRiskUnits: demo.extinctionRisk.highRiskUnits,
+        meanRiskIndex: demo.extinctionRisk.meanRiskIndex,
+        estimated: true,
       },
       sido,
       policy: exposeNationPolicy(this.nationPolicy),
@@ -1833,6 +1878,7 @@ export class MacroEngine {
       : `National CPI y/y ${natInd.cpiYoY.toFixed(1)}%, unemployment ${natInd.unemployment.toFixed(1)}%, Seoul satisfaction ${this.seoulGovEval.city.sat.toFixed(1)}.`;
 
     const effEcon = this._effectiveEconPolicy('nation');
+    const demo = this.getDemographySnapshot();
 
     return {
       gameDay: this.gameDay,
@@ -1848,6 +1894,13 @@ export class MacroEngine {
         unemployment: r2(natInd.unemployment),
         seoulSat: this.seoulGovEval.city.sat,
         nationSat: this.nationGovEval.nation.sat,
+        demography: {
+          nationalTfr: demo.nationalTfr,
+          seoulTfr: demo.seoulTfr,
+          age65SharePct: demo.age65SharePct,
+          extinctionRiskUnits: demo.extinctionRisk.riskUnits,
+          highRiskUnits: demo.extinctionRisk.highRiskUnits,
+        },
         activePolicies: {
           seoul: {
             wfh: r3(this.seoulPolicy.wfh),
@@ -1873,6 +1926,10 @@ export class MacroEngine {
     };
   }
 
+  getDemographySnapshot() {
+    return summarizeDemography(this.demographyState);
+  }
+
   getNews(limit = 20) {
     const n = Math.floor(clamp(finiteOr(limit, 20), 1, MAX_NEWS));
     return this.news.slice(-n).reverse().map(item => ({ ...item }));
@@ -1896,6 +1953,7 @@ export class MacroEngine {
       clock: { gameDay: this.gameDay, week: this.week },
       city: this.getCitySnapshot(),
       nation: this.getNationSnapshot(),
+      demography: this.getDemographySnapshot(),
       opinion: {
         support: { ...this.opinion.support },
         mean: { ...this.opinion.mean },
@@ -1932,6 +1990,7 @@ export class MacroEngine {
       gameDay: this.gameDay,
       seoulEconState: serializeEconState(this.seoulEconState),
       natEconState: serializeEconState(this.natEconState),
+      demographyState: serializeDemographyState(this.demographyState),
       seoulPolicy: { ...this.seoulPolicy, share: { ...this.seoulPolicy.share } },
       nationPolicy: { ...this.nationPolicy, share: { ...this.nationPolicy.share } },
       econPolicy: { ...this.econPolicy },
@@ -2051,6 +2110,10 @@ export class MacroEngine {
         ledger: [],
       };
     }
+
+    this.demographyState = data.demographyState
+      ? restoreDemographyState(data.demographyState, this.demographyData)
+      : initDemographyState(this.demographyData);
 
     this._reevaluateGovernance();
     this.opinion = this._summarizeOpinion();
@@ -2207,6 +2270,7 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/state') return send(res, 200, engine.getState());
         if (pathname === '/city') return send(res, 200, engine.getCitySnapshot());
         if (pathname === '/nation') return send(res, 200, engine.getNationSnapshot());
+        if (pathname === '/demography') return send(res, 200, engine.getDemographySnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
         if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
         if (pathname === '/news') {
