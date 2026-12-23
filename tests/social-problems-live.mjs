@@ -653,6 +653,48 @@ async function run() {
     `vulnerabilityIndex out of [0, 100]: ${snapExtremeShare.vulnerabilityIndex}`,
   );
 
+  // 17. Getter TOCTOU and sparse array hardening in restoreSocialProblemsState
+  const toctouSer = JSON.parse(JSON.stringify(baseSer));
+  let spWeekReads = 0;
+  Object.defineProperty(toctouSer, 'week', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      spWeekReads += 1;
+      return spWeekReads === 1 ? 4 : -99;
+    },
+  });
+  let spCprReads = 0;
+  Object.defineProperty(toctouSer, 'bystanderCpr', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      spCprReads += 1;
+      return spCprReads === 1 ? 0.42 : Number.NaN;
+    },
+  });
+  let spCellReads = 0;
+  Object.defineProperty(toctouSer.gu[0], 0, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      spCellReads += 1;
+      return spCellReads === 1 ? 4.5 : Number.NaN;
+    },
+  });
+  const toctouRestored = restoreSocialProblemsState(toctouSer, data);
+  assert.equal(spWeekReads, 1, 'restoreSocialProblemsState must read raw.week exactly once');
+  assert.equal(spCprReads, 1, 'restoreSocialProblemsState must read raw.bystanderCpr exactly once');
+  assert.equal(spCellReads, 1, 'restoreSocialProblemsState must read raw.gu[0][0] exactly once');
+  assert.equal(toctouRestored.week, 4);
+  assert.equal(toctouRestored.bystanderCpr, 0.42);
+  assert.equal(toctouRestored.gu[0].emsArr, 4.5);
+
+  const sparseSer = JSON.parse(JSON.stringify(baseSer));
+  delete sparseSer.gu[3];
+  const sparseRestored = restoreSocialProblemsState(sparseSer, data);
+  assert.equal(sparseRestored.week, 0, 'sparse raw.gu must fall back cleanly to week-0 fresh state');
+
   console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, regional shock isolation, hardening, HTTP 200/401)');
 }
 

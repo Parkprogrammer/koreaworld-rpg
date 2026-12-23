@@ -796,6 +796,85 @@ await test('calibration summary, HTTP /calibration, extreme targets/VAT, sparse 
   assert.equal(Object.is(stAfterNegZero.gameDay, 0), true, 'getState().gameDay must not leak -0');
   assert.equal(Object.is(stAfterNegZero.city.economy.week, 0), true, 'city.economy.week must not leak -0');
   assert.equal(Object.is(stAfterNegZero.nation.economy.week, 0), true, 'nation.economy.week must not leak -0');
+
+  // Iter 6 Fix 1: Getter TOCTOU traps in restoreEconState and importCheckpoint must read each property/element ONCE
+  const engToctou = new MacroEngine({ seed: 2026 });
+  engToctou.stepWeek(2);
+  const ckElemTrap = engToctou.exportCheckpoint();
+  let elemReads = 0;
+  Object.defineProperty(ckElemTrap.seoulEconState.E, 0, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      elemReads += 1;
+      return elemReads === 1 ? 100 : Number.NaN;
+    },
+  });
+  assert.equal(engToctou.importCheckpoint(ckElemTrap), true);
+  assert.equal(elemReads, 1, 'restoreEconState must read E[0] exactly once');
+  assert.equal(engToctou.seoulEconState.E[0], 100);
+  assert.ok(Number.isFinite(engToctou.getState().city.economy.employment));
+
+  const ckPropTrap = engToctou.exportCheckpoint();
+  const validE = ckPropTrap.seoulEconState.E.slice();
+  const nanE = new Array(validE.length).fill(Number.NaN);
+  let propReads = 0;
+  Object.defineProperty(ckPropTrap.seoulEconState, 'E', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      propReads += 1;
+      return propReads === 1 ? validE : nanE;
+    },
+  });
+  let seoulWeekReads = 0;
+  Object.defineProperty(ckPropTrap.seoulEconState, 'week', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      seoulWeekReads += 1;
+      return seoulWeekReads === 1 ? 2 : Number.NaN;
+    },
+  });
+  let topWeekReads = 0;
+  Object.defineProperty(ckPropTrap, 'week', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      topWeekReads += 1;
+      return topWeekReads === 1 ? 2 : -99;
+    },
+  });
+  let topDayReads = 0;
+  Object.defineProperty(ckPropTrap, 'gameDay', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      topDayReads += 1;
+      return topDayReads === 1 ? 14 : -99;
+    },
+  });
+  assert.equal(engToctou.importCheckpoint(ckPropTrap), true);
+  assert.equal(propReads, 1, 'restoreEconState must read raw.E exactly once');
+  assert.equal(seoulWeekReads, 1, 'restoreEconState must read raw.week exactly once');
+  assert.equal(topWeekReads, 1, 'importCheckpoint must read data.week exactly once');
+  assert.equal(topDayReads, 1, 'importCheckpoint must read data.gameDay exactly once');
+  assert.equal(engToctou.week, 2);
+  assert.equal(engToctou.gameDay, 14);
+  assert.equal(engToctou.seoulEconState.week, 2);
+  assert.ok(Number.isFinite(engToctou.seoulEconState.E[0]));
+
+  // Iter 6 Fix 6: computePostStratWeights must filter forbidden prototype keys and use null-proto accumulators
+  const hostileObs = JSON.parse('{"__proto__": 10, "constructor": 0, "toString": 5, "a": 5}');
+  const hostileTgt = JSON.parse('{"__proto__": 0.5, "constructor": 0.5, "a": 1}');
+  const psRes = computePostStratWeights(hostileObs, hostileTgt);
+  assert.equal(psRes.weightedMean, 1);
+  assert.equal(psRes.weights.a, 1);
+  for (const fk of ['__proto__', 'constructor', 'toString', 'prototype', 'valueOf', 'hasOwnProperty']) {
+    assert.equal(Object.hasOwn(psRes.weights, fk), false, `weights must not contain ${fk}`);
+    assert.equal(Object.hasOwn(psRes.observedShares, fk), false, `observedShares must not contain ${fk}`);
+    assert.equal(Object.hasOwn(psRes.targetShares, fk), false, `targetShares must not contain ${fk}`);
+  }
 });
 
 // 6. Punctuation hygiene check across all 4 owned files and live JSON outputs

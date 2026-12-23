@@ -486,6 +486,77 @@ await test('HTTP bearer and query token authentication', async () => {
   }
 });
 
+// 9b. Regression tests: POST /micro extreme activity clamping (1e308) and exact Seoul 25-gu shock matching
+await test('POST /micro clamps 1e308 activities and POST /shock isolates Daegu and non-Seoul gu districts from Seoul', async () => {
+  const eng = new MacroEngine({ seed: 2026 });
+  const srv = await serveMacro(eng, { host: '127.0.0.1', port: 0, checkpointEveryS: 0 });
+  const base = `http://127.0.0.1:${srv.port}`;
+
+  try {
+    // 1. POST /micro with 1e308 activity must stay finite and clamped (never Infinity or JSON null)
+    const rMicro = await httpJson(`${base}/micro`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ activities: { work: 1e308, rest: 12.34567 } }),
+    });
+    assert.equal(rMicro.status, 200);
+    assert.equal(rMicro.json.ok, true);
+    assert.equal(typeof rMicro.json.micro.activities.work, 'number');
+    assert.ok(Number.isFinite(rMicro.json.micro.activities.work), 'micro.activities.work must be finite');
+    assert.equal(rMicro.json.micro.activities.work, 1e9);
+    assert.equal(rMicro.json.micro.activities.rest, 12.3457);
+    assert.equal(Number.isFinite(eng.micro.activities.work), true);
+
+    const rState = await httpJson(`${base}/state`);
+    assert.equal(rState.status, 200);
+    assert.equal(rState.json.micro.activities.work, 1e9);
+
+    // 2. Non-Seoul shocks ending in '구' (대구, 해운대구, 수성구, 부산/중구, 부산/강서구) must NOT match Seoul
+    for (const nonSeoul of ['대구', '해운대구', '수성구', '부산/중구', '부산/강서구', '서울/']) {
+      const rShock = await httpJson(`${base}/shock`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'heatwave', region: nonSeoul, severity: 1.0, durationDays: 14 }),
+      });
+      assert.equal(rShock.status, 200);
+      assert.equal(rShock.json.ok, true);
+    }
+
+    const rCity = await httpJson(`${base}/city`);
+    assert.equal(rCity.status, 200);
+    assert.equal(rCity.json.activeShocks.length, 0, 'Daegu and non-Seoul gu shocks must never appear in city.activeShocks');
+
+    const rCal = await httpJson(`${base}/calibrate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(rCal.status, 200);
+    assert.equal(rCal.json.city.shockDampened, false, 'non-Seoul shocks must not dampen Seoul calibration');
+    assert.equal(rCal.json.nation.shockDampened, true, 'Daegu shock must still be active at nation scope');
+
+    // Genuine Seoul gu shock (including trimmed 서울/ prefix) must match Seoul
+    const rSeoulGu = await httpJson(`${base}/shock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'heatwave', region: '  서울/ 강남구  ', severity: 0.9, durationDays: 14 }),
+    });
+    assert.equal(rSeoulGu.status, 200);
+    const rCityAfter = await httpJson(`${base}/city`);
+    assert.equal(rCityAfter.status, 200);
+    assert.equal(rCityAfter.json.activeShocks.length, 1, '서울/강남구 must match Seoul');
+    const rCalAfter = await httpJson(`${base}/calibrate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(rCalAfter.status, 200);
+    assert.equal(rCalAfter.json.city.shockDampened, true, '서울/강남구 shock must dampen Seoul calibration');
+  } finally {
+    await srv.close();
+  }
+});
+
 // 10. Punctuation hygiene check (zero U+2014, U+2013, U+00B7 in both files and live JSON outputs)
 await test('zero banned punctuation (U+2014, U+2013, U+00B7) in files and outputs', () => {
   const banned = [0x2014, 0x2013, 0x00b7].map(c => String.fromCharCode(c));

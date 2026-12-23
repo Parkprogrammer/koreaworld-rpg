@@ -40,6 +40,7 @@ import {
   restoreDemographyState,
 } from './demography-live.mjs';
 import {
+  SEOUL_GU_NAMES,
   loadSocialProblemsData,
   initSocialProblemsState,
   stepSocialProblemsWeek,
@@ -173,16 +174,27 @@ function sanitizeSeed(rawSeed, fallback) {
   return fallback;
 }
 
+function roundScale(v, scale) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  const scaled = v * scale;
+  if (!Number.isFinite(scaled)) return cleanZero(v);
+  return cleanZero(Math.round(scaled) / scale);
+}
+
 function r1(v) {
-  return cleanZero(Math.round(v * 10) / 10);
+  return roundScale(v, 10);
 }
 
 function r2(v) {
-  return cleanZero(Math.round(v * 100) / 100);
+  return roundScale(v, 100);
 }
 
 function r3(v) {
-  return cleanZero(Math.round(v * 1000) / 1000);
+  return roundScale(v, 1000);
+}
+
+function r4(v) {
+  return roundScale(v, 10000);
 }
 
 function readJson(filePath) {
@@ -458,12 +470,15 @@ function sanitizeMicro(prev, raw) {
       }
     : defaultMicro();
   if (!raw || typeof raw !== 'object') return base;
-  const rawDay = raw.gameDay !== undefined ? raw.gameDay : raw.clock?.day;
+  const rawClock = raw.clock && typeof raw.clock === 'object' ? raw.clock : null;
+  const rawGameDay = raw.gameDay;
+  const rawDay = rawGameDay !== undefined ? rawGameDay : rawClock?.day;
   const dayNum = safeNum(rawDay);
   if (Number.isFinite(dayNum)) {
     base.gameDay = cleanZero(Math.max(0, Math.floor(dayNum)));
   }
-  const rawHour = raw.hour !== undefined ? raw.hour : raw.clock?.hour;
+  const rawHourVal = raw.hour;
+  const rawHour = rawHourVal !== undefined ? rawHourVal : rawClock?.hour;
   const hourNum = safeNum(rawHour);
   if (Number.isFinite(hourNum)) {
     base.hour = r2(clamp(hourNum, 0, 24));
@@ -476,22 +491,24 @@ function sanitizeMicro(prev, raw) {
   if (Number.isFinite(congNum)) {
     base.avgCongestion = r3(clamp(congNum, 0, 1));
   }
-  if (raw.activities && typeof raw.activities === 'object' && !Array.isArray(raw.activities)) {
+  const rawActivities = raw.activities;
+  if (rawActivities && typeof rawActivities === 'object' && !Array.isArray(rawActivities)) {
     const acts = {};
     let count = 0;
-    for (const k of Object.getOwnPropertyNames(raw.activities)) {
+    for (const k of Object.getOwnPropertyNames(rawActivities)) {
       if (count >= 24) break;
       const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32).trim();
       if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
-      const num = safeNum(raw.activities[k]);
+      const num = safeNum(rawActivities[k]);
       if (Number.isFinite(num) && num >= 0) {
-        acts[cleanKey] = r4(num);
+        acts[cleanKey] = r4(clamp(num, 0, 1e9));
         count++;
       }
     }
     base.activities = acts;
   }
-  const rawHot = Array.isArray(raw.hotTiles) ? raw.hotTiles : (Array.isArray(raw.hot_tiles) ? raw.hot_tiles : null);
+  const rawHotTiles = raw.hotTiles;
+  const rawHot = Array.isArray(rawHotTiles) ? rawHotTiles : (Array.isArray(raw.hot_tiles) ? raw.hot_tiles : null);
   if (rawHot) {
     base.hotTiles = rawHot.slice(0, 20).map(t => {
       if (Array.isArray(t) && t.length >= 2) {
@@ -512,38 +529,39 @@ function sanitizeMicro(prev, raw) {
       return { tile: safeStr(t, 32), region: null, count: 0 };
     });
   }
-  if (raw.sentiment && typeof raw.sentiment === 'object' && !Array.isArray(raw.sentiment)) {
-    const s = raw.sentiment;
-    const meanMoodNum = safeNum(s.meanMood);
+  const rawSentiment = raw.sentiment;
+  const sentimentObj = (rawSentiment && typeof rawSentiment === 'object' && !Array.isArray(rawSentiment))
+    ? rawSentiment
+    : null;
+  if (sentimentObj) {
+    const meanMoodNum = safeNum(sentimentObj.meanMood);
     if (Number.isFinite(meanMoodNum)) {
       base.sentiment.meanMood = r3(clamp(meanMoodNum, -1, 1));
     }
-    const lonelyRateNum = safeNum(s.lonelyRate);
+    const lonelyRateNum = safeNum(sentimentObj.lonelyRate);
     if (Number.isFinite(lonelyRateNum)) {
       base.sentiment.lonelyRate = r3(clamp(lonelyRateNum, 0, 1));
     }
-    const stressRateNum = safeNum(s.stressRate);
+    const stressRateNum = safeNum(sentimentObj.stressRate);
     if (Number.isFinite(stressRateNum)) {
       base.sentiment.stressRate = r3(clamp(stressRateNum, 0, 1));
     }
-    const sentSampleNum = safeNum(s.sampleCount);
+    const sentSampleNum = safeNum(sentimentObj.sampleCount);
     if (Number.isFinite(sentSampleNum)) {
       base.sentiment.sampleCount = cleanZero(Math.max(0, Math.floor(sentSampleNum)));
     }
   }
-  const rawCog = (raw.cognition && typeof raw.cognition === 'object' && !Array.isArray(raw.cognition))
-    ? raw.cognition
-    : (raw.sentiment?.cognition && typeof raw.sentiment.cognition === 'object' && !Array.isArray(raw.sentiment.cognition))
-      ? raw.sentiment.cognition
+  const rawTopCog = raw.cognition;
+  const rawSentCog = sentimentObj ? sentimentObj.cognition : null;
+  const rawCog = (rawTopCog && typeof rawTopCog === 'object' && !Array.isArray(rawTopCog))
+    ? rawTopCog
+    : (rawSentCog && typeof rawSentCog === 'object' && !Array.isArray(rawSentCog))
+      ? rawSentCog
       : null;
   if (rawCog) {
     base.cognition = sanitizeCognition(base.cognition, rawCog);
   }
   return base;
-}
-
-function r4(v) {
-  return cleanZero(Math.round(v * 10000) / 10000);
 }
 
 function buildOpinionCohort(seed, sidos) {
@@ -686,37 +704,48 @@ function sanitizeCalibrationLedgerEntry(e) {
   };
 }
 
+function parseFloat64Array(arr, len) {
+  if (!Array.isArray(arr) || arr.length !== len) return null;
+  const out = new Float64Array(len);
+  for (let i = 0; i < len; i++) {
+    if (!Object.hasOwn(arr, i)) return null;
+    const num = safeNum(arr[i]);
+    if (!Number.isFinite(num)) return null;
+    out[i] = num;
+  }
+  return out;
+}
+
 function restoreEconState(B, raw) {
   if (!raw || typeof raw !== 'object') return null;
   const G = B.gus.length;
   const S = B.sectors.length;
   const GS = G * S;
-  const checkArr = (arr, len) => {
-    if (!Array.isArray(arr) || arr.length !== len) return false;
-    for (let i = 0; i < len; i++) {
-      if (!Object.hasOwn(arr, i) || !Number.isFinite(safeNum(arr[i]))) return false;
-    }
-    return true;
-  };
-  if (
-    !Number.isInteger(raw.week) ||
-    raw.week < 0 ||
-    !checkArr(raw.E, GS) ||
-    !checkArr(raw.D, GS) ||
-    !checkArr(raw.O, GS) ||
-    !checkArr(raw.V, GS) ||
-    !checkArr(raw.shock, GS) ||
-    !checkArr(raw.w, S) ||
-    !checkArr(raw.p, S) ||
-    !checkArr(raw.Rres, G) ||
-    !checkArr(raw.Rcom, G) ||
-    !checkArr(raw.hist, 52) ||
-    !checkArr(raw.closed, GS) ||
-    !checkArr(raw.opened, GS)
-  ) {
-    return null;
+
+  const rawWeek = raw.week;
+  if (!Number.isInteger(rawWeek) || rawWeek < 0) return null;
+
+  const E = parseFloat64Array(raw.E, GS);
+  const D = E ? parseFloat64Array(raw.D, GS) : null;
+  const O = D ? parseFloat64Array(raw.O, GS) : null;
+  const V = O ? parseFloat64Array(raw.V, GS) : null;
+  const shock = V ? parseFloat64Array(raw.shock, GS) : null;
+  const w = shock ? parseFloat64Array(raw.w, S) : null;
+  const p = w ? parseFloat64Array(raw.p, S) : null;
+  const Rres = p ? parseFloat64Array(raw.Rres, G) : null;
+  const Rcom = Rres ? parseFloat64Array(raw.Rcom, G) : null;
+  const hist = Rcom ? parseFloat64Array(raw.hist, 52) : null;
+  const closed = hist ? parseFloat64Array(raw.closed, GS) : null;
+  const opened = closed ? parseFloat64Array(raw.opened, GS) : null;
+  if (!opened) return null;
+
+  const rawRg = raw.rg;
+  let rg = null;
+  if (rawRg !== null && rawRg !== undefined) {
+    rg = parseFloat64Array(rawRg, G);
+    if (!rg) return null;
   }
-  if (raw.rg !== null && raw.rg !== undefined && !checkArr(raw.rg, G)) return null;
+
   const agg = safeNum(raw.agg);
   const U = safeNum(raw.U);
   const cpi = safeNum(raw.cpi);
@@ -733,45 +762,70 @@ function restoreEconState(B, raw) {
   ) {
     return null;
   }
+
+  const hires = cleanZero(finiteOr(raw.hires, 0));
+  const seps = cleanZero(finiteOr(raw.seps, 0));
+
   const st = {
-    week: cleanZero(raw.week),
-    E: Float64Array.from(raw.E, safeNum),
-    D: Float64Array.from(raw.D, safeNum),
-    O: Float64Array.from(raw.O, safeNum),
-    V: Float64Array.from(raw.V, safeNum),
-    shock: Float64Array.from(raw.shock, safeNum),
+    week: cleanZero(rawWeek),
+    E,
+    D,
+    O,
+    V,
+    shock,
     agg,
     U,
-    w: Float64Array.from(raw.w, safeNum),
-    p: Float64Array.from(raw.p, safeNum),
-    Rres: Float64Array.from(raw.Rres, safeNum),
-    Rcom: Float64Array.from(raw.Rcom, safeNum),
+    w,
+    p,
+    Rres,
+    Rcom,
     cpi,
-    hist: Float64Array.from(raw.hist, safeNum),
+    hist,
     pie,
     rate,
     mw,
-    closed: Float64Array.from(raw.closed, safeNum),
-    opened: Float64Array.from(raw.opened, safeNum),
-    hires: cleanZero(finiteOr(raw.hires, 0)),
-    seps: cleanZero(finiteOr(raw.seps, 0)),
+    closed,
+    opened,
+    hires,
+    seps,
     last: null,
   };
-  if (raw.rg) st.rg = Float64Array.from(raw.rg, safeNum);
+  if (rg) st.rg = rg;
   return st;
 }
 
+const SEOUL_GU_SET = new Set(SEOUL_GU_NAMES);
+
+function normalizeShockRegion(region) {
+  const trimmed = safeStr(region, 32).trim();
+  return (trimmed || 'all').toLowerCase();
+}
+
+function extractSeoulGuName(normalizedRegion) {
+  if (!normalizedRegion) return '';
+  if (normalizedRegion.startsWith('서울/')) {
+    return normalizedRegion.slice(3).trim();
+  }
+  return normalizedRegion;
+}
+
+function isSeoulGuRegion(normalizedRegion) {
+  const gu = extractSeoulGuName(normalizedRegion);
+  return Boolean(gu) && SEOUL_GU_SET.has(gu);
+}
+
 function shockMatchesSeoul(shock) {
-  const r = (safeStr(shock?.region, 32) || 'all').toLowerCase();
-  return r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || r.endsWith('구');
+  const r = normalizeShockRegion(shock?.region);
+  return r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || isSeoulGuRegion(r);
 }
 
 function shockMatchesSido(shock, sido) {
-  const r = (safeStr(shock?.region, 32) || 'all').toLowerCase();
+  const r = normalizeShockRegion(shock?.region);
   if (r === 'all' || r === '전국') return true;
-  if (r === 'seoul' && sido === '서울') return true;
-  if (sido === '서울' && r.endsWith('구')) return true;
-  return r === safeStr(sido, 32).toLowerCase();
+  const s = safeStr(sido, 32).trim().toLowerCase();
+  if (!s) return false;
+  if (s === '서울' && (r === 'seoul' || isSeoulGuRegion(r))) return true;
+  return r === s;
 }
 
 export class MacroEngine {
@@ -1031,10 +1085,18 @@ export class MacroEngine {
       const sev = clamp(s.severity, 0.05, 1);
       if (scope === 'city' && !shockMatchesSeoul(s)) continue;
       const targetGs = [];
+      const normRegion = scope === 'city' ? normalizeShockRegion(s.region) : '';
+      const guTarget = scope === 'city' ? extractSeoulGuName(normRegion) : '';
       for (let g = 0; g < G; g++) {
         if (scope === 'city') {
-          const r = String(s.region || 'all');
-          if (r === 'all' || r === '전국' || r === '서울' || r === 'seoul' || B.guNames[g] === r || B.gus[g] === r) {
+          if (
+            normRegion === 'all' ||
+            normRegion === '전국' ||
+            normRegion === '서울' ||
+            normRegion === 'seoul' ||
+            B.guNames[g] === guTarget ||
+            B.gus[g] === guTarget
+          ) {
             targetGs.push(g);
           }
         } else if (shockMatchesSido(s, B.gus[g])) {
@@ -2297,17 +2359,24 @@ export class MacroEngine {
   }
 
   importCheckpoint(data) {
-    if (!data || typeof data !== 'object' || data.schema !== 'koop-macro-checkpoint-v1') return false;
-    if (!Number.isInteger(data.week) || data.week < 0 || !Number.isInteger(data.gameDay) || data.gameDay < 0) return false;
-    const seoulSt = restoreEconState(this.seoulEcon, data.seoulEconState);
-    const natSt = restoreEconState(this.natEcon, data.natEconState);
+    if (!data || typeof data !== 'object') return false;
+    const rawSchema = data.schema;
+    if (rawSchema !== 'koop-macro-checkpoint-v1') return false;
+    const rawWeek = data.week;
+    const rawGameDay = data.gameDay;
+    if (!Number.isInteger(rawWeek) || rawWeek < 0 || !Number.isInteger(rawGameDay) || rawGameDay < 0) return false;
+    const rawSeoulEcon = data.seoulEconState;
+    const rawNatEcon = data.natEconState;
+    const seoulSt = restoreEconState(this.seoulEcon, rawSeoulEcon);
+    const natSt = restoreEconState(this.natEcon, rawNatEcon);
     if (!seoulSt || !natSt) return false;
 
     const nextSeed = sanitizeSeed(data.seed, this.seed);
     const cohort = buildOpinionCohort(nextSeed, this.natEcon.gus);
-    if (data.opinionX && typeof data.opinionX === 'object') {
+    const rawOpinionX = data.opinionX;
+    if (rawOpinionX && typeof rawOpinionX === 'object') {
       for (const t of OPINION_TOPICS) {
-        const arr = data.opinionX[t];
+        const arr = rawOpinionX[t];
         if (Array.isArray(arr) && arr.length === cohort.people.length) {
           let allFinite = true;
           const cleaned = new Array(arr.length);
@@ -2330,41 +2399,69 @@ export class MacroEngine {
       }
     }
 
+    const rawSeoulPolicy = data.seoulPolicy;
+    const rawNationPolicy = data.nationPolicy;
+    const rawEconPolicy = data.econPolicy;
+    const rawShocks = data.shocks;
+    const rawShockSeq = data.shockSeq;
+    const rawNews = data.news;
+    const rawNewsSeq = data.newsSeq;
+    const rawMicro = data.micro;
+    const rawCalibration = data.calibration;
+    const rawDemographyState = data.demographyState;
+    const rawSocialProblemsState = data.socialProblemsState;
+
     this.seed = nextSeed;
-    this.week = cleanZero(data.week);
-    this.gameDay = cleanZero(data.gameDay);
+    this.week = cleanZero(rawWeek);
+    this.gameDay = cleanZero(rawGameDay);
     this.seoulEconState = seoulSt;
     this.natEconState = natSt;
-    this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, data.seoulPolicy || {});
-    this.nationPolicy = normalizeNationPolicyPatch(DEFAULT_NATION_POLICY, data.nationPolicy || {});
-    this.econPolicy = normalizeEconPolicyPatch({}, data.econPolicy || {});
+    this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, rawSeoulPolicy || {});
+    this.nationPolicy = normalizeNationPolicyPatch(DEFAULT_NATION_POLICY, rawNationPolicy || {});
+    this.econPolicy = normalizeEconPolicyPatch({}, rawEconPolicy || {});
 
-    this.shocks = Array.isArray(data.shocks)
-      ? data.shocks
-          .filter(s => s && typeof s === 'object' && SUPPORTED_SHOCK_KINDS.includes(s.kind))
-          .slice(-MAX_SHOCKS)
-          .map(s => ({
-            id: safeStr(s.id, 64) || `shock-${++this.shockSeq}`,
-            kind: s.kind,
-            region: safeStr(s.region, 32) || 'all',
-            severity: r2(clamp(finiteOr(s.severity, 0.5), 0.05, 1)),
-            startDay: cleanZero(Math.max(0, Math.floor(finiteOr(s.startDay, 0)))),
-            durationDays: cleanZero(Math.floor(clamp(finiteOr(s.durationDays, 7), 1, 365))),
-            label: safeStr(s.label, 80) || SHOCK_LABELS[s.kind].ko,
-            weather: s.weather === null || s.weather === undefined ? null : (safeStr(s.weather, 32) || null),
-            event: s.event === null || s.event === undefined ? null : (safeStr(s.event, 32) || null),
-          }))
-      : [];
-    this.shockSeq = cleanZero(Math.max(this.shocks.length, Math.floor(finiteOr(data.shockSeq, this.shocks.length))));
+    const parsedShocks = [];
+    if (Array.isArray(rawShocks)) {
+      for (let i = 0; i < rawShocks.length; i++) {
+        const s = rawShocks[i];
+        if (!s || typeof s !== 'object') continue;
+        const kind = s.kind;
+        if (!SUPPORTED_SHOCK_KINDS.includes(kind)) continue;
+        const rawWeather = s.weather;
+        const rawEvent = s.event;
+        parsedShocks.push({
+          id: safeStr(s.id, 64),
+          kind,
+          region: safeStr(s.region, 32) || 'all',
+          severity: r2(clamp(finiteOr(s.severity, 0.5), 0.05, 1)),
+          startDay: cleanZero(Math.max(0, Math.floor(finiteOr(s.startDay, 0)))),
+          durationDays: cleanZero(Math.floor(clamp(finiteOr(s.durationDays, 7), 1, 365))),
+          label: safeStr(s.label, 80) || SHOCK_LABELS[kind].ko,
+          weather: rawWeather === null || rawWeather === undefined ? null : (safeStr(rawWeather, 32) || null),
+          event: rawEvent === null || rawEvent === undefined ? null : (safeStr(rawEvent, 32) || null),
+        });
+      }
+    }
+    this.shocks = parsedShocks.slice(-MAX_SHOCKS).map(s => ({
+      ...s,
+      id: s.id || `shock-${++this.shockSeq}`,
+    }));
+    this.shockSeq = cleanZero(Math.max(this.shocks.length, Math.floor(finiteOr(rawShockSeq, this.shocks.length))));
 
-    this.news = Array.isArray(data.news)
-      ? data.news
-          .filter(n => n && typeof n === 'object' && typeof n.headlineKo === 'string')
-          .slice(-MAX_NEWS)
-          .map(n => ({ ...n, estimated: true }))
-      : [];
-    this.newsSeq = cleanZero(Math.max(this.news.length, Math.floor(finiteOr(data.newsSeq, this.news.length))));
-    this.micro = sanitizeMicro(defaultMicro(), data.micro || {});
+    const parsedNews = [];
+    if (Array.isArray(rawNews)) {
+      for (let i = 0; i < rawNews.length; i++) {
+        const n = rawNews[i];
+        if (!n || typeof n !== 'object') continue;
+        const copy = { ...n, estimated: true };
+        if (typeof copy.headlineKo === 'string') {
+          parsedNews.push(copy);
+        }
+      }
+    }
+    this.news = parsedNews.slice(-MAX_NEWS);
+    this.newsSeq = cleanZero(Math.max(this.news.length, Math.floor(finiteOr(rawNewsSeq, this.news.length))));
+    this.micro = sanitizeMicro(defaultMicro(), rawMicro || {});
     this.opinionCohort = cohort;
 
     const maxEntries = Math.max(
@@ -2373,20 +2470,24 @@ export class MacroEngine {
     );
     const prevReloadCount = this.calibration?.anchorsReloadCount || 0;
     const prevReloadedUtcMs = this.calibration?.anchorsReloadedUtcMs ?? null;
-    if (data.calibration && typeof data.calibration === 'object') {
-      const c = data.calibration;
+    if (rawCalibration && typeof rawCalibration === 'object') {
+      const c = rawCalibration;
+      const rawEnabled = c.enabled;
+      const rawCycles = c.cycles;
+      const rawAutoEvery = c.autoEveryWeeks;
       const lastUtcMs = safeNum(c.lastUtcMs);
+      const rawLedger = c.ledger;
       this.calibration = {
-        enabled: c.enabled !== undefined ? Boolean(c.enabled) : true,
-        cycles: cleanZero(Math.max(0, Math.floor(finiteOr(c.cycles, 0)))),
-        autoEveryWeeks: c.autoEveryWeeks !== undefined
-          ? cleanZero(Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4)))))
+        enabled: rawEnabled !== undefined ? Boolean(rawEnabled) : true,
+        cycles: cleanZero(Math.max(0, Math.floor(finiteOr(rawCycles, 0)))),
+        autoEveryWeeks: rawAutoEvery !== undefined
+          ? cleanZero(Math.max(0, Math.min(52, Math.floor(finiteOr(rawAutoEvery, 4)))))
           : 4,
         lastUtcMs: Number.isFinite(lastUtcMs) ? cleanZero(lastUtcMs) : null,
         anchorsReloadCount: prevReloadCount,
         anchorsReloadedUtcMs: prevReloadedUtcMs,
-        ledger: Array.isArray(c.ledger)
-          ? c.ledger
+        ledger: Array.isArray(rawLedger)
+          ? rawLedger
               .map(sanitizeCalibrationLedgerEntry)
               .filter(Boolean)
               .slice(-maxEntries)
@@ -2404,12 +2505,12 @@ export class MacroEngine {
       };
     }
 
-    this.demographyState = data.demographyState
-      ? restoreDemographyState(data.demographyState, this.demographyData)
+    this.demographyState = rawDemographyState
+      ? restoreDemographyState(rawDemographyState, this.demographyData)
       : initDemographyState(this.demographyData);
 
-    this.socialProblemsState = data.socialProblemsState
-      ? restoreSocialProblemsState(data.socialProblemsState, this.socialProblemsData)
+    this.socialProblemsState = rawSocialProblemsState
+      ? restoreSocialProblemsState(rawSocialProblemsState, this.socialProblemsData)
       : initSocialProblemsState(this.socialProblemsData);
 
     this._reevaluateGovernance();

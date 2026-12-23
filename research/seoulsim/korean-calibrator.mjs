@@ -889,7 +889,8 @@ export function computePostStratWeights(observedCountsByGroup, targetSharesByGro
   const obsObj = observedCountsByGroup && typeof observedCountsByGroup === 'object' ? observedCountsByGroup : {};
   const tgtObj = targetSharesByGroup && typeof targetSharesByGroup === 'object' ? targetSharesByGroup : {};
 
-  const allKeys = Array.from(new Set([...Object.keys(obsObj), ...Object.keys(tgtObj)]));
+  const allKeys = Array.from(new Set([...Object.keys(obsObj), ...Object.keys(tgtObj)]))
+    .filter(k => typeof k === 'string' && !FORBIDDEN_OBJECT_KEYS.has(k));
   const activeKeys = [];
   let totalObs = 0;
 
@@ -901,11 +902,13 @@ export function computePostStratWeights(observedCountsByGroup, targetSharesByGro
     }
   }
 
-  if (activeKeys.length === 0 || totalObs <= 0) {
+  if (activeKeys.length === 0 || totalObs <= 0 || !Number.isFinite(totalObs)) {
+    const emptyMap = Object.create(null);
+    for (const k of allKeys) emptyMap[k] = 0;
     return {
-      weights: Object.fromEntries(allKeys.map(k => [k, 0])),
-      observedShares: Object.fromEntries(allKeys.map(k => [k, 0])),
-      targetShares: Object.fromEntries(allKeys.map(k => [k, 0])),
+      weights: Object.assign({}, emptyMap),
+      observedShares: Object.assign({}, emptyMap),
+      targetShares: Object.assign({}, emptyMap),
       weightedMean: 0,
       minWeight: 0,
       maxWeight: 0,
@@ -914,19 +917,20 @@ export function computePostStratWeights(observedCountsByGroup, targetSharesByGro
     };
   }
 
-  const obsShares = {};
+  const obsShares = Object.create(null);
   let rawTgtSum = 0;
   for (const k of activeKeys) {
     obsShares[k] = finiteOr(obsObj[k], 0) / totalObs;
     rawTgtSum += Math.max(0, finiteOr(tgtObj[k], 0));
   }
 
-  const tgtShares = {};
+  const tgtShares = Object.create(null);
+  const validTgtSum = rawTgtSum > 0 && Number.isFinite(rawTgtSum);
   for (const k of activeKeys) {
-    tgtShares[k] = rawTgtSum > 0 ? Math.max(0, finiteOr(tgtObj[k], 0)) / rawTgtSum : obsShares[k];
+    tgtShares[k] = validTgtSum ? Math.max(0, finiteOr(tgtObj[k], 0)) / rawTgtSum : obsShares[k];
   }
 
-  const w = {};
+  const w = Object.create(null);
   for (const k of activeKeys) {
     const ratio = obsShares[k] > 0 ? tgtShares[k] / obsShares[k] : 1;
     w[k] = clamp(ratio, minWeight, maxWeight);
@@ -960,9 +964,9 @@ export function computePostStratWeights(observedCountsByGroup, targetSharesByGro
     }
   }
 
-  const weights = {};
-  const observedSharesOut = {};
-  const targetSharesOut = {};
+  const weights = Object.create(null);
+  const observedSharesOut = Object.create(null);
+  const targetSharesOut = Object.create(null);
   const clampedGroups = [];
   let weightedMean = 0;
   let sumW = 0;
@@ -992,12 +996,12 @@ export function computePostStratWeights(observedCountsByGroup, targetSharesByGro
     }
   }
 
-  const ess = sumW2 > 0 ? (sumW * sumW) / sumW2 : 0;
+  const ess = sumW2 > 0 && Number.isFinite(sumW2) ? (sumW * sumW) / sumW2 : 0;
 
   return {
-    weights,
-    observedShares: observedSharesOut,
-    targetShares: targetSharesOut,
+    weights: Object.assign({}, weights),
+    observedShares: Object.assign({}, observedSharesOut),
+    targetShares: Object.assign({}, targetSharesOut),
     weightedMean: r5(weightedMean),
     minWeight: Number.isFinite(actualMin) ? r5(actualMin) : 0,
     maxWeight: Number.isFinite(actualMax) ? r5(actualMax) : 0,

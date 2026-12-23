@@ -1782,8 +1782,69 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             self.assertEqual(c_orc, 200)
             self.assertTrue(r_orc["ok"])
             self.assertNotIn("policy_advice", r_orc)
+
+            # 4. Regression: POST /api/oracle with RFC 8259 overflow max_tokens (1e309 / -1e309 / Infinity / bool)
+            #    must return HTTP 200 (never HTTP 500 OverflowError)
+            for raw_json in (
+                '{"prompt": "정책 알려줘", "max_tokens": 1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": -1e309}',
+                '{"prompt": "정책 알려줘", "max_tokens": Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": -Infinity}',
+                '{"prompt": "정책 알려줘", "max_tokens": true}',
+            ):
+                req_raw = urllib.request.Request(
+                    f"{base}/api/oracle",
+                    data=raw_json.encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_raw, timeout=5.0) as resp:
+                    self.assertEqual(resp.status, 200)
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(parsed["ok"])
+
+            # GET /api/news with overflow/invalid limit returns HTTP 200
+            for lim in ("1e309", "-1e309", "Infinity", "bad"):
+                c_news, _, r_news = _http_req(f"{base}/api/news?limit={lim}")
+                self.assertEqual(c_news, 200)
+                self.assertTrue(r_news["ok"])
+
+            # 5. Offline validation parity: depth 11 and scrubText-normalized duplicate custom candidate IDs return HTTP 400 (not 503)
+            deep_11: dict = {"x": 1}
+            for _ in range(10):
+                deep_11 = {"n": deep_11}
+            for parity_bad in (
+                {"customCandidates": [{"id": "a b", "policy": {}}, {"id": "a  b", "policy": {}}]},
+                {"customCandidates": [{"id": "x" * 48 + "1", "policy": {}}, {"id": "x" * 48 + "2", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2014b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u2013b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                {"customCandidates": [{"id": "a\u00b7b", "policy": {}}, {"id": "a,b", "policy": {}}]},
+                deep_11,
+            ):
+                self.assertIsNotNone(backbone._validate_policy_advise_payload(parity_bad))
+                c_par, _, r_par = _http_req(f"{base}/api/policy/advise", method="POST", body=parity_bad)
+                self.assertEqual(c_par, 400, f"expected HTTP 400 for {parity_bad}, got {c_par} ({r_par})")
+                self.assertEqual(r_par["error"], "bad_request")
         finally:
             close_service(proc)
+
+        # Direct unit check: _safe_int and WS _command/_ask with float('inf') / bool never raise OverflowError
+        self.assertEqual(backbone._safe_int(float("inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("-inf"), 900), 900)
+        self.assertEqual(backbone._safe_int(float("nan"), 900), 900)
+        self.assertEqual(backbone._safe_int(True, 900), 900)
+        self.assertEqual(backbone._safe_int("512", 900), 512)
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.hot = [{"tile": "0_0", "agents": 10}]
+        stub.coupler = types.SimpleNamespace(news=[], macro_state=None)
+        ws_news = stub._command({"news": 1, "limit": float("inf")})
+        self.assertTrue(ws_news["news"]["ok"])
+        ws_hot = stub._command({"hot": float("inf")})
+        self.assertEqual(len(ws_hot["hot"]), 1)
+        ask_inf = asyncio.run(stub._ask({"agent": float("inf")}))
+        self.assertEqual(ask_inf["error"], "bad id")
+        ask_bool = asyncio.run(stub._ask({"agent": True}))
+        self.assertEqual(ask_bool["error"], "bad id")
 
 
 if __name__ == "__main__":

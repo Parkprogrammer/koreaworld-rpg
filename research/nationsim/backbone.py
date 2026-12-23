@@ -718,6 +718,23 @@ def _is_finite_num(v: Any) -> bool:
         return False
 
 
+def _safe_int(val: Any, default: int) -> int:
+    """Parse a finite non-boolean numeric value or numeric string into int, else return default."""
+    if isinstance(val, bool) or val is None:
+        return default
+    if isinstance(val, float) and not math.isfinite(val):
+        return default
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return default
+        val = s
+    try:
+        return int(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
 def _scrub_validation_detail(text: str, max_len: int = 240) -> str:
     return (
         str(text or "")
@@ -728,8 +745,20 @@ def _scrub_validation_detail(text: str, max_len: int = 240) -> str:
     )
 
 
-def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0) -> str | None:
-    if depth > 12:
+def _scrub_policy_text(text: Any, max_len: int = 240) -> str:
+    if not isinstance(text, str):
+        return ""
+    cleaned = (
+        text
+        .replace("\u2013", ",")
+        .replace("\u2014", ",")
+        .replace("\u00b7", ",")
+    )
+    return " ".join(cleaned.split())[:max_len]
+
+
+def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0, max_depth: int = 12) -> str | None:
+    if depth > max_depth:
         return f"experiment payload nesting too deep at {path}"
     if isinstance(val, (int, float)) and not isinstance(val, bool):
         if not _is_finite_num(val):
@@ -737,7 +766,7 @@ def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0) -> str 
         return None
     if isinstance(val, list):
         for i, item in enumerate(val):
-            err = _check_experiment_tree(item, f"{path}[{i}]", depth + 1)
+            err = _check_experiment_tree(item, f"{path}[{i}]", depth + 1, max_depth=max_depth)
             if err is not None:
                 return err
         return None
@@ -745,7 +774,7 @@ def _check_experiment_tree(val: Any, path: str = "spec", depth: int = 0) -> str 
         for k, v in val.items():
             if k in _EXPERIMENT_DANGEROUS_KEYS:
                 return f"forbidden key in experiment payload: {path}.{k}"
-            err = _check_experiment_tree(v, f"{path}.{k}", depth + 1)
+            err = _check_experiment_tree(v, f"{path}.{k}", depth + 1, max_depth=max_depth)
             if err is not None:
                 return err
     return None
@@ -917,7 +946,7 @@ def _validate_strict_candidate_policy(raw: Any, label: str) -> str | None:
 def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
     if not isinstance(payload, dict):
         return "policy advise payload must be a JSON object"
-    tree_err = _check_experiment_tree(payload, "spec")
+    tree_err = _check_experiment_tree(payload, "spec", max_depth=10)
     if tree_err is not None:
         return tree_err
     if "weeks" in payload:
@@ -974,9 +1003,9 @@ def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
             if not isinstance(item, dict):
                 return f"customCandidates[{idx}] must be a JSON object"
             cid = item.get("id")
-            if not isinstance(cid, str) or not cid.strip():
+            cid_s = _scrub_policy_text(cid, 48)
+            if not isinstance(cid, str) or not cid_s:
                 return f"customCandidates[{idx}].id must be a non-empty string"
-            cid_s = cid.strip()
             if cid_s in seen_ids:
                 return f"customCandidates contains duplicate id: {cid_s}"
             seen_ids.add(cid_s)
@@ -1578,7 +1607,7 @@ class BackboneServer:
             items = raw
         elif isinstance(self.coupler.macro_state, dict) and isinstance(self.coupler.macro_state.get("news"), list):
             items = self.coupler.macro_state["news"]
-        n = max(1, min(int(limit), 60))
+        n = max(1, min(_safe_int(limit, 20), 60))
         return [x for x in items[:n] if isinstance(x, dict)]
 
     def _audit_summary(self) -> dict | None:
@@ -1807,7 +1836,7 @@ class BackboneServer:
     # -------------------------------------------------------------------------- commands, ask, chat, macro, audit, calibration
     def _command(self, req: dict):
         if "hot" in req:
-            n = max(1, min(int(req["hot"]), len(self.hot) or 1))
+            n = max(1, min(_safe_int(req["hot"], 10), len(self.hot) or 1))
             out = {"hot": self.hot[:n]}
             if "rid" in req:
                 out["rid"] = req["rid"]
@@ -1852,11 +1881,7 @@ class BackboneServer:
                 out["rid"] = req["rid"]
             return out
         if "news" in req:
-            limit = req.get("limit", 20)
-            try:
-                limit = int(limit)
-            except (TypeError, ValueError):
-                limit = 20
+            limit = _safe_int(req.get("limit", 20), 20)
             items = self._news_items(limit)
             out = {"news": {"ok": True, "count": len(items), "items": items, "estimated": True}}
             if "rid" in req:
@@ -2298,9 +2323,12 @@ class BackboneServer:
         return res
 
     async def _ask(self, req: dict) -> dict:
+        raw_agent = req.get("agent")
+        if isinstance(raw_agent, bool) or raw_agent is None or (isinstance(raw_agent, float) and not math.isfinite(raw_agent)):
+            return {"agent": None, "error": "bad id"}
         try:
-            i = int(req["agent"])
-        except (KeyError, TypeError, ValueError):
+            i = int(raw_agent)
+        except (KeyError, TypeError, ValueError, OverflowError):
             return {"agent": None, "error": "bad id"}
         loop = asyncio.get_running_loop()
         if self.bridge is not None:
@@ -2343,7 +2371,7 @@ class BackboneServer:
             mid = mind_id(agent_idx)
         else:
             s_id = raw_id.strip()
-            if s_id.isascii() and s_id.isdigit():
+            if s_id.isascii() and s_id.isdigit() and len(s_id) <= 18:
                 agent_idx = int(s_id)
                 mid = mind_id(agent_idx)
             else:
@@ -2752,11 +2780,7 @@ class BackboneServer:
         if scope not in ("nation", "city", "repo"):
             scope = "nation"
         model_override = str(payload.get("model") or "").strip()[:120]
-        max_tokens = payload.get("max_tokens", 900)
-        try:
-            max_tokens = max(64, min(2048, int(max_tokens)))
-        except (TypeError, ValueError):
-            max_tokens = 900
+        max_tokens = max(64, min(2048, _safe_int(payload.get("max_tokens", 900), 900)))
 
         world = self._build_world_snapshot()
         policy_block: str | None = None
@@ -3197,10 +3221,7 @@ class BackboneServer:
                 return
 
             if method == "GET" and path == "/api/news":
-                try:
-                    limit = int((query.get("limit") or ["20"])[0])
-                except (TypeError, ValueError):
-                    limit = 20
+                limit = _safe_int((query.get("limit") or ["20"])[0], 20)
                 items = self._news_items(limit)
                 await self._send_http_json(
                     writer,

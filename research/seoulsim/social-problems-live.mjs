@@ -1108,35 +1108,54 @@ export function restoreSocialProblemsState(raw, fallbackData) {
     : loadSocialProblemsData();
   const fresh = initSocialProblemsState(data);
 
-  if (!raw || typeof raw !== 'object' || raw.schema !== SOCIAL_PROBLEMS_SCHEMA) {
+  if (!raw || typeof raw !== 'object') {
     return fresh;
   }
-  if (!Number.isInteger(raw.week) || raw.week < 0) return fresh;
-  if (!Array.isArray(raw.gu) || raw.gu.length !== 25) return fresh;
+  const rawSchema = raw.schema;
+  if (rawSchema !== SOCIAL_PROBLEMS_SCHEMA) {
+    return fresh;
+  }
+  const rawWeek = raw.week;
+  if (!Number.isInteger(rawWeek) || rawWeek < 0) return fresh;
+  const rawGu = raw.gu;
+  if (!Array.isArray(rawGu) || rawGu.length !== 25) return fresh;
 
   const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
+  const rawBystanderCpr = raw.bystanderCpr;
+  const rawResponderAppShare = raw.responderAppShare;
+  const rawNightShelterOpenShare = raw.nightShelterOpenShare;
+  const rawCheckInCapacity = raw.checkInCapacity;
+  const rawTfrScale = raw.tfrScale;
   if (
-    !isFiniteNum(raw.bystanderCpr) ||
-    !isFiniteNum(raw.responderAppShare) ||
-    !isFiniteNum(raw.nightShelterOpenShare) ||
-    !isFiniteNum(raw.checkInCapacity) ||
-    !isFiniteNum(raw.tfrScale)
+    !isFiniteNum(rawBystanderCpr) ||
+    !isFiniteNum(rawResponderAppShare) ||
+    !isFiniteNum(rawNightShelterOpenShare) ||
+    !isFiniteNum(rawCheckInCapacity) ||
+    !isFiniteNum(rawTfrScale)
   ) {
     return fresh;
   }
-  for (const optKey of ['carePublicSeats', 'semiBasementExposed', 'civicCareIndex']) {
-    if (raw[optKey] !== undefined && !isFiniteNum(raw[optKey])) {
-      return fresh;
-    }
+
+  const rawCarePublicSeats = raw.carePublicSeats;
+  const rawSemiBasementExposed = raw.semiBasementExposed;
+  const rawCivicCareIndex = raw.civicCareIndex;
+  if (
+    (rawCarePublicSeats !== undefined && !isFiniteNum(rawCarePublicSeats)) ||
+    (rawSemiBasementExposed !== undefined && !isFiniteNum(rawSemiBasementExposed)) ||
+    (rawCivicCareIndex !== undefined && !isFiniteNum(rawCivicCareIndex))
+  ) {
+    return fresh;
   }
 
-  const tfrScale = clamp(cleanZero(raw.tfrScale), 0.7, 1.5);
+  const tfrScale = clamp(cleanZero(rawTfrScale), 0.7, 1.5);
   const guOut = [];
   for (let i = 0; i < 25; i++) {
-    const row = raw.gu[i];
+    if (!Object.hasOwn(rawGu, i)) return fresh;
+    const row = rawGu[i];
     if (!Array.isArray(row) || row.length < 10) return fresh;
     const nums = new Array(10);
     for (let c = 0; c < 10; c++) {
+      if (!Object.hasOwn(row, c)) return fresh;
       const cell = row[c];
       if (!isFiniteNum(cell)) return fresh;
       nums[c] = cleanZero(cell);
@@ -1156,21 +1175,25 @@ export function restoreSocialProblemsState(raw, fallbackData) {
     });
   }
 
+  const flashFloodAlertActive = Boolean(raw.flashFloodAlertActive);
+  const heatwaveAlertActive = Boolean(raw.heatwaveAlertActive);
+  const transitDisruptionActive = Boolean(raw.transitDisruptionActive);
+
   return {
     schema: SOCIAL_PROBLEMS_SCHEMA,
-    week: cleanZero(raw.week),
+    week: cleanZero(rawWeek),
     data,
-    bystanderCpr: clamp(cleanZero(raw.bystanderCpr), 0.15, 0.80),
-    responderAppShare: clamp(cleanZero(raw.responderAppShare), 0, 0.25),
-    nightShelterOpenShare: clamp(cleanZero(raw.nightShelterOpenShare), 0, 1),
-    checkInCapacity: clamp(cleanZero(raw.checkInCapacity), 0, 500000),
-    carePublicSeats: raw.carePublicSeats !== undefined ? clamp(cleanZero(raw.carePublicSeats), 0, 500000) : fresh.carePublicSeats,
-    semiBasementExposed: raw.semiBasementExposed !== undefined ? clamp(cleanZero(raw.semiBasementExposed), 0, 250000) : fresh.semiBasementExposed,
+    bystanderCpr: clamp(cleanZero(rawBystanderCpr), 0.15, 0.80),
+    responderAppShare: clamp(cleanZero(rawResponderAppShare), 0, 0.25),
+    nightShelterOpenShare: clamp(cleanZero(rawNightShelterOpenShare), 0, 1),
+    checkInCapacity: clamp(cleanZero(rawCheckInCapacity), 0, 500000),
+    carePublicSeats: rawCarePublicSeats !== undefined ? clamp(cleanZero(rawCarePublicSeats), 0, 500000) : fresh.carePublicSeats,
+    semiBasementExposed: rawSemiBasementExposed !== undefined ? clamp(cleanZero(rawSemiBasementExposed), 0, 250000) : fresh.semiBasementExposed,
     tfrScale,
-    civicCareIndex: raw.civicCareIndex !== undefined ? clamp(cleanZero(raw.civicCareIndex), -0.5, 1.0) : 0,
-    flashFloodAlertActive: Boolean(raw.flashFloodAlertActive),
-    heatwaveAlertActive: Boolean(raw.heatwaveAlertActive),
-    transitDisruptionActive: Boolean(raw.transitDisruptionActive),
+    civicCareIndex: rawCivicCareIndex !== undefined ? clamp(cleanZero(rawCivicCareIndex), -0.5, 1.0) : 0,
+    flashFloodAlertActive,
+    heatwaveAlertActive,
+    transitDisruptionActive,
     gu: guOut,
   };
 }
