@@ -7,6 +7,22 @@ import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaCh
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
 const chain = (pts, c = 2) => { const u = [0]; for (let i = 2; i < pts.length; i += 2) u.push(u.at(-1) + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1])); return { p: pts, u, l: u.at(-1), c, v: 1, zn: 'commercial', tx: 0, tz: 0, x: (pts[0] + pts.at(-2)) / 2, z: (pts[1] + pts.at(-1)) / 2, y0: 0, y1: 0, n0: [], n1: [], hp0: null, hp1: null }; };
+// A plaza's custom stride already smooths the turn. When a regular street
+// takes over on the next frame, it must not inherit an unconsumed timer.
+for (const custom of [false, true]) {
+  const path = chain([-4, 0, 4, 0]);
+  if (custom) path.strideGain = (dt, frames) => Math.min(1, dt * frames * 7) / frames;
+  const crowd = createAmbientSim(1, ambRand(87));
+  const env = { nets: [{ chs: [path] }], px: 0, pz: 0, ok: () => true, density: () => .25,
+    pairs: 0, oldShare: 0, seen: () => true, ground: () => 0 };
+  for (let f = 0; !crowd.stats.turned && f < 180; f++) crowd.frame(.05, env);
+  assert.equal(crowd.stats.turned, 1);
+  delete path.strideGain;
+  crowd.frame(.05, env);
+  assert.equal(crowd.stats.walk, custom ? 1 : 0, 'only street turns pause before walking back');
+  assert.equal(crowd.stats.stop, custom ? 0 : 1);
+}
+
 const B = 120, W = 9, chs = [];
 for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
   const x0 = (k - 2) * B + W, x1 = (k - 1) * B - W, zz = (r - 2) * B + s * W;
@@ -379,6 +395,35 @@ console.log('[ambient] ok');
   assert.equal(jumps, 0, 'nobody jumps at take-off, in flight or at landing');
   assert.ok(popped <= 3, 'nobody appears or vanishes close by');
   assert.ok(down > 100, 'the street is full again after landing');
+}
+
+// Nobody jumps, walks back over the seam of two pavements, or trembles on the spot.
+// Two pieces of pavement overlap by 4 m, as the city's data does at corners. A post stands on the way; the push of
+// carjack.js away from posts comes in from outside on every third frame.
+{
+  const a = chain([0, 0, 60, 0]), b = chain([56, .4, 120, .4]);
+  a.n1.push([b, 0, false]); b.n0.push([a, 1, false]);
+  let seed = 77; const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const s = createAmbientSim(24, rng), post = { x: 30, z: 0, r: .3 };
+  const away = o => { const dx = o.x - post.x, dz = o.z - post.z, d = Math.hypot(dx, dz) || 1; if (d < .8) { o.x += dx / d * (.8 - d); o.z += dz / d * (.8 - d); } };
+  const env = { ...E, nets: [{ chs: [a, b] }], px: 58, pz: 0, avoid: away };
+  const was = []; let far = 0, back = 0, over = 0;
+  for (let f = 0; f < 5400; f++) {
+    s.frame(dt, env);
+    for (let i = 0; i < s.N; i++) {
+      const p = was[i];
+      if (s.st[i] === s.STATES.FREE || !s.ch[i]) { was[i] = null; continue; }
+      if (p && p.seed === s.seed[i]) {
+        if (Math.abs(s.x[i] - env.px) < 45) far = Math.max(far, Math.hypot(s.x[i] - p.x, s.z[i] - p.z)); // further off every second frame is guessed
+        if (p.ch !== s.ch[i] && p.d * s.d[i] > 0) { over++; p.far = s.x[i]; }
+        if (p.far != null && Math.abs(s.x[i] - p.far) < 6) back = Math.max(back, (p.far - s.x[i]) * p.d);
+      }
+      was[i] = { x: s.x[i], z: s.z[i], ch: s.ch[i], d: s.d[i], seed: s.seed[i], far: p?.seed === s.seed[i] && p.d === s.d[i] ? p.far : null };
+    }
+  }
+  assert.ok(over > 5, `walkers pass the seam (${over})`);
+  assert.ok(far < .12, `nobody moves further in one frame than legs carry them (${far.toFixed(3)} m)`);
+  assert.ok(back < .3, `nobody walks back at a seam (${back.toFixed(2)} m)`);
 }
 
 // Traffic estimates velocity from the previous position on each obstacle.

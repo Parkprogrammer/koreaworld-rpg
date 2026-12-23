@@ -1,13 +1,13 @@
 // The boxes of public/props-ext/shop-frames.js must cover the bars that the shop shader paints.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BOARD, bayBars, boardDepth, boardParts, isLobby, shopFronts, shuttered, shutShare } from '../public/props-ext/shop-frames.js';
+import { BOARD, bayBars, boardCode, boardDepth, boardFace, boardParts, isLobby, shopFronts, shuttered, shutShare, folds, stairOf, stairParts, taken, windowParts } from '../public/props-ext/shop-frames.js';
 import { shutShare as spillShare } from '../src/shop-spill.js';
 
 // The painted layout. When it changes here, change bayBars with it.
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url))).shop[1][1];
 for (const s of ['doorX=mix(bayW-1.275,.325,left)', 'px-(bayW-1.05)*.5-left*1.05', 'step(3.65,bayW)', 'mix(2.355,2.09,door)',
-  'step(h7,shut)):step(h7,.05)', 'shut=mix(.22,.05,S(.80,.92,uWindowRates.w))', 'max(1.-shOcc', 'y=su.y*4.2']) assert.ok(shader.includes(s), 'shop shader changed: ' + s);
+  'bool allNight=kind==14;', 'if(allNight){kind=3;shOcc=1.;}', 'closed=allNight?0.:uNight>.85?', 'step(h7,shut)):step(h7,.05)', 'shut=mix(.22,.05,S(.80,.92,uWindowRates.w))', 'max(1.-shOcc', 'y=su.y*4.2']) assert.ok(shader.includes(s), 'shop shader changed: ' + s);
 
 for (const width of [2.6, 3.4, 4.5, 6.2]) for (const odd of [false, true]) {
   const door = odd ? .325 : width - 1.275, bars = bayBars(width, odd);
@@ -20,6 +20,18 @@ for (const width of [2.6, 3.4, 4.5, 6.2]) for (const odd of [false, true]) {
   assert.ok(!bars.some(b => b[0] < door + .97 && b[1] > door - .02 && b[2] < 2.1), 'nothing over the door');
   for (const [a, b, c, d, e] of bars) assert.ok(a >= 0 && b <= width && a < b && c >= 0 && c < d && d <= 3 && e > 0 && e <= .08, 'bar inside its bay');
 }
+
+// The window beside the door: plinth or folding leaves, clear of the door, and one joint on the painted middle post.
+let folding = 0;
+for (let bay = 0; bay < 600; bay++) for (const width of [2.6, 3.7, 4.5, 6.2]) {
+  const odd = bay % 2 === 1, door = odd ? .325 : width - 1.275, parts = windowParts(width, odd, 7, bay, [.05, .06, .06]);
+  assert.ok(parts.length && parts.length <= 18);
+  for (const [a, b, c, d, e, rgb] of parts) assert.ok(a >= .2 && b <= width - .2 && a < b && c >= 0 && c < d && d < 2.4 && e > 0 && e <= .08 && (b <= door - .019 || a >= door + .969) && rgb.length === 3, 'part beside the door');
+  if (width === 4.5) folding += folds(width, 7, bay);
+  const middle = (width - 1.05) / 2 + (odd ? 1.05 : 0);
+  if (folds(width, 7, bay)) assert.ok(parts.some(p => p[0] <= middle - .02 && p[1] >= middle + .02 && p[2] < .1 && p[3] > 2.2), 'joint on the middle post');
+}
+assert.ok(folding > 140 && folding < 220, `folding ${folding} of 600`);
 
 // One wall of 9 m with two bays, seen from +z, once with its bays counted along the wall and once against it.
 const y = [5, 5, 9.2, 9.2], wall = flip => {
@@ -41,6 +53,7 @@ let day = 0, night = 0;
 for (let bay = 0; bay < 4000; bay++) { day += shuttered(11, bay, 0, 0, .2); night += shuttered(11, bay, 0, 1, .86); if (shuttered(11, bay, 0, 0, .2)) assert.ok(shuttered(11, bay, 0, 1, .86)); }
 assert.ok(Math.abs(day / 4000 - .05) < .015, 'shuttered by day: ' + day);
 assert.ok(Math.abs(night / 4000 - (1 - (1 - shutShare(.86)) * .86)) < .04, 'shuttered at night: ' + night);
+for (let bay = 0; bay < 400; bay++) assert.equal(shuttered(11, bay, 0, 1, 0, true), false, 'a convenience store never closes');
 // Boards: the painted layout again, then the boxes on it.
 const glsl = readFileSync(new URL('../data/shaders/streamer-shaders/shop.1.1.glsl', import.meta.url), 'utf8');
 for (const s of ['py=y-3.066,py0=.155,py1=.995', 'padX=max(.12,bayW*.026)', 'hR>=.72', 'h5<.18?vec3(.042,.048,.058)']) assert.ok(glsl.includes(s), 'shop shader changed: ' + s);
@@ -58,4 +71,29 @@ for (let bay = 0; bay < 400; bay++) for (const width of [2.6, 4.5]) {
   if (board) { empty++; assert.ok(board[5] >= .1 && board[5] <= .18 && board[5] === boardDepth(9, bay)); if (free.some(p => p[4] > .3)) lamps++; }
 }
 assert.ok(lamps / empty > .2 && lamps / empty < .55, 'lamps over some boards: ' + lamps / empty);
+// The hidden board code comes back whole, the paint stays, and every part finds its place in the material.
+for (let bay = 0; bay < 400; bay++) for (const state of [0, 1, 2]) for (const lit of [false, true]) {
+  const [r, g, b] = new Float32Array(boardCode(9, bay, [.125, .39, .06], state, lit)), code = Math.floor(r / 2) - 1, rest = code % 36;
+  assert.ok(code >= 0 && (code >= 36) === lit && Math.floor(rest / 12) === state && Math.floor(rest % 12 / 4) < 3 && g < 502, 'board code');
+  assert.ok(Math.abs(r % 2 - .125) < 1e-3 && Math.abs(g % 2 - .39) < 1e-3 && Math.abs(b - .06) < 1e-3, 'board paint');
+}
+const box = { uniforms: {}, vertexShader: '#include <color_vertex>', fragmentShader: '#include <color_fragment>\n#include <emissivemap_fragment>' };
+boardFace(box, { value: 0 });
+assert.ok(box.vertexShader.includes('vBdCode=') && box.fragmentShader.includes('totalEmissiveRadiance+=bdGlow') && box.uniforms.uBdNight);
+// Stair bays: the boxes stay on the solid wall around the painted doorway and never in it.
+for (const t of ['hR>=.80&&tall>4.1', 'step(t45Sample(shCl.x,shCl.y,97),.45)', 'wellW=mix(1.3,.95,leaf),wellH=mix(2.42,2.12,leaf),wallTo=bayW<3.8?bayW+1.:2.4', 'gd-.325-wellW-.41,by=y-1.67']) assert.ok(glsl.includes(t), 'shop shader changed: ' + t);
+assert.ok(readFileSync(new URL('../src/signs.js', import.meta.url), 'utf8').includes('roomKind(cat, name) || 15'), 'a real shop of unknown trade must reach the shader');
+let ways = 0, leaves = 0;
+for (let seed = 0; seed < 20; seed++) for (let bay = 0; bay < 100; bay++) for (const width of [3, 4.5, 6.6]) {
+  const w = stairOf(width, seed, bay);
+  assert.equal(stairOf(width, seed, bay, 3.6), null, 'no stairs in one storey');
+  if (!w) continue;
+  assert.ok(isLobby(seed, bay)); ways++; leaves += w.leaf;
+  for (const [a, b, c, d, gap, depth, rgb] of [...stairParts(width, seed, bay, w, [.05, .06, .06]), ...boardParts(width, seed, bay, [], true, false, w)]) {
+    assert.ok(a >= 0 && b <= width && a < b && c < d && gap >= 0 && depth > 0 && rgb.every(v => v >= 0 && v < .5), 'part inside its bay');
+    assert.ok(b <= w.well[0] + .031 || a >= w.well[1] - .031 || d <= .021 || c >= w.tall - .031, 'nothing in the doorway');
+  }
+}
+assert.ok(Math.abs(ways / 6000 - .2) < .02 && Math.abs(leaves / ways - .45) < .1, 'share of stair bays ' + ways / 6000);
+assert.ok(taken(1, 4.5, 0) && !taken(1, 4.5, 10) && !taken(-1, 4.5, 0) && !taken(1, 4.5, -Infinity));
 console.log('shop frames: bars match the painted front, closed shops ' + (day / 40).toFixed(1) + '% by day, ' + (night / 40).toFixed(1) + '% at night');

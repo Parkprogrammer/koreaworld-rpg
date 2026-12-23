@@ -7,7 +7,7 @@ import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '..
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { pointInPoly } from '../src/streamer.js';
 import { clearDoors } from './helpers/clear-doors.mjs';
-import { planChunkSigns } from '../src/signs.js';
+import { planChunkSigns, signMount } from '../src/signs.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { fitStationFixtures } from '../scripts/lib/station-fixtures.mjs';
 import { landmarkMeshes } from './helpers/landmark-meshes.mjs';
@@ -337,8 +337,26 @@ for (const [key,heights,owners] of [
     gardenCuts();
   }
   const fitted = built.coll.filter(b=>b.fittedRoof);
-  assert.equal(fitted.length,models.size);
-  clearDoors(key,built,fitted,pins);
+  // POSCO Tower shares the tile but its street door is outside the
+  // station search radius. Verify that one extra lobby independently.
+  const offices = [];
+  if (key === '9,14' && meta.some(s=>s.id==='posco-tower-yeoksam')) {
+    const lot = data.buildings[335], p = lot.pts;
+    assert.equal(lot.h,6.5);
+    const pin = manifest.namedBuildings.filter(r=>r[3]==='포스코타워 역삼');
+    assert.equal(pin.length,1);
+    const lobby = fitted.filter(b=>b.pts.length===p.length && b.pts.every((v,i)=>v===p[i]));
+    assert.equal(lobby.length,1);
+    assert.ok(lobby[0].glassLobby);
+    assert.deepEqual(lobby[0].porch.slice(0,2),pin[0].slice(4));
+    for (const corner of [0,2]) {
+      const id = Math.round(p[2*corner]*10) + ',' + Math.round(p[2*corner+1]*10);
+      assert.equal(manifest.signMountCm[key][id]?.[1],13,'POSCO Tower shop mount '+id);
+    }
+    offices.push(pin[0]);
+  }
+  assert.equal(fitted.length,models.size+offices.length);
+  clearDoors(key,built,fitted,[...pins,...offices]);
   for (const [id,model] of models) {
     const { pts:p } = data.buildings[id];
     const host = fitted.find(b=>b.pts[0]===p[0] && b.pts[1]===p[1]);
@@ -362,17 +380,20 @@ for (const [key,heights,owners] of [
   const signs = planChunkSigns(json('chunks/s_'+name),{ signMountCm:manifest.signMountCm[key],
     blds:built.coll, shop:built.shop, pip:pointInPoly, signFaces:signFaces.get(key),
     heightAt, maxSigns:1200 });
-  for (const [f,t,hw,,low,top,kind] of signs) {
+  for (const sign of signs) {
+    const [f,t,hw,,low,top,kind] = sign;
     const host = f[11], i = data.buildings.findIndex(b => b.pts[0]===host?.pts[0] && b.pts[1]===host?.pts[1]);
     const owner = models.get(i);
     if (!owner) continue;
     const normal = new Vector3(f[6],0,f[7]), along = new Vector3(f[8],0,f[9]);
     const ground = kind===1 || kind===7;
-    const mount = f[ground ? 20 : 19] || 0;
+    const mount = signMount(sign);
     const reach = ground ? 2.12 : 1.24;
-    for (const a of (kind===5 ? [0] : [-.88,-.41,0,.41,.88])) for (const h of [low+.11,(low+top)/2,top-.11]) {
+    // A blade is 17 cm thick. Check both sides as well as its centre.
+    const samples = kind===5 ? [-.085,0,.085] : [-.88,-.41,0,.41,.88].map(a=>a*hw);
+    for (const offset of samples) for (const h of [low+.11,(low+top)/2,top-.11]) {
       const pt = new Vector3(f[0],h,f[1]).sub(owner.anchor)
-        .addScaledVector(along,t+a*hw).addScaledVector(normal,reach);
+        .addScaledVector(along,t+offset).addScaledVector(normal,reach);
       const ray = new Raycaster(pt,normal.clone().negate(),0,reach+.03);
       const hit = ray.intersectObjects(owner.meshes)[0];
       const depth = hit ? reach-hit.distance : 0;

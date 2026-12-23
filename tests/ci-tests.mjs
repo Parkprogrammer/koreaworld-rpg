@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 // The suite on disk stays the same across all these change sets. Read it
@@ -41,7 +41,17 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
   const jobs = ['build', ...splitChecks({ selected })];
-  assert.deepEqual(jobs.flatMap(job => testsFor(job, { selected })).sort(), [...selected.keys()].sort());
+  const ran = jobs.flatMap(job => testsFor(job, { selected }));
+  assert.equal(new Set(ran).size, ran.length, 'no run twice');
+  assert.deepEqual([...new Set(ran.map(n => n.split(' ')[0]))].sort(), [...selected.keys()].sort());
+}
+{
+  // The ten runs of the pipeline test took 12 minutes on one runner of a merge train. They are shared between all three, none left out.
+  const selected = new Map([...main.selected, ...pick('webgpu-pipeline', 'webgpu-parity', 'webgpu-cull')]), jobs = splitChecks({ selected }).filter(j => j.startsWith('tests-'));
+  const runs = jobs.map(job => executionPlan(testsFor(job, { selected })).filter(e => e.name === 'webgpu-pipeline.mjs').map(e => e.args.join(' ')));
+  assert.equal(jobs.length, 3);
+  assert.ok(runs.every(r => r.length >= 2 && r.length <= 4), 'pipeline runs on each runner: ' + runs.map(r => r.length));
+  assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
 assert.equal(groups.length, 3);
@@ -234,6 +244,10 @@ for (const path of ['public/props/hanok-lanes.js', 'src/landmarks/index.js', 'sr
   const selected = names([path]);
   assert.ok(selected.includes('regional-hanok-lanes-jeonju.mjs') && selected.includes('regional-gyeongju-heritage.mjs'), path);
 }
+for (const path of ['scripts/blender/station_severance.py', 'scripts/blender/station_square.py',
+                    'public/models/heroes/seoul-square.glb', 'public/models/heroes/yonsei-severance.glb'])
+  assert.ok(names([path]).includes('seoul-station-plaza.mjs'), path);
+assert.ok(names(['scripts/lib/sogong-windows.mjs']).includes('sogong-lotte.mjs'));
 for (const path of ['public/props-ext/station-halls.js', 'public/props-ext/station-halls.json'])
   assert.ok(names([path]).includes('station-hall-recovery.mjs'), path);
 for (const path of ['src/props/guide-signs.js', 'public/app-ext/guide-signs.js', 'public/props-ext/station-halls.js', 'public/props-ext/sign-extras.js']) {
@@ -256,6 +270,10 @@ assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
 assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs', 'project-atlas.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
+// Shop files and chunks feed the list of real shops, and tests name shop files by tile.
+for (const name of ['real-shops.mjs', 'pharmacies.mjs', 'facade-signs.mjs', 'station-facades.mjs', 'will.mjs', 'data-contracts.mjs'])
+  assert.ok(names(['public/chunks/s_0_-1.json']).includes(name), name);
+assert.ok(names(['public/chunks/c_0_-1.bin']).includes('real-shops.mjs'));
 const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
@@ -309,4 +327,12 @@ assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
 assert.ok(testsFor('build', plan(['public/nav/nav.js'])).includes('memory-growth.mjs'));
 assert.ok(!plan(['public/i18n/en.json']).selected.has('memory-growth.mjs'));
 assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('scene-cost.mjs'));
+// Nothing lands without the slow test: the train's combined check runs it, and what the train does not carry keeps it.
+for (const [files, left] of [[['public/nav/nav.js'], ['memory-growth.mjs']], [['public/nav/nav.js', '.github/workflows/ci.yml'], []],
+  [['public/nav/nav.js', 'tests/memory-growth.mjs'], []], [['public/i18n/en.json'], []]])
+  assert.deepEqual(leftToTrain(files, plan(files).selected), left, files.join());
+{
+  const action = readFileSync(new URL('../.github/actions/verify/action.yml', import.meta.url), 'utf8');
+  assert.equal(action.match(/RIDES: \$\{\{ github\.event_name == 'pull_request' &&/g).length, 2, 'only the own check of a PR may leave tests to the train');
+}
 console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');
