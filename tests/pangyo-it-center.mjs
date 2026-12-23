@@ -32,11 +32,15 @@ for (const p of [[10130, 17166], [10125, 17190], [10130, 17120]]) assert.ok(inHe
 const glb = readFileSync('public/' + meta.glb), stats = inspectGlb(glb), file = `contributions/assets/${id}.json`;
 const { errors, warnings } = checkManifestDoc(JSON.parse(readFileSync(file)), id, file, f => readFileSync('public/' + f));
 assert.deepEqual([...errors, ...warnings], []);
-assert.ok(stats.tris < 9000 && stats.drawCalls === 3 && glb.length < 300000, `${stats.tris} triangles, ${stats.drawCalls} draws`);
+assert.ok(stats.tris < 9000 && stats.drawCalls === 2 && glb.length < 300000, `${stats.tris} triangles, ${stats.drawCalls} draws`);
 assert.ok(Math.abs(stats.max[1] - hero.h) < .1 && stats.min[1] < -2);
 const { issues } = await validateBytes(new Uint8Array(glb));
 assert.equal(issues.numErrors + issues.numWarnings, 0);
 const root = (await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(glb)).getRoot();
+// Lit panes share the glass draw. A texel says which ones light up at night.
+const glass = root.listMaterials().find(m => m.getEmissiveTexture()), uv = root.listMeshes().flatMap(m => m.listPrimitives()).find(p => p.getMaterial() === glass).getAttribute('TEXCOORD_0').getArray();
+const lights = uv.filter((v, i) => i % 2 === 0 && v > .5).length;
+assert.ok(lights > 800 && uv.length / 2 - lights > 500, `${lights} lit corners of ${uv.length / 2}`);
 for (const node of root.listNodes().filter(n => n.getMesh())) {
   const total = node.getMesh().listPrimitives()[0].getIndices().getCount(), { standardCount = total } = node.getExtras();
   assert.ok(standardCount % 3 === 0 && standardCount <= total);
