@@ -68,7 +68,7 @@ function spanAt(b, d) {
   if (b.low) return a < 290 ? 0 : 125;
   return a < 740 ? 0 : a < 1640 ? 150 : 50;
 }
-export const PANEL = 15;
+export const PANEL = 15, GIRDER = 3.6;
 // Returns false when P is not on a sea deck: the caller then sets its usual piers.
 export function seaPiers(P, Y, w, draw) {
   const at = P.map(p => seaSite(p[0], p[1]));
@@ -86,12 +86,21 @@ export function seaPiers(P, Y, w, draw) {
     // the upper level of the double deck rests on the trusses below it
     const upper = b.low && !low && deckLevel(A) - deckLevel(A, true) > 5;
     const gap = upper ? 0 : spanAt(b, (lo + hi) / 2);
-    if (gap) for (let k = floor(lo / gap) + 1; k * gap <= hi; k++) draw.pier(point(k * gap), ux, uz);
+    if (gap) for (let k = floor(lo / gap) + 1; k * gap <= hi; k++) draw.pier(point(k * gap), ux, uz, b.low ? 2.45 : GIRDER + .9);
     if (low) for (let k = floor(lo / PANEL) + 1; k * PANEL <= hi; k++) {
       const s = { b, d: k * PANEL }, n = { b, d: (k + 1) * PANEL };
       const top = deckLevel(s), base = deckLevel(s, true);
       if (top - base > 5) draw.truss(point(k * PANEL), ux, uz, top - base, deckLevel(n) - top, deckLevel(n, true) - base, k & 1, abs(s.d + PANEL / 2) > b.crest);
     }
   }
+  // concrete box girder under each carriageway outside the cable supported part, a row about every 12 m
+  let run = [];
+  const flush = () => { if (run.length > 1) draw.girder(run.map(i => P[i]), run.map(i => Y[i])); run = []; };
+  for (let i = 0, last = null; i < P.length; i++) {
+    const s = at[i], open = s && !s.b.low && abs(s.d) > 670, end = i + 1 === P.length || !at[i + 1] || abs(at[i + 1].d) <= 670;
+    if (!open) flush();
+    else if (!run.length || end || hypot(P[i][0] - last[0], P[i][1] - last[1]) > 11) { run.push(i); last = P[i]; }
+  }
+  flush();
   return true;
 }

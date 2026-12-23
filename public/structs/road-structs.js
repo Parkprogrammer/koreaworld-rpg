@@ -11,7 +11,7 @@ import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
-import { PANEL as TRUSS, raiseSeaDeck, seaPiers, seaSite } from './sea-decks.js';
+import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers, seaSite } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
@@ -1945,8 +1945,11 @@ function drawSeaPiers(B, P, ys, w, far) {
   const conc = TB[8], cap = conc.map(v => min(1, v * 1.08));
   const rod = (a, b, t) => extrude(B, [[a[0], a[2]], [b[0], b[2]]], [a[1], b[1]], [[t, t], [t, -t], [-t, -t], [-t, t], [t, t]], SEA_STEEL);
   return seaPiers(P, ys, w, {
-    pier([x, z, y], ux, uz) {
-      const foot = ht(x, z) - 2.5, top = y - 2.45, r = 1.05 + max(0, y - 12) * .026, W = min(w * .78, 13.5) / 2;
+    girder(p, y) {
+      extrude(B, p, y, [[w * .34, -1.3], [w * .24, -GIRDER], [-w * .24, -GIRDER], [-w * .34, -1.3]], conc);
+    },
+    pier([x, z, y], ux, uz, drop) {
+      const foot = ht(x, z) - 2.5, top = y - drop, r = 1.05 + max(0, y - 12) * .026, W = min(w * .78, 13.5) / 2;
       if (top - foot < 4) return;
       prism(B, x, z, ux, uz, top - .4, [[-W, 1.5], [-W, .9], [-r, 0], [r, 0], [W, .9], [W, 1.5]].reverse(), max(1.9, r * 1.7), cap);
       column(B, x, z, r, foot, top - .3, conc);

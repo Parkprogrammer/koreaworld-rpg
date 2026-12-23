@@ -50,7 +50,7 @@ assert.ok(Math.abs(seaRailLevel(...yeongjong.mid) - yeongjong.low) < .01, 'rails
 assert.equal(seaRailLevel(0, 0), -Infinity);
 // no pier between the pylons, both carriageways on the same pier lines
 const along = (o, z = 0) => Array.from({ length: 700 }, (_, i) => { const d = -1050 + i * 3, [x, y] = incheon.mid, k = Math.hypot(1500, 921); return [x + d * 1500 / k - o * 921 / k, y + d * 921 / k + o * 1500 / k + z]; });
-const lines = o => { const out = []; const P = along(o); assert.ok(seaPiers(P, P.map(() => 70), 11.2, { pier: p => out.push(Math.round(seaSite(p[0], p[1]).d)), truss: () => assert.fail("no truss") })); return out.filter(d => Math.abs(d) < 1000); };
+const lines = o => { const out = []; const P = along(o); assert.ok(seaPiers(P, P.map(() => 70), 11.2, { pier: p => out.push(Math.round(seaSite(p[0], p[1]).d)), truss: () => assert.fail("no truss"), girder() {} })); return out.filter(d => Math.abs(d) < 1000); };
 assert.deepEqual(lines(-6), lines(6));
 assert.ok(lines(6).length && lines(6).every(d => Math.abs(d) >= 740), 'main span free of piers');
 assert.equal(seaPiers([[0, 0], [30, 0]], [9, 9], 11.2, {}), false, 'other bridges keep their usual piers');
