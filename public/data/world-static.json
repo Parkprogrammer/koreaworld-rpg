@@ -58404,7 +58404,7 @@
     "itaewon-street": 59.5,
     "hongdae-street": 24.2,
     "garosugil-street": 30.75,
-    "seongsu-street": 17.78,
+    "seongsu-street": 17.76,
     "ddp-street": 28.77,
     "lotte-mall-street": 15.1,
     "apgujeong-street": 25.36,
@@ -59993,7 +59993,9 @@
     "hongcheon-sutasa": 187.3,
     "suseo-station": 17.93,
     "dong-seoul-terminal": 23.4,
-    "nambu-terminal": 42.08
+    "nambu-terminal": 42.08,
+    "mokdong-hyperion-ii-west": 12.55,
+    "mokdong-hyperion-ii-east": 10.06
   },
   "jumpSpots": [
     [
