@@ -212,13 +212,15 @@ export function createStreetTraffic() {
   // 실제로 지나는 노선 중 차체 색이 맞는 것, 이름은 종류(간선, 지선 등), 배차 간격은 그 노선의 실제 배차(분). 없으면 아래 OSM route_ref 로
   const COLC = { blue: 0, red: 1, green: 2 };
   let RB = null, rbAsk = 0;
+  // 번호판을 읽을 수 있는 거리에서는 번호를 바꾸지 않는다. 방금 내린 470번이 눈앞에서 212번이 되었다
+  const inSight = (x, z, P) => (x - P.x) ** 2 + (z - P.z) ** 2 < 3600;
   const EST_BUS = '시내버스 (노선 추정)';
   function busRoutesReal(tr, P) {
     for (const ag of tr.agents) {
       if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
       // 20차: OSM 경로와 같은 규칙 (250 m 안 정류소를 지나는 노선만, 없으면 번호 없이 노선 추정)
-      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      if (ag._rtS === ag.spawnN && ((x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500 || inSight(x, z, P))) continue;
       ag._rtX = x; ag._rtZ = z; ag._rtS = ag.spawnN;
       const got = new Map();
       for (const [, st] of RB.near(x, z, 250)) for (const q of st.routes) if (COLC[q.color] === c) got.set(q.no, q);
@@ -244,7 +246,7 @@ export function createStreetTraffic() {
     for (const ag of tr.agents) {
       if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
-      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      if (ag._rtS === ag.spawnN && ((x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500 || inSight(x, z, P))) continue;
       const got = new Set(), cx = floor(x / 1000), cz = floor(z / 1000);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const st of RT[(cx + i) + ',' + (cz + j)] || []) {
         if (!st[4] || (st[0] - x) ** 2 + (st[1] - z) ** 2 > 62500) continue;
