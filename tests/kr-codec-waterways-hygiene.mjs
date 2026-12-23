@@ -89,7 +89,7 @@ import { offsetAt, bridgeSurfaceAt, splitPolylineOutsideHanWater } from '../src/
   const parent = new THREE.Group(), waterMat = new THREE.MeshBasicMaterial();
   let waterDisposed = 0;
   waterMat.addEventListener('dispose', () => waterDisposed++);
-  const cgc = buildCgcMeshes(parent, waterMat);
+  const cgc = await buildCgcMeshes(parent, waterMat);
   let geosDisposed = 0;
   cgc.group.traverse(o => o.geometry?.addEventListener('dispose', () => geosDisposed++));
   cgc.dispose();
@@ -101,7 +101,7 @@ import { offsetAt, bridgeSurfaceAt, splitPolylineOutsideHanWater } from '../src/
   // Retain every masonry ribbon, the water and their common end rows. Straight reaches skip samples.
   const full = JSON.parse(fs.readFileSync('public/data/cheonggyecheon.json', 'utf8'));
   setCheonggyeData(full);
-  const built = buildCgcMeshes(parent, waterMat);
+  const built = await buildCgcMeshes(parent, waterMat);
   for (const [name, strips, most] of [['cgc-stone', 15, 3], ['cgc-water', 3, 1], ['cgc-flow-water', 3, 3]]) {
     const parts = built.group.children.filter(o => o.name === name).map(o => o.geometry);
     assert.ok(parts.length && parts.length <= most, name + ' batches ' + parts.length);

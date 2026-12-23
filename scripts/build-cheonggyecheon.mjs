@@ -12,11 +12,13 @@
  *      hw = wall offset left/right of the direction of travel, yTop = level the channel is measured from (falls all the way), hOut = ground 15 m outside the wall,
  *   cross: [s0, s1] intervals where a road or footbridge crosses (runtime keeps street height there),
  *   edge: ground beside the walls [left at 0.6, 4, 9, 15 m, right the same], cm above yTop,
+ *   rows, stairs: stepping stones and stairs (lib/cheonggye-places.mjs),
  *   depth, walk: channel depth below yTop and walkway width.
  * Usage: node scripts/build-cheonggyecheon.mjs [--check]
  */
 import fs from 'node:fs';
 import { underMojeon } from './lib/mojeongyo.mjs';
+import { places } from './lib/cheonggye-places.mjs';
 import path from 'node:path';
 import { decodeChunk, decodeTerrainTile, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
@@ -128,7 +130,8 @@ const out = {
   edge: S.map(([,], i) => [...GL, ...GR].map(a => Math.round((a[i] - r1(yTop[i])) * 100))),
   cross: merged.map(([a, b]) => [r1(a), r1(b)]),
 };
-const level = underMojeon(out), txt = JSON.stringify(level);
+const level = underMojeon(out); Object.assign(level, places(level));
+const txt = JSON.stringify(level);
 const lenKm = (N - 1) * STEP / 1000, narrowed = out.s.filter(r => r[2] + r[3] < targetW(r[0]) - 1).length;
 console.log(`[cheonggyecheon] ${N} samples (${lenKm.toFixed(2)} km), ${level.cross.length} street masks, ${narrowed} samples narrowed by roads, ${txt.length} B`);
 if (CHECK) {

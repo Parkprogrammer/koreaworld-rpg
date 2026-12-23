@@ -1,13 +1,14 @@
 // The Cheonggyecheon up close (public/props-ext/cheonggye-stream.js): walls, paving, banks, water and plants from the shipped text.
 import { camera, converted, daylight, steadySlopes } from './facade-kit.js';
 import { json } from '../kit.js';
-import { setCheonggyeData, buildCgcMeshes } from '/src/cheonggyecheon.js';
+import { setCheonggyeData, cgcShape } from '/src/cheonggyecheon.js';
+import buildCgcMeshes from '/public/app-ext/cheonggyecheon.js';
 import { createCheonggyeStream, at } from '/public/props-ext/cheonggye-stream.js';
 
 async function stream(T) {
   setCheonggyeData(await json('/public/data/cheonggyecheon.json'));
   const scene = new T.Scene(), night = { value: 0 }, old = globalThis.__game, base = document.createElement('base'); daylight(T, scene);
-  buildCgcMeshes(scene, new T.MeshStandardMaterial({ color: 0x224455 }), night, { value: 12 });
+  buildCgcMeshes(T, cgcShape(), scene, new T.MeshStandardMaterial({ color: 0x224455 }), night, { value: 12 });
   const C = scene.getObjectByName('cheonggyecheon').userData.cgc, P = at(C, 590), n = [P.nx, P.nz], u = [P.nz, -P.nx];
   const spot = (a, b, y) => [P.x + u[0] * a + n[0] * b, P.y + y, P.z + u[1] * a + n[1] * b];
   const game = { camera: { position: new T.Vector3(...spot(0, 0, 2)) }, news: { now: () => Date.UTC(2026, 6, 10) }, weather: { wet: 0, snowCover: 0 } };

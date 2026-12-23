@@ -7,7 +7,7 @@ import { solids, plants, at, PIECE, CAP, RANGE, NEAR, riffleAt } from '../public
 
 const D = JSON.parse(fs.readFileSync(new URL('../public/data/cheonggyecheon.json', import.meta.url)));
 setCheonggyeData(D);
-const root = new THREE.Group(); buildCgcMeshes(root, new THREE.MeshBasicMaterial());
+const root = new THREE.Group(); await buildCgcMeshes(root, new THREE.MeshBasicMaterial());
 const C = root.children[0].userData.cgc, end = (D.s.length - 2) * D.step, last = Math.floor(end / PIECE);
 
 // triangles face the way their normals say, and nothing is NaN
