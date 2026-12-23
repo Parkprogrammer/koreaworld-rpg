@@ -41,7 +41,17 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
   const jobs = ['build', ...splitChecks({ selected })];
-  assert.deepEqual(jobs.flatMap(job => testsFor(job, { selected })).sort(), [...selected.keys()].sort());
+  const ran = jobs.flatMap(job => testsFor(job, { selected }));
+  assert.equal(new Set(ran).size, ran.length, 'no run twice');
+  assert.deepEqual([...new Set(ran.map(n => n.split(' ')[0]))].sort(), [...selected.keys()].sort());
+}
+{
+  // The ten runs of the pipeline test took 12 minutes on one runner of a merge train. They are shared between all three, none left out.
+  const selected = new Map([...main.selected, ...pick('webgpu-pipeline', 'webgpu-parity', 'webgpu-cull')]), jobs = splitChecks({ selected }).filter(j => j.startsWith('tests-'));
+  const runs = jobs.map(job => executionPlan(testsFor(job, { selected })).filter(e => e.name === 'webgpu-pipeline.mjs').map(e => e.args.join(' ')));
+  assert.equal(jobs.length, 3);
+  assert.ok(runs.every(r => r.length >= 2 && r.length <= 4), 'pipeline runs on each runner: ' + runs.map(r => r.length));
+  assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
 assert.equal(groups.length, 3);
