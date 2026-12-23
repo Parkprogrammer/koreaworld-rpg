@@ -5,6 +5,7 @@
 //  3) 고가역 승강장에 지붕, 트러스, 기둥, 스크린도어, 바깥벽을 세운다.
 // 교각 형식과 간격, 방음벽 구간(실제 방음벽 목록이 없어 위치로 정한 추정), 지붕 높이와 기둥 간격은 모두 추정이다. 상표와 운영사 표시는 없다.
 // aR.y 부호화(셰이더): -12 ~ -5.2 콘크리트(줄눈, 빗물 자국), -16 ~ -12 방음벽, 9.5 ~ 12 스크린도어, 그 아래 -16은 HALL_FINISH 천장(등 포함).
+import { pierClear } from '../metro/metro-clearance.js';
 export const LANE_GAP = 9.5, PIER_STEP = 25;
 const MOD = 5, FLAT = [0, 9];
 const CON = [.60, .60, .58], CAP = [.54, .54, .52], PIER = [.55, .55, .53], STEEL = [.30, .33, .36], ROOF = [.42, .45, .48], PAD = [.13, .13, .14], WHITE = [.70, .72, .73];
@@ -65,7 +66,7 @@ export function deckSpan(quad, a, b, nx, nz, ga, gb, near, wall, hall) {
     // 거더 복부와 상판 밑면. 복선이면 두 거더 사이로 오목한 밑면이 보인다
     const wa = Math.min(1.87, Math.abs(ea)) * sd, wb = Math.min(1.87, Math.abs(eb)) * sd;
     strip(wa, -.45, 1.52 * sd * Math.min(1, Math.abs(wa) / 1.6), -1.8, [.38, .39, .39], wb, 1.52 * sd * Math.min(1, Math.abs(wb) / 1.6), .6, 1.9);
-    if (Math.abs(ea) > 1.9 || Math.abs(eb) > 1.9) strip(ea, joined ? -.45 : -.3, wa, -.45, [.21, .22, .22], eb, wb);
+    if (Math.abs(ea) > 1.9 || Math.abs(eb) > 1.9) strip(ea, joined ? -.45 : -.3, wa, -.45, [.085, .088, .088], eb, wb, 3, 3.4);
     if (joined || (da > 6 || db > 6 ? false : da || db) || wall[k]) continue;
     // 바깥쪽: 방호벽(바깥, 위, 안), 물끊기 턱, 난간 또는 방음벽
     const o = 2.6 * sd, i = 2.4 * sd;
@@ -86,7 +87,7 @@ export function deckSpan(quad, a, b, nx, nz, ga, gb, near, wall, hall) {
     // 케이블 트로프(뚜껑 콘크리트)
     if (near) { strip(1.98 * sd, .34, i, .34, [.66, .66, .63]); strip(1.98 * sd, -.2, 1.98 * sd, .34, CAP); }
   }
-  quad(Q(a, 1.52 * Math.min(1, edge(ga[1]) / 1.6), -1.8), Q(a, -1.52 * Math.min(1, edge(ga[0]) / 1.6), -1.8), Q(b, -1.52 * Math.min(1, edge(gb[0]) / 1.6), -1.8), Q(b, 1.52 * Math.min(1, edge(gb[1]) / 1.6), -1.8), [.25, .26, .26]);
+  quad(Q(a, 1.52 * Math.min(1, edge(ga[1]) / 1.6), -1.8), Q(a, -1.52 * Math.min(1, edge(ga[0]) / 1.6), -1.8), Q(b, -1.52 * Math.min(1, edge(gb[0]) / 1.6), -1.8), Q(b, 1.52 * Math.min(1, edge(gb[1]) / 1.6), -1.8), [.105, .108, .106], conc(s0, 3), conc(s0, 5), conc(s1, 5), conc(s1, 3));
 }
 
 // 교각 자리: 선로 방향에 가장 가까운 8방위 축에 25 m마다 세운 세계 고정 면과 선분이 만나는 곳. 두 선로와 다시 만들기에서 같은 자리가 나온다
@@ -96,10 +97,41 @@ export function pierMarks(a, b) {
   if (f1 > f0) for (let k = Math.ceil(f0 / PIER_STEP); k * PIER_STEP < f1; k++) out.push((k * PIER_STEP - f0) / (f1 - f0));
   return out;
 }
+// 차도 가운데 분리대 자리. 실제 2호선 고가의 교각은 대로 중앙분리대에 서는데, 자료의 두 방향 차도 폭(추정)이 서로 닿거나 조금 겹쳐
+// 가운데에 빈 땅이 남지 않는다. 마주 보는 일방 차도 한 쌍의 사이, 또는 12 m 넘는 양방향 차도의 중앙선을 찾아 [가로 위치, 빈 폭, 왼쪽 길 끝, 오른쪽 길 끝].
+// 차는 두 방향 모두 중앙에서 0.6 m 넘게 떨어져 달리므로(src/traffic/lanes.js) 폭 1.1 m 벽식 교각은 차로를 막지 않는다. 가로지르는 길 위에는 세우지 않는다.
+export function medianAt(ways, x, z, y, ux, uz) {
+  const nx = uz, nz = -ux, along = [], cross = [];
+  for (const w of ways) {
+    if (w.c > 5) continue;
+    for (let i = 1; i < w.pts.length; i++) {
+      const [ax, az] = w.pts[i - 1], [bx, bz] = w.pts[i], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .05) continue;
+      if ((w.f & 1) && w.ys?.[i] > y + 1) continue; // 고가보다 위로 지나는 다리
+      const q = dx * ux + dz * uz; if (Math.abs(q) < .9 * L) { cross.push({ ax, az, bx, bz, w: w.w }); continue; }
+      const t = ((x - ax) * ux + (z - az) * uz) / q; if (t < 0 || t > 1) continue;
+      const o = (ax + dx * t - x) * nx + (az + dz * t - z) * nz; if (Math.abs(o) < 30 && !along.some(v => Math.abs(v[0] - o) < .3)) along.push([o, w.w / 2, w.f & 2 ? Math.sign(q) : 0, w.f & 1]);
+    }
+  }
+  along.sort((a, b) => a[0] - b[0]);
+  let best = null;
+  const take = (o, gap, lo, hi) => {
+    if (along.some(v => v[3] && Math.abs(v[0] - o) < v[1] + .7)) return;
+    if (along.some(v => !v[3] && v[0] - v[1] + .7 < o && v[0] + v[1] - .7 > o && (v[2] ? Math.min(o - v[0] + v[1], v[0] + v[1] - o) > 1.9 : Math.abs(v[0] - o) > 1.5))) return;
+    if (!pierClear(x + nx * o, z + nz * o, .9, cross)) return;
+    if (!best || Math.abs(o) < Math.abs(best[0])) best = [o, gap, lo, hi];
+  };
+  const one = along.filter(v => v[2]);
+  for (let i = 1; i < one.length; i++) {
+    const a = one[i - 1], b = one[i], g = b[0] - b[1] - a[0] - a[1];
+    if (a[2] !== b[2] && g > -3.6 && g < 9) take(g > 1.5 ? (b[0] - b[1] + a[0] + a[1]) / 2 : (a[0] + b[0]) / 2, g, a[0] - a[1], b[0] + b[1]);
+  }
+  for (const v of along) if (!v[2] && v[1] >= 6) take(v[0], 0, v[0] - v[1], v[0] + v[1]);
+  return best;
+}
 // 교각 놓기. ok(x, z, y, r)는 차로, 지하철 출입구와 부딪히지 않는지, floor(x, z)는 땅 높이
 // solo: 한강 접속 고가처럼 실측한 자리에 선로마다 하나씩(옮기거나 묶지 않음)
 // 돌려주는 값: 기둥 [x, z, 땅 높이, 반지름] 목록(놓을 곳이 없으면 null)
-export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed, onDeck, solo }) {
+export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed, onDeck, solo, ways, free }) {
   const nx = uz, nz = -ux, all = solo ? [0] : lanes.lateral(x, z, y, ux, uz, 32); let lo = 0, hi = 0;
   for (const o of all) if (o > hi + .25 && o - hi < LANE_GAP) hi = o;
   for (let i = all.length; i--;) if (all[i] < lo - .25 && lo - all[i] < LANE_GAP) lo = all[i];
@@ -109,17 +141,31 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
   if (onDeck?.(x + nx * (hi + 3.2), z + nz * (hi + 3.2))) hi += 3;
   const W = hi - lo, mid = (lo + hi) / 2, cx = x + nx * mid, cz = z + nz * mid;
   if (!solo && placed.some(p => (p[0] - cx) ** 2 + (p[1] - cz) ** 2 < 13 * 13 && Math.abs(p[2] - y) < 3)) return [];
-  const tee = W <= 6, tries = [];
-  // 넓은 묶음의 기둥 사이는 12.5 m 안쪽. 차로에 걸리면 기둥을 바깥으로 벌린 문형으로 바꾼다
-  const cols = e => { const h = W / 2 + e, n = Math.max(1, Math.ceil(2 * h / 12.5)); return Array.from({ length: n + 1 }, (_, i) => -h + 2 * h * i / n); };
-  if (solo) tries.push([0, [0]]);
-  else for (const d of [0, 5, -5]) { if (tee) tries.push([d, [0]]); else tries.push([d, cols(-.6)], [d, cols(1.4)]); }
-  if (!solo) for (const d of [0, 5, -5, 10, -10]) for (const e of [2.8, 4.4]) tries.push([d, [-W / 2 - e, W / 2 + e]]);
-  if (tee && !solo) for (const d of [10, -10]) tries.push([d, [0]]);
+  const tee = W <= 6, tries = [], C = (o, hw, hd = hw) => [o, hw, hd];
+  // 넓은 묶음의 기둥 사이는 12.5 m 안쪽. 차로에 걸리면 중앙분리대(길이 넓으면 보도 쪽 기둥과 함께), 그다음 바깥으로 벌린 문형
+  const cols = e => { const h = W / 2 + e, n = Math.max(1, Math.ceil(2 * h / 12.5)); return Array.from({ length: n + 1 }, (_, i) => C(-h + 2 * h * i / n, .75)); };
+  const single = C(0, W > 1 ? 1.05 : .85, .85), shifts = [0, 5, -5], far = [0, 5, -5, 10, -10];
+  if (solo) tries.push([0, [single]]);
+  else {
+    for (const d of shifts) { if (tee) tries.push([d, [single]]); else tries.push([d, cols(-.6)], [d, cols(1.4)]); }
+    if (ways) { if (!tee) tries.push(...far.map(d => [d, 2])); tries.push(...far.map(d => [d, 1])); }
+    for (const d of far) for (const e of [2.8, 4.4]) tries.push([d, [C(-W / 2 - e, .75), C(W / 2 + e, .75)]]);
+    if (tee) tries.push([10, [single]], [-10, [single]]);
+  }
   const at = (d, o) => [cx + ux * d + nx * o, cz + uz * d + nz * o];
-  for (const [d, os] of tries) {
-    const Y = y + slope * d, one = os.length === 1, r = one ? 1.2 : .85, foot = [];
-    for (const o of os) { const [px, pz] = at(d, o), g = floor(px, pz); if (Y - g <= 3 || !ok(px, pz, Y, r)) break; foot.push([px, pz, g, r]); }
+  const centre = new Map();
+  for (const [d, plan] of tries) {
+    const Y = y + slope * d; let os = plan, m = null;
+    if (typeof plan === 'number') {
+      if (!centre.has(d)) { const [px, pz] = at(d, 0); centre.set(d, medianAt(ways(px, pz), px, pz, Y, ux, uz)); }
+      m = centre.get(d); if (!m || Math.abs(m[0]) > W / 2 + 1.2) continue;
+      const col = C(m[0], Math.min(W > 6 ? .9 : .75, Math.max(.55, m[1] / 2 - .35)), 1.3);
+      os = plan === 2 ? [C(m[2] - 1.2, .75), col, C(m[3] + 1.2, .75)].filter(c => c === col || Math.abs(c[0]) < W / 2 + 7) : [col];
+      if (plan === 2 && os.length < 3) continue;
+      m = col;
+    }
+    const one = os.length === 1, r = one ? 1.2 : .85, foot = [];
+    for (const c of os) { const [px, pz] = at(d, c[0]), g = floor(px, pz); if (Y - g <= 3 || !(c === m ? free(px, pz, Y, .8) : ok(px, pz, Y, r))) break; foot.push([px, pz, g, c === m ? .8 : r]); }
     if (foot.length < os.length) continue;
     placed.push([cx, cz, y]);
     const P = (o, t, h) => [cx + ux * (d + t) + nx * o, h, cz + uz * (d + t) + nz * o];
@@ -147,14 +193,14 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
     };
     const top = Y - 2.04, wing = W / 2 + (solo ? 1.9 : 2.05);
     if (one) {
-      const hw = W > 1 ? 1.05 : .85, low = Math.max(foot[0][2] + 1, top - 2);
-      shaft(0, hw, .85, foot[0][2] - .5, low);
-      head([[-wing, Math.max(low, top - .85)], [-hw, low], [hw, low], [wing, Math.max(low, top - .85)]], .95, top);
-      if (near) shaft(0, hw + .35, 1.2, foot[0][2] - .5, foot[0][2] + .25);
+      const [o, hw, hd] = os[0], deep = W > 6 ? 2.8 : 2, low = Math.max(foot[0][2] + 1, top - deep), tip = Math.max(low, top - (W > 6 ? 1.1 : .85));
+      shaft(o, hw, hd, foot[0][2] - .5, low);
+      head([[Math.min(-wing, o - hw - .3), tip], [o - hw, low], [o + hw, low], [Math.max(wing, o + hw + .3), tip]], Math.max(.95, hd + .05), top);
+      if (near) shaft(o, hw + (m ? .12 : .35), hd + (m ? .5 : .35), foot[0][2] - .5, foot[0][2] + (m ? .32 : .25));
     } else {
-      const low = top - 1.5, h = Math.max(wing, Math.abs(os[0]) + .85);
-      os.forEach((o, i) => { shaft(o, .75, .75, foot[i][2] - .5, low); if (near) shaft(o, 1.0, 1.0, foot[i][2] - .5, foot[i][2] + .25); });
-      head([[-h, low], [h, low]], .85, top);
+      const low = top - 1.5, h0 = Math.min(-wing, os[0][0] - .85), h1 = Math.max(wing, os[os.length - 1][0] + .85);
+      os.forEach(([o, hw, hd], i) => { shaft(o, hw, hd, foot[i][2] - .5, low); if (near) shaft(o, hw + .25, hd + .25, foot[i][2] - .5, foot[i][2] + .25); });
+      head([[h0, low], [h1, low]], Math.max(...os.map(c => c[2])) + .1, top);
     }
     // 받침(선로마다 둘), 상판 이음매, 기둥을 타고 내려오는 배수관
     for (const o of all) if (o >= real[0] - .1 && o <= real[1] + .1) for (const s of [-1, 1]) {
@@ -164,7 +210,7 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
     }
     if (near) {
       for (const s of [-1, 1]) if (s < 0 ? lo === real[0] : hi === real[1]) { const o = (W / 2 + 2.675) * s; quad(P(o, -.04, Y - .32), P(o, .04, Y - .32), P(o, .04, Y + 1), P(o, -.04, Y + 1), PAD); }
-      const o = one ? .45 : os[0] + .3, t = one ? .93 : .83, g = foot[0][2], h1 = one ? top - 2 : top - 1.5;
+      const [o0, , hd] = os[0], o = o0 + .2, t = hd + .08, g = foot[0][2], h1 = one ? top - (W > 6 ? 2.8 : 2) : top - 1.5;
       if (h1 > g) for (const [u, v] of [[P(o - .08, t, g), P(o + .08, t, g)], [P(o - .08, t - .2, g), P(o - .08, t, g)], [P(o + .08, t, g), P(o + .08, t - .2, g)]]) quad(u, v, [v[0], h1, v[2]], [u[0], h1, u[2]], [.40, .43, .44]);
     }
     return foot;
