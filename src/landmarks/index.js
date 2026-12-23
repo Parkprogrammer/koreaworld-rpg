@@ -1822,8 +1822,9 @@ export function* landmarkSteps({
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.detailParts && isNear) {
+        // `everyDevice`: small parts of the building itself, which phones show close up too.
         for (const { geometry, userData: u } of e.detailParts)
-          geometry.setDrawRange(0, k >= 1 && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
+          geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
@@ -1927,8 +1928,8 @@ export function* landmarkSteps({
   const platE = entries.filter(e => e.plat);
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
-    for (const e of platE) {
-      const lx = x - e.x, lz = z - e.z;
+    for (let index = 0; index < platE.length; index++) {
+      const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.

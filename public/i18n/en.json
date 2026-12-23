@@ -131,6 +131,7 @@
   "이번 역": "This stop",
   "이번 역은 {0}역입니다. 내리실 문은 왼쪽입니다.{1}": "This stop is {0}. Doors open on the left.{1}",
   "일어서기": "Stand up",
+  "빈 좌석 가까이에서 앉을 수 있어요": "Move closer to a free seat to sit",
   "잠실나루": "Jamsillaru",
   "환승 {0} 내리는 문 왼쪽": "Transfer to {0}   Doors open on the left",
   "{0}행": "To {0}",
@@ -17014,5 +17015,18 @@
   "금화터널": "Geumhwa Tunnel",
   "상도터널": "Sangdo Tunnel",
   "삼청터널": "Samcheong Tunnel",
-  "우면산터널": "Umyeonsan Tunnel"
+  "우면산터널": "Umyeonsan Tunnel",
+  "안산 와스타디움": "Ansan Wa Stadium",
+  "부천시청": "Bucheon City Hall",
+  "경기 부천시": "Bucheon, Gyeonggi",
+  "고양종합운동장": "Goyang Stadium",
+  "국립현대미술관 과천": "National Museum of Modern and Contemporary Art, Gwacheon",
+  "국립과천과학관": "Gwacheon National Science Museum",
+  "인천대교 동주탑": "Incheon Bridge East Pylon",
+  "인천대교 서주탑": "Incheon Bridge West Pylon",
+  "인천 차이나타운 제1패루": "Incheon Chinatown First Gate",
+  "성남시청": "Seongnam City Hall",
+  "연천 전곡선사박물관": "Jeongok Prehistory Museum, Yeoncheon",
+  "영종대교": "Yeongjong Grand Bridge",
+  "백남준아트센터": "Nam June Paik Art Center"
 }
