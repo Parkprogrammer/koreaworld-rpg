@@ -139,8 +139,8 @@ export function* findSets(bb, colour) {
     let c2 = 0, s2 = 0, kind = 0;
     for (let i = floor((t.x - 1.4) / 2); i <= floor((t.x + 1.4) / 2); i++) for (let j = floor((t.z - 1.4) / 2); j <= floor((t.z + 1.4) / 2); j++) for (const p of cells.get(i + ',' + j) || []) {
       const dx = p.x - t.x, dz = p.z - t.z, far = hypot(dx, dz), wide = max(p.w, p.d);
-      // the edge of the simple table top, one piece for each side: .4 m from the column, 4 cm high
-      if (abs(far - .38) < .07 && p.h < .07 && wide < .32 && abs(p.b[4] - top) < .08) { roots.push(p.r); continue; }
+      // the edge of the simple table top, one piece for each side: .4 m from the column, 4 cm high (up to 8 as stored)
+      if (abs(far - .38) < .07 && p.h < .1 && wide < .32 && abs(p.b[4] - top) < .08) { roots.push(p.r); continue; }
       if (p.b[1] > top - (far < .3 ? .1 : -.12)) { // disc, parasol pole, cloth
         if (far < .09 && p.h < .07 && wide < .85) roots.push(p.r);
         else if (far < .09 && wide < .12 && p.b[4] > top + .5) { kind = 1; roots.push(p.r); } else if (far < 1.3 && p.b[1] > top + 1 && p.b[4] < top + 1.9) roots.push(p.r);
