@@ -333,9 +333,9 @@ export function createCheonggyeStream({ THREE: T0 }, scene) {
       Object.assign(s.uniforms, U, { tCgPlant: { value: atlas } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cgUv;varying vec2 cgS;uniform float uCgTime;').replace('#include <color_vertex>', '').replace('#include <begin_vertex>', PLANT_V);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 cgUv;varying vec2 cgS;uniform sampler2D tCgPlant;uniform float uCgGreen,uCgNight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.36)*uCgNight*.34;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.36)*uCgNight*.2;')
         .replace('#include <color_fragment>', `vec4 cgT=texture2D(tCgPlant,cgUv);
-float cgSoft=max(fwidth(cgUv.x)*1024.,fwidth(cgUv.y)*512.);
+float cgSoft=max(fwidth(cgUv.x)*576.,fwidth(cgUv.y)*288.);
 if(cgT.a*(1.+.22*clamp(cgSoft-1.,0.,5.))<.42)discard;
 float cgL=dot(cgT.rgb,vec3(.3,.6,.1));
 diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-smoothstep(.42,.6,cgL)*.85))*cgS.x*mix(.42,1.,smoothstep(0.,.45,cgS.y));`)

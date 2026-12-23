@@ -104,7 +104,7 @@ export function buildCgcMeshes(parent, waterMat, night, time) {
       for (let k = 0, a = o - n * 2; k < n - 1; k++, a += 2) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(idx);
-    g.computeVertexNormals(); g.computeBoundingSphere(); if (m === waterMat) { g.deleteAttribute('uv'); g.deleteAttribute('color'); } // 호수 셰이더는 uv를 물가 깊이로 읽는다
+    g.computeVertexNormals(); { const f = g.attributes.normal, b = new Int8Array(f.count * 4); for (let k = 0; k < f.count; k++) for (let c = 0; c < 3; c++) b[k * 4 + c] = f.array[k * 3 + c] * 127; g.setAttribute('normal', new THREE.BufferAttribute(b, 4, true)); } g.computeBoundingSphere(); if (m === waterMat) { g.deleteAttribute('uv'); g.deleteAttribute('color'); } // 호수 셰이더는 uv를 물가 깊이로 읽는다
     const mesh = new THREE.Mesh(g, m); mesh.name = name; mesh.renderOrder = order; mesh.receiveShadow = true; mesh.userData.reach = 5000; grp.add(mesh);
   };
   const base = i => S[i][4] - dep, strips = [], wet = [], tint = (c, r) => [r, c[1], c[2], c[3]];

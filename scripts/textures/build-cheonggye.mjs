@@ -1,6 +1,6 @@
 // Cheonggyecheon stream surfaces, original and seeded: no photograph goes in.
-//   public/textures/cheonggye_detail.webp  512 px, tiles. R rough-hewn granite (height), G rounded pebbles (height), B ivy (leaf height)
-//   public/textures/cheonggye_plants.webp  1024 x 512 with alpha, four cards of 256 px: silver grass, reeds, pussy willow, low sedge
+//   public/textures/cheonggye_detail.webp  384 px (drawn at 512), tiles. R rough-hewn granite (height), G rounded pebbles (height), B ivy (leaf height)
+//   public/textures/cheonggye_plants.webp  576 x 288 (drawn at 1024 x 512) with alpha, four cards: silver grass, reeds, pussy willow, low sedge
 // Usage: node scripts/textures/build-cheonggye.mjs
 import sharp from 'sharp';
 const { floor, min, max, sin, cos, PI, hypot, abs, sqrt } = Math;
@@ -24,7 +24,7 @@ for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   for (let k = 0; k < 3; k++) { const [a, , id, dx, dy] = cells(u, v, 22, 70 + k * 5), t = Math.atan2(dy, dx) + id * 6.28, r = .52 * (.72 + .28 * cos(3 * t)); if (a < r) l = max(l, (.38 + .2 * k + .22 * id) * (1 - .35 * a / r) - .12 * (abs(sin(1.5 * t)) < .12)); }
   D[o + 2] = 255 * cl(l);
 }
-await sharp(D, { raw: { width: N, height: N, channels: 3 } }).webp({ quality: 88 }).toFile('public/textures/cheonggye_detail.webp');
+await sharp(D, { raw: { width: N, height: N, channels: 3 } }).resize(384, 384, { kernel: 'lanczos3' }).webp({ quality: 90 }).toFile('public/textures/cheonggye_detail.webp');
 
 // The cards are drawn as curves, root at the bottom edge. Colours are the plants in winter; the shader turns them green in season.
 const W = 256, H = 512, out = [], F = v => v.toFixed(1);
@@ -49,5 +49,5 @@ card(3, leaves(210, 120, 330, 190, 3, [168, 150, 92], .4) + leaves(60, 200, 440,
 await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512">${out.join('')}</svg>`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }).then(({ data, info }) => {
   // bleed colour into the empty pixels, so the edges do not go dark in the smaller mip levels
   const w = info.width, h = info.height; for (let c = 0; c < 4; c++) { let r = 0, g = 0, b = 0, n = 0; for (let y = 0; y < h; y += 2) for (let x = c * W; x < c * W + W; x += 2) { const o = (y * w + x) * 4, a = data[o + 3]; r += data[o] * a; g += data[o + 1] * a; b += data[o + 2] * a; n += a; } for (let y = 0; y < h; y++) for (let x = c * W; x < c * W + W; x++) { const o = (y * w + x) * 4, a = data[o + 3]; if (a < 90) { const t = a / 90; data[o] = data[o] * t + r / n * (1 - t); data[o + 1] = data[o + 1] * t + g / n * (1 - t); data[o + 2] = data[o + 2] * t + b / n * (1 - t); } } }
-  return sharp(data, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 82, alphaQuality: 90, exact: true }).toFile('public/textures/cheonggye_plants.webp');
+  return sharp(data, { raw: { width: w, height: h, channels: 4 } }).resize(576, 288, { kernel: 'lanczos3' }).webp({ quality: 86, alphaQuality: 90, exact: true }).toFile('public/textures/cheonggye_plants.webp');
 });
