@@ -12,7 +12,7 @@ export function parseRoadNames(ab) {
   let o = 8 + jl; o += (4 - (o % 4)) % 4;
   const nWays = dv.getUint32(o, true); o += 4;
   // 선분 평면 배열: [ax, az, bx, bz, nameIdx, cumStart(m, -1=번호 없음)]
-  const segs = [], cells = [];
+  const segs = [], grid = new Map();
   for (let w = 0; w < nWays; w++) {
     const id = dv.getUint16(o, true), n = dv.getUint16(o + 2, true), base = dv.getUint16(o + 4, true);
     o += 8;
@@ -23,7 +23,7 @@ export function parseRoadNames(ab) {
         const si = segs.length;
         segs.push(px, pz, x, z, id, cum);
         const gx0 = Math.floor(Math.min(px, x) / CELL), gx1 = Math.floor(Math.max(px, x) / CELL), gz0 = Math.floor(Math.min(pz, z) / CELL), gz1 = Math.floor(Math.max(pz, z) / CELL);
-        for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) cells.push(gx, gz, si / 6);
+        for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) { const k = gx * 65536 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(si / 6); }
         if (cum >= 0) cum += L;
       }
       px = x; pz = z;
@@ -32,29 +32,7 @@ export function parseRoadNames(ab) {
   }
   // 전자지도엔 지하철 승강장,출입구 통로(예: 신촌역2호선외선승강장)도 도로로 들어 있어 이름이 로,길로 끝나는 실제 도로만 도로명판에 씁니다
   const skip = meta.names.map(n => !/[로길]$/.test(n[0]));
-  return { names: meta.names, numbers: !!meta.numbers, src: meta.src, segs: new Float32Array(segs), grid: cellRows(cells), skip };
-}
-
-// The segments of each cell, one after another in one flat array. A Map with an array per cell took ten times as much memory.
-function cellRows(cells) {
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (let i = 0; i < cells.length; i += 3) {
-    x0 = Math.min(x0, cells[i]); x1 = Math.max(x1, cells[i]);
-    z0 = Math.min(z0, cells[i + 1]); z1 = Math.max(z1, cells[i + 1]);
-  }
-  const nz = z1 - z0 + 1, n = cells.length ? (x1 - x0 + 1) * nz : 0;
-  const first = new Uint32Array(n + 1), rows = new Uint32Array(cells.length / 3);
-  const at = i => (cells[i] - x0) * nz + cells[i + 1] - z0;
-  for (let i = 0; i < cells.length; i += 3) first[at(i) + 1]++;
-  for (let c = 0; c < n; c++) first[c + 1] += first[c];
-  const fill = first.slice(0, n);
-  for (let i = 0; i < cells.length; i += 3) rows[fill[at(i)]++] = cells[i + 2];
-  return { get(key) {
-    const gx = Math.round(key / 65536), gz = key - gx * 65536;
-    if (!(gx >= x0 && gx <= x1 && gz >= z0 && gz <= z1)) return;
-    const c = (gx - x0) * nz + gz - z0;
-    if (first[c + 1] > first[c]) return rows.subarray(first[c], first[c + 1]);
-  } };
+  return { names: meta.names, numbers: !!meta.numbers, src: meta.src, segs: new Float32Array(segs), grid, skip };
 }
 
 // 신호등 머리(x,z)에서 팔 방향(yaw)과 나란한 가장 가까운 도로 -> { ko, en, num, inc }
