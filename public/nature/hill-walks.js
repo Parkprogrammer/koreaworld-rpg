@@ -219,8 +219,9 @@ function courses(F, a, b, y0, y1, to, seed) {
   for (let j = 0; j < r; j++) for (let k = 0, m = n + (j & 1); k < m; k++) { const u = v => j & 1 ? max(0, min(1, (v - .5) / n)) : v / n, t = y0 + (y1 - y0) * j / r, d = y0 + (y1 - y0) * (j + 1) / r; F.face(P(u(k), t), P(u(k + 1), t), P(u(k + 1), d), P(u(k), d), tint(mix(STONE, [.47, .44, .39], hash(seed + j * 7, k, 24)), .74 + .3 * hash(seed + j * 7, k, 25)), to); }
 }
 function* pavilion(m, env, out) {
-  // a path that rings the pavilion keeps its ground: the floor is drawn smaller, down to a radius of 2 m
-  const full = m.n === 4 ? hypot(m.a, m.b) : m.a, fit = [1, .85, .7, .56, .42].find(k => (k === 1 || full * k > 2) && free(env, m.x, m.z, full * k * .7, true)); if (!fit) return; const s = { ...m, a: m.a * fit, b: m.b * fit };
+  // a path that rings the pavilion keeps its ground: the floor is drawn smaller, down to a radius of 2 m.
+  // 고구려정: the mapped outline is its roof of 14.6 m (satellite picture), and the paths over the bare rock are drawn up to its steps, partly under its foot
+  const full = m.n === 4 ? hypot(m.a, m.b) : m.a, fit = m.name === '고구려정' ? .77 : [1, .85, .7, .56, .42].find(k => (k === 1 || full * k > 2) && free(env, m.x, m.z, full * k * .7, true)); if (!fit) return; const s = { ...m, a: m.a * fit, b: m.b * fit };
   const { H } = env, near = s.t === 'q', o = near ? out.near : out.far, F = kit(o), n = s.n, R0 = n === 4 ? hypot(s.a, s.b) : s.a, big = R0 > 4.2;
   yield;
   // corners [side, ahead]; a rectangle keeps its two half sides
