@@ -766,8 +766,8 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
         if (!p.kpTram && !scene.userData?.conductorRail?.(a[0],a[1]) &&
             !reserve?.blocked((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+5.45,1.15,.1)) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
-        // 가까운 곳은 조가선에서 전차선을 매단 행어(5 m마다)
-        if (near && !p.kr && W[W.length - 1] === b[1]) W.push(a[0], a[2] + 5.45, a[1], a[0], a[2] + 6.6, a[1]);
+        // 가까운 곳은 조가선에서 전차선을 매단 행어(10 m마다, 실제보다 성김)
+        if (near && !p.kr && Math.floor(a[4] / 10) !== Math.floor(b[4] / 10) && W[W.length - 1] === b[1]) W.push(a[0], a[2] + 5.45, a[1], a[0], a[2] + 6.6, a[1]);
       }
       if (!p.kr && cls === 0 && near) seoulCrossings(S, bedGaps);
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
