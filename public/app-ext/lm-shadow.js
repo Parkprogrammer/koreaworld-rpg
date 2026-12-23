@@ -23,7 +23,7 @@ const SUN = 29, FAR = 28, SLICE_MS = 3, MIN_VERTS = 256, CHECK = 30;
 // Large batches used to upload up to 11 MB in one bufferData during the
 // shadow pass. Keep the previous casters live while uploading the replacement.
 const SLICE_BYTES = 1024 * 1024;
-function* stage(gl, geo, attr, target) {
+export function* stage(gl, geo, attr, target) {
   const data = attr.array;
   if (data.byteLength <= SLICE_BYTES || gl.isContextLost()) return;
   const buffer = gl.createBuffer();

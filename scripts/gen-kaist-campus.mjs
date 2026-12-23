@@ -5,9 +5,11 @@
 //   node scripts/gen-kaist-campus.mjs ../kaist-rpg
 //   node scripts/regional-landmarks/register-reusable.mjs scripts/regional-landmarks/reusable/kaist-campus.json
 //
-// Runs the original facade scripts without a browser, one building at a time, and writes
-// one GLB per building with one draw and shared textures. A third of the rooms light up at
-// night. Lettering is left out.
+// Runs the original facade scripts without a browser, one building at a time, and writes one GLB
+// for the whole campus: a node for each building, all with the same material and pictures, so that
+// public/app-ext/campus-draw.js can draw them together. The thin parts of a building (window
+// recesses, bars, ledges) stand at the end of its index list and are drawn only from nearby.
+// A third of the rooms light up at night. Lettering is left out.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -15,7 +17,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization, KHRTextureTransform } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, KHRMeshQuantization, KHRTextureTransform } from '@gltf-transform/extensions';
+import { MeshoptEncoder } from 'meshoptimizer';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.resolve(process.argv[2] || '../kaist-rpg');
@@ -24,6 +27,9 @@ const SKIRT = 1.5;             // metres of plinth below the lowest ground at th
 const TILE = {                // metres covered by one repeat of the shared textures
   brick: [2.04, 1.44], stone: [4.6, 2.64], panel: [4.8, 2.4],
 };
+const FINISH = { brick: 0, stone: 128, panel: 255 };   // second value of TEXCOORD_1: which colour channel of the wall picture
+const UV_SPAN = 64;           // wall picture repeats that 16 bits cover
+const THIN = .16;             // metres: parts this narrow are under a pixel from about 150 m
 
 // ---------- the original campus code ----------
 function loadCampus() {
@@ -52,7 +58,7 @@ async function writeTextures() {
     stone: { tile: [1.15, .66], joint: [.012, .012], depth: .30, vary: .045 },
     panel: { tile: [2.4, 1.2], joint: [.016, .016], depth: .40, vary: .035 },
   };
-  const S = 512;
+  const S = 512, all = Buffer.alloc(S * S * 3);
   for (const [name, s] of Object.entries(specs)) {
     const px = Buffer.alloc(S * S), [W, H] = TILE[name];
     const cols = Math.round(W / s.tile[0]), rows = Math.round(H / s.tile[1]);
@@ -65,8 +71,11 @@ async function writeTextures() {
     }
     // One white texel block at the origin: plain faces sample it with a constant UV.
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) px[y * S + x] = 255;
-    await sharp(px, { raw: { width: S, height: S, channels: 1 } }).jpeg({ quality: 82 }).toFile(path.join(HEROES, `tex/campus-${name}.jpg`));
+    const channel = Object.keys(specs).indexOf(name);
+    for (let i = 0; i < px.length; i++) all[i * 3 + channel] = px[i];
   }
+  // Brick, stone and panel are grey, so they share one picture as its red, green and blue.
+  await sharp(all, { raw: { width: S, height: S, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toFile(path.join(HEROES, 'tex/campus-walls.jpg'));
   // Four texels: wall, wall, dark room, lit room.
   const strip = (name, px) => sharp(Buffer.from(px), { raw: { width: 4, height: 1, channels: 3 } }).png().toFile(path.join(HEROES, `tex/${name}.png`));
   await strip('campus-rooms', [0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 214, 150]);
@@ -115,7 +124,7 @@ function collect(meshes, T) {
         const put = (pts, tint, kind) => {
           const q = pts.map(([x, y, z]) => v.set(x, y, z).applyMatrix4(m).toArray()), on = kind === 'glass' && lit([e[12], e[13], e[14]]);
           n.set(0, 0, 1).transformDirection(m);
-          for (const tri of [[0, 1, 2], [0, 2, 3]]) quads.push({ p: tri.map(k => q[k]), n: tri.map(() => n.toArray()), c: tri.map(() => tint), uv: tri.map(() => [0, 0]), kind, on });
+          for (const tri of [[0, 1, 2], [0, 2, 3]]) quads.push({ p: tri.map(k => q[k]), n: tri.map(() => n.toArray()), c: tri.map(() => tint), uv: tri.map(() => [0, 0]), kind, on, fine: kind === 'plain' });
         };
         // The recess and sill of the original sash.
         for (let i = revealStart; i < glassStart; i += 3) {
@@ -129,7 +138,7 @@ function collect(meshes, T) {
             c.push([a.color.getX(k), a.color.getY(k), a.color.getZ(k)]);
           }
           const [A, B, C] = p.map(q => new T.Vector3(...q)), nn = B.sub(A).cross(C.sub(A)).normalize().toArray();
-          quads.push({ p, n: [nn, nn, nn], c, uv: [[0, 0], [0, 0], [0, 0]], kind: 'plain' });
+          quads.push({ p, n: [nn, nn, nn], c, uv: [[0, 0], [0, 0], [0, 0]], kind: 'plain', fine: true });
         }
         put([[-.5, -.5, -.146], [.5, -.5, -.146], [.5, .5, -.146], [-.5, .5, -.146]], [rgb.r, rgb.g, rgb.b], 'glass');
         // Uprights and toplight rail, 46 mm wide at any opening size.
@@ -143,54 +152,110 @@ function collect(meshes, T) {
   return { tris: quads, panes };
 }
 
-async function writeGlb(file, name, tris, skin) {
+// Narrower than THIN: height of the triangle over its longest side.
+function thin([a, b, c]) {
+  const u = b.map((x, i) => x - a[i]), w = c.map((x, i) => x - a[i]);
+  const area = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+  return area / Math.max(Math.hypot(...u), Math.hypot(...w), Math.hypot(...b.map((x, i) => x - c[i])), 1e-9) < THIN;
+}
+
+// Thin parts that close a gap in the walls: without them the sky would sparkle through the building. The triangles are painted on
+// sheets seen from sixteen sides, level and from a little above and below. A thin one that alone covers a spot between two covered
+// ones (HOLE spots to either side) belongs to the standard part. Bars against the open sky may go.
+const SPOT = .08, HOLE = 4;
+// Calls row(first, last) for each row of spots that a triangle covers, until it returns true.
+function paint(p, [ux, uz], [vx, vy, vz], [u0, v0], cols, rows, row) {
+  const at = ([x, y, z]) => [(x * ux + z * uz - u0) / SPOT, (x * vx + y * vy + z * vz - v0) / SPOT], q = [at(p[0]), at(p[1]), at(p[2])];
+  const top = Math.min(rows - 1, Math.max(q[0][1], q[1][1], q[2][1]));
+  for (let y = Math.max(0, Math.ceil(Math.min(q[0][1], q[1][1], q[2][1]))); y <= top; y++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < 3; i++) {
+      const P = q[i], Q = q[(i + 1) % 3];
+      if (y < Math.min(P[1], Q[1]) || y > Math.max(P[1], Q[1])) continue;
+      const x = P[1] === Q[1] ? P[0] : P[0] + (Q[0] - P[0]) * (y - P[1]) / (Q[1] - P[1]);
+      lo = Math.min(lo, x, P[1] === Q[1] ? Q[0] : x); hi = Math.max(hi, x, P[1] === Q[1] ? Q[0] : x);
+    }
+    const from = Math.max(0, Math.ceil(lo - 1e-6)), to = Math.min(cols - 1, Math.floor(hi + 1e-6));
+    if (from <= to && row(y * cols + from, y * cols + to)) return true;
+  }
+  return false;
+}
+function markFine(tris) {
+  for (const t of tris) t.fine = !!t.fine || thin(t.p);
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8 + .1, up = [0, .2, -.12][k % 3], c = Math.cos(a), s = Math.sin(a), n = Math.hypot(1, up), U = [c, s], V = [-s * up / n, 1 / n, c * up / n];
+    let [u0, v0, u1, v1] = [1e9, 1e9, -1e9, -1e9];
+    for (const { p } of tris) for (const [x, y, z] of p) { const u = x * c + z * s, v = x * V[0] + y * V[1] + z * V[2]; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const cols = Math.ceil((u1 - u0) / SPOT) + 1, rows = Math.ceil((v1 - v0) / SPOT) + 1, sheet = new Uint8Array(cols * rows);
+    const cover = t => paint(t.p, U, V, [u0, v0], cols, rows, (i, j) => { sheet.fill(1, i, j + 1); });
+    const plugs = (i, j) => {
+      for (; i <= j; i++) if (!sheet[i] && (i % cols >= HOLE && i % cols < cols - HOLE && sheet[i - HOLE] && sheet[i + HOLE] || sheet[i - HOLE * cols] && sheet[i + HOLE * cols])) return true;
+    };
+    for (const t of tris) if (!t.fine) cover(t);
+    for (const t of tris) if (t.fine && paint(t.p, U, V, [u0, v0], cols, rows, plugs)) { t.fine = false; cover(t); }
+  }
+}
+
+function startCampus() {
   const doc = new Document(); doc.createBuffer();
   doc.createExtension(KHRMeshQuantization).setRequired(true);
-  const buffer = doc.getRoot().listBuffers()[0], scene = doc.createScene(name);
+  const shared = f => doc.createTexture(f).setURI('tex/' + f).setMimeType(f.endsWith('png') ? 'image/png' : 'image/jpeg').setImage(fs.readFileSync(path.join(HEROES, 'tex', f)));
+  // Lit windows make the game treat a mesh as a lamp. The extra keeps its sun shadow.
+  const mat = doc.createMaterial('Campus').setDoubleSided(true).setExtras({ receiveShadow: true }).setBaseColorTexture(shared('campus-walls.jpg'))
+    .setEmissiveFactor([1, 1, 1]).setEmissiveTexture(shared('campus-rooms.png')).setMetallicRoughnessTexture(shared('campus-gloss.png'));
+  for (const i of [mat.getEmissiveTextureInfo(), mat.getMetallicRoughnessTextureInfo()]) i.setTexCoord(1).setMagFilter(9728).setMinFilter(9728).setWrapS(33071).setWrapT(33071);
+  mat.getBaseColorTextureInfo().setExtension('KHR_texture_transform', doc.createExtension(KHRTextureTransform).createTransform().setScale([UV_SPAN, UV_SPAN]));
+  return { doc, mat, scene: doc.createScene('kaist-campus') };
+}
+
+function addBuilding({ doc, mat, scene }, name, tris, skin, place) {
+  const buffer = doc.getRoot().listBuffers()[0];
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const t of tris) for (const p of t.p) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
   const mid = lo.map((a, i) => (a + hi[i]) / 2), half = Math.max(...lo.map((a, i) => (hi[i] - a) / 2)) * 1.0001;
-  // One draw for the whole building. The first UV set tiles the wall finish, the second picks
-  // wall, dark room or lit room from two tiny shared textures (gloss and night light).
+  // The first UV set tiles the wall finish, the second picks wall, dark room or lit room from two
+  // tiny pictures (gloss and night light) and the finish.
   const wall = t => t.kind === skin ? t.uv.map(([u, v]) => [u / TILE[skin][0], v / TILE[skin][1]]) : t.uv.map(() => [.004, .004]);
-  const pos = [], nor = [], col = [], uv = [], room = [], idx = [], seen = new Map();
-  for (const t of tris) {
-    const q = wall(t), du = Math.floor(Math.min(...q.map(a => a[0]))), dv = Math.floor(Math.min(...q.map(a => a[1])));
-    const R = t.kind !== 'glass' ? 32 : t.on ? 223 : 128;
-    const tri = t.p.map((p, j) => {
-      const P = p.map((x, i) => Math.round((x - mid[i]) / half * 32767)), N = t.n[j].map(x => Math.round(x * 127));
-      const C = t.c[j].map(x => Math.round(255 * Math.min(1, Math.max(0, x)))), U = [q[j][0] - du, q[j][1] - dv];
-      const key = P + '|' + N + '|' + C + '|' + R + '|' + U.map(x => x.toFixed(4));
-      let k = seen.get(key);
-      if (k == null) { k = pos.length / 3; seen.set(key, k); pos.push(...P); nor.push(...N); col.push(...C); uv.push(...U); room.push(R, 128); }
-      return k;
-    });
-    if (new Set(tri).size === 3) idx.push(...tri);
+  const pos = [], nor = [], col = [], uv = [], room = [], idx = [], seen = new Map(), finish = FINISH[skin] ?? 0;
+  const parts = [[], []];
+  markFine(tris);
+  for (const t of tris) parts[+t.fine].push(t);
+  let standard = 0;
+  for (const part of parts) {
+    for (const t of part) {
+      const q = wall(t), du = Math.floor(Math.min(...q.map(a => a[0]))), dv = Math.floor(Math.min(...q.map(a => a[1])));
+      const R = t.kind !== 'glass' ? 32 : t.on ? 223 : 128;
+      const tri = t.p.map((p, j) => {
+        const P = p.map((x, i) => Math.round((x - mid[i]) / half * 32767)), N = t.n[j].map(x => Math.round(x * 127));
+        const C = t.c[j].map(x => Math.round(255 * Math.min(1, Math.max(0, x)))), U = [q[j][0] - du, q[j][1] - dv].map(x => Math.round(x / UV_SPAN * 65535));
+        if (Math.max(...U) > 65535) throw new Error(`${name}: a wall repeats its picture more than ${UV_SPAN} times`);
+        const key = P + '|' + N + '|' + C + '|' + R + '|' + U;
+        let k = seen.get(key);
+        if (k == null) { k = pos.length / 3; seen.set(key, k); pos.push(...P); nor.push(...N); col.push(...C); uv.push(...U); room.push(R, finish); }
+        return k;
+      });
+      if (new Set(tri).size === 3) idx.push(...tri);
+    }
+    if (part === parts[0]) standard = idx.length;
   }
   const acc = (type, array, norm = false) => doc.createAccessor().setType(type).setArray(array).setNormalized(norm).setBuffer(buffer);
-  const shared = f => doc.createTexture(f).setURI('tex/' + f).setMimeType(f.endsWith('png') ? 'image/png' : 'image/jpeg').setImage(fs.readFileSync(path.join(HEROES, 'tex', f)));
-  // Lit windows make the game treat a mesh as a lamp. The extra keeps its sun shadow.
-  const mat = doc.createMaterial('Campus').setDoubleSided(true).setExtras({ receiveShadow: true })
-    .setEmissiveFactor([1, 1, 1]).setEmissiveTexture(shared('campus-rooms.png')).setMetallicRoughnessTexture(shared('campus-gloss.png'));
-  for (const i of [mat.getEmissiveTextureInfo(), mat.getMetallicRoughnessTextureInfo()]) i.setTexCoord(1).setMagFilter(9728).setMinFilter(9728).setWrapS(33071).setWrapT(33071);
   const prim = doc.createPrimitive().setMaterial(mat)
     .setAttribute('POSITION', acc('VEC3', new Int16Array(pos), true)).setAttribute('NORMAL', acc('VEC3', new Int8Array(nor), true))
-    .setAttribute('COLOR_0', acc('VEC3', new Uint8Array(col), true)).setAttribute('TEXCOORD_1', acc('VEC2', new Uint8Array(room), true))
+    .setAttribute('COLOR_0', acc('VEC3', new Uint8Array(col), true)).setAttribute('TEXCOORD_0', acc('VEC2', new Uint16Array(uv), true))
+    .setAttribute('TEXCOORD_1', acc('VEC2', new Uint8Array(room), true))
     .setIndices(acc('SCALAR', pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)));
-  // 16 bit UVs, scaled back by the texture transform.
-  const span = uv.reduce((a, x) => Math.max(a, x), 1);
-  prim.setAttribute('TEXCOORD_0', acc('VEC2', new Uint16Array(skin ? uv.map(x => Math.round(x / span * 65535)) : uv.length), true));
-  if (skin) {
-    mat.setBaseColorTexture(shared(`campus-${skin}.jpg`));
-    if (span > 1) mat.getBaseColorTextureInfo().setExtension('KHR_texture_transform', doc.createExtension(KHRTextureTransform).createTransform().setScale([span, span]));
-  }
-  scene.addChild(doc.createNode('Shell').setMesh(doc.createMesh('Shell').addPrimitive(prim)).setTranslation(mid).setScale([half, half, half]));
-  const draws = 1, count = idx.length / 3;
-  // GLB with the shared texture left as an external file.
-  const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRTextureTransform]);
-  const glb = Buffer.from(await io.writeBinary(doc));
-  fs.writeFileSync(file, externalise(glb));
-  return { triangles: count, draws, bytes: fs.statSync(file).size, minY: lo[1], maxY: hi[1] };
+  scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setTranslation(mid.map((x, i) => x + place[i])).setScale([half, half, half])
+    .setExtras(standard && standard < idx.length ? { standardCount: standard } : {}));
+  return { triangles: idx.length / 3, standard: standard / 3, vertices: pos.length / 3 };
+}
+
+// Meshopt without reordering: the thin parts must stay last. The shared pictures are left as files of their own.
+async function writeCampus({ doc }, file) {
+  await MeshoptEncoder.ready;
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRTextureTransform, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  fs.writeFileSync(file, externalise(Buffer.from(await io.writeBinary(doc))));
+  return fs.statSync(file).size;
 }
 
 // Drop the embedded copies of the shared textures and point at tex/ instead.
@@ -202,11 +267,12 @@ function externalise(glb) {
   json.bufferViews = json.bufferViews.filter((b, i) => {
     if (views.has(i)) return false;
     moved.set(i, moved.size);
-    const data = bin.subarray(b.byteOffset || 0, (b.byteOffset || 0) + b.byteLength), pad = (4 - data.length % 4) % 4;
-    b.byteOffset = at; parts.push(data, Buffer.alloc(pad)); at += data.length + pad; return true;
+    const c = b.extensions?.EXT_meshopt_compression || b;   // a packed view points at the file through its extension
+    const data = bin.subarray(c.byteOffset || 0, (c.byteOffset || 0) + c.byteLength), pad = (4 - data.length % 4) % 4;
+    c.byteOffset = at; parts.push(data, Buffer.alloc(pad)); at += data.length + pad; return true;
   });
   for (const a of json.accessors) a.bufferView = moved.get(a.bufferView);
-  json.buffers = [{ byteLength: at }];
+  json.buffers = [{ byteLength: at }, ...json.buffers.slice(1)];
   let text = Buffer.from(JSON.stringify(json)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]);
   const head = Buffer.alloc(20), mark = Buffer.alloc(8);
   head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + at, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16);
@@ -259,6 +325,33 @@ function terrainPads(data, terrain, plans, KX, KZ) {
   return out;
 }
 
+// Up to which height nothing can be seen through the building, from any side. Its triangles are painted on a sheet in each of
+// twelve directions; the sheet must be closed from the ground up over the whole width of the plan (src/horizon.js uses the result
+// to leave out what stands behind). Open ground floors and passages give 0.
+const CELL = .25;
+function closedHeight(tris, plan, ground, top) {
+  const rows = Math.floor((top - ground) / CELL);
+  let closed = rows;
+  for (let k = 0; k < 12 && closed > 0; k++) {
+    const c = Math.cos(k * Math.PI / 12), s = Math.sin(k * Math.PI / 12), u = plan.map(([x, z]) => x * c + z * s);
+    const from = Math.min(...u) + CELL, cols = Math.floor((Math.max(...u) - CELL - from) / CELL);
+    if (cols < 4) return 0;
+    const sheet = new Uint8Array(cols * closed);
+    for (const { p } of tris) {
+      const q = p.map(([x, y, z]) => [(x * c + z * s - from) / CELL - .5, (y - ground) / CELL - .5]), [A, B, C] = q;
+      const area = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]);
+      if (Math.abs(area) < 1e-6) continue;
+      const lo = i => Math.max(0, Math.ceil(Math.min(A[i], B[i], C[i]) - 1e-3)), hi = (i, n) => Math.min(n - 1, Math.floor(Math.max(A[i], B[i], C[i]) + 1e-3));
+      for (let y = lo(1); y <= hi(1, closed); y++) for (let x = lo(0); x <= hi(0, cols); x++) {
+        const e = (P, Q) => ((Q[0] - P[0]) * (y - P[1]) - (x - P[0]) * (Q[1] - P[1])) / area;
+        if (e(A, B) > -1e-3 && e(B, C) > -1e-3 && e(C, A) > -1e-3) sheet[y * cols + x] = 1;
+      }
+    }
+    for (let y = 0; y < closed; y++) if (sheet.subarray(y * cols, (y + 1) * cols).includes(0)) { closed = y; break; }
+  }
+  return ground + closed * CELL;
+}
+
 async function main() {
   const { win, data } = loadCampus(), T = win.THREE;
   // kaist-rpg levels the ground under each building. Its models are cut to that ground, so the same
@@ -268,8 +361,8 @@ async function main() {
   await writeTextures();
   const [lon0, lat0] = data.origin, KX = 111320 * Math.cos(lat0 * Math.PI / 180), KZ = 110574;
   const lonlat = (x, z) => [lon0 + x / KX, lat0 - z / KZ];
-  const used = new Map(), ids = new Set(), landmarks = [], archetypes = [], skipped = [];
-  const plans = []; let total = 0, bytes = 0;
+  const used = new Map(), ids = new Set(), landmarks = [], archetypes = [], skipped = [], built = [];
+  const plans = [];
   for (const b of data.b) {
     if (!b.in) continue;
     if (!b.n) { skipped.push(b.osm); continue; }
@@ -310,30 +403,48 @@ async function main() {
     let id = 'kaist-' + slug(b.d ? b.d : String(plainEn).replace(/KAIST/g, '').replace(/\(E3\)/, 'e3'));
     if (ids.has(id)) { let k = 2; while (ids.has(`${id}-b${k}`)) k++; id += `-b${k}`; }
     ids.add(id);
-    const stat = await writeGlb(path.join(HEROES, id + '.glb'), id, tris, skin);
-    total += stat.triangles; bytes += stat.bytes;
     const h = +(top - g0).toFixed(1), r = Math.ceil(Math.max(...p.map(q => Math.hypot(q[0] - cx, q[1] - cz)))) + 1;
     const [lon, lat] = lonlat(cx, cz), at = q => { const [lo, la] = lonlat(...q); return [+la.toFixed(7), +lo.toFixed(7)]; };
-    const open = tris.length && !F.blocksWalk(b, cx, cz);
-    const big = h > 18 || r > 45;
-    const site = { lat: +lat.toFixed(7), lon: +lon.toFixed(7) };
+    const site = { lat: +lat.toFixed(7), lon: +lon.toFixed(7) }, ground = +(g0 + BASE).toFixed(2);
     landmarks.push({
       hero: { id, name: ko, gu: '대전 유성구', ...site, h, exclusionRadius: r, exclusionPoly: p.map(at), kr: 1, est: 1 },
-      demY: +(g0 + BASE).toFixed(2),
-      meta: { id, r, far: false, near: big ? 1100 : 650, pre: 200, ev: 400, approxFacade: true, approxDims: true, emissiveNight: .9,
-        glb: `models/heroes/${id}.glb`, ry: 0, coll: open ? [] : [{ pts: p.map(q => [+(q[0] - cx).toFixed(2), +(q[1] - cz).toFixed(2)]), h }] },
+      demY: ground,
       // Only the middle of the plan: street trees beside a long wing stay.
       treeClear: [site.lat, site.lon, Math.max(3, Math.round(Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2)), ko],
       i18n: { [ko]: en, '대전 유성구': 'Yuseong-gu, Daejeon' },
     });
-    archetypes.push({ id, osm: b.osm, ...stat, panes, skin });
-    fs.writeFileSync(path.join(ROOT, `contributions/assets/${id}.json`), JSON.stringify({
-      id, kind: 'landmark', name: `${en} (${ko})`, files: [`models/heroes/${id}.glb`], license: 'CC-BY-SA-4.0',
-      attribution: 'KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true,
-      origin: [site.lon, site.lat],
-      notes: `Exterior converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at ${sha.slice(0, 12)}. Outline: OpenStreetMap way ${b.osm} (OpenStreetMap contributors, ODbL). Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded.`,
-    }, null, 2) + '\n');
+    const solid = !(tris.length && !F.blocksWalk(b, cx, cz));
+    const own = p.map(q => [q[0] - cx, q[1] - cz]), level = low - g0, closed = solid ? closedHeight(tris, own, level, h) : level;
+    built.push({ closed: closed > level + 3 ? closed : 0, id, osm: b.osm, tris, skin, panes, ground, h, r, site, wall: solid && own });
   }
+  // The whole campus is one landmark at the building nearest to its middle. Its model and walls stand around that point.
+  const O = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).origin;
+  const span = k => { const v = built.map(b => b.site[k]); return (Math.min(...v) + Math.max(...v)) / 2; }, midLat = span('lat'), midLon = span('lon');
+  const off = (b, c) => [(b.site.lon - c.lon) * O.kx, -(b.site.lat - c.lat) * O.kz], far = b => Math.hypot(...off(b, { lat: midLat, lon: midLon }));
+  const heart = built.reduce((a, b) => far(b) < far(a) ? b : a), campus = startCampus(), coll = [];
+  let total = 0, standard = 0, reach = 0;
+  for (const b of built) {
+    const [dx, dz] = off(b, heart.site), dy = b.ground - heart.ground;
+    const stat = addBuilding(campus, b.id, b.tris, b.skin, [dx, dy, dz]);
+    total += stat.triangles; standard += stat.standard; reach = Math.max(reach, Math.hypot(dx, dz) + b.r);
+    if (b.wall) coll.push({ pts: b.wall.map(([x, z]) => [+(x + dx).toFixed(2), +(z + dz).toFixed(2)]), h: +(dy + b.h).toFixed(1), ...(b.closed && { solid: Math.floor((dy + b.closed) * 10) / 10 }) });
+    archetypes.push({ id: b.id, osm: b.osm, ...stat, panes: b.panes, skin: b.skin });
+  }
+  const ID = 'kaist-campus', NAME = '카이스트 본원', { lat, lon } = heart.site, glbFile = `models/heroes/${ID}.glb`;
+  const bytes = await writeCampus(campus, path.join(ROOT, 'public', glbFile)), e = 1e-5;
+  landmarks.unshift({
+    hero: { id: ID, name: NAME, gu: '대전 유성구', lat, lon, h: Math.ceil(Math.max(...built.map(b => b.ground - heart.ground + b.h))), exclusionRadius: 1,
+      exclusionPoly: [[e, e], [-e, e], [-e, -e], [e, -e]].map(([a, b]) => [+(lat + a).toFixed(7), +(lon + b).toFixed(7)]), kr: 1, est: 1 },
+    demY: heart.ground,
+    meta: { id: ID, r: Math.ceil(reach), far: false, near: Math.ceil(reach) + 900, pre: 250, ev: 500, approxFacade: true, approxDims: true, emissiveNight: .9, glb: glbFile, ry: 0, coll },
+    i18n: { [NAME]: 'KAIST Main Campus' },
+  });
+  fs.writeFileSync(path.join(ROOT, `contributions/assets/${ID}.json`), JSON.stringify({
+    id: ID, kind: 'landmark', name: `KAIST Main Campus (${NAME})`, files: [glbFile], license: 'CC-BY-SA-4.0',
+    attribution: 'KAIST RPG (yj-yu/kaist-rpg) and KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true,
+    origin: [lon, lat],
+    notes: `${built.length} exteriors converted by scripts/gen-kaist-campus.mjs from the procedural building code of https://github.com/yj-yu/kaist-rpg at ${sha.slice(0, 12)}. Outlines: OpenStreetMap contributors (ODbL), way numbers in scripts/regional-landmarks/reusable/kaist-campus.json. Heights, facade depths and colours are estimates read by eye. No photographs, lettering or logos are embedded.`,
+  }, null, 2) + '\n');
   const pads = terrainPads(data, terrain, plans, KX, KZ);
   const atlasFile = path.join(ROOT, 'public/data/korea-atlas.json'), atlas = JSON.parse(fs.readFileSync(atlasFile, 'utf8'));
   const mine = new Set(pads.map(q => q[0] + ',' + q[1]));
@@ -343,7 +454,8 @@ async function main() {
   fs.writeFileSync(path.join(ROOT, 'scripts/regional-landmarks/reusable/kaist-campus.json'), JSON.stringify({
     catalog: 'kaist-campus', batch: 'kaist-campus', source: { repo: 'https://github.com/yj-yu/kaist-rpg', commit: sha },
     testFile: 'tests/kaist-campus.mjs', archetypes, landmarks }, null, 1) + '\n');
-  console.log(`${landmarks.length} buildings, ${total} triangles, ${(bytes / 1048576).toFixed(1)} MB, ${skipped.length} unnamed left as map blocks`);
-  console.table(archetypes.sort((a, b) => b.triangles - a.triangles).slice(0, 12).map(a => ({ id: a.id, tris: a.triangles, kb: a.bytes >> 10, draws: a.draws, panes: a.panes, skin: a.skin })));
+  console.log(`${built.length} buildings, ${total} triangles (${standard} from afar), ${(bytes / 1048576).toFixed(1)} MB, ${skipped.length} unnamed left as map blocks, ${coll.filter(c => c.solid).length} hide what is behind them`);
+  if (process.env.DEBUG) console.log(built.map(b => `${b.id} ${b.h} ${b.closed} ${!!b.wall}`).join('\n'));
+  console.table(archetypes.sort((a, b) => b.triangles - a.triangles).slice(0, 12).map(a => ({ id: a.id, tris: a.triangles, afar: a.standard, panes: a.panes, skin: a.skin })));
 }
 main().catch(e => { console.error(e); process.exit(1); });
