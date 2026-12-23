@@ -28,6 +28,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
   const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5 };
   const TANK_COL = [[0.78, 0.79, 0.8], [0.3, 0.48, 0.72], [0.86, 0.83, 0.72], [0.36, 0.56, 0.42]].map(lin); // 스테인리스, 파랑,아이보리,초록 FRP
   const WALL_COL = [[0.83, 0.81, 0.76], [0.7, 0.69, 0.67], [0.8, 0.74, 0.64], [0.67, 0.65, 0.61]].map(lin); // 계단실: 때 탄 흰 페인트, 시멘트 회색, 베이지, 짙은 미장(추정)
+  const RAIL_COL = [[0.66, 0.69, 0.71], [0.6, 0.62, 0.63], [0.82, 0.8, 0.74], [0.36, 0.47, 0.4], [0.4, 0.31, 0.27]].map(lin); // 난간 칠: 스테인리스 둘, 아이보리, 짙은 초록, 고동(건물마다 하나, 추정)
   // 위성 안테나 방향: 천리안,무궁화 위성(동경 116°) 서울 방위각 약 200°(남남서), 북 = −Z(main shot 방향 식) → 로컬 +Z가 (sin 200°, −cos 200°)
   const DISH_YAW = Matan2(-0.342, 0.94);
   const METAL = [[0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.16, 0.34, 0.62], [0.12, 0.46, 0.5], [0.66, 0.16, 0.12], [0.66, 0.16, 0.12], [0.45, 0.16, 0.13], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26], [0.2, 0.46, 0.26]].map(lin);
@@ -170,6 +171,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
       // 6) 난간: 변마다 안쪽 0.2m, 2m 이하 마디(마디마다 기둥 1개 + 위,중간 가로대), 높이 1.07m. 파라펫 충돌체 있으면 없음,
       //   변 바깥 1m가 다른 건물 안(맞벽)이거나 마디 가운데가 다른 건물 안이면 그 변 생략
       const pR = villa ? (h < 6 ? 0.35 : h < 9 ? 0.5 : 0) : com ? (h <= 25 ? 0.4 : 0) : pub ? 0.3 : 0;
+      const rc = RAIL_COL[Mfloor(hr(307, 311) * 5)];
       if (!para && hr(263, 269) < pR) for (let i = 0; i < n; i++) {
         const [ax, az, dx, dz, L] = edge(P, i, n);
         if (L < 1.5) continue;
@@ -178,7 +180,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
         const c = Math.ceil((L - 0.4) / 2), sl = (L - 0.4) / c, yaw = Matan2(ix, iz);
         for (let j = 0; j < c; j++) {
           const t = 0.2 + sl * (j + 0.5), x = ax + ux * t + ix * 0.2, z = az + uz * t + iz * 0.2;
-          if (inside(x, z, 0.1) && !inR(x, z, 0)) out.push({ t: 4, x, y: top, z, yaw, s: [sl, 1, 1], r: 160 });
+          if (inside(x, z, 0.1) && !inR(x, z, 0)) out.push({ t: 4, x, y: top, z, yaw, s: [sl, 1, 1], col: rc, r: 160 });
         }
       }
       // 걷기 충돌체(계단실,물탱크): 워커 옥탑방,물탱크 부속과 같은 모양 { pts, 상자, top, bx/bz = 소속 건물 x0/z0 } → push(벽)와 roofAt(위에 착지)이 그대로 씀.
@@ -304,7 +306,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
     const meshes = G.slice(1).map((g, i) => {
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: i === 2 ? THREE.DoubleSide : THREE.FrontSide }), MAX[i + 1]);
       m.count = 0; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (i === 0) m.setColorAt(0, C.set(1, 1, 1));
+      if (i === 0 || i === 3) m.setColorAt(0, C.set(1, 1, 1));
       o.scene.add(m); warm(m);
       return m;
     });

@@ -1,7 +1,7 @@
 // 저층 옥상 살림 여섯 가지의 모양(물탱크, 옥탑방, 실외기, 위성 안테나, 난간, 텃밭). L: 2 디테일, 1 일반, 0 멀리.
 // 크기, 바닥 면적, 충돌은 public/props/roof-life.js의 인스턴스 크기를 그대로 따른다. 실제 제품을 재지 않은 일반형 추정이다.
 // 물탱크, 옥탑방은 흰 바탕에 인스턴스 색을 곱한다. 그래서 철물 색도 함께 물든다.
-// 빗물 자국, 바랜 방수 도료, 녹, 밑단 흙때는 꼭짓점 색으로만 칠한다(텍스처, 드로콜 없음). 자국의 자리와 세기는 추정이다.
+// 난간도 칠 색을 인스턴스 색으로 곱한다. 빗물 자국, 바랜 방수 도료, 녹, 밑단 흙때는 꼭짓점 색으로만 칠한다(텍스처, 드로콜 없음). 자국의 자리와 세기는 추정이다.
 import { kit, hex } from './prop-kit.js';
 const W = [1, 1, 1], w = k => [k, k, k];
 const STEEL = hex('#8b9196'), DARK = hex('#33363a'), GLASS = hex('#4a5c66');
@@ -167,72 +167,178 @@ export function condenser(L) {
   return K.done();
 }
 
-/** 위성 안테나: 타원 접시(0.6 m)와 꺾인 팔, 수신부, 앵커 받침. 재질이 양면이라 접시는 한 겹 */
+/** 위성 안테나: 타원 접시(0.6 m)와 꺾인 팔, 수신부, 콘크리트 받침. 재질이 양면이라 접시는 한 겹.
+ *  접시 면은 볕에 누렇게 바래고 아래로 물때가 흐르며, 가운데 고정 볼트에서 녹물이 번진다(추정) */
 export function dish(L) {
-  const K = kit(), pale = hex('#dcdcd6'), n = [10, 16, 24][L], c = Math.SQRT1_2;
-  // 기둥과 받침판
-  K.box(-.15, 0, -.15, .15, .03, .15, STEEL); K.bar([0, .03, 0], [0, .8, 0], .05, STEEL, { n: L ? 8 : 4 });
-  if (L) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) K.bar([x * .12, .03, z * .12], [0, .2, 0], .018, STEEL);
-  if (L > 1) for (const x of [-1, 1]) for (const z of [-1, 1]) K.lathe(x * .12, z * .12, [[.016, .03], [.016, .05], [0, .05]], 6, DARK);
+  const K = kit(), pale = hex('#c6c2b4'), n = [10, 16, 24][L], c = Math.SQRT1_2, rust = hex('#6e4a33'), pad = hex('#98968e'), up = .055;
+  // 콘크리트 받침, 받침판, 밑동이 녹슨 기둥
+  K.box(-.2, 0, -.2, .2, up, .2, fade(mul(pad, .6), pad)); 
+  if (L) K.box(-.13, up, -.13, .13, up + .012, .13, mix(STEEL, rust, .6));
+  K.bar([0, up, 0], [0, L ? .3 : .8, 0], .05, L ? fade(mix(STEEL, rust, .7), STEEL) : STEEL, { n: L ? 8 : 4 });
+  if (L) { K.bar([0, .3, 0], [0, .8, 0], .05, STEEL, { n: 8 }); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) K.bar([x * .11, up + .01, z * .11], [0, .2, 0], .016, fade(mix(STEEL, rust, .5), STEEL)); }
+  if (L > 1) for (const x of [-1, 1]) for (const z of [-1, 1]) K.lathe(x * .1, z * .1, [[.014, up + .012], [.014, up + .03], [0, up + .03]], 6, rust);
   // 접시: 앞 위 45도를 보는 얕은 포물면. 중심 (0, .85, .05), 세로가 조금 긴 타원
-  const o = [0, .85, .06], u = [1, 0, 0], v = [0, c, -c], q = [0, c, c], rs = [[0, 0], [.17, .022], ...(L ? [[.26, .052]] : []), [.31, .075]];
+  const o = [0, .85, .06], u = [1, 0, 0], v = [0, c, -c], q = [0, c, c], rs = [[0, 0], ...(L > 1 ? [[.085, .006]] : []), [.17, .022], ...(L ? [[.26, .052]] : []), [.31, .075]];
   const at = (r, d, t) => [0, 1, 2].map(i => o[i] + u[i] * Math.cos(t) * r * .95 + v[i] * Math.sin(t) * r * 1.05 + q[i] * d);
-  for (let i = 1; i < rs.length; i++) for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / n, b = Math.PI * 2 * (k + 1) / n, p = [at(...rs[i - 1], a), at(...rs[i], a), at(...rs[i], b)]; if (i > 1) p.push(at(...rs[i - 1], b)); K.poly(p, pale); }
-  if (L) for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / n, b = Math.PI * 2 * (k + 1) / n; K.poly([at(.31, .075, a), at(.322, .066, a), at(.322, .066, b), at(.31, .075, b)], hex('#b9bab4')); }
-  // 팔: 접시 아래 끝에서 앞으로, 끝에 수신부
-  const low = at(.3, .03, -Math.PI / 2), foc = at(.1, .36, -Math.PI / 2);
-  K.bar(low, foc, .026, STEEL); K.bar(foc, at(.02, .27, -Math.PI / 2), .055, pale, { n: L ? 8 : 4, caps: true });
-  if (L) { K.box(-.05, .72, -.05, .05, .86, .04, DARK, '-'); K.path([foc, [foc[0], foc[1] - .05, foc[2] - .02], low, [.03, .66, .03], [.03, .05, .03]], .012, DARK); }
-  if (L > 1) { for (const s of [-1, 1]) K.bar(at(.2, .03, s > 0 ? -.6 : Math.PI + .6), foc, .012, STEEL); K.bar([0, .74, -.03], at(.12, 0, Math.PI / 2), .025, STEEL); K.box(.02, .4, .025, .08, .5, .05, hex('#c4c6c2'), '-'); }
+  const face = (r, k) => { // 아래쪽일수록, 자국이 있는 칸일수록 어둡다. 가운데는 녹물
+    const t = Math.PI * 2 * k / n, low = Math.max(0, -Math.sin(t)), run = noise(k % n, 9) ** 2 * low, dust = 1 - .22 * low * (r / .31) - .5 * run * (r > .1);
+    return mix(mul(pale, dust), rust, r < .1 ? .3 : r < .2 ? .22 * low * (1 - Math.abs(Math.cos(t))) : 0);
+  };
+  for (let i = 1; i < rs.length; i++) for (let k = 0; k < n; k++) {
+    const a = Math.PI * 2 * k / n, b = Math.PI * 2 * (k + 1) / n, p = [at(...rs[i - 1], a), at(...rs[i], a), at(...rs[i], b)], cs = [face(rs[i - 1][0], k), face(rs[i][0], k), face(rs[i][0], k + 1)];
+    if (i > 1) { p.push(at(...rs[i - 1], b)); cs.push(face(rs[i - 1][0], k + 1)); }
+    K.poly(p, each(j => cs[j]));
+  }
+  if (L) for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / n, b = Math.PI * 2 * (k + 1) / n; K.poly([at(.31, .075, a), at(.322, .066, a), at(.322, .066, b), at(.31, .075, b)], hex('#a9a89f')); }
+  // 팔: 접시 아래 끝에서 앞으로, 끝에 수신부(목 → 나팔 뚜껑)
+  const low = at(.3, .03, -Math.PI / 2), foc = at(.1, .36, -Math.PI / 2), horn = at(.02, .25, -Math.PI / 2), neck = foc.map((w, i) => w + (horn[i] - w) * .55);
+  K.bar(low, foc, .026, STEEL);
+  if (L < 2) K.bar(foc, at(.02, .27, -Math.PI / 2), .055, pale, { n: L ? 8 : 4, caps: true });
+  else { K.bar(foc.map((w, i) => w + (foc[i] - neck[i]) * .5), neck, .042, hex('#c9c7bd'), { n: 8, caps: true }); K.bar(neck, horn, .064, hex('#e6e4da'), { n: 10, caps: true }); }
+  if (L) {
+    // 뒤 고정쇠, 수신부에서 팔을 따라 기둥으로 내려와 옥상 바닥으로 늘어진 동축선
+    K.box(-.05, .72, -.05, .05, .86, .04, mix(DARK, STEEL, .4), '-');
+    const cable = [foc, [foc[0] + .01, foc[1] - .07, foc[2] - .04], [low[0] + .01, low[1] - .05, low[2]], [.03, .66, .035], [.034, .12, .034], [.09, up + .02, .15], [.17, up + .01, .19], [.23, .012, .24]];
+    K.path(L > 1 ? [...cable, [.3, .008, .34], [.26, .008, .45], [.12, .008, .47], [.07, .008, .38], [.16, .008, .31], [.36, .008, .27], [.5, .008, .3]] : cable, .012, DARK, { n: L > 1 ? 4 : 3 });
+  }
+  if (L > 1) {
+    for (const s of [-1, 1]) K.bar(at(.2, .03, s > 0 ? -.6 : Math.PI + .6), foc, .012, STEEL);
+    K.bar([0, .74, -.03], at(.12, 0, Math.PI / 2), .025, STEEL);
+    for (const y of [.68, .745]) K.lathe(0, 0, [[.034, y], [.034, y + .022]], 8, mix(STEEL, rust, .35)); // 조임 띠
+    for (const y of [.24, .44, .6]) K.box(-.029, y, -.029, .042, y + .01, .044, w(.12), '-'); // 묶음 끈
+    for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + .78; K.bar(at(.055, .002, t), at(.055, .014, t), .016, rust, { caps: true }); }
+  }
   return K.done();
 }
 
-/** 난간 한 칸: 길이 1(인스턴스가 최대 2 m로 늘림), 높이 1.05 m. 기둥은 x -0.5 쪽 하나. 세로살은 늘려도 간격이 고르다 */
+/** 난간 한 칸: 길이 1(인스턴스가 최대 2 m로 늘림), 높이 1.05 m. 기둥은 x -0.5 쪽 하나. 세로살은 늘려도 간격이 고르다.
+ *  4 cm 각관 기둥, 5 cm 둥근 손잡이, 시멘트로 덮은 앵커 자리. 칠 색은 인스턴스 색이 곱하고, 밑동과 용접 자리의 녹은 꼭짓점 색(추정) */
 export function rail(L) {
-  const K = kit(), c = hex('#a9b0b2'), c2 = hex('#8d9496'), n = 8;
-  K.box(-.5, 0, -.02, -.476, 1.05, .02, c2, L ? 'b' : 'bt');
-  K.box(-.5, 1.01, -.022, .5, 1.05, .022, c, L ? '-lr' : 'blr'); K.box(-.5, .12, -.014, .5, .15, .014, c, 'lrb');
-  for (let i = 0; i < n; i++) { const x = -.476 + .976 * (i + .5) / n, e = .0055; if (L) K.box(x - e, .15, -.009, x + e, 1.01, .009, c, 'bt'); else { K.wall('f', .002).quad(x - e, .15, x + e, 1.01, c); K.wall('k', .002).quad(-x - e, .15, -x + e, 1.01, c); } }
-  if (L) { K.box(-.5, 0, -.05, -.45, .012, .05, c2); K.box(-.5, .93, -.014, .5, .955, .014, c, 'lr-'); }
-  if (L > 1) { for (const z of [-.036, .036]) K.lathe(-.474, z, [[.008, .012], [.008, .03], [0, .032]], 6, DARK, { sx: .6 }); K.box(-.503, 1.05, -.024, -.473, 1.058, .024, c2); K.bar([-.49, .5, 0], [-.49, .03, .14], .018, c2); K.box(-.5, 0, .11, -.47, .012, .17, c2); }
+  const K = kit(), c = w(.95), c2 = w(.8), rust = hex('#8a5a3c'), n = L ? 12 : 8, x0 = -.5, x1 = -.48, m = -.49;
+  if (!L) {
+    K.box(x0, 0, -.02, x1, 1.0, .02, fade(mix(c2, rust, .4), c2), 'bt'); K.box(-.5, 1, -.024, .5, 1.05, .024, c, 'blr'); K.box(-.5, .11, -.014, .5, .14, .014, c, 'lrb');
+    for (let i = 0; i < n; i++) { const x = -.476 + .976 * (i + .5) / n, e = .0055; K.wall('f', .002).quad(x - e, .14, x + e, 1, c); K.wall('k', .002).quad(-x - e, .14, -x + e, 1, c); }
+    return K.done();
+  }
+  // 기둥: 밑동 녹이 위로 갈수록 엷어진다
+  K.box(x0, 0, -.02, x1, .2, .02, fade(mix(c2, rust, .95), mix(c2, rust, .2)), 'bt'); K.box(x0, .2, -.02, x1, 1, .02, fade(mix(c2, rust, .2), c2), 'bt');
+  // 손잡이 둥근 관과 이음 슬리브, 위아래 가로대
+  K.bar([-.5, 1.025, 0], [.5, 1.025, 0], .05, c, { n: L > 1 ? 10 : 5 });
+  for (const y of [.11, .885]) K.box(x1, y, -.014, .5, y + .03, .014, y < .5 ? fade(mix(c, rust, .45), c) : c, L > 1 ? 'lr' : 'lrb');
+  // 세로살 열둘: 몇 개만 아래 용접 자리에서 녹이 올라온다
+  for (let i = 0; i < n; i++) {
+    const x = -.48 + .98 * (i + .5) / n, r = noise(i, 2), col = fade(mix(c, rust, r > .7 ? .75 : .1), c);
+    if (L > 1) { K.box(x - .004, .14, -.008, x + .004, .32, .008, col, 'bt'); K.box(x - .004, .32, -.008, x + .004, .885, .008, c, 'bt'); }
+    else K.bar([x, .14, 0], [x, .885, 0], .013, col, { n: 3 });
+  }
+  // 시멘트 덮은 자리와 받침판
+  K.lathe(m, 0, [[.1, 0], [.075, .022], [0, .026]], L > 1 ? 9 : 5, [w(.4), w(.5)], { sx: .5 });
+  if (L > 1) {
+    K.box(m - .026, .02, -.052, m + .026, .032, .052, mix(c2, rust, .75));
+    for (const z of [-.038, .038]) for (const s of [-1, 1]) K.lathe(m + s * .018, z, [[.009, .032], [.009, .046], [0, .048]], 5, rust, { sx: .5 });
+    K.bar([-.52, 1.025, 0], [-.455, 1.025, 0], .058, mix(c, rust, .22), { n: 10 }); // 이음 슬리브
+    for (const s of [-.52, -.455]) K.bar([s - .003, 1.025, 0], [s + .003, 1.025, 0], .062, rust, { n: 10 }); // 용접 자국
+    // 안쪽 버팀대와 그 받침
+    K.bar([m, .55, .015], [m, .03, .2], .02, fade(mix(c2, rust, .1), mix(c2, rust, .6)), { h: .02 }); K.box(m - .02, 0, .16, m + .02, .014, .25, mix(c2, rust, .7));
+  }
   return K.done();
 }
 
-/** 옥상 텃밭: 1 × 1 m 틀(인스턴스가 길이만 2~4 m로 늘림), 높이 0.4 m. dry = 겨울: 마른 줄기, 짚, 비닐 멀칭만 남는다 */
+/** 옥상 텃밭: 길이 1(인스턴스가 2~4 m로 늘림, 거의 4 m) × 폭 1 m, 높이 0.4 m. 널 틀 화단 옆에 스티로폼 상자, 붉은 고무 대야, 물 호스.
+ *  dry = 겨울: 마른 줄기와 지푸라기, 걷다 만 비닐 멀칭, 상자 하나의 대파만 남는다. 살림 구성은 추정이다 */
 export function bed(L, dry) {
-  const K = kit(), wood = hex('#a5805a'), wood2 = hex('#8a6846'), soil = hex(dry ? '#6d5a48' : '#4b3a2b'), X = .5, Z = .5, H = .4, S = 1 / 3;
-  // 널 세 장 틀: 널마다 색이 조금 다르고 모서리 기둥이 덮는다
-  const boards = L ? 3 : 2;
-  for (const [f, a] of [['f', X], ['k', X], ['l', Z], ['r', Z]]) for (let i = 0; i < boards; i++) { const y0 = H * i / boards, y1 = H * (i + 1) / boards; K.wall(f, X).quad(-a, y0, a, y1, i % 2 ? wood2 : wood); if (L > 1 && i) K.wall(f, X).quad(-a, y0 - .004, a, y0 + .004, hex('#5b442e'), .002); }
-  const T = K.top(H); for (const s of [-1, 1]) { T.box(-X, s > 0 ? Z - .05 : -Z, -.05, X, s > 0 ? Z : -Z + .05, 0, wood, s > 0 ? 'klrt' : 'klrb'); T.box(s > 0 ? X - .05 * S * 1.4 : -X, -Z + .05, -.05, s > 0 ? X : -X + .05 * S * 1.4, Z - .05, 0, wood, s > 0 ? 'ktbr' : 'ktbl'); }
-  K.top(H - .035).quad(-X + .02, -Z + .05, X - .02, Z - .05, soil);
-  if (L) for (const x of [-1, 1]) for (const z of [-1, 1]) K.box(x > 0 ? X - .03 : -X - .004, 0, z > 0 ? Z - .07 : -Z - .008, x > 0 ? X + .004 : -X + .03, H + .01, z > 0 ? Z + .008 : -Z + .07, wood2);
-  // 이랑 셋: 앞 두 줄은 상추, 뒷줄은 지지대를 세운 고추
-  const r = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5; return s - Math.floor(s); }, y0 = H - .02;
-  for (const z of [-.27, .02, .3]) { const h = .035, a = K.frame([0, H - .035, z], [1, 0, 0], [0, 1, 0]); K.poly([a.at(-.47, 0, .1), a.at(.47, 0, .1), a.at(.46, h, .03), a.at(-.46, h, .03)], soil.map(v => v * 1.15)); K.poly([a.at(-.46, h, .03), a.at(.46, h, .03), a.at(.46, h, -.03), a.at(-.46, h, -.03)], soil.map(v => v * 1.25)); K.poly([a.at(.47, 0, -.1), a.at(-.47, 0, -.1), a.at(-.46, h, -.03), a.at(.46, h, -.03)], soil.map(v => v * 1.15)); }
+  const K = kit(), wood = hex('#947a60'), wood2 = hex('#7c6a58'), soil = hex(dry ? '#5f4d3d' : '#46362a'), H = .4, S = 1 / 4, Z = .5, X0 = -.5, X1 = .1, XM = (X0 + X1) / 2, XH = (X1 - X0) / 2;
+  const r = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5; return s - Math.floor(s); }, ux = t => XM + XH * t; // t = 화단 안 -1..1
+  const earth = (a, b, e, g, y, nx, ny, sd) => sheet(K.top(y), Array.from({ length: nx + 1 }, (_, i) => a + (b - a) * i / nx), Array.from({ length: ny + 1 }, (_, i) => e + (g - e) * i / ny), (x, z) => mul(soil, .72 + .6 * noise(x * 31 + sd, z * 17)));
+  // 널 세 장 틀: 널마다 색이 다르고, 아래 널은 물이 배어 검다. 모서리 기둥이 덮는다
+  const boards = L ? 3 : 1;
+  for (const f of ['f', 'k', 'l', 'r']) for (let i = 0; i < boards; i++) {
+    const fr = f === 'f' || f === 'k', F = fr ? K.wall(f, Z, 0, XM) : K.wall(f, f === 'l' ? -X0 : X1), a = fr ? XH : Z, y0 = H * i / boards, y1 = H * (i + 1) / boards, col = mul(i % 2 ? wood2 : wood, .85 + .25 * r(i * 5 + (fr ? 1 : 3)));
+    F.quad(-a, y0, a, y1, fade(mul(col, i ? .88 : .5), col));
+    if (L > 1 && i) F.quad(-a, y0 - .004, a, y0 + .004, hex('#3d3026'), .002);
+    if (L > 1 && fr && i === 2) for (const x of [-.33, .33]) F.box(a * x - .008, y0 + .02, 0, a * x + .008, y1 - .01, .006, hex('#5a4a3b'));
+  }
+  const T = K.top(H), e = .05 * S; for (const s of [-1, 1]) { T.box(X0, s > 0 ? Z - .05 : -Z, -.05, X1, s > 0 ? Z : -Z + .05, 0, wood, s > 0 ? 'klrt' : 'klrb'); T.box(s > 0 ? X1 - e : X0, -Z + .05, -.05, s > 0 ? X1 : X0 + e, Z - .05, 0, wood2, s > 0 ? 'ktbr' : 'ktbl'); }
+  earth(X0 + .005, X1 - .005, -Z + .04, Z - .04, H - .04, [1, 5, 9][L], [1, 3, 6][L], 1);
+  if (L) for (const x of [X0, X1]) for (const z of [-Z, Z]) K.box(x - (x > 0 ? .016 : .003), 0, z - (z > 0 ? .06 : .008), x + (x > 0 ? .003 : .016), H + .012, z + (z > 0 ? .008 : .06), wood2);
+  // 이랑 셋: 앞 두 줄은 상추, 뒷줄은 지지대를 세운 고추. 겨울 가운뎃줄에는 검은 비닐이 남아 있다
+  const y0 = H - .02, xl = X0 + .02, xr = X1 - .02;
+  for (const [zi, z] of [-.27, .02, .3].entries()) {
+    const h = .045, film = dry && zi === 1, c = film ? hex('#24262a') : soil, a = K.frame([0, H - .04, z], [1, 0, 0], [0, 1, 0]), n = L ? [3, 6][L - 1] : 1;
+    for (let i = 0; i < n; i++) {
+      const p = xl + (xr - xl) * i / n, q = xl + (xr - xl) * (i + 1) / n, g = j => h * (n > 1 ? .6 + .7 * noise(j, zi) : 1), hp = g(i), hq = g(i + 1), k = film ? 1 + .5 * noise(i, 5) : .95 + .5 * noise(i, zi + 3);
+      if (film && L > 1 && i === 4) continue; // 찢겨 흙이 드러난 자리
+      K.poly([a.at(p, 0, .11), a.at(q, 0, .11), a.at(q, hq, .03), a.at(p, hp, .03)], mul(c, k)); K.poly([a.at(p, hp, .03), a.at(q, hq, .03), a.at(q, hq, -.03), a.at(p, hp, -.03)], mul(c, k * 1.25)); K.poly([a.at(q, 0, -.11), a.at(p, 0, -.11), a.at(p, hp, -.03), a.at(q, hq, -.03)], mul(c, k * .9));
+    }
+  }
   const leaf = (x, y, z, t, len, wd, lift, c) => { // 휜 잎 한 장(양면): 밑동 → 가운데 폭 → 끝
     const d = [Math.cos(t) * S, 0, Math.sin(t)], s = [-Math.sin(t) * S, 0, Math.cos(t)], p = (a, b, h) => [x + d[0] * a + s[0] * b, y + h, z + d[2] * a + s[2] * b];
     const A = p(0, 0, 0), B = p(len * .6, wd, lift), D = p(len * .6, -wd, lift), E = p(len, 0, lift * .75);
     const u = c.map(v => v * .7); K.poly([A, B, E], c); K.poly([A, E, D], c); K.poly([A, E, B], u); K.poly([A, D, E], u);
   };
-  const G = [hex('#6f9a3f'), hex('#86ad4a'), hex('#5d8a3a')], RL = hex('#7d4a3f'), straw = hex('#a08c5c');
-  const cols = [5, 7, 7][L];
+  const G = [hex('#6f9a3f'), hex('#86ad4a'), hex('#5d8a3a')], RL = hex('#7d4a3f'), straw = hex('#a3905f'), straw2 = hex('#7f6c48');
+  // 위로 선 마른 줄기 또는 대파 잎 한 가닥
+  const stalk = (x, y, z, dx, dz, h, wd, c) => K.bar([x, y, z], [x + dx * S, y + h, z + dz], wd * S, fade(mul(c, .75), c), { h: wd });
+  const cols = [4, 5, 8][L];
   for (const [ri, z] of [.3, .02].entries()) for (let i = 0; i < cols; i++) {
-    const id = i + ri * 20, x = -.42 + .84 * (i + .5) / cols + (r(id) - .5) * .03;
-    if (dry) { if (r(id + 5) < .5) continue; for (let k = 0; k < (L ? 3 : 1); k++) leaf(x, y0 + .02, z, r(id * 3 + k) * 6.28, .1, .02, .05, straw); continue; }
-    const m = L > 1 ? 7 : L ? 5 : 3, c = ri && i % 3 === 1 ? RL : G[id % 3], sz = (.11 + r(id + 9) * .035) * (L ? 1 : 1.25);
+    const id = i + ri * 20, x = ux(-.88 + 1.76 * (i + .5) / cols) + (r(id) - .5) * .02;
+    if (dry) {
+      if (r(id + 5) < .4) continue;
+      for (let k = 0; k < (L ? 4 : 1); k++) leaf(x, y0 + .02, z, r(id * 3 + k) * 6.28, .1 + .06 * r(id + k), .018, .02 + .03 * r(k + id * 2), k % 2 ? straw2 : straw);
+      if (L) stalk(x, y0, z, (r(id) - .5) * .06, (r(id + 2) - .5) * .06, .06 + .06 * r(id + 7), .014, straw2);
+      continue;
+    }
+    const m = L > 1 ? 5 : L ? 3 : 2, c = ri && i % 3 === 1 ? RL : G[id % 3], sz = (.11 + r(id + 9) * .035) * (L ? 1 : 1.25);
     for (let k = 0; k < m; k++) leaf(x, y0 + .01, z, k * 6.283 / m + id, sz, sz * (L ? .42 : .6), .07 + r(id * 7 + k) * .04, c.map(v => v * (.85 + .3 * r(k + id))));
   }
   const pep = 4;
   for (let i = 0; i < pep; i++) {
-    const x = -.4 + .8 * (i + .5) / pep, z = -.27, h = .5 + r(i + 40) * .1;
-    K.box(x - .009 * S, y0, z - .009, x + .009 * S, H + .62, z + .009, hex('#7d8f7f'), L ? 'b' : 'bt');
-    K.box(x + .02 * S, y0, z + .009, x + .045 * S, H + h * (dry ? .8 : 1), z + .034, dry ? straw : hex('#6b7f3c'), 'bt');
-    const m = L > 1 ? 16 : L ? 11 : 4;
-    for (let k = 0; k < m; k++) { if (dry && k % 3) continue; const y = H + .14 + (h - .1) * k / m; leaf(x + .04 * S, y, z + .02, k * 2.4 + i, L ? .19 : .24, L ? .055 : .085, dry ? -.05 : .03, dry ? straw : G[(k + i) % 3]); if (L && !dry && k % 4 === 1) K.bar([x + .1 * S * Math.cos(k), y - .01, z + .1 * Math.sin(k)], [x + .1 * S * Math.cos(k), y - .09, z + .1 * Math.sin(k)], .014, k % 8 === 1 ? hex('#b03a26') : hex('#4c7a33')); }
+    const x = ux(-.84 + 1.68 * (i + .5) / pep), z = -.27, h = .5 + r(i + 40) * .1, tip = (r(i + 60) - .5) * .12;
+    K.bar([x, y0, z], [x + tip * S * .5, H + .62 + .06 * r(i + 70), z + tip * .4], .02 * S, hex('#6f7d70'), { h: .02 });
+    if (dry) { // 시든 고춧대: 갈라진 가지와 말라붙은 잎 몇 장
+      stalk(x + .03 * S, y0, z + .02, tip, .01, h * .55, .016, straw2);
+      if (L) for (let k = 0; k < (L > 1 ? 6 : 3); k++) { const t = k * 2.4 + i, y = H + h * (.32 + .1 * k); stalk(x + .03 * S, y - .06, z + .02, Math.cos(t) * .13, Math.sin(t) * .13, .1 + .06 * r(k + i * 9), .009, k % 2 ? straw : straw2); if (k % 2) leaf(x + (.03 + Math.cos(t) * .12) * S, y + .04, z + .02 + Math.sin(t) * .12, t, .09, .018, -.07, straw2); }
+      continue;
+    }
+    if (L) K.box(x + .02 * S, y0, z + .009, x + .045 * S, H + h, z + .034, hex('#6b7f3c'), 'bt');
+    const m = L > 1 ? 11 : L ? 7 : 2;
+    for (let k = 0; k < m; k++) { const y = H + .14 + (h - .1) * k / m; leaf(x + .04 * S, y, z + .02, k * 2.4 + i, L ? .19 : .24, L ? .055 : .085, .03, G[(k + i) % 3]); if (L && k % 4 === 1) K.bar([x + .1 * S * Math.cos(k), y - .01, z + .1 * Math.sin(k)], [x + .1 * S * Math.cos(k), y - .09, z + .1 * Math.sin(k)], .014, k % 8 === 1 ? hex('#b03a26') : hex('#4c7a33')); }
   }
-  if (L) { for (const y of [.3, .55]) K.bar([-.4, H + y, -.27], [.4, H + y, -.27], .006, hex('#c9c3a8')); }
-  // 작물 이름표와 모종삽
-  if (L > 1) { for (const [x, z] of [[-.46, .3], [-.46, .02]]) { K.box(x - .003, y0, z - .005, x + .003, H + .09, z + .005, wood2); K.box(x - .012, H + .06, z - .035, x + .002, H + .12, z + .035, hex('#d8d4c4'), '-'); } K.box(.405, H - .02, .1, .43, H + .1, .13, hex('#9a5a2f')); }
+  if (L) for (const y of [.3, .55]) K.bar([ux(-.7), H + y, -.27], [ux(.7), H + y, -.27], .006, hex('#c9c3a8'), { n: 3 });
+  // 스티로폼 상자: 두꺼운 테, 안쪽에 담긴 흙. 볕에 누렇게 뜨고 밑단이 더럽다
+  const foam = (x, z, wx, wz, h, sd, c = hex('#c9c6b9')) => {
+    const a = wx * S / 2, b = wz / 2, t = .032, ta = t * S, F = K.top(h, x, z), col = fade(mul(mix(c, hex('#6b5a45'), .35), .72), c), rim = mul(c, 1.04);
+    K.box(x - a, 0, z - b, x + a, h, z + b, col, 'bt');
+    F.quad(-a, -b, a, -b + t, rim); F.quad(-a, b - t, a, b, rim); F.quad(-a, -b + t, -a + ta, b - t, rim); F.quad(a - ta, -b + t, a, b - t, rim);
+    if (L > 1) { // 테 안쪽 벽과 뚜껑 턱 선
+      const d = .035, inn = fade(mul(c, .5), mul(c, .8)); K.wall('k', b - t - z, 0, x).quad(-a + ta, h - d, a - ta, h, inn); K.wall('f', z - b + t, 0, x).quad(-a + ta, h - d, a - ta, h, inn);
+      K.wall('l', -(x + a - ta), 0, z).quad(-b + t, h - d, b - t, h, inn); K.wall('r', x - a + ta, 0, z).quad(-b + t, h - d, b - t, h, inn);
+      for (const [f, D, C, A] of [['f', z + b, x, a], ['k', b - z, x, a], ['r', x + a, z, b], ['l', a - x, z, b]]) K.wall(f, D, 0, C).quad(-A, h - .05, A, h - .043, mul(c, .5), .0015);
+    }
+    earth(x - a + ta, x + a - ta, -z - b + t, -z + b - t, h - (L > 1 ? .035 : -.001), [1, 2, 4][L], [1, 2, 4][L], sd);
+    return h - .035;
+  };
+  const b1 = foam(.43, .24, .42, .62, .27, 3), b2 = foam(.21, -.27, .58, .4, .25, 8, hex('#bdb8a5')), b3 = foam(.4, -.3, .4, .5, .3, 5, hex('#d0cec4'));
+  // 대파 상자(겨울에도 푸른 기가 남는다), 마른 그루터기 상자, 빈 상자
+  const onion = hex(dry ? '#6d7f52' : '#5f8f45');
+  for (let i = 0; i < [2, 8, 10][L]; i++) {
+    const x = .43 + ((i % 2) - .5) * .19 * S + (r(i) - .5) * .02, z = .24 + (Math.floor(i / 2) - ([1, 4, 5][L] - 1) / 2) * .5 / [1, 4, 5][L];
+    for (let k = 0; k < (L > 1 ? 2 : 1); k++) { const t = i * 2 + k * 2.1, h = (dry ? .16 : .26) + .1 * r(i * 3 + k); stalk(x, b1 - .01, z, Math.cos(t) * .07, Math.sin(t) * .07, h, L ? .013 : .03, k && dry && i % 3 === 0 ? straw : onion); }
+  }
+  for (let i = 0; i < [1, 3, 6][L]; i++) for (let k = 0; k < (L ? 3 : 2); k++) { const x = .21 + (i % 3 - 1) * .17 * S * (L ? 1 : 0), z = -.27 + (Math.floor(i / 3) - .5) * .16 * (L > 1), t = i + k * 2.1; dry ? leaf(x, b2 + .01, z, t, .11, .02, .02 + .03 * r(i + k), k ? straw : straw2) : leaf(x, b2, z, t, .13, .055, .07, G[(i + k) % 3]); }
+  // 붉은 고무 대야: 말린 테, 안벽, 겨울에는 빈 흙
+  const tub = hex('#7c3a2d'), tx = .235, tz = .24, n = [6, 10, 16][L], soilY = .17;
+  K.lathe(tx, tz, [[.235, 0], [.295, .235], ...(L > 1 ? [[.318, .24], [.318, .262]] : [[.315, .262]]), [.285, .262]], n, L > 1 ? [mul(tub, .85), mul(tub, .6), tub, mul(tub, 1.25)] : [mul(tub, .85), tub, mul(tub, 1.25)], { sx: S });
+  if (L) K.lathe(tx, tz, [[.285, .262], [.265, soilY]], n, mul(tub, .55), { sx: S });
+  K.lathe(tx, tz, L ? [[.268, soilY], [.14, soilY + .025], [0, soilY + .02]] : [[.29, .255], [0, .255]], n, L ? [mul(soil, .85), mul(soil, 1.2)] : soil, { sx: S });
+  if (L) for (let i = 0; i < 5; i++) { const t = i * 1.7, x = tx + Math.cos(t) * .12 * S, z = tz + Math.sin(t) * .12; if (dry) { stalk(x, soilY + .01, z, Math.cos(t) * .05, Math.sin(t) * .05, .1 + .12 * r(i + 30), .013, straw2); leaf(x, soilY + .025, z, t * 2, .12, .02, .015, straw); } else for (let k = 0; k < 4; k++) leaf(x, soilY + .02, z, k * 1.57 + i, .13, .055, .09, G[(i + k) % 3]); }
+  // 물 호스: 화단 앞에 사려 둔 똬리와 상자 쪽으로 끌린 끝. 작물 이름표, 모종삽
+  if (L) {
+    const hose = hex('#48685a'), hx = -.3, hz = .73, m = L > 1 ? 9 : 6, turns = L > 1 ? 2 : 1, pts = [];
+    for (let i = 0; i <= m * turns; i++) { const t = Math.PI * 2 * i / m, q = .13 + .012 * Math.floor(i / m) + .012 * noise(i, 6); pts.push([hx + Math.cos(t) * q * S, .012 + .017 * i / m, hz + Math.sin(t) * q]); }
+    pts.push([hx + .3 * S, .012, hz - .09], [-.12, .012, .62], [0, .012, .69], [.1, .012, .6], [.142, .012, .44], [.15, .012, .1]);
+    for (let i = 1; i < pts.length; i++) { const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][2] - pts[i - 1][2]; K.bar(pts[i - 1], pts[i], .022 * Math.hypot(dx, dz) / Math.hypot(dz / S, dx), hose, { h: .02 }); } if (L > 1) K.bar([.15, .018, .1], [.151, .018, .03], .032 * S, hex('#8f7a45'), { h: .032, caps: true });
+  }
+  if (L > 1) { for (const [x, z] of [[X0 + .025, .3], [X0 + .025, .02]]) { K.box(x - .002, y0, z - .005, x + .002, H + .09, z + .005, wood2); K.box(x - .005, H + .06, z - .035, x + .002, H + .12, z + .035, hex('#d8d4c4'), '-'); } K.box(.063, H - .03, .14, .068, H + .1, .16, hex('#9a5a2f')); K.box(.058, H + .1, .13, .073, H + .12, .17, hex('#6d3f22')); }
   return K.done();
 }
