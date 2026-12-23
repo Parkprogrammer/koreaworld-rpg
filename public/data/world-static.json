@@ -69452,6 +69452,9 @@
     "mokdong-hyperion-ii-west": 12.55,
     "mokdong-hyperion-ii-east": 10.06,
     "pangyo-it-center": 100.3,
+    "seoul-st-marys-hospital": 20.36,
+    "snuh-main-building": 41.59,
+    "korea-exchange": 21.78,
     "ansan-city-hall": 26.3,
     "anyang-city-hall": 46,
     "bucheon-arts-center": 16,
@@ -69497,10 +69500,7 @@
     "incheon-jemulpo-club": 48.3,
     "incheon-wolmi-observatory": 82.63,
     "pangyo-agit": 39.7,
-    "uijeongbu-city-hall": 58,
-    "seoul-st-marys-hospital": 20.36,
-    "snuh-main-building": 41.59,
-    "korea-exchange": 21.78
+    "uijeongbu-city-hall": 58
   },
   "jumpSpots": [
     [
