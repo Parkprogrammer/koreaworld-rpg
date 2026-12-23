@@ -37,6 +37,7 @@ export function footShade(T, scene, fitted, street = false) {
   geo.setAttribute('uv',new T.BufferAttribute(uv,2).setUsage(T.DynamicDrawUsage));
   const mat = new T.MeshBasicMaterial({map,color:0x10162a,vertexColors:true,transparent:true,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false});
+  mat.userData.shade = true; // src/webgpu/light/display.js
   const mesh = new T.Mesh(geo,mat);
   mesh.name = 'pedestrian-contact';
   mesh.visible = mesh.frustumCulled = false;
