@@ -775,19 +775,29 @@ float rB=trN(rl*.17+7.7),rC=trN(rl*.29),rQ=trN(rl*.07+vec2(3.1,9.4))*.65+rC*.35,
 float rM=trN(rl*.045+1.3)*.6+rB*.4,rS=S(.5,.8,rQ),rP=rG*.5+trN(rl*2.1)*.5;
 /* flat roof wear */
 // Painted hip roofs (rH) fade the same way, without the standing water.
-// Urethane membrane (green or oxide red): it chalks and fades in the sun, is rolled again in patches, and
-// keeps a tide line of dust where rain stood. How far gone each roof is follows its own colour (estimated).
+// Urethane membrane (green or oxide red): it chalks and fades in the sun, is rolled again in patches, and wears
+// through to grey cement where water stands. Bare and white roofs carry
+// black algae instead. How far gone each roof is follows its own colour. All of it is estimated from aerial photographs.
 vec3 rc=vColor.rgb,c=diffuseColor.rgb*(.86+.28*rM)*(.93+.14*rP);
 float px=2.56*max(length(rqX),length(rqY)),near=1.-S(.12,.6,px);
-float coat=max(S(.012,.035,rc.g-max(rc.r,rc.b)),S(1.6,2.2,rc.r/max(rc.g,.01)));
-float age=.5+.5*sin(rc.g*150.),L=dot(c,vec3(.2126,.7152,.0722));
-c=mix(c,vec3(L)*vec3(1.16,1.15,1.08),coat*(.24+.20*age+.30*rS));
-float aa=.012+px*.3,patch_=rB*.8+rG*.2;
+float green=S(.012,.035,rc.g-max(rc.r,rc.b)),red=S(1.6,2.2,rc.r/max(rc.g,.01)),coat=max(green,red);
+float age=.5+.5*sin(rc.g*150.),hue=.5+.5*sin(rc.g*233.+1.),L=dot(c,vec3(.2126,.7152,.0722));
+c*=mix(vec3(1.),mix(vec3(.80,1.03,1.05),vec3(1.12,1.06,.78),hue),green*.8*rT);
+c=mix(c,vec3(L)*vec3(1.16,1.15,1.08),coat*(.12+.24*age+.24*rS));
+c=mix(c,vec3(L)*vec3(1.22,1.03,.90),red*rT*.5);
+float aa=.012+px*.3,rn=mix(.5,trN(rl*1.7+4.),near),grit=mix(.5,trN(rl*6.1+rn*2.),1.-S(.035,.15,px)),patch_=rB*.8+rG*.2+(grit-.5)*.05;
 float fresh=S(.60-aa,.60+aa,patch_)*(1.-.6*age);
-c*=1.-coat*fresh*vec3(.26,.19,.21);
+c*=1.-coat*fresh*vec3(.32,.20,.25);
 float tide=1.-S(.012,.03+aa,abs(rQ-.60)),pool=S(.59,.66,rQ);
 c*=1.-vec3(.17,.19,.23)*pool*rT;
 c+=(vec3(.055,.052,.044)+.10*L)*tide*(.35+.65*rP)*near*rT;
+// Bare cement where the coat is gone, with a lifted dark rim
+float e=rQ*.60+rC*.08+rG*.14+rn*.18+(grit-.5)*.13,lim=mix(.66,.555,age),worn=S(lim-aa,lim+aa,e);
+c*=1.-.26*coat*rT*near*(1.-S(.0,.022+aa,abs(e-lim)));
+c=mix(c,vec3(.27,.262,.24)*(.66+.40*rn+.28*grit),coat*worn*rT*.72);
+// Algae and soot
+float moss=S(.46,.68,rB*.36+rG*.22+rn*.42+(grit-.5)*.30);
+c*=1.-vec3(.40,.39,.43)*moss*rT*(1.-.55*coat)*(.45+.55*hue);
 diffuseColor.rgb=mix(diffuseColor.rgb,c,rH);
 /* /flat roof wear */
 rRg=mix(rRg,.95,rS*rT);\
