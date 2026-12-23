@@ -83,31 +83,26 @@ function postbox(s, pick) {
   } else { s.plate(0, .94, F, .26, .07, '#e2c9c0'); s.plate(-.02, .67, F, .2, .12, '#d3b9b0'); }
 }
 
-function bollard(s, pick, x) {
-  const G = '#8f9394', n = pick(12, 9, 5);
-  s.turn(x, 0, pick([[.072, -.3, RUBBER, 1], [.072, 0, RUBBER, 1], [.094, 0, RUBBER, 1], [.094, .028, RUBBER, 1], [.074, .045, RUBBER, 1], [.074, .07, G, 1], [.068, .07, G, 1], [.066, .56, BAND, 1], [.0675, .56, BAND, 1], [.0675, .625, AMBER, 1], [.0675, .655, BAND, 1], [.0675, .72, G, 1], [.065, .72, G, 1], [.065, .765, RUBBER, 1], [.071, .765, RUBBER, 1], [.071, .79, RUBBER], [.058, .828, RUBBER], [.03, .848, RUBBER]],
-    [[.072, -.3, RUBBER, 1], [.094, 0, RUBBER, 1], [.094, .028, RUBBER, 1], [.074, .07, G, 1], [.066, .56, BAND, 1], [.066, .625, AMBER, 1], [.066, .655, BAND, 1], [.066, .72, G, 1], [.065, .765, RUBBER, 1], [.071, .765, RUBBER, 1], [.071, .79, RUBBER], [.05, .835, RUBBER], [.03, .848, RUBBER]],
-    [[.09, 0, RUBBER, 1], [.07, .07, G, 1], [.066, .56, BAND, 1], [.066, .625, AMBER, 1], [.066, .655, BAND, 1], [.066, .72, G, 1], [.066, .77, RUBBER, 1], [.04, .848, RUBBER]]), n, G);
-}
+// Pedestrian fence (보행자용 방호울타리), one 2 m panel between two posts. Panels stand end to end in runs along the kerb
+// (public/app-ext/kerb-line.js) and share their posts. Height, colour and spacing of the bars are estimates.
 function bollardFence(s, pick) {
-  const F = '#2a2d31', R = '#363a3f';
-  for (const x of [-1.42, 1.42]) bollard(s, pick, x);
-  for (const x of [-1, 0, 1]) {
-    s.box(x, -.3, 0, .058, 1.19, .058, F, { skip: s.level === 2 ? 'bt' : 'b' });
-    if (s.level < 2) s.box(x, 0, 0, .13, .016, .13, F, { skip: 'b' });
-    s.box(x, .775, 0, .0605, .05, .0605, BAND, { skip: 'tb' });
-    if (s.level < 2) s.box(x, .89, 0, .07, .03, .07, F, { bevel: s.level ? 0 : .01 });
+  const F = '#3a3e42', R = '#464b50', far = s.level === 2;
+  for (const x of [-1, 1]) {
+    s.box(x, -.3, 0, .06, 1.2, .06, F, { skip: far ? 'bt' + (x < 0 ? 'r' : 'l') : 'b' });
+    s.box(x, .775, 0, .0625, .05, .0625, BAND, { skip: far ? 'tblr' : 'tb' });
+    if (far) continue;
+    s.box(x, 0, 0, .13, .016, .13, F, { skip: 'b' });
+    s.box(x, .885, 0, .074, .035, .074, F, { bevel: s.level ? 0 : .01, skip: 'b' });
     if (!s.level) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bolt(s, x + a * .05, .016, b * .05, .008, STEEL, .01);
   }
-  for (const x of [-.5, .5]) {
-    for (const [y, h, d] of [[.845, .045, .05], [.14, .035, .036]]) s.box(x, y, 0, .942, h, d, R, { skip: 'lr', bevel: 0 });
-    if (s.level < 2) s.box(x, .7, 0, .942, .026, .03, R, { skip: 'lr' });
-    const n = pick(8, 7, 4);
-    for (let k = 0; k < n; k++) {
-      const u = x - .47 + (k + .5) / n * .94;
-      if (!s.level) s.tube([[u, .175, 0], [u, .845, 0]], .0095, 6, F, { caps: false }); else s.box(u, .175, 0, .019, .67, .019, F, { skip: 'tb' });
-    }
-    if (!s.level) for (let k = 0; k < n - 1; k++) s.disc(x - .47 + (k + 1) / n * .94, .785, .0, .032, 8, R, .032, .022), s.at(x - .47 + (k + 1) / n * .94, .785, 0, Math.PI, () => s.disc(0, 0, 0, .032, 8, R, .032, .022));
+  for (const [y, h, d] of [[.845, .045, .05], [.14, .035, .036]]) s.box(0, y, 0, 1.94, h, d, R, { skip: far ? 'lrbt' : 'lr', bevel: 0 });
+  if (!far) s.box(0, .7, 0, 1.94, .026, .03, R, { skip: 'lr' });
+  const n = pick(15, 15, 7);
+  for (let k = 0; k < n; k++) {
+    const u = -.97 + (k + 1) / (n + 1) * 1.94;
+    if (!s.level) s.tube([[u, .17, 0], [u, .85, 0]], .0095, 6, F, { caps: false });
+    else if (far) { s.plate(u, .51, .0, .034, .67, F); s.at(u, .51, 0, Math.PI, () => s.plate(0, 0, 0, .034, .67, F)); }
+    else s.box(u, .175, 0, .019, .67, .019, F, { skip: 'tb' });
   }
 }
 

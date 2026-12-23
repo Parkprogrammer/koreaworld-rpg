@@ -540,7 +540,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         if (!g) return;
         if (disposed) return g.dispose();
         strut(i, g);
-        const im = new THREE.InstancedMesh(g, mat, i == 17 ? 400 : 200); // 빌라 현관(17)만 상한 400, C82*C83로 편의점,차양 자리가 현관으로 바뀌어 밀집 다세대 지역(망원,성북)에서 200을 넘음. 아래 상한 검사는 버퍼 크기(instanceMatrix.count)로
+        const im = new THREE.InstancedMesh(g, mat, i == 17 ? 400 : i == 10 ? 600 : 200); // 빌라 현관(17)만 상한 400, C82*C83로 편의점,차양 자리가 현관으로 바뀌어 밀집 다세대 지역(망원,성북)에서 200을 넘음. 아래 상한 검사는 버퍼 크기(instanceMatrix.count)로
         im.name = f; im.count = 0; im.frustumCulled = true; im.visible = false;
         im.onBeforeRender = checkView;
         im.onAfterRender = restoreCount;
@@ -617,6 +617,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       }
       const box = { pts, x0, x1, z0, z1, top: y + h * sy };
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
+      // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
+      if (i === 10) { box.bx = 0; box.rt = y - 1; }
       obs.push(box);
     }
   };
@@ -693,6 +695,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (g) spots.set(key, at);
     return at;
   };
+  // Fences in runs along the kerb and planters in line with the trees (kerb-line.js); the baked places until it is here.
+  let line = null, waits = 0, seenT, seenL; // waits: planters left out until the trees and lamps beside them are known
+  if (importExt && coll.kindAt && coll.hasRoad) importExt('kerb-line.js').then(K => { if (!disposed) { line = K.kerbLine(coll); lastC = -1; } }).catch(() => {});
   function* rebuildGen(px, pz) {
     if (!ready) return;
     stands ||= new Set(meta.files.flatMap((f, i) => /^(seoul-(bollard-fence|hydrant|subway-totem|crosswalk-shade|signal-box|postbox)|ddareungi-station|bike-rack|parcel-locker|sedge-planter|park-litter-bin|clothes-bin|recycling-bins|yeouido-phone-booth|alley-bags-\d)/.test(f) ? i : []));
@@ -817,7 +822,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (detailsChanged) { detail?.dispose(); detail = undefined; detailsChanged = false; }
     if (streets === undefined && S.some(row => row[0] < 43)) {
       streets = tex && (renderer?.extensions?.has('WEBGL_multi_draw') || renderer?.drawsLists)
-        ? detailPage(scene, bm(), meshes, 0, 43, 2048, 'seoul-street-furniture', versions) : null;
+        ? detailPage(scene, bm(), meshes, 0, 43, 2560, 'seoul-street-furniture', versions) : null;
       if (over()) yield;
     }
     if (community && detail === undefined) {
@@ -831,9 +836,30 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     // The baked rows do not know every subway canopy: a planter or hydrant that would stand in its walls or on its stairs is left out.
     const exits = (scene.userData.mxSeoul?.() || []).filter(e => d2(e.x, e.z, px, pz) < 16e4);
     const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
+    // What a fence must leave open: bus stops, bike stations, gates of subway exits. The crossings and side streets are in the road itself.
+    const FENCE = 10, PLANTER = 24, open = line ? S.filter(a => a[0] === 13 || a[0] === 20) : [];
+    const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [], L = line && globalThis.__game?.streetlights, lamps = L?.lamps || [];
+    waits = 0; seenT = streamer.boulevardTrees; seenL = L?.version;
+    line?.seen([stops.length, stops[0]?.x, stops.at(-1)?.z] + ',' + (scene.userData.mxSeoul?.() || []).length); // runs laid before the stops and exits came in are laid again
+    const free = (x, z) => !inExit(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
+    const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
+    const room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7);
     for (const a of S) {
       if (!(++k & 63) && over()) yield;
-      const [i, x, y, z, ...r] = a;
+      let [i, x, y, z, ...r] = a;
+      if (line && i === FENCE) {
+        const run = line.fence(x, y, z, r[0], free);
+        if (over()) yield;
+        if (run) { for (const p of run) put(obS, biS, i, ...p); continue; }
+      }
+      if (line && i === PLANTER) {
+        // Trees and lamps give way to whatever stands there first, so the planter waits until they are in and then keeps clear of them.
+        const by = trees.length ? lamps.filter(t => d2(t.x, t.z, x, z) < 3600) : [];
+        if (L && !by.length) { waits++; continue; }
+        const at = line.planter(x, z, r[0], [...by, ...trees].filter(t => d2(t.x, t.z, x, z) < 30), room);
+        if (!at) continue;
+        [x, z] = at;
+      }
       // The rows for tree grates were baked without the trees: nine in ten lay on bare pavement (Gangnam, Jongno, Hongdae, Yeouido) and the
       // rest under a second grate. Every street tree brings its own (src/props/boulevard-grates.js).
       if (meta.files[i] === 'seoul-tree-grate') continue;
@@ -911,7 +937,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         // Start the destination batch now, but let an active batch finish.
         const due = dtSum > .75 || (moved > 550 && !gen);
         if (due && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
-        if (due && (c != lastC || av != lastA || mv)) {
+        if (due && (c != lastC || av != lastA || mv || waits && (streamer.boulevardTrees !== seenT || globalThis.__game?.streetlights?.version !== seenL))) {
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }

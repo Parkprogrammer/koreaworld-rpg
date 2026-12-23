@@ -18501,17 +18501,17 @@
     {
       "path": "models/heroes/hongdae-street.glb",
       "watermarkId": "models/heroes/hongdae-street.glb",
-      "sha256": "adaf5fc49a396ecee4d5bb7aaf90f94599e829ed007ebec68eb80fabbe502f05",
-      "bytes": 40356,
+      "sha256": "ba3bc7f3ddae8e81365f958962ea40bd441319f858fffae07d73106604492230",
+      "bytes": 36828,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 397,
-      "matchedBits": 295,
-      "matchRate": 0.743073,
-      "zScore": 9.6864,
-      "tris": 3996,
+      "geomBits": 361,
+      "matchedBits": 271,
+      "matchRate": 0.750693,
+      "zScore": 9.5263,
+      "tris": 3656,
       "quantTransforms": [
         {
           "s": [
@@ -42465,32 +42465,32 @@
     {
       "path": "models/seoul-bollard-fence-far.glb",
       "watermarkId": "models/seoul-bollard-fence-far.glb",
-      "sha256": "fed8190934077c81ff77cfa2dcf09c3e552a73cbaeee76c230535a919d99621e",
-      "bytes": 17228,
+      "sha256": "98ec489bcf40a6a7b1347a6da74eb98ec0365c152fd944db76bde36a669a8b76",
+      "bytes": 5340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 224,
-      "matchedBits": 224,
+      "geomBits": 76,
+      "matchedBits": 76,
       "matchRate": 1,
-      "zScore": 14.9666,
-      "tris": 290
+      "zScore": 8.7178,
+      "tris": 56
     },
     {
       "path": "models/seoul-bollard-fence-hi.glb",
       "watermarkId": "models/seoul-bollard-fence-hi.glb",
-      "sha256": "5d7cb53fac6aefdb3b24f5eb77cd643352fbfd835821889702e6d594c02b03db",
-      "bytes": 81936,
+      "sha256": "5478f323e3f63f5009166d4a4136e07b320a4439bec3e2f323ca5eb307f99a4d",
+      "bytes": 24352,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 1184,
-      "matchedBits": 1184,
+      "geomBits": 396,
+      "matchedBits": 396,
       "matchRate": 1,
-      "zScore": 34.4093,
-      "tris": 1932
+      "zScore": 19.8997,
+      "tris": 464
     },
     {
       "path": "models/seoul-bollard-fence-illustrative-base-fasteners.glb",
@@ -42720,17 +42720,17 @@
     {
       "path": "models/seoul-bollard-fence.glb",
       "watermarkId": "models/seoul-bollard-fence.glb",
-      "sha256": "2cea7ffcf75416356a3822c045135c76d1f806bfbb4c6f8682192dc65db83693",
-      "bytes": 36996,
+      "sha256": "3f6257cb4f9a18ca11b58156da0f094dbd379838464a8c52c0887b1b58b536b5",
+      "bytes": 16868,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 490,
-      "matchedBits": 490,
+      "geomBits": 208,
+      "matchedBits": 208,
       "matchRate": 1,
-      "zScore": 22.1359,
-      "tris": 726
+      "zScore": 14.4222,
+      "tris": 220
     },
     {
       "path": "models/seoul-bollard-illustrative-beveled-washers.glb",
