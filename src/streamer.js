@@ -2379,7 +2379,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   });
   const drainDisposals = () => { while (pDisp.length) disp1(pDisp.pop()); };
   const cancelSign = k => { const j = signQ.get(k); if (!j) return; if (j.pm) { j.pm.geometry?.dispose?.(); if (j.pm.userData.ownMat) { j.pm.material?.map?.dispose?.(); j.pm.material?.dispose?.(); } } j.task?.dispose?.(); signQ.delete(k); };
-  fetch(assetUrl('data/sign-brands.json')).then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands)).catch(() => 0);
+  // A different sign width can move several tenants to other walls. Keep
+  // their rows pending while the widths load, without holding up the street.
+  let signWidthsReady = false;
+  fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) })
+    .then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands))
+    .catch(() => {}).finally(() => { signWidthsReady = true; });
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
     return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
@@ -2394,7 +2399,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     } };
   };
   const enqSign = (k, tx, tz, sg) => {
-    if (signQ.has(k)) return;
+    if (!signWidthsReady || signQ.has(k)) return;
     const e = loaded.get(k); if (!e || e.lod !== 'near' || e.signMesh || e.ps === null) return;
     const task = createSignChunkTask(sg, heightAt, sgI, sCtx(e.group, collider.byChunk.get(k), k));
     if (!task) { e.ps = null; return; }
@@ -2438,7 +2443,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (lod === 'near') {
       if ((m.sFile || commSignsMap.has(k)) && sg === null) ps = undefined;
       else if (sg?.length || group.userData.shopGeo) {
-        if (i) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
+        if (i && signWidthsReady) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
         else ps = sg || [];
       }
     }
@@ -2837,7 +2842,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           // already visible chunk during the terrain pass that follows.
           if (cur.ground) cJ.push({ k, m, lod: 'near', check: cur, d: Mh(dx, dz) });
           if (inFl.get(k)?.lod === 'mid') inFl.delete(k);
-          if (!cur.signMesh && cur.ps !== null) sH.push((async () => {
+          if (signWidthsReady && !cur.signMesh && cur.ps !== null) sH.push((async () => {
             const sg = cur.ps ?? await fetchSigns(k, m, false);
             if (sg && loaded.get(k) === cur && !cur.signMesh && cur.ps !== null) {
               cancelSign(k); const sm = buildSignChunkMesh(sg, heightAt, sgI, sCtx(cur.group, collider.byChunk.get(k), k));
@@ -2920,7 +2925,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return free;
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
-    get windowRates() { return _px.uWindowRates.value.slice(); },
+    get windowRates() { return _px.uWindowRates.value.slice(); }, litShops: spill.fronts,
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
