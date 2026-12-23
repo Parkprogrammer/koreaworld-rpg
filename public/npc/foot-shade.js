@@ -149,7 +149,9 @@ export function footShade(T, scene, fitted, street = false) {
       chassis(car.im.instanceMatrix.array,car.slot*16,car.wid,car.len,player);
     }
   }
-  function update(actors, player, showPlayer, night, overcast, game, crowd) {
+  // real: for the lamp shadows of the realistic people, who bring their own contact shade and so are absent from
+  // actors and crowd: { people (people/levels.js), crowd, onFoot (the player is on their feet in the street) }.
+  function update(actors, player, showPlayer, night, overcast, game, crowd, real) {
     count = 0;
     if (!sun) return hide();
     const p = sun.position, t = sun.target.position;
@@ -160,7 +162,7 @@ export function footShade(T, scene, fitted, street = false) {
     const lights = street && sun.castShadow && game?.streetlights;
     if (lights?.glow > .01) {
       lampP ||= import('./lamp-shade.js').then(m => { if (!gone) lamp = m.lampShade(T,scene); }, () => {});
-      lamp?.update(lights,actors,player,showPlayer,night,game,crowd);
+      lamp?.update(lights,actors,player,real ? real.onFoot : showPlayer,night,game,real ? real.crowd : crowd,real?.people);
     } else lamp?.hide();
     // Reserve the soft footprint first, then spend the remaining quads
     // on close shoe contacts and short casts. Never grow the batch.

@@ -2254,7 +2254,7 @@ export function createNpcManager(
   // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
   const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
-  const ambGh = [], ambGhP = [], propGh = [];
+  const ambGh = [], ambGhP = [], propGh = [], lampWho = { people: null, crowd: ambGh, onFoot: false }; // lampWho: lamp-shade.js reads the joints of the realistic people
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
@@ -3396,9 +3396,9 @@ export function createNpcManager(
     ambFrame(dt, px, pz, h, wKey, low);
     if (!flyH) {
       // The realistic people bring their own ground shade. Vehicles still need this one.
-      const own = nearAv?.ownShade, feetDown = !own && walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
+      const own = nearAv?.ownShade, onFoot = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding, feetDown = !own && onFoot;
       (shade ||= footShade(THREE,scene,fittedWalk,true)).update(own ? [] : all,playerPos,feetDown,tod === 'night',
-        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,own ? null : ambGh);
+        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0,globalThis.__game,own ? null : ambGh,own ? (lampWho.people = nearAv.levels, lampWho.onFoot = onFoot, lampWho) : null);
     } else shade?.hide();
 
     if (song) {
