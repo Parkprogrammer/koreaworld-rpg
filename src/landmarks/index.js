@@ -3,7 +3,7 @@ import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } from '../surface-highlights.js';
+import { eveningWall, prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
@@ -1604,8 +1604,10 @@ export function* landmarkSteps({
             if (!o.isMesh) return;
             if (o.material.name === 'Sky glazing') measurePanes(o);
             for (const m of [].concat(o.material)) {
-              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime,
+              if (!m || m.onBeforeCompile !== THREE.MeshStandardMaterial.prototype.onBeforeCompile) continue;
+              prepareLandmarkMaterial(m, undefined, screenTime,
                 m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null, e.id);
+              if (e.id.startsWith('gangnam-')) eveningWall(m);
             }
           });
           if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene)).catch(console.warn);
