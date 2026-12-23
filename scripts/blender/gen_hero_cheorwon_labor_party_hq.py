@@ -304,7 +304,7 @@ class Sculpt:
                 self.face([mid[j], mid[q], top], [c, c, tone(c, 1.35)])
                 self.face([low[q], low[j], bot], tone(c, .5))
 
-    def save(self):
+    def save(self, lift=0):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for glow, (verts, faces, colors, soft) in self.data.items():
             if not faces:
@@ -314,7 +314,7 @@ class Sculpt:
                 key = tuple(round(c, 4) for c in v)
                 if key not in index:
                     index[key] = len(shared)
-                    shared.append((key[0], -key[2], key[1]))
+                    shared.append((key[0], -key[2], key[1] + lift))
                 ids.append(index[key])
             keep = [i for i, f in enumerate(faces) if len({ids[v] for v in f}) == len(f)]
             mesh = bpy.data.meshes.new(self.name)

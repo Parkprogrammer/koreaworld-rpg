@@ -69,6 +69,6 @@ if (isMain(import.meta.url)) {
   side(9.6, -65, -Math.PI / 2, 15, 8.5); side(-10.2, -65, Math.PI / 2, 15, 10.6);
   // Low tile-capped rubble walls beside Burimun
   for (const s of [-1, 1]) { const a = [s * 3.9, -44], b = [s * 13, -44]; capWall(k, s > 0 ? a : b, s > 0 ? b : a, 3.6, 5.6, { th: .5, buried: 2, rows: 3, len: 1.4, pitch: 1.1 }); }
-  for (const [x, z, h, s] of [[-7, -30, 11, 3], [8.5, -27, 12, 8]]) k.pine(x, 1.8 - (z + 20) * .075, z, { h, lean: .9, dir: s, r: .26, pads: 5, spread: 2.4, seed: s, sink: 2 });
+  for (const [x, z, h, s] of [[-6.5, -24, 11, 3], [8.5, -24, 12, 8]]) k.pine(x, 1.8 - (z + 20) * .075, z, { h, lean: .9, dir: s, r: .26, pads: 5, spread: 2.4, seed: s, sink: 2 });
   console.log(k.count()); await k.save('inje-baekdamsa');
 }

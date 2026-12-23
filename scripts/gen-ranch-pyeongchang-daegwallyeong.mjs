@@ -24,12 +24,12 @@ export function ground(lat, lon, r, base) {
 }
 
 // Ground cover on that lattice where keep(x, z) holds; color(x, z) returns a linear colour.
-export function drape(b, G, keep, color, up = .2) {
+export function drape(b, G, keep, color, up = .3) {
   const P = [], N = [], C = [], I = [], id = new Map(), v = (i, j) => { const k = i + ',' + j;
     if (!id.has(k)) { const x = G.ox + i * 10, z = G.oz + j * 10; id.set(k, P.length); P.push([x, G(x, z) + up, z]);
       const n = [G(x - 5, z) - G(x + 5, z), 10, G(x, z - 5) - G(x, z + 5)], l = hypot(...n); N.push(n.map(a => a / l)); C.push(color(x, z)); }
     return id.get(k); };
-  for (let j = 0; j < G.n - 1; j++) for (let i = 0; i < G.n - 1; i++) if (keep(G.ox + i * 10 + 5, G.oz + j * 10 + 5)) I.push(v(i, j), v(i, j + 1), v(i + 1, j + 1), v(i, j), v(i + 1, j + 1), v(i + 1, j));
+  for (let j = 0; j < G.n - 1; j++) for (let i = 0; i < G.n - 1; i++) if (keep(G.ox + i * 10 + 5, G.oz + j * 10 + 5)) I.push(v(i, j), v(i, j + 1), v(i + 1, j), v(i, j + 1), v(i + 1, j + 1), v(i + 1, j)); // same diagonal as the terrain
   b.pushIndexedMesh(0, P, N, C, I);
 }
 
@@ -45,7 +45,7 @@ export function along(points, step, closed = false) { // evenly spaced [x, z, he
   out[0][2] = out[1][2]; return out;
 }
 
-export function path3(b, G, pts, w, hex, up = .32) {
+export function path3(b, G, pts, w, hex, up = .42) {
   const e = (p, s) => { const x = p[0] + cos(p[2]) * w / 2 * s, z = p[1] - sin(p[2]) * w / 2 * s; return [x, G(x, z) + up, z]; };
   for (let i = 1; i < pts.length; i++) { const a = e(pts[i - 1], -1), c = e(pts[i - 1], 1), d = e(pts[i], 1), f = e(pts[i], -1), dn = p => [p[0], p[1] - .5, p[2]];
     b.pushQuad(0, a, f, d, c, hex); b.pushQuad(0, dn(a), dn(f), f, a, tint(hex, .7)); b.pushQuad(0, dn(d), dn(c), c, d, tint(hex, .7)); }
@@ -124,7 +124,7 @@ if (isMain(import.meta.url)) {
   const LAT = 37.6885, LON = 128.7525, BASE = 858.05, LIFT = 5, G = ground(LAT, LON, 215, BASE), root = painted(31), b = frame(root, 0, LIFT, 0), rnd = mulberry32(12);
   const trail = [[48, 72], [8, 62], [-48, 34], [-108, -8], [-132, -78], [-104, -142], [-38, -164], [34, -152], [102, -124], [150, -66], [152, 6], [118, 62]];
   const inside = (x, z) => { let c = false; for (let i = 0, j = trail.length - 1; i < trail.length; j = i++) { const [a, d] = trail[i], [e, f] = trail[j]; if (d > z !== f > z && x < (e - a) * (z - d) / (f - d) + a) c = !c; } return c; };
-  const base = hexToLinear('#7f9c4a'), dry = hexToLinear('#a5a45c'), deep = hexToLinear('#5f8038');
+  const base = hexToLinear('#738a48'), dry = hexToLinear('#969056'), deep = hexToLinear('#566f38');
   // Pasture stays off the generic farm buildings to the north
   drape(b, G, (x, z) => hypot(x, z) < 190, (x, z) => { const a = .5 + .5 * sin(x * .031 + 2 * sin(z * .023)), c = .5 + .5 * sin(z * .057 - x * .02), k = .9 + rnd() * .2; return base.map((v, i) => (v * (1 - .35 * a) + dry[i] * .35 * a) * (1 - .3 * c) * k + deep[i] * .3 * c * k); });
   const loop = along(trail, 7, true); path3(b, G, loop, 2.4, '#b19b78');

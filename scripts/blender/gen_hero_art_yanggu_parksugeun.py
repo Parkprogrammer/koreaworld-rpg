@@ -242,6 +242,14 @@ for i in range(26):
         d = -1.0 - 1.25 * k
         m.box((x - uz * d * -1, .02, z + ux * d * -1), (1.15, .14, LL / 26 - .12),
               m.rng.choice(['9c9484', '8d8678', 'a79f8e']), atan2(ux, uz), vary=.1, bottom=False)
+# Level gravel apron in front, graded into the lower lawn beyond it.
+rows = [(8.8, .02, 0), (23.4, .02, 0), (25.6, -.8, 1), (29.5, -2.4, 1)]
+for i in range(26):
+    a, b = radians(-112 + 224 * i / 26), radians(-112 + 224 * (i + 1) / 26)
+    for (r0, y0, g0), (r1, y1, g1) in zip(rows, rows[1:]):
+        q = [(a, r0, y0, g0), (a, r1, y1, g1), (b, r1, y1, g1), (b, r0, y0, g0)]
+        m.face([(spot(u, r)[0], y, spot(u, r)[1]) for u, r, y, g in q],
+               [mix('9a917f', '6d7b46', .9 if g else .5 * noise(u * 8, r)) for u, r, y, g in q], smooth=True)
 # One young tree in the court and pines on the bank.
 m.pine(-1.6, .1, .8, 5.0, (.03, .02), .85, 5)
 for a, r, h in ((128, 21.5, 8.5), (160, 23, 9.5), (207, 22.6, 8.8), (238, 21.6, 7.8)):
