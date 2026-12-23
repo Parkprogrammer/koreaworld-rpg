@@ -21,6 +21,7 @@ function signs(T,parent,kind,w,h,list) {
     copies.setMatrixAt(i,panel.matrix);
   });
   parent.add(copies);
+  if(kind!=='rail-entry') (parent.userData.saloon??=[]).push(copies);
   return paint;
 }
 
@@ -243,20 +244,23 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
   }
   const destination=makePlate(T,cabin,'headcode',1.759,.249,17.681,2.235,2.061,Math.PI/2);
   // The desk is visible from the front camera as well as through the glass.
-  const cab=drivingCab(T,cabin,metal,{express});
+  const before=cabin.children.length, cab=drivingCab(T,cabin,metal,{express});
   const instruments=cab.plates.map(([x,y,z],i)=>{
     const screen=makePlate(T,cabin,i?'cabRoute':'speed',.456,.204,x,y,z);
     screen.panel.rotation.set(0,-Math.PI/2,-cab.slope,'ZYX');
     return screen.paint;
   });
+  // A solid partition stands between the cab and the saloon, so neither is
+  // drawn while the eye is in the other one.
+  const desk=cabin.children.slice(before), saloonOnly=cabin.userData.saloon, local=new T.Vector3();
   signs(T,cabin,'crew',.42,.11,sides.map(s=>[s*16.185,1.84,1.7,-s*Math.PI/2]))();
   const room=saloon(T,metal,{brand:line.brand,accent:lineColour,cloth:upholstery});
   cabin.add(room);
-  fittings.push(room);
+  saloonOnly.push(room);
   if(line.brand) {
     const seats=expressSeat(T,metal,upholstery);
     cabin.add(seats);
-    fittings.push(seats);
+    saloonOnly.push(seats);
   }
   function dashboard(speed,station,open) {
     // Brake cylinder pressure follows the handle: an estimate for the gauge.
@@ -288,6 +292,14 @@ export function buildTrain(T,train,line,mesh,finishes,glass,lamps) {
       if(m.name==='express-lamps') m.visible=!driving;
     }
     for(const m of fittings) m.visible=level!=='lite';
+    let riding=false;
+    if(eye && !driving) {
+      train.updateWorldMatrix(true,false);
+      train.worldToLocal(local.copy(eye));
+      riding=Math.abs(local.x)<16.1 && Math.abs(local.z)<1.4 && local.y>0 && local.y<2.4;
+    }
+    for(const m of saloonOnly) m.visible=!driving && level!=='lite';
+    for(const m of desk) m.visible=!riding;
   }
   view();
   let prev,stop;

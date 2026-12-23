@@ -69,12 +69,11 @@ export function expressSeat(T,material,cloth) {
   for(const s of [-1,1]) {
     pad([[-.27,1.0],[-.17,1.01],[-.2,1.15],[-.27,1.18]],s*.2-.018,s*.2+.018,0,dark);
   }
-  // Upholstered back, magazine net, footrest.
+  // Upholstered back and magazine net.
   pad([[-.24,.36],[-.3,.62],[-.336,.985],[-.36,1.19],[-.385,1.17],[-.365,.9],[-.325,.6],[-.275,.36]],-.205,.205,0,fabric);
   pad([[-.29,.47],[-.325,.47],[-.372,.8],[-.345,.8]],-.165,.165,0,paint(0x3b454e));
   k.box(-.02,.17,.1,.3,.32,.05,steel,0);
   k.box(-.02,.02,.0,.36,.03,.34,steel,0);
-  k.box(-.38,.14,0,.07,.02,.34,steel,0);
   const place=[];
   for(const x of bays) for(const dx of rows) for(const s of [-1,1]) for(const z of seatAcross) place.push([x+dx,0,1.7+s*z]);
   return mesh('express-seats',place);
@@ -155,10 +154,10 @@ export function saloon(T,material,{brand,accent,cloth=accent}) {
           for(const z of [.445,.905,1.35]) {
             k.at({x:x+dx},()=>pad([[-.21,.628],[.12,.625],[.15,.645],[.12,.672],[-.2,.672]],z-.024,z+.024,0,ivory));
             k.box(x+dx-.03,.677,z,.2,.012,.036,rest,0);
-            if(z<1) k.box(x+dx-.13,.53,z,.05,.2,.022,grey,0);
+            if(z<.5) k.box(x+dx-.13,.53,z,.05,.2,.022,grey,0);
           }
           k.box(x+dx-.05,1.745,.99,.3,.03,.09,steel,0);
-          for(const u of [-.12,.02]) k.box(x+dx+u,1.733,.985,.07,.02,.06,white,0);
+          k.box(x+dx-.05,1.733,.985,.2,.02,.055,white,0);
           // Row number on the shelf nose and a socket below the window.
           k.box(x+dx-.05,1.882,.797,.1,.04,.006,white,0);
         }
