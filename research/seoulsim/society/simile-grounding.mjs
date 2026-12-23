@@ -1179,9 +1179,10 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
     };
   }
 
-  const minds = mindsMap instanceof Map
+  const rawMinds = mindsMap instanceof Map
     ? [...mindsMap.values()]
     : (Array.isArray(mindsMap) ? mindsMap : Object.values(mindsMap || {}));
+  const minds = rawMinds.filter(m => m && typeof m === 'object');
 
   const out = {
     triggered: false,
@@ -1231,7 +1232,9 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
 
     // Tier 2: per-topic floor restoration via deterministic zero-mean demographic prior blend
     let priorBlend = 0;
-    const z = new Array(n);
+    let dVec = null;
+    let zRaw = new Array(n);
+    let targetSd = effectiveTopicTarget;
     if (floorTriggered && sd1 < effectiveTopicTarget) {
       const seeds = minds.map(m => safeNum(initOpinionFn(m.id, m.p?.age, m.psyche?.traits)?.[k], 0));
       const sMean = seeds.reduce((a, b) => a + b, 0) / n;
@@ -1248,8 +1251,13 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
         for (let i = 0; i < n; i++) d[i] /= dSd;
       }
 
-      const cov = u.reduce((acc, ui, i) => acc + ui * d[i], 0) / n;
-      const targetSd = sd <= 1e-6
+      let cov = u.reduce((acc, ui, i) => acc + ui * d[i], 0) / n;
+      if (cov < 0) {
+        for (let i = 0; i < n; i++) d[i] = -d[i];
+        cov = -cov;
+      }
+      dVec = d;
+      targetSd = sd <= 1e-6
         ? Math.min(effectiveTopicTarget, Math.max(0.08, opinionTopicFloor))
         : effectiveTopicTarget;
       const disc = Math.max(0, cov * cov + (targetSd * targetSd - sd1 * sd1));
@@ -1257,30 +1265,77 @@ export function restoreTopicDispersion(mindsMap, opts = {}) {
       priorBlend = cl(betaRaw, 0, maxPriorBlend);
 
       for (let i = 0; i < n; i++) {
-        z[i] = mean + u[i] + priorBlend * d[i];
+        zRaw[i] = mean + u[i] + priorBlend * d[i];
       }
     } else {
       for (let i = 0; i < n; i++) {
-        z[i] = mean + u[i];
+        zRaw[i] = mean + u[i];
       }
     }
 
     // Step C: Iterative water-filling mean-preserving projection onto [-1, 1]
-    for (let i = 0; i < n; i++) {
-      z[i] = cl(z[i], -1, 1);
-    }
-    for (let iter = 0; iter < 6; iter++) {
-      const curMean = z.reduce((a, b) => a + b, 0) / n;
-      const err = mean - curMean;
-      if (Math.abs(err) < 1e-5) break;
-      const movable = [];
-      for (let i = 0; i < n; i++) {
-        if (err > 0 ? z[i] < 1 - 1e-6 : z[i] > -1 + 1e-6) movable.push(i);
+    const projectMeanPreserving = raw => {
+      const projected = new Array(n);
+      for (let i = 0; i < n; i++) projected[i] = cl(raw[i], -1, 1);
+      for (let iter = 0; iter < 6; iter++) {
+        const curMean = projected.reduce((a, b) => a + b, 0) / n;
+        const err = mean - curMean;
+        if (Math.abs(err) < 1e-5) break;
+        const movable = [];
+        for (let i = 0; i < n; i++) {
+          if (err > 0 ? projected[i] < 1 - 1e-6 : projected[i] > -1 + 1e-6) movable.push(i);
+        }
+        if (!movable.length) break;
+        const delta = err * (n / movable.length);
+        for (const idx of movable) {
+          projected[idx] = cl(projected[idx] + delta, -1, 1);
+        }
       }
-      if (!movable.length) break;
-      const delta = err * (n / movable.length);
-      for (const idx of movable) {
-        z[idx] = cl(z[idx] + delta, -1, 1);
+      return projected;
+    };
+    const sdOf = arr => {
+      const mVal = arr.reduce((a, b) => a + b, 0) / n;
+      return Math.sqrt(arr.reduce((a, b) => a + (b - mVal) ** 2, 0) / n);
+    };
+
+    let z = projectMeanPreserving(zRaw);
+
+    // If boundary clamping truncated dispersion below targetSd while blend budget remains,
+    // use bounded bisection within [priorBlend, maxPriorBlend] to recover post-clamp SD.
+    if (floorTriggered && dVec && priorBlend < maxPriorBlend - 1e-6) {
+      const curSd = sdOf(z);
+      if (curSd < targetSd - 1e-4) {
+        const evalBeta = beta => {
+          const candRaw = new Array(n);
+          for (let i = 0; i < n; i++) candRaw[i] = mean + u[i] + beta * dVec[i];
+          const candZ = projectMeanPreserving(candRaw);
+          return { candZ, candSd: sdOf(candZ) };
+        };
+        const hiEval = evalBeta(maxPriorBlend);
+        if (hiEval.candSd > curSd + 1e-5) {
+          if (hiEval.candSd <= targetSd) {
+            priorBlend = maxPriorBlend;
+            z = hiEval.candZ;
+          } else {
+            let lo = priorBlend;
+            let hi = maxPriorBlend;
+            let bestBeta = maxPriorBlend;
+            let bestZ = hiEval.candZ;
+            for (let it = 0; it < 6; it++) {
+              const mid = 0.5 * (lo + hi);
+              const midEval = evalBeta(mid);
+              if (midEval.candSd >= targetSd) {
+                bestBeta = mid;
+                bestZ = midEval.candZ;
+                hi = mid;
+              } else {
+                lo = mid;
+              }
+            }
+            priorBlend = bestBeta;
+            z = bestZ;
+          }
+        }
       }
     }
 

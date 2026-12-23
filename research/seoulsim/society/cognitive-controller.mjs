@@ -127,6 +127,8 @@ const PLAN_WHAT = Object.freeze({
 
 const FREE_SLOT_RE = /휴식|쉬기|볼일|산책|약속/;
 const MAX_APPLIED_TRIGGERS = 12;
+const MAX_REPLAN_COUNT = 1e9;
+const MEANINGFUL_TEXT_RE = /[\p{L}\p{N}]/u;
 
 function cleanZero(v) {
   if (!Number.isFinite(v) || v === 0) return 0;
@@ -135,6 +137,10 @@ function cleanZero(v) {
 
 function cl(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
+}
+
+function sig(z) {
+  return 1 / (1 + Math.exp(-z));
 }
 
 function round4(v) {
@@ -162,6 +168,10 @@ function scrub(s, maxLen = 120) {
   return s.replace(AI_P, ',').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+function hasMeaningfulText(s) {
+  return typeof s === 'string' && MEANINGFUL_TEXT_RE.test(s);
+}
+
 function isLlmBrain(brain) {
   if (!brain || typeof brain.ask !== 'function') return false;
   const name = typeof brain.name === 'string' ? brain.name : '';
@@ -171,13 +181,51 @@ function isLlmBrain(brain) {
 function getTraits(mind) {
   const b5 = mind?.psyche?.b5;
   const tr = mind?.psyche?.traits;
+  const fbO = cl(safeNum(tr?.openness, safeNum(tr?.O, 0.5)), 0, 1);
+  const fbC = cl(safeNum(tr?.conscientiousness, safeNum(tr?.C, 0.5)), 0, 1);
+  const fbE = cl(safeNum(tr?.extraversion, safeNum(tr?.E, 0.5)), 0, 1);
+  const fbA = cl(safeNum(tr?.agreeableness, safeNum(tr?.A, 0.5)), 0, 1);
+  const fbN = cl(safeNum(tr?.neuroticism, safeNum(tr?.N, 0.5)), 0, 1);
+  if (Array.isArray(b5) && b5.length >= 5) {
+    const fromZ = (v, fb) => {
+      const n = safeNum(v, NaN);
+      return Number.isFinite(n) ? cl(sig(n), 0, 1) : fb;
+    };
+    return {
+      O: fromZ(b5[0], fbO),
+      C: fromZ(b5[1], fbC),
+      E: fromZ(b5[2], fbE),
+      A: fromZ(b5[3], fbA),
+      N: fromZ(b5[4], fbN),
+    };
+  }
   return {
-    O: cl(safeNum(b5?.O, safeNum(tr?.O, 0.5)), 0, 1),
-    C: cl(safeNum(b5?.C, safeNum(tr?.C, 0.5)), 0, 1),
-    E: cl(safeNum(b5?.E, safeNum(tr?.E, 0.5)), 0, 1),
-    A: cl(safeNum(b5?.A, safeNum(tr?.A, 0.5)), 0, 1),
-    N: cl(safeNum(b5?.N, safeNum(tr?.N, 0.5)), 0, 1),
+    O: cl(safeNum(b5?.O, fbO), 0, 1),
+    C: cl(safeNum(b5?.C, fbC), 0, 1),
+    E: cl(safeNum(b5?.E, fbE), 0, 1),
+    A: cl(safeNum(b5?.A, fbA), 0, 1),
+    N: cl(safeNum(b5?.N, fbN), 0, 1),
   };
+}
+
+// Mirrors social-loop.mjs toPsycheInput deterministic fallbacks when defaultProfile omits fields.
+function resolveDemographics(mind) {
+  const p = mind?.p || {};
+  const key = String(mind?.id ?? 'unknown');
+  const age = cl(Math.round(safeNum(p.age, 38)), 18, 90);
+  const job = typeof p.job === 'string' ? p.job : '';
+  const emp = p.emp !== undefined
+    ? Boolean(p.emp)
+    : !(age < 20 || age >= 65 || /학생|어린이|은퇴|무직|구직|가사|주부/.test(job));
+  const fzNum = safeNum(p.fz, NaN);
+  const fz = Number.isFinite(fzNum) && fzNum > 0 ? cl(Math.round(fzNum), 1, 50) : (1 + (hashStr(key + ':fz') % 4));
+  const whNum = safeNum(p.workH, NaN);
+  const workH = Number.isFinite(whNum) ? cl(whNum, 0, 168) : (emp ? 38 + (hashStr(key + ':wh') % 18) : 0);
+  const chNum = safeNum(p.commH, NaN);
+  const commH = Number.isFinite(chNum) ? cl(chNum, 0, 24) : (emp ? 0.4 + ((hashStr(key + ':ch') % 16) / 10) : 0);
+  const incNum = safeNum(p.inc, NaN);
+  const inc = Number.isFinite(incNum) && incNum > 0 ? incNum : safeNum(mind?.psyche?.inc, 380);
+  return { age, job, emp, fz, workH, commH, inc };
 }
 
 function getTiesCount(mind) {
@@ -217,7 +265,7 @@ function hasShockKind(wb, kind) {
 }
 
 function computeInitialNorms(mind, worldBrief = null) {
-  const p = mind?.p || {};
+  const { age, fz, commH, job } = resolveDemographics(mind);
   const ps = mind?.psyche || {};
   const { C, A } = getTraits(mind);
   const bp = mind?.grounding?.biasProfile || {};
@@ -225,10 +273,6 @@ function computeInitialNorms(mind, worldBrief = null) {
   const wb = isPlainObj(worldBrief) ? worldBrief : {};
   const weather = normalizeBriefWeather(wb);
 
-  const age = safeNum(p.age, 38);
-  const fz = safeNum(p.fz, 2);
-  const commH = safeNum(p.commH, 0.8);
-  const job = typeof p.job === 'string' ? p.job : '';
   const jeong = cl(safeNum(ps.jeong, 50), 0, 100) / 100;
   const nunchi = cl(safeNum(ps.nunchi, 50), 0, 100) / 100;
   const trustPrior = cl(safeNum(bp.trustPrior, 0.5), 0, 1);
@@ -430,17 +474,13 @@ function currentPlanSlot(items, t) {
 // Module 1: Goal / Need Arbitration
 export function arbitrateGoals(mind, worldBrief = null) {
   const cog = mind?.cognitive;
-  const p = mind?.p || {};
+  const { inc, workH, commH, fz } = resolveDemographics(mind);
   const ps = mind?.psyche || {};
   const { C, E, A } = getTraits(mind);
   const bp = mind?.grounding?.biasProfile || {};
   const wb = isPlainObj(worldBrief) ? worldBrief : {};
   const weather = normalizeBriefWeather(wb);
 
-  const inc = safeNum(p.inc, 380);
-  const workH = safeNum(p.workH, 40);
-  const commH = safeNum(p.commH, 0.8);
-  const fz = safeNum(p.fz, 2);
   const ties = getTiesCount(mind);
   const lossAversion = cl(safeNum(bp.lossAversion, 0.5), 0, 1);
   const statusQuoBias = cl(safeNum(bp.statusQuoBias, 0.5), 0, 1);
@@ -504,7 +544,7 @@ export function arbitrateGoals(mind, worldBrief = null) {
       1,
     )),
     routine_stability: round4(cl(
-      0.34 +
+      0.38 +
         0.18 * (C - 0.5) +
         0.14 * (statusQuoBias - 0.5) -
         (ps.stress ? 0.12 : 0) -
@@ -535,7 +575,7 @@ export function arbitrateGoals(mind, worldBrief = null) {
 export function evaluateRoleAndNorms(mind, worldBrief = null, opts = {}) {
   const o = isPlainObj(opts) ? opts : {};
   const cog = mind?.cognitive;
-  const p = mind?.p || {};
+  const { age, fz, commH, inc, job } = resolveDemographics(mind);
   const ps = mind?.psyche || {};
   const ops = mind?.opinions || {};
   const wb = isPlainObj(worldBrief) ? worldBrief : {};
@@ -543,11 +583,6 @@ export function evaluateRoleAndNorms(mind, worldBrief = null, opts = {}) {
   const { O, E, A } = getTraits(mind);
 
   const norms = cog?.norms ? { ...cog.norms } : computeInitialNorms(mind, wb);
-  const age = safeNum(p.age, 38);
-  const fz = safeNum(p.fz, 2);
-  const commH = safeNum(p.commH, 0.8);
-  const inc = safeNum(p.inc, 380);
-  const job = typeof p.job === 'string' ? p.job : '';
   const ties = getTiesCount(mind);
   const jeong = cl(safeNum(ps.jeong, 50), 0, 100) / 100;
 
@@ -584,7 +619,7 @@ export function evaluateRoleAndNorms(mind, worldBrief = null, opts = {}) {
       0.16 * norms.heat_safety +
       (hasHeat ? 0.10 : 0),
     quiet_observer:
-      0.48 +
+      0.44 +
       0.22 * (1 - E) -
       0.12 * Math.min(1, ties / 6) -
       (hasShock ? 0.06 : 0),
@@ -801,7 +836,7 @@ export function evaluateDynamicReplanSync(mind, worldBrief = null, t = 0, opts =
   }
 
   // 3. Rain / dust weather triggers
-  if (weather.rain || hasShockKind(wb, 'weather')) {
+  if (weather.rain || (!weather.dust && hasShockKind(wb, 'weather'))) {
     const key = `d${gameDay}:weather_rain`;
     const what = '우산 챙겨 실내로 일정 변경';
     if (!applyTrigger(key, 'weather_rain', { at: 19, len: 1, what, matchRe: FREE_SLOT_RE, actFilter: null })) {
@@ -847,29 +882,37 @@ export async function evaluateDynamicReplan(mind, worldBrief = null, t = 0, brai
   const cog = mind.cognitive;
 
   if (brain && isLlmBrain(brain) && (res.replanned || o.useBrainForPlan === true)) {
-    const targetIdx = cog.dailyPlan.findIndex(x => x.replanned);
+    let targetIdx = res.lastAddedWhat
+      ? cog.dailyPlan.findIndex(x => x.replanned && x.what === res.lastAddedWhat)
+      : -1;
+    if (targetIdx < 0) targetIdx = cog.dailyPlan.findIndex(x => x.replanned);
     if (targetIdx >= 0) {
       const target = cog.dailyPlan[targetIdx];
       const key = `${mind.id}:d${cog.planDay}:${cog.lastTriggerKey || 'plan'}`;
-      const out = await brain.ask(
-        'cognition_plan',
-        key,
-        [
-          {
-            role: 'system',
-            content:
-              'Rewrite one replanned hourly intention for a Korean city resident in concise Korean (max 40 chars). Use commas, never dashes. JSON {"what":""}',
-          },
-          {
-            role: 'user',
-            content: `역할: ${ROLE_LABELS_KO[cog.role] || cog.role}, 목표: ${GOAL_LABELS_KO[cog.activeGoal] || cog.activeGoal}, 사유: ${res.reason || '일정 조정'}, 기존 계획: ${target.what}`,
-          },
-        ],
-        () => ({ what: target.what }),
-        j => isPlainObj(j) && typeof j.what === 'string' && j.what.trim().length > 0 && j.what.trim().length <= 60,
-      );
+      let out = null;
+      try {
+        out = await brain.ask(
+          'cognition_plan',
+          key,
+          [
+            {
+              role: 'system',
+              content:
+                'Rewrite one replanned hourly intention for a Korean city resident in concise Korean (max 40 chars). Use commas, never dashes. JSON {"what":""}',
+            },
+            {
+              role: 'user',
+              content: `역할: ${ROLE_LABELS_KO[cog.role] || cog.role}, 목표: ${GOAL_LABELS_KO[cog.activeGoal] || cog.activeGoal}, 사유: ${res.reason || '일정 조정'}, 기존 계획: ${target.what}`,
+            },
+          ],
+          () => ({ what: target.what }),
+          j => isPlainObj(j) && typeof j.what === 'string' && j.what.trim().length > 0 && j.what.trim().length <= 60 && hasMeaningfulText(scrub(j.what, 60)),
+        );
+      } catch {
+        out = null;
+      }
       const rewritten = scrub(out?.what, 60);
-      if (rewritten) {
+      if (rewritten && hasMeaningfulText(rewritten)) {
         cog.dailyPlan[targetIdx] = { ...target, what: rewritten };
         cog.lastPlanSummary = summarizePlan(cog.dailyPlan);
         res.lastPlanSummary = cog.lastPlanSummary;
@@ -1014,27 +1057,41 @@ export async function selectCognitiveFocus(
 
   if (brain && isLlmBrain(brain) && o.useBrainForFocus !== false) {
     const key = `${mind.id}:${Math.floor(safeNum(t, 0))}:${cog?.role || 'obs'}:${cog?.activeGoal || 'rt'}`;
-    const out = await brain.ask(
-      'cognition_focus',
-      key,
-      [
-        {
-          role: 'system',
-          content:
-            'Synthesize one single-focus actionIntent and inner thought in Korean (each max 45 chars) for this Korean resident. Use commas, never dashes. JSON {"actionIntent":"","thought":""}',
-        },
-        {
-          role: 'user',
-          content: `역할: ${ROLE_LABELS_KO[cog?.role] || cog?.role}, 목표: ${GOAL_LABELS_KO[cog?.activeGoal] || cog?.activeGoal}, 계획: ${cog?.lastPlanSummary || base.actionIntent}, 신념: ${scrub(beliefSummary, 80)}`,
-        },
-      ],
-      () => ({ actionIntent: base.actionIntent, thought: base.thought }),
-      j => isPlainObj(j) && typeof j.thought === 'string' && j.thought.trim().length > 0 && typeof j.actionIntent === 'string' && j.actionIntent.trim().length > 0,
-    );
+    let out = null;
+    try {
+      out = await brain.ask(
+        'cognition_focus',
+        key,
+        [
+          {
+            role: 'system',
+            content:
+              'Synthesize one single-focus actionIntent and inner thought in Korean (each max 45 chars) for this Korean resident. Use commas, never dashes. JSON {"actionIntent":"","thought":""}',
+          },
+          {
+            role: 'user',
+            content: `역할: ${ROLE_LABELS_KO[cog?.role] || cog?.role}, 목표: ${GOAL_LABELS_KO[cog?.activeGoal] || cog?.activeGoal}, 계획: ${cog?.lastPlanSummary || base.actionIntent}, 신념: ${scrub(beliefSummary, 80)}`,
+          },
+        ],
+        () => ({ actionIntent: base.actionIntent, thought: base.thought }),
+        j =>
+          isPlainObj(j) &&
+          typeof j.thought === 'string' &&
+          j.thought.trim().length > 0 &&
+          hasMeaningfulText(scrub(j.thought, 55)) &&
+          typeof j.actionIntent === 'string' &&
+          j.actionIntent.trim().length > 0 &&
+          hasMeaningfulText(scrub(j.actionIntent, 55)),
+      );
+    } catch {
+      out = null;
+    }
+    const candAction = scrub(out?.actionIntent, 55);
+    const candThought = scrub(out?.thought, 55);
     const nextFocus = {
       focusModule: base.focusModule,
-      actionIntent: scrub(out?.actionIntent || base.actionIntent, 55) || base.actionIntent,
-      thought: scrub(out?.thought || base.thought, 55) || base.thought,
+      actionIntent: hasMeaningfulText(candAction) ? candAction : base.actionIntent,
+      thought: hasMeaningfulText(candThought) ? candThought : base.thought,
       speechCue: base.speechCue,
     };
     if (cog) cog.focus = nextFocus;
@@ -1065,7 +1122,7 @@ export function createCognitiveState(mind, saved = null, worldBrief = null) {
     ? cleanSaved.activeGoal
     : null;
   const savedReplanCount = cleanSaved
-    ? Math.max(0, Math.floor(safeNum(cleanSaved.replanCount, 0)))
+    ? cleanZero(cl(Math.floor(safeNum(cleanSaved.replanCount, 0)), 0, MAX_REPLAN_COUNT))
     : 0;
   const savedSummary = cleanSaved && typeof cleanSaved.lastPlanSummary === 'string'
     ? scrub(cleanSaved.lastPlanSummary, 110)
@@ -1073,6 +1130,20 @@ export function createCognitiveState(mind, saved = null, worldBrief = null) {
   const savedTriggerKey = cleanSaved && typeof cleanSaved.lastTriggerKey === 'string'
     ? scrub(cleanSaved.lastTriggerKey, 64)
     : '';
+  const appliedTriggers = [];
+  if (cleanSaved && Array.isArray(cleanSaved.appliedTriggers)) {
+    for (const item of cleanSaved.appliedTriggers) {
+      const k = scrub(item, 64);
+      if (k && !appliedTriggers.includes(k)) appliedTriggers.push(k);
+    }
+  }
+  if (savedTriggerKey && !appliedTriggers.includes(savedTriggerKey)) {
+    appliedTriggers.push(savedTriggerKey);
+  }
+  const boundedAppliedTriggers = appliedTriggers.slice(-MAX_APPLIED_TRIGGERS);
+  const savedReflTriggerId = cleanSaved && typeof cleanSaved.lastReflectionTriggerId === 'string'
+    ? (scrub(cleanSaved.lastReflectionTriggerId, 64) || null)
+    : null;
 
   const gameDay = wb && Number.isFinite(wb.gameDay) ? (wb.gameDay | 0) : 0;
   const dailyPlan = buildDailyPlan(mind, wb);
@@ -1090,8 +1161,8 @@ export function createCognitiveState(mind, saved = null, worldBrief = null) {
     recentReplanReason: null,
     lastShockTrigger: null,
     lastTriggerKey: savedTriggerKey,
-    appliedTriggers: savedTriggerKey ? [savedTriggerKey] : [],
-    lastReflectionTriggerId: null,
+    appliedTriggers: boundedAppliedTriggers,
+    lastReflectionTriggerId: savedReflTriggerId,
     normSpreadCount: 0,
     focus: {
       focusModule: 'daily_plan',
@@ -1131,18 +1202,35 @@ export function serializeCognitiveState(cog) {
     const v = isPlainObj(cog.norms) && Object.hasOwn(cog.norms, k) ? safeNum(cog.norms[k], 0.4) : 0.4;
     norms[k] = round4(cl(v, 0.05, 0.95));
   }
-  const replanCount = Math.max(0, Math.floor(safeNum(cog.replanCount, 0)));
+  const replanCount = cleanZero(cl(Math.floor(safeNum(cog.replanCount, 0)), 0, MAX_REPLAN_COUNT));
   const lastPlanSummary = scrub(typeof cog.lastPlanSummary === 'string' ? cog.lastPlanSummary : '', 110);
   const lastTriggerKey = scrub(typeof cog.lastTriggerKey === 'string' ? cog.lastTriggerKey : '', 64);
+  const appliedTriggers = [];
+  if (Array.isArray(cog.appliedTriggers)) {
+    for (const item of cog.appliedTriggers) {
+      const k = scrub(item, 64);
+      if (k && !appliedTriggers.includes(k)) appliedTriggers.push(k);
+    }
+  }
+  if (lastTriggerKey && !appliedTriggers.includes(lastTriggerKey)) {
+    appliedTriggers.push(lastTriggerKey);
+  }
+  const boundedTriggers = appliedTriggers.slice(-MAX_APPLIED_TRIGGERS);
+  const lastReflectionTriggerId = typeof cog.lastReflectionTriggerId === 'string'
+    ? (scrub(cog.lastReflectionTriggerId, 64) || null)
+    : null;
 
-  return {
+  const out = {
     role,
     norms,
     activeGoal,
     replanCount,
     lastPlanSummary,
     lastTriggerKey,
+    appliedTriggers: boundedTriggers,
   };
+  if (lastReflectionTriggerId) out.lastReflectionTriggerId = lastReflectionTriggerId;
+  return out;
 }
 
 // Synchronous full 4-module PIANO step (used by synchronous bench-background-sim.mjs & tests)

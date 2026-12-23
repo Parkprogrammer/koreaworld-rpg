@@ -521,17 +521,302 @@ function assertNoNegZero(obj, label) {
   }
 }
 
-// 10. Direct restoreTopicDispersion unit sanity with empty / 1 mind
+// 10. Direct restoreTopicDispersion unit sanity with empty / 1 mind / null entries (Fix 3)
 {
   const emptyRes = restoreTopicDispersion(new Map());
   assert.equal(emptyRes.triggered, false);
   const oneRes = restoreTopicDispersion([{ id: 'x', p: { age: 30 }, psyche: { traits: {} }, opinions: initMindOpinions('x', 30, {}) }]);
   assert.equal(oneRes.triggered, false);
+  const sparseRes = restoreTopicDispersion([
+    null,
+    undefined,
+    42,
+    { id: 'sp:a', p: { age: 30 }, psyche: { traits: {} }, opinions: { jobs: 0.1, tax: 0.1, housing: 0.1, wfh: 0.1, welfare: 0.1, local: 0.1, transit: 0.1 } },
+    { id: 'sp:b', p: { age: 55 }, psyche: { traits: {} }, opinions: { jobs: 0.1, tax: 0.1, housing: 0.1, wfh: 0.1, welfare: 0.1, local: 0.1, transit: 0.1 } },
+  ]);
+  assert.equal(sparseRes.triggered, true, 'sparse array with nullish entries must filter cleanly without throwing');
   const inspMissing = inspectCitizenCognition(null);
   assert.equal(inspMissing.ok, false);
   const aggEmpty = aggregateCognition(new Map());
   assert.equal(aggEmpty.sampleCount, 0);
   assert.equal(aggEmpty.replanRate, 0);
+}
+
+// 11. Regression Fix 1: Real array psyche.b5 decoding, traits fallback, and real 120-citizen diversity
+{
+  const ms = new MindService({ hot: 160 });
+  for (let i = 0; i < 120; i++) ms.mind(`real120:${i}`);
+  const sample = ms.hot.get('real120:0');
+  assert.ok(Array.isArray(sample.psyche.b5) && sample.psyche.b5.length === 5, 'real MindService minds must have 5-element array psyche.b5');
+
+  const mLow = { ...sample, psyche: { ...sample.psyche, b5: [-3, -3, -3, -3, 3] }, cognitive: null };
+  const mHigh = { ...sample, psyche: { ...sample.psyche, b5: [3, 3, 3, 3, -3] }, cognitive: null };
+  const gLow = arbitrateGoals(mLow);
+  const gHigh = arbitrateGoals(mHigh);
+  assert.notDeepEqual(gLow.goalScores, gHigh.goalScores, 'varying array psyche.b5 must change arbitrateGoals scores');
+  const rLow = evaluateRoleAndNorms(mLow, null, { ignoreHysteresis: true });
+  const rHigh = evaluateRoleAndNorms(mHigh, null, { ignoreHysteresis: true });
+  assert.notDeepEqual(rLow.roleScores, rHigh.roleScores, 'varying array psyche.b5 must change evaluateRoleAndNorms scores');
+  assert.ok(rHigh.roleScores.neighbor_helper > rLow.roleScores.neighbor_helper, 'higher agreeableness/b5 must raise neighbor_helper score');
+  assert.ok(rLow.roleScores.quiet_observer > rHigh.roleScores.quiet_observer, 'lower extraversion/b5 must raise quiet_observer score');
+
+  // diffuseCivicNorms scales with decoded array b5[3] (agreeableness)
+  const dLowA = { id: 'd:low', p: { age: 40, job: '회사원' }, psyche: { ...sample.psyche, nunchi: 50, b5: [0, 0, 0, -3, 0] }, cognitive: { norms: { mutual_aid: 0.2, senior_check_in: 0.2, heat_safety: 0.2, transit_etiquette: 0.2, shop_solidarity: 0.2 }, normSpreadCount: 0 } };
+  const dHighA = { id: 'd:high', p: { age: 40, job: '회사원' }, psyche: { ...sample.psyche, nunchi: 50, b5: [0, 0, 0, 3, 0] }, cognitive: { norms: { mutual_aid: 0.2, senior_check_in: 0.2, heat_safety: 0.2, transit_etiquette: 0.2, shop_solidarity: 0.2 }, normSpreadCount: 0 } };
+  const dPartner1 = { id: 'd:p1', p: { age: 50, job: '간호사' }, psyche: { ...sample.psyche, nunchi: 50, b5: [0, 0, 0, 0, 0] }, cognitive: { norms: { mutual_aid: 0.9, senior_check_in: 0.9, heat_safety: 0.9, transit_etiquette: 0.9, shop_solidarity: 0.9 }, normSpreadCount: 0 } };
+  const dPartner2 = { id: 'd:p2', p: { age: 50, job: '간호사' }, psyche: { ...sample.psyche, nunchi: 50, b5: [0, 0, 0, 0, 0] }, cognitive: { norms: { mutual_aid: 0.9, senior_check_in: 0.9, heat_safety: 0.9, transit_etiquette: 0.9, shop_solidarity: 0.9 }, normSpreadCount: 0 } };
+  diffuseCivicNorms(dLowA, dPartner1, 'community', 10, 1);
+  diffuseCivicNorms(dHighA, dPartner2, 'community', 10, 1);
+  assert.ok(dHighA.cognitive.norms.mutual_aid > dLowA.cognitive.norms.mutual_aid, 'higher array b5[3] (agreeableness) must produce larger norm diffusion gain');
+
+  // traits fallback when b5 is absent or has non-finite entries
+  const mTrLow = { ...sample, psyche: { ...sample.psyche, b5: [NaN, NaN, NaN, NaN, NaN], traits: { openness: 0.1, conscientiousness: 0.1, extraversion: 0.1, agreeableness: 0.1, neuroticism: 0.9 } }, cognitive: null };
+  const mTrHigh = { ...sample, psyche: { ...sample.psyche, b5: null, traits: { openness: 0.9, conscientiousness: 0.9, extraversion: 0.9, agreeableness: 0.9, neuroticism: 0.1 } }, cognitive: null };
+  assert.notDeepEqual(arbitrateGoals(mTrLow).goalScores, arbitrateGoals(mTrHigh).goalScores, 'traits fallback must drive goal scores');
+  assert.notDeepEqual(evaluateRoleAndNorms(mTrLow, null, { ignoreHysteresis: true }).roleScores, evaluateRoleAndNorms(mTrHigh, null, { ignoreHysteresis: true }).roleScores, 'traits fallback must drive role scores');
+
+  // Default unmodified 120-citizen MindService population diversity (init + after 12 social rounds)
+  const initAgg = ms.cognitionSummary();
+  for (const role of CIVIC_ROLES) {
+    assert.ok(initAgg.roles[role] > 0, `init 120-citizen MindService must have non-zero ${role}, got ${JSON.stringify(initAgg.roles)}`);
+  }
+  assert.ok(initAgg.activeGoals.routine_stability > 0, `init 120-citizen MindService must have non-zero routine_stability, got ${JSON.stringify(initAgg.activeGoals)}`);
+
+  for (let r = 0; r < 12; r++) ms.socialTick((r + 1) * 24, { maxPairs: 40, seed: r + 1 });
+  const afterAgg = ms.cognitionSummary();
+  for (const role of CIVIC_ROLES) {
+    assert.ok(afterAgg.roles[role] > 0, `post-12-round 120-citizen MindService must have non-zero ${role}, got ${JSON.stringify(afterAgg.roles)}`);
+  }
+  assert.ok(afterAgg.activeGoals.routine_stability > 0, `post-12-round 120-citizen MindService must have non-zero routine_stability, got ${JSON.stringify(afterAgg.activeGoals)}`);
+}
+
+// 12. Regression Fix 2 & Fix 8: weather_dust replanning not shadowed by weather_rain + applyWorldBrief refreshes focus
+{
+  const ms = new MindService({ hot: 16 });
+  const m = ms.mind('dust:1', { age: 36, job: '회사원', commH: 0.8, workH: 40 });
+  ms.applyWorldBrief({ gameDay: 3, weekend: false, weather: 'dust', topNewsKo: '미세먼지 나쁨' });
+  assert.equal(m.cognitive.recentReplanReason, 'weather_dust', 'dust brief must trigger weather_dust, not weather_rain');
+  assert.equal(m.cognitive.lastTriggerKey, 'd3:weather_dust');
+  assert.ok(m.cognitive.lastPlanSummary.includes('미세먼지'), `expected 미세먼지 in summary, got ${m.cognitive.lastPlanSummary}`);
+  assert.ok(!m.cognitive.lastPlanSummary.includes('우산'), `unexpected 우산 in dust summary: ${m.cognitive.lastPlanSummary}`);
+  assert.equal(m.cognitive.focus.focusModule, 'shock_replan', 'applyWorldBrief must refresh cognitive.focus immediately');
+  assert.ok(m.cognitive.focus.speechCue.includes('미세먼지'), `expected dust speechCue immediately after applyWorldBrief, got ${m.cognitive.focus.speechCue}`);
+}
+
+// 13. Regression Fix 3: Anti-correlated negative covariance (rho = -1.0, -0.8) in restoreTopicDispersion
+{
+  for (const [rho, sd0] of [[-1.0, 0.15], [-1.0, 0.16], [-0.8, 0.16]]) {
+    const ms = new MindService({ hot: 80 });
+    for (let i = 0; i < 60; i++) ms.mind(`negcov:${rho}:${i}`);
+    const minds = [...ms.hot.values()];
+    const seeds = minds.map(m => initMindOpinions(m.id, m.p.age, m.psyche.traits).jobs);
+    const sm = seeds.reduce((a, b) => a + b, 0) / seeds.length;
+    const ss = Math.sqrt(seeds.reduce((a, b) => a + (b - sm) ** 2, 0) / seeds.length);
+    const d = seeds.map(v => (v - sm) / ss);
+    const alt = minds.map((_, i) => (i % 2 === 0 ? 1 : -1));
+    const dot = alt.reduce((acc, v, i) => acc + v * d[i], 0) / minds.length;
+    const o0 = alt.map((v, i) => v - dot * d[i]);
+    const om = o0.reduce((a, b) => a + b, 0) / minds.length;
+    const o1 = o0.map(v => v - om);
+    const os = Math.sqrt(o1.reduce((a, b) => a + b * b, 0) / minds.length);
+    const orth = o1.map(v => v / os);
+    const orthoW = Math.sqrt(Math.max(0, 1 - rho * rho));
+    for (let i = 0; i < minds.length; i++) {
+      minds[i].opinions.jobs = Number((0.1 + sd0 * (rho * d[i] + orthoW * orth[i])).toFixed(4));
+    }
+    const res = restoreTopicDispersion(minds, { varianceFloor: 0.30, opinionTopicFloor: 0.18 });
+    const ji = res.topics.find(x => x.topic === 'jobs');
+    assert.ok(ji && ji.sdAfter >= 0.18 && ji.sdAfter > ji.sdBefore, `rho=${rho}, sd0=${sd0}: expected sdAfter >= 0.18 and > sdBefore, got ${JSON.stringify(ji)}`);
+    assert.ok(Math.abs(ji.meanAfter - ji.meanBefore) < 0.01, `rho=${rho}: mean must be preserved`);
+    for (const m of minds) {
+      assert.ok(m.opinions.jobs >= -1 && m.opinions.jobs <= 1, 'jobs opinion must stay within [-1, 1]');
+    }
+  }
+}
+
+// 14. Regression Fix 4: Hardened direct LLM hooks (sync throw, async reject, punct-only, latest replan slot)
+{
+  const ms = new MindService({ hot: 16 });
+  const m1 = ms.mind('llmerr:1', { age: 40, job: '회사원' });
+  const syncThrowBrain = { name: 'direct-llm', ask() { throw new Error('sync boom'); } };
+  const s1 = await stepCitizenCognition(m1, { gameDay: 1, weather: 'heat', heatwave: true }, 30, {}, syncThrowBrain);
+  assert.ok(s1.replanCount >= 1 && s1.thought.length > 0, 'direct sync-throwing LLM must fall back cleanly');
+
+  const m2 = ms.mind('llmerr:2', { age: 40, job: '회사원' });
+  const asyncRejectBrain = { name: 'direct-llm', async ask() { throw new Error('async timeout'); } };
+  const s2 = await stepCitizenCognition(m2, { gameDay: 1, weather: 'heat', heatwave: true }, 30, {}, asyncRejectBrain);
+  assert.ok(s2.replanCount >= 1 && s2.thought.length > 0, 'direct async-rejecting LLM must fall back cleanly');
+
+  const m3 = ms.mind('llmerr:3', { age: 40, job: '회사원' });
+  const punctOnlyBrain = {
+    name: 'direct-llm',
+    async ask(kind) {
+      if (kind === 'cognition_plan') return { what: '\u2014\u2013\u00b7' };
+      return { actionIntent: '\u2014', thought: '\u00b7' };
+    },
+  };
+  const s3 = await stepCitizenCognition(m3, { gameDay: 1, weather: 'heat', heatwave: true }, 30, {}, punctOnlyBrain);
+  assert.ok(/[\p{L}\p{N}]/u.test(s3.actionIntent), `punct-only LLM must not overwrite actionIntent: ${s3.actionIntent}`);
+  assert.ok(/[\p{L}\p{N}]/u.test(s3.thought), `punct-only LLM must not overwrite thought: ${s3.thought}`);
+  assert.ok(!m3.cognitive.dailyPlan.some(x => x.what === ',,,'), 'punct-only LLM must not overwrite replanned slot with commas');
+
+  // Multi-trigger same day: second trigger targets the latest replanned slot, not the first
+  const m4 = ms.mind('llmerr:4', { age: 35, job: '회사원', commH: 1.2, workH: 42 });
+  await evaluateDynamicReplan(m4, { gameDay: 2, weekend: false, weather: 'heat', heatwave: true }, 50, null);
+  const heatSlotBefore = m4.cognitive.dailyPlan.find(x => x.replanned)?.what;
+  assert.ok(heatSlotBefore && heatSlotBefore.includes('무더위쉼터'), 'first replan should be heatwave slot');
+  const secondLlm = {
+    name: 'direct-llm',
+    async ask(kind) {
+      if (kind === 'cognition_plan') return { what: '지하철 우회 출근 경로 확인' };
+      return {};
+    },
+  };
+  await evaluateDynamicReplan(m4, { gameDay: 2, weekend: false, weather: 'clear', transitStrike: true }, 50, secondLlm);
+  assert.ok(
+    m4.cognitive.dailyPlan.some(x => x.replanned && x.what === heatSlotBefore),
+    'first heatwave replanned slot must not be overwritten by second trigger LLM rewrite',
+  );
+  assert.ok(
+    m4.cognitive.dailyPlan.some(x => x.replanned && x.act === 'transit' && x.what === '지하철 우회 출근 경로 확인'),
+    'second transit_strike trigger LLM rewrite must target the latest replanned transit slot',
+  );
+}
+
+// 15. Regression Fix 5: Persist appliedTriggers & lastReflectionTriggerId + clamp replanCount across save/reload
+{
+  const dir = mkTmpDir('cog-dedup-');
+  const ckpt = path.join(dir, 'minds-cold.jsonl');
+  try {
+    // 15a. Multi-trigger day (heatwave + transit_strike) save/reload idempotency
+    const ms1 = new MindService({ hot: 16 });
+    const mA = ms1.mind('dedup:multi', { age: 35, job: '회사원', commH: 1.2 });
+    const multiBrief = { gameDay: 1, weekend: false, weather: 'heat', heatwave: true, transitStrike: true };
+    ms1.applyWorldBrief(multiBrief);
+    assert.equal(mA.cognitive.replanCount, 2, 'heatwave + transit_strike should count 2 replans');
+
+    // 15b. Reflection + weather_rain save/reload idempotency
+    const mB = ms1.mind('dedup:refl', { age: 40, job: '회사원' });
+    mB.reflectionTree.nodes.push({
+      id: 'l2:persisted_1',
+      level: 2,
+      t: 26,
+      theme: 'social',
+      text: '이웃 교류가 중요하다',
+      importance: 8,
+      evidenceIds: [],
+      evidenceNodeIds: [],
+    });
+    stepCitizenCognitionSync(mB, { gameDay: 1, weekend: false, weather: 'rain' }, 26);
+    assert.equal(mB.cognitive.replanCount, 2, 'weather_rain + L2 reflection should count 2 replans');
+
+    ms1.save(ckpt);
+    // Append huge replanCount record to verify 1e9 clamp
+    fs.appendFileSync(
+      ckpt,
+      JSON.stringify(['dedup:huge', { mood: 0, cog: { role: 'quiet_observer', activeGoal: 'routine_stability', replanCount: 1e30 } }]) + '\n',
+      'utf8',
+    );
+
+    const ms2 = new MindService({ hot: 16 });
+    ms2.load(ckpt);
+    const mA2 = ms2.mind('dedup:multi', { age: 35, job: '회사원', commH: 1.2 });
+    // Re-apply identical Day 1 multi-trigger brief (only mA2 is in hot)
+    ms2.applyWorldBrief(multiBrief);
+    assert.equal(mA2.cognitive.replanCount, 2, 're-applying identical multi-trigger brief after reload must NOT inflate replanCount');
+    // Now promote mB2 and re-apply Day 1 rain + same reflection node
+    const mB2 = ms2.mind('dedup:refl', { age: 40, job: '회사원' });
+    stepCitizenCognitionSync(mB2, { gameDay: 1, weekend: false, weather: 'rain' }, 27);
+    assert.equal(mB2.cognitive.replanCount, 2, 're-applying reflection + rain after reload must NOT inflate replanCount');
+
+    const mHuge = ms2.mind('dedup:huge');
+    assert.equal(mHuge.cognitive.replanCount, 1e9, 'huge replanCount must clamp to 1e9 on restore');
+    assert.equal(serializeCognitiveState({ replanCount: 1e30 }).replanCount, 1e9, 'huge replanCount must clamp to 1e9 on serialize');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// 16. Regression Fix 6: Hardened parseValidId & read-only GET /cognition?id=...
+{
+  const ms = new MindService({ hot: 32 });
+  const srv = await serve(ms, 0);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const get = async p => {
+    const r = await fetch(base + p);
+    return { status: r.status, body: await r.json() };
+  };
+  try {
+    await ms.tick(10, ['ro0', 'ro1']);
+    const hotBefore = ms.hot.size;
+    const promBefore = ms.promotions;
+    const sampleBefore = ms.cognitionSummary().sampleCount;
+
+    for (const badId of [
+      '__proto__',
+      'constructor',
+      'prototype',
+      'toString',
+      'valueOf',
+      'hasOwnProperty',
+      '../../etc/passwd',
+      'a/b',
+      'a\\b',
+      'bad\x00id',
+      'x'.repeat(129),
+    ]) {
+      const r = await get('/cognition?id=' + encodeURIComponent(badId));
+      assert.equal(r.status, 400, `expected 400 for hostile id ${JSON.stringify(badId)}, got ${r.status}`);
+    }
+
+    // Unknown unpromoted ID returns 200 read-only with promoted: false and does NOT mutate hot cache
+    const unk = await get('/cognition?id=never_promoted_unknown_999');
+    assert.equal(unk.status, 200);
+    assert.equal(unk.body.ok, true);
+    assert.equal(unk.body.promoted, false);
+    assert.equal(ms.hot.size, hotBefore, 'GET /cognition?id=unknown must NOT grow ms.hot');
+    assert.equal(ms.promotions, promBefore, 'GET /cognition?id=unknown must NOT increment promotions');
+    assert.equal(ms.cognitionSummary().sampleCount, sampleBefore, 'GET /cognition?id=unknown must NOT change sampleCount');
+
+    // Cold demoted ID returns 200 read-only without promoting back into hot or deleting from cold
+    ms.demote('ro0');
+    const hotAfterDemote = ms.hot.size;
+    const coldAfterDemote = ms.cold.size;
+    const coldRes = await get('/cognition?id=ro0');
+    assert.equal(coldRes.status, 200);
+    assert.equal(coldRes.body.ok, true);
+    assert.equal(coldRes.body.promoted, false);
+    assert.equal(ms.hot.size, hotAfterDemote, 'GET /cognition?id=<cold> must NOT promote into hot');
+    assert.equal(ms.cold.size, coldAfterDemote, 'GET /cognition?id=<cold> must NOT remove from cold');
+
+    // Hot promoted ID returns 200 with promoted: true
+    const hotRes = await get('/cognition?id=ro1');
+    assert.equal(hotRes.status, 200);
+    assert.equal(hotRes.body.ok, true);
+    assert.equal(hotRes.body.promoted, true);
+  } finally {
+    await new Promise(r => srv.close(r));
+  }
+}
+
+// 17. Regression Fix 9: Independent dialogueEnabled and normsEnabled flags in socialTick()
+{
+  const ms = new MindService({ hot: 32 });
+  for (let i = 0; i < 12; i++) {
+    const m = ms.mind(`split:${i}`);
+    m.opinions.jobs = i % 2 === 0 ? 0.3 : -0.1;
+    m.cognitive.norms.mutual_aid = i % 2 === 0 ? 0.25 : 0.85;
+  }
+  const rNormsOnly = ms.socialTick(10, { maxPairs: 6, seed: 5, dialogueEnabled: false, normsEnabled: true });
+  assert.ok(rNormsOnly.pairs > 0);
+  assert.equal(rNormsOnly.opinionUpdates, 0, 'dialogueEnabled: false must produce 0 opinionUpdates');
+  assert.equal(rNormsOnly.newsSpreads, 0, 'dialogueEnabled: false must produce 0 newsSpreads');
+  assert.ok(rNormsOnly.normUpdates > 0, `normsEnabled: true with dialogueEnabled: false must still update norms, got ${rNormsOnly.normUpdates}`);
+
+  const rDlgOnly = ms.socialTick(12, { maxPairs: 6, seed: 6, dialogueEnabled: true, normsEnabled: false });
+  assert.ok(rDlgOnly.pairs > 0);
+  assert.equal(rDlgOnly.normUpdates, 0, 'normsEnabled: false must produce 0 normUpdates');
+  assert.ok(rDlgOnly.opinionUpdates > 0, `dialogueEnabled: true with normsEnabled: false must still update opinions, got ${rDlgOnly.opinionUpdates}`);
 }
 
 console.log(`cognitive-controller ok (${Math.round(performance.now() - t0)} ms)`);

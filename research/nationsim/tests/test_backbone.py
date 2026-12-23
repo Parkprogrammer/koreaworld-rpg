@@ -1643,10 +1643,27 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
 
             c400_empty, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=")
             self.assertEqual(c400_empty, 400)
+            c400_ws, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=%20%20")
+            self.assertEqual(c400_ws, 400)
             c400_punct, _, _ = _http_req(f"http://{host}:{port}/api/cognition?id=bad%E2%80%94id")
             self.assertEqual(c400_punct, 400)
         finally:
             close_service(proc)
+
+        # 3. Direct unit check of _get_cognition_payload validation on whitespace, non-str, and banned punct
+        stub.minds_url = "http://127.0.0.1:9999"
+        stub.mind_social_client = types.SimpleNamespace(get_cognition=lambda _mid=None: {"ok": True})
+        stub.http_pool = None
+
+        async def _check_bad_mids():
+            for bad in ("   ", "", 123, ["x"], "bad\u2014id", "bad\u2013id", "bad\u00b7id"):
+                code, payload = await stub._get_cognition_payload(bad)
+                self.assertEqual(code, 400, f"expected 400 for mid={bad!r}, got {code}")
+                self.assertFalse(payload["ok"])
+                self.assertEqual(payload["error"], "bad_request")
+                self.assertTrue(payload["estimated"])
+
+        asyncio.run(_check_bad_mids())
 
 
 if __name__ == "__main__":

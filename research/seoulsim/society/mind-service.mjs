@@ -58,6 +58,7 @@ import {
   arbitrateGoals,
   evaluateRoleAndNorms,
   evaluateDynamicReplanSync,
+  selectCognitiveFocusSync,
   stepCitizenCognition,
   inspectCitizenCognition,
   aggregateCognition,
@@ -74,6 +75,7 @@ const round4 = v => {
 // en dash, em dash, middle dot (built from char codes so this file stays clean for the repo punctuation check)
 const AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']', 'g');
 const HAS_AI_P = new RegExp('[' + String.fromCharCode(0x2013, 0x2014, 0xb7) + ']');
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 
 function hasAblateTag(o, tag, boolKey, directFalseKeys = []) {
   if (!o || typeof o !== 'object') return false;
@@ -122,15 +124,6 @@ const isValidFiniteInput = v => {
   }
   return false;
 };
-const parseValidId = v => {
-  if (typeof v === 'string') {
-    const s = v.trim();
-    if (!s || HAS_AI_P.test(s)) return '';
-    return s;
-  }
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  return '';
-};
 const DANGEROUS_KEYS = new Set([
   '__proto__',
   'constructor',
@@ -139,6 +132,26 @@ const DANGEROUS_KEYS = new Set([
   'valueOf',
   'hasOwnProperty',
 ]);
+const parseValidId = v => {
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (
+      !s ||
+      s.length > 128 ||
+      DANGEROUS_KEYS.has(s) ||
+      HAS_AI_P.test(s) ||
+      CONTROL_CHAR_RE.test(s) ||
+      s.includes('..') ||
+      s.includes('/') ||
+      s.includes('\\')
+    ) {
+      return '';
+    }
+    return s;
+  }
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return '';
+};
 const sanitizeProfile = raw => {
   if (!isPlainObj(raw)) return null;
   const out = {};
@@ -396,6 +409,12 @@ export class MindService {
       if (!m.cognitive) m.cognitive = createCognitiveState(m, null, this.worldBrief);
       return m;
     }
+    m = this._instantiateMind(id, cleanProf, { consumeCold: true });
+    this.hot.set(id, m); this.promotions++;
+    while (this.hot.size > this.hotMax) this.demote(this.hot.keys().next().value);
+    return m;
+  }
+  _instantiateMind(id, cleanProf = null, { consumeCold = false } = {}) {
     const p = { ...this.profileOf(id), ...(cleanProf || {}) };
     const c = this.cold.get(id);
     const ties = c && isPlainObj(c.ties) ? normalizeTies(c.ties) : {};
@@ -439,12 +458,12 @@ export class MindService {
     }
     const grounding = this._buildGrounding(id, p, psyche, sanitizeTranscript(c?.gTr));
     const reflectionTree = createReflectionTree(id, isPlainObj(c?.rt) ? c.rt : null);
-    m = {
+    const m = {
       id, p, mem: new MemoryStream(id, { reflectThreshold: this.reflectThreshold }), thought: '', mood: 0, last: -1,
       psyche, opinions, ties, knownNews, socialReliefDay, grounding, reflectionTree, bioSeeded: Boolean(c?.bioSeeded),
     };
     if (c) {
-      this.cold.delete(id);
+      if (consumeCold) this.cold.delete(id);
       m.mood = cl(safeFiniteNum(c.mood, 0), -1, 1);
       let maxRestoredId = -1;
       if (Array.isArray(c.mem)) {
@@ -531,8 +550,6 @@ export class MindService {
       m.bioSeeded = true;
     }
     m.cognitive = createCognitiveState(m, isPlainObj(c?.cog) ? c.cog : null, this.worldBrief);
-    this.hot.set(id, m); this.promotions++;
-    while (this.hot.size > this.hotMax) this.demote(this.hot.keys().next().value);
     return m;
   }
   demote(id) {
@@ -563,6 +580,13 @@ export class MindService {
         reflectionEnabled: this.ablation.reflectionTree,
       });
       this.replanCountTotal += rp.replansAdded || 0;
+      m.cognitive.focus = selectCognitiveFocusSync(
+        m,
+        this.worldBrief,
+        briefT,
+        [],
+        beliefContextSummary(m.reflectionTree),
+      );
     }
     return res;
   }
@@ -590,7 +614,6 @@ export class MindService {
       seed,
       worldBrief: this.worldBrief,
       calibration: this.calibration,
-      enableDialogueOrNorms: dialogueEnabled && normsEnabled,
       dialogueEnabled,
       normsEnabled,
     });
@@ -877,8 +900,17 @@ export class MindService {
       estimated: true,
     };
   }
-  getCognition(id, profile) {
-    const m = this.mind(String(id), profile);
+  getCognition(id, profile, opts = {}) {
+    const sid = String(id);
+    const o = isPlainObj(opts) ? opts : {};
+    if (o.promote === false) {
+      if (this.hot.has(sid)) {
+        return { ...inspectCitizenCognition(this.hot.get(sid), this.worldBrief), promoted: true };
+      }
+      const ephemeral = this._instantiateMind(sid, sanitizeProfile(profile), { consumeCold: false });
+      return { ...inspectCitizenCognition(ephemeral, this.worldBrief), promoted: false };
+    }
+    const m = this.mind(sid, profile);
     return inspectCitizenCognition(m, this.worldBrief);
   }
   cognitionSummary() {
@@ -1030,7 +1062,7 @@ export function serve(ms, port = 8787, opts = {}) {
         if (u.searchParams.has('id')) {
           const id = parseValidId(u.searchParams.get('id'));
           if (!id) return send(400, { error: 'valid id required' });
-          return send(200, ms.getCognition(id));
+          return send(200, ms.getCognition(id, undefined, { promote: false }));
         }
         return send(200, ms.cognitionSummary());
       }

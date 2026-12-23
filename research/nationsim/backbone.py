@@ -1953,6 +1953,9 @@ class BackboneServer:
 
     async def _get_cognition_payload(self, mid: str | None = None) -> tuple[int, dict]:
         if mid is not None:
+            if not isinstance(mid, str):
+                return 400, {"ok": False, "error": "bad_request", "estimated": True}
+            mid = mid.strip()
             if not mid or any(ch in mid for ch in ("\u2013", "\u2014", "\u00b7")):
                 return 400, {"ok": False, "error": "bad_request", "estimated": True}
         if not self.minds_url or self.mind_social_client is None:
