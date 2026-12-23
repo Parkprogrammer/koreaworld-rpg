@@ -3,6 +3,7 @@
 import { entranceRoute, entrySlope, entryLine, levelGate } from './metro-concourse.js';
 import { pierClear } from './metro-clearance.js';
 import { shift } from './metro-rail.js';
+import { medianAt } from '../props-ext/rail-viaduct.js';
 
 const {abs,ceil,hypot,max,min,PI}=Math;
 const zinc=0xb9c4ca, frame=0x43535e, fascia=0x73838d, sill=0xd8d9d3, pane=0x6798a9;
@@ -121,12 +122,15 @@ function envelope(solid,glass,room,path,accent,footing,beam) {
   const n=ceil(half*2/14), bay=(half-1)*2/n;
   for(let i=0;i<=n;i++) {
     const p=shift(centre,(2*i/n-1)*(half-1),0);
-    const drop=beam(p,depth);
+    const feet=[-1,1].filter(end=>footing(shift(p,0,end*(depth/2-1)),1.04,1.04,0,true));
+    // Over an avenue the frame stands on one wall pier in the median, as
+    // the railway above does. Elsewhere only the floor beam shows.
+    const middle=!feet.length && i%2===0 && footing.median(p);
+    const drop=beam(p,depth,feet.length===2||middle?1.3:.8);
     for(const end of [-1,1]) {
-      const q=shift(p,0,end*(depth/2-1));
       // The rainwater pipe stands on the outer face of the column.
-      if(footing(q,1.04,1.04,0,drop))footing.pipe(shift(q,i%2?.3:-.3,end*.6),drop);
-      box(q,.38,3.4,.38,1.72,sill);
+      if(feet.includes(end))footing.pipe(shift(p,i%2?.3:-.3,end*(depth/2-.4)),drop);
+      box(shift(p,0,end*(depth/2-1)),.38,3.4,.38,1.72,sill);
     }
     if(i<n) for(const x of [-.25,.25]) for(const z of [-.24,.24])
       box(shift(p,bay*(.5+x),depth*z),2.4,.07,.2,-.49,lamp);
@@ -208,12 +212,12 @@ function nameBoards(T,solid,{station,room,path,accent,line}) {
   const free=W-left-24, name=station.labelName+'역';
   if(station.signEn) {
     text(name,74,left+free*.29,61,free*.54,'#f2f5f6');
-    text(station.signEn,42,left+free*.79,64,free*.4,'#d3dfe5','');
+    text(station.signEn,50,left+free*.79,63,free*.4,'#e4ecf0','');
   } else text(name,78,left+free/2,61,free,'#f2f5f6');
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=8;
-  const material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x656565,roughness:.58});
+  const material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xa0a0a0,roughness:.58});
   const positions=[],normals=[],uvs=[],indices=[];
   const {half,depth,origin}=room, middle=shift(origin,0,path.hall+depth/2);
   function board(p) {
@@ -275,9 +279,9 @@ export function stationExterior(T,plan,materials,surfaceAt) {
   const zones=stationZones(room,path,routes);
   const exclusions=room.mouths.map(({lip})=>shift(lip,0,-1));
   const streets=roads.concat(station._ns || []);
-  // A flare carries a narrow deck on a cross head. A drop starts the
-  // column inside the beam above it, without a cap of its own.
-  function footing(p,w,d,flare=0,drop=0) {
+  // A flare carries a narrow deck on a cross head. A framed column
+  // ends in the beam above it, without a cap of its own.
+  function footing(p,w,d,flare=0,framed=false) {
     const h=p.y-surfaceAt(p.x,p.z)-.36;
     if(h<.35) return false;
     if(exclusions.some(q=>hypot(q.x-p.x,q.z-p.z)<6)) return false;
@@ -290,17 +294,29 @@ export function stationExterior(T,plan,materials,surfaceAt) {
     zones.push([p.x,p.z,p.y-h-.9,p.x,p.z,p.y-h-.9,radius,h+1]);
     solid.box(p,w,h+.42,d,-.52-h/2,concrete);
     if(flare) solid.box(p,flare,.62,d+.1,-.69,concrete,(flare-w)/2-.1);
-    else if(!drop) solid.box(p,w+.38,.33,d+.22,-.57,zinc);
+    else if(!framed) solid.box(p,w+.38,.33,d+.22,-.57,zinc);
     return true;
   }
+  footing.median=p=>{
+    if(!plan.ways) return false;
+    const y=p.y-1, at=medianAt(plan.ways(p.x,p.z),p.x,p.z,y,Math.cos(p.yaw),-Math.sin(p.yaw));
+    if(!at || abs(at[0])>room.depth/2-.7) return false;
+    // medianAt measures along (uz,-ux), the hall across (sin,cos).
+    const q=shift(p,0,-at[0]);
+    const h=q.y-surfaceAt(q.x,q.z);
+    if(h<4 || exclusions.some(e=>hypot(e.x-q.x,e.z-q.z)<6)) return false;
+    zones.push([q.x,q.z,q.y-h-.5,q.x,q.z,q.y-h-.5,1.1,h]);
+    solid.box(q,2.2,h+.1,1.1,-.3-h/2,concrete);
+    return true;
+  };
   footing.pipe=(p,drop)=>{
     const h=p.y-surfaceAt(p.x,p.z)-drop+.2;
     if(h>1) solid.box(p,.15,h,.15,-drop-h/2,fascia);
   };
   // Cross beams keep 4.7 m clear over the street and stay off the stairs
   // that pass below the hall. Returns the depth of the underside.
-  function beam(p,length) {
-    let room=1.3;
+  function beam(p,length,deep) {
+    let room=deep;
     for(const z of [-.5,-.25,0,.25,.5]) {
       const q=shift(p,0,z*length);
       room=min(room,p.y-surfaceAt(q.x,q.z)-4.7);
@@ -418,6 +434,7 @@ export function streetStations(T,scene,layout,surfaceAt,streamer,reserve) {
       const plan=layout(s,line,direct,old?.stamp);
       if(!plan) continue;
       plan.line=line;
+      plan.ways=streamer?.roadWaysAround && ((x,z)=>[...streamer.roadWaysAround(x,z,30)]);
       const root=stationExterior(T,plan,materials,surfaceAt);
       if(old) drop(key,old);
       scene.add(root);
