@@ -1,7 +1,7 @@
 // Exercise the real streamed shops, lobby, lift and rooftop in one scene.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Raycaster, Scene, Vector3 } from 'three';
+import { Box3, Raycaster, Scene, Triangle, Vector3 } from 'three';
 import '../../scripts/lib/world-static.mjs';
 import { localLandmarkFiles } from './landmark-meshes.mjs';
 import { clearDoors } from './clear-doors.mjs';
@@ -31,11 +31,19 @@ function checkProbes(coll,p,dir,stop){
   }
 }
 
-// Bake through the same path as the renderer. Test the front of the
-// letters, including both sides of a projecting sign. Cast only to the
-// sign face, so the frame and the wall behind it are valid supports.
-function checkShopSigns(id, meshes, slots) {
+// Bake through the renderer's own path. A narrow mullion can slip
+// between even closely spaced rays. Check the full readable surface,
+// including both sides of projecting signs, against the facade mesh.
+export function checkShopSigns(id, meshes, slots) {
+  if(!slots.length)return;
   const atlas={solidUv(){},glyph(){return {}},adv(){return 1},uv(){}};
+  const walls=meshes.map(({geometry,matrixWorld})=>{
+    const pos=geometry.attributes.position;
+    const v=Array.from({length:pos.count},(_,i)=>
+      new Vector3().fromBufferAttribute(pos,i).applyMatrix4(matrixWorld));
+    return {v,index:geometry.index.array};
+  });
+  const tri=new Triangle();
   for(const it of slots){
     const [f,t,hw,,lo,hi,floor,,label]=it;
     const batch={v:0,i:0,pos:[],norm:[],col:[],uv:[],em:[],idx:[]};
@@ -54,12 +62,24 @@ function checkShopSigns(id, meshes, slots) {
       depth=p.fromArray(batch.pos,0).sub(center).dot(normal);
     assert.ok(depth>0 && Number.isFinite(depth),label);
     function check(face,right,width){
-      const inward=face.clone().negate();
-      for(const y of [.18,.5,.82])for(const u of [-.96,-.5,0,.5,.96]){
-        p.copy(center).addScaledVector(face,.5).addScaledVector(right,width*u);
-        p.y=lo+(hi-lo)*y;
-        const hit=new Raycaster(p,inward,0,.504).intersectObjects(meshes,false)[0];
-        assert.ok(!hit,id+' covers '+label+' at '+p.toArray());
+      // Leave 1 mm at the trim. The backing can touch its support,
+      // but its front must clear it by at least 4 mm.
+      const clear=new Box3(new Vector3(.001-width,lo+.001,-.004),
+        new Vector3(width-.001,hi-.001,.5));
+      const handed=right.x*face.z-right.z*face.x;
+      function project(out,world){
+        p.copy(world).sub(center);
+        out.set(p.dot(right),p.y,p.dot(face));
+      }
+      const {a,b,c}=tri;
+      for(const {v,index} of walls)for(let j=0;j<index.length;j+=3){
+        const A=v[index[j]],B=v[index[j+1]],C=v[index[j+2]];
+        if(Math.max(A.y,B.y,C.y)<lo || Math.min(A.y,B.y,C.y)>hi)continue;
+        project(a,A);
+        project(b,B);
+        project(c,C);
+        if(((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))*handed<=1e-10)continue;
+        assert.ok(!clear.intersectsTriangle(tri),id+' covers '+label+' at '+center.toArray());
       }
     }
     if(floor===5){
@@ -136,11 +156,10 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         const entry=tile.coll.filter(b=>b.fittedRoof && b.porch && b.porch[0]===x && b.porch[1]===z);
         assert.equal(entry.length,1);
         const [door]=entry;
-        if(site.detail)site.signs=slots.filter(([face])=>face[11]===door);
+        site.signs=slots.filter(([face])=>face[11]===door);
         doors.push(door);
         pins.push(pin);
-        for(const [f,t,hw,,,,,,label] of slots){
-          if(f[11]!==door)continue;
+        for(const [f,t,hw,,,,,,label] of site.signs){
           const u=(x-f[0])*f[8]+(z-f[1])*f[9];
           const d=Math.min(t+hw,Math.max(t-hw,u));
           const near=Math.hypot(f[0]+f[8]*d-x,f[1]+f[9]*d-z);
@@ -231,8 +250,8 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       assert.ok(coll.push(actor,.35,actor.y));
       close(actor.distanceTo(pane),.36,.02);
       assert.ok(actor.clone().sub(pane).dot(dir)<0);
+      checkShopSigns(id,meshes,site.signs);
       if(site.detail){
-        checkShopSigns(id,meshes,site.signs);
         // With the street tile unloaded the far shapes alone must
         // reach from grade to the top of the building.
         const blocks=catalog.farShapes[id].map(([op,,y,,,dy])=>{
