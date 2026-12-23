@@ -49,7 +49,7 @@ function createCarDamage({ scene, st, onToast, onWreck, model, spec }) {
   });
   const puffs = Object.assign(new THREE.Points(geo, mat), { frustumCulled: false, name: 'car-damage-fx', renderOrder: 3, visible: false });
   // 투명 물(강,호수 renderOrder 1~2, 깊이 씀)보다 뒤에 그려야 깊이 안 쓰는 연기가 물에 덮여 물이 연기를 뚫고 보이지 않는다.
-  puffs.onBeforeRender = (r, s, c) => { px.value = r.domElement.height * .5 * c.projectionMatrix.elements[5]; };
+  puffs.onBeforeRender = (r, s, c) => { px.value = (r.getRenderTarget()?.height || r.domElement.height) * .5 * c.projectionMatrix.elements[5]; };
   geo.setDrawRange(0, 0); scene.add(puffs);
   // every slot starts spent (t = life): with t 0 the first update drew all of them as puffs at the world origin, and they stayed drawn for good once the player got out of the car within a second
   const P = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, a: 0, hot: 0, r: 0, g: 0, b: 0 }));
