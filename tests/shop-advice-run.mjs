@@ -28,7 +28,7 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll} = {}) => createCityInteract({ THREE, st, keys, coll, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const keys = new Set(), scene0 = new THREE.Scene(), ci = await openPanel(null, keys, scene0);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 // A paid row selects an item. Only the footer button commits the purchase.
@@ -41,6 +41,38 @@ function pay(row) {
   return confirm.onclick();
 }
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await ('aria-pressed' in rows[0] ? pay(rows[0]) : rows[0].onclick()); return toasts.at(-1); };
+// A sign 8.5 m from the entrance is inside the horizontal shop radius at the roof landing.
+{
+  const sign = [0,8.5,3,'동네식당',0,0,-1,1], signInfo = [sign];
+  const root = {children:[{children:[{userData:{signInfo}}]}]};
+  const panel = await openPanel(null, undefined, undefined, {root, coll:{roofAt:()=>104}});
+  const scan = () => { panel.update(.2); return panel.current?.kind; };
+  st.pos.set(0,0,0);
+  assert.equal(scan(),'lift');
+  const timeout = globalThis.setTimeout;
+  try {
+    globalThis.setTimeout = fn => fn();
+    assert.ok(panel.use());
+    assert.equal(st.pos.z,4);
+    assert.equal(scan(),'down');
+    worker = {life:{goal:{name:sign[3], shop:'food', cat:0, x:0, z:8.5, sx:0, sz:8.5}}};
+    assert.equal(scan(),'down');
+    assert.ok(panel.use());
+    assert.deepEqual(st.pos.toArray(),[0,0,0]);
+    assert.equal(scan(),'shop');
+  } finally { globalThis.setTimeout = timeout; worker = null; }
+  st.pos.set(0,0,8.5);
+  assert.equal(scan(),'shop');
+  signInfo.length = 0;
+  assert.equal(scan(),'shop'); // brief streaming gap, same floor
+  st.pos.y = 104;
+  assert.notEqual(scan(),'shop'); // same XZ, stale prompt
+  signInfo.push(sign);
+  assert.notEqual(scan(),'shop');
+  sign[2] = 107;
+  assert.equal(scan(),'shop'); // a real sign on this level
+  st.pos.set(0,0,0);
+}
 // 영업 시각, 배치, 지갑의 비동기 결과를 실제 E 키 경로로 함께 확인한다.
 {
   const scene = new THREE.Scene(), old = wallet.addWon, paid = [], receipts = [];
