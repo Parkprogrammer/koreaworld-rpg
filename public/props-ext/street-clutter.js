@@ -20,6 +20,7 @@
 import { restCanvas } from '../lib/canvas-rest.js';
 import { dressScooter, scooterStub, sharedPaint } from '../props/parked-scooter.js';
 import { wearProp } from '../app-ext/prop-wear.js';
+import { streetFill } from './cabinet-wear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
@@ -393,8 +394,9 @@ if(pt>7.5&&scr>.5)totalEmissiveRadiance+=diffuseColor.rgb*uScN*1.6;
 diffuseColor.rgb*=.88+.14*scH(vScP*37.)*(1.-scr*.7);
 diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=vColor.r<.02&&vColor.g>.98?.35:vColor.r>.98&&vColor.g>.98&&vColor.b<.02?.5:abs(floor(vScI.r*${PARTS}.+.5)-4.)<.5&&vColor.r>.98?.3:roughnessFactor;`);
+    streetFill(s); // or the crates and boards are black at night
   };
-  m.customProgramCacheKey = () => 'street-clutter-v5';
+  m.customProgramCacheKey = () => 'street-clutter-v6';
   return m;
 }
 

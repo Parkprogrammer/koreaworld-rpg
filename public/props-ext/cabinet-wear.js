@@ -113,6 +113,16 @@ export function drawCabinetAtlas(cv) {
   return true;
 }
 
+// After dark the road and pavement take a flat share of the street light (streamer.setGroundFill, environment.js). Things that stand
+//   on them need the same or they are black shapes on a lit pavement: the share per colour and per side is the one of
+//   app-ext/prop-wear.js. For shaders that do not pass through wearProp; call it at the end of onBeforeCompile.
+const none = { isColor: true, r: 0, g: 0, b: 0 }, fill = { get value() { return globalThis.__game?.streamer?.mats?.road?.emissive ?? none; } };
+export function streetFill(s) {
+  s.uniforms.uStreetFill = fill;
+  s.vertexShader = 'varying float vFillUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFillUp = normal.y;');
+  s.fragmentShader = 'uniform vec3 uStreetFill;\nvarying float vFillUp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uStreetFill * min(diffuseColor.rgb / .17, vec3(1.)) * (vFillUp > 0. ? .6 + .4 * vFillUp : .6 + .35 * vFillUp);');
+}
+
 // shader patch for the cabinet material. Needs the geometry's vertex colour (body parts are pure white, plinth .72 grey) and local
 //   coordinates (x along, z across, y up). l, d: cabinet length and depth.
 export function patchCabinet(mat, tex, l, d) {
@@ -150,7 +160,8 @@ if(body>.5){
 } else if(plinth>.5) diffuseColor.rgb*=(.55+.3*cwN(q*12.))*(n.y>.5?.7:1.)*(.6+.4*smoothstep(0.,.12,y));
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.18*cwN(vCwP.xy*9.+vCwS*13.),0.,1.);');
+    streetFill(s);
   };
-  mat.customProgramCacheKey = () => 'cabinet-wear-v1';
+  mat.customProgramCacheKey = () => 'cabinet-wear-v2';
   return mat;
 }
