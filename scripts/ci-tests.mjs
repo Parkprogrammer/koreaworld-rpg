@@ -453,6 +453,7 @@ const owners = [
   [/^(?:scripts\/(?:(?:build|paint)-estate-green\.(?:py|mjs)|lib\/estate-walls\.mjs)|public\/data\/seoul-estate-green\.bin)$/, ['park-planting']],
   [/^(?:scripts\/(?:(?:clear-old-estates|add-seoul-gap-buildings)\.mjs|lib\/seoul-new-estates\.json)|public\/chunks\/bake\.json)$/, ['new-estates']],
   [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],
+  [/^(?:scripts\/(?:hlod-(?:prune-stale|add-tall)|fit-gangnam-crossing|setback-road-buildings|lib\/(?:slab-site|skyline-lots))\.mjs|public\/chunks\/hlod\.bin)$/, ['skyline-centres']],
   [/^(?:scripts\/(?:gen-namsan-hotels|lib\/(?:namsan-hotels|hanok-roof|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|scripts\/lib\/shilla-plan\.json|public\/models\/heroes\/(?:shilla-seoul|grand-hyatt-seoul)\.glb|public\/chunks\/(?:c_(?:4_2|3_6)|height_[12]_[13])\.bin)$/, ['namsan-hotels']],
   [/^(?:scripts\/(?:gen-severance-hospital|lib\/(?:severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:severance-hospital|yonsei-cancer-center)\.glb|public\/chunks\/c_-7_[01]\.bin)$/, ['severance-hospital']],
   [/^(?:scripts\/(?:gen-cheongjin-towers|lib\/(?:cheongjin-towers|severance-towers|namsan-hotels|slab-site|hide-buildings|retail-install|myeong-retail))\.mjs|scripts\/lib\/cheongjin-plan\.json|public\/models\/heroes\/(?:d-tower-gwanghwamun|kt-gwanghwamun-east)\.glb|public\/chunks\/c_0_-[12]\.bin)$/, ['cheongjin-towers']],
