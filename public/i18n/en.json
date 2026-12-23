@@ -4450,6 +4450,7 @@
   "뭘 해도 신이 안 나요. 그냥 버티는 거죠.": "Nothing excites me. I'm just getting by.",
   "큰 지도 열기": "Open map",
   "지도 열기 (M)": "Open map (M)",
+  "지도 열기 (M), 길게 눌러 주변 확대": "Open map (M), hold to enlarge the local map",
   "지도 범위": "Map area",
   "장소를 누르면": "When you select a place",
   "길 안내 / 저장": "Route / Save",
@@ -17470,6 +17471,5 @@
   "정부세종청사 북서측 구역": "Government Complex Sejong, Northwest Section",
   "정부세종청사 남측 구역": "Government Complex Sejong, South Section",
   "오창과학산업단지 한국기초과학지원연구원": "Korea Basic Science Institute, Ochang Science Complex",
-  "대덕연구개발특구 기초과학연구원": "Institute for Basic Science, Daedeok Innopolis",
-  "지도 열기 (M), 길게 눌러 주변 확대": "Open map (M), hold to enlarge the local map"
+  "대덕연구개발특구 기초과학연구원": "Institute for Basic Science, Daedeok Innopolis"
 }
