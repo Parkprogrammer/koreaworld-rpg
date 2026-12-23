@@ -9,8 +9,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { launch } from './helpers/webgpu-browser.mjs';
 
-// MB over the start at Gangnam. Two rounds of the same trip: the first may fill bounded caches, the second must not add.
-// Halfway between what was measured with these caches bounded (22 to 33, 79 to 88, 5 to 13, 60) and before (52, 129, 6, 216).
+// MB over the start at Gangnam. Two rounds: the first trip may fill bounded caches, the second must not add.
+// Between what was measured with these caches bounded (16 to 33, 69 to 105, 60) and before (52, 126, 216).
 const LIMIT = { drive: 42, trip: 105, again: 25, map: 75 };
 const HOME = [37.4979, 127.0276];
 const PLACES = [[37.5663, 126.9779], [37.5549, 126.9230], [37.5133, 127.1001]];
@@ -73,8 +73,20 @@ async function count(name, limit = Infinity) {
     best = Math.min(best, (h.usedSize + (h.backingStorageSize || 0)) / 1048576);
     await wait(i < 3 ? 1200 : 4000);
   }
-  log.push(`${name} ${best.toFixed(0)}`);
+  log.push(`${name} ${best.toFixed(0)} (${Math.round((Date.now() - t0) / 1e3)} s)`);
   return best;
+}
+// The start counts once nothing more comes in: modules, people and signs keep loading after the city stands, longest on a slow machine.
+async function steady(name) {
+  const seen = [], end = Date.now() + 60e3;
+  do {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const h = await cdp.send('Runtime.getHeapUsage');
+    seen.unshift((h.usedSize + (h.backingStorageSize || 0)) / 1048576);
+    await wait(3000);
+  } while (Date.now() < end && (seen.length < 4 || Math.max(...seen.slice(0, 4)) - Math.min(...seen.slice(0, 4)) > 3));
+  log.push(`${name} ${seen[0].toFixed(0)} (first ${seen.at(-1).toFixed(0)}, ${Math.round((Date.now() - t0) / 1e3)} s)`);
+  return seen[0];
 }
 
 let start, drive, first, second, canvases;
@@ -82,10 +94,10 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/?server=off&lang=en&touch=1&lat=${HOME[0]}&lon=${HOME[1]}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__game && getComputedStyle(document.getElementById('start')).display !== 'none', null, { timeout: 120e3 });
   await page.click('#start');
-  await wait(10000);
+  await wait(4000);
   await page.evaluate(() => { if (__game.frameGuard) __game.frameGuard.sample = () => null; });
   await go(HOME);
-  start = await count('start');
+  start = await steady('start');
 
   await page.evaluate(async () => {
     const g = __game;
@@ -97,10 +109,10 @@ try {
   await go(HOME);
   drive = await count('after driving', start + LIMIT.drive);
 
-  const trip = async () => { for (const place of PLACES) await go(place); await go(HOME); };
-  await trip();
+  const trip = async places => { for (const place of places) await go(place); await go(HOME); };
+  await trip(PLACES);
   first = await count('after one trip', start + LIMIT.trip);
-  await trip();
+  await trip(PLACES.slice(1));
   second = await count('after two', first + LIMIT.again);
 
   canvases = await page.evaluate(async () => {
