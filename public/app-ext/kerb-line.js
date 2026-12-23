@@ -5,10 +5,11 @@
 //   before crossings, bus stops, bike stations, subway exits and side streets. A row with no kerb beside it is left out.
 //   Planters: moved to the row of the street trees, between two trees.
 //   Seoul calls these the fences that keep people from crossing where there is no crossing (mediahub.seoul.go.kr/archives/2012287, 2024.09).
+//   The fence stands .25 m behind the kerb: at .55 m the street lamps (1 m behind it) found no room and one in five went missing.
 // The length of the runs, the set-backs and the gaps are estimates, not a survey.
 import { paintedCrossings } from '../npc/crosswalk.js';
 
-export const PANEL = 2, REACH = 3, SETBACK = .55, TREE_LINE = 1.5;
+export const PANEL = 2, REACH = 3, SETBACK = .25, TREE_LINE = 1.5;
 const { sin, cos, atan2, hypot, abs, floor, round } = Math;
 
 // metres from (x, z) toward (nx, nz) to the first asphalt with pavement all the way there, or -1
@@ -56,12 +57,12 @@ export function kerbLine(coll) {
             const b = a + turn, ex = px + cos(b) * side * PANEL, ez = pz - sin(b) * side * PANEL, d = kerb(coll, ex, ez, sin(b), cos(b));
             if (d < 0) continue;
             const off = abs(d - SETBACK);
-            if (off < .2 && (!best || off < best[0] - .04)) best = [off, b, ex, ez];
-            if (off < .08) break;
+            if (off < .13 && (!best || off < best[0] - .04)) best = [off, b, ex, ez];
+            if (off < .06) break;
           }
           if (!best) break;
           const [, b, ex, ez] = best, mx = (px + ex) / 2, mz = (pz + ez) / 2, g = level(mx, mz, h);
-          if (g == null || kerb(coll, mx, mz, sin(b), cos(b)) < .25 || mouth(zebra, mx, mz) || mouth(zebra, ex, ez) || !clear(mx, mz) || !clear(ex, ez)) break;
+          if (g == null || kerb(coll, mx, mz, sin(b), cos(b)) < .1 || mouth(zebra, mx, mz) || mouth(zebra, ex, ez) || !clear(mx, mz) || !clear(ex, ez)) break;
           out.push([mx, g, mz, b]);
           a = b; px = ex; pz = ez; h = g;
         }

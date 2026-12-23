@@ -617,6 +617,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       }
       const box = { pts, x0, x1, z0, z1, top: y + h * sy };
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
+      // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
+      if (i === 10) { box.bx = 0; box.rt = y - 1; }
       obs.push(box);
     }
   };
@@ -669,7 +671,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   let stands = null; // slots, read from the catalogue once it is loaded
   const settle = (x, y, z) => { const g = coll.surfaceAt?.(x, z, y); return Mabs(g - y) < .5 ? g : y; };
   // Fences in runs along the kerb and planters in line with the trees (kerb-line.js); the baked places until it is here.
-  let line = null;
+  let line = null, waits = 0, seenT, seenL; // waits: planters left out until the trees and lamps beside them are known
   if (importExt && coll.kindAt && coll.hasRoad) importExt('kerb-line.js').then(K => { if (!disposed) { line = K.kerbLine(coll); lastC = -1; } }).catch(() => {});
   function* rebuildGen(px, pz) {
     if (!ready) return;
@@ -811,7 +813,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
     // What a fence must leave open: bus stops, bike stations, gates of subway exits. The crossings and side streets are in the road itself.
     const FENCE = 10, PLANTER = 24, open = line ? S.filter(a => a[0] === 13 || a[0] === 20) : [];
-    const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [];
+    const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [], L = line && globalThis.__game?.streetlights, lamps = L?.lamps || [];
+    waits = 0; seenT = streamer.boulevardTrees; seenL = L?.version;
     line?.seen([stops.length, stops[0]?.x, stops.at(-1)?.z] + ',' + (scene.userData.mxSeoul?.() || []).length); // runs laid before the stops and exits came in are laid again
     const free = (x, z) => !inExit(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
     const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
@@ -825,7 +828,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         if (run) { for (const p of run) put(obS, biS, i, ...p); continue; }
       }
       if (line && i === PLANTER) {
-        const at = line.planter(x, z, r[0], trees.filter(t => d2(t.x, t.z, x, z) < 30), room);
+        // Trees and lamps give way to whatever stands there first, so the planter waits until they are in and then keeps clear of them.
+        const by = trees.length ? lamps.filter(t => d2(t.x, t.z, x, z) < 3600) : [];
+        if (L && !by.length) { waits++; continue; }
+        const at = line.planter(x, z, r[0], [...by, ...trees].filter(t => d2(t.x, t.z, x, z) < 30), room);
         if (!at) continue;
         [x, z] = at;
       }
@@ -893,7 +899,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         // Start the destination batch now, but let an active batch finish.
         const due = dtSum > .75 || (moved > 550 && !gen);
         if (due && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
-        if (due && (c != lastC || av != lastA || mv)) {
+        if (due && (c != lastC || av != lastA || mv || waits && (streamer.boulevardTrees !== seenT || globalThis.__game?.streetlights?.version !== seenL))) {
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }
