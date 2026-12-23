@@ -3,6 +3,7 @@
 //   Fans: the thin square on an air conditioner outdoor unit becomes the round fan opening behind its wire guard.
 //   Side walls (sideKit in alley-life.js): the depth of a box says what it is. 131.7 mm is a small window behind its bar cage, looked
 //   into through the cage; 41.7 mm a window filled in with block or render.
+//   Gates: a leaf of a house gate (house-gates.js), told by its thickness, has ribs or pressed panels between plain rails.
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
 export const MASONRY = `
@@ -98,8 +99,27 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     float wire = mix(max(ring, spoke), .2, smoothstep(.006, .016, px));
     fan = mix(fan, vec3(.5, .5, .48), max(wire * .8, 1. - smoothstep(R * .2, R * .2 + px, r)));
     diffuseColor.rgb = mix(fan, vec3(.74, .74, .71) * mix(.62, 1., smoothstep(R * .95, R, r)), smoothstep(R * .93 - px, R * .93, r));
+  }
+  float leaf = vBxS.z > .2 ? vBxS.z - .25 : vBxS.z;
+  if (leaf > .0515 && leaf < .0565 && vBxS.y > 1.9 && abs(vBxN.z) > .5) {
+    // painted steel sheet: rails, a low and a tall field, in them ribs 90 mm apart or pressed panels
+    vec2 q = vec2(vBxP.x + vBxS.x * .5, bw.y), S = vBxS.xy, w = max(fwidth(q), vec2(.0006));
+    float mid = S.y * .4, up = step(mid, q.y);
+    vec4 f = vec4(.055, mix(.09, mid + .035, up), S.x - .055, mix(mid - .035, S.y - .07, up));
+    float shade = 1., pw = max(w.x, w.y);
+    if (leaf > .054) { vec2 n = vec2(2., mix(1., 2., up)), c = (f.zw - f.xy) / n, i = floor(clamp((q - f.xy) / c, vec2(0.), n - .01)); f = vec4(f.xy + i * c + .018, f.xy + (i + 1.) * c - .018); }
+    vec2 lo = q - f.xy, hi = f.zw - q;
+    float d = min(min(lo.x, lo.y), min(hi.x, hi.y)), field = smoothstep(-w.x, w.x, d);
+    if (leaf < .054) shade -= field * .3 * (.5 + .5 * sin(q.x / .09 * 6.2832)) * (1. - smoothstep(.02, .05, w.x));
+    // pressed in: the upper edge is in shadow, the lower edge catches the light
+    float e = .5 * smoothstep(0., .003, .012 + pw - abs(d - .012));
+    shade += e * (hi.y < .03 + pw ? -.95 : lo.y < .03 + pw ? .6 : -.45) * (1. - smoothstep(.01, .04, pw));
+    // dust and rust along the foot, paint gone dull in streaks
+    float n1 = fract(sin(floor(q.x * 23. + vBxS.x * 97.) * 91.7) * 437.5);
+    shade *= .9 + .14 * n1;
+    diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`);
   };
-  m.customProgramCacheKey = () => 'box-surface-2';
+  m.customProgramCacheKey = () => 'box-surface-3';
   return m;
 }

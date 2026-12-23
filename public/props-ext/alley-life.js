@@ -573,6 +573,7 @@ export function createAlleyLife({ THREE }, scene) {
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 4]);
     // phones on the low tier draw the wall pieces only within 100 m (they are small; 12 triangles each)
     const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R, rn = RR < R ? RN_LOW : RN;
+    const gates = scene.userData.houseGates?.all || []; // house-gates.js
     const near = [], put = (Q, q) => {
       const x = Q[q], y = Q[q + 1], z = Q[q + 2], sx = Q[q + 3], sy = Q[q + 4], sz = Q[q + 5], c = Q[q + 6] % NEAR, ux = Q[q + 7], uz = Q[q + 8];
       // local x along the wall, z out of it (basis kept right handed so faces stay outward)
@@ -594,7 +595,7 @@ export function createAlleyLife({ THREE }, scene) {
         if (d2 > RR * RR || n + count > MAXB) continue;
         for (; q < end; q += 9) if (Q[q + 6] < NEAR || close) put(Q, q);
       }
-      for (const b of items.sides) { const d = (b[0] - px) ** 2 + (b[2] - pz) ** 2; if (d < rn * rn) near.push([d, b]); }
+      for (const b of items.sides) { const d = (b[0] - px) ** 2 + (b[2] - pz) ** 2; if (d < rn * rn && !gates.some(q => Math.hypot(q.x - b[0], q.z - b[2]) < 1.6 && b[1] - b[4] / 2 < q.y + 2.7)) near.push([d, b]); }
       for (const [x, z, yaw] of items.mirrors) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
@@ -669,7 +670,7 @@ export function createAlleyLife({ THREE }, scene) {
     night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
     const x0 = Math.floor((P.x - RM) / 500), x1 = Math.floor((P.x + RM) / 500);
     const z0 = Math.floor((P.z - RM) / 500), z1 = Math.floor((P.z + RM) / 500);
-    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, x0, x1, z0, z1].join(',');
+    const next = [Math.round(P.x / 40), Math.round(P.z / 40), st.committedCount >> 3, scene.userData.houseGates?.v, x0, x1, z0, z1].join(',');
     let changed = key !== next;
     key = next;
     // A near chunk can be rebuilt or replaced by a mid chunk at the
