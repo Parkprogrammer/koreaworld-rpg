@@ -98,7 +98,7 @@ if(letter && !guide){
 }
 // After dark the letters are the lamp: brighter than any lamp-lit wall. By day they keep their paint.
 // Dark and coloured letters on a light box keep their colour.
-float gain=guide?.15+.38*pow(front,5.):mix(.95,mix(1.75,mix(2.4,7.5,smoothstep(.03,.25,min(paint.r,min(paint.g,paint.b)))),night),inkFace);
+float gain=guide?.15+.38*pow(front,5.):mix(.95,mix(1.75,mix(2.4,5.,smoothstep(.03,.25,min(paint.r,min(paint.g,paint.b)))),night),inkFace);
 // White and pale boards are light boxes, the brightest signs of a Korean street at night.
 if(!letter && !guide && sgE<.6)gain=mix(gain,2.3,night*smoothstep(.15,.5,dot(paint,vec3(.3,.59,.11))));
 totalEmissiveRadiance=paint*sgE*emissive.r*gain*diffuser;
