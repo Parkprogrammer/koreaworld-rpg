@@ -1047,6 +1047,29 @@ export function metroPulse(m, now, h, wkEnd) {
   for (let s = 0; s < 2; s++) { const ph = ((hk >>> (s * 11)) & 2047) / 2048 * H, age = ((now + ph) % H + H) % H - PULSE.delay; if (age >= 0 && age < PULSE.span) f += pk * (1 - age / PULSE.span); }
   return PULSE.steady + (1 - PULSE.steady) * f / 2;
 }
+// Seoul stations by hour (public/data/seoul-metro-hours.json: Seoul Open Data OA-12252, card taps per station and hour, a month's daily
+// mean, lines 1 to 9). Each station keeps the people the model gives it over the day (the generic rate above x 24 hours, both ways),
+// but they come and go by the station's own hours and direction: at an office district such as Gangnam about 5 alight for 1 who
+// boards at 08:00 and the other way round at 18:00, at a home district such as Sillim the opposite. The source mixes weekdays and
+// weekends; on a weekend only the station's busy hours count, not the direction (estimated). Stations missing from the table
+// (other operators' lines) keep the generic rate. stationHourF(name, h, wkEnd, way) -> factor on the generic rate, way 0 up, 1 down.
+let MH = null;
+const mhDay = [0, 0];
+export function setMetroHours(st) { MH = st || null; mhDay[0] = mhDay[1] = 0; }
+function mhModelDay(wkEnd) { // the generic rate summed over the 24 hours, both ways, as the gates open (Seoul hours)
+  const i = wkEnd ? 1 : 0; if (mhDay[i]) return mhDay[i];
+  let t = 0; for (let k = 0; k < 24; k++) { const h = k + .5; t += metroUpRate(h, wkEnd) * metroOpen(h, 'up', SEOUL_METRO_LATE.up) + metroRate(h, wkEnd) * metroOpen(h, 'down', SEOUL_METRO_LATE.down); }
+  return (mhDay[i] = t);
+}
+const mhAt = (a, h) => { const x = (((h - .5) % 24) + 24) % 24, k = Math.floor(x), f = x - k; return a[k] * (1 - f) + a[(k + 1) % 24] * f; };
+export function stationHourF(name, h, wkEnd, way) {
+  const v = name && MH?.[name]; if (!v || !Number.isFinite(h)) return 1;
+  const tot = v._t ??= v[0].reduce((a, b) => a + b, 0) + v[1].reduce((a, b) => a + b, 0); if (!(tot > 0)) return 1;
+  const real = wkEnd ? (mhAt(v[0], h) + mhAt(v[1], h)) / 2 : mhAt(v[way ? 0 : 1], h), model = way ? metroRate(h, wkEnd) : metroUpRate(h, wkEnd);
+  if (!(model > 1e-6)) return 1;
+  return Math.min(4, mhModelDay(wkEnd) * real / tot / model);
+}
+
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
@@ -1066,7 +1089,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1) * (opt.real ? stationHourF(m.s, ctx.h, ctx.wkEnd, i) : 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
