@@ -41,6 +41,15 @@ await test('준비된 물체는 그리고 덜 된 물체만 건너뛴 뒤, 끝�
   b.ready = 1; log.drawn.length = 0; zh.renderFrame();
   assert.deepEqual(log.drawn, ['a', 'b', 'b']); assert.equal(zh.info.skips, 0); zh.dispose();
 });
+await test('새 몸은 모든 부분이 본 화면에 실제로 그려진 뒤에만 다 그려졌다고 답한다', () => {
+  const { scene, renderer, zh } = rig(), body = new THREE.Group(), part = name => { const m = new THREE.Mesh(undefined, Object.assign(new THREE.MeshBasicMaterial(), { name, ready: 1 })); m.material.obj = m; body.add(m); return m; };
+  const skin = part('skin'), hair = part('hair'), hat = part('hat'); hat.visible = false; hair.material.ready = 0; scene.add(body);
+  renderer.list = [['scene', skin.material], ['scene', hair.material]];
+  assert.equal(zh.drawnOnce(body), false); zh.renderFrame(); assert.equal(zh.drawnOnce(body), false, 'the hair is still missing');
+  hair.material.ready = 1; zh.renderFrame(); assert.equal(zh.drawnOnce(body), true, 'a hidden part does not count');
+  hair.material = new THREE.MeshBasicMaterial(); assert.equal(zh.drawnOnce(body), false, 'another material counts anew'); zh.dispose();
+  const plain = rig({ ext: false }); assert.equal(plain.zh.drawnOnce(body), true, 'nothing is skipped here, so nobody waits'); plain.zh.dispose();
+});
 await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한 번 미리 건다', () => {
   const { scene, camera, renderer, zh } = rig(), took = [];
   let most = 0;
