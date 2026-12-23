@@ -40,7 +40,7 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
   let stage = null, draws = 0;
   const renderer = { shadowMap: { enabled: true }, domElement: {}, getRenderTarget: () => null, setRenderTarget() {}, getClearAlpha: () => 1, getClearColor: c => c, setClearColor() {}, clear() {}, render(s) { stage = s; draws++; } };
   const glow = createStreetGlow({ THREE, scene, sun, renderer });
-  const run = (sunAt, x) => { glow.update(x, 5, 0, x * 1e3 + 1e5, { streetlights: { glow: 1, version: 1, lamps: [mast(22), mast(8)], lowLamps: [[], []] }, clockH: () => 21, env: { sunAt } }); return stage.children[0]; };
+  const run = (sunAt, x) => { glow.update(x, 5, 0, x * 1e3 + 1e5, { streetlights: { glow: 1, version: 1, lamps: [mast(22), mast(8)], lowLamps: [[], []] }, clockH: () => 21, env: { sunAt: { lat: 35.1, lon: 129 } }, manifest: { origin: { lat: sunAt.lat, lon: sunAt.lon - x / 88e3, kx: 88e3, kz: 111e3 } } }); return stage.children[0]; };
   let mesh = run({ lat: 37.5004, lon: 127.026 }, 0);
   const z = i => mesh.geometry.attributes.position.getZ(i);
   check([0, 1, 2, 3].every(v => z(v) === v + 32) && [4, 5, 6, 7].every(v => z(v) === v - 4), 'Gangnam: the lamp of a 22 m carriageway is drawn neutral, that of an 8 m street warm');

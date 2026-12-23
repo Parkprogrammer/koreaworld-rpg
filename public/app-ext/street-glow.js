@@ -341,7 +341,8 @@ void main() {
       light.target.position.set(cx, cy, cz); light.position.set(cx, cy + UP, cz);
       const k = .5 / HALF;
       light.shadow.matrix.set(k, 0, 0, .5 - cx * k, 0, 0, -k, .5 + cz * k, 0, 0, 0, .5, 0, 0, 0, 1);
-      const at = game.env?.sunAt, inner = !!at && innerCity(at.lat, at.lon);
+      // Where the map lies, not where the sun was last worked out (that follows the player only every 30 km).
+      const o = game.manifest?.origin, inner = !!o && innerCity(o.lat - cz / o.kz, o.lon + cx / o.kx);
       heads.set(lampHeads(lights.lamps, low, [], inner));
       fronts = shopFronts(cx, cz); shine = frontLight(fronts) + (lights.screens?.length || 0);
       draw(lights.lamps, low, fronts, open, cx, cy, cz, lights.screens, inner);
