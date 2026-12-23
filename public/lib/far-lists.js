@@ -1,6 +1,6 @@
 // Light triangle lists for the view from afar (scripts/palaces/far-detail.mjs) go behind the full one in one index buffer.
-// src/landmarks/index.js calls this inside the parse, because the loader lets go of the file right after it.
-// result.showFar(d2) then draws the list for that squared distance.
+// finishModel in picture-release.js calls this inside the parse, because the loader lets go of the file right after it.
+// The function it returns draws the list for a squared distance.
 export async function joinFarLists(THREE, parser, result) {
   const lists = [];
   // Models of scripts/lib/heritage-park-kit.mjs have one mesh: its light list is the accessor named `far`, its distance the node's detailRange.
@@ -19,5 +19,5 @@ export async function joinFarLists(THREE, parser, result) {
     g.setIndex(new THREE.BufferAttribute(all, 1)).setDrawRange(0, ranges[0][1]);
     lists.push([g, ranges]);
   }
-  if (lists.length) result.showFar = d2 => { for (const [g, ranges] of lists) { const [at, count] = ranges.findLast(r => d2 >= r[2]); g.setDrawRange(at, count); } };
+  return lists.length ? d2 => { for (const [g, ranges] of lists) { const [at, count] = ranges.findLast(r => d2 >= r[2]); g.setDrawRange(at, count); } } : null;
 }
