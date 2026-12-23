@@ -40725,10 +40725,10 @@
       "id": "astro-hwacheon-chokyungchul",
       "name": "화천 조경철천문대",
       "gu": "강원 화천군",
-      "lat": 38.1173,
-      "lon": 127.43369,
-      "h": 15.28,
-      "exclusionRadius": 21,
+      "lat": 38.11737,
+      "lon": 127.433601,
+      "h": 15.88,
+      "exclusionRadius": 16,
       "kr": 1,
       "est": 1
     },
@@ -41736,10 +41736,44 @@
       "id": "sky-donghae-dozzaebigol",
       "name": "동해 도째비골스카이밸리",
       "gu": "강원 동해시",
-      "lat": 37.5564,
-      "lon": 129.11369,
-      "h": 11.42,
-      "exclusionRadius": 21,
+      "lat": 37.555008,
+      "lon": 129.119621,
+      "h": 19.1,
+      "exclusionRadius": 12,
+      "exclusionOutline": [
+        [
+          -73,
+          -10
+        ],
+        [
+          -50,
+          -10
+        ],
+        [
+          58,
+          -16
+        ],
+        [
+          58,
+          9
+        ],
+        [
+          32,
+          24
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          -50,
+          14
+        ],
+        [
+          -73,
+          14
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -42323,12 +42357,30 @@
       "id": "art-yanggu-parksugeun",
       "name": "양구 박수근미술관",
       "gu": "강원 양구군",
-      "lat": 38.09745,
-      "lon": 127.98365,
-      "h": 12.5,
-      "exclusionRadius": 22,
+      "lat": 38.097361,
+      "lon": 127.983322,
+      "h": 10.74,
+      "exclusionRadius": 26,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          18.251,
+          32.418
+        ],
+        [
+          -25.433,
+          27.151
+        ],
+        [
+          -19.208,
+          -24.475
+        ],
+        [
+          24.475,
+          -19.208
+        ]
+      ]
     },
     {
       "id": "lit-chuncheon-kimyoujeong",
@@ -52355,6 +52407,71 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gangneung-ice-arena",
+      "name": "강릉 아이스아레나와 스피드스케이트장",
+      "gu": "강원 강릉시",
+      "lat": 37.779001,
+      "lon": 128.898592,
+      "h": 45.5,
+      "exclusionRadius": 100,
+      "exclusionOutline": [
+        [
+          -184,
+          -74
+        ],
+        [
+          -196,
+          -52
+        ],
+        [
+          -194,
+          -35
+        ],
+        [
+          -164,
+          34
+        ],
+        [
+          -153,
+          45
+        ],
+        [
+          -130,
+          51
+        ],
+        [
+          -101,
+          43
+        ],
+        [
+          -84,
+          27
+        ],
+        [
+          -73,
+          6
+        ],
+        [
+          -72,
+          -10
+        ],
+        [
+          -100,
+          -79
+        ],
+        [
+          -110,
+          -89
+        ],
+        [
+          -136,
+          -95
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -53681,7 +53798,7 @@
     "astro-jeju-starlight": 422.33,
     "astro-yangju-songam": 161.17,
     "astro-yangpyeong-jungmisan": 387.47,
-    "astro-hwacheon-chokyungchul": 1040.6,
+    "astro-hwacheon-chokyungchul": 1041.2,
     "astro-miryang-arirang": 51,
     "astro-chungju-goguryeo": 260,
     "astro-cheongyang-chilgapsan": 291.98,
@@ -53768,7 +53885,7 @@
     "sky-busan-cheongsapo": 0.17,
     "sky-pohang-igari-anchor": 1.39,
     "sky-uljin-deunggisan": 0.56,
-    "sky-donghae-dozzaebigol": 87,
+    "sky-donghae-dozzaebigol": 45,
     "sky-yeongdeok-samsa-walk": 1.35,
     "sky-paju-gamaksan-bridge": 263.43,
     "sky-sunchang-chaegyesan-bridge": 84.92,
@@ -53817,7 +53934,7 @@
     "craft-yeoju-ceramic": 51.01,
     "craft-gangjin-celadon": 21.11,
     "craft-mungyeong-ceramic": 173.21,
-    "art-yanggu-parksugeun": 195.19,
+    "art-yanggu-parksugeun": 196.6,
     "lit-chuncheon-kimyoujeong": 114.95,
     "lit-pyeongchang-leehyoseok": 586,
     "lit-wonju-parkkyongni": 161.45,
@@ -54301,7 +54418,8 @@
     "donghae-chuam-haeamjeong": 11,
     "samcheok-jangho-cablecar": 41,
     "samcheok-yonghwa-cablecar": 21.2,
-    "inje-baekdamsa": 469
+    "inje-baekdamsa": 469,
+    "gangneung-ice-arena": 17
   },
   "jumpSpots": [
     [

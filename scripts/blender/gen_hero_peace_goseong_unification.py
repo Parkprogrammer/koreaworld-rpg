@@ -64,6 +64,14 @@ def span(y, inset=T):
     return (min(xs), max(xs)) if xs else (0, 0)
 
 
+def reach(x):
+    """Lowest and highest clear point inside the ribbon at x."""
+    pts = outline(T, 60)
+    ys = [a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]) for a, b in zip(pts, pts[1:]+pts[:1])
+          if min(a[0], b[0]) <= x <= max(a[0], b[0]) and a[0] != b[0]]
+    return (min(ys), max(ys)) if ys else (H/2, H/2)
+
+
 def glazing(k):
     pitch = 1.7
     ceil = H-T
@@ -73,24 +81,28 @@ def glazing(k):
         # Curtain wall of the raised floors.
         for lo, hi in zip(levels, levels[1:]):
             y0, y1 = lo+.45, hi-.15
-            steps = 2
+            steps = 3
             for r in range(steps):
                 ya, yb = y0+(y1-y0)*r/steps, y0+(y1-y0)*(r+1)/steps
-                (la, ra), (lb, rb) = span(ya), span(min(yb, ceil-.05))
+                la, ra = span(ya)
                 m = round((R-L-2*T)/pitch)
                 for i in range(m):
-                    x0, x1 = L+T+i*pitch, L+T+(i+1)*pitch
-                    a0, a1, b0, b1 = min(x0, ra), min(x1, ra), min(x0, rb), min(x1, rb)
-                    if a1-a0 < .05 and b1-b0 < .05:
+                    x0, x1 = L+T+i*pitch, min(L+T+(i+1)*pitch, R-T-.02)
+                    # Columns run straight up and are cut by the bow of the D.
+                    (b0, t0), (b1, t1) = reach(x0), reach(x1)
+                    b0, b1, t0, t1 = max(ya, b0), max(ya, b1), min(yb, t0), min(yb, t1)
+                    if t0-b0 < .05:
                         continue
-                    pts = [(a0, ya, z), (a1, ya, z), (b1, yb, z), (b0, yb, z)]
+                    if t1 < b1:
+                        b1 = t1 = (b1+t1)/2
+                    pts = [(x0, b0, z), (x1, b1, z), (x1, t1, z), (x0, t0, z)]
                     lit = (i*7+r*3+int(lo)) % 6 == 0
                     if lit:
                         k.quad('ffdfae', *(pts if s > 0 else pts[::-1]), mat='glow')
                     else:
                         sky = 1+.35*sin(i*.9+r+lo)
                         k.mesh('3f6d80', pts if s > 0 else pts[::-1], [(0, 1, 2, 3)], shade=[.7*sky, .7*sky, 1.25*sky, 1.25*sky])
-                    k.beam(STEEL, (a0, ya, z+s*.05), (b0, yb, z+s*.05), .07, .14, up=(0, 0, 1))
+                    k.beam(STEEL, (x0, b0, z+s*.05), (x0, t0, z+s*.05), .07, .14, up=(0, 0, 1))
                 k.box(STEEL, (la+ra)/2, ya-.04, z+s*.05, ra-la, .08, .12, skip='lr')
         # Slab edges with slim balustrades: the galleries in front of the glass.
         for y in FLOORS[1:]:

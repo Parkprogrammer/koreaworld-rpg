@@ -1,6 +1,5 @@
-// 청주와 춘천 주요 관문 랜드마크 2종 (청주국제공항 여객터미널, 춘천역 역사).
+// 청주국제공항 여객터미널. 춘천역 역사는 scripts/gen-chuncheon-station.mjs가 만든다.
 // 청주국제공항 여객터미널: 충북 청주시 청원구, 높이 약 20m (120m 광폭 유리 대합실, 쌍날개 유선형 흰 지붕, 도로변 캐노피, 야간 조명).
-// 춘천역 역사: 강원 춘천시, 높이 약 20m (ITX-청춘 종착역, 아치형 철골 유리 대합실 지붕, 선로측 돌출 처마, 광장 캐노피, 야간 조명).
 // 외벽 패널 분할, 지붕 곡률, 야간 조명, 치수는 공개 건축 정보에 맞춘 추정(est, approxFacade, approxDims).
 import { Document, NodeIO } from '@gltf-transform/core';
 import { Color, Vector3 } from 'three';

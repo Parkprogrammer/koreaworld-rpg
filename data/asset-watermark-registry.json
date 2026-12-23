@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2175,
-  "layer2Assets": 2070,
+  "totalAssets": 2179,
+  "layer2Assets": 2074,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -3263,6 +3263,47 @@
       ]
     },
     {
+      "path": "models/heroes/art-yanggu-parksugeun.glb",
+      "watermarkId": "models/heroes/art-yanggu-parksugeun.glb",
+      "sha256": "e4317286848d6e1e33582b20b81f52cffcdf057e78db20eb1342596597210eee",
+      "bytes": 528712,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2355,
+      "matchedBits": 2355,
+      "matchRate": 1,
+      "zScore": 48.5283,
+      "tris": 17798,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00043730125016287465,
+            0.00043730125016287465,
+            0.00043730125016287465
+          ],
+          "t": [
+            4.7709503173828125,
+            4.187500089406967,
+            -3.919949531555176
+          ]
+        },
+        {
+          "s": [
+            0.0009146397371449571,
+            0.0009146397371449571,
+            0.0009146397371449571
+          ],
+          "t": [
+            0,
+            4.168999910354614,
+            1.890000343322754
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/asan-eupnaedong-flagpole-supports.glb",
       "watermarkId": "models/heroes/asan-eupnaedong-flagpole-supports.glb",
       "sha256": "c1604793d94d0a0c0701868c6982bb6bff4ed19b3c27b4e7722eaf1e6e7215fb",
@@ -3408,6 +3449,47 @@
             -106.442444,
             -3,
             -109.514351
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/astro-hwacheon-chokyungchul.glb",
+      "watermarkId": "models/heroes/astro-hwacheon-chokyungchul.glb",
+      "sha256": "3f452543bf9a7f536ebff61a28bb3cad74ac03a01810ab1dcff5d5034f6f8ddb",
+      "bytes": 487264,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1208,
+      "matchedBits": 1196,
+      "matchRate": 0.990066,
+      "zScore": 34.0658,
+      "tris": 14396,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0006137272296369642,
+            0.0006137272296369642,
+            0.0006137272296369642
+          ],
+          "t": [
+            8.000000476837158,
+            4.02499994635582,
+            3.7175002098083496
+          ]
+        },
+        {
+          "s": [
+            0.0007978667453839562,
+            0.0007978667453839562,
+            0.0007978667453839562
+          ],
+          "t": [
+            8.19219970703125,
+            5.8897998332977295,
+            1.7994499206542969
           ]
         }
       ]
@@ -12224,6 +12306,47 @@
             -9.10000038,
             0,
             -7.6500001
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangneung-ice-arena.glb",
+      "watermarkId": "models/heroes/gangneung-ice-arena.glb",
+      "sha256": "ec0eb54dbe066ac9c33880d06fd6349522bf8823cae91d5223f7343cdec39ce6",
+      "bytes": 595100,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1908,
+      "matchedBits": 1689,
+      "matchRate": 0.88522,
+      "zScore": 33.6533,
+      "tris": 14954,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005799907540316024,
+            0.005799907540316024,
+            0.005799907540316024
+          ],
+          "t": [
+            0.9567489624023438,
+            17.900000382214785,
+            10
+          ]
+        },
+        {
+          "s": [
+            0.005870937489792393,
+            0.005870937489792393,
+            0.005870937489792393
+          ],
+          "t": [
+            1.1437759399414062,
+            18.25,
+            10
           ]
         }
       ]
@@ -26974,17 +27097,17 @@
     {
       "path": "models/heroes/peace-goseong-unification.glb",
       "watermarkId": "models/heroes/peace-goseong-unification.glb",
-      "sha256": "5683ff75923a8aba54bcd5f57e65a0c0b460cec658c6546b21f402ad5d1cd9f5",
-      "bytes": 269744,
+      "sha256": "887edd5b37856bedd8522f3889f479ee9b59cc598c9d4f803fa3d1881a88b5a0",
+      "bytes": 290384,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 878,
-      "matchedBits": 875,
-      "matchRate": 0.996583,
-      "zScore": 29.4286,
-      "tris": 8178,
+      "geomBits": 943,
+      "matchedBits": 940,
+      "matchRate": 0.996819,
+      "zScore": 30.5129,
+      "tris": 9050,
       "quantTransforms": [
         {
           "s": [
@@ -31561,6 +31684,47 @@
             -26.3273277,
             5.30000019,
             -17.4037647
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/sky-donghae-dozzaebigol.glb",
+      "watermarkId": "models/heroes/sky-donghae-dozzaebigol.glb",
+      "sha256": "ec6a27f9a1b925afadc033c93d57ba1a7219c449f18b810bb697e6eb3c698c09",
+      "bytes": 485808,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1228,
+      "matchedBits": 1020,
+      "matchRate": 0.830619,
+      "zScore": 23.1716,
+      "tris": 14416,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0017335973624311128,
+            0.0017335973624311128,
+            0.0017335973624311128
+          ],
+          "t": [
+            -1.6552143096923828,
+            24.09999942779541,
+            -3.500000238418579
+          ]
+        },
+        {
+          "s": [
+            0.001981332129138715,
+            0.001981332129138715,
+            0.001981332129138715
+          ],
+          "t": [
+            -7.077690124511719,
+            3.6000003814697266,
+            -11.319570541381836
           ]
         }
       ]
