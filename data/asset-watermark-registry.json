@@ -12313,16 +12313,16 @@
     {
       "path": "models/heroes/gangneung-ice-arena.glb",
       "watermarkId": "models/heroes/gangneung-ice-arena.glb",
-      "sha256": "ae7f8a2d4c3a44a4315d3e393692b3008014eb4f89e4be35ef1376e62541ed97",
+      "sha256": "728f12e204950e324873b1eb5eae30f27e107588e8a246c6096f855b44701958",
       "bytes": 595660,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1906,
-      "matchedBits": 1687,
-      "matchRate": 0.8851,
-      "zScore": 33.6252,
+      "geomBits": 1895,
+      "matchedBits": 1730,
+      "matchRate": 0.912929,
+      "zScore": 35.9509,
       "tris": 14962,
       "quantTransforms": [
         {
@@ -12345,7 +12345,7 @@
           ],
           "t": [
             1.1437759399414062,
-            18.25,
+            16.75,
             10
           ]
         }

@@ -55,7 +55,7 @@ def trees_and_posts(k, pts, y):
 def arena(k):
     n, hx, hz, p = 80, 46, 67, 2.7
     base = outline(n, hx, hz, p)
-    k.prism([scale(q, 1, 3) for q in base], -9, 0, STONE, top='b7b2a6', foot='7d776c')
+    k.prism([scale(q, 1, 3) for q in base], -12, 0, STONE, top='b7b2a6', foot='7d776c')
 
     def lip(i):
         """Lower edge of the white shell: it lifts over the south entrance and dips on the flanks."""
@@ -144,13 +144,13 @@ def arena(k):
         k.box(-11, 11, 3, 3.3, .3, .62, STEEL, 'n')
         k.box(-13, 13, 8.2, 8.5, 9.1, 9.4, 'dfe4e5', 'b')
         letters(k, '강릉 아이스아레나', 0, 8.55, 9.3, 1.9, '2a6c98', True, .11, 1.08)
-    k.box(-15, 15, -9, .02, hz - 2, hz + 12, 'b1aca0', 'bn', foot='7d776c')
+    k.box(-15, 15, -12, .02, hz - 2, hz + 12, 'b1aca0', 'bn', foot='7d776c')
     for i in range(15):
         for j in range(5):
             k.box(-15 + i * 2 + .02, -13.02 + i * 2, 0, .05, hz + 2 + j * 2, hz + 3.97 + j * 2, ['bdb8ac', 'aca79b', 'c8c3b7'][(i + 2 * j) % 3], 'bnwes', vary=.04)
-    k.steps(-12, 12, hz + 12, hz + 17, -2.4, .02, 14, 'bcb7ab', -9)
+    k.steps(-12, 12, hz + 12, hz + 17, -2.4, .02, 14, 'bcb7ab', -12)
     for x in (-13.4, 13.4):
-        k.box(x - 1.4, x + 1.4, -9, .6, hz + 12, hz + 17, 'a29c90', 'b')
+        k.box(x - 1.4, x + 1.4, -12, .6, hz + 12, hz + 17, 'a29c90', 'b')
         k.box(x - 1.2, x + 1.2, .6, .66, hz + 12.2, hz + 16.8, '5f7b45', 'b')
         k.pine(x, hz + 14.4, 6, (.3, .4), 1, int(x) + 40, .6)
     for x in (-6, 0, 6):
