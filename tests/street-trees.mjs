@@ -112,6 +112,15 @@ assert.ok(!close.geometry.attributes.aNear);
   assert.deepEqual(held(), both, 'no tree lost or doubled');
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.deepEqual([close.count, far.count], [3, 2]);
   scene.onBeforeRender({ drawsLists: true }, null, camera); assert.deepEqual([close.count, far.count], [3, 2], 'WebGPU keeps the shadow of every tree');
+  // The pooled trees: a small twin draws those in view that no detailed tree stands in for, the pool keeps its rows for shadow and collisions.
+  look(60, 0); const pool = root.children[0], twin = scene.getObjectByName('street-tree-pool-ginkC'), rows = pool.count;
+  assert.deepEqual([rows, twin.count, twin.instanceMatrix.array[12], twin.castShadow], [6, 1, 200, false]);
+  assert.equal(twin.geometry, pool.geometry); assert.equal(twin.material, pool.material);
+  pool.onBeforeRender(); assert.equal(pool.count, 0); pool.onAfterRender(); assert.equal(pool.count, rows);
+  look(-60, 0); assert.equal(twin.count, 0); pool.onBeforeRender(); assert.equal(pool.count, 0); pool.onAfterRender();
+  scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.equal(twin.visible, false);
+  pool.onBeforeRender(); assert.equal(pool.count, rows, 'another camera draws the pool itself'); pool.onAfterRender();
+  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.equal(twin.visible, false, 'WebGPU draws the pool itself');
   camera.position.set(0, 0, 0); look(60, 0);
 }
 // A knocked-down tree: the pool rewrites its row, the detailed tree follows in the same frame.
