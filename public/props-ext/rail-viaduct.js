@@ -98,10 +98,14 @@ export function pierMarks(a, b) {
 }
 // 교각 놓기. ok(x, z, y, r)는 차로, 지하철 출입구와 부딪히지 않는지, floor(x, z)는 땅 높이
 // 돌려주는 값: 기둥 [x, z, 땅 높이, 반지름] 목록(놓을 곳이 없으면 null)
-export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed }) {
+export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, placed, onDeck }) {
   const nx = uz, nz = -ux, all = lanes.lateral(x, z, y, ux, uz, 32); let lo = 0, hi = 0;
   for (const o of all) if (o > hi + .25 && o - hi < LANE_GAP) hi = o;
   for (let i = all.length; i--;) if (all[i] < lo - .25 && lo - all[i] < LANE_GAP) lo = all[i];
+  // 바깥에 승강장이 붙은 상대식 역: 머리보와 기둥 사이를 승강장 밑까지 넓힌다
+  const real = [lo, hi];
+  if (onDeck?.(x + nx * (lo - 3.2), z + nz * (lo - 3.2))) lo -= 3;
+  if (onDeck?.(x + nx * (hi + 3.2), z + nz * (hi + 3.2))) hi += 3;
   const W = hi - lo, mid = (lo + hi) / 2, cx = x + nx * mid, cz = z + nz * mid;
   if (placed.some(p => (p[0] - cx) ** 2 + (p[1] - cz) ** 2 < 13 * 13 && Math.abs(p[2] - y) < 3)) return [];
   const tee = W <= 6, tries = [];
@@ -151,13 +155,13 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
       head([[-h, low], [h, low]], .85, top);
     }
     // 받침(선로마다 둘), 상판 이음매, 기둥을 타고 내려오는 배수관
-    for (const o of all) if (o >= lo - .1 && o <= hi + .1) for (const s of [-1, 1]) {
+    for (const o of all) if (o >= real[0] - .1 && o <= real[1] + .1) for (const s of [-1, 1]) {
       const c = o - mid + s;
       if (near) for (const sd of [-1, 1]) quad(P(c - .34, .45 * sd, top), P(c + .34, .45 * sd, top), P(c + .34, .45 * sd, Y - 1.8), P(c - .34, .45 * sd, Y - 1.8), PAD);
       quad(P(c + .34 * s, -.45, top), P(c + .34 * s, .45, top), P(c + .34 * s, .45, Y - 1.8), P(c + .34 * s, -.45, Y - 1.8), PAD);
     }
     if (near) {
-      for (const s of [-1, 1]) { const o = (W / 2 + 2.675) * s; quad(P(o, -.04, Y - .32), P(o, .04, Y - .32), P(o, .04, Y + 1), P(o, -.04, Y + 1), PAD); }
+      for (const s of [-1, 1]) if (s < 0 ? lo === real[0] : hi === real[1]) { const o = (W / 2 + 2.675) * s; quad(P(o, -.04, Y - .32), P(o, .04, Y - .32), P(o, .04, Y + 1), P(o, -.04, Y + 1), PAD); }
       const o = one ? .45 : os[0] + .3, t = one ? .93 : .83, g = foot[0][2], h1 = one ? top - 2 : top - 1.5;
       if (h1 > g) for (const [u, v] of [[P(o - .08, t, g), P(o + .08, t, g)], [P(o - .08, t - .2, g), P(o - .08, t, g)], [P(o + .08, t, g), P(o + .08, t - .2, g)]]) quad(u, v, [v[0], h1, v[2]], [u[0], h1, u[2]], [.40, .43, .44]);
     }
@@ -185,7 +189,8 @@ export function platformKit(quad, { n, X, Z, em, Y, near, roof, psd, walls }) {
       if (near) quad(S(.16, 0, Y + 2.35), S(.16, 1, Y + 2.35), S(.38, 1, Y + 2.35), S(.38, 0, Y + 2.35), WHITE);
       if (near) quad(S(.38, 0, Y + 1.98), S(.38, 1, Y + 1.98), S(.38, 1, Y + 2.35), S(.38, 0, Y + 2.35), WHITE);
     } else if (walls) {
-      // 바깥쪽 긴 변: 허리벽 + 창 띠, 짧은 끝 변: 허리벽만
+      // 바깥쪽 긴 변: 허리벽 + 창 띠, 짧은 끝 변: 허리벽만. 바닥 높이에 물끊기 띠
+      if (near) { quad(S(-.09, 0, Y - .3), S(-.09, 1, Y - .3), S(-.09, 1, Y + .05), S(-.09, 0, Y + .05), WHITE); quad(S(-.09, 0, Y + .05), S(-.09, 1, Y + .05), S(.05, 1, Y + .05), S(.05, 0, Y + .05), WHITE); }
       const long = L > 20 && roof;
       quad(S(.05, 0, Y), S(.05, 1, Y), S(.05, 1, Y + 1.15), S(.05, 0, Y + 1.15), CON, conc(0, 1.15), conc(L, 1.15), conc(L, 0), conc(0, 0));
       if (long) quad(S(.05, 0, Y + 1.15), S(.05, 1, Y + 1.15), S(.05, 1, Y + 3.62), S(.05, 0, Y + 3.62), WHITE, [0, -15.35], [L, -15.35], [L, -12.9], [0, -12.9]);
@@ -273,7 +278,7 @@ void finishRail(inout vec3 base, inout vec3 emission) {
     vec3 glass=base*(.8+.3*y);
     base=mix(glass,vec3(.60,.63,.65),metal);
     float strip=hallBand(abs(y-2.12),.03,px.y);
-    emission+=vec3(.95,.93,.85)*(strip*(.25+.6*hallNight)+(1.-metal)*hallNight*.16);
+    emission+=vec3(.95,.93,.85)*(strip*(.25+.6*hallNight)+(1.-metal)*hallNight*.05);
   }
 }
 `;

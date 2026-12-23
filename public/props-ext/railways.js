@@ -581,7 +581,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           for (const f of pierMarks(a, b)) {
             const x = a[0] + dx * f, z = a[1] + dz * f, y = a[2] + (b[2] - a[2]) * f;
             if (p.approach && !approachPier(x, z)) continue;
-            const feet = setPier(quad, { x, z, y, ux: dx / L, uz: dz / L, slope: (b[2] - a[2]) / L, lanes, near, ok: pierOk, floor: pierFloor, placed });
+            const feet = setPier(quad, { x, z, y, ux: dx / L, uz: dz / L, slope: (b[2] - a[2]) / L, lanes, near, ok: pierOk, floor: pierFloor, placed, onDeck });
             for (const [fx, fz, g, r] of feet || []) {
               if(reserve?.metro)elevated.push([fx,fz,g-.5,fx,fz,g-.5,r,0]);
               nPier.push([fx, fz]);
@@ -769,6 +769,8 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         const y=m.kr ? (m.br ? kNear(m[0],m[1],5)?.[2] ?? g : g) :
           Math.max(m[2]-g>3 ? gridNear(tG,m[0],m[1],6,1)?.[2] ?? m[2] : g,approachY(m[0],m[1])); // 저장된 받침 높이는 도로 위로 올린 상판보다 낮아 상판 밑에 매달려 보였다
         if(reserve?.blocked(m[0],m[1],y,7,.35)) continue;
+        // 고가 승강장 지붕을 뚫고 서는 전주는 세우지 않는다(역 안 전차선은 지붕 틀에 매단다)
+        if(!m.kr && decks.length && nearDeck(m[0],m[1]) && onDeck(m[0],m[1])) continue;
         masts.setMatrixAt(count++, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one));
       }
       masts.count=count;
