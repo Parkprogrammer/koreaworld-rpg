@@ -31,16 +31,20 @@ export function jointsOf({ bones, skeleton, bind, list }) {
 // ---- spots on the body that hands go to. `clouds`: [{ position, bone }] with the name or index of the leading bone of
 // every point, skin first and then each garment; without them the spots are guessed from the joints.
 const ARM = /Arm|Wrist|Index|Middle|Ring|Pinky|Thumb/;
+function farthest(p, arm, ox, oy, oz, dx, dy, dz, rr, arms, best) {
+  for (let i = 0, k = 0; i < p.length; i += 3, k++) {
+    const x = p[i] - ox, y = p[i + 1] - oy, z = p[i + 2] - oz, t = x * dx + y * dy + z * dz; if (t <= best || arm[k] !== arms) continue;
+    const a = x - dx * t, b = y - dy * t, e = z - dz * t; if (a * a + b * b + e * e <= rr) best = t;
+  }
+  return best;
+}
 export function measure(J, clouds = []) {
   const M = {}, H = J.Head.p, size_ = (J.Head.p[1] - J['Foot.L'].p[1]) / 1.42;          // about 1 for a grown woman
   let top = H[1] + .137 * size_; for (const c of clouds.slice(0, 1)) for (let i = 1; i < c.position.length; i += 3) if (c.position[i] > top) top = c.position[i];
   const h = top - H[1];
   // farthest point along `dir` near the line through `o`; `r` how near
   const surface = (o, dir, r, fallback, arms = false, skinOnly = false) => {
-    let best = -1; const d = unit(dir);
-    for (const c of skinOnly ? clouds.slice(0, 1) : clouds) { const p = c.position; for (let i = 0; i < p.length; i += 3) {
-      const x = p[i] - o[0], y = p[i + 1] - o[1], z = p[i + 2] - o[2], t = x * d[0] + y * d[1] + z * d[2]; if (t <= best) continue;
-      const a = x - d[0] * t, b = y - d[1] * t, e = z - d[2] * t; if (a * a + b * b + e * e > r * r) continue; if (!!ARM.test(c.bone(i / 3)) !== arms) continue; best = t; } }
+    let best = -1; const d = unit(dir); for (const c of skinOnly ? clouds.slice(0, 1) : clouds) best = farthest(c.position, c.arm ||= Uint8Array.from({ length: c.position.length / 3 }, (_, i) => ARM.test(c.bone(i))), o[0], o[1], o[2], d[0], d[1], d[2], r * r, arms ? 1 : 0, best);
     return plus(o, d, best > 0 ? best : fallback);
   };
   const put = (name, bone, p, n) => { M[name] = { bone, p: turn(conj(J[bone].q), sub(p, J[bone].p)), n }; }, at = (y, x = 0, z = 0) => [x, H[1] + y * h, H[2] + z * h];

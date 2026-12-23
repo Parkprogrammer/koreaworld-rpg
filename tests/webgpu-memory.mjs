@@ -3,10 +3,13 @@
 // 2. Pictures are packed into blocks on the graphics card (src/webgpu/pack.js): they look the same, poor fits stay whole, and
 //    a canvas that is drawn again shows its new picture at once.
 // 3. Pictures of the palace halls have only the levels the screen can show on the card, packed (now() in src/webgpu/pack.js).
+// 4. Still shapes leave the page's memory once the card has them (public/lib/geometry-rest.js) and come back exactly, at once.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { restingCore } from '../scripts/vite-three-lean.mjs';
+import { askKinds } from '../scripts/vite-webgpu.mjs';
 import { launch } from './helpers/webgpu-browser.mjs';
 
 const root = process.cwd();
@@ -14,10 +17,14 @@ const server = http.createServer((q, r) => {
   const rel = q.url.split('?')[0].replace(/^\/three\//, '/node_modules/three/build/'), file = path.join(root, rel);
   if (rel === '/') { r.setHeader('content-type', 'text/html'); return void r.end('<!doctype html><script type="importmap">{"imports":{"three":"/three/three.webgpu.js","three/webgpu":"/three/three.webgpu.js","three/tsl":"/three/three.tsl.js"}}</script>'); }
   if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return void r.writeHead(404).end();
-  r.setHeader('content-type', 'text/javascript'); fs.createReadStream(file).pipe(r);
+  r.setHeader('content-type', 'text/javascript');
+  // As the build ships them.
+  const change = rel.endsWith('/three.core.js') ? restingCore : rel.endsWith('/three.webgpu.js') ? askKinds : null;
+  if (change) return void r.end(change(fs.readFileSync(file, 'utf8')));
+  fs.createReadStream(file).pipe(r);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-const browser = await launch();
+const browser = await launch('--js-flags=--expose-gc');
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('PE', e.message));
@@ -121,5 +128,32 @@ try {
     assert.deepEqual(streamed.errors, []); assert.deepEqual([streamed.gone, streamed.none], [false, false]);
     for (const q of streamed.runs) { assert.deepEqual([q.ok, q.size, q.levels, q.format], [true, 256 >> q.skip, 9 - q.skip, 'astc-4x4-unorm-srgb']); assert.ok(q.off < 4, 'a streamed picture differs: ' + q.off); }
     console.log('webgpu streamed pictures: ok');
+  }
+  const rest = await page.evaluate(async () => {
+    const T = await import('three/webgpu'), { releaseUploads } = await import('/src/webgpu/memory.js'); await import('/public/lib/geometry-rest.js');
+    const r = new T.WebGPURenderer({ canvas: document.createElement('canvas') }); await r.init(); if (!r.backend.isWebGPUBackend) return null;
+    const errors = []; r.backend.device.addEventListener('uncapturederror', e => errors.push(e.error.message.slice(0, 300)));
+    const idle = { isContextLost: () => false }; r.getContext = () => idle; globalThis.__game = { renderer: r }; releaseUploads(r._attributes, r);
+    const camera = new T.PerspectiveCamera(50, 1, .1, 10), scene = new T.Scene(), target = new T.RenderTarget(64, 64); camera.position.set(1, 1, 3); camera.lookAt(0, 0, 0);
+    const g = new T.TorusKnotGeometry(.6, .2, 90, 12), packed = new T.BufferGeometry(), ib = new T.InterleavedBuffer(new Float32Array(1200).map((_, i) => Math.sin(i * 7) * .4), 3), lit = new T.BoxGeometry(.4, .4, .4);
+    g.deleteAttribute('uv'); packed.setAttribute('position', new T.InterleavedBufferAttribute(ib, 3, 0)); lit.setAttribute('color', new T.BufferAttribute(new Float32Array(96).fill(.7), 4, true)); // floats that call themselves normalized
+    const box = new T.Mesh(lit, new T.MeshBasicMaterial({ vertexColors: true })), knot = new T.Mesh(g, new T.MeshNormalMaterial()), cloud = new T.Mesh(packed, new T.MeshBasicMaterial({ side: T.DoubleSide })); box.position.set(-.9, .9, 0); cloud.position.set(.8, -.8, 0); scene.add(knot, box, cloud);
+    const shot = async () => { r.setRenderTarget(target); r.render(scene, camera); r.setRenderTarget(null); return (await r.readRenderTargetPixelsAsync(target, 0, 0, 64, 64)).join(); };
+    const parts = [...Object.values(g.attributes), g.index, ib], copy = parts.map(a => a.array.slice()), until = async f => { const t = performance.now(); while (!f()) { if (performance.now() - t > 20000) return false; await new Promise(ok => setTimeout(ok, 15)); } return true; };
+    const equal = () => parts.every((a, i) => { const x = a.array; return x.constructor === copy[i].constructor && x.length === copy[i].length && x.every((v, k) => v === copy[i][k]); }), rests = () => until(() => parts.every(a => a._a === null)), stats = globalThis.__koopRest.stats;
+    const want = await shot(), out = { rests: await rests(), same: await shot() === want, calm: stats.wakes === 0 };
+    out.kind = parts.every((a, i) => a.kind.constructor === copy[i].constructor) && packed.attributes.position.kind instanceof Float32Array && stats.wakes === 0;
+    // A new material needs the types again, but not the numbers.
+    knot.material = new T.MeshNormalMaterial({ flatShading: true }); await shot(); knot.material = new T.MeshNormalMaterial(); out.shader = await shot() === want && stats.wakes === 0;
+    await new Promise(ok => setTimeout(ok, 50)); gc(); const t = performance.now(); out.read = equal(); out.ms = Math.round(performance.now() - t); out.woke = stats.wakes; await rests();
+    gc(); g.dispose(); out.disposed = await shot() === want && equal(); // drawn again after dispose()
+    const p = g.attributes.position; p.array.forEach((v, i, a) => { a[i] = v * 1.4; }); p.needsUpdate = true; out.written = await shot() !== want;
+    box.visible = false; out.box = await shot() !== want;
+    return { ...out, blind: stats.blind, errors };
+  });
+  if (rest) {
+    console.log(JSON.stringify(rest)); const { ms, woke, ...is } = rest; assert.ok(woke > 0);
+    assert.deepEqual(is, { rests: true, same: true, calm: true, kind: true, shader: true, read: true, disposed: true, written: true, box: true, blind: 0, errors: [] });
+    console.log('webgpu resting shapes: ok');
   }
 } finally { await browser.close(); server.close(); }
