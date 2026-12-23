@@ -1,5 +1,5 @@
 // River, stream, park and hill details of Seoul, built near the player from small site lists. One module per kind, all drawn by the shared
-//   mesh of kit.js (one draw call, one shadow draw, at most 18,000 triangles). Out of the main bundle, loaded by props-ext/sign-extras.js.
+//   mesh of kit.js (one draw call, one shadow draw, at most 10,000 triangles). Out of the main bundle, loaded by props-ext/sign-extras.js.
 // A module exports: id, R (metres from which a site is drawn), FINE (small parts, metres), load(env) -> data (optional, once),
 //   sites(data, x, z, R, env) -> [{ k, x, z, r }] near (x, z), always the same for the same place (k: short stable text, r: radius of the site)
 //   build(site, env, out) generator: out.far and out.near are sculpt() of kit.js (near parts are drawn within FINE), out.solid(x, z, r, top) blocks walkers.
@@ -15,9 +15,9 @@ const LIST = [
   () => import('./han-park.js'), () => import('./han-bridge.js'), () => import('./stream-stones.js'), () => import('./stream-banks.js'), () => import('./water-birds.js'),
   () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'),
 ];
-const TEXT_R = 45; // metres: lettering is only drawn this near (its own draw call)
-export function createNature({ THREE, atlas, line, legendMesh }, scene) {
-  const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }));
+const TEXT_R = 45; // metres: lettering is only drawn this near
+export function createNature({ THREE, atlas, line }, scene) {
+  const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), atlas);
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
   const stats = scene.userData.nature = { built, sites: 0, tris: 0, maxMs: 0, failed: [] };
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
@@ -38,21 +38,20 @@ export function createNature({ THREE, atlas, line, legendMesh }, scene) {
     const out = { far: sculpt(), near: sculpt(), coll: [], words: [], text(...a) { out.words.push(a); }, solid(x, z, r, top) { out.coll.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top }); } };
     jobs.push({ k, s, m, out, gen: m.build(s, env, out) });
   }
-  let words = null, wsig = '';
-  function letters(near) {
-    const s = near.map(b => b.id).join(); if (s === wsig) return; wsig = s;
-    if (words) { words.removeFromParent(); words.geometry.dispose(); words = null; }
-    const Pp = [], Uu = [], Ii = [], C = [], uv = [0, 0, 0, 0];
-    for (const { b } of near) for (const [t, x, z, nx, nz, hw, y, h, col = [.1, .1, .1]] of b.words) { const n = Pp.length; line(atlas, uv, Pp, Uu, Ii, t, x, z, nx, nz, hw, y, h); for (let i = n; i < Pp.length; i++) C.push(col[(i - n) % 3] ** 2.2); }
-    if (!Ii.length) return;
-    words = legendMesh(atlas, Pp, Uu, Ii, 'nature-words', [1, 1, 1], .06); words.geometry.attributes.color.array.set(C); scene.add(words);
+  // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
+  function letters(W) {
+    const Pp = [], Uu = [], Ii = [], C = [], F = [], uv = [0, 0, 0, 0];
+    for (const [t, x, z, nx, nz, hw, y, h, col = [.1, .1, .1]] of W) { line(atlas, uv, Pp, Uu, Ii, t, x, z, nx, nz, hw, y, h); while (C.length < Pp.length / 3) { C.push(col.map(v => Math.round(Math.min(1, v) ** 2.2 * 255))); F.push([nx * 127, 0, nz * 127]); } }
+    atlas.flush(); const n = Ii.length, o = { n, p: new Float32Array(n * 3), v: new Int8Array(n * 4), c: new Uint8Array(n * 4), k: new Uint8Array(n * 4), u: new Uint16Array(n * 2) };
+    Ii.forEach((v, i) => { for (let j = 0; j < 3; j++) { o.p[i * 3 + j] = Pp[v * 3 + j]; o.v[i * 4 + j] = F[v][j]; o.c[i * 4 + j] = C[v][j]; } o.c[i * 4 + 3] = 255; o.k[i * 4 + 2] = 255; o.u[i * 2] = Uu[v * 2] * 65535; o.u[i * 2 + 1] = Uu[v * 2 + 1] * 65535; });
+    return o;
   }
   const pump = () => {
     raf = 0; const t0 = performance.now(), j = jobs[0]; if (!j || dead) return;
     let r; try { do r = j.gen?.next?.() || { done: true }; while (!r.done && performance.now() - t0 < 2); } catch (e) { stats.failed.push(j.k + ' ' + e); j.out = null; r = { done: true }; }
     if (r.done) {
       jobs.shift(); const o = j.out;
-      built.set(j.k, { x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o ? o.words : [] });
+      built.set(j.k, { x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, far: o ? o.far.done() : { n: 0 }, near: o ? o.near.done() : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words) : null });
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
     stats.maxMs = Math.max(stats.maxMs, performance.now() - t0);
@@ -73,9 +72,8 @@ export function createNature({ THREE, atlas, line, legendMesh }, scene) {
     if (ver === seen && Math.hypot(P.x - lx, P.z - lz) < 8) return;
     lx = P.x; lz = P.z; seen = ver;
     const L = low(), k = L ? .55 : 1, parts = [];
-    for (const [id, b] of built) { const d = D(b); if (d < b.R * k) parts.push({ id, d, g: b.far }); if (d < b.F * k) parts.push({ id: id + '+', d: d + 5, g: b.near }); }
-    if (legendMesh) letters([...built].filter(([, b]) => b.words.length && D(b) < TEXT_R).map(([id, b]) => ({ id, b })));
+    for (const [id, b] of built) { const d = D(b); if (d < b.R * k) parts.push({ id, d, g: b.far }); if (d < b.F * k) parts.push({ id: id + '+', d: d + 5, g: b.near }); if (b.words && d < TEXT_R) parts.push({ id: id + '"', d, g: b.words }); }
     stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size;
   }, 500);
-  return { stats, dispose() { dead = 1; clearInterval(tick); cancelAnimationFrame(raf); for (const k of [...built.keys()]) drop(k); if (words) { words.removeFromParent(); words.geometry.dispose(); } pool.dispose(); } };
+  return { stats, dispose() { dead = 1; clearInterval(tick); cancelAnimationFrame(raf); for (const k of [...built.keys()]) drop(k); pool.dispose(); } };
 }

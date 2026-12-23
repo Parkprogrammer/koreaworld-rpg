@@ -66,20 +66,30 @@ export function sculpt() {
   return S;
 }
 
-export const CAP = 54000, LOW = 18000; // corners: 18,000 triangles at most, 6,000 on low settings, nearest sites first
-export function naturePool(THREE, scene, wear = m => m) {
-  const BA = THREE.BufferAttribute, geo = new THREE.BufferGeometry(), U = { uNatFill: { value: new THREE.Color(0) }, uNatGlow: { value: 0 } };
-  const at = { position: new BA(new Float32Array(CAP * 3), 3), normal: new BA(new Int8Array(CAP * 4), 4, true), color: new BA(new Uint8Array(CAP * 4), 4, true), aNat: new BA(new Uint8Array(CAP * 4), 4, true) };
+const INK = `float ink = vInk.z > .5 ? texture2D(uNatInk, vInk.xy).r : 1.;
+#ifdef ALPHA_TO_COVERAGE
+if (vInk.z > .5) { diffuseColor.a = smoothstep(.085, .865, ink); if (diffuseColor.a == 0.) discard; }
+#else
+if (ink < .42) discard;
+#endif`;
+export const CAP = 30000, LOW = 15000; // corners: 10,000 triangles at most (20,000 with their shadow), 5,000 on low settings, nearest sites first
+export function naturePool(THREE, scene, wear = m => m, atlas = null) {
+  const BA = THREE.BufferAttribute, geo = new THREE.BufferGeometry(), U = { uNatFill: { value: new THREE.Color(0) }, uNatGlow: { value: 0 }, uNatInk: { value: atlas?.texture || null }, uNatV: { value: 1 } };
+  if (atlas) U.uNatV.value = atlas.vScale;
+  const at = { position: new BA(new Float32Array(CAP * 3), 3), normal: new BA(new Int8Array(CAP * 4), 4, true), color: new BA(new Uint8Array(CAP * 4), 4, true), aNat: new BA(new Uint8Array(CAP * 4), 4, true), aNatUv: new BA(new Uint16Array(CAP * 2), 2, true) };
   for (const k in at) { at[k].usage = THREE.DynamicDrawUsage; geo.setAttribute(k, at[k]); }
   geo.setDrawRange(0, 0); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
   const mat = wear(new THREE.MeshLambertMaterial({ vertexColors: true })), prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     prev?.call(mat, s, r); Object.assign(s.uniforms, U);
-    s.vertexShader = 'attribute vec4 aNat;\nvarying vec2 vNat;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvNat = aNat.xy;');
-    s.fragmentShader = 'varying vec2 vNat;\nuniform vec3 uNatFill;\nuniform float uNatGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vNat.x * min(uNatFill / .17, vec3(1.)) + vNat.y * uNatGlow * 2.2);');
+    s.vertexShader = 'attribute vec4 aNat;\nattribute vec2 aNatUv;\nuniform float uNatV;\nvarying vec2 vNat;\nvarying vec3 vInk;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvNat = aNat.xy;\nvInk = vec3(aNatUv.x, aNatUv.y * uNatV, aNat.z);');
+    s.fragmentShader = 'varying vec2 vNat;\nvarying vec3 vInk;\nuniform sampler2D uNatInk;\nuniform vec3 uNatFill;\nuniform float uNatGlow;\n' + s.fragmentShader
+      .replace('#include <alphatest_fragment>', INK).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vNat.x * min(uNatFill / .17, vec3(1.)) + vNat.y * uNatGlow * 2.2);');
   };
-  const key = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (key ? key() : '') + '|nature-1';
+  const key = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (key ? key() : '') + '|nature-2';
   const mesh = new THREE.Mesh(geo, mat); mesh.name = 'nature-details'; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false;
+  // letters are quads of the same mesh with the glyph sheet of the signs; their edges are smoothed by the multisampled screen where there is one
+  let first = true; mesh.onBeforeRender = r => { if (first) { first = false; if (atlas && r.getContextAttributes?.()?.antialias) { mat.alphaToCoverage = true; mat.needsUpdate = true; } } if (atlas) { atlas.upload?.(r); U.uNatV.value = atlas.vScale; U.uNatInk.value = atlas.texture; } };
   let sig = '';
   return {
     mesh, U, get count() { return geo.drawRange.count; },
@@ -88,7 +98,7 @@ export function naturePool(THREE, scene, wear = m => m) {
       const use = []; let n = 0; for (const p of parts) if (p.g.n && n + p.g.n <= cap) { use.push(p); n += p.g.n; }
       const s = use.map(p => p.id).sort().join(); if (s === sig) return n; sig = s;
       let o = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (const { g } of use) { at.position.array.set(g.p, o * 3); at.normal.array.set(g.v, o * 4); at.color.array.set(g.c, o * 4); at.aNat.array.set(g.k, o * 4); o += g.n; for (let i = 0; i < g.p.length; i++) { const v = g.p[i], j = i % 3; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; } }
+      for (const { g } of use) { at.position.array.set(g.p, o * 3); at.normal.array.set(g.v, o * 4); at.color.array.set(g.c, o * 4); at.aNat.array.set(g.k, o * 4); if (g.u) at.aNatUv.array.set(g.u, o * 2); o += g.n; for (let i = 0; i < g.p.length; i++) { const v = g.p[i], j = i % 3; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; } }
       for (const k in at) { at[k].clearUpdateRanges(); at[k].addUpdateRange(0, o * at[k].itemSize); at[k].needsUpdate = true; }
       geo.setDrawRange(0, o); mesh.visible = o > 0;
       if (o) { geo.boundingSphere.center.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); geo.boundingSphere.radius = hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; if (!mesh.parent) scene.add(mesh); }

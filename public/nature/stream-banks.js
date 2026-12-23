@@ -83,12 +83,13 @@ function* toe(s, env, { far, near }) {
       const e = seed * 40 + k, q = i => hash(e, i, 23); if (q(1) < .06) continue;
       const u = (k + .5) / 19 * LEN, d = .08 + (q(2) - .5) * .2, p = at(u, d), v = at(u + .3, d), top = .24 + (q(3) - .5) * .12, yaw = atan2(-(v[2] - p[2]), v[0] - p[0]) + (q(4) - .5) * .06, c = tint(mix(GREY, TAN, .15), .72 + q(5) * .22), X = .95, Y = .5;
       // the lid runs out into the lawn behind; the water side is the local +z side
-      const B = .05 + d * .05, f = c, g = tint(c, .7), Q = [[-X, -.35, Y], [X, -.35, Y], [X, top, Y], [-X, top, Y], [X, B, -.62], [-X, B, -.62], [X, -.35, -.62], [-X, -.35, -.62]];
+      const B = .05 + d * .05, f = tint(c, .5), g = tint(c, .5), Q = [[-X, -.35, Y], [X, -.35, Y], [X, top, Y], [-X, top, Y], [X, B, -.62], [-X, B, -.62], [X, -.35, -.62], [-X, -.35, -.62]];
       far.at(p[0], p[1], p[2], yaw).quad(Q[0], Q[1], Q[2], Q[3], g).quad(Q[3], Q[2], Q[4], Q[5], f).tri(Q[1], Q[4], Q[2], g).tri(Q[1], Q[6], Q[4], g).tri(Q[0], Q[3], Q[5], g).tri(Q[0], Q[5], Q[7], g);
       // the stones: an uneven mosaic of light and dark faces on the lid and the front, with the wires of the basket over it
       const M = 6, pt = (i, j) => { const o = i > 0 && i < M ? (q(10 + i + j * 7) - .5) * .24 : 0, x = -X + 2 * X * i / M + o; return j < 2 ? [x, (j ? top * .62 : B) + .015 + q(30 + i + j * 7) * .07, j ? (q(50 + i) - .5) * .3 : -.6] : j === 2 ? [x, top + .01 + q(60 + i) * .05, Y * .95] : [x, -.12, Y + .02 + q(64 + i) * .06]; };
       near.at(p[0], p[1], p[2], yaw);
-      for (let i = 0; i < M; i++) for (let j = 0; j < 3; j++) { const a = pt(i, j + 1), b = pt(i + 1, j + 1), e = pt(i + 1, j), h = pt(i, j), t = q(70 + i + j * 7), u = q(100 + i + j * 7), v = tint(mix(GREY, TAN, u), .45 + t * .75), w = tint(mix(TAN, GREY, u), .45 + q(130 + i + j * 7) * .75); (i + j) & 1 ? near.tri(a, b, e, v).tri(a, e, h, w) : near.tri(a, b, h, v).tri(b, e, h, w); }
+      // each stone stands clear of its neighbours, so the dark gaps of the basket show between them
+      for (let i = 0; i < M; i++) for (let j = 0; j < 3; j++) { const C = [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)], m = [0, 1, 2].map(o => (C[0][o] + C[1][o] + C[2][o] + C[3][o]) / 4), k = .78 + q(70 + i + j * 7) * .1, [a, b, e, h] = C.map((v, r) => v.map((o, t) => m[t] + (o - m[t]) * (k - .12 * q(160 + i * 4 + j * 31 + r)) + (t === 1 ? .02 : 0))), v = tint(mix(GREY, TAN, q(100 + i + j * 7) * .6), .78 + q(130 + i + j * 7) * .34); near.quad(a, b, e, h, v); }
       const w = .01, W = [.24, .25, .25], z = top + .03, y = B + .08; near.quad([-X, z, Y + w], [X, z, Y + w], [X, z, Y - w * 2], [-X, z, Y - w * 2], W); for (const x of [-X, 0]) near.quad([x - w, z, Y], [x + w, z, Y], [x + w, y, -.6], [x - w, y, -.6], W);
       if (!(k % 4)) yield;
     }
