@@ -39,6 +39,15 @@ import {
   serializeDemographyState,
   restoreDemographyState,
 } from './demography-live.mjs';
+import {
+  loadSocialProblemsData,
+  initSocialProblemsState,
+  stepSocialProblemsWeek,
+  summarizeSocialProblems,
+  serializeSocialProblemsState,
+  restoreSocialProblemsState,
+} from './social-problems-live.mjs';
+import { advisePolicies as runPolicyAdvisor } from './policy-advisor.mjs';
 
 const DEFAULT_NATION_POLICY = govNation.normNation({});
 
@@ -162,6 +171,7 @@ export function loadDefaultMacroData(root = REPO_ROOT) {
     seoulGov: readJson(path.join(root, 'public/data/gov/seoul-gov.json')),
     koreaGov: readJson(path.join(root, 'public/data/gov/korea-gov.json')),
     demographyData: loadDemographyData(root),
+    socialProblemsData: loadSocialProblemsData(root),
   };
   if (root === REPO_ROOT) cachedDefaultData = data;
   return data;
@@ -309,6 +319,82 @@ function normalizeEconPolicyPatch(current, patch) {
   return out;
 }
 
+const COGNITION_FORBIDDEN_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+function defaultCognition() {
+  return {
+    sampleCount: 0,
+    roleShares: {},
+    norms: {},
+    civicNorms: {},
+    replanRate: 0,
+    replanCountTotal: 0,
+    normSpreadCount: 0,
+  };
+}
+
+function sanitizeUnitMap(rawObj, maxKeys = 16) {
+  const out = {};
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) return out;
+  let count = 0;
+  for (const k of Object.getOwnPropertyNames(rawObj)) {
+    if (count >= maxKeys) break;
+    if (COGNITION_FORBIDDEN_KEYS.has(k)) continue;
+    const cleanKey = String(k).trim().slice(0, 32);
+    if (!cleanKey) continue;
+    const n = Number(rawObj[k]);
+    if (Number.isFinite(n)) {
+      out[cleanKey] = r4(clamp(n, 0, 1));
+      count++;
+    }
+  }
+  return out;
+}
+
+function sanitizeCognition(prev, rawCog) {
+  const base = prev && typeof prev === 'object'
+    ? {
+        sampleCount: Math.max(0, Math.floor(finiteOr(prev.sampleCount, 0))),
+        roleShares: { ...(prev.roleShares || {}) },
+        norms: { ...(prev.norms || {}) },
+        civicNorms: { ...(prev.civicNorms || {}) },
+        replanRate: r4(clamp(finiteOr(prev.replanRate, 0), 0, 1)),
+        replanCountTotal: Math.max(0, Math.floor(finiteOr(prev.replanCountTotal, 0))),
+        normSpreadCount: Math.max(0, Math.floor(finiteOr(prev.normSpreadCount, 0))),
+      }
+    : defaultCognition();
+  if (!rawCog || typeof rawCog !== 'object' || Array.isArray(rawCog)) return base;
+  if (rawCog.sampleCount !== undefined && Number.isFinite(Number(rawCog.sampleCount))) {
+    base.sampleCount = Math.max(0, Math.floor(Number(rawCog.sampleCount)));
+  }
+  if (rawCog.roleShares && typeof rawCog.roleShares === 'object' && !Array.isArray(rawCog.roleShares)) {
+    base.roleShares = sanitizeUnitMap(rawCog.roleShares, 16);
+  }
+  if (rawCog.norms && typeof rawCog.norms === 'object' && !Array.isArray(rawCog.norms)) {
+    base.norms = sanitizeUnitMap(rawCog.norms, 16);
+  }
+  if (rawCog.civicNorms && typeof rawCog.civicNorms === 'object' && !Array.isArray(rawCog.civicNorms)) {
+    base.civicNorms = sanitizeUnitMap(rawCog.civicNorms, 16);
+  }
+  if (rawCog.replanRate !== undefined && Number.isFinite(Number(rawCog.replanRate))) {
+    base.replanRate = r4(clamp(Number(rawCog.replanRate), 0, 1));
+  }
+  if (rawCog.replanCountTotal !== undefined && Number.isFinite(Number(rawCog.replanCountTotal))) {
+    base.replanCountTotal = Math.max(0, Math.floor(Number(rawCog.replanCountTotal)));
+  }
+  if (rawCog.normSpreadCount !== undefined && Number.isFinite(Number(rawCog.normSpreadCount))) {
+    base.normSpreadCount = Math.max(0, Math.floor(Number(rawCog.normSpreadCount)));
+  }
+  return base;
+}
+
 function defaultMicro() {
   return {
     gameDay: 0,
@@ -323,11 +409,20 @@ function defaultMicro() {
       stressRate: 0,
       sampleCount: 0,
     },
+    cognition: defaultCognition(),
   };
 }
 
 function sanitizeMicro(prev, raw) {
-  const base = prev ? { ...prev, activities: { ...prev.activities }, sentiment: { ...prev.sentiment }, hotTiles: prev.hotTiles.slice() } : defaultMicro();
+  const base = prev
+    ? {
+        ...prev,
+        activities: { ...prev.activities },
+        sentiment: { ...prev.sentiment },
+        cognition: sanitizeCognition(prev.cognition, null),
+        hotTiles: prev.hotTiles.slice(),
+      }
+    : defaultMicro();
   if (!raw || typeof raw !== 'object') return base;
   const rawDay = raw.gameDay !== undefined ? raw.gameDay : raw.clock?.day;
   if (rawDay !== undefined && Number.isFinite(Number(rawDay))) {
@@ -385,6 +480,14 @@ function sanitizeMicro(prev, raw) {
     if (s.sampleCount !== undefined && Number.isFinite(Number(s.sampleCount))) {
       base.sentiment.sampleCount = Math.max(0, Math.floor(Number(s.sampleCount)));
     }
+  }
+  const rawCog = (raw.cognition && typeof raw.cognition === 'object' && !Array.isArray(raw.cognition))
+    ? raw.cognition
+    : (raw.sentiment?.cognition && typeof raw.sentiment.cognition === 'object' && !Array.isArray(raw.sentiment.cognition))
+      ? raw.sentiment.cognition
+      : null;
+  if (rawCog) {
+    base.cognition = sanitizeCognition(base.cognition, rawCog);
   }
   return base;
 }
@@ -546,6 +649,7 @@ export class MacroEngine {
     this.seoulGov = data.seoulGov;
     this.koreaGov = data.koreaGov;
     this.demographyData = data.demographyData || loadDemographyData(options.root || REPO_ROOT);
+    this.socialProblemsData = data.socialProblemsData || loadSocialProblemsData(options.root || REPO_ROOT);
 
     this.seed = options.seed ?? DEFAULT_SEED;
     this.week = 0;
@@ -554,6 +658,7 @@ export class MacroEngine {
     this.seoulEconState = econ.initState(this.seoulEcon);
     this.natEconState = econ.initState(this.natEcon);
     this.demographyState = initDemographyState(this.demographyData);
+    this.socialProblemsState = initSocialProblemsState(this.socialProblemsData);
 
     this.seoulPolicy = normalizeSeoulPolicyPatch(govModel.DEFAULT_POLICY, options.seoulPolicy || {});
     this.nationPolicy = govNation.normNation(options.nationPolicy || {});
@@ -1470,6 +1575,15 @@ export class MacroEngine {
       },
       activeShocks: this._activeShocks(),
     });
+    stepSocialProblemsWeek(this.socialProblemsState, {
+      seoulPolicy: this.seoulPolicy,
+      nationPolicy: this.nationPolicy,
+      econPolicy: seoulPol,
+      seoulGovEval: this.seoulGovEval,
+      activeShocks: this._activeShocks(),
+      micro: this.micro,
+      demography: this.getDemographySnapshot(),
+    });
     this._updateOpinion(3);
     this._emitWeeklyNews(prevCityInd, prevNatInd, prevCitySat, prevNatSat, seoulEvents, natEvents);
   }
@@ -1708,6 +1822,7 @@ export class MacroEngine {
       .slice(0, 5);
 
     const demo = this.getDemographySnapshot();
+    const socialSnap = this.getSocialProblemsSnapshot();
     return {
       name: this.seoulGov.city?.name || '서울특별시',
       week: this.week,
@@ -1746,6 +1861,13 @@ export class MacroEngine {
         nationalTfr: demo.nationalTfr,
         age65SharePct: demo.age65SharePct,
         youthRetentionIndex: demo.youthRetentionIndex,
+        estimated: true,
+      },
+      socialProblems: {
+        vulnerabilityIndex: socialSnap.vulnerabilityIndex,
+        emsSurvivalPct: socialSnap.domains.ems.survivalPct,
+        isoSurveyEqRate: socialSnap.domains.lonely.surveyEquivalentIsolationRate,
+        commuteMeanMin: socialSnap.domains.commute.meanMin,
         estimated: true,
       },
       topStressedGu,
@@ -1879,6 +2001,7 @@ export class MacroEngine {
 
     const effEcon = this._effectiveEconPolicy('nation');
     const demo = this.getDemographySnapshot();
+    const socialSnap = this.getSocialProblemsSnapshot();
 
     return {
       gameDay: this.gameDay,
@@ -1900,6 +2023,13 @@ export class MacroEngine {
           age65SharePct: demo.age65SharePct,
           extinctionRiskUnits: demo.extinctionRisk.riskUnits,
           highRiskUnits: demo.extinctionRisk.highRiskUnits,
+        },
+        socialProblems: {
+          vulnerabilityIndex: socialSnap.vulnerabilityIndex,
+          emsSurvivalPct: socialSnap.domains.ems.survivalPct,
+          isoSurveyEqRate: socialSnap.domains.lonely.surveyEquivalentIsolationRate,
+          heatUncovered: socialSnap.domains.heat.uncovered,
+          floodWeakFar: socialSnap.domains.flood.weakFar,
         },
         activePolicies: {
           seoul: {
@@ -1930,6 +2060,10 @@ export class MacroEngine {
     return summarizeDemography(this.demographyState);
   }
 
+  getSocialProblemsSnapshot() {
+    return summarizeSocialProblems(this.socialProblemsState);
+  }
+
   getNews(limit = 20) {
     const n = Math.floor(clamp(finiteOr(limit, 20), 1, MAX_NEWS));
     return this.news.slice(-n).reverse().map(item => ({ ...item }));
@@ -1941,6 +2075,7 @@ export class MacroEngine {
       activities: { ...this.micro.activities },
       hotTiles: this.micro.hotTiles.map(t => ({ ...t })),
       sentiment: { ...this.micro.sentiment },
+      cognition: sanitizeCognition(this.micro.cognition, null),
     };
   }
 
@@ -1954,6 +2089,7 @@ export class MacroEngine {
       city: this.getCitySnapshot(),
       nation: this.getNationSnapshot(),
       demography: this.getDemographySnapshot(),
+      socialProblems: this.getSocialProblemsSnapshot(),
       opinion: {
         support: { ...this.opinion.support },
         mean: { ...this.opinion.mean },
@@ -1991,6 +2127,7 @@ export class MacroEngine {
       seoulEconState: serializeEconState(this.seoulEconState),
       natEconState: serializeEconState(this.natEconState),
       demographyState: serializeDemographyState(this.demographyState),
+      socialProblemsState: serializeSocialProblemsState(this.socialProblemsState),
       seoulPolicy: { ...this.seoulPolicy, share: { ...this.seoulPolicy.share } },
       nationPolicy: { ...this.nationPolicy, share: { ...this.nationPolicy.share } },
       econPolicy: { ...this.econPolicy },
@@ -2115,6 +2252,10 @@ export class MacroEngine {
       ? restoreDemographyState(data.demographyState, this.demographyData)
       : initDemographyState(this.demographyData);
 
+    this.socialProblemsState = data.socialProblemsState
+      ? restoreSocialProblemsState(data.socialProblemsState, this.socialProblemsData)
+      : initSocialProblemsState(this.socialProblemsData);
+
     this._reevaluateGovernance();
     this.opinion = this._summarizeOpinion();
     return true;
@@ -2144,6 +2285,14 @@ export class MacroEngine {
 
   runExperiment(spec = {}) {
     return runCounterfactualExperiment(this, spec);
+  }
+
+  advisePolicy(spec = {}) {
+    return runPolicyAdvisor(this, spec);
+  }
+
+  advisePolicies(spec = {}) {
+    return runPolicyAdvisor(this, spec);
   }
 }
 
@@ -2271,6 +2420,7 @@ export async function serveMacro(engine, options = {}) {
         if (pathname === '/city') return send(res, 200, engine.getCitySnapshot());
         if (pathname === '/nation') return send(res, 200, engine.getNationSnapshot());
         if (pathname === '/demography') return send(res, 200, engine.getDemographySnapshot());
+        if (pathname === '/social-problems') return send(res, 200, engine.getSocialProblemsSnapshot());
         if (pathname === '/directives') return send(res, 200, engine.getDirectives());
         if (pathname === '/calibration') return send(res, 200, engine.getCalibrationState());
         if (pathname === '/news') {
@@ -2337,6 +2487,11 @@ export async function serveMacro(engine, options = {}) {
 
         if (pathname === '/experiment') {
           const out = engine.runExperiment(body);
+          return send(res, out.ok ? 200 : 400, out);
+        }
+
+        if (pathname === '/policy-advise') {
+          const out = engine.advisePolicy(body);
           return send(res, out.ok ? 200 : 400, out);
         }
 

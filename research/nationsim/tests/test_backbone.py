@@ -1665,6 +1665,97 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
 
         asyncio.run(_check_bad_mids())
 
+    def test_social_problems_policy_advise_and_oracle_enrichment(self):
+        # 1. Strict _validate_policy_advise_payload parity checks
+        self.assertIsNone(backbone._validate_policy_advise_payload({}))
+        self.assertIsNone(backbone._validate_policy_advise_payload({"objective": "fertility", "weeks": 12, "maxCandidates": 6}))
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {
+                    "objective": "social_resilience",
+                    "weeks": 8,
+                    "packageIds": ["care_and_resilience"],
+                    "customCandidates": [
+                        {"id": "c1", "policy": {"seoul": {"wfh": 0.3, "share": {"safety": 0.25}}, "nation": {"share": {"welfare": 0.38}}}}
+                    ],
+                }
+            )
+        )
+        bad_payloads = (
+            {"weeks": 0},
+            {"weeks": 27},
+            {"weeks": True},
+            {"maxCandidates": 0},
+            {"maxCandidates": 9},
+            {"objective": "bogus"},
+            {"calibrationMode": "invalid"},
+            {"seed": 10**400},
+            {"shocks": [{"kind": "heatwave"}] * 5},
+            {"packageIds": ["unknown_pkg"]},
+            {"packageIds": []},
+            {"customCandidates": [{"id": "bad", "policy": {"seoul": {"share": {"welfare": 0.3}}}}]},
+            {"customCandidates": [{"id": "bad2", "policy": {"seoul": {"unknownLever": 1}}}]},
+            {"customCandidates": [{"id": "dup", "policy": {}}, {"id": "dup", "policy": {}}]},
+            {"__proto__": {"polluted": 1}},
+        )
+        for bad in bad_payloads:
+            err = backbone._validate_policy_advise_payload(bad)
+            self.assertIsNotNone(err, f"expected validation error for {bad}")
+
+        # 2. Oracle policy objective inference
+        self.assertEqual(backbone._infer_oracle_policy_objective("저출산과 어린이집 대책은?"), "fertility")
+        self.assertEqual(backbone._infer_oracle_policy_objective("물가와 월세 안정 방안"), "inflation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("독거노인 고립 해소 정책"), "isolation")
+        self.assertEqual(backbone._infer_oracle_policy_objective("지방 소멸위험 대응"), "extinction_risk")
+        self.assertEqual(backbone._infer_oracle_policy_objective("폭염 쉼터와 반지하 침수 대책"), "social_resilience")
+        self.assertEqual(backbone._infer_oracle_policy_objective("파레토 최적 정책 비교"), "balanced")
+        self.assertIsNone(backbone._infer_oracle_policy_objective("오늘 날씨가 맑네요"))
+
+        # 3. Live loopback without macro configured: 503 on /api/social-problems & valid /api/policy/advise,
+        #    400 on invalid /api/policy/advise, and graceful 200 on policy /api/oracle even when macro is offline!
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "local",
+            ])
+            base = f"http://{host}:{port}"
+            c_sp, _, r_sp = _http_req(f"{base}/api/social-problems")
+            self.assertEqual(c_sp, 503)
+            self.assertEqual(r_sp["error"], "macro_not_configured")
+
+            c_pa400, _, r_pa400 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"weeks": 999},
+            )
+            self.assertEqual(c_pa400, 400)
+            self.assertEqual(r_pa400["error"], "bad_request")
+
+            c_pa503, _, r_pa503 = _http_req(
+                f"{base}/api/policy/advise",
+                method="POST",
+                body={"objective": "balanced", "weeks": 6},
+            )
+            self.assertEqual(c_pa503, 503)
+            self.assertEqual(r_pa503["error"], "macro_not_configured")
+
+            c_orc, _, r_orc = _http_req(
+                f"{base}/api/oracle",
+                method="POST",
+                body={"prompt": "저출산 정책 대안을 비교해 주세요", "scope": "nation"},
+            )
+            self.assertEqual(c_orc, 200)
+            self.assertTrue(r_orc["ok"])
+            self.assertNotIn("policy_advice", r_orc)
+        finally:
+            close_service(proc)
+
 
 if __name__ == "__main__":
     unittest.main()
