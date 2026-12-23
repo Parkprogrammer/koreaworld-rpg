@@ -71,6 +71,18 @@ assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
   const t = tables(); // every endpoint level is within one step of what was asked
   for (let v = 0; v < 256; v++) { assert.ok(Math.abs(t[v * 4 + 2] - v) <= 1); assert.ok(Math.abs(t[(512 + v) * 4 + 2] - v) <= 1); }
 }
+{ // A city builder keeps no index of the whole city. One of 13,000 road pieces took 16 MB in every builder.
+  const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm');
+  setFlagsFromString('--expose_gc'); const gc = runInNewContext('gc');
+  const { roadWorker, manifest } = await import('../scripts/lib/seoul-road-worker.mjs'), { haloRoadSegs } = await import('../src/streamer.js');
+  const haloRoads = haloRoadSegs(manifest.mapRoads); assert.ok(haloRoads.length > 5e4, 'no road pieces to test with');
+  const build = await roadWorker({ haloRoads }), held = () => { gc(); gc(); return process.memoryUsage().heapUsed / 2 ** 20; };
+  const before = held();
+  for (const [x, z] of [[2, 1], [2, -1], [4, -3], [8, 5]]) assert.ok(build(x, z)?.road, 'a street tile');
+  const more = held() - before;
+  assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
+  console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
+}
 console.log('instanced buffers ok');
 
 const chrome = [process.env.CHROMIUM_PATH, '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find(p => p && existsSync(p));
