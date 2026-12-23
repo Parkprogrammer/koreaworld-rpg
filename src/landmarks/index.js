@@ -1550,6 +1550,7 @@ export function* landmarkSteps({
     e.nearGroup.clear();
     e.detailParts = null;
     e.viewBox = null;
+    e.jets = null;
     if (e.ride) e.carriage = null;
     e.pics = e.laid = null;
     e.fit = null;
@@ -1608,6 +1609,7 @@ export function* landmarkSteps({
             }
           });
           if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene)).catch(console.warn);
+          if (/^(gwanghwamun-(square|statues)|cheonggye-plaza)$/.test(e.id)) await import('./fountains.js').then(M => M.prepareFountains(e, gltf.scene, screenTime)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
@@ -1866,6 +1868,7 @@ export function* landmarkSteps({
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
       if (shown && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
+      if (shown && e.jets) e.jets.mesh.visible = Math.hypot(pos.x - e.x - e.jets.x, pos.z - e.z - e.jets.z) < e.jets.reach;
       if (e.farMesh) {
         e.farMesh.visible = (isFar || wait) && inView;
       }
