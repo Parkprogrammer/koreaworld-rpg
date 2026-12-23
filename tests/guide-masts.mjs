@@ -44,6 +44,13 @@ assert.ok(mesh.geometry.attributes.color.array.every(Number.isFinite));
 
 // A narrow street gets a smaller board.
 assert.ok(kit.postsOf({ ...info(row(0)), sx: .5 })[0].k < 1);
+// A portal keeps its towers and gets the same sheeting on both sides of its two boards, facing outwards.
+signs.update([info(row(50))], []);
+assert.equal(signs.mounted, false);
+const { position: Q, normal: Nn, color: Cc, aSgEm: Em } = host.children[0].geometry.attributes;
+let green = 0;
+for (let i = 0; i < Q.count; i++) if (Cc.getY(i) > .1 && Cc.getX(i) < .1) { green++; assert.equal(Math.sign(Nn.getZ(i)), Math.sign(Q.getZ(i))); assert.ok(Math.abs(Em.getX(i) - .7) < 1e-6); }
+assert.equal(green, 16);
 signs.update([], []);
 assert.equal(signs.mounted, false);
 signs.dispose();
