@@ -47,6 +47,12 @@ window.start = async mode => {
   const level = { value: .2 }, paint = [0, 1].map(i => { const m = new T.MeshStandardNodeMaterial({ roughness: .9 }); m.userData.tint = new T.Color(.1, .1, .5); return m; });
   for (const m of paint) m.colorNode = uniformOf('vec3', m, x => x.userData.tint).n.add(vec3(uniformValue('float', level).n));
   const boards = [0, 1, 2].map(i => box(-1.4 + i * 1.2, 2.6, -8, 1, 1, .2, paint[i > 1 ? 1 : 0])); scene.add(...boards);
+  // A cut-out beside solid things: its shadow has holes, though all shadows are drawn with one material.
+  const holes = new T.DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => [90, 140, 60, (i >> 1) % 2 ^ (i >> 5) % 2 ? 255 : 120]).flat()), 16, 16); holes.needsUpdate = true;
+  const leaf = new T.MeshStandardMaterial({ map: holes, alphaTest: .3, side: T.DoubleSide }), board = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), leaf); board.position.set(3.2, 3.2, -9); board.castShadow = true;
+  // Its lists belong to another shape as well.
+  const twin = new T.BufferGeometry(); for (const k in board.geometry.attributes) twin.setAttribute(k, board.geometry.attributes[k]); twin.setIndex(board.geometry.index);
+  const second = new T.Mesh(twin, leaf); second.position.set(3.2, 5.8, -9); second.castShadow = true; scene.add(board, second);
   const lamp = box(-4, 1.8, -6.7, .5, .5, .5, new T.MeshBasicNodeMaterial()); lamp.material.colorNode = color(1, .8, .5).mul(12); scene.add(lamp);
   // As good as invisible, just above the wet strip. A layer like this must not wipe the mirror behind it.
   const veil = new T.Mesh(new T.PlaneGeometry(12, 5), new T.MeshStandardMaterial({ transparent: true, opacity: .01, depthWrite: false })); veil.rotation.x = -Math.PI / 2; veil.position.set(0, .12, -4); veil.visible = false; scene.add(veil);
@@ -123,7 +129,7 @@ window.start = async mode => {
       scene.add(...got); api.draw(3); scene.remove(...got);
       return Math.max(...got.map(v => __koopPlaces.get(v.name) || 0)); // both have one shader
     },
-    errors, scene, camera, mover, veil, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
+    errors, scene, camera, leaf, twin, second, mover, veil, paint, level, boards, grey, crowd, place, sun, r, T, TIERS,
     use(quality) { globalThis.__game = { env: { quality } }; picture = createPicture(r); picture.setSun(sun); api.picture = picture; return picture.tier; },
     draw(n = 1, each) { for (let i = 0; i < n; i++) { each?.(i); if (!picture.takes(scene, camera)) throw Error('not taken'); picture.render(scene, camera); } },
     async read() { const d = await r.readRenderTargetPixelsAsync(out, 0, 0, W, H); const rows = []; for (let y = 0; y < H; y++) rows.push(d.slice((mode === 'webgpu' ? y : H - 1 - y) * W * 4, ((mode === 'webgpu' ? y : H - 1 - y) + 1) * W * 4)); return rows; },

@@ -100,7 +100,7 @@ try {
       // The eye getting used to a new picture would change it as well.
       if (quality === 'high') await page.evaluate(() => { const e = api.eye = api.picture.chain(api.scene).exposure; e.kept = e.measure; e.measure = () => {}; });
       if (quality === 'high') for (const [what, change] of [['a colour asked from the material', 'api.paint[0].userData.tint.setRGB(.7, .1, .1)'], ['a shared value', 'api.level.value = .5'], ['a plain colour', 'api.grey.color.set(0x5a7a5a)'],
-        ['the sun', 'api.sun.intensity = 2; api.sun.color.set(0xffc080)'], ['a surface seen from inside', 'api.grey.side = 1; api.grey.needsUpdate = true'], ['a surface seen from outside again', 'api.grey.side = 0; api.grey.needsUpdate = true'], ['a swapped shape', 'api.boards[1].geometry = new api.T.BoxGeometry(.5, 1.4, .2)'], ['a moved board', 'api.boards[2].position.y = 3.2']]) {
+        ['the sun', 'api.sun.intensity = 2; api.sun.color.set(0xffc080)'], ['a surface seen from inside', 'api.grey.side = 1; api.grey.needsUpdate = true'], ['a surface seen from outside again', 'api.grey.side = 0; api.grey.needsUpdate = true'], ['a finer cut-out', 'api.leaf.alphaTest = .9'], ['a swapped shape', 'api.boards[1].geometry = new api.T.BoxGeometry(.5, 1.4, .2)'], ['a moved board', 'api.boards[2].position.y = 3.2']]) {
         const before = await shot(tier + '-before');
         // Long enough for the blend over earlier frames to settle: after 10 frames its rest alone came to 0.6.
         await page.evaluate(`${change}; api.draw(24)`);
@@ -109,6 +109,15 @@ try {
         const written = await shot(tier + '-written');
         assert.ok(diff(before, skipped) > .02, `${mode} ${tier}: ${what} did not change the picture`);
         assert.ok(diff(skipped, written) < .6, `${mode} ${tier}: ${what} is late or missing, ${diff(skipped, written)}`);
+      }
+      // A shape thrown away while objects still use it is sent again, one with lists of its own and one that shares them.
+      if (quality === 'high') {
+        await page.evaluate(() => { api.second.visible = false; api.draw(16); });
+        const before = await shot(tier + '-whole');
+        await page.evaluate(() => { api.boards[0].geometry.dispose(); api.twin.dispose(); api.draw(10); });
+        const after = await shot(tier + '-thrown'), off = diff(before, after);
+        assert.ok(off < .6, `${mode} ${tier}: a shape that was thrown away is missing, ${off}`);
+        await page.evaluate(() => { api.second.visible = true; });
       }
       if (quality === 'high') await page.evaluate("api.paint[0].userData.tint.setRGB(.1, .1, .5); api.level.value = .2; api.grey.color.set(0x8a8a8a); api.sun.intensity = 3.2; api.sun.color.set(0xfff3de); api.boards[2].position.y = 2.6; api.eye.measure = api.eye.kept; api.draw(16)");
       // The shortcut of quick.js is in use, and the short list for shadows holds what the whole walk of Three finds.
