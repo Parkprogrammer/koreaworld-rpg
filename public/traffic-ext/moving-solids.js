@@ -2,10 +2,12 @@
 // The world collider (src/streamer.js ChunkCollider) holds buildings and street fixtures, which never move. It asks this registry too
 // (coll.solids), so walking, swimming, the sky suit, the parachute and the aircraft all stop at a hull, and can stand on its deck.
 // A solid is a stack of flat topped convex prisms in metres: outline [side, ahead] seen from above, low and top above its origin.
-// The outlines follow boat-models.js (tests/moving-solids.mjs compares them); rails and masts are left out.
+// The outlines follow boat-models.js (tests/moving-solids.mjs compares them); most rails and masts are left out.
 // Rooms are made of the same prisms: thin walls, and floors with an underside (low) that also stop a jumping head. A part may add
 //   in: true               indoor part (wall, furniture): people are 0.22 m wide against it, so a 0.7 m doorway lets them through
 //   see: true              the walking camera looks past it (bulwarks, rails, seats)
+//   guard: m              stops a walker this much above its top too: nobody steps from it over the side, a jump clears it
+//   room: true            ceiling of a room: the camera of whoever is under it stays in, also at an open door
 //   rise: [z0, y0, z1, y1] sloping top for ramps and stairs, y0 at z0 to y1 at z1; top is the higher of the two
 // b.spots = [{ at: [side, up, ahead], r, icon, name, label, run }] offers an E key action at that place (public/interact/city-interact.js).
 const { abs, hypot, atan2, min, max } = Math;
@@ -17,8 +19,25 @@ const hull = (hw, stern, shoulder, stem, top, tip = 0.1) => {
   const m = shoulder + (stem - shoulder) * 0.6, w = Math.max(0.68, (1 + tip) / 2);
   return { low: -9, top, pts: [[-hw, stern], [hw, stern], [hw, shoulder], [hw * w, m], [hw * tip, stem], [-hw * tip, stem], [-hw * w, m], [-hw, shoulder]] };
 };
+// thin wall along each side of an open or closed line of points, on its inner (left hand) side
+const fence = (pts, th, low, top, more) => pts.slice(1).map((b, i) => {
+  const a = pts[i], l = hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / l * th, nz = (b[0] - a[0]) / l * th;
+  return { low, top, pts: [a, b, [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]], ...more };
+});
+const from = (x0, x1, z0, z1, low, top, more) => ({ low, top, pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], ...more });
+const WALL = { in: true }, THING = { in: true, see: true, guard: 0.55 }, STEP = { in: true, see: true };
 export const SHAPES = {
-  fishingBoat: [hull(1.78, -5.7, 1.2, 5.6, 0.82), box(1.3, -3.7, -0.9, 3.13)],
+  // hull and deck, foredeck, bulwarks and bow rail; wheelhouse with its door at the back (boat-models.js CABIN_DOOR), fittings (boat-cabins.js); deck gear
+  fishingBoat: [
+    hull(1.78, -5.7, 1.2, 5.6, 0.82), { ...hull(1.76, 1.03, 1.3, 5.5, 1.37), low: 0.7, rise: [1.03, 0.82, 1.46, 1.37], see: true },
+    from(1.04, 1.13, -3.6, -1.0, 0.7, 3.05, WALL), from(-1.13, -1.04, -3.6, -1.0, 0.7, 3.05, WALL), from(-1.13, 1.13, -1.09, -1.0, 0.7, 3.05, WALL), from(-1.13, -0.36, -3.62, -3.52, 0.7, 3.05, WALL), from(0.44, 1.13, -3.62, -3.52, 0.7, 3.05, WALL),
+    { ...box(1.32, -3.85, -0.78, 3.13, 3.0), room: true }, { ...box(1.42, -5.5, -3.62, 2.77, 2.72), see: true },
+    from(-1.04, 1.04, -1.6, -1.05, 0.7, 1.7, THING), from(-0.63, -0.21, -2.46, -1.82, 0.7, 1.52, THING), from(0.62, 1.04, -3.5, -2.3, 0.7, 1.27, THING),
+    from(-0.62, 0.62, -0.37, 0.47, 0.7, 1.02, STEP), from(-0.62, 0.62, 0.73, 1.57, 0.7, 1.02, STEP), from(-1.78, -0.88, -0.45, 1.55, 0.7, 1.4, THING), from(0.9, 1.78, -0.57, -0.13, 0.7, 1.62, THING),
+    from(1.11, 1.78, 1.5, 1.9, 0.7, 1.7, THING), from(0.5, 1.78, -5.7, -4.55, 0.7, 1.2, THING), from(-0.09, 0.09, 2.51, 2.69, 1.3, 5.8, THING),
+    // last, so that whoever is squeezed between two things ends up on board
+    ...fence([[-1.78, 1.3], [-1.78, -5.7], [1.78, -5.7], [1.78, 1.3]], 0.1, 0.7, 1.36, THING), ...fence([[1.78, 1.3], [1.16, 3.84], [0.25, 5.5], [-0.25, 5.5], [-1.16, 3.84], [-1.78, 1.3]], 0.1, 0.7, 2.05, THING),
+  ],
   coastalFerry: [hull(5.42, -22.7, 9.5, 22.6, 3.0), box(5.3, -20.4, 13.2, 5.83), box(4.4, -13.4, 11.1, 8.33), box(3.9, 5.6, 11, 10.51), box(1.15, -9.4, -5.3, 11.96)],
   carFerry: [box(5.5, -19.6, 19.6, 1.45), box(3, -23.4, 23.4, 1.44, -9, -1.85), box(1.75, -6.6, 6.6, 6.2, -9, 3.9), box(1.85, -2.9, 2.9, 7.97, -9, 3.9)],
   riverBus: [hull(4.86, -16, 13, 17.4, 1.59, 0.7), hull(4.6, -13.4, 6.5, 11.2, 4.44, 0.5), box(2.6, 1.3, 7.4, 6.13)],
@@ -56,7 +75,9 @@ export function createSolids() {
     list,
     add(parts) {
       let reach = 0; for (const p of parts) for (const q of p.pts) reach = Math.max(reach, hypot(...q));
-      const b = { parts, reach, on: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, ahead: 0, side: 0, spots: null };
+      // rooms have hundreds of parts: a box round each one, [side, side, ahead, ahead], settles most questions
+      const near = new Float32Array(parts.length * 4); parts.forEach((p, i) => { const X = p.pts.map(q => q[0]), Z = p.pts.map(q => q[1]); near.set([min(...X) - .01, max(...X) + .01, min(...Z) - .01, max(...Z) + .01], i * 4); });
+      const b = { parts, near, reach, on: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, ahead: 0, side: 0, spots: null };
       list.push(b); return b;
     },
     remove(b) { const i = list.indexOf(b); if (i >= 0) list.splice(i, 1); },
@@ -90,7 +111,7 @@ export function createSolids() {
       if (abs(dx) > b.reach || abs(dz) > b.reach) return best;
       const a = dx * b.fx + dz * b.fz, s = dx * b.fz - dz * b.fx;
       const y0 = b.y + a * b.ahead + s * b.side;
-      for (const p of b.parts) { if (p.air || y0 + p.top <= best) continue; const y = y0 + topAt(p, a); if (y > best && y <= limit && inside(p.pts, s, a)) best = y; }
+      for (let i = 0, N = b.near, L = b.parts; i < L.length; i++) { const e = 4 * i; if (s < N[e] || s > N[e + 1] || a < N[e + 2] || a > N[e + 3]) continue; const p = L[i]; if (p.air || y0 + p.top <= best) continue; const y = y0 + topAt(p, a); if (y > best && y <= limit && inside(p.pts, s, a)) best = y; }
       return best;
     },
     /** Lowest underside (ceiling, upper deck) over (x, z) between the heights y0 and y1, else Infinity */
@@ -112,6 +133,10 @@ export function createSolids() {
         const y = p.y - b.y - a * b.ahead - s * b.side, dyl = dy - da * b.ahead - ds * b.side;
         part: for (const q of b.parts) {
           if (q.see) continue;
+          if (q.room && y < q.low && y > q.low - 3 && inside(q.pts, s, a)) for (let i = 0, j = q.pts.length - 1; i < q.pts.length; j = i++) {
+            const ex = q.pts[i][0] - q.pts[j][0], ez = q.pts[i][1] - q.pts[j][1], v = ds * ez - da * ex;
+            if (v > 1e-9) clear = min(clear, ((a - q.pts[j][1]) * ex - (s - q.pts[j][0]) * ez) / v);
+          }
           let t0 = 0, t1 = clear;
           // cut the line by one face: v is how far outside it starts, dv how fast that grows
           const cut = (v, dv) => { if (abs(dv) < 1e-9) return v <= 0; const t = -v / dv; if (dv < 0) t0 = max(t0, t); else t1 = min(t1, t); return t0 < t1; };
@@ -137,10 +162,12 @@ export function createSolids() {
       let any = null;
       for (const b of list) {
         if (!b.on || abs(p.x - b.x) > b.reach + r || abs(p.z - b.z) > b.reach + r) continue;
-        for (const q of b.parts) {
-          const ox = p.x - b.x, oz = p.z - b.z, a = ox * b.fx + oz * b.fz, up = b.y + a * b.ahead + (ox * b.fz - oz * b.fx) * b.side, top = up + topAt(q, a);
-          if (y > top || y < up + q.low || !q.air && fromY > y && fromY >= top) continue;
-          if (!exit(q.pts, ox * b.fz - oz * b.fx, a, q.in ? min(r, SLIM) : r)) continue;
+        for (let i = 0, N = b.near, L = b.parts; i < L.length; i++) {
+          const ox = p.x - b.x, oz = p.z - b.z, a = ox * b.fx + oz * b.fz, s = ox * b.fz - oz * b.fx, e = 4 * i;
+          if (s < N[e] - r || s > N[e + 1] + r || a < N[e + 2] - r || a > N[e + 3] + r) continue;
+          const q = L[i], up = b.y + a * b.ahead + s * b.side, top = up + topAt(q, a);
+          if (y > top + (q.guard || 0) || y < up + q.low || !q.air && fromY > y && fromY >= top) continue;
+          if (!exit(q.pts, s, a, q.in ? min(r, SLIM) : r)) continue;
           const nx = hit.nx * b.fz + hit.nz * b.fx, nz = -hit.nx * b.fx + hit.nz * b.fz, d = hit.depth + 0.01;
           p.x += nx * d; p.z += nz * d; out.nx = nx; out.nz = nz; out.b = b; any = out;
         }

@@ -149,6 +149,8 @@ export function createWalkCamera(coll, getPerson) {
   const show = () => { if (hid) hid.visible = true; hid = null; };
   const watch = () => { if (!hid) return; if (performance.now() - seen > 200) show(); else requestAnimationFrame(watch); };
   return function fit(eye, p, dt, stops) {
+    // under a low ceiling on board: main.js then draws walls closer than usual
+    if (coll.solids) coll.solids.tight = coll.solids.ceil(p.x, p.z, p.y, p.y + 1.6) < Infinity;
     const dx = eye.x - p.x, dy = eye.y - p.y, dz = eye.z - p.z;
     const d = sqrt(dx * dx + dy * dy + dz * dz);
     if (!(d > .4)) return;

@@ -3,6 +3,7 @@
 // Run: node tests/moving-solids.mjs
 import assert from 'node:assert/strict';
 import * as M from '../public/traffic-ext/boat-models.js';
+import { fishingCabin, HELM } from '../public/traffic-ext/boat-cabins.js';
 import { SHAPES, createSolids, solidsOf } from '../public/traffic-ext/moving-solids.js';
 import { ChunkCollider } from '../src/streamer.js';
 import { DECK_Y } from '../public/traffic-ext/ferries.js';
@@ -10,7 +11,7 @@ import { DECK_Y } from '../public/traffic-ext/ferries.js';
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} vs ${b}`);
 const inside = (pts, x, z, pad) => pts.every(([x1, z1], i) => { const [x0, z0] = pts.at(i - 1), ex = x1 - x0, ez = z1 - z0; return ((x - x0) * ez - (z - z0) * ex) / Math.hypot(ex, ez) <= pad; });
 for (const name of ['fishingBoat', 'coastalFerry', 'carFerry', 'riverBus', 'riverCruiser']) {
-  const G = M[name](1), P = []; for (let i = 0; i < G.p.length; i += 3) P.push(G.p.slice(i, i + 3));
+  const G = M[name](name === 'fishingBoat' ? 0 : 1), P = [], add = p => { for (let i = 0; i < p.length; i += 3) P.push(p.slice(i, i + 3)); }; add(G.p); if (name === 'fishingBoat') add(fishingCabin().p);
   const parts = SHAPES[name], all = parts.flatMap(p => p.pts);
   for (const [k, q] of [[0, 0], [2, 1]]) for (const f of [Math.min, Math.max]) near(f(...all.map(p => p[q])), f(...P.map(p => p[k])), .45, `${name} axis ${k}`);
   // 수면 위 모든 꼭짓점이 어느 층의 윤곽 안(0.75 m 여유)이고, 층마다 그 높이에 실제 면이 있다
@@ -75,5 +76,14 @@ ferry.on = false; assert.equal(coll.surfaceAt(400, 0, 9, 1.6), new ChunkCollider
   const e = { x: 0, y: 2.6, z: 0 }; near(S.sight(e, 0, 0, 8), 1.92 / 8, 1e-9, 'front wall'); near(S.sight(e, 0, 6, 0), .1, 1e-9, 'roof'); assert.equal(S.sight(e, 0, 0, -1.8), 1); assert.equal(S.sight({ x: 2.4, y: 1.4, z: 5 }, 9, 0, 0), 1, 'over the bulwark'); assert.ok(S.sight({ x: 0, y: 2, z: 14 }, 0, -1.4, -8) < .8, 'the hull');
   // 다른 배가 카메라를 옮긴 뒤 움직이면 카메라도 함께 간다
   P.x = 0; P.y = 1; P.z = 0; const cam = globalThis.__game.camera.position; cam.x = 0; cam.y = 9; cam.z = 5; S.move(b, 1, .1, 2, 0, 1); near(cam.x, 1, 1e-9, 'camera x'); near(cam.y, 9.1, 1e-9, 'camera y'); near(cam.z, 7, 1e-9, 'camera z');
+}
+{ // 어선: 키 옆에서 문으로 나가 옆 갑판을 지나 뱃머리까지, 다시 조타실로 걸어서 다닌다. 뛰지 않으면 물에 빠지지 않는다
+  const c3 = new ChunkCollider(); globalThis.__game = { streamer: { collider: c3 } }; const S = solidsOf(), b = S.add(SHAPES.fishingBoat), P = { x: 0, y: 0, z: 0 }; S.move(b, 0, 0, 0, 0, 1); S.place(b, HELM.stand, P);
+  const go = (x, z, v = 1.4) => { for (let i = 0; i < 400; i++) { const d = Math.hypot(x - P.x, z - P.z); if (d < .12) return; const k = Math.min(d, v / 30) / d; P.x += (x - P.x) * k; P.z += (z - P.z) * k; c3.push(P, .35, P.y + .5); P.y = c3.surfaceAt(P.x, P.z, P.y, 1.2); } assert.fail(`stuck at ${P.x.toFixed(2)} ${P.y.toFixed(2)} ${P.z.toFixed(2)} on the way to ${x} ${z}`); };
+  assert.ok(Math.abs(P.y - .82) < .01); near(c3.roadCeilAt(P.x, P.z, P.y, P.y + 3), 3, .01, 'wheelhouse roof'); { const e = { x: .04, y: 2.3, z: -2.6 }; near(S.sight(e, 0, 2, -8), 1.25 / 8, 1e-6, 'the camera stays in the room behind an open door'); assert.equal(S.sight({ ...e, z: -4.2 }, 0, 2, -8), 1, 'and swings free under the awning'); }
+  const route = [[.04, -2.6], [.04, -4.2], [-1.4, -4.1], [-1.4, -.75], [0, -.7], [0, 1.9], [.6, 2.6], [0, 3.6]];
+  for (const q of route) go(...q); assert.ok(P.y > 1.3, 'on the foredeck ' + P.y); for (const q of [...route].reverse()) go(...q); go(HELM.stand[0], HELM.stand[2]); assert.ok(Math.abs(P.y - .82) < .01, 'back in the wheelhouse');
+  let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0, a = 0; i < 40000; i++) { if (i % 15 === 0) a = rnd() * 6.283; const v = 5 / 30; P.x += Math.sin(a) * v; P.z += Math.cos(a) * v; c3.push(P, .35, P.y + .5); P.y = Math.max(0, c3.surfaceAt(P.x, P.z, P.y, 1.2)); assert.ok(P.y > .8 && P.y < 2.1, `aboard ${P.x} ${P.y} ${P.z}`); }
 }
 console.log('moving solids: outlines, push, decks, carry and flight OK');
