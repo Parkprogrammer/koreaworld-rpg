@@ -1,4 +1,5 @@
 // Bukchon uses the original Seoul rows as sign and era anchors. Only the near and mid building meshes are replaced.
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
@@ -63,4 +64,5 @@ for (const [key, mask] of Object.entries(WORKER_TABLES[19])) {
   total += indices.length;
 }
 assert.equal(total, listed.length);
+execFileSync(process.execPath, ['scripts/bukchon/clear-gates.mjs', '--check'], { stdio: 'inherit' }); // no old street prop gate in front of a new house
 console.log(`[PASS] Bukchon hanok, four models, ${total} matched buildings, ${centers.length} collision surfaces`);
