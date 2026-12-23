@@ -278,7 +278,7 @@ export function boatMaterial(THREE) {
     s.vertexShader = 'attribute vec2 surf;\nvarying vec2 vSurf;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;');
     s.fragmentShader = 'uniform float boatLit;\nvarying vec2 vSurf;\n' + s.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.x;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * max(vSurf.y, 0.0) * boatLit;\nif (vSurf.y < 0.0) totalEmissiveRadiance -= diffuseColor.rgb * vSurf.y * (1.0 - 0.35 * boatLit);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.76, 0.44) * max(vSurf.y, 0.0) * boatLit;\nif (vSurf.y < 0.0) totalEmissiveRadiance -= diffuseColor.rgb * vSurf.y * mix(vec3(1.0), vec3(2.3, 2.0, 1.6), boatLit);')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vSurf.y < 0.0) { reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; }');
   };
   mat.customProgramCacheKey = () => 'boat-surf';

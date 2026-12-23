@@ -7,7 +7,7 @@
 //   riverBus      Han river commuter catamaran, 33.6 x 9.8 m
 //   riverCruiser  Han river sightseeing boat with two saloon decks and an open top, 48 x 13.6 m
 import {
-  kit, smooth, poly, grid, block, tube, sweep, lathe, hull, deckIn, plan, walls, cap, slab, pane, sheet, mullion, spans, windows, door, rail, edge,
+  kit, openKit, smooth, poly, grid, block, tube, sweep, lathe, hull, deckIn, plan, walls, cap, slab, pane, sheet, mullion, spans, windows, door, rail, edge,
   bollard, buoy, tyre, raft, radar, dome, lamp, stair, PAINT, DECK, STEEL, RUBBER, CABIN, LAMP,
 } from './boat-geometry.js';
 const { sin, cos, PI, max, min } = Math;
@@ -89,8 +89,9 @@ export function fishingBoat(level = 0, open = false) {
   G.on = { H, top, house: up }; return G;
 }
 
-export function coastalFerry(level = 0) {
-  const G = kit(level), lod = G.lod, NV = [0.035, 0.11, 0.3], BL = [0.05, 0.2, 0.46], TD = [0.16, 0.3, 0.27], yd = 3.0;
+// open: leave the house walls, windows and doors to ./coastal-ferry-cabin.js, which builds them with real openings and rooms behind
+export function coastalFerry(level = 0, open = false) {
+  const G = kit(level), h = open ? openKit(level) : G, lod = G.lod, NV = [0.035, 0.11, 0.3], BL = [0.05, 0.2, 0.46], TD = [0.16, 0.3, 0.27], yd = 3.0;
   const top = t => 3.25 + 1.75 * smooth(0.66, 1, t);
   const o = { z0: y => -22.4 - 0.55 * clamp(y / 3.2, 0, 1), z1: y => 19.6 + 3.3 * clamp((y + 0.7) / 5.7, 0, 1) ** 1.1, half: t => 5.42 * (0.93 + 0.07 * smooth(0, 0.22, t)) * bow(t, 0.68, 0.72) + 0.03, keel: t => -0.9 + 0.5 * smooth(0.2, 0, t), top, vee: t => 0.9 * smooth(0.7, 1, t), wl: 0.25, bot: [[0.36, 0.04, 0.035], PAINT], bands: [[0.05, [W, PAINT]], [0.48, [NV, PAINT]], [0.54, [[0.1, 0.42, 0.68], PAINT]], [1, [W, PAINT]]] };
   const H = hull(G, o); deckIn(G, H, o, yd, { th: 0.12, deck: [TD, DECK], inner: [OFF, PAINT], cap: [W, PAINT], capW: 0.22, capH: 0.08 });
@@ -109,27 +110,27 @@ export function coastalFerry(level = 0) {
   }
   for (const s of [1, -1]) rail(G, H.line(t => top(t) + 0.08, s, -0.06, 0.76, 0.97, 12), 0.6, W, { bars: 2, step: 1.1 });
   // saloon deck: full width house, big windows, doors, side passage
-  const A1 = plan(G, 4.55, -17.2, 13.3, 0.5, 1.5), B1 = plan(G, 4.55, -17.2, 12.8, 0.5, 1.5), w1 = walls(G, A1, yd, B1, 5.62, W);
-  for (const s of ['N', 'P']) windows(G, w1, s, 17, 3.95, 4.95, { pad: 1.7, gap: 0.42, r: 0.16, skip: k => k === (s === 'P' ? 12 : 4) }); door(G, w1, 'P', 19.77, yd, { w: 0.95 }); door(G, w1, 'N', 7.77, yd, { w: 0.95 });
-  windows(G, w1, 'F', 5, 3.95, 4.95, { pad: 0.05, gap: 0.3, r: 0.16 }); windows(G, w1, 'B', 2, 3.95, 4.9, { pad: 0.5, gap: 4.6 }); door(G, w1, 'B', 2.7, yd, { w: 1.0 }); door(G, w1, 'B', 4.4, yd, { w: 1.0 });
+  const A1 = plan(G, 4.55, -17.2, 13.3, 0.5, 1.5), B1 = plan(G, 4.55, -17.2, 12.8, 0.5, 1.5), w1 = walls(h, A1, yd, B1, 5.62, W);
+  for (const s of ['N', 'P']) windows(h, w1, s, 17, 3.95, 4.95, { pad: 1.7, gap: 0.42, r: 0.16, skip: k => k === (s === 'P' ? 12 : 4) }); door(h, w1, 'P', 19.77, yd, { w: 0.95 }); door(h, w1, 'N', 7.77, yd, { w: 0.95 });
+  windows(h, w1, 'F', 5, 3.95, 4.95, { pad: 0.05, gap: 0.3, r: 0.16, skip: k => k === 4 }); door(h, w1, 'F', 5.0, yd, { w: 0.9 }); windows(h, w1, 'B', 2, 3.95, 4.9, { pad: 0.5, gap: 4.6 }); door(h, w1, 'B', 2.7, yd, { w: 1.0 }); door(h, w1, 'B', 4.4, yd, { w: 1.0 });
   // promenade deck overhangs to the ship's side on stanchions
   const D2 = plan(G, 5.35, -20.4, 13.3, 0.6, 2.4); slab(G, D2, 5.62, 0.2, W, PAINT, OFF); cap(G, plan(G, 5.2, -20.25, 13.15, 0.5, 2.3), 5.832, TD, DECK);
   const q = D2.length / 4;
   if (!lod) for (const s of [1, -1]) for (let z = -20; z < 10; z += 2.5) tube(G, [[s * 5.2, 3.3, z], [s * 5.2, 5.64, z]], 0.05, W, PAINT);
   rail(G, edge(D2, 5.83, 0, 4 * q, 0.14), 1.08, W, { step: 1.4, bars: 4 });
   // upper saloon
-  const w2 = walls(G, plan(G, 3.95, -10.5, 10.9, 0.5, 1.4), 5.8, plan(G, 3.95, -10.5, 10.3, 0.5, 1.4), 8.15, W);
-  for (const s of ['N', 'P']) windows(G, w2, s, 11, 6.65, 7.62, { pad: 0.9, gap: 0.42, r: 0.16, skip: k => k === (s === 'P' ? 9 : 1) }); for (const s of ['N', 'P']) door(G, w2, s, s === 'P' ? 15.86 : 2.69, 5.83, { w: 0.95 });
-  const half = lod ? 1 : 3; pane(G, w2, spans(w2).F[0] - half, spans(w2).F[1] + half, 6.65, 7.62); if (!lod) for (let k = 1; k < 6; k++) mullion(G, w2, spans(w2).F[0] + k / 6, 6.6, 7.67, 0.12, W);
-  windows(G, w2, 'B', 2, 6.65, 7.55, { pad: 0.5, gap: 3.4 }); door(G, w2, 'B', 2.95, 5.83, { w: 1.0 });
+  const w2 = walls(h, plan(G, 3.95, -10.5, 10.9, 0.5, 1.4), 5.8, plan(G, 3.95, -10.5, 10.3, 0.5, 1.4), 8.15, W);
+  for (const s of ['N', 'P']) windows(h, w2, s, 11, 6.65, 7.62, { pad: 0.9, gap: 0.42, r: 0.16, skip: k => k === (s === 'P' ? 9 : 1) }); for (const s of ['N', 'P']) door(h, w2, s, s === 'P' ? 15.86 : 2.69, 5.83, { w: 0.95 });
+  const half = lod ? 1 : 3; pane(h, w2, spans(w2).F[0] - half, spans(w2).F[1] + half, 6.65, 7.62); if (!lod) for (let k = 1; k < 6; k++) mullion(h, w2, spans(w2).F[0] + k / 6, 6.6, 7.67, 0.12, W);
+  windows(h, w2, 'B', 2, 6.65, 7.55, { pad: 0.5, gap: 3.4 }); door(h, w2, 'B', 2.95, 5.83, { w: 1.0 });
   if (!lod) for (const s of [1, -1]) { const X = s * 4.58; sweep(G, [[X, 3.32, -16.6], [X, 3.32, 11.5]], 0.05, 0.12, BL); }
   // sun deck, bridge
   const D3 = plan(G, 4.45, -13.4, 11.2, 0.6, 2.0); slab(G, D3, 8.15, 0.18, W, PAINT, OFF); cap(G, plan(G, 4.3, -13.25, 11.05, 0.5, 1.9), 8.342, TD, DECK);
   if (!lod) for (const s of [1, -1]) for (const z of [-13.1, -11.6]) tube(G, [[s * 4.2, 5.8, z], [s * 4.2, 8.17, z]], 0.05, W, PAINT);
   rail(G, edge(D3, 8.33, 2 * q - 1, 4 * q - 1, 0.14).filter((p, i, a) => p[2] < 6.2 || i === 0 || i === a.length - 1).map(p => [p[0], p[1], min(p[2], 6.2)]), 1.08, W, { step: 1.4, bars: 4 });
-  const bA = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bM = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bB = plan(G, 3.75, 5.9, 10.75, 0.4, 1.1), b0 = walls(G, bA, 8.32, bM, 9.15, W), b1 = walls(G, bM, 9.15, bB, 10.35, W), bs = spans(b1);
-  pane(G, b1, bs.F[0] - (lod ? 1.9 : 5.9), bs.F[1] + (lod ? 1.9 : 5.9), 9.25, 10.12); if (!lod) for (let k = 0; k < 7; k++) mullion(G, b1, bs.F[0] + k / 6, 9.2, 10.17, 0.1, W);
-  for (const s of ['N', 'P']) windows(G, b1, s, 3, 9.25, 10.12, { pad: 0.12, gap: 0.14 }); door(G, b0, 'B', 1.2, 8.32, { h: 0.8, port: false }); windows(G, b1, 'B', 3, 9.25, 10.05, { pad: 0.4, gap: 0.6 });
+  const bA = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bM = plan(G, 3.7, 5.9, 10.3, 0.4, 1.0), bB = plan(G, 3.75, 5.9, 10.75, 0.4, 1.1), b0 = walls(h, bA, 8.32, bM, 9.15, W), b1 = walls(h, bM, 9.15, bB, 10.35, W), bs = spans(b1);
+  pane(h, b1, bs.F[0] - (lod ? 1.9 : 5.9), bs.F[1] + (lod ? 1.9 : 5.9), 9.25, 10.12); if (!lod) for (let k = 0; k < 7; k++) mullion(h, b1, bs.F[0] + k / 6, 9.2, 10.17, 0.1, W);
+  for (const s of ['N', 'P']) windows(h, b1, s, 3, 9.25, 10.12, { pad: 0.12, gap: 0.14 }); door(h, b0, 'B', 1.2, 8.32, { h: 0.8, port: false }); windows(h, b1, 'B', 3, 9.25, 10.05, { pad: 0.4, gap: 0.6 });
   // bridge wings
   for (const s of [1, -1]) { block(G, s * 4.45, 8.33, 9.0, 1.6, 0.85, 1.7, W); if (!lod) { block(G, s * 4.45, 9.18, 9.0, 1.45, 0.02, 1.55, TD, DECK); rail(G, [[s * 3.8, 9.18, 9.8], [s * 5.2, 9.18, 9.8], [s * 5.2, 9.18, 8.2], [s * 3.8, 9.18, 8.2]], 0.5, W, { bars: 2, step: 0.8 }); lamp(G, s * 5.3, 9.2, 9.5, s > 0 ? RED : GRN, 0.1); } }
   slab(G, plan(G, 4.0, 5.55, 11.2, 0.5, 1.3), 10.35, 0.16, W, PAINT, OFF);
@@ -159,7 +160,7 @@ export function coastalFerry(level = 0) {
   }
   // stern: closed ramp door with ribs, ensign staff
   if (!lod) { block(G, 0, 0.9, -22.85, 4.4, 2.3, 0.14, OFF); for (let k = -2; k <= 2; k++) block(G, k * 0.95, 0.95, -22.95, 0.12, 2.2, 0.1, W); for (const s of [1, -1]) lathe(G, [s * 2.4, 3.1, -22.7], [[0.16, -0.2], [0.16, 0.2]], GR, STEEL, { axis: 'x' }); tube(G, [[0, 3.3, -22.8], [0, 5.3, -23.2]], 0.035, W); }
-  G.on = { H, top, w1, w2, bridge: b1 }; return G;
+  G.on = { H, top, w1, w2, bridge: b1, b0, h }; return G;
 }
 
 export function carFerry(level = 0) {

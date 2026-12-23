@@ -44,6 +44,8 @@ export const SHAPES = {
   riverCruiser: [hull(6.8, -23.8, 10.5, 23.8, 1.75), hull(6.5, -21.6, 9.5, 15.5, 4.8, 0.4), hull(5.6, -16.6, 6, 11.3, 7.43, 0.4), box(2.75, 3.2, 8.9, 9.48)],
   helicopter: [{ ...box(1.2, -7.6, 2.7, 3.3, 0), air: true }],
 };
+// where people come aboard, both sides alike: side, ahead, top of the coaming above the water, width (m). The deck inside is at 3.0 m
+SHAPES.coastalFerry.doors = [{ x: 5.42, z: 3.55, y: 3.33, w: 1.6 }];
 
 const topAt = (q, a) => { if (!q.rise) return q.top; const [z0, y0, z1, y1] = q.rise; return y0 + (y1 - y0) * max(0, min(1, (a - z0) / (z1 - z0))); };
 
