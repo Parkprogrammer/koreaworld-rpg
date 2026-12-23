@@ -25213,23 +25213,35 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-4.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-4.glb",
-      "sha256": "34fa08c535a2df84df4865906a96233f0c1cca4e97b1069e6a782bf06e97bb4d",
-      "bytes": 496164,
+      "sha256": "77e775bb6b4acf65ea0f3e0f129db42f9a3663f244af8d14cbd9fbd45c832b37",
+      "bytes": 1321112,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5410,
-      "matchedBits": 4822,
-      "matchRate": 0.891312,
-      "zScore": 57.5642,
-      "tris": 41483,
+      "geomBits": 14788,
+      "matchedBits": 13183,
+      "matchRate": 0.891466,
+      "zScore": 95.2092,
+      "tris": 107826,
       "quantTransforms": [
         {
           "s": [
-            0.01429002933170682,
-            0.01429002933170682,
-            0.01429002933170682
+            0.014397236540220914,
+            0.014397236540220914,
+            0.014397236540220914
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.014396189053398286,
+            0.014396189053398286,
+            0.014396189053398286
           ],
           "t": [
             0,
