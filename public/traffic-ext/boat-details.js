@@ -126,8 +126,9 @@ export function coastalFerry(open = false) {
   return G;
 }
 
-export function carFerry() {
-  const G = M.carFerry(2), { bridge } = G.on, S = spans(bridge), hw = z => 5.5 - 0.7 * max(0, min(1, (abs(z) - 13.5) / 6.1)) ** 2.2, c = 3.9;
+/** ramps: false leaves the ramp leaves and their gear out, as in boat-models.js */
+export function carFerry(ramps = true) {
+  const G = M.carFerry(2, ramps), { bridge } = G.on, S = spans(bridge), hw = z => 5.5 - 0.7 * max(0, min(1, (abs(z) - 13.5) / 6.1)) ** 2.2, c = 3.9;
   both(s => {
     // plate seams, ribs under the rubbing strake, draught marks, load line bar
     for (const z of steps(-17, 17, 3.4)) tube(G, [[s * (hw(z) + 0.004), 0.16, z], [s * (hw(z) + 0.004), 0.74, z]], 0.013, [0.06, 0.16, 0.38], PAINT, 3); tube(G, steps(-13.5, 13.5, 3).map(z => [s * 5.504, 0.45, z]), 0.013, [0.06, 0.16, 0.38], PAINT, 3);
@@ -144,10 +145,10 @@ export function carFerry() {
   for (const k of [1, -1]) {
     // ramp: hinge lugs, side curbs' gussets, wire from the post to the ramp, sheaves, hydraulic hose
     for (const x of [-4.3, -2.7, -1.0, 0.6]) block(G, x, 1.05, k * 18.62, 0.14, 0.32, 0.34, GR, STEEL);
-    for (const x of [-4.95, 1.25]) for (const z of [19.4, 20.4, 21.4, 22.4]) block(G, x < 0 ? x - 0.14 : x + 0.14, 1.16, k * z, 0.1, 0.5, 0.08, [0.05, 0.15, 0.34]);
+    if (ramps) for (const x of [-4.95, 1.25]) for (const z of [19.4, 20.4, 21.4, 22.4]) block(G, x < 0 ? x - 0.14 : x + 0.14, 1.16, k * z, 0.1, 0.5, 0.08, [0.05, 0.15, 0.34]);
     for (const x of [-5.22, 1.55]) {
       const X = x < 0 ? -4.95 : 1.25, Z = k * 17.9; lathe(G, [X, 4.42, Z + k * 0.27], [[0.17, -0.05], [0.13, -0.02], [0.13, 0.02], [0.17, 0.05]], GR, STEEL, { axis: 'x', n: 10 });
-      tube(G, [[X, 4.3, Z + k * 0.45], [X, 1.8, Z + k * 4.3]], 0.014, K, STEEL, 4); tube(G, [[x, 3.2, Z + k * 0.23], [x * 0.98, 3.0, Z + k * 0.55], [X, 3.5, Z + k * 1.35]], 0.02, K, RUBBER, 4); if (x > 0) ladder(G, 1.55, 1.5, 4.5, Z, -k, 0, 0.26);
+      if (ramps) tube(G, [[X, 4.3, Z + k * 0.45], [X, 1.8, Z + k * 4.3]], 0.014, K, STEEL, 4); if (x > 0) ladder(G, 1.55, 1.5, 4.5, Z, -k, 0, 0.26);
     }
   }
   // tower: lamps, pipes, louvre frame, wipers, gutters, loudhailers, search lights, aerials, name-board blanks
@@ -157,7 +158,7 @@ export function carFerry() {
   horn(G, c - 0.5, 7.97, 1.9); whip(G, c + 1.5, 7.97, 1.2, 2.4, 0.05); whip(G, c - 1.5, 7.97, -1.2, 2.1, -0.05); ladder(G, c, 8.0, 9.8, 0.02, -1, 0, 0.3); both(s => tube(G, [[c + s * 0.6, 9.88, 0], [c + s * 1.2, 7.98, 0.4]], 0.008, OFF, DECK, 3));
   both(s => { const X = c + s * 1.46; tube(G, [[X, 5.75, -4.5], [X, 5.75, 4.5]], 0.022, OFF, PAINT, 4); });
   // raft lashings and the lids of the deck lockers
-  for (const z of [12.5, -12.5]) for (const k of [-0.45, 0.45]) block(G, 4.1, 1.8, z + k, 0.04, 0.16, 0.08, ST, STEEL);
+  for (const z of [12.5, -15]) for (const k of [-0.45, 0.45]) block(G, 4.1, 1.8, z + k, 0.04, 0.16, 0.08, ST, STEEL);
   return G;
 }
 
