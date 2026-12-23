@@ -2,7 +2,7 @@
 // 오프라인 시민 시뮬레이션(곡선 굽기 도구): 결정성, 메모리(시민당 바이트), 생성/질의 비용, 일과 불변식, 시간대별 타당성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY } from '../scripts/lib/citizen-sim.mjs';
+import { decodeCapacity, createPopulation, daySchedule, stateAt, queryLocal, cityStats, ACT, ROLE, NO_CHUNK, setWeekendDow, SUN_RATIO, setLeave, onLeave, LEAVE_DAY, setShopOff, shopOff, SHOP_OFF } from '../scripts/lib/citizen-sim.mjs';
 import { createCitizenDensity, crowdMix } from '../public/npc/citizen-density.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -163,3 +163,17 @@ console.log(`[PASS] citizen density: downtown lunch ${lunch.toFixed(0)} outdoor 
 console.log(`[PASS] citizens:${N} agents × ${P.bytesPerAgent} B, gen ${genMs.toFixed(0)} ms, commute ${meanCommute.toFixed(1)} km, ` +
   `weekday home@3h ${(s3.byAct[0] / tot(s3) * 100).toFixed(0)}%, transit@8h ${s8.byAct[2]}, out@12h ${s12.byAct[3]} people(est), ` +
   `downtown 3×3 lunch outdoor ${out(q12)} agents (3am ${out(q3)}), query ${qMs.toFixed(1)} ms / ${q12.evaluated} evaluated`);
+
+// 가게 쉬는 날(게임 전용): 자영업 역할의 SHOP_OFF 가 정해진 평일 하루를 쉰다. 요일을 모르면(연구, 굽기) 아무도 쉬지 않는다.
+{
+  const Q = createPopulation(cap, { count: 20000, seed: 7 }), seg4 = new Float32Array(5 * 14), sh = []; for (let i = 0; i < Q.N; i++) if (Q.role[i] === ROLE.SHOPKEEPER && Q.work[i] !== NO_CHUNK) sh.push(i);
+  const works = (i, day) => { const k = daySchedule(Q, i, day, false, seg4); for (let s = 0; s < k; s++) if (seg4[s * 5 + 2] === ACT.WORK) return true; return false; };
+  setShopOff(SHOP_OFF); assert.ok(sh.every(i => works(i, 41)), 'no weekday known: nobody closes');
+  let days = 0, offs = 0; const perShop = new Map();
+  for (let dow = 1; dow <= 5; dow++) { setWeekendDow(() => dow); for (const i of sh) { days++; if (!works(i, 41)) { offs++; perShop.set(i, (perShop.get(i) || 0) + 1); assert.ok(shopOff(Q, i, 41)); } } }
+  assert.ok(Math.abs(perShop.size / sh.length - SHOP_OFF) < .04, 'shops with a closing day ' + (perShop.size / sh.length).toFixed(3));
+  assert.ok([...perShop.values()].every(v => v === 1), 'one fixed weekday each');
+  assert.ok(Math.abs(offs / days - SHOP_OFF / 5) < .01);
+  const wkr = Array.from({ length: Q.N }, (_, i) => i).find(i => Q.role[i] === ROLE.WORKER); for (let dow = 1; dow <= 5; dow++) { setWeekendDow(() => dow); assert.equal(shopOff(Q, wkr, 41), false); }
+  setShopOff(0); setWeekendDow(() => 2); assert.ok(sh.every(i => works(i, 41)), 'switching it off restores the day'); setWeekendDow(null);
+}

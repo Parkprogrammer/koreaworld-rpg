@@ -70,3 +70,14 @@ for (const game of [false, true]) {
   console.log(game ? 'week mean with the game rules (Sunday, annual leave):' : 'week mean without them:', 'at work per employed role', (hw / 7 / emp).toFixed(2), 'h a day, per person', (all / 7 / N).toFixed(2), 'h a day');
 }
 CS.setLeave(0); CS.setWeekendDow(null);
+
+// 144회차: 자영업 역할이 한 주에 일하는 날 수. 게임은 일요일 규칙과 가게 쉬는 날(SHOP_OFF)을 켠다. 음식점 결제 자료는 주 5.54일 영업(정기 휴무 1.46일).
+for (const game of [false, true]) {
+  CS.setShopOff(game ? CS.SHOP_OFF : 0); let n = 0, d = 0;
+  for (let k = 0; k < 7; k++) { // k: 0 = 월 ... 4 = 금, 5 = 토, 6 = 일
+    CS.setWeekendDow(game ? () => (k === 6 ? 0 : k + 1) : null);
+    for (let i = 0; i < N; i++) { if (ROLES[P.role[i]] !== 'SHOPKEEPER') continue; if (!k) n++; const c = CS.daySchedule(P, i, 10 + k, k > 4, seg); for (let s = 0; s < c; s++) if (seg[s * 5 + 2] === CS.ACT.WORK) { d++; break; } }
+  }
+  console.log(game ? 'in the game,' : 'research and bakes,', 'shopkeepers work', (d / n).toFixed(2), 'days a week');
+}
+CS.setShopOff(0); CS.setWeekendDow(null);

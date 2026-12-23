@@ -193,9 +193,17 @@ let LEAVE = 0;
 export const setLeave = p => { LEAVE = p > 0 ? +p : 0; };
 /** 이 직장인이 그 평일에 휴가인가 (게임이 켰을 때만) */
 export const onLeave = (P, i, day) => LEAVE > 0 && P.role[i] === ROLE.WORKER && (hash2(P.seeds[i] ^ 0x1eafda7, day) >>> 0) / 4294967296 < LEAVE;
+// 가게 쉬는 날: 자영업 역할은 평일 닷새를 모두 열고 주말에도 66% 가 열어 한 주 5.9일 일했다. 음식점 사장 6.6만 명의 결제 자료(페이히어,
+//   헤럴드경제 2026-01-16)는 정기 휴무가 주 1.46일, 곧 주 5.54일 영업이다. 차이 0.39일만큼, 자영업 역할의 39% 가 정해진 평일 하루를 쉰다
+//   (SHOP_OFF; 음식점 값을 모든 자영업에 쓰고 요일은 월 ~ 금에서 고르게 고른 추정). 요일을 아는 게임에서만 켠다(setWeekendDow 와 함께). 144회차.
+export const SHOP_OFF = .39;
+let SHOPOFF = 0;
+export const setShopOff = p => { SHOPOFF = p > 0 ? +p : 0; };
+export const shopOff = (P, i, day) => SHOPOFF > 0 && !!DOW && P.role[i] === ROLE.SHOPKEEPER && (hash2(P.seeds[i] ^ 0x5a0b0ff, 1) >>> 0) / 4294967296 < SHOPOFF
+  && DOW(day) === 1 + (hash2(P.seeds[i] ^ 0x5a0b0ff, 2) >>> 0) % 5;
 const WORK_SD = [1.5, 2.2];
 export function daySchedule(P, i, day, weekend, seg) {
-  const leave = !weekend && onLeave(P, i, day); if (leave) weekend = true;
+  const leave = !weekend && (onLeave(P, i, day) || shopOff(P, i, day)); if (leave) weekend = true;
   const r = mulberry32(hash2(P.seeds[i], day)), h = P.home[i], w = P.work[i], ro = P.role[i];
   // 방학인 날의 학생, 아이는 집 중심 일과 (학생 일부는 방학 특강 학원)
   const vac = !!(TERM && !weekend && (ro === ROLE.CHILD || ro === ROLE.STUDENT) && TERM(day, ro === ROLE.STUDENT && (P.seeds[i] & 1) === 1));
