@@ -8,7 +8,7 @@
 import { pierClear } from '../metro/metro-clearance.js';
 export const LANE_GAP = 9.5, PIER_STEP = 25;
 const MOD = 5, FLAT = [0, 9];
-const CON = [.60, .60, .58], CAP = [.54, .54, .52], PIER = [.55, .55, .53], STEEL = [.30, .33, .36], ROOF = [.42, .45, .48], PAD = [.13, .13, .14], WHITE = [.70, .72, .73];
+const CON = [.50, .50, .48], CAP = [.45, .45, .435], PIER = [.45, .45, .435], STEEL = [.30, .33, .36], ROOF = [.42, .45, .48], PAD = [.13, .13, .14], WHITE = [.70, .72, .73];
 // 콘크리트 면의 (가로 거리, 윗변에서 내려온 깊이). 가로가 음수면 기둥(거푸집 줄눈)
 export const conc = (s, h) => [s, -5.4 - Math.min(6.5, h)];
 
@@ -52,9 +52,9 @@ const edge = d => d ? d / 2 : 2.6;
 // 방음벽 구간(추정): 약 120 m 칸의 위치만으로 정해 다시 만들어도 같은 자리
 const screened = (x, z) => { const n = Math.sin(Math.floor(x / 120) * 127.1 + Math.floor(z / 120) * 311.7) * 43758.5453; return n - Math.floor(n) < .42; };
 
-// 상판 한 칸(a에서 b, 점 = [x, z, y, 상태, 거리, 원래 높이]). ga, gb = sideGaps, wall = 그 쪽에 승강장이 붙음, hall = 역 구간 바깥벽
-export function deckSpan(quad, a, b, nx, nz, ga, gb, near, wall, hall) {
-  const Q = (s, o, y) => [s[0] + nx * o, s[2] + y, s[1] + nz * o];
+// 상판 한 칸(a에서 b, 점 = [x, z, y, 상태, 거리, 원래 높이]). ga, gb = [왼쪽, 오른쪽 이웃 거리, 꺾임을 나눈 법선 x, z], wall = 그 쪽에 승강장이 붙음, hall = 역 구간 바깥벽
+export function deckSpan(quad, a, b, ga, gb, near, wall, hall) {
+  const Q = (s, o, y) => { const g = s === a ? ga : gb; return [s[0] + g[2] * o, s[2] + y, s[1] + g[3] * o]; };
   const s0 = a[4], s1 = b[4];
   const strip = (oa, ya, ub, yb, col, oa2 = oa, ub2 = ub, h0 = -1, h1 = h0) => h0 < 0
     ? quad(Q(a, oa, ya), Q(a, ub, yb), Q(b, ub2, yb), Q(b, oa2, ya), col)
@@ -186,7 +186,7 @@ export function setPier(quad, { x, z, y, ux, uz, slope, lanes, near, ok, floor, 
       for (let i = 1; i < pts.length; i++) {
         const [o0, b0] = pts[i - 1], [o1, b1] = pts[i];
         for (const sd of [-1, 1]) quad(P(o0, hd * sd, b0), P(o1, hd * sd, b1), P(o1, hd * sd, top), P(o0, hd * sd, top), CAP, conc(-o0 - 60, (top - b0) / 3), conc(-o1 - 60, (top - b1) / 3), conc(-o1 - 60, 0), conc(-o0 - 60, 0));
-        quad(P(o0, -hd, b0), P(o0, hd, b0), P(o1, hd, b1), P(o1, -hd, b1), [.30, .30, .30]);
+        quad(P(o0, -hd, b0), P(o0, hd, b0), P(o1, hd, b1), P(o1, -hd, b1), [.15, .152, .15]);
       }
       for (const [o, b] of [pts[0], pts[pts.length - 1]]) quad(P(o, -hd, b), P(o, hd, b), P(o, hd, top), P(o, -hd, top), CAP);
       quad(P(pts[0][0], -hd, top), P(pts[pts.length - 1][0], -hd, top), P(pts[pts.length - 1][0], hd, top), P(pts[0][0], hd, top), CAP);

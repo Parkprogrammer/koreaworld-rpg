@@ -513,7 +513,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       const gaps = i => {
         if (gapAt === i && gap) return gap;
         const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        gapAt = i; return gap = sideGaps(lanes, S[i][0], S[i][1], S[i][2], (b[0] - a[0]) / L, (b[1] - a[1]) / L);
+        gapAt = i; gap = sideGaps(lanes, S[i][0], S[i][1], S[i][2], (b[0] - a[0]) / L, (b[1] - a[1]) / L); gap.push((b[1] - a[1]) / L, -(b[0] - a[0]) / L); return gap;
       };
       for (let i = 0; i + 1 < S.length; i++) {
         // 긴 조각(서울 밖은 최대 3 km)도 32 칸마다 시간을 보고 넘치면 다음 프레임으로
@@ -578,7 +578,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           const ga = gaps(i), gb = gaps(i + 1), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
           const stop = decks.length > 0 && nearDeck(mx, mz), side = [-1, 1].map(k => stop && onDeck(mx + nx * 3 * k, mz + nz * 3 * k));
           // 역 구간: 선로 어느 쪽이든 승강장이 붙어 있으면 바깥쪽은 방호벽 위 가림벽
-          deckSpan(quad, a, b, nx, nz, ga, gb, near, side, stop && (side[0] || side[1]));
+          deckSpan(quad, a, b, ga, gb, near, side, stop && (side[0] || side[1]));
           const solo = !!p.approach;
           for (const f of solo ? a[4] - lastPier >= 25 && approachPier(a[0], a[1]) ? [0] : [] : pierMarks(a, b)) {
             const x = a[0] + dx * f, z = a[1] + dz * f, y = a[2] + (b[2] - a[2]) * f;
