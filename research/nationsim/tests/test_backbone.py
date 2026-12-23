@@ -1681,18 +1681,30 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                 }
             )
         )
+        # Explicit null on optional-nullable fields remains valid (parity with policy-advisor.mjs)
+        self.assertIsNone(
+            backbone._validate_policy_advise_payload(
+                {"seed": None, "shocks": None, "packageIds": None, "customCandidates": None}
+            )
+        )
         bad_payloads = (
             {"weeks": 0},
             {"weeks": 27},
             {"weeks": True},
+            {"weeks": None},
             {"maxCandidates": 0},
             {"maxCandidates": 9},
+            {"maxCandidates": None},
             {"objective": "bogus"},
+            {"objective": None},
             {"calibrationMode": "invalid"},
+            {"calibrationMode": None},
             {"seed": 10**400},
             {"shocks": [{"kind": "heatwave"}] * 5},
             {"packageIds": ["unknown_pkg"]},
             {"packageIds": []},
+            {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+            {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
             {"customCandidates": [{"id": "bad", "policy": {"seoul": {"share": {"welfare": 0.3}}}}]},
             {"customCandidates": [{"id": "bad2", "policy": {"seoul": {"unknownLever": 1}}}]},
             {"customCandidates": [{"id": "dup", "policy": {}}, {"id": "dup", "policy": {}}]},
@@ -1736,6 +1748,23 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
             )
             self.assertEqual(c_pa400, 400)
             self.assertEqual(r_pa400["error"], "bad_request")
+
+            # Explicit null fields must return HTTP 400 even when macro is unconfigured/offline
+            for null_body in (
+                {"weeks": None},
+                {"maxCandidates": None},
+                {"objective": None},
+                {"calibrationMode": None},
+                {"customCandidates": [{"id": "c1", "nameKo": None, "policy": {}}]},
+                {"customCandidates": [{"id": "c1", "nameEn": None, "policy": {}}]},
+            ):
+                c_null, _, r_null = _http_req(
+                    f"{base}/api/policy/advise",
+                    method="POST",
+                    body=null_body,
+                )
+                self.assertEqual(c_null, 400, f"expected HTTP 400 for {null_body}, got {c_null} ({r_null})")
+                self.assertEqual(r_null["error"], "bad_request")
 
             c_pa503, _, r_pa503 = _http_req(
                 f"{base}/api/policy/advise",

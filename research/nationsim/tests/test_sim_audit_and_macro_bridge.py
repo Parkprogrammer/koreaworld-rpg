@@ -1460,6 +1460,53 @@ class TestWave3ContactsAndDemographyAudit(unittest.TestCase):
         for cid in sp_alert:
             self.assertEqual(sp_alert[cid]["status"], "alert", f"expected alert for {cid}, got {sp_alert[cid]}")
 
+        # 4b. Non-finite (NaN / Inf / -Inf) and non-numeric values in ems/lonely/commute must emit alert (never skip)
+        nan_sp = {
+            "vulnerabilityIndex": 45.0,
+            "domains": {
+                "ems": {"survivalPct": float("nan")},
+                "lonely": {"surveyEquivalentIsolationRate": float("inf"), "surveyEquivalentIsolatedSeniors": 100},
+                "commute": {"meanMin": float("-inf")},
+                "heat": {"uncovered": 100},
+                "kids": {"uncovered": 100},
+                "care": {"shortChildren": 100},
+                "flood": {"weakFar": 100},
+            },
+        }
+        rep_nan = aud.evaluate(snap, macro_state={"socialProblems": nan_sp})
+        self.assertEqual(rep_nan["status"], "alert")
+        self.assertLess(rep_nan["score"], 100)
+        sp_nan = {c["id"]: c for c in rep_nan["checks"] if c["domain"] == "social_problems"}
+        gap_ids_nan = {g["id"] for g in rep_nan["gaps"]}
+        for cid in ("social_ems_survival", "social_senior_isolation_reconciled", "social_commute_mean_min"):
+            self.assertIn(cid, sp_nan, f"expected {cid} alert check instead of silent skip")
+            self.assertEqual(sp_nan[cid]["status"], "alert")
+            self.assertIsNone(sp_nan[cid]["estimated"])
+            self.assertIsNone(sp_nan[cid]["delta"])
+            self.assertIn(cid, gap_ids_nan)
+        json.dumps(rep_nan, allow_nan=False)
+
+        # Also test non-numeric string and invalid survivalRate alongside valid survivalPct
+        bad_str_sp = {
+            "vulnerabilityIndex": 45.0,
+            "domains": {
+                "ems": {"survivalPct": 9.5, "survivalRate": float("nan")},
+                "lonely": {"surveyEquivalentIsolationRate": "not-a-number", "surveyEquivalentIsolatedSeniors": 100},
+                "commute": {"meanMin": "invalid"},
+                "heat": {"uncovered": 100},
+                "kids": {"uncovered": 100},
+                "care": {"shortChildren": 100},
+                "flood": {"weakFar": 100},
+            },
+        }
+        rep_bad_str = aud.evaluate(snap, macro_state={"socialProblems": bad_str_sp})
+        sp_bad_str = {c["id"]: c for c in rep_bad_str["checks"] if c["domain"] == "social_problems"}
+        for cid in ("social_ems_survival", "social_senior_isolation_reconciled", "social_commute_mean_min"):
+            self.assertEqual(sp_bad_str[cid]["status"], "alert")
+            self.assertIsNone(sp_bad_str[cid]["estimated"])
+            self.assertIsNone(sp_bad_str[cid]["delta"])
+        json.dumps(rep_bad_str, allow_nan=False)
+
         # 5. MacroHttpClient + MacroCoupler policy_advise & get_social_problems + Backbone HTTP/WS/Oracle
         token = "w2-bridge-secret"
         macro_srv, _, macro_url, macro_box = _make_mock_macro_server(expected_token=token)

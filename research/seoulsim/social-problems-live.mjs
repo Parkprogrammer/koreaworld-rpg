@@ -77,12 +77,12 @@ function cleanZero(v) {
 }
 
 function finiteOr(v, fallback) {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
+  if (typeof v === 'number') return Number.isFinite(v) ? cleanZero(v) : fallback;
   if (typeof v === 'string') {
     const s = v.trim();
     if (!s) return fallback;
     const n = Number(s);
-    return Number.isFinite(n) ? n : fallback;
+    return Number.isFinite(n) ? cleanZero(n) : fallback;
   }
   return fallback;
 }
@@ -121,9 +121,12 @@ function readJsonOptional(filePath) {
 
 function shockMatchesGu(shock, guName) {
   if (!shock || typeof shock !== 'object') return false;
-  const r = String(shock.region || 'all').trim().toLowerCase();
+  const rawRegion = typeof shock.region === 'string' ? shock.region : 'all';
+  let r = rawRegion.trim().toLowerCase();
   if (!r || r === 'all' || r === '전국' || r === '서울' || r === 'seoul') return true;
-  return r === String(guName || '').trim().toLowerCase();
+  if (r.startsWith('서울/')) r = r.slice(3).trim();
+  const target = typeof guName === 'string' ? guName.trim().toLowerCase() : '';
+  return Boolean(r) && r === target;
 }
 
 function buildMeasuredBaseline(raw) {
@@ -497,8 +500,8 @@ function extractPolicyDeltas(ctx) {
   const nSoc = finiteOr(nShare.soc, 0.04);
 
   const basicPension = finiteOr(ep.basicPension, 349700);
-  const seoulWelfareDirect = Number.isFinite(Number(sp.welfare)) ? clamp(Number(sp.welfare), -0.5, 1.0) : 0;
-  const seoulTransitDirect = Number.isFinite(Number(sp.transit)) ? clamp(Number(sp.transit), -0.5, 1.0) : 0;
+  const seoulWelfareDirect = clamp(finiteOr(sp.welfare, 0), -0.5, 1.0);
+  const seoulTransitDirect = clamp(finiteOr(sp.transit, 0), -0.5, 1.0);
 
   const seoulFare = clamp(finiteOr(sp.fare, 0), -0.3, 0.3);
   const wfh = clamp(finiteOr(sp.wfh, 0), 0, 0.45);
@@ -736,8 +739,9 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
       0.35,
       1.45,
     ) * state.tfrScale;
-    const kidsUncTarget = clamp(base.kidsUnc * kidsMult, 0, base.kidsTotal * state.tfrScale);
-    cur.kidsUnc = r4(clamp(cur.kidsUnc + alphaStruct * (kidsUncTarget - cur.kidsUnc), 0, base.kidsTotal * 1.3));
+    const kidsCap = base.kidsTotal * state.tfrScale;
+    const kidsUncTarget = clamp(base.kidsUnc * kidsMult, 0, kidsCap);
+    cur.kidsUnc = Math.min(r4(clamp(cur.kidsUnc + alphaStruct * (kidsUncTarget - cur.kidsUnc), 0, kidsCap)), kidsCap);
 
     // 5. Care (public daycare 2SFCA gap)
     const careMult = clamp(
@@ -751,8 +755,9 @@ export function stepSocialProblemsWeek(state, ctx = {}) {
       0.25,
       1.50,
     ) * state.tfrScale;
-    const careShortTarget = clamp(base.careShort * careMult, 0, base.careKids * 1.3);
-    cur.careShort = r4(clamp(cur.careShort + alphaStruct * (careShortTarget - cur.careShort), 0, base.careKids * 1.3));
+    const careCap = base.careKids * state.tfrScale;
+    const careShortTarget = clamp(base.careShort * careMult, 0, careCap);
+    cur.careShort = Math.min(r4(clamp(cur.careShort + alphaStruct * (careShortTarget - cur.careShort), 0, careCap)), careCap);
 
     // 6. Commute (>60min burden)
     const commTarget = clamp(
@@ -869,8 +874,8 @@ export function summarizeSocialProblems(state) {
       heatUncovered: cleanZero(Math.round(g.heatUnc)),
       lonelySimNoTieRate: r4(g.isoSimRate),
       lonelySurveyEqRate: r4(g.isoSurveyEqRate),
-      kidsUncovered: cleanZero(Math.round(g.kidsUnc)),
-      careShortChildren: cleanZero(Math.round(g.careShort)),
+      kidsUncovered: cleanZero(clamp(Math.round(g.kidsUnc), 0, Math.round(b.kidsTotal * st.tfrScale))),
+      careShortChildren: cleanZero(clamp(Math.round(g.careShort), 0, Math.round(b.careKids * st.tfrScale))),
       commuteMeanMin: r2(g.commuteMin),
       commuteOver60Count: cleanZero(Math.round(g.commuteLong)),
       floodWeakFar: cleanZero(Math.round(g.floodWeakFar)),
@@ -1099,12 +1104,33 @@ export function restoreSocialProblemsState(raw, fallbackData) {
   if (!Number.isInteger(raw.week) || raw.week < 0) return fresh;
   if (!Array.isArray(raw.gu) || raw.gu.length !== 25) return fresh;
 
+  const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
+  if (
+    !isFiniteNum(raw.bystanderCpr) ||
+    !isFiniteNum(raw.responderAppShare) ||
+    !isFiniteNum(raw.nightShelterOpenShare) ||
+    !isFiniteNum(raw.checkInCapacity) ||
+    !isFiniteNum(raw.tfrScale)
+  ) {
+    return fresh;
+  }
+  for (const optKey of ['carePublicSeats', 'semiBasementExposed', 'civicCareIndex']) {
+    if (raw[optKey] !== undefined && !isFiniteNum(raw[optKey])) {
+      return fresh;
+    }
+  }
+
+  const tfrScale = clamp(cleanZero(raw.tfrScale), 0.7, 1.5);
   const guOut = [];
   for (let i = 0; i < 25; i++) {
     const row = raw.gu[i];
     if (!Array.isArray(row) || row.length < 10) return fresh;
-    const nums = row.slice(0, 10).map(Number);
-    if (!nums.every(Number.isFinite)) return fresh;
+    const nums = new Array(10);
+    for (let c = 0; c < 10; c++) {
+      const cell = row[c];
+      if (!isFiniteNum(cell)) return fresh;
+      nums[c] = cleanZero(cell);
+    }
     const b = data.gus[i];
     guOut.push({
       emsArr: clamp(nums[0], 2.0, 15.0),
@@ -1112,8 +1138,8 @@ export function restoreSocialProblemsState(raw, fallbackData) {
       heatUnc: clamp(nums[2], 0, b.heatVuln),
       isoSimRate: clamp(nums[3], 0.10, 0.95),
       isoSurveyEqRate: clamp(nums[4], 0.10, 0.85),
-      kidsUnc: clamp(nums[5], 0, b.kidsTotal * 1.5),
-      careShort: clamp(nums[6], 0, b.careKids * 1.5),
+      kidsUnc: clamp(nums[5], 0, b.kidsTotal * tfrScale),
+      careShort: clamp(nums[6], 0, b.careKids * tfrScale),
       commuteMin: clamp(nums[7], 15.0, 80.0),
       commuteLong: clamp(nums[8], 0, b.commLong * 5 + 10000),
       floodWeakFar: clamp(nums[9], 0, b.floodWeak),
@@ -1122,16 +1148,16 @@ export function restoreSocialProblemsState(raw, fallbackData) {
 
   return {
     schema: SOCIAL_PROBLEMS_SCHEMA,
-    week: raw.week,
+    week: cleanZero(raw.week),
     data,
-    bystanderCpr: clamp(finiteOr(raw.bystanderCpr, fresh.bystanderCpr), 0.15, 0.80),
-    responderAppShare: clamp(finiteOr(raw.responderAppShare, 0), 0, 0.25),
-    nightShelterOpenShare: clamp(finiteOr(raw.nightShelterOpenShare, 0), 0, 1),
-    checkInCapacity: clamp(finiteOr(raw.checkInCapacity, fresh.checkInCapacity), 0, 500000),
-    carePublicSeats: clamp(finiteOr(raw.carePublicSeats, fresh.carePublicSeats), 0, 500000),
-    semiBasementExposed: clamp(finiteOr(raw.semiBasementExposed, fresh.semiBasementExposed), 0, 250000),
-    tfrScale: clamp(finiteOr(raw.tfrScale, 1.0), 0.7, 1.5),
-    civicCareIndex: clamp(finiteOr(raw.civicCareIndex, 0), -0.5, 1.0),
+    bystanderCpr: clamp(cleanZero(raw.bystanderCpr), 0.15, 0.80),
+    responderAppShare: clamp(cleanZero(raw.responderAppShare), 0, 0.25),
+    nightShelterOpenShare: clamp(cleanZero(raw.nightShelterOpenShare), 0, 1),
+    checkInCapacity: clamp(cleanZero(raw.checkInCapacity), 0, 500000),
+    carePublicSeats: raw.carePublicSeats !== undefined ? clamp(cleanZero(raw.carePublicSeats), 0, 500000) : fresh.carePublicSeats,
+    semiBasementExposed: raw.semiBasementExposed !== undefined ? clamp(cleanZero(raw.semiBasementExposed), 0, 250000) : fresh.semiBasementExposed,
+    tfrScale,
+    civicCareIndex: raw.civicCareIndex !== undefined ? clamp(cleanZero(raw.civicCareIndex), -0.5, 1.0) : 0,
     flashFloodAlertActive: Boolean(raw.flashFloodAlertActive),
     heatwaveAlertActive: Boolean(raw.heatwaveAlertActive),
     transitDisruptionActive: Boolean(raw.transitDisruptionActive),

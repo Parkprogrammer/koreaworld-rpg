@@ -325,11 +325,147 @@ async function run() {
     assert.equal(body.domains.ems.survivalPct, 9.5);
     assert.equal(body.domains.lonely.surveyEquivalentIsolationRate, 0.407);
     assert.ok(!BANNED_PUNCT.test(JSON.stringify(body)));
+
+    // 9. Hostile POST /micro with {toString:1} must not throw or return HTTP 500
+    const rMicroHostile = await fetch(`${baseUrl}/micro`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        gameDay: { toString: 1 },
+        hour: { toString: 1 },
+        agents: { toString: 1 },
+        avgCongestion: { toString: 1 },
+        activities: { work: { toString: 1 }, ' constructor ': 5 },
+        hotTiles: [[{ toString: 1 }, 5], { tile: { toString: 1 }, region: { toString: 1 }, count: { toString: 1 } }],
+        sentiment: { meanMood: { toString: 1 }, lonelyRate: { toString: 1 }, sampleCount: { toString: 1 } },
+        cognition: {
+          sampleCount: { toString: 1 },
+          replanRate: { toString: 1 },
+          roleShares: { neighbor_helper: { toString: 1 }, ' constructor ': 0.5, ' toString ': 0.5 },
+        },
+      }),
+    });
+    assert.equal(rMicroHostile.status, 200, 'hostile POST /micro payload must not return 500');
   } finally {
     await srv.close();
   }
 
-  console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, HTTP 200/401)');
+  // 10. In-process hostile micro/cognition, padded forbidden keys, and -0 normalization
+  const engHostile = new MacroEngine({ seed: 2026 });
+  const nullProtoObj = Object.create(null);
+  engHostile.ingestMicro({
+    gameDay: -0,
+    hour: -0,
+    agents: -0,
+    avgCongestion: -0,
+    activities: { work: -0, ' valueOf ': 1, ' hasOwnProperty ': 1 },
+    sentiment: { meanMood: -0, lonelyRate: -0, stressRate: -0, sampleCount: -0 },
+    cognition: {
+      sampleCount: 10,
+      replanRate: -0,
+      replanCountTotal: -0,
+      normSpreadCount: -0,
+      roleShares: {
+        ' constructor ': 0.5,
+        ' toString ': 0.5,
+        ' valueOf ': 0.5,
+        ' hasOwnProperty ': 0.5,
+        ' __proto__ ': 0.5,
+        neighbor_helper: -0,
+        senior_care_ally: nullProtoObj,
+      },
+      civicNorms: { ' constructor ': 0.7, mutualAid: -0 },
+    },
+  });
+  const microHostileSum = engHostile.getMicroSummary();
+  assertNoNegZero(microHostileSum, 'microHostileSum');
+  for (const fk of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+    assert.equal(Object.hasOwn(microHostileSum.cognition.roleShares, fk), false, `roleShares must strip padded ${fk}`);
+    assert.equal(Object.hasOwn(microHostileSum.cognition.civicNorms, fk), false, `civicNorms must strip padded ${fk}`);
+    assert.equal(Object.hasOwn(microHostileSum.activities, fk), false, `activities must strip padded ${fk}`);
+  }
+  assert.equal(Object.is(microHostileSum.cognition.replanRate, 0), true);
+  assert.equal(Object.is(microHostileSum.cognition.roleShares.neighbor_helper, 0), true);
+  assert.equal(Object.hasOwn(microHostileSum.cognition.roleShares, 'senior_care_ally'), false);
+
+  // importCheckpoint with hostile micro.cognition.{toString:1} must not throw
+  const hostileCkpt = engHostile.exportCheckpoint();
+  hostileCkpt.micro.cognition.sampleCount = { toString: 1 };
+  hostileCkpt.micro.cognition.roleShares = { neighbor_helper: { toString: 1 }, ' constructor ': 0.4 };
+  assert.equal(engHostile.importCheckpoint(hostileCkpt), true);
+  assert.equal(Object.hasOwn(engHostile.getMicroSummary().cognition.roleShares, 'constructor'), false);
+
+  // 11. restoreSocialProblemsState strictly rejects corrupt cells and scalar fields
+  const baseSer = serializeSocialProblemsState(stPol);
+  for (const badCell of [{ toString: 1 }, Object.create(null), null, '', '5', true, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const mutated = JSON.parse(JSON.stringify(baseSer));
+    mutated.gu[0][0] = badCell;
+    const res = restoreSocialProblemsState(mutated, data);
+    assert.equal(res.week, 0, 'invalid gu cell must fall back cleanly to week-0 fresh state');
+    assert.equal(summarizeSocialProblems(res).domains.ems.survivalRate, 0.095);
+  }
+  for (const badField of ['bystanderCpr', 'responderAppShare', 'nightShelterOpenShare', 'checkInCapacity', 'tfrScale', 'week']) {
+    for (const badVal of [{ toString: 1 }, null, '', Number.NaN, Number.POSITIVE_INFINITY]) {
+      const mutated = JSON.parse(JSON.stringify(baseSer));
+      mutated[badField] = badVal;
+      const res = restoreSocialProblemsState(mutated, data);
+      assert.equal(res.week, 0, `invalid scalar ${badField} must fall back cleanly to week-0 fresh state`);
+    }
+  }
+
+  // 12. stepSocialProblemsWeek hostile welfare/transit/region and 서울/<gu> matching
+  const stSafe = initSocialProblemsState(data);
+  stepSocialProblemsWeek(stSafe, {
+    seoulPolicy: { welfare: { toString: 1 }, transit: { toString: 1 } },
+    activeShocks: [{ kind: 'heatwave', region: { toString: 1 }, severity: 0.8 }],
+  });
+  assertNoNegZero(summarizeSocialProblems(stSafe), 'stSafe');
+
+  const stPrefix = initSocialProblemsState(data);
+  for (let w = 0; w < 4; w++) {
+    stepSocialProblemsWeek(stPrefix, {
+      activeShocks: [{ kind: 'weather', region: '서울/강남구', severity: 0.9 }],
+    });
+  }
+  const snapPrefix = summarizeSocialProblems(stPrefix);
+  assert.ok(
+    snapPrefix.districts.find(d => d.name === '강남구').floodWeakFar > gangnamBefore.floodWeakFar,
+    '서울/강남구 shock region must match 강남구',
+  );
+  assert.equal(
+    snapPrefix.districts.find(d => d.name === '종로구').floodWeakFar,
+    jongnoBefore.floodWeakFar,
+    '서울/강남구 shock region must not affect 종로구',
+  );
+
+  // 13. District kidsUncovered <= scaledKids and careShortChildren <= scaledCareKids under low/swinging TFR + shocks
+  const stTfr = initSocialProblemsState(data);
+  const extremeShocks = [
+    { kind: 'heatwave', region: 'all', severity: 1.0 },
+    { kind: 'weather', region: 'all', severity: 1.0 },
+    { kind: 'transit_strike', region: 'all', severity: 1.0 },
+  ];
+  const badPolicy = {
+    seoulPolicy: { equity: 0, wfh: 0, housing: 0, share: { safety: 0.05, health: 0.05, edu: 0.05, transit: 0.05, admin: 0.80 } },
+    nationPolicy: { balance: 0, share: { welfare: 0.10, health: 0.01, edu: 0.05, safety: 0.01, soc: 0.01 } },
+  };
+  for (let w = 0; w < 50; w++) {
+    const seoulTfr = w < 20 ? 1.2 : 0.25;
+    stepSocialProblemsWeek(stTfr, { ...badPolicy, activeShocks: extremeShocks, demography: { seoulTfr } });
+    const snapTfr = summarizeSocialProblems(stTfr);
+    assertNoNegZero(snapTfr, `snapTfr_w${w}`);
+    for (let i = 0; i < 25; i++) {
+      const b = data.gus[i];
+      const rawGu = stTfr.gu[i];
+      const d = snapTfr.districts[i];
+      assert.ok(rawGu.kidsUnc <= b.kidsTotal * stTfr.tfrScale + 1e-9, `w${w} gu ${b.name} raw kidsUnc exceeds scaled cap`);
+      assert.ok(rawGu.careShort <= b.careKids * stTfr.tfrScale + 1e-9, `w${w} gu ${b.name} raw careShort exceeds scaled cap`);
+      assert.ok(d.kidsUncovered <= Math.round(b.kidsTotal * stTfr.tfrScale), `w${w} gu ${b.name} kidsUncovered exceeds scaledKids`);
+      assert.ok(d.careShortChildren <= Math.round(b.careKids * stTfr.tfrScale), `w${w} gu ${b.name} careShortChildren exceeds scaledCareKids`);
+    }
+  }
+
+  console.log('PASS social-problems-live (7 domains, 25 gus, TODO #5 reconciliation, shocks/policies/Wave-1 cognition, checkpoint/legacy, placebo A/A, hardening, HTTP 200/401)');
 }
 
 run().catch(err => {

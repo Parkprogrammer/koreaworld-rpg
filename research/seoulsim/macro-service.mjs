@@ -136,24 +136,43 @@ function clamp(v, a, b) {
   return v < a ? a : v > b ? b : v;
 }
 
-function finiteOr(v, fallback) {
-  if (v === null || v === undefined || typeof v === 'object' || typeof v === 'boolean' || v === '') {
-    return fallback;
+function cleanZero(v) {
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function safeNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? cleanZero(v) : Number.NaN;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s) return Number.NaN;
+    const n = Number(s);
+    return Number.isFinite(n) ? cleanZero(n) : Number.NaN;
   }
-  const n = Number(v);
+  return Number.NaN;
+}
+
+function safeStr(v, maxLen = 32) {
+  if (typeof v === 'string') return v.slice(0, maxLen);
+  if (typeof v === 'number' && Number.isFinite(v)) return String(cleanZero(v)).slice(0, maxLen);
+  if (typeof v === 'boolean') return String(v).slice(0, maxLen);
+  return '';
+}
+
+function finiteOr(v, fallback) {
+  const n = safeNum(v);
   return Number.isFinite(n) ? n : fallback;
 }
 
 function r1(v) {
-  return Math.round(v * 10) / 10;
+  return cleanZero(Math.round(v * 10) / 10);
 }
 
 function r2(v) {
-  return Math.round(v * 100) / 100;
+  return cleanZero(Math.round(v * 100) / 100);
 }
 
 function r3(v) {
-  return Math.round(v * 1000) / 1000;
+  return cleanZero(Math.round(v * 1000) / 1000);
 }
 
 function readJson(filePath) {
@@ -346,10 +365,9 @@ function sanitizeUnitMap(rawObj, maxKeys = 16) {
   let count = 0;
   for (const k of Object.getOwnPropertyNames(rawObj)) {
     if (count >= maxKeys) break;
-    if (COGNITION_FORBIDDEN_KEYS.has(k)) continue;
-    const cleanKey = String(k).trim().slice(0, 32);
-    if (!cleanKey) continue;
-    const n = Number(rawObj[k]);
+    const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32);
+    if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
+    const n = safeNum(rawObj[k]);
     if (Number.isFinite(n)) {
       out[cleanKey] = r4(clamp(n, 0, 1));
       count++;
@@ -361,18 +379,19 @@ function sanitizeUnitMap(rawObj, maxKeys = 16) {
 function sanitizeCognition(prev, rawCog) {
   const base = prev && typeof prev === 'object'
     ? {
-        sampleCount: Math.max(0, Math.floor(finiteOr(prev.sampleCount, 0))),
-        roleShares: { ...(prev.roleShares || {}) },
-        norms: { ...(prev.norms || {}) },
-        civicNorms: { ...(prev.civicNorms || {}) },
+        sampleCount: cleanZero(Math.max(0, Math.floor(finiteOr(prev.sampleCount, 0)))),
+        roleShares: sanitizeUnitMap(prev.roleShares, 16),
+        norms: sanitizeUnitMap(prev.norms, 16),
+        civicNorms: sanitizeUnitMap(prev.civicNorms, 16),
         replanRate: r4(clamp(finiteOr(prev.replanRate, 0), 0, 1)),
-        replanCountTotal: Math.max(0, Math.floor(finiteOr(prev.replanCountTotal, 0))),
-        normSpreadCount: Math.max(0, Math.floor(finiteOr(prev.normSpreadCount, 0))),
+        replanCountTotal: cleanZero(Math.max(0, Math.floor(finiteOr(prev.replanCountTotal, 0)))),
+        normSpreadCount: cleanZero(Math.max(0, Math.floor(finiteOr(prev.normSpreadCount, 0)))),
       }
     : defaultCognition();
   if (!rawCog || typeof rawCog !== 'object' || Array.isArray(rawCog)) return base;
-  if (rawCog.sampleCount !== undefined && Number.isFinite(Number(rawCog.sampleCount))) {
-    base.sampleCount = Math.max(0, Math.floor(Number(rawCog.sampleCount)));
+  const sampleCountNum = safeNum(rawCog.sampleCount);
+  if (Number.isFinite(sampleCountNum)) {
+    base.sampleCount = cleanZero(Math.max(0, Math.floor(sampleCountNum)));
   }
   if (rawCog.roleShares && typeof rawCog.roleShares === 'object' && !Array.isArray(rawCog.roleShares)) {
     base.roleShares = sanitizeUnitMap(rawCog.roleShares, 16);
@@ -383,14 +402,17 @@ function sanitizeCognition(prev, rawCog) {
   if (rawCog.civicNorms && typeof rawCog.civicNorms === 'object' && !Array.isArray(rawCog.civicNorms)) {
     base.civicNorms = sanitizeUnitMap(rawCog.civicNorms, 16);
   }
-  if (rawCog.replanRate !== undefined && Number.isFinite(Number(rawCog.replanRate))) {
-    base.replanRate = r4(clamp(Number(rawCog.replanRate), 0, 1));
+  const replanRateNum = safeNum(rawCog.replanRate);
+  if (Number.isFinite(replanRateNum)) {
+    base.replanRate = r4(clamp(replanRateNum, 0, 1));
   }
-  if (rawCog.replanCountTotal !== undefined && Number.isFinite(Number(rawCog.replanCountTotal))) {
-    base.replanCountTotal = Math.max(0, Math.floor(Number(rawCog.replanCountTotal)));
+  const replanCountNum = safeNum(rawCog.replanCountTotal);
+  if (Number.isFinite(replanCountNum)) {
+    base.replanCountTotal = cleanZero(Math.max(0, Math.floor(replanCountNum)));
   }
-  if (rawCog.normSpreadCount !== undefined && Number.isFinite(Number(rawCog.normSpreadCount))) {
-    base.normSpreadCount = Math.max(0, Math.floor(Number(rawCog.normSpreadCount)));
+  const normSpreadNum = safeNum(rawCog.normSpreadCount);
+  if (Number.isFinite(normSpreadNum)) {
+    base.normSpreadCount = cleanZero(Math.max(0, Math.floor(normSpreadNum)));
   }
   return base;
 }
@@ -425,24 +447,35 @@ function sanitizeMicro(prev, raw) {
     : defaultMicro();
   if (!raw || typeof raw !== 'object') return base;
   const rawDay = raw.gameDay !== undefined ? raw.gameDay : raw.clock?.day;
-  if (rawDay !== undefined && Number.isFinite(Number(rawDay))) {
-    base.gameDay = Math.max(0, Math.floor(Number(rawDay)));
+  const dayNum = safeNum(rawDay);
+  if (Number.isFinite(dayNum)) {
+    base.gameDay = cleanZero(Math.max(0, Math.floor(dayNum)));
   }
   const rawHour = raw.hour !== undefined ? raw.hour : raw.clock?.hour;
-  if (rawHour !== undefined && Number.isFinite(Number(rawHour))) {
-    base.hour = r2(clamp(Number(rawHour), 0, 24));
+  const hourNum = safeNum(rawHour);
+  if (Number.isFinite(hourNum)) {
+    base.hour = r2(clamp(hourNum, 0, 24));
   }
-  if (raw.agents !== undefined && Number.isFinite(Number(raw.agents))) {
-    base.agents = Math.max(0, Math.floor(Number(raw.agents)));
+  const agentsNum = safeNum(raw.agents);
+  if (Number.isFinite(agentsNum)) {
+    base.agents = cleanZero(Math.max(0, Math.floor(agentsNum)));
   }
-  if (raw.avgCongestion !== undefined && Number.isFinite(Number(raw.avgCongestion))) {
-    base.avgCongestion = r3(clamp(Number(raw.avgCongestion), 0, 1));
+  const congNum = safeNum(raw.avgCongestion);
+  if (Number.isFinite(congNum)) {
+    base.avgCongestion = r3(clamp(congNum, 0, 1));
   }
   if (raw.activities && typeof raw.activities === 'object' && !Array.isArray(raw.activities)) {
     const acts = {};
-    for (const [k, v] of Object.entries(raw.activities).slice(0, 24)) {
-      const num = Number(v);
-      if (Number.isFinite(num) && num >= 0) acts[String(k).slice(0, 32)] = r4(num);
+    let count = 0;
+    for (const k of Object.getOwnPropertyNames(raw.activities)) {
+      if (count >= 24) break;
+      const cleanKey = (typeof k === 'string' ? k : '').trim().slice(0, 32);
+      if (!cleanKey || COGNITION_FORBIDDEN_KEYS.has(cleanKey)) continue;
+      const num = safeNum(raw.activities[k]);
+      if (Number.isFinite(num) && num >= 0) {
+        acts[cleanKey] = r4(num);
+        count++;
+      }
     }
     base.activities = acts;
   }
@@ -451,34 +484,39 @@ function sanitizeMicro(prev, raw) {
     base.hotTiles = rawHot.slice(0, 20).map(t => {
       if (Array.isArray(t) && t.length >= 2) {
         return {
-          tile: String(t[0] ?? '').slice(0, 32),
+          tile: safeStr(t[0], 32),
           region: null,
-          count: Math.max(0, Math.floor(finiteOr(t[1], 0))),
+          count: cleanZero(Math.max(0, Math.floor(finiteOr(t[1], 0)))),
         };
       }
       if (t && typeof t === 'object') {
+        const regStr = safeStr(t.region, 32);
         return {
-          tile: String(t.tile ?? t.id ?? ''),
-          region: t.region ? String(t.region).slice(0, 32) : null,
-          count: Math.max(0, Math.floor(finiteOr(t.count ?? t.agents ?? 0, 0))),
+          tile: safeStr(t.tile ?? t.id, 64),
+          region: regStr || null,
+          count: cleanZero(Math.max(0, Math.floor(finiteOr(t.count ?? t.agents ?? 0, 0)))),
         };
       }
-      return { tile: String(t).slice(0, 32), region: null, count: 0 };
+      return { tile: safeStr(t, 32), region: null, count: 0 };
     });
   }
-  if (raw.sentiment && typeof raw.sentiment === 'object') {
+  if (raw.sentiment && typeof raw.sentiment === 'object' && !Array.isArray(raw.sentiment)) {
     const s = raw.sentiment;
-    if (s.meanMood !== undefined && Number.isFinite(Number(s.meanMood))) {
-      base.sentiment.meanMood = r3(clamp(Number(s.meanMood), -1, 1));
+    const meanMoodNum = safeNum(s.meanMood);
+    if (Number.isFinite(meanMoodNum)) {
+      base.sentiment.meanMood = r3(clamp(meanMoodNum, -1, 1));
     }
-    if (s.lonelyRate !== undefined && Number.isFinite(Number(s.lonelyRate))) {
-      base.sentiment.lonelyRate = r3(clamp(Number(s.lonelyRate), 0, 1));
+    const lonelyRateNum = safeNum(s.lonelyRate);
+    if (Number.isFinite(lonelyRateNum)) {
+      base.sentiment.lonelyRate = r3(clamp(lonelyRateNum, 0, 1));
     }
-    if (s.stressRate !== undefined && Number.isFinite(Number(s.stressRate))) {
-      base.sentiment.stressRate = r3(clamp(Number(s.stressRate), 0, 1));
+    const stressRateNum = safeNum(s.stressRate);
+    if (Number.isFinite(stressRateNum)) {
+      base.sentiment.stressRate = r3(clamp(stressRateNum, 0, 1));
     }
-    if (s.sampleCount !== undefined && Number.isFinite(Number(s.sampleCount))) {
-      base.sentiment.sampleCount = Math.max(0, Math.floor(Number(s.sampleCount)));
+    const sentSampleNum = safeNum(s.sampleCount);
+    if (Number.isFinite(sentSampleNum)) {
+      base.sentiment.sampleCount = cleanZero(Math.max(0, Math.floor(sentSampleNum)));
     }
   }
   const rawCog = (raw.cognition && typeof raw.cognition === 'object' && !Array.isArray(raw.cognition))
@@ -493,7 +531,7 @@ function sanitizeMicro(prev, raw) {
 }
 
 function r4(v) {
-  return Math.round(v * 10000) / 10000;
+  return cleanZero(Math.round(v * 10000) / 10000);
 }
 
 function buildOpinionCohort(seed, sidos) {
@@ -1621,8 +1659,9 @@ export class MacroEngine {
   ingestMicro(micro) {
     this.micro = sanitizeMicro(this.micro, micro);
     let weeksAdvanced = 0;
-    if (micro && typeof micro === 'object' && micro.gameDay !== undefined && Number.isFinite(Number(micro.gameDay))) {
-      const sync = this.syncGameDay(Number(micro.gameDay));
+    const gameDayNum = micro && typeof micro === 'object' ? safeNum(micro.gameDay) : Number.NaN;
+    if (Number.isFinite(gameDayNum)) {
+      const sync = this.syncGameDay(gameDayNum);
       weeksAdvanced = sync.weeksAdvanced;
     }
     if (weeksAdvanced === 0) {
@@ -2163,8 +2202,8 @@ export class MacroEngine {
     if (data.opinionX && typeof data.opinionX === 'object') {
       for (const t of OPINION_TOPICS) {
         const arr = data.opinionX[t];
-        if (Array.isArray(arr) && arr.length === cohort.people.length && arr.every(v => Number.isFinite(Number(v)))) {
-          cohort.x[t] = arr.map(v => clamp(Number(v), -1, 1));
+        if (Array.isArray(arr) && arr.length === cohort.people.length && arr.every(v => Number.isFinite(safeNum(v)))) {
+          cohort.x[t] = arr.map(v => clamp(safeNum(v), -1, 1));
         }
       }
     }
@@ -2220,7 +2259,7 @@ export class MacroEngine {
         autoEveryWeeks: c.autoEveryWeeks !== undefined
           ? Math.max(0, Math.min(52, Math.floor(finiteOr(c.autoEveryWeeks, 4))))
           : 4,
-        lastUtcMs: Number.isFinite(Number(c.lastUtcMs)) ? Number(c.lastUtcMs) : null,
+        lastUtcMs: Number.isFinite(safeNum(c.lastUtcMs)) ? safeNum(c.lastUtcMs) : null,
         anchorsReloadCount: prevReloadCount,
         anchorsReloadedUtcMs: prevReloadedUtcMs,
         ledger: Array.isArray(c.ledger)
@@ -2451,10 +2490,10 @@ export async function serveMacro(engine, options = {}) {
             engine.micro = sanitizeMicro(engine.micro, body.micro);
           }
           if (body.gameDay !== undefined && body.weeks === undefined) {
-            const sync = engine.syncGameDay(Number(body.gameDay));
+            const sync = engine.syncGameDay(safeNum(body.gameDay));
             return send(res, 200, { ok: true, ...sync, state: engine.getState() });
           }
-          const weeks = body.weeks === undefined ? 1 : Number(body.weeks);
+          const weeks = body.weeks === undefined ? 1 : safeNum(body.weeks);
           const state = engine.stepWeek(weeks);
           return send(res, 200, { ok: true, state });
         }

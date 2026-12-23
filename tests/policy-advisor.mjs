@@ -255,7 +255,34 @@ async function run() {
     await srv.close();
   }
 
-  console.log('PASS policy-advisor (5 curated + 5 targeted, 6 objectives, strict 7-dim Pareto invariant, zero live mutation, hostile 400 guards, HTTP 200/400/401)');
+  // 7. Direct JS -0 input normalization (seed, shocks, custom candidate policy and shares)
+  const negZeroInput = {
+    weeks: 2,
+    maxCandidates: 2,
+    seed: -0,
+    shocks: [{ kind: 'heatwave', region: '서울', severity: -0, durationDays: -0, startDay: -0 }],
+    packageIds: [],
+    customCandidates: [
+      {
+        id: 'neg_zero_custom',
+        nameKo: '영 입력 정규화',
+        nameEn: 'Neg Zero Normalization',
+        policy: {
+          seoul: { wfh: -0, fare: -0, tax: -0, housing: -0, equity: -0, share: { safety: -0, health: 0.25 } },
+          nation: { tax: -0, local: -0, balance: -0, share: { welfare: -0, health: 0.05 } },
+          economy: { smallBizSubsidy: -0, rentCapPct: -0, wfh: -0 },
+        },
+      },
+    ],
+  };
+  const valNegZero = validatePolicyAdviseSpec(negZeroInput);
+  assert.equal(valNegZero.ok, true);
+  assertNoNegZero(valNegZero.spec, 'valNegZero.spec');
+  const advNegZero = advisePolicies(engine, negZeroInput);
+  assert.equal(advNegZero.ok, true);
+  assertNoNegZero(advNegZero, 'advNegZero');
+
+  console.log('PASS policy-advisor (5 curated + 5 targeted, 6 objectives, strict 7-dim Pareto invariant, zero live mutation, -0 clean, hostile 400 guards, HTTP 200/400/401)');
 }
 
 run().catch(err => {

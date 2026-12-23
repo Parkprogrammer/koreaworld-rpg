@@ -1981,45 +1981,88 @@ class RealityAuditor:
 
         # 1. 119 OHCA cardiac arrest survival (%) vs KDCA/NFA 2025 measured 9.5%
         ems = domains.get("ems") if isinstance(domains.get("ems"), dict) else {}
+        has_surv_rate = "survivalRate" in ems and ems.get("survivalRate") is not None
+        has_surv_pct = "survivalPct" in ems and ems.get("survivalPct") is not None
         surv_rate = _to_float(ems.get("survivalRate"))
         surv_pct = _to_float(ems.get("survivalPct"))
-        if surv_pct is None and surv_rate is not None:
-            surv_pct = surv_rate * 100.0 if surv_rate <= 1.0 else surv_rate
-        if surv_pct is not None:
-            delta = surv_pct - self.ref_ems_survival_pct
-            if 6.0 <= surv_pct <= 18.0:
-                st = "ok"
-            elif 4.0 <= surv_pct <= 24.0:
-                st = "drift"
-            else:
-                st = "alert"
+        ems_measured = {
+            "reference_survival_pct": self.ref_ems_survival_pct,
+            "plausible_range_pct": [6.0, 18.0],
+            "period": "2025",
+            "source": "KDCA/NFA 2025 Acute Cardiac Arrest Survey (9.5% survival, 33.8% bystander CPR)",
+            "measured": True,
+        }
+        if (has_surv_pct and surv_pct is None) or (has_surv_rate and surv_rate is None):
             self._add_check(
                 checks,
                 gaps,
                 check_id="social_ems_survival",
                 domain="social_problems",
-                status=st,
-                measured={
-                    "reference_survival_pct": self.ref_ems_survival_pct,
-                    "plausible_range_pct": [6.0, 18.0],
-                    "period": "2025",
-                    "source": "KDCA/NFA 2025 Acute Cardiac Arrest Survey (9.5% survival, 33.8% bystander CPR)",
-                    "measured": True,
-                },
-                estimated=round(surv_pct, 2),
-                delta=round(delta, 2),
+                status="alert",
+                measured=ems_measured,
+                estimated=None,
+                delta=None,
                 unit="pct",
-                note=(
-                    "Live Valenzuela et al. (1997) Seoul 119 OHCA survival estimate compared against "
-                    f"KDCA/NFA 2025 measured national survival ({self.ref_ems_survival_pct:.1f}%)."
-                ),
-                action="Inspect EMS arrival speed, bystander CPR rate, and active shock congestion weights.",
+                note="Invalid non-finite or non-numeric EMS survival value (survivalPct or survivalRate) in socialProblems.domains.ems.",
+                action="Inspect EMS survival calculation and reject NaN, Infinity, or non-numeric values in social-problems-live.",
             )
+        else:
+            if surv_pct is None and surv_rate is not None:
+                surv_pct = surv_rate * 100.0 if surv_rate <= 1.0 else surv_rate
+            if surv_pct is not None:
+                delta = surv_pct - self.ref_ems_survival_pct
+                if 6.0 <= surv_pct <= 18.0:
+                    st = "ok"
+                elif 4.0 <= surv_pct <= 24.0:
+                    st = "drift"
+                else:
+                    st = "alert"
+                self._add_check(
+                    checks,
+                    gaps,
+                    check_id="social_ems_survival",
+                    domain="social_problems",
+                    status=st,
+                    measured=ems_measured,
+                    estimated=round(surv_pct, 2),
+                    delta=round(delta, 2),
+                    unit="pct",
+                    note=(
+                        "Live Valenzuela et al. (1997) Seoul 119 OHCA survival estimate compared against "
+                        f"KDCA/NFA 2025 measured national survival ({self.ref_ems_survival_pct:.1f}%)."
+                    ),
+                    action="Inspect EMS arrival speed, bystander CPR rate, and active shock congestion weights.",
+                )
 
         # 2. Senior isolation reconciled rate vs Statistics Korea 2023 Social Survey 60+ (0.407)
         lonely = domains.get("lonely") if isinstance(domains.get("lonely"), dict) else {}
+        has_survey_eq = (
+            "surveyEquivalentIsolationRate" in lonely
+            and lonely.get("surveyEquivalentIsolationRate") is not None
+        )
         survey_eq = _to_float(lonely.get("surveyEquivalentIsolationRate"))
-        if survey_eq is not None:
+        lonely_measured = {
+            "reference_rate_60plus": self.ref_iso_survey_60p,
+            "max_ok_abs_delta": 0.15,
+            "period": "2023",
+            "source": "Statistics Korea Quality of Life 2024 Report (2023 Social Survey, age 60+)",
+            "measured": True,
+        }
+        if has_survey_eq and survey_eq is None:
+            self._add_check(
+                checks,
+                gaps,
+                check_id="social_senior_isolation_reconciled",
+                domain="social_problems",
+                status="alert",
+                measured=lonely_measured,
+                estimated=None,
+                delta=None,
+                unit="share",
+                note="Invalid non-finite or non-numeric surveyEquivalentIsolationRate in socialProblems.domains.lonely.",
+                action="Inspect senior isolation reconciliation and reject NaN, Infinity, or non-numeric values in social-problems-live.",
+            )
+        elif survey_eq is not None:
             survey_eq_f = _norm_rate_fraction(survey_eq)
             delta = survey_eq_f - self.ref_iso_survey_60p
             abs_d = abs(delta)
@@ -2035,13 +2078,7 @@ class RealityAuditor:
                 check_id="social_senior_isolation_reconciled",
                 domain="social_problems",
                 status=st,
-                measured={
-                    "reference_rate_60plus": self.ref_iso_survey_60p,
-                    "max_ok_abs_delta": 0.15,
-                    "period": "2023",
-                    "source": "Statistics Korea Quality of Life 2024 Report (2023 Social Survey, age 60+)",
-                    "measured": True,
-                },
+                measured=lonely_measured,
                 estimated=round(survey_eq_f, 4),
                 delta=round(delta, 4),
                 unit="share",
@@ -2054,8 +2091,30 @@ class RealityAuditor:
 
         # 3. Seoul commute mean (min) vs Seoul Survey 2025 (32.66 min)
         comm = domains.get("commute") if isinstance(domains.get("commute"), dict) else {}
+        has_comm_min = "meanMin" in comm and comm.get("meanMin") is not None
         comm_min = _to_float(comm.get("meanMin"))
-        if comm_min is not None:
+        comm_measured = {
+            "reference_mean_min": self.ref_commute_survey_min,
+            "plausible_range_min": [20.0, 52.0],
+            "period": "2025",
+            "source": "Seoul Survey 2025 DT_201011_I050008 (one-way commute and school time)",
+            "measured": True,
+        }
+        if has_comm_min and comm_min is None:
+            self._add_check(
+                checks,
+                gaps,
+                check_id="social_commute_mean_min",
+                domain="social_problems",
+                status="alert",
+                measured=comm_measured,
+                estimated=None,
+                delta=None,
+                unit="minutes",
+                note="Invalid non-finite or non-numeric meanMin in socialProblems.domains.commute.",
+                action="Inspect commute duration calculation and reject NaN, Infinity, or non-numeric values in social-problems-live.",
+            )
+        elif comm_min is not None:
             delta = comm_min - self.ref_commute_survey_min
             if 20.0 <= comm_min <= 52.0:
                 st = "ok"
@@ -2069,13 +2128,7 @@ class RealityAuditor:
                 check_id="social_commute_mean_min",
                 domain="social_problems",
                 status=st,
-                measured={
-                    "reference_mean_min": self.ref_commute_survey_min,
-                    "plausible_range_min": [20.0, 52.0],
-                    "period": "2025",
-                    "source": "Seoul Survey 2025 DT_201011_I050008 (one-way commute and school time)",
-                    "measured": True,
-                },
+                measured=comm_measured,
                 estimated=round(comm_min, 2),
                 delta=round(delta, 2),
                 unit="minutes",

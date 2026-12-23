@@ -920,19 +920,19 @@ def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
     tree_err = _check_experiment_tree(payload, "spec")
     if tree_err is not None:
         return tree_err
-    if "weeks" in payload and payload["weeks"] is not None:
+    if "weeks" in payload:
         w = payload["weeks"]
         if isinstance(w, bool) or not isinstance(w, int) or w < 1 or w > 26:
             return "weeks must be an integer between 1 and 26"
-    if "maxCandidates" in payload and payload["maxCandidates"] is not None:
+    if "maxCandidates" in payload:
         mc = payload["maxCandidates"]
         if isinstance(mc, bool) or not isinstance(mc, int) or mc < 1 or mc > 8:
             return "maxCandidates must be an integer between 1 and 8"
-    if "objective" in payload and payload["objective"] is not None:
+    if "objective" in payload:
         obj = payload["objective"]
         if not isinstance(obj, str) or obj.strip() not in _POLICY_ADVISE_OBJECTIVES:
             return "objective must be one of: balanced, fertility, inflation, isolation, extinction_risk, social_resilience"
-    if "calibrationMode" in payload and payload["calibrationMode"] is not None:
+    if "calibrationMode" in payload:
         cm = payload["calibrationMode"]
         if cm not in ("off", "inherit"):
             return 'calibrationMode must be "off" or "inherit"'
@@ -981,7 +981,7 @@ def _validate_policy_advise_payload_raw(payload: Any) -> str | None:
                 return f"customCandidates contains duplicate id: {cid_s}"
             seen_ids.add(cid_s)
             for nkey in ("nameKo", "nameEn"):
-                if nkey in item and item[nkey] is not None and not isinstance(item[nkey], str):
+                if nkey in item and not isinstance(item[nkey], str):
                     return f"customCandidates[{idx}].{nkey} must be a string"
             perr = _validate_strict_candidate_policy(item.get("policy"), f"customCandidates[{idx}]")
             if perr is not None:

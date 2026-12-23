@@ -404,7 +404,7 @@ function validateShare(rawShare, allowed, label) {
     if (!isFiniteNumber(v)) {
       return { ok: false, detail: `${label}.${k} must be a finite number` };
     }
-    out[k] = v;
+    out[k] = cleanZero(v);
   }
   return { ok: true, value: out };
 }
@@ -439,7 +439,7 @@ function validateCandidatePolicy(raw, label) {
         if (typeof v !== 'boolean' && !isFiniteNumber(v)) {
           return { ok: false, detail: `${label}.policy.seoul.housing must be a boolean or finite number` };
         }
-        cleanSub.housing = v;
+        cleanSub.housing = typeof v === 'number' ? cleanZero(v) : v;
       } else if (k === 'economy' && pk === 'autoRate') {
         if (typeof v !== 'boolean') {
           return { ok: false, detail: `${label}.policy.economy.autoRate must be a boolean` };
@@ -449,12 +449,12 @@ function validateCandidatePolicy(raw, label) {
         if (v !== null && !isFiniteNumber(v)) {
           return { ok: false, detail: `${label}.policy.economy.${pk} must be a finite number or null` };
         }
-        cleanSub[pk] = v;
+        cleanSub[pk] = v === null ? null : cleanZero(v);
       } else {
         if (!isFiniteNumber(v)) {
           return { ok: false, detail: `${label}.policy.${k}.${pk} must be a finite number` };
         }
-        cleanSub[pk] = v;
+        cleanSub[pk] = cleanZero(v);
       }
     }
     clean[k] = cleanSub;
@@ -494,7 +494,7 @@ function validateShocks(raw) {
         if (!isFiniteNumber(item[nk])) {
           return { ok: false, detail: `shocks[${i}].${nk} must be a finite number` };
         }
-        shock[nk] = item[nk];
+        shock[nk] = cleanZero(item[nk]);
       }
     }
     out.push(shock);
@@ -549,7 +549,7 @@ export function validatePolicyAdviseSpec(raw = {}) {
     if (!Number.isSafeInteger(raw.seed)) {
       return badRequest('seed must be a finite safe integer');
     }
-    seed = raw.seed;
+    seed = cleanZero(raw.seed);
   }
 
   const shocksRes = validateShocks(raw.shocks);
