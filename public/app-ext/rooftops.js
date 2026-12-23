@@ -707,10 +707,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     shN.length = 0;
     const obS = [], biS = [];
     let k = 0;
+    // The baked rows do not know every subway canopy: a planter or hydrant that would stand in its walls or on its stairs is left out.
+    const exits = (scene.userData.mxSeoul?.() || []).filter(e => d2(e.x, e.z, px, pz) < 16e4);
+    const inExit = (x, z) => exits.some(e => { const u = x - e.x, v = z - e.z, c = Mcos(e.yaw), n = Msin(e.yaw); return Mabs(u * c - v * n) < 1.85 && Mabs(u * n + v * c) < 3.05; });
     for (const a of S) {
       if (!(++k & 63) && over()) yield;
       const [i, x, y, z, ...r] = a;
-      put(obS, biS, i, x, stands.has(i) ? settle(x, y, z) : y, z, ...r);
+      const own = stands.has(i);
+      if (own && inExit(x, z)) continue;
+      put(obS, biS, i, x, own ? settle(x, y, z) : y, z, ...r);
     }
     yield 1;
     nearCount = -1;

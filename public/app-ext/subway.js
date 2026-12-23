@@ -95,6 +95,8 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const lineLbl = l => (/^[1-9]$/.test(l) ? l + '호선' : railLines[l]?.name || REGIONAL_METRO_LINES[l]?.name || SEOUL_METRO_LINES[l]?.name || l);
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
+  // An entrance stands on the pavement, which lies up to a kerb and its bed (about 25 cm) above the bare terrain. Far ones have no pavement yet.
+  const onWalk = (x, z, h) => { const g = streamer?.collider?.surfaceAt?.(x, z, h); return Ma(g - h) < .5 ? g : h; }, wAt = (x, z, fb) => onWalk(x, z, hAt(x, z, fb));
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
   if (walk && stationsRaw.services) stationsRaw=capitalNetwork(stationsRaw);
   const services=stationsRaw.services;
@@ -306,7 +308,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
     if (!nn.length) mapExits = links;
     if (nn.length === xN.length && nn.every((x, k) => x === xN[k])) return false;
     mapExits = nn.concat(links);
-    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aRoof.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
+    xN = nn; nn.forEach((x, k) => { x.y = wAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aRoof.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
   };
 
   const upInst = st => {
@@ -386,9 +388,10 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
       if (!s._cs && streamer?.isChunkLoaded?.(Mf(s._rx / 500), Mf(s._rz / 500))) { snapSt(s, 1); s._cs = rs = true; }
       if (sampleTerrainPair) { sH.set([s.exitX, s.exitZ, s.totemX, s.totemZ]); sampleTerrainPair(sH); }
       else { sH[0] = hAt(s.exitX, s.exitZ, s.y); sH[1] = hAt(s.totemX, s.totemZ, s.totemY); }
+      if (xP && Mh(s.exitX - xP.x, s.exitZ - xP.z) < 900) { sH[0] = onWalk(s.exitX, s.exitZ, sH[0]); sH[1] = onWalk(s.totemX, s.totemZ, sH[1]); }
       if (rs || Ma(sH[0] - s.y) > .04 || Ma(sH[1] - s.totemY) > .04) { s.y = sH[0]; s.totemY = sH[1]; upInst(s); ch = true; }
     }
-    for (const x of xN) { const y = hAt(x.x, x.z, x.y); if (Ma(y - x.y) > .04) { x.y = y; upX(x, x.k); ch = true; } }
+    for (const x of xN) { const y = wAt(x.x, x.z, x.y); if (Ma(y - x.y) > .04) { x.y = y; upX(x, x.k); ch = true; } }
     if (ch) insts.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     underground?.refreshExterior(pos,SL,xN);
     return ch;
@@ -751,7 +754,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   let mxC = null, mxCV = -1;
   scene.userData.mxSeoul = () => {
     if (mxC && mxCV === sxV) return mxC;
-    mxCV = sxV; const o = [], add = (x, z, yaw, y, scale = 1) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, get y() { return hAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
+    mxCV = sxV; const o = [], add = (x, z, yaw, y, scale = 1) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, get y() { return wAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
     for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y, st.exits?.[0]?.[4]);
     for (const x of XE) if (x.e[4] !== 0) add(x.x, x.z, x.yw, null, x.e[4]);
     return (mxC = o);
