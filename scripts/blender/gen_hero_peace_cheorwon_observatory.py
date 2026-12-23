@@ -12,12 +12,11 @@ from gen_hero_cheorwon_labor_party_hq import Sculpt, mix, noise, tone  # noqa: E
 
 m = Sculpt('peace-cheorwon-observatory', 53, rough=.8)
 WALL, TRIM, GLASS, FRAME = 'cfcbbf', 'a9a69c', '2c3f48', '4a5052'
-A, B = (12, -17), (176, -165)
+A, B = (12, -17), (132.3, -125.5)
 # Surveyed ground along the track, relative to the terrace.
 GROUND = [
     -1.6, -2.2, -3.0, -4.0, -5.4, -6.7, -7.9, -9.3, -10.8, -12.2, -14.3, -16.5, -18.6,
-    -20.8, -23.1, -25.2, -27.0, -28.8, -30.6, -32.3, -33.6, -34.5, -35.5, -36.4, -37.2,
-    -38.1, -39.2, -40.1, -40.8, -41.4, -42.2,
+    -20.8, -23.1, -25.2, -27.0, -28.8, -30.6, -32.3, -33.6, -34.5, -35.5,
 ]
 
 
@@ -152,7 +151,7 @@ def at(t):
 
 def monorail():
     # Smooth the ground profile, then carry a twin rail beam on trestles.
-    n = 60
+    n = 44
     prof = []
     for i in range(n + 1):
         samples = [at(min(1, max(0, (i + d) / n))) for d in range(-4, 5)]
@@ -216,6 +215,6 @@ def car(p, yaw):
 hall()
 monorail()
 if __name__ == '__main__':
-    # The track ends 42 m below the terrace, so the file sits 26 m higher and
+    # The track ends 35 m below the terrace, so the file sits 26 m higher and
     # the catalogue lowers it again with yOff.
     m.save(lift=26)

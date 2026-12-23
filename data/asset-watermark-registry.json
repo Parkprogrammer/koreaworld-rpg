@@ -8900,17 +8900,17 @@
     {
       "path": "models/heroes/cheorwon-eunha-bridge.glb",
       "watermarkId": "models/heroes/cheorwon-eunha-bridge.glb",
-      "sha256": "976d1d645c0ddbcace0bad1774dcd982929b1c08e298b42f8c71a651e578ad06",
-      "bytes": 615748,
+      "sha256": "d22b70e6026e857fdaa68dabe6cd6bf087d7a4ef8a3fb72ba7aaa9e2659cb2c4",
+      "bytes": 623956,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1271,
-      "matchedBits": 874,
-      "matchRate": 0.687648,
-      "zScore": 13.3797,
-      "tris": 17368,
+      "geomBits": 1304,
+      "matchedBits": 873,
+      "matchRate": 0.669479,
+      "zScore": 12.2401,
+      "tris": 17584,
       "quantTransforms": [
         {
           "s": [
@@ -8926,12 +8926,12 @@
         },
         {
           "s": [
-            0.003512680394119727,
-            0.003512680394119727,
-            0.003512680394119727
+            0.003512375143830397,
+            0.003512375143830397,
+            0.003512375143830397
           ],
           "t": [
-            14.099998474121094,
+            14.089996337890625,
             10.549999237060547,
             0
           ]
@@ -8941,17 +8941,17 @@
     {
       "path": "models/heroes/cheorwon-goseokjeong.glb",
       "watermarkId": "models/heroes/cheorwon-goseokjeong.glb",
-      "sha256": "6eb58ec5191e6622e45309ae1bd9370e00f62603bb8a1d43a2b226028ff1a7cf",
-      "bytes": 670532,
+      "sha256": "c02368eb31121589e02a7e154972668dbdc76e0d6d1b635c362ff844ab5c153c",
+      "bytes": 673016,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1312,
-      "matchedBits": 1222,
-      "matchRate": 0.931402,
-      "zScore": 31.2521,
-      "tris": 17598,
+      "geomBits": 1446,
+      "matchedBits": 1356,
+      "matchRate": 0.937759,
+      "zScore": 33.2927,
+      "tris": 17756,
       "quantTransforms": [
         {
           "s": [
@@ -27056,40 +27056,40 @@
     {
       "path": "models/heroes/peace-cheorwon-observatory.glb",
       "watermarkId": "models/heroes/peace-cheorwon-observatory.glb",
-      "sha256": "43b207972ee5b15dab565c991b605570483d4d4f1c37d101fa64324297e83276",
-      "bytes": 570140,
+      "sha256": "8543889342305345eef3a2572fecb34488654d578ddf6081717e22dcc6b77aa9",
+      "bytes": 519912,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1415,
-      "matchedBits": 1041,
-      "matchRate": 0.735689,
-      "zScore": 17.7316,
-      "tris": 15386,
+      "geomBits": 1209,
+      "matchedBits": 869,
+      "matchRate": 0.718776,
+      "zScore": 15.214,
+      "tris": 14060,
       "quantTransforms": [
         {
           "s": [
-            0.002992930452893563,
-            0.002992930452893563,
-            0.002992930452893563
+            0.0023361217056271154,
+            0.0023361217056271154,
+            0.0023361217056271154
           ],
           "t": [
-            76.89935207366943,
-            13.443150997161865,
-            -75.47289752960205
+            55.377699851989746,
+            16.82340097427368,
+            -56.019001960754395
           ]
         },
         {
           "s": [
-            0.0030457685270748056,
-            0.0030457685270748056,
-            0.0030457685270748056
+            0.0023889569857553665,
+            0.0023889569857553665,
+            0.0023889569857553665
           ],
           "t": [
-            77.80069732666016,
-            13.702798843383789,
-            -76.47250175476074
+            56.278953552246094,
+            17.161099433898926,
+            -57.01869773864746
           ]
         }
       ]

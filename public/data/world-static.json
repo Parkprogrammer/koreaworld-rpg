@@ -40185,7 +40185,7 @@
       "lat": 38.0587,
       "lon": 128.663,
       "h": 15.71,
-      "exclusionRadius": 60,
+      "exclusionRadius": 125,
       "exclusionOutline": [
         [
           -40.11,
@@ -43612,7 +43612,49 @@
       "lat": 38.02086,
       "lon": 128.735485,
       "h": 8.82,
-      "exclusionRadius": 8,
+      "exclusionRadius": 90,
+      "exclusionOutline": [
+        [
+          -6,
+          -6
+        ],
+        [
+          6,
+          -6
+        ],
+        [
+          62,
+          26
+        ],
+        [
+          62,
+          24
+        ],
+        [
+          82,
+          24
+        ],
+        [
+          82,
+          46
+        ],
+        [
+          62,
+          46
+        ],
+        [
+          60,
+          32
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          -6,
+          7
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -51755,7 +51797,7 @@
       "lat": 38.175982,
       "lon": 128.484394,
       "h": 12.33,
-      "exclusionRadius": 40,
+      "exclusionRadius": 68,
       "exclusionOutline": [
         [
           -27,
@@ -52553,7 +52595,7 @@
       "lat": 38.1651,
       "lon": 128.37453,
       "h": 17.4,
-      "exclusionRadius": 60,
+      "exclusionRadius": 100,
       "exclusionOutline": [
         [
           -96,
@@ -54595,7 +54637,7 @@
     "hongcheon-sutasa": 187.3,
     "cheorwon-goseokjeong": 128,
     "cheorwon-seungilgyo": 137,
-    "cheorwon-eunha-bridge": 168.6,
+    "cheorwon-eunha-bridge": 169.9,
     "donghae-haerang-observatory": 0,
     "donghae-chuam-chotdaebawi": 0,
     "donghae-chuam-haeamjeong": 11,

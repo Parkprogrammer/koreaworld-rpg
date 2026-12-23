@@ -7,13 +7,14 @@ const K = createKit({ seed: 1908, emissive: [.86, .62, .3] });
 const MUD = '#b08a5c', LIME = '#d9cfb8', WOOD = '#6a4a33', STONE = '#938b7e', EARTH = '#a8916c', TILE = '#4e5459', PAPER = '#e2c58e', G = .15, B = 21.5, TAU = Math.PI * 2;
 
 // yard: ground, granite path and boundary wall with a tiled cap
-K.box(-B, B, -3.6, G, -B, B, EARTH, 'nsewt');
+K.box(-B, B, G - .3, G, -B, B, EARTH, 't');
+for (const [a, c] of [[[-B, B], [B, B]], [[B, B], [B, -B]], [[B, -B], [-B, -B]], [[-B, -B], [-B, B]]]) K.face(a, c, 0, w => K.masonry(w, 6.1, { base: G - 6.1, course: 1.5, len: 3.8, hex: '#978d7c' }));
 for (let i = 0; i < 15; i++) for (let j = 0; j < 14; j++) { const x = -20 + i * 2.85, z = -20 + j * 3; if ((i * 7 + j * 5) % 3) K.box(x, x + 2.3, G, G + .01 + ((i + j) % 2) * .008, z, z + 2.1, (i + j) % 4 ? '#ab946e' : '#88865a', 't'); }
 const flag = (x, z, s = .5) => K.cyl(x, z, G - .05, G + .06, s, s * .94, 7, STONE, { off: x * 3 + z, k: .92 + K.rng() * .25 });
 for (let i = 0; i < 15; i++) for (const d of [-.62, .55]) flag(lerp(4, -7.5, Math.max(0, (i - 4) / 10)) + d, 19 - i * 1.15, .52 + K.rng() * .12);
 for (let i = 0; i < 11; i++) flag(lerp(3.5, 11, i / 10), lerp(7, -5.5, i / 10), .5); for (let i = 0; i < 5; i++) flag(5 + i * 1.05, 10 - i * .3, .45);
 const fence = (a, c) => K.face(a, c, G, w => {
-  for (const [s, y0] of [[1, 0], [-1, 0]]) K.in(s > 0 ? 0 : w, 0, s * .22, s > 0 ? 0 : Math.PI, () => K.masonry(w, 1.35, { base: y0, course: .45, len: s > 0 ? 2 : 3.4, hex: '#978d7c', joint: '#a18a66', relief: .05 }));
+  for (const [s, y0] of [[1, 0], [-1, 0]]) K.in(s > 0 ? 0 : w, 0, s * .22, s > 0 ? 0 : Math.PI, () => K.masonry(w, 1.35, { base: y0, course: s > 0 ? .45 : .68, len: s > 0 ? 2.2 : 4.4, hex: '#978d7c', joint: '#a18a66', relief: .05 }));
   for (const s of [-1, 1]) K.slope(u => [s > 0 ? u * w : w - u * w, 1.36, s * .5], u => [s > 0 ? u * w : w - u * w, 1.68, 0], w, { sag: 0, segs: 1, pitch: 1.7, hex: TILE, lift: .07 });
   K.beam([0, 1.72, 0], [w, 1.72, 0], .2, .16, '#394047', 1, true);
 });
@@ -21,7 +22,7 @@ fence([-B + .3, B - .5], [.2, B - .5]); fence([7.8, B - .5], [B - .3, B - .5]);
 fence([-B + .3, -B + .3], [-B + .3, B - .5]); fence([B - .3, B - .5], [B - .3, -B + .3]);
 
 const post = (x, z, y0, y1, r = .11) => { K.cyl(x, z, y0 - .18, y0 + .03, .24, .19, 8, STONE); K.box(x - r, x + r, y0, y1, z - r, z + r, WOOD, 'nsew'); };
-const lattice = (x0, x1, y0, y1, z, on = true) => { K.box(x0 - .06, x1 + .06, y0 - .07, y1 + .07, z - .02, z + .03, WOOD, 'nsewtb'); const g = [[x0, y0, z + .04], [x1, y0, z + .04], [x1, y1, z + .04], [x0, y1, z + .04]]; on ? K.glow(...g, PAPER, .6) : K.q(...g, '#d6ccb2'); const n = Math.max(3, Math.round((x1 - x0) / .27)); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); K.q([x - .014, y0, z + .055], [x + .014, y0, z + .055], [x + .014, y1, z + .055], [x - .014, y1, z + .055], WOOD); } for (const t of [.24, .5, .76]) { const y = lerp(y0, y1, t); K.q([x0, y - .014, z + .06], [x1, y - .014, z + .06], [x1, y + .014, z + .06], [x0, y + .014, z + .06], WOOD); } K.box((x0 + x1) / 2 - .035, (x0 + x1) / 2 + .035, y0, y1, z + .04, z + .075, WOOD, 'sew'); };
+const lattice = (x0, x1, y0, y1, z, on = true) => { K.box(x0 - .06, x1 + .06, y0 - .07, y1 + .07, z - .02, z + .03, WOOD, 'nsewtb'); const g = [[x0, y0, z + .04], [x1, y0, z + .04], [x1, y1, z + .04], [x0, y1, z + .04]]; on ? K.glow(...g, PAPER, .6) : K.q(...g, '#d6ccb2'); const n = Math.max(3, Math.round((x1 - x0) / .3)); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); K.q([x - .014, y0, z + .055], [x + .014, y0, z + .055], [x + .014, y1, z + .055], [x - .014, y1, z + .055], WOOD); } for (const t of [.24, .5, .76]) { const y = lerp(y0, y1, t); K.q([x0, y - .014, z + .06], [x1, y - .014, z + .06], [x1, y + .014, z + .06], [x0, y + .014, z + .06], WOOD); } K.box((x0 + x1) / 2 - .035, (x0 + x1) / 2 + .035, y0, y1, z + .04, z + .075, WOOD, 'sew'); };
 const planks = (x0, x1, y0, y1, z) => { const n = Math.round((x1 - x0) / .3); for (let i = 0; i < n; i++) K.box(lerp(x0, x1, i / n) + .008, lerp(x0, x1, (i + 1) / n) - .008, y0, y1, z - .02, z + .04, WOOD, 'sew', .85 + K.rng() * .35); for (const t of [.2, .8]) K.box(x0, x1, lerp(y0, y1, t) - .04, lerp(y0, y1, t) + .04, z + .04, z + .08, '#553a28', 'stb'); };
 /** Mud wall in bays; kinds: d paper door, w small paper window, k plank door, m plain, o open floor. */
 const mud = (a, c, y, h, kinds, skin = MUD) => K.face(a, c, y, w => {
@@ -77,11 +78,12 @@ K.in(4, G, B - .9, 0, () => {
   for (const x of [-2.5, 2.5]) { K.box(x - .13, x + .13, 2.3, 2.34, 1.35, 1.61, WOOD, 'nsewtb'); K.beam([x, 2.34, 1.48], [x, h, 1.48], .03, .03, '#333333'); for (const [a, c] of [[[-.11, .11], [.11, .11]], [[.11, .11], [.11, -.11]], [[-.11, -.11], [-.11, .11]]]) K.glow([x + a[0], 1.96, 1.48 + a[1]], [x + c[0], 1.96, 1.48 + c[1]], [x + c[0], 2.3, 1.48 + c[1]], [x + a[0], 2.3, 1.48 + a[1]], '#ffdd9e'); }
 });
 
+K.box(2.4, 5.6, -.9, .02, B, B + .5, STONE, 'sewt'); K.box(2.4, 5.6, -.9, -.18, B + .5, B + 1, STONE, 'sewt');
 // pond, lotus and the thatched pavilion
 {
   const c = [13.2, 6.5], R = a => 4.7 + .55 * Math.sin(2 * a + .6) + .3 * Math.cos(3 * a), n = 30, p = (a, k, y) => [c[0] + Math.cos(a) * R(a) * k, y, c[1] + Math.sin(a) * R(a) * k * .86];
   K.jitter = .03; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.t([c[0], G + .05, c[1]], p(b, .6, G + .05), p(a, .6, G + .05), '#2f4f52'); K.q(p(a, .6, G + .05), p(b, .6, G + .05), p(b, 1, G + .05), p(a, 1, G + .05), '#456a66'); } K.jitter = .07;
-  for (let i = 0; i < 30; i++) { const a = i / 30 * TAU, q = p(a, 1.05, 0), r = .36 + K.rng() * .2; K.cyl(q[0], q[2], G - .1, G + .22 + K.rng() * .16, r, r * .7, 6, STONE, { off: K.rng() * 3, k: .85 + K.rng() * .35 }); }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, q = p(a, 1.05, 0), r = .46 + K.rng() * .2; K.cyl(q[0], q[2], G - .1, G + .22 + K.rng() * .16, r, r * .7, 6, STONE, { off: K.rng() * 3, k: .85 + K.rng() * .35 }); }
   for (let i = 0; i < 11; i++) { const q = p(K.rng() * TAU, .3 + K.rng() * .55, 0); K.cyl(q[0], q[2], G + .06, G + .08, .28 + K.rng() * .14, .3, 7, '#5a7d44', { off: i }); if (i % 4 === 0) K.cyl(q[0], q[2], G + .08, G + .32, .04, .15, 6, '#d9a3b0'); }
   K.in(17.2, G, -.6, .5, () => {
     const s = 1.65, y = .62; for (const x of [-s, s]) for (const z of [-s, s]) { K.cyl(x, z, -.1, .2, .26, .21, 8, STONE); K.cyl(x, z, .2, 3, .12, .1, 8, '#80603f', { cap: false }); }

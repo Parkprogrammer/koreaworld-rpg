@@ -10,14 +10,14 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_cheorwon_labor_party_hq import Sculpt, mix, noise, tone  # noqa: E402
-from gen_hero_jecheon_cheongpung_hanbyeongnu import PALETTE, bracket, box, parts, post  # noqa: E402
+from gen_hero_jecheon_cheongpung_hanbyeongnu import PALETTE, box, bracket, mesh, parts, post  # noqa: E402
 from gen_hero_namwon_gwanghallu import roof  # noqa: E402
 
 ID = 'cheorwon-goseokjeong'
 m = Sculpt(ID, 77)
 PALETTE.update(wood=(.27, .066, .042), jade=(.05, .24, .17), tile=(.085, .092, .10), ridge=(.15, .155, .16),
                stone=(.44, .41, .36), lime=(.70, .65, .55), deck=(.24, .13, .075), trim=(.19, .37, .30),
-               ochre=(.58, .30, .10))
+               ochre=(.58, .30, .10), base=(.10, .09, .075), block=(.24, .22, .18))
 
 
 def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, base=-3, cleft=None):
@@ -53,8 +53,8 @@ def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, bas
     def color(p, a, t):
         n = noise(p[0] * .55, p[1] * .45, p[2] * .55 + seed)
         f = noise(p[0] * 1.9, p[1] * 1.5, p[2] * 1.9)
-        c = mix('8f8a80', 'cfc6b6', n * .8 + f * .3)
-        c = mix(c, 'b08f78', max(0, n - .62) * 1.6)
+        c = mix('7a766d', 'b3aa9a', n * .8 + f * .3)
+        c = mix(c, '9c7e69', max(0, n - .62) * 1.6)
         streak = noise(a * 9 + seed, p[1] * .1)
         c = mix(c, '45443f', max(0, streak - .56) * 1.9)
         c = mix(c, '3b3d38', max(0, 1 - p[1] / 1.6) * .75)      # wet foot
@@ -77,7 +77,7 @@ def crag(cx, cz, height, rx, rz, seed, turn=0, sides=40, rows=20, taper=.45, bas
 
 
 def rocks():
-    top = crag(18, 19, 11.6, 6.4, 5.2, 5, .3, 46, 18, cleft=pi + .55)
+    top = crag(18, 19, 11.6, 6.4, 5.2, 5, .3, 42, 17, cleft=pi + .55)
     side = crag(25.6, 22.7, 7.6, 5.0, 4.4, 19, -.2, 32, 12, .5)
     crag(11.2, 24.0, 4.4, 4.4, 3.6, 31, .5, 28, 9, .5)
     crag(19, 27.2, 2.6, 5.8, 3.4, 44, .1, 26, 7, .45)
@@ -89,12 +89,12 @@ def rocks():
         r = 1.2 + .22 * i
         x, z = top[0] + r * cos(a) * .9, top[2] + r * sin(a) * .7
         m.rock((x, 9.9 - .16 * i + (.6 if i % 3 else 0), z), (1.7, .95, 1.5), '4c5c34', 6, 2)
-    for i in range(58):
+    for i in range(46):
         a, r = m.rng.random() * tau, m.rng.uniform(9, 27)
         x, z = 18 + r * cos(a) * 1.05, 20 + r * sin(a) * .95
         s = .7 + 2.4 * m.rng.random() ** 2.2
         m.rock((x, -.7 + max(0, (4 - z) * .12) + max(0, (0 - x) * .12), z), (s * 1.4, s * .95, s),
-               m.rng.choice(['b8b0a2', '9a948a', '7a766e', 'c7bdac', '5b5852']), 6, 2)
+               m.rng.choice(['9a9386', '847e74', '6d6961', 'aaa08f', '545149']), 6, 2)
 
 
 def water():
@@ -115,7 +115,22 @@ STEPS = [16.7, 15.6, 14.5, 13.3, 11.9, 10.5, 9, 7.6, 6.1, 4.7, 3.4, 2.1, 0.9]
 def pavilion():
     # Three by two bays on concrete columns, balustraded upper floor.
     xs, ys = (-3.75, -1.3, 1.3, 3.75), (-2.1, 0, 2.1)
-    box(ID, 'stone', (0, 0, -2.4), (10.4, 7.2, 4.8))
+    box(ID, 'base', (0, 0, -3.4), (10.3, 7.1, 6.8))
+    # Coursed facing on the four sides of the plinth, one quad for each block.
+    for k in range(9):
+        for side in range(4):
+            across, out = ((10.3, 3.57) if side % 2 == 0 else (7.1, 5.17))
+            count = round(across / 1.15)
+            for i in range(-1, count + 1):
+                u0 = max(-across / 2, -across / 2 + (i + .5 * (k % 2)) * across / count)
+                u1 = min(across / 2, -across / 2 + (i + 1 + .5 * (k % 2)) * across / count)
+                if u1 - u0 < .1:
+                    continue
+                z0, z1 = -.68 * (k + 1), -.68 * k
+                c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][side]
+                quad = [(u * c + out * s, u * s - out * c, z) for u, z in
+                        ((u0 + .02, z0 + .02), (u1 - .02, z0 + .02), (u1 - .02, z1 - .02), (u0 + .02, z1 - .02))]
+                mesh(ID, 'block', quad, [(0, 1, 2, 3)], .3)
     box(ID, 'stone', (0, 0, .09), (9.6, 6.2, .22), .05)
     for x in xs:
         for y in ys:
@@ -160,6 +175,7 @@ def pavilion():
     for i in range(11):
         box(ID, 'deck', (-2.6 + .30 * i, 1.05, .38 + .22 * i), (.32, 1.2, .1))
     roof(ID, (0, 0), 5.55, 3.95, 3.35, 1.7, 6.0, 7.0, 8.15)
+    soffit()
     verts, faces, colors, shading = parts[ID]
     c, s = cos(FACE), sin(FACE)
 
@@ -175,8 +191,22 @@ def pavilion():
         m.lathe(x, z, [(.05, y - .34), (.17, y - .26), (.17, y - .05), (.05, y + .02)], 'ffd9a0', 6, glow=True)
 
 
+def soffit():
+    """Close the underside of the eaves with boards between painted rafters."""
+    for side in range(4):
+        half, deep = ((5.5, 3.9) if side % 2 == 0 else (3.9, 5.5))
+        inner, back = ((3.5, 1.9) if side % 2 == 0 else (1.9, 3.5))
+        c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][side]
+        n = 22 if half > 4 else 16
+        for i in range(n):
+            a, b = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+            lift = lambda u: 5.93 + .47 * u ** 8
+            pts = [(a * half, -deep, lift(a)), (a * inner, -back, 6.75), (b * inner, -back, 6.75), (b * half, -deep, lift(b))]
+            mesh(ID, 'jade' if i % 2 else 'wood', [(x * c - y * s, x * s + y * c, z) for x, y, z in pts], [(0, 1, 2, 3)])
+    mesh(ID, 'wood', [(-3.5, -1.9, 6.75), (-3.5, 1.9, 6.75), (3.5, 1.9, 6.75), (3.5, -1.9, 6.75)], [(0, 1, 2, 3)])
+
+
 def from_mesh(color, ring, s):
-    from gen_hero_jecheon_cheongpung_hanbyeongnu import mesh
     face = tuple(range(8))
     mesh(ID, color, ring, [face if s < 0 else face[::-1]])
 
