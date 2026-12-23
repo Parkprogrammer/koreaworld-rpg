@@ -4,7 +4,7 @@
 //  3. 워커 물탱크,옥탑방 충돌체, rooftop-props 화분,대야,평상, 옥상 살림 항목끼리 겹침 0건
 //  4. 결정론: 두 번 돌린 결과 같음
 //  4b. 파라펫 두겁(t 8): 파라펫 변마다 하나, 벽 밖으로 나오고 안쪽 끝까지 덮음
-//  5. 지오메트리 12개 삼각형 수 상한, 런타임 층: 메시 12개, 반경 안 배치 수 = 메시 인스턴스 합, dispose 후 장면 비움
+//  5. 지오메트리 13개 삼각형 수 상한, 런타임 층: 메시 13개, 반경 안 배치 수 = 메시 인스턴스 합, dispose 후 장면 비움
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -45,7 +45,7 @@ const distPoly = (x, z, P) => {
   for (let i = 0, n = P.length >> 1; i < n; i++) { const j = (i + 1) % n; d = Math.min(d, sp.segD(x, z, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1])); }
   return d;
 };
-const total = Array(12).fill(0), stats = {};
+const total = Array(13).fill(0), stats = {};
 let bad = 0, outside = 0, wrongY = 0, ovParts = 0, ovSelf = 0, ovPots = 0, ms = 0;
 for (const c of built) {
   const coll = new ChunkCollider();
@@ -53,10 +53,10 @@ for (const c of built) {
   const blds = c.coll.filter(b => !b.bx && !b.tank && !b.ledge).flatMap(b => coll.quads(b));
   const ctx = { coll: c.coll, bAt: sp.gridIndex(blds, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]), H };
   const t0 = performance.now();
-  const all = rl.placeRoofLife(ctx), out = all.filter(it => it.t !== 8), caps = all.filter(it => it.t === 8);
+  const all = rl.placeRoofLife(ctx), out = all.filter(it => it.t !== 8 && it.t !== 12), prails = all.filter(it => it.t === 12), caps = all.filter(it => it.t === 8);
   ms += performance.now() - t0;
   assert.deepEqual(rl.placeRoofLife(ctx), all, `${c.tx},${c.tz}: deterministic`);
-  const n = Array(12).fill(0);
+  const n = Array(13).fill(0);
   const owners = c.coll.filter(b => b.pts?.length >= 6 && !b.tank && !b.ledge && !b.in);
   const parts = c.coll.filter(b => b.bx !== undefined && !b.in && b.pts?.length >= 6);
   const room = out.filter(it => it.t === 9), lids = out.filter(it => it.t === 10);
@@ -92,6 +92,13 @@ for (const c of built) {
     for (const k of [2, 3]) assert.ok(d(k) < 0 && d(k) > -0.145, `coping covers the inner edge ${d(k)}`);
     assert.ok(it.y < p.top && it.y + 0.14 > p.top && Number.isFinite(it.s[0] + it.yaw), 'coping sits on the parapet');
   });
+  // 파라펫 관 난간: 두겁 가운데 선 위, 두겁 윗면에 선다
+  for (const it of prails) {
+    const nx = Math.sin(it.yaw), nz = Math.cos(it.yaw);
+    assert.ok(caps.some(k => { const a = Math.abs((it.x - k.x) * nz - (it.z - k.z) * nx); return Math.abs(Math.cos(k.yaw - it.yaw) - 1) < 1e-6 && Math.abs((it.x - k.x) * nx + (it.z - k.z) * nz) < 0.01 && a + it.s[0] / 2 < k.s[0] / 2 && Math.abs(it.y - k.y - 0.14) < 0.01; }), 'a pipe rail stands on its coping');
+    assert.ok(it.s[0] <= 4 && it.s[1] >= 0.34 && it.s[1] <= 0.56, 'rail span and height');
+  }
+  n[12] = prails.length;
   n[8] = caps.length;
   n.forEach((v, i) => { total[i] += v; });
   stats[`c_${c.tx}_${c.tz}`] = n.join('/');
@@ -106,7 +113,7 @@ assert.equal(ovPots, 0, 'no overlap with rooftop-props pots, tubs, benches');
 
 // 지오메트리
 const G = rl.buildRoofGeometries();
-assert.equal(G.length, 12);
+assert.equal(G.length, 13);
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
 assert.ok(tris.every(t => t > 0 && t <= 1000), `triangles per item ${tris.join('/')}`);
 assert.ok(G.every(g => [...g.attributes.position.array].every(Number.isFinite) && g.attributes.color), 'finite positions with vertex colours');
@@ -121,7 +128,7 @@ const layer = rl.createRoofLife({ scene, streamer, coll, isLowSpec: () => false,
 const p = { x: 250, y: 0, z: 250 };
 for (let f = 0; f < 3000 && !layer.items.length; f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
 const meshes = layer.meshes;
-assert.equal(scene.children.filter(m => m.isInstancedMesh).length, 12, 'one InstancedMesh per item type');
+assert.equal(scene.children.filter(m => m.isInstancedMesh).length, 13, 'one InstancedMesh per item type');
 assert.ok(meshes.every(m => scene.children.includes(m)), 'type-ordered meshes are in the scene');
 const counts = meshes.map(m => m.count);
 assert.ok(layer.items.length > 0, 'runtime layer places items');

@@ -11,10 +11,12 @@
 // 결정론: 건물 중심 정수 해시(rnd, 워커 hr과 같은 식)만 씀, 소금값은 워커,rooftop-props가 쓰지 않는 수
 // 파라펫 두겁(t 8, 9 m 이상 평지붕): 워커가 세운 파라펫 위에 얹는 시멘트 갓,금속 후레싱. 130 m 안, 재질과 묶음(roof-life-levels)이 같아 드로콜 0. 재질,색 비율은 추정(자료 없음)
 //   가까운 바깥 면엔 public/props-ext/facade-relief.js가 얇은 턱을 그리는데 두겁이 이것을 덮고 윗면,안쪽 면까지 잇는다
+// 파라펫 위 관 난간(t 12): 1.1 m 안팎 파라펫 위에 낮은 관 난간을 덧댄 집이 많다(건축법 시행령 40조의 옥상 난간 높이 1.2 m). 다세대 34%, 상업 26%, 공공 20%, 높이 0.34~0.56 m,
+//   스테인리스가 많고 아이보리, 초록, 고동이 섞인다. 비율, 높이, 색은 추정. 더 높은 이웃과 맞붙은 변에는 없다. 100 m 안, 드로콜 0
 // 옥탑방(t 9)과 강판 지붕(t 10): 위성 사진(망원, 신림)에서 저층 옥상의 절반쯤에 5~10 m 길이 밝은 지붕이 있다. 작은 계단실만 두던 자리의 절반(다세대), 40%(상업)를
 //   긴 변에 붙은 4.2~7.4 × 3~4.4 m 방으로 바꾼다(옥상 넓이의 45% 이하, 자리가 없으면 계단실 그대로). 지붕 색은 흰색과 회색이 많고 초록, 파랑이 섞인다. 워커 옥탑방도 탱크, 안테나가 없으면 강판 지붕을 덮는다
 //   비율, 크기, 색은 위성 사진을 눈으로 본 추정이다. 장독대와 빨래 건조대(t 11)는 다세대 넷 중 하나(추정)
-// 메시: 소품 종류마다 InstancedMesh 1개(6개, DC +6), 절차 지오메트리(CC0 자산,문자,로고 없음), MeshLambertMaterial(vertexColors, 안테나만 양면)
+// 메시: 소품 종류마다 InstancedMesh 1개, 그리기는 prop-levels가 한 묶음으로, 절차 지오메트리(CC0 자산,문자,로고 없음), MeshLambertMaterial(vertexColors, 안테나만 양면)
 //   충돌체 추가 없음(옥상 보행,착지 판정 불변: 계단실은 통과됨)
 // 지방 저층 주택 색 강판 박공지붕(별도 층 public/props/metal-roofs.js가 이 make를 써서 그림, 서울 청크 밖 kr만): 서울 manifest에 없는 청크(korea-stream 전국 건물)의 k=2 주택 3~7.5m(단층 80%, 2층 50%),
 //   직사각형(네 각 ±10°, 마주 변 차 < 0.8m, 짧은 변 3.5~12m, 긴 변 ≤ 26m), 옥상 부속(옥탑방,탱크,파라펫) 없음, 워커 기와 박공(gw) 아님,
@@ -25,12 +27,12 @@
 // L = { THREE(쓰는 클래스만), createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }
 import { bareAt } from '../lib/tree-season.js';
 import { attachLevels } from '../app-ext/prop-levels.js';
-import { tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard } from './roof-models.js';
+import { tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail } from './roof-models.js';
 export function make({ THREE, createStreetProps, pip, run, ring, edge, mergeParts, warm, rnd, insideWithMargin, lin }) {
   const { hypot: Mhypot, atan2: Matan2, floor: Mfloor, abs: Mabs, min: Mmin, max: Mmax, round: Mround } = Math;
 
   // 종류 번호 t = 메시 순서(코드에선 숫자 그대로, 아래 표는 도구,검사용)
-  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5, PANEL: 6, UNIT: 7, COPING: 8, ROOM: 9, LID: 10, YARD: 11 }; // 6, 7 = 워커가 그린 네모 물탱크, 작은 실외기 상자를 감싸는 모양, 8 = 워커 파라펫 두겁
+  const T = { TANK: 0, STAIR: 1, AC: 2, DISH: 3, RAIL: 4, BED: 5, PANEL: 6, UNIT: 7, COPING: 8, ROOM: 9, LID: 10, YARD: 11, PRAIL: 12 }; // 6, 7 = 워커가 그린 네모 물탱크, 작은 실외기 상자를 감싸는 모양, 8 = 워커 파라펫 두겁
   const TANK_COL = [[0.78, 0.79, 0.8], [0.3, 0.48, 0.72], [0.86, 0.83, 0.72], [0.36, 0.56, 0.42]].map(lin); // 스테인리스, 파랑,아이보리,초록 FRP
   const WALL_COL = [[0.83, 0.81, 0.76], [0.7, 0.69, 0.67], [0.8, 0.74, 0.64], [0.67, 0.65, 0.61]].map(lin); // 계단실: 때 탄 흰 페인트, 시멘트 회색, 베이지, 짙은 미장(추정)
   const RAIL_COL = [[0.66, 0.69, 0.71], [0.6, 0.62, 0.63], [0.82, 0.8, 0.74], [0.36, 0.47, 0.4], [0.4, 0.31, 0.27]].map(lin); // 난간 칠: 스테인리스 둘, 아이보리, 짙은 초록, 고동(건물마다 하나, 추정)
@@ -247,6 +249,19 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
           if (inside(x, z, 0.1) && !inR(x, z, 0)) out.push({ t: 4, x, y: top, z, yaw, s: [sl, 1, 1], col: rc, r: 160 });
         }
       }
+      // 6-1) 파라펫 위 관 난간: 두겁 가운데 선(바깥 두 점에서 0.07 m 안)을 따라 4 m 이하 토막으로 잇는다
+      if (para && h <= 25 && hr(443, 449) < (villa ? 0.34 : com ? 0.26 : pub ? 0.2 : 0)) {
+        const tall = 0.34 + hr(457, 461) * 0.22, tone = hr(463, 467), col = RAIL_COL[tone < 0.4 ? 0 : tone < 0.62 ? 1 : tone < 0.76 ? 2 : tone < 0.92 ? 3 : 4];
+        for (const p of own) if (p.in) for (let i = 0; i + 7 < p.pts.length; i += 8) {
+          const [ax, az, bx, bz, ix0, iz0] = p.pts.slice(i, i + 8), dx = bx - ax, dz = bz - az, L = Mhypot(dx, dz), run = L - 0.1;
+          if (L < 1.5) continue;
+          const ux = dx / L, uz = dz / L, sg = (ix0 - ax) * -dz + (iz0 - az) * dx > 0 ? -1 : 1, nx = -uz * sg, nz = ux * sg;
+          const X = ax + dx / 2 + nx, Z = az + dz / 2 + nz;
+          if (bAt(X, Z).some(o => o !== b && o.pts !== P && o.top > top && pip(X, Z, o.pts))) continue; // 낮은 이웃 위로는 난간이 보인다
+          const m = Math.ceil(run / 4), sl = run / m, yaw = Matan2(nx, nz);
+          for (let j = 0; j < m; j++) { const t = 0.05 + sl * (j + 0.5); out.push({ t: 12, x: ax + ux * t - nx * 0.07, y: p.top + 0.04, z: az + uz * t - nz * 0.07, yaw, s: [sl, tall, 1], col, r: 100 }); }
+        }
+      }
       // 걷기 충돌체(계단실,물탱크): 워커 옥탑방,물탱크 부속과 같은 모양 { pts, 상자, top, bx/bz = 소속 건물 x0/z0 } → push(벽)와 roofAt(위에 착지)이 그대로 씀.
       //   물탱크는 tank(다른 소품 층이 점유 원으로 피함, 지상 건물 목록에서 빠짐). sl = 이 청크 충돌 목록, 실제 그려지는 항목만 onRebuild에서 등록(civic 탑과 같은 방식)
       for (let i = o0; i < out.length; i++) {
@@ -277,7 +292,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
 
   // 로컬 지오메트리(y = 0 바닥, +Z 앞): 모양은 public/props/roof-models.js. 인스턴스 크기 s로 늘림. L: 2 디테일, 1 일반, 0 멀리
   // 텃밭은 겨울(가로수 잎 없는 철, public/lib/tree-season.js bareAt)에 마른 줄기만 남는다(추정)
-  const SHAPES = [tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard];
+  const SHAPES = [tank, stair, condenser, dish, rail, bed, panelTank, unit, coping, room, lid, yard, parapetRail];
   function buildRoofGeometry(t, L = 1) {
     const d = SHAPES[t](L, bareAt()), g = new THREE.PlaneGeometry(1, 1), A = g.attributes.position.constructor;
     g.deleteAttribute('uv');
@@ -287,7 +302,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
     return g;
   }
   const buildRoofGeometries = (L = 1) => SHAPES.map((_, t) => buildRoofGeometry(t, L));
-  const MAX = [1500, 900, 3000, 1500, 6000, 600, 1500, 1500, 3000, 700, 900, 500];
+  const MAX = [1500, 900, 3000, 1500, 6000, 600, 1500, 1500, 3000, 700, 900, 500, 900];
 
   // kr = 서울 manifest에 없는 청크(전국 스트리밍 건물): 강판 박공지붕 대상
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
@@ -382,7 +397,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
     const meshes = G.slice(1).map((g, i) => {
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: i === 2 ? THREE.DoubleSide : THREE.FrontSide }), MAX[i + 1]);
       m.count = 0; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (i === 0 || i === 3 || i === 5 || i === 7 || i === 8 || i === 9) m.setColorAt(0, C.set(1, 1, 1));
+      if (i === 0 || i === 3 || i === 5 || i === 7 || i === 8 || i === 9 || i === 11) m.setColorAt(0, C.set(1, 1, 1));
       o.scene.add(m); warm(m);
       return m;
     });
