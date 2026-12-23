@@ -94,6 +94,8 @@ export class GameRenderer extends WebGPURenderer {
   render(scene, camera) {
     // An exhibit on a canvas of its own draws only when something moves, so its first picture must not be lost.
     if (!this.initialized) { if (!this.main) this.missed = [scene, camera]; return; }
+    // A step over the whole picture, one of twenty in each frame, has no cells, sky or tier of its own.
+    if (scene.isQuadMesh) return super.render(scene, camera);
     this.missed = null;
     this.release();
     if (this.main) paintCells(this);

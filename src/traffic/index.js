@@ -449,6 +449,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
 
   // 신호등 기둥(약 1,300 삼각형)도 차처럼 poleMesh는 자료(충돌용 행렬), 그리는 것은 시야 안 기둥만 채우는 poleR('-lo', 같은 정점 버퍼).
   const MAX_HEADS = 120, poleMesh = makeIM(buildTrafficPoleGeometry(), signalPoleMat, MAX_HEADS, 'traffic-light-poles'), lampMesh = makeIM(new THREE.BoxGeometry(0.28, 0.26, 0.3), lampMat, MAX_HEADS * 3, 'traffic-light-lamps');
+  let polesSent = 0;
   const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleR.castShadow = true; poleMesh.visible = false;
   const roadSigns = TM.roadSigns || [], signTex = buildRoadSignAtlas(roadSigns);
   const signGeo = new THREE.BoxGeometry(1.96, 0.57, 0.096).translate(1.62, 5.26, 0);
@@ -709,14 +710,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (const b of [riders, riders?.far]) if (b) { uploadPrefix(b.instanceMatrix, b.count); if (b.instanceColor) uploadPrefix(b.instanceColor, b.count); }
     uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
-    let n = 0;
+    let n = 0, fresh = false; // the same poles in the same order are not sent again
     for (let i = 0; i < poleMesh.count; i++) {
       const o = i * 16;
       if (cam && !_fr.intersectsSphere(_sp.set(_pos.set(PM[o + 12], PM[o + 13] + 3, PM[o + 14]), 9 + 0.15 * Mhypot(PM[o + 12] - vx, PM[o + 14] - vz)))) continue;
-      for (let k = 0; k < 16; k++) QM[n * 16 + k] = PM[o + k];
+      for (let k = 0; k < 16; k++) if (QM[n * 16 + k] !== PM[o + k]) { QM[n * 16 + k] = PM[o + k]; fresh = true; }
       n++;
     }
-    poleR.count = n; uploadPrefix(poleR.instanceMatrix, n);
+    poleR.count = n; if (fresh || n > polesSent) { uploadPrefix(poleR.instanceMatrix, n); polesSent = n; }
   }
 
   // [BLDG-B] regional graph helpers live outside the bundle (public/traffic-ext/regional.js, totalJS budget); loaded with the signals

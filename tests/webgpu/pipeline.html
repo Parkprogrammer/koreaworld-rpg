@@ -79,7 +79,7 @@ window.start = async mode => {
       api.draw(31); api.count();
       const made = Array.from({ length: 10 }, (_, i) => { const k = new T.MeshStandardNodeMaterial(); k.colorNode = vec3(.1 * i, .5, .2).mul(i + 1); return box(-4 + i, 4, -8, .5, .5, .5, k); }); scene.add(...made);
       const each = Array.from({ length: 40 }, () => { const was = api.built; api.draw(1); return api.built - was; }), left = r.builds.skipped;
-      scene.remove(...made); cover.remove(); delete r.builds; delete r._renderObjectDirect;
+      scene.remove(...made); cover.remove(); delete r.builds; r._renderObjectDirect = draw;
       return { each, left };
     },
     // A picture of 2 by 4 cells made as the street name signs are: row by row, then one cell again.
