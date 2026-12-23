@@ -7,6 +7,8 @@
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
+//   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
+//   minutes, kitchens longer; the shares are 추정). The light of the room stands behind the obscured glass, the bars stay dark.
 // Brick 190 x 57 mm and block 390 x 190 mm faces with 10 mm joints. Tones are by eye (추정).
 export const MASONRY = `
 // base: the box colour (red = brick, pale = block), p: metres along the wall and up, cap: height where the upright course starts
@@ -26,9 +28,16 @@ vec3 masonry(vec3 base, vec2 p, float cap) {
   return mix(c, mix(vec3(.3, .29, .27), vec3(.36, .335, .3), red), joint * .85);
 }
 `;
-const HEAD = 'varying vec3 vBxP;\nvarying vec3 vBxS;\nvarying vec3 vBxN;\nvarying vec3 vBxV;\n';
+// how dark it is and the mean share of homes with a light on, as the wall windows have them (streamer.js uNight, uWindowRates)
+const city = () => globalThis.__game?.streamer;
+const night = { get value() { return city()?.relief?.night?.value ?? 0; } };
+const homes = { get value() { const r = city()?.windowRates; return r ? r[0] + r[1] * .5 : 0; } };
+const HEAD = 'varying float vBxK;\nvarying vec3 vBxP;\nvarying vec3 vBxS;\nvarying vec3 vBxN;\nvarying vec3 vBxV;\n';
 // p: metres from the middle of the box, S its size, n the face, v toward the eye, px metres per pixel, blocks: the box as block work
 const SIDE = `
+uniform float uBoxNight;
+uniform float uBoxHomes;
+vec3 boxLit = vec3(0.);
 float sideH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float sideN(vec2 p) {
   vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
@@ -59,6 +68,13 @@ vec3 sideWall(vec3 base, vec3 blocks, vec3 p, vec3 S, vec3 n, vec3 v, float px) 
     vec3 glass = mix(vec3(.10, .125, .13), vec3(.27, .31, .31), step(.4, k)) * (.8 + .35 * sideN(g * vec2(3., 1.6) + k * 9.) + .25 * (g.y + h.y) / S.y);
     vec3 c = mix(glass, k > .62 ? vec3(.62, .62, .59) : vec3(.34, .345, .34), frame);
     c *= mix(.42, 1., smoothstep(0., .11, h.y - g.y)) * mix(.7, 1., smoothstep(0., .05, h.x - abs(g.x)));
+    float on = step(vBxK, uBoxHomes * (S.x > .8 ? .65 : .4)) * smoothstep(.3, .85, uBoxNight);
+    if (on > 0.) {
+      // the ceiling lamp blurred by the obscured glass: bright high up, dimmer to the sides and the sill
+      float t = fract(vBxK * 137.), lamp = .5 + .5 * exp(-dot((g - vec2((t - .5) * h.x, h.y * .5)) / S.xy, (g - vec2((t - .5) * h.x, h.y * .5)) / S.xy) * 3.);
+      vec3 tone = t < .3 ? vec3(1., .68, .36) : t < .7 ? vec3(1., .88, .7) : vec3(.86, .94, 1.);
+      boxLit = tone * lamp * (.42 + .16 * fract(t * 7.)) * (.92 + .16 * sideN(g * 24.)) * mix(1., .12, frame) * (1. - bars) * on;
+    }
     return mix(c, metal, bars);
   }
   if (!front) { if (S.z < .03) discard; return base * .7; }
@@ -114,10 +130,12 @@ vec3 gardenWall(vec3 base, vec3 laid, vec3 p, vec3 S, vec3 n, vec3 v, float px) 
 `;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
+    sh.uniforms.uBoxNight = night; sh.uniforms.uBoxHomes = homes;
     sh.vertexShader = HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-vBxS = vec3(1.);
+vBxS = vec3(1.); vBxK = 1.;
 #ifdef USE_INSTANCING
 vBxS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+vBxK = fract(sin(dot(floor(instanceMatrix[3].xyz * 4.), vec3(12.9898, 39.346, 78.233))) * 43758.5453);
 #endif
 vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
 #ifdef USE_INSTANCING
@@ -163,7 +181,7 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     float n1 = fract(sin(floor(q.x * 23. + vBxS.x * 97.) * 91.7) * 437.5);
     shade *= .9 + .14 * n1;
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
-  } }`);
+  } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
   m.customProgramCacheKey = () => 'box-surface-4';
   return m;
