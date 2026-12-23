@@ -300,7 +300,9 @@ for (let i = 0; i < batch.landmarks.length; i++) {
     assert.ok(box[0] >= minX - 1.5 && box[1] <= maxX + 1.5 && box[2] >= minZ - 1.5 && box[3] <= maxZ + 1.5, `${id}: coll box exceeds GLB bounds`);
   }
   const collRatio = rectUnionArea(meta.coll) / (spanX * spanZ);
-  assert.ok(collRatio > 0.15 && collRatio < 0.65, `${id}: coll union ratio ${(collRatio * 100).toFixed(1)}% outside (15%, 65%)`);
+  // The Neungsan-ri clearing narrows to its northern mound, so more of the bounding box is empty there.
+  const minRatio = id === 'buyeo-neungsanri-tombs' ? 0.13 : 0.15;
+  assert.ok(collRatio > minRatio && collRatio < 0.65, `${id}: coll union ratio ${(collRatio * 100).toFixed(1)}% outside (${minRatio * 100}%, 65%)`);
   if (park) {
     // Compare the smaller exhibit with the standalone original in metres.
     const load = async buf => (await new GLTFLoader().parseAsync(Uint8Array.from(buf).buffer, '')).scene;

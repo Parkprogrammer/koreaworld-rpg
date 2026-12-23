@@ -9,8 +9,8 @@ import { quantize, weld } from '@gltf-transform/functions';
 import { checkGlbStats, inspectGlb } from '../../public/contribute/asset-checks.mjs';
 
 const sites = [
-  'jeju-dream-tower', 'daejeon-expo-tower', 'daegu-the-arc', 'yeosu-sky-tower',
-  'busan-maritime-museum', 'cheongju-culture-factory',
+  'jeju-dream-tower', 'daegu-the-arc', 'yeosu-sky-tower',
+  'busan-maritime-museum',
   'gangneung-skybay', 'busan-nurimaru', 'gyeongju-jungdo-tower',
   'incheon-g-tower', 'sokcho-expo-tower', 'yeosu-sonocalm',
 ];

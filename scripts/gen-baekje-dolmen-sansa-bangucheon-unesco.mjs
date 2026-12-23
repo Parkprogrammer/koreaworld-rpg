@@ -1213,7 +1213,7 @@ async function main() {
       tcR: 28,
       yOff: 0,
       maxSkirtY: -6.2,
-      notes: 'Original procedural model of Gongju Magoksa created with scripts/lib/magoksa.mjs. Two halls aligned to building outlines from OpenStreetMap contributors, with a west altar facing east, patterned flower lattice, hipped roofs, stone retaining wall and stairs. Visual references on Wikimedia Commons: Magoksa_Deagwangbojeon.JPG, Magoksa_Daewoongjeon.JPG and 20140809_마곡사_대광보전.jpg. Dimensions, orientation, terrain, decoration and lighting estimated. No photo pixels used.',
+      notes: 'Original procedural model of Gongju Magoksa created with scripts/lib/magoksa.mjs. Two halls aligned to building outlines from OpenStreetMap contributors, with a west altar facing east, patterned flower lattice, hipped roofs, stone retaining wall and stairs. Visual references on Wikimedia Commons: Magoksa_Deagwangbojeon.JPG, Magoksa_Daewoongjeon.JPG and 20140809_마곡사_대광보전.jpg. Upper storey of Daeungbojeon (green lattice windows, name board above, dense green brackets, red corner posts) compared with a public photograph on korean.visitkorea.or.kr; roofs compared with satellite imagery. Dimensions, orientation, terrain, decoration and lighting estimated. No photo pixels used.',
       build: buildMagoksaDaegwangbojeon,
     },
   ];
