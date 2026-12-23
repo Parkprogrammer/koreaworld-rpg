@@ -3,19 +3,25 @@
 // 대상: 워커 절차 입면 다세대(충돌체 k=2, 평지붕, 옥상 − 중심 지반 9~20m, 풋프린트 60~600㎡, src/wall-units.js 실외기와 같은 대상)
 // 창 격자 = 워커와 같은 식(wall-units와 같음): 층 높이 fh = (옥상 − 0.9 − 중심 지반) / round(그 값 / 3.1), 창 칸 = 변 길이 / round(L / Q),
 //   Q = 워커 다세대 창 칸 목표 폭 3.3 × (0.8 + 0.35 × hr(13, 13)), 창 폭 = 칸 × 0.57(벽 셰이더 창 구멍 0.52~0.58, 난간과 창살이 창보다 조금만 넓게), 유리 v ≈ 0.28~0.77(층 바닥 기준 층고 비율)
-// 3층(f = 2)부터 지붕 아래 층까지만(2층 방범창은 wall-units), 무창 측벽(맞벽, wall-units pw와 같은 판정) 생략, 도로 쪽 면은 상가 띠 + 1.5층 위(창 간판 시트 자리), 변 끝 1.2m 안 창 생략(돌출 간판 자리)
-// 건물 양식(해시): 35% 창호 난간 / 20% 방범창(아래층일수록 많이) / 15% 주 입면 한두 줄 얕은 발코니 + 나머지 창호 난간 / 30% 없음, 난간,없음 건물의 창 12%엔 화분대
-// 생략: 창 앞 돌출선(난간 0.1, 화분대 0.35, 발코니 0.55m)의 양끝,가운데가 차도,골목(c ≤ 5, 교량 제외) 위이거나 다른 건물(그 높이까지) 안
-// 메시: 2개(DC +2). 각 메시는 앞(z > 0) 부품 + 벽 뒤로 접은 부품(geometry z 반전), 인스턴스 z 크기 −1(거울)이면 뒤 부품이 앞으로 나오고 앞 부품은 벽 속(wall-units 방범창과 같은 방식)
-//   메시 0: 창호 난간 / 방범창(거울), 메시 1: 화분대 / 발코니(거울). 크기 s = [창 폭, 층고, ±1], y는 층고 비율, 색은 instanceColor(건물마다 난간색)
+// 1층부터 지붕 아래 층까지(골목이 닿지 않는 면의 2층 방범창은 wall-units), 무창 측벽(맞벽, wall-units pw와 같은 판정) 생략, 도로 쪽 면은 상가 띠 + 1.5층 위(창 간판 시트 자리), 변 끝 1.2m 안 창 생략(돌출 간판 자리)
+// 건물 양식(해시, 비율은 추정): 20% 창호 난간 / 20% 방범창 / 38% 주 입면에 새시로 막은 베란다(2층부터 지붕까지 한 줄, 앞뒤 0.66m) / 22% 없음, 창 12%엔 화분대
+//   베란다는 벽걸이 실외기를 통째로 안에 넣는다(실외기 앞면 0.45m). 벽 끝 0.6m(가스관, 홈통)와 가운데 계단실 칸, 간판 자리(wall-signs)는 비운다
+//   방범창: 1층 창의 70% 집(필로티, 상가, 가운데 현관 칸 제외), 2층, 3층 일부. 평평한 것과 아래가 배부른 것을 z 크기로 가른다
+// 생략: 창 앞 돌출선(난간 0.1, 화분대 0.35, 베란다 0.7m)의 양끝,가운데가 차도,골목(c ≤ 5, 교량 제외) 위이거나 다른 건물(그 높이까지) 안
+// 메시: 2개(같은 재질이라 그리기 1번). 각 메시는 앞(z > 0) 부품 + 벽 뒤로 접은 부품(geometry z 반전), 인스턴스 z 크기 −1(거울)이면 뒤 부품이 앞으로 나오고 앞 부품은 벽 속(wall-units 방범창과 같은 방식)
+//   메시 0: 창호 난간 / 방범창(거울), 메시 1: 화분대 / 베란다(거울). 크기 s = [창 폭, 층고, ±1], y는 층고 비율, 색은 instanceColor(건물마다 난간색)
 import { bareAt } from '../lib/tree-season.js';
 import { toGeometry } from './shop-alley-kit.js';
-import { levels } from './prop-dress.js';
+import { INST, levels, patch } from './prop-dress.js';
+import { wallSigns } from '../props-ext/wall-signs.js';
 import * as S from './shop-alley-shapes.js';
 export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mergeParts, warm, isBldg, rnd, lin }) {
+  const seqTo = n => [...Array(n).keys()];
   const { max: Mmax, round: Mround, abs: Mabs, atan2: Matan2, min: Mmin } = Math;
   const ONE = [1, 1, 1];
   const RAIL_COL = [[0.78, 0.79, 0.8], [0.92, 0.92, 0.9], [0.25, 0.2, 0.17], [0.13, 0.13, 0.14]].map(lin); // 스테인리스, 흰, 고동, 검정
+
+  const SASH = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2].map(i => [[0.8, 0.8, 0.77], [0.62, 0.64, 0.65], [0.3, 0.24, 0.2]].map(lin)[i]); // 베란다 새시: 흰색, 은색, 고동색 알루미늄
 
   // 반환 [{ t: 메시 0/1, x, y: 층 바닥, z, yaw, s: [창 폭, 층고, ±1], col }], 로컬 +Z = 외벽 바깥
   function* placeSteps({ coll: own, rd: on, bAt, H: heightAt, ter: hasTerrain }) {
@@ -33,7 +39,8 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
       const facadeH = b.top - 0.9 - gc, rows = b.fl || Mmax(1, Mround(facadeH / 3.1)), fh = facadeH / rows;
       if (fh < 2.4 || rows < 3) continue;
       const hr = (a, c) => rnd(Mround(cx * a), Mround(cz * c)), Q = 3.3 * (.8 + .35 * hr(13, 13)), st = hr(281, 283), col = RAIL_COL[Mround(hr(293, 307) * 3)];
-      const style = st < 0.35 ? 1 : st < 0.55 ? 2 : st < 0.7 ? 3 : 0; // 1 난간, 2 방범창, 3 발코니 + 난간, 0 없음
+      const style = st < 0.2 ? 1 : st < 0.4 ? 2 : st < 0.78 ? 3 : 0; // 1 난간, 2 방범창, 3 새시로 막은 베란다, 0 없음
+      const sash = SASH[Mround(hr(293, 307) * 9)], guard = hr(337, 347) < 0.7, tone = hr(349, 353); // guard: 1층 창마다 방범창이 있는 집
       let li = 0, lL = 0;
       for (let i = 0; i < n; i++) { const L = edge(P, i, n)[4]; if (L > lL) { lL = L; li = i; } }
       for (let i = 0; i < n; i++) {
@@ -42,26 +49,42 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
         const ux = dx / L, uz = dz / L, nx = D * uz, nz = -D * ux, mx = xi + dx / 2, mz = zi + dz / 2;
         if ([2, 4].some(o => [0.25, 0.75].every(t => inAny(xi + dx * t + nx * o, zi + dz * t + nz * o)))) continue; // 무창 측벽
         const fr = (e, p, c) => roadAt(mx + nx * e, mz + nz * e, p, c), facing = fr(4, 0, 6) || fr(8, 0, 6);
-        // 워커 다세대 상가 띠 면(k=2: 앞 4,10m c≤3 길 또는 hr(11,11) < 0.22, 그리고 앞 4,10,16m c≤4 길): 그 위 두 층은 projecting-signs 창 간판 자리
-        const shop = L >= 3 && (fr(4, 2, 3) || fr(10, 2, 3) || hr(11, 11) < 0.22) && (fr(4, 2, 4) || fr(10, 2, 4) || fr(16, 1, 4)), bays = Mmax(1, Mround(L / Q)), bw = L / bays, ww = bw * 0.57, yaw = Matan2(nx, nz);
-        // 발코니 줄: 주 입면(도로 쪽 또는 가장 긴 변)의 칸 1~2개(해시), 모든 층 같은 칸
-        const balc = style === 3 && (facing || i === li) && bays >= 2 ? [Mround(hr(311, 313) * (bays - 1)), bays > 3 && hr(317, 331) < 0.5 ? bays - 1 - Mround(hr(311, 313) * (bays - 1)) : -1] : [];
-        for (let f = 2; f < rows; f++) {
+        // 워커 다세대 상가 띠 면(k=2: 앞 4,10,16m c≤4 길, 넉넉히): 그 위 두 층은 projecting-signs 창 간판 자리
+        const shop = L >= 3 && (fr(4, 2, 4) || fr(10, 2, 4) || fr(16, 1, 4)), bays = Mmax(1, Mround(L / Q)), bw = L / bays, ww = bw * 0.57, yaw = Matan2(nx, nz);
+        // 베란다: 주 입면(도로 쪽 또는 가장 긴 변)에서 계단실이 있는 가운데 칸을 뺀 양쪽, 한쪽에 두 칸까지. 모든 층 같은 칸이라 층마다 쌓여 한 줄이 된다
+        const mid = (bays - 1) / 2, face = style === 3 && b.fl !== false && !b.sg?.includes(i) && (facing || i === li);
+        const ver = k => face && (bays === 1 ? L > 3.2 : bays === 2 ? k === (hr(311, 313) < 0.5 ? 0 : 1) || hr(317, 331) < 0.5 : Mabs(k - mid) > 0.4 + (bays > 5 && hr(317, 331) < 0.5) && Mabs(k - mid) < 3);
+        const stack = seqTo(bays).map(k => {
+          if (!ver(k)) return;
+          let a = Mmax(0.6, k * bw), e = Mmin(L - 0.6, (k + 1) * bw);
+          if (facing) { if (k < mid) e = Mmin(e, L / 2 - 1.7); else a = Mmax(a, L / 2 + 1.7); }
+          const t = (a + e) / 2, c = (k + 0.5) * bw;
+          if (a > c - ww / 2 || e < c + ww / 2) return; // 벽 끝 홈통과 가스관 자리(0.6m), 골목 쪽 면 가운데 현관과 계단실 창(3.4m)을 비우면 창을 못 덮는 좁은 칸
+          const X = xi + ux * t, Z = zi + uz * t;
+          return [0, 0.25, 0.5, 0.7].some(d => [-(e - a) / 2, 0, (e - a) / 2].some(q => { const x = X + nx * d + ux * q, z = Z + nz * d + uz * q; return d && (roadAt(x, z, 0, 5) || inOther(x, z, gc + fh, b)); })) ? undefined : { x: X, z: Z, w: e - a };
+        });
+        for (let f = 0; f < rows; f++) {
           const y = gc + f * fh;
-          if ((facing || shop) && y < gc + 4.5 + fh * 1.5) continue; // 도로 쪽,상가 띠 면: 띠 위 두 층(projecting-signs 창 간판 시트 j = 0, 1) 피함
+          if (shop && y < gc + 4.5 + fh * 1.5) continue; // 상가 띠 면: 띠 위 두 층(projecting-signs 창 간판 시트 j = 0, 1) 피함
           // wall-units 실외기 자리(같은 창 격자, 같은 해시,확률, 뒤 생략 판정 전): 층 바닥 0.05~0.65m, 폭 ±0.45m → 방범창,화분대,발코니는 그 폭과 겹치면 생략
           const bu = bays, ac = [...Array(bu)].map((_, j) => (j + 0.5) / bu * L).filter(u => hash((xi + ux * u) * 1.7 + f, (zi + uz * u) * 1.3 - f) < (facing ? 0.55 : 0.2));
           for (let k = 0; k < bays; k++) {
             const t = (k + 0.5) * bw;
+            const s = stack[k];
+            if (s) {
+              if (f && y > heightAt(s.x + nx * 0.6, s.z + nz * 0.6) + 2.3) out.push({ t: 1, x: s.x, y, z: s.z, yaw, s: [s.w, fh, -1], col: sash.map((v, i) => v + (hash(s.x * [3.1, 5.3, 7.7][i] + f * 11, s.z * 2.9 + f) < [0.4, 0.55, 0.5][i] ? 2 : 0) + (i === (tone < 0.3 ? 0 : tone < 0.55 ? 1 : 3) ? 4 : 0)) });
+              if (f) continue;
+            }
             if (t < 1.2 || t > L - 1.2) continue;
             const x = xi + ux * t, z = zi + uz * t, h = hash(x * 2.3 + f, z * 1.9 - f);
-            // 0 난간, 1 방범창, 2 화분대, 3 발코니
-            const v = balc.includes(k) ? 3 : style === 2 ? (h < 0.9 - f * 0.1 ? 1 : -1) : style && h < 0.95 ? (h < 0.12 ? 2 : 0) : h < 0.12 ? 2 : -1;
+            // 0 난간, 1 방범창, 2 화분대. 방범창은 1층(필로티와 상가 띠 제외)과 2층에 몰리고 3층은 셋에 하나쯤, 그 위는 드물다(추정). 골목이 닿지 않는 2층 창은 wall-units가 그린다
+            const low = f < 2, v = !f ? (guard && !b.pil && !shop && !b.sg?.includes(i) && b.fl && (!facing || Mabs(k - mid) > 0.6) && Mabs(heightAt(x + nx * 0.3, z + nz * 0.3) - gc) < 0.5 ? 1 : -1) : low ? (facing && style === 2 && h < 0.8 ? 1 : -1)
+              : style === 2 ? (h < (f < 3 ? 0.35 : 0.06) ? 1 : -1) : style === 1 && h < 0.95 ? (h < 0.12 ? 2 : 0) : h < 0.12 ? 2 : -1;
             if (v < 0) continue;
-            const d = [0.1, 0.08, 0.35, 0.55][v], hw = ww / 2 + (v === 3 ? 0.15 : 0);
-            if (v && ac.some(u => Mabs(u - t) < hw + 0.47)) continue;
+            const belly = v === 1 && f && hash(x * 3.7 + f, z * 4.1) < 0.4, d = [0.1, belly ? 0.25 : 0.09, 0.35][v], hw = ww / 2;
+            if (v && f && ac.some(u => Mabs(u - t) < hw + 0.47)) continue;
             if ([0, -hw, hw].some(e => { const qx = x + nx * d + ux * e, qz = z + nz * d + uz * e; return roadAt(qx, qz, 0, 5) || inOther(qx, qz, y + fh * 0.6, b); })) continue;
-            out.push({ t: v >> 1, x, y, z, yaw, s: [ww, fh, v & 1 ? -1 : 1], col: v === 2 ? ONE : col }); // 화분대는 난간색으로 물들이지 않는다(화분과 풀이 검게 보였음)
+            out.push({ t: v >> 1, x, y, z, yaw, s: [ww, fh, v & 1 ? (belly ? -1 : -0.35) : 1], col: v === 2 ? ONE : col }); // 화분대는 난간색으로 물들이지 않는다(화분과 풀이 검게 보였음)
           }
         }
       }
@@ -74,22 +97,46 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
   const { w: SW, h: SH } = S.WINDOW, scale = [SW, SH, 1];
   function buildGeometries(lv = 1) {
     const dry = bareAt(), part = (fn, flip, o) => ({ k: S.shape(fn, lv, o), scale, flip });
-    return [toGeometry(THREE, [part(S.windowRail), part(S.windowBars, true)]), toGeometry(THREE, [part(S.windowRack, false, { dry }), part(S.balcony, true)])];
+    return [toGeometry(THREE, [part(S.windowRail), part(S.windowBars, true)]), toGeometry(THREE, [part(S.windowRack, false, { dry }), part(S.veranda, true)])];
   }
 
+  // 색 표시 풀기(shop-alley-shapes.js veranda): 인스턴스 색의 + 2는 r 불 켜짐, g 빨래와 상자, b 커튼. + 4는 낮은 벽 칠: r 회색, g 갈색, 없으면 미색
+  const GLASS = `${INST}
+vec3 vwT = step(vec3(3.5), iCol); iCol -= 4. * vwT;
+vec3 vwOn = step(vec3(1.5), iCol); iCol -= 2. * vwOn;
+vVwLit = vec3(0.); vColor = vec4(1.);
+#ifdef USE_COLOR
+vec3 vwM = step(vec3(1.5), color), vwC = color - 2. * vwM;
+float vwWall = vwM.r * vwM.g, vwA = vwM.g - vwWall, vwB = vwM.r - vwWall, vwG = vwM.b - vwWall, vwIn = vwA * vwOn.g + vwB * vwOn.b;
+vec3 vwSky = mix(vec3(.05, .06, .066), vec3(.2, .245, .285), smoothstep(.32, .85, position.y));
+vColor.rgb = vwC * iCol;
+vColor.rgb = mix(vColor.rgb, vwC * mix(vec3(1.), iCol / max(max(iCol.r, iCol.g), .001), .35) * mix(mix(vec3(1.), vec3(.68, .72, .76), vwT.r), vec3(.5, .42, .38), vwT.g), vwWall);
+vColor.rgb = mix(vColor.rgb, vwSky * vwC.r, vwG);
+vColor.rgb = mix(vColor.rgb, mix(vwSky, vwC, .55 * vwIn), vwA + vwB);
+vVwLit = vwOn.r * (vwG * vec3(.62, .47, .3) * (.55 + .45 * position.y) + (vwA + vwB) * mix(vec3(.62, .47, .3) * (.55 + .45 * position.y), vwC * vec3(1.1, .85, .55), vwIn));
+#endif
+`;
   const create = o => {
     const G = buildGeometries(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
-    const m1 = new THREE.InstancedMesh(G[1], new THREE.MeshLambertMaterial({ vertexColors: true }), 3000);
+    // 두 메시가 한 재질을 써서 한 번에 그린다. 베란다 유리: 위가 밝은 하늘빛, 표시한 색으로 빨래와 커튼을 세대마다 켜고 끄고, 밤에는 열에 넷쯤 불이 켜진다(추정)
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), night = { value: 0 };
+    patch(mat, 'villa-windows', 'varying vec3 vVwLit;', [['color_vertex', GLASS]], sh => {
+      sh.uniforms.uVwNight = night;
+      sh.fragmentShader = 'uniform float uVwNight;\nvarying vec3 vVwLit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vVwLit * uVwNight;');
+    });
+    const m1 = new THREE.InstancedMesh(G[1], mat, 3000);
     m1.count = 0; m1.receiveShadow = true; m1.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m1.setColorAt(0, C.set(1, 1, 1));
     o.scene.add(m1); warm(m1);
     let all, L = [], hi;
     const api = createStreetProps({
-      ...o, geometry: G[0], maxCount: 9000, radius: [150, 90], move: 40, target: 'coll', col: true,
+      ...o, geometry: G[0], material: mat, maxCount: 9000, radius: [150, 90], move: 40, target: 'coll', col: true,
       compute: placeSteps,
       write: () => {},
       onRebuild: placed => {
-        const n = [0, 0];
+        const n = [0, 0], signs = wallSigns(o.streamer);
         for (const it of placed) {
+          // 실제 상호 간판, 돌출 간판이 걸린 자리에는 베란다도 창살도 두지 않는다
+          if (it.s[2] < 0 && signs.hit(it.x, it.z, Math.sin(it.yaw), Math.cos(it.yaw), it.y, it.y + it.s[1], it.s[0] / 2)) continue;
           const m = all[it.t], i = n[it.t];
           if (i >= (it.t ? 3000 : 9000)) continue;
           m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s)));
@@ -99,8 +146,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, ring, edge, mer
         all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); });
         m1.visible = n[1] > 0 || !m1.frustumCulled;
       },
-      onDispose: () => { L.forEach(l => l.dispose()); o.scene.remove(m1); m1.dispose(); m1.geometry.dispose(); m1.material.dispose(); },
+      onDispose: () => { L.forEach(l => l.dispose()); o.scene.remove(m1); m1.dispose(); m1.geometry.dispose(); mat.dispose(); },
     });
+    const step = api.update; api.update = (dt, p) => { night.value = o.streamer?.relief?.night?.value || 0; return step(dt, p); };
     api.meshes = all = [api.mesh, m1];
     all.forEach((m, i) => { m.name = ['window-rails', 'window-racks'][i]; });
     const far = buildGeometries(0); L = all.map((m, i) => levels(o.scene, m, () => (hi ||= buildGeometries(2))[i], far[i]));
