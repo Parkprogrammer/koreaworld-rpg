@@ -1,4 +1,4 @@
-// Check each booth, poster case, post box and bicycle lot in the packed world. Keep the nearest lane
+// Check each booth, poster case, post box, map and bicycle lot in the packed world. Keep the nearest lane
 // walkable and make sure moving away releases both render and contact data.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,8 +9,9 @@ import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
 import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
+import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
 import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
-import { kioskSites, posterSites, cycleLots, postBoxes } from '../public/app-ext/north-world.js';
+import { kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -64,7 +65,7 @@ try{
   await world.readyP;
   assert.equal(world.north,null);
   await world.enableNorth();
-  const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes].map(p=>[p.x,p.z]);
+  const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes,...museumPlan].map(p=>[p.x,p.z]);
   const {collider,surfaceAt,heightAt,coverAt,trees,roadsOfChunk}=await streetSampler(world,manifest,points);
   const context={
     beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},
@@ -149,6 +150,57 @@ try{
     assert.ok(!collider.push(at(0,.3),.32,y+1));
   }
   assert.ok(most<=2500 && largest<1600000);
+  assert.equal(museumPlan.length,1);
+  for(const p of museumPlan){
+    const {x,z,y,angle}=p,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    assert.ok(Math.abs(x-(126.571295-manifest.origin.lon)*manifest.origin.kx)<.001);
+    assert.ok(Math.abs(z-(manifest.origin.lat-37.9906143)*manifest.origin.kz)<.001);
+    // Check both feet across the steep verge and the approach from the path.
+    for(const u of [-1.18,-.88,0,.88,1.18])for(const v of [-.342,0,.342]){
+      const a=at(u,v);
+      assert.ok(collider.roadAt(a.x,a.z,Infinity)<-1e4);
+      const floor=surfaceAt(a.x,a.z);
+      assert.ok(floor>y-.17 && floor<y+.17);
+      assert.ok(!collider.push(a,.12,floor+1));
+    }
+    for(const [a,b] of trees)assert.ok(Math.hypot(a-x,b-z)>1.8);
+    const q=at(0,3.55);
+    assert.ok(collider.roadAt(q.x,q.z,Infinity)>y-.24);
+    const plan=guide({T,scene,collider,sites:[p]});
+    await plan.ready;
+    const mesh=scene.getObjectByName('KP Koryo Museum plan');
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,1);
+    assert.ok(tris<=7600 && bytes<2000000);
+    assert.equal(collider.extra.length,base+1);
+    for(let i=-17;i<=17;i++){
+      assert.ok(!collider.push(at(i/10,1.08),.34,y+.79));
+      assert.ok(!collider.push(at(i/10,-1.04),.34,y+.79));
+    }
+    for(const u of [-1.1,0,1.1])assert.ok(collider.push(at(u,.52),.32,y+.79));
+    mesh.updateMatrixWorld();
+    const hit=(u,h)=>{
+      const a=at(u,1);
+      return new T.Raycaster(new T.Vector3(a.x,y+h,a.z),new T.Vector3(s,0,-c))
+        .intersectObject(mesh)[0];
+    };
+    // A recessed panel in the foot and the complete painted rectangle.
+    assert.ok(hit(0,.17).distance>hit(.92,.17).distance+.14);
+    for(const u of [-.76,.76])for(const h of [.69,2.72]){
+      const {uv}=hit(u,h);
+      assert.ok(Math.abs(uv.x*512-(202+u*396/1.548))<.02);
+      assert.ok(Math.abs(uv.y*544-(272+(h-1.704)*528/2.064))<.02);
+    }
+    for(let i=-4;i<=4;i++)assert.ok(hit(i*.25,3.024+.036*(i*.25/1.12)**4).distance<.36);
+    console.log('Koryo Museum map',tris,'triangles,',bytes,'bytes');
+    plan.dispose();
+    plan.dispose();
+    assert.equal(getReleased(),3);
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    assert.ok(!collider.push(at(0,.52),.32,y+.79));
+  }
   assert.equal(postBoxes.length,4);
   assert.equal(postBoxes.filter(p=>p.museum).length,1);
   assert.equal(postBoxes.filter(p=>p.stand).length,2);
@@ -262,6 +314,14 @@ try{
   try{
     let task;
     globalThis.__koopWork={run(job){task=job;}};
+    for(const steps of [0,1,11,24,45]){
+      const plan=guide({T,scene,collider,sites:museumPlan});
+      for(let i=0;i<steps;i++)assert.ok(!task.next().done);
+      plan.dispose();
+      assert.equal(task.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }
     for(const steps of [0,1,3,5]){
       const box=mail({T,scene,collider,sites:postBoxes.slice(0,1)});
       for(let i=0;i<steps;i++)assert.ok(!task.next().done);
