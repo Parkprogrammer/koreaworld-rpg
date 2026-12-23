@@ -94,7 +94,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   // far shapes: when there is no room, folded clothes of people out of sight go first
   function keepFar(mesh) { let r = B.stores.far.put(mesh); if (!r) for (const p of all.values()) if (p.shape.folded && !p.seen) { p.shape.unfold(); if ((r = B.stores.far.put(mesh))) break; } return r; }
   // The graphics context was lost and came back: every shape is built again, the closest people first. What is known about a person stays.
-  function refill() { for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend && !waiting.includes(s)) waiting.push(s); } }
+  function refill() { walks.whole(); for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend && !waiting.includes(s)) waiting.push(s); } }
   async function fetchShape(s, l, wanted = '') {
     busy++; s.asking = l; const pose = l < 3 || s.mesh ? wanted : '';
     try {
@@ -122,7 +122,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
     get pending() { let n = busy + art.waiting; for (const p of all.values()) n += p.visible && p.seen && (!p.ready || p.level !== p.want || (p.want < 3 ? p.lacks(p.want) : p.unfolded)) ? 1 : 0; return n; },
     // Call once a frame, before drawing. height: of the picture in real pixels.
     update(dt, height = renderer.domElement.height) {
-      clock += dt; B.clock.value += dt; art.work(Q.upload); camera.updateMatrixWorld(); const eye = camera.getWorldPosition(ball.center.clone()), focal = height / 2 * camera.projectionMatrix.elements[5];
+      clock += dt; B.clock.value += dt; art.work(Q.upload); walks.work(); camera.updateMatrixWorld(); const eye = camera.getWorldPosition(ball.center.clone()), focal = height / 2 * camera.projectionMatrix.elements[5];
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); origin.set(Math.round(eye.x / 16) * 16, Math.round(eye.y / 16) * 16, Math.round(eye.z / 16) * 16); group.updateMatrixWorld();
       order.length = 0;
       for (const p of all.values()) { const q = p.position; p.distance = Math.max(.3, Math.hypot(q.x - eye.x, q.y + 1.2 - eye.y, q.z - eye.z)); ball.center.set(q.x, q.y + .9, q.z); p.seen = p.visible && p.distance < far && frustum.intersectsSphere(ball); p.rank = p.distance + (p.seen ? 0 : 1e3); if (p.visible && p.distance < far) order.push(p); else p.want = 3; }

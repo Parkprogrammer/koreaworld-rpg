@@ -203,6 +203,7 @@ function riverMirror(scene, renderer, water, level) {
     if (M) {
       if (!M.ready || M.camera !== camera || r.getRenderTarget() !== M.target) return;
       u.uMirror.value = M.texture; u.uMirrorDepth.value = M.depth; u.uMirrorVP.value.copy(M.vp);
+      if (M.near) u.uMirrorClip.value.x = M.near; // that picture may have had another near plane
       info.set(1, 1, M.linear ? 1 : 0, level);
       return;
     }

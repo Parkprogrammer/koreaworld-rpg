@@ -111,8 +111,9 @@ export function bareSkin(t, from, pieces) {
 // bent wrist would show skin between a sleeve and the shirt.
 export function bareCloth(t, piece, above) {
   if (!above.length) return t;
-  const { tie, tieWeight } = piece.a, n = tie.length / 4, gone = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (above.some(p => (p.a.hides[tie[i * 4 + k]] & 12) === 4)) w += tieWeight[i * 4 + k]; gone[i] = w > 235; }
+  const { tie, tieWeight } = piece.a, n = tie.length / 4, gone = new Uint8Array(n), under = new Uint8Array(Math.max(...above.map(p => p.a.hides.length)));
+  for (const { a: { hides } } of above) for (let i = 0; i < hides.length; i++) if ((hides[i] & 12) === 4) under[i] = 1;
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (under[tie[i * 4 + k]]) w += tieWeight[i * 4 + k]; gone[i] = w > 235; }
   const keep = []; for (let i = 0; i < t.length; i += 3) if (!(gone[t[i]] && gone[t[i + 1]] && gone[t[i + 2]])) keep.push(t[i], t[i + 1], t[i + 2]);
   return keep;
 }

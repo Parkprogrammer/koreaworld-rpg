@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lastGood } from '../scripts/live-check.mjs';
-import { admit, assemble, blame, failedTests, left, missing, nextTrials, publishing, rank, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
+import { judge, lastGood } from '../scripts/live-check.mjs';
+import { admit, assemble, blame, failedTests, left, missing, nextTrials, publishing, rank, repeatTests, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -74,6 +74,29 @@ assert.deepEqual(nextTrials([1, 2, 3, 4], [], 2, [2, 4]), { trials: [[2, 4], [1,
 assert.deepEqual(nextTrials([1, 2, 3, 4, 5], [[3], [5]], 2, [2]), { trials: [[2], [3]], later: [[5]] }, 'the rest comes back by itself');
 assert.deepEqual(nextTrials([1, 2], [], 1, [2]), { trials: [[2]], later: [] });
 assert.deepEqual(nextTrials([2], [], 2, [2]).trials, [[2]]);
+
+// A missing or stale dist used to make both the PR and main fail scene-cost before any measurement.
+{
+  const scene = 'tests/scene-cost.mjs', other = 'tests/module-versions.mjs', plain = 'tests/a.mjs --webgpu';
+  const calls = [], all = () => true;
+  const run = (cmd, args, options) => {
+    assert.equal(options.stdio, 'ignore');
+    calls.push([cmd, ...args].join(' '));
+    return { status: Number(args[0] === scene) };
+  };
+  assert.deepEqual(repeatTests([scene, other, plain], run, all), [scene]);
+  assert.deepEqual(calls, ['node scripts/shaders.mjs', 'npm run build', 'node ' + scene, 'node ' + scene, 'node ' + other, 'node ' + plain]);
+  calls.length = 0;
+  assert.deepEqual(repeatTests([scene], run, all), [scene]);
+  assert.equal(calls[1], 'npm run build', 'main must also build when the PR left dist behind');
+  calls.length = 0;
+  assert.deepEqual(repeatTests([scene, plain], run, f => f !== scene), []);
+  assert.deepEqual(calls, ['node scripts/shaders.mjs', 'node ' + plain]);
+  assert.throws(() => repeatTests([scene], run, f => f !== 'dist/index.html'), /build/);
+  assert.throws(() => repeatTests([scene], cmd => ({ status: Number(cmd === 'npm') }), all), /build/);
+  assert.throws(() => repeatTests([plain], () => ({ status: 1 }), all), /shader/);
+  assert.throws(() => repeatTests([plain], (_, args) => ({ status: args[0].startsWith('tests/') ? null : 0 }), all), /finish/);
+}
 
 // Tests name every bad PR in one go, including one that only clashes with an earlier one.
 const breaks = (set, bad) => bad.some(b => b.every(n => set.includes(n))) ? ['tests/x.mjs'] : [];
@@ -146,6 +169,14 @@ assert.equal(publishing([site(0, 'b', 'failure')], 'b', 20 * 60e3), 'now', 'a fa
 assert.equal(publishing([site(30, 'b', 'failure'), site(0, 'b', 'failure')], 'b', 90 * 60e3), 'done', 'a build that failed twice waits for a repair');
 assert.equal(lastGood([{ id: 9, conclusion: 'success' }, { id: 5, conclusion: 'success' }, { id: 6, conclusion: 'failure' }, { id: 3, conclusion: 'success' }], 7).id, 5);
 assert.equal(lastGood([{ id: 9, conclusion: 'success' }], 7), null);
+// A fault of the server is waited out and never puts an older build back. Two failures of the page itself do.
+const verdict = async (...runs) => { let i = 0; const waits = []; return [await judge(() => ({ ok: runs[i] === 'ok', output: runs[i++] ?? assert.fail('one start too many') }), async ms => { waits.push(ms / 1e3); }), waits.join()]; };
+const fault = 'console.error: Failed to load resource: the server responded with a status of 503 ()';
+assert.deepEqual(await verdict('ok'), ['starts', '']);
+assert.deepEqual(await verdict(fault, fault, 'ok'), ['starts', '60,60']);
+assert.deepEqual(await verdict('TypeError', fault, 'TypeError'), ['broken', '10,60']);
+assert.deepEqual(await verdict('status of 404 ()', 'status of 404 ()'), ['broken', '10']);
+assert.deepEqual(await verdict(fault, fault, fault, fault, fault), ['server', '60,60,60,60']);
 assert.deepEqual([{ labels: [{ name: 'urgent' }], body: '' }, { labels: [], body: 'x\n**Cost:** +1 draw, -170 MB' }, { labels: [], body: 'Cost: none' }, { labels: [], body: null }].map(rank), [0, 1, 2, 2]);
 assert.doesNotMatch(readFileSync('.github/workflows/pages.yml', 'utf8'), /^  push:/m, 'only the train publishes');
 // A change to what players run states its cost, and a large one waits.
