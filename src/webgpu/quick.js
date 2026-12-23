@@ -54,7 +54,7 @@ export function push(pipe, o, camera, order, items, clipping) {
 }
 
 export function quicken(renderer, still, again) {
-  const { _nodes: nodes, _objects: objects, _bindings: bindings, _pipelines: pipelines, _geometries: geometries, backend } = renderer, pipe = renderer.drawingPipeline, quick = { off: false, drawn: 0, written: 0 }, { FULL, SHARED } = RenderObjectRefreshType;
+  const { _nodes: nodes, _objects: objects, _bindings: bindings, _pipelines: pipelines, _geometries: geometries, _attributes: attributes, backend } = renderer, pipe = renderer.drawingPipeline, quick = { off: false, drawn: 0, written: 0 }, { FULL, SHARED } = RenderObjectRefreshType;
   latest = quick;
   const chains = {}, { info } = renderer;
   // A second picture on the same renderer, as in the tests, starts from Three's own functions again.
@@ -215,16 +215,21 @@ export function quicken(renderer, still, again) {
     // Targets of one kind share a context in Three, so the target is what tells pictures apart.
     const { observer } = o.getNodeBuilderState(), target = observer.getOutputTarget(renderer), id = nodes.nodeFrame.renderId;
     let c = settings.get(target);
-    if (!c) settings.set(target, c = { turn: -1, stamp: 0, was: [] });
+    if (!c) settings.set(target, c = { turn: -1, stamp: 0, was: [], thrown: 0 });
     if (c.turn === id) return c;
-    c.turn = id;
+    c.turn = id; c.thrown = o._geometries.attributes.disposeVersion;
     const { environment: sky, environmentIntensity: bright, environmentRotation: turned } = o.scene;
-    const now = [o.context.width, o.context.height, o._geometries.attributes.disposeVersion,
-      sky, sky ? sky.version : 0, sky ? observer.getTextureData(sky)._version : 0, bright, turned.x, turned.y, turned.z, renderer.getMRT()];
+    const now = [o.context.width, o.context.height, sky, sky ? sky.version : 0, sky ? observer.getTextureData(sky)._version : 0, bright, turned.x, turned.y, turned.z, renderer.getMRT()];
     for (const l of observer.getLights(o.lightsNode, id)) now.push(l.map, l.cacheVersion, l.shadowMapWidth, l.shadowMapHeight);
     if (now.length !== c.was.length || now.some((v, i) => v !== c.was[i])) { c.was = now; c.stamp++; }
     return c;
   }
+  // One picture drawn into two targets in turn, as the blur of the glow is: other values, nothing else.
+  const alike = (k, now) => k.setting.stamp === k.settingStamp && now.was.length === k.setting.was.length && now.was.every((v, i) => v === k.setting.was[i]);
+  // Shapes are thrown away all the time while the city streams. That matters to an object only if it draws with one of
+  // the lists that went with them.
+  const holds = a => attributes.has(a) && backend.has(a.isInterleavedBufferAttribute === true ? a.data : a);
+  const onCard = (o, k) => o.attributes.every(holds) && (k.index === null || holds(k.index));
   const versionOf = a => a.isInterleavedBufferAttribute === true ? a.data.version : a.version;
   function keep(o) {
     const { object, geometry, material } = o;
@@ -233,13 +238,14 @@ export function quicken(renderer, still, again) {
       const state = o.getNodeBuilderState(), s = still.studyOf(o);
       const odd = !state.observer || object.center || state.updateAfterNodes.length;
       o.koopKeep = k = odd ? null : { study: s, entry: s.why ? { stamp: 0 } : still.entryOf(s, material), plan: planOf(state), data: state.observer.getMaterialData(material), world: new Float64Array(16), names: null, list: [], versions: [],
-        data2: 0, stamp: -1, setting: null, settingStamp: -1, geometry: null, index: null, indexVersion: 0, version: 0, source: null, copies: null, copiesVersion: 0, tints: null, tintsVersion: 0, tables: [0, 0, 0], shape: false };
+        data2: 0, stamp: -1, setting: null, settingStamp: -1, thrown: 0, passed: [], geometry: null, index: null, indexVersion: 0, version: 0, source: null, copies: null, copiesVersion: 0, tints: null, tintsVersion: 0, tables: [0, 0, 0], shape: false };
     }
     if (k === null) return;
     if (o.lightsNode === null || o.context === null) { k.geometry = null; return; }
-    k.setting = settingOf(o); k.settingStamp = k.setting.stamp;
+    k.setting = settingOf(o); k.settingStamp = k.setting.stamp; k.thrown = k.setting.thrown;
     k.data2 = k.data._version; k.stamp = k.entry.stamp; k.version = material.version;
     const source = renderer._currentSourceMaterial; k.source = source === null ? 0 : source.version;
+    if (source !== null) for (let i = 0; i < PASSED.length; i++) k.passed[i] = material[PASSED[i]];
     const e = object.matrixWorld.elements; for (let i = 0; i < 16; i++) k.world[i] = e[i];
     if (k.geometry !== geometry || k.names === null) { k.geometry = geometry; k.names = Object.keys(geometry.attributes); }
     k.list.length = k.versions.length = 0;
@@ -256,6 +262,7 @@ export function quicken(renderer, still, again) {
     if (geometry !== k.geometry || geometry !== o.geometry || o.attributes === null || o.koopReady === undefined || o.koopReady !== o.pipeline || k.version !== material.version || o.version !== material.version) return OTHER;
     const source = renderer._currentSourceMaterial;
     if (k.source !== (source === null ? 0 : source.version)) return OTHER;
+    const mixed = source !== null && PASSED.some((name, i) => material[name] !== k.passed[i]);
     const { names, list, versions } = k, a = geometry.attributes;
     let found = SAME;
     for (let i = 0; i < names.length; i++) { if (a[names[i]] !== list[i]) return OTHER; if (versionOf(list[i]) !== versions[i]) found = VALUES; }
@@ -267,7 +274,7 @@ export function quicken(renderer, still, again) {
       if (m.version !== k.copiesVersion || c && c.version !== k.tintsVersion) found = VALUES;
     }
     k.shape = found === VALUES;
-    if (found === VALUES) return VALUES;
+    if (mixed || found === VALUES) return VALUES;
     const e = object.matrixWorld.elements, w = k.world;
     for (let i = 0; i < 16; i++) if (e[i] !== w[i]) return VALUES;
     if (object.isBatchedMesh === true && (object._matricesTexture.version !== k.tables[0] || (object._colorsTexture ? object._colorsTexture.version : 0) !== k.tables[1] || object._indirectTexture.version !== k.tables[2])) return VALUES;
@@ -275,20 +282,22 @@ export function quicken(renderer, still, again) {
   }
   // The material, once for each picture. One that has been the same for a while is looked at in every fourth picture:
   // a lamp that is switched on may then light up a twentieth of a second later.
-  function sameLook(k, material) {
+  function sameLook(o, k, material) {
     const { data, entry } = k, id = nodes.nodeFrame.renderId;
-    const l = entry.look ||= { turn: -1, ok: false, calm: 0, wait: 0 };
+    const l = entry.look ||= { turn: -1, calm: 0, wait: 0 }, lent = renderer._currentSourceMaterial !== null;
     if (l.turn !== id) {
       l.turn = id;
       if (l.wait > 0) l.wait--;
       else {
         const { stamp } = entry;
-        l.ok = sameMaterial(data, material);
-        l.calm = still.stampOf(k.study, entry, material) === stamp && l.ok ? l.calm + 1 : 0;
+        const same = sameMaterial(data, material, lent);
+        // The values are noted here, so that this picture writes them and the next one finds them unchanged.
+        if (!same) { take(data, material, o.getNodeBuilderState().observer); entry.stamp++; }
+        l.calm = still.stampOf(k.study, entry, material) === stamp ? l.calm + 1 : 0;
         if (l.calm > 8) l.wait = 3;
       }
     }
-    return l.ok && data._version === k.data2 && entry.stamp === k.stamp;
+    return (lent || data._version === k.data2) && entry.stamp === k.stamp;
   }
   // Two answers that hold for a whole picture: the name of its lights and sky (with and without shadows on the object)
   // and its setting.
@@ -314,12 +323,11 @@ export function quicken(renderer, still, again) {
     o.camera = camera;
     const frame = nodes.getNodeFrameForRender(o);
     note(frame);
-    if (otherShader(o) || setting !== k.setting || setting.stamp !== k.settingStamp) return false;
+    if (otherShader(o)) return false;
+    if (setting !== k.setting) { if (!alike(k, setting)) return false; what = VALUES; } else if (setting.stamp !== k.settingStamp) return false;
+    if (k.thrown !== setting.thrown) { if (onCard(o, k)) k.thrown = setting.thrown; else { what = VALUES; k.shape = true; } }
     if (k.study.why || what === SAME && again.one(o)) what = VALUES;
-    if (!k.study.why && !sameLook(k, material)) {
-      if (!k.entry.look.ok) return false;
-      what = VALUES;
-    }
+    if (!k.study.why && !sameLook(o, k, material)) what = VALUES;
     o.drawRange = object.geometry.drawRange; o.group = group;
     if (what === VALUES) {
       o.koopShared = false;
@@ -388,19 +396,31 @@ function checksOf(data, material) {
   }
   return c.names;
 }
-function sameMaterial(data, material) {
+// All shadows are drawn with one material, which Three gives these settings of each object's own material in turn.
+const PASSED = ['alphaTest', 'alphaMap', 'displacementMap', 'displacementScale', 'displacementBias'];
+function sameMaterial(data, material, lent) {
   for (const k of checksOf(data, material)) {
     const was = data[k], now = material[k];
-    if (was === now) continue;
+    if (was === now || lent === true && PASSED.includes(k)) continue;
     if (was === null || now == null) return false;
     if (was.isColor === true) { if (was.r !== now.r || was.g !== now.g || was.b !== now.b) return false; }
     else if (was.transform === undefined || now.isTexture !== true) { if (was.equals === undefined || !was.equals(now)) return false; }
     else {
       const t = was.transform;
-      if (was.id !== now.id || was.version !== now.version || t.rotation !== now.rotation || !t.offset.equals(now.offset) || !t.repeat.equals(now.repeat) || !t.center.equals(now.center) || now.matrixAutoUpdate !== true) return false;
+      if (was.id !== now.id || was.version !== now.version || (now.matrixAutoUpdate === true ? t.rotation !== now.rotation || !t.offset.equals(now.offset) || !t.repeat.equals(now.repeat) || !t.center.equals(now.center) : !t.matrix.equals(now.matrix))) return false;
     }
   }
   return true;
+}
+// Notes the settings a material has now, in the form Three keeps them.
+function take(data, material, observer) {
+  for (const k of checksOf(data, material)) {
+    const now = material[k];
+    if (now == null) data[k] = null;
+    else if (now.isTexture === true) data[k] = { id: now.id, version: now.version, cacheVersion: observer.getTextureData(now)._version, transform: observer.getTextureTransformData(now) };
+    else data[k] = typeof now === 'object' && now.clone !== undefined ? now.clone() : now;
+  }
+  data._version++;
 }
 const eased = new WeakSet();
 let latest = { off: false }; // the one renderer of the city
