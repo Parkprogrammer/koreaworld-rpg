@@ -260,12 +260,12 @@ function waiting() {
   });
 }
 
-// The tests that failed in a run, or null when something else failed as well.
+// The tests that failed in a run. A job may fail without naming one (a browser budget, the bundle size). Then the PRs that break
+// a named test still leave, and the others ride again: on 2026-12-23 two such PRs came back round after round beside a slow flight.
 export function failedTests(jobs, log) {
   const names = new Set();
   for (const j of jobs.filter(j => j.conclusion !== 'success' && j.conclusion !== 'skipped' && j.name !== 'verify')) {
     const found = [...log(j.id).matchAll(/Failed tests: (.+)/g)].flatMap(m => m[1].trim().split(/,\s*/));
-    if (!found.length) return null;
     found.forEach(f => names.add(f));
   }
   return names.size && [...names].every(f => /^tests\/[\w-]+\.mjs(?: --[\w-]+)?$/.test(f)) ? [...names] : null;

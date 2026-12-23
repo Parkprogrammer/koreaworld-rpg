@@ -129,7 +129,8 @@ assert.deepEqual(left([{ number: 1 }, { number: 2 }], [{ number: 1 }, { number: 
 assert.deepEqual(left([{ number: 1 }], [{ number: 1 }]), []);
 const jobs1 = [{ id: 1, name: 'checks (tests-1)', conclusion: 'failure' }, { id: 2, name: 'checks (ui)', conclusion: 'success' }, { id: 3, name: 'verify', conclusion: 'failure' }];
 assert.deepEqual(failedTests(jobs1, () => 'z Failed tests: tests/a.mjs, tests/b-c.mjs\n'), ['tests/a.mjs', 'tests/b-c.mjs']);
-assert.equal(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), null);
+assert.deepEqual(failedTests([...jobs1, { id: 4, name: 'checks (render)', conclusion: 'failure' }], id => id === 1 ? 'Failed tests: tests/a.mjs\n' : 'too many draw calls'), ['tests/a.mjs'], 'a named test counts beside a failure without a name');
+assert.equal(failedTests([{ id: 4, name: 'checks (render)', conclusion: 'failure' }], () => 'too many draw calls'), null);
 assert.deepEqual(failedTests(jobs1, () => 'Failed tests: tests/a.mjs --webgpu\n'), ['tests/a.mjs --webgpu'], 'only the mode that failed runs again');
 assert.equal(failedTests(jobs1, () => 'Failed tests: tests/a.mjs; rm x\n'), null);
 
