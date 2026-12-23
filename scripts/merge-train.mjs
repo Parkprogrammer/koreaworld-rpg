@@ -337,7 +337,8 @@ async function run() {
   const script = () => git('rev-parse', mainNow() + ':scripts/merge-train.mjs'), mine = git('rev-parse', 'HEAD:scripts/merge-train.mjs');
   for (;;) {
     // This job can run for hours. The next one is already queued, and it starts with the repaired script.
-    if (script() !== mine) return say('The train script changed on main. The next run takes over.');
+    // It would not know about a group that passed and only has to land, so that comes first.
+    if (!passed.length && script() !== mine) return say('The train script changed on main. The next run takes over.');
     const list = waiting(), ready = new Map();
     for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
       if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');

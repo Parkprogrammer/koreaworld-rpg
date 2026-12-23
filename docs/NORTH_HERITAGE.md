@@ -312,6 +312,10 @@ Six stone groups flank the Juche Tower. Photographs from several angles informed
 
 The pools have 24 mapped nozzles. A night photograph shows water spilling from an upper tray and arcs crossing the lower pool. The two river fountains use their mapped height of 105 m as a ceiling. We compared a riverbank photograph with 10 m Sentinel-2 true-colour imagery. Bright spray and shadows appear at both sites on 21 September 2025, with no clear plumes on 14 May 2026. These scenes cannot establish jet height or operating hours. The game keeps the fountains on and estimates the wind and night lighting.
 
+**주체탑거리 석조군상과 분수**에서 강가로 걸어가면 두 잔디밭 끝에 [큰 장식등](NORTH_PHOTOS.md#terrace-lamps)이 하나씩 보인다. 도로 쪽에도 두 개가 있다. 그 아래로 돌계단을 따라 내려가면 긴 기둥 위에 여러 갈래로 나뉜 흰 등이 보인다. 어두워지면 유리 부분이 밝아진다.
+
+At **Stone Groups and Fountains on Juche Tower Street**, walk toward the river. Two [ornamental lamps](NORTH_PHOTOS.md#terrace-lamps) stand at the ends of the lawns. Another pair faces the road. Below the steps, white globes branch out above the landings. The glass lights up as the sky darkens.
+
 ### 개성 남대문과 숭양서원 / Namdaemun and Sungyang in Kaesong
 
 [실측도](https://whc.unesco.org/uploads/nominations/1278rev.pdf#page=68)에서 남대문의 높이는 12.848m, 홍예의 폭은 5.064m다. 서쪽 칸에 있는 [연복사종](https://encykorea.aks.ac.kr/Article/E0036787)은 높이 3.24m, 지름 1.88m다. 흐린 명문, 용의 뒷면, 작은 부조의 깊이는 추정했다. 종루와 홍예 아래는 서로 다른 높이에서 걸을 수 있다.
