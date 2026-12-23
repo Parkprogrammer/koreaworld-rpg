@@ -1045,11 +1045,14 @@ function drawWorld() {
 // 고른 프레임 간격 (번들 밖 lib/frame-pacer.js). 실기기에서 더 빠르고 고르다고 확인될 때까지 ?pace=1일 때만 켠다.
 let pacer = null;
 if (qP.get('pace') === '1') import(/* @vite-ignore */ new URL('lib/frame-pacer.js', D.baseURI).href).then(m => { pacer = G.pacer = m.framePacer({ phone: isCL }); }, () => {});
+let drawnW = 0, drawnH = 0; // a new canvas size empties it: the next frame must draw, or a blank one flashes by
 function loop(now) {
   requestAnimationFrame(loop);
-  if (D.hidden || contextLost || !warmFrames.ready()) return;
-  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now)) return; }
-  else if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  if (D.hidden || contextLost) return;
+  const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
+  if (!warmFrames.ready() && !(blank && drawnW)) return;
+  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
+  else if (!blank && st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const t0 = performance.now();
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
@@ -1058,7 +1061,7 @@ function loop(now) {
   try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
   if (exploration) piece('exploration', stepExploration, dt);
-  worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  worldFrames++; drawnW = width; drawnH = height; warmFrames.submitted(); env.recordFrame(fdt);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
