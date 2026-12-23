@@ -90,6 +90,8 @@ TOP = 50.374
 ZINC, IVORY, BASE, SEAM = 0xbcc4c7, 0xebe8df, 0x86898c, 0x636e71
 TUBE, ALLOY, DARK, SHADE = 0xbbcdd1, 0x8fa3a7, 0x3a4c54, 0x1c333d
 FRAME, PANE = 0x566c73, 0x8fbcbd
+# Lit rooms look like drawn blinds by day. The warm finish glows at night.
+BLIND = 0xa3b0aa
 BLUE, CYAN, WHITE, LAMP = 0x104b91, 0x73c1cd, 0xf8faf1, 0xffe4af
 
 
@@ -392,7 +394,7 @@ def lantern(p,w):
         p.box(metal,x,11.99,.43,.31,22.64,.91,DARK)
     for i in (0,3,6,9):
         p.box(metal,w/2,12+i*2.49,.53,w,.21,.28,ALLOY)
-    p.box(metal,w/2,26.24,.53,w-.8,3.69,.36,BLUE)
+    p.box(stone,w/2,26.24,.53,w-.8,3.69,.36,BLUE)
     caption(p,w/2,28.42,.83,9.29,12.81,WHITE,warm)
     p.box(metal,w/2,34.51,.73,w,.24,1.66,DARK)
     p.box(aqua,w/2,34.53,1.57,w,.12,.04,CYAN)
@@ -437,7 +439,7 @@ def shopfront(p,w,i):
                 p.panel(warm,x+.05,x+step-.05,2.72,3.05,.16,LAMP)
             lit=(i*3+k*5+j)%4
             p.panel(warm if lit==1 else aqua,x+.06,x+step-.06,3.62,4.18,.13,
-                    LAMP if lit==1 else PANE)
+                    BLIND if lit==1 else PANE)
             p.panel(glass,x+.06,x+step-.06,5.95,9.8,.125,(0x6f9fa6,0x7fabae,0x638f98)[(i+j)%3])
             if (i+j+k)%3==0:
                 p.panel(aqua,x+.1,x+step-.1,6.1,7.7,.14,PANE)
@@ -469,7 +471,7 @@ def wing(p,w,i):
         for k in range(n):
             x=w*k/n
             if (k*3+i*5+round(y))%8==2:
-                p.panel(warm,x+.09,x+w/n-.09,y+.1,y+1.67,.31,LAMP)
+                p.panel(warm,x+.09,x+w/n-.09,y+.1,y+1.67,.31,BLIND)
             p.fin(metal,x+.04,y,.075,1.83,.29,.41,ALLOY)
     if w>1:
         p.box(metal,.137,10.67,.24,.19,37.12,.32,ALLOY)
