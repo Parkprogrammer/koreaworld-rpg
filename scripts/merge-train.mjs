@@ -12,7 +12,9 @@ import { appendFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
 
-export const label = 'ready to merge';
+export // Works on branches that are older than the script too.
+const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
+const label = 'ready to merge';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
@@ -438,7 +440,7 @@ async function run() {
     trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
     for (const t of trials) for (const pr of t.alone) {
       ready.delete(pr.number);
-      sendBack(pr, 'It conflicts with `main`. Run `node scripts/merge-main.mjs` on the branch: it merges `main` and settles the shared lists.', '`main`과 충돌합니다. 브랜치에서 `node scripts/merge-main.mjs`를 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
+      sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN, '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
     }
     const riding = trials.filter(t => t.aboard.length);
     if (!riding.length) continue;

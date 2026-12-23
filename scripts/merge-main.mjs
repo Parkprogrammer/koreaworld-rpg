@@ -4,12 +4,15 @@
 // Anything else is left as a normal git conflict. Nothing is pushed.
 // The landmark sheet of the project page takes some minutes and needs Python with Playwright (PYTHON and CHROMIUM_PATH choose them).
 // Usage: node scripts/merge-main.mjs [ref, default origin/main]
+// On a branch that does not have it yet:
+// git fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { mergeJsonText } from './lib/json-merge.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..'), ref = process.argv[2] || 'origin/main';
+// The branch you stand in, so that a branch older than this script can run a copy from elsewhere.
+const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(), ref = process.argv[2] || 'origin/main';
 const LISTS = ['public/data/landmarks-meta.json', 'public/data/world-static.json', 'public/i18n/en.json', 'public/i18n/keep-ko.json', 'scripts/project-atlas/labels.json',
   'data/asset-watermark-registry.json', 'public/data/landmark-tree-clear.json'];
 const isList = file => LISTS.includes(file) || /^scripts\/regional-landmarks\/reusable\/[\w-]+\.json$/.test(file);
