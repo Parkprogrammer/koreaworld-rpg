@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { ChunkCollider } from '../src/streamer.js';
-import { createConvTables } from '../public/props-ext/conv-tables.js';
-import { createShopAc, FAR, frontFace, share, UNIT } from '../public/props-ext/shop-ac.js';
+import { createConvTables, isConv } from '../public/props-ext/conv-tables.js';
+import { FACE, FRAME, wallClass } from '../public/props-ext/facade-relief.js';
+import { shopFronts } from '../public/props-ext/shop-frames.js';
+import { createShopAc, FAR, backStrips, ductBoxes, frontFace, piers, share, stackBoxes, UNIT } from '../public/props-ext/shop-ac.js';
 
 // a 12 x 10 m shop building; street (road) along its south side at z = 14 to 20 with a 4 m pavement, a 1 m gap to a neighbour on the east
 const P = [0, 0, 12, 0, 12, 10, 0, 10];
@@ -24,6 +26,16 @@ assert.ok(back && back[5] > .99, 'back yard is not a front');
 assert.equal(frontFace(P, 6, 5, free, () => false), null);
 // the street face blocked by a neighbour right against it: none
 assert.equal(frontFace(P, 6, 5, (x, z) => free(x, z) && !(z > 10 && z < 12), road), null);
+// Painted fronts: a unit stands at a pier with glass on both sides, never before a door or the middle of a window.
+{
+  const y = [0, 0, 4.2, 4.2], quad = (xs, us) => shopFronts(xs.flatMap((x, i) => [x, y[i], 10]), xs.flatMap(() => [0, 0, 1]), us.flatMap((u, i) => [u, 7 * 512 + (i > 1 ? 1 : 0)]), 0, 0, Infinity);
+  const face = [0, 10, 1, 0, 0, 1, 5, 12];
+  for (const fronts of [quad([0, 12, 12, 0], [0, 4, 4, 0]), quad([12, 0, 0, 12], [4, 0, 0, 4])]) assert.deepEqual(piers(fronts, face), [6]);
+  assert.deepEqual(piers(quad([0, 12, 12, 0], [1, 5, 5, 1]), face), [3, 9]);
+  assert.deepEqual(piers(quad([12, 0, 0, 12], [1, 5, 5, 1]), face), [6], 'bays counted the other way');
+  assert.deepEqual(piers(quad([0, 12, 12, 0], [0, 1, 1, 0]), face), [], 'one window: no room');
+  assert.equal(piers(quad([0, 12, 12, 0], [0, 4, 4, 0]), [0, 0, 1, 0, 0, -1, 5, 12]), null, 'another wall');
+}
 assert.equal(share(0), .45); assert.equal(share(2), .3); assert.equal(share(6), 0);
 assert.ok(fs.readFileSync(new URL('../public/props-ext/sign-extras.js', import.meta.url), 'utf8').includes('acu?.dispose()'));
 
@@ -40,7 +52,7 @@ collider.warmAt = () => true;
 const shops = [], buildings = [];
 for (let x = 80; x < 416; x += 12) {
   buildings.push({ x0: x, x1: x + 10, z0: 250, z1: 260, top: 10, pts: [x, 250, x + 10, 250, x + 10, 260, x, 260] });
-  shops.push([x + 5, 259, 0, 0, '동네편의점']);
+  shops.push([x + 5, 259, 0, 0, '동네식당']);
 }
 let tick, flush, loaded = true, calls = 0, result = shops;
 const streamer = { collider, isChunkLoaded: () => loaded, shopsAt() { calls++; return result; } };
@@ -138,10 +150,47 @@ try {
     assert.equal(flush, null);
   }
   await exercise(createShopAc, 'shopAc', 8);
+  for (const s of shops) s[4] = '동네편의점';
+  assert.equal(isConv(shops[0][4]), true); // no units before convenience stores, only their tables
   await exercise(createConvTables, 'convTable', 48);
 } finally {
   for (const [k, v] of Object.entries(saved)) {
     if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+  }
+}
+// Kitchen ducts and stacked units on the backs of shop buildings: only on walls that are no shop front, between the windows or by a wall end
+{
+  const all = it => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
+  const face = (i, bays, lift) => {
+    const j = (i + 1) % 4, F = new Float32Array(FACE);
+    F.set([P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1], lift, 9, 3, 3 + bays, 0, 3, lift, lift, 0, 0, .4, .13, .08, .4, .13, .08, 5, 0]);
+    return [F, 0];
+  };
+  // south wall (z = 10) is the shop front, east wall three bays, the north and west walls have no windows
+  const F = { '6,10': face(2, 4, 4.2), '12,5': face(1, 3, 0) }, faceAt = (x, z) => F[x + ',' + z] || null;
+  const open = (x, z) => !(x > 0 && x < 12 && z > 0 && z < 10), street = (x, z) => z > 13 && z < 20 ? 4 : 9;
+  const S = all(backStrips(P, faceAt, open, street)), strip = FRAME[wallClass(.4, .13, .08, 0, 5, 0, 0, 0)[0]] * 10 / 3;
+  assert.ok(S.length >= 3);
+  for (const [x, z, , nz, w] of S) {
+    assert.ok(nz < .5, 'nothing on the shop front');
+    if (x === 12) assert.ok(Math.abs(z - Math.round(z / (10 / 3)) * 10 / 3) + w / 2 < strip, 'clear of the windows');
+    else assert.ok(Math.min(z, 10 - z, 99) - w / 2 >= 0 && Math.min(z, 10 - z) + w / 2 <= .8, 'by the wall end');
+  }
+  assert.equal(all(backStrips(P, faceAt, open, street, false)).some(q => q[0] === 0), false, 'a wall that was not read may have windows');
+  assert.equal(all(backStrips(P, faceAt, open, () => 9)).length, 0, 'nobody sees it from a street');
+  assert.equal(all(backStrips(P, faceAt, () => false, street)).length, 0, 'the neighbour stands against the wall');
+  assert.equal(all(backStrips(P, faceAt, open, (x, z) => x > 16 ? 3 : street(x, z))).some(q => q[0] === 12), false, 'signs hang on a wall that looks out on a main street');
+  assert.equal(all(backStrips(P, () => null, open, street)).length, 0, 'not an ordinary wall');
+  for (let seed = 0; seed < 300; seed++) for (const w of [.42, .74, 1.4]) for (const h of [4.7, 9, 25]) {
+    const D = ductBoxes(w, h, seed), A = stackBoxes(Math.max(w, .7), h, seed);
+    for (const [B, lim] of [[D, w], [A, Math.max(w, .7)]]) {
+      assert.ok(B.length <= 28 && B.every(b => b[6].length === 3 && b.slice(0, 6).every(Number.isFinite) && b[1] - b[4] / 2 > -.01));
+      assert.ok(B.every(b => Math.abs(b[0]) + b[3] / 2 <= lim / 2 + .051), 'on its strip');
+      assert.ok(B.every(b => b[1] - b[4] / 2 > 2.15 || b[2] + b[5] / 2 < .31), 'nothing sticks out at head height');
+    }
+    assert.ok(Math.max(...D.map(b => b[1] + b[4] / 2)) > h + 1.2, 'the duct ends above the roof');
+    assert.ok(D.some(b => b[5] === .3437), 'drawn as sheet metal by box-surface.js');
+    assert.ok(Math.max(...A.map(b => b[1] + b[4] / 2)) < h + .3);
   }
 }
 console.log('shop-ac: PASS');

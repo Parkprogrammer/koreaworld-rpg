@@ -1430,7 +1430,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   };
   // [BLDG-B] regional night services (traffic-ext/night-services.js): garbage trucks on local streets 02:00 to 05:00, sweepers on the
   // arterials 04:30 to 07:00. place: start an agent standing at e, s (out of sight)
-  let xh = null, xhP = null;
+  let xh = null, xhP = null, sp = null, spP = null;
   let NS = null, nsP = null, nsX = 0, nsZ = 0;
   const nsCtx = {
     edgesNear, ok: onNetwork, get noGarbage() { return !krN; }, /* 서울(지방 도로망 없음): 서울 길에서 쓸기, 제설, 물청소 차만(쓰레기차는 street-traffic) */
@@ -2007,7 +2007,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
   const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10;
-  const { at: obAt, add: addOb, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
+  const { at: obAt, add: addOb, walkers: addWalkers, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
   let pursueX = 0, pursueZ = 0;
   // kind: 0 AI 차, 1 차도 위 보행자, 2 걷는 플레이어, 3 플레이어 차, 4 인도 위 보행자(차를 막지 않는다)
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
@@ -3279,14 +3279,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       }
       addOb(m[4], m[5], m[6], 0, 0, ag);
     }
-    if (npc) for (const list of [npc.active, npc.crowd, npc.ambOb]) if (list) for (let i = 0; i < list.length; i++) {
-      const a = list[i];
-      if (!a || a.ab || !(Mabs(a.x - px) < 450 && Mabs(a.z - pz) < 450)) continue;
-      // 걷는 속도는 지난 프레임 위치와의 차이로 잰다(앞길로 걸어오는 사람을 차가 미리 본다).
-      const fresh = simTime - a._obT < 0.25 && dt > 0, vx = fresh ? (a.x - a._obX) / dt : 0, vz = fresh ? (a.z - a._obZ) / dt : 0;
-      a._obT = simTime; a._obX = a.x; a._obZ = a.z;
-      addOb(a.x, a.y ?? py, a.z, 0.45, coll?.sidewalkAt?.(a.x, a.z) > -1e8 ? 4 : 1, a, vx, vz);
-    }
+    // Walking speed is the difference to the last frame, so that a car sees early who is about to cross its way.
+    if (npc) for (const list of [npc.active, npc.crowd, npc.ambOb]) if (list) addWalkers(list, px, py, pz, simTime, dt, coll);
     // [BLDG-B] regional taxi ranks (traffic-ext/regional.js createTaxiRanks), after the citizens are in the grid
     if (taxiRk && krN) { rkPX = px; rkPZ = pz; taxiRk.frame(dt, simTime, rkCtx); }
     // [BLDG-B] regional rest area traffic (traffic-ext/rest-stops.js): cars and coaches in and out of the lots, trucks overnight
@@ -3603,12 +3597,18 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     breakables?.update(dt, px, pz);
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     syncHi(px, pz);
-    if (uNight.value > .05 && !beamsP) beamsP = trafficExt('headlamps.js').then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute, { edges, eachNear: (x, z, f, r) => eachNear(edgeBuckets, x, z, f, r), surfY, sampleEdgeAt, laneCount, laneOffset }); }, () => {});
+    if (uNight.value > .05 && !beamsP) beamsP = trafficExt('headlamps.js').then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute, { edges, eachNear: (x, z, f, r) => eachNear(edgeBuckets, x, z, f, r), surfY, sampleEdgeAt, laneCount, laneOffset,
+      clock: () => simTime, mode: () => nightFlash * 1e6 + lights.length,
+      signal: e => { const L = lights[e.el], f = L?.[6] ?? 1; return !L || nightFlash && L.fl || inBox(e) ? null : [stopRem(e), f & 2 ? CYCLE_DIAG : CYCLE_STD, f & 1 ? 14.5 : 17, L[4] - 21 * e.ea]; } }); }, () => {});
     beams?.update(agents, px, pz, dt, dn);
     // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
     const xT = globalThis.__game?.weather?.liveData?.tempC;
     if (xT < 6 && !lowSpec && !xhP) xhP = trafficExt('exhaust.js').then(m => { if (!disposed) xh = m.exhaust(THREE, root, lowSpec, uNight); }, () => {});
     xh?.update(dt, agents, px, pz, xT);
+    // wheel spray on a wet road (traffic-ext/wheel-spray.js): the road wetness while it rains and while it dries
+    const sW = globalThis.__game?.weather, sK = sW && sW.mode !== 'snow' ? Mmax(sW.wet || 0, sW.wetCover || 0) : 0;
+    if (sK > .05 && !lowSpec && !spP) spP = trafficExt('wheel-spray.js').then(m => { if (!disposed) sp = m.wheelSpray(THREE, root, lowSpec, uNight); }, () => {});
+    sp?.update(dt, agents, px, pz, sK);
     const wq = wheelQ.pop(); if (wq) { wq.hi[1] = wq.hiIM.material = wheelMat(glbVehMat, wq.hi[0], wq.name); warmHidden(wq.hiIM); }
   }
 
@@ -3778,7 +3778,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // goes on after its last edge (journey/bus-ride-core.js lists the next stops from these; null seq off regional routes)
     get busTrip() { return ridingAgent ? busTrip : null; },
     get riding() { const a = ridingAgent, r = a?.edge?.kr ? a.kro || krR[a.krt] : null; return a ? { lineNo: a.lineNo, lineName: a.lineName, showNo: shNo(a), showName: shName(a), seq: r?.seq || null, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop | 0 } : null; },
-    get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get terminals() { return TB; }, get regional() { return krN > 0; },
+    get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get spray() { return sp; }, get terminals() { return TB; }, get regional() { return krN > 0; },
     // [BLDG-A] regional freight zones (traffic-ext/freight.js), null until loaded: tests read zone state (meal hubs, rural)
     get freightZones() { return FX; },
     stats() {
@@ -3794,7 +3794,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     },
     dispose() {
       HD?.dispose();
-      disposed = true; beams?.dispose(); PU?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables?.dispose(); impacts?.dispose(); cyc?.dispose(); cycS?.dispose(); xh?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
+      disposed = true; beams?.dispose(); PU?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables?.dispose(); impacts?.dispose(); cyc?.dispose(); cycS?.dispose(); xh?.dispose(); sp?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
       if (riders) { riders.far?.dispose(); riders.far?.geometry.dispose(); riders.dispose(); riders.geometry.dispose(); riders.material.dispose(); }
       hulls.dispose();
