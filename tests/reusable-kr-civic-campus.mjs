@@ -128,10 +128,12 @@ for (const spec of EXPECTED_ARCHETYPES) {
 
 // 2) Verify declarative placement catalog across regional civic, open-port heritage, and university gate sites.
 const catalog = readJsonClean('scripts/regional-landmarks/reusable/civic-campus.json');
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
 assert.equal(catalog.catalog, 'reusable-kr-civic-campus');
 assert.equal(catalog.testFile, 'tests/reusable-kr-civic-campus.mjs');
 assert.ok(Array.isArray(catalog.landmarks), 'civic-campus.json: landmarks must be an array');
-assert.ok(catalog.landmarks.length >= 16, `civic-campus.json: expected at least 16 sites, got ${catalog.landmarks.length}`);
+assert.ok(catalog.landmarks.length + own.length >= 16, `civic-campus.json: expected at least 16 sites, got ${catalog.landmarks.length}`);
 
 const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
 const metaDoc = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8'));
@@ -145,6 +147,7 @@ const catalogIdSet = new Set(catalog.landmarks.map(e => e.hero.id));
 assert.equal(catalogIdSet.size, catalog.landmarks.length, 'civic-campus.json: duplicate landmark IDs detected');
 
 const variantCounts = { cathedral: 0, brick_hall: 0, univ_gate: 0 };
+for (const variant of own) variantCounts[variant]++;
 const seenNames = new Set();
 const seenEnNames = new Set();
 const seenI18n = new Map();

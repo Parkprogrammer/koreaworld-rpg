@@ -50,12 +50,8 @@ function checkCulturalLandmark({ id, name, enName, gu, h, maxTris, maxBytes }) {
   return { id, triangles, bytes: glb.length, height: +maxY.toFixed(1) };
 }
 
-const bcc = checkCulturalLandmark({
-  id: 'busan-cinema-center', name: '부산 영화의전당', enName: 'Busan Cinema Center',
-  gu: '부산 해운대구', h: 35, maxTris: 2000, maxBytes: 80000
-});
 const acc = checkCulturalLandmark({
   id: 'gwangju-acc', name: '국립아시아문화전당', enName: 'Asia Culture Center (ACC)',
   gu: '광주 동구', h: 18, maxTris: 17500, maxBytes: 460000
 });
-console.log('[PASS] Cultural landmarks (Busan Cinema Center, Gwangju ACC)', bcc, acc);
+console.log('[PASS] Cultural landmarks (Gwangju ACC)', acc);

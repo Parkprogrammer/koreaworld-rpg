@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -906,7 +907,7 @@ async function main() {
 
   const catalogPath = path.join(REPO_ROOT, 'scripts/regional-landmarks/reusable/markets.json');
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
   console.log(`[gen-kr-markets] Wrote ${landmarks.length} market placements to ${path.relative(REPO_ROOT, catalogPath)}`);
 }
 

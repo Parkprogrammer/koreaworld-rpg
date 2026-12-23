@@ -2,6 +2,8 @@
 // The number of stairs follows the real restored reach (42 stairs in 5.84 km); the exact places are estimated.
 // Written into public/data/cheonggyecheon.json by scripts/build-cheonggyecheon.mjs, read by src/cheonggyecheon.js.
 export const SILL = 125, RISE = .16, GO = .3, LANDING = 1.5;
+// walls that carry tile murals [from, to, side: -1 north, 0 both]: no stairs in front of them (ART in public/props-ext/cheonggye-stream.js)
+export const TILED = [[395, 589, -1], [2691, 2751, -1], [2796, 2816, -1], [4164, 4216, 0]];
 
 // d: the channel data. Returns rows [s] and stairs [s of the landing, side (1 left, -1 right), steps, height of the street]
 export function places(d) {
@@ -17,7 +19,7 @@ export function places(d) {
   for (let k = 0; k * 139 + SILL + 75 < (N - 8) * st; k++) for (const shift of [0, 14, -14, 28, -28, 42]) {
     const sg = k & 1 ? 1 : -1, a = SILL + 75 + k * 139 + shift, i = Math.round(a / st), top = street(i, sg);
     const n = Math.round((top - S[i][4] + d.depth - .4) / RISE), e = a + LANDING + n * GO;
-    if (n < 8 || n > 50 || e > (N - 3) * st || !clear((a + e) / 2, (e - a) / 2 + 2) || rows.some(r => r > a - 3 && r < e + 3) || bends(i, Math.ceil(e / st))) continue;
+    if (n < 8 || n > 50 || e > (N - 3) * st || !clear((a + e) / 2, (e - a) / 2 + 2) || rows.some(r => r > a - 3 && r < e + 3) || TILED.some(([p, q, g]) => g !== -sg && e > p && a < q) || bends(i, Math.ceil(e / st))) continue;
     stairs.push([a, sg, n, r2(top)]); break;
   }
   return { rows, stairs };

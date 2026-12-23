@@ -39,12 +39,8 @@ async function checkRegional({ id, name, enName, gu, h, maxTris, maxBytes }) {
   return { id, triangles, bytes: glb.length };
 }
 
-const ulsan = await checkRegional({
-  id: 'ulsan-bridge-observatory', name: '울산대교 전망대', enName: 'Ulsan Bridge Observatory',
-  gu: '울산 동구', h: 63, maxTris: 2500, maxBytes: 60000
-});
 const jeonju = await checkRegional({
   id: 'jeonju-station-hanok', name: '전주역 신역사', enName: 'Jeonju Station Hanok',
   gu: '전북 전주시', h: 20, maxTris: 21000, maxBytes: 800000
 });
-console.log('[PASS] Regional landmarks (Ulsan Bridge Observatory, Jeonju Station Hanok)', ulsan, jeonju);
+console.log('[PASS] Regional landmarks (Jeonju Station Hanok)', jeonju);
