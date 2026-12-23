@@ -706,7 +706,7 @@ const shared = (THREE, name, level) => made.get(name + level) || made.set(name +
 // Versions for an instanced mesh whose geometry is roadModel(THREE, name). split: its shader reads the instance attributes.
 // Use and weather (prop-wear.js). The cabinet has its own (props-ext/cabinet-wear.js). Glass and screens of the shelter stay clean.
 const WEAR = { lamp: {}, lampTee: {}, pole: { amount: 1.1 }, signal: {}, shelter: { where: 'step(vKind, .5) + step(6.5, vKind) * step(vKind, 7.5)', amount: .8 },
-  alley: {}, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, stallPocha: { amount: .6 }, tower: {} };
+  alley: {}, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, stallPocha: { amount: .6, rust: false }, tower: {} };
 // The lens of the alley light shines while the street lights do. Its place in the model tells it apart: far out, facing down.
 function lightLens(m) {
   const glow = { value: 0 }, first = m.onBeforeCompile;
