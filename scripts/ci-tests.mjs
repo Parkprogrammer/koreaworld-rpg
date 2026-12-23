@@ -186,7 +186,9 @@ const shared = new Map(Object.entries({
   'src/tree-species.js': ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world'],
   'src/streamer.js': ['tree-distance', 'stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings'],
   'src/shell-pool.js': ['heap-audit', 'stream-shell-prepare'],
-  'src/chunk-worker.js': ['worker-geometry-check', 'phone-memory', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station'],
+  'src/chunk-worker.js': ['worker-geometry-check', 'phone-memory', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station',
+    // Shop fronts and signs beside modelled buildings.
+    'real-shops', 'sowol', 'seoul-city-tower', 'seoul-station-plaza', 'station-facades'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
@@ -358,7 +360,7 @@ const owners = [
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^public\/lib\/canvas-rest\.js$/, ['canvas-rest', 'metro-sign-rest']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
-  [/^(?:public\/lib\/geometry-rest\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
+  [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
@@ -433,8 +435,14 @@ const owners = [
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_6_18|height_3_9)\.bin)$/, ['seocho-superville']],
   [/^(?:scripts\/(?:gen-nambu-terminal-towers|lib\/(?:nambu-(?:terminal-towers|glass|fronts|roofs)|kukje-electronics|tower-lobby|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/door-sills\.mjs|public\/models\/heroes\/seocho-(?:kukje-electronics|univill|platinum|the-sharp-(?:west|north|east))\.glb)$/, ['nambu-terminal-towers']],
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_[67]_18|height_3_9)\.bin)$/, ['nambu-terminal-towers']],
+  [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],
+  [/^(?:scripts\/(?:gen-namsan-hotels|lib\/(?:namsan-hotels|hanok-roof|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|scripts\/lib\/shilla-plan\.json|public\/models\/heroes\/(?:shilla-seoul|grand-hyatt-seoul)\.glb|public\/chunks\/(?:c_(?:4_2|3_6)|height_[12]_[13])\.bin)$/, ['namsan-hotels']],
+  [/^(?:scripts\/(?:gen-severance-hospital|lib\/(?:severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:severance-hospital|yonsei-cancer-center)\.glb|public\/chunks\/c_-7_[01]\.bin)$/, ['severance-hospital']],
+  [/^(?:scripts\/(?:gen-cheongjin-towers|lib\/(?:cheongjin-towers|severance-towers|namsan-hotels|slab-site|hide-buildings|retail-install|myeong-retail))\.mjs|scripts\/lib\/cheongjin-plan\.json|public\/models\/heroes\/(?:d-tower-gwanghwamun|kt-gwanghwamun-east)\.glb|public\/chunks\/c_0_-[12]\.bin)$/, ['cheongjin-towers']],
   [/^(?:scripts\/(?:gen-haengdang-towers|lib\/(?:haengdang-(?:towers|arcade|homes|glass)|tower-lobby|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/door-sills\.mjs|public\/models\/heroes\/seoul-forest-sharp-10[123]\.glb)$/, ['haengdang-towers']],
   [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_10_2|height_5_[01])\.bin)$/, ['haengdang-towers']],
+  [/^(?:scripts\/(?:gen-yeouido-riverside|lib\/(?:yeouido-riverside-(?:63-ro|doors|glass|richensia)|highrise-site|retail-install|myeong-retail|roof-terraces|sign-strokes|teheran-(?:office|glass)|yeouido-facades))\.mjs|tests\/helpers\/fitted-towers\.mjs|public\/models\/heroes\/yeouido-(?:richensia|river-tower|combi)\.glb)$/, ['yeouido-riverside']],
+  [/^(?:src\/(?:streamer|chunk-format|landmarks\/(?:index|merge-glb))\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-7_10|height_-4_5)\.bin)$/, ['yeouido-riverside']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_(?:19|20)_-(?:7|8)|height_(?:9|10)_-4)\.bin)$/, ['mangu-road']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_-10_16|height_-5_8)\.bin)$/, ['boramae-park', 'boramae-east']],
   [/^(?:scripts\/(?:gen-saemunan-offices|lib\/(?:saemunan-(?:offices|glass|roofs|lobby|east|west)|dogok-tower|highrise-site|roof-terraces|teheran-(?:office|glass)|yeouido-facades))\.mjs|public\/models\/heroes\/saemunan-(?:heungkuk|concordian|s-tower|officia)\.glb)$/, ['saemunan-offices']],
@@ -653,8 +661,8 @@ export function executionPlan(names, hosted = false) {
     }
   }
   const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
-  // Each backend by itself. Together they take up to eight minutes on a runner, longer than one test may.
-  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['webgl2', 'webgpu'].map(mode => ({ name, args: ['--' + mode] })) : [{
+  // Each backend and part by itself, the long ones first. One backend as a whole takes longer on a runner than one test may.
+  return [...files].flatMap(name => name === 'webgpu-pipeline.mjs' ? ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => ({ name, args: ['--' + mode, '--' + part] }))) : [{
     name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
   }]);
 }
