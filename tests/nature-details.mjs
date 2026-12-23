@@ -75,6 +75,10 @@ const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
     let last = null; for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < l; d += .2) { const x = a[0] + (b[0] - a[0]) * d / l, z = a[1] + (b[1] - a[1]) * d / l, h = reg.top(x, z, 1e9); assert.ok(h > G(x, z) - .03, `deck: ${h - G(x, z)} over the ground at ${d} of ${i}`); if (last !== null) assert.ok(Math.abs(h - last) < .32, `deck: step of ${h - last}`); last = h; } }
   }
 }
+{ // the houses the tiles hold in place of open pavilions are left out, the slots of all other buildings stay
+  const { clearPavilions } = await import('../public/structs/pavilion-lots.js'), sq = (x, z) => ({ h: 9.5, pts: [x - 2, z - 2, x + 2, z - 2, x + 2, z + 2, x - 2, z + 2] }), B = [sq(-2700, -876), sq(-2785, -876), sq(-2770, -876)], veto = []; clearPavilions(B, veto);
+  assert.deepEqual(veto, [1]); assert.equal(B.length, 3); assert.equal(B[1].pts.length, 2); assert.equal(B[0].pts.length, 8);
+}
 globalThis.location ??= { search: '' };
 for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };

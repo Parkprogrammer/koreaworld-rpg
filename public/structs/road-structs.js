@@ -1,4 +1,5 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
+import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
 import {wolyeongji} from './wolyeongji.js';
@@ -490,6 +491,7 @@ export function mk(I, b, h) {
   f.fit=(buildings,veto)=>{
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);
+    clearPavilions(buildings,veto);
   };
   f.airTree=airTree;
   f.outside = outside; f.sw = strip; f.zx = zebra; f.deck = deckPaint;
@@ -1476,7 +1478,7 @@ function build(items, ch, [B, ways]) {
               out.push({ c: 7, w, b: true, pts: q, ys: h });
               ext(q, h, [[-hw, 0], [hw, 0]], WD);
               ext(q, h, [[hw, -.02], [hw, -.2], [-hw, -.2], [-hw, -.02]], WD2);
-              for (const sd of [1, -1]) { const o = (hw - .05) * sd; ext(q, h, sd > 0 ? [[o - .04, 1], [o - .04, 1.08], [o + .04, 1.08]] : [[o + .04, 1.08], [o - .04, 1.08], [o - .04, 1]], WD2); }
+              for (const o of [hw - .05, .05 - hw]) ext(q, h, [[o - .04, 1], [o - .04, 1.08], [o + .04, 1.08], [o + .04, 1]], WD2); // top and both sides: seen from the deck and from the slope beside it
               for (let k = 0; k < q.length; k += 2) {
                 const [ux, uz] = dir(q[max(0, k - 1)], q[min(q.length - 1, k + 1)]);
                 for (const sd of [1, -1]) box(B, q[k][0] - uz * (hw - .05) * sd, g[k] - .2, q[k][1] + ux * (hw - .05) * sd, .09, h[k] - g[k] + 1.25, .09, WD2, ux, uz, -1);
