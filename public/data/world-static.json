@@ -35044,9 +35044,44 @@
       "lat": 37.73168,
       "lon": 128.59247,
       "h": 15.2,
-      "exclusionRadius": 12,
+      "exclusionOutline": [
+        [
+          -4,
+          -10
+        ],
+        [
+          -14,
+          -9
+        ],
+        [
+          -11.5,
+          -27
+        ],
+        [
+          15.5,
+          -24.8
+        ],
+        [
+          14,
+          -9
+        ],
+        [
+          27,
+          -6
+        ],
+        [
+          22.5,
+          29
+        ],
+        [
+          -8.5,
+          25.2
+        ]
+      ],
+      "exclusionRadius": 32,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "yeongju-sosuseowon",
@@ -36546,10 +36581,10 @@
       "id": "gangneung-jungang-market",
       "name": "강릉 중앙시장",
       "gu": "강원 강릉시",
-      "lat": 37.75405,
-      "lon": 128.89895,
-      "h": 10.2,
-      "exclusionRadius": 13,
+      "lat": 37.754017,
+      "lon": 128.898652,
+      "h": 13.42,
+      "exclusionRadius": 20,
       "kr": 1,
       "est": 1
     },
@@ -39710,12 +39745,87 @@
       "id": "civic-gangwon-office",
       "name": "강원특별자치도청",
       "gu": "강원 춘천시",
-      "lat": 37.8854,
-      "lon": 127.7298,
-      "h": 21.56,
-      "exclusionRadius": 26,
+      "lat": 37.885375,
+      "lon": 127.729741,
+      "h": 21.8,
+      "exclusionRadius": 142,
+      "exclusionOutline": [
+        [
+          -39,
+          -20.6
+        ],
+        [
+          -31.3,
+          -18.6
+        ],
+        [
+          -26.2,
+          -37.9
+        ],
+        [
+          -10.8,
+          -33.8
+        ],
+        [
+          -15.8,
+          -14.5
+        ],
+        [
+          27.7,
+          -3.1
+        ],
+        [
+          32,
+          -19.5
+        ],
+        [
+          47.5,
+          -15.4
+        ],
+        [
+          45.1,
+          1.5
+        ],
+        [
+          83.8,
+          11.7
+        ],
+        [
+          79.2,
+          29.1
+        ],
+        [
+          134.5,
+          27.1
+        ],
+        [
+          132,
+          36.8
+        ],
+        [
+          77.7,
+          34.9
+        ],
+        [
+          22.3,
+          41
+        ],
+        [
+          -44.4,
+          23.5
+        ],
+        [
+          -38.1,
+          -0.7
+        ],
+        [
+          -43.9,
+          -2.2
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "civic-chungbuk-office",
@@ -44230,10 +44340,10 @@
       "id": "waterfall-cheorwon-jiktang",
       "name": "철원 직탕폭포 전망대",
       "gu": "강원 철원군",
-      "lat": 38.2036,
-      "lon": 127.247,
-      "h": 10.29,
-      "exclusionRadius": 20,
+      "lat": 38.209925,
+      "lon": 127.266268,
+      "h": 12.47,
+      "exclusionRadius": 8,
       "kr": 1,
       "est": 1
     },
@@ -45255,12 +45365,47 @@
       "id": "sky-donghae-dozzaebigol",
       "name": "동해 도째비골스카이밸리",
       "gu": "강원 동해시",
-      "lat": 37.5564,
-      "lon": 129.11369,
-      "h": 11.42,
-      "exclusionRadius": 21,
+      "lat": 37.555008,
+      "lon": 129.119621,
+      "h": 21.2,
+      "exclusionRadius": 12,
+      "exclusionOutline": [
+        [
+          -73,
+          -10
+        ],
+        [
+          -50,
+          -10
+        ],
+        [
+          58,
+          -16
+        ],
+        [
+          58,
+          9
+        ],
+        [
+          32,
+          24
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          -50,
+          14
+        ],
+        [
+          -73,
+          14
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "sky-yeongdeok-samsa-walk",
@@ -45910,12 +46055,31 @@
       "id": "lit-chuncheon-kimyoujeong",
       "name": "춘천 김유정문학촌",
       "gu": "강원 춘천시",
-      "lat": 37.81936,
-      "lon": 127.71677,
-      "h": 11.73,
-      "exclusionRadius": 22,
+      "lat": 37.818208,
+      "lon": 127.71781,
+      "h": 7.2,
+      "exclusionRadius": 33,
+      "exclusionOutline": [
+        [
+          25.6,
+          17.7
+        ],
+        [
+          -17.7,
+          25.6
+        ],
+        [
+          -25.8,
+          -18.6
+        ],
+        [
+          17.5,
+          -26.6
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "lit-pyeongchang-leehyoseok",
@@ -57911,6 +58075,366 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "cheorwon-goseokjeong",
+      "name": "철원 고석정",
+      "gu": "강원 철원군",
+      "lat": 38.185292,
+      "lon": 127.288413,
+      "h": 30.04,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -37,
+          -28
+        ],
+        [
+          -21,
+          -28
+        ],
+        [
+          -21,
+          -11
+        ],
+        [
+          -37,
+          -11
+        ]
+      ],
+      "excludeYards": true
+    },
+    {
+      "id": "gangneung-suncruise",
+      "name": "강릉 정동진 크루즈형 호텔",
+      "gu": "강원 강릉시",
+      "lat": 37.68355,
+      "lon": 129.044039,
+      "h": 45.5,
+      "exclusionRadius": 60,
+      "exclusionOutline": [
+        [
+          60,
+          -58
+        ],
+        [
+          72,
+          -50
+        ],
+        [
+          46,
+          -20
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          9,
+          40
+        ],
+        [
+          -10,
+          32
+        ],
+        [
+          -58,
+          54
+        ],
+        [
+          -74,
+          51
+        ],
+        [
+          -70,
+          38
+        ],
+        [
+          28,
+          -40
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "gangneung-ice-arena",
+      "name": "강릉 아이스아레나와 스피드스케이트장",
+      "gu": "강원 강릉시",
+      "lat": 37.779001,
+      "lon": 128.898592,
+      "h": 45.5,
+      "exclusionRadius": 100,
+      "exclusionOutline": [
+        [
+          -184,
+          -74
+        ],
+        [
+          -196,
+          -52
+        ],
+        [
+          -194,
+          -35
+        ],
+        [
+          -164,
+          34
+        ],
+        [
+          -153,
+          45
+        ],
+        [
+          -130,
+          51
+        ],
+        [
+          -101,
+          43
+        ],
+        [
+          -84,
+          27
+        ],
+        [
+          -73,
+          6
+        ],
+        [
+          -72,
+          -10
+        ],
+        [
+          -100,
+          -79
+        ],
+        [
+          -110,
+          -89
+        ],
+        [
+          -136,
+          -95
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "donghae-chuam-haeamjeong",
+      "name": "동해 추암 해암정",
+      "gu": "강원 동해시",
+      "lat": 37.478596,
+      "lon": 129.159864,
+      "h": 8.8,
+      "exclusionRadius": 10,
+      "exclusionOutline": [
+        [
+          -9,
+          -8
+        ],
+        [
+          9,
+          -8
+        ],
+        [
+          16,
+          -36
+        ],
+        [
+          16,
+          -49
+        ],
+        [
+          4,
+          -49
+        ],
+        [
+          4,
+          -36
+        ],
+        [
+          -2,
+          -9
+        ],
+        [
+          9,
+          -7
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          -9,
+          8
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "samcheok-yonghwa-cablecar",
+      "name": "삼척 해상케이블카 용화역",
+      "gu": "강원 삼척시",
+      "lat": 37.289105,
+      "lon": 129.308407,
+      "h": 27.97,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yangyang-naksansa-hongyemun",
+      "name": "양양 낙산사 홍예문",
+      "gu": "강원 양양군",
+      "lat": 38.123312,
+      "lon": 128.627417,
+      "h": 11.8,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sokcho-sinheungsa",
+      "name": "속초 신흥사",
+      "gu": "강원 속초시",
+      "lat": 38.175982,
+      "lon": 128.484394,
+      "h": 12.33,
+      "exclusionRadius": 120,
+      "exclusionOutline": [
+        [
+          -45,
+          -45
+        ],
+        [
+          80,
+          -45
+        ],
+        [
+          80,
+          85
+        ],
+        [
+          -45,
+          85
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "sokcho-yeonggeumjeong",
+      "name": "속초 영금정",
+      "gu": "강원 속초시",
+      "lat": 38.2119439,
+      "lon": 128.6018129,
+      "h": 15.95,
+      "exclusionRadius": 46,
+      "exclusionOutline": [
+        [
+          -46,
+          -20
+        ],
+        [
+          -46,
+          26
+        ],
+        [
+          -30,
+          29
+        ],
+        [
+          30,
+          28
+        ],
+        [
+          44,
+          10
+        ],
+        [
+          44,
+          -27
+        ],
+        [
+          -30,
+          -27
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "wonju-gangwon-gamyeong",
+      "name": "원주 강원감영",
+      "gu": "강원 원주시",
+      "lat": 37.347945,
+      "lon": 127.9504,
+      "h": 11.47,
+      "exclusionRadius": 68,
+      "exclusionOutline": [
+        [
+          50.3,
+          3.6
+        ],
+        [
+          24.9,
+          -32.3
+        ],
+        [
+          -3,
+          -31
+        ],
+        [
+          -11.6,
+          -43.2
+        ],
+        [
+          -27.1,
+          -55.5
+        ],
+        [
+          -37.7,
+          -48
+        ],
+        [
+          -33,
+          -29.3
+        ],
+        [
+          -51,
+          -16.6
+        ],
+        [
+          -11.1,
+          39.7
+        ],
+        [
+          6.1,
+          57
+        ],
+        [
+          52.1,
+          26.8
+        ],
+        [
+          41.1,
+          11.3
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -58815,7 +59339,7 @@
     "ulsan-sinjeong-market": 16.61,
     "suwon-motgol-market": 47,
     "chuncheon-jungang-market": 104.04,
-    "gangneung-jungang-market": 17.25,
+    "gangneung-jungang-market": 17.9,
     "sokcho-jungang-market": 11,
     "cheongju-yukgeori-market": 52.02,
     "jeonju-nambu-market": 47.95,
@@ -59005,7 +59529,7 @@
     "civic-ulsan-city-hall": 14.6,
     "civic-sejong-city-hall": 22.28,
     "civic-gyeonggi-office": 62.55,
-    "civic-gangwon-office": 130.06,
+    "civic-gangwon-office": 129.3,
     "civic-chungbuk-office": 56.97,
     "civic-chungnam-office": 45.19,
     "civic-jeonbuk-office": 25.2,
@@ -59274,7 +59798,7 @@
     "waterfall-seogwipo-cheonjeyeon": 76.24,
     "cliff-seogwipo-daepo-jusangjeolli": 26.24,
     "waterfall-pocheon-bidulginang": 85.27,
-    "waterfall-cheorwon-jiktang": 184.53,
+    "waterfall-cheorwon-jiktang": 146,
     "waterfall-cheongsong-yongchu": 503.75,
     "waterfall-gurye-surak": 559.56,
     "waterfall-yangyang-osaek-jujeongol": 514.16,
@@ -59324,7 +59848,7 @@
     "sky-busan-cheongsapo": 0,
     "sky-pohang-igari-anchor": 0,
     "sky-uljin-deunggisan": 0,
-    "sky-donghae-dozzaebigol": 87,
+    "sky-donghae-dozzaebigol": 45,
     "sky-yeongdeok-samsa-walk": 0,
     "sky-paju-gamaksan-bridge": 263.43,
     "sky-sunchang-chaegyesan-bridge": 84.92,
@@ -59374,7 +59898,7 @@
     "craft-gangjin-celadon": 21.11,
     "craft-mungyeong-ceramic": 173.21,
     "art-yanggu-parksugeun": 196.6,
-    "lit-chuncheon-kimyoujeong": 115.54,
+    "lit-chuncheon-kimyoujeong": 117.4,
     "lit-pyeongchang-leehyoseok": 586,
     "lit-wonju-parkkyongni": 161.45,
     "lit-gangneung-heogyun": 10.36,
@@ -59887,7 +60411,16 @@
     "taebaek-cheonjedan": 1552.02,
     "yeongwol-cheongnyeongpo": 205.96,
     "hoengseong-pungsuwon-church": 332.8,
-    "hongcheon-sutasa": 187.3
+    "hongcheon-sutasa": 187.3,
+    "cheorwon-goseokjeong": 128,
+    "gangneung-suncruise": 68.5,
+    "gangneung-ice-arena": 17,
+    "donghae-chuam-haeamjeong": 11,
+    "samcheok-yonghwa-cablecar": 21.2,
+    "yangyang-naksansa-hongyemun": 56.15,
+    "sokcho-sinheungsa": 239.6,
+    "sokcho-yeonggeumjeong": 3.4,
+    "wonju-gangwon-gamyeong": 133
   },
   "jumpSpots": [
     [
