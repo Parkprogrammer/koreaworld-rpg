@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2275,
-  "layer2Assets": 2170,
+  "totalAssets": 2276,
+  "layer2Assets": 2171,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -15457,6 +15457,35 @@
       "matchRate": 1,
       "zScore": 20.0499,
       "tris": 6448
+    },
+    {
+      "path": "models/heroes/gwanak-gu-office.glb",
+      "watermarkId": "models/heroes/gwanak-gu-office.glb",
+      "sha256": "f0ffbd0ae805aa6b44180a40155c66058fc6d52fac509c5bbd41bffff2841851",
+      "bytes": 426084,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1447,
+      "matchedBits": 1425,
+      "matchRate": 0.984796,
+      "zScore": 36.8828,
+      "tris": 9649,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/gwanghwamun-gate.glb",
