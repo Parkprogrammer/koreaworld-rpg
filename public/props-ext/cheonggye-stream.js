@@ -11,7 +11,7 @@
 import { bareAt, foliageAt } from '../lib/tree-season.js';
 const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 
-export const RANGE = 130, NEAR = 62, MOVE = 18, PIECE = 10, CAP = 640, LAMP = 9, RIFFLE = 46;
+export const RANGE = 130, NEAR = 52, MOVE = 18, PIECE = 10, CAP = 520, LAMP = 9, RIFFLE = 46;
 export const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 // Riffles: the same sum in the water shader puts the broken water where the rocks lie.
 export const riffleAt = k => k * RIFFLE + 9 * sin(k * 2.399);
