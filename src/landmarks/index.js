@@ -1950,14 +1950,12 @@ export function* landmarkSteps({
           continue;
         }
       }
-      // Asked for every walker and car each frame: no unpacking, which makes iterators.
-      for (let k = 0; k < e.plat.length; k++) {
-        const pl = e.plat[k], pts = pl.pts, h = pl.h, s = pl.slope, d = pl.d;
+      for (const { pts, h, slope: s, d } of e.plat) {
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         let inside = false;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const a = pts[i], b = pts[j];
-          if ((a[1] > lz) !== (b[1] > lz) && lx < (b[0] - a[0]) * (lz - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+          const [ax, az] = pts[i], [bx, bz] = pts[j];
+          if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
         let y;
