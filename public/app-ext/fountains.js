@@ -1,9 +1,9 @@
-import * as THREE from '../three-ns.js';
-
-// Moving water for the central plazas, loaded together with their GLBs. The models hold frozen
+// Moving water for the central plazas, loaded with their GLBs by src/landmarks/index.js. The models hold frozen
 // jets. Their places and heights are read from the shape, then every jet becomes one flat strip
 // that faces the viewer, and the shader works out where the water that left the nozzle a moment
 // ago is now. Timing of the shows, lamp colours and drop sizes are estimates.
+let THREE;
+export const useThree = T => { THREE = T; };
 const G = 9.81, ARC = 1, SPLASH = 2, MIST = 3;
 const WATER = /^(Square_Water|Plaza_Water|Fountain_Water_Pool)$/;
 // Rows of the candle fountain, in the order of the painted basin light. Negative red: slow colour change.
@@ -298,7 +298,8 @@ export function flowChannel(m, time) {
 }
 
 // scene: the loaded GLB before its parts are placed. Returns the mesh of jets.
-export function prepareFountains(e, scene, time) {
+export function prepareFountains(T, e, scene, time) {
+  useThree(T);
   let water = null;
   scene.traverse(o => { if (o.isMesh && WATER.test(o.material.name)) water = o; });
   if (!water) return null;

@@ -3,7 +3,7 @@ import { json } from '../kit.js';
 import { blocks, camera, converted, daylight, picture, steady, steadySlopes, streetMaterials } from './facade-kit.js';
 import { prepareLandmarkMaterial, windowRates } from '/src/surface-highlights.js';
 import { lightPalace, prepareNight } from '/src/landmarks/night.js';
-import { flowChannel, flowSheet, jetGeometry, jetMaterial } from '/src/landmarks/fountains.js';
+import { flowChannel, flowSheet, jetGeometry, jetMaterial, useThree } from '/public/app-ext/fountains.js';
 import { mergeLandmarkGlb } from '/src/landmarks/merge-glb.js';
 import { getSignAtlas, getSignMaterial, setSignFinish } from '/src/sign-glyphs.js';
 
@@ -146,6 +146,7 @@ async function night(T) {
 
 // Upright jets, arcs, splashes and mist, the sliding cascade sheet and the history channel.
 async function fountains(T) {
+  useThree(T);
   const scene = new T.Scene(), time = { value: 12.3 }, jets = [];
   for (let i = 0; i < 12; i++) jets.push({ at: [i % 4 * 1.4 - 5, 0, (i / 4 | 0) * 1.6], h: 1.6 + i % 3 * .5, phase: i * .7, still: i % 2, glow: i % 3 ? [-1, 0, 0] : [.3, .8, 1], splash: .4 });
   for (let i = 0; i < 6; i++) jets.push({ kind: 1, at: [2, 0, i * .7], h: 3, phase: i, to: [5, 0], glow: [.6, .7, 1], splash: .4 }, { kind: 3, at: [i - 2, .5, -2.6], h: .7, phase: i * 2.7, glow: [.3, .3, .6] });
