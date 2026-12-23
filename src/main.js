@@ -671,8 +671,20 @@ const upSun = (x, y, z) => {
   farShadow?.update(x, g, z, alt, sunDir);
 };
 let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+// Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
+// lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
+// Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
+let airNear = CAMERA_NEAR;
+const flyNear = h => {
+  if (st.mode !== 'fly' || photo || suitCine.on) return airNear = CAMERA_NEAR;
+  const room = Mn(h - 30, camera.position.distanceTo(P) - 4) / 2.5;
+  const open = room > CAMERA_NEAR ? Mn(room, coll.viewRoom(camera.position) / 2.5) : 0;
+  while (airNear > CAMERA_NEAR && airNear > open) airNear /= 2;
+  while (airNear < 2 && airNear * 2.5 < open) airNear *= 2;
+  return airNear;
+};
 const upFog = h => {
-  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, CAMERA_NEAR) ?? CAMERA_NEAR;
+  const near = st.airView?.inside && !photo ? .035 : st.hallEye || coll.solids?.tight && st.mode === 'walk' ? .08 : streamer?.archNear(camera, flyNear(h)) ?? CAMERA_NEAR;
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;

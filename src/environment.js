@@ -313,6 +313,16 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (import.meta.env?.DEV) lab?.apply(sun, hemi, scene, renderer, G[curP.id]?.[0] || curP.sunColor);
     direct = sun.intensity; contrast = sun.shadow.intensity;
     if (!noon) shade = 0;
+    cloudShade();
+  }
+  // A moving cloud dims direct light and softens the remaining shadow. Uniform overcast already
+  // accounts for this in applyLighting. Everything that sets the light anew ends here: a climb through
+  // 30 to 180 m does so many times a second, and each of those frames flashed in full sun.
+  // Cut by half, the shadow of a walker or a car fell below what the eye
+  // picks out on paving while the ground still read as sunlit. Estimate.
+  function cloudShade() {
+    sun.intensity = direct * (1 - .43 * shade);
+    sun.shadow.intensity = contrast * (1 - .25 * shade);
   }
 
   // Height of the camera above the ground, every frame.
@@ -408,15 +418,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function recordFrame(dt) {
     // 구름은 천천히 흘려 보내고 반사맵은 다음 날씨 변화 때만 같은 시각으로 굽는다.
     sky.material.uniforms.time.value += .15 * Math.min(dt, .16);
-    // A moving cloud dims direct light and softens the remaining shadow.
-    // Uniform overcast already accounts for this in applyLighting.
     if (curP && balanced(curP)) {
       const cover = sunCloud(sky.material.uniforms) * (1 - ocv);
-      shade += (cover - shade) * Math.min(1, dt * 1.6);
-      sun.intensity = direct * (1 - .43 * shade);
-      // Cut by half, the shadow of a walker or a car fell below what the eye
-      // picks out on paving while the ground still read as sunlit. Estimate.
-      sun.shadow.intensity = contrast * (1 - .25 * shade);
+      shade += (cover - shade) * Math.min(.16, dt * 1.6); // after a stall it carries on, it does not jump
+      cloudShade();
     }
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
     if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, renderer.getPixelRatio?.() || 1); // 시작 때 위치가 아직 없으면 2초마다
