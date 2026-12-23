@@ -37,8 +37,10 @@ export function createWalks({ THREE, bank, rigs, rows = 4096, first = rows / 8 }
     const c = bank.clips.get(name); if (c?.kind !== 'sit' || !seats || !Object.keys(seats).length) return ''; const key = `${rig} ${name} ${knees} ${JSON.stringify(seats)}`; if (folds.has(key)) return folds.get(key);
     const b = body(rig, knees, seats); b.play(c, 0); const pose = b.settle(); folds.set(key, pose); return pose;
   }
+  // asked for everybody far away on every frame, so the entries are also kept by body and clip
+  const known = rigs.map(() => new Map()), entry = (rig, name, knees = 9) => { if (knees < 9) return bake(rig, name, knees); const m = known[rig]; let e = m.get(name); if (!e) { e = bake(rig, name); if (made.has(label(rig, name, 9))) m.set(name, e); } return e; };
   const has = (rig, name, act) => made.has(label(rig, name, 9, act));
   return { texture, bake, has, fold, bodies, rigs, get used() { return next; },
     // two neighbouring rows and the mix between them
-    at(rig, clip, phase, out, o, knees) { const e = bake(rig, clip, knees), f = (e.once ? Math.min(.99999, Math.max(0, phase)) : phase - Math.floor(phase)) * e.n, a = Math.floor(f); out[o] = e.row + a + Math.min(.999, f - a); out[o + 1] = e.row + a + 1; } };
+    at(rig, clip, phase, out, o, knees) { const e = entry(rig, clip, knees), f = (e.once ? Math.min(.99999, Math.max(0, phase)) : phase - Math.floor(phase)) * e.n, a = Math.floor(f); out[o] = e.row + a + Math.min(.999, f - a); out[o + 1] = e.row + a + 1; } };
 }

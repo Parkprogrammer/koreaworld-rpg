@@ -180,6 +180,12 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 침촌리 철길건널목 / Chimchon-ri Railway Crossing
+
+**침촌리 철길건널목**을 검색하면 황주군 침촌청년역에서 남서쪽으로 약 400 m 떨어진 건널목 앞 보도에 도착합니다. 길 건너 흰 건널목 초소 옆에서 붉은 경보등이 켜지고 줄무늬 차단봉이 내려오면 보도에서 기다리세요. 열차가 어느 쪽에서 오든 마지막 객차가 건널목을 지나면 차단봉이 올라갑니다. 초소 옆 계단 네 단을 올라 문 앞까지 가 볼 수 있습니다. 밤에는 창 안으로 전등이 보입니다. 실제 운행 시각과는 관계가 없습니다. [위치와 복원 근거](NORTH_PHOTOS.md#chimchon-crossing)
+
+Search for **Chimchon-ri Railway Crossing** to reach the pavement about 400 m southwest of Chimchon Chongnyon station in Hwangju County. Look across the road for the white gatehouse. Wait on the pavement while the red lamps flash and the striped arms lower. Trains can approach from either direction. The arms rise once the last carriage has cleared the crossing. Climb the four steps to the gatehouse door. After dark, look for the light in the windows. Trains follow game time. [Location and reconstruction notes](NORTH_PHOTOS.md#chimchon-crossing)
+
 ### 평양역 승강장과 전기기관차 / Platforms and electric trains
 
 **평양역**을 검색해 시계탑 건물을 옆으로 돌아가면 철골 지붕이 보인다. 마당에서 넓은 다섯 계단을 오르면 [평의선 옆 승강장](NORTH_PHOTOS.md#rail-fleet)에 닿는다. 가까운 정차 지점에서 시작하면 하늘색과 짙은 녹색의 전기기관차 뒤에 객차 네 량이 서 있다. 32초 뒤 출발하고 빈 화차와 짐을 실은 화차 여섯 량을 단 열차가 반대편에서 온다. 이 열차는 거리 풍경용이다. 승차 기능은 없다. 객차 수와 순서, 정차 시간, 운행 방향은 연출이다.

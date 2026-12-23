@@ -143,7 +143,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       for (const p of order) {
         if (!p.mesh) { p.level = -1; continue; } const q = p.position, o = p.seat * 16, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z; let l = 3;
         if (p.row >= 0 && p.want < 3 && p.dressed) { l = p.want; if (!p.near[l]) l = p.near[l + 1] && l + 1 < 3 ? l + 1 : p.near[l - 1] ? l - 1 : p.near[2] ? 2 : p.near[1] ? 1 : 3; }
-        p.sharpen(p.want < 2);
+        p.sharpen(p.want < 2); if (!p.seen && p.distance >= shadowRange) { p.level = -1; if (p.own) { p.own = false; p.foldClip = ''; } continue; } // neither they nor their shadow show
         const own = p.row >= 0 && p.seen && (l < 3 || p.onPose); p.wasOwn = p.own; p.own = own;
         if (own) {
           const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / .25); p.lastPhase = p.phase;
