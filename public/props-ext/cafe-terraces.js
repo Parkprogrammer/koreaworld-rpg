@@ -139,14 +139,17 @@ export function* findSets(bb, colour) {
     let c2 = 0, s2 = 0, kind = 0;
     for (let i = floor((t.x - 1.4) / 2); i <= floor((t.x + 1.4) / 2); i++) for (let j = floor((t.z - 1.4) / 2); j <= floor((t.z + 1.4) / 2); j++) for (const p of cells.get(i + ',' + j) || []) {
       const dx = p.x - t.x, dz = p.z - t.z, far = hypot(dx, dz), wide = max(p.w, p.d);
-      if (p.b[1] > top - .1) { // disc, parasol pole, cloth
+      // the edge of the simple table top, one piece for each side: .4 m from the column, 4 cm high
+      if (abs(far - .38) < .07 && p.h < .07 && wide < .32 && abs(p.b[4] - top) < .08) { roots.push(p.r); continue; }
+      if (p.b[1] > top - (far < .3 ? .1 : -.12)) { // disc, parasol pole, cloth
         if (far < .09 && p.h < .07 && wide < .85) roots.push(p.r);
         else if (far < .09 && wide < .12 && p.b[4] > top + .5) { kind = 1; roots.push(p.r); } else if (far < 1.3 && p.b[1] > top + 1 && p.b[4] < top + 1.9) roots.push(p.r);
         continue;
       }
       if (p === post || far < .09 && wide < .11 && p.b[4] < top + .03) { roots.push(p.r); continue; }
-      // chair: near black, below the table top, .3 to 1 m from the column
-      if (far < .3 || far > 1 || wide > .68 || p.b[4] > top - .2 || p.b[1] < top - 1.1) continue;
+      // chair: near black, below the table top, .3 to 1 m from the column. On a slope each piece of furniture stands on its own ground,
+      // so a seat can come level with the table top
+      if (far < .3 || far > 1 || wide > .68 || p.b[4] > top + .15 || p.b[1] < top - 1.1) continue;
       const c = colour(p.b[6]);
       if (max(c[0], c[1], c[2]) > .05 || c[0] < c[2]) continue;
       roots.push(p.r);

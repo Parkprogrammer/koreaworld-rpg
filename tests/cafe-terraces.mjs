@@ -11,7 +11,7 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 for (const [street, want, under] of [['seongsu', 72, 31], ['gyeongnidan', 67, 35]]) {
   const doc = await io.readBinary(new Uint8Array(readFileSync(new URL(`../public/models/heroes/${street}-street.glb`, import.meta.url))));
-  let sets = [], left = 0;
+  let sets = [], left = 0, rim = 0;
   for (const node of doc.getRoot().listNodes()) for (const prim of node.getMesh()?.listPrimitives() || []) {
     const P = prim.getAttribute('POSITION'), C = prim.getAttribute('COLOR_0'), I = prim.getIndices().getArray(), s = node.getWorldScale(), t = node.getWorldTranslation();
     if (!C) continue;
@@ -27,8 +27,13 @@ for (const [street, want, under] of [['seongsu', 72, 31], ['gyeongnidan', 67, 35
     sets.push(...r.value);
     const used = new Set(r.value.flatMap(q => q.roots));
     assert.equal(used.size, r.value.reduce((n, q) => n + q.roots.length, 0), 'no piece belongs to two sets');
+    for (const [r2, b] of bb) if (!used.has(r2) && b[4] - b[1] < .07 && Math.max(b[3] - b[0], b[5] - b[2]) < .32) {
+      const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2;
+      if (r.value.some(q => Math.hypot(q.x - x, q.z - z) < .45 && Math.abs(b[4] - q.y - .76) < .03)) rim++;
+    }
     for (const [r2, b] of bb) { const c = C.getElement(b[6], []); if (!used.has(r2) && Math.max(c[0], c[1], c[2]) < .035 && c[0] > c[2] && b[3] - b[0] < .7 && b[4] - b[1] < .5) left++; }
   }
+  assert.equal(rim, 0, street + ': no edge of an old table top left around the new one');
   assert.equal(sets.length, want, street); assert.equal(sets.filter(s => s.kind).length, under, street + ' parasols');
   assert.equal(left, 0, street + ': no chair leg left behind');
   assert.ok(sets.every(s => Number.isFinite(s.yaw + s.y)));
