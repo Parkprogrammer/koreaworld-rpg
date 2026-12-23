@@ -471,7 +471,7 @@ body.mb-touch #ph:has(#ph-chat) .ph-hb::before { top: -16px; }
 /* Keep the destination readable next to the balance on a narrow phone. */
 #ph .ph-agenda button:first-child b {
   white-space:normal; overflow-wrap:anywhere; word-break:keep-all; text-wrap:balance; line-height:1.22;
-  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+  display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical;
 }
 #ph .ph-agenda button+button { flex:none; text-align:right; }
 #ph .ph-agenda svg { color:#ffdd8b; width:22px; flex:none; }
