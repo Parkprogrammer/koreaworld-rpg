@@ -121,4 +121,7 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8'), en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
   assert.match(ui, /t === 'commute_transit' && !n\.plan\.some\(r => r\[2\] === 'work_focus'\) \? '이동 중'/);
   assert.ok(en['이동 중'], 'English for 이동 중');
+  assert.match(ui, /n\.sim\?\.role === 1 \|\| n\.sim\?\.role === 2 \|\| \/학생\|어린이\/\.test\(n\.occupation \|\| ''\)\) \? '등하굣길'/);
+  assert.equal(ROLE.STUDENT, 1); assert.equal(ROLE.CHILD, 2);
+  assert.ok(en['등하굣길'], 'English for 등하굣길');
 }
