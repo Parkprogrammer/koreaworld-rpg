@@ -104,7 +104,7 @@ vec3 pochaGlow(vec3 p, float fl, float sil, float fold, vec3 col) {
   vec3 warm = vec3(1., .68, .36);
   // vinyl: misted, brighter near the bulb and at the top, uneven with drops of condensation
   float mist = .88 + .12 * sin(p.x * 2.1 + p.y * 1.7) * sin(p.y * 3.3 - p.x * .9);
-  if (fl == 8.) return warm * (.3 + 1.4 * near + .25 * smoothstep(1., 1.8, p.y)) * mist * (1. - .75 * sil);
+  if (fl == 8.) return vec3(1., .62, .3) * (1.1 + 3. * near + .4 * smoothstep(1., 1.8, p.y)) * mist * (1. - .85 * sil);
   // tarp: the bulb shines through the cloth, warm and thin where it is stretched, darker in the folds and at the hem
   // brightest high up near the bulb, falling off to the corners and the hem (the bulb hangs at 2.08 m in the middle)
   float nearT = 1. / (1. + d2 * 3.2);
@@ -143,7 +143,12 @@ export function createWinterStalls({ THREE }, scene) {
   function blocked(b) {
     for (const s of S) for (const e of s.exits || []) { const xz = toXZ(e[0], e[1]); if (xz && (xz[0] - b[0]) ** 2 + (xz[1] - b[2]) ** 2 < 7.5 * 7.5) return true; }
     const rows = scene.userData.roadCoverRows?.(Math.floor(b[0] / 500), Math.floor(b[2] / 500)) || [];
-    for (const r of rows) if ((r[4] === 3 || r[4] === 4) && (r[0] - b[0]) ** 2 + (r[2] - b[2]) ** 2 < 4.2 * 4.2) return true;
+    // a row is a strip a long and b wide turned by its yaw (local x runs along (cos, -sin)): keep the tent (about 2.3 m round its centre) off all of it
+    for (const r of rows) {
+      if (r[4] !== 3 && r[4] !== 4) continue;
+      const dx = b[0] - r[0], dz = b[2] - r[2], c = Math.cos(r[3]), si = Math.sin(r[3]);
+      if (Math.abs(dx * c - dz * si) < r[5] / 2 + 2.6 && Math.abs(dx * si + dz * c) < r[6] / 2 + 2.6) return true;
+    }
     return false;
   }
   function pochaSpots(st, n) {
@@ -196,10 +201,10 @@ export function createWinterStalls({ THREE }, scene) {
         .replace('#include <color_vertex>', '#include <color_vertex>\nfloat fA = aFlag - 32. * step(31.5, aFlag);\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb * (mod(fA, 2.) > .5 ? instanceColor.rgb : vec3(1.));\n#endif\nvFlag = fA; vLP = position; vPT = step(31.5, aFlag);\n#ifdef USE_INSTANCING\nvSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvSeed = .5;\n#endif')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING)\nfloat kI = floor((length(instanceMatrix[1].xyz) - 1.) * 500. + .5);\nif (uv.x >= 0.) vMapUv = vec2((kI + uv.x) / ' + KINDS.length.toFixed(1) + ', uv.y); else vMapUv = vec2(-1.);\n#endif');
       s.fragmentShader = 'uniform float uNight;\nvarying float vFlag;\nvarying vec3 vLP;\nvarying float vPT;\nvarying float vSeed;\n' + POCHA_GLSL + s.fragmentShader
-        .replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif\nfloat pFl = floor(vFlag + .5), pSil = 0., pFold = 1.;\nif (vPT > .5 && pFl > 8.5 && pFl < 9.5) { pFold = pochaFold(vLP); diffuseColor.rgb *= pFold; }\nif (vPT > .5 && pFl > 7.5 && pFl < 8.5) { pSil = pochaSil(vLP, vSeed); diffuseColor.rgb *= 1. - .5 * pSil; }')
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif\nfloat pFl = floor(vFlag + .5), pSil = 0., pFold = 1.;\nif (vPT > .5 && pFl > 8.5 && pFl < 9.5) { pFold = pochaFold(vLP); diffuseColor.rgb *= pFold; }\nif (vPT > .5 && pFl > 7.5 && pFl < 8.5) { pSil = pochaSil(vLP, vSeed); diffuseColor.rgb *= (1. - .5 * pSil) * (1. - .7 * uNight); }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat fl = floor(vFlag + .5);\nif (vPT > .5 && (fl == 8. || fl == 9.)) totalEmissiveRadiance += pochaGlow(vLP, fl, pSil, pFold, diffuseColor.rgb) * uNight;\nelse if (fl >= 16.) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .85, .6) * .6 * uNight;\nelse if (fl >= 8.) totalEmissiveRadiance += (diffuseColor.rgb * .5 + vec3(.05, .03, .01)) * uNight;\nelse if (fl >= 4.) totalEmissiveRadiance += vec3(1., .8, .5) * 3. * uNight;');
     };
-    mat.customProgramCacheKey = () => 'winter-stalls-pocha7';
+    mat.customProgramCacheKey = () => 'winter-stalls-pocha8';
     mesh = new THREE.InstancedMesh(roadModel(THREE, 'stallPocha'), mat, MAX); mesh.name = 'winter-stalls'; mesh.frustumCulled = false; mesh.castShadow = true;
     mesh.setColorAt(0, col.setRGB(1, 1, 1));
     levels = roadLevels(THREE, scene, mesh, 'stallPocha', true);
@@ -250,7 +255,7 @@ export function createWinterStalls({ THREE }, scene) {
           mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n, col.setRGB(...KINDS[b[4]][1])); n++;
           colls.push(b[5]); furnish(b);
           // the light of the tent on the paving in front (street-glow.js front row: x, z, lamp height, -, -, outward normal, ground floor, share, reach, own hours)
-          nf.push([b[0], b[2], b[1] + 2.9, '', 0, -Math.sin(b[3]), -Math.cos(b[3]), 1, 1.6, .9, 1]);
+          nf.push([b[0], b[2], b[1] + 2.9, '', 0, -Math.sin(b[3]), -Math.cos(b[3]), 1, 3.2, 1.1, 1]);
         }
       }
     }
