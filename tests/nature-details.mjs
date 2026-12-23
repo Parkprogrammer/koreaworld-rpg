@@ -50,6 +50,16 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
   }
   assert.ok(n > 600, `${n} solids`); console.log(`[PASS] han-bridge.js: ${n} solids, every footway stays open`);
 }
+if (!only || only.startsWith('stream-')) { // the posts, machines and pergolas beside the streams and the rock of the waterfall leave the paths of the map open to a person 0.7 m wide
+  const { decodeChunk } = await import('../src/chunk-format.js'), { gunzipSync } = await import('node:zlib'), chunk = new Map(), dirC = new URL('../public/chunks/', import.meta.url);
+  const ways = (x, z) => { const L = []; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const k = `${Math.floor(x / 500) + a}_${Math.floor(z / 500) + b}`; if (!chunk.has(k)) { const f = new URL(`c_${k}.bin`, dirC); let B = fs.existsSync(f) && fs.readFileSync(f); if (B && B[0] === 31 && B[1] === 139) B = gunzipSync(B); chunk.set(k, B ? decodeChunk(B.buffer.slice(B.byteOffset, B.byteOffset + B.length)).roads : []); } L.push(...chunk.get(k)); } return L; };
+  const env = { H: () => 28, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, json: async p => J(p) }, bad = []; let n = 0;
+  for (const f of ['stream-banks', 'stream-stones']) { const m = await import(`../public/nature/${f}.js`), d = await m.load(env), all = d instanceof Map ? [...d.values()].flat() : d;
+    for (const s of all) { if (f === 'stream-banks' ? s.t !== 'k' && s.t !== 'x' : s.k !== 'falls') continue; const near = ways(s.x, s.z), G = { far: sculpt(), near: sculpt(), text() {}, path() {}, solid(x, z, r) { n++; let gap = 99;
+      for (const w of near) for (let i = 2; i < w.pts.length; i += 2) { const [a, b, c, e] = [w.pts[i - 2], w.pts[i - 1], w.pts[i], w.pts[i + 1]], dx = c - a, dz = e - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))), q = Math.hypot(x - a - dx * t, z - b - dz * t) - r; gap = Math.min(gap, q - Math.max(.35, w.w / 2)); }
+      if (gap < 0) (G.bad ||= []).push(gap.toFixed(2)); } }; for (const _ of m.build(s, env, G) || []); if (G.bad) bad.push(`${s.k} ${s.x},${s.z}: ${G.bad}`); } }
+  assert.ok(!bad.length, 'stands in a path: ' + bad.join(' | ')); console.log(`[PASS] streams: ${n} solids beside the paths`);
+}
 // small parks: nothing solid on the way in from the street, on a tree or outside the park; parks differ from each other; open squares stay open
 if (!only || only === 'play-parks') {
   const m = await import('../public/nature/play-parks.js'), env = { H: () => 20, free: () => true, road: () => null, winter: true, json: async p => J(p) }, all = [...(await m.load(env)).values()].flat(), kinds = {}, sets = new Set();
