@@ -81,6 +81,10 @@ const ROOM_AT = `		for ( let i = 0; i < count; i ++ ) {
 const MATRIX_AT = 'return matrix.fromArray( this.instanceMatrix.array, index * 16 );';
 const lazyRooms = code => once(once(code, ROOM_AT, ROOM_AT.replace('i < count', 'count < 1000 && i < count'), 'InstancedMesh'), MATRIX_AT, `matrix.fromArray( this.instanceMatrix.array, index * 16 );
 		return matrix.elements.some( Boolean ) ? matrix : matrix.identity();`, 'InstancedMesh.getMatrixAt');
+// A program keeps its two shaders, and each shader its full text, for as long as the program lives: 306 texts, 12 MB at Gangnam.
+// Once the program is built nobody reads them again. (Detaching the shaders crashed old iPhones, see three's own note there.)
+const SHADERS_AT = 'gl.deleteShader( glVertexShader );\n\t\tgl.deleteShader( glFragmentShader );\n\n\t\tcachedUniforms';
+const dropShaderText = code => once(code, SHADERS_AT, "gl.shaderSource( glVertexShader, '' );\n\t\tgl.shaderSource( glFragmentShader, '' );\n\t\t" + SHADERS_AT, 'WebGLProgram');
 const INST_FN = `
 	function place( array, from, to ) {
 
@@ -197,6 +201,7 @@ export function threeLeanPlugin() {
       if (obj3d) code = skipStillMatrices(code);
       if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipHidden(skipEmptyDraws(stubRenderer(code))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: instanceAttributes(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: dropShaderText(code), map: null };
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
