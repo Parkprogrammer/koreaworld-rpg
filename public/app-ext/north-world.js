@@ -55,6 +55,10 @@ export const postBoxes=[
   {x:-109325.923,z:-162508.29,y:8.5,angle:226.7358},
   {x:-109513.78,z:-159882.536,y:11.928,angle:-83.4,museum:true},
 ];
+// The entrance map faces the path to the first gate at the Koryo Museum.
+export const museumPlan=[
+  {x:-35886.584,z:-47055.482,y:52.336,angle:108.9784},
+];
 // OSM advertising=poster_box, facing the adjacent walk. One Hwasong
 // location (11128504099) is inside the generated carriageway, so omit it.
 // The first four illustrations are for Pyongyang, the other four for Rajin.
@@ -1097,6 +1101,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return {refresh,release};
   }
+  const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
   const mail=streetDisplays(postBoxes,'north-postboxes.js',172);
   const stalls=streetDisplays(kiosks,'north-kiosks.js');
   const posters=streetDisplays(posterSites,'north-posters.js');
@@ -1319,6 +1324,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[],details=landing?[]:null;
     const gardens=stationGardens(x,z,collider);
     if(gardens)work.push(gardens);
+    const plan=guide.refresh(x,z,collider);
+    if(plan)work.push(plan);
     const letters=mail.refresh(x,z,collider);
     if(letters)work.push(letters);
     const lane=stalls.refresh(x,z,collider);
@@ -1449,6 +1456,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       stopJob?.controller.abort();
       releaseSquare();
       shelters?.dispose();
+      guide.release();
       mail.release();
       stalls.release();posters.release();parking.release();
       releaseSeats();
