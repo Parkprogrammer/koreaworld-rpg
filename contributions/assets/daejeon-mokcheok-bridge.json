@@ -1,0 +1,19 @@
+{
+  "id": "daejeon-mokcheok-bridge",
+  "kind": "landmark",
+  "name": "Mokcheokgyo Bridge, Daejeon (대전 목척교)",
+  "files": [
+    "models/heroes/daejeon-mokcheok-bridge.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    127.429177,
+    36.329904
+  ],
+  "notes": "Bridge of 73 m over Daejeoncheon, rebuilt with a sculpture in the 2010 stream restoration (https://www.daejeon.go.kr/drh/DrhContentsHtmlView.do?menuSeq=2236). Six lanes, form taken from the cells of a tree trunk (https://www.seoul.co.kr/news/2010/05/03/20100503026003). Line and width of the road from the map. Height, curve and number of cells of the steel shells, railings, name stones, piers and night lighting are estimates. The game road itself crosses between the shells and is not changed. Streets from OpenStreetMap contributors (ODbL)."
+}

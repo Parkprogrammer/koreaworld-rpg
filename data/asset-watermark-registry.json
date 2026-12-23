@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2336,
-  "layer2Assets": 2231,
+  "totalAssets": 2340,
+  "layer2Assets": 2235,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -5267,6 +5267,35 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/buyeo-baekje-neungsa.glb",
+      "watermarkId": "models/heroes/buyeo-baekje-neungsa.glb",
+      "sha256": "46b5eaf3989b16871b96f3e4409506ed392a5052dd971e35610585ec757a52b1",
+      "bytes": 816032,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2190,
+      "matchedBits": 2177,
+      "matchRate": 0.994064,
+      "zScore": 46.2418,
+      "tris": 17936,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
@@ -11870,6 +11899,35 @@
       "tris": 17368
     },
     {
+      "path": "models/heroes/daejeon-expo-bridge.glb",
+      "watermarkId": "models/heroes/daejeon-expo-bridge.glb",
+      "sha256": "dfd1261fd2c2e359e3dc8796302bda9e87f8ef19d7ec6b2c0685eac5c7893413",
+      "bytes": 227724,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 619,
+      "matchedBits": 513,
+      "matchRate": 0.828756,
+      "zScore": 16.3587,
+      "tris": 6816,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/daejeon-expo-tower.glb",
       "watermarkId": "models/heroes/daejeon-expo-tower.glb",
       "sha256": "8021a915d9739f32351b98ef1b0670b05a279efc1ec2eb70568c5561d2539ea4",
@@ -11937,17 +11995,31 @@
     {
       "path": "models/heroes/daejeon-hanbit-tower.glb",
       "watermarkId": "models/heroes/daejeon-hanbit-tower.glb",
-      "sha256": "fdc79ec824f0f7fa46772ccd3a07f973a6a2ddbfb7e85195154c62f5962cef4b",
-      "bytes": 59444,
+      "sha256": "bdf0ea6603a39e1f407acb80c6b0365a8e213a417d116007a650338bcddca44a",
+      "bytes": 387952,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
-      "geomMask": 0,
-      "geomBits": 545,
-      "matchedBits": 545,
-      "matchRate": 1,
-      "zScore": 23.3452,
-      "tris": 736
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 780,
+      "matchedBits": 685,
+      "matchRate": 0.878205,
+      "zScore": 21.1254,
+      "tris": 9094,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/daejeon-jungang-market.glb",
@@ -12027,6 +12099,35 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/daejeon-mokcheok-bridge.glb",
+      "watermarkId": "models/heroes/daejeon-mokcheok-bridge.glb",
+      "sha256": "199b8f037e4c56d9827cd07011122e0bf8c9101c9bb5249af82084dd23aef1df",
+      "bytes": 232288,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 924,
+      "matchedBits": 864,
+      "matchRate": 0.935065,
+      "zScore": 26.4497,
+      "tris": 8920,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
@@ -31928,6 +32029,35 @@
             1.1949996948242188,
             15.431000456213951,
             0.2199993133544922
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/sejong-ieung-bridge.glb",
+      "watermarkId": "models/heroes/sejong-ieung-bridge.glb",
+      "sha256": "6b54c7a61819872288ca92f5e68fafb1489bf8a05734d9700a438310952e794c",
+      "bytes": 350636,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1219,
+      "matchedBits": 1066,
+      "matchRate": 0.874487,
+      "zScore": 26.1498,
+      "tris": 13306,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
