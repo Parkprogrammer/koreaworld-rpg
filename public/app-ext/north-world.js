@@ -1108,6 +1108,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return job.task;
   }
 
+  const terrain=terrainReader(terrainField,bank,grade);
   // Reuse the normal 90 m scenery refresh,
   // including after a teleport that overtakes the first module request.
   function streetDisplays(points,name,range=270) {
@@ -1132,7 +1133,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
           if(!signal.aborted)console.warn(name,error);
         }).finally(()=>{job=null;});
       }
-      view=art.createScenery({T:globalThis.__game.THREE,scene,collider,sites:next});
+      view=art.createScenery({T:globalThis.__game.THREE,scene,collider,sites:next,terrain});
       displayed=next;
       if(view.surface)indexTread(view.surface,{owner:view,floor:view.surface.floor});
       if(view.ready)return view.ready.catch(error=>{
@@ -1142,6 +1143,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return {refresh,release,get current(){return view;}};
   }
+  const fields=streetDisplays([chimchon],'north-furrows.js',306);
   const gates=streetDisplays([chimchon],'north-chimchon.js',355);
   const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
   const mail=streetDisplays(postBoxes,'north-postboxes.js',172);
@@ -1366,6 +1368,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[],details=landing?[]:null;
     const gardens=stationGardens(x,z,collider);
     if(gardens)work.push(gardens);
+    const plots=fields.refresh(x,z,collider);
+    if(plots)work.push(plots);
     const level=gates.refresh(x,z,collider);
     if(level)work.push(level);
     const plan=guide.refresh(x,z,collider);
@@ -1500,6 +1504,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       stopJob?.controller.abort();
       releaseSquare();
       shelters?.dispose();
+      fields.release();
       gates.release();
       guide.release();
       mail.release();
@@ -1554,7 +1559,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const pick = await vectors(kind+'_'+keyOf(tx >> 5, tz >> 5));
       return pick ? pick((tz & 31)*32+(tx & 31)) : null;
     },
-    terrain: terrainReader(terrainField, bank, grade),
+    terrain,
     blocked,clearTrees,filterProps,
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
@@ -1574,6 +1579,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       gates.current?.watch(light);
+      fields.current?.watch(treeSeason);
       shelters?.watch(pos,light);
       if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
       plaza?.watch(pos,light,collider);

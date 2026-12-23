@@ -11,6 +11,7 @@ import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
 import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
 import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
+import { createScenery as furrows } from '../public/app-ext/north-furrows.js';
 import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
 import { chimchon, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
@@ -68,6 +69,7 @@ try{
   assert.equal(world.north,null);
   await world.enableNorth();
   const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes,...museumPlan,chimchon].map(p=>[p.x,p.z]);
+  points.push([chimchon.x,chimchon.z+120]);
   const {collider,surfaceAt,heightAt,coverAt,trees,roadsOfChunk}=await streetSampler(world,manifest,points);
   const context={
     beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},
@@ -493,12 +495,73 @@ try{
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Chimchon crossing',tris,'triangles',bytes+64,'bytes, both directions, road, light and cleanup');
   }
+  // The irrigation follows the real packed slope across a chunk seam.
+  // It can finish loading after the player returns to the station.
+  {
+    const {x,z}=chimchon;
+    const create=(terrain=world.north.terrain)=>furrows({T,scene,terrain,sites:[chimchon]});
+    const display=create();
+    await display.ready;
+    const mesh=scene.getObjectByName('KP Chimchon irrigation');
+    assert.equal(scene.children.length,1);
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<15000&&bytes<1080000);
+    const {geometry:g,material:{map}}=mesh;
+    const {position:p,uv}=g.attributes;
+    let field=0,dry=0;
+    for(let i=0;i<p.count;++i){
+      const dx=p.getX(i),dz=p.getZ(i),X=x+dx,Z=z+dz;
+      assert.ok(Math.abs(.7565*dx+.654*dz)>7);
+      assert.ok(!Number.isFinite(collider.roadAt(X,Z)));
+      if(uv.getX(i)>.02&&uv.getX(i)<.48){
+        assert.ok(Math.abs(p.getY(i)-heightAt(X,Z)-.105)<.003);
+        if(coverAt(X,Z)===11)dry++;
+        field++;
+      }
+    }
+    assert.ok(field>1000&&dry/field>.95);
+    for(const [dx,dz] of [[-8.723,-20.932],[28.43,33.03]]){
+      const y=display.surface.floor(x+dx,z+dz);
+      assert.ok(Math.abs(y-heightAt(x+dx,z+dz)-.369)<.01);
+    }
+    assert.equal(display.surface.floor(x,z),undefined);
+    const pixels=map.image.data.slice(),summer=g.drawRange.count;
+    assert.equal(summer,tris*3);
+    const cold=()=>({k:'bare'});
+    display.watch(cold);
+    assert.notDeepEqual(map.image.data,pixels);
+    assert.ok(g.drawRange.count<summer*.8&&g.drawRange.count%3===0);
+    const stamp=map.version;
+    display.watch(cold);
+    assert.equal(map.version,stamp);
+    display.watch(()=>({k:'spring'}));
+    assert.notDeepEqual(map.image.data,pixels);
+    display.watch(()=>({k:'autumn'}));
+    assert.equal(g.drawRange.count,summer);
+    assert.notDeepEqual(map.image.data,pixels);
+    display.watch(()=>({k:'summer'}));
+    assert.deepEqual(map.image.data,pixels);
+    display.dispose();display.dispose();
+    assert.equal(getReleased(),3);
+    assert.equal(display.surface.floor(x+28.43,z+33.03),undefined);
+    let finish;
+    const late=create(()=>new Promise(resolve=>{finish=resolve;}));
+    late.dispose();finish(null);await late.ready;
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Chimchon irrigation',tris,'triangles',bytes,'bytes,',dry,'of',field,'crop corners on farmland');
+  }
   // Leave while building the case or painting a sheet. A later frame
   // resuming the job must not attach the previous district's displays.
   const work=globalThis.__koopWork;
   try{
     let task;
     globalThis.__koopWork={run(job){task=job;}};
+    const fields=furrows({T,scene,terrain:world.north.terrain,sites:[chimchon]});
+    await fields.ready;
+    for(let i=0;i<6;i++)assert.ok(!task.next().done);
+    fields.dispose();
+    assert.ok(task.next().done);
+    assert.equal(scene.children.length,0);
     for(const steps of [0,1,3,4]){
       const display=hut({T,scene,collider,sites:[chimchon]});
       for(let i=0;i<steps;i++)assert.ok(!task.next().done);

@@ -158,6 +158,28 @@ assert.match(tooCostly('Cost: +9 draws, -4 draws', page), /adds 5 draws\./);
 assert.match(tooCostly('Cost: +1.2M triangles', page), /1200000 triangles/);
 assert.match(tooCostly(readFileSync('.github/PULL_REQUEST_TEMPLATE.md', 'utf8'), page), /no `Cost:` line/, 'an unfilled template states nothing');
 assert.match(tooCostly('Cost: not measured', page), /neither/);
+// PR 915 cited the spread across quality tiers in PR 785 after stating its actual credit.
+const credit = '-32 MB (PR 785, which took a colour picture of 16 to 64 MB out of the shadow maps)';
+assert.equal(tooCostly('Cost: -17 draws, +32 MB on High, ' + credit, page), null);
+assert.match(tooCostly('Cost: +35 MB, ' + credit, page), /adds 3 MB/);
+assert.match(tooCostly('Cost: +32 MB, ' + credit + ', +3 MB', page), /adds 3 MB/);
+for (const line of [
+  'Cost: 16-64 MB', '비용: 16~64 MB', 'Cost: 16 MB - 64 MB', 'Cost: 16 MB to 64 MB', 'Cost: +16 MB-64 MB', 'Cost: 64 to 16 MB', 'Cost: +32 MB, -32 MB (16 to 64 MB)',
+  'Cost: +32 MB, -32 MB (PR 785, +16 to 64 MB)', 'Cost: +3 MB, -3 MB (PR 785, 16 to 64 MB)',
+  'Cost: -32 draws (PR 785, 16 to 64 MB)', 'Cost: 16 to 64 MB (PR 785)'
+]) assert.match(tooCostly(line, page), /adds 64 MB/, line);
+assert.match(tooCostly('Cost: 8-16 draws', page), /adds 16 draws/);
+assert.match(tooCostly('Cost: 19-21k triangles', page), /adds 21000 triangles/);
+assert.equal(tooCostly('Cost: 0.05-0.1 ms, 1-2 draws, 1-2 MB', page), null);
+for (const bound of ['20-21K', '20k-21k', '19.5k to 21k', '21,000-12,000']) {
+  assert.match(tooCostly('Cost: ' + bound + ' triangles', page), /adds 21000 triangles/, bound);
+}
+assert.match(tooCostly('Cost: .05-.15 ms', page), /adds 0\.15 ms/);
+assert.match(tooCostly('Cost: -' + '9'.repeat(350) + ' MB', page), /finite/);
+assert.equal(tooCostly('Cost: 1 MB to 2 MB', page), null);
+assert.equal(tooCostly('Cost: +32 MB -32 MB (PR 785)', page), null);
+assert.equal(rank({ labels: [], body: 'Cost: 1-2 draws' }), 2);
+assert.equal(rank({ labels: [], body: 'Cost: about -4.6% of script time, 0 MB' }), 1);
 // PR 774 landed although its label was taken off during the checks. The train looks again right before it lands a group.
 {
   const L = (...names) => names.map(name => ({ name })), ready = 'ready to merge', now = o => ({ state: 'open', labels: L(ready), body: 'Cost: none', ...o });
@@ -166,6 +188,7 @@ assert.match(tooCostly('Cost: not measured', page), /neither/);
   assert.deepEqual(out({ labels: [] }), [7]);
   assert.deepEqual(out({ state: 'closed' }), [7]);
   assert.deepEqual(out({ body: 'Cost: +9 draws' }), [7]);
+  assert.deepEqual(out({ body: 'Cost: 1-9 draws' }), [7]);
   assert.deepEqual(out({ body: '', labels: L(ready, 'urgent') }), []);
   assert.deepEqual(withdrawn([{ number: 1 }, { number: 2 }], [now(), now({ labels: [] })], [page, page]), [2]);
 }

@@ -50,15 +50,53 @@ export function admit(pr, runs, labelled) {
   return { go: true };
 }
 
+// Charge the upper end of a range. A hyphen between numbers cannot earn
+// a saving or priority in the queue.
+function amounts(line) {
+  const found = [];
+  line = line.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '').replace(/[ \t]+/g, ' ');
+  const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
+  const range = String.raw`${number}(?: *(?:([km]) *)?(?:-|~|to) *${number})?`;
+  const amount = new RegExp(String.raw`(?<![\d.])([+-] *)?${range} *(?:([km]) *)?(draws?|triangles?|tris?|ms|MB)\b`, 'gi');
+  const value = (s, scale) => +s * (scale?.toLowerCase() === 'k' ? 1e3 : scale ? 1e6 : 1);
+  for (const match of line.matchAll(amount)) {
+    const [, sign, first, firstScale, last, scale, name] = match;
+    const unit = /^d/i.test(name) ? 'draws' : /^t/i.test(name) ? 'triangles' : /^ms$/i.test(name) ? 'ms' : 'MB';
+    const end = match.index + match[0].length, prev = found.at(-1);
+    let n = value(first, firstScale || scale);
+    if (last) {
+      const other = value(last, scale), lo = Math.min(n, other), hi = Math.max(n, other);
+      // PR 915 quoted measurements across tiers in a credit for PR 785.
+      // Accept that evidence only inside the attached citation, in the same
+      // unit, when the range covers the credit. Signed amounts always count.
+      if (!sign && prev?.unit === unit && prev.n < 0 && lo <= -prev.n && -prev.n <= hi &&
+          /^\s*\(\s*(?:PR\s*#?|#)\s*[1-9]\d*\b[^()]*$/i.test(line.slice(prev.end, match.index)) &&
+          /^[^()]*\)/.test(line.slice(end))) continue;
+      n = hi;
+    } else if (prev?.unit === unit && prev.n >= 0) {
+      // Allow repeated units (16 MB - 64 MB) and explicit sums (+3 MB -2 MB).
+      const gap = line.slice(prev.end, match.index);
+      if (/^(?:-|~|to)$/i.test((gap + (sign || '')).trim()) && !(prev.signed && gap && sign === '-')) {
+        prev.n = Math.max(prev.n, n);
+        prev.end = end;
+        continue;
+      }
+    }
+    if (!last && sign?.startsWith('-')) n = -n;
+    found.push({ unit, n, end, signed: !!sign });
+  }
+  return found;
+}
+
 // Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
 const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+const costLine = body => /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
 export function tooCostly(body, files) {
   if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
-  const line = /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
+  const line = costLine(body);
   if (!line) return 'Its description has no `Cost:` line. Write `Cost: none`, or what you measured, such as `Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB`.';
-  const found = [...line.matchAll(/([+-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*([kM]?)\s*(draws?|triangles?|tris?|ms|MB)\b/gi)].map(([, sign, n, scale, unit]) => ({
-    unit: /^d/i.test(unit) ? 'draws' : /^t/i.test(unit) ? 'triangles' : /^ms$/i.test(unit) ? 'ms' : 'MB',
-    n: (sign === '-' ? -1 : 1) * +n.replace(/,/g, '') * (scale === 'k' ? 1e3 : scale === 'M' ? 1e6 : 1) }));
+  const found = amounts(line);
+  if (found.some(t => !Number.isFinite(t.n))) return 'Write a finite amount on the `Cost:` line.';
   if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
   // What is saved here, or in a merged PR that the line names, counts against what is added.
   const sum = {};
@@ -68,7 +106,11 @@ export function tooCostly(body, files) {
 }
 
 // Urgent fixes join first, then what saves cost, so that a conflict sends back the others.
-export const rank = pr => pr.labels.some(l => l.name === urgent) ? 0 : /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:.*-\s*\d/im.test(pr.body || '') ? 1 : 2;
+export function rank(pr) {
+  if (pr.labels.some(l => l.name === urgent)) return 0;
+  const line = costLine(pr.body) || '';
+  return amounts(line).some(t => t.n < 0) || /(?:^|[\s,])-\d+(?:\.\d+)?\s*%/.test(line) ? 1 : 2;
+}
 
 // Suspects are groups known to fail together. Urgent PRs ride in a group of their own, so that no other PR
 // can hold them up. Everyone else rides in one group.

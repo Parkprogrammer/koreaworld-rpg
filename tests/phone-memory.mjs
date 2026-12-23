@@ -89,18 +89,24 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
   console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
 }
-{ // A used builder is replaced by a fresh one when the city is idle, never before the new one is ready.
-  const { restBuilders, USED } = await import('../src/builder-rest.js'), gone = [], made = [];
-  const one = n => { const b = { n, done: 0 }; b.ready = new Promise(r => { b.start = r; }); b.w = { terminate: () => gone.push(n) }; return b; };
+{ // Phones: two builders make the first tiles, one leaves, the other is swapped for a fresh one. No tile is ever dropped or left waiting.
+  const { restBuilders, USED, PILE } = await import('../src/builder-rest.js'), gone = [], made = [];
+  const one = n => { const b = { n, done: 0, busy: 0 }; b.ready = new Promise(r => { b.start = r; }); b.w = { terminate: () => { assert.equal(b.busy, 0, 'a tile was in hand'); gone.push(n); } }; return b; };
   const workers = [one('a'), one('b')], names = () => workers.map(b => b.n).join(); let quiet = false, step;
   const real = globalThis.setInterval; globalThis.setInterval = f => { step = f; };
   try { restBuilders(workers, () => { made.push(one('new' + made.length)); return made.at(-1); }, () => quiet); } finally { globalThis.setInterval = real; }
   const run = async n => { while (n--) { step(); await null; } };
-  workers[0].done = workers[1].done = USED; await run(5); assert.equal(made.length, 0, 'not while tiles wait');
-  quiet = true; await run(9); assert.deepEqual([made.length, names(), gone.length], [1, 'a,b', 0], 'the old one works until the new one is ready');
-  quiet = false; made[0].start(); await run(3); assert.equal(names(), 'a,b', 'nor with a tile in hand');
-  quiet = true; await run(1); assert.deepEqual([names(), gone], ['new0,b', ['a']]);
-  await run(3); made[1].start(); await run(20); assert.deepEqual([names(), gone, made.length], ['new0,new1', ['a', 'b'], 2], 'fresh ones stay');
+  workers[0].busy = workers[1].busy = 2; workers[0].done = 5; await run(9); assert.equal(names(), 'a,b', 'both stay while tiles are made');
+  workers[0].busy = 0; workers[1].busy = 1; await run(3); assert.deepEqual([names(), gone], ['b', ['a']], 'the free one leaves');
+  await run(2); assert.deepEqual([made.length, names()], [1, 'b'], 'the old one works until the new one is ready');
+  made[0].start(); await null; await run(3); assert.equal(names(), 'b', 'nor does it go with a tile in hand');
+  workers[0].busy = 0; await run(1); assert.deepEqual([names(), gone], ['new0', ['a', 'b']]);
+  workers[0].busy = PILE; await run(1); assert.equal(made.length, 1, 'a short pile calls nobody');
+  await run(1); made[1].start(); await null; await run(1); assert.equal(names(), 'new0,new1', 'a lasting pile brings the second one');
+  workers[0].busy = 0; workers[0].done = USED; await run(3); assert.equal(names(), 'new1', 'and it leaves again');
+  workers[0].done = USED; await run(20); assert.equal(made.length, 2, 'no swap while tiles wait');
+  quiet = true; await run(10); assert.equal(made.length, 3); made[2].start(); await null; await run(30);
+  assert.deepEqual([names(), made.length], ['new2', 3], 'a fresh one stays');
 }
 console.log('instanced buffers ok');
 
