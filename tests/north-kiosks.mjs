@@ -363,6 +363,28 @@ try{
     for(const [u,v] of [[-14.24,11.72],[12.28,-6.09],[-12.28,6.09],[10.81,-5.87],[-10.81,5.87]]){
       assert.ok(collider.push(point(u,v),.13,7.9));
     }
+    // Follow all four treads to the door. The +v side is
+    // the entrance, while the former mirrored footprint stays clear.
+    const byDoor=(u,v=.644)=>point(-14.24+u,11.72+v);
+    for(const offset of [-.24,0,.24]){
+      const heights=[];
+      for(const u of [3.82,3.584,3.286,2.988,2.69,2.46]){
+        const q=byDoor(u,.644+offset);
+        const h=display.surface.floor(q.x,q.z)??surfaceAt(q.x,q.z);
+        assert.ok(!collider.push(q,.35,h+.5));
+        heights.push(h);
+      }
+      for(let i=1;i<5;i++){
+        const step=heights[i]-heights[i-1];
+        assert.ok(step>.15&&step<.21);
+      }
+      assert.ok(Math.abs(heights[5]-7.458)<.001);
+      assert.equal(heights[4],heights[5]);
+    }
+    assert.ok(collider.push(byDoor(2.34),.35,7.958));
+    const openGround=byDoor(3.23,-.644);
+    assert.equal(display.surface.floor(openGround.x,openGround.z),undefined);
+    assert.ok(!collider.push(openGround,.35,7.26));
     for(const side of [-1,1])for(let i=-60;i<=60;i++){
       const q=point(i*.24,side*3.1);
       assert.ok(!collider.push(q,1.06,7.76));

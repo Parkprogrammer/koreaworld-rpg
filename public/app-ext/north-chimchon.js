@@ -41,15 +41,26 @@ function level(t,n){
   const p=max(0,abs(n)-1.68);
   return 7.186-.0067*t+.0073*n-.054*p;
 }
+// The door is on the east face. A negative door offset in the facade's
+// local x direction becomes a positive v after the quarter turn.
+const hutU=-14.24,hutV=11.72,slab=6.83,doorV=.644;
+const landing=.628,run=.298,rise=.178,nose=2.69,halfStep=.716;
+function porch(u,v){
+  if(Math.abs(u)<=2.559&&Math.abs(v)<=2.1415)return slab+landing;
+  if(Math.abs(v-doorV)>halfStep||u<2.559)return;
+  // Adjacent caps overlap. Use the upper front edge at each joint.
+  for(let i=0;i<4;i++)if(u<=nose+run*i+.1805)return slab+landing-rise*i;
+}
 function surface(site){
   function floor(x,z){
     const dx=x-site.x,dz=z-site.z;
     const u=dx*c+dz*s,v=dz*c-dx*s;
+    if(v>8.05)return porch(u-hutU,v-hutV);
     const [a,b]=axis(-.445*u+.895*v),t=a*u+b*v,n=b*u-a*v;
     if(abs(v)>8.05||abs(n)>5.7)return;
     return level(t,n);
   }
-  return {x0:site.x-12,x1:site.x+12,z0:site.z-12,z1:site.z+12,floor};
+  return {x0:site.x-21,x1:site.x+12,z0:site.z-12,z1:site.z+13,floor};
 }
 function deck(kit){
   set(kit,0,0,0);
@@ -248,7 +259,6 @@ function windowBay(kit,x,y,z,w,h){
   kit.box(x,y-h/2-.065,z+.089,w+.25,.087,.218,0xb5afa0);
   kit.box(x,y+h/2+.071,z+.05,w+.212,.053,.147,chalk);
 }
-const hutU=-14.24,hutV=11.72,slab=6.83;
 function cabin(kit,bounds,site){
   // A raised white square west of the line, clear of both pavements.
   const a=hutU,b=hutV;
@@ -261,6 +271,7 @@ function cabin(kit,bounds,site){
   kit.box(0,3.18,0,4.04,.118,3.189,0xaca796);
   kit.box(0,3.268,0,4.115,.094,3.268,chalk);
   for(const d of directions){
+    set(kit,a,b,slab);
     for(const j of directions){
       kit.box(1.929*d,2.055,1.512*j,.135,2.168,.121,0xe0dbcb);
     }
@@ -272,22 +283,31 @@ function cabin(kit,bounds,site){
   windowBay(kit,0,2.081,1.957,1.442,1.259);
   set(kit,a,b,slab,-90);
   windowBay(kit, .707,2.067,1.957,1.02,1.239);
-  kit.box(-.644,1.763,1.985,1.121,2.28,.12,0xd5d2c0);
-  kit.box(-.644,1.715,2.047,1.002,2.182,.038,ink);
-  kit.box(-.644,1.702,2.072,.942,2.097,.031,0x819588);
-  kit.box(-.644,1.153,2.096,.751,.751,.033,steel);
+  kit.box(-doorV,1.763,1.985,1.121,2.28,.12,0xd5d2c0);
+  kit.box(-doorV,1.715,2.047,1.002,2.182,.038,ink);
+  kit.box(-doorV,1.702,2.072,.942,2.097,.031,0x819588);
+  kit.box(-doorV,1.153,2.096,.751,.751,.033,steel);
   for(let i=0;i<5;i++)kit.box(-.944+.15*i,1.153,2.126,.141,.722,.033,0x718677);
-  kit.box(-.644,2.221,2.094,.741,.858,.037,0x3e5253,null,.56);
-  kit.box(-.644,2.221,2.127,.038,.862,.028,0xabb0a2);
-  kit.box(-.644,2.221,2.127,.742,.044,.028,0xabb0a2);
+  kit.box(-doorV,2.221,2.094,.741,.858,.037,0x3e5253,null,.56);
+  kit.box(-doorV,2.221,2.127,.038,.862,.028,0xabb0a2);
+  kit.box(-doorV,2.221,2.127,.742,.044,.028,0xabb0a2);
   kit.box(-.287,1.638,2.113,.07,.189,.037,shadow);
   kit.box(-.345,1.654,2.159,.164,.034,.082,brass);
   for(let i=0;i<4;i++){
-    kit.box(-.644,.615-.157*i-.146,2.67+i*.298,1.38,.295,.321,stone);
-    kit.box(-.644,.615-.157*i,2.69+i*.298,1.432,.047,.361,chalk);
+    const h=landing-rise*i,p=nose+run*i;
+    kit.box(-doorV,h-.17,p-.02,1.38,.30,.321,stone);
+    kit.box(-doorV,h-.0235,p,2*halfStep,.047,.361,chalk);
   }
-  bounds.push(bound(site,a,b,slab-.175,5.12,4.29,4.56));
-  bounds.push(bound(site,a+3.083,b-.644,slab-.12,1.25,1.42,.75));
+  // Stop at the wall and both rails. Leave the steps and the landing
+  // in front of the door open. The base wraps around the stair well.
+  bounds.push(bound(site,a,b,slab-.175,4.11,3.18,4.56));
+  bounds.push(bound(site,a,b-2.036,slab-.175,4.8,.07,1.64));
+  bounds.push(bound(site,a-2.355,b,slab-.175,.07,4.12,1.64));
+  bounds.push(bound(site,a,b+2.067,slab-.175,5.12,.15,landing+.175));
+  for(const d of directions){
+    const end=d*2.14,edge=doorV+d*halfStep;
+    bounds.push(bound(site,a+2.48,b+(end+edge)/2,slab-.175,.16,abs(end-edge),landing+.175));
+  }
   // Low painted railing around the viewing platform.
   set(kit,a,b,slab);
   for(let i=-3;i<=3;i++){
