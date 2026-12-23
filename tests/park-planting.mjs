@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
+import { BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
 import { bench, bins, board, BENCH_BOXES } from '../public/props-ext/park-furniture.js';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -41,6 +41,19 @@ let g = 0; for (let i = 0; i < 4000; i++) g += groveAt(i * 13.7, i * 7.9) > .59;
 // geometry: light enough to repeat, every vertex has its three places
 const G = plantGeometry(THREE), tri = G.index.count / 3; assert.ok(tri <= 120, tri + ' triangles'); for (const k of ['aP1', 'aP2', 'uv', 'aUv2', 'aCard', 'normal']) assert.equal(G.attributes[k].count, G.attributes.position.count);
 for (const k of ['position', 'aP1', 'aP2']) for (const v of G.attributes[k].array) assert.ok(Number.isFinite(v) && Math.abs(v) < 1.6);
+// the light plant (grasses, far shrubs) costs half, and is made of the same vertices
+{ const L = plantGeometry(THREE, true); assert.ok(L.index.count <= G.index.count * .5, L.index.count / 3 + ' triangles in the light plant'); assert.ok(L.index.array.every(i => i < G.attributes.position.count)); }
+// plants out of view are left out, but none that a turn of 3 degrees or a step of 2 m could bring in before the next sorting
+{
+  const cam = (x, z, yaw) => { const c = new THREE.PerspectiveCamera(60, 1.78, .1, 3000); c.position.set(x, 1.7, z); c.rotation.y = yaw; c.updateMatrixWorld(true); return c; };
+  const at = cam(100, 50, .4), V = viewPlanes(at.projectionMatrix.elements, at.matrixWorldInverse.elements, new Float64Array(20)), P = new THREE.Vector3(); let kept = 0, all = 0;
+  const near = [-1, 0, 1].flatMap(t => [[0, 0], [1.9, 0], [-1.9, 0], [0, 1.9], [0, -1.9]].map(([x, z]) => cam(100 + x, 50 + z, .4 + t * .049)));
+  for (let x = -70; x <= 270; x += 5) for (let z = -120; z <= 220; z += 5) {
+    all++; const keep = inWide(V, x, 0, z, 100, 1.7, 50); kept += keep;
+    if (!keep) for (const c of near) { P.set(x, .5, z).project(c); assert.ok(Math.abs(P.x) > 1 || Math.abs(P.y) > 1 || P.z > 1, `a plant at ${x}, ${z} is missing`); }
+  }
+  assert.ok(kept > all * .15 && kept < all * .45, kept + ' of ' + all + ' kept');
+}
 let c = 0; const box = (x, y, z, s) => { c++; assert.ok(y > -.02 && y < 2.2 && s.every(v => v > 0)); }; bench(box); assert.equal(c, BENCH_BOXES); bins(box); board(box);
 assert.ok(read('public/props-ext/sign-extras.js').includes('ppl?.dispose()'));
 // Han River parks: the stored trees are what the script makes from today's roads, buildings and terrain, on their tile and apart
