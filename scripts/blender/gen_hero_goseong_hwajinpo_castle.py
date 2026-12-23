@@ -180,7 +180,7 @@ def terrace(k):
     n = 24
     for i in range(n):  # Stair drops with the slope towards the beach
         y = -(i+1)*.165
-        k.box('a59f90', 4.0, y-3, zf+.18+i*.36, 2.5, 3, .37, skip='b', vary=.08)
+        k.box('8f887b', 4.0, y-3, zf+.18+i*.36, 2.5, 3, .37, skip='b', vary=.08)
     for x in (2.6, 5.4):
         k.beam('8d877a', (x, -.15, zf), (x, -n*.165-.15, zf+n*.36), .36, 1.1, caps=True)
         k.rail('3f4546', [(x, .4, zf), (x, -n*.165+.4, zf+n*.36)], h=.65, post=1.6, r=.026, bars=1)

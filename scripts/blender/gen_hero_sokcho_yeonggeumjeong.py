@@ -89,7 +89,7 @@ def shelf(k):
                 continue
             target = water if sum(wet[q] for q in (a, b, c, d)) >= 3 else stone
             target += [(a, b, c), (a, c, d)] if (i+j) % 2 else [(a, b, d), (b, c, d)]
-    k.mesh('77736b', pts, stone, shade=shade)
+    k.mesh('5d5b57', pts, stone, shade=shade)
     k.mesh('2a5a62', pts, water, shade=[1]*len(pts), smooth=True)
 
 
@@ -295,5 +295,5 @@ if __name__ == '__main__':
         x, z = cx+r*cos(a), cz+r*sin(a)
         if abs(stair_line(x, z)[1]) < 2.8 and stair_line(x, z)[0] > 0:
             continue
-        rock(k, x, ground(x)+mound(x, z)*.93-.25, z, k.rng.uniform(.6, 1.7), color='716d65')
+        rock(k, x, ground(x)+mound(x, z)*.93-.25, z, k.rng.uniform(.6, 1.7), color='57544f')
     k.export('sokcho-yeonggeumjeong', rough=.85, emission=(1, .80, .50))

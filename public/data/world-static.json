@@ -34036,10 +34036,84 @@
       "id": "wonju-sogeumsan-bridge",
       "name": "원주 소금산 출렁다리",
       "gu": "강원 원주시",
-      "lat": 37.3672,
-      "lon": 127.8318,
-      "h": 32,
-      "exclusionRadius": 75,
+      "lat": 37.369898,
+      "lon": 127.821298,
+      "h": 8.94,
+      "exclusionRadius": 128,
+      "exclusionOutline": [
+        [
+          -119.9,
+          23.5
+        ],
+        [
+          -97.5,
+          18
+        ],
+        [
+          -83.2,
+          17.5
+        ],
+        [
+          -58.6,
+          13
+        ],
+        [
+          57.9,
+          -15.9
+        ],
+        [
+          81.8,
+          -23.3
+        ],
+        [
+          94.7,
+          -29.6
+        ],
+        [
+          117,
+          -35.1
+        ],
+        [
+          120.1,
+          -22.5
+        ],
+        [
+          111.1,
+          -9
+        ],
+        [
+          103.3,
+          -7
+        ],
+        [
+          97.5,
+          -18
+        ],
+        [
+          83.2,
+          -17.5
+        ],
+        [
+          58.6,
+          -13
+        ],
+        [
+          -57.9,
+          15.9
+        ],
+        [
+          -81.8,
+          23.3
+        ],
+        [
+          -94.7,
+          29.6
+        ],
+        [
+          -116.7,
+          36.1
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -40129,7 +40203,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "fport-gangneung-jumunjin",
@@ -40344,26 +40419,26 @@
       "id": "hyanggyo-gangneung",
       "name": "강릉향교",
       "gu": "강원 강릉시",
-      "lat": 37.76331,
-      "lon": 128.8861,
-      "h": 11.76,
-      "exclusionRadius": 55,
+      "lat": 37.7634,
+      "lon": 128.895253,
+      "h": 17.05,
+      "exclusionRadius": 38,
       "exclusionOutline": [
         [
-          -24.89,
-          -47.75
+          -11.18,
+          -34.32
         ],
         [
-          14.91,
-          -51.75
+          28.17,
+          -21.15
         ],
         [
-          21.3,
-          11.93
+          10.87,
+          30.53
         ],
         [
-          -18.5,
-          15.93
+          -28.48,
+          17.36
         ]
       ],
       "kr": 1,
@@ -51918,44 +51993,37 @@
       "exclusionRadius": 46,
       "exclusionOutline": [
         [
-          -45,
-          0
+          -46,
+          -20
         ],
         [
-          -38,
-          28
-        ],
-        [
-          -20,
-          28
-        ],
-        [
-          20,
-          -2
-        ],
-        [
-          38,
-          0
-        ],
-        [
-          40,
-          -24
-        ],
-        [
-          20,
-          -24
-        ],
-        [
-          -14,
-          2
+          -46,
+          26
         ],
         [
           -30,
-          -3
+          29
+        ],
+        [
+          30,
+          28
+        ],
+        [
+          44,
+          10
+        ],
+        [
+          44,
+          -27
+        ],
+        [
+          -30,
+          -27
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "wonju-gangwon-gamyeong",
@@ -52085,7 +52153,8 @@
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "goseong-hwajinpo-castle",
@@ -53269,7 +53338,7 @@
     "lotte-castle-gold": 18.9,
     "jamsil-sigma-tower": 18.09,
     "suncheon-dream-bridge": 10,
-    "wonju-sogeumsan-bridge": 210,
+    "wonju-sogeumsan-bridge": 168.8,
     "mecenatpolis-hapjeong": 21.75,
     "hapjeong-delight-tower": 19.3,
     "cheonan-independence-hall": 85,
@@ -53769,7 +53838,7 @@
     "fport-seogwipo-wimi": 1.24,
     "hyanggyo-jeonju": 48.08,
     "hyanggyo-gyeongju": 40,
-    "hyanggyo-gangneung": 50.09,
+    "hyanggyo-gangneung": 30.19,
     "hyanggyo-suwon": 52,
     "hyanggyo-naju": 30,
     "hyanggyo-daegu": 56.69,

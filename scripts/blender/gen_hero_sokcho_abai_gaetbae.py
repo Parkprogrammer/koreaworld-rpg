@@ -214,7 +214,7 @@ def lamps(k):
 
 def arch(k):
     """Twin steel ribs over the harbour road, with portal bracing and hangers."""
-    k.at(55, 0, 0, .208)
+    k.at(55, 0, 0, .17)
     sky, pale = '2f7fc1', '5ea1d6'
     span, rise, half, n = 46, 17.5, 11.6, 24
 

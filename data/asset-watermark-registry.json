@@ -13595,7 +13595,7 @@
     {
       "path": "models/heroes/goseong-hwajinpo-castle.glb",
       "watermarkId": "models/heroes/goseong-hwajinpo-castle.glb",
-      "sha256": "128bcc4c2706bccafde24676e11b33259f14ed8eef663aa52154221f96d37229",
+      "sha256": "35fce1d0b8f0a02ad71ce04d88ec566740c44942a5810bda941d8ab421888243",
       "bytes": 444200,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -17351,40 +17351,40 @@
     {
       "path": "models/heroes/hyanggyo-gangneung.glb",
       "watermarkId": "models/heroes/hyanggyo-gangneung.glb",
-      "sha256": "41f2f73a7d83d576bfdb8a95a369b77a1b2ff534d355ef34f0d14b50519df33c",
-      "bytes": 651724,
+      "sha256": "a2f4f383419237b3c8bb88b95d784eed4b40b872ffe3713a4ff8069b279092d3",
+      "bytes": 638668,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2209,
-      "matchedBits": 2204,
-      "matchRate": 0.997737,
-      "zScore": 46.7872,
-      "tris": 17862,
+      "geomBits": 2315,
+      "matchedBits": 2315,
+      "matchRate": 1,
+      "zScore": 48.1144,
+      "tris": 17490,
       "quantTransforms": [
         {
           "s": [
-            0.0009332305799235059,
-            0.0009332305799235059,
-            0.0009332305799235059
+            0.0009027120704475087,
+            0.0009027120704475087,
+            0.0009027120704475087
           ],
           "t": [
-            0,
-            5.38722026348114,
-            -18.259166717529297
+            -1,
+            6.3470799922943115,
+            -4.259166717529297
           ]
         },
         {
           "s": [
-            0.0005816217380807395,
-            0.0005816217380807395,
-            0.0005816217380807395
+            0.000495681634052456,
+            0.000495681634052456,
+            0.000495681634052456
           ],
           "t": [
-            0,
-            3.1688038110733032,
-            -18.429999470710754
+            -1.0000004768371582,
+            3.8634868562221527,
+            -3.2749996185302734
           ]
         }
       ]
@@ -31802,26 +31802,26 @@
     {
       "path": "models/heroes/sokcho-abai-gaetbae.glb",
       "watermarkId": "models/heroes/sokcho-abai-gaetbae.glb",
-      "sha256": "7b1e9fb374d5787c1c048c9c6486584aff0329478b1ccb1baff3839d8a18485a",
+      "sha256": "34a3c901cbaf048b887f382e493a9d581ccdbdb385c1a943f6b1552d6465094f",
       "bytes": 395460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1196,
-      "matchedBits": 1136,
-      "matchRate": 0.949833,
-      "zScore": 31.1133,
+      "geomBits": 1254,
+      "matchedBits": 1200,
+      "matchRate": 0.956938,
+      "zScore": 32.362,
       "tris": 12380,
       "quantTransforms": [
         {
           "s": [
-            0.0015918101455875213,
-            0.0015918101455875213,
-            0.0015918101455875213
+            0.001565920101310946,
+            0.001565920101310946,
+            0.001565920101310946
           ],
           "t": [
-            25.258843421936035,
+            24.41050434112549,
             6.599987983703613,
             0
           ]
@@ -31996,7 +31996,7 @@
     {
       "path": "models/heroes/sokcho-yeonggeumjeong.glb",
       "watermarkId": "models/heroes/sokcho-yeonggeumjeong.glb",
-      "sha256": "37d0daea4ba7a61ef36c9a311ece5998995765249aa486804cd3dfdab6a99de2",
+      "sha256": "9a3e7b6dcf0a322e852eacf27ead3f6bc8a884325527b322c48321cff9202cbf",
       "bytes": 617328,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
@@ -33718,17 +33718,43 @@
     {
       "path": "models/heroes/wonju-sogeumsan-bridge.glb",
       "watermarkId": "models/heroes/wonju-sogeumsan-bridge.glb",
-      "sha256": "a77a6b681e1ce05b229dbd5edb1c33cf121f5f93e605e2ed7d19c31f0dafec3d",
-      "bytes": 187484,
+      "sha256": "84014231f2955b0ed259a23e1aba48a2b75b304b0c0afefb274e5feee8c1fcee",
+      "bytes": 606800,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
-      "geomMask": 0,
-      "geomBits": 1880,
-      "matchedBits": 1880,
-      "matchRate": 1,
-      "zScore": 43.359,
-      "tris": 2376
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2027,
+      "matchedBits": 1781,
+      "matchRate": 0.878638,
+      "zScore": 34.0943,
+      "tris": 17258,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0038059982144734747,
+            0.0038059982144734747,
+            0.0038059982144734747
+          ],
+          "t": [
+            0.14080047607421875,
+            -0.4050002098083496,
+            3.3844194412231445
+          ]
+        },
+        {
+          "s": [
+            0.003116550271510423,
+            0.003116550271510423,
+            0.003116550271510423
+          ],
+          "t": [
+            0,
+            2.4950000047683716,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/worldcup.glb",
