@@ -50,6 +50,22 @@ const load = code => import('data:text/javascript,' + encodeURIComponent(code));
   objects.update(once); once.count = 50; objects.instances(once, true);
   assert.equal(attributes.get(dropped).buffer.data.length, 800, 'a mesh that drops its own copy is uploaded whole');
 }
+{ // A large room is not filled at the start. Slots nobody set still read, and arrive, as identity matrices.
+  const id = 'node_modules/three/src/objects/InstancedMesh.js', url = f => new URL('../node_modules/three/src/' + f, import.meta.url).href;
+  const code = threeLeanPlugin().transform(readFileSync(id, 'utf8'), id).code.replace(/from '\.\.\/([^']+)'/g, (_, f) => `from '${url(f)}'`).replace(/from '\.\/([^']+)'/g, (_, f) => `from '${url('objects/' + f)}'`);
+  const [{ InstancedMesh }, { Matrix4, BoxGeometry }] = await Promise.all([load(code), import(url('Three.Core.js'))]);
+  const big = new InstancedMesh(new BoxGeometry(), null, 5000), few = new InstancedMesh(new BoxGeometry(), null, 10), m = new Matrix4();
+  assert.ok(big.instanceMatrix.array.every(v => v === 0)); assert.equal(few.instanceMatrix.array[9 * 16 + 15], 1);
+  assert.ok(big.getMatrixAt(4000, m).equals(new Matrix4()));
+  big.setMatrixAt(3, m.makeTranslation(5, 6, 7)); big.setMatrixAt(4, m.makeScale(0, 0, 0)); big.count = 6; big.computeBoundingSphere();
+  assert.ok(Number.isFinite(big.boundingSphere.radius));
+  const { WebGLAttributes } = await load(lean('webgl/WebGLAttributes.js')); let sent;
+  const at = WebGLAttributes({ FLOAT: 5126, createBuffer: () => ({}), bindBuffer() {}, bufferData(t, a) { sent = a.slice(); }, bufferSubData(t, o, a, from, n) { sent.set(a.subarray(from, from + n), o / 4); } });
+  at.instances(big.instanceMatrix, 1, 6, false);
+  const slot = i => new Matrix4().fromArray(sent, i * 16);
+  assert.ok(slot(0).equals(new Matrix4()) && slot(5).equals(new Matrix4()) && slot(3).equals(new Matrix4().makeTranslation(5, 6, 7)) && slot(4).equals(new Matrix4().makeScale(0, 0, 0)));
+  assert.equal(big.instanceMatrix.array[4999 * 16], 0, 'the rest of the room stays untouched');
+}
 assert.match(lean('webgl/WebGLTextures.js'), /__koopTexUp\.push/);
 {
   const t = tables(); // every endpoint level is within one step of what was asked

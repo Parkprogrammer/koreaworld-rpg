@@ -576,6 +576,7 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
     natEcon: liveEngine.natEcon,
     seoulGov: liveEngine.seoulGov,
     koreaGov: liveEngine.koreaGov,
+    ...(liveEngine.demographyData ? { demographyData: liveEngine.demographyData } : {}),
   };
   const anchorsCopy = JSON.parse(JSON.stringify(liveEngine.anchors));
 
@@ -653,6 +654,22 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
     ? r3(((treatNat.employment - ctrlNat.employment) / ctrlNat.employment) * 100)
     : 0;
 
+  const ctrlDemoSnap = typeof control.getDemographySnapshot === 'function' ? control.getDemographySnapshot() : null;
+  const treatDemoSnap = typeof treatment.getDemographySnapshot === 'function' ? treatment.getDemographySnapshot() : null;
+  const summarizeDemo = d => (d ? {
+    nationalTfr: d.nationalTfr,
+    seoulTfr: d.seoulTfr,
+    age65SharePct: d.age65SharePct,
+    sigunguAge65SharePct: d.sigunguAge65SharePct,
+    extinctionRiskUnits: d.extinctionRisk?.riskUnits ?? 0,
+    highRiskUnits: d.extinctionRisk?.highRiskUnits ?? 0,
+    meanRiskIndex: d.extinctionRisk?.meanRiskIndex ?? 0,
+    nonCapitalMeanRiskIndex: d.extinctionRisk?.nonCapitalMeanRiskIndex ?? 0,
+    youthRetentionIndex: d.youthRetentionIndex,
+  } : null);
+  const ctrlDemo = summarizeDemo(ctrlDemoSnap);
+  const treatDemo = summarizeDemo(treatDemoSnap);
+
   const ate = {
     seoul: {
       cpiYoY: r2(treatCity.cpiYoY - ctrlCity.cpiYoY),
@@ -685,6 +702,19 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
       mean: Object.fromEntries(OPINION_TOPICS.map(t => [t, r4(treatOp.mean[t] - ctrlOp.mean[t])])),
       support: Object.fromEntries(OPINION_TOPICS.map(t => [t, r4(treatOp.support[t] - ctrlOp.support[t])])),
     },
+    ...(ctrlDemo && treatDemo ? {
+      demography: {
+        nationalTfr: r4(treatDemo.nationalTfr - ctrlDemo.nationalTfr),
+        seoulTfr: r4(treatDemo.seoulTfr - ctrlDemo.seoulTfr),
+        age65SharePct: r3(treatDemo.age65SharePct - ctrlDemo.age65SharePct),
+        sigunguAge65SharePct: r3(treatDemo.sigunguAge65SharePct - ctrlDemo.sigunguAge65SharePct),
+        extinctionRiskUnits: cleanZero(Math.round(treatDemo.extinctionRiskUnits - ctrlDemo.extinctionRiskUnits)),
+        highRiskUnits: cleanZero(Math.round(treatDemo.highRiskUnits - ctrlDemo.highRiskUnits)),
+        meanRiskIndex: r4(treatDemo.meanRiskIndex - ctrlDemo.meanRiskIndex),
+        nonCapitalMeanRiskIndex: r4(treatDemo.nonCapitalMeanRiskIndex - ctrlDemo.nonCapitalMeanRiskIndex),
+        youthRetentionIndex: r4(treatDemo.youthRetentionIndex - ctrlDemo.youthRetentionIndex),
+      },
+    } : {}),
   };
 
   // Seoul 25-gu ATE
@@ -867,6 +897,7 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
       finalCity: ctrlCity,
       finalNation: ctrlNat,
       finalOpinion: ctrlOp,
+      ...(ctrlDemo ? { finalDemography: ctrlDemo } : {}),
     },
     treatment: {
       policy: {
@@ -878,6 +909,7 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
       finalCity: treatCity,
       finalNation: treatNat,
       finalOpinion: treatOp,
+      ...(treatDemo ? { finalDemography: treatDemo } : {}),
     },
     ate,
     seoulGuAte,

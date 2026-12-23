@@ -140,6 +140,7 @@ PEOPLE_PACKS=<folder> node tests/people-loading.mjs                    # is the 
 ### Memory
 
 - The shared stores of `batch.js` live on the graphics chip only. `put()` writes into the buffer, script memory keeps no copy (79 MB on high). After a lost graphics context the stores are empty and `levels.js` has every shape built again, the closest people first.
+- The sizes in `QUALITY` (`levels.js`) are what the worst crowd needs. A store starts at an eighth of that and grows when somebody needs room (`Store.grow()`): larger buffers, filled on the chip, the small ones freed. Before a store grows, shapes nobody has looked at for 20 s make room. Attributes are replaced when it grows, so never keep one of a store's attributes.
 - The page lets go of an opened pack 15 s after somebody last asked for it (`idle` in `pack.js`). The worker keeps up to 40 MB, because it builds somebody every few seconds.
 - A function made inside `make()` in `people.js` keeps every pack of that person in memory for as long as the person lives. What stays with a person (`settle`, `dispose`) is therefore made outside of it.
 
