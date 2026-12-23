@@ -1,13 +1,13 @@
 // Ssanggyeru, the pavilion of Baegyangsa where two valley streams meet, repaired
 // in 2009, with some 180 poem boards inside (dh.aks.ac.kr heritage wiki). It
-// stands on its mapped outline of 14.6 by 11 m at the eaves. Two storeys, 3 by
-// 2 bays, stone lower posts, the roof form, colours, heights, the stair and the
-// stone terrace are estimated.
+// stands on its mapped outline of 14.6 by 11 m at the eaves. A photograph from the pond
+// gives the front: 3 bays, short white stone posts, red posts and railing, olive
+// brackets, a low slab. The depth, the back and the stair are estimated.
 import { signText } from './lib/hangul-mesh.mjs';
 import { BOTH, GLOW, HUE, addBox, addQuad, addStrut, addTri, bar, finishModel, jitter, panel, shade, startModel, steps, stoneBase, wallFrame } from './lib/honam-kit.mjs';
 
 const b = startModel(1370), id = 'jangseong-baegyangsa-ssanggyeru', G = 3;   // G: ground at the pivot
-const C = { post: 0x7d3527, stone: 0x99948a, paper: 0xcfc4a6, frame: 0x6a3022, board: 0x3f6d5a, wall: 0xd2c6ac, dado: 0xa39883, beam: 0x2f6a56, band: 0x73372b, arm: 0x3b7560, arm2: 0x8a4030, tip: 0xcdb070, rafter: 0x3c7560, soffit: 0x54392c, gable: 0x7c3a2c, ceil: 0x3a5d50, motif: [0x9a3e2e, 0xc9a45a, 0x2f5f78], glass: 0x3b5564 };
+const C = { post: 0x983e2f, stone: 0x99948a, paper: 0xcfc4a6, frame: 0x8a3a2c, board: 0x3f6d5a, wall: 0xd2c6ac, dado: 0xa39883, beam: 0x2f6a56, band: 0x3c5a49, arm: 0x3b7560, arm2: 0x8a4030, tip: 0xcdb070, rafter: 0x3c7560, soffit: 0x54392c, gable: 0x7c3a2c, ceil: 0x3a5d50, motif: [0x9a3e2e, 0xc9a45a, 0x2f5f78], glass: 0x3b5564 };
 
 // Tiled roof on a budget: a two-sided roll for each tile row, hipped-gable or
 // plain gable. X, Z: half size at the eaves, gx: half length of the ridge.
@@ -149,27 +149,32 @@ function railing(f, u0, u1, y, h = .85) {
 }
 // Name board: dark field, pale frame, letters.
 function plaque(f, text, u, y, size, d) {
-  const w = size * ([...text].length * 1.04 + .5) / 2; bar(b, f, u - w - .07, u + w + .07, y - size * .3 - .07, y + size * 1.3 + .07, d - .1, d, C.tip); panel(b, f, u - w, u + w, y - size * .3, y + size * 1.3, d + .012, 0x24282a); signText(b, f, text, u, y, size, { d: d + .025, hex: 0xe6dfc8, gap: .12 });
+  const w = size * ([...text].length * 1.04 + .5) / 2; bar(b, f, u - w - .07, u + w + .07, y - size * .3 - .07, y + size * 1.3 + .07, d - .1, d, C.tip); panel(b, f, u - w, u + w, y - size * .3, y + size * 1.3, d + .012, 0x24282a); signText(b, f, text, u, y, size, { d: d + .025, hex: 0xc39c4e, gap: .12 });
 }
-const U = 5.25, W = 3.5, F = G + 1.2, F2 = F + 2.75;
-// Terrace of coursed stone, two courses above the high west side.
-stoneBase(b, -7.6, 7.6, G - 1.3, F, -5.7, 6.2, { course: .5, block: 1.15, hex: C.stone, cap: .2, lip: .07 });
-addBox(b, -7.5, 7.5, 0, G - 1.25, -5.6, 6.1, shade(C.stone, .65));
-steps(b, { u: 0, w: 3.2, edge: 6.2, y0: G + .15, y1: F, n: 5, tread: .36, hex: C.stone, base: G - .9 });
-// Granite lower posts, eight-sided, on square stones; a timber post stands on each.
-for (let i = 0; i < 4; i++) for (const w of [-W, 0, W]) {
-  const x = -U + i * U * 2 / 3; pad(x, w, F - .05, F + .22, .46);
-  post(x, w, F + .2, F + 1.75, .33, 0xaca598, 8, .93); post(x, w, F + 1.74, F2 - .5, .25, C.post, 8, 1);
+const U = 4.4, W = 3, F = G + 1.05, F2 = F + 2.15, O = .8, X0 = -U - O, XS = X0 - 1.35;
+// A thin granite slab on a bank of rubble, open to the pond (photograph on visitkorea.or.kr).
+stoneBase(b, XS - .3, U + 1.2, F - .32, F, -W - 1.2, W + 1.3, { course: .32, block: 1.9, hex: 0xbdb8ab, cap: .08, lip: .05 });
+addBox(b, XS - .2, U + 1.1, 0, F - .3, -W - 1.1, W + 1.2, shade(C.stone, .62));
+for (const [side, half, d, off] of [['front', (U + 1.2 - XS + .3) / 2, W + 1.2, 0], ['back', (U + 1.2 - XS + .3) / 2, W + 1.1, 0], ['right', W + 1.2, U + 1.1, 0]]) {
+  const f = wallFrame(side, d, side === 'right' ? 0 : (U + 1.2 + XS - .3) / 2, 0);
+  for (let r = 0; r < 4; r++) for (let u = -half + (r % 2) * .3; u < half - .3;) { const w = Math.min(half - u, .6 + b.rng() * .75), y1 = F - .34 - r * .5, y0 = y1 - .46, m = .08 + b.rng() * .12, k = .07, hex = jitter(b, 0x8e897d, .16), q = (a, y, e) => f(a, y, e), A = u + .03, B = u + w - .03;
+    addQuad(b, q(A + k, y0 + k, m), q(B - k, y0 + k, m), q(B - k, y1 - k, m), q(A + k, y1 - k, m), hex); addQuad(b, q(A + k, y1 - k, m), q(B - k, y1 - k, m), q(B, y1, 0), q(A, y1, 0), shade(hex, 1.1)); u += w; }
 }
+// Short square stone posts, whitish and slightly tapered; a round red post stands on each.
+for (let i = 0; i < 4; i++) for (const w of [-W, 0, W]) { const x = -U + i * U * 2 / 3; pad(x, w, F, F + 1.02, .36, 0xc6c2b6); post(x, w, F + 1, F2 - .5, .29, C.post, 8, 1); }
 // Floor frame: cross beams, joist ends, boards.
-for (const w of [-W, 0, W]) addBox(b, -U - .9, U + .9, F2 - .52, F2 - .2, w - .13, w + .13, C.beam);
-for (let i = 0; i < 4; i++) { const x = -U + i * U * 2 / 3; addBox(b, x - .12, x + .12, F2 - .46, F2 - .2, -W - .95, W + .95, C.beam); for (const s of BOTH) panel(b, wallFrame(s > 0 ? 'front' : 'back', W + .95), s * x - .09, s * x + .09, F2 - .43, F2 - .23, .01, C.tip); }
-addBox(b, -U - 1.05, U + 1.05, F2 - .2, F2, -W - 1.05, W + 1.05, 0x7a4a34);
-for (const [side, f, h] of sides(0, 0, U + .95, W + .95)) {
-  const k = side === 'back' ? [[-h, -1.1], [1.1, h]] : [[-h, h]];
-  for (const [a, c] of k) { railing(f, a, c, F2, .9); const n = Math.round((c - a) / .9); for (let i = 0; i < n; i++) { const u = a + (c - a) * (i + .5) / n, w = (c - a) / n / 2 - .1; panel(b, f, u - w, u + w, F2 + .13, F2 + .31, .012, i % 2 ? 0x8c4634 : 0xb79a5e); } }
+for (const w of [-W, 0, W]) addBox(b, -U - .7, U + .7, F2 - .5, F2 - .2, w - .13, w + .13, 0x6d2f25);
+for (let i = 0; i < 4; i++) { const x = -U + i * U * 2 / 3; addBox(b, x - .12, x + .12, F2 - .46, F2 - .2, -W - .75, W + .75, 0x6d2f25); }
+addBox(b, -U - O - .06, U + O + .06, F2 - .22, F2, -W - O - .06, W + O + .06, C.post);
+// Railing: a red skirt of boards with dark slits, a cream lotus band, posts and a top rail.
+function gallery(f, u0, u1) {
+  const n = Math.max(1, Math.round((u1 - u0) / .6)), w = (u1 - u0) / n;
+  bar(b, f, u0, u1, F2, F2 + .12, -.05, .06, C.post); panel(b, f, u0, u1, F2 + .12, F2 + .68, 0, C.post); addQuad(b, f(u1, F2 + .12, -.02), f(u0, F2 + .12, -.02), f(u0, F2 + .68, -.02), f(u1, F2 + .68, -.02), 0x7a3327);
+  bar(b, f, u0, u1, F2 + .98, F2 + 1.08, -.05, .05, C.post);
+  for (let i = 0; i <= n; i++) { const u = u0 + i * w; bar(b, f, u - .035, u + .035, F2 + .12, F2 + 1, -.04, .06, i === n || !i ? C.post : 0xc9b88e); if (i < n) { panel(b, f, u + .06, u + w - .06, F2 + .5, F2 + .68, .015, 0xc9b88e); panel(b, f, u + .17, u + w - .17, F2 + .54, F2 + .62, .025, 0x26211d); } }
 }
-hall({ U, W, F: F2, P: 2.75, nx: 3, nz: 2, r: .22, round: 8, foot: false, bracket: .72, sets: 2, X: 7.3, Z: 5.55, eave: F2 + 3.62, ridge: F2 + 7.05, gx: 3.9, zg: 2.4, lift: .72, pitch: .56, seg: 3, inset: 1.9, raf: .42, rh: .5 });
+for (const [side, f, h] of sides(0, 0, U + O, W + O)) for (const [a, c] of side === 'left' ? [[-h, h - 1.7]] : [[-h, h]]) gallery(f, a, c);
+hall({ U, W, F: F2, P: 2.75, nx: 3, nz: 2, r: .22, round: 8, foot: false, bracket: .72, sets: 1, X: 7.3, Z: 5.55, eave: F2 + 3.62, ridge: F2 + 7.05, gx: 3.65, zg: 2.4, lift: .72, pitch: .56, seg: 3, inset: 2.6, raf: .42, rh: .5 });
 // Poem boards hung inside, above head height, on all four sides.
 for (const [side, f, h] of sides(0, 0, U, W)) {
   const n = side === 'front' || side === 'back' ? 9 : 6;
@@ -180,12 +185,15 @@ for (const [side, f, h] of sides(0, 0, U, W)) {
     addQuad(b, q(u - w, y, d + .02), q(u + w, y, d + .02), q(u + w, y + .42, d + .1), q(u - w, y + .42, d + .1), 0x5e4632);
   }
 }
-plaque(wallFrame('front', W), '쌍계루', 0, F2 + 2.62, .72, .95);
-// Timber stair at the back.
+plaque(wallFrame('front', W), '쌍계루', 0, F2 + 2.72, .5, .95);
+// Stair on the west side: a landing at the pond end, a flight down to the north, red boards below.
 {
-  const n = 12, z0 = -W - 1.05, z1 = z0 - 3.4; for (let i = 0; i < n; i++) { const y = F2 - (F2 - F) * (i + 1) / (n + 1), z = z0 - (i + .5) * 3.4 / n; addBox(b, -1, 1, y - .07, y, z - .16, z + .16, 0x7a4a34); }
-  for (const s of BOTH) { addStrut(b, [s * 1.02, F2 - .1, z0], [s * 1.02, F - .1, z1], .08, C.frame); addStrut(b, [s * 1.02, F2 + .85, z0], [s * 1.02, F + .85, z1], .05, C.post); for (const t of [0, .5, 1]) addStrut(b, [s * 1.02, F2 + (F - F2) * t, z0 + (z1 - z0) * t], [s * 1.02, F2 + (F - F2) * t + .85, z0 + (z1 - z0) * t], .05, C.frame); }
-  stoneBase(b, -1.6, 1.6, G - .8, F, z1 - .7, -5.65, { course: .5, block: 1.1, hex: C.stone, cap: .2, lip: .05 }); addBox(b, -1.55, 1.55, 0, G - .75, z1 - .65, -5.7, shade(C.stone, .65));
+  const n = 10, z1 = W + O, z0 = z1 - 1.7, len = 3.3, m = (X0 + XS) / 2; addBox(b, XS, X0, F2 - .2, F2, z0, z1, C.post);
+  gallery(wallFrame('front', z1 - .03, m), XS - m, X0 - m); gallery(wallFrame('left', -XS - .03, 0, 0), z0, z1);
+  for (let i = 0; i < n; i++) { const y = F2 - (F2 - F) * (i + 1) / (n + 1), z = z0 - (i + .5) * len / n; addBox(b, XS + .06, X0 - .06, y - .07, y, z - .17, z + .17, 0x7a4a34); }
+  panel(b, wallFrame('front', z1 - .1, m), XS - m + .1, X0 - m, F, F2 - .2, 0, 0x6d2f25); addBox(b, XS, XS + .2, F, F2 - .2, z1 - .22, z1 - .02, C.post);
+  for (const x of [XS + .04, X0 - .04]) { for (const k of BOTH) { const v = [[x, F, z0], [x, F, z0 - len], [x, F + .15, z0 - len], [x, F2, z0]], w = [[x, F, z1 - .1], [x, F, z0], [x, F2 - .2, z0], [x, F2 - .2, z1 - .1]]; for (const q of [v, w]) addQuad(b, ...((x < m ? k : k) > 0 ? q : [...q].reverse()).map(p => [p[0] + (k > 0 ? -.02 : .02), p[1], p[2]]), 0x6d2f25); }
+    addStrut(b, [x, F2 + 1, z0], [x, F + 1, z0 - len], .05, C.post); for (const t of [0, .33, .66, 1]) addStrut(b, [x, F2 + (F - F2) * t, z0 - len * t], [x, F2 + (F - F2) * t + 1, z0 - len * t], .05, C.post); }
 }
 
 await finishModel(b, id, { quantum: .001, fine: 1 });

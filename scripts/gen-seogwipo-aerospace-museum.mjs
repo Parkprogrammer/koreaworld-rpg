@@ -3,12 +3,16 @@
 // that rise from the outer walls, steel trusses in the valleys between them, a
 // six-sided canopy where they meet, and retired aircraft on two asphalt strips
 // along the south-east side. The architect's page gives one basement and three
-// storeys. Heights, wall panels and openings are estimated; the aircraft are
-// plain types without markings. Pivot: ground there is y = G.
+// storeys. The plaza front follows a visitor photograph: a ribbed silver skin with
+// rounded corners and a rounded top edge hangs over the glass, its lower edge
+// sweeps up from the entrance to the north-east corner, the glass under it is
+// teal, and the doors stand in a slanted dark frame. Heights are scaled by eye
+// from that view; the south and west sides are estimated. The aircraft are plain
+// types without markings. Pivot: ground there is y = G.
 import { BOTH, GLOW, addBox, addPolyFrustum, addQuad, addStrut, addTri, bar, curtainWall, finishModel, jitter, panel, shade, startModel, wallFrame } from './lib/honam-kit.mjs';
 import { signText } from './lib/hangul-mesh.mjs';
 
-const b = startModel(2014, [.6, .56, .46]), id = 'seogwipo-aerospace-museum', G = 4.3, RY = .41, E = G + 11;
+const b = startModel(2014, [.6, .56, .46]), id = 'seogwipo-aerospace-museum', G = 4.3, RY = .41, E = G + 18.6;
 const white = 0xc9c5bb, silver = 0xa9acac, silverD = 0x7d8488, dark = 0x3d4449, glass = 0x3f5a68, frame = 0x596269, steel = 0x5c6368, asphalt = 0x55525a;
 const mix = (a, c, t) => a + (c - a) * t, m3 = (p, q, t) => p.map((v, i) => mix(v, q[i], t));
 // Plan data is in metres east and south of the pivot; the model is turned by RY.
@@ -23,24 +27,28 @@ const off = (o, p, q, r, s, hex, k = 0) => { const n = norm(p, q, r), m = norm(p
 const edge = [[-54.4, 80.6], [77.6, 23.6], [70.4, -57.9], [11.8, -85.8], [3.5, -81.4], [-76, 68.2]].map(p => loc(...p));
 const inset = d => edge.map((p, i) => { const a = edge[(i + 5) % 6], c = edge[(i + 1) % 6], t = (q, r) => { const l = Math.hypot(r[0] - q[0], r[1] - q[1]); return [(r[0] - q[0]) / l, (r[1] - q[1]) / l]; }, u = t(a, p), v = t(p, c), n = [u[1], -u[0]], m = [v[1], -v[0]], k = d / (1 + n[0] * m[0] + n[1] * m[1]); return [p[0] + (n[0] + m[0]) * k, p[1] + (n[1] + m[1]) * k]; });
 const wall = inset(1.7), inner = inset(6.2), run = ([x0, z0], [x1, z1]) => { const l = Math.hypot(x1 - x0, z1 - z0), t = [(x1 - x0) / l, (z1 - z0) / l]; return [l, (u, y, d = 0) => [x0 + t[0] * u - t[1] * d, y, z0 + t[1] * u + t[0] * d]]; };
-const floor = [1.5, 3.05, 3.4, 1.4, 1.2, .8], frames = [];
+const floor = [1.5, 3.05, 3.4, 1.4, 1.2, .8], frames = [], LOW = G + 9.2, HIGH = G + 16.4, teal = 0x4d8790;
+const ease = (a, c, t) => { const k = Math.max(0, Math.min(1, (t - a) / (c - a))); return k * k * (3 - 2 * k); };
+// Lower edge of the skin along each side (t from 0 to 1, left to right seen from outside).
+const sweep = (i, t) => i === 1 ? mix(LOW, HIGH, ease(.5, .74, t) ** .8) : i === 2 ? mix(HIGH, LOW, ease(.42, .8, t)) : LOW;
 for (let i = 0; i < 6; i++) {
-  const k = (i + 1) % 6, [l, f] = run(wall[i], wall[k]), y0 = G + floor[i], y1 = E - 3.1, n = Math.max(1, Math.round(l / 8.6)), w = l / n; frames.push([l, f]);
-  panel(b, f, 0, l, 0, y0, 0, 0x6c6861); panel(b, f, 0, l, y1, E, 0, shade(silver, .8));
-  for (let j = 0; j < n; j++) { const a = j * w, long = i === 0 || i === 1, door = i === 1 && j > 4 && j < 8, open = long ? true : j % 3 === 1;
-    if (door) { panel(b, f, a, a + w, y0, y1, -.01, dark); continue; }
-    if (open && l > 20) curtainWall(b, f, a + .3, a + w - .3, y0, y1, { cols: 3, rows: 2, glass, frame, lit: .3, depth: .1, bar: .09 });
-    else { panel(b, f, a, a + w, y0, y1, 0, jitter(b, silver, .05)); if (l > 20) panel(b, f, a + .8, a + w - .8, mix(y0, y1, .62), mix(y0, y1, .82), .02, glass, j % 2 ? GLOW : 0); }
-    bar(b, f, a - .28, a + .28, 0, y1, 0, .5, long ? white : silverD); }
-  // Lower fascia leans out to the roof edge, the white band leans back in.
-  const at = (r, y, t) => { const q = [mix(r[i][0], r[k][0], t), mix(r[i][1], r[k][1], t)]; return [q[0], y, q[1]]; }, m = Math.max(1, Math.round(l / 16)), ctr = [15, E, 0];
-  for (let j = 0; j < m; j++) { const t = j / m, s = (j + 1) / m; off(ctr, at(wall, y1, t), at(wall, y1, s), at(edge, E, s), at(edge, E, t), jitter(b, silver, .05)); off([15, E - 60, 0], at(edge, E, t), at(edge, E, s), at(inner, E + 1.7, s), at(inner, E + 1.7, t), jitter(b, i === 0 ? 0xd2cec4 : 0xb4b0a7, .025)); }
-  off([15, E - 60, 0], at(inner, E + 1.7, 0), at(inner, E + 1.7, 1), at(inner, E + .9, 1), at(inner, E + .9, 0), dark); addStrut(b, at(edge, E, 0), at(edge, E, 1), .16, white);
+  const k = (i + 1) % 6, [l, f] = run(wall[i], wall[k]), y0 = G + floor[i]; frames.push([l, f]); panel(b, f, 0, l, 0, y0, 0, 0x6c6861); if (l < 20) { panel(b, f, 0, l, y0, LOW + .5, 0, silverD); continue; }
+  // Teal glass with flat posts, set back under the skin.
+  const west = i > 2, n = Math.round(l / 4.1), w = l / n, H = 2.6;
+  for (let r = 0; r < 6; r++) { const lo = y0 + r * H, need = j => sweep(i, (j + .5) / n) + 1 > lo; for (let j = 0; j < n; j++) { if (!need(j)) continue; const hi = Math.min(lo + H, E - 1), on = (j * 3 + r) % 5 === 0; panel(b, f, j * w, (j + 1) * w, lo, hi, 0, west && j % 3 ? jitter(b, silver, .04) : jitter(b, shade(teal, .84 + r * .07), .07), on && !west ? GLOW : 0); if (r < 5 && !(west && j % 3)) panel(b, f, j * w, (j + 1) * w, hi - .06, hi + .06, .03, 0x9fb4b4); if (r === 0) { const top = Math.min(E - 1, Math.max(...[-.5, .5].map(q => sweep(i, Math.max(0, Math.min(1, (j + q) / n))))) + 1); panel(b, f, j * w - .07, j * w + .07, y0, top, .05, 0x9fb4b4); if (!west) panel(b, f, (j + .5) * w - .035, (j + .5) * w + .035, y0, top, .04, 0x86a3a5); } } }
 }
+// The skin: a rounded outline walked round the plan, ribbed face, soft top edge, soffit back to the glass.
+{ const RR = 9, S = [], N = edge.length, dirs = edge.map((p, i) => { const q = edge[(i + 1) % N], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return { t: [(q[0] - p[0]) / l, (q[1] - p[1]) / l], l }; }), cut = edge.map((p, i) => { const u = dirs[(i + N - 1) % N].t, v = dirs[i].t; return RR * Math.tan(Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) / 2); });
+  for (let i = 0; i < N; i++) { const { t, l } = dirs[i], j = (i + 1) % N, a = Math.min(cut[i], l * .45), c = l - Math.min(cut[j], l * .45), n = Math.max(1, Math.round((c - a) / (i === 1 || i === 2 ? 1.3 : i === 0 ? 2.2 : 3.2))), nr = [-t[1], t[0]]; for (let k = 0; k <= n; k++) { const u = mix(a, c, k / n); S.push([edge[i][0] + t[0] * u, edge[i][1] + t[1] * u, ...nr, sweep(i, u / l)]); }
+    const v = dirs[j].t, nv = [-v[1], v[0]], p0 = [edge[i][0] + t[0] * c, edge[i][1] + t[1] * c], a1 = Math.min(cut[j], dirs[j].l * .45), p1 = [edge[j][0] + v[0] * a1, edge[j][1] + v[1] * a1], q = 5; for (let k = 1; k < q; k++) { const s = k / q, m = (1 - s) ** 2, o = 2 * s * (1 - s), e = s * s, x = mix(nr[0], nv[0], s), z = mix(nr[1], nv[1], s), h = Math.hypot(x, z); S.push([m * p0[0] + o * edge[j][0] + e * p1[0], m * p0[1] + o * edge[j][1] + e * p1[1], x / h, z / h, mix(sweep(i, 1), sweep(j, 0), s)]); } }
+  const V = (p, y, d) => [p[0] - p[2] * d, y, p[1] - p[3] * d];
+  S.forEach((p, i) => { const q = S[(i + 1) % S.length], h = i % 2 ? 0xa7adb4 : 0x9ba1a8, top = E - .9;
+    addQuad(b, V(p, p[4], 0), V(q, q[4], 0), V(q, top, 0), V(p, top, 0), h); addQuad(b, V(p, top, 0), V(q, top, 0), V(q, E + .5, .9), V(p, E + .5, .9), shade(0xaeb3b8, i % 2 ? 1 : .95)); addQuad(b, V(p, E + .5, .9), V(q, E + .5, .9), V(q, E + 1.1, 7), V(p, E + 1.1, 7), 0xb4b4b1);
+    addQuad(b, V(q, q[4], 0), V(p, p[4], 0), V(p, p[4] + .55, 2.6), V(q, q[4] + .55, 2.6), 0x55666a); }); }
 { const v = inner.map(([x, z]) => [x, E + .9, z]), o = [6, E + .9, 4]; for (let i = 0; i < 6; i++) { const p = v[i], q = v[(i + 1) % 6]; addTri(b, ...(norm(o, p, q)[1] > 0 ? [o, p, q] : [o, q, p]), 0x6e6d6b); } }
 
 // Three shells: outer line on the wall, inner line lifted towards the middle.
-const hub = [614, 482], lift = p => E + 1.5 + 10.2 * Math.max(0, 1 - Math.hypot(p[0] - hub[0], p[1] - hub[1]) / 330) ** 1.25;
+const hub = [614, 482], lift = p => E + 1.4 + 6.2 * Math.max(0, 1 - Math.hypot(p[0] - hub[0], p[1] - hub[1]) / 330) ** 1.25;
 const shell = (In, Out, hexOf) => { const S = 4, at = (i, s) => { const p = m2(Out[i], In[i], s); return px(p, mix(E + 1.25, lift(In[i]), Math.sin(s * Math.PI / 2) ** .85)); };
   for (let i = 0; i < In.length - 1; i++) { const h = hexOf(i); for (let s = 0; s < S; s++) up(at(i, s / S), at(i + 1, s / S), at(i + 1, (s + 1) / S), at(i, (s + 1) / S), jitter(b, h, .02));
     const p = at(i, 1), q = at(i + 1, 1), o = px(m2(Out[i], Out[i + 1], .5), E), lo = v => [v[0], E + .9, v[2]], n = 2; for (let k = 0; k < n; k++) { const c = m3(p, q, k / n), e = m3(p, q, (k + 1) / n); off(o, lo(c), lo(e), [e[0], e[1] - .8, e[2]], [c[0], c[1] - .8, c[2]], jitter(b, glass, .15), (i + k) % 3 ? 0 : GLOW); } off(o, [p[0], p[1] - .8, p[2]], [q[0], q[1] - .8, q[2]], q, p, white); addStrut(b, p, q, .14, white); }
@@ -50,10 +58,10 @@ shell([[318, 770], [370, 722], [430, 665], [500, 600], [560, 558], [625, 540], [
 shell([[310, 735], [360, 700], [430, 625], [500, 550], [548, 488], [575, 420], [584, 360], [590, 300], [592, 276]], [[262, 815], [300, 745], [345, 662], [395, 572], [440, 490], [480, 417], [520, 344], [552, 286], [580, 258]], i => i % 2 ? 0x8f8d88 : 0x95938e);
 shell([[604, 272], [610, 320], [620, 370], [642, 415], [690, 482], [735, 527], [775, 560], [806, 588]], [[626, 226], [700, 254], [765, 284], [828, 318], [838, 380], [844, 450], [850, 530], [853, 590]], i => i < 3 ? (i % 2 ? 0x918f8a : 0x979590) : i % 2 ? 0xc3b9ab : 0xb8afa3);
 // Corner plates that take the feet of the trusses.
-for (const [q, y, h] of [[[[806, 586], [880, 636], [838, 668], [826, 630]], [3.4, .9, 1.4, 2.6], 0xd6d2c9], [[[584, 210], [624, 206], [608, 278], [586, 278]], [.9, .9, 2.8, 2.8], 0x96958f], [[[238, 834], [310, 876], [330, 768], [300, 738]], [.9, .9, 2.4, 2.4], 0xb6b0a5]]) up(...q.map((p, i) => px(p, E + y[i] + .5)), h);
+for (const [q, y, h] of [[[[806, 586], [848, 622], [834, 652], [822, 630]], [3.4, .9, 1.4, 2.6], 0xd6d2c9], [[[588, 240], [618, 238], [608, 278], [586, 278]], [.9, .9, 2.8, 2.8], 0x96958f], [[[264, 814], [316, 842], [330, 768], [300, 738]], [.9, .9, 2.4, 2.4], 0xb6b0a5]]) up(...q.map((p, i) => px(p, E + y[i] + .5)), h);
 
 // Six-sided canopy over a glazed lantern.
-{ const H = [[580, 415], [641, 418], [688, 485], [660, 541], [595, 546], [552, 488]], Y = E + 10.7, top = px(hub, Y + 4.2), c = px(hub, Y - 3);
+{ const H = [[580, 415], [641, 418], [688, 485], [660, 541], [595, 546], [552, 488]], Y = E + 6.9, top = px(hub, Y + 3), c = px(hub, Y - 3);
   for (let i = 0; i < 6; i++) { const p = H[i], q = H[(i + 1) % 6], P = px(p, Y), Q = px(q, Y), v = (s, t) => m3(m3(P, Q, s), top, t), hex = [0x9f9d97, 0xbdb6ab, 0xc6bfb3, 0xc0b9ad, 0xa7a49d, 0x8d8c88][i];
     for (const [s0, s1] of [[0, .5], [.5, 1]]) { const m = v((s0 + s1) / 2, .5); m[1] -= .5; const a = v(s0, 0), d = v(s1, 0), g = v(.5, .55); g[1] -= .45; addTri(b, ...(norm(a, d, g)[1] > 0 ? [a, d, g] : [d, a, g]), jitter(b, hex, .02)); const e = s0 ? [d, top, g] : [a, top, g]; addTri(b, ...(norm(...e)[1] > 0 ? e : [e[1], e[0], e[2]]), hex); }
     const dn = (w, k) => [w[0], w[1] - k, w[2]]; off(c, dn(P, 1.1), dn(Q, 1.1), Q, P, 0xd6d2c9); addStrut(b, P, top, .16, 0xd6d2c9); addStrut(b, P, Q, .2, 0xd6d2c9);
@@ -62,18 +70,24 @@ for (const [q, y, h] of [[[[806, 586], [880, 636], [838, 668], [826, 630]], [3.4
 }
 // Trusses: two upper chords spreading towards the canopy, one lower chord.
 for (const [A, B, T] of [[[582, 415], [638, 418], [597, 278]], [[553, 492], [594, 543], [320, 752]], [[687, 488], [662, 538], [810, 590]]]) {
-  const N = T[0] < 400 ? 9 : 6, bow = t => t ** 1.45, P = (Q, t) => px([mix(T[0], Q[0], t) + 0, mix(T[1], Q[1], t)], E + 3.4 + 7 * bow(t)), M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], Lw = t => { const p = px(m2(T, M, t), E + 2.4 + 4.2 * bow(t)); return p; };
-  const wide = t => .06 + .94 * t ** 1.25, U = (Q, t) => { const p = m2(T, M, t), k = wide(t); return px([p[0] + (Q[0] - M[0]) * k, p[1] + (Q[1] - M[1]) * k], E + 3.4 + 7 * bow(t)); };
+  const N = T[0] < 400 ? 9 : 6, bow = t => t ** 1.45, P = (Q, t) => px([mix(T[0], Q[0], t) + 0, mix(T[1], Q[1], t)], E + 2.4 + 4.3 * bow(t)), M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], Lw = t => { const p = px(m2(T, M, t), E + 1.6 + 2.2 * bow(t)); return p; };
+  const wide = t => .06 + .94 * t ** 1.25, U = (Q, t) => { const p = m2(T, M, t), k = wide(t); return px([p[0] + (Q[0] - M[0]) * k, p[1] + (Q[1] - M[1]) * k], E + 2.4 + 4.3 * bow(t)); };
   for (let i = 0; i < N; i++) { const t = i / N, s = (i + 1) / N, a = U(A, t), c = U(B, t), a1 = U(A, s), c1 = U(B, s), l = Lw(t), l1 = Lw(s);
     for (const [p, q] of [[a, a1], [c, c1], [l, l1]]) addStrut(b, p, q, .24, steel); for (const [p, q] of [[a1, c1], i % 2 ? [a, c1] : [a1, c], [l, a1], [l, c1]]) addStrut(b, p, q, .12, shade(steel, 1.1)); }
 }
 
-// East entrance towards the plaza, with a three-cornered canopy, and the names.
-{ const [l, f] = frames[1], n = Math.max(1, Math.round(l / 8.6)), w = l / n, u0 = 5 * w, u1 = 8 * w, y = G + 3.05, c = (u0 + u1) / 2;
-  curtainWall(b, f, u0 + .3, u1 - .3, y, E - 3.1, { cols: 8, rows: 2, glass, frame, lit: .55, depth: .12 }); for (const u of [c - 3, c, c + 3]) { bar(b, f, u - 1.2, u + 1.2, y, y + 2.7, .1, .24, dark); for (const s of BOTH) panel(b, f, u + s * .58 - .52, u + s * .58 + .52, y + .1, y + 2.6, .26, 0x6f8791, GLOW); }
-  const P = (u, yy, d) => f(u, yy, d), tip = P(c + 2, y + 4.3, 9), a = P(u0, y + 3.5, .1), e = P(u1, y + 3.5, .1), hi = v => [v[0], v[1] + .4, v[2]]; addTri(b, hi(a), hi(tip), hi(e), white); addTri(b, a, e, tip, silverD); addQuad(b, a, tip, hi(tip), hi(a), white); addQuad(b, tip, e, hi(e), hi(tip), white); addStrut(b, P(c + 1, y - 1, 6.5), P(c + 1.8, y + 4.1, 7.4), .16, white);
-  addQuad(b, P(u0, y, 0), P(u0, y, 3.4), P(u1, y, 3.4), P(u1, y, 0), 0x9b9890); addQuad(b, P(u0, y - .6, 3.4), P(u1, y - .6, 3.4), P(u1, y, 3.4), P(u0, y, 3.4), 0x7b7871);
-  const lean = ff => (u, yy, d = 0) => ff(u, yy, (yy - E + 3.1) / 3.1 * 1.7 + d); signText(b, lean(f), '제주항공우주박물관', c, E - 2.55, 2.1, { d: .08, hex: 0x2c3a44, w: .14 }); const [L, s] = frames[0]; signText(b, lean(s), '제주항공우주박물관', L * .62, E - 2.55, 2.1, { d: .08, hex: 0x2c3a44, w: .14 }); }
+// Entrance on the plaza: a slanted dark frame round teal glass with the doors, the name in blue on the skin.
+{ const [l, f] = frames[1], y = G + 3.05, u0 = l * .47, u1 = l * .74, H = 6.6, D = 6.5, d0 = 0x40464c;
+  // Outline of the frame: left leg leans in below, right leg slants outwards to the ground.
+  const out = [[u0 + .8, 0], [u0, H - .9], [u0 + .9, H], [u1 - 6.2, H], [u1 - 5, H - .6], [u1, 0]], inn = [[u0 + 2.6, 0], [u0 + 6, H - 1.5], [u0 + 6.2, H - 1.3], [u1 - 7, H - 1.3], [u1 - 6.4, H - 1.7], [u1 - 1.5, 0]], v = ([u, h], d) => f(u, y + h, d);
+  for (let i = 0; i < 5; i++) { const p = out[i], q = out[i + 1], a = inn[i], c = inn[i + 1]; addQuad(b, v(p, D), v(a, D), v(c, D), v(q, D), d0); addQuad(b, v(p, 0), v(p, D), v(q, D), v(q, 0), shade(d0, 1.15)); addQuad(b, v(a, D), v(a, .6), v(c, .6), v(c, D), shade(d0, .75)); }
+  // Glass front inside the frame, doors, white post row.
+  const g = (u, yy, d = 0) => f(u, yy, d + 1.4), a = u0 + 2.6, c = u1 - 1.5; for (let i = 0; i < 12; i++) { const p = mix(a, c, i / 12), q = mix(a, c, (i + 1) / 12), cap = u => Math.min(H - 1.4, u < u0 + 6 ? (u - a) / 3.4 * (H - 1.4) : u > u1 - 7 ? (c - u) / 5.5 * (H - 1.4) : 9); if (cap(p) + cap(q) < .4) continue; addQuad(b, g(p, y), g(q, y), g(q, y + Math.max(.05, cap(q))), g(p, y + Math.max(.05, cap(p))), jitter(b, shade(teal, .8), .1), i % 3 ? GLOW : 0); if (i) panel(b, g, p - .05, p + .05, y, y + cap(p), .04, 0xa9b9b8); }
+  bar(b, g, a + 2.2, c - 2.4, y + 2.6, y + 2.8, 0, .1, 0xa9b9b8); for (const k of [-3, 0, 3]) { const m = (a + c) / 2 + k; bar(b, g, m - 1.15, m + 1.15, y, y + 2.6, .02, .14, 0x31393e); for (const s of BOTH) panel(b, g, m + s * .55 - .5, m + s * .55 + .5, y + .1, y + 2.5, .16, 0x6f949a, GLOW); }
+  addQuad(b, f(u0 + .8, y + .02, 0), f(u0 + .8, y + .02, D + 1), f(u1, y + .02, D + 1), f(u1, y + .02, 0), 0x9b9890); addQuad(b, f(u0 + .8, y - .8, D + 1), f(u1, y - .8, D + 1), f(u1, y + .02, D + 1), f(u0 + .8, y + .02, D + 1), 0x7b7871);
+  // On the skin: vents, name, picture board (plain).
+  const [L, s] = run(edge[1], edge[2]), Y = LOW; for (const u of [11.5, 19]) { panel(b, s, u - 2.6, u + 2.6, E - 3.4, E - 1.6, .05, 0x858a8c); for (let k = 1; k < 5; k++) panel(b, s, u - 2.5, u + 2.5, E - 3.4 + k * .36, E - 3.3 + k * .36, .07, 0x6b7072); }
+  signText(b, s, '제주항공우주박물관', 18.5, Y + 2.7, 1.75, { d: .12, hex: 0x2c4a86, w: .15 }); bar(b, s, 29.2, 36.6, Y + 1.5, Y + 7.2, 0, .18, 0x4f8d78); bar(b, s, 31.6, 35.8, Y + 3.3, Y + 6.6, .18, .22, 0x2f3b42); }
 
 // Asphalt strips laid on the ground: [from, to, half width, heights in three rows].
 const strips = [

@@ -2,8 +2,10 @@
 // column-head brackets with one step out, double-eaved hipped-gable roof, four
 // lattice leaves in each of the three middle bays and two in the end bays, a
 // stone terrace in front (encykorea.aks.ac.kr, dh.aks.ac.kr heritage wiki). The
-// hall and the gate pavilion Manghwaru stand on their mapped outlines; the two
-// wings, all heights, colours and joinery sizes are estimated.
+// hall, the middle gate and the gate pavilion Manghwaru stand on their mapped
+// outlines. The wings are not mapped: their plan was measured by eye on an aerial
+// picture, the east one (Byeogoheon) being longer and deeper than the west one, all
+// front eaves in one line. Heights, colours and joinery sizes are estimated.
 import { signText } from './lib/hangul-mesh.mjs';
 import { BOTH, GLOW, HUE, addBox, addQuad, addTri, bar, finishModel, jitter, panel, shade, startModel, steps, stoneBase, wallFrame } from './lib/honam-kit.mjs';
 
@@ -13,13 +15,14 @@ const C = { post: 0x74392c, stone: 0x9a9488, paper: 0xcfc4a6, frame: 0x57382a, b
 // Tiled roof on a budget: a two-sided roll for each tile row, hipped-gable or
 // plain gable. X, Z: half size at the eaves, gx: half length of the ridge.
 const mix = (a, c, t) => a + (c - a) * t;
-function roof({ cx = 0, cz = 0, turn = false, X, Z, eave, ridge, hip = true, gx = hip ? X - Z * .78 : X, zg = Z * .42, lift = .3, pitch = .72, seg = 2, inset = 1.2, r = .1, gable = 0x71583f, raf = 1.5, rh = .36, rafter = wood, light = false, soffit = 0x54402f }) {
+function roof({ cx = 0, cz = 0, turn = false, X, Z, eave, ridge, hip = true, gx = hip ? X - Z * .78 : X, zg = Z * .42, lift = .3, pitch = .72, seg = 2, inset = 1.2, r = .1, gable = 0x71583f, raf = 1.5, rh = .36, rafter = wood, light = false, soffit = 0x54402f, inner = 0, rolls = true }) {
   const at = (x, y, z) => turn ? [cx + z, y, cz - x] : [cx + x, y, cz + z];
+  const H = x => hip && !(inner && x * inner > 0);   // inner: the end that meets the main hall is a plain gable
   const hipX = z => !hip || z <= zg ? gx : mix(gx, X, (z - zg) / (Z - zg)), hipZ = x => mix(zg, Z, (x - gx) / (X - gx));
   const high = (x, z) => {
-    const ax = Math.abs(x), az = Math.abs(z), side = hip && ax > hipX(az) + 1e-6, run = side ? hipZ(ax) : az, t = run / Z;
-    const s = hip ? Math.max(0, (run - zg) / (Z - zg)) : t, c = !hip ? ax / X : side ? az / hipZ(ax) : ax / Math.max(.01, hipX(az));
-    return ridge - (ridge - eave) * (1.3 * t - .3 * t * t) + lift * s * s * Math.min(1, c) ** 3 + lift * (hip ? .35 * Math.min(1, ax / gx) ** 4 * (1 - t) : .5 * (ax / X) ** 3 * (1 - s));
+    const ax = Math.abs(x), az = Math.abs(z), h = H(x), side = h && ax > hipX(az) + 1e-6, run = side ? hipZ(ax) : az, t = run / Z;
+    const s = h ? Math.max(0, (run - zg) / (Z - zg)) : t, c = !h ? ax / X : side ? az / hipZ(ax) : ax / Math.max(.01, hipX(az));
+    return ridge - (ridge - eave) * (1.3 * t - .3 * t * t) + lift * s * s * Math.min(1, c) ** 3 + lift * (h ? .35 * Math.min(1, ax / gx) ** 4 * (1 - t) : .5 * (ax / X) ** 3 * (1 - s));
   };
   const P = (x, z, up = 0) => at(x, high(x, z) + up, z), put = (s, hex, ...v) => addQuad(b, ...(s < 0 ? v.reverse() : v), hex), up = (p, d) => [p[0], p[1] + d, p[2]];
   const slope = (len, top, point, sign) => {
@@ -63,16 +66,17 @@ function roof({ cx = 0, cz = 0, turn = false, X, Z, eave, ridge, hip = true, gx 
     const e = v.at(-1), z = v[0]; addQuad(b, c(e, 1, -.1), c(e, -1, -.1), c(e, -.6, h + end), c(e, .6, h + end), HUE.lime); addQuad(b, c(z, -1, -.1), c(z, 1, -.1), c(z, .6, h + end), c(z, -.6, h + end), HUE.lime);
   };
   const line = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  course(line(light && X < 9 ? 2 : 4, t => P(mix(-gx, gx, t), 0)), .3, rh, .12);
+  course(line(light && X < 9 ? 2 : 4, t => P(mix(inner < 0 ? -X : -gx, inner > 0 ? X : gx, t), 0)), .3, rh, .12);
   for (const s of BOTH) {
-    slope(X, u => !hip || Math.abs(u) <= gx ? 0 : hipZ(Math.abs(u)) / Z, (u, a, f) => P(u, s * Z * mix(a, 1, f)), s);
-    under(X, (u, d) => P(Math.sign(u) * Math.min(Math.abs(u), X - (hip ? d * .8 : 0)), s * (Z - d)));
-    if (hip) { slope(Z, u => Math.max(0, (Math.abs(u) - zg) / (Z - zg)), (u, a, f) => P(s * mix(gx, X, mix(a, 1, f)), u), -s); under(Z, (u, d) => P(s * (X - d), Math.sign(u) * Math.min(Math.abs(u), Z - d * .8))); }
+    slope(X, u => !H(u) || Math.abs(u) <= gx ? 0 : hipZ(Math.abs(u)) / Z, (u, a, f) => P(u, s * Z * mix(a, 1, f)), s);
+    under(X, (u, d) => P(Math.sign(u) * Math.min(Math.abs(u), X - (H(u) ? d * .8 : 0)), s * (Z - d)));
+    if (H(s)) { slope(Z, u => Math.max(0, (Math.abs(u) - zg) / (Z - zg)), (u, a, f) => P(s * mix(gx, X, mix(a, 1, f)), u), -s); under(Z, (u, d) => P(s * (X - d), Math.sign(u) * Math.min(Math.abs(u), Z - d * .8))); }
     for (const k of BOTH) {
-      if (!hip) { course(line(light ? 1 : 2, t => P(s * (X - .1), k * Z * mix(.03, .98, t))), .22, rh * .55); continue; }
+      if (!H(s)) { course(line(light ? 1 : 2, t => P(s * (X - .1), k * Z * mix(.03, .98, t))), .22, rh * .55); continue; }
       course(line(1, t => P(s * (gx - .05), k * mix(.05, zg, t))), .24, rh * .7); course(line(2, t => P(s * mix(gx, X - .12, t), k * mix(zg, Z - .12, t))), .22, rh * .62, .05);
     }
-    if (hip) for (let i = 0; i < 6; i++) { const z0 = mix(-zg, zg, i / 6), z1 = mix(-zg, zg, (i + 1) / 6), x = s * (gx - .3), y = high(gx, zg) - .05; put(s, jitter(b, gable, .12), at(x, y, z1), at(x, y, z0), at(x, high(gx - .3, z0), z0), at(x, high(gx - .3, z1), z1)); }
+    if (hip && !H(s)) for (let i = 0; i < 8; i++) { const z0 = mix(-Z + 1.2, Z - 1.2, i / 8), z1 = mix(-Z + 1.2, Z - 1.2, (i + 1) / 8), x = s * (X - .5); put(s, C.wall, at(x, eave - .1, z1), at(x, eave - .1, z0), at(x, high(X - .5, z0) - .02, z0), at(x, high(X - .5, z1) - .02, z1)); }
+    else if (hip) for (let i = 0; i < 6; i++) { const z0 = mix(-zg, zg, i / 6), z1 = mix(-zg, zg, (i + 1) / 6), x = s * (gx - .3), y = high(gx, zg) - .05; put(s, jitter(b, gable, .12), at(x, y, z1), at(x, y, z0), at(x, high(gx - .3, z0), z0), at(x, high(gx - .3, z1), z1)); }
   }
 }
 // Tapered eight-sided post without end caps.
@@ -146,7 +150,7 @@ function hall({ cx = 0, cz = 0, U, W, F, P, nx, nz, xs, r = .22, spec = {}, brac
 function railing(f, u0, u1, y, h = .85) {
   bar(b, f, u0, u1, y + h - .07, y + h, -.05, .05, C.post); bar(b, f, u0, u1, y, y + .08, -.05, .05, C.frame); 
   panel(b, f, u0, u1, y + .08, y + .36, 0, C.board); addQuad(b, f(u1, y + .08, -.01), f(u0, y + .08, -.01), f(u0, y + .36, -.01), f(u1, y + .36, -.01), C.board);
-  const n = Math.max(1, Math.round((u1 - u0) / .9)); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; panel(b, f, u - .05, u + .05, y + .08, y + h - .07, .055, C.frame); addQuad(b, f(u + .05, y + .43, -.045), f(u - .05, y + .43, -.045), f(u - .05, y + h - .07, -.045), f(u + .05, y + h - .07, -.045), C.frame); }
+  const n = Math.max(1, Math.round((u1 - u0) / 1.7)); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; panel(b, f, u - .05, u + .05, y + .08, y + h - .07, .055, C.frame); addQuad(b, f(u + .05, y + .43, -.045), f(u - .05, y + .43, -.045), f(u - .05, y + h - .07, -.045), f(u + .05, y + h - .07, -.045), C.frame); }
 }
 // Name board: dark field, pale frame, letters.
 function plaque(f, text, u, y, size, d) {
@@ -162,51 +166,63 @@ function base(x0, x1, z0, z1, y, low, o = {}) {
 // Main hall.
 const F = G + 1.95;
 base(-12.7, 12.7, -9.8, 9.8, F, G - .8);
-hall({ U: 11.1, W: 8.3, F, P: 4.7, nx: 5, nz: 4, xs: [-11.1, -7, -2.45, 2.45, 7, 11.1], r: .29, bracket: 1, X: 13.6, Z: 10.8, eave: F + 5.75, ridge: F + 11.4, gx: 7.4, zg: 4.6, lift: .75, pitch: 1.05, seg: 2, inset: 2.3, raf: .8, rh: .62,
+hall({ U: 11.1, W: 8.3, F, P: 4.7, nx: 5, nz: 4, xs: [-11.1, -7, -2.45, 2.45, 7, 11.1], r: .29, bracket: 1, X: 13.6, Z: 10.8, eave: F + 5.75, ridge: F + 11.4, gx: 7.4, zg: 4.6, lift: .75, pitch: 1.2, seg: 2, inset: 2.3, raf: 1.25, rh: .62,
   spec: { front: 'dllld', back: 'wwbww', left: 'wssw', right: 'wssw' } });
 plaque(wallFrame('front', 8.3), '금성관', 0, F + 4.3, .8, 1);
 // Terrace with a flight in front and one on each side of the hall.
-const T = F - .3; base(-6.2, 6.2, 9.8, 15.2, T, G - .4);
-steps(b, { u: 0, w: 4.6, edge: 15.2, y0: G + .6, y1: T, n: 4, tread: .36, base: G - .3 });
-for (const s of BOTH) steps(b, { u: s * 9.2, w: 2.6, edge: 9.8, y0: G + .55, y1: F, n: 5, tread: .34, base: G - .3 });
+const T = F - .75; base(-7.6, 8.6, 9.8, 16.4, T, G - .4, { hex: 0x77736b });
+steps(b, { u: .5, w: 5, edge: 16.4, y0: G + .55, y1: T, n: 2, tread: .36, base: G - .3 }); steps(b, { u: 0, w: 5, edge: 9.86, y0: T, y1: F, n: 2, tread: .36, base: T - .1 });
+for (const s of BOTH) steps(b, { u: s * 10.6, w: 2.2, edge: 9.8, y0: G + .55, y1: F, n: 5, tread: .34, base: G - .3 });
 
-// Wings, lower than the hall, with open board floors towards the court.
-for (const s of BOTH) {
-  const cx = s * 22.7, f0 = G + (s < 0 ? 1.45 : .75), U = 7.5, W = 4.4, fl = f0 + .55;
-  base(cx - U - .9, cx + U + .9, -W - .9 - 1, W + .9 - 1, f0, G - (s < 0 ? .6 : 1.4));
-  hall({ cx, cz: -1, U, W, F: fl, y0: f0, P: 3.1, nx: 5, nz: 3, r: .21, round: 5, foot: false, bracket: .45, X: U + 1.75, Z: W + 1.8, eave: fl + 3.65, ridge: fl + 7, gx: U - 1.1, zg: 2.4, lift: .5, pitch: 1, seg: 1, inset: 1.6, raf: .9, light: true, rh: .45,
-    spec: { front: s < 0 ? 'ddooo' : 'ooodd', back: 'wwbww', left: 'www', right: 'www' } });
-  // Floor of the open bays, its edge, and the walls seen behind it.
-  const x0 = s < 0 ? cx - 1.5 : cx - U, x1 = x0 + 9, f = wallFrame('front', 0, 0, 0);
-  flat(x0, x1, -W - 1, W - 1 + .25, fl, 0x76553c); panel(b, f, cx - U, cx + U, fl - .3, fl, W - .75, C.frame);
-  panel(b, f, cx - U, cx + U, f0, fl - .3, W - 1.4, 0x3a3029);
-  panel(b, f, x0, x1, fl, fl + 3.1, -W - .98, C.wall); for (let i = 0; i < 3; i++) leaves((u, y, d) => [u, y, d - W - .96], x0 + i * 3 + .7, x0 + i * 3 + 2.3, fl + .1, fl + 2.4, 2, { solid: .9, v: 2, h: 1 });
-  const q = s < 0 ? x0 : x1; addQuad(b, ...(s < 0 ? [[q, fl, W - 1], [q, fl, -W - 1], [q, fl + 3.1, -W - 1], [q, fl + 3.1, W - 1]] : [[q, fl, -W - 1], [q, fl, W - 1], [q, fl + 3.1, W - 1], [q, fl + 3.1, -W - 1]]), C.wall);
+C.motif = null;   // plain beams outside the main hall
+// Wings, lower than the hall, with open board floors towards the court. The long
+// deep east wing carries a roof nearly as wide as the hall's own; the west is small.
+for (const o of [
+  { s: -1, cx: -21, cz: 2.7, U: 5.6, W: 5.3, X: 7.5, Z: 7.1, nx: 3, g: .45, rise: 3.5, spec: 'loo', low: .8 },
+  { s: 1, cx: 27.8, cz: .35, U: 12.4, W: 7.9, X: 14.3, Z: 9.75, nx: 7, g: 0, rise: 4.75, spec: 'oooolll', low: 2.4 },
+]) {
+  const { s, cx, cz, U, W, X, Z, nx } = o, f0 = G + o.g + .95, fl = f0 + .5, P = 3.2, eave = fl + 3.7, ridge = eave + o.rise, w = 2 * U / nx;
+  base(cx - U - .9, cx + U + .9, cz - W - .9, cz + W + .9, f0, G - o.low);
+  hall({ cx, cz, U, W, F: fl, y0: f0, P, nx, nz: 3, r: .22, round: 4, foot: false, bracket: .45, X, Z, eave, ridge, gx: X - Z * .62, zg: Z * .4, lift: .5, pitch: 1.5, seg: 2, inset: 1.6, raf: 2.6, light: true, rh: .5, inner: -s, spec: { front: o.spec, back: 'w'.repeat(nx), left: 'www', right: 'www' } });
+  const open = o.spec.split('o').length - 1, x0 = s < 0 ? cx + U - open * w : cx - U, x1 = x0 + open * w, zb = cz - W, f = wallFrame('front', 0, 0, 0);
+  flat(x0, x1, zb, cz + W + .3, fl, 0x76553c); panel(b, f, cx - U, cx + U, fl - .3, fl, cz + W + .31, C.frame); panel(b, f, cx - U, cx + U, f0, fl - .3, cz + W - .4, 0x3a3029);
+  panel(b, f, x0, x1, fl, fl + P, zb + .02, C.wall); for (let i = 0; i < open; i++) leaves((u, y, d) => [u, y, d + zb + .04], x0 + i * w + .8, x0 + (i + 1) * w - .8, fl + .1, fl + 2.4, 2, { solid: .4, v: 2, h: 2 });
+  const q = s < 0 ? x0 : x1, e = [[q, fl, cz + W], [q, fl, zb], [q, fl + P, zb], [q, fl + P, cz + W]]; addQuad(b, ...(s < 0 ? e : [e[1], e[0], e[3], e[2]]), C.wall);
+  for (const u of s < 0 ? [cx] : [cx - 6, cx + 6]) steps(b, { u, w: 2.2, edge: cz + W + .9, y0: f0 - .75, y1: f0, n: 2, tread: .34, base: G - 2 });
 }
-plaque(wallFrame('front', 3.4, 22.7), '벽오헌', -3, G + .75 + .55 + 2.75, .5, .2);
+plaque(wallFrame('front', 8.25, 27.8), '벽오헌', 0, G + 1.45 + 2.72, .55, .3);
 
-// Paved way from the gate to the terrace: a raised middle strip between two lower ones, laid on the slope.
-const way = [[17, .62], [24, .52], [32, .12], [40, -.4], [50, -1.1], [60, -1.9], [70, -2.5], [73.5, -2.62]];
-for (let i = 1; i < way.length; i++) {
-  const [z0, h0] = way[i - 1], [z1, h1] = way[i], n = Math.round((z1 - z0) / 3.4);
-  for (let k = 0; k < n; k++) for (const [x0, x1, u] of [[-2.7, -1.02, .1], [-1, 1, .2], [1.02, 2.7, .1]]) {
-    const a = z0 + (z1 - z0) * k / n + .02, c = z0 + (z1 - z0) * (k + 1) / n - .02, y = z => G + u + h0 + (h1 - h0) * (z - z0) / (z1 - z0), hex = jitter(b, 0x968f82, .09);
+// Paved way with a raised middle strip, broken by the middle gate, laid on the slope.
+const way = [[18.4, .6], [24, .5], [32, .2], [40, -.3], [46, -.75], [56, -1.55], [68, -2.25], [75, -2.45]], way2 = [[82, -2.4], [92, -2.35], [101.5, -2.4]];
+for (const V of [way, way2]) for (let i = 1; i < V.length; i++) {
+  const [z0, h0] = V[i - 1], [z1, h1] = V[i], n = Math.max(1, Math.round((z1 - z0) / 20));
+  for (let k = 0; k < n; k++) for (const [x0, x1, u] of [[-2.9, .28, .1], [.3, 2.9, .2], [2.92, 6.1, .1]]) {
+    const a = z0 + (z1 - z0) * k / n + .02, c = z0 + (z1 - z0) * (k + 1) / n - .02, y = z => G + u + h0 + (h1 - h0) * (z - z0) / (z1 - z0), hex = jitter(b, 0x92816a, .08);
     addQuad(b, [x0, y(c), c], [x1, y(c), c], [x1, y(a), a], [x0, y(a), a], hex);
-    if (Math.abs(x0) !== 1.02 || x0 < 0) addQuad(b, [x0, y(a) - .4, a], [x0, y(c) - .4, c], [x0, y(c), c], [x0, y(a), a], shade(0x968f82, .8));
-    if (Math.abs(x1) !== 1.02 || x1 > 0) addQuad(b, [x1, y(c) - .4, c], [x1, y(a) - .4, a], [x1, y(a), a], [x1, y(c), c], shade(0x968f82, .8));
+    if (x0 !== 2.92) addQuad(b, [x0, y(a) - .4, a], [x0, y(c) - .4, c], [x0, y(c), c], [x0, y(a), a], shade(0x92816a, .8));
+    if (x1 !== .28) addQuad(b, [x1, y(c) - .4, c], [x1, y(a) - .4, a], [x1, y(a), a], [x1, y(c), c], shade(0x92816a, .8));
   }
 }
+// Low broad stone landing across the way below the lawn.
+addBox(b, -6, 9.6, G - 1.2, G + .42, 34.2, 38.8, 0xa79c8c); addBox(b, -5.4, 9, G + .42, G + .56, 34.7, 38.3, 0xb3a797);
 
-// Manghwaru: a two-storey gate pavilion of 3 by 2 bays on its mapped outline.
+// Middle gate: three bays under a plain gable, boarded leaves standing open.
 {
-  const cx = 1.6, cz = 78.6, g = G - 2.35, f1 = g + 3.4, U = 4.6, W = 2.7;
+  const cx = 1.65, cz = 78.5, g = G - 2.3, U = 4.1, W = 1.5, P = 3.2;
+  base(cx - U - .7, cx + U + .7, cz - W - .6, cz + W + .6, g, G - 2.8);
+  hall({ cx, cz, U, W, F: g, P, nx: 3, nz: 2, r: .19, round: 4, bracket: .35, X: U + 1, Z: W + 1.15, eave: g + 3.5, ridge: g + 5.1, hip: false, lift: .3, pitch: 1.1, seg: 1, inset: 1, raf: 3, light: true, rh: .4, spec: { left: 'ww', right: 'ww' } });
+  for (let i = 0; i < 3; i++) for (const s of BOTH) { const m = cx + (i - 1) * U * 2 / 3 + s * 1.12; addBox(b, m - .05, m + .05, g + .12, g + P - .5, cz + .1, cz + 1.2, C.board); }
+}
+// Manghwaru: the two-storey gate pavilion of 3 by 2 bays on the street, on its mapped outline.
+{
+  const cx = 1.2, cz = 108.3, g = G - 2.25, f1 = g + 3.5, U = 5.2, W = 4.2;
   base(cx - U - .8, cx + U + .8, cz - W - .8, cz + W + .8, g, G - 2.8);
-  for (let i = 0; i < 4; i++) for (const w of [-W, 0, W]) { post(cx - U + i * U * 2 / 3, cz + w, g, f1, .23); pad(cx - U + i * U * 2 / 3, cz + w, g - .05, g + .3, .36); }
-  addBox(b, cx - U - .55, cx + U + .55, f1 - .3, f1, cz - W - .55, cz + W + .55, 0x6a4a35);
-  for (const [, f, h] of sides(cx, cz, U + .5, W + .5)) railing(f, -h, h, f1, .8);
-  const f = wallFrame('front', 0, cx, cz); for (let i = 0; i < 3; i++) for (const s of BOTH) { const m = (i - 1) * U * 2 / 3; bar(b, f, m + s * 1.02 - .36, m + s * 1.02 + .36, g + .1, f1 - .35, -.05, .05, C.board); addQuad(b, [cx + m + s * 1.02 + .36, g + .1, cz - .05], [cx + m + s * 1.02 - .36, g + .1, cz - .05], [cx + m + s * 1.02 - .36, f1 - .35, cz - .05], [cx + m + s * 1.02 + .36, f1 - .35, cz - .05], C.board); }
-  hall({ cx, cz, U, W, F: f1, P: 2.6, nx: 3, nz: 2, r: .19, round: 5, foot: false, bracket: .4, X: U + 1.5, Z: W + 1.5, eave: f1 + 3.1, ridge: f1 + 5.6, gx: U - .7, zg: 1.6, lift: .45, pitch: .9, seg: 1, inset: 1.3, raf: .9, light: true, rh: .4 });
-  plaque(wallFrame('front', W, cx, cz), '망화루', 0, f1 + 2.5, .5, .5);
+  for (let i = 0; i < 4; i++) for (const w of [-W, 0, W]) { post(cx - U + i * U * 2 / 3, cz + w, g, f1, .25, C.post, 6); pad(cx - U + i * U * 2 / 3, cz + w, g - .05, g + .3, .38); }
+  addBox(b, cx - U - .6, cx + U + .6, f1 - .3, f1, cz - W - .6, cz + W + .6, 0x6a4a35);
+  for (const [, f, h] of sides(cx, cz, U + .55, W + .55)) railing(f, -h, h, f1, .85);
+  for (let i = 0; i < 3; i++) for (const s of BOTH) { const m = cx + (i - 1) * U * 2 / 3 + s * 1.38; addBox(b, m - .05, m + .05, g + .1, f1 - .35, cz + .1, cz + 1.5, C.board); }
+  hall({ cx, cz, U, W, F: f1, P: 2.7, nx: 3, nz: 2, r: .2, round: 5, foot: false, bracket: .45, X: 7, Z: 6, eave: f1 + 3.25, ridge: f1 + 6.4, gx: 4.3, zg: 2.5, lift: .55, pitch: 1.15, seg: 2, inset: 1.6, raf: 2.5, light: true, rh: .5 });
+  plaque(wallFrame('front', W, cx, cz), '망화루', 0, f1 + 2.6, .62, .55);
 }
 
 await finishModel(b, id, { quantum: .004, fine: 1 });

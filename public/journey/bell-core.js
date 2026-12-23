@@ -13,10 +13,10 @@ export const MODES = [64.06, 64.38], BEAT_HZ = MODES[1] - MODES[0];
 export const SERVICES = [['새벽 예불', 3.5, 5, 28], ['저녁 예불', 17.5, 19.5, 33]];
 const SKIP = /묘|사당|향교|서원/;
 
-// 절 이름: 'OO사'(두 글자 넘게; 청사, 역사(역 건물), 객사, 당사 아님) 낱말. 'OO사지'(절터)는 낱말 끝이 '지'라 안 걸림
+// 절 이름: 'OO사'(두 글자 넘게; 청사, 역사(역 건물), 객사, 당사, 귀빈사 아님) 낱말. 'OO사지'(절터)는 낱말 끝이 '지'라 안 걸림
 export function templeName(name) {
   if (typeof name !== 'string' || SKIP.test(name)) return null;
-  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당)사$/.test(w)) return w;
+  for (const w of name.split(/[\s,()]+/)) if (/^[가-힣]{2,6}사$/.test(w) && !/(청|역|객|당|귀빈)사$/.test(w)) return w;
   return null;
 }
 // heroLandmarks -> [{ id, name, x, z }]: 같은 이름 절이 400 m 안에 여러 항목(대웅전, 일주문)이면 하나로
@@ -78,11 +78,11 @@ export const TEMPLES = [
   ["npark-odaesan-woljeongsa","월정사",37.72396,128.59871],["npark-songnisan-beopjusa","법주사",36.53308,127.82229],
   ["npark-gyeryongsan-donghaksa","동학사",36.35858,127.23892],["npark-naejangsan-naejangsa","내장사",35.48793,126.90746],
   ["npark-mudeungsan-jeungsimsa","증심사",35.13405,126.95652],["npark-palgongsan-donghwasa","동화사",35.98468,128.69909],
-  ["npark-byeonsanbando-naesosa","내소사",35.61226,126.58947],["ranch-jeju-songdang","귀빈사",33.45007,126.75479],
-  ["namwon-baekjangam-pagoda","실상사",35.44294,127.62005],["jeongseon-sumanotap","정암사",37.15722,128.90228],
-  ["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],
-  ["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],["chuncheon-cheongpyeongsa-hoejeonmun","청평사",37.98616,127.80896],
-  ["inje-baekdamsa","백담사",38.16510,128.37453],["hongcheon-sutasa","수타사",37.69854,127.95923],["jeju-yakcheonsa","약천사",33.24621,126.44946],
+  ["npark-byeonsanbando-naesosa","내소사",35.61226,126.58947],["namwon-baekjangam-pagoda","실상사",35.44294,127.62005],
+  ["jeongseon-sumanotap","정암사",37.15722,128.90228],["gangjin-muwisa-geungnakbojeon","무위사",34.73881,126.68674],
+  ["gokseong-taeansa-gwangja-stupa","태안사",35.13116,127.38694],["hwasun-ssangbongsa-cheolgam-stupa","쌍봉사",34.88829,127.05922],
+  ["chuncheon-cheongpyeongsa-hoejeonmun","청평사",37.98616,127.80896],["inje-baekdamsa","백담사",38.16510,128.37453],
+  ["hongcheon-sutasa","수타사",37.69854,127.95923],["jeju-yakcheonsa","약천사",33.24621,126.44946],
   ["jangseong-baegyangsa-ssanggyeru","백양사",35.44003,126.88414],["gunsan-dongguksa","동국사",35.98277,126.70751],
   ["gochang-seonunsa-daeungbojeon","선운사",35.49724,126.57822],
 ];

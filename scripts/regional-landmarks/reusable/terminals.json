@@ -785,63 +785,6 @@
     },
     {
       "category": "terminal",
-      "variant": "town",
-      "hero": {
-        "id": "terminal-yeosu",
-        "name": "여수 종합버스터미널",
-        "gu": "전남 여수시",
-        "lat": 34.7568,
-        "lon": 127.7155,
-        "h": 8.5,
-        "exclusionRadius": 24,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 42.57,
-      "meta": {
-        "id": "terminal-yeosu",
-        "r": 21,
-        "far": false,
-        "near": 1600,
-        "pre": 300,
-        "ev": 600,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-terminal-town.glb",
-        "ry": -1.62,
-        "scale": 1,
-        "coll": [
-          [
-            -12.1,
-            12.1,
-            -1.75,
-            5.05,
-            8.5
-          ],
-          [
-            -13.3,
-            -8.1,
-            7.6,
-            8.05,
-            3.1
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.7568,
-        127.7155,
-        25,
-        "버스터미널 여수 종합버스터미널"
-      ],
-      "i18n": {
-        "여수 종합버스터미널": "Yeosu Bus Terminal",
-        "전남 여수시": "Yeosu, Jeonnam"
-      }
-    },
-    {
-      "category": "terminal",
       "variant": "city",
       "hero": {
         "id": "terminal-pohang",

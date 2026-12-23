@@ -1,9 +1,9 @@
 // May 18th National Cemetery, Gwangju: the axis from the entrance gate to the
 // memorial tower. Two matching square pillars, 40 m high, take the form of old
-// flagpole supports and hold a plain oval between them (dh.aks.ac.kr Gwangju
-// wiki, ktriptips.com). The entrance gate (Minju-ui Mun) stands on its mapped
-// outline. The memorial gate (Chunyeommun), its place on the axis, the stairs, the
-// stone walls and every size except the 40 m are estimated. Architecture only.
+// flagpole supports, bend out in an elbow and hold a dark oval between them
+// (dh.aks.ac.kr Gwangju wiki, ktriptips.com; photograph on visitkorea.or.kr). The entrance gate (Minju-ui Mun) stands on its mapped
+// outline. The memorial gate (Chunyeommun), its place on the axis, the stairs
+// and every size except the 40 m are estimated. Architecture only.
 import { signText } from './lib/hangul-mesh.mjs';
 import { BOTH, GLOW, HUE, addBox, addQuad, addTri, bar, finishModel, jitter, panel, paving, shade, startModel, stoneBase, wallFrame } from './lib/honam-kit.mjs';
 
@@ -154,61 +154,72 @@ function plaque(f, text, u, y, size, d) {
 }
 const granite = 0xaaa69c, pale = 0xb9b5ab, darkStone = 0x6f6c66, ZT = -106, T = G + 10.7;   // tower axis and terrace level
 
-// Terrace of the tower on the top of the slope.
-stoneBase(b, -17, 17, G + 7.2, T, -115, -91, { course: .8, block: 2.6, hex: granite, cap: .2, lip: .08 });
-addBox(b, -16.9, 16.9, G + 4.5, G + 7.3, -114.9, -91.1, shade(granite, .7));
-paving(b, -16.6, 16.6, -114.6, -91.4, T + .02, { size: 3.3, hex: pale, bed: false });
-stoneBase(b, -8, 8, T, T + .9, ZT - 5.2, ZT + 5.2, { course: .35, block: 2, hex: pale, cap: .2, lip: .06 });
-// Pillars: square plan, tapering, faced with granite courses; the outer top corner is cut back in a curve.
+// Terrace of the tower on the top of the slope, wider where the relief walls stand.
+stoneBase(b, -17, 17, G + 7.2, T, -112, -91, { course: .8, block: 2.6, hex: granite, cap: .2, lip: .08 });
+addBox(b, -16.9, 16.9, G + 4.5, G + 7.3, -111.9, -91.1, shade(granite, .7));
+for (const s of BOTH) { const x0 = s > 0 ? 17 : -28.6, x1 = s > 0 ? 28.6 : -17; stoneBase(b, x0, x1, G + 7.2, T, -110.6, -98, { course: 1.1, block: 5.8, hex: granite, cap: .2, lip: .08 }); addBox(b, x0 + .1, x1 - .1, G + 4.5, G + 7.3, -110.5, -98.1, shade(granite, .7)); paving(b, x0 + .3, x1 - .3, -110.3, -98.3, T + .02, { size: 3.8, hex: pale, bed: false }); }
+paving(b, -16.6, 16.6, -111.6, -91.4, T + .02, { size: 3.3, hex: pale, bed: false });
+stoneBase(b, -5.2, 5.2, T, T + .3, ZT - 2.8, ZT + 3.6, { course: .3, block: 2, hex: pale, cap: .1, lip: .04 });
+// Two slender shafts that lean together, swing out in an angular elbow round the
+// oval and end in slanting tips. [height, inner edge, outer edge], from a photograph.
 {
-  const y0 = T + .9, h = 39.1, gap = y => 2.35, wide = y => 4.3 - 1.0 * y / h, deep = y => 2.7 - .75 * y / h;   // y above y0
-  const cut = y => y > h - 5 ? 2.2 * (1 - Math.sqrt(Math.max(0, 1 - ((y - h + 5) / 5) ** 2))) : 0;
-  const lv = [...Array.from({ length: 14 }, (_, i) => (h - 5) * i / 13), h - 3.9, h - 2.8, h - 1.7, h - .8, h - .25, h];
-  const course = new Set(lv.slice(0, 14));   // joints between granite courses
-  // The inner faces are hollowed where they carry the oval.
-  const EY = 24.5, RY = 4.3, RX = 3.15, bowl = y => { const t = (y - EY) / (RY + .7); return Math.abs(t) < 1 ? (RX + .25) * Math.sqrt(1 - t * t) - gap(y) : -1; };
-  const inner = y => gap(y) + Math.max(0, bowl(y));
-  for (const e of [-.62, -.3, 0, .3, .62]) lv.push(EY + e * (RY + .7)); lv.sort((p, q) => p - q);
-  for (const s of BOTH) for (let i = 1; i < lv.length; i++) {
-    const a = lv[i - 1], c = lv[i]; if (c - a < .05) continue;
-    const P = (y, u, w) => [s * (u ? gap(y) + wide(y) - cut(y) : inner(y)), y0 + y, ZT + w * deep(y)], hex = jitter(b, granite, .05), j = y => course.has(y) ? y - .035 : y;
-    const quad = (...v) => addQuad(b, ...(s > 0 ? v : v.reverse()), hex);
-    quad(P(a, 0, 1), P(a, 1, 1), P(j(c), 1, 1), P(j(c), 0, 1)); quad(P(a, 1, -1), P(a, 0, -1), P(j(c), 0, -1), P(j(c), 1, -1));
-    quad(P(a, 1, 1), P(a, 1, -1), P(j(c), 1, -1), P(j(c), 1, 1)); quad(P(a, 0, -1), P(a, 0, 1), P(j(c), 0, 1), P(j(c), 0, -1));
-    // Recessed line down the middle of the front and back.
-    if (c < h - 4 && Math.abs((a + c) / 2 - EY) > 6) for (const w of BOTH) { const m = y => gap(y) + wide(y) * .5, z = y => ZT + w * (deep(y) + .015), v = [[s * m(a) - .16, y0 + a, z(a)], [s * m(a) + .16, y0 + a, z(a)], [s * m(c) + .16, y0 + c, z(c)], [s * m(c) - .16, y0 + c, z(c)]]; addQuad(b, ...(w > 0 ? v : v.reverse()), shade(granite, .55)); }
+  const y0 = T + .3, K = [[0, 1.9, 3.75], [26.2, 1.4, 2.8], [28, 2.4, 4.05], [30.3, 1.25, 2.6], [38.9, .9, 2.15]], h = 38.9;
+  const edge = (y, k) => { let i = 1; while (i < K.length - 1 && y > K[i][0]) i++; const [p, q] = [K[i - 1], K[i]]; return p[k] + (q[k] - p[k]) * (y - p[0]) / (q[0] - p[0]); }, deep = y => 1.6 - .65 * y / h;
+  const lv = [0, 6.2, ...Array.from({ length: 13 }, (_, i) => 6.2 + (i + 1) * 20 / 13), 27.1, 28, 29.15, 30.3, ...Array.from({ length: 6 }, (_, i) => 30.3 + (i + 1) * 8.6 / 6)];
+  const face = 0xb4b2ab, rim = 0xc6c4bd;
+  for (const s of BOTH) {
+    const quad = (hex, ...v) => addQuad(b, ...(s > 0 ? v : v.reverse()), hex), P = (y, t, w, o = 0) => [s * mix(edge(y, 1), edge(y, 2), t), y0 + y, ZT + w * (deep(y) + o)];
+    for (let i = 1; i < lv.length; i++) {
+      const a = lv[i - 1], c = lv[i], hex = jitter(b, face, .05);
+      quad(shade(rim, .97), P(a, 1, 1), P(a, 1, -1), P(c, 1, -1), P(c, 1, 1)); quad(rim, P(a, 0, -1), P(a, 0, 1), P(c, 0, 1), P(c, 0, -1));
+      for (const w of BOTH) for (const [t0, t1, q] of [[0, .13, rim], [.13, .87, hex], [.87, 1, rim]]) { const v = [P(a, t0, w), P(a, t1, w), P(c, t1, w), P(c, t0, w)]; quad(q, ...(w > 0 ? v : v.reverse())); }
+      // Fine courses on the front and back.
+      if (i > 1) { const n = Math.max(1, Math.round((c - a) / 1.5)); for (const w of BOTH) for (let k = 0; k < n; k++) { const y = a + (c - a) * (k + .5) / n, v = [P(y - .035, .13, w, .012), P(y - .035, .87, w, .012), P(y + .035, .87, w, .012), P(y + .035, .13, w, .012)]; quad(shade(face, .74), ...(w > 0 ? v : v.reverse())); } }
+    }
+    // Rough blocks stand out of the lowest six metres.
+    for (const w of BOTH) for (let r = 0; r < 14; r++) for (let k = 0; k < 4; k++) if ((r + k) % 2 === 0) { const a = .15 + r * .43, c = a + .36, u = .15 + k * .175, v = [P(a, u, w, .07), P(a, u + .17, w, .07), P(c, u + .17, w, .07), P(c, u, w, .07)]; quad(jitter(b, rim, .05), ...(w > 0 ? v : v.reverse())); }
+    // Slanting tip, highest a little inside the inner edge.
+    const Q = (t, y, w) => [s * mix(edge(h, 1), edge(h, 2), t), y0 + y, ZT + w * deep(h)], tip = [[0, 39.35], [.3, 39.7], [1, 38.9]];
+    quad(rim, Q(0, h, -1), Q(0, h, 1), Q(0, 39.35, 1), Q(0, 39.35, -1));
+    for (let i = 1; i < 3; i++) { const [p, q] = [tip[i - 1], tip[i]]; quad(rim, Q(p[0], p[1], 1), Q(q[0], q[1], 1), Q(q[0], q[1], -1), Q(p[0], p[1], -1)); for (const w of BOTH) { const v = [Q(p[0], h, w), Q(q[0], h, w), Q(q[0], q[1], w), Q(p[0], p[1], w)]; quad(face, ...(w > 0 ? v : v.reverse())); } }
   }
-  for (const s of BOTH) { const v = [[s * gap(h), y0 + h - .02, ZT + deep(h)], [s * (gap(h) + wide(h) - cut(h)), y0 + h - .02, ZT + deep(h)], [s * (gap(h) + wide(h) - cut(h)), y0 + h - .02, ZT - deep(h)], [s * gap(h), y0 + h - .02, ZT - deep(h)]]; addQuad(b, ...(s > 0 ? v : v.reverse()), granite); }
-  // The oval, plain and smooth.
-  const n = 24, m = 16, at = (i, k) => { const p = k / m * Math.PI, q = i / n * 2 * Math.PI, r = Math.sin(p); return [Math.sin(q) * r * RX, y0 + EY - Math.cos(p) * RY, ZT + Math.cos(q) * r * RX * .8]; };
-  for (let k = 0; k < m; k++) for (let i = 0; i < n; i++) { const hex = shade(0xb7aa8c, .9 + .1 * k / m); if (k === 0) addTri(b, at(i, 0), at(i + 1, 1), at(i, 1), hex); else if (k === m - 1) addTri(b, at(i, k), at(i + 1, k), at(i, m), hex); else addQuad(b, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), hex); }
+  // The oval: dark bronze, lying on its side between the elbows.
+  const n = 20, m = 12, at = (i, k) => { const p = k / m * Math.PI, q = i / n * 2 * Math.PI, r = Math.sin(p); return [Math.sin(q) * r * 2.3, y0 + 28 - Math.cos(p) * 1.25, ZT + Math.cos(q) * r * 1.3]; };
+  for (let k = 0; k < m; k++) for (let i = 0; i < n; i++) { const hex = shade(0x4a473f, .85 + .3 * k / m); if (k === 0) addTri(b, at(i, 0), at(i + 1, 1), at(i, 1), hex); else if (k === m - 1) addTri(b, at(i, k), at(i + 1, k), at(i, m), hex); else addQuad(b, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), hex); }
 }
-// Altar and incense stand in front, plain stone walls on both sides behind.
-stoneBase(b, -2.6, 2.6, T, T + 1.05, -99.6, -98.1, { course: .85, block: 5.2, hex: 0x8d8981, cap: .2, lip: .12 });
-addBox(b, -.55, .55, T, T + .75, -97.2, -96.3, darkStone); addBox(b, -.75, .75, T + .75, T + .95, -97.4, -96.1, 0x83807a);
-for (const s of BOTH) for (let i = 0; i < 4; i++) {
-  const x0 = s * (9.2 + i * 1.9), z = ZT - 4 + i * i * .28, z1 = ZT - 4 + (i + 1) ** 2 * .28, x1 = s * (9.2 + (i + 1) * 1.9), h = 4.2 - i * .35, d = .35;
-  const [a, c, za, zc] = s > 0 ? [x0, x1, z, z1] : [x1, x0, z1, z];
-  for (let k = 0; k < 3; k++) { const y0 = T + h * k / 3 + .02, y1 = T + h * (k + 1) / 3 - .02, hex = jitter(b, darkStone, .1); addQuad(b, [a + .02, y0, za + d], [c - .02, y0, zc + d], [c - .02, y1, zc + d], [a + .02, y1, za + d], hex); addQuad(b, [c, y0, zc - d], [a, y0, za - d], [a, y1, za - d], [c, y1, zc - d], hex); }
-  addQuad(b, [a, T + h, za + d + .1], [c, T + h, zc + d + .1], [c, T + h, zc - d - .1], [a, T + h, za - d - .1], pale); addQuad(b, [a, T + h - .2, za + d + .1], [c, T + h - .2, zc + d + .1], [c, T + h, zc + d + .1], [a, T + h, za + d + .1], pale); addQuad(b, [c, T + h - .2, zc - d - .1], [a, T + h - .2, za - d - .1], [a, T + h, za - d - .1], [c, T + h, zc - d - .1], pale);
-  if (i === 0 || i === 3) { const [x, zz] = i ? [x1, z1] : [x0, z]; const v = [[x, T, zz - d], [x, T, zz + d], [x, T + h, zz + d], [x, T + h, zz - d]]; addQuad(b, ...((i ? s : -s) > 0 ? v.reverse() : v), darkStone); }
+// Black altar table in front, low curved kerbs round it.
+stoneBase(b, -1.7, 1.7, T + .72, T + 1, -95.1, -93.7, { course: .28, block: 3.4, hex: 0x33322f, cap: .1, lip: .06 }); for (const x of [-1.1, 1.1]) addBox(b, x - .3, x + .3, T, T + .74, -94.9, -93.9, 0x3b3936);
+addBox(b, -.45, .45, T, T + .7, -93, -92.3, darkStone);
+for (const s of BOTH) for (const [R, a0, a1] of [[5.2, .45, 1.25], [7.6, .62, 1.3]]) for (let i = 0; i < 5; i++) {
+  const p = (r, k) => { const a = s * mix(a0, a1, k / 5); return [Math.sin(a) * r, 0, -101.5 + Math.cos(a) * r]; }, y = (v, h) => [v[0], T + h, v[2]], [a, c] = s > 0 ? [i, i + 1] : [i + 1, i], [A, B, C1, D] = [p(R + .4, a), p(R + .4, c), p(R, c), p(R, a)];
+  addQuad(b, y(A, 0), y(B, 0), y(B, .5), y(A, .5), granite); addQuad(b, y(C1, 0), y(D, 0), y(D, .5), y(C1, .5), granite); addQuad(b, y(A, .5), y(B, .5), y(C1, .5), y(D, .5), pale);
+  if (i === 0 || i === 4) { const v = [y(p(R, i ? 5 : 0), 0), y(p(R + .4, i ? 5 : 0), 0), y(p(R + .4, i ? 5 : 0), .5), y(p(R, i ? 5 : 0), .5)]; addQuad(b, ...((i ? s : -s) > 0 ? v : v.reverse()), granite); }
+}
+// Relief walls to both sides: pale granite with green bronze panels, one bend, a
+// taller end block with a dark tablet. The reliefs themselves are left out.
+for (const s of BOTH) {
+  const run = [[5.2, -1.9, 0], [6.4, -1.9, 2.6], [14.4, -2.1, 2.6], [16.6, -1.3, 2.6], [24, -1.5, 2.6], [24.01, -1.5, 3], [27, -1.6, 3], [28.2, -1.6, 0]], d = .4;
+  for (let i = 1; i < run.length; i++) {
+    const [x0, w0, h0] = run[i - 1], [x1, w1, h1] = run[i]; if (x1 - x0 < .1) continue;
+    const thick = i > 5 ? .75 : d, V = (x, w, y, k) => [s * x, T + y, ZT + w + k * thick], quad = (hex, ...v) => addQuad(b, ...(s > 0 ? v : v.reverse()), hex);
+    quad(pale, V(x0, w0, 0, 1), V(x1, w1, 0, 1), V(x1, w1, h1, 1), V(x0, w0, h0, 1)); quad(granite, V(x1, w1, 0, -1), V(x0, w0, 0, -1), V(x0, w0, h0, -1), V(x1, w1, h1, -1));
+    quad(shade(pale, 1.05), V(x0, w0, h0, 1), V(x1, w1, h1, 1), V(x1, w1, h1, -1), V(x0, w0, h0, -1));
+    const at = (t, y, o) => { const v = V(mix(x0, x1, t), mix(w0, w1, t), y, 1); v[2] += o; return v; }, tab = (t0, t1, y0, y1, o, hex) => quad(hex, at(t0, y0, o), at(t1, y0, o), at(t1, y1, o), at(t0, y1, o));
+    if (i === 2 || i === 3 || i === 4) { const n = i === 3 ? 1 : 2; for (let k = 0; k < n; k++) { const a = (k + .04) / n, c = (k + .96) / n; tab(a, c, .42, 2.28, .03, 0x466f6c); for (let q = 0; q < 3; q++) tab(mix(a, c, q / 3 + .012), mix(a, c, (q + 1) / 3 - .004), .5, 2.2, .05, jitter(b, 0x6fa19b, .08)); } }
+    if (i === 6) { tab(0, 0, 0, 0, 0, pale); quad(granite, V(x0, w0, 0, -1), V(x0, w0, 0, 1), V(x0, w0, 3, 1), V(x0, w0, 3, -1)); tab(.12, .9, .85, 2.6, .03, 0x2e3130); addBox(b, Math.min(s * 24.6, s * 26.6), Math.max(s * 24.6, s * 26.6), T, T + .5, ZT - .8, ZT - .2, granite); }
+  }
 }
 
-// Stairs up the slope, treads laid to the ground, with granite cheeks and landings.
+// Paved way of the square, laid to the ground, and the stair behind the memorial gate.
 {
-  const line = [[-91, 10.7], [-88, 10.15], [-80, 9.75], [-75, 9.15], [-70, 8.35], [-65, 7.55], [-60, 6.75], [-55, 5.85], [-50, 4.95], [-45, 4.05], [-40, 3.3], [-35, 2.7], [-30, 2.25], [-24, 1.55], [-18, 1.0], [-13, .5], [-10, .22]];
-  const at = z => { for (let i = 1; i < line.length; i++) if (z <= line[i][0]) { const [p, q] = [line[i - 1], line[i]]; return p[1] + (q[1] - p[1]) * (z - p[0]) / (q[0] - p[0]); } return .22; };
-  const W = 6.2, rise = .175; let z = -91, y = 10.7;
-  while (z < -10.2) {
-    let e = z + .3; while (e < -10 && at(e) > y - rise) e += .1;   // next riser where the ground has dropped one step
-    const hex = jitter(b, granite, .05), Y = G + y; y -= rise;
-    addQuad(b, [-W, Y, e], [W, Y, e], [W, Y, z], [-W, Y, z], hex); addQuad(b, [-W, Y - rise - .02, e], [W, Y - rise - .02, e], [W, Y, e], [-W, Y, e], shade(granite, .78)); z = e;
+  const line = [[-91, 10.7], [-88, 10.15], [-80, 9.75], [-75, 9.15], [-70, 8.35], [-65, 7.55], [-60, 6.75], [-55, 5.85], [-50, 4.95], [-45, 4.05], [-40, 3.3], [-35, 2.7], [-30, 2.25], [-24, 1.7], [-20, 1.55]], W = 6.2, w = W * 2 / 5;
+  for (let i = 1; i < line.length; i++) for (let j = 0, n = Math.round((line[i][0] - line[i - 1][0]) / 2.6); j < n; j++) {
+    const [p, q] = [line[i - 1], line[i]], g = .025, z0 = mix(p[0], q[0], j / n), z1 = mix(p[0], q[0], (j + 1) / n), a = G + mix(p[1], q[1], j / n), c = G + mix(p[1], q[1], (j + 1) / n);
+    addQuad(b, [-W, c - .02, z1], [W, c - .02, z1], [W, a - .02, z0], [-W, a - .02, z0], 0x86827a);
+    for (let k = 0; k < 5; k++) { const u = -W + k * w; addQuad(b, [u + g, c, z1 - g], [u + w - g, c, z1 - g], [u + w - g, a, z0 + g], [u + g, a, z0 + g], jitter(b, k === 2 ? pale : granite, .07)); }
+    for (const s of BOTH) { const v = [[s * W, a - 1.6, z0], [s * W, a, z0], [s * W, c, z1], [s * W, c - 1.6, z1]]; addQuad(b, ...(s > 0 ? v : v.reverse()), shade(granite, .85)); }
   }
-  for (const s of BOTH) for (let i = 1; i < line.length; i++) {
-    const [z0, h0] = line[i - 1], [z1, h1] = line[i], X0 = s * W, X1 = s * (W + .55), [l, r] = s > 0 ? [X0, X1] : [X1, X0], a = G + h0 + .32, c = G + h1 + .32;
-    addQuad(b, [l, c, z1], [r, c, z1], [r, a, z0], [l, a, z0], pale); addQuad(b, [r, c - 1.6, z1], [r, a - 1.6, z0], [r, a, z0], [r, c, z1], granite); addQuad(b, [l, a - 1.6, z0], [l, c - 1.6, z1], [l, c, z1], [l, a, z0], granite);
-    if (i === line.length - 1) addQuad(b, [l, c - 1.2, z1], [r, c - 1.2, z1], [r, c, z1], [l, c, z1], granite);
-  }
+  for (let i = 0; i < 9; i++) { const y = G + 1.55 - i * .155, z = -20 + i * 1.05; addBox(b, -W, W, G - .8, y, z, z + 1.07, shade(granite, i % 2 ? .93 : 1.02)); }
 }
 
 // Memorial gate: three open bays between solid end bays, stone-coloured posts, tiled roof.

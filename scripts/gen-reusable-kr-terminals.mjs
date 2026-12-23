@@ -957,18 +957,6 @@ const TERMINAL_SITES = [
     scale: 1.02,
   },
   {
-    id: 'terminal-yeosu',
-    variant: 'town',
-    name: '여수 종합버스터미널',
-    enName: 'Yeosu Bus Terminal',
-    gu: '전남 여수시',
-    enGu: 'Yeosu, Jeonnam',
-    lat: 34.7568,
-    lon: 127.7155,
-    ry: -1.62,
-    scale: 1.00,
-  },
-  {
     id: 'terminal-pohang',
     variant: 'city',
     name: '포항 시외버스터미널',

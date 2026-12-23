@@ -10,7 +10,7 @@ import { signText } from './lib/hangul-mesh.mjs';
 import { BOTH, addBox, addQuad, addStrut, bar, finishModel, jitter, panel, shade, startModel, steps, wallFrame } from './lib/honam-kit.mjs';
 
 const b = startModel(1930), id = 'gwangju-old-provincial-office', G = 3.2;   // G: ground at the pivot
-const white = 0xcfcbbf, trim = 0xdad6cb, stone = 0x9b968c, glass = 0x3c4a52, sash = 0xb9b7ae, roofing = 0x7d7a72, door = 0x5b4a3a;
+const white = 0xcfcbbf, trim = 0xdad6cb, stone = 0x9b968c, glass = 0x3c4a52, sash = 0xb9b7ae, roofing = 0x647f5c, door = 0x5b4a3a;
 
 const mix = (a, c, t) => a + (c - a) * t;
 const lath = (f, u0, u1, y0, y1, d, hex) => { panel(b, f, u0, u1, y0, y1, d, hex); addQuad(b, f(u0, y1, d), f(u1, y1, d), f(u1, y1, 0), f(u0, y1, 0), hex); };
