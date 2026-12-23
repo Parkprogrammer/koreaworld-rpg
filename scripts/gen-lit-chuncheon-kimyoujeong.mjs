@@ -51,7 +51,7 @@ K.in(-9, G, -8.6, 0, () => {
   K.thatch(line, 2.75, y + h + .28, 1.35, { closed: true, inner: 2.45, bands: 4 });
   for (const s of [-1, 1]) for (let i = 0; i < 11; i++) { const x = lerp(-ox, ox, i / 10); K.beam([x, y + h + .16, s * (oz - .2)], [x, y + h + .02, s * (oz + .92)], .1, .1, WOOD, .9); } for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const z = lerp(-oz, oz, i / 9); K.beam([s * (ox - .2), y + h + .16, z], [s * (ox + .92), y + h + .02, z], .1, .1, WOOD, .9); }
   K.cyl(-ox - 1.35, -3, -.1, 2.1, .36, .27, 8, '#9c7d56'); K.cyl(-ox - 1.35, -3, 2.1, 2.35, .4, .34, 8, '#6b645a'); // clay chimney
-  for (let i = 0; i < 6; i++) { const x = ox + 1.6 + (i % 3) * .85, z = -4.8 + Math.floor(i / 3) * .9, r = .3 + (i * 5 % 4) * .035; K.cyl(x, z, 0, .32 + r, r * .62, r, 9, '#5e3d2c', { cap: false }); K.cyl(x, z, .32 + r, .95 + r * .5, r, r * .66, 9, '#6a4632', { cap: false }); K.cyl(x, z, .95 + r * .5, 1.05 + r * .5, r * .78, r * .3, 9, '#543626'); }
+  for (let i = 0; i < 5; i++) { const x = ox + 1.6 + (i % 3) * .85, z = -4.8 + Math.floor(i / 3) * .9, r = .3 + (i * 5 % 4) * .035; K.cyl(x, z, 0, .32 + r, r * .62, r, 9, '#5e3d2c', { cap: false }); K.cyl(x, z, .32 + r, .95 + r * .5, r, r * .66, 9, '#6a4632', { cap: false }); K.cyl(x, z, .95 + r * .5, 1.05 + r * .5, r * .78, r * .3, 9, '#543626'); }
   K.box(ox + 1.1, ox + 3.9, -.05, .12, -5.4, -2.4, STONE, 'nsewt');
 });
 
@@ -84,7 +84,7 @@ K.box(2.4, 5.6, -.9, .02, B, B + .5, STONE, 'sewt'); K.box(2.4, 5.6, -.9, -.18, 
   const c = [13.2, 6.5], R = a => 4.7 + .55 * Math.sin(2 * a + .6) + .3 * Math.cos(3 * a), n = 30, p = (a, k, y) => [c[0] + Math.cos(a) * R(a) * k, y, c[1] + Math.sin(a) * R(a) * k * .86];
   K.jitter = .03; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; K.t([c[0], G + .05, c[1]], p(b, .6, G + .05), p(a, .6, G + .05), '#2f4f52'); K.q(p(a, .6, G + .05), p(b, .6, G + .05), p(b, 1, G + .05), p(a, 1, G + .05), '#456a66'); } K.jitter = .07;
   for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, q = p(a, 1.05, 0), r = .46 + K.rng() * .2; K.cyl(q[0], q[2], G - .1, G + .22 + K.rng() * .16, r, r * .7, 6, STONE, { off: K.rng() * 3, k: .85 + K.rng() * .35 }); }
-  for (let i = 0; i < 11; i++) { const q = p(K.rng() * TAU, .3 + K.rng() * .55, 0); K.cyl(q[0], q[2], G + .06, G + .08, .28 + K.rng() * .14, .3, 7, '#5a7d44', { off: i }); if (i % 4 === 0) K.cyl(q[0], q[2], G + .08, G + .32, .04, .15, 6, '#d9a3b0'); }
+  for (let i = 0; i < 8; i++) { const q = p(K.rng() * TAU, .3 + K.rng() * .55, 0); K.cyl(q[0], q[2], G + .06, G + .08, .28 + K.rng() * .14, .3, 7, '#5a7d44', { off: i }); if (i % 4 === 0) K.cyl(q[0], q[2], G + .08, G + .32, .04, .15, 6, '#d9a3b0'); }
   K.in(17.2, G, -.6, .5, () => {
     const s = 1.65, y = .62; for (const x of [-s, s]) for (const z of [-s, s]) { K.cyl(x, z, -.1, .2, .26, .21, 8, STONE); K.cyl(x, z, .2, 3, .12, .1, 8, '#80603f', { cap: false }); }
     K.box(-s - .35, s + .35, y - .12, y, -s - .35, s + .35, '#8f6c47', 'nsewtb'); for (let i = 0; i < 11; i++) K.box(-s - .32 + i * .36, -s + .01 + i * .36, y, y + .015, -s - .32, s + .32, '#97734d', 't', .85 + K.rng() * .3);
@@ -106,5 +106,5 @@ K.box(-2.2, -.6, G, G + .3, 9.4, 11, '#a79e90', 'nsewt'); K.box(-1.95, -.85, G +
 K.in(1.6, G, -3.5, 0, () => { for (let k = 0; k < 4; k++) { const y = k * .2; for (const s of [-1, 1]) { K.box(-.75, .75, y, y + .18, s * .55 - .08, s * .55 + .08, WOOD, 'nsewtb', .85 + k * .06); K.box(s * .55 - .08, s * .55 + .08, y + .02, y + .2, -.75, .75, WOOD, 'nsewtb', .95); } } K.box(-.5, .5, .3, .34, -.5, .5, '#2f4a4c', 't'); });
 K.cyl(-18, -1.6 + G, G, G + 1.5, 1.05, 1.15, 10, '#b89f66', { cap: false }); K.cyl(-18, -1.45, G + 1.5, G + 2.9, 1.35, .1, 10, '#a88f59', { under: true });
 for (const [x, z] of [[1.4, 15], [6.4, 13], [-6.8, 4.2], [7.6, -4]]) { K.box(x - .22, x + .22, G, G + .12, z - .22, z + .22, STONE, 'nsewt'); K.box(x - .1, x + .1, G + .12, G + .7, z - .1, z + .1, STONE, 'nsew'); for (const [a, c] of [[[-.15, .15], [.15, .15]], [[.15, .15], [.15, -.15]], [[.15, -.15], [-.15, -.15]], [[-.15, -.15], [-.15, .15]]]) K.glow([x + a[0], G + .7, z + a[1]], [x + c[0], G + .7, z + c[1]], [x + c[0], G + .96, z + c[1]], [x + a[0], G + .96, z + a[1]], '#ffd792'); K.box(x - .24, x + .24, G + .96, G + 1.08, z - .24, z + .24, STONE, 'nsewtb'); }
-for (const [x, z, h, hex] of [[-18.6, 17.6, 6.6, '#5b7a42'], [19, 17.2, 5.2, '#c9ae3c'], [2.2, -18, 7, '#4f7040'], [-1.4, 3, 3, '#c9ae3c'], [-19, -18.6, 6.4, '#5b7a42'], [8.8, 15.6, 2.8, '#cdb344'], [-12.6, 16.6, 3.4, '#c9ae3c']]) K.tree(x, G, z, h, h * .31, { hex });
+for (const [x, z, h, hex] of [[-18.6, 17.6, 6.6, '#5b7a42'], [19, 17.2, 5.2, '#c9ae3c'], [2.2, -18, 7, '#4f7040'], [-1.4, 3, 3, '#c9ae3c'], [-19, -18.6, 6.4, '#5b7a42'], [-12.6, 16.6, 3.4, '#c9ae3c']]) K.tree(x, G, z, h, h * .31, { hex });
 await K.save('lit-chuncheon-kimyoujeong');

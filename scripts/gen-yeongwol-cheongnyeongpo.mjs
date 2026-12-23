@@ -43,7 +43,7 @@ function hall(x, y, z, ry, w, d, h, bays, f, sides, back, roof) {
 hall(0, P1, -3.6, 0, 15, 5.4, 2.5, 5, ['d', 'd', 'o', 'o', 'd'], ['w', 'p'], ['w', 'd', 'p', 'w', 'p'], { crest: 6.6, kind: 'hipgable', rows: 2, pitch: .62, rafterPitch: .9 });
 hall(-5.2, P1, 1.9, Math.PI / 2, 6, 4.2, 2.4, 2, ['d', 'd'], ['w', 'd'], ['p', 'w'], { crest: 5.7, kind: 'gable', rows: 2, pitch: .62, rafterPitch: .9, lift: .2 });
 s.box(-1, P1 - .2, 1.6, 1.7, P1 + .28, .7, C.granite); s.box(3, P1 - .2, 1.6, 1.5, P1 + .28, .7, C.granite);
-for (let i = 0; i < 8; i++) s.box(-.6 + i * .55, P1 - .3, 2.6 + i * .78, .6, P1 + .07, .5, C.granite, { vary: .12 });
+for (const [x, z] of [[-8.4, 7.4], [-7.3, 7.6], [-6.1, 7.4], [-4.9, 7.5], [-3.7, 7.2], [-2.6, 6.6], [-1.8, 5.7], [-1.3, 4.6], [-1, 3.5], [-1, 2.5]]) s.box(x, P1 - .3, z, .7, P1 + .07, .6, C.granite, { vary: .12 });
 // Stele shelter behind the house: low rail, four posts, one tiled roof, a blank stone on a plinth.
 s.at(1.1, P2, -16.1, 0, () => {
   s.box(0, -.8, 0, 4, .35, 4, C.stone, { vary: .06, lo: .8 });
@@ -52,7 +52,7 @@ s.at(1.1, P2, -16.1, 0, () => {
   s.box(0, .35, 0, 1.1, .7, .75, C.granite); s.box(0, .7, 0, .62, 2.05, .24, '#6e6c66'); s.box(0, 2.05, 0, .82, 2.3, .4, C.granite);
   s.giwa({ hx: 2.15, hz: 2.15, eave: 2.95, crest: 4.5, kind: 'hipgable', rows: 2, pitch: .55, rafterPitch: .85, lift: .3 });
 });
-// Enclosing wall: fieldstone and clay with a tiled coping, stepping with the ground; a gate gap in the south side.
+// Enclosing wall: fieldstone and clay with a tiled coping, stepping with the ground; a gate gap on the uphill west side.
 function wall(a, b, y) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 6));
   s.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, Math.atan2(-(b[1] - a[1]), b[0] - a[0]), () => {
@@ -62,11 +62,11 @@ function wall(a, b, y) {
   });
 }
 wall([-10, -22], [13, -22], P2); wall([-10, -22], [-10, -11.5], P2); wall([13, -22], [13, -11.5], P2);
-wall([-10, -11.5], [-10, 10], P1); wall([13, -11.5], [13, 10], P1); wall([-10, 10], [.3, 10], P1); wall([3.7, 10], [13, 10], P1);
-s.at(2, P1, 10, 0, () => { // one bay gate, leaves open
+wall([-10, -11.5], [-10, 5.8], P1); wall([13, -11.5], [13, 10], P1); wall([-10, 9.2], [-10, 10], P1); wall([-10, 10], [13, 10], P1);
+s.at(-10, P1, 7.5, -Math.PI / 2, () => { // one bay gate, leaves open
   for (const x of [-1.5, 1.5]) { s.box(x, -.8, 0, .5, .3, .5, C.granite); s.box(x, .3, 0, .26, 2.75, .26, C.wood); s.box(x * .86, .15, -.75, .08, 2.4, 1.35, C.wood2, { bottom: true }); }
   s.box(0, 2.45, 0, 3.4, 2.75, .28, C.wood, { bottom: true }); s.giwa({ hx: 2.35, hz: 1.1, eave: 2.8, crest: 3.85, kind: 'gable', rows: 2, pitch: .55, rafterPitch: .8, lift: .12 });
-  for (let i = 0; i < 9; i++) s.box(0, -4, .75 + i * .38, 2.6, -.05 - i * .3, .4, C.stone, { vary: .1, lo: .7 });
+  for (let i = 0; i < 4; i++) s.box(0, -3, .75 + i * .38, 2.6, -.02 - i * .2, .4, C.stone, { vary: .1, lo: .7 });
 });
 
 // Thatched servants house: rounded straw roof held by a rope net, clay walls, kitchen door and a porch.
@@ -85,8 +85,9 @@ s.at(24.5, -.35, -20.5, -Math.PI / 2, () => {
   for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const k = (i + 1) % N; s.face([R[j][k], R[j][i], R[j + 1][i], R[j + 1][k]], j < 1 ? C.straw2 : mix(C.straw, C.straw2, (i * 7 + j * 3) % 5 / 6), { vary: .12, shade: j < 1 ? [.6, .6, .5, .5] : j === 1 ? [.7, .7, 1, 1] : [1, 1, 1.08, 1.08] }); }
   for (let i = 0; i < N; i += 2) for (let j = 2; j < R.length - 1; j++) s.bar(R[j][i], R[j + 1][i], .05, .05, C.wood2); for (const j of [4]) for (let i = 0; i < N; i++) s.bar(R[j][i], R[j][(i + 1) % N], .05, .05, C.wood2);
   s.bar([-3.6, 4.32, 0], [3.6, 4.32, 0], .3, .16, C.straw2, { ends: true });
+  s.box(6.2, -2.5, -.7, 1.7, .27, 2.4, C.stone, { lo: .7, vary: .06 });
   // Clay chimney and soy jars by the end wall.
-  s.at(-5.6, 0, -1, 0, () => { s.box(0, -1.5, 0, .7, 1.9, .7, C.clay, { lo: .7 }); s.box(0, 1.9, 0, .5, 2.2, .5, C.dark); });
+  s.at(-5.55, 0, -1, 0, () => { s.box(0, -3, 0, .7, 1.9, .7, C.clay, { lo: .7 }); s.box(0, 1.9, 0, .5, 2.2, .5, C.dark); });
   for (const [x, z, k] of [[5.75, -1.4, 1], [6.35, -.7, .8], [5.75, -.1, .7]]) s.turn(x, z, [[-1.2, .2 * k], [.25, .22 * k], [.25 + .35 * k, .38 * k], [.25 + .7 * k, .25 * k], [.27 + .75 * k, .29 * k], [.3 + .8 * k, .05]], '#4b3226', { sides: 9, cap: false, vary: .05 });
 });
 

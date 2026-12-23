@@ -2,7 +2,8 @@
 import { hexToLinear } from './lib/heritage-park-kit.mjs';
 import { Kit, stairs } from './regional-landmarks/gangwon/wonju-hanok.mjs';
 
-const k = new Kit({ seed: 2018, emissive: [0.6, 0.72, 0.85], rough: 0.6 });
+// The game seats a model on the ground under its origin, so the origin is the east landing, not midspan.
+const root = new Kit({ seed: 2018, emissive: [0.6, 0.72, 0.85], rough: 0.6 }), k = root.at(-106, 0, 0, 0);
 const BLUE = '#2f6fa8', BLUE_D = '#24557f', STEEL = '#b4bbbf', CABLE = '#8d979d', WOOD = '#8a6547', ROCK = ['#8a8375', '#7a7468', '#97907f', '#6c675d'], CON = '#a9a59b';
 const lin = (h, f = 1) => hexToLinear(h).map(v => Math.min(1, v * f));
 const H = 100, W = 0.75, N = 100, PY = 8.6;
@@ -78,4 +79,4 @@ for (const s of [1, -1]) {
   for (const x of [x0, x1]) { k.beam([x, -0.2, z0], [x, -0.2, z1], 0.16, 0.24, BLUE, { ends: 'both' }); k.beam([x, -1.9, z0 - 0.6], [x, -0.75, z1 - 0.4], 0.14, 0.18, BLUE, { ends: 'both' }); for (let i = 0; i < 8; i++) { const a = z0 + i * 1.45, c = a + 1.45, y = z => -1.9 + 1.15 * (z - z0 + 0.6) / 12.2; rope([x, i % 2 ? y(a) : -0.3, a], [x, i % 2 ? -0.3 : y(c), c], 0.05, BLUE_D); } fence([x, 0, z0], [x, 0, z1]); k.beam([x, -7, z0 + 0.2], [x, -1.4, z0 + 5], 0.2, 0.2, BLUE_D, { ends: '' }); }
   fence([x0, 0, z1], [x1, 0, z1]); for (let i = 0; i < 5; i++) k.beam([x0, -0.3, z0 + 1 + i * 2.7], [x1, -0.3, z0 + 1 + i * 2.7], 0.1, 0.14, BLUE_D, { ends: '' });
 }
-await k.save('wonju-sogeumsan-bridge');
+await root.save('wonju-sogeumsan-bridge');

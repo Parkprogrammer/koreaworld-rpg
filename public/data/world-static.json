@@ -34036,82 +34036,82 @@
       "id": "wonju-sogeumsan-bridge",
       "name": "원주 소금산 출렁다리",
       "gu": "강원 원주시",
-      "lat": 37.369898,
-      "lon": 127.821298,
-      "h": 8.94,
-      "exclusionRadius": 128,
+      "lat": 37.370128,
+      "lon": 127.822464,
+      "h": 9.54,
+      "exclusionRadius": 232,
       "exclusionOutline": [
         [
-          -119.9,
-          23.5
+          -222.8,
+          49
         ],
         [
-          -97.5,
-          18
+          -200.4,
+          43.5
         ],
         [
-          -83.2,
-          17.5
+          -186.1,
+          43
         ],
         [
-          -58.6,
-          13
+          -161.5,
+          38.5
         ],
         [
-          57.9,
-          -15.9
+          -45,
+          9.6
         ],
         [
-          81.8,
-          -23.3
+          -21.1,
+          2.2
         ],
         [
-          94.7,
-          -29.6
+          -8.2,
+          -4.1
         ],
         [
-          117,
-          -35.1
+          14.1,
+          -9.6
         ],
         [
-          120.1,
-          -22.5
+          17.2,
+          3
         ],
         [
-          111.1,
-          -9
+          8.2,
+          16.5
         ],
         [
-          103.3,
-          -7
+          0.4,
+          18.5
         ],
         [
-          97.5,
-          -18
+          -5.4,
+          7.5
         ],
         [
-          83.2,
-          -17.5
+          -19.7,
+          8
         ],
         [
-          58.6,
-          -13
+          -44.3,
+          12.5
         ],
         [
-          -57.9,
-          15.9
+          -160.8,
+          41.4
         ],
         [
-          -81.8,
-          23.3
+          -184.7,
+          48.8
         ],
         [
-          -94.7,
-          29.6
+          -197.6,
+          55.1
         ],
         [
-          -116.7,
-          36.1
+          -219.6,
+          61.6
         ]
       ],
       "kr": 1,
@@ -40182,42 +40182,42 @@
       "id": "airport-yangyang-terminal",
       "name": "양양국제공항 여객터미널",
       "gu": "강원 양양군",
-      "lat": 38.0587,
-      "lon": 128.663,
-      "h": 15.71,
+      "lat": 38.05875,
+      "lon": 128.66303,
+      "h": 18.14,
       "exclusionRadius": 125,
       "exclusionOutline": [
         [
-          -40.11,
-          -108.57
+          -41.76,
+          -107.94
         ],
         [
-          97.16,
-          64.63
+          98.13,
+          63.14
         ],
         [
-          88.54,
-          71.46
+          89.62,
+          70.11
         ],
         [
-          63.41,
-          67.13
+          64.43,
+          66.16
         ],
         [
-          26.58,
-          96.32
+          28.04,
+          95.91
         ],
         [
-          -90.19,
-          -51.01
+          -90.96,
+          -49.63
         ],
         [
-          -55.71,
-          -78.34
+          -56.9,
+          -77.48
         ],
         [
-          -48.73,
-          -101.74
+          -50.28,
+          -100.98
         ]
       ],
       "kr": 1,
@@ -42519,26 +42519,26 @@
       "id": "lit-chuncheon-kimyoujeong",
       "name": "춘천 김유정문학촌",
       "gu": "강원 춘천시",
-      "lat": 37.819335,
-      "lon": 127.716349,
+      "lat": 37.818208,
+      "lon": 127.71781,
       "h": 7.2,
       "exclusionRadius": 33,
       "exclusionOutline": [
         [
-          -30.4,
-          6.6
+          25.6,
+          17.7
         ],
         [
-          -6.6,
-          -30.4
+          -17.7,
+          25.6
         ],
         [
-          31.2,
-          -6.1
+          -25.8,
+          -18.6
         ],
         [
-          7.5,
-          30.9
+          17.5,
+          -26.6
         ]
       ],
       "kr": 1,
@@ -52305,8 +52305,8 @@
           -23
         ],
         [
-          14,
-          -12
+          20,
+          -28
         ],
         [
           30,
@@ -53494,7 +53494,7 @@
     "lotte-castle-gold": 18.9,
     "jamsil-sigma-tower": 18.09,
     "suncheon-dream-bridge": 10,
-    "wonju-sogeumsan-bridge": 168.8,
+    "wonju-sogeumsan-bridge": 167.95,
     "mecenatpolis-hapjeong": 21.75,
     "hapjeong-delight-tower": 19.3,
     "cheonan-independence-hall": 85,
@@ -53972,7 +53972,7 @@
     "airport-yeosu-terminal": 11,
     "airport-ulsan-terminal": 12,
     "airport-pohang-gyeongju": 20,
-    "airport-yangyang-terminal": 88,
+    "airport-yangyang-terminal": 71,
     "airport-sacheon-terminal": 8,
     "fport-sokcho-daepo": 0.9,
     "fport-gangneung-jumunjin": 0.88,
@@ -54160,7 +54160,7 @@
     "craft-gangjin-celadon": 21.11,
     "craft-mungyeong-ceramic": 173.21,
     "art-yanggu-parksugeun": 196.6,
-    "lit-chuncheon-kimyoujeong": 114.95,
+    "lit-chuncheon-kimyoujeong": 117.4,
     "lit-pyeongchang-leehyoseok": 586,
     "lit-wonju-parkkyongni": 161.45,
     "lit-gangneung-heogyun": 10.36,
