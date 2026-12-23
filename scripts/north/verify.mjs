@@ -1881,6 +1881,45 @@ for(const p of heritage) {
     assert.ok(nearby.push({x:a,z:b},.35,p.y+.51),'Missing equipment trolley');
     for(const a of [-5.83,-3.31,-.79])await crossSite(p,nearby,[[a,61.19,0],[a,53,.01]]);
   }
+  if(p.key==='riverGardens'){
+    // The four arms of a lamp used to appear as the walls of a house.
+    // Check the streamed building chunks as well as the district mesh.
+    const lights=[
+      [-81.449,89.939,8.97],[77.996,94.531,8.43],
+      [80.031,-80.472,10.72],[-83.776,-82.048,10.93],
+      [93.759,151.575,5.26],[44.779,150.544,5.26],
+      [-49.922,147.744,5.26],[-98.922,145.632,5.26],
+      [-96.52,-7.2,10.78],[76.08,30.03,10.78],
+    ];
+    const {position,uv}=obj.geometry.attributes;
+    assert.ok(position.count<=370000 && counts.get(p.key)[0]<54000);
+    assert.equal(p.finish,'eastbank');
+    const tops=lights.map(()=>-Infinity);
+    for(let i=0;i<position.count;i++){
+      // Glass in the left portion of cell 9, shared by the night map.
+      if(Math.floor(uv.getY(i)*4)!==1 || uv.getX(i)<.25 || uv.getX(i)>.35)continue;
+      const u=position.getX(i)+89.08,v=position.getZ(i)-33.6;
+      for(const [j,[a,b]] of lights.entries()){
+        if(Math.abs(a-u)<2.62 && Math.abs(b-v)<2.62)tops[j]=Math.max(tops[j],p.y+position.getY(i));
+      }
+    }
+    for(const [j,[a,b,h]] of lights.entries()){
+      const [u,v]=world(p,a-89.08,b+33.6);
+      const chunk=decodeChunk((await w.buildChunk(Math.floor(u/500),Math.floor(v/500))).raw);
+      assert.ok(!chunk.buildings.some(o=>pointInPoly(u,v,o.pts)),'House over a lamp '+j);
+      assert.ok(nearby.push({x:u,z:v},.12,h+.73),'Missing lamp base '+j);
+      assert.ok(Math.abs(tops[j]-h-(j<4?5.44:j<8?8.43:1.91))<.06,'Unlit lamp '+[j,tops[j]]);
+      if(j>=4)continue;
+      for(const du of [-1.72,1.72])for(const dv of [-1.72,1.72]){
+        const ground=await groundAt(...world(p,a+du-89.08,b+dv+33.6));
+        assert.ok(ground>h-.38 && ground<h+.317,'Plinth off the ground '+[j,ground,h]);
+      }
+      for(const du of [-2.28,2.28]){
+        const [x,z]=world(p,a+du-89.08,b+33.6);
+        assert.ok(!nearby.push({x,z},.34,h+.77),'Blocked passage past the lamp '+j);
+      }
+    }
+  }
   if(p.key==='sosanStadium'){
     assert.equal(p.finish,'sosanstadium');
     assert.ok(details.has(p.key) && p.estimated && p.walks.length>=9);
@@ -4056,9 +4095,14 @@ for(const p of heritage) {
   assert.equal(streams,48*16*12);
   assert.equal(rings,48*3*18*6);
   const {seconds,light}=garden.material.uniforms;
+  const material=()=>scene.getObjectByName(p.name).material;
+  const evening=material().emissiveMap;
+  assert.ok(evening && material().emissiveIntensity<.1);
   assert(light.value===1&&seconds.value>0);
   globalThis.__game.env={pinnedTod:'night'};
   local.update(p,new Map(),collider);
+  assert.equal(material().emissiveMap,evening);
+  assert.ok(material().emissiveIntensity>.9);
   assert.equal(light.value,0);
   assert.ok(seconds.value>0);
   delete globalThis.__game.env;

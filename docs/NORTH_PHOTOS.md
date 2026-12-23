@@ -67,6 +67,19 @@ The mapped main building and neighbouring parts anchor two rows of nine columns 
 
 Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
 
+<a id="chimchon-crossing"></a>
+#### 황주군 침촌리 철길건널목 / Chimchon-ri level crossing in Hwangju County
+
+[침촌리](https://www.openstreetmap.org/node/2925093301)의 [도로](https://www.openstreetmap.org/way/210350333)와 [평부선 전철 구간](https://www.openstreetmap.org/way/269143540)이 만나는 [건널목](https://www.openstreetmap.org/node/3766185774)을 지도에 맞췄다. [침촌청년역](https://www.openstreetmap.org/node/14472624401)에서 남서쪽으로 약 400 m 떨어져 있다.
+
+Jan Engelhardt가 2019년 7월 14일에 찍은 [평양과 개성 사이 풍경](https://commons.wikimedia.org/?curid=141029514)에서 흰 벽과 기단, 네 면에 물매가 있는 지붕, 적백 차단봉과 도로 경계 말뚝을 관찰했다. 사진에 좌표가 없어 고속도로에서 보이는 평부선 건널목 후보 두 곳의 도로 굴곡과 산봉우리 윤곽을 [Copernicus GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) 지형에 대조했다. 침촌리 쪽이 [다른 후보](https://www.openstreetmap.org/node/7395745320)보다 가까웠지만 촬영 지점은 추정이다.
+
+사진에서 글자는 판독할 수 없어 [기차조심 표지 제안 도안](https://commons.wikimedia.org/?curid=128000449)을 참고해 획을 직접 그렸다. 초소의 치수와 창틀, 계단, 경보등과 기계함, 밤 조명은 추정했다. 레일과 패널 높이는 게임 도로에 맞췄다. 양방향 열차 감지와 차량 정지, 차단봉의 6초 동작은 게임의 건널목 규칙을 따른다. 사진과 도안 파일은 포함하지 않았다.
+
+The [crossing](https://www.openstreetmap.org/node/3766185774) is where the mapped road meets the electrified Pyongbu line about 400 m southwest of the station. The raised white gatehouse, hipped roof, striped barriers and verge posts draw on [Jan Engelhardt's photograph of 14 July 2019](https://commons.wikimedia.org/?curid=141029514). It has no coordinates. Comparing road curvature and the skyline from the motorway with Copernicus GLO-30 at two candidate crossings favoured Chimchon-ri. The camera location remains uncertain.
+
+The lettering is illegible in the photo. The hand-drawn strokes follow a [proposed train warning sign](https://commons.wikimedia.org/?curid=128000449). Building dimensions, windows, steps, signal lamps, drive boxes and interior lighting are estimates. The rails and panels fit the game road. Both directions use the game's train detection, road stops and six-second arm movement. No photograph or sign file is distributed.
+
 <a id="rail-fleet"></a>
 #### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
 
@@ -258,6 +271,21 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 라진 두 곳의 외관을 직접 확인할 사진은 찾지 못했다. [평양의 자전거 시설](https://commons.wikimedia.org/?curid=141031236)에서 둥글게 꺾이는 붉은 장식과 창, 지붕 위로 올라오는 기둥, 가는 줄무늬를 참고했다. [늘어선 자전거](https://commons.wikimedia.org/?curid=48833975), [함흥의 앞바구니와 짐받이](https://commons.wikimedia.org/?curid=21770688), [개성의 바퀴 덮개](https://commons.wikimedia.org/?curid=47778017), [짐을 싣고 달리는 모습](https://commons.wikimedia.org/?curid=47897333)을 비교했다. 창구와 간판, 두 곳의 자전거 수와 배치, 작은 보관소에 지붕이 없는 모습은 추정이다.
 
 OpenStreetMap supplies both outlines, the covered stands opposite the market and the supervised customer parking by the shoe factory. Both carry a fee tag. The shelter's return around the round window, fins and striped columns draw on a photograph from Pyongyang. The street views above show parked rows, baskets, carriers, mudguards and loads. The local appearance, booth, lettering, number and arrangement of bicycles and the open top at the small site are estimates.
+
+<a id="terrace-lamps"></a>
+### 주체탑거리의 장식등 / Garden lamps on Juche Tower Street
+
+[강 쪽](https://commons.wikimedia.org/?curid=141036153)과 [도로 쪽](https://commons.wikimedia.org/?curid=141036152)을 내려다본 사진에 장식등이 두 개씩 보인다. 지도에는 [북서쪽](https://www.openstreetmap.org/way/1220624642), [남서쪽](https://www.openstreetmap.org/way/1220624643), [남동쪽](https://www.openstreetmap.org/way/1220624644), [북동쪽](https://www.openstreetmap.org/way/1220624645) 네 곳 모두 십자형 건물로 표시돼 있다. 건물 대신 등 중심과 팔의 길이를 정하는 데 썼다.
+
+The [river view](https://commons.wikimedia.org/?curid=141036153) and [road view](https://commons.wikimedia.org/?curid=141036152) each show two large light fittings. The four linked OpenStreetMap ways are cross-shaped building outlines. The game uses their centres and spans for the lamps and omits the generic buildings.
+
+[근접 사진](https://commons.wikimedia.org/?curid=21028286)의 검은 판과 금속 테두리, 고리 장식과 매단 원판, [옆에서 본 모습](https://commons.wikimedia.org/?curid=21028290)의 돌 받침과 세 층 유리등을 그렸다. [겨울 사진](https://commons.wikimedia.org/?curid=63970212)에서 조경수와 사람의 키를 비교했다. 기둥과 꼭대기 높이, 뒷면, 작은 무늬, 가려진 등 개수와 야간 점등은 추정이다.
+
+A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels with silver ribs, rings and hanging roundels. A [side view](https://commons.wikimedia.org/?curid=21028290) shows the stone foot and three tiers of glass. A [winter view](https://commons.wikimedia.org/?curid=63970212) gives scale against the trees and a person. Height, unseen faces, fine ornament, concealed lamps and night lighting are estimates.
+
+[화단 사진](https://commons.wikimedia.org/?curid=141045054)에서 보이는 작은 흰 등을 [북쪽](https://commons.wikimedia.org/?curid=141036151)과 [남쪽](https://commons.wikimedia.org/?curid=141036149)의 화단과 분수 옆 36곳에 놓았다. [강변](https://www.openstreetmap.org/node/11310710127) 네 곳은 지도 지점 11310710124부터 11310710127까지다. 기둥 위로 갈라지는 가지와 등 수는 강 쪽 사진을 보고 추정했다.
+
+The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
 
 <a id="koryo-map"></a>
 ### 고려박물관 입구 안내도 / Koryo Museum entrance map
