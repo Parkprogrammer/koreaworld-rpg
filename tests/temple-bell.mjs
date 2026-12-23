@@ -19,6 +19,7 @@ const BEAT = 1000 / BEAT_HZ;
   assert.equal(templeName('조계사 대웅전'), '조계사'); assert.equal(templeName('강남 봉은사 대웅전, 미륵대불'), '봉은사'); assert.equal(templeName('경주 불국사 전각'), '불국사');
   for (const n of ['안성 봉업사지 오층석탑', '김포국제공항 청사 & 관제탑', '곡성역사', '부산역 KTX 역사', '팽성읍객사', '사육신묘 의절사', '칠궁 사당', '서울역사박물관', '국회의사당', null, 3]) assert.equal(templeName(n), null, String(n));
   const S = templeSites(WS.heroLandmarks, toXZ), names = new Set(S.map(t => t.name));
+  assert.equal(templeName('아산 현충사 본전'), null, 'Hyeonchungsa is a shrine without a temple bell');
   for (const n of ['조계사', '봉은사', '불국사', '해인사', '통도사', '범어사', '법주사', '화엄사']) assert.ok(names.has(n), n);
   assert.ok(S.length >= 60, `${S.length} temples`);
   assert.ok(S.every(t => /사$/.test(t.name) && !/(청|역|객)사$/.test(t.name)));
