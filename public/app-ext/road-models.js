@@ -303,7 +303,7 @@ function alley(s, pick) {
     const n = pick(24, 16, 8), R = [.95, .4, .06];
     s.at(0, 2.3, .145, 0, () => s.at(0, 0, 0, 0, () => {
       s.turn(0, 0, far ? [[.12, 0, R], [.4, .06, R, 1], [.4, .1, R, 1], [.345, .1, R, 1]] : [[.1, -.01, R], [.36, .03, R, 1], [.4, .05, R, 1], [.4, .1, R, 1], [.37, .1, R, 1], [.365, .085, R, 1]], n, R, { capTop: false, capBottom: true });
-      s.turn(0, 0, far ? [[.35, .1], [0, .19]] : pick([[.367, .085], [.28, .135], [.16, .172], [0, .19]], [[.367, .085], [.2, .162], [0, .19]]), n, [.78, .84, .9]);
+      glow(-1, () => s.turn(0, 0, far ? [[.35, .1], [0, .19]] : pick([[.367, .085], [.28, .135], [.16, .172], [0, .19]], [[.367, .085], [.2, .162], [0, .19]]), n, [.78, .84, .9])); // -1: reflects (MIRROR in alley-life.js)
     }, Math.PI / 2));
     if (!far) for (let k = 0; k < pick(10, 6); k++) { // hood over the top half
       const m = pick(10, 6), q = (i, r, z) => { const a = .12 * Math.PI + i / m * .76 * Math.PI; return [Math.cos(a) * r, 2.3 + Math.sin(a) * r, z]; }, d = i => .25 + .13 * Math.sin(i / m * Math.PI);
@@ -723,7 +723,7 @@ const shared = (THREE, name, level) => made.get(name + level) || made.set(name +
 // Use and weather (prop-wear.js). The cabinet has its own (props-ext/cabinet-wear.js). Glass and screens of the shelter stay clean.
 // Its frame is coated and looked after by the city: dust and rain marks, no rust (rust spots sat on the roof edge and on the bench glass).
 const WEAR = { lamp: {}, lampTee: {}, pole: { amount: 1.1 }, signal: {}, shelter: { where: 'step(vKind, .5) + step(6.5, vKind) * step(vKind, 7.5)', amount: .7, rust: false },
-  alley: {}, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, stallPocha: { amount: .6, rust: false }, tower: {} };
+  alley: { where: 'step(-.5, vGlow)' }, kiosks: { amount: .7, rust: false }, speed: { amount: .6 }, fence: {}, school: { amount: .6 }, stall: { amount: .6 }, stallPocha: { amount: .6, rust: false }, tower: {} };
 // The lens of the alley light shines while the street lights do. Its place in the model tells it apart: far out, facing down.
 function lightLens(m) {
   const glow = { value: 0 }, first = m.onBeforeCompile;
