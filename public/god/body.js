@@ -6,6 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
+import { PAY, PAY_SX, payBand } from '../lib/kr-wage.js';
 import { earns, UNEMPLOYED, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
@@ -143,12 +144,8 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
 }
 
 // ===== 처음 깃드는 시민 몸의 시작값 (그 사람의 실제 관계, 집, 지갑, 직업 능력) =====
-// 2024 임금근로 일자리 월평균 소득(만원, 국가데이터처 2026-02 발표): 19세 이하 95, 20대 271, 30대 397, 40대 469, 50대 445, 60대 293, 70대 이상 165
-export const PAY = [[20, 95], [30, 271], [40, 397], [50, 469], [60, 445], [70, 293], [999, 165]];
-// 같은 자료의 성별, 연령대별 평균(만원): [나이 상한, 남자, 여자]. 성별을 아는 시민은 이 표로(남 442, 여 289; 산업 비와 따로 곱하는 단순화, 추정)
-export const PAY_SX = [[20, 103, 88], [30, 286, 255], [40, 428, 354], [50, 544, 363], [60, 548, 306], [70, 362, 200], [999, 234, 95]];
-/** 연령대 평균 임금(만원): 성별을 알면 PAY_SX, 모르면 PAY. fem: true 여자, false 남자, null 모름 */
-export const payBand = (age, fem = null) => { const r = PAY_SX.find(p => age < p[0]); return fem == null ? PAY.find(p => age < p[0])[1] : r[fem ? 2 : 1]; };
+// 연령대, 성별 평균 임금 표는 lib/kr-wage.js
+export { PAY, PAY_SX, payBand };
 const femOf = n => /여/.test(n?.sex || '') ? true : /남/.test(n?.sex || '') ? false : null;
 // 직업에서 오는 생활 능력 (life.json skills: cook sing game fit charm know). 경험치 80 = 3레벨, 320 = 5레벨
 const SKJ = [[/조리|요리|음식|제과|제빵|바리스타/, 'cook', 320], [/운동|체육|건설|배달|운전|택배|경비|청소|농|어업/, 'fit', 180], [/교사|교수|연구|강사|의사|약사|변호|회계|공학|개발|기술자/, 'know', 320],

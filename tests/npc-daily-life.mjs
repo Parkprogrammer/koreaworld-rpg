@@ -184,3 +184,21 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   assert.equal(ROLE.STUDENT, 1); assert.equal(ROLE.CHILD, 2);
   assert.ok(en['등하굣길'], 'English for 등하굣길');
 }
+
+// 거리 직장인의 월급은 사람마다 다르다: 월 250만 원 이상의 구간 비율이 2024년 임금근로 일자리 소득과 비슷하고, 하루를 다 일하므로 최저임금 아래는 없다.
+{
+  const rj = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const E = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 4000, econ: false, econBase: rj('public/data/economy/base.json'), dongs: rj('public/data/seoul-dongs.json'), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
+  const LO = [250, 350, 450, 550, 650, 800, 1000, Infinity], REAL = [34.4, 20, 13.3, 9.1, 9.6, 6.3, 7.4], pay = [], age = { 30: [], 40: [], 60: [] };
+  for (let i = 0; i < E.P.N; i++) for (let k = 0; k < 3; k++) {
+    const n = E.person(i, k, 12, false, []).npc; if (E.P.role[i] !== ROLE.WORKER && E.P.role[i] !== ROLE.NIGHT) continue;
+    pay.push(n.sim.wageMan); age[Math.floor(n.age / 10) * 10]?.push(n.sim.wageMan);
+  }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, top = pay.filter(v => v >= 250), got = REAL.map((_, j) => 100 * top.filter(v => v >= LO[j] && v < LO[j + 1]).length / top.length);
+  const gap = got.reduce((s, v, j) => s + Math.abs(v - REAL[j]), 0), med = pay.sort((a, b) => a - b)[pay.length >> 1];
+  assert.ok(gap < 16, 'wage bands ' + got.map(v => v.toFixed(1)).join(' ') + ' (sum of gaps ' + gap.toFixed(1) + ')');
+  assert.ok(pay[0] >= 216 && med < mean(pay) * .87, `lowest ${pay[0]}, median ${med}, mean ${mean(pay).toFixed(0)}`);
+  assert.ok(mean(age[60]) < mean(age[30]) && mean(age[30]) < mean(age[40]), 'forties earn most, sixties least');
+  assert.equal(E.person(5, 1, 12, false, []).npc.sim.wageMan, E.person(5, 1, 20, true, []).npc.sim.wageMan, 'the same person keeps the same wage');
+  console.log('street wages (%), 2.5 million won and over:', got.map(v => v.toFixed(1)).join(' '), '| sum of gaps', gap.toFixed(1), '| median', med, 'mean', mean(pay).toFixed(0));
+}
