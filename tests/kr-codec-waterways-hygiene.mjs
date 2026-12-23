@@ -8,7 +8,8 @@ import { encodeChunk } from '../src/chunk-format.js';
 import { eraOfYear, packEra, encodeEraTable, decodeEraTable } from '../src/building-era.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { setCheonggyeData, inCgcBand, cgcFloorAt, buildCgcMeshes } from '../src/cheonggyecheon.js';
-import { setHanRiverData, buildHanRiverSystem } from '../src/hanriver.js';
+import { setHanRiverData } from '../src/hanriver.js';
+import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { offsetAt, bridgeSurfaceAt, splitPolylineOutsideHanWater } from '../src/han-geo.js';
 
 // 1. src/chunk-decode.js: 절단,손상 버퍼 및 varint 오버플로우 방어

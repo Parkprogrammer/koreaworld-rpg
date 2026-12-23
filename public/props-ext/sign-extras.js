@@ -2,7 +2,12 @@
 // rooftop-props.js가 처음 쓸 때 한 번 받아 옵니다. THREE, 공용 글리프 아틀라스, line, legendMesh는 번들에서 넘겨받습니다.
 
 // 옥상 광고판(seoul-rooftop-sign, rooftop-props 슬롯 19, 위치 자체가 절차적 추정) 판면 글자: 그 건물 주변 25m 안 실제 상가 간판 상호 하나(입주 상호라는 근거 없음, 추정)
-//   판면(glb): 로컬 z = 0.5, x ±4.42, y 1.92~5.36. bs: [{ x, y, z, yaw, s }], names: [[x, z, , name], ...] (간판 메시 userData.signInfo)
+//   상호가 없는 판은 빈 광고판에 흔한 안내 문구, 노을 그림판은 그림만. 판면(glb): 로컬 z = 0.49, x ±4.58, y 1.79~5.55.
+//   bs: [{ x, y, z, yaw, s }], names: [[x, z, , name], ...] (간판 메시 userData.signInfo)
+// 도안 번호: app-ext/rooftops.js BOARD 셰이더의 vStair.z와 같은 식(float32 자리). 도안마다 글자 자리 [가운데 x, 반폭, 아래 y, 높이]
+export const boardLayout = (x, z) => ((Math.floor(Math.fround(x)) + 3 * Math.floor(Math.fround(z))) % 24 + 24) % 4;
+export const BOARD_TEXT = [[0, 3.95, 3.15, 1.65], [1.42, 2.85, 2.95, 1.6], [-.35, 3.75, 2.95, 1.6], [0, 3.9, 3.55, 1.35]];
+const VACANT = ['광고 문의', '광고 문의', '임대 문의', ''];
 export function createRoofBillboards({ atlas, line, legendMesh }, host) {
   let mesh = null, kx = new Int32Array(0), kn = -1, kl = -1;
   const uv = [0, 0, 0, 0];
@@ -22,12 +27,13 @@ export function createRoofBillboards({ atlas, line, legendMesh }, host) {
       for (const b of bs) {
         let best = null, bd = 625;
         for (const n of names) { const d = (n[0] - b.x) ** 2 + (n[1] - b.z) ** 2, L = n[3].length; if (d < bd && L >= 2 && L <= 9 && !used.has(n[3])) { bd = d; best = n[3]; } }
-        if (!best) continue;
-        used.add(best);
+        const lay = boardLayout(b.x, b.z), [ox, hw, y, h] = BOARD_TEXT[lay], text = best || VACANT[lay], k = best ? 1 : .72;
+        if (best) used.add(best);
+        if (!text) continue;
         const s = Math.sin(b.yaw), c = Math.cos(b.yaw);
-        line(atlas, uv, P, U, I, best, b.x + s * .53 * b.s, b.z + c * .53 * b.s, s, c, 3.9 * b.s, b.y + 2.75 * b.s, 1.7 * b.s);
+        line(atlas, uv, P, U, I, text, b.x + (s * .53 + c * ox) * b.s, b.z + (c * .53 - s * ox) * b.s, s, c, hw * k * b.s, b.y + (y + h * (1 - k) / 2) * b.s, h * k * b.s);
       }
-      if (P.length) H.add(mesh = legendMesh(atlas, P, U, I, 'roof-billboard-legends'));
+      if (P.length) H.add(mesh = legendMesh(atlas, P, U, I, 'roof-billboard-legends', [.94, .93, .9], 1.25));
     },
     dispose() { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; },
   };
@@ -207,6 +213,8 @@ export function createTowerNames(deps, scene, heightAt) {
   // plastic tables and parasols in front of convenience stores (conv-tables.js)
   let cvt = null;
   import('./conv-tables.js').then(m => { if (!dead) cvt = m.createConvTables(deps, scene); }, () => {});
+  // shelters and fences on the median bus stops (median-stops.js)
+  import('./median-stops.js').then(m => { if (!dead) m.createMedianStops(deps, scene, () => dead); }, () => {});
   // speed humps in alleys and school zones (speed-humps.js)
   let shp = null;
   import('./speed-humps.js').then(m => { if (!dead) shp = m.createSpeedHumps(deps, scene); }, () => {});

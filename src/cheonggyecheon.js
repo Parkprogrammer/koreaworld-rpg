@@ -66,6 +66,16 @@ const inCross = s => { for (const [a, b] of cs) { if (s < a) return false; if (s
 // 수로 띠 안(벽 안쪽)인지: 지형 삼각형 제외와 소하천 수면 제외에 쓴다
 export function inCgcBand(x, z, pad = 0) { const q = locate(x, z); return !!q && Ma(q.sd) < q.hw + pad; }
 
+// 흩뿌린 나무 가운데 수로 안에 선 것을 뺀다: 묶음마다 행렬 16칸, 자리는 12번째와 14번째
+export function dryTrees(built) {
+  const b = built.treeBs; if (!bb || !b || b[0] + b[3] < bb[0] || b[0] - b[3] > bb[2] || b[2] + b[3] < bb[1] || b[2] - b[3] > bb[3]) return;
+  for (const k of ['trees0Mats', 'trees1Mats']) {
+    const a = built[k]; if (!a) continue; let o = 0;
+    for (let i = 0; i < a.length; i += 16) if (!inCgcBand(a[i + 12], a[i + 14], .9)) { if (o < i) a.copyWithin(o, i, i + 16); o += 16; }
+    if (o < a.length) built[k] = o ? a.slice(0, o) : null;
+  }
+}
+
 // 띠 안 바닥 높이(산책로 +0.4, 물길 바닥 -0.2, 상류 +0.1), 띠 밖은 null. 다리 구간도 null이고 under면 다리 밑 바닥
 export function cgcFloorAt(x, z, under) {
   const q = locate(x, z); if (!q || Ma(q.sd) >= q.hw || !under && inCross(q.s)) return null;
@@ -79,6 +89,9 @@ export function cgcFloorAt(x, z, under) {
   const w = bk[sg > 0 ? 0 : 1], b = w[q.i] + (w[q.i + 1] - w[q.i]) * q.t, f = (o - D.walk) / b;
   return y + (f < 1 ? KERB + (BED - KERB) * f : BED);
 }
+
+// 발 디딜 땅: 눈높이 c가 다리 밑이면 다리 밑 바닥, 아니면 null
+export const cgcUnder = (x, z, c) => { if (!(c < 1e9)) return null; const y = cgcFloorAt(x, z, true); return y !== null && c < y + 2.6 ? y : null; };
 
 // 벽,산책로,바닥,수면 메시는 번들 밖 public/app-ext/cheonggyecheon.js가 만든다. 스트리머가 서면서 받기 시작한다
 export const cgcShape = () => ({ D, SILL, KERB, BED, RISE, GO, STW, bank: bk, rows, stairs, edgeY, clear, frame: nrm });
