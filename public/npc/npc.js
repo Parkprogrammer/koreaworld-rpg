@@ -2498,7 +2498,9 @@ export function createNpcManager(
   // (4 to 7 pixels). Faster than `fast` m/s a street is out of the picture before its crowd has come in, so nobody is drawn.
   const AIR = { soft: 40, near: 55, full: 130, top: 170, fast: 70, lead: 90 };
   let airK = 1, airX = 0, airZ = 0, wNow;
-  const craft = () => st?.mode === 'drive' && !!globalThis.__game?.fleet?.isAircraft, height = p => st?.mode === 'fly' || craft() ? (p.y || 0) - heightAt(p.x, p.z) : 0;
+  const craft = () => st?.mode === 'drive' && !!globalThis.__game?.fleet?.isAircraft;
+  const height = p => st?.mode === 'fly' || craft() ? (p.y || 0) - heightAt(p.x, p.z) : 0;
+  const aloft = p => height(p) > AIR.near;
   function crowdBelow(dt, p, up, low) {
     const v = craft() ? abs(st.car?.speed || 0) : hy(st.flyVel?.x || 0, st.flyVel?.z || 0);
     airK = cl(airK + (up < AIR.top && v < AIR.fast * (airK > 0 ? 1.15 : 1) ? dt / .8 : -dt / .5), 0, 1);
@@ -2534,12 +2536,12 @@ export function createNpcManager(
       if (tp !== st.tpFrom || (boarded ? !roadDriver() : !canBoard(ag) || d2(x,z,playerPos.x,playerPos.z) <= 32)) setNav(0);
       else if (!boarded && roadDriver()) ride.boarded = ag.ab = true;
     }
-    const up = height(playerPos), aloft = up > AIR.near; wNow = wMode;
-    if (!aloft) { airK = 1; airX = airZ = 0; }
+    const up = height(playerPos), high = aloft(playerPos); wNow = wMode;
+    if (!high) { airK = 1; airX = airZ = 0; }
     if (nearAv) nearAv.soft = up > AIR.soft && !guestOnly ? max(0, (AIR.near - up) / (AIR.near - AIR.soft)) : 1;
-    if (inNorth || guestOnly || (!ride || ride.m) && aloft) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
+    if (inNorth || guestOnly || (!ride || ride.m) && aloft(playerPos)) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
       hideStreet(dt, playerPos, low);
-      if (aloft && !guestOnly) crowdBelow(dt, playerPos, up, low);
+      if (high && !guestOnly) crowdBelow(dt, playerPos, up, low);
       else if (inNorth && !guestOnly) {
         const { x, z } = playerPos;
         uN.value = tod === 'night' ? 1 : 0;
