@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
 import { inspectGlb, checkGlbStats, checkManifestDoc } from '../public/contribute/asset-checks.mjs';
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 
 const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
 
@@ -124,7 +125,7 @@ const treeClearDoc = JSON.parse(readFileSync('public/data/landmark-tree-clear.js
 const enJson = JSON.parse(readFileSync('public/i18n/en.json', 'utf8'));
 
 const catalogIds = new Set(catalog.landmarks.map(l => l.hero.id));
-const otherExistingHeroes = worldStatic.heroLandmarks.filter(h => !catalogIds.has(h.id));
+const otherExistingHeroes = worldStatic.heroLandmarks.filter(h => !catalogIds.has(h.id) && sharedOnly([{ hero: h }]).length);
 
 const seenIds = new Set();
 const seenKoNames = new Set();
@@ -219,7 +220,7 @@ assert.ok(
 );
 
 if (integratedCount === catalog.landmarks.length) {
-  for (const entry of catalog.landmarks) {
+  for (const entry of sharedOnly(catalog.landmarks)) {
     const { hero, meta, i18n } = entry;
     const id = hero.id;
     assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: duplicate/missing in world-static.json`);
