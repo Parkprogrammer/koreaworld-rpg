@@ -390,7 +390,7 @@ def ktx(shell, steel, wall, glass, lights, letters):
         rod(steel, (-118.1, 6.6, z), (-123.2, 3.52, z), .14, 'alloy')
         steel.block(-120.9, 3.02, z, 5.4, .18, .2, 'frame')
     letters('서울역', x-.14, 5.3, 120, W, .36)
-    # Set-down canopy bracketed off the southern block, clear of the kerb.
+    # Covered walk along the plaza side of the southern block, bracketed off its piers.
     wall.block(-2.35, 1.95, 180, 5.1, .3, 46, 'roof')
     boss(steel, .2, 1.92, 180, E, 46, .4, .14, 'alloy', 'tbs')
     lights.block(-.6, 1.9, 180, .14, .05, 44, 'white')

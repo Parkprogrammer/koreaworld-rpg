@@ -186,5 +186,5 @@ for(let visit=0;visit<2;visit++) {
 assert.ok(east(8.5, 13.7).point.x > 35.08, 'granite course through the brick');
 assert.ok(ray(-140, 0, 120, 1, 0).point.x < -118.05, 'west entrance doors');
 assert.ok(Math.abs(ray(-121, -2, 121, 0, 1).point.y - 3.2) < .2, 'west canopy');
-assert.ok(ray(-2.4, -2.5, 180, 0, 1).point.y > 1.7, 'clear height under the set-down canopy');
+assert.ok(ray(-2.4, -2.5, 180, 0, 1).point.y > 1.7, 'clear height over the covered walk');
 console.log('[PASS] Seoul Station roof, clearance and signage', summary(stats));

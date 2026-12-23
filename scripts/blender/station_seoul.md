@@ -29,9 +29,9 @@ Pictures informed the geometry and palette. The generator draws masonry joints, 
 
 ## 입체 표현 / Raised detail
 
-`station_seoul_relief.py`가 512px 텍스처에 그림으로만 있던 부분을 형태로 세운다. 구역사에는 벽돌을 가로지르는 화강석 띠, 귀돌, 창 머릿돌과 받침, 처마 받침, 지붕 이음, 물받이, 종탑 기둥과 돔 채광탑이 있다. 신역사에는 유리벽 가로대와 네 갈래 고정구, 처마 보와 물받이, 저층부 기둥과 창살, 둥근 상가 모서리의 층 띠, 옥상 설비가 있다. 광장 쪽 옥외 에스컬레이터, 서쪽 출입구와 차양, 남쪽 건물의 승하차 차양은 실제 역에 있는 종류의 시설을 게임 바닥에 맞춘 추정이며 위치와 크기는 측량값이 아니다. 에스컬레이터는 겉모습이고 타고 오를 수 없다.
+`station_seoul_relief.py`가 512px 텍스처에 그림으로만 있던 부분을 형태로 세운다. 구역사에는 벽돌을 가로지르는 화강석 띠, 귀돌, 창 머릿돌과 받침, 처마 받침, 지붕 이음, 물받이, 종탑 기둥과 돔 채광탑이 있다. 신역사에는 유리벽 가로대와 네 갈래 고정구, 처마 보와 물받이, 저층부 기둥과 창살, 둥근 상가 모서리의 층 띠, 옥상 설비가 있다. 광장 쪽 옥외 에스컬레이터, 서쪽 출입구와 차양, 남쪽 건물 앞의 보행 차양은 실제 역에 있는 종류의 시설을 게임 바닥에 맞춘 추정이며 위치와 크기는 측량값이 아니다. 에스컬레이터는 겉모습이고 타고 오를 수 없다.
 
-`station_seoul_relief.py` builds in relief what the 512 px atlas only painted: granite courses, quoins, window dressings, eaves brackets, roof seams, gutters, belfry columns and the dome lantern on the old station; glazing rails, four-armed point fittings, eave girders, gutters, podium piers and mullions, floor bands on the rounded shops and roof plant on the 2004 building. The outdoor escalator facing the square, the west entrance with its canopy and the set-down canopy on the southern block are the kinds of features the station has, placed to suit the game terrain. Their positions and sizes are estimates. The escalator is scenery and cannot be ridden.
+`station_seoul_relief.py` builds in relief what the 512 px atlas only painted: granite courses, quoins, window dressings, eaves brackets, roof seams, gutters, belfry columns and the dome lantern on the old station; glazing rails, four-armed point fittings, eave girders, gutters, podium piers and mullions, floor bands on the rounded shops and roof plant on the 2004 building. The outdoor escalator facing the square, the west entrance with its canopy and the covered walk along the southern block are the kinds of features the station has, placed to suit the game terrain. Their positions and sizes are estimates. The escalator is scenery and cannot be ridden.
 
 ## 추정 범위 / Estimates
 
