@@ -27,7 +27,7 @@ export function tunnelName(P) {
 const TILE = [.43, .43, .395], TILE2 = [.38, .385, .355], BAND = [.06, .17, .23], LINE = [.50, .50, .47], CONC = [.19, .19, .18],
   LEDGE = [.21, .21, .20], DARK = [.015, .015, .017], STEEL = [.21, .225, .23], LAMP = [1, .93, .78], RED = [.42, .02, .015],
   GREEN = [.015, .42, .15], WHITE = [.62, .62, .60], YEL = [.62, .36, .02], BLACK = [.02, .02, .022], STONE = [.225, .212, .192],
-  CAP = [.25, .245, .23], LEAF = [.035, .075, .022], ORANGE = [.70, .19, .02];
+  CAP = [.25, .245, .23], LEAF = [.038, .06, .024], ORANGE = [.70, .19, .02];
 const mul = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
 const rnd = n => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - floor(v); };
 // Ceiling height over the road, the same rule as tH() in road-structs.js
@@ -106,7 +106,11 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
   // ---- interior from sa to sb of one bore ----
   function* interior(tu, sa, sb, eye) {
     const mt = tu.t === 2, h2 = tu.w / 2 - .06, L = len(tu), top = mt ? 6.1 : 4.9;
-    const hood = [tu.ends[0].op || tu.ends[0].fit ? 0 : 13.4, tu.ends[1].op || tu.ends[1].fit ? 0 : 13.4];
+    const hood = tu.hood ??= [0, 1].map(e => { // as hoodLength() in road-structs.js
+      if (tu.ends[e].op || tu.ends[e].fit) return 0;
+      let n = 13.4; for (; n < min(46, L / 2); n += 3) { const f = along(tu, e ? L - n : n); if (ground(f.x, f.z) - f.y >= 6.8) break; }
+      return n;
+    });
     const pair = tu.pair, open = pair?.open ? pair.side : 0;
     // half width on side sd: less where a neighbouring bore runs closer than one bore is wide
     const half = (f, sd) => pair && sd === pair.side ? max(.4, min(h2, pair.near(f.x, f.z) - .03)) : h2;
@@ -252,15 +256,16 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       const N = 14, [A, sp] = archPts(h2, H - .1, N), back = s0 - .04, rw = min(.75, max(.3, top - H - .1)), sr = s0 - .3;
       // backing sheet from the arch to the top of the face (dark joints between the stones)
       for (let k = 0; k < N; k++) quad(G(back, A[k][0], A[k][1]), G(back, A[k + 1][0], A[k + 1][1]), G(back, A[k + 1][0], top), G(back, A[k][0], top), ...out, mul(base, stone ? .42 : .9));
-      if (fh > h2 + .1) for (const sd of [1, -1]) face(sd * h2, sd * fh, -1.2, top, back, mul(base, stone ? .42 : .9));
+      if (fh > h2 + .1) for (const sd of [1, -1]) face(sd * h2, sd * fh, -1.9, top, back, mul(base, stone ? .42 : .9));
       // courses of stone, or cast panels with a wide joint
       const bw = stone ? 1.35 : 3, bh = stone ? .62 : 1.9, vr = stone ? .3 : .07, j = stone ? .025 : .03;
-      const inArch = (o, y) => { if (abs(o) > h2 + rw) return false; if (y <= sp) return true; const t = min(1, abs(o) / (h2 + rw * .6)); return y < sp + (H - .1 - sp + rw * .7) * max(0, 1 - t ** 2.7) ** (1 / 2.7); };
-      for (let r = 0, y = 0; y < top - .3; r++, y += bh) {
-        if (r % 3 === 2) yield;
+      const inArch = (o, y) => { if (abs(o) >= h2 + rw) return false; if (y <= sp) return true; const t = min(1, abs(o) / (h2 + rw * .6)); return y < sp + (H - .1 - sp + rw * .7) * max(0, 1 - t ** 2.7) ** (1 / 2.7); };
+      for (let r = boxy ? 0 : -ceil(1.8 / bh), y = r * bh; y < top - .3; r++, y += bh) {
+        if (r % 3 === 0) yield;
         const sh = stone && r % 2 ? bw / 2 : 0;
         for (let o = -ceil(fh / bw) * bw - sh; o < fh; o += bw) {
-          const o0 = max(-fh, o + j), o1 = min(fh, o + bw - j), y1 = min(top, y + bh - j);
+          let o0 = max(-fh, o + j), o1 = min(fh, o + bw - j); const y1 = min(top, y + bh - j), leg = h2 + rw;
+          if (y1 <= sp + .3) { if (o0 + o1 > 0) o0 = max(o0, leg); else o1 = min(o1, -leg); } // beside the legs of the ring
           if (o1 - o0 < .12 || inArch(o0, y) && inArch(o1, y) && inArch((o0 + o1) / 2, y1)) continue;
           // stones cut by the arch end at the ring: keep their part above or beside it
           if (inArch(o0, y) || inArch(o1, y) || inArch((o0 + o1) / 2, y)) {
@@ -285,7 +290,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
       // legs of the ring down to the kerb, chevron boards on them
       for (const sd of [1, -1]) {
         const o0 = sd * h2, o1 = sd * (boxy ? min(fh + .3, h2 + rw) : h2 + rw);
-        face(o0, o1, -.6, sp, sr, mul(CAP, .7), 0, CAP);
+        face(o0, o1, boxy ? -.6 : -1.9, sp, sr, mul(CAP, .7), 0, CAP);
         quad(G(sr, o0, -.6), G(.4, o0, -.6), G(.4, o0, sp), G(sr, o0, sp), uz * sd, 0, -ux * sd, mul(CAP, .7));
         if (!boxy) quad(G(sr, o1, -.6), G(s0, o1, -.6), G(s0, o1, sp), G(sr, o1, sp), -uz * sd, 0, ux * sd, mul(CAP, .8));
         chevrons(sd * (h2 + .02), sd * (h2 + min(.5, rw - .06) * (boxy ? .55 : 1)), .7, 2.3, sr - .03, sd);
@@ -313,7 +318,7 @@ export function createTunnelDetail({ THREE, scene, streamer }) {
     let twin = null, td = 60; for (const b of all) if (b !== a && b.t === a.t && b.tu !== tu && b.tu !== a.mate?.tu) { const d = hypot(b.x - a.x, b.z - a.z); if (d < td && b.ux * ux + b.uz * uz > .8) { td = d; twin = b; } }
     const side = twin ? (twin.x - a.x) * -uz + (twin.z - a.z) * ux : 0, exit = twin ? (side > 0 ? 1 : 0) : 2;
     a.exit = exit;
-    if (mt && H > 5.4 && top > H + 1) { box(G, ux, uz, s0 - .62, s0 - .5, -h2 * .8, h2 * .8, H + .98, H + 1.06, STEEL, ''); signals(G, a, W / 2, min(top - .75, H + .3), m2 ? 2 : exit, s0 - .72); }
+    if (mt && H > 5.4 && top > H + (boxy && tu.nm ? 2.3 : 1)) { box(G, ux, uz, s0 - .62, s0 - .5, -h2 * .8, h2 * .8, H + .98, H + 1.06, STEEL, ''); signals(G, a, W / 2, H + .22, m2 ? 2 : exit, s0 - .72); }
     // planted top, only over the natural ground behind the face
     const m = mt ? Math.round(cw * 1.5) : 0; // a street runs over an underpass
     for (let k = 0; k < m; k++) {

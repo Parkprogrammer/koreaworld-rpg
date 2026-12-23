@@ -193,12 +193,12 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       g.fillText('3.0m',807,79,82);
     }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const h = mw ? .58 : a.t == 2 ? 1.8 : 1.4, wd = h * c.width / c.height;
+    const h = mw ? .58 : a.t == 2 && !a.op ? 1.8 : 1.3, wd = h * c.width / c.height;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .1, alphaTest:mw ? .4 : 0 }));
     // 입구 앞면 (산악 터널: 상부 면벽, 지하차도: 덮개 앞면) 중앙, 바깥을 본다
     const tun = a.t == 2, off = mw ? .82 : tun ? 1.36 : .9;
     // over the arch, clear of its keystone; an open cutting has less face above the opening
-    const gy = streamer.terrainHeightAt?.(a.x, a.z) ?? a.y + 6, y = a.y + (mw ? 4.15 : tun && !a.op ? 8.6 : max(5.9, min(6.1, gy - a.y - .7) + 1.45));
+    const gy = streamer.terrainHeightAt?.(a.x, a.z) ?? a.y + 6, y = a.y + (mw ? 4.15 : tun && !a.op ? 8.6 : max(tun ? 3 : 5.9, min(tun ? 6.1 : 4.9, gy - a.y - .7) + (tun ? 1.8 : 1.2)));
     const c2 = (a.wide || 0) / 2; // a face shared by two close bores
     m.position.set(a.x - a.ux * off - a.uz * c2, y, a.z - a.uz * off + a.ux * c2);
     if (mw) {

@@ -1206,6 +1206,18 @@ function splitBores(B, start, P, pair) {
   }
 }
 
+// Metres behind an open-hillside mouth before the hill is deep enough for the full height. A street over that
+// stretch keeps the ground as it is: only the portal's own 13.4 m roof then.
+function hoodLength(P, Y, e, ways) {
+  const L = plen(P); let n = 13.4;
+  for (; n < min(46, L / 2); n += 3) { const a = along(P, Y, e ? L - n : n); if (ht(a[0], a[1]) - a[2] >= 6.8) break; }
+  if (n > 13.5) for (let s = 13.4; s < n; s += 3) {
+    const [x, z] = along(P, Y, e ? L - s : s);
+    if (ways.some(r => r.c <= 3 && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + 4))) return 13.4;
+  }
+  return n;
+}
+
 function pairBores(B, start, side, half) {
   for (let j=start; j<B.p.length; j+=3) {
     const x=B.p[j], z=B.p[j+2];
@@ -1305,8 +1317,8 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0, um, hood, pair) => { // hood: the first 13.4 m behind an open-hillside portal stand under its roof (tunnel-detail.js draws the lining)
-    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, HS = plen(P) / (Q.length - 1), EO = hood ? 1.2 : .45, runs = [];
+  const tube = (P, Y, W, H0, um, hood, pair) => { // hood: metres behind each open-hillside portal that keep the full height under a made earth cover (tunnel-detail.js draws the lining)
+    const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, HS = plen(P) / (Q.length - 1), EO = hood ? 1.2 : .45, runs = [], inHood = i => i * HS < hood[0] || (Q.length - 1 - i) * HS < hood[1];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
       const ok = i < Q.length && inCh([(Q[i][0] + Q[i - 1][0]) / 2, (Q[i][1] + Q[i - 1][1]) / 2]);
@@ -1314,7 +1326,7 @@ function build(items, ch, [B, ways]) {
       if (!ok && a >= 0) { runs.push([a, i]); a = -1; }
     }
     for (const [i0, i1] of runs) {
-      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && (hood[0] && i + i0 < 13.4 / HS || hood[1] && Q.length - 1 - i - i0 < 13.4 / HS) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
+      const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && inHood(i + i0) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       ext(q, h, [[-h2, 0], [h2, 0]], ASP);
       for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
       const open = pair?.open ? pair.side : 0;
@@ -1322,6 +1334,12 @@ function build(items, ch, [B, ways]) {
       if (open >= 0) { ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE); }
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]].slice(open < 0 ? 1 : 0, open > 0 ? 3 : 4), conc);
+      if (hood && (hood[0] || hood[1])) { // earth over the shallow first metres, sloped down to the hillside
+        const on = q.map((_, i) => inHood(i + i0)), g = q.map((p, i) => min(H6[i], ht(...p) - h[i]) - .3), roof = i => H0 + 1.65 + max(0, hood[0] && (i + i0) * HS < 15 ? Hs[0] - h[i] : hood[1] && (Q.length - 1 - i - i0) * HS < 15 ? Hs.at(-1) - h[i] : 0), t = H6.map((_, i) => roof(i)), SOIL = [.12, .125, .085];
+        for (let i = 0, c = -1; i <= q.length; i++) {
+          if (i < q.length && on[i]) { if (c < 0) c = i; } else if (c >= 0) { if (i - c > 1) ext(q.slice(c, i), h.slice(c, i), [[-h2 - 6.5, g.slice(c, i)], [-h2 - 1.1, t.slice(c, i)], [h2 + 1.1, t.slice(c, i)], [h2 + 6.5, g.slice(c, i)]].slice(pair?.side < 0 ? 1 : 0, pair?.side > 0 ? 3 : 4), SOIL); c = -1; }
+        }
+      }
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
       const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
@@ -1383,13 +1401,13 @@ function build(items, ch, [B, ways]) {
     const ramps = mine.filter(it => it.t == 3);
     // a street that runs into an open-hillside portal climbed the slope inside the bore: end it at the mouth
     const mouths = mine.filter(it => it.t == 2 && !umyeon(it.P)).flatMap(it => [0, 1].filter(e => !it.op?.[e]).map(e => {
-      const L = plen(it.P), [Q, H] = e ? cut(it.P, it.Y, max(0, L - 30), L) : cut(it.P, it.Y, 0, min(30, L));
+      const L = plen(it.P), [Q, H] = e ? cut(it.P, it.Y, max(0, L - 46), L) : cut(it.P, it.Y, 0, min(46, L));
       return { P: Q, y: e ? H.at(-1) : H[0], w: it.w, u: dir(Q[0], Q.at(-1)) };
     }));
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
-    const inMouth = (D, i) => mouths.some(({ P, y, w, u }) => {
-      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // streets crossing over the bore stay
-      return abs(v[0] * u[0] + v[1] * u[1]) > .8 && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
+    const inMouth = (D, i, c) => mouths.some(({ P, y, w, u }) => {
+      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
+      return (c > 3 || abs(v[0] * u[0] + v[1] * u[1]) > .8) && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
     });
     if (ramps.length || mouths.length) for (const r of ways.slice()) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
@@ -1400,7 +1418,7 @@ function build(items, ch, [B, ways]) {
       // The old Jamsu approach starts under the road. Keep only its open end.
       const exit=ch.tx===3 && ch.tz===12 && r.c===3 && jamsuStub(D) &&
         ramps.find(r=>jamsuMouth(r.P[0],true));
-      const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i) || exit && p[1]>6252 && p[1]<6373);
+      const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i, r.c) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
       const runs = []; let cur = [];
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
@@ -1551,7 +1569,7 @@ function build(items, ch, [B, ways]) {
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [!it.op?.[0], !it.op?.[1]], it.pair);
+      if (near) tube(P, Y, w + 1.2, 6.1, um, !um && [0, 1].map(e => it.op?.[e] ? 0 : hoodLength(P, Y, e, ways)), it.pair);
       if (it.pair) splitBores(B, from, P, it.pair);
       if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
