@@ -131,6 +131,22 @@ function lookup(code, own, face, row, slot) {
   return { code, load, layers };
 }
 
+// Whose shadow falls into one shadow map. Several maps of very different width are drawn in a frame (22 m around the viewer up to
+// 520 m), and everybody drawn into each of them costs far more than the people in the picture. In the widest one a person
+// is two texels across, and the narrower ones cover them anyway: nobody goes in there.
+const SPARE = 2.3, WIDEST = 600; // metres: a tall person with an umbrella; the width of a map that is too coarse for people
+const some = [], runs = [];
+export function inShadow(lists, place, light, at) {
+  if (!light?.isOrthographicCamera) return [lists.shadow, lists.shadowMany]; some.length = runs.length = 0;
+  const x0 = Math.min(light.left, light.right), x1 = Math.max(light.left, light.right), y0 = Math.min(light.bottom, light.top), y1 = Math.max(light.bottom, light.top); if (x1 - x0 > WIDEST) return [some, runs];
+  const e = light.matrixWorldInverse.elements, zoom = 1 / (light.zoom || 1), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0) / 2 * zoom + SPARE, h = (y1 - y0) / 2 * zoom + SPARE;
+  const ox = e[0] * at[12] + e[4] * at[13] + e[8] * at[14] + e[12] - cx, oy = e[1] * at[12] + e[5] * at[13] + e[9] * at[14] + e[13] - cy;
+  const inside = seat => { const k = seat * 16 + 4, x = place[k], y = place[k + 1], z = place[k + 2]; return Math.abs(e[0] * x + e[4] * y + e[8] * z + ox) < w && Math.abs(e[1] * x + e[5] * y + e[9] * z + oy) < h; };
+  const { shadow, shadowMany } = lists; for (let i = 0; i < shadow.length; i += 2) if (inside(shadow[i + 1])) some.push(shadow[i], shadow[i + 1]);
+  for (let i = 0; i < shadowMany.length; i += 3) { const first = shadowMany[i + 1], end = first + shadowMany[i + 2]; for (let from = first, k = first; k <= end; k++) if (k === end || !inside(k)) { if (k > from) runs.push(shadowMany[i], from, k - from); from = k + 1; } }
+  return [some, runs];
+}
+
 export function createBatches({ THREE, renderer, live = 32, people = 256, sizes, art, lost = () => {} }) {
   const gl = renderer.isWebGPURenderer ? null : renderer.getContext?.() || null;
   const make = gl ? (...a) => chipBuffer(gl, ...a) : renderer.ownBuffer && renderer.initialized ? (...a) => rendererBuffer(THREE, renderer, ...a) : null, kept = { make, warm: !!gl };
@@ -230,7 +246,7 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
 
   for (const k in stores) { stores[k].mesh.name = 'people-' + k; group.add(stores[k].mesh); } for (const [k, o] of [['lash', 1], ['ground', 2], ['soft', 3]]) stores[k].mesh.renderOrder = o;
   // the same store draws everybody's shadow and, in the picture, only those far away
-  const lists = { far: [], shadow: [], farMany: [], shadowMany: [] }; far.onBeforeRender = () => stores.far.show(lists.far, undefined, lists.farMany); far.onBeforeShadow = () => stores.far.show(lists.shadow, undefined, lists.shadowMany);
+  const lists = { far: [], shadow: [], farMany: [], shadowMany: [] }; far.onBeforeRender = () => stores.far.show(lists.far, undefined, lists.farMany); far.onBeforeShadow = (r, o, c, light) => { const [one, many] = inShadow(lists, place.image.data, light, group.matrixWorld.elements); stores.far.show(one, undefined, many); };
 
   // writes the settings of one material of one person
   function set(row, slot, values, layout) {
