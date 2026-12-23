@@ -15,7 +15,9 @@ export function footShade(T, scene, fitted, street = false) {
   for (let i = 0; i < size * size * 2; i++) {
     const c = i % (size*2), x = ((c % size) + .5) / size * 2 - 1, z = (Math.floor(i / size / 2) + .5) / size * 2 - 1;
     const e = Math.max(0,Math.min(1,(1 - Math.hypot(Math.max(0,Math.abs(x)-.45),Math.max(0,Math.abs(z)-.7)*1.8)/.55)));
-    rgba[i*4 + 3] = Math.round(255 * (c < size ? Math.max(0,1 - x*x - z*z) ** 2 : e*e*(3-2*e)));
+    // Darkest where the four tyres touch the ground, by eye.
+    const tyre = Math.max(0,1 - ((Math.abs(x)-.71)/.3)**2 - ((Math.abs(z)-.52)/.17)**2);
+    rgba[i*4 + 3] = Math.round(255 * (c < size ? Math.max(0,1 - x*x - z*z) ** 2 : Math.max(.78*e*e*(3-2*e),Math.sqrt(tyre))));
   }
   const map = new T.DataTexture(rgba,size*2,size);
   map.magFilter = map.minFilter = T.LinearFilter;

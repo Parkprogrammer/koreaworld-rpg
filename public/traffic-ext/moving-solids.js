@@ -10,6 +10,7 @@
 //   room: true            ceiling of a room: the camera of whoever is under it stays in, also at an open door
 //   rise: [z0, y0, z1, y1] sloping top for ramps and stairs, y0 at z0 to y1 at z1; top is the higher of the two
 // b.spots = [{ at: [side, up, ahead], r, icon, name, label, run }] offers an E key action at that place (public/interact/city-interact.js).
+import { CLOSED } from './cruise-plan.js';
 const { abs, hypot, atan2, min, max } = Math;
 const SLIM = 0.22; // half the width of a person between walls, m (estimate)
 
@@ -67,6 +68,7 @@ export const SHAPES = {
   carFerry: carFerry(),
   riverBus: [hull(4.86, -16, 13, 17.4, 1.59, 0.7), hull(4.6, -13.4, 6.5, 11.2, 4.44, 0.5), box(2.6, 1.3, 7.4, 6.13)],
   riverCruiser: Object.assign([hull(6.9, -33, 16, 33, 1.75), hull(6.6, -27, 12, 22.2, 5, 0.4), hull(5.7, -21.6, 8, 17.6, 8, 0.4), box(2.85, 6.4, 12.6, 10.1)], { doors: [1, -1].map(s => ({ x: s * 6.75, z: -21.5, y: 1.75, w: 1.8 })) }), // rooms: river-cruiser-cabin.js
+  cruiseShip: CLOSED, // open rooms and decks near the player: cruise-rooms.js
   helicopter: [{ ...box(1.2, -7.6, 2.7, 3.3, 0), air: true }],
 };
 // where people come aboard, both sides alike: side, ahead, top of the coaming above the water, width (m). The deck inside is at 3.0 m
