@@ -35871,10 +35871,10 @@
       "id": "yangyang-naksansa-uisangdae",
       "name": "양양 낙산사 의상대",
       "gu": "강원 양양군",
-      "lat": 38.12575,
-      "lon": 128.63055,
-      "h": 7.4,
-      "exclusionRadius": 10,
+      "lat": 38.125443,
+      "lon": 128.630738,
+      "h": 9.28,
+      "exclusionRadius": 8,
       "kr": 1,
       "est": 1
     },
@@ -38894,12 +38894,39 @@
       "id": "chuncheon-jungang-market",
       "name": "춘천 낭만시장",
       "gu": "강원 춘천시",
-      "lat": 37.8781,
-      "lon": 127.7279,
-      "h": 9.59,
-      "exclusionRadius": 13,
+      "lat": 37.878021,
+      "lon": 127.725603,
+      "h": 13.3,
+      "exclusionRadius": 68,
+      "exclusionOutline": [
+        [
+          10.4,
+          -61.5
+        ],
+        [
+          34.3,
+          -38.2
+        ],
+        [
+          64.3,
+          -6.5
+        ],
+        [
+          -5.9,
+          65.3
+        ],
+        [
+          -34,
+          38.5
+        ],
+        [
+          -61.3,
+          12.1
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "gangneung-jungang-market",
@@ -49137,10 +49164,105 @@
       "gu": "강원 춘천시",
       "lat": 37.8752,
       "lon": 127.7448,
-      "h": 24,
-      "exclusionRadius": 26,
+      "h": 39.7,
+      "exclusionRadius": 165,
+      "exclusionOutline": [
+        [
+          -24.9,
+          -39.6
+        ],
+        [
+          27.8,
+          -3.3
+        ],
+        [
+          20.7,
+          7
+        ],
+        [
+          31.9,
+          14.7
+        ],
+        [
+          22.8,
+          27.9
+        ],
+        [
+          66,
+          57.6
+        ],
+        [
+          37.6,
+          98.8
+        ],
+        [
+          52,
+          108.7
+        ],
+        [
+          40.5,
+          125.3
+        ],
+        [
+          35.7,
+          122
+        ],
+        [
+          26.9,
+          134.7
+        ],
+        [
+          -32,
+          94
+        ],
+        [
+          -53.7,
+          126.9
+        ],
+        [
+          -63.3,
+          120.8
+        ],
+        [
+          -67.8,
+          127.4
+        ],
+        [
+          -73.5,
+          124
+        ],
+        [
+          -80.1,
+          133.5
+        ],
+        [
+          -98.4,
+          121.6
+        ],
+        [
+          -65.1,
+          70.5
+        ],
+        [
+          -53.8,
+          55.2
+        ],
+        [
+          -58.4,
+          52
+        ],
+        [
+          -35.2,
+          18.3
+        ],
+        [
+          -55.3,
+          4.4
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hospital-wonju-severance",
@@ -58347,11 +58469,30 @@
       "name": "강릉향교",
       "gu": "강원 강릉시",
       "lat": 37.7634,
-      "lon": 128.8861,
-      "h": 11.02,
-      "exclusionRadius": 24,
+      "lon": 128.895253,
+      "h": 12.38,
+      "exclusionRadius": 40,
+      "exclusionOutline": [
+        [
+          -12.29,
+          -32.59
+        ],
+        [
+          27.35,
+          -19.32
+        ],
+        [
+          8.94,
+          35.68
+        ],
+        [
+          -30.7,
+          22.41
+        ]
+      ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "hyanggyo-suwon",
@@ -90849,60 +90990,76 @@
       "gu": "강원 강릉시",
       "lat": 37.779001,
       "lon": 128.898592,
-      "h": 45.5,
-      "exclusionRadius": 100,
+      "h": 49.6,
+      "exclusionRadius": 130,
       "exclusionOutline": [
         [
-          -184,
-          -74
+          -105.1,
+          49.2
         ],
         [
-          -196,
-          -52
+          -83.1,
+          37
         ],
         [
-          -194,
-          -35
+          -71,
+          9.4
         ],
         [
-          -164,
-          34
+          -3,
+          69.3
         ],
         [
-          -153,
-          45
+          213.7,
+          125.8
         ],
         [
-          -130,
-          51
+          252.1,
+          -21.3
         ],
         [
-          -101,
-          43
+          35.3,
+          -77.8
         ],
         [
-          -84,
-          27
+          -91.3,
+          -58.6
         ],
         [
-          -73,
-          6
-        ],
-        [
-          -72,
-          -10
-        ],
-        [
-          -100,
-          -79
-        ],
-        [
-          -110,
+          -111.4,
           -89
         ],
         [
-          -136,
-          -95
+          -139.4,
+          -100
+        ],
+        [
+          -163.7,
+          -93.2
+        ],
+        [
+          -185.7,
+          -81
+        ],
+        [
+          -197.8,
+          -53.4
+        ],
+        [
+          -190.8,
+          -17.8
+        ],
+        [
+          -177.5,
+          14.6
+        ],
+        [
+          -157.4,
+          45
+        ],
+        [
+          -129.4,
+          56
         ]
       ],
       "kr": 1,
@@ -91019,8 +91176,8 @@
       "gu": "강원 양양군",
       "lat": 38.123312,
       "lon": 128.627417,
-      "h": 11.8,
-      "exclusionRadius": 10,
+      "h": 11.35,
+      "exclusionRadius": 12,
       "kr": 1,
       "est": 1
     },
@@ -91064,32 +91221,24 @@
       "exclusionRadius": 46,
       "exclusionOutline": [
         [
-          -46,
-          -20
+          -48,
+          -24
         ],
         [
-          -46,
-          26
+          42,
+          -24
         ],
         [
-          -30,
-          29
+          42,
+          30
         ],
         [
-          30,
+          -20,
+          31
+        ],
+        [
+          -44,
           28
-        ],
-        [
-          44,
-          10
-        ],
-        [
-          44,
-          -27
-        ],
-        [
-          -30,
-          -27
         ]
       ],
       "kr": 1,
@@ -91100,58 +91249,70 @@
       "id": "wonju-gangwon-gamyeong",
       "name": "원주 강원감영",
       "gu": "강원 원주시",
-      "lat": 37.347945,
-      "lon": 127.9504,
-      "h": 11.47,
-      "exclusionRadius": 68,
+      "lat": 37.347955,
+      "lon": 127.950409,
+      "h": 11.66,
+      "exclusionRadius": 90,
       "exclusionOutline": [
         [
-          50.3,
-          3.6
+          74.8,
+          18.6
         ],
         [
-          24.9,
-          -32.3
+          49.8,
+          37.9
         ],
         [
-          -3,
-          -31
+          25.1,
+          57.7
         ],
         [
-          -11.6,
-          -43.2
+          -4.6,
+          61.5
         ],
         [
-          -27.1,
-          -55.5
+          -39,
+          17.1
         ],
         [
-          -37.7,
-          -48
+          -72.5,
+          -31.5
         ],
         [
-          -33,
-          -29.3
+          -72.6,
+          -38
         ],
         [
-          -51,
-          -16.6
+          -33.2,
+          -66.5
         ],
         [
-          -11.1,
-          39.7
+          -24.2,
+          -65.4
         ],
         [
-          6.1,
-          57
+          -12.5,
+          -53.9
         ],
         [
-          52.1,
-          26.8
+          14.7,
+          -30.5
         ],
         [
-          41.1,
-          11.3
+          34.8,
+          -19.1
+        ],
+        [
+          53.8,
+          8.5
+        ],
+        [
+          68.8,
+          1.1
+        ],
+        [
+          77.5,
+          14.5
         ]
       ],
       "kr": 1,
@@ -94347,7 +94508,7 @@
     "gurye-hwaeomsa-gakhwangjeon": 266.7,
     "miryang-yeongnamnu": 26.59,
     "andong-bongjeongsa-geungnakjeon": 303.15,
-    "yangyang-naksansa-uisangdae": 7.71,
+    "yangyang-naksansa-uisangdae": 14.2,
     "yesan-sudeoksa-daeungjeon": 165.3,
     "jeju-samseonghyeol": 59.49,
     "andong-byeongsanseowon-mandaeru": 87.35,
@@ -94434,7 +94595,7 @@
     "daejeon-jungang-market": 55.52,
     "ulsan-sinjeong-market": 17.5,
     "suwon-motgol-market": 47,
-    "chuncheon-jungang-market": 104.04,
+    "chuncheon-jungang-market": 93.9,
     "gangneung-jungang-market": 17.9,
     "sokcho-jungang-market": 11,
     "cheongju-yukgeori-market": 52.02,
@@ -94647,7 +94808,7 @@
     "hospital-ulsan-univ": 22.27,
     "hospital-ajou-suwon": 76.18,
     "hospital-snubh-bundang": 76,
-    "hospital-kangwon-univ": 118.97,
+    "hospital-kangwon-univ": 119,
     "hospital-wonju-severance": 145.9,
     "hospital-cbnuh-cheongju": 74.12,
     "hospital-dankook-cheonan": 83.82,
@@ -94828,7 +94989,7 @@
     "fport-seogwipo-wimi": 4,
     "hyanggyo-jeonju": 49.7,
     "hyanggyo-gyeongju": 45.7,
-    "hyanggyo-gangneung": 50,
+    "hyanggyo-gangneung": 30.19,
     "hyanggyo-suwon": 52,
     "hyanggyo-naju": 34.1,
     "hyanggyo-daegu": 57.59,
