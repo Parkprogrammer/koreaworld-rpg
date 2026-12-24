@@ -48,13 +48,18 @@ export function ilchulCover(x, z, c) {
 /** Yongduam: the lava point under the dragon rock lies low, the 30 m elevation model holds the rock itself for a hill (OpenStreetMap natural=rock) */
 export const YD = { x: -41119.5, z: 449399, r: 34 };
 const yongdu = (x, z, h) => h > 2 ? h + (min(h, 2 + max(0, z - YD.z) * .1) - h) * (1 - sm(20, 33, hypot(x - YD.x, (z - YD.z) * (z > YD.z ? 1.25 : 1)))) : h;
+/** The canola plot between the car park of Gwangchigi beach and the lane behind it (outline ESTIMATED between OpenStreetMap ways) */
+const CAN = [-4766, 456205, -4762, 456160, -4745, 456148, -4700, 456109, -4658, 456075, -4614, 456046, -4608, 456048, -4625, 456058, -4645, 456067, -4661, 456083, -4671, 456102, -4700, 456116, -4724, 456130, -4727, 456142, -4714, 456162, -4686, 456176, -4670, 456182, -4664, 456214, -4682, 456224];
+export const CANOLA = { x: -4695, z: 456140, r: 105, box: [-4766, 456046, -4608, 456224] };
+export function inCanola(x, z) { let c = false; for (let i = 0, j = CAN.length - 2; i < CAN.length; j = i, i += 2) { const a = CAN[i + 1], b = CAN[j + 1]; if ((a > z) !== (b > z) && x < (CAN[j] - CAN[i]) * (z - a) / (b - a) + CAN[i]) c = !c; } return c; }
 /** heights and cover of a terrain tile (n x n points, cell metres apart, first point x0, z0), changed in place */
 export function paint(x0, z0, n, cell, heights, cover) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + i * cell, z = z0 + j * cell, q = j * n + i, c = cover[q];
     if (abs(x - IL.x) < IL.r && abs(z - IL.z) < IL.r) { const [r, b] = polar(x, z); cover[q] = r < rim(b) ? 2 : ilchulCover(x, z, c); heights[q] = ilchul(x, z, heights[q], c === 3); }
     else if (abs(x - YD.x) < YD.r && abs(z - YD.z) < YD.r && c !== 3) { heights[q] = yongdu(x, z, heights[q]); if (hypot(x - YD.x, z - YD.z) < 24) cover[q] = 12; }
+    else if (c !== 3 && inCanola(x, z)) cover[q] = 5;
   }
 }
 /** Tiles (1 km) that paint() changes */
-export const near = (tx, tz) => (tz === 455 || tz === 456) && (tx === -4 || tx === -3) || tz === 449 && tx === -42;
+export const near = (tx, tz) => (tz === 455 || tz === 456) && (tx === -4 || tx === -3) || tz === 449 && tx === -42 || tz === 456 && tx === -5;
