@@ -1,11 +1,11 @@
-// The stands of the sights: a board with its name, stamp posts, a rail of hanbok, archery boards. One mesh in vertex colours and one
-// for the lettering, rebuilt only when a stand comes near or goes. Sizes are estimates of common park furniture. Signs stay Korean.
+// The stands of the sights: a board with its name, stamp posts, a rail of hanbok, archery boards. One mesh for all of them: colours at
+// the vertices, the lettering in one small picture whose last field is white. It is rebuilt only when a stand comes near or goes. Sizes are estimates of common park furniture. Signs stay Korean.
 const { sin, cos, PI } = Math, WOOD = 0x6b4a2f, DARK = 0x3a2a1e, PALE = 0xe9e0cc, RED = 0xb23327, STONE = 0x9a968c;
 const NEAR = 170, CELL = [256, 128], COLS = 4, ROWS = 4;
 
 export function createProps(THREE, scene) {
-  const all = new Set(); let body = null, text = null, tex = null, shown = '';
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }), c = new THREE.Color();
+  const all = new Set(); let body = null, tex = null, shown = '';
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }), PLAIN = [1 - .5 / COLS, .5 / ROWS], c = new THREE.Color();
   // box in the stand's own metres: x right, y up, z towards the reader. top: the width of the upper edge as a share of the lower
   function box(B, x, y, z, w, h, d, hex, top = 1, tilt = 0) {
     c.setHex(hex, THREE.SRGBColorSpace); const X = w / 2, Z = d / 2, v = [[-X, 0, -Z], [X, 0, -Z], [X, 0, Z], [-X, 0, Z], [-X * top, h, -Z * top], [X * top, h, -Z * top], [X * top, h, Z * top], [-X * top, h, Z * top]].map(p => { const s = sin(tilt), k = cos(tilt); return [p[0] + x, p[1] * k + y, p[2] + z - p[1] * s]; });
@@ -14,11 +14,11 @@ export function createProps(THREE, scene) {
   function quad(B, q, core) {
     const [a, b, d, e] = q, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2]; let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
     if (n[0] * (a[0] + d[0] - 2 * core[0]) + n[1] * (a[1] + d[1] - 2 * core[1]) + n[2] * (a[2] + d[2] - 2 * core[2]) < 0) return quad(B, [e, d, b, a], core);          // always outwards
-    for (const p of [a, b, d, a, d, e]) { B.p.push(...B.at(p)); B.n.push(...B.turn(n)); B.c.push(c.r, c.g, c.b); }
+    for (const p of [a, b, d, a, d, e]) { B.p.push(...B.at(p)); B.n.push(...B.turn(n)); B.c.push(c.r, c.g, c.b); B.uv.push(...PLAIN); }
   }
   function disc(B, x, y, z, r, hex, tilt = 0, n = 28, flat = false) {
     c.setHex(hex, THREE.SRGBColorSpace); const at = a => flat ? [x + r * sin(a), y, z + r * cos(a)] : [x + r * sin(a), y + r * cos(a) * cos(tilt), z - r * cos(a) * sin(tilt)], nn = flat ? [0, 1, 0] : [0, sin(tilt), cos(tilt)];
-    for (let i = 0; i < n; i++) for (const p of [[x, y, z], at((flat ? i : i + 1) / n * 2 * PI), at((flat ? i + 1 : i) / n * 2 * PI)]) { B.p.push(...B.at(p)); B.n.push(...B.turn(nn)); B.c.push(c.r, c.g, c.b); }
+    for (let i = 0; i < n; i++) for (const p of [[x, y, z], at((flat ? i : i + 1) / n * 2 * PI), at((flat ? i + 1 : i) / n * 2 * PI)]) { B.p.push(...B.at(p)); B.n.push(...B.turn(nn)); B.c.push(c.r, c.g, c.b); B.uv.push(...PLAIN); }
   }
   const KINDS = {
     // a board on two posts
@@ -45,20 +45,20 @@ export function createProps(THREE, scene) {
     if (b) { px = 24; do g.font = `600 ${px}px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; while (g.measureText(b).width > CELL[0] - 34 && --px > 10); g.fillText(b, x + CELL[0] / 2, y + 94); }
   }
   function build(list) {
-    drop(); if (!list.length) return; const o0 = list[0], B = { p: [], n: [], c: [] }, S = { p: [], n: [], uv: [] }, cv = document.createElement('canvas'); cv.width = CELL[0] * COLS; cv.height = CELL[1] * ROWS; const g = cv.getContext('2d'); let k = 0;
+    drop(); if (!list.length) return; const o0 = list[0], B = { p: [], n: [], c: [], uv: [] }, cv = document.createElement('canvas'); cv.width = CELL[0] * COLS; cv.height = CELL[1] * ROWS; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); let k = 0;
     for (const s of list) {
       const a = sin(s.yaw), b = cos(s.yaw), at = p => [p[0] * b + p[2] * a + s.x - o0.x, p[1] + s.y - o0.y, -p[0] * a + p[2] * b + s.z - o0.z], turn = n => [n[0] * b + n[2] * a, n[1], -n[0] * a + n[2] * b]; B.at = at; B.turn = turn;
-      for (const [x, y, z, w, h] of KINDS[s.kind](B, s)) { if (!s.text || k >= COLS * ROWS) continue; sign(g, k, s); const u0 = k % COLS / COLS, v1 = 1 - Math.floor(k / COLS) / ROWS, u1 = u0 + 1 / COLS, v0 = v1 - 1 / ROWS; k++; const q = [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]; for (const i of [0, 1, 2, 0, 2, 3]) { S.p.push(...at([x + q[i][0] * w / 2, y + q[i][1] * h / 2, z])); S.n.push(...turn([0, 0, 1])); S.uv.push(q[i][2], q[i][3]); } }
+      for (const [x, y, z, w, h] of KINDS[s.kind](B, s)) { if (!s.text || k >= COLS * ROWS - 1) continue; sign(g, k, s); const u0 = k % COLS / COLS, v1 = 1 - Math.floor(k / COLS) / ROWS, u1 = u0 + 1 / COLS, v0 = v1 - 1 / ROWS; k++; const q = [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]; for (const i of [0, 1, 2, 0, 2, 3]) { B.p.push(...at([x + q[i][0] * w / 2, y + q[i][1] * h / 2, z])); B.n.push(...turn([0, 0, 1])); B.uv.push(q[i][2], q[i][3]); B.c.push(1, 1, 1); } }
     }
-    const geo = (o, extra) => { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); extra(e); return e; };
-    body = new THREE.Mesh(geo(B, e => e.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3))), mat); body.castShadow = body.receiveShadow = true; body.name = 'visit-stands'; body.position.set(o0.x, o0.y, o0.z); scene.add(body);
-    if (k) { tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; text = new THREE.Mesh(geo(S, e => e.setAttribute('uv', new THREE.Float32BufferAttribute(S.uv, 2))), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 })); text.name = 'visit-signs'; text.position.copy(body.position); scene.add(text); }
+    const e = new THREE.BufferGeometry(); for (const [key, v, n] of [['position', B.p, 3], ['normal', B.n, 3], ['color', B.c, 3], ['uv', B.uv, 2]]) e.setAttribute(key, new THREE.Float32BufferAttribute(v, n));
+    tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const first = !mat.map; mat.map = tex; if (first) mat.needsUpdate = true;
+    body = new THREE.Mesh(e, mat); body.castShadow = body.receiveShadow = true; body.name = 'visit-stands'; body.position.set(o0.x, o0.y, o0.z); scene.add(body);
   }
-  function drop() { for (const m of [body, text]) if (m) { m.removeFromParent(); m.geometry.dispose(); } text?.material.dispose(); tex?.dispose(); body = text = tex = null; }
+  function drop() { if (body) { body.removeFromParent(); body.geometry.dispose(); } tex?.dispose(); body = tex = null; }
   return {
     /** s: { id, kind, x, y, z, yaw, text: [name, line] } */
     add(s) { all.add(s); return s; }, remove(s) { all.delete(s); shown = ''; },
     step(x, z) { const list = [...all].filter(s => Math.hypot(s.x - x, s.z - z) < NEAR * (s.on ? 1.15 : 1)); for (const s of all) s.on = false; for (const s of list) s.on = true; const key = list.map(s => s.id).join(); if (key !== shown) { shown = key; build(list); } },
-    get meshes() { return [body, text].filter(Boolean); }, dispose() { drop(); all.clear(); mat.dispose(); shown = ''; },
+    get meshes() { return body ? [body] : []; }, dispose() { drop(); all.clear(); mat.dispose(); shown = ''; },
   };
 }
