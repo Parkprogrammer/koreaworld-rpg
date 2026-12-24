@@ -1470,8 +1470,8 @@ function build(items, ch, [B, ways]) {
       return { P: Q, y: e ? H.at(-1) : H[0], w: it.w, u: dir(Q[0], Q.at(-1)) };
     }));
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
-    const inMouth = (D, i, c) => mouths.some(({ P, y, w, u }) => {
-      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
+    const inMouth = (D, i, c, [x, z] = D[i]) => mouths.some(({ P, y, w, u }) => {
+      const v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
       return (c > 3 || abs(v[0] * u[0] + v[1] * u[1]) > .8) && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
     });
     if (ramps.length || mouths.length) for (const r of ways.slice()) {
@@ -1485,8 +1485,16 @@ function build(items, ch, [B, ways]) {
         ramps.find(r=>jamsuMouth(r.P[0],true));
       const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i, r.c) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
+      // a street reaches the mouth, or the level end of the approach, itself: ending it at the last 4 m sample left bare soil in between
+      const reach = (i, j) => {
+        const top = inRamp(...D[j]) && ramps.find(({ P, Y, w }) => [0, P.length - 1].some(k => hypot(P[k][0] - D[j][0], P[k][1] - D[j][1]) < w * .5 + 4 && abs(ht(...P[k]) - Y[k]) < .6));
+        if (!top && !inMouth(D, j, r.c)) return;
+        let a = D[i], b = D[j];
+        for (let k = 0; k < 6; k++) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (top ? inRamp(...m) : inMouth(D, j, r.c, m)) b = m; else a = m; }
+        cur.push(a);
+      };
       const runs = []; let cur = [];
-      D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
+      D.forEach((p, i) => { if (!ins[i]) { if (ins[i - 1]) reach(i, i - 1); cur.push(p); } else { if (cur.length) reach(i - 1, i); if (cur.length > 1) runs.push(cur); cur = []; } });
       if (cur.length > 1) runs.push(cur);
       if (exit && runs.length && D[0][1]<6252) runs[0].push(exit.P.at(-1));
       if (!runs.length) { r.c = 9; r.pts = [r.pts[0]]; continue; }

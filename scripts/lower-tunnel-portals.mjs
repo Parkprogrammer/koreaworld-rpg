@@ -11,25 +11,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { decodeChunk, encodeChunk, decodeTerrainTile } from '../src/chunk-format.js';
+import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
+import { heightAt as ground } from './bake-props.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHECK = process.argv.includes('--check');
-const GRADE = .06, LIFT = .1, CEILING = 6.7, STEP = 2;
-// name, the old end of the tunnel (metres), metres to move out
+const GRADE = .06, LIFT = .15, CEILING = 6.7, STEP = 2;
+// name, the old end of the tunnel (metres), metres to move out, direction to move in when it is not the tunnel's own axis
 export const PORTALS = [
   ['북악터널', 1053.5, -5024.1, 20], ['일원터널', 8635.6, 9069.8, 11], ['일원터널', 8662.2, 9063.9, 11],
-  ['남산2호터널', 1066, 2430.8, 20], ['남산2호터널', 1063.2, 2427.5, 20], ['삼청터널', 500.8, -3256, 15],
+  // two lines through one bore (tunnel-pairs.js): they move side by side
+  ['남산2호터널', 1066, 2430.8, 20, .655, -.7556], ['남산2호터널', 1063.2, 2427.5, 20, .655, -.7556], ['삼청터널', 500.8, -3256, 15],
+  // expressways north, west and south of Seoul, class 0
+  ['고속도로 터널', 9455.4, -12308, 35], ['고속도로 터널', 9438.9, -12270.8, 28], ['고속도로 터널', -15006.3, -2149.4, 30], ['고속도로 터널', 7323.7, 10268.1, 10],
 ];
 const at = f => path.join(ROOT, f), read = f => fs.readFileSync(at(f)), json = f => JSON.parse(read(f)), { hypot, floor, round, min } = Math;
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), out = new Map();
-
-const tiles = new Map();
-const ground = (x, z) => {
-  const k = floor(x / 1000) + '_' + floor(z / 1000);
-  if (!tiles.has(k)) tiles.set(k, decodeTerrainTile(ab(read(`public/chunks/height_${k}.bin`)), 1));
-  const t = tiles.get(k), fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, i = floor(fx), j = floor(fz), u = fx - i, v = fz - j, q = j * t.n + i, H = t.heights;
-  return (H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + t.n] * (1 - u) + H[q + t.n + 1] * u) * v;
-};
 
 // road-structures.bin (RSTR): decimetres
 const F = 'public/data/road-structures.bin', buf = read(F), items = [];
@@ -40,13 +36,13 @@ for (let k = 0, n = buf.readUInt32LE(4); k < n; k++) {
   items.push({ t, w, P });
 }
 const tail = buf.subarray(o), moved = [];
-for (const [name, X, Z, shift] of PORTALS) {
+for (const [name, X, Z, shift, DX, DZ] of PORTALS) {
   const is = p => p[0] === round(X * 10) && p[1] === round(Z * 10);
   const it = items.find(q => q.t === 2 && (is(q.P[0]) || is(q.P.at(-1))));
   if (!it) continue; // moved by an earlier run
   const back = is(it.P.at(-1)), P = back ? it.P.reverse() : it.P;
   const inner = P.find((p, i) => i && hypot(p[0] - P[0][0], p[1] - P[0][1]) > 50), L = hypot(inner[0] - P[0][0], inner[1] - P[0][1]);
-  const ux = (inner[0] - P[0][0]) / L, uz = (inner[1] - P[0][1]) / L, x = X - ux * shift, z = Z - uz * shift, y = ground(x, z) + LIFT;
+  const ux = DX ?? (inner[0] - P[0][0]) / L, uz = DZ ?? (inner[1] - P[0][1]) / L, x = X - ux * shift, z = Z - uz * shift, y = ground(x, z) + LIFT;
   // stations every 2 m near the entrance, so the bend in the floor and the opening in the ground follow the slope
   const line = [[round(x * 10), round(z * 10), round(y * 10)]];
   let d = shift;
