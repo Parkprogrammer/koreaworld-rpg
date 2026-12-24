@@ -17,6 +17,7 @@ import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } fro
 import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
+import { street, respond, away } from './street-events.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drawKinds, lightBodies, pullInstances } from './kind-draw.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
