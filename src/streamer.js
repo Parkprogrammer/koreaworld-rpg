@@ -1988,7 +1988,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     workers.forEach(sl => sl.w.postMessage(init));
   });
   const workersReady = Promise.all(workers.map(sl => sl.ready));
-  if (SMALL) workersReady.then(() => restBuilders(workers, builder, () => !pendingJobs.size && !cQ.length && !tQ.length));
+  // Counted from the end of the first tiles: before them the builders are ready long before their first job.
+  let rested = !SMALL;
+  const rest = () => { if (!rested) rested = true, restBuilders(workers, builder, () => !pendingJobs.size && !cQ.length && !tQ.length); };
 
   const loaded = new Map(), rawC = new Map(), inFl = new Map(), cQ = [];
   const { roadsOfChunk, roadWaysAround, nearestRoad, roadSegsAround } = createRoadQueries(loaded);
@@ -3008,7 +3010,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (sH.length) await Promise.all(sH);
       flushCommits(0);
       if (initialAtlas) { zeroHitch?.initTexture?.(initialAtlas); initialAtlas = null; }
-    } finally { pins.delete(pin); early?.hd.then(h => h.patience()).catch(() => {}); early = null; }
+    } finally { pins.delete(pin); early?.hd.then(h => h.patience()).catch(() => {}); early = null; rest(); }
   }
 
   const deckHeightAt = createDeckSampler(loaded, () => totCmt);
