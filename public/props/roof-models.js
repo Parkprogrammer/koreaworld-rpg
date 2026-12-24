@@ -536,3 +536,51 @@ export function yard(L) {
   }
   return K.done();
 }
+
+/** 낮은 집 지붕을 통째로 덮은 색 강판 한 토막: 용마루가 X를 따르는 낮은 박공. 1 x 1(처마 포함), y = 1 용마루, y = 0 처마 윗면. 인스턴스 높이는 0.5 ~ 1.1 m.
+ *  골은 용마루에서 처마로 내려간다. 처마 끝 녹, 이음매 그늘, 빛바램은 꼭짓점 색(추정) */
+export function sheetRoof(L) {
+  const K = kit(), n = [1, 11, 16][L], X = .5, Z = .5, rust = [.5, .38, .29], up = L > 1 ? .045 : 0;
+  const zs = [[0, Z], [0, Z], [0, .2, .4, Z]][L], y = z => 1 - 2 * z;
+  for (const s of [1, -1]) {
+    const tone = (i, z) => { const f = .9 + .14 * noise(i, s), r = z > .39 ? noise(i, s * 5) ** 3 * (z > .45 ? .6 : .25) : 0; return mix(w(f), rust, L ? r : .06); };
+    const strip = (x0, x1, d0, d1, k, i) => { for (let j = 1; j < zs.length; j++) {
+      const p = zs[j - 1], q = zs[j], a = [x0, y(p) + d0, s * p], b = [x1, y(p) + d1, s * p], c = [x1, y(q) + d1, s * q], d = [x0, y(q) + d0, s * q], lo = mul(tone(i, q), k), hi = mul(tone(i, p), k);
+      K.poly(s > 0 ? [d, c, b, a] : [c, d, a, b], each(v => v < 2 ? lo : hi));
+    } };
+    for (let i = 0; i < n; i++) {
+      const x = -X + i / n, e = 1 / n;
+      if (!L) strip(x, x + e, 0, 0, .92, i);
+      else if (L < 2) { strip(x, x + e * .74, 0, 0, 1, i); strip(x + e * .74, x + e, 0, 0, .7, i); }
+      else { strip(x, x + e * .68, 0, 0, .97, i); strip(x + e * .68, x + e * .76, 0, up, .82, i); strip(x + e * .76, x + e * .9, up, up, 1.03, i); strip(x + e * .9, x + e, up, 0, .68, i); }
+    }
+    K.wall(s > 0 ? 'f' : 'k', Z).quad(-X, -.2, X, 0, fade(w(.55), w(.8))); // 처마 물받이
+    if (L) { const F = K.wall(s > 0 ? 'f' : 'k', Z); F.quad(-X, -.03, X, 0, w(1.05), .002); }
+    // 처마 밑면과 박공 끝
+    K.poly(s > 0 ? [[-X, -.2, 0], [X, -.2, 0], [X, -.2, Z], [-X, -.2, Z]] : [[X, -.2, 0], [-X, -.2, 0], [-X, -.2, -Z], [X, -.2, -Z]], w(.3));
+    K.poly(s > 0 ? [[X, -.2, -Z], [X, 0, -Z], [X, 1, 0], [X, 0, Z], [X, -.2, Z]] : [[-X, -.2, Z], [-X, 0, Z], [-X, 1, 0], [-X, 0, -Z], [-X, -.2, -Z]], w(.72));
+  }
+  // 용마루 덮개
+  if (L) for (const s of [1, -1]) { const a = [-X, 1.07, 0], b = [X, 1.07, 0], c = [X, .93, s * .05], d = [-X, .93, s * .05]; K.poly(s > 0 ? [d, c, b, a] : [c, d, a, b], w(s > 0 ? .86 : .8)); }
+  return K.done();
+}
+
+/** 비 새는 옥상이나 쌓아 둔 살림을 덮은 방수포: 2.8 x 2.2 m, 가장자리를 헌 타이어로 눌러 둠. 인스턴스 색 = 방수포 색(타이어도 함께 물들지만 거의 검다). 추정 */
+export function tarp(L) {
+  const K = kit(), n = [3, 6, 11][L], m = [2, 5, 9][L], X = 1.4, Z = 1.1, tire = w(.05);
+  const at = (i, j) => {
+    const a = 2 * i / n - 1, b = 2 * j / m - 1, r = Math.max(Math.abs(a + .12), Math.abs(b * 1.05)), q = Math.min(1, Math.max(0, (.68 - r) / .34)), pile = q * q * (3 - 2 * q);
+    const e = 1 + .03 * Math.sin(a * 9 + b * 7), k = .5 + .5 * Math.sin(a * 6.3 + 1.7 * b) * Math.cos(b * 5.1 - a * 2.2);
+    return [a * X * e, .02 + .045 * k * (pile < .1) + pile * (.42 + .2 * k + .12 * a), b * Z * e];
+  };
+  const tone = (i, j) => w(.82 + .24 * noise(i * 7, j * 3)), slope = (i, j) => { // 부드러운 천: 이웃 점으로 잰 법선
+    const a = at(i - .5, j), b = at(i + .5, j), c = at(i, j - .5), d = at(i, j + .5), x = -(b[1] - a[1]) / (b[0] - a[0]), z = -(d[1] - c[1]) / (d[2] - c[2]), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l];
+  };
+  const tri = (...q) => { const c = q.map(v => tone(...v)), m = q.map(v => slope(...v)); K.poly(q.map(v => at(...v)), each(v => c[v]), each(v => m[v])); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { tri([i, j], [i, j + 1], [i + 1, j + 1]); tri([i, j], [i + 1, j + 1], [i + 1, j]); }
+  for (const [x, z] of [[-1.12, -.86], [1.14, -.8], [1.1, .84], [-1.16, .8], [.1, .92], [-.1, -.95]].slice(0, L ? 6 : 4)) {
+    const k = [6, 8, 14][L];
+    K.lathe(x, z, L ? [[.25, .03], [.27, .1], [.24, .17], [.15, .17], [.14, .05]] : [[.26, .03], [.24, .17], [0, .17]], k, L ? [tire, tire, w(.07), w(.012)] : tire);
+  }
+  return K.done();
+}

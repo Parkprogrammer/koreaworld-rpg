@@ -4,7 +4,7 @@
 //  3. 워커 물탱크,옥탑방 충돌체, rooftop-props 화분,대야,평상, 옥상 살림 항목끼리 겹침 0건
 //  4. 결정론: 두 번 돌린 결과 같음
 //  4b. 파라펫 두겁(t 8): 파라펫 변마다 하나, 벽 밖으로 나오고 안쪽 끝까지 덮음
-//  5. 지오메트리 13개 삼각형 수 상한, 런타임 층: 메시 13개, 반경 안 배치 수 = 메시 인스턴스 합, dispose 후 장면 비움
+//  5. 지오메트리 15개 삼각형 수 상한, 런타임 층: 메시 15개, 반경 안 배치 수 = 메시 인스턴스 합, dispose 후 장면 비움
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -38,14 +38,15 @@ const sp = await import('../src/street-props.js');
 const rl = await import('../src/roof-life.js');
 const rp = await import('../src/rooftop-props.js');
 const H = () => 0; // 워커도 DEM 없이 지반 0으로 빌드
-const R = it => it.t === 0 ? it.s[0] / 2 : it.t === 1 ? Math.min(it.s[0], it.s[2]) / 2 : it.t === 2 ? 0.5 : it.t === 3 ? 0.35 : it.t === 5 ? it.s[0] / 2 : it.t === 9 ? it.s[2] / 2 : it.t === 11 ? 0.6 : 0;
+let hillSheets = 0, hillTarps = 0;
+const R = it => it.t === 0 ? it.s[0] / 2 : it.t === 1 ? Math.min(it.s[0], it.s[2]) / 2 : it.t === 2 ? 0.5 : it.t === 3 ? 0.35 : it.t === 5 ? it.s[0] / 2 : it.t === 9 ? it.s[2] / 2 : it.t === 11 ? 0.6 : it.t === 14 ? 1.1 : 0;
 const distPoly = (x, z, P) => {
   if (sp.pip(x, z, P)) return 0;
   let d = Infinity;
   for (let i = 0, n = P.length >> 1; i < n; i++) { const j = (i + 1) % n; d = Math.min(d, sp.segD(x, z, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1])); }
   return d;
 };
-const total = Array(13).fill(0), stats = {};
+const total = Array(15).fill(0), stats = {};
 let bad = 0, outside = 0, wrongY = 0, ovParts = 0, ovSelf = 0, ovPots = 0, ms = 0;
 for (const c of built) {
   const coll = new ChunkCollider();
@@ -56,7 +57,7 @@ for (const c of built) {
   const all = rl.placeRoofLife(ctx), out = all.filter(it => it.t !== 8 && it.t !== 12), prails = all.filter(it => it.t === 12), caps = all.filter(it => it.t === 8);
   ms += performance.now() - t0;
   assert.deepEqual(rl.placeRoofLife(ctx), all, `${c.tx},${c.tz}: deterministic`);
-  const n = Array(13).fill(0);
+  const n = Array(15).fill(0);
   const owners = c.coll.filter(b => b.pts?.length >= 6 && !b.tank && !b.ledge && !b.in);
   const parts = c.coll.filter(b => b.bx !== undefined && !b.in && b.pts?.length >= 6);
   const room = out.filter(it => it.t === 9), lids = out.filter(it => it.t === 10);
@@ -70,6 +71,8 @@ for (const c of built) {
   for (const it of out) {
     n[it.t]++;
     if (it.t === 10) continue;
+    if (it.t === 13) assert.ok(owners.some(b => b.k === 2 && Math.abs(b.top + 0.03 - it.y) < 0.24 && it.x > b.x0 && it.x < b.x1 && it.z > b.z0 && it.z < b.z1), 'a sheet roof covers a low house');
+    if (it.t === 13) continue;
     if (![it.x, it.y, it.z, it.yaw, ...(it.s || [])].every(Number.isFinite)) bad++;
     const own = owners.filter(b => sp.pip(it.x, it.z, b.pts));
     if (!own.length) outside++;
@@ -98,12 +101,20 @@ for (const c of built) {
     assert.ok(caps.some(k => { const a = Math.abs((it.x - k.x) * nz - (it.z - k.z) * nx); return Math.abs(Math.cos(k.yaw - it.yaw) - 1) < 1e-6 && Math.abs((it.x - k.x) * nx + (it.z - k.z) * nz) < 0.01 && a + it.s[0] / 2 < k.s[0] / 2 && Math.abs(it.y - k.y - 0.14) < 0.01; }), 'a pipe rail stands on its coping');
     assert.ok(it.s[0] <= 4 && it.s[1] >= 0.34 && it.s[1] <= 0.56, 'rail span and height');
   }
+  // 강판 지붕 집엔 다른 옥상 살림이 없다. 비탈에서는 훨씬 많다(둘레 지반만 기울이고 건물 높이는 그대로)
+  const sheets = out.filter(it => it.t === 13);
+  for (const it of sheets) { const own = owners.filter(b => sp.pip(it.x, it.z, b.pts) && Math.abs(b.top + 0.03 - it.y) < 0.24); assert.ok(!out.some(q => q.t !== 13 && own.some(b => sp.pip(q.x, q.z, b.pts) && Math.abs(q.y - b.top) < 1e-6)), 'nothing else stands on a sheet roof'); }
+  const flat = new Set(c.coll.filter(b => b.pts).flatMap(b => { const [cx, cz, , n] = sp.ring(b.pts, H); return [cx + ',' + cz, ...Array.from({ length: n }, (_, i) => b.pts[i * 2] + ',' + b.pts[i * 2 + 1])]; }));
+  const slope = rl.placeRoofLife({ ...ctx, H: (x, z) => flat.has(x + ',' + z) ? 0 : 5 * Math.sin(x * 12.9 + z * 7.7) });
+  hillSheets += slope.filter(it => it.t === 13).length; hillTarps += slope.filter(it => it.t === 14).length;
+  assert.equal(rl.placeRoofLife({ ...ctx, kr: true }).filter(it => it.t > 12).length, 0, 'other regions keep their own steel roofs');
   n[12] = prails.length;
   n[8] = caps.length;
   n.forEach((v, i) => { total[i] += v; });
   stats[`c_${c.tx}_${c.tz}`] = n.join('/');
 }
 assert.equal(bad, 0, 'finite items');
+assert.ok(hillSheets > total[13] * 1.5 && hillTarps > total[14], `hill quarters carry more sheet roofs and tarpaulins ${hillSheets} ${hillTarps}`);
 assert.ok(total.every(v => v > 0), `every item type placed: ${total.join('/')}`);
 assert.equal(outside, 0, 'items inside a building footprint');
 assert.equal(wrongY, 0, 'items rest on roof or penthouse top');
@@ -113,7 +124,7 @@ assert.equal(ovPots, 0, 'no overlap with rooftop-props pots, tubs, benches');
 
 // 지오메트리
 const G = rl.buildRoofGeometries();
-assert.equal(G.length, 13);
+assert.equal(G.length, 15);
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
 assert.ok(tris.every(t => t > 0 && t <= 1000), `triangles per item ${tris.join('/')}`);
 assert.ok(G.every(g => [...g.attributes.position.array].every(Number.isFinite) && g.attributes.color), 'finite positions with vertex colours');
@@ -128,7 +139,7 @@ const layer = rl.createRoofLife({ scene, streamer, coll, isLowSpec: () => false,
 const p = { x: 250, y: 0, z: 250 };
 for (let f = 0; f < 3000 && !layer.items.length; f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
 const meshes = layer.meshes;
-assert.equal(scene.children.filter(m => m.isInstancedMesh).length, 13, 'one InstancedMesh per item type');
+assert.equal(scene.children.filter(m => m.isInstancedMesh).length, 15, 'one InstancedMesh per item type');
 assert.ok(meshes.every(m => scene.children.includes(m)), 'type-ordered meshes are in the scene');
 const counts = meshes.map(m => m.count);
 assert.ok(layer.items.length > 0, 'runtime layer places items');
