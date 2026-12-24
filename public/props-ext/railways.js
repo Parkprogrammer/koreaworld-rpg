@@ -319,7 +319,10 @@ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=c+vec2(i,j),h=fract(sin(vec2(d
 lump=clamp(dot(lean,vec2(1.6)),-.35,.35)-.55*smoothstep(.2,.75,a);}
 float mott=railMott(vR*1.3),mid=1.-smoothstep(.03,.12,px);
 if(mid>.01)mott=mix(mott,.5*mott+.5*railMott(vR*vec2(8.,8.)),mid);
-float n=fract(sin(floor(vR.x/.6)*12.9898)*43758.5453),stone=(1.+(.24+.28*mid)*(mott-.5))*mix(1.,.72+.75*tone+lump,near);
+// 돌 하나하나가 사라지는 거리부터는 같은 크기의 거친 알갱이가 이어받아, 자갈이 선 하나를 두고 매끈해지지 않는다
+float grit=0.,fine=(1.-near)*(1.-smoothstep(.03,.1,px)),coarse=(1.-near)*(1.-smoothstep(.06,.3,px));
+if(coarse>.01)grit=coarse*.45*(railMott(vR.yx*9.+3.)-.5)+(fine>.01?fine*.6*(railMott(vR*23.+7.)-.5):0.);
+float n=fract(sin(floor(vR.x/.6)*12.9898)*43758.5453),stone=(1.+(.24+.28*mid)*(mott-.5))*mix(1.,.72+.75*tone+lump,near)*(1.+grit);
 // 침목 가장자리와 끝에는 돌이 조금 올라와 있고, 윗면은 먼지와 녹으로 얼룩진다
 sl*=1.-near*step(.5,tone)*max(smoothstep(.12,.19,abs(fu-.2)),smoothstep(1.15,1.3,abs(vR.y)));
 diffuseColor.rgb=mix(diffuseColor.rgb*stone,vec3(.27,.255,.23)*(.86+.28*n*(1.-aw))*(.9+.2*mott),sl);
@@ -330,7 +333,7 @@ else if(vR.y>999.) finishShed(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadiance);`);
   };
-  mat.customProgramCacheKey = () => 'railways-v12';
+  mat.customProgramCacheKey = () => 'railways-v13';
   const mgeo = mastGeo(THREE), mmat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .15, roughness: .65, side: THREE.DoubleSide });
   const lmat = new THREE.LineBasicMaterial({ color: 0x2c2f33 });
   const sgeo = sleeperGeo(THREE), smat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...C_SL), roughness: .95, metalness: 0 });
