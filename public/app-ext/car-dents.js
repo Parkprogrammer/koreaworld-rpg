@@ -86,11 +86,12 @@ const touches = (list, x, z, slack) => list.some(k => {
 
 const SCREEN = 13, CELL = [0, .075, .12]; // 앞유리에 금이 가는 빠르기(m/s), 갈라진 조각의 가장 긴 변(m)
 const noise = (a, b, c) => { const v = sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - floor(v); };
+// 유리 표시가 없는 소형 트럭의 차체와, 표시 자리(aCoat)가 아예 없는 그 문과 앞유리는 색으로 안다(빨강이 초록의 절반인 어두운 청록, src/fleet/exterior.js)
+const glassOf = ({ attributes: { position: p, aCoat: K, color: C } }, ay) => i => { const k = K ? K.getX(i) : 0; if (k) return k === 2; const g = C.getY(i), q = C.getX(i); return g > .004 && g < .17 && abs(g - C.getZ(i)) < .0006 && q > g * .4 && q < g * .64 && p.getY(i) + ay > .9; };
 /** 깨질 유리의 정점 표시. 1 옆과 뒤(강화 유리), 2 앞유리. 한 장이 통째로 깨진다. 깨질 것이 없으면 null */
 export function brokenPanes(geo, list, [ax, ay, az] = [0, 0, 0]) {
-  const { position: p, normal: N, aCoat: K, color: C } = geo.attributes; if (!K || !N || !C) return null;
-  // 유리 표시가 없는 소형 트럭은 색으로 안다(빨강이 초록의 절반인 어두운 청록, src/fleet/exterior.js)
-  const isGlass = i => { const k = K.getX(i); if (k) return k === 2; const g = C.getY(i), q = C.getX(i); return g > .004 && g < .17 && abs(g - C.getZ(i)) < .0006 && q > g * .4 && q < g * .64 && p.getY(i) + ay > .9; };
+  const { position: p, normal: N, color: C } = geo.attributes; if (!N || !C) return null;
+  const isGlass = glassOf(geo, ay);
   const front = list.some(k => k.oz > .9 && k.v >= SCREEN), n = p.count; let any = false;
   const seed = new Uint8Array(n); // 깨지기 시작하는 정점
   for (let i = 0; i < n; i++) {
@@ -191,7 +192,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
       if (n === room) wider();
       const m = n++; near[m] = 1;
       for (let k = 0; k < data.length; k++) for (let w = data[k], j = 0, s = size[k]; j < s; j++) w[m * s + j] = w[i * s + j];
-      const w = data[ci], j = m * size[ci]; w[j] = tone * .93; w[j + 1] = tone; w[j + 2] = tone * .98; data[ki][m * 4] = 0;
+      const w = data[ci], j = m * size[ci]; w[j] = tone * .93; w[j + 1] = tone; w[j + 2] = tone * .98; if (ki >= 0) data[ki][m * 4] = 0;
       return m;
     };
     const lines = new Set(), end = index.length;
@@ -229,7 +230,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
 
 // 정점을 옮기고, 옮긴 정도의 기울기로 면의 방향을 다시 잡는다(빛이 주름을 따라 꺾인다)
 function bend(g, list, [ax, ay, az], near, high, scuff) {
-  const p = g.attributes.position.array, N = g.attributes.normal?.array, C = g.attributes.color?.array, K = g.attributes.aCoat?.array, e = .012;
+  const p = g.attributes.position.array, N = g.attributes.normal?.array, C = g.attributes.color?.array, K = g.attributes.aCoat?.array, e = .012, pane = C && !K ? glassOf(g, ay) : null;
   for (let i = 0; i < p.length; i += 3) {
     if (!near[i / 3]) continue;
     const x = p[i] + ax, y = p[i + 1] + ay, z = p[i + 2] + az;
@@ -253,6 +254,7 @@ function bend(g, list, [ax, ay, az], near, high, scuff) {
     press(list, x + vx * e, y + vy * e, z + vz * e, high); const d = out[0] - X, f = out[1] - Y, h = out[2] - Z;
     const rx = b * h - c * f, ry = c * d - a * h, rz = a * f - b * d, l = hypot(rx, ry, rz);
     if (l > 1e-9) { N[i] = rx / l; N[i + 1] = ry / l; N[i + 2] = rz / l; }
+    if (pane?.(i / 3)) { const q = min(.012, hypot(X - x, Y - y, Z - z)); p[i] += N[i] * q; p[i + 1] += N[i + 1] * q; p[i + 2] += N[i + 2] * q; } // 트럭 문의 유리는 바로 뒤에 판이 있어, 주름진 판이 뚫고 나오지 않게 띄운다
     if (g.attributes.uv) { p[i] += N[i] * .006; p[i + 1] += N[i + 1] * .006; p[i + 2] += N[i + 2] * .006; } // 문에 붙은 글자는 주름에 묻히지 않게 조금 띄운다
   }
 }
