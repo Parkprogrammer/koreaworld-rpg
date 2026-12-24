@@ -406,6 +406,8 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
   [/^public\/(?:traffic-ext\/(?:after-crash|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/casualties\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
+  // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
+  [/^(?:public\/(?:traffic-ext\/(?:air-(?:rules|ambulance|craft)|ambulance|emergency-crew|dispatch)\.js|craft\/heli-(?:medic|119)\.bin|data\/bases\/heli\.json)$|data\/bases\/heli\/)/, ['air-ambulance']],
   // 접촉사고 처리와 뺑소니 신고
   [/^public\/(?:traffic-ext\/(?:accident|car-door|emergency-crew|dispatch|impacts)\.js|god\/visit\.js|npc\/citizen-double\.js|data\/traffic-parts\.json)$/, ['accident']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody|patrol-cabin|pursuit|police-foot)|life\/(?:carried|stay-room|custody-room))\.js$/, ['police-custody']],
