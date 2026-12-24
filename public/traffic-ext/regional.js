@@ -198,7 +198,8 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // for equally close stops on overlapping carriageways.
 // e1: only edges below this id. st.tx, st.tz: the way the road runs at the stop, when known (a stop between two carriageways, or on a
 // two-way street, belongs to the edge going that way). extra(e): metres added to the distance of a road less likely to carry buses,
-// Infinity for one no bus can use. wide: metres to search, for a terminal set back from the road.
+// Infinity for one no bus can use. st.free: take the stop on either side of the line (a median stop, or a wide road), but only on a road
+// running within 60 degrees of tx, tz. wide: metres to search, for a terminal set back from the road.
 export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = extra ? Infinity : 400, bs;
@@ -216,7 +217,7 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
         if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
-        if ((z-P[j+1])*dx <= (x-P[j])*dz) continue;
+        if (st.free ? dx*st.tx + dz*st.tz < .5*Mhypot(dx,dz) : (z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
         if (!(p[3]<radius*radius)) continue;
         const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];

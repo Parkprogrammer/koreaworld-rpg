@@ -143,12 +143,18 @@ export function createBusService({ origin, get }) {
     };
     // 많은 노선이 서는 정류장부터 길에 붙인다. 한 길에는 정류장이 하나라 가까운 둘은 하나로 합친다
     const use = new Map(), key = s => round(s.x) + ',' + round(s.z), at = new Map();
-    for (const r of near) for (const s of r.stops) if (abs(s.x - x) < reach && abs(s.z - z) < reach) { const k = key(s), u = use.get(k); u ? u.n++ : use.set(k, { s, n: 1 }); }
+    for (const r of near) r.stops.forEach((s, i, S) => { if (abs(s.x - x) < reach && abs(s.z - z) < reach) { const k = key(s), u = use.get(k); u ? u.n++ : use.set(k, { s, n: 1, by: [S[i - 1] || s, S[i + 1] || s] }); } });
     const through = yield* throughRoads(graph, lo, hi), extra = e => through.size && !through.has(e.u) | !through.has(e.v) ? Infinity : e.c >= 4 ? SIDE : 0;
     const ends = new Set(near.flatMap(r => [r.stops[0], r.stops.at(-1)])); let work = 0;
-    for (const [k, { s }] of [...use].sort((a, b) => b[1].n - a[1].n)) {
+    // 가운데 차로 정류장과 넓은 길의 정류장은 길 어느 쪽인지로는 못 붙인다. 앞뒤 정류장이 놓인 쪽을 가는 방향으로 본다(추정)
+    const median = (s, [p, q]) => {
+      const X = q.x - p.x, Z = q.z - p.z, l = hypot(X, Z); if (l < 50) return null;
+      const m = snapStop({ x: s.x, z: s.z, tx: X / l, tz: Z / l, free: true }, edges, edgeBuckets, lo, hi, extra, 26);
+      return m && (!(m[0].stopS > 0) || abs(m[0].stopS - m[1]) < 150) ? m : null;
+    };
+    for (const [k, { s, by }] of [...use].sort((a, b) => b[1].n - a[1].n)) {
       if (!(++work % 12)) yield;
-      const m = snapStop(s, edges, edgeBuckets, lo, hi, extra) || (/터미널|정류소|차고지|환승|역|종점/.test(s.name) || ends.has(s)) && snapStop({ ...s, tx: 0, tz: 0 }, edges, edgeBuckets, lo, hi, extra, YARD); if (!m) continue;
+      const m = snapStop(s, edges, edgeBuckets, lo, hi, extra) || (/터미널|정류소|차고지|환승|역|종점/.test(s.name) || ends.has(s)) && snapStop({ ...s, tx: 0, tz: 0 }, edges, edgeBuckets, lo, hi, extra, YARD) || median(s, by); if (!m) continue;
       const e = m[0];
       if (!(e.stopS > 0)) { e.stopS = max(min(18, e.L / 2), min(e.L - 7, m[1])); e.sn = s.name; }
       at.set(k, [e, e.stopS]);
@@ -303,6 +309,7 @@ export function createBusService({ origin, get }) {
     }
     return null;
   }
+  let seen = {};
   return {
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
@@ -323,6 +330,8 @@ export function createBusService({ origin, get }) {
     /** 탄 버스가 앞으로 설 정류장 [{ name, d }]. 길이 아직 안 온 먼 정류장은 노선 자료의 거리로. 시간표 버스가 아니면 null */
     ahead(a) {
       const q = runs.get(a); if (!q || a.spawnN !== q.n) return null;
+      // 화면 여러 곳이 한 프레임에 스무 번쯤 묻는다: 버스가 그대로면 앞의 답을 다시 준다
+      if (seen.a === a && seen.e === a.edge && seen.s === a.motion[0] && seen.p === passes && seen.d === q.d) return seen.out;
       const p = passes[a.krt], k = p ? p.seq.indexOf(a.edge, max(0, a.kri ?? 0)) : -1, S = (p?.r || q.r)?.stops || [], out = [];
       const add = (s, d) => { if (d > 2 && out.at(-1)?.name !== s.name) out.push({ name: s.name, d: round(d) }); };
       let from = null; // [노선 거리, 거기까지 남은 길]
@@ -330,6 +339,7 @@ export function createBusService({ origin, get }) {
       else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
       else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
       for (const s of S) if (s.i > from[2]) add(s, from[1] + s.d - from[0]);
+      seen = { a, e: a.edge, s: a.motion[0], p: passes, d: q.d, out };
       return out;
     },
     /** 회전 차로에 못 들어갔어도 노선대로 도나: 차로를 옮길 틈이 없는 짧은 길이거나, 이미 한 번 돌아온 버스(예전에는 같은 자리를 끝없이 돌았다) */
