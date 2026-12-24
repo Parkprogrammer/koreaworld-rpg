@@ -108,12 +108,15 @@ for (const [ck, meta] of Object.entries(manifest.chunks)) {
   const buf = fs.readFileSync(path.join(DIR, meta.file));
   chunks.set(ck, { ck, meta, dec: decodeChunk(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)) });
 }
-const G = 50, gk = (i, j) => i * 100003 + j, bGrid = new Map(), rGrid = new Map(), laneGrid = new Map(), hidGrid = new Map();
+const WALK = 3.2; // metres of pavement kept free beside main roads
+const G = 50, gk = (i, j) => i * 100003 + j, bGrid = new Map(), rGrid = new Map(), laneGrid = new Map(), walkGrid = new Map(), hidGrid = new Map();
 const put = (grid, b, rec) => { for (let i = Math.floor(b.x0 / G); i <= Math.floor(b.x1 / G); i++) for (let j = Math.floor(b.z0 / G); j <= Math.floor(b.z1 / G); j++) (grid.get(gk(i, j)) || grid.set(gk(i, j), []).get(gk(i, j))).push(rec); };
 const query = (grid, b) => { const s = new Set(); for (let i = Math.floor(b.x0 / G); i <= Math.floor(b.x1 / G); i++) for (let j = Math.floor(b.z0 / G); j <= Math.floor(b.z1 / G); j++) for (const r of grid.get(gk(i, j)) || []) s.add(r); return [...s]; };
 for (const c of chunks.values()) {
   if (LANE_SRC) {
     for (const b of c.dec.buildings) if (isHiddenFootprint(b.pts)) put(hidGrid, { x0: b.pts[0], x1: b.pts[0], z0: b.pts[1], z1: b.pts[1] }, [b.pts[0], b.pts[1]]);
+    // roads up to class 3 have pavements, which the city builder breaks off in front of a house that stands on them
+    for (const r of c.dec.roads) if (r.c >= 1 && r.c <= 3) for (let k = 0; k + 3 < r.pts.length; k += 2) { const [ax, az, bx, bz] = r.pts.slice(k, k + 4), e = r.w / 2 + WALK; put(walkGrid, { x0: Math.min(ax, bx) - e, x1: Math.max(ax, bx) + e, z0: Math.min(az, bz) - e, z1: Math.max(az, bz) + e }, [ax, az, bx, bz, e]); }
     for (const r of c.dec.roads) if (!isAuditedRoad(r)) for (let k = 0; k + 3 < r.pts.length; k += 2) { const [ax, az, bx, bz] = r.pts.slice(k, k + 4); const e = r.w / 2 + 1; put(laneGrid, { x0: Math.min(ax, bx) - e, x1: Math.max(ax, bx) + e, z0: Math.min(az, bz) - e, z1: Math.max(az, bz) + e }, [ax, az, bx, bz, r.w / 2 + .2]); }
   }
   for (const b of c.dec.buildings) { if (isHiddenFootprint(b.pts) || area(b.pts) < 1) continue; const bb = bbox(b.pts); put(bGrid, bb, { P: b.pts, ...bb, A: area(b.pts), h: b.h, k: b.k, flags: b.flags }); }
@@ -325,6 +328,14 @@ if (LANE_SRC) {
     }
     return P;
   };
+  const onPavement = P => query(walkGrid, bbox(P)).some(([ax, az, bx, bz, half]) => {
+    const L = Math.hypot(bx - ax, bz - az); if (L < .3) return false;
+    const ux = (bx - ax) / L, uz = (bz - az) / L;
+    const on = [[ax, az, ux, uz, 0], [bx, bz, -ux, -uz, 0], [ax, az, -uz, ux, -half], [ax, az, uz, -ux, -half]].reduce((Q, [x, z, nx, nz, d]) => Q.length < 6 ? [] : clipHalf(Q, x, z, nx, nz, d), P);
+    return on.length >= 6 && area(on) > .5;
+  });
+  // the builder drops the pavement of a whole street (977 m²) for this one small house near 37.569,127.0046
+  const breaksStreet = (x, z) => Math.hypot(x - 2322, z + 315) < 4;
   // food carts and stalls of the market streets, and the street furniture set by hand, stay where people know them
   const stalls = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-markets.json'), 'utf8')).flatMap(m => [...m.all || [], ...(m.all ? [] : [m.a, m.m, m.s].flat().map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]))]);
   for (const site of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-community-props.json'), 'utf8'))) for (const v of Object.values(site)) if (Array.isArray(v)) for (const e of v) if (Array.isArray(e) && e[0] > 33 && e[1] > 124) stalls.push([(e[1] - O.lon) * O.kx, (O.lat - e[0]) * O.kz]);
@@ -337,6 +348,8 @@ if (LANE_SRC) {
     const cut = trim(fitPolygon(o.P)); if (!cut) { no('covered'); continue; }
     if (through(cut, bbox(cut))) { no('laneThrough'); continue; }
     const P = clearLane(cut); if (!P) { no('onLane'); continue; }
+    if (onPavement(P)) { no('onPavement'); continue; }
+    if (breaksStreet(bbox(P).cx, bbox(P).cz)) { no('breaksStreet'); continue; }
     if (onStall(P, bbox(P))) { no('foodStall'); continue; }
     const bb = bbox(P), A = area(P), xs = bb.x1 - bb.x0, zs = bb.z1 - bb.z0;
     if (HANOK_MASK[`${Math.floor(bb.cx / 500)},${Math.floor(bb.cz / 500)}`]) continue;

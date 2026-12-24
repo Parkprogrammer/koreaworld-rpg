@@ -44,6 +44,9 @@ const clearedPavement = 186;
 // A street that widens step by step keeps its pavement: four more cross sections
 // in (-2,2) and seven in (-1,2).
 const taperPavement = 4 * 6, taperPavementEast = 7 * 6;
+// Two houses found missing in Namchang-dong (x -57, z 1070 and 1081) stand at the edge of a
+// 4.3 m alley, so nine cross sections of its pavement end in front of them.
+const alleyHouses = -9 * 6;
 
 // One corner of a 2.6 m pedestrian path in chunk (-2,2) touches the
 // affected triangles. The carriageways and their index buffers must match.
@@ -55,7 +58,7 @@ function compareRoads(old, now, tx) {
   // Count the drivable surface separately from the estimated crossing
   // panels. Two bends and a split-level arm used to get a panel each.
   const panels=b.detail.reduce((n,d)=>n+(d===2),0);
-  assert.equal(b.pos.length/3-panels,tx===-2 ? 16082 + balconyPavement + clearedPavement + taperPavement : 25843 + taperPavementEast);
+  assert.equal(b.pos.length/3-panels,tx===-2 ? 16082 + balconyPavement + clearedPavement + taperPavement : 25843 + taperPavementEast + alleyHouses);
   assert.equal(panels,tx===-2 ? 420 : 648);
   if (tx === -2) {
     // Check the outer edge at both ends and in the middle. Extra geometry
