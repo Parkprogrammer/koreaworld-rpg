@@ -5,13 +5,13 @@
 import { wear } from './vehicle-wear.js';
 
 const { hypot, max, min } = Math;
-const SEE = 380, CALL = 3, NEXT = 32, REACH = 55, TRIES = 14;          // 플레이어 둘레 m, 신고까지 초, 이어서 끄는 거리, 호스가 닿는 거리, 길을 찾아보는 횟수
+const SEE = 380, CALL = 3, NEXT = 32, REACH = 55, LONG = 95, TRIES = 14;          // 플레이어 둘레 m, 신고까지 초, 이어서 끄는 거리, 호스가 닿는 거리, 소방차가 불 앞까지 못 들어갈 때 호스를 이어 가는 거리, 길을 찾아보는 횟수
 /** 물이 닿는 동안 불을 다 끄는 데 드는 초: 승용차 20, 버스 34, 여객기 90까지 (추정) */
 export const secondsFor = length => min(90, max(9, 12 + 1.9 * length));
 
 export function createService(ctx) {
   const { toast, dispatch, G } = ctx, given = new Map(), held = new Map();          // given: 갈 수 없는 불 → 다시 물어볼 시각
-  let run = null, F = null, crew = null, crewP = null, wait = 0, seen = new Map(), told = false, gush = 0, closed = false;
+  let run = null, F = null, crew = null, crewP = null, wait = 0, seen = new Map(), told = false, named = false, gush = 0, closed = false;
   const stats = { called: 0, out: 0, failed: 0, water: 0 };
   const say = s => toast?.(s);
 
@@ -27,19 +27,18 @@ export function createService(ctx) {
   const engine = r => { const m = r.ag.motion; return { x: m[4], y: m[5], z: m[6], fx: m[7], fz: m[8], length: r.ag.len, width: r.ag.wid }; };
 
   function send(f, now) {
-    const r = dispatch.call({ kind: 'firetruck', x: f.x, z: f.z, y: f.y, along: 15 + f.length / 2, min: 11 + f.length / 2, onStop: arrived, onEnd: ended });
+    const r = dispatch.call({ kind: 'firetruck', x: f.x, z: f.z, y: f.y, along: 15 + f.length / 2, min: 11 + f.length / 2, wide: LONG - 5, onStop: arrived, onEnd: ended });
     if (!r) {
       const g = given.get(f.id) || { n: 0 }; g.at = now + 3; if (dispatch.why !== 'busy') g.n++;
       if (g.n > TRIES) { g.at = now + 60; g.n = TRIES - 3; f.tend(false); stats.failed++; } else f.tend(true);          // 올 수 있을지 묻는 동안은 불이 저절로 꺼지지 않는다
       given.set(f.id, g); return;
     }
-    run = r; F = f; f.tend(true); stats.called++; told = false; given.delete(f.id); load();
-    say('🚒 119에 화재 신고가 들어가 소방차가 출동했습니다');
+    run = r; F = f; f.tend(true); stats.called++; told = named = false; given.delete(f.id); load();
   }
   function arrived(r) {
     if (r !== run) return;
     const e = engine(r);
-    if (!F || !crew || hypot(F.x - e.x, F.z - e.z) > REACH || !crew.deploy(e, F, wind())) { r.release(); }
+    if (!F || !crew || hypot(F.x - e.x, F.z - e.z) > LONG || !crew.deploy(e, F, wind())) { r.release(); }
   }
   function ended(r, why) {
     if (r !== run) return;
@@ -70,6 +69,7 @@ export function createService(ctx) {
     const f = F && L.find(x => x.id === F.id); if (f) F = f;
     if (run.state === 'drive') {
       if (!f) { run.release({ siren: false }); return; }          // 치워졌거나 저절로 꺼졌다
+      if (!named && !run.job && run.plan) { named = true; say(run.base ? `🚒 119에 화재 신고가 들어가 ${run.base.name}에서 소방차가 출동했습니다` : '🚒 119에 화재 신고가 들어가 소방차가 출동했습니다'); }          // 갈 길이 정해져야 어느 소방서인지 안다
       f.tend(true); run.aim(f.x, f.z); if (crew && run.left < 160) crew.recruit(run.ag.slot + '-' + stats.called);
       return;
     }
