@@ -27,8 +27,8 @@ export function createFlightFeel(THREE, craftFx) {
   const cue = (...a) => globalThis.__koopSfx?.cue?.(...a);
   const buzz = ms => { try { if (globalThis.document?.body?.classList.contains('mb-touch')) globalThis.navigator?.vibrate?.(ms); } catch {} };
 
-  // 거리 사람들에게 알림: 센 착지, 낮고 빠른 통과
-  const tell = (kind, P, power, speed, h) => { try { globalThis.dispatchEvent?.(new CustomEvent('koop:flight', { detail: { kind, x: P.x, y: P.y, z: P.z, power, speed, h } })); } catch {} };
+  // 거리 사람들에게 알림(public/npc/street-events.js, 있을 때만): 센 착지, 낮고 빠른 통과, 충격파. y는 발밑 땅의 높이
+  const tell = (kind, P, power, v, h) => { if (power >= .1) try { globalThis.__koopStreetEvents?.post?.(kind, P.x, P.z, { y: P.y - h, power, vx: v?.x || 0, vz: v?.z || 0, who: 'suit' }); } catch {} };
 
   return {
     tell,
@@ -72,7 +72,7 @@ export function createFlightFeel(THREE, craftFx) {
       if (f.wet) { if (f.skim != null) craftFx?.skim?.(P, f.skim, f.h, v, dt); }
       else if (f.h < 9) craftFx?.wash?.(P, P.y - f.h, f.thrust * (1 - f.h / 9), hv, v, dt);
       craftFx?.tips?.(P, v, f, dt);
-      if (hv > 40 && f.h < 30 && t - past > .5) { past = t; tell('pass', P, clamp(hv / 200), s, f.h); }
+      if (hv > 25 && f.h < 40 && t - past > .4) { past = t; tell('pass', P, clamp((40 - f.h) / 35) * clamp(hv / 60), v, f.h); }
       kick = max(0, kick - dt * 2.2);
       sway = clamp(wind / 12) * clamp(f.h / 30, .15, 1) * (1 - clamp(s / 30));
       return told;
@@ -86,7 +86,7 @@ export function createFlightFeel(THREE, craftFx) {
       if (hard > 0) {
         // 세게: 한 무릎을 꿇고 받아 낸다. 먼지가 둘레로 밀려나고 화면이 눌린다
         craftFx?.thump?.(P, P.y, 1 + hard, false); cue(hard > .5 ? 'crash_big' : 'crash_small', .35 + .5 * hard, undefined, undefined, { own: true });
-        kick = max(kick, .45 + .55 * hard); buzz(30 + 40 * hard | 0); tell('land', P, hard, f.touch, 0);
+        kick = max(kick, .45 + .55 * hard); buzz(30 + 40 * hard | 0); tell('land', P, max(.25, hard), null, 0);
         down = held0 = .55 + .45 * hard; return down;
       }
       return 0;
