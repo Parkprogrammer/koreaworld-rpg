@@ -352,6 +352,7 @@ export async function build(site) {
     farBlock(box4(polar(20,31.5),polar(110,1),16,3),TOP,red), farBlock(box4([0,0],[1,0],20.5,20.5),WALL,red), farBlock(box4([0,0],E,17,17),28,0x87967f),
     farBlock(box4(at(LEN/2,-9),E,LEN/2,9),HEAD,red),
     ...[-4.6,4.6].map(l=>farBlock(box4(at(LEN/2+l,54),E,.55,2),36,0xc4c4be)),
+    farBlock(box4(at(LEN/2,-1.6),E,.4,.32),46,0xdedfd9,HEAD-1),
   ];
   return {asset,coll,far};
 }

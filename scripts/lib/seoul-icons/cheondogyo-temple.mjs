@@ -68,7 +68,7 @@ export async function build(site) {
   for(let n=0;n<2;n++)cell('brick'+n,0,n*197,264,196,(u,v,i,j)=>{
     const row=floor(j/4), t=(i+row%2*6.5)%260, b=floor(t/13), joint=j%4===3||floor(t)%13===0;
     const tone=hash(b+n*40,row), hue=hash(b+90,row+n*7);
-    let day=mix([123,73,57],[135,82,64],tone);
+    let day=mix([119,80,67],[131,90,75],tone);
     if(hue>.94)day=mix(day,[88,54,46],.4);
     if(hue<.05)day=mix(day,[158,102,78],.35);
     if(joint)day=mix(day,[158,130,112],.5);
@@ -548,6 +548,6 @@ export async function build(site) {
     {pts:site.porch,low,h:fix(G+6.5)},...site.blocks.map(pts=>({pts,low,h:fix(G+1.8)})),
   ];
   const cap=(half)=>[[-half,AXIS-half],[half,AXIS-half],[half,AXIS+half],[-half,AXIS+half]].map(p=>plan(...p).map((v,i)=>v-[site.x,site.z][i]));
-  const far=[farBlock(site.front,G+12.2,0x86574a),farBlock(site.hall,G+11.6,0x6d5650),farBlock(site.tower,G+20.4,0x8a5b4c),farBlock(cap(2.2),G+27,0x74564b,G+19)];
+  const far=[farBlock(site.front,G+12.2,0x86574a),farBlock(site.hall,G+11.6,0x6d5650),farBlock(site.tower,G+20.4,0x8a5b4c),farBlock(cap(2.2),G+27,0x74564b,G+19),farBlock(cap(.4),G+34,0x5c5a4e,G+26.5)];
   return {asset,coll,far};
 }

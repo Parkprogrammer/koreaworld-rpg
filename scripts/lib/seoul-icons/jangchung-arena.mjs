@@ -315,6 +315,6 @@ export async function build(site) {
     {pts:arcs(60,110,7,a=>base(a)+.5),low:-4.8,h:9.6},{pts:arcs(110,150,6,a=>base(a)+.2),low:-4.8,h:5},
   ];
   const square=(c,turn)=>[-45,45,135,225].map(b=>polar(b+turn,c));
-  const far=[farBlock(square(35.5,0),13.6,0x7f868b),farBlock(square(35.5,45),13.5,0x7f868b),farBlock(square(27,20),20.5,0x5f656c)];
+  const far=[farBlock(square(35.5,0),13.6,0x7f868b),farBlock(square(35.5,45),13.5,0x7f868b),farBlock(square(27,20),20.5,0x5f656c),farBlock(square(13,20),24.5,0x5f656c,18)];
   return {asset,coll,far};
 }

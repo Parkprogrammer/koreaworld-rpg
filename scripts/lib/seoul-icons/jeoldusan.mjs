@@ -441,6 +441,6 @@ export async function build(site) {
     ...Array.from({length:3},(_,i)=>body(M,boxM(-4.3/3*(i+1),11.6,-4.3/3*i,14),FLOOR[1]-.3,FLOOR[1]+(TOP-FLOOR[1])*(i+1)/3))];
   // Rings of the collision bodies are clockwise too.
   for(const c of coll){let s=0;c.pts.forEach((p,i)=>{const q=c.pts[(i+1)%c.pts.length];s+=p[0]*q[1]-p[1]*q[0];});if(s<0)c.pts.reverse();}
-  const far=[farBlock(map(M,boxM(-1.5,-1.5,LONG+1.5,DEEP+1.5)),16.2,0x8a8b7a),farBlock(map(C,box4(-7.6,-7.6,7.6,7.6)),18.4,0x7d6a5e),farBlock(map(C,box4(5,-9.5,24,2)),17.4,0x7d6a5e),farBlock(map(M,boxM(-5.9,18.75,3.4,20.35)),32,0x8c8a88)];
+  const far=[farBlock(map(M,boxM(-1.5,-1.5,LONG+1.5,DEEP+1.5)),16.2,0x8a8b7a),farBlock(map(C,box4(-7.6,-7.6,7.6,7.6)),18.4,0x7d6a5e),farBlock(map(C,box4(5,-9.5,24,2)),17.4,0x7d6a5e),farBlock(map(M,boxM(-5.9,18.75,3.4,20.35)),33,0x8c8a88)];
   return {asset,coll,far};
 }

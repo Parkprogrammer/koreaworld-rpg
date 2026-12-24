@@ -35,7 +35,7 @@ const outline=y=>{
 
 export function place(heightAt) {
   const [x,z]=AT, base=fix(GROUND-heightAt(x,z));
-  const old=[[-9,-12],[9,-12],[9,1],[-2,11],[-9,11]].map(plan).map(([a,b])=>[fix(a+x),fix(b+z)]);
+  const old=[[-6,-9],[6,-9],[6,3],[-6,3]].map(plan).map(([a,b])=>[fix(a+x),fix(b+z)]);
   return {
     id:'photography-museum',name:'서울시립 사진미술관',english:'Photography Seoul Museum of Art',gu:'도봉구',x,z,h:fix(base+TOP),r:28,
     levels3:{base},

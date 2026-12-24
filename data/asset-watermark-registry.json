@@ -13636,8 +13636,8 @@
     {
       "path": "models/heroes/cheondogyo-temple.glb",
       "watermarkId": "models/heroes/cheondogyo-temple.glb",
-      "sha256": "2d8a9cee325e2d05928970003b0e26af97323cf7694825ccc53542f0219a4656",
-      "bytes": 667176,
+      "sha256": "988d9fb8cc1dbe43ce9d6c8b74ac2b203ee07ea0ca154feb0adad76f4ebda003",
+      "bytes": 667064,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
