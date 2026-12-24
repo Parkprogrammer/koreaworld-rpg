@@ -195,7 +195,9 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     let all, L = [], hi, night = -1, last = [];
     const isNight = () => +(o.streamer.mats?.shop?.emissiveIntensity > 0.8);
     // facade 소품 충돌 영역(편의점 정면 등) 0.5m 안 항목은 숨김
-    const blocked = it => (o.coll.propObstacles || []).some(b => it.x > b.x0 - 0.5 && it.x < b.x1 + 0.5 && it.z > b.z0 - 0.5 && it.z < b.z1 + 0.5);
+    // The collider's 32 m grid (boxes with 8 m to spare) holds every box that can be this near; the whole list, 20 ms a redraw in the
+    // city centre, only without it
+    const blocked = it => (o.coll.nearbyProps?.(it) || o.coll.propObstacles || []).some(b => it.x > b.x0 - 0.5 && it.x < b.x1 + 0.5 && it.z > b.z0 - 0.5 && it.z < b.z1 + 0.5);
     // [gpu-a shots-1213-y 충장로 2, 동성로 2] 게임 시계가 있으면 셔터(t 1, ph 1)는 그 가게가 닫힌 시각에만(public/props/shop-hours.js, 도심 시각), 없으면 예전처럼 밤에
     //   밤 탁자(t 2)는 밤이고 연 시각, 낮 진열대(ph 2)는 낮이고 연 시각. 시계 15분 단위가 바뀌면 다시 그림
     let hb = -1, sb = '';
