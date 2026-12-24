@@ -39,6 +39,11 @@ export function layLots(lotGrid, tx, tz, list = [], roads = [], known, sites = [
   // Modelled landmarks are not in the list of footprints. The plaza round one is taken as paved stone, the courts of palaces, shrines
   // and tombs as sand of weathered granite, and hanok quarters as small blocks. All three are estimates by the kind of place.
   for (const { id, x, z, r, poly } of sites) {
+    // The yards of Namsangol are painted as earth (cover 34), which the shader reads only where the share of sand is above nothing.
+    if (id === 'palace-hanok-namsangol') {
+      for (let q = 0; q < PER * PER; q++) if (Math.hypot(tx * 500 + (q % PER + .5) * LOT_CELL - x, tz * 500 + ((q >> 2) + .5) * LOT_CELL - z) < 230) sand[q] = Math.max(sand[q], .08);
+      continue;
+    }
     const hanok = /-hanok-(?!street|namsangol)/.test(id), old = /^(palace|hanyang|kr)-/.test(id), R = hanok ? 190 : r * (old ? 1 : 1.6);
     if (Math.abs(x - tx * 500 - 250) > R + 250 || Math.abs(z - tz * 500 - 250) > R + 250) continue;
     if (hanok || !old && r >= 40 && r <= 330) {

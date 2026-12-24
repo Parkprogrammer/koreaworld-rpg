@@ -42,8 +42,12 @@ const box = (x, z, [x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
 const CARPARK = [60, 200, -1168, -1040]; // coaches and cars of visitors, entered from Samcheong-ro
 export const within = (x, z) => walls.some(p => inside(p, x, z)) && !box(x, z, CARPARK);
 
-// The pond of Namsangol Hanok Village lies level (an estimate, the survey has slopes under its water) and its banks a little higher.
-const POND = [1375, 1425, 745, 805], WATER = 43.9, BANK = .3;
+// Ponds lie level and their banks a little higher. The survey has slopes under the water of Namsangol Hanok Village, and tree tops 5 m
+// above the street in place of the pond of Deoksugung. Box, height of the water, height of the banks. Heights are estimates.
+const PONDS = [
+  { box: [1375, 1425, 745, 805], water: 43.9, shore: [44.2, 99], south: 795 },
+  { box: [-145, -115, 65, 105], water: 40, shore: [40.5, 40.7], south: 105 },
+];
 
 // Courts between the galleries (centre of the outline in OSM), then the paved fronts of the palace museum and the folk museum
 const PAVED = [
@@ -80,7 +84,7 @@ for (const key of man.terrain.tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = tx * 1000 + (i - halo) * step, z = tz * 1000 + (j - halo) * step;
     high.set(at(x, z), b.readInt16LE(16 + (j * n + i) * 2));
-    if (within(x, z)) own.push([j * n + i, x, z]);
+    if (within(x, z) || PONDS.some(p => box(x, z, p.box))) own.push([j * n + i, x, z]); // the outline of Deoksugung cuts its pond
   }
   tiles.push({ file, b, own, n, step, changed: 0 });
 }
@@ -108,9 +112,9 @@ for (let more = true; more;) {
     high.set(at(x, z), level); heaps++; more = true;
   }
 }
-for (const t of tiles) for (const [q, x, z] of t.own) if (box(x, z, POND)) {
-  const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < 795, k = at(x, z);
-  if (wet) high.set(k, Math.round(WATER * UNIT)); else high.set(k, Math.max(high.get(k), Math.round((WATER + BANK) * UNIT)));
+for (const t of tiles) for (const [q, x, z] of t.own) for (const p of PONDS) if (box(x, z, p.box)) {
+  const wet = t.b[16 + t.n * t.n * 2 + q] === 3 && z < p.south, k = at(x, z), h = high.get(k) / UNIT;
+  high.set(k, Math.round((wet ? p.water : Math.min(p.shore[1], Math.max(p.shore[0], h))) * UNIT));
 }
 for (const t of tiles) {
   for (const [q, x, z] of t.own) {
