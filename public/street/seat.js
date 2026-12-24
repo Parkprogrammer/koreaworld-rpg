@@ -6,7 +6,7 @@ import { record } from '../god/moments.js';
 import { T } from './encounter-text.js';
 
 const L = s => window.__i18n?.tr?.(s) ?? s, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const busy = () => document.querySelector('#god-vg, #ui-menu.open, #ph.on, body.map-open, body.ui-modal, body.photo-mode');
+const busy = () => document.querySelector('#god-vg, #ui-coach.open, #ui-menu.open, #ph.on, body.map-open, body.ui-modal, body.photo-mode');
 /** q: 앞에 선 사람 {x, y, z}. rise(): 플레이어를 일으킨다 (그러면 bus-cabin이 yielded()를 부른다) */
 export function seatMoment(q, rise) {
   let t = 0, card = null, asked = false, over = false, shownAt = 0;
