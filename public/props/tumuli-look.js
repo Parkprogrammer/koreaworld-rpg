@@ -4,7 +4,7 @@
 import { lawnDry } from '../props-ext/plaza-season.js';
 export const SOFT = 1.2, rise = r => (1 - Math.min(1, r * r)) ** SOFT;
 // Linear multipliers on the summer turf colour, so that a winter mound matches the straw coloured lawn around it (measured in a noon picture)
-const WINTER = [2.12, .97, 1.95], SUMMER = [.86, .9, .9];
+const WINTER = [1.72, .9, 1.9], SUMMER = [.86, .9, .9];
 export function moundGeometry(THREE, SEG = 36, RINGS = 9) {
   const g = new THREE.SphereGeometry(1, SEG, RINGS, 0, 2 * Math.PI, 0, Math.PI / 2), a = g.attributes.position, n = g.attributes.normal, W = SEG + 1;
   for (let j = 0; j <= RINGS; j++) for (let i = 0; i < W; i++) {

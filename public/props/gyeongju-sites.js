@@ -9,7 +9,7 @@ import { lawnDry } from '../props-ext/plaza-season.js';
 import { WALL, FENCE, POND, PAVILIONS } from './gyeongju-sites-data.js';
 export const NEAR = 1500, BUILD = 620, DROP = 800, WATER = 55.45, WALL_H = 1.75, BANK = 3.3;
 const { hypot, min, max, abs, round, floor, sin, cos, PI, sign } = Math;
-const C = { stone: [.21, .185, .15], cut: [.27, .245, .205], clay: [.3, .225, .145], tile: [.05, .056, .066], turf: [.125, .19, .05], red: [.25, .045, .03], green: [.04, .115, .08], ochre: [.46, .3, .1], soffit: [.12, .1, .07], gravel: [.31, .26, .19], wood: [.16, .095, .055], bark: [.17, .145, .125], white: [.42, .4, .35], rope: [.3, .25, .17] };
+const C = { stone: [.21, .185, .15], cut: [.27, .245, .205], clay: [.25, .185, .12], tile: [.05, .056, .066], turf: [.125, .19, .05], red: [.25, .045, .03], green: [.04, .115, .08], ochre: [.46, .3, .1], soffit: [.12, .1, .07], gravel: [.31, .26, .19], wood: [.16, .095, .055], bark: [.17, .145, .125], white: [.42, .4, .35], rope: [.3, .25, .17] };
 const hash = (a, b = 0) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - floor(s); };
 
 /** Collects triangles that face the way their normal points */
@@ -168,7 +168,7 @@ float gsN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gsH(
 {int k=int(vGs.z+.5);vec2 u=vGs.xy;float nr=1.-smoothstep(18.,70.,vGd),md=1.-smoothstep(60.,240.,vGd);
 if(k==1){vec2 e=abs(fract(u)-.5);float j=max(smoothstep(.4,.5,e.x),smoothstep(.36,.5,e.y));diffuseColor.rgb*=mix(1.,.45,j*md)*(1.+(gsN(u*7.)-.5)*.5*nr);}
 else if(k==2){float r=abs(fract(u.x)-.5)*2.;diffuseColor.rgb*=mix(1.15,mix(.55,1.75,smoothstep(.25,.75,r)),md)*(1.+(fract(u.y/.24)-.5)*.35*nr);}
-else if(k==3||k==5){float big=gsN(u*.3)*.6+gsN(u*1.1)*.4,f=gsN(u*17.)*.6+gsN(u*41.)*.4;if(k==3)diffuseColor.rgb*=mix(vec3(.86,.9,.9),vec3(2.12,1.05,1.75),uDry);diffuseColor.rgb*=1.+(big-.5)*.34+(f-.5)*.7*nr;}
+else if(k==3||k==5){float big=gsN(u*.3)*.6+gsN(u*1.1)*.4,f=gsN(u*17.)*.6+gsN(u*41.)*.4;if(k==3)diffuseColor.rgb*=mix(vec3(.86,.9,.9),vec3(1.75,.95,1.75),uDry);diffuseColor.rgb*=1.+(big-.5)*.34+(f-.5)*.7*nr;}
 else if(k==4){float row=floor(u.y/.34);vec2 q=vec2(u.x/.6+gsH(vec2(row,3.))*7.,u.y/.34),c=floor(q);vec2 f=fract(q)-.5+vec2(gsH(c)-.5,gsH(c+9.)-.5)*.16;float d=length(f*vec2(1.05,1.15));float st=1.-smoothstep(.43,.54,d+(gsH(c+4.)-.5)*.1);
 vec3 sc=vec3(.33,.31,.28)*(.65+.7*gsH(c+2.));diffuseColor.rgb=mix(diffuseColor.rgb*(1.+(gsN(u*9.)-.5)*.3),sc,mix(.6,st,md));}
 else if(k==6){diffuseColor.rgb*=mix(.8,.45+1.1*step(.5,fract(u.x)),md);}}`)
