@@ -7,6 +7,8 @@ import { populationStream } from '../public/npc/population-stream.js';
 import { homeCell } from '../public/npc/population-clock.js';
 import { restoreCensus } from '../public/npc/census-return.js';
 import { censusCitizen } from '../public/npc/npc-sim.js';
+import { storyRole } from '../public/npc/npc-story.js';
+import { earns } from '../public/lib/kr-occupation.js';
 
 function load(k) {
   const raw = gunzipSync(readFileSync(new URL('../public/population-v1/'+k+'.bin',import.meta.url)));
@@ -49,6 +51,19 @@ for (const k of meta.tiles) {
 const unique = new Set(ids);
 assert.equal(unique.size,400000);
 assert(!unique.has(0));
+// 일하지 않는 어른이 모두 '무직'은 아니다: 주부, 대학생, 은퇴한 사람은 일자리를 찾는다고 말하지 않는다 (npc-sim.js idleJob)
+{
+  const n={}, row={name:'김영희',plan:[],members:3,job:'무직',anchors:{home:{label:'서울 마포구 합정동'},work:{label:''}}};
+  for (let id=1;id<=4000;id++) for (const [age,female] of [[22,true],[27,false],[45,true],[45,false],[62,false],[62,true],[70,true]]) {
+    const c=censusCitizen({...row,id,age,female}), k=age+(female?'f':'m'), r=storyRole(c);
+    const q=n[k]??={}, z=c.occupation+"/"+r; q[z]=(q[z]||0)+1/4000;
+    assert.equal(earns(c),false);
+  }
+  assert(n['45f']['가사/h']>.8 && n['45f']['무직/j']<.2 && n['45m']['무직/j']>.85);
+  assert(n['22f']['대학생/t']>.7 && n['27m']['대학생/t']<.25 && n['62m']['은퇴/r']>.99 && n['62f']['가사/h']>.8 && n['70f']['은퇴/r']>.99);
+  assert.equal(censusCitizen({...row,id:7,age:45,female:true,members:1}).occupation,'무직');
+  assert.equal(censusCitizen({...row,id:7,age:45,female:true,work:9,job:'한식 조리사'}).occupation,'한식 조리사');
+}
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);
 for (let c=0;c<256;c++) {
