@@ -341,6 +341,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     if (paint) {
       try { hide(); if (!paint.face(view,write,face,size)) return sparse; } finally { unhide(); }
     } else drawFace();
+    globalThis.__koopFaced=true; // the sky light waits a frame for it (src/environment.js sunDrift)
     // Keep the last complete strip while a reflection-only shader warms up.
     if (missing && retries++ < (u.uBlockMix.value<1 ? 60 : 3)) return sparse;
     retries=0;
