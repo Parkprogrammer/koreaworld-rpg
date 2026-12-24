@@ -1,17 +1,19 @@
 // Namdaemun Market: hours, goods and haggling, without a browser.
-// Hours: shops 9:00 to about 17:30 (asoview.com/note/6804), more street stalls from 16:00; stalls here keep the hours of the game's
-//   market sellers (lib/shop-hours.js, 9:30 to 21:30). Wholesale of children's clothes 22:30 to 5:00 on weekday nights
+// Hours: shops 9:00 to about 18:00, many closed on Sunday (trvlogue.com/ko/namdaemun-market-guide), street stalls longer: they keep the
+//   hours of the game's market sellers (lib/shop-hours.js, 9:30 to 21:30). Wholesale of children's clothes 22:30 to 5:00 on weekday nights
 //   (yugacrew.com/crewletter/namdaemun-kids-clothes-market-hours). Every price and every per cent below is an estimate (추정).
 import { hash } from '../journey/haggle-core.js';
 export { hash };
 export const NIGHT = [22.5, 5];
-/** 'day', 'night' (wholesale) or 'shut'. day: the stall hours [from, to] or null on New Year's Day and Chuseok; dow: 0 Sunday to 6 */
+export const LATE = 18; // the shops close, the stalls of the street stay
+/** 'day', 'eve' (only the late stalls), 'sun' (Sunday, fewer than half), 'night' (wholesale) or 'shut'. day: the stall hours [from, to] or null on New Year's Day and Chuseok; dow: 0 Sunday to 6 */
 export function phase(h, day, dow) {
-  if (!day) return 'shut'; if (h >= day[0] && h < day[1]) return 'day';
-  // the night belongs to the day before it: none from Saturday evening to Sunday morning, nor in the small hours of Sunday's day off
+  if (!day) return 'shut'; if (h >= day[0] && h < day[1]) return dow === 0 ? h < LATE ? 'sun' : 'shut' : h < LATE ? 'day' : 'eve';
+  // the night belongs to the day before it: none from Saturday evening to Sunday morning, nor in the small hours after Sunday
   const d = h < NIGHT[1] ? (dow + 6) % 7 : dow;
   return (h >= NIGHT[0] || h < NIGHT[1]) && d !== 6 && d !== 0 ? 'night' : 'shut';
 }
+export const isOpen = (q, p) => p === 'day' || p === 'eve' && q.late || p === 'sun' && q.sun || p === 'night' && q.night;
 // kind: [icon, name, [good, won, keepsake?]...]; the third column is what one keeps
 export const KINDS = {
   heap: ['👕', '골라 골라 옷 더미', ['면 티셔츠', 5000], ['꽃무늬 고무줄 바지', 7000], ['두툼한 니트', 10000]],
