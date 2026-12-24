@@ -92,7 +92,11 @@ function level(t,x,z){return fineHeight(t,x,z)??coarse(t,x,z);}
 const baseline=new Map();
 let dry=0;
 const excess=[0,0,0,0],limits=[.1,.2,.4,1];
-for(const [i,j] of rim){
+// The last two fields store the count over 20% in 13e3aac9 and
+// whether this patch regressed in the preceding terrain update.
+let recovered=0;
+for(const [i,j,prior,regressed] of rim){
+  const start=excess[1];
   const [t]=patches.get(i*2048+j);
   if(!baseline.has(t)){
     const raw=fs.readFileSync(new URL('height_'+t.tx+'_'+t.tz+'.bin',dir));
@@ -107,11 +111,15 @@ for(const [i,j] of rim){
     const g=Math.hypot(dx,dz);
     limits.forEach((v,k)=>{if(g>v)excess[k]++;});
   }
+  const current=excess[1]-start;
+  assert(current<=prior,'steeper transition '+[i,j,prior,current]);
+  if(regressed && current<prior)recovered++;
 }
-console.log({dry,excess});
+console.log({dry,excess,recovered});
+assert.equal(recovered,32);
 assert(dry>190000);
-assert(excess.every((v,k)=>v<[140507,106543,54059,1910][k]));
-for(const [x,z,h,maxGap] of [[-8424,1950,45,20],[-8396,1950,45,12],[11900,724,90,8]]){
+assert(excess.every((v,k)=>v<[135042,97530,43164,23][k]));
+for(const [x,z,h,maxGap] of [[-8424,1950,45,20],[-8396,1950,45,12],[11900,724,90,8],[11460,722,90,7.63]]){
   const [t]=patches.get(Math.floor(x/50)*2048+Math.floor(z/50))??
     patches.get(Math.floor(x/50)*2048+Math.floor(z/50)-1)??
     patches.get((Math.floor(x/50)-1)*2048+Math.floor(z/50));
@@ -131,7 +139,7 @@ for(const [x,z,y] of [...anchors,...extension]){
   const f='height_'+Math.floor(x/1000)+'_'+Math.floor(z/1000)+'.bin';
   if(!cache.has(f))cache.set(f,decodeTerrainTile(fs.readFileSync(new URL(f,dir))));
   const error=Math.abs(fineHeight(cache.get(f),x,z)-y);
-  assert(error<0.1,'bank anchor '+[x,z,y,error]);
+  assert(error<0.006,'bank anchor '+[x,z,y,error]);
   peak=Math.max(peak,error);
 }
 console.log({peak});
