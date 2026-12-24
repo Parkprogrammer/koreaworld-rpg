@@ -18983,6 +18983,8 @@
   "카드로 {n}원 내기": "Pay {n} won by card",
   "합계 {n}원": "Total {n} won",
   "봉투 필요하세요?": "Do you need a bag?",
+  "앞에 {n}명, 줄 서는 중": "In line, {n} ahead of you",
+  "손님, 여기는 직원만 들어올 수 있어요": "Sorry, this side is for staff only",
   "봉투 받기 (+{n}원, 추정)": "Take a bag (+{n} won, estimate)",
   "감사합니다. 또 오세요": "Thank you, see you again",
   "{s} 맞으시죠?": "One {s}, right?",
@@ -19090,5 +19092,13 @@
   "{r} 타기": "Ride {r}",
   "매직아일랜드로 들어가기": "Go in to Magic Island",
   "실내를 지나 매직아일랜드로 가는 다리에 나왔어요.": "You walked through the hall and came out on the bridge to Magic Island.",
-  "거리로 나가기": "Go out to the street"
+  "거리로 나가기": "Go out to the street",
+  "서울특별시의회 본관": "Seoul Metropolitan Council",
+  "서울특별시의회": "Seoul Metropolitan Council",
+  "천도교 중앙대교당": "Cheondogyo Central Temple",
+  "장충체육관": "Jangchung Arena",
+  "여의도순복음교회": "Yoido Full Gospel Church",
+  "절두산 순교성지": "Jeoldusan Martyrs' Shrine",
+  "서울시립 사진미술관": "Photography Seoul Museum of Art",
+  "서울로봇인공지능과학관": "Seoul Robot & AI Museum"
 }
