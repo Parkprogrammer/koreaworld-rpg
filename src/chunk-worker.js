@@ -394,7 +394,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const pw = k == 2 && [2, 4].some(o => inB(...ep(.25, o)) && inB(...ep(.75, o)));
       if (shopOK && L >= 3 && !pw) {
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
-        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c);
+        // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
+        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
         if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
@@ -460,11 +461,14 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const A = pil || wv(0, lo, foot), Bv = pil || wv(1, lo, foot);
       let A2 = A, B2 = Bv;
       if (ao) {
-        const y = min(pil ? gL + max(2.6, floorA * .77) : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
-        A2 = wv(0, y); B2 = wv(1, y);
+        const y = min(pil ? gL + 2.6 : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
+        // On a slope the opening ends anywhere in a storey. Plain wall reaches up past the lintel of a window it would cut.
+        const y2 = pil ? max(y, gc + floorA * (ceil((y - gc) / floorA - 1.2) + .92)) : y;
+        A2 = wv(0, y2); B2 = wv(1, y2);
         if (pil) {
           proceduralFacade |= FACADE_PILOTI;
           const pc = mul(TB[12], shade), kc = mul(c0, .86);
+          eq(W, y, y2, kc, 2, gj, gi);
           const cuts = L < 2.5 ? [L] : L > 9 ? [.8, L * .5 - .25, L * .5 + .25, L - .8, L] : [.8, L - .8, L];
           for (let c = 0, a, e = 0, j; e < 1; c++) {
             a = e; e = cuts[c] / L; j = c & 1 && [a, e].every(t => inP(...ep(t, -.8), .7)) && .8;
@@ -549,35 +553,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       } else if (inP(cx, cz, bM * .16)) box(wallB, cx, top, cz, bM * .22, 3, bM * .22, oc);
     }
 
-    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) {
-      const hv = hr(11, 13), O = [[cx, cz, bM * .16 + 1]], fr = (x, z, r) => O.every(([a, b, q]) => hypot(x - a, z - b) > q + r);
-      if (hv < .7) {
-        const [px, pz] = tv(fl(rR(cz * 17, cx * 19) * n), .45), sz = 1.2 + hv * .8, hs = sz * .5;
-        if (inP(px, pz, hs + .4) && eachPt(rect4(px, pz, hs, hs, 1, 0), (x, z) => inP(x, z, .25)) && !inR(px, pz, hs, P)) {
-          const th = .8 + hv * .4;
-          dbox(px, top, pz, sz, th, sz, TB[14][fl(hv * 97) % TB[14].length]);
-          O.push([px, pz, sz]);
-          cb(rect4(px, pz, hs, hs, -1, 0), px, pz, hs, top + th, { tank: 1 });
-        }
-      } else if (k == 2 && h >= 9) {
-        const v = fl(hv * 7) % n, [ux, uz] = EL[0], w = 3 + (hv - .7) * 3.3;
-        for (const f of AR[9]) {
-          const [qx, qz] = tv(v, f), R = rect4(qx, qz, w / 2, 1.5, ux, uz);
-          if ([w / 2, 0].every(a => [1.5, 0].every(b => eachPt(rect4(qx, qz, a, b, ux, uz), (x, z) => inP(x, z, .3) && !inB(x, z, P)))) && (!core || fr(qx, qz, 1.6))) {
-            O.push([qx, qz, 2.6]);
-            dbox(qx, top, qz, w, 2.4, 3, wc.map(c => min(1, c * 1.15)), ux, uz);
-            const D = (cz - qz) * ux > (cx - qx) * uz ? 1 : -1, vx = -uz * D, vz = ux * D, ex = qx + vx * 1.56, ez = qz + vz * 1.56;
-            wq(detB, ex - ux * .45, ez - uz * .45, ex + ux * .45, ez + uz * .45, top, top + 2, vx, vz, PALETTE[11]);
-            cb(R, qx, qz, 2.6, top + 2.4);
-            break;
-          }
-        }
-      }
-      if (hr(23, 29) < .35) {
-        const [qx, qz] = tv(fl(hr(31, 37) * n), .7);
-        if (inP(qx, qz, .8) && !inR(qx, qz, .45, P) && fr(qx, qz, .6)) dbox(qx, top, qz, .9, .65, .45, TB[15]);
-      }
-    }
+    // Water tanks, stair houses and air conditioners: public/structs/roof-gear.js
+    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) SM?.roof?.({ P, cx, cz, side: bM, n, k, h, axis: EL[0], top, wall: wc, core, hr, rnd: rR,
+      inP, nearWall: inR, inOther: inB, toward: tv, rect4, eachPt, box: dbox, solid: cb, wq, B: detB });
 
     let ridge;
     const Q = gw ? rect4((a0 + gA) * ax - wm * az, (a0 + gA) * az + wm * ax, gA + .6, gB + .6, ax, az) : P;
