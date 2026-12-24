@@ -2,7 +2,7 @@
 //   refreshParked, day only; traffic-coach mesh with the generic two-tone coach liveries). Lot positions are estimated.
 //   1. data: Bulguksa, Haeundae, Jeonju Hanok Village, Andong Hahoe: 4+ coaches within 350 m of the estimated lot point, side by side
 //      (one heading, 3.8 m apart), not in a building and clear of carriageways (half width + 0.3 m); none in Seoul chunks; taxis and
-//      delivery bikes of rest-veh unchanged in number (622, 166)
+//      delivery bikes of rest-veh unchanged in number (622, 169: 166 until the food places moved with the bus stops of PR 1510)
 //   2. runtime at Bulguksa: by day the coach parked slots are drawn at the baked places (12.4 x 2.5 m collision entries, livery-packed
 //      instance colours), at night none
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ const T = 6000, q = T / 4e4, read = D => { const rows = []; for (const f of fs.r
   for (let i = 0, n = b.readUInt32LE(4); i < n; i++) { const o = 8 + i * 6; rows.push({ x: +m[1] * T + b.readUInt16LE(o) * q, z: +m[2] * T + b.readUInt16LE(o + 2) * q, yaw: b[o + 4] * Math.PI / 128, k: b[o + 5] }); }
 } return rows; };
 const rest = read('rest-veh'), coaches = read('tour-veh');
-assert.equal(rest.filter(r => r.k === 9).length, 622, 'rank taxis unchanged'); assert.equal(rest.filter(r => r.k === 10).length, 166, 'delivery bikes unchanged');
+assert.equal(rest.filter(r => r.k === 9).length, 622, 'rank taxis unchanged'); assert.equal(rest.filter(r => r.k === 10).length, 169, 'delivery bikes unchanged');
 assert.ok(coaches.every(c => c.k === 11), 'tour-veh holds coaches (kind 11) only');
 const idx = JSON.parse(fs.readFileSync('public/data/parked-tiles.json', 'utf8'));
 assert.deepEqual(idx['tour-veh'].split(',').sort(), fs.readdirSync('public/data/tour-veh').map(f => f.slice(2, -4)).sort(), 'parked-tiles.json lists the tour-veh tiles');
