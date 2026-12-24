@@ -131,6 +131,10 @@ export function createPicture(renderer) {
   let uncovered = false;
   const handheld = isHandheld(), webgpu = renderer.backend.isWebGPUBackend === true;
   const pacer = handheld ? createPacer(1000 / 60, 1000 / 30) : createPacer(1000 / 60);
+  // The refresh of the screen has to be seen on every animation frame. The game draws only some of them under a battery cap.
+  let ticked = 0;
+  const tick = now => { if (failed) return; pacer.tick(now - ticked); ticked = now; requestAnimationFrame(tick); };
+  if (pacer.tick && !pinnedTier) requestAnimationFrame(tick);
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0, spare = true, limit = Infinity;
   // Storage buffers in the vertex stage need WebGPU. The WebGL 2 backend keeps the rain and snow of the game.
   const weather = webgpu ? createWeather(renderer) : null;
@@ -196,9 +200,10 @@ export function createPicture(renderer) {
       // Behind the loading screen everything is built at once.
       const { builds } = renderer;
       if (builds) { builds.next([scene, ...others]); builds.on = uncovered ||= frames % 30 === 0 && isUncovered(); }
-      const now = performance.now();
+      // The time of the refresh, the same for the whole animation frame. How late the scripts draw in it is not a slow frame.
+      const now = document.timeline?.currentTime ?? performance.now();
       const before = scale;
-      if (!pinnedTier) scale = pacer.step(now - last, scale, tier, globalThis.__game?.workMs);
+      if (!pinnedTier) scale = pacer.step(now - last, scale, tier, globalThis.__game?.workMs, globalThis.__game?.st?.fpsCap);
       // Mirror images go when not even the lowest resolution holds the rhythm, and return with the full one.
       if (scale >= tier.scale) spare = true; else if (scale <= tier.minScale) spare = false;
       renew = scale !== before || frames < 4 ? 3 : renew - 1;
