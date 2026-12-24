@@ -17,6 +17,7 @@ export function keyTiles(dist) {
   if (!m.chunksP) return 0;
   const at = f => { const p = path.join(dist, 'chunks', f); return fs.existsSync(p) ? keyOf(fs.readFileSync(p), 4) : '----'; };
   m.tileKeys = tileFiles(m, unpackChunkIndex(m.chunksP)).map(at).join('');
+  m.chunksP[2] = 0; // file sizes, which nothing in the game reads: that pays for a third of the keys
   fs.writeFileSync(file, JSON.stringify(m));
   return m.tileKeys.length / 4;
 }
@@ -36,8 +37,9 @@ export function keyPeople(dist) {
 export function rekeyHtml(html, dist) {
   const table = /const V=(\{[^}]*\})/.exec(html), old = /data-build="([^"]+)"/.exec(html)?.[1];
   if (!table || !old) throw new Error('content keys: no table in the page');
-  const V = JSON.parse(table[1]), roads = 'chunks/map-roads.bin';
-  if (!V[roads] && fs.existsSync(path.join(dist, roads))) V[roads] = '';
+  const V = JSON.parse(table[1]);
+  // Files that only exist after the repacking.
+  for (const f of ['chunks/map-roads.bin', 'models/fleet-core.fmb']) if (!V[f] && fs.existsSync(path.join(dist, f))) V[f] = '';
   for (const f of Object.keys(V)) if (fs.existsSync(path.join(dist, f))) V[f] = keyOf(fs.readFileSync(path.join(dist, f)));
   html = html.replace(table[1], () => JSON.stringify(V))
     .replace(/(<link[^>]*rel="preload"[^>]*href="\.\/)([^"?]+)(?:\?([^"]*))?"/g, (all, head, file, query = '') => {

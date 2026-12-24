@@ -1338,7 +1338,7 @@
       // 놀이가 시작되고 30초 뒤, 이번에 받은 파일을 다음 방문을 위해 기기에 남긴다 (public/sw.js, 끄기 ?sw=0)
       const keep = setInterval(() => {
         if (document.getElementById('loading')?.style.display !== 'none') return;
-        clearInterval(keep); setTimeout(() => import('./lib/keep-files.js').then(m => m.start()).catch(() => {}), 3e4);
+        clearInterval(keep); setTimeout(() => import(new URL('lib/keep-files.js', document.baseURI).href).then(m => m.start()).catch(() => {}), 3e4);
       }, 5e3);
     })();
   </script>

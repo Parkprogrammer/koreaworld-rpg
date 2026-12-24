@@ -6,7 +6,8 @@ const ON = true;
 // Only addresses with a key of the content are kept (lib/x.js?AbC123, chunks/c_0_0.bin?AbC1, assets/x-12345678.js), and only when the bytes
 // fit the key. The page, *.id, sounds, films, other sites and everything without a key never come from here, so no wrong version can.
 const NAME = 'koop-files-1', INDEX = 'sw-index', BASE = new URL('./', location.href).href;
-const KEY = /[?&]([\w-]{4,6})$/, HASHED = /^assets\/[^?/]+-[\w-]{8}\.(?:js|css)$/, TYPE = /\.(?:js|css|json|bin|fmb|glb|kpl|webp)\?/;
+// Two ways to write a key: six (or for map tiles four) characters of the hash, and the older ?v= with ten hex digits of it.
+const KEY = /[?&](v=[0-9a-f]{10}|[\w-]{4,6})$/, HASHED = /^assets\/[^?/]+-[\w-]{8}\.(?:js|css|json)$/, TYPE = /\.(?:js|css|json|bin|fmb|glb|kpl|webp)\?/;
 // The address inside the game folder, or '' when it is not kept.
 const own = url => {
   const a = url.startsWith(BASE) ? url.slice(BASE.length) : '';
@@ -20,6 +21,7 @@ async function fits(a, bytes) {
   // Built modules carry their key on the last line, because it also covers the files they name (scripts/vite-public-modules.mjs).
   if (/\.js\?/.test(a) && new TextDecoder().decode(bytes.subarray(-key.length - 3)) === '\n//' + key) return true;
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  if (key.startsWith('v=')) return key === 'v=' + Array.from(hash.subarray(0, 5), n => n.toString(16).padStart(2, '0')).join('');
   return btoa(String.fromCharCode(...hash.subarray(0, 6))).replaceAll('+', '-').replaceAll('/', '_').startsWith(key);
 }
 

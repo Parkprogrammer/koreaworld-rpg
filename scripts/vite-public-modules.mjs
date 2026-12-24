@@ -13,7 +13,7 @@ const thirdParty = new Set(['lib/gltf-loader.js', 'lib/meshopt_decoder.js']);
 // tables, and workers, which read neither, get it in their import strings here.
 const roadEntry = 'structs/road-structs.js';
 const skipped = /(?:^|\/)vendor\/|^(?:contribute|project)\/|^sw\.js$/; // sw.js: its address must never change
-const dataFiles = /^(?:data|props|props-ext|traffic-ext|app-ext|structs|avatar-assets|i18n|models|models\/(?:citizens|fleet-light))\/[^/]+\.(?:json|bin|fmb)$|^data\/(?!arch-inst\/|lm-coll\/).+\.json$|^textures\/[^/]+\.webp$|^(?:zones|models\/citizens)\/[^/]+\.(?:json|glb)$|^chunks\/(?:manifest\.json|(?:hlod|terrain_overview)\.bin)$/;
+const dataFiles = /^(?:data|props|props-ext|traffic-ext|app-ext|structs|avatar-assets|i18n|models|models\/(?:citizens|fleet-light))\/[^/]+\.(?:json|bin|fmb)$|^data\/(?!arch-inst\/|lm-coll\/).+\.json$|^data\/(?:citizens|economy)\/[^/]+\.bin$|^models\/tree-[a-z]+\.glb$|^textures\/[^/]+\.webp$|^(?:zones|models\/citizens)\/[^/]+\.(?:json|glb)$|^chunks\/(?:manifest\.json|(?:hlod|terrain_overview)\.bin)$/;
 const toolchain = ['pack-chunks-v2', 'meshopt-lite-glbs', 'gzip-lite-glbs'];
 // new URL('./x.js', import.meta.url), except inside import(): those addresses reach a worker.
 const moduleUrl = /(import\s*\(\s*)?new URL\(\s*(['"])((?!\/|\w+:)[\w./-]+\.js)\2\s*,\s*import\.meta\.url/g;

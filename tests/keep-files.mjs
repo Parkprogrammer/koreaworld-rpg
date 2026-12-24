@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { allowed, fresh, start } from '../public/lib/keep-files.js';
 import { keyOf, keyPeople, keyTiles, rekeyHtml } from '../scripts/content-keys.mjs';
 import { publicVersions, versionHtml } from '../scripts/vite-public-modules.mjs';
@@ -45,12 +45,13 @@ const at = (file, body, n) => `${file}?${keyOf(Buffer.from(body), n)}`;
 
 { // Only keyed files whose bytes fit the key are kept, and nothing is asked of the network.
   const tile = at('chunks/c_0_0.bin', 'tile', 4), tint = at('textures/tint.webp', 'tint'), paint = at('data/x.json?paint=2', 'x').replace(/\?([\w-]+)$/, '&$1');
+  const hd = 'data/hd/-2_4.bin?v=' + createHash('sha256').update('hd').digest('hex').slice(0, 10);
   const http = { [tile]: 'tile', [tint]: 'tint', [paint]: 'x', 'assets/main-AbCd_123.js': 'main', 'lib/a.js?AAAAAA': 'code\n//AAAAAA',
     'chunks/c_1_0.bin?AbCd': 'of another build', 'lib/b.js?BBBBBB': 'code\n//CCCCCC', 'chunks/c_2_0.bin': 'no key', 'index.html': 'page', 'index.html.id': 'id',
-    'people-packs/a.kpl?v=3a74c2438f': 'p', [at('music/a.mp3', 'song')]: 'song', '': 'page' };
+    'people-packs/a.kpl?v=3a74c2438f': 'p', [hd]: 'hd', 'models/tree.glb?v=2': 't', [at('music/a.mp3', 'song')]: 'song', '': 'page' };
   const b = browser({ http });
   await b.keep([...Object.keys(http), 'lib/gone.js?DDDDDD', 'https://other.example/lib/a.js?AAAAAA']);
-  assert.deepEqual(b.kept(), [tile, tint, paint, 'assets/main-AbCd_123.js', 'lib/a.js?AAAAAA'].sort());
+  assert.deepEqual(b.kept(), [tile, tint, paint, hd, 'assets/main-AbCd_123.js', 'lib/a.js?AAAAAA'].sort());
   assert.ok(b.log.length && b.log.every(([u, mode]) => mode === 'only-if-cached' && u.startsWith(BASE)));
   const n = b.log.length; await b.keep([tile, tint]); assert.equal(b.log.length, n, 'a kept file is not read again');
 
