@@ -537,7 +537,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const _plM = new THREE.Matrix4(), _plT = new THREE.Matrix4().makeTranslation(1.62, 4.66, 0).multiply(new THREE.Matrix4().makeScale(.8, .72, 1)).multiply(new THREE.Matrix4().makeTranslation(-1.62, -5.26, 0));
   // 실제 도로명판: road-names.bin 을 받으면 칸을 동적으로 배정(같은 도로명,번호는 칸 공유), 없으면 기존 64개 간선도로 표로 대체
   // 2km 타일(public/data/road-names/rn_{tx}_{tz}.bin)을 신호등 반경(650m) 안만 받아 씁니다
-  let roadNames = null, rnIdx = null;
+  let roadNames = null, rnIdx = null, rnId = 0;
+  const rnIds = new WeakMap(); // name tile -> its number
   const rnTiles = new Map(), rnCells = new Map(), rnHead = new Array(MAX_SIGN).fill(null);
   const rnAt = (x, z) => rnIdx ? rnTiles.get(`${Mfloor(x / rnIdx.tile)}_${Mfloor(z / rnIdx.tile)}`) || null : null;
   const readyRoadNames = fetch(assetUrl('data/road-names/index.json')).then(r => (r.ok ? r.json() : null)).then(j => {
@@ -1866,9 +1867,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         const reg = !manifest.chunks?.[`${Mfloor(mx / CHUNK_SIZE)},${Mfloor(mz / CHUNK_SIZE)}`];
         //   With no named road across the arm, the road ahead (road-names.js pickRoadAhead, a forward-direction plate)
         const kR = reg ? streamer?.korea?.roadNamesAt?.(mx, mz) : rnAt(mx, mz);
-        // The search is kept with the junction until the head or the name tile changes
+        // The search is kept with the junction until the head or the name tile changes. It remembers the number of the tile, not the tile:
+        // the junctions of a whole city used to keep every name tile ever visited in memory
+        const id = kR ? rnIds.get(kR) || (rnIds.set(kR, ++rnId), rnId) : 0;
         let q = (L.rn ||= [])[hi];
-        if (!q || q[0] !== kR || q[1] !== mx || q[2] !== mz || q[3] !== yaw) q = L.rn[hi] = [kR, mx, mz, yaw, pickRoadName(kR, mx, mz, yaw) || pickRoadAhead(kR, mx, mz, yaw)];
+        if (!q || q[0] !== id || q[1] !== mx || q[2] !== mz || q[3] !== yaw) q = L.rn[hi] = [id, mx, mz, yaw, pickRoadName(kR, mx, mz, yaw) || pickRoadAhead(kR, mx, mz, yaw)];
         const rn = q[4], hide = !rn;
         if (rn) {
           const nums = !reg && kR.numbers ? signNumbers(rn) : null;
