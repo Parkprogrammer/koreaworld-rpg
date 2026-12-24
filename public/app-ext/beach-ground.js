@@ -11,18 +11,27 @@ const { min, max, hypot, floor } = Math;
 export const rise = d => .3 + .012 * d + 1.2 * (d / 100) ** 3 + (d > 200 ? 60 * ((d - 200) / 100) ** 2 : 0);
 // Nearest marked cell of an N x N grid (two-pass vector propagation): index per cell, -1 where there is none
 export function nearest(N, mark) {
-  const S = new Int32Array(N * N).fill(-1);
-  for (let q = 0; q < S.length; q++) if (mark[q]) S[q] = q;
-  const D = (q, s) => { const a = q % N - s % N, b = floor(q / N) - floor(s / N); return a * a + b * b; };
-  const pull = (q, p) => { const s = S[p]; if (s >= 0 && (S[q] < 0 || D(q, s) < D(q, S[q]))) S[q] = s; };
+  // offsets to the nearest marked cell so far, FAR where none is known
+  const FAR = 9999, n = N * N, A = new Int16Array(n), B = new Int16Array(n).fill(FAR), S = new Int32Array(n);
+  for (let q = 0; q < n; q++) if (mark[q]) B[q] = 0;
+  const pass = (q, p, da, db) => {
+    if (B[p] === FAR) return;
+    const a = A[p] + da, b = B[p] + db, c = A[q], d = B[q];
+    if (d === FAR || a * a + b * b < c * c + d * d) { A[q] = a; B[q] = b; }
+  };
   for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) { const q = j * N + i; if (i) pull(q, q - 1); if (j) { pull(q, q - N); if (i) pull(q, q - N - 1); if (i < N - 1) pull(q, q - N + 1); } }
-    for (let i = N - 2; i >= 0; i--) pull(j * N + i, j * N + i + 1);
+    const o = j * N;
+    if (j) for (let i = 0; i < N; i++) { const q = o + i; if (B[q] === 0 && A[q] === 0) continue; pass(q, q - N, 0, -1); if (i) pass(q, q - N - 1, -1, -1); if (i < N - 1) pass(q, q - N + 1, 1, -1); }
+    for (let i = 1; i < N; i++) pass(o + i, o + i - 1, -1, 0);
+    for (let i = N - 2; i >= 0; i--) pass(o + i, o + i + 1, 1, 0);
   }
   for (let j = N - 1; j >= 0; j--) {
-    for (let i = N - 1; i >= 0; i--) { const q = j * N + i; if (i < N - 1) pull(q, q + 1); if (j < N - 1) { pull(q, q + N); if (i) pull(q, q + N - 1); if (i < N - 1) pull(q, q + N + 1); } }
-    for (let i = 1; i < N; i++) pull(j * N + i, j * N + i - 1);
+    const o = j * N;
+    if (j < N - 1) for (let i = 0; i < N; i++) { const q = o + i; if (B[q] === 0 && A[q] === 0) continue; pass(q, q + N, 0, 1); if (i) pass(q, q + N - 1, -1, 1); if (i < N - 1) pass(q, q + N + 1, 1, 1); }
+    for (let i = 1; i < N; i++) pass(o + i, o + i - 1, -1, 0);
+    for (let i = N - 2; i >= 0; i--) pass(o + i, o + i + 1, 1, 0);
   }
+  for (let q = 0; q < n; q++) S[q] = B[q] === FAR ? -1 : q + A[q] + B[q] * N;
   return S;
 }
 // Height of the sand s metres from the water on a beach w metres wide
@@ -58,14 +67,14 @@ export async function beachGround({ n, cell, x0, z0, heights, cover, inlandW, mv
   const land = new Uint8Array(N * N);
   for (let q = 0; q < N * N; q++) { if (sand[q] && (sea[q] || gap(q, toSea[q]) > REACH)) sand[q] = 0; land[q] = !sand[q] && !sea[q]; }
   // The strip the satellite saw under water but the map puts on the land side of its coast line is the wet foot of the beach (Hyeopjae)
-  let toSand = nearest(N, sand), foot = 0;
-  for (let q = 0; q < N * N; q++) if (land[q] && gap(q, toSand[q]) <= 60 && gap(q, toSea[q]) <= 60 && ground(X + q % N * cell, Z + floor(q / N) * cell) === 14) { sand[q] = 1; land[q] = 0; foot++; }
+  const beside = q => { for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) if (a * a + b * b <= 36) { const p = q + b * N + a; if (p >= 0 && p < N * N && sand[p] === 1) return true; } return false; };
+  for (let q = 0; q < N * N; q++) if (land[q] && gap(q, toSea[q]) <= 60 && ground(X + q % N * cell, Z + floor(q / N) * cell) === 14 && beside(q)) { sand[q] = 2; land[q] = 0; }
   await brk();
-  if (foot) toSand = nearest(N, sand);
   // slivers under THIN m between water and pavement are the foot of a wall, not a beach
-  let toLand = nearest(N, land), thin = 0;
-  for (let q = 0; q < N * N; q++) if (sand[q] && gap(q, toSea[q]) + gap(q, toLand[q]) < THIN) { sand[q] = 0; land[q] = 1; thin++; }
-  if (thin) { toLand = nearest(N, land); toSand = nearest(N, sand); }
+  const toLand = nearest(N, land);
+  for (let q = 0; q < N * N; q++) if (sand[q] && gap(q, toSea[q]) + gap(q, toLand[q]) < THIN) { sand[q] = 0; land[q] = 1; }
+  await brk();
+  const toSand = nearest(N, sand);
   await brk();
   const Y = new Float32Array(N * N);
   for (let q = 0; q < N * N; q++) if (sand[q]) { const s = gap(q, toSea[q]) - cell * .4; Y[q] = sandHeight(s, s + gap(q, toLand[q]) - cell * .5); }
