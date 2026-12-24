@@ -13,7 +13,7 @@ const read=p=>readFileSync('public/'+p), json=p=>JSON.parse(read(p));
 execFileSync(process.execPath,['scripts/gen-cheongjin-towers.mjs','--check'],{stdio:'pipe'});
 const plan=JSON.parse(readFileSync('scripts/lib/cheongjin-plan.json','utf8'));
 const catalog=json('data/landmarks-meta.json'), manifest=json('chunks/manifest.json'), en=json('i18n/en.json');
-const lots={'0_-1':{49:15.9,33:105},'0_-2':{163:104}};
+const lots={'0_-1':{49:5.2,33:105},'0_-2':{163:104}};
 const far=decodeHLOD(Uint8Array.from(read(manifest.hlod.file)).buffer);
 assert.equal(manifest.hlod.blocks,far.length);
 for(const [tile,rows] of Object.entries(plan.houses)) {

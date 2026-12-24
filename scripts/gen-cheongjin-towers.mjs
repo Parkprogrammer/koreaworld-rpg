@@ -12,17 +12,17 @@ const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.l
 const about=(x,z)=>([a,b])=>[+(a-x).toFixed(2),+(b-z).toFixed(2)];
 const plan=JSON.parse(readFileSync(new URL('./lib/cheongjin-plan.json',import.meta.url)));
 
-// D Tower keeps street shops under its glass podium. Tower 8 is a plain office tower of the city tile:
+// D Tower keeps street shops under its podium: only their storey of the lot is left, the copper and glass start above it. Tower 8 is a plain office tower of the city tile:
 // no photograph shows enough of its walls. Signa Tower is LINA Tower today, gen-lina-tower.mjs owns its lot and far block.
 const lots={
   '0_-1':[
-    {index:49,pts:plan.dtower,h:15.9,k:3,tint:[128,104,92]},
+    {index:49,pts:plan.dtower,h:5.2,was:15.9,k:3,tint:[128,104,92]},
     {index:33,pts:plan.tower8,h:105,k:4,tint:[138,156,172]},
   ],
   '0_-2':[{index:163,pts:plan.signa,h:104,k:4,tint:[150,158,166],own:true}],
 };
 for(const [tile,rows] of Object.entries(plan.houses)) {
-  hideParcels(tile,Object.entries(rows).map(([index,key])=>({index:+index,key,now:lots[tile].find(v=>v.index===+index)?.h})));
+  hideParcels(tile,Object.entries(rows).map(([index,key])=>{const lot=lots[tile].find(v=>v.index===+index);return {index:+index,key,now:lot?.h,was:lot?.was};}));
   rebuildParcels(tile,lots[tile].filter(v=>!v.own));
 }
 for(const tile of Object.keys(plan.houses))pruneSigns(tile);
