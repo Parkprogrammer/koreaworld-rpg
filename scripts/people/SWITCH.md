@@ -64,7 +64,7 @@ The earlier people are the way back, so **every present test stays** as long as 
 | Heights and proportions | npc-realism | **None yet** |
 | Loading, memory, frame time | app-ext-modules, data-contracts, perf-budget | people-loading, people-check, people-fallback. Frame time and memory with the new people: **none yet** |
 | Citizens' lives | npc-sim | Not about bodies, needs none |
-| Unreal clothing cuts | pc-tailoring | Not part of this switch |
+| Unreal PC version | pc-people | pc-people. It has only the new people |
 
 A test marked none yet belongs to the part that owns the subject. When it is written, add it to `test:oss` in `package.json` and to `public/people/` in `scripts/ci-tests.mjs`.
 

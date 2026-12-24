@@ -714,7 +714,10 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
       y0 = y1 - vh;
       if (y0 < yT + .18 || y0 < f[3] + .08) continue;
     }
-    if (f[5] + (f[21] || 0) < y1 + .5 || vs.length >= Mmax(1, (L / 6) | 0)) continue;
+    // A surveyed shopfront can fit more individual blades when both
+    // the casing and lettering shrink. Keep the wider of the two ratios.
+    const spacing = f[22] && f[23] ? 6 * Mmax(f[22] / .31, f[23] / .44) : 6;
+    if (f[5] + (f[21] || 0) < y1 + .5 || vs.length >= Mmax(1, (L / spacing) | 0)) continue;
     for (const te of [t + hw + .5, t - hw - .5]) {
       if (te < .62 || te > L - .62 || vs.some(v => Mabs(v - te) < 1.6)) continue;
       let ok = 1;

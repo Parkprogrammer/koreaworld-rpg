@@ -12,8 +12,9 @@ const sites=[
     index:17,flags:12,angle:37.7,h:134.5,floors:23,r:36,build:o2Tower,
     // The dark transition strip reaches 7.197 m above the datum.
     // On the street face only, the blades also clear 437 mm piers.
-    // Narrow the return blades to clear the edge of the service road.
-    signMountCm:{9:[34,23,0,108],33:[0,0,0,108,47]},
+    // Six blades face the lane. At 47 cm wide they clear the road.
+    // A 34 cm pitch fits seven letters beneath the first office window.
+    signMountCm:{9:[34,23,0,108],33:[0,0,0,108,47,34]},
     labelOrigin:[-4814.1,4785.7],
     key:'ede3191d61b91d33ed0be3b2dd22895271839af6374e03670a4a71d77f3f8d12'},
   {id:'one-centinel',name:'ONE CENTINEL',english:'ONE CENTINEL',x:-4747,z:4621,

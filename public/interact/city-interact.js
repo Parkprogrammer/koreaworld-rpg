@@ -13,6 +13,7 @@ import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from
 import { restEv, restFront } from '../lib/ev-charge.js';
 import { selfStation } from '../lib/fuel-self.js';
 import { AIR_COST, services } from './air-service.js';
+import { createLoose } from './loose.js';
 import { createHands, THINGS, GYM, spotOf } from './hands.js';
 import { createContact } from './contact.js';
 export { restEv };
@@ -266,11 +267,14 @@ export async function createCityInteract(g) {
   // 장면 소품(InstancedMesh, rooftop-props) 중 상호작용 가능한 슬롯
   // 이름으로 장면을 매번 뒤지지 않게 찾은 메시를 기억한다(장면에서 빠지면 다시, 못 찾으면 30번에 한 번 다시)
   const objC = new Map();
-  const objNamed = n => {
+  const objNamed = (n, step = 1) => {
     let c = objC.get(n);
-    if (!c || (c.m ? !c.m.parent : ++c.miss > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
+    if (!c || (c.m ? !c.m.parent : (c.miss += step) > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
     return c.m;
   };
+  // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
+  const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
+  if (window.__game) window.__game.loose = loose;
   const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
   const slotNear = (x, z, out) => {
     const h = hourNow();
@@ -403,7 +407,7 @@ export async function createCityInteract(g) {
       if (d < (s.r || 1.2) && Math.abs(st.pos.y - spot.y) < 1.3) out.push({ kind: 'deck', x: spot.x, z: spot.z, d, r: s.r || 1.2, icon: s.icon, name: s.name, label: s.label, run: () => Promise.resolve(s.run()).then(() => true) });
     }
   };
-  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear });
+  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear }, { near: loose.near });
 
   // Sample the road where the player would board. A bridge can cross
   // directly over the walking path. Use the same step as surfaceAt.
@@ -470,7 +474,7 @@ export async function createCityInteract(g) {
       : (keep.kind === 'shop' || keep.kind === 'street') && (cur.kind === 'shop' || cur.kind === 'street') &&
         cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
     if (gs) {} else if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
-    else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.y - held.y, p.z - held.z) < 1.5) cur = held.c;
+    else if (held && !keep && !inside && (cur?.low > 0 || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.y - held.y, p.z - held.z) < 1.5) cur = held.c;
     // Some upper floors have the very same point on the map. At the wall
     // take the lower door. Stepping back reaches the higher signs in order.
     // Keep the original anchors for goals, companions and receipts.
@@ -500,7 +504,7 @@ export async function createCityInteract(g) {
     if (keep) held.t = now;
     // 걷는 NPC가 바로 옆이면 낮은 우선순위(택시,보행자 버튼)는 NPC 대화에 양보
     const n = g.npc()?.nearest;
-    if (cur?.low && n && hypot(n.x - p.x, n.z - p.z) < 3) cur = null;
+    if (cur?.low > 0 && n && hypot(n.x - p.x, n.z - p.z) < 3) cur = null;
     // The dock already has a free exit. Keep the key binding and show
     // the prompt if the dock is folded or the bill needs to be visible.
     const duplicate = cur?.kind === 'exit' && cur.label === T.exit &&
@@ -1226,6 +1230,7 @@ export async function createCityInteract(g) {
       const msg = k === 'time' ? fmt(T.time, { h: hourNow() % 24, m: String(new Date().getMinutes()).padStart(2, '0') }) : k === 'wx' ? fmt(globalThis.__i18n?.tr?.(T.wx) ?? T.wx, { w: (w => globalThis.__i18n?.tr?.(w) ?? w)(T.wxN[g.weather()?.mode] || T.wxN.clear), s: hereSido() }) /* 틀과 날씨 낱말을 먼저 번역하고 채운다 */ : T[k];
       g.toast(msg);
     }])),
+    loose: c => { void loose.pick(c.thing); }, toss: () => { void loose.toss(); },
     seat: c => sit(c, T.seat), lean: c => sit(c, T.lean, 1), exit,
     read: () => { pop('📖'); effect('read'); },
     slurp: () => { const i = ramen; ramen = null; effect('eat', i); },
@@ -1548,6 +1553,11 @@ export async function createCityInteract(g) {
   function exercise(c, go) {
     const key = Object.keys(GYM).find(k => c.model?.startsWith(k)), M = GYM[key];
     if (!M) { hands.react('stretch', { seconds: 3.6 }); return false; }
+    if (M.seat) { // 눕는 기구: 옆에 서서 걸터앉고 발을 봉 아래에 넣은 뒤 윗몸을 일으킨다
+      void hands.do(M.do, spotOf(c, M.seat), { stand: spotOf(c, [M.stand[0], 0, M.stand[1]]), facing: c.yaw + M.turn, points: { bar: spotOf(c, M.bar) }, arg: { up: 1 }, reach: M.on, back: M.off, hold: M.beat * M.times,
+        move: (d, t) => { d.arg.up = .5 + .5 * Math.cos(t / M.beat * 2 * Math.PI); } }).then(ok => { if (ok) go(); });
+      return true;
+    }
     const L = spotOf(c, M.L), R = spotOf(c, M.R), mid = { x: (L.x + R.x) / 2, y: L.y, z: (L.z + R.z) / 2 }, long = M.seconds || M.beat * M.times;
     void hands.do(M.do, mid, { stand: spotOf(c, [M.stand[0], 0, M.stand[1]]), facing: c.yaw + M.turn, points: { L, R }, own: true, arg: { k: M.do === 'waist' ? 1 : 0, lift: M.lift }, reach: .5, back: .3, hold: long,
       move: M.beat && ((d, t) => { d.arg.k = .5 - .5 * Math.cos(t / M.beat * 2 * Math.PI); }) }).then(ok => { if (ok) go(); });
@@ -1569,7 +1579,7 @@ export async function createCityInteract(g) {
     use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
-      hands.step(dt); contact.step(dt); talking();
+      hands.step(dt); contact.step(dt); loose.step(dt, !!inside || !!st.home?.active); talking();
       if (st.metro) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
       if (inside && st.mode !== 'walk') exit();
       // 안전장치: 실내가 아닌데 그리기가 실내에 묶여 있거나 카메라가 실내 층만 보면 바깥으로 되돌린다

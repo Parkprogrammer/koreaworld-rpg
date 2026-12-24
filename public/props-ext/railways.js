@@ -14,6 +14,8 @@ import { airportRun, approachPier, approachY, keepMast, tileApproach } from './h
 import { seaRailLevel } from '../structs/sea-decks.js';
 import { RAIL_STATIONS } from './rail-corridors.js';
 import { VIADUCT_FINISH, conc, deckSpan, laneIndex, pierMarks, platformKit, setPier, sideGaps } from './rail-viaduct.js';
+import { HALL, ROOF, TOP, dressHall, houseSigns, platformRoof, signSpots } from './station-house.js';
+import { DEPOT_FINISH, depots } from './depot-sheds.js';
 // [BLDG-A] 역 구간 선로 잇기(추정): rw 타일의 지방 일반 선로가 역 안에서 끊긴 곳(동대구: 역 양쪽 160~300 m에서 모든 조각이 끝나 약 380 m 빔, 덮인 역 구간이 OSM
 // 가공에서 빠진 것으로 보임)을 잇는다. 다른 조각과 끝점을 나누지 않는 끝(자유 끝) 두 개가 100~450 m 떨어져 있고, 두 끝의 바깥 방향이 서로 마주 보며(각 끝 방향과
 // 두 끝을 잇는 방향 사이 14도 안, 두 방향 차이 10도 안) 그 가운데가 regional_rail 역 600 m 안이면, 두 끝 방향을 접선으로 한 부드러운 곡선(3차 에르미트, 10 m 간격)을
@@ -278,6 +280,15 @@ void finishHall(inout vec3 base, inout vec3 emission) {
 }
 `;
 
+const RAIL_MOTT = `
+float railMott(vec2 p){vec2 i=floor(p),f=smoothstep(0.,1.,p-i);vec4 h=fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+`;
+// 마디 i에서 앞뒤 마디를 잇는 방향의 오른쪽 단위 벡터
+const jointNormal = (S, i) => {
+  const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+};
+
 export function createRailways({ THREE }, scene, heightAt) {
   // 저사양은 옥상 소품 재배치를 건너뛰므로 선로 로딩과 지형 보정은 별도로 진행한다.
   // 일반 모드에서도 모듈이 늦게 로드되면 다음 재배치까지 정지한 채 기다리지 않는다.
@@ -291,7 +302,7 @@ export function createRailways({ THREE }, scene, heightAt) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aR;varying vec2 vR;varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vNy=normalize(mat3(modelMatrix)*objectNormal).y;');
     // 고가 상판 밑면(아래를 보는 면)은 반구광 땅색만 받아 거의 검게 보였음. 실제 밑면은 밝은 길바닥에서 튄 빛으로 회색이라, 하늘빛의 일부를 되비춤으로 더함(밤엔 하늘빛을 따라 어두워짐)
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_HEMI_LIGHTS>0\nreflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*dot(hemisphereLights[0].skyColor,vec3(.8,1.1,.8))*clamp(-vNy*faceDirection,0.,1.);\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;varying float vNy;').replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>' + HALL_FINISH + VIADUCT_FINISH).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;varying float vNy;').replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>' + RAIL_MOTT + HALL_FINISH + VIADUCT_FINISH + DEPOT_FINISH).replace('#include <color_fragment>', `#include <color_fragment>
 if(vR.y>5.1&&vR.y<8.9){
 // 울타리 그물(5 cm x 20 cm 용접망): 가까우면 철선, 멀면 같은 밀도의 성긴 막. 기둥은 2.5 m마다
 vec2 fp=max(fwidth(vR),vec2(.0005)),fd=vec2(hallSeam(vec2(vR.x),vec2(.05)).x,hallSeam(vec2(vR.y),vec2(.2)).x);
@@ -300,15 +311,26 @@ ivec2 fc=ivec2(gl_FragCoord.xy)&1;bool veil=fc.x+fc.y==0;
 if(max(post,rail)<.5&&(fine>.5?wire<.5:!veil))discard;
 diffuseColor.rgb*=mix(.85,1.,post);
 }else if(abs(vR.y)<5.){float fu=fract(vR.x/.6),aw=clamp(fwidth(vR.x)*1.2,.0,1.),sl=mix(step(fu,.4),.4,clamp(aw*2.-.3,0.,1.))*step(abs(vR.y),1.3);
-float n=fract(sin(dot(floor(vR*vec2(6.,6.)),vec2(12.9898,78.233)))*43758.5453);
-diffuseColor.rgb=mix(diffuseColor.rgb*(.86+.28*n*(1.-clamp(aw*3.,0.,1.))),vec3(.35,.335,.31)*(.88+.24*fract(sin(floor(vR.x/.6)*12.9898)*43758.5453)*(1.-aw)),sl);
+// 자갈: 4 cm 안팎의 깬 돌. 돌마다 밝기가 다르고 한쪽이 밝다. 화소보다 작아지면 얼룩만 남긴다
+float px=max(fwidth(vR.x),fwidth(vR.y)),near=1.-smoothstep(.008,.04,px),tone=.5,lump=0.;
+if(near>.01){
+vec2 q=vR/.038,c=floor(q),lean=vec2(0.);float a=9.;
+for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=c+vec2(i,j),h=fract(sin(vec2(dot(g,vec2(12.9898,78.233)),dot(g,vec2(39.346,11.135))))*43758.5453),e=g+h-q;float d=dot(e,e)*(.7+.6*h.x);if(d<a){a=d;lean=e*(h-.5);tone=fract(h.x*7.+h.y*3.);}}
+lump=clamp(dot(lean,vec2(1.6)),-.35,.35)-.55*smoothstep(.2,.75,a);}
+float mott=railMott(vR*1.3),mid=1.-smoothstep(.03,.12,px);
+if(mid>.01)mott=mix(mott,.5*mott+.5*railMott(vR*vec2(8.,8.)),mid);
+float n=fract(sin(floor(vR.x/.6)*12.9898)*43758.5453),stone=(1.+(.24+.28*mid)*(mott-.5))*mix(1.,.72+.75*tone+lump,near);
+// 침목 가장자리와 끝에는 돌이 조금 올라와 있고, 윗면은 먼지와 녹으로 얼룩진다
+sl*=1.-near*step(.5,tone)*max(smoothstep(.12,.19,abs(fu-.2)),smoothstep(1.15,1.3,abs(vR.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb*stone,vec3(.27,.255,.23)*(.86+.28*n*(1.-aw))*(.9+.2*mott),sl);
 // 레일 둘레 쇳가루로 붉은 자갈
 diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.87,.76),1.-smoothstep(.12,.55,abs(abs(vR.y)-.7175)));
 float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw),0.,1.)*min(1.,.07/rw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.28,.22),rl);}
+else if(vR.y>999.) finishShed(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadiance);`);
   };
-  mat.customProgramCacheKey = () => 'railways-v10';
+  mat.customProgramCacheKey = () => 'railways-v12';
   const mgeo = mastGeo(THREE), mmat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .15, roughness: .65, side: THREE.DoubleSide });
   const lmat = new THREE.LineBasicMaterial({ color: 0x2c2f33 });
   const sgeo = sleeperGeo(THREE), smat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...C_SL), roughness: .95, metalness: 0 });
@@ -386,6 +408,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     masts?.removeFromParent(); masts?.dispose(); sleepers?.removeFromParent(); sleepers?.dispose(); mesh = masts = wires = sleepers = null;
   };
   // 한 번에 다 만들면 프레임이 끊기므로 생성기로 만들고 update가 프레임마다 3 ms씩 돌린다. 다 만들면 옛 메시와 바꾼다
+  const signs = houseSigns(THREE, scene);
   let gen = null, sliceT = 0, dirty = 0, lp = null, raf = 0, api = null;
   // [BLDG-A] 서울 밖 열차(trains.js, 번들 밖): 지방 일반 선로가 처음 생길 때 불러 오고, 다시 만들 때마다 그린 높이 그대로의 선로를 넘긴다
   let TR = null, trP = null, nBridged = 0, bridgedPts = [];
@@ -408,7 +431,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     // trackside equipment on parallel lines and on other levels.
     const streamer=window.__game?.streamer;
     const reserve=streamer?.rail, elevated=[];
-    const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = []; kG.clear();
+    const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = [], newSigns = []; kG.clear();
     // Han bridges are drawn by the river renderer and clipped from
     // railway tiles. Index both sources without duplicating any decks.
     const running=new Map();
@@ -680,7 +703,10 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           }
         }
         if (a[3] == 3 || b[3] == 3) continue; // 차량기지,역 구내처럼 여러 선로가 한 차도를 함께 건너는 곳: 실제론 지하,고가차도라 차도 위엔 그리지 않음
-        const O = (s, o, dy) => [s[0] + nx * o, s[2] + dy, s[1] + nz * o];
+        // 서울 선로는 마디마다 앞뒤 방향의 가운데로 벌려 굽은 곳의 노반과 레일이 벌어지지 않게 한다
+        const [ax, az] = p.kr ? [nx, nz] : jointNormal(S, i), [bx, bz] = p.kr ? [nx, nz] : jointNormal(S, i + 1);
+        const O = (s, o, dy) => s === b ? [s[0] + bx * o, s[2] + dy, s[1] + bz * o] : [s[0] + ax * o, s[2] + dy, s[1] + az * o];
+        const stony = (s, o) => Math.abs(gnd(s[0] + nx * o, s[1] + nz * o, s[2]) - s[2]) < .5 && [.35, .5, .65].every(f => window.__game?.coverAt?.(s[0] + nx * o * f, s[1] + nz * o * f) === 33);
         const detail=p.kpTram && a[8]!==undefined ? a[8]||b[8] : near || p.kpTrack && (a[8]||b[8]);
         const paved=p.kpTram ? (a[8]===2||b[8]===2) && a[3]!==1 && b[3]!==1 :
           p.kpTrack && a[8]===2 && b[8]===2;
@@ -697,11 +723,12 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
             const lo = br ? 0 : p.kr && a[6] !== undefined ? Math.min(-.6, (sd < 0 ? a[6] : a[7]) - a[2] - .1) : -.6;
             const ga = joinA?.[sd < 0 ? 0 : 1], gb = joinB?.[sd < 0 ? 0 : 1];
             if (joinA) {
-              // 이웃 선로가 6.4 m 안이면 노반을 가운데까지 자갈로 메우고(두 선로 높이의 평균), 아니면 비탈
+              // 이웃 선로가 6.4 m 안이거나 그 사이 땅이 차량기지 자갈(지표 33)이면 노반을 가운데까지 자갈로 메우고(두 선로 높이의 평균), 아니면 비탈
               if (ga && gb && ga < 2.8 && gb < 2.8) continue;
-              const edge = (s, g, t) => { if (!g || g > 6.4) return O(s, 2.3 * sd, Math.min(-.6, t - .1)); const o = Math.max(CL + .1, g / 2) * sd, q = O(s, g * sd, 0); return O(s, o, t - .05 + Math.max(-.4, Math.min(.4, (gnd(q[0], q[2], s[2]) - s[2]) / 2))); };
+              const edge = (s, g, t) => { if (!g || g > 6.4 && !stony(s, g * sd)) return O(s, 2.3 * sd, Math.min(-.6, t - .1)); const o = Math.max(CL + .1, g / 2 + .1) * sd, q = O(s, g * sd, 0); return O(s, o, t - .05 + Math.max(-.4, Math.min(.4, (gnd(q[0], q[2], s[2]) - s[2]) / 2))); };
               const u = O(a, (CL + .1) * sd, ta), v = O(b, (CL + .1) * sd, tb), eu = edge(a, ga, ta), ev = edge(b, gb, tb), w = 1.4;
-              const ru = [a[4], sd * w], rv = [b[4], sd * w], su = [a[4], sd * 4.9], sv = [b[4], sd * 4.9];
+              const off = (q, s) => sd * Math.max(w + .1, Math.min(4.9, Math.hypot(q[0] - s[0], q[2] - s[1])));
+              const ru = [a[4], sd * w], rv = [b[4], sd * w], su = [a[4], off(eu, a)], sv = [b[4], off(ev, b)];
               if (sd < 0) quad(eu, u, v, ev, C_BAL, su, ru, rv, sv); else quad(u, eu, ev, v, C_BAL, ru, su, sv, rv);
               continue;
             }
@@ -822,6 +849,12 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       const hall = southHall(pp), close = (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < R * R;
       if (!hall && !close) return;
       if (hall) hallRoof(quad, Yt, close);
+      const id = pp[0] + ',' + pp[1], dressed = HALL[id], detail = (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < (low ? 350 : 700) ** 2;
+      if (ROOF.has(id)) {
+        platformRoof(quad, { n, X, Z, rail: Yd - 7.8, near: detail, ground: (x, z) => gnd(x, z, g10 / 10), clear: (x, z) => !gridNear(nTG, x, z, 1.9) && pierSite(streamer, x, z, Yd, .4) });
+        return;
+      }
+      if (dressed?.length) newSigns.push({ ko: dressed[0] + '역', en: dressed[1] + ' Station', y: Yt + .5, spots: signSpots(n, X, Z, dressed.slice(2)) });
       // Align the soffit to the longest wall. One basis per footprint
       // keeps the panel grid continuous through all the roof triangles.
       let ux = 1, uz = 0, longest = 0;
@@ -841,7 +874,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         }
         I.push(o, o + 1, o + 2);
       };
-      for (let t = 0; t < tri.length; t += 3) { tri3(tri[t], tri[t + 2], tri[t + 1], Yd, -1, C_CON2); tri3(tri[t], tri[t + 1], tri[t + 2], Yt, 1, C_ROOF); }
+      for (let t = 0; t < tri.length; t += 3) { tri3(tri[t], tri[t + 2], tri[t + 1], Yd, -1, C_CON2); tri3(tri[t], tri[t + 1], tri[t + 2], Yt, 1, TOP[id] || C_ROOF); }
       // Write wall and pier faces directly into the rail batch. No corner
       // arrays per face. In aR.y the track bed uses |y| < 5 and plain
       // faces use 9. Pier bases start at 15.7, stone at 32, panes at 64.
@@ -859,6 +892,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
       // Keep adjacent returns in phase and make the window pattern stable
       // across tile reloads, independent of the player or the LOD radius.
       let bay = Math.abs(pp[0] + pp[1]) % 72;
+      const bays = [];
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, x = X(i), z = Z(i), ex = X(j), ez = Z(j);
         const dx = ex - x, dz = ez - z, len = Math.hypot(dx, dz);
@@ -866,6 +900,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         wall(x, z, ex, ez, Yd, b1, C_CON, 0, len, 32, 32 + b1 - Yd);
         wall(x, z, ex, ez, b1, b2, C_GLS, bay, bay + panes, 64, 64 + levels);
         wall(x, z, ex, ez, b2, Yt, C_CON, 0, len, 32, 32 + Yt - b2);
+        bays.push([bay, panes]);
         bay += panes;
         if (hall && close && len) {
           const pt = (t, y, out = .15) => [x + (dx * t + dz * out) / len, y, z + (dz * t - dx * out) / len];
@@ -877,6 +912,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
           quad(pt(0, b2 - 1.3, .24), pt(len, b2 - 1.3, .24), pt(len, b2 - 1.1, .24), pt(0, b2 - 1.1, .24), C_CON2);
         }
       }
+      if (dressed) dressHall(quad, { id, n, X, Z, Yd, Yt, b1, b2, ux, uz, bays, near: detail });
       const g0 = g10 / 10;
       for (let k = 0; k < cols.length; k += close ? 2 : 16) {
         const x = cols[k] / 10, z = cols[k + 1] / 10, y0 = gnd(x, z, g0) - .3;
@@ -903,12 +939,14 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         newPlat.push([cx + ux * (t0 + t1) / 2, cz + uz * (t0 + t1) / 2, ux, uz, t1 - t0]);
       }
     }
+    // 차량기지 검수고와 창동 구내(depot-sheds.js)
+    yield* depots({ quad, box: boxAt, gnd, px, pz, R, tick: () => performance.now() - sliceT > 3 });
     // 큰 배열을 형식 배열로 바꾸는 것도 프레임을 나눠서
     yield; const fP = new Float32Array(P);
     yield; const fN = new Float32Array(N), fC = new Uint8Array(C);
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
-    clear(); probes = newProbes; trainGrid = running; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
+    clear(); probes = newProbes; trainGrid = running; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++; signs.set(newSigns); signs.night(hallNight.value);
     if(reserve?.metro){
       reserve.metro.replace('street-viaducts',elevated);
       if(elevated.length)streamer.reserveRail(reserve);
@@ -1022,6 +1060,7 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
     update(px, pz) {
       const tod = window.__game?.env?.tod;
       hallNight.value = Math.max(tod === 'night' ? 1 : tod === 'sunset' ? .5 : 0, globalThis.__game?.env?.dark || 0);
+      signs.night(hallNight.value);
       lp = [px, pz]; TR?.setPlayer(px, pz);
       if (!D) return;
       const light = forceLow || !!window.__game?.mobile?.lowSpecActive;
@@ -1070,6 +1109,6 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         if (probes.some(([x, z, y]) => Math.abs(gnd(x, z, y) - y) > .5 && Math.abs(gnd(x, z, y) - y) < 200)) { gen = buildGen(px, pz); kick(); }
       }
     },
-    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; cancelAnimationFrame(raf); clear(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); sgeo.dispose(); smat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
+    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; cancelAnimationFrame(raf); clear(); signs.dispose(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); sgeo.dispose(); smat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
   };
 }
