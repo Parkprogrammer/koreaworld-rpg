@@ -279,6 +279,8 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const base = game().streamer.terrainHeightAt(wall.ax + wall.rx * wall.len / 2, wall.az + wall.rz * wall.len / 2);
     const height = b.top - (b.ridge ? b.ridge[4] : 0) - base;
     if (!(height > 9)) return [B, 0];
+    // The glass of an office tower stays clear: its tenants have their names low on the lobby front (officeGlass in src/signs.js).
+    if (b.fl === false && !b.glassLobby && !b.tops && height > 20) return [B, 0];
     const along = (x, z) => Math.abs((x - wall.ax) * wall.nx + (z - wall.az) * wall.nz) < 2 ? (x - wall.ax) * wall.rx + (z - wall.az) * wall.rz : NaN, taken = [];
     const r = data.rects || [], v = data.blades || [];
     for (let i = 0; i < r.length; i += 7) { const t = along(r[i], r[i + 1]); if (t === t) taken.push([t - r[i + 4], t + r[i + 4], r[i + 2] - base, r[i + 3] - base]); }

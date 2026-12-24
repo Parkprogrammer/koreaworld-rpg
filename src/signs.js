@@ -314,6 +314,9 @@ function nearLobbyEdge(x, z, pts) {
   return false;
 }
 
+// A curtain wall of six storeys or more without a painted shop front (the worker gives windowed walls a row count, fl).
+const officeGlass = f => !f[12] && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20;
+
 // Search a 4 m cell once, preserving the input order for equal-distance faces.
 function* nearbyBuildings(real, grid) {
   const nearB = new Set(), seen = new Set();
@@ -500,10 +503,16 @@ export function* planSignsGen(shops, ctx) {
     return k < rows ? g + k * step + h * .5 : 0;
   };
   const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact) => {
+    // Nobody hangs a shop board on the glass of an office tower. A tenant inside has its name low on the lobby front (estimate).
+    const office = !storeys && officeGlass(f);
+    if (office) {
+      if (fl > 1) return 0;
+      hwR = Mmin(hwR, 1.3); h = .42; pad = Mmax(pad, 1.2);
+    }
     const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad);
     // Photographed upper signs straddle a floor line below the 90 cm coping.
     // A compact tenant panel stays on the shop fascia above the first row.
-    const yT = fl < 2 ? f[4] : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
+    const yT = fl < 2 ? (office ? f[2] + 2.75 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
     const yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
     if ((compact && yB < f[2] + 2.6) || hw < .95 || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
     // 후보: 원하는 자리 t0와 기존 간판 양옆. t0에 가까운 순으로 보되 정렬,배열 할당 없이 (프레임마다 GC 줄임)
@@ -521,14 +530,15 @@ export function* planSignsGen(shops, ctx) {
       TRY[bi] = 1;
       const s0 = t - hw, s1 = t + hw;
       if (t < lo - 1e-4 || t > hi + 1e-4) continue;
-      let ok = 1;
+      let ok = 1, up = 0;
       for (let k = 0; k < occ.length && ok; k++) if (s0 < occ[k][1] + MIN_GAP && s1 > occ[k][0] - MIN_GAP) ok = 0;
       for (let k = 0; k < 3 && ok; k++) {
         const s = k ? (k === 1 ? t : s1) : s0, x = f[0] + f[8] * s, z = f[1] + f[9] * s;
         if (H && f[11].glassLobby && yB < H(x, z) + 1.8) ok = 0;
+        if (H && office) up = Mmax(up, H(x, z) + 2.33 - yB); // over the heads of people on a slope
         if (!pip(x - f[6] * .18, z - f[7] * .18, f[11].pts) || hitB(x + f[6] * .25, z + f[7] * .25, f[11], yB)) ok = 0;
       }
-      if (ok) return occ.push([s0, s1]), [f, t, hw, h, yB, yT, fl];
+      if (ok) return occ.push([s0, s1]), [f, t, hw, h, yB + up, yT + up, fl];
     }
   };
 
@@ -681,7 +691,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     if (!(i & 63)) yield;
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
-    if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
+    if (officeGlass(f) || n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
