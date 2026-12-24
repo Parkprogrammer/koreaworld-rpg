@@ -7,6 +7,8 @@ export const PLACES = [
   ['yonggungsa', 129.2230, 35.1886, 1300, () => import('./yonggungsa.js')],
   ['blueline', 129.1830, 35.1585, 1700, () => import('./blueline.js')],
   ['jagalchi', 129.0296, 35.0979, 850, () => import('./jagalchi.js')],
+  ['haeundae', 129.1615, 35.1588, 1500, () => import('./seaside.js').then(m => ({ site: m.haeundae }))],
+  ['gwangalli', 129.1183, 35.1528, 1500, () => import('./seaside.js').then(m => ({ site: m.gwangalli }))],
 ];
 export function createBusanPlaces(scene) {
   const live = new Map(); let dead = false;

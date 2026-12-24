@@ -4,7 +4,7 @@
 //   sits on the sunrise rock, boulders in the surf, black pines, strings of lotus lanterns that glow after dark.
 //   Places of paths, statues, pagoda and rock: OpenStreetMap (ODbL). The number of steps is the temple's own. Estimates: sizes, faces, dress
 //   and colours of the figures, lantern spacing, the gate, every boulder and tree.
-import { X, Z, rnd, walk } from './site-kit.js';
+import { X, Z, pine, rnd, walk } from './site-kit.js';
 
 const HX = X(129.2230983), HZ = Z(35.188419), P = (dx, dz) => [HX + dx, HZ + dz], LL = (la, lo) => [X(lo), Z(la)];
 const ST = 0xb7b1a5, ST2 = 0xa09a8e, STD = 0x89847a, GOLD = 0xc99432, GOLD2 = 0xa87820, ROCK = [0x8f7c62, 0x7d6d58, 0xa08c6e, 0x6e6252];
@@ -76,12 +76,6 @@ function jijang(K) {
     K.ball(0, 1.8, .02, .29, GOLD, { n: 12, m: 7, sy: 1.12 }); K.ball(0, 1.72, .31, .05, GOLD2, { n: 5, m: 3 }); for (const s of [-1, 1]) K.box(s * .1, 1.83, .275, .1, .014, .03, 0x4c3410, { skip: '' }); K.box(0, 1.62, .28, .1, .014, .03, 0x4c3410, { skip: '' });
     K.tube([[-.66, .1, .5], [-.62, 2.5, .3]], .025, GOLD2, { n: 5 }); K.tube([[-.62, 2.5, .3], [-.82, 2.65, .3], [-.62, 2.86, .3], [-.42, 2.65, .3], [-.62, 2.5, .3]], .022, GOLD2, { n: 4 });
   });
-}
-// black pine: leaning trunk, flat irregular pads of needles
-function pine(K, h, seed) {
-  const a = rnd(seed, 1) * 6.283, l = .16 + rnd(seed, 2) * .3, at = t => [Math.cos(a) * l * h * t * t, h * t, Math.sin(a) * l * h * t * t], BARK = 0x5a4334, tone = [0x3c5236, 0x455c3a, 0x34492f];
-  K.tube([at(-.04), at(.25), at(.5), at(.75), at(.96)], t => h * (.03 - t * .02), BARK, { n: 5 });
-  for (let i = 0; i < 6; i++) { const t = .48 + i * .1, b = a + i * 2.4 + rnd(seed, i), r = h * (.24 - i * .022), [x, y, z] = at(t), q = i === 5 ? 0 : r * .85, e = [x + Math.cos(b) * q, y + h * .03, z + Math.sin(b) * q]; if (q) K.tube([[x, y - h * .03, z], e], .03 * h / 6, BARK, { n: 3 }); K.rock(e[0], e[1], e[2], r, tone[i % 3], { h: .44, n: 6, m: 3, seed: seed + i }); }
 }
 function lotusLamp(K, col) { K.lathe(0, 0, [[.06, -.13], [.18, 0], [.07, .13]], col, { n: 6, g: .85 }); }
 const LOTUS = [0xd8485a, 0xe88a2e, 0xe9c23a, 0x5fae5a, 0x3f86c4, 0xd86aa0, 0xf2ead8];

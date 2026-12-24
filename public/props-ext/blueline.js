@@ -43,7 +43,7 @@ function train(K, col) {
   K.box(0, .6, 0, 2.0, 2.0, 1.0, 0x4a4d50);
 }
 export const site = {
-  id: 'blueline', x: 194480, z: 267180, show: 1500, near: 1100, shadow: false,
+  id: 'blueline', x: 194480, z: 267180, show: 1130, near: 1130, shadow: false,
   probes: [[193690, 267230], [194130, 267516], [194470, 267505], [194800, 267088], [195303, 266862]],
   build(K, { ground }) {
     const L = profile(ground), { R, N, P, G, tram, sky, n } = L, at = (o, y) => i => { const p = P(i, o); return [p[0], y(i), p[1]]; };
