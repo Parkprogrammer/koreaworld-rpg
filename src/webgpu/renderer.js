@@ -1,6 +1,6 @@
 // WebGPURenderer behind the calls the game makes on WebGLRenderer.
 // Three falls back to its own WebGL 2 backend when the browser has no WebGPU.
-import { PMREMGenerator, RenderTarget, WebGPURenderer } from 'three/webgpu';
+import { Material, PMREMGenerator, RenderTarget, WebGPURenderer } from 'three/webgpu';
 import './draw-lists.js';
 import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
@@ -12,7 +12,7 @@ import { sharePictures } from './pictures.js';
 import { packPictures } from './pack.js';
 import { isHandheld } from './light/tiers.js';
 import { forgetBuilders, releaseUploads, snugInstances } from './memory.js';
-import { portPatch } from './ports.js';
+import { portPatch, portShadow } from './ports.js';
 import { displayColour } from './light/display.js';
 import { createPicture } from './pipeline.js';
 import { ownBuffer } from './people/buffers.js';
@@ -27,6 +27,7 @@ const idleGL = canvas => new Proxy({ canvas, isContextLost: () => false, getPara
   get: (o, k) => k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? 0 : () => null,
 });
 
+const NO_HOOK = Material.prototype.onBeforeRender;
 let ready = null;
 // main.js draws with the renderer as soon as its module body runs.
 export const rendererReady = () => ready;
@@ -122,6 +123,14 @@ export class GameRenderer extends WebGPURenderer {
     if (!material.isNodeMaterial && !material.castShadowPositionNode && Object.hasOwn(material, 'onBeforeCompile') && !this.read.has(material)) this.library.fromMaterial(material);
     return super._getShadowNodes(material);
   }
+  // WebGLRenderer tells the material before each draw outside of shadows, Three's node renderer never does: signs that move,
+  // lamps that go on at night, grass in the wind. This runs before the quick path (quick.js) compares the values.
+  renderObject(object, scene, camera, geometry, material, group, ...rest) {
+    if (scene.overrideMaterial?.isShadowPassMaterial) { if (object.customDepthMaterial) portShadow(object, material, this); }
+    // The port of thin lines asks for its value by itself (ports.js).
+    else if (material.onBeforeRender !== NO_HOOK && !material.userData.thinLine) material.onBeforeRender(this, scene, camera, geometry, object, group);
+    super.renderObject(object, scene, camera, geometry, material, group, ...rest);
+  }
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
     if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
@@ -171,12 +180,23 @@ export class GameRenderer extends WebGPURenderer {
     this.setRenderTarget(target, face, level);
     this.setMRT(outputs);
   }
-  // WebGLRenderer copies a picture that was never uploaded straight from memory. Here it has to be uploaded first.
   // Lists of draws cost one object on WebGPU (draw-lists.js), so props may share a page as with multi-draw. The WebGL 2 fallback keeps separate meshes.
   get drawsLists() { return this.backend.isWebGPUBackend === true; }
+  // WebGLRenderer copies a picture that was never uploaded straight from memory. A part of plain numbers, as the new letters of
+  // the shop signs, goes that way here too. Any other picture has to be uploaded first.
   copyTextureToTexture(from, to, ...where) {
+    if (from.isDataTexture && from.version === 0 && from.image.data && where[0] && !where[2] && !where[3]) return this.copyPart(from, to, ...where);
     if (from.version === 0 && from.image) { from.generateMipmaps = false; from.colorSpace = to.colorSpace; from.needsUpdate = true; }
     super.copyTextureToTexture(from, to, ...where);
+  }
+  // Between two draws this is safe: the queue takes it before the picture that is still being put together.
+  copyPart(from, to, { min, max }, at = min) {
+    const { backend } = this, { data, width, height } = from.image;
+    this._textures.updateTexture(to);
+    if (!backend.isWebGPUBackend) return void backend.copyTextureToTexture(from, to, { min, max }, at);
+    const texel = data.byteLength / (width * height), size = [max.x - min.x, max.y - min.y];
+    backend.device.queue.writeTexture({ texture: backend.get(to).texture, origin: [at.x, at.y] }, data, { offset: (min.y * width + min.x) * texel, bytesPerRow: width * texel }, size);
+    if (to.generateMipmaps && to.mipmapsAutoUpdate) backend.generateMipmaps(to);
   }
   // Asked by the realistic people, whose pictures lie in stacks that change layer by layer.
   get packing() { return packingOf(this.backend); }
