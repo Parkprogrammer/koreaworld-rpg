@@ -338,13 +338,19 @@ function computeOutdoorActivityModifier(pm25UgM3) {
 function shockMatchesGu(shock, guName, guCode) {
   if (!shock || typeof shock !== 'object') return false;
   const raw = typeof shock.region === 'string' ? shock.region.trim() : '';
-  if (!raw || raw === 'all' || raw === '전국' || raw === 'korea' || raw === '대한민국') return true;
-  if (raw === '서울' || raw === '서울특별시' || raw.toLowerCase() === 'seoul') return true;
+  const lower = raw.toLowerCase();
+  if (!raw || lower === 'all' || raw === '전국' || lower === 'korea' || raw === '대한민국') return true;
+  if (lower === 'seoul' || raw === '서울' || raw === '서울특별시') return true;
   if (raw === guName || (guCode && raw === guCode)) return true;
-  if (raw.startsWith('서울/') || raw.startsWith('서울 ')) {
-    const suffix = raw.replace(/^서울[/\s]+/, '').trim();
-    if (!suffix) return false;
-    return suffix === guName || (guCode && suffix === guCode);
+  if (
+    raw.startsWith('서울/') ||
+    raw.startsWith('서울 ') ||
+    raw.startsWith('서울특별시/') ||
+    raw.startsWith('서울특별시 ')
+  ) {
+    const sub = raw.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
+    if (!sub) return false;
+    return sub === guName || (guCode && sub === guCode);
   }
   return false;
 }
@@ -352,9 +358,10 @@ function shockMatchesGu(shock, guName, guCode) {
 function shockMatchesSido(shock, sidoName) {
   if (!shock || typeof shock !== 'object') return false;
   const raw = typeof shock.region === 'string' ? shock.region.trim() : '';
-  if (!raw || raw === 'all' || raw === '전국' || raw === 'korea' || raw === '대한민국') return true;
+  const lower = raw.toLowerCase();
+  if (!raw || lower === 'all' || raw === '전국' || lower === 'korea' || raw === '대한민국') return true;
   if (raw === sidoName) return true;
-  const enMatch = SIDO_EN_TO_SHORT[raw.toLowerCase()];
+  const enMatch = SIDO_EN_TO_SHORT[lower];
   if (enMatch && enMatch === sidoName) return true;
   if (raw.includes('/')) {
     const prefix = raw.split('/')[0].trim();
@@ -369,8 +376,14 @@ function shockMatchesSido(shock, sidoName) {
     if (prefix === sidoName || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === sidoName) return true;
     return false;
   }
-  if (sidoName === '서울' && (raw === '서울특별시' || SEOUL_GU_SET.has(raw) || SEOUL_GU_CODE_SET.has(raw))) {
-    return true;
+  if (sidoName === '서울') {
+    if (raw === '서울특별시' || SEOUL_GU_SET.has(raw) || SEOUL_GU_CODE_SET.has(raw)) {
+      return true;
+    }
+    if (raw.startsWith('서울 ') || raw.startsWith('서울특별시 ')) {
+      const sub = raw.replace(/^서울(?:특별시)?\s+/, '').trim();
+      return Boolean(sub) && (SEOUL_GU_SET.has(sub) || SEOUL_GU_CODE_SET.has(sub));
+    }
   }
   if (raw.startsWith(sidoName) && (raw.endsWith('특별시') || raw.endsWith('광역시') || raw.endsWith('특별자치시') || raw.endsWith('도') || raw.endsWith('특별자치도'))) {
     return true;

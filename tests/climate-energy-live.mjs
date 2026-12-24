@@ -647,6 +647,162 @@ async function run() {
   assert.equal(snapSynced.sido[0].heatStressIndex, snapSynced.seoul.heatStressIndex);
   assert.equal(snapSynced.sido[0].coldStressIndex, snapSynced.seoul.coldStressIndex);
 
+  // 8g. Regression: single-read flipping getters on wb.weather, wb.activeShocks, wb.shocks, wb.scheduleOverrides, and shock items
+  const makeFlippingBrief = () => {
+    const counts = {
+      weather: 0,
+      weekend: 0,
+      heatwave: 0,
+      transitStrike: 0,
+      climateEnergy: 0,
+      activeShocks: 0,
+      shocks: 0,
+      scheduleOverrides: 0,
+      itemKind: 0,
+      itemEvent: 0,
+      itemRegion: 0,
+      unrelatedTrap: 0,
+    };
+    const makeBusanFlipShock = () => ({
+      get kind() {
+        counts.itemKind++;
+        return 'fine_dust';
+      },
+      get event() {
+        counts.itemEvent++;
+        return counts.itemEvent === 1 ? 'busan_notice' : 'fine_dust';
+      },
+      get region() {
+        counts.itemRegion++;
+        return counts.itemRegion === 1 ? '부산' : '서울';
+      },
+    });
+    const brief = {
+      get weather() {
+        counts.weather++;
+        return counts.weather === 1 ? 'clear' : 'dust';
+      },
+      get weekend() {
+        counts.weekend++;
+        return false;
+      },
+      get heatwave() {
+        counts.heatwave++;
+        return false;
+      },
+      get transitStrike() {
+        counts.transitStrike++;
+        return false;
+      },
+      get climateEnergy() {
+        counts.climateEnergy++;
+        return counts.climateEnergy === 1
+          ? { pm25UgM3: 18.0, airQualityAlertActive: false }
+          : { pm25UgM3: 95.0, airQualityAlertActive: true };
+      },
+      get activeShocks() {
+        counts.activeShocks++;
+        return counts.activeShocks === 1
+          ? [makeBusanFlipShock()]
+          : [{ kind: 'fine_dust', region: '서울' }];
+      },
+      get shocks() {
+        counts.shocks++;
+        return counts.shocks === 1
+          ? [{ kind: 'fine_dust', region: '부산' }]
+          : [{ kind: 'fine_dust', region: '서울' }];
+      },
+      get scheduleOverrides() {
+        counts.scheduleOverrides++;
+        return counts.scheduleOverrides === 1
+          ? [{ kind: 'fine_dust', region: '제주' }]
+          : [{ kind: 'fine_dust', region: '서울' }];
+      },
+      get unrelatedTrap() {
+        counts.unrelatedTrap++;
+        return 'trap';
+      },
+    };
+    return { brief, counts };
+  };
+
+  for (const initCog of [true, false]) {
+    const mReplan = makeProbeMind();
+    if (!initCog) delete mReplan.cognitive;
+    const { brief: bReplan, counts: cReplan } = makeFlippingBrief();
+    const rFlip = evaluateDynamicReplanSync(mReplan, bReplan, 18);
+    assert.equal(rFlip.replanned, false, `evaluateDynamicReplanSync(initCog=${initCog}) must not flip Busan/clear into weather_dust`);
+    assert.notEqual(rFlip.reason, 'weather_dust');
+    assert.equal(cReplan.unrelatedTrap, 0);
+    for (const [k, v] of Object.entries(cReplan)) {
+      assert.ok(v <= 1, `evaluateDynamicReplanSync(initCog=${initCog}) read ${k} ${v}x (> 1)`);
+    }
+
+    const mFocus = makeProbeMind();
+    if (!initCog) delete mFocus.cognitive;
+    const { brief: bFocus, counts: cFocus } = makeFlippingBrief();
+    const fFlip = selectCognitiveFocusSync(mFocus, bFocus, 18);
+    assert.notEqual(fFlip.focusModule, 'shock_replan', `selectCognitiveFocusSync(initCog=${initCog}) must not flip into shock_replan`);
+    assert.equal(cFocus.unrelatedTrap, 0);
+    for (const [k, v] of Object.entries(cFocus)) {
+      assert.ok(v <= 1, `selectCognitiveFocusSync(initCog=${initCog}) read ${k} ${v}x (> 1)`);
+    }
+  }
+
+  // 8h. Regression: full MacroEngine pipeline parity for 서울특별시/강남구, 서울특별시 강남구, ALL, Korea, and malformed isolation
+  const engParityBase = new MacroEngine({ seed: 2026 });
+  engParityBase.stepWeek(1);
+  const ceParityBase = engParityBase.getClimateEnergySnapshot();
+  const baseGangnamPm = ceParityBase.districts.find(d => d.name === '강남구').pm25UgM3;
+  const baseJongnoPm = ceParityBase.districts.find(d => d.name === '종로구').pm25UgM3;
+  const baseBusanPm = ceParityBase.sido.find(s => s.name === '부산').pm25UgM3;
+
+  for (const region of ['서울특별시/강남구', '서울특별시 강남구', 'ALL', 'Korea']) {
+    const engP = new MacroEngine({ seed: 2026 });
+    engP.applyShock({ kind: 'fine_dust', region, severity: 0.95, durationDays: 21 });
+    engP.stepWeek(1);
+    const ceP = engP.getClimateEnergySnapshot();
+    const dirP = engP.getDirectives();
+    const normP = normalizeWorldBrief(dirP.worldBrief);
+    const gangnamPm = ceP.districts.find(d => d.name === '강남구').pm25UgM3;
+    const jongnoPm = ceP.districts.find(d => d.name === '종로구').pm25UgM3;
+    const busanPm = ceP.sido.find(s => s.name === '부산').pm25UgM3;
+
+    assert.ok(gangnamPm > baseGangnamPm + 20.0, `region "${region}" must lift 강남구 PM2.5 (${gangnamPm} vs ${baseGangnamPm})`);
+    assert.equal(dirP.worldBrief.weather, 'dust', `region "${region}" must set worldBrief.weather='dust'`);
+    assert.equal(normP.weather.dust, true, `region "${region}" must set normWb.weather.dust=true`);
+    const mP = makeProbeMind();
+    const repP = evaluateDynamicReplanSync(mP, normP, 18);
+    assert.equal(repP.replanned, true, `region "${region}" must trigger PIANO replan`);
+    assert.equal(repP.reason, 'weather_dust', `region "${region}" must trigger weather_dust`);
+    const focP = selectCognitiveFocusSync(mP, normP, 18);
+    assert.equal(focP.focusModule, 'shock_replan', `region "${region}" must focus shock_replan`);
+
+    if (region === 'ALL' || region === 'Korea') {
+      assert.ok(busanPm > baseBusanPm + 20.0, `national region "${region}" must lift 부산 PM2.5 (${busanPm} vs ${baseBusanPm})`);
+      assert.ok(jongnoPm > baseJongnoPm + 20.0, `national region "${region}" must lift 종로구 PM2.5`);
+    } else {
+      assert.equal(busanPm, baseBusanPm, `gu-scoped region "${region}" must not leak into 부산`);
+      assert.equal(jongnoPm, baseJongnoPm, `gu-scoped region "${region}" must not leak into 종로구`);
+    }
+  }
+
+  for (const badRegion of ['서울특별시/', '서울특별시/   ', '서울특별시/해운대구', '서울특별시 해운대구']) {
+    const engBad = new MacroEngine({ seed: 2026 });
+    engBad.applyShock({ kind: 'fine_dust', region: badRegion, severity: 0.95, durationDays: 21 });
+    engBad.stepWeek(1);
+    const ceBad = engBad.getClimateEnergySnapshot();
+    const dirBad = engBad.getDirectives();
+    assert.deepStrictEqual(ceBad.seoul, ceParityBase.seoul, `malformed "${badRegion}" leaked into Seoul climateEnergy`);
+    assert.deepStrictEqual(ceBad.districts, ceParityBase.districts, `malformed "${badRegion}" leaked into Seoul districts`);
+    assert.deepStrictEqual(ceBad.sido, ceParityBase.sido, `malformed "${badRegion}" leaked into sido`);
+    assert.equal(dirBad.worldBrief.weather, 'clear', `malformed "${badRegion}" leaked into worldBrief.weather`);
+    assert.equal(normalizeWorldBrief(dirBad.worldBrief).weather.dust, false);
+    const mBad = makeProbeMind();
+    assert.equal(evaluateDynamicReplanSync(mBad, dirBad.worldBrief, 18).replanned, false);
+    assert.notEqual(selectCognitiveFocusSync(mBad, dirBad.worldBrief, 18).focusModule, 'shock_replan');
+  }
+
   // 9. Compact checkpoint (< 4 KB), round-trip determinism, and legacy checkpoint fallback
   const engCkpt1 = new MacroEngine({ seed: 2026 });
   engCkpt1.applyShock({ kind: 'fine_dust', region: '강남구', severity: 0.7, durationDays: 14 });
