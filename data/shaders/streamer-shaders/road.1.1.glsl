@@ -424,12 +424,15 @@ float pe=rdDet*25.-abs(vRdUv.x)*5.,pn=trN(r03(vR01L.xz,.9,1024.))*.6+trN(r03(vR0
 pathEdge=pe-(pn*.9-.12);\
 if(pathEdge<0.)discard;\
 }\
+// Asphalt that fills a rounded junction corner (sidewalk-corners.js) belongs to the carriageways it joins: same tone and age.
+bool fillet=rdDet>=-.005&&rdDet<=.005&&vRdUv.y<-8.;
 diffuseColor.rgb=vColor.rgb*.68;\
 float grit=stNear>.99&&stRoad>.5?.5+stGrain:rdGrit(rdFw);\
-diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);\
+if(fillet)diffuseColor.rgb=vec3(1.03,1.,.96)*(vColor.r*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
+else diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);
 if(uRoadAge>.5&&rdDet>=-.005){
-  vec2 rp=vRdUv*5.;
-  RoadAge age=roadAge(rp,uvDx,uvDy,-1.7,1.7,rp.x,3.,step(rdDet,.005));
+  vec2 rp=fillet?stPos:vRdUv*5.;
+  RoadAge age=roadAge(rp,fillet?stDx:uvDx,fillet?stDy:uvDy,-1.7,1.7,fillet?9.:rp.x,3.,step(rdDet,.005));
   diffuseColor.rgb*=age.tone;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026),.75*age.seam);
   diffuseColor.rgb*=1.-.72*age.crack;
