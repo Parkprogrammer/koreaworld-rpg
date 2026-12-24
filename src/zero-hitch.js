@@ -286,8 +286,19 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // 부팅 중에 붙은 숨은 물체는 조명이 다 놓이기 전의 셰이더를 갖고 있으므로, 게임이 시작되고 300 프레임 뒤에 장면 전체에서 한 번 모은다.
   let sweepIn = asyncOk ? 300 : 0;
   const todo = [], slice = { traverse(cb) { const t0 = performance.now(); do cb(todo.shift()); while (todo.length && performance.now() - t0 < 2); }, traverseVisible() {} };
+  // Shaders that no first picture needs: single meshes of the shared city materials, and the see-through forms (cutaway). They were a
+  // sixth of all shaders made behind the start screen. Now one at a time, after the same 300 steps.
+  const later = [];
+  let laterIn = 300, laterGeo = null;
+  const warmLater = () => {
+    const [m, cut] = later.shift(), o = new THREE.Mesh(laterGeo ||= probe(), cut ? see(m) : m);
+    try { renderer.compile(o, camera, scene); } catch (e) { later.length = 0; console.warn('warm up skipped', e); }
+    if (cut) o.material.dispose();
+    if (!later.length) { laterGeo.dispose(); laterGeo = null; }
+  };
   function warmStep() {
     if (covered) return;
+    if (laterIn) laterIn--; else if (later.length && !todo.length && !backlog) warmLater();
     if (sweepIn && !--sweepIn) {
       const mats = new Set(), look = (o, hid) => {
         hid ||= !o.visible;
@@ -316,15 +327,15 @@ export function createZeroHitch({ renderer, scene, camera }) {
 
   // 같은 일을 재질 하나씩 (src/frame-work.js): 장면은 다시 훑지 않고 넘겨받은 재질만 컴파일을 건다
   function* prewarmSteps(mats = [], tex = [], cutMats = []) {
-    const g = probe(), cuts = [];
+    const g = probe();
+    keep(cutMats, 1);
     try {
-      for (const [list, cut] of [[mats, 0], [cutMats, 1]]) for (const m of list) if (m) {
-        const o = new THREE.Mesh(g, cut ? see(m) : m); if (cut) cuts.push(o.material);
-        try { renderer.compile(o, camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
+      for (const m of mats) if (m) {
+        try { renderer.compile(new THREE.Mesh(g, m), camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
         yield;
       }
       for (const t of tex) { initTexture(t); yield; }
-    } finally { g.dispose(); for (const c of cuts) c.dispose(); }
+    } finally { g.dispose(); }
   }
   const probe = () => {
     const g = new THREE.BufferGeometry();
@@ -333,23 +344,16 @@ export function createZeroHitch({ renderer, scene, camera }) {
     return g;
   };
   const see = m => { const c = m.clone(); c.transparent = true; c.opacity = .34; c.depthWrite = false; c.needsUpdate = true; return c; }; // 건물 투시(cutaway) 변형
+  const keep = (mats, cut) => { for (const m of mats) if (m) later.push([m, cut]); };
   function prewarmShaders(extraMats = [], extraTex = [], cutMats = []) {
-    const t0 = performance.now(), tmp = [];
-    let wg = null, tg = null;
+    const t0 = performance.now();
+    keep(extraMats, 0); keep(cutMats, 1);
     try {
-      if (extraMats.length || cutMats.length) {
-        wg = new THREE.Group(); tg = probe();
-        const add = m => { const o = new THREE.Mesh(tg, m); o.frustumCulled = false; wg.add(o); };
-        for (const m of extraMats) if (m) add(m);
-        for (const m of cutMats) if (m) { const c = see(m); tmp.push(c); add(c); }
-        // These temporary variants are submitted by the scene compile below.
-        add0.call(scene, wg);
-      }
       renderer.compile(scene, camera);
       for (const t of extraTex) initTexture(t);
+      gl?.flush?.(); // no frame follows behind the start screen: without this the browser may keep the last calls to itself until the first one
       prewarmed = true;
     } catch (e) { console.warn('prewarmShaders skipped:', e); }
-    finally { if (wg) scene.remove(wg); tg?.dispose(); for (const c of tmp) c.dispose(); }
     return (prewarmMs = +(performance.now() - t0).toFixed(1));
   }
 
@@ -358,7 +362,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   function updateLabels(labels, cam = camera, hideAll = false, maxVis = 8, fly = false) {
-    if (_wq.length || todo.length || sweepIn) warmStep();
+    if (_wq.length || todo.length || sweepIn || later.length) warmStep();
     if (!labels?.length) return 0;
     const cap = hideAll ? 0 : Number.isFinite(maxVis) ? Math.max(0, Math.floor(maxVis)) : 8;
     if (!cap) { for (const s of labels) s.visible = false; return 0; }
@@ -394,7 +398,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
     for (const fn of [...gates]) fn();
     gates.clear();
-    _wq.length = todo.length = sweepIn = 0;
+    _wq.length = todo.length = later.length = sweepIn = 0;
     warmObj = () => Promise.resolve();
   }
 

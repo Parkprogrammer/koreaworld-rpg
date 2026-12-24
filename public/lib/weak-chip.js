@@ -5,6 +5,7 @@
 export const weakName = name => /intel/i.test(name) && /\bU?HD Graphics/i.test(name) && !/iris|arc/i.test(name);
 
 export function weakChip(renderer, doc = globalThis.document) {
+  if (renderer?.gpuName && !renderer.ownsPace) return weakName(renderer.gpuName); // asked by main.js while the card was idle
   let own = null;
   try {
     if (renderer?.ownsPace) {
