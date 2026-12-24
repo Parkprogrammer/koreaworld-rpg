@@ -18,6 +18,8 @@ import { pickStyle, styPose, switchOk, STY, strideOf, paceOf, pushesStroller, se
 import { hypot as hy } from '../lib/hyp.js';
 import { sunPhase } from '../lib/sun-times.js';
 import { street } from './street-events.js';
+import { witness } from '../life/witness.js';
+import { createCallers } from '../life/callers.js';
 import { createReacts } from './street-reacts.js';
 import { createStreetScenes } from './street-scenes.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
@@ -410,7 +412,7 @@ export function createNpcManager(
         S, T, coll, ui, social, resolveCitizen, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
         hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap, bondBook:saved,
         pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
-        stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, atWalkingStop, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
+        stepSocialNow, refreshActive, poolFor, detectDistrict, toLL, toX, toZ, atWalkingStop, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
       });
     }).catch(e => {
       uxP = null;
@@ -2090,6 +2092,7 @@ export function createNpcManager(
     turn: turnStride, steer: (a, x, z, v, dt) => a._walk ? flow.steer(a, x, z, v, dt) : null,
     free(a) { pl?.free(a.st?.k); }, join: a => { if (a.pts === a.ch?.p) navDone(a); }, witness(a) { deed(a.npc?.uuid, 'w'); },
   });
+  const callers = createCallers({ witness, reacts, open: (x, z) => rfA(x, z) <= -1e8, player: () => st?.pos }); // 119, 112에 신고하는 시민
   function pedestrianHit(p, dt) {
     const hit = touch(PC,p,.32,dt);
     if (!hit || hit.speed <= 2.2) return;
@@ -2818,7 +2821,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT);
+    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT); callers.frame(all);
     steps++; stepped = 0; for (const k of kinds.values()) k.n = 0;
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];

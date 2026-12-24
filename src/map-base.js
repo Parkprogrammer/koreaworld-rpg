@@ -2,7 +2,7 @@
 // Only transfer plain XY pairs, never the meshes or the physics objects.
 import { CHUNK_SIZE as S, TERRAIN_TILE_SIZE as T } from './chunk-format.js';
 import { mkCv, getCachedT } from './streamer.js';
-import { paintStreets } from './map-ink.js';
+import { paintStreets, streetInk } from './map-ink.js';
 
 const { min, max, round, ceil, floor, abs } = Math;
 const key = (i, j) => i * 100003 + j;
@@ -220,7 +220,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       r = half / ppm;
     const col = streamer?.collider;
     const cover = (t) => {
-      if (t) ctx.drawImage(t.night || t.c, (t.x0 - x) * ppm, (t.z0 - z) * ppm, t.cw * t.step * ppm, t.ch * t.step * ppm);
+      if (t) ctx.drawImage(t.c, (t.x0 - x) * ppm, (t.z0 - z) * ppm, t.cw * t.step * ppm, t.ch * t.step * ppm);
     };
     cover(overview);
     cover(local);
@@ -258,7 +258,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         });
         [old, cur] = [cur, old];
         const state = { x: cx, z: cz, half, ppm },
-          data = { ...state, tiles, holes, fly, roads: cfg.road, ...network(cx, cz, r, holes.length) };
+          data = { ...state, tiles, holes, fly, ...network(cx, cz, r, holes.length) };
         if (can && !worker) start();
         if (worker) {
           active = { ...state, extra };
@@ -280,7 +280,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       const { links, overview } = network(x, z, rq, true);
       ctx.lineCap = ctx.lineJoin = 'round';
       for (const a of [...overview, ...links]) {
-        ctx.strokeStyle = cfg.road[a[0]];
+        ctx.strokeStyle = streetInk[a[0]];
         ctx.lineWidth = max(2, (a[1] || cfg.rw[a[0]]) * ppm);
         ctx.beginPath();
         for (let j = 2; j < a.length; j += 2) ctx.lineTo((a[j] - x) * ppm, (a[j + 1] - z) * ppm);
