@@ -170,6 +170,17 @@ if (packs) {
       const pack = await points('backpack', top), up = Math.max(...pack.p.filter(q => q[2] > pack.neck[2] - .02).map(q => q[1])) - pack.neck[1]; assert(up < .020, `${top}: a strap stands ${(up * 100).toFixed(1)} cm over the root of the neck`);
     }
   }
+  // long hair falls over a hood that hangs down the back: behind the neck no strand lies deeper than the cloth
+  for (const light of [false, true]) for (const [hair, top] of [['long', 'hoodie'], ['wave', 'windbreaker']]) {
+    const h = await P.harvest({ ...look, hair: { ...look.hair, style: hair }, wear: ['jeans', 'sweater', top].map(name => ({ name })) }, '', light), neck = h.bones.find(b => b.name === 'Neck').bindP, c = h.kinds.cloth, own = h.slots.findIndex(u => u.map?.startsWith?.(top)), back = new Map(), cell = (x, y) => `${Math.round((x - neck[0]) / .02)},${Math.round(y / .02)}`; let in_ = 0, all = 0;
+    for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === own) { const [x, y, z] = c.position.slice(i * 3, i * 3 + 3); if (Math.abs(x - neck[0]) < .07 && y > neck[1] - .08 && z < neck[2]) back.set(cell(x, y), Math.min(back.get(cell(x, y)) ?? 0, z)); }
+    const p = h.kinds.hair.position; for (let i = 0; i < p.length; i += 3) { const z = back.get(cell(p[i], p[i + 1])); if (z === undefined || p[i + 2] > neck[2]) continue; all++; if (p[i + 2] > z + .012) in_++; }
+    assert(all > 30 && in_ < all * .04, `${hair} over a ${top}: ${in_} of ${all} points of hair inside the hood`); }
+  // the short cuts of older men have real hair down to the ears and the nape: with a painted side the top looked like a cap
+  for (const hair of ['crop', 'thin-top', 'thin']) for (const level of [0, 1, 2]) {
+    const { position: p, index: t } = (await P.build({ ...look, hair: { ...look.hair, style: hair } }, level)).kinds.hair; let top = -9, area = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
+    for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(q => p[t[i + k] * 3 + q])); if ((a[1] + b[1] + c[1]) / 3 > top - .10) continue; const u = b.map((v, q) => v - a[q]), w = c.map((v, q) => v - a[q]); area += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; }
+    assert(area > .013, `${hair}, level ${level}: ${(area * 1e4).toFixed()} square cm of hair below the crown`); }
   // a wide skirt is gathered under a long coat, but on the lap it lies as wide as without one (the knees came through), and past the thighs it is folded in
   for (const skirt of ['skirt-pleats', 'skirt-long']) for (const light of [true, false]) {
     const seated = async over => { const h = await P.harvest({ ...look, wear: ['leggings', skirt, 'sweater', over].map(name => ({ name })) }, 'sit', light), c = h.kinds.cloth, s = h.slots.findIndex(u => u.map?.startsWith?.(skirt)), x = []; for (let i = 0; i < c.slot.length; i++) if (c.slot[i] === s) x.push(c.position.slice(i * 3, i * 3 + 3)); assert(x.length > 100, `${skirt}: ${x.length} points found`); return x; };
