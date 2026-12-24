@@ -414,6 +414,7 @@ const owners = [
   [/^(?:public\/(?:data\/streamer-shaders\.json|traffic-ext\/(?:junction-paint|traffic-islands)\.js)|tools\/pc\/(?:world\/road-surface\.mjs|native\/road\.gdshader)|apps\/unreal\/Source\/KOOPWorldEditor\/KoopMaterials\.h)$/, ['pc-road-paint']],
   // One set of rules for the browser and the PC version, replayed in both.
   [/^(?:tools\/pc\/(?:browser-check|bridge|life-state|stone)\.mjs|public\/(?:economy\/[\w-]+|npc\/(?:citizen-sim|leisure-places|life-pay)|god\/body|journey\/(?:skip-core|save-[\w-]+)|lib\/(?:kr-holidays|kr-occupation|shop-hours|meal-options|spend-log|sun-times))\.js|src\/sun-pos\.js|public\/data\/economy\/.+)$/, ['pc-browser']],
+  [/^(?:public\/(?:traffic-ext\/(?:cycle-rider|bicycle)|app-ext\/north-cycles|npc\/citizen-double|people\/(?:stage|actor|parts|wardrobe))\.js|tools\/pc\/world\/(?:riders?|rider-worker|person|activities|activity-source|transport|transport-source|test-cyclists)\.mjs)$/, ['pc-cyclists']],
   [/^(?:public\/app-ext\/(?:weather|precip)\.js|src\/weather\.js|tools\/pc\/world\/(?:frame|layers|protocol|test-weather)\.mjs|apps\/unreal\/(?:BuildTools\/weather\.cpp|Source\/KOOPWorld\/Public\/Koop(?:Weather|Layers)\.h))$/, ['pc-weather']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^(?:tools\/pc\/world\/(?:scene-source|scenes|test-scenes|layers|frame)\.mjs|apps\/unreal\/(?:BuildTools\/scenes\.cpp|Source\/KOOPWorld\/Public\/Koop(?:Scene|Layers)\.h))$/, ['pc-scenes']],
@@ -630,9 +631,9 @@ export function webgpuScenes(whole = existsSync('tests/webgpu/scenes')) {
     .matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
 }
 
-// These convert the whole country or replay the whole game for the PC version. Beside other tests they pass the limit of a merge
+// These convert the whole country, replay the whole game or run every PC tool test. Beside other tests they pass the limit of a merge
 // check and hold up everybody aboard, so only the nightly run starts them, even when their own file changes. They get more time there.
-export const overnight = new Set(['pc-full-pack.mjs', 'pc-source-replay.mjs']);
+export const overnight = new Set(['pc-full-pack.mjs', 'pc-source-replay.mjs', 'pc-tools.mjs']);
 
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
   // A shader source stands for the JSON file built from it (scripts/shaders.mjs).
