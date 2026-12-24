@@ -38,8 +38,8 @@ export function collector() {
 // 0 shutter, 1 half raised shutter, 2 steel window, 3 steel door, 4 cafe front, 5 bricked up
 export function bayKind(wall, k, last) {
   if (wall > .86) return k < .7 || last ? 4 : 2; // the whole front was opened up
-  if (wall < .22) return k < .74 ? 0 : k < .92 ? 1 : 3; // a store with shutters only
-  return k < .28 ? 0 : k < .44 ? 1 : k < .76 ? 2 : k < .91 ? 3 : 5;
+  if (wall < .22) return k < .52 ? 0 : k < .92 ? 1 : 3; // a store with shutters only; by day about two in five are up (at night two thirds of those come down)
+  return k < .20 ? 0 : k < .46 ? 1 : k < .76 ? 2 : k < .91 ? 3 : 5;
 }
 
 // Bays of one front whose middle lies in the square [cx, cx + size). emit takes the 24 numbers of a facade-relief instance.
