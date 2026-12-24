@@ -326,6 +326,7 @@ export function createCarjack(g) {
       const w = (q.wid || 1.85) / 2, h = max(0, (q.len || 4.7) / 2 - w), s = Math.sin(m[9]), c = Math.cos(m[9]);
       addOb({ ax: x - s * h, az: z - c * h, bx: x + s * h, bz: z + c * h, r: w, y0: m[5] - 0.5, y1: m[5] + 1.8, pk: 1 });
     }
+    G().knock?.bodies?.(R, addOb); // 가게 앞 간판과 상자: 행인은 돌아가고, 플레이어는 부딪혀 넘어뜨린다 (interact/knock.js)
   }
   // 한 점(원 반지름 rr)을 물체 밖으로 밀어낸다. 밀었으면 [nx, nz] 반환. cars: 주차된 차(pk)도 포함
   const _n = [0, 0]; let _pkHit = 0; // _pkHit: 이번 avoid에서 주차된 차를 피했다 (a._pk: 원경 군중이 보도 폭 한계를 차 폭만큼 넓힌다)
@@ -338,7 +339,7 @@ export function createCarjack(g) {
       const qx = o.ax + ex * t, qz = o.az + ez * t; let dx = p.x - qx, dz = p.z - qz; const d = hypot(dx, dz), need = o.r + rr;
       if (d >= need) continue;
       if (d < 1e-4) { dx = -ez || 1; dz = ex; } const k = (need - d) / (hypot(dx, dz) || 1);
-      p.x += dx * k; p.z += dz * k; _n[0] = dx; _n[1] = dz; hit = _n; if (o.pk) _pkHit = 1;
+      p.x += dx * k; p.z += dz * k; _n[0] = dx; _n[1] = dz; hit = _n; if (o.pk === 1) _pkHit = 1;
     }
     return hit;
   }
@@ -360,7 +361,7 @@ export function createCarjack(g) {
           const ex = o.bx - o.ax, ez = o.bz - o.az, L2 = ex * ex + ez * ez, px = a.x + fx * 0.9, pz = a.z + fz * 0.9;
           const t = L2 ? clamp(((px - o.ax) * ex + (pz - o.az) * ez) / L2, 0, 1) : 0, qx = o.ax + ex * t - a.x, qz = o.az + ez * t - a.z;
           const ahead = qx * fx + qz * fz, lat = qx * -fz + qz * fx;
-          if (ahead > 0 && ahead < 1.6 && abs(lat) < o.r + 0.45 && ahead < best) { best = ahead; side = lat >= 0 ? -1 : 1; if (o.pk) _pkHit = 1; }
+          if (ahead > 0 && ahead < 1.6 && abs(lat) < o.r + 0.45 && ahead < best) { best = ahead; side = lat >= 0 ? -1 : 1; if (o.pk === 1) _pkHit = 1; }
         } };
         look(grid.get(cellK(a.x, a.z))); look(grid.get(cellK(a.x + fx * 1.6, a.z + fz * 1.6)));
         // 플레이어도 비켜 간다
