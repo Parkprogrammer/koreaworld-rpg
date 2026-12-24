@@ -42,8 +42,7 @@ export function buildBlock(n) {
   const id = `palace-kr-hanok-jeonju-${n}`, m = L.meta.find(e => e.id === id), h = WORLD.heroLandmarks.find(e => e.id === id), [ox, oz] = toXZ([h.lat, h.lon]), oy = 0;
   const M = new Mesh(), far = [], tops = [], report = { houses: 0, wings: 0, shops: 0, signs: 0, gates: 0, through: 0 };
   const P0 = m.coll.map(c => c.pts.map(([x, z]) => [x + ox, z + oz])), mid = P0.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
-  // Fine parts only where someone in a street or lane can look at them. Undersides are always there: most lots have no wall to keep people out, and a roof without its underside floats over the house
-  M.unseen = ([x, , z], below) => !below && !seg.some(s => segDist(x, z, s.a, s.b) < 22 + s.w / 2);
+  // Fine parts everywhere, no M.unseen: most lots have no wall to keep people out, and without the head rail and the underside of its eaves a roof floats over the house
   m.coll.forEach((c, i) => {
     const low = V.blocks[n][i].base + .4, [mx, mz] = mid[i], pts = V.blocks[n][i].outline?.map(([x, z]) => [x + ox, z + oz]) ?? P0[i];
     const near = seg.filter(s => segDist(mx, mz, s.a, s.b) < 34), main = near.filter(s => s.main), seed = Math.round(Math.abs(mx * 7 + mz * 13));
@@ -78,7 +77,7 @@ export function buildBlock(n) {
           const at = Math.min(len - 1, Math.max(1, len * (p.H % 2 ? .3 : .7))), a = P(at - .85), b = P(at + .85), y = low + .05;
           part(0, at - .85); part(at + .85, len); stone(M, F, a, b, low - .4, y, s.d); doorway(M, F, a, b, s.d, y, y1); report.gates++;
         }
-        if (s.sign && (p.H + q) % 8) { M.fine = true; const open = M.unseen; M.unseen = null; sign(M, F, s, floor, seed + q * 3); M.unseen = open; M.fine = false; report.signs++; }
+        if (s.sign && (p.H + q) % 8) { M.fine = true; sign(M, F, s, floor, seed + q * 3); M.fine = false; report.signs++; }
         // A step before the shop door, and the beam under the eaves
         if (s.style === 'shop') { const k = len / 2, a = P(k - .8), b = P(k + .8), g = v => [v[0] + s.d[0] * .34, v[1] + s.d[1] * .34], u = [a[0], b[0], g(a)[0], g(b)[0]], v = [a[1], b[1], g(a)[1], g(b)[1]]; box(M, F, Math.min(...u), Math.max(...u), Math.min(...v), Math.max(...v), low - .3, floor - .14, COL.step); }
         M.fine = true; const g = v => [v[0] - s.d[0] * .04, v[1] - s.d[1] * .04]; wall(M, F, g(s.a), g(s.b), y1 - .1, y1 + .36, s.d, 'plank', { m0: 2 }); M.fine = false;

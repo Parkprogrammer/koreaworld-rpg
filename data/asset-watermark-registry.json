@@ -42871,17 +42871,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-1.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-1.glb",
-      "sha256": "6d999de173fb25c977690eeec0736902ac7478077188923371253b0b77d2c8e1",
-      "bytes": 307464,
+      "sha256": "61f768d71753b1ae61ebcc45e1bfed7bffb2478d8945c5663c791d47a2c7d58a",
+      "bytes": 327776,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3054,
-      "matchedBits": 3039,
-      "matchRate": 0.995088,
-      "zScore": 54.7201,
-      "tris": 23577,
+      "geomBits": 3293,
+      "matchedBits": 3278,
+      "matchRate": 0.995445,
+      "zScore": 56.8619,
+      "tris": 25465,
       "quantTransforms": [
         {
           "s": [
@@ -42900,17 +42900,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-2.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-2.glb",
-      "sha256": "a312a3838c7e5459be3865df8e28512a59303f2f0d0701e420572d8931793c3e",
-      "bytes": 546976,
+      "sha256": "2ba9e0bfcd726b1847ac2ebd4704c7689ed2a3f81588477f27f43ea7f9fa7cbf",
+      "bytes": 549692,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5532,
-      "matchedBits": 5508,
-      "matchRate": 0.995662,
-      "zScore": 73.7321,
-      "tris": 42988,
+      "geomBits": 5557,
+      "matchedBits": 5533,
+      "matchRate": 0.995681,
+      "zScore": 73.9014,
+      "tris": 43263,
       "quantTransforms": [
         {
           "s": [
@@ -42958,17 +42958,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-4.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-4.glb",
-      "sha256": "3bf8404291d00440cf80716e242356d98e49452cb96543eccd960d24e724d8c0",
-      "bytes": 414100,
+      "sha256": "9c052a63edb2b5329e0d46c0595eb1b2fd1fe3ad3cee3e1a35903c9582bcb462",
+      "bytes": 419092,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 4213,
-      "matchedBits": 4188,
-      "matchRate": 0.994066,
-      "zScore": 64.1373,
-      "tris": 32636,
+      "geomBits": 4261,
+      "matchedBits": 4236,
+      "matchRate": 0.994133,
+      "zScore": 64.5104,
+      "tris": 33160,
       "quantTransforms": [
         {
           "s": [
@@ -42987,17 +42987,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-5.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-5.glb",
-      "sha256": "c8a59dd227811d4680678b8aff0686f994240f648d066a236fb1586056e8a628",
-      "bytes": 683348,
+      "sha256": "157a9ae5e0f180d889fd878ddffdd113ff9bb906fd37a9d2736d71a62fc6bcb8",
+      "bytes": 690260,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 6854,
-      "matchedBits": 6816,
-      "matchRate": 0.994456,
-      "zScore": 81.8709,
-      "tris": 53620,
+      "geomBits": 6940,
+      "matchedBits": 6900,
+      "matchRate": 0.994236,
+      "zScore": 82.3464,
+      "tris": 54346,
       "quantTransforms": [
         {
           "s": [
@@ -43016,17 +43016,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-6.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-6.glb",
-      "sha256": "112001e03750a9b26138959580b090b9c983940f0ce93b1b355b0bc6a1da0842",
-      "bytes": 98308,
+      "sha256": "4dabd99b72564efb2ca5278033d3661d18f25c476d5bbfa14a60ccf1b3a3e3cb",
+      "bytes": 104324,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 881,
-      "matchedBits": 875,
-      "matchRate": 0.99319,
-      "zScore": 29.2774,
-      "tris": 7161,
+      "geomBits": 959,
+      "matchedBits": 952,
+      "matchRate": 0.992701,
+      "zScore": 30.5156,
+      "tris": 7728,
       "quantTransforms": [
         {
           "s": [
@@ -43045,17 +43045,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-7.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-7.glb",
-      "sha256": "e42701a2fb08c7493abaad3252963ebff3f868a10c80058690c961f3deca604f",
-      "bytes": 272516,
+      "sha256": "825b62ecd8e58f780e86102d92af031cf5941a97183a2a96efc2da0b7e0004fc",
+      "bytes": 276132,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2771,
-      "matchedBits": 2732,
-      "matchRate": 0.985926,
-      "zScore": 51.1585,
-      "tris": 21387,
+      "geomBits": 2814,
+      "matchedBits": 2775,
+      "matchRate": 0.986141,
+      "zScore": 51.5768,
+      "tris": 21759,
       "quantTransforms": [
         {
           "s": [
@@ -43086,18 +43086,30 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-8.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-8.glb",
-      "sha256": "6f562b36d8991353b4cc0e83ab2009de542e59980a5080efde7fad2caa259c6d",
-      "bytes": 555668,
+      "sha256": "0ded972527edbbb9cbfc7af7f5b2ca04552d3d806f7cff429b6dc494d1131812",
+      "bytes": 588716,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 5722,
-      "matchedBits": 5694,
-      "matchRate": 0.995107,
-      "zScore": 74.9036,
-      "tris": 43401,
+      "geomBits": 6128,
+      "matchedBits": 6097,
+      "matchRate": 0.994941,
+      "zScore": 77.4895,
+      "tris": 46576,
       "quantTransforms": [
+        {
+          "s": [
+            0.0048851489692262355,
+            0.0048851489692262355,
+            0.0048851489692262355
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
         {
           "s": [
             0.004884024246697527,
@@ -43115,17 +43127,17 @@
     {
       "path": "models/heroes/palace-kr-hanok-jeonju-9.glb",
       "watermarkId": "models/heroes/palace-kr-hanok-jeonju-9.glb",
-      "sha256": "3c5ac0c51702244be16260e3da0c03773b7ebd576ecebaefedcc777073194c83",
-      "bytes": 118312,
+      "sha256": "8af13a73048b4e2265d6ae3b458eb4d2fcb854fceb8244f631b82c32948915c5",
+      "bytes": 124768,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1164,
-      "matchedBits": 1162,
-      "matchRate": 0.998282,
-      "zScore": 34.0002,
-      "tris": 8504,
+      "geomBits": 1233,
+      "matchedBits": 1231,
+      "matchRate": 0.998378,
+      "zScore": 35.0002,
+      "tris": 9110,
       "quantTransforms": [
         {
           "s": [
