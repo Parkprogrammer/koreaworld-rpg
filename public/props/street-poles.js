@@ -137,6 +137,7 @@ export function make({ THREE, createStreetProps, pip, hash, segD, run, mergePart
     const inLm = D.heroExclusionIndex(D.SEOUL_HERO_LANDMARKS.map(l => D.heroLandmarkExclusion(l, toX, toZ)));
     const campuses = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
     const gates = D.TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
+    const underRoof = D.arcadeIndex?.(toX, toZ) || (() => false); // covered market streets: no pole under the arcade roof
     // 전선: LineSegments 1개(기본 LineBasicMaterial, DC +1), 정점 버퍼는 최대치로 한 번 할당 후 drawRange로 개수 조절
     const wirePos = new Float32Array(259200); // 가까운 기둥부터 채운다
     const wireGeo = new THREE.BufferGeometry();
@@ -152,7 +153,7 @@ export function make({ THREE, createStreetProps, pip, hash, segD, run, mergePart
       *compute({ own, roads, bAt, ter }) {
         // 충돌체(0.4m 여유로 안,가장자리, streamer collider.push와 같은 반경),지형,랜드마크,캠퍼스,궁궐 정문
         // Utility lines stop outside the central square and river promenade.
-        const isBlocked = (x, z) => !ter(x, z) || park(x, z) || han(x, z) ||
+        const isBlocked = (x, z) => !ter(x, z) || park(x, z) || han(x, z) || underRoof(x, z) ||
           (Mabs(x + 108084) < 294 && Mabs(z + 161209) < 166) ||
           inLm(x, z, 0.4) ||
           campuses.some(p => pip(x, z, p)) ||

@@ -140,7 +140,6 @@ export const podiums={
  'hanjin-main':{chunk:'0_0',x:305.85556,z:375.65555,parts:[[28,311.4,407.3,80.5,80.108,-2.03444]]},
  // Street buildings close the roofs and ground floors behind these facades.
  'youngpoong-jonggak':{chunk:'0_-1',x:368.56667,z:-353.6,parts:[[60,391.5,-365.2,88]]},
- 'hana-bank-hq':{chunk:'0_0',x:348.1,z:9.48462,parts:[[189,321.1,-13.6,110]]},
  // Use the street worker's roof and foundation relative to the local DEM origin.
  'myeongdong-noon-square':{chunk:'0_0',x:446.63333,z:340.17777,parts:[[141,390.3,359.8,29.6,28.23667,-5.39511]]},
  'myeongdong-screen':{chunk:'0_0',x:375.78572,z:381.14286,parts:[[149,373.2,390.8,24.5]]},

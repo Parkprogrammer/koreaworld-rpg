@@ -163,7 +163,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const sy = sin(c.yaw), cy = cos(c.yaw), half = T.two ? 0 : spec.width * .42;
     for (let k = 0; k < 4; k += T.two ? 2 : 1) {
       const f = k < 2 ? T.a : -T.b, s = k & 1 ? half : -half;
-      marks.drag(k, c.pos.x - sy * f + cy * s, c.pos.y + f * sin(gp) + s * sin(gq) + .012, c.pos.z - cy * f - sy * s, k < 2 ? front : back, T.heavy ? .13 : .095);
+      marks.drag(k, c.pos.x - sy * f + cy * s, c.pos.y + f * sin(gp) + s * sin(gq) + .012, c.pos.z - cy * f - sy * s, k < 2 ? front : back, T.heavy ? .13 : .095, sy, cy);
     }
   }
   const sunk = { z: 0, p: 0, q: 0 }, POSE = { z: 0, p: 0, q: 0 };
