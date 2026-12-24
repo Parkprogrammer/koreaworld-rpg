@@ -1,6 +1,6 @@
 // Starts the built game with the realistic people and fails on any error, and proves that the way back works (public/people/switch.js).
 //   node scripts/people-check.mjs [off missing on late]     after npm run build; PEOPLE_PACKS=<folder> for on and late
-// off      with the switch off: nobody is drawn, the citizens live on and can be talked to, and none of the people's files is requested
+// off      with the switch off: nobody is drawn, the citizens live on and can be talked to, and neither packs nor drawing code are requested
 // missing  every pack answers 404: the city runs without them and nothing throws. With packs, they come once the files are there. CI runs it without
 // on       player, citizens, police officer, cyclist and portrait in the new form, walking, sitting, jumping: no error, no way back taken
 // late     the same, then clothes and hair cannot be loaded for a while: nobody else loses theirs. Then all are put away: everybody

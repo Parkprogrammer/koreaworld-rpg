@@ -31,7 +31,7 @@ The console says why, in one line that begins with `[people] put away` or `[peop
 
 | Scene | What it proves |
 |---|---|
-| `off` | Nobody is drawn, the citizens live on and can be talked to, and no file of the people is requested, apart from the switch |
+| `off` | Nobody is drawn, the citizens live on and can be talked to, and neither packs nor drawing code are requested |
 | `missing` | No pack loads: the game runs without them. With the packs they come once the files can be loaded |
 | `on` | Player, citizens and roles get new bodies. Walking, sitting, jumping, phone and night run without an error |
 | `late` | Clothes stop loading in the middle of a visit: nobody else is touched. Then all are put away and made again, whole and in their pose |
@@ -103,7 +103,7 @@ export const ON = true;   // true면 사람을 그리고 false면 아무도 그�
 
 | 장면 | 확인하는 것 |
 |---|---|
-| `off` | 아무도 그리지 않지만 시민은 계속 살고 말을 걸 수 있으며, 스위치 말고는 인물 파일을 요청하지 않음 |
+| `off` | 아무도 그리지 않지만 시민은 계속 살고 말을 걸 수 있으며, 묶음과 그리는 코드를 요청하지 않음 |
 | `missing` | 묶음을 하나도 못 받아도 게임이 돌고, 묶음이 있으면 받을 수 있게 된 뒤 사람들이 나옴 |
 | `on` | 플레이어, 시민, 역할 인물이 새 몸을 입고 걷기, 앉기, 뛰기, 전화, 밤이 오류 없이 돎 |
 | `late` | 방문 도중 옷을 못 받아도 다른 사람은 그대로이고, 모두 치운 뒤에는 온전한 몸과 자세로 다시 나옴 |
