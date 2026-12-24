@@ -5,20 +5,15 @@
 import * as THREE from 'three';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeGeo, getSh, lruG } from '../src/streamer.js';
+import { personDouble } from './helpers/person-double.mjs';
 
 const read = p => fs.readFileSync(new URL('../public/' + String(p).replace(/^\.?\//, ''), import.meta.url)), element = () => ({ style: {}, classList: { toggle() {} }, querySelector: element, remove() {}, appendChild() {}, addEventListener() {} });
 globalThis.document = { getElementById: element, body: element(), head: element(), createElement: element };
 globalThis.fetch = async p => new Response(read(p));
-class FileLoader extends GLTFLoader { async loadAsync(p) { const b = read(p); return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); } }
 const three = await import('../src/three-ns.js');          // 게임이 쓰는 THREE: 없는 것을 쓰면 여기서 걸린다
-globalThis.__koopLib = { THREE: { ...three }, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
-const AV = await import('../public/avatar/avatar.js');
-await AV.loadAvatarMeta(); AV.setAvatarUi(JSON.parse(read('data/world-static.json')).avatarUi);
-const mgr = AV.createAvatarManager({ st: {}, skins: { casual: new THREE.Group() } }); assert.ok(await mgr.ensureReady());
+globalThis.__koopLib = { THREE: { ...three }, ldJ: () => null, mkEl: element };
 let alive = 0;
-const avatar = { makeDouble: async (...a) => { const d = await mgr.makeDouble(...a), off = d.dispose; alive++; d.dispose = () => { alive--; off(); }; return d; } };
+const avatar = { makeDouble: async (...a) => { const d = personDouble(...a), off = d.dispose; alive++; d.dispose = () => { alive--; off(); }; return d; } };
 
 const M = await import('../src/fleet/models.js'); await M.loadTrafficPack('models/traffic-pack.fmb');
 const { createDispatch } = await import('../public/traffic-ext/dispatch.js');

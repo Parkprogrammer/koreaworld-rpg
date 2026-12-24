@@ -1,23 +1,14 @@
 // 불이 나면 소방차가 와서 소방대원이 끄는 일 (public/traffic-ext/fires.js, fire-crew.js).
-// 신고, 도착, 호스 전개, 물, 진압, 옆의 불, 철수, 갈 수 없을 때와 도중에 불이 사라질 때, 건물 불, 옷차림을 진짜 아바타로 본다.
+// 신고, 도착, 호스 전개, 물, 진압, 옆의 불, 철수, 갈 수 없을 때와 도중에 불이 사라질 때, 건물 불, 몸은 새 인물의 뼈대와 동작으로 본다.
 // Run: node tests/fire-engine.mjs
 import * as THREE from 'three';
-import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeGeo, getSh, lruG } from '../src/streamer.js';
+import { personDouble } from './helpers/person-double.mjs';
 
-const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url)), element = () => ({ style: {}, classList: { toggle() {} }, querySelector: element, remove() {}, appendChild() {}, addEventListener() {} });
-globalThis.document = { getElementById: element, body: element(), head: element(), createElement: element };
-globalThis.fetch = async p => new Response(read(p));
-class FileLoader extends GLTFLoader { async loadAsync(p) { const b = read(p); return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); } }
 const three = await import('../src/three-ns.js');          // 게임이 쓰는 THREE: 없는 것을 쓰면 여기서 걸린다
-globalThis.__koopLib = { THREE: { ...three }, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
-const AV = await import('../public/avatar/avatar.js');
-await AV.loadAvatarMeta(); AV.setAvatarUi(JSON.parse(read('data/world-static.json')).avatarUi);
-const mgr = AV.createAvatarManager({ st: {}, skins: { casual: new THREE.Group() } }); assert.ok(await mgr.ensureReady());
+globalThis.__koopLib = { THREE: { ...three } };
 let alive = 0;
-const avatar = { makeDouble: async (...a) => { const d = await mgr.makeDouble(...a), off = d.dispose; alive++; d.dispose = () => { alive--; off(); }; return d; } };
+const avatar = { makeDouble: async (...a) => { const d = personDouble(...a), off = d.dispose; alive++; d.dispose = () => { alive--; off(); }; return d; } };
 const scene = new THREE.Scene(), G = globalThis.__game = { avatar, ensureAvatar: async () => avatar, scene, st: { mode: 'walk', pos: { x: 0, y: 0, z: 0 }, car: { pos: { x: 900, y: 0, z: 0 }, yaw: 0, speed: 0 } } };
 
 const { createService, secondsFor } = await import('../public/traffic-ext/fires.js');
