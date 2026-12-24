@@ -40,7 +40,7 @@ export function seesOut(u, v, du, dv) {
   return t0 >= t1;
 }
 // name, latitude, longitude, metres above the sea of the point to look at. Near ones first in a round, see pick().
-export const MARKS = [['N서울타워', 37.55117, 126.98823, 380], ['국회의사당', 37.53186, 126.91401, 45], ['파크원 타워', 37.5267, 126.9276, 230], ['롯데월드타워', 37.51257, 127.10252, 330], ['한강대교와 노들섬', 37.5177, 126.9588, 15], ['밤섬', 37.5385, 126.9292, 6], ['북한산', 37.6587, 126.978, 700], ['관악산', 37.4449, 126.9641, 560], ['용산역 앞 고층 건물', 37.5285, 126.9690, 110], ['원효대교', 37.5253, 126.9447, 20], ['서울월드컵경기장', 37.56826, 126.8972, 45]];
+export const MARKS = [['남산서울타워', 37.55117, 126.98823, 380], ['국회의사당', 37.53186, 126.91401, 45], ['파크원 타워', 37.5267, 126.9276, 230], ['롯데월드타워', 37.51257, 127.10252, 330], ['한강대교와 노들섬', 37.5177, 126.9588, 15], ['밤섬', 37.5385, 126.9292, 6], ['북한산', 37.6587, 126.978, 700], ['관악산', 37.4449, 126.9641, 560], ['용산역 앞 고층 건물', 37.5285, 126.9690, 110], ['원효대교', 37.5253, 126.9447, 20], ['서울월드컵경기장', 37.56826, 126.8972, 45]];
 /** Six for a round: which ones changes with the seed, the order goes round the horizon so that the player walks once about the floor. */
 export function pick(seed, n = 6) { const a = MARKS.map((m, i) => [((sin((i + 1) * 91.7 + seed * 13.3) * 43758.5) % 1 + 1) % 1, i]).sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]); const az = i => (atan2(MARKS[i][2] - 126.94028, (MARKS[i][1] - 37.51981) * 1.257) + 2 * PI) % (2 * PI); return a.sort((x, y) => az(x) - az(y)); }
 /** Off the middle of the picture, radians: right (+) and up (+) of a point seen from eye with the camera's yaw and pitch. */
