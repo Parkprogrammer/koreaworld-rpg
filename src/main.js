@@ -906,7 +906,7 @@ function enterCity(pk, bs, named, loading) {
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
   setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
-  setTimeout(() => ensureLife().catch(() => {}), 9e3);
+  setTimeout(() => ensureLife().catch(() => {}), bs?.u ? 2e3 : 9e3); // 26차: 깃든 몸으로 시작하면 욕구(생활 모듈)가 18초 동안 비어 있었다
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)
     .then(m => { exploration = m.mount(G, ensureLife); }).catch(e => console.warn('[HUD]', e));
   if (!pk && !bs) { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
