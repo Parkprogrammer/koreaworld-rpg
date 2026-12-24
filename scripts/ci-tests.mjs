@@ -309,7 +309,7 @@ const owners = [
   // Which houses open as shops decides whether a modelled building gets a second front.
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
   [/^(?:public\/chunks\/(?:[cs]_|manifest\.json$)|public\/data\/(?:landmarks-meta|world-static)\.json$|src\/station-spans\.js$)/, ['real-shops']],
-  [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
+  [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'seoullo-walks', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
@@ -405,7 +405,7 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:fires|fire-crew|emergency-crew|dispatch|vehicle-wear)|app-ext\/fleet-damage|news\/news|people\/(?:gestures|costume-props|wardrobe))\.js$/, ['fire-engine']],
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
-  [/^public\/(?:traffic-ext\/(?:after-crash|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
+  [/^public\/(?:traffic-ext\/(?:after-crash|street-dents|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
   [/^(?:public\/(?:traffic-ext\/(?:dispatch|strength|pursuit|bases)\.js|data\/(?:bases\/.*|seoul-bases)\.json)|data\/bases\/strength\/.*|scripts\/lib\/base-strength\.mjs)$/, ['station-strength']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/casualties\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
   // 응급헬기: 병원 목록, 언제 뜨고 어디에 내리나, 태워서 병원까지
@@ -464,7 +464,7 @@ const owners = [
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
-  [/^(?:src\/builder-rest\.js|public\/props-ext\/street-tree-work\.js|public\/lib\/tex-pack\.js|scripts\/vite-three-lean\.mjs)$/, ['phone-memory', 'geometry-rest']],
+  [/^(?:src\/builder-rest\.js|public\/props-ext\/street-tree-work\.js|public\/lib\/tex-pack\.js|scripts\/vite-three-lean\.mjs)$/, ['phone-memory', 'geometry-rest', 'tex-fixed-storage']],
   [/^(?:public\/sfx\/(?:reacts\/|street-reacts\.js|street\.js|manifest\.json)|scripts\/sfx\/build_reaction_sounds\.py)/, ['street-reacts-sound', 'street-sound', 'sfx']],
   [/^public\/npc\/(?:npc-places|motion-pick|walk-style)\.js$/, ['people-street', 'people-winter-extras']],
   [/^(?:scripts\/motion\/|public\/(?:avatar\/motion-clips\.js|npc\/motion-pick\.js|avatar-assets\/motion\.bin)$|tests\/fixtures\/motion-rigs\.json$)/, ['motion-pipeline', 'motion-clips']],
@@ -490,7 +490,7 @@ const owners = [
   [/^public\/swim\//, ['swim-shore', 'kr-news-swim-realism', 'beach-guard']],
   [/^public\/app-ext\/(?:fleet|fleet-drive|drive-view|tyre-marks)\.js$/, ['drive-feel', 'road-handling', 'road-grip', 'car-wreck', 'car-hits-people', 'tunnel-visibility', 'autopilot-drive', 'hd-traffic-near']],
   [/^public\/app-ext\/(?:fleet|fleet-light|fleet-wheels|fleet-damage|car-dents)\.js$/, ['car-dents', 'fleet-light', 'fleet-wheels', 'car-wreck']],
-  [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$/, ['street-dents', 'vehicle-impacts', 'carjack']],
+  [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$|^public\/data\/traffic-parts\.json$/, ['street-dents', 'vehicle-impacts', 'carjack']],
   [/^(?:public\/carjack\/parts\.js|src\/fleet\/models\.js|public\/data\/fleet-meta\.json)$/, ['patrol-lettering']],
   [/^public\/pad\//, ['gamepad']],
   [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
@@ -560,7 +560,7 @@ const owners = [
   [/^(?:scripts\/(?:gen-office-towers|lib\/(?:ls-yongsan|sk-seorin|civic-detail|civic-yard|severance-towers|myeong-retail|slab-site|namsan-hotels|retail-install))\.mjs|public\/models\/heroes\/(?:ls-yongsan-tower|sk-seorin)\.glb|public\/chunks\/c_(?:-2_8|0_-1)\.bin)$/, ['office-towers']],
   [/^(?:scripts\/(?:gen-seoul-icons|lib\/(?:seoul-icons\/[a-z-]+|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:council-hall|cheondogyo-temple|jangchung-arena|yoido-gospel-church|jeoldusan|photography-museum|robot-museum|kukkiwon|oil-tank-park|ahn-memorial|palgakdang|kkummaru|hangeul-museum|arko-art-center|arko-theater|national-library|aviation-museum|salvation-army-hall|kimkoo-museum)\.glb|public\/chunks\/c_(?:-1_-1|1_-2|5_1|-10_7|-12_4|12_-20|9_14|-15_-2|-16_-2|0_2|18_3|17_3|0_10|4_-4|4_15|-30_2|-4_4)\.bin)$/, ['seoul-icons']],
   [/^(?:scripts\/(?:gen-gwanak-gu-office|lib\/(?:civic-detail|mapo-office|dobong-office|severance-towers|myeong-retail|slab-site|namsan-hotels))\.mjs|public\/models\/heroes\/gwanak-gu-office\.glb|public\/chunks\/c_-5_19\.bin)$/, ['gwanak-gu-office','district-offices']],
-  [/^(?:public\/(?:rides\/|hanriver\/han-water\.js|models\/heroes\/magic-island\.glb)|scripts\/blender\/gen_a79_magic_island\.py)/, ['magic-island','magic-island-rides','magic-island-visitors']],
+  [/^(?:public\/(?:rides\/|hanriver\/han-water\.js|models\/heroes\/magic-island\.glb)|scripts\/blender\/gen_a79_magic_island\.py)/, ['magic-island','magic-island-rides','magic-island-visitors','magic-island-sound']],
   [/^(?:scripts\/(?:gen-lotte-adventure|lib\/(?:civic-detail|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail))\.mjs|public\/models\/heroes\/lotte-adventure\.glb|public\/chunks\/c_21_12\.bin)$/, ['lotte-adventure','magic-island']],
   [/^(?:scripts\/(?:gen-centerfield-tp-tower|lib\/(?:centerfield-tp-tower|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:tp-tower|centerfield)\.glb|public\/chunks\/c_(?:-10_9|11_13|11_14)\.bin)$/, ['centerfield-tp-tower']],
   [/^(?:scripts\/(?:gen-korea-exchange|lib\/(?:korea-exchange|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/korea-exchange\.glb|public\/chunks\/c_-9_9\.bin)$/, ['korea-exchange']],

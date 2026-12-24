@@ -54,10 +54,12 @@ async function open() {
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
     levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : own; m.envMapIntensity = plain.get(m) * (k ? k * 2.5 : own ? room.environmentIntensity * BOUNCES : 1); m.needsUpdate = true; });
   }
+  // The plain picture lives on the graphics card only: make it again after a lost context.
+  const again = () => { const room = inRoom; bounce?.dispose(); bounce = null; if (room) { inRoom = null; fill(room); } }; renderer.domElement?.addEventListener?.('webglcontextrestored', again);
   // Height of the hips in a clip, for people who sit on something the far shape knows nothing about: `away` { clip, hips } of a double.
   const pose = makePose(bank), hipsIn = (name, body) => body.bodyY + samplePose(bank.clips.get(name), 0, pose).root[1] * body.leg;
   const stage = {
-    close() { if (closed) return; closed = true; extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); bounce?.dispose(); },
+    close() { if (closed) return; closed = true; renderer.domElement?.removeEventListener?.('webglcontextrestored', again); extras.clear(); levels.group.removeFromParent(); held.dispose(); dogs.dispose?.(); far.dispose?.(); levels.dispose(); pictures.dispose(); bounce?.dispose(); },
     THREE, bank, people, props, levels, held, dogs, far,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); fill(parent === scene ? null : parent); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
