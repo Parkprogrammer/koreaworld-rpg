@@ -105,7 +105,7 @@ if(sK<.5){float side=exp(-(vS.y+vG.y)*.45)+exp(-(vG.z-vS.y)*.45);
     const drive = (x, z) => { let m = 9; for (const w of main) if (Math.abs(w[0] - x) < 260) m = Math.min(m, dist(x, z, w) - w[4] - 3.2); return m; };
     const inB = (x, z) => B.some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && pip(x, z, b.pts));
     const top = (x, z) => { const h = g.heightAt(x, z), t = coll.roadAt(x, z, h + .6); return Math.max(h, t > h - .2 ? t : h); };
-    const stats = { paved: 0, channel: 0, planters: 0, benches: 0, rails: 0 };
+    const stats = { paved: 0, channel: 0, at: 0, planters: 0, benches: 0, rails: 0 };
     // is a lane coming in on this side (sd) of the row?
     const mouth = (r, sd, d) => { const x = r[0] - r[3] * d * sd, z = r[1] + r[2] * d * sd; return side.some(w => { if (dist(x, z, w) > w[4] + .7) return false; const l = Math.hypot(w[2] - w[0], w[3] - w[1]) || 1; return Math.abs((w[2] - w[0]) * r[2] + (w[3] - w[1]) * r[3]) / l < .8; }); };
     for (const [li, R] of LINES.entries()) {
@@ -147,10 +147,15 @@ if(sK<.5){float side=exp(-(vS.y+vG.y)*.45)+exp(-(vG.z-vS.y)*.45);
       yield;
       // the channel on the west side of Eunhaeng-ro: two granite kerbs 12 cm high with the water between them, open where a lane comes in
       if (li) {
-        // one straight line, inside the edge of the drawn road for nine rows in ten
-        const CH = Math.max(2.1, Math.min(FARTHEST, [...Rr].sort((a, b) => a - b)[Math.floor(n * .1)] - .45)), F = shaper(o, 0, 0, 0, 0), ok = [];
-        for (const [i, r] of R.entries()) { const x = r[0] - r[3] * CH, z = r[1] + r[2] * CH; ok.push(Rr[i] > CH + .42 && D[i * w + 5] > .8 && !mouth(r, 1, CH) && !coll.hits?.({ x, z }, .3)); yield; }
+        // one straight line at the distance that leaves it whole for longest: inside the edge of the drawn road, clear of lamps and trees
+        const F = shaper(o, 0, 0, 0, 0), open = []; let ok = [], CH = 0, best = -1;
+        for (const r of R) { open.push(!mouth(r, 1, 2.7)); yield; }
+        for (let c = FARTHEST; c > 2; c -= .19) {
+          const t = R.map((r, i) => open[i] && Rr[i] > c + .42 && D[i * w + 5] > .8 && !coll.hits?.({ x: r[0] - r[3] * c, z: r[1] + r[2] * c }, .3)), m = t.reduce((a, v, i) => a + (v && t[i + 1] ? 1 : 0), 0);
+          if (m > best) { best = m; ok = t; CH = c; } yield;
+        }
         const at = (i, d) => { const [x, z, ux, uz] = R[i], px = x - uz * d, pz = z + ux * d; return [px, pz]; };
+        stats.at = +CH.toFixed(2);
         for (let i = 0; i + 1 < n; i++) {
           if (!ok[i] || !ok[i + 1]) continue;
           const ya = top(...at(i, CH)) + LIFT, yb = top(...at(i + 1, CH)) + LIFT, [, , ux, uz, s] = R[i], q = (d, h) => { const [a, b] = [at(i, d), at(i + 1, d)]; return [[a[0], ya + h, a[1]], [b[0], yb + h, b[1]]]; };

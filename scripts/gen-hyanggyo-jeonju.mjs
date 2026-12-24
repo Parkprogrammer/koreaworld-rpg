@@ -265,7 +265,7 @@ function wall(x0, z0, x1, z1, h = 1.75, near = false) {
   const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 8)), ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   for (let i = 0; i < n; i++) {
     const p = [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n], q = [x0 + (x1 - x0) * (i + 1) / n, z0 + (z1 - z0) * (i + 1) / n];
-    const gs = [ground(...p), ground(...q)], top = Math.max(...gs) + h, lo = Math.max(0, Math.min(...gs) - .3), t = .24;
+    const gs = [ground(...p), ground(...q)], top = Math.max(...gs) + h, lo = Math.min(...gs) - 1.6, t = .24;
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]), C = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     for (const s of ax ? ['front', 'back'] : ['left', 'right']) {
       const f = wallFrame(s, t, ...C), stones = near ? 8 : 4, rolls = near ? 6 : 3;

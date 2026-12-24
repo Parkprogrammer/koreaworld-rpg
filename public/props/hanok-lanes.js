@@ -32,7 +32,7 @@ export const GATE_A = 30, LANT = 15, FROW = 0.7;
 import { make as makeHeritage } from './heritage-sites.js';
 // 원도심 근대 입면(public/props/old-town.js, gpu-a shots-1214-k 목포 3)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeOldTown } from './old-town.js';
-import { EUNHAENG, lineDist } from './jeonju-lines.js';
+import { EUNHAENG, lineDist, TAEJO } from './jeonju-lines.js';
 // [BLDG-D 91] 제주 현무암 돌담 골목(public/props/jeju-walls.js): 구역 원 가운데 JW_ON m 안에서 만들고 JW_OFF m 밖이면 해제
 import { make as makeJejuWalls, NEAR_ON as JW_ON, NEAR_OFF as JW_OFF } from './jeju-walls.js';
 import { SHOPS } from './heritage-data.js';
@@ -101,6 +101,7 @@ export function make(L) {
         for (let j = 0; j < k; j++) {
           const s0 = l * j / k, s1 = l * (j + 1) / k, cx = ax + ux * (s0 + s1) / 2, cz = az + uz * (s0 + s1) / 2;
           if (rd(cx, cz, 0, 3)) continue;
+          if (q.id === 'jeonju' && (lineDist(EUNHAENG, cx, cz) < 5.6 || lineDist(TAEJO, cx, cz) < 6.4)) continue; // side lanes stop at the edge of the paved streets
           const top = s => { const px = ax + ux * s, pz = az + uz * s; return Mmax(H(px, pz), H(px + nx * hw, pz + nz * hw), H(px - nx * hw, pz - nz * hw)) + ry; };
           const y0 = top(s0), y1 = top(s1), t = 0.94 + 0.12 * hash(Math.round(cx * 2), Math.round(cz * 2));
           // 하회(민속 마을, gpu-a shots-1215-a)는 다진 흙길 색, 다른 마을은 자갈
