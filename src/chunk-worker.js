@@ -938,8 +938,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       // Hwangnyeongsan, Yudalsan). Shrubs, rocks and grass tufts under them: public/props/hill-cover.js
       const x = gx + (rnd(j, u) - .5) * 14, z = gz + (rnd(u + 7, j) - .5) * 14, y = ht(x, z);
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
+      // Jeju below 600 m stays green all winter: black pine and evergreen broadleaf, few oaks (estimate).
       // Red pine keeps in stands, mostly on dry south slopes, with a few strays. Oak has the rest (estimate).
-      const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > 1.75,
+      const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > (z > 43e4 && y < 600 ? .3 : 1.75),
         th = 5 * rnd(u, j + 1) + (f1 ? 12 - (u - i) / 40 : 6.5), cr = th * (pine ? .28 : .38);
       if (fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
           (halo ||= segHits(I.haloRoads || [], 12, [hcx0, hcz0]))(x, z, cr) || hitsBldg(x, z) ||

@@ -276,7 +276,9 @@ float gAlt=S(65.,118.,vTrW.y),gHi=S(210.,430.,vTrW.y),gM=gAlt*(1.-S(.91,.94,tN.y
 float woodLow=(1.-S(240.,430.,vTrW.y))*(1.-S(15500.,17500.,max(abs(vTrW.x),abs(vTrW.z))))*clamp((length(vTrW.xz+vec2(1800.,2050.))-800.)/300.,0.,1.);
 float tFs=mix(1.,max(1.-S(mix(.6,.34,woodLow),mix(.76,.48,woodLow),tN.y+(tMc-.5)*.08),S(mix(210.,240.,woodLow),430.,vTrW.y)),tFm);
 gM*=tFs;\
-tRk*=tFs;\
+// Jeju: the cones and the coast are turf over scoria and tuff. No pale granite there below Hallasan's cliffs, only on what is steeper than some 50 degrees.
+float tJj=mix(1.,1.-S(.5,.66,tN.y+(tMc-.5)*.08),step(430000.,vTrW.z)*(1.-S(1100.,1400.,vTrW.y)));gM*=tJj;
+tRk*=tFs*tJj;\
 // The grain of rock is worked out only where rock shows: flat city ground has none.
 float tSt=.5,tCk=1.,gEx=.5,gBn=.5,gGr=.5,gJw=0.,gJf=0.,gJn=0.,gFr=0.,gCr2=0.,gRn=0.;
 if(tRk>0.){
