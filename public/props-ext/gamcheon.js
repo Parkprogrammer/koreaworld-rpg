@@ -98,9 +98,10 @@ export const site = {
   probes: [[179175, 273905], [179250, 273780], [179205, 274052], [179305, 273853], [179300, 273990]],
   sign: ({ streamer }) => TILES.reduce((n, k) => n + (streamer.collider?.byChunk?.get?.(k)?.length || 0), 0),
   ready: ({ streamer }) => TILES.every(k => streamer.collider?.byChunk?.get?.(k)?.length),
-  build(K, { ground, streamer }) {
-    const H = houses(streamer), at = (x, z, pad = 0) => H.some(h => Math.abs(h.x - x) < 14 && Math.abs(h.z - z) < 14 && [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].some(([a, b]) => inside(h.P, x + a, z + b)));
-    tanks(K, H);
+  *build(K, { ground, streamer }) {
+    const H = houses(streamer), cells = new Map(), NONE = []; for (const h of H) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const k = (Math.floor(h.x / 14) + i) * 1e5 + Math.floor(h.z / 14) + j; cells.get(k)?.push(h) ?? cells.set(k, [h]); }
+    const at = (x, z, pad = 0) => (cells.get(Math.floor(x / 14) * 1e5 + Math.floor(z / 14)) || NONE).some(h => Math.abs(h.x - x) < 14 && Math.abs(h.z - z) < 14 && [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].some(([a, b]) => inside(h.P, x + a, z + b)));
+    yield; tanks(K, H); yield;
     // upper lane: low painted wall and timber rail on the valley side wherever no house stands there
     let spot = null, best = 1e9; const free = [];
     for (const line of [LANE, LANE2]) {
@@ -122,20 +123,22 @@ export const site = {
         run = { ...p, sd };
       }
     }
+    yield; K.near(() => parapets(K, H, VIEW.x + 40, VIEW.z + 35, 100)); yield;
     K.near(() => {
-      parapets(K, H, VIEW.x + 40, VIEW.z + 35, 100);
       for (const [a, p] of free) {
         if (spot && (a === spot.a || Math.hypot(a.x - spot.x, a.z - spot.z) < 4.5)) continue; // the figures sit in a gap of the rail
         for (const h of [.44]) K.tube([[a.x, a.top + h, a.z], [p.x, p.top + h, p.z]], h > .5 ? .05 : .035, WOODR, { n: 4 });
         K.box(p.x, p.top, p.z, .1, .56, .1, WOODR);
       }
       if (spot) K.at(spot.x, spot.y, spot.z, Math.atan2(spot.nx, spot.nz), () => { K.at(.1, .1, .02, 0, () => child(K), 1.3); K.at(-.85, 0, 0, .25, () => fox(K), 1.25); });
+    });
+    yield; K.near(() => {
       // stairs
       for (const [w, paint, line] of STAIRS) K.stairs(ground, line, { w, riser: paint ? PAINT : 0x918d84, rail: 0x5d7f93 });
       // birds with human faces watch from roofs above the lane (estimated spots)
       H.filter(h => !h.ridge && h.A > 25 && Math.hypot(h.x - 179262, h.z - 273790) < 75).sort((a, b) => b.top - a.top).slice(0, 7).forEach((h, i) => K.at(h.x + (h.P[0] - h.x) * .8, h.top + .3, h.z + (h.P[1] - h.z) * .8, rnd(i, 4) * 6, () => bird(K, [0x7a8fa8, 0xb07a5c, 0x8fa07a][i % 3]), 1.2));
     });
-    this.spot = spot;
+    this.spot = spot; yield;
     // the fish on its own wall beside the lane, where nothing stands between it and the walkers
     let seat = null, score = -1e9;
     for (const line of [LANE, LANE2]) for (const [x, z, ux, uz] of walk(line, 1.5)) for (const q of [-4.2, 4.2]) {
@@ -144,7 +147,7 @@ export const site = {
       const y = ground(x, z), rise = ground(wx, wz) - y; if (!ok || rise < -1.4 || Math.abs(ground(wx + ux * 3.6, wz + uz * 3.6) - ground(wx - ux * 3.6, wz - uz * 3.6)) > 1.6) continue;
       score = -d; seat = [wx, wz, Math.atan2(-nx * q, -nz * q), Math.max(y, ground(wx, wz))];
     }
-    if (seat) K.at(seat[0], seat[3], seat[1], seat[2], () => { K.box(0, -1.8, -.15, 7.4, 5.3, .3, 0xeae6da); K.box(0, 3.5, -.15, 7.6, .12, .42, 0xd9d4c8, { skip: '' }); K.near(() => K.at(0, 1.85, 0, 0, () => fish(K, 6.4, 2.3))); K.block(0, -.15, 7.4, .3, 3.5); });
+    yield; if (seat) K.at(seat[0], seat[3], seat[1], seat[2], () => { K.box(0, -1.8, -.15, 7.4, 5.3, .3, 0xeae6da); K.box(0, 3.5, -.15, 7.6, .12, .42, 0xd9d4c8, { skip: '' }); K.near(() => K.at(0, 1.85, 0, 0, () => fish(K, 6.4, 2.3))); K.block(0, -.15, 7.4, .3, 3.5); });
     this.fishAt = seat;
   },
 };

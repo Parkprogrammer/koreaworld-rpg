@@ -32,22 +32,23 @@ function front(name, line, x, z, o) {
   return {
     id: name, x, z, show: 780, near: 780, probes: walk(line, 180).map(p => [p[0], p[1]]),
     sign: ({ streamer }) => streamer.collider?.byChunk?.size ? 1 : 0,
-    build(K, { ground, streamer }) {
+    *build(K, { ground, streamer }) {
       const H = [], inside = (P, a, b) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > b) !== (P[j + 1] > b) && a < (P[j] - P[i]) * (b - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
       for (const l of streamer.collider?.byChunk?.values?.() || []) for (const b of l) if (b.pts?.length > 5 && line.some(([a, c]) => Math.hypot(a - b.pts[0], c - b.pts[1]) < 60)) H.push(b.pts);
-      const free = (a, b, r = 1.2) => !H.some(P => Math.abs(P[0] - a) < 90 && Math.abs(P[1] - b) < 90 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([u, v]) => inside(P, a + u, b + v)));
+      yield; const free = (a, b, r = 1.2) => !H.some(P => Math.abs(P[0] - a) < 90 && Math.abs(P[1] - b) < 90 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([u, v]) => inside(P, a + u, b + v)));
       const R = walk(line, 4), n = R.length, N = R.map((r, i) => { const a = R[Math.max(0, i - 2)], b = R[Math.min(n - 1, i + 2)], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1; return [-v / l, u / l]; });
       const P = (i, d) => [R[i][0] + N[i][0] * d, R[i][1] + N[i][1] * d], Q = (i, d, h = .06) => { const p = P(i, d); return [p[0], ground(p[0], p[1]) + h, p[1]]; };
       // paving: a dark kerb, two light fields with a cross band every 12 m, a step towards the sand
       for (let i = 1; i < n; i++) {
         if (!free(...P(i, -1.5), 2) || !free(...P(i - 1, -1.5), 2)) continue;
+        if (i % 60 === 0) yield;
         const band = i % 3 === 0, w = o.pave;
         for (const [a, b, c] of [[-4.2, -3.8, w[2]], [-3.8, -1, band ? w[1] : w[0]], [-1, 1.9, band ? w[1] : w[0]], [1.9, 2.4, w[2]]]) K.quad(Q(i - 1, a), Q(i - 1, b), Q(i, b), Q(i, a), c);
         K.quad(Q(i - 1, 2.4), Q(i - 1, 2.44, -.45), Q(i, 2.44, -.45), Q(i, 2.4), w[2]);
       }
-      let k = 0; const put = (i, d, f, yaw = 0, r = 1.2) => { const p = P(i, d); if (free(p[0], p[1], r) && ground(p[0], p[1]) > .9) { K.at(p[0], ground(p[0], p[1]) - .05, p[1], yaw, f); return true; } };
+      yield; let k = 0; const put = (i, d, f, yaw = 0, r = 1.2) => { const p = P(i, d); if (free(p[0], p[1], r) && ground(p[0], p[1]) > .9) { K.at(p[0], ground(p[0], p[1]) - .05, p[1], yaw, f); return true; } };
       for (let i = 4; i < n; i += o.palm) put(i, -4.9, () => { palm(K, 6.2 + rnd(i, 3) * 2.6, ++k); K.box(0, -.1, 0, 1.3, .22, 1.3, 0x8d877c); K.block(0, 0, .5, .5, 6); });
-      for (const [a, b, m] of o.pines) for (let i = Math.round(a / 4); i < b / 4 && i < n; i += m) put(i, -9 - rnd(i, 4) * 9, () => pine(K, 7 + rnd(i, 5) * 3.5, ++k + 20));
+      yield; for (const [a, b, m] of o.pines) for (let i = Math.round(a / 4); i < b / 4 && i < n; i += m) put(i, -9 - rnd(i, 4) * 9, () => pine(K, 7 + rnd(i, 5) * 3.5, ++k + 20));
       for (const s of o.towers) { const i = Math.min(n - 1, Math.round(s / 4)); put(i, 17, () => tower(K, o.col), Math.atan2(N[i][0], N[i][1])); }
       for (const s of o.boards) { const i = Math.min(n - 1, Math.round(s / 4)); put(i, 7, () => boards(K, s), Math.atan2(N[i][0], N[i][1])); }
     },

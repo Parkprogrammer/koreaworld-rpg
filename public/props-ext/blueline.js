@@ -45,22 +45,22 @@ function train(K, col) {
 export const site = {
   id: 'blueline', x: 194480, z: 267180, show: 1130, near: 1130, shadow: false,
   probes: [[193690, 267230], [194130, 267516], [194470, 267505], [194800, 267088], [195303, 266862]],
-  build(K, { ground }) {
+  *build(K, { ground }) {
     const L = profile(ground), { R, N, P, G, tram, sky, n } = L, at = (o, y) => i => { const p = P(i, o); return [p[0], y(i), p[1]]; };
-    this.line = L;
+    this.line = L; yield;
     // ballast bed, rails, retaining sides
     ribbon(K, L, at(-1.6, i => tram[i]), at(1.6, i => tram[i]), i => i % 2 ? 0x8f8a82 : 0x87827a);
     for (const s of [-1, 1]) { const a = at(s * .66, i => tram[i] + .13), b = at(s * .78, i => tram[i] + .13), lo = at(s * 1.62, i => Math.min(G(i, s * 2.2), tram[i]) - .4), hi = at(s * 1.6, i => tram[i]); ribbon(K, L, a, b, 0x9b7a63); if (s < 0) ribbon(K, L, lo, hi, 0x8d877c); }
-    // timber walk on the sea side, with a rail at the edge
+    yield; // timber walk on the sea side, with a rail at the edge
     const dk = i => tram[i] + .12; ribbon(K, L, at(1.75, dk), at(4.15, dk), i => i % 2 ? DECK : DECK2); ribbon(K, L, at(4.15, dk), at(4.15, i => dk(i) - .38), RAILW);
     K.near(() => {
       for (const h of [.55, 1.05]) ribbon(K, L, at(4.1, i => dk(i) + h - .05), at(4.1, i => dk(i) + h + .04), RAILW);
       for (let i = 0; i < n; i++) { const p = P(i, 4.1), y = dk(i), g = G(i, 4.1); K.box(p[0], Math.min(y, g) - .2, p[1], .12, y - Math.min(y, g) + 1.3, .12, RAILW, { skip: 'bt' }); }
     });
-    // capsule rails: two box beams, columns with a cross arm
+    yield; // capsule rails: two box beams, columns with a cross arm
     for (const s of [-1, 1]) { const o = -OFF + s * SIDE, y = i => sky[i], q = i => sky[i] - .42; ribbon(K, L, at(o - .24, y), at(o + .24, y), STEEL); ribbon(K, L, at(o + .24, y), at(o + .24, q), STEEL2); ribbon(K, L, at(o - .24, q), at(o - .24, y), STEEL2); ribbon(K, L, at(o + .24, q), at(o - .24, q), 0x8f9395); }
     for (let i = 1; i < n; i += 3) { const p = P(i, -OFF), g = ground(p[0], p[1]) - .6, top = sky[i] - .42, yaw = Math.atan2(R[i][2], R[i][3]); K.at(p[0], g, p[1], yaw, () => { K.box(0, 0, 0, .52, top - g - .3, .52, STEEL, { skip: 'bt' }); K.box(0, top - g - .42, 0, SIDE * 2 + .6, .42, .42, STEEL2, { skip: 't' }); K.block(0, 0, .6, .6, top - g); }); }
-    // stops: platform on the hill side of the track for the train, an upper deck for the cabins, one long roof
+    yield; // stops: platform on the hill side of the track for the train, an upper deck for the cabins, one long roof
     STOPS.forEach((s, k) => { const i = Math.round(s / STEP), p = P(i, 0), y = tram[i], h = sky[i] - y; K.at(p[0], y, p[1], Math.atan2(R[i][2], R[i][3]), () => {
       const X = OFF; // local +x is the hill side
       K.box(X + .1, -2.5, 0, 3.6, 2.95, 26, 0xb7b0a4); K.box(X, h - .5, 0, 5.6, .22, 18, 0xa98660, { skip: '' }); K.box(X, h + 3.1, 0, 6.6, .28, 20, 0xf0efea, { skip: '', top: .96 });

@@ -83,26 +83,26 @@ const LOTUS = [0xd8485a, 0xe88a2e, 0xe9c23a, 0x5fae5a, 0x3f86c4, 0xd86aa0, 0xf2e
 export const site = {
   id: 'yonggungsa', x: HX, z: HZ, show: 1100, near: 330, sea: 1,
   probes: [P(0, 0), P(-45, -61), P(-12, -61), P(7, -41), P(33, -105), P(40, 0)],
-  build(K, { ground, hero, streamer }) {
+  *build(K, { ground, hero, streamer }) {
     const hy = hero?.('busan-haedong-yonggungsa') ?? ground(HX, HZ);
     // 1. guardians, facing the walkers across the approach
     const line = walk(APPROACH.slice(0, 2), .1), n = line.length - 1;
     HEADS.forEach((k, i) => { const [x, z, ux, uz] = line[Math.round(n * (i + .3) / 12)], sx = x - uz * -2.6, sz = z + ux * -2.6; K.at(sx, ground(sx, sz), sz, Math.atan2(-uz, ux), () => { guardian(K, k, i); K.block(0, 0, 1, .95, 2.3); }); });
-    // paving of the approach
+    yield; // paving of the approach
     for (let pass = 0, R = walk(APPROACH, 1.2); pass < 1; pass++) for (let i = 1; i < R.length; i++) { const c = (r, s) => { const x = r[0] - r[3] * s * 1.7, z = r[1] + r[2] * s * 1.7; return [x, ground(x, z) + .05, z]; }; K.tone(.92 + rnd(i, 5) * .16, () => K.quad(c(R[i - 1], 1), c(R[i], 1), c(R[i], -1), c(R[i - 1], -1), 0xa39c8f)); }
     // 2. pagoda and gate
     { const [x, z] = LL(35.18894, 129.22252), a = [x + 1.4, z + 5.2]; K.at(a[0], ground(...a), a[1], .5, () => { pagoda(K); K.block(0, 0, 4.4, 4.4, 12); }); }
     { const [a, b] = [DOWN[0], DOWN[1]], yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); K.at(a[0], ground(...a) + .1, a[1], yaw + Math.PI, () => gate(K)); }
-    // 3. 108 steps, low walls, lanterns
+    yield; // 3. 108 steps, low walls, lanterns
     const flight = K.stairs(ground, DOWN, { w: 2.5, n: 108, tread: [0xaaa498, 0xb6b0a3], riser: 0x8a857a, side: [.42, 0xa8a296], lift: .12 });
     const total = walk(DOWN, .5).length * .5;
     K.near(() => { for (let i = 1; i < 21; i++) { const [x, y, z, ux, uz] = flight(i / 21); for (const s of [-1, 1]) { const a = x - uz * s * 1.62, b = z + ux * s * 1.62; if (Math.hypot(a - HX, b - HZ) < HEROCLEAR + 6) continue; K.at(a, Math.max(y + .1, ground(a, b)), b, Math.atan2(ux, uz), () => lantern(K, .92)); } } });
-    this.info = { hy, total };
+    yield; this.info = { hy, total };
     // 4. path along the shore to the sunrise rock
     { const R = walk(SHORE, 1); for (let i = 1; i < R.length; i++) { const c = (r, s) => { const x = r[0] - r[3] * s * .95, z = r[1] + r[2] * s * .95; return [x, Math.max(ground(x, z), ground(r[0], r[1])) + .07, z]; }; K.quad(c(R[i - 1], 1), c(R[i], 1), c(R[i], -1), c(R[i - 1], -1), i % 2 ? 0xa59e90 : 0x9b9486); }
       K.near(() => { for (let i = 3; i < R.length; i += 5) { const r = R[i], a = r[0] - r[3] * -1.35, b = r[1] + r[2] * -1.35; K.at(a, ground(a, b), b, 0, () => lantern(K, .85)); } }); }
     { const [x, z] = JIJANG, y = Math.max(ground(x, z), 1.2) + 1.5; for (let i = 0; i < 9; i++) { const a = i * .7, r = 2.2 + rnd(i, 9) * 2.4; K.rock(x + Math.cos(a) * r, y - 1.9 + rnd(i, 8) * .5, z + Math.sin(a) * r, 1.7 + rnd(i, 7) * 1.2, ROCK[i % 4], { seed: i, h: .7 }); } K.rock(x, y - 1.8, z, 3.4, ROCK[0], { seed: 40, h: .55, n: 9 }); K.at(x, y, z, Math.PI / 2 - .3, () => { jijang(K); K.block(0, 0, 3, 3, 3); }, .9); }
-    // 5. boulders where the land meets the sea and under the terrace
+    yield; // 5. boulders where the land meets the sea and under the terrace
     let boulders = 0; const wet = (x, z) => ground(x, z) < .6, way = [...walk(SHORE, 2), ...walk(DOWN, 2)];
     for (let gx = -30; gx <= 78; gx += 5) for (let gz = -124; gz <= 62; gz += 5) {
       const x = HX + gx + (rnd(gx, gz) - .5) * 4, z = HZ + gz + (rnd(gz, gx) - .5) * 4, y = ground(x, z), d = Math.hypot(x - HX, z - HZ);
@@ -112,11 +112,11 @@ export const site = {
       if (!(shore & 2 ? v < .6 : y > .6 && v < .1 + slope * .6) || way.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
       const r = shore & 2 ? 1.5 + v * 2.6 : .9 + v * 2.2; K.rock(x, Math.max(y, -.6) - r * .15, z, r, ROCK[Math.floor(v * 97) % 4], { seed: gx + gz * 3, h: .75, n: 6, m: 3 }); if (++boulders > 90) break;
     }
-    // the cliff that carries the terrace: large faces along its sea side
+    yield; // the cliff that carries the terrace: large faces along its sea side
     for (let i = 0; i < 16; i++) { const a = -1.75 + i / 15 * 2.5, r = 35.5 + rnd(i, 21) * 3, x = HX + Math.cos(a) * r, z = HZ + Math.sin(a) * r, y = ground(x, z); if (way.some(([p, q]) => Math.hypot(p - x, q - z) < 5)) continue; K.rock(x, y - .4, z, 2.8 + rnd(i, 22) * 1.6, ROCK[i % 4], { seed: 60 + i, h: .95, n: 7, m: 4 }); }
-    // 6. pines
+    yield; // 6. pines
     let k = 0; for (const [dx, dz, h] of [[-33, -52, 8], [-20, -49, 7], [-9, -72, 6.5], [-16, -84, 8], [1, -66, 6], [5, -92, 7], [14, -78, 6], [-46, -46, 8], [28, 34, 6], [36, 22, 5.5], [5, 54, 8], [-24, 38, 8], [-40, 12, 8]]) { const [x, z] = P(dx, dz); if (way.some(([a, b]) => Math.hypot(a - x, b - z) < 3)) continue; K.at(x, ground(x, z), z, 0, () => pine(K, h, ++k)); }
-    // 7. lotus lanterns on wires over the last turns of the steps and the lower court
+    yield; // 7. lotus lanterns on wires over the last turns of the steps and the lower court
     K.near(() => {
       const strings = [];
       for (let i = 0; i < 5; i++) { const a = flight(.02 + i * .05), b = flight(.12 + i * .05); strings.push([[a[0] - a[4] * 1.7, a[1] + 3.0, a[2] + a[3] * 1.7], [b[0] + b[4] * 1.7, b[1] + 3.0, b[2] - b[3] * 1.7]]); }

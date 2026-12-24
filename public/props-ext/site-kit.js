@@ -17,9 +17,9 @@ export function shapes(ox = 0, oz = 0) {
   const stack = [], solids = [];
   function part() { return { P: [], N: [], C: [], I: [] }; }
   const W = (x, y, z) => [tx + (c * x + s * z) * sc - ox, ty + y * sc, tz + (-s * x + c * z) * sc - oz];
-  const V = (p, n, col, g) => { const w = W(...p); o.P.push(w[0], w[1], w[2]); o.N.push(c * n[0] + s * n[2], n[1], -s * n[0] + c * n[2]); o.C.push(col[0] * tone, col[1] * tone, col[2] * tone, g); return o.P.length / 3 - 1; };
+  const V = (p, n, col, g) => { const { P, N, C } = o, a = p[0], b = p[2]; P.push(tx + (c * a + s * b) * sc - ox, ty + p[1] * sc, tz + (c * b - s * a) * sc - oz); N.push(c * n[0] + s * n[2], n[1], c * n[2] - s * n[0]); C.push(col[0] * tone, col[1] * tone, col[2] * tone, g); return P.length / 3 - 1; };
   const cache = new Map(), rgb = h => typeof h === 'number' ? cache.get(h) || (cache.set(h, lin(h)), cache.get(h)) : h;
-  const cross = (a, b, d) => { const u = [0, 1, 2].map(i => b[i] - a[i]), v = [0, 1, 2].map(i => d[i] - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return n.map(q => q / l); };
+  const cross = (a, b, d) => { const u = b[0] - a[0], v = b[1] - a[1], w = b[2] - a[2], p = d[0] - a[0], q = d[1] - a[1], r = d[2] - a[2], x = v * r - w * q, y = w * p - u * r, z = u * q - v * p, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
   const K = {
     lists, solids, ox, oz,
     get tris() { return (lists.far.I.length + lists.near.I.length) / 3; },
@@ -121,6 +121,8 @@ export function pine(K, h, seed) {
   K.tube([at(-.04), at(.25), at(.5), at(.75), at(.96)], t => h * (.03 - t * .02), BARK, { n: 5 });
   for (let i = 0; i < 6; i++) { const t = .48 + i * .1, b = a + i * 2.4 + rnd(seed, i), r = h * (.24 - i * .022), [x, y, z] = at(t), q = i === 5 ? 0 : r * .85, e = [x + Math.cos(b) * q, y + h * .03, z + Math.sin(b) * q]; if (q) K.tube([[x, y - h * .03, z], e], .03 * h / 6, BARK, { n: 3 }); K.rock(e[0], e[1], e[2], r, tone[i % 3], { h: .44, n: 6, m: 3, seed: seed + i }); }
 }
+export function buildAll(site, K, ctx) { for (const _ of site.build(K, ctx)); return K; }
+
 export function toGeometry(THREE, K) {
   const { far, near } = K.lists, n = far.P.length / 3, nv = n + near.P.length / 3, geo = new THREE.BufferGeometry();
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint16Array(nv * 4), I = nv < 65536 ? new Uint16Array(far.I.length + near.I.length) : new Uint32Array(far.I.length + near.I.length);
@@ -159,30 +161,32 @@ export function nightNow(g) {
 }
 
 // One place: built when the player comes within `show` metres and its ground is there, given back after leaving.
-//   site = { id, x, z, show, near, probes: [[x, z], ...], build(K, ctx) }, ctx = { ground, streamer, THREE }. after(mesh, THREE, material, K) may add moving parts as children
+//   site = { id, x, z, show, near, probes: [[x, z], ...], *build(K, ctx) }, ctx = { ground, streamer, THREE }. after(mesh, THREE, material, K) may add moving parts as children
 export function createSite(scene, site) {
-  const G = () => globalThis.__game; let mesh = null, listed = [], sums = null, dead = false, away = 0, wait = 0, tries = 0;
+  const G = () => globalThis.__game; let mesh = null, listed = [], sums = null, job = 0, dead = false, away = 0, wait = 0, tries = 0;
   const drop = () => { if (!mesh) return; mesh.removeFromParent(); for (const m of mesh.children) { m.geometry.dispose(); m.dispose?.(); } mesh.geometry.dispose(); mesh = null; const c = G()?.streamer?.collider; if (listed.length) c?.removeExtra ? c.removeExtra(listed) : 0; listed = []; };
   const api = {
     get mesh() { return mesh; }, stats: null,
     update() {
       const g = G(), p = g?.st?.pos, sr = g?.streamer; if (dead || !p || !sr || !g.heightAt) return;
       const cam = g.camera?.position || p, d = Math.min(Math.hypot(p.x - site.x, p.z - site.z), Math.hypot(cam.x - site.x, cam.z - site.z));
-      if (d > site.show) { if (mesh) { mesh.visible = false; if (++away > 60) drop(); } return; }
+      if (d > site.show) { if (mesh) { mesh.visible = false; if (++away > 60) { drop(); sums = null; job++; } } return; }
       away = 0; const now = performance.now();
       if (now > wait) {
         wait = now + 2000;
         const ctx = { ground: g.heightAt, streamer: sr, THREE: g.THREE, hero: id => g.landmarks?.entries?.find(e => e.id === id)?.y }, q = site.probes.map(([x, z]) => g.heightAt(x, z)), extra = site.sign?.(ctx) ?? 0;
         // rebuild when finer ground or more houses arrived
-        if (q.every(Number.isFinite) && (!sums || !mesh || extra !== sums.extra || q.some((y, i) => Math.abs(y - sums.q[i]) > .25))) {
+        if (q.every(Number.isFinite) && (!sums || extra !== sums.extra || q.some((y, i) => Math.abs(y - sums.q[i]) > .25))) {
           if (site.ready && !site.ready(ctx) && ++tries < 30) return;
-          const t0 = performance.now(); drop();
-          try {
-            const K = shapes(site.x, site.z); site.build(K, ctx);
-            mesh = new g.THREE.Mesh(toGeometry(g.THREE, K), siteMaterial(g.THREE)); mesh.name = 'site-' + site.id; mesh.position.set(site.x, 0, site.z); mesh.castShadow = mesh.receiveShadow = true; site.shadow === false && (mesh.castShadow = false); site.after?.(mesh, g.THREE, siteMaterial(g.THREE), K); scene.add(mesh);
-            listed = K.solids; sr.collider?.addExtra?.(listed); api.stats = { tris: K.tris, far: K.lists.far.I.length / 3, ms: performance.now() - t0 };
-          } catch (e) { console.warn('[site ' + site.id + ']', e?.message || e); wait = now + 60000; }
           sums = { q, extra };
+          const K = shapes(site.x, site.z), run = site.build(K, ctx), id = ++job; let ms = 0;
+          const done = () => {
+            const t0 = performance.now(); drop();
+            mesh = new g.THREE.Mesh(toGeometry(g.THREE, K), siteMaterial(g.THREE)); mesh.name = 'site-' + site.id; mesh.position.set(site.x, 0, site.z); mesh.castShadow = mesh.receiveShadow = true; site.shadow === false && (mesh.castShadow = false); site.after?.(mesh, g.THREE, siteMaterial(g.THREE), K); scene.add(mesh);
+            listed = K.solids; sr.collider?.addExtra?.(listed); api.stats = { tris: K.tris, far: K.lists.far.I.length / 3, ms: ms + performance.now() - t0 };
+          };
+          // a section at a time, so no frame waits for the whole place
+          const step = () => { if (dead || id !== job) return; const t0 = performance.now(); try { const r = run.next(); ms += performance.now() - t0; r.done ? done() : setTimeout(step, 4); } catch (e) { console.warn('[site ' + site.id + ']', e?.message || e); wait = performance.now() + 60000; sums = null; } }; step();
         }
       }
       if (mesh) { mesh.visible = true; const f = mesh.geometry.userData.far, all = mesh.geometry.index.count; mesh.geometry.setDrawRange(0, d < site.near ? all : f || all); uNight.value = nightNow(g); }

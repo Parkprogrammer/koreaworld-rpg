@@ -59,19 +59,23 @@ export const site = {
   probes: [[181349, 273974], [181138, 273995], [180945, 274051], [180811, 274089], [180974, 273783], [181199, 273802]],
   sign: ({ streamer }) => KEYS.reduce((n, k) => n + (streamer.collider?.byChunk?.get?.(k)?.length || 0), 0),
   ready: ({ streamer }) => KEYS.slice(0, 4).every(k => streamer.collider?.byChunk?.get?.(k)?.length),
-  build(K, { ground, streamer }) {
+  *build(K, { ground, streamer }) {
     const H = homes(streamer), hit = (x, z) => H.some(b => (b.x0 === undefined || x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1) && inside(b.pts, x, z));
     // room for a stall w wide and d deep at (x, z), along (ux, uz)
     const free = (x, z, ux, uz, w, d) => { for (const a of [-w / 2, 0, w / 2]) for (const b of [-d / 2, d / 2]) if (hit(x + ux * a - uz * b, z + uz * a + ux * b)) return false; return true; };
     let n = 0; const count = {}; this.count = count;
     const put = (x, z, ux, uz, side, kind, f, v, w, d) => { const y = ground(x, z), tilt = Math.abs(ground(x + ux * 1.4, z + uz * 1.4) - ground(x - ux * 1.4, z - uz * 1.4)); if (tilt > .9) return; K.at(x, y - .04, z, Math.atan2(uz * side, -ux * side), () => { f(K, v); K.block(0, -.1, w, d, 1.2); }); count[kind] = (count[kind] || 0) + 1; n++; };
-    K.near(() => {
-      for (const side of [-1, 1]) for (const [x, z, ux, uz, s] of walk(QUAY, 4.6)) {
+    yield; for (const side of [-1, 1]) { K.near(() => {
+      for (const [x, z, ux, uz, s] of walk(QUAY, 4.6)) {
         if (K.tris > 14500) break; const v = rnd(x, z + side), o = 6.3, px = x - uz * o * side, pz = z + ux * o * side; if (v < .3 || CROSS.some(([a, b]) => Math.hypot(a - px, b - pz) < 11) || !free(px, pz, ux, uz, 3, 2.4)) continue;
         const k = v < .62 ? 0 : v < .86 ? 1 : 2; put(px, pz, ux, uz, side, ['table', 'basins', 'rack'][k], [fishTable, basins, rack][k], rnd(s, side), 2.6, 1.5);
       }
+    }); yield; }
+    K.near(() => {
       // BIFF square: carts back to back with the shop fronts, open to the middle
       for (const side of [-1, 1]) for (const [x, z, ux, uz, s] of walk(BIFF, 9.6)) for (const o of [5.2, 4.2, 3.3]) { if (K.tris > 17500) break; const px = x - uz * o * side, pz = z + ux * o * side; if (rnd(s, side) < .2 || [[180977, 273779], [181122, 273784], [181203, 273797]].some(([a, b]) => Math.hypot(a - px, b - pz) < 6)) break; if (!free(px, pz, ux, uz, 2.8, 2.2)) continue; put(px, pz, ux, uz, side, 'cart', cart, rnd(s * 3, side), 2.3, 1.2); break; }
+    });
+    yield; K.near(() => {
       // bronze plates with hand prints down the middle
       for (const [x, z, ux, uz, s] of walk(BIFF, 2.6)) { const o = rnd(s, 7) - .5, px = x - uz * o, pz = z + ux * o, q = (a, b) => { const X = px + ux * a - uz * b, Z = pz + uz * a + ux * b; return [X, ground(X, Z) + .045, Z]; }; K.quad(q(-.22, .22), q(.22, .22), q(.22, -.22), q(-.22, -.22), 0x7a6748); }
       // bulbs over the square
