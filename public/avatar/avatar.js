@@ -176,6 +176,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     clearTimeout(retryT); if (fails < 8) retryT = setTimeout(() => { if (!prof) ensureReady(); }, 1500 * 2 ** Mn(5, fails++));
     return false;
   }));
+  // The part list and the module of the body, for apply() later. Nothing is built or worn (npc-spawn.js, behind the start screen).
+  const preload = () => Promise.all([fetch(resA(MPATH)).then(r => r.arrayBuffer()), wanted() && import('../people/player.js')]);
 
 
   function saveProfile(profile) {
@@ -775,7 +777,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         undo: () => wear(first), keep: () => saveProfile(prof),
       };
     },
-    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, gesture: name => player?.body?.acts.start(name), sit: height => motion.sit(height),
+    ensureReady, preload, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, gesture: name => player?.body?.acts.start(name), sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
       for (const off of offs) off(); player?.dispose(); player = playerP = null;
