@@ -98,12 +98,15 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // hitches do not count as a slow device. Those have their own fixes (zero-hitch, sliced jobs).
   // Still under 18 fps for 20 seconds after the guard had its turn: offer the lowest preset, once a visit. Never switched unasked,
   // because the page has to open again. Not for who chose a preset above Low.
-  let crawl = 0, age = 0;
+  let crawl = 0, age = 0, lastSlow = 0;
   if (lite && s.lited === 1) { s.lited = 2; save(); if (!globalThis.__koopBack) toast('🪶 최저 화질로 열었습니다. 메뉴, 설정에서 언제든 바꿀 수 있습니다', true); }
   function offerLite(fps) {
-    if (lite || crawl < 0 || !fps || navigator.webdriver && !/[?&]offer=1/.test(location.search) || ++age < 45) return;
+    if (lite || crawl < 0 || !fps || navigator.webdriver && !/[?&]offer=1/.test(location.search)) return;
+    // seconds by the clock: at one frame a second or less not every tick has a frame to judge
+    const now = performance.now() / 1e3, dt = Math.min(5, now - (lastSlow || now)); lastSlow = now;
+    if ((age += dt) < 45) return;
     if (s.q && s.q !== 'low') { crawl = 0; return; }
-    if ((crawl = fps < 18 ? crawl + 1 : 0) < 20 || isOpen || isBusy()) return;
+    if ((crawl = fps < 18 ? crawl + dt : 0) < 20 || isOpen || isBusy()) return;
     crawl = -1;
     const box = D.createElement('div'); box.id = 'ui-lite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '최저 화질');
     box.innerHTML = '<p>화면이 많이 끊기네요. 최저 화질로 다시 열면 훨씬 가볍습니다. 있던 자리에서 이어집니다.</p><div><button type="button" class="ui-b pri">최저 화질로 열기</button><button type="button" class="ui-b">그대로 하기</button></div>';
