@@ -3702,7 +3702,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   let APM = null, apP = null;
   let apEid = -1e6;
   const apHP = { x: 0, y: 0, z: 0 }, apPO = { kind: 0, pk: 1, x: 0, y: 0, z: 0, ref: null };
-  const apX = {
+  const apX = { scene,
     busLanes: data => matchingBusLanes(manifest?.mapRoads, data, manifest?.mapOW, manifest?.mapW),
     THREE, fleetTurn, fleetRoot: () => globalThis.__game?.fleet?.root,
     mkEdge: (c, w, pts) => mkEdge(--apEid, -1, -1, c, w, Float32Array.from(pts)), ways: (x, z, r) => streamer?.roadWaysAround ? streamer.roadWaysAround(x, z, r) : [],
