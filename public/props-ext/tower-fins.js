@@ -7,8 +7,12 @@
 //   two pairs of swing doors under a canopy, or one pair of doors on a short wall or away from the road. Its other sides
 //   that open onto a street or a square have a pair of swing doors. On a slope the doors open onto a level landing with steps down to the lower side.
 //   Estimates (추정): where the entrances are, all sizes and stone colours. The name plate carries no name, because none is known.
+//   After dark the entrance is lit as at real offices: lamps in the canopy and their light on its underside, a lit plate, and warm
+//   light on the pavement, the steps and the piers through the lamp light map (app-ext/street-glow.js), so no lamp is added to the scene.
 //   Where rooftops.js has a glass canopy, the doors go under it. Walls with shops and buildings with a modelled porch keep what they
 //   have. Nothing here is solid.
+//   The outline: a metal cap over the pale band at the top of the glass and a cover on each outer corner, with their joints. They are
+//   few and large, so they reach further than the bars. Their sizes and colours are estimates too.
 //   Estimates: how far the bars stand out is typical for each style, not a survey of the building.
 //   Drawing: one instanced box mesh, one draw call.
 import { FACE, reach, wallFaces } from './facade-relief.js';
@@ -17,7 +21,7 @@ import { isBldg, pip } from './alley-life.js';
 import { boxList, createBoxSet, partsOff } from './box-set.js';
 
 export const MAX = 8000;
-const STEP = 8;
+const STEP = 8, FAR = 2.8, MAX_EDGE = 900; // the caps reach FAR times as far as the bars, the corner covers 1.8 times
 // Per style: [bays between uprights, width, depth], [storeys between floor bars, place in the storey, height, depth], colour.
 // The colours follow the painted frames, a little lighter because the boxes also get real shading.
 export const STYLES = [
@@ -74,6 +78,62 @@ export function faceFins(F, o, px, pz, range, add, signs = []) {
     if (row % every || !row) continue;
     const y = y0 + (vb + row + place - v0) * H;
     if (y - h / 2 > y0 && y + h / 2 < y1) add(x0 + rx * (a + b) / 2, y, z0 + rz * (a + b) / 2, rx, rz, nx, nz, b - a, h, d, r, g, c);
+  }
+}
+
+// Outline of the glass walls of one tile, once per tile.
+//   solid(x, z): top of the building that stands there, -Infinity without one.
+//   wall: [offset in F, cap on top, how far the cap runs past the start and the end, corner covers as [at the end of the wall, y0, y1, run past the corner]]
+const BAND = .9; // height of the pale band above the glass (src/chunk-worker.js)
+export const CAP = .125, POST = .145; // depths, by which the shader tells the parts
+export function* towerEdges(F, solid = () => -Infinity) {
+  const starts = new Map(), walls = new Map(), key = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
+  for (let o = 0; o < F.length; o += FACE) {
+    if (F[o + 9] < 512) continue;
+    const k = key(F[o], F[o + 1]);
+    (starts.get(k) || starts.set(k, []).get(k)).push(o);
+  }
+  let n = 0;
+  for (const list of starts.values()) for (const o of list) {
+    if (!(++n & 15)) yield;
+    const nx = F[o + 12], nz = F[o + 13], mx = (F[o] + F[o + 2]) / 2, mz = (F[o + 1] + F[o + 3]) / 2, y1 = F[o + 5], top = y1 + BAND;
+    // no cap where the wall goes on above or a neighbour stands against it
+    const on = F[o + 5] - F[o + 4] > 1 && !list.some(q => q !== o && Math.abs(F[q + 4] - y1) < .1 && key(F[q + 2], F[q + 3]) === key(F[o + 2], F[o + 3])) &&
+      solid(mx - nx * .4, mz - nz * .4) < top + 1.5 && solid(mx + nx * .4, mz + nz * .4) < y1;
+    walls.set(o, [o, on, 0, 0, []]);
+  }
+  for (const [o, w] of walls) {
+    if (!(++n & 15)) yield;
+    for (const q of starts.get(key(F[o + 2], F[o + 3])) || []) {
+      const v = walls.get(q), nx = F[o + 12], nz = F[o + 13], mx = F[q + 12], mz = F[q + 13];
+      if (q === o || Math.floor(F[o + 9] / 512) !== Math.floor(F[q + 9] / 512)) continue;
+      // turn between the two walls, positive on an outer corner
+      const turn = Math.atan2(-((F[q + 2] - F[q]) * nx + (F[q + 3] - F[q + 1]) * nz) / Math.hypot(F[q + 2] - F[q], F[q + 3] - F[q + 1]), nx * mx + nz * mz);
+      if (turn <= 0) continue;
+      const past = Math.min(1.2, Math.tan(Math.min(turn, 2) / 2));
+      if (w[1] && v[1] && Math.abs(F[o + 5] - F[q + 5]) < .1) w[3] = v[2] = past;
+      // rounded walls of many short pieces need no cover
+      const y0 = Math.max(F[o + 4], F[q + 4]), y1 = Math.min(F[o + 5], F[q + 5]);
+      if (turn < .5 || y1 - y0 < 2 || solid(F[q] + (nx + mx) * .3, F[q + 1] + (nz + mz) * .3) > (y0 + y1) / 2) continue;
+      w[4].push([true, y0, y1, past]); v[4].push([false, y0, y1, past]);
+    }
+  }
+  return [...walls.values()].filter(w => w[1] || w[4].length);
+}
+// Boxes of the outline of one wall. signs: as for faceFins, a corner cover stops at a board.
+export function edgeParts(F, [o, cap, before, after, posts], add, signs = []) {
+  const x0 = F[o], z0 = F[o + 1], dx = F[o + 2] - x0, dz = F[o + 3] - z0, L = Math.hypot(dx, dz), rx = dx / L, rz = dz / L, nx = F[o + 12], nz = F[o + 13], y1 = F[o + 5];
+  const { tint } = STYLES[towerStyle(F[o + 17], F[o + 18], F[o + 19])], tone = tint.map((v, i) => [.34, .365, .39][i] * .75 + v * .25);
+  const put = (a, b, low, high, d, c) => add(x0 + rx * (a + b) / 2, (low + high) / 2, z0 + rz * (a + b) / 2, rx, rz, nx, nz, b - a, high - low, d, ...c);
+  if (cap) {
+    put(-before * CAP, L + after * CAP, y1 - .04, y1 + BAND - .15, CAP, tone);
+    put(-before * .26, L + after * .26, y1 + BAND - .15, y1 + BAND + .015, .26, tone.map(v => v * 1.12));
+  }
+  for (const [end, low, high, past] of posts) {
+    const w = Math.min(.24, L / 3), a = end ? L - w : -past * POST, b = end ? L + past * POST : w, boards = [];
+    for (const [x, z, y, up, hw, sx, sz] of signs)
+      if (sx * nx + sz * nz > .9 && Math.abs((x - x0) * nx + (z - z0) * nz) < 1 && Math.abs((x - x0) * rx + (z - z0) * rz - (a + b) / 2) < hw + (b - a) / 2) boards.push([y - .03, up + .03]);
+    for (const [p, q] of between(low, high, boards)) put(a, b, p, q, POST, tint.map(v => v * 1.05));
   }
 }
 
@@ -176,7 +236,7 @@ export function lobbyParts(w, door, boards, detail, add) {
     }
   }
   if (!detail) return;
-  if (!door[2]) for (let i = 0; i < (grand ? 4 : 2); i++) { const s = c + (i - (grand ? 1.5 : .5)) * (grand ? 1.7 : 1.4); put(s - .09, s + .09, roof - .015, roof, out * .55, .18, [1.6, 1.55, 1.4]); }
+  if (!door[2]) for (let [n, gap] = grand ? LAMPS.grand : LAMPS.small, i = 0; i < n; i++) { const s = c + (i - (n - 1) / 2) * gap; put(s - .09, s + .09, roof - .015, roof, out * .55, .18, [1.6, 1.55, 1.4]); }
   put(c - half, c + half, g + 2.3, g + 2.42, 0, .1, metal);
   // pairs of swing doors, each leaf half a bay
   for (const m of grand ? [c - 1.5 * bay, c + 1.5 * bay] : [c]) {
@@ -251,17 +311,61 @@ if (stoneOn > .5) {
   diffuseColor.rgb *= .93 + .13 * tone + .22 * grain * (1. - smoothstep(.002, .006, px));
   if (abs(vStS.y - .62) > .001) diffuseColor.rgb *= mix(.74, 1., smoothstep(.12, .6, vStP.y));
   diffuseColor.rgb *= 1. - .62 * max(line.x, line.y);
+}
+// Sheet metal of the outline, told by its depth: butt joints about 3 m apart along the cap and a storey apart up a corner. Under the
+// lip of the cap lies its shade, and rain has left streaks.
+bool capOn = abs(vStS.z - ${CAP}) < .0008;
+if ((capOn || abs(vStS.z - ${POST}) < .0008) && abs(vStN.y) < .5) {
+  float t = capOn ? vStP.x : vStP.y, size = capOn ? vStS.x : vStS.y, w = max(fwidth(t), .0008);
+  float cell = size / max(1., floor(size / (capOn ? 3. : 3.8) + .5)), f = mod(t, cell);
+  diffuseColor.rgb *= 1. - .6 * (1. - smoothstep(.005, .005 + w, min(f, cell - f))) * min(1., .012 / w) * step(.02, min(t, size - t));
+  if (capOn) {
+    float under = vStS.y - vStP.y, run = stH(vec2(floor(t * 7.), floor(vStY)));
+    diffuseColor.rgb *= 1. - .34 * (1. - smoothstep(.0, .24, under)) - .16 * step(.6, run) * smoothstep(.75, .1, under) * (1. - smoothstep(.03, .12, w));
+  }
 }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, .72, stoneOn);`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 metalnessFactor *= 1. - stoneOn;`);
+}
+
+// After dark. The parts are told by their size: the slab of a canopy (100 mm thick), its lamps (the only colour above 1.2), the lines on
+// the name plate (6 mm) and the plate (25 mm). All other parts get the street light and sky glow of the wall behind them
+// (eveningBounce in px.*.glsl), or they would stand black before it. Brightness and warm white are by eye (추정).
+const LAMPS = { grand: [4, 1.7], small: [2, 1.4] };
+export function entranceLight(sh, night) {
+  sh.uniforms.uStNight = night;
+  sh.fragmentShader = 'uniform float uStNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uStNight > .3) {
+  float dusk = smoothstep(.3, .95, uStNight);
+  vec3 warm = vec3(1., .80, .56), glow = .03 * vec3(1.55, 1.75, 2.15) * (.4 + 1.6 * min(diffuseColor.rgb, vec3(1.)));
+  if (diffuseColor.r > 1.2) glow = warm * 1.7;
+  else if (vStS.z > 1.2 && abs(vStS.y - .1) < .002) {
+    if (vStN.y < -.5) {
+      bool grand = vStS.z > 2.;
+      float n = grand ? ${LAMPS.grand[0]}. : ${LAMPS.small[0]}., gap = grand ? ${LAMPS.grand[1]} : ${LAMPS.small[1]}, i = (vStP.x - vStS.x * .5) / gap + n * .5;
+      vec2 d = vec2((i - clamp(floor(i), 0., n - 1.) - .5) * gap, vStP.z - vStS.z * .55 - .09);
+      glow += warm * (.13 + .6 / (1. + 9. * dot(d, d)));
+    }
+  } else if (abs(vStS.z - .006) < .0008) glow = warm * .85;
+  else if (abs(vStS.z - .025) < .0008) glow += warm * .07;
+  totalEmissiveRadiance += glow * dusk;
+}`);
+}
+// The light of an entrance on the ground and on whatever stands there, as a row of the lit shop fronts (street-glow.js).
+//   door: from doorPlace. A revolving door under its long canopy gives more light than one pair of doors. Strengths are 추정.
+export function entranceRow(w, door) {
+  const [x, z] = spot(w, door), grand = door[1] === 4;
+  return [x, z, Math.max(...doorGround(w, door)) + 2.9, 0, 0, w.nx, w.nz, 1, grand ? 1.9 : 1.35, grand ? 1.2 : 1, true];
 }
 
 export function createTowerFins({ THREE }, scene) {
   const asked = new URLSearchParams(globalThis.location?.search).get('relief'), game = () => globalThis.__game;
   if (asked === '0') return { dispose() {} };
   const stats = globalThis.__towerFins = { faces: 0, boxes: 0, doors: [], budget: 1.5, longest: 0, busy: false };
-  const set = createBoxSet(THREE, scene, 'tower-fins', MAX, { roughness: .4, metalness: .45, onBeforeCompile: stoneSurface, customProgramCacheKey: () => 'tower-stone' });
+  const night = { get value() { return game()?.streamer?.relief?.night?.value ?? 0; } };
+  const set = createBoxSet(THREE, scene, 'tower-fins', MAX, { roughness: .4, metalness: .45, onBeforeCompile: sh => { stoneSurface(sh); entranceLight(sh, night); }, customProgramCacheKey: () => 'tower-stone-edge' });
   const read = new Map(); // tile entry -> faces of its glass walls
+  const edges = new Map(); // faces of a tile -> outline of its walls
   const lobbies = new Map(); // faces of a tile -> Map(offset -> [street side of the wall, entrance])
   let job = null, key = '', raf = 0, dead = false, wait = 0, props = 0;
   // Finished with a tile's glass: the city empties it once the graphics card has it too (src/spent.js).
@@ -332,6 +436,12 @@ export function createTowerFins({ THREE }, scene) {
     }
     if (best) out.set(best[0], [best[1], best[2]]);
   }
+  function* outline(e, F) {
+    const blds = (game().streamer.collider?.byChunk?.get(e.tx + ',' + e.tz) || []).filter(isBldg);
+    const list = yield* towerEdges(F, (x, z) => { let top = -Infinity; for (const b of blds) if (b.top > top && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pip(x, z, b.pts)) top = b.top; return top; });
+    if (blds.length) edges.set(F, list);
+    return list;
+  }
   function* build(px, pz, range, live) {
     const near = [], signs = [], shopsOf = new Map();
     for (const r of [...live.map(e => e.signMesh?.userData.rects), globalThis.__floorSigns?.rects])
@@ -348,7 +458,23 @@ export function createTowerFins({ THREE }, scene) {
       yield;
     }
     near.sort((a, b) => a[0] - b[0]);
-    const list = boxList();
+    const list = boxList(), rim = [];
+    for (const e of live) {
+      const F = read.get(e);
+      if (!F) continue;
+      for (const w of edges.get(F) || (yield* outline(e, F))) {
+        const o = w[0];
+        if ((px - F[o]) * F[o + 12] + (pz - F[o + 1]) * F[o + 13] < -STEP) continue;
+        const dx = F[o + 2] - F[o], dz = F[o + 3] - F[o + 1], t = Math.min(1, Math.max(0, ((px - F[o]) * dx + (pz - F[o + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        const d = Math.hypot(F[o] + dx * t - px, F[o + 1] + dz * t - pz);
+        if (d < range * FAR) rim.push([d, F, w]);
+      }
+      yield;
+    }
+    rim.sort((a, b) => a[0] - b[0]);
+    for (const [d, F, w] of rim) { edgeParts(F, d < range * 1.8 ? w : [...w.slice(0, 4), []], list.add, d < range ? signs : []); if (list.count >= MAX_EDGE) break; }
+    stats.edges = list.count;
+    yield;
     let n = 0;
     stats.doors = [];
     for (const [d, F, o, e] of near) {
@@ -377,12 +503,15 @@ export function createTowerFins({ THREE }, scene) {
     }
     return { list, faces: near.length };
   }
+  // Lit entrances of all buildings seen so far on the loaded tiles.
+  const lights = () => { const rows = []; for (const walls of lobbies.values()) for (const v of walls.values()) if (v?.[1]) rows.push(entranceRow(...v)); return rows; };
+  const shine = rows => { const l = game()?.streetlights; if (l && rows?.length) (l.areaFronts ||= new Map()).set('tower-doors', rows); else l?.areaFronts?.delete('tower-doors'); };
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
     if (dead || !st?.relief || !g.camera || globalThis.__koopRush) return;
     const tiles = st.relief.tiles;
     if (partsOff(g, asked)) {
-      set.hide(); key = ''; job = null;
+      set.hide(); key = ''; job = null; shine();
       if (g.mobile?.lowSpecActive) for (const e of tiles.values()) if (e.towers) drain(e);
       return;
     }
@@ -394,11 +523,11 @@ export function createTowerFins({ THREE }, scene) {
       for (const t of tiles.values()) {
         const e = t.waiting && t.back ? t.back : t;
         all.add(t).add(e);
-        if (Math.abs(x - (e.tx + .5) * 500) > 250 + range + STEP || Math.abs(z - (e.tz + .5) * 500) > 250 + range + STEP) continue;
+        if (Math.abs(x - (e.tx + .5) * 500) > 250 + range * FAR + STEP || Math.abs(z - (e.tz + .5) * 500) > 250 + range * FAR + STEP) continue;
         if (e.towers) todo ||= e;
         live.push(e);
       }
-      for (const e of read.keys()) if (!all.has(e)) { lobbies.delete(read.get(e)); read.delete(e); }
+      for (const e of read.keys()) if (!all.has(e)) { lobbies.delete(read.get(e)); edges.delete(read.get(e)); read.delete(e); }
       if (todo) job = { it: faces(todo) };
       else {
         const v = st.collider?.propObstacles?._v || 0;
@@ -412,7 +541,7 @@ export function createTowerFins({ THREE }, scene) {
     do {
       const r = job.it.next();
       if (!r.done) continue;
-      if (job.draw) { set.show(r.value.list); stats.boxes = r.value.list.count; stats.faces = r.value.faces; }
+      if (job.draw) { set.show(r.value.list); stats.boxes = r.value.list.count; stats.faces = r.value.faces; shine(lights()); }
       job = null; stats.busy = false; wait = 10;
       break;
     } while (performance.now() - t0 < budget);
@@ -421,5 +550,5 @@ export function createTowerFins({ THREE }, scene) {
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); set.dispose(); } };
+  return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); shine(); set.dispose(); } };
 }

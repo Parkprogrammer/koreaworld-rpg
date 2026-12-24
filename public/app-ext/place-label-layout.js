@@ -92,17 +92,24 @@ function paint(sprite, point, english, distance, canvasHeight, anchor) {
   sprite.distanceText = distance;
 }
 
+// Reading the window size makes the browser lay out the page. It changes only with a resize.
+let winW = 0, winH = 0;
+const sized = () => { winW = innerWidth; winH = innerHeight; };
+
 export function createLayout(labels, points, heightAt, regional, addPlace, scene, v, canvasHeight, anchor) {
   const context = document.createElement('canvas').getContext('2d');
   let regionalCount = 0;
+  sized();
+  globalThis.addEventListener?.('resize', sized);
   const candidates = [], events = [];
+  let close = [], seen = -1, seenRange = 0, seenX = 0, seenZ = 0;
   return function update(cam, cap, fly) {
     const rows = regional();
     while (regionalCount < (rows?.length || 0)) {
       const p = rows[regionalCount++];
       addPlace({ ...p, name: p.name.split(',')[0], kind: 'landmark' });
     }
-    const W = innerWidth, H = innerHeight, small = W < 700 || H < 500;
+    const W = winW, H = winH, small = W < 700 || H < 500;
     cap = Math.min(cap, labels.length, small ? 4 : fly ? 8 : 6);
     const scale = small ? .94 : 1;
     const unit = scale * 2 / (H * cam.projectionMatrix.elements[5]);
@@ -118,7 +125,12 @@ export function createLayout(labels, points, heightAt, regional, addPlace, scene
         w: marker.scale.x * scale / unit, h: marker.scale.y * scale / unit });
     }
     candidates.length = 0;
-    for (const p of points) {
+    // thousands of places, a handful in range: the list of those within 200 m more than the range holds until the camera has gone 200 m
+    if (seen !== points.length || seenRange !== range || Math.abs(cam.position.x - seenX) + Math.abs(cam.position.z - seenZ) > 200) {
+      seen = points.length; seenRange = range; seenX = cam.position.x; seenZ = cam.position.z;
+      close = points.filter(p => (seenX - p.x) ** 2 + (seenZ - p.z) ** 2 < (range + 200) ** 2);
+    }
+    for (const p of close) {
       const d = (cam.position.x - p.x) ** 2 + (cam.position.z - p.z) ** 2;
       if (d > range * range) continue;
       const y = heightAt(p.x, p.z) + (p.h || 22) + 6;

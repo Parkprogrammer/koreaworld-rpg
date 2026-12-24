@@ -19,12 +19,13 @@
 //   The things of households in villa lanes (bags at gates in the evening, pots, a bicycle) are drawn here too: house-goods.js.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
 import { restCanvas } from '../lib/canvas-rest.js';
+import { sendInStrips } from '../lib/strip-upload.js';
 import { dressScooter, scooterStub, sharedPaint } from '../props/parked-scooter.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 import { streetLit } from '../app-ext/prop-wear.js';
 import { keepClear } from '../app-ext/keep-clear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
-import { LAST, createHouseGoods, goodsParts, R as HOME } from './house-goods.js';
+import { LAST, allAtOnce, createHouseGoods, goodsSteps, R as HOME } from './house-goods.js';
 import { districtIndex } from './ground-boxes.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
@@ -319,7 +320,8 @@ function kickScooter(THREE, add, fine) {
   bar(dark, [[-.075, .098, .070, .009], [-.115, .010, .165, .007], [-.120, .006, .190, .007]], fine ? 5 : 3, 1, true);
 }
 
-function clutterGeometry(THREE) {
+// Shaped a piece a frame: all of it in one go held a frame for 30 ms.
+function* clutterGeometry(THREE) {
   const P = [], N = [], U = [], C = [], A = [];
   const add = (geo, part, rgb, f, smooth) => {
     // smooth: shape and shade the indexed geometry first (soft bags), then split it
@@ -341,11 +343,13 @@ function clutterGeometry(THREE) {
     box(.64, .03, .03, 0, .03, zc + s * .11, 0, al, rx);
   }
   box(.66, .04, .05, 0, 1.06, 0, 0, [.3, .31, .33]);
+  yield;
   // 1 parcel boxes: three cartons of different sizes, tape and a white waybill
   const kraft = [.58, .43, .27], kraft2 = [.64, .49, .31], tape = [.72, .64, .46], bill = [.93, .93, .9];
   box(.55, .4, .4, 0, .2, 0, 1, kraft); box(.56, .012, .06, 0, .401, 0, 1, tape); box(.14, .1, .005, .1, .25, .2025, 1, bill);
   box(.4, .3, .32, .04, .55, -.02, 1, kraft2, 0, .25); box(.07, .006, .33, .04, .703, -.02, 1, tape, 0, .25);
   box(.32, .22, .25, .55, .11, .05, 1, kraft, 0, -.3); box(.1, .07, .005, .55, .12, .178, 1, bill, 0, -.3);
+  yield;
   // 2 drink crates: a stack of three open-top crates and one beside it, empty green bottles in the top one
   for (const [x, y] of [[0, 0], [0, .3], [0, .6], [.47, 0]]) {
     box(.42, .28, .33, x, y + .14, 0, 2, MG);
@@ -353,7 +357,9 @@ function clutterGeometry(THREE) {
     for (const s of [-1, 1]) box(.12, .04, .005, x, y + .22, s * .167, 2, [.04, .04, .04]);
   }
   for (let i = 0; i < 6; i++) { const bx = -.12 + (i % 3) * .12, bz = -.07 + Math.floor(i / 3) * .14; cyl(.028, .028, .16, 8, bx, .84, bz, 2, [.1, .3, .15]); cyl(.012, .022, .08, 8, bx, .96, bz, 2, [.1, .3, .15]); } // empty bottles, necks above the rim
+  yield;
   kickScooter(THREE, (geo, rgb) => add(geo, 3, rgb, () => {}, true), true);
+  yield;
   // 4 rubbish bags: a heap of tied bags (one on top) and a flattened carton bundle tied with string; bag colour per instance
   const sph = (r, sx, sy, sz, x, y, z, part, rgb) => add(new THREE.SphereGeometry(r, 14, 10), part, rgb, g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .14 * Math.sin(p.getX(i) * 31 + p.getY(i) * 17) * Math.cos(p.getZ(i) * 23) + .07 * Math.sin(p.getZ(i) * 53 + p.getX(i) * 11), sag = p.getY(i) < 0 ? 1.12 : 1; p.setXYZ(i, p.getX(i) * sx * k * sag, p.getY(i) * sy * k * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * sz * k * sag); } g.translate(x, y, z); }, true);
   // uv.x carries the number of the bag (0 printed, 1 clear, 2 small food bag, 3 printed on top); v = 0 keeps the print off the knots
@@ -365,15 +371,18 @@ function clutterGeometry(THREE) {
   });
   box(.52, .16, .4, -.58, .08, 0, 4, [.55, .41, .26]); box(.53, .008, .02, -.58, .161, .08, 4, [.8, .78, .7]); box(.53, .008, .02, -.58, .161, -.08, 4, [.8, .78, .7]);
   // 5 delivery motorbikes are a model of their own, see MOTO
+  yield;
   // 6 X-banner stand: 0.6 x 1.8 m poster (yellow sentinel, banner atlas row) on a crossed rod frame with a weighted foot
   box(.6, 1.8, .006, 0, 1.0, 0, 6, [1, 1, 0]);
   box(.62, 1.82, .004, 0, 1.0, -.006, 6, [.9, .9, .9]);
   for (const s of [-1, 1]) box(.012, 1.95, .012, 0, 1.0, -.05, 6, [.18, .18, .2], 0, 0, s * .31);
   box(.03, .1, .03, 0, .05, -.08, 6, [.18, .18, .2]); box(.34, .04, .24, 0, .02, -.1, 6, [.12, .12, .13]);
+  yield;
   // 7 fire brigade inlet on a wall (local z out of the wall, y 0 at the pavement): stainless plate, red frame, two capped brass inlets
   box(.56, .4, .04, 0, .7, .02, 7, [.42, .42, .44]); box(.6, .44, .02, 0, .7, .005, 7, [.3, .03, .02]);
   for (const x of [-.13, .13]) { cyl(.05, .05, .14, 12, x, .66, .1, 7, [.4, .3, .1], Math.PI / 2); cyl(.058, .058, .04, 12, x, .66, .18, 7, [.46, .34, .12], Math.PI / 2); }
   box(.4, .09, .012, 0, 1.0, .045, 7, [.5, .05, .04]);
+  yield;
   // 8 LED light-box standing sign: 0.42 m square column 1.15 m tall with the board atlas on all four faces, frame, base and cap
   box(.5, .22, .5, 0, .11, 0, 8, [.12, .12, .13]); box(.4, 1.12, .4, 0, .78, 0, 8, [.9, .9, .9]);
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(.38, 1.06, .004, Math.sin(a) * .202, .78, Math.cos(a) * .202, 8, CY, 0, a); }
@@ -389,9 +398,10 @@ function clutterGeometry(THREE) {
 }
 
 // One geometry per part, cut from the merged triangle list.
-export function clutterParts(THREE) {
-  const g = clutterGeometry(THREE), part = g.userData.part, out = [];
+function* clutterPartsSteps(THREE) {
+  const g = yield* clutterGeometry(THREE), part = g.userData.part, out = [];
   for (let p = 0; p <= PARTS; p++) {
+    yield;
     const own = new THREE.BufferGeometry(), at = [];
     part.forEach((k, i) => { if (k === p) at.push(i); });
     for (const name in g.attributes) {
@@ -404,6 +414,8 @@ export function clutterParts(THREE) {
   g.dispose();
   return out;
 }
+
+export const clutterParts = THREE => allAtOnce(clutterPartsSteps(THREE));
 
 // The scooter from some way off, for the level page.
 export function farScooter(THREE) {
@@ -484,6 +496,31 @@ export function porchTest(roofParts) {
   };
 }
 
+// Keep the roof footprint and space to turn at the foot of the sign clear.
+// Both the metro and regional layers return new arrays when entrances move.
+// Precompute only the nearby rectangles, without reading distant height tiles.
+export function entranceSpace(px, pz, range, seoul, regional) {
+  const near = [];
+  for (const list of [seoul, regional]) {
+    if (!list) continue;
+    for (const m of list) {
+      if (Math.abs(m.x-px) > range+24 || Math.abs(m.z-pz) > range+24) continue;
+      const scale = Math.hypot(m.mx-m.x, m.mz-m.z) / 2.6 || 1;
+      near.push({ m, c: Math.cos(m.yaw), s: Math.sin(m.yaw), half: 2*scale, end: 3.05*scale });
+    }
+  }
+  return (x, z, y, part, tipped) => {
+    const r = tipped ? fallen : Math.max(radius[part], part === PART.moto ? 1.15 : part === PART.scooter ? .85 : .48);
+    for (const { m, c, s, half, end } of near) {
+      const dx = x-m.x, dz = z-m.z;
+      if (Math.abs(dx*c-dz*s) > half+r) continue;
+      const along = dx*s+dz*c;
+      if (along >= -end-1.8-r && along <= end+r && Math.abs(y-m.y) < 3.4) return false;
+    }
+    return true;
+  };
+}
+
 export function createStreetClutter({ THREE }, scene) {
   let atDoor;
   const G = () => globalThis.__game, shops = new Map(), sets = new Map(), spots = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
@@ -494,13 +531,17 @@ export function createStreetClutter({ THREE }, scene) {
   const setup = function* () {
     const cv = document.createElement('canvas');
     if (yield* boardSteps(cv)) { atlas = restCanvas(new THREE.CanvasTexture(cv)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4; }
+    // The atlas (1024 x 1764) goes to the card in bands over a few frames while the parts are made: whole, on the first frame that
+    // draws the boards, it held a phone frame for 10 to 17 ms. The boards show once it is all there.
+    let sent = !atlas;
+    if (atlas) sendInStrips(atlas, { renderer: G()?.renderer }).then(() => { sent = true; });
     material = clutterMaterial(THREE, atlas);
     // One source per part. They only hold the matrices and colours of their part for the page and are never drawn.
     const holder = new THREE.Group();
     yield;
-    const parts = clutterParts(THREE);
+    const parts = yield* clutterPartsSteps(THREE);
     yield;
-    const homes = goodsParts(THREE), far = [];
+    const homes = yield* goodsSteps(THREE), far = [];
     homes.forEach(g => { far[parts.length] = g.far; parts.push(g.std); });
     far[PART.scooter] = farScooter(THREE);
     yield;
@@ -518,6 +559,7 @@ export function createStreetClutter({ THREE }, scene) {
     moto.name = 'street-clutter-motorbikes'; moto.count = 0; moto.frustumCulled = false; moto.castShadow = true; moto.receiveShadow = true;
     moto.setColorAt(0, col.setRGB(1, 1, 1)); scene.add(moto);
     dress = dressScooter(THREE, scene, moto);
+    for (let i = 0; i < 600 && !sent && !dead && globalThis.__koopWork; i++) yield; // not when made in one go
   };
   const put = (part, tint, design) => {
     o3.updateMatrix();
@@ -591,11 +633,33 @@ export function createStreetClutter({ THREE }, scene) {
     if (e?.k !== k) sets.set(seed, e = { k, items: cat === KERB ? [...treeClutterOf(seed, h), ...frontageOf(seed, h)] : clutterOf(cat, name, seed, h) });
     return e.items;
   };
+  // Things already placed, in 1.25 m cells: the widest gap asked is 1.19 m, so the 3 by 3 cells around a point hold every thing that can be too
+  // close (the same answer as testing the whole list, which grew to 1400 and was tested for each new thing).
+  const UC = 1.25, ukey = (i, j) => i * 65536 + j;
+  const take = (used, x, z, part) => { const k = ukey(Math.floor(x / UC), Math.floor(z / UC)), l = used.get(k); if (l) l.push(x, z, part); else used.set(k, [x, z, part]); };
+  const crowded = (used, x, z, part) => {
+    const i0 = Math.floor(x / UC), j0 = Math.floor(z / UC);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = used.get(ukey(i, j));
+      if (l) for (let n = 0; n < l.length; n += 3) if ((l[n] - x) ** 2 + (l[n + 1] - z) ** 2 < (part !== PART.moto ? .8 : l[n + 2] === part ? MOTO.beside ** 2 : 1.4)) return true;
+    }
+    return false;
+  };
+  // Is anything placed within 0.89 m (the 3 by 3 cells hold all of it)
+  const near08 = (used, x, z) => {
+    const i0 = Math.floor(x / UC), j0 = Math.floor(z / UC);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = used.get(ukey(i, j));
+      if (l) for (let n = 0; n < l.length; n += 3) if ((l[n] - x) ** 2 + (l[n + 1] - z) ** 2 < .8) return true;
+    }
+    return false;
+  };
+  let metro, local, cell, exitClear;
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
     atDoor ||= porchTest(g.manifest?.roofParts);
-    const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = [];
+    const RR = forceLow || g.mobile?.lowSpecActive ? R_LOW : R, t0 = performance.now(), used = new Map();
     for (const r of rows) r.at.length = r.color.length = 0;
     let n = 0, cold = false; bikes = 0;
     const tx0 = Math.floor((px - RR) / 500), tx1 = Math.floor((px + RR) / 500), tz0 = Math.floor((pz - RR) / 500), tz1 = Math.floor((pz + RR) / 500);
@@ -626,10 +690,10 @@ export function createStreetClutter({ THREE }, scene) {
           if (from === 2 && (y <= -1e8 || Math.abs(ay - y) > .4)) continue;
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && isPave(coll, wx + ux, wz + uz) == null) continue;
-          if (y == null || (from !== 2 && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4)))) continue;
+          if (y == null || !exitClear(wx, wz, y, part, tipped) || (from !== 2 && crowded(used, wx, wz, part))) continue;
           if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
           if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
-          if (from !== 2) used.push([wx, wz, part]);
+          if (from !== 2) take(used, wx, wz, part);
           if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
           // local x is the scooter's length: a knocked-over one lies on its side (roll about local x, applied before the yaw)
           o3.position.set(wx, y - .005 + (tipped ? .08 : 0), wz); o3.rotation.order = 'YXZ'; o3.rotation.set(tipped ? Math.PI / 2 - .12 : 0, base + yaw, 0);
@@ -690,10 +754,10 @@ export function createStreetClutter({ THREE }, scene) {
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
         // The anchor can be sixteen metres uphill from the sign.
         const y = sw > -1e8 ? sw : g.heightAt(wx, wz);
-        if (Math.abs(y - t.y) > .4 || road || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
-        if (!onWall && used.some(q => (q[0] - wx) ** 2 + (q[1] - wz) ** 2 < (part !== PART.moto ? .8 : q[2] === part ? MOTO.beside ** 2 : 1.4))) continue;
+        if (Math.abs(y - t.y) > .4 || road || !exitClear(wx, wz, y, part, tipped) || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
+        if (!onWall && crowded(used, wx, wz, part)) continue;
         if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
-        if (!onWall) used.push([wx, wz, part]);
+        if (!onWall) take(used, wx, wz, part);
         if (part === PART.moto) { park(wx, y, wz, base + yaw, tint); continue; }
         o3.position.set(wx, y - .005, wz); o3.rotation.order = 'YXZ'; o3.rotation.set(0, base + yaw, 0);
         put(part, tint, design); n++;
@@ -703,7 +767,7 @@ export function createStreetClutter({ THREE }, scene) {
     const near = [];
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) for (const s of chunkShops(tx, tz) || []) if (s[3] <= 5 && Math.abs(s[0] - px) < HOME + 30 && Math.abs(s[1] - pz) < HOME + 30) near.push(s);
     if (!homes.place({ coll, px, pz, h, dayNo: Math.floor((Date.now() + 9 * 36e5) / 864e5), gu: guOf(px, pz), low: RR === R_LOW, shops: near, segs: g.streamer.roadSegsAround?.(px, pz, HOME + 30, 6) || [], end: Math.max(t0 + 4, performance.now() + 1),
-      taken: (x, z) => used.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < .8),
+      taken: (x, z) => near08(used, x, z),
       put(part, tint, x, y, z, yaw, s) {
         if (n >= MAX) return;
         o3.position.set(x, y - .005, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw, 0); o3.scale.set(s, s, s);
@@ -713,13 +777,23 @@ export function createStreetClutter({ THREE }, scene) {
     moto.count = bikes; moto.instanceMatrix.needsUpdate = moto.instanceColor.needsUpdate = true; moto.boundingSphere = null; if (bikes) moto.computeBoundingSphere();
     return !cold;
   }
+  let later = 0, wait = 60, tried = '', known = 0; // the one retry on its way while the ground is still coming in
   const run = () => {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
     { const h = hourNow(), glow = g?.streetlights?.glow; uScN.value = Number.isFinite(glow) ? Math.min(1, glow) : h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0; } // light boxes go on with the street lamps
     if (!P || !g.streamer?.shopsAt) return;
+    const tile = Math.round(P.x / 50) + ',' + Math.round(P.z / 50);
+    const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
+    if (tile !== cell || metro !== seoul || local !== regional) {
+      cell = tile; metro = seoul; local = regional;
+      exitClear = entranceSpace(P.x, P.z, R + 50, metro, local);
+      key = tried = '';
+    }
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0) + ',' + homes.version; // hydrants, poles, subway exits and guide tiles arrive later
     if (k === key || globalThis.__koopRush) return;
+    if (later && tried === k) return;
+    if (tried !== k) wait = 60; tried = k;
     if (!page) { // painted and shaped once, a piece a frame
       const steps = making ? null : setup(), work = globalThis.__koopWork;
       if (steps && work) making = work.run(steps).then(run, e => console.warn('street-clutter', e));
@@ -727,11 +801,16 @@ export function createStreetClutter({ THREE }, scene) {
       if (!page) return;
     }
     key = k;
-    if (!rebuild(P.x, P.z, h)) { key = ''; setTimeout(run, 60); }
+    // Not all places found yet: go on soon, or less and less often while nothing new comes in. One timer only: every call of the clock
+    // below used to start another chain of retries, a hundred rebuilds a second after a while in a place with one cell missing.
+    clearTimeout(later); later = 0;
+    if (rebuild(P.x, P.z, h)) return;
+    wait = spots.size !== known ? 60 : Math.min(4000, wait * 1.5); known = spots.size; key = '';
+    later = setTimeout(() => { later = 0; run(); }, wait);
   };
   const tick = setInterval(run, 1000);
   return {
     get count() { return shown + bikes; }, get motorbikes() { return bikes; },
-    dispose() { dead = 1; clearInterval(tick); homes.dispose(); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
+    dispose() { dead = 1; clearInterval(tick); clearTimeout(later); homes.dispose(); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
   };
 }

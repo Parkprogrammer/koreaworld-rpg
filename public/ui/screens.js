@@ -37,6 +37,7 @@ const fillHere = () => {
 };
 addEventListener('resize', () => requestAnimationFrame(fillHere));
 
+const watched = new WeakSet();
 export function screens(game, ic) {
   function header(shell, index) {
     if (shell.querySelector('.world-head')) return;
@@ -48,7 +49,10 @@ export function screens(game, ic) {
     // 24차 비평: 큰 지도(M)와 가로 메뉴에는 지금 동, 구가 없었다. 창 머리 제목 아래에 장소판(#where) 글을 작게 옮겨 둔다 (창마다 하나)
     const box = shell.closest('dialog,[id]') || shell;
     queueMicrotask(fillHere);
-    new MutationObserver(fillHere).observe(box, { attributes: true, attributeFilter: ['open', 'class', 'hidden', 'style'] });
+    if (!watched.has(box)) { // the life window builds a new head on every redraw: one watcher per window is enough
+      watched.add(box);
+      new MutationObserver(fillHere).observe(box, { attributes: true, attributeFilter: ['open', 'class', 'hidden', 'style'] });
+    }
     titles.forEach((title,i) => {
       const b = button(rail, '', e => {
         e.stopPropagation();
@@ -452,7 +456,9 @@ export function screens(game, ic) {
     function draw() {
       const canvas = shell.querySelector('.atlas'), pin = shell.querySelector('.atlas-pin');
       const me = pos(), x = focus?.[3] ?? me.x, z = focus?.[4] ?? me.z;
-      const {cv,b,s} = game.map.atlas(x,z);
+      const picture = game.map.atlas(x,z,draw); // comes a moment later the first time
+      if (!picture) return;
+      const {cv,b,s} = picture;
       const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight;
       const g = canvas.getContext('2d');
       const tx = w * (w > 760 || h <= 540 ? .65 : .5), ty = h <= 540 ? h*.55 : w > 760 ? h*.49 : 175 + h*.155;

@@ -108,7 +108,7 @@ export function createOnline(g) {
   nameIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nameOk.click(); };
 
   // ───────── 연결 상태 ─────────
-  let joined = false, failT = 0, socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0;
+  let joined = false, failT = 0, socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0, heard = 0;
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
   const updateBtn = () => {
     chatBox.hidden = state !== 'online';
@@ -334,7 +334,7 @@ export function createOnline(g) {
     let c; try { c = chat = new WebSocket(u); } catch { return; }
     c.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id) && !!seenChat.add(x.id)));
+      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id + '@' + x.at) && !!seenChat.add(x.id + '@' + x.at)));   // the server counts ids from 1 again after a restart
       if (m.t === 'history') { for (const x of (m.list || []).filter(mine).slice(-4)) logLine(x.name, x.text, x.color); }
       else if (m.t === 'chat' && mine(m)) {
         logLine(m.name, m.text, m.color);
@@ -361,7 +361,7 @@ export function createOnline(g) {
     clearTimeout(retryT); clearTimeout(chatRetryT);
     if (socket) { socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null; if (socket.readyState < 2) socket.close(); }
     if (chat) { chat.onclose = null; try { chat.close(); } catch {} }
-    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; stopRide(); endRace();
+    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; if (!keepPeers) stopRide(); endRace();   // a passenger stays in the car while the line comes back
     if (!keepPeers) { joined = false; clearTimeout(failT); failT = 0; }
     invRow.hidden = true; invIn.value = '';
     showPassengers(null);
@@ -380,9 +380,10 @@ export function createOnline(g) {
     state = 'connecting'; updateBtn(); renderPanel();
     // 27차 비평: 서버가 막혀 있으면 'Cancel connection'만 40초 넘게 남았다. 8초 안에 방에 못 들어가면 한 번 알린다 (혼자 하기는 그대로, 재시도는 계속)
     if (!joined && !failT) failT = setTimeout(() => { failT = -1; if (!joined && state === 'connecting') toast?.('⚠️ 함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요'); }, 8e3);
-    let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
+    heard = performance.now(); let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
     s.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'welcome' || state === 'online') heard = performance.now();
       if (m.t === 'welcome') {
         const first = retry === 0;
         st.airCrew = aircrew(send, peers, m.id);
@@ -419,7 +420,9 @@ export function createOnline(g) {
     };
   }
   D.addEventListener('visibilitychange', () => send({ t: 'visible', value: !D.hidden }));
-  addEventListener('pagehide', () => { if (state !== 'offline') { const on = saved.on; leave(); remember({ on }); } });
+  let away = false;   // the browser may keep the whole page and show it again (Back after a link): return to the same room then
+  addEventListener('pagehide', () => { if (away = state !== 'offline') { const on = saved.on; leave(); remember({ on }); } });
+  addEventListener('pageshow', e => { if (e.persisted && away && state === 'offline') { retry = 1; join(roomKey, myName); } away = false; });
 
   const inviteUrl = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', roomKey); u.searchParams.set('autojoin', '1'); return u.toString(); };
   function renderPanel() {
@@ -481,6 +484,9 @@ export function createOnline(g) {
     const here=st.metro?.net || st.pos;
     if (myBub) { myBub.position.set(here.x, here.y + (st.mode === 'drive' ? 2.9 : 2.5), here.z); if ((myBubT -= dt) <= 0) { dropSprite(myBub); myBub = null; } }
     if (race) raceTick();
+    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }   // before the return below, or the last friend to leave stays in the list
+    // The room talks ten times a second while a friend is in it. Silence means a dead line that has not closed yet (a phone that changed networks)
+    if (socket && (state === 'connecting' || peers.size) && performance.now() - heard > 12000) { const s = socket; s?.close(); s?.onclose?.({}); }
     if ((flight() && peers.size) || manifest) showPassengers(flight());
     if (!peers.size) { crew.step(dt); return; }
     const now = performance.now(), k = 1 - Math.exp(-dt * 12), ky = 1 - Math.exp(-dt * 8), kr = 1 - Math.exp(-dt * 10);
@@ -548,15 +554,12 @@ export function createOnline(g) {
         else e.person.position.y = Math.max(0, Math.sin(e.anim.t * 9)) * .3;
       } else if (e.anim) { e.anim = null; if (e.legs.ra) e.legs.ra.rotation.z = 0; if (e.legs.la) e.legs.la.rotation.z = 0; }
       if (e.lineT > 0) e.lineT -= dt;
-      if (e.av?.acts) {   // the realistic people: recorded walking, and gestures instead of hopping about
+      if (e.av) {   // recorded walking, and gestures instead of hopping about
         const o = e.av.obj, A = e.av.acts, fly = e.mode === 'f', fast = fly && sp > 4; if (e.suit) e.suit.visible = false; o.visible = fly || e.person.visible; o.position.set(0, 0, 0); o.rotation.set(0, e.yaw, 0);
         const flight = fast ? 'fly' : fly ? 'hover' : ''; if (flight !== (e.air || '')) { if (e.air) A.stop(e.air); e.air = flight; } if (e.down !== !!e.lies) { e.lies = e.down; if (!e.down) A.stop('knocked_down'); } if (e.down) { A.start('knocked_down'); o.position.set(-Math.sin(e.yaw) * .9, 0, -Math.cos(e.yaw) * .9); }
         if (flight) A.start(flight, { arg: { pitch: Math.min(1.35, sp / 14) } });
         if (e.anim && !e.anim.shown) { e.anim.shown = true; if (o.visible) A.start(EMOTE_GESTURES[e.anim.k] || 'wave'); }
         if (o.visible) e.av.step(dt, e.mode === 'w' && sp > .15 ? Math.min(sp, 9) : 0, undefined, undefined, e.lineT > 0 ? e.line : '');
-      } else if (e.av) {   // 아바타: 캡슐의 자리, 방향, 몸짓 높이를 따르고 걷기와 달리기 클립은 실제 속도로
-        const o = e.av.obj; o.visible = e.person.visible;
-        if (o.visible) { o.position.set(0, e.person.position.y, 0); o.rotation.set(e.down && e.mode === 'w' ? -PI / 2 : 0, e.person.rotation.y, 0, 'YXZ'); e.av.step(dt, e.mode === 'w' && sp > .15 ? Math.min(sp, 9) : 0, e.anim?.k === 0 && e.anim.t > 0 ? 'wave' : undefined); }
       }
       // 친구가 모는 어선의 갑판에도 올라서서 함께 다닌다
       if (e.car && e.carId === 'fishingboat' || e.deck) shipDeck(e, x, y, z);
@@ -565,7 +568,6 @@ export function createOnline(g) {
       if (e.bub) { e.bub.position.y = top + .42; if ((e.bubT -= dt) <= 0) { dropSprite(e.bub); e.bub = null; } }
     }
     crew.step(dt, camP);
-    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }
   }
 
   // ───────── 감정표현 ─────────
