@@ -97,7 +97,7 @@ function Citizen() {
   this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined;
   this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
-  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
+  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
   this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
@@ -1934,6 +1934,13 @@ export function createNpcManager(
     a.d = side ? -1 : 1; a.vi = side ? (a.pts.length >> 1) - 1 : 0;
     if (!via[3] || via[blocked ? 4 : 5]) a.vi += a.d;
   }
+  // Is the next point of their way behind them (more than 120 degrees off)? At walking pace that looks like a change of mind.
+  function pointsBack(a, x, z) { const dx = x - a.x, dz = z - a.z, L = hy(dx, dz); return L > .6 && (dx * sin(a.yaw) + dz * cos(a.yaw)) / L < -.5; }
+  function leadsBack(a, l) {
+    const p = l[0].p, n = p.length >> 1; let i = l[1] ? n - 1 : 0; const d = l[1] ? -1 : 1;
+    if (!l[2]) i = passed(p, i, d, a.x, a.z); if (hy(p[2 * i] - a.x, p[2 * i + 1] - a.z) < 1.5 && i + d >= 0 && i + d < n) i += d;
+    return pointsBack(a, p[2 * i], p[2 * i + 1]);
+  }
   function advanceWay(a, cr) {
     // A single marked crossing may contain several path corners. Keep
     // the actor unavailable for conversation until the far kerb.
@@ -1957,6 +1964,8 @@ export function createNpcManager(
       availableWays.push(l);
       if (l[0] !== a.pCh) preferredWays.push(l);
     }
+    // On, not back, as long as there is a way on.
+    if (!a._g && preferredWays.some(l => !leadsBack(a, l))) for (let i = preferredWays.length; i--;) if (leadsBack(a, preferredWays[i])) preferredWays.splice(i, 1);
     const use = preferredWays.length ? preferredWays : availableWays, hop = ni >= nV ? a.ch?.hp1 : a.ch?.hp0;
     let pick = use.length ? use[(a.hs0 + (a._st = (a._st || 0) + 1)) % use.length] : null, b = 1e18;
     // 시장 구경 중에는 같은 방향의 다음 보행로를 자주 잇는다(추정).
@@ -3117,6 +3126,11 @@ export function createNpcManager(
             if (!(a.hurN > simT)) { a.hurN = simT + .4; a.hur = pedGo && rem > 2 && !walkSignal(a.x, a.z, lx, lz); }
             if (a.hur) speed = max(speed, min(2.3, speed * 1.3));
           }
+          // Whoever has to turn back while walking stands for a moment first (1 to 2 s, estimated), whatever the reason.
+          // Reaching a point of the way costs one frame without a step, so the last .4 s count.
+          if (a.gaitSpeed > .4) a._wkT = simT;
+          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && !a.ch?.sky && simT - a._wkT < .4 && rem > .6 &&
+            !(simT - a._tbT < 5) && lx * sin(a.yaw) + lz * cos(a.yaw) < -.5) { a._tbT = simT; a.wt = max(a.wt || 0, 1 + (a.hs0 >>> 4) % 10 * .1); speed = 0; }
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -3144,7 +3158,7 @@ export function createNpcManager(
           a.x += lx * stp; a.z += lz * stp;
           mv = stp > 0;
           // Boxed in: short of a third of their own pace for .7 s. Nobody shuffles on the spot, they stand a moment and then try again.
-          if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
+          if (speed > 0 && !rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && stp < speed * dt * .33) {
             if ((a._slw = (a._slw || 0) + dt) > .7) { a._slw = 0; a.wt = max(a.wt || 0, .8 + ((a.hs0 >>> 5) + (simT | 0)) % 10 * .1); }
           } else if (a._slw > 0) a._slw -= 2 * dt;
           if (mv && !rw && !g && !leavingKerb && !a.xg && !a._crossWalk && !a._np && !sideBySide && pair.actor !== a) kerbStrip(a, nV, dt);
