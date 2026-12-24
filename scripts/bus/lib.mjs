@@ -50,6 +50,13 @@ export const officialRoutes = () => gz('official/routes.tsv.gz').map(([id, no, c
   return { id, no, city, fromId, toId, from, to, wd, sat, sun };
 });
 
+/** 경기도 노선의 정류장 차례 [{ id, no, turn, missing, stops }] (data/bus/official/gyeonggi.tsv.gz). stops는 전국 정류장 객체, missing은 자리를 몰라 뺀 정류장 수.
+ *  경기데이터드림 '버스노선 경유정류소 정보'(이용허락범위 제한 없음)의 일부: 5,260개 노선 중 4,508개. 시간은 없다 */
+export function gyeonggiRoutes() {
+  const at = new Map(nationalStops().map(s => [s.id, s]));
+  return gz('official/gyeonggi.tsv.gz').map(([id, no, turn, missing, stops]) => ({ id, no, turn: +turn, missing: +missing, stops: stops.split(' ').map(k => at.get(/^\d/.test(k) ? 'GGB' + k : k)) }));
+}
+
 /** 시군 하나를 data/bus/routes/<지역>/<이름>.json으로 쓴다. 노선의 stops는 정류장 객체 { id, name, lat, lon } 목록이고, 쓴 정류장만 모아 번호로 바꾼다 */
 export function writeCity(region, slug, { city, sources, routes }) {
   const at = new Map(), S = [], R = [];
