@@ -50,11 +50,11 @@ export function createFeet(bones) {
   const at = n => bones.findIndex(b => b.name === n), above = (i, top, stop) => { for (; i >= 0 && i !== stop; i = at(bones[i].parent)) if (i === top) return true; return false; };
   const legs = ['L', 'R'].map(s => {
     const [u, l, f, t] = ['UpperLeg.', 'LowerLeg.', 'Foot.', 'Toe.'].map(n => at(n + s)), of = (top, stop) => bones.flatMap((b, i) => (above(i, top, stop) ? [i * 12] : []));
-    return { u: u * 12, l: l * 12, f: f * 12, t: t * 12, upper: of(u, l), lower: of(l, f), foot: of(f, -1), rest: bones[t]?.bindP[1] ?? 0, px: 0, pz: 0, lift: 0, down: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, turn: 0, step: 0, fx: 0, fz: 0, fturn: 0, up: 0, tilt: 0, base: 0, off: 0, held: false };
+    return { u: u * 12, l: l * 12, f: f * 12, t: t * 12, upper: of(u, l), lower: of(l, f), foot: of(f, -1), rest: bones[t]?.bindP[1] ?? 0, px: 0, pz: 0, lift: 0, down: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, turn: 0, step: 0, fx: 0, fz: 0, fturn: 0, up: 0, tilt: 0, tip: 0, base: 0, off: 0, held: false };
   });
   let lx = NaN, lz = 0;
   const feet = {
-    legs, reset() { lx = NaN; for (const g of legs) { g.down = false; g.step = g.ox = g.oz = g.turn = g.up = g.tilt = g.off = 0; g.held = false; } },
+    legs, reset() { lx = NaN; for (const g of legs) { g.down = false; g.step = g.ox = g.oz = g.turn = g.up = g.tilt = g.tip = g.off = 0; g.held = false; } },
     // W: joints with the person at x, y, z, counted from an origin that moves along with the camera (ox, oz in the world).
     // walking: the clip strides. steady: and has done so for a moment. Then a toe that skims the ground in the middle of a step is
     // told from one that stands by its speed.
@@ -86,7 +86,7 @@ export function createFeet(bones) {
         }
         ground.drop += (max(-.12, low * .8) - ground.drop) * min(1, dt * 8);  // the hips come down so that the lower foot gets there
       }
-      for (const g of legs) if (abs(g.ox) + abs(g.oz) > .002 || abs(g.turn) > .01 || g.step > 0 || abs(g.lift) > .004 || abs(g.up) > .004 || abs(g.tilt) > .02) reach(W, g, size);
+      for (const g of legs) if (abs(g.ox) + abs(g.oz) > .002 || abs(g.turn) > .01 || g.step > 0 || abs(g.lift) > .004 || abs(g.up) > .004 || abs(g.tilt) > .02 || abs(g.tip) > .02) reach(W, g, size);
     },
   };
   function reach(W, g, size) {
@@ -106,8 +106,27 @@ export function createFeet(bones) {
     between(a0[0] - k0[0], a0[1] - k0[1], a0[2] - k0[2], T[0] - K[0], T[1] - K[1], T[2] - K[2]); carry(W, g.lower, k0, K);
     R[0] = c; R[1] = 0; R[2] = s; R[3] = 0; R[4] = 1; R[5] = 0; R[6] = -s; R[7] = 0; R[8] = c; carry(W, g.foot, a0, T);
     if (tilted) { between(ax, 0, az, ax, g.tilt, az); carry(W, g.foot, T, T); }
+    if (abs(g.tip) > .02) { // the sole along the slope, about the ankle
+      const lx = W[t + 3] - T[0], lz = W[t + 11] - T[2], q = hypot(lx, lz) || 1, vx = lx / q, vz = lz / q, C = cos(g.tip), S = sin(g.tip), k = 1 - C, ax = -vz, az = vx;          // axis: level, across the foot
+      R[0] = C + ax * ax * k; R[1] = -az * S; R[2] = ax * az * k; R[3] = az * S; R[4] = C; R[5] = -ax * S; R[6] = ax * az * k; R[7] = ax * S; R[8] = C + az * az * k; carry(W, g.foot, T, T);
+    }
   }
   return legs.every(g => g.u >= 0 && g.l >= 0 && g.f >= 0 && g.t >= 0) ? feet : null;
+}
+
+// Ground that is not level: how far each foot has to come up from the lowest of them, how the sole lies on a slope, and how far the
+// whole body has to go down so that the lower foot gets there. ground(x, z): height. Returns that way down (0 or less), metres.
+const STAIR = .11, DEEP = .32, TIP = .5;
+export function footing(legs, W, dt, x, y, z, ground, was, size) {
+  const k = 1 - exp(-16 * dt), lim = v => (abs(v) > DEEP * 1.4 * size ? 0 : max(-DEEP * size, min(DEEP * size, v))); let low = 0; const h = [0, 0], tip = [0, 0];
+  legs.forEach((g, i) => {
+    const fx = W[g.f + 3], fz = W[g.f + 11], dx = W[g.t + 3] - fx, dz = W[g.t + 11] - fz, a = ground(fx - dx * .3, fz - dz * .3), b = ground(fx + dx * 1.4, fz + dz * 1.4); if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+    const run = hypot(dx, dz) * 1.7 || 1;
+    if (abs(b - a) > STAIR * size) h[i] = lim(max(a, b) - y);          // across the edge of a step: on the upper one
+    else { h[i] = lim(a + (b - a) * .18 - y); tip[i] = max(-TIP, min(TIP, atan2(b - a, run))); }
+    low = min(low, h[i]);
+  });
+  const down = was + (low - was) * k; legs.forEach((g, i) => { g.up += (max(0, h[i] - down) - g.up) * k; g.tip += (tip[i] - g.tip) * k; }); return down;
 }
 
 // The same for a single body made of scene objects (the player): reads its legs, plants the feet, and turns the leg joints to match.
@@ -118,10 +137,12 @@ export function createStance(THREE, bones, list) {
   return {
     feet, reset: feet.reset,
     // after the pose and before cloth and hair. y: height of the ground under the person, size: of the whole person
-    step(dt, x, y, z, size, walking, steady) {
+    // ground: heights around, when it is not level. down: how far the body stands lower for it (footing)
+    down: 0,
+    step(dt, x, y, z, size, walking, steady, ground) {
       root.updateWorldMatrix(true, false);
       legs.forEach((b, i) => { const o = bones[b.name]; o.updateWorldMatrix(false, false); const e = o.matrixWorld.elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) W[i * 12 + r * 4 + c] = e[c * 4 + r]; });
-      seen.set(W); feet.step(W, dt, x, y, z, 0, 0, size, walking, steady);
+      seen.set(W); if (ground) this.down = footing(feet.legs, W, dt, x, y - this.down, z, ground, this.down, size); feet.step(W, dt, x, y, z, 0, 0, size, walking, steady);
       if (W.every((v, k) => v === seen[k])) return;
       for (const i of order) {                                 // from the hip down, each in the frame of the joint above
         const o = i * 12, b = bones[legs[i].name], p = b.parent;
