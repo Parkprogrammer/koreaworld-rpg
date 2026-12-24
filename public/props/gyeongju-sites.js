@@ -7,7 +7,7 @@
 // tiles or metres. nl is how much lamp light reaches the surface after dark.
 import { lawnDry } from '../props-ext/plaza-season.js';
 import { WALL, FENCE, POND, PAVILIONS } from './gyeongju-sites-data.js';
-export const NEAR = 1500, BUILD = 620, DROP = 800, WATER = 55.45, WALL_H = 1.75, BANK = 4.3;
+export const NEAR = 1500, BUILD = 620, DROP = 800, WATER = 55.45, WALL_H = 1.75, BANK = 3.3;
 const { hypot, min, max, abs, round, floor, sin, cos, PI, sign } = Math;
 const C = { stone: [.21, .185, .15], cut: [.27, .245, .205], clay: [.3, .225, .145], tile: [.05, .056, .066], turf: [.125, .19, .05], red: [.25, .045, .03], green: [.04, .115, .08], ochre: [.46, .3, .1], soffit: [.12, .1, .07], gravel: [.31, .26, .19], wood: [.16, .095, .055], bark: [.17, .145, .125], white: [.42, .4, .35], rope: [.3, .25, .17] };
 const hash = (a, b = 0) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - floor(s); };
@@ -138,8 +138,9 @@ export function buildPond(H, data = POND) {
         for (let j = 0; j < m; j++) { const t0 = max(0, (j - (j ? sh * .5 : 0)) / m), t1 = j === m - 1 ? 1 : (j + 1 - sh * .5) / m, a = r / rows, c = (r + 1) / rows, y = (t, f) => yB + (yp + (yq - yp) * t - .16 - yB) * f, e = -.05 * hash(i * 7 + j, r), k = .72 + .5 * hash(i * 13 + j, r + ri * 5), lo = a * .12, hi = c * .12; b.quad(at(t0, e + lo, y(t0, a)), at(t1, e + lo, y(t1, a)), at(t1, e + hi, y(t1, c)), at(t0, e + hi, y(t0, c)), N, tint(C.stone, k), 1, [1.5 - a * .8, 1.5 - a * .8, 1.5 - c * .8, 1.5 - c * .8]); }
       }
       b.quad(at(0, .02, yp - .16), at(1, .02, yq - .16), at(1, .02, yq), at(0, .02, yp), N, tint(C.cut, .95), 1, .8, [[0, 0], [round(L) || 1, 0], [round(L) || 1, 1], [0, 1]]); b.quad(at(0, .02, yp), at(1, .02, yq), at(1, .62, yq), at(0, .62, yp), [0, 1, 0], tint(C.cut, .95 + .12 * hash(i, 9)), 1, .5, [[0, 0], [round(L) || 1, 0], [round(L) || 1, 1], [0, 1]]);
-      const mid = wide * .5, ye = [h(p, wide) + .05, h(q, wide) + .05], m0 = max((yp + ye[0]) / 2, h(p, mid) + .05), m1 = max((yq + ye[1]) / 2, h(q, mid) + .05), uv = (t, d) => { const v = at(t, d, 0); return [v[0], v[2]]; };
+      const mid = wide * .5, small = ri > 1, ye = small ? [yp + .1, yq + .1] : [h(p, wide) + .05, h(q, wide) + .05], m0 = max((yp + ye[0]) / 2, h(p, mid) + .05), m1 = max((yq + ye[1]) / 2, h(q, mid) + .05), uv = (t, d) => { const v = at(t, d, 0); return [v[0], v[2]]; };
       b.quad(at(0, .62, yp - .03), at(1, .62, yq - .03), at(1, mid, m1), at(0, mid, m0), [0, 1, 0], C.turf, 3, [.2, .2, .07, .07], [uv(0, .62), uv(1, .62), uv(1, mid), uv(0, mid)]); b.quad(at(0, mid, m0), at(1, mid, m1), at(1, wide, ye[1]), at(0, wide, ye[0]), [0, 1, 0], C.turf, 3, [.07, .07, .02, .02], [uv(0, mid), uv(1, mid), uv(1, wide), uv(0, wide)]);
+      if (small) { const c = [V.reduce((s, v) => s + v.x, 0) / n, 56.7, V.reduce((s, v) => s + v.z, 0) / n], a = at(0, wide, ye[0]), e = at(1, wide, ye[1]); b.tri([a, e, c], [0, 1, 0], C.turf, 3, .02, [[a[0], a[2]], [e[0], e[2]], [c[0], c[2]]]); } // too small for the 10 m ground
       if (ri) { for (let k = 0; k < 2; k++) if (hash(i, k + 20) > .55) { const t = hash(i, k + 30), s = .25 + .45 * hash(i, k + 40), c = at(t, .4 + hash(i, k + 50), yp); rock(b, c[0], yp - .15, c[2], s, i * 3 + k); } continue; }
       if (hash(i, 77) > .8) { const s = .25 + .4 * hash(i, 78), c = at(hash(i, 79), 1.1, yp); rock(b, c[0], yp - .2, c[2], s, i + 500); }
       const f = wide - .15, fp = at(0, f, ye[0]), fq = at(1, f, ye[1]); b.stem([fp[0], fp[1] - .3, fp[2]], [fp[0], fp[1] + .75, fp[2]], .05, .045, C.wood, 5, .3); b.stem([fp[0], fp[1] + .68, fp[2]], [fq[0], fq[1] + .68, fq[2]], .02, .02, C.rope, 3, .3);
