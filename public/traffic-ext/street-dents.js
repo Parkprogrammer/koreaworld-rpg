@@ -117,7 +117,7 @@ export function createStreetDents(THREE, specs) {
     r.fresh = false; fine ||= r.doors.size > 0;
     const src = r.doors.size ? r.im.rIM : source(r.im, fine), base = src.geometry, list = r.list.map(k => ({ ...k, s: null }));
     let g = null; r.src = base;
-    if (list.length) { seat(list, base.attributes.position, r.spec); g = dented(THREE, base, list, [0, 0, 0], paintedWheels(base), { high: r.spec.height > 2.2, scuff: false }); }
+    if (list.length) { seat(list, base.attributes.position, r.spec); g = dented(THREE, base, list, [0, 0, 0], paintedWheels(base), { high: r.spec.height > 2.2, scuff: false, fine: .2 }); }
     if (r.doors.size) g = split(r, g || base);
     if (!g) return;
     // 차마다 하나인 값은 이 차 한 대 몫만 가진다
