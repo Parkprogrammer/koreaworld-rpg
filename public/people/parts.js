@@ -33,8 +33,7 @@ export const SHARE = [
 export const TINY = { head: 44, hands: 40, cloth: 160, hair: 60, prop: 30 };
 // the closed sheets of hair for the two far shapes: columns, rows, how far in, how full a hem must be, where it ends.
 // ship.mjs puts them into the light packs, so change them here and ship again.
-// Points along a strip, on average. crop, thin and thin-top have about 3.4, the next shortest cut (buzz) 4.
-const CROPPED = 3.8;
+const DEEP = .75; // how light the sheet is: at .45 white heads looked mottled from afar, pale strands on a dark ground
 export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
 export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
@@ -181,7 +180,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const out = []; let first = m.index[0], last = first; const end = () => out.push([first, (last - first + 1) / 2]);
     for (let i = 0; i < m.index.length; i += 6) { const a = m.index[i]; if (a !== last - 1 && i) { end(); first = last = a; } last = a + 3; } end(); return out;
   }
-  const reach = m => { const list = strips(m); let n = 0; for (const x of list) n += x[1]; return n / list.length; };
+// Cuts from taper() in scripts/people/hair.py: more than half of their strips are clipped hairs of three points, in other styles under a tenth.
+  const tapered = m => { const list = strips(m); return list.filter(x => x[1] < 4).length > list.length * .3; };
   function hairLevel(m, target, rungs, wider) {
     const list = strips(m), long = list.reduce((k, x) => k + Math.min(rungs, x[1]), 0) / list.length, count = Math.min(list.length, Math.floor(target / (rungs - 1) / 2 * rungs / long)), // short hair has strips of few points: more of them for the same room
       share = count / (m.whole || list.length), grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
@@ -196,9 +196,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     return o;
   }
   // The outside of a hairstyle as one closed sheet around the head. Every column runs from its own hem to the crown, so fringes, ears and partings stay.
-  // Cropped hair gets even rings; other hair keeps to the points of its strands, which hang freely.
+  // A tapered cut gets even rings; other hair keeps to the points of its strands, which hang freely.
   function shell(m, around, rows, inset, hem, end) {
-    const short = reach(m) < CROPPED;
+    const short = tapered(m);
     const P = m.position, n = P.length / 3, R = .105, top0 = R * Math.PI / 2; let top = -9, cx = 0, cz = 0; for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
     let c = 0; for (let i = 0; i < n; i++) if (P[i * 3 + 1] > top - .16) { cx += P[i * 3]; cz += P[i * 3 + 2]; c++; } cx /= c; cz /= c;
     // Rows sit at the same heights all around, so hair beside the face never gets joined to hair above it.
@@ -222,7 +222,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const o = take(m, pick), index = []; o.position.set(pos);
     for (let r = 0; r < rows - 1; r++) for (let a = 0; a < around; a++) { const q = [r * around + a, r * around + (a + 1) % around, (r + 1) * around + a, (r + 1) * around + (a + 1) % around].map(x => id[x]); for (const t of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) if (Math.min(...t) >= 0 && t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) index.push(...t); }
     if (index.length < 180 && hem > .03) return shell(m, around, rows, inset, hem * .7, end); // thinning hair covers little, yet must not vanish further away
-    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = .45; o.strand.set([0, -1, 0, 0], v * 4); });
+    id.forEach((v, k) => { if (v < 0) return; const r = Math.floor(k / around), a = k % around; o.uv[v * 2] = (a % 2 ? .8 : .2) / 8; o.uv[v * 2 + 1] = r % 2 ? .36 : .12; o.color[v * 3] = .7; o.color[v * 3 + 1] = DEEP; o.strand.set([0, -1, 0, 0], v * 4); });
     o.index = Uint32Array.from(index); o.normal.set(smooth(o.position, o.index)); return o;
   }
   const sheet = (m, i) => (m.shells ? compact(m, m.shells[i]) : shell(m, ...SHELLS[i]));
@@ -242,8 +242,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, garments(K.cloth, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
     if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, level, h.gloved ? 1.3 : 3), level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
-    // A cut of short hairs all over the head: fewer of them leave holes, so a closed sheet lies below.
-    if (K.hair) o.hair = level === 1 ? (reach(K.hair) < CROPPED ? join(hairLevel(K.hair, s.hair - 420, 6, .8), shell(K.hair, 20, 14, .95, .9, .7)) : hairLevel(K.hair, s.hair, 6, .95)) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
+    // A tapered cut has short hairs all over the head: fewer of them leave holes, so a closed sheet lies below.
+    if (K.hair) o.hair = level === 1 ? (tapered(K.hair) ? join(hairLevel(K.hair, s.hair - 420, 6, .8), shell(K.hair, 20, 14, .95, .9, .7)) : hairLevel(K.hair, s.hair, 6, .95)) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
     return shave(o, h, level);
   }

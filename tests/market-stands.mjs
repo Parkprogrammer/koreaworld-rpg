@@ -8,7 +8,7 @@ import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 import { standShops, standFoot, standMesh, STAND } from '../public/props-ext/market-stands.js';
 
 const lane = LANES.find(l => l.id === 'mangwon'), shops = standShops(lane);
-assert.ok(shops.length >= 20 && shops.length <= 32, `${shops.length} shops with stands`);
+assert.ok(shops.length >= 36 && shops.length <= 48, `${shops.length} shops with stands`);
 assert.deepEqual(shops, standShops(lane), 'same places every time');
 const man = JSON.parse(fs.readFileSync(new URL('../public/chunks/manifest.json', import.meta.url))), houses = [], roads = [];
 for (const k of new Set(shops.map(([x, z]) => Math.floor(x / 500) + ',' + Math.floor(z / 500)))) {
@@ -35,7 +35,7 @@ for (const s of shops) {
 for (let i = 0; i < shops.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(shops[i][0] - shops[j][0], shops[i][1] - shops[j][1]) > 4.2, 'two shops do not overlap');
 
 const m = standMesh(shops, () => 0, { x: 0, y: 0, z: 0 }), n = m.position.length / 3;
-assert.ok(m.index.length / 3 < 14110, `${m.index.length / 3} triangles, the carts and lamps of the model had 14110`);
+assert.ok(m.index.length / 3 < 22000, `${m.index.length / 3} triangles for the whole street in one draw call`);
 for (const [k, w] of [['normal', 3], ['color', 3], ['aMkA', 4], ['aMkB', 4]]) assert.equal(m[k].length, n * w);
 assert.ok([m.position, m.normal, m.aMkA, m.aMkB].every(a => a.every(Number.isFinite)));
 for (let i = 0; i < m.index.length; i += 3) {
@@ -52,3 +52,11 @@ for (let i = 0; i < n; i++) {
 const src = fs.readFileSync(new URL('../public/traffic-ext/parked-spots.js', import.meta.url), 'utf8');
 assert.match(src, /D === 'parking' && inMarket\(x, z\)/);
 console.log(`ok market stands: ${shops.length} shops, ${m.index.length / 3} triangles`);
+
+// The covered alleys of Gwangjang market: shops on both sides, nothing hung or parked under their roof.
+const { underRoof, ALLEYS } = await import('../public/props-ext/market-lanes.js');
+for (const { line } of ALLEYS) for (const [x, z] of line.slice(1, -1)) assert.ok(underRoof(x, z), `${x},${z} lies inside the box of underRoof`);
+assert.ok(!underRoof(1881, -390) && !underRoof(0, 0));
+const rows = JSON.parse(fs.readFileSync(new URL('../data/real-shops.json', import.meta.url)))['3,-1'], walls = {}; let at = -1;
+for (const d of rows) d < 0 ? walls[at].push(~d) : walls[at += d] = [];
+assert.ok(walls[20].length > 10 && [206, 209, 210, 211, 212].every(i => walls[i]?.length), 'shops on both sides of the food alley');

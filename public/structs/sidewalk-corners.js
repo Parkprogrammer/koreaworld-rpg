@@ -472,6 +472,8 @@ function half(E, { t, K, d2, m2, R, Lt, wm, entrance }) {
   });
   g.arc = g.slice(i0);
   g.c = [cx, cz, R, K, Lt];
+  // the kerb line this half starts from, and the other one (none where one half draws the whole curve)
+  g.c.own = E.d; g.c.other = entrance ? null : d2;
   return g;
 }
 
@@ -607,8 +609,12 @@ export function zebra(p0x, p0z, dx, dz, hw, dy, dLen, count) {
     let ext = 0;
     for (const al of [0, dLen / 3, dLen * 2 / 3, dLen]) {
       const px = p0x + dx * al + rx * sd * hw, pz = p0z + dz * al + rz * sd * hw;
-      for (const [cx, cz, R, K, Lt] of F) {
+      for (const f of F) {
+        const [cx, cz, R, K, Lt] = f, { own, other } = f;
         if (hypot(px - K[0], pz - K[1]) > Lt + 1.5) continue;
+        // Where shops stand right at the street its kerb is missing, and only the half from the other road is drawn.
+        // Bars beyond the carriageway would then lie in front of the doors.
+        if (other && abs(own[0] * dx + own[1] * dz) < abs(other[0] * dx + other[1] * dz)) continue;
         const ox = px - cx, oz = pz - cz, bq = ox * rx * sd + oz * rz * sd, cq = ox * ox + oz * oz - R * R;
         if (cq <= 0) continue;
         const disc = bq * bq - cq;

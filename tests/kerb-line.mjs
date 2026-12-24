@@ -19,7 +19,7 @@ const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); 
 const glsl = code => code.replace(/\bfloat /g, 'var ').replace(/\b(abs|max|min)\(/g, 'Math.$1(');
 const run = new Function('S', 'v', `with(v){var kMask=0.;if(${glsl(drawn)}){${glsl(body)}}return [kMask,wMask];}`);
 const road = (o = {}) => {
-  const v = { hw: 14, ow: 0, isOne: 0, isRbt: 0, isExp: 0, sharedRoad: false, aa: .01, edgeF: 1, wMask: 0, ac: 0,
+  const v = { hw: 14, ow: 0, isOne: 0, isRbt: 0, isExp: 0, sharedRoad: false, aa: .01, edgeF: 1, yF: 1, laneKeep: 1, wMask: 0, ac: 0,
     vRdDash: { x: 0, y: 0 }, vR01W: { x: -2213, z: 9467 }, ...o };
   if (o.side) v.ac = o.side * (v.hw - .52);
   return run(S, v);
@@ -38,6 +38,10 @@ assert.ok(yellow({ side: 1, ow: 1, isOne: 1, sharedRoad: true, hw: 5 }) === fals
 assert.ok(none({ side: 1, edgeF: 0 }), 'the line stops at the junction with the old fade');
 const line = road({ side: 1, edgeF: .5 })[0];
 assert.ok(Math.abs(line - .5) < .01, 'fades with the old junction fade');
+// A street of 6 m or more has a zebra at each junction. The white line ends before it, the yellow one only before a surveyed zebra.
+assert.ok(none({ side: 1, hw: 4, yF: 0 }) && none({ side: -1, hw: 4, yF: 0 }), 'no white edge line through a zebra');
+assert.ok(yellow({ side: 1, yF: 0 }) && none({ side: 1, laneKeep: 0 }), 'the yellow line stops at surveyed zebras');
+assert.ok(white({ side: 1, isExp: 1, yF: 0 }), 'the edge line of an expressway runs on');
 // 17 cm wide, as before: full at the middle, half at 8.5 cm, gone by 10 cm.
 assert.ok(road({ ac: 14 - .52 + .085 })[0] > .4 && road({ ac: 14 - .52 + .085 })[0] < .6 && none({ ac: 14 - .52 + .1 }), 'width unchanged');
 

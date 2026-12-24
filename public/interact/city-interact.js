@@ -16,7 +16,7 @@ import { AIR_COST, services } from './air-service.js';
 import { createDoorway, doorOf, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView } from './street-view.js';
 import { createLoose } from './loose.js';
-import { createKnock } from './knock.js';
+import { createKnock, SHOP } from './knock.js';
 import { createHands, THINGS, GYM, spotOf } from './hands.js';
 import { createContact } from './contact.js';
 import { createVault } from './vault.js';
@@ -285,7 +285,9 @@ export async function createCityInteract(g) {
   const shopFor = (x, z, y) => { const out = []; shopNear(x, z, out); let best = null; for (const c of out) if (c.signY - y > -1 && c.signY - y < 5.5 && hypot(c.nx || 0, c.nz || 0) > .5 && (x - c.x) * c.nx + (z - c.z) * c.nz > -.5 && (!best || c.d < best.d) && c.sk !== 'info' && isOpen(c.sk, c)) best = c; if (!best) return null;
     // the glass door of that front, if it is drawn (props-ext/shop-frames.js)
     const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && Math.abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
-  knock.down = o => { if (keeper) keeper.fell(o); else if (g.THREE) keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; keeper.fell(o); }, () => { keeperMod = null; }); };
+  // 가게 것이 아니거나 아무도 나오지 않으면 지나가던 사람이 세운다 (npc/street-scenes.js)
+  const passers = o => { g.npc?.()?.scenes?.fallen?.(o, knock); }, heard = o => { if (!keeper.fell(o)) passers(o); };
+  knock.down = o => { if (!SHOP.has(o.part) || !g.THREE) passers(o); else if (keeper) heard(o); else keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; heard(o); }, () => { keeperMod = null; }); };
   const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
   const slotNear = (x, z, out) => {
     const h = hourNow();

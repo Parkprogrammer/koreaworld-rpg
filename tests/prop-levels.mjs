@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { attachLevels, createLevelPage, reach, useThree } from '../public/app-ext/prop-levels.js';
+import { attachLevels, createLevelPage, reach, touch, useThree } from '../public/app-ext/prop-levels.js';
 import { propLevels } from '../scripts/prop-levels.mjs';
 
 const { list, text, faults } = propLevels();
@@ -130,6 +130,17 @@ const draw = page => { page.onBeforeRender(null, scene, camera); return [...page
   assert.ok(tables.every((t, i) => t.version > was[i]));
   assert.deepEqual([tables[0].image.data[3 * 16 + 14], tables[1].image.data[3 * 4], tables[1].image.data[0]], [-6, .25, .75], 'the second kind moved along with its colour');
   page.dispose();
+}
+// One instance that moves (touch) lands in the page, and its neighbours are not written again; two in one frame both arrive.
+{
+  const mesh = make(), page = createLevelPage({ THREE, scene, material: mesh.material, cap: 16, name: 'touched', sources: [{ mesh }] }); page.sync(); page.show(true); draw(page.mesh);
+  const M = page.mesh._matricesTexture.image.data, e = mesh.instanceMatrix.array, z = M[2 * 16 + 14];
+  const move = (i, x) => { e[i * 16 + 12] = x; touch(mesh.instanceMatrix, i); };
+  e[2 * 16 + 14] = z - 1; move(1, 3); draw(page.mesh); assert.equal(M[16 + 12], 3); assert.equal(M[2 * 16 + 14], z, 'only the one that moved');
+  move(0, 4); move(3, 5); draw(page.mesh); assert.deepEqual([M[12], M[16 + 12], M[3 * 16 + 12]], [4, 3, 5]);
+  move(1, 6); mesh.instanceMatrix.needsUpdate = true; draw(page.mesh); assert.equal(M[2 * 16 + 14], z - 1, 'a change that names nobody is looked at in full');
+  for (let k = 0; k < 40; k++) { move(k % 4, k); draw(page.mesh); assert.equal(M[(k % 4) * 16 + 12], k); }
+  page.dispose(); scene.remove(mesh);
 }
 // One arrival can replace the page while another is waiting for its arrays. A disposed page must never be written again.
 for (const dispose of [false, true]) {

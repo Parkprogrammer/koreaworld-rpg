@@ -10,7 +10,7 @@ console.log(execFileSync(process.execPath, ['scripts/bake-real-shops.mjs', '--ch
 assert.deepEqual(read('public/data/worker-tables.json')[21], table);
 const { chunks } = read('public/chunks/manifest.json');
 for (const [key, rows] of Object.entries(table)) {
-  assert.ok(rows.every((v, i) => v > 0 || v < 0 && rows[i - 1] > 0) && rows.reduce((a, v) => a + Math.max(0, v), 0) <= chunks[key].b, key);
+  assert.ok(rows.every((v, i) => v > 0 || v < 0 && i > 0) && rows.reduce((a, v) => a + Math.max(0, v), 0) <= chunks[key].b, key);
 }
 // Building index of each entry: the running sum of the steps, less one.
 const holds = (key, index) => { let i = -1; return table[key].some(v => v > 0 && (i += v) === index); };

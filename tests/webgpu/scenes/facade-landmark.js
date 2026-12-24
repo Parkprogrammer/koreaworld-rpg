@@ -102,6 +102,17 @@ async function merged(T) {
     if (T.MeshStandardNodeMaterial) for (const o of group.children) o.material = converted(T, o.material);
     scene.add(group);
   }
+  // A tower: the wall in vertex colours without a picture, windows with pictures, lamps without either.
+  const tower = new T.Group(), all = new Set(), glow = maps.map.clone(); glow.needsUpdate = true;
+  [{ vertexColors: true, roughness: .8 }, { map: maps.map, emissiveMap: glow, emissive: new T.Color(.5, .5, .4), roughness: .15 }, { color: 0xffffff, emissive: new T.Color(.9, .6, .2) }].forEach((options, i) => {
+    const o = new T.Mesh(new T.BoxGeometry(3, 5, 3), new T.MeshStandardMaterial(options)); o.geometry.clearGroups(); o.position.set(i * 3.4 - 3.4, 2.5, 5); all.add(o.material);
+    if (!i) { o.geometry.setAttribute('color', new T.BufferAttribute(new Uint8Array(72).map((_, k) => [170, 90, 60][k % 3]), 3, true)); o.castShadow = o.receiveShadow = true; } else o.material._em = 1;
+    o.userData = { standardCount: 24, detailWithin: 170 };
+    tower.add(o);
+  });
+  if (mergeLandmarkGlb(tower, all) !== 2) throw new Error('the tower did not merge');
+  if (T.MeshStandardNodeMaterial) for (const o of tower.children) o.material = converted(T, o.material);
+  scene.add(tower);
   daylight(T, scene);
   return { scene, views: [['front', camera(T, [0, 8, 22], [0, 6, 0])], ['side', camera(T, [16, 4, 14], [0, 6, 0])]] };
 }

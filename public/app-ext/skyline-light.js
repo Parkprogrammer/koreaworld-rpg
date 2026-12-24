@@ -204,7 +204,13 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       uniform sampler2D strip;
       uniform float weight;
       void main(){
-        gl_FragColor=vec4(textureLod(strip,at,0.).rgb,weight);
+        // Views have one sample per texel: rows of far windows come out as a chequered pattern of light and dark texels. Four taps half a
+        // texel aside even it out, once per strip instead of for every pixel of glass. Each view keeps to itself.
+        vec2 h=.5/vec2(textureSize(strip,0));
+        float face=floor(at.x*4.)*.25;
+        vec2 a=at-h,b=at+h;
+        a.x=max(a.x,face+h.x);b.x=min(b.x,face+.25-h.x);
+        gl_FragColor=vec4((textureLod(strip,a,0.).rgb+textureLod(strip,b,0.).rgb+textureLod(strip,vec2(a.x,b.y),0.).rgb+textureLod(strip,vec2(b.x,a.y),0.).rgb)*.25,weight);
       }`,
     transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
   });
