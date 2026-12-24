@@ -4,6 +4,7 @@
 //   slab that civic-props.js already put there), a threshold, a name plate whose letters are too small to read, and on a church a gabled
 //   porch with a small cross. The three bare flagpoles beside a public office get their flags.
 //   Estimates (추정): which wall has the entrance, sizes, colours, flags and their shares. No public data lists them.
+//   Schools beside a mapped yard are left to public/props/school-blocks.js, which gives them an entrance block with a clock.
 //   Kept clear: walls with a shop front, modelled facades, real signs, street furniture, outdoor units and garden walls.
 //   The frame covers whole window bays, so that no window of the wall is cut in half. The bays come from facade-relief.js.
 //   Drawing: the shared street box pool, +0 draw calls, 10 to 19 boxes an entrance within FAR metres, up to 24 more within NEAR.
@@ -136,10 +137,13 @@ export function createCivicFronts({ THREE }, scene, relief) {
 
   function* compute(tx, tz, F, own) {
     const g = G(), st = g.streamer, H = g.heightAt, out = [], { faceAt, free } = yield* wallReader(F, st.collider, tx, tz), A = around(tx, tz), signs = wallSigns(st);
+    const yards = [];
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yards.push(...g.manifest?.playgrounds?.[(tx + i) + ',' + (tz + j)] || []);
     yield;
     for (const b of own) {
       if (!isBldg(b) || ![4, 5, 7].includes(b.k) || b.open || b.porch || b.gw || b.glassLobby) continue;
       const P = b.pts, n = P.length >> 1, edges = [];
+      if (b.k === 4 && yards.some(y => Math.hypot(y[0] - (b.x0 + b.x1) / 2, y[1] - (b.z0 + b.z1) / 2) < 85)) continue;
       let area = 0, shop = false;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }
       const sg = area < 0 ? -1 : 1;
