@@ -25,6 +25,9 @@ const SUPPORTED_SHOCK_KINDS = new Set([
   'transit_strike',
   'inflation_shock',
   'fiscal_stimulus',
+  'influenza_surge',
+  'fine_dust',
+  'cold_wave',
 ]);
 
 const SEOUL_SHARE_KEYS = new Set(govModel.SECTORS.map(([id]) => id));
@@ -58,16 +61,21 @@ function isFiniteNumber(v) {
 
 function findDangerousKey(val, pathStr = 'spec', depth = 0) {
   if (depth > 12) return `${pathStr} (nesting too deep)`;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return `${pathStr} must be a finite number`;
+    return null;
+  }
   if (val === null || typeof val !== 'object') return null;
   if (Array.isArray(val)) {
     for (let i = 0; i < val.length; i++) {
+      if (!Object.hasOwn(val, i)) return `${pathStr}[${i}] must not be a sparse array hole`;
       const hit = findDangerousKey(val[i], `${pathStr}[${i}]`, depth + 1);
       if (hit) return hit;
     }
     return null;
   }
   for (const k of Object.getOwnPropertyNames(val)) {
-    if (DANGEROUS_KEYS.has(k)) return `${pathStr}.${k}`;
+    if (DANGEROUS_KEYS.has(k)) return `forbidden key in experiment spec: ${pathStr}.${k}`;
     const hit = findDangerousKey(val[k], `${pathStr}.${k}`, depth + 1);
     if (hit) return hit;
   }
@@ -195,6 +203,9 @@ function validateShocksList(raw, armLabel) {
   }
   const out = [];
   for (let i = 0; i < raw.length; i++) {
+    if (!Object.hasOwn(raw, i)) {
+      return { ok: false, detail: `${armLabel}.shocks[${i}] must be a plain object` };
+    }
     const item = raw[i];
     if (!isPlainObject(item)) {
       return { ok: false, detail: `${armLabel}.shocks[${i}] must be a plain object` };
@@ -272,7 +283,7 @@ export function validateExperimentSpec(spec) {
 
   const dangerousHit = findDangerousKey(spec, 'spec');
   if (dangerousHit) {
-    return badRequest(`forbidden key in experiment spec: ${dangerousHit}`);
+    return badRequest(dangerousHit);
   }
 
   let weeks = DEFAULT_EXPERIMENT_WEEKS;
@@ -578,6 +589,8 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
     koreaGov: liveEngine.koreaGov,
     ...(liveEngine.demographyData ? { demographyData: liveEngine.demographyData } : {}),
     ...(liveEngine.socialProblemsData ? { socialProblemsData: liveEngine.socialProblemsData } : {}),
+    ...(liveEngine.epidemiologyData ? { epidemiologyData: liveEngine.epidemiologyData } : {}),
+    ...(liveEngine.climateEnergyData ? { climateEnergyData: liveEngine.climateEnergyData } : {}),
   };
   const anchorsCopy = JSON.parse(JSON.stringify(liveEngine.anchors));
 
@@ -691,6 +704,47 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
   const ctrlSocial = summarizeSocial(ctrlSocialSnap);
   const treatSocial = summarizeSocial(treatSocialSnap);
 
+  const ctrlEpiSnap = typeof control.getEpidemiologySnapshot === 'function' ? control.getEpidemiologySnapshot() : null;
+  const treatEpiSnap = typeof treatment.getEpidemiologySnapshot === 'function' ? treatment.getEpidemiologySnapshot() : null;
+  const summarizeEpi = e => (e && e.seoul && e.nation ? {
+    seoulReff: e.seoul.rEff ?? 0,
+    seoulIliPer1000: e.seoul.iliPer1000 ?? 0,
+    seoulVaccinatedSharePct: e.seoul.vaccinatedSharePct ?? 0,
+    seoulErSurgeUtilizationPct: e.seoul.erSurgeUtilizationPct ?? 0,
+    seoulAbsenteeismSharePct: e.seoul.absenteeismSharePct ?? 0,
+    seoulHeatIllnessIndex: e.seoul.heatIllnessIndex ?? 0,
+    seoulColdIllnessIndex: e.seoul.coldIllnessIndex ?? 0,
+    seoulTempIllnessIndex: e.seoul.temperatureIllnessIndex ?? 0,
+    nationReff: e.nation.rEff ?? 0,
+    nationIliPer1000: e.nation.iliPer1000 ?? 0,
+    nationErSurgeUtilizationPct: e.nation.erSurgeUtilizationPct ?? 0,
+    nationAbsenteeismSharePct: e.nation.absenteeismSharePct ?? 0,
+  } : null);
+  const ctrlEpi = summarizeEpi(ctrlEpiSnap);
+  const treatEpi = summarizeEpi(treatEpiSnap);
+
+  const ctrlClimateSnap = typeof control.getClimateEnergySnapshot === 'function' ? control.getClimateEnergySnapshot() : null;
+  const treatClimateSnap = typeof treatment.getClimateEnergySnapshot === 'function' ? treatment.getClimateEnergySnapshot() : null;
+  const summarizeClimate = c => (c && c.seoul && c.grid && c.nation ? {
+    seoulUhiMeanAnomalyC: c.seoul.uhiMeanAnomalyC ?? 0,
+    seoulUhiMaxAnomalyC: c.seoul.uhiMaxAnomalyC ?? 0,
+    seoulPm25UgM3: c.seoul.pm25UgM3 ?? 0,
+    seoulOutdoorActivityModifier: c.seoul.outdoorActivityModifier ?? 1,
+    seoulHeatStressIndex: c.seoul.heatStressIndex ?? 0,
+    seoulColdStressIndex: c.seoul.coldStressIndex ?? 0,
+    nationPm25UgM3: c.nation.pm25UgM3 ?? 0,
+    gridPeakLoadGw: c.grid.peakLoadGw ?? 0,
+    gridSupplyCapacityGw: c.grid.supplyCapacityGw ?? 0,
+    gridReserveGw: c.grid.reserveGw ?? 0,
+    gridReserveMarginPct: c.grid.reserveMarginPct ?? 0,
+    renewableSharePct: c.grid.renewableSharePct ?? 0,
+    storageSharePct: c.grid.storageSharePct ?? 0,
+    carbonIntensityGPerKwh: c.grid.carbonIntensityGPerKwh ?? 0,
+    carbonIntensityIndex: c.grid.carbonIntensityIndex ?? 0,
+  } : null);
+  const ctrlClimate = summarizeClimate(ctrlClimateSnap);
+  const treatClimate = summarizeClimate(treatClimateSnap);
+
   const ate = {
     seoul: {
       cpiYoY: r2(treatCity.cpiYoY - ctrlCity.cpiYoY),
@@ -751,6 +805,41 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
         commuteMeanMin: r2(treatSocial.commuteMeanMin - ctrlSocial.commuteMeanMin),
         commuteOver60Share: r4(treatSocial.commuteOver60Share - ctrlSocial.commuteOver60Share),
         floodWeakFar: cleanZero(Math.round(treatSocial.floodWeakFar - ctrlSocial.floodWeakFar)),
+      },
+    } : {}),
+    ...(ctrlEpi && treatEpi ? {
+      epidemiology: {
+        seoulReff: r3(treatEpi.seoulReff - ctrlEpi.seoulReff),
+        seoulIliPer1000: r2(treatEpi.seoulIliPer1000 - ctrlEpi.seoulIliPer1000),
+        seoulVaccinatedSharePct: r2(treatEpi.seoulVaccinatedSharePct - ctrlEpi.seoulVaccinatedSharePct),
+        seoulErSurgeUtilizationPct: r2(treatEpi.seoulErSurgeUtilizationPct - ctrlEpi.seoulErSurgeUtilizationPct),
+        seoulAbsenteeismSharePct: r2(treatEpi.seoulAbsenteeismSharePct - ctrlEpi.seoulAbsenteeismSharePct),
+        seoulHeatIllnessIndex: r2(treatEpi.seoulHeatIllnessIndex - ctrlEpi.seoulHeatIllnessIndex),
+        seoulColdIllnessIndex: r2(treatEpi.seoulColdIllnessIndex - ctrlEpi.seoulColdIllnessIndex),
+        seoulTempIllnessIndex: r2(treatEpi.seoulTempIllnessIndex - ctrlEpi.seoulTempIllnessIndex),
+        nationReff: r3(treatEpi.nationReff - ctrlEpi.nationReff),
+        nationIliPer1000: r2(treatEpi.nationIliPer1000 - ctrlEpi.nationIliPer1000),
+        nationErSurgeUtilizationPct: r2(treatEpi.nationErSurgeUtilizationPct - ctrlEpi.nationErSurgeUtilizationPct),
+        nationAbsenteeismSharePct: r2(treatEpi.nationAbsenteeismSharePct - ctrlEpi.nationAbsenteeismSharePct),
+      },
+    } : {}),
+    ...(ctrlClimate && treatClimate ? {
+      climateEnergy: {
+        seoulUhiMeanAnomalyC: r3(treatClimate.seoulUhiMeanAnomalyC - ctrlClimate.seoulUhiMeanAnomalyC),
+        seoulUhiMaxAnomalyC: r3(treatClimate.seoulUhiMaxAnomalyC - ctrlClimate.seoulUhiMaxAnomalyC),
+        seoulPm25UgM3: r2(treatClimate.seoulPm25UgM3 - ctrlClimate.seoulPm25UgM3),
+        seoulOutdoorActivityModifier: r4(treatClimate.seoulOutdoorActivityModifier - ctrlClimate.seoulOutdoorActivityModifier),
+        seoulHeatStressIndex: r2(treatClimate.seoulHeatStressIndex - ctrlClimate.seoulHeatStressIndex),
+        seoulColdStressIndex: r2(treatClimate.seoulColdStressIndex - ctrlClimate.seoulColdStressIndex),
+        nationPm25UgM3: r2(treatClimate.nationPm25UgM3 - ctrlClimate.nationPm25UgM3),
+        gridPeakLoadGw: r2(treatClimate.gridPeakLoadGw - ctrlClimate.gridPeakLoadGw),
+        gridSupplyCapacityGw: r2(treatClimate.gridSupplyCapacityGw - ctrlClimate.gridSupplyCapacityGw),
+        gridReserveGw: r2(treatClimate.gridReserveGw - ctrlClimate.gridReserveGw),
+        gridReserveMarginPct: r2(treatClimate.gridReserveMarginPct - ctrlClimate.gridReserveMarginPct),
+        renewableSharePct: r2(treatClimate.renewableSharePct - ctrlClimate.renewableSharePct),
+        storageSharePct: r2(treatClimate.storageSharePct - ctrlClimate.storageSharePct),
+        carbonIntensityGPerKwh: r1(treatClimate.carbonIntensityGPerKwh - ctrlClimate.carbonIntensityGPerKwh),
+        carbonIntensityIndex: r2(treatClimate.carbonIntensityIndex - ctrlClimate.carbonIntensityIndex),
       },
     } : {}),
   };
@@ -937,6 +1026,8 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
       finalOpinion: ctrlOp,
       ...(ctrlDemo ? { finalDemography: ctrlDemo } : {}),
       ...(ctrlSocial ? { finalSocialProblems: ctrlSocial } : {}),
+      ...(ctrlEpi ? { finalEpidemiology: ctrlEpi } : {}),
+      ...(ctrlClimate ? { finalClimateEnergy: ctrlClimate } : {}),
     },
     treatment: {
       policy: {
@@ -950,6 +1041,8 @@ export function runCounterfactualExperiment(liveEngine, rawSpec = {}) {
       finalOpinion: treatOp,
       ...(treatDemo ? { finalDemography: treatDemo } : {}),
       ...(treatSocial ? { finalSocialProblems: treatSocial } : {}),
+      ...(treatEpi ? { finalEpidemiology: treatEpi } : {}),
+      ...(treatClimate ? { finalClimateEnergy: treatClimate } : {}),
     },
     ate,
     seoulGuAte,
