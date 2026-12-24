@@ -13,12 +13,14 @@ const KEEP = 30; // seconds a person out of the list keeps their shape, in case 
 
 // What somebody at work in a shop wears over a shirt: the colour of the shop, an apron where food is made or served.
 const APRON = /cook|server|barista|cafe|baker|staff/, WHITE = /doctor|pharm|nurse/;
+const CLOTHES = { pharm: ['shirt #dfe6ee', 'coat #f4f5f3'], doctor: ['shirt #c9d8e6', 'coat #f4f5f3'], nurse: ['shirt-short #a8c4cc'], trainer: ['tee #22252b'] };   // no apron: a white coat, a tunic, a dark tee
 const SLIPPERS = ['#8a8d90', '#4a5568', '#b8a78e', '#5f5148'];
 const indoors = () => { const a = air(); return a.season === 'w' ? { season: 'm', temp: 16 } : { ...a, wet: false }; };
 export function dressFor(a) {
   if (!a.duty) return { ...(a.inside ? indoors() : air()), job: a.arch?.split('-')[1] };          // coats come off indoors
   const c = a.avatar?.colors?.top || '#3f4a55', white = WHITE.test(a.duty), chest = [['name']]; if (!white && APRON.test(a.duty)) chest.unshift(['apron', c]);
   if (a.duty === true) return { gear: { chest }, dye: { top: c, legs: '#23262d', feet: '#1c1d20' } };          // airports: a uniform shirt in the colour of the desk
+  const wear = CLOTHES[a.duty]; if (wear) return { gear: { chest, wear }, dye: { legs: a.duty === 'nurse' ? '#a8c4cc' : '#2b2d32', feet: a.duty === 'nurse' ? '#ecebe6' : '#1c1d20' } };
   return { gear: { chest, sleeve: white ? '#f1f1ee' : '#e9e6df' }, dye: { top: '#e9e6df', legs: '#2b2d32', feet: '#1c1d20' } };
 }
 // The plain figure under it: no coat of the season and no trim of the profile.

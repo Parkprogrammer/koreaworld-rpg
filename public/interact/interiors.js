@@ -2070,7 +2070,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const nP = ppl.reduce((a, p) => a + p.parts.length, 0), pm = nP ? new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 12, 8), mat, nP) : null;
   const E = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3(), Y = new THREE.Quaternion();
   function update(t, px, pz) {
-    if (!pm) return; let i = 0;
+    shell?.turn?.(t); if (!pm) return; let i = 0;
     for (const p of ppl) {
       let sw = 0, nod = 0, bob = 0;
       if (p.path) { // 진열대 사이를 천천히 오가며 가끔 멈춰서 물건 보기
@@ -2319,7 +2319,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   return {
     group: g, W, D: Dp, H, update, serve, trays, kind, door: [0, Dp / 2 - 0.6], counter, seats, seatTables, spots, solid, cast, c1,
     setStreetHour: layout ? setStreetHour : undefined,
-    till: built?.till, machine: built?.machine, shelves: built?.shelves, openFront: shell?.openFront,
+    till: built?.till, machine: built?.machine, shelves: built?.shelves, openFront: shell?.openFront, light: shell?.light,
     dispose() {
       if (closed) return;
       closed = true;
