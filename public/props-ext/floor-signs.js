@@ -8,6 +8,7 @@
 //   Share of channel letters, fading and pipes are estimates. Same material and glyphs as the shop signs, one draw call for all of them.
 import { createRays } from './ray-cells.js';
 import { shopWords, storeFronts } from './shop-words.js';
+import { glassWords } from './glass-words.js';
 
 const RANGE = 300, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
@@ -118,7 +119,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   const game = () => globalThis.__game;
   // rects: every board and word as in the street signs' userData.rects, so that outdoor units keep off them. rev: grows with each build.
   // budget: milliseconds of work per frame. longest and total: what the last build took.
-  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], rev: 0 };
+  const stats = globalThis.__floorSigns = { signs: 0, buildings: 0, words: 0, glass: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], rev: 0 };
   let mesh = null, key = '', job = null, raf = 0, dead = false;
   const color = new THREE.Color(), rgb = (hex, k = 1) => { color.set(hex); return [color.r * k, color.g * k, color.b * k]; };
   const white = [0, 0], frame = [0, 0, 0, 0], cell = [0, 0, 0, 0], ray = new THREE.Raycaster(), rays = createRays(THREE);
@@ -129,23 +130,25 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const o = B.pos.length / 3;
     for (let k = 0; k < 4; k++) {
       const a = k === 1 || k === 2 ? x1 : x0;
-      B.pos.push(x + nx * d + nz * a, k < 2 ? y0 : y1, z + nz * d - nx * a);
-      B.nor.push(nx, 0, nz); B.col.push(...col); B.em.push(em);
-      if (uv.length === 4) B.uv.push(k === 1 || k === 2 ? uv[2] : uv[0], k < 2 ? uv[3] : uv[1]); else B.uv.push(uv[0], uv[1]);
+      B.pos.p3(x + nx * d + nz * a, k < 2 ? y0 : y1, z + nz * d - nx * a);
+      B.nor.p3(nx, 0, nz); B.col.p3(col[0], col[1], col[2]); B.em.p1(em);
+      if (uv.length === 4) B.uv.p2(k === 1 || k === 2 ? uv[2] : uv[0], k < 2 ? uv[3] : uv[1]); else B.uv.p2(uv[0], uv[1]);
     }
-    B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    B.idx.p3(o, o + 1, o + 2); B.idx.p3(o, o + 2, o + 3);
   }
   // Lid or underside of a box.
   function cap(B, x, z, nx, nz, hw, d0, d1, y, up, col) {
     const o = B.pos.length / 3;
-    for (const [a, d] of up ? [[-hw, d1], [hw, d1], [hw, d0], [-hw, d0]] : [[-hw, d0], [hw, d0], [hw, d1], [-hw, d1]]) {
-      B.pos.push(x + nx * d + nz * a, y, z + nz * d - nx * a);
-      B.nor.push(0, up ? 1 : -1, 0); B.col.push(...col); B.em.push(0); B.uv.push(white[0], white[1]);
+    for (let k = 0; k < 4; k++) {
+      // corners in the order (-hw, d1), (hw, d1), (hw, d0), (-hw, d0) for a lid, the other way round underneath
+      const a = k === 1 || k === 2 ? hw : -hw, d = (k < 2) === !!up ? d1 : d0;
+      B.pos.p3(x + nx * d + nz * a, y, z + nz * d - nx * a);
+      B.nor.p3(0, up ? 1 : -1, 0); B.col.p3(col[0], col[1], col[2]); B.em.p1(0); B.uv.p2(white[0], white[1]);
     }
-    B.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    B.idx.p3(o, o + 1, o + 2); B.idx.p3(o, o + 2, o + 3);
   }
-  // side: colour of the returns of a raised letter, drawn as a darker copy behind the face.
-  function text(B, x, z, nx, nz, d, str, w, y, h, col, side) {
+  // side: colour of the returns of a raised letter, drawn as a darker copy behind the face. em: glow after dark, for letters that carry no lamp.
+  function text(B, x, z, nx, nz, d, str, w, y, h, col, side, em = side ? 1 : col[0] + col[1] + col[2] > 1.2 ? 1.5 : .5) {
     const slots = [...str].map(c => [c, atlas.glyph(c)]), adv = slots.reduce((s, [, g]) => s + atlas.adv(g), 0);
     if (!(adv > 0)) return;
     const squeeze = Math.min(1, Math.max(.7, w / (adv * h))), size = Math.min(h, w / (adv * squeeze)), q = size / .78;
@@ -155,7 +158,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       pen += a;
       if (!g || c === ' ') continue;
       atlas.uv(g, cell);
-      quad(B, x, z, nx, nz, d, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, col, side ? 1 : col[0] + col[1] + col[2] > 1.2 ? 1.5 : .5);
+      quad(B, x, z, nx, nz, d, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, col, em);
       if (side) quad(B, x, z, nx, nz, d - .035, m - q * squeeze / 2, m + q * squeeze / 2, y - q / 2, y + q / 2, cell, side, 0);
     }
   }
@@ -241,7 +244,17 @@ export function createFloorSigns({ atlas, THREE }, scene) {
 
   // Finished signs of a building stay as they are until its street signs or the modelled blocks change.
   let made = new Map();
-  const empty = () => ({ pos: [], nor: [], uv: [], col: [], em: [], idx: [], rects: [] });
+  // The numbers of a part go straight into typed arrays that double when full. Plain arrays of numbers grown over many frames
+  // reached the old generation and were most of the garbage behind the long memory clean-up pauses while moving.
+  class Grow {
+    constructor(T) { this.a = new T(64); this.length = 0; }
+    room(n) { if (this.length + n > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.length + n)); b.set(this.a); this.a = b; } }
+    p1(a) { this.room(1); this.a[this.length++] = a; }
+    p2(a, b) { this.room(2); const v = this.a, n = this.length; v[n] = a; v[n + 1] = b; this.length = n + 2; }
+    p3(a, b, c) { this.room(3); const v = this.a, n = this.length; v[n] = a; v[n + 1] = b; v[n + 2] = c; this.length = n + 3; }
+    get view() { return this.a.subarray(0, this.length); }
+  }
+  const empty = () => ({ pos: new Grow(Float32Array), nor: new Grow(Float32Array), uv: new Grow(Float32Array), col: new Grow(Float32Array), em: new Grow(Float32Array), idx: new Grow(Uint32Array), rects: [] });
   function* house(b, names, data, all, models) {
     const B = empty(), wall = streetWall(b, data.signInfo || []);
     let count = 0;
@@ -280,9 +293,11 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   }
 
   const LIGHT = rgb('#f3ead6'), DARK = rgb('#26211d');
+  // Closed shutters hide the glass (shuttered in shop-frames.js).
+  const late = () => { const st = game().streamer, night = st.relief?.night?.value ?? 0; return { night, rate: night > .85 ? Math.round((st.windowRates?.[3] ?? 1) * 5) / 5 : 1 }; };
   function* build(px, pz, tiles, models, blocks) {
     const street = empty(), parts = [street], kept = new Map();
-    let count = 0, houses = 0, words = 0;
+    let count = 0, houses = 0, words = 0, glass = 0;
     atlas.solidUv(white);
     // Spread over a board, the white cell makes the sign shader draw an aluminium edge (lettering.1.glsl).
     [17, 17, 47, 47].forEach((px, i) => { frame[i] = white[i & 1] * px / 32; });
@@ -291,6 +306,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
     }, porches);
+    for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open });
     for (const { shops, blds, data, id } of tiles) {
       const of = new Map();
       let n = 0;
@@ -317,13 +333,13 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (const part of parts) { points += part.em.length; corners += part.idx.length; }
     const B = { pos: new Float32Array(points * 3), nor: new Float32Array(points * 3), uv: new Float32Array(points * 2), col: new Float32Array(points * 3), em: new Float32Array(points), idx: new Uint32Array(corners), rects: parts.flatMap(part => part.rects) };
     for (const part of parts) {
-      B.pos.set(part.pos, at * 3); B.nor.set(part.nor, at * 3); B.uv.set(part.uv, at * 2); B.col.set(part.col, at * 3); B.em.set(part.em, at);
-      for (const i of part.idx) B.idx[c++] = i + at;
+      B.pos.set(part.pos.view, at * 3); B.nor.set(part.nor.view, at * 3); B.uv.set(part.uv.view, at * 2); B.col.set(part.col.view, at * 3); B.em.set(part.em.view, at);
+      for (let k = 0, I = part.idx.a, n = part.idx.length; k < n; k++) B.idx[c++] = I[k] + at;
       at += part.em.length;
       yield;
     }
     made = kept;
-    stats.signs = count; stats.buildings = houses; stats.words = words; stats.rects = B.rects; stats.rev++;
+    stats.signs = count; stats.buildings = houses; stats.words = words; stats.glass = glass; stats.rects = B.rects; stats.rev++;
     return B;
   }
 
@@ -349,7 +365,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (e?.signMesh) near.push([tx, tz, e]);
     }
     const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/street$/.test(o.name));
-    const next = [px, pz, ...near.map(n => n[2].signMesh.id), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length].join();
+    const { night, rate } = late(), next = [px, pz, night > .85 ? rate : 'day', ...near.map(n => n[2].signMesh.id), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length].join();
     if (next === key) return;
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
     try {

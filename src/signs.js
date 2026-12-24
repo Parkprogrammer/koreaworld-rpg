@@ -10,9 +10,8 @@ import { dropCpu } from './zero-hitch.js';
 const { min: Mmin, max: Mmax, floor: Mfl, round: Mrd, abs: Mabs } = Math, Mhy = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot는 V8에서 느려 간판 배치 핫 루프에 맞지 않음
 
 // 서울시 옥외광고물 가이드라인 저채도,고대비 갈바 패널 팔레트 + 업종 매핑 + 생활 상권 폴백
-const BG = ['#232830', '#4a2e1f', '#6d2626', '#1d3150', '#2c4257', '#1c4a38', '#ece6da'];
+const BG = ['#232830'];
 const HALO_BG = ['#1c2129', '#342218', '#182840', '#16382c', '#461d22'];
-const CAT = ['012', '345', '65', '34', '04', '01'];
 // 업종 2에는 치과, 병원, 발달센터도 있다. 상호에 약국이 명시된 곳만 약국 표식을 쓴다.
 const pharmacy = (cat, name) => cat === 2 && name.includes('약국');
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
@@ -444,10 +443,17 @@ export function* planSignsGen(shops, ctx) {
           if (cm[0] !== null) f[19] = (cm[0] ?? cm) / 100;
           f[20] = (cm[1] || 0) / 100;
           f[4] -= (cm[2] || 0) / 100;
-          // A fitted glass wall can continue above the street shell.
-          // Its extra headroom applies to single projecting signs only.
-          if (own.glassLobby && cm[3]) f[21] = cm[3] / 100;
-          if (cm[4]) f[22] = cm[4];
+          // The extra headroom on a fitted glass wall only applies to
+          // single projecting signs. A column bracket keeps this height.
+          const bracket = Array.isArray(cm[4]);
+          if (bracket) f[24] = cm[4];
+          if (own.glassLobby && cm[3]) {
+            f[21] = cm[3] / 100;
+            // A numeric slot gives the full width in cm. Use metres
+            // from the centre plane for both the casing and the letters.
+            if (!bracket && cm[4]) f[22] = cm[4] / 200;
+            if (cm[5]) f[23] = cm[5] / 100;
+          }
         }
       }
       hasFaces = true;
@@ -631,7 +637,7 @@ export function* planSignsGen(shops, ctx) {
     const hw0 = clamp(name.length * .2 + .55, 1.1, 2.4), hwB = BRAND_STYLE[name]?.[2]?.w || hw0, hwOf = f => f[12] ? hwB : hw0;
     let sl = 0;
     // Keep one extra fallback face for tenants displaced by the host preference.
-    for (let k = 0; k < Mmin(7, scored.length) && !sl; k++) { const f = scored[k][1]; sl = tryPlace(f, scored[k][2], hwOf(f), .76, 1, .3) || (k < 2 && f[12] && tryPlace(f, scored[k][2], hwB, .72, 2, .3)); }
+    for (let k = 0; k < Mmin(7, scored.length) && !sl; k++) { const f = scored[k][1]; sl = tryPlace(f, scored[k][2], hwOf(f), f[12] && !BRAND_STYLE[name] ? .64 + hashStr(name) % 3 * .08 : .76, 1, .3) || (k < 2 && f[12] && tryPlace(f, scored[k][2], hwB, .72, 2, .3)); }
     const f0 = scored[0][1];
     sl ||= !f0[12] && tryPlace(f0, scored[0][2], hw0, .72, 2, .3) || tryPlace(f0, scored[0][2], hwOf(f0), .70, 3, .3);
     if (!sl && lobbyWalls) sl = fitTenant(lobbyFaces(sx, sz, yawInt, scored), hw0, hwB);
@@ -640,6 +646,17 @@ export function* planSignsGen(shops, ctx) {
       placed.push(sl);
       if (uv && sl[6] === 1 && sl[0][12]) packed = putRoom(packed, posA.length, uv, sl[0], sl[1], cat, name, open);
     }
+  }
+
+  // A shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
+  for (let i = fixed; i < placed.length; i++) {
+    const it = placed[i], [f, t, hw, , yB, , fl, , name] = it;
+    if (fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
+    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), u = t % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
+    let w = (Mmin(u, bay - u) - .3) * (.8 + hashStr(name) % 5 * .05);
+    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - t : t - o[1]) - SIGN_GAP);
+    if (!own || w < hw + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (t + e) + f[6] * .25, f[1] + f[9] * (t + e) + f[7] * .25, f[11], yB))) continue;
+    it[2] = w; own[0] = t - w; own[1] = t + w;
   }
 
   // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
@@ -657,7 +674,7 @@ export function* planSignsGen(shops, ctx) {
 }
 
 function bladeBottom(f, y, h) {
-  const mount = f[22];
+  const mount = f[24];
   if (!mount || mount.length < 3) return y;
   const bottom = f[3] + mount[1] / 100, top = f[3] + mount[2] / 100;
   return y < top && y + h > bottom ? top : y;
@@ -689,8 +706,8 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
     if (!(i & 63)) yield;
     const [f, t, hw, , , yT, fl, cat, name] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
-    const L = f[10], vh = n * .44 + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + .45, vh);
-    const y1 = y0 + vh, vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
+    const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
+    let vh = n * .44 + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + .45, vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
     const col = vc.find(c => Mabs(c[0] - t) < hw + 4 && c[1] + vh + .75 < f[5] && c[2] < 4);
     if (col) {
@@ -699,7 +716,18 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
         col[1] = s0 + vh; col[2]++; extra.push([f, col[0], .3, vh, s0, s0 + vh, 5, cat, name, 1]); continue;
       }
     }
-    if (f[5] + (f[21] || 0) < y1 + .5 || vs.length >= Mmax(1, (L / 6) | 0)) continue;
+    // Only compact an overheight blade on a measured shopfront.
+    // Leave the shop itself, clearance above it and stacked signs alone.
+    if (f[23] && fl === 1 && f[5] + f[21] < y1 + .5) {
+      vh = n * f[23] + .3;
+      y1 = Mmin(y0 + vh, f[5] + f[21] - .5);
+      y0 = y1 - vh;
+      if (y0 < yT + .18 || y0 < f[3] + .08) continue;
+    }
+    // A surveyed shopfront can fit more individual blades when both
+    // the casing and lettering shrink. Keep the wider of the two ratios.
+    const spacing = f[22] && f[23] ? 6 * Mmax(f[22] / .31, f[23] / .44) : 6;
+    if (f[5] + (f[21] || 0) < y1 + .5 || vs.length >= Mmax(1, (L / spacing) | 0)) continue;
     for (const te of [t + hw + .5, t - hw - .5]) {
       if (te < .62 || te > L - .62 || vs.some(v => Mabs(v - te) < 1.6)) continue;
       let ok = 1;
@@ -779,11 +807,15 @@ export const setSignBrands = o => {
 
 const WIN_C = ['#fbf8f2', '#ffd43b', '#ff6b6b', '#fbf8f2', '#74c0fc', '#fbf8f2'];
 const NEON = /(노래|코인|PC|피씨|호프|포차|주점|모텔|클럽|펍|게임|당구|비어|맥주|BAR|Bar)/;
-const V_BG = ['#c92a2a', '#1c5fb8', '#f2efe6', '#e8590c', '#2b8a3e', '#5f3dc4', '#c2255c', '#f2efe6'];
+const V_BG = ['#c92a2a', '#1c5fb8', '#f2efe6', '#e8590c', '#2b8a3e', '#1d3f78', '#c2255c', '#f2efe6'];
 // 위층 판과 글자 색(추정). 흰 바탕이 가장 흔하고 약간 바랜 색.
 const FLEX = [['#e9e6dc', '#1b4685'], ['#e9e6dc', '#a32a2a'], ['#1f4f91', '#f4f1e8'], ['#e4e1d6', '#1d5c40'], ['#24603f', '#f4f1e8'], ['#e9e6dc', '#2a2c30'], ['#8f2a27', '#f4f1e8'], ['#d9b23c', '#2a2320'], ['#26303d', '#efe3c0']];
 // 채널 글자를 받치는 갈바 판과 글자 색(추정)
 const TRAY = [['#293643', '#f8f6f0'], ['#33291f', '#f6ecd6'], ['#d5d3cb', '#23303f'], ['#22392f', '#f8f6f0'], ['#3a3b3d', '#f8f6f0'], ['#d9d2c2', '#5a2320']];
+// Boards over a shop front (estimate): white with blue, red, green or black letters, then red, blue, green, yellow, orange, wood brown, charcoal and black.
+// White, red, yellow and blue boards stand between the dark ones on every Korean shopping street. One row of picks per trade, the last for pharmacies.
+const WHITE = '#f3f0e7', BOARDS = [[WHITE, '#1b4a94'], [WHITE, '#b8242a'], [WHITE, '#1c6a45'], [WHITE, '#26282c'], ['#b9262b', WHITE], ['#1f5aa8', WHITE], ['#1f7a48', WHITE], ['#e6b92e', '#2a2320'], ['#cf6420', WHITE], ['#6b4327', '#f6ecd6'], ['#232830', WHITE], ['#1a1b1d', '#f0c23a']];
+const PICK = ['1344789ab', '13456789a', '000256', '0123567', '1348ab', '023569a', '226'];
 const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은행$/;
 
 function signStyle(it) {
@@ -805,20 +837,19 @@ function signStyle(it) {
   if (fl === 6) return { style: 'bar', bg: '#202630', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0', lt: false, accent: '#d4a359', aspect: 1 };
   if (br) { const lt = parseInt(br[0].slice(1, 3), 16) > 200; return { style: 'panel', bg: br[0], face: br[1], lt, accent: br[1], aspect: (hw * 2) / Mmax(.3, yT - yB), sp: br[2] }; }
   const h = hashStr(name), sm = h % 12, cleanWall = !f[12] || fl >= 2;
-  const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 8 ? 'panel' : 'halo');
+  const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 10 ? 'panel' : 'halo');
   // 추정 외장. 같은 업종에서 간판 형태와 판 색깔이 같이 반복되지 않도록 다른 비트를 쓴다.
   const rx = pharmacy(cat, name);
-  const cg = cat === 2 && !rx ? '034' : CAT[cat] || CAT[5];
-  const tone = cat === 2 ? h >>> 8 : h;
-  const bg = style === 'halo' ? HALO_BG[tone % HALO_BG.length] : BG[+cg[tone % cg.length]];
-  const lt = style === 'panel' && bg === '#ece6da';
+  const tone = h >>> 8, row = PICK[rx ? 6 : cat] || PICK[5], pair = BOARDS[parseInt(row[tone % row.length], 16)];
+  const bg = style === 'halo' ? HALO_BG[tone % HALO_BG.length] : pair[0];
   if (style === 'bar' && !backedLetters(it)) { const [tray, ink] = TRAY[(h >>> 9) % TRAY.length]; return { style, bg: '#202630', tray, face: ink, lt: false, accent: ink, aspect: 1 }; }
-  const face = style === 'halo' ? '#f4e8ce' : lt ? '#16523a' : style === 'bar' ? (cat === 2 ? '#eefaf4' : (h & 8) ? '#faf3e2' : '#f8f6f0') : '#f8f6f0';
-  return { style, bg, face, lt, accent: rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
+  const face = style === 'halo' ? '#f4e8ce' : style === 'bar' ? (cat === 2 ? '#eefaf4' : (h & 8) ? '#faf3e2' : '#f8f6f0') : pair[1];
+  // Only one board in four carries a line under the name.
+  return { style, bg, face, lt: false, plain: Mfl(it[1] * 8) % 4 > 0, accent: rx ? '#12b886' : style === 'panel' ? face : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
 }
 
 export function signMount(it) {
-  if (it[6] === 5 && it[0][22]) return it[0][22][0] / 100;
+  if (it[6] === 5 && it[0][24]) return it[0][24][0] / 100;
   return it[0][it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
 }
 
@@ -848,9 +879,9 @@ export function countSignVerts(items) {
       continue;
     }
     if (sp?.ch) { n = 0; for (const ch of sp.ch) if (ch !== ' ') n++; }
-    const { flat, tray } = signStyle(it);
+    const { flat, tray, plain } = signStyle(it);
     const support = flat || style === 'bar' && (tray || backedLetters(it)) ? 5 : style === 'bar' && 2;
-    const quads = (support || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : 6)) + n * (flat ? 1 : style === 'bar' && !tray ? 3 : 2) + (pharmacy(it[7], it[8]) ? 2 : 0);
+    const quads = (support || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : plain ? 5 : 6)) + n * (flat ? 1 : style === 'bar' && !tray ? 3 : 2) + (pharmacy(it[7], it[8]) ? 2 : 0);
     v += quads * 4; i += quads * 6;
   }
   return [v, i];
@@ -913,15 +944,15 @@ function bakeVertical(B, it, atlas) {
   const [f, t, , vh, yB, yT, , , name] = it, nx = f[6], nz = f[7], tx = f[8], tz = f[9];
   // Extend the back of a projecting panel to its support. Do not
   // change its lettering or the original shop position used for lookup.
-  const mount = signMount(it);
-  const out = .12 + .31 + mount, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .17;
+  const mount = signMount(it), half = f[22] || .31;
+  const out = .12 + half + mount, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .17;
   frameUv(atlas);
   // 세로 간판은 원색 판에 흰 글자(흰 판이면 빨간 글자)가 대부분이라 어두운 판 대신 원색표에서 고릅니다
   const br = BRAND_STYLE[name], h = hashStr(name), bg = br ? br[0] : V_BG[h % V_BG.length], wht = !br && bg === '#f2efe6';
   const bgC = lin(bg), faceC = lin(br ? br[1] : wht ? '#c92a2a' : '#fbf8f2');
   // box는 (법선 n', 반폭 축 r'=(n'z,-n'x))로 그리므로 n'=외벽 접선, r'=±외벽 법선이 됩니다
   box(B, cx - tx * (th * .5 - .02) - nx * mount / 2, cz - tz * (th * .5 - .02) - nz * mount / 2,
-    tx, tz, .31 + mount / 2, yB, yT, th - .02, bgC, lin(ALU), .5, true);
+    tx, tz, half + mount / 2, yB, yT, th - .02, bgC, lin(ALU), .5, true);
   // Two steel arms from the wall into the box, seen from both sides and from above.
   const steel = lin('#4c5054'), ax = f[0] + tx * t + nx * .06, az = f[1] + tz * t + nz * .06;
   for (const y of [yB + .16, yT - .22]) {
@@ -929,10 +960,11 @@ function bakeVertical(B, it, atlas) {
     // One plate across the wall carries each arm.
     quad(B, ax - nx * .06, az - nz * .06, nx, nz, .012, -.1, .1, y - .06, y + .12, _su, steel, 0);
   }
-  quad(B, cx, cz, -tx, -tz, th * .5, -.31, .31, yB, yT, _fr, bgC, .5); // 뒷면(box는 5면만 그림)
+  quad(B, cx, cz, -tx, -tz, th * .5, -half, half, yB, yT, _fr, bgC, .5); // 뒷면(box는 5면만 그림)
   const chars = [...name];
   if (!chars.length) return;
-  const g = Mmin(.4, (vh - .3) / chars.length), q = g / .78;
+  // Keep the glyph quad inside the narrower face on both sides.
+  const g = Mmin(.4, (vh - .3) / chars.length, half * 1.45), q = g / .78;
   for (const [sx, sz, d] of [[tx, tz, th * .5 + .004], [-tx, -tz, th * .5 + .004]]) {
     for (let k = 0; k < chars.length; k++) {
       if (chars[k] === ' ') continue;
@@ -995,7 +1027,7 @@ export function bakeGlyphSign(B, it, atlas) {
     box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, sp || halo ? lin(S.bg, .45) : lin(ALU, .8), halo ? .12 : .45, !sp && !halo); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
     // 브랜드 간판은 실제 간판의 가로 색 띠, 그 밖에는 하단 포인트 띠
     if (sp) for (const [a, b, c] of sp.s || []) quad(B, cx, cz, nx, nz, frontD + .004, -hw, hw, yB + h * a, yB + h * b, _su, lin(c), .45);
-    else if (!S.flat) quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
+    else if (!S.flat && !S.plain) quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
   }
   // 2) 약국 십자
   let x0 = -hw * .88, x1 = hw * .88;
@@ -1011,8 +1043,11 @@ export function bakeGlyphSign(B, it, atlas) {
   for (const s of slots) adv += atlas.adv(s);
   if (!chars.length || !(adv > 0)) return;
   const gs = sp?.g ? h * .76 : 0, gw = gs * 1.12, avail = x1 - x0 - gw;
-  let sx = 1;
-  if (adv * lh > avail) { sx = Mmax(.62, avail / (adv * lh)); if (adv * lh * sx > avail) lh = avail / (adv * sx); }
+  // Sign makers differ in letter height and width (estimate). A long name gets smaller letters, not thin ones.
+  const cut = sp ? 0 : hashStr(name) >>> 13;
+  let sx = sp ? 1 : [1, .9, 1.12, 1][cut % 4];
+  if (!sp && !bar) lh *= [1, .86, 1.1][cut % 3];
+  if (adv * lh * sx > avail) { sx = Mmax(sp ? .62 : .78, Mmin(sx, avail / (adv * lh))); lh = Mmin(lh, avail / (adv * sx)); }
   const q = lh / .78, lw = lh * sx;
   let pen = (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
   const yo = bar || S.flat ? 0 : h * (sp?.y ?? .04);

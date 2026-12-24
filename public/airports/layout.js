@@ -1,4 +1,5 @@
 import { sites } from './sites.js';
+import { plan } from './gimpo-intl.js';
 
 // The same metre grid as the game manifest, including on Jeju.
 const xz = (lat, lon) => [(lon - 126.978) * 88237.38064104556, (37.5665 - lat) * 110950];
@@ -18,6 +19,9 @@ const shells = {
   T2: { ramp:415, apron:400, floor:[[-305,82,305,82,212],[-342,195,-357,555,52],[-398,621,-256,621,156],
     [-325,-5,-395,-366,70],[322,195,352,555,52],[250,621,383,621,156],[330,-5,418,-372,76]] },
 };
+// Landmarks at the mapped outline of the whole terminal (half length, metres). The rooms a
+// visitor walks through stand in one annex at the +along end, so no wing cuts the model.
+const whole = { KWJ:45.6, RSU:60.2 }, ANNEX = 30;
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
 function gap(s,x,z) {
   const a = (x-s.x)*s.u + (z-s.z)*s.v;
@@ -59,19 +63,22 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
       taxi(p,point(s,clamp(local(s,...p)[0],0,s.length)));
     }
   }
-  function terminal(pos,w,id,label,turn=0) {
+  function terminal(pos,w,id,label,turn=0,own=null) {
     const r = code==='CJU' ? strips[0] : closest(pos);
     const [x,z] = pos, sign = Math.sign(local(r,x,z)[1]);
     const u = turn ? turn*r.v : sign*r.u, v = turn ? -turn*r.u : sign*r.v;
     // +across faces the public forecourt. The other side opens onto the apron.
     const shell=code==='ICN' && shells[label];
-    const core=shell ? w/2 : id ? ({ICN:70,GMP:100,CJU:78,CJJ:64,USN:40,PUS:84,TAE:44,KPO:69,HIN:36}[code]||26) : 0;
+    const core=shell ? w/2 : whole[code] || (id ? ({ICN:70,GMP:100,CJU:78,CJJ:64,USN:40,PUS:84,TAE:44,KPO:69,HIN:36}[code]||26) : 0);
     const t = {x,z,u,v,w,id,label,core,ry:Math.atan2(-v,u)};
     // The elevated approach runs over one entrance at Jeju. Use the
     // ground-level walkway.
     t.shell=shell;
+    t.whole=!!whole[code];
+    t.end=t.whole ? core+ANNEX : w/2;
     t.ramp=shell?.ramp||128;
-    t.door=shell?0:id?(code==='CJU'?-1:1)*(w/2+core)/2:0;
+    t.plan=own;
+    t.door=own?own.door:shell?0:id?(code==='CJU'?-1:1)*(t.end+core)/2:0;
     t.entry=point(t,t.door,41);
     terminals.push(t);
     const ramp = point(t,0,-t.ramp);
@@ -81,6 +88,10 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
       const mid=-(shell.ramp+59)/2;
       aprons.push(segment(point(t,-shell.apron,mid),point(t,shell.apron,mid),shell.ramp+22));
       for(const [a,b,c,d,width] of shell.floor)floors.push(segment(point(t,a,b),point(t,c,d),width));
+    } else if(own) {
+      // The real terminal is drawn at its mapped outline, with paving on the apron side only.
+      aprons.push(segment(point(t,-w*.55,-79),point(t,w*.55,-79),200));
+      for(const [a,b,c,d,width] of own.floor)floors.push(segment(point(t,a,b),point(t,c,d),width));
     } else aprons.push(segment(point(t,-w*.55,-68),point(t,t.bent?245:w*.55,-68),222));
     const link = links.get(r);
     t.link=link; t.runway=r; t.remote=code==="WJU"||code==="KUV";
@@ -100,7 +111,7 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
   }
   terminal(center,span,hero,code==='ICN'?'T1':code,code==='ICN'?1:0);
   if(code==='ICN') terminal(xz(37.4670522,126.4351059),520,'incheon-airport-t2','T2',-1);
-  if(code==='GMP') terminal(xz(37.56606,126.8007),235,null,'INTL');
+  if(code==='GMP') terminal(xz(37.566008,126.800761),plan.w,null,'INTL',1,plan);
   if(code==='PUS') terminal(xz(35.17028,128.94873),166,null,'DOM');
   const area = [...strips,...taxis,...aprons,...floors];
   // Level ground, without paving, for the kerbs in front of the bent terminal.
@@ -108,6 +119,8 @@ function layout([code,name,en,y,lat,lon,span,hero,rows]) {
     const [x,z]=center, k=[[-45,140],[25,22],[250,22]].map(p=>[x+p[0],z+p[1]]);
     area.push(segment(k[0],k[1],44),segment(k[1],k[2],52));
   }
+  // The control tower and its low buildings stand on level ground too.
+  if(code==='ICN') area.push(segment(xz(37.4603,126.4397),xz(37.4617,126.4413),90));
   const xs = [], zs = [];
   for (const s of area) for(const a of [0,s.length]) {
     const [x,z]=point(s,a);

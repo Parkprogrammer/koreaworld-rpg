@@ -2,8 +2,8 @@
 import earcut from './earcut.js';
 import {
   decodeChunk, decodeTerrainTile, TERRAIN_TILE_SIZE,
-  BFLAG_FILL, RFLAG_BRIDGE, RFLAG_BUSLANE,
-  RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_LAYER_MASK, RFLAG_EXPLICIT, REGIONAL_ROUTED,
+  BFLAG_FILL, RFLAG_BRIDGE,
+  RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_EXPLICIT, REGIONAL_ROUTED,
   FACADE_PILOTI, FACADE_GABLE, FACADE_HIP,
   unpackRoofIndex, rnd, procGlass, quadFlip, quadH, eraPalette, eraNoCurtain,
 } from './chunk-decode.js';
@@ -261,7 +261,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     }
     // Han deck clipping resamples even untouched roads every 8 m.
     // Retain the source for the paint key, including both outside cuts.
-    for (const p of parts) ways.push({ paintPath: p !== pts && pts, c: r.c, w: r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f & RFLAG_BUSLANE, v: f < 128 && f & 8, pts: p });
+    for (const p of parts) ways.push({ paintPath: p !== pts && pts, c: r.c, w: r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f >> 1 & 2 || f < 128 && f & 8 && 6, pts: p });
   }
   // Trees use both street and footprint indices at either density. Only
   // near tiles transfer road segments and collision data to the renderer.
@@ -323,6 +323,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
     const fitted = roofParts?.[bIdx];
     const crown = fitted?.pieces;
+    // The lobby GLB already supplies the window sills and fins.
+    const cladLobby = isNear && fitted?.fitted && fitted.deck != null && fitted.glassLobby;
     const gc = ht(cx, cz), base = gmin - 1.2, datum = min(gsum / n, gc);
     const top = max(datum + (fitted?.deck ?? h), gmax + 2.6);
     if (walls?.(b, wallB, isNear && detB, coll, base, top, ht, box, quad, earcut, ax, az, a0, w0, a1, w1, I.roofPalette || [])) continue;
@@ -394,7 +396,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const pw = k == 2 && [2, 4].some(o => inB(...ep(.25, o)) && inB(...ep(.75, o)));
       if (shopOK && L >= 3 && !pw) {
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
-        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c);
+        // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
+        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
         if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
@@ -450,21 +453,26 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const c0 = mul(wc, shade * (sideWall ? .94 : 1));
       const uLo = nw ? sideWall && c0[0] - c0[2] > (c0[0] + c0[1] + c0[2]) / 8 ? -.06 : .06 : u0, uHi = nw ? .06 : u1;
       const gi = W == wallB ? ht(xi, zi) : 0, gj = W == wallB ? ht(xj, zj) : 0, gL = min(gi, gj) || gc;
-      const aoY = gc + 3.2, ao = detailFacade && lo == base && aoY < facadeTop - .5;
+      const up = lo > base, row = round((lo - gc) / floorA);
+      const aoY = gc + 3.2, ao = detailFacade && !up && aoY < facadeTop - .5;
       const pil = ao && piloti, lb = ao && glass && h >= 20;
       // geo.v copies RGB immediately. Reuse the two shades across the wall.
       const foot = ao && !lb ? mul(c0, .62) : c0;
       // The lobby shade boundary is not a storey. Keep the vertical
       // texture scale continuous even through the buried skirt.
-      const wv = (j, y, color = c0) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, color, ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
+      // A shop front ends anywhere in a storey: the row above it starts there, a little lower or taller, with whole windows.
+      const wv = (j, y, color = c0) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, color, ovDet || (y - (j ? gj : gi)), cladLobby ? .06 : j ? uHi : uLo, (up && y == lo ? row : (y - gc) / floorA) + lightV);
       const A = pil || wv(0, lo, foot), Bv = pil || wv(1, lo, foot);
       let A2 = A, B2 = Bv;
-      if (ao) {
-        const y = min(pil ? gL + max(2.6, floorA * .77) : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
-        A2 = wv(0, y); B2 = wv(1, y);
+      if (ao || up) {
+        const y = min(up ? gc + (row + 1) * floorA : pil ? gL + 2.6 : lb ? gc + 1.8 * floorA : aoY, facadeTop); // uphill piloti edge: never above the top band (an upside-down facade quad lay on it, 0 cm)
+        // On a slope the opening ends anywhere in a storey. Plain wall reaches up past the lintel of a window it would cut.
+        const y2 = pil ? max(y, gc + floorA * (ceil((y - gc) / floorA - 1.2) + .92)) : y;
+        A2 = wv(0, y2); B2 = wv(1, y2);
         if (pil) {
           proceduralFacade |= FACADE_PILOTI;
           const pc = mul(TB[12], shade), kc = mul(c0, .86);
+          eq(W, y, y2, kc, 2, gj, gi);
           const cuts = L < 2.5 ? [L] : L > 9 ? [.8, L * .5 - .25, L * .5 + .25, L - .8, L] : [.8, L - .8, L];
           for (let c = 0, a, e = 0, j; e < 1; c++) {
             a = e; e = cuts[c] / L; j = c & 1 && [a, e].every(t => inP(...ep(t, -.8), .7)) && .8;
@@ -549,35 +557,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       } else if (inP(cx, cz, bM * .16)) box(wallB, cx, top, cz, bM * .22, 3, bM * .22, oc);
     }
 
-    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) {
-      const hv = hr(11, 13), O = [[cx, cz, bM * .16 + 1]], fr = (x, z, r) => O.every(([a, b, q]) => hypot(x - a, z - b) > q + r);
-      if (hv < .7) {
-        const [px, pz] = tv(fl(rR(cz * 17, cx * 19) * n), .45), sz = 1.2 + hv * .8, hs = sz * .5;
-        if (inP(px, pz, hs + .4) && eachPt(rect4(px, pz, hs, hs, 1, 0), (x, z) => inP(x, z, .25)) && !inR(px, pz, hs, P)) {
-          const th = .8 + hv * .4;
-          dbox(px, top, pz, sz, th, sz, TB[14][fl(hv * 97) % TB[14].length]);
-          O.push([px, pz, sz]);
-          cb(rect4(px, pz, hs, hs, -1, 0), px, pz, hs, top + th, { tank: 1 });
-        }
-      } else if (k == 2 && h >= 9) {
-        const v = fl(hv * 7) % n, [ux, uz] = EL[0], w = 3 + (hv - .7) * 3.3;
-        for (const f of AR[9]) {
-          const [qx, qz] = tv(v, f), R = rect4(qx, qz, w / 2, 1.5, ux, uz);
-          if ([w / 2, 0].every(a => [1.5, 0].every(b => eachPt(rect4(qx, qz, a, b, ux, uz), (x, z) => inP(x, z, .3) && !inB(x, z, P)))) && (!core || fr(qx, qz, 1.6))) {
-            O.push([qx, qz, 2.6]);
-            dbox(qx, top, qz, w, 2.4, 3, wc.map(c => min(1, c * 1.15)), ux, uz);
-            const D = (cz - qz) * ux > (cx - qx) * uz ? 1 : -1, vx = -uz * D, vz = ux * D, ex = qx + vx * 1.56, ez = qz + vz * 1.56;
-            wq(detB, ex - ux * .45, ez - uz * .45, ex + ux * .45, ez + uz * .45, top, top + 2, vx, vz, PALETTE[11]);
-            cb(R, qx, qz, 2.6, top + 2.4);
-            break;
-          }
-        }
-      }
-      if (hr(23, 29) < .35) {
-        const [qx, qz] = tv(fl(hr(31, 37) * n), .7);
-        if (inP(qx, qz, .8) && !inR(qx, qz, .45, P) && fr(qx, qz, .6)) dbox(qx, top, qz, .9, .65, .45, TB[15]);
-      }
-    }
+    // Water tanks, stair houses and air conditioners: public/structs/roof-gear.js
+    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) SM?.roof?.({ P, cx, cz, side: bM, n, k, h, axis: EL[0], top, wall: wc, core, hr, rnd: rR,
+      inP, nearWall: inR, inOther: inB, toward: tv, rect4, eachPt, box: dbox, solid: cb, wq, B: detB });
 
     let ridge;
     const Q = gw ? rect4((a0 + gA) * ax - wm * az, (a0 + gA) * az + wm * ax, gA + .6, gB + .6, ax, az) : P;
@@ -657,7 +639,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const st = [[e0]]; let steps = 0;
     while (st.length && ++steps < 400) {
       const cur = st.pop(), last = cur.at(-1);
-      if (last[1] === k0 && cur.length >= 2) {
+      if (last[1] === k0 && cur[1]) {
         tryRbt(cur.flatMap(e => e[0].pts.slice(0, -1)), cur.map(e => e[0]));
         if (e0[0].t) break;
         continue;
@@ -669,7 +651,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
 
   const [, TIER_H, DEFAULT_BRIDGE_H] = PROFILE, brE = {}, isLandBr = r => r.b && r.c <= 5 && r.pts.length > 1;
   for (const r of ways) if (isLandBr(r)) {
-    const exp = r.x = !!(r.f & RFLAG_EXPLICIT), tier = r.l = (r.f & RFLAG_LAYER_MASK) >>> RFLAG_LAYER_SHIFT;
+    const exp = r.x = r.f >= RFLAG_EXPLICIT, tier = r.l = r.f >> RFLAG_LAYER_SHIFT & 3;
     const dh = r.dh = exp ? tier == 3 ? 0 : TIER_H[tier] : DEFAULT_BRIDGE_H[r.c] ?? 5.8;
     if (dh) for (const p of [r.pts[0], r.pts.at(-1)]) { const e = brE[sk(p)] ||= [0, 99]; e[0]++; e[1] = min(e[1], dh); }
   }
@@ -803,10 +785,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         for (let k = 1; k <= m; k++) { const t = k / m, ang = a0 + da * t, rad = mix(r0, r1, t); P.push([rcx + Mcos(ang) * rad, rcz + Msin(ang) * rad]); }
       } else for (let k = 1; k <= m; k++) P.push(lp(a, b, k / m));
     }
-    if (P.length < 2) continue;
-    const rCol = lin(TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
-    const bz = r.u ? 2 : r.v ? 6 : 0, rFlg = r.o | bz | (r.t ? 4 : 0) | (c == 0 && !bz || r.b) * 8; // 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음)
-    const rCode = c <= 4 && w >= 5 ? clamp(round(w * 5), 10, 200) * 16 + rFlg : 0;
+    if (!P[1]) continue;
+    const rCode = c <= 4 && w >= 5 ? min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
+    const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
     const ry = r.y;
 
     if (isLandBr(r)) {
@@ -885,10 +866,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
-    } else if (isNear && c == 6 && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 2); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
+    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
-      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 2) : ribbon(s, w, ry, rCol, e);
+      for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 3) : ribbon(s, w, ry, rCol, e);
     }
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
