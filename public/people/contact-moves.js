@@ -127,6 +127,8 @@ const LIST = {
     const a = o.arg || {}, k = smooth(clamp(a.k ?? 0, 0, 1)); if (!a.L) return; const neck = o.joint('UpperArm.L')[1] - o.joint('Hips')[1];
     o.height(a.L[1] - o.arm * .97 - neck + o.arm * .80 * k); o.spine(-.10 * k); o.head(-.22 * k); both((s, q) => { o.knee(s, .30 + .20 * k + .04 * q, .85 + .25 * k); o.hand(s, { point: a[s], palm: [0, .1, 1], fingers: [-.05, 1, .1], pole: [1, -.6, -.1], hand: 'shaft', via: 'grip' }); }); o.mood({ frown: .7 * k, blink: .3 * k });
   }, .25],
+  // Seated under the closed shoulder bars of a ride
+  hold_bars: [(o) => { o.spine(-.14); o.head(.05); both((s, q) => { const S = o.joint('UpperArm.' + s); o.hand(s, { point: [.2 * q, S[1] - .13, .37], palm: [-.35, -.1, 1], fingers: [-.5, .8, .3], pole: [.9, -1, -.2], hand: 'shaft', via: 'grip' }); }); }, .3],
   // Between two bars, on straight arms (k 0) and let down (k 1)
   dip: [(o) => {
     const a = o.arg || {}, k = smooth(clamp(a.k ?? 0, 0, 1)); if (!a.L) return; const neck = o.joint('UpperArm.L')[1] - o.joint('Hips')[1];

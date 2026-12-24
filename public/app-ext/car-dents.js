@@ -96,7 +96,7 @@ export function brokenPanes(geo, list, [ax, ay, az] = [0, 0, 0]) {
   for (let i = 0; i < n; i++) {
     if (!isGlass(i)) continue;
     const x = p.getX(i) + ax, y = p.getY(i) + ay, z = p.getZ(i) + az;
-    if (front && N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0) any = seed[i] = 2;
+    if (front && N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0) any = seed[i] = 3; // 닿지 않아도 충격으로
     else if (touches(list, x, z, 0)) { press(list, x, y, z); const q = N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0 ? 2 : 1; if (out[3] > (q > 1 ? .6 : .3)) any = seed[i] = q; }
   }
   if (!any) return null;
@@ -112,8 +112,23 @@ export function brokenPanes(geo, list, [ax, ay, az] = [0, 0, 0]) {
     if (isGlass(a) && isGlass(b) && isGlass(c)) { root[find(b)] = find(a); root[find(c)] = find(a); }
   }
   const pane = new Map(); for (let i = 0; i < n; i++) if (seed[i]) pane.set(find(i), max(seed[i], pane.get(find(i)) || 0));
+  // 앞을 보는 유리라도 차의 왼쪽과 오른쪽에 걸치지 않으면 앞유리가 아니라 문 앞쪽의 작은 유리다: 닿았을 때만 옆유리처럼 깨진다
+  const spans = new Map(); for (let i = 0; i < n; i++) if (isGlass(i) && pane.has(find(i))) { const x = p.getX(i) + ax, r = find(i); spans.set(r, (spans.get(r) || 0) | (x < -.1 ? 1 : x > .1 ? 2 : 0)); }
+  for (const [r, k] of pane) if (k > 1) { if (spans.get(r) === 3) pane.set(r, 2); else if (k === 2) pane.set(r, 1); else pane.delete(r); }
+  if (!pane.size) return null;
+  seed.panes = [0, 0]; for (const k of pane.values()) seed.panes[k - 1]++; // 깨진 장 수: 옆과 뒤, 앞
   for (let i = 0; i < n; i++) seed[i] = isGlass(i) ? pane.get(find(i)) || 0 : 0;
   return seed;
+}
+
+/** 새로 깨진 유리가 있으면 그 자리(x, z)에서 소리를 낸다. geos 는 이 차의 찌그러진 형상들, quiet 면 세기만 한다(이미 깨진 차를 탈 때). 센 수는 자국 목록 list 에 남는다 */
+export function ringGlass(list, geos, x, z, quiet = false) {
+  const was = list.glass || [0, 0], now = [0, 0];
+  for (const g of geos) { const k = g?.userData.cracked; if (k) { now[0] += k[0]; now[1] += k[1]; } }
+  list.glass = now; if (quiet) return;
+  const cue = (name, gain) => globalThis.__koopSfx?.cue?.(name, gain, x, z, { own: true, rate: .95 + Math.random() * .1 }); // own: 표본이 없으면 충돌음만 난다
+  if (now[0] > was[0]) cue('glass_side', min(.7, .4 + .1 * (now[0] - was[0])));
+  if (now[1] && !was[1]) cue('glass_screen', .55);
 }
 
 /**
@@ -202,7 +217,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
       }
     }
   }
-  const g = new THREE.BufferGeometry(); g.userData.cracked = !!panes;
+  const g = new THREE.BufferGeometry(); g.userData.cracked = panes && panes.panes;
   names.forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(data[i].slice(0, n * size[i]), size[i], src[k].normalized)));
   for (const k in src) if (src[k].isInstancedBufferAttribute) g.setAttribute(k, src[k]); // 차마다 하나인 값(등, 바퀴가 돈 각)은 같은 것을 이어 쓴다
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
