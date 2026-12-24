@@ -15,7 +15,7 @@ const { hypot, min } = Math;
 
 export function createSights(scene) {
   const G = () => globalThis.__game, all = [], tr = (s, o) => { const t = o ? s.replace(/\{(\w+)\}/g, (m, k) => o[k] ?? m) : s; return globalThis.__i18n?.tr?.(t) ?? t; };
-  let dead = false, raf = 0, last = 0, asked = false, shared = null;
+  let dead = false, raf = 0, last = 0, asked = false, shared = null, at = null;
   const xz = (lat, lon) => { const o = G().manifest.origin; return [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz]; };
   const store = () => globalThis.__god?.s, quests = () => G().ensureQuests();
   const ctx = {
@@ -37,11 +37,13 @@ export function createSights(scene) {
   const near = (x, z, out) => { for (const s of all) if (s.on && s.made?.near) s.made.near(x, z, out); };
   function step(t) { raf = 0; if (dead) return; const dt = min(.1, (t - last) / 1000 || 0), P = G().st.pos; last = t; let any = false; for (const s of all) if (s.on && s.made?.tick) { any = true; try { s.made.tick(dt, P); } catch (e) { console.warn('[sights]', s.id, e); s.made.tick = null; } } if (any) raf = requestAnimationFrame(step); }
   const look = setInterval(() => {
-    const g = G(), P = g?.st?.pos; if (!P || !g.manifest?.origin || !g.streamer) return;
+    const g = G(), P = g?.st?.pos; if (!P || !g.manifest?.origin || !g.streamer) return; at ||= new g.THREE.Vector3();
     for (const s of all) {
       if (s.x == null) [s.x, s.z] = xz(s.lat, s.lon);
       const d = hypot(s.x - P.x, s.z - P.z); if (d < s.R) { if (!s.on) s.on = true; make(s); } else if (s.on && d > s.R + 40) { s.on = false; s.made?.leave?.(); }
     }
+    // a shadow of its own is one more draw: only what stands within 60 m of the player casts one
+    for (const o of scene.children) if (o.isMesh && o.name.startsWith('sight-')) { const b = o.geometry.boundingSphere; if (!b) continue; const c = o.localToWorld(at.copy(b.center)); o.castShadow = (o.userData.shade ??= o.castShadow) && hypot(c.x - P.x, c.z - P.z) - min(b.radius, 40) < 60; }
     if (!asked && g.interact?.register && all.some(s => s.on)) { asked = true; g.interact.register({ near }); }
     if (!raf && all.some(s => s.on && s.made?.tick)) { last = performance.now(); raf = requestAnimationFrame(step); }
   }, 500);
