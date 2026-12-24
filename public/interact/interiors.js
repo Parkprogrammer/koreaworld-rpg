@@ -3,12 +3,16 @@
 import * as shopHours from '../lib/shop-hours.js';
 import { keeps } from './room-kit.js';
 import { conv } from './rooms/conv.js';
+import { bakery } from './rooms/bakery.js';
+import { flower } from './rooms/flower.js';
+import { book } from './rooms/book.js';
+import { pharm } from './rooms/pharm.js';
 // 가게 실내는 레이어 5만 그린다. 카페와 식당의 정적 가구는 입장 후에만 받아 간이 모형을 교체한다.
 // 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 식당과 카페의 간접광만 미리 구웠고 글자는 캔버스로 그립니다.
 export const LAYER = 5;
 
 // Rooms built with room-kit.js, one file each. The others are still lists of simple parts below.
-const ROOMS = { conv };
+const ROOMS = { conv, bakery, flower, book, pharm };
 
 // 상차림은 실제 가게 실측이 아닌 주문별 예시. 건물 밖에서는 로드하지 않는다.
 // pack당 메시 3개, 메뉴당 한 메시. 일반 접시로 그리던 손님 한 명당 280삼각형 이내.
@@ -2000,7 +2004,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (glowC.length) inst(new THREE.CylinderGeometry(1, 1, 1, 16), gMat, glowC, 1); // 전구, 매입등, 불판 불
   if (!opt.low) for (const [x, y, z, col, it, ds] of lights) { const L = new THREE.PointLight(col, it, ds, 2); L.position.set(x, y, z); L.layers.set(LAYER); g.add(L); } // 실내 장면에만 있는 조명
   inst(new THREE.CylinderGeometry(1, 1, 1, 14), mat, cyl, 1);
-  if (pastry || blooms || laundry) {
+  if (!built && (pastry || blooms || laundry)) {
     const stock = laundry ? laundry.mesh() : blooms ? cutFlowers(THREE, blooms, opt.low) : bakedGoods(THREE, pastry, opt.low);
     const goods = new THREE.Mesh(stock, SH.plate);
     goods.layers.set(LAYER);
@@ -2019,7 +2023,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   else { x2.fillStyle = c2; x2.fillRect(0, 118, 1024, 10); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const sw = kind === 'kara' ? 3.6 : big ? 3.2 : pastry ? 3.6 : rest ? 2.9 : W - 1, sh = big ? sw / 2 : sw / 8;
-  const signGeo = rx ? pharmacySigns(THREE, x2, rx) : jackets ? bookSigns(THREE, x2, jackets, '#fff2d6', bookStyle, H) : new THREE.PlaneGeometry(sw, sh);
+  const signGeo = rx && !built ? pharmacySigns(THREE, x2, rx) : jackets ? bookSigns(THREE, x2, jackets, '#fff2d6', bookStyle, H) : new THREE.PlaneGeometry(sw, sh);
   const sign = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   // 간판,화면은 안쪽 벽 위(노래방은 반주기 위 큰 화면)
   if (kind === 'kara') sign.position.set(0, 1.75, -Dp / 2 + 0.07);

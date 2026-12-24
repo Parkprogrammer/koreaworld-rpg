@@ -28,7 +28,7 @@ export function tillOf(room) {
   if (!room.counter?.length) return null;
   const [x, z] = room.counter, staff = (room.cast || []).filter(c => c.role === 'staff'), clerk = staff.sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z))[0];
   const f = faceOf(room, x, z), yaw = f ? f.yaw : clerk ? atan2(clerk.x - x, clerk.z - z) : PI, n = [sin(yaw), cos(yaw)], r = [-cos(yaw), sin(yaw)], high = room.till?.y > 1.12, y = high ? TOP : room.till?.y ?? TOP; // a till given at the height of its screen
-  const t0 = f ? f.d : .5, deep = f ? (n[0] ? f.box[2] - f.box[0] : f.box[3] - f.box[1]) : .7, at = (side, on = .2) => [x + n[0] * (t0 + on) + r[0] * side, z + n[1] * (t0 + on) + r[1] * side];
+  const t0 = f ? f.d : .5, deep = f ? (abs(n[0]) > .5 ? f.box[2] - f.box[0] : f.box[3] - f.box[1]) : .7, at = (side, on = .2) => [x + n[0] * (t0 + on) + r[0] * side, z + n[1] * (t0 + on) + r[1] * side];
   // the display stands on the open side of the room, where the camera looks from; goods come in on the other one
   const T = room.till, left = T ? (T.x - x) * r[0] + (T.z - z) * r[1] < 0 : x * r[0] + z * r[1] > 0, k = left ? 1 : -1, screen = T ? [T.x, T.z] : at(left ? -.40 : .40, .13);
   // behind the counter, across from the customer, if there is room to stand
