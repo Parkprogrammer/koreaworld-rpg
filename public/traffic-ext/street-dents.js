@@ -5,7 +5,7 @@
 // 자리가 없으면 화면 밖이나 40 m 밖의 차부터 원래 묶음으로 돌아가고, 모두 가까이 보이면 새 차가 찌그러지지 않는다(단순화). 눈앞에서 저절로 펴지지는 않는다.
 // 이륜차는 찌그러뜨리지 않는다.
 // 사람이 내리고 타는 거리 차의 문도 여기서 연다. 문짝만 움직이도록 그 차를 같은 방식으로 따로 그리고, 다 닫히면 원래 묶음으로 돌려보낸다.
-import { V0, addDent, dented, paintedWheels, seat } from '../app-ext/car-dents.js';
+import { V0, addDent, dented, paintedWheels, ringGlass, seat } from '../app-ext/car-dents.js';
 
 export const OWN = 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -120,6 +120,7 @@ export function createStreetDents(THREE, specs) {
     if (list.length) { seat(list, base.attributes.position, r.spec); g = dented(THREE, base, list, [0, 0, 0], paintedWheels(base), { high: r.spec.height > 2.2, scuff: false, fine: .2 }); }
     if (r.doors.size) g = split(r, g || base);
     if (!g) return;
+    ringGlass(r.list, [g], r.ag.motion[4], r.ag.motion[6]);
     // 차마다 하나인 값은 이 차 한 대 몫만 가진다
     for (const k in g.attributes) { const a = g.attributes[k]; if (a.isInstancedBufferAttribute) g.setAttribute(k, new a.constructor(new a.array.constructor(a.itemSize), a.itemSize, a.normalized)); }
     g.busRows = base.busRows; g.cabOf = base.cabOf || base;
