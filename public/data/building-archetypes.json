@@ -657,7 +657,7 @@
     }
   },
   "activation": {
-    "additional": 64716,
+    "additional": 64715,
     "shrunk": 89815,
     "additionalPercentagePoints": 9.83,
     "combined": 169609,
@@ -4353,7 +4353,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 17485,
+      "activatedAdditional": 17484,
       "estimatedAdditional": 37467,
       "estimatedAdditionalPercentOfAll": 5.69,
       "estimatedAdditionalPercentOfResidual": 9.78
