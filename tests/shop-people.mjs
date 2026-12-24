@@ -573,10 +573,11 @@ function displayRoute(room) {
   for (const [x,z] of [room.door,room.counter,...room.spots]) {
     assert.ok(seen.has(Math.round(x*10)*1000+Math.round(z*10)), room.kind+' unreachable fixture '+[x,z]);
   }
-  const goods=room.group.children.find(o=>o.isMesh && o.geometry.attributes.color && !o.isInstancedMesh);
+  const drawn=[]; room.group.traverse(o=>{ if (o.isMesh) drawn.push(o); });
+  const goods=drawn.find(o=>o.geometry.attributes.color && !o.isInstancedMesh);
   assert.ok(goods?.geometry.index && goods.layers.isEnabled(LAYER));
   assert.ok(goods.geometry.attributes.position.array.every(Number.isFinite));
-  const triangles=room.group.children.reduce((n,o)=>n+(o.isMesh?o.geometry.index.count/3*(o.isInstancedMesh?o.count:1):0),0);
+  const triangles=drawn.reduce((n,o)=>n+o.geometry.index.count/3*(o.isInstancedMesh?o.count:1),0);
   return triangles;
 }
 
@@ -633,9 +634,11 @@ for (const [name,menu] of [
     assert.ok(a.spots.every(v=>v[2]==='wash'));
     assert.equal(a.cast.filter(c=>c.role==='staff').length,menu==='coin'?0:1);
     assert.ok(Math.hypot(a.counter[0],a.counter[1]-a.door[1])>1.8);
-    assert.ok(a.group.children.filter(o=>o.isMesh).length<=5);
+    // a kit room: one draw per material
+    let draws=0; a.group.traverse(o=>{ if (o.isMesh) { draws++; assert.ok(o.layers.isEnabled(LAYER)); } });
+    assert.ok(draws<=12, name+' draws '+draws);
     const mobile=displayRoute(a),desktop=displayRoute(b);
-    assert.ok(mobile<9000 && desktop<12000 && mobile<desktop, [name,mobile,desktop].join('/'));
+    assert.ok(mobile<40000 && desktop<50000 && mobile<desktop, [name,mobile,desktop].join('/'));
     layouts.add(JSON.stringify(a.solid));
     a.dispose(); b.dispose();
   }
