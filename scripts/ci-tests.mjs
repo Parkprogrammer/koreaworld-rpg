@@ -322,7 +322,7 @@ const owners = [
   [/^public\/airports\//, ['domestic-airports', 'aircraft-models', 'search']],
   [/^public\/props-ext\/station-halls\.(?:js|json)$/, ['station-hall-recovery', 'regional-station-halls-ground', 'regional-station-halls']],
   [/^public\/props\/(?:block-yards|hanok-lanes|ktx-forecourts|open-lamps|sea-walls|shop-fronts|station-plazas|station-skins|town-fronts)\.js$/, ['street-prop-stream']],
-  [/^public\/(?:props\/(?:gyeongju-sites(?:-data)?|tumuli-look|heritage-sites|heritage-data)|props-ext\/plaza-season)\.js$/, ['gyeongju-sites', 'regional-gyeongju-heritage']],
+  [/^public\/(?:props\/(?:gyeongju-sites(?:-data)?|hanok-signs|tumuli-look|heritage-sites|heritage-data)|props-ext\/plaza-season)\.js$/, ['gyeongju-sites', 'regional-gyeongju-heritage']],
   [/^scripts\/(?:gen-bulguksa-court|lib\/bulguksa-terrace)\.mjs$/, ['bulguksa-court']],
   [/^(?:public\/props\/hanok-lanes\.js|src\/(?:landmarks\/index|street-props-bundle)\.js|tests\/helpers\/packed-hanok\.mjs|scripts\/pack-chunks-v2\.mjs)$/, ['regional-hanok-lanes-jeonju', 'regional-gyeongju-heritage']],
   [/^(?:(?:src\/props|public\/app-ext)\/guide-signs|public\/props-ext\/(?:station-halls|sign-extras))\.js$/, ['regional-station-halls-v77', 'props-ext-three-ns']],

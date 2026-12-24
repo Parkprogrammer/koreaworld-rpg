@@ -35,5 +35,9 @@ assert.ok(POND.rings.length === 3 && POND.rings.every(R => area(R) > 0) && WALL.
   assert.ok(m.live.get('wolji').mesh.material.userData.U.uGl.value > 1, 'lamps follow the street lights');
   assert.ok(scene.children.length - 1 <= 3); run(190000, 192000); assert.ok(m.live.size === 0 && extra.length === 0);
   run(POND.o[0], POND.o[1]); m.dispose(); assert.ok(scene.children.length === 1 && extra.length === 0); }
-for (const f of ['gyeongju-sites.js', 'gyeongju-sites-data.js', 'tumuli-look.js']) assert.ok(!/[\u2014\u2013\u00b7]/.test(fs.readFileSync('public/props/' + f, 'utf8')), f);
+{ const { boards, WORDS, COLS, ROWS } = await import('../public/props/hanok-signs.js');
+  const B = boards([{ x: 5, y: 3, z: 7, s: [.06, .5, 2.2] }, { x: 5, y: 3, z: 7, s: [.06, .5, 2.2], sg: 1, g: .4, nx: 0, nz: 1 }]);
+  assert.ok(B.length === 2 && B[0].z > 7 && B[0].cell % COLS === 1 && B.every(b => b.cell < COLS * ROWS) && B[1].z > 7.5 && B[1].y < 1, 'a plaque and a leaning board per front');
+  assert.ok(WORDS.length === COLS && WORDS.every(w => w.length === ROWS && new Set(w).size === ROWS)); }
+for (const f of ['hanok-signs.js', 'gyeongju-sites.js', 'gyeongju-sites-data.js', 'tumuli-look.js']) assert.ok(!/[\u2014\u2013\u00b7]/.test(fs.readFileSync('public/props/' + f, 'utf8')), f);
 console.log('[PASS] gyeongju-sites', JSON.stringify(tris));

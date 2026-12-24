@@ -226,7 +226,7 @@ export function make(L) {
         const nb = Mmax(2, Mround((w - 0.4) / 0.55));
         for (let j = 1; j < nb; j++) bx(-(w - 0.4) / 2 + (w - 0.4) * j / nb, 0.11, g + 1.35, [0.04, 1.9, 0.04], TIMBER);
         for (const y of [0.9, 1.8]) bx(0, 0.11, g + y, [0.04, 0.04, w - 0.4], TIMBER);
-        bx(0, 0.28, g + 2.6, [0.06, 0.34, Mmin(1.6, w - 0.8)], SIGNC);
+        bx(0, 0.28, g + 2.62, [0.06, 0.5, Mmin(2.2, w - 0.8)], SIGNC); Object.assign(out[out.length - 1], { sg: kind, g, nx, nz }); // 글씨는 hanok-signs.js
         { const sd = hash(Mround(cx * 3), Mround(cz * 3)) < 0.5 ? -1 : 1, a = sd * (w / 2 - 0.1); bx(a, 0.3, g + 2.35, [0.5, 0.05, 0.05], TIMBER); const [x, z] = at(a, 0.5); lantern(x, z, yaw, g, g + 2.1); }
       }
     }
@@ -308,7 +308,7 @@ export function make(L) {
     heads.name = 'hanok-lanterns'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
     const pg = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2);
     pg.deleteAttribute('uv'); pg.deleteAttribute('normal');
-    let pools = null, src = null, lit = [], dirty = false;
+    let pools = null, src = null, lit = [], dirty = false, signs = null, fronts = [], signsWait = false, gone = false;
     const glow = () => src?.material?.uniforms?.uGlow?.value || 0;
     const fill = () => {
       heads.count = 0;
@@ -347,7 +347,11 @@ export function make(L) {
       },
       // 등롱 머리(lh)는 상자 메시에선 0 크기(자리만 차지), 밤 층이 그림
       write: (it, i, m) => { QQ.setFromAxisAngle(UP, it.yaw); if (it.p) QQ.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), QQ, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
-      onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
+      onRebuild: placed => {
+        lit = placed.filter(it => it.lh); dirty = true;
+        fronts = placed.filter(it => it.sg !== undefined);
+        if (signs) signs.set(fronts); else if (fronts.length && !signsWait && typeof document < 'u') { signsWait = true; import('./hanok-signs.js').then(m => { if (!gone) (signs = m.create(o, THREE)).set(fronts); }, () => {}).finally(() => { signsWait = false; }); }
+      },
     });
     // 메시 이름(gpu-a 촬영,__game 장면 검색용)
     inner.mesh.name = 'hanok-lanes';
@@ -361,11 +365,11 @@ export function make(L) {
         }
         const gl = glow();
         if (dirty && gl > 0.01) fill();
-        hm.emissiveIntensity = GLOW * gl;
+        hm.emissiveIntensity = GLOW * gl; signs?.glow(gl);
         heads.visible = heads.count > 0 && gl > 0.01;
         if (pools) pools.visible = pools.count > 0 && gl > 0.01;
       },
-      dispose() { inner.dispose(); her.dispose(); old.dispose(); jw?.dispose(); jw = null; scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
+      dispose() { gone = true; signs?.dispose(); signs = null; inner.dispose(); her.dispose(); old.dispose(); jw?.dispose(); jw = null; scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
   return { QUARTERS, HERO_QUARTERS, GYEONGJU_HERO_QUARTERS, quartersOf, heroesOf, placeSteps, place: o => run(placeSteps(o)), create };
