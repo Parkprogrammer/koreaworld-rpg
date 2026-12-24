@@ -53,7 +53,7 @@ import { midTreeGeometry } from './tree-distance.js';
 import { treeInstances, treePacker } from './tree-shadows.js';
 import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
-import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
+import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_PINE, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -1815,6 +1815,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]);
     s.uniforms.uSnowL = SG_U.uSnowL;
     snowLineTrees(s);
+    if (!bl) s.fragmentShader = s.fragmentShader.replace(...SNOW_PINE);
   };
   SWAY_U.uChShare.value = CHERRY_SHARE;
   const lampV = s => { s.uniforms.uLamp = treeLamps; s.uniforms.uTreeNear = treeNear; s.vertexShader = pFrag(s.vertexShader, SH?.misc?.lamp?.[0]); s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.lamp?.[1]); };
@@ -1870,7 +1871,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // UV zero marks the trunk. Keep it opaque and independent of
     // the leaf atlas, season tint, blossom and autumn colour.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
-      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb,1.);\n' + (farBare ? 'diffuseColor.a=clamp((diffuseColor.a-.03)*3.6,0.,.75);if(diffuseColor.a<=uTwigCut*1.25)discard;' : '#include <alphatest_fragment>'));
+      'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb*(1.-.45*min(1.,1.5*uSnow)),1.);\n' + (farBare ? 'diffuseColor.a=clamp((diffuseColor.a-.03)*3.6,0.,.75);if(diffuseColor.a<=uTwigCut*1.25)discard;' : '#include <alphatest_fragment>'));
     // The canopy colours are those of leaves. Bare twigs seen from afar are a thin grey-brown haze, not a black clump.
     if (farBare) { s.uniforms.uTwigCut = cityLight.uTwigCut; s.fragmentShader = 'uniform float uTwigCut;\n' + s.fragmentShader; }
     if (szn.k === 'bare') s.fragmentShader = s.fragmentShader.replace(SNOW_F, 'if(vMapUv.y>0.)diffuseColor.rgb=vec3(.105,.085,.07)*(.75+vColor.g*1.6);' + SNOW_F);
