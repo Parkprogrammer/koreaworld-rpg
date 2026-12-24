@@ -124,9 +124,11 @@ export class GameRenderer extends WebGPURenderer {
   }
   // Pools of cars and people wait with no copy in them. The first draw still builds the shader.
   _renderObjectDirect(object, ...rest) {
-    if (object.isInstancedMesh && object.count === 0) { if (this.empty.has(object)) return; this.empty.add(object); }
-    if (this.builds?.waits(object, ...rest)) return;
-    super._renderObjectDirect(object, ...rest);
+    const none = object.isInstancedMesh && object.count === 0, { builds } = this;
+    if (none && this.empty.has(object) || builds?.waits(object, ...rest)) return;
+    if (none) this.empty.add(object);
+    if (!builds?.begin(rest[1])) return super._renderObjectDirect(object, ...rest);
+    try { super._renderObjectDirect(object, ...rest); } finally { builds.end(rest[0]); }
   }
   get compile() { return () => new Set(); }
   get targetState() { return [this.getRenderTarget(), this.getActiveCubeFace(), this.getActiveMipmapLevel(), this.getMRT()]; }
