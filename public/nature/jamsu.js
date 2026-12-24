@@ -22,9 +22,9 @@ export const kindOf = i => (i < 3 ? 'empty' : KINDS[(i * 7 + 1) % KINDS.length])
 const SITES = [...Array.from({ length: BAYS }, (_, i) => { const s = FIRST + BAY * (i + .5), [x, z] = at(s); return { k: 'bay' + i, i, s, x, z, r: 19 }; }), ...[SOUTH, NORTH].map((s, i) => { const [x, z] = at(s); return { k: i ? 'north' : 'south', s, e: i ? 1 : -1, x, z, r: 13 }; })];
 export const sites = (_, x, z, r) => (hypot(x - 1620, z - 5735) > 700 + r ? [] : SITES.filter(s => hypot(s.x - x, s.z - z) - s.r < r));
 
-const TUBES = [-10, 0, 10], TUBE = -4.4, slopedAt = s => s < 306 + BAY || s > 1069 - BAY / 2;
+const TUBES = [-10, 0, 10], TUBE = -4.4, ARM = -5.9, TOWER = -10.4, slopedAt = s => s < 306 + BAY || s > 1069 - BAY / 2;
 /** light of the tubes on the deck, people and barriers, rows for streetlights.areaFronts (../app-ext/street-glow.js): a reach of 1.9 hangs the light 4.6 m up. ESTIMATE: its strength, no lighting plan of the works was found */
-export const lightRows = () => SITES.filter(q => q.i !== undefined && !slopedAt(q.s)).flatMap(q => TUBES.map(u => { const [x, z] = at(q.s + u, TUBE); return [x, z, levelAt(q.s + u) + 2.9, '', 0, 0, 0, 1, 2.2, 1.9, true]; }));
+export const lightRows = () => [...SITES.filter(q => q.i !== undefined).flatMap(q => (slopedAt(q.s) ? [[q.s, ARM, 3, 3.4]] : TUBES.map(u => [q.s + u, TUBE, 2.2, 1.9]))), [SOUTH - .4, TOWER, 2, 2.4], [NORTH + .4, TOWER, 2, 2.4]].map(([s, l, k, wide]) => { const [x, z] = at(s, l); return [x, z, levelAt(s) + 2.9, '', 0, 0, 0, 1, k, wide, true]; });
 
 // solid box on the deck, half sizes a along the bridge and b across it
 const block = (out, s, l, a, b, top) => { if (!out.coll) return; const P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => at(s + u, l + v)), X = P.map(p => p[0]), Z = P.map(p => p[1]); out.coll.push({ pts: new Float32Array(P.flat()), x0: min(...X), z0: min(...Z), x1: max(...X), z1: max(...Z), low: levelAt(s) - .3, top }); };
@@ -59,6 +59,7 @@ function* bay(q, out) {
   // white line between walkers and bicycles, light tubes under the upper deck over their half
   if (q.s > SOUTH + 16 && q.s < NORTH - 16) { const h = [-1, 1].map(e => levelAt(q.s + e * BAY / 2) - y + .02), b = BAY / 2; N.mark(1).quad([-b, h[0], -2.28], [b, h[1], -2.28], [b, h[1], -2.4], [-b, h[0], -2.4], WHITE).mark(); }
   if (!sloped) for (const u of TUBES) { F.box(u, 4.62, TUBE, 1.5, .09, .16, DARK); for (const e of [-.6, .6]) N.bar([u + e, 4.7, TUBE], [u + e, 6.3, TUBE], .015, .015, 3, STEEL); F.mark(0, 1); F.box(u, 4.56, TUBE, 1.4, .06, .12, [1, .95, .84], { bottom: true }); F.mark(); }
+  else { F.bar([0, 4.5, -7.3], [0, 4.72, ARM], .04, .035, 5, STEEL); F.box(0, 4.66, ARM, .62, .1, .3, DARK); F.mark(0, 1); F.box(0, 4.62, ARM, .54, .04, .24, [1, .95, .84], { bottom: true }); F.mark(); } // on the ramps a lamp on the column
   yield; const kind = sloped ? 'empty' : kindOf(q.i); goods[kind](F, N, q.i, out); for (const [u, l, a, b] of SOLID[kind]) block(out, q.s + u, l, a, b, y + 1.4);
 }
 /** boards of an end: middle l, half width, height, lines from the top, colours */
@@ -67,6 +68,8 @@ function* end(q, out) { // e: 1 looks north, -1 looks south
   const [x, z] = at(q.s), y = levelAt(q.s), F = out.far.at(x, y, z, YAW), N = out.near.at(x, y, z, YAW); let i = 0;
   for (let l = -HALF + UNIT / 2 + .1; l < HALF; l += UNIT) { i++; if (l + UNIT / 2 > GATE[0] && l - UNIT / 2 < GATE[1]) continue; barrier(F, N, 0, 0, l, i, PI / 2); block(out, q.s, l, .28, UNIT / 2, y + 1.05); if (i % 2) lamp(N, 0, 1.04, l); }
   for (const l of [GATE[0] + 1.6, GATE[0] + 3.2]) { F.bar([0, -.1, l], [0, .82, l], .05, .05, 7, ORANGE, 1); N.bar([0, .5, l], [0, .62, l], .054, .054, 7, WHITE); out.solid(...at(q.s, l), .06, y + .8); } // posts that keep cars out
+  // work light on a stand beside the boards, turned to the opening
+  { const o = q.e * .4; for (const a of [0, 2.1, 4.2]) N.bar([o, 1, TOWER], [o + cos(a) * .55, 0, TOWER + sin(a) * .55], .025, .025, 4, YELLOW); F.bar([o, .9, TOWER], [o, 4.3, TOWER], .035, .03, 5, STEEL); F.box(o, 4.3, TOWER + .12, .7, .34, .12, DARK); F.mark(0, 1); F.box(o, 4.34, TOWER + .2, .6, .26, .05, [1, .97, .9]); F.mark(); out.solid(...at(q.s + o, TOWER), .3, y + 4); }
   yield;
   for (const g of SIGNS) {
     const o = q.e * .75, w = g.w, y0 = 1.15; for (const e of [-1, 1]) { F.bar([o, -.1, g.l + e * (w - .3)], [o, y0 + g.h, g.l + e * (w - .3)], .045, .045, 6, STEEL); N.box(o, 0, g.l + e * (w - .3), .9, .08, .3, DARK); }
