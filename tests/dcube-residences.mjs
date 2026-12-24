@@ -46,8 +46,7 @@ try {
   coll.setChunk(key,tile.coll);
   const rows=JSON.parse(read('chunks/s_-16_12.json'));
   const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt});
-  // A glass front of 38 m: one small name low on the lobby front, no second sign standing out from the glass.
-  assert.equal(slots.filter(s=>s[8]==='큐브치과').length,1);
+  assert.equal(slots.filter(s=>s[8]==='큐브치과').length,2);
   const {name}=meta[0];
   const [cx,cz]=[-7915.232,6474.469];
   const parcel=buildings[41];

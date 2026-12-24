@@ -315,8 +315,8 @@ function nearLobbyEdge(x, z, pts) {
 }
 
 // A curtain wall of six storeys or more without a painted shop front (the worker gives windowed walls a row count, fl).
-// Modelled buildings (fittedRoof) have fronts of their own, on which boards are measured.
-const officeGlass = f => !f[12] && !f[11].fittedRoof && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20;
+// ctx.plain(building) is false where a modelled building stands, whose boards are measured on the model. Without it the rule is off.
+const glassRule = plain => f => plain && !f[12] && !f[11].fittedRoof && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20 && plain(f[11]);
 
 // Search a 4 m cell once, preserving the input order for equal-distance faces.
 function* nearbyBuildings(real, grid) {
@@ -503,6 +503,7 @@ export function* planSignsGen(shops, ctx) {
     const k = Mmax(Math.ceil((f[3] + h * .5 + .05 - g) / step), Mrd((f[3] + 2.35 + h * .5 - g) / step)) + fl - 2;
     return k < rows ? g + k * step + h * .5 : 0;
   };
+  const officeGlass = glassRule(ctx.plain);
   const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact) => {
     // Nobody hangs a shop board on the glass of an office tower. A tenant inside has its name low on the lobby front (estimate).
     const office = !storeys && officeGlass(f);
@@ -657,7 +658,7 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open);
-  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed);
+  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass);
 }
 
 function bladeBottom(f, y, h) {
@@ -667,7 +668,7 @@ function bladeBottom(f, y, h) {
   return y < top && y + h > bottom ? top : y;
 }
 
-function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
+function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
