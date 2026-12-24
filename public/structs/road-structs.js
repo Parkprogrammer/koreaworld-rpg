@@ -1,4 +1,5 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
+import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
 import {wolyeongji} from './wolyeongji.js';
@@ -11,8 +12,10 @@ import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
+import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
+import * as steelwork from './footbridge-detail.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
@@ -490,6 +493,7 @@ export function mk(I, b, h) {
   f.fit=(buildings,veto)=>{
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);
+    clearPavilions(buildings,veto);
   };
   f.airTree=airTree;
   f.outside = outside; f.sw = strip; f.zx = zebra; f.deck = deckPaint;
@@ -505,6 +509,7 @@ export function mk(I, b, h) {
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
+    if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
@@ -1401,12 +1406,16 @@ function build(items, ch, [B, ways]) {
       }
     }
   };
-  const rails = (P, Y, hw, h, opening = 0, gap = 0, tail = 0) => {
+  // Footbridge railings (public/structs/footbridge-detail.js): open bars to see, the same closed walls as ever to walk into
+  const K = near && steelwork.kit(B, { along, plen }), wall = near && steelwork.shells(B), web = near && steelwork.shells(B, 1);
+  const rails = (P, Y, hw, h, paint, opening = 0, gap = 0, tail = 0, stair) => {
     for (const s of [1, -1]) {
       const a = s > 0 ? hw - .08 : -hw, b = s > 0 ? hw : .08 - hw;
       const skip = s === opening || !opening ? gap : 0;
       const end = s === opening && tail ? -tail : undefined;
-      ext(skip || end ? P.slice(skip,end) : P, skip || end ? Y.slice(skip,end) : Y, [[a, 0], [a, h], [b, h], [b, 0]], rail);
+      const p = P.slice(skip,end), y = Y.slice(skip,end);
+      extrude(wall, p, y, [[a, 0], [a, h], [b, h], [b, 0]], rail);
+      if (plen(p) > .3) K.railing(p, y, s, hw - .05, stair ? steelwork.STAIR_H : steelwork.RAIL_H, paint[1], stair ? .2 : .13, stair && .86);
     }
   };
 
@@ -1474,9 +1483,11 @@ function build(items, ch, [B, ways]) {
             const e = min(Q.length, i + 1), q = Q.slice(a, e), h = H.slice(a, e), g = G.slice(a, e);
             if (q.length > 1) {
               out.push({ c: 7, w, b: true, pts: q, ys: h });
-              ext(q, h, [[-hw, 0], [hw, 0]], WD);
-              ext(q, h, [[hw, -.02], [hw, -.2], [-hw, -.2], [-hw, -.02]], WD2);
-              for (const sd of [1, -1]) { const o = (hw - .05) * sd; ext(q, h, sd > 0 ? [[o - .04, 1], [o - .04, 1.08], [o + .04, 1.08]] : [[o + .04, 1.08], [o - .04, 1.08], [o - .04, 1]], WD2); }
+              // a floor steeper than 19 % lies 11 cm lower: the treads of public/nature/hill-walks.js cross the walked slope half a step up and down
+              const st = i => abs(h[i + 1] - h[i]) > .19 * hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1]), dn = -.11;
+              for (let i = 0, j; i + 1 < q.length; i = j) { for (j = i + 1; j + 1 < q.length && st(j) === st(i); j++); const o = st(i) ? dn : 0; ext(q.slice(i, j + 1), h.slice(i, j + 1), [[-hw, o], [hw, o]], WD); }
+              ext(q, h, [[hw, 0], [hw, -.2], [-hw, -.2], [-hw, 0]], WD2);
+              for (const o of [hw - .05, .05 - hw]) ext(q, h, [[o - .04, 1], [o - .04, 1.08], [o + .04, 1.08], [o + .04, 1]], WD2); // top and both sides: seen from the deck and from the slope beside it
               for (let k = 0; k < q.length; k += 2) {
                 const [ux, uz] = dir(q[max(0, k - 1)], q[min(q.length - 1, k + 1)]);
                 for (const sd of [1, -1]) box(B, q[k][0] - uz * (hw - .05) * sd, g[k] - .2, q[k][1] + ux * (hw - .05) * sd, .09, h[k] - g[k] + 1.25, .09, WD2, ux, uz, -1);
@@ -1595,6 +1606,8 @@ function build(items, ch, [B, ways]) {
     }
     if (!near || !inCh(P[0])) continue;
     const [Q, H] = dense(P, Y, t ? .5 : 1.2);
+    // A flight wears the paint of the deck it leaves
+    const over = t ? mine.find(d => !d.t && [d.P[0], d.P.at(-1)].some(p => hypot(p[0] - P[0][0], p[1] - P[0][1]) < .5)) : it, paint = steelwork.paintOf((over || it).P[0]);
     out.push({ c: 7, w, b: true, pts: Q, ys: H });
     // Nodeul 3F branches (scripts/nodeul-footbridge.mjs). At the two T
     // junctions open the south rail for the existing ground stairs.
@@ -1603,9 +1616,10 @@ function build(items, ch, [B, ways]) {
     if (t == 0) {
       // 육교 상판: 노면, 강재 거더, 난간, 기둥
       ext(Q, H, [[-hw, 0], [hw, 0]], TB[6]); // 보행 노면(윗면)
-      ext(Q, H, [[hw, -.02], [hw, -1], [-hw, -1], [-hw, -.02]], steel);
-      if (west) rails(Q, H, hw, 1.3, -1, 3);
-      else rails(Q, H, hw, 1.3, 1, 0, joint ? 1 : 0);
+      extrude(web, Q, H, [[hw, -.02], [hw, -1], [-hw, -1], [-hw, -.02]], steel);
+      steelwork.deck(B, K, Q, H, hw, paint[0], { along, plen });
+      if (west) rails(Q, H, hw, 1.3, paint, -1, 3);
+      else rails(Q, H, hw, 1.3, paint, 1, 0, joint ? 1 : 0);
       const L = plen(Q), n = max(1, ceil((L - 1.6) / 24));
       for (let k = 0; k <= n; k++) {
         const [x, z, y, ux, uz] = along(Q, H, .8 + (L - 1.6) * k / n), g = ht(x, z);
@@ -1617,12 +1631,14 @@ function build(items, ch, [B, ways]) {
           const cap = hw * abs(ux*b.ux + uz*b.uz) + .8;
           return s >= b.sA && s <= b.sB && abs(dz * b.ux - dx * b.uz - (b.off?.[Math.round(s)] || 0)) < b.w * .5 + cap;
         })) continue;
-        box(B, x, y - 1.45, z, .8, .45, w, steel, ux, uz, -1);
-        for (const o of w >= 3.4 ? [-hw + .4, hw - .4] : [0]) box(B, x - uz * o, g - .3, z + ux * o, .55, y - 1.15 - g, .55, steel, ux, uz, -1);
+        const legs = w >= 3.4 ? [-hw + .4, hw - .4] : [0];
+        box(web, x, y - 1.45, z, .8, .45, w, steel, ux, uz, -1);
+        for (const o of legs) box(wall, x - uz * o, g - .3, z + ux * o, .55, y - 1.15 - g, .55, steel, ux, uz, -1);
+        steelwork.pier(B, K, [x, z, y, ux, uz], g, hw, legs, paint[0], prism, k === 0 || k === n);
       }
     } else {
       // 계단: 경사 받침보 + 디딤판(30 cm) + 난간
-      ext(Q, H.map(y => y - .12), [[hw, 0], [hw, -.4], [-hw, -.4], [-hw, 0]], steel);
+      steelwork.flight(B, K, Q, H, w, ht, paint[0], { along, plen }, !joint);
       const L = plen(Q);
       let tread = .15;
       if (joint) {
@@ -1636,21 +1652,17 @@ function build(items, ch, [B, ways]) {
         slab.push([x - dx*.2, z - dz*.2], [x - dx*.12, z - dz*.12]);
         ext(slab, slab.map(() => H[0] + .02), [[-hw,-.14],[-hw,0],[hw,0],[hw,-.14]], conc);
       }
-      for (let s = tread; s < L; s += .3) {
-        const [x, z, y, ux, uz] = along(Q, H, s);
-        if (joint || y - ht(x, z) > .1) {
-          let overlap = 0;
-          if (joint) {
-            // 다음 단과 방향이 달라질 때 양쪽 바깥 모서리까지 이어 준다.
-            const [, , , dx, dz] = along(Q,H,s+.3);
-            overlap = hw * abs(ux*dz - uz*dx);
-          }
-          box(B, x + ux*overlap/2, y - .2, z + uz*overlap/2, .32 + overlap, .22, w, conc, ux, uz, -1);
-        }
+      for (let s = tread; joint && s < L; s += .3) {
+        // 다음 단과 방향이 달라질 때 양쪽 바깥 모서리까지 이어 준다.
+        const [x, z, y, ux, uz] = along(Q, H, s), [, , , dx, dz] = along(Q, H, s + .3), overlap = hw * abs(ux*dz - uz*dx);
+        box(B, x + ux*overlap/2, y - .2, z + uz*overlap/2, .32 + overlap, .22, w, conc, ux, uz, -1);
       }
-      rails(Q, H, hw, 1.1, east ? 1 : 0, joint ? 5 : 0);
+      rails(Q, H, hw, 1.1, paint, east ? 1 : 0, joint ? 5 : 0, 0, true);
       const m = along(Q, H, L * .5), g = ht(m[0], m[1]);
-      if (m[2] - g > 2.4) box(B, m[0], g - .3, m[1], .5, m[2] - .5 - g, .5, steel, m[3], m[4], -1);
+      if (m[2] - g > 2.4) {
+        box(wall, m[0], g - .3, m[1], .5, m[2] - .5 - g, .5, steel, m[3], m[4], -1);
+        steelwork.stairPost(B, K, m, g, hw, paint[0]);
+      }
     }
   }
 }
@@ -1936,10 +1948,46 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
     strips(B,[at(-.07),at(.07)],[[-hw+.2,.028],[hw-.2,.028]],[JOINT]);
   }
 }
+// Piers and trusses of the sea crossings (sea-decks.js). Sections are estimates. far leaves out posts and floor beams.
+const SEA_STEEL = [.5, .55, .57];
+function drawSeaPiers(B, P, ys, w, far) {
+  const conc = TB[8], cap = conc.map(v => min(1, v * 1.08));
+  const rod = (a, b, t) => extrude(B, [[a[0], a[2]], [b[0], b[2]]], [a[1], b[1]], [[t, t], [t, -t], [-t, -t], [-t, t], [t, t]], SEA_STEEL);
+  return seaPiers(P, ys, w, {
+    girder(p, y) {
+      extrude(B, p, y, [[w * .34, -1.3], [w * .24, -GIRDER], [-w * .24, -GIRDER], [-w * .34, -1.3]], conc);
+    },
+    pier([x, z, y], ux, uz, drop) {
+      const foot = ht(x, z) - 2.5, top = y - drop, r = 1.05 + max(0, y - 12) * .026, W = min(w * .78, 13.5) / 2;
+      if (top - foot < 4) return;
+      prism(B, x, z, ux, uz, top - .4, [[-W, 1.5], [-W, .9], [-r, 0], [r, 0], [W, .9], [W, 1.5]].reverse(), max(1.9, r * 1.7), cap);
+      column(B, x, z, r, foot, top - .3, conc);
+      column(B, x, z, r + 1.6, foot, max(1.6, ht(x, z) + .4), cap);
+    },
+    truss([x, z, y, side], ux, uz, gap, dTop, dLow, odd, shoulder) {
+      const s = side > 0 ? 1 : -1, px = x - uz * s * (w / 2 + .5), pz = z + ux * s * (w / 2 + .5);
+      const qx = px + ux * TRUSS, qz = pz + uz * TRUSS, lo = y - .7, hi = y + gap - .9;
+      rod([px, lo, pz], [qx, lo + dLow, qz], .45);
+      rod([px, hi, pz], [qx, hi + dTop, qz], .45);
+      if (odd) rod([px, lo, pz], [qx, hi + dTop, qz], .3); else rod([px, hi, pz], [qx, lo + dLow, qz], .3);
+      // the upper level is wider than its lanes; over the cable spans the bridge model draws this shoulder
+      if (shoulder) {
+        const o = 3, a = [px + uz * s * o, pz - ux * s * o], b = [qx + uz * s * o, qz - ux * s * o];
+        extrude(B, [a, b], [y + gap - .55, y + gap + dTop - .55], [[3.3, .1], [3.3, -.3], [-3.3, -.3], [-3.3, .1], [3.3, .1]], TB[8]);
+      }
+      if (far) return;
+      box(B, px, lo, pz, .5, hi - lo, .5, SEA_STEEL, ux, uz, -1);
+      rod([px, hi - .4, pz], [px + uz * s * 17, hi - .4, pz - ux * s * 17], .35);
+    },
+  });
+}
 function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
+  // no neighbour grid: a chunk at middle distance, where only the high sea crossings show their piers
+  if (!eAt) return void drawSeaPiers(B, P, ys, w, true);
   if (w===5 && (ichonUpper(P[0]) || ichonUpper(P[1]))) return ichonRails(B,P,ys);
   const r=deckWays?.[wi];
   if (r) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
+  if (drawSeaPiers(B, P, ys, w)) return;
   piers(B, P, ys, w, (x, z, y, ux, uz) => {
     for (const s of eAt(x,z)) if (s[7] !== wi) {
       const h = deckAt(x,z,1.6,...s);

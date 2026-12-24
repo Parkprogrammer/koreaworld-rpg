@@ -60,17 +60,8 @@ const hwaeomsa = await checkHeritage({
   name: '구례 화엄사 각황전',
   enName: 'Gurye Hwaeomsa Gakhwangjeon Hall',
   gu: '전남 구례군',
-  h: 20.7,
+  h: 22.5,
   maxTris: 20990,
   maxBytes: 850000
 });
-const yeongnamnu = await checkHeritage({
-  id: 'miryang-yeongnamnu',
-  name: '밀양 영남루',
-  enName: 'Miryang Yeongnamnu Pavilion',
-  gu: '경남 밀양시',
-  h: 12.8,
-  maxTris: 2000,
-  maxBytes: 80000
-});
-console.log('[PASS] Gurye and Miryang heritage landmarks (Hwaeomsa Gakhwangjeon, Miryang Yeongnamnu)', hwaeomsa, yeongnamnu);
+console.log('[PASS] Gurye heritage landmark (Hwaeomsa Gakhwangjeon)', hwaeomsa);

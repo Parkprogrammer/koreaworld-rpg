@@ -1,3 +1,5 @@
+import { bankGuide } from './shore.js';
+
 // 수영: 한강, 호수, 바다, 넓은 강에서는 걷지 않고 헤엄친다. walking.js가 매 프레임 st.swim(dt, 앞뒤, 좌우, 달리기)을 부르고,
 // 이 함수가 true를 돌려주면 그 프레임의 걷기 처리를 건너뛴다. 아바타 자세는 public/avatar/avatar-motion.js가 st.swimP를 읽어 만든다.
 //
@@ -89,15 +91,16 @@ export function createSwim({ G, toast, THREE }) {
     meshes = out; person = pl;
   }
   // 한강 본류: 리본 메시는 업로드 뒤 CPU 사본을 버리므로 광선 대신 스파인(중심선, 폭)으로 잰다. 돌려주는 값 [거리/반폭, 하류 방향 x, z]
+  const SHORE = 80; // 강물 면은 물가에서 이만큼 더 이어진다 (src/hanriver.js shoreReach)
   const segs = () => G.hanRiver?.spine || [];
   function hanAt(x, z) {
     const S = segs(); let best = null;
     for (let i = 0; i + 1 < S.length; i++) {
       const [ax, az, aw] = S[i], [bx, bz, bw] = S[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-      const reach = Mx(aw, bw) * .5;
+      const reach = Mx(aw, bw) * .5 + SHORE;
       if (Mx(ax, bx) + reach < x || Mn(ax, bx) - reach > x || Mx(az, bz) + reach < z || Mn(az, bz) - reach > z) continue;
-      const t = Mn(1, Mx(0, ((x - ax) * dx + (z - az) * dz) / L2)), d = Mh(x - ax - dx * t, z - az - dz * t), r = d / ((aw + (bw - aw) * t) * .5);
-      if (!best || r < best[0]) { const L = Math.sqrt(L2), s = dx > 0 ? -1 : 1; best = [r, s * dx / L, s * dz / L]; }
+      const t = Mn(1, Mx(0, ((x - ax) * dx + (z - az) * dz) / L2)), d = Mh(x - ax - dx * t, z - az - dz * t), half = (aw + (bw - aw) * t) * .5, r = d / half;
+      if (!best || r < best[0]) { const L = Math.sqrt(L2), s = dx > 0 ? -1 : 1; best = [r, s * dx / L, s * dz / L, d - half]; }
     }
     return best;
   }
@@ -105,7 +108,7 @@ export function createSwim({ G, toast, THREE }) {
   function waterAt(x, z) {
     const g = hAt(x, z), h = hanAt(x, z);
     // 한강: 강둑(지형이 수면 위로 올라온 곳)만 빼고 깊은 물
-    if (h && h[0] < 1) { const S = G.hanRiver.waterY ?? 3.55; return { S, deep: g < S - .1, f: [h[1] * HAN_FLOW, h[2] * HAN_FLOW], han: true }; }
+    if (h && (h[0] < 1 || h[3] < SHORE && coverAt(x, z) === 3)) { const S = G.hanRiver.waterY ?? 3.55; return { S, deep: g < S - .1, f: [h[1] * HAN_FLOW, h[2] * HAN_FLOW], han: true }; }
     let S = -Infinity, hit = null;
     if (meshes.length) {
       // 물 메시는 한쪽 면만 있어 감김 방향에 따라 위에서 쏜 광선이 뒷면이면 안 맞는다: 아래에서도 쏜다
@@ -117,7 +120,8 @@ export function createSwim({ G, toast, THREE }) {
     }
     // 호수,소하천 수면: 실제 깊이로 가른다
     if (hit) return { S, deep: S - g >= .6, f: null, han: false };
-    if (coverAt(x, z) === 3) return { S: g, deep: true, f: null, han: false };
+    // the Cheonggyecheon is 40 cm deep at most: people wade there
+    if (coverAt(x, z) === 3 && (G.wadeAt?.(x, z, true) ?? null) === null) return { S: g, deep: true, f: null, han: false };
     return null;
   }
   const isW = (x, z) => { const w = waterAt(x, z); return !!(w && w.deep); };
@@ -141,7 +145,25 @@ export function createSwim({ G, toast, THREE }) {
     const W = G.weather ?? globalThis.__game?.weather, nd = W?.normalDays?.(Date.now() - RIVER_LAG_D * 864e5, 1, lat, lon)?.[0];
     return estimateWaterTempC({ lat, lon, month, isHanRiver: han, airMean: nd ? (nd.lo + nd.hi) / 2 + (W.anomAvg?.(RIVER_LAG_D) || 0) : NaN, /* 평년 날씨면 그동안 치우침 평균도 */ iced: !han && W?.lakeIce >= .3, sst: W?.liveData?.live && typeof W.liveData.sst === 'number' ? W.liveData.sst : NaN });
   };
-  const stop = () => { on = false; climb = null; st.swimP = null; st.camFloor = undefined; };
+  let byWall = false;
+  // The open-water test stops several metres before the water ends. Keep
+  // swimming along a high quay until a low landing or open water is reached.
+  function swimWater(x, z, now) {
+    const wide = query(x, z, now);
+    if (wide) { byWall = false; return wide; }
+    const edge = waterAt(x, z);
+    if (!edge?.deep) return null;
+    if (byWall) return edge;
+    const dx = Ms(st.yaw), dz = Mc(st.yaw);
+    for (let d = 1; d <= 5; d++) {
+      const a = x + dx * d, b = z + dz * d;
+      if (hAt(a, b) > edge.S + CLIMB) { byWall = true; return edge; }
+      if (!isW(a, b)) break;
+    }
+    return null;
+  }
+  const bank = bankGuide(waterAt, surfaceAt, CLIMB, toast);
+  const stop = () => { byWall = false; bank.cancel(); on = false; climb = null; st.swimP = null; st.camFloor = undefined; };
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -166,7 +188,7 @@ export function createSwim({ G, toast, THREE }) {
     }
     // 배의 갑판은 고물이 물에 가깝게 내려앉아도 바닥이다. 헤엄치다 배에 오른 뒤에도 갑판에서는 걷는다
     if (G.streamer?.collider?.solids?.under(P)) { if (on) stop(); return false; }
-    const w = query(P.x, P.z, now);
+    const w = on ? swimWater(P.x, P.z, now) : query(P.x, P.z, now);
     if (!on) {
       // 물 위 다리나 둑 위, 혹은 떨어지는 중이면 걷기(중력)에 맡기고, 수면 가까이 오면 헤엄치기 시작
       if (!w || P.y > w.S + .35) return false;
@@ -177,7 +199,12 @@ export function createSwim({ G, toast, THREE }) {
           if (W?.liveData?.live && W.liveData.waveM > 3 || W?.climOn && W.liveData?.windSpeedMs >= 14) { seaTold = true; /* 실황 파고 3 m(풍랑주의보) 또는 평년 날씨의 태풍 바람(강풍주의보 육상 14 m/s, 파고 값 없음) */ toast?.('파도가 높아 바다 입수가 통제되는 날이에요. 물가로 나오세요'); } else if (!beachGuard(k9.getUTCMonth() + 1, hh)) { seaTold = true; toast?.('지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요'); } } }
     }
     // 물이 끝났다(물살에 밀려 얕은 곳, 섬): 그 자리에서 일어선다
-    if (!w) { const gy = surfaceAt(P.x, P.z, lastS + CLIMB, CLIMB); climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: P.x, z1: P.z, y1: Mx(P.y, gy) }; return true; }
+    if (!w) {
+      const gy = surfaceAt(P.x, P.z, lastS + CLIMB, CLIMB);
+      bank.cancel();
+      climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: P.x, z1: P.z, y1: Mx(P.y, gy) };
+      return true;
+    }
     lastS = w.S;
     const wt = tempAt(P.x, P.z, w.han), tf = swimTempFactor(wt.tempC);
     // 입력: 몸이 향한 쪽으로 나아간다(물에서는 옆걸음이 없다). 도는 속도도 땅보다 느리다
@@ -191,14 +218,25 @@ export function createSwim({ G, toast, THREE }) {
     spd += (tgt - spd) * Mn(1, dt0 * (tgt > spd ? 2.2 : .9));
     const fx = Ms(st.yaw), fz = Mc(st.yaw), fl = w.f || [0, 0];
     const vx = fx * spd + fl[0], vz = fz * spd + fl[1], nx = P.x + vx * dt0, nz = P.z + vz * dt0;
-    const w2 = query(nx, nz, now);
-    if (w2) { P.x = nx; P.z = nz; }
+    const w2 = swimWater(nx, nz, now);
+    // query() can still describe the previous metre. Do not swim into steep terrain.
+    const wall = hAt(nx, nz) > w.S + CLIMB;
+    if (w2 && !wall) { P.x = nx; P.z = nz; }
     else {
       // 물가: 올라설 수 있는 높이면 올라오고, 높은 벽이면 막힌다
       const gy = surfaceAt(nx + fx * .6, nz + fz * .6, w.S + CLIMB, CLIMB);
-      if (mv && gy <= w.S + CLIMB) { climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: nx + fx * .6, z1: nz + fz * .6, y1: gy }; return true; }
-      if (!mv) { P.x = nx; P.z = nz; } else spd *= .5;
+      if (mv && !wall && gy <= w.S + CLIMB) { bank.cancel(); climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: nx + fx * .6, z1: nz + fz * .6, y1: gy }; return true; }
+      if (!mv && !wall) { P.x = nx; P.z = nz; }
+      else {
+        // Keep the tangential part of a turn instead of pinning the swimmer.
+        if (mv && wall) {
+          if (Math.abs(vz) > .01 && hAt(P.x, nz) <= w.S + CLIMB && isW(P.x, nz)) P.z = nz;
+          else if (Math.abs(vx) > .01 && hAt(nx, P.z) <= w.S + CLIMB && isW(nx, P.z)) P.x = nx;
+        }
+        spd *= .5;
+      }
     }
+    bank.update(P, w.S, mv && (!w2 || wall), now, st.yaw);
     G.streamer?.collider?.push?.(P, .35, P.y + .5);
     // 높이: 수면 - 잠김 깊이에 스프링으로 붙는다. 다리에서 뛰어내리면 물속으로 들어갔다가 떠오른다
     const sink = SINK[k], bob = Ms(now * 2.1) * .03 + (k === 1 ? Ms(ph * PI * 2) * .05 : 0);

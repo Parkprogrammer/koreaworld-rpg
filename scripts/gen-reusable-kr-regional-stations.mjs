@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -1188,31 +1189,7 @@ const REGIONAL_STATION_SITES = [
     ry: -0.20,
     scale: 1.00,
   },
-  {
-    id: 'station-city-iksan',
-    variant: 'city',
-    name: '익산역 역사',
-    enName: 'Iksan Train Station',
-    gu: '전북 익산시',
-    enGu: 'Iksan, Jeonbuk',
-    lat: 35.9404,
-    lon: 126.9458,
-    ry: 0.00,
-    scale: 1.06,
-  },
   // station-city-mokpo has its own model: scripts/gen-station-city-mokpo.mjs
-  {
-    id: 'station-city-suncheon',
-    variant: 'city',
-    name: '순천역 역사',
-    enName: 'Suncheon Train Station',
-    gu: '전남 순천시',
-    enGu: 'Suncheon, Jeonnam',
-    lat: 34.9458,
-    lon: 127.5033,
-    ry: -0.15,
-    scale: 1.02,
-  },
   {
     id: 'station-city-wonju',
     variant: 'city',
@@ -1262,18 +1239,6 @@ const REGIONAL_STATION_SITES = [
     lon: 128.4300,
     ry: -0.40,
     scale: 1.02,
-  },
-  {
-    id: 'station-branch-jeongeup',
-    variant: 'branch',
-    name: '정읍역 역사',
-    enName: 'Jeongeup Train Station',
-    gu: '전북 정읍시',
-    enGu: 'Jeongeup, Jeonbuk',
-    lat: 35.5756,
-    lon: 126.8423,
-    ry: 0.10,
-    scale: 1.04,
   },
   {
     id: 'station-branch-yeongju',
@@ -1613,7 +1578,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-regional-stations] Generated 3 reusable Korean regional station archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

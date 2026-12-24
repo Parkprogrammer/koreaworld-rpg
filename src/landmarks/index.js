@@ -26,7 +26,7 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // The deployment metadata omits coordinates for over a thousand rows.
 const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
 // Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
-const COVERS = /^(lotte-castle-gold|jamsil-sigma-tower|the-k-tower|s-trenue|starcity-youngzone|ara-tower|ez-tower|pagoda-tower)$/;
+const COVERS = /^(lotte-castle-gold|jamsil-sigma-tower|ara-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
 
 // The landmark manager and nearby street layers need the same packed
@@ -723,30 +723,6 @@ export function peaceGateBlockPts(s, inset = 0) {
   return pts;
 }
 
-// ── 공원 진입 상징 조형 공용 헬퍼 ─────────────────────────────────────
-// 원하는 법선 n 방향으로 정점 순서를 자동 정렬하는 사각형 (pushTri 권선 = 법선)
-export function orientedQuad(g, a, b, c, d, n, r, gr, bl, u = 0, v = 0) {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-  const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-  if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) g.pushQuad(...a, ...b, ...c, ...d, r, gr, bl, u, v);
-  else g.pushQuad(...b, ...a, ...d, ...c, r, gr, bl, u, v);
-}
-// 불규칙 로컬 지반 격자(xs × zs, 행 = z) 쌍선형 보간
-export function gridGround(xs, zs, H) {
-  const seek = (arr, v) => {
-    let i = 0;
-    while (i < arr.length - 2 && v > arr[i + 1]) i++;
-    return [i, Math.max(0, Math.min(1, (v - arr[i]) / (arr[i + 1] - arr[i])))];
-  };
-  return (x, z) => {
-    const [i, fx] = seek(xs, x), [j, fz] = seek(zs, z);
-    const a = H[j][i] + (H[j][i + 1] - H[j][i]) * fx;
-    const b = H[j + 1][i] + (H[j + 1][i + 1] - H[j + 1][i]) * fx;
-    return a + (b - a) * fz;
-  };
-}
-
 export function pointInLocalPoly(x, z, P) {
   let inside = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -754,30 +730,6 @@ export function pointInLocalPoly(x, z, P) {
     if ((zi > z) !== (zj > z) && x < xi + (xj - xi) * (z - zi) / (zj - zi)) inside = !inside;
   }
   return inside;
-}
-
-// 수면 테 화강석 호안 & 사전 삼각분할 수평면 (A09 석조전, 서울숲 공용)
-export function poolRim(A, P, bot, top, w, hexIn = 0x8f8a80, hexTop = 0xcfc9bd, hexOut = 0xb4aea2, eps = 0.05) {
-  const g = A.b.stone, [ir, ig, ib] = A.rgb(hexIn, 1.0), [tr, tg, tb] = A.rgb(hexTop, 1.0), [or, og, ob] = A.rgb(hexOut, 1.0);
-  for (let i = 0; i < P.length; i++) {
-    const a = P[i], b = P[(i + 1) % P.length];
-    const ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez);
-    let nx = ez / L, nz = -ex / L;
-    if (pointInLocalPoly((a[0] + b[0]) / 2 + nx * eps, (a[1] + b[1]) / 2 + nz * eps, P)) { nx = -nx; nz = -nz; }
-    const uS = L / UV_METRIC, a2 = [a[0] + nx * w, a[1] + nz * w], b2 = [b[0] + nx * w, b[1] + nz * w];
-    orientedQuad(g, [a[0], bot, a[1]], [b[0], bot, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [-nx, 0, -nz], ir, ig, ib, uS, 0.3);
-    orientedQuad(g, [a[0], top, a[1]], [b[0], top, b[1]], [b2[0], top, b2[1]], [a2[0], top, a2[1]], [0, 1, 0], tr, tg, tb, uS, 0.1);
-    orientedQuad(g, [a2[0], bot, a2[1]], [b2[0], bot, b2[1]], [b2[0], top, b2[1]], [a2[0], top, a2[1]], [nx, 0, nz], or, og, ob, uS, 0.3);
-  }
-}
-export function flatPoly(A, bucket, P, tri, y, hex, uv = null) {
-  const g = A.b[bucket], [r, gr, bl] = A.rgb(hex, 1.0), T = i => P[tri.charCodeAt(i) - 48];
-  for (let i = 0; i < tri.length; i += 3) {
-    let a = T(i), b = T(i + 1), c = T(i + 2);
-    if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [b, c] = [c, b];
-    if (uv) g.pushTri(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1], r, gr, bl, uv[0], uv[1], uv[0], uv[1], uv[0], uv[1]);
-    else g.pushTri(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1], r, gr, bl, a[0] / UV_METRIC, a[1] / UV_METRIC, b[0] / UV_METRIC, b[1] / UV_METRIC, c[0] / UV_METRIC, c[1] / UV_METRIC);
-  }
 }
 
 // ── 덕수궁 대한문, 석조전 (중구 정동) ───────────────────────────────────
@@ -1002,7 +954,7 @@ export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.j
   name: 'shareTex',
   beforeRoot() { schedulePalaceTextures(p); },
   // 그래픽 카드에 올린 그림은 메모리에서 비운다. WebGPU 판은 올리는 방식이 달라 그대로 둔다.
-  afterRoot(r) { return globalThis.__game?.renderer?.isWebGLRenderer && pictures().then(m => m.releaseModelPictures(p, r.scene)).then(f => { r.pics = f; }).catch(() => {}); },
+  afterRoot(r) { return pictures().then(m => m.finishModel(THREE, p, r)).catch(() => {}); },
   loadTexture(i) {
     const t = p.json.textures[i], u = p.json.images[t.source]?.uri;
     if (!/^tex\//.test(u || '')) return null;
@@ -1035,6 +987,7 @@ function buildLandmarkFootprints(lm, gy) {
       if (low != null) fp.low = gy + low;
       // Straight blocks that fill their outline up to the roof hide what stands behind them (src/horizon.js).
       else if (/^gangnam-(?!.*street)/.test(id)) fp.solid = true;
+      else if (c.solid) fp.solid = gy + c.solid; // closed only up to here
       // Wings of one complex can have separate entrances and roofs.
       // An overpass or its canopy must not call a lift from the street.
       if (lm.walkableRoof) fp.walkableRoof = true;
@@ -1383,7 +1336,9 @@ export function* landmarkSteps({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water || hasFixedGround(meta.id),
+      // heights measured from the sea (a bridge over an island): never seated on the ground below
+      seaLevel: !!meta.seaLevel,
+      demSynced: !!meta.water || !!meta.seaLevel || hasFixedGround(meta.id),
       nearRadius: COVERS.test(meta.id) ? 0 : meta.near ?? 2300,
       pre: COVERS.test(meta.id) ? 0 : meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
@@ -1550,7 +1505,7 @@ export function* landmarkSteps({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
-    e.detailParts = null;
+    e.detailParts = e.strips = null;
     e.viewBox = null;
     e.jets = null;
     if (e.ride) e.carriage = null;
@@ -1612,13 +1567,14 @@ export function* landmarkSteps({
               if (e.id.startsWith('gangnam-')) eveningWall(m);
             }
           });
-          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene)).catch(console.warn);
+          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun|kaist-campus)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene)).catch(console.warn);
           if (/^(gwanghwamun-(square|statues)|cheonggye-plaza|seoul-(plaza|arts-center)|civic-.+-office)$/.test(e.id)) await fountains().then(M => M.prepareFountains(THREE, e, gltf.scene, screenTime, heightAt)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
+          const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           await warmObj(gltf.scene);
           const g = gltf.scene;
           e.pics = gltf.pics;
@@ -1631,7 +1587,9 @@ export function* landmarkSteps({
           for (const o of ms) {
             o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
             const n = o.userData.standardCount;
-            if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
+            // Fine parts wait for e.fit.strips (landmark-ground.js)
+            if (o.userData.strips) o.geometry.setDrawRange(0, n);
+            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
               (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
@@ -1660,34 +1618,7 @@ export function* landmarkSteps({
             e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
           }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
-          if (e.treePts?.length && pbrSource?.addTrees) {
-            // Group a long park by sightline. Keep the original index for each
-            // tree's height and rotation, even when neighbouring groups are culled.
-            const cells = new Map();
-            // A tree with a fourth value is of another species than the rest.
-            e.treePts.forEach(([x,z,,kind=e.trees||'zelk'], i) => {
-              const k = kind + (e.treePts.length > 32 ? Math.floor(x/128) + ',' + Math.floor(z/128) : '');
-              if (!cells.has(k)) cells.set(k, []);
-              cells.get(k).push(i);
-            });
-            e.groves = [];
-            for (const indices of cells.values()) {
-              const m = new Float32Array(indices.length*16);
-              const bounds = new THREE.Box3(), pt = new THREE.Vector3();
-              let pad = 0;
-              indices.forEach((i,j) => {
-                const [dx,dz,th] = e.treePts[i], x = e.x+dx, z = e.z+dz, y = heightAt(x,z);
-                const h = (th+1.5)*(.94+(i*7%5)*.03), r = i*2.4, cs = Math.cos(r)*h, sn = Math.sin(r)*h;
-                m.set([cs,0,-sn,0,0,h,0,0,sn,0,cs,0,x,y,z,1], j*16);
-                bounds.expandByPoint(pt.set(x,y,z));
-                pad = Math.max(h,pad);
-              });
-              const {center, radius} = bounds.getBoundingSphere(new THREE.Sphere());
-              const bs = [...center, radius+pad], free = pbrSource.addTrees(e.treePts[indices[0]][3] || e.trees || 'zelk', m, bs);
-              if (free.group) free.group.visible = false;
-              e.groves.push({free, bs});
-            }
-          }
+          if (grow) e.groves = grow.plantGroves(e, pbrSource, heightAt);
           return attachNear(e);
         })
         : e.loadRegion().then(builders => {
@@ -1803,7 +1734,7 @@ export function* landmarkSteps({
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
-      if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
+      if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
         const liveY = approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;
@@ -1822,9 +1753,11 @@ export function* landmarkSteps({
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.detailParts && isNear) {
-        const full = k >= 1 && distanceSquared < 420 ** 2;
-        for (const o of e.detailParts) o.geometry.setDrawRange(0, full ? Infinity : o.userData.standardCount);
+        // `everyDevice`: small parts of the building itself, which phones show close up too.
+        for (const { geometry, userData: u } of e.detailParts)
+          geometry.setDrawRange(0, (k >= 1 || u.everyDevice) && distanceSquared < (u.detailWithin || 420) ** 2 ? Infinity : u.standardCount);
       }
+      if (isNear) e.fit?.strips?.(dx, dz);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
         for (const mesh of e.nearGroup.children) {
@@ -1859,7 +1792,7 @@ export function* landmarkSteps({
       // 비워 둔 그림을 다시 푸는 몇 프레임은 먼 모습으로 둔다 (public/lib/picture-release.js)
       // 카드에 아직 안 간 모양의 숫자도 화면 밖에서는 디스크에서 쉰다. 그림과 같은 때에 함께 되읽는다 (public/lib/geometry-rest.js, 그림자를 따로 그리는 PC는 제외)
       if (!e.laid && e.nearLoaded && !e.fit && !e.fitMs && !shadowMap?.enabled) e.laid = globalThis.__koopRest?.lay?.(e.nearGroup);
-      let wait = !!(showNear && inView && e.pics && !e.pics());
+      let wait = !!(showNear && inView && e.pics && !e.pics(distanceSquared));
       // 고개를 돌리는 동안 늦지 않게, 화면 가장자리에서 30도쯤 앞서 부른다
       if (showNear && e.laid) {
         const m = camera?.matrixWorld.elements, ahead = inView || !m || -m[8] * dx - m[10] * dz > .17 * Math.sqrt(distanceSquared) - e.boundR;
@@ -1924,11 +1857,23 @@ export function* landmarkSteps({
 
   // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   addBridgePlatforms(entries);
-  const platE = entries.filter(e => e.plat);
+  // Only the horizontal footprint is fixed. Read the live deck, step and water heights on every query.
+  const platforms = new Map(), cell = n => Math.floor(n / 256);
+  for (const e of entries) if (e.plat) {
+    for (let i = cell(e.x - e.r); i <= cell(e.x + e.r); i++) {
+      for (let j = cell(e.z - e.r); j <= cell(e.z + e.r); j++) {
+        const key = i * 65536 + j;
+        if (!platforms.has(key)) platforms.set(key, []);
+        platforms.get(key).push(e);
+      }
+    }
+  }
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
-    for (const e of platE) {
-      const lx = x - e.x, lz = z - e.z;
+    const platE = platforms.get(cell(x) * 65536 + cell(z));
+    if (!platE) return best;
+    for (let index = 0; index < platE.length; index++) {
+      const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
@@ -1945,12 +1890,7 @@ export function* landmarkSteps({
       }
       for (const { pts, h, slope: s, d } of e.plat) {
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
-        let inside = false;
-        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[j];
-          if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
-        }
-        if (!inside) continue;
+        if (!pointInLocalPoly(lx, lz, pts)) continue;
         let y;
         if (d != null) y = heightAt(x, z) + d;
         else if (s) {

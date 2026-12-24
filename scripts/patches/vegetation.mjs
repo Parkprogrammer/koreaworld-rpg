@@ -24,7 +24,7 @@ const start = terrain[1].indexOf('float gF2=');
 const end = terrain[1].indexOf('vec3 tB=mix(', start);
 assert.ok(start > 0 && end > start);
 const layer = `float gF2=1.-S(.04,.16,length(fwidth(vTrL.xz)));
-if(gF2>.001){
+if(gF2>.001&&grassy){
   float gm=trN(r03(vTrL.xz,8.,1024.)+trN(r03(vTrL.xz,1.9,1024.)+2.)*1.4)*.6+trN(r03(vTrL.xz,15.,1024.)+3.3)*.4;
   nG*=mix(1.,1.-.55*.5+.55*gm,gF2);
 }}}
@@ -116,7 +116,7 @@ vec2 turfSlope=vec2(0.);
 `;
 terrain[1] = terrain[1].slice(0, start) + layer + terrain[1].slice(end);
 terrain[2] = terrain[2].split(marker)[0].trimEnd() + '\n' + marker + `
-roughnessFactor+=groundRough*(1.-trSn)*(1.-gM)*(1.-tRk)*(1.-wM)*(1.-uWet);
+roughnessFactor+=groundRough*(1.-trSn)*(1.-gM)*(1.-tRk)*(1.-wM)*(1.-wetHere);
 `;
 const normal = 'pW=max(pW,f*.82);';
 assert.ok(terrain[3].includes(normal));

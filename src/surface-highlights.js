@@ -898,9 +898,6 @@ const seowonPorches = {
   'daegu-dodongseowon': [-7.58,2.25,6.72,0],
   'nonsan-donamseowon': [9.4,2.35,-5.35,0],
   'hamyang-namgyeseowon': [13.55,3.38,3,0],
-  'gyeongju-oksanseowon': [7.65,1.86,-.5,0],
-  'jangseong-piramseowon': [14.45,3.9,3.1,1],
-  'jeongeup-museongseowon': [12.85,3.77,4.05,0],
 };
 
 // Gate centre height and right-to-left name. Optional hall board data
@@ -909,9 +906,6 @@ const seowonTablets = {
   'dodongseowon_panel': [5.41,'樓月水',[5.66,6.11,-1],'院書東道','堂正中'],
   'donam_panel': [5.18,'樓仰山',[4.57,-4.86,1],'堂道凝'],
   'namgye_panel': [4.29,'樓詠風'],
-  'oksan_panel': [4.07,'樓邊無'],
-  'piram_panel': [4.39,'樓然廓'],
-  'museong_panel': [4.27,'樓歌絃'],
 };
 
 function tabletInk(m, text) {
@@ -1272,24 +1266,6 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
         float sun = .6 + .26 * sin(across*.23) + .13 * cos(y*.63);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.35,.41,.46),diffuseColor.rgb * (.56+sun),band*seam),pane);
         totalEmissiveRadiance *= diffuseColor.rgb * .18 + facade * step(.77,occ) * (.37+.35*fract(occ*13.));
-      `);
-    };
-    return;
-  }
-  if (id === 'daejeon-station-ktx' && !m.name.endsWith('_glow')) {
-    m.userData.receiveShadow = true;
-    m.emissive.setRGB(.54,.5,.41);
-    m.onBeforeCompile = shader => {
-      const point = 'varying vec3 vConcourse;\n';
-      const hook = '#include <emissivemap_fragment>';
-      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvConcourse = position * .004;');
-      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + /* glsl */ `
-        float end = smoothstep(37.,50.,abs(vConcourse.x));
-        float window = .5 + .5 * cos(vConcourse.z*.637);
-        float apron = 1. - smoothstep(2.,10.,abs(vConcourse.y-5.));
-        float portico = 1. - smoothstep(4.,18.,length(vConcourse.xz-vec2(-87.,-11.)));
-        totalEmissiveRadiance *= diffuseColor.rgb * end * (.075+.48*apron*(.55+window)+.46*portico);
       `);
     };
     return;

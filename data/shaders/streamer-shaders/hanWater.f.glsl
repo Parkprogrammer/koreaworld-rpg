@@ -247,7 +247,9 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
         vec2 p=.5+.5*q.xy/max(q.w,.1);
         if(q.w<=.1||p.y>.998)break;
         float z=mirrorDepth(clamp(p,vec2(.002),vec2(.998)));
-        if(q.w>z*1.0005+.02){
+        // The river itself is in the depth too. Far out one pixel spans many
+        // metres of it, so what lies at water level is never an obstacle.
+        if(q.w>z*1.0005+.02&&mix(cameraPosition.y,vW.y+ray.y*far,z/q.w)>vW.y+.12){
           travel=length(cameraPosition+(vW+ray*far-cameraPosition)*(z/q.w)-vW);
           break;
         }
@@ -268,6 +270,8 @@ vec4 mirrorRay(vec3 ray,float dist,inout float travel,bool aim){
     // Someone standing between the eye and this water is not in the mirror.
     float z=mirrorDepth(clamp(uv,vec2(.002),vec2(.998)));
     trust*=S(.72,.94,z*length(at-cameraPosition)/(clip.w*dist));
+    // Nor is the river's own surface.
+    trust*=S(.05,.3,mix(cameraPosition.y,at.y,z/clip.w)-vW.y);
   }
   // Past the top of the picture, hold its last row for a while.
   trust*=1.-S(1.02,1.75,uv.y);
@@ -302,7 +306,7 @@ void main(){
   }
   float h=w.x*2.-.93,spk=.5;
   if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
-  float de=exp(-dm*.0017),ea=S(.0002,.0025,min(vU,1.-vU)+(h-.07)*.004),wb=1.-ea;
+  float de=exp(-dm*.0017),ea=S(-79.,-64.,min(vU,1.-vU)*length(vBank.xy)),wb=1.-ea;
   // Keep the broad motion, but reduce its slope to 40% of the old
   // value. Reuse the moving noise to bend and vary short wave packets
   // independently of the camera, without an extra noise lookup.
@@ -426,10 +430,7 @@ skyline(col,vec4(10985.55,5991.30,37.52,569.47),vec3(.48,.59,.78),vec3(1.,.81,.4
   vec3 shine=vec3(0.);
   vec2 site=vW.xz-vec2(1526.51,6035.68);
   if(uF.z>.01 && dot(site,site)<160000. && dm<1800. && eye>.01){
-    // The standard 18 percent bank blend covers the whole Banpo inlet.
-    // Fade at the actual edge of the ribbon and keep the terrain depth test.
     float radius=length(site);
-    ea=mix(ea,max(ea,S(-.089,-.052,vU)),(1.-S(165.,270.,radius))*uF.z);
     vec2 chop=vn(vW.xz*2.9+vec2(t*1.75,-t*1.85)).yz;
     vec2 ripple=wave+vec2(spk-.5,dot(g,view)*.21)+chop*.51;
     float nearest=500.;
@@ -464,15 +465,261 @@ skyline(col,vec4(10985.55,5991.30,37.52,569.47),vec3(.48,.59,.78),vec3(1.,.81,.4
     if(dist>reach)continue;
     float station=dot(rel,u);
     #ifndef TONE_MAPPING
-    // Match the regular pier runs in buildHanRiverSystem. The uniform
-    // array omits some rail bridges, so identify exceptions by origin.
+    // Piers come in even runs: first station, spacing, last index. The
+    // uniform array omits some rail bridges, so bridges are known by origin.
     if(dist<57.&&pixel<.32&&b.z>0.&&!(abs(o.x-(-1916.50))<1.||abs(o.x-(1831.80))<1.||abs(o.x-(7443.70))<1.)){
-      bool west=abs(o.x-(-4152.50))<1.||abs(o.x-(-3436.00))<1.;
-      float spacing=abs(o.x-(-7903.40))<1.?120.:88.;
-      float start=west?-26.:b.x+24., end=west?1100.:b.y-16.;
-      float centre=start+spacing*floor((station-start)/spacing+.5);
-      float across=abs(station-centre);
-      if(centre>=start&&centre<end&&across<13.){
+      float centre=0., across=1e3, c, q;
+      if(abs(o.x-(-13800.30))<1.){\
+c=184.00+60.00*clamp(floor((station-(184.00))/60.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=332.00+88.00*clamp(floor((station-(332.00))/88.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=600.00+180.00*clamp(floor((station-(600.00))/180.00+.5),0.,2.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=1048.00+88.00*clamp(floor((station-(1048.00))/88.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-10564.70))<1.){\
+c=75.00+50.00*clamp(floor((station-(75.00))/50.00+.5),0.,5.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=435.00+180.00*clamp(floor((station-(435.00))/180.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=725.00+50.00*clamp(floor((station-(725.00))/50.00+.5),0.,5.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-8409.90))<1.){\
+c=78.00+33.00*clamp(floor((station-(78.00))/33.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=191.00+94.00*clamp(floor((station-(191.00))/94.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=632.00+103.00*clamp(floor((station-(632.00))/103.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=820.00+88.00*clamp(floor((station-(820.00))/88.00+.5),0.,0.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-7903.40))<1.){\
+c=82.00+42.00*clamp(floor((station-(82.00))/42.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=244.00+120.00*clamp(floor((station-(244.00))/120.00+.5),0.,6.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-6849.90))<1.){\
+c=64.00+88.00*clamp(floor((station-(64.00))/88.00+.5),0.,5.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=587.00+112.00*clamp(floor((station-(587.00))/112.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-4893.60))<1.){\
+c=45.00+60.30*clamp(floor((station-(45.00))/60.30+.5),0.,10.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-4152.50))<1.){\
+c=36.70+62.70*clamp(floor((station-(36.70))/62.70+.5),0.,5.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=414.00+69.80*clamp(floor((station-(414.00))/69.80+.5),0.,9.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=1110.00+88.00*clamp(floor((station-(1110.00))/88.00+.5),0.,0.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(-3436.00))<1.){\
+c=62.00+106.00*clamp(floor((station-(62.00))/106.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=268.30+100.30*clamp(floor((station-(268.30))/100.30+.5),0.,9.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(218.80))<1.){\
+c=117.00+80.00*clamp(floor((station-(117.00))/80.00+.5),0.,11.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(3418.30))<1.){\
+c=264.00+88.00*clamp(floor((station-(264.00))/88.00+.5),0.,7.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(4077.10))<1.){\
+c=147.00+80.00*clamp(floor((station-(147.00))/80.00+.5),0.,10.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(4975.70))<1.){\
+c=95.00+120.00*clamp(floor((station-(95.00))/120.00+.5),0.,5.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(6799.60))<1.){\
+c=74.50+50.00*clamp(floor((station-(74.50))/50.00+.5),0.,13.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(10378.50))<1.){\
+c=214.00+88.00*clamp(floor((station-(214.00))/88.00+.5),0.,10.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(11476.20))<1.){\
+c=72.00+85.00*clamp(floor((station-(72.00))/85.00+.5),0.,4.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=712.00+85.00*clamp(floor((station-(712.00))/85.00+.5),0.,4.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(12479.40))<1.){\
+c=384.00+88.00*clamp(floor((station-(384.00))/88.00+.5),0.,7.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(12538.50))<1.){\
+c=334.00+88.00*clamp(floor((station-(334.00))/88.00+.5),0.,7.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(13930.90))<1.){\
+c=250.00+82.00*clamp(floor((station-(250.00))/82.00+.5),0.,4.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=762.00+82.00*clamp(floor((station-(762.00))/82.00+.5),0.,2.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(16578.00))<1.){\
+c=419.00+88.00*clamp(floor((station-(419.00))/88.00+.5),0.,7.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(abs(o.x-(22412.30))<1.){\
+c=117.60+88.00*clamp(floor((station-(117.60))/88.00+.5),0.,6.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+}
+      if(across<13.){
         float lateral=side;
         if(abs(o.x-(-6849.90))<1.)lateral-=(54.00+(-50.00)*C((centre-(-40.00))/292.00)+(-8.00)*C((centre-(252.00))/100.00)+(0.00)*C((centre-(352.00))/63.00)+(26.00)*C((centre-(415.00))/465.00)+(12.00)*C((centre-(880.00))/122.00));
         if(abs(o.x-(-4152.50))<1.)lateral-=(1.00+(1.60)*C((centre-(-75.00))/1217.00)+(1.70)*C((centre-(1142.00))/306.00));
@@ -611,7 +858,7 @@ skyline(col,vec4(10985.55,5991.30,37.52,569.47),vec3(.48,.59,.78),vec3(1.,.81,.4
     // Seongsan has seven crescent arches. The lamps are 20 m from
     // each springing, with a softer amber wash over the intervening steel.
     if(abs(o.x-(-7903.40))<1.){
-      float run=dx-24., pitch=120.;
+      float run=dx-84., pitch=120.;
       float foot=abs(mod(run+60.,pitch)-60.);
       float hot=1.-S(1.3,9.+aa,abs(foot-20.));
       float arch=S(-6.,8.,run)*(1.-S(832.,846.,run));

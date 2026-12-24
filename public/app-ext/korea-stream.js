@@ -13,6 +13,8 @@ const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
 const BUMP_FLAT = [25, 45], BUMP_OFF = [[0, 0], [1e3, 0], [-1e3, 0], [0, 1e3], [0, -1e3], [700, 700], [-700, 700], [700, -700], [-700, -700]];
 const BUMP_R = 4, BUMP_S = 1, BUMP_H = 10, BUMP_REL = [20, 35], BUMP_M = (2 * BUMP_R + BUMP_S + BUMP_H + 2) * 20, BUMP_MAX = 40, BUMP_COV = new Set([0, 4, 6, 12, 13, 14]);
+// ON_HILL: towers that stand on a real hill (Duryusan, woods 119 m); their ground is never cut as a mound of the tower
+const TOWER_H = 60, TOWER_R = 120, ON_HILL = new Set(['daegu-83-tower', 'busan-tower']);
 const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3, DEM_PATCHES_URL = 'data/dem-patches.bin', DEM_TIMEOUT_MS = 15e3;
 // [BLDG-D 87] 서울 밖 간판에 '서울' 든 상호 없음(gpu-a shots-1214-u 군산 gs4 '서울약국', 1214-y 목포 ms2,ms4 '서울카페': 서울 상가처럼 읽힘).
 //   도시마다가 아닌 전국 규칙: 지방 청크 간판을 그리는 곳(src/streamer.js signC)이 krSigns로 거름. buildChunk().signs(자료 기록 수 그대로, 자리 근거로 쓰는 층들)는 그대로
@@ -20,7 +22,7 @@ const NO_SEOUL_SIGN = /서울/;
 // [BLDG-D 91] Jeju city base buildings (lead request; estimated, generic). Baked roof colours and the glass flag are hash picks at bake time
 // (scripts/patch-korea-buildings-overture.mjs pickRoofAndGlass), not data, so on Jeju they are re-picked by the same kind of hash:
 //   low houses (k 2, h <= JEJU_LOW_H) inside JEJU_BOX [lat0, lon0, lat1, lon1] take a roof from JEJU_ROOF (ROOF_PALETTE: 11 blue, 6 terracotta,
-//   2 green, 9 slate blue, 15 dark brown), and the old-town circle JEJU_OLD [lat, lon, r m] is a NO_GLASS circle (no glass curtain-wall flag).
+//   2 pale coating, 9 slate blue, 15 dark brown), and the old-town circle JEJU_OLD [lat, lon, r m] is a NO_GLASS circle (no glass curtain-wall flag).
 //   Heights stay: OSM building:levels (2026-12-13) agree with the chunk heights within 4 m for 166 of 177 old-town buildings that have them.
 const JEJU_BOX = [33.10, 126.10, 33.60, 127.00], JEJU_OLD = [33.5130, 126.5270, 900], JEJU_LOW_H = 9, JEJU_ROOF = [11, 6, 2, 9, 11, 6, 15, 2];
 const krSigns = a => (a || []).filter(s => !NO_SEOUL_SIGN.test(s?.[4] || ''));
@@ -30,6 +32,7 @@ const krSigns = a => (a || []).filter(s => !NO_SEOUL_SIGN.test(s?.[4] || ''));
 //   data tests (tests/korea-stream.mjs pins the count). tests/regional-no-seoul-anywhere.mjs scans the readers and the sign word lists.
 // [BLDG-D 92] NO_GLASS [id, lat, lon, r m]: no glass curtain-wall flag inside (gpu-a shots-1215-k Daegu Seomun: the market hall at 83 m read as a glass
 //   office tower over the stalls). The flag is a bake-time hash pick (scripts/patch-korea-buildings-overture.mjs pickRoofAndGlass), not data.
+const PRECINCT_A = 1700, PRECINCT_H = 60, THATCH_A = 260;
 const NO_GLASS = [['daegu-seomun', 35.86943, 128.57991, 230], ['jeju-old', ...JEJU_OLD]];
 const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChunk' ? (...a) => Promise.resolve(t.buildChunk(...a)).then(r => (r && Array.isArray(r.signs) ? { ...r, signs: krSigns(r.signs) } : r)) : t[p] });
 
@@ -394,6 +397,29 @@ function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
     else if (!R[q] && c * 2 > t && !bltM[q] && SMOOTH_FLOOD.has(cover[q])) { cover[q] = 3; inlandW[q] = 1; heights[q] = Math.min(heights[q], hw / c); }
   }
 }
+// The public elevation tiles hold stray pixels thousands of metres too low (about one z14 tile in five, 8 pixels each). One drew a pit in a
+// hillside, and carveStreams took it for a river bank, which sank the Nakdong at Andong 100 m under its bridge. A sample PIT_DROP dm or more
+// below all but two of its neighbours takes their middle value; repeated for the few pits that touch. Returns the samples filled.
+const PIT_DROP = 200;
+function fillPits(h, n = 256) {
+  let filled = 0;
+  for (let pass = 0, todo = null; pass < 4; pass++) {
+    const fix = [], look = q => {
+      const t = h[q] + PIT_DROP, x = q % n, y = q / n | 0;
+      if (!(x && h[q - 1] > t || x < n - 1 && h[q + 1] > t || y && h[q - n] > t || y < n - 1 && h[q + n] > t)) return;
+      const nb = [];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && x + a >= 0 && x + a < n && y + b >= 0 && y + b < n) nb.push(h[q + b * n + a]);
+      nb.sort((a, b) => a - b);
+      const m = nb.length >> 1;
+      if (nb[Math.min(2, m - 1)] > t) fix.push(q, Math.round((nb[m - 1] + nb[m]) / 2));
+    };
+    if (todo) todo.forEach(look); else for (let q = 0; q < h.length; q++) { const t = h[q] + PIT_DROP; if (h[q - 1] > t || h[q + 1] > t || h[q - n] > t || h[q + n] > t) look(q); }
+    if (!fix.length) break;
+    todo = new Set();
+    for (let k = 0; k < fix.length; k += 2) { const q = fix[k]; h[q] = fix[k + 1]; filled++; for (const d of [-n - 1, -n, 1 - n, -1, 1, n - 1, n, n + 1]) if (q + d >= 0 && q + d < h.length) todo.add(q + d); }
+  }
+  return filled;
+}
 // Inland rivers and streams sit in a channel below their banks (gpu-a shots-1214-p, Daejeon Daejeoncheon 36.32966,127.42912: the map river and
 // its waterway line drew a wide water slab at road level, since a 10 m DEM does not resolve a 5 m urban channel and the river lowered it 1.1 m only).
 // River cells: cover 3, inland, not a lake (lakes have their own level) and not sea. Bank level per river cell = lowest land height within
@@ -402,7 +428,7 @@ function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
 // water = min(own height, bank - STREAM_DEPTH) (estimate: urban stream embankments are some 3 to 5 m), never raised. River cells under a non-bridge road
 // (half width + 3 m) go back to land at their height before the water pass (riverside roads stay whole; bridges keep the channel under them).
 // Two 3 x 3 minimum passes over river cells level the surface across the channel. roads: [[ax, az, bx, bz, halfWidth]]
-const STREAM_DEPTH = 3, STREAM_SLACK = .3, STREAM_BANK_R = 30, STREAM_ROAD_M = 8;
+const STREAM_DEPTH = 3, STREAM_SLACK = .3, STREAM_BANK_R = 30, STREAM_ROAD_M = 8, STREAM_FALL = 1;
 function carveStreams(n, cell, x0, z0, cover, heights, h0, inlandW, lakeYG, roads = []) {
   const N = n * n, R = new Uint8Array(N);
   for (let q = 0; q < N; q++) R[q] = cover[q] === 3 && inlandW[q] && lakeYG[q] < -1e8 ? 1 : 0;
@@ -422,13 +448,14 @@ function carveStreams(n, cell, x0, z0, cover, heights, h0, inlandW, lakeYG, road
     for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (a * a + b * b > r2) continue; const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const p = jj * n + ii; if (!W(p)) B[q] = Math.min(B[q], heights[p]); }
     if (B[q] < 1e8) loc[q] = 1;
   }
-  const dg = STREAM_SLACK * Math.SQRT2;
+  // The lowest level nearby plus a rise per cell: STREAM_SLACK where no bank is near, STREAM_FALL beside a bank. Without it the only
+  // bank within reach of the outer cells under a gorge wall is the wall itself, and the river climbed the cliff (Gossi cave, Yeongwol).
   for (let it = 0; it < 2; it++) {
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
-      if (i && R[q - 1]) v = Math.min(v, B[q - 1] + STREAM_SLACK); if (j && R[q - n]) v = Math.min(v, B[q - n] + STREAM_SLACK);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (!R[q]) continue; let v = B[q]; const s = loc[q] ? STREAM_FALL : STREAM_SLACK, dg = s * Math.SQRT2;
+      if (i && R[q - 1]) v = Math.min(v, B[q - 1] + s); if (j && R[q - n]) v = Math.min(v, B[q - n] + s);
       if (i && j && R[q - n - 1]) v = Math.min(v, B[q - n - 1] + dg); if (j && i < n - 1 && R[q - n + 1]) v = Math.min(v, B[q - n + 1] + dg); B[q] = v; }
-    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
-      if (i < n - 1 && R[q + 1]) v = Math.min(v, B[q + 1] + STREAM_SLACK); if (j < n - 1 && R[q + n]) v = Math.min(v, B[q + n] + STREAM_SLACK);
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (!R[q]) continue; let v = B[q]; const s = loc[q] ? STREAM_FALL : STREAM_SLACK, dg = s * Math.SQRT2;
+      if (i < n - 1 && R[q + 1]) v = Math.min(v, B[q + 1] + s); if (j < n - 1 && R[q + n]) v = Math.min(v, B[q + n] + s);
       if (i < n - 1 && j < n - 1 && R[q + n + 1]) v = Math.min(v, B[q + n + 1] + dg); if (i && j < n - 1 && R[q + n - 1]) v = Math.min(v, B[q + n - 1] + dg); B[q] = v; }
   }
   let carved = 0;
@@ -623,7 +650,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
-  let hanokXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
+  let hanokXZ = [], precinctXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
   const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
 
   const getCtx = () => sCtx ||= typeof OffscreenCanvas < 'u'
@@ -738,10 +765,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     });
     const C = at.cfg;
     if (C) {
-      const hanok = C.hanok.map(([la, lo, r]) => [...toXZ(la, lo), r * r]);
+      const hanok = C.hanok.filter(c => !c[3]).map(([la, lo, r]) => [...toXZ(la, lo), r * r]);
+      const precinct = C.hanok.filter(c => c[3]).map(([la, lo, r, kind]) => [...toXZ(la, lo), r, kind]);
       const roads = C.road.map(([re, ...a]) => [new RegExp(re), ...a]);
       const pois = C.poi.map(re => new RegExp(re)), land = C.lu.map(([re, k]) => [new RegExp(re), k]);
-      hanokXZ = hanok; urls = C.urls; roofP = C.roof;
+      hanokXZ = hanok; precinctXZ = precinct; urls = C.urls; roofP = C.roof;
       roadR = roads; poiR = pois; luR = land;
     }
     for (const region of regions) regXZ.push(region);
@@ -987,6 +1015,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       ctx.clearRect(0, 0, 256, 256); ctx.drawImage(bmp, 0, 0); bmp.close?.();
       const d = ctx.getImageData(0, 0, 256, 256).data, h16 = new Int16Array(65536);
       for (let i = 0, p = 0; i < 65536; i++, p += 4) h16[i] = Mx(-500, Mn(32700, Mr((d[p] * 256 + d[p + 1] + d[p + 2] / 256 - 32768) * 10)));
+      fillPits(h16);
       return lruS(demC, `${z}/${mx}/${my}`, h16, 96);
     } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
   });
@@ -1223,6 +1252,13 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // grounds), never forest, parks, town trees, campus greens, wetland or fields (wooded hills, park knolls, tumuli), and at most BUMP_MAX m.
     // Here only the cut (bumpD) is taken; it is applied after the OSM land use and water passes, so an OSM park or wood (Daegu Dalseong) keeps its hill
     const bumpD = new Float32Array(n * n);
+    // A tower also lifts the lawn or park beside it in the radar surface (Daejeon City Hall: 85 m against 58 m around, half of it on park cells).
+    // Cells within TOWER_R of a landmark of TOWER_H m or more count as built. The flat overview and relief tests still keep real hills.
+    const byTower = new Uint8Array(n * n);
+    for (const l of towers()) {
+      const R = l.r + TOWER_R; if (l.x + R < x0 || l.x - R > x0 + (n - 1) * cell || l.z + R < z0 || l.z - R > z0 + (n - 1) * cell) continue;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((x0 + i * cell - l.x) ** 2 + (z0 + j * cell - l.z) ** 2 < R * R) byTower[j * n + i] = 1;
+    }
     if (dMap.size) {
       const G = 20, R = BUMP_R, S = BUMP_S, M = 2 * R + S + BUMP_H + 1, N = Mc((n - 1) * cell / G) + 1 + 2 * M, NN = N * N;
       const E = new Float32Array(NN), T = new Float32Array(NN), Hi = new Float32Array(NN), Lo = new Float32Array(NN), g = new Float32Array(N), h = new Float32Array(N);
@@ -1250,10 +1286,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         return (A[Q] * (1 - fu) + A[Q + 1] * fu) * (1 - fv) + (A[Q + N] * (1 - fu) + A[Q + N + 1] * fu) * fv; };
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const q = j * n + i;
-        if (noDem[q] || cover[q] === 3 || !BUMP_COV.has(cover[q])) continue;
+        if (noDem[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q]) continue;
         const o = at(E, i, j); if (!(o < heights[q])) continue;
         const u = (x0 + i * cell) / 100, v = (z0 + j * cell) / 100, a = Mf(u), b = Mf(v), fu = u - a, fv = v - b;
-        const w = at(Hi, i, j) * ((flat(a, b) * (1 - fu) + flat(a + 1, b) * fu) * (1 - fv) + (flat(a, b + 1) * (1 - fu) + flat(a + 1, b + 1) * fu) * fv);
+        const level = (flat(a, b) * (1 - fu) + flat(a + 1, b) * fu) * (1 - fv) + (flat(a, b + 1) * (1 - fu) + flat(a + 1, b + 1) * fu) * fv;
+        // beside a tower the overview carries part of the mound itself, so a doubtful overview (30 to 45 m) counts as flat there
+        const w = at(Hi, i, j) * (byTower[q] ? Mn(1, level * 8) : level);
         if (w > 0) bumpD[q] = w * (heights[q] - Mx(0, heights[q] - BUMP_MAX, o));
       }
     }
@@ -1471,7 +1509,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
     { const ex = new Float32Array(n * n), t = new Float32Array(n * n);
-      for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) ? 1 : 0;
+      for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q] ? 1 : 0;
       for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; for (let d = -3; d <= 3; d++) { const a = (k ? j : i) + d; if (a < 0 || a >= n) continue; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
       for (let q = 0; q < n * n; q++) if (bumpD[q] && !inlandW[q] && cover[q] !== 3) heights[q] -= bumpD[q] * (1 - ex[q]); }
     await brk();
@@ -1643,6 +1681,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   let hEx = null;
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
+  let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H && !ON_HILL.has(l.id)).map(l => ({ x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
   const buildChunk = (tx, tz, sig) => {
     const key = `${tx},${tz}`, gap = chC.get(key)?.missing;
     // Share the provisional result with neighbours and signs. The file
@@ -1812,6 +1851,20 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         }
       }
     }
+    // 절, 서원, 고택 경내(korea-atlas.json cfg.hanok 원 중 넷째 값 1, 위성사진의 기와지붕을 보고 고른 추정 구역): 전국 건물 자료엔 전각이 빌라나 상가 높이로 들어 있어
+    //   대웅전 옆에 벽돌집이 섰다. 자료의 높이도 절차적으로 고른 값(금산사 전각이 20.5 m)이라 바닥 넓이 PRECINCT_A m² 아래 건물은 단층 기와집(k 2, 먹기와 8)으로. 높이는 처마 높이를 넓이로 어림한 추정치(100 m²면 3.8 m, 900 m²면 5 m)
+    //   넷째 값 3 = 초가 마을(낙안읍성, 성읍민속마을): 넓이 THATCH_A m² 아래는 처마 2.7 ~ 3 m 초가(지붕은 public/props/hanok-roofs.js), 그보다 크면 관아 기와집
+    for (const [gx, gz, r, kind] of precinctXZ) {
+      if (Math.max(Ma(cx0 + 250 - gx), Ma(cz0 + 250 - gz)) > r + 280) continue;
+      for (const b of bCands) {
+        const P = b.pts, n = P.length; let mx = 0, mz = 0, A = 0;
+        for (let k = 0; k < n; k += 2) { mx += P[k]; mz += P[k + 1]; A += P[k] * P[(k + 3) % n] - P[(k + 2) % n] * P[k + 1]; }
+        mx /= n / 2; mz /= n / 2; A = Ma(A) / 2;
+        if ((mx - gx) ** 2 + (mz - gz) ** 2 > r * r || A > PRECINCT_A || b.h > PRECINCT_H) continue;
+        b.k = 2; b.h = Mr(Mn(b.h, 3.2 + Math.sqrt(A) * .06) * 10) * .1; b.hEst = 1; b.flags = packRoofFlags(0, 8);
+        if (kind === 3 && A < THATCH_A) { b.h = Mr((2.7 + Mn(.3, A * .003)) * 10) * .1; b.flags = packRoofFlags(0, 7); }
+      }
+    }
     // OSM 기독교 예배소(교회,성당) 점이 든 주거,공공 건물(전국 자료엔 종교시설이 k 4)은 종교 k 5로: 옥상 첨탑,십자가(civic-props)와 종교 외벽색. 상가(k 3) 안 교회는 상가 그대로
     for (const m of mvts) for (const p of m.p) if (p[4]) { const b = bCands.find(o => (o.k === 4 || o.k === 2 || o.k === 7 || !o.k) && o.h >= 6 && o.h <= 30 && pip(p[0], p[1], o.pts)); if (b) b.k = 5; }
     // 청크당 건물 상한: m_ 타일 900동(scripts/patch-korea-buildings-overture.mjs M_CAP) + OSM 빈틈. 서울 청크는 같은 워커로 1,449동까지 짓는다
@@ -1899,5 +1952,5 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
 }
-return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
+return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
 }

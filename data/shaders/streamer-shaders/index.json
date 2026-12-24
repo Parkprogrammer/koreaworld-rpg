@@ -54,7 +54,6 @@
   "f": {"glsl":"hanWater.f.glsl"},
   "ff": {"glsl":"hanWater.ff.glsl"},
   "beam": [{"glsl":"hanWater.beam.0.glsl"},{"glsl":"hanWater.beam.1.glsl"}],
-  "bank": [58,1526.51,6215.68],
   "shore": [
    [[-10209,19,-1074],[-10070,18,-929]],
    [[-9795,23,-794],[-9430,27,-565]],
@@ -751,7 +750,7 @@
   "hk": [
    ["glass","seoul-parallax-glass-v4-t45",0,"Px","begin_vertex","px",1],
    ["wall","r01-wall-detail-v7-t45",1,"r01v","","wall",1],
-   ["shop","shop-rooms-v5-t62",2,"Sh","","shop",1],
+   ["shop","shop-rooms-v6-t62",2,"Sh","","shop",1],
    ["road","push10-road-detail-v3",3,"r01v","rd","road",0]
   ],
   "hk2": ["seoul-foliage-cards-v1","seoul-station-plaza"],

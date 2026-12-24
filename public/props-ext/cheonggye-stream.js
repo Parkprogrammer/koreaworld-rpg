@@ -16,6 +16,18 @@ export const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math
 // Riffles: the same sum in the water shader puts the broken water where the rocks lie.
 export const riffleAt = k => k * RIFFLE + 9 * sin(k * 2.399);
 
+// Tile walls, in metres along the stream. north: only on the left bank (좌안), else on both. From city records:
+//   procession  정조대왕 능행반차도 between Gwanggyo and Jangtonggyo, 192 x 2.4 m, 5,120 tiles of 30 cm (sisul.or.kr, mediahub.seoul.go.kr)
+//   culture     문화의 벽 just above Ogansugyo, five ceramic works 2.5 m high (hankookilbo.com, 2005-09-14); saekdong 색동벽 just below it, 18 x 1.5 m
+//   wishes      소망의 벽 between Hwanghakgyo and Biudanggyo, 50 m on both banks, 2.2 m high
+// The metre where each one starts, its height over the walkway and the five abstract patterns are estimates; no artist's work is copied.
+export const ART = [{ id: 'procession', a: 396, b: 588, y0: .75, y1: 3.15, north: true }, { id: 'culture', a: 2692, b: 2750, y0: .7, y1: 3.2, north: true }, { id: 'saekdong', a: 2797, b: 2815, y0: .9, y1: 2.4, north: true }, { id: 'wishes', a: 4165, b: 4215, y0: .6, y1: 2.8, north: false }];
+// Three kinds of stone facing, as the city names them (Gwanggyo stone, castle stone, embankment stone); where one gives way to the next is an estimate.
+export const REACH = [2100, 4032];
+// Three piers of the old elevated road left standing (존치교각) between Biudanggyo and Muhakgyo; the exact metres and sizes are estimates.
+export const PIERS = [4440, 4490, 4540];
+const F1 = v => v.toFixed(3), IN = (k, m = 0) => `p.x>${F1(ART[k].a - m)}&&p.x<${F1(ART[k].b + m)}&&y>${F1(ART[k].y0 - m)}&&y<${F1(ART[k].y1 + m)}`;
+
 const VARY = 'varying vec3 cgP;varying vec3 cgC;varying vec3 cgW;\n';
 const VERT = [['#include <common>', '#include <common>\n' + VARY], ['#include <begin_vertex>', '#include <begin_vertex>\ncgW=(modelMatrix*vec4(position,1.)).xyz;']];
 const HEAD = VARY + `uniform sampler2D tCg;uniform float uCgNight,uCgGreen,uCgTime,uCgWet,uCgSnow;
@@ -28,13 +40,37 @@ vec3 cgBond(vec2 p,float w,float h,float loose){
   return vec3(dx,min(fy,1.-fy)*h,cgH(vec2(id*1.7,row+11.)));
 }
 `;
+const PROC = `uniform sampler2D tCgArt;
+const vec2 CG_CELL=vec2(.125,.25);
+// One cell of the figure sheet; q in cells, slopes from outside so the picture has no seams where cells meet.
+vec3 cgFig(vec2 cell,vec2 q,vec2 span,vec2 gx,vec2 gy){vec2 s=CG_CELL*span;return texture2DGradEXT(tCgArt,vec2(cell.x,3.-cell.y)*CG_CELL+clamp(q,vec2(.01),vec2(.99))*s,gx*s,gy*s).rgb;}
+// Ranks of the procession: q metres from the upstream lower corner of the picture.
+vec3 cgProc(vec2 q,vec2 gx,vec2 gy){
+  const float W=.48;vec2 u=q/W,id=floor(u),f=u-id;
+  float mid=0.;
+  for(int i=0;i<3;i++){ // palanquins with their guard, two ranks high
+    float c=i==0?148.:i==1?196.:262.;vec2 o=(u-vec2(c,1.45))/vec2(8.,2.);
+    if(abs(id.x+.5-c-4.)<4.6){mid=1.;if(o.x>0.&&o.x<1.&&o.y>0.&&o.y<1.)return cgFig(vec2(0.,3.),o,vec2(4.,1.),gx/W/vec2(8.,2.),gy/W/vec2(8.,2.));}
+  }
+  if(mid>.5&&id.y>.5&&id.y<3.5)return vec3(1.);
+  if(id.y<.5||id.y>3.5){u.x=q.x/.31;id.x=floor(u.x);f.x=u.x-id.x;} // people on foot walk closer together
+  float h=cgH(id+vec2(5.,2.)),g=cgH(vec2(floor(id.x/9.),id.y+31.)),n=cgH(id*1.3+vec2(17.,9.));vec2 cell;
+  if(id.y<.5||id.y>3.5)cell=n<.14?vec2(floor(h*4.),2.):n<.3?vec2(4.+floor(h*4.),3.):vec2(floor(g*4.)+floor(h*4.),0.);
+  else if(id.y>1.5&&id.y<2.5){if(n<.38)return vec3(1.);cell=g<.3?vec2(4.+floor(h*2.),2.):n<.5?vec2(6.+floor(h*2.),2.):vec2(floor(h*7.99),1.);}
+  else{if(n<.16)return vec3(1.);cell=g<.24?vec2(floor(h*4.),2.):n<.34?vec2(floor(h*8.),0.):vec2(floor(h*6.),1.);}
+  bool foot=id.y<.5||id.y>3.5;vec2 k=vec2(foot?.68:1.02,1.02);f=(f-.5)*k+.5+vec2(foot?.02:0.,0.)+vec2(.05*(cgH(id+71.)-.5),.07*(cgH(id+43.)-.5));
+  if(f.x<0.||f.x>1.||f.y<0.||f.y>1.)return vec3(1.);
+  vec2 per=k/vec2(foot?.31:W,W);
+  return cgFig(cell,f,vec2(1.),gx*per,gy*per);
+}
+`;
 // Kinds as in src/cheonggyecheon.js: 0 paving at street level, 1 coping, 2 wall, 3 walkway, 4 bank, 5 bed, 6 boulder, 7 steel, 8 dressed stone
 const STONE = `#include <color_fragment>
 float cgK=floor(vColor.a*12.75+.5),cgRough=.9,cgMetal=0.;
 vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
 {
   vec2 p=cgP.xy;
-  vec2 fw=fwidth(p);
+  vec2 pdx=dFdx(p),pdy=dFdy(p),fw=abs(pdx)+abs(pdy);
   float px=max(fw.x,fw.y),fine=1.-smoothstep(.006,.03,px),mid=1.-smoothstep(.04,.2,px),midX=1.-smoothstep(.06,.3,fw.x),midY=1.-smoothstep(.05,.2,fw.y);
   vec3 c;
   vec2 big=vec2(texture2D(tCg,cgW.xz*.021).r,texture2D(tCg,p*vec2(.052,.017)+.37).r);
@@ -46,38 +82,77 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     c*=1.-.45*mid*(1.-smoothstep(.003,.009+px,j));
     if(cgK>.5)c*=1.12;
   }else if(cgK<2.5){ // the retaining wall: rough coursed granite, stained from the top, mossy at the foot, ivy over the coping
-    float y=p.y,top=vColor.r*10.,down=top-y;
-    vec3 b=cgBond(p,1.12,.46,.22);
+    float y=p.y,top=vColor.r*10.,down=top-y,r2=step(REACH0,p.x),r3=step(REACH1,p.x),north=step(.5,vColor.g);
+    // sawn ashlar in long courses, then split castle stone under a projecting course, then small embankment stone
+    vec2 blk=mix(mix(vec2(1.3,.42),vec2(.74,.4),r2),vec2(.6,.3),r3);float rough=mix(.5,1.,r2);
+    float ledge=r2*(1.-r3)*step(down,1.02);if(ledge>.5)blk=vec2(1.5,1.1);
+    vec3 b=cgBond(ledge>.5?vec2(p.x,.4+down*.3):p,blk.x,blk.y,mix(.06,.24,r2)*(1.-ledge));
     vec2 q=p*.62+vec2(b.z*5.3,b.z*9.1);
     float t=texture2D(tCg,q).r,e=min(b.x,b.y);
-    c=mix(vec3(.17,.163,.15),vec3(.325,.31,.28),clamp(b.z*.8+.9*(big.x-.35),0.,1.));
-    c=mix(c,c*vec3(1.12,.98,.82),step(.78,fract(b.z*7.7))*.7);
-    c*=.5+1.02*t;
+    c=mix(mix(vec3(.25,.244,.23),vec3(.34,.328,.3),1.-r2),mix(vec3(.12,.118,.113),vec3(.215,.21,.198),1.-r3*.35),r2*.9);
+    c=mix(c*.72,c*1.12,clamp(b.z*.8+.9*(big.x-.35),0.,1.));
+    c=mix(c,c*vec3(1.1,.99,.86),step(.78,fract(b.z*7.7))*.6);
+    c*=mix(1.,.5+1.02*t,mix(.55,1.,r2));
     float edge=smoothstep(0.,.05,e);
-    c*=mix(1.,.62+.38*edge,mid);
+    c*=mix(1.,.62+.38*edge,mid*rough);
     c=mix(c,vec3(.085,.08,.072),.8*max(midX*(1.-smoothstep(.007,.014+fw.x,b.x)),midY*(1.-smoothstep(.007,.014+fw.y,b.y))));
     c*=mix(1.,.86,(1.-mid)*.5);
     if(fine>.01){
       float a=texture2D(tCg,q+vec2(.012,0.)).r,d=texture2D(tCg,q+vec2(0.,.012)).r;
-      cgTilt.xy=vec2(t-a,t-d)*3.2*fine;
+      cgTilt.xy=vec2(t-a,t-d)*3.6*fine*rough;
       vec2 toward=vec2(b.x<b.y?1.:0.,b.x<b.y?0.:1.);
-      cgTilt.y+=(1.-edge)*toward.y*(fract(y/.46)>.5?.9:-.9)*fine;
+      cgTilt.y+=(1.-edge)*toward.y*(fract(y/blk.y)>.5?.9:-.9)*fine*rough;
     }
+    c*=1.-.62*r2*(1.-r3)*smoothstep(1.4,1.02,down)*step(1.02,down); // shade under the projecting course
     float run=smoothstep(.4,.62,texture2D(tCg,vec2(p.x*.19,y*.012+.11)).r+.18*exp(-down*.6));
     c*=1.-.46*run*(.35+.65*exp(-down*.35));
     float damp=exp(-y*1.5)*(.5+big.y);
     c=mix(c,vec3(.045,.058,.026)*(.6+t),clamp(damp*.95,0.,.8));
     c*=mix(.5,1.,smoothstep(-.02,.55,y));
     // ivy hangs from the coping in curtains of uneven length: leaves in season, bare runners in winter
-    float len=5.2*smoothstep(.42,.6,texture2D(tCg,vec2(p.x*.0037,.71)).r)*(.45+texture2D(tCg,vec2(p.x*.045,.23)).r);
+    float len=mix(5.2,mix(4.2,8.5,uCgGreen),r3)*smoothstep(mix(.42,.3,r3),mix(.6,.46,r3),texture2D(tCg,vec2(p.x*.0037,.71)).r)*(.45+texture2D(tCg,vec2(p.x*.045,.23)).r);
     float hang=len-down+1.5*(texture2D(tCg,p*.21).r-.45)+1.3*(texture2D(tCg,p*vec2(.83,.31)+.4).r-.45);
+    for(int i=0;i<1;i++)if(CGCLEAR)hang=-9.;
     if(hang>-.35){
       vec2 lv=p*1.15;
       float leaf=texture2D(tCg,lv).b,far=1.-mid,dens=smoothstep(-.35,1.3,hang)*(.55+.9*texture2D(tCg,p*vec2(.34,.12)+.6).r);
-      float green=uCgGreen,runner=smoothstep(.09,.0,abs(texture2D(tCg,p*vec2(.47,.085)+.13).r-.47))*smoothstep(.1,.6,dens),cover=clamp(mix(max(step(1.02-dens*mix(.42,1.02,green),leaf+.12),runner*(1.-green)*.8),dens*mix(.4,.95,green),far),0.,1.);
-      vec3 vine=mix(mix(vec3(.075,.055,.04),vec3(.17,.11,.066),leaf),mix(vec3(.028,.06,.014),vec3(.12,.2,.045),leaf*leaf*1.3),green);
+      float green=uCgGreen,bend=texture2D(tCg,p*.83+.3).r-.4,runner=smoothstep(.07,.0,abs(texture2D(tCg,p*vec2(.47,.13)+bend*vec2(.16,.1)+.13).r-.47))*smoothstep(.1,.75,dens),cover=clamp(mix(max(step(1.02-dens*mix(.2,1.02,green),leaf+.12),runner*(1.-green)*.8),dens*mix(.24,.95,green),far),0.,1.);
+      vec3 vine=mix(mix(vec3(.07,.058,.047),vec3(.15,.115,.083),leaf),mix(vec3(.028,.06,.014),vec3(.12,.2,.045),leaf*leaf*1.3),green)*(.5+1.2*texture2D(tCg,p*vec2(.13,.17)+.2).r);
       c=mix(c*(1.-.35*dens),vine,cover);
       if(fine>.01)cgTilt.xy=mix(cgTilt.xy,vec2(leaf-texture2D(tCg,lv+vec2(.006,0.)).b,leaf-texture2D(tCg,lv+vec2(0.,.006)).b)*1.4*fine,cover);
+    }
+    // tile walls: a stone frame, glazed tiles with pale joints, the picture on them
+    float art=0.,tile=.3,framed=0.;vec2 o=vec2(0.);
+    if(north>.5&&IN0){art=1.;o=vec2(396.,.75);}
+    else if(north>.5&&IN1){float s=(p.x-2692.)/12.;if(fract(s)<.8334){art=2.+floor(s);o=vec2(2692.+floor(s)*12.,.7);}}
+    else if(north>.5&&IN2){art=7.;tile=.25;o=vec2(2797.,.9);}
+    else if(IN3){art=8.;tile=.1;o=vec2(4165.,.6);}
+    else if(north>.5&&(OUT0||OUT2)||OUT3)framed=1.;
+    if(framed>.5){c=vec3(.3,.295,.28)*(.75+.5*t);cgTilt.xy*=.2;}
+    if(art>.5){
+      vec2 m=p-o,ti=floor(m/tile),tf=abs(fract(m/tile)-.5)*tile;float hh=cgH(ti+art*7.);
+      vec3 pic=vec3(.56,.53,.465);
+      if(art<1.5)pic*=mix(vec3(1.),cgProc(m,pdx,pdy),.88);
+      else if(art<6.5){ // five abstract ceramic works in relief
+        float k=art-2.,sm=1.-smoothstep(.02,.12,px);vec2 v=m-vec2(5.,1.25);float w=0.;
+        if(k<.5){vec2 g=abs(fract(m*1.25)-.5);float ring=max(g.x,g.y);w=step(.5,fract(ring*5.+.25*step(.5,cgH(floor(m*1.25)))));pic=mix(vec3(.55,.36,.22),vec3(.78,.7,.56),w);}
+        else if(k<1.5){vec2 g=fract(m*.8)-.5,id=floor(m*.8);float a=atan(g.y,g.x)+6.283*cgH(id),d=length(g);w=step(d,.2+.16*cos(a*5.)*step(.35,cgH(id+3.)));pic=mix(vec3(.1,.15,.27),vec3(.86,.8,.62),w);}
+        else if(k<2.5){w=.5+.5*sin(m.y*9.+1.6*sin(m.x*.9)+.8*sin(m.x*2.3));pic=mix(vec3(.17,.3,.33),vec3(.7,.75,.7),w);}
+        else if(k<3.5){vec2 g=floor(m*vec2(3.,4.)+vec2(0.,.5*floor(m.x*3.)));w=cgH(g+5.);pic=mix(vec3(.42,.2,.13),vec3(.72,.62,.46),w);}
+        else{w=.5+.5*cos(length(v*vec2(.7,1.))*9.);pic=mix(vec3(.32,.38,.27),vec3(.82,.79,.7),w);}
+        pic*=.72+.5*t;pic*=1.-.18*sm*(1.-abs(2.*w-1.));
+      }
+      else if(art<7.5){ // the rainbow stripes of a child's hanbok sleeve
+        float s=mod(floor(m.x/.25+.001),7.);
+        pic=s<.5?vec3(.62,.07,.06):s<1.5?vec3(.86,.62,.09):s<2.5?vec3(.05,.26,.13):s<3.5?vec3(.78,.76,.7):s<4.5?vec3(.06,.13,.4):s<5.5?vec3(.75,.26,.36):vec3(.4,.55,.16);
+      }
+      else{ // 10 cm tiles, each painted by another hand
+        float s=cgH(ti+9.),u=cgH(ti+23.);pic*=u<.2?vec3(.72,.9,1.05):u<.36?vec3(1.05,.86,.66):u<.5?vec3(.78,.98,.76):u<.6?vec3(1.05,.72,.7):vec3(1.);float ink=texture2D(tCg,p*2.3+s*7.).g;
+        pic=mix(pic,s<.25?vec3(.35,.5,.62):s<.45?vec3(.75,.5,.3):s<.6?vec3(.42,.55,.34):s<.75?vec3(.68,.33,.32):vec3(.24,.25,.33),smoothstep(.34,.5,ink)*mix(.5,.9,mid));
+      }
+      float gr=tile*.5-max(tf.x,tf.y),line=(1.-smoothstep(.0015,.004+px*.7,gr))*(1.-smoothstep(tile*.12,tile*.5,px));
+      if(art>1.5)pic*=.72;c=pic*(.92+.12*hh);c=mix(c,vec3(.42,.41,.385),line*.75);
+      c*=mix(.8,1.,smoothstep(0.,.5,big.y+.25));cgTilt.xy=(vec2(cgH(ti+1.),cgH(ti+2.))-.5)*.035*mid;cgRough=.4;
     }
     cgGlow=c*vec3(1.,.66,.36)*uCgNight*4.6*exp(-lamp*lamp*.26)*exp(-abs(y-.35)*.95);
   }else if(cgK<3.5){ // the walkway: worn slabs, a kerb of long stones at the water
@@ -87,9 +162,11 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     c=mix(vec3(.185,.176,.16),vec3(.27,.256,.232),b.z*.7+.8*(big.x-.35));
     c=mix(c,vec3(.31,.302,.285)*(.8+.3*b.z),kerb);
     c*=.66+.68*t;
+    // further down the path is a jointless red-brown paving between the same kerbs
+    float plain=step(REACH0,p.x)*(1.-kerb);c=mix(c,mix(vec3(.185,.125,.1),vec3(.2,.165,.128),step(REACH1,p.x))*(.62+.8*texture2D(tCg,cgW.xz*1.9).r)*(.8+.6*big.x),plain);
     float tread=exp(-pow((p.y-1.75)*.95,2.));
     c*=.9+.16*tread;
-    c=mix(c,vec3(.07,.062,.045),mid*(1.-smoothstep(.004,.011+px,j))*.72);
+    c=mix(c,vec3(.07,.062,.045),mid*(1.-smoothstep(.004,.011+px,j))*.72*(1.-plain));
     float dirt=smoothstep(.45,0.,p.y)+.55*smoothstep(.5,0.,abs(p.y-3.1));
     c=mix(c,vec3(.085,.078,.05),clamp(dirt*(.25+big.y),0.,.7));
     if(fine>.01)cgTilt.xy=vec2(t-texture2D(tCg,cgW.xz*.71+b.z+vec2(.01,0.)).r,t-texture2D(tCg,cgW.xz*.71+b.z+vec2(0.,.01)).r)*1.6*fine;
@@ -123,7 +200,9 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
   c*=1.-.38*uCgWet*(1.-cgMetal);cgRough=mix(cgRough,.34,uCgWet*(.3+.7*flat1)*(1.-cgMetal));
   float snow=uCgSnow*flat1*smoothstep(.0,.35,uCgSnow+.5*big.x-.3);c=mix(c,vec3(.74,.77,.82),snow);cgRough=mix(cgRough,.92,snow);
   diffuseColor.rgb=c;
-}`;
+}`
+  .replace(/REACH0/g, F1(REACH[0])).replace(/REACH1/g, F1(REACH[1])).replace(/IN([0-3])/g, (_, k) => IN(+k)).replace(/OUT([0-3])/g, (_, k) => IN(+k, .09))
+  .replace('for(int i=0;i<1;i++)if(CGCLEAR)', `if(${ART.map((a, k) => `${a.north ? 'north>.5&&' : ''}p.x>${F1(a.a - 1)}&&p.x<${F1(a.b + 1)}`).join('||')})`);
 const TILT = `#include <normal_fragment_maps>
 {
   vec3 qx=dFdx(cgW),qy=dFdy(cgW);vec2 sx=dFdx(cgP.xy),sy=dFdy(cgP.xy);float dt=sx.x*sy.y-sx.y*sy.x;
@@ -188,10 +267,10 @@ export function skins(THREE, C, U) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     swap(s, vert(''), 'vertexShader');
-    swap(s, [['#include <common>', '#include <common>\n' + HEAD], ['#include <color_fragment>', STONE], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
+    swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC], ['#include <color_fragment>', STONE], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
       ['#include <normal_fragment_maps>', TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
   };
-  mat.customProgramCacheKey = () => 'cgc-stone-1';
+  mat.customProgramCacheKey = () => 'cgc-stone-2';
   flow.color.setRGB(1, 1, 1); flow.vertexColors = true; flow.roughness = .07; flow.name = 'stream-water';
   flow.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -245,7 +324,7 @@ function bar(out, p, q, r) {
   for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + .5, n = [0, 1, 2].map(k => s[k] * cos(a) + t[k] * sin(a)); for (const c of [p, q]) out.put(c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r, ...n, 0, 0, 255, 7); }
   for (let i = 0; i < 3; i++) { const a = o + i * 2, b = o + (i + 1) % 3 * 2; out.idx.push(a, b, a + 1, b, b + 1, a + 1); }
 }
-const sink = () => ({ n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, 255, 255, k * 20); this.n++; } });
+const sink = () => ({ n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, k === 2 ? 0 : 255, 255, k * 20); this.n++; } });
 
 /** Everything solid that starts in piece k (PIECE metres of stream); far pieces leave out railings and small stones. Pure. */
 export function solids(C, k, far = false) {
@@ -294,6 +373,40 @@ export function solids(C, k, far = false) {
   return out;
 }
 
+/** The three piers of the old elevated road: footing, shaft and a hammerhead as wide as the road was. They show from far away. Pure. */
+export function piers(C) {
+  const out = sink();
+  for (const [i, s] of PIERS.entries()) {
+    const P = at(C, s), y = P.y + C.BED, top = y + 8.1, w = 5.6, d = .95, X = (a, b) => P.x + P.nz * a + P.nx * b, Z = (a, b) => P.z - P.nx * a + P.nz * b;
+    box(out, P, -1.7, 1.7, -1.9, 1.9, y - .3, y + 1.1, 8, .8, 31, i * .3); box(out, P, -d, d, -1.35, 1.35, y + 1.1, top - 1.5, 8, .84, 30, i * .3);
+    // the head: a deep middle that thins towards both ends, where the beams were cut
+    const line = [[-w, top], [w - .5 * i, top], [w - .3 - .5 * i, top - .62], [1.7, top - 1.6], [-1.7, top - 1.6], [-w + .4, top - .7]], flat = (n, a) => { const o = out.n; for (const [b, v] of line) out.put(X(a, b), v, Z(a, b), P.nz * n, 0, -P.nx * n, i * .3, 0, 165, 8); for (let k = 1; k < 5; k++) out.idx.push(o, ...(n > 0 ? [o + k + 1, o + k] : [o + k, o + k + 1])); };
+    flat(1, d); flat(-1, -d);
+    for (let k = 0; k < 6; k++) { const [b0, y0] = line[k], [b1, y1] = line[(k + 1) % 6], l = hypot(b1 - b0, y1 - y0), nb = -(y1 - y0) / l, ny = (b1 - b0) / l, o = out.n; for (const a of [-d, d]) for (const [b, v] of [[b0, y0], [b1, y1]]) out.put(X(a, b), v, Z(a, b), P.nx * nb, ny, P.nz * nb, i * .3, 0, ny > 0 ? 170 : 120, 8); out.idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+  }
+  return out;
+}
+
+/** What stops a body in piece k, as entries for the extra list of the streamer's collider: { pts, box, low, top }, tested with a point half a metre
+ *  over the feet. The walls from the walkway up, the railing on the coping from the street side, stairs from the side, the old piers. Pure. */
+export function barriers(C, k) {
+  const out = [], s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step; if (s0 < C.SILL || s1 > end) return out;
+  const quad = (a, b, f, low, top) => { const A = at(C, a - .05), B = at(C, b + .05), pts = []; for (const [P, o] of [[A, f(A, 0)], [B, f(B, 0)], [B, f(B, 1)], [A, f(A, 1)]]) pts.push(P.x + P.nx * o, P.z + P.nz * o); const X = [0, 2, 4, 6].map(i => pts[i]), Z = [1, 3, 5, 7].map(i => pts[i]); out.push({ pts: new Float32Array(pts), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), low, top, spark: 0 }); };
+  for (const [q, sg] of [[0, 1], [1, -1]]) for (let a = s0; a < s1; a += C.D.step) {
+    const b = a + C.D.step, P = at(C, a), Q = at(C, b), wall = (o0, o1) => (R, e) => sg * (R.hw[q] + (e ? o1 : o0)), cop = min(P.top[q], Q.top[q]) + .25;
+    quad(a, b, wall(0, .5), P.y - 1, cop - .55);
+    const gap = C.stairs.find(t => t.sg === sg && t.s < b && t.s + 1.4 > a);
+    for (const [u, v] of gap ? [[a, gap.s], [gap.s + 1.4, b]] : [[a, b]]) if (v - u > .2 && C.clear((u + v) / 2, (v - u) / 2)) quad(u, v, wall(0, .45), cop - .9, max(P.top[q], Q.top[q]) + 1.13);
+  }
+  for (const t of C.stairs) if (t.s >= s0 && t.s < s1) {
+    const q = t.sg > 0 ? 0 : 1, side = (o0, o1) => (R, e) => t.sg * (R.hw[q] - (e ? o1 : o0));
+    quad(t.s, t.s + 1.5, side(0, C.STW), -1e9, t.top - .02); quad(t.s, t.s + 1.5, side(C.STW - .05, C.STW + .03), t.top, t.top + .9); quad(t.s, t.s + .06, side(0, C.STW), t.top, t.top + .9);
+    for (let i = 1; i <= t.n; i += 3) { const a = t.s + 1.5 + (i - 1) * C.GO, j = min(t.n, i + 2), b = t.s + 1.5 + j * C.GO, y = t.top - j * C.RISE; quad(a, b, side(0, C.STW), -1e9, y - .02); quad(a, b, side(C.STW - .05, C.STW + .03), y, y + .9); }
+  }
+  for (const s of PIERS) if (s >= s0 && s < s1) quad(s - 1.7, s + 1.7, (R, e) => e ? 1.9 : -1.9, -1e9, at(C, s).y + 7);
+  return out;
+}
+
 /** Plants of piece k: [x, y, z, turn, width, height, card, shade, order], card 0 silver grass, 1 reeds, 2 pussy willow, 3 sedge. */
 export function plants(C, k) {
   const out = [], s0 = k * PIECE, end = (C.D.s.length - 2) * C.D.step, wk = C.D.walk; if (s0 < C.SILL + 25 || s0 + PIECE > end) return out;
@@ -317,9 +430,17 @@ const PLANT_V = `#include <begin_vertex>
 }`;
 
 export function createCheonggyeStream({ THREE: T0 }, scene) {
-  const U = { tCg: { value: null }, uCgNight: { value: 0 }, uCgGreen: { value: 0 }, uCgTime: { value: 0 }, uCgWet: { value: 0 }, uCgSnow: { value: 0 } };
+  const U = { tCg: { value: null }, tCgArt: { value: null }, uCgNight: { value: 0 }, uCgGreen: { value: 0 }, uCgTime: { value: 0 }, uCgWet: { value: 0 }, uCgSnow: { value: 0 } };
   const base = document.baseURI, solid = new Map(), plant = new Map();
-  let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false;
+  let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null;
+  // the figure sheet of the procession is only on the graphics card while its wall is near
+  const mural = s => {
+    const w = ART[0], near = s > w.a - 330 && s < w.b + 330;
+    if (near && !art) { art = 1; picture('cheonggye_banchado', true).then(t => { if (dead || !art) return t.dispose(); t.anisotropy = 8; U.tCgArt.value = t; art = 2; }, () => { art = 0; }); }
+    else if (!near && art === 2) { const t = U.tCgArt.value; U.tCgArt.value = blank; art = 0; t.dispose(); }
+  };
+  const unfence = () => { if (fence.length) owner?.removeExtra(fence); fence = []; fenceAt = NaN; };
+  const enclose = (s, coll) => { if (!coll?.addExtra || abs(s - fenceAt) < PIECE && coll === owner) return; unfence(); owner = coll; fenceAt = s; for (let k = floor((s - 45) / PIECE); k <= floor((s + 45) / PIECE); k++) fence.push(...barriers(C, k)); if (fence.length) coll.addExtra(fence); };
   const picture = (name, srgb) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T0.Texture(im); t.wrapS = t.wrapT = T0.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T0.SRGBColorSpace; t.needsUpdate = true; ok(t); }; im.onerror = no; im.src = new URL('textures/' + name + '.webp', base).href; });
   const nearest = (x, z) => { const S = C.D.s; let b = -1, d = 1e18; for (let i = 0; i < S.length; i += 2) { const e = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (e < d) { d = e; b = i; } } return [b * C.D.step, Math.sqrt(d)]; };
   function make(atlas) {
@@ -352,6 +473,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       const far = abs((k + .5) * PIECE - s) > NEAR, id = far ? -k - 1 : k; let v = solid.get(id); if (!v) { solid.set(id, v = solids(C, k, far)); yield; } nv += v.n; ni += v.idx.length; list.push(v);
       if (!plant.has(k)) { plant.set(k, plants(C, k)); yield; }
     }
+    if (PIERS.some(p => abs(p - s) < 700)) { const v = old ||= piers(C); nv += v.n; ni += v.idx.length; list.push(v); }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
     for (const v of list) { pos.set(v.pos, o * 3); uv.set(v.uv, o * 2); col.set(v.col, o * 4); for (let i = 0; i < v.n; i++) for (let c = 0; c < 3; c++) nor[(o + i) * 4 + c] = v.nor[i * 3 + c] * 127; for (let i = 0; i < v.idx.length; i++) idx[q++] = v.idx[i] + o; o += v.n; }
     yield;
@@ -367,21 +489,24 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
   }
   const pump = () => { if (dead || !job) return; const t = performance.now(); while (performance.now() - t < 2) if (job.next().done) { job = null; return; } setTimeout(pump, 16); };
   const api = {
-    stats: null, get ready() { return !!body && !job; },
+    stats: null, get ready() { return !!body && !job; }, get pictures() { return art === 2; },
     update() {
       const g = G(), eye = g?.camera?.position || g?.st?.pos; if (dead || !eye) return;
       C ||= scene.getObjectByName?.('cheonggyecheon')?.userData.cgc; if (!C) return;
       if (C.night) U.uCgNight = C.night; if (C.time) U.uCgTime = C.time;
       const [s, d] = nearest(eye.x, eye.z);
+      // the player's own place counts for what stops a body, the camera's for what is drawn
+      const p = g.st?.pos || eye, [ps, pd] = nearest(p.x, p.z); if (pd < 60) enclose(ps, g.streamer?.collider); else if (fence.length) unfence();
       if (d > 700) { if (body) body.visible = leaves.visible = false; atS = NaN; return; }
-      if (!asked) { asked = true; Promise.all([picture('cheonggye_detail'), picture('cheonggye_plants', true)]).then(([t, a]) => { if (dead) return; U.tCg.value = t; skins(T0, C, U); make(a); }, e => console.warn('[cheonggye-stream]', e?.message || e)); return; }
+      if (!asked) { asked = true; blank = new T0.Texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); blank.needsUpdate = true; U.tCgArt.value = blank; Promise.all([picture('cheonggye_detail'), picture('cheonggye_plants', true)]).then(([t, a]) => { if (dead) return; U.tCg.value = t; skins(T0, C, U); make(a); }, e => console.warn('[cheonggye-stream]', e?.message || e)); return; }
       const now = g.news?.now?.() ?? Date.now(); U.uCgGreen.value = bareAt(now, 37.57) ? 0 : 1 - .75 * foliageAt(now, 37.57);
       U.uCgWet.value = g.weather?.wet || 0; U.uCgSnow.value = g.weather?.snowCover || 0;
       if (!body) return;
+      mural(s);
       if (d > 160) { body.visible = leaves.visible = false; atS = NaN; return; }
       if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
     },
-    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } U.tCg.value?.dispose(); },
+    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } U.tCg.value?.dispose(); U.tCgArt.value?.dispose(); unfence(); },
   };
   timer = setInterval(api.update, 400);
   return api;

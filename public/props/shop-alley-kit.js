@@ -21,15 +21,19 @@ const J = {
   ㅈ: [[0, 1, 1, 1], [.5, 1, 0, 0], [.5, .6, 1, 0]], ㅊ: [[.3, 1, .7, 1], [0, .76, 1, .76], [.5, .76, 0, 0], [.5, .45, 1, 0]],
   ㅋ: [[0, 1, 1, 1], [1, 1, .8, 0], [0, .52, .9, .52]], ㅌ: [[0, 1, 1, 1], [0, .5, 1, .5], [0, 0, 1, 0], [0, 1, 0, 0]],
   ㅍ: [[0, 1, 1, 1], [.28, 1, .28, 0], [.72, 1, .72, 0], [0, 0, 1, 0]], ㅎ: [[.3, 1, .7, 1], [0, .78, 1, .78], 'o'],
+  ㄲ: [[0, 1, .42, 1], [.42, 1, .36, 0], [.56, 1, 1, 1], [1, 1, .94, 0]], ㄸ: [[0, 1, .42, 1], [0, 1, 0, 0], [0, 0, .42, 0], [.58, 1, 1, 1], [.58, 1, .58, 0], [.58, 0, 1, 0]],
   ㅏ: [[.4, 1, .4, 0], [.4, .5, 1, .5]], ㅑ: [[.4, 1, .4, 0], [.4, .65, 1, .65], [.4, .35, 1, .35]], ㅓ: [[.75, 1, .75, 0], [.1, .5, .75, .5]],
   ㅕ: [[.75, 1, .75, 0], [.1, .65, .75, .65], [.1, .35, .75, .35]], ㅣ: [[.6, 1, .6, 0]], ㅔ: [[.55, 1, .55, 0], [1, 1, 1, 0], [.1, .5, .55, .5]], ㅐ: [[.3, 1, .3, 0], [.9, 1, .9, 0], [.3, .5, .9, .5]],
   ㅗ: [[.5, .9, .5, .2], [0, .2, 1, .2]], ㅛ: [[.3, .9, .3, .2], [.7, .9, .7, .2], [0, .2, 1, .2]], ㅜ: [[0, .8, 1, .8], [.5, .8, .5, 0]],
   ㅠ: [[0, .8, 1, .8], [.3, .8, .3, 0], [.7, .8, .7, 0]], ㅡ: [[0, .5, 1, .5]],
 };
+// 숫자(손으로 쓴 값): 같은 0~1 상자
+const DIGIT = { 0: ['O'], 1: [[.5, 1, .5, 0]], 2: [[.05, .9, .85, 1], [.95, .95, .9, .55], [.9, .55, 0, 0], [0, 0, 1, 0]], 3: [[.05, 1, .95, 1], [.95, 1, .45, .58], [.45, .58, .95, .4], [.95, .4, .8, 0], [.8, 0, 0, .05]], 4: [[.65, 1, 0, .35], [0, .35, 1, .35], [.7, .7, .7, 0]], 5: [[.95, 1, .1, 1], [.1, 1, .05, .58], [.05, .58, .95, .5], [.95, .5, .8, 0], [.8, 0, 0, .05]], 6: ['o', [.75, 1, .12, .4]] };
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
 const PAIR = { ㅘ: 'ㅗㅏ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ' };
 // 글자 → [자모, x, y, 폭, 높이]
 function glyph(ch) {
+  if (DIGIT[ch]) return [[ch, 0, 0, 1, 1]];
   const c = ch.charCodeAt(0) - 0xAC00, i = CHO[c / 588 | 0], v = JUNG[(c % 588) / 28 | 0], f = JONG[c % 28], y = f ? .42 : 0, h = 1 - y, out = [];
   if (PAIR[v]) out.push([i, .08, y + h * .48, .5, h * .52], [PAIR[v][0], 0, y, .68, h * .4], [PAIR[v][1], .68, y, .32, h]);
   else if ('ㅗㅛㅜㅠㅡ'.includes(v)) out.push([i, .17, y + h * .5, .66, h * .5], [v, 0, y, 1, h * .42]);
@@ -109,7 +113,7 @@ export class Kit {
     L.forEach((ch, k) => {
       if (ch === ' ') return;
       const ox = x - W / 2 + k * (w + gap);
-      for (const [j, a, b, gw, gh] of glyph(ch)) for (const s of J[j]) {
+      for (const [j, a, b, gw, gh] of glyph(ch)) for (const s of J[j] || DIGIT[j]) {
         const X = u => ox + (a + u * gw) * w, Y = v => y + (b + v * gh) * h;
         if (s === 'O' || s === 'o') {
           const top = s === 'o' ? .62 : 1, cx = X(.5), cy = Y(top / 2), rx = gw * w * (s === 'o' ? .4 : .5), ry = gh * h * top / 2;
@@ -143,6 +147,25 @@ export function bush(k, x, y, z, rx, ry, rz, n, m, col, seed) {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     const c = shade(col, .62 + .5 * (j + .5) / m + .18 * r()), a = P(i, j), b = P(i + 1, j), d = P(i, j + 1), e = P(i + 1, j + 1);
     if (!j) k.face([a, e, d], c); else if (j === m - 1) k.face([a, b, d], c); else if (j & 1) { k.face([a, b, d], c); k.face([b, e, d], c); } else { k.face([a, b, e], c); k.face([a, e, d], c); }
+  }
+}
+/** 다듬은 관목이나 왜성 침엽수 하나: 어두운 속(앞이 비치지 않게)과 바깥을 보는 잎 조각 leaves장(장마다 삼각형 하나). 윤곽은 잎이 만든다.
+ *  y는 밑, h는 높이. cone: 뾰족한 침엽수. size: 잎 조각 길이. 잎 하나가 아니라 잔가지 끝 한 줌이라 실제 잎(1.5~3 cm, 회양목과 사철나무)보다 크다(추정) */
+export function shrubby(k, x, y, z, rx, h, rz, leaves, size, col, seed, { cone, n = 6, m = 3 } = {}) {
+  const r = rng(seed), p1 = r() * 6, p2 = r() * 6, { PI, sin, cos, hypot, sqrt } = Math;
+  const R = v => cone ? (v < .12 ? .72 + v * 2.3 : (1 - v) * 1.12 + .02) : sqrt(Math.max(0, 1 - Math.abs(v * 1.9 - .9) ** 2.6)), lump = (a, v) => 1 + .09 * sin(a * 3 + p1 + v * 5) + .07 * sin(a * 5 + p2 - v * 9);
+  const at = (a, v, q) => { const w = R(v) * lump(a, v) * q; return [x + cos(a) * w * rx, y + h * v, z + sin(a) * w * rz]; };
+  const core = (i, j) => at((i + (j & 1) * .5) / n * PI * 2, j / m * (cone ? .97 : .93), .86);
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const c = shade(col, .2 + .22 * j / m), a = core(i, j), b = core(i + 1, j), d = core(i, j + 1), e = core(i + 1, j + 1); if (j & 1) { k.face([a, d, b], c); k.face([b, d, e], c); } else { k.face([a, e, b], c); k.face([a, d, e], c); } }
+  if (!cone) k.face([...Array(n)].map((_, i) => core(n - i, m)), shade(col, .5));
+  for (let i = 0; i < leaves; i++) {
+    const u = (i + r()) / leaves, v = cone ? 1 - sqrt(1 - u * .998) : u ** .85, a = i * 2.39996 + r() * .5, q = .87 + r() * .13, o = at(a, v, q), e = .02;
+    const s = (R(Math.min(1, v + e)) - R(Math.max(0, v - e))) / (2 * e) * (rx + rz) / 2 / h, N = unit([cos(a) / rx * rz, -s, sin(a)]);     // 바깥 방향
+    const T = [-sin(a), 0, cos(a)], B = cross(T, N), t = r() * PI * 2, up = cone ? .75 : .55 + r() * .5, l = size * (.7 + r() * .6);
+    const D = unit(T.map((g, j) => g * cos(t) + B[j] * sin(t) + N[j] * up)), S = unit(cross(D, unit(N.map(g => g + (r() - .5) * .8)))), w = l * (cone ? .3 : .46);
+    const A = o.map((g, j) => g - D[j] * l * .35 + S[j] * w), C = o.map((g, j) => g - D[j] * l * .35 - S[j] * w), E = o.map((g, j) => g + D[j] * l * .65), F = cross(sub(E, A), sub(C, A));
+    const back = F[0] * N[0] + F[1] * N[1] + F[2] * N[2] < 0, c = shade(mix(col, [col[0] * 1.5, col[1] * 1.12, col[2] * .9], r() * .6), (.42 + .5 * v) * (.62 + r() * .75)), nn = N.map((g, j) => g * .8 + (r() - .5) * .7 + (j === 1 ? .15 : 0)), ns = unit(nn);
+    k.face(back ? [A, C, E] : [A, E, C], c, [ns, ns, ns]);
   }
 }
 /** Kit → THREE 지오메트리. scale: 축마다 나눌 값(폭 1, 층고 1 단위 소품), flip: z를 뒤집어 벽 뒤에 접음(거울 인스턴스용), extra: ex를 담을 속성 이름.

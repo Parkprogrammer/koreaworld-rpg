@@ -1,0 +1,19 @@
+{
+  "id": "civic-jeju-icc",
+  "kind": "landmark",
+  "name": "Jeju International Convention Center (제주 국제컨벤션센터)",
+  "files": [
+    "models/heroes/civic-jeju-icc.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.424476,
+    33.241391
+  ],
+  "notes": "International Convention Center Jeju, rebuilt from the plan seen in an aerial picture (looked at only, nothing copied): one ellipse of about 158 by 100 m with a white rim, grey metal roof, two fields of solar panels and a central seam, a round tower with a glass dome, an L-shaped annex, a podium with a green terrace and a long white gallery roof beside the south-east road, a north-east porch, a sail canopy and a footbridge to the north-west. The outline agrees with the mapped building (13,962 m2, 35 m high) of OpenStreetMap / Overture. The number and height of the storeys, the columns, facade joinery, colours of the glass, doors, the lettering and all heights of the lower parts are estimates."
+}

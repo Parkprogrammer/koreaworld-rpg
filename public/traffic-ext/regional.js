@@ -2,6 +2,7 @@ import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 import { connectRamps, trafficDeck } from './ramp-traffic.js';
+import { gateZ } from './bus-doors.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -539,7 +540,7 @@ let doorIM = null;
 // doorway from the floor line (0.45 m; the side skirt ends 0.30 to 0.34 m up) to 2.3 m, 1.2 cm thick, its centre 0.8 cm outside the flank of
 // the shuttle model both share (|x| 1.25 m bus, 1.24 m coach; gpu-a 1211-f: a 6 cm thick board 3 cm out, down to 0.35 m, read as a plank)
 const DOOR_H = 1.85, DOOR_Y = 0.45, DOOR_W = 1.1, DOOR_OPEN = 0.7, DOOR_T = 0.012, FLANK_BUS = 1.25, FLANK_COACH = 1.24;
-export function busDoors(T, scene, agents, now = Infinity) {
+export function busDoors(T, scene, agents, now = Infinity, inside = null) { // inside: the bus the player is in, drawn by ./bus-cabin.js
   if (!agents) { if (doorIM) doorIM.count = 0; return; }
   if (!doorIM) {
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
@@ -549,7 +550,7 @@ export function busDoors(T, scene, agents, now = Infinity) {
   let n = 0;
   for (const a of agents) {
     const m = a.motion;
-    if (!(a.isBus || a.hw) || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
+    if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || a._leaf || n + 2 > 64) continue; // _leaf: 가까운 버스는 bus-doors.js가 문짝을 접는다
     // A passenger can flag a bus as the doors are closing. The driver
     // keeps them open without restarting the scheduled boarding clock.
     const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
@@ -558,7 +559,7 @@ export function busDoors(T, scene, agents, now = Infinity) {
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
     const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.hw ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
     // a coach has one door, ahead of the front axle
-    for (const o of a.hw ? [a.len * 0.4] : [a.len * 0.36, -a.len * 0.04]) {
+    for (const o of a.hw ? [a.len * 0.4] : [gateZ(a, 0), gateZ(a, 1)]) {
       A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, DOOR_H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + DOOR_H / 2, m[6] + fz * o + rz * hw, 1);
       doorIM.setMatrixAt(n++, M.fromArray(A));
     }

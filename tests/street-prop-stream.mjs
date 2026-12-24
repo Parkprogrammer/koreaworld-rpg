@@ -92,6 +92,50 @@ try {
   check(shops.mesh, 3, true);
   shops.dispose();
 
+  // A neighbour that arrives farther away than the layer shows does not lay out this tile again. It does once the player is near.
+  let laid = 0;
+  const far = make({ *compute({ tx }) { if (tx === 1) laid++; return tx === 1 ? batch(1) : []; } });
+  pos.x = 520;
+  for (let i = 0; i < 6; i++) await frame(far);
+  assert.equal(laid, 1);
+  ways[2] = [{ c: 5, w: 4, pts: [[1005, 240], [1050, 240]] }];
+  streamer.committedCount++;
+  for (let i = 0; i < 40; i++) await frame(far);
+  assert.equal(laid, 1, 'tile 2 is 480 m away');
+  assert.ok(!far.busy && far.items.length, 'the finished layout stays');
+  pos.x = 860;
+  for (let i = 0; i < 6; i++) await frame(far);
+  assert.equal(laid, 2, 'within reach of the new neighbour');
+  ways[1] = [{ c: 5, w: 4, pts: [[505, 240], [560, 240]] }];
+  pos.x = 520; streamer.committedCount++;
+  for (let i = 0; i < 40; i++) await frame(far);
+  assert.equal(laid, 3, 'a change of the tile itself counts anywhere');
+  far.dispose(); ways.length = 2;
+
+  // An error in the middle of a layout, or of the lists the layers share, is reported as it is and the work starts again.
+  // The dead job used to stay in the cache and end without a value on every later frame.
+  let broken = true;
+  const flaky = make({ *compute({ tx }) { yield 'wait'; if (broken) throw Error('no height here'); return tx === 1 ? batch(1) : []; } });
+  pos.x = 560;
+  await frame(flaky);
+  for (let i = 0; i < 4; i++) {
+    await assert.rejects(async () => { for (let n = 0; n < 5; n++) await frame(flaky); }, /no height here/);
+    await Promise.resolve();
+  }
+  broken = false;
+  for (let i = 0; i < 30; i++) await frame(flaky);
+  assert.ok(!flaky.busy && flaky.items.length === 4, 'the layer comes back after the error');
+  flaky.dispose();
+  const quads = coll.quads;
+  coll.quads = () => { throw Error('no walls yet'); };
+  coll.byChunk.set('1,1', [{ x0: 510, z0: 510, x1: 520, z1: 520, pts: [510, 510, 520, 510, 520, 520, 510, 520] }]);
+  const first = make({ *compute({ tx }) { return tx === 1 ? batch(1) : []; } }), second = make({ *compute({ tx }) { return tx === 1 ? batch(1) : []; } });
+  for (let i = 0; i < 6; i++) for (const l of [first, second]) await assert.rejects(async () => { for (let n = 0; n < 40; n++) await frame(l); }, /no walls yet/);
+  coll.quads = quads;
+  for (let i = 0; i < 40; i++) await frame(first, second);
+  assert.ok(first.items.length === 4 && second.items.length === 4, 'both layers come back');
+  first.dispose(); second.dispose(); coll.byChunk.clear();
+
   // The dynamically loaded station layer must also give back the budget.
   let release;
   const ktxStations = new Promise(resolve => { release = resolve; });

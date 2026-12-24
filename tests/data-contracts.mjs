@@ -48,6 +48,7 @@ const buildConsumers = {
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
+  'median-stops.json': ['public/props-ext/median-stops.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],
   'lift-gates.json': ['public/props-ext/lift-gates.js'],
   'parking-entrances.json': ['public/props-ext/parking-entrances.js'],
@@ -55,11 +56,11 @@ const buildConsumers = {
   'exit-signs.json': ['public/props-ext/exit-signs.js'],
   'speed-limits.json': ['public/carjack/street-traffic.js'],
   'bus-lane-roads.json': ['public/traffic-ext/autopilot.js'],
-  // 첫 시작 랜덤 시민 빙의 스폰 표 (index.html 부팅 스크립트가 받음, scripts/build-spawn-pool.mjs)
-  'npc/spawn-pool.json': ['index.html', 'public/npc/national-citizens.js'],
+  // 역 가까이에서 낮 일과가 있는 이름 있는 시민 (scripts/build-spawn-pool.mjs)
+  'npc/spawn-pool.json': ['public/npc/national-citizens.js', 'scripts/build-who-deck.mjs'],
   'npc/citizen-areas.json': ['public/npc/national-citizens.js'],
-  // 시작 화면 '누구에게 깃들까' 카드 (public/npc/who-pick.js, scripts/build-who-pick.mjs)
-  'npc/who-pick.json': ['public/npc/who-pick.js'],
+  // 그 시민들의 활동, 직업, 마음 모형 입력 (scripts/build-who-pick.mjs). 시작 화면 묶음 public/who에 들어간다
+  'npc/who-pick.json': ['scripts/build-who-deck.mjs'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
   'npc/places.json': ['public/npc/npc-places.js'],
   // 산책, 운동을 가는 실제 공원 (scripts/bake-npc-parks.mjs)
@@ -110,6 +111,8 @@ const consumers = {
   'building-archetypes.json': ['src/arch-instancing.js'],
   'building-colors.json': ['src/worker-init-data.js'],
   'cheonggyecheon.json': ['public/npc/npc.js', 'src/seoul-boot.js'], // npc.js: far crowd lines on the stream walkways (stream-walks.js)
+  'seoul-metro-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd stationHourF (Seoul exits by station and hour, OA-12252)
+  'seoul-bus-stop-hours.json': ['public/npc/npc.js'], // npc.js loads it for regional-crowd busStopF (Seoul shelter lines by stop and hour, OA-12913)
   'citizens/curves.json': ['public/npc/npc.js'],
   'tunnel-roads.json': ['src/lazy-entry.js'],
   'road-links.json': ['src/lazy-entry.js'],
@@ -120,6 +123,7 @@ const consumers = {
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
+  'guide-masts.json': ['src/props/guide-signs.js'],
   'han-river.json': ['public/props-ext/sign-extras.js', 'src/seoul-boot.js'],
   'hangang-lanes.json': ['public/hanriver/han-water.js'],
   'hangang-water.json': ['public/hanriver/han-water.js'],
@@ -179,6 +183,7 @@ const consumers = {
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
   'myeongdong-street.json': ['public/props-ext/myeongdong-street.js'],
   'hongdae-street.json': ['public/props-ext/myeongdong-street.js'],
+  'sharosu-street.json': ['public/props-ext/myeongdong-street.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
   // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
   'traffic-parts.json': ['public/carjack/parts.js'],

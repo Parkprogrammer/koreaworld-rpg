@@ -447,6 +447,22 @@ async function main() {
       auditRes.data.checks.some(c => c.id === 'macro_demography_extinction_risk'),
       'audit report should include macro_demography_extinction_risk check',
     );
+    assert.ok(
+      auditRes.data.checks.some(c => c.domain === 'social_problems' && c.id === 'social_ems_survival'),
+      'audit report should include social_ems_survival check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.domain === 'social_problems' && c.id === 'social_senior_isolation_reconciled'),
+      'audit report should include social_senior_isolation_reconciled check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.domain === 'social_problems' && c.id === 'social_commute_mean_min'),
+      'audit report should include social_commute_mean_min check',
+    );
+    assert.ok(
+      auditRes.data.checks.some(c => c.domain === 'social_problems' && c.id === 'social_vulnerability_bounds'),
+      'audit report should include social_vulnerability_bounds check',
+    );
 
     // 6. Verify POST /api/policy closed-loop update
     const polRes = await reqJson(`${backboneUrl}/api/policy`, {
@@ -498,12 +514,38 @@ async function main() {
     assert.equal(chatRes.data.ok, true);
     assert.ok(chatRes.data.reply.includes('비'), `expected weather-aware reply, got: ${chatRes.data.reply}`);
 
-    // 8. Verify /api/context and /api/oracle include live macro, sentiment, panel, calibration, and audit context
+    // 8. Verify /api/cognition (401, 200 aggregate, 200 per-citizen, 400 banned punct), /api/context, and /api/oracle
+    const cogUnauth = await reqJson(`${backboneUrl}/api/cognition`);
+    assert.equal(cogUnauth.status, 401, 'GET /api/cognition must require auth');
+
+    const cogAgg = await reqJson(`${backboneUrl}/api/cognition`, { headers: authHeaders });
+    assert.equal(cogAgg.status, 200);
+    assert.equal(cogAgg.data.ok, true);
+    assert.equal(cogAgg.data.estimated, true);
+    assert.ok(cogAgg.data.sampleCount >= 6, 'GET /api/cognition aggregate should cover promoted minds');
+    assert.ok(cogAgg.data.roleShares && typeof cogAgg.data.roleShares.neighbor_helper === 'number');
+    assert.ok(cogAgg.data.norms && typeof cogAgg.data.norms.mutual_aid === 'number');
+    assert.ok(cogAgg.data.replanCountTotal >= 1, 'weather shock should trigger dynamic replans');
+
+    const cogOne = await reqJson(`${backboneUrl}/api/cognition?id=m0`, { headers: authHeaders });
+    assert.equal(cogOne.status, 200);
+    assert.equal(cogOne.data.ok, true);
+    assert.equal(cogOne.data.id, 'm0');
+    assert.ok(typeof cogOne.data.role === 'string' && cogOne.data.role.length > 0);
+    assert.ok(typeof cogOne.data.activeGoal === 'string' && cogOne.data.activeGoal.length > 0);
+    assert.ok(Array.isArray(cogOne.data.plan) && cogOne.data.plan.length > 0);
+
+    const cogBad = await reqJson(`${backboneUrl}/api/cognition?id=` + encodeURIComponent('bad\u2014id'), {
+      headers: authHeaders,
+    });
+    assert.equal(cogBad.status, 400, 'banned punctuation id on /api/cognition must return 400');
+
     const ctxRes = await reqJson(`${backboneUrl}/api/context`, { headers: authHeaders });
     assert.equal(ctxRes.status, 200);
     assert.ok(ctxRes.data.macro?.summary);
     assert.ok(ctxRes.data.audit?.status);
     assert.ok(ctxRes.data.panel?.sampleCount >= 6);
+    assert.ok(ctxRes.data.cognition?.sampleCount >= 6, '/api/context should expose cognition summary');
     assert.ok(ctxRes.data.calibration?.cycles >= 1);
     assert.ok(Array.isArray(ctxRes.data.news) && ctxRes.data.news.length >= 1);
 
@@ -519,6 +561,7 @@ async function main() {
     assert.ok(oracleRes.data.reply.includes('5개 층위 일일 접촉 [모형 추정]'), 'local oracle should cite live [모형 추정] 5-layer daily contacts');
     assert.ok(oracleRes.data.reply.includes('현실 격차 감사'), 'local oracle should cite RealityAuditor');
     assert.ok(oracleRes.data.reply.includes('KOSIS 가중 시민 패널'), 'local oracle should cite Simile panel summary');
+    assert.ok(oracleRes.data.reply.includes('시민 인지 및 역할, 동적 재계획 [모형 추정'), 'local oracle should cite PIANO citizen cognition');
     assert.ok(!/[\u2013\u2014\u00B7]/.test(oracleRes.data.reply), 'oracle reply must not contain banned punctuation');
 
     // 9. Verify Wave 2 & Wave 3: /api/macro demography, POST /api/experiment (401, 400, 200 + live /api/macro untouched) and GET /api/reflections
@@ -569,6 +612,115 @@ async function main() {
     assert.equal(macroAfterExp.data.state.week, liveWeekBeforeExp);
     assert.equal(macroAfterExp.data.state.policies.seoul.wfh, liveWfhBeforeExp);
 
+    // 9b. Verify Round 11 Wave 2: GET /api/social-problems, POST /api/policy/advise (401/400/200), and Oracle Pareto enrichment
+    const spUnauth = await reqJson(`${backboneUrl}/api/social-problems`);
+    assert.equal(spUnauth.status, 401);
+    const spGet = await reqJson(`${backboneUrl}/api/social-problems`, { headers: authHeaders });
+    assert.equal(spGet.status, 200);
+    assert.equal(spGet.data.ok, true);
+    assert.equal(spGet.data.guCount, 25);
+    assert.equal(spGet.data.estimated, true);
+    assert.equal(spGet.data.domains.lonely.measuredSurveyIsolation60Plus, 0.407);
+    assert.equal(spGet.data.domains.kids.incompleteOpenMapData, true);
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(JSON.stringify(spGet.data)), 'social-problems JSON must have zero banned punctuation');
+
+    const paUnauth = await reqJson(`${backboneUrl}/api/policy/advise`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ objective: 'balanced', weeks: 4 }),
+    });
+    assert.equal(paUnauth.status, 401);
+
+    const paBad = await reqJson(`${backboneUrl}/api/policy/advise`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        weeks: 4,
+        customCandidates: [{ id: 'bad', policy: { seoul: { share: { welfare: 0.3 } } } }],
+      }),
+    });
+    assert.equal(paBad.status, 400);
+    assert.equal(paBad.data.ok, false);
+
+    const paOk = await reqJson(`${backboneUrl}/api/policy/advise`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ objective: 'fertility', weeks: 6, maxCandidates: 5 }),
+    });
+    assert.equal(paOk.status, 200);
+    assert.equal(paOk.data.ok, true);
+    assert.equal(paOk.data.liveMutated, false);
+    assert.equal(paOk.data.estimated, true);
+    assert.ok(Array.isArray(paOk.data.paretoFrontier) && paOk.data.paretoFrontier.length >= 1);
+    assert.equal(paOk.data.recommended.id, paOk.data.paretoFrontier[0].id);
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(JSON.stringify(paOk.data)), 'policy advise JSON must have zero banned punctuation');
+
+    const macroAfterAdv = await reqJson(`${backboneUrl}/api/macro`, { headers: authHeaders });
+    assert.equal(macroAfterAdv.data.state.week, liveWeekBeforeExp, 'policy advise must not mutate live week');
+    assert.equal(macroAfterAdv.data.state.policies.seoul.wfh, liveWfhBeforeExp, 'policy advise must not mutate live policy');
+
+    const oraclePolicy = await reqJson(`${backboneUrl}/api/oracle`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ prompt: '독거노인 고립과 출산율 문제를 완화할 정책 대안을 비교해 주세요', scope: 'city' }),
+    });
+    assert.equal(oraclePolicy.status, 200);
+    assert.equal(oraclePolicy.data.ok, true);
+    assert.ok(oraclePolicy.data.reply.includes('[모형 추정 / 반사실 정책 비교]'), 'policy oracle reply must include Pareto comparison block');
+    assert.ok(oraclePolicy.data.reply.includes('서울 7대 사회문제 [모형 추정]'), 'policy oracle reply must include 7-domain social problems summary');
+    assert.ok(oraclePolicy.data.policy_advice?.recommended?.id, 'policy oracle reply must include structured policy_advice summary');
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(oraclePolicy.data.reply), 'policy oracle reply must have zero banned punctuation');
+
+    // 9c. Verify Round 12 Wave 1: GET /api/epidemiology (401/200), audit epidemiology checks, influenza_surge shock, and flu Oracle enrichment
+    const epiUnauth = await reqJson(`${backboneUrl}/api/epidemiology`);
+    assert.equal(epiUnauth.status, 401);
+    const epiGet = await reqJson(`${backboneUrl}/api/epidemiology`, { headers: authHeaders });
+    assert.equal(epiGet.status, 200);
+    assert.equal(epiGet.data.ok, true);
+    assert.equal(epiGet.data.schema, 'koop-epidemiology-live-v1');
+    assert.equal(epiGet.data.guCount, 25);
+    assert.equal(epiGet.data.sidoCount, 17);
+    assert.equal(epiGet.data.estimated, true);
+    assert.equal(epiGet.data.seoul.epidemicThresholdPer1000, 8.6);
+    assert.equal(epiGet.data.seoul.epidemicThresholdMeasured, true);
+    assert.equal(epiGet.data.measuredBaseline.contactSurvey2025.dailyContactsMean, 4.81);
+    assert.equal(epiGet.data.measuredBaseline.contactSurvey2025.measured, true);
+    assert.equal(epiGet.data.measuredBaseline.contactSurvey2025.layerTargetsMeasured, false);
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(JSON.stringify(epiGet.data)), 'epidemiology JSON must have zero banned punctuation');
+
+    const auditEpi = await reqJson(`${backboneUrl}/api/audit?refresh=1`, { headers: authHeaders });
+    assert.equal(auditEpi.status, 200);
+    const epiChecks = (auditEpi.data.checks || []).filter(c => c.domain === 'epidemiology');
+    assert.equal(epiChecks.length, 4, `expected 4 epidemiology audit checks, got ${epiChecks.length}`);
+
+    const fluShockBad = await reqJson(`${backboneUrl}/api/shock`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ kind: 'bogus_epidemic', severity: 0.5 }),
+    });
+    assert.equal(fluShockBad.status, 400);
+    assert.equal(fluShockBad.data.error, 'bad_request');
+
+    const fluShockOk = await reqJson(`${backboneUrl}/api/shock`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ kind: 'influenza_surge', region: '서울', severity: 0.65, durationDays: 14 }),
+    });
+    assert.equal(fluShockOk.status, 200);
+    assert.equal(fluShockOk.data.ok, true);
+
+    const oracleFlu = await reqJson(`${backboneUrl}/api/oracle`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ prompt: '서울 독감 유행과 응급실 병상 과밀 대응 방안을 분석해 주세요', scope: 'city' }),
+    });
+    assert.equal(oracleFlu.status, 200);
+    assert.equal(oracleFlu.data.ok, true);
+    assert.ok(oracleFlu.data.reply.includes('공중보건, 역학 [모형 추정]'), 'flu oracle reply must include epidemiology summary');
+    assert.ok(oracleFlu.data.reply.includes('[모형 추정 / 반사실 정책 비교]'), 'flu oracle reply must include Pareto comparison');
+    assert.equal(oracleFlu.data.policy_advice?.objective, 'social_resilience');
+    assert.ok(!/[\u2013\u2014\u00B7]/.test(oracleFlu.data.reply), 'flu oracle reply must have zero banned punctuation');
+
     // Trigger reflection on mind-service and inspect via backbone GET /api/reflections?id=m0
     const reflPost = await reqJson(`${mindUrl}/reflect`, {
       method: 'POST',
@@ -584,7 +736,7 @@ async function main() {
     assert.equal(reflGet.data.estimated, true);
     assert.ok(reflGet.data.levels.l1Count >= 1, 'GET /api/reflections should return L1 reflections');
 
-    // 10. Verify WebSocket commands (macro, audit, news, calibration, policy, panel, experiment)
+    // 10. Verify WebSocket commands (macro, audit, news, calibration, policy, panel, experiment, social_problems, epidemiology, policy_advise)
     const wsReplies = await wsConnectAndExchange(backbonePort, token, [
       { macro: 1, rid: 101 },
       { audit: 1, rid: 102 },
@@ -593,6 +745,9 @@ async function main() {
       { policy: { seoul: { wfh: 0.15 } }, rid: 105 },
       { panel: { maxSample: 20 }, rid: 106 },
       { experiment: { weeks: 4, treatment: { policy: { seoul: { wfh: 0.35 } } } }, rid: 107 },
+      { social_problems: 1, rid: 108 },
+      { policy_advise: { objective: 'balanced', weeks: 4, maxCandidates: 4 }, rid: 109 },
+      { epidemiology: 1, rid: 110 },
     ]);
     const byRid = new Map(wsReplies.map(r => [r.rid, r]));
     assert.equal(byRid.get(101)?.macro?.ok, true);
@@ -603,6 +758,13 @@ async function main() {
     assert.equal(byRid.get(106)?.panel?.ok, true);
     assert.equal(byRid.get(107)?.experiment?.ok, true);
     assert.equal(byRid.get(107)?.experiment?.seoulGuAte?.length, 25);
+    assert.equal(byRid.get(108)?.social_problems?.ok, true);
+    assert.equal(byRid.get(108)?.social_problems?.guCount, 25);
+    assert.equal(byRid.get(109)?.policy_advise?.ok, true);
+    assert.ok(byRid.get(109)?.policy_advise?.paretoFrontier?.length >= 1);
+    assert.equal(byRid.get(110)?.epidemiology?.ok, true);
+    assert.equal(byRid.get(110)?.epidemiology?.guCount, 25);
+    assert.equal(byRid.get(110)?.epidemiology?.sidoCount, 17);
 
     // 11. Graceful shutdown and atomic checkpoint verification
     await stopChildGracefully(backboneProc);
@@ -623,6 +785,14 @@ async function main() {
     assert.ok(mJson.week >= 1);
     assert.ok(mJson.calibration?.cycles >= 1, 'macro checkpoint should persist calibration cycles');
     assert.equal(mJson.demographyState?.schema, 'koop-demography-live-v1', 'macro checkpoint should persist demographyState');
+    assert.equal(mJson.socialProblemsState?.schema, 'koop-social-problems-live-v1', 'macro checkpoint should persist socialProblemsState');
+    assert.equal(mJson.epidemiologyState?.schema, 'koop-epidemiology-live-v1', 'macro checkpoint should persist epidemiologyState');
+
+    const mindLines = fs.readFileSync(mindStateFile, 'utf8').trim().split('\n').filter(Boolean);
+    assert.ok(mindLines.length >= 6, 'minds-cold.jsonl should persist promoted citizens');
+    const [, sampleMindRec] = JSON.parse(mindLines[0]);
+    assert.ok(sampleMindRec.cog && typeof sampleMindRec.cog.role === 'string', 'minds-cold.jsonl must persist compact cog');
+    assert.equal(sampleMindRec.cog.dailyPlan, undefined, 'cold cog must not bloat JSONL with full dailyPlan');
 
     const ms = Date.now() - t0;
     console.log(`[PASS] background-sim-e2e: 3-service closed loop (macro + mind + Simile panel + KR calibration + backbone + auditor + WS + checkpoints) in ${ms} ms`);

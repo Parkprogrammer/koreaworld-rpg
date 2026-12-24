@@ -22,7 +22,7 @@ tn.xy*=s;\
 return normalize((viewMatrix*vec4(normalize(T*tn.x+B*tn.y+N*tn.z),0.)).xyz);\
 }
 varying vec2 vRdUv;
-uniform float uNight,uWet,uSnow;\
+uniform float uSnowAge;uniform float uNight,uWet,uSnow;\
 uniform vec4 uSZ[24];\
 float rdSZ(vec2 w){\
 float sz=0.;\
@@ -105,7 +105,7 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
     float near=1.-S(.25,.5,coarse);
     b=near*(surfaceRead(tRoadAge,p*turn+.37,dx*turn,dy*turn).b-.502);
     // Damp and oil-soaked ground with a ragged edge.
-    if(coarse<.45)damp=S(.10,.17,.502-surfaceRead(tRoadAge,p/17.3+.61,dx/17.3,dy/17.3).b+.25*b)*near;
+    damp=S(.10,.17,.35*b-wide.b+.502)*near;
   }
   // Something was spilled or a pipe leaked: a few metres of dark ground with a torn outline.
   if(coarse<1.){
@@ -145,12 +145,14 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
     r.tone*=1.-(.22+.12*a)*track;
   }
   if(dig<.5||coarse>2.5)return r;
-  // Poured tar runs thick and thin and has worn through in places.
-  float pour=trN(p*1.7)*.7+trN(p*5.3)*.3;
   if(coarse<.3){
     // Open cracks follow the seam between paved lanes, and wander inside some lanes.
     float at=p.y/11.+lane*.31,run=floor(at),pick=trH(vec2(mod(run,512.)+3.,lane+21.));
     float ends=S(0.,.16,fract(at))*(1.-S(.6+.3*pick,.7+.3*pick,fract(at)));
+    // Most lanes have no crack here, and one along a seam strays from it by .17 m at most.
+    if(pick<.36?abs(joint)>.51:pick<=.78)return r;
+    // Poured tar runs thick and thin and has worn through in places.
+    float pour=trN(p*1.7)*.7+trN(p*5.3)*.3;
     // Off the seam by up to a hand, the way old joints break up.
     float stray=joint+.16*(trN(vec2(p.y*.31,lane*5.))-.5)+.13*(trN(vec2(p.y*1.9,lane*9.))-.5)+.05*(trN(vec2(p.y*7.,lane*3.))-.5);
     vec2 uv=vec2(.128+clamp(stray,-.33,.33)/3.,p.y/3.);
@@ -169,24 +171,28 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
 }
 // Korean pavements: 200 x 100 mm blocks in herringbone, 300 mm squares, 600 x 300 mm stone.
 // Returns brightness, and joint coverage in y.
+// Seen along the street the joints that run with it stay drawn for 15 to 20 m, because a pixel there is narrow across them: each direction
+// is filtered with its own pixel size, and the tone of single blocks fades only once a pixel is wider than a block. The dark line is the
+// joint with the chamfered edges on both sides, 7 mm (brick) to 10 mm (block and stone): an estimate by eye (추정), as is the pixel share .75.
 vec2 pavers(vec2 p,float kind,vec2 f){
-  float far=S(.05,.21,max(f.x,f.y)),joint,tone;
+  float joint,tone,lot=1.;
+  vec2 size=vec2(.15),g=.75*f;
   if(kind<.5){
     vec2 q=p*10.,c=floor(q),l=q-c;
     float k=mod(c.x-c.y,4.);
-    vec2 size=vec2(2.,1.);
+    vec2 span=vec2(2.,1.);
     if(k<1.5){l.x+=k;c.x-=k;}
-    else{size=size.yx;if(k<2.5){l.y+=1.;c.y-=1.;}}
-    vec2 d=min(l,size-l)*.1;
-    joint=max(ageLine(d.x,.005,f.x),ageLine(d.y,.005,f.y));
+    else{span=span.yx;if(k<2.5){l.y+=1.;c.y-=1.;}}
+    vec2 d=min(l,span-l)*.1;
+    joint=max(ageLine(d.x,.007,g.x),ageLine(d.y,.007,g.y));
     float h=trH(mod(c,512.)+3.);
     tone=h<.2?.76:h<.36?1.13:.96+.08*fract(h*9.);
   }else{
-    vec2 size=kind<1.5?vec2(.3):vec2(.3,.6);
+    size=kind<1.5?vec2(.3):vec2(.3,.6);
     vec2 q=p/size;
     if(kind>1.5)q.y+=.5*mod(floor(q.x),2.);
     vec2 c=floor(q),l=(q-c)*size,d=min(l,size-l);
-    joint=max(ageLine(d.x,.006,f.x),ageLine(d.y,.006,f.y));
+    joint=max(ageLine(d.x,.010,g.x),ageLine(d.y,.010,g.y));
     float h=trH(mod(c,512.)+7.);
     tone=kind<1.5?.92+.16*h:(h<.13?.84:.95+.11*fract(h*7.));
     // Some joints are packed with dirt and others washed out. One stone in thirty is new, one in forty has lost a corner.
@@ -194,14 +200,20 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     joint*=mix(.35,1.3,trN(p*.9+31.));
     if(other<.033)tone*=1.17;
     else if(other<.058)joint=max(joint,.75*(1.-S(.045,.05+max(f.x,f.y),length(d)+.05*(trN(p*31.)-.5)))*step(l.x,.5*size.x)*step(.5*size.y,l.y));
+    // Blocks come by the pallet and pallets differ a little in colour: the laid area changes tone in zones of some metres, longer along the
+    // street, with edges that follow the blocks. Seen from far these zones remain when single blocks no longer show. 12 % range is an estimate (추정).
+    lot=.94+.12*trN(mod(c,512.)*size*vec2(.31,.11)+kind*17.);
   }
-  return vec2(mix(tone,.99,far),joint);
+  vec2 n=f/size;
+  return vec2(mix(tone,.99,S(.35,1.5,max(n.x,n.y)))*lot,joint);
 }
 // Pigment lost from a painted shape, 0 to .8. The photograph decides where the stone shows through.
 float paintLoss(vec2 uv,vec2 dx,vec2 dy,float wear){
+  // Broad wear decides where the film is thin. There it breaks into specks the size of the stones, not into blots.
   vec3 z=surfaceRead(tRoadAge,uv+.37,dx,dy).rgb-.502,w=z;
-  if(uTrace>.5)w=surfaceRead(tRoadAge,uv*2.6,dx*2.6,dy*2.6).rgb-.502;
-  return clamp(wear+.68*S(.06,.27,z.b*.7-z.r*.5-w.r*.55+w.b*.5),0.,.8);
+  if(uTrace>.5)w=surfaceRead(tRoadAge,uv*vec2(11.,9.),dx*vec2(11.,9.),dy*vec2(11.,9.)).rgb-.502;
+  float thin=z.b*.8-z.r*.6,speck=w.b*.9-w.r*.7;
+  return clamp(wear+.1*S(-.15,.3,thin)+.66*S(.05,.34,thin*.9+speck),0.,.8);
 }
 // Tyres rub a crossing thin in two tracks per lane. The film goes from the tops of the stones first, so it
 // breaks into fine specks and streaks along the road, with few whole chips.
@@ -340,9 +352,10 @@ SurfaceSample groundScan(vec2 tile,vec2 uv,vec2 dx,vec2 dy,vec2 viewSlope,float 
     // Sample within the wrapped 32 px guard band at all mip levels.
     vec2 a=vec2(3./2048.,0.);
     vec2 gx=dx*.46875, gy=dy*.46875;
-    vec2 sx=reliefSlopes(p+a,gx,gy)-reliefSlopes(p-a,gx,gy);
-    vec2 sy=reliefSlopes(p+a.yx,gx,gy)-reliefSlopes(p-a.yx,gx,gy);
-    h=clamp((sx.x+sy.y)*1.35,-.76,.76)*nearField;
+    // Three reads around the point tell how hollow it is as well as four did.
+    vec2 b=vec2(-.5,.8660254)*a.x;
+    vec2 s0=reliefSlopes(p+a,gx,gy),s1=reliefSlopes(p+b,gx,gy),s2=reliefSlopes(p+vec2(b.x,-b.y),gx,gy);
+    h=clamp((s0.x-.5*(s1.x+s2.x)+.8660254*(s1.y-s2.y))*1.8,-.76,.76)*nearField;
     // Bound the lateral offset even on the horizon.
     uv+=viewSlope*(scale*h/960.);
   }

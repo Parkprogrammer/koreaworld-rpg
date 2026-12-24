@@ -4,14 +4,21 @@
 //   closer than 24 m with every twig. The outline is the same at each level, so nothing changes shape on approach.
 //   Near trees cast the shadow of their own branches, down to thin twigs. The pooled trees cast the rest, and keep the knock-down poses (treeFalls) and the collisions: rows are read from their buffers.
 //   Leaves follow src/season.js: summer green, autumn colour, bare twigs from December. A few zelkova leaves stay on in winter, pines stay green.
+//   Only the trees in view are drawn, behind them in the buffer come those whose shadow falls into view, then the rest (inView).
+//   A shadow is drawn only where it can be seen (casts). globalThis.__koopTreeCast = 0 draws them all again for an A/B.
 //   Cost: at most 2 draw calls per species in view. Phones on the low tier use one level (street) only, within 36 m.
-//   Species, heights and the exact branching are estimates; the city's street tree grid only gives the genus.
+//   Bare trees grow from their own levels (BARE in tree-grow.js), where every twig card stands on a drawn branch, and planes are pruned to
+//   their heads. Bark and bare twigs get no leaf light, which had turned them yellow.
+//   Species, heights and the exact branching are estimates, as is that every plane is pruned hard; the city's street tree grid only gives the genus.
 import { treeWork } from './street-tree-work.js';
 
 // species that share a crown material in the streamer
 const CROWNS = [['gink', 'zelk', 'plan', 'chry'], ['pine']], SPECIES = CROWNS.flat();
 const BARK = { gink: 'gink', zelk: 'zelk', plan: 'plan', chry: 'zelk', pine: 'pine' }, CLOSE = 24, FAR = 60, FAR_LOW = 36, CAP = [32, 128], CAP_LOW = 40, RIVER = 22;
 const RED_BARK = [1.5, .95, .7], NEEDLES = [.95, .95, .95]; // by eye
+// Winter tones over the pictures, by eye: low sun and leaf light made bare wood far too yellow. Twigs with little yellow in them also
+// stay under the threshold of the leaf light in the pooled crowns.
+const BARE_TWIG = [.84, .98, 1.27], BARE_WOOD = { gink: [.9, .97, 1.13], zelk: [.95, .98, 1.04], plan: [.8, .81, .84], chry: [.95, .98, 1.04] }, POOL_WOOD = { plan: [.8, .8, .78] };
 const THICKER = .022; // metres added to the radius of the wood in the shadow map
 const STEP = 3; // metres the viewer moves before the trees are sorted again
 const base = new URL('../', import.meta.url).href;
@@ -51,6 +58,7 @@ export function createStreetTrees({ THREE }, scene) {
     for (let i = 0; i < c.length; i++) c[i] = (.3 + .7 * shade[i / 3 | 0] / 255) * tint[i % 3];
     return c;
   };
+  const times = (a, b) => b ? a.map((v, i) => v * b[i]) : a;
   // needles are darker and bluer than the broadleaf greens around them
   const leafColor = (sprays, species, tint) => grey(sprays.shade, species === 'pine' ? tint.map((v, i) => v * NEEDLES[i]) : tint);
   // Red pine: grey plates at the foot, orange red bark from about a third of the height upwards.
@@ -76,21 +84,44 @@ export function createStreetTrees({ THREE }, scene) {
     g.computeBoundingSphere();
     return g;
   }
-  function detailed({ wood, sprays }, high, season, species, tint) {
+  function detailed({ wood, sprays }, high, season, species, tint, bare) {
     const n = wood.position.length / 3, m = sprays.position.length / 3, join = (Type, a, b) => { const o = new Type(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
     const g = new BufferGeometry();
     g.setAttribute('position', attribute(join(Float32Array, wood.position, sprays.position).map(v => v / high), 3));
     g.setAttribute('normal', attribute(join(Int8Array, wood.normal, sprays.normal), 4, true));
     g.setAttribute('uv', attribute(join(Float32Array, wood.uv, sprayUv(sprays, season, species)), 2));
-    g.setAttribute('color', attribute(join(Float32Array, woodColor(wood, high, species, tint), leafColor(sprays, species, tint)), 3));
+    g.setAttribute('color', attribute(join(Float32Array, woodColor(wood, high, species, times(tint, bare && BARE_WOOD[species])), leafColor(sprays, species, bare && species !== 'pine' ? times(tint, BARE_TWIG) : tint)), 3));
     g.setAttribute('aBark', attribute(new Uint8Array(n + m).fill(1, 0, n), 1));
     g.setIndex(attribute(join(n + m > 65535 ? Uint32Array : Uint16Array, wood.index, sprays.index.map(i => i + n)), 1));
     return g;
   }
 
+  // Bark and bare twigs let no sun through. With the leaf light of the crown material they turned yellow.
+  const noGlow = (shader, bare) => shader.replace('float thin=', `float thin=${bare ? '0.' : '(wood?0.:1.)'}*`).replace('diffuseColor.rgb*vec3(.09,.13,.06)', `diffuseColor.rgb*(${bare ? 'true' : 'wood'}?vec3(.09,.1,.1):vec3(.09,.13,.06))`);
+
+  // The pooled pines: a card is a metre wide and 20 pixels on the screen from about 22 m, where its needles and the gaps between them melt into
+  // one round pad that reads as a giant leaf. The streamer fills the small mips up on top of that (shrunk), which saves crowns a kilometre off.
+  // Here a sharper mip is read, the gaps stay open, and the fill is weaker: the crown covers about as much sky as the detailed one beside it.
+  // Needles are also not lit from behind like a broad leaf, which had turned them light green.
+  const plain = new WeakMap(); // crown: [hook, key] before this change
+  function needles(crown) {
+    if (plain.has(crown)) return;
+    const hook = crown.onBeforeCompile, key = crown.customProgramCacheKey();
+    plain.set(crown, [hook, key]);
+    crown.onBeforeCompile = (s, renderer) => {
+      hook.call(crown, s, renderer);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <map_fragment>', 'vec4 sampledDiffuseColor=texture2D(map,vMapUv,-1.5);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.15)*1.3,0.,1.);diffuseColor*=sampledDiffuseColor;')
+        .replace('1.+.42*smoothstep(.002,.022,shrunk)+2.2*', '1.+')
+        .replace('float thin=', 'float thin=.2*').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular*=.12;');
+    };
+    crown.customProgramCacheKey = () => key + '-pool-needles';
+    crown.needsUpdate = true;
+  }
+
   // needles: thin needles melt into blobs in the smaller mips, so read a sharper one and keep only what is well covered
-  function bark(crown, map, normals, needles) {
-    const m = crown.clone(), before = crown.onBeforeCompile, key = crown.customProgramCacheKey();
+  function bark(crown, map, normals, needles, bare) {
+    const m = crown.clone(), [before, key] = plain.get(crown) || [crown.onBeforeCompile, crown.customProgramCacheKey()];
     m.emissive = crown.emissive; // the night fill (environment.js) is set on the crown for each time of day; a copy would keep the hour it was made
     m.onBeforeCompile = (s, renderer) => {
       before.call(m, s, renderer);
@@ -99,7 +130,8 @@ export function createStreetTrees({ THREE }, scene) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark=aBark;');
       // a needle lets far less sun through than a leaf, and a round one shows no broad glare against the sun
       if (needles) s.fragmentShader = s.fragmentShader.replace('float thin=', 'float thin=.2*').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif(vBark<.5)reflectedLight.directSpecular*=.12;');
-      s.fragmentShader = s.fragmentShader
+      // the card rules of bare twigs (src/streamer.js) do not count for branches
+      s.fragmentShader = s.fragmentShader.replace('float away=', 'float away=wood?0.:').replace('float facing=', 'float facing=wood?1.:')
         .replace('#include <common>', '#include <common>\nvarying float vBark;uniform sampler2D tBark,tBarkN;')
         .replace('#include <map_fragment>', `vec4 sampledDiffuseColor=${needles ? 'texture2D(map,vMapUv,-1.);sampledDiffuseColor.a=clamp((sampledDiffuseColor.a-.42)*1.5,0.,1.)' : 'texture2D(map,vMapUv)'};vec4 barkColor=texture2D(tBark,vMapUv);
 bool wood=vBark>.5;if(wood)sampledDiffuseColor=vec4(barkColor.rgb,1.);
@@ -119,8 +151,9 @@ float ts=max(dot(tu,tu),dot(tv,tv));
 normal=ts>0.?normalize((tu*barkN.x+tv*barkN.y)*inversesqrt(ts)*1.25+bn*barkN.z):bn;}
 #include <emissivemap_fragment>
 if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
+      s.fragmentShader = noGlow(s.fragmentShader, bare && !needles);
     };
-    m.customProgramCacheKey = () => key + '-street-tree' + (needles ? '-needles' : '');
+    m.customProgramCacheKey = () => key + '-street-tree' + (needles ? '-needles' : bare ? '-bare' : '');
     return m;
   }
 
@@ -136,8 +169,9 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     m.customProgramCacheKey = () => 'street-tree-shadow' + high;
     mesh.customDepthMaterial = m;
     mesh.castShadow = true;
-    mesh.onBeforeShadow = () => g.setDrawRange(0, count);
-    mesh.onAfterShadow = () => g.setDrawRange(0, Infinity);
+    let drawn = 0;
+    mesh.onBeforeShadow = () => { g.setDrawRange(0, count); drawn = mesh.count; mesh.count = (castAll ? mesh.userData.all : mesh.userData.cast) ?? drawn; };
+    mesh.onAfterShadow = () => { g.setDrawRange(0, Infinity); mesh.count = drawn; };
   }
 
   // Pictures arrive as flipped bitmaps, so an upload is a plain copy, and the bitmap goes once it is on the GPU. The atlas is too large to
@@ -193,23 +227,27 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   function findPools() {
     const root = scene.children.find(o => o.name === 'chunk-streamer');
     for (const im of root?.children || []) if (im.treeSlot) pools[im.treeSlot] = im;
+    if (pools.pineC) needles(pools.pineC.material);
   }
   const crownOf = list => list.map(s => pools[s + 'T'] && pools[s + 'C']).find(Boolean)?.material;
 
   async function load(trunk) {
     const season = trunk.userData.season();
-    const [heads, atlas] = await Promise.all([work.run('open', base + 'models/street-trees.bin'), twigAtlas(season)]);
+    const bare = season.k === 'bare', [heads, atlas] = await Promise.all([work.run('open', base + 'models/street-trees.bin'), twigAtlas(season)]);
     if (dead) return;
     const low = lowSpec(), barks = {};
+    // In winter the planes stand pruned to their heads, lower than their crown in leaf (.86, an estimate).
+    const form = species => bare && heads.some(h => h.name === species + '-cut') ? species + '-cut' : species;
+    const headOf = species => { const h = heads.find(h => h.name === form(species)); return form(species) === species ? h : { ...h, high: h.high / .86 }; };
     // Pools that share a crown material change together: every species gets its coarse level before the new atlas goes in.
     const dress = async list => {
       const crown = crownOf(list), tint = unTint(crown.color), made = {};
       for (const species of list) {
-        const head = heads.find(h => h.name === species), block = await work.run('grow', species, 'block');
+        const head = headOf(species), block = await work.run('grow', form(species), 'block', bare);
         if (dead) return;
         made[species] = { crown, tint,
-          C: coarse(block.sprays, head.high, sprayUv(block.sprays, season, species), leafColor(block.sprays, species, tint)),
-          T: coarse(block.wood, head.high, block.wood.uv.map(v => v / 2.4), woodColor(block.wood, head.high, species, [.5, .46, .4])),
+          C: coarse(block.sprays, head.high, sprayUv(block.sprays, season, species), leafColor(block.sprays, species, bare && species !== 'pine' ? times(tint, BARE_TWIG) : tint)),
+          T: coarse(block.wood, head.high, block.wood.uv.map(v => v / 2.4), woodColor(block.wood, head.high, species, bare && species !== 'pine' ? POOL_WOOD[species] || [.46, .45, .43] : [.5, .46, .4])),
         };
         await breathe();
         if (dead) return;
@@ -220,18 +258,18 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     // Twigs and bark of a species come when its first tree stands in the loaded streets.
     grow = async species => {
       if (!kit[species]) await dress(CROWNS.find(list => list.includes(species)));
-      const head = heads.find(h => h.name === species);
-      const grown = await Promise.all((low ? [null, 'street'] : ['close', 'avenue']).map(level => level && work.run('grow', species, level)));
+      const head = headOf(species);
+      const grown = await Promise.all((low ? [null, 'street'] : ['close', 'avenue']).map(level => level && work.run('grow', form(species), level, bare)));
       const [skin, relief] = await (barks[BARK[species]] ||= Promise.all([texture('bark_' + BARK[species], true), texture('bark_' + BARK[species] + '_n')]));
       if (dead) return;
-      const { C, T, crown, tint } = kit[species], m = bark(crown, skin, relief, species === 'pine');
+      const { C, T, crown, tint } = kit[species], m = bark(crown, skin, relief, species === 'pine', season.k === 'bare');
       m.map = atlas; m.shadowSide = 1; // back faces, or the thicker wood would shade its own bark
       const meshes = [];
       for (const [l, parts] of grown.entries()) {
         if (!parts) { meshes.push(null); continue; }
         await breathe();
         if (dead) return;
-        const im = new InstancedMesh(detailed(parts, head.high, season, species, tint), m, CAP[l]);
+        const im = new InstancedMesh(detailed(parts, head.high, season, species, tint, bare), m, CAP[l]);
         im.instanceMatrix.setUsage(DynamicDrawUsage);
         im.count = 0; im.visible = false; im.frustumCulled = false; im.receiveShadow = true;
         woodShadow(im, parts.wood.index.length, head.high);
@@ -282,7 +320,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
         for (let k = 0; k < 16; k++) im.instanceMatrix.array[at * 16 + k] = a[i + k];
       }
       for (const [im, n] of [[close, c], [street, s]]) if (im) {
-        im.count = n; im.visible = n > 0;
+        im.count = im.userData.all = im.userData.cast = n; im.visible = n > 0;
         im.instanceMatrix.clearUpdateRanges();
         if (n) { im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true; }
       }
@@ -290,10 +328,178 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     near.value[0] = cx = x; near.value[1] = cz = z; near.value[2] = radius;
   }
 
+  // The trees that the camera sees go to the front of the buffer. A fallen tree lies along its own up axis, so the sphere follows that.
+  // Any other camera (a mirror, a picture for the phone) gets all of them.
+  const V = new Float64Array(20), row = new Float32Array(16);
+  const ball = (a, i, out) => { out.push(a[i + 12] + a[i + 4] / 2, a[i + 13] + a[i + 5] / 2, a[i + 14] + a[i + 6] / 2, -.85 * Math.hypot(a[i + 4], a[i + 5], a[i + 6]) - 2); };
+  function inFront(b, n) {
+    const x = b[n], y = b[n + 1], z = b[n + 2], r = b[n + 3];
+    for (let k = 0; k < 20; k += 4) if (V[k] * x + V[k + 1] * y + V[k + 2] * z + V[k + 3] < r) return false;
+    return true;
+  }
+  const one = [], seenBy = new Float64Array(32);
+  let turned = true, away = true;
+
+  // A tree out of view still casts when the ball round it, moved along the sun's rays as far as they run above the ground, may come into view.
+  // The way is followed over the terrain for REACH metres. Behind a ridge the rays come out again: the hill itself is not in the
+  // shadow map, so the last place counts. A ball is under a slope of up to 40 degrees once its centre is 1.3 radii down; 3 metres more for hollows.
+  const REACH = 320, PACE = 16, ways = new Map(), ray = new Float64Array(3), along = new Float64Array(5);
+  let sun = null, sunMoved = false, castAll = true, borrowed = -1e9, looks = 0; // looks counts the turns of the camera and the moves of the sun
+  function followSun() {
+    if (!sun?.parent) sun = scene.children.find(o => o.isDirectionalLight && o.castShadow && o.name !== 'far-shadow') || null;
+    sunMoved = false;
+    if (!sun) return;
+    const p = sun.position, t = sun.target.position, l = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) || 1;
+    const x = (t.x - p.x) / l, y = (t.y - p.y) / l, z = (t.z - p.z) / l;
+    if (Math.hypot(x - ray[0], y - ray[1], z - ray[2]) < .003) return; // a shadow of 100 m moves by 30 cm, well inside the ball
+    ray[0] = x; ray[1] = y; ray[2] = z; sunMoved = true; ways.clear();
+  }
+  function way(b, n) { // metres along the ray, Infinity where the ground is not met
+    const x = b[n], y = b[n + 1], z = b[n + 2], key = Math.round(x * 16) * 0x4000000 + Math.round(z * 16), had = ways.get(key);
+    if (had?.y === y) return had.t;
+    const ground = G()?.heightAt, flat = Math.hypot(ray[0], ray[2]);
+    let t = Infinity;
+    if (ground && ray[1] < -.1) {
+      const step = PACE / Math.max(flat, .3), top = y - b[n + 3] * 1.3 + 3, end = REACH / Math.max(flat, .3);
+      let before = 0, over = 0; // metres above the ground, at the last place and here
+      t = 0;
+      for (let s = 0; s < end; s += step, before = over) {
+        over = top + ray[1] * s - ground(x + ray[0] * s, z + ray[2] * s);
+        if (over > 0) t = Infinity; else if (before > 0) t = s - step * over / (over - before) + 4;
+      }
+    }
+    if (ways.size > 6000) ways.clear();
+    ways.set(key, { y, t });
+    return t;
+  }
+  function casts(b, n) {
+    const x = b[n], y = b[n + 1], z = b[n + 2], r = b[n + 3];
+    let need = 0; // metres to go before the ball is on the inner side of every plane it is behind
+    for (let k = 0, i = 0; k < 20; k += 4, i++) {
+      const d = V[k] * x + V[k + 1] * y + V[k + 2] * z + V[k + 3];
+      if (d >= r) continue;
+      if (along[i] <= 0) return false;
+      need = Math.max(need, (r - d) / along[i]);
+    }
+    return !need || way(b, n) >= need;
+  }
+  function inView(camera, sorted) {
+    const p = camera.projectionMatrix.elements, w = camera.matrixWorldInverse.elements;
+    turned = false;
+    for (let i = 0; i < 16; i++) { if (seenBy[i] !== p[i] || seenBy[i + 16] !== w[i]) turned = true; seenBy[i] = p[i]; seenBy[i + 16] = w[i]; }
+    followSun();
+    if (turned || sunMoved) looks++;
+    if (!turned && !sorted && !away && !sunMoved) return;
+    away = false;
+    // the four side planes and the one the camera looks out of: w + x, w - x, w + y, w - y, w, unit length
+    for (let k = 0; k < 5; k++) {
+      const sign = k > 3 ? 0 : k & 1 ? -1 : 1, c = k >> 1 & 1, q = k * 4;
+      for (let j = 0; j < 4; j++) { V[q + j] = 0; for (let i = 0; i < 4; i++) V[q + j] += (p[i * 4 + 3] + sign * p[i * 4 + c]) * w[j * 4 + i]; }
+      const l = Math.hypot(V[q], V[q + 1], V[q + 2]) || 1; for (let j = 0; j < 4; j++) V[q + j] /= l;
+      along[k] = V[q] * ray[0] + V[q + 1] * ray[1] + V[q + 2] * ray[2];
+    }
+    for (const s of SPECIES) for (const im of kit[s]?.meshes || []) {
+      const all = im?.userData.all; if (!all) continue;
+      const a = im.instanceMatrix.array; let n = 0, from = all, to = 0;
+      const front = i => { // to place n, in exchange
+        if (i !== n) { row.set(a.subarray(i * 16, i * 16 + 16)); a.copyWithin(i * 16, n * 16, n * 16 + 16); a.set(row, n * 16); from = Math.min(from, n); to = Math.max(to, i + 1); }
+        n++;
+      };
+      const look = i => { one.length = 0; ball(a, i * 16, one); };
+      for (let i = 0; i < all; i++) { look(i); if (inFront(one, 0)) front(i); }
+      im.count = n;
+      for (let i = n; i < all; i++) { look(i); if (casts(one, 0)) front(i); }
+      im.userData.cast = n;
+      if (to) { im.instanceMatrix.addUpdateRange(from * 16, (to - from) * 16); im.instanceMatrix.needsUpdate = true; }
+    }
+  }
+
+  // The pooled trees near the camera: their buffer also serves the shadow and the collisions, so it stays as it is. The picture is drawn from
+  // a second, small buffer, which holds the trees in view that no detailed tree stands in for. Same mesh, same material, still one draw.
+  // A third buffer holds the pooled trees that cast into view. Its mesh is on the layer of the sun's own camera, so no picture shows it.
+  const views = {}, plans = {}, shades = {}, SUN = 29;
+  const own = new Map(); // what a pool does before its shadow, as the streamer set it
+  function twin(im, size) {
+    const m = new InstancedMesh(im.geometry, im.material, size);
+    m.instanceMatrix.setUsage(DynamicDrawUsage);
+    m.pool = im; m.frustumCulled = false; m.raycast = () => {};
+    group.add(m);
+    return m;
+  }
+  function fill(mesh, a, rows) {
+    const m = mesh.instanceMatrix, b = m.array;
+    for (let n = 0; n < rows.length; n++) for (let k = 0, i = rows[n]; k < 16; k++) b[n * 16 + k] = a[i + k];
+    m.clearUpdateRanges();
+    if (rows.length) { m.addUpdateRange(0, rows.length * 16); m.needsUpdate = true; }
+  }
+  function pooledInView() {
+    const [cx, cz, reach] = near.value;
+    for (const species of SPECIES) for (const half of ['C', 'T']) {
+      const slot = species + half, im = pools[slot];
+      if (!im || !kit[species]) continue;
+      let view = views[slot], shade = shades[slot]; if (view) view.visible = false; if (shade) shade.visible = false;
+      if (!im.count || !im.visible) { if (plans[slot]) plans[slot].version = -1; continue; }
+      const a = im.instanceMatrix.array, all = im.count, fold = kit[species].meshes ? reach - .01 : 0;
+      const p = plans[slot] ||= { rows: [] }, stale = p.im !== im || p.version !== im.instanceMatrix.version || p.all !== all || p.cx !== cx || p.cz !== cz || p.fold !== fold;
+      if (stale) { // what can be drawn at all, as spheres
+        Object.assign(p, { im, version: im.instanceMatrix.version, all, cx, cz, fold, at: [], ball: [], under: null });
+        for (let i = 0; i < all * 16; i += 16) if (!(Math.hypot(a[i + 12] - cx, a[i + 14] - cz) < fold)) { p.at.push(i); ball(a, i, p.ball); }
+      }
+      if (stale || turned) { p.was = p.rows; p.rows = p.at.filter((_, n) => inFront(p.ball, n * 4)); }
+      const { rows } = p, same = !stale && (!turned || rows.length === p.was.length && rows.every((i, n) => i === p.was[n]));
+      if (!view || view.pool !== im || view.instanceMatrix.count < rows.length) {
+        view?.removeFromParent(); view?.dispose();
+        view = views[slot] = twin(im, Math.max(64, rows.length * 1.5 | 0));
+        view.name = 'street-tree-pool-' + slot;
+        let kept = 0;
+        im.onBeforeRender = () => { kept = im.count; if (views[slot].visible) im.count = 0; };
+        im.onAfterRender = () => { im.count = kept; };
+      }
+      if (!(same && view.filled)) fill(view, a, rows);
+      view.filled = true;
+      view.geometry = im.geometry; view.material = im.material; view.receiveShadow = im.receiveShadow; view.renderOrder = im.renderOrder;
+      view.count = rows.length; view.visible = true;
+
+      if (castAll || !im.castShadow || !im.onBeforeShadow) continue;
+      if (!own.has(im)) {
+        const all = im.onBeforeShadow; own.set(im, all);
+        im.onBeforeShadow = (...args) => { all.apply(im, args); if (shades[slot]?.visible && shades[slot].pool === im) im.count = 0; };
+      }
+      if (!p.under) { // the streamer keeps the trees within 96 m in front and draws the shadow of those
+        own.get(im).call(im); const n = im.count; im.onAfterShadow();
+        Object.assign(p, { under: [], round: [], shaded: [], fresh: true });
+        for (let i = 0; i < n * 16; i += 16) { p.under.push(i); ball(a, i, p.round); }
+      }
+      let moved = false;
+      if (p.looks !== looks || p.fresh) {
+        const next = p.under.filter((_, n) => casts(p.round, n * 4));
+        moved = p.fresh || next.length !== p.shaded.length || next.some((i, n) => i !== p.shaded[n]);
+        p.shaded = next; p.looks = looks; p.fresh = false;
+      }
+      const list = p.shaded;
+      if (!shade || shade.pool !== im || shade.instanceMatrix.count < list.length) {
+        shade?.removeFromParent(); shade?.dispose();
+        shade = shades[slot] = twin(im, Math.max(64, list.length * 1.5 | 0));
+        shade.name = 'street-tree-shade-' + slot; shade.castShadow = true; shade.layers.set(SUN);
+        moved = true;
+      }
+      if (moved) fill(shade, a, list);
+      shade.geometry = im.geometry; shade.material = im.material; shade.customDepthMaterial = im.customDepthMaterial;
+      shade.count = list.length; shade.visible = true;
+    }
+  }
+
   const before = scene.onBeforeRender;
   function prepare(renderer, target, camera, ...rest) {
     before?.call(this, renderer, target, camera, ...rest);
-    if (!kit || camera !== G()?.camera) return;
+    if (camera !== G()?.camera) away = true; // the counts are for another camera until inView has run again
+    if (kit && camera !== G()?.camera) for (const s of SPECIES) for (const im of kit[s]?.meshes || []) if (im) im.count = im.userData.all || 0;
+    for (const slot in views) views[slot].visible = false;
+    for (const slot in shades) shades[slot].visible = false;
+    // The mirror of glass fronts (skyline-light.js) looks around with the shadow map of the last picture. While it does, every tree casts.
+    const shadowMap = renderer?.shadowMap, now = performance.now();
+    if (camera !== G()?.camera && shadowMap?.autoUpdate === false && !shadowMap.needsUpdate) borrowed = now;
+    if (!kit || camera !== G()?.camera) { castAll = true; return; }
     listen();
     let changed = !(Math.hypot(camera.position.x - cx, camera.position.z - cz) < STEP);
     findPools(); growNext();
@@ -304,6 +510,12 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
       if (half === 'C' && seen[slot] !== im.instanceMatrix.version) { seen[slot] = im.instanceMatrix.version; changed = true; }
     }
     if (changed) sort(camera);
+    // The WebGPU renderer (it alone has drawsLists) does not ask for the shadow's own count, so there every tree stays.
+    if (renderer?.drawsLists === undefined) {
+      inView(camera, changed);
+      castAll = !sun || !(sun.shadow.camera.layers.mask & 1 << SUN) || now - borrowed < 1000 || globalThis.__koopTreeCast === 0;
+      if (group.parent) pooledInView();
+    } else castAll = true;
   }
   scene.onBeforeRender = prepare;
 
@@ -317,13 +529,16 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   }, 1000);
 
   return {
-    get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.count || 0)])); },
+    get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.userData.all || 0)])); },
     dispose() {
       dead = 1; clearInterval(start); work.close();
       surface?.removeEventListener('webglcontextrestored', again);
       if (near) near.value[2] = 0;
       if (scene.onBeforeRender === prepare) scene.onBeforeRender = before;
       group.removeFromParent();
+      for (const slot in views) { views[slot].pool.onBeforeRender = views[slot].pool.onAfterRender = () => {}; views[slot].dispose(); }
+      for (const [im, f] of own) im.onBeforeShadow = f;
+      for (const slot in shades) shades[slot].dispose();
       for (const s of SPECIES) for (const m of kit?.[s]?.meshes || []) { m?.geometry.dispose(); m?.customDepthMaterial?.dispose(); }
     },
   };

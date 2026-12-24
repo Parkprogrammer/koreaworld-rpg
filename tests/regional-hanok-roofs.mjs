@@ -4,7 +4,7 @@
 //  3. 전주 한옥마을 지방 청크 3×3(워커 빌드, cfg.hanok 원): 대상 = k=2, gw,ridge 아님, 원 안, 2.5~8.5m. 날개마다 지붕 + 용마루, 밑면 = 옥상 + 0.02,
 //     지붕 가운데,용마루 양끝 안쪽이 풋프린트 안, m = B/A ∈ (0, 1], 용마루 길이 = 2(A − B) + 0.5, ㄱ자 건물 하나 이상 날개 2+. gw,ridge,원 밖,k≠2 건물엔 없음
 //  4. roof-life(옥상 살림),metal-roofs(강판 박공): 대상 건물엔 없음(hk 없을 때는 대상에 강판 지붕이 있었음 = 바뀐 것)
-//  5. 런타임: manifest에 없는 청크 = 그림(지붕 수 = 배치), 서울 청크 = 0, dispose. 번들 URL 적재: rooftopProps.life.life.life, 메시 이름 hanok-roofs,hanok-roofs-ridge
+//  5. 런타임: manifest에 없는 청크 = 그림(지붕 수 = 배치), 서울 청크 = 0, dispose. 번들 URL 적재: rooftopProps.life.life.life, 메시 이름 hanok-roofs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,10 +85,17 @@ for (const m of [0, 0.4, 1]) {
 let corner = 0, mid = 1;
 for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i); if (near(Math.abs(x), 1) && near(Math.abs(z), 1)) corner = Math.max(corner, y); if (near(x, 0) && near(Math.abs(z), 1)) mid = Math.min(mid, y); }
 assert.ok(near(corner, 0.14) && near(mid, 0), `eave corners lifted (${corner.toFixed(3)}), middle at the eave`);
+{ // 용마루 단: 용마루 선 위에 접힌 다섯 면, 바깥을 보는 법선. 초가 지붕엔 없음
+  const uv = g.attributes.uv, N = g.attributes.normal; let caps = 0;
+  for (let i = 0; i < p.count; i++) if (uv.getY(i) > 3.5) { caps++; assert.ok(near(p.getY(i), 1) && near(p.getZ(i), 0) && near(Math.hypot(N.getX(i), N.getY(i), N.getZ(i)), 1)); }
+  assert.equal(caps, 20); const s = HR.buildRoofGeometry(3, 3, false).attributes.uv; for (let i = 0; i < s.count; i++) assert.ok(s.getY(i) < 3.5);
+}
 
 // 3. 전주 한옥마을
 const hk = HR.circlesOf({ streamer: { korea: kr }, manifest });
-assert.equal(hk.length, 3, 'three hanok areas from korea-atlas.json cfg.hanok');
+const areas = kr.atlas.cfg.hanok;
+assert.equal(areas.filter(c => !c[3]).length, 3, 'three hanok villages in korea-atlas.json cfg.hanok');
+assert.equal(hk.length, areas.length, 'temple precincts (fourth value 1) take the same curved roofs');
 assert.ok(HR.inHanok(hk, wx, wz), 'Jeonju Hanok Village centre inside');
 const H0 = () => 0;
 let tg = 0, roofs = 0, multi = 0, gwN = 0;
@@ -124,7 +131,7 @@ for (const c of built) {
   const T = c.coll.filter(b => HR.isHanokHouse(b, hk, H0)), onT = it => T.some(b => sp.pip(it.x, it.z, b.pts));
   metal0 += RL.placeMetalRoofs({ coll: c.coll, bAt, H: H0 }).filter(onT).length;
   metal1 += RL.placeMetalRoofs({ coll: c.coll, bAt, H: H0, hk }).filter(onT).length;
-  life1 += RL.placeRoofLife({ coll: c.coll, bAt, H: H0, kr: true, hk }).filter(onT).length;
+  life1 += RL.placeRoofLife({ coll: c.coll, bAt, H: H0, kr: true, hk }).filter(it => T.some(b => sp.pip(it.x, it.z, b.pts) && (it.t !== 8 || Math.abs(it.y - b.top) < 2))).length; // 두겁(t 8)은 맞벽 높은 이웃의 것이 겹쳐 보일 수 있어 높이도 봄
 }
 assert.ok(metal0 >= 20, `before: coloured metal roofs on hanok houses ${metal0}`);
 assert.equal(metal1, 0, 'no coloured metal roof on hanok houses');
@@ -138,17 +145,17 @@ async function runtime(chunks) {
   const scene = new THREE.Scene(), layer = HR.create({ scene, streamer: streamerOf(), coll: cc, isLowSpec: () => false, heightAt: H0, manifest: { origin: O, chunks } });
   const pp = { x: wx, y: 0, z: wz };
   for (let f = 0; f < 3000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, pp); await new Promise(r => setImmediate(r)); }
-  const res = { roof: layer.meshes[0].count, cap: layer.meshes[1].count, items: layer.items.length };
+  const res = { roof: layer.meshes[0].count, items: layer.items.length };
   assert.ok(layer.meshes[0].morphTexture, 'morph texture allocated');
-  assert.equal(scene.children.length, 2, 'two meshes');
+  assert.equal(scene.children.length, 1, 'one mesh: the ridge cap is part of the roof geometry');
   layer.dispose();
   assert.equal(scene.children.length, 0, 'dispose');
   return res;
 }
 const rk = await runtime({});
-assert.ok(rk.roof > 100 && rk.roof === rk.cap && rk.roof + rk.cap === rk.items, `runtime ${rk.roof} roofs`);
+assert.ok(rk.roof > 100 && rk.roof * 2 === rk.items, `runtime ${rk.roof} roofs`);
 const rs = await runtime(Object.fromEntries(built.map(c => [`${c.tx},${c.tz}`, { tx: c.tx, tz: c.tz }])));
-assert.equal(rs.roof + rs.cap, 0, 'Seoul-listed chunks: none');
+assert.equal(rs.roof, 0, 'Seoul-listed chunks: none');
 {
   globalThis.document = { baseURI: pathToFileURL(path.resolve('public') + '/').href, createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ data: new Uint8ClampedArray(4), width: 1 }) }), width: 0, height: 0, style: {} }) };
   try {
@@ -158,7 +165,7 @@ assert.equal(rs.roof + rs.cap, 0, 'Seoul-listed chunks: none');
     let m;
     for (let f = 0; f < 4000 && !(m = game.rooftopProps.life.life.life)?.items?.length; f++) { for (const a of layers) a.update(1 / 60, pp); await new Promise(r => setImmediate(r)); }
     assert.ok(m?.items?.length > 0, 'hanok-roofs.js loaded from public/props through the bundle (rooftopProps.life.life.life)');
-    assert.ok(scene.getObjectByName('hanok-roofs') && scene.getObjectByName('hanok-roofs-ridge'), 'mesh names');
+    assert.ok(scene.getObjectByName('hanok-roofs'), 'mesh name');
     layers.forEach(a => a.dispose());
   } finally { delete globalThis.document; }
 }

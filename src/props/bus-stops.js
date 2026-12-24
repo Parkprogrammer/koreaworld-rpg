@@ -12,8 +12,8 @@ export { stopAnchors, placeBusStops };
 
 export const CANOPY_DX = 2;
 const MAX_SHELTERS = 160; // 반경 420 m 안 간선 정류장 상한 (도심 최대 약 60곳)
-const POOL_SCALE = [SHELTER_LEN * 0.45, SHELTER_DEPTH * 0.4];
-const POOL_PTS = [-1, 0, 1].flatMap(u => [-1, 0, 1].map(v => [u, v]));
+const POOL_SCALE = [SHELTER_LEN * 0.6, SHELTER_DEPTH * 1.1]; // out to the kerb: the roof strips hang 2.5 m up and spill past the canopy
+const POOL_PTS = [-.75, 0, .75].flatMap(u => [-.4, 0, .4].map(v => [u, v]));
 
 export function buildShelterGeometry(TM = getTrafficMeta()) {
   if (!TM.shelterSpecs) return new THREE.BoxGeometry(1, 1, 1);
@@ -74,6 +74,20 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   // 다시 놓기는 정류장 닻 하나씩 여러 프레임(프레임당 3 ms)에 나눠 계산하고, 다 되면 한 프레임에 바꿔 단다.
   // 차 속도로 달리면 0.5 초마다 다시 놓아 한 번에 50 ~ 90 ms씩 멈췄다. requestAnimationFrame이 없으면(node 시험) 바로 끝낸다
   let job = null;
+  // What a layout reads: the roads, buildings and ground of the tiles in reach. A tile that arrives farther away changes none of them,
+  // yet every arrival used to lay out all stops again (4 MB of garbage a second on a run through Gangnam).
+  let around = [];
+  function sameAround(x, z, r) {
+    const now = [streamer.rail?.version || 0];
+    if (!streamer.roadsOfChunk) return false;
+    for (let tz = Math.floor((z - r) / 500); tz <= Math.floor((z + r) / 500); tz++) for (let tx = Math.floor((x - r) / 500); tx <= Math.floor((x + r) / 500); tx++) {
+      const R = streamer.roadsOfChunk(tx, tz);
+      now.push(tx * 1e5 + tz, R[0], R.length, coll?.byChunk?.get(tx + ',' + tz), streamer.hasTerrainAt(tx * 500 + 250, tz * 500 + 250));
+    }
+    const same = now.length === around.length && now.every((v, i) => v === around[i]);
+    around = now;
+    return same;
+  }
   function rebuild(x, z, lowSpec, sync) {
     const roads = Array.from(streamer.roadWaysAround(x, z, radius + 60));
     const g = placeBusStopsSteps({ anchors, roads, cx: x, cz: z, R: radius, heightAt, coverAt, isBlocked, avoid: streetlights?.lamps || [] });
@@ -103,14 +117,22 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     const pk = fit.placed.map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
     if (pk !== placedKey) { placedKey = pk; scene.userData.xsP = fit.placed.map(p => ({ x: p.x, z: p.z, tx: p.f.tx, tz: p.f.tz })); scene.userData.xsPV = (scene.userData.xsPV | 0) + 1; }
     // Seoul shelters (placed by the worker) for the people waiting there too, same shape (road direction from the shelter yaw)
-    const sk = placed.slice(0, nCity).map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
-    if (sk !== cityKey) { cityKey = sk; scene.userData.xsS = placed.slice(0, nCity).map(p => ({ x: p.x, z: p.z, tx: Math.cos(p.yaw), tz: -Math.sin(p.yaw) })); scene.userData.xsSV = (scene.userData.xsSV | 0) + 1; }
+    const md0 = (scene.userData.md || []).filter(m => Math.hypot(m.x - x, m.z - z) < Math.min(radius, 300)), sk = placed.slice(0, nCity).concat(md0).map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
+    if (sk !== cityKey) { cityKey = sk; scene.userData.xsS = placed.slice(0, nCity).map(p => ({ name: p.name, x: p.x, z: p.z, tx: Math.cos(p.yaw), tz: -Math.sin(p.yaw) })).concat(md0); scene.userData.xsSV = (scene.userData.xsSV | 0) + 1; }
+    // Stand on the pavement that is drawn. The placement takes the lowest terrain under the 8 m footprint, which buried the bench and the
+    // display up to 28 cm on a slope. The low end stays within 10 cm of the ground; the posts reach 45 cm down.
+    for (const p of placed) {
+      const at = o => coll?.sidewalkAt?.(p.x + o * Math.cos(p.yaw), p.z - o * Math.sin(p.yaw), 2) ?? NaN, lo = Math.min(at(-3.5), at(0), at(3.5), at(SIGN_DX));
+      if (Math.abs(lo - p.y) < .6) p.y = Math.min(at(0), lo + .1);
+    }
+    // 중앙버스전용차로 정류소(public/props-ext/median-stops.js가 scene.userData.md로 넘김): 실측 승강장 위라 자리를 다시 맞추지 않는다
+    for (const m of md0) if (streamer.hasTerrainAt(m.x, m.z)) placed.push({ name: '', c: 1, x: m.x, z: m.z, sx: m.x + m.tx * SIGN_DX, sz: m.z + m.tz * SIGN_DX, y: coll.surfaceAt(m.x, m.z, heightAt(m.x, m.z) + .5), yaw: Math.atan2(-m.tz, m.tx), flipped: false });
     if (placed.length > maxCount) placed.length = maxCount;
     let poolCount = 0;
     placed.forEach((p, i) => {
       shelters.setMatrixAt(i, matrix.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z));
       const pm = lowSpec ? null : tiltPool(p.x, p.z, p.yaw, 1, SIDEWALK_LIFT[p.c], POOL_SCALE[0], POOL_SCALE[1], POOL_PTS, 0.08, 0.03);
-      if (pm) pools.setMatrixAt(poolCount++, pm);
+      if (pm) pm.elements[13] = p.y + .05, pools.setMatrixAt(poolCount++, pm);
     });
     shelters.count = placed.length; pools.count = poolCount;
     shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
@@ -133,12 +155,14 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     const commit = streamer.committedCount + (streamer.rail?.version || 0), lampVersion = streetlights?.version;
     sinceRebuild += dt;
     // 서울 밖 정류장 자리(public/props-ext/korea-stops.js가 scene.userData.xs, xsV로 넘김)
-    const ud = scene.userData, xv = ud.xsV | 0;
+    const ud = scene.userData, xv = (ud.xsV | 0) + (ud.mdV | 0);
     if ((graph?.busStopsVersion || 0) !== anchorVersion || xv !== xsV) { anchorVersion = graph?.busStopsVersion || 0; xsV = xv; anchors = stopAnchors(graph); fixed = ud.xs || []; bx = Infinity; job = null; }
     if (job) stepJob(3);
     else if (!streamer?.isFastFlight?.() && (nextRadius !== radius || !(Math.hypot(p.x - bx, p.z - bz) < 110) || lampVersion !== lastLampVersion || (commit !== lastCommit && sinceRebuild >= 0.5))) {
+      const only = nextRadius === radius && Math.hypot(p.x - bx, p.z - bz) < 110 && lampVersion === lastLampVersion;
       lastCommit = commit; lastLampVersion = lampVersion; sinceRebuild = 0; radius = nextRadius;
-      rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined');
+      // The circle of the layout that stands, not of the player: walking on must not look like a change.
+      if (!(sameAround(only ? bx : p.x, only ? bz : p.z, radius + 110) && only)) rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined');
     }
     stepTodGlow(uGlow, tod, dt);
     shelters.visible = shelters.count > 0;

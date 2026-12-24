@@ -80,6 +80,9 @@ for (const f of walk('public/app-ext')) {
     // City-wide shade and lamp light patch the same shader text.
     assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './still-shadow.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
+  } else if (f === 'public/app-ext/street-glow.js') {
+    // By day the lamp map's place in the shader carries the shade of buildings.
+    assert.deepEqual(imps, ['./block-shade.js']);
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
     // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.
     assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js', './flight-panel.js', './small-cockpit.js']);
@@ -88,6 +91,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/fleet-boat.js') {
     // The drivable fishing boat uses the moored boats' models and outlines.
     assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
+  } else if (f === 'public/app-ext/campus-draw.js') {
+    // Sends its shapes to the graphics card in slices, the way the shadow batch does.
+    assert.deepEqual(imps, ['./lm-shadow.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
@@ -225,9 +231,15 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
     assert.deepEqual(imps, ['./han-parts.js']);
+  } else if (f === 'public/app-ext/fleet-damage.js') {
+    // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
+    assert.deepEqual(imps, ['./damage-fx.js']);
+  } else if (f === 'public/app-ext/kerb-line.js') {
+    // Fences stop at the same crossings that the walkers use.
+    assert.deepEqual(imps, ['../npc/crosswalk.js']);
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
-    assert.deepEqual(imps, ['./prop-levels.js']);
+    assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
   } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }

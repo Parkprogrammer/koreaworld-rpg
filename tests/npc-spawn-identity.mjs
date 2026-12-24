@@ -388,26 +388,54 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
     const summary = warnings.at(-1), reported = state.won;
     await tick();
     assert.equal(S.simClockH, 7.25);
-    assert.deepEqual(charges, [3000, 10400, 3000]);
+    const dayCost = body.dailyHousing(night, 300000, Date.parse('2027-01-04T12:00:00+09:00'));
+    assert.ok(dayCost > 5000 && dayCost < 20000, 'a day of housing costs: ' + dayCost);
+    assert.deepEqual(charges, [3000, dayCost, 3000]);
     assert.equal(homeMeals.filter(e => e.fullMeal).length, 2, 'both skipped home meals fill hunger without a second effect');
     assert.equal(wages.length, 2);
-    const earned = wages[0] + wages[1], spent = 16400;
+    const earned = wages[0] + wages[1], spent = 6000 + dayCost;
     assert.equal(state.won, 300000 + earned - spent);
     assert.ok(summary.includes('번 돈 +' + earned.toLocaleString() + '원'), summary);
     assert.ok(summary.includes('쓴 돈 ' + spent.toLocaleString() + '원'), summary);
     assert.ok(summary.includes('집밥 2끼'), summary);
     assert.equal(reported, state.won, 'nothing may post after the summary');
 
+    // 자정 정산이 마지막 프레임보다 늦어도 같은 하루에 포함된다.
+    await ui.liveAs(null);
+    await ui.liveAs(night, 1, 18.25);
+    ui.lifeStep(0, 0, 0);
+    await tick();
+    const housing = Promise.withResolvers();
+    game.ensureQuests = () => housing.promise;
+    charges.length = 0;
+    const summaries = () => warnings.filter(s => s.includes('앞당겼어요'));
+    const before = summaries().length;
+    assert.equal(ui.skipBand(), 1);
+    for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
+    assert.equal(frames.length, 0);
+    await tick();
+    assert.equal(summaries().length, before, 'wait for the outstanding housing payment');
+    assert.deepEqual(charges, [3000, 3000]);
+    assert.equal(ui.skipBand(), 1);
+    assert.equal(frames.length, 0, 'ignore a second skip while settling the first');
+    housing.resolve(wallet);
+    await tick();
+    assert.deepEqual(charges, [3000, 3000, dayCost]);
+    assert.equal(summaries().length, before + 1);
+    assert.ok(summaries().at(-1).includes('쓴 돈 ' + spent.toLocaleString() + '원'));
+    game.ensureQuests = async () => wallet;
+
     // 식당에서 직접 결제한 직후 시간을 넘겨도 12:30에 집밥을 다시 사지 않는다.
-    const diner = attachRoutine(structuredClone(citizens.find(c => c.uuid === '195b6f8abd664995ab6e3a30ecd00ceb')), routines);
-    await ui.liveAs(diner, 1, 11.6);
+    const diner = attachRoutine(structuredClone(citizens.find(c => c.uuid === '016f4231c7174896ac75720ce874aa11')), routines);
+    assert.ok(diner.plan.some(b => b[0] === 11.75 && b[1] === 13 && b[2] === 'lunch_local'));
+    await ui.liveAs(diner, 1, 11.85);
     charges.length = 0;
     st.pos.x = (diner.anchors.shelter.lon - lon) * core.SEOUL_ORIGIN.kx;
     st.pos.z = (lat - diner.anchors.shelter.lat) * core.SEOUL_ORIGIN.kz;
     ui.lifeStep(0, st.pos.x, st.pos.z);
     wallet.addWon(-9000);
     ui.life.manual('food', ['김치찌개 백반'], '식당', 9000);
-    assert.ok(ui.life.done.has('11.5lunch_local'));
+    assert.ok(ui.life.done.has('11.75lunch_local'));
     assert.equal(ui.skipBand(), 1);
     for (let i = 0; frames.length && i < 120; i++) { await tick(); frames.shift()(); }
     assert.ok(S.simClockH > 13);

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -1428,32 +1429,6 @@ const FORTRESS_SITES = [
     yOff: -1.5,
   },
   {
-    id: 'fort-wanju-wibong',
-    variant: 'mountain-fortress-gate',
-    name: '완주 위봉산성',
-    enName: 'Wanju Wibongsanseong Mountain Fortress',
-    gu: '전북 완주군',
-    enGu: 'Wanju, Jeonbuk',
-    lat: 35.905879,
-    lon: 127.258421,
-    ry: -0.32,
-    scale: 0.96,
-    yOff: -1.5,
-  },
-  {
-    id: 'fort-jindo-yongjangseong',
-    variant: 'eupseong-gate',
-    name: '진도 용장성',
-    enName: 'Jindo Yongjangseong Fortress',
-    gu: '전남 진도군',
-    enGu: 'Jindo, Jeonnam',
-    lat: 34.516306,
-    lon: 126.337605,
-    ry: -0.40,
-    scale: 0.96,
-    yOff: -1.5,
-  },
-  {
     id: 'fort-ganghwa-gwangseongbo',
     variant: 'coastal-dondae',
     name: '강화 광성보',
@@ -1543,19 +1518,6 @@ const FORTRESS_SITES = [
     ry: 1.85,
     scale: 1.04,
     yOff: -1.5,
-  },
-  {
-    id: 'fort-namwon-gyoryong',
-    variant: 'mountain-fortress-gate',
-    name: '남원 교룡산성',
-    enName: 'Namwon Gyoryongsanseong Mountain Fortress',
-    gu: '전북 남원시',
-    enGu: 'Namwon, Jeonbuk',
-    lat: 35.429305,
-    lon: 127.356596,
-    ry: -0.58,
-    scale: 0.98,
-    yOff: -1.8,
   },
   {
     id: 'fort-ganghwa-chamseongdan',
@@ -1919,7 +1881,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-fortresses-eupseong] Generated 3 reusable archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({

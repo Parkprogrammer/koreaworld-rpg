@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { withoutOwn } from './lib/own-models.mjs';
 import {
   BUCKET,
   PALETTE,
@@ -954,7 +955,7 @@ const ARCHETYPES = {
 
 // ============================================================================
 // 16 Major Regional Korean Civic, Heritage & Flagship University Sites
-// (5 Historic Cathedrals + 5 Open-Port Modern Brick Halls + 8 University Gate Plazas)
+// (5 Historic Cathedrals + 5 Open-Port Modern Brick Halls + 7 University Gate Plazas)
 // ============================================================================
 
 const CIVIC_CAMPUS_SITES = [
@@ -1045,19 +1046,6 @@ const CIVIC_CAMPUS_SITES = [
   },
   {
     category: 'brick_hall',
-    id: 'gwangju-yangnim-missionary-hall',
-    variant: 'brick_hall',
-    name: '광주 양림동 근대역사관',
-    enName: 'Gwangju Yangnim-dong Modern History Hall',
-    gu: '광주 남구',
-    enGu: 'Nam-gu, Gwangju',
-    lat: 35.1387,
-    lon: 126.9154,
-    ry: 0.85,
-    scale: 0.96,
-  },
-  {
-    category: 'brick_hall',
     id: 'daejeon-old-chungnam-office',
     variant: 'brick_hall',
     name: '대전 근현대사전시관 구 충남도청',
@@ -1070,20 +1058,7 @@ const CIVIC_CAMPUS_SITES = [
     scale: 1.08,
   },
 
-  // --- Flagship Regional University Gate Plazas (8) ---
-  {
-    category: 'univ_gate',
-    id: 'daejeon-kaist-main-gate',
-    variant: 'univ_gate',
-    name: '대전 카이스트 정문 광장',
-    enName: 'KAIST Main Gate Plaza, Daejeon',
-    gu: '대전 유성구',
-    enGu: 'Yuseong-gu, Daejeon',
-    lat: 36.3702,
-    lon: 127.3627,
-    ry: 0.62,
-    scale: 1.02,
-  },
+  // --- Flagship Regional University Gate Plazas (7) ---
   {
     category: 'univ_gate',
     id: 'busan-pnu-main-gate',
@@ -1109,19 +1084,6 @@ const CIVIC_CAMPUS_SITES = [
     lon: 128.6108,
     ry: 3.05,
     scale: 1.02,
-  },
-  {
-    category: 'univ_gate',
-    id: 'gwangju-cnu-main-gate',
-    variant: 'univ_gate',
-    name: '전남대학교 정문 광장',
-    enName: 'Chonnam National University Main Gate Plaza',
-    gu: '광주 북구',
-    enGu: 'Buk-gu, Gwangju',
-    lat: 35.1748,
-    lon: 126.9041,
-    ry: -0.22,
-    scale: 1.04,
   },
   {
     category: 'univ_gate',
@@ -1422,7 +1384,7 @@ async function main() {
     landmarks,
   };
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-  fs.writeFileSync(catalogPath, JSON.stringify(catalogDoc, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(catalogPath, JSON.stringify(withoutOwn(catalogDoc, catalogPath), null, 2) + '\n', 'utf8');
 
   console.log('[gen-reusable-kr-civic-campus] Generated 3 reusable civic and campus archetype GLBs:');
   console.table(archetypeCatalog.map(a => ({
