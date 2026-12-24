@@ -51,7 +51,7 @@ export function createKit(g, api) {
     glow(material, full = 1, day = 0) { const o = { material, full, day }; nights.add(o); night = -1; return () => nights.delete(o); },
     /** light of lamps on the ground, people and walls: rows of { x, y, z, k: strength, r: reach in metres }. Answers light(on, other rows) */
     spill(id, rows) {
-      const put = list => list.map(q => [q.x, q.z, q.y, '', 0, 0, 1, 1, q.k ?? 1, (q.r ?? 5) / 8, 1]); let list = put(rows), on = null;
+      const put = list => list.map(q => [q.x, q.z, q.y, '', 0, 0, 1, 1, q.k ?? 1, (q.r ?? 5) / 8, 1, 1]); let list = put(rows), on = null;
       return (want, next) => { const l = G()?.streetlights; if (next) { list = put(next); on = null; } if (!l || want === on) return; on = want; if (want) (l.areaFronts ||= new Map()).set(id, list); else l.areaFronts?.delete(id); };
     },
     /** put the player on something that moves. at(t, dt) gives { x, y, z, yaw } or null to get off; the camera stays free to look around.

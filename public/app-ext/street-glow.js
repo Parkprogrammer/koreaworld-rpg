@@ -146,7 +146,7 @@ const levelNow = tod => {
 // Strengths are relative to a street lamp and estimated, as are the lamp
 // positions themselves. Shop fronts come from the ground floor signs. A ninth
 // entry in a row scales its light, a tenth its reach (floodlit landmark walls). An eleventh
-// says that the list already follows the hour, shop by shop. A front is a large pane, so its light
+// says that the list already follows the hour, shop by shop. A twelfth is for bare bulbs, as warm as an alley lamp. A front is a large pane, so its light
 // falls off slowly: at 4.5 m still about half of what it gives close to the glass.
 // FRONT: light of a lit shop front on the paving before it, against a street lamp at its foot. On night photographs
 // of Gangnam-daero the paving before lit fronts is two to three times as bright as the carriageway under the lamps
@@ -199,7 +199,7 @@ export function glowSources(lamps, low, fronts = [], open = 1, out = [], screens
   for (const p of screens) out.push({ x: p.x, z: p.z, y: p.y, h: 5, r: 24, k: .55, w: 2 });
   for (const p of lamps) { const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz; if (!underDeck(deck, x, z, p.y)) out.push({ x, z, y: p.y, h: MAST, r: 50, k: p.tee ? 1.25 : 1, w: lampWhite(p.w, inner) }); }
   low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
-  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: 1 });
+  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own, bulb] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: bulb ? 0 : 1 });
   return out;
 }
 
