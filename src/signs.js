@@ -339,39 +339,10 @@ function* nearbyBuildings(real, grid) {
 // after midnight, which no public list shows by store.
 const ALL_NIGHT = /편의점|세븐일레븐|미니스톱|^이마트24|^CU([^a-z]|$)|^GS25/i;
 
-// Match the actual props in the baked rooms: grill vents, bookshelves and
-// clothes rails are too specific for generic restaurants, schools or retailers.
-function roomKind(cat, name) {
-  if ((cat === 0 || cat === 1) && /베이커리|베이글|제과|디저트|빵집|빵$|케이크|떡집|떡방|파리바게뜨|뚜레쥬르/.test(name)) return 12;
-  if (cat === 0) {
-    if (/북카페|만화카페/.test(name)) return 4;
-    if (/스터디|키즈카페|게임카페|애견카페|노래|단란/.test(name)) return 0;
-    if (/술집|주점|주막|포차|호프|맥주|이자카야|칵테일|와인바|다이닝바|위스키/.test(name)) return 13;
-    if (/갈비|고[기깃]집|생고기|돼지집|삼겹|[곱막]창|양대창|화로|숯불구이|양꼬치|정육점?식당|새마을식당/.test(name)
-      && !/찜|탕|전골|국밥|치킨|버거|피자|김밥|족발/.test(name)) return 2;
-    if (/커피|카페|빽다방|coffee|caf[eé]|스타벅스|이디야|투썸플레이스|할리스|폴바셋|탐앤탐스|공차/i.test(name)) return 1;
-    return 9; // most places to eat only carry a name
-  } else if (cat === 1) {
-    if (/서점|문고|서적|책방/.test(name)) return 4;
-    if (/꽃집|꽃방|화원|플라워|꽃가게|꽃배달|플로리|화훼/.test(name)) return 6;
-    if (/의류|옷|양[복품]|한복|[여남]성복|아동복|보세|빈티지|구제|부티크|드레스|유니클로|에잇세컨즈|지오다노|무신사(스토어|스탠다드)/.test(name)
-      || (/패션/.test(name) && !/안경|잡화|신발|가방|화장품|시계|주얼리/.test(name))) return 7;
-    if (ALL_NIGHT.test(name)) return 14;
-    if (/[슈수]퍼(마켓|$)|^이마트|하나로마트|식자재|식료품|청과|과일|야채|채소|농산|상회|홈플러스|GS더프레시/i.test(name)) return 3;
-    if (/안경|잡화|문구|화장품|신발|올리브영|다이소|ABC마트/.test(name)) return 10;
-  } else if (cat === 2) {
-    if (/약국/.test(name)) return 10;
-    if (/병원|의원|치과|클리닉|의료원|내과|외과|안과|피부과|산부인과|이비인후과/.test(name)) return 8;
-  } else if (cat === 3) {
-    if (/도서관|서점|서적|책방/.test(name)) return 4;
-    if (/학원|교습|교육|수학|영어|논술/.test(name) && !/음악|보컬|연기|체육|미술|발레|댄스|태권도|요가|필라테스/.test(name)) return 11;
-  } else if (cat === 4 || cat === 5) {
-    if (cat === 4 && /헤어|미용실|이발|이용원|바버|미장원/.test(name) && !/애견|반려|동물|클리닉|이식/.test(name)) return 5;
-    if (/공인중개|부동산|연구소|법무|법률|변호사|세무|회계|인쇄|사무[소실]|여행사/.test(name)) return 11;
-    if (/금융|증권|은행$|신용금고/.test(name)) return 8;
-  }
-  return 0;
-}
+// What stands in the baked room behind a shop's window. The rules are in the `look` part of public/data/sign-brands.json, the first that fits
+// counts: [trades, room, words in the name, words it must not have]. Grill vents, bookshelves and clothes rails are too specific for
+// generic restaurants, schools or retailers, so those have a rule only where the name says it. Room 9: most places to eat only carry a name.
+export const roomKind = (cat, name) => LOOK.rooms?.find(r => r[0].includes(cat) && r[2].test(name) && !r[3]?.test(name))?.[1] || 0;
 
 // The worker stretches round(length / 4.5) bays to fill each wall. Map the
 // final sign centre into that UV interval, including any shift to avoid a neighbour.
@@ -651,14 +622,17 @@ export function* planSignsGen(shops, ctx) {
   }
 
   // A shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], [f, t, hw, , yB, , fl, , name] = it;
+  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
+  // The blade above stays by the first place (home).
+  for (let k = 0; k < 3; k++) for (let i = fixed; i < placed.length; i++) {
+    const it = placed[i], [f, t, hw, , yB, , fl, , name] = it, home = it[11] ??= [t, hw, hw];
     if (fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
-    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), u = t % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
-    let w = (Mmin(u, bay - u) - .3) * (.8 + hashStr(name) % 5 * .05);
-    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - t : t - o[1]) - SIGN_GAP);
-    if (!own || w < hw + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (t + e) + f[6] * .25, f[1] + f[9] * (t + e) + f[7] * .25, f[11], yB))) continue;
-    it[2] = w; own[0] = t - w; own[1] = t + w;
+    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
+    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
+    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
+    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
+    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
+    if (!k) home[1] = w;
   }
 
   // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
@@ -706,7 +680,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   // No inferred vertical or rooftop copies for known placements.
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     if (!(i & 63)) yield;
-    const [f, t, hw, , , yT, fl, cat, name] = placed[i], n = [...name].length;
+    const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * .44 + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + .45, vh), y1 = y0 + vh;
@@ -793,8 +767,9 @@ const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]
 // 프랜차이즈 공용 간판: 판과 글자 대표색, 실제 간판의 표기(영문 워드마크면 영문), 글자 묶음별 색, 가로 색 띠.
 // 심벌 도형도 글자와 같은 아틀라스에 그린다. streamer가 public/data/sign-brands.json을 받아 setSignBrands로 넣기 전에는 기본 색을 쓴다.
 // 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율, y: 글자 올림 비율, g: [[64칸 SVG 경로, 색], ...] 글자 앞 도형(겹쳐 그림) }] 또는 같은 브랜드의 다른 이름(문자열)
-let BRAND_STYLE = {};
-export const setSignBrands = o => {
+let BRAND_STYLE = {}, LOOK = {}; // look: colours and places of the estimated boards, from the same file
+export const setSignBrands = (o, look) => {
+  if (look) LOOK = { ...look, rooms: look.rooms.map(r => r.map((v, i) => i > 1 ? RegExp(v, 'i') : v)) };
   BRAND_STYLE = {};
   for (const k in o) {
     const b = typeof o[k] === 'string' ? o[o[k]] : o[k], d = b?.[2];
@@ -811,13 +786,17 @@ const WIN_C = ['#fbf8f2', '#ffd43b', '#ff6b6b', '#fbf8f2', '#74c0fc', '#fbf8f2']
 const NEON = /(노래|코인|PC|피씨|호프|포차|주점|모텔|클럽|펍|게임|당구|비어|맥주|BAR|Bar)/;
 const V_BG = ['#c92a2a', '#1c5fb8', '#f2efe6', '#e8590c', '#2b8a3e', '#1d3f78', '#c2255c', '#f2efe6'];
 // 위층 판과 글자 색(추정). 흰 바탕이 가장 흔하고 약간 바랜 색.
-const FLEX = [['#e9e6dc', '#1b4685'], ['#e9e6dc', '#a32a2a'], ['#1f4f91', '#f4f1e8'], ['#e4e1d6', '#1d5c40'], ['#24603f', '#f4f1e8'], ['#e9e6dc', '#2a2c30'], ['#8f2a27', '#f4f1e8'], ['#d9b23c', '#2a2320'], ['#26303d', '#efe3c0']];
+const flex = () => LOOK.flex || [['#e9e6dc', '#1b4685']];
 // 채널 글자를 받치는 갈바 판과 글자 색(추정)
-const TRAY = [['#293643', '#f8f6f0'], ['#33291f', '#f6ecd6'], ['#d5d3cb', '#23303f'], ['#22392f', '#f8f6f0'], ['#3a3b3d', '#f8f6f0'], ['#d9d2c2', '#5a2320']];
+const trays = () => LOOK.tray || [['#293643', '#f8f6f0']];
 // Boards over a shop front (estimate): white with blue, red, green or black letters, then red, blue, green, yellow, orange, wood brown, charcoal and black.
 // White, red, yellow and blue boards stand between the dark ones on every Korean shopping street. One row of picks per trade, the last for pharmacies.
 const WHITE = '#f3f0e7', BOARDS = [[WHITE, '#1b4a94'], [WHITE, '#b8242a'], [WHITE, '#1c6a45'], [WHITE, '#26282c'], ['#b9262b', WHITE], ['#1f5aa8', WHITE], ['#1f7a48', WHITE], ['#e6b92e', '#2a2320'], ['#cf6420', WHITE], ['#6b4327', '#f6ecd6'], ['#232830', WHITE], ['#1a1b1d', '#f0c23a']];
 const PICK = ['1344789ab', '13456789a', '000256', '0123567', '1348ab', '023569a', '226'];
+// Streets of small cafes and studios: Seongsu, Yeonnam, Hannam, Garosu-gil, Seochon, Mangwon as [x, z, radius] in metres. Six boards in ten there
+// (estimate; one in twelve elsewhere) are plain sheet, wood or plaster with small single letters set apart on it. Places and colours: `look` in public/data/sign-brands.json, eight sheets.
+const calm = ([f, , , , , , , cat, name]) => !pharmacy(cat, name) && !/분식|떡볶|국밥|식당|의원$|부동산/.test(name) &&
+  LOOK.sheets && (hashStr(name) >>> 16) % 100 < (LOOK.at.some(c => Mhy(f[0] - c[0], f[1] - c[1]) < c[2]) ? 60 : 8);
 const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은행$/;
 
 function signStyle(it) {
@@ -831,13 +810,17 @@ function signStyle(it) {
   if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && h % 5 < 3) {
     // Keep the palette index unsigned.
     if (!onBand(it)) return { style: 'win', face: WIN_C[h % WIN_C.length], accent: WIN_C[(h >>> 3) % WIN_C.length] };
-    const [bg, face] = FLEX[(h >>> 5) % FLEX.length];
+    const [bg, face] = flex()[(h >>> 5) % flex().length];
     return { style: 'panel', flat: 1, bg, face };
   }
   const sm = h % 12, clean = !f[12] || fl >= 2;
+  if (fl === 1 && !clean && calm(it)) {
+    const [bg, face] = LOOK.sheets[(h >>> 7) % 8];
+    return { style: 'panel', calm: 1, plain: 1, bg, face };
+  }
   if (clean && sm < 9) {
     if (backedLetters(it)) return { style: 'bar', face: cat === 2 ? '#eefaf4' : h & 8 ? '#faf3e2' : '#f8f6f0' };
-    const [tray, face] = TRAY[(h >>> 9) % TRAY.length];
+    const [tray, face] = trays()[(h >>> 9) % trays().length];
     return { style: 'bar', tray, face };
   }
   // Separate bits choose the board, colour and underline.
@@ -999,7 +982,7 @@ export function bakeGlyphSign(B, it, atlas) {
         quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, y - .025, y + .025, _su, rail, 0);
     }
   } else {
-    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, lin(S.bg), sp || halo ? lin(S.bg, .45) : lin(ALU, .8), halo ? .12 : .45, !sp && !halo); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
+    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, lin(S.bg), sp || halo || S.calm ? lin(S.bg, .45) : lin(ALU, .8), S.calm ? 0 : halo ? .12 : .45, !sp && !halo && !S.calm); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
     // 브랜드 간판은 실제 간판의 가로 색 띠, 그 밖에는 하단 포인트 띠
     if (sp) for (const [a, b, c] of sp.s || []) quad(B, cx, cz, nx, nz, frontD + .004, -hw, hw, yB + h * a, yB + h * b, _su, lin(c), .45);
     else if (!S.flat && !S.plain) quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
@@ -1016,20 +999,22 @@ export function bakeGlyphSign(B, it, atlas) {
   const chars = sp?.ch || [...name], slots = chars.map(ch => atlas.glyph(ch));
   let lh = h * (bar ? .74 : sp?.k || .6), adv = 0;
   for (const s of slots) adv += atlas.adv(s);
+  const gap = S.calm ? .22 : 0; adv += gap * (chars.length - 1);
   if (!chars.length || !(adv > 0)) return;
   const gs = sp?.g ? h * .76 : 0, gw = gs * 1.12, avail = x1 - x0 - gw;
+  const cut = win || sp ? 0 : hashStr(name) >>> 13;
   let sx = 1;
   if (win) lh = Mmin(h * .82, hw * 1.8 / adv);
+  else if (S.calm) lh = Mmin(h * (.34 + cut % 3 * .05), avail / adv);
   else {
     if (!sp) {
-      const cut = hashStr(name) >>> 13;
       sx = [1, .9, 1.12, 1][cut % 4];
       if (!bar) lh *= [1, .86, 1.1][cut % 3];
     }
     if (adv * lh * sx > avail) { sx = Mmax(sp ? .62 : .78, Mmin(sx, avail / (adv * lh))); lh = Mmin(lh, avail / (adv * sx)); }
   }
   const q = lh / .78, lw = lh * sx;
-  let pen = (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
+  let pen = S.calm && cut % 5 < 2 ? x0 : (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
   const yo = bar || S.flat ? 0 : h * (sp?.y ?? .04);
   for (let i = 0; gs && i < sp.g.length; i++) {
     const s = atlas.glyph(sp.g[i][0]), gx = pen - gw;
@@ -1037,14 +1022,14 @@ export function bakeGlyphSign(B, it, atlas) {
     atlas.uv(s, _uv);
     quad(B, cx, cz, nx, nz, frontD + .02 + i * .003, gx, gx + gs, ym + yo - gs * .5, ym + yo + gs * .5, _uv, lin(sp.g[i][1]), .8);
   }
-  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + .045;
+  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + (S.calm ? .05 : .045);
   const layers = win ? [film ? .03 : .022] : S.flat ? [fD] : S.tray ? [fD - .015, fD - .05] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022];
-  const em = win ? 1 : halo ? .3 : NEON.test(name) ? 2 : 1;
+  const em = win ? 1 : S.calm ? .5 : halo ? .3 : NEON.test(name) ? 2 : 1;
   const qy0 = win ? yB + h * .55 - q * .5 : ym - q * .5 + yo;
   const qy1 = win ? yB + h * .55 + q * .5 : qy0 + q;
   for (let k = 0; k < chars.length; k++) {
     const s = slots[k], a = atlas.adv(s), cxk = pen + a * lw * .5;
-    pen += a * lw;
+    pen += (a + gap) * lw;
     if (!s || chars[k] === ' ') continue;
     atlas.uv(s, _uv);
     const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5;

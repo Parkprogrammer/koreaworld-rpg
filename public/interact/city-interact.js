@@ -1460,7 +1460,7 @@ export async function createCityInteract(g) {
     const ox = at.x - room.door[0], oz = at.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
-    const rs = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fffaf2', '#cfc6ba', 1.25), sun = new THREE.DirectionalLight('#ffffff', 1.1);
+    const rs = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fffaf2', '#cfc6ba', 1.25 * (room.light || 1)), sun = new THREE.DirectionalLight('#ffffff', 1.1 * (room.light || 1));
     sun.position.set(2, 6, 4); hemi.layers.set(mod.LAYER); sun.layers.set(mod.LAYER); rs.add(hemi, sun);
     room.group.position.set(ox, y, oz); rs.add(room.group); room.group.updateMatrixWorld(true);
     sun.position.add(room.group.position); sun.target.position.copy(room.group.position); rs.add(sun.target);
@@ -1513,7 +1513,9 @@ export async function createCityInteract(g) {
     }, { __ci: 1 });
     const hw = room.W / 2 - 0.35, hd = room.D / 2 - 0.35;
     let streetElapsed = 0, windowT = 0;
-    const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
+    // The clerk asks customers not to come behind the counter. Whoever already is there can walk out.
+    const staffSide = (x, z) => tillFor?.room === room && !!till?.behind(x, z) && !till.behind(lx, lz) && (till.told(), true);
+    const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3) || staffSide(x, z);
     // Arrive in the doorway and walk on to the clear spot. Any movement key takes over at once.
     let goal = shopEntry(room, people), [lx, lz] = room.door;
     if (hit(lx, lz) || !globalThis.requestAnimationFrame) { [lx, lz] = goal; goal = null; } else lz = Math.max(goal[1], lz - .35);

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign } from '../src/signs.js';
+import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign, setSignBrands } from '../src/signs.js';
+setSignBrands({}, JSON.parse(fs.readFileSync(new URL('../public/data/sign-brands.json', import.meta.url))).look);
 import { cleanSignName } from '../scripts/lib/sign-names.mjs';
 
 function pip(x, z, P) {
