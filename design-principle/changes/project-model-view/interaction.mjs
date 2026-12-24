@@ -110,6 +110,21 @@ for (const engine of engines.length ? engines : ['chromium']) {
       }
       assert(requests.some(r=>r.endsWith('geometry/dokripmun.bin')));
       assert.equal(requests.filter(r=>r.includes('/north/detail/')).length,3);
+      // Exercise a station panel, a district with no separate detail file
+      // and two buildings that share a source key across catalogues.
+      for (const [term,id] of [['평양역','kp-station'],['Wonsan pier','kp-wonsan'],['국회의사당','assembly'],['만수대의사당','kp-assembly']]) {
+        await action('choose');
+        await q('#model-search').fill(term);
+        await q('#model-choices button').first().waitFor();
+        await page.keyboard.press('Enter');
+        await ready();
+        await action('share');
+        const selected=new URL(await page.evaluate(()=>window.copied));
+        assert.equal(selected.searchParams.get('model'),id);
+        assert.equal(selected.hash,id.startsWith('kp-') ? '#north' : '#landmarks');
+      }
+      assert(requests.some(r=>r.endsWith('/north/station-art.webp')));
+      assert(requests.some(r=>r.endsWith('/north/cities.bin')));
       assert.equal(await q('[data-model-action=night]').getAttribute('aria-pressed'),'true');
       const lost = await canvas.evaluate(c=>{
         const ext = c.getContext('webgl2').getExtension('WEBGL_lose_context');

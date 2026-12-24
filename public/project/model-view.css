@@ -1,5 +1,8 @@
 .atlas .figure-credit:has(.model-launch){display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;column-gap:8px;row-gap:4px}
 .model-launch{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 13px;border:1px solid #c0d0ee;border-radius:99px;color:var(--blue);background:#fff;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap}
+#kr-view-model{padding:5px 10px;vertical-align:middle;gap:5px;margin:4px 0 0 10px}
+#kr-view-model span{color:inherit}
+#kr-go[hidden]+#kr-view-model{display:none}
 .north figcaption .model-launch{display:flex;margin-top:8px}
 .model-launch .ic,.north figcaption .model-launch .ic{font-size:16px;color:inherit}
 .model-launch:is(:hover,:focus-visible){background:var(--blue);border-color:var(--blue);color:#fff}

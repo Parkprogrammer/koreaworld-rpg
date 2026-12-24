@@ -82,15 +82,15 @@ async function openModel(choice, source, atNight = false) {
   if (!room.open) room.showModal();
   control('close').focus({preventScroll:true});
   try {
-    let entry = Object.hasOwn(northern, site) && northern[site];
-    if (!entry) {
-      await readCatalogue(signal);
-      if (signal.aborted) return;
-      if (!site) site = Object.keys(catalogue).find(id => catalogue[id][en ? 1 : 0] === choice.name);
-      if (!Object.hasOwn(catalogue, site)) throw Error('unknown model');
-      entry = catalogue[site];
-    }
-    title.textContent = labels('',entry);
+    await readCatalogue(signal);
+    if (signal.aborted) return;
+    if (!site) site = Object.keys(catalogue).find(id => {
+      const [ko,english] = catalogue[id];
+      return choice.name === ko || choice.name === english;
+    });
+    if (!Object.hasOwn(catalogue, site)) throw Error('unknown model');
+    const entry = catalogue[site];
+    title.textContent = labels('',northern[site] || entry);
     const { createStage } = await import('./model-stage.js');
     if (signal.aborted) return;
     const view = await createStage(frame, site, entry, signal, () => fail(true));
@@ -138,7 +138,7 @@ async function share() {
   url.searchParams.set('model', site);
   url.searchParams.set('look', stage.pose());
   if (dark) url.searchParams.set('studio', 'night');
-  url.hash = Object.hasOwn(northern, site) ? 'north' : 'landmarks';
+  url.hash = catalogue[site][2]?.pack ? 'north' : 'landmarks';
   try {
     await navigator.clipboard.writeText(url.href);
     if (request !== active) return;
@@ -259,6 +259,16 @@ function addLaunch(parent, choose) {
   btn.onclick = () => openModel(choose(),btn);
   parent.append(btn);
   return btn;
+}
+// The peninsula figure is optional on static editions. Look up the
+// current label only on activation. Panning must never request geometry.
+const mapLink = $('#kr-go');
+if (mapLink && $('#kr-name')) {
+  const model = addLaunch(mapLink.parentElement, () => ({name:$('#kr-name').textContent.trim()}));
+  model.querySelector('span').textContent = '3D';
+  model.title = t('3D로 보기', 'View in 3D');
+  model.id = 'kr-view-model';
+  model.setAttribute('aria-labelledby','kr-name kr-view-model');
 }
 const northButtons = new Map();
 for (const figure of document.querySelectorAll('.north-scenes figure')) {

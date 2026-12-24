@@ -84,5 +84,22 @@ export async function run({page, url, capture, side}) {
       await $('#model-room canvas').waitFor({state:'detached'});
     }
   }
+  for (const [name,term] of [['station','평양역'],['wonsan','Wonsan pier']]) {
+    if (after) {
+      await $('.north-scenes .model-launch').first().click();
+      await ready();
+      await action('choose');
+      await $('#model-search').fill(term);
+      await $('#model-choices button').first().waitFor();
+      await page.keyboard.press('Enter');
+      await ready();
+      await page.mouse.move(1,1);
+    }
+    await save(name);
+    if (after) {
+      await action('close');
+      await $('#model-room canvas').waitFor({state:'detached'});
+    }
+  }
   assert.deepEqual(errors,[]);
 }

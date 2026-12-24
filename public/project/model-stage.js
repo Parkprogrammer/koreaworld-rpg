@@ -10,13 +10,18 @@ async function bytes(path, signal, packed = false) {
   return new Response(stream).arrayBuffer();
 }
 
-async function north(id, pack, signal) {
-  const [data, renderer, surface, { unpackDetail }] = await Promise.all([
+async function north({key:id,pack,finish,panel,station}, signal) {
+  if (!/^[\w-]+$/.test(pack) || (finish && !/^(heritage|north-[a-zA-Z0-9-]+)\.js$/.test(finish))) {
+    throw Error('Invalid district');
+  }
+  const [data, renderer, surface, { unpackDetail }, art] = await Promise.all([
     bytes('../north/' + pack + '.bin', signal, true),
     import('../app-ext/pyongyang.js'),
-    id === 'namdae' ? import('../app-ext/north-culture.js') : id === 'puyong' ? import('../app-ext/heritage.js') : null,
+    finish ? import('../app-ext/' + finish) : null,
     import('../app-ext/north-world.js'),
+    panel && globalThis.createImageBitmap ? bytes('../north/station-art.webp', signal) : null,
   ]);
+  signal.throwIfAborted();
   const { directory, geo } = renderer.decoder(T, data);
   const spec = directory.get(id);
   const fine = spec.detail;
@@ -25,7 +30,14 @@ async function north(id, pack, signal) {
   // The fine meshes store deltas in thirteen planes, while the coarse meshes
   // already contain interleaved vertices. Use the same conversion as the game.
   if (fine && detail.byteLength !== fine.count * 13) throw Error('Incomplete detail');
-  const palette = renderer.finishes(T, pack !== 'models', null, null, surface?.paintHeritage);
+  const picture = art && await createImageBitmap(new Blob([art], {type:'image/webp'}));
+  let palette;
+  try {
+    signal.throwIfAborted();
+    palette = renderer.finishes(T, pack !== 'models', station, picture, surface?.paintHeritage);
+  } finally {
+    picture?.close();
+  }
   const shine = fine ? fine.shine : spec.nearShine;
   const geometry = fine ? geo([0, fine.count], shine, new DataView(unpackDetail(new Uint8Array(detail)).buffer)) : geo(spec.near, shine);
   const material = shine == null ? palette.stone : renderer.highlightedFinish(palette, id);
@@ -33,11 +45,8 @@ async function north(id, pack, signal) {
 }
 
 async function load(id, entry, signal) {
-  if (id === 'ryugyong') return north(id, 'models', signal);
-  if (id === 'namdae') return north(id, 'kae-city', signal);
-  if (id === 'puyong') return north(id, 'haeju', signal);
-
   const [, , file = id] = entry;
+  if (file?.pack) return north(file, signal);
   if (file === null) {
     const raw = await bytes('geometry/' + id + '.bin', signal, true);
     const loader = new T.BufferGeometryLoader(), model = new T.Group();

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import '../lib/world-static.mjs';
+import { districtName, districtPaint } from '../../public/app-ext/north-world.js';
 import { localLandmarkFiles } from '../../tests/helpers/landmark-meshes.mjs';
 
 const root = new URL('../../public/', import.meta.url);
@@ -50,6 +51,32 @@ try {
     }
   }
   for (const col of [0, 1]) assert.equal(new Set(Object.values(catalogue).map(entry => entry[col])).size, models.length);
+  // Keep the three published links. Prefix the other place keys since
+  // both catalogues contain e.g. "assembly". Never index fictional sites.
+  const north = JSON.parse(inflateRawSync(readFileSync(new URL('north/atlas.bin', root))));
+  const districts = new Map();
+  const paint = districtPaint();
+  for (const site of north.sites) {
+    const name = districtName(site);
+    if (!districts.has(name)) districts.set(name, { name, pack:site.pack, sites:[] });
+    districts.get(name).sites.push(site);
+  }
+  for (const district of districts.values()) {
+    const { panel, station, finish } = paint(district);
+    const pack = district.pack || (district.name === '평양' ? 'models' : 'cities');
+    for (const { key, name, en } of district.sites) {
+      if (name.includes('(가상)')) continue;
+      const id = ['ryugyong','namdae','puyong'].includes(key) ? key : 'kp-' + key;
+      assert(!Object.hasOwn(catalogue, id) && name && en, id);
+      // Only the district, finish provider and artwork are needed to
+      // resolve this mesh. Keep terrain, paths and model data in the game.
+      const source = { key, pack };
+      if (finish) source.finish = finish;
+      if (station) source.station = station;
+      if (panel) source.panel = true;
+      catalogue[id] = [name, en, source];
+    }
+  }
   publish('models.json', Buffer.from(JSON.stringify(catalogue) + '\n'));
-  console.log('Project model catalogue', models.length, 'sites');
+  console.log('Project model catalogue', Object.keys(catalogue).length, 'sites');
 } finally { restore(); }
