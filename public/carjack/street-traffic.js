@@ -39,7 +39,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
   }
   // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
-  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
+  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.ch?.wy && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
   const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
