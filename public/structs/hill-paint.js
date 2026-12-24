@@ -27,8 +27,14 @@ export const GABLE = [0x4d8fb8, 0x3f7fae, 0xb9684f, 0xc47a5a, 0x5fa58f, 0x6d7278
 export const hillHash = (x, z, s = 0) => { let h = Math.imul(Math.round(x * 4) + s * 7919, 374761393) + Math.imul(Math.round(z * 4) - s * 104729, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 // the slopes beside the village (Ami-dong, lower Gamcheon) have the same small painted houses, only fewer of them: share by eye
 const beside = (x, z) => x > 178880 && x < 179760 && z > 273560 && z < 274560;
-// Only for houses: the caller leaves out buildings longer than 24 m (schools, flats).
-export function paintHill(wall, roof, x, z, h = 3) {
+// long: metres along the building. Schools and flats of more than 24 m on these slopes get plain cream walls, never a pastel of the houses.
+export function paintHill(wall, roof, x, z, h = 3, long = 0) {
+  if (long > 24) {
+    if (!beside(x, z)) return false;
+    const m = Math.max(.3, (wall[0] + wall[1] + wall[2]) / 3);
+    wall[0] = m * 1.05; wall[1] = m; wall[2] = m * .9;
+    return true;
+  }
   if (h < 9 && beside(x, z) && !hillHome(x, z) && hillHash(x, z, 3) < .6) {
     const w = WALLS[Math.floor(hillHash(x, z) * WALLS.length)], r = ROOFS[Math.floor(hillHash(x, z, 1) * ROOFS.length)];
     for (let i = 0; i < 3; i++) { wall[i] = wall[i] * .25 + w[i] * .7; roof[i] = roof[i] * .3 + r[i] * .65; }

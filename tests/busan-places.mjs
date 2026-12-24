@@ -30,6 +30,7 @@ for (let i = 1; i < L.n; i++) { assert.ok(Math.abs(L.sky[i] - L.sky[i - 1]) < 8 
 assert.ok(hillHome(179230, 273950) && !hillHome(181000, 273950));
 assert.ok([5, 12, 20].some(d => hillView(VIEW.x + VIEW.ux * d, VIEW.z + VIEW.uz * d) > 0));
 const paint = (x, z) => { const w = [.4, .4, .4], r = [.3, .3, .3]; paintHill(w, r, x, z, 5); return [...w, ...r]; };
+{ const w = [.5, .3, .6], r = [.3, .3, .3]; paintHill(w, r, VIEW.x - 40, VIEW.z - 40, 15, 60); assert.ok(Math.max(...w) - Math.min(...w) < .1, 'a school keeps plain walls'); }
 assert.deepEqual(paint(179230, 273950), paint(179230, 273950)); assert.deepEqual(paint(181000, 273950), [.4, .4, .4, .3, .3, .3]);
 assert.equal(walk([[0, 0], [10, 0]], 5).length, 2);
 console.log('busan-places ok');
