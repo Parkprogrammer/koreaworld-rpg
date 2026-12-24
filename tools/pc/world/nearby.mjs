@@ -11,6 +11,19 @@ export async function enableCloseups() {
   if (!body) return false;
   const style=await import(new URL('npc/walk-style.js',document.baseURI).href);
   const {TIGHTS}=await import(new URL('avatar/look.js',document.baseURI).href);
+  // What the realistic citizen in the browser wears: same face, same clothes.
+  // null keeps the earlier characters, as ?people=0 does there.
+  let people=null;
+  if (!/[?&]people=0\b/.test(globalThis.location?.search)) try {
+    const [{lookFrom},{dressFor}]=await Promise.all(['wardrobe','street'].map(n=>
+      import(new URL('people/'+n+'.js',document.baseURI).href)));
+    people={lookFrom,dressFor};
+  } catch { console.warn('Realistic people unavailable'); }
+  const wears=a=>people && a.npc?.uuid ? people.dressFor(a) : null;
+  const person=a=>{
+    const day=wears(a);
+    return day && people.lookFrom(a.avatar,{id:a.npc.uuid,age:+a.npc.age||undefined,...day});
+  };
   const looks=new WeakMap(),pending=new Map(),seen=new Set();
   let sequence=0;
   function costume(a) {
@@ -20,7 +33,7 @@ export async function enableCloseups() {
   }
   function sample(a) {
     const clothes=costume(a);
-    const code=JSON.stringify([a.avatar,clothes]);
+    const code=JSON.stringify([a.avatar,clothes,wears(a)?.season]);
     let record=looks.get(a);
     if (record?.code!==code) {
       record={code,token:++sequence};
@@ -49,7 +62,7 @@ export async function enableCloseups() {
       const a=pending.get(token);
       if (!a || !a.avatar) return;
       const latest=sample(a);
-      if (latest.token===token) return {base:a.avatar,clothes:latest.clothes};
+      if (latest.token===token) return {base:a.avatar,clothes:latest.clothes,look:person(a)};
     }
   };
   return true;
@@ -96,7 +109,7 @@ export function closeups(folder,session,quality,make=dresser) {
                 mkdirSync(s.folder,{recursive:true,mode:0o700});
                 s.worker=make(s.folder,session,'full');
               }
-              s.worker.follow(look.base,{},look.clothes);
+              s.worker.follow(look.base,{},look.clothes,look.look);
             } catch {
               console.warn('기존 시민 모델 유지 / Keeping the original citizen');
             }

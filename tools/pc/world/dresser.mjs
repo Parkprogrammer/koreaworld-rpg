@@ -27,6 +27,7 @@ export function dresser(folder,session,level) {
       });
       if (closed || task.revision!==revision) return;
       if (result.invalid) throw Error('Unsupported wardrobe');
+      if (result.earlier) console.warn('이전 인물 사용 / Using the earlier character:',result.earlier);
       // Publish optional files first. A busy file only affects its layer.
       for (const [file,data,warning] of [
         [movement,result.expression,'기본 표정 유지 / Keeping the neutral expression'],
@@ -57,23 +58,23 @@ export function dresser(folder,session,level) {
     });
   }
   return {
-    set(base,sculpt={},street=null) {
+    set(base,sculpt={},street=null,look) {
       if (closed) throw Error('Closed wardrobe');
-      const token=base && JSON.stringify([base,sculpt,street]);
+      const token=base && JSON.stringify([base,sculpt,street,look===undefined?'saved':look]);
       if (token===key) return;
       if (base) {checkLook(base);checkSculpt(sculpt);}
       key=token;
       ready=0;
       revision++;
       failed=false;
-      requested=base?structuredClone({base,sculpt,street,revision}):null;
+      requested=base?structuredClone({base,sculpt,street,look,revision}):null;
       kick();
     },
     // A newer wardrobe in the primary game must not stop controls or
     // publish an earlier citizen's clothes while we learn that schema.
-    follow(base,sculpt,street) {
+    follow(base,sculpt,street,look) {
       try {
-        this.set(base,sculpt,street);
+        this.set(base,sculpt,street,look);
         rejected=false;
       } catch (error) {
         if (closed) throw error;

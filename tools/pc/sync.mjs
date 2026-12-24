@@ -41,7 +41,7 @@ const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc
   'skate-bindings','skate-face','skate-kit','skate-wardrobe','skate-worker','test-skate-kit',
   'scenery','trees','test-trees','landscape-worker','landscape','test-scenery','palette',
   'appearance','atelier','collar','dress-worker','dresser','expression','fabric','fitting','hood','locks','portrait',
-  'portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
+  'person','portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
 ].map(name=>'tools/pc/world/'+name+'.mjs')]);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');

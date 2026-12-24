@@ -102,9 +102,27 @@ export async function installBody() {
     }
     return revision;
   }
+  // The player's realistic body, as public/people/player.js dresses it: a
+  // citizen keeps the clothes seen in the street until the player changes
+  // them. null keeps the earlier characters, as ?people=0 does in the page.
+  let people=null,wearer,first;
+  if (!/[?&]people=0\b/.test(location.search)) try {
+    const [{lookFrom},{air}]=await Promise.all(['wardrobe','stage'].map(n=>import(new URL('people/'+n+'.js',base).href)));
+    people={lookFrom,air};
+  } catch { console.warn('Realistic people unavailable'); }
+  function person(profile) {
+    if (!people || !profile) return null;
+    const n=g.npc?.life?.n,key=JSON.stringify(profile),who=n ? n.streetId||n.uuid : '';
+    if (who!==wearer) { wearer=who;first=key; }
+    if (!n) return people.lookFrom(profile,{});
+    const a=g.npc.crowd?.find?.(x=>x.npc?.uuid===who),arch=a?.arch||look.pickCitizenArchetype(n);
+    return people.lookFrom(profile,{id:who,age:+n.age||undefined,
+      ...(key===first && {...people.air(),job:arch?.split('-')[1]})});
+  }
   g.residentBody={look,heights,version,read(stamp) {
     if (stamp!==version()) return null;
-    return {owner,base:generation?current.profile:null,legacy:generation===-1};
+    const profile=generation?current.profile:null;
+    return {owner,base:profile,look:person(profile),legacy:generation===-1};
   }};
 }
 
@@ -277,7 +295,7 @@ export function connect(page, folder, queue, budget, records,model) {
         inspected=fitted?frame.wardrobe:-1;
         // Earlier packs cannot notify us when the same person gets dressed.
         inspectAt=fitted?.legacy?performance.now()+250:Infinity;
-        outfits.follow(fitted?.base??null,fitted?.base?edits[fitted.owner]:undefined);
+        outfits.follow(fitted?.base??null,fitted?.base?edits[fitted.owner]:undefined,undefined,fitted?.look);
       }
       outfits.apply(frame);
       published=frame.player.outfit??0;
