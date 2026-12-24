@@ -3,7 +3,8 @@
 // the earlier people had; who wears them is an estimate. Plain node: node tests/people-winter-extras.mjs
 import { citizenAvatar } from '../public/npc/citizen-avatar.js';
 import { lookFrom } from '../public/people/wardrobe.js';
-import { castLooks } from '../public/people/walkers.js';
+import { castLooks, memberFor, outerKind } from '../public/people/walkers.js';
+import { lookFor } from '../public/npc/citizen-avatar.js';
 import { beanieShare, maskShare, scarfShare } from '../public/npc/walk-style.js';
 
 let bad = 0;
@@ -64,6 +65,21 @@ ok(!role.props.some(x => /scarf|beanie|mask|crossbody/.test(x.name)), 'a uniform
 // ---- the far crowd is cast from the same wardrobe, so it shows them too, at no draw of its own
 const cast = castLooks(ARCHS.map(id => ({ id })), 1, { season: 'w' }), names = cast.flatMap(m => m.look.props.map(p => p.name)), n = k => names.filter(x => x === k).length;
 ok(n('scarf') >= 3 && n('beanie') >= 2 && n('mask') >= 2 && n('crossbody') >= 3, `the far crowd's cast of ${cast.length}: ${n('scarf')} scarves, ${n('beanie')} knitted hats, ${n('mask')} masks, ${n('crossbody')} bags across the chest`);
+
+// ---- a far walker's shape follows the kind of outer layer its colour was chosen for (people/walkers.js memberFor): quilted shapes
+// take the colours of padded jackets, wool coats those of coats. Seeds as the street hands them out, 600 per kind of citizen.
+{
+  const mixed = n => { n = Math.imul(n ^ n >>> 16, 0x45d9f3b); return (n ^ n >>> 13) >>> 0; }; let all = 0, off = 0, was = 0, both = 0, offBoth = 0, padded = 0, wanted = 0;
+  for (const id of ARCHS) { const pool = cast.filter(m => m.arch === id), kinds = new Set(pool.map(m => outerKind(m.look.dye.top)));
+    for (let i = 0; i < 600; i++) { const seed = mixed(i * 2654435761 + id.length * 97 + 13), want = lookFor(null, id, seed, 1.68).look.outer, m = memberFor(pool, seed, want), k = outerKind(m.look.dye.top), k0 = outerKind(pool[mixed(seed) % pool.length].look.dye.top);
+      all++; if (k && k !== want) off++; if (k0 && k0 !== want) was++; if (k === 'puffer') padded++; if (want === 'puffer') wanted++; if (kinds.has('puffer') && kinds.has('coat')) { both++; if (k && k !== want) offBoth++; } } }
+  const pc = x => (x / all * 100).toFixed(1) + '%';
+  ok(offBoth === 0 && both > all * .5, `where the cast of a kind of citizen has both a padded shape and a coat (${pc(both)} of walkers), none wears the colour of the other`);
+  ok(off < was * .5 && off / all < .15, `far walkers whose shape and colour disagree: ${pc(was)} before, ${pc(off)} now (the rest have no coat in their cast)`);
+  ok(Math.abs(padded - wanted) / all < .12, `padded shapes ${pc(padded)} of far walkers, padded colours ${pc(wanted)}: the share of padded jackets stays what the profiles say`);
+  const mild = castLooks([{ id: 'kr-office-f' }], 1, { season: 'm' }), free = Array.from({ length: 200 }, (_, i) => mixed(i * 7919 + 5));
+  ok(free.every(sd => memberFor(mild, sd, undefined) === mild[mixed(sd) % mild.length]), 'outside winter, and for a wardrobe that names no outer layer, the shape is drawn as before');
+}
 
 // ---- at night a scarf, a hat or a bag is lit like the coat under it (people/batch.js): the same lamps and the same light of the city
 {
