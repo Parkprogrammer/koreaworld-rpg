@@ -162,7 +162,7 @@ export function offices(site,top,entrance,blueGlass){
     k.detail(()=>pane(a-.017,a+.017,sill+.201,head,.319,silver));
   }
   // Fit the number between the jamb and the stone pier.
-  const address=blueGlass?'125':'570';
+  const {address}=site;
   const centre=(3*width+.09+half-1.08)/2;
   k.nameplate(w,m+centre,sill+1.61,.242,blueGlass?.44:.328,address);
 
