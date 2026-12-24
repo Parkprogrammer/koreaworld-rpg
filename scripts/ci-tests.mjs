@@ -204,7 +204,8 @@ function uiScope(files) {
 // These files are fixtures for hundreds of unrelated world simulations.
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
-  'public/npc/street-reacts.js': ['street-reacts', 'street-events'],
+  'public/npc/street-reacts.js': ['street-reacts', 'street-events', 'witness'],
+  'public/life/witness.js': ['witness'], 'public/life/callers.js': ['witness'],
   'public/npc/npc.js': ['street-reacts', 'model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/tree-species.js': ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world'],
@@ -401,8 +402,12 @@ const owners = [
   [/^public\/(?:app-ext\/fleet(?:-boat|-damage)?|interact\/air-service|hanriver\/port-boats)\.js$|^public\/data\/sea-rocks\.bin$/, ['fishing-boat']],
   [/^public\/(?:traffic-ext\/(?:fires|fire-crew|emergency-crew|dispatch|vehicle-wear)|app-ext\/fleet-damage|news\/news|people\/(?:gestures|costume-props|wardrobe))\.js$/, ['fire-engine']],
   [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
+  [/^public\/(?:traffic-ext\/(?:wrecks|tow-kit|dispatch|emergency-crew|ambulance-kit|vehicle-wear)\.js|npc\/citizen-double\.js|models\/traffic-pack\.fmb)$/, ['crash-tow']],
   [/^public\/(?:traffic-ext\/(?:after-crash|impacts|street-contact)|carjack\/(?:carjack|street-traffic)|npc\/(?:street-events|citizen-double))\.js$/, ['after-crash']],
   [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|ambulance(?:-kit)?)\.js|life\/casualties\.js|models\/traffic-pack\.fmb)$/, ['ambulance-dispatch']],
+  // 접촉사고 처리와 뺑소니 신고
+  [/^public\/(?:traffic-ext\/(?:accident|car-door|emergency-crew|dispatch|impacts)\.js|god\/visit\.js|npc\/citizen-double\.js|data\/traffic-parts\.json)$/, ['accident']],
+  [/^public\/(?:traffic-ext\/(?:dispatch|emergency-crew|custody|patrol-cabin|pursuit|police-foot)|life\/(?:carried|stay-room|custody-room))\.js$/, ['police-custody']],
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/traffic-ext\/(?:cruise-(?:plan|hull|fittings|details|rooms|worker|ship|material)|boat-(?:cabin|geometry)|coastal-ferry-cabin|moving-solids)\.js$/, ['cruise-ship', 'cruise-aboard']],
   [/^public\/(?:hanriver\/(?:han-water|port-boats)|traffic-ext\/(?:boat-models|ferries|ferry-cars|moving-solids|police-heli))\.js$/, ['moving-solids', 'ferry-deck']],
