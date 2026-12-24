@@ -414,6 +414,21 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `waterfall.mp3` | [torrential1](https://freesound.org/s/395105/) | AGC66 | CC0 | waterfalls / 폭포 |
 | `dog.mp3` | [0248 Dog_barking](https://freesound.org/s/155294/) | bmoreno | CC BY 3.0 | a dog in the alleys, recorded in Seoul / 골목의 개, 서울 녹음 |
 
+### A street that reacts / 반응하는 거리
+
+`public/sfx/reacts/` (106 KB) holds what is heard when something happens: horns by vehicle size and a crowd that gasps, talks in shock or takes fright. All are recordings from FSD50K, cut with `scripts/sfx/build_reaction_sounds.py`; credits also in `public/sfx/reacts/LICENSE.txt`. `public/sfx/street-reacts.js` plays them from the shared list of street events, at the places of the people and cars on screen. Loudness, delays and the effect of the number of people are estimates.
+
+`public/sfx/reacts/`(106 KB)는 일이 났을 때의 소리입니다. 차 크기별 경적과, 놀라 숨을 들이켜고 수군대고 겁에 질린 사람들입니다. 모두 FSD50K의 녹음을 `scripts/sfx/build_reaction_sounds.py`로 자른 것이며 출처는 `public/sfx/reacts/LICENSE.txt`에도 있습니다. `public/sfx/street-reacts.js`가 거리 사건 목록을 읽어 화면에 보이는 사람과 차의 자리에서 냅니다. 크기와 시간, 사람 수에 따른 비율은 추정입니다.
+
+| File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
+| --- | --- | --- | --- | --- |
+| `horn_sedan.mp3` | [2017 Sonata Hybrid Horn](https://freesound.org/s/381774/) | DomainHunter | CC BY 3.0 | cars / 승용차 |
+| `horn_small.mp3` | [small horn](https://freesound.org/s/94868/) | tm1000 | CC BY 3.0 | small cars, scooters / 경차, 스쿠터 |
+| `horn_van.mp3`, `horn_big.mp3` | [Renault Master F3500 dCi135 Foley Horn Outside Mono](https://freesound.org/s/425848/) | Soundholder | CC BY 3.0 | vans; lowered to two notes for buses and lorries / 승합차, 낮춰서 버스와 대형 트럭 |
+| `gasp_1..3.mp3` | [Crowd gasp](https://freesound.org/s/324895/) | Adam_N | CC0 | people startled / 놀란 사람들 |
+| `shock.mp3` | [Gasp 5 with shock](https://freesound.org/s/333397/), [Gasp 3 with worry](https://freesound.org/s/333399/) | jayfrosting | CC0 | talk around an accident / 사고 둘레의 수군거림 |
+| `fright.mp3` | [Scared_Crowd](https://freesound.org/s/150961/) | unchaz | CC BY 3.0 | fright after a blast, short shouts / 폭발 뒤와 짧은 외침 |
+
 Crossing signals sound at the official positions of Seoul's acoustic pedestrian signals (`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), Seoul Metropolitan Government, file of 2026-05-28; 16,847 of its 21,451 rows have a position, the rest are left out, and points are rounded to 4 m). The tone is synthesized in `public/sfx/street-core.js` from the published description of the Korean signal: a cricket-like tone on an 800 to 900 Hz base, 1 s on and 0.5 s off through the green and flashing green, after a three-note start chime ([study of a standard sound](https://koreascience.kr/article/JAKO201121641925129.page)). The trill rate, timbre and chime pitches are estimates and the spoken guidance is left out. All Seoul units are push-button, and no count of presses was found, so the share of greens that sound (35% by day, 15% in the early morning and evening, none from 22:00 to 07:00) is an estimate. Other cities have no signal sound yet.
 
 Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover. Fountains and falls are heard where the game shows moving water (`public/app-ext/fountains.js`); other waterfalls are still silent.
@@ -432,7 +447,7 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 
 ## Characters
 
-- Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.
+- Skeleton of the people (`scripts/people/rig-source/`) and the list of clothing sets (`public/avatar-assets/manifest.json`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`). The earlier characters built from that pack were removed in December 2026 and remain in the git history.
 - Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
