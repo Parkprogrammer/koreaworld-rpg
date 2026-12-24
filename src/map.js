@@ -103,6 +103,25 @@ export function makeMap(manifest, streamer = null, cfg) {
     if (!enC.has(t)) enC.set(t, I.place(t));
     return enC.get(t);
   };
+  // Setting a font on a canvas that is part of the page makes the browser work out the styles of the whole page first,
+  // about 3 ms for each small map. Its words are therefore drawn once on small canvases of their own.
+  const words = new Map();
+  D.fonts?.addEventListener?.('loadingdone', () => words.clear());
+  const word = (t, f, lw, sc, fc) => {
+    const id = f + sc + fc + t;
+    let r = words.get(id);
+    if (r) return r;
+    if (words.size > 160) words.clear();
+    const cv = globalThis.OffscreenCanvas ? new OffscreenCanvas(1, 1) : D.createElement('canvas'), g = cv.getContext('2d');
+    g.font = f;
+    const w = g.measureText(t).width, px = +/(\d+)px/.exec(f)?.[1] || 25;
+    cv.width = Mx(1, Math.ceil(w + lw * 2 + 4)); cv.height = Math.ceil(px * 1.5 + lw * 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    if (lw) txt(g, t, cv.width / 2, cv.height / 2, f, lw, sc, fc); else { g.font = f; g.fillStyle = fc; g.fillText(t, cv.width / 2, cv.height / 2); }
+    words.set(id, r = { cv, w });
+    return r;
+  };
+  const say = (g, r, x, y) => g.drawImage(r.cv, Math.round(x - r.cv.width / 2), Math.round(y - r.cv.height / 2));
   const txt = (g, t, x, y, f, lw, sc, fc) => { g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
   const strokeR = (g, list, X, Z, sc, sw, fc, fw) => {
     g.beginPath();
@@ -602,10 +621,10 @@ export function makeMap(manifest, streamer = null, cfg) {
         labels.push({r,x,y,lm,station});
       }
       for(const {r,x,y,lm,station} of labels){
-        const font=mg.font=`${lm ? 800 : 700} ${size}${FONT}`;
+        const font=`${lm ? 800 : 700} ${size}${FONT}`;
         const text=placeText((compact?r.text.split(',')[0]:r.text).replace(/^★ /,''));
-        const w=mg.measureText(text).width/2+5,h=size/2+4;
         const color=lm?'#864213':station?C[11]:r.kind==='peak'?C[12]:C[14];
+        const pic=word(text,font,6,'#fff',color), w=pic.w/2+5,h=size/2+4;
         // Keep the current side while it fits. Leave space for the player
         // standing exactly on an entrance, including the approach arrow.
         const sides=lm||station?[[0,-h-25],[0,h+25],[w+25,0],[-w-25,0]]:[[0,0]];
@@ -621,7 +640,7 @@ export function makeMap(manifest, streamer = null, cfg) {
             mg.beginPath(); mg.moveTo(x+10*u,y+10*v); mg.lineTo(x+24*u,y+24*v);
             mg.lineWidth=3; mg.strokeStyle=color; mg.stroke();
           }
-          txt(mg,text,tx,ty,font,6,'#fff',color);
+          say(mg,pic,tx,ty);
           break;
         }
       }
@@ -662,7 +681,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 6;
       mg.beginPath(); mg.moveTo(0, -32); mg.lineTo(22, 24); mg.lineTo(0, 12); mg.lineTo(-22, 24); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
-      mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
+      say(mg, word('N', 'bold 24' + FONT, 0, '', C[23]), hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {
       if (st) curSt = st;

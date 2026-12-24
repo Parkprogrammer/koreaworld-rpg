@@ -394,9 +394,27 @@ draw(-4200, 4400);
 nap();
 assert.equal(killed, 1, 'never while an area is being painted');
 pending.shift().finish();
+// 1000 km/h with a painter that needs half a second: the picture lies ahead, and the road net is never drawn here again.
+{
+  const real = performance.now;
+  let t = 1e6, done = 0, asked = 0, bare = 0;
+  performance.now = () => t;
+  source.roadsOfChunk = () => [...empty]; // new streets at every look
+  for (let i = 0; i < 300; i++) {
+    t += 1000 / 30;
+    view.events.length = 0;
+    base.paint(view, 4450 - (i * 278) / 30, 7590, .338, 680, true);
+    if (i > 30 && !view.events.some((e) => e[0] === 'image')) bare++;
+    if (pending.length && !done) { asked++; done = t + 500; }
+    if (done && t >= done) { done = 0; pending.shift().finish(); }
+  }
+  performance.now = real;
+  assert.equal(bare, 0, 'frames without the picture');
+  assert.ok(asked < 13, 'pictures asked for in 10 s: ' + asked);
+}
 base.dispose();
 assert.equal(killed, 2);
-assert.equal(closed, 6);
+assert.ok(closed >= 6);
 console.log(
   '[PASS] Minimap terrain samples, world anchors, 24 camera poses, exits, streets, eviction and worker hand-off'
 );
