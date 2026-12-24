@@ -1,11 +1,12 @@
 // 시내버스 타기: 정류장에서 기다리면 버스가 와서 쉘터 앞에 문을 맞춰 서고, 열린 앞문으로 걸어 들어가 카드를 찍고 탄다.
 // 내릴 때는 하차벨을 누르고, 문이 열리면 뒷문으로 걸어 내린다. (번들 밖 모듈, src/traffic/index.js가 화면이 있을 때 부른다)
 // 버스 안은 이 모듈이 다루지 않는다: traffic.busTrip(타면 새로 생기고 내리면 null), traffic.busDoor(bus), traffic.leaveBus(문)이 경계다.
-// 게임적 단순화: 기다리는 시간은 실제 배차간격(10분 안팎)보다 짧다. 가까운 버스를 이 정류장으로 오게 하고, 없으면 안 보이는 곳에서 한 대를 보낸다.
+// 실제 노선 자료가 있는 곳(bus-service.js)에서는 시간표대로 오는 버스를 기다린다. 막대에 다음 버스들과 남은 분이 뜨고, 다음 버스까지 건너뛸 수 있다(편의 기능).
+// 게임적 단순화: 자료가 아직 없는 곳은 기다리는 시간이 실제 배차간격(10분 안팎)보다 짧다. 가까운 버스를 이 정류장으로 오게 하고, 없으면 안 보이는 곳에서 한 대를 보낸다.
 // City bus: wait at a stop, walk in through the open front door, tap the card, ring the bell and step off.
 import { FLANK, FLOOR, SEE, doorOpen, doorPoint, drawDoors, gateZ, onBus, stepUp } from './bus-doors.js';
 
-const { min, max, abs, hypot, atan2, sin, cos, ceil, round, exp } = Math;
+const { min, max, abs, hypot, atan2, sin, cos, ceil, floor, round, exp } = Math;
 const NEAR = 14;                  // 정류장에 서 있다고 보는 거리(m)
 const REACH = 16;                 // 열린 문까지 걸어가 타는 거리(m), bus-call.js BOARD_RADIUS와 같다
 const LOOK = 1100;                // 거슬러 올라가 버스를 찾는 길이(m)
@@ -17,10 +18,11 @@ const PACE = 5.5;                 // 도착 안내에 쓰는 시내버스 평균
 const OUT = 1.85, IN = .75;       // 문 밖에 서는 자리, 문 안 자리(차체 가운데에서 m)
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 const T = {
-  soon: ['시내버스 곧 도착', '{no}번 버스 곧 도착'], eta: ['시내버스 약 {m}분 뒤 도착', '{no}번 버스 약 {m}분 뒤 도착'], look: '다음 버스를 기다리는 중', off: '지금은 다니는 버스가 없어요',
+  soon: ['시내버스 곧 도착', '{no}번 버스 곧 도착'], eta: ['시내버스 약 {m}분 뒤 도착', '{no}번 버스 약 {m}분 뒤 도착'], look: '다음 버스를 기다리는 중', next: '{no}번 {m}분', nextH: '{no}번 {h}시간 {m}분', skip: '다음 버스까지 건너뛰기', skipped: '⏩ {no}번 버스가 올 시간으로 건너뛰었어요', off: '지금은 다니는 버스가 없어요',
   open: ['시내버스 문이 열렸어요. 앞문으로 타세요', '{no}번 버스 문이 열렸어요. 앞문으로 타세요'], wait: '버스가 오면 타기', waiting: '타려고 기다리는 중', on: '타기', off2: '내리기', bell: '하차벨', rung: '벨 눌림',
   bus: ['시내버스', '{no}번 버스'], stop: '버스 정류장', left: '버스가 떠났어요. 다음 버스를 기다려 주세요', armed: '🚏 버스가 문을 열면 앞문으로 걸어가 타요. 움직이면 취소돼요',
-  rang: '🔔 하차벨을 눌렀어요. 다음 정류장에서 문이 열려요', blocked: '앞문까지 갈 수 없어요. 조금 옮겨 서 보세요',
+  rang: '🔔 하차벨을 눌렀어요. 다음 정류장에서 문이 열려요', last: '🚏 종점이에요. 모두 내려 주세요',
+  blocked: '앞문까지 갈 수 없어요. 조금 옮겨 서 보세요',
 };
 
 // 정류장 e로 이어지는 길을 거꾸로 훑는다. 돌려줌: Map(길 -> { n 다음 길, d 이 길 끝에서 정류장까지 m, q 그 사이 신호등 수 })
@@ -51,7 +53,7 @@ export function upstreamRoute(route, e) {
   if (i < 0) return tree;
   for (let j = i, k = 0; k < n && d < LOOK; k++) {
     let p = j - 1;
-    if (p < 0 || j === (route.loop | 0) && route.loop && k) { if (route.loop == null) break; p = n - 1; }
+    if (p < 0 || j === (route.loop | 0) && route.loop && k) { if (route.loop == null || route.loop < 0) break; p = n - 1; }
     const a = S[p];
     if (!a || a.dead || a === e) break;
     if (!tree.has(a)) tree.set(a, { n: S[j], d, q: (tree.get(S[j])?.q || 0) + (a.el >= 0) });
@@ -98,7 +100,7 @@ export function createBusBoarding(c) {
   }
   function trees(e) {
     const out = [];
-    if (e.nbs) for (const k of Object.keys(e.nbs)) out.push([+k, upstreamRoute(c.routes()[+k], e)]);
+    if (e.nbs) for (const k of Object.keys(e.nbs)) if (c.routes()[+k]?.stop?.has(e) ?? true) out.push([+k, upstreamRoute(c.routes()[+k], e)]);
     else if (!e.kr) out.push([-1, upstream(e, nearEdges(P.x, P.z, 4).filter(a => !a.kr), c.banned)]);
     return out;
   }
@@ -112,7 +114,8 @@ export function createBusBoarding(c) {
       const d = left(a, tree, e) + (tree.get(a.edge)?.q || 0) * RED;
       if (d >= 0 && d < bd && !(call?.bad === a)) { bd = d; best = [a, tree, k]; }
     }
-    if (bd > FAR) best = send(e, T3) || best;
+    const S = c.service?.();
+    if (S) { if (!best) { gap = 1; return; } } else if (bd > FAR) best = send(e, T3) || best;
     if (!best) { gap = 4; none = !cityBuses.some(a => a.active && !a.off) && ++idle > 2; return; }
     idle = 0;
     const [bus, tree, k] = best; none = false;
@@ -168,6 +171,16 @@ export function createBusBoarding(c) {
     if (Number.isNaN(d)) return;
     call.d = d;
     if (abs(d - call.d0) > 3) { call.d0 = d; call.still = 0; } else if (!call.came && (call.still += dt) > 90) { const bad = bus; release(); call = null; gap = 1; bad.way = null; }
+  }
+  /** 시간표로 이 정류장에 올 다음 버스들 */
+  let soon = [];
+  const mins = d => max(1, ceil(d.min));
+  const coming = d => { const m = mins(d), h = floor(m / 60); return tr(T[h ? 'nextH' : 'next']).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no).replace('{h}', h).replace('{m}', h ? m % 60 : m); };
+  /** 다음 버스가 1분 남을 때까지 버스 시계를 앞으로 돌린다 */
+  function skip() {
+    const d = soon[0], S = c.service?.(); if (!S || !d || d.bus || d.min < 2) return false;
+    S.skip(d.min - 1.5); c.toast?.(tr(T.skipped).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no)); soon = S.due(stop, cityBuses); view();
+    return true;
   }
   const eta = () => call && !call.came ? call.d / PACE : 0;
 
@@ -315,7 +328,7 @@ export function createBusBoarding(c) {
   let spot = [0, 0];
 
   // ---- 안내 막대 ----
-  let bar, text, btn, shown = '';
+  let bar, text, btn, jump, shown = '';
   function build() {
     const D = document, css = D.createElement('style');
     css.textContent = `#bus-bar{position:fixed;left:50%;bottom:max(52px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:34;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:6px 8px 6px 16px;border:1px solid #b2def64d;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:#f5fbff;background:#0b1d30ed;box-shadow:0 4px 16px #0003}
@@ -328,12 +341,14 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     bar = D.createElement('div'); bar.id = 'bus-bar'; bar.hidden = true; bar.setAttribute('role', 'status');
     text = D.createElement('span'); btn = D.createElement('button'); btn.type = 'button';
     btn.addEventListener('click', e => { e.stopPropagation(); btn.blur(); press(); });
-    bar.append(text, btn); D.body.append(bar);
+    jump = D.createElement('button'); jump.type = 'button'; jump.className = 'on'; jump.hidden = true;
+    jump.addEventListener('click', e => { e.stopPropagation(); jump.blur(); skip(); });
+    bar.append(text, jump, btn); D.body.append(bar);
   }
   const placed = s => s ? globalThis.__i18n?.name?.(s) ?? s : tr(T.stop);
   function view() {
     const bus = c.rider();
-    let head = '', line = '', act = '', on = false;
+    let head = '', line = '', act = '', on = false, far = false;
     if (bus) {
       const o = open(bus) >= .5;
       act = o ? 'off2' : c.trip()?.bell ? 'rung' : 'bell'; on = act === 'rung'; head = say('bus', bus);
@@ -344,17 +359,24 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       else if (stop && stay > 1) {
         const s = eta(); head = placed(stop.sn || '');
         line = call && !call.came ? say(s < 45 ? 'soon' : 'eta', call.bus, ceil(s / 60)) : tr(T[none ? 'off' : 'look']);
+        if (c.service?.()) {
+          soon = c.service().due(stop, cityBuses);
+          const later = soon.filter(d => d.bus !== call?.bus || !call).slice(0, call && !call.came ? 2 : 3);
+          far = !call && soon[0]?.min >= 2; none = !soon.length && !call;
+          line = [call && !call.came ? line : '', ...later.map(coming)].filter(Boolean).join(', ') || tr(T[none ? 'off' : 'look']);
+        }
         act = none ? '' : armed ? 'waiting' : 'wait'; on = armed;
       }
     }
     // 버스 안에서는 실내 막대(bus-cabin.js #bus-walk)에 단추만 보탠다. 막대가 둘이면 겹친다
     const host = bus && document.getElementById('bus-walk');
     if (bar && host && btn.parentNode !== host) { host.append(btn); shown = ''; } else if (bar && !host && btn.parentNode !== bar) { bar.append(btn); shown = ''; }
-    const key = head + '|' + line + '|' + act;
+    const key = head + '|' + line + '|' + act + far;
     if (key === shown) return;
     if (!bar) build();
     shown = key; bar.hidden = !!host || !act && !line;
     text.replaceChildren(head); if (line) { const s = document.createElement('small'); s.textContent = line; text.append(s); }
+    jump.hidden = !far; if (far) jump.textContent = tr(T.skip);
     btn.hidden = !act; btn.className = on ? 'on' : 'go';
     if (act) { btn.textContent = tr(T[act]); if (act !== 'rung') { const k = document.createElement('kbd'); k.textContent = 'B'; if (host) btn.prepend(k); else btn.append(k); } }
   }
@@ -370,6 +392,11 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       if (t.bell) {
         if (t.stops > t.bell.stops) t.bell = null;
         else if (bus.motion[3] > 0 && !(bus.motion[2] > 0) && !bus.servedStop && bus.edge?.stopS - bus.motion[0] > 12) bus.motion[3] = 0;
+      }
+      // 종점: 문을 열어 두고 내리기를 기다린다. 30초가 지나면 뒷문으로 내려 준다
+      if (open(bus) >= .5 && c.service?.()?.last(bus)) {
+        if (!t.end) c.toast?.(tr(T.last));
+        if ((t.end = (t.end || 0) + dt) > 30) leave(1); else hold(bus);
       }
       if (t.spot?.out && open(bus) >= .5) leave(t.spot.door === 'front' ? 0 : 1);
     } else {
@@ -401,7 +428,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
   }
 
   return {
-    frame, open, leave, press, wait, ring, board,
+    frame, open, leave, press, wait, ring, board, skip,
     /** 걷지 않고 바로 타기 (점검용) */
     seat(ag) { end(); return c.ride(ag); },
     get stepping() { return step?.bus || null; }, get stop() { return stop; }, get call() { return call; }, get armed() { return armed; }, get served() { return served; },

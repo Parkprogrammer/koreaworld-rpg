@@ -196,7 +196,9 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // polylines. A point on a bent road is at most half the path length from
 // the midpoint of its endpoints. Keep the original cell and edge order
 // for equally close stops on overlapping carriageways.
-function snapStop(st, edges, edgeBuckets, e0) {
+// e1: only edges below this id. st.tx, st.tz: the way the road runs at the stop, when known (a stop between two carriageways, or on a
+// two-way street, belongs to the edge going that way).
+export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = 400, bs;
   for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
@@ -204,7 +206,7 @@ function snapStop(st, edges, edgeBuckets, e0) {
     if (!ids) continue;
     for (let i=0; i<ids.length; i++) {
       const id = ids[i];
-      if (id < e0) continue;
+      if (id < e0 || id >= e1) continue;
       const e = edges[id];
       const reach = e.L*.5+20;
       if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
@@ -212,6 +214,7 @@ function snapStop(st, edges, edgeBuckets, e0) {
       const P = e.pts;
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
+        if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
         if ((z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
         if (p[3]<bd && p[3]<radius*radius) {
@@ -225,8 +228,8 @@ function snapStop(st, edges, edgeBuckets, e0) {
 
 // Directed Dijkstra, capped at 4 km. Share the search code across streamed
 // graph rebuilds, but keep distances and visit stamps local to each plan.
-function busPath(a, b, heap, rejoin = false) {
-  const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
+export function busPath(a, b, heap, rejoin = false) {
+  const cap = heap.cap || 4000, { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
   seen[a.v - base] = stamp; dist[a.v - base] = 0;
@@ -256,7 +259,7 @@ function busPath(a, b, heap, rejoin = false) {
       const e = edges[id]; if (!e || e.dead || id < e0) continue;
       if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
-      if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
+      if (nd > cap || seen[v] === stamp && nd >= dist[v]) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
       let j = count++;
       while (j) {

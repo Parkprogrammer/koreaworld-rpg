@@ -21,7 +21,8 @@ export const STOP_KIND = [
   [/아트|회관|센터|기술원|공사|공단|쉼터/, '공공시설'],
 ];
 export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.test(String(raw || '')))?.[1] || '정류장';
-// r: traffic.riding 의 { seq, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례
+// r: traffic.riding 의 { seq, calls, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례(-1: 끝이 종점).
+// calls: 실제 노선이면 이 노선이 서는 길들. 다른 노선만 서는 정류장은 그냥 지나간다
 // 돌려줌: [{ name, d }] 앞으로 설 정류장(지금 가장자리에서 이미 지난 정류장은 빼고, 끝까지 가면 loop 부터 다시).
 // 이미 보인 이름과 같은 정류장은 건너뜀(일반 말 '공공시설' 이 두 줄 잇따라 보였음, gpu-a shots-1213-l): 서로 다른 이름 n 곳
 export function nextStops(r, n = NEXT_N, withRoute = false) {
@@ -34,9 +35,9 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
+    if (e && e.stopS >= 0 && e.sn && (!r.calls || r.calls.has(e)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
       seen.add(e);
-      const name = stopName(e.sn);
+      const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
       if (!names.has(name)) {
         names.add(name);
         const stop = { name, d: Math.max(0, Math.round(acc + e.stopS)) };
@@ -47,7 +48,7 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
       }
     }
     acc += e?.L || 0;
-    i = i + 1 < S.length ? i + 1 : (r.loop | 0);
+    if (++i >= S.length) { if (r.loop < 0) break; i = r.loop | 0; }
   }
   return out;
 }

@@ -235,6 +235,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
     }
   }
   function busRoutes(tr, P) {
+    if (tr.busService?.on) return; // 실제 노선으로 다니는 버스는 번호와 색이 이미 노선의 것이다
     if (!rbAsk) { rbAsk = 1; loadBusReal(new URL('data/seoul-bus-real.json', document.baseURI).href).then(b => { RB = b; }); }
     if (RB) return busRoutesReal(tr, P);
     if (!rtAsk) { rtAsk = 1; fetch(new URL('data/bus-boards.json', document.baseURI)).then(r => r.json()).then(j => { rtIdx = j.s || []; }, () => {}); }
