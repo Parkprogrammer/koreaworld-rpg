@@ -1,6 +1,6 @@
 // 다세대 위층 창 살림(public/props/villa-windows.js) 회귀 검사 + 번들 밖 소품 층 URL 적재(src/street-props-bundle.js ext) 검사
-//  1. 실제 서울 청크 4개(c_2_-6, c_7_12, c_0_0, c_5_5)에서 종류 4개(창호 난간,방범창,화분대,발코니)가 모두 놓임, 값 유한, 두 번 같음
-//  2. 모든 항목: k=2 다세대 외벽 위(변 위 0.05m 안), 3층 이상, wall-units 실외기와 겹침 0, projecting-signs 창 간판,차양과 겹침 0
+//  1. 실제 서울 청크 4개(c_2_-6, c_7_12, c_0_0, c_5_5)에서 종류 4개(창호 난간,방범창,화분대,새시로 막은 베란다)가 모두 놓임, 값 유한, 두 번 같음
+//  2. 모든 항목: k=2 다세대 외벽 위(변 위 0.05m 안), 1층엔 방범창만, 베란다는 2층부터, 방범창은 아래 두 층이 셋째 층 위보다 많음, wall-units 실외기와 겹침 0(베란다는 실외기를 통째로 안에 넣음), projecting-signs 창 간판,차양과 겹침 0
 //  3. 지오메트리 삼각형 수 상한, 런타임 층 메시 2개, 배치 수 = 인스턴스 합, dispose 뒤 장면 비움
 //  4. document.baseURI = public/ 로 createAllStreetProps를 돌리면 roof-life,villa-windows 층이 URL로 적재돼 항목을 놓고, dispose 때 메시가 모두 빠짐
 import assert from 'node:assert/strict';
@@ -37,10 +37,10 @@ const vw = await import('../src/villa-windows.js');
 const wu = await import('../src/wall-units.js');
 const ps = await import('../src/projecting-signs.js');
 const makeGeo = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.norm, 3)); g.setAttribute('color', new THREE.BufferAttribute(p.col, 3)); return g; };
-// 항목 세로 범위(층고 비율): 난간 0.275~0.45, 방범창 0.26~0.77, 화분대 0.22~0.34, 발코니 0.22~0.6
-const yr = it => (it.t ? (it.s[2] < 0 ? [0.22, 0.6] : [0.22, 0.34]) : (it.s[2] < 0 ? [0.26, 0.77] : [0.275, 0.45])).map(v => it.y + v * it.s[1]);
+// 항목 세로 범위(층고 비율): 난간 0.275~0.45, 방범창 0.24~0.78, 화분대 0.22~0.34, 베란다 0~1
+const yr = it => (it.t ? (it.s[2] < 0 ? [0, 1] : [0.22, 0.34]) : (it.s[2] < 0 ? [0.24, 0.78] : [0.275, 0.45])).map(v => it.y + v * it.s[1]);
 const total = [0, 0, 0, 0], stats = {};
-let bad = 0, offWall = 0, low = 0, acOv = 0, signOv = 0, ms = 0;
+let bad = 0, offWall = 0, low = 0, barsLow = 0, barsHigh = 0, poke = 0, acOv = 0, signOv = 0, ms = 0;
 for (const c of built) {
   const coll = new ChunkCollider();
   coll.setChunk(`${c.tx},${c.tz}`, c.coll);
@@ -57,10 +57,12 @@ for (const c of built) {
     n[it.t * 2 + (it.s[2] < 0 ? 1 : 0)]++;
     if (![it.x, it.y, it.z, it.yaw, ...it.s].every(Number.isFinite)) bad++;
     if (!villas.some(b => { const P = b.pts, m = P.length >> 1; for (let i = 0; i < m; i++) { const j = (i + 1) % m; if (sp.segD(it.x, it.z, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1]) < 0.05) return true; } return false; })) offWall++;
-    if (it.y < 2 * it.s[1] - 1e-6) low++;
+    const f = Math.round(it.y / it.s[1]), bars = !it.t && it.s[2] < 0;
+    if (f < (it.t && it.s[2] < 0 ? 1 : 2)) low++;
+    if (bars) f < 3 ? barsLow++ : barsHigh++;
     const nx = Math.sin(it.yaw), nz = Math.cos(it.yaw), [a, b] = yr(it);
-    for (const u of units) { const ex = u.x - it.x, ez = u.z - it.z; if (Math.abs(ex * nx + ez * nz) < 0.3 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + 0.4 && u.y + 0.65 > a && u.y + 0.05 < b) acOv++; }
-    for (const g of signs) { const ex = g.x - it.x, ez = g.z - it.z; if (Math.abs(ex * nx + ez * nz) < 1.5 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + Math.max(g.s[0] * 0.3, 1) && g.y + g.s[1] > a && g.y < b) signOv++; }
+    for (const u of units) { const ex = u.x - it.x, ez = u.z - it.z; if (Math.abs(ex * nx + ez * nz) < 0.3 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + 0.4 && u.y + 0.65 > a && u.y + 0.05 < b) { if (it.t && it.s[2] < 0) poke += Math.abs(ex * nz - ez * nx) > it.s[0] / 2 - 0.4 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + 0.4; else acOv++; } }
+    for (const g of signs) { const ex = g.x - it.x, ez = g.z - it.z; if (Math.abs(ex * nx + ez * nz) < 1.5 && Math.abs(ex * nz - ez * nx) < it.s[0] / 2 + (Math.abs(Math.cos(g.yaw - it.yaw)) < 0.3 ? 0.5 : Math.max(g.s[0] * 0.3, 1)) && /* seen edge on, a sign round the corner is thin */ g.y + g.s[1] > a && g.y < b) signOv++; }
   }
   n.forEach((v, i) => { total[i] += v; });
   stats[`c_${c.tx}_${c.tz}`] = n.join('/');
@@ -68,7 +70,9 @@ for (const c of built) {
 assert.equal(bad, 0, 'finite');
 assert.ok(total.every(v => v > 0), `every window type placed: ${total.join('/')}`);
 assert.equal(offWall, 0, 'items on a villa wall');
-assert.equal(low, 0, 'third floor and up');
+assert.equal(low, 0, 'verandas from the second floor, the rest from the third (bars further down belong to wall-units.js)');
+assert.ok(barsLow > barsHigh, `bars belong to the lower floors: ${barsLow}/${barsHigh}`);
+assert.equal(poke, 0, 'an AC unit is wholly inside a veranda or beside it');
 assert.equal(acOv, 0, 'no overlap with wall AC units');
 assert.equal(signOv, 0, 'no overlap with window signs and awnings');
 
@@ -97,7 +101,7 @@ layer.dispose();
 assert.equal(scene.children.length, 0, 'dispose');
 
 // 번들 밖 층 URL 적재(ext): document.baseURI = public/
-const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => {}, set: (t, k, v) => (t[k] = v, true) });
+const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => {}, set: (t, k, v) => (t[k] = v, true) });
 globalThis.document = { baseURI: pathToFileURL('public/').href, createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d }) }; // 캔버스 최소 모의(apt-numbers 아틀라스)
 const { createAllStreetProps } = await import('../src/street-props-bundle.js');
 const s2 = new THREE.Scene(), game = {};

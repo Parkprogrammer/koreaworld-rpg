@@ -46,7 +46,8 @@ assert.ok(le.indexOf('const APP_DEPS') < le.indexOf('export function createLazy'
 
 // 3. 게임 쪽에서 옮긴 파일을 가져오지 않음
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
-const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js']);
+const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js',
+  'src/civic-props.js', 'src/street-poles.js', 'src/alley-pots.js']);
 for (const f of walk('src').filter(f => f.endsWith('.js'))) {
   if (Object.values(MODS).includes(f)) continue;
   for (const [, spec] of fs.readFileSync(f, 'utf8').matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
@@ -64,7 +65,7 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', './glass-bits.js', './scooter-scars.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', '../traffic-ext/humps.js', './fleet-contacts.js', './fleet-boat.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', './glass-bits.js', './scooter-scars.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', '../traffic-ext/humps.js', './kerb-ride.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);

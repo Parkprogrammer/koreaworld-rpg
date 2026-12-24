@@ -252,13 +252,15 @@ float bdLine(float d,float r,float aa){return (1.-smoothstep(max(0.,r-aa),r+aa,a
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=bdGlow;');
 }
 
+// The left edge of the glass door in a bay, metres from the start of the bay. The leaf is .95 wide.
+const leaf = (width, bay) => ((bay % 2) + 2) % 2 === 1 ? .325 : width - 1.275;
 // Boxes above and below the window of one bay: [from, to, bottom, top, start, depth, colour]. start = gap to the wall.
 //   signs: [from, to, bottom, top] of the real signs on this bay. They keep the space in front of the painted board.
 //   close: also the small parts. porch: a modelled main entrance stands here.
 export function boardParts(width, seed, bay, signs = [], close = true, porch = false, stair = null) {
   const out = [], pad = margin(width), a = pad - .03, b = width - pad + .03, [low, high] = BOARD;
   const box = (x0, x1, y0, y1, d0, d, c) => { if (x1 - x0 > .01) out.push([x0, x1, y0, y1, d0, d, c]); };
-  const odd = ((bay % 2) + 2) % 2 === 1, door = odd ? .325 : width - 1.275, h1 = sample(seed, bay, 7);
+  const door = leaf(width, bay), h1 = sample(seed, bay, 7);
   if (stair) box(stair.well[0] - .08, stair.well[1] + .08, -.12, .02, 0, .30, [.27, .262, .245]);
   else if (close && !porch) box(door - .1, door + 1.05, -.12, .035, 0, .30, [.27, .262, .245]);
   if (!signs.length && isLobby(seed, bay)) {
@@ -365,6 +367,7 @@ export function createShopFrames({ THREE }, scene) {
     const loaded = bays.some(([, f, i]) => worded(f, i) && !isLobby(f[12], f[9] + i * f[10]));
     yield;
     const list = boxList();
+    const ways = [];          // doors of open shops: x, z, and the way out (interact/shopkeeper.js)
     let count = 0, boards = 0;
     for (const [d, f, i, open] of bays) {
       const [x, z, rx, rz, nx, nz, y, height, width, first, dir, bays0, seed, row, quad, start] = f, bay = first + i * dir;
@@ -393,6 +396,7 @@ export function createShopFrames({ THREE }, scene) {
       boards++;
       if (stair) { count++; continue; }
       if (shut) continue;
+      if (!porch) { const t = s + leaf(width, bay) + .475; ways.push(x + rx * t, z + rz * t, nx, nz); }
       const bars = bayBars(width, ((bay % 2) + 2) % 2 === 1);
       if (list.count + bars.length > MAX) break;
       for (const [x0, x1, y0, y1, depth, tone] of bars) {
@@ -407,7 +411,7 @@ export function createShopFrames({ THREE }, scene) {
       }
       if (!(++count & 7)) yield;
     }
-    return { list, count, boards };
+    return { list, count, boards, ways };
   }
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
@@ -423,7 +427,7 @@ export function createShopFrames({ THREE }, scene) {
     stats.busy = !!job;
     if (!job) return;
     const t0 = performance.now();
-    do { const r = job.next(); if (r.done) { set.show(r.value.list); stats.bays = r.value.count; stats.boards = r.value.boards; stats.bars = r.value.list.count; job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
+    do { const r = job.next(); if (r.done) { set.show(r.value.list); if (g.scene) g.scene.userData.shopDoors = r.value.ways; stats.bays = r.value.count; stats.boards = r.value.boards; stats.bars = r.value.list.count; job = null; stats.busy = false; break; } } while (performance.now() - t0 < budget);
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;

@@ -1,5 +1,8 @@
 // Cars that wait for each other in a ring must not stand for good: one of them goes, and only one (Yeongdeungpo rotary).
 import assert from 'node:assert/strict';
+import { bodiesTouch } from '../public/traffic-ext/autopilot.js';
+import { crossSpans, sideLine } from '../public/traffic-ext/junctions.js';
+import { sampleEdgeAt } from '../src/traffic/road-graph.js';
 import { joinTurn, ringSqueeze, waitRing } from '../src/traffic/index.js';
 
 const car = (v = 0) => ({ active: true, motion: [0, v], _who: 0, _wr: null, blockT: 5, goT: -9, goQ: undefined });
@@ -46,5 +49,32 @@ Object.assign(c[0], { blockT: 0, goT: 100, goQ: c[1], goS: .6 }); assert.equal(r
     assert.equal(r[0] + r[1], 0, 'one goes, one waits'); assert.notEqual(r[0], 0);
   }
   assert.deepEqual(both(at({ el: 3, v: 7 }, -12, 0, 1, 0, 1), at({ el: 3, v: 7 }, 0, -2, 0, 1, 2)), [0, 0], 'lights decide');
+}
+// A side road car stops with its front clear of the main road's lanes, and a road that is crossed knows where.
+{
+  const road = (u, v, w, ...pts) => {
+    const cumLen = [0]; for (let i = 2; i < pts.length; i += 2) cumLen.push(cumLen.at(-1) + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]));
+    const L = cumLen.at(-1), n = pts.length, l = L - cumLen.at(-2);
+    return { u, v, w, c: 1, pts, cumLen, L, mx: (pts[0] + pts[n - 2]) / 2, mz: (pts[1] + pts[n - 1]) / 2, dx1: (pts[n - 2] - pts[n - 4]) / l, dz1: (pts[n - 1] - pts[n - 3]) / l };
+  };
+  const main = road(1, 9, 14, -60, 0, 0, 0), right = road(2, 9, 7, 0, 60, 0, 0), left = road(3, 9, 7, 0, -60, 0, 0);
+  const lane = r => r ? 5 : 1.6;
+  const R = sideLine(right, main, sampleEdgeAt, lane), L = sideLine(left, main, sampleEdgeAt, lane);
+  assert.ok(R[2] === 1 && Math.abs(60 - R[0] - 6.65) < .6, 'stops 1.65 m outside the outer lane centre');
+  assert.ok(L[2] === -1 && L[0] > 59, 'from the left our lanes begin at the centre line');
+  assert.equal(sideLine(road(4, 9, 7, -60, 6, 0, 0), main, sampleEdgeAt, lane), null, 'flat merge');
+  const up = road(5, 6, 10, -30, -50, -30, 50);
+  assert.deepEqual(crossSpans(main, [main, up, right]), [[24.5, 35.5]]);
+  assert.deepEqual(crossSpans(main, [{ ...up, ys: [1] }]), [], 'a deck above does not count');
+  assert.equal(crossSpans(main, [up, road(7, 8, 10, -20, 50, -20, -50)]).length, 1, 'two halves of one road');
+}
+// Autopilot sees a car that stands across its nose (Gwanghwamun: it pressed against a waiting taxi until the taxi broke down).
+{
+  const over = (dx, dz, bx, bz) => bodiesTouch(dx, dz, 0, -1, 2.3, .95, bx, bz, 2.45, .95);
+  assert.ok(over(-1.5, -3, 1, 0), 'taxi across the nose');
+  assert.ok(!over(-1.5, -4, 1, 0), 'a metre of room');
+  assert.ok(!over(-1.5, 3, 1, 0), 'behind us');
+  assert.ok(!over(-3.6, -3, 1, 0), 'past our corner');
+  assert.ok(!over(2.2, -1, 0, -1), 'next lane');
 }
 console.log('traffic-wait-ring ok');

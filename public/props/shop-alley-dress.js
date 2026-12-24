@@ -120,7 +120,7 @@ export function awnings(T, api, { scene, streamer }) {
 /** 벽 실외기와 2층 창살(src/wall-units.js): 모델 파일 wall-ac-unit에 벽 뒤로 접은 창살을 붙인다 */
 export function units(T, { mesh }, { scene }) {
   let L, dead = false, std;
-  const g = s => glbPart(`wall-ac-unit${s}`).then(a => join(T, a, toGeometry(T, { k: S.shape(S.unitBars, 1), flip: true })));
+  const g = s => glbPart(`wall-ac-unit${s}`).then(a => join(T, a, toGeometry(T, { k: S.shape(S.unitBars, s === '-far' ? 0 : s ? 2 : 1), flip: true })));
   g('').then(a => { if (dead) return a.dispose(); mesh.name = 'wall-units'; swap(mesh, std = a); L = levels(scene, mesh, () => g('-hi'), () => g('-far')); }).catch(noModel('wall-ac-unit'));
   return { dispose() { dead = true; L?.dispose(); std?.dispose(); } };
 }

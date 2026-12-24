@@ -16,6 +16,7 @@ import { AIR_COST, services } from './air-service.js';
 import { createDoorway, doorOf, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView } from './street-view.js';
 import { createLoose } from './loose.js';
+import { createKnock } from './knock.js';
 import { createHands, THINGS, GYM, spotOf } from './hands.js';
 import { createContact } from './contact.js';
 import { createVault } from './vault.js';
@@ -277,7 +278,14 @@ export async function createCityInteract(g) {
   };
   // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
   const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
-  if (window.__game) window.__game.loose = loose;
+  const knock = createKnock({ st, g, coll: g.coll, hands }); // 가게 앞 간판, 상자, 봉투, 킥보드: 부딪히면 흔들리고 넘어진다
+  if (window.__game) window.__game.loose = loose, window.__game.knock = knock;
+  // 넘어진 간판이나 상자는 그 가게 사람이 나와 다시 세운다. 처음 넘어졌을 때 받는다 (shopkeeper.js)
+  let keeper = null, keeperMod = null;
+  const shopFor = (x, z, y) => { const out = []; shopNear(x, z, out); let best = null; for (const c of out) if (c.signY - y > -1 && c.signY - y < 5.5 && hypot(c.nx || 0, c.nz || 0) > .5 && (x - c.x) * c.nx + (z - c.z) * c.nz > -.5 && (!best || c.d < best.d) && c.sk !== 'info' && isOpen(c.sk, c)) best = c; if (!best) return null;
+    // the glass door of that front, if it is drawn (props-ext/shop-frames.js)
+    const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
+  knock.down = o => { if (keeper) keeper.fell(o); else if (g.THREE) keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; keeper.fell(o); }, () => { keeperMod = null; }); };
   const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
   const slotNear = (x, z, out) => {
     const h = hourNow();
@@ -410,7 +418,7 @@ export async function createCityInteract(g) {
       if (d < (s.r || 1.2) && Math.abs(st.pos.y - spot.y) < 1.3) out.push({ kind: 'deck', x: spot.x, z: spot.z, d, r: s.r || 1.2, icon: s.icon, name: s.name, label: s.label, run: () => Promise.resolve(s.run()).then(() => true) });
     }
   };
-  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear }, { near: loose.near });
+  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear }, { near: loose.near }, { near: knock.near });
 
   // Sample the road where the player would board. A bridge can cross
   // directly over the walking path. Use the same step as surfaceAt.
@@ -1259,7 +1267,7 @@ export async function createCityInteract(g) {
       const msg = k === 'time' ? fmt(T.time, { h: hourNow() % 24, m: String(new Date().getMinutes()).padStart(2, '0') }) : k === 'wx' ? fmt(globalThis.__i18n?.tr?.(T.wx) ?? T.wx, { w: (w => globalThis.__i18n?.tr?.(w) ?? w)(T.wxN[g.weather()?.mode] || T.wxN.clear), s: hereSido() }) /* 틀과 날씨 낱말을 먼저 번역하고 채운다 */ : T[k];
       g.toast(msg);
     }])),
-    loose: c => { void loose.pick(c.thing); }, toss: () => { void loose.toss(); },
+    loose: c => { void loose.pick(c.thing); }, toss: () => { void loose.toss(); }, upright: c => { void knock.stand(c.thing); },
     seat: c => sit(c, T.seat), lean: c => sit(c, T.lean, 1), exit: leave,
     read: () => { pop('📖'); effect('read'); },
     slurp: () => { const i = ramen; ramen = null; effect('eat', i); },
@@ -1757,7 +1765,7 @@ export async function createCityInteract(g) {
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
       sites?.step(dt);
-      hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); talking();
+      hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); knock.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); keeper?.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); talking();
       if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
       if (inside && st.mode !== 'walk') exit();
       if (!inside) outOfShop(dt);

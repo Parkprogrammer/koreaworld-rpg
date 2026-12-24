@@ -21,7 +21,7 @@ const LOW=P([[2229.6,-1633.6],[2229.6,-1609.8],[2202.7,-1609.8],[2194.7,-1610.8]
 export function place(heightAt) {
   const x=2202,z=-1614,g=heightAt(x,z);
   return {
-    id:'arko-theater',name:'아르코예술극장',english:'Arko Arts Theater',gu:'종로구',x,z,h:fix(36.4+31.4-g),r:50,
+    id:'arko-theater',near:700,name:'아르코예술극장',english:'Arko Arts Theater',gu:'종로구',x,z,h:fix(36.4+31.4-g),r:50,
     base:fix(36.4-g),tile:'4_-4',world:([a,b])=>[a+O[0],b+O[1]],
     parcels:[{index:103,was:28.5,h:10,tint:[118,78,66],at:[2195.71,-1623.22],
       key:'33d1c31d2c516c3a3c26ed54cdbbccec70ab5662ef57b89f8d9a4789c0b1df2d',pts:[[2218,-1638],[2218,-1614],[2199,-1614],[2199,-1638]]}],
