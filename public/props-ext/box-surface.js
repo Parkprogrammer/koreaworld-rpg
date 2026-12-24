@@ -7,6 +7,7 @@
 //   Piers: a box 0.31 m square is a brick or block pier of a garden wall (house-walls.js).
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
+//   House plinths (house-gates.js): a depth of 45.7 mm is a trowelled cement band, bare or painted, with flaked paint, newer patches and a damp foot.
 //   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
 //   Service drops (drop-fittings.js): a depth of 27.3 mm is a coil of spare telephone cable tied up on the wall.
 //   After dark some of the barred windows are lit: four to six tenths of the share of the front windows of the same hour (wet rooms are used for
@@ -130,6 +131,29 @@ vec3 gardenWall(vec3 base, vec3 laid, vec3 p, vec3 S, vec3 n, vec3 v, float px) 
   return mix(c, c * mix(vec3(.5, .52, .44), vec3(.4, .43, .29), smoothstep(.45, .75, broad)), damp * .85);
 }
 `;
+// p: metres from the middle of the box, S its size, k a number of its own, px metres per pixel. The lowest 0.25 m are in the ground.
+const PLINTH = `
+vec3 plinth(vec3 base, vec3 p, vec3 S, vec3 n, float k, float px) {
+  vec2 q = vec2(p.x + k * 40., p.y + S.y * .5);
+  float top = S.y - q.y, h = q.y - .25, bare = step(.25, base.g);
+  float broad = sideN(q * vec2(1.1, 1.7)), mid = sideN(q * vec2(6., 4.) + 3.1), fine = mix(sideN(q * 47.), .5, smoothstep(.006, .02, px));
+  vec3 cement = vec3(.37, .36, .33) * (.8 + .22 * mid + .16 * fine), c = base * (.84 + .18 * broad + .08 * mid + .1 * fine);
+  // paint blistered off from the foot up, the cement shows
+  float flake = broad * .3 + sideN(q * vec2(4., 5.)) * .4 + sideN(q * 19.) * .3 - mix(.54, .82, smoothstep(0., .45, h)) - .12 * (1. - k);
+  c = mix(c, cement * .72, smoothstep(0., .03 + px, flake) * .85 * (1. - bare));
+  // a square made good with another mix, about one in three metres and a half
+  vec2 at = vec2(floor(q.x / 3.5), 1.), r = vec2(sideH(at), sideH(at + 7.)), d = vec2(.25 + .3 * r.x, .16) - abs(vec2(fract(q.x / 3.5) * 3.5 - 1. - r.y * 1.4, h - .22) + .02 * (mid - .5));
+  c = mix(c, mix(base * 1.12, cement * 1.12, bare) * (.92 + .16 * fine), smoothstep(-.003 - px, .003 + px, min(d.x, d.y)) * step(r.y, .5) * .92);
+  // rain runs over the edge, the street splashes the foot, moss where it stays damp
+  float run = smoothstep(.5, .85, sideN(vec2(q.x * 7., k * 9.)) * .6 + sideN(vec2(q.x * 19., q.y * 1.5)) * .4) * (1. - smoothstep(.05, .5, top));
+  c *= mix(vec3(1.), vec3(.6, .59, .56), run * .7);
+  float wet = 1. - smoothstep(.02, .1 + .22 * sideN(vec2(q.x * 2.1, k + 4.)) + .06 * mid, h);
+  c = mix(c, c * mix(vec3(.55, .54, .48), vec3(.4, .43, .29), smoothstep(.55, .8, broad)), wet * .85);
+  // the trowelled edge: dust on top, a worn light rim, never quite straight
+  if (n.y > .5) return mix(base, cement, .5) * .95;
+  return c * (1. + .22 * (1. - smoothstep(.004, .014 + px, top)));
+}
+`;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uBoxNight = night; sh.uniforms.uBoxHomes = homes;
@@ -148,13 +172,14 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
-    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + PLINTH + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
   vec3 pier = masonry(diffuseColor.rgb, bw, vBxS.z > .2 && vBxS.z < .202 ? 1.91 : 99.);
   if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
   float wall = min(abs(vBxS.z - .1317), abs(vBxS.z - .0417)), step1 = max(fwidth(bw.x), fwidth(bw.y));
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
+  if (abs(vBxS.z - .0457) < .0002) diffuseColor.rgb = plinth(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxK, step1);
   if (abs(vBxS.z - .3437) < .0002) {
     // every section its own zinc, a shallow cross fold, the flange with its shadow, brown grease and dirt drawn down from the joint
     float up = bw.y / .9, sec = floor(up), y = fract(up) * .9, wide = abs(vBxN.x) > .5 ? vBxS.z : vBxS.x, x = bw.x + sec * 3.1 + vBxK * 40., aa = max(step1, .0015);
@@ -206,6 +231,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
-  m.customProgramCacheKey = () => 'box-surface-7';
+  m.customProgramCacheKey = () => 'box-surface-8';
   return m;
 }
