@@ -46,7 +46,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     // nearest way whose edge lies within r: { way, d } (d: metres from its edge, below 0 on it). way: { pts [[x, z], ...], w, c, bridge }
     road(x, z, r) { let best = null, bd = r; for (const w of G().streamer.roadWaysAround(x, z, r + 20)) for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], b = w.pts[i + 1], d = segD(x, z, a[0], a[1], b[0], b[1]) - w.w / 2; if (d < bd) { bd = d; best = w; } } return best && { way: best, d: bd }; },
     free(x, z, r) { const g = G(), c = g.streamer.collider; if (g.coverAt(x, z) === 3 || c.kindAt(x, z)) return false; at.x = x; at.z = z; return !c.hits(at, r + .1) && !env.road(x, z, r); },
-    get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); },
+    get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); }, swap: true, // a site may come in two versions: `was` names the one it replaces
   };
   const silver = createSilver(env, scene), domes = createDomes(env, scene), falls = createFalls(env, scene);
   for (const f of LIST) f().then(async m => { const data = await m.load?.(env); if (!dead) mods.push({ m, data }); }).catch(e => stats.failed.push(String(e)));
@@ -79,7 +79,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   const tick = setInterval(() => {
     const g = G(), P = g?.st?.pos; if (dead || !P || !g.streamer?.collider?.kindAt || !g.streamer.roadsOfChunk || !g.manifest?.origin) return;
     for (const { m, data } of mods) for (const s of m.sites(data, P.x, P.z, m.R + 40, env)) {
-      const k = m.id + ':' + s.k; if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
+      const k = m.id + ':' + s.k; if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) drop(m.id + ':' + s.was); if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
       const n = (wait.get(k) || 0) + 1; if (n < 3) { wait.set(k, n); continue; } wait.delete(k); start(m, s, k);
     }
     silver.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); domes.tick(P.x, P.z, g.streamer.mats?.road?.emissive); falls.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive);
