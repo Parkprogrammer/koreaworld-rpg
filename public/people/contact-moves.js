@@ -17,6 +17,7 @@ function towards(o, p, k, side = o.side) {
   o.head(clamp(bent[1] * .6 - lean * .75, -.45, .6) * k, clamp(atan2(p[0], max(.2, p[2])) * .5, -.6, .6) * k);
 }
 
+const PLAIN = GESTURES.pick_up.run;
 const LIST = {
   // A knock against the body. arg.x, z: which way it pushes (x to the person's left, z ahead), arg.hard 0..1, arg.guard: a hand
   // comes up between the two. The chest goes first, the head comes after it, and the arms find the balance again.
@@ -61,8 +62,8 @@ const LIST = {
     if (a.other) o.hand(o.other, { point: a.other, palm: a.palm || [-.5, -.85, 0], fingers: a.fingers || [0, .05, 1], pole: [.6, -1, -.2], hand: a.hand || 'loose', via: 'grip', k });
   }, .08],
   // Down to something on the ground: one knee deep, the back bent, one hand (arg.two: both) on it. arg.k: 1 is down there.
-  pick_up: [(o) => {
-    const a = o.arg || {}, p = a.point; if (!p) return; const k = smooth(clamp(a.k ?? 1, 0, 1)), r = a.wide || .04; if (a.got) LIST[a.hold || 'carry_thing'][0](o); towards(o, [p[0], p[1] + r, p[2]], k);
+  pick_up: [(o, t) => {
+    const a = o.arg || {}, p = a.point; if (!p) return PLAIN(o, t); /* nothing in particular: the plain one of gestures.js */ const k = smooth(clamp(a.k ?? 1, 0, 1)), r = a.wide || .04; if (a.got) LIST[a.hold || 'carry_thing'][0](o); towards(o, [p[0], p[1] + r, p[2]], k);
     if (a.two) both((s, q) => o.hand(s, { point: [p[0] + q * r, p[1], p[2]], palm: [-1, -.1, 0], fingers: [0, -.6, .8], pole: [.9, -.6, -.3], hand: 'palm', via: 'palm', k }));
     else { o.hand(o.side, { point: [p[0], p[1] + r, p[2]], palm: [-.2, -1, 0], fingers: [-.1, -.4, .9], pole: [.7, -.8, -.3], hand: 'cup', via: 'grip', k }); o.hand(o.other, { at: 'knee', off: [0, .06, .03], palm: [0, -.8, -.6], fingers: [-.2, -.7, .5], pole: [1, -.2, -.2], hand: 'rest', k }); }
   }, .1],

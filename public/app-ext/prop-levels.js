@@ -24,6 +24,12 @@ const detailed = scene => {
   if (!suns.get(scene)?.parent) suns.set(scene, scene.children.find(o => o.isDirectionalLight) || {});
   return !!suns.get(scene).castShadow;
 };
+// One instance of a mesh has moved (a door that swings, a sign that falls): pages then look at the few that did, not at all of them.
+export function touch(list, i) {
+  const m = list.moved, v = list.version;
+  if (m && m.to === v && m.at.size < 12) m.at.add(i); else list.moved = { from: v, to: 0, at: new Set([i]) };
+  list.needsUpdate = true; list.moved.to = list.version;
+}
 const HI = 0, STD = 1, FAR = 2, WAIT = 10000;
 
 function copy(dst, at, a) {
@@ -127,10 +133,11 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
   const active = [], fixed = sources.reduce((n, e) => n + e.mesh.instanceMatrix.count, 0) <= cap;
   const whole = table => { table.whole = true; table.clearUpdateRanges?.(); table.needsUpdate = true; };
   let total = 0;
-  function update(e) {
+  function update(e, only = false) {
     const m = e.mesh, M = transforms.image.data, S = m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere);
-    M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
-    for (let j = 0, k = e.offset; j < m.count; j++, k++) {
+    const { moved } = m.instanceMatrix, few = only && moved?.to === m.instanceMatrix.version && moved.from <= e.version && e.version >= 0 && moved.at;
+    const one = j => {
+      const k = e.offset + j;
       sphere.copy(S).applyMatrix4(local.fromArray(M, k * 16));
       mirrored[k] = local.determinant() < 0;
       sphere.center.toArray(bounds, k * 4);
@@ -138,8 +145,14 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
       const r = reach(sphere.radius * 2);
       steps[k * 3] = r.hi ** 2; steps[k * 3 + 1] = r.far ** 2; steps[k * 3 + 2] = r.end ** 2;
       if (colors && m.instanceColor) for (let c = 0; c < 3; c++) colors.image.data[k * 4 + c] = m.instanceColor.array[j * 3 + c];
+    };
+    if (few) for (const j of few) { if (j < m.count) { M.set(m.instanceMatrix.array.subarray(j * 16, j * 16 + 16), (e.offset + j) * 16); one(j); send(transforms, 4, e.offset + j, 1); } }
+    else {
+      M.set(m.instanceMatrix.array.subarray(0, m.count * 16), e.offset * 16);
+      for (let j = 0; j < m.count; j++) one(j);
     }
     e.version = m.instanceMatrix.version; e.tint = m.instanceColor?.version; e.count = m.count;
+    return !!few;
   }
   // Upload only the lines of the table that hold these instances, unless that is most of it.
   function send(table, per, from, count) {
@@ -156,7 +169,7 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     for (const e of active) {
       const c = e.tint !== e.mesh.instanceColor?.version;
       if (e.version === e.mesh.instanceMatrix.version && !c) continue;
-      update(e);
+      if (update(e, !c)) continue;
       send(transforms, 4, e.offset, e.count);
       if (c && colors) send(colors, 1, e.offset, e.count);
     }
