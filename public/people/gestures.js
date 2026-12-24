@@ -201,8 +201,8 @@ const LIST = {
     step(near, smooth((k - .72) / .28), S * .05); step(far, smooth((k - .08) / .5), 0);
     both(o, (s, c) => o.hand(s, { point: [X + c * .275, G + 1.022, Z + .358], palm: [0, -1, .15], fingers: [-.1, -.1, 1], pole: [.8, -.8, -.4], hand: 'shaft', via: 'grip', k: smooth((k - .35) / .3) })); }, { ease: .08 }],
   // arg.k: how far down somebody else says the fall is. On the way up they sit first, the hands behind them, and then stand (getUp).
-  knocked_down: [0, (o, t) => { const w = o.w, off = o.off || 0, k = o.arg?.k ?? smooth(t / .75), flat = 1 - smooth(off / .45); if (off) getUp(o, off, flat); o.w = w * flat; if (o.w < .002) return;
-    o.tilt(-1.5 * k, 0, 0, 0); o.height((o.floor + .125 * o.scale) * k + o.joint('Hips')[1] * (1 - k)); o.knee('L', .14 * k, .30 * k, .04); o.knee('R', .06 * k, .12 * k, .05); both(o, s => o.hand(s, { off: [.62, -.55, -.10], palm: [0, .3, 1], fingers: [.7, -.65, 0], pole: [.6, 0, -1], hand: 'loose', k })); o.mood({ blink: k, open: .15 * k }); }, { ease: .1, out: .9 }],
+  knocked_down: [0, (o, t) => { const w = o.w, off = o.off || 0, k = o.arg?.k ?? smooth(t / .75), flat = 1 - smooth(off / .45), legs = off && getUp(o, off, flat); o.w = w * flat; if (o.w < .002) return legs && legs(w);
+    o.tilt(-1.5 * k, 0, 0, 0); o.height((o.floor + .125 * o.scale) * k + o.joint('Hips')[1] * (1 - k)); o.knee('L', .14 * k, .30 * k, .04); o.knee('R', .06 * k, .12 * k, .05); both(o, s => o.hand(s, { off: [.62, -.55, -.10], palm: [0, .3, 1], fingers: [.7, -.65, 0], pole: [.6, 0, -1], hand: 'loose', k })); o.mood({ blink: k, open: .15 * k }); if (legs) legs(w); }, { ease: .1, out: .9 }],
   dragged: [0, (o, t) => { o.tilt(-.45, 0, 0, -.18 * o.scale); o.spine(.35); both(o, s => { o.hand(s, { off: [.28, .30 + .06 * sin(t * 8), .52], palm: [-.4, 0, .8], fingers: [.1, .9, .4], pole: [.8, -1, 0], hand: 'palm' }); o.knee(s, .5 + .2 * sin(t * 8 + (s === 'L' ? 0 : PI)), .6); }); o.mood({ open: .5, brows: .8, sad: .4 }); }],
 
   // ---- water and air
@@ -222,10 +222,17 @@ const GRASP = { // palm, fingers, shape of the hand, what touches, elbow
 function crouch(o, down_, lean) { o.hips(0, -down_ * .62 * o.leg, -.10 * down_ * o.scale); o.spine(lean); o.head(-.25 * lean); }
 // both knees on the ground, thighs leaning back by `sit`, shins flat behind
 function kneel(o, sit = .4) { const h = o.joint('Hips')[1], a = o.joint('UpperLeg.L'), b = o.joint('LowerLeg.L'), len = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); o.height(o.floor + .055 * o.scale + len * cos(sit) + h - a[1]); for (const s of ['L', 'R']) o.knee(s, sit, sit + PI / 2, .10); }
-// From lying on the back to standing. off: 0 to 1, flat: how much of the lying is left
-function getUp(o, off, flat) { const S = o.scale, k = 1 - smooth((off - .35) / .65), H = o.joint('Hips')[1], floor = o.floor + .02;
-  o.hips(0, (o.floor + .115 * S - H) * k, -.40 * S * k * (1 - flat)); o.spine((-.20 * k + 3.2 * k * (1 - k)) * (1 - flat)); o.head(.25 * k);
-  both(o, (s, q) => o.hand(s, { point: [q * .27 * S, floor, -.66 * S], palm: [-.1, -1, 0], fingers: [.45, -.1, .7], pole: [.5, 0, -1], hand: 'flat', k: Math.max(0, Math.min(1, k * 1.5 - .4)) })); }
+// From lying on the back to standing. off: 0 to 1, flat: how much of the lying is left. The back comes up while the legs still lie, then the
+// feet slide in along the ground, and only when they stand under the knees does the body rise over them. Returns what sets the legs, last of all.
+function getUp(o, off, flat) {
+  const S = o.scale, k = 1 - smooth((off - .42) / .58), H = o.joint('Hips')[1], floor = o.floor + .02, pull = smooth((off - .08) / .42), stand = SIDES.map(s => [o.joint(`Foot.${s}`).slice(), o.turned(`Foot.${s}`)]);
+  o.hips(0, (o.floor + .115 * S - H) * k, -.34 * S * k * (1 - flat), false); o.spine((-.20 * k + 3.2 * k * (1 - k)) * (1 - flat)); o.head(.25 * k);
+  both(o, (s, q) => o.hand(s, { point: [q * .27 * S, floor, -.60 * S], palm: [-.1, -1, 0], fingers: [.45, -.1, .7], pole: [.5, 0, -1], hand: 'flat', k: Math.max(0, Math.min(1, k * 1.5 - .4)) }));
+  return w => { o.w = w; const e = w * smooth(off / .12), up = 1.45 * (1 - smooth((off - .18) / .27)) / 2, c = cos(up), n = -sin(up); // toes up while the heels lie on the ground
+    SIDES.forEach((s, i) => { const hip = o.joint(`UpperLeg.${s}`), [p, [x, y, z, r]] = stand[i], q = i ? -1 : 1, u = i ? smooth((off - .12) / .42) : pull, out = hip[2] + .965 * o.leg;
+      o.foot(s, [hip[0] + q * .04 * S + (p[0] - hip[0] - q * .04 * S) * u, p[1] + .03 * S * (1 - u) * u * 4, out + (p[2] - out) * u], [c * x + n * r, c * y - n * z, c * z + n * y, c * r - n * x], e, [q * .12, 1, .5]); }); };
+}
+const SIDES = ['L', 'R'];
 function prone(o, pitch, roll = 0) { o.tilt(pitch, 0, roll, 0); }
 const down = o => { const f = o.joint('Foot.R'), g = o.joint('Foot.L'), k = o.side === 'L' ? 1 : -1; return [k * .16 * o.scale, o.floor + .05, max(f[2], g[2]) + .28 * o.scale]; };
 const tie = (o, k, t) => { const f = o.joint(`Foot.${o.side}`); return [f[0] + k * (.022 + .018 * abs(sin(t * 5))), f[1] + .055 * o.scale, f[2] + .085 * o.scale]; };
