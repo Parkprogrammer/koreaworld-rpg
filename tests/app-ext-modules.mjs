@@ -91,6 +91,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/fleet-boat.js') {
     // The drivable fishing boat uses the moored boats' models and outlines.
     assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
+  } else if (f === 'public/app-ext/campus-draw.js') {
+    // Sends its shapes to the graphics card in slices, the way the shadow batch does.
+    assert.deepEqual(imps, ['./lm-shadow.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
