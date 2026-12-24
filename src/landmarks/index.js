@@ -1535,10 +1535,10 @@ export function* landmarkSteps({
     }
   }
 
-  // 부팅/지연 로드 시 반투명 Cutaway 셰이더 변형 사전 예열 (런타임 토글 히치 0)
+  // 실제 건물에 쓰는 재질만 프레임별로 나눠 준비한다.
   yield;
   if (zeroHitch?.prewarmSteps) {
-    yield* zeroHitch.prewarmSteps(allMats, glassTex, allMats);
+    yield* zeroHitch.prewarmSteps(allMats, glassTex);
   }
 
   // [SENTINEL-08] 히어로 빌더 지연 로드: 청크 도착 → 기존과 동일한 조립,머티리얼,그림자 규칙으로 nearGroup을 채운다.
