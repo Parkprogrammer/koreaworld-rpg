@@ -144,10 +144,13 @@ export function worldFrame(g = globalThis.__game) {
       scale=realHs(person,hashString(person.uuid),body.heights[key]);
     }
   }
-  // Match the source suit's lean and shoulder animation. Vertical thrust
-  // moves the arms and exhaust even when horizontal velocity is zero.
-  const lean = flight ? Math.min(1.3, Math.hypot(flight.x,flight.z)/30) : 0;
-  const thrust = flight ? Math.min(1, Math.hypot(flight.x,flight.y,flight.z)/60) : 0;
+  // The shared flight step owns lean, bank and thrust. The optional row
+  // carries the rest of its state, see flightBlock in layers.mjs.
+  const lean = flight ? st.flight?.tilt ?? Math.min(1.3, Math.hypot(flight.x,flight.z)/30) : 0;
+  const thrust = flight ? st.flight?.thrust ?? Math.min(1, Math.hypot(flight.x,flight.y,flight.z)/60) : 0;
+  const F = flight && st.flight;
+  const motion = F && [F.bank,F.tilt,F.thrust,F.h,F.clear,F.kneel??0,F.hit,F.touch,+F.wet,
+    F.acc.x,F.acc.y,F.acc.z,F.gust.x,F.gust.y,F.gust.z,g.flightFx?.feel?.roll??0].map(v=>optional(v)??0);
   if (!finite(eye.x,eye.y,eye.z,q.x,q.y,q.z,q.w,yaw,camera.fov)) return null;
   return {
     schema: 1, world: 'seoulworld-rpg', frame: g.worldFrames,
@@ -165,7 +168,7 @@ export function worldFrame(g = globalThis.__game) {
       scale,
       pitch: st.mode === 'drive' ? optional(st.car.pitch) : lean,
       thrust,
-      roll: st.mode === 'drive' ? optional(st.car.roll) : 0,
+      roll: st.mode === 'drive' ? optional(st.car.roll) : flight ? optional(st.flight?.bank) ?? 0 : 0,
       inside,
       vehicle: st.mode === 'drive' ? symbol(st.car.id) : null },
     camera: { position: point(eye.x,eye.y,eye.z), quaternion: [q.x,q.y,q.z,q.w],
@@ -180,6 +183,7 @@ export function worldFrame(g = globalThis.__game) {
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.lying ?? weather?.snowCover),
       cloud: optional(weather?.cloudO) },
+    ...(motion && {flight:motion}),
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
     ...(secondary && {secondary}),
     ...(sceneSample?.labels && {boards:sceneSample}),
