@@ -69,7 +69,6 @@ export const HH = [[1, 22.4], [2, 29.2], [3, 22.5], [4, 18.0], [5, 7.9]];
 export const ALONE_AGE = [[.391, .342], [.370, .224], [.204, .115], [.167, .113], [.180, .180], [.142, .237], [.132, .341]];
 export const ALONE_NAT = [[.208, .225], [.263, .180], [.168, .103], [.177, .119], [.183, .195], [.162, .288], [.160, .348]];
 export const aloneShare = (age, sx, seoul = true) => (seoul ? ALONE_AGE : ALONE_NAT)[Math.min(6, Math.max(0, (age / 10 | 0) - 2))][sx];
-const HH_REST = HH.slice(1);
 // 나이와 성별에 따른 혼인 상태(%): 2025 인구주택총조사 등록센서스 표 12, 20대 이하부터 80세 이상까지 [남, 여]. 168회차.
 // 시도 값은 표 13 의 서울(18세 이상 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)에 맞춰 두 비율을 함께 옮겼다(나이별 서울 값은 표에 없어 추정)
 export const WED_AGE = [[2.4, 5.1], [35.6, 50.9], [66.1, 75.6], [72.4, 77.1], [79.3, 72.4], [83.4, 55.3], [76.6, 21.0]];
@@ -84,12 +83,23 @@ export function maritalShare(age, sx, seoul = true) {
   return [w / t, u / t];
 }
 /** 거리 시민의 혼인 상태. 배우자가 있으면 같이 산다고 두므로(단순화) 혼자 사는 사람은 배우자가 없고, 그만큼 여럿이 사는 사람이 더 많이 결혼했다 */
-export function maritalOf(id, age, sx, hsz, seoul = true) {
+export function maritalOf(id, age, sx, alone, seoul = true) {
   if (age < 20) return '미혼';
   const [w, un] = maritalShare(age, sx, seoul), u = mix(id, 168) / 2 ** 32;
-  if (hsz > 1 && u < w / (1 - aloneShare(age, sx, seoul))) return '배우자있음';
+  if (!alone && u < w / (1 - aloneShare(age, sx, seoul))) return '배우자있음';
   const v = mix(id, 169) / 2 ** 32, a = un / (1 - w);
   return v < a ? '미혼' : (v - a) / (1 - a) < WIDOW[Math.min(6, (age / 10 | 0) - 2)] ? '사별' : '이혼';
+}
+// 여럿이 사는 사람이 둘이 사는 비율. 170회차. 장래가구추계 2022 ~ 2052년의 2022년 가구주 나이별 가구 수(전국, 천 가구)에서
+//   부부만 / (부부만 + 부부와 자녀): 20대 이하 49 / 122, 30대 305 / 1,273, 40대 245 / 2,256, 50대 655 / 2,464, 60대 1,312 / 2,126, 70대 859 / 1,044, 80세 이상 319 / 363.
+//   60세부터는 자녀 집에 살거나 3세대가 사는 부부가 이 표에 빠져 0.86 을 곱했다(2026 고령자 통계: 65세 이상 부부 가구 228.2만, 65세 이상 인구 1,112만에서 어림한 추정).
+//   사별했거나 이혼한 사람은 부부 가구가 아닌 여럿 가구 가운데 2인 가구의 비율. 미혼은 부모 집에 사는 사람이 많아 따로 없고, 전체 2인 가구원이 센서스와 같게 맞춘 추정
+export const PAIR_WED = [.402, .240, .109, .266, .531, .708, .756], PAIR_LOST = [.79, .62, .46, .51, .52, .47, .50], PAIR_UNWED = .3;
+const HH_REST = HH.slice(2);
+/** 여럿이 사는 어른의 가구원 수(2 ~ 5). u 는 0 ~ 1 */
+export function sizeOf(age, ms, u) {
+  const d = Math.min(6, Math.max(0, (age / 10 | 0) - 2)), p = ms === '배우자있음' ? PAIR_WED[d] : ms === '미혼' ? PAIR_UNWED : PAIR_LOST[d];
+  return u < p ? 2 : wpick(HH_REST, (u - p) / (1 - p));
 }
 /** 가구 유형: '부부 가구'는 배우자와 둘이 사는 사람만 */
 const houseType = (hsz, ms) => hsz === 2 && ms !== '배우자있음' ? '2인 가구' : FT[Math.min(4, hsz - 1)];
@@ -338,7 +348,7 @@ export function create(capBuf, o = {}) {
     const srvKp = !k && ans?.ko_persona;
     let [hd, [la, lo]] = known ? nsChunk(g.hx, g.hz) : nsChunk(g.x, g.z), [wd, [wla, wlo]] = known ? nsChunk(g.wx, g.wz) : [null, [la, lo]];
     if (ans) { hd = nsReg(ans.region, hd); if (known) wd = nsReg(ans.work_region, wd); }
-    const seoulHome = (hd?.sido || '서울') === '서울', I = ident(id, ro, pool, b, srvKp, seoulHome), { r, sx, sex, age, hsz, v } = I;
+    const seoulHome = (hd?.sido || '서울') === '서울', I = ident(id, ro, pool, b, srvKp, seoulHome), { r, sx, sex, age, hsz, ms, v } = I;
     const name = srvKp?.name || I.name;
     const kp = srvKp || koOf(hd?.sido || '서울', sx, age, r, ro);
     const hl = pl(hd), wl = pl(wd), away = wd && wl !== hl, h0 = Math.floor(hour), kid = ro === ROLE.CHILD || ro === ROLE.STUDENT;
@@ -360,7 +370,6 @@ export function create(capBuf, o = {}) {
         + (NOWS[n.act] || NOWT[n.dest] ? ` 지금은 ${n.act === 'transit' ? NOWT[n.dest] + ' 가는 중' : NOWS[n.act]}입니다.` : '');
     }
     const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
-    const ms = maritalOf(id, age, sx, hsz, seoulHome);
     const npc = Object.assign({}, v, {
       uuid: 'nsim:' + g.id + ':' + k, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, marital_status: ms, family_type: houseType(hsz, ms),
       ...(kpHob && (srvKp || !v.hobbies_and_interests) ? { hobbies_and_interests: kpHob } : {}),
@@ -463,7 +472,7 @@ export function create(capBuf, o = {}) {
       ? `${name} ${job}${ro === ROLE.CHILD ? '는' : '은'} ${hl}에 사는 ${age}살입니다.${wks.length ? ` ${fmtH(w0)}부터 ${fmtH(w1)}까지 ${wd?.name || '동네'} 학교에 다닙니다.` : ''}`
       : `${name} 씨는 ${hl}에 사는 ${age}세 ${job}입니다.${wks.length ? ` ${out ? fmtH(out[0]) + '에 집을 나서 ' : ''}${wd?.name || '근처'}에서 ${fmtH(w0)}부터 ${fmtH(w1)}까지 일합니다.` : ' 낮에는 주로 동네에서 지냅니다.'}${!ind ? '' : ro === ROLE.SHOPKEEPER ? ` ${ind.short} 업종 ${wd?.gu || ''} 가게로 한 달에 약 ${ind.wage}만원을 법니다(추정).` : ` ${ind.short} 업종 ${wd?.gu || ''} 일터에서 월급을 약 ${ind.wage}만원 받습니다(추정).`}`;
     const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
-    const ms = (pk && pk.v.marital_status) || maritalOf(id, age, sx, hsz, !P.region);
+    const ms = (pk && pk.v.marital_status) || I0.ms;
     const npc = Object.assign({}, v, {
       uuid: 'sim:' + (P.tag ? P.tag + ':' : '') + id, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, marital_status: ms, family_type: houseType(hsz, ms),
       ...(kpHob && !v.hobbies_and_interests ? { hobbies_and_interests: kpHob } : {}),
@@ -482,9 +491,9 @@ export function create(capBuf, o = {}) {
     const age = Number.isInteger(card?.age) && card.age >= 0 ? card.age : band < 0 ? AGE_T[ro][r % AGE_N] : a0 + (r % (a1 - a0 + 1));
     const sx = card?.sex === '여자' ? 1 : card?.sex === '남자' ? 0 : band < 0 ? +(((((r >>> 9) & 1) ^ 1) * 512 + ((r >>> 10) & 511)) / 1024 < femaleShare(ro, age)) : (r >>> 9) & 1, sex = sx ? '여자' : '남자';
     const g1 = G1[sx ? 'f' : 'm'], g2 = G2[sx ? 'f' : 'm'], name = wpick(SUR, ((r >>> 11) % 1e4) / 1e4) + g1[(r >>> 3) % g1.length] + g2[(r >>> 17) % g2.length];
-    const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age, sx, seoul), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : wpick(HH_REST, (hu - pa) / (1 - pa));
+    const hu = ((r >>> 13) % 1e3) / 1e3, pa = aloneShare(age, sx, seoul), ms = maritalOf(id, age, sx, age >= 20 && hu < pa, seoul), hsz = age < 20 ? 3 + ((r >>> 5) & 1) : hu < pa ? 1 : sizeOf(age, ms, (hu - pa) / (1 - pa));
     const same = (pool || []).filter(p => p.sex === sex), v = (same.length ? same : pool || [])[(r >>> 4) % Math.max(1, (same.length ? same : pool || []).length)] || {};
-    return { r, age, sx, sex, name, hsz, v };
+    return { r, age, sx, sex, name, hsz, ms, v };
   }
   const arOf = (age, f, grp) => age < 14 ? (f ? 'kr-child-girl' : 'kr-child-boy') : age < 30 ? (f ? 'kr-youth-f' : 'kr-youth-m') : age >= 65 ? (f ? 'kr-senior-f' : 'kr-senior-m') : !f && grp === 2 ? 'kr-worker' : f ? 'kr-office-f' : 'kr-office-m';
   // ===== 거리의 사회생활: 아는 사람끼리 마주치면 멈춰 인사하고 잠깐 이야기한다 =====

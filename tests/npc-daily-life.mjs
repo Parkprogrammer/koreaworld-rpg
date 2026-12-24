@@ -208,6 +208,19 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   console.log('one person households by decade (%):', mix.map(v => v.toFixed(1)).join(' '));
 }
 
+// 식구 수는 나이를 따른다: 나이 든 부부는 둘이, 40대 부부는 자녀와 산다 (장래가구추계). 2인 가구의 43% 는 가구주가 65세 이상이다.
+{
+  let two = 0, old = 0; const wed = {};
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
+    const p = S.person(i, k, 12, false, []).npc, z2 = /^(부부|2인) 가구$/.test(p.family_type);
+    if (z2) { two++; old += p.age >= 65; }
+    if (p.marital_status === '배우자있음') { const w = wed[Math.min(8, p.age / 10 | 0)] ??= [0, 0]; w[0]++; w[1] += z2; }
+  }
+  const c = d => wed[d][1] / wed[d][0];
+  assert.ok(Math.abs(old / two - .43) < .05, 'two person homes with someone 65 or over: ' + (100 * old / two).toFixed(1) + '%');
+  assert.ok(c(4) < .16 && c(7) > .6 && c(4) < c(3) && c(5) < c(6), 'couples on their own by decade ' + Object.keys(wed).map(d => (100 * c(d)).toFixed(0)).join(' '));
+}
+
 // 결혼한 사람의 비율은 나이와 성별을 따른다 (2025 등록센서스 표 12, 서울 합계는 표 13: 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)
 {
   const n = [0, 0], wed = [0, 0], un = [0, 0], by = {};
