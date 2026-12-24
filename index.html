@@ -933,7 +933,9 @@
           late.catch(first).then(w => { if (document.getElementById('loading')?.style.display !== 'none') begin(w); }).catch(() => {});
         });
       }
-      const defLbl = () => bs?.cont ? '지난 자리에서 이어하기' : bs?.who ? '<span data-pn>' + esc0(bs.nm) + '</span> (' + (window.__i18n?.on && bs.who.pe ? '<span translate="no">' + esc0(bs.who.pe) + '</span>' : '<span data-pl>' + esc0(bs.who.p) + '</span>') + ')' : bs === undefined && window.__bootSpawnP ? '랜덤 시민 고르는 중…' : '서울대입구역 (기본)';
+      // 29차 비평: 영어 시작 화면이 'Location: Baek Gyuhun (Yangcheon-gu, Seoul)'로 장소 자리에 사람 이름을 썼다. 시민을 고른 동안은 머리말도 '깃들 시민:'
+      const lblHead = who => { const h = locEl.previousElementSibling, t = who ? '깃들 시민:' : '스폰 위치:'; if (h && h.dataset.k !== t) { h.dataset.k = t; h.textContent = t; } };
+      const defLbl = () => (lblHead(!bs?.cont && !!bs?.who), bs?.cont) ? '지난 자리에서 이어하기' : bs?.who ? '<span data-pn>' + esc0(bs.nm) + '</span> (' + (window.__i18n?.on && bs.who.pe ? '<span translate="no">' + esc0(bs.who.pe) + '</span>' : '<span data-pl>' + esc0(bs.who.p) + '</span>') + ')' : bs === undefined && window.__bootSpawnP ? '랜덤 시민 고르는 중…' : '서울대입구역 (기본)';
       const setPick = (lat, lon, label, isDef, north = !isDef && (lat > 38.68 || (lat > 37.86 && lon < 126.69))) => {
         if (north !== northern) setMap(north);
         const [x, y] = toXY(lat, lon);
@@ -945,6 +947,7 @@
           stLabel();
         } else {
           window.__spawnPick = { lat, lon, label };
+          lblHead(false);
           locEl.textContent = label || (lat.toFixed(3) + '°N, ' + lon.toFixed(3) + '°E');
           rstBtn.style.display = 'inline-block';
           stBtn.textContent = '여기서 하루 시작하기'; ctaEl?.classList.remove('cont');
