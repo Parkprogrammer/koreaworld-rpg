@@ -44,8 +44,25 @@ async function north({key:id,pack,finish,panel,station}, signal) {
   return new T.Mesh(geometry, material);
 }
 
+// The map normally supplies the lower storeys. Load their outlines once, only
+// for a model that needs them, and keep a failed or aborted request retryable.
+let buildings;
+async function streetParts(id, version, signal) {
+  if (buildings?.version !== version) {
+    const [raw, module] = await Promise.all([
+      bytes('geometry/buildings.bin?v='+version,signal,true),
+      import('./model-parts.js')
+    ]);
+    signal.throwIfAborted();
+    buildings = {version, plans:JSON.parse(new TextDecoder().decode(raw)), module};
+  }
+  const plan = buildings.plans[id];
+  if (!plan) throw Error('Building outline unavailable');
+  return scene => buildings.module.completeBuilding(T,scene,plan);
+}
+
 async function load(id, entry, signal) {
-  const [, , file = id] = entry;
+  const [, , file = id, version] = entry;
   if (file?.pack) return north(file, signal);
   if (file === null) {
     const raw = await bytes('geometry/' + id + '.bin', signal, true);
@@ -58,9 +75,13 @@ async function load(id, entry, signal) {
     return model;
   }
   const base = new URL('../models/heroes/', location.href).href;
-  const buffer = await bytes(base + file + '.glb', signal);
+  const [buffer, fill] = await Promise.all([
+    bytes(base + file + '.glb', signal),
+    version && streetParts(id,version,signal)
+  ]);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, base);
-  return gltf.scene;
+  try { return fill ? fill(gltf.scene) : gltf.scene; }
+  catch (error) { release(gltf.scene); throw error; }
 }
 
 function release(group) {

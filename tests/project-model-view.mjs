@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Keep the optional studio usable from a plain static deployment. Test the
 // shipped index separately from --fresh, so adding a new place stays cheap.
 import assert from 'node:assert/strict';
@@ -29,6 +30,17 @@ if (process.argv.includes('--map')) {
   assert.equal(matched.size,all.length);
 }
 const names = [new Set(),new Set()];
+const outlines = unpack('project/geometry/buildings.bin');
+const buildings = JSON.parse(outlines);
+const version = createHash('sha256').update(outlines).digest('hex').slice(0,12);
+const linked = all.filter(([,entry])=>entry[3]);
+assert.deepEqual(linked.map(([id])=>id).sort(), Object.keys(buildings).sort());
+for (const [id,[,,file,stamp]] of linked) {
+  assert.equal(stamp,version,id);
+  if (buildings[id].file) assert.equal(file,buildings[id].file,id);
+}
+assert.equal(catalogue['ara-tower'][2],'gangnam-crossing');
+assert.equal(catalogue['pagoda-tower'][2],'gangnam-pagoda');
 let glbs=0, built=0;
 const districts=new Map(), surfaces=new Set();
 const north=JSON.parse(unpack('north/atlas.bin'));

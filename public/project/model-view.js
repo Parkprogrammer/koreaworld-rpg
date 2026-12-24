@@ -212,7 +212,15 @@ async function readCatalogue(signal) {
 function showChoices() {
   const query = normalize(search.value);
   const name = id => labels('',northern[id] || catalogue[id]);
-  const matches = query ? words.filter(([,names]) => names.includes(query)).map(([id]) => id) : recommended;
+  const matches = query ? [] : recommended;
+  if (query) {
+    const partial = [];
+    for (const [id,ko,en] of words) {
+      if (ko === query || en === query) matches.push(id);
+      else if (ko.includes(query) || en.includes(query)) partial.push(id);
+    }
+    matches.push(...partial);
+  }
   const buttons = matches.slice(0,32).map(id => {
     const item = document.createElement('button');
     item.type = 'button';
@@ -246,7 +254,7 @@ async function choose() {
   try {
     await readCatalogue(request?.signal);
     if (finder.hidden || request !== active) return;
-    words ||= Object.entries({...catalogue,...northern}).map(([id,[ko,english]]) => [id,normalize(ko) + ' ' + normalize(english)]);
+    words ||= Object.entries({...catalogue,...northern}).map(([id,[ko,english]]) => [id,normalize(ko),normalize(english)]);
     showChoices();
   } catch {
     if (request === active) count.textContent = t('목록을 불러오지 못했습니다. 다시 열어 주세요.', 'Could not load the list. Reopen it to retry.');

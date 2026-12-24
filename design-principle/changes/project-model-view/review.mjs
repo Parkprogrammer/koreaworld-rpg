@@ -64,6 +64,27 @@ export async function run({page, url, capture, side}) {
     await page.keyboard.press('ArrowLeft');
   }
   await save('tower');
+  await open('landmarks','ko','파고다타워');
+  await save('pagoda-result');
+  if (!after && await $('#site-title').textContent() !== '파고다타워') await $('#find').press('Enter');
+  assert.equal(await $('#site-title').textContent(),'파고다타워');
+  if (after) {
+    await $('.atlas .model-launch').click();
+    await ready();
+    await action('night');
+    for (let i=0;i<7;i++) await page.keyboard.press('ArrowRight');
+  }
+  await save('pagoda');
+
+  await open('landmarks','ko','아라타워');
+  assert.equal(await $('#site-title').textContent(),'아라타워');
+  if (after) {
+    await $('.atlas .model-launch').click();
+    await ready();
+    for (let i=0;i<6;i++) await page.keyboard.press('ArrowLeft');
+  }
+  await save('ara');
+
   await open('landmarks','ko','독립문');
   if (after) {
     await $('.atlas .model-launch').click();

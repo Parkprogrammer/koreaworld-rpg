@@ -34,6 +34,13 @@ for (const engine of engines.length ? engines : ['chromium']) {
         await q('#model-room').waitFor({state:'hidden'});
       };
       await page.goto(base+'?lang='+lang+'#landmarks');
+      const exactName = lang==='en' ? 'Pagoda Tower' : '파고다타워';
+      await q('#find').fill(exactName);
+      assert.equal(await q('#site-title').textContent(),exactName);
+      await q('#find').press('Enter');
+      assert.match(await q('#site-title').textContent(),/일대|block/);
+      await q('#find').press('Shift+Enter');
+      assert.equal(await q('#site-title').textContent(),exactName);
       await q('#find').fill(lang==='en'?'Gwanghwamun Gate':'광화문');
       await q('#find').blur();
       const old = await q('#site-title').textContent();
@@ -110,9 +117,10 @@ for (const engine of engines.length ? engines : ['chromium']) {
       }
       assert(requests.some(r=>r.endsWith('geometry/dokripmun.bin')));
       assert.equal(requests.filter(r=>r.includes('/north/detail/')).length,3);
+      assert(!requests.some(r=>r.includes('/geometry/buildings.bin')));
       // Exercise a station panel, a district with no separate detail file
       // and two buildings that share a source key across catalogues.
-      for (const [term,id] of [['평양역','kp-station'],['Wonsan pier','kp-wonsan'],['국회의사당','assembly'],['만수대의사당','kp-assembly']]) {
+      for (const [term,id] of [['평양역','kp-station'],['Wonsan pier','kp-wonsan'],['국회의사당','assembly'],['만수대의사당','kp-assembly'],[exactName,'pagoda-tower'],['아라타워','ara-tower']]) {
         await action('choose');
         await q('#model-search').fill(term);
         await q('#model-choices button').first().waitFor();
@@ -123,6 +131,9 @@ for (const engine of engines.length ? engines : ['chromium']) {
         assert.equal(selected.searchParams.get('model'),id);
         assert.equal(selected.hash,id.startsWith('kp-') ? '#north' : '#landmarks');
       }
+      assert.equal(requests.filter(r=>r.includes('/geometry/buildings.bin')).length,1);
+      assert(requests.some(r=>r.endsWith('/gangnam-pagoda.glb')));
+      assert(requests.some(r=>r.endsWith('/gangnam-crossing.glb')));
       assert(requests.some(r=>r.endsWith('/north/station-art.webp')));
       assert(requests.some(r=>r.endsWith('/north/cities.bin')));
       assert.equal(await q('[data-model-action=night]').getAttribute('aria-pressed'),'true');

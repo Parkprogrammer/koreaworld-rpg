@@ -1,6 +1,8 @@
 // Regenerate independently of the contact sheet. Names are stable across sheets with different tile orders.
-// Only the models built by the game on the fly need an extra geometry file.
+// Compile footprints separately so opening an unrelated model never loads them.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { studioBuildings } from './bodies.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import '../lib/world-static.mjs';
@@ -29,6 +31,10 @@ try {
   const count = new Map();
   for (const { name } of models) count.set(name, (count.get(name) || 0) + 1);
   if (!checking) mkdirSync(new URL('project/geometry/', root), { recursive: true });
+  const plans = studioBuildings();
+  const source = Buffer.from(JSON.stringify(plans));
+  const stamp = createHash('sha256').update(source).digest('hex').slice(0,12);
+  publish('geometry/buildings.bin', deflateRawSync(source, {level:9}));
   for (const { id, glb, name, gu } of models) {
     const label = translations[name];
     const district = count.get(name) > 1;
@@ -37,7 +43,8 @@ try {
     if (glb) {
       const file = glb.match(/^models\/heroes\/([\w-]+)\.glb$/)?.[1];
       assert(file, glb);
-      if (file !== id) entry.push(file);
+      if (plans[id]) entry.push(plans[id].file || file, stamp);
+      else if (file !== id) entry.push(file);
     } else {
       entry.push(null);
       const assembler = new LandmarkAssembler();
