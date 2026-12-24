@@ -303,6 +303,8 @@ const owners = [
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
   [/^public\/chunks\/[cs]_/, ['real-shops']],
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
+  // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
+  [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
   [/^(?:public\/app-ext\/earcut\.js|src\/korea-stream-deps\.js|package-lock\.json)$/, ['earcut-copy', 'korea-stream', 'app-ext-modules']],
