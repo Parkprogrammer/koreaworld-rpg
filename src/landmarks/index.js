@@ -702,6 +702,23 @@ if (BOSINGAK_SPEC?.roof1 && !BOSINGAK_SPEC.roof) {
   b.c2z = b.c1z;
 }
 
+// Fit two flights and a 1.25 m landing to the existing 5.7 m rise.
+// The treads and both decks are also the walk surfaces before the model loads.
+export function nodeulSteps() {
+  const slabs = [
+    ['accent', -2, 5.88, 0, 12.6, .18, 6.4, 0xb08052, 0, 0, true],
+    ['accent', -2, -1.2, 17.4, 72.96, 1.56, 8.8, 0xb08052],
+  ];
+  for (let i = 0; i < 3; i++) slabs.push(['accent', -2, -1, 22.4 + i * 1.15, 71 - i * 2, 1.32 - i / 10, 1.2, 0xba8856]);
+  let z = 3.2;
+  for (let i = 1; i < 32; i++) {
+    const run = i === 16 ? 1.25 : .285;
+    slabs.push(['stone', -6.25, -.44, z + run / 2, 2.5, 6.5 - i * 5.7 / 32, run, i === 16 ? 0xb08052 : 0xd2ccc0]);
+    z += run;
+  }
+  return slabs;
+}
+
 // The National Museum map pin sits on the middle step of the east wing.
 // Use the same stone boxes for walking and drawing, even before the near mesh loads.
 export function museumPlatforms({ x0, x1, z0, z1, dir }) {
@@ -1068,8 +1085,20 @@ function buildLandmarkFootprints(lm, gy) {
     return [roundFootprint(x, z, o.drumR + 0.5, o.segs, gy + o.topY)];
   }
   if (id === 'nodeul-island') {
-    // 중앙 통경광장,남측 노들마당,북측 한강 보드워크 완전 개방, 동측 라이브하우스,서측 노들서가 본체만 충돌 처리
-    return wingFootprints(x, z, gy, NODEUL_SPEC);
+    // 동서 건물 사이 통로와 계단 입구는 비우고 계단 옆면과 상부 난간을 막는다.
+    const o = NODEUL_SPEC;
+    const wall = (l, r, a, b, h) => rotPolyFootprint(x, z, l, r, a, b, o.ry, gy + h);
+    const guard = (l, z) => Object.assign(wall(l, 3.5, z - .05, z + .05, 7.2), { low: gy + 6 });
+    // Close the solid north end below the top step. The passage under the deck stays open.
+    return [
+      ...wingFootprints(x, z, gy, o), wall(-7.5, -5, 3.2, 3.32, 5.4),
+      guard(-7.5, -3.05), guard(-5.08, 3.05),
+      ...[[3.05,7.475,7.14], [7.475,8.725,4.29], [8.725,13,4.29]].map(([a,b,h], i) => {
+        const fp = wall(-5.13, -5.03, a, b, h);
+        if (i !== 1) fp.ridge = [...fp.pts.subarray(0, 4), 2.85, b - a, 0];
+        return fp;
+      }),
+    ];
   }
   if (id === 'dmc-mbc') {
     const o = DMC_MBC_SPEC;
@@ -1362,12 +1391,15 @@ export function* landmarkSteps({
         const z = baseD / 2 + .2 + i * run;
         return { pts: R([[-half,z],[half,z],[half,z+run],[-half,z+run]]), h: D - i * rise };
       });
-    } else if (meta.id === 'national-museum') {
-      const { east, west, ry } = NMK_SPEC, { R } = localFrame(null, ry);
-      entry.plat = [east, west].flatMap(museumPlatforms).map(([, x, y, z, w, h, d]) => {
+    } else if (meta.id === 'national-museum' || meta.id === 'nodeul-island') {
+      const island = meta.id === 'nodeul-island';
+      const { east, west, ry } = island ? NODEUL_SPEC : NMK_SPEC, { R } = localFrame(null, ry);
+      const floors = island ? nodeulSteps() : [east, west].flatMap(museumPlatforms);
+      entry.plat = [...(entry.plat || []), ...floors.map(([, x, y, z, w, h, d]) => {
         const l = x - w / 2, r = x + w / 2, a = z - d / 2, b = z + d / 2;
-        return { pts: R([[l,a],[r,a],[r,b],[l,b]]), h: y + h };
-      });
+        // Match the Float32 edges of the drawn treads even on a rotated riser.
+        return { pts: R([[l,a],[r,a],[r,b],[l,b]]).map(p => p.map(Math.fround)), h: y + h };
+      })];
     }
     entries.push(entry);
 
