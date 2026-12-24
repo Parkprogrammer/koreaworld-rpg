@@ -761,6 +761,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return clip; }, get realistic() { return wanted(); }, set motion(v) { motion.force = v; },
     setShadowCast(v) { player?.shadow(!!v); },
+    // For the hairdresser's chair (public/interact/salon.js): put a cut or a colour on, keep or undo it
+    async hairdresser() {
+      if (!await ensureReady()) return null; if (getPerson?.() === skins.suit) setSkinMode?.('avatar', true); const first = structuredClone(prof);
+      return {
+        styles: [...hairCuts, ...UI.hairStyles].map(([id, name], tile) => ({ id, name, tile })).filter(h => parts.has(hairSource(h.id))), colours: UI.swatch.hair,
+        get now() { return { id: prof.hair || prof.head, colour: prof.colors.hair || null }; }, get changed() { return JSON.stringify(prof) !== JSON.stringify(first); },
+        put({ id, colour }) {
+          const p = structuredClone(prof); if (colour) p.colors.hair = colour;
+          if (id) { if (!UI.hairTargets.has(p.head)) p.head = [...UI.hairTargets].find(h => parts.get(h)?.body === p.body) || p.head; p.hair = id === p.head ? null : id; }
+          wear(normalize(p));
+        },
+        undo: () => wear(first), keep: () => saveProfile(prof),
+      };
+    },
     ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, gesture: name => player?.body?.acts.start(name), sit: height => motion.sit(height),
     dispose() {
       if (D) closeW(true);
