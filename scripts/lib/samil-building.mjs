@@ -6,9 +6,48 @@
 // floor pitch and the pair of cornerstones under the entrance.
 // https://economychosun.com/site/data/html_dir/2021/06/14/2021061400018.html
 import {roofStairs} from './roof-stairs.mjs';
+import {splitPalette} from './split-palette.mjs';
 import {officeKit} from './teheran-office.mjs';
 import {shopfront} from './yeouido-facades.mjs';
 import {roofTerraces} from './roof-terraces.mjs';
+
+// The restoration retained the bronze colour of the original glazing.
+// https://jasanglass.com/story/view/42
+// The colour ramp, reflected skyline and occupied suites are estimates.
+function bronzeFacade(cell){
+  const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+  const tone=(a,k)=>a.map(v=>Math.min(255,Math.round(v*k)));
+  function noise(x,y){
+    let n=Math.imul(x+71,374761393)+Math.imul(y+19,668265263);
+    n=Math.imul(n^(n>>>13),1274126177);
+    return ((n^(n>>>16))>>>0)/4294967296;
+  }
+  cell('office',0,0,424,411,(u,v,i,j)=>{
+    const row=Math.floor(j/11),col=Math.floor(i/10),x=i%10,y=j%11;
+    const pane=noise(col,row),suite=noise(Math.floor((col+row%4)/5),row+31);
+    // Carry the same reflections across bays. A small offset at each
+    // gasket breaks the edges without sliding the light off its floor.
+    const a=u+.006*(pane-.5);
+    const edge=a<.16?.59:a<.22?.73:a<.38?.46:a<.56?.65:a<.79?.77:.55;
+    const light=Math.exp(-(((a-.68)/.18)**2))+.32*Math.exp(-(((a-.17)/.034)**2));
+    const sky=mix([107,91,78],[142,144,148],Math.max(0,.68-v));
+    let day=mix([44,36,33],sky,.23+.41*(1-v)+.27*light);
+    if(v>edge)day=mix(day,[35,32,31],.4+.13*noise(Math.floor(a*23),2));
+    day=tone(day,.88+.18*pane);
+    const lit=suite>.59 && pane>.075;
+    let night=lit?tone(suite>.83?[186,203,210]:[244,197,136],.65+.25*pane):[7,7,9];
+    // Partly drawn shades, individual ceiling fixtures and dark desks.
+    if(y<1+Math.floor(6*pane**5)){
+      day=mix(day,[183,170,150],.16);
+      night=tone(night,.39);
+    }
+    if(lit && y===2 && x>1 && x<8)night=tone(night,1.28);
+    if(y>=6 && x>=4 && pane<.51)night=tone(night,.42);
+    if(y>=8 || y===0)return [[50,43,40],[3,3,4]];
+    if(x===0 || x===9)return [tone(day,.54),tone(night,.13)];
+    return [day,night];
+  });
+}
 
 const ink=0x1c1c1f,web=0x272527,corten=0x453a37,lip=0x60524b;
 const frame=0x303135,steel=0x65666a,pewter=0xb3b2ab,brass=0xbea17a;
@@ -327,7 +366,7 @@ function entrance(k,w,coll,world,level){
 }
 
 export async function samilBuilding(site){
-  const k=officeKit({...site,blueGlass:true,joinLetters:true});
+  const k=officeKit({...site,blueGlass:true,joinLetters:true,encodeAtlas:splitPalette},bronzeFacade);
   const {x,z,ry,ground}=site,c=Math.cos(ry),s=Math.sin(ry);
   const world=([u,,v])=>[x+c*u+s*v,z+c*v-s*u];
   const base=ground(x,z),level=p=>ground(...world(p))-base;

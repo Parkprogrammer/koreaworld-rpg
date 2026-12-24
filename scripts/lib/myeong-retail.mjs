@@ -32,7 +32,7 @@ export function displayAtlas(width,height){
     const {x,y,w,h}=rects.get(name);
     return [[l,b],[l,t],[r,t],[r,b]].map(([u,v])=>[(x+2+u*(w-4))/stride,(y+2+v*(h-4))/height]);
   }
-  const png=()=>sharp(pixels,{raw:{width:stride,height,channels:3}})
+  const png=encode=>encode?encode(pixels,stride,height):sharp(pixels,{raw:{width:stride,height,channels:3}})
     .png({palette:true,colours:192,dither:0,compressionLevel:9}).toBuffer();
   return {cell,uv,png};
 }

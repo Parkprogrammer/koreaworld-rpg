@@ -75032,8 +75032,8 @@
     {
       "path": "models/heroes/samil-building.glb",
       "watermarkId": "models/heroes/samil-building.glb",
-      "sha256": "fa7c180658710383325dae5782b4c037b7e064798dacaf0cb3903de18f89d711",
-      "bytes": 402980,
+      "sha256": "71fb8ef7d76282aa649e32b2255d2a5719ccddd4777320b27a48f8946c1667d3",
+      "bytes": 398024,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
