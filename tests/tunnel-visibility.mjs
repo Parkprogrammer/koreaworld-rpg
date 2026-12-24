@@ -61,7 +61,7 @@ await self.onmessage({data:{type:'init',grid,overview:decodeTerrainOverview(read
   sm:new URL('../public/structs/road-structs.js',import.meta.url).href}});
 const ray=new Raycaster(), target=new Vector3(),eye=new Vector3(),dir=new Vector3();
 const sample=a=>{a[0]=heightAt(a[0],a[1]);a[1]=heightAt(a[2],a[3]);};
-for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
+for(const [x,z] of [[914.5,2405.7],[2043.1,2611.7],[451.6,10742.4]]) {
   const a=api.portals.find(p=>p.x===x && p.z===z);
   const tx=Math.floor(x/500), tz=Math.floor(z/500);
   self.onmessage({data:{type:'build',key:tx+','+tz,id:1,lod:'near',buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),
