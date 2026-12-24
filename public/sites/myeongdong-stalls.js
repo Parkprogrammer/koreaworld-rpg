@@ -70,18 +70,18 @@ export async function create(kit) {
   }
   const plate = new THREE.Mesh(handShape(foods[0]).geo, mat); plate.name = 'site-myeongdong-hand'; plate.visible = false; plate.frustumCulled = false; plate.castShadow = true;
 
-  // ---- steam, and the light the bulbs throw on the paving and into the air. Added light, so that it needs no order
+  // ---- steam, and the light the bulbs throw into the air and on the paving. Added light, so that it needs no order
   const STEAM = 40, AIR = STEAM + 4, blob = document.createElement('canvas'); blob.width = blob.height = 64;
   { const c = blob.getContext('2d'), d = c.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgb(255,255,255)'); d.addColorStop(.35, 'rgb(140,140,140)'); d.addColorStop(.7, 'rgb(34,34,34)'); d.addColorStop(1, 'rgb(0,0,0)'); c.fillStyle = d; c.fillRect(0, 0, 64, 64); }
   const airTex = new THREE.CanvasTexture(blob), airMat = new THREE.MeshBasicMaterial({ map: airTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), quad = new THREE.PlaneGeometry(1, 1);
-  const air = new THREE.InstancedMesh(quad, airMat, AIR + carts.length + stalls.length); air.name = 'site-myeongdong-air'; air.frustumCulled = false; air.renderOrder = 3;
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -PI / 2), V = new THREE.Vector3(), S = new THREE.Vector3(), ink = new THREE.Color(), up3 = new THREE.Vector3(0, 1, 0);
+  const air = new THREE.InstancedMesh(quad, airMat, AIR + stalls.length); air.name = 'site-myeongdong-air'; air.frustumCulled = false; air.renderOrder = 3;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), ink = new THREE.Color(), up3 = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < AIR; i++) { M.makeScale(0, 0, 0); air.setMatrixAt(i, M); air.setColorAt(i, ink.setRGB(0, 0, 0)); }
-  carts.forEach((q, i) => { // lies along the slope of the paving, which is .104 over the ground
-    const [x, , z] = place(q)(0, 0, 1.15), k = 1.9, V2 = new THREE.Vector3((kit.ground(x - k, z) - kit.ground(x + k, z)) / k / 2, 1, (kit.ground(x, z - k) - kit.ground(x, z + k)) / k / 2).normalize(), y = (kit.ground(x, z) + kit.ground(x - k, z) + kit.ground(x + k, z) + kit.ground(x, z - k) + kit.ground(x, z + k)) / 5;
-    air.setMatrixAt(AIR + i, M.compose(V.set(x, y + .135, z), Q.setFromUnitVectors(up3, V2).multiply(flat), S.set(4.6, 4.6, 1)));
-  });
-  stalls.forEach((q, i) => { const [x, y, z] = place(q)(0, 1.62, .1); air.setMatrixAt(AIR + carts.length + i, M.compose(V.set(x, y, z), Q.setFromAxisAngle(up3, q.yaw), S.set(3, 1.5, 1))); });
+  // On the paving the bulbs shine through the light map of the street. The model of the street has a glowing sheet for it (material 'Light on paving'),
+  //   which sinks into the uneven ground and ends in hard edges, so it is put away while this module is here.
+  let sheet = null; const bare = () => { if (!sheet?.parent) { sheet = null; g.scene.getObjectByName('lm-near-myeongdong-street')?.traverse(o => { if (o.material?.name === 'Light on paving') sheet = o; }); } if (sheet) sheet.visible = false; };
+  const spill = kit.spill(carts.map(q => { const [x, , z] = place(q)(0, 0, 1.15); return { x, y: kit.ground(x, z) + 2.4, z, k: 12, r: 8 }; }));
+  stalls.forEach((q, i) => { const [x, y, z] = place(q)(0, 1.62, .1); air.setMatrixAt(AIR + i, M.compose(V.set(x, y, z), Q.setFromAxisAngle(up3, q.yaw), S.set(3, 1.5, 1))); });
   kit.scene.add(mesh, plate, air);
 
   // ---- the sellers of the street come to these carts too: the list of open counters, with ours behind it
@@ -169,13 +169,13 @@ export async function create(kit) {
   }
   function lights(n) {
     glow = n; mat.emissiveIntensity = (open ? 1.15 : .0) * n; const a = open ? n : 0;
-    for (let i = 0; i < carts.length; i++) air.setColorAt(AIR + i, ink.setRGB(.34 * a, .19 * a, .075 * a)); for (let i = 0; i < stalls.length; i++) air.setColorAt(AIR + carts.length + i, ink.setRGB(.13 * a, .075 * a, .03 * a)); air.instanceColor.needsUpdate = true;
+    for (let i = 0; i < stalls.length; i++) air.setColorAt(AIR + i, ink.setRGB(.13 * a, .075 * a, .03 * a)); air.instanceColor.needsUpdate = true;
   }
   let sizzle = 0;
   function step(dt) {
     clock += dt; const px = st.pos.x, pz = st.pos.z;
     if ((slow -= dt) <= 0) {
-      slow = .5; const o = isOpen(), n = kit.night(); if (o !== open || !shut) { shut = 1; open = o; mesh.geometry.setDrawRange(o ? 0 : food, o ? base : all - food); glow = -1; } if (Math.abs(n - glow) > .02) lights(n); pick(); air.visible = open && carts.some(q => Math.hypot(q.x - px, q.z - pz) < 90);
+      slow = .5; bare(); const o = isOpen(), n = kit.night(); if (o !== open || !shut) { shut = 1; open = o; mesh.geometry.setDrawRange(o ? 0 : food, o ? base : all - food); glow = -1; } if (Math.abs(n - glow) > .02) lights(n); spill(o && n > .3); pick(); air.visible = open && carts.some(q => Math.hypot(q.x - px, q.z - pz) < 90);
       if (order && !order.called && clock >= order.due) { order.called = true; kit.sfx('chime'); kit.toast('{s} 나왔어요! 받으러 오세요.', { s: tr(order.q.sells.ko) }); }
       if ((hold || bag) && (st.mode !== 'walk' || G()?.loose?.held)) empty();
     }
@@ -215,7 +215,7 @@ export async function create(kit) {
     dispose() {
       removeEventListener('koop:act', heard); if (U.myeongdongStalls === both) U.myeongdongStalls = before; if (hold || bag) empty();
       if (order) { const won = order.won; order = null; g.quests?.().then(q => q?.addWon?.(won), () => {}); } // left without the food: the seller gives the money back
-      plate.removeFromParent(); for (const k in shapes) shapes[k]?.geo.dispose(); air.removeFromParent(); air.dispose(); quad.dispose(); airMat.dispose(); airTex.dispose(); s.dispose();
+      spill(false); if (sheet) sheet.visible = true; plate.removeFromParent(); for (const k in shapes) shapes[k]?.geo.dispose(); air.removeFromParent(); air.dispose(); quad.dispose(); airMat.dispose(); airTex.dispose(); s.dispose();
     },
   };
 }

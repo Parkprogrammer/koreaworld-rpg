@@ -11,9 +11,24 @@ export const SOUND_MS = 343;
 export const tyreLevel = (v, { wet = 0, big = false } = {}) => clamp((abs(v) / 13.9) ** 1.5 * (1 + .5 * clamp(wet)) * (big ? 1.35 : 1), 0, 2.4);
 const ENGINE = { car: .2, diesel: .5, moto: .45, ev: 0 };
 // 차 하나의 소리: 타이어, 엔진(전기차는 시속 20 km 아래 경고음), 재생 속도. throttle 0..1
-export function vehicleMix(kind, v, throttle = 0, wet = 0, big = kind === 'diesel') {
-  const s = abs(v), m = engineMix(kind, s, kind === 'diesel' ? 25 : kind === 'moto' ? 28 : 36, throttle);
+export function vehicleMix(kind, v, throttle = 0, wet = 0, big = kind === 'diesel', rpm) {
+  const s = abs(v), m = engineMix(kind, s, kind === 'diesel' ? 25 : kind === 'moto' ? 28 : 36, throttle, rpm);
   return { tyre: tyreLevel(s, { wet, big }), tyreRate: .78 + .3 * clamp(s / 20), engine: m.gain * (ENGINE[kind] ?? .2), avas: m.avas * .18, rate: m.rate };
+}
+// 거리의 차가 도는 회전수. 급하게 몰지 않는 자동변속은 일찍 올려 시속 50 km 에서 1500 rpm 안팎이다. 직접 모는 차의 기어(engineMix)를 그대로 쓰면 경주차처럼 들린다.
+// PER: 기어마다 1000 rpm 에서의 시속(km), 4기통 1분 30, 6기통 버스 1분 20 이 점화음. 스쿠터는 무단변속이라 밟으면 회전수가 먼저 오른다. 모두 추정
+const PER = { car: [8, 14, 21, 30, 39, 49], light: [7, 13, 20, 30, 40, 50], bus: [6, 10, 16, 24, 35, 52] };
+/** G: 차마다 지니는 { gear }. 점화음 높이 hz 와 회전수 0..1 */
+export function streetRev(kind, v, thr = 0, big = false, G = {}) {
+  const k = abs(v) * 3.6;
+  if (kind === 'moto') { const r = k < 1 ? 1600 + 1500 * thr : min(8000, 3000 + k * 52 + 2000 * thr); return { hz: r / 120, rpm: clamp(.12 + (r - 1600) / 7000 * .88) }; }
+  const per = PER[kind === 'car' ? 'car' : big ? 'bus' : 'light'], idle = kind === 'car' ? 750 : big ? 600 : 800, low = kind === 'car' ? 1250 + 750 * thr : 950 + 350 * thr;
+  let i = min(G.gear || 0, per.length - 1);
+  while (i < per.length - 1 && k / per[i + 1] * 1000 >= low) i++;
+  while (i > 0 && k / per[i] * 1000 < low * .78) i--;
+  G.gear = i;
+  const r = max(idle + (k > .5 || thr > .1 ? 450 * thr : 0), k / per[i] * 1000), top = kind === 'car' ? 6200 : 3000;
+  return { hz: r / (big && kind === 'diesel' ? 20 : 30), rpm: clamp(.12 + (r - idle) / (top - idle) * .88) };
 }
 // 도플러: 듣는 쪽으로 다가오는 속도(m/s, 멀어지면 음수)
 export const doppler = closing => clamp(SOUND_MS / (SOUND_MS - clamp(closing, -80, 80)), .8, 1.3);

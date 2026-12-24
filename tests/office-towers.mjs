@@ -1,4 +1,4 @@
-// Lotte Castle Gold is two stars with low shops between them. LS Yongsan Tower steps back towards its middle, SK Seorin stands on free columns, Hana Bank turns a round corner to its crossing. Fine near by, light from 170 m on.
+// Lotte Castle Gold is two stars with low shops between them. LS Yongsan Tower steps back towards its middle, SK Seorin stands on free columns, Gwanak Weverpolis keeps its street shops, Hana Bank turns a round corner to its crossing. Fine near by, light from 170 m on.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { decodeChunk } from '../src/chunk-format.js';
 import { isHiddenFootprint } from '../scripts/lib/carriageway-buildings.mjs';
 import { PLAN } from '../scripts/lib/hana-tower.mjs';
+import { FRONT, REAR, SHOP } from '../scripts/lib/gwanak-weverpolis.mjs';
 import { TOWERS, star } from '../scripts/lib/castle-gold.mjs';
 
 const read=p=>readFileSync('public/'+p), json=p=>JSON.parse(read(p));
@@ -42,11 +43,18 @@ assert.ok(PLAN.at(-7)[1]-slot[1]>1&&PLAN.at(-4)[1]-other[1]>1&&slot[0]-other[0]>
 assert.ok(isHiddenFootprint(lot('0_0',191).pts),'the corner of the crossing is open');
 assert.ok(!json('data/tower-names.json').some(r=>r[7]==='하나은행'&&Math.hypot(r[0]-hana.x,r[1]-hana.z)<60),'the model carries its own name');
 
+// Gwanak Weverpolis: two houses with a court between them. The mapped street shops stay under them, the old dressing is gone.
+const wever=tower('gwanak-weverpolis','관악위버폴리스','Gwanak Weverpolis'), local=(a,b)=>[a-wever.x,b-wever.z];
+assert.ok(wever.top(...local(-2204,9317))-wever.top(...local(-2168,9274))>2,'the front house is the taller one');
+assert.equal(wever.top(...local(-2187,9296)),0,'open court between the houses');
+for(const [index,ring] of [[367,FRONT],[368,REAR]]){const b=lot('-5_18',index); assert.ok(b.h>SHOP&&b.h<8&&b.pts.length===ring.length*2,'street shops under house '+index);}
+assert.ok(!json('data/apt-dong-numbers.json').some(r=>Math.hypot(r[0]-wever.x,r[1]-wever.z)<40),'no number of the old box is left in the air');
+
 for(const [t,tile,index] of [[hana,'0_0',189],[gold,'21_11',15],[ls,'-2_8',94],[sk,'0_-1',64]]) {
   const b=lot(tile,index); assert.ok(b.h<=10,'the old block is gone');
   for(let i=0;i<b.pts.length;i+=2)assert.ok(t.top(b.pts[i]-t.x,b.pts[i+1]-t.z)>b.h,'old wall outside the model');
 }
-for(const [id,near,plain] of [['hana-bank-hq',11500,3200],['lotte-castle-gold',14600,5500],['ls-yongsan-tower',16400,7500],['sk-seorin',9000,7900]]) {
+for(const [id,near,plain] of [['gwanak-weverpolis',18000,8200],['hana-bank-hq',11500,3200],['lotte-castle-gold',14600,5500],['ls-yongsan-tower',16400,7500],['sk-seorin',9000,7900]]) {
   const root=(await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(read(`models/heroes/${id}.glb`))).getRoot(), nodes=root.listNodes().filter(n=>n.getMesh());
   const total=nodes.map(n=>n.getMesh().listPrimitives()[0].getIndices().getCount()), kept=nodes.map((n,i)=>n.getExtras().standardCount??total[i]), sum=a=>a.reduce((x,y)=>x+y,0)/3;
   assert.equal(nodes.length,2); assert.ok(sum(total)>near*.8&&sum(total)<near&&sum(kept)<plain,`${id}: ${sum(total)} near, ${sum(kept)} far`);

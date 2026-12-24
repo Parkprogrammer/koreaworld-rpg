@@ -506,6 +506,16 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### Gwanak Weverpolis in Bongcheon / 봉천동 관악위버폴리스
+
+[The model](../scripts/lib/gwanak-weverpolis.mjs) `gwanak-weverpolis.glb` stands at the crossing of Seoul National University Station.
+Outlines: [101](https://www.openstreetmap.org/way/895452423) and [102](https://www.openstreetmap.org/way/895452422)
+(OpenStreetMap contributors, ODbL 1.0). Two street photographs guided the pillars, the striped cornice, the window columns,
+the blue frames and the terraces of the top storeys. The walls away from the crossing, the roofs and the storey heights are estimates.
+
+서울대입구역 사거리의 두 동입니다. 푸른 기둥 사이 유리 상가, 줄무늬 처마, 창 배열, 파란 틀과 꼭대기 테라스는 거리 사진 두 장을
+눈으로 대조했습니다. 사거리 반대쪽 벽과 옥상, 층 높이는 추정입니다.
+
 ### Egg Yellow in Bongcheon / 봉천동 에그옐로우
 
 [The facade builder](../scripts/gen-egg-yellow.mjs) fits `egg-yellow.glb` to the existing shop walls.

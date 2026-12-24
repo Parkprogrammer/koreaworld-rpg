@@ -1,5 +1,6 @@
 // Builds realistic people from the shared packs (scripts/people): citizens and the player's own avatar alike.
 // Nothing loads this module yet. It replaces today's characters once it can do everything they do.
+import { hoodOf, overHood } from './hood.js';
 import { createSwing } from './swing.js';
 import { createStore } from './pack.js';
 import { get } from './fetch.js';
@@ -73,14 +74,14 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     // skin and the small parts of the face share the body points
     await rest();
     const bn = normals(v, wholeSkin(body)); await rest(); const deep = hem ? sunk(v, bn, wholeSkin(body), pieces) : v; // skin shows more between light hair
-    const shade = shadeOf(body, hair ? [...pieces, hair] : pieces), scalp = hair?.a.scalp, thinly = 1 - .5 * Math.min(1, colour[1] * 5),
+    const shade = shadeOf(body, hair ? [...pieces, hair] : pieces), scalp = hair?.a.scalp, light = Math.min(1, colour[1] * 5), thinly = 1 - .4 * light,
       flat = t => normals(v, t.t.map(i => t.from[i]));
     await rest(); const part = n => ({ t: body.a[`${n}.t`], from: body.a[`${n}.from`], uv: body.a[`${n}.uv`] });
     const geometry = (p, n, index, v0 = v) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(pick(v0, p.from, 3), 3)); g.setAttribute('normal', attr(pick(n, p.from, 3), 3)); g.setAttribute('uv', attr(p.uv, 2)); g.setAttribute('skinIndex', attr(new Uint16Array(pick(body.a.joints, p.from, 4)), 4)); g.setAttribute('skinWeight', attr(pick(body.a.weights, p.from, 4), 4, true)); g.setIndex(index.length ? Array.from(index) : [...p.t]); return g; };
     await rest(); moves ||= createMoves(THREE, faces, body); const face = moves.face(body, v, { seed: look.seed, mood: look.mood }), live = face.uniforms;
     const jointY = n => list.find(b => b.name === n).bindP[1];
     const sk = part('skin'), gs = geometry(sk, bn, bareSkin(sk.t, sk.from, hem ? openBelow(pieces, body, hem) : pieces), deep); await rest(); const col = new Float32Array(sk.from.length * 3);
-    sk.from.forEach((b, i) => { col[i * 3] = scalp ? (scalp[b] || 0) * thinly : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
+    sk.from.forEach((b, i) => { col[i * 3] = scalp ? (scalp[b] || 0) * thinly : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b] + (1 - shade[b]) * .55 * light * (scalp?.[b] || 0); }); // light passes through white hair down to its roots
     gs.setAttribute('color', attr(col, 3)); gs.setAttribute('lid', attr(pick(body.a.lid, sk.from, 4), 4, true)); moves.tag(gs, sk.from);
     add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, makeup: look.makeup, nails: look.nails, sock: packSock(look.shoes?.sock, tights ? jointY('LowerLeg.L') + tights - body.a.joint[body.bones.indexOf('LowerLeg.L') * 3 + 1] : jointY('Foot.L') + SOCK), face: live }));
     await rest(); const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, size: look.irisSize, face: live }), { cast: false });
@@ -134,7 +135,8 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     if (hair) {
       const g = new THREE.BufferGeometry(), d = hair.a.depth; let to = moved;
       if (hair.sex !== s) { to = moved.slice(); hair.a.swapAt.forEach((b, i) => { for (let c = 0; c < 3; c++) to[b * 3 + c] += hair.a.swap[i * 3 + c]; }); } // grown on the other body
-      g.setAttribute('position', attr(follow(hair, to), 3)); await rest(); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); await rest(); g.setAttribute('strand', attr(withSway(unpack(hair.a.tangent), hair.a.sway), 4)); await rest(); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
+      const lies = follow(hair, to), neck = list.find(b => b.name === 'Neck').bindP; for (const o of worn) { const hood = hoodOf(o.p, o.position, neck); if (hood) overHood(lies, hood); }
+      g.setAttribute('position', attr(lies, 3)); await rest(); g.setAttribute('normal', attr(unpack(hair.a.normal), 3)); await rest(); g.setAttribute('strand', attr(withSway(unpack(hair.a.tangent), hair.a.sway), 4)); await rest(); g.setAttribute('uv', attr(hair.a.uv, 2)); g.setAttribute('color', attr(d, 3));
       g.setAttribute('skinIndex', attr(new Uint16Array(hair.a.joints), 4)); g.setAttribute('skinWeight', attr(hair.a.weights, 4, true)); g.setIndex(attr(hair.a.lod0, 1)); if (hair.a.shell0) g.ready = { whole: hair.whole, shells: [hair.a.shell0, hair.a.shell1] }; // light packs, for parts.js
       add('hair', g, mats.hair({ map: strand, colour, swing: sway })); const fine = new THREE.BufferGeometry(); for (const k in g.attributes) fine.setAttribute(k, g.attributes[k]); fine.setIndex(attr(hair.a.soft || hair.a.lod0, 1)); // tips and single hairs only
       add('hair-soft', fine, mats.hair({ map: strand, colour, soft: true, swing: sway }), { cast: false, order: 3 });

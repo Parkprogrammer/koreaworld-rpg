@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOTE, firing, bandGains, createEngineVoice } from '../public/sfx/engine-voice.js';
 import { engineMix } from '../public/sfx/sfx-core.js';
+import { electric } from '../public/traffic-ext/exhaust.js';
 import { createSfx } from '../public/sfx/sfx.js';
 
 const dir = 'public/sfx/engines/', table = JSON.parse(fs.readFileSync(dir + 'loops.json'));
@@ -47,7 +48,7 @@ fail = true; V = voice(); V.play('car', .2, 0, 1); await wait(); assert.equal(V.
 
 // sfx.js: 녹음이 오면 예전 고리는 조용해지고, 내리면 엔진이 멎는다
 {
-  fail = false; const node = () => ({ ...ctx.createGain(), start() {}, stop() {}, frequency: param(), Q: param(), playbackRate: param(), gain: { ...param(), setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} } });
+  fail = false; const full = () => ({ ...param(), setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }), node = () => ({ ...ctx.createGain(), start() {}, stop() {}, frequency: full(), Q: full(), playbackRate: full(), gain: full() });
   const C = { ...ctx, state: 'running', createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node, createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }), decodeAudioData: (a, ok) => ok({ duration: 2, sampleRate: 8000, getChannelData: () => new Float32Array(16000) }) };
   Object.defineProperty(C, 'currentTime', { get: () => t }); globalThis.__koopAC = C;
   const st = { mode: 'drive', onGround: true, walkPhase: 0, car: { speed: 9, drift: 0 } }, game = { st, velVec: { x: 0, z: 0 }, weather: { mode: 'clear', liveData: {} }, fleet: { isAircraft: false, motion: { thr: 1, shift: 0, rpm: .6, slide: 0, spin: 0 }, currentSpec: { id: 'sedan_mid', name: '', kind: 'car', maxSpeed: 36 } }, traffic: {} };
@@ -55,7 +56,14 @@ fail = true; V = voice(); V.play('car', .2, 0, 1); await wait(); assert.equal(V.
   S.set(true); const step = () => { t += 1 / 60; fr.shift()?.(); };
   step(); assert.ok(S.loops.engine_car.g.gain.value > 0); await wait(); step();
   assert.equal(S.loops.engine_car.g.gain.value, 0); assert.equal(S.engine.live.kind, 'car');
-  st.mode = 'walk'; step(); assert.equal(S.engine.live, null); S.set(false);
+  st.mode = 'walk'; step(); assert.equal(S.engine.live, null);
+  // 버스를 타면 그 버스의 속도로 고른 디젤 소리, 전기 버스면 엔진 소리가 없다
+  const bus = { active: true, isBus: true, kind: 'blueBus', slot: 0, motion: Float64Array.from([0, 10, 0, 0, 0, 0, 0, 1, 0]) }; for (bus.slot = 0; electric(bus); bus.slot++);
+  const ev = { ...bus }; for (ev.slot = 0; !electric(ev); ev.slot++); st.pos = { x: 0, y: 0, z: 0 };
+  const wait2 = async () => { for (let i = 0; i < 4; i++) { step(); await new Promise(r => setTimeout(r, 90)); } step(); };
+  game.traffic = { riding: { lineNo: '1' }, agents: [bus] }; await wait2(); assert.equal(S.engine.live?.kind, 'diesel'); assert.equal(S.loops.engine_diesel?.g.gain.value || 0, 0);
+  game.traffic.agents = [ev]; await wait2(); assert.equal(S.engine.live, null, 'an electric bus'); assert.equal(S.loops.engine_diesel?.g.gain.value || 0, 0);
+  S.set(false);
 }
 const m = engineMix('car', 10, 36, .4, .5); assert.equal(m.rpm, .5); assert.equal(m.throttle, .4);
 

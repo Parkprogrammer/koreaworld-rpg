@@ -23,10 +23,10 @@ assert.equal(msg.type,'ready',msg.message);
 
 const [tx,tz]=[-60,-60],S=manifest.chunkSize;
 const X=(tx+.5)*S,Z=(tz+.5)*S;
-const build=async side=>{
+const build=async (side,w=6)=>{
   const roads=[
     {c:1,w:20,flags:0,pts:[X-120,Z,X,Z,X+120,Z]},
-    {c:side,w:6,flags:0,pts:[X,Z,X,Z+60,X,Z+120]}];
+    {c:side,w,flags:0,pts:[X,Z,X,Z+60,X,Z+120]}];
   await self.onmessage({data:{type:'build',key:'t',lod:'near',buffer:encodeChunk(tx,tz,[],roads),nbBufs:[],demBuf:null}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
@@ -57,6 +57,12 @@ for(const s of [-1,1]) {
   assert.ok(half.length && half.every(p=>same(p.red,tone(1))),'corner asphalt has one tone');
   const along=Math.max(...half.map(p=>p.x*s))-3,up=Math.max(...half.map(p=>p.z))-10;
   assert.ok(up>along*.9,'corner reaches as far up the street ('+up.toFixed(1)+' m) as along the road ('+along.toFixed(1)+' m)');
+}
+// A lane for people on city ground is paved whatever its width. Narrow
+// ones were drawn as brown asphalt and lay as a patch on the paved street.
+for(const w of [3.4,5]) {
+  const lane=shape(await build(6,w)).filter(p=>p.z>30 && Math.abs(Math.abs(p.x)-w/2)<.05);
+  assert.ok(lane.length && lane.every(p=>p.code===1),'a '+w+' m wide lane for people is paved');
 }
 console.log('street-mouth-tone: ok');
 // The zebra of a side street reaches out to the rounded kerb. Where houses stand right at the street it has no pavement
