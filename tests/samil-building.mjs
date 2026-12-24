@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
+import {PNG} from 'pngjs';
+import {parseGlbBuffer} from '../scripts/lib/glb-watermark.mjs';
 import {Vector3} from 'three';
 import {heightAt} from '../scripts/bake-props.mjs';
 import {decodeChunk,decodeHLOD} from '../src/chunk-format.js';
@@ -36,6 +38,29 @@ assert.deepEqual(entries.map(e=>[e.id,e.name]),[[id,'31빌딩']]);
 const names=JSON.parse(read('i18n/en.json'));
 assert.deepEqual(Object.keys(names).filter(k=>names[k]==='Samil Building'),['31빌딩']);
 assert.ok(gzipSync(read('models/heroes/'+id+'.glb')).length<196*1024);
+
+// Sample the GLB as shipped. The bronze office glass, cool street lobby
+// and warm upper-storey lights have independent colour ranges.
+{
+  const {json,bin}=parseGlbBuffer(read('models/heroes/'+id+'.glb'));
+  const view=json.bufferViews[json.images[0].bufferView];
+  const {data,width,height}=PNG.sync.read(bin.subarray(view.byteOffset,view.byteOffset+view.byteLength));
+  assert.deepEqual([width,height],[1024,512]);
+  function sample(x0,y0,w,h){
+    let red=0,green=0,blue=0,lit=0;
+    for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){
+      const i=(y*width+x)*4;
+      red+=data[i];green+=data[i+1];blue+=data[i+2];
+      if(data[i]+data[i+1]+data[i+2]>280)lit++;
+    }
+    return {red,green,blue,on:lit/(w*h)};
+  }
+  const day=sample(2,13,420,319),night=sample(514,13,420,319);
+  const lobby=sample(2,414,372,96);
+  assert.ok(day.red>day.green && day.green>day.blue);
+  assert.ok(lobby.blue>lobby.red);
+  assert.ok(night.on>.08 && night.on<.36 && night.red>night.blue);
+}
 
 const shops=[
   ['탭샵바청계천삼일빌딩',7,2.7,2.4,1,0],
