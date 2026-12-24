@@ -892,8 +892,8 @@ $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleStri
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
 streamer.sharpenGround(renderer);
 // 첫 1분의 파일을 눈에 띄는 순서로 받는다 (번들 밖). later: 앞 파일이 다 오거나 max ms가 지나면 시작한다
-const firstFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
-const later = (step, max, f) => () => firstFiles.then(m => m?.when(step, max)).then(f);
+const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
+const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
 setTimeout(() => {

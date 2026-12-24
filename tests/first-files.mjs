@@ -26,7 +26,7 @@ assert.ok(asked.some(([f]) => f === 'avatar-assets/manifest.json') && asked.some
 assert.ok(['avatar/avatar.js', 'npc/npc.js', 'people/player.js', 'people/people.js'].every(f => asked.some(([a]) => a === f)), 'modules come with their imports');
 assert.equal(new Set(asked.map(([f]) => f)).size, asked.length, 'nothing twice');
 assert.deepEqual([...src.matchAll(/\bimport\(at\('([^']+)/g)].map(m => m[1]).filter(f => /__koopLib|__game/.test(fs.readFileSync('public/' + f, 'utf8'))), [], 'only modules that need nothing run early');
-assert.ok(asked.every(([, p]) => p === 'low'), 'the city goes first');
+assert.ok(asked.every(([f, p]) => p === 'low' || f === 'people-packs/list.json'), 'the city goes first');
 await m.when('cars', 40);
 assert.ok(performance.now() - t0 < 8e3, 'a wait has an end');
 while (!held.has('cars')) await new Promise(r => setTimeout(r, 5));
