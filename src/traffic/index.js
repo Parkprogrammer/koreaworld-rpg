@@ -1652,7 +1652,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const k = BS?.on ? BS.find(a, a.edge) : krSame(a.edge, a);
     a.krt = k ?? (BS?.on ? -1 : krPick(a.edge, a)); // -1: 이 둘레의 노선이 아니다. 안 보일 때 거둔다
     const route = krR[a.krt];
-    a.kri = route?.seq?.indexOf(a.edge) ?? -1;
+    if (!BS?.on || k == null) a.kri = route?.seq?.indexOf(a.edge) ?? -1;
     if (a !== ridingAgent || !a.kro) return;
     if (a.kri >= 0 && (k != null || a.kro.seq?.[0]?.dead)) a.kro = route;
     else a.kri = a.kro.seq?.indexOf(a.edge) ?? -1;
@@ -1719,7 +1719,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.isBus && BS?.on) { const nx = BS.back(ag, cur); if (nx && (!ok || ok(nx))) return nx; }
     // the ridden bus on the route it boarded (kept through a re-plan, see regionalBuses), back on the planned routes once one with its label covers cur
     if (ag.isBus && ag.kro && ag === ridingAgent) {
-      const k = BS?.on ? BS.find(ag, cur) : krSame(cur, ag);
+      const k = BS?.on ? null : krSame(cur, ag);
+      if (BS?.on) ag.kro = krR[ag.krt] || ag.kro;
       if (k != null && krR[k] !== ag.kro && krR[k].seq?.includes(cur)) { ag.kro = krR[k]; ag.krt = k; ag.kri = -1; }
       const planned = routeSuccessor(ag.kro, ag, cur, ok);
       if (planned) return planned;

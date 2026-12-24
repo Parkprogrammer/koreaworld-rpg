@@ -32,7 +32,7 @@ export function bakeRegion(region) {
         parts.get(t).at(-1).push(t.at.get(k)); last = t;
       });
       const est = (r.est || []).reduce((a, k) => a | EST[k], 0);
-      for (const [t, p] of parts) t.r.push([slug + ':' + r.id, clean(r.no), KINDS.indexOf(r.kind), clean(r.from), clean(r.to), r.turn | 0, est, day(r.wd), day(r.sat), day(r.sun), p]);
+      for (const [t, p] of parts) t.r.push([slug + ':' + r.id, clean(r.no), KINDS.indexOf(r.kind), r.from === '기점' ? L[1].name : clean(r.from), clean(r.to), r.turn | 0, est, day(r.wd), day(r.sat), day(r.sun), p]);
     }
   }
   return new Map([...[...T].map(([k, t]) => [`t_${k}.json`, JSON.stringify({ s: t.s, r: t.r })]), ['index.json', JSON.stringify([...T.keys()].sort())]]);

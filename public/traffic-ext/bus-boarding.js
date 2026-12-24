@@ -100,7 +100,8 @@ export function createBusBoarding(c) {
   }
   function trees(e) {
     const out = [];
-    if (e.nbs) for (const k of Object.keys(e.nbs)) if (c.routes()[+k]?.stop?.has(e) ?? true) out.push([+k, upstreamRoute(c.routes()[+k], e)]);
+    const goes = r => !r?.stop || r.stop.has(e) && (!r.end || r.stop.get(e) !== r.calls.at(-1)); // 실제 노선: 여기 서고, 여기가 끝이 아닌 버스만
+    if (e.nbs) for (const k of Object.keys(e.nbs)) if (goes(c.routes()[+k])) out.push([+k, upstreamRoute(c.routes()[+k], e)]);
     else if (!e.kr) out.push([-1, upstream(e, nearEdges(P.x, P.z, 4).filter(a => !a.kr), c.banned)]);
     return out;
   }

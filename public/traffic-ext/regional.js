@@ -197,10 +197,11 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // the midpoint of its endpoints. Keep the original cell and edge order
 // for equally close stops on overlapping carriageways.
 // e1: only edges below this id. st.tx, st.tz: the way the road runs at the stop, when known (a stop between two carriageways, or on a
-// two-way street, belongs to the edge going that way).
-export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity) {
+// two-way street, belongs to the edge going that way). extra(e): metres added to the distance of a road less likely to carry buses,
+// Infinity for one no bus can use.
+export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
-  let be, bd = 400, bs;
+  let be, bd = extra ? Infinity : 400, bs;
   for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
     const ids = edgeBuckets.get(cellKey(u,v));
     if (!ids) continue;
@@ -217,8 +218,10 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity) {
         if (e1 < Infinity && dx*st.tx + dz*st.tz < 0) continue;
         if ((z-P[j+1])*dx <= (x-P[j])*dz) continue;
         const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
-        if (p[3]<bd && p[3]<radius*radius) {
-          bd = p[3]; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
+        if (!(p[3]<radius*radius)) continue;
+        const far = extra ? (Msqrt(p[3]) + extra(e))**2 : p[3];
+        if (far<bd) {
+          bd = far; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
         }
       }
     }
