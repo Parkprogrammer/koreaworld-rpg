@@ -145,7 +145,7 @@ const NORTH=rect(0,0,11.6,38.5), WING=rect(-4.1,38.5,12.1,66.6), TOWER=rect(-2.6
 export function place(heightAt) {
   const [x,z]=world([5,36]).map(fix), g=heightAt(x,z), at=pts=>pts.map(p=>world(p).map(fix));
   return {
-    id:'arko-art-center',name:'아르코미술관',english:'Arko Art Center',gu:'종로구',x,z,h:21,r:42,
+    id:'arko-art-center',near:700,name:'아르코미술관',english:'Arko Art Center',gu:'종로구',x,z,h:21,r:42,
     base:fix(35.6-g),tile:'4_-4',rough:true,world,
     parcels:[{index:113,was:7.8,h:6.5,tint:[118,78,66],at:[2226.74,-1554.71],
       key:'a309de4acfeff2dca7a2f32c9031e21ba0665c43cfbc6b6ba9e5ce7ad538d7ed',pts:at(rect(2,42,10,63))}],

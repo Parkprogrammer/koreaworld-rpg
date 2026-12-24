@@ -105,4 +105,23 @@ assert.equal(I.shop('커피티쳐'), 'Coffee Teacher');
 assert.equal(I.shop('퍼틴코리아'), 'Fourteen Korea');
 // The Korean original in brackets is kept as it is, its exit number too.
 assert.equal(I.tr('Yeoksam Tax Office (강남역1번출구.역삼세무서)'), 'Yeoksam Tax Office (강남역1번출구.역삼세무서)');
+// 뜻 있는 낱말과 글자가 같은 땅 이름은 뜻으로 읽지 않는다 (신정역 "New Year's Day Station", 남성역 'Male Station', 화성시 'Mars-si')
+const { romanizeKo } = await import('../src/road-name-roman.js');
+for (const [k, v] of Object.entries({ 신정: 'Sinjeong', 남성: 'Namseong', 토성: 'Toseong', 대화: 'Daehwa', 국수: 'Guksu', 보정: 'Bojeong', 도심: 'Dosim', 구성: 'Guseong', 별내: 'Byeollae', 학여울: 'Hangnyeoul', 센트럴파크: 'Central Park', 인천대공원: 'Incheon Grand Park' })) {
+  assert.equal(I.place(k + '역'), v + ' Station');
+  assert.equal(I.tr(k + '역 120m'), v + ' Stn. 120m');
+}
+assert.equal(I.place('학동,증심사입구역'), 'Hakdong, Jeungsimsa Entrance Station');
+assert.equal(I.tr('신정'), "New Year's Day"); // 역이 아닌 자리의 낱말 뜻은 그대로
+// 전국 시, 군, 구와 읍, 면, 동: 줄기가 도로명과 같은 로마자여야 한다. 사전에 통째로 있는 이름과 번호 동은 뺀다
+const adm = new Set(), flat = x => x.toLowerCase().replace(/[^a-z]/g, '');
+for (const r of J('public/data/kr-dong-points.json').names) { const [, b, c] = r.split('|'); for (const x of b.split(' ')) adm.add(x); adm.add(c); }
+const off = [...adm].filter(k => k !== '신관동' && /^[가-힣]{2,}[시군구읍면동]$/.test(k) && !dict[k] && !flat(I.place(k)).startsWith(flat(romanizeKo(k.slice(0, -1)))));
+assert.ok(adm.size > 2500);
+assert.deepEqual(off.map(k => k + ' => ' + I.place(k)), [], 'administrative names read as words');
+assert.equal(I.place('공주시 신관동'), 'Gongju-si Singwan-dong');
+assert.equal(I.place('순천시'), 'Suncheon-si');
+assert.equal(I.place('화성'), 'Hwaseong');
+assert.equal(I.place('순천역'), 'Suncheon Station');
+assert.equal(I.place('신관동'), I.place('신관동', 'Building')); // 시 이름 없이 혼자면 건물 한 동
 console.log('[PASS] i18n r16 names: SK Leaders View, Kim’s, Lucky, Teacher, Fourteen');
