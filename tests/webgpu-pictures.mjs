@@ -1,7 +1,9 @@
 // Textures that show one image share one picture on the graphics card. Runs without a browser.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DataTexture, SRGBColorSpace } from 'three';
 import { sharePictures } from '../src/webgpu/pictures.js';
+import { webgpuPlugin } from '../scripts/vite-webgpu.mjs';
 
 const log = [], known = new Map();
 const backend = {
@@ -36,4 +38,10 @@ assert.equal(took(() => draw(a))[1], 'create upload mips');
 const target = new DataTexture(null, 2, 2); target.isRenderTargetTexture = true;
 const twin = target.clone(); twin.isRenderTargetTexture = true;
 assert.notEqual(draw(target), draw(twin));
+// The store can only be made once the graphics card is open. A slow card and quick files once left every tile to itself.
+{
+  const file = new URL('../src/main.js', import.meta.url).pathname, main = webgpuPlugin().transform(fs.readFileSync(file, 'utf8'), file).code;
+  const wait = main.indexOf('    rendererReady(),\n'), made = main.indexOf('streamer = createChunkStreamer(');
+  assert.ok(wait > 0 && made > wait, 'the city is made before the graphics card is open');
+}
 console.log('webgpu pictures: ok');
