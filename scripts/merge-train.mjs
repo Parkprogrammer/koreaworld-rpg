@@ -156,7 +156,7 @@ function changes(from, to) {
 export function missing(ours, theirs) {
   const { rerun, tests, phases, build } = overlap(ours, theirs);
   if (rerun.length) return null;
-  return { done: !tests.length && !phases.length && !build, tests, phases };
+  return { done: !tests.length && !phases.length && !build, tests, phases, build };
 }
 
 function join(base, head, message) {
@@ -421,9 +421,9 @@ async function dispatch(workflow, branch, commit, aboard, lost = () => false) {
 const doomed = t => !!(t.failed || t.over && !t.over.landed);
 
 // Check one combined result. The commit has one parent, main or the group ahead, so the plan sees the files of every PR aboard.
-// `only` limits it to the checks that a pass on an earlier main does not cover. The build and boot always run.
+// `only` limits it to the checks that a pass on an earlier main does not cover. The build always runs, the boot only when something that is shipped can differ.
 async function check(lane, { base, tip, aboard, only, lead }) {
-  const message = 'Merge train check' + (only ? '\n\nOnly: ' + JSON.stringify({ phases: only.phases, tests: only.tests }) : '');
+  const message = 'Merge train check' + (only ? '\n\nOnly: ' + JSON.stringify({ phases: only.phases, tests: only.tests, build: only.build }) : '');
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
   const run = await dispatch('checks.yml', 'merge-train/' + lane, commit, aboard, () => lead && doomed(lead));
   return { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', gone: run.gone, url: run.html_url, id: run.id };

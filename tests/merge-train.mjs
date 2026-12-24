@@ -260,6 +260,17 @@ assert.ok(both.phases.includes('flight') && less.flight);
 assert.ok(less.selected.size < all.selected.size && [...less.selected.keys()].every(n => both.tests.includes(n)));
 assert.ok(all.ui && !less.ui && !splitChecks(less).includes('ui'));
 assert.equal(narrow(all, 'Merge train check'), all);
+{ // A workflow and a test change on main (PR 1284) made two passed groups build and boot again.
+  const inert = side('.github/workflows/full.yml', 'scripts/nightly-issue.mjs', 'tests/nightly-issue.mjs');
+  const group = side('src/streamer.js', 'vite.config.js', 'scripts/ci-tests.mjs'), rest = missing(group, inert);
+  assert.deepEqual([rest.done, rest.build, rest.tests, rest.phases], [false, false, ['ci-tests.mjs', 'merge-train.mjs'], []]);
+  assert.equal(missing(side('src/streamer.js', 'vite.config.js'), side('scripts/nightly-issue.mjs')).done, true);
+  for (const [a, b] of [['vite.config.js', 'src/streamer.js'], ['public/npc/npc.js', 'scripts/pack-chunks-v2.mjs'], ['vite.config.js', 'scripts/shaders.mjs']])
+    for (const [x, y] of [[a, b], [b, a]]) assert.equal(missing(side(x), side(y)).build, true, x + ' and ' + y);
+  const only = o => narrow(group.checks, 'Merge train check\n\nOnly: ' + JSON.stringify(o));
+  assert.equal(only({ phases: [], tests: [], build: false }).testsOnly, true);
+  assert.ok(!only({ phases: [], tests: [], build: true }).testsOnly && !only({ phases: [], tests: [] }).testsOnly);
+}
 
 // Real git objects: order, parents, and conflicts with main or with another PR.
 const dir = mkdtempSync(join(tmpdir(), 'koop-train-')), start = process.cwd();
