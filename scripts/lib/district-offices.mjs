@@ -8,11 +8,11 @@ import { hash, pack } from './namsan-hotels.mjs';
 import { kit, mix, pair, width } from './severance-towers.mjs';
 
 const {floor,round,min,max,hypot,cos,sin,PI}=Math;
-const each=(strip,q,fn)=>q.forEach((p,i)=>fn(strip(p,q[(i+1)%q.length]),i));
-const granite=tone=>(i,j)=>tone.map(c=>c*(i%20===0||j%16===0?.88:.97+.05*hash(floor(i/20),floor(j/16)+3)));
+export const each=(strip,q,fn)=>q.forEach((p,i)=>fn(strip(p,q[(i+1)%q.length]),i));
+export const granite=tone=>(i,j)=>tone.map(c=>c*(i%20===0||j%16===0?.88:.97+.05*hash(floor(i/20),floor(j/16)+3)));
 
 // Parts both offices share: stone, glass hall, roof and flat topped boxes.
-function parts(k,tone) {
+export function parts(k,tone) {
   const {cell,uv,strip,roof,tiled}=k, stone=granite(tone);
   cell('stone',0,0,124,52,(u,v,i,j)=>pair(stone(i,j),[4,4,4]));
   cell('roof',0,56,80,48,(u,v,i,j)=>pair(mix([158,160,156],[182,182,176],hash(i>>2,j>>2)),[4,4,4]));
