@@ -13,6 +13,9 @@ for (const [key, rows] of Object.entries(table)) {
 }
 // Building index of each entry: the running sum of the steps, less one.
 const holds = (key, index) => { let i = -1; return table[key].some(v => (i += v) === index); };
+// The Jamsil offices retain their street-facing shops below the GLBs.
+// Both need the class 7 footpath search even after a full rebuild.
+assert.ok(holds('21,11', 6) && holds('21,11', 24), 'SDS West and Tower 730 footpath shops');
 // The old factory in Seongsu whose shops stand on the street face, half a metre outside the outline.
 assert.ok(holds('13,5', 251));
 // An academy near Gangnam station (registered as a school) and a mixed tower with ten shops.
