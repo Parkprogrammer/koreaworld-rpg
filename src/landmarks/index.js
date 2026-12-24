@@ -796,14 +796,25 @@ const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
 function buildFarSilhouette(id, mat) {
   const A = new LandmarkAssembler();
   const shapes = LM.farShapes[id];
-  if (shapes) {
+  // gen_a62_jongno_tower.py uses three cores and a hollow upper floor.
+  // Work in the same local axes as the near mesh, with the catalog palette.
+  if (id === 'jongno-tower' && shapes?.length === 4) {
+    const ry = shapes[0][7], { box, V } = localFrame(A, ry);
+    A.frustum('glass', ...V(0, -4, .45), 28.8, 18.5, 28.8, 15.3, 91.5, 12, ry, shapes[0][8]);
+    for (const [x, z] of [[-29.3, 2.54], [29.54, 4.42], [.64, -15.22]])
+      box('glass', x, -4, z, 8.5, 137, 7.6, shapes[1][8]);
+    A.ringShell('glass', 0, 122, 0, 13.4, 32.4, 13.4, 32.4, 11.5, 12, .635, ry, shapes[3][8]);
+  } else if (shapes) {
     // A positive wall tag measures V down from the eaves, a negative tag up from
     // the foot of a multi-part building so the courses meet at the seams.
     // Reserve negative U bands 64 units apart in the existing UV buffer.
     const walls = LM.skyline?.walls[id], { uv, nor } = A.b.glass;
+    const overTracks = id === 'seoul-station' || id === 'wangsimni-station';
     let i = 0;
     for (const [op, ...args] of shapes) {
       const start = uv.length, finish = walls?.[i++];
+      // Only the slabs above the tracks need a downward face.
+      if (overTracks && op === 'b' && (args[1] === 9 || args[1] === 9.1 || args[1] === 8.6)) args[10] = true;
       A[FAR_OP[op]]('glass', ...args);
       if (!finish) continue;
       for (let j = start; j < uv.length; j += 6) {
