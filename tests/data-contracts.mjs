@@ -136,6 +136,7 @@ const consumers = {
   'landmark-tree-clear.json': ['src/worker-init-data.js'],
   'landmarks-meta.json': ['src/landmarks/index.js'],
   'npc/seoul-citizens.json': ['public/npc/npc.js'],
+  'npc/korea-capacity.json': ['public/npc/npc.js'],
   'npc/routines.json': ['public/npc/npc.js'],
   'npc/templates.json': ['public/npc/npc.js'],
   'phone.json': ['public/phone/phone.js'],

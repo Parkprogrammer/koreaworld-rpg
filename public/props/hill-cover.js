@@ -12,6 +12,24 @@ export const STEP = 5, CL = 36, SLOPE0 = 0.3, PATH_CLR = 0.8, R_HI = 380, R_LO =
 export const MAX = [10000, 4000, 14000, 5000, 1200];
 // 덮개별 [덤불, 바위 바탕, 풀 포기] 밀도(STEP 칸 하나에 나올 확률, 무리 잡음,기울기 곱하기 전)
 export const DENS = { 1: [0.55, 0.03, 0.35], 2: [0.08, 0.02, 0.55], 6: [0.05, 0.22, 0.15], 12: [0.06, 0.12, 0.3] };
+// Stone forecourts at N Seoul Tower, OSM ways 1214950315 and 1214950319
+// (ODbL). Local x,z in metres from the game anchor at 37.5512,126.9882.
+// The Blender generator shares these rings and checks the projected origin.
+export const NAMSAN_PAVING = {
+  x:900.021, z:1697.535,
+  east: [[33.6,-13.6], [34.1,-11], [37.6,9.3], [58.6,4.1],
+               [58.3,3.3], [55,-10.4], [53.2,-18.3]],
+  north: [
+    [-41.6,-69.5], [-40.4,-67], [-41.8,-63.1], [-44.5,-61], [-50.5,-59.3],
+    [-57.8,-56.3], [-57.1,-50.4], [-54.7,-44.1], [-49.4,-42.6], [-43.9,-44.1],
+    [-33.6,-45.4], [-28.5,-44.7], [-25.2,-34.1], [-21.4,-35.1], [7.5,-42.8],
+    [13.6,-44.4], [9.3,-45.3], [7,-48.3], [7.3,-52.6], [10.4,-54.8], [36,-59.8],
+    [38.2,-61.7], [41.3,-64.5], [41.8,-67.3], [51.6,-65.1], [54.5,-65.6],
+    [56.6,-68.4], [56.8,-73.2], [55.6,-76.6], [51.9,-79.5], [47,-80.3],
+    [47.6,-84.2], [46.9,-84.4], [40,-85.7], [41.1,-90.5], [1.3,-95.3],
+    [-3.3,-94.1], [-17.9,-79.8], [-37.4,-73.3],
+  ],
+};
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, floor: Mfloor, PI } = Math;
@@ -335,6 +353,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     const inB = (x, z) => bAt(x, z).some(q => isBldg(q) && pip(x, z, q.pts));
     // Modelled campuses bring their own paths and planting, unknown to rd().
     const mine = campuses.filter(p => { for (let i = 0, a = 1e9, b = -1e9, c = 1e9, d = -1e9; ; i += 2) { if (i >= p.length) return a < X0 + C0 && b > X0 && c < Z0 + C0 && d > Z0; a = Mmin(a, p[i]); b = Mmax(b, p[i]); c = Mmin(c, p[i + 1]); d = Mmax(d, p[i + 1]); } });
+    // Both rings fit inside a single terrain tile. Use the same exclusion
+    // as campus paths for base plants and all their offset shoots.
+    const yard = NAMSAN_PAVING;
+    if (seoul && tx === Mfloor(yard.x / C0) && tz === Mfloor(yard.z / C0)) {
+      for (const ring of [yard.east, yard.north])
+        mine.push(ring.flatMap(([x,z]) => [yard.x+x, yard.z+z]));
+    }
     // A landmark's mown or paved ground (landmark-tree-clear.json) grows grass at most, in Seoul, where most of it is paved, nothing.
     const open = clear.filter(c => c[0] > X0 - c[2] && c[0] < X0 + C0 + c[2] && c[1] > Z0 - c[2] && c[1] < Z0 + C0 + c[2]);
     const inCampus = (x, z) => mine.some(p => pip(x, z, p));
