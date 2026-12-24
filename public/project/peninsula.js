@@ -1,12 +1,82 @@
 // Peninsula figures. The snapshot comes from scripts/project-peninsula.mjs.
 (() => {
   'use strict';
-  // This section is in English on both versions of the page. Search also accepts Korean names.
   const lang = document.documentElement.lang;
   const $ = selector => document.querySelector(selector);
   const box = $('#kr');
   const BLUE = '#204fbc', RUST = '#c94a29', INK = '#102345';
-  const side = s => s[6] ? 'North' : 'South';
+  const ko = lang === 'ko';
+  const words = {
+    'The map data could not load.': '지도 자료를 불러오지 못했습니다.',
+    'Try again': '다시 시도',
+    'Map of landmarks and buildings across the Korean peninsula': '한반도 랜드마크와 건물 분포도',
+    'Zoom in': '확대',
+    'Zoom out': '축소',
+    'Building grid size': '건물 밀도 격자 크기',
+    'Area': '지역',
+    'Show all types': '모든 유형 보기',
+    'Ryugyong, Bulguksa': '류경호텔, 불국사',
+    'Previous match': '이전 검색 결과',
+    'Next match': '다음 검색 결과',
+    'Landmark heights by latitude, press Enter to show the site on the map': '위도별 랜드마크 높이입니다. Enter를 누르면 지도에 표시됩니다.',
+    'Distance to the nearest landmark': '가장 가까운 랜드마크까지의 거리',
+    'Share of buildings by distance to the nearest landmark': '가장 가까운 랜드마크까지 거리별 건물 비율',
+    'North': '북한',
+    'South': '남한',
+    'Heritage and worship': '문화유산과 종교',
+    'Transport': '교통',
+    'Civic, campus, hospital': '공공시설, 학교, 병원',
+    'Culture, sport, monuments': '문화, 체육, 기념물',
+    'Nature and leisure': '자연과 여가',
+    'Towers, homes, shops': '고층 건물, 주거, 상업',
+    'Peninsula': '한반도',
+    'Seoul': '서울',
+    'Pyongyang': '평양',
+    'Busan': '부산',
+    'Daegu': '대구',
+    'Daejeon': '대전',
+    'Gwangju': '광주',
+    'Jeju': '제주',
+    'Kaesong': '개성',
+    'Hamhung': '함흥',
+    'Sinuiju': '신의주',
+    'Rason': '라선',
+    'Gangneung': '강릉',
+    'Gwanghwamun': '광화문',
+    'Namsan': '남산',
+    'Jamsil': '잠실',
+    'Yeouido': '여의도',
+    'Gimpo Airport': '김포공항',
+    'Gangnam': '강남',
+    'Ryugyong Hotel': '류경호텔',
+    'Pyongyang Station': '평양역',
+    'Rungra Island': '릉라도',
+    'Mangyongdae': '만경대',
+    'Busan Tower': '부산타워',
+    'Haeundae': '해운대',
+    'Gimhae Airport': '김해공항',
+    'Busan City Hall': '부산시청',
+    'Lotte World Tower': '롯데월드타워',
+    'Haeundae LCT': '해운대 엘시티',
+    '100 m grid': '100 m 격자',
+    '2 km grid': '2 km 격자',
+    'model height': '모델 높이',
+    'Select a dot or type a name.': '점을 선택하거나 이름을 입력하세요.',
+    'No matching landmark.': '일치하는 랜드마크가 없습니다.',
+    'No match in this type. Select the type again to clear the filter.': '선택한 유형에서 찾을 수 없습니다. 유형을 다시 누르면 전체에서 검색합니다.',
+    'Select a line to find the site on the map.': '선을 선택해 지도에서 위치를 확인하세요.',
+    'The map data could not load. Please refresh the page.': '지도 자료를 불러오지 못했습니다. 페이지를 새로고침하세요.',
+  };
+  const text = key => ko && Object.hasOwn(words, key) ? words[key] : key;
+  const siteName = s => s[ko ? 0 : 1];
+  const heightLabel = s => text('model height') + ' ' + metres(s);
+  if (ko) {
+    for (const attr of ['aria-label','placeholder','title']) {
+      for (const el of box.querySelectorAll('['+attr+']')) el.setAttribute(attr,text(el.getAttribute(attr)));
+    }
+    $('#kr-grid').value = text('2 km grid');
+  }
+  const side = s => text(s[6] ? 'North' : 'South');
   const typeNames = {
     heritage: 'Heritage and worship', transport: 'Transport',
     civic: 'Civic, campus, hospital', culture: 'Culture, sport, monuments',
@@ -28,7 +98,7 @@
   function map(data) {
     const canvas = $('#kr-canvas'), tip = $('#kr-tip'), find = $('#kr-find'), go = $('#kr-go');
     const [lat0, lon0, kx, kz] = data.origin, { x0, z0, step, rows } = data.grid;
-    const name = s => s[1];
+    const name = siteName;
     const pts = data.sites.map(s => ({ s, x: (s[3] - lon0) * kx, z: (lat0 - s[2]) * kz, keys: [normalize(s[0]), normalize(s[1])] }));
     // Keep the pin at the model centre. The photo links start at a nearby
     // viewpoint, so use those three approaches when entering the game.
@@ -68,7 +138,7 @@
         // current registry has the same order or size as the last atlas bake.
         const i = atlas.sites.indexOf(s[lang === 'ko' ? 0 : 1]);
         const cols = w / 60;
-        if (i < 0 || frequencies.get(name(s)) !== 1 || !Number.isInteger(cols) || h !== Math.ceil(atlas.sites.length/cols)*60) return;
+        if (i < 0 || frequencies.get(s[1]) !== 1 || !Number.isInteger(cols) || h !== Math.ceil(atlas.sites.length/cols)*60) return;
         x = i%cols*60;
         y = Math.floor(i/cols)*60;
         w = h = 60;
@@ -83,8 +153,9 @@
     }
     const params = new URLSearchParams(location.search);
     const frequencies = new Map();
-    for (const p of pts) frequencies.set(name(p.s), (frequencies.get(name(p.s)) || 0)+1);
-    const reference = s => frequencies.get(name(s)) === 1 ? name(s) : name(s)+'@'+s[2]+','+s[3];
+    // Keep the canonical link independent of the current display language.
+    for (const p of pts) frequencies.set(p.s[1], (frequencies.get(p.s[1]) || 0)+1);
+    const reference = s => frequencies.get(s[1]) === 1 ? s[1] : s[1]+'@'+s[2]+','+s[3];
     function remember(p, area, publish) {
       // Carry a public site or preset across language changes. Never store search text.
       function set(url) {
@@ -218,7 +289,7 @@
       g.setTransform(ratio, 0, 0, ratio, 0, 0);
       g.clearRect(0, 0, w, h);
       const fine = paintDensity(g,px,py,k);
-      const legend = fine ? '100 m grid' : '2 km grid';
+      const legend = text(fine ? '100 m grid' : '2 km grid');
       if (scale.value !== legend) scale.value = legend;
       const pitch = step * k;
       if (!fine) levels.forEach((band, level) => {
@@ -301,7 +372,7 @@
         }
         for (const [en, lat, lon] of close ? anchors : places) {
           if (chosen && chosen.s[2] === lat && chosen.s[3] === lon) continue;
-          label(en, px((lon - lon0) * kx), py((lat0 - lat) * kz));
+          label(text(en), px((lon - lon0) * kx), py((lat0 - lat) * kz));
         }
       }
       const bar = [200, 100, 50, 20, 10, 5, 2].find(km => km * 1000 * k < w * .26) || 1, len = bar * 1000 * k;
@@ -340,7 +411,7 @@
     const [prev, next] = pager.querySelectorAll('button');
     const buttons = views.map((v, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = v.label; b.setAttribute('aria-pressed', i === 0);
+      b.type = 'button'; b.textContent = text(v.label); b.setAttribute('aria-pressed', i === 0);
       b.onclick = () => {
         // A city switch also ends the previous search and its game link.
         press(b);
@@ -366,11 +437,11 @@
       pager.hidden = hits.length < 2;
       $('#kr-count').textContent = pager.hidden ? '' : (hit + 1) + ' / ' + hits.length;
       $('#kr-name').textContent = p ? name(p.s) : '';
-      $('#kr-info').textContent = p ? [side(p.s), typeNames[data.types[p.s[5]]], 'model height ' + metres(p.s)].join(', ')
-        : note || 'Select a dot or type a name.';
+      $('#kr-info').textContent = p ? [side(p.s), text(typeNames[data.types[p.s[5]]]), heightLabel(p.s)].join(', ')
+        : text(note || 'Select a dot or type a name.');
       go.hidden = !p;
       if (p) {
-        const label = lang === 'ko' ? p.s[0] : name(p.s);
+        const label = name(p.s);
         const approach = p.s[6] && arrivals.get(p.s[0]);
         go.href = approach?.href || '../?' + new URLSearchParams({lang,lat:p.s[2],lon:p.s[3],label});
       } else go.removeAttribute('href');
@@ -491,13 +562,13 @@
     const types = data.types.map((key, i) => {
       const b = document.createElement('button'), label = document.createElement('span'), bars = document.createElement('span');
       b.type = 'button'; b.setAttribute('aria-pressed', 'false');
-      label.textContent = typeNames[key];
+      label.textContent = text(typeNames[key]);
       share[i].forEach((v, n) => {
         const row = document.createElement('i'), bar = document.createElement('u'), value = document.createElement('span');
         bar.style.width = 76 * v / top + '%';
         value.textContent = Math.round(v * 100) + '%';
         row.append(bar, value);
-        row.title = (n ? 'North' : 'South') + ' ' + Math.round(v * total[n]);
+        row.title = text(n ? 'North' : 'South') + ' ' + Math.round(v * total[n]);
         bars.append(row);
       });
       b.append(label, bars);
@@ -510,7 +581,7 @@
       types.forEach((b, n) => b.setAttribute('aria-pressed', n === i));
       const reset = $('#kr-clear');
       reset.hidden = i < 0;
-      reset.textContent = i < 0 ? '' : typeNames[data.types[i]] + ' ×';
+      reset.textContent = i < 0 ? '' : text(typeNames[data.types[i]]) + ' ×';
       if (normalize(find.value)) search();
       else if (chosen && i >= 0 && chosen.s[5] !== i) {
         choose(null);
@@ -521,7 +592,7 @@
     $('#kr-clear').onclick = () => { filter(-1); find.focus({preventScroll:true}); };
     const preset = views.find(v => v.label.toLowerCase() === params.get('area'));
     const ref = params.get('mark');
-    const pin = ref && pts.find(p => reference(p.s) === ref);
+    const pin = ref && pts.find(p => reference(p.s) === ref || p.s[0] === ref);
     // A reader can already have typed while the data was arriving.
     if (normalize(find.value)) search();
     else if (pin) focus(pin,30000,false);
@@ -547,7 +618,7 @@
     const svg = $('#kr-sky'), out = $('#kr-sky-name');
     const list = data.sites.filter(s => !['heritage', 'leisure'].includes(data.types[s[5]]));
     list.sort((a,b) => a[2]-b[2] || a[3]-b[3]);
-    const rest = 'Select a line to find the site on the map.';
+    const rest = text('Select a line to find the site on the map.');
     const locate = $('#kr-locate'), start = list.reduce((a,b) => a[4] > b[4] ? a : b);
     let pinned = null;
     svg.setAttribute('aria-valuemax', list.length);
@@ -568,11 +639,11 @@
       for (const [en,lat] of cities) {
         if (w <= 500 && ['Daejeon','Hamhung'].includes(en)) continue;
         const align = w < 405 && en === 'Seoul' ? 'end' : 'middle';
-        add('text', {x:x(lat),y:h-8,'text-anchor':align}, en);
+        add('text', {x:x(lat),y:h-8,'text-anchor':align}, text(en));
       }
       for (const [key, en] of labels) {
         const s = list.find(v => v[0] === key);
-        if (s) add('text', { class: 'name', x: x(s[2]), y: y(s[4]) - 8, 'text-anchor': 'middle' }, en + ' ' + metres(s));
+        if (s) add('text', { class: 'name', x: x(s[2]), y: y(s[4]) - 8, 'text-anchor': 'middle' }, text(en) + ' ' + metres(s));
       }
       function indicate(site) {
         if (!site) {
@@ -582,7 +653,7 @@
         }
         const a = x(site[2]);
         for (const [k, v] of Object.entries({ x1: a, x2: a, y1: bottom, y2: y(site[4]), visibility: 'visible' })) mark.setAttribute(k, v);
-        out.textContent = site[1] + ', ' + metres(site);
+        out.textContent = siteName(site) + ', ' + metres(site);
       }
       // Compare with the whole vertical line, then prefer the closest rooftop.
       function nearest(e) {
@@ -602,7 +673,7 @@
         locate.hidden = !s;
         const current = s || start;
         svg.setAttribute('aria-valuenow', list.indexOf(current) + 1);
-        svg.setAttribute('aria-valuetext', current[1] + ', model height ' + metres(current));
+        svg.setAttribute('aria-valuetext', siteName(current) + ', ' + heightLabel(current));
       }
       pin(pinned);
       svg.onpointermove = e => { if (e.pointerType === 'mouse' && !pinned) indicate(nearest(e)); };
@@ -694,11 +765,13 @@
   }
 
   async function load() {
+    let loaded = false;
     box.setAttribute('aria-busy','true');
     try {
       const response = await fetch('peninsula.json');
       if (!response.ok) throw new Error(response.status);
       const data = await response.json();
+      loaded = true;
       const locateSite = map(data);
       skyline(data, locateSite);
       reach(data);
@@ -706,7 +779,25 @@
       console.warn('Peninsula figures', error);
       const note = document.createElement('p');
       note.className = 'minor';
-      note.textContent = 'The map data could not load. Please refresh the page.';
+      note.id = 'kr-error';
+      note.setAttribute('role','status');
+      note.textContent = text(loaded ? 'The map data could not load. Please refresh the page.' : 'The map data could not load.');
+      if (!loaded) {
+        // A failed fetch has installed no map listeners. Reuse the original
+        // field so a delayed request never costs the reader their query.
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'more';
+        retry.textContent = text('Try again');
+        retry.onclick = () => {
+          retry.disabled = true;
+          note.remove();
+          box.hidden = false;
+          $('#kr-find').focus({preventScroll:true});
+          load();
+        };
+        note.append(' ',retry);
+      }
       box.hidden = true;
       box.before(note);
     } finally {

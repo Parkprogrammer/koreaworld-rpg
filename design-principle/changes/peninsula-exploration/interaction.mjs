@@ -29,8 +29,14 @@ for (const engine of engines.length ? engines : ['chromium']) {
         await el('curve circle').last().waitFor();
       };
       const name = () => el('name').textContent();
+      const canonical = async () => {
+        const title = await name();
+        const row = data.sites.find(s=>s[0]===title || s[1]===title);
+        assert(row,title);
+        return row[1];
+      };
       const param = key => new URL(page.url()).searchParams.get(key);
-      const ready = () => page.waitForFunction(() => document.querySelector('#kr-grid').value === '100 m grid');
+      const ready = () => page.waitForFunction(() => document.querySelector('#kr-grid').value === (document.documentElement.lang==='ko' ? '100 m 격자' : '100 m grid'));
       const step = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       const noPin = async () => {
         assert.equal(await name(),'');
@@ -63,7 +69,7 @@ for (const engine of engines.length ? engines : ['chromium']) {
         await page.waitForSelector('#kr[aria-busy="true"]');
         await el('find').fill('류경호텔');
       } finally { resume(); }
-      await page.waitForFunction(()=>document.querySelector('#kr-name').textContent==='Ryugyong Hotel');
+      await page.waitForFunction(label=>document.querySelector('#kr-name').textContent===label,lang==='ko'?'류경호텔':'Ryugyong Hotel');
       await el('curve circle').last().waitFor();
       assert.equal(requests,1);
       assert.equal(param('mark'),null);
@@ -80,17 +86,23 @@ for (const engine of engines.length ? engines : ['chromium']) {
       assert.equal(tiles.size,0);
       assert(await el('scale button').last().isDisabled());
       await fit();
+      assert.equal(await el('canvas').getAttribute('aria-label'),lang==='ko'?'한반도 랜드마크와 건물 분포도':'Map of landmarks and buildings across the Korean peninsula');
+      assert.equal(await el('types button span').first().textContent(),lang==='ko'?'문화유산과 종교':'Heritage and worship');
+      await open('&mark='+encodeURIComponent('광화문, 경복궁'));
+      await ready();
+      assert.equal(await name(),lang==='ko'?'광화문, 경복궁':'Gwanghwamun Gate, Gyeongbokgung');
+      await open();
       const field = el('find');
       for (const [i,ko] of ['류경호텔','개성 남대문','해주 부용당'].entries()) {
         await field.fill(ko);
         await ready();
-        assert.equal(await name(),data.sites.find(s=>s[0]===ko)[1]);
+        assert.equal(await name(),data.sites.find(s=>s[0]===ko)[lang==='ko'?0:1]);
         await el('thumb').waitFor();
         const hero = page.locator('.north-scenes figure').nth(i).locator('a[lang="'+lang+'"]');
         assert.equal(await el('go').evaluate(a=>a.href),await hero.evaluate(a=>a.href));
         assert.equal(param('mark'),null);
         await field.press('Enter');
-        assert.equal(param('mark'),await name());
+        assert.equal(param('mark'),await canonical());
         await fit();
       }
       await field.fill('류경호텔');
@@ -99,10 +111,11 @@ for (const engine of engines.length ? engines : ['chromium']) {
       const alternate = new URL(await language.getAttribute('href'));
       assert.equal(alternate.searchParams.get('mark'),'Ryugyong Hotel');
       assert.equal(alternate.hash,'#peninsula');
+      const otherHotel=lang==='ko'?'Ryugyong Hotel':'류경호텔', otherCity=lang==='ko'?'Seoul':'서울';
       await page.goto(alternate.href);
       await ready();
-      assert.equal(await name(),'Ryugyong Hotel');
-      await el('views').getByText('Seoul',{exact:true}).click();
+      assert.equal(await name(),otherHotel);
+      await el('views').getByText(otherCity,{exact:true}).click();
       await ready();
       assert.equal(await field.inputValue(),'');
       assert.equal(param('area'),'seoul');
@@ -110,23 +123,23 @@ for (const engine of engines.length ? engines : ['chromium']) {
       await noPin();
       await page.reload();
       await ready();
-      assert.equal(await el('views button[aria-pressed=true]').textContent(),'Seoul');
+      assert.equal(await el('views button[aria-pressed=true]').textContent(),otherCity);
       await field.fill('서울역(문화역284+KTX)');
       await el('thumb').waitFor();
       assert.equal(await el('thumb').getAttribute('width'),'60');
       await fit();
       await field.fill('봉은사 전각');
       const temple = await name();
-      assert.match(temple,/^Bongeunsa Temple halls \(.+-gu\)$/);
+      assert.match(temple,lang==='ko' ? /^Bongeunsa Temple halls \(.+-gu\)$/ : /^봉은사 전각 \(.+구\)$/);
       await el('pages button').last().click();
       assert.notEqual(await name(),temple);
-      assert.equal(param('mark'),await name());
+      assert.equal(param('mark'),await canonical());
       await el('thumb').waitFor();
       await field.fill('Station');
       const first = await name();
       await field.press('Enter');
       assert.notEqual(await name(),first);
-      assert.equal(param('mark'),await name());
+      assert.equal(param('mark'),await canonical());
       await field.press('Shift+Enter');
       assert.equal(await name(),first);
       await el('pages button').last().click();
@@ -141,7 +154,7 @@ for (const engine of engines.length ? engines : ['chromium']) {
       await el('types button').first().click();
       await noPin();
       await el('clear').click();
-      assert.equal(await name(),'Ryugyong Hotel');
+      assert.equal(await name(),otherHotel);
       await field.press('Enter');
       for (let i=0;i<3;i++) await el('scale button').first().click();
       assert(await el('scale button').first().isDisabled());
@@ -178,6 +191,18 @@ for (const engine of engines.length ? engines : ['chromium']) {
       await page.close();
     }
     const page = await browser.newPage({reducedMotion:'reduce'});
+    for (const lang of ['ko','en']) {
+      await page.route('**/peninsula.json',r=>r.fulfill({status:503,body:''}),{times:1});
+      await page.goto(base+'?lang='+lang+'&mark='+encodeURIComponent('광화문, 경복궁')+'#peninsula');
+      const button=page.locator('#kr-error button');
+      await button.waitFor();
+      assert.equal(await button.textContent(),lang==='ko'?'다시 시도':'Try again');
+      await button.click();
+      await page.locator('#kr-go').waitFor();
+      assert.equal(await page.locator('#kr-name').textContent(),lang==='ko'?'광화문, 경복궁':'Gwanghwamun Gate, Gyeongbokgung');
+      assert.equal(await page.locator('#kr-error').count(),0);
+      assert.equal(await page.locator('#kr-types button').count(),6);
+    }
     const blocked = [];
     await page.route('**/img/density/**', r => {blocked.push(r.request().url());return r.abort();});
     await page.goto(base+'?lang=en&mark=Ryugyong+Hotel#peninsula');

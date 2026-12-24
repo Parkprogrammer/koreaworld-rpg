@@ -197,7 +197,7 @@ export function figures(d) {
   return {
     all: n(d.sites.length), south: n(of(0).length), north: n(of(1).length),
     tallsouth: n(tall(0)), tallnorth: n(tall(1)),
-    halfsouth: d.reach.median[0].toFixed(1), halfnorth: d.reach.median[1].toFixed(1),
+    halfsouth: d.reach.median[0].toFixed(2), halfnorth: d.reach.median[1].toFixed(2),
     nearsouth: within(0), nearnorth: within(1), date: d.asOf,
   };
 }

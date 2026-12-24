@@ -18,7 +18,7 @@ export async function run({page, side, url, capture, device}) {
   async function snap(name, target, gap=76) {
     await still();
     if (side === 'after' && ['switch','match','culture','lookup','zoom','sky-map'].includes(name)) {
-      await page.waitForFunction(() => document.getElementById('kr-grid').value === '100 m grid');
+      await page.waitForFunction(() => document.getElementById('kr-grid').value === '100 m 격자');
     }
     await page.locator(target).evaluate((el, offset) => {
       window.scrollBy({top:el.getBoundingClientRect().top-offset,behavior:'instant'});
@@ -27,12 +27,12 @@ export async function run({page, side, url, capture, device}) {
     await still();
     await capture(name, 'body');
   }
-  const select = label => page.locator('#kr-views').getByText(label,{exact:true}).click();
+  const select = label => page.locator('#kr-views').getByText(side === 'after' ? {Seoul:'서울',Busan:'부산'}[label] : label,{exact:true}).click();
   const input = page.locator('#kr-find');
   const focus = small ? '#kr-views' : low ? '.kr-side' : '.kr-map';
   await snap('overview','.kr-map');
   await input.fill('류경호텔');
-  assert.match(await page.locator('#kr-name').textContent(), /Ryugyong/);
+  assert.match(await page.locator('#kr-name').textContent(), side === 'after' ? /류경호텔/ : /Ryugyong/);
   await snap('match',focus,small ? 460 : 76);
   await select('Seoul');
   if (side === 'after') assert(await page.locator('#kr-go').isHidden());
@@ -60,7 +60,7 @@ export async function run({page, side, url, capture, device}) {
   await snap('tower',low ? '#kr-sky' : '.kr-wide',low ? 50 : 72);
   if (side === 'after') {
     await page.locator('#kr-locate').click();
-    assert.match(await page.locator('#kr-name').textContent(), /Lotte World Tower/);
+    assert.match(await page.locator('#kr-name').textContent(), /롯데월드타워/);
   }
   await snap('sky-map',focus,small ? 460 : 76);
   await snap('reach',small || low ? '#kr-curve' : '.kr-reach',small ? 325 : low ? 56 : 76);
@@ -70,5 +70,15 @@ export async function run({page, side, url, capture, device}) {
   else await page.touchscreen.tap(x,y);
   await snap('reach-1km',small || low ? '#kr-curve' : '.kr-reach',small ? 325 : low ? 56 : 76);
   if (side === 'after') assert.equal(await page.locator('#kr-radius').inputValue(),'1');
+  await page.route('**/peninsula.json',r=>r.fulfill({status:503,body:''}),{times:1});
+  await page.goto(url + '?lang=ko&mark=Ryugyong+Hotel#peninsula');
+  await page.addStyleTag({content:'html:root,html:root body{background:var(--paper,white)!important}'});
+  await page.locator('#peninsula > .minor').waitFor();
+  await snap('reload','#peninsula > .minor',low ? 88 : 230);
+  if (side==='after') {
+    await page.locator('#kr-error button').click();
+    await page.locator('#kr-types button').last().waitFor();
+    assert.equal(await page.locator('#kr-error').count(),0);
+  }
   assert.deepEqual(errors, []);
 }
