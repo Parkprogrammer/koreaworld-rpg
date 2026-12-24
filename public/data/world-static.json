@@ -96820,7 +96820,6 @@
     "campus-city-hansung": 73.88,
     "campus-city-hanshin": 64.35,
     "campus-city-hywu": 23.48,
-    "campus-city-soongsil": 88.82,
     "campus-city-sejong": 21.89,
     "campus-city-konkuk": 23.21,
     "campus-city-kwangwoon": 27.52,
@@ -98752,7 +98751,9 @@
     "incheon-jemulpo-club": 48.3,
     "incheon-wolmi-observatory": 82.63,
     "pangyo-agit": 39.7,
-    "uijeongbu-city-hall": 58
+    "uijeongbu-city-hall": 58,
+    "campus-soongsil": 95.3,
+    "gwanak-gu-office": 50.37
   },
   "jumpSpots": [
     [
