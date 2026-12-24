@@ -181,13 +181,13 @@ assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
 
 for (const [file, test] of [
   ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'],
-  ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
+  ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
 ]) {
   const appearance = plan(['public/npc/' + file + '.js']);
   assert.ok(!appearance.ui && appearance.selected.has(test + '.mjs'), file);
 }
 assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).areas, 'all');
-assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
+assert.equal(plan(['public/npc/foot-shade.js', 'public/phone/phone.js']).areas, 'phone');
 assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
 
 assert.deepEqual(names(['scripts/share-ngii-layer.mjs']), ['ngii-hdmap-importer.mjs']);
