@@ -86,7 +86,7 @@ const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz
 const roadRules = root => new URL('structs/road-structs.js', root).href;
 // also: the tables the road rules ask for once they run.
 const newBuilder = also => {
-  const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), at = f => new URL(f, document.baseURI).href;
+  const w = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }), at = f => { const u = new URL(f, document.baseURI).href; return globalThis.__koopKeyed?.(u) ?? u; };
   w.postMessage({ type: 'warm', sm: roadRules(document.baseURI), also: (also || []).map(at) });
   return w;
 };
@@ -98,7 +98,7 @@ export function headStart() {
   // The ground waits for the airfields. Ask for their whole chain of modules in one step.
   for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
 }
-const ahead = u => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u)).catch(() => null)); return early?.files.get(u); };
+const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
 // Regional: the builder and its two tables together, then the 16 km packs under the start that the catalogue lists.
 async function firstRegion(tx, tz) {
   const load = f => import(/* @vite-ignore */ new URL('app-ext/' + f + '.js', document.baseURI).href).catch(() => {});
@@ -113,18 +113,19 @@ async function firstRegion(tx, tz) {
 // The map index and the start are known well before the streamer: ask for the files of its first tiles now.
 export function firstFiles(manifest, { x, z }) {
   const NM = SH.ui.stS.nm, [sx, sz] = chunkCoords(x, z), { tiles = [], template = NM[4] + NM[6] } = manifest.terrain || {}, own = new Set(tiles);
+  const tile = u => ahead(u, manifest.tileKey?.(u.slice(NM[4].length)));
   ahead('data/seoul-crossings.bin'); ahead('data/sign-brands.json');
   // Four corners reach every pack of the surveyed paint under the nine tiles.
   early?.hd.then(h => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => h.hdChunk({ tx: sx + a, tz: sz + b }))).catch(() => {});
   // Outside Seoul the regional builder comes first.
   if (!manifest.chunks[chunkKey(sx, sz)]) return firstRegion(sx, sz).catch(() => {});
-  n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) ahead(NM[4] + m.file); }));
+  n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) tile(NM[4] + m.file); }));
   n3((a, b) => {
     const m = manifest.chunks[chunkKey(sx + a, sz + b)]; if (!m) return;
-    if (m.sFile) ahead(NM[4] + m.sFile);
+    if (m.sFile) tile(NM[4] + m.sFile);
     for (const [c, d] of chunkTerrainOffsets(m.tx, m.tz)) {
       const tx = Mf(m.tx / 2) + c, tz = Mf(m.tz / 2) + d;
-      if (own.has(terrainTileKey(tx, tz))) ahead(template.replace('{tx}', tx).replace('{tz}', tz));
+      if (own.has(terrainTileKey(tx, tz))) tile(template.replace('{tx}', tx).replace('{tz}', tz));
     }
   });
 }
@@ -853,7 +854,7 @@ export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   const img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = () => done(img);
   img.onerror = () => res(null);
-  const plain = () => { apart = 0; img.src = assetUrl(rel); };
+  const plain = () => { apart = 0; const u = assetUrl(rel); img.src = globalThis.__koopKey?.(u) ?? u; }; // the address fetch() uses, with its content key
   if (!apart || !globalThis.createImageBitmap) return plain();
   fetch(assetUrl(rel), { priority: 'low' }).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
@@ -2094,7 +2095,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const map = await seoulPack();
     return map ? map.get(tx + ',' + tz) || noXw : null;
   };
-  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, async sig => await firstFile(u) || steadyBuffer(assetUrl(u), sig));
+  const tileKey = manifest.tileKey || (() => ''); // the content key behind a tile's address
+  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, async sig => await firstFile(u) || steadyBuffer(assetUrl(u + tileKey(u.slice(NM[4].length))), sig));
 
   let rail;
   const tPools = new Map();
@@ -2455,7 +2457,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // failed read stays pending for the next visit, never an empty street.
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
     const {sFile, s} = manifest.chunks[k];
-    const b = await firstFile(NM[4] + sFile), r = b ? new Response(b) : await fetch(assetUrl(NM[4] + sFile), { signal });
+    const b = await firstFile(NM[4] + sFile), r = b ? new Response(b) : await fetch(assetUrl(NM[4] + sFile + tileKey(sFile)), { signal });
     if (!r.ok) throw Error(sFile);
     const rows = await r.json();
     if (!Array.isArray(rows) || (s != null && rows.length !== s) ||
