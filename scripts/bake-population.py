@@ -54,7 +54,7 @@ for axis,base,scale in [('x','lon',origin['kx']),('z','lat',-origin['kz'])]:
     for key in (axis,'d'+axis):
         data[key] = np.rint((data[key]-origin[base])*scale).astype('i')
 # One byte per NPC. The high bits select local, employed, pupil or weekend worker.
-# This script never writes the last one: run scripts/bake-weekend-work.mjs afterwards.
+# This script never writes the last one: run scripts/bake-work-hours.mjs afterwards.
 # A person recorded as "formerly X, now looking for work" keeps a workplace in the
 # source but has no job to go to (SEEKING in public/lib/kr-occupation.js).
 seeking = np.array([bool(re.search(r'(?:^|[\s,(])구직(?:\s*중|자)?\s*\)?\s*$',j)) for j in meta['job']])[data['job']]

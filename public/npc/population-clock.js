@@ -8,20 +8,43 @@ const visible = [false,false,false,true,true,true,true,true,true];
 
 export const EARLY = .315, STAY = [34, 36, 38, 40];
 // 역할 부호: 0 동네, 1 평일에 일함, 2 학생, 3 주말에도 일함. 3은 토요일마다 일하고 SUNDAY 몫은 일요일과 공휴일에도 일한다.
-// 대신 평일에 하루(일요일에도 일하면 이틀)를 쉰다. 누가 3인지는 scripts/bake-weekend-work.mjs가 정한다.
+// 대신 평일에 하루(일요일에도 일하면 이틀)를 쉰다. 누가 3인지는 scripts/bake-work-hours.mjs가 정한다.
 // 일요일이 토요일의 .4인 것은 2023년 근로환경조사(토 26.9 %, 일 10.7 %)
 export const WEEKEND = 3, SUNDAY = .4;
 export const sundayWorker = code => ((code * 23) & 63) < Math.round(SUNDAY * 64);
 export const earlyWorker = code => ((code * 37) & 63) < Math.round(EARLY * 64);
 function works(code, weekend, dow) {
-  const role = code >> 6;
+  const role = (code >> 6) & 3;
   if (role !== WEEKEND) return role === 1 && !weekend;
-  const sunday = sundayWorker(code), off = code % 5;
+  const sunday = sundayWorker(code), off = (code & 255) % 5;
   if (weekend) return dow === 6 || sunday;
   return dow !== 1 + off && !(sunday && dow === 1 + (off + 2) % 5);
 }
+// 근무 시간대(code의 9번째 비트부터): 0 낮, 1 저녁까지, 2 밤새. 자정을 넘는 근무라 96을 넘는 칸까지 적고 schedule이 오늘과 어제에서 잘라 쓴다.
+//   저녁조는 13:30~14:45에 시작해 22:15~23:00에, 야간조는 21:30~22:15에 시작해 이튿날 6:30~7:15에 끝난다 (시각은 추정)
+export const LATE = 1, NIGHT = 2;
+export const shiftOf = code => code >> 8;
+function shiftRows(code, day) {
+  const v = (code + day * 13) & 63, trip = 1 + ((v >> 2) % 3), late = shiftOf(code) === LATE;
+  const start = late ? 54 + v % 6 : 86 + v % 4, end = late ? 89 + (v >> 4) : start + 36;
+  const rows = [[start - 2*trip, HOME], [start - trip, LEAVE], [start, ARRIVE]];
+  if (late) rows.push([71 + v % 5, WORK], [73 + v % 5, LUNCH]);
+  return [...rows, [end, WORK], [end + trip, RETURN], [end + 2*trip, BACK]];
+}
+function shiftDay(code, day, weekend, dow) {
+  const v = (code + day * 13) & 63, known = Number.isInteger(dow), before = known ? (dow + 6) % 7 : undefined;
+  const today = works(code, weekend, dow) ? shiftRows(code, day) : [];
+  // 어제가 평일인 공휴일이었는지는 모른다: 요일로만 본다
+  const night = works(code, known ? before % 6 === 0 : weekend, before) ? shiftRows(code, day - 1).filter(([end]) => end > 96).map(([end, a]) => [end - 96, a]) : [];
+  const rows = [...night], next = today[0]?.[0] ?? 96, out = shiftOf(code) === LATE ? 40 + v % 6 : 64 + v % 6;
+  if (v % 3 === 0 && out + 3 < next && out > (rows.at(-1)?.[0] ?? 0)) rows.push([out, HOME], [out + 3, OUT]);
+  for (const [end, a] of today) { rows.push([Math.min(end, 96), a]); if (end >= 96) break; }
+  if (!rows.length || rows.at(-1)[0] < 96) rows.push([96, HOME]);
+  return rows;
+}
 // dow: 0 일요일 ~ 6 토요일. 없으면 평일은 일하는 날, 쉬는 날은 일요일로 본다
 export function schedule(code, day, weekend, vacation, dow) {
+  if (shiftOf(code)) return shiftDay(code, day, weekend, dow);
   const work = works(code, weekend, dow), role = work ? 1 : code >> 6, v = (code + day * 13) & 63;
   const trip = role === 2 ? 1 : 1 + ((v >> 2) % 3);
   // 일하는 사람이 집을 나서는 시각(start - 2 trip): 통계청 통근 근로자 이동 특성 2024(통신 3사 기지국 이동, 약 1,220만 명; 2024-12-20 보도)
@@ -58,18 +81,20 @@ export function dayRows(steps) {
   });
 }
 
+// clock.bin: 40만 명의 평일 부호, 쉬는 날 부호, 근무 시간대. 셋째 줄이 없는 예전 파일은 모두 낮 근무로 읽는다
 export function clock(bytes) {
-  const total = 400000;
-  if (bytes.length !== 2 * total) throw Error('Invalid census length');
+  const total = 400000, CODES = 768;
+  if (bytes.length !== 2 * total && bytes.length !== 3 * total) throw Error('Invalid census length');
   // A daily timeline is a pure function of its code. Precount once, then
-  // advance exactly the same population in 256 operations per time step.
-  const sets = [bytes.subarray(0,total), bytes.subarray(total)];
+  // advance exactly the same population in one operation per code.
+  const shift = bytes.subarray(2 * total);
+  const sets = [bytes.subarray(0,total), bytes.subarray(total,2*total)].map(set => Uint16Array.from(set, (code,i) => code + 256 * (shift[i] || 0)));
   const sizes = sets.map(set => {
-    const n = new Uint32Array(256);
+    const n = new Uint32Array(CODES);
     for (const code of set) n[code]++;
     return n;
   });
-  const lookup = new Uint8Array(256);
+  const lookup = new Uint8Array(CODES);
   let prev, stats, plans, codes;
   function advance({ day, slot, weekend, vacation, dow }) {
     const key = [day,+weekend,+vacation,dow].join('/');
@@ -77,7 +102,7 @@ export function clock(bytes) {
     const index = weekend ? 1 : 0;
     if (key !== prev) {
       codes = sets[index];
-      plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation, dow));
+      plans = Array.from({ length: CODES }, (_, c) => schedule(c, day, weekend, vacation, dow));
     }
     const counts = new Uint32Array(actions.length);
     for (let c = 0; c < plans.length; c++) {
@@ -91,7 +116,7 @@ export function clock(bytes) {
     return stats;
   }
   const plan = index => dayRows(plans[codes[index]]);
-  return { stateAt: index => lookup[codes[index]], advance, plan };
+  return { stateAt: index => lookup[codes[index]], advance, plan, codesOf: index => sets.map(set => set[index]) };
 }
 
 export function decodeTile(buf) {

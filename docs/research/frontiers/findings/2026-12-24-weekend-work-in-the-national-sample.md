@@ -23,7 +23,7 @@
 
 ## 누가 일하나
 
-직업 이름으로 정한다. 경비원과 소방관, 주방 보조원과 미용사 .5, 서비스와 판매 .55, 버스 기사와 철도 .4, 간호와 돌봄 .35, 사무 .03처럼 다르다. 직업별 공표값은 찾지 못해 모두 추정이다(`scripts/bake-weekend-work.mjs`).
+직업 이름으로 정한다. 경비원과 소방관, 주방 보조원과 미용사 .5, 서비스와 판매 .55, 버스 기사와 철도 .4, 간호와 돌봄 .35, 사무 .03처럼 다르다. 직업별 공표값은 찾지 못해 모두 추정이다(`scripts/bake-work-hours.mjs`).
 
 ## 어떻게 넣었나
 
@@ -36,7 +36,7 @@
 
 ## 재현
 
-`node scripts/bake-weekend-work.mjs --check`, `node tests/population-stream.mjs`
+`node scripts/bake-work-hours.mjs --check`, `node tests/population-stream.mjs`
 
 ## English
 
