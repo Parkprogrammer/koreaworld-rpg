@@ -542,11 +542,13 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
     if (!c.wrecked && (hand || brk && !touch?.reverse && c.speed >= 0)) fleetBrake.value = 1;
     const boost = (sh || (c.raceMode && keys.has('KeyN'))) && c.nitro > .03 && !c.ai;
-    c.boosting = !!(boost && acc);
+    // In free drive, Shift can supply throttle while a car is rolling forward.
+    if (boost && !acc && !brk && !hand && !c.raceMode && spec.kind === 'car' && c.speed > .3) acc = 1;
     const fx = -sin(c.yaw), fz = -cos(c.yaw), cy = c.pos.y;
     const hSf = sAt(c.pos.x + fx * 2, c.pos.z + fz * 2, cy), hSb = sAt(c.pos.x - fx * 2, c.pos.z - fz * 2, cy), slope = abs(hSf - hSb) < 3.5 ? (hSf - hSb) / 4 : 0;
     // 최고속에 가까울수록 가속이 줄고, 발을 떼면 엔진 브레이크와 구름 저항으로 서서히 준다.
     if ((fuelOn && c.fuel <= 0 || evOn && c.batt <= 0) && acc > 0 && c.speed >= 0) acc = 0;
+    c.boosting = !!(boost && acc);
     const spd0 = abs(c.speed), dr0 = hand && spd0 > 9;
     c.nitro = c.boosting ? max(0, c.nitro - dt * .24) : min(1, c.nitro + dt * (dr0 ? .24 : .14));
     const ox = c.pos.x, oz = c.pos.z, vmax = (boost ? spec.boostSpeed * 1.08 : spec.maxSpeed) * (hp < 30 ? .62 : 1);
