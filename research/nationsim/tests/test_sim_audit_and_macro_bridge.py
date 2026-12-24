@@ -191,6 +191,69 @@ def _make_mock_macro_server(expected_token: str = ""):
                             "estimated": True,
                         },
                     )
+            elif path == "/climate-energy":
+                if state_box.get("climate_404"):
+                    self._send_json(404, {"ok": False, "error": "not found"})
+                else:
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "schema": "koop-climate-energy-live-v1",
+                            "week": 4,
+                            "seasonPhaseWeek": 0,
+                            "guCount": 25,
+                            "sidoCount": 17,
+                            "seoul": {
+                                "uhiMeanAnomalyC": 1.65,
+                                "uhiMaxAnomalyC": 2.55,
+                                "uhiMinAnomalyC": 0.88,
+                                "hottestGu": "중구",
+                                "coolestGu": "강북구",
+                                "worstPm25Gu": "중구",
+                                "pm25UgM3": 21.4,
+                                "pm25BandKo": "보통",
+                                "pm25BandEn": "moderate",
+                                "outdoorActivityModifier": 0.98,
+                                "outdoorModerationPct": 2.0,
+                                "heatStressIndex": 5.0,
+                                "coldStressIndex": 12.0,
+                                "airQualityAlertActive": False,
+                                "heatwaveAlertActive": False,
+                                "coldWaveAlertActive": False,
+                                "estimated": True,
+                            },
+                            "grid": {
+                                "peakLoadGw": 82.4,
+                                "supplyCapacityGw": 106.5,
+                                "reserveGw": 24.1,
+                                "reserveMarginPct": 29.25,
+                                "reserveStatus": "normal",
+                                "reserveStatusKo": "정상",
+                                "kpxAlertStage": "정상",
+                                "warningThresholdPct": 10.0,
+                                "alertThresholdPct": 5.5,
+                                "thresholdsMeasured": True,
+                                "warningActive": False,
+                                "alertActive": False,
+                                "renewableSharePct": 12.4,
+                                "storageSharePct": 2.5,
+                                "storageCapacityGwh": 15.0,
+                                "carbonIntensityGPerKwh": 405.0,
+                                "carbonIntensityIndex": 67.5,
+                                "estimated": True,
+                            },
+                            "nation": {
+                                "pm25UgM3": 18.2,
+                                "pm25BandKo": "보통",
+                                "pm25BandEn": "moderate",
+                                "heatStressIndex": 4.8,
+                                "coldStressIndex": 12.4,
+                                "estimated": True,
+                            },
+                            "estimated": True,
+                        },
+                    )
             else:
                 self._send_json(404, {"ok": False, "error": "not found"})
 
@@ -261,9 +324,9 @@ def _make_mock_macro_server(expected_token: str = ""):
                 else:
                     obj = str(body.get("objective") or "balanced")
                     rec = {
-                        "id": "care_and_resilience",
-                        "nameKo": "돌봄, 안전과 고립 해소",
-                        "nameEn": "Care, Safety and Isolation Resilience",
+                        "id": "clean_grid_and_cool_city" if obj == "climate_energy" else "care_and_resilience",
+                        "nameKo": "전력망 안정과 친환경 저열섬 도시" if obj == "climate_energy" else "돌봄, 안전과 고립 해소",
+                        "nameEn": "Clean Power Grid and Urban Cooling Transition" if obj == "climate_energy" else "Care, Safety and Isolation Resilience",
                         "isParetoOptimal": True,
                         "dominatedBy": [],
                         "tradeOffs": {
@@ -275,6 +338,18 @@ def _make_mock_macro_server(expected_token: str = ""):
                             "extinctionRiskUnitsDelta": -2,
                             "socialVulnerabilityDelta": -6.5,
                             "governanceSatDelta": 1.8,
+                            **(
+                                {
+                                    "seoulUhiAnomalyCDelta": -0.25,
+                                    "seoulPm25UgM3Delta": -2.4,
+                                    "gridPeakLoadGwDelta": -1.8,
+                                    "gridReserveMarginPctDelta": 4.2,
+                                    "renewableSharePctDelta": 3.5,
+                                    "carbonIntensityGPerKwhDelta": -22.0,
+                                }
+                                if obj == "climate_energy"
+                                else {}
+                            ),
                         },
                     }
                     self._send_json(
@@ -1963,6 +2038,850 @@ class TestWave1EpidemiologyAuditAndBridge(unittest.TestCase):
             self.assertEqual(res["error"], "macro client not configured")
         res_def = coupler.apply_shock({"kind": "influenza_surge"}, default_day=float("inf"))
         self.assertFalse(res_def["ok"])
+
+
+class TestWave2ClimateEnergyAuditAndBridge(unittest.TestCase):
+    def test_presence_gated_climate_energy_audit_ok_drift_alert_and_anti_skip(self):
+        auditor = RealityAuditor()
+        base_snap = {"clock": {"hour": 14.0, "weekday": 2}, "agents": 1000, "activities": {"work": 450, "home": 250, "out": 200, "transit": 100}}
+
+        # 1. Absent or None climateEnergy emits 0 climate_energy checks
+        rep_absent = auditor.evaluate(base_snap, macro_state={"city": {"economy": {"cpiYoY": 2.1}}})
+        self.assertEqual([c for c in rep_absent["checks"] if c["domain"] == "climate_energy"], [])
+        rep_none = auditor.evaluate(base_snap, macro_state={"city": {"economy": {"cpiYoY": 2.1}}, "climateEnergy": None})
+        self.assertEqual([c for c in rep_none["checks"] if c["domain"] == "climate_energy"], [])
+
+        # 2. Healthy climateEnergy emits 4 ok checks
+        healthy_ce = {
+            "schema": "koop-climate-energy-live-v1",
+            "guCount": 25,
+            "sidoCount": 17,
+            "seoul": {
+                "uhiMeanAnomalyC": 1.65,
+                "uhiMaxAnomalyC": 2.55,
+                "uhiMinAnomalyC": 0.88,
+                "pm25UgM3": 21.4,
+                "pm25BandKo": "보통",
+                "pm25BandEn": "moderate",
+                "estimated": True,
+            },
+            "grid": {
+                "peakLoadGw": 82.4,
+                "supplyCapacityGw": 106.5,
+                "reserveMarginPct": 29.25,
+                "reserveStatus": "normal",
+                "renewableSharePct": 12.4,
+                "storageSharePct": 2.5,
+                "carbonIntensityGPerKwh": 405.0,
+                "carbonIntensityIndex": 67.5,
+                "estimated": True,
+            },
+            "nation": {
+                "pm25UgM3": 18.2,
+                "pm25BandKo": "보통",
+                "pm25BandEn": "moderate",
+                "estimated": True,
+            },
+            "estimated": True,
+        }
+        rep_ok = auditor.evaluate(base_snap, macro_state={"climateEnergy": healthy_ce})
+        ce_ok = {c["id"]: c for c in rep_ok["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(
+            set(ce_ok.keys()),
+            {
+                "climate_seoul_uhi_bounds",
+                "climate_pm25_air_quality",
+                "climate_power_grid_reserve",
+                "climate_energy_transition_and_provenance",
+            },
+        )
+        for cid, chk in ce_ok.items():
+            self.assertEqual(chk["status"], "ok", f"expected ok for {cid}, got {chk}")
+        json.dumps(rep_ok, allow_nan=False)
+
+        # 3. Drifted payload (high UHI, 매우나쁨 PM2.5 95 ug/m3 with matching band, < 10% warning reserve, low renewable, high carbon)
+        drifted_ce = {
+            "guCount": 25,
+            "sidoCount": 17,
+            "seoul": {"uhiMeanAnomalyC": 7.2, "pm25UgM3": 95.0, "pm25BandKo": "매우나쁨", "pm25BandEn": "very_bad"},
+            "grid": {
+                "peakLoadGw": 98.5,
+                "supplyCapacityGw": 105.8,
+                "reserveMarginPct": 7.4,
+                "reserveStatus": "warning",
+                "renewableSharePct": 2.0,
+                "carbonIntensityGPerKwh": 780.0,
+                "carbonIntensityIndex": 91.0,
+            },
+            "nation": {"pm25UgM3": 84.0, "pm25BandKo": "매우나쁨", "pm25BandEn": "very_bad"},
+            "estimated": True,
+        }
+        rep_drift = auditor.evaluate(base_snap, macro_state={"climateEnergy": drifted_ce})
+        ce_drift = {c["id"]: c for c in rep_drift["checks"] if c["domain"] == "climate_energy"}
+        for cid in (
+            "climate_seoul_uhi_bounds",
+            "climate_pm25_air_quality",
+            "climate_power_grid_reserve",
+            "climate_energy_transition_and_provenance",
+        ):
+            self.assertEqual(ce_drift[cid]["status"], "drift", f"expected drift on {cid}, got {ce_drift[cid]}")
+
+        # 4. Alert payload (< 5.5% reserve, mismatched MOE band, estimated=False, fractional guCount=25.9, uhiMin > uhiMax)
+        alert_ce = {
+            "guCount": 25.9,
+            "sidoCount": 17.5,
+            "seoul": {
+                "uhiMeanAnomalyC": 2.0,
+                "uhiMinAnomalyC": 3.5,
+                "uhiMaxAnomalyC": 1.2,
+                "pm25UgM3": 22.0,
+                "pm25BandKo": "매우나쁨",
+                "pm25BandEn": "very_bad",
+            },
+            "grid": {
+                "peakLoadGw": 102.0,
+                "supplyCapacityGw": 106.3,
+                "reserveMarginPct": 4.2,
+                "reserveStatus": "normal",
+                "renewableSharePct": 110.0,
+                "carbonIntensityGPerKwh": -5.0,
+            },
+            "estimated": False,
+        }
+        rep_alert = auditor.evaluate(base_snap, macro_state={"climateEnergy": alert_ce})
+        ce_alert = {c["id"]: c for c in rep_alert["checks"] if c["domain"] == "climate_energy"}
+        for cid in (
+            "climate_seoul_uhi_bounds",
+            "climate_pm25_air_quality",
+            "climate_power_grid_reserve",
+            "climate_energy_transition_and_provenance",
+        ):
+            self.assertEqual(ce_alert[cid]["status"], "alert", f"expected alert on {cid}, got {ce_alert[cid]}")
+
+        # 5. Anti-skip matrix: non-dict roots, non-dict sub-containers, NaN/Inf/bool/string, masked nation/grid corruption
+        for bad_root in ("corrupt", [1, 2], True, float("nan"), 123):
+            rep_br = auditor.evaluate(base_snap, macro_state={"climateEnergy": bad_root})
+            ce_br = [c for c in rep_br["checks"] if c["domain"] == "climate_energy"]
+            self.assertEqual(len(ce_br), 1)
+            self.assertEqual(ce_br[0]["status"], "alert")
+            json.dumps(rep_br, allow_nan=False)
+
+        rep_masked = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "seoul": {
+                        "uhiMeanAnomalyC": 1.8,
+                        "pm25UgM3": 20.0,
+                        "pm25BandKo": "보통",
+                        "pm25BandEn": "moderate",
+                    },
+                    "nation": {
+                        "pm25UgM3": float("inf"),
+                        "peakLoadGw": True,
+                        "reserveMarginPct": "15.0",
+                        "renewableSharePct": float("nan"),
+                    },
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "reserveMarginPct": 22.0,
+                        "renewableSharePct": 12.0,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "airQuality": "not_a_dict",
+                    "uhiMaxAnomalyC": float("nan"),
+                },
+            },
+        )
+        ce_m = {c["id"]: c for c in rep_masked["checks"] if c["domain"] == "climate_energy"}
+        for cid in (
+            "climate_seoul_uhi_bounds",
+            "climate_pm25_air_quality",
+            "climate_power_grid_reserve",
+            "climate_energy_transition_and_provenance",
+        ):
+            self.assertEqual(ce_m[cid]["status"], "alert", f"corruption masked on {cid}: {ce_m[cid]}")
+        rep_str = json.dumps(rep_masked, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, rep_str)
+
+        # 6. Regression (Finding 6): valid grid must NEVER mask corrupt nation.grid, and valid nation must NEVER mask corrupt national / national.grid
+        rep_bypass_a = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "seoul": {
+                        "uhiMeanAnomalyC": 1.6,
+                        "pm25UgM3": 19.0,
+                        "pm25BandKo": "보통",
+                        "pm25BandEn": "moderate",
+                    },
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "nation": {
+                        "pm25UgM3": 16.0,
+                        "grid": {
+                            "peakLoadGw": float("nan"),
+                            "reserveMarginPct": -50.0,
+                            "renewableSharePct": 999.0,
+                            "carbonIntensityGPerKwh": float("inf"),
+                        },
+                    },
+                },
+            },
+        )
+        ce_ba = {c["id"]: c for c in rep_bypass_a["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_ba["climate_power_grid_reserve"]["status"], "alert")
+        self.assertEqual(ce_ba["climate_energy_transition_and_provenance"]["status"], "alert")
+        json.dumps(rep_bypass_a, allow_nan=False)
+
+        rep_bypass_b = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "seoul": {
+                        "uhiMeanAnomalyC": 1.6,
+                        "pm25UgM3": 19.0,
+                        "pm25BandKo": "보통",
+                        "pm25BandEn": "moderate",
+                    },
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "nation": {"pm25UgM3": 16.0},
+                    "national": {
+                        "pm25UgM3": float("nan"),
+                        "pm25BandKo": "bogus",
+                        "grid": "corrupt_not_dict",
+                    },
+                },
+            },
+        )
+        ce_bb = {c["id"]: c for c in rep_bypass_b["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_bb["climate_pm25_air_quality"]["status"], "alert")
+        self.assertEqual(ce_bb["climate_energy_transition_and_provenance"]["status"], "alert")
+        self.assertIn("invalid_national_grid_container", ce_bb["climate_energy_transition_and_provenance"]["note"])
+        json.dumps(rep_bypass_b, allow_nan=False)
+
+        rep_bypass_c = auditor.evaluate(
+            base_snap,
+            macro_state={
+                "climateEnergy": {
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "estimated": True,
+                    "grid": {
+                        "peakLoadGw": 80.0,
+                        "supplyCapacityGw": 106.0,
+                        "reserveMarginPct": 24.0,
+                        "reserveStatus": "normal",
+                        "renewableSharePct": 11.5,
+                        "carbonIntensityGPerKwh": 410.0,
+                    },
+                    "national": {
+                        "grid": {
+                            "peakLoadGw": float("inf"),
+                            "carbonIntensityGPerKwh": -99.0,
+                        },
+                    },
+                },
+            },
+        )
+        ce_bc = {c["id"]: c for c in rep_bypass_c["checks"] if c["domain"] == "climate_energy"}
+        self.assertEqual(ce_bc["climate_power_grid_reserve"]["status"], "alert")
+        self.assertEqual(ce_bc["climate_energy_transition_and_provenance"]["status"], "alert")
+
+        # 7. Regression (Finding 7): exact KPX reserveStatus tier contradiction checks
+        for margin, status_label, expect_status, expect_contradiction in (
+            (20.0, "warning", "alert", True),
+            (20.0, "주의", "alert", True),
+            (7.0, "alert", "alert", True),
+            (7.0, "경보", "alert", True),
+            (4.0, "warning", "alert", True),
+            (9.9, "normal", "alert", True),
+            (7.0, "warning", "drift", False),
+            (20.0, "normal", "ok", False),
+        ):
+            rep_rs = auditor.evaluate(
+                base_snap,
+                macro_state={
+                    "climateEnergy": {
+                        "guCount": 25,
+                        "sidoCount": 17,
+                        "estimated": True,
+                        "grid": {
+                            "peakLoadGw": 85.0,
+                            "supplyCapacityGw": 106.0,
+                            "reserveMarginPct": margin,
+                            "reserveStatus": status_label,
+                            "kpxAlertStage": "normal",
+                            "renewableSharePct": 11.5,
+                            "carbonIntensityGPerKwh": 410.0,
+                        },
+                    },
+                },
+            )
+            c_grid = next(c for c in rep_rs["checks"] if c["id"] == "climate_power_grid_reserve")
+            self.assertEqual(c_grid["status"], expect_status, f"margin={margin}, status={status_label}: {c_grid}")
+            if expect_contradiction:
+                self.assertIn("status_contradicts_reserve", c_grid["note"])
+            else:
+                self.assertNotIn("status_contradicts_reserve", c_grid["note"])
+
+    def test_climate_energy_bridge_404_world_brief_dust_and_live_backbone_endpoints(self):
+        import asyncio
+
+        token = "ce-tok"
+        macro_srv, _, macro_url, state_box = _make_mock_macro_server(expected_token=token)
+        mind_srv, _, mind_url, mind_box = _make_mock_mind_server()
+        try:
+            mc = MacroHttpClient(macro_url, token=token, timeout=3.0)
+            ce_200 = mc.get_climate_energy()
+            self.assertIsInstance(ce_200, dict)
+            self.assertEqual(ce_200["guCount"], 25)
+            self.assertEqual(ce_200["sidoCount"], 17)
+            self.assertTrue(mc.connected)
+            self.assertEqual(mc.errors, 0)
+
+            state_box["climate_404"] = True
+            ce_404 = mc.get_climate_energy()
+            self.assertIsNone(ce_404)
+            self.assertTrue(mc.connected)
+            self.assertEqual(mc.errors, 0)
+            state_box["climate_404"] = False
+
+            # MacroCoupler sync_step caches macro_state["climateEnergy"] and forwards dust worldBrief intact
+            state_box["state"]["climateEnergy"] = ce_200
+            state_box["directives"]["worldBrief"] = {
+                "gameDay": 5,
+                "week": 0,
+                "weather": "dust",
+                "topNewsKo": "고농도 미세먼지 비상저감조치가 발령되었습니다.",
+                "climateEnergy": {
+                    "pm25UgM3": 58.2,
+                    "pm25BandKo": "나쁨",
+                    "outdoorActivityModifier": 0.81,
+                    "airQualityAlertActive": True,
+                },
+            }
+            mind_client = MindSocialClient(mind_url, timeout=3.0)
+            coupler = MacroCoupler(macro_client=mc, mind_social_client=mind_client)
+            coupler.sync_step(
+                {"clock": {"hour": 14.0, "weekday": 2, "game_day": 5}, "agents": 500, "activities": {"work": 250, "home": 150, "out": 50, "transit": 50}},
+                schedule=DaySchedule(["서울", "부산", "강원"]),
+            )
+            self.assertIsInstance(coupler.macro_state.get("climateEnergy"), dict)
+            self.assertTrue(len(mind_box["briefs"]) >= 1)
+            pushed_brief = mind_box["briefs"][-1]
+            self.assertEqual(pushed_brief["weather"], "dust")
+            self.assertEqual(pushed_brief["climateEnergy"]["pm25BandKo"], "나쁨")
+
+            # MacroCoupler.apply_shock supports fine_dust and cold_wave (and handles 400 without disconnecting)
+            r_dust = coupler.apply_shock({"kind": "fine_dust", "region": "서울", "severity": 0.8})
+            self.assertTrue(r_dust["ok"])
+            r_cold = coupler.apply_shock({"kind": "cold_wave", "region": "all", "severity": 0.7})
+            self.assertTrue(r_cold["ok"])
+            r_400 = coupler.apply_shock({"kind": "fine_dust", "force_400": True})
+            self.assertFalse(r_400["ok"])
+            self.assertTrue(mc.connected)
+
+            # In-process BackboneServer HTTP GET /api/climate-energy, WS climate_energy, policy/advise, and Oracle
+            from nationsim import backbone as bb_mod, population, regions
+            from nationsim.backend import Backend
+            from nationsim.clock import WorldClock
+            from nationsim.engine import Engine
+            from nationsim.server import TileHub
+
+            reg = regions.synthetic(2, 2)
+            pop = population.build(reg, 160, seed=19)
+            eng = Engine(pop, Backend("numpy"), t_start=8.0 * 3600.0)
+            hub = TileHub(eng, WorldClock())
+            bsrv = bb_mod.BackboneServer(
+                hub,
+                token=token,
+                macro_url=macro_url,
+                minds_url=mind_url,
+                oracle_provider="local",
+                tick_real_s=0.5,
+                idle_tick_s=2.0,
+                heartbeat_s=30.0,
+                macro_every=60.0,
+                social_every=60.0,
+                audit_every=60.0,
+                calibrate_every=60.0,
+                panel_every=60.0,
+                log=lambda *a, **k: None,
+            )
+            port_box: list[int] = []
+            ready_evt = threading.Event()
+
+            def _ready(bound_port):
+                port_box.append(bound_port)
+                ready_evt.set()
+
+            def _runner():
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    loop.run_until_complete(bsrv.run("127.0.0.1", 0, ready=_ready))
+                finally:
+                    loop.close()
+
+            th = threading.Thread(target=_runner, daemon=True)
+            th.start()
+            self.assertTrue(ready_evt.wait(timeout=5.0))
+            bb_port = port_box[0]
+            base = f"http://127.0.0.1:{bb_port}"
+            auth = {"Authorization": f"Bearer {token}"}
+            helper = TestBackboneExperimentAndReflections()
+            try:
+                c_401, _ = helper._http(f"{base}/api/climate-energy")
+                self.assertEqual(c_401, 401)
+                c_200, r_200 = helper._http(f"{base}/api/climate-energy", headers=auth)
+                self.assertEqual(c_200, 200)
+                self.assertTrue(r_200["ok"] and r_200["available"])
+                self.assertEqual(r_200["guCount"], 25)
+                self.assertEqual(r_200["sidoCount"], 17)
+                self.assertTrue(r_200["estimated"])
+
+                bsrv.coupler.macro_state = dict(state_box["state"])
+                ws_ce = helper._ws_exchange(bb_port, token, {"climate_energy": 1, "rid": 92})
+                self.assertEqual(ws_ce.get("rid"), 92)
+                self.assertTrue(ws_ce["climate_energy"]["ok"])
+                self.assertEqual(ws_ce["climate_energy"]["guCount"], 25)
+
+                c_pa, r_pa = helper._http(
+                    f"{base}/api/policy/advise",
+                    method="POST",
+                    body={"objective": "climate_energy", "weeks": 4},
+                    headers=auth,
+                )
+                self.assertEqual(c_pa, 200)
+                self.assertEqual(r_pa["objective"], "climate_energy")
+
+                c_or, r_or = helper._http(
+                    f"{base}/api/oracle",
+                    method="POST",
+                    body={"prompt": "폭염전력 예비율과 서울 미세먼지 열섬 대책을 비교해 주세요", "scope": "city"},
+                    headers=auth,
+                )
+                self.assertEqual(c_or, 200)
+                self.assertIn("기후, 대기질, 전력망 [모형 추정]", r_or["reply"])
+                self.assertEqual(r_or["policy_advice"]["objective"], "climate_energy")
+                for ch in ("\u2013", "\u2014", "\u00b7"):
+                    self.assertNotIn(ch, r_or["reply"])
+            finally:
+                bsrv.stop()
+                th.join(timeout=5.0)
+        finally:
+            macro_srv.shutdown()
+            macro_srv.server_close()
+            mind_srv.shutdown()
+            mind_srv.server_close()
+
+
+class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
+    def _world_snap(self) -> dict:
+        return {
+            "agents": 1000,
+            "clock": {"hour": 14.0, "weekday": 2, "weekend": False},
+            "activities": {"work": 500, "home": 300, "shop": 120, "transit": 80},
+        }
+
+    def _valid_housing(self) -> dict:
+        return {
+            "schema": "koop-housing-credit-live-v1",
+            "week": 4,
+            "guCount": 25,
+            "sidoCount": 17,
+            "macro": {"baseRatePct": 3.25, "cpiYoYPct": 2.7},
+            "seoul": {
+                "jeonseIdx": 0.985,
+                "wolseIdx": 1.021,
+                "divergencePp": 3.6,
+                "conversionRatePct": 4.45,
+                "wolseSharePct": 62.1,
+                "dsrStressPct": 35.8,
+                "highDsrSharePct": 19.8,
+                "youthRirPct": 29.4,
+                "highestStressGu": "강남구",
+                "rateHikeStressActive": False,
+                "estimated": True,
+            },
+            "nation": {
+                "jeonseIdx": 0.99,
+                "wolseIdx": 1.015,
+                "divergencePp": 2.5,
+                "conversionRatePct": 4.6,
+                "wolseSharePct": 68.1,
+                "dsrStressPct": 33.4,
+                "highDsrSharePct": 16.6,
+                "youthRirPct": 24.0,
+                "seoulNonCapitalRirGapPp": 6.5,
+                "rateHikeStressActive": False,
+                "estimated": True,
+            },
+            "estimated": True,
+        }
+
+    def _valid_transit(self) -> dict:
+        return {
+            "schema": "koop-transit-logistics-live-v1",
+            "week": 4,
+            "hubCount": 12,
+            "metroStationCount": 305,
+            "portClusterCount": 3,
+            "portTerminalCount": 7,
+            "portIcCount": 31,
+            "ktxCorridorCount": 8,
+            "regionalRailLineCount": 21,
+            "seoul": {
+                "peakSubwayCrowdingPct": 141.2,
+                "busCrowdingPct": 116.5,
+                "transitDelayMin": 3.8,
+                "crowdingLevel": "elevated",
+                "mostCrowdedHub": "서울역",
+                "estimated": True,
+            },
+            "ports": {
+                "throughputIndex": 99.5,
+                "dwellDays": 3.2,
+                "totalAreaHa": 911,
+                "terminalCount": 7,
+                "icCount": 31,
+                "estimated": True,
+            },
+            "rail": {
+                "ktxReliabilityPct": 96.4,
+                "ktxDelayMin": 2.2,
+                "corridorCount": 8,
+                "regionalLineCount": 21,
+                "estimated": True,
+            },
+            "supplyChain": {
+                "resilienceIndex": 97.5,
+                "freightCostIndex": 100.5,
+                "backlogIndex": 10.4,
+                "logisticsAlertLevel": "normal",
+                "portDisruptionActive": False,
+                "transitStrikeActive": False,
+                "estimated": True,
+            },
+            "estimated": True,
+        }
+
+    def test_presence_gated_housing_credit_audit_and_anti_skip(self):
+        auditor = RealityAuditor(_RESEARCH_DIR.parent)
+
+        # Absent -> 0 housing_credit checks
+        rep_absent = auditor.evaluate(self._world_snap(), macro_state={"week": 1})
+        self.assertEqual([c for c in rep_absent["checks"] if c["domain"] == "housing_credit"], [])
+
+        # Valid -> 4 ok checks, zero -0, allow_nan=False, zero banned punctuation
+        rep_ok = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": self._valid_housing()})
+        hc_checks = {c["id"]: c for c in rep_ok["checks"] if c["domain"] == "housing_credit"}
+        self.assertEqual(set(hc_checks.keys()), {
+            "housing_jeonse_wolse_bounds",
+            "housing_conversion_wolse_shift",
+            "housing_dsr_rir_stress",
+            "housing_credit_provenance",
+        })
+        for cid, chk in hc_checks.items():
+            self.assertEqual(chk["status"], "ok", f"{cid} should be ok: {chk}")
+        wire = json.dumps(rep_ok, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, wire)
+
+        # Non-dict root -> immediate alert provenance check (never silently skipped)
+        rep_bad_root = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": "bad"})
+        bad_root_checks = [c for c in rep_bad_root["checks"] if c["domain"] == "housing_credit"]
+        self.assertEqual(len(bad_root_checks), 1)
+        self.assertEqual(bad_root_checks[0]["status"], "alert")
+
+        # Multi-container anti-skip: valid seoul MUST NOT mask corrupt/OOB sibling nation/national or non-dict macro
+        hostile = self._valid_housing()
+        hostile["nation"]["jeonseIdx"] = 10**5000
+        hostile["national"] = {"conversionRatePct": float("nan"), "dsrStressPct": True}
+        hostile["macro"] = ["not-a-dict"]
+        hostile["guCount"] = 24.5
+        hostile["sidoCount"] = True
+        hostile["estimated"] = 1
+        rep_hostile = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": hostile})
+        h_map = {c["id"]: c for c in rep_hostile["checks"] if c["domain"] == "housing_credit"}
+        self.assertEqual(h_map["housing_jeonse_wolse_bounds"]["status"], "alert")
+        self.assertEqual(h_map["housing_conversion_wolse_shift"]["status"], "alert")
+        self.assertEqual(h_map["housing_dsr_rir_stress"]["status"], "alert")
+        self.assertEqual(h_map["housing_credit_provenance"]["status"], "alert")
+        self.assertIn("invalid_macro_container", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("estimated_flag_not_true", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("guCount_ne_25", h_map["housing_credit_provenance"]["note"])
+        self.assertIn("sidoCount_ne_17", h_map["housing_credit_provenance"]["note"])
+
+        # -0.0 normalization
+        neg_zero = self._valid_housing()
+        neg_zero["seoul"]["divergencePp"] = -0.0
+        neg_zero["seoul"]["jeonseIdx"] = 1.0
+        rep_nz = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "housingCredit": neg_zero})
+        nz_wire = json.dumps(rep_nz, ensure_ascii=False, allow_nan=False)
+        self.assertNotIn("-0.0", nz_wire)
+
+    def test_presence_gated_transit_logistics_audit_and_anti_skip(self):
+        auditor = RealityAuditor(_RESEARCH_DIR.parent)
+
+        # Absent -> 0 transit_logistics checks
+        rep_absent = auditor.evaluate(self._world_snap(), macro_state={"week": 1})
+        self.assertEqual([c for c in rep_absent["checks"] if c["domain"] == "transit_logistics"], [])
+
+        # Valid -> 4 ok checks
+        rep_ok = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": self._valid_transit()})
+        tl_checks = {c["id"]: c for c in rep_ok["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(set(tl_checks.keys()), {
+            "transit_seoul_crowding_bounds",
+            "logistics_port_throughput_bounds",
+            "logistics_rail_resilience_bounds",
+            "transit_logistics_provenance",
+        })
+        for cid, chk in tl_checks.items():
+            self.assertEqual(chk["status"], "ok", f"{cid} should be ok: {chk}")
+        # Provenance flags: mixed OSM/rail/curated-hub counts and synthetic crowding proxy must be measured: False
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["measured"], False)
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["seoul_metro_taps_measured"], True)
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["port_and_rail_topology_measured"], False)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["measured"], False)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["seoul_metro_taps_measured"], True)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["crowding_conversion_measured"], False)
+
+        # Non-dict root -> immediate alert with measured: False provenance
+        rep_bad_root = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": [1, 2]})
+        bad_root_checks = [c for c in rep_bad_root["checks"] if c["domain"] == "transit_logistics"]
+        self.assertEqual(len(bad_root_checks), 1)
+        self.assertEqual(bad_root_checks[0]["status"], "alert")
+        self.assertIs(bad_root_checks[0]["measured"]["measured"], False)
+
+        # Tier contradictions (crowdingLevel & logisticsAlertLevel), corrupt sibling containers, wrong integer counts
+        hostile = self._valid_transit()
+        hostile["seoul"]["peakSubwayCrowdingPct"] = 182.0
+        hostile["seoul"]["crowdingLevel"] = "normal"  # contradicts >= 170 severe
+        hostile["supplyChain"]["resilienceIndex"] = 40.0
+        hostile["supplyChain"]["logisticsAlertLevel"] = "normal"  # contradicts < 55 alert
+        hostile["national"] = {"throughputIndex": float("inf")}
+        hostile["nation"] = "not-a-dict"
+        hostile["hubCount"] = 11
+        hostile["metroStationCount"] = 304.5
+        hostile["portTerminalCount"] = True
+        hostile["estimated"] = "true"
+        rep_hostile = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": hostile})
+        t_map = {c["id"]: c for c in rep_hostile["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(t_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_contradicts_pct", t_map["transit_seoul_crowding_bounds"]["note"])
+        self.assertEqual(t_map["logistics_port_throughput_bounds"]["status"], "alert")
+        self.assertEqual(t_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_contradicts_resilience", t_map["logistics_rail_resilience_bounds"]["note"])
+        self.assertEqual(t_map["transit_logistics_provenance"]["status"], "alert")
+        self.assertIn("invalid_nation_container", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("hubCount_ne_12", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("metroStationCount_ne_305", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("portTerminalCount_ne_7", t_map["transit_logistics_provenance"]["note"])
+        self.assertIn("estimated_flag_not_true", t_map["transit_logistics_provenance"]["note"])
+        wire = json.dumps(rep_hostile, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, wire)
+
+        # B1 Regression 1: crowdingLevel-only bogus payload must emit transit_seoul_crowding_bounds == alert (never skip)
+        rep_crowd_only = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "seoul": {"crowdingLevel": "BOGUS_LEVEL"}}},
+        )
+        crowd_only_map = {c["id"]: c for c in rep_crowd_only["checks"] if c["domain"] == "transit_logistics"}
+        self.assertIn("transit_seoul_crowding_bounds", crowd_only_map)
+        self.assertEqual(crowd_only_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("invalid_crowdingLevel:seoul", crowd_only_map["transit_seoul_crowding_bounds"]["note"])
+
+        # B1 Regression 2: logisticsAlertLevel-only bogus payload must emit logistics_rail_resilience_bounds == alert (never skip)
+        rep_alert_only = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "supplyChain": {"logisticsAlertLevel": "BOGUS_ALERT"}}},
+        )
+        alert_only_map = {c["id"]: c for c in rep_alert_only["checks"] if c["domain"] == "transit_logistics"}
+        self.assertIn("logistics_rail_resilience_bounds", alert_only_map)
+        self.assertEqual(alert_only_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("invalid_logisticsAlertLevel:supplyChain", alert_only_map["logistics_rail_resilience_bounds"]["note"])
+
+        # B1 Regression 3: cross-container crowdingLevel contradiction (seoul severe vs root normal) -> alert
+        cross_crowd = self._valid_transit()
+        cross_crowd["seoul"]["peakSubwayCrowdingPct"] = 190.0
+        cross_crowd["seoul"]["crowdingLevel"] = "severe"
+        cross_crowd["crowdingLevel"] = "normal"
+        rep_cross_crowd = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": cross_crowd})
+        cc_map = {c["id"]: c for c in rep_cross_crowd["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(cc_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_contradicts_pct:root", cc_map["transit_seoul_crowding_bounds"]["note"])
+
+        # B1 Regression 4: cross-container logisticsAlertLevel contradiction (supplyChain alert vs nation normal) -> alert
+        cross_alert = self._valid_transit()
+        cross_alert["supplyChain"]["resilienceIndex"] = 30.0
+        cross_alert["supplyChain"]["logisticsAlertLevel"] = "alert"
+        cross_alert["nation"] = {"logisticsAlertLevel": "normal"}
+        rep_cross_alert = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": cross_alert})
+        ca_map = {c["id"]: c for c in rep_cross_alert["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ca_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_contradicts_resilience:nation", ca_map["logistics_rail_resilience_bounds"]["note"])
+
+        # B1 Regression 5: same-container dual-alias contradiction (resilienceIndex=85.0 vs supplyChainResilienceIndex=30.0) -> alert
+        dual_alias = self._valid_transit()
+        dual_alias["supplyChain"]["resilienceIndex"] = 85.0
+        dual_alias["supplyChain"]["supplyChainResilienceIndex"] = 30.0
+        dual_alias["supplyChain"]["logisticsAlertLevel"] = "normal"
+        rep_dual = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": dual_alias})
+        da_map = {c["id"]: c for c in rep_dual["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(da_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn(
+            "logisticsAlertLevel_contradicts_resilience:supplyChain:supplyChain.supplyChainResilienceIndex",
+            da_map["logistics_rail_resilience_bounds"]["note"],
+        )
+
+        # NB-I2-1 Regression: sibling label-only disagreement with ZERO numeric fields -> alert
+        rep_crowd_disagree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "seoul": {"crowdingLevel": "normal"}, "crowdingLevel": "severe"}},
+        )
+        cd_map = {c["id"]: c for c in rep_crowd_disagree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(cd_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_sibling_disagreement", cd_map["transit_seoul_crowding_bounds"]["note"])
+
+        rep_alert_disagree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "supplyChain": {"logisticsAlertLevel": "normal"}, "nation": {"logisticsAlertLevel": "alert"}}},
+        )
+        ad_map = {c["id"]: c for c in rep_alert_disagree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ad_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_sibling_disagreement", ad_map["logistics_rail_resilience_bounds"]["note"])
+
+        # Agreeing sibling labels without numeric fields remain ok
+        rep_label_agree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={
+                "transitLogistics": {
+                    "estimated": True,
+                    "seoul": {"crowdingLevel": "elevated"},
+                    "crowdingLevel": "ELEVATED",
+                    "supplyChain": {"logisticsAlertLevel": "warning"},
+                    "nation": {"logisticsAlertLevel": " warning "},
+                }
+            },
+        )
+        ag_map = {c["id"]: c for c in rep_label_agree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ag_map["transit_seoul_crowding_bounds"]["status"], "ok")
+        self.assertEqual(ag_map["logistics_rail_resilience_bounds"]["status"], "ok")
+
+    def test_macro_bridge_housing_and_transit_getters_200_and_404(self):
+        mode = {"allow_w3": True, "nan_mode": False, "oversize_mode": False}
+
+        class _Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                if self.path == "/housing-credit":
+                    if mode["nan_mode"]:
+                        body = b'{"schema": "koop-housing-credit-live-v1", "x": NaN, "y": Infinity, "estimated": true}'
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    if not mode["allow_w3"]:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    body = json.dumps({"schema": "koop-housing-credit-live-v1", "guCount": 25, "sidoCount": 17, "estimated": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if self.path == "/transit-logistics":
+                    if mode["oversize_mode"]:
+                        # 4 MiB + 1024 bytes payload exceeding _MAX_HTTP_JSON_BYTES
+                        pad = "a" * (4 * 1024 * 1024 + 1024)
+                        body = f'{{"schema":"koop-transit-logistics-live-v1","pad":"{pad}","estimated":true}}'.encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    if not mode["allow_w3"]:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    body = json.dumps({"schema": "koop-transit-logistics-live-v1", "hubCount": 12, "estimated": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            port = srv.server_address[1]
+            client = MacroHttpClient(f"http://127.0.0.1:{port}")
+            hc = client.get_housing_credit()
+            tl = client.get_transit_logistics()
+            self.assertIsNotNone(hc)
+            self.assertEqual(hc["guCount"], 25)
+            self.assertIsNotNone(tl)
+            self.assertEqual(tl["hubCount"], 12)
+            self.assertTrue(client.connected)
+            self.assertEqual(client.errors, 0)
+
+            # optional_404=True must preserve connected=True and errors=0 on older macro-service
+            mode["allow_w3"] = False
+            self.assertIsNone(client.get_housing_credit())
+            self.assertIsNone(client.get_transit_logistics())
+            self.assertTrue(client.connected)
+            self.assertEqual(client.errors, 0)
+
+            # NB1: non-standard NaN/Infinity JSON constants must be rejected without raising
+            mode["allow_w3"] = True
+            mode["nan_mode"] = True
+            self.assertIsNone(client.get_housing_credit())
+            self.assertFalse(client.connected)
+            self.assertEqual(client.errors, 1)
+            mode["nan_mode"] = False
+
+            # NB1: oversized (> 4 MiB) HTTP response must be rejected without raising
+            mode["oversize_mode"] = True
+            self.assertIsNone(client.get_transit_logistics())
+            self.assertFalse(client.connected)
+            self.assertEqual(client.errors, 2)
+            mode["oversize_mode"] = False
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 class TestPunctuationHygiene(unittest.TestCase):
