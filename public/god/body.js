@@ -6,7 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away, at} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { PAY, PAY_SX, payBand, occPayK, ownWage } from '../lib/kr-wage.js';
+import { PAY, PAY_SX, payBand, occPayK, ownWage, WAGE_SD } from '../lib/kr-wage.js';
 import { earns, UNEMPLOYED, STUDENT, SENIOR_JOB, SENIOR_JOB_PAY } from '../lib/kr-occupation.js';
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
@@ -266,7 +266,10 @@ export function spouseOf(n, fam = familyOf(n), t = Date.now()) {
      일하지 않는 65세 이상 배우자는 이 몸이 일하지 않을 때와 같은 노후 소득(oldIncome)을 자기 몫으로 받는다. 전에는 노령연금 평균 70만원만 받아, 같은 부부라도 누구에게 깃드는지에 따라 벌이가 뒤바뀌었다. 158회차 */
   const u = (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000, work = me ? u < p : age >= 65 ? u < (age < 80 ? SP_OLD : SP_OLD80) : true;
   if (!work && age >= 65) return { work, net: oldIncome({ ...n, uuid: 'sp:' + (n.uuid || n.name || ''), occupation: '' }) * 1e4 };
-  return { work, net: work ? netPay((femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id) * 1e4, t, age) : 0 }; /* 같은 시도 임금 비 */
+  if (!work) return { work, net: 0 };
+  const m = (femOf(n) == null ? PAY.find(q => age < q[0])[1] * (me ? 0.8 : 1) : payBand(age, !femOf(n))) * wageK(detectRegion(placeOf(n)).id); /* 같은 시도 임금 비 */
+  /* 직업을 모르는 배우자도 사람마다 월급이 다르다. 폭은 직업까지 퍼진 거리 직장인의 것(WAGE_SD) */
+  return { work, net: netPay((n.uuid ? ownWage(m, normal('sp:' + n.uuid), WAGE_SD) : m) * 1e4, t, age) };
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */

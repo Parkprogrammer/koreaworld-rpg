@@ -27,7 +27,7 @@ export const shopIncome = (mean, z) => Math.max(SHOP_MIN, Math.round(mean * SHOP
 // 이름 있는 시민의 월급이 같은 직업, 나이, 성별의 평균 둘레로 퍼진 정도. 위와 같은 소득 구간에 맞춘 추정. 165회차.
 export const JOB_SD = .9;
 /** m: 나이, 성별, 지역, 직업으로 셈한 평균(만원), z: 사람마다 고정된 표준정규 수 -> 월급(만원). 하루를 다 일하는 월급 아래(짧게 일하는 어르신 등)는 그대로 */
-export const ownWage = (m, z) => m <= WAGE_FLOOR ? m : aboveFloor(m, z, JOB_SD);
+export const ownWage = (m, z, sd = JOB_SD) => m <= WAGE_FLOOR ? m : aboveFloor(m, z, sd);
 
 // 직업에 따른 월급: 직업 대분류별 월평균 임금(만원). 지역별고용조사 2023년 하반기 '직업대분류별 임금수준'의 구간 비율
 //   (100, 200, 300, 400만 원 미만)에 로그정규를 맞춰 셈한 평균이라 추정이다. 163회차.

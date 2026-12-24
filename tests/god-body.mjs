@@ -558,3 +558,11 @@ console.log('god-body family and wallet: ok');
   assert.equal(homeIncome({ uuid: 'hi-k', age: 22, occupation: '학생', family_type: '혼자 거주' }), 0);
   assert.equal(homeIncome({ uuid: 'hi-p', age: 28, occupation: '사무원', family_type: '부모와 동거' }), 0);
 }
+// 배우자의 월급도 사람마다 다르고 평균은 그대로다. 166회차.
+{
+  const { spouseOf, familyOf } = await import('../public/god/body.js'), base = { age: 35, sex: '남자', occupation: '총무 사무원', family_type: '배우자와 거주', district: '마포구' };
+  const t = Date.UTC(2026, 6, 1), nets = [];
+  for (let i = 0; i < 3000; i++) { const n = { ...base, uuid: 'spp' + i }, s = spouseOf(n, familyOf(n), t); if (s.work) nets.push(s.net); assert.deepEqual(s, spouseOf(n, familyOf(n), t)); if (!s.work) assert.equal(s.net, 0); }
+  const avg = nets.reduce((a, b) => a + b) / nets.length, one = [...Array(20)].map((_, i) => spouseOf({ ...base, name: 'k' + i }, familyOf(base), t)).find(s => s.work).net;
+  assert.ok(new Set(nets).size > 200, 'spouses earn different pay'); assert.ok(Math.abs(avg / one - 1) < .06, 'mean kept ' + Math.round(avg) + ' ' + one);
+}
