@@ -80,4 +80,26 @@ for (const id of ['sedan_c', 'suv_ev', 'truck_1t', 'shuttle', 'police_ev']) {
   c.hp = 100; run(); assert.ok(!c.dents && body().geometry === inner); }
 // 6) Two-wheelers and a new car carry none
 { const { c, fleet } = game('scooter_125'); c.onHit(5, 0, -1); assert.ok(!c.dents); fleet.selectVehicle('sedan_c', true); c.onHit(9, 0, -1); assert.ok(c.dents.length); fleet.selectVehicle('sedan_c', true); assert.ok(!c.dents); }
+// Glass: a door hit crazes that side only, a hard frontal hit cracks the windscreen, a light one does not, a repair makes it whole
+for (const id of ['sedan_c', 'suv_c', 'suv_ev', 'hatch', 'police_ev'].filter(k => specs[k])) {
+  const L = specs[id].length / 2, W = specs[id].width / 2, dull = o => { const K = o.geometry.attributes.aCoat, C = o.geometry.attributes.color; let n = 0; for (let i = 0; i < K.count; i++) if (!K.getX(i) && C.getY(i) > .129 && C.getY(i) < .62 && Math.abs(C.getX(i) / C.getY(i) - .93) < .002) n++; return n; };
+  const crash = (v, nx, nz) => { const G = game(id), n0 = tris(G.fleet.root); G.c.hitAt = { x: nx * W, z: nz * L, half: .8 }; const t = performance.now(); G.c.onHit(v, nx, nz); const ms = performance.now() - t; G.run(); return { ...G, ms, more: tris(G.fleet.root) - n0 }; };
+  const side = crash(9, -1, 0), doors = ['door-0', 'door-1'].map(n => dull(side.mesh(n)));
+  assert.ok(doors.filter(n => n > 150).length === 1, `${id}: only the glass that was hit is crazed, ${doors}`);
+  const front = crash(16, 0, -1), soft = crash(9, 0, -1), rear = crash(10, 0, 1);
+  assert.ok(dull(front.mesh('windscreen')) > 120, `${id}: windscreen cracks`); assert.equal(dull(soft.mesh('windscreen')), 0);
+  for (const k of [side, front, rear]) { assert.ok(k.more < 13000, `${id} adds ${k.more} triangles`); k.fleet.root.traverse(o => { if (o.isMesh && o.geometry.userData.cracked) for (const n of ['position', 'normal']) assert.ok(o.geometry.attributes[n].array.every(Number.isFinite)); }); }
+  console.log(id, 'side, front, rear: triangles', [side, front, rear].map(k => k.more).join(' '), 'ms', [side, front, rear].map(k => k.ms.toFixed(0)).join(' '));
+  front.c.hp = 100; front.run(); assert.equal(dull(front.mesh('windscreen')), 0, 'whole again after a repair');
+}
+// Its sound: once per newly broken pane, none for a light hit, for a second hit on glass already broken, or for getting into a car that is broken already
+{ const rung = []; globalThis.__koopSfx = { cue: (name, gain, x, z, o) => { assert.ok(gain > 0 && gain <= .7 && o.own); rung.push(name); return true; } };
+  const { c, fleet, run } = game('sedan_c'), W = specs.sedan_c.width / 2, L = specs.sedan_c.length / 2;
+  c.hitAt = { x: 0, z: -L, half: .8 }; c.onHit(9, 0, -1); run(); assert.deepEqual(rung, []);
+  c.hitAt = { x: 0, z: -L, half: .8 }; c.onHit(16, 0, -1); assert.ok(rung.includes('glass_screen')); const n = rung.filter(k => k === 'glass_screen').length; assert.equal(n, 1);
+  c.hitAt = { x: 0, z: -L, half: .8 }; c.onHit(16, 0, -1); assert.equal(rung.filter(k => k === 'glass_screen').length, 1, 'already cracked');
+  c.hitAt = { x: -W, z: 0, half: .8 }; rung.length = 0; c.onHit(9, -1, 0); assert.deepEqual(rung, ['glass_side']);
+  rung.length = 0; c.dents = c.dents.map(k => ({ ...k, s: null })); c.redent(); assert.deepEqual(rung, [], 'taken over broken'); assert.ok(c.dents.glass[0] > 0);
+  c.hp = 100; run(); c.hitAt = { x: -W, z: 0, half: .8 }; c.onHit(9, -1, 0); assert.deepEqual(rung, ['glass_side'], 'new glass after a repair can break again');
+  delete globalThis.__koopSfx; }
 console.log('[PASS] car dents');
