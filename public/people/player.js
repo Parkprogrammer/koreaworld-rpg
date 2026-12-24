@@ -95,7 +95,7 @@ export async function createPlayer(host, localSkin) {
       keep('tread', prone && mo.swB < .5 && mo.swC < .5); keep('climb_out', climb != null, { arg: { k: climb } }); keep('book', (mo.readF || 0) > .2);
       // the place's own movements. Those with an end start over for as long as they are asked for
       const list = job?.do ? [].concat(job.do) : []; if (job?.at) for (const k in job.at) job.arg[k] = own(job.at[k]); for (const x of jobs) if (!list.includes(x)) { jobs.delete(x); body.acts.stop(x); }
-      for (const x of list) { const g = gesture(x); if (!g) continue; jobs.add(x); const a = body.acts.start(x, { side: job.side || 'R', arg: job.arg || (job.height ? { height: job.height } : null), seconds: 1e9 }); if (g.seconds && a.t > g.seconds) a.t -= g.seconds; if (job.fresh) a.t = 0; } if (job?.fresh) job.fresh = false;
+      for (const x of list) { const g = gesture(x); if (!g) continue; jobs.add(x); const a = body.acts.start(x, { side: job.side || 'R', arg: job.arg || (job.height ? { height: job.height } : null), seconds: 1e9, out: .15 }); if (g.seconds && a.t > g.seconds) a.t -= g.seconds; if (job.fresh) a.t = 0; } if (job?.fresh) job.fresh = false;
       carry(state.mode === 'walk' && !busy && !swim && !fly && !falling && !state.bike ? state.seat?.hands || state.hands : null);
       if (mo.landT > 0 && landed <= 0 && !busy) body.acts.start('land', { arg: { force: mo.landS } }); landed = mo.landT; if (mo.hitT > 0 && hit <= 0) body.acts.start('hit'); hit = mo.hitT;
       const now = mo.fid && !job?.do && !state.inTalk && !state.bike ? mo.fid.k : ''; if (now !== cue) { if (cue) body.acts.stop(cue); if (now) body.acts.start(now, { side: mo.fid.s > 0 ? 'R' : 'L' }); cue = now; }

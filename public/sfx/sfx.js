@@ -438,6 +438,8 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; } };
+  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; },
+    /** For places with sounds of their own (rides/ride-sound.js): the running context, the way out that this switch and the shocks act on, the seams of a loop, and the shared recordings */
+    port: () => (on && ensure() ? { ctx, out: reacts.amb, edges, sample } : null) };
   return api;
 }

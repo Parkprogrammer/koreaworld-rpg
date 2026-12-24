@@ -2466,8 +2466,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     ag.sig = 2;
     if (d > 0.5) return Mmin(sp, Mmax(1.2, Msqrt(3 * d)));
-    if (!a.st) a.st = { x: x - tz * (ag.wid * 0.5 + 0.7), z: z + tx * (ag.wid * 0.5 + 0.7), y: a.y, yaw: 0, s: 1, tx: 1 }, a.wt = 10;
-    if (Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.5) { a.ab = 1; a.wt = 0; a.st = 0; h.t = 11; }
+    const D = globalThis.__koopStreetDents, al = D?.wait?.(ag) || 0; // 뒷문 (traffic-ext/street-dents.js)
+    if (!a.st) a.st = { x: x + tx * al - tz * (ag.wid * 0.5 + 0.7), z: z + tz * al + tx * (ag.wid * 0.5 + 0.7), y: a.y, yaw: 0, s: 1, tx: 1 }, a.wt = 10;
+    if (al ? D.board(ag, a, h, dt) : Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.5) { a.ab = 1; a.wt = 0; a.st = 0; h.t = 11; }
     return 0;
   }
   // 옆 차로가 비었을 때만 차로를 바꾼다(옆이나 바로 앞뒤에 같은 방향 차가 있으면 깜빡이만 켜고 기다린다).
@@ -3525,8 +3526,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     curbBudget = 40;
     uNight.value = todN(); uVSnow.value = vSnowOf();
     if (playerPos) setFarLod(st?.mode === 'fly' && playerPos.y - heightAt(playerPos.x, playerPos.z) > 60, playerPos.x, playerPos.z);
-    // Flying past does not stop the city: at any speed the cars drive on. Only what is laid out around the player (road graph outside
-    //   Seoul, signal heads, parked cars) waits above 216 km/h, where it would be built again several times a second.
+    // Flying past does not stop the city: at any speed the cars drive on. Only what is laid out around the player (signal heads,
+    //   parked cars) waits above 216 km/h, where it would be built again several times a second. The road graph outside Seoul moves in long steps.
     const air2 = st?.mode === 'fly' && st.flyVel?.lengthSq?.() || 0, hold = air2 > 3600;
     if (!edges.length || !playerPos || air2 > 784) wanted.interrupt();
     if (!edges.length || !playerPos) return playerPos && syncHi(playerPos.x, playerPos.z);
@@ -3551,8 +3552,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // refreshNearbyLights, which took the commit tag, so the chunks committed meanwhile never built a regional graph
       // (Gwangmyeong station 2026-12-13: no regional edges, 0 cars)
       const g0 = perfN.graph;
-      if (!hold) refreshRegional(px, pz, npc);
-      if (!hold && (perfN.graph !== g0 || !(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit)) {
+      // Held for the whole flight, the graph stayed behind and the streets outside Seoul had no cars at all under a fast suit.
+      // Low enough to see them, it moves along once per 500 m.
+      if (!hold || !(Mhypot(px - krX, pz - krZ) <= 500) && py - heightAt(px, pz) < 400) refreshRegional(px, pz, npc);
+      if (perfN.graph !== g0 || !hold && (!(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit)) {
         lastLightPx = px; lastLightPz = pz; refreshNearbyLights(px, pz); refreshViaducts(px, pz, 1);
       }
       if (krN && (scene?.userData?.xsV | 0) !== krV) regionalBuses();
