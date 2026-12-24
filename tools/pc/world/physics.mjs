@@ -246,9 +246,10 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       // it on the simulation tick regardless of the native render cadence.
       manual=Math.max(0,manual-dt);
       if (st.mode==='drive' && !manual) {
-        const d=car.yaw-(car.drift||0)*.42-st.camYaw;
-        st.camYaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3.2);
-        const tilt=Math.min(.1,Math.max(-.08,-(car.pitch||0)*.45));
+        // The browser's own chase camera (public/app-ext/drive-view.js) decides where to look and how fast.
+        const ground=!fleet.isAircraft,d=(ground?fleet.view.yaw:car.yaw)-st.camYaw;
+        st.camYaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*(ground?fleet.view.rate:2.5));
+        const tilt=ground?Math.min(.1,Math.max(-.08,-(car.pitch||0)*.45)):0;
         st.camPitch+=(.22+tilt-st.camPitch)*Math.min(1,dt*2.2);
       }
       if (![pos.x,pos.y,pos.z,st.yaw,car.fuel??0,car.batt??0,car.speed].every(Number.isFinite))
