@@ -194,6 +194,11 @@ for (const [mode, radius] of [
   document.pointerLockElement = {};
   map.onPick = (...args) => picks.push(args);
   map.toggleBig({ pos: { x: 0, z: 0 } });
+  big.onclick?.(at(0.5, 0.5));
+  assert.deepEqual(map.mapPoint(9, 9), [0.5, 0.5], 'the dialog opens before the large map has arrived');
+  assert.equal(map.atlas(0, 0), undefined);
+  await new Promise(done => map.atlas(0, 0, done));
+  assert.equal(picks.length, 0);
   assert.ok(dialog.open && map.bigOpen && elements['map-fast'].checked);
   assert.equal(document.pointerLockElement, null);
   assert.equal(elements.mini['aria-expanded'], 'true');
