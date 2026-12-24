@@ -160,14 +160,13 @@ for (const [file, expected] of [
   assert.deepEqual(derived.filter(name => picked.has(name + '.mjs')), expected, file);
 }
 assert.ok(names(['public/data/world-static.json']).includes('regional-station-halls-v77.mjs'));
-for (const file of ['public/chunks/height_2_-3.bin', 'public/chunks/height_-12_38.bin', 'public/data/han-river.json',
-  'scripts/lib/displayed-ground.mjs', 'scripts/build-bank-heights.mjs', 'public/structs/bank-heights.js']) {
-  assert.ok(names([file]).includes('bank-heights.mjs'), file);
+for (const file of ['scripts/build-bank-heights.mjs', 'scripts/lib/bank-heights-fresh.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js',
+  'public/chunks/height_2_-3.bin', 'public/chunks/height_-12_38.bin', 'public/data/han-river.json', 'scripts/lib/displayed-ground.mjs']) {
+  const selected = names([file]);
+  assert.ok(selected.includes('road-banks.mjs'), file);
+  assert.ok(selected.includes('bank-heights.mjs'), file);
 }
 assert(!names(['public/chunks/height_notes.txt']).includes('bank-heights.mjs'));
-for (const file of ['scripts/build-bank-heights.mjs', 'public/structs/bank-heights.js', 'public/structs/pavement.js']) {
-  assert.ok(names([file]).includes('road-banks.mjs'), file);
-}
 for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
 }
