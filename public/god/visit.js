@@ -5,6 +5,7 @@
 //   모르는 사람이면 대개 인터폰으로만 답한다. 아파트와 다세대는 공동현관 인터폰부터 거친다. 밤 21시 반부터 아침 8시까지는 초인종을 누르지 않는다.
 //   열어 줄 확률은 모형 추정이다(조사 자료 없음, OPEN 표). 같은 사람에게는 하루 한 번만 해 볼 수 있다(결과가 날마다 같은 해시로 정해진다).
 // 번들 밖 모듈. 찾아갈 사람이 정해졌을 때(arm) 또는 마음 보기가 켜졌을 때(watch)만 1초마다 집과의 거리를 잰다.
+import { giftOf } from './levels.js';
 const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
 const G = () => globalThis.__game, god = () => globalThis.__god || { s: {}, sv() {} }, s0 = () => god().s;
 const L = s => globalThis.__i18n?.tr?.(s) ?? s;
@@ -24,8 +25,8 @@ export function tie(n, me, met) {
   if (me && ((n.rel || []).some(r => r[0] === me.uuid) || (me.rel || []).some(r => r[0] === n.uuid) || String(n.uuid).startsWith(me.uuid + ':'))) return 'knows';
   return met ? 'met' : 'stranger';
 }
-/** 오늘 이 사람이 문을 열어 줄지 (사람, 날짜마다 같은 결과) */
-export const opens = (uuid, day, k) => hs(`${uuid}|${day}|door`) < (OPEN[k] ?? OPEN.stranger);
+/** 오늘 이 사람이 문을 열어 줄지 (사람, 날짜마다 같은 결과). more: 신의 선물 '열리는 문'이 모르는 사람에게 더하는 확률 (놀이) */
+export const opens = (uuid, day, k, more = 0) => hs(`${uuid}|${day}|door`) < (OPEN[k] ?? OPEN.stranger) + (k in OPEN && k !== 'stranger' ? 0 : more);
 
 // 장면 글 (짧고 구체적인 일상 말투). 앞은 처지(psyche sit)별 문 연 뒤 이야기
 // 문 앞에서 보낸 시간(분): 외롭거나 버거운 사람과는 길게, 바쁜 사람과는 짧게
@@ -148,7 +149,7 @@ const xp = (g, v) => g.ensureQuests?.().then(q => q.addXp?.(v, 0), () => {});
 
 async function ring(g, n, k, st, head) {
   const dy = kday();
-  if (!opens(n.uuid, dy, k)) {
+  if (!opens(n.uuid, dy, k, giftOf('door') / 100)) {
     mark(n, 'intercom'); xp(g, 10); g.npc.advClock?.(2);
     const el = await card(head + `<p class="r" translate="no">${esc(L(T.intercom))}</p>`, [{ t: L(T.note) }], i => i === 0 && note(g, n, head));
     return el;
