@@ -1731,6 +1731,12 @@ export function* landmarkSteps({
         if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
         continue;
       }
+      // Nothing but the far silhouette: show it or not, none of the questions below applies (some 380 entries around Gangnam)
+      if (e.farMesh && distanceSquared >= pre * pre && !e.nearObj && !e.nearPromise && !e.groves) {
+        let on = distanceSquared < e.farRadius * e.farRadius;
+        if (on && frustum) { _sphere.center.set(e.x, e.y + e.h * 0.5, e.z); _sphere.radius = e.boundR; on = frustum.intersectsSphere(_sphere); }
+        e.farMesh.visible = on; continue;
+      }
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.

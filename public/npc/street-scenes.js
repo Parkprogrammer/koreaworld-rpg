@@ -10,8 +10,8 @@ const { sin, cos, atan2, hypot, min, max, abs, PI, floor } = Math;
 
 export const EVERY = [20, 40], MOST = 3, SEEN = [5, 44], GONE = 110;   // s between two scenes, scenes at once, m from the player (hands and backs move up to about 40 m: people/levels.js), m where one is given up
 const AGAIN = 260, REST = 170;   // s until the same person, and the same kind of scene, may come again
-const KEEP = 12, MOVED = 60;      // people the queues at bus stops and station stairs leave to the street (all of them stood in one before), s until the same person is moved again
-const FEW = 5;                   // fewer free people than this in view: gather() some
+const KEEP = 6, MOVED = 60;      // people the queues at bus stops and station stairs leave to the street (all of them stood in one before), s until the same person is moved again
+const FEW = 2;                   // fewer free people than this in view: gather() some
 const HEAR = 14;                 // m within which a line is spoken at all (npc.js shows it from 12 m)
 const TWO = new Set(['take', 'hug', 'photo', 'talk_both', 'surprise', 'big_heart', 'cheer']);
 
@@ -360,7 +360,7 @@ export function createStreetScenes(o) {
       for (const a of s.cast) if (a.st && a.wt < 1) a.wt = 1;   // the place is theirs as long as the scene lasts
       s.w -= dt; run(s);
     }
-    if (o.spots && (gatherIn -= dt) <= 0) { gatherIn = 4; if (!fast && live.length < MOST) gather(all); }
+    if (o.spots && (gatherIn -= dt) <= 0) { gatherIn = 3; if (!fast && !live.length && next < 9) gather(all); }   // just before a scene is due: people close by cost about .1 ms each to draw
     if ((next -= dt) > 0) return; next = 1.5; if (fast) return;
     if (live.length >= MOST || o.street?.any && o.street.at(x, z)) return;
     const wx = o.wx?.() || '', c = { h, we: !!o.weekend?.(), wet: /rain|snow|storm/.test(wx), shops: all.some(a => /com|sub/.test(a.zone || '')) }, w = weights(c);

@@ -687,6 +687,7 @@ export function createStreetClutter({ THREE }, scene) {
     moto.count = bikes; moto.instanceMatrix.needsUpdate = moto.instanceColor.needsUpdate = true; moto.boundingSphere = null; if (bikes) moto.computeBoundingSphere();
     return !cold;
   }
+  let later = 0, wait = 60, tried = '', known = 0; // the one retry on its way while the ground is still coming in
   const run = () => {
     if (dead) return;
     const g = G(), P = g?.st?.pos;
@@ -694,6 +695,8 @@ export function createStreetClutter({ THREE }, scene) {
     if (!P || !g.streamer?.shopsAt) return;
     const h = hourNow(), k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + Math.round(h * 4) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streamer.collider?.propObstacles?.length || 0) + ',' + (clear?.version || 0); // hydrants, poles, subway exits and guide tiles arrive later
     if (k === key || globalThis.__koopRush) return;
+    if (later && tried === k) return;
+    if (tried !== k) wait = 60; tried = k;
     if (!page) { // painted and shaped once, a piece a frame
       const steps = making ? null : setup(), work = globalThis.__koopWork;
       if (steps && work) making = work.run(steps).then(run, e => console.warn('street-clutter', e));
@@ -701,11 +704,16 @@ export function createStreetClutter({ THREE }, scene) {
       if (!page) return;
     }
     key = k;
-    if (!rebuild(P.x, P.z, h)) { key = ''; setTimeout(run, 60); }
+    // Not all places found yet: go on soon, or less and less often while nothing new comes in. One timer only: every call of the clock
+    // below used to start another chain of retries, a hundred rebuilds a second after a while in a place with one cell missing.
+    clearTimeout(later); later = 0;
+    if (rebuild(P.x, P.z, h)) return;
+    wait = spots.size !== known ? 60 : Math.min(4000, wait * 1.5); known = spots.size; key = '';
+    later = setTimeout(() => { later = 0; run(); }, wait);
   };
   const tick = setInterval(run, 1000);
   return {
     get count() { return shown + bikes; }, get motorbikes() { return bikes; },
-    dispose() { dead = 1; clearInterval(tick); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
+    dispose() { dead = 1; clearInterval(tick); clearTimeout(later); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
   };
 }
