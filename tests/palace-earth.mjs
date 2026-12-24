@@ -38,7 +38,8 @@ for (let tx = -2; tx <= 4; tx++) for (let tz = -5; tz <= 1; tz++) {
 }
 assert.ok(count[4] > 60 && count[8] >= 8, JSON.stringify(count));
 const worker = fs.readFileSync(new URL('src/chunk-worker.js', root), 'utf8');
-assert.match(worker, /royal = c == 7 && r\.u/);
+assert.match(worker, /fw\?\.\(P, ry, r\.u\) \|\| \[P\]\) ribbon\(s, w, ry, \.\.\.s\.p \|\| \[rCol, e\]\)/);
+assert.match(fs.readFileSync(new URL('public/structs/road-structs.js', root), 'utf8'), /\(P, dy, u\) => u \? u === 2 \? \[\] : \[Object\.assign\(P, \{ p: ROYAL \}\)\] : besideRoad\(/);
 
 // 5. The measured crossings and lane lines beside the walls still fit the roads of their tile (public/structs/station-paint.js).
 globalThis.fetch = async f => new Response(fs.readFileSync(f));
