@@ -428,7 +428,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
         const m = ag.motion, e = ag.edge, x = m[4], z = m[6];
         if ((x - P.x) ** 2 + (z - P.z) ** 2 > 360000) continue;
         // 택시 승강장: 역 120m 안을 지나는 빈 택시가 가끔 길가에 비상등 켜고 손님을 기다린다
-        if (ag.kind === 'taxi' && !ag.hl && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
+        if (ag.kind === 'taxi' && !ag.hl && !ag.em && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
           stations.some(s => hypot(s.x - x, s.z - z) < 120)) ag.hl = { a: null, s: m[0] + 20, t: 0 };
         // 버스 정류장: 서 있는 동안 근처에서 기다리던 시민 몇 명이 앞문으로 걸어가 타고, 탈 사람이 있으면 그만큼 더 선다
         if (ag.isBus && m[2] > 0 && e.stopS > 0 && Math.abs(m[0] - e.stopS) < 4 && ag._bs !== e.id + ':' + ag.spawnN) {
