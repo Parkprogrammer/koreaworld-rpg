@@ -7,10 +7,11 @@ import { kit, mix, pair } from './severance-towers.mjs';
 const {floor,round,max,min,hypot,sin,cos,PI,abs}=Math;
 const grain=(i,j,k=0)=>.94+.12*hash(i*7+k,j*13+5);
 
-export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=300,glass=0x8cc4ac}={}) {
+export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=300,glass=0x8cc4ac,lights=1,bare=false}={}) {
   const k=kit(site,extra,.55,rows,units,{panelOpacity:opacity,detailWithin:within});
-  const {cell,uv,strip,face,put,tiled}=k, ceiling=j=>j<9;
-  // Rooms of one storey, 12 m long and 4.1 m high, seen through the glass.
+  // A bare kit draws none of the shared pictures. The building brings its own on a smaller sheet.
+  const {uv,strip,face,put,tiled}=k, cell=bare?()=>{}:k.cell, ceiling=j=>j<9;
+  // Rooms of one storey, 12 m long and 4.1 m high, seen through the glass. lights makes up for dense glass at night.
   for(let n=0;n<8;n++)cell('room'+n,n%2*252,n<4?(n>>1)*88:828+(n-4>>1)*88,248,84,(u,v,i,j)=>{
     const bay=floor(i/41), a=i%41, room=bay+n*23, lamp=j>4&&j<8&&a>6&&a<34&&hash(room,3)>.3;
     const blind=hash(room,8)>.6?.18+.34*hash(room,9):0, open=hash(room,11)>.5;
@@ -24,7 +25,7 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
     }
     if(a<2&&!ceiling(j))day=mix(day,[120,128,126],.55);
     if(lamp)day=[232,236,226];
-    const on=hash(room,21)>.6, night=on?lamp?[236,230,208]:mix(day.map(c=>c*1.05),[120,108,84],.4).map(c=>c*(1.02-.45*v)):day.map(c=>c*.09+2);
+    const on=hash(room,21)>.6, night=on?lamp?[236,230,208]:mix(day.map(c=>c*1.05),[120,108,84],.4).map(c=>c*(1.02-.45*v)*lights):day.map(c=>c*.09+2);
     return pair(day,open?night:night.map(c=>c*.8));
   });
   // Bands of long metal slats, 12 m by 2 m.
@@ -92,6 +93,12 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
       for(let i=0;i<=n;i++){const a=l+(r-l)*i/n;s.surface(max(l,a-.03),min(r,a+.03),y,Y,.03,uv('frame'));}
     });
   }
+  // Column behind the glass of an outer corner. Without it one looks past both rooms into the sky.
+  // before, at, after: plan points clockwise on the map.
+  function corner(before,at,after,y,Y,w=.62,name='trim') {
+    const to=p=>{const d=hypot(p[0]-at[0],p[1]-at[1]);return at.map((v,i)=>v+(p[i]-v)*w/d);}, s=strip(to(before),to(after));
+    s.surface(0,s.length,y,Y,0,uv(name));
+  }
   // Hedge with a lumpy top.
   function hedge(q,y,h,seed=1,leaf='leaves') {
     const n=7,m=3, at=(i,j)=>{const u=i/n,v=j/m,e=(i%n===0||j%m===0)?.35:0,w=(a,b,t)=>a+(b-a)*t;const x=w(w(q[0][0],q[1][0],u),w(q[3][0],q[2][0],u),v),z=w(w(q[0][1],q[1][1],u),w(q[3][1],q[2][1],u),v);return [x+.18*(hash(i+seed,j)-.5),y+h*(1-e*.5)+.22*(hash(i*3+seed,j+7)-.5),z+.18*(hash(i,j+seed)-.5)];};
@@ -106,5 +113,5 @@ export function civicKit(site,extra=[],{rows=1024,opacity=.3,within=170,units=30
     for(let i=0;i<n;i++)face([at(i,r,y),at(i,R,Y),at(i+1,R,Y),at(i+1,r,y)],uv(name,i/n,(i+1)/n));
     if(top)for(let i=0;i<n;i++)face([[x,Y,z],at(i+1,R,Y),at(i,R,Y)],uv(top,.2,.8).slice(0,3));
   }
-  return {...k,pane,beam,box,office,glassy,hedge,drum,end};
+  return {...k,pane,beam,box,office,glassy,corner,hedge,drum,end};
 }
