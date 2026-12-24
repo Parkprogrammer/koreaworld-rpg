@@ -130,6 +130,8 @@ A double keeps a gesture for as long as its code asks for it: `keepDoing(n, 'aim
 
 `public/interact/loose.js` (`__game.loose`) holds things that lie about and move: `add(kind, x, y, z)`, `pick(thing)`, `toss()`, `drop()`, `held`. Kinds, sizes and weights are in `KINDS`, where things are left in `LEFT`, bin openings in `BINS`. While something is held, `hands.carry(name)` keeps the arms with it and gives way to every other movement. Movements: `pick_up`, `carry_thing`, `toss`. On the sit-up bench: `sit_up`, with `arg.up` from lying back to upright.
 
-On a slope or a step each foot of the player finds its own height (`footing` in `public/people/feet.js`): the body goes down until the lower foot stands, the other knee bends, and the soles follow the slope. It runs only while the player stands on the ground itself.
+A box or bag of a story: `await __game.loose.lift(mesh, { w, h, d })` bends down, takes it and carries it, `await put(point, yaw)` sets it down, `letGo()` ends it at once. `{ bag: 1 }` hangs it from one hand, a third argument `true` takes it straight away. The caller keeps the mesh and removes it. `lift` and `put` always finish, also when the player walks off. Movements: `carry_box`, `carry_bag`. A football is kicked with `kick(thing)` and the movement `kick_ball`.
+
+On a slope or a step each foot of the player finds its own height (`footing` in `public/people/feet.js`): the body goes down until the lower foot stands, the other knee bends, and the soles follow the slope. It runs only while the player stands on the ground itself. Stairs are walked as a smooth slope, so `public/people/treads.js` tells the feet where each single step lies. New stairs announce theirs with `addTread`.
 
 An outdoor seat needs its height in metres as the eighth value of its line in `public/data/city-interact.json`. Without it the player cannot sit down.

@@ -11,6 +11,7 @@ import { createStroke, STROKE, HOME } from './player-moves.js';
 import './contact-moves.js';
 import { pickCitizenArchetype } from '../npc/core.js';
 import { createWeight } from './feet.js';
+import { treadAt, loadStairs } from './treads.js';
 import { current } from '../god/body.js';
 
 const game = () => globalThis.__game, npc = () => { const n = game()?.npc; return typeof n === 'function' ? n() : n; }, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -21,7 +22,8 @@ export async function createPlayer(host, localSkin) {
   const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
-  const heights = (x, z) => game().surfaceAt(x, z, tall, 1.2);
+  if (globalThis.__koopLib?.assetUrl) void loadStairs(globalThis.__koopLib.assetUrl('data/road-structures.bin'));
+  const heights = (x, z) => { const t = treadAt(x, z, tall); return t > (game().heightAt?.(x, z) ?? -1e9) + .08 ? t : game().surfaceAt(x, z, tall, 1.2); };
   const c = { gaitMode: 0, hdY: 0, eyeYaw: 0, chatGaze: { head: 0, eye: 0 }, sit: false, st: { seatHeight: .45 }, talkT: 0, chat: false };
 
   // Living as a citizen: the same face and the same clothes as the person who was seen in the street (street.js), until the
