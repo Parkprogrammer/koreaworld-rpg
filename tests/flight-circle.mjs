@@ -8,7 +8,7 @@ const set = /setQuality: lv => \{ (rushT = 0; lodCfg = [^;]*;)/.exec(src)?.[1];
 assert.ok(set, 'choosing a quality starts from the full circle');
 const world = (SMALL, lean = 0) => {
   const UI = { lods: { low: { nearR: 500, midR: 1000, evictR: 1500, cap: 50 }, high: { nearR: 900, midR: 2400, evictR: 2900, cap: 90 } } }, g = { __koopLean: lean };
-  return Object.assign(new Function('SMALL', 'UI', 'globalThis', 'performance', `let lodCfg = UI.lods.low;\n${make}\nleanCfg();
+  return Object.assign(new Function('SMALL', 'UI', 'globalThis', 'performance', `const Mn = Math.min; let lodCfg = UI.lods.low;\n${make}\nleanCfg();
     return { step() {\n${step}\n}, pick(lv) { ${set} }, get cfg() { return lodCfg; } };`)(SMALL, UI, g, { now: () => g.t }), { UI, g });
 };
 const fly = (w, t, rush) => { w.g.t = t; w.g.__koopRush = rush; w.step(); return w.UI.lods.low.midR; };
