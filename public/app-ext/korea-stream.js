@@ -121,7 +121,8 @@ function scanInside(b, P, x0, z0, n, cell, fn) {
 // that runs within PED_NEAR m of one of these lines and along it (within 30 degrees; sampled every PED_STEP m, pieces of PED_MIN m or more) is cut out as its own road,
 // a pedestrian way: class 6 (paved without lane paint; the regional traffic graph takes class 4 and below, so no cars) PED_W m wide
 // (estimated: OSM gives no width; the tiles carry 14.4 m). The rest of the road keeps its class (the island loop, the mainland street)
-const PED_WAYS = [[61958321, '오동도로', 34.7412015, 127.7556461, 34.7432319, 127.7600634, 34.7437211, 127.7611277, 34.7442305, 127.7622358, 34.7444672, 127.7627483]];
+const PED_WAYS = [[61958321, '오동도로', 34.7412015, 127.7556461, 34.7432319, 127.7600634, 34.7437211, 127.7611277, 34.7442305, 127.7622358, 34.7444672, 127.7627483],
+  [0, '담양 메타세쿼이아길', 35.32317, 127.00217, 35.32425, 127.00596, 35.32471, 127.00762]]; // 0: no OSM way id noted, line of the class 3 way in our tiles
 const PED_NEAR = 12, PED_W = 8, PED_STEP = 4, PED_MIN = 10, PED_COS = Math.cos(Math.PI / 6);
 // pedWay(O) -> r => [r] or its pieces (r: { c, w, flags, pts: [x, z, ...] }; a piece copies r's other fields)
 function pedWay(O) {
@@ -373,14 +374,18 @@ function folkYards(n, cell, x0, z0, cover, exs) {
 // A tiny foundation profile is sampled once on tile creation. Two open stair
 // sites use the existing 10 m grid, collision surface and terrain shader. Each
 // profile holds a tile, an anchor index in the 105-wide mesh (halo included),
-// [index offset, rise in decimetres] pairs and an optional needs-DEM flag.
+// [index offset, rise in decimetres] pairs, an optional needs-DEM flag and
+// optional pairs for the river bed (only water cells) and for beaches the
+// map leaves in the sea (they turn into sand).
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = [], sand = []] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
     const y = heights[q];
     for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of sand) { cover[q + offset] = 8; heights[q + offset] = y + rise * .1; }
   }
 }
 function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
