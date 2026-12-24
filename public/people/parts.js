@@ -33,6 +33,8 @@ export const SHARE = [
 export const TINY = { head: 44, hands: 40, cloth: 160, hair: 60, prop: 30 };
 // the closed sheets of hair for the two far shapes: columns, rows, how far in, how full a hem must be, where it ends.
 // ship.mjs puts them into the light packs, so change them here and ship again.
+// Points along a strip, on average. crop, thin and thin-top have about 3.4, the next shortest cut (buzz) 4.
+const CROPPED = 3.8;
 export const SHELLS = [[20, 14, .96, .45, .4], [16, 10, .97, .5, .22]];
 // hats, glasses, bags: on top for whoever wears any; further away half of it is taken from the clothes
 export const PROP = [1, 4200, 700, 240];          // a suit of armour or a space helmet with its rig gets up to three times as much
@@ -179,8 +181,10 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     const out = []; let first = m.index[0], last = first; const end = () => out.push([first, (last - first + 1) / 2]);
     for (let i = 0; i < m.index.length; i += 6) { const a = m.index[i]; if (a !== last - 1 && i) { end(); first = last = a; } last = a + 3; } end(); return out;
   }
+  const reach = m => { const list = strips(m); let n = 0; for (const x of list) n += x[1]; return n / list.length; };
   function hairLevel(m, target, rungs, wider) {
-    const list = strips(m), per = (rungs - 1) * 2, count = Math.min(list.length, Math.floor(target / per)), share = count / (m.whole || list.length), grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
+    const list = strips(m), long = list.reduce((k, x) => k + Math.min(rungs, x[1]), 0) / list.length, count = Math.min(list.length, Math.floor(target / (rungs - 1) / 2 * rungs / long)), // short hair has strips of few points: more of them for the same room
+      share = count / (m.whole || list.length), grow = 1 + (1 / Math.sqrt(share) - 1) * wider;
     const pick = [], index = [];
     for (let s = 0; s < count; s++) {
       const [first, n] = list[Math.floor(s * (share > .6 ? 1 / share : 1))], r = Math.min(rungs, n), b = pick.length;
@@ -192,7 +196,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     return o;
   }
   // The outside of a hairstyle as one closed sheet around the head. Every column runs from its own hem to the crown, so fringes, ears and partings stay.
+  // Cropped hair gets even rings; other hair keeps to the points of its strands, which hang freely.
   function shell(m, around, rows, inset, hem, end) {
+    const short = reach(m) < CROPPED;
     const P = m.position, n = P.length / 3, R = .105, top0 = R * Math.PI / 2; let top = -9, cx = 0, cz = 0; for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
     let c = 0; for (let i = 0; i < n; i++) if (P[i * 3 + 1] > top - .16) { cx += P[i * 3]; cz += P[i * 3 + 2]; c++; } cx /= c; cz /= c;
     // Rows sit at the same heights all around, so hair beside the face never gets joined to hair above it.
@@ -208,8 +214,9 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
       id[(rows - 1) * around + a] = 0; const angle = a / around * 2 * Math.PI;
       for (let r = rows - 2; r >= 0; r--) {
         const b = cells[r * around + a]; if (cover(r, a) < hem) break; b.sort((p, q) => p[1] - q[1]);
-        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = hit[1] * inset;
+        const hit = b[Math.floor(b.length * .82)], last = r === 0 || cover(r - 1, a) < hem, h = last ? b.map(q => q[0]).sort((p, q) => p - q)[Math.floor(b.length * end)] : at[r], e = Math.max(0, h / R), q = Math.max(hit[1] * inset, b[Math.floor(b.length * .3)][1]); // never under the roots, or skin shows through
         id[r * around + a] = pick.length; pick.push(hit[2]);
+        if (short) pos.push(cx + Math.sin(angle) * q * Math.cos(e), h < 0 ? cy + h : cy + Math.sin(e) * q, cz + Math.cos(angle) * q * Math.cos(e)); else pos.push(P[hit[2] * 3], P[hit[2] * 3 + 1], P[hit[2] * 3 + 2]);
       }
     }
     const o = take(m, pick), index = []; o.position.set(pos);
@@ -235,7 +242,8 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (const k of ['eyes', 'lash', 'teeth']) if (s[k]) o[k] = compact(K[k], simplify(K[k], K[k].index, s[k], [.1, .4, 0]));
     o.cloth = compact(K.cloth, garments(K.cloth, s.cloth - (K.prop && level > 1 ? PROP[level] / 2 : 0), level === 1 ? [.35, .5, .1] : [.25, .2, .1]));
     if (K.prop) o.prop = compact(K.prop, simplify(K.prop, K.prop.index, propRoom(K.prop, level, h.gloved ? 1.3 : 3), level === 1 ? [.3, 0, .2] : [.15, 0, .2, ['Prune']]));
-    if (K.hair) o.hair = level === 1 ? hairLevel(K.hair, s.hair, 6, .95) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
+    // A cut of short hairs all over the head: fewer of them leave holes, so a closed sheet lies below.
+    if (K.hair) o.hair = level === 1 ? (reach(K.hair) < CROPPED ? join(hairLevel(K.hair, s.hair - 420, 6, .8), shell(K.hair, 20, 14, .95, .9, .7)) : hairLevel(K.hair, s.hair, 6, .95)) : join(hairLevel(K.hair, s.hair - 420, 5, .55), sheet(K.hair, 0));
     if (o.hair && level === 2) o.hair.point.fill(0);          // marks hair that is drawn without its soft edges
     return shave(o, h, level);
   }

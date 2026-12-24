@@ -294,7 +294,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const skyAt = q => { su.sunPosition.value.setFromSphericalCoords(1, d2r(q.phi), d2r(q.theta)); };
   // 그림자 대비(해 고도 15~40도에서 0~1, 밤 0)
   const dkOf = p => (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
-  function sunDrift(dt) {
+  function sunDrift(dt, faced) {
     if ((driftT += dt) < 3) return; driftT = 0;
     // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
     if (!disposed && curP?.id === 'night' && sunAt?.moon && Number.isFinite(sunAt.lat)) {
@@ -308,9 +308,12 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (disposed || !driftRange(dp) || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
     const s = realSun(dp, sunAt.lat, sunAt.lon, gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    // The sky light is rebuilt in one go (a cube of the sky and its blur, about 50 draws). Not in a frame that also drew a reflection face.
+    const anew = (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5))));
+    if (anew && faced) { driftT = 3; return; }
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
-    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1 || (lowSun(curP) && (Math.abs(lateAt(s.alt) - late) > .08 || s.alt < 8 && s.alt > -1 && Math.abs(s.alt - (curP.alt ?? 9)) > (s.alt < 2.2 ? .5 : 1.5)))) { applyTod(todIndex); return; }
+    if (anew) { applyTod(todIndex); return; }
     sunDir.setFromSphericalCoords(1, d2r(Math.min(88, s.phi)), d2r(s.theta)); skyAt(s);
   }
   let B = null, ocv = 0, envO = 0, dsv = 0, dsy = false, envD = 0;
@@ -455,7 +458,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       cloudShade();
     }
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
-    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
+    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } const faced = globalThis.__koopFaced; globalThis.__koopFaced = false; sunDrift(dt, faced); moon.frame(camera); stars?.frame(camera, (renderer.getPixelRatio?.() || 1) * (renderer.viewScale || 1)); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
     lastHud = now;
     if (perfVis && hudEl) {

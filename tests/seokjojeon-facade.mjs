@@ -15,7 +15,7 @@ try {
   globalThis.fetch = original;
 }
 const { LandmarkAssembler, SEOKJOJEON_SPEC: o, localFrame } = framework;
-const { buildSeokjojeon } = await import('../src/landmarks/heroes/seokjojeon.js');
+const { seokjojeon: buildSeokjojeon } = await framework.heroRegionFor('seokjojeon')();
 
 const A = new LandmarkAssembler(), id = 'seokjojeon';
 buildSeokjojeon(A);

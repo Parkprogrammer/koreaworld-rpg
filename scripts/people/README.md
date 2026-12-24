@@ -26,7 +26,8 @@ Names are `faces`, `shared`, `skins` and `marks` (parts of `shared` that build i
 | `bottoms.py`, `bottoms_paint.py` | trousers, shorts, leggings, skirts, dresses, tunic and dungarees |
 | `ready.py` | garments other people made for MakeHuman under CC0 or CC BY, refitted: a garment on a MakeHuman mesh follows our bodies. Downloads what it needs into `--ready <folder>`. Credits in docs/ASSETS.md |
 | `shoes.py`, `shoes_paint.py`, `shoe.py` | thirteen kinds of shoes on one last |
-| `hair.py` | 51 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) |
+| `hair.py` | 51 hairstyles as narrow strips. `lod0` is the solid hair and its front part is the lighter version; `soft` lists only the ends and single hairs that are blended on top; `swap` moves a style to the other body; `sway` says how far each point can swing (public/people/swing.js) `taper()` cuts short hair: length and lift grow without a step from the nape to the crown. Long top hair over painted sides looked like a cap on grey and white heads (`crop`, `thin-top` and `thin` were such). |
+| `public/people/hood.js` | hair is grown over a jacket without a hood; for the hooded pieces this moves it outside the hood when somebody is dressed |
 | `thin.py` | last step of every hairstyle: looks at it from 56 directions, leaves out strands that lie under others, and keeps fewer points on straight stretches. Strands that swing are kept whole. Strands stay whole runs, because the lighter levels pick from them |
 | `borrow.py`, `HAIR-CREDITS.md` | reads hair modelled by others as paths for our strips; sources, authors and licences. Needs `--hair <folder>` |
 | `face.py` | brows, lashes, lips, eye and age marks, and the shading of faces |
@@ -114,7 +115,7 @@ crowd.update(dt); crowd.remove(id);       // update once a frame, before drawing
 | Level | Used up to (1080 pixels high, 65 degrees) | Triangles | Made from |
 |---|---|---|---|
 | 0 | 3 m | 68,000 to 91,000, hair drawn twice on top | the full person |
-| 1 | 8 m | about 22,000 | simplified skin, teeth and cloth, fewer and wider hair strips |
+| 1 | 8 m | about 22,000 | simplified skin, teeth and cloth, fewer and wider hair strips; the three cropped cuts also get a closed sheet below |
 | 2 | 40 m | about 6,000 | the same without teeth, with a closed sheet of hair under fewer strips |
 | 3 | 90 m | 1,400 to 2,100 | one mesh with colours in its points, playing baked clips; eyes and brows are a few strips |
 | 4 | beyond | 210 to 350 | the points of level 3 with fewer corners, each part with its own share (`TINY` in `parts.js`) |
