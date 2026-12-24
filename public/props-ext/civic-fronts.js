@@ -1,10 +1,10 @@
 // Entrances of schools, public offices, clinics, police boxes and churches. These buildings were walls with rows of windows down to the
-//   ground: some had a bare concrete slab over a window, most had nothing to walk into. Each ordinary one now gets one entrance on the
-//   wall that faces its street or yard: a glazed double door with side lights between two piers, a header, a canopy (or posts under the
-//   slab that civic-props.js already put there), a threshold, a name plate whose letters are too small to read, and on a church a gabled
+//   ground and nothing to walk into. Each ordinary one now gets one entrance on the wall that faces its street or yard: a glazed double door
+//   with side lights between two piers, a header, a canopy, a threshold, a name plate whose letters are too small to read, and on a church a gabled
 //   porch with a small cross. The three bare flagpoles beside a public office get their flags.
 //   Estimates (추정): which wall has the entrance, sizes, colours, flags and their shares. No public data lists them.
 //   Schools beside a mapped yard are left to public/props/school-blocks.js, which gives them an entrance block with a clock.
+//   Buildings with a door slab of civic-props.js get their door and columns from house-walls.js.
 //   Kept clear: walls with a shop front, modelled facades, real signs, street furniture, outdoor units and garden walls.
 //   The frame covers whole window bays, so that no window of the wall is cut in half. The bays come from facade-relief.js.
 //   Drawing: the shared street box pool, +0 draw calls, 10 to 19 boxes an entrance within FAR metres, up to 24 more within NEAR.
@@ -51,7 +51,7 @@ export function spots(B, L, mid, most = 2.7) {
 }
 
 // Boxes [x along, y up from the floor, z out, sx, sy, sz, colour, roll, near only] of an entrance of kind k (4 school, 5 church, 7 public).
-//   half: half width with the piers, top: its height, drop: how far the ground falls off across it, roof: height of the slab above or 0
+//   half: half width with the piers, top: its height, drop: how far the ground falls off across it, roof: -1 under a glass canopy, else 0
 export function frontBoxes(k, half, top, seed, drop = 0, roof = 0, brick = false) {
   const B = [], r = q => hash(seed, 90 + q), pick = l => l[Math.floor(r(1) * l.length) % l.length];
   const put = (x, y0, y1, z0, z1, w, c, near = 0, roll = 0) => B.push([x, (y0 + y1) / 2, (z0 + z1) / 2, w, y1 - y0, z1 - z0, c, roll, near]);
@@ -79,17 +79,12 @@ export function frontBoxes(k, half, top, seed, drop = 0, roof = 0, brick = false
     else { put(0, head + .02, top - .03, .3, .36, .05, WHITE, 1); put(0, top - m, top - m + .05, .3, .36, .24, WHITE, 1); }
   } else if (roof < 0) {
     // a glass canopy of rooftops.js already hangs here
-  } else if (!roof) {
+  } else {
     // slab with a metal edge
     const w = half * 2 + .5, out = k === 7 ? 1.45 : 1.25;
     put(0, top, top + .12, 0, out, w, k === 7 ? frame : WHITE);
     put(0, top - .06, top + .2, out, out + .05, w + .04, frame);
     for (const e of [-1, 1]) put(e * (w / 2 + .01), top - .06, top + .2, 0, out, .04, frame);
-  } else {
-    // the slab of civic-props.js, 5 x .3 x 3 m: an edge strip and two posts under it
-    put(0, roof - .02, roof + .32, 3, 3.05, 5.06, frame);
-    for (const e of [-1, 1]) { put(e * 2.52, roof - .02, roof + .32, 0, 3, .04, frame); put(e * 2.2, foot, roof, 2.6, 2.82, .22, pier); }
-    if (roof - top > .1) put(0, top, roof, 0, .3, half * 2, pier);
   }
   // Name plate on the pier: upright, letters as short bars that cannot be read. Beside it the bell of a school or office.
   const side = r(4) < .5 ? -1 : 1, x = side * (half - pw / 2), pale = r(5) < .45, plate = pale ? WHITE : k === 7 ? DARK : BRONZE, ink = pale ? DARK : k === 7 ? STEEL : GOLD, n = 5 + Math.floor(r(6) * 3);
@@ -158,33 +153,34 @@ export function createCivicFronts({ THREE }, scene, relief) {
         edges.push({ x, z, ux, uz, L, nx: sg * uz, nz: -sg * ux, f });
       }
       yield;
-      if (!edges.length) continue;
+      const hangs = e => p => { const t = (p.x - e.x) * e.ux + (p.z - e.z) * e.uz, d = (p.x - e.x) * e.nx + (p.z - e.z) * e.nz; return t > 0 && t < e.L && d > -.6 && d < 2.2; };
+      // a building with a door slab of civic-props.js gets its door and columns from house-walls.js
+      if (!edges.length || edges.some(e => A.slabs.some(hangs(e)))) continue;
       for (const e of edges) {
         const mx = e.x + e.ux * e.L / 2, mz = e.z + e.uz * e.L / 2, on = p => { const t = (p.x - e.x) * e.ux + (p.z - e.z) * e.uz, d = (p.x - e.x) * e.nx + (p.z - e.z) * e.nz; return t > 0 && t < e.L && d > -.6 && d < 2.2 ? t : NaN; };
-        e.slab = A.slabs.find(p => Math.abs(on(p) - e.L / 2) < .3);
         e.glass = A.porch.filter(p => p.glass).map(on).find(t => t === t);
         const rd = st.nearestRoad?.(mx, mz, 60), far = rd ? Math.hypot(rd.x - mx, rd.z - mz) : 60, faces = rd && (rd.x - mx) * e.nx + (rd.z - mz) * e.nz > far * .5;
         let room = 0;
         for (const d of [1.2, 2.4, 4, 7, 11]) { if (!free(mx + e.nx * d, mz + e.nz * d)) break; room = d; }
-        e.score = (e.slab ? 100 : 0) + (e.glass === undefined ? 0 : 60) + Math.min(e.L, 30) * .3 + (faces ? 8 - far * .15 : -3) + room * .5;
-        if (room < 2.4 || shop && !e.slab) e.score = -99; // the back of a shop building needs none, unless a slab marks one
+        e.score = (e.glass === undefined ? 0 : 60) + Math.min(e.L, 30) * .3 + (faces ? 8 - far * .15 : -3) + room * .5;
+        if (room < 2.4 || shop) e.score = -99; // the back of a shop building needs none
       }
       const seed = Math.round((b.x0 + b.x1) * 2) * 7919 + Math.round((b.z0 + b.z1) * 2);
       search: for (const e of edges.sort((p, q) => q.score - p.score).slice(0, 3)) {
         if (e.score < -50) break;
-        const B = bayLines(...e.f, e.x, e.z, e.ux, e.uz, e.L), mid = e.slab ? e.L / 2 : e.glass ?? e.L / 2;
-        let list = spots(B, e.L, mid, e.slab ? 2.4 : 2.7).slice(0, 14);
+        const B = bayLines(...e.f, e.x, e.z, e.ux, e.uz, e.L), mid = e.glass ?? e.L / 2;
+        let list = spots(B, e.L, mid, 2.7).slice(0, 14);
         // under a canopy the entrance stays under it, even if a window has to give way
-        const under = e.slab || e.glass !== undefined;
+        const under = e.glass !== undefined;
         if (under) { list = list.filter(q => Math.abs(q[0] - mid) + q[1] < 2.5); list.push([mid, 1.95]); }
         for (const [s, half] of list) {
           yield;
           const x = e.x + e.ux * s, z = e.z + e.uz * s, at = (a, d) => [x + e.ux * a + e.nx * d, z + e.uz * a + e.nz * d];
           const ys = [-half, -half / 2, 0, half / 2, half].flatMap(a => [H(...at(a, .3)), H(...at(a, .9))]), y = Math.max(...ys) + .02, drop = y - Math.min(...ys);
           if (!(drop < .9)) continue;
-          const roof = e.slab ? e.slab.y - y : 0, wall = b.top - (b.ridge ? b.ridge[4] : 0) - y;
-          if (wall < 3.3 || roof && roof < 2.45) continue;
-          const top = roof ? Math.min(roof, headLine(B.rows, y, 3.2, 2.45, Math.min(roof, 3.7))) : under ? headLine(B.rows, y, 2.7, 2.5, 2.8) : headLine(B.rows, y, b.k === 5 ? 3.4 : 3.15, 2.85, Math.min(3.7, wall - .35));
+          const wall = b.top - (b.ridge ? b.ridge[4] : 0) - y;
+          if (wall < 3.3) continue;
+          const top = under ? headLine(B.rows, y, 2.7, 2.5, 2.8) : headLine(B.rows, y, b.k === 5 ? 3.4 : 3.15, 2.85, Math.min(3.7, wall - .35));
           if (![.5, 1.3, 2.4].every(d => [-half, 0, half].every(a => free(...at(a, d))))) continue;
           const off = p => [(p.x - x) * e.ux + (p.z - z) * e.uz, (p.x - x) * e.nx + (p.z - z) * e.nz];
           if (signs.hit(x, z, e.nx, e.nz, y, y + top + .3, half + .1)) continue;
@@ -198,11 +194,8 @@ export function createCivicFronts({ THREE }, scene, relief) {
             return Math.abs(a) < half + .1 + ex * Math.abs(e.ux) + ez * Math.abs(e.uz) && Math.abs(d - .8) < .9 + ex * Math.abs(e.nx) + ez * Math.abs(e.nz);
           })) continue;
           const rd = st.nearestRoad?.(...at(0, 1), 40);
-          if (!roof && rd && Math.hypot(rd.x - at(0, 1)[0], rd.z - at(0, 1)[1]) < rd.w / 2 + .1) continue;
-          // The posts of a slab stand at its middle, not at the middle of the doors.
-          const boxes = frontBoxes(b.k, half, top, seed, drop, roof || (e.glass === undefined ? 0 : -1), B.brick), shift = e.slab ? e.L / 2 - s : 0;
-          const sign = Math.cos(yaw) * e.ux - Math.sin(yaw) * e.uz < 0 ? -1 : 1;
-          if (shift) for (const q of boxes) if (q[2] > 2.5 || q[3] === .04) q[0] += shift * sign;
+          if (rd && Math.hypot(rd.x - at(0, 1)[0], rd.z - at(0, 1)[1]) < rd.w / 2 + .1) continue;
+          const boxes = frontBoxes(b.k, half, top, seed, drop, under ? -1 : 0, B.brick);
           out.push({ x, y, z, yaw, k: b.k, half, top, B: boxes });
           break search;
         }

@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 // The suite on disk stays the same across all these change sets. Read it
@@ -226,6 +226,11 @@ assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'r
 assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
 assert.ok(names(['src/streamer.js']).includes('app-ext-diet2.mjs'), 'also when the test reads it through a short helper (PR 817)');
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
+// The long PC checks stopped a group of twenty PRs (PR 1267). Nothing but the nightly run may start them.
+for (const name of overnight) {
+  assert.deepEqual(names(['tests/' + name]), [], name);
+  assert.ok(verifySerial.some(e => e.name === name), name + ' runs every night');
+}
 assert.ok(names(['public/racing/racing.css']).includes('kr-racing-walking-realism.mjs'));
 assert.deepEqual(names(['tests/phone.mjs', 'AGENTS.md']), ['phone.mjs']);
 assert.ok(names(['public/npc/npc-ui.js']).includes('citizen-drawer.mjs'));

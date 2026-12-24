@@ -31,12 +31,12 @@ assert.deepEqual(spots(null, 5, 2.5), []);
 assert.equal(spots(null, 9, 4.5).length, 1);
 
 let far = 0, all = 0, lit = 0, halls = 0;
-for (const k of [4, 5, 7]) for (let seed = 0; seed < 200; seed++) for (const roof of [0, 3.3, -1]) {
-  const half = 1.4 + seed % 14 / 10, top = 3 + seed % 7 / 10, B = frontBoxes(k, half, Math.min(top, roof > 0 ? roof : 9), seed, seed % 9 / 10, roof, seed % 2 > 0), near = B.filter(b => !b[8]).length;
+for (const k of [4, 5, 7]) for (let seed = 0; seed < 200; seed++) for (const roof of [0, -1]) {
+  const half = 1.4 + seed % 14 / 10, top = 3 + seed % 7 / 10, B = frontBoxes(k, half, top, seed, seed % 9 / 10, roof, seed % 2 > 0), near = B.filter(b => !b[8]).length;
   far = Math.max(far, near); all = Math.max(all, B.length);
   assert.ok(B.flat().every(v => typeof v === 'number' ? Number.isFinite(v) : v.length === 3 && v.every(c => c >= 0 && c <= 1)));
   assert.ok(B.every(b => b[3] > 0 && b[4] > 0 && b[5] > 0), 'no inside out box');
-  assert.ok(B.every(b => b[2] + b[5] / 2 < (roof > 0 ? 3.1 : 1.6)), 'stays close to the wall');
+  assert.ok(B.every(b => b[2] + b[5] / 2 < 1.6), 'stays close to the wall');
   const doors = B.filter(b => b[5] === DOORS || b[5] === DOORS_LIT);
   assert.equal(doors.length, 1);
   assert.ok(doors[0][3] > 1.6 && doors[0][4] > 2, 'wide and high enough to walk through');
