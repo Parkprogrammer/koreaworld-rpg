@@ -2933,6 +2933,7 @@
   "⚙️ 화질: {0}": "⚙️ Quality: {0}",
   "⚠️ 함께하기 모듈을 받지 못했어요": "⚠️ Couldn't load the Together module",
   "⚠️ 함께하기 서버에 연결할 수 없어요": "⚠️ Can't connect to the Together server",
+  "⚠️ 함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요": "⚠️ Couldn't reach the Together server. Playing solo and retrying",
   "⚡ 달리기": "⚡ Run",
   "⛱️ 그늘막 아래에서 신호를 기다려요": "⛱️ Waiting for the light under the shade canopy",
   "⛱️ 햇빛 피함,": "⛱️ Out of the sun,",

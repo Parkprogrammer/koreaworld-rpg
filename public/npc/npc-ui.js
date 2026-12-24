@@ -1190,7 +1190,7 @@ export function create(X) {
       // 15차 비평: 장보기 칸을 놓치면 말없이 '집에서 쉬기, 도착'으로 넘어갔다. 가게 일과를 못 마쳤으면 짧게 알린다
       // 20차 비평: 버스에 앉아 있는 동안 '놓침'과 집밥 값(-3,000원)이 떴다. 탄 동안의 놓침은 내린 뒤 한 번에 알리고,
       //   사 먹지 못한 끼니의 집밥은 집(80 m 안)에 있을 때만 (아니면 집에 닿을 때)
-      const missed = life.k && life.mk && !life.done.has(life.k) && life.done === today, riding = how === 'bus', hush = globalThis.__needQuietTo > performance.now(), miss = missed && !riding && !hush ? trTpl('놓친 일과: {0}', [life.mk]) + '. ' : ''; // 23차: 시계를 앞당긴 뒤 30초는 '놓친 일과' 없이
+      const missed = life.k && life.mk && !life.done.has(life.k) && life.done === today && !life.srcJump, riding = how === 'bus', hush = globalThis.__needQuietTo > performance.now(), miss = missed && !riding && !hush ? trTpl('놓친 일과: {0}', [life.mk]) + '. ' : ''; // 23차: 시계를 앞당긴 뒤 30초는 '놓친 일과' 없이
       if (missed && riding) (life.missQ ||= []).push(life.mk);
       if (missed && !homeFood && /(?:breakfast|lunch|dinner)_local$/.test(life.k)) life.mealDue = 1;
       life.k = k; life.qk = d <= 45 && !skipping ? k : ''; // 21차 비평: 이미 그 자리에 서 있으면 '가 볼까요?'와 곧바로 '완료, 도착 (+XP)' 두 장 대신 조용히 마친다 (장소 카드에 도착 표시)
@@ -1200,6 +1200,8 @@ export function create(X) {
       else if (!life.done.has(k) && !life.qk) onToast?.(miss + trTpl(homeFood ? L.now : suggestions[b[2]] || L.now, [fmtClk(h), ak, an.label], [2]));
       else if (miss) onToast?.(miss.trim());
     }
+    if (life.srcJump && life.wk) life.wk.h = null; // 시계 출처가 바뀐 걸음은 일한 시간에도 넣지 않는다
+    life.srcJump = 0;
     if (how !== 'bus' && life.missQ && !(globalThis.__needQuietTo > performance.now())) { const q = life.missQ; life.missQ = null; if (!ffNote({ miss: q.length })) { const I = globalThis.__i18n, t = x => I?.on ? I.tr(x) : x; onToast?.(fmtTpl(t('놓친 일과: {0}'), [q.map(t).join(', ')])); } }
     // 퇴근 뒤 3시간 안에 집밥이 있으면 예정된 끼니로 채운다. 그 칸도 놓치면 다음 귀가 때 먹는다.
     if (life.mealDue && !homeFood && how !== 'bus' && atHomeNow(n, px, pz) &&
