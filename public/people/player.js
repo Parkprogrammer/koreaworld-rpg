@@ -16,10 +16,21 @@ const PATIENCE = [30000, 8000]; // ms the earlier body may stay: for the first r
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
-  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = ''; const held = new Set(), weight = createWeight(16);
+  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = ''; const held = new Set(), carried = new Map(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
   const c = { gaitMode: 0, hdY: 0, eyeYaw: 0, chatGaze: { head: 0, eye: 0 }, sit: false, st: { seatHeight: .45 }, talkT: 0, chat: false };
+
+  // What the hands hold while the player walks about: st.seat.hands in a shop (interact/till.js), st.hands in the street. Entries
+  // { key, do, side, need, colour, arg, at }, at: a spot of the world the hand is at instead of an arg. The body walks on as usual.
+  function carry(list) {
+    for (const [key, a] of carried) if (!list?.some(x => x.key === key && x.do === a.g.name) || a.ending) { a.ending = true; carried.delete(key); }
+    if (list) for (const x of list) {
+      const g = gesture(x.do); if (!g) continue; const a = body.acts.start(x.do, { key: x.key, side: x.side || 'R', need: x.need, colour: x.colour, seconds: 1e9 }); carried.set(x.key, a);
+      if (g.seconds && a.t > g.seconds) a.t -= g.seconds;
+      if (x.at) { const p = host.position, s = Math.sin(host.rotation.y), k = Math.cos(host.rotation.y), z = 1 / (body.obj.scale.y || 1), dx = x.at.x - p.x, dz = x.at.z - p.z; a.arg = { p: [(dx * k - dz * s) * z, (x.at.y - p.y) * z, (dx * s + dz * k) * z], how: x.how, lean: x.lean }; } else a.arg = x.arg || null;
+    }
+  }
 
   // Living as a citizen: the same face and the same clothes as the person who was seen in the street (street.js), until the
   // player dresses them otherwise. Their own avatar never gets anything it was not given.
@@ -37,7 +48,7 @@ export async function createPlayer(host, localSkin) {
     if (mine !== turn) return next.dispose(); if (localSkin) next.obj.traverse(localSkin); next.step(0);
     await rehearse(next, mine); if (mine !== turn) return next.dispose();
     const seen = body; next.obj.name = 'seoul-quaternius-avatar'; next.obj.userData.settle = () => next.person.settle(0); next.obj.userData.sits = true; next.obj.userData.look = next.look;
-    body = next; held.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
+    body = next; held.clear(); carried.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
   }
 
   // A new body needs shaders of its own, and until those are made nothing of it can be drawn. So the earlier body stays and walks
@@ -75,6 +86,7 @@ export async function createPlayer(host, localSkin) {
       // the place's own movements. Those with an end start over for as long as they are asked for
       const list = job?.do ? [].concat(job.do) : []; for (const x of jobs) if (!list.includes(x)) { jobs.delete(x); body.acts.stop(x); }
       for (const x of list) { const g = gesture(x); if (!g) continue; jobs.add(x); const a = body.acts.start(x, { side: job.side || 'R', arg: job.arg || (job.height ? { height: job.height } : null), seconds: 1e9 }); if (g.seconds && a.t > g.seconds) a.t -= g.seconds; }
+      carry(state.mode === 'walk' && !busy && !swim && !fly && !falling && !state.bike ? state.seat?.hands || state.hands : null);
       if (mo.landT > 0 && landed <= 0 && !busy) body.acts.start('land', { arg: { force: mo.landS } }); landed = mo.landT; if (mo.hitT > 0 && hit <= 0) body.acts.start('hit'); hit = mo.hitT;
       const now = mo.fid && !busy && !state.bike ? mo.fid.k : ''; if (now !== cue) { if (cue) body.acts.stop(cue); if (now) body.acts.start(now, { side: mo.fid.s > 0 ? 'R' : 'L' }); cue = now; }
       const still = swim || fly || air || falling || !!state.bike || state.mode === 'drive' || !!job?.still, high = job?.sit || mo.seatHeight; c.gaitMode = still || sitting ? 0 : gait; c.sit = sitting && !!high; if (c.sit) { c.st.seatHeight = high; c.st.table = job?.table ?? (mo.tableYaw != null ? .72 : undefined); }

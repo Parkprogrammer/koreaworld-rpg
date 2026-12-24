@@ -107,7 +107,7 @@ const LIST = {
   leash: [0, (o, t) => { o.hand(o.side, { off: [.05, -.72, .36], palm: [-1, 0, 0], fingers: [0, -.35, 1], pole: [.4, -.6, -1], hand: 'fist', k: .85 }); }, { need: 'leash' }],
   steer: [0, (o) => { const a = o.arg?.turn || 0; both(o, (s, k) => { const x = PI / 2 - k * 1.15 + a * .8, r = .19 * o.scale, S = o.joint(`UpperArm.${s}`), c = [0, S[1] - .30 * o.arm, S[2] + .74 * o.arm]; o.hand(s, { point: [c[0] + cos(x) * r, c[1] + sin(x) * r * .9, c[2] + sin(x) * r * .4], palm: [-.55, -.45, .5], fingers: [-.25, .72, .65], pole: [.7, -1, -.1], hand: 'shaft', via: 'grip' }); }); }],
   // ---- things that are drawn by somebody else, and work (doing.js). arg.p: where the hand closes, in the person's own space
-  hold_at: [0, (o) => { const g = o.arg, [palm, fingers, hand, via, pole] = GRASP[g?.how] || GRASP.handle; if (!g?.p) return; o.hand(o.side, { point: g.p, palm, fingers, pole, hand, via, k: g.k ?? 1 }); }, { ease: .3 }],
+  hold_at: [0, (o) => { const g = o.arg, [palm, fingers, hand, via, pole] = GRASP[g?.how] || GRASP.handle; if (!g?.p) return; if (g.lean) { o.spine(g.lean); o.head(g.lean * .6); } o.hand(o.side, { point: g.p, palm, fingers, pole, hand, via, k: g.k ?? 1 }); }, { ease: .3 }],
   spoon: [0, (o) => { // from the bowl to the lips. dir: from the hand to the tip while the spoon lies on the table
     const g = o.arg; if (!g?.tip) return; const k = o.side === 'L' ? 1 : -1, z = o.scale, up = smooth(g.lift || 0), m = o.spot('mouth'), w = smooth(g.weight ?? 1);
     o.spine(.16 * up ** 3 + .05 * w); o.head((.26 - .20 * up) * w); const tip = g.tip.map((x, i) => x + (m[i] + [0, -.004, .012][i] * z - x) * up); tip[1] += .03 * sin(PI * up);
@@ -121,6 +121,9 @@ const LIST = {
   carry_tray: [0, (o) => { both(o, s => o.hand(s, { off: [-.06, -.50, .56], palm: [-.35, .92, 0], fingers: [-.15, .10, 1], pole: [.7, -1, -.4], hand: 'loose', level: true })); o.spine(-.03); }, { need: 'tray' }],
   prep: [0, (o, t) => { const y = (o.arg?.height || .92) + .06, z = o.joint('Chest')[2] + .36 * o.scale, busy = smooth(sin(t * .7) * 2 + 1), cut = abs(sin(t * 6)) * busy; o.spine(.13); o.head(.32); o.hand(o.side, { point: [(o.side === 'L' ? 1 : -1) * .07 * o.scale, y + .05 + .035 * cut, z + .02 * sin(t * .9)], palm: [-1, -.25, 0], fingers: [-.30, -.35, .9], pole: [1, -.7, -.4], hand: 'fist', via: 'grip' });
     o.hand(o.other, { point: [(o.side === 'L' ? -1 : 1) * .10 * o.scale, y + .015, z + .03], palm: [-.2, -1, 0], fingers: [-.65, -.25, .7], pole: [1, -.6, -.3], hand: 'loose' }); }],
+  // behind and in front of a counter (interact/shop-people.js). arg.height: the top it is done on
+  wipe: [0, (o, t) => { const k = o.side === 'L' ? 1 : -1, z = o.joint('Chest')[2], y = (o.arg?.height || 1.05) + .035, a = t * 3.1; o.spine(.24); o.head(.22, k * .10 * sin(a * .5)); o.hand(o.side, { point: [k * (.05 + .13 * sin(a * .5)) * o.scale, y, z + (.42 + .055 * cos(a)) * o.scale], palm: [0, -1, 0], fingers: [-.25, 0, 1], pole: [.9, -.6, -.3], hand: 'flat', via: 'palm' }); o.hand(o.other, { point: [-k * .21 * o.scale, y, z + .33 * o.scale], palm: [0, -1, 0], fingers: [-.4, 0, 1], pole: [1, -.6, -.4], hand: 'rest', via: 'palm' }); }, { need: 'cloth' }],
+  shelve: [0, (o, t) => { const a = t * 1.9; o.spine(.05 + .03 * sin(a)); o.head(.04 * sin(a * .5)); both(o, (s, k) => { const u = sin(a + (k > 0 ? 0 : PI)); o.hand(s, { off: [-.10, -.16 + .24 * u, .66 + .14 * u], palm: [-1, 0, 0], fingers: [-.1, .2, 1], pole: [.6, -1, -.2], hand: 'cup' }); }); }],
   scooter: [0, (o) => { both(o, s => o.hand(s, { off: [.06, -.50, .66], palm: [-.05, -1, .2], fingers: [-.1, -.15, 1], pole: [.8, -.7, -.4], hand: 'shaft', via: 'grip', level: true })); o.spine(.03); }],
   cycle: [0, (o, t) => { const a = o.arg?.angle ?? t * 5, h = o.arg?.saddle || .95 * o.scale, Lg = o.leg; o.height(h + o.leg * .02 + .06 * o.scale); o.spine(.55); o.head(-.34);          // angle of the crank
     const z0 = o.joint('Hips')[2] + .20 * Lg; both(o, (s, k) => { const x = a + (k > 0 ? 0 : PI), r = .20 * Lg, y = h - Lg * .72; o.foot(s, [k * .10 * o.scale, y + r * cos(x) + .10, z0 + r * sin(x) - .10], null, o.w, [k * .06, .4, 1]); o.hand(s, { off: [.04, -.52, .74], palm: [-.15, -.95, .3], fingers: [-.1, -.25, 1], pole: [.8, -.8, -.2], hand: 'shaft', via: 'grip', level: true }); }); }],
@@ -162,7 +165,8 @@ const LIST = {
 // helpers for the recipes above
 const GRASP = { // palm, fingers, shape of the hand, what touches, elbow
   pole: [[-1, 0, -.10], [-.10, .06, 1], 'shaft', 'grip', [.45, -1, -.35]], handle: [[-1, 0, .1], [.02, -1, .05], 'bag', 'grip', [.5, -.3, -1]], hand: [[-.6, 0, -.8], [.1, -1, .1], 'cup', 'palm', [.6, -.3, -1]],
-  cup: [[-1, .05, 0], [-.18, .10, 1], 'cup', 'grip', [.45, -1, -.35]], cigarette: [[-.45, .1, -.8], [-.45, .75, .25], 'cigarette', 'index', [.6, -1, -.1]],
+  cup: [[-1, .05, 0], [-.18, .10, 1], 'cup', 'grip', [.45, -1, -.35]], reach: [[-.75, -.45, 0], [-.05, .08, 1], 'cup', 'palm', [.6, -1, -.2]], card: [[-.55, -.75, -.1], [-.08, -.05, 1], 'pinch', 'index', [.7, -1, -.2]],
+  cigarette: [[-.45, .1, -.8], [-.45, .75, .25], 'cigarette', 'index', [.6, -1, -.1]],
 };
 function crouch(o, down_, lean) { o.hips(0, -down_ * .62 * o.leg, -.10 * down_ * o.scale); o.spine(lean); o.head(-.25 * lean); }
 function prone(o, pitch, roll = 0) { o.tilt(pitch, 0, roll, 0); }

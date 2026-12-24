@@ -5,6 +5,7 @@ import { jointsOf, measurePerson } from './poser.js';
 import { mulQ, conj, turn } from './shape.js';
 import { NEARER } from './materials.js';
 import { costumeProps } from './costume-props.js';
+import { GOODS } from './goods.js';
 
 const { sin, cos, PI, min, max, abs, hypot, floor, sqrt } = Math, TAU = 2 * PI;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -360,10 +361,13 @@ export const HELD = {
     B.at([0, -.235, 0]); shape(D / 2, false, col); shape(-D / 2, true, col.map(x => x * .35)); B.ink(col.map(x => x * .32), [.22, 0, 0]).sheet(ring.length, 1, (u, w, i) => { const p = ring[i % ring.length]; return [p[0], p[1], (w - .5) * D]; }, { round: true }); B.ink([.006, .004, .003], RUBBER).sheet(24, 1, (u, w) => [sin(TAU * u) * .050 * w, .315 + cos(TAU * u) * .050 * w, D / 2 + .0008], { round: true, flip: true }); B.ink('#e6d9bd', PLASTIC).tube(line(24, u => [sin(TAU * u) * .052, .315 + cos(TAU * u) * .052, D / 2 + .0008]), .0018, 4);
     B.ink('#2a1c14', WOOD).box([0, .665, D / 2 - .002], [.050, .56, .018], .006).box([0, .115, D / 2 + .004], [.150, .024, .008], .003); B.ink(col.map(x => x * .4), WOOD).box([0, 1.02, D / 2 - .010], [.068, .16, .014], .004, q => [q[0], q[1], q[2] - max(0, q[1] + .08) * .22]); B.ink('#c9ccd0', METAL); for (let i = 0; i < 12; i++) B.box([0, .43 + .52 * (1 - 2 ** (-i / 12)) * 1.0, D / 2 + .0076], [.047, .0014, .0014], .0004); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * .0088; B.tube([[x * 1.15, .118, D / 2 + .010], [x * .82, .945, D / 2 + .0095]], .00055, 4); B.ball([(i < 3 ? 1 : -1) * .042, .975 + (i % 3) * .042, D / 2 - .020], [.008, .006, .006], 6); } B.at(); }],
   leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).sheet(6, 16, (u, w) => [cos(TAU * u) * .0045, -w, 4 * w * (1 - w) + sin(TAU * u) * .035], { round: true }); }],
+  ...GOODS,
 };
 
 // ---- putting it on a person ----------------------------------------------------------------------------------------
 export const NAMES = [...Object.keys(WORN), ...Object.keys(HELD)];
+// One held thing by itself, as plain arrays: a counter, a shelf (interact/till.js).
+export function shapeOf(name, colour, side = 'R') { const B = builder(); HELD[name][1](B, colour, side, [], 0); return { position: B.v, normal: shading(B.v, B.idx), color: B.col, index: B.idx }; }
 // What a prop hangs on: { name, worn, joint, grip }. Spots inside the hand come from the finger joints at run time.
 export function prop(name) {
   if (WORN[name]) return { name, worn: true, joint: /glasses|mask|ear|head|hat|cap|beanie|beret|straw|helmet|crown|pointed|hood|bow|beard/.test(name) ? 'Head' : /belt/.test(name) ? 'Hips' : 'Chest', grip: null };
