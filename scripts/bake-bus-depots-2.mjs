@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // [BLDG-A] V78 more regional city bus depots with buses parked in rows at night (lead: regional city bus depots and garages at night).
 //   V46 (scripts/bake-bus-depots.mjs, public/data/depot-veh) took only OSM areas named as bus depots from an Overpass download, at most
-//   2 rows of 8 a depot. This set starts from the bus stops (public/korea/bs_*.json, OSM via Overture, ODbL) named after a depot
+//   2 rows of 8 a depot. This set starts from the bus stops (data/bus/official/osm-stops.tsv.gz, OSM via Overture, ODbL) named after a depot
 //   ('차고지' in the name, not freight, truck, taxi, logistics or plant): route termini sit at the depot gate. Stops within CL_R m are one
 //   depot; none in Seoul chunks, none (sites and buses) within V46_R m of a V46 depot bus.
 //   Lot: OSM API v0.6 map call over a BOX m box round the stop (--fetch, raw/osm/bus-depots-2.json; raw/ is not in git; Overpass not
@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { O, xz, inPoly, segD, near, seoulChunk } from './lib/korea-cells.mjs';
 import { writeParkedTiles } from './lib/parked-tiles.mjs';
+import { osmStops } from './lib/osm-stops.mjs';
 
 export const CL_R = 150, V46_R = 250, BOX = 250, STOP_R = 60, LOT_MIN = 1500, LOT_MAX = 60000, MAX_BUS = 40;
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/depot-veh-2'), RAW = path.join(ROOT, 'raw/osm/bus-depots-2.json');
@@ -27,8 +28,7 @@ const inc = k => { st[k] = (st[k] || 0) + 1; };
 // candidates: depot-named stops [x, z] (bs tiles: decimetres from the Seoul origin)
 const DEPOT = /차고지/, NOT = /화물|트럭|택시|물류|건설/;
 const stops = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f)).sort())
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) if (DEPOT.test(s[4]) && !NOT.test(s[4])) stops.push([s[0] / 10, s[1] / 10]);
+for (const [x, z, name] of osmStops()) if (DEPOT.test(name) && !NOT.test(name)) stops.push([x, z]);
 const readTiles = (D, T = 6000) => { const out = []; const dir = path.join(ROOT, 'public/data', D); if (!fs.existsSync(dir)) return out;
   for (const f of fs.readdirSync(dir)) { const m = f.match(/^p_(-?\d+)_(-?\d+)\.bin$/); if (!m) continue; const b = fs.readFileSync(path.join(dir, f)), q = T / 4e4;
     for (let i = 0, n = b.readUInt32LE(4); i < n; i++) { const o = 8 + i * 6; out.push([+m[1] * T + b.readUInt16LE(o) * q, +m[2] * T + b.readUInt16LE(o + 2) * q]); } }

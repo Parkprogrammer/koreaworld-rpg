@@ -74,7 +74,7 @@ const seconds = {
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
 const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
-const hookParts = ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode}`); // one after the other took over nine minutes on a busy runner
+const hookParts = ['usual', 'thin'].flatMap(part => ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode} --${part}`)); // together they took over nine minutes on a busy runner
 const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : n === 'webgpu-hooks.mjs' ? hookParts : [n]);
 const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
@@ -425,7 +425,7 @@ const owners = [
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
   // 시작 화면의 시민 묶음은 인구 자료와 이름 있는 시민에서 만든다
   [/^(?:public\/(?:who\/|population-v1\/|npc\/(?:who-deck|population-clock|npc-sim|census-return|psyche)\.js$|data\/npc\/(?:spawn-pool|who-pick|seoul-citizens)\.json$)|data\/who-jobs-en\.json$|scripts\/build-who-deck\.mjs$)/, ['who-deck']],
-  [/^(?:public\/korea\/bs_.+\.json|scripts\/build-(?:citizen-areas|korea-bus-stops)\.mjs)$/, ['national-citizens']],          // people arrive at mapped stops
+  [/^(?:public\/korea\/bs_.+\.json|scripts\/build-(?:citizen-areas|korea-bus-stops)\.mjs)$/, ['national-citizens', 'regional-rest-areas']],          // people arrive at mapped stops, rest areas are found by their stops
   [/^public\/data\/npc\/(?:citizen-areas|ko-personas-tables|routines|seoul-citizens|spawn-pool)\.json$/, ['pc-offline']],
   [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
@@ -480,6 +480,7 @@ const owners = [
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:knock|city-interact)|props-ext\/(?:street-clutter|house-goods))\.js$/, ['knock']],          // boards, crates, bags and scooters fall over
+  [/^public\/interact\/shop-door\.js$/, ['street-scenes', 'shop-doorway']],          // customers and the player have it in hand too
   [/^public\/(?:interact\/shop-door|app-ext\/prop-levels|props\/shop-(?:fronts|alley-shapes))\.js$/, ['shop-door']],          // the door it swings, and where its hinge and handle are
   [/^public\/(?:interact\/(?:knock|shopkeeper|shop-door|city-interact)|npc\/(?:speech-bubble|citizen-double)|traffic-ext\/street-contact|props-ext\/shop-frames)\.js$/, ['shopkeeper']],          // somebody comes out to put them up
   [/^public\/npc\/speech-bubble\.js$/, ['after-crash']],

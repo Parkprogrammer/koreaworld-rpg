@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { buildInterior, LAYER } from '../public/interact/interiors.js';
 import { createDoorway, doorOf, freeWay, tallThings, ZOOM } from '../public/interact/doorway.js';
+import { createShopDoor, FRAMELESS } from '../public/interact/shop-door.js';
 import { blank, clearStreet, createStreetView, EYE, fold, shell, shotsFor } from '../public/interact/street-view.js';
 
 let queue = [], flat = false;
@@ -121,6 +122,17 @@ near(freeWay({ W: 8, D: 8, H: 3.2 }, [[-1, -2, 1, -1.5, 1.8]], 0, 1.6, 0, 0, 0, 
 st.pos.set(.9, 0, 0); frames.length = 0; let out = false; door.stepOut(stop).then(() => { out = true; });
 for (n = 0; !out && n++ < 200;) { frame(); await null; } assert.ok(st.pos.x > 2.2 && st.pos.x < 2.8, 'on the pavement at ' + st.pos.x); assert.ok(n < 75); assert.equal(door.busy, false);
 door.stepOut(stop); frame(); keys.add('KeyA'); assert.equal(frame(), false, 'the player takes over'); assert.equal(door.doing, null);
+// ---- a front with a glass door: the hand takes its bar, the door comes along, and it falls shut behind the player on the way out
+{
+  keys.clear(); const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 1); m.name = FRAMELESS; m.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0, 1.5)); scene.add(m);
+  const base = [...m.instanceMatrix.array], make = () => createShopDoor({ THREE, G: () => ({ scene }) }), leaf = make(), d2 = createDoorway({ D, g, st, leaf, getGame: () => G }), c = { x: 0, z: 0, nx: 1, nz: 0 }, tick = () => { const q = queue; queue = []; d2.step(1 / 60) || d2.tick(1 / 60); for (const f of q) f(performance.now()); };
+  st.pos.set(3.4, 0, .8); const to = d2.front(doorOf(c, st.pos), c); assert.ok(to.leaf); near(to.x, .74, 1e-3, 'close enough for the hand'); let ok = false, n = 0, open = 0; d2.approach(to).then(() => { ok = true; });
+  while (!ok && n++ < 200) { tick(); await null; } assert.ok(n < 130, n + ' frames'); assert.ok(leaf.open === 0, 'not before the hand is there'); ok = false; d2.pull().then(() => { ok = true; });
+  for (n = 0; !ok && n++ < 200;) { tick(); await null; if (leaf.open > .05) { const h = d2.doing?.at.point; assert.deepEqual(d2.doing?.do, ['use_at']); assert.ok(Math.hypot(h.x - st.pos.x, h.z - st.pos.z) < .95, 'the hand stays on it'); } } assert.ok(leaf.open > 1.1 && n < 75, `open ${leaf.open.toFixed(2)} after ${n} frames`); assert.ok(st.pos.x > .95, 'a step back');
+  d2.release(); d2.shut(); assert.deepEqual([...m.instanceMatrix.array], base); assert.equal(d2.doing, null);
+  ok = false; d2.stepOut(to).then(() => { ok = true; }); for (n = 0; !ok && n++ < 200;) { tick(); await null; open = Math.max(open, leaf.open); } assert.ok(open > 1.1 && st.pos.x > 2); for (n = 0; n < 600; n++) tick(); assert.deepEqual([...m.instanceMatrix.array], base, 'it fell shut'); assert.equal(scene.userData.doorsInUse.size, 0);
+  const other = make(); other.take(0, 1.5, 1, 0); assert.ok(!d2.front(doorOf(c, st.pos), c).leaf, 'somebody else has it in hand: in as before'); other.shut(); m.removeFromParent(); assert.ok(!d2.front(doorOf(c, st.pos), c).leaf, 'no door drawn: in as before');
+}
 for (const x of [room, ...rooms]) x.dispose();
 console.log('[PASS] shop doorway: walk, street picture, camera indoors, way out');
 process.exit(0);
