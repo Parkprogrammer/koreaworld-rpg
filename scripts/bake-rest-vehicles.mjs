@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 서 있는 차(주차 외): 택시 승강장과 밤 배달 오토바이 무리. 실제 대기 위치 자료는 없어 추정 배치(estimated).
 //   택시 승강장: KTX,SRT 역(research/nationsim/data/regional_rail.json, kind ktx 노선의 역, 위치는 근사)과 버스 터미널
-//     (public/korea/bs_*.json 정류장 이름에 시외,고속,종합,공용 버스터미널이 든 것을 300 m 안끼리 묶은 중심, OSM via Overture, ODbL).
+//     (data/bus/official/osm-stops.tsv.gz 정류장 이름에 시외,고속,종합,공용 버스터미널이 든 것을 300 m 안끼리 묶은 중심, OSM via Overture, ODbL).
 //     중심 250 m 안 길에(역 위치가 선로 위 근사라 넓게) 한 줄로 역 8대, 터미널 6대(5.6 m 간격, 우측 통행: 길 가운데에서 차 쪽 법선 n이
 //     진행 방향의 오른쪽(-fz, fx)이 되게 앞 방향 f = (nz, -nx), src/traffic/index.js 정류장 규칙과 같음): 서울은 service 길(c 5) 차로 안을 먼저, 없으면 c 3,4 길가 차로
 //     (서울 교통 AI는 c 0~2만 달림), 서울 밖은 c 2~4 차로 밖 갓길(반폭 + 0.45 m부터, 서울 밖 AI는 c 4까지 달리고 세운 차를 피하지 않음).
@@ -15,6 +15,7 @@ import path from 'node:path';
 import { xz, hash, inPoly, segD, near, cellOf } from './lib/korea-cells.mjs';
 import { writeParkedTiles } from './lib/parked-tiles.mjs';
 import { TERMINALS } from '../public/traffic-ext/terminals.js';
+import { osmStops } from './lib/osm-stops.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/rest-veh'), CHECK = process.argv.includes('--check'), st = {};
 const inc = k => { st[k] = (st[k] || 0) + 1; };
@@ -107,8 +108,7 @@ for (const l of RR.lines) if (l.kind === 'ktx') for (const s of l.stations) ktx.
 //   가운데(역 앞 광장, 택시가 서는 곳)를 중심으로 쓰고, 줄을 3개까지 세워 12대까지(찾는 반경 350 m). 없으면(울산) 선로 근사 위치. 같은 도시 터미널(역 22 km 안)도 줄 2개, 10대까지.
 //   추정 배치(실제 승강장 위치 자료 없음).
 const BS = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f)).sort())
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) BS.push([s[0] / 10, s[1] / 10, s[4]]);
+for (const s of osmStops()) BS.push(s);
 const MAJOR = new Set(['동대구역', '부산역', '광주송정역', '대전역', '울산']), majorXZ = [];
 st.forecourt = 0;
 const stXZ = [];
