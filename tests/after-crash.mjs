@@ -144,6 +144,10 @@ const crash = (W, ag, f, mine = true) => { ag.skid = { vx: 0, vz: 0, height: 0, 
   assert.ok(t > 25 && t < 70, 'takes ' + t); assert.equal(W.after.stats.parcels, 1); W.run(6); assert.ok(ag.motion[1] > 3, 'and drives on'); assert.equal(W.after.bodies.length, 0);
   ag.motion[2] = 30; ag.sig = 3; W.run(3); assert.equal(W.after.bodies.length, 0, 'once for each truck'); assert.ok(box()); W.after.dispose(); assert.equal(box(), undefined);
   console.log(`[parcel] ${t.toFixed(0)} s`);
+  // the same with a scooter: its rider leaves the saddle empty, puts a paper bag down and rides on
+  { const im = { name: 'scooter_125' }, bike = truck({ kind: 'meal', len: 1.9, wid: .75, im, slot: 7 }); bike.motion[2] = 40; let out = 0, bag = null; for (t = 0; t < 70 && !(out && !W.after.bodies.length); t += 1 / 30) {
+      W.step(); await null; if (!(W.i = (W.i || 0) + 1) || W.i % 30 === 0) await new Promise(r => setTimeout(r, 1)); const b = W.after.bodies[0]; if (b?.o.visible) { out++; assert.ok(im.unseated?.has(7), 'nobody sits on it meanwhile'); } if (box()) bag = box().geometry.parameters.width; }
+    assert.ok(out > 300 && bag < .3, `the rider was out for ${out} frames, bag ${bag}`); assert.ok(!im.unseated.has(7) && !bike.unseated, 'back in the saddle'); bike.active = false; W.run(1); for (const b of [box()]) b?.removeFromParent(); }
   W.agents.length = 0; W.G.streamer.collider.push = () => false; truck(); W.run(3); assert.equal(W.after.cases.size, 0, 'no wall, no errand'); W.after.dispose();
 }
 console.log('[PASS] drivers after a crash or a blast');
