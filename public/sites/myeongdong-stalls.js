@@ -80,7 +80,7 @@ export async function create(kit) {
   // On the paving the bulbs shine through the light map of the street. The model of the street has a glowing sheet for it (material 'Light on paving'),
   //   which sinks into the uneven ground and ends in hard edges, so it is put away while this module is here.
   let sheet = null; const bare = () => { if (!sheet?.parent) { sheet = null; g.scene.getObjectByName('lm-near-myeongdong-street')?.traverse(o => { if (o.material?.name === 'Light on paving') sheet = o; }); } if (sheet) sheet.visible = false; };
-  const spill = kit.spill(carts.map(q => { const [x, , z] = place(q)(0, 0, 1.15); return { x, y: kit.ground(x, z) + 2.4, z, k: 1.5, r: 8 }; }));
+  const spill = kit.spill(carts.map(q => { const [x, , z] = place(q)(0, 0, 1.15); return { x, y: kit.ground(x, z) + 2.4, z, k: 12, r: 8 }; }));
   stalls.forEach((q, i) => { const [x, y, z] = place(q)(0, 1.62, .1); air.setMatrixAt(AIR + i, M.compose(V.set(x, y, z), Q.setFromAxisAngle(up3, q.yaw), S.set(3, 1.5, 1))); });
   kit.scene.add(mesh, plate, air);
 
