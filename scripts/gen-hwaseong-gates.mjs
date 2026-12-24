@@ -273,21 +273,4 @@ async function build([key,name,a,W,D,X,Z,height]){
   console.log(id,stats.triangles,stats.maxY,stats.bytes);
 }
 for(const gate of gates)await build(gate);
-
-// Retain the compressed mesh and existing UV transform on all 29 linked walls.
-// Run this after the citywall pipeline when replacing those segments.
-for(let i=1;i<=29;i++){
-  const path='public/models/heroes/kr-hwaseong-wall-'+i+'.glb';
-  const glb=readFileSync(path),end=20+glb.readUInt32LE(12);
-  const data=JSON.parse(glb.toString('utf8',20,end));
-  const [m]=data.materials;
-  m.emissiveTexture=m.pbrMetallicRoughness.baseColorTexture;
-  m.emissiveFactor=i===1?[.28,.31,.35]:i===6?[.19,.31,.47]:[.34,.26,.15];
-  m.extras={...m.extras,receiveShadow:true};
-  const json=Buffer.from(JSON.stringify(data));
-  const pad=Buffer.alloc((4-json.length%4)%4,32);
-  const result=Buffer.concat([glb.subarray(0,20),json,pad,glb.subarray(end)]);
-  result.writeUInt32LE(result.length,8);
-  result.writeUInt32LE(json.length+pad.length,12);
-  writeFileSync(path,result);
-}
+// The 29 wall sections beside the gates: scripts/gen-hwaseong-walls.mjs.

@@ -6896,6 +6896,35 @@
       ]
     },
     {
+      "path": "models/heroes/bike-chungju-tangeumdae.glb",
+      "watermarkId": "models/heroes/bike-chungju-tangeumdae.glb",
+      "sha256": "59f39a1dbae910ea27bb0676d8fc916fda1b207d67cf926a01439e01929fa6b1",
+      "bytes": 86888,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 333,
+      "matchedBits": 303,
+      "matchRate": 0.90991,
+      "zScore": 14.9603,
+      "tris": 2677,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/bike-daegu-gangjeong.glb",
       "watermarkId": "models/heroes/bike-daegu-gangjeong.glb",
       "sha256": "3588a0fc4dbe9b8eed4139fe98d2913ae2bdddaa7f3938b05a4365b645ddad5d",
@@ -36228,6 +36257,35 @@
       ]
     },
     {
+      "path": "models/heroes/lake-myeongam-cheongju.glb",
+      "watermarkId": "models/heroes/lake-myeongam-cheongju.glb",
+      "sha256": "cb2b8a17130e4cf35028560084df8aff4f01491b242d08e6c879e3afb180d2f8",
+      "bytes": 198956,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 578,
+      "matchedBits": 505,
+      "matchRate": 0.873702,
+      "zScore": 17.9688,
+      "tris": 5054,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/lake-sejong-park.glb",
       "watermarkId": "models/heroes/lake-sejong-park.glb",
       "sha256": "b0cc9b7778a1f54571e976da2702017104f39bc5796b2c9473064d76186d043c",
@@ -55138,6 +55196,35 @@
             -0.13007164001464844,
             3.684999942779541,
             -0.2363128662109375
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/suwon-seobuk-gongsimdon.glb",
+      "watermarkId": "models/heroes/suwon-seobuk-gongsimdon.glb",
+      "sha256": "0d14dc1c254830bc11894321490069e2a620177df734930a5acbd9c9adbdf1c5",
+      "bytes": 1388960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1584,
+      "matchedBits": 1584,
+      "matchRate": 1,
+      "zScore": 39.7995,
+      "tris": 16332,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00023178455,
+            0.00023178455,
+            0.00023178455
+          ],
+          "t": [
+            -3.8509016,
+            -1.22000003,
+            -3.7349999
           ]
         }
       ]
@@ -76130,64 +76217,6 @@
       "matchRate": 0.999459,
       "zScore": 42.9302,
       "tris": 13013
-    },
-    {
-      "path": "models/heroes/bike-chungju-tangeumdae.glb",
-      "watermarkId": "models/heroes/bike-chungju-tangeumdae.glb",
-      "sha256": "59f39a1dbae910ea27bb0676d8fc916fda1b207d67cf926a01439e01929fa6b1",
-      "bytes": 86888,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 333,
-      "matchedBits": 303,
-      "matchRate": 0.90991,
-      "zScore": 14.9603,
-      "tris": 2677,
-      "quantTransforms": [
-        {
-          "s": [
-            0.001,
-            0.001,
-            0.001
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/heroes/lake-myeongam-cheongju.glb",
-      "watermarkId": "models/heroes/lake-myeongam-cheongju.glb",
-      "sha256": "cb2b8a17130e4cf35028560084df8aff4f01491b242d08e6c879e3afb180d2f8",
-      "bytes": 198956,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 578,
-      "matchedBits": 505,
-      "matchRate": 0.873702,
-      "zScore": 17.9688,
-      "tris": 5054,
-      "quantTransforms": [
-        {
-          "s": [
-            0.002,
-            0.002,
-            0.002
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
     }
   ]
 }
