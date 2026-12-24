@@ -1,6 +1,6 @@
 # 한반도 명소를 입체로 둘러보기 / Landmarks in 3D
 
-[Before 51c5cd8d1494b692841c62f58dc6588d1ee97aeb](https://github.com/yj-yu/koreaworld-rpg/commit/51c5cd8d1494b692841c62f58dc6588d1ee97aeb) / [After ab00a325b53c87d036c44ae4faa11d4efd4b6b4e](https://github.com/yj-yu/koreaworld-rpg/commit/ab00a325b53c87d036c44ae4faa11d4efd4b6b4e)
+[Before 553366debb8c79902213a7866a319c4e87f935a9](https://github.com/yj-yu/koreaworld-rpg/commit/553366debb8c79902213a7866a319c4e87f935a9) / [After 0cacd8bf34a685d86acb1942219e38fdb665f406](https://github.com/yj-yu/koreaworld-rpg/commit/0cacd8bf34a685d86acb1942219e38fdb665f406)
 
 도로 장면에 함께 들어 있던 윤곽 235개를 이용해 건물 166곳을 완성합니다. 아라타워와 파고다타워는 같은 구역에서 선택한 건물만 분리해 돌릴 수 있습니다. 일부 층 높이와 외벽은 추정입니다. 파고다타워 검색 결과는 이름이 정확히 같은 건물을 우선합니다. 이전 버전에서 이 건물을 선택하려면 다음 결과로 한 번 이동합니다.
 
