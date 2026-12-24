@@ -28,6 +28,12 @@ Rows here make ambulances leave from real hospitals in that region and take a co
 2. `node scripts/bake-bases.mjs <region>` : `public/data/bases/<region>.json`을 만듭니다. 원본과 함께 커밋합니다.
 3. `node tests/regional-bases.mjs <region>` : 칸, 지역, 겹침, 가까운 길을 검사합니다.
 
+## 응급헬기 / Air ambulances
+
+`data/bases/heli/korea.json`은 쓰러진 플레이어에게 헬기를 보내는 큰 병원입니다(전국 한 파일). 행은 `[병원 이름, 헬기장 위도, 경도, "doctor" | "119", 자리가 추정이면 1, 24시간이면 1]`입니다. `doctor`는 닥터헬기가 배치된 8곳, `119`는 지도에 헬기장이 있는 권역, 지역응급의료센터로 119 헬기가 환자를 데려가는 곳입니다. 이름은 병원 목록의 이름과 같아야 합니다. 안동병원, 목포한국병원, 제주한라병원의 헬기장은 지도에 없어 병원 자리로 두었습니다.
+
+One nationwide list of hospitals that can send a helicopter to a collapsed player: the eight with a doctor helicopter, and large emergency centres with a mapped helipad.
+
 좌표 찾기: `node scripts/bake-bases.mjs --find 전남대학교병원 조선대학교병원` (저장소 안의 지도 간판, OSM과 Overture)
 
 Region ids: gyeonggi-south, gyeonggi-north (with Incheon), gangwon, chungcheong, jeolla, gyeongbuk (with Daegu), gyeongnam (with Busan and Ulsan), jeju. The split is in `public/traffic-ext/bases.js`.

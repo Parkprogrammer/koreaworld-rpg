@@ -1,10 +1,11 @@
 // The moving rides of Magic Island: the drop tower, the great swing, the small drop tower, the flying chairs and the turning disc.
 // One mesh with a bone for each moving part (magic-island.bin, written by scripts/blender/gen_a79_magic_island.py), so all of it is one draw.
 // Anyone can get on (E) with a day ticket while a ride stands still. C changes between the rider's eyes and the view from outside.
-import { LENGTH, stage, drop, swing, bungee, chairs, pipe, fare, opened } from './ride-motion.js';
+import { createVisitors } from './visitors.js';
+import { LENGTH, raised, stage, drop, swing, bungee, chairs, pipe, fare, opened } from './ride-motion.js';
 const { hypot, sin, cos, atan2, PI, min, max, floor, ceil, abs } = Math;
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
-const SIT = .46, EYE = .8, LIFT = { drop: 3, swing: 3, bungee: 2, chairs: 2, spin: 2 };
+const UP_BY = .62, SIT = .46, EYE = .8, LIFT = { drop: 3, swing: 3, bungee: 2, chairs: 2, spin: 2 };
 export const RIDES = {
   drop: { part: 'drop', name: '자이로드롭', at: [57.55, 51.2], r: 9.5 },
   swing: { part: 'disc', name: '자이로스윙', at: [-14.96, 100.91], r: 13 },
@@ -57,6 +58,7 @@ export async function createIsland({ THREE, scene, assetUrl }) {
     s = pipe(now('spin').t); const f = (s.u + 1) / 2 * (track.length - 1), i = min(track.length - 2, floor(f)), k = f - i, a = track[i], b = track[i + 1];
     U.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); { const h = hypot(U.x, U.z); V.set(-U.y * U.x / h, h, -U.y * U.z / h); } Q.setFromUnitVectors(UP, V).multiply(Q2.setFromAxisAngle(UP, s.turn));
     const c = by.spin.at; put('spin', a[1] + (b[1] - a[1]) * k - c[1], a[0] + (b[0] - a[0]) * k - c[0], a[2] + (b[2] - a[2]) * k - c[2]);
+    for (const [kind, { part }] of Object.entries(RIDES)) { const b = by[part + '-bars']; if (b) bones[b.i].matrixWorld.copy(bones[by[part].i].matrixWorld).multiply(M.makeTranslation(0, UP_BY * raised(now(kind)), 0)); }
     mesh.skeleton.bones.forEach(q => q.matrix.copy(q.matrixWorld));
   }
   /** Seat i of a ride in the world: its place (V), and its turning (Q), facing outwards */
@@ -65,6 +67,16 @@ export async function createIsland({ THREE, scene, assetUrl }) {
     M.copy(bones[p.i].matrixWorld); V.set(sin(a) * r, y, cos(a) * r).applyMatrix4(M); V.x += X; V.y += Y; V.z += Z; M.decompose(U, Q, S); S.set(1, 1, 1); Q.multiply(Q2.setFromAxisAngle(UP, a));
     if (kind === 'chairs') Q.multiply(Q2.setFromAxisAngle(U.set(1, 0, 0), -chairs(now(kind).t).lean));
     return a;
+  }
+
+  // ---- the visitors ----
+  let crew = null; const people = () => { const G = g(); return typeof G?.npc === 'function' ? G.npc() : G?.npc; };
+  function visitors(dt, P) {
+    const G = g(), N = people(); if (!N) return;
+    const free = !G.home?.room && !N.guestOnly && (!N.guests?.length || N.guests === crew?.list); // somebody else's guests are on stage
+    crew ||= createVisitors({ X, Y, Z, walk: head.walk, phone: !!G.coarse || matchMedia?.('(pointer: coarse)').matches, hour, mine: () => ride,
+      parts: Object.fromEntries(Object.entries(RIDES).map(([k, r]) => [k, by[r.part]])), seat: (kind, i) => { seatAt(kind, i); return { p: V, q: Q }; } });
+    if (api.people && free && crew.update(dt, P, clock())) N.guests = crew.list; else if (N.guests === crew.list) N.guests = [];
   }
 
   // ---- the ticket ----
@@ -92,8 +104,8 @@ export async function createIsland({ THREE, scene, assetUrl }) {
     const G = g(), st = G.st; if (ride || st.seat || st.mode !== 'walk') return; if (!has()) await buy(); if (ride || st.seat || st.mode !== 'walk') return;
     let s = now(kind); if (s.shut) { own[kind] = clock() + 5; s = now(kind); } if (s.on) return say('운행 중이에요. {n}초 뒤에 탈 수 있어요.', { n: ceil(s.left) });
     const p = by[RIDES[kind].part], c = p.seats[2], [ax, az] = RIDES[kind].at; pose();
-    // the seat nearest to where the player stands
-    let i = 0, best = 1e9; for (let k = 0; k < c; k++) { seatAt(kind, k); const d = hypot(V.x - st.pos.x, V.z - st.pos.z); if (d < best) { best = d; i = k; } }
+    // the nearest seat that nobody waits for
+    let i = 0, best = 1e9; for (let k = 0; k < c; k++) { if (crew?.shown && crew.taken(kind, k, clock())) continue; seatAt(kind, k); const d = hypot(V.x - st.pos.x, V.z - st.pos.z); if (d < best) { best = d; i = k; } }
     const r = ride = { kind, i, inside: true, went: false, from: [st.pos.x, st.pos.y, st.pos.z], back: atan2(st.pos.x - X - ax, st.pos.z - Z - az), yaw: null, dist: st.camDist };
     r.view = { model: null, inside: true, act: () => true, step() {}, next() { r.inside = r.view.inside = !r.inside; st.camDist = r.inside ? r.dist : max(r.dist, 7); }, dispose: () => leave(), apply(cam, tgt) {
       if (ride !== r || !r.inside) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
@@ -131,13 +143,14 @@ export async function createIsland({ THREE, scene, assetUrl }) {
     { const d = hypot(a - HEAD[0], b - HEAD[1]); if (d < 4 && y > 7) out.push({ kind: 'gate', x: X + HEAD[0], z: Z + HEAD[1], d, r: 4, icon: '🚪', name: tr('롯데월드 어드벤처'), label: tr('거리로 나가기'), run: () => { go([DOORS[0][0] + 1, DOORS[0][1] + 3, Y + 4.4]); st.yaw = .3; st.camYaw = .3 + PI; } }); }
   }
   let wired = false;
-  return {
-    mesh, now, board, leave, seatAt, pose, buy, near, get ride() { return ride; }, X, Y, Z,
+  const api = {
+    people: true, get crew() { return crew; }, mesh, now, board, leave, seatAt, pose, buy, near, get ride() { return ride; }, X, Y, Z,
     update(dt, P, tod, close) {
       if (!wired && g()?.interact?.register) { wired = true; g().interact.register({ near }); }
-      mesh.visible = !!close; if (close && !ride) pose();
+      mesh.visible = !!close; if (close && !ride) pose(); if (close && P) visitors(dt, P);
       if (ride && g().st.seat !== ride.ctl) leave();
     },
-    dispose() { leave(); scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.skeleton.dispose(); },
+    dispose() { leave(); const N = people(); if (N && N.guests === crew?.list) N.guests = []; scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.skeleton.dispose(); },
   };
+  return api;
 }

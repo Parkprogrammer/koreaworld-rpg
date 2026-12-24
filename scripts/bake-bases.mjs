@@ -46,4 +46,13 @@ for (const { id } of REGIONS.filter(r => !ids.length || ids.includes(r.id))) {
   if (CHECK) { if (!fs.existsSync(to) || fs.readFileSync(to, 'utf8') !== text) { console.error(`public/data/bases/${id}.json is stale: node scripts/bake-bases.mjs ${id}`); bad = 1; } } else fs.writeFileSync(to, text);
   console.log(`${id}: ${KINDS.map(k => `${k} ${out[k].length}`).join(', ')}, ${text.length} B`);
 }
+// 응급헬기가 있는 큰 병원(전국 한 파일): data/bases/heli/korea.json → heli.json. 응급실 자리와 등급은 병원 목록에서 이름으로 찾는다
+{
+  const { sources, rows } = JSON.parse(fs.readFileSync(path.join(SRC, 'heli/korea.json'), 'utf8')), er = new Map(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-bases.json'), 'utf8')).hospital.map(b => [b[0], b.slice(1)]));
+  for (const { id } of REGIONS) { const f = path.join(SRC, 'hospital', id + '.json'); if (fs.existsSync(f)) for (const [n, la, lo, g] of JSON.parse(fs.readFileSync(f, 'utf8')).rows) if (!er.has(n)) er.set(n, [...xz(lo, la).map(Math.round), g]); }
+  const heli = rows.map(([name, la, lo, kind, , all = 0]) => { if (!er.has(name)) { console.error(`heli: ${name} is not in the hospital lists`); process.exit(1); } return [name, ...xz(lo, la).map(Math.round), kind, all, ...er.get(name)]; });
+  const text = JSON.stringify({ license: sources.map(s => `${s.name} (${s.license})`).join(', '), note: 'scripts/bake-bases.mjs', cols: ['name', 'x', 'z', 'kind', 'all', 'erX', 'erZ', 'grade'], heli }), to = path.join(OUT, 'heli.json');
+  if (CHECK) { if (!fs.existsSync(to) || fs.readFileSync(to, 'utf8') !== text) { console.error('public/data/bases/heli.json is stale: node scripts/bake-bases.mjs'); bad = 1; } } else fs.writeFileSync(to, text);
+  console.log(`heli ${heli.length}`);
+}
 process.exit(bad);
