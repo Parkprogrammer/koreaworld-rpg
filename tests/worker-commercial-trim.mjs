@@ -124,9 +124,9 @@ function openings(pack) {
   const it = wallFaces({ ...pack, detail });
   let row;
   do row = it.next(); while (!row.done);
-  const faces = row.value, xs = [];
-  for (let i = 0; i < faces.length; i += FACE) xs.push(faces[i]);
-  return xs;
+  const faces = row.value, walls = [];
+  for (let i = 0; i < faces.length; i += FACE) walls.push(faces.slice(i, i + FACE));
+  return walls;
 }
 
 for (const deck of [6.5, 13]) {
@@ -135,9 +135,13 @@ for (const deck of [6.5, 13]) {
   for (const key of ['shop', 'road', 'det', 'coll']) assert.deepEqual(fitted[key], base[key], key);
   for (const key of ['wall', 'glass']) {
     const before = openings(base[key]), after = openings(fitted[key]);
-    assert.equal(before.filter(x => x < 3200).length, 4, key + ' without a deck');
-    assert.equal(after.length, 4);
-    assert.deepEqual(after, before.filter(x => x >= 3200), key + ' at the neighbours');
+    // A shop fills its first row. On a taller podium its next row
+    // starts exactly at the shop ceiling and is a separate face.
+    const count = deck === 6.5 ? 3 : 5;
+    assert.equal(before.filter(row => row[0] < 3200).length, count, key + ' without a deck');
+    assert.equal(after.length, count);
+    assert.deepEqual(after, before.filter(row => row[0] >= 3200), key + ' at the neighbours');
+    assert.deepEqual(fitted[key].uv.filter((_, i) => i % 2), base[key].uv.filter((_, i) => i % 2));
     for (const attr of ['pos', 'norm', 'col', 'idx', 'detail']) {
       assert.deepEqual(fitted[key][attr], base[key][attr], key + ' ' + attr);
     }
