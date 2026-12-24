@@ -296,7 +296,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     }
     if (!r.done) { pending = true; cache.set(k, { sig: hit?.sig, items: hit?.items || null, r: hit?.r, job, jobSig: sig }); return hit?.items || null; }
     let far = Mmax(R_HI, R_LO);
-    for (const it of r.value) if (it.r > far) far = it.r;
+    for (const it of r.value || []) if (it.r > far) far = it.r;
     cache.set(k, { sig, items: r.value, r: far }); fresh = true;
     return r.value;
   }
