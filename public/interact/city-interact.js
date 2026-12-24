@@ -1713,6 +1713,9 @@ export async function createCityInteract(g) {
   // 공용 Esc 메뉴(src/ui/menu.js): 패널이 열려 있으면 바쁨, 조작 도움말 한 줄
   const ui = window.__game?.ui;
   ui?.addBusy?.(() => !!stopSong || open || infoWin.classList.contains('on')); ui?.addHelp?.(T.helpT, T.help);
+  // 관광지에서 할 수 있는 일과 구조물 (public/sites): 가까이 가면 그곳 파일만 받는다
+  let sites = null;
+  import('../sites/index.js').then(m => { sites = m.createSites(g, { register: p => providers.push(p), pay, show, sfx, hour: hourNow }); if (window.__game) window.__game.sites = sites; }).catch(e => console.warn('[sites]', e));
   return {
     metroQuote, metroEnter, metroExit, busQuote, busEnter, metroHour:hourNow,
     register: p => providers.push(p),
@@ -1725,6 +1728,7 @@ export async function createCityInteract(g) {
     use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
+      sites?.step(dt);
       hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); talking();
       if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
       if (inside && st.mode !== 'walk') exit();
