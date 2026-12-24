@@ -143,5 +143,27 @@ check(heads[0][4] === 1 && heads[1][4] === 0 && heads[2][4] === 0 && heads[0][3]
   check(/glowSources\(lamps, lowLamps, fronts, open, sources, screens, inner, scene\.userData\.railNear\?\.deck\)/.test(code), 'the map asks the rail layer for decks');
 }
 
+// 11. Paving and wide carriageways with no lamp near: the road shader's own night light (road.4.1 wash) is a small part of the
+// ground fill, so unlit paving sits just above unlit asphalt and a lamp pool stands out against both. Albedos are estimates.
+{
+  const r4 = fs.readFileSync('data/shaders/streamer-shaders/road.4.1.glsl', 'utf8'), r1 = fs.readFileSync('data/shaders/streamer-shaders/road.1.1.glsl', 'utf8');
+  const lum = t => { const [r, g, b] = t.split(',').map(Number); return .2126 * r + .7152 * g + .0722 * b; };
+  const night = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')).todPresets.find(p => p.id === 'night');
+  const c = new THREE.Color(night.groundFill), fill = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  const bounce = r4.match(/vec3 bounce=mix\(vec3\(([\d.,]+)\),vec3\(([\d.,]+)\),mac\)\*isWalk;/), ambient = r1.match(/vec3 ambient=vec3\(([\d.,]+)\)\*\(\.84\+\.32\*mac\);/);
+  const sky = r4.match(/rdSpill\+=vec3\(([\d.,]+)\)\*\(\.43\+\.65\*mac\)\*rdFill;/);
+  check(!!bounce && !!ambient && !!sky && r4.includes('totalEmissiveRadiance+=wash*(rdSpill*(.18+diffuseColor.rgb*5.6)+bounce*diffuseColor.rgb*2.);'), 'the night wash of the road shader is where it was');
+  const paving = .35, asphalt = .1, walk = bounce ? (lum(bounce[1]) + lum(bounce[2])) / 2 * paving * 2 : 1, wide = ambient ? lum(ambient[1]) * (.18 + 5.6 * asphalt) : 1;
+  check(walk > .2 * fill && walk < .6 * fill, `unlit paving takes ${(walk / fill).toFixed(2)} of the ground fill on top of it (it was .98: as bright as asphalt under an alley lamp)`);
+  const road = sky ? lum(sky[1]) * .755 * (.18 + 5.6 * asphalt) : 1;
+  check(road > .1 * fill && road < .25 * fill, `unlit asphalt takes ${(road / fill).toFixed(2)} of the ground fill on top of it (it was .60, and blue)`);
+  check(wide < .25 * fill, `the carriageway of a wide road takes another ${(wide / fill).toFixed(2)} (it was .58)`);
+  check(walk > road && walk < road + wide + .35 * fill, 'unlit paving stays above unlit asphalt, by less than a third of the fill');
+  check(fs.readFileSync('scripts/patches/wet-pavement.mjs', 'utf8').includes(ambient?.[0]), 'the generator copy holds the same carriageway value');
+  // Lamp heads are lights seen directly: their glow follows the hour only, not the level of lamp light on the ground.
+  const glow = fs.readFileSync('public/app-ext/street-glow.js', 'utf8');
+  check(glow.includes('light.intensity = on ? STRENGTH * glow * glow : 0;') && glow.includes('material.uniforms.uGlow.value = glow * glow;') && !/STRENGTH/.test(glow.slice(glow.indexOf('function createHeads'), glow.indexOf('export function createStreetGlow'))), 'lamp heads do not dim with STRENGTH');
+}
+
 console.log(failed ? `night street light: ${failed} failed` : 'night street light: ok');
 process.exit(failed ? 1 : 0);

@@ -217,7 +217,7 @@ float code=floor(rdDet+.5),flg=mod(code,16.),ow=step(.5,mod(flg,2.)),isBus=step(
 if(uNight>.3&&hw>3.){
   float distanceToEye=length(vR01W-cameraPosition);
   float stationMix=S(300.,430.,distanceToEye);
-  vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
+  vec3 ambient=vec3(.013,.010,.008)*(.84+.32*mac);
   rdSpill=ambient;
   if(stationMix>.0){
     float widthK=S(3.,10.,hw),edge=absA/max(hw,1.);
