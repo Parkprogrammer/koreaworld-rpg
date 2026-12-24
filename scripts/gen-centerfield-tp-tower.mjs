@@ -21,7 +21,7 @@ const block=([a,b,,d],y,h,color)=>{
     levels3:{foot:rel(base-4),ground:rel(base),low:rel(base+16),top:rel(base+220)},
     tile:'-10_9',
     pins:[{x:-4867,z:4974,h:220,name:'TP타워',english:'TP Tower'}],
-    parcels:[{index:48,was:220,h:9,tint:[205,209,210],at:[-4875.07,4992.12],key:'52265ee35662386cc730cc94073847f93e4319d0231a30d9b033f940f8f86037',pts:world(x,z,[[4,-46],[36,-6],[10,12],[-20,-27]])}],
+    parcels:[{index:48,was:220,h:9,tint:[205,209,210],at:[-4875.07,4992.12],key:'52265ee35662386cc730cc94073847f93e4319d0231a30d9b033f940f8f86037',pts:world(x,z,[[6,-42],[31,-11],[9,6],[-16,-25]])}],
   };
   const {asset,coll}=await tpTower(site), L=site.levels3;
   report(site.name,asset);

@@ -3,7 +3,8 @@
 import { gzipSync } from 'node:zlib';
 import { heightAt } from './bake-props.mjs';
 import { installSlab, pruneSigns } from './lib/slab-site.mjs';
-import { mapoOffice, dobongOffice } from './lib/district-offices.mjs';
+import { dobongOffice } from './lib/dobong-office.mjs';
+import { mapoOffice } from './lib/mapo-office.mjs';
 
 const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
 const about=(x,z)=>([a,b])=>[+(a-x).toFixed(2),+(b-z).toFixed(2)];
@@ -16,12 +17,14 @@ const block=([a,b,,d],h,color)=>{
   const x=-6745,z=35,dem=heightAt(x,z),rel=v=>+(v-dem).toFixed(2),at=about(x,z),base=16;
   const north=[-6786.6,-9.9], south=[-6801,9.8], tip=[-6712.9,43.9];
   const site={
-    id:'mapo-gu-office',name:'마포구청',english:'Mapo-gu Office',gu:'마포구',x,z,h:rel(base+57.9),r:85,
+    id:'mapo-gu-office',name:'마포구청',english:'Mapo-gu Office',gu:'마포구',x,z,dem,h:rel(base+57.9),r:85,
     north:at(north),south:at(south),tip:at(tip),bar:[north,tip,south].map(at),
     hall:[[-6769.5,27.6],[-6712.9,43.9],[-6721.7,61.9],[-6735.6,55],[-6764.8,41.1],[-6774,36.6]].map(at),
     council:[[-6816.1,37.9],[-6806.4,15.6],[-6771.2,30.9],[-6774,36.6],[-6764.8,41.1],[-6771.8,57.1]].map(at),
     east:[[-6735.6,55],[-6721.7,61.9],[-6707.3,68.7],[-6719.3,83.8],[-6743.8,72.2]].map(at),
     youth:[[-6727.5,32.5],[-6711.9,18.9],[-6674.3,53.6],[-6683.2,64.1],[-6712.9,43.9]].map(at),
+    yard:[[-6764.8,41.5],[-6736,55.3],[-6744.5,72.5],[-6750,84],[-6780,73],[-6772,57.5]].map(at), pots:[[-6757,58],[-6750,61],[-6763,62],[-6754,68],[-6767,68],[-6759,73]].map(at),
+    flags:[[-6741.5,60.5],[-6742.6,63],[-6743.7,65.5]].map(at), stone:at([-6768,73]),
     levels3:{ground:rel(base),deck:rel(base+18.4),hall:rel(base+18),council:rel(base+13.6),east:rel(base+11),youth:rel(base+15),top:rel(base+57.9),floors:9},
     tile:'-14_0',
     pins:[{x,z,h:58,name:'마포구청',previous:'마포구청,마포구의회,마포구보건소',english:'Mapo-gu Office'}],
@@ -44,12 +47,15 @@ const block=([a,b,,d],h,color)=>{
   const at=([a,b])=>[+(6044.2+.9955*a-.0948*b-x).toFixed(2),+(-11382.8+.0948*a+.9955*b-z).toFixed(2)];
   const box=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b]].map(at);
   const site={
-    id:'dobong-gu-office',name:'도봉구청',english:'Dobong-gu Office',gu:'도봉구',x,z,h:rel(base+85.6),r:85,
+    id:'dobong-gu-office',name:'도봉구청',english:'Dobong-gu Office',gu:'도봉구',x,z,dem,h:rel(base+85.6),r:85,
     tower:box(64,17,98.5,41.3),plant:box(84,19,97,30),frame:[2,3],
     wing:box(.3,0,48.5,24.8),slats:box(2,2,24,17),mid:[[48.5,0],[105.5,0],[105.4,24.6],[100.3,24.7],[100.3,41.5],[89.7,41.7],[89.7,46],[48.6,46]].map(at),
     southBody:[[46,46],[89.7,46],[89.7,55.3],[98.2,54.4],[97.8,74],[94,82.9],[38.5,82.4],[38.4,60]].map(at),
     drum:Array.from({length:20},(_,i)=>[45.6+14.3*Math.cos(i*Math.PI/10),58.7+14.3*Math.sin(i*Math.PI/10)]).map(at),
     porch:box(36,27,48.4,41),
+    yard:[[1,25.5],[48,25.5],[48,43],[34,44],[30,52],[1,52]].map(at),
+    bowls:[[1.5,28],[1.5,31],[1.5,34],[1.5,37]].map(at), posts:[27,30,33,36,39,42,45].map(y=>at([-1,y])), flags:[14,17,20,23].map(a=>at([a,27.5])),
+    rings:at([9,31]), rock:at([14,46]), beds:[box(3,49,24,53)],
     levels3:{ground:rel(base),wing:rel(base+16),mid:rel(base+14),south:rel(base+13),drum:rel(base+17),tower:rel(base+15.4),crown:rel(base+77.2),top:rel(base+85.6),rows:16},
     tile:'12_-23',
     pins:[{x,z,h:86,name:'도봉구청',previous:'도봉구종합청사',english:'Dobong-gu Office'}],

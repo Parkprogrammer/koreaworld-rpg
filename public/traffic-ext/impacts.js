@@ -136,6 +136,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     const speed = Math.hypot(p.vx, p.vz);
     if (p.tip) p.roll = Math.min(Math.PI*.5, (p.roll || 0) + dt*5);
     if (!p.height && !p.vy && speed < .2 && Math.abs(p.spin) < .08) {
+      if (p.hold && !p.tip && ag.condition && !ag.parked) return; // its driver has stopped here (after-crash.js)
       if (p.tip && ag.condition && !ag.parked) {
         p.rest = (p.rest || 0) + dt;
         p.roll = Math.max(0, Math.min(Math.PI*.5, (3-p.rest)*3));
@@ -222,6 +223,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         strike(ag, a, j / a.mass, -hit.nx, -hit.nz);
         strike(other, b, j / b.mass, hit.nx, hit.nz);
         worn(ag); worn(other);
+        const after = globalThis.__koopAfterCrash; // what the drivers do about it: after-crash.js
+        if (after) { after.hit(ag, hit.closing, false, b.x, b.z); after.hit(other, hit.closing, false, a.x, a.z); }
       });
     }
     let spec = car && specs[car.id];
@@ -277,6 +280,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         // Contact patch seen from the player's centre, for the dent (app-ext/car-dents.js).
         car.hitAt = { x: hit.nz * hit.armA, z: -hit.nx * hit.armA, half: hit.half };
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
+        globalThis.__koopAfterCrash?.hit(ag, hit.closing, true, a.x, a.z); // after-crash.js
+        if (hit.closing > 2.5) globalThis.__koopStreetEvents?.post('crash', b.x, b.z, { y: b.y, power: Math.min(1, hit.closing / 14), who: ag }); // public/npc/street-events.js
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;
           if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)
