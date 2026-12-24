@@ -13,4 +13,4 @@ lotGrid.needsUpdate = true;
 
 // The rules live in public/app-ext/lot-lay.js. Until they are here the ground is stone and tiles wait in the queue of the streamer.
 export const lots = { lay: null };
-if (globalThis.document?.baseURI) import(/* @vite-ignore */ new URL('app-ext/lot-lay.js', document.baseURI).href).then(m => { lots.lay = m.layLots; }).catch(e => { lots.lay = () => {}; console.warn('[lots]', e.message); });
+if (!globalThis.process?.versions?.node) import(/* @vite-ignore */ new URL('app-ext/lot-lay.js', document.baseURI).href).then(m => { lots.lay = m.layLots; }).catch(e => { lots.lay = () => {}; console.warn('[lots]', e.message); });
