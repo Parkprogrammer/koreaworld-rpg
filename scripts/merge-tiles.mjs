@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Settles merge conflicts in the ground tiles and city chunks while a merge with main is open (scripts/merge-main.mjs lists them under
-// "These need you"). Ground: every height and every cover on its own. Chunks: buildings from the side that changed them, roads likewise.
-// Heights that both sides changed keep the branch's value and are listed. Where both changed the buildings or the roads of a chunk, it stays a conflict.
+// "These need you"). Ground: every height and every cover on its own. Chunks: buildings from the side that changed them, roads one by one.
+// Heights that both sides changed keep the branch's value and are listed. Where both changed the buildings or the same road of a chunk, it stays a conflict.
 // 병합 중 충돌한 지형 타일과 청크를 점 단위, 건물과 도로 단위로 합친다. 양쪽이 같은 것을 바꾼 청크는 충돌로 남긴다.
 // Usage: node scripts/merge-tiles.mjs   then the steps it prints, git add, git commit
 import { execFileSync } from 'node:child_process';
@@ -32,10 +32,17 @@ for (const file of open.filter(f => /\/height_-?\d+_-?\d+\.bin$|terrain_overview
   write(file, out); done(file);
   if (both) console.log(`${file}: ${both} points changed on both sides, the branch's kept, up to ${far.toFixed(1)} m apart`);
 }
+// Roads one by one: `same` kept the list and changed some of its roads, `other` removed or added roads. null when both touched the same road.
+function eachRoad(base, same, other) {
+  if (same.length !== base.length) return null;
+  const kept = new Set(other.map(text)), at = new Map(base.map((r, i) => [text(r), i]));
+  if (at.size !== base.length || base.some((r, i) => text(same[i]) !== text(r) && !kept.has(text(r)))) return null;
+  return other.map(r => at.has(text(r)) ? same[at.get(text(r))] : r);
+}
 const digest = new Map();
 for (const file of open.filter(f => /\/c_-?\d+_-?\d+\.bin$/.test(f))) {
   const [base, ours, main] = sides(file).map(decode), part = k => { const [a, b, c] = [base, ours, main].map(d => text(d[k])); return a === c || b === c ? ours[k] : a === b ? main[k] : null; };
-  const buildings = part('buildings'), roads = part('roads');
+  const buildings = part('buildings'), roads = part('roads') || eachRoad(base.roads, ours.roads, main.roads) || eachRoad(base.roads, main.roads, ours.roads);
   if (!buildings || !roads) { console.log(`${file}: both sides changed the ${buildings ? 'roads' : 'buildings'}`); continue; }
   const raw = Buffer.from(encodeChunk(ours.tx, ours.tz, buildings, roads)); write(file, raw); done(file);
   digest.set(`${ours.tx}_${ours.tz}`, createHash('sha256').update(raw).digest());

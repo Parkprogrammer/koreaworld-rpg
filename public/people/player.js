@@ -2,7 +2,6 @@
 // air, landing, sitting, swimming, fidgeting); this turns that into recorded clips and gestures. What a place wants done with
 // the hands comes from the place itself: `st.seat.doing`, or `st.doing` at the wheel, as { do: 'stir', side, arg, table, height, sit, lie, upright, still, off }. With `at` = { point, L, R, ... } (spots of
 // the world) the hands go exactly there; `over` is a passing movement laid over the walk (public/interact/hands.js).
-// Today's avatar ignores both.
 import { getStage, air } from './stage.js';
 import { createSolo } from './actor.js';
 import { lookFrom } from './wardrobe.js';
@@ -15,7 +14,7 @@ import { treadAt, loadStairs } from './treads.js';
 import { current } from '../god/body.js';
 
 const game = () => globalThis.__game, npc = () => { const n = game()?.npc; return typeof n === 'function' ? n() : n; }, wait = ms => new Promise(r => setTimeout(r, ms));
-const PATIENCE = [30000, 8000]; // ms the earlier body may stay: for the first realistic one, for a change of clothes
+const PATIENCE = [30000, 8000]; // ms a new body may stay hidden: the first one, one in other clothes
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
@@ -56,8 +55,8 @@ export async function createPlayer(host, localSkin) {
     body = next; held.clear(); carried.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
   }
 
-  // A new body needs shaders of its own, and until those are made nothing of it can be drawn. So the earlier body stays and walks
-  // on, and the new one is drawn a thousand times smaller inside it, until the game has really drawn every part once.
+  // A new body needs shaders of its own, and until those are made nothing of it can be drawn. So the present body, if there is
+  // one, walks on, and the new one is drawn a thousand times smaller inside it, until the game has really drawn every part once.
   // Rooms are drawn separately and cannot tell, so nobody waits there, nor while the player is not to be seen.
   async function rehearse(next, mine) {
     const hitch = game()?.zeroHitch, o = next.obj, size = o.scale.x; if (!hitch?.drawnOnce) return host.add(o);
