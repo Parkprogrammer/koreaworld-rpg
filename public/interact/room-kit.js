@@ -288,13 +288,23 @@ export function createKit(THREE, o) {
     at.setUsage(THREE.DynamicDrawUsage); turn(0); geo.setAttribute('position', at); geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(wheels.length * 12).fill(.42), 3)); geo.setIndex(ix);
     const mesh = new THREE.Mesh(geo, M.print); mesh.name = 'room-wheels'; mesh.frustumCulled = false; return { mesh, turn };
   }
+  // Can the glass show the front of this triangle at all? Whoever looks into the mirror looks through a hole, so a triangle that
+  // turns its back to every corner of every hole is never seen there. That leaves out about half without changing the picture.
+  const rims = R ? R.holes.flatMap(([a, b, y0, y1]) => [a, b].flatMap(u => [y0, y1].map(y => (R.axis ? [u, y, R.at] : [R.at, y, u])))) : [];
+  function shows(p, a, b, c) {
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    return rims.some(h => x * (h[0] - p[a]) + y * (h[1] - p[a + 1]) + z * (h[2] - p[a + 2]) > 0);
+  }
   function finish(layer, art) {
     bake();
     if (R) for (const g of Object.values(groups)) {
       // what is behind the glass is left out, what reaches through it ends there
-      const n = g.p.length, v = n / 3, m = g.i.length, ax = R.axis, way = R.side === 'right' ? -1 : 1, before = k => way * (g.p[k * 3 + ax] - R.at) > 1e-4;
-      for (let k = 0; k < n; k++) { g.p.push(k % 3 === ax ? 2 * R.at - way * max(way * g.p[k], way * R.at) : g.p[k]); g.c.push(g.c[k]); } for (let k = 0, e = g.n.length; k < e; k++) g.n.push(k % 3 === ax ? -g.n[k] : g.n[k]); for (let k = 0, e = g.u.length; k < e; k++) g.u.push(g.u[k]);
-      for (let k = 0; k < m; k += 3) { const [a, b, c] = [g.i[k], g.i[k + 1], g.i[k + 2]]; if (before(a) || before(b) || before(c)) g.i.push(a + v, c + v, b + v); }
+      const m = g.i.length, ax = R.axis, way = R.side === 'right' ? -1 : 1, before = k => way * (g.p[k * 3 + ax] - R.at) > 1e-4, copy = new Map();
+      const again = k => { // a corner, turned round; only corners that are used come along
+        if (!copy.has(k)) { copy.set(k, g.p.length / 3); for (let q = 0; q < 3; q++) { const p = g.p[k * 3 + q], n = g.n[k * 3 + q]; g.p.push(q === ax ? 2 * R.at - way * max(way * p, way * R.at) : p); g.n.push(q === ax ? -n : n); g.c.push(g.c[k * 3 + q]); } g.u.push(g.u[k * 2], g.u[k * 2 + 1]); }
+        return copy.get(k);
+      };
+      for (let k = 0; k < m; k += 3) { const [a, b, c] = [g.i[k], g.i[k + 1], g.i[k + 2]]; if ((before(a) || before(b) || before(c)) && (g === groups.glow || g === groups.glass || shows(g.p, a * 3, b * 3, c * 3))) g.i.push(again(a), again(c), again(b)); }
     }
     const group = new THREE.Group(), maps = [], env = mirror(THREE, M, dark), skin = sheet(THREE, art, low, seed); maps.push(skin);
     for (const n of ['matte', 'gloss', 'metal']) { M[n].map = skin; M[n].envMap = env; } M.print.map = skin; M.glass.envMap = env;
