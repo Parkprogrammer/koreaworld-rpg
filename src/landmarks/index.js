@@ -5,7 +5,7 @@ import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
 import { eveningWall, prepareLandmarkMaterial, measurePanes, wetFrontage, streetIrradiance } from '../surface-highlights.js';
-import { warmObj } from '../zero-hitch.js';
+import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
@@ -1273,6 +1273,8 @@ export function* landmarkSteps({
   const blueRoofMaterial = heritageMaterial();
   blueRoofMaterial.emissive.setHex(0x193d78);
 
+  registerCutaway(allMats);
+
   // Zero-GC 프러스텀 컬링 스크래치
   const _projMat = new THREE.Matrix4();
   const _frustum = new THREE.Frustum();
@@ -1603,6 +1605,7 @@ export function* landmarkSteps({
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
           if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
+          registerCutaway(gMats);
           e.glbMats = gMats;
           syncGlb(e);
           // meta fitProps(전주 한옥마을 거리 소품, gpu-a shots-1213-z 1)는 소품마다 앉힘(landmark-ground.js prepareProps)
