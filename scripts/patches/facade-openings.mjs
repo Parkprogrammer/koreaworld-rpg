@@ -32,7 +32,7 @@ bool reliefCell(vec2 cell){
 `);
 insert(wall[1], 'relief openings', 'float span=lintel-sill;', `
 #ifndef FACADE_RELIEF
-if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(floor(vR01W.xz*.03125))){discard;return;}
+if(isR<.5&&fl<12.&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(floor(vR01W.xz*.03125))){discard;return;}
 #endif
 `);
 // Brick windows had a black metal strip over them. Red brick houses here have a weathered stone or concrete head.
@@ -64,6 +64,16 @@ eA=eF.a;
 diffuseColor.rgb=eC*(.94+.08*pxH(vec2(floor(wU*1.4),wB.x)));
 wRg=wA==3?.84:mix(.74,.42,eA);
 wMt=.24*step(.9,eA);
+// The same slabs, tiles or sheets as on the wall below. Reveals, sills and copings are single pieces.
+#ifdef FACADE_RELIEF
+poured=1.;
+#else
+if(wA!=3&&wA!=0){
+wKind=eA;
+wBk=eC;
+if(eA<.3&&uR01Fac>.5)wQt=1.;
+}
+#endif
 }
 }
 `);

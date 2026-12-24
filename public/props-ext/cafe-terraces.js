@@ -4,7 +4,11 @@
 //   its connected pieces; here the pieces of each set are found among them, folded away together, and a proper set stands in the
 //   same place, turned the same way. The model file keeps its simple sets for clients that do not run this.
 //   Placement stays as modelled (an estimate), with three repairs: a set is kept or removed whole at a kerb, never half of it; one that
-//   touches a wall moves out by up to 1.2 m, one deeper inside a building is left out; the feet stand on the pavement.
+//   touches a wall moves out by up to 1.2 m, one deeper inside a building is left out; the feet stand on the pavement. A set that
+//   stood by itself in the open, more than NEAR metres from any building, belongs to no cafe and is left out, and one on the yellow guide
+//   strip (2.35 m behind the kerb, road.1.1.glsl) steps back from the road or is left out. A set also needs a cafe, bakery or bar of the
+//   real shop list within SERVES metres on the same side of the street; the list gives a point per building, not a door, so that distance is an estimate.
+//   Winter: from December to early April (lib/tree-season.js bareAt) the parasols are closed and strapped (an estimate of common use).
 //   Shapes, colours and which cloth stands where are estimates (추정) of common plain cafe furniture, no maker or shop print.
 //   Drawing: no draw call of its own. The sets use the paint of the parked delivery motorbikes (street-clutter.js), so prop-levels.js
 //   puts both in one multi-draw page: three versions by distance, only what is in view. The instance colour paints the faces whose
@@ -13,9 +17,21 @@ import { shade, toGeometry } from '../props/shop-alley-kit.js';
 import { shape } from '../props/shop-alley-shapes.js';
 import { levels } from '../props/prop-dress.js';
 import { sharedPaint } from '../props/parked-scooter.js';
+import { bareAt } from '../lib/tree-season.js';
 import { soften, wearProp } from '../app-ext/prop-wear.js';
 
 const { PI, sin, cos, hypot, atan2, floor, max, min, abs } = Math;
+// farthest a cafe's own seats stand from its wall (estimate)
+export const NEAR = 7;
+// farthest the shop point of the cafe the seats belong to may be (estimate), and what its name says. Study cafes and PC rooms have no such seats
+export const SERVES = 12;
+const CAFE = /커피|카페|까페|cafe|coffee|에스프레소|로스터|찻집|티하우스|공차|베이커리|bakery|제과|제빵|빵|베이글|도넛|디저트|케이크|케익|와플|크루아상|크로와상|젤라또|빙수|파티세리|팡도르|뚜레쥬르|파리바게|스타벅스|이디야|투썸|할리스|폴바셋|메가MGC|컴포즈|빽다방|매머드|엔제리너스|파스쿠찌|탐앤탐스|호프|맥주|비어|브루어리|브루잉|포차|주점|이자카야|와인|칵테일|펍|(^|[^a-z])(bar|pub|beer|brewery|brewing|wine)([^a-z]|$)/i;
+const NOT = /스터디|독서실|PC|피씨|키즈카페|만화카페|보드게임|인테리어|창업|아카데미|학원|비어(드|스)|붕어빵|비빔밥/i;
+export const isCafe = name => CAFE.test(name) && !NOT.test(name);
+// is there carriageway between two points? A cafe does not set its tables out across the street
+const across = (coll, x, z, u, v) => { const n = Math.ceil(hypot(u - x, v - z) / .8); for (let i = 1; i < n; i++) if (coll?.kindAt?.(x + (u - x) * i / n, z + (v - z) * i / n) === 1) return true; return false; };
+/** Does a shop of the list [[x, z, direction, category, name]..] that would set out seats stand near, on this side of the street? True where the list is not known */
+export const served = (shops, x, z, coll) => !shops || shops.some(s => (s[0] - x) ** 2 + (s[1] - z) ** 2 < SERVES * SERVES && isCafe(String(s[4] ?? '')) && !across(coll, x, z, s[0], s[1]));
 const PAINT = [1, 1, 1], IRON = [.045, .046, .05], EDGE = [.09, .085, .08], WOOD = [.33, .19, .1], TOP = [.56, .53, .48], SLAB = [.3, .295, .28], POLE = [.42, .4, .37];
 const lin = c => c.map(v => v ** 2.2);
 // ivory twice, bottle green, wine, charcoal, sand
@@ -101,13 +117,28 @@ function parasol(k) {
     if (lv) k.lathe(0, T + .05, 0, [[.024, 0], [.03, .025], [0, .07]], lv > 1 ? 8 : 5, WOOD);
   }, { rz: .055, rx: -.035 });
 }
-/** a whole set: kind 0 without, 1 with a parasol. Chairs stand along z, neither of them quite square to the table */
+// The same parasol closed: the cloth hangs in eight folds round the pole, drawn in by a strap
+function folded(k) {
+  const lv = k.lv, H = 2.5, n = [8, 16, 16][lv];
+  if (lv) { const e = .03, o = r => [[-r + e, -r], [r - e, -r], [r, -r + e], [r, r - e], [r - e, r], [-r + e, r], [-r, r - e], [-r, -r + e]]; k.prism(o(.24), 'y', 0, .07, SLAB, { caps: '' }); k.prism(o(.228), 'y', .07, .084, shade(SLAB, 1.12), { caps: '1' }); k.cyl(0, .084, 0, .04, .12, lv > 1 ? 10 : 6, IRON); }
+  else k.box(-.23, .23, 0, .08, -.23, .23, SLAB, 'b');
+  k.rod([0, .75, 0], [0, H, 0], .021, [4, 6, 8][lv], POLE);
+  // [height, radius, depth of the folds, brightness]
+  const rows = [[[1.24, .125, .2, .8], [1.72, .075, .1, .85], [H, .02, 0, 1]], [[1.22, .135, .34, .72], [1.3, .13, .32, .85], [1.66, .078, .18, .7], [1.74, .078, .18, .7], [2.05, .1, .26, .95], [H, .022, 0, 1]], [[1.22, .14, .4, .7], [1.29, .135, .38, .85], [1.48, .115, .32, .9], [1.66, .076, .16, .68], [1.74, .076, .16, .68], [1.9, .1, .28, .92], [2.15, .088, .26, .97], [H, .022, 0, 1]]][lv];
+  const at = ([y, r, f], i) => { const a = i / n * PI * 2, q = r * (lv && i & 1 ? 1 - f : 1) * (1 + .07 * sin(i * 2.3 + y * 3)); return [cos(a) * q, y + (y < 1.25 ? .03 * sin(i * 1.7) : 0), -sin(a) * q]; };
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) {
+    const a = rows[j], b = rows[j + 1];
+    k.face([at(a, i), at(a, i + 1), at(b, i + 1), at(b, i)], PAINT);
+  }
+  if (lv) { k.cyl(0, 1.68, 0, .081, .04, lv > 1 ? 14 : 8, IRON, { caps: '' }); k.lathe(0, H - .01, 0, [[.024, 0], [.03, .025], [0, .07]], lv > 1 ? 8 : 5, WOOD); }
+}
+/** a whole set: kind 0 without, 1 with a parasol, 2 with a closed one. Chairs stand along z, neither of them quite square to the table */
 export function terraceSet(k, kind) {
   table(k, kind ? TOP : PAINT, kind);
   const c = kind ? WOOD : PAINT;
   k.at(.03, 0, .64, k => chair(k, c), { ry: .12 });
   k.at(-.02, 0, -.68, k => chair(k, c), { ry: PI - .2 });
-  if (kind) parasol(k);
+  if (kind) (kind > 1 ? folded : parasol)(k);
 }
 const made = {};
 const geometry = (THREE, kind, lv) => made[kind * 3 + lv] ||= soften(toGeometry(THREE, shape(terraceSet, lv, kind)));
@@ -116,25 +147,34 @@ const hash = (x, z) => { const s = sin(floor(x * 4) * 12.9898 + floor(z * 4) * 7
 /** The sets in one mesh of a street model. bb: root -> [x0, y0, z0, x1, y1, z1, vertex] in world metres (street-clear.js), colour(vertex) -> linear rgb.
  *  Returns [{ x, y, z, yaw, kind, roots, post }], post = the root of the table column. A generator, for the callers' time slices. */
 export function* findSets(bb, colour) {
-  const cells = new Map(), tops = [], posts = [];
+  const cells = new Map(), tops = [], posts = [], topCells = new Map(), postCells = new Map();
+  // tops and posts also by 2 m cell, with their place in the list: a match within 7 cm is looked up nearby instead of in the
+  // whole list, and taken in list order, so the result is the same as a walk through the whole list
+  const file = (grid, k, p) => { if (grid.has(k)) grid.get(k).push(p); else grid.set(k, [p]); };
+  const near = (grid, x, z) => {
+    const a = [];
+    for (let i = floor((x - .1) / 2); i <= floor((x + .1) / 2); i++) for (let j = floor((z - .1) / 2); j <= floor((z + .1) / 2); j++) { const l = grid.get(i + ',' + j); if (l) for (const p of l) a.push(p); }
+    return a.length > 1 ? a.sort((p, q) => p.i - q.i) : a;
+  };
   let n = 0;
   for (const [r, b] of bb) {
     if ((++n & 255) === 0) yield;
     const w = b[3] - b[0], h = b[4] - b[1], d = b[5] - b[2], x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2;
     if (max(w, d) > 2.7 || h > 1.7) continue;
-    const p = { r, b, x, z, w, h, d }, k = floor(x / 2) + ',' + floor(z / 2);
-    if (cells.has(k)) cells.get(k).push(p); else cells.set(k, [p]);
-    if (h < .07 && max(w, d) < .86 && min(w, d) > .7) // the files store positions in steps of up to 4 cm
-       tops.push(p);
-    else if (max(w, d) < .11 && h > .6 && h < 1) posts.push(p);
+    const p = { r, b, x, z, w, h, d, i: 0 }, k = floor(x / 2) + ',' + floor(z / 2);
+    file(cells, k, p);
+    if (h < .07 && max(w, d) < .86 && min(w, d) > .7) { // the files store positions in steps of up to 4 cm
+      p.i = tops.length; tops.push(p); file(topCells, k, p);
+    } else if (max(w, d) < .11 && h > .6 && h < 1) { p.i = posts.length; posts.push(p); file(postCells, k, p); }
   }
+  yield;
   const taken = new Set(), out = [];
   for (const t of tops) {
-    if ((++n & 15) === 0) yield;
+    if ((++n & 3) === 0) yield;
     if (taken.has(t.r)) continue;
-    const post = posts.find(p => abs(p.x - t.x) < .07 && abs(p.z - t.z) < .07 && abs(p.b[4] - t.b[1]) < .09);
+    const post = near(postCells, t.x, t.z).find(p => abs(p.x - t.x) < .07 && abs(p.z - t.z) < .07 && abs(p.b[4] - t.b[1]) < .09);
     if (!post) continue;
-    let top = t.b[4]; for (const q of tops) if (abs(q.x - t.x) < .07 && abs(q.z - t.z) < .07 && abs(q.b[4] - top) < .07) top = max(top, q.b[4]);
+    let top = t.b[4]; for (const q of near(topCells, t.x, t.z)) if (abs(q.x - t.x) < .07 && abs(q.z - t.z) < .07 && abs(q.b[4] - top) < .07) top = max(top, q.b[4]);
     const roots = [];
     let c2 = 0, s2 = 0, kind = 0;
     for (let i = floor((t.x - 1.4) / 2); i <= floor((t.x + 1.4) / 2); i++) for (let j = floor((t.z - 1.4) / 2); j <= floor((t.z + 1.4) / 2); j++) for (const p of cells.get(i + ',' + j) || []) {
@@ -162,21 +202,57 @@ export function* findSets(bb, colour) {
   }
   return out;
 }
-/** Where a set can stand: on the pavement and off the wall, or null inside a building */
-export function settle(s, coll, heightAt) {
+/** Is a building within d metres? True where the collider cannot tell */
+export function byWall(coll, x, z, d = NEAR) {
+  if (!coll?.byChunk) return true;
+  for (let tx = floor((x - d) / 500); tx <= floor((x + d) / 500); tx++) for (let tz = floor((z - d) / 500); tz <= floor((z + d) / 500); tz++) for (const b of coll.byChunk.get(tx + ',' + tz) || []) {
+    if (b.ledge || b.x0 > x + d || b.x1 < x - d || b.z0 > z + d || b.z1 < z - d) continue;
+    const P = b.pts, n = P.length;
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+      const ax = P[j], az = P[j + 1], dx = P[i] - ax, dz = P[i + 1] - az, t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (hypot(ax + dx * t - x, az + dz * t - z) < d) return true;
+    }
+  }
+  return false;
+}
+// Off the guide strip: [x, z] as it is, further from the kerb, or null where there is no room
+export function offStrip(coll, x, z, r) {
+  if (!coll?.kindAt || coll.kindAt(x, z) !== 2) return [x, z];
+  let e = 9, a = 0;
+  for (let i = 0; i < 12; i++) for (let d = .3; d < min(e, 3.6); d += .3) {
+    const k = coll.kindAt(x + cos(i * PI / 6) * d, z + sin(i * PI / 6) * d);
+    if (k === 1) { e = d; a = i * PI / 6; } if (k !== 2) break;
+  }
+  const back = 2.8 + r - e; // the kerb can be up to .3 m nearer than the step that found it
+  if (back <= 0 || e < 2.2 - r) return [x, z];
+  const u = x - cos(a) * back, v = z - sin(a) * back;
+  return coll.kindAt(u, v) !== 1 && !coll.hits?.({ x: u, z: v }, r) ? [u, v] : null;
+}
+/** Where a set can stand: on the pavement and off the wall, or null inside a building, out in the open, on the guide strip or with no cafe near */
+export function settle(s, coll, heightAt, shops) {
+  if (!served(shops, s.x, s.z, coll)) return null;
   const p = { x: s.x, z: s.z }, r = s.kind ? .95 : .85;
   coll?.push?.(p, r);
   if (hypot(p.x - s.x, p.z - s.z) > 1.2) return null;
   if (coll?.kindAt?.(p.x, p.z) === 1 && coll.kindAt(s.x, s.z) !== 1) { p.x = s.x; p.z = s.z; }
+  if (!byWall(coll, p.x, p.z)) return null;
+  const q = offStrip(coll, p.x, p.z, r - .1); if (!q) return null;
+  [p.x, p.z] = q;
   const walk = coll?.sidewalkAt?.(p.x, p.z), y = walk > -1e8 ? walk : heightAt(p.x, p.z);
   return { ...s, x: p.x, z: p.z, y: abs(y - s.y) < .6 ? y - .004 : s.y };
+}
+/** Builds ahead, one shape a slice, what drawSets will use for these sets (shapes are kept per kind and level), so that drawing them is quick */
+export function* warmSets(THREE, sets) {
+  const closed = bareAt();
+  for (const kind of [0, 1]) if (sets.some(s => s.kind === kind)) for (const lv of [1, 0]) { geometry(THREE, kind && closed ? 2 : kind, lv); yield; }
 }
 /** Draws the sets of one street model. Returns { dispose } */
 export function drawSets(THREE, scene, sets) {
   const mat = sharedPaint(THREE, scene, wearProp), o = new THREE.Object3D(), c = new THREE.Color(), up = [];
+  const closed = bareAt();
   for (const kind of [0, 1]) {
-    const own = sets.filter(s => s.kind === kind); if (!own.length) continue;
-    const mesh = new THREE.InstancedMesh(geometry(THREE, kind, 1), mat, own.length), pal = kind ? CLOTH : SEAT;
+    const form = kind && closed ? 2 : kind, own = sets.filter(s => s.kind === kind); if (!own.length) continue;
+    const mesh = new THREE.InstancedMesh(geometry(THREE, form, 1), mat, own.length), pal = kind ? CLOTH : SEAT;
     mesh.name = 'cafe-terraces'; mesh.castShadow = mesh.receiveShadow = true;
     own.forEach((s, i) => {
       const h = hash(s.x, s.z);
@@ -184,7 +260,7 @@ export function drawSets(THREE, scene, sets) {
       mesh.setColorAt(i, c.setRGB(...shade(pal[floor(h * 97) % pal.length], .85 + .25 * (h * 13 % 1))));
     });
     mesh.computeBoundingSphere(); scene.add(mesh);
-    up.push([mesh, levels(scene, mesh, () => geometry(THREE, kind, 2), geometry(THREE, kind, 0))]);
+    up.push([mesh, levels(scene, mesh, () => geometry(THREE, form, 2), geometry(THREE, form, 0))]);
   }
   return { dispose() { for (const [m, l] of up) { l.dispose(); m.removeFromParent(); m.dispose(); } } };
 }

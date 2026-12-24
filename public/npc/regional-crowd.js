@@ -740,7 +740,8 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
-const idle = q => !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
+// _own: somebody street-scenes.js keeps walking, so that not everybody near the player stands in a queue
+const idle = q => !q._own && !q.ab && !q.ch?.sky && !q.ch?.wy && !q.st && !q._rd && !(q.wt > 0);
 // A turn of the camera should not move the passer-by at your shoulder
 // to a distant exit. Protect a short walking radius (estimated metres)
 // when casting a background passenger, never on a real boarding or return.
@@ -909,7 +910,7 @@ export function createBusRiders(opt = {}) {
         const door = doorPoint(ag, 0, 1.25 + RIDE_OUT), rear = doorPoint(ag, 1, 1.25 + .3), aisle = doorPoint(ag, 1, .75);
         c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
-        const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
+        const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.ch?.wy && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
           .sort((a, b) => (b.activity === 'commute_transit') - (a.activity === 'commute_transit') || Math.hypot(a.x - door[0], a.z - door[1]) - Math.hypot(b.x - door[0], b.z - door[1]));
         c.near = near.length; c.q = near.filter(a => a.activity === 'commute_transit').length;
         for (const q of crowd || []) if (q.activity === 'commute_transit' && !q._rd) { const d = Math.hypot(q.x - door[0], q.z - door[1]); if (c.qd < 0 || d < c.qd) c.qd = Math.round(d); }

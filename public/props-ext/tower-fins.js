@@ -4,8 +4,11 @@
 //   The painted grid stays underneath. Beyond RANGE only it remains.
 //   At street level the grid used to run straight into the pavement. The ground storey now has a stone foot, stone piers every five
 //   bays, a band over the lobby and one entrance per building on the wall that faces the widest near road: a revolving door between
-//   two pairs of swing doors under a canopy, or one pair of doors on a short wall or away from the road.
-//   Estimates (추정): where the entrance is, all sizes and stone colours. The name plate carries no name, because none is known.
+//   two pairs of swing doors under a canopy, or one pair of doors on a short wall or away from the road. Its other sides
+//   that open onto a street or a square have a pair of swing doors. On a slope the doors open onto a level landing with steps down to the lower side.
+//   Estimates (추정): where the entrances are, all sizes and stone colours. The name plate carries no name, because none is known.
+//   After dark the entrance is lit as at real offices: lamps in the canopy and their light on its underside, a lit plate, and warm
+//   light on the pavement, the steps and the piers through the lamp light map (app-ext/street-glow.js), so no lamp is added to the scene.
 //   Where rooftops.js has a glass canopy, the doors go under it. Walls with shops and buildings with a modelled porch keep what they
 //   have. Nothing here is solid.
 //   Estimates: how far the bars stand out is typical for each style, not a survey of the building.
@@ -89,16 +92,20 @@ export function lobbyWall(F, o, height) {
   for (const t of [0, .25, .5, .75, 1]) { const h = w.top - w.ground(L * t); if (!(h > .9 && h < 8.5)) return null; }
   return w;
 }
+// Ground at both ends and the middle of an entrance. Its floor is level with the highest of them.
+const spot = (w, [s]) => [w.x0 + w.rx * s, w.z0 + w.rz * s];
+const doorGround = (w, [s, n]) => [-1, 0, 1].map(d => w.ground(s + d * n * w.bay / 2));
 // Middle of the entrance on a wall: [s, bays wide (4 or 2)] or null. It moves aside when something stands in front of the middle.
+// A level place comes first, then a slope that a landing can take up, then a wall whose lowest storey lies too deep in the ground for a door.
 //   clear(s, half): nothing in front of [s - half, s + half]. mid: where to look first
 export function doorPlace(w, grand, clear = () => true, mid = w.L / 2) {
-  const at = (n, k) => {
+  const at = (n, k, slope, room) => {
     const half = n * w.bay / 2, s = w.first + (Math.round((mid - w.first) / w.bay) + k) * w.bay;
     if (w.bay < 1.2 || w.bay > 2.1 || s - half < .7 || s + half > w.L - .7) return null;
-    const g = [-half, 0, half].map(d => w.ground(s + d));
-    return Math.max(...g) - Math.min(...g) < .3 && w.top - Math.max(...g) > 3.35 && w.top - Math.min(...g) < 7 && clear(s, half) ? [s, n] : null;
+    const g = doorGround(w, [s, n]);
+    return Math.max(...g) - Math.min(...g) < slope && w.top - Math.max(...g) > (n === 4 ? 3.35 : room) && w.top - Math.min(...g) < 7 && clear(s, half) ? [s, n] : null;
   };
-  for (const n of grand ? [4, 2] : [2]) for (const k of [0, 3, -3, 6, -6]) { const d = at(n, k); if (d) return d; }
+  for (const [slope, room] of [[.3, 2.7], [.85, 2.7], [.85, 1.2]]) for (const n of grand ? [4, 2] : [2]) for (const k of slope < .5 ? [0, 3, -3, 6, -6] : [0, 3, -3, 6, -6, 9, -9, 12, -12]) { const d = at(n, k, slope, room); if (d) return d; }
   return null;
 }
 // The entrance on a wall where rooftops.js may already have put things. fronts: [x, z, true for a glass canopy, false for a shop awning].
@@ -124,34 +131,54 @@ export function lobbyParts(w, door, boards, detail, add) {
   // [from, to] along the wall, [bottom, top], start and depth outward
   const put = (a, b, y0, y1, d0, d, c) => { const s = (a + b) / 2; if (b - a > .005) add(x0 + rx * s + nx * d0, (y0 + y1) / 2, z0 + rz * s + nz * d0, rx, rz, nx, nz, b - a, y1 - y0, d, ...c); };
   const half = door ? door[1] * w.bay / 2 : 0, low = top - .22, high = top + .4;
+  // Where the ground lies high the doors are taller than the lobby storey. Their frame then interrupts the band.
+  const sill = door && Math.max(...doorGround(w, door)), tall = door && top - sill < 2.7;
   const over = boards.filter(b => b[2] < high && b[3] > low).map(b => [b[0] - b[1], b[0] + b[1]]);
+  if (tall) over.push([door[0] - half - .6, door[0] + half + .6]);
   for (const [a, b] of between(0, L, over)) { put(a, b, low, high, 0, .23, stone); put(a, b, low - .07, low, 0, .1, dark); }
-  // the foot follows the street in steps
+  const pier = (s, width, depth, up = low) => {
+    if (s < width / 2 || s > L - width / 2 || boards.some(b => Math.abs(b[0] - s) < b[1] + width / 2 && b[2] < low)) return;
+    put(s - width / 2, s + width / 2, w.ground(s) - .2, up, 0, depth, stone);
+  };
+  const span = 5 * w.bay, from = door ? door[0] : w.first + Math.round((L / 2 - w.first) / w.bay) * w.bay, piers = [];
+  for (const e of [-1, 1]) for (let s = door ? half + (door[1] === 4 ? 3 : 4) * w.bay : e < 0 ? 0 : span; s < L; s += span) if (from + e * s > .5 && from + e * s < L - .5) piers.push(from + e * s);
+  for (const s of piers) pier(s, .66, .27);
+  // the foot has one level top from pier to pier, on a steep street from bay to bay
   for (const [a, b] of between(0, L, door ? [[door[0] - half, door[0] + half]] : [])) {
-    const n = Math.max(1, Math.ceil(Math.abs(w.ground(a) - w.ground(b)) / .3));
-    for (let i = 0; i < n; i++) {
-      const p = a + (b - a) * i / n, q = a + (b - a) * (i + 1) / n, g = [w.ground(p), w.ground(q)];
-      put(p, q, Math.min(...g) - .15, Math.max(...g) + .32, 0, .21, stone);
+    const cuts = [a, ...piers.filter(s => s > a && s < b).sort((p, q) => p - q), b];
+    for (let i = 1; i < cuts.length; i++) {
+      const p = cuts[i - 1], q = cuts[i], rise = Math.abs(w.ground(p) - w.ground(q)), n = Math.min(Math.ceil(rise / .8), Math.ceil((q - p) / w.bay)) || 1;
+      for (let j = 0; j < n; j++) {
+        const u = p + (q - p) * j / n, v = p + (q - p) * (j + 1) / n, g = [w.ground(u), w.ground((u + v) / 2), w.ground(v)];
+        put(u, v, Math.min(...g) - .15, Math.max(...g) + .32, 0, .21, stone);
+      }
     }
   }
-  const pier = (s, width, depth) => {
-    if (s < width / 2 || s > L - width / 2 || boards.some(b => Math.abs(b[0] - s) < b[1] + width / 2 && b[2] < low)) return;
-    put(s - width / 2, s + width / 2, w.ground(s) - .2, low, 0, depth, stone);
-  };
-  const span = 5 * w.bay, from = door ? door[0] : w.first + Math.round((L / 2 - w.first) / w.bay) * w.bay;
-  for (const e of [-1, 1]) for (let s = door ? half + (door[1] === 4 ? 3 : 4) * w.bay : e < 0 ? 0 : span; s < L; s += span) if (from + e * s > .5 && from + e * s < L - .5) pier(from + e * s, .66, .27);
   if (!door) return;
-  const c = door[0], g = Math.max(w.ground(c - half), w.ground(c), w.ground(c + half)), grand = door[1] === 4, bay = w.bay;
-  for (const e of [-1, 1]) pier(c + e * (half + .3), .6, .42);
+  const c = door[0], floor = doorGround(w, door), g = Math.max(...floor), drop = g - Math.min(...floor), grand = door[1] === 4, bay = w.bay;
+  for (const e of [-1, 1]) pier(c + e * (half + .3), .6, .42, tall ? g + 2.9 : low);
+  if (tall) put(c - half, c + half, g + 2.42, g + 2.9, 0, .23, stone);
   // canopy: a thin slab with a deeper edge
-  const out = grand ? 2.1 : 1.3, wide = half + (grand ? .75 : .6), roof = g + 2.86;
+  const out = grand ? 2.1 : 1.3, wide = half + (grand ? .75 : .6), roof = g + (tall ? 2.9 : Math.min(2.86, top - g - .2)); // under a low storey the canopy hangs before the band
   if (!door[2]) {
     put(c - wide, c + wide, roof, roof + .1, 0, out, metal);
     put(c - wide, c + wide, roof - .05, roof + .2, out, .05, metal);
     for (const e of [-1, 1]) put(c + e * wide - .025, c + e * wide + .025, roof - .05, roof + .2, 0, out, metal);
   }
+  if (drop >= .3) {
+    // A level landing. Its lower end has steps along the wall, and a rail guards the front where it stands high.
+    const e = floor[0] < floor[2] ? -1 : 1, deep = grand ? 1.5 : 1.15, n = Math.round(drop / .16), end = c + e * half;
+    const along = (a, b, ...r) => put(Math.min(a, b), Math.max(a, b), ...r);
+    put(c - half, c + half, g - drop - .3, g + .012, 0, deep, stone);
+    for (let i = 1; i < n; i++) along(end + e * (i - 1) * .3, end + e * i * .3, g - drop - .3, g - drop * i / n, 0, deep, stone);
+    if (detail && drop > .4) {
+      const far = end - e * half * 2 * (1 - .35 / drop);
+      along(end, far, g + .86, g + .9, deep - .08, .04, steel);
+      for (const t of [0, .5, 1]) { const s = end + (far - end) * t; put(s - .02, s + .02, g, g + .87, deep - .08, .04, steel); }
+    }
+  }
   if (!detail) return;
-  if (!door[2]) for (let i = 0; i < (grand ? 4 : 2); i++) { const s = c + (i - (grand ? 1.5 : .5)) * (grand ? 1.7 : 1.4); put(s - .09, s + .09, roof - .015, roof, out * .55, .18, [1.6, 1.55, 1.4]); }
+  if (!door[2]) for (let [n, gap] = grand ? LAMPS.grand : LAMPS.small, i = 0; i < n; i++) { const s = c + (i - (n - 1) / 2) * gap; put(s - .09, s + .09, roof - .015, roof, out * .55, .18, [1.6, 1.55, 1.4]); }
   put(c - half, c + half, g + 2.3, g + 2.42, 0, .1, metal);
   // pairs of swing doors, each leaf half a bay
   for (const m of grand ? [c - 1.5 * bay, c + 1.5 * bay] : [c]) {
@@ -231,11 +258,42 @@ roughnessFactor = mix(roughnessFactor, .72, stoneOn);`).replace('#include <metal
 metalnessFactor *= 1. - stoneOn;`);
 }
 
+// After dark. The parts are told by their size: the slab of a canopy (100 mm thick), its lamps (the only colour above 1.2), the lines on
+// the name plate (6 mm) and the plate (25 mm). All other parts get the street light and sky glow of the wall behind them
+// (eveningBounce in px.*.glsl), or they would stand black before it. Brightness and warm white are by eye (추정).
+const LAMPS = { grand: [4, 1.7], small: [2, 1.4] };
+export function entranceLight(sh, night) {
+  sh.uniforms.uStNight = night;
+  sh.fragmentShader = 'uniform float uStNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uStNight > .3) {
+  float dusk = smoothstep(.3, .95, uStNight);
+  vec3 warm = vec3(1., .80, .56), glow = .03 * vec3(1.55, 1.75, 2.15) * (.4 + 1.6 * min(diffuseColor.rgb, vec3(1.)));
+  if (diffuseColor.r > 1.2) glow = warm * 1.7;
+  else if (vStS.z > 1.2 && abs(vStS.y - .1) < .002) {
+    if (vStN.y < -.5) {
+      bool grand = vStS.z > 2.;
+      float n = grand ? ${LAMPS.grand[0]}. : ${LAMPS.small[0]}., gap = grand ? ${LAMPS.grand[1]} : ${LAMPS.small[1]}, i = (vStP.x - vStS.x * .5) / gap + n * .5;
+      vec2 d = vec2((i - clamp(floor(i), 0., n - 1.) - .5) * gap, vStP.z - vStS.z * .55 - .09);
+      glow += warm * (.13 + .6 / (1. + 9. * dot(d, d)));
+    }
+  } else if (abs(vStS.z - .006) < .0008) glow = warm * .85;
+  else if (abs(vStS.z - .025) < .0008) glow += warm * .07;
+  totalEmissiveRadiance += glow * dusk;
+}`);
+}
+// The light of an entrance on the ground and on whatever stands there, as a row of the lit shop fronts (street-glow.js).
+//   door: from doorPlace. A revolving door under its long canopy gives more light than one pair of doors. Strengths are 추정.
+export function entranceRow(w, door) {
+  const [x, z] = spot(w, door), grand = door[1] === 4;
+  return [x, z, Math.max(...doorGround(w, door)) + 2.9, 0, 0, w.nx, w.nz, 1, grand ? 1.9 : 1.35, grand ? 1.2 : 1, true];
+}
+
 export function createTowerFins({ THREE }, scene) {
   const asked = new URLSearchParams(globalThis.location?.search).get('relief'), game = () => globalThis.__game;
   if (asked === '0') return { dispose() {} };
   const stats = globalThis.__towerFins = { faces: 0, boxes: 0, doors: [], budget: 1.5, longest: 0, busy: false };
-  const set = createBoxSet(THREE, scene, 'tower-fins', MAX, { roughness: .4, metalness: .45, onBeforeCompile: stoneSurface, customProgramCacheKey: () => 'tower-stone' });
+  const night = { get value() { return game()?.streamer?.relief?.night?.value ?? 0; } };
+  const set = createBoxSet(THREE, scene, 'tower-fins', MAX, { roughness: .4, metalness: .45, onBeforeCompile: sh => { stoneSurface(sh); entranceLight(sh, night); }, customProgramCacheKey: () => 'tower-stone' });
   const read = new Map(); // tile entry -> faces of its glass walls
   const lobbies = new Map(); // faces of a tile -> Map(offset -> [street side of the wall, entrance])
   let job = null, key = '', raf = 0, dead = false, wait = 0, props = 0;
@@ -275,12 +333,14 @@ export function createTowerFins({ THREE }, scene) {
       for (let i = 0; i < (m?.count || 0); i++) fronts.push([a[i * 16 + 12], a[i * 16 + 14], canopy]);
     }
     let best = null, score = -Infinity;
+    const more = [];
     for (const [w, o, mx, mz] of walls) {
       if (w.L < 4.2 || [1, 2.5, 4].some(d => at(mx + w.nx * d, mz + w.nz * d))) continue;
       const r = st.nearestRoad?.(mx, mz, 60), far = r ? Math.hypot(r.x - mx, r.z - mz) : 60, faces = r && (r.x - mx) * w.nx + (r.z - mz) * w.nz > far * .6;
       const v = Math.min(w.L, 24) * .3 + (faces ? 6 + Math.min(r.w, 25) * .5 - far * .2 : -8);
       yield;
-      const door = v > score && doorAmong(w, faces && r.w > 7, fronts, (s, half) => {
+      const open = w.L > 8 && [6, 10].every(d => !at(mx + w.nx * d, mz + w.nz * d));
+      const door = (v > score || open) && doorAmong(w, faces && r.w > 7 && v > score, fronts, (s, half) => {
         const x = w.x0 + w.rx * s, z = w.z0 + w.rz * s, floor = w.ground(s) + .3;
         for (const b of st.collider?.nearbyProps?.({ x, z }) || []) {
           if (b.top < floor) continue;
@@ -291,7 +351,17 @@ export function createTowerFins({ THREE }, scene) {
         }
         return true;
       });
-      if (door) { score = v; best = [o, w, door]; }
+      if (!door) continue;
+      if (open) more.push([v, o, w, door]);
+      if (v > score) { score = v; best = [o, w, door]; }
+    }
+    // Sides that open onto a street or a square have a pair of doors too, 25 m or more from the next entrance of the building.
+    const doors = best ? [spot(best[1], best[2])] : [];
+    for (const [, o, w, door] of more.sort((p, q) => q[0] - p[0])) {
+      const [x, z] = spot(w, door);
+      if (doors.some(d => Math.hypot(d[0] - x, d[1] - z) < 25)) continue;
+      doors.push([x, z]);
+      out.set(o, [w, door[2] ? door : [door[0], 2]]);
     }
     if (best) out.set(best[0], [best[1], best[2]]);
   }
@@ -332,7 +402,7 @@ export function createTowerFins({ THREE }, scene) {
           if (sx * w.nx + sz * w.nz > .9 && Math.abs((x - w.x0) * w.nx + (z - w.z0) * w.nz) < 1) boards.push([(x - w.x0) * w.rx + (z - w.z0) * w.rz, hw + .05, low, high]);
         lobbyParts(w, door, boards, d < 48, list.add);
         // the mullions stop above the entrance
-        if (door) { const s = door[0], g = w.ground(s); own = [...signs, [w.x0 + w.rx * s, w.z0 + w.rz * s, F[o + 4] - 1, g + 2.83, door[1] * w.bay / 2 - .02, w.nx, w.nz]]; if (d < 48) stats.doors.push([w.x0 + w.rx * s, g, w.z0 + w.rz * s, w.nx, w.nz, door[1]]); }
+        if (door) { const s = door[0], g = Math.max(...doorGround(w, door)); own = [...signs, [w.x0 + w.rx * s, w.z0 + w.rz * s, F[o + 4] - 1, g + (w.top - g < 2.7 ? 2.88 : Math.min(2.83, w.top - g - .2)), door[1] * w.bay / 2 - .02, w.nx, w.nz]]; if (d < 48) stats.doors.push([w.x0 + w.rx * s, g, w.z0 + w.rz * s, w.nx, w.nz, door[1]]); }
       }
       faceFins(F, o, px, pz, range, list.add, own);
       if (list.count >= MAX) break;
@@ -340,12 +410,15 @@ export function createTowerFins({ THREE }, scene) {
     }
     return { list, faces: near.length };
   }
+  // Lit entrances of all buildings seen so far on the loaded tiles.
+  const lights = () => { const rows = []; for (const walls of lobbies.values()) for (const v of walls.values()) if (v?.[1]) rows.push(entranceRow(...v)); return rows; };
+  const shine = rows => { const l = game()?.streetlights; if (l && rows?.length) (l.areaFronts ||= new Map()).set('tower-doors', rows); else l?.areaFronts?.delete('tower-doors'); };
   function tick(budget = stats.budget) {
     const g = game(), st = g?.streamer;
     if (dead || !st?.relief || !g.camera || globalThis.__koopRush) return;
     const tiles = st.relief.tiles;
     if (partsOff(g, asked)) {
-      set.hide(); key = ''; job = null;
+      set.hide(); key = ''; job = null; shine();
       if (g.mobile?.lowSpecActive) for (const e of tiles.values()) if (e.towers) drain(e);
       return;
     }
@@ -375,7 +448,7 @@ export function createTowerFins({ THREE }, scene) {
     do {
       const r = job.it.next();
       if (!r.done) continue;
-      if (job.draw) { set.show(r.value.list); stats.boxes = r.value.list.count; stats.faces = r.value.faces; }
+      if (job.draw) { set.show(r.value.list); stats.boxes = r.value.list.count; stats.faces = r.value.faces; shine(lights()); }
       job = null; stats.busy = false; wait = 10;
       break;
     } while (performance.now() - t0 < budget);
@@ -384,5 +457,5 @@ export function createTowerFins({ THREE }, scene) {
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); set.dispose(); } };
+  return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); shine(); set.dispose(); } };
 }

@@ -48,10 +48,18 @@ assert.ok(cj.obstacles.length >= 1, 'streetlight obstacle indexed');
     group.add(obj); observed.push([obj, tag]);
   };
   add('chunk-streamer', '', [.3, 1, .3], 3, true);
+  const trunk = observed.at(-1)[0], shared = trunk.geometry;
+  shared.computeBoundingBox();
+  shared.computeBoundingBox = () => assert.fail('static bounds read back a shared trunk');
+  const clone = trunk.clone(); trunk.parent.add(clone); observed.push([clone, 3]);
   add('chunk-streamer', 'wall', [.3, 1, .3], 0, false);
   add('seoul-metro-network', 'entry', [4, 3, 6], 4, true);
   add('seoul-metro-network', 'wayfinding', [.4, 9, .4], 5, true);
   add('', '', [.4, 17, .4], 1, true, true);
+  const pole = observed.at(-1)[0].geometry;
+  pole.computeBoundingBox();
+  pole.boundingBox.max.y = 0;
+  pole.attributes.position.needsUpdate = true; // a changed shape must refresh its old box
   add('', '', [.4, 17, .4], 0, false);
   add('', 'bus-stops', [4, 4, 2], 2, false);
   add('', 'traffic-light-poles', [.4, 9, .4], 1, false);
@@ -92,6 +100,12 @@ const step = () => { cj.update(dt); root.updateMatrixWorld(true); camera.updateM
 const localDirection = () => camera.getWorldDirection(v).applyQuaternion(root.quaternion.clone().invert());
 cj.setFp(true); step();
 assert.ok(camera.position.toArray().every(Number.isFinite), 'no spec or model yet');
+{ // seen from outside while the car's model is still on its way: its stand-in has no seat table
+  cj.setFp(false); await import('../public/carjack/occupants.js'); await new Promise(r => setTimeout(r, 20));
+  const box = new THREE.Group(); box.name = 'player-car-model'; box.userData.ph = 'truck_1t'; root.add(box);
+  const body = new THREE.Group(); body.userData.sits = true; person.add(body);
+  fleet.currentSpec = { kind: 'car', length: 5.1, width: 1.74, height: 2 }; fleet.currentId = 'truck_1t'; camera.position.copy(st.car.pos);
+  assert.doesNotThrow(step); root.remove(box); person.remove(body); fleet.currentSpec = { kind: 'car' }; fleet.currentId = 'avante'; cj.setFp(true); step(); }
 let old = null, count = 0;
 for (const [id, , length, width, height, , , kind] of fleetSpecs) {
   if (kind !== 'car' && kind !== 'bus') continue;
@@ -196,6 +210,14 @@ const start = async () => {
   return pending.shift();
 };
 await Promise.all([import('../public/avatar/look.js'), import('../public/npc/citizen-double.js')]);
+// 두 팔에 짐을 들고 있으면 F로 옆 차에 타지 않는다
+st.mode = 'walk'; st.seat = null; st.pos.set(3, 0, -1.55); agent.active = true; agent.police = true; agent.respawn = 0;
+game.loose = { load: {} }; advance(4);
+assert.ok(cj.f() && !cj.nearCar && !pending.length && st.mode === 'walk' && !st.seat, 'full arms open no car door');
+game.loose = null; game.interact = { current: { kind: 'meet' } }; advance(4);
+assert.equal(cj.nearCar, null, 'the person met on the street comes before the car');
+game.interact = null; advance(4);
+assert.ok(cj.nearCar, 'the car is offered again');
 const late = await start();
 advance(5);
 assert.ok(driver());

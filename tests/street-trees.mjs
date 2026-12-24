@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import sharp from 'sharp';
-import { growTree, readTrees, LEVELS } from '../public/props-ext/tree-grow.js';
+import { growTree, readTrees, LEVELS, BARE } from '../public/props-ext/tree-grow.js';
 import { createStreetTrees, sprayCell } from '../public/props-ext/street-trees.js';
 import { fillClear, leafTone, paintLeaves } from '../public/props-ext/street-tree-work.js';
 import { parseStreetTrees } from '../src/street-trees.js';
@@ -13,11 +13,11 @@ import { CHERRY_SHARE } from '../src/season.js';
 import { lampPatch } from '../scripts/patches/tree-lamps.mjs';
 
 const file = 'public/models/street-trees.bin', trees = readTrees(new Uint8Array(readFileSync(file)));
-assert.deepEqual(trees.heads.map(h => h.name), ['gink', 'zelk', 'plan', 'chry', 'pine']);
+assert.deepEqual(trees.heads.map(h => h.name), ['gink', 'zelk', 'plan', 'chry', 'pine', 'plan-cut']);
 
 // 1. Every level is a sound tree of the same height, and each is much lighter than the last.
 const budget = { close: 12500, street: 4600, avenue: 3700, block: 1000 }, size = { plan: 1.15 }; // the plane is the largest crown
-for (const head of trees.heads) {
+for (const head of trees.heads.filter(h => h.name !== 'plan-cut')) {
   let reach;
   for (const [name, level] of Object.entries(LEVELS)) {
     const { wood, sprays } = growTree(trees, head, level), tris = (wood.index.length + sprays.index.length) / 3;
@@ -40,6 +40,40 @@ for (const head of trees.heads) {
     assert.ok(Math.abs(wide / reach - 1) < .12, 'the outline stays when the level changes: ' + wide / reach);
   }
 }
+
+// 1b. Bare trees: branches hold every twig card at every level, for no more than a few hundred triangles over the crown in leaf.
+const bareBudget = { close: 12500, street: 6100, avenue: 4000, block: 1130 };
+// share of the cards whose stem starts away from the drawn wood (further than the thickest branch is wide)
+function loose({ wood, sprays }) {
+  const p = wood.position, edges = [];
+  for (let i = 0; i < wood.index.length; i += 3) for (let k = 0; k < 3; k++) edges.push(wood.index[i + k] * 3, wood.index[i + (k + 1) % 3] * 3);
+  let n = 0, off = 0;
+  for (let i = 0; i < sprays.position.length / 3; i += 4 * 7, n++) { // one card in seven
+    const f = [0, 1, 2].map(k => (sprays.position[i * 3 + k] + sprays.position[i * 3 + 3 + k]) / 2);
+    let best = 9;
+    for (let e = 0; e < edges.length; e += 2) {
+      const a = edges[e], b = edges[e + 1], d = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = f.map((c, k) => c - p[a + k]);
+      const t = Math.min(1, Math.max(0, (d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1)));
+      best = Math.min(best, Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t));
+    }
+    if (best > .15) off++;
+  }
+  return off / n;
+}
+for (const head of trees.heads.filter(h => h.name !== 'pine')) {
+  for (const [name, level] of Object.entries(BARE)) {
+    const grown = growTree(trees, head, level), { wood, sprays } = grown, tris = (wood.index.length + sprays.index.length) / 3;
+    assert.ok(tris > 300 && tris <= bareBudget[name] * (head.name === 'plan' ? 1.15 : 1), 'bare ' + head.name + ' ' + name + ' ' + tris);
+    let top = 0;
+    for (const part of [wood, sprays]) { assert.ok(part.position.every(Number.isFinite)); for (let i = 1; i < part.position.length; i += 3) top = Math.max(top, part.position[i]); }
+    assert.ok(Math.abs(top / head.high - 1) < .13, 'bare height ' + head.name + ' ' + name + ' ' + top / head.high);
+    if (name === 'block' || name === 'avenue') assert.equal(loose(grown), 0, 'no loose twigs: ' + head.name + ' ' + name);
+  }
+}
+assert.ok(loose(growTree(trees, trees.heads[0], LEVELS.block)) > .5, 'the measure sees the loose cards of a crown in leaf');
+// The leaf light is taken off bark and bare twigs by these two anchors.
+const crownShader = JSON.parse(readFileSync('public/data/streamer-shaders.json', 'utf8')).misc.fol.map(p => p[1]).join('\n');
+for (const anchor of ['float thin=', 'diffuseColor.rgb*vec3(.09,.13,.06)']) assert.equal(crownShader.split(anchor).length, 2, anchor);
 
 // 2. Seasons: bare in winter apart from a few zelkova sprays, all in leaf in summer, thinning in late autumn.
 const share = (season, species) => { let n = 0; for (let o = 0; o < 256; o++) n += sprayCell(season, species, { gink: 13, plan: 6, pine: 23 }[species] ?? 20, 1, o) > 2; return n / 256; };
@@ -110,8 +144,40 @@ assert.deepEqual(trees3d.stats, { gink: [2, 2] });
 assert.deepEqual([...near.value], [0, 0, 60]);
 const crowns = root.children[0], close = scene.getObjectByName('street-tree-gink-close');
 assert.ok(crowns.geometry.attributes.aNear.array.every(v => v === 1), 'pooled trees with a detailed twin can fold away');
+// The two detail levels share the same world variant. A mirror, the canvas
+// and the WebGPU renderer must not consume the pending warmup.
+{
+  const calls = [], target = {};
+  const renderer = {
+    isWebGLRenderer: true, worldPass: true, extensions: { has: name => name === 'KHR_parallel_shader_compile' },
+    getRenderTarget: () => target, compile: (...args) => calls.push(args),
+  };
+  const prepare = (r = renderer, cam = camera) => scene.onBeforeRender(r, scene, cam);
+  prepare(renderer, new THREE.PerspectiveCamera());
+  prepare({ ...renderer, isWebGLRenderer: false, drawsLists: true });
+  prepare({ ...renderer, worldPass: false });
+  prepare({ ...renderer, getRenderTarget: () => null });
+  prepare({ ...renderer, getRenderTarget: () => ({ isXRRenderTarget: true }) });
+  prepare({ ...renderer, extensions: { has: () => false } });
+  assert.equal(calls.length, 0);
+  prepare(); prepare();
+  assert.equal(calls.length, 1);
+  const [mesh, eye, world] = calls[0];
+  assert.equal(mesh, scene.getObjectByName('street-tree-gink-street'));
+  assert.equal(mesh.material, close.material);
+  assert.equal(eye, camera);
+  assert.equal(world, scene);
+}
 // The shadow is drawn from the wood only: the sprays come after it in the index.
 assert.ok(close.castShadow && close.customDepthMaterial);
+{
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader };
+  close.customDepthMaterial.onBeforeCompile(shader);
+  assert.equal(close.customDepthMaterial.customProgramCacheKey(), 'street-tree-shadow');
+  assert.equal(shader.uniforms.uWoodRadius.value, Number((.022 / trees.heads.find(h => h.name === 'gink').high).toFixed(6)));
+  assert.ok(shader.vertexShader.includes('uniform float uWoodRadius;') && shader.vertexShader.includes('transformed+=normal*uWoodRadius;'));
+  assert.ok(!shader.fragmentShader.includes('#include <map_fragment>') && !shader.fragmentShader.includes('#include <alphatest_fragment>'));
+}
 close.onBeforeShadow(); const cast = close.geometry.drawRange.count; close.onAfterShadow();
 assert.ok(cast > 0 && cast < close.geometry.index.count && close.geometry.drawRange.count === Infinity);
 assert.ok(close.geometry.index.array.subarray(0, cast).every(i => close.geometry.attributes.aBark.array[i]));
@@ -128,7 +194,30 @@ assert.ok(!close.geometry.attributes.aNear);
   close.onBeforeShadow(); far.onBeforeShadow(); assert.deepEqual([close.count, far.count], [3, 2]); close.onAfterShadow(); far.onAfterShadow(); assert.deepEqual([close.count, far.count], [2, 0]);
   assert.deepEqual(held(), both, 'no tree lost or doubled');
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.deepEqual([close.count, far.count], [3, 2]);
-  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.deepEqual([close.count, far.count], [3, 2], 'WebGPU keeps the shadow of every tree');
+  // WebGPU draws the shadows before the picture and asks no mesh for a shadow count: whole lists between pictures, the trees in view within one.
+  const gpu = { drawsLists: true }, counts = () => [close.count, far.count], picture = () => { scene.onBeforeRender(gpu, null, camera); const n = counts(); scene.onAfterRender(gpu, null, camera); return n; };
+  assert.deepEqual([picture(), counts()], [[2, 0], [3, 2]], 'every tree casts');
+  assert.deepEqual([picture(), counts(), held()], [[2, 0], [3, 2], both], 'the second picture of a camera at rest too');
+  scene.onBeforeRender(gpu, null, new THREE.PerspectiveCamera()); assert.deepEqual(counts(), [3, 2], 'a mirror gets every tree'); scene.onAfterRender(gpu);
+  assert.deepEqual(picture(), [2, 0]);
+  // Its picture is shifted by another part of a pixel each time. For a camera at rest nothing is sorted or sent, wherever the edge of the view is.
+  {
+    const lists = [close, far, ...['C', 'T'].map(h => scene.getObjectByName('street-tree-pool-gink' + h))], sent = () => lists.map(m => m.instanceMatrix.version).join();
+    const aim = a => { camera.clearViewOffset(); camera.lookAt(15 + Math.cos(a), 1.7, Math.sin(a)); camera.updateMatrixWorld(); return picture().join(); };
+    camera.aspect = 16 / 9; // as the shift sets it
+    let changes = 0, edges = 0;
+    for (let step = 0; step < 40; step++) {
+      let lo = step * Math.PI / 20, hi = lo + Math.PI / 20; const one = aim(lo);
+      if (aim(hi) === one) continue;
+      edges++;
+      for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (aim(mid) === one) lo = mid; else hi = mid; }
+      const n = aim(lo), was = sent();
+      for (const [x, y] of [[-.37, .21], [.44, -.48], [.02, .33]]) { camera.setViewOffset(320, 180, x, y, 320, 180); if (picture().join() !== n || sent() !== was) changes++; }
+    }
+    camera.aspect = 1; camera.clearViewOffset(); assert.ok(edges > 3); assert.equal(changes, 0, 'nothing to upload for a jittered camera at rest');
+    for (let i = 0; i < 60; i++) { camera.lookAt(i & 1 ? 60 : -60, 1.7, 0); camera.updateMatrixWorld(); picture(); }
+    assert.ok(close.instanceMatrix.updateRanges.length < 10, 'the list of ranges does not grow'); assert.deepEqual(held(), both);
+  }
   // The pooled trees: a small twin draws those in view that no detailed tree stands in for, the pool keeps its rows for shadow and collisions.
   look(60, 0); const pool = root.children[0], twin = scene.getObjectByName('street-tree-pool-ginkC'), rows = pool.count;
   assert.deepEqual([rows, twin.count, twin.instanceMatrix.array[12], twin.castShadow], [6, 1, 200, false]);
@@ -137,7 +226,9 @@ assert.ok(!close.geometry.attributes.aNear);
   look(-60, 0); assert.equal(twin.count, 0); pool.onBeforeRender(); assert.equal(pool.count, 0); pool.onAfterRender();
   scene.onBeforeRender(null, null, new THREE.PerspectiveCamera()); assert.equal(twin.visible, false);
   pool.onBeforeRender(); assert.equal(pool.count, rows, 'another camera draws the pool itself'); pool.onAfterRender();
-  scene.onBeforeRender({ drawsLists: true }, null, camera); assert.equal(twin.visible, false, 'WebGPU draws the pool itself');
+  look(60, 0); scene.onBeforeRender(gpu, null, camera); pool.onBeforeRender(); const wide = scene.getObjectByName('street-tree-pool-ginkC');
+  assert.deepEqual([wide.visible, wide.count, wide.castShadow, pool.count], [true, 1, false, 0], 'WebGPU too draws the pooled trees in view'); pool.onAfterRender();
+  scene.onAfterRender(gpu); pool.onBeforeRender(); assert.deepEqual([wide.visible, pool.count], [false, rows], 'and the pool itself in the shadows'); pool.onAfterRender();
   // Casters: a tree behind the viewer still casts when the sun is behind it too, and not when its shadow falls away from the picture.
   const sun = new THREE.DirectionalLight(), cone = new THREE.PerspectiveCamera(), shine = (x, y, z) => { sun.position.set(x, y, z); look(60, 0); };
   sun.castShadow = true; sun.shadow.camera.layers.mask = 1 | 1 << 29; scene.add(sun);
@@ -198,5 +289,5 @@ for (let i = 0; i < 4000; i++) for (const cherry of [true, false]) {
 
 // 7. Loaded after the start, so it stays small.
 const bytes = [file, ...['street_twigs', 'bark_gink', 'bark_gink_n', 'bark_zelk', 'bark_zelk_n', 'bark_plan', 'bark_plan_n', 'bark_pine', 'bark_pine_n'].map(n => `public/textures/${n}.webp`)].reduce((n, f) => n + statSync(f).size, 0);
-assert.ok(bytes < 820e3, bytes);
+assert.ok(bytes < 830e3, bytes);
 console.log('[PASS] street trees: 5 species, 4 levels, 4 seasons, ' + Math.round(bytes / 1e3) + ' KB');

@@ -1,4 +1,5 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
+import { levelOf } from '../god/levels.js';
 import { mountNearby } from './nearby.js';
 
 import { instruments } from './instruments.js';
@@ -73,6 +74,40 @@ const label = (el, text) => {
   el.title = text;
   el.setAttribute('aria-label', text);
 };
+
+// A tap still opens the travel map. While held, show the live canvas clear
+// of the player's thumb. A pointer release must not turn into a teleport tap.
+function mapPreview(button) {
+  let timer, pointer, consumed = false;
+  function end() {
+    clearTimeout(timer);
+    pointer = null;
+    button.classList.remove('map-preview');
+  }
+  button.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || pointer != null) return;
+    consumed = false;
+    pointer = e.pointerId;
+    button.setPointerCapture(pointer);
+    timer = setTimeout(() => {
+      consumed = true;
+      button.classList.add('map-preview');
+    }, 330);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, e => { if (e.pointerId === pointer) end(); });
+  }
+  button.addEventListener('contextmenu', e => { if (pointer != null || consumed) e.preventDefault(); });
+  button.addEventListener('click', e => {
+    if (consumed && e.detail) {
+      consumed = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener('blur', end);
+  document.addEventListener('visibilitychange', end);
+}
 
 export function mount(game, ensureLife) {
   const body = document.body;
@@ -158,6 +193,7 @@ export function mount(game, ensureLife) {
     body.style.setProperty('--icon-' + key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   }
   body.classList.add('explore');
+  mapPreview($('mini'));
   const hud = $('hud');
   // Keep the place card and Follow in one layout, with independent focus targets.
   const plan = document.createElement('div');
@@ -212,7 +248,7 @@ export function mount(game, ensureLife) {
       lastName = name;
     }
     const xp = game.quests?.stats?.()?.xp || 0;
-    const lv = Math.floor(Math.sqrt(xp / 150)) + 1;
+    const lv = levelOf(xp);
     if (lv !== lastLevel) profile.lastChild.textContent = 'Lv.' + (lastLevel = lv);
     const avatar = game.avatar;
     if (avatar?.ready && !avatar.wardrobeOpen && (canvas.hidden || !avatar.portraitImage || avatar.portraitImage !== lastFace)) {

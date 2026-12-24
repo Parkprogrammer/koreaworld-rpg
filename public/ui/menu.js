@@ -2,6 +2,9 @@
 // 다른 기능 연결: __game.ui.addHelp(제목, [[설명, 키]]), __game.ui.addBusy(() => 내 창 열림 여부)
 import { frameGuard } from '../lib/frame-guard.js';
 import { weakChip } from '../lib/weak-chip.js';
+import { levelInfo } from '../god/levels.js';
+import { nextStreak, alive, streakWon, WARP, GO } from '../lib/streak.js';
+import { reopen, LEAST, PIXELS } from '../lib/lite.js';
 import { graphicsChoice } from '../lib/graphics-choice.js';
 const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = id => D.getElementById(id);
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
@@ -39,15 +42,22 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // the menu still offers every preset, and a chosen one is kept.
   const weakGpu = !touch && weakChip(window.__game?.renderer);
   const defaultQuality = touch || weakGpu ? 'low' : desktop ? 'ultra' : 'high';
-  if (!levels.includes(s.q)) s.q = '';
-  if (s.q || desktop || weakGpu) env.setQuality(s.q || defaultQuality);
+  // The lowest preset (lib/lite.js) is Low with a cap on pixels, plain shaders and a small city, fixed when the page opens.
+  const lite = !!globalThis.__koopLite;
+  if (lite) s.q = 'lite'; else if (!levels.includes(s.q)) s.q = '';
+  if (s.q || desktop || weakGpu) env.setQuality(lite ? 'low' : s.q || defaultQuality);
   // 끊김 보호 (lib/frame-guard.js): 몇 초 동안 느리면 CPU와 GPU 중 어느 쪽이 막혔는지 보고 한 단계씩 낮추고,
   // 한동안 여유가 있으면 거꾸로 되돌린다. 화질을 직접 고른 경우에는 반사 갱신만 늦춘다.
   let slowSaid = 0;
   const qDown = { ultra: 'high', high: 'med', med: 'low' }, aim = touch ? 28 : 33; // PC: a steady 37 to 45 fps keeps the chosen look; only clearly uneven play steps down
-  const guard = frameGuard({ aim, grace: 20, actions: {
+  const guard = frameGuard({ aim: lite ? 28 : aim, grace: 20, deep: lite, actions: {
     dpr(f) {
-      const r = G()?.renderer; if (s.q || !r) return null;
+      const r = G()?.renderer; if (s.q && !lite || !r) return null;
+      if (lite) {
+        const was = r.getPixelRatio(), now = Math.max(Math.min(was, globalThis.__koopLite.cap?.() * Math.sqrt(LEAST / PIXELS) || .4), was * f); if (now >= was - .01) return null;
+        r.setPixelRatio(now);
+        return () => { if (Math.abs(r.getPixelRatio() - now) < .01) r.setPixelRatio(was); };
+      }
       // The WebGPU renderer lowers the world's resolution itself. Far behind even so, the canvas shrinks too:
       // rebuilding and sharpening the full picture costs a fifth of the frame on a UHD 770.
       if (r.ownsPace) {
@@ -86,6 +96,25 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   if (globalThis.__koopLeaner) toast('📱 휴대폰 메모리가 모자라 먼 곳의 건물을 줄였습니다 (메뉴, 설정에서 화질을 고르면 되돌아갑니다)');
   // The guard judges the typical frame of each second (median gap and work), so a few loading or streaming
   // hitches do not count as a slow device. Those have their own fixes (zero-hitch, sliced jobs).
+  // Still under 18 fps for 20 seconds after the guard had its turn: offer the lowest preset, once a visit. Never switched unasked,
+  // because the page has to open again. Not for who chose a preset above Low.
+  let crawl = 0, age = 0, lastSlow = 0;
+  if (lite && s.lited === 1) { s.lited = 2; save(); if (!globalThis.__koopBack) toast('🪶 최저 화질로 열었습니다. 메뉴, 설정에서 언제든 바꿀 수 있습니다', true); }
+  function offerLite(fps) {
+    if (lite || crawl < 0 || !fps || navigator.webdriver && !/[?&]offer=1/.test(location.search)) return;
+    // seconds by the clock: at one frame a second or less not every tick has a frame to judge
+    const now = performance.now() / 1e3, dt = Math.min(5, now - (lastSlow || now)); lastSlow = now;
+    if ((age += dt) < 45) return;
+    if (s.q && s.q !== 'low') { crawl = 0; return; }
+    if ((crawl = fps < 18 ? crawl + dt : 0) < 20 || isOpen || isBusy()) return;
+    crawl = -1;
+    const box = D.createElement('div'); box.id = 'ui-lite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', '최저 화질');
+    box.innerHTML = '<p>화면이 많이 끊기네요. 최저 화질로 다시 열면 훨씬 가볍습니다. 있던 자리에서 이어집니다.</p><div><button type="button" class="ui-b pri">최저 화질로 열기</button><button type="button" class="ui-b">그대로 하기</button></div>';
+    const [yes, no] = box.querySelectorAll('button');
+    yes.onclick = () => { yes.disabled = true; pickLite('lite'); }; no.onclick = () => box.remove();
+    D.body.append(box);
+  }
+  function pickLite(q) { save(); if (q !== 'lite') globalThis.__koopFull?.(); if (!reopen(q)) toast('이 브라우저가 설정을 저장하지 못해 화질을 바꿀 수 없습니다', true); else toast('🖥️ 있던 자리에서 다시 엽니다', true); }
   const choice = graphicsChoice(), gaps = [], works = [], med = a => a.length ? a.sort((x, y) => x - y)[a.length >> 1] : 0;
   let lastT = 0;
   const watch = t => {
@@ -101,6 +130,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     // The WebGPU renderer keeps the pace by resolution (src/webgpu/light/tiers.js). Once that is used up the guard helps.
     const r = g?.renderer; if (r?.ownsPace && !r.picture?.spent && !guard.steps.length) return;
     guard.sample(D.hidden || !gap ? 0 : 1000 / gap, work, st.fpsCap || 0);
+    offerLite(D.hidden || !gap || !(g?.worldFrames > 0) ? 0 : 1000 / gap);
   }, 1e3);
   apply();
 
@@ -124,7 +154,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     ['기본 조작', [
       ['이동', '왼쪽 아래를 누른 채 원하는 방향으로 끌어요.'],
       ['시점과 거리', '오른쪽 화면을 끌어 둘러보고 두 손가락으로 거리를 조절해요. 메뉴의 이동과 여행에서 시점을 전환해요.'],
-      ['달리기, 점프', '이동 중 달리기를 누르거나 점프를 탭하세요.'],
+      ['달리기, 점프', '이동 중 달리기를 누르거나 점프를 탭하세요. 낮은 담이나 난간 앞에서 점프하면 손으로 짚고 넘어가요.'],
       ['상호작용', '가까운 대상을 눌러요. 행동이 여러 개면 길게 누르거나 더보기를 눌러 선택해요.'],
       ['위치와 이동 정보', '현재 위치를 누르면 가까운 역과 높이가 보여요.'],
       ['몰입 모드', '설정에서 화면 숨기기를 선택하고 한 번 탭하면 돌아와요.'],
@@ -189,7 +219,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
     travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
     const viewButton=travel.querySelector('[data-k=KeyC]');
-    viewButton.hidden = indoor || st.mode === 'fly';
+    viewButton.hidden = st.mode === 'fly';
     travel.querySelector('[data-k=KeyV] kbd').textContent=st.airRide?'Shift+V':'V';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
@@ -203,7 +233,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     for (const g of root.querySelectorAll('.ui-seg[data-s]')) for (const b of g.children) { const on = b.dataset.v === String(s[g.dataset.s]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     const hint = $('cinema-hint');
     hint.hidden = s.q !== 'cinematic';
+    $('lite-hint').hidden = !lite;
     hint.previousElementSibling.hidden = !hint.hidden;
+    $('pref-1').nextElementSibling.hidden = lite;
     $('ui-favs').innerHTML = s.places.slice(0, 6).map((q, i) => `<button type="button" class="ui-b" data-go="${i}">⭐ ${esc(q.n)}</button>`).join('');
     for (const b of root.querySelectorAll('[data-g]')) { b.classList.toggle('on', !!s[b.dataset.g]); b.setAttribute('aria-pressed', !!s[b.dataset.g]); }
     const r = root.querySelector('[data-r]'); r.value = s.sens; r.nextElementSibling.textContent = s.sens.toFixed(1);
@@ -212,7 +244,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (t === 'set') {
       showSky();
       const next = $('ui-next'), on = choice.isNew(), b = next.querySelector('button');
-      next.hidden = !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      next.hidden = lite || !choice.offered(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       G()?.screens?.settings(root, snap);
     }
     if (t === 'quick') hub();
@@ -221,7 +253,6 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
 
   // 홈: 내 기록 카드, 오늘의 목적지(날마다 바뀜, 도착하면 보상), 무작위 여행(무작위 명소), 세계 시뮬레이션 창 바로 열기
   const G = () => window.__game, day = (o = 0) => new Date(Date.now() + 324e5 - o * 864e5).toISOString().slice(0, 10);
-  const TITLE = ['서울 새내기', '동네 탐험가', '골목 여행자', '도시 탐험가', '서울 가이드', '서울 마스터', '전국 유랑자'];
   // 전국: 오늘의 목적지는 예전 바로 가기 26곳(서울 16, 전국 10, 잘 그려지는 곳만), 무작위 여행은 여기에 전국 지도 명소와 공원(korea-atlas l, p)까지
   const spots = () => window.__jumpSpots || [];
   const doorSpots = () => [...spots(), ...(G()?.streamer?.korea?.places || []).filter(p => p.kind === 'l' || p.kind === 'p').map(p => [p.name.split(',')[0], p.x, p.z])];
@@ -254,8 +285,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     const g = daily(), card = $('ui-today');
     if (!g) return;
     $(g.hidden ? 'ui-goal-shelf' : 'ui-goal-slot').append(card);
-    const line = g.done ? '도착 완료, 10,000원 받음' : '도착 보상 10,000원';
-    card.innerHTML = `<div><small>오늘의 목적지${s.ds > 1 ? ` <em>🔥 ${s.ds}일 연속</em>` : ''}</small>
+    const list = window.__koopDay?.html(g, s); if (list) { card.innerHTML = list; return; } // 오늘 할 일 한 장 (god/day.js). 아직 못 받았으면 목적지만
+    const line = g.done ? '다녀왔어요' : (window.__i18n?.tr?.('직접 가면 {a}원, 순간이동은 {b}원') ?? '직접 가면 {a}원, 순간이동은 {b}원').replace('{a}', GO.toLocaleString()).replace('{b}', WARP.toLocaleString());
+    card.innerHTML = `<div><small>오늘의 목적지${alive(s.dd, s.ds, day()) > 1 ? ` <em>🔥 ${s.ds}일 연속</em>` : ''}</small>
       <b><span translate="no">${esc(window.__i18n?.place?.(g.label.replace(/,(?=\S)/g, ', ')) ?? g.label)}</span>${g.done ? '' : ` <span>${g.distance}</span>`}</b><small>${line}</small></div>
       <div class="ui-acts">${g.done ? '<button type="button" class="ui-b pri" data-k="KeyJ">다음 퀘스트</button>'
         : '<button type="button" class="ui-b pri" data-a="mark">목적지 보기</button>'}
@@ -265,13 +297,13 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     G()?.streamer?.enableKorea?.();
     showGoal();
     const me = (q = {}) => {
-      const xp = q.xp || 0, lv = Math.floor(Math.sqrt(xp / 150)) + 1, a = 150 * (lv - 1) ** 2, b = 150 * lv * lv;
+      const xp = q.xp || 0, { lv, to, pct, title } = levelInfo(xp);
       $('ui-me').innerHTML = `<div class="ui-mi">
-        <b>Lv.${lv} <span>${TITLE[Math.min(6, lv - 1)]}</span></b><small>XP ${xp.toLocaleString()} / ${b.toLocaleString()}</small>
-        <i><u style="width:${Math.round((xp - a) / (b - a) * 100)}%"></u></i></div>`
+        <b>Lv.${lv} <span>${title}</span></b><small>XP ${xp.toLocaleString()} / ${to.toLocaleString()}</small>
+        <i><u style="width:${pct}%"></u></i></div>`
         + `<div class="ui-st"><span><b>${(q.won || 0).toLocaleString()}원</b>지갑</span><span><b>${(q.visitedDistricts || 0) + Object.keys(s.rg).length}/${RTOT()}</b>지역 도감</span><span><b>${s.places.length}</b>내 장소</span><span><b>${s.pt.m}분</b>오늘</span></div>`;
     };
-    me(); G()?.ensureQuests?.().then(q => isOpen && me(q.stats())).catch(() => {});
+    me(); G()?.ensureQuests?.().then(q => { if (isOpen) { me(q.stats()); import('../god/gift-ui.js').then(m => m.menu($('ui-me'))).catch(() => {}); } }).catch(() => {});
     oss();
   }
   // Open source leaderboard (public/data/credits.json, made by scripts/credits.mjs from merged git history)
@@ -291,16 +323,18 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
   let awarding = false;
   setInterval(async () => {
+    window.__koopDay?.tick();
     const g = goal(), today = day();
     if (!g || awarding || s.dd === today || Math.hypot(g[1] - P.x, g[2] - P.z) > 80) return;
     awarding = true;
     try {
       const q = await G().ensureQuests();
-      if (day() !== today || !q.addWon(1e4)) return;
-      s.ds = s.dd === day(1) ? (s.ds || 1) + 1 : 1; s.dd = today; save();
+      const n = nextStreak(s.dd, s.ds, today), pay = (window.__koopDay?.arrive(g[1], g[2]) ?? GO) + streakWon(n);
+      if (day() !== today || !q.addWon(pay)) return;
+      s.ds = n; s.dd = today; save();
       if (map.dest?.daily) G().phone().then(p => { if (p.nav?.daily) p.setNav(null); });
       if (isOpen && tab === 'quick') hub();
-      toast(`🎉 오늘의 목적지 ${g[0]} 도착! 10,000원${s.ds > 1 ? `, ${s.ds}일 연속` : ''}`, true);
+      toast(`🎉 오늘의 목적지 ${g[0]} 도착! ${pay.toLocaleString()}원${s.ds > 1 ? `, ${s.ds}일 연속` : ''}`, true);
       if (!s.hideGoal) toast('메뉴에서 다음 퀘스트를 확인하세요', true);
     } catch { /* Retry on the next tick if the quest module is still unavailable. */ }
     finally { awarding = false; }
@@ -408,7 +442,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     guide() { close(); startGuide(); },
     mark() {
       const g = daily();
-      if (g && !g.done) preview({ ...g, detail: '도착 보상 10,000원', daily: true }, close);
+      if (g && !g.done) preview({ ...g, detail: '오늘의 목적지', daily: true }, close);
       else showGoal();
     },
     goal() {
@@ -425,7 +459,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
-    reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); save(); env.setQuality(defaultQuality); apply(); render(); },
+    reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); env.setQuality(defaultQuality); apply(); render(); },
   };
 
   root.addEventListener('click', e => {
@@ -453,6 +487,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       return;
     }
     if (d.g) { s[d.g] = s[d.g] ? 0 : 1; save(); apply(); return render(); }
+    if (g === 'q' && (lite || d.v === 'lite')) return d.v !== s.q && pickLite(d.v);
     if (g) { s[g] = g === 'zoom' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
     if (d.rn) {
       const q = s.places[+d.rn], inp = D.createElement('input'); inp.className = 'ui-in'; inp.value = q.n; inp.maxLength = 30;
@@ -647,7 +682,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   clk.onclick = () => { clk.blur(); env.cycleTod(); };
 
   // 창(메뉴, 지도, 폰, 검색 등)이 열려 있으면 body.ui-modal: 떠 있는 안내, 뉴스 띠, 기분 알약을 숨긴다 (ui.css)
-  setInterval(() => { const m = !!(isOpen || map.bigOpen || isBusy() || D.querySelector('#ph.on')); if (m && quiet) immersive(false); D.body.classList.toggle('ui-modal', m); if (m) window.__meModal = performance.now(); }, 300); // 창이 열린 마지막 시각: 성격 질문 카드는 닫고 20초 쉰다 (god/me.js)
+  setInterval(() => { const m = !!(isOpen || map.bigOpen || isBusy() || D.querySelector('#ph.on')); if (m && quiet) immersive(false); D.body.classList.toggle('ui-modal', m); }, 300); // 창이 열린 마지막 시각: 성격 질문 카드는 닫고 20초 쉰다 (god/me.js)
 
   // 시작 화면의 이어하기용 지난 위치
   setInterval(() => { if (!D.hidden) sv(LP, { ...here(), n: where() }); }, 15e3);
@@ -719,7 +754,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   return {
-    cycleQuality() { s.q = env.cycleQuality(levels); save(); },
+    cycleQuality() { if (lite) return toast('최저 화질입니다. 메뉴, 설정에서 바꿀 수 있습니다', true); s.q = env.cycleQuality(levels); save(); },
     open, close, startGuide, settings: s, photo, preview, daily, share,
     onMapOpen() { if (guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
     get isOpen() { return isOpen; },

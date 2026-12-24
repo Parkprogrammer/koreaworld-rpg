@@ -184,7 +184,8 @@ export function portPatched(node, shader, material, each = false) {
       if (n === 'color') return { t: color, n: geometry.attributes.color && material.vertexColors ? attribute('color', color) : TSL[color](1) };
       if (n === 'instanceColor') return { t: 'vec3', n: vec3(TSL.referenceAttribute('instanceColor', 'vec3')) };
       if (n === 'instanceMatrix') return { t: 'mat4', n: instance || (own ||= object.isInstancedMesh ? TSL.referenceAttribute('instanceMatrix', 'mat4') : TSL.mat4(1)) };
-      if (n === 'batchingMatrix' && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
+      if (loose && n === 'getBatchingMatrix()') return { t: 'mat4', n: placeOf(object._matricesTexture, args[0].n) };
+      if ((n === 'batchingMatrix' || n === 'getBatchingMatrix()') && object.isBatchedMesh) return batchPlace ||= { t: 'mat4', n: placeOf(object._matricesTexture, entry(object._indirectTexture, TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex))).toVar() };
       if (loose && n === 'gl_DrawID') return { t: 'int', n: TSL.int(builder.getDrawIndex() === null ? TSL.instanceIndex : TSL.drawIndex) };
       if (loose && n === 'getIndirectIndex()') return { t: 'float', n: entry(object._indirectTexture, args[0].n) };
       if (n === 'getIndirectIndex()') return { t: 'int', lit: 0 };
@@ -222,15 +223,16 @@ export function portPatched(node, shader, material, each = false) {
     program.run([...late, ...after], scope);
     return position;
   });
-  if (loose) {
+  if (loose || shader.casts) {
     // Shadows use a plain material. Without this every entry of the list would be drawn at one spot.
     material.castShadowPositionNode = TSL.Fn((_, builder) => {
       casting = true;
       try {
-        const { program, before, scope } = vertexProgram(builder);
+        const { program, before, scope, instance } = vertexProgram(builder);
         program.begin();
         program.run(before, scope);
-        return scope.get('transformed').n;
+        const at = scope.get('transformed').n;
+        return instance ? instance.mul(vec4(at, 1)).xyz : at;
       } finally { casting = false; }
     })();
     node.castShadowPositionNode = material.castShadowPositionNode;

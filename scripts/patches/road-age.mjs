@@ -130,12 +130,14 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
     r.tone*=1.-(.22+.12*a)*track;
   }
   if(dig<.5||coarse>2.5)return r;
-  // Poured tar runs thick and thin and has worn through in places.
-  float pour=trN(p*1.7)*.7+trN(p*5.3)*.3;
   if(coarse<.3){
     // Open cracks follow the seam between paved lanes, and wander inside some lanes.
     float at=p.y/11.+lane*.31,run=floor(at),pick=trH(vec2(mod(run,512.)+3.,lane+21.));
     float ends=S(0.,.16,fract(at))*(1.-S(.6+.3*pick,.7+.3*pick,fract(at)));
+    // Most lanes have no crack here, and one along a seam strays from it by .17 m at most.
+    if(pick<.36?abs(joint)>.51:pick<=.78)return r;
+    // Poured tar runs thick and thin and has worn through in places.
+    float pour=trN(p*1.7)*.7+trN(p*5.3)*.3;
     // Off the seam by up to a hand, the way old joints break up.
     float stray=joint+.16*(trN(vec2(p.y*.31,lane*5.))-.5)+.13*(trN(vec2(p.y*1.9,lane*9.))-.5)+.05*(trN(vec2(p.y*7.,lane*3.))-.5);
     vec2 uv=vec2(.128+clamp(stray,-.33,.33)/3.,p.y/3.);
@@ -319,7 +321,7 @@ diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);rdRough=.88`);
 
 // Forecourts and squares between the pavement and the buildings are part of the terrain.
 const ground = `/* road age */
-uniform sampler2D tRoadAge,tLots;uniform float uRoadAge;
+uniform sampler2D tRoadAge,tLots,tWall;uniform float uRoadAge;
 ${cover}${blocks}/* /road age */`;
 
 export function installGround(terrain) {
@@ -336,11 +338,40 @@ export function installGround(terrain) {
   c = once(c, 'lotAsphalt=tAs;\n', `lotAsphalt=tAs;
 // Land without houses, such as depots and storage yards: old asphalt and gravel in ragged fields, with the
 // tracks of lorries and dry weeds. What really lies there is not known, so this is an estimate.
-float bare=0.,far=distance(vTrW,cameraPosition);
+float bare=0.,court=0.,far=distance(vTrW,cameraPosition);
 // Railway yards (cover 33 in src/chunk-format.js, dark with r / b = 1.23): crushed stone, browner under brake dust and oil.
 float hue=vColor.r/max(vColor.b,1e-3),ballast=S(1.13,1.18,hue)*(1.-S(1.29,1.36,hue))*(1.-S(.16,.2,vColor.r+.03*(tMi-.5)))*tU;
 if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
-  bare=S(.12,.5,surfaceRead(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.)).b)*tU*(1.-S(550.,900.,far));
+  // Paved squares (cover 6, green 1.2 % above red) are swept: no gravel and weeds, however few houses stand around them.
+  vec4 lotAt=textureGrad(tLots,vTrW.xz/4000.,vec2(0.),vec2(0.));
+  float swept=tU*(1.-S(550.,900.,far))*(1.-S(1.003,1.009,vColor.g/max(max(vColor.r,vColor.b),1e-3)));
+  // Courts of palaces and tombs: raked sand of weathered granite, darker where feet have packed it. The edge is ragged, not a line.
+  court=S(.27,.45,lotAt.a+.3*(tMs-.5)+.1*(tMi-.5))*swept;
+  bare=S(.12,.5,lotAt.b)*swept*(1.-court);
+  if(court>.001){
+    // The grain is that of a scanned surface, read twice at sizes and angles that never meet, so no repeat shows and it thins
+    // out by itself with distance. Drawn lattices looked woven here.
+    float pack=S(.42,.62,tMs+.15*(tMi-.5)),grit=0.;
+    vec2 sandX=stDx*vec2(2.,-2.),sandY=stDy*vec2(2.,-2.);
+    if(uFw<.12){
+      mat2 fineLay=mat2(.8,.6,-.6,.8)*1.15,wideLay=mat2(.28,.96,-.96,.28)*.31;
+      float fine=readScan(vec2(0.),fineLay*r03(vTrL.xz,1.,1024.),fineLay*sandX,fineLay*sandY).tint.g-1.;
+      float wide=readScan(vec2(0.),wideLay*r03(vTrL.xz,1.,1024.),wideLay*sandX,wideLay*sandY).tint.g-1.;
+      grit=uScans*(3.2*fine+2.4*wide)*(1.-S(.05,.12,uFw));
+    }
+    if(uFw<.03){
+      // Small stones, a few to the square metre, each lit on one side.
+      vec2 bed=mat2(.96,.28,-.28,.96)*r03(vTrL.xz,6.,1024.)+1500.,cel=floor(bed);
+      float pick=trH(cel+7.);
+      vec2 off=bed-cel-.25-.5*vec2(trH(cel+19.),trH(cel+43.));
+      float size=.05+.09*fract(pick*37.);
+      grit+=step(.8,pick)*(1.-S(size*.7,size,length(off)))*(.35+4.*off.x+.8*(fract(pick*91.)-.5))*(1.-S(.006,.025,uFw));
+    }
+    // Faint strokes of the broom.
+    vec2 stroke=mat2(.8,-.6,.6,.8)*r03(vTrL.xz,1.,1024.)+1500.;
+    grit+=.09*(trN(stroke*vec2(.45,9.)+tMs*2.)-.5)*(1.-pack)*(1.-S(.02,.06,uFw));
+    tB=mix(tB,mix(vec3(.305,.262,.202),vec3(.235,.197,.148),pack)*(.86+.2*tMc+.1*tMi)*(1.+.6*grit),court);
+  }
   if(bare>.001){
     float old=S(.40,.45,tMc+.2*(tMs-.5)+.07*(tMi-.5));
     float way=abs(trN(r03(vTrL.xz,.023,1024.))-.5),ruts=(1.-S(.004,.012+.02*uFw,abs(way-.017)))*(1.-S(1.,4.,uFw));
@@ -353,19 +384,23 @@ if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   }
 }
 `);
-  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=1.-max(bare,ballast);');
+  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=(1.-S(0.,.4,max(bare,court)))*(1.-ballast);');
   // One grid of stones at a time: the enlarged photograph of pavers stays for devices without the map.
   c = once(c, 'float paving=uStreetGrain*uF*(1.-tAs);', `float aged=step(.5,uRoadAge);
-// Asphalt of open lots bleaches in broad fields and turns a little brown with dust.
+// Sealed lots leave out the picture of the city ground, whose slabs and hard-edged stains showed through. Fine stone and dust
+// take its place, bleached in broad fields.
 // The rim between two covers is a dark mix of both colours: lift it to the tone of the ground outside.
 if(aged>.5){
   float rim=clamp(.205/max(max(vColor.r,vColor.b),.12),1.,1.6);
-  tB*=mix(1.,rim,tU*(1.-max(tAs,ballast))*(1.-S(1.24,1.3,hue)));
-  tB=mix(tB,tB*vec3(1.1,1.07,1.)*(.74+.36*tMc),tAs);
+  tB*=mix(1.,rim,tU*(1.-max(max(tAs,court),ballast))*(1.-S(1.24,1.3,hue)));
+  if(tAs>.001){
+    float chip=uFw<.022?(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,uFw)):0.;
+    tB=mix(tB,vColor.rgb*vec3(.95,.97,1.)*(.8+.28*tMc+.2*(tMi-.5)+.1*(tMs-.5))*(1.+.62*chip+.34*(uG-.5)*uF),tAs);
+  }
 }
 if(ballast>.001){
   float grit=1.-S(.01,.06,uFw),bank=(trN(r03(vTrL.xz,5.,1024.))-.5)*(1.-S(.06,.25,uFw)),lump=trN(r03(vTrL.xz,23.,1024.))-.5,chip=trH(floor(r03(vTrL.xz,41.,1024.)+lump))-.5;
-  vec3 bed=mix(vec3(.17,.158,.14),vec3(.125,.108,.088),S(.35,.7,tMs))*(.88+.24*tMi);
+  vec3 bed=mix(vec3(.122,.108,.094),vec3(.09,.076,.062),S(.35,.7,tMs))*(.88+.24*tMi);
   tB=mix(tB,bed*(1.+grit*(.7*chip+.9*lump)+.5*bank),ballast);
 }
 float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);`);
@@ -399,6 +434,20 @@ float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);`);
   }
   tB*=mix(vec3(1.),stone,lotStone);
   lotGroove=max(lotGroove,lotStone*mortar);`);
+  c = once(c, 'tB=mix(tB,vec3(.6,.6,.56),pL);', `tB=mix(tB,vec3(.6,.6,.56),pL);
+// The foot of walls: the building hides half the sky there, rain splashes soot and soil against it, and moss and dry weeds
+// hold on where nobody walks. The distance to the wall comes from src/wall-map.js.
+if(uRoadAge>.5&&far<900.&&tU>.01){
+  vec3 wallAt=surfaceRead(tWall,vTrW.xz/2000.,vec2(0.),vec2(0.));
+  float wallD=wallAt.r*8.-2.,here=tU*(1.-S(600.,900.,far));
+  if(wallD<4.&&here>.001){
+    float rag=wallD+(tMs-.5)*.9+(tMi-.5)*.35;
+    float footDirt=1.-S(-.1,.8+.9*tMs,rag),footShade=1.-S(-.6,4.,wallD);
+    tB*=1.-here*(.38*footDirt+.3*footShade);
+    float moss=(1.-S(.05,.3,rag))*S(.5,.68,tMs)*(1.-ballast);
+    tB=mix(tB,vec3(.075,.078,.045)*(.6+.8*tMi),.55*moss*here);
+  }
+}`);
   terrain[1] = c;
   return terrain;
 }

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
-import { admit, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
+import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -42,6 +42,18 @@ assert.ok(admit({ ...pr, mergeable: null }, []).wait);
 }
 const stopped = { ...full, conclusion: 'cancelled' };
 assert.ok(admit(pr, [stopped, { ...full, status: 'in_progress', conclusion: null }]).wait, 'a cancelled twin decides nothing (PR 789)');
+{ // The last job of a PR's own run only reads the others. The PR does not wait for a runner to do that.
+  const job = (name, conclusion) => ({ name, status: conclusion ? 'completed' : 'queued', conclusion }), going = { ...full, id: 7, status: 'in_progress', conclusion: null };
+  const see = (...jobs) => admit(pr, answered([stopped, going, quick], id => { assert.equal(id, 7); return jobs; }));
+  const good = [job('plan', 'success'), job('build', 'success'), job('checks (tests-1)', 'success')];
+  assert.ok(see(...good, job('verify')).go);
+  assert.ok(see(...good).wait);
+  assert.ok(see(...good, job('checks (tests-2)'), job('verify')).wait);
+  assert.match(see(...good, job('checks (tests-2)', 'failure'), job('verify')).out, /failed/);
+  assert.match(see(...good, job('checks (tests-2)', 'cancelled'), job('verify')).out, /failed/);
+  const done = [{ ...full, id: 8 }, going];
+  assert.equal(answered(done, () => assert.fail('a commit that passed needs no second look')), done);
+}
 assert.match(admit(pr, [stopped, { ...full, conclusion: 'failure' }]).out, /failed/);
 const fork = { ...pr, head: { sha: 'x', repo: { full_name: 'c/b' } } };
 assert.ok(admit(fork, [run], '2026-01-01T09:00:00Z').out, 'a push after the label needs a new look');
@@ -88,6 +100,107 @@ assert.deepEqual(nextTrials([1, 2, 3, 4], [], 2, [2, 4]), { trials: [[2, 4], [1,
 assert.deepEqual(nextTrials([1, 2, 3, 4, 5], [[3], [5]], 2, [2]), { trials: [[2], [3]], later: [[5]] }, 'the rest comes back by itself');
 assert.deepEqual(nextTrials([1, 2], [], 1, [2]), { trials: [[2]], later: [] });
 assert.deepEqual(nextTrials([2], [], 2, [2]).trials, [[2]]);
+
+// The real loop with pretend PRs. A result is the list of PRs in it, a check takes some ticks, and time only moves when everybody waits.
+async function world({ arrive, takes = 10, behind = takes, breaks = () => false, leave = {}, names = true, urgent = [], leaving = () => false, broken = false }) {
+  let now = 0, main = [], sleepers = [];
+  const gone = new Set(), landedAt = {}, sent = [], checks = [];
+  const sleep = ticks => new Promise(done => sleepers.push({ at: now + ticks, done }));
+  const open = () => Object.keys(arrive).map(Number).filter(n => arrive[n] <= now && !main.includes(n) && !gone.has(n) && !(leave[n] <= now));
+  const same = (a, b) => a.join() === b.join();
+  const io = {
+    say() {}, idle: () => now > 300, wait: () => sleep(1), base: () => main, leaving: () => leaving(now, main),
+    within: pr => main.includes(pr.number),
+    ready: () => new Map(open().map(n => [n, { number: n, head: { sha: 's' + n }, labels: urgent.includes(n) ? [{ name: 'urgent' }] : [] }])),
+    sendBack: pr => { sent.push(pr.number); gone.add(pr.number); },
+    assemble: (base, prs) => ({ tip: [...base, ...prs.map(p => p.number)], aboard: prs, alone: [] }),
+    async check(lane, t) {
+      const record = { lane, at: now, prs: t.aboard.map(p => p.number), base: t.base, tip: t.tip, behind: !!t.lead };
+      checks.push(record);
+      for (let i = 0; i < (t.lead ? behind : takes); i++) {
+        await sleep(1);
+        const left = record.prs.filter(n => leave[n] <= now);
+        if (left.length || t.lead && (t.lead.failed || t.lead.over && !t.lead.over.landed)) { record.stopped = now; return { cancelled: true, gone: left }; }
+      }
+      return { ok: !breaks(t.tip) };
+    },
+    async blame(lane, t) {
+      await sleep(5);
+      if (broken) return { main: ['tests/x.mjs'] };
+      return names ? { bad: t.aboard.map(p => p.number).filter(n => breaks([n])).map(number => ({ number, tests: ['tests/x.mjs'], beside: [] })) } : {};
+    },
+    land(t) {
+      if (!same(t.base, main) || t.aboard.some(p => leave[p.number] <= now)) return false;
+      for (const n of t.tip.slice(main.length)) landedAt[n] = now;
+      main = t.tip;
+      return true;
+    },
+    onward: t => same(t.base, main) ? undefined : { aboard: t.aboard, base: main, tip: [...main, ...t.aboard.map(p => p.number)] },
+  };
+  let end, error;
+  shuttle(io).then(() => { end = true; }, e => { end = true; error = e; });
+  while (!end) {
+    for (let i = 0; i < 50; i++) await null;
+    if (end) break;
+    assert.ok(sleepers.length && now < 1000, 'the train must end');
+    now = Math.min(...sleepers.map(s => s.at));
+    const due = sleepers.filter(s => s.at <= now);
+    sleepers = sleepers.filter(s => s.at > now);
+    due.forEach(s => s.done());
+  }
+  assert.equal(new Set(main).size, main.length, 'nobody lands twice');
+  return { landedAt, sent, checks, main, error };
+}
+{
+  const late = { 1: 0, 2: 0, 3: 0, 4: 2, 5: 2, 6: 2 };
+  // Those who come during a check follow at once, on top of it, and land without another check.
+  const good = await world({ arrive: late });
+  assert.deepEqual(good.main, [1, 2, 3, 4, 5, 6]);
+  assert.equal(good.checks.length, 2);
+  assert.deepEqual([good.checks[1].base, good.checks[1].behind], [[1, 2, 3], true]);
+  assert.ok(good.landedAt[4] <= 13, 'not 20: ' + good.landedAt[4]);
+  // Two latecomers are not worth eight runners.
+  const two = await world({ arrive: { 1: 0, 2: 2, 3: 2 } });
+  assert.deepEqual(two.checks.map(c => [c.prs, c.behind]), [[[1], false], [[2, 3], false]]);
+  // The one ahead breaks something: the followers are never blamed, start again at once, and land.
+  for (const names of [true, false]) {
+    const bad = await world({ arrive: late, names, breaks: set => set.includes(2) });
+    assert.deepEqual(bad.sent, [2]);
+    assert.deepEqual([...bad.main].sort(), [1, 3, 4, 5, 6]);
+    assert.ok(bad.checks.filter(c => c.behind)[0].stopped <= 12, 'stopped before the names are known');
+  }
+  // Also when the follower fails first: that result says nothing about its own PRs.
+  const early = await world({ arrive: late, behind: 3, names: false, breaks: set => set.includes(2) });
+  assert.deepEqual(early.checks.filter(c => c.prs.includes(4)).map(c => c.prs), [[4, 5, 6], [4, 5, 6]]);
+  // A follower that breaks something is judged once the group ahead has landed.
+  const tail = await world({ arrive: late, breaks: set => set.includes(5) });
+  assert.deepEqual(tail.sent, [5]);
+  assert.deepEqual([...tail.main].sort(), [1, 2, 3, 4, 6]);
+  // Somebody leaves the group ahead: the others do not wait for the other lane.
+  const quit = await world({ arrive: late, leave: { 1: 6 } });
+  assert.deepEqual([...quit.main].sort(), [2, 3, 4, 5, 6]);
+  assert.ok(Math.max(...Object.values(quit.landedAt)) <= 18, JSON.stringify(quit.landedAt));
+  // An urgent PR never rides behind anybody.
+  const hurry = await world({ arrive: { 1: 0, 2: 0, 3: 0, 9: 3 }, urgent: [9] });
+  assert.deepEqual([hurry.checks[1].prs, hurry.checks[1].behind], [[9], false]);
+  assert.deepEqual([...hurry.main].sort(), [1, 2, 3, 9]);
+  // A new script: whoever is on the way lands first, and nobody else starts.
+  const over = await world({ arrive: { ...late, 7: 14, 8: 14, 9: 14 }, leaving: t => t >= 5 && 'new script' });
+  assert.deepEqual(over.main, [1, 2, 3, 4, 5, 6]);
+  // Many PRs, some bad, some arriving late: every good one lands, every bad one is sent back.
+  for (let seed = 1; seed <= 40; seed++) {
+    let x = seed; const rnd = () => (x = x * 16807 % 2147483647) / 2147483647;
+    const arrive = {}, bad = new Set();
+    for (let n = 1; n <= 24; n++) { arrive[n] = Math.floor(rnd() * 80); if (rnd() < .15) bad.add(n); }
+    const all = await world({ arrive, names: rnd() < .7, breaks: set => set.some(n => bad.has(n)) });
+    assert.deepEqual(all.sent.sort((a, b) => a - b), [...bad].sort((a, b) => a - b), 'seed ' + seed);
+    assert.deepEqual([...all.main].sort((a, b) => a - b), Object.keys(arrive).map(Number).filter(n => !bad.has(n)), 'seed ' + seed);
+  }
+  // Main itself is broken: the train stops with the reason and blames nobody.
+  const broken = await world({ arrive: late, breaks: () => true, broken: true });
+  assert.match(broken.error.message, /main itself fails tests\/x\.mjs/);
+  assert.deepEqual(broken.sent, []);
+}
 
 // A missing or stale dist used to make both the PR and main fail scene-cost before any measurement.
 {
@@ -147,6 +260,17 @@ assert.ok(both.phases.includes('flight') && less.flight);
 assert.ok(less.selected.size < all.selected.size && [...less.selected.keys()].every(n => both.tests.includes(n)));
 assert.ok(all.ui && !less.ui && !splitChecks(less).includes('ui'));
 assert.equal(narrow(all, 'Merge train check'), all);
+{ // A workflow and a test change on main (PR 1284) made two passed groups build and boot again.
+  const inert = side('.github/workflows/full.yml', 'scripts/nightly-issue.mjs', 'tests/nightly-issue.mjs');
+  const group = side('src/streamer.js', 'vite.config.js', 'scripts/ci-tests.mjs'), rest = missing(group, inert);
+  assert.deepEqual([rest.done, rest.build, rest.tests, rest.phases], [false, false, ['ci-tests.mjs', 'merge-train.mjs'], []]);
+  assert.equal(missing(side('src/streamer.js', 'vite.config.js'), side('scripts/nightly-issue.mjs')).done, true);
+  for (const [a, b] of [['vite.config.js', 'src/streamer.js'], ['public/npc/npc.js', 'scripts/pack-chunks-v2.mjs'], ['vite.config.js', 'scripts/shaders.mjs']])
+    for (const [x, y] of [[a, b], [b, a]]) assert.equal(missing(side(x), side(y)).build, true, x + ' and ' + y);
+  const only = o => narrow(group.checks, 'Merge train check\n\nOnly: ' + JSON.stringify(o));
+  assert.equal(only({ phases: [], tests: [], build: false }).testsOnly, true);
+  assert.ok(!only({ phases: [], tests: [], build: true }).testsOnly && !only({ phases: [], tests: [] }).testsOnly);
+}
 
 // Real git objects: order, parents, and conflicts with main or with another PR.
 const dir = mkdtempSync(join(tmpdir(), 'koop-train-')), start = process.cwd();
@@ -190,6 +314,17 @@ try {
   for (const [file, text] of Object.entries(made(['a', 'b'], 2, 'bb', 'by hand')))
     assert.equal(at(file), file.endsWith('atlas.js') ? sheet(['a', 'b'], 2, 'new') : text, file + ' is the first PR\'s, with what the others wrote by hand');
 
+  // Two changes to one shader file both counted up its name: the train keeps the tip's name and joins the rest. More than the name waits.
+  const shader = (top, key, foot, more = '') => `${top}\nvoid a() {}\nvoid b() {}\nvoid c() {}\nm.customProgramCacheKey = () => 'box-surface-${key}';\n${foot}\n${more}`;
+  git('checkout', '-q', '--detach', old);
+  const glsl = commit({ 's.js': shader('top', 8, 'foot') });
+  const sBranch = (number, files) => { git('checkout', '-q', '--detach', glsl); return { number, title: 'T' + number, head: { sha: commit(files), label: 'o:b' + number } }; };
+  const s1 = sBranch(20, { 's.js': shader('top one', 9, 'foot') }), s2 = sBranch(21, { 's.js': shader('top', 12, 'foot two') });
+  const s3 = sBranch(22, { 's.js': shader('top three', 9, 'foot') }), s4 = sBranch(23, { 's.js': shader('top', 9, 'foot', "n.customProgramCacheKey = () => 'other-1';\n") });
+  const s5 = sBranch(24, { 'n.txt': 'top one\nkey 9\n' }), s6 = sBranch(25, { 'n.txt': 'top\nkey 12\n' });
+  const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
+  assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
+  assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
   // Main moved under a group that passed: it rides on from the new main at once, and only when nobody aboard conflicts.
   const d1 = branch(5, { 'x.md': '1' }), d2 = branch(6, { 'y.md': '1' }), docs = assemble(old, [d1, d2]);
   git('checkout', '-q', '--detach', old);

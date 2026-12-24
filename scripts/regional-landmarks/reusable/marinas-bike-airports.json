@@ -60,11 +60,14 @@
     "marina-tongyeong-donam": "marina",
     "bike-busan-eulsukdo": "bike",
     "bike-changnyeong-hamanbo": "bike",
-    "bike-sangju-sangpunggyo": "bike"
+    "bike-sangju-sangpunggyo": "bike",
+    "bike-chungju-tangeumdae": "bike"
   },
   "standalone": {
     "marina-yeosu-ungcheon": "marina",
-    "bike-jeju-yongduam": "bike"
+    "bike-jeju-yongduam": "bike",
+    "airport-gwangju-terminal": "airport",
+    "airport-yeosu-terminal": "airport"
   },
   "landmarks": [
     {
@@ -257,198 +260,6 @@
       "i18n": {
         "양평 두물머리 자전거길 인증센터": "Yangpyeong Dumulmeori Bike Certification Center",
         "경기 양평군": "Yangpyeong, Gyeonggi"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "bike",
-      "hero": {
-        "id": "bike-chungju-tangeumdae",
-        "name": "충주 탄금대 자전거길 인증센터",
-        "gu": "충북 충주시",
-        "lat": 36.9794,
-        "lon": 127.8931,
-        "h": 7.35,
-        "exclusionRadius": 16,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 71,
-      "meta": {
-        "id": "bike-chungju-tangeumdae",
-        "r": 16,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-bike-cert-center.glb",
-        "ry": 0.3,
-        "scale": 0.98,
-        "coll": [
-          [
-            -7.45,
-            -4.7,
-            -3.53,
-            -0.78,
-            4.07
-          ],
-          [
-            0.39,
-            9.41,
-            -6.47,
-            -2.35,
-            4.61
-          ],
-          [
-            -10,
-            -1.18,
-            -7.25,
-            -4.31,
-            7.35
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        36.9794,
-        127.8931,
-        18,
-        "자전거길 인증센터 충주 탄금대 자전거길 인증센터"
-      ],
-      "i18n": {
-        "충주 탄금대 자전거길 인증센터": "Chungju Tangeumdae Bike Certification Center",
-        "충북 충주시": "Chungju, Chungbuk"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "airport",
-      "hero": {
-        "id": "airport-gwangju-terminal",
-        "name": "광주공항 여객터미널",
-        "gu": "광주 광산구",
-        "lat": 35.13994,
-        "lon": 126.81076,
-        "h": 26,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 15,
-      "meta": {
-        "id": "airport-gwangju-terminal",
-        "r": 36,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-airport-regional.glb",
-        "ry": -2.13003,
-        "scale": 1,
-        "coll": [
-          [
-            -24.2,
-            12.2,
-            -6.4,
-            8.9,
-            13.5
-          ],
-          [
-            -11.8,
-            -6.2,
-            -16,
-            -6.4,
-            8.2
-          ],
-          [
-            14.6,
-            24.2,
-            -7,
-            2.6,
-            26
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        35.13994,
-        126.81076,
-        30,
-        "공항 광주공항 여객터미널"
-      ],
-      "i18n": {
-        "광주공항 여객터미널": "Gwangju Airport Terminal",
-        "광주 광산구": "Gwangsan-gu, Gwangju"
-      }
-    },
-    {
-      "category": "marina-bike-airport",
-      "variant": "airport",
-      "hero": {
-        "id": "airport-yeosu-terminal",
-        "name": "여수공항 여객터미널",
-        "gu": "전남 여수시",
-        "lat": 34.84026,
-        "lon": 127.61399,
-        "h": 25.48,
-        "exclusionRadius": 28,
-        "kr": 1,
-        "est": 1
-      },
-      "demY": 11,
-      "meta": {
-        "id": "airport-yeosu-terminal",
-        "r": 35,
-        "far": false,
-        "near": 1400,
-        "pre": 280,
-        "ev": 560,
-        "approxFacade": true,
-        "approxDims": true,
-        "emissiveNight": 1.25,
-        "glb": "models/heroes/shared-kr-airport-regional.glb",
-        "ry": -1.22201,
-        "scale": 0.98,
-        "coll": [
-          [
-            -23.72,
-            11.96,
-            -6.27,
-            8.72,
-            13.23
-          ],
-          [
-            -11.56,
-            -6.08,
-            -15.68,
-            -6.27,
-            8.04
-          ],
-          [
-            14.31,
-            23.72,
-            -6.86,
-            2.55,
-            25.48
-          ]
-        ],
-        "yOff": -1.5
-      },
-      "treeClear": [
-        34.84026,
-        127.61399,
-        30,
-        "공항 여수공항 여객터미널"
-      ],
-      "i18n": {
-        "여수공항 여객터미널": "Yeosu Airport Terminal",
-        "전남 여수시": "Yeosu, Jeonnam"
       }
     },
     {

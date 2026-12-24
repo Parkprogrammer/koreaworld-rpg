@@ -6,8 +6,9 @@
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
 import earcut from './earcut.js';
+import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 export default function make(__lib) {
-const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
+const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
 const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
@@ -121,7 +122,8 @@ function scanInside(b, P, x0, z0, n, cell, fn) {
 // that runs within PED_NEAR m of one of these lines and along it (within 30 degrees; sampled every PED_STEP m, pieces of PED_MIN m or more) is cut out as its own road,
 // a pedestrian way: class 6 (paved without lane paint; the regional traffic graph takes class 4 and below, so no cars) PED_W m wide
 // (estimated: OSM gives no width; the tiles carry 14.4 m). The rest of the road keeps its class (the island loop, the mainland street)
-const PED_WAYS = [[61958321, '오동도로', 34.7412015, 127.7556461, 34.7432319, 127.7600634, 34.7437211, 127.7611277, 34.7442305, 127.7622358, 34.7444672, 127.7627483]];
+const PED_WAYS = [[61958321, '오동도로', 34.7412015, 127.7556461, 34.7432319, 127.7600634, 34.7437211, 127.7611277, 34.7442305, 127.7622358, 34.7444672, 127.7627483],
+  [0, '담양 메타세쿼이아길', 35.32317, 127.00217, 35.32425, 127.00596, 35.32471, 127.00762]]; // 0: no OSM way id noted, line of the class 3 way in our tiles
 const PED_NEAR = 12, PED_W = 8, PED_STEP = 4, PED_MIN = 10, PED_COS = Math.cos(Math.PI / 6);
 // pedWay(O) -> r => [r] or its pieces (r: { c, w, flags, pts: [x, z, ...] }; a piece copies r's other fields)
 function pedWay(O) {
@@ -322,7 +324,10 @@ const SMOOTH_FLOOD = new Set([2, 8, 12]), SMOOTH_EDGE = 5;
 // scripts/blender/gen_palaces.py minga) paved town ground (0, built-up WorldCover and the 6 m building stamp) and stone plaza (6) read as
 // city paving between thatched houses; they become bare packed earth (12). Fields, gardens, trees and water stay. Estimated, not surveyed.
 // Same cells from world position on both tiles of a seam and on fast tiles (no change when the full tile lands). Returns the cells changed.
-const FOLK_GROUND = /^palace-kr-hanok-hahoe-\d+$/;
+const FOLK_GROUND = /^(palace-kr-hanok-hahoe-\d+|thatched-village)$/;
+// Naganeupseong and Seongeup have no hero outline: their thatched-village circles (korea-atlas.json cfg.hanok, fourth value 3) stand in for it.
+// A fifth value 1 keeps the ground and lanes paved: the houses north of the Seongeup wall stand on asphalt lots in the satellite picture.
+const folkCircle = ([x, z, r]) => ({ id: 'thatched-village', x, z, r, poly: Array.from({ length: 48 }, (_, i) => (i & 1 ? z + r * Math.sin((i >> 1) * Math.PI / 12) : x + r * Math.cos((i >> 1) * Math.PI / 12))) });
 function folkGround(n, cell, x0, z0, cover, exs) {
   let k = 0;
   for (const e of exs || []) {
@@ -339,18 +344,21 @@ function folkGround(n, cell, x0, z0, cover, exs) {
 // thatched houses, and cars driving through): minor and service roads (4, 5) whose segment midpoints lie 60 % or more inside the
 // folk-village hero exclusions become pedestrian ways (6): no sidewalk, curb or carriageway markings in the worker, no car spawns,
 // and public/props/hanok-lanes.js still lays its packed-earth lane slab over them (grades 4 to 6). Bridges keep their class.
+// In the thatched villages these lanes and the footways (6) also carry RFLAG_BUSLANE, which on class 6 means bare earth: the worker draws them
+// as a soft-edged dirt trail (class 7 look) at no extra cost. Satellite pictures show tan earth lanes there; the wide through road (3, 6 m or more) stays paved.
 // Copies the changed records (road slots are cached). Returns the count.
 function folkLanes(roads, exs) {
-  const polys = (exs || []).filter(e => e?.poly && FOLK_GROUND.test(e.id)); if (!polys.length) return 0;
+  const polys = (exs || []).filter(e => e?.poly && FOLK_GROUND.test(e.id)), thatch = polys.filter(e => e.id === 'thatched-village'); if (!polys.length) return 0;
   let k = 0;
   for (let i = 0; i < roads.length; i++) {
-    const r = roads[i], P = r?.pts; if (!r || (r.c !== 4 && r.c !== 5) || r.flags & RFLAG_BRIDGE || !P || P.length < 4) continue;
-    let n = 0, inn = 0;
+    const r = roads[i], P = r?.pts; if (!r || !(r.c === 4 || r.c === 5 || thatch.length && (r.c === 6 || r.c === 3 && r.w < 6)) || r.flags & RFLAG_BRIDGE || !P || P.length < 4) continue;
+    let n = 0, inn = 0, earth = 0;
     for (let j = 0; j + 3 < P.length; j += 2) {
       const mx = (P[j] + P[j + 2]) * .5, mz = (P[j + 1] + P[j + 3]) * .5; n++;
-      if (polys.some(e => Ma(mx - e.x) <= e.r && Ma(mz - e.z) <= e.r && pip(mx, mz, e.poly))) inn++;
+      if (thatch.some(e => (mx - e.x) ** 2 + (mz - e.z) ** 2 <= e.r * e.r)) { inn++; earth = 1; }
+      else if (r.c > 3 && r.c < 6 && polys.some(e => Ma(mx - e.x) <= e.r && Ma(mz - e.z) <= e.r && pip(mx, mz, e.poly))) inn++;
     }
-    if (n && inn >= .6 * n) { roads[i] = { ...r, c: 6 }; k++; }
+    if (n && inn >= (earth ? .3 : .6) * n) { roads[i] = { ...r, c: 6, flags: earth ? r.flags | RFLAG_BUSLANE : r.flags }; k++; }
   }
   return k;
 }
@@ -373,14 +381,19 @@ function folkYards(n, cell, x0, z0, cover, exs) {
 // A tiny foundation profile is sampled once on tile creation. Two open stair
 // sites use the existing 10 m grid, collision surface and terrain shader. Each
 // profile holds a tile, an anchor index in the 105-wide mesh (halo included),
-// [index offset, rise in decimetres] pairs and an optional needs-DEM flag.
+// [index offset, rise in decimetres] pairs, an optional needs-DEM flag and
+// optional pairs for the river bed (only water cells) and for beaches the
+// map leaves in the sea (they turn into sand), then an optional height for the anchor.
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = [], sand = [], level] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
-    const y = heights[q];
+    // A site across several tiles brings one level for all: measured from a cell in each tile, their shared edge would tear open.
+    const y = level ?? heights[q];
     for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of sand) { cover[q + offset] = 8; heights[q + offset] = y + rise * .1; }
   }
 }
 function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
@@ -397,6 +410,29 @@ function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
     else if (!R[q] && c * 2 > t && !bltM[q] && SMOOTH_FLOOD.has(cover[q])) { cover[q] = 3; inlandW[q] = 1; heights[q] = Math.min(heights[q], hw / c); }
   }
 }
+// The public elevation tiles hold stray pixels thousands of metres too low (about one z14 tile in five, 8 pixels each). One drew a pit in a
+// hillside, and carveStreams took it for a river bank, which sank the Nakdong at Andong 100 m under its bridge. A sample PIT_DROP dm or more
+// below all but two of its neighbours takes their middle value; repeated for the few pits that touch. Returns the samples filled.
+const PIT_DROP = 200;
+function fillPits(h, n = 256) {
+  let filled = 0;
+  for (let pass = 0, todo = null; pass < 4; pass++) {
+    const fix = [], look = q => {
+      const t = h[q] + PIT_DROP, x = q % n, y = q / n | 0;
+      if (!(x && h[q - 1] > t || x < n - 1 && h[q + 1] > t || y && h[q - n] > t || y < n - 1 && h[q + n] > t)) return;
+      const nb = [];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && x + a >= 0 && x + a < n && y + b >= 0 && y + b < n) nb.push(h[q + b * n + a]);
+      nb.sort((a, b) => a - b);
+      const m = nb.length >> 1;
+      if (nb[Math.min(2, m - 1)] > t) fix.push(q, Math.round((nb[m - 1] + nb[m]) / 2));
+    };
+    if (todo) todo.forEach(look); else for (let q = 0; q < h.length; q++) { const t = h[q] + PIT_DROP; if (h[q - 1] > t || h[q + 1] > t || h[q - n] > t || h[q + n] > t) look(q); }
+    if (!fix.length) break;
+    todo = new Set();
+    for (let k = 0; k < fix.length; k += 2) { const q = fix[k]; h[q] = fix[k + 1]; filled++; for (const d of [-n - 1, -n, 1 - n, -1, 1, n - 1, n, n + 1]) if (q + d >= 0 && q + d < h.length) todo.add(q + d); }
+  }
+  return filled;
+}
 // Inland rivers and streams sit in a channel below their banks (gpu-a shots-1214-p, Daejeon Daejeoncheon 36.32966,127.42912: the map river and
 // its waterway line drew a wide water slab at road level, since a 10 m DEM does not resolve a 5 m urban channel and the river lowered it 1.1 m only).
 // River cells: cover 3, inland, not a lake (lakes have their own level) and not sea. Bank level per river cell = lowest land height within
@@ -405,7 +441,7 @@ function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
 // water = min(own height, bank - STREAM_DEPTH) (estimate: urban stream embankments are some 3 to 5 m), never raised. River cells under a non-bridge road
 // (half width + 3 m) go back to land at their height before the water pass (riverside roads stay whole; bridges keep the channel under them).
 // Two 3 x 3 minimum passes over river cells level the surface across the channel. roads: [[ax, az, bx, bz, halfWidth]]
-const STREAM_DEPTH = 3, STREAM_SLACK = .3, STREAM_BANK_R = 30, STREAM_ROAD_M = 8;
+const STREAM_DEPTH = 3, STREAM_SLACK = .3, STREAM_BANK_R = 30, STREAM_ROAD_M = 8, STREAM_FALL = 1;
 function carveStreams(n, cell, x0, z0, cover, heights, h0, inlandW, lakeYG, roads = []) {
   const N = n * n, R = new Uint8Array(N);
   for (let q = 0; q < N; q++) R[q] = cover[q] === 3 && inlandW[q] && lakeYG[q] < -1e8 ? 1 : 0;
@@ -425,13 +461,14 @@ function carveStreams(n, cell, x0, z0, cover, heights, h0, inlandW, lakeYG, road
     for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (a * a + b * b > r2) continue; const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const p = jj * n + ii; if (!W(p)) B[q] = Math.min(B[q], heights[p]); }
     if (B[q] < 1e8) loc[q] = 1;
   }
-  const dg = STREAM_SLACK * Math.SQRT2;
+  // The lowest level nearby plus a rise per cell: STREAM_SLACK where no bank is near, STREAM_FALL beside a bank. Without it the only
+  // bank within reach of the outer cells under a gorge wall is the wall itself, and the river climbed the cliff (Gossi cave, Yeongwol).
   for (let it = 0; it < 2; it++) {
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
-      if (i && R[q - 1]) v = Math.min(v, B[q - 1] + STREAM_SLACK); if (j && R[q - n]) v = Math.min(v, B[q - n] + STREAM_SLACK);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (!R[q]) continue; let v = B[q]; const s = loc[q] ? STREAM_FALL : STREAM_SLACK, dg = s * Math.SQRT2;
+      if (i && R[q - 1]) v = Math.min(v, B[q - 1] + s); if (j && R[q - n]) v = Math.min(v, B[q - n] + s);
       if (i && j && R[q - n - 1]) v = Math.min(v, B[q - n - 1] + dg); if (j && i < n - 1 && R[q - n + 1]) v = Math.min(v, B[q - n + 1] + dg); B[q] = v; }
-    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
-      if (i < n - 1 && R[q + 1]) v = Math.min(v, B[q + 1] + STREAM_SLACK); if (j < n - 1 && R[q + n]) v = Math.min(v, B[q + n] + STREAM_SLACK);
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (!R[q]) continue; let v = B[q]; const s = loc[q] ? STREAM_FALL : STREAM_SLACK, dg = s * Math.SQRT2;
+      if (i < n - 1 && R[q + 1]) v = Math.min(v, B[q + 1] + s); if (j < n - 1 && R[q + n]) v = Math.min(v, B[q + n] + s);
       if (i < n - 1 && j < n - 1 && R[q + n + 1]) v = Math.min(v, B[q + n + 1] + dg); if (i && j < n - 1 && R[q + n - 1]) v = Math.min(v, B[q + n - 1] + dg); B[q] = v; }
   }
   let carved = 0;
@@ -742,7 +779,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const C = at.cfg;
     if (C) {
       const hanok = C.hanok.filter(c => !c[3]).map(([la, lo, r]) => [...toXZ(la, lo), r * r]);
-      const precinct = C.hanok.filter(c => c[3]).map(([la, lo, r, kind]) => [...toXZ(la, lo), r, kind]);
+      const precinct = C.hanok.filter(c => c[3]).map(([la, lo, r, kind, paved]) => [...toXZ(la, lo), r, kind, paved]);
       const roads = C.road.map(([re, ...a]) => [new RegExp(re), ...a]);
       const pois = C.poi.map(re => new RegExp(re)), land = C.lu.map(([re, k]) => [new RegExp(re), k]);
       hanokXZ = hanok; precinctXZ = precinct; urls = C.urls; roofP = C.roof;
@@ -991,6 +1028,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       ctx.clearRect(0, 0, 256, 256); ctx.drawImage(bmp, 0, 0); bmp.close?.();
       const d = ctx.getImageData(0, 0, 256, 256).data, h16 = new Int16Array(65536);
       for (let i = 0, p = 0; i < 65536; i++, p += 4) h16[i] = Mx(-500, Mn(32700, Mr((d[p] * 256 + d[p + 1] + d[p + 2] / 256 - 32768) * 10)));
+      fillPits(h16);
       return lruS(demC, `${z}/${mx}/${my}`, h16, 96);
     } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
   });
@@ -1485,7 +1523,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
     { const ex = new Float32Array(n * n), t = new Float32Array(n * n);
       for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q] ? 1 : 0;
-      for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; for (let d = -3; d <= 3; d++) { const a = (k ? j : i) + d; if (a < 0 || a >= n) continue; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
+      for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; const at = k ? j : i, r = Mn(3, at, n - 1 - at); /* narrower at the rim, so both tiles of an edge see the same cells */ for (let d = -r; d <= r; d++) { const a = at + d; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
       for (let q = 0; q < n * n; q++) if (bumpD[q] && !inlandW[q] && cover[q] !== 3) heights[q] -= bumpD[q] * (1 - ex[q]); }
     await brk();
     // Retain low shoreline/dam embankment cells and ease SRTM hillside spikes bordering flat inland lakes
@@ -1591,8 +1629,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
-    folkGround(n, cell, x0, z0, cover, heroEx());
-    folkYards(n, cell, x0, z0, cover, heroEx());
+    folkGround(n, cell, x0, z0, cover, folkEx());
+    folkYards(n, cell, x0, z0, cover, folkEx());
     await brk();
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
@@ -1647,6 +1685,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     await brk();
     terracePads(tx, tz, heights, cover, noDem, atlas?.cfg?.pads || []);
+    { const campus = await groundOf(tx, tz); if (campus) coverGround(campus, cover); }
     if (miss || noGrid || noAtlas || layers) demMiss.set(key, {
       t: Date.now(), n: miss ? missedBefore + 1 : 0, overview: noGrid, catalogue: noAtlas, layers,
     });
@@ -1655,6 +1694,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   }
 
   let hEx = null;
+  const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[3] === 3 && !c[4]).map(folkCircle)];
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
   let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H && !ON_HILL.has(l.id)).map(l => ({ x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
   const buildChunk = (tx, tz, sig) => {
@@ -1851,7 +1891,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
     await brk();
-    folkLanes(roads, heroEx());
+    folkLanes(roads, folkEx());
     const paths=await nodeRoads(roads);
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     // Never retain a temporary MVT or overview substitute as the final
@@ -1920,12 +1960,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
-    buildTerrain, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
+    buildTerrain, dressTile, lotOf, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
 }
-return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
+return { KOREA_ATLAS_URL, KOREA_OVERVIEW_URL, BUMP_FLAT, BUMP_R, DEM_RETRY_MS, NO_SEOUL_SIGN, JEJU_BOX, krSigns, NO_GLASS, krPublic, missingBuildings, ringRow, scanInside, PED_WAYS, PED_NEAR, pedWay, REGIONAL_BLDG_CAP, computeLakeLevel, clipTriRect, triangulateLakePoly, decodeMVT, lcWarp, SMOOTH_FLOOD, FOLK_GROUND, folkGround, folkLanes, folkYards, terracePads, smoothRiver, STREAM_DEPTH, carveStreams, fillPits, shoreSand, minorRoadsFill, clearLaneStalls, nodeRoads, roadReach, createKoreaStreamer, BUMP_OFF, BUMP_S, BUMP_H, BUMP_REL, BUMP_M, BUMP_MAX, BUMP_COV, DEM_RETRY_MAX, DEM_PATCHES_URL, DEM_TIMEOUT_MS, JEJU_OLD, JEJU_LOW_H, JEJU_ROOF, PED_W, PED_STEP, PED_MIN, PED_COS, SMOOTH_EDGE, STREAM_SLACK, STREAM_BANK_R, STREAM_ROAD_M, KOREA_WORLD_BOUNDS };
 }

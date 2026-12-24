@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FACE, wallFaces } from '../public/props-ext/facade-relief.js';
-import { STYLES, between, doorAmong, doorPlace, faceFins, lobbyParts, lobbyWall, stoneSurface, towerStyle } from '../public/props-ext/tower-fins.js';
+import { STYLES, between, doorAmong, doorPlace, entranceLight, entranceRow, faceFins, lobbyParts, lobbyWall, stoneSurface, towerStyle } from '../public/props-ext/tower-fins.js';
 
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url))).px[1][1];
 for (const s of ['ch.g>.35?1:ch.b>.49?4:ch.r>=.285?3:ch.r>=.25?2:0', 'fract(vMapUv.x*.5)-.5', 'abs(pu.y-.27)', '.055,.195', 'mod(fl,3.)'])
@@ -19,6 +19,14 @@ function wall(tint, flip) {
   do r = it.next(); while (!r.done);
   assert.equal(r.value.length, FACE);
   return r.value;
+}
+// Two rows of one wall become one face only when their storeys are equally high. The row above a shop front can be lower.
+for (const [mid, n] of [[53.8, 1], [52.6, 2]]) {
+  const q = (y0, y1, v) => ({ pos: [0, y0, 7, 16, y0, 7, 0, y1, 7, 16, y1, 7], uv: [0, v, 10, v, 0, v + 1, 10, v + 1] }), a = q(50, mid, 1552), b = q(mid, mid + 3.8, 1553);
+  const it = wallFaces({ pos: [...a.pos, ...b.pos], norm: Array(8).fill([0, 0, 1]).flat(), uv: [...a.uv, ...b.uv], col: Array(24).fill(.3), idx: [0, 3, 1, 0, 2, 3, 4, 7, 5, 4, 6, 7], detail: new Float32Array(8) }, null);
+  let r;
+  do r = it.next(); while (!r.done);
+  assert.equal(r.value.length / FACE, n, 'faces of two rows');
 }
 const fins = (F, x, z, range = 84) => { const out = []; faceFins(F, 0, x, z, range, (...b) => out.push(b)); return out; };
 STYLES.forEach((s, i) => {
@@ -70,8 +78,45 @@ assert.ok(some.length > 0 && some.every(b => b[0] < 5), 'only the near end of a 
   assert.ok(parts(null).length < 12 && parts(door, [], false).length < 20, 'little without the door or far away');
   const board = parts(null, [[4, 1, 53.7, 54]]).filter(b => Math.abs(b[8] - .62) < .001);
   assert.ok(board.length === 2 && board.every(b => Math.abs(b[0] - 4) > b[7] / 2 + .99), 'the band leaves a name board free');
+  // a street that climbs 10 cm a metre: a level landing with steps, and one level top of the foot from pier to pier
+  const hill = lobbyWall(F, 0, x => 50 + x * .1), up = doorPlace(hill, false), on = [];
+  lobbyParts(hill, up, [], true, (...b) => on.push(b));
+  const floor = 50 + (up[0] + up[1] * .8) * .1, slab = on.find(b => Math.abs(b[9] - 1.15) < .001 && Math.abs(b[7] - up[1] * 1.6) < .01);
+  assert.ok(slab && Math.abs(slab[1] + slab[8] / 2 - floor) < .02, 'the landing is level with the highest ground at the door');
+  assert.equal(doorPlace(lobbyWall(F, 0, x => 48 + x * .28), false), null, 'no door on a street too steep for a landing');
+  const feet = on.filter(b => Math.abs(b[9] - .21) < .001);
+  assert.ok(feet.length <= 5 && feet.every(b => b[1] + b[8] / 2 > 50 + (b[0] + b[7] / 2) * .1 + .3), 'the foot covers the higher end of each piece');
+  // the lowest storey half under the ground: the door frame reaches above the band, and the band stops beside it
+  const deep = lobbyWall(F, 0, () => 52), door2 = doorPlace(deep, true), all2 = [];
+  lobbyParts(deep, door2, [], true, (...b) => all2.push(b));
+  assert.equal(door2[1], 2);
+  assert.ok(all2.some(b => b[1] + b[8] / 2 > 54.85 && Math.abs(b[0] - door2[0]) < .01), 'a lintel over the tall door');
+  assert.ok(all2.filter(b => Math.abs(b[8] - .62) < .001).every(b => Math.abs(b[0] - door2[0]) > b[7] / 2 + 1.6), 'no band across the door');
   const sh = { vertexShader: '#include <beginnormal_vertex>', fragmentShader: '#include <color_fragment>#include <roughnessmap_fragment>#include <metalnessmap_fragment>' };
   stoneSurface(sh);
   assert.ok(sh.vertexShader.includes('vStP =') && ['stoneOn = step', 'roughnessFactor = mix', 'metalnessFactor *='].every(s => sh.fragmentShader.includes(s)));
+}
+// After dark: the shader finds canopy, lamps and plate by size, so exactly one box each may have those sizes, and the row for the light map.
+{
+  const w = lobbyWall(wall(TINT[0]), 0, () => 50.1);
+  for (const [grand, lamps] of [[true, 4], [false, 2]]) {
+    const door = doorPlace(w, grand), all = [];
+    lobbyParts(w, door, [], true, (...b) => all.push(b));
+    const slab = all.filter(b => b[9] > 1.2 && Math.abs(b[8] - .1) < .002);
+    assert.equal(slab.length, 1, 'one canopy');
+    assert.equal(slab[0][9] > 2, grand);
+    const lit = all.filter(b => b[10] > 1.2);
+    assert.equal(lit.length, lamps);
+    for (const b of lit) assert.ok(Math.abs(b[0] - door[0]) + .09 < slab[0][7] / 2 && b[1] < slab[0][1] && Math.abs(b[2] - 7 - slab[0][9] * .55) < .01, 'a lamp under the canopy, where the shader paints its light');
+    assert.equal(all.filter(b => Math.abs(b[9] - .006) < .0008).length, 3);
+    assert.equal(all.filter(b => Math.abs(b[9] - .025) < .0008).length, 1);
+    const row = entranceRow(w, door);
+    assert.deepEqual([row[0], row[1], row[5], row[6], row[7]].map(v => +v.toFixed(3)), [+door[0].toFixed(3), 7, 0, 1, 1]);
+    assert.ok(Math.abs(row[2] - 53) < 1e-6 && row[8] > 0 && row[8] < 2);
+  }
+  STYLES.forEach((s, i) => assert.ok(fins(wall(TINT[i]), 8, 20).every(b => b[9] < 1 && b[10] < 1.2 && Math.abs(b[9] - .006) > .001 && Math.abs(b[9] - .025) > .001), 'no bar is taken for a lamp'));
+  const sh = { uniforms: {}, fragmentShader: '#include <emissivemap_fragment>' }, night = { value: 1 };
+  entranceLight(sh, night);
+  assert.ok(sh.uniforms.uStNight === night && sh.fragmentShader.includes('totalEmissiveRadiance += glow') && !/undefined|NaN/.test(sh.fragmentShader));
 }
 console.log('tower fins: five styles follow the painted grid');
