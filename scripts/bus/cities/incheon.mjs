@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 인천광역시(강화, 옹진 포함): 시가 공개한 정류장 순서, 노선 정보, 광역버스 시간. 시내버스 시간과 횟수는 차량 수와 운행 시간으로 추정
-// 먼저: node scripts/bus/get.mjs 15048265 15173116 15045237 15117308 15173100
-import { clean, hhmm, key, nationalStops, readRaw, writeCity } from '../lib.mjs';
+// 인천광역시(강화, 옹진 포함): 시가 공개한 정류장 순서, 노선 정보, 광역버스 시간. 연수구 노선 시간. 나머지 시간과 횟수는 차량 수와 운행 시간으로 추정
+// 먼저: node scripts/bus/get.mjs 15048265 15173116 15045237 15117308 15173100 15116325
+import { clean, hhmm, key, minutes, nationalStops, readRaw, writeCity } from '../lib.mjs';
 
-const N = new Map(nationalStops().map(s => [s.id, s])), PASS = /미정차|미경유|\(경유\)|\(가상\)/; // 서지 않고 지나는 자리
+const N = new Map(nationalStops().map(s => [s.id, s])), PASS = /미정차|미경유|시흥영업소|\(경유\)|\(가상\)/; // 서지 않고 지나는 자리
 // 전국 목록의 인천 번호는 ICB + 번호 또는 ICB + (번호 + 2억). 없는 곳은 인천 버스정보시스템의 좌표를 쓴다
 // 중부원점 평면 좌표(X 200000, Y 500000) → 위도, 경도 (GRS80)
 function tm(X, Y) {
@@ -36,6 +36,8 @@ for (const r of readRaw('15048265')) {
   seq.get(r['노선아이디']).push({ s: at.get(id), n: +r['순번'], down: r['상_하행'] === '하행' });
 }
 const kindOf = no => /강화|행$|북도|신시모도/.test(no) ? 'rural' : /^N\d/.test(no) ? 'night' : /^677/.test(no) ? 'airport' : express.has(no) ? 'metro' : /^순환/.test(no) ? 'loop' : /^급행|^30\d|^3[123]0$|^7700$/.test(no) ? 'express' : /e음|^계양|^영종|^연수|^무의|^대곡/.test(no) ? 'village' : 'city';
+// 연수구를 지나는 노선은 구청 파일에 첫차, 막차, 배차간격이 있다(번호는 06-01이나 Jan-65로 깨져 있다)
+const yeonsu = new Map(readRaw('15116325').map(r => [r['노선번호'].replace(/^Jan-(\d+)$/, '$1-1').replace(/^0(\d)-0?(\d)$/, '$1-$2'), r]));
 const routes = [], skip = [];
 for (const [id, Q] of seq) {
   const h = info.get(id), L = Q.sort((a, b) => a.n - b.n).filter((q, i, a) => !i || q.s !== a[i - 1].s), no = clean(h['노선번호'].replace('(구)', ''));
@@ -51,9 +53,12 @@ for (const [id, Q] of seq) {
   if (kind === 'village' && leg > 5.5e3) kind = 'city';
   if (/city|rural|loop/.test(kind) && leg > (kind === 'rural' ? 19e3 : 11.5e3)) kind = 'express';
   const turn = L.findIndex(q => q.down), e = express.get(no);
-  let wd, est;
+  const y = yeonsu.get(no); let wd, est;
   if (e) wd = [hhmm(e['기점첫차시간']), hhmm(e['기점막차시간']), Math.round(+e['인가운행횟수'])];
-  else {
+  else if (y) {
+    const [a, b = a] = y['배차간격'].split(/[-~]/).map(Number), t = hhmm(y['첫차']), u = hhmm(y['막차']);
+    wd = [t, u, Math.max(1, Math.round((minutes(u) - minutes(t)) / ((a + b) / 2)) + 1)];
+  } else {
     // 광역버스 35개에서 재면 한 대가 하루에 (1050분 / 한 바퀴 시간)번 돈다. 그만큼 돌리고, 시각은 시내버스의 흔한 값
     const buses = Math.max(1, +h['면허댓수'] - +h['예비댓수']), lap = +h['운행시간'] || 90;
     wd = kind === 'night' ? ['23:30', '27:00', Math.max(2, Math.round(buses * 210 / lap))] : [...(kind === 'rural' ? ['06:30', '20:30'] : ['05:00', '22:50']), Math.max(1, Math.round(buses * (kind === 'rural' ? 840 : 1050) / lap))];
@@ -61,10 +66,10 @@ for (const [id, Q] of seq) {
   }
   routes.push({ id, no: no.replace('(강화)', ''), kind, from: L[0].s.name, to: (turn > 0 ? L[turn - 1] : L.at(-1)).s.name, ...(turn > 0 && { turn }), stops: L.map(q => q.s), wd, ...(est && { est }) });
 }
-const src = (n, name, date, what) => ({ name: '인천광역시_' + name, license: '이용허락범위 제한 없음', url: `https://www.data.go.kr/data/${n}/fileData.do`, date, for: what });
+const src = (n, name, date, what) => ({ name: '인천광역시' + (name.startsWith('연수구') ? ' ' : '_') + name, license: '이용허락범위 제한 없음', url: `https://www.data.go.kr/data/${n}/fileData.do`, date, for: what });
 writeCity('gyeonggi-north', 'incheon', {
   city: '인천광역시',
-  sources: [src(15048265, '버스노선별 정류장 현황', '2026-06-30', '정류장 순서'), src(15173116, '버스운송관리지원_노선 정보', '2026-10-17', '노선 번호, 차량 수와 한 바퀴 시간(횟수 추정)'), src(15045237, '광역버스 노선 현황', '2026-02-28', '광역버스의 첫차, 막차, 하루 횟수'), src(15117308, '버스정보관리시스템 노드현황', '2026-09-09', '전국 목록에 없는 정류장 위치'), src(15173100, '버스운송관리지원_관외 정류소', '2026-10-17', '전국 목록에 없는 정류장 위치')],
+  sources: [src(15048265, '버스노선별 정류장 현황', '2026-06-30', '정류장 순서'), src(15173116, '버스운송관리지원_노선 정보', '2026-10-17', '노선 번호, 차량 수와 한 바퀴 시간(횟수 추정)'), src(15045237, '광역버스 노선 현황', '2026-02-28', '광역버스의 첫차, 막차, 하루 횟수'), src(15116325, '연수구_버스노선 정보', '2026-05-27', '연수구를 지나는 노선의 첫차, 막차, 배차간격'), src(15117308, '버스정보관리시스템 노드현황', '2026-09-09', '전국 목록에 없는 정류장 위치'), src(15173100, '버스운송관리지원_관외 정류소', '2026-10-17', '전국 목록에 없는 정류장 위치')],
   routes,
 });
 console.log('좌표 파일과 600 m 넘게 달라 좌표 파일을 따른 정류장', moved);
