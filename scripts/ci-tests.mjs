@@ -426,6 +426,7 @@ const owners = [
   [/^(?:public\/(?:people\/(?:parts|people|pack|pose|faces|props|shape|hands|materials|wardrobe|parts-layout)\.js|people-packs\/|avatar\/(?:motion-clips|look)\.js|models\/citizens\/|avatar-assets\/motion\.bin)|tools\/pc\/world\/(?:person|passer|models|wear|palette|portrait|dresser|dress-worker|nearby|expressive-outfit)\.mjs$)/, ['pc-people']],
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
+  [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^public\/lib\/canvas-(?:rest|encode)\.js$/, ['canvas-rest', 'metro-sign-rest']],
