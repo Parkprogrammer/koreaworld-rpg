@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3070,
-  "layer2Assets": 2965,
+  "totalAssets": 3069,
+  "layer2Assets": 2964,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -6896,6 +6896,35 @@
       ]
     },
     {
+      "path": "models/heroes/bike-chungju-tangeumdae.glb",
+      "watermarkId": "models/heroes/bike-chungju-tangeumdae.glb",
+      "sha256": "59f39a1dbae910ea27bb0676d8fc916fda1b207d67cf926a01439e01929fa6b1",
+      "bytes": 86888,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 333,
+      "matchedBits": 303,
+      "matchRate": 0.90991,
+      "zScore": 14.9603,
+      "tris": 2677,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/bike-daegu-gangjeong.glb",
       "watermarkId": "models/heroes/bike-daegu-gangjeong.glb",
       "sha256": "3588a0fc4dbe9b8eed4139fe98d2913ae2bdddaa7f3938b05a4365b645ddad5d",
@@ -7658,17 +7687,17 @@
     {
       "path": "models/heroes/bulguksa-court.glb",
       "watermarkId": "models/heroes/bulguksa-court.glb",
-      "sha256": "27616df35800b7c450a40ed93549cf5bce91f40bf5dcf4e98661abce0a643fe0",
-      "bytes": 1313656,
+      "sha256": "4856c6222fda1ecacb77d5758a018cd3cbb7abfe4a05da639da0d2d97670d0f7",
+      "bytes": 3139944,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1370,
-      "matchedBits": 1370,
-      "matchRate": 1,
-      "zScore": 37.0135,
-      "tris": 17500
+      "geomBits": 3570,
+      "matchedBits": 3546,
+      "matchRate": 0.993277,
+      "zScore": 58.9461,
+      "tris": 36254
     },
     {
       "path": "models/heroes/bundang-1784.glb",
@@ -36222,6 +36251,35 @@
           "t": [
             -0.2044064998626709,
             4.724999904632568,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lake-myeongam-cheongju.glb",
+      "watermarkId": "models/heroes/lake-myeongam-cheongju.glb",
+      "sha256": "cb2b8a17130e4cf35028560084df8aff4f01491b242d08e6c879e3afb180d2f8",
+      "bytes": 198956,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 578,
+      "matchedBits": 505,
+      "matchRate": 0.873702,
+      "zScore": 17.9688,
+      "tris": 5054,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
             0
           ]
         }
@@ -76130,64 +76188,6 @@
       "matchRate": 0.999459,
       "zScore": 42.9302,
       "tris": 13013
-    },
-    {
-      "path": "models/heroes/bike-chungju-tangeumdae.glb",
-      "watermarkId": "models/heroes/bike-chungju-tangeumdae.glb",
-      "sha256": "59f39a1dbae910ea27bb0676d8fc916fda1b207d67cf926a01439e01929fa6b1",
-      "bytes": 86888,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 333,
-      "matchedBits": 303,
-      "matchRate": 0.90991,
-      "zScore": 14.9603,
-      "tris": 2677,
-      "quantTransforms": [
-        {
-          "s": [
-            0.001,
-            0.001,
-            0.001
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/heroes/lake-myeongam-cheongju.glb",
-      "watermarkId": "models/heroes/lake-myeongam-cheongju.glb",
-      "sha256": "cb2b8a17130e4cf35028560084df8aff4f01491b242d08e6c879e3afb180d2f8",
-      "bytes": 198956,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 578,
-      "matchedBits": 505,
-      "matchRate": 0.873702,
-      "zScore": 17.9688,
-      "tris": 5054,
-      "quantTransforms": [
-        {
-          "s": [
-            0.002,
-            0.002,
-            0.002
-          ],
-          "t": [
-            0,
-            0,
-            0
-          ]
-        }
-      ]
     }
   ]
 }
