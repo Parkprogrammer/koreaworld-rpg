@@ -2096,9 +2096,10 @@ export function createNpcManager(
       if (!a.fell || a.kdA) a.kdT -= dt;
       if (a.kdA) {
         a.kdVy -= 19 * dt; a.x += a.kdVx * dt; a.z += a.kdVz * dt; a.y += a.kdVy * dt; a.kdR += a.kdS * dt;
+        coll.push?.(a, .3, a.y + .5); // 벽과 난간, 지하철 출입구를 뚫고 날아가지 않는다
         const g = groundAt(a, a.y + 1);
         if (a.y <= g && a.kdVy < 0) { a.y = g; a.kdA = false; a.kdR = -1.5; }
-      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
+      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = groundAt(a, a.y); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
