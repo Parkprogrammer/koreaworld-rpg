@@ -78,7 +78,10 @@ const emitFile = asset => {
   return 'preload';
 };
 let count = 0;
-for (const name of ['tree-distance.js', 'tree-wind.js', 'props/streetlights.js']) {
+for (const name of [
+  'landmarks/night.js', 'tree-distance.js', 'tree-wind.js', 'props/streetlights.js',
+  'props/park-props.js', 'props/sidewalk-props.js', 'props/boulevard-grates.js',
+]) {
   const file = fileURLToPath(new URL('../src/' + name, import.meta.url));
   const source = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
   const built = pack.transform.call({ emitFile }, source, file);
@@ -93,5 +96,5 @@ for (const name of ['tree-distance.js', 'tree-wind.js', 'props/streetlights.js']
   });
   assert.equal(restored, expected, name);
 }
-assert.equal(count, 15);
-console.log('[PASS] Street trees and lights match all 15 inline shader fragments');
+assert.equal(count, 28);
+console.log('[PASS] Street, landmark and park materials match all 28 inline shader fragments');

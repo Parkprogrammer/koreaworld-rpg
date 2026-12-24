@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { figures } from '../scripts/project-peninsula.mjs';
 
 const file = path => new URL('../' + path, import.meta.url);
@@ -84,6 +85,38 @@ for (const [, key, value] of html.matchAll(/data-p="(\w+)">([^<]*)/g)) {
 }
 assert.deepEqual([...used].sort(), Object.keys(quoted).sort());
 for (const [, id] of read('public/project/peninsula.js').matchAll(/\$\('#([\w-]+)'\)/g)) assert(ids.has(id), id);
+// Every detailed map image comes from the same centres used for the curves.
+// Check the WebP header and version without decoding millions of pixels in CI.
+const {detail} = land, tileKeys = new Set();
+const width = detail.cell * detail.pixels;
+assert.equal(detail.cell, 100);
+const tileAt = (x,z) => Math.floor((x-detail.x0)/width)+'_'+Math.floor((z-detail.z0)/width);
+let entries = 0;
+for (const [i,j,n,version] of detail.tiles) {
+  assert(Number.isInteger(i) && Number.isInteger(j) && Number.isInteger(n) && n > 0);
+  const key = i+'_'+j;
+  assert(!tileKeys.has(key),key);
+  tileKeys.add(key);
+  entries += n;
+  const image = readFileSync(file('public/project/img/density/'+key+'.webp'));
+  assert.equal(image.toString('ascii',8,16),'WEBPVP8L');
+  const header = image.readUInt32LE(21);
+  assert.equal((header & 16383)+1,detail.pixels);
+  assert.equal(((header>>>14) & 16383)+1,detail.pixels);
+  assert.equal(createHash('sha256').update(image).digest('hex').slice(0,12),version,key);
+}
+assert.equal(entries,land.buildings[0]+land.buildings[1]);
+for (const n of [0,1]) {
+  const south = land.sites.filter(s=>!s[6]);
+  assert.equal(new Set(south.map(s=>s[n])).size,south.length,'Disambiguate duplicate names as in the atlas');
+}
+for (const [ko,,lat,lon] of land.sites) {
+  const [a,b,kx,kz] = land.origin;
+  assert(tileKeys.has(tileAt((lon-b)*kx,(a-lat)*kz)),ko);
+}
+assert(land.reach.km.every((km,i,values) => km>0 && (!i || km>values[i-1])));
+assert(land.reach.km.includes(5) && land.reach.km.includes(20));
+assert(land.reach.share.every(curve => curve.length===land.reach.km.length));
 for (const [ko, en, lat, lon, h, type, side] of land.sites) {
   assert(ko && en && !/[가-힣]/.test(en), ko);
   assert(lat > 33 && lat < 43.1 && lon > 124 && lon < 132 && h >= 0 && land.types[type], ko);
