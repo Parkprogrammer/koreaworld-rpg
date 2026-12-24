@@ -92,7 +92,8 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
   const step = () => { motion.step(dt, st, null, 0, false); c.sit = mo.sitW > .02 && !!mo.seatHeight; c.st.seatHeight = mo.seatHeight; body.step(dt, 0, undefined, c); };
   for (const [x, z, yaw, seatHeight] of [seats.food[0], seats.meat[2], seats.cafe[0]]) {
     city.run({ kind: 'seat', x, z, y: floor, yaw, seatHeight });
-    for (let i = 0; i < 240; i++) { assert.ok(st.seat(dt)); step(); city.update(dt); if (i === 7) assert.ok(mo.sitW > 0 && mo.sitW < 1, 'sits down, not all at once'); }
+    let part = 0; for (let i = 0; i < 240; i++) { assert.ok(st.seat(dt)); step(); city.update(dt); if (mo.sitW > 0 && mo.sitW < 1) part++; }
+    assert.ok(part > 3, 'sits down, not all at once');
     assert.deepEqual([mo.sitW, mo.seatHeight], [1, seatHeight]); assert.equal(person.position.y, floor, 'the interaction does not lower the body itself'); assert.equal(person.rotation.y, yaw);
     person.updateMatrixWorld(true);
     // the pelvis joint is some 9 cm above what somebody sits on (people/poser.js)
