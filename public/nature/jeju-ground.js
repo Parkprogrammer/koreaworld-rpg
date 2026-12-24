@@ -56,7 +56,7 @@ export function inCanola(x, z) { let c = false; for (let i = 0, j = CAN.length -
 export function paint(x0, z0, n, cell, heights, cover) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + i * cell, z = z0 + j * cell, q = j * n + i, c = cover[q];
-    if (abs(x - IL.x) < IL.r && abs(z - IL.z) < IL.r) { const [r, b] = polar(x, z); cover[q] = r < rim(b) ? 2 : ilchulCover(x, z, c); heights[q] = ilchul(x, z, heights[q], c === 3); }
+    if (abs(x - IL.x) < IL.r && abs(z - IL.z) < IL.r) { const [r, b] = polar(x, z); cover[q] = hypot(x - DECK.x, z - DECK.z) < 14 ? 0 : r < rim(b) ? 2 : ilchulCover(x, z, c); /* 0: no tufts through the deck */ heights[q] = ilchul(x, z, heights[q], c === 3); }
     else if (abs(x - YD.x) < YD.r && abs(z - YD.z) < YD.r && c !== 3) { heights[q] = yongdu(x, z, heights[q]); if (hypot(x - YD.x, z - YD.z) < 24) cover[q] = 12; }
     else if (c !== 3 && inCanola(x, z)) cover[q] = 5;
   }

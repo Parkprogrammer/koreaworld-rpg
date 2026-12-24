@@ -39,8 +39,9 @@ export function createPalms(env, scene) {
   }
   function fill(px, pz) {
     const st = globalThis.__game.streamer, L = []; for (const w of st.roadWaysAround(px, pz, REACH)) if (w.c <= 3 && !w.bridge && w.pts.length > 1) for (const [x, z] of along(w)) { const d = hypot(x - px, z - pz); if (d < REACH && palmy(x, z)) L.push([d, x, z]); }
-    L.sort((a, b) => a[0] - b[0]); const A = mesh.instanceMatrix.array; let n = 0; const G = new Set();
-    for (const [, x, z] of L) { if (n >= MAXN) break; const k = floor(x / 9) + ',' + floor(z / 9); if (G.has(k) || !env.free(x, z, .45)) continue; const y = env.H(x, z); if (!Number.isFinite(y)) continue; G.add(k); const q = j => hash(floor(x * 4), floor(z * 4), j), t = q(1) * 2 * PI, s = .95 + .3 * q(2), h = 8 + 5 * q(3) ** 1.3, o = n++ * 16; A.fill(0, o, o + 16); A[o] = cos(t) * s; A[o + 2] = -sin(t) * s; A[o + 5] = h; A[o + 8] = sin(t) * s; A[o + 10] = cos(t) * s; A[o + 12] = x; A[o + 13] = y - .1; A[o + 14] = z; A[o + 15] = 1; }
+    L.sort((a, b) => a[0] - b[0]); const A = mesh.instanceMatrix.array; let n = 0; const G = new Set(), col = st.collider, at = { x: 0, z: 0 };
+    for (const [, x, z] of L) { if (n >= MAXN) break; const k = floor(x / 9) + ',' + floor(z / 9); at.x = x; at.z = z; if (G.has(k) || env.cover(x, z) === 3 || col.kindAt(x, z) === 1 || col.hits(at, .5) || env.road(x, z, .5)) continue; // on the pavement, so env.free() would say no
+      const y = env.H(x, z); if (!Number.isFinite(y)) continue; G.add(k); const q = j => hash(floor(x * 4), floor(z * 4), j), t = q(1) * 2 * PI, s = .95 + .3 * q(2), h = 8 + 5 * q(3) ** 1.3, o = n++ * 16; A.fill(0, o, o + 16); A[o] = cos(t) * s; A[o + 2] = -sin(t) * s; A[o + 5] = h; A[o + 8] = sin(t) * s; A[o + 10] = cos(t) * s; A[o + 12] = x; A[o + 13] = y - .1; A[o + 14] = z; A[o + 15] = 1; }
     mesh.count = n; mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, max(16, n * 16)); mesh.instanceMatrix.needsUpdate = true; return n;
   }
   return {
@@ -49,7 +50,7 @@ export function createPalms(env, scene) {
       if (pz < 43e4 && !mesh) return; if (!PALMS.some(p => hypot(p[0] - px, p[1] - pz) < p[2] + REACH)) { mesh?.removeFromParent(); lx = 1e9; return; }
       if (lamp) U.uPlmFill.value.copy(lamp).multiplyScalar(.3);
       if (hypot(px - lx, pz - lz) < 45 && --wait > 0 || !ready({ x: px, z: pz, r: 60 })) return; // roads further out arrive later: look again now and then
-      if (!mesh) build(); lx = px; lz = pz; seen = fill(px, pz); wait = 24; scene.add(mesh);
+      if (!mesh) build(); lx = px; lz = pz; seen = fill(px, pz); wait = seen ? 24 : 4; scene.add(mesh);
     },
     dispose() { if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); } },
   };
