@@ -2,6 +2,7 @@
 //   fetched when the player comes within `r` metres and dropped again at r + 80. Positions: OpenStreetMap, WGS84.
 export const SITES = [
   { id: 'starfield-library', lat: 37.51020, lon: 127.06018, r: 330 },
+  { id: 'coex-hall', lat: 37.51140, lon: 127.05965, r: 260 },
   { id: 'coex-plaza', lat: 37.50966, lon: 127.06193, r: 620 },
   { id: 'bongeunsa-yard', lat: 37.51505, lon: 127.05745, r: 330 },
   { id: 'garosu-gil', lat: 37.52090, lon: 127.02290, r: 480 },
