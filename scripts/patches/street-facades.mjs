@@ -640,6 +640,10 @@ function applyCurtainGlass(px,section) {
       float reveal=(.43*slot+.07*wash)*(1.-cut*.33)+.044*base*inner;
       vec3 warm=mix(vec3(1.,.65,.38),vec3(1.,.89,.72),h1);
       gReflect+=warm*(reveal*wall+cl*.17+(.24-.14*nP)*rc.r)*pm*(1.2-.2*nP)*(1.-S(6400.,19600.,d2));
+      // Lobbies stay lit after dark, warmer and stronger than the rooms above them (level by eye).
+      float dusk=S(.5,.95,uNight);
+      cLt=max(cLt,dusk);
+      lt=mix(lt,warm*.85,dusk);
       ib=0.;
     }
   `);
