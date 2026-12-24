@@ -370,6 +370,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
       rec.cells++;
       const y = H(x, z), sl = Mhypot(H(x + 2, z) - H(x - 2, z), H(x, z + 2) - H(x, z - 2)) / 4, steep = Mmin(1, Mmax(0, (sl - SLOPE0) / 0.7));
       if (seoul && (y < 46 || sl < .12)) continue;
+      if (!seoul && cv === 6 && sl < .12) continue; // level cells of this kind are paved squares there: nothing grows on them, no boulders
       const n = noise(x, z), r = hash(x * 0.93 + 5.1, z * 1.07), k = hash(z * 0.61, x * 0.77 + 3.3);
       // 고르기: 바위(기울기) → 덤불(무리) → 풀(무리 사이), 한 점에 하나
       // Boulders lie in groups below old outcrops; more of them on Seoul's granite.
@@ -440,7 +441,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
     litter.receiveShadow = true;
     // nothing grows through the quays of the passenger harbours: their ground counts as water
     let quays = null; import('../harbours/ports.js').then(m => { quays = Object.values(m.PORTS).map(p => [...p.at, p.ship ? 110 : 34]); }).catch(() => { quays = []; });
-    let view;
+    let view; const crownMat = leaves, green = {}; // inside onRebuild `leaves` is the count of fallen leaves
     const api = createStreetProps({
       ...o, geometry: fan(9, false, bare),
       material: leaves,
@@ -460,9 +461,16 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
           api.mesh.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .68);
           tuft.material.color.setRGB(1, 1, 1).lerp(tint, bare ? 0 : .32);
         }
+        // Below the oak belt Jeju's woods stay green all year: evergreen oak, camellia, silvery neolitsea
+        const twigs = bare && !(pz > 43e4 && H(px, pz) < 600);
+        if (bare && twigs === !!green.on) {
+          green.on = !twigs;
+          green.sets ||= [[api.mesh.geometry, sapling.geometry, crownMat.map], [fan(9, false, false), saplingGeo(false), leafMap(false)]];
+          [api.mesh.geometry, sapling.geometry, crownMat.map] = green.sets[+!twigs];
+        }
         view.begin();
         // Pale and thick in winter, half rotted under green trees
-        const age = bare || tint && tint.r > tint.g ? 1 : .62;
+        const age = twigs || tint && tint.r > tint.g ? 1 : .62;
         const strew = (x, z, yaw, big) => {
           if (leaves >= LITTER || (x - px) ** 2 + (z - pz) ** 2 > LITTER_R ** 2) return;
           leaves++;
@@ -478,7 +486,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
           if (it.s[1] < (it.t === 1 ? .7 : it.t ? 0 : .95) && (it.x - px) ** 2 + (it.z - pz) ** 2 > 130 ** 2) return;
           n[it.t]++;
           Q.setFromAxisAngle(UP, it.yaw); if (it.tilt) Q.multiply(Q2.setFromAxisAngle(AX, it.tilt)); if (it.pitch) Q.multiply(Q2.setFromAxisAngle(AZ, it.pitch));
-          view.push(it.t, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)), C.setRGB(...(bare && (it.t === 0 || it.t > 1 && it.t < 4) ? (it.t === 2 ? STRAW : TWIG)[Mfloor(it.yaw * 9) % 4] : it.col)));
+          view.push(it.t, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)), C.setRGB(...(twigs && (it.t === 0 || it.t > 1 && it.t < 4) ? (it.t === 2 ? STRAW : TWIG)[Mfloor(it.yaw * 9) % 4] : it.col)));
           const { x, z } = it;
           if (it.t < 3 && patches < PATCHES && (x-px)**2 + (z-pz)**2 < (it.t === 2 ? 36 : 85)**2) {
             const w = it.s[0] * (it.t === 2 ? .82 : 1.03), d = it.s[2];

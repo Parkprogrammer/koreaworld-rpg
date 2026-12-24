@@ -159,7 +159,7 @@ export function missing(ours, theirs) {
   return { done: !tests.length && !phases.length && !build, tests, phases, build };
 }
 
-function join(base, head, message) {
+function join(base, head, message, waits = false) {
   let tree;
   try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', '-z', base, head).split('\0')[0]; }
   catch (e) {
@@ -169,7 +169,10 @@ function join(base, head, message) {
     catch (error) { console.error(`Could not settle ${head} onto ${base}: ${error.message}`); return null; }
     if (!tree) return null;
   }
-  return git('commit-tree', tree, '-p', base, '-p', head, '-m', message);
+  const said = tidy(base, tree);
+  if (said.clash) console.log(`Two English texts for ${said.clash} with ${head}`);
+  if (said.clash && waits) return null;
+  return git('commit-tree', said.tree, '-p', base, '-p', head, '-m', message);
 }
 
 // Conflicts that need no decision, settled as scripts/merge-main.mjs does: shared lists keep the entries of both sides,
@@ -238,12 +241,46 @@ export function within(commit, base) {
   try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
 }
 
+// Two PRs can each add the same Korean text to the dictionary. Git joins that without a word, on two lines apart, and the tests of the
+// dictionary then fail for the whole group (2026-12-24: PR 1417 with 1424, and 1441). The same line twice is kept once. With two
+// different English texts the second PR waits (`clash`).
+const DICTIONARY = 'public/i18n/en.json';
+export function sayOnce(text) {
+  const seen = new Map(), lines = [];
+  let clash;
+  for (const line of text.split('\n')) {
+    const [, key, value, comma] = /^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")(,?)\s*$/.exec(line) || [];
+    if (key && seen.get(key) === value) {
+      if (!comma) lines.push(lines.pop().replace(/,\s*$/, '')); // the last entry went, so the one before it ends the list
+      continue;
+    }
+    if (key && seen.has(key)) clash ??= JSON.parse(key);
+    if (key) seen.set(key, value);
+    lines.push(line);
+  }
+  return { text: lines.join('\n'), clash };
+}
+// The tree of `tree` with every text once. `clash` names a text with two meanings.
+function tidy(base, tree) {
+  if (!git('diff', '--name-only', base, tree, '--', DICTIONARY)) return { tree };
+  const text = execFileSync('git', ['show', `${tree}:${DICTIONARY}`], options), once = sayOnce(text);
+  if (once.text === text) return { tree, clash: once.clash };
+  const dir = mkdtempSync(join_(tmpdir(), 'koop-words-'));
+  try {
+    const run = (input, ...args) => execFileSync('git', args, { ...options, input, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: join_(dir, 'index') } }).trim();
+    const oid = run(once.text, 'hash-object', '-w', '--stdin');
+    run('', 'read-tree', tree);
+    run('', 'update-index', '--cacheinfo', `100644,${oid},${DICTIONARY}`);
+    return { tree: run('', 'write-tree', '--missing-ok'), clash: once.clash };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 // Merge commits in order, exactly as they will land. A PR that conflicts with an earlier one waits for the next train.
 export function assemble(base, prs) {
   const aboard = [], alone = [], later = [];
   let tip = base;
   for (const pr of prs) {
-    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
+    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`, tip !== base);
     if (next) { tip = next; aboard.push(pr); }
     else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
     else later.push(pr);

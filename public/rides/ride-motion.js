@@ -1,7 +1,8 @@
 // How the rides of Magic Island move: plain functions of the seconds since the start, so everybody sees the same ride at the same time.
 // Heights and seat counts follow the models, which follow photographs. Times, swing angle and turning speeds are ESTIMATES chosen to keep
 // the pull on a rider believable: free fall in the drop tower, a pendulum of the real length in the swing.
-const { sin, cos, min, max, PI, sqrt, abs, atan2 } = Math;
+import { WAY, OPEN as AIR, WET } from './boat-way.js';
+const { sin, cos, min, max, PI, sqrt, abs, atan2, hypot, floor } = Math;
 export const G = 9.81, STAY = 24; // metres per second squared; seconds between two runs for getting on and off
 const ease = k => (k = max(0, min(1, k)), k * k * (3 - 2 * k));
 const ramp = (t, up, end, down) => ease(t / up) * ease((end - t) / down);
@@ -54,11 +55,29 @@ export function pipe(t) {
   return { u: .84 * k * sin(2 * PI * u / 8), turn: w * (u < on ? u * u / on / 2 : u < T - on ? u - on / 2 : T - on - (T - u) ** 2 / on / 2) };
 }
 
-export const LENGTH = { drop: DROP.up + DROP.hold + DROP.fall + BRAKE + 4.5, swing: BEAT * 8, bungee: LEGS.reduce((a, b) => a + b, 0) + .5, chairs: 75, spin: 72 };
+// Water ride: two boats half a round apart on one way (boat-way.js). Between two rows of the table the way is a smooth curve through both speeds.
+const N = WAY.length - 1, ROUND = WAY[N][4], AHEAD = WAY.map((_, i) => { const a = WAY[(i % N + N - 1) % N], b = WAY[(i % N + 1) % N], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hypot(...d); return d.map(v => v / l); });
+const RATE = WAY.map((w, i) => (i && i < N ? [0, 1, 2, 3].map(k => (WAY[i + 1][k] - WAY[i - 1][k]) / (WAY[i + 1][4] - WAY[i - 1][4])) : [0, 0, 0, 0]));
+const out = (t, a, b) => AIR.some(([s, e]) => t > s + a && t < e + b);
+/** Where a boat is: p its place, f where its bow points, lean in radians (left is plus), v in metres a second, open: out of the rock, seen: its riders can be seen from outside, clear: far enough out for a camera behind it */
+export function boat(t) {
+  t = max(0, min(ROUND, t)); let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (WAY[m][4] <= t) a = m; else b = m; }
+  const h = WAY[b][4] - WAY[a][4], k = (t - WAY[a][4]) / h, k2 = k * k, k3 = k2 * k, at = q => WAY[a][q] * (2 * k3 - 3 * k2 + 1) + WAY[b][q] * (3 * k2 - 2 * k3) + h * (RATE[a][q] * (k3 - 2 * k2 + k) + RATE[b][q] * (k3 - k2));
+  const go = q => (WAY[a][q] - WAY[b][q]) * 6 * (k2 - k) / h + RATE[a][q] * (3 * k2 - 4 * k + 1) + RATE[b][q] * (3 * k2 - 2 * k), f = AHEAD[a].map((v, i) => v + (AHEAD[b][i] - v) * k), l = hypot(...f);
+  return { p: [at(0), at(1), at(2)], f: f.map(v => v / l), lean: at(3), v: hypot(go(0), go(1), go(2)), open: out(t, 0, 0), seen: out(t, -.9, .9), clear: out(t, 1.4, -.2) };
+}
+export const wet = WET, BURSTS = 6;
+/** The spray while a boat goes through the pond: burst i of drops that fly freely. null, or p where it left the water, f the way it went, t its age in seconds, k its strength from 0 to 1 */
+export function spray(i, t) {
+  const every = .2, round = every * BURSTS, n = floor((t - WET[0] - i * every) / round), born = WET[0] + i * every + n * round, age = t - born;
+  if (n < 0 || born > WET[1]) return null; const b = boat(born); return { p: b.p, f: b.f, t: age, k: min(1, b.v / 11) };
+}
+
+export const LENGTH = { drop: DROP.up + DROP.hold + DROP.fall + BRAKE + 4.5, swing: BEAT * 8, bungee: LEGS.reduce((a, b) => a + b, 0) + .5, chairs: 75, spin: 72, boat: ROUND, boat2: ROUND };
 const KINDS = Object.keys(LENGTH);
 /** Where a ride is in its day: { on, t } seconds into the run, or { on: false, left } seconds until the next one */
 export function stage(kind, now) {
-  const D = LENGTH[kind], u = (((now + KINDS.indexOf(kind) * 31) % (D + STAY)) + D + STAY) % (D + STAY);
+  const D = LENGTH[kind], u = (((now + (kind === 'boat2' ? KINDS.indexOf('boat') * 31 + (D + STAY) / 2 : KINDS.indexOf(kind) * 31)) % (D + STAY)) + D + STAY) % (D + STAY);
   return u < STAY ? { on: false, t: 0, left: STAY - u } : { on: true, t: u - STAY, left: D + STAY - u };
 }
 /** How far the shoulder bars are up, 0 to 1: they open when a ride has come to rest and close before the next one */
