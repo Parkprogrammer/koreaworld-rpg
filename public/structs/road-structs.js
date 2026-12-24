@@ -519,6 +519,7 @@ export function mk(I, b, h) {
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
+    '834,1598.7,10','916.1,1617.1,8', // Namsan beacon and shelter, drawn by public/sites/namsan-summit.js
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
     '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
   ]);
@@ -528,7 +529,7 @@ export function mk(I, b, h) {
       if(site)pavilion=site;
       return !!site;
     }
-    return (key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+    return (key==='1,3'||key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
       palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
   };
   // Leave room for the near facade's 60 cm landing strip even when the
