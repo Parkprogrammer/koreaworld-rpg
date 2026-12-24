@@ -318,7 +318,7 @@
     {"n":"에이피엠 플레이스","lat":37.565254,"lon":127.008421,"r":6,"wall":"#b3b5b2","roof":"#7f8a7f","accent":"#3f7d86","style":"panel","windows":"grid","floors":12,"detail":[],"area":"real-walls"},
     {"n":"건국대학교병원","lat":37.54072,"lon":127.072079,"r":6,"wall":"#b9b2ab","roof":"#8c8c88","accent":"#5f8f86","style":"stone","windows":"ribbon","floors":13,"detail":[],"area":"real-walls"},
     {"n":"해밀톤호텔","lat":37.534838,"lon":126.993603,"r":6,"wall":"#8a5a45","roof":"#85807a","accent":"#5e3d30","style":"brick","windows":"punched","floors":9,"detail":[],"area":"real-walls"},
-    {"n":"용산구청","lat":37.532525,"lon":126.990475,"r":6,"wall":"#587f8f","roof":"#4c5a66","accent":"#2f4a58","style":"glass","detail":[],"area":"real-walls"},
+    {"n":"용산구청","lat":37.532526,"lon":126.990497,"r":6,"wall":"#587f8f","roof":"#4c5a66","accent":"#2f4a58","style":"glass","detail":[],"area":"real-walls"},
     {"n":"CJ제일제당센터","lat":37.563733,"lon":127.003231,"r":6,"wall":"#97a0a3","roof":"#85888a","accent":"#c6c4bc","style":"glass","floors":20,"detail":[],"area":"real-walls"},
     {"n":"JW 메리어트 동대문","lat":37.570481,"lon":127.008805,"r":6,"wall":"#c4b9a6","roof":"#85827c","accent":"#4b4f52","style":"stone","windows":"grid","detail":[],"area":"real-walls"},
     {

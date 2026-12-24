@@ -28,7 +28,7 @@ const TERRACE=rect(-24.1,-7.6,-4.8,20.8), STAIR=[-4.6,-1];
 export function place(heightAt) {
   const [x,z]=AT, base=fix(GROUND-heightAt(x,z));
   return {
-    id:'palgakdang',name:'어린이대공원 팔각당',english:'Palgakdang Octagonal Hall',gu:'광진구',x,z,h:fix(base+TOP),r:28,
+    id:'palgakdang',near:700,name:'어린이대공원 팔각당',english:'Palgakdang Octagonal Hall',gu:'광진구',x,z,h:fix(base+TOP),r:28,
     levels3:{base},
     tile:'18_3',
     parcels:[{index:32,was:7.8,h:9,tint:[92,94,98],at:[9219.38,1840.42],

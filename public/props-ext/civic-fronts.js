@@ -3,7 +3,8 @@
 //   with side lights between two piers, a header, a canopy, a threshold, a name plate whose letters are too small to read, and on a church a gabled
 //   porch with a small cross. The three bare flagpoles beside a public office get their flags.
 //   Estimates (추정): which wall has the entrance, sizes, colours, flags and their shares. No public data lists them.
-//   Schools beside a mapped yard are left to public/props/school-blocks.js, which gives them an entrance block with a clock.
+//   Schools beside a mapped yard are left to public/props/school-blocks.js, which gives them an entrance block with a clock, and churches
+//   with a whole front of their own to public/props/church-blocks.js.
 //   Buildings with a door slab of civic-props.js get their door and columns from house-walls.js.
 //   Kept clear: walls with a shop front, modelled facades, real signs, street furniture, outdoor units and garden walls.
 //   The frame covers whole window bays, so that no window of the wall is cut in half. The bays come from facade-relief.js.
@@ -50,6 +51,8 @@ export function spots(B, L, mid, most = 2.7) {
   return out.sort((a, b) => a[2] - b[2]);
 }
 
+// Does church-blocks.js draw a front with a porch on this building? r: its list of wall rectangles, seven numbers each.
+export const hasChurchFront = (b, r = globalThis.__churchFronts?.rects || []) => { for (let i = 0; i < r.length; i += 7) if (r[i] > b.x0 - 1 && r[i] < b.x1 + 1 && r[i + 1] > b.z0 - 1 && r[i + 1] < b.z1 + 1) return true; return false; };
 // Boxes [x along, y up from the floor, z out, sx, sy, sz, colour, roll, near only] of an entrance of kind k (4 school, 5 church, 7 public).
 //   half: half width with the piers, top: its height, drop: how far the ground falls off across it, roof: -1 under a glass canopy, else 0
 export function frontBoxes(k, half, top, seed, drop = 0, roof = 0, brick = false) {
@@ -138,6 +141,7 @@ export function createCivicFronts({ THREE }, scene, relief) {
     for (const b of own) {
       if (!isBldg(b) || ![4, 5, 7].includes(b.k) || b.open || b.porch || b.gw || b.glassLobby) continue;
       const P = b.pts, n = P.length >> 1, edges = [];
+      if (b.k === 5 && hasChurchFront(b)) continue;
       if (b.k === 4 && yards.some(y => Math.hypot(y[0] - (b.x0 + b.x1) / 2, y[1] - (b.z0 + b.z1) / 2) < 85)) continue;
       let area = 0, shop = false;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }

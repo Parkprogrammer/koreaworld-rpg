@@ -29,7 +29,7 @@ export function place(heightAt) {
   const lot=[[-7,-32],[7,-32],[7,-9],[-7,-9]].map(p=>plan(...p).map(fix));
   const [px,pz]=plan(0,AXIS).map(fix);
   return {
-    id:'cheondogyo-temple',name:'천도교 중앙대교당',english:'Cheondogyo Central Temple',gu:'종로구',
+    id:'cheondogyo-temple',near:700,name:'천도교 중앙대교당',english:'Cheondogyo Central Temple',gu:'종로구',
     x,z,h:rel(base+34.9),r:48,
     levels3:{ground:rel(base)},
     front:[[-11.18,-7.2],[11.18,-7.2],[11.18,0],[-11.18,0]].map(at),

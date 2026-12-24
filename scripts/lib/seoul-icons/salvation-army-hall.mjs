@@ -23,7 +23,7 @@ const EAVE=9.2, RIDGE=16.1, LOW=8.4, TOP=11.65, PORCH=26.1, FLOOR=.95;
 export function place(heightAt) {
   const [x,z]=P(M,12.5), g=heightAt(x,z), lot=(...a)=>rect(...a).map(p=>p.map(fix)).reverse(), tint=[118,90,82];
   return {
-    id:'salvation-army-hall',name:'구세군중앙회관',english:'Salvation Army Central Hall',gu:'중구',x,z,h:fix(41.8+RIDGE+.6-g),r:27,
+    id:'salvation-army-hall',near:700,name:'구세군중앙회관',english:'Salvation Army Central Hall',gu:'중구',x,z,h:fix(41.8+RIDGE+.6-g),r:27,
     base:fix(41.8-g),
     tile:'-1_-1',
     // A false peak of the elevation grid under the right wing.

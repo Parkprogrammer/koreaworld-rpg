@@ -1,11 +1,13 @@
 // Office towers of Seoul that stood as low-poly boxes. LS Yongsan Tower was one block of 122 m over its whole lot, without its steps.
+// Hana Bank head office wore the mirror image of the hotel opposite as a band of upright fins.
 // node scripts/gen-office-towers.mjs --write | --check
 import { gzipSync } from 'node:zlib';
 import { heightAt } from './bake-props.mjs';
-import { installSlab, pruneSigns } from './lib/slab-site.mjs';
+import { hideParcels, installSlab, pruneSigns } from './lib/slab-site.mjs';
 import { ROOF, skSeorin } from './lib/sk-seorin.mjs';
 import { TOWERS, castleGold } from './lib/castle-gold.mjs';
 import { LOW, TOP, sigmaTower } from './lib/sigma-tower.mjs';
+import { TOP as HANA, hanaTower } from './lib/hana-tower.mjs';
 import { PARTS, levelOf, lsYongsan } from './lib/ls-yongsan.mjs';
 
 const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
@@ -66,4 +68,18 @@ const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.l
   const far=(a,d,w,D,h,turn,color)=>{const [cx,cz]=at(a,d);return [cx,-6,cz,w,h+6,D,.399+turn,color];};
   installSlab(site,asset,coll,[far(26,8.3,52,12.6,site.h,0,0x7f8483),far(47,21,19,16,TOP,.76,0xa08a80),far(4,20,16,13,TOP,0,0xa08a80),far(28,5,57,14,LOW,0,0x85817a)],[2,2,2,0]);
 }
-for(const tile of ['-2_8','0_-1','21_11'])pruneSigns(tile);
+{
+  const x=345,z=9,dem=heightAt(x,z), lot=q=>q.map(([a,b])=>[a+x,b+z]);
+  const site={
+    id:'hana-bank-hq',name:'하나은행 본점',english:'Hana Bank HQ',gu:'중구',x,z,dem,h:108.1,r:36,
+    tile:'0_0',oldLabel:'하나은행',pins:[{x,z,h:110,name:'하나은행 본점',previous:'하나은행',english:'Hana Bank HQ'}],
+    parcels:[{index:189,was:110,h:6,tint:[112,136,156],at:[348.1,9.485],key:'0e076612cdbdb29626d849b1d0779d183415ade45ca575544fbbcec8280a55b4',pts:lot([[-18,-18],[12,-18],[12,11],[-18,11]])}],
+  };
+  const {asset,coll}=await hanaTower(site);
+  report(site.name,asset);
+  // The house, the deeper part beside the crossing, and the raised frame over the corner.
+  installSlab(site,asset,coll,[[-3.4,-6,-3.3,40.6,HANA+6,40,0,0x7088a0],[10,HANA-6,5,17,16,24,0,0x8498a8]],[2,2]);
+  // A two storey shop house on the open corner. The photographs show paving and planting there.
+  hideParcels(site.tile,[{index:191,key:'e9608f0bd4b44a90a879b16d832a22bd3860cbe25a03306e4cff91cba583c010'}],false);
+}
+for(const tile of ['-2_8','0_-1','0_0','21_11'])pruneSigns(tile);

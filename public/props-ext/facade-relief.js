@@ -10,6 +10,8 @@
 //   Drawing: one instance per window, two instanced meshes (full parts close by, fewer parts further away).
 //   The idea of cutting openings and shading the reveals follows the open bikenyc facade code. Everything here is written anew
 //   for this game's window grid.
+//   The flat ground floors of workshops get their bays from workshop-fronts.js, drawn by the same two meshes.
+import { WORK, WORKS, collector, isBay as isWorkBay, workBays } from './workshop-fronts.js';
 export const CELL = 32, STRIDE = 24, FACE = 22;
 // Storeys with real windows. The shader cuts the same ones (fl<12. in the wall shader).
 export const STOREYS = 12;
@@ -103,7 +105,7 @@ const isBay = (d, v0, v1, col, i) => Math.abs(d - 2) < .01 && Math.abs(v0 - .06)
 // unless their storeys differ in height (the row above a shop front, src/chunk-worker.js).
 //   face: x0 z0 x1 z1 y0 y1 u0 u1 v0 v1 D0 D1 (at y0) nx nz, colour at y0, colour at y1, seed, top of the roof edge above (or 0)
 export function* wallFaces(pack, det, step = 4000) {
-  const { pos, uv, col, detail, norm, idx } = pack, out = [], rails = yield* parapets(det, step), bays = [], D = v => detail ? detail[v] : 1e4;
+  const { pos, uv, col, detail, norm, idx } = pack, out = [], works = collector(), rails = yield* parapets(det, step), bays = [], D = v => detail ? detail[v] : 1e4;
   let last = null;
   for (let i = 0, n = 0; i + 5 < idx.length;) {
     if (++n % step === 0) yield;
@@ -130,6 +132,8 @@ export function* wallFaces(pack, det, step = 4000) {
       bays.push(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], u0, u1, nx, nz, y1 - Math.min(u0, u1) > 3.2 ? .8 : 0);
       continue;
     }
+    if (detail && isWorkBay(col[A * 3], col[A * 3 + 2], u0, u1, detail[A])) { works.bay(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], y0, y1, nx, nz); continue; }
+    works.wall(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], y0, y1, col[E * 3], col[E * 3 + 1], col[E * 3 + 2]);
     if (last && u1 === u0 && Math.abs(last[5] - y0) < .001 && last[0] === pos[A * 3] && last[1] === pos[A * 3 + 2] && last[2] === pos[B * 3] && last[3] === pos[B * 3 + 2]) {
       last[21] = Math.max(y1, rails((last[0] + last[2]) / 2, (last[1] + last[3]) / 2, y1));
       continue;
@@ -152,6 +156,7 @@ export function* wallFaces(pack, det, step = 4000) {
   const F = new Float32Array(out.length * FACE);
   out.forEach((f, i) => F.set(f, i * FACE));
   F.bays = new Float32Array(bays); // parking openings, BAY numbers each, for bay-guards.js
+  F.works = works.done();
   return F;
 }
 
@@ -316,8 +321,7 @@ vec2 d=min(p-r.xy,r.zw-p);
 return vec2(jIn(d.x,a.x)*jIn(d.y,a.y),jIn(d.x-b.x,a.x)*jIn(d.y-b.y,a.y));
 }
 void jLay(inout vec4 c,vec2 s,vec3 tone){c=mix(c,vec4(tone,1.),s.x-s.y);}`;
-const FRAMES = `
-if(abs(vJoin.w)>.5){
+const FRAMES = '\n' + WORKS + `if(abs(vJoin.w)>.5){
 float jT=mod(abs(vJoin.w),8.);
 vec3 tone=jT<1.5?vec3(.7,.69,.66):jT<2.5?vec3(.36,.37,.38):jT<3.5?vec3(.105,.068,.045):vec3(.05,.053,.058);
 vec4 c=vec4(tone,1.);
@@ -359,7 +363,7 @@ vec2 o=min(p,q-p);
 float gap=min(o.x,o.y)-F;
 if(tr)gap=min(gap,abs(p.y-yT)-h);
 if(!slide){if(vJoin.x>=0.)gap=min(gap,abs(p.x-vJoin.x*q.x)-h);if(vJoin.y>=0.)gap=min(gap,abs(p.x-vJoin.y*q.x)-h);}
-float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=(1.-solid)*(1.-jIn(gap-.007,w));
+float w=max(a.x,a.y),solid=1.-jIn(gap,w),groove=max(0.,1.-solid-jIn(gap-.007,w)); // its share of the pixel, else thin broken black lines from afar
 c.rgb=mix(c.rgb,tone*.22,groove);c.a=max(c.a,groove*.9);
 c=mix(c,vec4(tone*mix(1.,.6,smoothstep(q.y-.12,q.y,p.y)),1.),solid);
 dim*=1.-.45*smoothstep(q.y-.22,q.y-F,p.y);
@@ -373,10 +377,10 @@ wQb=wQt=stMix=0.;stRough=.5;wallSlope=vec2(0.);sillProfile=vec3(0.);
 }
 `;
 // In full sun the wall round an opening throws light into it. Without that a reveal turned from the sun is black beside a bright wall.
-// 8 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
+// 11 percent of the sun on the wall is an estimate. Whether a neighbour shades the wall is not asked.
 const BOUNCE = `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
-if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.xyz,0.)).xyz,directionalLights[0].direction))*.08*diffuseColor.rgb;
+if(vPane.w<-.5)reflectedLight.indirectDiffuse+=directionalLights[0].color*max(0.,dot((viewMatrix*vec4(vPane.xyz,0.)).xyz,directionalLights[0].direction))*.11*diffuseColor.rgb;
 #endif`;
 const SHAPE = '\n#define position rPos\n#define normal rNor\n', LOOK = '#define uv rUv\n#define color rCol\n#define surfaceDetail rDet\n';
 const main = (src, code) => src.replace(/void main\(\)\s*\{/, m => HEAD + '\n' + m + code);
@@ -465,7 +469,16 @@ export function createFacadeRelief({ THREE }, scene) {
     for (const t of tiles.values()) for (const o of t.by?.get(ck(c.x, c.z)) || []) {
       const F = t.F, first = n;
       faceWindows(F, o, c.x * CELL, c.z * CELL, (...w) => { w.length = STRIDE; for (const v of w) data.push(v); n++; });
-      if (n > first) runs.push(first, n, F[o + 12], F[o + 13], F[o] * F[o + 12] + F[o + 1] * F[o + 13]);
+      if (n > first) runs.push(first, n, F[o + 12], F[o + 13], F[o] * F[o + 12] + F[o + 1] * F[o + 13], 0);
+      yield;
+    }
+    // The bays of workshops. They lie in front of the flat wall, so nothing is cut for them.
+    const H = G()?.heightAt;
+    if (H) for (const t of tiles.values()) for (let W = t.F?.works, o = 0; o < W?.length; o += WORK) {
+      const first = n;
+      if (Math.max(W[o], W[o + 2]) < c.x * CELL || Math.min(W[o], W[o + 2]) > (c.x + 1) * CELL || Math.max(W[o + 1], W[o + 3]) < c.z * CELL || Math.min(W[o + 1], W[o + 3]) > (c.z + 1) * CELL) continue;
+      workBays(W, o, c.x * CELL, c.z * CELL, CELL, H, (...w) => { for (const v of w) data.push(v); n++; });
+      if (n > first) runs.push(first, n, W[o + 7], W[o + 8], W[o] * W[o + 7] + W[o + 1] * W[o + 8], 1); // no bars and rails: the short form will do
       yield;
     }
     c.data = new Float32Array(data); c.runs = runs; c.n = n; c.fresh = true; dirty = true;
@@ -477,19 +490,20 @@ export function createFacadeRelief({ THREE }, scene) {
     // nearest cells first, windows facing away left out. MARGIN covers the camera's own movement until the next pass.
     const list = [...cells.values()].filter(c => c.fresh && c.n >= 0).sort((a, b) => a.d - b.d), fill = [0, 0];
     for (const c of list) {
-      const s = c.d < NEAR && fill[0] + c.n <= MAX_NEAR ? 0 : 1, set = sets[s];
-      let n = fill[s];
-      if (n + c.n > set.max) { drop(c, mask); c.held = false; continue; }
-      for (let i = 0; i < c.runs.length; i += 5) {
-        const a = c.runs[i], b = c.runs[i + 1];
+      const near = c.d < NEAR && fill[0] + c.n <= MAX_NEAR ? 0 : 1;
+      if (fill[1] + c.n > MAX_FAR) { drop(c, mask); c.held = false; continue; }
+      for (let i = 0; i < c.runs.length; i += 6) {
+        const a = c.runs[i], b = c.runs[i + 1], s = c.runs[i + 5] || near, set = sets[s];
+        let n = fill[s];
         if (px * c.runs[i + 2] + pz * c.runs[i + 3] < c.runs[i + 4] - 10) continue;
         for (let j = a; j < b; j++, n++) {
           const o = j * STRIDE;
           for (let k = 0; k < 6; k++) { const A = set.at[k].array, p = n * 4, q = o + k * 4; A[p] = c.data[q]; A[p + 1] = c.data[q + 1]; A[p + 2] = c.data[q + 2]; A[p + 3] = c.data[q + 3]; }
           set.at[0].array[n * 4] -= ox; set.at[0].array[n * 4 + 1] -= oz;
         }
+        fill[s] = n;
       }
-      fill[s] = n; c.held = true;
+      c.held = true;
     }
     sets.forEach((set, i) => {
       set.g.instanceCount = fill[i];
@@ -501,7 +515,7 @@ export function createFacadeRelief({ THREE }, scene) {
 
   function tick(budget = 2) {
     const g = G(), st = g?.streamer, R = st?.relief;
-    if (!R || dead || globalThis.__koopRush) return;
+    if (!R || dead) return;
     const low = !(Q.get('relief') >= 1) && (Q.get('lowspec') === '1' || g.mobile?.lowSpecActive || g.env?.quality === 'low');
     if (low) {
       for (const c of cells.values()) drop(c, R.mask);
@@ -512,6 +526,7 @@ export function createFacadeRelief({ THREE }, scene) {
       if (!sets) for (const e of R.tiles.values()) if (e.walls) drain(R, e);
       return;
     }
+    if (globalThis.__koopRush) return;
     if (!sets) build(R.wall);
     const range = reach(g.env?.quality, Q.get('relief')), keep = range + MARGIN;
     if (range !== lastRange) { lastRange = range; plan = dirty = true; }

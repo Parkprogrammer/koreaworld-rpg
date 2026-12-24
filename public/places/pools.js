@@ -11,6 +11,8 @@ export const POOLS = {
   'bongeunsa-yard': { at: [6930, 5690], far: 170, list: [[6904, 5672, 15, .62], [6909, 5688, 11, .42], [7046, 5752, 13, .42, .5, 6]] },
   // strings of bulbs over the square
   'hongdae-play': { bright: true, at: [-4830, 1586], far: 130, list: [[-4841, 1580, 13, .5], [-4827, 1589, 13, .42], [-4811.5, 1595.4, 10, .42]] },
+  // the two lamps of the yard below the mosque (LAMPS in itaewon-yard.js)
+  'itaewon-hill': { bright: true, lift: .075, at: [1706, 3609], far: 110, list: [[1704.8, 3602.2, 12.5, .52], [1717, 3618.2, 12.5, .5]] },
   // the knee-high lamps, handed over by the place itself
   'forest-park': { at: [-4789, 634], far: 420, list: [] },
 };
