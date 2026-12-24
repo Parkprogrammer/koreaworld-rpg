@@ -12,7 +12,15 @@ const read = async (f, as) => {
   if (!r.ok) throw Error(f + ' ' + r.status);
   return as === 'json' ? r.json() : void await r.arrayBuffer(); // read to the end, or the cache keeps nothing
 };
-const all = list => Promise.allSettled(list.map(f => /\.js$/.test(f) ? import(at(f)) : read(f)));
+// A module with everything it imports, as files only. Running it here could be too early: many need what the bundle hands over first.
+const seen = new Set();
+async function code(url) {
+  if (seen.has(url)) return;
+  seen.add(url);
+  const text = await (await fetch(import.meta.resolve(url), low)).text();
+  await Promise.allSettled([...text.matchAll(/(?:from|import)\s*["'`](\.[^"'`]+)["'`]/g)].map(m => code(new URL(m[1], url).href)));
+}
+const all = list => Promise.allSettled(list.map(f => /\.js$/.test(f) ? code(at(f)) : read(f)));
 
 const TOWN = ['office-m', 'office-f', 'youth-m', 'youth-f', 'senior-m', 'senior-f', 'worker', 'child-boy', 'child-girl'].map(n => `models/citizens/kr-${n}.glb`);
 

@@ -18,12 +18,14 @@ const src = fs.readFileSync('public/app-ext/first-files.js', 'utf8');
 for (const [, f] of src.matchAll(/'((?:data|avatar|avatar-assets|people|npc|models)\/[\w./-]+\.\w+)'/g))
   if (!f.endsWith('traffic-core.fmb')) assert.ok(fs.existsSync('public/' + f), 'missing file ' + f);
 
-// Only the files are looked at here; the modules need the page.
-const m = await import('data:text/javascript,' + encodeURIComponent(src.replaceAll('import(at(f))', 'Promise.resolve()')));
+const m = await import('data:text/javascript,' + encodeURIComponent(src.replaceAll('import.meta.resolve(url)', 'url')));
 const t0 = performance.now();
 void m.start();
 assert.equal(await Promise.race([m.when('body', 9e3).then(() => 'body'), m.when('cars', 9e3).then(() => 'cars')]), 'body');
 assert.ok(asked.some(([f]) => f === 'avatar-assets/manifest.json') && asked.some(([f]) => /avatar-assets\/parts\/\w-suit-head/.test(f)), 'the first look comes with its parts');
+assert.ok(['avatar/avatar.js', 'avatar/avatar-style.js', 'npc/npc.js', 'npc/core.js', 'people/player.js', 'people/people.js'].every(f => asked.some(([a]) => a === f)), 'modules come with their imports');
+assert.equal(new Set(asked.map(([f]) => f)).size, asked.length, 'nothing twice');
+assert.deepEqual([...src.matchAll(/\bimport\(at\('([^']+)/g)].map(m => m[1]).filter(f => /__koopLib|__game/.test(fs.readFileSync('public/' + f, 'utf8'))), [], 'only modules that need nothing run early');
 assert.ok(asked.every(([, p]) => p === 'low'), 'the city goes first');
 assert.ok(!asked.some(([f]) => f.endsWith('motion.bin')), 'people packs wait for the cars');
 await m.when('cars', 40);
