@@ -238,7 +238,7 @@ const PAGE = (fixedOnly = false) => {
     for (const h of D.querySelectorAll('.world-head')) {
       if (!on(h)) continue;
       const win = name(h.closest('[id]') || h), R = e => e.getBoundingClientRect(), rr = q => [q.left, q.top, q.right, q.bottom].map(Math.round);
-      const txt = [...h.querySelectorAll('.wh-here, .map-here, strong')].filter(e => on(e) && e.textContent.trim());
+      const txt = [...h.querySelectorAll('.wh-here, .map-here, strong, details')].filter(e => on(e) && e.textContent.trim()); // details: 퀘스트의 진행 상황 (가로 폰에서 아이콘 위에 겹쳤다)
       const ctl = [...new Set([...h.querySelectorAll('button, kbd, details'), ...(h.closest('.world') || h).querySelectorAll('.lf-x, #ni-close, .qclose, #sw-x, .ui-x, .map-x')])].filter(on); // 메뉴의 닫기는 머리 밖에 따로 있다
       for (const a of txt) for (const c of ctl) {
         if (c.contains(a) || a.contains(c)) continue;
@@ -266,7 +266,8 @@ const PAGE = (fixedOnly = false) => {
       else if (!W.__uo.notes.has(k)) W.__uo.notes.set(k, { ...o, t, tag: W.__uo.tag });
     }
     for (const o of clipped(bs)) { const k = o.k + ' ' + o.txt; if (!W.__uo.cut.has(k)) W.__uo.cut.set(k, { ...o, t, tag: W.__uo.tag }); }
-    for (const o of heads()) { const k = 'head ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
+    // 창 머리는 창이 다 열린 뒤 checkHeads가 잴 때만 (여는 동안의 한 프레임은 세지 않는다)
+    if (W.__uo.headNow) for (const o of heads()) { const k = 'head ' + o.a + ' x ' + o.b; if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     return bs.map(({ el, ...b }) => b);
   };
   if (!fixedOnly) W.__uo.iv = setInterval(W.__uo.scan, 1000);
@@ -917,7 +918,7 @@ async function checkHeads(p, sample) {
     if (!ok) { console.log('[heads] ' + tag + ' did not open as a full window'); await shut(x); await p.waitForTimeout(600); continue; }
     // 장소판 글을 길게 두고 창 틀 속성을 바꿔 머리 장소 글을 다시 채우게 한다 (screens.js fillHere)
     await p.evaluate(([s, t]) => { const w = document.getElementById('where'); if (w) w.textContent = t; const box = document.querySelector(s).closest('dialog,[id]'); box.classList.toggle('uo-here'); box.classList.toggle('uo-here'); }, [sel, LONG_HERE]);
-    await p.waitForTimeout(300); await sample('head-' + tag);
+    await p.waitForTimeout(300); await p.evaluate(() => { window.__uo.headNow = 1; }); await sample('head-' + tag); await p.evaluate(() => { window.__uo.headNow = 0; });
     await shut(x);
     await p.waitForFunction(s => !document.querySelector(s + ' .world-head')?.checkVisibility({ visibilityProperty: true, opacityProperty: true }), sel, { timeout: 15000 }).catch(() => console.log('[heads] ' + tag + ' did not close'));
     await p.waitForTimeout(600);

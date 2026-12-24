@@ -1275,6 +1275,43 @@
 - 방에 실제로 들어갔다 나오는 경우는 node 시험(시계를 바꿔)으로만 봤다. 이 환경은 방 서버가 막혀 있다.
 - `pc:source:check -- --trace`는 7aacecec0에서도 같은 곳(replay 7320 !== 10700)에서 실패해 `pc:impact` 비교 기록이 만들어지지 않는다. `test:clients`는 고치기 전에 통과.
 
+## 28차: 큰 창 머리의 장소 글, 집 밖에서 쌓이던 집밥, 서울 밖에서 새던 한글
+
+### 약점 (claude/project-thread-puupf4 15009edf41, SwiftShader, 영어 화면)
+- 큰 지도, Quests, Search 창 머리의 지금 장소 글(.wh-here)이 제목 옆에 붙어 가운데 아이콘 줄 위에 겹쳐 그려졌다. 성남 수진1동에서 데스크톱 큰 지도는 My life, Friends, Quests, Search 아이콘 4개, 가로 폰은 3개를 덮었고, 큰 지도에는 같은 장소 글이 두 번(#map-here) 있었다. 배경 없는 글이라 `ui:overlap`이 잡지 못했다.
+- 시계를 누르면 몸이 집에서 9.5 km(성남 일터 앞), 327 km(부산역) 떨어져 있어도 요약에 집밥, 아침 씻기, 가족과 아침 이야기, '집에서 쉬기'가 쌓이고 배고픔이 100이 되었다. 화면은 '일정 멈춤, 집에서 327 km'라고 하면서 요약은 집에서 지낸 하루라고 했다.
+- 서울 밖에서만 영어 화면에 한글이 샜다. 장소 글이 'Sujin 1-dong, Sujeong-gu, Seongnam-si, Gyeonggi (수진1동 수정구 성남시 경기)'처럼 한국어로는 거꾸로인 괄호를 달고 두 배 길었고, 폰 날씨 줄 뒤 '(평년 추정)'은 옮겨지지 않았다. 목격담 소식은 'Choryang2Dong (동)'으로 장소판의 'Choryang 2-dong'과 달랐다. 폰 운전 줄은 'Choryang 2-dong (초...'로 괄호가 열린 채 잘렸다.
+- 작은 것: 세로 폰 운전 중 접힌 '오늘의 소원'이 속도판 위 13 px를 덮음, 검색과 홈 위젯 이름의 쉼표 뒤 빈칸 없음('Gwanghwamun,Gyeongbokgung Palace'), 퀘스트 'Seoul Mobeomtaek-si', 'City bus (시내버스 노선 승무)', 대전 은행동이 'Bank-dong'.
+
+### 고친 것
+- 창 머리(`public/ui/screens.js` header, `screens.css`): 제목과 지금 장소를 한 묶음으로 두고 장소 글은 제목 아래 작은 한 줄 하나. 너비는 아이콘 줄 왼쪽 끝 10 px 앞까지(퀘스트의 진행 상황 몫은 뺌), 넘치면 괄호부터 빼고 말줄임, 전체 글은 title. 큰 지도의 #map-here는 없애 창마다 장소 글은 하나. 퀘스트의 'Progress' 펼치기는 Esc 앞 오른쪽 끝으로 옮겼다 (가로 폰 844x340에서 My life 아이콘을 덮던 것). 창 크기가 바뀌면 다시 맞춘다. 장소는 늘 보인다 (사용자 규칙).
+- `scripts/ui-overlap-check.mjs`: 큰 창 여섯(My life, Friends, Quests, Search, 메뉴, 큰 지도)을 열고 긴 서울 밖 장소 글을 넣어 머리 줄을 잰다. 제목, 장소 글 상자와 머리의 button, kbd, details(메뉴 닫기 포함)가 2 px 넘게 겹치면, 아이콘 가운데를 다른 것이 덮으면, 한 창에 장소 글이 둘이면 실패.
+- 시간 넘기기(`public/npc/skip-away.js`, `npc-ui.js`): 넘기는 동안 몸은 그 자리에 있으므로, 집 80 m 밖이면 집에서만 하는 칸(집에서 쉬기와 잠, 집밥), 끼니때 집밥, 아침 씻기와 가족 이야기, 침대 잠을 하지 않은 것으로 둔다. 밖에서 사 먹는 칸(외식, 카페, 장보기)과 일은 그대로. 요약에 한 줄: '🧳 집에 가지 못해 집 일과 N개를 못 했어요', 밤을 넘겼으면 '🌙 집에 가지 못하고 밖에서 밤을 보냈어요 (집 일과 N개 못 함)'. 생활권(40 km) 밖도 같은 한 줄. 집에서 넘기면 예전 그대로 쌓인다. 넘기는 동안 집으로 가는 길은 풀지 않는다 (단순화). `tests/skip-away.mjs` (가짜 시계, 시민 125명, test:oss).
+- 서울 밖 이름(`public/i18n/i18n.js`): 번호 동('초량2동', '중1동')은 이름으로 읽어 'Choryang 2-dong'. 행정동, 읍, 면 줄기는 사전 낱말로 옮기지 않는다('은행동' Eunhaeng-dong, '토성면' Toseong-myeon, 전에는 Bank-dong, Saturn-myeon). 시각이나 그림 글자가 앞에 붙은 장소 줄도 같은 규칙. 그래서 전국 3,128개 동 장소 글이 서울처럼 괄호 없이 영어만 (전에는 791개가 괄호 한국어). 쉼표 뒤 빈칸.
+- 폰 날씨 줄(`public/phone/phone.js`): 장소 글과 '(평년 추정)'을 따로 옮겨 '(seasonal estimate)'. 목격담 소식(`public/god/sighting.js`)의 동은 같은 규칙으로 장소판과 같은 글자.
+- 폰 운전, 비행 줄(`src/main.js`, `src/mobile-touch.css`): 좁으면 구 줄 끝을 먼저 줄이고 동은 지킨다. 잘리면 괄호부터 빼서 괄호가 열린 채 남지 않는다.
+- 작은 것: 세로 폰 운전 중 접힌 소원을 속도판 위로(`public/ui/side-dock.js`), 'Seoul deluxe taxi', 'City bus route driving'.
+
+### 잰 값
+| 항목 | 고치기 전 (15009edf41) | 고친 뒤 |
+|---|---:|---:|
+| 수진1동 큰 지도 머리: 장소 글과 아이콘 겹침 쌍 (비평 `__wh`, 데스크톱 / 세로 폰 / 가로 폰) | 5 / 0 / 4 | 0 / 0 / 0 |
+| 같은 곳 Quests 머리 | 2 / 0 / 1 | 0 / 0 / 0 |
+| 큰 지도 한 창의 장소 글 수 | 2 | 1 |
+| `ui:overlap` 머리 검사 (desk, sland, land, sport, port, 창 5 ~ 6개씩) | 검사 없음 | 0건 (전체 0건, PASS) |
+| 9.5 km 밖에서 시계 누르기 (데스크톱, 08:22 > 10:22) 요약의 집밥 | 'Breakfast ... 1 home meal(s)', 배고픔 30 > 67 | 집밥 0, 배고픔 30 > 0 |
+| 같은 곳 밤 넘기기 (18:41 > 07:23, 18:07 > 07:19) | 'Dinner, Home, resting, Breakfast, Morning chat with family ... 2 home meal(s)', 배고픔 30 > 83 | 'Time away from home ... 🌙 Spent the night away from home (4 home routine(s) missed)', 집밥 0, 욕구 모두 0 |
+| 집(4 m)에서 같은 넘기기 | | 'Dinner, Commuting, Home, resting, Breakfast, Morning wash, Morning chat with family ... 2 home meal(s)', 배고픔 47 > 92 |
+| 전국 3,128개 동 장소 글 가운데 괄호 한국어 | 791 | 0 |
+| 폰 날씨 줄 (수진1동) | '... (수진1동 수정구 성남시 경기) (평년 추정)' | '... Gyeonggi (seasonal estimate)' |
+| 목격담 소식 (초량2동) | 'Choryang2Dong (동)' | 'Choryang 2-dong' (장소판과 같음) |
+| JS gzip 합 (perf-budget) | 447.9 KB | 448.0 KB |
+
+### 남은 것
+- 넘기는 동안 몸은 움직이지 않는다. 밖에서 밤을 보내면 욕구가 모두 0까지 떨어지는데, 실제라면 집으로 가거나 어딘가에서 쉬었을 것이다. 넘기기에서 집으로 가는 길을 시간으로 푸는 것은 다음 일이다.
+- 검색 창은 목록 첫 줄을 미리 볼 때만 큰 창이 되어 `ui:overlap`의 머리 검사가 이 환경에서는 검색 창을 열지 못한 화면이 있다 (그 화면은 건너뛰고 알린다).
+- 비평의 나머지 작은 것(경복궁 전각 안 도착, Nearby activities 패널이 Follow를 덮음, 소개 카드의 지금 할 일, 부산 퀴즈 보기, 지도 이름 'Teukbyeolsirip', 검색 'KTX Gyeongbuseon (🚄 KTX 경부선)', 운전 중 제한 속도 표지가 속도 눈금 위)는 그대로다.
+
 ## 20차 추가 기록: 멀티플레이 택시는 실제로 타고 간다
 
 ### 약점. 시계는 현실인데 택시는 순간이동

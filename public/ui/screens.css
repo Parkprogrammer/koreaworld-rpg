@@ -150,12 +150,14 @@ html body.explore #life-win.world nav button:before, #life-win.world .lf-need sp
 /* Job selection */
 html body.explore #quest-modal .qpanel.world { display: flex; flex-direction: column; }
 #quest-modal .world .qhdr { position: absolute; padding: 16px; top: 100%; left: 0; background: #0a1628fa; border-radius: 10px; max-width: min(350px,85vw); }
-#quest-modal .world .job-stats { position: relative; margin-left: 22px; }
+/* 28차: 진행 상황은 머리 오른쪽(Esc 앞)에. 제목 묶음 뒤에 두면 가로 폰에서 아이콘 줄(My life) 위에 겹쳤다. 펼친 표는 머리 오른쪽에 붙는다 */
+#quest-modal .world .job-stats { position: static; margin-left: auto; }
+html body #quest-modal .world .world-head kbd { margin-left: 12px; }
+#quest-modal .world .job-stats .qhdr { left: auto; right: 0; }
 #quest-modal .world .job-stats summary { display: flex; align-items: center; color: var(--soft); min-height: 44px; gap: 6px; font-size: 13px; }
 #quest-modal .world .job-stats summary:after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 #quest-modal .world .job-stats .qhdr { width: min(340px,60vw); box-sizing: border-box; }
 @media(max-width: 980px) {
-  #quest-modal .world .job-stats { position: static; margin-left: 12px; }
   #quest-modal .world .job-stats .qhdr { max-height: 180px; overflow: auto; }
 }
 #quest-modal .world #quest-title { display: none; }
