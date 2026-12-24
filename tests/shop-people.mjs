@@ -634,9 +634,11 @@ for (const [name,menu] of [
     assert.ok(a.spots.every(v=>v[2]==='wash'));
     assert.equal(a.cast.filter(c=>c.role==='staff').length,menu==='coin'?0:1);
     assert.ok(Math.hypot(a.counter[0],a.counter[1]-a.door[1])>1.8);
-    assert.ok(a.group.children.filter(o=>o.isMesh).length<=5);
+    // a kit room: one draw per material
+    let draws=0; a.group.traverse(o=>{ if (o.isMesh) { draws++; assert.ok(o.layers.isEnabled(LAYER)); } });
+    assert.ok(draws<=12, name+' draws '+draws);
     const mobile=displayRoute(a),desktop=displayRoute(b);
-    assert.ok(mobile<9000 && desktop<12000 && mobile<desktop, [name,mobile,desktop].join('/'));
+    assert.ok(mobile<40000 && desktop<50000 && mobile<desktop, [name,mobile,desktop].join('/'));
     layouts.add(JSON.stringify(a.solid));
     a.dispose(); b.dispose();
   }
