@@ -158,10 +158,27 @@ function street(site,manifest,updates) {
   // A retained skyline box can predate a sub-metre footprint correction.
   // Match only the recorded box. A newer, centred box needs review too.
   const [sx,sz]=site.skylineCenter??[cx,cz];
-  // Match the 60 cm tolerance in hlod-add-tall, but only for a unique box.
-  assert.ok(Math.hypot(sx-cx,sz-cz)<.6);
+  // A fitted skyline centre recorded in the map can deliberately differ
+  // from the mean of an irregular ring. Check its measured box as well as
+  // its exact parcel key. The default match remains within 60 cm.
   const proxies=blocks.filter(t=>Math.hypot(t.cx-sx,t.cz-sz)<.01);
-  if(site.skylineCenter){
+  if(site.skylineBounds){
+    const id=tx+','+tz+'#'+index;
+    assert.deepEqual(manifest.hlod.centres?.[id],[sx,sz],'review surveyed skyline centre');
+    assert.ok(site.skylineCenter && !site.noHlod && proxies.length===1);
+    const [box]=proxies;
+    assert.equal(box.yaw,0);
+    assert.deepEqual([box.w,box.d].map(v=>+v.toFixed(2)),site.skylineBounds);
+    for(let axis=0;axis<2;axis++){
+      const row=b.pts.filter((_,i)=>i%2===axis);
+      const lo=Math.min(...row),hi=Math.max(...row);
+      assert.ok(Math.abs((lo+hi)/2-[sx,sz][axis])<.055);
+      assert.ok(Math.abs((hi-lo)-site.skylineBounds[axis])<.105);
+    }
+    assert.deepEqual(blocks.filter(t=>Math.hypot(t.cx-sx,t.cz-sz)<.6 ||
+      Math.hypot(t.cx-cx,t.cz-cz)<.6),proxies,'ambiguous surveyed skyline box');
+  }else assert.ok(Math.hypot(sx-cx,sz-cz)<.6);
+  if(site.skylineCenter && !site.skylineBounds){
     const nearby=blocks.filter(t=>Math.hypot(t.cx-cx,t.cz-cz)<.6);
     assert.deepEqual(nearby,proxies,'ambiguous skyline footprint');
     assert.ok(!nearby.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
