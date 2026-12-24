@@ -3,7 +3,7 @@
 // corners must be filled up to the street, or both read as pale patches.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
+import { decodeChunk, decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 
@@ -59,3 +59,20 @@ for(const s of [-1,1]) {
   assert.ok(up>along*.9,'corner reaches as far up the street ('+up.toFixed(1)+' m) as along the road ('+along.toFixed(1)+' m)');
 }
 console.log('street-mouth-tone: ok');
+// The zebra of a side street reaches out to the rounded kerb. Where houses stand right at the street it has no pavement
+// and no kerb there, so the bars stay on the carriageway and do not run up to the doors.
+{
+  const model=decodeChunk(ab('chunks/'+manifest.chunks['0,0'].file)).buildings[0];
+  const house=(x0,x1)=>({...model,pts:[X+x0,Z+14.4,X+x1,Z+14.4,X+x1,Z+110,X+x0,Z+110]});
+  const reach=async buildings=>{
+    const roads=[{c:1,w:20,flags:0,pts:[X-120,Z,X,Z,X+120,Z]},{c:4,w:6,flags:0,pts:[X,Z,X,Z+60,X,Z+120]}];
+    await self.onmessage({data:{type:'build',key:'t',lod:'near',buffer:encodeChunk(tx,tz,buildings,roads),nbBufs:[],demBuf:null}});
+    assert.equal(msg.type,'built',msg.message);
+    // beyond the zebras of the main road
+    const bars=shape(msg.road).filter(p=>p.code===2 && p.z>16 && p.z<30 && Math.abs(p.x)<9);
+    assert.ok(bars.length);
+    return Math.max(...bars.map(p=>Math.abs(p.x)));
+  };
+  assert.ok(await reach([])>3.5,'bars run to the rounded kerb');
+  assert.ok(await reach([house(-20,-3.6),house(3.6,20)])<3.01,'no bars in front of the doors');
+}
