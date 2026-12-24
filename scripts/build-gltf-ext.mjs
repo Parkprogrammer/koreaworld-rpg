@@ -10,10 +10,13 @@ if (!m) throw new Error('GLTFLoader imports changed: update scripts/build-gltf-e
 // Model files are large, and a buffer that is no longer needed waits for the next big clean up of the page: 170 MB while a phone starts.
 // So the loader hands packed pictures over without a copy and lets go of the file and its body at once.
 const free = "if ( buffer.byteLength && buffer.transfer ) buffer.transfer( 0 );"; // empties the buffer now, older browsers wait for the clean up
+// A loading step may keep the parser for as long as the model stands (picture-release.js does). Its caches then held every number of the
+// file, also after the shapes had moved to the graphics card and out of the page (geometry-rest.js): 17 MB at Gangnam.
+const let_go = `\t\t\t\tparser.cache.removeAll();\n\t\t\t\tparser.nodeCache = {};\n\t\t\t\tparser.primitiveCache = {};\n`;
 const edits = [
   // several requests for one file share its bytes, and all of them have read it when the microtask runs
   ["\t\t\ttry {\n\n\t\t\t\tscope.parse( data, resourcePath,", `\t\t\tif ( data instanceof ArrayBuffer && ! Cache.enabled ) queueMicrotask( () => { const buffer = data; ${free} } );\n\n\t\t\ttry {\n\n\t\t\t\tscope.parse( data, resourcePath,`],
-  ["\t\t\t\tonLoad( result );\n\n\t\t\t} );\n\n\t\t} ).catch( onError );", `\t\t\t\tonLoad( result );\n\n\t\t\t\tconst packed = extensions[ EXTENSIONS.KHR_BINARY_GLTF ], buffer = packed && packed.body;\n\t\t\t\tif ( buffer ) { packed.body = null; ${free} }\n\n\t\t\t} );\n\n\t\t} ).catch( onError );`],
+  ["\t\t\t\tonLoad( result );\n\n\t\t\t} );\n\n\t\t} ).catch( onError );", `\t\t\t\tonLoad( result );\n\n\t\t\t\tconst packed = extensions[ EXTENSIONS.KHR_BINARY_GLTF ], buffer = packed && packed.body;\n\t\t\t\tif ( buffer ) { packed.body = null; ${free} }\n${let_go}\n\t\t\t} );\n\n\t\t} ).catch( onError );`],
   ["sourceURI = parser.getDependency( 'bufferView', sourceDef.bufferView )", "sourceURI = parser.viewBytes( sourceDef.bufferView )"],
   ["\t/**\n\t * Specification: https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#accessors\n", `\t// The bytes of a buffer view for reading right away: no copy, and gone once the model is loaded.
 \tviewBytes( bufferViewIndex ) {
