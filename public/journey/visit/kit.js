@@ -35,7 +35,7 @@ export function createKit({ G, toast, toXZ, reward, saved, save }) {
     /** Keeps the player on the spot until the function answers false. focusY as for a bench */
     hold(f) { const seat = dt => { if (st.mode !== 'walk' || f(dt) === false) { if (st.seat === seat) st.seat = null; return false; } const p = G.getPerson?.(); if (p) { p.position.copy(P); p.position.y -= st.sink || 0; p.rotation.set(0, st.yaw, 0); } return true; }; seat.visit = true; st.seat = seat; return () => { if (st.seat === seat) st.seat = null; }; },
     /** The picture is taken from elsewhere for a while: f(camera, target, dt) moves both */
-    view(f) { if (st.airView) return () => {}; const v = { apply: f, act: () => false, next() {}, step() {}, dispose() {} }; st.airView = v; return () => { if (st.airView === v) st.airView = null; }; },
+    view(f) { if (st.airView) return () => {}; const v = { model: null, apply: f, act: () => false, next() {}, step() {}, dispose() {} }; st.airView = v; return () => { if (st.airView === v) st.airView = null; }; },
     turn(yaw, dt, rate = 6) { st.yaw += atan2(sin(yaw - st.yaw), cos(yaw - st.yaw)) * min(1, dt * rate); },
     async person(p, o = {}) {
       const N = typeof G.npc === 'function' ? G.npc() : G.npc, list = N?.citizens || [], used = new Set([...people].map(a => a.npc?.uuid)); let n = null;

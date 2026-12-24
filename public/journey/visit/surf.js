@@ -19,8 +19,11 @@ export function createSurf(kit, site) {
   const waist = () => sinkAt(d), wading = () => shore && d > 0 && d < WADE.out + 1;
 
   function start() {
-    wave = waveOf(n++); t = 0; was = null; const { nx, nz } = shore, sx = -nz, sz = nx; line = [];
-    for (let s = -HALF; s <= HALF; s += STEP) { const x = P.x + sx * s, z = P.z + sz * s, e = edge(x, z, nx, nz, 24); line.push(e == null ? null : { x: x + nx * e, z: z + nz * e, late: .35 * sin(s * .13 + n) + .15 * sin(s * .41 + n * 2), k: min(1, (HALF - abs(s)) / 9) }); }
+    wave = waveOf(n++); t = 0; was = null; const { nx, nz } = shore, sx = -nz, sz = nx; line = []; let es = []; for (let s = -HALF; s <= HALF; s += STEP) es.push(edge(P.x + sx * s, P.z + sz * s, nx, nz, 24));
+    // a wall or a step in the shore ends the wave, small kinks of the map edge are rounded off
+    { const mid = es.length >> 1; for (const w of [1, -1]) for (let i = mid + w, off = es[mid] == null; i >= 0 && i < es.length; i += w) { if (es[i] == null || es[i - w] == null || abs(es[i] - es[i - w]) > 3.2) off = true; if (off) es[i] = null; } } for (let k = 0; k < 3; k++) es = es.map((e, i) => { const a = es[i - 1], b = es[i + 1]; return e == null || a == null || b == null ? e : e * .5 + (a + b) * .25; });
+    const fade = i => { let k = 1; for (let j = 1; j < 4; j++) if (es[i - j] == null || es[i + j] == null) k = min(k, (j - .6) / 3.4); return k; };
+    for (let s = -HALF, i = 0; s <= HALF; s += STEP, i++) { const x = P.x + sx * s, z = P.z + sz * s, e = es[i]; line.push(e == null ? null : { x: x + nx * e, z: z + nz * e, late: .35 * sin(s * .13 + n) + .15 * sin(s * .41 + n * 2), k: min(1, (HALF - abs(s)) / 9) * fade(i) }); }
     wave.nx = nx; wave.nz = nz; draw(crestAt(0));
   }
   function draw(c) {
@@ -32,8 +35,8 @@ export function createSurf(kit, site) {
     mesh.visible = c != null; if (c == null) return; const p = mesh.geometry.attributes.position, q = mesh.geometry.attributes.color, grow = min(1, (WAVE.from - c) / 6), die = c < 1.2 ? max(.05, (c + 1.6) / 2.8) : 1, h = wave.h * grow * die, o = mesh.position; o.set(P.x, 0, P.z);
     for (let i = 0; i < cols; i++) { const L = line[i]; for (let j = 0; j < rows; j++) {
       const k = i * rows + j, r = ROW[j]; if (!L) { const v = line.find(Boolean); p.setXYZ(k, (v?.x ?? P.x) - o.x, -50, (v?.z ?? P.z) - o.z); q.setXYZW(k, 1, 1, 1, 0); continue; }
-      const f = c + L.late - r[0] * (.7 + .5 * (1 - die)), x = L.x - wave.nx * f, z = L.z - wave.nz * f, y = G.heightAt(x, z), ripple = .8 + .2 * sin(i * 1.9 + j * 2.3 + n), foam = r[2] * (j === 2 ? .55 + .45 * min(1, (WAVE.from - c) / 11) : 1);
-      p.setXYZ(k, x - o.x, y + .03 + h * r[1] * ripple * L.k, z - o.z); const w = j < 2 ? .45 : j === 2 ? .8 : 1; q.setXYZW(k, .10 + .84 * w, .27 + .69 * w, .33 + .64 * w, min(1, foam * L.k * grow * (.55 + .45 * die) * ripple));
+      const f = c + L.late - r[0] * (.7 + .5 * (1 - die)), x = L.x - wave.nx * f, z = L.z - wave.nz * f, y = G.heightAt(x, z), ripple = .72 + .17 * sin(i * 1.9 + j * 2.3 + n) + .11 * sin(i * 3.7 - j * 1.1 + n * 2), foam = r[2] * (j === 2 ? .55 + .45 * min(1, (WAVE.from - c) / 11) : 1);
+      p.setXYZ(k, x - o.x, y + .03 + h * r[1] * (.7 + .3 * ripple) * L.k, z - o.z); const w = (j < 2 ? .3 : j === 2 ? .62 : j === 3 ? .9 : .78) * (.75 + .35 * ripple); q.setXYZW(k, .10 + .84 * w, .27 + .69 * w, .33 + .64 * w, min(1, foam * L.k * grow * (.55 + .45 * die) * ripple));
     } }
     p.needsUpdate = q.needsUpdate = true; mesh.geometry.computeVertexNormals(); const N = mesh.geometry.attributes.normal; for (let i = 0; i < N.count; i++) { const s = N.getY(i) < 0 ? -1 : 1, X = N.getX(i) * s, Y = N.getY(i) * s + 1.6, Zz = N.getZ(i) * s, l = hypot(X, Y, Zz); N.setXYZ(i, X / l, Y / l, Zz / l); }          // light goes through a wave: no side of it is dark
   }
