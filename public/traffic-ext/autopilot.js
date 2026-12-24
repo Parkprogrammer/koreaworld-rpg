@@ -13,6 +13,7 @@
 // 수치(편안한 가속 1.6 m/s², 감속 2.2 m/s², 횡가속 2.4 m/s², 차간 시간 1.3초)는 도심 운전 연구에서 흔한 범위로 고른 추정값이다.
 import { dayType } from '../lib/shop-hours.js';
 import { wetSpeed, bridgeSpeed } from './regional.js';
+import { humpsOf, humpAhead, HUMP_SPEED, HUMP_SPEED_BIG } from './humps.js';
 
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
@@ -1068,6 +1069,15 @@ export function createAutopilot(X) {
       const ax = rx[k - 1] - rx[k - 2], az = rz[k - 1] - rz[k - 2], bx = rx[k] - rx[k - 1], bz = rz[k] - rz[k - 1], la = hypot(ax, az) || 1, lb = hypot(bx, bz) || 1;
       const kap = acos(max(-1, min(1, (ax * bx + az * bz) / (la * lb)))) / ((la + lb) * 0.5);
       if (kap > 1e-3) cap((k - 1) * STEP - hl * 0.5, max(3.5, sqrt(A_LAT / kap)));
+    }
+    // 과속방지턱: 앞바퀴가 닿기 전에 줄이고 뒷바퀴가 넘을 때까지 그대로 간다
+    if (X.scene) {
+      const rows = humpsOf(X.scene).near(c.pos.x, c.pos.z), d = rows.length ? humpAhead(rows, rx, rz, ns, STEP, c.pos, len * .3) : null;
+      if (d != null) {
+        const vc = len > 6 ? HUMP_SPEED_BIG : HUMP_SPEED, need = (vc * vc - spd * spd) / (2 * max(1, d - 1));
+        cap(d, vc);
+        if (need < -1.5) turnA = min(turnA, max(-3.5, need)); // 희망 속도만 낮추면 늦게 따라와 35 km/h로 넘었다
+      }
     }
     // --- 정지 대상(IDM 가상 앞차): [앞 범퍼에서 거리, 그 대상 속도, 최소 간격]
     const stops = [];

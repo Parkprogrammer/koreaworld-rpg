@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
-import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce } from '../scripts/merge-train.mjs';
+import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce, reserve, clashes } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -291,6 +291,17 @@ try {
   assert.equal(git('rev-parse', t.tip + '~2'), base, 'main only moves forward');
   assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
+
+  // A younger PR waits for an older one that it would send back, but not when it is urgent, joins beside it, or the older one stands still.
+  assert.deepEqual([clashes(base, p1, p3), clashes(base, p1, p2), clashes(base, p4, p1), clashes(base, p1, p3)], [true, false, false, true]);
+  {
+    const pr = (p, ...names) => ({ ...p, labels: names.map(name => ({ name })) }), clash = (a, b) => clashes(base, a, b), now = 1e9;
+    const held = (list, waits, age = 60e3) => [...reserve(list, waits.map(w => ({ pr: w, since: now - age })), clash, now)];
+    assert.deepEqual(held([pr(p2), pr(p3)], [p1]), [[3, 1]]);
+    assert.deepEqual(held([pr(p3, 'urgent')], [p1]), []);
+    assert.deepEqual(held([pr(p1)], [p3]), [], 'the older one does not wait');
+    assert.deepEqual(held([pr(p3)], [p1], 50 * 60e3), []);
+  }
 
   // Shared lists keep the entries of both PRs. A made group that both changed stays as the earlier one has it, whole.
   const list = entries => JSON.stringify({ version: 1, meta: entries }).replace('"Z"', '-0'), meta = 'public/data/landmarks-meta.json';
