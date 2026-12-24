@@ -8,7 +8,8 @@ float wB=vColor.b-max(vColor.r,vColor.g),w0=S(.004,.078,wB),tW=w0*mix(S(.94,.99,
 vec3 nG=mix(vec3(.048,.056,.028),vec3(.072,.13,.04),clamp(tMc*.82+tMs*.48,0.,1.));\
 nG=mix(nG,vec3(.112,.152,.07),S(.36,.76,tMc*.64+tMs*.36+tLw*.34));\
 nG=mix(nG,vec3(.118,.088,.046),S(.6,.86,tMs)*(1.-tLw*.7)*.52)*(.78+.42*tMi);\
-float tFm=tG*(1.-S(.38,.44,vColor.g)),tCn=.5,tCf=1.-S(.5,1.6,length(fwidth(vTrL.xz*.19)));\
+// Woods floor: dark green ground, but not farmland, whose red is about twice its blue.
+float tFm=tG*(1.-S(.38,.44,vColor.g))*(1.-S(1.5,1.8,vColor.r/max(vColor.b,.001))),tCn=.5,tCf=1.-S(.5,1.6,length(fwidth(vTrL.xz*.19)));\
 // Grass and its clumps count only near a green, on wet or snowy ground and at the highest level.
 bool grassy=tG>0.||abs(tGq)<.23;
 if(grassy||uWet>0.||uSnow>0.||uTrace>1.5)tCn=trN(r03(vTrL.xz,.19,1024.))*.55+trN(r03(vTrL.xz,.53,1024.)+3.7)*.3+trN(r03(vTrL.xz,1.6,1024.)+9.1)*.15;
@@ -30,7 +31,7 @@ if(uTrace>1.5 && abs(tGq)<.23 && tGs>.1){
   float verge=1.-S(.012,.17,abs(d));
   tG=mix(tG,S(-.084,.084,d),tGs);
   tU=(1.-tG)*(1.-w0)*(1.-tFd);
-  tFm=tG*(1.-S(.38,.44,vColor.g));
+  tFm=tG*(1.-S(.38,.44,vColor.g))*(1.-S(1.5,1.8,vColor.r/max(vColor.b,.001)));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.108,.072)*(.55+.82*fleck),verge*.85*tGs);
   nG=mix(nG,vec3(.14,.11,.048)*(.62+.81*sand),verge*.82*tGs);
 }
@@ -155,7 +156,7 @@ if(aged>.5){
 }
 if(ballast>.001){
   float grit=1.-S(.01,.06,uFw),bank=(trN(r03(vTrL.xz,5.,1024.))-.5)*(1.-S(.06,.25,uFw)),lump=trN(r03(vTrL.xz,23.,1024.))-.5,chip=trH(floor(r03(vTrL.xz,41.,1024.)+lump))-.5;
-  vec3 bed=mix(vec3(.17,.158,.14),vec3(.125,.108,.088),S(.35,.7,tMs))*(.88+.24*tMi);
+  vec3 bed=mix(vec3(.122,.108,.094),vec3(.09,.076,.062),S(.35,.7,tMs))*(.88+.24*tMi);
   tB=mix(tB,bed*(1.+grit*(.7*chip+.9*lump)+.5*bank),ballast);
 }
 float paving=uStreetGrain*uF*(1.-tAs)*(1.-ballast)*(1.-aged);

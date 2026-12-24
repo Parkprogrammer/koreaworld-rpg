@@ -28,7 +28,7 @@
 3. 기능 검사가 실패하면 [짧은 작업](merge-train-blame.yml)이 실패한 검사만 다시 돌리며 PR을 반씩 나눠 원인 PR을 모두 찾습니다. 다른 이유로 실패하면 반으로 나눠 다시 검사합니다. 원인 PR만 라벨이 떨어지고 이유가 댓글로 달립니다. 나머지는 계속 갑니다. `main`만으로도 실패하는 검사는 누구 탓도 하지 않습니다. 모두 자리를 지키고, 고치는 PR이 타면 함께 다시 검사합니다.
 4. 검사하는 동안 다른 병합이 `main`에 들어왔으면, 통과한 묶음은 그대로 두고 새 변경과 겹치는 검사만 새 `main`에서 다시 돌립니다. 겹치지 않으면 바로 들어갑니다.
 
-한 번에 두 묶음까지만 검사해 러너를 남겨 둡니다. 먼저 탄 PR과 같은 줄을 고친 PR은 다음 열차를 기다립니다. 포크에서 온 PR은 라벨을 붙인 뒤 새 커밋이 올라오면 내립니다. `.github/`를 바꾸는 PR은 태우지 않습니다. `node scripts/merge-train.mjs list`는 기다리는 PR을, `node scripts/merge-train.mjs remove PR번호`는 내리기입니다. 검사 중에 내리면 1분 안에 그 검사를 멈추고 나머지끼리 다시 시작합니다. 쓰기 권한이 있는 작업은 `main`의 스크립트만 실행하고 PR 코드는 읽기 권한만 있는 검사에서 실행합니다.
+한 번에 두 묶음까지만 검사해 러너를 남겨 둡니다. 두 묶음은 서로 기다리지 않습니다. 앞 묶음이 도는 동안 세 개 이상이 준비되면 앞 묶음 위에 이어 붙여 바로 검사합니다. 앞 묶음이 실패하면 뒤 묶음의 결과는 버리고 다시 합치며, 누구 탓도 하지 않습니다. 먼저 탄 PR과 같은 줄을 고친 PR은 다음 열차를 기다립니다. 포크에서 온 PR은 라벨을 붙인 뒤 새 커밋이 올라오면 내립니다. `.github/`를 바꾸는 PR은 태우지 않습니다. `node scripts/merge-train.mjs list`는 기다리는 PR을, `node scripts/merge-train.mjs remove PR번호`는 내리기입니다. 검사 중에 내리면 1분 안에 그 검사를 멈추고 나머지끼리 다시 시작합니다. 쓰기 권한이 있는 작업은 `main`의 스크립트만 실행하고 PR 코드는 읽기 권한만 있는 검사에서 실행합니다.
 
 ### main이 움직였을 때
 
@@ -99,7 +99,7 @@ Join with `node scripts/merge-train.mjs add PR_NUMBER` (or the label `ready to m
 3. If feature tests fail, a [short job](merge-train-blame.yml) reruns only those tests and halves the group until every PR that breaks them is named. For any other failure the group is halved and checked again. Only a PR that breaks something loses its label and gets a comment with the reason. The rest go on. A test that already fails on `main` is held against nobody. Everyone keeps their place, and the group is checked again once a PR that repairs `main` joins.
 4. If something else was merged into `main` meanwhile, the group that passed stays together and repeats only the checks that see both sides, on the new `main`. If none do, it lands at once.
 
-At most two groups are checked at once to leave runners free. A PR that edits the same lines as an earlier one waits for the next train. A PR from a fork leaves when new commits arrive after the label. PRs that change `.github/` do not board. `node scripts/merge-train.mjs list` shows who is waiting and `node scripts/merge-train.mjs remove PR_NUMBER` leaves. If one leaves during a check, that check stops within a minute and the others start again. The job that can write runs scripts from `main` only. Code from PRs runs in the checks, which can only read.
+At most two groups are checked at once to leave runners free. They do not wait for each other. When three or more PRs become ready while a group is checked, they are joined onto that group and checked at once. If the group ahead fails, the result behind it is thrown away, blamed on nobody, and those PRs are joined again. A PR that edits the same lines as an earlier one waits for the next train. A PR from a fork leaves when new commits arrive after the label. PRs that change `.github/` do not board. `node scripts/merge-train.mjs list` shows who is waiting and `node scripts/merge-train.mjs remove PR_NUMBER` leaves. If one leaves during a check, that check stops within a minute and the others start again. The job that can write runs scripts from `main` only. Code from PRs runs in the checks, which can only read.
 
 ### When main moves
 
