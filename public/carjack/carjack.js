@@ -202,7 +202,11 @@ export function createCarjack(g) {
     const tree = !n && pn === 'chunk-streamer', metro = pn === 'seoul-metro-network';
     const pole = !n && !pn && o.material?.type === 'MeshLambertMaterial';
     if (!tree && !metro && !pole) return 0;
-    const g = o.geometry; g.computeBoundingBox?.(); const b = g.boundingBox;
+    // Several street instances can share the same shape after its vertices have left RAM.
+    // Use an existing local box only while the position buffer is still the original.
+    const g = o.geometry;
+    if (!g.boundingBox || g.attributes?.position?.version) g.computeBoundingBox?.();
+    const b = g.boundingBox;
     if (!b) return 0;
     if (tree && b.min.y < 0 && b.max.y < 0.9 && b.max.x < 0.36 && b.max.x - b.min.x < 0.7) return 3; // 가로수 줄기
     if (metro && b.max.x - b.min.x > 3.5 && b.max.z - b.min.z > 5 && b.min.y < 0) return 4; // 출입구 캐노피
@@ -366,7 +370,7 @@ export function createCarjack(g) {
   // 운전자(순찰차면 근무복 경찰관)는 빼앗기 안내가 뜬 차에 대해 미리 받아 둔다(warmDriver). 처음 받는 아바타가 늦으면
   //   끌어내는 순간 빈 좌석에서 아무도 나오지 않았다(순찰차 탈취). 받는 동안은 손잡이를 당기며 잠깐 기다린다(stepJack reach).
   const driverId = ag => 'driver-' + ag.model + '-' + ag.slot + '-' + ag.edge?.id;
-  const uniformOf = ag => ag.police ? '#283e60' : ag.isBus ? '#597996' : null;
+  const uniformOf = ag => ag.kind === 'swat' ? '#17181b' : ag.police ? '#283e60' : ag.isBus ? '#597996' : null;
   let pre = null;
   function warmDriver(ag) {
     if (pre && pre.ag === ag && pre.id === driverId(ag)) return;
@@ -622,7 +626,7 @@ export function createCarjack(g) {
     const color = new THREE.Color();
     if (im.instanceColor) im.getColorAt(i, color);
     m.setColorAt(0, color);
-    skin = { m, base: ag.model, prints: ag.police ? prints?.dress(m) : null, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
+    skin = { m, base: ag.model, prints: ag.police && ag.kind !== 'swat' ? prints?.dress(m) : null, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
       x: C.pos.x, z: C.pos.z, phase: ag.wp || 0, flash: 0, signal: im.sigA?.[i] };
     cover(hid);
     F.root.add(m);
@@ -650,7 +654,7 @@ export function createCarjack(g) {
     }
     const brake = st.mode === 'drive' && C.speed > .5 && (keys.has('KeyS') || keys.has('ArrowDown') || st.touchDrive?.brake);
     const steer = Math.round(30 * clamp(C.steer || 0, -.5, .5));
-    const siren = F.currentId === 'police_ev' ? F.sirenOn : em;
+    const siren = F.currentId === 'police_ev' || F.currentId === 'swat' ? F.sirenOn : em;
     if (siren) skin.flash = (skin.flash + lastDt * 7) % 2;
     const lights = siren ? (skin.flash < 1 ? 8 : 16) : 0;
     const signal = jack?.swapped && skin.signal != null ? skin.signal :
@@ -1418,7 +1422,7 @@ export function createCarjack(g) {
       o.position.set(m[4] + m[7] * along + m[8] * across, m[5], m[6] + m[8] * along - m[7] * across);
       o.rotation.y = atan2(P.x - o.position.x, P.z - o.position.z);
       officer = { ag, o, origin:o.position.clone(), pose:{}, speed:0 };
-      loadCitizen(officer, 'patrol-' + ag.slot, '#283e60');
+      loadCitizen(officer, (ag.kind === 'swat' ? 'swat-' : 'patrol-') + ag.slot, ag.kind === 'swat' ? '#17181b' : '#283e60');
     }
     const n = officer, o = n.o;
     if (!n.d) return;
@@ -1571,7 +1575,7 @@ export function createCarjack(g) {
   };
   function stepEm(dt) {
     const id = fl()?.currentId, on = st.mode === 'drive' && (id === 'ambulance' || id === 'firetruck') && !C.raceMode;
-    emLights(dt, !!em);
+    emLights(dt, !!em || id === 'swat' && fl().sirenOn);
     if (!on) { if (em) emEnd(em.kind === 'amb' && em.onboard ? '🚑 환자를 두고 내려 이송이 취소됐습니다' : em ? '🚒 출동이 취소됐습니다' : ''); return; }
     if (em && em.kind !== (id === 'ambulance' ? 'amb' : 'fire')) emEnd();
     const spd = abs(C.speed);
@@ -1695,7 +1699,7 @@ export function createCarjack(g) {
         if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? T.takeParked : T.take); // 터치: 키 글자 없이
       }
       // 길거리 순찰차 무늬: 순찰차 교통 배치를 찾아 둔다(교통을 다시 만들면 새로 찾음)
-      if ((copT -= dt) <= 0 || copR && !copR.parent) { copT = 2; copR = agents().find(x => x.police && x.im?.rIM)?.im.rIM || null; }
+      if ((copT -= dt) <= 0 || copR && !copR.parent) { copT = 2; copR = agents().find(x => x.police && x.kind !== 'swat' && x.im?.rIM)?.im.rIM || null; }
       prints?.street(copR);
       guardNaN(); stepSkin(); stepFp(lastDt); stepRider(); st.bikePose?.(g.getPerson());
       stepTaxi(lastDt); stepEm(lastDt); stepWanted();

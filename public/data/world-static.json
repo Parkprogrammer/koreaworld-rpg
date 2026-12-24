@@ -114166,7 +114166,17 @@
     "incheon-airport-t2": 7,
     "incheon-football-stadium": 16.1,
     "suwon-museum-of-art": 56.8,
-    "incheon-airport-transport-center": 7
+    "incheon-airport-transport-center": 7,
+    "prosecution-main-office": 43.4,
+    "seoul-central-prosecution": 40.7,
+    "woori-bank-head-office": 48.96,
+    "mapo-gu-office": 15.35,
+    "dobong-gu-office": 29.44,
+    "ewha-mokdong-hospital": 11.68,
+    "seoul-eastern-court": 16.15,
+    "seoul-eastern-prosecution": 18.03,
+    "o2-tower": 19.77,
+    "one-centinel": 17.59
   },
   "jumpSpots": [
     [
@@ -115215,6 +115225,24 @@
         "steer": 0.44,
         "icon": "🚒",
         "desc": "사다리를 실은 소방차, 불난 곳에 물을 뿌린다"
+      }
+    ],
+    [
+      "swat",
+      "경찰특공대 장갑차",
+      6.1,
+      2.4,
+      3.2,
+      2,
+      8.6,
+      "bus",
+      {
+        "maxSpeed": 31,
+        "boostSpeed": 38,
+        "accel": 7,
+        "steer": 0.46,
+        "icon": "🛡️",
+        "desc": "수배 4단계부터 출동하는 경찰특공대의 검은 장갑차"
       }
     ],
     [
