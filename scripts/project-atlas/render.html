@@ -15,6 +15,8 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'state-tower-namsan':[0.62,0.37,-1],
+ 'hana-securities-yeouido':[1,0.43,-0.61],
  'four-seasons-seoul':[-0.71,0.62,1],
  'samil-building':[0.54,0.36,1],
  'jamsil-sds-west':[-0.86,0.42,-1],
@@ -188,6 +190,8 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'state-tower-namsan':{chunk:'0_1',x:430,z:700,parts:[[325,411.8,684,107,9.613,-0.922]]},
+ 'hana-securities-yeouido':{chunk:'-10_9',x:-4955,z:4862,parts:[[39,-4944.8,4827,110.6,6.088,-3.748]]},
  'four-seasons-seoul':{chunk:'-1_-1',x:-231,z:-462,parts:[[176,-206.1,-447.7,101,10.749,-1.911]]},
  'samil-building':{chunk:'1_-1',x:806,z:-244,parts:[[32,827.6,-246,110.8,5.688,-3.19]]},
  'jamsil-sds-west':{chunk:'21_11',x:10807,z:5573,parts:[[6,10771,5565.5,129.7,6.505,-1.016]]},

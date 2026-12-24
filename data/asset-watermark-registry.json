@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3031,
-  "layer2Assets": 2926,
+  "totalAssets": 3033,
+  "layer2Assets": 2928,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75072,6 +75072,64 @@
       "matchRate": 0.864207,
       "zScore": 26.8131,
       "tris": 10302,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/state-tower-namsan.glb",
+      "watermarkId": "models/heroes/state-tower-namsan.glb",
+      "sha256": "06f7c88aafac7643a4da764e08267776bafd46c1cda3bdf3fcfd786a9f533253",
+      "bytes": 356632,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1442,
+      "matchedBits": 1378,
+      "matchRate": 0.955617,
+      "zScore": 34.6029,
+      "tris": 8052,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hana-securities-yeouido.glb",
+      "watermarkId": "models/heroes/hana-securities-yeouido.glb",
+      "sha256": "ea1ca9971b26b4c33f4aa77d57cc9257c881f66115cfdc909f6141bb4fab2fe3",
+      "bytes": 352348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1205,
+      "matchedBits": 1144,
+      "matchRate": 0.949378,
+      "zScore": 31.1986,
+      "tris": 8652,
       "quantTransforms": [
         {
           "s": [
