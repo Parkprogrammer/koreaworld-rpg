@@ -244,7 +244,7 @@ const shared = new Map(Object.entries({
   'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline', 'project-atlas', 'han-reflections'],
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections', 'tower-driveways'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas'],
-  'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
+  'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
   'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
@@ -362,6 +362,7 @@ const owners = [
   [/^public\/app-ext\/(?:beach-ground|korea-stream)\.js$/, ['beach-ground']],
   [/^src\/landmarks\/(?:groves|index)\.js$/, ['grove-ground']],
   [/^public\/campus\/|gen-kaist-(?:rooms|campus)|^src\/(?:walking|hall)\.js$|kaist-(?:rooms|campus)/, ['kaist-rooms']],
+  [/^public\/campus\/yard|gen-kaist-yard|kaist-yard|^src\/walking\.js$|campus-draw/, ['kaist-yard']],
   [/^(?:public\/(?:app-ext\/(?:campus-ground|korea-stream)\.js|data\/campus-ground-)|src\/landmarks\/groves\.js|tools\/pc\/(?:tile|world\/terrain)\.mjs)/, ['pc-campus']],
   [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
   // Whatever can put more draws, triangles or graphics memory into the street at Gangnam.
