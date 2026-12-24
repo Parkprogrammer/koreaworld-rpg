@@ -603,6 +603,15 @@ export function createStreetClutter({ THREE }, scene) {
     }
     return false;
   };
+  // Is anything placed within 0.89 m (the 3 by 3 cells hold all of it)
+  const near08 = (used, x, z) => {
+    const i0 = Math.floor(x / UC), j0 = Math.floor(z / UC);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = used.get(ukey(i, j));
+      if (l) for (let n = 0; n < l.length; n += 3) if ((l[n] - x) ** 2 + (l[n + 1] - z) ** 2 < .8) return true;
+    }
+    return false;
+  };
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
@@ -715,7 +724,7 @@ export function createStreetClutter({ THREE }, scene) {
     const near = [];
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) for (const s of chunkShops(tx, tz) || []) if (s[3] <= 5 && Math.abs(s[0] - px) < HOME + 30 && Math.abs(s[1] - pz) < HOME + 30) near.push(s);
     if (!homes.place({ coll, px, pz, h, dayNo: Math.floor((Date.now() + 9 * 36e5) / 864e5), gu: guOf(px, pz), low: RR === R_LOW, shops: near, segs: g.streamer.roadSegsAround?.(px, pz, HOME + 30, 6) || [], end: Math.max(t0 + 4, performance.now() + 1),
-      taken: (x, z) => used.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < .8),
+      taken: (x, z) => near08(used, x, z),
       put(part, tint, x, y, z, yaw, s) {
         if (n >= MAX) return;
         o3.position.set(x, y - .005, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw, 0); o3.scale.set(s, s, s);
