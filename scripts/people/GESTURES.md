@@ -104,6 +104,7 @@ A place says what is being done and `player.js` picks the movement. Today's avat
 | home | `st.seat.doing` is the running activity; `HOME` in `player-moves.js` maps its key. `st.seat.indoors` puts slippers on |
 | shop seat | `st.seat.doing = { do: 'eat' }` for as long as the meal lasts |
 | a street driver getting in and out | `keepDoing(n, 'car_seat', { arg: { k } })`, k 1 on the seat, 0 standing |
+| a scooter rider getting off and on | `saddle` with `arg.k` 1 seated, 0 beside it, `arg.x, z` where the scooter is, `arg.s` which side |
 | car doors, being knocked down | `st.seat.doing = { do, arg: { k }, upright, still, off, lie }` |
 | at the wheel | `st.doing = { do: 'drive', sit }` |
 
