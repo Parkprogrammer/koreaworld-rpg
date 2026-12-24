@@ -15,6 +15,7 @@ import { createOcclusion, occlusionContext } from './light/ambient-occlusion.js'
 import { createContact } from './light/contact.js';
 import { createReflections, surfaceOutput } from './light/reflections.js';
 import { Temporal } from './light/temporal.js';
+import { createCityScans } from './light/city-scans.js';
 import { createExposure } from './light/exposure.js';
 import { createSunHaze } from './light/sun-haze.js';
 import { createFinish } from './light/grade.js';
@@ -136,6 +137,7 @@ export function createPicture(renderer) {
   let ticked = 0;
   const tick = now => { if (failed) return; pacer.tick(now - ticked); ticked = now; requestAnimationFrame(tick); };
   if (pacer.tick && !pinnedTier) requestAnimationFrame(tick);
+  let scans = null;
   let name = '', tier = null, scale = 1, last = 0, frames = 0, busy = false, sun = null, cascades = null, failed = false, renew = 0, spare = true, limit = Infinity;
   // Storage buffers in the vertex stage need WebGPU. The WebGL 2 backend keeps the rain and snow of the game.
   const weather = webgpu ? createWeather(renderer) : null;
@@ -150,6 +152,7 @@ export function createPicture(renderer) {
     name = next; tier = TIERS[name]; scale = tier.scale; tracePass.value = tier.detail;
     for (const [scene, c] of chains) if (!c.retune(tier)) { c.dispose(); chains.delete(scene); }
     renderer.applyPixelRatio(ratio());
+    scans?.follow(name);
   }
   const choose = () => use(pickTier({ quality: globalThis.__game?.env?.quality, handheld, webgpu }));
   choose();
@@ -190,6 +193,7 @@ export function createPicture(renderer) {
     // For tests: the chain that draws a scene.
     chain: scene => chains.get(scene),
     get shadows() { return tier.cascades.length > 0; },
+    setCity(city) { scans = createCityScans(city, handheld); scans.follow(name); },
     setSun(light) {
       sun = light;
       light.shadow.shadowNode = cascades = new SunCascades(light);

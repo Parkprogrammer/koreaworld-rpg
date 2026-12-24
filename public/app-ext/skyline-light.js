@@ -116,6 +116,58 @@ export async function sendInStrips(renderer, texture, stopped = () => false) {
   return 1;
 }
 
+// The measured sky for the environment light and the photographed facade materials. src/webgpu/light/city-scans.js uses this alone.
+export function createCityScans(T, renderer, {env, cityLight: u, loadPbr, onDrop}) {
+  let stopped=false, dome;
+  const load = (key,apart) => loadPbr('textures/'+key+'.webp',false,1,apart);
+  load('urban_light').then(map => {
+    if (!map) return;
+    if (stopped) return map.dispose();
+    dome = measuredDay(T,map);
+    env.setDaylight(dome);
+  });
+  const sheets = () => Promise.all([load('cladding_tint',true),load('cladding_relief',true)]).then(async ([tint,relief]) => {
+    // 36 MB each. Room is made first and the picture follows a strip a frame, then the unpacked picture is let go.
+    let gone = false;
+    if (tint && relief) for (const sheet of [tint,relief]) {
+      await globalThis.__koopWork?.turn();
+      if (stopped) break;
+      if (!renderer.isWebGLRenderer || !sheet.image.close) { renderer.initTexture?.(sheet); continue; }
+      const image=sheet.image;
+      const sent=await sendInStrips(renderer,sheet,() => stopped);
+      if (sent===0) renderer.initTexture(sheet);
+      sheet.image={width:image.width,height:image.height}; image.close();
+      if (sent===null) { gone=true; break; } // a restored context starts over
+    }
+    if (stopped || gone || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
+    u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
+    u.uCladding.value=1;
+  });
+  function noSheets() {
+    onDrop?.();
+    u.tScanTint?.dispose(); u.tScanRelief?.dispose();
+    delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
+    u.uCladding.value=0;
+  }
+  const canvas=renderer.isWebGLRenderer && renderer.domElement;
+  if (canvas) {
+    canvas.addEventListener('webglcontextlost',noSheets);
+    canvas.addEventListener('webglcontextrestored',sheets);
+  }
+  sheets();
+  return {
+    dispose() {
+      stopped=true;
+      if (dome) { env.setDaylight(null); dome.dispose(); }
+      if (canvas) {
+        canvas.removeEventListener('webglcontextlost',noSheets);
+        canvas.removeEventListener('webglcontextrestored',sheets);
+      }
+      noSheets();
+    },
+  };
+}
+
 // Four 90 degree perspective views for upright glazing. Render one face
 // per update, never expose a partial panorama or sample the active target.
 // The centre follows the character when the caller provides one, so that
@@ -144,7 +196,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   const yaw=[-Math.PI/2,Math.PI/2,Math.PI,0];
   // Materials only ever sample `show`. `write` receives faces and `done`
   // holds the last complete strip while it is blended in.
-  let show=target(), done=target(), write=target(), face=0, due=0, preset, stopped=false, dome;
+  let show=target(), done=target(), write=target(), face=0, due=0, preset, stopped=false;
   let fading=false, fadeLast=0, fadeEnd=0, rest=true;
   // Cars, people and street furniture are a few pixels of a 256 px face and
   // move faster than a strip refreshes, while each costs a draw per face.
@@ -201,42 +253,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     fadeLast=now;
     if (weight>=1) fading=false;
   }
-  const load = (key,apart) => loadPbr('textures/'+key+'.webp',false,1,apart);
-  load('urban_light').then(map => {
-    if (!map) return;
-    if (stopped) return map.dispose();
-    dome = measuredDay(T,map);
-    env.setDaylight(dome);
-  });
-  const sheets = () => Promise.all([load('cladding_tint',true),load('cladding_relief',true)]).then(async ([tint,relief]) => {
-    // 36 MB each. Room is made first and the picture follows a strip a frame, then the unpacked picture is let go.
-    let gone = false;
-    if (tint && relief) for (const sheet of [tint,relief]) {
-      await globalThis.__koopWork?.turn();
-      if (stopped) break;
-      if (!renderer.isWebGLRenderer || !sheet.image.close) { renderer.initTexture?.(sheet); continue; }
-      const image=sheet.image;
-      const sent=await sendInStrips(renderer,sheet,() => stopped);
-      if (sent===0) renderer.initTexture(sheet);
-      sheet.image={width:image.width,height:image.height}; image.close();
-      if (sent===null) { gone=true; break; } // a restored context starts over
-    }
-    if (stopped || gone || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
-    u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
-    u.uCladding.value=1;
-  });
-  function noSheets() {
-    warmBlend = true;
-    u.tScanTint?.dispose(); u.tScanRelief?.dispose();
-    delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
-    u.uCladding.value=0;
-  }
-  const canvas=renderer.isWebGLRenderer && renderer.domElement;
-  if (canvas) {
-    canvas.addEventListener('webglcontextlost',noSheets);
-    canvas.addEventListener('webglcontextrestored',sheets);
-  }
-  sheets();
+  const scans=createCityScans(T,renderer,{env,cityLight:u,loadPbr,onDrop:() => { warmBlend=true; }});
   function update(now=performance.now()) {
     if (stopped) return;
     const nextSize = env.quality === 'cinematic' ? 512 : 256;
@@ -357,15 +374,10 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     update,
     dispose() {
       stopped=true;
-      if (dome) { env.setDaylight(null); dome.dispose(); }
+      scans.dispose();
       u.uBlock.value=null; u.uBlockMix.value=0;
       show.dispose(); done.dispose(); write.dispose();
       blend.dispose(); quad.geometry.dispose();
-      if (canvas) {
-        canvas.removeEventListener('webglcontextlost',noSheets);
-        canvas.removeEventListener('webglcontextrestored',sheets);
-      }
-      noSheets();
     },
   };
 }
