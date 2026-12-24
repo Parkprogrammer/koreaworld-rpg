@@ -6,8 +6,8 @@ const { hypot, sqrt, max, min, sin, cos, PI } = Math, SEEN = 420;
 const jit = (i, j) => hash(i + 200, j + 200, 9) - .5;
 /** id: the model; at(u, t): place on the sheet, u -1..1 across, t 0..1 down; h: metres of fall; w: half width; foot: middle of the foam [x, y, z, radius x, radius z] */
 export const FALLS = [
-  { id: 'waterfall-seogwipo-cheonjiyeon', x: -37378, z: 479276, h: 17.6, w: 6, at: (u, t) => { const x = u * 6; return [x * (1 - .05 * t), 17.75 - 17.6 * t, -1.5 - sqrt(max(1, 121 - x * x)) - .05 + sqrt(t) * 1.75]; }, foot: [0, .16, -8.6, 9, 6.4] },
-  { id: 'waterfall-seogwipo-jeongbang', x: -35800, z: 479500, h: 22.7, w: 4.6, at: (u, t) => { const x = u * 4.6; return [1 + x * (1 + .1 * t), 23.9 - 22.75 * t, 10.25 + sqrt(t) * 3.35]; }, foot: [1, 1.14, 15.6, 8, 5] }];
+  { id: 'waterfall-seogwipo-cheonjiyeon', x: -37357, z: 479277, h: 17.6, w: 6, at: (u, t) => { const x = u * 6; return [x * (1 - .05 * t), 17.75 - 17.6 * t, -1.5 - sqrt(max(1, 121 - x * x)) - .05 + sqrt(t) * 1.75]; }, foot: [0, .16, -8.6, 9, 6.4] },
+  { id: 'waterfall-seogwipo-jeongbang', x: -35867, z: 479491, h: 22.7, w: 4.6, at: (u, t) => { const x = u * 4.6; return [1 + x * (1 + .1 * t), 23.9 - 22.75 * t, 10.25 + sqrt(t) * 3.35]; }, foot: [1, 1.14, 15.6, 8, 5] }];
 /** aFall: metres across, metres fallen, kind (0 water, 1 spray, 2 foam), edge 0..1 */
 export function shape(f) {
   const P = [], N = [], F = [], I = [], put = (p, n, a) => { P.push(...p); N.push(...n); F.push(...a); return P.length / 3 - 1; }, K = 14, J = 14;
