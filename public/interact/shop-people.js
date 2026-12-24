@@ -596,7 +596,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     tag.classList?.toggle('ci-say', !!said);
     if (said && cam && !N.open) { // what somebody says goes before the names
       const q = said.p.q; V2.set(q.x, q.y + 1.95, q.z).project(cam); if (abs(V2.z) > 1) { tag.style.display = 'none'; return; }
-      V2.x = max(-.8, min(.8, V2.x)); V2.y = max(-.5, min(.78, V2.y)); return showTag(said.text);
+      const half = min(150, .39 * innerWidth, said.text.length * 7 + 20), side = max(0, 1 - 2 * (half + 6) / innerWidth); V2.x = max(-side, min(side, V2.x)); V2.y = max(-.5, min(.78, V2.y)); return showTag(said.text);
     }
     if (!best || !cam || N.open || crew.cmd || crew.F && own() && hypot(lx - crew.F.x, lz - crew.F.z) < 1) { tag.style.display = 'none'; return; }
     const p = best, k = { eat: { cafe: 'drink', pc: 'game', book: 'read', rest: 'eat' }[kind] || 'wait', wait: kind === 'rest' ? 'waitFood' : 'wait', work: 'work', cook: 'cook', take: 'take', bring: 'bring', pay: 'pay', out: 'out', in: 'in', browse: 'browse', queue: 'queue', run: 'run' }[p.st] || 'wait';

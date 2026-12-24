@@ -49,6 +49,9 @@ export function createTill(io) {
     screen.m.visible = true; const x = screen.c.getContext('2d'); if (!x) return; x.fillStyle = '#10202c'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#9fd8ff'; x.font = '600 26px sans-serif'; x.textAlign = 'left'; x.fillText('합계', 16, 40); x.fillStyle = '#ffffff'; x.font = '700 52px sans-serif'; x.textAlign = 'right'; x.fillText(n.toLocaleString(), 240, 100); screen.map.needsUpdate = true;
   }
 
+  // The two new materials are made ready while the player still looks around, so that the first sale does not stop the picture.
+  if (io.warm && F) try { show(0); const m = put(goodOf('감자칩'), F.scan); io.warm(room.group); clear(m); screen.m.visible = false; } catch {}
+
   // ---- the clock of one errand
   const wait = sec => new Promise((done, stop) => { if (!run || run.off) return stop(OFF); run.wait = { t: sec, done, stop }; });
   const ask = (icon, label, onPress) => { prompt = label ? { icon, label } : null; if (run) run.press = onPress || null; io.poke(); };

@@ -17749,7 +17749,7 @@
   "손님, 계산은 이쪽에서 도와드릴게요": "Excuse me, I can ring that up for you here",
   "음료 받기": "Pick up your order",
   "일어나서 음료 받으러 가기": "Get up and pick up your order",
-  "계산하기 {n}개, {w}원": "Check out {n} items, {w} won",
+  "계산하기 {n}개, {w}원": "Check out ({n}), {w} won",
   "물건 두고 나가기": "Leave without the goods",
   "직원에게 말하기": "Ask at the counter",
   "↩️ {s} 제자리에 두기": "\u21a9\ufe0f Put back {s}",

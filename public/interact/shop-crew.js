@@ -82,8 +82,8 @@ export function createCrew({ room, kind, O, P, J, T, tr, add, go, pickCustomer, 
     };
   }
   function enter(now) {
-    if (!now && P.some(p => p.mode === 'stand' && hypot(p.x - inDoor[0], p.z - inDoor[1]) < .6)) return false; const c = pickCustomer(); if (c === false) return false; const at0 = now && kind === 'cafe' && line[Q.length + 1], s = now && stands.filter(s => !s.who)[0 | random() * stands.length], p = add(c, { x: (s || at0 || 0).x ?? inDoor[0], z: (s || at0 || 0).z ?? inDoor[1], yaw: (s || at0 || 0).yaw ?? PI, role: 'cust', st: 'browse', p: { shop: true, picks: kind === 'cafe' ? 0 : 1 + floor(random() * 2.4) } });
-    if (s) { s.who = p; look(p, s); } else if (at0) next(p); else { p.wait = .4; p.after = () => next(p); if (!now && !crew.cmd && clock - hello > 9 && random() < .7) greet(p); } return true;
+    if (!now && (hypot(player.x - inDoor[0], player.z - inDoor[1]) < 1.3 || P.some(p => p.mode === 'stand' && hypot(p.x - inDoor[0], p.z - inDoor[1]) < .6))) return false; const c = pickCustomer(); if (c === false) return false; const at0 = now && kind === 'cafe' && line[Q.length + 1], s = now && stands.filter(s => !s.who)[0 | random() * stands.length], p = add(c, { x: (s || at0 || 0).x ?? inDoor[0], z: (s || at0 || 0).z ?? inDoor[1], yaw: (s || at0 || 0).yaw ?? PI, role: 'cust', st: 'browse', p: { shop: true, picks: kind === 'cafe' ? 0 : 1 + floor(random() * 2.4) } });
+    if (s) { s.who = p; look(p, s); } else if (at0) next(p); else { p.wait = .4; p.after = () => next(p); if (!now && !crew.cmd && !player.till && clock - hello > 9 && random() < .7) greet(p); } return true;
   }
   function greet() { hello = clock; keeper.cue = null; say(keeper, tr(T.hello), 1.7); keeper.nodAt = clock; }
   function customers(dt) {
