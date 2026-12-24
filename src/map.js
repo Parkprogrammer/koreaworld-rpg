@@ -105,6 +105,28 @@ export function makeMap(manifest, streamer = null, cfg) {
     if (!enC.has(t)) enC.set(t, I.place(t));
     return enC.get(t);
   };
+  // Setting a font on a canvas that is part of the page makes the browser work out the styles of the whole page first,
+  // about 3 ms for each small map. Its words are therefore drawn once on small canvases of their own.
+  const words = new Map();
+  D.fonts?.addEventListener?.('loadingdone', () => words.clear());
+  const paper = () => globalThis.OffscreenCanvas ? new OffscreenCanvas(1, 1) : D.createElement('canvas');
+  let ruler;
+  const textW = (t, f) => { ruler ||= paper().getContext('2d'); ruler.font = f; return ruler.measureText(t).width; };
+  const put = (g, t, x, y, f, lw, sc, fc) => {
+    const id = f + lw + sc + fc + t;
+    let cv = words.get(id);
+    if (!cv) {
+      // A distance changes all the time. The oldest word makes room for it.
+      if (words.size > 160) words.delete(words.keys().next().value);
+      cv = paper();
+      const c = cv.getContext('2d'), px = +/(\d+)px/.exec(f)[1];
+      cv.width = Mc(textW(t, f) + lw * 2 + 4); cv.height = Mc(px * 1.5 + lw * 2);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      txt(c, t, cv.width / 2, cv.height / 2, f, lw, sc, fc);
+      words.set(id, cv);
+    }
+    g.drawImage(cv, Mr(x - cv.width / 2), Mr(y - cv.height / 2));
+  };
   const txt = (g, t, x, y, f, lw, sc, fc) => { g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
   const strokeR = (g, list, X, Z, sc, sw, fc, fw) => {
     g.beginPath();
@@ -656,7 +678,7 @@ export function makeMap(manifest, streamer = null, cfg) {
         }
         mg.restore();
       }
-      for (const f of window.__miniLayers || []) try { f(mg,pt,hR,st,{reserve,fit,compact,following,protect}); } catch {}
+      for (const f of window.__miniLayers || []) try { f(mg,pt,hR,st,{reserve,fit,compact,following,protect,textW,put}); } catch {}
       const tracking = used.length > 1;
       if (mini.parentElement?.classList.contains('tracking') !== tracking)
         mini.parentElement?.classList.toggle('tracking',tracking);
@@ -669,18 +691,18 @@ export function makeMap(manifest, streamer = null, cfg) {
         mg.strokeStyle = '#fff'; mg.lineWidth = 5; mg.stroke(); mg.fillStyle = color; mg.fill();
         mg.restore();
       }
-      drawNames(mg, labels, { hR, oy, compact, fit, placeText, family: FONT, txt });
+      drawNames(mg, labels, { hR, oy, compact, fit, placeText, family: FONT, textW, txt: put });
       const goal = pins[0];
       if (goal && (pins.length === 1 || following)) {
         const d = Mh(goal.g.x-wx,goal.g.z-wz);
         const text = d < 1000 ? Mr(d)+'m' : (d/1000).toFixed(1)+'km';
         const size = compact ? 41 : 31;
-        mg.font = '800 '+size+FONT;
-        const w = mg.measureText(text).width/2+6, h = size/2+5;
+        const font = '800 '+size+FONT;
+        const w = textW(text,font)/2+6, h = size/2+5;
         const x=hR+goal.pin.x, y=hR+goal.pin.y;
         for (const [dx,dy] of [[w+33,0],[-w-33,0],[0,h+33],[0,-h-33]]) {
           if (!fit(x+dx,y+dy,w,h)) continue;
-          txt(mg,text,x+dx,y+dy,mg.font,compact?11:8,'#102039','#fff');
+          put(mg,text,x+dx,y+dy,font,compact?11:8,'#102039','#fff');
           break;
         }
       }
@@ -688,7 +710,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 6;
       mg.beginPath(); mg.moveTo(0, -32); mg.lineTo(22, 24); mg.lineTo(0, 12); mg.lineTo(-22, 24); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
-      txt(mg,'N',hR+nx,hR+ny,'bold '+(compact?37:28)+FONT,7,'#142539','#ff8b8b');
+      put(mg,'N',hR+nx,hR+ny,'bold '+(compact?37:28)+FONT,7,'#142539','#ff8b8b');
     },
     toggleBig(st = curSt) {
       if (st) curSt = st;
