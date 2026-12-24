@@ -67919,9 +67919,9 @@
       "quantTransforms": [
         {
           "s": [
-            4.2646565799525116e-05,
-            4.2646565799525116e-05,
-            4.2646565799525116e-05
+            0.000042646565799525116,
+            0.000042646565799525116,
+            0.000042646565799525116
           ],
           "t": [
             0.3999999985098839,
@@ -72836,17 +72836,17 @@
     {
       "path": "models/heroes/waterfall-seogwipo-jeongbang.glb",
       "watermarkId": "models/heroes/waterfall-seogwipo-jeongbang.glb",
-      "sha256": "c1eee066545d01fa37ab85509ed0e75a9ceead61a3b521e274d01b116d7c1d02",
-      "bytes": 342232,
+      "sha256": "c703205198f861f5afc9a227da8735ee5718b4ac4787949ba0df2de2c1aee867",
+      "bytes": 411916,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1577,
-      "matchedBits": 1557,
-      "matchRate": 0.987318,
-      "zScore": 38.7042,
-      "tris": 8700,
+      "geomBits": 1989,
+      "matchedBits": 1958,
+      "matchRate": 0.984414,
+      "zScore": 43.208,
+      "tris": 10322,
       "quantTransforms": [
         {
           "s": [
