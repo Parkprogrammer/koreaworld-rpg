@@ -23,7 +23,7 @@ export async function create(K) {
   for (let a = probe(), same = 0, i = 0; i < 24 && same < 3 && !K.closed; i++) { await wait(350); const b = probe(); same = Math.abs(a - b) < .01 && b > 40 ? same + 1 : 0; a = b; }
   if (K.closed) return {};
   // the halls become walls a little after the city opens: their outlines decide what is built where
-  for (let i = 0; i < 40 && !K.closed && !K.coll()?.hits?.({ x: 6906, z: 5699 }, .5); i++) await wait(400); if (K.closed) return {};
+  for (; !K.closed && !K.coll()?.hits?.({ x: 6906, z: 5699 }, .5);) await wait(400); if (K.closed) return {};
   const home = !!K.coll()?.hits?.({ x: 6899, z: 5658 }, .5), art = pictures(THREE, K.low), W = build(K, home), Z = W.Z, at = Z.spots; // home: the statue model stands at its true place
   const day = new THREE.MeshStandardMaterial({ vertexColors: true, map: art.map, roughness: .88 }), lit = new THREE.MeshStandardMaterial({ vertexColors: true, map: art.map, alphaTest: .4, side: THREE.DoubleSide, emissiveMap: art.glow, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, roughness: .72 });
   day.polygonOffset = true; day.polygonOffsetFactor = day.polygonOffsetUnits = -1;

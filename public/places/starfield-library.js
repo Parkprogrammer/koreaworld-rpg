@@ -220,7 +220,7 @@ export async function create(K) {
   let dim = -1; const far = { x: X, z: Z };
   return {
     near(x, z, out) { K.prompt(out, door); },
-    tick() { const v = K.away(far) < 130; a.visible = v; const k = K.dark(); if (abs(k - dim) > .02) { dim = k; lm.emissiveIntensity = .5 + .55 * k; } },
+    tick() { a.visible = K.away(far) < 90; const k = K.dark(); if (abs(k - dim) > .02) { dim = k; lm.emissiveIntensity = .5 + .55 * k; } },
     dispose() { pic.dispose(); shine.dispose(); },
   };
 }

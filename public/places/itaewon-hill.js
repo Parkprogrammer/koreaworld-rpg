@@ -252,7 +252,7 @@ export async function create(K) {
   let clock = 0, mine = null, cl0 = null;
   function look() {
     const { x, z } = st.pos, inHall = !!st.home?.active; for (const q of Z) { const [a, b, c, d] = q.b; q.d = hypot(max(a - x, 0, x - b), max(c - z, 0, z - d)); if (!q.mesh && q.d < 170 && ready(q)) { build(q); break; } }
-    const near = Z.filter(q => q.mesh).sort((a, b) => a.d - b.d), alone = near[0]?.id === 'food' || near[0]?.d < 3 && near[0].id === 'hill' && z > 3620; near.forEach((q, i) => { q.mesh.visible = !inHall && q.d < 140 && i < (alone ? 1 : 2) && (!i || q.id !== 'food'); }); // the block with the hotel stands between the food street and the rest
+    const near = Z.filter(q => q.mesh).sort((a, b) => a.d - b.d), alone = near[0]?.id === 'food' || near[0]?.d < 3 && near[0].id === 'hill' && z > 3620; near.forEach((q, i) => { q.mesh.visible = !inHall && q.d < 140 && i < (alone ? 1 : 2) && (!i || q.id !== 'food' && q.d < 80); }); // the block with the hotel stands between the food street and the rest
     const cl = K.coll(), list = open() && near[0]?.d < 45 && near[0].people.length ? near[0].people : null; if (cl) { if (cl.outdoorVisitors === mine && mine && list !== mine) delete cl.outdoorVisitors; if (list && !cl.outdoorVisitors) cl.outdoorVisitors = list; if (list) { mine = list; cl0 = cl; } }
     spit.visible = !!marks.spit && !inHall && K.away(marks.spit) < 32 && open(); if (!job && marks.lamp) lamp.visible = !inHall && K.away(marks.lamp) < 32 && open();
     mat.emissiveIntensity = .05 + K.dark() * 1.35;

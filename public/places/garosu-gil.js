@@ -18,7 +18,7 @@ export async function create(K) {
   const { THREE, g } = K, st = g.st, coll = () => K.coll(), doc = document;
   // the ground of the street has to be there first
   const need = [[7, 9], [7, 10], [8, 10]], warm = [[3957, 5082], [3950, 5030], [3945, 5064], [3985, 5174], [3942, 4967], [3996, 5268]];
-  for (let i = 0; i < 400 && !K.closed; i++) { const c = coll(); if (c && need.every(([a, b]) => c.hasRoad?.(a, b)) && warm.every(([x, z]) => c.warmAt?.(x, z, 2) !== false)) break; await new Promise(r => setTimeout(r, 150)); }
+  for (; !K.closed;) { const c = coll(); if (c && need.every(([a, b]) => c.hasRoad?.(a, b)) && warm.every(([x, z]) => c.warmAt?.(x, z, 2) !== false)) break; await new Promise(r => setTimeout(r, 250)); }
   if (K.closed) return {};
   const month = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, B = build(THREE, K, month), a = stillSheets(THREE), gl = glassSheets(THREE);
   const matS = new THREE.MeshStandardMaterial({ map: a.map, vertexColors: true, roughness: .84, alphaTest: .5, emissive: '#ffffff', emissiveMap: a.glow, emissiveIntensity: .2 });

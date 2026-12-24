@@ -18,7 +18,7 @@ const SHOWS = {
 
 export async function create(K) {
   const { THREE, g } = K, ready = () => { const t = {}; for (const k in WALLS) { const h = K.coll()?.roofAt?.(...WALLS[k].in, Infinity); if (h > 0) t[k] = h; } return t; };
-  let tops = ready(); for (let i = 0; i < 60 && Object.keys(tops).length < Object.keys(WALLS).length && !K.closed; i++) { await wait(500); tops = ready(); }
+  let tops = ready(); for (; Object.keys(tops).length < Object.keys(WALLS).length && !K.closed;) { await wait(500); tops = ready(); }
   if (K.closed) return {};
   const sheet = outside(THREE), B = street(THREE, K, sheet, tops), day = new THREE.MeshStandardMaterial({ vertexColors: true, map: sheet.map, roughness: .86, side: THREE.DoubleSide }), lit = new THREE.MeshStandardMaterial({ vertexColors: true, map: sheet.map, emissiveMap: sheet.map, emissive: new THREE.Color('#ffffff'), emissiveIntensity: .1, roughness: .7 });
   const still = K.add(B.S.mesh(day, 'place-seongsu-popups-levels')), glow = K.add(B.G.mesh(lit, 'place-seongsu-popups-glow')); glow.castShadow = false; for (const m of [still, glow]) m.userData.place = 'seongsu-popups'; K.solid(B.solids);

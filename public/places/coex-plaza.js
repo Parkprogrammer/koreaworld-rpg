@@ -184,7 +184,7 @@ export async function create(K) {
     if ((tHalf += dt) > .5) {
       tHalf = 0; let name = '', nd = 95;
       // one place at a time is drawn: the nearest, kept until another is clearly nearer. Buildings stand between them
-      for (const k in Z) if (!lead0 || dist(Z[k]) < dist(Z[lead0]) - 15) lead0 = k; const porch = hypot(st.pos.x - DOOR.x, st.pos.z - DOOR.z) < 130;
+      for (const k in Z) if (!lead0 || dist(Z[k]) < dist(Z[lead0]) - 15) lead0 = k; const porch = hypot(st.pos.x - DOOR.x, st.pos.z - DOOR.z) < 90;
       for (const k in Z) { const z = Z[k], d = dist(z); if (!z.G && !z.busy && !z.bad && d < z.r) open(z); else if (z.G && d > z.r + 60) close(z); else if (z.G) { z.G.still.visible = z.G.glow.visible = k === lead0 && d < (porch ? 150 : z.r + 20); if (!act && d < 120 && clock > (z.next || 0)) { z.next = clock + 3; if (sample(z).some((v, i) => abs(v - z.h[i]) > .2)) { close(z); continue; } } if (d < nd) { nd = d; name = k; } } }
       stalls(between(OPEN)); if (name && (leadT += 1) % 4 === 0) lead(Z[name]); crowd(name); const party = between(PARTY), want = name === 'square' && nd < 34 && party ? 'square' : name === 'hands' && nd < 30 && hour() >= 9 && hour() < 23 ? 'hands' : '';
       if (folkZone && want !== folkZone && (nd > 40 || folkZone !== name) && !act) dismiss(); if (want && !folkZone && !act) call(want, want === 'square' ? pair().map(s => ({ ...s, does: 'dance' })) : friends());

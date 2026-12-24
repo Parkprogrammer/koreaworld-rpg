@@ -20,7 +20,7 @@ export async function create(K) {
   const at = { x: 0, z: 0 }, hits = (x, z) => { [at.x, at.z] = toW(x, z); return coll.hits(at, .04, null); };
   const wallAt = (s, z) => { for (let d = 3.1; d < 9; d += .04) if (hits(s * d, z)) return d; return null; };
   // the walls come in with their chunk
-  for (let i = 0; i < 40 && !K.closed && wallAt(1, 20) == null; i++) await new Promise(r => setTimeout(r, 250));
+  for (; !K.closed && wallAt(1, 20) == null;) await new Promise(r => setTimeout(r, 250));
   if (K.closed) return { dispose() {} };
   const P = buildStairs(K, mats, wallAt), mv = buildMovers(K, mats, P), lift = createLift(K, P, mv);
   const roof = buildRoof(K, mats), w0 = (x, z) => { const q = toW(x, z); return { x: q[0], z: q[1] }; };
