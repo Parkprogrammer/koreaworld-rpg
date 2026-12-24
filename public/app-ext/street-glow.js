@@ -177,8 +177,9 @@ export const frontLight = fronts => fronts.reduce((sum, s) => sum + (s[7] === 1 
 // on a utility pole hangs at 5.2 m against 9.9 m for a boulevard mast, so with about a quarter of the output (40 W against
 // 150 W) the ground right under it is about as bright: (40 / 150) / (5.2 / 9.9) ** 2 = .97. At 1.3 the pool under an alley lamp
 // was .39 of a mast's and a lit alley was hardly brighter than an unlit one once the lamp level came down. Estimate (추정):
-// the wattages are typical LED fittings, no public inventory; 3.3 times the dim of .3 gives 1 at the foot.
-export const ALLEY = 3.3;
+// the wattages are typical LED fittings, no public inventory; 2.4 times the dim of .42 (ALLEY_LAMP in src/props/streetlights.js)
+// gives 1 at the foot.
+export const ALLEY = 2.4;
 // A mast that the placement put under a rail viaduct: the deck is within DECK m of the lamp head and its underside (rail level
 // less the 1.9 m of viaduct-lights.js) is less than ROOM m above the head. Such a street has no 10 m masts; the lamps under the
 // deck light it (viaduct-lights.js), so the mast gives no light to the map. Under Seongsu station the road took 1.0 to 1.4 from

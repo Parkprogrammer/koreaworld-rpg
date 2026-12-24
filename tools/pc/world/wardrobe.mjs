@@ -16,7 +16,7 @@ const map=o=>o && typeof o==='object' && !Array.isArray(o);
 const fields=(o,list)=>map(o) && Object.keys(o).every(k=>list.includes(k));
 const code=v=>typeof v==='string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 const color=v=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v);
-const allowed=['version','preset','outfit','body',...meta.parts,'hair','trim','outer','sleeve','heightM',
+const allowed=['version','preset','outfit','body',...meta.parts,'hair','trim','sleeve','heightM',
   'colors','acc','irisColor',...appearanceFields.map(([key])=>key)];
 function check(ok) {
   if (!ok) throw Error('Invalid local appearance');
@@ -31,7 +31,6 @@ export function checkLook(p) {
   }
   if (p.hair!=null) check(code(p.hair));
   if (p.trim!==undefined && p.trim!=='') check(code(p.trim));
-  if (p.outer!==undefined) check(p.outer==='puffer');
   if (p.sleeve!==undefined) check(typeof p.sleeve==='boolean');
   if (p.heightM!==undefined) check(Number.isFinite(p.heightM) && p.heightM>=.8 && p.heightM<=2.3);
   for (const [k,n,offset=0] of appearanceFields) if (p[k]!==undefined)
