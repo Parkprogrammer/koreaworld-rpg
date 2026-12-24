@@ -256,6 +256,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     if (mode !== lastMode && lastMode) {
       const spec = fleet?.currentSpec, kind = engineKind(spec), door = now - lastDoor > 1500; // 탈취 동작이 방금 문 소리를 냈으면 또 내지 않음
       if (mode === 'drive' && kind !== 'air') {
+        for (const n of ['glass_side', 'glass_screen']) sample(n); // 깨지는 순간에 늦지 않게 미리 받는다(app-ext/car-dents.js)
         if (kind !== 'moto' && door) shot('door_close', .55, (o, t) => synthStep(o, t, true));
         if (kind === 'moto') shot('moto_start', .5, (o, t) => synthCrash(o, t, false));
         else if (kind === 'car' || kind === 'diesel') shot('engine_start', .45, (o, t) => synthCrash(o, t, false), kind === 'diesel' ? .8 : 1, .45);
