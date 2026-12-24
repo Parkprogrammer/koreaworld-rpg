@@ -209,7 +209,7 @@ export function createCarjack(g) {
     if (sp && sp.kind !== 'boat' /* 배는 갑판을 걷는다: moving-solids.js */ && st.mode === 'walk' && !(jack && jack.swapped)) {
       solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * 0.5, (sp.body || sp.width) * 0.5, sp.height || 1.5, coast ? -sin(C.yaw) * coast.v : 0, coast ? -cos(C.yaw) * coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
     }
-    if (!G().hands?.within) pushProps(P, 0.36, P.y);
+    if (!G().hands?.within) pushProps(P, 0.36, P.y); if (!G().hands?.busy) G().loose?.block?.(P, .26, true);
     if (fling) {
       const k = lastDt; fling.t += k;
       P.x += fling.vx * k; P.z += fling.vz * k; const d = exp(-2.2 * k); fling.vx *= d; fling.vz *= d;
@@ -326,7 +326,7 @@ export function createCarjack(g) {
         if ((a._avT = (a._avT || 0) + dt) > 1) { if (hypot(a.x - (a._avX ?? a.x + 9), a.z - (a._avZ ?? 0)) < 0.35 && !a._esc && a._sdT > 0) { a._esc = 1.5; a._ed = a._sd || (random() < 0.5 ? 1 : -1); a._ex = -fz; a._ez = fx; } a._avT = 0; a._avX = a.x; a._avZ = a.z; }
         if (a._esc > 0) { a._esc -= dt; const k = 1.3 * dt; a.x += a._ex * a._ed * k - fx * 0.4 * k; a.z += a._ez * a._ed * k - fz * 0.4 * k; if (a._esc <= 0) a._esc = 0; }
       }
-      pushProps(a, 0.3, a.y ?? P.y, 1); a._pk = _pkHit;
+      pushProps(a, 0.3, a.y ?? P.y, 1); a._pk = _pkHit; G().loose?.block?.(a);
       const body = G().contact;
       if (body && st.mode === 'walk' && !jack && !knock) { const w = dt > 0 ? 1 / dt : 0, hard = abs(a.x - P.x) < 1 && abs(a.z - P.z) < 1 ? body.meet(a, dt, sp < 0.5 ? vx * w : 0, sp < 0.5 ? vz * w : 0) : 0; if (hard) shake = max(shake, 0.16 * hard); }
       else if (st.mode === 'walk') { const dx = a.x - P.x, dz = a.z - P.z, d = hypot(dx, dz); if (d < 0.62 && d > 1e-3 && abs((a.y ?? P.y) - P.y) < 1.5) { a.x += dx / d * (0.62 - d); a.z += dz / d * (0.62 - d); } }
