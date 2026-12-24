@@ -208,6 +208,11 @@
   "recorded/glass_side_2.mp3",
   "recorded/glass_side_3.mp3"
  ],
+ "scrape": [
+  "recorded/scrape_1.mp3",
+  "recorded/scrape_2.mp3",
+  "recorded/scrape_3.mp3"
+ ],
  "glass_screen": [
   "recorded/glass_screen.mp3"
  ],

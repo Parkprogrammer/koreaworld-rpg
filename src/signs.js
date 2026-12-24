@@ -888,11 +888,12 @@ function face(B, nx, ny, nz, u, col, em, y0, y1, x0, z0, x1, z1, x2 = x1, z2 = z
     B.pos[p] = k === 0 ? x0 : k === 1 ? x1 : k === 2 ? x2 : x3;
     B.pos[p + 1] = k < 2 ? y0 : y1;
     B.pos[p + 2] = k === 0 ? z0 : k === 1 ? z1 : k === 2 ? z2 : z3;
-    B.norm[p] = nx; B.norm[p + 1] = ny; B.norm[p + 2] = nz;
+    const n = (v + k) * 4;
+    B.norm[n] = Math.round(nx * 127); B.norm[n + 1] = Math.round(ny * 127); B.norm[n + 2] = Math.round(nz * 127);
     B.col[p] = col[0]; B.col[p + 1] = col[1]; B.col[p + 2] = col[2];
     B.em[v + k] = em;
-    B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0];
-    B.uv[t + 1] = u[u.length === 4 && k < 2 ? 3 : 1];
+    B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0] * 65535 + .5;
+    B.uv[t + 1] = u[u.length === 4 && k < 2 ? 3 : 1] * 65535 + .5;
   }
   I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
   B.v += 4; B.i += 6;
@@ -1079,7 +1080,8 @@ export function bakeGlyphSign(B, it, atlas) {
 function makeBuf(nv, ni) {
   const B = {
     v: 0, i: 0,
-    pos: new Float32Array(nv * 3), norm: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), col: new Float32Array(nv * 3), em: new Float32Array(nv),
+    // Directions fit a byte and places in the atlas (0 to 1) 16 bits: 12 bytes less a corner on the graphics card
+    pos: new Float32Array(nv * 3), norm: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), col: new Float32Array(nv * 3), em: new Float32Array(nv),
     idx: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni),
   };
   return B;
@@ -1108,8 +1110,8 @@ function finishGeo(B, sphere) {
   const geo = new THREE.BufferGeometry();
   const sub = (a, n) => a.length === n ? a : a.subarray(0, n);
   geo.setAttribute('position', new THREE.BufferAttribute(sub(B.pos, B.v * 3), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 3), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2));
+  geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 4), 4, true));
+  geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2, true));
   geo.setAttribute('color', new THREE.BufferAttribute(sub(B.col, B.v * 3), 3));
   geo.setAttribute('aSgEm', new THREE.BufferAttribute(sub(B.em, B.v), 1));
   geo.setIndex(new THREE.BufferAttribute(sub(B.idx, B.i), 1));

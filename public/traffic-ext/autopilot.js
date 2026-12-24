@@ -165,6 +165,14 @@ export function segmentCells(edges, size) {
   };
 }
 
+// Do two car bodies (half length, half width) overlap, the second one ahead of the first? dx, dz from the first to the second.
+const NOSE = .5; // m, how far ahead of the bumper to look
+export function bodiesTouch(dx, dz, ax, az, al, aw, bx, bz, bl, bw) {
+  const c = Math.abs(ax * bx + az * bz), s = Math.abs(ax * bz - az * bx), ahead = dx * ax + dz * az;
+  return ahead > 0 && ahead < al + bl * c + bw * s && Math.abs(dz * ax - dx * az) < aw + bl * s + bw * c &&
+    Math.abs(dx * bx + dz * bz) < bl + al * c + aw * s && Math.abs(dz * bx - dx * bz) < bw + al * s + aw * c;
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5, MIN_LANE_CHANGE_M = 6, FIXED_GAP = 0.4;
@@ -1253,6 +1261,13 @@ export function createAutopilot(X) {
           const side = ddz * rtx[bk] - ddx * rtz[bk], toward = -Math.sign(side) * (vz * rtx[bk] - vx * rtz[bk]), g0 = along - hl - reach;
           const free = latN - halfWidth - radius - .25;
           if (free > 0 && toward > .2 && g0 > 0 && g0 < 45 && free / toward < g0 / max(spd, 2.5) + 1.5) stops.push([g0, max(0, vl), S0, o, 1]);
+        }
+        // A car standing across our nose, where the planned path already bends away from it: the bumper would press against it
+        // until it breaks down (Gwanghwamun, a taxi that waited for us). Stop, then back off as for any car that waits for us.
+        if (car && !tau && ov < .3 && spd < 1.5 && abs(om[7] * fx + om[8] * fz) < .7 &&
+            bodiesTouch(qx - c.pos.x - fx * NOSE, qz - c.pos.z - fz * NOSE, fx, fz, hl, wid() * .5, om[7], om[8], olen, ow)) {
+          if (!lead || lead[0] > 0) lead = [0, 0, S0, o, 0];
+          break;
         }
         if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
