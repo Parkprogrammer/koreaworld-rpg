@@ -199,13 +199,8 @@ export function glowSources(lamps, low, fronts = [], open = 1, out = [], screens
   // Screens stand upright, so they reach far for their strength. Pale blue is what their changing pictures add up to.
   for (const p of screens) out.push({ x: p.x, z: p.z, y: p.y, h: 5, r: 24, k: .55, w: 2 });
   for (const p of lamps) { const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz; if (!underDeck(deck, x, z, p.y)) out.push({ x, z, y: p.y, h: MAST, r: 50, k: p.tee ? 1.25 : 1, w: lampWhite(p.w, inner) }); }
-<<<<<<< HEAD
-  low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
-  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own, bulb] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: bulb ? 0 : 1 });
-=======
   low.forEach((list, i) => { for (const p of list) out.push({ x: p.hx, z: p.hz, y: p.y, h: p.h, r: p.r ?? p.h * 3.2, k: p.dim * (i ? 1.3 : ALLEY), w: 0 }); });
-  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: 1 });
->>>>>>> origin/main
+  for (const [x, z, y, , , nx, nz, floor, share = 1.2, reach = 1.3, own, bulb] of fronts) if (floor === 1) out.push({ x: x + nx * 1.4 * reach, z: z + nz * 1.4 * reach, y: y - 2.9, h: 2.4 * reach, r: 8 * reach, k: FRONT * (own ? 1 : open) * share, w: bulb ? 0 : 1 });
   return out;
 }
 
