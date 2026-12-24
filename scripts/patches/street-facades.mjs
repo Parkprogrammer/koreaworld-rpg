@@ -76,9 +76,25 @@ ${glaze.trim()}
 // - back past the centre, as on a facade that faces it. The strip there is
 //   filled by whatever stands next to the centre, which a distant pane would
 //   show many times too large. These panes fade out between 16 and 70 m.
+// One texel of the strip covers about four pixels in a pane close to the eye,
+// and plain bilinear sampling shows that as blocks and stairs. Panes within
+// 24 m read a cubic B-spline instead: four bilinear taps, kept on one face.
 export const localReflection = `
 uniform vec3 uBlockEye;
 uniform float uBlockMix;
+vec3 smoothBlock(sampler2D panorama,vec2 uv,float id){
+  vec2 size=vec2(textureSize(panorama,0));
+  vec2 at=uv*size-.5,f=fract(at);
+  at-=f;
+  vec2 far=(1.+3.*f*(1.+f)-2.*f*f*f)/6.;
+  vec2 low=at-.5+(.6666667-.5*f*f*(2.-f))/(1.-far);
+  vec2 high=at+1.5+f*f*f/(6.*far);
+  low.x=max(low.x,id*size.y+.5);
+  high.x=min(high.x,(id+1.)*size.y-.5);
+  low/=size;high/=size;
+  return mix(mix(textureLod(panorama,low,0.).rgb,textureLod(panorama,vec2(high.x,low.y),0.).rgb,far.x),
+    mix(textureLod(panorama,vec2(low.x,high.y),0.).rgb,textureLod(panorama,high,0.).rgb,far.x),far.y);
+}
 vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,float pane){
   if(uBlockMix<.01 || pane<.01)return fallback;
   vec3 offset=pos-uBlockEye;
@@ -103,7 +119,7 @@ vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,floa
   coord.y=sign(coord.y)*(min(abs(coord.y),.5)+.5*steep/(.5+steep));
   vec2 uv=.5+.5*clamp(coord,vec2(-.995),vec2(.995));
   uv.x=(uv.x+id)*.25;
-  vec3 rgb=textureLod(panorama,uv,0.).rgb;
+  vec3 rgb=span<24.?smoothBlock(panorama,uv,id):textureLod(panorama,uv,0.).rgb;
   float fresnel=1.-clamp(dot(eye,normal),0.,1.);
   vec3 tint=mix(vec3(.69,.86,.96),vec3(1.),fresnel);
   vec3 local=tint*rgb*rgb*(.46+.62*fresnel);
@@ -125,9 +141,9 @@ export function applyStreetFacades({ wall, px, ui }, section) {
   between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;vec3 sillProfile=vec3(0.);');
   between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
     float edgeX=min(wFu.x,1.-wFu.x);
-    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
-    float sill=wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
-    float lintel=wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
+    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:wA==7?.18:.09;
+    float sill=wA==7?.24:wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
+    float lintel=wA==7?.92:wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
     float span=lintel-sill;
     float yd=wFu.y-sill;
     float salt=fract(float(wCl.x)*.618+.27);
@@ -188,7 +204,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         // The bar follows the bay, not a coarse world-space coordinate.
         float aw=clamp(wfw.y*.48,.002,.1);
         float line=y-.245;
-        float transom=(wA==0||wA==5||wA==6||wA==2)?1.:0.;
+        float transom=(wA==0||wA==7||wA==5||wA==6||wA==2)?1.:0.;
         float bar=transom*(1.-S(max(0.,.012-aw),.012+aw,abs(line)*span))*min(1.,.015/aw);
         float seal=1.-S(.002,.018+aw,min(paneY,edgeX-frame));
         float opening=step(.78,w1)*(1.-S(-.02,.02,line))*transom;
@@ -252,7 +268,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         // glass differs along the floor: mostly nothing, else chair backs, a monitor, a plant or a blind let down over one sash.
         // Blinds hang exactly where the night picture has them. After dark this fades out. Shares and colours are estimated.
         float sun=clear*(1.-uNight);
-        if(sun>.01&&(wA==0||wA==2||wA==5||wA==6)){
+        if(sun>.01&&(wA==0||wA==2||wA==5||wA==6||wA==7)){
         float tenant=t45Sample(wCl.x,-71,wCl.z),item=t45Sample(wCl.x,wCl.y,wCl.z+601),free=(1.-shut)*sun;
         vec2 mb=(abs(wqX)+abs(wqY))/max(wfw,vec2(1e-6)),pa=max(abs(wqX)+abs(wqY),vec2(.002));
         bool small=(wA==2||wA==6)&&wCl.z<8;
@@ -349,7 +365,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         // screen on the same side, so a window keeps its look where the drawn parts take over. Thin bars melt into their mean.
         {
           vec2 mp=abs(wqX)+abs(wqY),mb=mp/max(wfw,vec2(1e-6)),q=margin*mb,pa=max(mp,vec2(.001));
-          bool sashes=wA!=0&&wA!=5;
+          bool sashes=wA!=0&&wA!=5&&wA!=7;
           float pick=t45Sample(wCl.x,-53,-59);
           vec3 tone=(!sashes?pick>.3:wA==2||wA==6?pick>.6:pick>.9)?vec3(.05,.053,.058)
           :sashes&&(wA==2||wA==6?pick<.25:pick<.5)?vec3(.7,.69,.66)
@@ -400,7 +416,8 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float lip=apron*(1.-S(.035,.088+fy,ym))*S(.016,.038,ym);
         float cap=apron*(1.-S(.006,.012+.5*fy,abs(ym-.012)))*min(1.,.016/fy);
         float cornerRun=1.-S(.006,.058+fx,abs(col+.009));
-        float wetEdge=S(.015,.055,ym)*(1.-S(.06,.19+.11*w2,ym));
+        // Water leaves the sill at its ends: a dark run there, of another length under every window (estimated).
+        float wetEdge=S(.015,.055,ym)*(1.-S(.06,.22+.55*w2*w2,ym));
         sillProfile=vec3(cap,lip,cornerRun*wetEdge)*clear;
         wTrim=max(wTrim,cap*clear);
         float pocket=max(post*vert,line*within);
@@ -623,6 +640,10 @@ function applyCurtainGlass(px,section) {
       float reveal=(.43*slot+.07*wash)*(1.-cut*.33)+.044*base*inner;
       vec3 warm=mix(vec3(1.,.65,.38),vec3(1.,.89,.72),h1);
       gReflect+=warm*(reveal*wall+cl*.17+(.24-.14*nP)*rc.r)*pm*(1.2-.2*nP)*(1.-S(6400.,19600.,d2));
+      // Lobbies stay lit after dark, warmer and stronger than the rooms above them (level by eye).
+      float dusk=S(.5,.95,uNight);
+      cLt=max(cLt,dusk);
+      lt=mix(lt,warm*.85,dusk);
       ib=0.;
     }
   `);

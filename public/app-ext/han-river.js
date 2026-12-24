@@ -2,6 +2,35 @@
 // src/main.js loads it by URL while the start screen loads and calls make(dependencies). Node tests and the WebGPU
 // scene get the same buildHanRiverSystem from src/han-river-build.js. River data stays in src/hanriver.js (H reads it live).
 import { bridgeParts, pierStations, JET } from './han-parts.js';
+// The rainbow fountain of Banpo: 380 swinging nozzles (30 degrees up, 15 down) on both edges of the bridge.
+// ESTIMATE: 16 m/s at the nozzle and the dance patterns. About 9,100 triangles, one draw, only during a show.
+function jets(THREE, pt, f0, f1, half, y0) {
+  const p = [], o = [], u = [], ix = [], N = 190, M = 12;
+  for (const sg of [-1, 1]) {
+    const bs = p.length / 3, a = pt(0, 0, 0), b = pt(0, sg, 0), ox = b[0] - a[0], oz = b[2] - a[2];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { p.push(...pt(f0 + (f1 - f0) * i / N, sg * half, y0)); o.push(ox, oz); u.push(i, j / M); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const k = bs + i * (M + 1) + j; ix.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(o, 2)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
+  g.computeBoundingSphere(); g.boundingSphere.radius += 45; return g;
+}
+const jetMat = (THREE, waterY) => new THREE.ShaderMaterial({
+  uniforms: { uT: { value: 0 }, uA: { value: .85 }, uN: { value: 0 }, uW: { value: waterY } },
+  vertexShader: `uniform float uT;attribute vec2 aO;varying vec3 v;varying float vY;
+float dance(float e,float i){float k=mod(floor(e/14.),4.),f=smoothstep(0.,2.,mod(e,14.)),a=sin(e*1.5),b=sin(e*1.3-i*.07),c=sin(e*1.7)*(mod(floor(i/10.),2.)*2.-1.),d=.9;
+float s=k<.5?a:k<1.5?b:k<2.5?c:d,q=k<.5?d:k<1.5?a:k<2.5?b:c;return .13+.39*mix(q,s,f);}
+void main(){float t=uv.y*2.75,g=dance(uT-t,uv.x),h=16.*(t-.05*t*t);vec3 p=position;p.xz+=aO*cos(g)*h;p.y+=sin(g)*16.*t-4.905*t*t;
+v=vec3(uv.x,t,uT-t);vY=p.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader: `uniform float uA,uN,uW;varying vec3 v;varying float vY;
+float h(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*19.7);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){if(vY<uW)discard;float t=v.y,w=.065+.19*t,f=abs(fract(v.x)-.5),avg=min(1.,1.77*w),far=smoothstep(.25,.9,fwidth(v.x));
+float j=mix(exp(-f*f/(w*w)),avg,far),e=mod(v.z,512.),br=n(vec2(v.x*5.,e*11.))*.6+n(vec2(v.x*13.,e*27.))*.4;br=mix(br,.5,clamp(fwidth(v.x)*4.,0.,1.));
+float a=j*mix(.95,.5,t/2.75)*mix(1.,smoothstep(.12,.75,br)*1.35,clamp(t*.8,0.,1.));a+=.10*smoothstep(.8,2.4,t);a*=uA*smoothstep(0.,1.6,vY-uW);
+float hue=v.x/190.*2.+v.z*.05;vec3 rb=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);rb=mix(rb,vec3(1.),.12);
+vec3 day=mix(vec3(.62,.68,.72),vec3(.95,.97,1.),j*br+.25),c=mix(day,rb*(1.5*exp(-t*.42)+.22),uN);a=clamp(a,0.,1.);gl_FragColor=vec4(c*a,a*mix(1.,.45,uN));}`,
+  transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+});
 export default function make(lib) {
 const { THREE, H, giveUp, spent, warmHidden, SWAY_U, waveHan, tSeoulNight, HAN_PAL, fountainOn, deckHeightAt } = lib;
 const { jamsilSide, jamsilEntryDrop, inTurnGap, turnGaps, offsetAt, deckYAt } = lib.G;
@@ -247,7 +276,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); if (mirror) riverMesh.onBeforeRender = mirror.bind; riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xc3c7ca, ST = 0x375678, DK = 0x484f58, GD = 0xd9a844;
-  const [Dq, Dp, Dg] = mkBuf(1, 1, 132e3), [Aq, Ap, Ag] = mkBuf(0, 1, 13e4), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
+  const [Dq, Dp, Dg] = mkBuf(1, 1, 132e3), [Aq, Ap, Ag] = mkBuf(0, 1, 14e4), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
   // One screen-facing ribbon per source. Reuse the builder's normal slot
   // for the tangent. The vertex shader expands the two sides of the line.
   const Gp = !beams ? bulb : (a,b,w,h,c) => {
@@ -457,7 +486,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     near.push([b, parts, (e, d, K) => sides(e, K, d)]);
     const rPiers = (d, tw, last = -1e9) => {
       const f = s => s > last + 20 && pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw);
-      run(d.sA + 14, d.sa - 20, 42, f);
+      // Seongsu: portals at 54, 87 and 111 m and the end of the truss at 132 m, from the photographs (to about 5 m).
+      if (bi === 16) { for (const [s, n] of [[54, 4], [87, 2], [111, 2]]) parts.bent(s, deckYAt(d, s) - d.t, n); pier(132, deckYAt(d, 132) - d.t - 4.9, d.w * .72, tw); }
+      else run(d.sA + 14, d.sa - 20, 42, f);
       // Leave the northbound landing clear of both riverside roads.
       run(d.sb + 40, d.sB - 12, 42, s => f(bi===4 && s===1170 ? 1159 : s));
     };
@@ -514,12 +545,13 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
         for (const sg of S) { const pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc); }
       });
       if (lights && (!di || bi === 13)) {
-        const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 40)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
+        const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 42)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
+        if (bi === 18) fk.splice(0, fk.findIndex(([s]) => s > -12)); // south of that the slab is inside the hill
         for (const sg of S) { for (const path of sides(sg,fk,d)) st(Gp, path, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25); st(Gp, fk, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25); }
       }
       if (at.length) {
-        // The Seongsu truss hangs below the deck and stands on short piers.
-        for (const s of at) pier(s, deckYAt(d,s) - d.t - (bi === 16 ? 8.6 : parts.haunch(s)), d.w * (bi === 11 ? .86 : .72), twin);
+        // The Seongsu truss hangs below the deck and stands on short wall piers.
+        for (const s of at) bi === 16 ? parts.wallPier(s, deckYAt(d,s) - d.t - 10.4) : pier(s, deckYAt(d,s) - d.t - parts.haunch(s), d.w * (bi === 11 ? .86 : .72), twin);
         if (!L && bi !== 8 && bi !== 9 && bi !== 11) rPiers(d, twin, at.at(-1));
       }
     });
@@ -533,16 +565,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
           for (const sg of S) vp(Dp, s, sg * L.w * 0.36, L.D, yU, 2, 2.4, cS, 1.8, 2.2);
           vp(Dp, s, 0, yU - 1.2, yU, L.w * 0.86, 2.2, CD, U.w * 0.86, 2.4);
         });
-        const [f0, f1] = JET, fp = [], fu = [], fi = [];
-        for (const sg of S) {
-          const bs = fp.length / 3;
-          for (let i = 0; i <= 44; i++) for (let j = 0; j <= 8; j++) {
-            const u = i / 44, t = j / 8, y0 = U.D - 0.7;
-            fp.push(...pt(f0 + (f1 - f0) * u, sg * (hw + 0.35 + 19 * t), y0 + 1.5 * t - (y0 - waterY + 1.5) * t * t)); fu.push(u, t);
-          }
-          for (let i = 0; i < 44; i++) for (let j = 0; j < 8; j++) { const a = bs + i * 9 + j; fi.push(a, a + 9, a + 1, a + 1, a + 9, a + 10); }
-        }
-        fountainGeo = mkGeo(fp, fi, 0, 0, fu);
+        fountainGeo = jets(THREE, pt, ...JET, hw + .35, U.D - .7);
       } else {
         // Only the lower slab carries piers on the shared north viaduct.
         run(U.sA + 14, U.sa - 20, 42, s => pier(s, deckYAt(U,s) - U.t, U.w * .72, 1));
@@ -642,12 +665,14 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
         Dp(pt(sC, sg * hw, deckY + 0.4), pt(sC, sg * (hw + 4.5), deckY + 0.4), 3.6, 1.2, cS, 1);
       }
     } else if (bi === 16) {
-      // Deck truss: the road runs on top, 120 m spans, deeper over the piers. Depth and span are estimates.
-      const a = U.sa + 40, z = a + 600, y = s => deckYAt(U, s) - U.t - .35;
-      truss(a, z, s => { const p = Math.abs(((s - a) / 120 + .5) % 1 - .5) * 2; return y(s) - 5 - 3 * (1 - p) ** 2; }, y, hw - .7, 0x7c2a14, 12);
-      for (let s = a; s < z; s += 120) for (const e of S) gl(pt(s, e * (hw - .1), y(s)), pt(s + 120, e * (hw - .1), y(s + 120)), -.6, lc(s));
+      // Deck truss: the road runs on top, 120 m spans, an arched lower chord. Depths of 12.6 m over the piers and 6 to 7 m
+      // in the span were measured on a 2022 photograph (commons.wikimedia.org/wiki/File:Seongsu_Bridge3.jpg, Glabb, CC BY-SA 4.0), to about 1 m.
+      const p0 = U.sa + 40, a = 132, z = p0 + 600, y = s => deckYAt(U, s) - U.t - .35;
+      const foot = s => { const p = Math.abs(((s - p0) / 120 + .5) % 1 - .5) * 2; return y(s) - 4 - 6 * (1 - p) ** 4; };
+      truss(a, z, foot, y, hw - .7, 0x93360a, 6);
+      for (let s = p0; s < z; s += 120) for (const e of S) { const v = Math.max(s, a), q = s + 120; gl(pt(v, e * (hw - .1), y(v)), pt(q, e * (hw - .1), y(q)), -.6, lc(s)); }
       for (let s = a; s <= z; s += 12) as(pt(s, hw - .7, y(s)), pt(s, .7 - hw, y(s)), .4, 0x6e2210);
-      for (let s = a; s < z; s += 24) for (const e of S) as(pt(s, e * (hw - .7), y(s) - 5), pt(s + 24, -e * (hw - .7), y(s) - 5), .28, 0x6e2210);
+      for (let s = p0 + 48; s < z; s += 24) for (const e of S) as(pt(s, e * (hw - .7), foot(s)), pt(s + 24, -e * (hw - .7), foot(s + 24)), .28, 0x6e2210);
     }
     else if (bi === 15) { // 동호대교: 3호선 위 주황색 80 m 트러스 6개 (위치와 색은 위성 사진, 높이는 추정)
       railBed(dk(U), 5.4, 0.45, 2.8);
@@ -727,12 +752,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     vertexColors:true, transparent:true, side:THREE.DoubleSide, forceSinglePass:true,
     blending:THREE.AdditiveBlending, depthWrite:false
   }) : new THREE.MeshBasicMaterial({ vertexColors: true });
-  const fountainMat = new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uA: { value: 0.85 } },
-    vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: H._hanWater?.ff || 'void main(){gl_FragColor=vec4(1.);}',
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-  });
+  const fountainMat = jetMat(THREE, waterY);
 
   const addM = (g, m, o) => { if (!g) return null; const x = Object.assign(new THREE.Mesh(g, m), o); group.add(x); return x; };
   const deckMesh = addM(Dg(), deckMat, { receiveShadow: true, name: 'han-bridge-decks' });
@@ -783,7 +803,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
       if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color?.setScalar(night ? 1 : 0.72); }
       if (fountainMesh) {
         const G = globalThis.__game, on = fountainOn(Date.now(), G?.hour ?? G?.clockH?.(), /rain|snow/.test(G?.weather?.mode));
-        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0); fountainMat.uniforms.uA.value = night ? 0.86 : 0.56;
+        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0); fountainMat.uniforms.uA.value = .9; fountainMat.uniforms.uN.value = night ? 1 : dusk ? .6 : 0;
       }
       if (sunDir) u.uL.value.copy(sunDir);
       const pal = night ? [0x071324, 0x102542, 0x1c365c, 0x8ab2eb, 0.14] : dusk ? [0x2c3644, 0x41505f, 0xa9b0bc, 0xffd280, 0.08] : [0x3a5f62, 0x52787a, 0xb3c8d2, 0xfff7e2, 0]; // 낮: 실제 한강처럼 탁한 청회녹색(예전 남색은 바다 같았음)

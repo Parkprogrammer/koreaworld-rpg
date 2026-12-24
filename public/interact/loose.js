@@ -13,7 +13,7 @@ export const KINDS = {
   bottle: { r: .032, h: .205, kg: .025, e: .30, roll: 1.0, air: .35, cue: ['can', .22, .55], label: '페트병 줍기' },
   cup: { r: .040, h: .110, kg: .012, e: .12, roll: 2.2, air: .9, cue: ['can', .07, .5], label: '종이컵 줍기' },
   basketball: { r: .119, h: 0, kg: .60, e: .76, roll: .35, air: .05, cue: ['ball', .7, 1], label: '농구공 줍기' },
-  football: { r: .110, h: 0, kg: .43, e: .64, roll: .55, air: .08, cue: ['ball', .55, 1.25], label: '축구공 줍기' },
+  football: { r: .110, h: 0, kg: .43, e: .64, roll: .55, air: .08, cue: ['ball', .55, 1.25], label: '공 차기' },
 };
 // where things are left: [model, chance, what, how far from the thing]
 const LEFT = [
@@ -97,13 +97,66 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   const within = (b, p) => { let o = b; while (o && o !== p) { if (o.visible === false) return false; o = o.parent; } return !!o; };
   const place = (b, up, len) => { b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, f = up?.matrixWorld.elements; if (!f) return [e[12], e[13], e[14]]; const x = e[12] - f[12], y = e[13] - f[13], z = e[14] - f[14], l = hypot(x, y, z) || 1; return [e[12] + x / l * len, e[13] + y / l * len, e[14] + z / l * len]; };
   function follow() {
-    const o = held, K = KINDS[o.kind], R = wrist('R'), fx = sin(st.yaw), fz = cos(st.yaw); let p;
+    if (load) return bear(); const o = held, R = wrist('R'), fx = sin(st.yaw), fz = cos(st.yaw); let p;
     if (R) { p = place(R, hand.er, .085); if (TWO(o) && hand.L) { const q = place(hand.L, hand.el, .085); p = p.map((v, i) => (v + q[i]) / 2); } else { p[0] += cos(st.yaw) * .03; p[2] -= sin(st.yaw) * .03; } } else p = [P.x + fx * .35 - cos(st.yaw) * .2, P.y + 1, P.z + fz * .35 + sin(st.yaw) * .2];
-    if (abs(p[0] - o.x) + abs(p[1] - o.y) + abs(p[2] - o.z) > .0008) { [o.x, o.y, o.z] = p; dirty = true; } o.dir = st.yaw; o.lie = 0; o.spin = 0; void K;
+    if (abs(p[0] - o.x) + abs(p[1] - o.y) + abs(p[2] - o.z) > .0008) { [o.x, o.y, o.z] = p; dirty = true; } o.dir = st.yaw; o.lie = 0; o.spin = 0;
+  }
+  // ---- somebody else's thing on the arms: a box, a bag. They own the mesh, this keeps it in the hands. size: { w, h, d, bag }
+  let load = null;
+  const poseOf = z => (z.bag ? 'carry_bag' : 'carry_box'), armsOf = z => ({ two: !z.bag, wide: z.bag ? .03 : min(z.w / 2, .28), deep: z.d, hold: poseOf(z) });
+  function bear() {
+    const { mesh: m, size: z } = load, R = wrist('R'), fx = sin(st.yaw), fz = cos(st.yaw); let p;
+    if (R) { p = place(R, hand.er, .085); if (!z.bag && hand.L) { const q = place(hand.L, hand.el, .085); p = p.map((v, i) => (v + q[i]) / 2); } } else p = z.bag ? [P.x - cos(st.yaw) * .33, P.y + .75, P.z + sin(st.yaw) * .33] : [P.x + fx * .4, P.y + 1, P.z + fz * .4];
+    m.position.set(p[0], p[1] + (z.bag ? -z.h / 2 - .03 : z.h / 2 + .02), p[2]); m.rotation.set(0, st.yaw + (z.bag ? PI / 2 : 0), 0);
+  }
+  function take(m, z) { lie = lie.filter(b => b.mesh !== m); load = { mesh: m, size: z }; hands.carry(poseOf(z), { arg: armsOf(z) }); }
+  const low = (m, z) => ({ x: m.position.x, y: m.position.y - (z.bag ? -z.h / 2 : z.h / 2 - .04), z: m.position.z });
+  // Lifts it from where it is (fast: straight into the hand). It always ends in the hands, also when the player walks off early.
+  async function lift(m, z, fast) {
+    if (load) letGo(); if (held) drop(); if (!fast && !busy) { const at = low(m, z), from = load; busy = true; await hands.do('pick_up', at, { away: z.bag ? .4 : .26 + z.d / 2, arg: armsOf(z), reach: .6, back: .7, hold: .12, touch: d => { d.arg.got = true; take(m, z); } }); busy = false; if (load !== from) return; }
+    take(m, z);
+  }
+  function letGo() { if (load) { load = null; hands.carry(null); } }
+  // Puts it down at a point of the ground
+  async function put(at, yaw = st.yaw) {
+    if (!load) return; const { mesh: m, size: z } = load, mine = load, goal = { x: at.x, y: at.y + z.h / 2 + .01, z: at.z }, set = () => { m.position.set(goal.x, goal.y, goal.z); m.rotation.set(0, yaw, 0); solid(m, z); };
+    if (!busy) { busy = true; await hands.do('pick_up', { x: at.x, y: at.y + (z.bag ? z.h : .05), z: at.z }, { away: z.bag ? .4 : .26 + z.d / 2, arg: { ...armsOf(z), got: true }, reach: .6, back: .5, hold: .1, touch: d => { d.arg.got = false; if (load === mine) { letGo(); set(); } } }); busy = false; }
+    if (load === mine) { letGo(); set(); }
+  }
+  // ---- boxes that stand on the ground: they stop a body, and give way a little when somebody walks on against them
+  let lie = [];
+  function solid(m, z) { if (!z.bag && !lie.some(b => b.mesh === m)) lie.push({ mesh: m, size: z, vx: 0, vz: 0, turn: 0, quiet: 0 }); }
+  // Keeps a body of radius r out of them. p: { x, y, z }. The player (v: velocity) also pushes.
+  function block(p, r = .26, v = null) {
+    for (const b of lie) {
+      const m = b.mesh.position, dx = p.x - m.x, dz = p.z - m.z, hw = b.size.w / 2, hd = b.size.d / 2; if (abs(dx) > hw + hd + r || abs(dz) > hw + hd + r || p.y > m.y + b.size.h / 2 - .06 || p.y < m.y - 1.5) continue;
+      const c = cos(b.mesh.rotation.y), s = sin(b.mesh.rotation.y), x = dx * c - dz * s, z = dx * s + dz * c, qx = clamp(x, -hw, hw), qz = clamp(z, -hd, hd); let nx = x - qx, nz = z - qz, d = hypot(nx, nz), out = r - d; if (out <= 0) continue;
+      if (d > 1e-4) { nx /= d; nz /= d; } else if (hw - abs(x) < hd - abs(z)) { nx = x < 0 ? -1 : 1; nz = 0; out = r + hw - abs(x); } else { nx = 0; nz = z < 0 ? -1 : 1; out = r + hd - abs(z); }
+      const wx = nx * c + nz * s, wz = nz * c - nx * s; p.x += wx * out; p.z += wz * out; if (!v) continue;
+      const into = -(v.x * wx + v.z * wz); if (into < .5) continue; const go = min(2.2, into * .6), was = -(b.vx * wx + b.vz * wz); if (was >= go) continue;
+      if (!b.quiet) { globalThis.__koopSfx?.cue?.('hit_person_2', clamp(into / 14, .06, .3), m.x, m.z, { rate: 1.3 }); if (into > 3.4) hands.react('bumped', { arg: { x: 0, z: 1, hard: min(.6, into / 9) }, seconds: .8 }); } b.quiet = .5;
+      b.vx -= wx * (go - was); b.vz -= wz * (go - was); b.turn = clamp((qx * nz - qz * nx) * go * 4, -2, 2);          // off the middle it turns
+    }
+  }
+  function slide(dt) {
+    for (const b of lie) {
+      if (!b.mesh.parent) { lie = lie.filter(q => q.mesh.parent); return; } const m = b.mesh.position, v = hypot(b.vx, b.vz), low = b.size.h / 2 + .01; b.quiet = max(0, b.quiet - dt); if (!v && !b.fall) continue;
+      const x = m.x, z = m.z, at = { x: x + b.vx * dt, y: m.y - low, z: z + b.vz * dt }; push(at, min(b.size.w, b.size.d) / 2); const h = ground(at.x, m.y - low + .1, at.z);
+      if (Number.isFinite(h) && h > m.y - low + .09) b.vx = b.vz = 0; else { m.x = at.x; m.z = at.z; b.mesh.rotation.y += b.turn * dt; if (Number.isFinite(h)) { const y = h + low; b.fall = m.y - y > .005 ? (b.fall || 0) + G9 * dt : 0; m.y = b.fall ? max(y, m.y - b.fall * dt) : y; } }          // stops at a kerb, drops off one
+      const k = v ? max(0, v - .35 * G9 * dt) / v : 0; b.vx *= k; b.vz *= k; b.turn *= k;
+    }
   }
   const carry = o => hands.carry('carry_thing', { arg: { two: TWO(o), wide: KINDS[o.kind].r } });
+  // A kick: up to the ball from behind, then the leg swings through. On the run it is taken in the stride. The camera says where to.
+  async function kick(o) {
+    if (busy || held || load) return; const v = velocity(), s = hypot(v.x, v.z), vx = -sin(st.camYaw), vz = -cos(st.camYaw), off = clamp(s / 6, 0, 1), hard = .55 + .45 * off; busy = true;
+    const shoot = () => { const d = 9 + 11 * off, c = .16 + .16 * Math.random() + clamp(-(st.camPitch || 0) * .4, 0, .35), a = (Math.random() - .5) * (.05 + .10 * off), x = vx * cos(a) - vz * sin(a), z = vz * cos(a) + vx * sin(a); o.vx = x * d * cos(c); o.vz = z * d * cos(c); o.vy = d * sin(c); o.y += .02; o.down = false; o.by = .8; o.moved = true; o.free = false; wake(o); sound(o, d); };
+    if (s > 1.6 && hands.react('kick_ball', { arg: { hard }, seconds: .72 })) { strike = { t: .24, o, shoot }; return; }
+    await hands.do('kick_ball', () => o, { stand: { x: o.x - vx * .46 - vz * .10, z: o.z - vz * .46 + vx * .10 }, facing: atan2(vx, vz), arg: { hard }, side: 'R', reach: .25, hold: .04, back: .44, touch: shoot }); busy = false;
+  }
+  let strike = null;
   async function pick(o) {
-    if (held || busy) return; busy = true; o.vx = o.vz = 0; o.awake = false; const arg = { two: TWO(o), wide: KINDS[o.kind].r, k: 0 };
+    if (held || busy || load) return; if (o.kind === 'football') return kick(o); busy = true; o.vx = o.vz = 0; o.awake = false; const arg = { two: TWO(o), wide: KINDS[o.kind].r, k: 0 };
     let spot = null; const ok = await hands.do('pick_up', () => held === o ? spot : (spot = { x: o.x, y: o.y, z: o.z }), { away: TWO(o) ? .42 : .36, arg, reach: .45, back: .5, hold: .1, touch: d => { held = o; d.arg.got = true; o.moved = true; sound(o, 1); carry(o); } });
     busy = false; if (!ok && held !== o) wake(o);
   }
@@ -137,7 +190,7 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
 
   // ---- feet, people and cars
   function kicks(dt) {
-    const v = velocity(), s = hypot(v.x, v.z), foot = st.mode === 'walk' && !st.bike && !busy && s > .5, car = st.mode === 'drive' ? st.car : null;
+    const v = velocity(), s = hypot(v.x, v.z), foot = st.mode === 'walk' && !st.bike && !hands.busy && !strike && s > .5, car = st.mode === 'drive' ? st.car : null;
     for (const o of all) {
       if (o === held) continue; const K = KINDS[o.kind]; o.by = max(0, (o.by || 0) - dt);
       if (foot && !o.by && o.y - P.y < .45 && o.y - P.y > -.2) {
@@ -198,16 +251,19 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   }
 
   return {
-    all, add, pick, toss, drop, aim, get held() { return held; }, get busy() { return busy; }, get mesh() { return mesh; },
+    all, add, pick, toss, drop, aim, kick, lift, put, letGo, solid, block: (p, r, me) => { if (lie.length) block(p, r, me ? velocity() : null); }, get load() { return load?.mesh || null; }, get held() { return held; }, get busy() { return busy; }, get mesh() { return mesh; },
     // for the prompt of city-interact.js
     near(x, z, out) {
-      if (busy) return; if (held) { const a = aim(); out.push({ kind: 'toss', x: P.x, z: P.z, d: 1.2, r: 2, icon: a.bin ? '🗑️' : a.hoop ? '🏀' : '🫳', label: a.bin ? say.bin : a.hoop ? say.shoot : say.toss, low: a.bin || a.hoop ? 0 : 1 }); return; }
+      if (busy || load) return; if (held) { const a = aim(); out.push({ kind: 'toss', x: P.x, z: P.z, d: 1.2, r: 2, icon: a.bin ? '🗑️' : a.hoop ? '🏀' : '🫳', label: a.bin ? say.bin : a.hoop ? say.shoot : say.toss, low: a.bin || a.hoop ? 0 : 1 }); return; }
       let best = null, bd = 1.15; for (const o of all) { const d = hypot(o.x - x, o.z - z); if (d < bd && abs(o.y - P.y) < .6 && hypot(o.vx, o.vz) < 1.2) { bd = d; best = o; } }
       if (best) out.push({ kind: 'loose', x: best.x, z: best.z, d: bd + .4, r: 1.2, icon: best.kind === 'basketball' ? '🏀' : best.kind === 'football' ? '⚽' : '🫳', label: KINDS[best.kind].label, thing: best });
     },
     step(dt, hidden) {
       if (!(dt > 0)) return; dt = min(dt, .05); if ((scanT -= dt) <= 0 && !hidden) { scanT = 1.1; scan(); }
       if (held && st.mode !== 'walk') { flying = null; busy = false; drop(); }
+      if (load) { if (!load.mesh.parent) letGo(); else { load.mesh.visible = st.mode === 'walk'; bear(); } }
+      if (lie.length) slide(dt);
+      if (strike && (strike.t -= dt) <= 0) { const { o, shoot } = strike; strike = null; busy = false; if (hypot(o.x - P.x, o.z - P.z) < 1.5) shoot(); }
       if (flying && (flying.t -= dt) <= 0) release();
       if (!all.length) { if (dirty) draw(); return; }
       kicks(dt);
@@ -218,5 +274,7 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
       }
       if (held) follow(); if (mesh && hidden) mesh.visible = false; else if (dirty) draw(); else if (mesh && !hidden && used) mesh.visible = all.some(o => hypot(o.x - P.x, o.z - P.z) < SEEN);
     },
+    // 길 위에서 치운다 (이야기의 공과 캔, street/deeds.js)
+    remove(o) { if (held === o) drop(); const i = all.indexOf(o); if (i >= 0) { all.splice(i, 1); dirty = true; } },
   };
 }

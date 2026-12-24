@@ -1,5 +1,13 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
+// Does (x, z) stand on a wall that the city itself gave a shop front? list: colliders of the tile. Such a wall has its own boards, awnings
+//   and doors, so the loose awning set (board, striped awning, two planters) would cover the neighbour's sign (Gasan, 2026-12).
+export function onShopWall(list, x, z) {
+  return (list || []).some(({ pts: P, tops }) => tops && Object.keys(tops).some(k => {
+    const i = +k * 2, j = (i + 2) % P.length, dx = P[j] - P[i], dz = P[j + 1] - P[i + 1], L = Math.hypot(dx, dz), u = x - P[i], v = z - P[i + 1];
+    return L > 0 && Math.abs(u * dz - v * dx) / L < .8 && u * dx + v * dz > 0 && u * dx + v * dz < L * L;
+  }));
+}
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
 const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
@@ -182,6 +190,13 @@ if(win*step(abs(z-.19),.0015)>.5&&q.r>.86&&q.b<.7)totalEmissiveRadiance*=mix(.42
   // four generic layouts and one of six inks by a whole number from its position, the same number props-ext/sign-extras.js uses to place the
   // name: band below, emblem panel at the left, large discs, dusk hills. Vinyl seams, faded top, dust runs and the light of the five
   // lamps at night on top. Artwork, colours and dirt are estimates; none of it copies a real advertisement.
+  // Church crosses (church-cross, scripts/lib/roof-props/models.mjs): the tubes stay red. At the strength of the other lamps the red
+  // clipped to pale orange after dark. The metal between them takes up their glow, so that the cross also reads red from far away.
+  const CROSS = `
+if(vLY>3.&&vLY<9.3&&abs(vLP.x)<1.42&&abs(vLP.z)<.24&&min(abs(vLP.x),abs(vLP.y-7.2))<.245){
+if(c.r-max(c.g,c.b)>.6)totalEmissiveRadiance=vec3(1.5,.02,.015)*(.35+.85*uN);
+else if(abs(c.r-.624)<.01&&abs(c.b-.651)<.01){float d=abs(max(.24-abs(vLP.x),.24-abs(vLP.y-7.2))-.075);totalEmissiveRadiance+=vec3(.75,.012,.008)*(.3+.7*exp(-d*d/.003))*uN;}
+}`;
   const BOARD = `
 if(vLP.z>.45&&all(lessThan(abs(vColor.rgb-vec3(.012,.06,.13)),vec3(.004)))){
 float id=floor(vStair.z+.5),lay=mod(id,4.),ink=mod(floor(id/4.),6.);
@@ -252,7 +267,7 @@ diffuseColor.rgb*=.84+.28*n2;
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.15,2.2,2.)+vec3(.02,0.,0.),.3*smoothstep(.25,.85,vLY));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.055,.05),step(.97,n)*step(.4,n2)*.8);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22,vLY))*(.55+.3*n2));}}`)
-      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK + GOODS + BOARD);
+      .replace('#include <emissivemap_fragment>', (meta.frag || '#include <emissivemap_fragment>') + STAIR_GLASS + STAIR_BRICK + GOODS + CROSS + BOARD);
   };
   wearProp(mat, STAIR_WEAR);
 
@@ -698,7 +713,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy };
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }
@@ -805,7 +820,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     if (at[0] !== x || at[1] !== z) vents.set(key, at); // unmoved: asked again, the roads of the next chunk may still be on their way
     return at;
   };
-  let line = null, waits = 0, seenT, seenL; // waits: planters left out until the trees and lamps beside them are known
+  let line = null, waits = 0, seenT, seenL, seenG; // waits: planters left out until the trees and lamps beside them are known
   if (importExt && coll.kindAt && coll.hasRoad) importExt('kerb-line.js').then(K => { if (!disposed) { line = K.kerbLine(coll); lastC = -1; } }).catch(() => {});
   function* rebuildGen(px, pz) {
     if (!ready) return;
@@ -863,7 +878,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (vS > uS) { [uS, vS] = [vS, uS]; [ux, uz] = [-uz, ux]; }
       const yaw = Matan2(-uz, ux);
 
-      if (vS >= 10 && uS >= 18 && uS / vS >= 1.6 && h <= 92 && hv < .85) {
+      // The gabled crown with dormers belongs to apartment slabs (use 1). Offices keep a flat roof.
+      if (b.k === 1 && vS >= 10 && uS >= 18 && uS / vS >= 1.6 && h <= 92 && hv < .85) {
         const sX = clamp(uS * .032, .7, 2.2), sZ = clamp(vS * .064, .6, 1.5);
         if (inRect(P, cx, cz, ux, uz, 10 * sX, 5 * sZ, 0)) {
           stage(3, cx, b.top, cz, yaw, sX, clamp(.85 + sZ * .2, .95, 1.22), sZ); continue;
@@ -950,12 +966,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const stops = line && globalThis.__game?.busStops?.stops || [], trees = line && streamer.boulevardTrees || [], L = line && globalThis.__game?.streetlights, lamps = L?.lamps || [];
     waits = 0; seenT = streamer.boulevardTrees; seenL = L?.version;
     line?.seen([stops.length, stops[0]?.x, stops.at(-1)?.z] + ',' + (scene.userData.mxSeoul?.() || []).length); // runs laid before the stops and exits came in are laid again
-    const free = (x, z) => !inExit(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
+    // The drive of a fire station (public/traffic-ext/station-front.js) stays open for its engine.
+    const gates = globalThis.__koopGates?.spots || [], drive = (x, z) => gates.some(g => d2(g.x, g.z, x, z) < g.r * g.r); seenG = globalThis.__koopGates?.version;
+    const free = (x, z) => !inExit(x, z) && !drive(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
     const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
     const room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7);
     for (const a of S) {
       if (!(++k & 63) && over()) yield;
       let [i, x, y, z, ...r] = a;
+      if (i !== FENCE && i !== 7 && drive(x, z)) continue;
       if (line && i === FENCE) {
         const run = line.fence(x, y, z, r[0], free);
         if (over()) yield;
@@ -979,6 +998,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (share && Mabs(Msin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 > share) continue;
       // a pair of street bins inside a recycling shed stood in its bins
       if (meta.files[i] === LITTER && S.some(b => meta.files[b[0]] === 'recycling-bins' && d2(b[1], b[3], x, z) < 9)) continue;
+      if (meta.files[i] === 'commercial-awning' && onShopWall(coll.byChunk?.get(`${Math.floor(x / 500)},${Math.floor(z / 500)}`), x, z)) continue;
       const own = stands.has(i);
       if (own && inExit(x, z)) continue;
       if (KERBSIDE.has(meta.files[i])) {
@@ -1056,7 +1076,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         // Start the destination batch now, but let an active batch finish.
         const due = dtSum > .75 || (moved > 550 && !gen);
         if (due && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
-        if (due && (c != lastC || av != lastA || mv || waits && (streamer.boulevardTrees !== seenT || globalThis.__game?.streetlights?.version !== seenL))) {
+        if (due && (c != lastC || av != lastA || mv || seenG !== globalThis.__koopGates?.version || waits && (streamer.boulevardTrees !== seenT || globalThis.__game?.streetlights?.version !== seenL))) {
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
       }

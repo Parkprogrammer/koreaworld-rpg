@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createFlightFeel, buffet, sides, NEAR } from '../public/app-ext/flight-feel.js';
+import { createRush, SHUTTER } from '../public/app-ext/rush-blur.js';
 import { createFlightStep } from '../src/autofly.js';
 import { suitMix } from '../public/sfx/sfx-core.js';
 
@@ -37,6 +38,22 @@ const axis = (o, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(o.quater
   assert.ok(axis(w.person, -1, 0, 0).y < -.5, 'right shoulder down'); const r = axis(w.camera, 1, 0, 0).y; assert.ok(r < -.1 && r > -.35, 'horizon ' + r);
   assert.ok(calls.tips.length > 0);
 }
+{ // flat out the camera comes nearer and looks down on the back, slow flight keeps the place the player chose
+  const w = world(); w.run([0, 0, false, 0], 60);
+  const seen = () => { const d = w.camera.position.clone().sub(w.st.pos); return [d.length(), d.y / d.length()]; }, [far, low] = seen();
+  w.run([1, 0, true, 0], 400); const [near, high] = seen();
+  assert.ok(near < far * .8 && near > 4, 'near ' + near); assert.ok(high > low + .15 && high < .8, 'high ' + high);
+}
+{ // motion blur: only the standing city, only in fast flight, by the way flown while the shutter is open
+  const camera = new THREE.PerspectiveCamera(65, 1.7, .3, 1e4); camera.position.set(0, 102, 8); camera.lookAt(0, 101, 0); camera.updateMatrixWorld();
+  const st = { pos: new THREE.Vector3(0, 100, 0), flyVel: new THREE.Vector3() }; let on = st;
+  const m = createRush(THREE, camera, () => on), { rush, flyer, nearer } = m.uniforms;
+  st.flyVel.z = -20; assert.equal(m.update(), false); assert.equal(rush.value.length(), 0);
+  st.flyVel.z = -278; assert.equal(m.update(), true);
+  assert.ok(Math.abs(rush.value.length() - 278 * SHUTTER) < 1e-6 && rush.value.z < -2.5, 'straight ahead'); assert.equal(nearer.value, 1);
+  const { x, y, z } = flyer.value; assert.ok(Math.abs(x - .5) < 1e-6 && Math.abs(y - .5) < .01 && Math.abs(z - 8.06) < .1, 'the pilot stays sharp');
+  on = null; assert.equal(m.update(), false); assert.equal(rush.value.length() + nearer.value, 0, 'off on foot, in photos and in cars');
+}
 { // the body never gets smaller in the picture because the view opens up
   const w = world(); w.run([1, 0, true, 0], 300); w.camera.fov = 82; const wide = []; w.run([1, 0, true, 0], 90);
   wide.push(w.camera.position.distanceTo(w.at)); w.camera.fov = 65; w.run([1, 0, true, 0], 1); assert.ok(w.camera.position.distanceTo(w.at) > wide[0] * 1.2);
@@ -50,6 +67,11 @@ const axis = (o, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(o.quater
 }
 { // the camera does not sit inside a house
   const w = world({ wall: (x, z) => z > 6 && Math.abs(x) < 40 }); w.run([0, 0, false, 0], 90); assert.ok(w.camera.position.z < 6.3, 'camera at ' + w.camera.position.z);
+}
+{ // flying along a wall it keeps clear of the facade, and comes back without a jump once the wall ends
+  const w = world(); w.coll.push = (p, r) => { if (p.z > -60 && p.x < r) p.x = r; }; w.st.pos.x = .6; w.st.flyVel.set(0, 0, -20); let x = 9, jump = 0;
+  for (let i = 0; i < 240; i++) { w.run([1, 0, false, 0], 1); const c = w.camera.position; if (c.z > -60) assert.ok(c.x >= NEAR.eye - 1e-6, 'clear of the wall ' + c.x); else jump = Math.max(jump, Math.abs(c.x - x)); x = c.x; }
+  assert.ok(jump < .1 && Math.abs(x - w.st.pos.x) < .3, 'returns softly ' + [jump, x, w.st.pos.x]);
 }
 { // coming down: dust below, a soft step. Falling hard: a thump and a shake
   calls.wash = []; calls.thump = []; cues.length = 0;

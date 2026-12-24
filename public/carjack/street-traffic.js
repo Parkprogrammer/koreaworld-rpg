@@ -4,11 +4,13 @@ import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dlvStop } from '../traffic-ext/freight.js';
 import { dayType } from '../lib/shop-hours.js';
+import { createAfterCrash } from '../traffic-ext/after-crash.js';
+import { createManners } from '../traffic-ext/manners.js';
 import { curveKmh, edgeRadius, wetSpeed, HARD_SPEED } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
-export function createStreetTraffic() {
+export function createStreetTraffic({ THREE = null } = {}) {
   const G = () => window.__game || {}, { min, max, floor, sin, cos } = Math;
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
   let tick = 0, clock = 0, stations = null;
@@ -37,8 +39,9 @@ export function createStreetTraffic() {
   }
   // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
-  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
+  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.ch?.wy && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
+  const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
   function flow(tr, dt) {
@@ -78,7 +81,7 @@ export function createStreetTraffic() {
   // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
-      const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
+      const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; if (pc._b) pc.maxSpeed = pc._b; /* flow()는 순찰차를 다시 보지 않는다 */ };
       if (!pc.active || !car.active || pc.spawnN !== n1 || car.spawnN !== n2 || pc.pursuit) { done(); continue; }
       if (q.t) { if ((q.t -= dt) <= 0) { done(); pc.motion[2] = car.motion[2] = 0; pc.sig = car.sig = 0; } continue; }
       if (pc.edge !== e || car.edge !== e) { done(); continue; }
@@ -157,20 +160,26 @@ export function createStreetTraffic() {
   const tr0 = () => G().traffic || {};
   // 플레이어 시야 밖(300m 밖이거나 카메라 뒤쪽)인가. 차를 옮기는 일은 시야 밖에서만 한다.
   function unseen(x, z, far = 9e4) { const st = G().st, P = st?.pos; if (!P) return true; const ca = (st.camYaw ?? (st.yaw ?? 0) - Math.PI) + Math.PI, dx = x - P.x, dz = z - P.z, d2 = dx * dx + dz * dz; return far && d2 > far || dx * sin(ca) + dz * cos(ca) < 0.35 * Math.sqrt(d2); }
+  function giveUp(ag) { uturns.delete(ag); ag.motion[2] = 0; ag.nf = ag.nx = ag.n2 = ag.n2e = null; ag.turn = ag.sig = 0; }
   function uturn(tr, dt) {
     for (const [ag, u] of uturns) {
       const m = ag.motion;
-      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent) { uturns.delete(ag); continue; }
+      if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent || !u.go && (ag.em || ag.home)) { uturns.delete(ag); continue; }
       if (!u.go) {
         if (ag.edge !== u.e || ag.nx !== u.p) { uturns.delete(ag); continue; }
-        if (u.e.L - m[0] > 2.5) continue;
-        // 맞은편에서 오는 차가 있으면 기다린다
+        // 마주 오던 차가 이미 같은 교차로에서 유턴하고 있으면 돌지 않는다. 둘이 서로의 자리를 기다리며 마주 선 채 끝나지 않았다(서울대입구)
+        const rem = u.e.L - m[0], near = rem < (u.e.sr || 16) + 10;
+        if (near && !u.near && [...uturns.values()].some(o => o.near && o.e !== u.e && o.e.el === u.e.el)) { giveUp(ag); continue; }
+        u.near = near;
+        if (rem > 2.5) continue;
+        // 맞은편에서 오는 차가 있으면 기다린다. 제 정지선에 서 있는 차는 오는 차가 아니다
         const p = u.p, sx = p.pts[0], sz = p.pts[1];
-        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > -40 && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
+        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > (q[1] > 0.5 ? -40 : -o.len * 0.5 - 1) && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
         m[2] = max(m[2], 0.25); m[1] = 0; ag.sig = 1;
-        // 유턴은 신호에 맞춰 한다: 좌회전 화살표가 있으면 화살표일 때, 없으면 초록일 때(적신호,황색엔 기다림)
-        const ph = tr.vehOf?.(u.e) ?? -1, sigOk = ph < 0 || (ph >= 2 ? ph === 2.25 : ph === 0);
-        if (busy || !sigOk || (u.w = (u.w || 0) + dt) < 0.8) { if (u.w > 25) { uturns.delete(ag); m[2] = 0; ag.nf = null; } continue; }
+        // 신호는 정지선에서 이미 지켰다(교통 매니저의 좌회전 신호). 교차로 안에서 다음 신호를 기다리면 가로지르는 차를 모두 막으므로 빈틈만 보고,
+        // 6초 안에 못 돌면(추정) 유턴을 그만두고 갈 수 있는 길로 빠져나간다
+        u.w = (u.w || 0) + dt;
+        if (busy || u.w < 0.8) { if (u.w > 6) giveUp(ag); continue; }
         const x0 = m[4], z0 = m[6], hx = u.e.dx1, hz = u.e.dz1, off = max(0, (p.sep || 0) * 0.5 - 1.7), x1 = sx + p.dz0 * off + p.dx0 * 4, z1 = sz - p.dx0 * off + p.dz0 * 4;
         const D = hypot(x1 - x0, z1 - z0), k = D * 0.67 + 2;
         u.go = 1; u.t = 0; u.v = 1; u.y = m[5]; u.b = [x0, z0, x0 + hx * k, z0 + hz * k, x1 + hx * k, z1 + hz * k, x1, z1]; u.L = D * 1.6 + k;
@@ -182,7 +191,7 @@ export function createStreetTraffic() {
       m[4] = x; m[6] = z; m[9] = Math.atan2(gx, gz); m[7] = gx / (hypot(gx, gz) || 1); m[8] = gz / (hypot(gx, gz) || 1); m[2] = 0.25; ag.sig = 1;
       if (t >= 1) {
         const p = u.p;
-        ag.edge = p; m[0] = 4; ag.nf = ag.nx = ag.cv = null; ag.turn = ag.pt = 0; ag.lane = 0; ag.lo = -(x - p.pts[0] - p.dx0 * 4) * p.dz0 + (z - p.pts[1] - p.dz0 * 4) * p.dx0; m[2] = 0; m[1] = 4; ag.sig = 0;
+        ag.edge = p; m[0] = u.s ?? 4; /* u.s: turned round in mid road (after-crash.js) */ ag.nf = ag.nx = ag.cv = null; ag.turn = ag.pt = 0; if (!u.lo) ag.lane = 0; ag.lo = u.lo ?? -(x - p.pts[0] - p.dx0 * 4) * p.dz0 + (z - p.pts[1] - p.dz0 * 4) * p.dx0; m[2] = 0; m[1] = 4; ag.sig = 0;
         uturns.delete(ag); uDone++;
       }
     }
@@ -194,6 +203,7 @@ export function createStreetTraffic() {
       if (hash(ag.slot * 13 + 5, e.id) > (window.__utP ?? 0.12)) continue;
       const P = G().st?.pos;
       if (P && (m[4] - P.x) ** 2 + (m[6] - P.z) ** 2 > 640000) continue;
+      if (ag.em || ag.home) continue; // 부름을 받고 가는 차는 정해진 길로 간다(traffic-ext/dispatch.js)
       const p = partnerOf(e);
       uTry++;
       if (!p) continue;
@@ -362,11 +372,14 @@ export function createStreetTraffic() {
     spT = 30;
     tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
+  const after = createAfterCrash({ THREE, G, uturns, unseen });
   return {
+    after,
     get limit() { return { loaded: limSt === 2, shown: bK }; },
     get lanes() { return { loaded: lnSt === 2, edges: lnN }; },
     get turnBans() { const b = G().traffic?.graph?.tb; return { loaded: tbSt === 2, pairs: b?.size || 0 }; },
     get routes() { return { idx: !!rtIdx, tiles: [...RTT].map(([k, o]) => k + (o ? '' : '?')).join(' ') }; },
+    manners,
     get uturnList() { return [...uturns]; },
     get stats() { return { pulls: pulls.size, boarding: boarding.size, shifted: shifted.size, uturning: uturns.size, uturns: uDone, uTry, uSeen }; },
     update(dt) {
@@ -382,7 +395,9 @@ export function createStreetTraffic() {
       flow(tr, dt);
       stops(tr, dt);
       garbage(tr, dt);
+      after.update(dt);
       uturn(tr, dt);
+      manners.update(tr, dt);
       // 탈 사람: 문 앞까지 걸어가면 탄다
       for (const a of boarding) if (a._rd || a.ab || !a.st) boarding.delete(a); else if (hypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.wt = 0; a.st = 0; boarding.delete(a); }
       // 배달 오토바이 차로 사이 빠져나가기: 신호 대기 줄에서 앞차에 막히면 1,2차로 사이(차선 위)로 붙어 줄 앞으로 나간다.
@@ -419,7 +434,7 @@ export function createStreetTraffic() {
         const m = ag.motion, e = ag.edge, x = m[4], z = m[6];
         if ((x - P.x) ** 2 + (z - P.z) ** 2 > 360000) continue;
         // 택시 승강장: 역 120m 안을 지나는 빈 택시가 가끔 길가에 비상등 켜고 손님을 기다린다
-        if (ag.kind === 'taxi' && !ag.hl && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
+        if (ag.kind === 'taxi' && !ag.hl && !ag.em && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
           stations.some(s => hypot(s.x - x, s.z - z) < 120)) ag.hl = { a: null, s: m[0] + 20, t: 0 };
         // 버스 정류장: 서 있는 동안 근처에서 기다리던 시민 몇 명이 앞문으로 걸어가 타고, 탈 사람이 있으면 그만큼 더 선다
         if (ag.isBus && m[2] > 0 && e.stopS > 0 && Math.abs(m[0] - e.stopS) < 4 && ag._bs !== e.id + ':' + ag.spawnN) {

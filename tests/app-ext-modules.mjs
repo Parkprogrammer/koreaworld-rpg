@@ -64,14 +64,14 @@ for (const f of walk('public/app-ext')) {
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   if (f === 'public/app-ext/fleet.js') {
     // The shared garage lives outside the bundle and loads its public preview on demand.
-    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
+    assert.deepEqual(imps, ['../airports/flight-view.js', '../ui/transport.js', './fleet-boarding.js', './fleet-light.js', './fleet-thrust.js', './car-dents.js', './fleet-drive.js', './drive-view.js', './tyre-marks.js', './glass-bits.js', './scooter-scars.js', '../sfx/sfx-core.js', './fleet-aircraft.js', './fleet-damage.js', '../traffic-ext/vehicle-wear.js', './fleet-contacts.js', './fleet-boat.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
   } else if (f === 'public/app-ext/street-ao.js') {
     // Keep the desktop lighting helpers local to the public renderer.
-    assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js']);
+    assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js', './rush-blur.js']);
     assert.equal(typeof (await import('../public/app-ext/meadow.js')).createMeadow, 'function');
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
@@ -98,9 +98,15 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/flight-fx.js') {
     // Effects of moving craft, and the pose and camera of suit flight.
     assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js']);
+  } else if (f === 'public/app-ext/large-map.js') {
+    // The painter of the Seoul picture, also fetched only with the large map.
+    assert.deepEqual(imps, ['./seoul-atlas.js']);
   } else if (f === 'public/app-ext/campus-draw.js') {
     // Sends its shapes to the graphics card in slices, the way the shadow batch does.
     assert.deepEqual(imps, ['./lm-shadow.js']);
+  } else if (f === 'public/app-ext/temporal-light.js') {
+    // Fast flight blurs the finished picture the same way with and without the history.
+    assert.deepEqual(imps, ['./rush-blur.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
@@ -221,7 +227,8 @@ for (const f of walk('public/app-ext')) {
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
   } else if (f === 'public/app-ext/korea-stream.js') {
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
-    assert.deepEqual(imps, ['./earcut.js', './campus-ground.js']); // the mapped ground of a campus: it imports nothing itself
+    // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', '../nature/jeju-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
@@ -244,6 +251,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/fleet-light.js') {
     // The shown shape carries the turning wheels and the dents.
     assert.deepEqual(imps, ['./fleet-wheels.js', './car-dents.js']);
+  } else if (f === 'public/app-ext/car-dents.js') {
+    // Fallen two-wheelers and the pieces that drop off broken glass have files of their own.
+    assert.deepEqual(imps, ['./fleet-wheels.js', './scooter-scars.js', './glass-bits.js']);
   } else if (f === 'public/app-ext/kerb-line.js') {
     // Fences stop at the same crossings that the walkers use.
     assert.deepEqual(imps, ['../npc/crosswalk.js']);

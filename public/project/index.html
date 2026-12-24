@@ -11,17 +11,22 @@
 <link rel="alternate" hreflang="ko" href="https://yj-yu.github.io/koreaworld-rpg/project/?lang=ko">
 <link rel="stylesheet" href="model-view.css">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="img/previews/seoul-namsan.webp" fetchpriority="low">
 <meta property="og:title" content="KO-OP | A Playable Open-Data Digital Twin of Korea">
 <meta property="og:description" content="A walk through the places and daily lives represented in KO-OP. Explore the landmark atlas and compare simulated travel with Seoul's hourly population data.">
 <meta property="og:image" content="https://yj-yu.github.io/koreaworld-rpg/project/img/seoul-namsan.webp">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="768">
+<meta property="og:image:alt" content="A game engine view of Namsan Seoul Tower and the city at sunset">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://yj-yu.github.io/koreaworld-rpg/project/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="citation_title" content="KO-OP: A Playable Open-Data Digital Twin of Korea">
 <meta name="citation_author" content="KO-OP Contributors">
 <meta name="citation_publication_date" content="2026/12/10">
-<link rel="stylesheet" href="project.css">
+<link rel="stylesheet" href="project.css?v=7c6b63486495">
 <script>
-  document.documentElement.classList.add('js');
+  document.documentElement.classList.add('js', 'at-cover');
   if ((new URLSearchParams(location.search).get('lang') || (location.hash === '#street-ko' ? 'ko' : 'en')) === 'ko') {
     document.documentElement.lang = 'ko';
     document.title = 'KO-OP | 공공데이터로 만든 한국의 디지털 트윈';
@@ -64,41 +69,49 @@
     </nav>
     <div class="mast-options">
       <a class="switch" lang="ko" hreflang="en" href="?lang=en"><svg class="ic" aria-hidden="true"><use href="#ic-globe"/></svg> English</a>
-      <a class="switch" lang="en" hreflang="ko" href="?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-globe"/></svg> 한국어</a>
+      <a class="switch" lang="en" hreflang="ko" href="?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-globe"/></svg> Korean (한국어)</a>
       <button type="button" id="menu" aria-controls="sections" aria-expanded="false" aria-label="Menu" data-ko="메뉴" data-en="Menu"><svg class="ic" aria-hidden="true"><use href="#ic-menu"/></svg><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
     </div>
   </div>
 </header>
 
 <main>
-<div class="wrap">
-  <div class="intro" id="abstract">
-    <div class="headline">
-      <p class="eyebrow"><span>Open research project</span><span>2026</span></p>
-      <h1 lang="ko">공공데이터로 만든<br>한국의 <em>디지털 트윈</em></h1>
-      <h1 lang="en">A Playable Open-Data<br>Digital Twin of <em>Korea</em></h1>
-      <a class="author" href="https://github.com/yj-yu/koreaworld-rpg/graphs/contributors">KO-OP Contributors <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
-    </div>
-    <div class="lead">
-      <p><span lang="ko">한국의 거리를 걸으며 가상 시민의 하루를 경험해 보세요. KO-OP는 도시의 3D 지도와 생활 모형을 연결해 사람들이 언제, 어디로 이동하는지 연구합니다.</span><span lang="en">Walk the streets of Korea through the eyes of a simulated resident. KO-OP brings 3D maps and models of daily life together to study when and where people travel.</span></p>
-      <div class="actions">
-        <a class="button primary" lang="ko" href="../?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> 직접 체험</a>
-        <a class="button primary" lang="en" href="../?lang=en"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Play demo</a>
-        <a class="button" href="https://github.com/yj-yu/koreaworld-rpg"><svg class="ic" aria-hidden="true"><use href="#ic-code"/></svg> <span lang="ko">코드</span><span lang="en">Code</span></a>
-        <a class="button" href="https://huggingface.co/datasets/yj2218/koop-research"><svg class="ic" aria-hidden="true"><use href="#ic-data"/></svg> <span lang="ko">데이터</span><span lang="en">Dataset</span></a>
-        <a class="button" href="#cite"><svg class="ic" aria-hidden="true"><use href="#ic-quote"/></svg> <span lang="ko">인용</span><span lang="en">Cite</span></a>
-      </div>
-    </div>
-  </div>
-
+<div id="abstract">
   <figure id="street-ko" class="cover" aria-label="In-game views" data-ko="게임 속 풍경" data-en="In-game views">
     <div id="street">
       <a href="img/seoul-namsan.webp" id="cover-zoom" data-view="hero">
-        <img id="panorama" src="img/seoul-namsan.webp" alt="Namsan Seoul Tower at sunset" width="1920" height="768" fetchpriority="high">
-        <span class="zoom" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+        <picture>
+          <source id="portrait-view" media="(max-width:620px) and (orientation:portrait)" srcset="img/seoul-namsan-portrait.webp">
+          <source id="wide-view" srcset="img/seoul-namsan.webp">
+          <img id="panorama" src="img/previews/seoul-namsan.webp" alt="Namsan Seoul Tower at sunset" data-ko="해질녘 남산서울타워와 서울 도심" data-en="Namsan Seoul Tower at sunset" width="1920" height="768" fetchpriority="high">
+        </picture>
+        <span class="zoom" aria-hidden="true"><svg class="ic"><use href="#ic-expand"/></svg></span>
       </a>
-      <div class="panels">
-        <div class="place" aria-live="polite" aria-atomic="true"><svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg> <strong id="location"><span lang="ko">서울, 남산</span><span lang="en">Namsan, Seoul</span></strong></div>
+      <button type="button" id="around" hidden aria-haspopup="dialog" data-ko="360도 둘러보기" data-en="Explore in 360 degrees">
+        <svg aria-hidden="true" viewBox="0 0 58 36"><path d="M7 17C-2 30 55 30 52 18M47 20l5-3 3 5"/></svg>
+        <span aria-hidden="true">360°</span>
+      </button>
+      <div class="intro wrap">
+        <p class="eyebrow"><span>Open research project</span><span>2026</span></p>
+        <h1 lang="ko">공공데이터로 만든<br>한국의 디지털 트윈</h1>
+        <h1 lang="en">A Digital Twin<br>of <em>Korea</em></h1>
+        <p class="lead"><span lang="ko">한국의 거리를 걸으며 가상 시민의 하루를 경험해 보세요. 도시의 3D 지도와 생활 모형으로 사람들의 이동을 연구합니다.</span><span lang="en">Walk through Korea as a simulated resident. Explore how we use 3D maps and models of daily life to study where people go.</span></p>
+        <div class="actions">
+          <a class="button primary" lang="ko" href="../?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> 직접 체험</a>
+          <a class="button primary" lang="en" href="../?lang=en"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Play demo</a>
+          <button class="button" type="button" id="compare" aria-haspopup="dialog" hidden>
+            <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+            <span lang="ko">낮과 밤 비교</span><span lang="en">Day and night</span>
+          </button>
+        </div>
+      </div>
+      <div class="panels wrap">
+        <a id="visit" class="place" href="../" aria-live="polite" aria-atomic="true">
+          <svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg>
+          <strong id="location"><span lang="ko">서울, 남산</span><span lang="en">Namsan, Seoul</span></strong>
+          <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg>
+        </a>
+        <div id="views" class="enhanced" role="group" data-ko="서울 풍경 선택" data-en="Choose a view of Seoul"></div>
         <div class="turns enhanced">
           <button type="button" data-step="-1" data-ko="이전 풍경" data-en="Previous view"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
           <span id="position">01 / 05</span>
@@ -106,10 +119,16 @@
         </div>
       </div>
     </div>
-    <figcaption>
+    <figcaption class="wrap">
       <span><b>Fig. 1</b> <span lang="ko">게임 엔진으로 그린 서울. 지형과 건물의 일부는 추정입니다.</span><span lang="en">Seoul rendered in the browser. Some terrain and building details are estimated.</span></span>
-      <a lang="ko" href="tour.html?lang=ko">가이드 투어 <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
-      <a lang="en" href="tour.html?lang=en">Guided tour <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+      <span class="research-links">
+        <a class="tour" lang="ko" href="tour.html?lang=ko">가이드 투어 <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+        <a class="tour" lang="en" href="tour.html?lang=en">Guided tour <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+        <a class="author" href="https://github.com/yj-yu/koreaworld-rpg/graphs/contributors">KO-OP Contributors <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+        <a href="https://github.com/yj-yu/koreaworld-rpg"><svg class="ic" aria-hidden="true"><use href="#ic-code"/></svg> <span lang="ko">코드</span><span lang="en">Code</span></a>
+        <a href="https://huggingface.co/datasets/yj2218/koop-research"><svg class="ic" aria-hidden="true"><use href="#ic-data"/></svg> <span lang="ko">데이터</span><span lang="en">Dataset</span></a>
+        <a href="#cite"><svg class="ic" aria-hidden="true"><use href="#ic-quote"/></svg> <span lang="ko">인용</span><span lang="en">Cite</span></a>
+      </span>
     </figcaption>
   </figure>
 </div>
@@ -140,7 +159,7 @@
   <div class="wrap chapter">
     <div class="kicker"><span>02</span> <span lang="ko">랜드마크 도감</span><span lang="en">Landmark atlas</span></div>
     <div class="heading">
-      <h2><span lang="ko">랜드마크 <span data-atlas-count>2014</span>곳</span><span lang="en"><span data-atlas-count>2014</span> landmark sites</span></h2>
+      <h2><span lang="ko">랜드마크 <span data-atlas-count>1974</span>곳</span><span lang="en"><span data-atlas-count>1974</span> landmark sites</span></h2>
       <a class="more" href="#north"><span lang="ko">북한의 랜드마크</span><span lang="en">North Korean landmarks</span><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
     </div>
     <div class="atlas">
@@ -150,7 +169,7 @@
           <label for="find"><span lang="ko">도감에서 찾기</span><span lang="en">Search the atlas</span></label>
           <div class="field"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="find" autocomplete="off" spellcheck="false" placeholder="Gwanghwamun" data-ko="광화문, 수원, 부산역" data-en="Gwanghwamun, Suwon, Busan"></div>
           <div class="browse">
-            <output for="find" id="matches"><span data-atlas-count>2014</span></output>
+            <output for="find" id="matches"><span data-atlas-count>1974</span></output>
             <div>
               <button type="button" data-site="-1" data-ko="이전 장소" data-en="Previous site"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
               <button type="button" data-site="1" data-ko="다음 장소" data-en="Next site"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button>
@@ -158,7 +177,11 @@
           </div>
           <div class="selection">
             <div id="tile" aria-hidden="true" hidden></div>
-            <p id="site-title"></p>
+            <p id="site-title" aria-live="polite"></p>
+            <a id="north-hit" aria-live="polite" hidden>
+              <img alt="" width="132" height="88">
+              <span><small></small><strong></strong><span lang="ko">게임에서 보기</span><span lang="en">Visit in game</span> <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></span>
+            </a>
             <p class="minor" id="site-hint"><span lang="ko">이름을 입력하거나 그림 위에서 장소를 고르세요.</span><span lang="en">Type a name or choose a tile in the atlas.</span></p>
           </div>
         </div>
@@ -217,7 +240,7 @@
 <section class="wrap chapter" id="peninsula">
   <div class="kicker"><span>03</span> <span lang="ko">한반도</span><span lang="en">The peninsula</span></div>
   <h2><span lang="ko">한 지도에서 보는 남과 북</span><span lang="en">North and South on one map</span></h2>
-  <p class="summary"><span lang="ko">남한 <span data-p="south">2,014</span>곳과 북한 <span data-p="north">456</span>곳, 총 <span data-p="all">2,470</span>곳의 랜드마크를 같은 좌표계에 표시했습니다. 색이 있는 점 하나가 랜드마크 한 곳입니다. 도시나 명소를 선택해 주변 건물이 어디에 모여 있는지 살펴보세요.</span><span lang="en">We placed <span data-p="south">2,014</span> landmarks in the South and <span data-p="north">456</span> in the North in one coordinate system, <span data-p="all">2,470</span> in all. Choose a city or a landmark to see where buildings cluster. Each colored dot is one landmark.</span></p>
+  <p class="summary"><span lang="ko">남한 <span data-p="south">2,026</span>곳과 북한 <span data-p="north">456</span>곳, 총 <span data-p="all">2,482</span>곳의 랜드마크를 같은 좌표계에 표시했습니다. 색이 있는 점 하나가 랜드마크 한 곳입니다. 도시나 명소를 선택해 주변 건물이 어디에 모여 있는지 살펴보세요.</span><span lang="en">We placed <span data-p="south">2,026</span> landmarks in the South and <span data-p="north">456</span> in the North in one coordinate system, <span data-p="all">2,482</span> in all. Choose a city or a landmark to see where buildings cluster. Each colored dot is one landmark.</span></p>
   <div id="kr" hidden>
     <figure class="kr-map">
       <div class="kr-stage">
@@ -268,7 +291,7 @@
           <button type="button" class="more" id="kr-locate" hidden><span lang="ko">지도에서 보기</span><span lang="en">Show on map</span><svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg></button>
         </div>
       </div>
-      <p><span lang="ko">위도 순으로 보면 높은 건물이 어디에 모여 있는지 알 수 있습니다. 모델 높이가 100 m 이상인 곳은 남한 <span data-p="tallsouth">254</span>곳, 북한 <span data-p="tallnorth">21</span>곳입니다. 서울과 평양 주변에 높은 건물이 모여 있습니다.</span><span lang="en">Plotting height against latitude shows where the tall buildings cluster. <span data-p="tallsouth">254</span> modeled sites in the South and <span data-p="tallnorth">21</span> in the North reach 100 m. Tall models cluster around Seoul and Pyongyang.</span></p>
+      <p><span lang="ko">위도 순으로 보면 높은 건물이 어디에 모여 있는지 알 수 있습니다. 모델 높이가 100 m 이상인 곳은 남한 <span data-p="tallsouth">256</span>곳, 북한 <span data-p="tallnorth">21</span>곳입니다. 서울과 평양 주변에 높은 건물이 모여 있습니다.</span><span lang="en">Plotting height against latitude shows where the tall buildings cluster. <span data-p="tallsouth">256</span> modeled sites in the South and <span data-p="tallnorth">21</span> in the North reach 100 m. Tall models cluster around Seoul and Pyongyang.</span></p>
       <svg id="kr-sky" role="slider" tabindex="0" aria-label="Landmark heights by latitude, press Enter to show the site on the map" aria-valuemin="1"></svg>
       <figcaption><b>Fig. 5</b> <span lang="ko">선 하나가 랜드마크 한 곳의 모델 높이를 나타냅니다. 높이에는 추정치가 포함됩니다. 경사면이나 폭포 높이가 함께 잡히는 문화유산과 자연 명소는 제외했습니다.</span><span lang="en">Each line is one landmark, drawn to its model height. Many heights are estimates. Heritage and nature sites are left out because slopes and waterfalls inflate them.</span></figcaption>
     </figure>
@@ -362,7 +385,12 @@
     </div>
     <figcaption>
       <span><b>Fig. 8</b> <span lang="ko">서울시 내국인 생활인구 평균과 세 번의 모의실험 평균입니다.</span><span lang="en">Seoul’s domestic living population averages and mean estimates across three simulation runs.</span></span>
-      <a href="seoul-2025.csv" download><svg class="ic" aria-hidden="true"><use href="#ic-save"/></svg> <span lang="ko">자료 받기</span><span lang="en">Download CSV</span></a>
+      <div class="figure-actions">
+        <button type="button" id="share-chart" hidden data-ko="그래프 링크 복사" data-en="Copy chart link"><svg class="ic" aria-hidden="true"><use href="#ic-copy"/></svg> <span lang="ko">링크 복사</span><span lang="en">Copy link</span></button>
+        <a href="seoul-2025.csv" download><svg class="ic" aria-hidden="true"><use href="#ic-save"/></svg> <span lang="ko">자료 받기</span><span lang="en">Download CSV</span></a>
+      </div>
+      <span id="chart-status" role="status"></span>
+      <input type="text" id="chart-link" aria-label="Chart link" data-ko="그래프 링크" data-en="Chart link" readonly hidden>
     </figcaption>
   </figure>
 
@@ -499,17 +527,58 @@
 
 <dialog id="viewer" aria-labelledby="caption">
   <button type="button" id="close" autofocus data-ko="닫기" data-en="Close"><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
-  <img id="full" alt="">
+  <button type="button" id="share-view" hidden data-ko="현재 풍경 링크 복사" data-en="Copy link to this view">
+    <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 15l6-6m-3-2 2-2a4 4 0 1 1 5 6l-3 3m-4 3-2 2a4 4 0 1 1-5-6l3-3"/></svg>
+  </button>
+  <div id="view-modes" role="group" data-ko="풍경 보기 방식" data-en="View mode" hidden>
+    <button type="button" data-mode="photo" data-ko="전체 풍경" data-en="Scene">
+      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><circle cx="8" cy="9" r="1.4"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>
+    </button>
+    <button type="button" data-mode="compare" data-ko="낮과 밤 비교" data-en="Day and night">
+      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+    </button>
+    <button type="button" data-mode="around" data-ko="360도 둘러보기" data-en="Explore in 360 degrees">360°</button>
+  </div>
+  <div class="view-copy">
+    <span id="view-status" role="status"></span>
+    <input type="text" id="view-link" data-ko="풍경 링크" data-en="View link" readonly hidden>
+  </div>
+  <div id="stage">
+    <img id="full" alt="" draggable="false">
+    <div id="sphere" role="img" aria-labelledby="caption" hidden>
+      <div id="faces" aria-hidden="true"></div>
+      <div class="compass" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 1 6 20l6-4z" fill="white"/><path d="m12 1 6 19-6-4z" fill="#ff916e"/></svg>
+        <span id="bearing"></span>
+      </div>
+    </div>
+    <div id="light-study" hidden>
+      <img id="night" alt="" draggable="false">
+      <img id="day" alt="" draggable="false">
+      <span class="sun"><span lang="ko">낮</span><span lang="en">Day</span></span>
+      <span class="moon"><span lang="ko">밤</span><span lang="en">Night</span></span>
+      <div class="divider" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="m17 17-5 5 5 5m10-10 5 5-5 5"/></svg></div>
+      <input id="split-view" type="range" min="0" max="100" value="50" data-ko="낮과 밤의 경계" data-en="Day and night divider" aria-describedby="caption">
+    </div>
+    <div class="magnify" role="group" data-ko="이미지 배율" data-en="Image magnification">
+      <button type="button" id="out" data-ko="축소" data-en="Zoom out"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button type="button" id="fit" data-ko="화면에 맞추기" data-en="Fit to screen"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg><span>100%</span></button>
+      <button type="button" id="in" data-ko="확대" data-en="Zoom in"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+  </div>
   <div class="bottom">
-    <span id="caption" aria-live="polite"></span>
+    <span id="caption" aria-live="polite">
+      <a id="view-visit" hidden><span></span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+      <span id="view-description"></span>
+    </span>
     <div class="turns">
       <button type="button" data-view-step="-1" data-ko="이전 이미지" data-en="Previous image"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
       <button type="button" data-view-step="1" data-ko="다음 이미지" data-en="Next image"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button>
     </div>
   </div>
 </dialog>
-<script defer src="atlas.js?v=f4cc7a41a39f"></script>
-<script defer src="project.js"></script>
+<script defer src="atlas.js?v=60d20a95cd38"></script>
+<script defer src="project.js?v=4f77492e4828"></script>
 <script defer src="peninsula.js"></script>
 <!-- /i18n:skip -->
 <script type="module" src="model-view.js"></script>

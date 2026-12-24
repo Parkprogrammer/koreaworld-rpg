@@ -1,4 +1,5 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
+import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
@@ -10,6 +11,7 @@ import {junctionMark,roadMarkings} from './road-markings.js';
 import {busWords} from './bus-words.js';
 import {stripeSignature,setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
+import { deckFrame, deckTop, joinDeck, joinHeights } from './han-ramps.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
@@ -78,10 +80,10 @@ const VETO = await ask(new URL('../data/pier-veto.json', import.meta.url)).catch
 // street (class 4 or lower) of this chunk and none lies in forest cover, it comes back cut into pieces: paved pieces
 // (.p = 1) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
 // paint stay on top (alley mouths stay paved: Seoul pavements run on across them). Otherwise false.
-function besideRoad(P, at, dist, dy) {
+function besideRoad(P, at, dist, dy, fitted) {
   if (P.length < 2 || dy?.[0] != null) return false;
   const on = [], arc = [0];
-  let n = 0;
+  let n = 0, touch = false, paved = true;
   for (let i = 0; i < P.length; i++) {
     const a = P[i ? i - 1 : 0], b = P[i ? i : 1], [x, z] = P[i];
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
@@ -90,14 +92,21 @@ function besideRoad(P, at, dist, dy) {
     const G = at(x, z);
     on.push(G.some(g => !g[9] && g[8] <= 4 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + .5));
     if (G.some(g => g[8] <= 4 && !g[9] && Math.abs((g[5] * dx + g[6] * dz) / l) > .9 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + 12)) n++;
+    touch ||= G.some(g => g[8] <= 3 && !g[9] && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + 14);
+    for (let d = 0; paved && d < l; d += 6) paved = ht(x - dx * d / l, z - dz * d / l, 1) === 0;
   }
-  if (n < .8 * P.length) return false;
+  // A mapped footway over the paved ground in front of buildings is a line on the map, not a surface of its own:
+  // people simply walk across the square. Only its crossings of a carriageway are drawn.
+  // Stretches fitted whole to a survey (Samgakji) join their kerbs to the footway, so it stays there.
+  const bare = !fitted && paved && touch && arc.at(-1) < 120;
+  if (n < .8 * P.length && !bare) return false;
   // a segment is a crossing when an inner end of it is on a carriageway (the path's own ends may meet a kerb)
   const cross = k => on[k] && k > 0 || on[k + 1] && k + 1 < P.length - 1, out = [];
   let s = 0;
   for (let k = 1; k <= P.length - 1; k++) if (k == P.length - 1 || cross(k) != cross(k - 1)) {
     const piece = P.slice(s, k + 1); piece.arc = (P.arc || 0) + arc[s]; piece.p = cross(s) ? 0 : 1;
-    out.push(piece); s = k;
+    if (!bare || !piece.p) out.push(piece);
+    s = k;
   }
   return out;
 }
@@ -196,7 +205,7 @@ export function mk(I, b, h) {
       });
     }:strip;
     below=null;
-    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
+    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor) : undefined;
     if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
     pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
@@ -342,7 +351,17 @@ export function mk(I, b, h) {
       if(r.w===4.4 && r===ways[spur])return 22*16+1+1/32;
       return setPaint(rp,P,r,hd?.paint);
     } : undefined;
-    if (ways && ch.tx===0 && ch.tz===-1) B.mojeon=true;
+    if (ways && ch.tx===0 && ch.tz===-1) {
+      B.mojeon=true;
+      // The bridge brings its own paving up to the south kerb. The street's pavement starts beside it.
+      const walk=f.sw;
+      f.sw=(q,s,...rest)=>{
+        const at=q.findIndex(([x,z],i)=>x>112 && x<121.2 && z>-314 && z<-306 && s*segN(q,i)[1]>0);
+        if(at<0)return walk(q,s,...rest);
+        const r=q.filter(([x])=>x<112 || x>=121.2);
+        return r.length>1?walk(r,s,...rest):[];
+      };
+    }
     if (ways && ch.tx===3 && ch.tz===12) {
       const paint=f.paint, rows=B.jamsu=[];
       f.paint=(rp,P,r)=>{
@@ -360,6 +379,7 @@ export function mk(I, b, h) {
   };
   f.curve = (r,pts,near) => {
     prepareRamp(r,pts,near,han[15]);
+    joinDeck(r,pts,han);
     return outsidePavement(r,pts);
   };
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
@@ -506,15 +526,18 @@ export function mk(I, b, h) {
     const before=I.deckPins && Y.slice();
     localOverpass(P,Y,r,crossing);
     if (r.f & 128) {
+      if (seongsuRamp(P,r)) r.g=SEONGSU_RED;
       if (r.c===0 && P[0][0]<-1990 && P[0][0]>-2582) noryangWest(P,Y);
       if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
+      if (r.pts?.joins) joinHeights(P,Y,r.w,r.pts.joins,(x,z)=>ht(x,z)+.2,(x,z)=>ht(x,z,1)===3);
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
     if (r.b && r.c<=1) raiseSeaDeck(P,Y,r.w);
   };
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
+    '834,1598.7,10','916.1,1617.1,8', // Namsan beacon and shelter, drawn by public/sites/namsan-summit.js
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
     '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
   ]);
@@ -524,7 +547,7 @@ export function mk(I, b, h) {
       if(site)pavilion=site;
       return !!site;
     }
-    return (key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+    return (key==='1,3'||key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
       palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
   };
   // Leave room for the near facade's 60 cm landing strip even when the
@@ -545,7 +568,8 @@ export function mk(I, b, h) {
       });
     }
   };
-  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa)=>{
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long)=>{
+    if(rc&&norm&&!ov)paintHill(wc,rc,cx,cz,h,long);
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
     // saturated procedural brick in the office clusters visible over the gates.
@@ -1016,6 +1040,15 @@ function banpoGrade(P, Y, b) {
   return true;
 }
 
+// Ramps and approaches of Seongsu Bridge: red steel girders under a concrete parapet. Photographs of October 2022,
+// commons.wikimedia.org/wiki/File:Seongsu_Bridge1.jpg to Seongsu_Bridge5.jpg (Glabb, CC BY-SA 4.0, used for
+// measuring only). Approximate linear RGB.
+const SEONGSU_RED=[136,28,28].map(v=>(v/255)**2.2);
+function seongsuRamp(P,r) {
+  if (!(r.c===1 && r.w>10 || r.c===0 && r.w<8)) return false;
+  const inside=([x,z])=>x>4770 && x<5440 && z>2700 && z<3830;
+  return inside(P[0]) || inside(P.at(-1));
+}
 function localOverpass(P, Y, r, crossing) {
   if (P[0][0] < -5800 && P[0][0] > -6100 && P[0][1] > 3600 && P[0][1] < 4000 && yeouiGrade(P,Y,r,ht,TB[5][0])) return;
   if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
@@ -1890,8 +1923,11 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
         if (!Y) return true;
         for (let i=1;i<path.length;i++) { const p=path[i-1],e=path[i],h=onDeck(x,z,p[0],p[1],e[0],e[1],Y[i-1],Y[i],q.w/2); if (h!=null && abs(h-y)<3) return true; }
       }
-      const h=hanHit ? hanHit(x,z,nz,-nx,-.2) : null;
-      return h!=null && abs(h-y)<3;
+      // No rail where the ramp already lies on the deck of a Han bridge.
+      if (hanHit) for (const b of han) if (x>b.x0 && x<b.x1b && z>b.z0 && z<b.z1b) {
+        const [s,l]=deckFrame(b,x,z);
+        if (s>b.sA && s<b.sB && abs(l)<b.w/2-.25 && abs(deckTop(b,s)-y)<3) return true;
+      }
     };
     // Rows with no other deck in their grid cells need no test between them.
     const free=[];
@@ -1999,14 +2035,41 @@ function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
     return h != null && h <= y + 2.6;
   }, onGround);
 }
+// Pier positions of the southern ramps of Seongsu Bridge: [x, z, deck height, shaft radius, half width of the coping].
+// Each is where the line of sight to a pier in those photographs meets the surveyed centre line of its ramp. Piers seen
+// in two photographs agree to 1 to 5 m. The third one is hidden and set midway. Radii are estimates.
+export const SEONGSU_PIERS = [
+  [4970.4,3521.5,30.4,1.5,4.2], [4937.3,3540.5,30.3,1.5,3.4],                         // west slip
+  [5043.3,3569.7,30.2,1.5,3.4], [5025,3532.9,30.3,1.5,3.4], [5070.4,3600.9,30.3,1.5,3.4], // east slip
+  [4943.2,3567.3,29.1,1.2,3], [4962,3599,29.4,1.2,3],                                 // west loop
+  [5017.4,3619.3,29.2,1.2,3], [5049,3607.9,29.1,1.2,3], [5058.5,3692.2,24.7,1.2,3], [5043.9,3695.7,23.9,1.2,3], [5013.2,3695.7,22.5,1.2,3], // east loop, the third moved 7 m to clear the ramp below
+  [5127.3,3655.7,30.2,1.5,9,5.8,.7],                                                  // one wide coping under two ramps, offset to its middle
+  [4964.9,3638.7,28.7,0,0], [5000.6,3643.4,28.9,0,0],                                // none here: the wide portal of the bridge carries both loops (east side assumed)
+];
 function piers(B, P, ys, w, openFn, onGround) {
   const conc = TB[8], cap = TB[8].map(v => min(1, v * 1.08)), brg = [.16, .16, .17];
+// 코핑: 윗면 폭 W, 아래 기둥 쪽으로 좁아짐 (깊이 1.9 m). 거더 밑(-1.38)과 코핑 사이 0.19 m에 받침이 보인다. 윗면은 빗물 자국으로 어둡다
+  const coping = (px, pz, ux, uz, capY, W, bw) => {
+    prism(B, px, pz, ux, uz, capY - .4, [[-W, 1.28], [-W, .9], [-bw, 0], [bw, 0], [W, .9], [W, 1.28]].reverse(), 1.9, cap, .6);
+    for (const o of [-W * .6, -W * .2, W * .2, W * .6]) post(B, px - uz * o, pz + ux * o, .3, capY + .88, capY + 1.08, ux, uz, brg);
+  };
+  const known = P[0][0] > 4500 && P[0][0] < 5500 && P[0][1] > 3300 && P[0][1] < 4000 ? SEONGSU_PIERS : [];
+  for (const [x, z, y, r, W, dx = 0, dz = 0] of known) if (r) for (let i = 1; i < P.length; i++) {
+    const [ax, az] = P[i - 1], [ux, uz, len] = dir(P[i - 1], P[i]), t = (x - ax) * ux + (z - az) * uz;
+    if (t < 0 || t >= len || abs((z - az) * ux - (x - ax) * uz) > 1.5) continue;
+    const top = ys[i - 1] + (ys[i] - ys[i - 1]) * t / len;
+    if (abs(top - y) > 4) continue;
+    coping(x + dx, z + dz, ux, uz, top - 2.45, W, r + .4);
+    shaft(B, x + dx, z + dz, r, ht(x + dx, z + dz), top - 2.75, conc, false, ux, uz, false, i);
+    break;
+  }
   for (let i = 1, acc = 0, nextP = 18; i + 1 < P.length; i++) {
     acc += dir(P[i - 1], P[i])[2];
     const [px, pz] = P[i];
     if (acc < nextP || ys[i] - ht(px, pz) < 3.4) continue;
     nextP = acc + 32;
     if (insideYeoui(px,pz)) continue;
+    if (known.some(k => hypot(px-k[0],pz-k[1])<22 && abs(ys[i]-k[2])<4)) continue;
     // Never plant an expressway pier on either line 7 track.
     if (px>7750 && px<8130 && pz>3070 && pz<4030 &&
         abs((px-7443.7)*.94192+(pz-4939.5)*.33583 - (cdStation(P[i])*.01-3))<7) continue;
@@ -2015,10 +2078,8 @@ function piers(B, P, ys, w, openFn, onGround) {
     if (openings && cols.some(o=>overOpening(px+nx*o,pz+nz*o,1.65))) continue;
     // 기둥은 아래 차도(지상 도로 c<=4) 위에 세우지 않는다. 기둥 둘짜리(넓은 상판)도 기둥마다 본다 (서울로7017 아래 차로 한가운데 기둥)
     if (curV?.has(Math.round(px * 2) + ',' + Math.round(pz * 2)) || op(px, pz) || (two ? cols.some(co => onGround?.(px + nx * co, pz + nz * co, 1.4)) : onGround?.(px, pz, 1.4))) continue;
-// 코핑: 윗면 폭 W, 아래 기둥 쪽으로 좁아짐 (깊이 1.9 m). 거더 밑(-1.38)과 코핑 사이 0.19 m에 받침이 보인다. 윗면은 빗물 자국으로 어둡다
-    const W = min(w * .78, 13.5) / 2, bw = two ? W : min(W, 1.6);
-    prism(B, px, pz, ux, uz, capY - .4, [[-W, 1.28], [-W, .9], [-bw, 0], [bw, 0], [W, .9], [W, 1.28]].reverse(), 1.9, cap, .6);
-    for (const o of [-W * .6, -W * .2, W * .2, W * .6]) post(B, px + nx * o, pz + nz * o, .3, capY + .88, capY + 1.08, ux, uz, brg);
+    const W = min(w * .78, 13.5) / 2;
+    coping(px, pz, ux, uz, capY, W, two ? W : min(W, 1.6));
     for (const co of cols) {
       const cx = px + nx * co, cz = pz + nz * co;
       if (op(cx, cz)) continue;
