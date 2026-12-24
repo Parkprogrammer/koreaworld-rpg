@@ -470,6 +470,8 @@ const owners = [
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:knock|city-interact)|props-ext\/(?:street-clutter|house-goods))\.js$/, ['knock']],          // boards, crates, bags and scooters fall over
+  [/^public\/(?:interact\/(?:knock|shopkeeper|city-interact)|npc\/(?:speech-bubble|citizen-double)|traffic-ext\/street-contact|props-ext\/shop-frames)\.js$/, ['shopkeeper']],          // somebody comes out to put them up
+  [/^public\/npc\/speech-bubble\.js$/, ['after-crash']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff']],
