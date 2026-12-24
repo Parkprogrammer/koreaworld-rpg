@@ -1393,7 +1393,12 @@ export function* landmarkSteps({
       G.setAttribute(k, new THREE.BufferAttribute(A, sz));
     }
     giveUp(G);
-    for (const e of fars) e.farMesh.geometry.dispose();
+    // The batch holds these points now. In the page each silhouette gives its own copy back (`_a`: public/lib/geometry-rest.js empties
+    // arrays there anyway). Plain three, which the checks use, keeps them.
+    for (const { farMesh: { geometry: g } } of fars) {
+      g.dispose();
+      if ('_a' in g.attributes.position) for (const k in g.attributes) g.deleteAttribute(k);
+    }
     const mT = tex(n, 4), idT = tex(n, 1, 1), MD = mT.image.data, ids = idT.image.data;
     // tex()는 모든 원소를 1로 채운다. 단위 행렬과 자리를 처음 한 번 쓰고, 뒤로는 높이만 바뀐다.
     const M = fars.map(e => e.farMesh);
