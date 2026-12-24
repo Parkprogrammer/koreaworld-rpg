@@ -4,12 +4,15 @@
 // Source: the shop list of each Seoul chunk (s_*.json). Houses count with food (0) and services such as hairdressers and estate agents (4),
 // not with retail alone (1): many of those are mail-order sellers registered at home. Factories count with food and retail.
 // Many shop points stand on the street face, just outside: those go to the nearest wall within 2 m, whatever kind of building it belongs to.
+// Along the covered market streets (public/props-ext/market-lanes.js) the ground floors are shops wall to wall: every house, shop building and
+// workshop with a wall on such a street opens there, with a shop point of its own or not (estimate).
 // Writes data/real-shops.json: { "tx,tz": [step, step, ...] }. The running sum of the steps, starting at -1, gives the index of each building.
 // A chunk with shops but no such building keeps an empty row, so that nothing is guessed there. Rerun after a chunk rebuild: tests/real-shops.mjs checks it.
 // Usage: node scripts/bake-real-shops.mjs [--check], then node scripts/gen-worker-tables.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { decodeChunk } from '../src/chunk-decode.js';
+import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), CHUNKS = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'data/real-shops.json');
 const { chunks, origin, roofParts = {} } = JSON.parse(fs.readFileSync(path.join(CHUNKS, 'manifest.json'), 'utf8')), KINDS = { 1: [0, 4], 2: [0, 4], 3: [0, 1, 4], 4: [0, 4], 6: [0, 1] }, cache = new Map();
@@ -77,6 +80,9 @@ function modelled(key, i, [x0, z0, x1, z1]) {
   return !!roofParts[key]?.[i] || landmarks.at(cx, cz).some(([x, z, r]) => Math.hypot(cx - x, cz - z) < r);
 }
 
+// A wall on a market street: its middle is at most 2 m behind the edge of the roof.
+const onMarket = pts => walls(pts).some(([x, z]) => LANES.some(({ w, line }) => laneDistance(x, z, line) < w / 2 + 2));
+
 const table = {};
 const found = {}, total = {};
 for (const [key, c] of Object.entries(chunks)) {
@@ -112,7 +118,8 @@ for (const [key, c] of Object.entries(chunks)) {
   buildings.forEach(({ k }, i) => {
     if (!KINDS[k]) return;
     total[k] = (total[k] || 0) + 1;
-    if (!holds.has(i) || enough[k] && !enough[k]({ n: holds.get(i), box: boxes[i], pts: buildings[i].pts, roads })) return;
+    const market = [2, 3, 6].includes(k) && onMarket(buildings[i].pts);
+    if (!market && (!holds.has(i) || enough[k] && !enough[k]({ n: holds.get(i), box: boxes[i], pts: buildings[i].pts, roads }))) return;
     if (modelled(key, i, boxes[i])) return;
     row.push(i - last); last = i; found[k] = (found[k] || 0) + 1;
   });
