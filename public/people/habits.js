@@ -92,7 +92,8 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         if (c.snack > 0 && !moving) keep('snack', 'snack', 'R');
         // A gesture somebody else asks for by name (npc/street-scenes.js): a.act = { name, hold, two, side, need, arg }. A new object
         // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
-        const wish = c.act;
+        // `at` gives the place in the world that the hands go to.
+        const wish = c.act; if (wish?.at) (wish.arg ||= {}).point = near(wish.at());
         if (wish?.hold) keep('act', wish.name, wish.two ? 'both' : wish.side || 'R', { need: wish.need, arg: wish.arg });
         else if (wish && wish !== asked) { const side = wish.side || pick() || 'R'; acts.start(wish.name, { key: 'act', side, need: wish.need, arg: wish.arg, t: 0 }); if (wish.two) free.L = free.R = false; else free[side] = false; }
         asked = wish;

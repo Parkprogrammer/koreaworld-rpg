@@ -320,6 +320,8 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       // 바뀌지 않았으면 그대로, 많이 바뀌는 중이면 멈출 때까지 기다렸다가 본다
       const ver = r.o.instanceMatrix.version, lv = r.v;
       if (ver === lv && !r.b) continue;
+      const few = r.o.instanceMatrix.moved; // 손이나 차에 밀려 몇 개만 움직였으면 다시 훑지 않는다 (app-ext/prop-levels.js touch)
+      if (few?.to === ver && few.from <= lv && !r.b) { r.v = ver; continue; }
       if (ver - lv > 3 && lv >= 0) { r.v = ver; r.b = 1; continue; }
       if (r.b && !full) continue;
       r.v = ver; r.b = 0;
