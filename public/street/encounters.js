@@ -19,7 +19,7 @@ const END = Symbol('end');
 let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, noTale = 0, going = new Set(), raf = 0, tf = 0;
 
 // ---- 자리와 사람 ----
-const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && !st.seat && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
+const P = () => G().st.pos, coll = () => G().streamer?.collider, onFoot = () => { const st = G().st; return st.mode === 'walk' && (!st.seat || arms()?.busy) && !st.home?.active && !G().traffic?.riding && !G().interact?.inside; };
 const ground = (x, z, y) => G().surfaceAt(x, z, y + .6, 1.2);
 const away = (a, b = P()) => hypot(a.x - b.x, a.z - b.z);
 const road = p => coll()?.kindAt?.(p.x, p.z, true); // 2 보도, 1 차도
