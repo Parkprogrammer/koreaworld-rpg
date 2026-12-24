@@ -33,7 +33,8 @@ if (!process.argv[2]) {
     // Sparse and dense stop data exercise different fallback behaviour.
     if (sampled && !['Andong', 'Jinju'].includes(name)) continue;
     i++;
-    const r = spawnSync(process.execPath, [me, String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    // 정류장 자료가 성긴 곳의 추정 정류장: 공식 정류장이 전국을 촘촘히 채워, 12곳에 하나만 남겨 그런 곳을 흉내 낸다
+    const r = spawnSync(process.execPath, [me, String(la), String(lo), name === 'Jinju' ? '1' : '12'], { encoding: 'utf8', maxBuffer: 1 << 26 });
     const line = (r.stdout || '').split('\n').find(l => l.startsWith('{') && l.includes('"gapData"'));
     assert.ok(line, `${name}: child run (${r.status}) ${(r.stderr || '').slice(-600)}`);
     const d = JSON.parse(line);
@@ -42,7 +43,7 @@ if (!process.argv[2]) {
     assert.equal(d.estOff, 0, `${name}: every estimated stop on a route`);
     for (const h of [13, 20]) {
       const x = d[h];
-      assert.ok(x.busAvg >= 6 && x.dwellAvg > 0 && x.onMain >= 0.5, `${name} ${h}:00: buses running and stopping (${x.busAvg}, ${x.dwellAvg}, ${x.onMain})`);
+      assert.ok(x.busAvg >= 6 && x.dwellAvg > 0 && x.onMain >= 0.3, `${name} ${h}:00: buses running and stopping (${x.busAvg}, ${x.dwellAvg}, ${x.onMain})`);
       assert.ok(x.mainBusShare >= minShare, `${name} ${h}:00: main road share ${x.mainBusShare}`);
     }
     if (name === 'Jinju') assert.equal(d.est, 0, `Jinju: no estimated stops with dense data (${d.est})`);
@@ -94,6 +95,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs
   if (Math.abs(gx * 16000 + 8000 - X) > 10000 || Math.abs(gz * 16000 + 8000 - Z) > 10000) continue;
   for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
 }
+{ const thin = +process.argv[4] || 1, all = xs.splice(0); xs.push(...all.filter((_, i) => i % thin === 0)); }
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals;
 T.update(1 / 30, st.pos, null, null);

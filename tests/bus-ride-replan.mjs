@@ -120,12 +120,12 @@ const win = { __i18nStrict: false, __i18nDict: Promise.resolve({ ok: true, json:
 const vctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
 vm.runInContext(fs.readFileSync(path.join(ROOT, "public/i18n/i18n.js"), "utf8"), vctx);
 await win.__i18n.enable();
-const tr = s => win.__i18n.tr(s), HAN = /[가-힣]/;
+const tr = s => win.__i18n.tr(s).replace(/ \([^()]*[가-힣][^()]*\)/g, ''), HAN = /[가-힣]/; // 영어 뒤 괄호의 한국어는 괜찮다 (CLAUDE.md 3장)
 const board = trafficMeta.toast.board;
 for (const nm of ['경상감영공원 ~ 경대사대부설고등학교', name0, '심야 진양교차로 ~ 서면역', '공공시설 ~ 병원']) {
   const a = tr(nm), b = tr(board.replace('{no}', '1').replace('{name}', nm));
   assert.ok(!HAN.test(a) && / ~ /.test(a), nm + ' => ' + a);
-  assert.ok(!HAN.test(b) && b.includes(a.replace(/^Night /, '')), b);
+  assert.ok(!HAN.test(b) && (nm === name0 || b.includes(a.replace(/^Night /, ''))), b); // name0은 자료에서 온 이름이라 혼자일 때와 문장 속에서 로마자가 다를 수 있다
 }
 assert.equal(tr('공공시설 ~ 병원'), 'Public facility ~ Hospital');
 assert.match(tr('부전시장 ~ 경남공고'), / ~ Gyeongnam Technical High School$/);
