@@ -705,7 +705,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if (force || st.car.pos.distanceTo(st.pos)>9) {
         placeVehicle(st,nearest,sAt,coll,spec.kind==='plane');
         if (!force) toast(`${spec.icon} ${spec.name} 호출!`);
-      }
+      } else if (globalThis.__game?.cj?.board?.()) return; // 곁에 세워 둔 차: 문을 열고 앉은 뒤 carjack.js가 운전으로 바꾼다
       st.car.speed=0;
       setMode('drive');
     },
