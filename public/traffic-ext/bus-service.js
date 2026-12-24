@@ -13,6 +13,7 @@ const LOAD = 2600;               // 이 안에 걸치는 타일을 받는다(m)
 const RING = [70, 660];          // 버스를 내보내는 거리(m). 700 m를 넘으면 교통이 거둬 간다
 const LEAD = 750;                // 첫 정류장 앞, 마지막 정류장 뒤로 잇는 길(m)
 const SIDE = 7;                  // 골목은 이만큼(m) 더 먼 것으로 본다. 시내버스는 대개 옆의 큰길에 선다(추정)
+const YARD = 110;                // 터미널과 종점은 길에서 떨어져 있어 이 안의 큰길에 세운다(m, 단순화: 실제로는 마당 안에 선다)
 const DAY = 1440;
 const cellKey = (i, j) => i * 100003 + j; // src/traffic/index.js edgeBuckets의 열쇠와 같다
 /** 정차와 신호까지 넣은 표정 속도(m/s, 추정: 서울 시내버스 약 20 km/h, 농어촌은 신호가 적어 빠르다) */
@@ -70,10 +71,12 @@ export function createBusService({ origin, get }) {
   let ver = 0, passes = [], T = NaN, day = 0, hour0 = NaN, wd = 1, ahead = 0, cand = [], tickT = 0, px = 0, pz = 0, web = null;
 
   // ---- 자료 ----
+  // 타일이 여럿이면 다 온 뒤에 한 번만 다시 놓는다(ver)
+  let asked = 0, fresh = false;
   const ask = (map, key, url, ok) => {
     if (map.has(key)) return map.get(key);
-    map.set(key, null);
-    Promise.resolve().then(() => get(url)).then(j => { map.set(key, ok(j)); ver++; }, () => { setTimeout(() => map.delete(key), 15000); });
+    map.set(key, null); asked++;
+    Promise.resolve().then(() => get(url)).then(j => { map.set(key, ok(j)); fresh ||= map === tiles; }, () => { setTimeout(() => map.delete(key), 15000); }).then(() => { if (!--asked && fresh) { fresh = false; ver++; } });
     return null;
   };
   const inSeoul = (x, z) => abs(x) < 26000 && abs(z) < 26000;
@@ -130,10 +133,10 @@ export function createBusService({ origin, get }) {
     const use = new Map(), key = s => round(s.x) + ',' + round(s.z), at = new Map();
     for (const r of near) for (const s of r.stops) if (abs(s.x - x) < reach && abs(s.z - z) < reach) { const k = key(s), u = use.get(k); u ? u.n++ : use.set(k, { s, n: 1 }); }
     const through = yield* throughRoads(graph, lo, hi), extra = e => through.size && !through.has(e.u) | !through.has(e.v) ? Infinity : e.c >= 4 ? SIDE : 0;
-    let work = 0;
+    const ends = new Set(near.flatMap(r => [r.stops[0], r.stops.at(-1)])); let work = 0;
     for (const [k, { s }] of [...use].sort((a, b) => b[1].n - a[1].n)) {
       if (!(++work % 12)) yield;
-      const m = snapStop(s, edges, edgeBuckets, lo, hi, extra); if (!m) continue;
+      const m = snapStop(s, edges, edgeBuckets, lo, hi, extra) || (/터미널|정류소|차고지|환승|역|종점/.test(s.name) || ends.has(s)) && snapStop({ ...s, tx: 0, tz: 0 }, edges, edgeBuckets, lo, hi, extra, YARD); if (!m) continue;
       const e = m[0];
       if (!(e.stopS > 0)) { e.stopS = max(min(18, e.L / 2), min(e.L - 7, m[1])); e.sn = s.name; }
       at.set(k, [e, e.stopS]);
@@ -169,7 +172,8 @@ export function createBusService({ origin, get }) {
       // 다음 정류장 둘레의 길이 아직 안 왔으면 끝이 아니다. 길이 오면 이어서 놓는다
       const nx = near1(p.calls.at(-1).i + 1) || r.stops.find(s => s.i > p.calls.at(-1).i);
       p.end = !nx ? 1 : abs(nx.x - x) < reach && abs(nx.z - z) < reach && hasRoad(nx) ? 2 : 0;
-      p.showNo = p.no; p.showName = p.name;
+      // 번호가 없는 농어촌 노선(위안리 방면)은 번호 자리를 비우고 가는 곳을 이름으로 보인다
+      const numbered = /\d/.test(p.no); p.showNo = numbered ? p.no : ''; p.showName = numbered ? p.name : p.no;
       Object.defineProperty(p, 'headwayMin', { get: () => headway(p.r) });
       routes.push(p);
     }
@@ -281,6 +285,8 @@ export function createBusService({ origin, get }) {
       if (best != null) a.kri = at;
       return best;
     },
+    /** 회전 차로에 못 들어갔어도 노선대로 도나: 차로를 옮길 틈이 없는 짧은 길이거나, 이미 한 번 돌아온 버스(예전에는 같은 자리를 끝없이 돌았다) */
+    keeps(a, e) { const q = runs.get(a); return !!q && a.spawnN === q.n && (e.L < 60 || !!q.way) && !!passes[a.krt]?.seq.includes(e); },
     /** 노선을 벗어난 버스가 길 e 다음에 갈 길: 남은 정류장 가운데 가장 가까운 차례로 돌아간다. 노선 위에 있거나 길이 없으면 undefined */
     back(a, e) {
       const q = runs.get(a); if (!q || a.spawnN !== q.n || !web || e.dead || passes[a.krt]?.seq.includes(e)) return;

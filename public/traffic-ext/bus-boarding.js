@@ -18,7 +18,7 @@ const PACE = 5.5;                 // 도착 안내에 쓰는 시내버스 평균
 const OUT = 1.85, IN = .75;       // 문 밖에 서는 자리, 문 안 자리(차체 가운데에서 m)
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 const T = {
-  soon: ['시내버스 곧 도착', '{no}번 버스 곧 도착'], eta: ['시내버스 약 {m}분 뒤 도착', '{no}번 버스 약 {m}분 뒤 도착'], look: '다음 버스를 기다리는 중', next: '{no}번 {m}분', nextH: '{no}번 {h}시간 {m}분', skip: '다음 버스까지 건너뛰기', skipped: '⏩ {no}번 버스가 올 시간으로 건너뛰었어요', off: '지금은 다니는 버스가 없어요',
+  soon: ['시내버스 곧 도착', '{no}번 버스 곧 도착'], eta: ['시내버스 약 {m}분 뒤 도착', '{no}번 버스 약 {m}분 뒤 도착'], look: '다음 버스를 기다리는 중', next: ['{no} {m}분', '{no}번 {m}분'], nextH: ['{no} {h}시간 {m}분', '{no}번 {h}시간 {m}분'], skip: '다음 버스까지 건너뛰기', skipped: ['⏩ {no} 버스가 올 시간으로 건너뛰었어요', '⏩ {no}번 버스가 올 시간으로 건너뛰었어요'], off: '지금은 다니는 버스가 없어요',
   open: ['시내버스 문이 열렸어요. 앞문으로 타세요', '{no}번 버스 문이 열렸어요. 앞문으로 타세요'], wait: '버스가 오면 타기', waiting: '타려고 기다리는 중', on: '타기', off2: '내리기', bell: '하차벨', rung: '벨 눌림',
   bus: ['시내버스', '{no}번 버스'], stop: '버스 정류장', left: '버스가 떠났어요. 다음 버스를 기다려 주세요', armed: '🚏 버스가 문을 열면 앞문으로 걸어가 타요. 움직이면 취소돼요',
   rang: '🔔 하차벨을 눌렀어요. 다음 정류장에서 문이 열려요', last: ['🚏 종점이에요. 모두 내려 주세요', '🚏 이 버스는 여기까지만 가요. 앞쪽 길이 아직 이어져 있지 않아요'],
@@ -101,7 +101,7 @@ export function createBusBoarding(c) {
   function trees(e) {
     const out = [];
     const goes = r => !r?.stop || r.stop.has(e) && (!r.end || r.stop.get(e) !== r.calls.at(-1)); // 실제 노선: 여기 서고, 여기가 끝이 아닌 버스만
-    if (e.nbs) for (const k of Object.keys(e.nbs)) if (goes(c.routes()[+k])) out.push([+k, upstreamRoute(c.routes()[+k], e)]);
+    if (e.nbs) { for (const k of Object.keys(e.nbs)) if (goes(c.routes()[+k])) out.push([+k, upstreamRoute(c.routes()[+k], e)]); }
     else if (!e.kr) out.push([-1, upstream(e, nearEdges(P.x, P.z, 4).filter(a => !a.kr), c.banned)]);
     return out;
   }
@@ -176,11 +176,11 @@ export function createBusBoarding(c) {
   /** 시간표로 이 정류장에 올 다음 버스들 */
   let soon = [];
   const mins = d => max(1, ceil(d.min));
-  const coming = d => { const m = mins(d), h = floor(m / 60); return tr(T[h ? 'nextH' : 'next']).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no).replace('{h}', h).replace('{m}', h ? m % 60 : m); };
+  const coming = d => { const m = mins(d), h = floor(m / 60); return tr(T[h ? 'nextH' : 'next'][d.pass.showNo ? 1 : 0]).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no).replace('{h}', h).replace('{m}', h ? m % 60 : m); };
   /** 다음 버스가 1분 남을 때까지 버스 시계를 앞으로 돌린다 */
   function skip() {
     const d = soon[0], S = c.service?.(); if (!S || !d || d.bus || d.min < 2) return false;
-    S.skip(d.min - 1.5); c.toast?.(tr(T.skipped).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no)); soon = S.due(stop, cityBuses); view();
+    S.skip(d.min - 1.5); c.toast?.(tr(T.skipped[d.pass.showNo ? 1 : 0]).replace('{no}', globalThis.__i18n?.name?.(String(d.pass.no)) ?? d.pass.no)); soon = S.due(stop, cityBuses); view();
     return true;
   }
   const eta = () => call && !call.came ? call.d / PACE : 0;
