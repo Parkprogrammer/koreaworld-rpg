@@ -35,12 +35,21 @@ export function browserChecks(files) {
 const needsBuild = new Set(['public-loading.mjs', 'public-module-minification.mjs', 'module-versions.mjs', 'people-fallback.mjs', 'scene-cost.mjs', 'memory-growth.mjs']);
 export const readsBuild = file => needsBuild.has(basename(file));
 
-// Four minutes long, and in 750 runs of single PRs it found one fault (2026-12-23). A PR leaves it to
-// the combined check of the merge train, which nothing on the train can land without. PRs that are
-// merged by hand (.github/), or that change the test, run it themselves. So does the label "full check".
-const slow = ['memory-growth.mjs'];
-export const leftToTrain = (files, selected) => files.some(f => f.startsWith('.github/')) ? []
-  : slow.filter(n => selected.has(n) && !files.includes('tests/' + n));
+// What a PR leaves to the combined check of the merge train, which nothing on the train can land without. Each of these takes
+// minutes and nearly never stops a single PR (2026-12-22 to 24): the memory test found 1 fault in 750 runs, the screens 0 in 301
+// that no other check found, rendering 1 in 118, and the flight 1 in 283 beside 7 that were a slow runner. A PR keeps one of them
+// when it changes that check itself, and all of them when it is merged by hand (.github/) or has the label "full check".
+const slow = {
+  'memory-growth.mjs': /^tests\/memory-growth\.mjs$/,
+  render: /^tests\/perf-budget\.mjs$/,
+  flight: /^tests\/perf-budget\.mjs$/,
+  ui: /^scripts\/ui-/,
+};
+export const leftToTrain = (files, checks) => files.some(f => f.startsWith('.github/')) ? []
+  : Object.keys(slow).filter(k => (checks[k] || checks.selected.has(k)) && !files.some(f => slow[k].test(f)));
+
+// Is this the own check of a PR that may ride? The train and the nightly run start without a pull request.
+export const rides = event => !!event.pull_request && !event.pull_request.labels.some(l => l.name === 'full check');
 
 // Median seconds on a hosted runner for tests of 8 s or more. Only the split
 // between runners uses them, so a stale number costs time, never coverage.
@@ -211,7 +220,8 @@ const shared = new Map(Object.entries({
   'src/street-props.js': ['sidewalk-props', 'street-prop-stream', 'ground-index'],
   'src/instance-prefix.js': ['street-prop-stream', 'traffic-signals', 'traffic-drive'],
   // The bundled wrapper imports the public placement engine by URL.
-  'public/app-ext/rooftops.js': ['prop-levels','street-prop-recovery','street-furniture','regress-push-props','regress-bldg-paths','station-guide-sign'],
+  'public/app-ext/rooftops.js': ['prop-levels','street-prop-recovery','street-furniture','regress-push-props','regress-bldg-paths','station-guide-sign','street-kerb-props'],
+  'public/app-ext/kerb-line.js': ['street-kerb-props','prop-levels'],
   'public/app-ext/prop-wear.js': ['prop-wear','webgpu-parity','prop-levels','street-furniture'],
   'public/app-ext/precip.js': ['precip','webgpu-parity'],
   'public/traffic-ext/headlamps.js': ['traffic-led','webgpu-parity'],
@@ -325,6 +335,7 @@ const owners = [
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
   [/^public\/npc\/(?:kind-draw|light-bodies-worker|ambient-crowd)\.js$|^public\/lib\/meshopt_simplifier\.js$/, ['npc-kind-draw', 'npc-light-bodies']],
   [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw']],
+  [/^(?:public\/app-ext\/campus-draw\.js|src\/horizon\.js|scripts\/gen-kaist-campus\.mjs|public\/data\/(?:landmarks-meta|world-static|korea-atlas)\.json)$|kaist-campus/, ['kaist-campus']],
   [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
   // Whatever can put more draws, triangles or graphics memory into the street at Gangnam.
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|npc|people|lib)\/(?!north-|pyongyang)|data\/shaders\/|scripts\/vite-three-lean\.mjs$)/, ['scene-cost']],
@@ -349,6 +360,7 @@ const owners = [
   [/^public\/data\/(?:social\/(?:korea|seoul)-social|korea-demography|gov\/(?:korea|seoul)-gov|economy\/national|twin\/(?:validation|sources)|landmarks-meta)\.json$/, ['phone-ai-oracle']],
   [/^public\/lib\/sun-times\.js$/, ['pc-unreal']],
   [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
+  [/^(?:scripts\/(?:patches\/han-towers\.mjs|blender\/station_jamsil\.py)|public\/models\/heroes\/lotte-tower\.glb)$/, ['landmark-skyline', 'station-jamsil']],
   [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
   [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/traffic-pack\.fmb$)/, ['regional-night-lights', 'tow-beacon-bar', 'share-stripe-sides', 'regional-share-cars']],
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
@@ -364,12 +376,15 @@ const owners = [
   [/^public\/(?:app-ext\/(?:fleet|fleet-(?:aircraft|boarding|contacts|damage)|craft-pack)|traffic-ext\/(?:impacts|moving-solids))\.js$/, ['aircraft-contacts', 'aircraft-models']],
   [/^public\/(?:app-ext\/fleet(?:-aircraft|-contacts)?|interact\/air-service|airports\/layout)\.js$/, ['aircraft-fuel']],
   [/^public\/(?:app-ext\/fleet(?:-boat|-damage)?|interact\/air-service|hanriver\/port-boats)\.js$|^public\/data\/sea-rocks\.bin$/, ['fishing-boat']],
-  [/^public\/(?:app-ext\/fleet(?:-contacts|-damage)?|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts']],
+  [/^public\/(?:app-ext\/(?:fleet(?:-contacts|-damage)?|damage-fx)|traffic-ext\/(?:vehicle-wear|impacts|moving-solids))\.js$/, ['vehicle-wear', 'vehicle-impacts', 'damage-fx']],
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/traffic-ext\/(?:cruise-(?:plan|hull|fittings|details|rooms|worker|ship|material)|boat-(?:cabin|geometry)|coastal-ferry-cabin|moving-solids)\.js$/, ['cruise-ship', 'cruise-aboard']],
   [/^public\/(?:hanriver\/(?:han-water|port-boats)|traffic-ext\/(?:boat-models|ferries|ferry-cars|moving-solids|police-heli))\.js$/, ['moving-solids', 'ferry-deck']],
   [/^(?:public\/(?:models\/(?:fleet-pack\.fmb|seoul-bus-fine\.glb)$|craft\/|ui\/(?:turntable\.js$|job-|vehicles\/))|scripts\/(?:render-vehicle-stills\.mjs|lib\/vehicle-stills\.json)$)/, ['vehicle-stills']],
   [/^(?:public\/(?:hanriver\/(?:boat-routes|cruiser-aboard|han-water)\.js|traffic-ext\/(?:boat-\w+|river-cruiser-\w+|moving-solids)\.js|data\/hangang-(?:lanes|water)\.json)|scripts\/(?:build-hangang-lanes|lib\/han-obstacles)\.mjs)$/, ['boat-models', 'boat-routes', 'river-cruiser']],
+  // The boat lanes thread between the bridge piers and the banks. PR 1094 moved piers into a lane that nobody baked again,
+  // and only the nightly run saw it. The test takes two seconds.
+  [/^(?:public\/(?:app-ext\/han-(?:river|parts)\.js|data\/han-river\.json|chunks\/height_-?\d+_-?\d+\.bin)|src\/(?:hanriver|han-geo|han-river-(?:build|deps))\.js)$/, ['boat-routes']],
   [/^public\/(?:traffic-ext\/(?:bus-(?:interior|cabin)|boat-geometry)|journey\/bus-ride-core)\.js$/, ['bus-cabin']],
   [/^(?:public\/(?:harbours\/|hanriver\/port-boats\.js$|traffic-ext\/(?:boat-geometry|cruise-ship|moving-solids)\.js$|data\/(?:hangang-water\.json|port-boats\.bin)$)|scripts\/bake-harbours\.mjs$)/, ['harbours']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
@@ -519,7 +534,7 @@ const owners = [
   [/^(?:src\/landmarks\/index\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['konkuk-complex']],
   [/^(?:scripts\/(?:gen-teheran-towers|lib\/(?:yeoksam-(?:grade|facades)|(?:yeoksam|daechi|si|aju)-tower|teheran-(?:glass|office|sites)))\.mjs|public\/models\/heroes\/(?:gs-tower|db-financial-center|seoul-international-tower|aju-building)\.glb)$/, ['teheran-towers']],
   [/^scripts\/lib\/yeoksam-tower\.mjs$/, ['gs-tower']],
-  [/^(?:scripts\/blender\/gen_a55_kyobo_tower\.py|public\/models\/heroes\/kyobo-tower\.glb)$/, ['station-kyobo']],
+  [/^(?:scripts\/blender\/gen_a55_kyobo_tower\.py|public\/models\/heroes\/kyobo-tower\.glb|public\/chunks\/height_4_6\.bin)$/, ['station-kyobo']],
   [/^(?:scripts\/blender\/gen_hero_gfc_tower\.py|public\/models\/heroes\/gfc-tower\.glb)$/, ['gfc-tower', 'station-gangnam-towers']],
   [/^(?:scripts\/blender\/gen_a64_samsung_seocho\.py|public\/models\/heroes\/samsung-seocho\.glb)$/, ['samsung-seocho', 'station-gangnam-towers']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_10_14|c_13_13|height_5_7|height_6_6)\.bin)$/, ['teheran-towers']],
@@ -811,11 +826,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
-    if (process.env.RIDES === 'true') for (const name of leftToTrain(files, selected)) {
-      selected.delete(name);
+    const checks = { render, flight, ui, selected };
+    const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
+    if (rides(event)) for (const name of leftToTrain(files, checks)) {
+      if (!selected.delete(name)) checks[name] = false;
       console.log('Left to the combined check of the merge train: ' + name);
     }
-    const checks = { render, flight, ui, selected };
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
       // Until a PR asks to be merged, only the build job runs. The label starts the rest (ci.yml).
       const quick = process.env.QUICK === 'true';

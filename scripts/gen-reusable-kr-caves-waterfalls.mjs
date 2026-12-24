@@ -1115,6 +1115,19 @@ const CAVES_WATERFALLS_SITES = [
   // cave-jeju-manjanggul has its own model: scripts/gen-cave-jeju-manjanggul.mjs
   // waterfall-seogwipo-cheonjiyeon has its own model: scripts/gen-waterfall-seogwipo-cheonjiyeon.mjs
   {
+    id: 'waterfall-seogwipo-cheonjeyeon',
+    variant: 'waterfall-deck',
+    name: '서귀포 천제연폭포 선임교 광장',
+    enName: 'Seogwipo Cheonjeyeon Waterfall Seonimgyo Plaza',
+    gu: '제주 서귀포시',
+    enGu: 'Seogwipo, Jeju',
+    lat: 33.2508,
+    lon: 126.4184,
+    scale: 1.0,
+    ry: -0.35,
+    tcLabel: '동굴 폭포 서귀포 천제연폭포 선임교 광장',
+  },
+  {
     id: 'waterfall-pocheon-bidulginang',
     variant: 'columnar-cliff-deck',
     name: '포천 비둘기낭폭포 전망대',

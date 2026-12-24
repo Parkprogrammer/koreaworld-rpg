@@ -8,7 +8,7 @@ import { BOTH, GLOW, addBox, addPolyFrustum, addQuad, addStrut, finishModel, jit
 import { addBlob } from './lib/heritage-park-kit.mjs';
 import { LAVA, lavaWall } from './lib/jeju-kit.mjs';
 
-const b = startModel(128, [.7, .55, .32]), id = 'waterfall-seogwipo-cheonjeyeon';
+const b = startModel(128, [.7, .55, .32]), id = 'bridge-seogwipo-seonimgyo';
 const L = 64, V = 2, D0 = 20.6, RISE = 6.4, N = 48, dx = 2 * L / N;
 const steel = 0xc6c7c2, steelDark = 0x8f918d, // the arch is white in the satellite picture
    stone = 0xb5afa2, white = 0xcfcdc4;
