@@ -585,5 +585,6 @@ export function createDispatch(c) {
   join(import('./fires.js'));
   join(import('./accident.js'));
   join(import('./wrecks.js'));
+  join(import('./custody.js'));   // 체포된 플레이어를 경찰서로 (api.custody)
   return api;
 }
