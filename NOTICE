@@ -28,7 +28,8 @@ License summary (see LICENSE, LICENSE-DATA.md and docs/ASSETS.md for full terms)
   rest is KO-OP's own work (CC-BY-SA-4.0).
 - Own synthesized sound effects (public/sfx/own/*.mp3): CC-BY-SA-4.0,
   attribution: KO-OP (yj-yu/koreaworld-rpg).
-- Street and recorded sounds (public/sfx/street/*.mp3, public/sfx/recorded/*.mp3):
+- Street, recorded and ride sounds (public/sfx/street/*.mp3,
+  public/sfx/recorded/*.mp3, public/rides/sounds/*.mp3):
   cut from Freesound recordings, CC0 or CC BY 3.0 per file; authors in the
   LICENSE.txt of each folder.
 - Sound effects (public/sfx/*.mp3): generated with ElevenLabs, not licensed
