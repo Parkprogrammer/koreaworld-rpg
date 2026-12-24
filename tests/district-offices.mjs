@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { NodeIO } from '@gltf-transform/core';
+import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { decodeChunk, decodeHLOD } from '../src/chunk-format.js';
 
 const read=p=>readFileSync('public/'+p), json=p=>JSON.parse(read(p));
@@ -29,4 +31,11 @@ hidden(dobong,lots('12_-23')[0]);
 
 const far=decodeHLOD(Uint8Array.from(read(manifest.hlod.file)).buffer);
 for(const [x,z] of [[-6739.5,37.3],[6089.4,-11333.7]])assert.ok(!far.some(b=>Math.hypot(b.cx-x,b.cz-z)<5&&b.h>30),'old block in the far city');
+// Fine near by, light from 170 m on: clear panes over rooms in two draws, the small parts last in the index buffer.
+for(const [id,near,plain] of [['mapo-gu-office',20000,5000],['dobong-gu-office',22400,9200]]) {
+  const root=(await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(read(`models/heroes/${id}.glb`))).getRoot(), nodes=root.listNodes().filter(n=>n.getMesh());
+  const total=nodes.map(n=>n.getMesh().listPrimitives()[0].getIndices().getCount()), kept=nodes.map((n,i)=>n.getExtras().standardCount??total[i]), sum=a=>a.reduce((x,y)=>x+y,0)/3;
+  assert.equal(nodes.length,2); assert.ok(sum(total)>near*.8&&sum(total)<near&&sum(kept)<plain,`${id}: ${sum(total)} near, ${sum(kept)} far`);
+  assert.ok(nodes[0].getExtras().detailWithin<=170&&root.listMaterials().every(m=>!m.getDoubleSided()));
+}
 console.log('district offices ok');

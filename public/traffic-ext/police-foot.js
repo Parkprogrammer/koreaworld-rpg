@@ -229,12 +229,14 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           gx = tX[at(o.k)]; gz = tZ[at(o.k)];
         }
         if (o.see || dP < 30) near = true;
+        if (dP < 60) globalThis.__koopStreetEvents?.post('chase', px, pz, { y: py, who: 'police-foot' }); // public/npc/street-events.js
         if (lies) spd = min(RUN, max(0, dP - 2) * 2);
         else if (dP < REACH && abs(py - o.y) < 1.5) { hold = hold || o; W?.pin?.(0.4); spd = hold === o && o.n.d?.acts && dP > 0.68 ? 0.8 : 0; } // 붙잡을 팔이 닿게 다가선다
         else if (dP < 0.9) spd = 0;
         // 테이저건: 보이는 2.5 ~ 7 m
         if (taser && o.see && dP > 2.5 && dP < 7 && o.tz < now && tazT < now && stunT <= 0 && !hold) {
           o.tz = now + 6; tazT = now + 1.5; o.stand = now + 1.2;
+          globalThis.__koopStreetEvents?.post('shock', px, pz, { y: py });
           if (random() < 0.7) { stunT = 5; W?.pin?.(5); wires(o, px, py, pz, 5); onToast?.(lifeText('tased')); globalThis.__koopSfx?.impact?.('person', 3, px, pz); }
           else wires(o, px + (random() - 0.5) * 3, py - 0.9, pz + (random() - 0.5) * 3, 0.6);
           o.v = 0;
