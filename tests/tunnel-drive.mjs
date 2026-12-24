@@ -68,7 +68,7 @@ for (const step of [.25, .5, 1, 2]) {
 }
 // 산복터널은 첫 프레임에 입구를 30cm만 지나도 지형으로 약 10m 솟아올랐다.
 const routes = api.portals.filter(a => ['산복터널','난곡터널','여의도지하차도'].includes(a.nm) ||
-  Math.hypot(a.x - 447.3, a.z - 1246.4) < 1 || Math.hypot(a.x - 1052.9, a.z - 2445.9) < 1);
+  Math.hypot(a.x - 446.1, a.z - 1242.6) < 1 || Math.hypot(a.x - 1052.9, a.z - 2445.9) < 1);
 assert.ok(routes.length >= 8);
 for (const a of routes) for (const step of [.3, 1, 2]) enter(a, step);
 
