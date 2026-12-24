@@ -16,6 +16,7 @@ import makeAircraft, { AIR_FUEL, airUse } from './fleet-aircraft.js';
 import makeDamage from './fleet-damage.js';
 import { wear } from '../traffic-ext/vehicle-wear.js';
 import { humpsOf } from '../traffic-ext/humps.js';
+import { createKerbRide, wheelOn, clearance, kerbLoss, kerbHit } from './kerb-ride.js';
 import { HULLS, fall } from './fleet-contacts.js';
 import { BOAT_ID, BOAT_SPEC, BOAT_FUEL, boatUse, createBoats } from './fleet-boat.js';
 // 노면 붙잡는 힘(마른 길 1, 손으로 모는 차만): 빗길, 젖은 길 GRIP.wet(교통안전공단 2006~09 ABS 31개 차종 시속 100 km 급제동 마른 44.7, 젖은 48.9 m),
@@ -462,30 +463,36 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   }
 
   // 네 바퀴 자리의 노면에서 차체 높이와 기울기를 잰다
-  const rest = { y: 0, pitch: 0, roll: 0, lift: 0, tip: 0, lean: 0 }, humps = humpsOf(scene);
+  const rest = { y: 0, pitch: 0, roll: 0, lift: 0, tip: 0, lean: 0, up: 0, down: 0, crown: 0, belly: 0 }, humps = humpsOf(scene);
   // 과속방지턱: 앞뒤 바퀴 자리마다 잰다. lift, tip, lean은 턱이 더한 높이와 앞뒤, 좌우 기울기
-  function overHump(c, spec, fx, fz, rx, rz, y) {
-    rest.lift = rest.tip = rest.lean = 0;
+  const kerbs = createKerbRide(), W4 = [0, 0, 0, 0], ZERO = { lift: 0, tip: 0, lean: 0, up: 0, down: 0 };
+  function overHump(c, fx, fz, rx, rz, y, f, b, w) {
+    rest.lift = rest.tip = rest.lean = rest.crown = 0;
     if (!humps.near(c.pos.x, c.pos.z).length) return;
-    const ax = activeModel?.userData.wheelContact, f = ax?.front ?? spec.length * .29, b = ax?.rear ?? -spec.length * .29, w = spec.kind === 'moto' ? 0 : (ax?.track || spec.width * .84) / 2;
     const at = (l, s) => humps.lift(c.pos.x + fx * l + rx * s, c.pos.z + fz * l + rz * s, y), fl = at(f, -w), bl = at(b, -w), fr = w ? at(f, w) : fl, br = w ? at(b, w) : bl;
+    rest.crown = at(0, 0);
     if (!(fl || fr || bl || br)) return;
     const front = (fl + fr) / 2, back = (bl + br) / 2, k = -b / (f - b);
     rest.lift = back + (front - back) * k; rest.tip = atan2(front - back, f - b); rest.lean = w && atan2((fr + br - fl - bl) / 2, w * 2);
   }
-  function stance(c, spec, cy) {
-    const fx = -sin(c.yaw), fz = -cos(c.yaw), rx = cos(c.yaw), rz = -sin(c.yaw), halfL = max(1, spec.length * .38), halfW = max(.4, spec.width * .45);
-    const hC = sAt(c.pos.x, c.pos.z, cy, 3.2);
-    const wy = (dx, dz) => { const h = sAt(c.pos.x + dx, c.pos.z + dz, cy, 3.2); return abs(h - hC) > 2.4 ? hC : max(hC - .35, h); };
-    const hF = wy(fx * halfL, fz * halfL), hB = wy(-fx * halfL, -fz * halfL), hL = wy(-rx * halfW, -rz * halfW), hR = wy(rx * halfW, rz * halfW);
-    rest.y = max(hC, (hF + hB + hL + hR) * .25) + (spec.kind === 'moto' ? .008 : hC > heightAt(c.pos.x, c.pos.z) + .35 ? .02 : .09);
-    rest.pitch = atan2(hF - hB, halfL * 2); rest.roll = atan2(hR - hL, halfW * 2);
-    overHump(c, spec, fx, fz, rx, rz, rest.y);
+  // go: 이번 화면에 간 거리(달리는 중에만). 네 바퀴가 닿은 높이로 차의 자리를 정하고, 갑자기 바뀐 몫(연석)은 스프링에 맡긴다
+  function stance(c, spec, cy, go, dt) {
+    const two = spec.kind === 'moto', ax = activeModel?.userData.wheelContact, f = ax?.front ?? spec.length * .29, b = ax?.rear ?? -spec.length * .29, w = two ? 0 : (ax?.track || spec.width * .84) / 2;
+    const fx = -sin(c.yaw), fz = -cos(c.yaw), rx = cos(c.yaw), rz = -sin(c.yaw), k = -b / (f - b);
+    const hC = sAt(c.pos.x, c.pos.z, cy, 3.2), ground = (x, z) => { const h = sAt(x, z, cy, 3.2); return abs(h - hC) > 2.4 ? hC : max(hC - .35, h); };
+    const on = (l, s) => wheelOn(ground, c.pos.x + fx * l + rx * s, c.pos.z + fz * l + rz * s, fx, fz);
+    W4[0] = on(f, -w); W4[1] = w ? on(f, w) : W4[0]; W4[2] = on(b, -w); W4[3] = w ? on(b, w) : W4[2];
+    const K = go === undefined ? ZERO : kerbs.step(W4, go, Math.tan(rest.pitch), f, b, w, dt), front = (W4[0] + W4[1]) / 2, back = (W4[2] + W4[3]) / 2, plane = back + (front - back) * k, room = clearance(spec);
+    rest.y = max(hC - room, plane) - K.lift + (two ? .008 : hC > heightAt(c.pos.x, c.pos.z) + .35 ? .02 : .09);
+    rest.pitch = atan2(front - back, f - b) - K.tip; rest.roll = w && atan2((W4[1] + W4[3] - W4[0] - W4[2]) / 2, w * 2) - K.lean;
+    overHump(c, fx, fz, rx, rz, rest.y, f, b, w);
+    rest.belly = max(hC, plane) - plane + rest.crown - rest.lift - room; // 0보다 크면 바퀴 사이의 땅이 바닥에 닿는다
+    rest.lift += K.lift; rest.tip += K.tip; rest.lean += K.lean; rest.up = K.up; rest.down = K.down;
     rest.y += rest.lift;
     return rest;
   }
   function drop(c, dt) {
-    const spec = FleetSpecs[currentId], s = stance(c, spec, c.pos.y), v0 = c.vy || 0;
+    const spec = FleetSpecs[currentId], s = stance(c, spec, c.pos.y), v0 = c.vy || 0; kerbs.reset();
     s.pitch += s.tip; s.roll += s.lean;
     if (c.wrecked && spec.kind === 'moto') { s.roll = (c.roll < 0 ? -1 : 1) * 1.45; s.y += .27; } // 터진 이륜차는 옆으로 눕는다
     const k = min(1, dt * 9), p = c.pitch || 0, q = c.roll || 0;
@@ -574,7 +581,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const hd = c.yaw - (c.drift || 0) * .58, mx = -sin(hd), mz = -cos(hd);
     if (c.pos.y + 1.45 > (coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, c.pos.y, c.pos.y + 1.45) : Infinity)) { c.pos.x = ox; c.pos.z = oz; c.speed *= -.25; }
     clampWorld(c.pos);
-    const { y: tgtY, pitch: slopePitch, roll: slopeRoll } = stance(c, spec, cy);
+    const { y: tgtY, pitch: slopePitch, roll: slopeRoll } = stance(c, spec, cy, (c.pos.x - ox) * fx + (c.pos.z - oz) * fz, dt);
     // 고갯마루를 빠르게 넘으면 오르던 기세로 바퀴가 뜬다: 땅이 꺾여 내려가는 빠르기가 떨어지는 빠르기보다 2.2 m/s 넘게 앞설 때만(도로 자료의 작은 꺾임에는 뜨지 않게, 추정)
     let landed = 0;
     if (!c.impactAir && !(c.vy > 0)) {
@@ -600,9 +607,15 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (!air) { gp += (slopePitch - gp) * k; gq += ((two ? 0 : slopeRoll) - gq) * k; }
     // 과속방지턱: 바퀴만 오르고 차체는 스프링 위에서 제자리에 남으려 한다. 빠를수록 세게 받친다
     const lift = air ? 0 : rest.lift, tip = air ? 0 : rest.tip, lean = air ? 0 : rest.lean, jolt = D3.hump(lift, tip, dt, two), v0 = M.vz;
-    if (jolt > .25) { globalThis.__koopSfx?.thump?.(min(.8, jolt * .3)); view.hit(jolt * 1.6); }
+    if (!air && rest.up + rest.down) {
+      // 연석: 오르면 느려지고, 빠를수록 세게 덜컹한다
+      const imp = kerbHit(spd, rest.up, rest.down); if (rest.up) c.speed = kerbLoss(c.speed, rest.up);
+      if (imp > .3) { globalThis.__koopSfx?.thump?.(min(.9, imp * .22)); view.hit(imp * .8); if (imp > 1.2) st.rumble?.(imp); }
+    } else if (jolt > .25 && abs(kerbs.out.lift) + abs(kerbs.out.tip) < .01) { globalThis.__koopSfx?.thump?.(min(.8, jolt * .3)); view.hit(jolt * 1.6); }
     D3.ride(spec, air ? M.gy : c.pos.y - lift, dt, spd, air ? 0 : land.rough, landed, !!c.wrecked);
     if (abs(M.vz - v0) > .32 && spd > 2.5 && !land.rough) globalThis.__koopSfx?.thump?.(min(.5, abs(M.vz - v0) * .5)); // 턱을 밟음
+    // 바퀴 사이의 땅이 눌린 차체보다 높으면 바닥을 긁는다: 턱을 너무 빨리 넘거나 단에 걸쳤을 때
+    const deep = air || two ? 0 : rest.belly - M.z; if (deep > 0 && spd > .5) { c.speed *= 1 - min(.5, deep * 12) * min(1, dt * 6); globalThis.__koopSfx?.thump?.(min(1, .35 + deep * 12)); view.hit(1.6 + deep * 40); } c.belly = max(0, deep);
     M.ground = land.rough;
     if (landed > 1.5) { view.hit(landed * 1.4); globalThis.__koopSfx?.thump?.(min(1, landed / 7)); if (landed > 7) c.onHit((landed - 4) * .8, 0, 0); }
     seenP = c.pitch = gp + tip + M.p; seenR = c.roll = gq + lean + M.q; c.heave = two ? 0 : M.z;

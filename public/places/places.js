@@ -93,6 +93,7 @@ async function open(s) {
     e.K = kitFor(s); const part = await m.create(e.K);
     if (live.get(s.id) !== e) { part?.dispose?.(); e.K.end(); return; }
     e.part = part || {}; e.wait = 0;
+    const { POOLS, pools } = await import('./pools.js'); if (POOLS[s.id]?.list.length && live.get(s.id) === e) e.pool = pools(e.K, s.id);
   } catch (err) { e.K?.end(); e.wait = 0; e.bad = 1; console.warn('[places]', s.id, err); }
 }
 function shut(e) { live.delete(e.s.id); if (!e.part) return; try { e.part.dispose?.(); } finally { e.K.end(); } }
@@ -106,7 +107,7 @@ function look(x, z) {
 }
 function frame(now) {
   raf = 0; const dt = min(.1, (now - last) / 1e3); last = now;
-  if (!D.hidden) for (const e of live.values()) { const f = e.part?.tick; if (f) try { f.call(e.part, dt); } catch (err) { console.warn('[places]', e.s.id, err); shut(e); live.set(e.s.id, { s: e.s, bad: 1 }); } }
+  if (!D.hidden) for (const e of live.values()) { e.pool?.tick(dt); const f = e.part?.tick; if (f) try { f.call(e.part, dt); } catch (err) { console.warn('[places]', e.s.id, err); shut(e); live.set(e.s.id, { s: e.s, bad: 1 }); } }
   if (live.size) raf = requestAnimationFrame(frame);
 }
 export function start() {

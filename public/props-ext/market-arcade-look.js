@@ -13,10 +13,17 @@
 //     public/visit/gwangjang.js stands there
 //   Which triangle is what comes from its vertex colour and shape, found once per model load in slices of a few ms. Per-vertex data
 //   rides in two new attributes; the model's material is cloned once with the extra shader (one more program, no draw call).
+//   The Mangwon model stands on the wrong street (a side street that runs across the market). Its roof, lamps and carts are not drawn: the
+//   mesh is filled with the goods stands of the market street itself (market-stands.js), with collision, and its lamp mesh is hidden.
+//   The real covered streets of Mangwon, Tongin and Yeongcheon markets (market-lanes.js) get a roof here: a flattened vault of milky sheets on steel ribs with a brighter crown, lamp tubes under it, eave beams and thin posts. Long thin boxes in the shared
+//   street box pool (box-pool.js, no draw call of its own), ribs, seams and tubes are drawn by box-surface.js. Shape and sizes are estimates.
 //   Both renderers draw it, the WebGPU one through its general port. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+import { LANES, joints } from './market-lanes.js';
+import { standShops, standFoot, standMesh, STAND, STAND_GLSL } from './market-stands.js';
+import { boxPool } from './box-pool.js';
 const NAME = /^lm-near-(mangwon|gwangjang)-street$/;
 // arcade_col of each street (data/gwanghwamun/streets.json) and the stall body and top colours of gen_streets.py stall()
-const ARCADE = { mangwon: 0xd8dcd8, gwangjang: 0xc8cbc4 }, BODY = [0xb8bcc0, 0x9aa0a6, 0xc9cdd1], PLATE = 0x6b6e72, UNDER = [204, 219, 224], LAMP = 0xfff2d8;
+const ARCADE = { gwangjang: 0xc8cbc4 }, BODY = [0xb8bcc0, 0x9aa0a6, 0xc9cdd1], PLATE = 0x6b6e72, UNDER = [204, 219, 224], LAMP = 0xfff2d8;
 const lin = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => Math.round(((v / 255) ** 2.2) * 255));
 // within 4 of 255: the stored colours round differently from this conversion (0xb8bcc0 is 122,128,134 in the file, 124,130,137 here)
 const same = (c, t) => Math.abs(c[0] - t[0]) < 4 && Math.abs(c[1] - t[1]) < 4 && Math.abs(c[2] - t[2]) < 4;
@@ -29,6 +36,27 @@ export function inLane(c, x, z) {
     if (s >= 0 && s <= L && Math.abs((x - ax) * dz - (z - az) * dx) / L < c.half) return true;
   }
   return false;
+}
+// Boxes of one covered street: [x, y, z, along (3), across (3), length, thickness, width, colour (0 sheet, 1 steel)] and its posts [x, z, y0, y1].
+// ground(x, z): height of the street. The thickness tells box-surface.js what a sheet is (12.7 mm side, 13.7 mm crown).
+export const LANE_STEP = 8, LANE_RISE = .15, SHEET = [.0127, .0137];
+export function laneRoof({ line, w, eave }, ground) {
+  const P = joints(line, LANE_STEP).map(([x, z]) => [x, ground(x, z) + eave, z]), boxes = [], posts = [], rise = w * LANE_RISE, crown = w * .2;
+  for (let i = 1; i < P.length; i++) {
+    const [a, b] = [P[i - 1], P[i]], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), X = d.map(v => v / L), f = Math.hypot(X[0], X[2]), n = [-X[2] / f, X[0] / f];
+    // off: metres to the side, up: over the eave, [run, lift]: the way across the sheet
+    const add = (off, up, run, lift, len, thick, wide, col) => {
+      const k = Math.hypot(run, lift);
+      boxes.push([(a[0] + b[0]) / 2 + n[0] * off, (a[1] + b[1]) / 2 + up, (a[2] + b[2]) / 2 + n[1] * off, ...X, n[0] * run / k, lift / k, n[1] * run / k, len, thick, wide, col]);
+    };
+    add(0, rise, 1, 0, L + .1, SHEET[1], crown * 2 + .04, 0);
+    for (const s of [1, -1]) {
+      add(s * (w / 2 + crown) / 2, rise / 2, w / 2 - crown, -s * rise, L + .1, SHEET[0], Math.hypot(w / 2 - crown, rise), 0);
+      add(s * w / 2, -.08, 1, 0, L + .08, .2, .14, 1);
+      if (i % 2) posts.push([a[0] + n[0] * s * w / 2, a[2] + n[1] * s * w / 2, a[1] - eave, a[1]]);
+    }
+  }
+  return { boxes, posts };
 }
 
 export const ARCADE_GLSL = `
@@ -47,16 +75,79 @@ vec3 mkGoods(vec2 q,float k,out float sh){
   else c=mix(vec3(.55,.5,.42),vec3(.75,.72,.62),h);                                                                          // garlic, onions
   return c;
 }
-`;
+` + STAND_GLSL;
 
 export function createMarketArcadeLook({ THREE }, scene) {
-  const G = () => globalThis.__game, night = { value: 0 }, done = new WeakSet(), rows = [], rowsBy = new Map();
+  const G = () => globalThis.__game, night = { value: 0 }, done = new WeakMap(), rows = [], rowsBy = new Map();
   let root = null, dead = 0, job = null, frontsOn = false;
   const under = UNDER, body = BODY.map(lin), plate = lin(PLATE), lamp = lin(LAMP);
+  // the Mangwon model: its one mesh of roof and carts on the wrong street takes the stands of the market street, the lamp mesh is hidden
+  const MANGWON = LANES.find(l => l.id === 'mangwon'), laneReady = l => { const st = G()?.streamer; return !!st?.isChunkLoaded && l.line.every(([x, z]) => st.isChunkLoaded(Math.floor(x / 500), Math.floor(z / 500))); };
+  const groundAt = (x, z) => { const g = G(), y = g.heightAt(x, z), r = g.streamer.collider?.surfaceAt?.(x, z, y + .8, .4); return Number.isFinite(r) && Math.abs(r - y) < .8 ? r : y; };
+  const isGlow = m => /glow/i.test(m.name + (m.material?.name || ''));
+  function* restand(group) {
+    group.updateWorldMatrix(true, true);
+    const O = group.getWorldPosition(new THREE.Vector3()), list = [];
+    group.traverse(m => m.isMesh && list.push(m));
+    const body = list.find(m => !isGlow(m) && m.geometry?.attributes?.color);
+    if (!body) return;
+    const D = standMesh(standShops(MANGWON), groundAt, O), g = new THREE.BufferGeometry(), inv = body.matrixWorld.clone().invert(), v = new THREE.Vector3();
+    yield;
+    for (let i = 0; i < D.position.length; i += 3) v.fromArray(D.position, i).add(O).applyMatrix4(inv).toArray(D.position, i);
+    for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aMkA', 4], ['aMkB', 4]]) g.setAttribute(k, new THREE.BufferAttribute(D[k], n));
+    g.setIndex(D.index); g.computeBoundingSphere(); g.computeBoundingBox();
+    const old = body.geometry;
+    body.geometry = g; body.material = dressMat(body.material, 'mangwon', O); body.visible = true; old.dispose();
+    scene.userData.marketStands = { triangles: D.index.length / 3, was: (old.index?.count || 0) / 3 };
+  }
+  // the covered streets near the player, in the shared box pool
+  const FAR = 300, STEEL = [.16, .175, .175], MILK = [.6, .64, .65];
+  let boxes = null, shown = '', solid = [];
+  function lanes(g) {
+    const p = g.st?.pos || g.camera?.position, st = g.streamer;
+    if (!p || !st?.isChunkLoaded || !st.collider?.extra || !g.heightAt) return;
+    const near = LANES.filter(l => l.line.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < FAR)
+      && l.line.every(([x, z]) => st.isChunkLoaded(Math.floor(x / 500), Math.floor(z / 500)))), key = near.map(l => l.id).join() + (scene.userData.marketStands ? '+' : ''); // again once the stands are drawn, for their collision
+    if (key === shown) return;
+    shown = key;
+    const ex = st.collider.extra;
+    for (const c of solid) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    solid = [];
+    for (const l of LANES) rowsBy.delete('lane ' + l.id);
+    const M = [], C = [], X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), m4 = new THREE.Matrix4();
+    const put = (x, y, z, sx, sy, sz, col) => { m4.makeBasis(X.multiplyScalar(sx), Y.multiplyScalar(sy), Z.multiplyScalar(sz)).setPosition(x, y, z); M.push(...m4.elements); C.push(...(col ? STEEL : MILK)); };
+    for (const lane of near) {
+      const R = laneRoof(lane, g.heightAt), own = [];
+      for (const [x, y, z, ax, ay, az, cx, cy, cz, len, thick, wide, col] of R.boxes) {
+        X.set(ax, ay, az); Y.set(cx, cy, cz).cross(X).normalize(); Z.crossVectors(X, Y);
+        if (Y.y < 0) { Y.negate(); Z.negate(); }
+        put(x, y, z, len, thick, wide, col);
+        if (thick === SHEET[1]) own.push([x, z, g.heightAt(x, z) + 2.9, '', 0, 0, 0, 1, 1.1, .9, 1]);
+      }
+      for (const [x, z, y0, y1] of R.posts) {
+        X.set(1, 0, 0); Y.set(0, 1, 0); Z.set(0, 0, 1);
+        put(x, (y0 + y1) / 2 - .1, z, .12, y1 - y0 + .2, .12, 1);
+        const pts = new Float32Array([x - .08, z - .08, x + .08, z - .08, x + .08, z + .08, x - .08, z + .08]);
+        solid.push({ pts, x0: x - .08, z0: z - .08, x1: x + .08, z1: z + .08, top: y1, mgate: 1 });
+      }
+      if (scene.userData.marketStands) for (const shop of standShops(lane)) {
+        const q = standFoot(shop), X4 = q.map(p => p[0]), Z4 = q.map(p => p[1]), y = g.heightAt(shop[0], shop[1]);
+        solid.push({ pts: new Float32Array(q.flat()), x0: Math.min(...X4), z0: Math.min(...Z4), x1: Math.max(...X4), z1: Math.max(...Z4), top: y + STAND.tiers[2] + .2, mgate: 1 });
+      }
+      rowsBy.set('lane ' + lane.id, own);
+    }
+    if (solid.length) ex.push(...solid);
+    relight();
+    if (M.length) (boxes ||= boxPool(THREE, scene)).set('market-lanes', new Float32Array(M), new Float32Array(C), C.length / 3);
+    else boxes?.clear('market-lanes');
+    scene.userData.marketLanes = { near: key, boxes: C.length / 3 };
+  }
+  function relight() { rows.length = 0; for (const r of rowsBy.values()) rows.push(...r); frontsOn = false; }
   // one model: classify triangles, write the two attributes, find the lamps (generator, sliced)
   function* dress(group, area) {
     group.updateWorldMatrix(true, true);
     const meshes = [];
+    if (area === 'mangwon') { yield* restand(group); return; }
     group.traverse(m => m.isMesh && m.geometry?.attributes?.color && meshes.push(m));
 
     const top = lin(ARCADE[area]), lamps = [], O = group.getWorldPosition(new THREE.Vector3());
@@ -159,9 +250,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
     const own = [];
     for (const l of lamps) if (Number.isFinite(l[5])) own.push([l[3], l[4], l[5] + 2.9, '', 0, 0, 0, 1, 1.1, .9, 1]);
     rowsBy.set(area, own);
-    rows.length = 0;
-    for (const r of rowsBy.values()) rows.push(...r);
-    frontsOn = false;
+    relight();
     scene.userData.marketArcades = { ...(scene.userData.marketArcades || {}), [area]: { lamps: lamps.length, glowClusters: cl.length } };
   }
   // folds every triangle of the old stalls in the lane to a point. Pillars (4 m out), the roof and the paving stay
@@ -228,6 +317,10 @@ if (mkCode > .5 && mkCode < 2.5) {
     c = mix(c, c * 1.12, rib);
   }
   diffuseColor.rgb = c;
+} else if (mkCode > 4.5) {
+  // goods stands (market-stands.js): lit from the bare bulbs over them while the market is open
+  diffuseColor.rgb = mkStand(mkCode, diffuseColor.rgb, vMkA, vMkB);
+  mkGlow = (mkCode > 8.5 && mkCode < 9.5 ? vec3(2.2, 2.1, 1.85) : diffuseColor.rgb * vec3(1., .93, .8) * vMkB.w * .62) * uMkN;
 } else if (mkCode > 2.5) {
   float ca = cos(vMkA.w), sa = sin(vMkA.w);
   vec2 d = vMkP.xz - vMkA.yz;
@@ -267,7 +360,7 @@ if (mkCode > .5 && mkCode < 2.5) {
 `)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mkGlow;');
     };
-    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-1';
+    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-2';
     mats.set(key, m);
     return m;
   }
@@ -281,23 +374,32 @@ if (mkCode > .5 && mkCode < 2.5) {
     night.value = open * Math.max(+g.streetlights?.glow || 0, Number.isFinite(dk) ? Math.min(1, dk) : 0, Number.isFinite(hN) ? (hN >= 18 || hN < 6.5 ? 1 : hN >= 17.5 ? (hN - 17.5) * 2 : 0) : 0);
     const want = night.value > .3 && rows.length > 0, l = g.streetlights;
     if (l && want !== frontsOn) { frontsOn = want; if (want) (l.areaFronts ||= new Map()).set('market-arcades', rows); else l.areaFronts?.delete('market-arcades'); }
+    globalThis.__marketLamps = night.value; // the lamp tubes of the covered streets, read by box-surface.js
+    lanes(g);
     if (job) {
       const t = performance.now();
-      while (performance.now() - t < 4) if (job.it.next().done) { done.add(job.group); job = null; break; }
+      while (performance.now() - t < 4) if (job.it.next().done) { done.set(job.group, job.mesh); job = null; break; }
       return;
     }
     if (root?.parent !== scene) root = scene.getObjectByName('seoul-hero-landmarks') || null;
     if (!root) return;
     for (const group of root.children) {
       const m = NAME.exec(group.name);
-      if (!m || done.has(group) || !group.children.some(c => c.isMesh)) continue;
-      job = { group, it: dress(group, m[1]) };
+      // a street that was unloaded comes back in the same group with fresh meshes
+      const mesh = m && group.getObjectByProperty('isMesh', true);
+      if (!mesh || done.get(group) === mesh) continue;
+      if (m[1] === 'mangwon' && !laneReady(MANGWON)) { group.traverse(o => { if (o.isMesh) o.visible = false; }); continue; }
+      if (m[1] === 'mangwon') group.traverse(o => { if (o.isMesh) o.visible = false; });
+      job = { group, mesh, it: dress(group, m[1]) };
       break;
     }
   }, 250);
   return {
     dispose() {
       dead = 1; clearInterval(iv);
+      const ex = G()?.streamer?.collider?.extra;
+      if (ex) for (const c of solid) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      if (boxes) { boxes.clear('market-lanes'); boxes.release(); }
       G()?.streetlights?.areaFronts?.delete('market-arcades');
       for (const m of mats.values()) m.dispose();
     },

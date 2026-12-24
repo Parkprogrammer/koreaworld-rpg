@@ -1,0 +1,288 @@
+// Ground floors of old workshops and small factories (공장, 창고: Seongsu, Mullae, Euljiro).
+//   The chunk worker leaves their street side as three flat colours: bays, a band and thin posts. Up to here a whole front was one
+//   endless roller shutter or one grey sheet. Near the camera each bay now gets its own opening between piers of the wall's own
+//   brick, tile or render: a closed or half raised shutter with a lit workshop behind it, a steel window with small panes over a
+//   dado, a steel double door, a steel framed cafe front, or an opening that was bricked up. Some have a folded steel canopy.
+//   Estimates (추정): which bay has what, the shares, sizes, paints, rust, patches and everything inside. No public data lists them,
+//   and nothing here is a real shop. Buildings with a registered shop keep their shop front.
+//   Drawing: one instance per bay in the instanced meshes of facade-relief.js, +0 draw calls, +0 textures. The sheet lies 6 cm in
+//   front of the flat wall. The openings are drawn into it with the view ray, as in the parking bays of the villas.
+//   Beyond the reach of that module the wall shader's plain shutters remain.
+export const WORK = 13, FRONT = .06;
+const RENDER = [.42, .40, .37], GRANITE = [.335, .33, .32], BRICK = [[.40, .133, .076], [.30, .09, .055], [.279, .071, .043]], rnd = (a, b, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
+
+// the flat colour of a workshop's bays (PALETTE[7] of src/worker-tables.js)
+export const isBay = (r, b, u0, u1, d) => Math.abs(r - .2) < .003 && Math.abs(b - .22) < .003 && u0 === u1 && d > 9000;
+
+// Workshop fronts of one tile. Each waits for the wall above it, which has the colour of the building.
+//   record: x0 z0 x1 z1 | y0, top of the bays, top of the storey | nx nz | colour | 1 = workshop, 2 = tall block, 0 = glass above
+export function collector() {
+  const out = [];
+  return {
+    bay(x0, z0, x1, z1, y0, y1, nx, nz) { out.push([x0, z0, x1, z1, y0, y1, y1 + 1.1, nx, nz, ...GRANITE, 0]); },
+    wall(x0, z0, x1, z1, y0, y1, r, g, b) {
+      const w = out[out.length - 1];
+      if (!w || w[12] || Math.abs(w[6] - y0) > .02 || Math.abs(w[0] - x0) + Math.abs(w[1] - z0) + Math.abs(w[2] - x1) + Math.abs(w[3] - z1) > .02) return;
+      // Bluish walls stand for cladding. The workshop floor under it is red brick in three buildings out of five, else plain render.
+      // Walls of one building share the height of their foot, so that height picks the finish.
+      const k = rnd(Math.round(w[4] * 100), 1);
+      if (r > b) { w[9] = r; w[10] = g; w[11] = b; } else if (k < .6) [w[9], w[10], w[11]] = BRICK[Math.floor(k * 5)];
+      w[12] = y1 - y0 > 17 ? 2 : 1;
+      if (w[12] > 1) [w[9], w[10], w[11]] = GRANITE;
+    },
+    done() { const W = new Float32Array(out.length * WORK); out.forEach((w, i) => W.set(w, i * WORK)); return W; },
+  };
+}
+
+// Knowledge industry blocks (지식산업센터) are factories by use, but new and tall: glass fronts, no rusty shutters.
+// 0 shutter, 1 half raised shutter, 2 steel window, 3 steel door, 4 cafe front, 5 bricked up
+export function bayKind(wall, k, last) {
+  if (wall > .86) return k < .7 || last ? 4 : 2; // the whole front was opened up
+  if (wall < .22) return k < .74 ? 0 : k < .92 ? 1 : 3; // a store with shutters only
+  return k < .28 ? 0 : k < .44 ? 1 : k < .76 ? 2 : k < .91 ? 3 : 5;
+}
+
+// Bays of one front whose middle lies in the square [cx, cx + size). emit takes the 24 numbers of a facade-relief instance.
+export function workBays(W, o, cx, cz, size, ground, emit) {
+  const x0 = W[o], z0 = W[o + 1], dx = W[o + 2] - x0, dz = W[o + 3] - z0, L = Math.hypot(dx, dz), y0 = W[o + 4], top = W[o + 6];
+  if (L < 2.2) return;
+  const nx = W[o + 7], nz = W[o + 8], n = Math.max(1, Math.round(L / 4.2)), ax = dx / n, az = dz / n;
+  const sx = Math.round(x0 * 2), sz = Math.round(z0 * 2), tall = W[o + 12] !== 1, wall = rnd(sx, sz), paint = tall ? .1 : rnd(Math.round(y0 * 100), 3);
+  for (let i = 0; i < n; i++) {
+    const k = rnd(sx + i * 7, sz, 5), kind = tall ? k < .85 ? 4 : 0 : bayKind(wall, k, n === 1);
+    const x = x0 + ax * i, z = z0 + az * i, mx = x + ax / 2, mz = z + az / 2;
+    if (mx < cx || mx >= cx + size || mz < cz || mz >= cz + size) continue;
+    const gl = ground(x + nx * .3, z + nz * .3), gr = ground(x + ax + nx * .3, z + az + nz * .3), floor = Math.max(gl, gr) + .05;
+    const lo = Math.max(y0, Math.min(gl, gr) - .3);
+    if (!(top - floor > 2.75) || Math.min(gl, gr) - lo < .01) continue;
+    const seed = rnd(sx + i * 3, sz, 9), hood = !tall && kind < 5 && kind !== 2 && rnd(sx + i, sz, 11) < (kind === 4 ? .2 : .34), head = headOf(top - floor);
+    emit(x, z, ax, az, lo, top, -FRONT, 1e4, .06, .5, .06, .5, W[o + 9], W[o + 10], W[o + 11], 0, W[o + 9] * .6, W[o + 10] * .6, W[o + 11] * .6,
+      64 + kind + (hood ? 8 : 0) + Math.min(.98, seed), -(gl - lo), -(gr - lo), -1 - Math.min(.98, paint), 1);
+    if (hood) {
+      const t = .22 / (L / n), c = paint < .5 ? [.075, .08, .08] : paint < .8 ? [.13, .095, .075] : [.25, .27, .27], y = floor + head + .3;
+      emit(x + ax * t, z + az * t, ax * (1 - 2 * t), az * (1 - 2 * t), y, y, 0, 1e4, .06, .5, .06, .5, 0, 0, 0, .75 + .35 * seed, ...c, 0, -1, -1, -1, 1.5);
+    }
+  }
+}
+export const headOf = h => Math.min(3.05, h - .55);
+
+// Fragment part. It runs in the pane material of facade-relief.js after the wall's own finish, so diffuseColor holds the building's
+// brick, tile or render here. Metres: p from the lower left corner of the sheet, u from the middle of the bay and the floor.
+export const WORKS = `
+if(vJoin.w>63.5){
+float code=vJoin.w-64.,hood=step(8.,code),kd=floor(mod(code,8.)),sd=fract(code),ws=-vJoin.z-1.;
+vec2 p=vPane.xy,q=vPane.zw,a=max(fwidth(p),vec2(.0008));
+float px=max(a.x,a.y),gr=mix(-vJoin.x,-vJoin.y,p.x/q.x),fl=max(-vJoin.x,-vJoin.y)+.05,H=q.y-fl,head=min(3.05,H-.55);
+vec2 u=vec2(p.x-q.x*.5,p.y-fl),at=vec2(dot(vR01L,wT),vR01W.y);
+bool shut=kd<1.5,brick=wQb>.5;
+float hw=min(q.x*.5-.28,kd==3.?1.55:kd==4.?9.:kd==2.?1.85:2.3),lo=kd==2.||kd==5.?.95:0.;
+if(kd==5.){hw=min(hw,1.2);head=min(head,2.5);}
+float n1=trN(at*vec2(1.3,.9)+sd*31.),n2=trN(at*vec2(7.,2.1)+5.),n3=trN(at*vec2(23.,17.)),fine=1.-smoothstep(.004,.03,px);
+vec3 w=diffuseColor.rgb,cem=vec3(.33,.325,.305)*(.72+.34*n1+.18*n3);
+float above=p.y-gr,flat_=0.;
+// Bricks replaced later, in a slightly different firing: whole patches, cut along the courses.
+if(brick){
+vec2 c=vec2((sd-.5)*(q.x-1.),head+.62),e=vec2(.35+.5*fract(sd*17.),.16+.2*fract(sd*29.));
+if(fract(sd*5.)<.5){c=vec2((fract(sd*7.)<.5?-1.:1.)*(q.x*.5-.1),.9+.8*fract(sd*11.));e=vec2(.42,.45+.4*fract(sd*19.));}
+vec2 k=vec2(u.x+.06*step(.5,fract(at.y*7.45)),u.y)-c;
+k=e-abs(k);
+w*=mix(vec3(1.),fract(sd*3.)<.6?vec3(.58,.55,.56):vec3(1.32,1.22,1.12),jIn(min(k.x,k.y),px));
+if(kd==5.){float b=jIn(min(hw-abs(u.x),min(u.y-lo,head-u.y)),px);w*=mix(vec3(1.),vec3(.74,.77,.82),b);}
+}else if(kd==5.){float b=jIn(min(hw-abs(u.x),min(u.y-lo,head-u.y)),px);w=mix(w,cem,b);flat_=b;}
+// Soot and rain dirt: under the head of the storey, beside the openings, and splashed up from the pavement.
+w*=1.-vec3(.40,.42,.45)*smoothstep(.42,.85,n2*.55+n1*.45)*(1.-smoothstep(.1,1.3,q.y-p.y));
+w*=1.-vec3(.30,.31,.33)*smoothstep(.35,.8,n1)*(1.-smoothstep(0.,.35,abs(abs(u.x)-hw)));
+w*=1.-vec3(.52,.53,.56)*(1.-smoothstep(.05,.35+.5*n1,above));
+// Concrete head over the opening, a rendered plinth, sill.
+float beam=jIn(min(hw+.2-abs(u.x),min(u.y-head,head+.24-u.y)),px),sill=lo>0.?jIn(min(hw+.08-abs(u.x),min(u.y-lo+.10,lo-u.y)),px):0.;
+float foot=jIn((fract(ws*7.)<.6?.0:.42)-above,px);
+float conc=max(max(beam,sill),max(foot,jIn(-u.y,px)));
+w=mix(w,cem*(1.-.35*smoothstep(.5,.8,n2)*beam),conc);
+w*=1.-.45*(1.-smoothstep(0.,.09+px,abs(u.y-lo+.13)))*step(.5,lo)*step(abs(u.x),hw+.08);
+flat_=max(flat_,conc);
+// Worn yellow and black guard on the edge of a loading door.
+if((shut||kd==3.)&&fract(sd*23.)<.22){
+float g=jIn(.055-abs(abs(u.x)-hw-.05),px)*jIn(1.1-u.y,px)*jIn(u.y-.03,px);
+w=mix(w,mix(vec3(.03),vec3(.50,.33,.03),smoothstep(.5-px*4.,.5+px*4.,abs(fract((u.y+abs(u.x))*3.2)-.5)*2.))*(.6+.5*n2),g*(.45+.55*step(.35,n3)));
+flat_=max(flat_,g);
+}
+float open=kd==5.?0.:jIn(hw-abs(u.x),a.x)*jIn(u.y-lo,a.y)*jIn(head-u.y,a.y),mt=0.,ro=.8;
+wTrim=max(wTrim,max(open,flat_));
+if(open>.001){
+vec3 e=normalize(cameraPosition-vR01W);
+float en=max(.10,dot(e,rN));
+vec2 sl=vec2(dot(e,wT),e.y)/en,r=u-sl*(kd==4.?.10:.17);
+float side=hw-abs(r.x),jam=min(side,min(r.y-lo,head-r.y));
+vec3 c=w*.62,lit=vec3(0.);
+// Paint of the steel parts, one per building: galvanised, cream, green, blue, red lead.
+vec3 paint=ws<.30?vec3(.36,.365,.355):ws<.50?vec3(.43,.405,.33):ws<.72?vec3(.115,.19,.155):ws<.90?vec3(.13,.18,.235):vec3(.22,.085,.06);
+float rust=smoothstep(.55,.82,n1*.35+n2*.4+n3*.25);
+float room=0.,glass=0.;
+if(jam<0.){
+c=r.y>head?w*.30:r.y<lo?cem*1.15:cem*.62;
+}else if(shut){
+float up=kd<.5?0.:mix(1.35,2.35,fract(sd*7.))*(1.-step(.6,uNight)*step(.35,fract(sd*13.)));
+if(r.y>head-.34){
+c=paint*(.72+.2*n1)*(.75+.35*smoothstep(head-.34,head,r.y));
+c*=1.-.6*(1.-smoothstep(0.,.02+px,abs(r.y-head+.33)));
+c=mix(c,vec3(.10,.055,.032),rust*.5);mt=.2;ro=.55;
+}else if(side<.075){
+c=vec3(.24,.245,.24)*(.6+.6*smoothstep(.0,.05,side))*(1.-.5*rust);mt=.3;ro=.5;
+}else if(r.y>up){
+// Slats of 75 mm: a rounded face and a dark lap under each. They melt into their mean before they alias.
+float s=fract(r.y/.075),f=a.y/.075,nr=1.-smoothstep(.30,.75,f),lap=1.-smoothstep(.10,.16+f,min(s,1.-s));
+slatN=(s-.5)*.9*nr*(1.-lap);
+c=paint*mix(.86,(.82+.30*s)*(1.-.52*lap),nr)*(.84+.26*n1);
+float worn=clamp(rust*(.55+.45*lap)+.4*smoothstep(.45,.05,r.y-up)*n2,0.,1.);
+c=mix(c,vec3(.105,.058,.034)*(.7+.6*n3),worn*.55);
+// dents where goods were pushed against it, a notice taped on
+c*=1.-.16*smoothstep(.6,.75,trN(r*vec2(2.1,1.6)+sd*53.));
+if(kd<.5&&fract(sd*31.)<.4){vec2 k=vec2(.105,.148)-abs(r-vec2((fract(sd*71.)-.5)*2.,1.5));c=mix(c,vec3(.60,.59,.54)*(1.-.5*step(.4,fract(r.y*38.))*step(abs(r.x-(fract(sd*71.)-.5)*2.),.08)*fine),jIn(min(k.x,k.y),px));}
+float bar=jIn(up+.09-r.y,px);
+c=mix(c,vec3(.17,.17,.165)*(.7+.5*smoothstep(up,up+.06,r.y)),bar);
+mt=.28*(1.-worn);ro=mix(.5,.86,worn);
+}else room=1.;
+c*=.62+.38*smoothstep(0.,.32,head-r.y);
+c*=.75+.25*smoothstep(0.,.18,side);
+}else if(kd==2.){
+// Steel window: small panes in thin T bars, one tilting section in the middle.
+vec2 o=vec2(r.x+hw,r.y-lo),z=vec2(hw*2.,head-lo),cn=max(vec2(2.),floor(z/vec2(.40,.46)+.5)),cs=z/cn,id=floor(o/cs),f=abs(fract(o/cs)-.5)*cs;
+float h=trH(id+floor(sd*977.)),h2=trH(id*3.+7.+floor(sd*431.));
+vec2 bar=cs*.5-f;
+float thin=jIn(.013-min(bar.x,bar.y),px)*min(1.,.03/px),rim=jIn(.04-jam,px);
+vec2 mid=abs(o-(floor(cn*.5)+vec2(0.,.0))*cs)-cs;
+float vent=jIn(.024-abs(max(mid.x,mid.y)),px);
+vec3 steel=(ws<.35?vec3(.055,.085,.068):ws<.7?vec3(.075,.05,.038):vec3(.30,.31,.30))*(.75+.5*n1);
+steel=mix(steel,vec3(.13,.06,.03),rust*.6);
+float fr=max(max(thin,rim),vent),edge=1.-smoothstep(0.,.10,min(bar.x,bar.y));
+glass=1.;
+c=vec3(.045,.053,.052)*(.8+.5*h2);
+// what stands inside against the panes: shelves and stacked stock, dim
+c=mix(c,vec3(.10,.085,.065)*(.6+.8*h2),smoothstep(.55,.6,trN(vec2(o.x*2.2-sl.x*.6,sd*9.))+.35-o.y*.32)*.8);
+c=mix(c,vec3(.20,.195,.175),(.16+.34*edge)*(.5+.8*n2));
+c=mix(c,vec3(.27,.29,.275)*(.85+.25*h2)*(.8+.3*n1),.85*step(fract(sd*43.),.35));
+if(h<.05){c=vec3(.40,.41,.38)*(.8+.3*n2);glass=.25;}
+else if(h<.065){c=vec3(.27,.20,.125)*(.8+.3*n2);glass=0.;}
+else if(h<.10&&id.y>cn.y-1.5){float d=length((fract(o/cs)-.5)*cs);c=mix(vec3(.26,.265,.26),vec3(.03)+.05*step(.5,fract(atan(o.y-(id.y+.5)*cs.y,o.x-(id.x+.5)*cs.x)*.955)),jIn(.15-d,px));glass=0.;}
+c*=.55+.45*smoothstep(0.,.25,head-r.y);
+c=mix(c,steel,fr);
+// a third of them are still at work after dark: tube light through dusty panes
+lit=vec3(.80,.92,.88)*(c+.12)*.55*uNight*step(fract(sd*57.),.3)*(1.-fr)*glass*(.6+.6*smoothstep(lo,head,r.y));
+glass*=(1.-fr)*(.55+.6*h2);
+mt=.1*fr;ro=.55;
+}else if(kd==3.){
+// Two leaves of sheet steel on an angle frame, small panes on top, a wicket in the right leaf.
+float leaf=abs(r.x),hh=head-.62,x=r.x>0.?r.x:-r.x;
+float fr=min(min(side,x),min(r.y,abs(r.y-hh)));
+float rib=abs(fract(leaf/.21)-.5)*.21;
+c=paint*(.80+.28*n1);
+c*=1.-.32*(1.-smoothstep(.008,.02+px,rib))*min(1.,.03/px);
+c*=1.+.22*jIn(.055-min(fr,abs(r.y-hh*.5)),px);
+c*=1.-.72*(1.-smoothstep(.006,.012+px,min(x,abs(r.y-.025))))*min(1.,.03/px);
+if(r.x>0.){vec2 k=vec2(.38,.95)-abs(vec2(r.x-hw*.5,r.y-1.12));float d=abs(min(k.x,k.y));c*=1.-.7*(1.-smoothstep(.005,.011+px,d))*min(1.,.03/px);}
+c=mix(c,vec3(.06),jIn(.075-abs(r.y-1.08),px)*jIn(.016-abs(x-.11),px));
+c=mix(c,vec3(.105,.055,.032)*(.7+.6*n3),clamp(rust*.7+.75*smoothstep(.45,.0,r.y+.25*n2),0.,.85));
+mt=.15;ro=.62;
+if(r.y>hh+.05){
+vec2 g=vec2(abs(fract(r.x/.36)-.5)*.36,min(r.y-hh-.05,head-r.y));
+float b=max(jIn(.022-(.18-g.x),px),jIn(.03-g.y,px));
+c=mix(vec3(.05,.057,.055)*(.8+.6*n2),c,b);glass=(1.-b)*.8;
+}
+c*=.60+.40*smoothstep(0.,.35,head-r.y);
+}else{
+// Cafe front: black steel frame down to the floor, a transom, one door.
+float cw=hw*2./max(2.,floor(hw*2./1.05+.5)),k=(r.x+hw)/cw,b=abs(fract(k)-.5)*cw,door=step(abs(floor(k)-1.),.5);
+float fr=max(jIn(.024-(cw*.5-b),px),max(jIn(.045-jam,px),jIn(.026-abs(r.y-2.2),px)));
+fr=max(fr,jIn(.17-r.y,px)*(1.-door));
+fr=max(fr,door*jIn(.05-min(cw*.5-b,2.2-r.y),px)*step(r.y,2.2));
+c=vec3(.030,.031,.033)*(.8+.4*n1);
+c=mix(c,vec3(.45,.40,.30),door*jIn(.16-abs(r.y-1.08),px)*jIn(.014-abs((fract(k)-.5)*cw-cw*.5+.12),px));
+if(fr<.99)room=1.-fr;
+glass=1.-fr;mt=.1*fr;ro=.45;
+}
+if(room>0.){
+// Look into the room: floor, ceiling, back and side walls, then a few solid blocks.
+bool cafe=kd==4.;
+float hi=max(head+.25,3.1),Z=cafe?5.2:6.4,rw=max(hw+.5,2.);
+vec3 o=vec3(r.x,max(r.y,.01),0.),d=vec3(-sl.x,-sl.y,1.);
+float tx=((d.x>0.?rw:-rw)-o.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=d.y<0.?-o.y/min(d.y,-1e-4):(hi-o.y)/max(d.y,1e-4),t=min(Z,min(tx,ty)),em=0.;
+vec3 h=o+d*t,nn=vec3(0.,0.,-1.),m;
+float rn=trN(h.xy*vec2(1.7,1.1)+sd*77.),wide=px*(1.+t*.2);
+if(t==Z){
+if(cafe){
+m=fract(ws*41.)<.5?vec3(.42,.39,.34):vec3(.20,.105,.075);
+m*=.85+.25*rn;
+// two shelves with cups and jars
+float sh=abs(fract((h.y-1.45)/.42)-.5)*.42;
+if(h.y>1.4&&h.y<2.3&&abs(h.x)<1.3){float k=trH(vec2(floor(h.x*9.),floor((h.y-1.45)/.42)));m=mix(m,k<.6?vec3(.5,.46,.4)*(.4+k):m*.7,step(fract((h.y-1.45)/.42),.35+.3*k));m=mix(m,vec3(.17,.10,.055),jIn(.02-(.21-sh),wide));}
+}else{
+// painted dado, racks of bar stock and tins
+m=mix(vec3(.17,.23,.20),vec3(.40,.395,.36),smoothstep(1.2-wide,1.2+wide,h.y))*(.65+.45*rn);
+vec2 g=vec2(h.x*3.1+sd*5.,h.y/.46);
+float k=trH(floor(g)+floor(sd*61.));
+if(h.y<2.4&&h.x*(sd<.5?1.:-1.)>-.5){m=mix(m,k<.25?vec3(.03):k<.5?vec3(.24,.13,.07):k<.7?vec3(.10,.15,.22):k<.85?vec3(.34,.33,.30):vec3(.36,.25,.05),step(fract(g.y),.3+.55*fract(k*9.)));m=mix(m,vec3(.09,.10,.10),jIn(.022-min(fract(g.y),1.-fract(g.y))*.46,wide));}
+}
+}else if(t==ty){
+nn=vec3(0.,d.y<0.?1.:-1.,0.);
+if(d.y<0.){
+float gn=trN(h.xz*1.4+sd*19.);
+m=cafe?vec3(.30,.29,.27)*(.85+.2*gn):vec3(.21,.205,.19)*(.65+.5*gn)*(1.-.55*smoothstep(.55,.8,trN(h.xz*vec2(1.9,1.2)+sd*7.)));
+}else{
+m=cafe?vec3(.10):vec3(.20,.195,.18);
+m*=1.-.4*step(abs(fract(h.z*.8)-.5),.06);
+em=jIn(.045-abs(abs(h.x)-rw*.45),wide)*step(abs(fract(h.z*.42)-.5),.34);
+}
+}else{nn=vec3(-sign(d.x),0.,0.);m=(cafe?vec3(.40,.38,.34):mix(vec3(.17,.23,.20),vec3(.38,.375,.345),step(1.2,h.y)))*(.7+.4*trN(h.zy*vec2(1.6,1.1)));}
+if(em<.5)for(int i=0;i<6;i++){
+if(i>3&&!cafe)break;
+// centre and half size of each block: lathe bed, its head, a drill press, a stack of steel; or counter, machine, two tables on a post
+float s=sd<.5?1.:-1.;
+vec3 bc,bs;
+if(cafe){bc=i==0?vec3(s*.5,.54,3.7):i==1?vec3(s*.9,1.28,3.7):vec3(i==2||i==4?-s*.95:s*.8,i<4?.73:.36,i==2||i==4?1.5:1.9);bs=i==0?vec3(1.3,.54,.32):i==1?vec3(.32,.2,.24):i<4?vec3(.32,.02,.32):vec3(.03,.355,.03);}
+else{bc=i==0?vec3(-s*.55,.48,2.5):i==1?vec3(-s*1.15,1.12,2.5):i==2?vec3(s*.95,.9,3.4):vec3(s*1.1,.22,1.2);bs=i==0?vec3(.95,.40,.30):i==1?vec3(.30,.30,.30):i==2?vec3(.22,.9,.28):vec3(.42,.20,.85);}
+vec3 iv=1./(abs(d)+1e-4)*sign(d+1e-6),x0=(bc-bs*sign(iv)-o)*iv,x1=(bc+bs*sign(iv)-o)*iv;
+float t0=max(x0.x,max(x0.y,x0.z)),t1=min(x1.x,min(x1.y,x1.z));
+if(t0>0.&&t0<t1&&t0<t){
+t=t0;h=o+d*t;em=0.;
+nn=t0==x0.z?vec3(0.,0.,-1.):t0==x0.y?vec3(0.,-sign(d.y),0.):vec3(-sign(d.x),0.,0.);
+vec3 b=h-bc;
+if(cafe)m=i==0?mix(vec3(.23,.13,.075)*(.85+.3*step(.5,fract(b.x*5.))),vec3(.42,.41,.38),step(.5,b.y)):i==1?vec3(.40,.41,.41):i<4?vec3(.30,.185,.105):vec3(.04);
+else if(i==3){vec2 k=fract(b.xy/.1)-.5;m=nn.z<-.5?mix(vec3(.035),vec3(.27,.20,.15),1.-smoothstep(.34,.42,length(k))):vec3(.17,.105,.07)*(.7+.5*step(.5,fract(b.x*10.)));}
+else m=(fract(ws*19.)<.6?vec3(.12,.19,.155):vec3(.15,.20,.235))*(1.-.5*jIn(.03-abs(b.y+.08),wide))*(i==0&&b.y>.28?.5:1.);
+m*=.75+.4*trN(h.xy*5.);
+}
+}
+// Daylight comes through the opening only. Lamps: tubes in the workshop, small pendants in the cafe.
+float zz=h.z+.7,sky=.13+.87*(nn.z<-.5?1.1/(1.+.32*zz*zz):nn.y>.5?1.05/(1.+.30*zz*zz):.75/(1.+.40*zz*zz));
+sky*=.6+.4*smoothstep(0.,.5,min(h.y,4.));
+vec3 lamp=cafe?vec3(1.,.72,.42):vec3(.92,1.,.98);
+float on=cafe?1.:step(uNight*.35,fract(sd*37.)),fall=(nn.y>.5?1.:nn.y<-.5?.35:.8)*(.75+.35*trN(h.xz*.8+3.));
+lit=lamp*m*fall*on*mix(cafe?.62:.30,.95,uNight)+lamp*em*on*mix(.55,1.2,uNight);
+if(cafe){
+// pendants in a row over the counter
+float tl=(3.35-o.z)/d.z;vec3 l=o+d*tl;
+if(tl<t+.2){vec2 k=vec2(abs(fract(l.x/.8)-.5)*.8,l.y-2.05);float b=jIn(.085-length(k),px*1.6)*step(abs(l.x),1.7);lit+=vec3(1.,.80,.52)*b*mix(.55,1.1,uNight);m*=1.-b*.5;m=mix(m,vec3(.02),jIn(.008-k.x,px)*step(.08,k.y)*step(abs(l.x),1.7)*min(1.,.016/px));}
+}
+vec3 rc=min(m*sky,vec3(.7));
+c=cafe?mix(c,rc*.82,room):rc;
+lit*=cafe?room*.85:1.;
+if(!cafe||room>.5){wBn=nn;wBh=vec3(h.x,h.y+2.35-head,h.z-.8);}
+ro=mix(ro,.9,cafe?0.:1.);mt*=1.-room;
+}
+wLight=lit*open;
+if(glass>.001){
+float f=1.-clamp(en,0.,1.);f=.04+.96*f*f*f*f*f;
+vec3 g=skyGlass(e,rN,vR01W,vec3(.4,.46,.5),f,fine,1.+u.y/3.4);
+if(uCladding>.5)g=streetReflection(tR01BrickA,g,vR01W,rN,fine);
+wLight+=g*glass*open*(kd==4.?.75:1.);
+ro=mix(ro,.2,glass);
+}
+c*=1.-hood*.38*smoothstep(head-1.1,head,u.y);
+diffuseColor.rgb=mix(w,c,open);
+wRg=mix(wRg,ro,open);wMt=mix(wMt,mt,open);
+}else diffuseColor.rgb=w;
+diffuseColor.rgb*=1.-hood*(1.-open)*.45*smoothstep(head-.6,head+.1,u.y)*(1.-smoothstep(head+.24,head+.3,u.y))*step(abs(u.x),hw+.1);
+float own=max(open,flat_);
+stMix*=1.-own;wQb*=1.-own;wQt*=1.-own;wallSlope*=1.-own;stRelief*=1.-own;stRough=mix(stRough,.8,flat_);sillProfile=vec3(0.);
+slatN*=open;
+}else `;

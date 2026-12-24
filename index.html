@@ -45,7 +45,7 @@
       const note = (why, r) => { try {
         const a = read(localStorage, 'koop.ends') || [];
         a.push({ at: new Date().toISOString().slice(0, 19), why, sec: Math.round((r.t - r.t0) / 1e3), play: !!r.play, tex: r.tex, geo: r.geo, heap: r.heap, build: r.build,
-          ch: r.ch, scr: r.scr, lean: r.lean, n: r.n });
+          ch: r.ch, scr: r.scr, lean: r.lean, mode: r.mode, n: r.n });
         localStorage.setItem('koop.ends', JSON.stringify(a.slice(-20)));
       } catch {} };
       // 휴대폰 브라우저가 노는 중에 페이지를 닫았으면 메모리가 모자랐다고 보고, 다음 판은 한 단계 가볍게 연다: 도시를 올려 두는
@@ -79,6 +79,7 @@
         if (run.play && O && isFinite(P.x) && isFinite(P.z)) { run.lat = +(O.lat - P.z / O.kz).toFixed(5); run.lon = +(O.lon + P.x / O.kx).toFixed(5); }
         if (I) { run.tex = I.memory.textures; run.geo = I.memory.geometries; }
         run.lean = W.__koopLean; run.ch = g?.streamer?.committedCount; run.scr = innerWidth + 'x' + innerHeight + '@' + (g?.renderer?.getPixelRatio?.() || devicePixelRatio);
+        if (run.play) run.mode = g.st.mode;
         if (run.play) run.n = read(localStorage, 'seoulworld.lastpos.v1')?.n;
         run.heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : undefined;
         save(); return run;
@@ -1356,6 +1357,11 @@
       addEventListener('error', e => { if (!e.message) return; same = e.message === last ? same + 1 : 1; last = e.message; if (same === 30) check(1); });
       addEventListener('unhandledrejection', e => { if (/dynamically imported module|importing a module script|does not provide an export|import .*not found/i.test(e.reason?.message)) check(1); });
       document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 6e5) { hidAt = 0; check(0); } });
+      // 놀이가 시작되고 30초 뒤, 이번에 받은 파일을 다음 방문을 위해 기기에 남긴다 (public/sw.js, 끄기 ?sw=0)
+      const keep = setInterval(() => {
+        if (document.getElementById('loading')?.style.display !== 'none') return;
+        clearInterval(keep); setTimeout(() => import(new URL('lib/keep-files.js', document.baseURI).href).then(m => m.start()).catch(() => {}), 3e4);
+      }, 5e3);
     })();
   </script>
 </body>

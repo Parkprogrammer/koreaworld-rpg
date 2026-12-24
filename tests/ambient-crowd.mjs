@@ -128,6 +128,14 @@ const E = {
   walk: (mx, mz, dx, dz) => green(dx, dz),
   red: (mx, mz, dx, dz) => !green(dx, dz),
 };
+// Both directions use the whole pavement: the line lies 1.8 m from the carriageway with 3.5 m of paving on the other side.
+{
+  const A = chain([0, 0, 160, 0]); A.n0 = []; A.n1 = []; const crowd = createAmbientSim(60, ambRand(21));
+  const env = { nets: [{ chs: [A] }], px: 80, pz: 0, ok: () => true, density: () => .2, walk: () => true, seen: () => false, ground: () => 0, width: () => [1.8, 3.5], kerb: () => 1, pave: (x, z) => z < 1.8 && z > -3.5 };
+  const way = { 1: new Set(), [-1]: new Set() }; let line = 0, n = 0;
+  for (let f = 0; f < 1800; f++) { crowd.frame(1 / 30, env); if (f > 300 && f % 30 === 0) for (let i = 0; i < crowd.N; i++) if (crowd.ch[i] === A) { const z = crowd.z[i]; n++; if (Math.abs(z) < .3) line++; way[crowd.d[i]].add(Math.round(z)); assert.ok(z < 1.2 && z > -3.4, `walks ${z.toFixed(1)} m beside the line`); } }
+  assert.ok(n > 300 && line < n * .15, `${line} of ${n} file along the line`); for (const k of [1, -1]) assert.ok(way[k].size >= 3, `one direction keeps to ${[...way[k]]}`);
+}
 const N = 360, sim = createAmbientSim(N, rand);
 const dt = 1 / 30;
 

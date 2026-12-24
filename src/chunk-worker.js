@@ -158,7 +158,7 @@ const segHits = (H, pd, at0) => {
   return hit;
 };
 
-let _st = 0;
+let _st = 0, _cross = 9, _tone = 0; // class of the road jAt found nearest, asphalt tone of the ribbon point being laid
 function segDist(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
   const t = _st = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0;
@@ -187,7 +187,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       const [nx, nz, taper = 0] = segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
       for (let k = 0; k <= cols; k++) {
         const frac = 1 - 2 * k / cols, d = off + hw * frac, vx = px + nx * d, vz = pz + nz * d;
-        roadB.v(vx, yAt(dy, i, vx, vz), vz, 0, 1, 0, [col[0], jFn ? jFn(vx, vz, i) : det >= 10 ? 1 : col[1], col[2]],
+        _tone = col[0];
+        const g = jFn ? jFn(vx, vz, i) : det >= 10 ? 1 : col[1];
+        roadB.v(vx, yAt(dy, i, vx, vz), vz, 0, 1, 0, [_tone, g, col[2]],
           det + taper, det == 1 ? (1 + frac * uvS) * hw + u0 : hw * frac * uvS, arc * abs(uvS));
       }
       if (i) for (let k = row0; k < row0 + cols; k++) roadB.q(k - cols, k + 1, k, k - cols - 1);
@@ -665,7 +667,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   const hitsBldg = (x, z, pavement) => giAt(x, z).some(b => inPoly(x, z, b.pts) &&
     (pavement == null || !b.ledge || b.lb - 1.2 < ht(x, z) + pavement + 2));
   const jAt = (x, z, wi, ux, uz, edge=false) => {
-    let d = 18;
+    let d = 18; _cross = 9;
     for (const [rx, rz, rr] of rbts) d = min(d, hypot(rx - x, rz - z) - rr);
     const me=ways[wi];
     for (const g of gAt(x,z)) {
@@ -680,7 +682,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
       if (dt>=.85 && !over) continue;
       const sd=edgeDist(x,z,g);
       // 고속,도시고속 일방 램프가 얕게(약 60도 안) 합류,분기하는 곳은 교차로가 아니므로 위에 그려지는 쪽 차선은 그대로 둔다
-      if (dt < .85) { if (!(dt > .5 && c < 2 && me.c < 2 && o.o && me.o && !over)) d = min(d, sd - (w + 1.5)); }
+      if (dt < .85) { if (!(dt > .5 && c < 2 && me.c < 2 && o.o && me.o && !over) && sd - w - 1.5 < d) { d = sd - w - 1.5; _cross = c; } }
       // 나란히 겹친 차도는 위에 그려지는 쪽(ry 큰 쪽)만 차선을 남긴다: 둘 다 지우면 올림픽대로 합류부처럼 넓은 민짜 아스팔트가 된다
       else if (_st > .02 && _st < .98 && sd < w + 1.2) d = min(d, (sd - w) * 4);
     }
@@ -818,13 +820,21 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     if (isNear && c <= 4 && !r.b && !r.t) {
       const norms = P.map((_, i) => segN(P, i));
       const ji = (x, z, i) => jAt(x, z, wi, norms[i][1], -norms[i][0], x!==P[i][0] || z!==P[i][1]);
-      const jc = P.map(([px, pz], i) => ji(px, pz, i));
+      const jk = [], jc = P.map(([px, pz], i) => { const d = ji(px, pz, i); jk[i] = _cross; return d; });
+      // Small streets are drawn paler than main roads. Over the last 8 m a street takes the tone of the larger road it meets,
+      // so its end does not lie on the main road as a pale patch.
+      const near = (x, z, i) => {
+        let d = jc[i], k = jk[i];
+        if (x!==P[i][0] || z!==P[i][1]) { const e = ji(x, z, i); if (e < d) { d = e; k = _cross; } }
+        if (k < c) _tone += (lin(TB[4][k])[0] - _tone) * clamp(1 - d / 8, 0, 1);
+        return clamp((d + 6) / 24, 0, 1);
+      };
       const rp = P.slice(), ext = min(w * .28, 2.2);
       for (const [a, b] of [[0, 1], [P.length - 1, P.length - 2]]) {
         const d = street(...P[a], .5, wi) ? ext : fromCenter(P[a]) > 249.2 ? .35 : 0;
         if (d) rp[a] = extPt(P[a], P[b], d);
       }
-      ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ex===P[i][0] && ez===P[i][1] ? 18 : ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
+      ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? near : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
       const hw = w * .5, noSw = !c || r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       // Only ordinary ground approaches contribute estimated zebras.
