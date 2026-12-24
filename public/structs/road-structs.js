@@ -96,7 +96,7 @@ function besideRoad(P, at, dist, dy, fitted) {
   }
   // A mapped footway over the paved ground in front of buildings is a line on the map, not a surface of its own:
   // people simply walk across the square. Only its crossings of a carriageway are drawn.
-  // Junctions fitted to a survey (Samgakji) join their kerbs to the footway, so it stays there.
+  // Stretches fitted whole to a survey (Samgakji) join their kerbs to the footway, so it stays there.
   const bare = !fitted && paved && touch && arc.at(-1) < 120;
   if (n < .8 * P.length && !bare) return false;
   // a segment is a crossing when an inner end of it is on a carriageway (the path's own ends may meet a kerb)
@@ -204,7 +204,7 @@ export function mk(I, b, h) {
       });
     }:strip;
     below=null;
-    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy, forks?.marks?.station) : undefined;
+    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor) : undefined;
     if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
     pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
