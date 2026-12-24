@@ -408,11 +408,13 @@ const owners = [
   [/^(?:public\/(?:data\/streamer-shaders\.json|traffic-ext\/(?:junction-paint|traffic-islands)\.js)|tools\/pc\/(?:world\/road-surface\.mjs|native\/road\.gdshader)|apps\/unreal\/Source\/KOOPWorldEditor\/KoopMaterials\.h)$/, ['pc-road-paint']],
   // One set of rules for the browser and the PC version, replayed in both.
   [/^(?:tools\/pc\/(?:browser-check|bridge|life-state|stone)\.mjs|public\/(?:economy\/[\w-]+|npc\/(?:citizen-sim|leisure-places|life-pay)|god\/body|journey\/(?:skip-core|save-[\w-]+)|lib\/(?:kr-holidays|kr-occupation|shop-hours|meal-options|spend-log|sun-times))\.js|src\/sun-pos\.js|public\/data\/economy\/.+)$/, ['pc-browser']],
+  [/^(?:public\/app-ext\/(?:weather|precip)\.js|src\/weather\.js|tools\/pc\/world\/(?:frame|layers|protocol|test-weather)\.mjs|apps\/unreal\/(?:BuildTools\/weather\.cpp|Source\/KOOPWorld\/Public\/Koop(?:Weather|Layers)\.h))$/, ['pc-weather']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^(?:tools\/pc\/world\/(?:scene-source|scenes|test-scenes|layers|frame)\.mjs|apps\/unreal\/(?:BuildTools\/scenes\.cpp|Source\/KOOPWorld\/Public\/Koop(?:Scene|Layers)\.h))$/, ['pc-scenes']],
   [/^(?:src\/(?:props\/(?:bus-stops|streetlights)|sign-glyphs)\.js|public\/(?:props-ext\/bus-boards|app-ext\/guide-signs)\.js|tools\/pc\/world\/(?:check-street|street(?:-source)?|lamps|shelter(?:-paint)?|stop-letters|test-stops|scene-source|scenes|layers|frame|link)\.mjs|apps\/unreal\/(?:BuildTools\/stops\.cpp|Source\/KOOPWorld\/(?:Public\/Koop(?:Street|Layers|Scene)\.h|KoopLive\.cpp)))$/, ['pc-stops']],
   [/^public\/app-ext\/north-skaters\.js$/, ['pc-world']],
-  [/^(?:public\/(?:avatar\/(?:avatar|collection|outfit-batch)\.js|avatar-assets\/)|tools\/pc\/world\/(?:atelier|collar|fabric|fitting|hood|portrait|wear)\.mjs$)/, ['pc-tailoring']],
+  // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
+  [/^(?:public\/(?:people\/(?:parts|people|pack|pose|faces|props|shape|hands|materials|wardrobe|parts-layout)\.js|people-packs\/|avatar\/(?:motion-clips|look)\.js|models\/citizens\/|avatar-assets\/motion\.bin)|tools\/pc\/world\/(?:person|passer|models|wear|palette|portrait|dresser|dress-worker|nearby|expressive-outfit)\.mjs$)/, ['pc-people']],
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
@@ -428,6 +430,9 @@ const owners = [
   [/^(?:scripts\/motion\/|public\/(?:avatar\/motion-clips\.js|npc\/motion-pick\.js|avatar-assets\/motion\.bin)$|tests\/fixtures\/motion-rigs\.json$)/, ['motion-pipeline', 'motion-clips']],
   [/^(?:src\/(?:chunk-worker|streamer|station-spans|korea-stream)\.js|public\/app-ext\/korea-stream\.js|tools\/pc\/(?:tile|world\/(?:terrain|local-worker))\.mjs)$/, ['pc-chunk-inputs', 'pc-ground-retry']],
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
+  // The PC version takes its trees and the wear of its street furniture from the browser's files.
+  [/^(?:tools\/pc\/(?:unreal|ue-textures|world\/(?:tree-art|wear-art))\.mjs|public\/(?:app-ext\/(?:prop-wear|rooftops)\.js|props-ext\/(?:tree-grow|street-trees|street-tree-work)\.js|models\/street-trees\.bin|textures\/(?:street_twigs|prop_wear|bark_\w+)\.webp)|src\/season\.js)$/, ['pc-tree-art']],
+  [/^(?:tools\/pc\/world\/(?:facade-finish|tile-geometry|windows)\.mjs|apps\/unreal\/(?:Source\/KOOPWorldEditor\/KoopMaterials\.h|BuildTools\/shaders\.py)|public\/props-ext\/facade-relief\.js|data\/shaders\/streamer-shaders\/wall\.0\.1\.glsl)$/, ['pc-facade']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^scripts\/lib\/residential-shell\.mjs$/, ['daegu-zenith', 'beomeo-w', 'opera-w', 'suseong-view']],
@@ -613,6 +618,10 @@ export function webgpuScenes(whole = existsSync('tests/webgpu/scenes')) {
     .matchAll(/['"]\/((?:public|src)\/[\w/-]+\.(?:js|json))['"]/g)].map(m => m[1])));
 }
 
+// These convert the whole country or replay the whole game for the PC version. Beside other tests they pass the limit of a merge
+// check and hold up everybody aboard, so only the nightly run starts them, even when their own file changes. They get more time there.
+export const overnight = new Set(['pc-full-pack.mjs', 'pc-source-replay.mjs']);
+
 export function plan(files, tests = suite, read = name => readFileSync('tests/' + name, 'utf8'), manifests) {
   // A shader source stands for the JSON file built from it (scripts/shaders.mjs).
   const changes = new Set(files.filter(f => !docs.test(f) || twinTables.test(f))
@@ -621,7 +630,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   const selected = new Map();
   const add = (name, reason) => {
     if (!available.has(name)) throw new Error('Unknown test in CI mapping: ' + name);
-    if (!selected.has(name)) selected.set(name, reason);
+    if (!selected.has(name) && !overnight.has(name)) selected.set(name, reason);
   };
   for (const f of changes) {
     if (/^(?:public|scripts)\/north\//.test(f)) {
@@ -642,7 +651,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   // literal repository asset paths. Avoid matching generic filenames.
   const shops = [...changes].find(f => /^public\/chunks\/s_/.test(f));
   for (const name of tests) {
-    if (!changes.size || selected.has(name) || name === 'ci-tests.mjs') continue;
+    if (!changes.size || selected.has(name) || overnight.has(name) || name === 'ci-tests.mjs') continue;
     const source = read(name);
     // Most tests put the name of a shop file together from the tile. All that read any take two minutes.
     if (shops && /\bs_(?:['"]|\$\{|-?\d+_-?\d+\.json)|\bsFile\b/.test(source)) { add(name, shops); continue; }
@@ -771,7 +780,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
       const { name, args } = entries[next++];
       const file = 'tests/' + name;
       console.log('Running ' + [file, ...args].join(' '));
-      const started = performance.now();
+      const started = performance.now(), most = overnight.has(name) ? Math.max(minutes, 30) : minutes;
       const execute = () => new Promise((done, reject) => {
         let skipped = false;
         const child = spawn(process.execPath, [file, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -783,7 +792,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
           }
         });
         // A test that waits for something that never comes would use up the job's 15 minutes and leave no name.
-        const limit = setTimeout(() => { console.error('Stopped after ' + minutes + ' minutes: ' + file); child.kill('SIGKILL'); }, minutes * 60e3);
+        const limit = setTimeout(() => { console.error('Stopped after ' + most + ' minutes: ' + file); child.kill('SIGKILL'); }, most * 60e3);
         child.once('error', reject).once('close', code => {
           clearTimeout(limit);
           const elapsed = (performance.now() - started) / 1000;
@@ -792,7 +801,7 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
         });
       });
       if (await execute()) { passed++; continue; }
-      const stopped = performance.now() - started >= minutes * 60e3;
+      const stopped = performance.now() - started >= most * 60e3;
       if (retry && !stopped && await execute()) {
         retried++;
         passed++;
