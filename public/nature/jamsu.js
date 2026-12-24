@@ -22,6 +22,10 @@ export const kindOf = i => (i < 3 ? 'empty' : KINDS[(i * 7 + 1) % KINDS.length])
 const SITES = [...Array.from({ length: BAYS }, (_, i) => { const s = FIRST + BAY * (i + .5), [x, z] = at(s); return { k: 'bay' + i, i, s, x, z, r: 19 }; }), ...[SOUTH, NORTH].map((s, i) => { const [x, z] = at(s); return { k: i ? 'north' : 'south', s, e: i ? 1 : -1, x, z, r: 13 }; })];
 export const sites = (_, x, z, r) => (hypot(x - 1620, z - 5735) > 700 + r ? [] : SITES.filter(s => hypot(s.x - x, s.z - z) - s.r < r));
 
+const TUBES = [-10, 0, 10], TUBE = -4.4, slopedAt = s => s < 306 + BAY || s > 1069 - BAY / 2;
+/** light of the tubes on the deck, people and barriers, rows for streetlights.areaFronts (../app-ext/street-glow.js): a reach of 1.9 hangs the light 4.6 m up. ESTIMATE: its strength, no lighting plan of the works was found */
+export const lightRows = () => SITES.filter(q => q.i !== undefined && !slopedAt(q.s)).flatMap(q => TUBES.map(u => { const [x, z] = at(q.s + u, TUBE); return [x, z, levelAt(q.s + u) + 2.9, '', 0, 0, 0, 1, 2.2, 1.9, true]; }));
+
 // solid box on the deck, half sizes a along the bridge and b across it
 const block = (out, s, l, a, b, top) => { if (!out.coll) return; const P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => at(s + u, l + v)), X = P.map(p => p[0]), Z = P.map(p => p[1]); out.coll.push({ pts: new Float32Array(P.flat()), x0: min(...X), z0: min(...Z), x1: max(...X), z1: max(...Z), low: levelAt(s) - .3, top }); };
 // one water filled barrier, long side along local x (turn: across it)
@@ -49,12 +53,12 @@ const goods = {
 const SOLID = { stack: [[-5.8, 9, 2.3, .8], [6, 5.2, 1.1, .8]], sacks: [[-6, 8.4, 2.9, 1.4]], milled: [], pipes: [[-1, 8.5, 4.1, .9], [7.6, 9.3, .6, 1]], cabin: [[0, 9.1, 3, 1.2], [-6.6, 9.3, .6, .6]], digger: [[.4, 7.6, 1.8, 1.2]], empty: [] };
 
 function* bay(q, out) {
-  const [x, z] = at(q.s), y = levelAt(q.s), F = out.far.at(x, y, z, YAW), N = out.near.at(x, y, z, YAW), n = round(BAY / UNIT), step = BAY / n, sloped = q.s < 306 + BAY || q.s > 1069 - BAY / 2;
+  const [x, z] = at(q.s), y = levelAt(q.s), F = out.far.at(x, y, z, YAW), N = out.near.at(x, y, z, YAW), n = round(BAY / UNIT), step = BAY / n, sloped = slopedAt(q.s);
   for (let i = 0; i < n; i++) { const u = -BAY / 2 + step * (i + .5), h = levelAt(q.s + u) - y; barrier(F, N, u, h, LINE, i + q.i * n); if (i % 5 === 2) lamp(N, u, h + 1.04, LINE); if (i === 7) yield; }
   if (sloped) for (let i = 0; i < 4; i++) { const m = q.s - BAY / 2 + BAY / 4 * (i + .5); block(out, m, LINE, BAY / 8, .25, levelAt(m) + 1.05); } else block(out, q.s, LINE, BAY / 2, .25, y + 1.05);
   // white line between walkers and bicycles, light tubes under the upper deck over their half
   if (q.s > SOUTH + 16 && q.s < NORTH - 16) { const h = [-1, 1].map(e => levelAt(q.s + e * BAY / 2) - y + .02), b = BAY / 2; N.mark(1).quad([-b, h[0], -2.28], [b, h[1], -2.28], [b, h[1], -2.4], [-b, h[0], -2.4], WHITE).mark(); }
-  if (!sloped) for (const u of [-10, 0, 10]) { F.box(u, 4.62, -4.4, 1.5, .09, .16, DARK); for (const e of [-.6, .6]) N.bar([u + e, 4.7, -4.4], [u + e, 6.3, -4.4], .015, .015, 3, STEEL); F.mark(0, 1); F.box(u, 4.56, -4.4, 1.4, .06, .12, [1, .95, .84], { bottom: true }); F.mark(); }
+  if (!sloped) for (const u of TUBES) { F.box(u, 4.62, TUBE, 1.5, .09, .16, DARK); for (const e of [-.6, .6]) N.bar([u + e, 4.7, TUBE], [u + e, 6.3, TUBE], .015, .015, 3, STEEL); F.mark(0, 1); F.box(u, 4.56, TUBE, 1.4, .06, .12, [1, .95, .84], { bottom: true }); F.mark(); }
   yield; const kind = sloped ? 'empty' : kindOf(q.i); goods[kind](F, N, q.i, out); for (const [u, l, a, b] of SOLID[kind]) block(out, q.s + u, l, a, b, y + 1.4);
 }
 /** boards of an end: middle l, half width, height, lines from the top, colours */

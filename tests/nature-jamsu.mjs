@@ -38,4 +38,7 @@ assert.ok(crowd(3, 12) < 5 && crowd(18, 5) === MOST && crowd(18, 12, true) < 10)
 // the bicycles' way over the deck
 const { p: B, y: Y } = J.bikeWay(); assert.equal(B.length, Y.length * 2);
 for (let i = 0; i + 3 < B.length; i += 2) for (let k = 0; k < 400; k++) { const x = B[i] + (B[i + 2] - B[i]) * k / 400, z = B[i + 1] + (B[i + 3] - B[i + 1]) * k / 400; if (i > 0) for (const e of [-.9, .9]) assert.ok(!hit(x + e * .934, z - e * .356, .25), `bicycle hits something near ${x.toFixed(0)}, ${z.toFixed(0)}`); }
+// every light tube lights the deck below it, in rows the lamp map understands
+const { glowSources } = await import('../public/app-ext/street-glow.js'), rows = J.lightRows(), lamps = glowSources([], [], rows, .2);
+assert.ok(rows.length > 60 && lamps.length === rows.length); for (const q of lamps) { const s = (q.x - J.AXIS.x) * J.AXIS.ux + (q.z - J.AXIS.z) * J.AXIS.uz; assert.ok(Math.abs(q.y - J.levelAt(s)) < .01 && Math.abs(q.h - 4.6) < .1 && q.k > .1); }
 console.log('jamsu ok:', all.length, 'sites, heaviest', Math.max(...heavy), 'triangles');
