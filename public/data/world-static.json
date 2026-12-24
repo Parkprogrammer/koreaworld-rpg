@@ -52591,12 +52591,30 @@
       "id": "toll-gwangju-dong",
       "name": "동광주영업소",
       "gu": "광주 북구",
-      "lat": 35.182,
-      "lon": 126.9429,
-      "h": 12.49,
-      "exclusionRadius": 12,
+      "lat": 35.207789,
+      "lon": 126.939248,
+      "h": 18,
+      "exclusionRadius": 57,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          17.75,
+          52.31
+        ],
+        [
+          -33.63,
+          -43.82
+        ],
+        [
+          -17.75,
+          -52.31
+        ],
+        [
+          33.63,
+          43.82
+        ]
+      ]
     },
     {
       "id": "toll-ulsan-main",
@@ -54117,12 +54135,126 @@
       "id": "arts-gwangju-center",
       "name": "광주예술의전당",
       "gu": "광주 북구",
-      "lat": 35.1774,
-      "lon": 126.8794,
-      "h": 18.87,
-      "exclusionRadius": 26,
+      "lat": 35.1778996,
+      "lon": 126.8814262,
+      "h": 36.55,
+      "exclusionRadius": 117,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -74.3,
+          -33
+        ],
+        [
+          -44.9,
+          -69.4
+        ],
+        [
+          -8.8,
+          -103.5
+        ],
+        [
+          8.6,
+          -104.9
+        ],
+        [
+          16,
+          -110.8
+        ],
+        [
+          41.5,
+          -102.1
+        ],
+        [
+          48.3,
+          -91.2
+        ],
+        [
+          80.1,
+          -72.9
+        ],
+        [
+          58.6,
+          -10.5
+        ],
+        [
+          86,
+          -1.1
+        ],
+        [
+          69.4,
+          47.2
+        ],
+        [
+          56.2,
+          42.6
+        ],
+        [
+          43.2,
+          80.4
+        ],
+        [
+          13.4,
+          70.2
+        ],
+        [
+          8.8,
+          83.4
+        ],
+        [
+          -16.2,
+          74.8
+        ],
+        [
+          -19.8,
+          85.2
+        ],
+        [
+          -17.2,
+          94.5
+        ],
+        [
+          -20.8,
+          104.9
+        ],
+        [
+          -31.9,
+          111.2
+        ],
+        [
+          -44.2,
+          106.9
+        ],
+        [
+          -49.2,
+          95.2
+        ],
+        [
+          -45.6,
+          84.8
+        ],
+        [
+          -34,
+          80.3
+        ],
+        [
+          -30.4,
+          69.9
+        ],
+        [
+          -60.7,
+          59.5
+        ],
+        [
+          -59.7,
+          56.7
+        ],
+        [
+          -100.4,
+          42.7
+        ]
+      ]
     },
     {
       "id": "arts-daejeon-center",
@@ -58931,10 +59063,28 @@
       "gu": "광주 광산구",
       "lat": 35.13994,
       "lon": 126.81076,
-      "h": 26,
-      "exclusionRadius": 28,
+      "h": 24.8,
+      "exclusionRadius": 69,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -0.63,
+          53.4
+        ],
+        [
+          -66.83,
+          11.97
+        ],
+        [
+          -18.44,
+          -65.34
+        ],
+        [
+          47.76,
+          -23.9
+        ]
+      ]
     },
     {
       "id": "airport-yeosu-terminal",
@@ -58942,10 +59092,44 @@
       "gu": "전남 여수시",
       "lat": 34.84026,
       "lon": 127.61399,
-      "h": 25.48,
-      "exclusionRadius": 28,
+      "h": 21.58,
+      "exclusionRadius": 70,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          44,
+          47.84
+        ],
+        [
+          22.39,
+          55.7
+        ],
+        [
+          19.1,
+          46.68
+        ],
+        [
+          -26.29,
+          63.19
+        ],
+        [
+          -57.73,
+          -23.27
+        ],
+        [
+          -12.34,
+          -39.78
+        ],
+        [
+          -16.17,
+          -50.3
+        ],
+        [
+          5.45,
+          -58.16
+        ]
+      ]
     },
     {
       "id": "airport-ulsan-terminal",
@@ -63778,9 +63962,9 @@
       "id": "waterfall-seogwipo-cheonjiyeon",
       "name": "서귀포 천지연폭포 입구",
       "gu": "제주 서귀포시",
-      "lat": 33.246772,
-      "lon": 126.554621,
-      "h": 30.3,
+      "lat": 33.246742,
+      "lon": 126.554628,
+      "h": 25.8,
       "exclusionRadius": 27,
       "kr": 1,
       "est": 1
@@ -63848,12 +64032,12 @@
     },
     {
       "id": "waterfall-seogwipo-cheonjeyeon",
-      "name": "서귀포 천제연폭포 선임교 광장",
+      "name": "서귀포 천제연 제2폭포",
       "gu": "제주 서귀포시",
-      "lat": 33.2508,
-      "lon": 126.4184,
-      "h": 10.5,
-      "exclusionRadius": 20,
+      "lat": 33.250251,
+      "lon": 126.41618,
+      "h": 25,
+      "exclusionRadius": 30,
       "kr": 1,
       "est": 1
     },
@@ -63863,7 +64047,7 @@
       "gu": "제주 서귀포시",
       "lat": 33.237654,
       "lon": 126.425197,
-      "h": 20.2,
+      "h": 26.65,
       "exclusionRadius": 78,
       "kr": 1,
       "est": 1,
@@ -70309,14 +70493,32 @@
     },
     {
       "id": "rural-damyang-metasequoia",
-      "name": "담양 메타세쿼이아 가로수광장",
+      "name": "담양 메타세쿼이아길",
       "gu": "전남 담양군",
-      "lat": 35.3242,
-      "lon": 127.0052,
-      "h": 13.77,
-      "exclusionRadius": 23,
+      "lat": 35.323966,
+      "lon": 127.004974,
+      "h": 26.99,
+      "exclusionRadius": 62,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          52.53,
+          -28.34
+        ],
+        [
+          58.59,
+          -11.39
+        ],
+        [
+          -52.53,
+          28.34
+        ],
+        [
+          -58.59,
+          11.39
+        ]
+      ]
     },
     {
       "id": "rural-suncheon-garden-east",
@@ -111860,6 +112062,35 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "bridge-seogwipo-seonimgyo",
+      "name": "서귀포 천제연 선임교",
+      "gu": "제주 서귀포시",
+      "kr": 1,
+      "est": 1,
+      "lat": 33.251674,
+      "lon": 126.41678,
+      "h": 29.5,
+      "exclusionRadius": 81,
+      "exclusionOutline": [
+        [
+          -70,
+          -5
+        ],
+        [
+          79,
+          -5
+        ],
+        [
+          79,
+          5
+        ],
+        [
+          -70,
+          5
+        ]
+      ]
     }
   ],
   "photoSpots": [
@@ -113008,7 +113239,7 @@
     "toll-daegu-buk": 33.9,
     "toll-incheon-main": 14.3,
     "toll-daejeon-ic": 102.53,
-    "toll-gwangju-dong": 169.57,
+    "toll-gwangju-dong": 66.14,
     "toll-ulsan-main": 25.3,
     "toll-gyeongju-ic": 41.6,
     "toll-jeonju-ic": 21.1,
@@ -113043,7 +113274,7 @@
     "arts-busan-cultural": 29.57,
     "arts-daegu-culture": 53.3,
     "arts-incheon-culture": 19.8,
-    "arts-gwangju-center": 36.35,
+    "arts-gwangju-center": 52.42,
     "arts-daejeon-center": 54.97,
     "arts-ulsan-culture": 9.4,
     "arts-sejong-center": 21.78,
@@ -113217,10 +113448,10 @@
     "cave-pyeongchang-baengnyong": 251.89,
     "cave-jeju-manjanggul": 85,
     "cave-jeju-hyeopjae-ssangyong": 10.51,
-    "waterfall-seogwipo-cheonjiyeon": 33.67,
+    "waterfall-seogwipo-cheonjiyeon": 17.4,
     "waterfall-seogwipo-jeongbang": 0,
-    "waterfall-seogwipo-cheonjeyeon": 76.24,
-    "cliff-seogwipo-daepo-jusangjeolli": 13.65,
+    "waterfall-seogwipo-cheonjeyeon": 19.4,
+    "cliff-seogwipo-daepo-jusangjeolli": 0,
     "waterfall-pocheon-bidulginang": 85.27,
     "waterfall-cheorwon-jiktang": 147,
     "waterfall-cheongsong-yongchu": 328.84,
@@ -113344,7 +113575,7 @@
     "tea-jeju-seogwang": 148.48,
     "rural-yeongdong-wine": 151.45,
     "rural-sangju-gyeongcheonseom": 50.4,
-    "rural-damyang-metasequoia": 56.66,
+    "rural-damyang-metasequoia": 57,
     "rural-suncheon-garden-east": 4,
     "rural-gokseong-train-village": 60,
     "rural-hampyeong-eco-park": 43.39,
@@ -114176,7 +114407,8 @@
     "seoul-eastern-court": 16.15,
     "seoul-eastern-prosecution": 18.03,
     "o2-tower": 19.77,
-    "one-centinel": 17.59
+    "one-centinel": 17.59,
+    "bridge-seogwipo-seonimgyo": 55.85
   },
   "jumpSpots": [
     [
