@@ -503,6 +503,8 @@ export function createNpcManager(
   };
 
   let bridgeM = null, overBridges = null;
+  const dry = (x, z, y) => rfA(x, z) < -1e8 && coverAt?.(x, z) !== 3 && !coll.inTrafficLane?.(x, z, y);
+  const overGround = (x, z, y) => { const p = { x, z }; return dry(x, z, y) && (!coll.push?.(p, .25, y + .5) || dry(p.x, p.z, y) && !coll.push({ x: p.x, z: p.z }, .2, y + .5) && [p.x, p.z]); }; // open ground between a stair and the pavement
   const sidewalks = sidewalkQueue(chunkNets, hRd, netSteps, connectNets);
   function* netSteps(tx, tz, k, pk) {
     // A border sample may touch the adjoining road grid. Avoid building it
@@ -673,7 +675,7 @@ export function createNpcManager(
     }
     if (reg) return { tx, tz, pk, chs, bars: null };
     const chs2 = yield* trimAlleys(chs,coll,heightAt,coverAt,bldgs,BG), bars = yield* paintedCrossings(pk);
-    cutAtZebras(chs2, bars); if (overBridges) { yield; bridgeM.addBridges(chs2, overBridges, tx, tz, CS, swA, heightAt); } // stairs and decks of footbridges (bridge-walks.js)
+    cutAtZebras(chs2, bars); if (overBridges) { yield; yield* bridgeM.addBridges(chs2, overBridges, tx, tz, CS, swA, heightAt, overGround); } // stairs and decks of footbridges (bridge-walks.js)
     return { tx, tz, pk, chs: chs2, bars, fw };
   }
 
@@ -716,7 +718,7 @@ export function createNpcManager(
     return true;
   }
   // [BLDG-B] a regional chain cut off on all sides (no link, no hop: deadHops below), and the spawn weights with such chains at a tenth
-  const isoCh = c => !!c && regCh(c) && !c.n0.length && !c.n1.length && !c.hp0 && !c.hp1;
+  const isoCh = c => !!c && (c.bridge ? !bridgeM.through(c) : regCh(c) && !c.n0.length && !c.n1.length && !c.hp0 && !c.hp1);
   const isoW = (chs, ws) => { const w = ws.map((v, i) => (isoCh(chs[i]) ? v * .1 : v)); return [w, w.reduce((a, b) => a + b, 0)]; };
   const padA = (x, z) => swA(x, z, 2) > -1e8 && !(swA(x, z) > -1e8);
   // a pad within 5 m of chain end e (8 directions at 2.5 and 5 m), kept on the chain
@@ -950,7 +952,7 @@ export function createNpcManager(
             if (d >= 4.8 && (A.trail?.plaza || B.trail?.plaza)) continue;
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
-            if ((A.bridge || B.bridge) && (d > 9 || link === 2)) continue; // the foot of a stair joins the pavement beside it, not one over the road
+            if ((A.bridge || B.bridge) && (d > 3 || link === 2)) continue; // the foot of a stair joins the pavement beside it, not one over the road
             if (link) { lk.push(ea, eb, link === 2); far.push(d); }
             // Recheck the frame budget between finely sampled links.
             if (checkRoad && d > 5.2 && link) yield;
@@ -2004,7 +2006,7 @@ export function createNpcManager(
     if (a._np) { if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; a.xg = a._np.gates[ni] || 0; return; } return navDone(a, true); }
     if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; return; }
     availableWays.length = preferredWays.length = 0;
-    for (const l of (ni >= nV ? a.ch?.n1 : a.ch?.n0) || []) if (hRd(l[0].tx, l[0].tz) && (!l[0].bridge || a._g || bridgeM.goesUp(a))) {
+    for (const l of (ni >= nV ? a.ch?.n1 : a.ch?.n0) || []) if (hRd(l[0].tx, l[0].tz) && (!l[0].bridge || a._g || bridgeM.goesUp(a, l[0]))) {
       availableWays.push(l);
       if (l[0] !== a.pCh) preferredWays.push(l);
     }
