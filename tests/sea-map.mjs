@@ -34,4 +34,9 @@ for (const p of [[37.533, 126.925], [37.518, 127.0]]) { const c = coast(...p); a
 // Turquoise shallows need a slow fade of green, the West Sea is brown green and clouds within a metre or two.
 const jeju = seaTone(33.39, 126.24), west = seaTone(37.447, 126.373), east = seaTone(37.8, 128.9);
 assert.ok(jeju.fade[1] < east.fade[1] && east.fade[1] < west.fade[1] / 3); assert.ok(west.deep[1] > west.deep[2] && east.deep[2] > east.deep[1] * 1.5);
+// Every sea value the ground shader uses is declared before its first use: a lost line here is a black country, and only a GPU would say so.
+const ground = [0, 1, 2, 3, 4, 5, 6].map((i) => fs.readFileSync(new URL(`../data/shaders/streamer-shaders/terrain.${i}.glsl`, import.meta.url), 'utf8')).join('');
+for (const [name, type] of [['seaS', 'vec4 '], ['seaK', 'float '], ['seaRough', 'float seaK=0.,'], ['seaWet', 'float seaK=0.,seaRough=.2,']]) {
+  const first = ground.search(new RegExp(`\\b${name}\\b`)); assert.equal(ground.slice(first - type.length, first), type, `${name} is declared before its first use`);
+}
 console.log(`[PASS] sea map: Haeundae ${haeundae.surge.toFixed(2)}, Jagalchi ${jagalchi.surge.toFixed(2)}, rivers untouched`);

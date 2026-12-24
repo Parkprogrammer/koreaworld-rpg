@@ -363,6 +363,10 @@ vec3 crownN=vec3(0.);
   }
 }
 /* /wood */
+// The open sea outside Seoul has its own look, further down.
+vec4 seaS=vec4(0.);
+float seaK=0.,seaRough=.2,seaWet=0.;
+if(uSea[0].w>0.&&vTrW.y<3.){seaS=seaAt(vTrW.xz);seaK=seaS.w*(1.-S(1.6,2.8,vTrW.y));}
 vec3 wFo=vec3(0.);\
 float wX=0.,wZ=0.,wD=0.,wM=S(.06,.72,tW),wA=1.-S(.3,.8,length(fwidth(vTrL.xz))*.37);\
 if(wM>.001&&seaK<1.){\
@@ -431,6 +435,9 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   float up=reflect(-view,n).y;
   vec3 pale=mix(uSkyTint,vec3(dot(uSkyTint,vec3(.3,.59,.11))),.5)*1.12;
   vec3 skyC=mix(pale,uSkyTint*vec3(.72,.8,.92),S(.02,.55,up));
+  // At dusk uSkyTint is the glow around the sun. Most of the sky is grey blue then, and the sun draws its own path.
+  float dusk=4.*uNight*(1.-uNight);
+  skyC=mix(skyC,vec3(.40,.41,.47)*dot(uSkyTint,vec3(.3,.59,.11))+.12*uSkyTint,.8*dusk);
   vec3 sea=mix(water,skyC*mix(1.,.45,uNight),min(fres,.72));
   float foam=0.,grain=.5;
   if(d<120.&&d>-6.){
@@ -464,7 +471,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   float thin=sandy*(1.-S(-1.5,3.5,d));
   sea=mix(sea,mix(tL,skyC,min(fres*1.5,.6)),thin*(1.-foam)*.75);
   tL=mix(tL,sea,seaK*cover);
-  wFo=mix(wFo,uNight*(vec3(.05,.055,.06)*foam+(1.-foam)*min(fres,.6)*(uSkyTint*.95+vec3(.01,.008,.006)))*cover,seaK);
+  wFo=mix(wFo,uNight*uNight*uNight*(vec3(.05,.055,.06)*foam+(1.-foam)*min(fres,.6)*(uSkyTint*.95+vec3(.01,.008,.006)))*cover,seaK);
   wM=mix(wM,cover,seaK);
   wX=mix(wX,slope.x*(1.-.7*foam),seaK);wZ=mix(wZ,slope.y*(1.-.7*foam),seaK);wD*=1.-seaK;
   seaRough=mix(.13+.24*lost,.85,foam);

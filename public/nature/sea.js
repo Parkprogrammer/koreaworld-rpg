@@ -137,7 +137,12 @@ export function* seaMap(px, pz, cover, land, data = new Uint8Array(N * (N + M) *
     yield;
   }
   yield* soften(surge, N, 3);
-  yield* soften(sand, N, 6);
+  yield* soften(sand, N, 3);
+  // Off the shore the shares of two neighbouring shores run into each other over some 400 m instead of along a line.
+  const mild = new Float32Array(M * M);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = j * 2 * N + i * 2; mild[j * M + i] = (sand[q] + sand[q + 1] + sand[q + N] + sand[q + N + 1]) / 4; }
+  yield* soften(mild, M, 24);
+  for (let q = 0; q < N * N; q++) { const k = step(3, 16, dist[q]); if (k) sand[q] += (mild[(q / N >> 1) * M + (q % N >> 1)] - sand[q]) * k; }
   for (let q = 0; q < N * N; q++) {
     const o = q * 4;
     data[o] = clamp(round((dist[q] * CELL + 24) * 2), 0, 255); data[o + 1] = clamp(surge[q], 0, 1) * 255; data[o + 2] = clamp(sand[q], 0, 1) * 255; data[o + 3] = open[q] * 255;
