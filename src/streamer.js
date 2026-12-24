@@ -26,6 +26,8 @@ import { TILE, wasRead } from './spent.js';
 import { boulevardGrates } from './props/boulevard-grates.js';
 import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, layLots } from './lot-grid.js';
+import { wallMap, layWalls } from './wall-map.js';
+import { work } from './frame-work.js';
 import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
@@ -828,7 +830,7 @@ cityLight.uTwigCut = { value: 0 };
 for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
-const _px = { ...street, tLots: { value: lotGrid }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const _px = { ...street, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -1862,11 +1864,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // V zero marks the trunk. Keep it opaque and independent of the leaf atlas, season tint, blossom and autumn colour.
   const SNOW_AT = 'if(uSnow+uSnowL.y>0.){', farBark = 'if(vMapUv.y==0.)diffuseColor=vec4(vColor.rgb*(1.-.45*min(1.,1.5*uSnow)),1.);\n';
   mats.far = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: cTex, alphaTest: .2 }), 'far-tree-sway', s => {
-    swayV(s); sprayVertices(s);
+    swayV(s); sprayVertices(s, _px.uNight);
     s.fragmentShader = s.fragmentShader.replace(SNOW_AT, PINE_F + SNOW_AT).replace('#include <alphatest_fragment>', farBark + '#include <alphatest_fragment>');
   });
   mats.farLeaf = hookM(new THREE.MeshLambertMaterial({ vertexColors: true, map: cTex, alphaTest: .2 }), 'far-tree-leaf', s => {
-    swayV(s, true); sprayVertices(s);
+    swayV(s, true); sprayVertices(s, szn.k !== 'bare' && _px.uNight);
     // Cherries among them blossom in April. Their autumn red is part of the mix in LEAF_F.
     s.fragmentShader = s.fragmentShader.replace(SNOW_AT, (szn.k === 'bare' ? 'vec4 raw0=texture2D(map,vMapUv);' + TWIG_F : LEAF_F) + SNOW_AT)
       .replace(BLOOM_F, BLOOM_F.slice(0, BLOOM_F.indexOf(';') + 1))
@@ -2512,6 +2514,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     loaded.set(k, { walls: lod === 'near' && !ARCH_ON && b.wall ? [b.wall, b.det] : null, towers: lod === 'near' && !ARCH_ON && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells); if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
+    if (lod === 'near' || prev?.lod === 'near') layWalls(m.tx, m.tz, lod === 'near' && (b.coll || []));
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
@@ -2770,7 +2773,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   function evictChunk(e) {
     cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
-    visual.evict(e); loaded.delete(e.key);
+    visual.evict(e); loaded.delete(e.key); if (e.lod === 'near') layWalls(e.tx, e.tz);
     collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
   }
 
