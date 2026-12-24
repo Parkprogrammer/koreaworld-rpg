@@ -25,6 +25,7 @@ const SEND = [170, 620], FROM = 260; // 거점이 없을 때 출발 자리까지
 const LOST = 700;                 // 플레이어가 현장에서 이만큼 멀어지면 끝낸다(m)
 const STILL = 45;                 // 이만큼(초) 못 움직이면 길이 막힌 것으로 본다
 const NEARLY = [[5, 28], [14, 75]]; // 막힌 지 이만큼(초) 됐고 이만큼(m) 가까우면 거기서 내린다
+const BESIDE = [8, 24];           // 설 자리로 가는 길을 바로 그 사고 차가 막았다: 이만큼(초) 섰고 신고 자리가 이만큼(m) 안에 보이면 거기서 내린다
 const JAM = 18;                   // 안 보이는 데서 이만큼(초) 막히면 막힌 줄 앞에서 이어 온다
 const HOLD = 1e6;
 
@@ -239,7 +240,7 @@ export function createDispatch(c) {
       if (ag.edge === run.plan.e && !ag.hl && d < 90) ag.hl = { a: run, s: run.plan.s, t: 0 };   // 길가 차로로 붙인다
       if (abs(d - run.d0) > 2) { run.d0 = d; run.still = 0; } else run.still += dt;
       const near = hypot(m[4] - run.x, m[6] - run.z);
-      if (d < 1.2 && m[1] < .4 || NEARLY.some(([t, r]) => run.still > t && d < r) && ag.edge === run.plan.e && near >= run.o.min) arrive(run);
+      if (d < 1.2 && m[1] < .4 || NEARLY.some(([t, r]) => run.still > t && d < r) && ag.edge === run.plan.e && near >= run.o.min || run.still > BESIDE[0] && near < BESIDE[1] && abs(m[5] - run.y) < 3) arrive(run);
       else if (run.still > JAM && d > 90 && c.canRetire(ag, px, pz) && !(run.hop > now)) hop(run, now);
       else if (run.still > STILL) end(run, 'stuck');
     }
@@ -259,5 +260,6 @@ export function createDispatch(c) {
   };
   const join = p => p.then(m => { if (!c.closed()) services.push(m.createService({ ...c, dispatch: api, G })); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
+  join(import('./fires.js'));
   return api;
 }

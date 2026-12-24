@@ -130,7 +130,7 @@ export function readProfile(raw) {
 // ---- accessories
 const EXTRAS = {
   glasses: { round: 'glasses-round', square: 'glasses-square', sun: 'sunglasses' }, mask: null, ear: { studs: 'ear-studs', hoops: 'ear-hoops', phones: 'headphones' },
-  hat: { beanie: 'beanie', cap: 'cap', bucket: 'bucket-hat', beret: 'beret', bow: 'hair-bow', duty: 'duty-cap', helmet: 'helmet', ride: 'helmet-open', full: 'helmet-full', straw: 'straw', tactical: 'helmet-tactical' }, back: { backpack: 'backpack', cross: 'crossbody' }, scarf: { wrap: 'scarf' },
+  hat: { beanie: 'beanie', cap: 'cap', bucket: 'bucket-hat', beret: 'beret', bow: 'hair-bow', duty: 'duty-cap', helmet: 'helmet', fire: 'helmet-fire', ride: 'helmet-open', full: 'helmet-full', straw: 'straw', tactical: 'helmet-tactical' }, back: { backpack: 'backpack', cross: 'crossbody' }, scarf: { wrap: 'scarf' },
 };
 const EXTRA_COLOUR = { glasses: '#1d1d1d', mask: '#f2f3f4', ear: '#d9b45a', hat: '#2c2b30', back: '#2f3338', scarf: '#8a2f35' };
 export const accessory = (kind, item) => (kind === 'mask' ? 'mask' : EXTRAS[kind]?.[item] || null);
@@ -179,7 +179,7 @@ const named = s => { const [name, colour] = s.split(' '); return { name, colour 
 function roleProps(gear, out) {
   if (gear.hat) { out.delete('hat'); out.set('hat', { name: accessory('hat', gear.hat[0]) || 'cap', colour: gear.hat[1] || EXTRA_COLOUR.hat }); }
   if (gear.gloves) out.set('gloves', { name: 'gloves', colour: gear.gloves });
-  for (const x of gear.chest || []) { const [k, c] = Array.isArray(x) ? x : [x], name = { badge: 'badge', name: 'name-tag', radio: 'radio', police: 'police-mark', rescue: 'rescue-mark', belt: 'belt', strap: 'guitar-strap', apron: 'apron', swat: 'swat-mark', carbine: 'carbine', mask: 'mask' }[k]; if (name) out.set('gear-' + k, { name, colour: c || { badge: '#d8b24a', name: '#e9ebee', radio: '#17181a', police: '#e8edf0', rescue: '#e8edf0', belt: '#141518', strap: '#3a2a20', apron: '#7d3b3f', swat: '#e8edf0', carbine: '#17181a' }[k] }); }
+  for (const x of gear.chest || []) { const [k, c] = Array.isArray(x) ? x : [x], name = { badge: 'badge', name: 'name-tag', radio: 'radio', police: 'police-mark', rescue: 'rescue-mark', belt: 'belt', strap: 'guitar-strap', apron: 'apron', swat: 'swat-mark', carbine: 'carbine', mask: 'mask', bands: 'turnout-bands', tank: 'air-tank' }[k]; if (name) out.set('gear-' + k, { name, colour: c || { badge: '#d8b24a', name: '#e9ebee', radio: '#17181a', police: '#e8edf0', rescue: '#e8edf0', belt: '#141518', strap: '#3a2a20', apron: '#7d3b3f', swat: '#e8edf0', carbine: '#17181a', bands: '#c3da2a', tank: '#d9c22a' }[k] }); }
 }
 
 // ---- dressing for the season and the weather: only for people of the street. Shares are estimates of what is worn in Korean cities:
@@ -303,13 +303,13 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
   if (street && season && !gear) {
     const w = streetWear({ sex, age: years, season, temp, wet, job, colours: { ...colours, shoes: p.colors.shoes }, trim: p.trim, outer: p.outer || (p.trim === 'puffer' ? 'puffer' : season === 'w' ? 'coat' : null), chance: random(hash('cloth:' + id))() }, r); look.wear = w.wear; look.shoes = w.shoes; for (const x of w.props) props.set(x.name, x);
   } else {
-    const long = gear?.sleeve || p.sleeve, chosen = dye?.top || p.colors.top, list = (long && T.long || T.wear).map(named), main = list.findIndex(x => x.colour === '*');
+    const long = gear?.sleeve || p.sleeve, chosen = dye?.top || p.colors.top, list = (gear?.wear || long && T.long || T.wear).map(named), main = list.findIndex(x => x.colour === '*');
     const police = !!gear?.chest?.some(x => x === 'police' || x[0] === 'police'); if (gear?.chest?.includes('swat')) for (const x of list) if (/^(tee|sweater)$/.test(x.name)) x.colour = '*'; else if (x.name === 'vest-tactical') x.colour = '*own'; // the special unit: a shirt in the colour of the sleeves, the vest dyed too
     if (police && list[main]?.name === 'shirt') list[main].name = season === 's' ? 'police-shirt-short' : 'police-shirt';
     const top = list.map(x => (!x.colour || x.colour === '*own' ? painted(x.name, x.name === 'work-vest-orange' ? dye?.vest : x.colour && chosen, x.name === 'work-vest-orange' ? '#d07025' : T.own) : piece(x.name, x.colour === '*' ? (gear?.sleeve && isHex(gear.sleeve) ? gear.sleeve : colours.top) : x.colour)));
     if (p.trim === 'puffer') { if (list.length === 1) { top[0] = piece(/shirt|blouse/.test(list[0].name) ? list[0].name : 'sweater', '#cfcac0'); top.push(piece('puffer', colours.top)); } } else if (p.trim && main >= 0) top[main].pattern = p.trim;
     const low = dye?.legs || p.colors.bottom; look.wear = [PAINTED[legs] ? painted(legs, low) : piece(trousers(legs, colours.bottom), colours.bottom), ...top];
-    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(police ? 'ankle-boots' : feet, colours.shoes); // boots one can run in
+    if (topId === 'm-farmer' && p.legs === 'm-farmer-legs') { look.wear[0] = painted('overalls', low); props.set('bib', null); } look.shoes = piece(gear?.boots || (police ? 'ankle-boots' : feet), colours.shoes); // boots one can run in
     for (const x of [...(T.props || []), ...(legsProp ? [legsProp] : [])].map(named)) if (!props.has(x.name)) props.set(x.name, { name: x.name, colour: x.colour === '*' ? colours.top : x.colour }); if (!props.get('bib')) props.delete('bib');
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
   }
