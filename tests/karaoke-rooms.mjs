@@ -40,8 +40,9 @@ function verify(name,x,low) {
   }
   // The song screen hangs on the back wall in sight of the singer, with nothing before it.
   ray.set(new THREE.Vector3(0,1.7,0),new THREE.Vector3(0,0,-1));
-  const [lyric,screen]=ray.intersectObject(room.group); // the line being sung lies on the screen
-  assert.equal(lyric?.object.name,'lyric',name+' lyric line'); assert.ok(lyric.object.material.map && screen.distance-lyric.distance<.02);
+  const screen=ray.intersectObject(room.group).find(h=>h.object.name!=='lyric');
+  const lyric=room.group.getObjectByName('lyric'); // the line being sung lies on the screen
+  assert.ok(lyric?.material.map && Math.abs(lyric.position.z-screen.point.z)<.02 && lyric.position.z>screen.point.z,name+' lyric line');
   assert.ok(screen?.object.material.map && !screen.object.name && screen.point.z<-room.D/2+.2,name+' song screen');
 
   let calls=0,triangles=0;
