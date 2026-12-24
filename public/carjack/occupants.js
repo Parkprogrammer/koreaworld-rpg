@@ -345,7 +345,9 @@ function* openWalls(THREE, list, rels, glass, parts) {
     if (!to) { to = new THREE.BufferGeometry(); to.boundingSphere = g.boundingSphere; to.boundingBox = g.boundingBox; parts.set(m, { to, own: false }); }
     const size = P.count, more = bits.length;
     for (const k in g.attributes) {
-      const A = g.attributes[k], z = A.itemSize; if (!more) { to.setAttribute(k, A); continue; }
+      const A = g.attributes[k], z = A.itemSize;
+      // 바퀴와 경광등 값은 차 한 대마다 갱신된다. 창틀 정점에 복사하면 움직임이 멈춘다.
+      if (!more || A.isInstancedBufferAttribute) { to.setAttribute(k, A); continue; }
       const out = new A.array.constructor((size + more) * z); out.set(A.array.subarray(0, size * z));
       // 재질 번호(aCoat)는 섞지 않는다
       for (let i = 0; i < more; i++) { const [c, w] = bits[i]; for (let j = 0; j < z; j++) out[(size + i) * z + j] = k === 'aCoat' ? A.array[c[0] * z + j] : A.array[c[0] * z + j] * w[0] + A.array[c[1] * z + j] * w[1] + A.array[c[2] * z + j] * w[2]; }
@@ -362,7 +364,11 @@ const made = new Map(), KEEP = 4;
 function free(r) {
   if (r.uses) return; // 쓰는 중이면 hide()가 놓는다
   r.glass?.dispose(); r.glass = null;
-  for (const { to, own } of r.parts.values()) if (to) { if (!own) for (const n in to.attributes) to.deleteAttribute(n); to.dispose(); } // 정점 자료는 차체와 같이 쓴다
+  for (const { to, own } of r.parts.values()) if (to) {
+    // 차체에서 빌린 버퍼는 잘라 낸 형상과 함께 해제하지 않는다.
+    for (const n in to.attributes) if (!own || to.attributes[n].isInstancedBufferAttribute) to.deleteAttribute(n);
+    to.dispose();
+  }
   r.parts.clear();
 }
 function store(key, r, list) {
