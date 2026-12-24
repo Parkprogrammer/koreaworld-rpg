@@ -54,10 +54,15 @@ export const FEMALE_AGE = [.487, .49, .535, .501, .506, .509, .524, .551, .607],
 export const SHOP_FEMALE = .371;
 // 야간 근무자의 여성 비율: 남성 70.6% (2023 근로환경조사 야간노동자 842명, 뉴시스 2026-03-15). 171회차.
 export const NIGHT_FEMALE = .294;
-// 업종마다 밤에 일하는 사람이 얼마나 많은지(전체 업종 평균이 약 1). 같은 조사의 야간노동자 업종(제조 20.1, 보건복지 15.6, 운수 12.2, 음식숙박 10.7, 공공행정 7.8%)을
+// 업종마다 밤에 일하는 사람이 얼마나 많은지(도소매 1). 같은 조사의 야간노동자 업종(제조 20.1, 보건복지 15.6, 운수 12.2, 음식숙박 10.7, 공공행정 7.8%)을
 // 전국 업종별 종사자 몫(public/data/economy/national.json)으로 나눈 값. 나머지 33.6% 는 업종별 값이 없어, 주로 낮에 여는 업종(건설, 금융, 부동산, 전문서비스, 교육, 개인서비스)을
-// 도소매, 사업지원(경비, 청소)의 4분의 1로 둔 추정. 순서는 economy 의 sectors
-export const NIGHT_SECTOR = [1, 1.23, .25, 1, 2.18, 1.19, 1, .25, .25, .25, 1, 2.23, .25, 1.54, 1, .25];
+// 도소매, 사업지원(경비, 청소)의 4분의 1로 둔 추정.
+// 남녀를 따로 뽑아도(SECTOR_FEMALE) 업종의 몫이 조사와 같게 풀었다. 순서는 economy 의 sectors
+export const NIGHT_SECTOR = [.82, 1.07, .2, 1, 1.72, 1.33, .89, .26, .24, .24, .97, 2.23, .3, 2.08, 1, .25];
+// 업종마다 일하는 사람 가운데 여성의 비율. 172회차. 순서는 economy 의 sectors (기반산업, 제조, 건설, 도소매, 운수, 음식숙박, 정보통신, 금융, 부동산, 전문서비스, 사업지원, 공공행정, 교육, 보건복지, 여가, 개인서비스)
+// 2025년 상반기 지역별고용조사의 산업중분류별 남녀 취업자(천 명)에서: 도소매 1,505 / 3,110, 음식점 1,347 / 2,145, 공공행정 654 / 1,369, 교육 1,313 / 1,926, 보건복지 2,597 / 3,178,
+//   건설은 남성 1,705 를 뺀 나머지. 다른 업종은 발표에 없어, 여성 취업자 합계(약 44.5%)가 맞도록 나눈 추정
+export const SECTOR_FEMALE = [.2, .28, .12, .48, .13, .62, .32, .52, .42, .42, .44, .48, .68, .82, .48, .47];
 // 세 역할의 성별이 한쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜거나 더해, 나이대 전체 비율이 통계를 따르게 한다 (추정)
 const ROLE_AT = Array.from({ length: 100 }, (_, a) => {
   const d = AGE_T.map((t, ro) => ROLE_MIX[ro] * t.reduce((n, x) => n + (x === a), 0) / AGE_N), all = d.reduce((x, y) => x + y, 0);
@@ -421,7 +426,7 @@ export function create(capBuf, o = {}) {
   function industry(ro, wd, r, age, fem) {
     const B = P.region ? KR?.nat : o.econBase || EB; if (!B || !wd || !TAIL[ro]) return null;
     const g = B.guNames.indexOf(P.region ? wd.prov : wd.gu); if (g < 0) return null;
-    const S = B.sectors.length, w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s] * (ro === ROLE.NIGHT ? NIGHT_SECTOR[s] : 1)));
+    const S = B.sectors.length, w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s] * (ro === ROLE.NIGHT ? NIGHT_SECTOR[s] : 1) * (fem ? SECTOR_FEMALE[s] : 1 - SECTOR_FEMALE[s])));
     let t = 0; for (const x of w) t += x; if (!(t > 0)) return null;
     let u = ((r >>> 7) % 10007) / 10007 * t, s = 0; while (s < S - 1 && (u -= w[s]) >= 0) s++;
     const mean = B.w0[s] / 12 * (B.guWage[g] || 1) / 1e4;
