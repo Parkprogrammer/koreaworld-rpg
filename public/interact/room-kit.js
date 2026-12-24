@@ -108,7 +108,7 @@ export function createKit(THREE, o) {
       if (open.includes(nm) || !rx && ax === 1 && (sg < 0 && y - h[1] < .012 || sg > 0 && y + h[1] > H - .012)) continue;
       const u = ax === 0 ? 2 : 0, v = ax === 1 ? 2 : 1, du = h[u] - b, dv = h[v] - b, big = max(du, dv) > .3;
       const art = cell && on.includes(nm) ? cell : flat, turn = !cell && dv > du, size = SIZE[surf], times = (len, wide) => art === flat && size ? max(1, round(len * 2 / (size * wide))) : 1;   // a grain repeats, mirrored, on long faces
-      const ru = times(du, turn ? 1 : flat[2]), rv = times(dv, turn ? flat[2] : 1), nu = ru * (big ? max(1, ceil(du * 2 / .45 / ru)) : 1), nv = rv * (big ? max(1, ceil(dv * 2 / .45 / rv)) : 1);
+      const ru = times(du, turn ? 1 : flat[2]), rv = times(dv, turn ? flat[2] : 1), nu = ru * (big ? max(1, ceil(du * 2 / .55 / ru)) : 1), nv = rv * (big ? max(1, ceil(dv * 2 / .55 / rv)) : 1);
       const base = [], n = [0, 0, 0]; n[ax] = sg;
       const flip = (ax === 0 ? -sg : ax === 1 ? -sg : sg) > 0;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -180,7 +180,7 @@ export function createKit(THREE, o) {
 
   // ---- the shell. walls leave the front open where the glass is
   const plane = (name, f, nu, nv, n, col, uv) => { const g = G(name), first = g.p.length / 3, c = lin(col); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = f(i / nu, j / nv); g.p.push(...p); g.n.push(...n); g.u.push(...uv(p)); g.c.push(...c); g.hard.push(g.p.length / 3 - 1); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = first + j * (nu + 1) + i; g.i.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); } };
-  const step = low ? .45 : .3, U = v => max(1, ceil(v / step));
+  const step = low ? .5 : .36, U = v => max(1, ceil(v / step));
   function wall(x0, x1, y0, y1, z, yaw, kind = 'wall', col = o.wall[1]) { const cs = cos(yaw), sn = sin(yaw), L = x1 - x0; plane(kind, (u, v) => { const a = x0 + u * L; return [a * cs + z * sn, y0 + v * (y1 - y0), -a * sn + z * cs]; }, U(L), U(y1 - y0), [sn, 0, cs], col, ([x, y, w]) => [x * cs - w * sn, y]); }
   plane('floor', (u, v) => [-W / 2 + u * W, 0, D / 2 - v * D], U(W), U(D), [0, 1, 0], o.floor[1], p => [p[0], -p[2]]);
   plane('ceil', (u, v) => [-W / 2 + u * W, H, -D / 2 + v * D], U(W), U(D), [0, -1, 0], o.ceil[1], p => [p[0], p[2]]);
@@ -219,11 +219,12 @@ export function createKit(THREE, o) {
       for (const k of list) { let a = (O[k] - x) * ix, b = (O[k + 3] - x) * ix, lo = a < b ? a : b, hi = a < b ? b : a; a = (O[k + 1] - y) * iy; b = (O[k + 4] - y) * iy; if (a > b) { const t = a; a = b; b = t; } if (a > lo) lo = a; if (b < hi) hi = b; if (lo >= hi) continue; a = (O[k + 2] - z) * iz; b = (O[k + 5] - z) * iz; if (a > b) { const t = a; a = b; b = t; } if (a > lo) lo = a; if (b < hi) hi = b; if (lo < hi && hi > .001 && lo < far) { if (lo <= .001) return 0; far = lo; } }
       return far;
     };
-    const all = []; for (let k = 0; k < nO; k++) all.push(k * 6);
+    const all = [], big = []; for (let k = 0; k < nO * 6; k += 6) { all.push(k); if ((O[k + 3] - O[k]) * (O[k + 4] - O[k + 1]) * (O[k + 5] - O[k + 2]) > .06) big.push(k); }   // only large things keep a lamp off
+    const faint = src.reduce((t, L) => t + L[6], 0) * .0012;
     const REACH = .9, around = (x, y, z) => { near.length = 0; for (const k of all) if (O[k] - REACH < x && O[k + 3] + REACH > x && O[k + 1] - REACH < y && O[k + 4] + REACH > y && O[k + 2] - REACH < z && O[k + 5] + REACH > z) near.push(k); return near; };
     const inside = (x, y, z, list) => { for (const k of list) if (x > O[k] && x < O[k + 3] && y > O[k + 1] && y < O[k + 4] && z > O[k + 2] && z < O[k + 5]) return true; return false; };
     // light of all lamps at a spot, handed on by direction
-    const beams = (x, y, z, each) => { for (const L of src) { let dx = L[0] - x, dy = L[1] - y, dz = L[2] - z; const d2 = dx * dx + dy * dy + dz * dz, d = sqrt(d2) || 1e-3; dx /= d; dy /= d; dz /= d; const leave = L[7] === 1 ? max(0, dy) * .85 + .15 : L[7] === 2 ? max(0, dz) : .6; if (leave < .01) continue; if (ray(x, y, z, dx, dy, dz, d - .06, all) < d - .06) continue; each(dx, dy, dz, L[6] * leave / (d2 + .25), L); } };
+    const beams = (x, y, z, each) => { for (const L of src) { let dx = L[0] - x, dy = L[1] - y, dz = L[2] - z; const d2 = dx * dx + dy * dy + dz * dz, d = sqrt(d2) || 1e-3; dx /= d; dy /= d; dz /= d; const leave = L[7] === 1 ? max(0, dy) * .85 + .15 : L[7] === 2 ? max(0, dz) : .6; if (leave < .01) continue; const p = L[6] * leave / (d2 + .25); if (p < faint || ray(x, y, z, dx, dy, dz, d - .06, big) < d - .06) continue; each(dx, dy, dz, p, L); } };
     const openness = (x, y, z, list, k) => { const [a, b, c] = DIR[k]; let far = REACH; if (b < 0) far = min(far, y / -b); if (a) far = min(far, (W / 2 - x * Math.sign(a)) / abs(a)); if (c) far = min(far, (D / 2 - z * Math.sign(c)) / abs(c)); far = max(.02, far); return min(1, .36 + .64 * ray(x, y, z, a, b, c, far, list) / REACH); };
     // spots in the air, six directions each: V the lamps, A how open it is
     const s = low ? .5 : .4, nx = ceil(W / s) + 1, ny = ceil(H / s) + 1, nz = ceil(D / s) + 1, V = new Float32Array(nx * ny * nz * 18), A = new Float32Array(nx * ny * nz * 6), ok = new Uint8Array(nx * ny * nz), kx = (nx - 1) / W, ky = (ny - 1) / H, kz = (nz - 1) / D;
