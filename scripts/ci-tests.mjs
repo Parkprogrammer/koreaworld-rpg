@@ -189,7 +189,7 @@ const uiFeatures = [
 ];
 // These modules only draw bodies, clothing, movement and contact shadows.
 // Unknown NPC files still get the full route. Evaluate mixed changes per path.
-const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|npc-geo|walk-style|foot-shade)\.js$/;
+const npcAppearance = /^public\/npc\/(?:north-wardrobe|citizen-avatar|walk-style|foot-shade)\.js$/;
 function uiScope(files) {
   const areas = new Set();
   for (const f of files) {
@@ -336,7 +336,7 @@ const owners = [
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
   // Any terrain tile can lift a stream bank above a road. The table is made again before the tests (lib/bank-heights-fresh.mjs).
-  [/^(?:scripts\/(?:build-bank-heights|lib\/(?:bank-heights-fresh|displayed-ground))\.mjs|public\/(?:structs\/(?:pavement|bank-heights)\.js|chunks\/height_-?\d+_-?\d+\.bin|data\/han-river\.json))$/, ['road-banks']],
+  [/^(?:scripts\/(?:build-bank-heights|lib\/(?:bank-heights-fresh|displayed-ground))\.mjs|public\/(?:structs\/(?:pavement|bank-heights)\.js|chunks\/height_-?\d+_-?\d+\.bin|data\/han-river\.json))$/, ['road-banks', 'bank-heights']],
   [/^(?:src\/chunk-worker\.js|public\/structs\/(?:pavement|bank-paths|road-structs)\.js|public\/data\/han-river\.json)$/, ['bank-paths']],
   [/^(?:scripts\/resnap-street-props\.mjs|public\/models\/heroes\/[\w-]+-street\.glb)$/, ['street-props-ground']],
   [/^public\/structs\/road-structs\.js$/, ['worker-tree-clearance']],
@@ -349,7 +349,7 @@ const owners = [
   [/^public\/npc\/(?:ambient-crowd|ambient-events|street-events)\.js$/, ['ambient-events']],
   [/^public\/npc\/ambient-events\.js$/, ['ambient-crowd']],
   [/^public\/people\/walkers\.js$/, ['rain-umbrella-walks']],
-  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw']],
+  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw', 'block-draw-work']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/horizon\.js|scripts\/gen-kaist-campus\.mjs|public\/data\/(?:landmarks-meta|world-static|korea-atlas)\.json)$|kaist-campus/, ['kaist-campus']],
   [/campus-ground|^src\/(?:lot-grid|landmarks\/groves)\.js$|^public\/data\/korea-atlas\.json$/, ['campus-ground']],
   [/^(?:public\/(?:app-ext\/(?:campus-ground|korea-stream)\.js|data\/campus-ground-)|src\/landmarks\/groves\.js|tools\/pc\/(?:tile|world\/terrain)\.mjs)/, ['pc-campus']],
@@ -432,11 +432,18 @@ const owners = [
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-view|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'indoor-seats', 'indoor-furnishings']],
   // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
   [/^(?:public\/(?:people\/(?:parts|people|pack|pose|faces|props|shape|hands|materials|wardrobe|parts-layout)\.js|people-packs\/|avatar\/(?:motion-clips|look)\.js|models\/citizens\/|avatar-assets\/motion\.bin)|tools\/pc\/world\/(?:person|passer|models|wear|palette|portrait|dresser|dress-worker|nearby|expressive-outfit)\.mjs$)/, ['pc-people']],
+  [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
+  [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
+  [/^public\/props-ext\/(?:alley-life|shop-ac)\.js$/, ['street-layout-slices']],
+  [/^public\/props\/shop-fronts\.js$/, ['car-free-near']],
+  [/^src\/(?:signs|sign-glyphs)\.js$/, ['sign-letters']],
+  [/^src\/landmarks\/index\.js$/, ['landmark-far-sleep']],
+  [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],
   [/^public\/lib\/canvas-(?:rest|encode)\.js$/, ['canvas-rest', 'metro-sign-rest']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
@@ -482,7 +489,7 @@ const owners = [
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport']],
-  [/^src\/(?:map-|minimap)/, ['minimap-geometry']],
+  [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
   [/^scripts\/(?:bake-metro-halls|lib\/metro-halls)\.mjs$/, ['metro-exit-doors']],
   [/^(?:src\/(?:subway|metro)|public\/(?:app-ext\/subway|metro\/))/, ['metro-view', 'metro-walk', 'metro-stations', 'metro-exit-doors', 'metro-escalator', 'metro-interchange', 'transit-transfer', 'online-avatar']],
   [/^(?:src\/avatar\/|public\/avatar\/)/, ['avatar-motion', 'avatar-profile']],
@@ -534,7 +541,9 @@ const owners = [
   [/^(?:scripts\/(?:gen-(?:seocho-prosecution|woori-bank)|lib\/(?:seocho-prosecution|woori-bank|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:prosecution-main-office|seoul-central-prosecution|woori-bank-head-office)\.glb|public\/chunks\/c_(?:4_16|5_15|0_1)\.bin)$/, ['public-offices']],
   [/^(?:scripts\/(?:gen-district-offices|lib\/(?:district-offices|civic-yard|seongbuk-office|seongdong-office|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:mapo|dobong|seongbuk|seongdong)-gu-office\.glb|public\/chunks\/c_(?:-14_0|-14_-1|12_-23|6_-6|10_0)\.bin)$/, ['district-offices']],
   [/^(?:scripts\/(?:gen-courts-hospital|lib\/(?:munjeong-courts|mokdong-hospital|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:ewha-mokdong-hospital|seoul-eastern-(?:court|prosecution))\.glb|public\/chunks\/c_(?:-17_6|24_18|25_18)\.bin)$/, ['courts-hospital']],
+  [/^(?:scripts\/(?:gen-seoul-icons|lib\/(?:seoul-icons\/[a-z-]+|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:council-hall|cheondogyo-temple|jangchung-arena|yoido-gospel-church|jeoldusan|photography-museum|robot-museum)\.glb|public\/chunks\/c_(?:-1_-1|1_-2|5_1|-10_7|-12_4|12_-20)\.bin)$/, ['seoul-icons']],
   [/^(?:scripts\/(?:gen-gwanak-gu-office|lib\/(?:civic-detail|mapo-office|dobong-office|severance-towers|myeong-retail|slab-site|namsan-hotels))\.mjs|public\/models\/heroes\/gwanak-gu-office\.glb|public\/chunks\/c_-5_19\.bin)$/, ['gwanak-gu-office','district-offices']],
+  [/^(?:public\/(?:rides\/|hanriver\/han-water\.js|models\/heroes\/magic-island\.glb)|scripts\/blender\/gen_a79_magic_island\.py)/, ['magic-island','magic-island-rides']],
   [/^(?:scripts\/(?:gen-lotte-adventure|lib\/(?:civic-detail|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail))\.mjs|public\/models\/heroes\/lotte-adventure\.glb|public\/chunks\/c_21_12\.bin)$/, ['lotte-adventure','magic-island']],
   [/^(?:scripts\/(?:gen-centerfield-tp-tower|lib\/(?:centerfield-tp-tower|district-offices|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:tp-tower|centerfield)\.glb|public\/chunks\/c_(?:-10_9|11_13|11_14)\.bin)$/, ['centerfield-tp-tower']],
   [/^(?:scripts\/(?:gen-korea-exchange|lib\/(?:korea-exchange|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/korea-exchange\.glb|public\/chunks\/c_-9_9\.bin)$/, ['korea-exchange']],

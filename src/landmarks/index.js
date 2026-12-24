@@ -55,17 +55,14 @@ const { WATER_UV, paintGlass } = await glassPaint;
 export { WATER_UV };
 
 function createGlassFacadeTextures() {
-  const [dc, ec] = paintGlass();
-  const map = new THREE.CanvasTexture(dc);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-
-  const emissiveMap = new THREE.CanvasTexture(ec);
-  emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
-  emissiveMap.colorSpace = THREE.SRGBColorSpace;
-
-  return { map, emissiveMap };
+  const tiles = paintGlass().map(canvas => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  });
+  tiles[0].anisotropy = 4;
+  return tiles;
 }
 
 // Push 5: World-space Korean granite ashlar masonry (장대석/화강석) + mortar normal/roughness relief + base weathering AO (0 extra textures, 0 extra DC)
@@ -98,7 +95,7 @@ function createSharedMaterials(glassTex) {
     if (em != null) { o.emissive = new THREE.Color(em); o.emissiveIntensity = ei; }
     if (ns != null) o.normalScale = new THREE.Vector2(ns, ns);
     if (env != null) o.envMapIntensity = env;
-    if (k === 'glass') { o.map = glassTex.map; o.emissiveMap = glassTex.emissiveMap; }
+    if (k === 'glass') [o.map, o.emissiveMap] = glassTex;
     if (k === 'metal') o.roughness = Math.max(.42, roughness);
     out[k] = new THREE.MeshStandardMaterial(o);
     if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
@@ -796,14 +793,46 @@ const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
 function buildFarSilhouette(id, mat) {
   const A = new LandmarkAssembler();
   const shapes = LM.farShapes[id];
-  if (shapes) {
+  // gen_a62_jongno_tower.py uses three cores and a hollow upper floor.
+  // Work in the same local axes as the near mesh, with the catalog palette.
+  if (id === 'jongno-tower' && shapes?.length === 4) {
+    const ry = shapes[0][7], { box, V } = localFrame(A, ry);
+    A.frustum('glass', ...V(0, -4, .45), 28.8, 18.5, 28.8, 15.3, 91.5, 12, ry, shapes[0][8]);
+    for (const [x, z] of [[-29.3, 2.54], [29.54, 4.42], [.64, -15.22]])
+      box('glass', x, -4, z, 8.5, 137, 7.6, shapes[1][8]);
+    A.ringShell('glass', 0, 122, 0, 13.4, 32.4, 13.4, 32.4, 11.5, 12, .635, ry, shapes[3][8]);
+  } else if (id === 'kyobo-tower' && shapes?.length === 3) {
+    const ry = shapes[0][7], brick = shapes[0][8], glass = shapes[2][8];
+    const { box, V } = localFrame(A, ry);
+    for (const s of [-1, 1]) {
+      const z = s * 19.95;
+      box('glass', 0, -4, z, 48.4, 112, 22, brick);
+      // The two crowns have an opening above the recessed glazing.
+      for (const x of [-15.7, 15.7]) box('glass', x, 108, z, 17, 9.9, 22, brick);
+      A.box('glass', ...V(0, 115.1, s * 29.53), 14.4, 2.8, 2.76, ry, brick, 0, 0, true);
+      A.box('glass', ...V(s * 22.15, 10.96, 0), 4.01, 6.92, 17.9, ry, brick, 0, 0, true);
+    }
+    box('glass', 0, -4, 0, 35.4, 17, 17.9, glass);
+    box('glass', 0, .45, 0, 14.66, 91.64, 18.66, glass);
+    A.box('glass', 0, 91.96, 0, 20.59, 14.72, 18.9, ry, glass, 0, 0, true);
+  } else if (shapes) {
     // A positive wall tag measures V down from the eaves, a negative tag up from
     // the foot of a multi-part building so the courses meet at the seams.
     // Reserve negative U bands 64 units apart in the existing UV buffer.
     const walls = LM.skyline?.walls[id], { uv, nor } = A.b.glass;
+    const wang = id === 'wangsimni-station';
+    // One continuous deck in sky_wangsimni.py, slightly narrower than
+    // the annex above it. Keep the slots at the west facade open.
+    if (wang) {
+      const ry = shapes[0][7];
+      A.box('glass', ...localFrame(A, ry).V(-5, 9, -14), 65, 1.2, 221, ry, shapes[0][8], 0, 0, true);
+    }
     let i = 0;
     for (const [op, ...args] of shapes) {
       const start = uv.length, finish = walls?.[i++];
+      // Only the slabs above the tracks need a downward face.
+      if (op === 'b' && (wang && args[1] === 8.6 ||
+          id === 'seoul-station' && (args[1] === 9 || args[1] === 9.1))) args[10] = true;
       A[FAR_OP[op]]('glass', ...args);
       if (!finish) continue;
       for (let j = start; j < uv.length; j += 6) {
@@ -857,11 +886,7 @@ function buildFarSilhouette(id, mat) {
     return null;
   }
   const geo = A.b.glass.toGeometry();
-  if (!geo) return null;
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  return mesh;
+  return geo && new THREE.Mesh(geo, mat);
 }
 
 // ── 동적 충돌 폴리곤 생성 (광화문 3홍예문 보행 통과 포함) ────────────────
@@ -1127,13 +1152,13 @@ function buildLandmarkFootprints(lm, gy) {
     return [r(o.ver, t), r(o.porS, t), r(o.porW, t), r(o.porE, t), r(o.corr, gy + 4.5), localPolyFootprint(x, z, o.mus, o.ry, gy + o.musTop)];
   }
   if (id === 'cgp-gate') {
-    // 중앙 아치 통로(받침대 사이 ±10.6m)를 비우고 아치 받침대,매표 키오스크,양단 화단만 회전 폴리곤 충돌 처리
+    // 누각 아래 중앙 통로는 비우고 기둥과 관리실, 양쪽 높이가 다른 화단만 막는다.
     const o = CGP_GATE_SPEC, pd = o.pedestal, kk = o.kiosk, pl = o.planter, out = [];
     for (const s of [-1, 1]) {
       const fx = s * o.footX, kx = s * kk.x;
-      out.push(rotPolyFootprint(x, z, fx - pd.w / 2, fx + pd.w / 2, -pd.d / 2, pd.d / 2, o.ry, gy + pd.top + 0.22));
+      out.push(rotPolyFootprint(x, z, fx - pd.w / 2, fx + pd.w / 2, -pd.d / 2, pd.d / 2, o.ry, gy + 4.96));
       out.push(rotPolyFootprint(x, z, kx - kk.w / 2 - 0.1, kx + kk.w / 2 + 0.1, kk.z - kk.d / 2 - 0.1, kk.z + kk.d / 2 + 0.1, o.ry, gy + kk.h + 0.6));
-      out.push(rotPolyFootprint(x, z, Math.min(s * pl.x0, s * pl.x1), Math.max(s * pl.x0, s * pl.x1), -pl.d / 2, pl.d / 2, o.ry, gy + pl.h + 0.6));
+      out.push(rotPolyFootprint(x, z, Math.min(s * pl.x0, s * pl.x1), Math.max(s * pl.x0, s * pl.x1), -pl.d / 2, pl.d / 2, o.ry, gy + (s < 0 ? .34 : 3.17)));
     }
     return out;
   }
@@ -1305,7 +1330,7 @@ export function* landmarkSteps({
       console.warn("Palace details",error);
     });
   }
-  let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
+  let SR = new Float64Array(0), SX = SR, SZ = SR, SS, sK = 0;
   const footprints = [], viewWalls = [];
 
   // 1,700 landmarks stand in the list and a few dozen are ever near: the group of one is made when something first asks for it.
@@ -1421,22 +1446,25 @@ export function* landmarkSteps({
     giveUp(G);
     for (const e of fars) e.farMesh.geometry.dispose();
     const mT = tex(n, 4), idT = tex(n, 1, 1), MD = mT.image.data, ids = idT.image.data;
-    // tex()는 모든 원소를 1로 채운다. 이동 이외의 열은 최초 한 번 단위 행렬로 고정한다.
-    MD.fill(0);
-    for (let o = 0; o < n * 16; o += 16) MD[o] = MD[o + 5] = MD[o + 10] = MD[o + 15] = 1;
+    // tex()는 모든 원소를 1로 채운다. 단위 행렬과 자리를 처음 한 번 쓰고, 뒤로는 높이만 바뀐다.
+    const M = fars.map(e => e.farMesh);
+    M.forEach((f, i) => { f.updateMatrix(); f.matrix.toArray(MD, i * 16); });
     const fb = farBatch = new THREE.Mesh(G, farMat);
     root.add(Object.assign(fb, {
       name: 'lm-far-batch', isBatchedMesh: true, frustumCulled: false, raycast() {},
       _matricesTexture: mT, _indirectTexture: idT, _colorsTexture: null, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: 0,
       onBeforeRender() {
         let k = 0;
-        // 매 프레임 배열을 만들지 않고 이동 성분만 쓴다(회전,크기 칸은 처음 한 번 단위 행렬로 채움)
-        for (let i = 0; i < fars.length; i++) {
-          const f = fars[i].farMesh, p = f.position, o = i * 16;
-          MD[o + 12] = p.x; MD[o + 13] = p.y; MD[o + 14] = p.z;
-          if (f.visible) { fb._multiDrawStarts[k] = S[i]; fb._multiDrawCounts[k] = C[i]; ids[k++] = i; }
+        // 높이나 보이는 목록이 바뀐 때만 표를 다시 올린다
+        for (let i = 0; i < n; i++) {
+          const f = M[i], y = Math.fround(f.position.y), o = i * 16 + 13;
+          if (MD[o] !== y) { MD[o] = y; mT.needsUpdate = true; }
+          if (f.visible) {
+            if (ids[k] !== i) { ids[k] = i; idT.needsUpdate = true; }
+            fb._multiDrawStarts[k] = S[i]; fb._multiDrawCounts[k++] = C[i];
+          }
         }
-        fb._multiDrawCount = k; mT.needsUpdate = idT.needsUpdate = true;
+        if (fb._multiDrawCount !== k) { fb._multiDrawCount = k; idT.needsUpdate = true; }
       },
     }));
     // Selected rooftop lamps and facade ribs share the far batch's live
@@ -1476,7 +1504,7 @@ export function* landmarkSteps({
   // 부팅/지연 로드 시 반투명 Cutaway 셰이더 변형 사전 예열 (런타임 토글 히치 0)
   yield;
   if (zeroHitch?.prewarmSteps) {
-    yield* zeroHitch.prewarmSteps(allMats, [glassTex.map, glassTex.emissiveMap], allMats);
+    yield* zeroHitch.prewarmSteps(allMats, glassTex, allMats);
   }
 
   // [SENTINEL-08] 히어로 빌더 지연 로드: 청크 도착 → 기존과 동일한 조립,머티리얼,그림자 규칙으로 nearGroup을 채운다.
@@ -1729,10 +1757,11 @@ export function* landmarkSteps({
     if(khs)khs.survey(px,pz,entries);
     else if(!pendingPalace&&Math.abs(px-400)<1800&&Math.abs(pz+900)<1600)loadPalace();
     // Idle far entries sleep until the player leaves a circle that keeps them idle (same result, no per-entry object reads)
-    if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); sK = k; }
+    // One with a silhouette keeps its sphere in SS and only looks whether that is in view
+    if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); SS = []; sK = k; }
     for (let i = 0; i < entries.length; i++) {
       const r = SR[i];
-      if (r > 0) { const qx = px - SX[i], qz = pz - SZ[i]; if (qx * qx + qz * qz < r * r) continue; SR[i] = 0; }
+      if (r > 0) { const qx = px - SX[i], qz = pz - SZ[i]; if (qx * qx + qz * qz < r * r) { const s = SS[i]; if (s) s.far.visible = s.on && (!frustum || frustum.intersectsSphere(s)); continue; } SR[i] = 0; }
       const e = entries[i];
       const dx = e.x - px, dz = e.z - pz;
       if(khs) khs.update(e,dx,dz);
@@ -1742,10 +1771,13 @@ export function* landmarkSteps({
       if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
 
       const pre = nr + e.pre;
-      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) {
-        const d = Math.sqrt(distanceSquared), r = Math.min(d - pre, e.collF === 1 || e.collF === 2 ? d - e.nearRadius - 1500 : 1e9) - 1;
+      const far = e.farMesh;
+      if (!e.nearPromise && distanceSquared >= pre * pre) {
+        const d = Math.sqrt(distanceSquared), r = Math.min(d - pre, e.collF === 1 || e.collF === 2 ? d - e.nearRadius - 1500 : 1e9, far ? Math.abs(d - e.farRadius) : 1e9) - 1;
         if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
-        continue;
+        if (!far) continue;
+        const s = SS[i] ??= new THREE.Sphere();
+        s.center.set(e.x, e.y + e.h * 0.5, e.z); s.radius = e.boundR; s.far = far; s.on = d < e.farRadius;
       }
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
@@ -1869,8 +1901,7 @@ export function* landmarkSteps({
     root.clear();
     // 공유 차용한 streamer PBR 텍스처는 소유권이 streamer에 있으므로 슬롯만 분리(dispose 금지)
     for (const detach of borrowedBindings) detach();
-    glassTex.map?.dispose?.();
-    glassTex.emissiveMap?.dispose?.();
+    for (const tex of glassTex) tex.dispose?.();
     if (wetFrontage.value === frontage) wetFrontage.value = null;
     frontage?.dispose();
     if (streetIrradiance.value === probes) streetIrradiance.value = null;
