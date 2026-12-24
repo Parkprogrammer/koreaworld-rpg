@@ -361,7 +361,6 @@ if (TOWERS) for (const list of Object.values(JSON.parse(fs.readFileSync(TOWERS, 
 picked.sort((a, b) => b.A - a.A);
 console.log(`[gap-buildings] picked ${picked.length} (>= ${MIN_A} m2), total ${Math.round(picked.reduce((a, b) => a + b.A, 0))} m2; rejected`, why);
 for (const p of picked.slice(0, 12)) console.log(`  h ${p.h} A ${Math.round(p.A)} at ${toLL(p.cx, p.cz).map(v => v.toFixed(5)).join(',')}`);
-if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(picked));
 if (CHECK) process.exit(picked.length ? 1 : 0);
 if (!picked.length) process.exit(0);
 
