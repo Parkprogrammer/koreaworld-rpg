@@ -59,7 +59,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
   class Person {
     constructor(id, look, seat, shape, dye) {
-      Object.assign(this, { shape: shape || new Shape(look), lent: !!shape, dye, mine: null, id, look, seat, size: look.scale || 1, position: new THREE.Vector3(), yaw: 0, clip: 'stand', phase: 0, visible: true, onPose: null, grounded: false, footing: null, feet: undefined, shown: false, late: 0, hold: -1, level: -1, want: 3, distance: 0, seen: false, body: null, row: -1, fade: 0, lastClip: '', lastPhase: 0, own: null, pose: '', foldClip: '', wears: [[], []] });
+      Object.assign(this, { shape: shape || new Shape(look), lent: !!shape, dye, mine: null, id, look, seat, size: look.scale || 1, position: new THREE.Vector3(), yaw: 0, clip: 'stand', phase: 0, visible: true, falls: false /* about to lie on the ground: the clothes for that are asked for while they fall */, onPose: null, grounded: false, footing: null, feet: undefined, shown: false, late: 0, hold: -1, level: -1, want: 3, distance: 0, seen: false, body: null, row: -1, fade: 0, lastClip: '', lastPhase: 0, own: null, pose: '', foldClip: '', wears: [[], []] });
       for (let i = 0; i < 4; i++) place[seat * 16 + 12 + i] = i < 3 ? dye?.packed[i] || 0 : 1;
       this.face = { set: m => this.mood(m), look: (x = 0, y = 0) => { const l = this.info?.slots[0].uLife; if (l) { l[0] = Math.max(-.35, Math.min(.35, x)); l[1] = Math.max(-.2, Math.min(.2, y)); this.tell(0); } }, lively: k => { const l = this.info?.slots[0].uLife; if (l) { l[3] = k; this.tell(0); } } };
     }
@@ -125,7 +125,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   function stance(p, l, dt) {
     if (p.posed === frame) return; p.posed = frame; const q = p.position, x = q.x - origin.x, y = q.y - origin.y, z = q.z - origin.z;
     const c = bank.clips.get(p.clip) || bank.clips.get('stand'); if (c.name !== p.lastClip) { p.fromClip = p.lastClip ? bank.clips.get(p.lastClip) : null; p.fromPhase = p.lastPhase; p.fade = p.fromClip ? 0 : 1; p.lastClip = c.name; } p.fade = Math.min(1, p.fade + dt / fadeOf(p.fromClip, c)); p.lastPhase = p.phase;
-    p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); if (l === 0) p.body.hands.live(clock); p.onPose?.(p.body.bones, p); const pose = p.body.settle(); if (!p.lent) p.pose = pose; const joints = p.body.world(x, y, z, p.yaw, p.size); if (p.grounded) (p.feet ??= createFeet(p.info.bones))?.step(joints, dt, x, y, z, origin.x, origin.z, p.size, c.stride > 0, c.stride > 0 && p.fade >= 1, p.footing, origin.y); else p.feet?.reset();
+    p.body.play(c, p.phase, p.fromClip, p.fromPhase, p.fade * p.fade * (3 - 2 * p.fade)); if (l === 0) p.body.hands.live(clock); p.onPose?.(p.body.bones, p); const pose = p.body.settle() || (p.falls && p.info.lies ? 'lie' : ''); if (!p.lent) p.pose = pose; const joints = p.body.world(x, y, z, p.yaw, p.size); if (p.grounded) (p.feet ??= createFeet(p.info.bones))?.step(joints, dt, x, y, z, origin.x, origin.z, p.size, c.stride > 0, c.stride > 0 && p.fade >= 1, p.footing, origin.y); else p.feet?.reset();
   }
 
   const levels = {
@@ -156,6 +156,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       for (const p of order) if (p.want < 3 && p.row < 0 && p.info && rows.length) p.enter(rows.pop());
 
       // what to build next: people without any shape first, except that nobody within a few metres waits for those behind them; then the closest whose shape is too plain
+      // somebody who falls, in clothes that have to come to rest on their legs, comes before all of them: it takes them less than a second. The same once they get up again
+      if (busy < 3) for (const p of order) { const s = p.shape; if ((p.falls && p.pose || s.sat[p.want] === 'lie') && p.mesh && p.want < 3 && p.lacks(p.want) && s.asking < 0 && s.failed <= clock && s.full !== B.room()) { void fetchShape(s, p.want, p.pose); break; } }
       if (busy < 2) { let next = null, l = -1, pose = '', later = null, close = false; for (const p of order) { const s = p.shape; if (s.asking >= 0 || s.failed > clock) continue; if (!p.mesh) { if (!close) { next = s; l = 3; pose = ''; } break; } if (!next && p.want < 3 && p.lacks(p.want) && s.full !== B.room()) { next = s; close = p.want < 2; pose = p.pose; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!next && p.level > p.want && p.level < 3 && p.near[p.level] && p.lacks(p.level)) { next = s; pose = p.pose; l = p.level; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later.shape; pose = later.pose; l = 3; } if (next) void fetchShape(next, l, pose);
         else if (!busy && waiting.length) { const i = waiting.findIndex(s => s.failed <= clock); if (i >= 0) { const s = waiting.splice(i, 1)[0]; if (!s.mesh) void fetchShape(s, 3).then(() => { if (!s.mesh && !s.dead) waiting.push(s); }); } } }
 
