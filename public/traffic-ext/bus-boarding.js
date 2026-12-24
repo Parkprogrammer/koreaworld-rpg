@@ -395,7 +395,9 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
         else if (bus.motion[3] > 0 && !(bus.motion[2] > 0) && !bus.servedStop && bus.edge?.stopS - bus.motion[0] > 12) bus.motion[3] = 0;
       }
       // 종점이나 길이 끊긴 곳: 문을 열어 두고 내리기를 기다린다. 30초가 지나면 뒷문으로 내려 준다
-      const fin = open(bus) >= .5 && c.service?.()?.last(bus);
+      const lost = c.service?.()?.lost(bus) && bus.motion[1] < 8;
+      if (lost) { bus.motion[1] = 0; bus.doorAt ??= now(); hold(bus, 3); }
+      const fin = open(bus) >= .5 && (lost ? 2 : c.service?.()?.last(bus));
       if (fin) {
         if (!t.end) c.toast?.(tr(T.last[fin - 1]));
         if ((t.end = (t.end || 0) + dt) > 30) leave(1); else hold(bus);
