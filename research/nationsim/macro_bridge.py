@@ -9,6 +9,7 @@ so the GPU simulation tick thread is never blocked.
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -912,13 +913,21 @@ class MacroCoupler:
         with self._lock:
             self.shock_calls += 1
             fallback_day = self._last_game_day
-        if default_day is not None:
-            day = int(default_day)
-        elif isinstance(payload, dict) and payload.get("day") is not None:
+        def _safe_day(val: Any, fallback: int) -> int:
+            if isinstance(val, bool) or val is None:
+                return fallback
             try:
-                day = int(payload["day"])
-            except (TypeError, ValueError):
-                day = fallback_day
+                f = float(val)
+                if not math.isfinite(f):
+                    return fallback
+                return int(f)
+            except (TypeError, ValueError, OverflowError):
+                return fallback
+
+        if default_day is not None:
+            day = _safe_day(default_day, fallback_day)
+        elif isinstance(payload, dict) and payload.get("day") is not None:
+            day = _safe_day(payload.get("day"), fallback_day)
         else:
             day = fallback_day
 

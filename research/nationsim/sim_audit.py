@@ -2193,28 +2193,70 @@ class RealityAuditor:
     def _eval_epidemiology(self, checks: list[dict], gaps: list[dict], macro_state: dict) -> None:
         """Presence-gated epidemiology & public-health checks (KDCA 2024-2025 ILI sentinel baseline)."""
         epi = macro_state.get("epidemiology")
+        if epi is None:
+            return
         if not isinstance(epi, dict):
+            self._add_check(
+                checks,
+                gaps,
+                check_id="epi_compartment_and_provenance",
+                domain="epidemiology",
+                status="alert",
+                measured={
+                    "simplex_target": 1.0,
+                    "ok_tolerance": 0.02,
+                    "drift_tolerance": 0.05,
+                    "requires_estimated_true": True,
+                    "source": "SEIR-V simplex conservation and honest provenance invariant",
+                },
+                estimated=None,
+                delta=None,
+                unit="simplex_sum",
+                note="Epidemiology payload is present but not a JSON object.",
+                action="Verify epidemiology snapshot serialization in macro-service.mjs.",
+            )
             return
 
+        structural_issues: list[str] = []
+        if "seoul" in epi and epi.get("seoul") is not None and not isinstance(epi.get("seoul"), dict):
+            structural_issues.append("invalid_seoul_container")
         seoul_epi = epi.get("seoul") if isinstance(epi.get("seoul"), dict) else {}
-        nation_epi = epi.get("nation") if isinstance(epi.get("nation"), dict) else (
-            epi.get("national") if isinstance(epi.get("national"), dict) else {}
+
+        if "nation" in epi and epi.get("nation") is not None and not isinstance(epi.get("nation"), dict):
+            structural_issues.append("invalid_nation_container")
+        if "national" in epi and epi.get("national") is not None and not isinstance(epi.get("national"), dict):
+            structural_issues.append("invalid_nation_container")
+        nation_epi = (
+            epi.get("nation")
+            if isinstance(epi.get("nation"), dict)
+            else (epi.get("national") if isinstance(epi.get("national"), dict) else {})
         )
 
-        def _extract_metric(paths: tuple[tuple[dict, str], ...]) -> tuple[bool, float | None]:
+        def _extract_all_metrics(paths: tuple[tuple[dict, str], ...]) -> tuple[bool, float | None, list[float], bool]:
+            any_present = False
+            primary_val: float | None = None
+            all_valid: list[float] = []
+            any_invalid = False
             for container, key in paths:
-                if isinstance(container, dict) and key in container and container.get(key) is not None:
-                    return True, _to_float(container.get(key))
-            return False, None
+                if isinstance(container, dict) and key in container:
+                    any_present = True
+                    val = _to_strict_json_float(container.get(key))
+                    if val is None:
+                        any_invalid = True
+                    else:
+                        if primary_val is None:
+                            primary_val = val
+                        all_valid.append(val)
+            return any_present, primary_val, all_valid, any_invalid
 
-        # 1. Effective reproduction number (R_eff) bounds
-        has_reff, reff = _extract_metric((
+        # 1. Effective reproduction number (R_eff) bounds across Seoul, nation, and root
+        has_reff, reff, reff_vals, reff_invalid = _extract_all_metrics((
             (seoul_epi, "rEff"),
             (nation_epi, "rEff"),
             (epi, "rEff"),
         ))
         if has_reff:
-            if reff is None:
+            if reff_invalid or reff is None:
                 self._add_check(
                     checks,
                     gaps,
@@ -2234,9 +2276,9 @@ class RealityAuditor:
                     action="Inspect SEIR-V transmission calculation and clamping in epidemiology-live.mjs.",
                 )
             else:
-                if 0.25 <= reff <= 2.8:
+                if all(0.25 <= v <= 2.8 for v in reff_vals):
                     st = "ok"
-                elif 0.10 <= reff <= 4.0:
+                elif all(0.10 <= v <= 4.0 for v in reff_vals):
                     st = "drift"
                 else:
                     st = "alert"
@@ -2260,13 +2302,13 @@ class RealityAuditor:
                 )
 
         # 2. ILI rate per 1,000 outpatients vs KDCA 2024-2025 sentinel epidemic threshold (8.6/1,000)
-        has_ili, ili = _extract_metric((
+        has_ili, ili, ili_vals, ili_invalid = _extract_all_metrics((
             (seoul_epi, "iliPer1000"),
             (nation_epi, "iliPer1000"),
             (epi, "iliPer1000"),
         ))
         if has_ili:
-            if ili is None:
+            if ili_invalid or ili is None:
                 self._add_check(
                     checks,
                     gaps,
@@ -2288,9 +2330,9 @@ class RealityAuditor:
                     action="Inspect ILI mapping and infectious compartment bounds in epidemiology-live.mjs.",
                 )
             else:
-                if 0.5 <= ili <= 90.0:
+                if all(0.5 <= v <= 90.0 for v in ili_vals):
                     st = "ok"
-                elif 0.0 <= ili <= 160.0:
+                elif all(0.0 <= v <= 160.0 for v in ili_vals):
                     st = "drift"
                 else:
                     st = "alert"
@@ -2319,7 +2361,7 @@ class RealityAuditor:
                 )
 
         # 3. Hospital/ER surge utilization (%) and work/school absenteeism (%)
-        has_er, er_raw = _extract_metric((
+        has_er, er_raw, er_vals, er_invalid = _extract_all_metrics((
             (seoul_epi, "erSurgeUtilizationPct"),
             (seoul_epi, "erOccupancyPct"),
             (seoul_epi, "hospitalSurgePct"),
@@ -2329,7 +2371,7 @@ class RealityAuditor:
             (epi, "erOccupancyPct"),
             (epi, "hospitalSurgePct"),
         ))
-        has_abs, abs_raw = _extract_metric((
+        has_abs, abs_raw, abs_vals, abs_invalid = _extract_all_metrics((
             (seoul_epi, "absenteeismSharePct"),
             (seoul_epi, "absenteeismPct"),
             (nation_epi, "absenteeismSharePct"),
@@ -2337,7 +2379,7 @@ class RealityAuditor:
             (epi, "absenteeismPct"),
         ))
         if has_er or has_abs:
-            if (has_er and er_raw is None) or (has_abs and abs_raw is None):
+            if (has_er and (er_invalid or er_raw is None)) or (has_abs and (abs_invalid or abs_raw is None)):
                 self._add_check(
                     checks,
                     gaps,
@@ -2357,20 +2399,18 @@ class RealityAuditor:
                     action="Inspect ER surge and absenteeism formulas in epidemiology-live.mjs.",
                 )
             else:
-                er_pct = er_raw
-                abs_pct = abs_raw
-                er_ok = er_pct is None or (15.0 <= er_pct <= 95.0)
-                abs_ok = abs_pct is None or (0.0 <= abs_pct <= 18.0)
-                er_drift = er_pct is None or (5.0 <= er_pct <= 120.0)
-                abs_drift = abs_pct is None or (0.0 <= abs_pct <= 30.0)
+                er_ok = all(15.0 <= v <= 95.0 for v in er_vals)
+                abs_ok = all(0.0 <= v <= 18.0 for v in abs_vals)
+                er_drift = all(5.0 <= v <= 120.0 for v in er_vals)
+                abs_drift = all(0.0 <= v <= 30.0 for v in abs_vals)
                 if er_ok and abs_ok:
                     st = "ok"
                 elif er_drift and abs_drift:
                     st = "drift"
                 else:
                     st = "alert"
-                est_val = round(er_pct, 2) if er_pct is not None else round(abs_pct, 2)
-                delta_val = round(er_pct - 62.5, 2) if er_pct is not None else round(abs_pct, 2)
+                est_val = round(er_raw, 2) if er_raw is not None else round(abs_raw, 2)
+                delta_val = round(er_raw - 62.5, 2) if er_raw is not None else round(abs_raw, 2)
                 self._add_check(
                     checks,
                     gaps,
@@ -2390,31 +2430,39 @@ class RealityAuditor:
                     action="Inspect health budget share, vaccination coverage, and severe influenza or heatwave shocks.",
                 )
 
-        # 4. SEIR-V simplex conservation, temperature illness non-negativity, and estimated provenance tag
-        comp = seoul_epi.get("compartments") if isinstance(seoul_epi.get("compartments"), dict) else (
-            nation_epi.get("compartments") if isinstance(nation_epi.get("compartments"), dict) else (
-                epi.get("compartments") if isinstance(epi.get("compartments"), dict) else None
-            )
-        )
+        # 4. SEIR-V simplex conservation, container integrity, temperature illness bounds, and provenance
         comp_sum: float | None = None
         comp_status = "ok"
-        issues: list[str] = []
+        issues: list[str] = list(structural_issues)
+        if structural_issues:
+            comp_status = "alert"
 
-        if comp is not None:
+        for comp_label, container in (("seoul", seoul_epi), ("nation", nation_epi), ("root", epi)):
+            if not isinstance(container, dict) or "compartments" not in container:
+                continue
+            raw_comp = container.get("compartments")
+            if not isinstance(raw_comp, dict):
+                comp_status = "alert"
+                issues.append(f"invalid_compartments_container:{comp_label}")
+                continue
             cvals: list[float] = []
+            local_bad = False
             for ck in ("S", "E", "I", "R", "V"):
-                cv = _to_float(comp.get(ck))
+                cv = _to_strict_json_float(raw_comp.get(ck))
                 if cv is None or cv < 0.0 or cv > 1.0:
-                    issues.append(f"invalid_compartment:{ck}")
+                    local_bad = True
+                    issues.append(f"invalid_compartment:{comp_label}.{ck}")
                 else:
                     cvals.append(cv)
-            if len(cvals) == 5 and not issues:
-                comp_sum = sum(cvals)
-                diff = abs(comp_sum - 1.0)
+            if len(cvals) == 5 and not local_bad:
+                cur_sum = sum(cvals)
+                if comp_sum is None:
+                    comp_sum = cur_sum
+                diff = abs(cur_sum - 1.0)
                 if diff > 0.05:
                     comp_status = "alert"
-                    issues.append(f"simplex_sum={comp_sum:.4f}")
-                elif diff > 0.02:
+                    issues.append(f"simplex_sum:{comp_label}={cur_sum:.4f}")
+                elif diff > 0.02 and comp_status != "alert":
                     comp_status = "drift"
             else:
                 comp_status = "alert"
@@ -2431,27 +2479,25 @@ class RealityAuditor:
             ("heat_illness", epi, "heatIllnessIndex"),
             ("cold_illness", epi, "coldIllnessIndex"),
         ):
-            if isinstance(container, dict) and key in container and container.get(key) is not None:
-                tv = _to_float(container.get(key))
+            if isinstance(container, dict) and key in container:
+                tv = _to_strict_json_float(container.get(key))
                 if tv is None or tv < 0.0 or tv > 100.0:
                     comp_status = "alert"
                     issues.append(f"invalid_{label}")
 
-        gu_count_raw = epi.get("guCount")
-        if gu_count_raw is not None:
-            gu_c = _to_float(gu_count_raw)
-            if gu_c is None or int(gu_c) != 25:
+        if "guCount" in epi:
+            gu_c = _to_strict_json_float(epi.get("guCount"))
+            if gu_c is None or not gu_c.is_integer() or int(gu_c) != 25:
                 comp_status = "alert"
                 issues.append("guCount_ne_25")
-        sido_count_raw = epi.get("sidoCount")
-        if sido_count_raw is not None:
-            sido_c = _to_float(sido_count_raw)
-            if sido_c is None or int(sido_c) != 17:
+        if "sidoCount" in epi:
+            sido_c = _to_strict_json_float(epi.get("sidoCount"))
+            if sido_c is None or not sido_c.is_integer() or int(sido_c) != 17:
                 comp_status = "alert"
                 issues.append("sidoCount_ne_17")
 
-        est_comp = round(comp_sum, 4) if comp_sum is not None else None
-        delta_comp = round(comp_sum - 1.0, 4) if comp_sum is not None else None
+        est_comp = round(comp_sum, 4) if comp_sum is not None and math.isfinite(comp_sum) else None
+        delta_comp = round(comp_sum - 1.0, 4) if comp_sum is not None and math.isfinite(comp_sum) else None
         note_comp = (
             "SEIR-V compartment simplex conservation (S+E+I+R+V=1), heat/cold illness bounds, and estimated provenance verified."
             if not issues
@@ -2518,7 +2564,7 @@ class RealityAuditor:
                 self._eval_macro(checks, gaps, macro_state)
                 if isinstance(macro_state.get("socialProblems"), dict):
                     self._eval_social_problems(checks, gaps, macro_state)
-                if isinstance(macro_state.get("epidemiology"), dict):
+                if "epidemiology" in macro_state and macro_state.get("epidemiology") is not None:
                     self._eval_epidemiology(checks, gaps, macro_state)
 
             # Domain 4

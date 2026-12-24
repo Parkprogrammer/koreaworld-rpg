@@ -1874,6 +1874,96 @@ class TestWave1EpidemiologyAuditAndBridge(unittest.TestCase):
             mind_srv.shutdown()
             mind_srv.server_close()
 
+    def test_epidemiology_audit_anti_skip_and_bridge_day_hardening(self):
+        auditor = RealityAuditor(repo_root=_RESEARCH_DIR.parent)
+        snap = {"clock": {"hour": 14, "weekday": 2}, "agents": 4000, "activities": {}}
+        base_macro = {
+            "city": {"economy": {"cpiYoY": 2.4, "unemployment": 3.5}, "governance": {"sat": 62.0}},
+            "nation": {"economy": {"cpiYoY": 2.4, "unemployment": 3.4, "rate": 2.5}, "governance": {"sat": 61.0}},
+        }
+        valid_seoul = {
+            "rEff": 1.05,
+            "iliPer1000": 12.4,
+            "erSurgeUtilizationPct": 64.0,
+            "absenteeismSharePct": 3.1,
+            "heatIllnessIndex": 14.0,
+            "coldIllnessIndex": 11.0,
+            "compartments": {"S": 0.50, "E": 0.002, "I": 0.003, "R": 0.145, "V": 0.35},
+        }
+        valid_nation = {
+            "rEff": 1.02,
+            "iliPer1000": 11.2,
+            "erSurgeUtilizationPct": 60.0,
+            "absenteeismSharePct": 2.8,
+            "heatIllnessIndex": 12.0,
+            "coldIllnessIndex": 10.0,
+            "compartments": {"S": 0.51, "E": 0.002, "I": 0.003, "R": 0.135, "V": 0.35},
+        }
+
+        # Explicit None still skips for legacy snapshots
+        rep_none = auditor.evaluate(snap, macro_state={**base_macro, "epidemiology": None})
+        self.assertEqual([c for c in rep_none["checks"] if c["domain"] == "epidemiology"], [])
+
+        # Non-dict epidemiology payloads must emit alert and stay allow_nan=False safe
+        for bad_root in ("corrupt", [1, 2, 3], True, float("nan"), 123):
+            rep = auditor.evaluate(snap, macro_state={**base_macro, "epidemiology": bad_root})
+            epi_checks = [c for c in rep["checks"] if c["domain"] == "epidemiology"]
+            self.assertGreaterEqual(len(epi_checks), 1, f"expected alert check for root={bad_root!r}")
+            self.assertTrue(any(c["status"] == "alert" for c in epi_checks), f"expected alert for root={bad_root!r}")
+            json.dumps(rep, allow_nan=False)
+
+        # Corrupt seoul/nation/compartments containers and fractional counts must emit alert
+        corrupt_cases = [
+            {"estimated": True, "seoul": "corrupt"},
+            {"estimated": True, "seoul": [], "nation": "bad"},
+            {"estimated": True, "national": 42},
+            {"estimated": True, "seoul": {"compartments": "corrupt"}},
+            {"estimated": True, "seoul": {"compartments": [0.2] * 5}, "nation": dict(valid_nation)},
+            {"estimated": True, "seoul": dict(valid_seoul), "nation": {**valid_nation, "compartments": None}},
+            {"estimated": True, "guCount": 25.9, "sidoCount": 17, "seoul": dict(valid_seoul)},
+            {"estimated": True, "guCount": 25, "sidoCount": 17.9, "seoul": dict(valid_seoul)},
+            {"estimated": True, "seoul": {"rEff": None, "iliPer1000": "10.0", "erSurgeUtilizationPct": "50.0", "compartments": None}},
+        ]
+        for payload in corrupt_cases:
+            rep = auditor.evaluate(snap, macro_state={**base_macro, "epidemiology": payload})
+            epi_checks = [c for c in rep["checks"] if c["domain"] == "epidemiology"]
+            self.assertTrue(any(c["status"] == "alert" for c in epi_checks), f"expected alert for {payload!r}")
+            json.dumps(rep, allow_nan=False)
+
+        # Corrupt nation metrics behind valid seoul must NEVER be masked
+        rep_masked = auditor.evaluate(
+            snap,
+            macro_state={
+                **base_macro,
+                "epidemiology": {
+                    "estimated": True,
+                    "guCount": 25,
+                    "sidoCount": 17,
+                    "seoul": dict(valid_seoul),
+                    "nation": {
+                        "rEff": float("nan"),
+                        "iliPer1000": float("inf"),
+                        "erSurgeUtilizationPct": True,
+                        "heatIllnessIndex": float("nan"),
+                        "compartments": "corrupt",
+                    },
+                },
+            },
+        )
+        checks_m = {c["id"]: c for c in rep_masked["checks"] if c["domain"] == "epidemiology"}
+        for cid in ("epi_r_eff_bounds", "epi_ili_rate", "epi_hospital_er_surge", "epi_compartment_and_provenance"):
+            self.assertEqual(checks_m[cid]["status"], "alert", f"nation corruption masked on {cid}")
+        json.dumps(rep_masked, allow_nan=False)
+
+        # MacroCoupler.apply_shock must not crash on day=inf / nan / bool / 10**400
+        coupler = MacroCoupler(macro_client=None)
+        for bad_day in (float("inf"), float("-inf"), float("nan"), True, 10**400):
+            res = coupler.apply_shock({"kind": "influenza_surge", "day": bad_day})
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["error"], "macro client not configured")
+        res_def = coupler.apply_shock({"kind": "influenza_surge"}, default_day=float("inf"))
+        self.assertFalse(res_def["ok"])
+
 
 class TestPunctuationHygiene(unittest.TestCase):
     def test_no_forbidden_unicode_punctuation(self):

@@ -1055,7 +1055,22 @@ export function stepEpidemiologyWeek(state, ctx = {}) {
   const data = state.data;
   const pol = extractPolicyInputs(ctx);
   const mic = extractMicroPrecaution(ctx);
-  const shocks = Array.isArray(ctx?.activeShocks) ? ctx.activeShocks : [];
+  const rawShocks = ctx && typeof ctx === 'object' ? ctx.activeShocks : null;
+  const shocks = [];
+  if (Array.isArray(rawShocks)) {
+    const maxLen = Math.min(rawShocks.length, 256);
+    for (let i = 0; i < maxLen; i++) {
+      if (!Object.hasOwn(rawShocks, i)) continue;
+      const item = rawShocks[i];
+      if (!item || typeof item !== 'object') continue;
+      const rawKind = item.kind;
+      const kind = typeof rawKind === 'string' ? rawKind.trim() : '';
+      const rawRegion = item.region;
+      const region = typeof rawRegion === 'string' ? rawRegion : 'all';
+      const severity = clamp(finiteOr(item.severity, 0.5), 0, 1);
+      shocks.push({ kind, region, severity });
+    }
+  }
 
   state.week = cleanZero(state.week + 1);
   state.seasonPhaseWeek = cleanZero((state.seasonPhaseWeek + 1) % 52);
@@ -1077,10 +1092,10 @@ export function stepEpidemiologyWeek(state, ctx = {}) {
   let seoulMaxFluSev = 0;
   let seoulMaxHeatSev = 0;
   let seoulMaxWeatherSev = 0;
-  for (const s of shocks) {
-    if (!s || typeof s !== 'object') continue;
+  for (let si = 0; si < shocks.length; si++) {
+    const s = shocks[si];
     if (!data.gus.some(g => shockMatchesGu(s, g.name, g.code))) continue;
-    const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
+    const sev = s.severity;
     if (s.kind === 'influenza_surge' && sev > seoulMaxFluSev) seoulMaxFluSev = sev;
     if (s.kind === 'heatwave' && sev > seoulMaxHeatSev) seoulMaxHeatSev = sev;
     if (s.kind === 'weather' && sev > seoulMaxWeatherSev) seoulMaxWeatherSev = sev;
@@ -1109,10 +1124,10 @@ export function stepEpidemiologyWeek(state, ctx = {}) {
     let heatSev = 0;
     let weatherSev = 0;
     let strikeSev = 0;
-    for (const s of shocks) {
-      if (!s || typeof s !== 'object') continue;
+    for (let si = 0; si < shocks.length; si++) {
+      const s = shocks[si];
       if (!shockMatchesGu(s, gMeta.name, gMeta.code)) continue;
-      const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
+      const sev = s.severity;
       if (s.kind === 'influenza_surge' && sev > fluSev) fluSev = sev;
       if (s.kind === 'heatwave' && sev > heatSev) heatSev = sev;
       if (s.kind === 'weather' && sev > weatherSev) weatherSev = sev;
@@ -1250,10 +1265,10 @@ export function stepEpidemiologyWeek(state, ctx = {}) {
     let heatSev = 0;
     let weatherSev = 0;
     let strikeSev = 0;
-    for (const s of shocks) {
-      if (!s || typeof s !== 'object') continue;
+    for (let si = 0; si < shocks.length; si++) {
+      const s = shocks[si];
       if (!shockMatchesSido(s, sdMeta.name)) continue;
-      const sev = clamp(finiteOr(s.severity, 0.5), 0, 1);
+      const sev = s.severity;
       if (s.kind === 'influenza_surge' && sev > fluSev) fluSev = sev;
       if (s.kind === 'heatwave' && sev > heatSev) heatSev = sev;
       if (s.kind === 'weather' && sev > weatherSev) weatherSev = sev;
@@ -1660,10 +1675,10 @@ export function restoreEpidemiologyState(raw, fallbackData) {
   if (rawSchema !== EPIDEMIOLOGY_SCHEMA) return fresh;
 
   const rawWeek = raw.week;
-  if (!Number.isInteger(rawWeek) || rawWeek < 0) return fresh;
+  if (!Number.isSafeInteger(rawWeek) || rawWeek < 0 || rawWeek > 1_000_000) return fresh;
 
   const rawSeasonPhaseWeek = raw.seasonPhaseWeek;
-  if (!Number.isInteger(rawSeasonPhaseWeek) || rawSeasonPhaseWeek < 0 || rawSeasonPhaseWeek >= 52) return fresh;
+  if (!Number.isSafeInteger(rawSeasonPhaseWeek) || rawSeasonPhaseWeek < 0 || rawSeasonPhaseWeek >= 52) return fresh;
 
   const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
 
@@ -1697,7 +1712,7 @@ export function restoreEpidemiologyState(raw, fallbackData) {
     if (nums[0] < 0 || nums[1] < 0 || nums[2] < 0 || nums[3] < 0 || nums[4] < 0) return fresh;
     const compSum = nums[0] + nums[1] + nums[2] + nums[3] + nums[4];
     if (compSum < 0.5 || compSum > 1.5) return fresh;
-    if (!Number.isInteger(nums[10]) || nums[10] < 0) return fresh;
+    if (!Number.isSafeInteger(nums[10]) || nums[10] < 0 || nums[10] > 1_000_000) return fresh;
     const simp = quantizeSimplex6(nums[0], nums[1], nums[2], nums[3], nums[4]);
     guOut[i] = {
       S: simp.S,

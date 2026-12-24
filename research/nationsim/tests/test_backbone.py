@@ -2001,6 +2001,97 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
         finally:
             close_service(proc)
 
+    def test_epidemiology_iteration2_hardening(self):
+        import asyncio
+
+        # 1. Shock action/kind parity with JS applyShock
+        self.assertIsNone(backbone._validate_shock_payload({"action": " " * 30 + "clear_all"}))
+        self.assertIsNone(backbone._validate_shock_payload({"kind": " " * 25 + "influenza_surge", "severity": 0.6}))
+        for bad in (
+            {"action": "", "kind": "influenza_surge"},
+            {"action": "   ", "kind": "influenza_surge"},
+            {"action": None, "kind": "influenza_surge"},
+            {"action": True, "kind": "influenza_surge"},
+            {"action": "delete", "kind": "influenza_surge"},
+        ):
+            self.assertIsNotNone(backbone._validate_shock_payload(bad), f"must reject {bad!r}")
+
+        # 2. Huge non-string topHubGu / topResidentialLagGu (10**5000) never raises ValueError
+        stub = backbone.BackboneServer.__new__(backbone.BackboneServer)
+        stub.coupler = types.SimpleNamespace(
+            macro_state={
+                "week": 2,
+                "gameDay": 14,
+                "epidemiology": {
+                    "seoul": {
+                        "rEff": float("nan"),
+                        "iliPer1000": float("inf"),
+                        "topHubGu": 10**5000,
+                        "topResidentialLagGu": 10**5000,
+                    },
+                },
+            },
+            sentiment=None,
+            panel_survey=None,
+            cognition=None,
+            audit_report=None,
+            news=[],
+        )
+        stub._calibration_summary = lambda: None
+        msum = stub._macro_summary()
+        self.assertIsNone(msum["epidemiology"]["topHubGu"])
+        self.assertIsNone(msum["epidemiology"]["topResidentialLagGu"])
+        json.dumps(msum, allow_nan=False)
+
+        # 3. _format_oracle_policy_advice scrubs banned punctuation & huge non-string IDs
+        block, summary = stub._format_oracle_policy_advice({
+            "ok": True,
+            "objective": "social_resilience",
+            "weeks": 4,
+            "candidateCount": 2,
+            "paretoCount": 2,
+            "paretoFrontier": [{"id": "pkg\u20141"}, {"id": "pkg\u00b72"}, {"id": 10**5000}],
+            "recommended": {
+                "id": "pkg\u20141\u2013a\u00b7b",
+                "nameKo": "패키지\u20141",
+                "nameEn": "Pkg\u20131",
+                "tradeOffs": {"cpiYoY": 2.4},
+            },
+        })
+        self.assertIsInstance(block, str)
+        self.assertIsInstance(summary, dict)
+        serialized = json.dumps({"block": block, "summary": summary}, ensure_ascii=False, allow_nan=False)
+        for ch in ("\u2013", "\u2014", "\u00b7"):
+            self.assertNotIn(ch, serialized)
+        self.assertEqual(len(summary["paretoFrontierIds"]), 2)
+
+        # 4. _get_epidemiology_payload and _send_http_json sanitize NaN/Inf under allow_nan=False
+        stub.macro_url = "http://127.0.0.1:8788"
+        stub.macro_client = object()
+        code, epi_payload = asyncio.run(stub._get_epidemiology_payload())
+        self.assertEqual(code, 200)
+        self.assertIsNone(epi_payload["seoul"]["rEff"])
+        self.assertIsNone(epi_payload["seoul"]["iliPer1000"])
+        json.dumps(epi_payload, allow_nan=False)
+
+        written = bytearray()
+
+        class _FakeWriter:
+            def write(self, data):
+                written.extend(data)
+
+            async def drain(self):
+                return None
+
+        asyncio.run(stub._send_http_json(_FakeWriter(), 200, {"ok": True, "bad": float("nan"), "inf": float("inf")}))
+        body_bytes = bytes(written).split(b"\r\n\r\n", 1)[1]
+
+        def _reject_const(tok):
+            raise ValueError(f"non-RFC8259 constant: {tok}")
+
+        parsed = json.loads(body_bytes.decode("utf-8"), parse_constant=_reject_const)
+        self.assertEqual(parsed, {"ok": True, "bad": None, "inf": None})
+
 
 if __name__ == "__main__":
     unittest.main()

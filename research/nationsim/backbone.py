@@ -1028,16 +1028,39 @@ def _validate_policy_advise_payload(payload: Any) -> str | None:
     return _scrub_validation_detail(err) if err is not None else None
 
 
+def _sanitize_json_numbers(obj: Any, depth: int = 0) -> Any:
+    """Recursively replace non-finite floats (NaN/Inf/-Inf) with None for strict RFC-8259 JSON."""
+    if depth > 32:
+        return None
+    if isinstance(obj, bool) or obj is None or isinstance(obj, str):
+        return obj
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, int):
+        try:
+            return obj if math.isfinite(float(obj)) else None
+        except OverflowError:
+            return None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json_numbers(v, depth + 1) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json_numbers(v, depth + 1) for v in obj]
+    return obj
+
+
 def _validate_shock_payload_raw(payload: Any) -> str | None:
     if not isinstance(payload, dict) or not payload:
         return "shock payload must be a non-empty JSON object"
     tree_err = _check_experiment_tree(payload, "shock", max_depth=8)
     if tree_err is not None:
         return tree_err
-    raw_action = payload.get("action", "add")
-    if not isinstance(raw_action, str):
-        return "shock action must be a string"
-    action = raw_action.strip().lower() or "add"
+    if "action" in payload:
+        raw_action = payload["action"]
+        if not isinstance(raw_action, str):
+            return "shock action must be a string"
+        action = raw_action.strip().lower()
+    else:
+        action = "add"
     if action not in ("add", "clear", "clear_all"):
         return "shock action must be add, clear, or clear_all"
     if action in ("clear", "clear_all"):
@@ -1674,8 +1697,16 @@ class BackboneServer:
                     se_epi.get("temperatureIllnessIndex", epi.get("temperatureIllnessIndex"))
                 ),
                 "hubLeadLagWeeks": _clean_json_num(se_epi.get("hubLeadLagWeeks")),
-                "topHubGu": self._sanitize_oracle_text(str(se_epi.get("topHubGu") or ""), 32) or None,
-                "topResidentialLagGu": self._sanitize_oracle_text(str(se_epi.get("topResidentialLagGu") or ""), 32) or None,
+                "topHubGu": (
+                    self._sanitize_oracle_text(se_epi.get("topHubGu"), 32) or None
+                    if isinstance(se_epi.get("topHubGu"), str)
+                    else None
+                ),
+                "topResidentialLagGu": (
+                    self._sanitize_oracle_text(se_epi.get("topResidentialLagGu"), 32) or None
+                    if isinstance(se_epi.get("topResidentialLagGu"), str)
+                    else None
+                ),
                 "estimated": True,
             }
         return out
@@ -1968,7 +1999,7 @@ class BackboneServer:
             elif not isinstance(self.coupler.macro_state, dict) or not isinstance(self.coupler.macro_state.get("epidemiology"), dict):
                 epi_payload = {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
             else:
-                epi_payload = dict(self.coupler.macro_state["epidemiology"])
+                epi_payload = _sanitize_json_numbers(dict(self.coupler.macro_state["epidemiology"]))
                 epi_payload["ok"] = True
                 epi_payload["available"] = True
                 epi_payload["estimated"] = True
@@ -2335,7 +2366,7 @@ class BackboneServer:
             epi = await loop.run_in_executor(self.http_pool, self.macro_client.get_epidemiology)
         if not isinstance(epi, dict):
             return 503, {"ok": False, "available": False, "error": "macro_unavailable", "estimated": True}
-        out = dict(epi)
+        out = _sanitize_json_numbers(dict(epi))
         out["ok"] = True
         out["available"] = True
         out["estimated"] = True
@@ -2813,17 +2844,26 @@ class BackboneServer:
             return None, None
         to = rec.get("tradeOffs") if isinstance(rec.get("tradeOffs"), dict) else {}
         frontier = advice.get("paretoFrontier") if isinstance(advice.get("paretoFrontier"), list) else []
-        frontier_ids = [str(c.get("id")) for c in frontier if isinstance(c, dict) and c.get("id")]
-        rec_name_ko = self._sanitize_oracle_text(str(rec.get("nameKo") or rec.get("id") or ""), 80)
-        rec_name_en = self._sanitize_oracle_text(str(rec.get("nameEn") or rec.get("id") or ""), 80)
-        obj = self._sanitize_oracle_text(str(advice.get("objective") or "balanced"), 32)
+        rec_id = self._sanitize_oracle_text(rec.get("id"), 64) if isinstance(rec.get("id"), str) else None
+        frontier_ids: list[str] = []
+        for c in frontier:
+            if isinstance(c, dict) and isinstance(c.get("id"), str):
+                cid = self._sanitize_oracle_text(c.get("id"), 64)
+                if cid:
+                    frontier_ids.append(cid)
+        raw_name_ko = rec.get("nameKo") if isinstance(rec.get("nameKo"), str) else (rec_id or "")
+        raw_name_en = rec.get("nameEn") if isinstance(rec.get("nameEn"), str) else (rec_id or "")
+        rec_name_ko = self._sanitize_oracle_text(raw_name_ko, 80)
+        rec_name_en = self._sanitize_oracle_text(raw_name_en, 80)
+        raw_obj = advice.get("objective") if isinstance(advice.get("objective"), str) else "balanced"
+        obj = self._sanitize_oracle_text(raw_obj, 32) or "balanced"
         weeks = _clean_json_num(advice.get("weeks"))
         cand_count = _clean_json_num(advice.get("candidateCount"))
         pareto_count = _clean_json_num(advice.get("paretoCount"))
         block = self._sanitize_oracle_text(
             f"[모형 추정 / 반사실 정책 비교] 목표 {obj}, {weeks}주 반사실 비교 결과 "
             f"{cand_count}개 후보 중 파레토 프론티어 {pareto_count}개를 도출했습니다. "
-            f"최상위 추천 조합은 {rec_name_ko}({rec.get('id')})이며, "
+            f"최상위 추천 조합은 {rec_name_ko}({rec_id or ''})이며, "
             f"전국 물가 {_fmt_oracle_num(to.get('cpiYoY'))}% (변화 {_fmt_oracle_num(to.get('cpiYoYDelta'))}%p), "
             f"실업률 변화 {_fmt_oracle_num(to.get('unemploymentDelta'))}%p, "
             f"순재정비용 추정 {_fmt_oracle_num(to.get('netFiscalCostTril'))}조원, "
@@ -2841,7 +2881,7 @@ class BackboneServer:
             "paretoCount": pareto_count,
             "paretoFrontierIds": frontier_ids,
             "recommended": {
-                "id": rec.get("id"),
+                "id": rec_id,
                 "nameKo": rec_name_ko,
                 "nameEn": rec_name_en,
                 "tradeOffs": {
@@ -3263,7 +3303,10 @@ class BackboneServer:
         if status == 204 or body is None:
             raw = f"HTTP/1.1 {status} {reason}\r\n{CORS_HEADERS}Content-Length: 0\r\nConnection: close\r\n\r\n".encode("ascii")
         else:
-            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            try:
+                payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except ValueError:
+                payload = json.dumps(_sanitize_json_numbers(body), ensure_ascii=False, allow_nan=False).encode("utf-8")
             head = (
                 f"HTTP/1.1 {status} {reason}\r\n"
                 f"Content-Type: application/json; charset=utf-8\r\n"

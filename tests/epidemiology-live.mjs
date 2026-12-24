@@ -456,7 +456,160 @@ async function runTests() {
     await srv.close();
   }
 
-  // 15. Zero banned punctuation in source files
+  // 15. Iteration 2 regression tests: safe-integer bounds, sparse/single-read shocks, applyShock parity & scrubbing, experiment finite guard
+  {
+    // 15a. restoreEpidemiologyState & MacroEngine.importCheckpoint safe-integer & upper-bound week/gameDay guards
+    const stBase = initEpidemiologyState(data);
+    stepEpidemiologyWeek(stBase);
+    const serBase = serializeEpidemiologyState(stBase);
+    for (const badWeek of [Number.MAX_VALUE, 1e308, Number.MAX_SAFE_INTEGER + 1, 1_000_001]) {
+      const rBad = restoreEpidemiologyState({ ...serBase, week: badWeek }, data);
+      assert.equal(rBad.week, 0, `restoreEpidemiologyState must reject week=${badWeek}`);
+    }
+    const badPeakGu = serBase.gu.map((row, idx) => (idx === 0 ? [...row.slice(0, 10), Number.MAX_VALUE, row[11], row[12]] : row));
+    assert.equal(restoreEpidemiologyState({ ...serBase, gu: badPeakGu }, data).week, 0, 'huge peakWeek must fall back to week 0');
+
+    const ckEng = new MacroEngine({ seed: 2026 });
+    ckEng.stepWeek(1);
+    const ckBase = ckEng.exportCheckpoint();
+    assert.equal(ckEng.importCheckpoint({ ...ckBase, week: Number.MAX_VALUE, gameDay: Number.MAX_VALUE }), false);
+    assert.equal(ckEng.importCheckpoint({ ...ckBase, week: 1_000_001, gameDay: 7 }), false);
+    assert.equal(ckEng.importCheckpoint({ ...ckBase, week: 1, gameDay: 7_000_001 }), false);
+
+    // 15b. Single-read shock getter count === 1 & no split-brain across stepEpidemiologyWeek
+    const stGetter = initEpidemiologyState(data);
+    const stBusanClean = initEpidemiologyState(data);
+    const reads = { kind: 0, region: 0, severity: 0 };
+    const statefulShock = {};
+    Object.defineProperty(statefulShock, 'kind', {
+      enumerable: true,
+      get() {
+        reads.kind += 1;
+        return reads.kind === 1 ? 'influenza_surge' : 'heatwave';
+      },
+    });
+    Object.defineProperty(statefulShock, 'region', {
+      enumerable: true,
+      get() {
+        reads.region += 1;
+        return reads.region === 1 ? '부산' : '서울';
+      },
+    });
+    Object.defineProperty(statefulShock, 'severity', {
+      enumerable: true,
+      get() {
+        reads.severity += 1;
+        return reads.severity === 1 ? 0.5 : 1.0;
+      },
+    });
+    stepEpidemiologyWeek(stGetter, { activeShocks: [statefulShock] });
+    stepEpidemiologyWeek(stBusanClean, { activeShocks: [{ kind: 'influenza_surge', region: '부산', severity: 0.5 }] });
+    assert.deepEqual(reads, { kind: 1, region: 1, severity: 1 }, 'each shock field must be read at most once');
+    assert.deepEqual(summarizeEpidemiology(stGetter), summarizeEpidemiology(stBusanClean), 'single-read snapshot must match first-read Busan shock');
+
+    // 15c. Sparse activeShocks / shocks arrays with live Array.prototype[0] trap -> 0 trap hits
+    let trapHits = 0;
+    Object.defineProperty(Array.prototype, 0, {
+      configurable: true,
+      get() {
+        trapHits += 1;
+        return { kind: 'influenza_surge', region: '서울', severity: 1.0, durationDays: 28 };
+      },
+      set(v) {
+        Object.defineProperty(this, 0, { value: v, writable: true, enumerable: true, configurable: true });
+      },
+    });
+    try {
+      const stSparse = initEpidemiologyState(data);
+      const stEmpty = initEpidemiologyState(data);
+      stepEpidemiologyWeek(stSparse, { activeShocks: new Array(3) });
+      stepEpidemiologyWeek(stEmpty, { activeShocks: [] });
+      assert.equal(trapHits, 0, 'stepEpidemiologyWeek must not trigger Array.prototype[0] on sparse activeShocks');
+      assert.deepEqual(summarizeEpidemiology(stSparse), summarizeEpidemiology(stEmpty));
+
+      const ckSparseEng = new MacroEngine({ seed: 2026 });
+      const ckSnap = ckSparseEng.exportCheckpoint();
+      assert.equal(ckSparseEng.importCheckpoint({ ...ckSnap, shocks: new Array(2) }), true);
+      assert.equal(trapHits, 0, 'importCheckpoint must skip sparse rawShocks holes');
+      assert.equal(ckSparseEng.shocks.length, 0);
+
+      const holey = new Array(2);
+      holey[1] = { kind: 'heatwave', region: '부산', severity: 0.5, durationDays: 14 };
+      const expSparse = runCounterfactualExperiment(liveEng, { weeks: 2, treatment: { shocks: holey } });
+      assert.equal(expSparse.ok, false);
+      assert.equal(expSparse.error, 'bad_request');
+      assert.equal(trapHits, 0, 'runCounterfactualExperiment must reject sparse shocks without touching prototype');
+
+      const advSparse = advisePolicies(liveEng, { weeks: 2, maxCandidates: 2, shocks: holey });
+      assert.equal(advSparse.ok, false);
+      assert.equal(advSparse.error, 'bad_request');
+      assert.equal(trapHits, 0, 'advisePolicies must reject sparse shocks without touching prototype');
+    } finally {
+      delete Array.prototype[0];
+    }
+
+    // 15d. Strict JS/Python applyShock parity & banned-punctuation scrubbing
+    const shockEng = new MacroEngine({ seed: 2026 });
+    assert.equal(shockEng.applyShock({ kind: ' '.repeat(25) + 'influenza_surge', severity: 0.6 }).ok, true);
+    assert.equal(shockEng.applyShock({ action: ' '.repeat(30) + 'clear_all' }).ok, true);
+    assert.equal(shockEng.applyShock({ action: ' clear_all ' }).ok, true);
+
+    let deepNest = { x: 1 };
+    for (let d = 0; d < 10; d++) deepNest = { child: deepNest };
+    for (const badSpec of [
+      {},
+      null,
+      [],
+      { action: null, kind: 'influenza_surge' },
+      { action: '', kind: 'influenza_surge' },
+      { action: '   ', kind: 'influenza_surge' },
+      { action: true, kind: 'influenza_surge' },
+      { action: 'delete', kind: 'influenza_surge' },
+      { kind: 'influenza_surge', severity: true },
+      { kind: 'influenza_surge', durationDays: false },
+      { kind: 'influenza_surge', severity: '0.8' },
+      { kind: 'influenza_surge', severity: Number.NaN },
+      { kind: 'influenza_surge', extra: Number.POSITIVE_INFINITY },
+      { action: 'clear', kind: '   ' },
+      { action: 'clear', kind: 123 },
+      { action: 'clear', id: 123 },
+      { action: 'clear', region: ['seoul'] },
+      { action: 'clear_all', kind: '' },
+      JSON.parse('{"kind":"influenza_surge","__proto__":{"polluted":1}}'),
+      { kind: 'influenza_surge', constructor: { x: 1 } },
+      { kind: 'influenza_surge', extra: deepNest },
+    ]) {
+      const rBad = shockEng.applyShock(badSpec);
+      assert.equal(rBad.ok, false, `applyShock must reject ${JSON.stringify(badSpec)}`);
+      assert.ok(!BANNED_PUNCT.test(String(rBad.error || '')), 'applyShock error must never contain banned punctuation');
+    }
+
+    const rBadPunct = shockEng.applyShock({ kind: 'bad\u2014kind\u00b7x' });
+    assert.equal(rBadPunct.ok, false);
+    assert.ok(!BANNED_PUNCT.test(rBadPunct.error), 'applyShock error must scrub U+2014/U+2013/U+00B7');
+
+    const rScrub = shockEng.applyShock({
+      kind: 'influenza_surge',
+      id: 'id\u00b71',
+      label: '독감\u2014경보',
+      region: '서울\u2013강남',
+    });
+    assert.equal(rScrub.ok, true);
+    assert.ok(!BANNED_PUNCT.test(JSON.stringify(rScrub)), 'applyShock 200 payload must never store or return U+2014/U+2013/U+00B7');
+
+    // 15e. experiment-runner finite-number tree guard parity
+    const expInf = runCounterfactualExperiment(liveEng, { weeks: 4, extra: Number.POSITIVE_INFINITY });
+    assert.equal(expInf.ok, false);
+    assert.equal(expInf.error, 'bad_request');
+    const expNestedNan = runCounterfactualExperiment(liveEng, {
+      weeks: 4,
+      treatment: { policy: { seoul: { wfh: 0.2 }, bogus: { x: Number.NaN } } },
+    });
+    assert.equal(expNestedNan.ok, false);
+    assert.equal(expNestedNan.error, 'bad_request');
+  }
+
+  // 16. Zero banned punctuation in source files
   for (const rel of ['research/seoulsim/epidemiology-live.mjs', 'tests/epidemiology-live.mjs']) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(!BANNED_PUNCT.test(src), `${rel} contains banned punctuation (U+2013/U+2014/U+00B7)`);

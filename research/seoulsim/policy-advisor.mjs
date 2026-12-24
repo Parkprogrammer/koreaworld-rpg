@@ -379,6 +379,7 @@ function inspectTree(val, pathStr = 'spec', depth = 0) {
   if (val === null || typeof val !== 'object') return null;
   if (Array.isArray(val)) {
     for (let i = 0; i < val.length; i++) {
+      if (!Object.hasOwn(val, i)) return `${pathStr}[${i}] must not be a sparse array hole`;
       const hit = inspectTree(val[i], `${pathStr}[${i}]`, depth + 1);
       if (hit) return hit;
     }
@@ -473,6 +474,9 @@ function validateShocks(raw) {
   }
   const out = [];
   for (let i = 0; i < raw.length; i++) {
+    if (!Object.hasOwn(raw, i)) {
+      return { ok: false, detail: `shocks[${i}] must be a plain object` };
+    }
     const item = raw[i];
     if (!isPlainObject(item)) {
       return { ok: false, detail: `shocks[${i}] must be a plain object` };
