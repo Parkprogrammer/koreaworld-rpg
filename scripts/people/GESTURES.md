@@ -57,6 +57,7 @@ An umbrella over two people leans towards the other one and is a fifth wider; wh
 | Swimming | `tread`, `breaststroke`, `crawl` |
 | Sky suit and parachute | `fly`, `hover`, `parachute` |
 | Tying a shoe | `tie_shoe` |
+| Frightened, and squatting beside somebody hurt (`c.re.pose` of `public/npc/street-reacts.js`) | `cover_head`, `by_fallen`, with `lean_knees`, `photo` and `call` |
 
 ## Props
 
