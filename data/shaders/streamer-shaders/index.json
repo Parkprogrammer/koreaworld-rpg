@@ -18,6 +18,7 @@
   ],
   ["normal_fragment_maps",{"glsl":"wall.4.1.glsl"}],
   ["emissivemap_fragment",{"glsl":"wall.5.1.glsl"}],
+  ["lights_fragment_end",{"glsl":"wall.7.1.glsl"}],
   ["opaque_fragment",{"glsl":"wall.6.1.glsl"}]
  ],
  "shop": [

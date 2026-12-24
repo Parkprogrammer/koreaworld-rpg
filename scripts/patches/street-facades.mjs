@@ -198,7 +198,8 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         wLight=mix(wLight,mix(reflected,lit,uNight),clear*.86);
         view*=1.-clear*(1.-uNight)*(.31-.22*sky);
       }
-      if(uCladding>.5)wLight=streetReflection(tR01BrickA,wLight,vR01W,rN,clear);
+      // The picture of the street is coarse. In the small panes of homes it stood as mottled patches, so they take half of it.
+      if(uCladding>.5)wLight=mix(wLight,streetReflection(tR01BrickA,wLight,vR01W,rN,clear),wCl.w==1?1.:.5);
       if(clear>.01){
         // A dark rubber gasket, the brushed sill and a narrow opening light.
         // The bar follows the bay, not a coarse world-space coordinate.
