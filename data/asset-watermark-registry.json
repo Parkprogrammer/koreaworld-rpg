@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3029,
-  "layer2Assets": 2924,
+  "totalAssets": 3030,
+  "layer2Assets": 2925,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75014,6 +75014,35 @@
       "matchRate": 0.953158,
       "zScore": 34.0201,
       "tris": 9574,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/samil-building.glb",
+      "watermarkId": "models/heroes/samil-building.glb",
+      "sha256": "fa7c180658710383325dae5782b4c037b7e064798dacaf0cb3903de18f89d711",
+      "bytes": 402980,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1389,
+      "matchedBits": 1259,
+      "matchRate": 0.906407,
+      "zScore": 30.293,
+      "tris": 9610,
       "quantTransforms": [
         {
           "s": [

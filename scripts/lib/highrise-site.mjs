@@ -143,9 +143,14 @@ function street(site,manifest,updates) {
   // A retained skyline box can predate a sub-metre footprint correction.
   // Match only the recorded box. A newer, centred box needs review too.
   const [sx,sz]=site.skylineCenter??[cx,cz];
-  assert.ok(Math.hypot(sx-cx,sz-cz)<.51);
+  // Match the 60 cm tolerance in hlod-add-tall, but only for a unique box.
+  assert.ok(Math.hypot(sx-cx,sz-cz)<.6);
   const proxies=blocks.filter(t=>Math.hypot(t.cx-sx,t.cz-sz)<.01);
-  if(site.skylineCenter)assert.ok(!blocks.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
+  if(site.skylineCenter){
+    const nearby=blocks.filter(t=>Math.hypot(t.cx-cx,t.cz-cz)<.6);
+    assert.deepEqual(nearby,proxies,'ambiguous skyline footprint');
+    assert.ok(!nearby.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
+  }
   // A low original parcel may have no skyline proxy. Its new tower
   // has a registered far shape, so never assign a neighbouring proxy.
   assert.equal(proxies.length,site.noHlod?0:1);
