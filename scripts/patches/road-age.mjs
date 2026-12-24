@@ -353,15 +353,20 @@ if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   }
 }
 `);
-  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=1.-max(bare,ballast);');
+  c = once(c, 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));', 'S(.82,.96,tN.y)*(1.-S(.24,1.35,uFw));\nlotStone*=(1.-S(0.,.4,bare))*(1.-ballast);');
   // One grid of stones at a time: the enlarged photograph of pavers stays for devices without the map.
   c = once(c, 'float paving=uStreetGrain*uF*(1.-tAs);', `float aged=step(.5,uRoadAge);
-// Asphalt of open lots bleaches in broad fields and turns a little brown with dust.
+// Sealed lots leave out the picture of the city ground, whose slabs and hard-edged stains showed through. Fine stone and dust
+// take its place, bleached in broad fields.
 // The rim between two covers is a dark mix of both colours: lift it to the tone of the ground outside.
 if(aged>.5){
   float rim=clamp(.205/max(max(vColor.r,vColor.b),.12),1.,1.6);
   tB*=mix(1.,rim,tU*(1.-max(tAs,ballast))*(1.-S(1.24,1.3,hue)));
-  tB=mix(tB,tB*vec3(1.1,1.07,1.)*(.74+.36*tMc),tAs);
+  if(tAs>.001){
+    vec3 worn=surfaceRead(tRoadAge,stUv*.25,stDx*.25,stDy*.25).rgb-.502;
+    float chip=(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,uFw))+.7*(trN(r03(vTrL.xz,23.1,1024.)+5.3)-.5)*(1.-S(.02,.07,uFw));
+    tB=mix(tB,vColor.rgb*vec3(.95,.97,1.)*(.8+.28*tMc+.14*(tMi-.5))*(1.+.62*chip+.34*worn.r+.2*worn.b),tAs);
+  }
 }
 if(ballast>.001){
   float grit=1.-S(.01,.06,uFw),bank=(trN(r03(vTrL.xz,5.,1024.))-.5)*(1.-S(.06,.25,uFw)),lump=trN(r03(vTrL.xz,23.,1024.))-.5,chip=trH(floor(r03(vTrL.xz,41.,1024.)+lump))-.5;

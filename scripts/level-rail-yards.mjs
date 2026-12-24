@@ -9,6 +9,7 @@
  *   Never moved: points near a road, a landmark, the Han levee or a placed prop, and points whose fit is more than MAXD away (cuttings and banks). Points just outside follow by half.
  *   estimated: the elevation of real yards is not published, the level comes from the surrounding data.
  * Usage: node scripts/level-rail-yards.mjs [--audit] [--near=lat,lon,radius]
+ *   Then node scripts/restore-hills.mjs, which owns the foot of Eungbongsan.
  *   --audit only prints how uneven the ballast is. Run once per fresh terrain, then resnap-baked-ground --from=<rev before>, build-playgrounds.
  */
 import fs from 'node:fs';
