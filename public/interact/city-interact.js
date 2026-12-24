@@ -267,13 +267,13 @@ export async function createCityInteract(g) {
   // 장면 소품(InstancedMesh, rooftop-props) 중 상호작용 가능한 슬롯
   // 이름으로 장면을 매번 뒤지지 않게 찾은 메시를 기억한다(장면에서 빠지면 다시, 못 찾으면 30번에 한 번 다시)
   const objC = new Map();
-  const objNamed = n => {
+  const objNamed = (n, step = 1) => {
     let c = objC.get(n);
-    if (!c || (c.m ? !c.m.parent : ++c.miss > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
+    if (!c || (c.m ? !c.m.parent : (c.miss += step) > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
     return c.m;
   };
   // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
-  const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
+  const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
   if (window.__game) window.__game.loose = loose;
   const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
   const slotNear = (x, z, out) => {
