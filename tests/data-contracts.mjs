@@ -47,6 +47,7 @@ const buildConsumers = {
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
+  'seoul-emergency.json': ['public/carjack/carjack.js', 'scripts/bake-seoul-bases.mjs'], // hospitals of the player's own 119 jobs, and the names missing from the city's list
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
   'median-stops.json': ['public/props-ext/median-stops.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],
@@ -158,7 +159,7 @@ const consumers = {
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
   // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
-  'seoul-emergency.json': ['src/traffic/index.js'],
+  'seoul-bases.json': ['src/traffic/index.js'], // public/traffic-ext/dispatch.js도 읽음
   'seoul-markets.json': ['public/news/news.js', 'public/npc/npc.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'market-gates-seoul.json': ['public/props-ext/market-gates-seoul.js'],
