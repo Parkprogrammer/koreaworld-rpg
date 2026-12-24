@@ -12,11 +12,11 @@ const PARTS = /^(body|door-\d|windscreen|glass|bus-door-\d-(-1|1)|shuttle-interi
 export function carLevels(THREE, model, load, spec) {
   const meshes = [], none = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
   const near = wheelRig(model), own = [], turned = new Map(); // 형상마다 마지막으로 돌린 거리
-  let road = 0, wheel = 0, sway;
+  let road = 0, wheel = 0, sway, burst;
   // 쉬던 형상도 다시 보일 때 그동안 굴러간 만큼과 지금 조향각을 한 번에 따라잡는다.
   const roll = () => {
     const turn = [near, rig][level];
-    if (turn) turn(road - (turned.get(turn) || 0), wheel, sway), turned.set(turn, road);
+    if (turn) turn(road - (turned.get(turn) || 0), wheel, sway, burst), turned.set(turn, road);
   };
   model.traverse(o => {
     if (!o.isMesh) return;
@@ -51,7 +51,7 @@ export function carLevels(THREE, model, load, spec) {
     get level() { return level; },
     // 바퀴가 돈 각(라디안). 어느 형상을 보이든 이어진다. PC판(tools/pc/world/frame.mjs)도 이 값을 쓴다
     get spin() { return near ? Math.atan2(Math.sin(road / near.radius), Math.cos(road / near.radius)) : null; },
-    move(travel, steer, ride) { road += travel; wheel = steer; sway = ride; roll(); },
+    move(travel, steer, ride, flat) { road += travel; wheel = steer; sway = ride; burst = flat; roll(); },
     want(n) {
       if (state === 2 || !n) return show(state === 2 ? n : 0);
       if (state) return;
