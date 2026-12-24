@@ -338,17 +338,17 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
     for (let k = 0; k < n; k++) if (!sum[k * 8 + 7]) { let best = -1, near = 9; for (let j = 0; j < n; j++) { if (j === k || !sum[j * 8 + 7]) continue; const a = P[j * 3] - P[k * 3], b = P[j * 3 + 1] - P[k * 3 + 1], c = P[j * 3 + 2] - P[k * 3 + 2], d = a * a + b * b + c * c + (m.slot[j] === m.slot[k] ? 0 : 1); if (d < near) { near = d; best = j; } } if (best >= 0) for (let i = 0; i < 7; i++) sum[k * 8 + i] = sum[best * 8 + i] / sum[best * 8 + 7]; }
     for (let k = 0; k < n; k++) { const o = k * 8, c = sum[o + 7] || 1; for (let i = 0; i < 3; i++) { out[(v + k) * 4 + i] = Math.round(255 * Math.sqrt(Math.min(1, gain * sum[o + i] / c))); m.normal[k * 3 + i] = sum[o + 4 + i]; } out[(v + k) * 4 + 3] = Math.round(sum[o + 3] / c); }
   }
-  const LONG = .03, AMONG = [[1 / 3, 1 / 3, 1 / 3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5]]; // a triangle this tall can reach from one garment to the next
+  const UNDER = .035, LONG = .03, AMONG = [[1 / 3, 1 / 3, 1 / 3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5]]; // a triangle this tall can reach from one garment to the next
   // Coarse layers no longer lie exactly over each other: what is under another garment goes, and its edge steps back.
-  // coats: outer garments. What lies level with one is under it too, or a light vest shows through at the bust.
+  // coats: outer garments. Cloth under one goes in by UNDER, for the few flat panels of a coarse coat cut deep. What lies level with one is under it too, or a light vest shows through at the bust.
   // sock: how far up the skin is dyed as tights. Those legs show between boot and skirt: pushed in as deep as the rest, a leg is a stick.
   function tuck(m, cloth, own, push = .014, sock = 0, coats = null) {
     const P = m.position, N = m.normal, Q = cloth.position, n = P.length / 3, hidden = new Uint8Array(n), step = .02, grid = new Map(), next = new Int32Array(cloth.slot.length), key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, cell = v => Math.floor(v / step);
     for (let i = 0; i < cloth.slot.length; i++) { const k = key(cell(Q[i * 3]), cell(Q[i * 3 + 1]), cell(Q[i * 3 + 2])); next[i] = grid.get(k) ?? -1; grid.set(k, i); }
     const under = (x, y, z, nx, ny, nz, slot) => { // is there cloth close above this place?
-      const a = cell(x), b = cell(y), c = cell(z);
-      for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === slot) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot ? -.006 : .0008) && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) return 1; } }
-      return 0;
+      const a = cell(x), b = cell(y), c = cell(z); let found = 0;
+      for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) { const ex = (a + u + .5) * step - x, ey = (b + v + .5) * step - y, ez = (c + w + .5) * step - z, along = ex * nx + ey * ny + ez * nz; if (along < -.018 || along > .058 || ex * ex + ey * ey + ez * ez - along * along > .0008) continue; for (let q = grid.get(key(a + u, b + v, c + w)) ?? -1; q >= 0; q = next[q]) { if (own && cloth.slot[q] === slot) continue; const dx = Q[q * 3] - x, dy = Q[q * 3 + 1] - y, dz = Q[q * 3 + 2] - z, out = dx * nx + dy * ny + dz * nz; if (out > (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot ? -.006 : .0008) && out < .04 && dx * dx + dy * dy + dz * dz - out * out < .00012) { if (coats?.has(cloth.slot[q]) && cloth.slot[q] > slot) return 2; found = 1; } } }
+      return found;
     };
     const T = m.index, keep = new Uint32Array(T.length), X = [0, 0, 0], D = [0, 0, 0]; let k = 0;
     for (let i = 0; i < n; i++) { const l = 1 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); hidden[i] = under(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3] * l, N[i * 3 + 1] * l, N[i * 3 + 2] * l, m.slot[i]); }
@@ -361,7 +361,7 @@ export function createParts({ base, simplifier, pack, pixels, bank }) {
       keep[k++] = a; keep[k++] = b; keep[k++] = c;
     }
     m.index = keep.slice(0, k);
-    if (push) for (let i = 0; i < n; i++) if (hidden[i]) { const d = (P[i * 3 + 1] < sock ? push * .2 : push) / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); for (let q = 0; q < 3; q++) P[i * 3 + q] -= N[i * 3 + q] * d; }
+    if (push) for (let i = 0; i < n; i++) if (hidden[i]) { const d = (P[i * 3 + 1] < sock ? push * .2 : hidden[i] > 1 ? UNDER : push) / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1); for (let q = 0; q < 3; q++) P[i * 3 + q] -= N[i * 3 + q] * d; }
   }
 
   // Colour of every point: what the near materials show there, averaged over a few centimetres.
