@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { rolldown } from 'rolldown';
+import { keyOf } from './content-keys.mjs';
 
 const ENTRY = 'structs/road-structs.js';
 
@@ -28,7 +29,13 @@ export function roadBundlePlugin() {
       order: 'post', sequential: true,
       async handler({ dir }) {
         const dest = publicDir && path.join(dir, ENTRY);
-        if (dest && fs.existsSync(dest)) fs.writeFileSync(dest, await roadBundle(path.join(publicDir, ENTRY)));
+        if (!dest || !fs.existsSync(dest)) return;
+        // Tables get the key of their bytes, and the last line keeps the key of the module: public/sw.js checks both.
+        const last = /\n\/\/[\w-]{6}$/.exec(fs.readFileSync(dest, 'utf8'))?.[0] ?? '', code = await roadBundle(path.join(publicDir, ENTRY));
+        fs.writeFileSync(dest, code.trimEnd().replace(/(new URL\(\s*(["'`]))([\w./-]+\.(?:json|bin))(?=\2\s*,\s*import\.meta\.url)/g, (all, head, q, ref) => {
+          const file = path.join(path.dirname(dest), ref);
+          return fs.existsSync(file) ? all + '?' + keyOf(fs.readFileSync(file)) : all;
+        }) + last);
       },
     },
   };

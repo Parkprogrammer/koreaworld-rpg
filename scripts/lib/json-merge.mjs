@@ -236,6 +236,17 @@ export const GENERATED = [
     // tests/phone-ai-oracle.mjs --fresh compares the repository context with what its script builds.
     from: ['public/data/landmarks-meta.json', 'public/data/world-static.json', 'scripts/project-atlas/', 'public/models/', 'src/landmarks/'],
     check: ['tests/project-atlas.mjs', '--fresh'] },
+  // Northern districts change independently of the atlas image. Refresh
+  // the small catalogue without rendering the entire contact sheet.
+  { name: 'the project model viewer', run: [['node', 'scripts/project-atlas/models.mjs']],
+    whole: ['public/project/models.json', ...[
+      'bosingak', 'botanic-greenhouse', 'cgp-gate', 'cheongwadae', 'daehanmun',
+      'dmc-mbc', 'dokripmun', 'dream-forest-tower', 'eunpyeong-hanok', 'national-museum',
+      'nodeul-island', 'peace-gate', 'seokjojeon', 'seoul-forest', 'war-memorial'
+    ].map(id => 'public/project/geometry/' + id + '.bin')], parts: {},
+    from: ['public/data/landmarks-meta.json', 'public/data/world-static.json', 'public/north/atlas.bin',
+      'public/app-ext/north-world.js', 'src/landmarks/', 'scripts/project-atlas/models.mjs', 'scripts/project-atlas/labels.json'],
+    check: ['scripts/project-atlas/models.mjs', '--check'] },
   { name: 'the repository context of the phone', run: [['node', 'scripts/build-repo-context.mjs']],
     whole: ['public/data/repo-context.json'], parts: {} },
 ];
