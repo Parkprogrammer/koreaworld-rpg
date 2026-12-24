@@ -66,9 +66,11 @@ export async function placeAt(g, x, z, way) {
   const col = g.streamer?.collider;
   // 청크 자료가 와서 도로 충돌 칸이 만들어질 때까지 (최대 약 6초)
   //   27차: 횟수(40 + 20번)가 아니라 실제 시간으로 센다. 느린 기기(SwiftShader 약 1 fps)에서는 100 ms 기다림 한 번이 프레임 하나라 60초가 됐다
-  const C = v => Math.floor(v / 500), wait = () => new Promise(r => setTimeout(r, 100)), t0 = performance.now(), within = ms => performance.now() - t0 < ms;
+  // Frames build that grid. Behind the start screen none is drawn yet, so without a push here the wait always ran out its 6 s.
+  const covered = !!globalThis.document?.getElementById?.('loading')?.isConnected && document.getElementById('loading').style.display !== 'none';
+  const C = v => Math.floor(v / 500), wait = () => new Promise(r => setTimeout(r, covered ? 25 : 100)), t0 = performance.now(), within = ms => performance.now() - t0 < ms;
   while (within(4e3) && col?.hasRoad && !col.hasRoad(C(x), C(z))) await wait();
-  while (within(6e3) && col?.roadReady?.(x, z, 90) === false) await wait();
+  while (within(6e3) && col?.roadReady?.(x, z, 90) === false) { if (covered) col.warm?.(8, x, z); await wait(); }
   const wet = g.coverAt && ((u, v) => g.coverAt(u, v) === 3);
   // Nothing dry within 80 m (an anchor out on the river): look further before standing on the anchor itself.
   const s = sidewalkNear(col, x, z, 80, g.heightAt, wet, r0) || (wet?.(x, z) ? sidewalkNear(col, x, z, 300, g.heightAt, wet) : null);

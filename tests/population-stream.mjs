@@ -318,6 +318,15 @@ try {
   assert.equal(a.length,at.length); assert.ok(a.some(m => Object.keys(m.rows).length));
   assert.deepEqual(b,a);
   assert.ok(!asked.includes('clock') && asked.some(k => k[0]==='c'));
+  // One resident found again by ID: the same person and the same day, without the 738 KB of codes of everybody else.
+  asked.length = 0;
+  for (const cell of [fix.cell,'-1_2','1_-1']) for (const id of [...decodeTile(load(cell)).id].slice(0,300).filter((_,i) => i%60===0)) for (const rest of [false,true]) {
+    const u = 'census:'+id, where = {u,cell,h:9.5};
+    const mine = await restoreCensus(u,where,weekday,rest,built);
+    assert.ok(mine);
+    assert.deepEqual(mine,await restoreCensus(u,where,weekday,rest,load));
+  }
+  assert.ok(!asked.includes('clock'));
   const failed = await run(async k => { if (blocks.has(k)) throw Error('offline'); return built(k); }, at.slice(0,1));
   assert.ok(failed[0].error, 'a missing block is reported like a missing tile');
 }
