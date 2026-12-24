@@ -67,7 +67,7 @@ function createCarDamage({ scene, st, onToast, onWreck, model, spec }) {
   const { char, restore, refresh } = charring();
 
   function reset() {
-    warned = 0; wreckT = 0; left = false; restore();
+    warned = 0; wreckT = 0; left = false; lastX = NaN; restore(); // 바꿔 탄 차는 옮겨 온 것이 아니다. 상한 거리 차를 빼앗으면 상한 그대로다
     const c = car(); if (!c) return;
     c.hp = 100; c.wrecked = false; c.fire = 0; clock.wet = clock.steam = 0; clock.tended = false;
   }
@@ -97,6 +97,7 @@ function createCarDamage({ scene, st, onToast, onWreck, model, spec }) {
     c.wrecked = true; c.hp = 0; wreckT = 0; left = false; clock.wet = 0;
     if (c.smoke || st.mode !== 'drive') c.speed = 0;
     blast(c.pos, c.boat, floorOf(c), spec?.()?.length);
+    if (!c.boat) globalThis.__koopStreetEvents?.post('blast', c.pos.x, c.pos.z, { y: c.pos.y, who: c }); // public/npc/street-events.js
     if (c.boat) return say('boom');
     globalThis.__koopCasualties?.blast(c.pos.x, c.pos.y, c.pos.z); // 가까운 사람이 다친다(life/casualties.js)
     // 연료가 한꺼번에 타도 1톤 넘는 차체는 높이 뜨지 않는다. 바퀴가 들썩이는 정도(약 20 cm, 추정)
