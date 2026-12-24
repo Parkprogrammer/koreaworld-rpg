@@ -19,6 +19,8 @@ A finding moves `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decis
 
 - Run from the repository root with `npm install` done (the tool uses the game's own Vite).
 - Node 20+, and Node Playwright with Chromium: `npm i -g playwright && npx playwright install chromium`. A GPU is used when available, SwiftShader otherwise.
+- GPU: Vulkan on Linux, Metal on macOS (checked on Apple silicon). `--gl hw` or `AGENT_WALK_GL=hw` starts only on a GPU and refuses when the renderer turns out to be software; `--gl sw` forces SwiftShader.
+- macOS: the game's own Playwright is enough. After `npm ci`, only `npx playwright install chromium` is needed.
 - `gh` logged in, for `upstream` and for the fixer's PRs.
 
 ## Use
@@ -44,6 +46,7 @@ Captures, videos and findings are written to `out/agent-walk/` in the game check
 - `AGENT_WALK_ROOT`: patrol another worktree (for example a fix branch) while records stay in the main checkout.
 - `AGENT_WALK_HOME`: the checkout that holds the records, when it is not the repository of the current directory.
 - `AGENT_WALK_OUT`: another records folder.
+- `AGENT_WALK_ID`: the letters finding ids start with (default `F`, so `F001`). When more than one machine patrols for the same fork, give each its own, or ids and the captures published to `patrol-shots` collide. Set it once per checkout with `git config world-patrol.id M` instead of the variable if you prefer.
 
 ## Rules the agents follow
 
@@ -75,6 +78,8 @@ finding 은 `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision`
 
 - `npm install` 을 마친 저장소 root 에서 실행합니다 (게임의 Vite 를 그대로 씁니다).
 - Node 20 이상, Node Playwright 와 Chromium: `npm i -g playwright && npx playwright install chromium`. GPU 가 있으면 쓰고 없으면 SwiftShader 로 돕니다.
+- GPU: Linux 는 Vulkan, macOS 는 Metal 로 그립니다 (Apple silicon 에서 확인). `--gl hw` 나 `AGENT_WALK_GL=hw` 는 GPU 로만 켜고, 켜고 보니 소프트웨어 renderer 이면 시작하지 않습니다. `--gl sw` 는 SwiftShader 로만 돕니다.
+- macOS: 게임 저장소의 Playwright 로 충분합니다. `npm ci` 뒤 `npx playwright install chromium` 만 하면 됩니다.
 - `upstream` 명령과 fixer 의 PR 에는 로그인된 `gh` 가 필요합니다.
 
 ## 쓰는 법
@@ -100,6 +105,7 @@ capture, 영상, finding 은 게임 checkout 의 `out/agent-walk/` 에 쌓이고
 - `AGENT_WALK_ROOT`: 다른 worktree(예: 수정 branch)의 world 를 순찰하고 기록은 원래 checkout 에 남깁니다.
 - `AGENT_WALK_HOME`: 기록이 쌓이는 checkout. 현재 폴더의 저장소가 아닐 때 지정합니다.
 - `AGENT_WALK_OUT`: 기록 폴더를 따로 지정합니다.
+- `AGENT_WALK_ID`: finding id 의 머리글자입니다 (기본 `F`, 그래서 `F001`). 여러 기계가 같은 fork 로 순찰하면 기계마다 다르게 줍니다. 같으면 id 와 `patrol-shots` 에 올린 capture 가 겹칩니다. 변수 대신 그 checkout 에 한 번 `git config world-patrol.id M` 으로 정해 둘 수도 있습니다.
 
 ## agent 가 지키는 규칙
 

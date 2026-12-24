@@ -5,7 +5,7 @@
 // 화면과 기록은 저장소 밖으로 나가지 않는 out/agent-walk/ (gitignore) 에 쌓인다.
 //
 // 사용 (게임 저장소에서 node <이 파일> <명령>, 게임에 npm script 가 있으면 npm run agent:walk -- <명령>):
-//   start [--lat 37.5663 --lon 126.9779] [--heading 0] [--tod 0] [--dist] [--width 960 --height 540] [--gl sw]
+//   start [--lat 37.5663 --lon 126.9779] [--heading 0] [--tod 0] [--dist] [--width 960 --height 540] [--gl hw|sw]
 //   state                                지금 자리, 방향, 동네, 그리기 통계, 새 콘솔 에러
 //   look [--heading 도 | --turn 도] [--pitch 도] [--fov 도] [--hud]   고개만 돌려 한 장
 //   pano [--pitch 도]                    앞, 오른쪽, 뒤, 왼쪽 네 장
@@ -45,6 +45,10 @@ const ROOT = path.resolve(process.env.AGENT_WALK_ROOT || HOME);
 const OUT = path.resolve(process.env.AGENT_WALK_OUT || path.join(HOME, 'out', 'agent-walk'));
 const SESSION = path.join(OUT, 'session.json'), FINDINGS = path.join(OUT, 'findings.jsonl'), REPORT = path.join(OUT, 'REPORT.md');
 const SEVS = ['high', 'mid', 'low'];
+// 기록 번호의 머리글자. 여러 기계가 같은 fork 로 순찰하면 번호가 F001 부터 겹쳐 patrol-shots 에 올린 화면이 서로 덮어쓰인다.
+// 기계마다 다르게 준다: AGENT_WALK_ID, 또는 그 checkout 에 한 번 `git config world-patrol.id M`. 없으면 F.
+const ID_PREFIX = String(process.env.AGENT_WALK_ID || git(['config', '--get', 'world-patrol.id'], HOME) || 'F').toUpperCase();
+export const nextId = (L, prefix = ID_PREFIX) => prefix + String(L.filter(f => new RegExp(`^${prefix}\\d+$`).test(f.id)).length + 1).padStart(3, '0');
 
 function parse(argv) {
   const o = { _: [] };
@@ -223,7 +227,7 @@ function pageInit(cfg) {
 async function loadPw() {
   try { return await import('playwright'); } catch {}
   const req = createRequire(import.meta.url);
-  for (const r of [process.env.NODE_PATH, path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules'), '/usr/lib/node_modules', '/usr/local/lib/node_modules'].filter(Boolean)) { try { return req(path.join(r, 'playwright')); } catch {} }
+  for (const r of [process.env.NODE_PATH, path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules'), '/usr/lib/node_modules', '/usr/local/lib/node_modules', '/opt/homebrew/lib/node_modules'].filter(Boolean)) { try { return req(path.join(r, 'playwright')); } catch {} }
   throw Error('Node Playwright 를 찾지 못함 (npm i -g playwright && npx playwright install chromium)');
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm' };
@@ -250,10 +254,15 @@ async function serveGame(useDist) {
   await new Promise(r => s.listen(0, '127.0.0.1', r));
   return { url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close(), kind: 'dist (빌드본)' };
 }
+// GPU 로 그리게 하는 플래그는 OS 마다 다르다. macOS 의 Chromium 은 ANGLE Metal 만 받는다: Vulkan 을 주면 headless shell 이 말없이 SwiftShader 로 그린다.
 const GL = {
   hw: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu', '--no-sandbox'],
+  'hw-darwin': ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'],
   sw: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'],
 };
+export const glArgs = (mode, platform = process.platform) => GL[`${mode}-${platform}`] || GL[mode];
+// renderer 이름이 이렇게 나오면 GPU 가 아니라 소프트웨어로 그리는 중이다
+export const softwareGl = name => /swiftshader|llvmpipe|lavapipe|software/i.test(String(name));
 // 화면을 찍을 때는 캔버스(세상)만 남기고 HUD 를 가린다. --hud 를 주면 사람이 보는 화면 그대로 찍는다.
 const CLEAN_CSS = 'body.aw-clean > :not(canvas){display:none!important}';
 
@@ -267,7 +276,7 @@ async function serve(o) {
   const glWant = o.gl && o.gl !== true ? o.gl : process.env.AGENT_WALK_GL;
   for (const mode of glWant === 'sw' ? ['sw'] : glWant === 'hw' ? ['hw'] : ['hw', 'sw']) {
     try {
-      browser = await chromium.launch({ headless: true, args: GL[mode] });
+      browser = await chromium.launch({ headless: true, args: glArgs(mode) });
       page = await browser.newPage({ viewport: { width: W, height: H } });
       // 글꼴 CDN(Pretendard)은 막지 않는다: 이 기계에 한글 글꼴이 없으면 간판이 네모로 찍혀 헛지적이 된다
       page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -275,6 +284,8 @@ async function serve(o) {
       await page.goto(game.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.waitForFunction(() => window.__game && document.getElementById('start').style.display === 'block', null, { timeout: 180000 });
       gl = await page.evaluate(() => { const c = window.__game.renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
+      // GPU 만 쓰라고 했으면 이름까지 확인한다: 플래그가 맞지 않는 기계에서는 GPU 모드로 켜져도 소프트웨어로 그린다
+      if (glWant === 'hw' && softwareGl(gl)) throw Error('GPU 만 쓰라고 했지만 소프트웨어로 그리는 중: ' + gl);
       log('boot', mode, gl); break;
     } catch (e) { log('boot failed', mode, String(e).slice(0, 300)); errors.length = 0; await browser?.close().catch(() => {}); browser = page = null; }
   }
@@ -355,7 +366,7 @@ async function serve(o) {
       // --shot 은 명령을 친 곳 기준 경로로 올 수 있다 (데몬의 cwd 는 다른 worktree 일 수 있음): 이름으로 shots/ 에서 찾는다
       let shot = a.noshot ? null : (a.shot && a.shot !== true ? [path.resolve(a.shot), path.join(OUT, 'shots', path.basename(String(a.shot)))].find(f => fs.existsSync(f)) : last || (await shoot('report')).file);
       if (a.shot && a.shot !== true && !shot) throw Error('--shot 파일을 찾지 못함: ' + a.shot);
-      const s = poses.get(shot) || await ev(() => window.__walk.state()), L = readFindings(), id = 'F' + String(L.length + 1).padStart(3, '0');
+      const s = poses.get(shot) || await ev(() => window.__walk.state()), L = readFindings(), id = nextId(L);
       if (shot && fs.existsSync(shot)) { const keep = path.join(OUT, 'findings', `${id}${path.extname(shot)}`); fs.mkdirSync(path.dirname(keep), { recursive: true }); fs.copyFileSync(shot, keep); shot = keep; }
       const f = { id, at: new Date().toISOString(), sev, cat: a.cat && a.cat !== true ? String(a.cat) : 'other', title, note: a.note && a.note !== true ? String(a.note) : '', status: 'open', place: s.place,
         pose: { lat: s.lat, lon: s.lon, heading: s.heading, eye: s.eye, pitch: s.pitch, fov: s.fov, tod: s.tod }, shot, video: lastVideo ? path.basename(lastVideo) : null, source: game.kind, world: worldRev() };
@@ -394,6 +405,7 @@ const print = o => console.log(JSON.stringify(o, null, 1));
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2), a = parse(rest);
   if (!cmd || cmd === 'help' || a.help) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 30).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); return; }
+  if (!/^[A-Z]{1,8}$/.test(ID_PREFIX)) { console.error('[FAIL] agent-walk: 기록 번호 머리글자(AGENT_WALK_ID 또는 git config world-patrol.id)는 영문 1~8자: ' + ID_PREFIX); process.exit(1); }
   if (cmd === 'serve') return serve(a);
   if (cmd === 'findings') { const L = writeReport(); print({ ok: true, count: L.length, report: REPORT, findings: L.map(f => ({ id: f.id, sev: f.sev, cat: f.cat, status: f.status, title: f.title, place: f.place })) }); return; }
   if (cmd === 'show') { const f = readFindings().find(x => x.id === String(a._[0] || '').toUpperCase()); if (!f) { console.error('[FAIL] 없는 기록'); process.exit(1); } print(f); return; }

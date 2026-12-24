@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { glArgs, softwareGl, nextId } from '../tools/world-patrol/scripts/agent-walk.mjs';
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'world-patrol-'));
 const run = (...a) => { const r = spawnSync(process.execPath, ['tools/world-patrol/scripts/agent-walk.mjs', ...a], { encoding: 'utf8', env: { ...process.env, AGENT_WALK_OUT: out, AGENT_WALK_HOME: process.cwd() } }); return { code: r.status, text: r.stdout + r.stderr, json: (() => { try { return JSON.parse(r.stdout); } catch { return null; } })() }; };
@@ -57,5 +58,21 @@ try {
   const html = fs.readFileSync(path.join(site.dir, 'index.html'), 'utf8');
   assert.ok(html.includes('<details class="done">') && html.indexOf('case-f001') > html.indexOf('<details class="done">'), 'a merged finding sits in the processed section');
   assert.ok(html.indexOf('case-f002') < html.indexOf('<details class="done">'), 'a finding still to do stays in the main list');
-  console.log('world-patrol ok: evidence checks, status from attachments and PR state, report page');
+
+  // GPU flags differ per OS, and a GPU-only patrol must notice when the renderer is software after all.
+  assert.ok(glArgs('hw', 'darwin').includes('--use-angle=metal'), 'macOS asks ANGLE for Metal');
+  assert.ok(glArgs('hw', 'linux').includes('--use-angle=vulkan'), 'Linux keeps Vulkan');
+  assert.deepEqual(glArgs('sw', 'darwin'), glArgs('sw', 'linux'), 'the software renderer is asked for the same way everywhere');
+  assert.ok(softwareGl('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)'), 'SwiftShader behind Vulkan is software');
+  assert.ok(!softwareGl('ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)'), 'a Metal renderer is a GPU');
+
+  // Each machine numbers its own findings, so two machines that push to the same fork never share an id.
+  const mixed = [{ id: 'F001' }, { id: 'F002' }, { id: 'M001' }, { id: 'FM001' }];
+  assert.equal(nextId(mixed, 'F'), 'F003', 'the default series continues and ignores other prefixes');
+  assert.equal(nextId(mixed, 'M'), 'M002');
+  assert.equal(nextId(mixed, 'K'), 'K001', 'a new machine starts its own series');
+  const asMachine = (id, ...a) => spawnSync(process.execPath, ['tools/world-patrol/scripts/agent-walk.mjs', ...a], { encoding: 'utf8', env: { ...process.env, AGENT_WALK_OUT: out, AGENT_WALK_HOME: process.cwd(), AGENT_WALK_ID: id } }).status;
+  assert.equal(asMachine('m', 'findings'), 0, 'a lower-case prefix is accepted');
+  assert.notEqual(asMachine('M-1', 'findings'), 0, 'a prefix that is not plain letters is refused');
+  console.log('world-patrol ok: evidence checks, status from attachments and PR state, report page, GPU flags per OS, id prefix per machine');
 } finally { fs.rmSync(out, { recursive: true, force: true }); }
