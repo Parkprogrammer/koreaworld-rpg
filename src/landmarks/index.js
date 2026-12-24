@@ -689,34 +689,19 @@ export function dreamForestElevatorY(el, z) {
 }
 
 
-// [SENTINEL-08] 히어로 빌더는 랜드마크별 동적 import 청크, 근접(Near 반경 + 프리페치) 시에만 내려받는다.
-// 정적 문자열 경로라 Vite/rolldown이 랜드마크마다 별도 lazy 청크를 만든다.
-const loadCityHall = () => import('./hero-regions/hero-city-hall.js');
-const loadJongno = () => import('./hero-regions/hero-jongno.js');
-const loadCentralHan = () => import('./hero-regions/hero-central-han.js');
-const loadSoutheast = () => import('./hero-regions/hero-southeast.js');
-const loadWest = () => import('./hero-regions/hero-west.js');
-const loadNortheast = () => import('./hero-regions/hero-northeast.js');
-const HERO_REGIONS = {
-  'seokjojeon': loadCityHall,
-  'daehanmun': loadCityHall,
-  'cheongwadae': loadCityHall,
-  'bosingak': loadJongno,
-  'cgp-gate': loadJongno,
-  'national-museum': loadCentralHan,
-  'war-memorial': loadCentralHan,
-  'nodeul-island': loadCentralHan,
-  'peace-gate': loadSoutheast,
-  'dmc-mbc': loadWest,
-  'dokripmun': loadCityHall,
-  'eunpyeong-hanok': loadWest,
-  'botanic-greenhouse': loadWest,
-  'dream-forest-tower': loadNortheast,
-  'seoul-forest': loadNortheast,
+// The builders of these models live outside the bundle, public/landmarks/<id>.js, and each is fetched when the player comes near it.
+// They get their measures and helpers from here. Node reads the same files from the folder.
+const heroLib = () => ({ BOSINGAK_SPEC, BOTANIC_SPEC, CGP_GATE_SPEC, DAEHANMUN_SPEC, DMC_MBC_SPEC, DOKRIPMUN_SPEC, DREAM_FOREST_SPEC, EUNPYEONG_HANOK_SPEC, LandmarkAssembler, NMK_SPEC, NODEUL_SPEC, PEACE_GATE_SPEC, SEOKJOJEON_SPEC, SEOUL_FOREST_SPEC, UV_METRIC, WAR_MEMORIAL_SPEC, WATER_UV, dreamForestElevatorY, localFrame, museumPlatforms, nodeulSteps, peaceGateBlockPts, pointInLocalPoly, skewBox });
+const builder = id => {
+  const file = `landmarks/${id}.js`;
+  const load = globalThis.process?.versions?.node ? () => import(/* @vite-ignore */ import.meta.url.replace(/\/src\/.*$/, '/public/' + file)) : modelModule(file);
+  return modelTask(() => load().then(m => ({ [id]: m.make(heroLib()) })));
 };
+const BUILDERS = Object.fromEntries('bosingak botanic-greenhouse cgp-gate cheongwadae daehanmun dmc-mbc dokripmun dream-forest-tower eunpyeong-hanok national-museum nodeul-island peace-gate seokjojeon seoul-forest war-memorial'
+  .split(' ').map(id => [id, builder(id)]));
 
 // The atlas and the game must use the same set of procedural models.
-export function heroRegionFor(id) { return HERO_REGIONS[id]; }
+export function heroRegionFor(id) { return BUILDERS[id]; }
 
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
 const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
