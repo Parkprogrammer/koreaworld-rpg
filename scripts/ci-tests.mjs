@@ -425,7 +425,7 @@ const owners = [
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
   // 시작 화면의 시민 묶음은 인구 자료와 이름 있는 시민에서 만든다
   [/^(?:public\/(?:who\/|population-v1\/|npc\/(?:who-deck|population-clock|npc-sim|census-return|psyche)\.js$|data\/npc\/(?:spawn-pool|who-pick|seoul-citizens)\.json$)|data\/who-jobs-en\.json$|scripts\/build-who-deck\.mjs$)/, ['who-deck']],
-  [/^(?:public\/korea\/bs_.+\.json|scripts\/build-(?:citizen-areas|korea-bus-stops)\.mjs)$/, ['national-citizens']],          // people arrive at mapped stops
+  [/^(?:public\/korea\/bs_.+\.json|scripts\/build-(?:citizen-areas|korea-bus-stops)\.mjs)$/, ['national-citizens', 'regional-rest-areas']],          // people arrive at mapped stops, rest areas are found by their stops
   [/^public\/data\/npc\/(?:citizen-areas|ko-personas-tables|routines|seoul-citizens|spawn-pool)\.json$/, ['pc-offline']],
   [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
