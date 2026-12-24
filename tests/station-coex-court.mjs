@@ -27,6 +27,11 @@ const [mesh] = await landmarkMeshes(site), mat=mesh.material;
 const g = mesh.geometry, attr=g.attributes;
 assert.ok(mat.vertexColors && mat.userData.receiveShadow && mat.emissiveMap.channel===1);
 assert.ok(mat.map.channel===0 && attr.uv1 && attr.color && attr.uv);
+// The paving is drawn at its real size over the picture, on upward faces of the three paving tiles only.
+{ const shader = {vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>\n#include <roughnessmap_fragment>'};
+  mat.onBeforeCompile(shader);
+  assert.match(shader.vertexShader,/vYard = /);
+  assert.match(shader.fragmentShader,/if \(yard > \.5\)[\s\S]+roughnessFactor = mix/); }
 mat.side = DoubleSide;
 mat.map.updateMatrix();
 mat.emissiveMap.updateMatrix();
