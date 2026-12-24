@@ -11,6 +11,7 @@ export const SITES = [
   ['namsan-tower', 37.55117, 126.98822, 420, () => import('./namsan-tower.js')],
   ['myeongdong-stalls', 37.5631, 126.9853, 420, () => import('./myeongdong-stalls.js')],
   ['shinsegae-square', 37.5612, 126.9808, 480, () => import('./shinsegae-square.js')],
+  ['myeongdong-cathedral', 37.56327, 126.98731, 260, () => import('./shinsegae-square-cathedral.js')],
   ['namdaemun-market', 37.5592, 126.9776, 420, () => import('./namdaemun-market.js')],
   ['namdaemun-alleys', 37.5593, 126.9771, 420, () => import('./namdaemun-alleys.js')],
   ['ddp-visit', 37.5669, 127.0095, 520, () => import('./ddp-visit.js')],
