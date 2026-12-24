@@ -13,7 +13,7 @@
   "aiAssisted": true,
   "origin": [
     129.210467,
-    35.83835
+    35.838337
   ],
   "notes": "Original procedural entrance of Cheonmachong at the south foot of its mound, from scripts/gen-r6-gyeongju-details.mjs: portal, flank walls, paving, rail and board. Placed on the mapped tomb passage (OpenStreetMap). The mound itself is drawn by public/props/heritage-sites.js. Dimensions, facade and orientation are estimated (est, approxFacade, approxDims)."
 }
