@@ -515,4 +515,50 @@ sites['hyanggyo-cheongju'] = async () => {
     notes: 'Teaching hall Myeongnyundang of six bays in front and shrine hall Daeseongjeon behind, flanked by two side halls (https://dh.aks.ac.kr/~heritage/wiki/index.php/%EC%B2%AD%EC%A3%BC%ED%96%A5%EA%B5%90, https://encykorea.aks.ac.kr/Article/E0056766). Place from the address Daeseong-ro 122beon-gil 81 and its published coordinates (https://www.koreatriptips.com/tourist-attractions/125909.html); an earlier version stood on another group of buildings 480 m further north. Position, size and direction of the outer gate, teaching hall, inner gate, side halls and shrine hall compared with satellite imagery and the mapped outlines. Which building is which is read from the usual order of such schools. Front of the shrine hall compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=3d2ad40b-6366-4dfc-823c-eba43da4e479): three wide bays behind an open row of four red columns, pale lattice doors over green panels, low stone base, three flights of steps from a paved court, rubble walls with tiles behind. The other fronts were not in the photographs; heights, roof pitch, their doors, stairs, walls and colours are estimates. No imagery.' });
 };
 
+// Municipal library in Yongam-dong: a tall narrow bar and a wide lower block on the mapped outline, a free wall beside the way in.
+sites['lib-cheongju-municipal'] = async () => {
+  const b = builder(5031), white = '#d9d8d2', pale = '#c6c5be', dark = '#4b5358', glass = '#45606e';
+  const bar = [[-17.1, 29], [-9.1, 30], [-5.6, 28], [-5.6, -36], [-17.1, -36]], low = [[-5.6, 11], [2, 11], [1.5, 20.8], [8.9, 24.4], [21, 3], [19.8, -31], [-2.6, -26], [-5.6, -26]], H = 16.4, B = 12.4;
+  prism(b, bar, -6, H, white, { roofHex: '#cfcfca' }); parapet(b, bar, H, .9, white, { t: .35 }); prism(b, low, -6, B, pale, { roofHex: '#d3d2cc' }); parapet(b, low, B, .9, white, { t: .35 });
+  windowsAll(b, bar, { y0: .4, floors: 4, fh: 4, bay: 3.2, style: 'ribbon', sill: 1, head: .8, glass, frame: '#b9bdbd', lit: .3, minEdge: 9 });
+  windowsAll(b, low, { y0: .4, floors: 3, fh: 4, bay: 3, style: 'punched', gap: 1, sill: 1, head: .8, glass, frame: '#b9bdbd', lit: .3, minEdge: 7 });
+  // long shading blade along the south-east eaves
+  for (const y of [H + .6, H - 3.4]) box(b, -19, -17.1, y, y + .35, -36, 29.5, white); for (let z = -35; z < 30; z += 6.4) box(b, -19, -18.6, -4, H + .6, z - .2, z + .2, pale);
+  // raised middle roof, plant rooms, round dome and tank on the lower block
+  box(b, -15.5, -4.5, H, H + 2.6, -29, 4, '#cdccc6'); box(b, -14, -8, H, H + 3.4, 9, 17, '#aeb1b0'); for (let k = 0; k < 6; k++) box(b, -13.6 + k * .9, -13.1 + k * .9, H + 3.4, H + 3.9, 9.6, 16.4, dark);
+  { const p = []; for (let k = 0; k <= 7; k++) p.push([3.3 * cos(k / 7 * PI / 2), B + .8 + 3.3 * sin(k / 7 * PI / 2)]); lathe(b, 9, 12, [[3.4, B], [3.4, B + .8], ...p], '#4c6286', { sides: 20 }); } box(b, 7, 12, B, B + 1.8, 2.5, 6.5, '#566a8c');
+  for (const [x, z] of [[4, -10], [12, -18], [15, -6]]) box(b, x - 1.3, x + 1.3, B, B + 1.2, z - .9, z + .9, '#a9adac');
+  // free wall that leads visitors in from the crossing, glazed hall between the two blocks
+  box(b, -5.5, -4.9, -5, 9.6, 28, 45, white); box(b, -4.9, 1.6, -5, .3, 11, 24, '#b1ada3'); box(b, -4.9, 1.8, 4.6, 5, 11, 19, '#e4e3de');
+  { const f = wallFrame([-5.4, 11], [2, 11]); pane(b, f, .1, f.L - .1, .3, 11.4, .1, '#6f8b96', LIT); for (let k = 0; k <= 5; k++) rib(b, f, max(0, k * f.L / 5 - .08), min(f.L, k * f.L / 5 + .08), .3, 11.4, .1, .3, '#dfe1df', { under: false }); for (const y of [3.6, 7.6]) rib(b, f, 0, f.L, y, y + .25, .1, .28, '#dfe1df'); }
+  stairs(b, -4.9, 1.6, 24, 0, .3, '#b8b4aa'); letters(b, '청주시립도서관', { x: -12.6, y: H - 2.2, z: 30.05, h: .85, hex: '#3f4a52', depth: .15, dir: [1, 0] });
+  await finishSite(b, { id: 'lib-cheongju-municipal', name: '청주시립도서관', en: 'Cheongju Municipal Library', gu, enGu, lat: 36.612435, lon: 127.505839, ry: 2.527, near: 1800, footprint: [[-19.2, -36.4], [-2, -36.6], [20, -31.4], [21.6, 3], [9, 25], [2, 25], [-4.5, 46], [-6, 46], [-9, 31], [-19.2, 30]],
+    coll: [{ pts: bar.flat(), h: H }, { pts: low.flat(), h: B }, [-5.6, -4.8, 28, 45, 9.6]],
+    notes: 'Moved about 2.5 km from a road junction to the published address, Yongam-ro 55 (https://wiki.onul.works/w/%EC%B2%AD%EC%A3%BC%EC%8B%9C%EB%A6%BD%EB%8F%84%EC%84%9C%EA%B4%80), which agrees with the library point in Overture Maps. Documented: opened in September 2003. Walls follow the mapped outline; the raised roof, the round dome, the free wall to the north-east and the white colour were compared with satellite imagery. Estimated: storeys, heights, windows, entrance and sign, no photo of the fronts was found.' });
+};
+
+// Post office in the north of the city: a long building with solar roofs and a sports court on its lower rear part.
+sites['civic-cheongju-central-post'] = async () => {
+  const b = builder(5032), wall = '#cfc8ba', base = '#a39a8b', glass = '#47616d', H = 12.6, D = 8.4;
+  const main = [[-38, 29.3], [55, 29.3], [55, 1.6], [11.5, 1.6], [11.5, -7.4], [-28.3, -7.4], [-28.3, 1.6], [-38, 1.6]], rear = rect(11.5, 54.8, -23.7, 1.6);
+  prism(b, main, -6, H, wall, { roofHex: '#b9b39f' }); parapet(b, main, H, .9, wall, { t: .35 }); prism(b, inset(main, .06), -6, .7, base, { top: false }); prism(b, rear, -6, D, wall, { roofHex: '#a94f38' }); parapet(b, rear, D, .6, wall, { t: .3 });
+  windowsAll(b, main, { y0: .5, floors: 3, fh: 4, bay: 3, style: 'ribbon', sill: 1, head: .9, glass, frame: '#b5b8b6', lit: .3, minEdge: 9 }); windowsAll(b, rear, { y0: .5, floors: 2, fh: 3.9, bay: 3.6, style: 'punched', gap: 1.4, sill: 1.2, head: .9, glass, frame: '#b5b8b6', lit: .25, minEdge: 9 });
+  // sports court with its fence, roof garden beds, solar roofs on posts, glazed stair head
+  box(b, 20, 46, D, D + .06, -20.5, -5.5, '#4f7a56'); for (const x of [20.4, 33, 45.6]) box(b, x - .06, x + .06, D + .06, D + .1, -20.3, -5.7, '#e6e6e0'); for (const z of [-20.3, -5.7]) box(b, 20.4, 45.6, D + .06, D + .1, z - .06, z + .06, '#e6e6e0');
+  for (let x = 13; x <= 54; x += 8.2) for (const z of [-23.2, 1]) box(b, x - .06, x + .06, D, D + 4, z - .06, z + .06, '#7c8583'); for (const y of [D + 2, D + 4]) for (const z of [-23.2, 1]) box(b, 13, 54, y - .05, y + .05, z - .04, z + .04, '#7c8583');
+  for (const [x0, x1, z0, z1] of [[-34.8, -6.7, 5.5, 14.5], [19.5, 46, 14, 23]]) {
+    box(b, x0, x1, H + 3, H + 3.25, z0, z1, '#27303f'); for (let k = 1; k * 2 < x1 - x0; k++) box(b, x0 + k * 2 - .04, x0 + k * 2 + .04, H + 3.25, H + 3.29, z0, z1, '#56606e');
+    for (const x of [x0 + 1, (x0 + x1) / 2, x1 - 1]) for (const z of [z0 + .6, z1 - .6]) box(b, x - .13, x + .13, H, H + 3, z - .13, z + .13, '#8b9290');
+  }
+  for (const [x, z, w, d] of [[-24, 20, 11, 3], [-20, -3.5, 7, 2], [24, 7, 9, 2.4], [8, 25, 4, 2], [44, 7, 4, 2]]) box(b, x - w, x + w, H, H + .4, z - d, z + d, '#77794c'); box(b, -4, 11, H, H + 3.2, -1, 4.6, '#b4c2c4'); lathe(b, 3, 14, [[3.6, H + .05], [3.6, H + .1], [0, H + .1]], '#c9bd9e', { sides: 20 });
+  // front to the main road: glazed hall, canopy, red-brown band, sign. Loading canopy behind.
+  { const f = wallFrame([14, 29.3], [-2, 29.3]); pane(b, f, .2, 15.8, .5, 8.6, .16, '#6c8894', LIT); for (let k = 0; k <= 8; k++) rib(b, f, max(0, k * 2 - .08), min(16, k * 2 + .08), .5, 8.6, .16, .36, '#e0e1dd', { under: false }); rib(b, f, 0, 16, 4.3, 4.6, .16, .34, '#e0e1dd'); }
+  box(b, -3, 15, 4.7, 5.1, 29.2, 33.6, '#dcdad2'); for (const x of [-2.4, 14.4]) box(b, x - .2, x + .2, -4, 4.7, 32.8, 33.2, '#8f9596'); box(b, -3, 15, -5, .3, 29.2, 34, '#b1ada3'); stairs(b, -3, 15, 34, 0, .3, '#b8b4aa');
+  box(b, -26, 10, 4.2, 4.7, -12.5, -7.4, '#a8aeae'); for (let x = -25; x < 11; x += 8.5) box(b, x - .15, x + .15, -4, 4.2, -12.2, -11.9, '#8b9290');
+  letters(b, '청주우체국', { x: 6, y: H - 1.9, z: 29.5, h: 1.4, hex: '#a3382c', depth: .18, track: .24 }); for (let k = 0; k < 3; k++) flagpole(b, 20 + k * 2.4, 32, 10);
+  await finishSite(b, { id: 'civic-cheongju-central-post', name: '청주우체국', en: 'Cheongju Post Office', gu, enGu, lat: 36.663549, lon: 127.504963, ry: -.395, near: 1700, footprint: [[-38.4, 1.2], [-28.7, 1.2], [-28.7, -12.8], [11, -12.8], [11, -24.1], [55.4, -24.1], [55.4, 34.6], [-38.4, 34.6]],
+    coll: [{ pts: main.flat(), h: H }, [11.5, 54.8, -23.7, 1.6, D]],
+    notes: 'Moved about 3 km from a street in the old centre to the point named Cheongju Post Office in Overture Maps, beside the bus stops named after the tax office and the post office (OpenStreetMap, ODbL). An older listing still gives the central address, where the map now shows a branch office. Walls follow the mapped outline; the two solar roofs, the roof garden and the sports court on the rear part were compared with satellite imagery. Estimated: storeys, heights, fronts, entrance, canopies, colours and sign, no photo was found. The sign is plain lettering without the postal emblem.' });
+};
+
 for (const [id, f] of Object.entries(sites)) if (!only.length || only.includes(id)) await f();
