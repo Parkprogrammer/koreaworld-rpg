@@ -1561,7 +1561,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await brk();
     const bltM = new Uint8Array(n * n);
     // Reclaim coastal sea/tidal land under buildings (+25m) and non-bridge Juso roads (+30m) without erasing inland MVT lakes.
+    // Buildings just over the edge count too, or a quay ends in a 2.6 m step at the tile seam (Gyeongpo, Hyeopjae).
+    if (land && mvts.length && heights.some((h, q) => h < 2.6 && !inlandW[q])) for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++)
+      if (a < 0 || a > 1 || b < 0 || b > 1) sks.push(await readSlot(tx * 2 + a, tz * 2 + b, missing));
     for (const sk of sks) if (sk) for (const b of sk.blds) {
+      if (b.x1 < x0 - 30 || b.x0 > x1 + 30 || b.z1 < z0 - 30 || b.z0 > z1 + 30) continue;
       const i0 = Mx(0, Mf((b.x0 - 25 - x0) / cell)), i1 = Mn(n - 1, Mc((b.x1 + 25 - x0) / cell));
       const j0 = Mx(0, Mf((b.z0 - 25 - z0) / cell)), j1 = Mn(n - 1, Mc((b.z1 + 25 - z0) / cell));
       for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
