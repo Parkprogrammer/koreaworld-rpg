@@ -586,6 +586,7 @@ export function createCarjack(g) {
     panes?.hide();
     const m = ag.motion, [hl, hw, h] = agDims(ag), moto = specOf(ag.model)?.kind === 'moto';
     m[2] = 30; m[1] = 0;
+    const empty = !ag.parked && globalThis.__koopAfterCrash?.take(ag); // its driver is already standing outside (traffic-ext/after-crash.js)
     const j = { ag, own: !!ag.own, cx: m[4], cy: m[5], cz: m[6], yaw: m[9], fx: sin(m[9]), fz: cos(m[9]), hl, hw, h, moto, bus: ag.isBus, cop: ag.police, ph: 'approach', t: 0, swapped: false };
     const doorA = j.bus ? hl * 0.72 : moto ? 0 : hl * 0.08;
     // Stand behind the outer corner of the swinging door, then step up to the sill.
@@ -605,8 +606,8 @@ export function createCarjack(g) {
     j.path = pts; j.L = L; j.pace = j.own ? clamp(1.8 + L * .25, 2, 3.6) : 4.6; j.dur = clamp(L / j.pace * (j.own ? 1.1 : 1), 0.12, j.own ? 4 : 2.2); j.yaw0 = st.yaw;
     j.inside = atan2(j.cx - j.stance.x, j.cz - j.stance.z);
     // 세워 둔 차: 끌어낼 운전자가 없다. 문 앞에서 잠금을 따고(open을 길게) 바로 탄다.
-    j.parked = !!ag.parked; if (j.parked || j.own || ag.vacant) j.retreat = j.stance;
-    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = !!ag.vacant; if (!j.parked && !j.own && !j.empty) prepareDriver(j); coast = null; // empty: 접촉사고로 운전자가 내려 있는 차(traffic-ext/accident.js)
+    j.parked = !!ag.parked; j.out = empty || !!ag.vacant; // out: its driver got out after a crash (after-crash.js, traffic-ext/accident.js)
+    jack = j; prompt.style.display = 'none'; dropNpc(); j.empty = j.parked || j.own || j.out; if (j.empty) j.retreat = j.stance; else prepareDriver(j); coast = null;
     control.reach = 0; st.seat = control; velVec.set(0, 0, 0);
     if (C.ai && !j.own) C.ai = null;
   }
@@ -767,7 +768,7 @@ export function createCarjack(g) {
         const jig = j.parked && f < 0.7 ? sin(j.t * 18) * 0.25 : 0;
         poseAt(person, j.stance, ground(j.stance), j.inside, 0.12 * e); limbs(person, -1.2 * e + jig, -0.5 * e - jig, 0, 0);
         if (f >= 1) {
-          if (j.parked || j.own || j.empty) next('enter', j.moto ? 0.45 : 0.75);
+          if (j.empty) next('enter', j.moto ? 0.45 : 0.75);
           else { say(pick(j.cop ? COP : FLEE.slice(0, 3)), 1.6); next('reach', 0.3); }
         }
         break;
@@ -831,7 +832,7 @@ export function createCarjack(g) {
       else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, j.parked ? T.parkedTheft : T.theft);
       // 세워 둔 차: 빼앗긴 운전자는 없지만 도난 경보가 울리면 신고된다(확률 추정)
       else if (j.parked) { if (random() < 0.3) { toast(T.alarm); w.add(1, T.parkedTheft); } }
-      else if (j.empty || random() < 0.35) w.add(1, T.witness);
+      else if (j.out || random() < 0.35) w.add(1, T.witness);
     }
     setTimeout(() => {
       if (st.mode !== 'drive') return;
@@ -1800,7 +1801,7 @@ export function createCarjack(g) {
   }
   let scanT = 0, scanT2 = 0, near = null;
   // 거리 교통 생활(택시 승강장, 버스 승차, 배달 오토바이 가게 앞 정차): 같은 폴더의 번들 밖 모듈
-  let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic(); }).catch(() => {});
+  let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic({ THREE }); }).catch(() => {});
   return {
     f, board, shut: hideDoor, // 외장의 형상을 바꾸기 전에 문짝을 되돌린다(app-ext/fleet.js 찌그러짐). 다음 프레임에 다시 열린다
     get busy() { return !!(jack || exitA); }, fitRider, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },

@@ -73,28 +73,35 @@ export function createService(c) {
     job = { id: 'hit' + ++serial, ag, spawn: ag.spawnN, x: m[4], y: m[5], z: m[6], closing, them: d.lossThem || 0, me: d.lossMe || 0, fault: faultOf(d.mine, d.theirs),
       // 버스 기사는 승객을 두고, 이륜차 기사는 넘어진 차를 두고 오지 않는다: 자리에서 처리한다
       walks: !ag.isBus && G()?.fleet?.specs?.[ag.model]?.kind !== 'moto', state: 'wait', t: 0, stop: 0, dt: 0, met: false, over: false, person: null, car: null };
-    jobs.push(job); stats.crashes++; globalThis.__koopWitness?.show?.(job.id, { kind: 'crash', x: job.x, y: job.y, z: job.z }); readyDoors();
+    jobs.push(job); stats.crashes++; readyDoors();
     while (jobs.length > JOBS) end(jobs[0]);
     if (!W()?.level && clock - told > 20) { told = clock; toast?.(L(T.hit)); }
     return job;
   }
-  const heard = e => crash(e.detail);
+  // taken: 운전자가 내리는 일을 여기서 맡았다. 아니면(부서져 달릴 수 없는 차, 이미 내려 있는 운전자) after-crash.js가 맡는다
+  const heard = e => {
+    const d = e.detail, job = crash(d); if (!job) return;
+    const c = globalThis.__koopAfterCrash?.cases?.get(d.ag);
+    if (c?.b?.o.visible) job.walks = false; else if (job.person || drives(job)) { if (c) globalThis.__koopAfterCrash.take(d.ag); d.taken = true; hold(job); }
+  };
   globalThis.addEventListener?.('koop:crash', heard);
 
   // ---- 상태 ----
   const mine = job => job.ag.active && job.ag.spawnN === job.spawn && job.ag.respawn !== 3; // 치워졌거나 내가 빼앗은 차가 아니다
   const drives = job => mine(job) && (job.ag.condition ?? 100) >= DEAD;
   const side = (job, s, a) => { const m = job.ag.motion; return [m[4] + m[7] * a + m[8] * s, m[6] + m[8] * a - m[7] * s]; };
+  // after-crash.js는 이 차를 서 있는 사고 차로만 보고, 운전자는 여기서 내린다
+  function release(job) { if (job.ag.hz === job) job.ag.hz = null; if (!jobs.some(j => j !== job && j.ag === job.ag)) globalThis.__koopAfterCrash?.held?.delete(job.ag); }
   function hold(job) {
-    if (!drives(job)) { if (job.ag.hz === job) job.ag.hz = null; return; }
-    const { ag } = job, m = ag.motion; ag.hz = job; ag.sig = 3; // hz: 교차로 앞 방향지시등보다 비상등이 먼저다(src/traffic)
+    if (!drives(job)) { release(job); return; }
+    const { ag } = job, m = ag.motion; ag.hz = job; ag.sig = 3; globalThis.__koopAfterCrash?.held?.add(ag); // hz: 교차로 앞 방향지시등보다 비상등이 먼저다(src/traffic)
     if (!ag.skid) { m[1] = 0; m[2] = max(m[2], 3); } // 1.5초 아래로 남으면 떠날 차로 보고 왼쪽 깜빡이를 켠다(carjack/street-traffic.js)
   }
   function shut(job) { job.card?.remove(); job.card = null; }
   function closeCar(job) { job.car?.dispose(); job.car = null; if (job.ag.vacant === job) job.ag.vacant = null; }
   function end(job) {
     if (job.over) return;
-    job.over = true; if (job.ag.hz === job) job.ag.hz = null; shut(job); closeCar(job); job.person?.remove(); globalThis.__koopWitness?.drop?.(job.id); globalThis.__koopWitness?.hide?.(job.id);
+    job.over = true; release(job); shut(job); closeCar(job); job.person?.remove(); globalThis.__koopWitness?.drop?.(job.id);
     if (mine(job) && drives(job)) { job.ag.sig = 0; if (job.ag.motion[2] > .6) job.ag.motion[2] = .6; }
     const i = jobs.indexOf(job); if (i >= 0) jobs.splice(i, 1);
   }

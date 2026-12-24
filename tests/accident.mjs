@@ -101,4 +101,13 @@ function world({ won = 1e7, fault = [14, -8], closing = 6, kind = 'car', bus = f
   assert.equal(w.S.crash({ ...d, closing: 1 }), null); assert.equal(w.S.crash({ ...d, closing: 9, ag: { ...w.ag, police: true } }), null); assert.equal(w.S.crash({ ...d, closing: 9, ag: { ...w.ag, parked: true } }), null);
   const b = world({ roll: [0] }); b.ag.condition = 5; await b.go(9, () => !b.S.jobs.length); assert.equal(b.S.jobs.length, 0); await b.go(8, null, b.away(14)); assert.equal(b.stars.length, 0); assert.equal(b.cards.length, 0); b.clean();
 }
+// ---- 운전자는 한 번만 내린다: 여기서 맡은 차는 after-crash.js에 알리고, 부서져 달릴 수 없는 차와 이미 내려 있는 운전자는 그쪽에 맡긴다 ----
+{
+  const T = new EventTarget(); for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = T[k].bind(T);
+  const W = world(), held = new Set(), cases = new Map(), took = []; globalThis.__koopAfterCrash = { held, cases, take: a => took.push(a) };
+  const hear = () => { const e = new Event('koop:crash'); e.detail = { ag: W.ag, car: W.st.car, closing: 6, mine: 14, theirs: -8, lossMe: 5, lossThem: 5 }; globalThis.dispatchEvent(e); return !!e.detail.taken; };
+  assert.equal(hear(), true); assert.ok(held.has(W.ag)); W.S.dispose(); assert.equal(held.size, 0, 'given back');
+  const V = world(); V.ag.condition = 5; const e = new Event('koop:crash'); e.detail = { ag: V.ag, car: V.st.car, closing: 9, mine: 14, theirs: 0 }; globalThis.dispatchEvent(e); assert.ok(!e.detail.taken && V.S.jobs.length === 1, 'the wreck is left to the other file, the hit and run is not');
+  V.S.dispose(); globalThis.__koopAfterCrash = null; for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) delete globalThis[k];
+}
 console.log('[PASS] accident: fault and money, the driver gets out, insurance, cash, hit and run, coming back, struck player, bus, stolen car, knocked down');

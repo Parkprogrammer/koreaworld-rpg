@@ -19,7 +19,7 @@ export const carriesCane = c => !!c?.carry && !c.carry.w;
 // acts: createActor(). step() once a frame; afterwards `parked` lists what stands beside a seated person, [name, colour, x, z, yaw,
 // height] in metres from their feet, and `drawn` the DRAWN bits.
 export function createHabits(acts, { seed = 0, skirt = false } = {}) {
-  const kept = new Map(), free = { L: true, R: true }; let cue = 'none', nodAt = 0, laughed = false, bowed = false, nodded = false, sip = 9 + seed % 17;
+  const kept = new Map(), free = { L: true, R: true }; let cue = 'none', asked = null, nodAt = 0, laughed = false, bowed = false, nodded = false, sip = 9 + seed % 17;
   const pick = (want = 'R') => (free[want] ? want : free[want === 'R' ? 'L' : 'R'] ? (want === 'R' ? 'L' : 'R') : null);
   const habits = {
     parked: [], drawn: 0, free, get(key) { const a = kept.get(key); return a && !a.ending ? a : null; },
@@ -90,17 +90,31 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         }
         if (c.smk && !moving && !sitting) { const a = keep('smoke', 'smoke', 'L', { seconds: Infinity }); if (a) { if (c.smP != null) a.t = 3 + 1.6 * c.smP; else if (a.t > 11) a.t = 0; } }          // npc.js breathes out every 11 seconds
         if (c.snack > 0 && !moving) keep('snack', 'snack', 'R');
-        // telephones
-        const style = STYLES[(c.ws ?? 0) & 15]?.[0], grip = clip?.grip === 'L' || clip?.grip === 'R' ? clip.grip : 'R';
+        // A gesture somebody else asks for by name (npc/street-scenes.js): a.act = { name, hold, two, side, need, arg }. A new object
+        // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
+        const wish = c.act;
+        if (wish?.hold) keep('act', wish.name, wish.two ? 'both' : wish.side || 'R', { need: wish.need, arg: wish.arg });
+        else if (wish && wish !== asked) { const side = wish.side || pick() || 'R'; acts.start(wish.name, { key: 'act', side, need: wish.need, arg: wish.arg, t: 0 }); if (wish.two) free.L = free.R = false; else free[side] = false; }
+        asked = wish;
+        // telephones; put away while somebody plays a part in a scene
+        const style = c.st?.scene ? '' : STYLES[(c.ws ?? 0) & 15]?.[0], grip = clip?.grip === 'L' || clip?.grip === 'R' ? clip.grip : 'R';
         if (sitting) {
           if (s?.place || cup) { /* busy */ } else if (s) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
           if (c.xl && !skirt && c.st?.tableYaw == null) keep('legs', 'cross_leg', null, { side: c.xl === 2 ? 'R' : 'L', arg: { free: !(free.L && free.R) } });
-        } else if (c.sc?.act === 'film' && c.sc.still && !moving && free.L && free.R) keep('screen', 'photo', 'both', { seconds: Infinity });          // filming what happened (life/onlookers.js)
-        else if (style === 'call') keep('screen', 'call', grip);
+        } else if (c.re?.hot || c.re?.pose) { /* street-reacts.js has the hands */ } else if (style === 'call') keep('screen', 'call', grip);
         else if (style === 'screen') keep('screen', 'text', grip, { arg: { one: true } });
         // sun and rain without an umbrella
         if (moving && !sitting && style !== 'call' && style !== 'screen') { if (c.wet) keep('sky', 'rain_shield', 'R'); else if (c.vis) keep('sky', 'visor', 'R'); }
 
+        // something happened in the street (npc/street-reacts.js): what the hands are holding they go on holding
+        const does = c.re?.pose; if (does && !sitting && !moving) {
+          const one = !(free.L && free.R), side = one ? pick() : 'R', arg = { one: one && !!side, none: one && !side };
+          if (does === 'duck') keep('react', 'cover_head', one ? side : 'both', { side: side || 'R', arg });
+          else if (does === 'squat') keep('react', 'by_fallen', 'both');
+          else if (does === 'puff') keep('react', 'lean_knees', 'both');
+          else if (does === 'film' && side) keep('react', 'photo', one ? side : 'both', { side, arg, seconds: Infinity });
+          else if (does === 'call' && side) keep('react', 'call', side);
+        }
         // short ones, once each time npc.js asks
         if (c.wv > 0 && !acts.playing('wave')) once('wave');
         const greet = c.grT > 0 && !!c.grW; if (greet && !bowed) once('bow', 0, { weight: +c.npc?.age < 13 ? .35 : .6 }); bowed = greet;

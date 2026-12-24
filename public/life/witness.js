@@ -1,5 +1,5 @@
-// 사고를 본 사람: 무엇이 보이는가(불, 폭발, 쓰러진 사람)와 누가 신고하는가 (번들 밖 모듈)
-// 몸을 움직이는 일은 onlookers.js(npc.js의 시민)와 npc/ambient-crowd.js(먼 군중)가 맡고, 여기에는 장면과 신고 목록만 있다. THREE와 DOM을 쓰지 않는다.
+// 사고를 본 사람의 신고 (번들 밖 모듈)
+// 달아나고 구경하고 찍는 몸짓은 npc/street-reacts.js와 npc/ambient-events.js가 맡고, 전화할 사람은 callers.js가 고른다. 여기에는 신고 목록만 있다. THREE와 DOM을 쓰지 않는다.
 //
 // A citizen sees something and phones it in. Shared by the fire engine, the ambulance and the police.
 //   const c = witness.call({ id, kind, to, x, y, z, at, see, near, alone, done })
@@ -10,42 +10,23 @@
 //     done(called, c)   exactly once. called false: nobody saw it.  c.by = { key, name } or null (out of sight)
 //   c.state  'look' -> 'phone' (a citizen has the phone at the ear) -> 'done' | 'none'
 //   witness.drop(id)    call it off, done is not called any more
-//   witness.show(id, { kind, x, y, z, flee, ring, look, for })   people look at this for `for` seconds (default 60). hide(id)
-//     flee: closer than this they run (m).  ring: [from, to] where they stand to look (m).  look: seen from this far (m)
 const { hypot, max } = Math;
 /** 전화를 걸어 말을 마치기까지(초). 실제 신고 통화는 1분 안팎이다. 놀이를 위해 줄였다(추정) */
 export const TALK = 5;
 const HANDS = 14;           // 고른 사람이 이 안에 전화를 꺼내지 못하면(달아나는 중) 다른 사람을 찾는다(초)
 const KEEP = 90;            // 끝난 신고를 기억하는 시간(초)
-// 달아나는 거리, 서서 보는 거리, 보이는 거리(m). 불은 타는 것의 길이만큼 더 물러난다. 모두 추정이다
-export const KINDS = {
-  fire: { flee: 13, ring: [17, 34], look: 75 },
-  blast: { flee: 38, ring: [40, 60], look: 110 },
-  fallen: { flee: 0, ring: [3, 9], look: 26 },
-  crash: { flee: 0, ring: [6, 16], look: 40 },
-};
 
-export function createWitness({ casualties = () => globalThis.__koopCasualties, wear = () => globalThis.__koopWear, fires = () => globalThis.__game?.fires } = {}) {
-  const scenes = new Map(), calls = new Map();
-  let now = 0, serial = 0, blastN = null, look = 0, eyes = null, eyesAt = -9;
+export function createWitness({ casualties = () => globalThis.__koopCasualties, wear = () => globalThis.__koopWear, events = () => globalThis.__koopStreetEvents, fires = () => globalThis.__game?.fires } = {}) {
+  const calls = new Map();
+  let now = 0, serial = 0, look = 0, eyes = null, eyesAt = -9;
 
-  // ---- 장면 ----
-  function show(id, o) {
-    const k = KINDS[o.kind] || KINDS.crash, old = scenes.get(id), s = old || { id, n: ++serial, t: now };
-    return scenes.set(id, Object.assign(s, k, { until: now + (o.for ?? 60) }, o, { id })), s;
-  }
+  // ---- 보이는 것: 불과 쓰러진 사람을 거리의 사건 목록(npc/street-events.js)에 알린다. 폭발과 충돌은 일으킨 쪽이 알린다 ----
   function gather() {
-    const C = casualties();
-    if (C) {
-      const top = C.blasts.at(-1)?.n || 0;
-      if (blastN != null) for (const b of C.blasts) if (b.n > blastN) show('blast' + b.n, { kind: 'blast', x: b.x, y: b.y, z: b.z, for: 9 });
-      blastN = top;
-      for (const e of C.list) show('fallen' + e.id, { kind: 'fallen', x: e.x, y: e.y, z: e.z, key: e.key, for: 1 });
-    }
-    const burn = f => { if (f.strength > 0 && !f.aloft) { const w = (f.length || 4) / 2; show('fire' + f.id, { kind: 'fire', x: f.x, y: f.y, z: f.z, flee: 10 + w, ring: [14 + w, 31 + w], for: 1 }); } };
+    const S = events(); if (!S) return;
+    for (const e of casualties()?.list || []) S.post('hit', e.x, e.z, { y: e.y, power: .5 });
+    const burn = f => { if (f.strength > 0 && !f.aloft) S.post('fire', f.x, f.z, { y: f.y, who: f.id ?? null }); };
     for (const f of wear()?.fires?.() || []) burn(f);
     for (const f of fires() || []) burn(f);
-    for (const [id, s] of scenes) if (s.until < now) scenes.delete(id);
   }
 
   // ---- 신고 ----
@@ -82,8 +63,8 @@ export function createWitness({ casualties = () => globalThis.__koopCasualties, 
     }
   }
   return {
-    scenes, calls, call, drop, show, hide: id => scenes.delete(id), step, get now() { return now; },
-    /** onlookers.js가 매 프레임 알린다: fn(place, see, call) -> 그 자리를 볼 수 있는 사람 { key, name, ok(), ready(), phone(켬) } 또는 null */
+    calls, call, drop, step, get now() { return now; },
+    /** callers.js가 매 프레임 알린다: fn(place, see, call) -> 그 자리를 볼 수 있는 사람 { key, name, ok(), ready(), phone(켬) } 또는 null */
     watch(fn) { eyes = fn; eyesAt = now; },
   };
 }
