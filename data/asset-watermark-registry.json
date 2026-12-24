@@ -42095,8 +42095,8 @@
     {
       "path": "models/heroes/palace-kr-gate-changnyongmun.glb",
       "watermarkId": "models/heroes/palace-kr-gate-changnyongmun.glb",
-      "sha256": "6ce603a03d5e8f2ad657a3ff313ffdf2031e4dd5596ff7f026d3668d39c7ddc4",
-      "bytes": 929872,
+      "sha256": "4b9023dc3d2da8be9293274cbfd0b3777da236d7666f4c89c4b3107d1a637ec6",
+      "bytes": 929588,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -42124,8 +42124,8 @@
     {
       "path": "models/heroes/palace-kr-gate-hwaseomun.glb",
       "watermarkId": "models/heroes/palace-kr-gate-hwaseomun.glb",
-      "sha256": "3bb44b9c3292348d6c31fe3021829f1e46f42a02a78134076ced2515472f141f",
-      "bytes": 886996,
+      "sha256": "2bbcfb8fa960e24c739d0730643c33ae730ccca577824f80ab5a748068b36a45",
+      "bytes": 887296,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -42153,8 +42153,8 @@
     {
       "path": "models/heroes/palace-kr-gate-janganmun.glb",
       "watermarkId": "models/heroes/palace-kr-gate-janganmun.glb",
-      "sha256": "9102f0de5afad71a50b83bb836317b7cfeb9b078591a41ec6af791d32270e24d",
-      "bytes": 1477888,
+      "sha256": "db0abcd9f796bb5a78476ba3cfa487da39a0697c94d17f78ac1f05835afb906b",
+      "bytes": 1476980,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -42182,8 +42182,8 @@
     {
       "path": "models/heroes/palace-kr-gate-paldalmun.glb",
       "watermarkId": "models/heroes/palace-kr-gate-paldalmun.glb",
-      "sha256": "0e495ae71cefbef9d8f6888d0441527a73bb6227c8f3f45c2cc658c830a42c67",
-      "bytes": 1525176,
+      "sha256": "bcfec7cf9ea74e591f20340a03e400bf4609f1b7f24e7d74d18a392fb868cdc1",
+      "bytes": 1525356,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

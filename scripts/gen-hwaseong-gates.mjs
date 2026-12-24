@@ -39,7 +39,7 @@ function finish(doc,a,F,north){
     const tone=atlas.data[4*((((j%224)-64)*(band?8:4)&255)*256+2*i)];
     const light=.73+.17*Math.cos(i*Math.PI/128)**4-.23*(j%224)/224;
     const v=band===2?255*(i/127)**.455:Math.round(tone/12)*12*light*(band?.74:1);
-    const tint=band===2&&j>478?[1,.67,.36]:north?[.67,.87,1]:[1,.88,.68];
+    const tint=band===2&&j>478?[1,.67,.36]:north?[1,.9,.74]:[1,.88,.68];
     ramp.data.set([...tint.map(c=>Math.round(c*v)),255],4*(128*j+i));
   }
   mat.getEmissiveTexture().setImage(PNG.sync.write(ramp));
