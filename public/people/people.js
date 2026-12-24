@@ -93,7 +93,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     const worn = [], lapped = pieces.find(p => p.skirt && p.layer < 2 && Object.keys(p.poses || {}).length)?.poses;
     for (const [i, p] of pieces.entries()) {
       await rest(); const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
-      if (isSkirt(p)) { const coats = pieces.filter(o => o.legs && o.skirt && o.layer > p.layer); if (coats.length) { const hips = list.find(b => b.name === 'Hips').bindP; underCoat(q, coats.map(o => ({ at: follow(o, moved), joints: o.a.joints })), ARMS(body), [hips[0], hips[2]], deep, body.a.joints); } } // a wide skirt stays inside a long coat
+      if (isSkirt(p)) { const coats = pieces.filter(o => o.legs && o.skirt && o.layer > p.layer); if (coats.length) { const hips = list.find(b => b.name === 'Hips').bindP; underCoat(q, coats.map(o => ({ at: follow(o, moved), joints: o.a.joints, t: o.a.lod0 })), ARMS(body), [hips[0], hips[2]], deep, body.a.joints); } } // a wide skirt stays inside a long coat
       cuffs(q, q.joints ||= p.a.joints.slice(), q.weights ||= p.a.weights.slice(), list);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); await rest(); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
       g.setIndex(Array.from(tuckedIn(bareCloth(p.a.lod0, p, covers(p, pieces)), p, pieces, body)));
