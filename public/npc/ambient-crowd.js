@@ -23,8 +23,7 @@
 
 import { crossingPace } from './crosswalk.js';
 import { kerbDelay, crossLook } from './walk-style.js';
-import { uploadInstances, uploadTransforms } from './instance-uploads.js';
-import { drawKinds, lightBodies, pullInstances, READ_AMB } from './kind-draw.js';
+import { uploadTransforms } from './instance-uploads.js';
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
 const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
 // Most steps change heading by only a few degrees. Wrap only turns across ±π.
@@ -46,8 +45,7 @@ export const AMB = {
   rOut: 200,       // simulated and drawn up to here
   seen: 110,       // within this distance nobody appears or vanishes in view
   turn: 25,        // nor within this distance of it at all, in view or not (estimated)
-  lowN: 90,        // phones and low spec machines: at most this many, three body types (three draw calls), no outer ring
-  lowPeople: 160,  // the same with the realistic people, who are of every kind and share the draws of the near ones
+  lowPeople: 160,  // phones and low spec machines: at most this many
   lowTail: 240,    // and this many in the outer ring
   tIn: 130,        // the light outer ring (tail) lives past here; the full walkers fill the streets inside it
   tHand: 122,      // a tail walker coming nearer than this becomes a full walker (same look, place and pace)
@@ -1222,80 +1220,25 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   };
 }
 
-// Rendering: the citizen merged geometry split by archetype (drawRange on shared buffers, so no copy), one InstancedMesh per
-// archetype, the citizen material with a screen door fade. Per instance culling against the camera frustum.
-import { pickStyle, styPose, crowdPerson, strideOf, paceOf, switchOk } from './walk-style.js';
+// Drawing: people/walkers.js gives every walker a body, clothes and a recorded walk. Nobody is drawn, and nobody walks, before its
+// files are there. Only the canopy of an umbrella can come from here.
+import { pickStyle, crowdPerson, paceOf, switchOk } from './walk-style.js';
 
 export function createAmbientCrowd(o) {
-  const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
+  const { THREE, scene, archs, look, low, umb } = o;
   const N = low ? 0 : (o.max || 360), TN = N ? o.tail || 0 : 0;
   const sim = createAmbientSim(N, ambRand(o.seed ?? 0x5eed), TN);
   // tail looks (the light outer ring): picked once, handed over with the walker both ways
   const tlooks = new Array(TN).fill(null), tpers = new Array(TN).fill(null), tsty = new Uint8Array(TN);
-  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
+  const looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styT = new Float32Array(N);
   let styClock = 0, umbOn = false, umbT = -1e9, umbS = 0;
-  // archetype index ranges in the merged index
-  const kd = G.attributes.aKd.array, idx = G.index?.array;
-  const ranges = [];
-  if (!idx) {
-    let k0 = kd[0], st0 = 0;
-    for (let t = 1; t <= kd.length; t++) if (t === kd.length || kd[t] !== k0) { ranges[k0] = [st0, t - st0]; if (t < kd.length) { k0 = kd[t]; st0 = t; } }
-  } else {
-    let k0 = kd[idx[0]], st0 = 0;
-    for (let t = 3; t <= idx.length; t += 3) if (t === idx.length || kd[idx[t]] !== k0) { ranges[k0] = [st0, t - st0]; if (t < idx.length) { k0 = kd[idx[t]]; st0 = t; } }
-  }
-  // With the realistic people (npc.js: people) everybody is drawn by people/walkers.js. The figures below are then built only
-  // when its files do not load.
-  let W = null, waiting = !!(N && o.people), closed = false, failed = false;
-  const uRows = o.kinds ? { value: null } : null, amat = mat.clone();
-  amat.onBeforeCompile = sh => {
-    mat.onBeforeCompile(sh);
-    o.fabric?.(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifndef KIND_PULL\nattribute float aAmb;\n#endif\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, `void main(){\n${o.kinds ? READ_AMB : ''}vAmb=aAmb;`);
-    if (uRows) sh.uniforms.tKindRow = uRows; // the near citizens have rows of their own
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){if(vAmb<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAmb)discard;');
-  };
-  amat.customProgramCacheKey = () => o.fabric ? 'koop-amb-kp' : 'koop-amb';
-  amat.userData = mat.userData;
-  const cap = N + TN;
-  let all = null; // one draw for every body type (kind-draw.js). o.kinds is missing where the shader has no rows (WebGPU)
-  const figures = () => {
-    archs.forEach(figure);
-    const own = meshes.filter(Boolean).map(M => M.m); if (!uRows || !own.length) return;
-    const depth = new o.kinds.MeshDepthMaterial(); depth.onBeforeCompile = sh => pullInstances(sh, uRows); depth.customProgramCacheKey = () => 'koop-amb-depth';
-    scene.add(all = drawKinds({ THREE, DataTexture: o.kinds.DataTexture, meshes: own, uRows, depth, light: lightBodies(THREE, G) }));
-  };
-  const figure = (a, k) => {
-    const r = ranges[k]; if (!r) return;
-    const g = new THREE.BufferGeometry();
-    for (const n in G.attributes) g.setAttribute(n, G.attributes[n]);
-    g.setIndex(G.index); g.setDrawRange(r[0], r[1]);
-    const m = new THREE.InstancedMesh(g, amat, cap);
-    const IA = m.instanceMatrix.constructor;
-    const an = new IA(new Float32Array(cap * 3), 3), fa = new IA(new Float32Array(cap * 4), 4), am = new IA(new Float32Array(cap), 1);
-    for (const b of [an, fa, am]) b.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute(animName, an); g.setAttribute('aFade', fa); g.setAttribute('aAmb', am);
-    let la = null; if (G.attributes.aCls) { la = new IA(new Float32Array(cap * 3), 3); la.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aLk', la); }
-    m.setColorAt(0, new THREE.Color(1, 1, 1));
-    // shadows like the near tier (bind pose depth, no bone pass); the near citizens cast, so a far walker beside them must too
-    Object.assign(m, { count: 0, visible: false, castShadow: true, receiveShadow: true, frustumCulled: false, name: 'ambient-crowd' });
-    scene.add(m);
-    const batch = { m, an, am, la, fa, k: 0, h: a.h || 1.68, id: a.id, grip: 0, gripEnd: 0 };
-    // A camera turn can drop a pending draw. Keep the old hands in the
-    // dirty range until the renderer has actually consumed their reset.
-    fa.onUpload(() => { batch.gripEnd = batch.grip; });
-    meshes[k] = batch;
-  };
-  const kinds = archs.map((a, k) => ranges[k] ? { id: a.id, h: a.heightM || a.h || 1.68 } : null);
-  if (N && !waiting) figures();
-  const usable = kinds.map((m, k) => m ? k : -1).filter(k => k >= 0);
-  // low spec: an office worker, a young adult and a senior (one draw call each), so a phone gets a street crowd within its budget
-  const lowUse = [/office/, /youth/, /senior/].map(r => usable.find(k => r.test(kinds[k].id))).filter(k => k != null);
-  let lowOn = false; const lowCap = () => W ? AMB.lowPeople : AMB.lowN;
-  // Umbrellas in the rain: the near tier's canopy (npc-places k.umbrellaMesh), one InstancedMesh, held in the same baked grip
-  // as the near citizens (aFade.w: hand position packed for the arm reach in gait.js blendPoses). Sway from k.umbrellaStride.
+  let W = null, waiting = N > 0, closed = false; // W: people/walkers.js
+  const kinds = archs.map(a => ({ id: a.id })), usable = kinds.map((_, k) => k);
+  let lowOn = false;
+  // Umbrellas in the rain: the near tier's canopy (npc-places k.umbrellaMesh), one InstancedMesh, for the moment until
+  // people/walkers.js has the shape of its own.
   let U = null;
-  if (N && umb?.mesh && mat.userData?.grip) {
+  if (N && umb?.mesh) {
     const { p, c, i } = umb.mesh, g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(c.flatMap(v => [v / 100, v / 100, v / 100]), 3));
@@ -1306,14 +1249,13 @@ export function createAmbientCrowd(o) {
     scene.add(m);
     U = { m, n: 0, cl: [], hex: [] };
   }
-  const byte = v => min(255, max(0, round(v)));
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0, spentT = 0, capN = N, tcap = TN >> 1, wv = 16, lastW = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
-  const lookOf = (M, sd, k) => W ? W.person(k, sd, M.id) : look(M.id, sd, M.h);
-  const whoOf = (M, sd, L) => { const p = crowdPerson(M.id, sd); if (W) { p.age = L.m.age; p.male = !L.m.female; p.cane = p.carry = false; } return p; }; // sticks and bags are not drawn on them yet
+  const lookOf = (M, sd, k) => W.person(k, sd, M.id);
+  const whoOf = (M, sd, L) => { const p = crowdPerson(M.id, sd); p.age = L.m.age; p.male = !L.m.female; p.cane = p.carry = false; return p; }; // sticks and bags are not drawn on them yet
   const lookAs = (i, sd, old, adult) => {
-    const U2 = lowOn && !W && lowUse.length ? lowUse : usable, k = o.pick ? o.pick(sd, old, U2, sim.x[i], sim.z[i], adult) : U2[sd % U2.length];
+    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i], adult) : usable[sd % usable.length];
     const M = kinds[k]; looks[i] = lookOf(M, sd, k); pers[i] = whoOf(M, sd, looks[i]); styT[i] = 0;
     kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
     return k;
@@ -1325,9 +1267,9 @@ export function createAmbientCrowd(o) {
   };
   const tctx = { tempC: undefined, hour: 12, rain: false, t: 0, umbrella: false };
   const E0 = { tlook: tLookAs, tkid: b => /child/.test(kinds[sim.tail.tarch[b]]?.id || ''),
-    adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = styP[i] = tsty[b]; styB[i] = 0; styT[i] = styClock + 1 + (i & 7) * .1; },
+    adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = tsty[b]; styT[i] = styClock + 1 + (i & 7) * .1; },
     toTail: (b, i) => { tlooks[b] = looks[i]; tpers[b] = pers[i]; tsty[b] = sty[i]; },
-    look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(kinds[sim.arch[i]]?.id || ''), phase: (p, dist, k, i, b) => W ? stepOf(p, dist, i, b) : phase(p, i == null ? dist : dist / strideOf(sty[i]), kinds[k]?.id), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
+    look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(kinds[sim.arch[i]]?.id || ''), phase: (p, dist, k, i, b) => stepOf(p, dist, i, b), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
   const stepOf = (p, dist, i, b) => { const w = i != null ? looks[i] : b != null ? tlooks[b] : null; return w ? W.phase(w, p, dist, i != null ? sty[i] : tsty[b]) : p; };
   // caught by the rain: in the first minute and a half, people with no umbrella yet (still getting it out, or none at all) walk faster
   const caught = i => { const sd = sim.seed[i], a = styClock - umbT; return a < 2 + ((sd >>> 17) % 64) * .9 || (sd >>> 5) % 100 >= umbS * 100; }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
@@ -1335,83 +1277,26 @@ export function createAmbientCrowd(o) {
   let pass = false; // in a passing car: people ahead come closer while they fade, so nobody starts to leave in view
   // close behind the camera counts as seen: a turn of the head is quicker than the fade
   const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd < AMB.turn) return true; if (dd > (pass ? AMB.tIn : AMB.seen)) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
-  // umbrella in the hand: to the side and forward, over the couple when shared (sh, toward sgn); returns the packed grip
-  function umbPut(X, Y, Z, YW, PH, hs, w, L, M, sd, sh, sgn) {
-    let gw = 0;
-    const hM = M.h * hs, reach = max(.67, min(1, hM * (L.wf || 1) / 1.73)), S = umb.stride, b = S?.[(PH * 48 | 0) % 48] || S?.[0] || [0, .38, 0];
-    const side = sgn * .21 * reach + b[0], fwd = .34 * reach + b[2] + max(0, hM - 1.68) * .3, cy = cos(YW), sy = sin(YW);
-    const gx = X + cy * side + sy * fwd, gz = Z - sy * side + cy * fwd, gy = Y + hM + .77 + (b[1] - .38);
-    // hand in the instance's local frame (crowdGrip in npc-places.js, walking clip so no pose tilt)
-    const lx = (cy * (gx - X) - sy * (gz - Z)) / w, ly = (gy - .77 - Y) / hs, lz = (sy * (gx - X) + cy * (gz - Z)) / w;
-    gw = (lx >= 0 ? 1 : -1) * (byte(lx * 160 + 96) * 65536 + byte(ly * 128) * 256 + byte(lz * 160 + 96));
-    // People lean the shaft back toward the head so the crown sits over it (canopy a little forward into the rain, or
-    // between the two when shared). The hand keeps the handle (.77 m below the crown): turn the canopy about the handle.
-    const cl = sh ? sgn * .25 : sgn * .05, cf = .1 + max(0, hM - 1.68) * .2, hx = gx, hy = gy - .77, hz = gz;
-    let ux = X + cy * cl + sy * cf - hx, uz = Z - sy * cl + cy * cf - hz;
-    const hl = hypot(ux, uz), lim = .77 * .42; if (hl > lim) { ux *= lim / hl; uz *= lim / hl; } // at most about 25 degrees
-    const uy = sqrt(.5929 - ux * ux - uz * uz) / .77; ux /= .77; uz /= .77;
-    // local x: the walker's right made square to the leaned shaft, z = x cross up
-    const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); rx /= rn; ry /= rn; rz /= rn;
-    lay(hx, hy, hz, ux, uy, uz, rx, ry, rz, sd);
-    return gw;
-  }
   // a canopy leaning along u from the hand at h; cy, sy: which way its owner faces
   function putCanopy(hx, hy, hz, ux, uy, uz, cy, sy, sd) { ux /= .77; uz /= .77; const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); lay(hx, hy, hz, ux, uy, uz, rx / rn, ry / rn, rz / rn, sd); }
   function lay(hx, hy, hz, ux, uy, uz, rx, ry, rz, sd) {
-    if (W) { // the umbrella people close by carry, with fewer triangles; for a frame or two the old one until its shape is there
-      const n = (sd >>> 11) % (umb.colors?.length || 1), e = pm.elements; e[0] = rx; e[1] = ry; e[2] = rz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = ry * uz - rz * uy; e[9] = rz * ux - rx * uz; e[10] = rx * uy - ry * ux; e[12] = hx; e[13] = hy; e[14] = hz; e[3] = e[7] = e[11] = 0; e[15] = 1;
-      if (W.thing('umbrella', pm, U.hex[n] ||= '#' + (umb.colors?.[n] ?? 0x1f2937).toString(16).padStart(6, '0'))) return;
-    }
+    // the umbrella people close by carry, with fewer triangles; for a frame or two the plain canopy until its shape is there
+    const ci = (sd >>> 11) % (umb.colors?.length || 1), e = pm.elements; e[0] = rx; e[1] = ry; e[2] = rz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = ry * uz - rz * uy; e[9] = rz * ux - rx * uz; e[10] = rx * uy - ry * ux; e[12] = hx; e[13] = hy; e[14] = hz; e[3] = e[7] = e[11] = 0; e[15] = 1;
+    if (W.thing('umbrella', pm, U.hex[ci] ||= '#' + (umb.colors?.[ci] ?? 0x1f2937).toString(16).padStart(6, '0'))) return;
     const u = U.n++, ue = U.m.instanceMatrix.array, uq = u * 16;
     ue[uq] = rx; ue[uq + 1] = ry; ue[uq + 2] = rz; ue[uq + 3] = 0; ue[uq + 4] = ux; ue[uq + 5] = uy; ue[uq + 6] = uz; ue[uq + 7] = 0;
     ue[uq + 8] = ry * uz - rz * uy; ue[uq + 9] = rz * ux - rx * uz; ue[uq + 10] = rx * uy - ry * ux; ue[uq + 11] = 0;
     ue[uq + 12] = hx + .77 * ux; ue[uq + 13] = hy + .77 * uy; ue[uq + 14] = hz + .77 * uz; ue[uq + 15] = 1;
     // canopy colour converted to linear once per colour (setHex runs the sRGB curve on every call)
-    const ci = (sd >>> 11) % (umb.colors?.length || 1), uc = U.cl[ci] || (U.cl[ci] = (col.setHex(umb.colors?.[ci] ?? 0x1f2937), [col.r, col.g, col.b]));
+    const uc = U.cl[ci] || (U.cl[ci] = (col.setHex(umb.colors?.[ci] ?? 0x1f2937), [col.r, col.g, col.b]));
     const ua = U.m.instanceColor; if (ua) ua.array.set(uc, u * 3); else U.m.setColorAt(u, col.setRGB(uc[0], uc[1], uc[2]));
   }
-  // Outer walkers move at a fixed speed and heading until the next path
-  // segment. Cache these values per slot, including turns and handovers.
-  const tailPose = Array.from({ length: 16 }, (_, style) => .38 * styPose(0, style, style, 0));
-  const lastPiece = new Uint32Array(TN), tailSpeed = new Float64Array(TN);
-  const tailCos = new Float64Array(TN), tailSin = new Float64Array(TN);
-  function drawTail(share, umbAge, solid) {
-    // the tail: placed by the sim (straight pieces), drawn after the full walkers in the same meshes (no extra draw calls)
-    const T = sim.tail, tk = T.clk, { tc: Tc, tfade: Tf, tarch: Ta, tEnd: Te, tt0: T0, tAx: Ax, tAy: Ay, tAz: Az, tVx: Vx, tVy: Vy, tVz: Vz } = T; let tvis = 0;
-    if (TN) for (let b = 0; b < TN; b++) {
-      if (Tf[b] <= .02 || !Tc[b]) continue;
-      const L = tlooks[b], M = meshes[Ta[b]]; if (!L || !M) continue;
-      const te = min(tk, Te[b]) - T0[b], X = Ax[b] + Vx[b] * te, Y = Ay[b] + Vy[b] * te, Z = Az[b] + Vz[b] * te;
-      sp.center.set(X, Y + .9, Z); if (!fr.intersectsSphere(sp)) continue;
-      const yw = T.tyaw[b];
-      if (lastPiece[b] !== T.tpid[b]) {
-        lastPiece[b] = T.tpid[b];
-        tailSpeed[b] = hypot(Vx[b], Vz[b]);
-        tailCos[b] = cos(yw); tailSin[b] = sin(yw);
-      }
-      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = tailCos[b] * w, s = tailSin[b] * w, e = M.m.instanceMatrix.array, q = k * 16;
-      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
-      e[q + 12] = X; e[q + 13] = Y; e[q + 14] = Z; e[q + 15] = 1;
-      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
-      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
-      const ph = E0.phase(T.tph[b], tailSpeed[b] * te, T.tarch[b]), sd = T.tseed[b];
-      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = ((Vx[b] !== 0 || Vz[b] !== 0) && tk < Te[b] ? 1 : 0) + tailPose[tsty[b] & 15]; M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
-      M.am.array[k] = T.tfade[b] * solid;
-      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
-      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100;
-      const gw = holder && T.tfade[b] > .5 ? umbPut(X, Y, Z, yw, ph, hs, w, L, M, sd, false, sd & 1 ? 1 : -1) : 0;
-      M.fa.array[k * 4 + 3] = gw; if (gw) M.grip = k + 1;
-      tvis++;
-    }
-    return tvis;
-  }
-  // ---- the same crowd as realistic people
   function openPeople() {
     waiting = false;
-    import('../people/walkers.js').then(m => m.createWalkers({ archs: kinds.map((k, i) => k || { id: 'none' + i }),
+    (o.load || (() => import('../people/walkers.js')))().then(m => m.createWalkers({ archs: kinds,
       dress: o.dress, look: (id, sd, garment) => look(id, sd, 1.68, garment) }))
       .then(w => { if (closed) w.dispose(); else { W = w; sim.clear(); } })
-      .catch(e => { if (closed) return; o.trouble?.('walkers', e); if (!o.trouble || o.lost()) { figures(); failed = true; sim.clear(); } else waiting = true; });
+      .catch(e => { if (closed) return; o.trouble?.('walkers', e); waiting = true; });
   }
   // The umbrella over a walker, its handle in the hand at H: upright, leaning back so that the crown is over the head.
   function canopy(H, X, Z, YW, sd, sh, sgn) {
@@ -1430,7 +1315,7 @@ export function createAmbientCrowd(o) {
     for (let i = 0; i < N; i++) {
       const L = looks[i]; if (!ch[i] || fade[i] <= .02 || !L) continue; const sd = seed[i], m2 = mate[i], pair = m2 >= 0 && mate[m2] === i, fol = pair && m2 < i, held = !!U && fade[i] * solid > .5 && open(sd) && !(fol && sim.shareUmb(m2)), fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; tctx.umbrella = held; tctx.wait = st[i] === 2; styN[i] = pickStyle(pers[i], tctx); }
-      if (styN[i] !== sty[i] && (fresh || gait[i] !== 1 || abs(ph[i] % .5 - .25) < .06)) sty[i] = styN[i]; // in the middle of a step, where most walks look alike
+      if (styN[i] !== sty[i] && (fresh || switchOk(ph[i], gait[i] === 1))) sty[i] = styN[i]; // in the middle of a step, where most walks look alike
       sp.center.set(x[i], y[i] + .9, z[i]); const f = sim.falls.size && sim.falls.get(i);
       HOW.waiting = st[i] === 2; HOW.held = held && gait[i] !== -3; HOW.tipsy = !!tp[i]; HOW.turn = abs(hd[i]) > .01 ? hd[i] : 0; HOW.seen = fr.intersectsSphere(sp); HOW.fall = f ? f.angle : 0; if (HOW.plain && !HOW.seen) continue;
       const H = W.add(L, x[i], y[i], z[i], yaw[i], ph[i], gait[i], sty[i], fade[i] * solid, HOW);
@@ -1442,21 +1327,27 @@ export function createAmbientCrowd(o) {
       sp.center.set(X, Y + .9, Z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen) continue; HOW.held = !!U && T.tfade[b] * solid > .5 && open(sd);
       const H = W.add(L, X, Y, Z, T.tyaw[b], v > 0 ? stepOf(T.tph[b], v * te, null, b) : T.tph[b], v > 0 && tk < T.tEnd[b] ? 1 : 0, tsty[b], T.tfade[b] * solid, HOW); if (H && HOW.seen) canopy(H, X, Z, T.tyaw[b], sd, false, -1);
     }
+    // people another module moves (the skaters of props-ext/plaza-rink.js): scene.userData.moved() gives [{ arch, seed, x, y, z, yaw, ph, sty }]
+    const moved = scene.userData?.moved?.(); HOW.held = false;
+    if (moved) for (const q of moved) {
+      sp.center.set(q.x, q.y + .9, q.z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen) continue; if (q.by !== W) { q.by = W; q.who = W.person(usable[q.arch % usable.length], q.seed, kinds[q.arch % usable.length].id); }
+      W.add(q.who, q.x, q.y, q.z, q.yaw, q.ph, 1, q.sty, solid, HOW);
+    }
     W.end(); visible = W.stats().seen; if (U) { U.m.count = U.n; U.m.visible = U.n > 0; if (U.n) uploadTransforms(U.m, U.n); }
   }
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
     if (waiting && !o.away?.()) openPeople();
-    if (!E.nets?.length || o.people && !W && !failed) return hide(); // nobody rather than the figures of before while the files load
+    if (!E.nets?.length || !W) return hide();
     obFrame++;
     const t0 = performance.now();
     // the tail costs little CPU to walk but its bodies are full meshes to draw: held by the frame interval (a GPU bound machine
     // draws fewer) and by the far crowd's own time (under about .8 ms with the full walkers)
     { const now = performance.now(); if (lastW) { const iv = now - lastW; if (iv < 250) wv = wv * .97 + iv * .03; } lastW = now;
       const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : wv > 24 || ms > .85 ? max(0, tcap - 3) : wv < 19 && ms < .75 ? min(TN, tcap + 1) : tcap; E.tcap = tcap; }
-    // low spec on or off: start again with the other set of body types
+    // low spec on or off: start again with the other number of people
     if (!!E.low !== lowOn) { lowOn = !!E.low; sim.clear(); }
-    if (lowOn) { E.tcap = tcap = W ? min(tcap, AMB.lowTail) : 0; E.capN = min(capN, lowCap()); }
+    if (lowOn) { E.tcap = tcap = min(tcap, AMB.lowTail); E.capN = min(capN, AMB.lowPeople); }
     E.tlook = E0.tlook; E.tkid = E0.tkid; E.adopt = E0.adopt; E.toTail = E0.toTail;
     E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
@@ -1472,91 +1363,17 @@ export function createAmbientCrowd(o) {
     sim.frame(dt, E);
     syncHail();
     styClock += dt;
-    for (const M of meshes) if (M) M.k = M.grip = 0;
-    if (W) { drawPeople(dt, E, camera); return spent(t0, E); }
-    const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
-    // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
-    const wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
-    if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
-    const share = umbOn ? wet : umbS, umbAge = styClock - umbT;
-    visible = 0;
-    for (let i = 0; i < N; i++) {
-      if (!ch[i] || fade[i] <= 0) continue;
-      sp.center.set(x[i], y[i] + .9, z[i]); if (!fr.intersectsSphere(sp)) continue;
-      const dx = x[i] - E.px, dz = z[i] - E.pz;
-      const f = dx * dx + dz * dz >= (rIn + band) ** 2 ? fade[i] : fade[i] * (hypot(dx, dz) - rIn) / band;
-      if (f <= .02) continue;
-      const L = looks[i], M = meshes[arch[i]]; if (!L || !M) continue;
-      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
-      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
-      e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
-      const fall = sim.falls.size && sim.falls.get(i);
-      if (fall) {
-        const u = sin(fall.angle), v = cos(fall.angle);
-        e[q+4] = hs*u*s/w; e[q+5] = hs*v; e[q+6] = hs*u*c/w;
-        e[q+8] = s*v; e[q+9] = -w*u; e[q+10] = c*v;
-        e[q+13] += .23*u;
-      }
-      // the look's colour converted once (setHex runs the sRGB to linear curve on every call)
-      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
-      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
-      // aAnim.x: walk phase + head turn code (npc-geo.js look: 1 + (angle + 1.2) * 100), aAnim.y: clip, aAnim.z: archetype + mood
-      const h = hd[i];
-      M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
-      // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
-      const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
-      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
-      const fresh = styT[i] === 0;
-      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; tctx.umbrella = holder; styN[i] = pickStyle(pers[i], tctx); }
-      // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
-      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
-      if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
-      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
-      M.am.array[k] = f * (E.show ?? 1);
-      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
-      // umbrella in the hand: to the side and forward, over the couple when shared
-      let gw = 0;
-      if (holder && f > .5) {
-        {
-          // over the couple when shared: toward the companion's side
-          const sh = pair && !fol && sim.shareUmb(i), sgn = sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : sd & 1 ? 1 : -1;
-          gw = umbPut(x[i], y[i], z[i], yaw[i], ph[i], hs, w, L, M, sd, sh, sgn);
-        }
-      }
-      M.fa.array[k * 4 + 3] = gw; if (gw) M.grip = k + 1;
-      visible++;
-    }
-    const tvis = drawTail(share, umbAge, E.show ?? 1);
-    visible += tvis; sim.stats.tailSeen = tvis;
-    for (const M of meshes) if (M) {
-      const m = M.m; m.count = M.k; m.visible = M.k > 0;
-      if (!m.visible) continue;
-      // upload only the drawn instances (bufferSubData of k items, not the whole capacity of every archetype each frame)
-      uploadTransforms(m, M.k);
-      uploadInstances(M.an, M.k);
-      uploadInstances(M.am, M.k);
-      if (M.la) uploadInstances(M.la, M.k);
-      // Clear slots that left the view with an umbrella. A dry walker may
-      // take their place without triggering another grip upload.
-      M.gripEnd = max(M.gripEnd, M.grip);
-      if (M.gripEnd) {
-        if (M.k < M.gripEnd) M.fa.array.fill(0, M.k * 4, M.gripEnd * 4);
-        uploadInstances(M.fa, M.gripEnd);
-      }
-    }
-    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) uploadTransforms(m, U.n); }
-    spent(t0, E);
+    drawPeople(dt, E, camera); spent(t0, E);
   }
   function spent(t0, E) {
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
     // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
-    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, lowCap()) : capN;
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, AMB.lowPeople) : capN;
   }
   function hide() {
     W?.hide();
-    for (const M of meshes) if (M) M.m.visible = false;
     if (U) { U.m.visible = false; U.n = 0; }
-    visible = sim.stats.tailSeen = 0;
+    visible = 0;
     obs.length = obList.length = sim.ob.length = 0;
     for (const [i, h] of hp) {
       if (h.ab) sim.board(i);
@@ -1564,7 +1381,7 @@ export function createAmbientCrowd(o) {
     }
     hp.clear();
   }
-  function dispose() { closed = true; hide(); W?.dispose(); if (all) { scene.remove(all); all._matricesTexture.dispose(); all.customDepthMaterial.dispose(); all = null; } for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
+  function dispose() { closed = true; hide(); W?.dispose(); if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } sim.clear(); }
   // objects for the traffic obstacle grid (people on the carriageway)
   // Traffic stores the previous position on the object. A list index can
   // switch to a different pedestrian hundreds of metres away in one tick.
@@ -1586,7 +1403,7 @@ export function createAmbientCrowd(o) {
   return {
     sim, frame, hide, dispose, get people() { return W; },
     // everybody was put away (people/switch.js): the walkers go too, and are made again as soon as they may
-    reopen() { if (o.people && N && !closed && !failed) { hide(); W?.dispose(); W = null; waiting = true; } },
+    reopen() { if (N && !closed) { hide(); sim.clear(); W?.dispose(); W = null; waiting = true; } },
     // Some northern plazas supply their own paths without a road tile.
     prepareNets(nets, north, x, z) {
       north?.addPromenades?.(nets, x, z);

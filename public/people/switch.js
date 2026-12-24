@@ -1,12 +1,12 @@
-// Which people the game draws. This line is the whole switch: true draws the realistic people (public/people), false the earlier
-// ones (public/avatar, public/npc). ?people=1 and ?people=0 in the address choose for one visit.
+// Whether the game draws people (public/people). This line is the whole switch: with false nobody is drawn, while the citizens'
+// lives go on. ?people=1 and ?people=0 in the address choose for one visit.
 export const ON = true;
-// Whether ON counts on phones and tablets too. false gives them the earlier people, which need about 30 MB less graphics memory.
+// Whether ON counts on phones and tablets too. false draws nobody there.
 export const PHONES = true;
 
 // When a pack that everybody needs cannot be loaded or an error comes up for the third time, all of them are put away at once and
 // loaded again after a rest, which grows longer each time. From the second time on they come in their light setting. Only a
-// browser that lacks what they need keeps the earlier people for the whole visit.
+// browser that lacks what they need draws nobody for the whole visit.
 const KEY = 'seoulworld-rpg:people-start', DAY = 864e5, SETTLED = 9e4, STRIKES = 3, RESTS = [8e3, 3e4, 12e4, 3e5], CALM = 6e5; // ms
 const asked = /[?&]people=([01])\b/.exec(globalThis.location?.search || '')?.[1], after = new Set(), again = new Set();
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -35,7 +35,7 @@ const tell = (set, x) => { for (const f of [...set]) try { f(x); } catch (e) { c
 export function giveUp(what, error, forGood = false) {
   if (why) return; const now = Date.now(); if (now - fell > CALM) falls = 0; fell = now;
   const rest = RESTS[Math.min(falls++, RESTS.length - 1)]; why = `${what}: ${error?.message || error || ''}`.slice(0, 300); lost = forGood; write(null);
-  console.warn(forGood ? '[people] the earlier people for this visit,' : `[people] put away, again in ${rest / 1e3} s,`, why); tell(after, why);
+  console.warn(forGood ? '[people] nobody for this visit,' : `[people] put away, again in ${rest / 1e3} s,`, why); tell(after, why);
   if (!forGood) setTimeout(() => { why = ''; strikes = 0; tell(again); }, rest);
 }
 /** Something went wrong for one person. Whoever asked for a file that is missing asks again later and nobody else is touched; any

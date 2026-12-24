@@ -19,7 +19,7 @@ const { sharedOrder } = await import('../public/npc/bond-greeting.js');
 
 // 가짜 시민 명단: 나이 고르게, 절반은 지금(12~13시) 점심 일과
 const citizens = Array.from({ length: 160 }, (_, i) => ({ uuid: 'c' + i, displayName: '시민' + i, age: 8 + (i * 7) % 80, sex: i % 2 ? '남자' : '여자', plan: i % 2 ? [[12, 13, 'lunch_local', 'work']] : [[9, 18, 'work_focus', 'work']] }));
-const mkN = () => ({ pool: () => citizens, citizens, meshes: [], guests: [], guestOnly: false, open: false, opened: null, openDrawer(u) { this.opened = u; } });
+const mkN = () => ({ pool: () => citizens, citizens, guests: [], guestOnly: false, open: false, opened: null, openDrawer(u) { this.opened = u; } });
 const board = J.board.food.map(r => [r[0], r[1]]);
 function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   const kind = J.rooms[sk], room = buildInterior(THREE, kind, name, J.menu[kind], sk, { real: true, board }), N = opts.N || mkN();
@@ -166,7 +166,6 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   // 점심에 세 명씩 와도 폰의 착석 손님은 여덟 명 이하. 이미 들어온 일행의 자리는 누를 수 없다.
   const busy = visit({ low: true, J: { ...J, crowd: { food: [[0, 24, .95]], party: { food: [0, 0, 1] } } } });
   assert.equal(busy.sp.info().seated, 8);
-  assert.ok(busy.N.guests.every(q => q.guestLow));
   assert.ok(!busy.sp.taken(...s), 'other tables were available at opening');
   const used = busy.room.seats.find(a => busy.sp.taken(...a));
   assert.equal(busy.sp.sit(...used), false);
@@ -242,7 +241,7 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.match(src, /shopPeople\(\{ occupied: seatAt/);
   assert.match(src, /shop-people\.js'.*\.href \+ retry\)\.catch\([\s\S]*?peopleMod = null/);
   assert.match(src, /orderSeat\(/); assert.match(src, /T\.exitPay/); assert.match(src, /tabShort/);
-  assert.match(src, /shopPeople\(/); assert.match(src, /rs\.add\(m\)/); assert.match(src, /people\?\.taken/);
+  assert.match(src, /shopPeople\(/); assert.match(src, /people\?\.taken/);
   assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /guestOnly \|\|/);
 }
 // Only a diner currently in conversation waits through the departure tick.

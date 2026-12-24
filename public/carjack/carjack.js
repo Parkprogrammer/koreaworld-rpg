@@ -1167,11 +1167,10 @@ export function createCarjack(g) {
     });
     return { w, scale, joints };
   }
-  let riding = false, pose, seated = null;
+  let riding = false, pose;
   const isRider = o => o.visible && o.name === 'seoul-quaternius-avatar';
   const rv = new THREE.Vector3(), rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI);
   function clearRider() {
-    if (seated) { seated.clear(); seated = null; }
     if (!pose) return;
     for (const { b, q0, p0 } of pose.joints) { b.quaternion.copy(q0); b.position.copy(p0); }
     pose = null;
@@ -1210,18 +1209,9 @@ export function createCarjack(g) {
     if (cabin) panes.show(skin?.m || F.root.children.find(seatModel), F.currentId); else panes?.hide();
     stepCrew(F, cabin, lastDt);
     const on = st.mode === 'drive' && !jack && !exitA && !fp && curSpec()?.kind === 'moto';
-    const u = p.userData, car = !on && seatInCar(p), w0 = !on && !car && cabin && p.children.find(isRider);
+    const u = p.userData, car = !on && seatInCar(p);
     if (!car && st.doing === AT_WHEEL) st.doing = null;
-    if (w0) {
-      const i = F.phoneTaxi ? oc.guestSeat(cabin) : 0;
-      if (seated && (seated.w !== w0 || seated.i !== i || seated.id !== F.currentId || !seated.scale.equals(w0.scale))) clearRider();
-      seated ||= oc.fitSeat(THREE, w0, cabin, i, !F.phoneTaxi);
-      if (seated) {
-        seated.id = F.currentId; seated.apply(); w0.userData.settle?.(); seated.pack();
-        oc.placeAt(THREE, p, F.root.children.find(seatModel), cabin.seats[i][0]);
-        p.position.sub(rv.copy(w0.position).applyQuaternion(p.quaternion)); p.visible = riding = true;
-      }
-    } else if (car) {
+    if (car) {
       clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; F.root.localToWorld(rv.set(car.x, car.y, car.z));
       p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion).multiply(rq); p.visible = true; riding = true;
     } else if (on) {
