@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3014,
-  "layer2Assets": 2909,
+  "totalAssets": 3024,
+  "layer2Assets": 2919,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -74590,6 +74590,296 @@
             0,
             0,
             0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/bundang-1784.glb",
+      "watermarkId": "models/heroes/bundang-1784.glb",
+      "sha256": "05ee732ad9f5f68d58915b98053a63f45c83b203bb71f3016c5ef02aa905a3b4",
+      "bytes": 346900,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1074,
+      "matchedBits": 1072,
+      "matchRate": 0.998138,
+      "zScore": 32.6499,
+      "tris": 7805,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0021874142598271983,
+            0.0021874142598271983,
+            0.0021874142598271983
+          ],
+          "t": [
+            -1.6000003814697266,
+            67.67500305175781,
+            0.4249992370605469
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/civic-suwon-convention.glb",
+      "watermarkId": "models/heroes/civic-suwon-convention.glb",
+      "sha256": "9f97d5c40082479e6046579fc60041e93e127a3e5bab36ca1faba76936915eb8",
+      "bytes": 392564,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1246,
+      "matchedBits": 1240,
+      "matchRate": 0.995185,
+      "zScore": 34.9588,
+      "tris": 12700,
+      "quantTransforms": [
+        {
+          "s": [
+            0.003036754912123979,
+            0.003036754912123979,
+            0.003036754912123979
+          ],
+          "t": [
+            -2.5063095092773438,
+            11.25,
+            3.5938148498535156
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/goyang-aquaplanet.glb",
+      "watermarkId": "models/heroes/goyang-aquaplanet.glb",
+      "sha256": "91eaea329353276895d098963ec931c9ad2cc26e4cfb6f2623721d94464435f6",
+      "bytes": 537324,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1176,
+      "matchedBits": 1156,
+      "matchRate": 0.982993,
+      "zScore": 33.1264,
+      "tris": 11881,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018997336742217065,
+            0.0018997336742217065,
+            0.0018997336742217065
+          ],
+          "t": [
+            -0.17869949340820312,
+            8.460000038146973,
+            -0.26465606689453125
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hospital-gil-incheon.glb",
+      "watermarkId": "models/heroes/hospital-gil-incheon.glb",
+      "sha256": "9d7c4bfca1c876d3eef009e74d110317c9f977e3f0f4f91db0cb5b53c08a5021",
+      "bytes": 359776,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 878,
+      "matchedBits": 864,
+      "matchRate": 0.984055,
+      "zScore": 28.6861,
+      "tris": 7972,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0012733848195278703,
+            0.0012733848195278703,
+            0.0012733848195278703
+          ],
+          "t": [
+            1.4750003814697266,
+            18.950000762939453,
+            14.25
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hospital-inha-incheon.glb",
+      "watermarkId": "models/heroes/hospital-inha-incheon.glb",
+      "sha256": "32e4ec7807a77e10db37a557e7876f4cddf5292c42f7d7a4c3f1a6d7ae111600",
+      "bytes": 478616,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1435,
+      "matchedBits": 1418,
+      "matchRate": 0.988153,
+      "zScore": 36.9839,
+      "tris": 10813,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001586962492751854,
+            0.001586962492751854,
+            0.001586962492751854
+          ],
+          "t": [
+            0.4500007629394531,
+            29.150001525878906,
+            7.5
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/incheon-airport-t2.glb",
+      "watermarkId": "models/heroes/incheon-airport-t2.glb",
+      "sha256": "21d60b869faf4e711247fd151a72d76a6e073283e6ae55a90cc765981bbbbf42",
+      "bytes": 633968,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2087,
+      "matchedBits": 2027,
+      "matchRate": 0.971251,
+      "zScore": 43.0569,
+      "tris": 14498,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01656437412035761,
+            0.01656437412035761,
+            0.01656437412035761
+          ],
+          "t": [
+            0,
+            16.783519744873047,
+            168.73484802246094
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/incheon-football-stadium.glb",
+      "watermarkId": "models/heroes/incheon-football-stadium.glb",
+      "sha256": "00676960ed4b6e938e6c29107936a1e08b9e583b15bc5fd3caf1e87f053a3d29",
+      "bytes": 430340,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1065,
+      "matchedBits": 1040,
+      "matchRate": 0.976526,
+      "zScore": 31.1022,
+      "tris": 9342,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0031828380145468385,
+            0.0031828380145468385,
+            0.0031828380145468385
+          ],
+          "t": [
+            -0.6952323913574219,
+            11.64174222946167,
+            -4.6112518310546875
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/incheon-open-port-hall.glb",
+      "watermarkId": "models/heroes/incheon-open-port-hall.glb",
+      "sha256": "d2c51ad108676c70cf0ad15485717db85c350d77def14efba37e91b827e34a3a",
+      "bytes": 404276,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1326,
+      "matchedBits": 1326,
+      "matchRate": 1,
+      "zScore": 36.4143,
+      "tris": 9622,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0003830072779161695,
+            0.0003830072779161695,
+            0.0003830072779161695
+          ],
+          "t": [
+            -0.06000041961669922,
+            1.5999999046325684,
+            -4.90999960899353
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/suwon-museum-of-art.glb",
+      "watermarkId": "models/heroes/suwon-museum-of-art.glb",
+      "sha256": "3c29eadeea60b9b99f2ce8317313dc9e509382e2539909142b2f9b1b9fad627f",
+      "bytes": 233976,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 638,
+      "matchedBits": 630,
+      "matchRate": 0.987461,
+      "zScore": 24.6252,
+      "tris": 5387,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0011894969874408883,
+            0.0011894969874408883,
+            0.0011894969874408883
+          ],
+          "t": [
+            -0.13007164001464844,
+            3.684999942779541,
+            -0.2363128662109375
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/tech-seongnam-pangyo.glb",
+      "watermarkId": "models/heroes/tech-seongnam-pangyo.glb",
+      "sha256": "cf0f187ba89ec8c04e28a652f8864e5d6986f7daa5e03ff0e30d309a3c6c242c",
+      "bytes": 470564,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1510,
+      "matchedBits": 1484,
+      "matchRate": 0.982781,
+      "zScore": 37.5205,
+      "tris": 10591,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0026068180289242153,
+            0.0026068180289242153,
+            0.0026068180289242153
+          ],
+          "t": [
+            0.13239669799804688,
+            19.049999237060547,
+            0.5250024795532227
           ]
         }
       ]
