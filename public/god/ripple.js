@@ -279,4 +279,4 @@ export function drawMap(bg, X, Z) {
 }
 
 /** 시작할 때(index.html 권능 스크립트): 남은 빛이 있으면 하늘과 지도에 건다 */
-export function boot() { sky(); G()?.ensureNpc?.().then(n => { const s = god().s; if (litGu(s, n.citizens || [], kday()).length) god().sv(); }).catch(() => {}); setTimeout(() => import(U('god/visit.js')).then(V => V.welcome()).catch(() => {}), 8000); } // 다시 온 날 한 장 (visit.js welcome)
+export function boot() { sky(); G()?.ensureNpc?.().then(n => { const s = god().s; if (litGu(s, n.citizens || [], kday()).length) god().sv(); }).catch(() => {}); }

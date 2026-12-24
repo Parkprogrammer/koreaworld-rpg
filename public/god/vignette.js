@@ -5,18 +5,11 @@
 // 번들 밖 모듈. 새로 깃들 때 불러온다(시작 카드, 시민으로 살아보기). 카드는 오른쪽에 작게 뜨고 게임을 멈추지 않으며, 계속 물어보기를 끄면(s.q=0) 더 뜨지 않는다. 깃든 동안만 15초에 한 번 npc.life를 읽는다.
 // 글: public/data/god/vignettes.json (놀이용 글, 실제 사람이나 통계가 아님)
 import { isRestDay } from '../lib/kr-holidays.js';
+import { fill } from '../lib/josa-fill.js';
 const D = document, U = p => new URL(p, D.baseURI).href;
 const REST = () => isRestDay();
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-// 받침에 맞춘 조사: {f}를, {c}가, {f}와, {w}로 처럼 쓰면 이름 끝 글자에 맞게 바꾼다. 영어 화면이면 틀 글을 먼저 사전으로 바꾼다
-const JO = { '를': ['를', '을'], '을': ['를', '을'], '가': ['가', '이'], '이': ['가', '이'], '와': ['와', '과'], '과': ['와', '과'], '는': ['는', '은'], '은': ['는', '은'], '로': ['로', '으로'] };
-// 영어 화면에서 탈것({tr}: 지하철, 버스)은 문장 가운데면 소문자로 (A packed bus)
-const fill = (s, v) => String(window.__i18n?.tr?.(s) ?? s).replace(/\{(\w+)\}(를|을|가|이|와|과|는|은|로)?/g, (_, k, j, at) => {
-  let x = String(v[k] ?? ''); if (window.__i18n?.on && x) { x = window.__i18n.tr(x); if (k === 'tr' && at > 0) x = x.toLowerCase(); } if (!j) return x;
-  const q = x.charCodeAt(x.length - 1) - 0xAC00, bat = q >= 0 && q < 11172 ? q % 28 : 0;
-  return x + JO[j][bat && !(j === '로' && bat === 8) ? 1 : 0];
-});
 export const CSS = `#god-vg {
   position:fixed; right:14px; z-index:45; box-sizing:border-box;
   width:min(340px,max(268px,44vw),100vw - 28px); padding:12px 14px 9px; border-radius:14px;
