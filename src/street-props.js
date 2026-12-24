@@ -161,16 +161,25 @@ export function mergeParts(parts, fold) {
 
 // box(it) → [x0, z0, x1, z1]; 반환 (x, z) → 그 칸 항목 배열
 //   gridSteps: 같은 색인을 256항목마다 yield하며 만드는 생성기(return = 조회 함수), 시간 분할 compute 안에서 yield*로 사용
+// Two passes: count the items of each cell, then fill arrays of exactly that size. Arrays grown by push over many frames reached
+// the old generation, and every miss handed out a new empty array. Same cells, same order of items.
+const NONE = Object.freeze([]);
 export function* gridSteps(items, box, C = CELL) { // C: 칸 크기(civic은 워커와 같은 25m)
-  const g = new Map();
-  let n = 0;
-  for (const it of items) {
-    const [x0, z0, x1, z1] = box(it);
-    for (let i = Mfloor(x0 / C); i <= Mfloor(x1 / C); i++)
-      for (let j = Mfloor(z0 / C); j <= Mfloor(z1 / C); j++) { const k = key(i, j); (g.get(k) || g.set(k, []).get(k)).push(it); }
-    if (++n % 256 === 0) yield;
+  if (!Array.isArray(items)) items = Array.from(items);
+  const N = items.length, B = new Float64Array(N * 4), g = new Map();
+  for (let n = 0; n < N; n++) {
+    const b = box(items[n]), o = n * 4, i0 = B[o] = Mfloor(b[0] / C), j0 = B[o + 1] = Mfloor(b[1] / C), i1 = B[o + 2] = Mfloor(b[2] / C), j1 = B[o + 3] = Mfloor(b[3] / C);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); g.set(k, (g.get(k) || 0) + 1); }
+    if ((n + 1) % 256 === 0) yield;
   }
-  return (x, z) => g.get(key(Mfloor(x / C), Mfloor(z / C))) || [];
+  const put = new Map();
+  for (const [k, c] of g) g.set(k, new Array(c));
+  for (let n = 0; n < N; n++) {
+    const o = n * 4, it = items[n];
+    for (let i = B[o]; i <= B[o + 2]; i++) for (let j = B[o + 1]; j <= B[o + 3]; j++) { const k = key(i, j), a = g.get(k), m = put.get(k) || 0; a[m] = it; put.set(k, m + 1); }
+    if ((n + 1) % 1024 === 0) yield;
+  }
+  return (x, z) => g.get(key(Mfloor(x / C), Mfloor(z / C))) || NONE;
 }
 // 공용 프레임 예산: 같은 프레임(한 번의 동기 tick)에 도는 모든 소품 모듈이 SLICE ms 하나를 나눠 씀(모듈마다 따로 3ms면 6종 합계가 18ms까지 감).
 //   첫 재배치가 마감 시각을 정하고, tick이 끝나면(마이크로태스크) 초기화. 마감이 지나면 새 분할 단계,전체 재배치는 다음 프레임으로(결과는 같고 시점만 늦음)
