@@ -41,7 +41,7 @@ rise.step(up,1200);
 assert.equal(rise.pos.y,2500);
 const tower=run({y:523,roof:520,floor:20});
 assert.equal(tower.step(down,120).land,500);
-assert.equal(tower.pos.y,521);
+assert.equal(tower.pos.y,520);
 assert.equal(tower.step(up).land,null);
 const bridge=run({ceiling:12});
 bridge.step(up,60);

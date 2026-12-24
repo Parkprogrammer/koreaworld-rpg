@@ -27,6 +27,13 @@ function fly(coll, start, v, fps = 20, ground = flat, cover = flat) {
   return { pos, flyVel, velocity, step };
 }
 
+// What one step without input leaves of a velocity: the suit glides on and sheds little.
+// Above the speed limit of its height it brakes harder.
+const kept = (v, over = false, fps = 20) => {
+  const s = Math.hypot(...v);
+  return 1 - Math.min(2.2 * s, over ? Math.max(60, 40 + .35 * s) : 18 + .2 * s) / fps / s;
+};
+
 let trials = 0;
 for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   const c = new ChunkCollider();
@@ -57,12 +64,14 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   c.propObstacles = [box(90,70)];
   const f = fly(c, [90,5,71], [120,15,-180], 20, (x,z) => z < 70 ? 52 : 0, (x,z) => z < 70 ? 3 : 0);
   const frame = f.step();
-  close(f.pos.x, 90 + 120*.85/20);
+  const k = kept([120,15,-180]);
+  close(f.pos.x, 90 + 120*k/20);
   close(f.pos.z, 70.61);
-  close(f.pos.y, 5 + 15*.85/20);
-  close(f.flyVel.y, 15*.85);
+  close(f.pos.y, 5 + 15*k/20);
+  close(f.flyVel.y, 15*k);
   close(f.flyVel.z, 0);
-  close(frame.speed, 120*.85);
+  close(frame.speed, 120*k);
+  assert.ok(frame.hit > 100, 'the wall is felt');
   assert.equal(frame.skim,null);
 }
 
@@ -73,28 +82,33 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   const sign = { ...box(90,70,.25,16), low:13 };
   c.addExtra([sign]);
   const pass = (y, vy) => fly(c,[90,y,75],[0,vy,-200]).step();
-  for (const [y,vy] of [[12,0],[18,0],[12,-50],[15,120]]) close(pass(y,vy).speed,170);
+  for (const [y,vy] of [[12,0],[18,0],[12,-50],[15,120]]) close(pass(y,vy).speed,200*kept([0,vy,-200]));
   for (const [y,vy] of [[14,0],[17,-100],[12,90]]) close(pass(y,vy).speed,0);
   c.removeExtra([sign]);
-  close(pass(14,0).speed,170);
+  close(pass(14,0).speed,200*kept([0,0,-200]));
 
   // A real roof can catch a descending pilot without ejecting them
   // through the closest facade. Preserve deliberate landings with C.
   const roof = box(90,70,18,16);
   c.setChunk('0,0',[roof]);
   const f = fly(c,[90,17,72],[0,-80,-130]);
-  f.step();
+  f.touch = f.step().touch;
   close(f.pos.y,17);
-  close(f.pos.z,72-130*.85/20);
+  close(f.pos.z,72-130*kept([0,-80,-130])/20);
+  assert.ok(f.touch > 50, 'the roof is felt');
   close(f.flyVel.y,0);
+  // The last metre is a slow settle onto the roof, not a drop.
   const land = fly(c,[90,17.01,66],[0,-5,-4]);
-  assert.equal(land.step([0,0,false,-1]).land,16);
-  close(land.pos.y,17);
-  close(land.pos.z,66-4*.85/20);
+  let touch = land.step([0,0,false,-1]), steps = 1;
+  while (touch.land === null && steps < 30) { touch = land.step([0,0,false,-1]); steps++; }
+  assert.equal(touch.land,16);
+  assert.ok(steps > 1 && touch.touch < 5, 'soft: ' + touch.touch);
+  close(land.pos.y,16);
+  assert.ok(land.pos.z > 65 && land.pos.z < 66);
   const up = fly(c,[90,14,72],[0,30,-130]);
   up.step();
   close(up.pos.z,70.61);
-  close(up.flyVel.y,25.5);
+  close(up.flyVel.y,30*kept([0,30,-130]));
 }
 
 // A road wall lives in a separate spatial index. The start and end
@@ -110,10 +124,11 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
     f.step();
     return f.pos.z;
   };
+  const open = 83 - 200*kept([0,0,-200])/20;
   close(pass(5),77.61);
-  close(pass(10),74.5);
+  close(pass(10),open);
   c.setRoad('0,0',null);
-  close(pass(5),74.5);
+  close(pass(5),open);
 }
 
 // The Han's guardrails do not belong to either the building or road grid.
@@ -160,6 +175,34 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   const air = fly(c,[210,1600,220],[0,0,-FLY_TOP],10,() => 780);
   c.slideFlight = () => assert.fail('wall query above skyline');
   air.step();
-  close(air.pos.z,220-.07*FLY_TOP);
+  close(air.pos.z,220-.1*FLY_TOP*kept([0,0,-FLY_TOP],true,10));
+}
+// The suit has weight. These are the numbers a pilot feels.
+{
+  const c = new ChunkCollider(), P = [0,250,0];
+  const fly250 = (v = [0,0,0]) => fly(c, P, v, 60);
+  const many = (f, keys, n, each) => { let r; for (let i = 0; i < n; i++) { r = f.step(keys); each?.(r, f); } return r; };
+  // Letting go at 500 km/h: still moving after 2 s, hanging still in the end.
+  const glide = fly250([0,0,-139]);
+  many(glide, idle, 120);
+  assert.ok(glide.flyVel.length() > 40 && glide.flyVel.length() < 100, 'glides: ' + glide.flyVel.length());
+  many(glide, idle, 600); assert.equal(glide.flyVel.length(), 0);
+  // The air brake stops far shorter, and never throws the suit backwards.
+  const stop = fly250([0,0,-139]), free = glide.pos.z;
+  many(stop, [-1,0,false,0], 90);
+  assert.ok(Math.abs(stop.flyVel.z) < 40 && stop.pos.z > free * .5, 'brakes');
+  // A right turn banks right, leads the camera, and keeps its height.
+  const turn = fly250([0,0,-139]); let bank = 0;
+  const r = many(turn, [1,1,true,0], 90, q => { bank = Math.max(bank, q.bank); });
+  assert.ok(bank > .7 && r.bank > .5 && turn.pos.x > 20, 'turns right');
+  assert.ok(Math.abs(turn.pos.y - 250) < .5);
+  many(turn, forward, 180, q => { bank = q.bank; }); assert.ok(Math.abs(bank) < .05, 'levels out');
+  // Upright when hanging, flat at speed, feet first when braking.
+  assert.ok(Math.abs(many(fly250(), idle, 60).tilt) < .02);
+  assert.ok(many(fly250(), forward, 300).tilt > 1.25);
+  const flare = fly250([0,0,-139]); many(flare, forward, 60); assert.ok(many(flare, [-1,0,false,0], 60).tilt < .8);
+  // Whatever the frame rate, the same second of flight ends in about the same place.
+  const ends = [30,60,144].map(fps => { const f = fly(c, P, [0,0,-60], fps); for (let i = 0; i < fps * 2; i++) f.step(i < fps ? [1,1,true,0] : idle); return f.pos.clone(); });
+  for (const e of ends) assert.ok(e.distanceTo(ends[1]) < ends[1].length() * .05, 'frame rate ' + ends.map(q => q.toArray().map(Math.round)).join(' | '));
 }
 console.log('[PASS] Flight wall approaches',trials,'glancing, passage, roof, road, Han rail and mountain');

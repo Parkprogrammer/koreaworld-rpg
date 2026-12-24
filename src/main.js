@@ -504,8 +504,8 @@ function setMode(m, launching = false) {
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
   if (STALE.test(toastCur)) { clearTimeout(toastT); toastNext(1); } // 변신이 끝나면 '건너뛰기' 안내는 바로 내린다
-  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, 0, 0); if (!launching) P.y += 3; st.camDist = Mx(st.camDist, 12); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
-  else if (st.mode === 'fly') { suitUp(false); flightFx?.burst(P); }
+  if (m === 'fly') { suitUp(true); flightFx?.burst(P); st.flyVel.set(0, launching ? 0 : 14, 0); if (st.flight) st.flight.clear = 0; st.camDist = Mx(st.camDist, 12); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
+  else if (st.mode === 'fly') { suitUp(false); flightFx?.burst(P); flightFx?.feel.stop(); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') fleet.setupDriver(tch(),R.mobile?.elements.drive.wheelHint);
   st.mode = m;
@@ -660,23 +660,22 @@ function updateFly(dt) {
   if (mn > machN && mn > 1) toast(`🚀 마하 ${mn}! 고도 ${Mr(agl)}m`); machN = mn;
   if (autoFly.on && manual) { stopAF(); toast('🕹 수동 비행'); }
   const x = P.x, z = P.z, frame = advanceFlight(dt, input, agl, autoFly);
+  const feel = flightFx?.feel, run = feel?.step(dt, st, coll, weather.liveData?.windSpeedMs);
+  if (run) toast(`🌬 건물 스치기 ${run}번 연속!`);
   if (frame.arrived) { if (autoFly.dest.pass) { if (tour.length) nextTour(); else { stopAF(); toast('🏁 명소 투어 끝! 그대로 떠 있어요'); } return; } const l = autoFly.dest.label; stopAF(); setMode('walk'); trip.landed(); toast('🛬 도착' + (l ? ': ' + l : '')); return; }
   if (autoFly.on) {
     const d = autoFly.dest; flyBadge('자동 ' + (Mh(d.x - x, d.z - z) / 1e3).toFixed(1) + 'km');
   }
   if (frame.land !== null) {
+    feel?.land(st);
     setMode('walk');
     if (frame.land > 3) toast('🏙 옥상 착지! 높이 ' + Mr(frame.land) + 'm');
     return;
   }
   skimY = frame.skim;
   if (skimY != null && (skimT -= dt) < 0) { skimT = 25; toast('🌊 수면 스치기! 물보라를 일으키며 날아요'); }
-  const hv = frame.speed;
-  person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(Mn(1.3, hv / 30));
-  const u = person.userData, k = Mn(1, st.flyVel.length() / 60);
-  if (u.suit) { u.la.rotation.set(.25 + k * .2, 0, -.18); u.ra.rotation.set(.25 + k * .2, 0, .18); u.ll.rotation.x = .05; u.rl.rotation.x = .15; }
-  else { u.la.rotation.set(0, 0, -1.3); u.ra.rotation.set(0, 0, 1.3); u.ll.rotation.x = u.rl.rotation.x = .1; }
-  setThrust(person, .3 + k * .7, performance.now() / 1e3); $(HP[15]).textContent = Mr(st.flyVel.length() * 3.6);
+  if (feel) feel.pose(person, st, dt); else { person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(frame.tilt); }
+  setThrust(person, frame.thrust, performance.now() / 1e3); $(HP[15]).textContent = Mr(st.flyVel.length() * 3.6);
 }
 
 const shot = (...a) => getLazy().then(L => L.shot(...a));
@@ -776,7 +775,10 @@ function updateCamera(dt) {
   }
   if(!st.airView?.inside)st.airRide?.view(camera,tgt);
   st.airView?.apply(camera,tgt,dt);
+  const feel = st.mode === 'fly' && !suitCine.on && flightFx?.feel;
+  if (feel) feel.view(camera, tgt, st, dt, coll);
   camera.lookAt(tgt);
+  if (feel) feel.lean(camera, st, dt);
   camera.up.set(0,1,0);
   _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
@@ -1099,7 +1101,7 @@ function loop(now) {
 
 const tick = (n = 1, dt = 1 / 60) => { throwFaults(true); try { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); } finally { throwFaults(false); } zeroHitch.updateLabels(labels, camera, !!photo || !!st.hallEye, 10, st.mode === 'fly'); };
 const G = {
-  get worldFrames() { return worldFrames; }, get faults() { return faults(); },
+  get worldFrames() { return worldFrames; }, get flightFx() { return flightFx; }, get faults() { return faults(); },
   settleScene: timeout => getLazy().then(lazy => lazy.settle(timeout)),
   get snu() { return zones.get('snu'); }, pacer: null, get perf() { return env.perf; },
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,

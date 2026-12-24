@@ -4,7 +4,7 @@
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
-import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
+import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, suitMix, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
 import { createStreet } from './street.js';
 import { createWorldSounds } from './world-sounds.js';
 
@@ -30,7 +30,10 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   // 표본 목록: { name: ["file.mp3", ...] }. 없으면 빈 목록(모두 합성)
   const list = () => (manifest ||= fetchFn ? fetchFn(new URL('sfx/manifest.json', base).href).then(r => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({}));
   // 이름의 표본 하나(여럿이면 차례로)를 고른다. 아직 없으면 받기 시작하고 null(이번에는 합성)
+  // 슈트의 고리는 다른 소리와 같은 표본을 따로 돌린다 (표본은 한 번만 받아 푼다)
+  const SAME = { suit_air: 'wind', suit_jet: 'jet_roar', suit_skim: 'boat_wash' };
   function sample(name, pick = 0) {
+    name = SAME[name] || name;
     const got = bufs.get(name);
     if (got) return got.length ? got[pick % got.length] : null;
     if (!loading.has(name)) loading.set(name, list().then(m => Promise.all((m[name] || []).map(f => fetchFn(new URL('sfx/' + f, base).href).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))))))
@@ -218,9 +221,18 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const shelter = rainShelter({ indoor, roofed: !!roofed, driving, flying: flying || mode === 'fly' });
     const rain = rainLevel(W?.mode, W?.liveData?.precipMm) * shelter;
     if (rain > 0) ramp(loop('rain', synthRain).g.gain, rain * .5, .8); else quiet('rain');
-    // 바람: 실제(또는 평년) 풍속. 슈트 비행은 flight-fx 가 바람 소리를 낸다
+    // 바람: 실제(또는 평년) 풍속. 슈트 비행의 바람은 아래 suitMix
     const chute = !!fleet?.paraOpen, wind = chute ? Math.max(.5, windLevel(W?.liveData?.windSpeedMs, W?.mode)) : mode === 'fly' || flying ? 0 : windLevel(W?.liveData?.windSpeedMs, W?.mode) * (indoor ? .15 : driving ? .35 : 1); // 낙하산이 펴진 동안은 바람이 크게
     if (wind > 0) ramp(loop('wind', synthRain).g.gain, wind * .3, 1.2); else quiet('wind');
+    // 슈트 비행: 바람, 분사, 물 스침
+    const F = mode === 'fly' && st.flight;
+    if (F) {
+      if (lastMode !== 'fly') for (const n of ['crash_small', 'crash_big', 'splash', 'step_land']) sample(n);
+      const v = st.flyVel, m = suitMix({ speed: Math.hypot(v.x, v.y, v.z), thrust: F.thrust, near: g.flightFx?.feel?.near, skim: F.skim == null ? 0 : 1 - (F.h - 1) / 6 });
+      const air = loop('suit_air', synthRain), jet = loop('suit_jet', synthRain);
+      ramp(air.g.gain, m.air, .12); setRate(air, m.airRate); ramp(jet.g.gain, m.jet, .12); setRate(jet, m.jetRate);
+      if (m.skim > 0) ramp(loop('suit_skim', synthRain).g.gain, m.skim, .12); else quiet('suit_skim');
+    } else { quiet('suit_air'); quiet('suit_jet'); quiet('suit_skim'); }
     // 천둥: 번개 빛(weather.flash)이 켜지는 순간부터 거리만큼 늦게
     const fl = W?.flash || 0;
     if (fl > 0 && !lastFlash) { const th = thunderAt(); shot('thunder', th.gain * (indoor ? .5 : 1), (o, t) => synthCrash(o, t, true), th.far ? .85 : 1, th.delay); }

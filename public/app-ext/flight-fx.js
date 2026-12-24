@@ -1,18 +1,17 @@
 // 번들 밖 모듈(src/main.js가 시작할 때 URL로 받음, three는 인자로)
-// 스카이 슈트 비행 효과: 밤 비행 빛 궤적, 물 위를 낮게 스칠 때 물보라, 최고 속도(1000km/h, 약 마하 0.82)에서 베이퍼 콘과 소닉붐(연기처럼 퍼지는 충격파 고리, 화면 흔들림, 굉음).
+// 스카이 슈트 비행 효과: 밤 비행 빛 궤적, 최고 속도(1000km/h, 약 마하 0.82)에서 베이퍼 콘과 소닉붐(연기처럼 퍼지는 충격파 고리, 화면 흔들림, 굉음).
 // 모두 하나씩 재사용하는 메시라 켜져 있을 때만 draw call이 1~3개 늘어난다.
-import { createVehicleFx } from './vehicle-fx.js'; // 탈것의 연기, 물보라, 물살
+// 탈것의 연기, 물보라, 물살
+import { createVehicleFx } from './vehicle-fx.js';
+// 슈트의 몸자세, 카메라, 스침, 부딪힘
+import { createFlightFeel } from './flight-feel.js';
 
 const { min: Mn, max: Mx, random: Rn, hypot: Mh } = Math;
-const N = 180;
 
 export function createFlightFx(THREE, scene) {
   // renderOrder 3: 투명 물(1~2)보다 뒤에 그려 물보라,연기 고리가 물에 덮이지 않게 한다.
   const add = o => (o.frustumCulled = false, o.visible = false, o.renderOrder = 3, scene.add(o), o);
   const mat = (o = 0) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
-  const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N), geo = new THREE.BufferGeometry();
-  pos.fill(-1e4); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const spray = add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe8f4ff, size: .55, map: dotTex(THREE), transparent: true, opacity: .8, depthWrite: false })));
   // 베이퍼 콘: 앞뒤 끝이 투명하게 사라지는 세로 그라데이션(alphaMap)이라 테두리 선이 보이지 않는다.
   const cm = mat(); cm.alphaMap = gradTex(THREE); cm.color.setHex(0xf2f6fa);
   const cone = add(new THREE.Mesh(new THREE.CylinderGeometry(.15, 2.1, 4.6, 32, 1, true).translate(0, -1.3, 0), cm));
@@ -33,7 +32,7 @@ export function createFlightFx(THREE, scene) {
   trail.onBeforeRender = (r, s, c) => eye.setFromMatrixPosition(c.matrixWorld);
   let tOn = 0, tFill = 0, ringUp = false;
   const craftFx = createVehicleFx(THREE, scene);
-  let next = 0, alive = 0, vap = 0, ringT = 9, shake = 0, boomCd = 0, ac = null;
+  let vap = 0, ringT = 9, shake = 0, boomCd = 0, ac = null;
 
   // 고리 시작: 중심과 고리 평면(진행 방향에 수직, 변신이면 수평)을 고정하고 덩어리마다 각도, 반경 흔들림을 뽑는다.
   function ring0(P, up) {
@@ -56,8 +55,8 @@ export function createFlightFx(THREE, scene) {
   }
 
   return {
-    parts: [spray, cone, ring, trail, ...craftFx.parts], craftFx, // 셰이더 예열용
-    // on: 비행 중, v: 속도 벡터, P: 위치, skimY: 물 위를 스치면 수면 높이(아니면 null), max: 최고 속도. 소닉붐이 터지면 true.
+    parts: [cone, ring, trail, ...craftFx.parts], craftFx, feel: createFlightFeel(THREE, craftFx), // parts: 셰이더 예열용
+    // on: 비행 중, v: 속도 벡터, P: 위치, skimY: 물보라는 flight-feel.js 가 만들어 쓰지 않는다, max: 최고 속도. 소닉붐이 터지면 true.
     update(dt, on, P, v, skimY, max, night) {
       dt = Mn(.1, Mx(0, Number.isFinite(dt) ? dt : 0));
       craftFx.update(dt);
@@ -65,23 +64,6 @@ export function createFlightFx(THREE, scene) {
       const sp = v.length(), max0 = Number.isFinite(max) && max > 0 ? max : 278; let boomed = false;
       boomCd -= dt;
       if (on && !bBuf && !pp) pp = setTimeout(() => { try { prep(1); } catch {} }, 0);
-      // 물보라
-      if (on && skimY != null && Number.isFinite(skimY) && sp > 12) {
-        dir.copy(v).setY(0); if (dir.lengthSq() > 1e-6) dir.normalize(); else dir.set(0, 0, 1);
-        for (let k = Mn(14, sp * dt * 2.5 + 1 | 0); k-- > 0;) {
-          const i = next, j = i * 3; next = (next + 1) % N; life[i] = .7 + Rn() * .5;
-          pos[j] = P.x - dir.x * 1.5 + (Rn() - .5) * 2; pos[j + 1] = skimY + .2; pos[j + 2] = P.z - dir.z * 1.5 + (Rn() - .5) * 2;
-          const s = Mn(30, sp * .18);
-          vel[j] = -dir.x * s * .4 + (Rn() - .5) * s * .6; vel[j + 1] = 3 + Rn() * Mn(9, sp * .08); vel[j + 2] = -dir.z * s * .4 + (Rn() - .5) * s * .6;
-        }
-      }
-      alive = 0;
-      for (let i = 0; i < N; i++) {
-        if (life[i] <= 0) continue; const j = i * 3;
-        if ((life[i] -= dt) <= 0) { pos[j + 1] = -1e4; continue; }
-        alive++; vel[j + 1] -= 14 * dt; pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
-      }
-      spray.visible = alive > 0; if (alive) geo.attributes.position.needsUpdate = true;
       // 베이퍼 콘과 소닉붐
       if (sp > 1) dir.copy(v).normalize();
       const hot = on && sp > max0 * .97 && sp < 430; // 베이퍼 콘은 음속 근처(천음속)에서만
@@ -137,7 +119,7 @@ export function createFlightFx(THREE, scene) {
     shakeCam(cam) { if (shake > 0 && cam?.position) { const a = shake * shake * .9; cam.position.x += (Rn() - .5) * a; cam.position.y += (Rn() - .5) * a; cam.position.z += (Rn() - .5) * a; } },
     dispose() { craftFx.dispose();
       if (pp) { clearTimeout(pp); pp = 0; }
-      for (const o of [spray, cone, ring, trail]) {
+      for (const o of [cone, ring, trail]) {
         scene.remove(o);
         o.geometry?.dispose?.();
         o.material?.map?.dispose?.();
@@ -153,13 +135,6 @@ function glowTex(THREE) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 1; const g = c.getContext('2d'), d = g.createImageData(64, 1);
   for (let x = 0; x < 64; x++) { const u = (x + .5) / 32 - 1, v = Mn(1, Math.exp(-u * u * 60) * .8 + Math.exp(-u * u * 7) * .45) * (1 - u * u) * 255; d.data[x * 4] = d.data[x * 4 + 1] = d.data[x * 4 + 2] = v; d.data[x * 4 + 3] = 255; }
   g.putImageData(d, 0, 0); return new THREE.CanvasTexture(c);
-}
-
-// 물방울 점: 부드러운 원형 점 텍스처(사각 점 방지)
-function dotTex(THREE) {
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  r.addColorStop(0, '#fff'); r.addColorStop(.5, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32);
-  return new THREE.CanvasTexture(c);
 }
 
 // 연기 덩어리: 가장자리가 0으로 사라지는 원형 그라데이션 위에 작은 덩어리 몇 개를 겹친 구름 모양

@@ -143,10 +143,10 @@ export function worldFrame(g = globalThis.__game) {
       scale=realHs(person,hashString(person.uuid),body.heights[key]);
     }
   }
-  // Match the source suit's lean and shoulder animation. Vertical thrust
-  // moves the arms and exhaust even when horizontal velocity is zero.
-  const lean = flight ? Math.min(1.3, Math.hypot(flight.x,flight.z)/30) : 0;
-  const thrust = flight ? Math.min(1, Math.hypot(flight.x,flight.y,flight.z)/60) : 0;
+  // The shared flight step owns lean and thrust. Its bank, the swing of the
+  // limbs and the camera are drawn by the web client only so far.
+  const lean = flight ? st.flight?.tilt ?? Math.min(1.3, Math.hypot(flight.x,flight.z)/30) : 0;
+  const thrust = flight ? st.flight?.thrust ?? Math.min(1, Math.hypot(flight.x,flight.y,flight.z)/60) : 0;
   if (!finite(eye.x,eye.y,eye.z,q.x,q.y,q.z,q.w,yaw,camera.fov)) return null;
   return {
     schema: 1, world: 'seoulworld-rpg', frame: g.worldFrames,
