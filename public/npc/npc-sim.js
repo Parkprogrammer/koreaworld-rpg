@@ -57,12 +57,22 @@ export const NIGHT_FEMALE = .294;
 // 업종마다 밤에 일하는 사람이 얼마나 많은지(도소매 1). 같은 조사의 야간노동자 업종(제조 20.1, 보건복지 15.6, 운수 12.2, 음식숙박 10.7, 공공행정 7.8%)을
 // 전국 업종별 종사자 몫(public/data/economy/national.json)으로 나눈 값. 나머지 33.6% 는 업종별 값이 없어, 주로 낮에 여는 업종(건설, 금융, 부동산, 전문서비스, 교육, 개인서비스)을
 // 도소매, 사업지원(경비, 청소)의 4분의 1로 둔 추정.
-// 남녀를 따로 뽑아도(SECTOR_FEMALE) 업종의 몫이 조사와 같게 풀었다. 순서는 economy 의 sectors
-export const NIGHT_SECTOR = [.82, 1.07, .2, 1, 1.72, 1.33, .89, .26, .24, .24, .97, 2.23, .3, 2.08, 1, .25];
+// 성별과 나이로 따로 뽑아도(SECTOR_FEMALE, SECTOR_AGE) 업종의 몫이 조사와 같게 풀었다. 순서는 economy 의 sectors
+export const NIGHT_SECTOR = [.74, .98, .18, 1, 1.66, 1.4, .75, .25, .3, .22, 1.1, 2.22, .3, 2.67, .95, .26];
 // 업종마다 일하는 사람 가운데 여성의 비율. 172회차. 순서는 economy 의 sectors (기반산업, 제조, 건설, 도소매, 운수, 음식숙박, 정보통신, 금융, 부동산, 전문서비스, 사업지원, 공공행정, 교육, 보건복지, 여가, 개인서비스)
 // 2025년 상반기 지역별고용조사의 산업중분류별 남녀 취업자(천 명)에서: 도소매 1,505 / 3,110, 음식점 1,347 / 2,145, 공공행정 654 / 1,369, 교육 1,313 / 1,926, 보건복지 2,597 / 3,178,
 //   건설은 남성 1,705 를 뺀 나머지. 다른 업종은 발표에 없어, 여성 취업자 합계(약 44.5%)가 맞도록 나눈 추정
 export const SECTOR_FEMALE = [.2, .28, .12, .48, .13, .62, .32, .52, .42, .42, .44, .48, .68, .82, .48, .47];
+// 업종마다 어느 나이대가 많은지: 34세까지, 35 ~ 54세, 55 ~ 64세, 65세부터. 173회차. 같은 순서
+// 2026년 5월 경제활동인구조사의 산업별 취업자(천 명): 전체 29,120, 15 ~ 34세 5,700(청년층 부가조사), 55 ~ 64세 6,007과 65 ~ 79세 4,118(고령층 부가조사), 35 ~ 54세는 뺀 나머지(80세 이상 포함).
+// 나이대의 업종 구성비 / 전체 구성비에, 직장인 전체의 업종 몫이 그대로이도록 업종마다 한 값을 곱했다.
+// '기타'로만 나온 기반산업, 청년의 부동산, 55세부터의 정보통신은 추정
+export const SECTOR_AGE = [
+  [.93, 1.06, .7, 1, .86, 1.09, 1.73, 1.02, .34, 1.4, .82, 1.16, .87, .82, 1.54, .99],
+  [1.23, 1.15, 1.14, 1.03, 1.06, .88, 1.13, 1.12, .87, 1.09, .83, 1.02, 1.22, .77, .86, .9],
+  [1.23, 1.07, 1.75, 1.04, 1.46, 1.02, .41, .96, 1.53, .63, 1.25, .77, .75, .84, .78, 1.09],
+  [.69, .67, 1.05, .83, 1.53, .87, .1, .42, 2.57, .46, 1.92, .96, .31, 1.89, .65, 1.39],
+];
 // 세 역할의 성별이 한쪽으로 쏠린 만큼 같은 나이의 다른 역할에서 덜거나 더해, 나이대 전체 비율이 통계를 따르게 한다 (추정)
 const ROLE_AT = Array.from({ length: 100 }, (_, a) => {
   const d = AGE_T.map((t, ro) => ROLE_MIX[ro] * t.reduce((n, x) => n + (x === a), 0) / AGE_N), all = d.reduce((x, y) => x + y, 0);
@@ -426,7 +436,7 @@ export function create(capBuf, o = {}) {
   function industry(ro, wd, r, age, fem) {
     const B = P.region ? KR?.nat : o.econBase || EB; if (!B || !wd || !TAIL[ro]) return null;
     const g = B.guNames.indexOf(P.region ? wd.prov : wd.gu); if (g < 0) return null;
-    const S = B.sectors.length, w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s] * (ro === ROLE.NIGHT ? NIGHT_SECTOR[s] : 1) * (fem ? SECTOR_FEMALE[s] : 1 - SECTOR_FEMALE[s])));
+    const S = B.sectors.length, A = SECTOR_AGE[age < 35 ? 0 : age < 55 ? 1 : age < 65 ? 2 : 3], w = B.sectors.map((_, s) => (ro === ROLE.SHOPKEEPER ? (B.shopSector[s] ? B.O0[g * S + s] : 0) : B.E0[g * S + s] * (ro === ROLE.NIGHT ? NIGHT_SECTOR[s] : 1) * A[s] * (fem ? SECTOR_FEMALE[s] : 1 - SECTOR_FEMALE[s])));
     let t = 0; for (const x of w) t += x; if (!(t > 0)) return null;
     let u = ((r >>> 7) % 10007) / 10007 * t, s = 0; while (s < S - 1 && (u -= w[s]) >= 0) s++;
     const mean = B.w0[s] / 12 * (B.guWage[g] || 1) / 1e4;

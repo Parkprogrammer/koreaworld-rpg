@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SEOUL_AGES } from '../research/seoulsim/seoul-ages.mjs';
-import { create, AGE, SHOP_AGE, SHOP_FEMALE, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE, NIGHT_SECTOR, NIGHT_FEMALE, SECTOR_FEMALE } from '../public/npc/npc-sim.js';
+import { create, AGE, SHOP_AGE, SHOP_FEMALE, FEMALE_AGE, HOME_FEMALE, femaleShare, ALONE_AGE, NIGHT_SECTOR, NIGHT_FEMALE, SECTOR_AGE, SECTOR_FEMALE } from '../public/npc/npc-sim.js';
 import { daySchedule, ACT, ROLE } from '../public/npc/citizen-sim.js';
 import { dailyNeeds, planOutings } from '../public/npc/daily-life.js';
 import { createWill } from '../public/npc/will.js';
@@ -215,17 +215,24 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   const m = a.reduce((x, y) => x + y, 0) / a.length;
   assert.ok(Math.abs(m - 41.6) < 1.5, 'mean age of night workers ' + m.toFixed(1)); assert.ok(Math.abs(f / a.length - .294) < .04, 'women among night workers ' + (f / a.length).toFixed(3));
   const nat = JSON.parse(fs.readFileSync('public/data/economy/national.json', 'utf8')), n = nat.sectors.length, w = nat.sectors.map((_, j) => nat.guNames.reduce((x, _g, g) => x + nat.E0[g * n + j], 0) * NIGHT_SECTOR[j]);
-  const part = h => { const q = w.map((x, j) => x * h(j)), t = q.reduce((x, y) => x + y, 0); return q.map(x => x / t); }, wf = part(j => SECTOR_FEMALE[j]), wm = part(j => 1 - SECTOR_FEMALE[j]), e = wf.map((x, j) => NIGHT_FEMALE * x + (1 - NIGHT_FEMALE) * wm[j]), t = 1;
+  const part = h => { const q = w.map((x, j) => x * h(j)), t = q.reduce((x, y) => x + y, 0); return q.map(x => x / t); }, t = 1;
+  const g = [0, 0, 0, 0]; for (const x of a) g[x < 35 ? 0 : x < 55 ? 1 : x < 65 ? 2 : 3] += 1 / a.length;
+  const mix = SECTOR_AGE.map(A => { const wf = part(j => A[j] * SECTOR_FEMALE[j]), wm = part(j => A[j] * (1 - SECTOR_FEMALE[j])); return wf.map((x, j) => NIGHT_FEMALE * x + (1 - NIGHT_FEMALE) * wm[j]); });
+  const e = w.map((_, j) => mix.reduce((x, m, i) => x + g[i] * m[j], 0));
   for (const [k, v] of [['MFG', 20.1], ['HEALTH', 15.6], ['TRANS', 12.2], ['FOOD', 10.7], ['PUB', 7.8]]) assert.ok(Math.abs(100 * e[nat.sectors.indexOf(k)] / t - v) < 1, k + ' ' + (100 * e[nat.sectors.indexOf(k)] / t).toFixed(1));
 }
 
 // 직장인의 업종은 성별을 따른다: 건설과 운수에는 남성이, 보건복지와 교육에는 여성이 많다 (지역별고용조사 2025년 상반기). 업종의 몫은 그대로다.
 {
-  const eb = JSON.parse(fs.readFileSync('public/data/economy/base.json', 'utf8')), by = {};
-  const W = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 20000, econ: false, econBase: eb, dongs: JSON.parse(fs.readFileSync('public/data/seoul-dongs.json', 'utf8')), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
-  for (let i = 0; i < 20000; i++) for (let k = 0; k < 3; k++) { const p = W.person(i, k, 12, false, []).npc; if (p.sim.role !== ROLE.WORKER || !p.sim.industry) continue; const q = by[p.sim.industry] ??= [0, 0]; q[0]++; q[1] += p.sex === '여자'; }
+  const eb = JSON.parse(fs.readFileSync('public/data/economy/base.json', 'utf8')), by = {}, ages = {};
+  const W = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 60000, econ: false, econBase: eb, dongs: JSON.parse(fs.readFileSync('public/data/seoul-dongs.json', 'utf8')), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
+  for (let i = 0; i < 60000; i++) for (let k = 0; k < 3; k++) { const p = W.person(i, k, 12, false, []).npc; if (p.sim.role !== ROLE.WORKER || !p.sim.industry) continue; const q = by[p.sim.industry] ??= [0, 0]; q[0]++; q[1] += p.sex === '여자'; const v = ages[p.sim.industry] ??= [0, 0, 0, 0]; v[p.age < 35 ? 0 : p.age < 55 ? 1 : p.age < 65 ? 2 : 3]++; }
   assert.ok(Object.keys(by).length > 12, 'industries were drawn');
   for (const [k, q] of Object.entries(by)) if (q[0] > 400) assert.ok(Math.abs(q[1] / q[0] - SECTOR_FEMALE[eb.short.indexOf(k)]) < .09, k + ' women ' + (100 * q[1] / q[0]).toFixed(1));
+  // 나이대마다 업종의 구성비가 다르다 (경제활동인구조사 2026년 5월, 청년층과 고령층 부가조사): 정보통신과 전문서비스는 젊고, 부동산과 사업지원은 나이가 많다
+  const n = [0, 1, 2, 3].map(i => Object.values(ages).reduce((x, v) => x + v[i], 0)), sh = (k, i) => ages[k][i] / n[i];
+  assert.ok(sh('정보통신', 0) > 3 * sh('정보통신', 2) && sh('전문서비스', 0) > 2 * sh('전문서비스', 3), 'young industries');
+  assert.ok(sh('보건복지', 3) > 1.8 * sh('보건복지', 1) && sh('사업지원', 3) > 1.8 * sh('사업지원', 0) && sh('부동산', 3) > 3 * sh('부동산', 0), 'older industries');
   console.log('women by industry (%):', Object.entries(by).map(([k, q]) => k + ' ' + (100 * q[1] / q[0]).toFixed(0)).join(', '));
 }
 
