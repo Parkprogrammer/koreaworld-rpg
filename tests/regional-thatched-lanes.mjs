@@ -46,8 +46,8 @@ for (const c of circles) {
 }
 const W = fs.readFileSync(path.join(import.meta.dirname, '../src/chunk-worker.js'), 'utf8');
 assert.match(W, /c == 6 && r\.u \? w \/ 50 : 0;/);
-assert.match(W, /lin\(c == 6 && r\.u \? \[/);
-assert.match(W, /c == 6 && !r\.u && w >= 4\) ribbon/);
+assert.match(W, /lin\(c == 6 && rCode \? \[/);
+assert.match(W, /c == 6 && !rCode && w >= 4\) ribbon/);
 // a village chunk builds in the real worker with the served tables
 let last = null, ready; const up = new Promise(r => ready = r);
 globalThis.self = { location: { href: 'https://example.test/src/chunk-worker.js' }, postMessage(v) { last = v; if (v.type === 'ready') ready(); } };
