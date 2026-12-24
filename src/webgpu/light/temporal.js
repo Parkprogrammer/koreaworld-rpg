@@ -1,7 +1,7 @@
 // Smooth edges and full resolution from several jittered frames.
 // Adapted from TAAUNode in Three r187 (three/addons/tsl/display/TAAUNode.js, MIT, Three.js authors). Changes:
 // history remembers which pixels moved on their own, so ground that a walker or car just left does not keep its colour,
-// and where a thin wire or bar was hit a moment ago, so it stays while single frames miss it,
+// and how dark a thin bar was that some frame hit a moment ago, so it stays while single frames miss it,
 // taps stop at the border of the picture, and a resolution step keeps the history. Two targets take turns as result and
 // history, so the full-size picture is never copied.
 import { DepthTexture, HalfFloatType, LinearFilter, Matrix4, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, WebGLCoordinateSystem } from 'three/webgpu';
@@ -117,21 +117,22 @@ export class Temporal extends Node {
       const fast = speed.div(128).saturate().toVar();
       const spread = m2.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(mix(.5, 1, fast.oneMinus().pow(2))).toVar();
       const kept = history.sample(was).toVar(), past = max(vec4(0), kept).toVar(), old = vec4(past.rgb, 1).toVar();
-      const clipped = clipAABB(vec4(mean.rgb, 1), old, mean.sub(spread), mean.add(spread)).toVar();
       // Something else crossed this place a moment ago and is gone. The memory fades over a few frames.
-      const uncovered = past.a.sub(own).smoothstep(.1, .5).toVar();
+      const uncovered = past.a.sub(own).smoothstep(.1, .5).toVar(), still = uncovered.oneMinus().mul(speed.smoothstep(.02, 1).oneMinus()).toVar();
+      // A dark bar thinner than a pixel is missed by most frames. The alpha of the memory, below zero, keeps by which share
+      // it was darker than what is around it, a little less every frame, and so much darker the old colour may be.
+      const light = luminance(mean.rgb).toVar(), dark = max(light.sub(luminance(now.rgb)).div(light.max(1e-4)), kept.a.negate().mul(.78)).saturate().mul(still).toVar();
+      const clipped = clipAABB(vec4(mean.rgb, 1), old, min(mean.sub(spread), mean.mul(dark.oneMinus())), mean.add(spread)).toVar();
       // A wire or lane line thinner than a pixel is missed by some frames. Do not clip it away while all is still.
-      // Between two hits the alpha of the memory, below zero, tells how long ago the last one was.
-      const thin = luminance(now.rgb).sub(luminance(mean.rgb)).abs().div(luminance(mean.rgb).max(1e-4)).smoothstep(0, .2);
-      const still = uncovered.oneMinus().mul(speed.smoothstep(.02, 1).oneMinus()).toVar(), seen = max(thin, kept.a.negate().mul(.85)).mul(still).toVar();
-      const lock = inside.and(gap.abs().lessThan(.0005)).select(max(thin.mul(still), seen.smoothstep(.1, .4)), float(0));
+      const thin = luminance(now.rgb).sub(light).abs().div(light.max(1e-4)).smoothstep(0, .2);
+      const lock = inside.and(gap.abs().lessThan(.0005)).select(thin, float(0)).mul(still);
       // Another depth means something new came into view, but only when the picture moves. Between the leaves of a tree
       // each frame hits a leaf or the wall behind it, and starting over every time would leave grains.
       const other = same.select(float(0), speed.smoothstep(.05, 2).mul(.9).add(.08));
       const amount = max(float(.03).add(fast), uncovered.mul(.9), other).saturate();
       const out = flickerReduction(vec4(now.rgb, 1), mix(clipped, old, lock), known.select(amount, float(1)));
       const moved = max(own, past.a.mul(.6)).toVar();
-      return vec4(out.rgb, moved.greaterThan(.05).select(moved, seen.negate()).mul(this.fresh.oneMinus()));
+      return vec4(out.rgb, moved.greaterThan(.05).select(moved, dark.negate()).mul(this.fresh.oneMinus()));
     })();
     this.material.needsUpdate = true;
     return this.textureNode;

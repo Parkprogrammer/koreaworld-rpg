@@ -41,6 +41,8 @@ try {
     }
     const bars = await page.evaluate('api.bars()'); console.log(mode, 'bars', JSON.stringify(bars));
     assert.ok(bars.seen.every(d => d > .05) && bars.after.every(d => Math.abs(d) < .02), mode + ': thin bars before a lit window vanish, or stay when they are gone');
+    const leave = await page.evaluate('api.leave()'); console.log(mode, 'leave', JSON.stringify(leave));
+    assert.ok(leave.trail < 40 && leave.glow < 600, mode + ': a walker leaves lines behind, or a window that went dark still glows');
     const sheet = await page.evaluate('api.sheet()'); console.log(mode, 'sheet', JSON.stringify(sheet));
     for (const [turn, want] of [['first', [0, 1, 2]], ['second', [2, 0, 1]]]) assert.deepEqual(sheet[turn].map(c => c.indexOf(Math.max(...c))), want, mode + ': a board still shows its old picture');
     const rooms = await page.evaluate('api.rooms()'); console.log(mode, 'rooms', JSON.stringify(rooms));
