@@ -1,10 +1,10 @@
-// Korean archery at the drill ground of the fortress. E draws the bow, E again lets go; the view is the aim. Gravity, the wind that
+// Korean archery at the drill ground of the fortress. F draws the bow, F again lets go; the view is the aim. Gravity, the wind that
 // turns slowly and arms that tire decide the rest (core.js). The range is shorter than the 145 m of the sport, as for visitors.
 import './moves.js';
 import { byHand } from './kit.js';
 import { BOW, flight, lift, power, tremble, points, why, windAt, archeryReward } from './core.js';
 const { sin, cos, PI, hypot, min, max, abs, atan2 } = Math, LEAN = .262;
-const WORD = { short: '짧았어요. 끝까지 당겨요', left: '왼쪽으로 빗나갔어요', right: '오른쪽으로 빗나갔어요', high: '조금 높았어요', low: '조금 낮았어요' };
+const KEY = () => ['KeyF', 'KeyE'].some(k => globalThis.__game.keys.has(k)), WORD = { short: '짧았어요. 끝까지 당겨요', left: '왼쪽으로 빗나갔어요', right: '오른쪽으로 빗나갔어요', high: '조금 높았어요', low: '조금 낮았어요' };
 
 export function createArchery(kit, site, ll) {
   const { G, P, st } = kit, THREE = G.THREE, at = { x: 0, z: 0 }, LIFT = lift(); [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let on = null, bow = null, sticks = null, hud = null, tries = 0;
@@ -38,10 +38,10 @@ export function createArchery(kit, site, ll) {
     hud = document.createElement('div'); hud.id = 'visit-bow'; hud.innerHTML = '<i></i><p><span class="w"></span><b class="n"></b></p>'; document.body.append(hud); run.doing = { do: 'draw_bow', side: 'R', still: true, arg: { k: 0, up: 0, tired: 0 }, fresh: true };
     run.free = kit.hold(() => { if (kit.moving() && run.state === 'rest' && run.t > .6) { end(); return false; } st.yaw = PI + st.camYaw; return on === run; }); st.seat.doing = run.doing;
     run.view = kit.view((cam, tgt) => { const y = st.camYaw, p = st.camPitch, k = run.k, tall = cam.aspect < 1, side = tall ? .30 : .42, back = tall ? 2.3 - .5 * k : 1.25 - .45 * k, f = [-sin(y) * cos(p), -sin(p), -cos(y) * cos(p)], r = [cos(y), 0, -sin(y)]; cam.position.set(P.x + r[0] * side - f[0] * back, P.y + 1.62 + .10, P.z + r[2] * side - f[2] * back); const D = 30; tgt.set(P.x + f[0] * D, P.y + 1.55 + f[1] * D, P.z + f[2] * D); const fov = 46 - 16 * k; if (abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } });
-    kit.say(byHand('🏹 E로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 움직여 겨눠요', '🏹 단추로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 밀어 겨눠요')); kit.loop(frame); wind();
+    kit.say(byHand('🏹 F로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 움직여 겨눠요', '🏹 단추로 시위를 당기고, 한 번 더 누르면 쏴요. 화면을 밀어 겨눠요')); kit.loop(frame); wind();
   }
   function wind() { if (!hud || !on) return; const w = windAt(performance.now()), a = abs(w[0]); hud.querySelector('.w').textContent = `${a < .4 ? '🍃 바람 잔잔' : w[0] > 0 ? '바람 ➡️' : '바람 ⬅️'}${a < .4 ? '' : ' ' + a.toFixed(1) + ' m/s'}`; hud.querySelector('.n').textContent = `${on.left}발 남음, ${on.total}점`; }
-  function press() { const r = on; if (!r || r.down) return; r.down = G.keys.has('KeyE');          // a key held down draws once and does not shoot by itself
+  function press() { const r = on; if (!r || r.down) return; r.down = KEY();          // a key held down draws once and does not shoot by itself
     if (r.state === 'rest' && r.left > 0 && !r.fly) { r.state = 'draw'; r.t = 0; kit.cue('home_door', .06, undefined, undefined, { rate: 1.8 }); } else if (r.state === 'draw' && r.t > .25) loose(r); }
   function loose(r) {
     const w = windAt(performance.now()), sh = tremble(r.t), T = r.t * 7, yaw = atan2(sin(PI + st.camYaw - at.yaw), cos(PI + st.camYaw - at.yaw)) + sh * sin(T * 1.3), pitch = -st.camPitch + LIFT + sh * sin(T); r.state = 'rest'; const pw = power(r.t); r.t = 0; r.left--;
@@ -54,7 +54,7 @@ export function createArchery(kit, site, ll) {
     const pan = [at.board.x, at.board.z]; if (f.pts) { r.hits++; kit.cue('step_land', .5, ...pan, { rate: 1.3 }); kit.say(f.pts === 5 ? '🎯 관중! 한가운데예요 +5점' : f.pts === 3 ? '🎯 관중! 붉은 원에 맞았어요 +3점' : `🎯 과녁에 맞았어요 +1점. ${WORD[why(f.hit, f.u, f.v)]}`); if (f.pts >= 3) kit.cue('ripple_chime', .35); } else kit.say(`💨 빗나갔어요. ${WORD[why(f.hit, f.u, f.v)] || ''}`); wind(); if (!r.left) r.wait = 2.4;
   }
   function frame(dt) {
-    const r = on; if (!r) return false; r.t += dt; r.hot += dt; if (r.down && !G.keys.has('KeyE')) r.down = false; if (r.hot > .5) { r.hot = 0; wind(); } const drawing = r.state === 'draw'; r.k += ((drawing ? power(r.t) : 0) - r.k) * min(1, dt * (drawing ? 9 : 22)); const arg = r.doing.arg; arg.k = r.k; arg.up = -st.camPitch; arg.tired = drawing ? min(1, max(0, (r.t - 2.6) / 4)) : 0; if (drawing) { const s = tremble(r.t); st.camYaw += s * cos(r.t * 5) * dt * 3; st.camPitch += s * sin(r.t * 6.3) * dt * 3; if (r.t > 9) loose(r); }
+    const r = on; if (!r) return false; r.t += dt; r.hot += dt; if (r.down && !KEY()) r.down = false; if (r.hot > .5) { r.hot = 0; wind(); } const drawing = r.state === 'draw'; r.k += ((drawing ? power(r.t) : 0) - r.k) * min(1, dt * (drawing ? 9 : 22)); const arg = r.doing.arg; arg.k = r.k; arg.up = -st.camPitch; arg.tired = drawing ? min(1, max(0, (r.t - 2.6) / 4)) : 0; if (drawing) { const s = tremble(r.t); st.camYaw += s * cos(r.t * 5) * dt * 3; st.camPitch += s * sin(r.t * 6.3) * dt * 3; if (r.t > 9) loose(r); }
     const off = atan2(sin(PI + st.camYaw - at.yaw), cos(PI + st.camYaw - at.yaw)); if (abs(off) > .5) st.camYaw -= (abs(off) - .5) * (off > 0 ? 1 : -1); st.camPitch = min(.35, max(-.45, st.camPitch));
     n = 0; const Lh = hand('L'), Rh = hand('R'), y = st.camYaw, p = st.camPitch, f = new THREE.Vector3(-sin(y) * cos(p), -sin(p), -cos(y) * cos(p));
     if (Lh && Rh) { const g = Lh.clone().addScaledVector(f, .085); bow.position.copy(g); bow.lookAt(g.clone().add(f)); bow.updateMatrixWorld(); const up = new THREE.Vector3(0, .6, .01).applyMatrix4(bow.matrixWorld), dn = new THREE.Vector3(0, -.6, .01).applyMatrix4(bow.matrixWorld), mid = up.clone().add(dn).multiplyScalar(.5), nock = r.k > .04 ? Rh.clone().addScaledVector(f, .09) : mid; const pull = nock.clone().sub(mid), nk = r.k > .04 ? mid.clone().addScaledVector(f, min(0, pull.dot(f))) : mid; rod(up, nk, .004); rod(nk, dn, .004); if (r.left > 0 && !r.fly) shaft(nk.clone().addScaledVector(f, .80), f); }
@@ -67,7 +67,7 @@ export function createArchery(kit, site, ll) {
   }
   return {
     id: 'archery', icon: '🏹', name: '국궁 체험', hint: `화살 ${BOW.arrows}발 ${BOW.price.toLocaleString()}원`, at, step, start: begin, press, end,
-    near(out) { if (on) { out.push({ kind: 'visit', x: P.x, z: P.z, d: 0, r: 2, low: -3, icon: '🏹', label: on.state === 'draw' ? '쏘기' : on.fly || !on.left ? '화살 보기' : '시위 당기기', run: press }); return; } if (at.y == null) return; const d = kit.away(at); if (d < 5) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 5, icon: '🏹', label: '국궁 쏘기 2,000원', run: begin }); },
+    near(out) { if (on) { out.push({ kind: 'visit', x: P.x, z: P.z, d: -1, r: 2, low: -3, icon: '🏹', label: on.state === 'draw' ? '쏘기' : on.fly || !on.left ? '화살 보기' : '시위 당기기', run: press }); return; } if (at.y == null) return; const d = kit.away(at); if (d < 5) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 5, icon: '🏹', label: '국궁 쏘기 2,000원', run: begin }); },
     info: () => ({ on: !!on, y: at.y, yaw: at.yaw, left: on?.left, total: on?.total, state: on?.state, last: on?.last && { u: +on.last.u.toFixed(2), v: +on.last.v.toFixed(2), pts: on.last.pts, w: on.last.w.map(x => +x.toFixed(1)) } }), dispose: end,
   };
 }

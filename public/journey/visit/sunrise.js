@@ -26,7 +26,7 @@ export function createSunrise(kit, site, ll) {
       if (on !== run) return false; run.u = min(1.25, run.u + dt / RISE.seconds); k = min(1, k + dt / 2.5); const e = k * k * (3 - 2 * k), dy = atan2(sin(cam - y0), cos(cam - y0)); if (k < 1) { st.camYaw = y0 + dy * e; st.camPitch = p0 + (.02 - p0) * e; }
       if (run.u <= 1 && (run.set -= dt) <= 0) { run.set = .25; G.setClockH?.(riseClock(T.rise, run.u)); if ((run.sky = (run.sky || 0) + 1) % 8 === 0) G.env.applyTod(3); }
       if ((run.talk -= dt) <= 0 && run.people.length) { run.talk = run.up ? 2.2 : 4.6; kit.speak(pick(run.people), pick(!run.up ? WAIT : clear() ? UP : GREY)); }
-      if (!run.up && run.u > .68) { run.up = true; run.talk = .1; kit.cue('ripple_chime', .4); run.people.forEach((A, i) => { kit.stopAct(A, 'warm'); setTimeout(() => A.d && kit.act(A, ['photo', 'cheer', 'point', 'clap'][i % 4], { seconds: i % 4 ? 3 : 9 }), 300 + i * 500); }); if (!clear()) kit.say('☁️ 구름이 많아 해는 안 보이지만 날이 밝았어요'); else kit.say(byHand('🌅 해가 올라와요. E를 눌러 소원을 빌어요', '🌅 해가 올라와요. 단추를 눌러 소원을 빌어요')); }
+      if (!run.up && run.u > .68) { run.up = true; run.talk = .1; kit.cue('ripple_chime', .4); run.people.forEach((A, i) => { kit.stopAct(A, 'warm'); setTimeout(() => A.d && kit.act(A, ['photo', 'cheer', 'point', 'clap'][i % 4], { seconds: i % 4 ? 3 : 9 }), 300 + i * 500); }); if (!clear()) kit.say('☁️ 구름이 많아 해는 안 보이지만 날이 밝았어요'); else kit.say(byHand('🌅 해가 올라와요. F를 눌러 소원을 빌어요', '🌅 해가 올라와요. 단추를 눌러 소원을 빌어요')); }
       if (run.wish && (run.wishT -= dt) <= 0) finish(run); else if (run.u >= 1.25) finish(run);
     });
   }
@@ -36,7 +36,7 @@ export function createSunrise(kit, site, ll) {
   return {
     id: 'sunrise', icon: '🌅', name: '해돋이 기다리기', hint: `오늘 해 뜨는 시각 ${T ? hhmm(T.rise) : ''}`, at, start: begin,
     step() { if (at.y == null) { const q = spot(); if (q.y != null && !at.on) { at.on = kit.props.add({ id: 'sun-' + site.id, kind: 'board', x: q.x + sin(yaw + 1.75) * 3.6, y: 0, z: q.z + cos(yaw + 1.75) * 3.6, yaw: yaw + PI, text: ['해돋이 자리', `오늘 해 뜸 ${hhmm(T.rise)}`] }); at.on.y = G.surfaceAt(at.on.x, at.on.z, q.y + 2, 2.8); } } },
-    near(out) { if (on) { if (on.up && !on.wish) out.push({ kind: 'visit', x: P.x, z: P.z, d: 0, r: 2, low: -2, icon: '🙏', label: '소원 빌기', run: wish }); return; } const d = kit.away(at); if (at.y != null && d < 7) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 7, icon: '🌅', label: '해돋이 기다리기', run: begin }); },
+    near(out) { if (on) { if (on.up && !on.wish) out.push({ kind: 'visit', x: P.x, z: P.z, d: -1, r: 2, low: -2, icon: '🙏', label: '소원 빌기', run: wish }); return; } const d = kit.away(at); if (at.y != null && d < 7) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 7, icon: '🌅', label: '해돋이 기다리기', run: begin }); },
     info: () => on && { u: +on.u.toFixed(2), people: on.people.length, up: on.up }, dispose() { stop(); },
   };
 }
