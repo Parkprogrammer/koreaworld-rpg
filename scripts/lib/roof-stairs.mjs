@@ -26,7 +26,11 @@ export function roofStairs(k,[x,z],[dx,dz],roof,h,passage){
   for(let i=0;i<count;i++){
     const a=i*run,b=(i+1)*run,t=y(i);
     const plan=rect(a,b,-half,half);
-    k.volume(plan,low(i),t);
+    // The long landing edge and the shorter tread edge are rounded
+    // independently in world-space Float32. Tuck 1 cm of the first
+    // collider under the landing so a foot on the seam has support.
+    // Keep both visible surfaces and the other risers at full pitch.
+    k.volume(i===0?rect(-.01,b,-half,half):plan,low(i),t);
     k.roof(plan,t,0xaeb5b5);
     riser.surface(0,2*half,y(i+1),t,b,0x637886);
     k.roof(rect(b-.06,b-.01,-half,half),t+.012,0xe6ddbf);
