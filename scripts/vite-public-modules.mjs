@@ -72,8 +72,10 @@ export function publicVersions(dir, salt = '') {
 // Runs before anything else on the page. The address must match the preload links below.
 // Map chunks, models and other files keep plain addresses, so after a change of build the browser may still hold the old
 // ones for ten minutes. During that time they are revalidated, which costs a short answer when they did not change.
+// A page that hands an address to a worker gives it __koopKeyed(address), or the worker downloads the same file again.
 const versionedFetch = (data, build) => '<script>(()=>{const V=' + JSON.stringify(data) + `,B=new URL('.',document.baseURI).href,f=fetch;let T=0;
 try{const k='koop.build',[b,t]=(localStorage.getItem(k)||'').split(' ');T=b==='${build}'?+t:b?Date.now()+6e5:0;localStorage.setItem(k,'${build} '+T)}catch{}
+window.__koopKeyed=u=>{const a=new URL(u,B),v=V[a.href.slice(B.length)];return v?a.href+'?'+v:a.href};
 window.fetch=function(u,o){try{const q=u instanceof Request,a=new URL(q?u.url:u,B);if(a.href.startsWith(B)){const v=!q&&V[a.pathname.slice(new URL(B).pathname.length)];if(v){a.search+=(a.search?'&':'?')+v;u=a.href}else if(Date.now()<T&&!o?.cache&&(!q||u.cache==='default'))o={...o,cache:'no-cache'}}}catch{}return f.call(this,u,o)}})()</script>`;
 
 export function versionHtml(html, { modules, data, classic }) {

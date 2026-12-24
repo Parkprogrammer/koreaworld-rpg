@@ -32,4 +32,11 @@ const dir = new URL('../public/places/', import.meta.url), src = f => readFileSy
   const m = JSON.parse(readFileSync(new URL('../public/data/landmarks-meta.json', import.meta.url), 'utf8')).meta.find(q => q.id === 'bongeunsa'), p = m.coll.find(c => c.pts);
   assert.ok(p && p.pts.every(([x]) => x < -90) && m.r > 100);
 }
+{ // every place can be found in the search, the random trip and the daily destination, with a view on arrival
+  const { jumpSpots } = JSON.parse(readFileSync(new URL('../public/data/world-static.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  for (const s of SITES) {
+    const near = jumpSpots.filter(([, , lon, lat, yaw]) => Number.isFinite(yaw) && Math.hypot((lon - s.lon) * 88237, (lat - s.lat) * 110950) < s.r * .8);
+    assert.ok(near.some(([name]) => en[name]), s.id);
+  }
+}
 console.log(`[PASS] ${SITES.length} places`);
