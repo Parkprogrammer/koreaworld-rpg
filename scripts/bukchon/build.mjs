@@ -177,7 +177,7 @@ async function write({ A, M, ox, oy, oz }, id) {
       .setAttribute('TEXCOORD_0', acc(Uint16Array.from(uv, (v, i) => Math.round((v - lo[i & 1]) / (hi[i & 1] - lo[i & 1]) * 65535)), 'VEC2', true));
     if (kind === 'giwa') prim.setAttribute('NORMAL', acc(Int8Array.from(nor, v => Math.round(v * 127)), 'VEC3', true));
     const node = doc.createNode(`${id}-${kind}`).setScale([ext, ext, ext]).setMesh(doc.createMesh(kind).addPrimitive(prim));
-    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
+    if (cut) node.setExtras({ standardCount: S, standardVerts: base, strips: { ...cut.list, ...(A.reach && { reach: A.reach }), at: cut.list.at.map(v => v + S), most: Math.max(...cut.list.at.map((v, i, t) => t[Math.min(t.length - 1, i + 120 / STRIP + 1)] - v)) } });
     scene.addChild(node); tris += idx.length / 3; verts += nv;
   }
   const io = new NodeIO().registerExtensions([KHRMeshQuantization, EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });

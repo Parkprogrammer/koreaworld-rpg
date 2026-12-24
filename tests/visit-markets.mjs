@@ -37,4 +37,8 @@ for (const f of ['gwangjang', 'seochon', 'market-table']) {
   if (f !== 'market-table') for (const m of said.matchAll(/'([^'\n]*[가-힣][^'\n]*)'/g)) if (!en[m[1]] && m[1] !== '여자' && m[1] !== '남자') missing.add(m[1]);
 }
 assert.deepEqual([...missing], [], 'lines without English');
+{ // what the roof of the lane hides is left out only under it
+  const { roofed } = await import('../public/visit/market-table.js'), lane = [[0, 0], [30, 0], [60, 10]], at = (x, y, z) => Math.round(roofed(lane, [x, y, z], 0));
+  assert.deepEqual([at(5, 1.7, 1), at(30, 1.7, 0), at(-2, 1.7, 0), at(5, 9, 0), at(5, 1.7, 6), at(64, 1.7, 11)], [5, 30, -1, -1, -1, -1]);
+}
 console.log('visit-markets ok');

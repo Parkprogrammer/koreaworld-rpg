@@ -250,7 +250,7 @@ export function create(K) {
   function step(dt) {
     const at = P(); if (cardT > 0 && (cardT -= dt) <= 0 && card) { const c = card; c.classList.add('off'); setTimeout(() => { c.remove(); if (card === c) card = null; }, 360); }
     if ((clockT -= dt) <= 0) {
-      clockT = .3; let bd = 1e9, pd = 1e9, b = null; close = null; for (const s of desks) { const d = hypot((s.X ?? s.x) - at.x, (s.Z ?? s.z) - at.z); if (d < bd) { bd = d; b = s; } }
+      clockT = .3; let bd = 1e9, pd = 1e9, b = null; close = null; for (const s of desks) { const d = hypot((s.X ?? s.x) - at.x, (s.Z ?? s.z) - at.z); if (d < bd) { bd = d; b = s; } if (s.mesh) { s.mesh.visible = d < 60; s.mesh.castShadow = d < 12; } }          // a chest of 1.4 m: beyond that a few pixels
       for (const p of palaces) { const d = hypot(p.x - at.x, p.z - at.z); if (p.id === 'jongmyo') { jongmyoBooth(d); if (jongmyoMesh) jongmyoMesh.visible = d < 240; } if (d < pd) { pd = d; if (d < 170) close = p; } }
       if (desk && desk !== b || desk && bd > SHOW) { unbuild(desk); if (tool) tool.visible = false; desk = null; }
       if (b && bd < BUILD && coll()) { desk = b; if (!b.mesh && !(b.retry > performance.now())) build(b); }

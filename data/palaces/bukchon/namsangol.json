@@ -1,7 +1,7 @@
 {
  "name": "남산골 한옥마을",
  "center": [37.5593,126.9943],
- "atlas": "namsangol-atlas",
+ "reach": 28, "atlas": "namsangol-atlas",
  "note": "Outlines and lanes from OpenStreetMap (ODbL). Which house is which, wings, doors and walls follow the guide board of the village and photographs. Heights and inner divisions are estimates. ground: outline of the pale earth yards for the terrain cover.",
  "houses": {
   "2,1/147": {"parts":[{"court":false,"gate":false,"form":"block","base":"sago","angle":-4.4,"outline":[[37.5596645,126.9942018],[37.5596825,126.9944955],[37.559518,126.9945115],[37.5595144,126.9944527],[37.5596285,126.9944417],[37.5596175,126.9942609],[37.5595779,126.9942647],[37.5595746,126.9942104]],"floor":0.3,"doors":["south"],"terrace":true,"steps":true,"ends":[["hip","hip"]],"pitch":1.1},{"court":false,"gate":false,"form":"block","base":"sago","angle":-4.4,"outline":[[37.5595423,126.9942136],[37.5595544,126.9944124],[37.5595122,126.9944165],[37.5595,126.9942177]],"ends":[["hip","hip"]]}]},

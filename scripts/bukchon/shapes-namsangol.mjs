@@ -115,7 +115,7 @@ export function village(M, V, { solid, anchor, toXZ, heightAt, report }) {
     for (const [a, b, d] of [[[-hu, hv], [hu, hv], [0, 1]], [[-hu, -hv], [hu, -hv], [0, -1]], [[hu, -hv], [hu, hv], [1, 0]], [[-hu, -hv], [-hu, hv], [-1, 0]]]) wall(M, F, a, b, low - .4, y, d, 'rubble', { f1: Math.min(1, (y - low + .4) / 1.3) });
     box(M, F, -hu, hu, -hv, hv, y - .02, y, GRANITE, { skip: 'fblr' }); M.fine = true;
     for (let row = 0; row < 3; row++) for (let i = 0, n = Math.floor(q.w / (.62 + .1 * (2 - row))); i < n; i++) {
-      const s = (row === 0 ? 1.05 : row === 1 ? .8 : .55) * (.88 + .24 * rnd()), u = -hu + (i + .5) * q.w / n, v = -hv + .5 + row * (q.d - .9) / 2, hex = rnd() < .5 ? JAR : JAR2, n8 = row === 2 ? 7 : 9;
+      const s = (row === 0 ? 1.05 : row === 1 ? .8 : .55) * (.88 + .24 * rnd()), u = -hu + (i + .5) * q.w / n, v = -hv + .5 + row * (q.d - .9) / 2, hex = rnd() < .5 ? JAR : JAR2, n8 = row === 2 ? 5 : 7;
       let a = [.2, 0]; for (const b of [[.33, .34], [.34, .58], [.24, .84]]) { pole(M, F, u, v, a[0] * s, b[0] * s, y + a[1] * s, y + b[1] * s, hex, n8); a = b; }
       pole(M, F, u, v, .29 * s, .27 * s, y + .82 * s, y + .9 * s, hex, n8, [0, 0], true); pole(M, F, u, v, .07 * s, .05 * s, y + .9 * s, y + .97 * s, hex, 5, [0, 0], true);
     }
@@ -125,24 +125,24 @@ export function village(M, V, { solid, anchor, toXZ, heightAt, report }) {
 
   const pine = (F, y, s, lean = rnd() * TAU) => {
     let u = 0, v = 0, h = y - .4, r = .19 * s; const L = [Math.cos(lean), Math.sin(lean)], tops = [];
-    for (let i = 0; i < 4; i++) { const k = [.55, .95, .3, -.5][i] * s, w = rnd() * .5 - .25, d = [L[0] * k + w, L[1] * k - w], t = (i ? 1.25 : 1.5) * s; pole(M, F, u, v, r, r * .78, h, h + t, i > 1 ? 0x9c4a2e : BARK, 6, d); u += d[0]; v += d[1]; h += t; r *= .78; tops.push([u, h, v]); }
+    for (let i = 0; i < 4; i++) { const k = [.55, .95, .3, -.5][i] * s, w = rnd() * .5 - .25, d = [L[0] * k + w, L[1] * k - w], t = (i ? 1.25 : 1.5) * s; pole(M, F, u, v, r, r * .78, h, h + t, i > 1 ? 0x9c4a2e : BARK, i > 1 ? 4 : 5, d); u += d[0]; v += d[1]; h += t; r *= .78; tops.push([u, h, v]); }
     // A cloud of needles: a low uneven cushion with a jagged rim, hollow below, so that no two edges look alike
-    const tuft = (cu, cy, cv, R, H, n = 12) => { const a0 = rnd() * TAU, J = Array.from({ length: n }, (_, k) => [(k & 1 ? .68 : 1) * (.80 + .34 * rnd()), (rnd() - .6) * .34 * H]), ring = (q, y1, k, wob = 1) => { const a = a0 + k / n * TAU, w = R * (q < 1 ? q * (.86 + .14 * J[k][0]) : J[k][0]); return F.p(cu + Math.cos(a) * w, y1 + J[k][1] * wob, cv + Math.sin(a) * w); };
+    const tuft = (cu, cy, cv, R, H, n = 9) => { const a0 = rnd() * TAU, J = Array.from({ length: n }, (_, k) => [(k & 1 ? .68 : 1) * (.80 + .34 * rnd()), (rnd() - .6) * .34 * H]), ring = (q, y1, k, wob = 1) => { const a = a0 + k / n * TAU, w = R * (q < 1 ? q * (.86 + .14 * J[k][0]) : J[k][0]); return F.p(cu + Math.cos(a) * w, y1 + J[k][1] * wob, cv + Math.sin(a) * w); };
       const top = F.p(cu + (rnd() - .5) * .3 * R, cy + H * (.9 + .3 * rnd()), cv + (rnd() - .5) * .3 * R), dip = F.p(cu, cy + H * .30, cv);
       for (let k = 0; k < n; k++) { const m = a0 + (k + .5) / n * TAU, out = F.d(Math.cos(m), Math.sin(m)), j = (k + 1) % n, A = ring(1, cy, k), B = ring(1, cy, j), C = ring(.62, cy + H * .66, j, -.8), D = ring(.62, cy + H * .66, k, -.8), x = k * .37, w = .37;
         M.face('atlas', [A, B, C, D], [pic('needle', x, .06), pic('needle', x + w, .06), pic('needle', x + w * .8, .6), pic('needle', x + w * .2, .6)], COL.white, [out[0], .5, out[2]]);
         M.face('atlas', [D, C, top], [pic('needle', x, .6), pic('needle', x + w, .6), pic('needle', x + w / 2, .98)], COL.white, [0, 1, 0]);
-        M.face('atlas', [A, B, dip], [pic('needle', x, .02), pic('needle', x + w, .02), pic('needle', x + w / 2, .2)], 0x8a9a88, [0, -1, 0]); } };
-    tuft(...tops[3], 1.0 * s, .72 * s); tuft(tops[3][0] + .55 * s, tops[3][1] - .28 * s, tops[3][2] - .4 * s, .8 * s, .5 * s, 10);
-    for (let i = 0; i < 6; i++) { const [a, b, c] = tops[1 + (i >> 1)], m = lean + i * 2.4 + rnd(), R = (1.75 - .24 * (i >> 1) - rnd() * .3) * s; const q = [a + Math.cos(m) * R, b + (.05 + .3 * rnd()) * s, c + Math.sin(m) * R]; pole(M, F, a, c, .07 * s, .04 * s, b - .25 * s, q[1] + .1, BARK, 4, [q[0] - a, q[2] - c]);
-      const w = (.92 - .1 * (i >> 1)) * s, e = m + 1.2 + rnd(); tuft(q[0], q[1], q[2], w, .46 * s, 10); tuft(q[0] + Math.cos(e) * w * .75, q[1] + (rnd() - .35) * .4 * s, q[2] + Math.sin(e) * w * .75, w * .72, .36 * s, 8); }
+        M.fine = true; M.face('atlas', [A, B, dip], [pic('needle', x, .02), pic('needle', x + w, .02), pic('needle', x + w / 2, .2)], 0x8a9a88, [0, -1, 0]); M.fine = false; } };
+    tuft(...tops[3], 1.0 * s, .72 * s); tuft(tops[3][0] + .55 * s, tops[3][1] - .28 * s, tops[3][2] - .4 * s, .8 * s, .5 * s, 7);
+    for (let i = 0; i < 6; i++) { const [a, b, c] = tops[1 + (i >> 1)], m = lean + i * 2.4 + rnd(), R = (1.75 - .24 * (i >> 1) - rnd() * .3) * s; const q = [a + Math.cos(m) * R, b + (.05 + .3 * rnd()) * s, c + Math.sin(m) * R]; pole(M, F, a, c, .07 * s, .04 * s, b - .25 * s, q[1] + .1, BARK, 3, [q[0] - a, q[2] - c]);
+      const w = (.92 - .1 * (i >> 1)) * s, e = m + 1.2 + rnd(); tuft(q[0], q[1], q[2], w, .46 * s, 7); tuft(q[0] + Math.cos(e) * w * .75, q[1] + (rnd() - .35) * .4 * s, q[2] + Math.sin(e) * w * .75, w * .72, .36 * s, 5); }
   };
   for (const [lat, lon, s] of V.pines) { const F = frame([lat, lon]), y = ground(F, 0, 0); firm(F, -.2, .2, -.2, .2, y + 2.5); pine(F, y, s); }
 
   const plum = (F, y, s) => { // bare in winter
     const limb = (u, v, h, dir, up, len, r, depth) => {
-      const d = [Math.cos(dir) * len * (1 - up), Math.sin(dir) * len * (1 - up)]; M.fine = depth > 2; pole(M, F, u, v, r, r * .62, h, h + len * up, BARK, depth > 1 ? 3 : 5, d); M.fine = false; if (depth > 3) return;
-      const n = depth === 0 ? 4 : 3; for (let i = 0; i < n; i++) limb(u + d[0], v + d[1], h + len * up, dir + (depth ? (i - 1) * .75 : i * TAU / n) + rnd() * .5, .42 + rnd() * .34, len * (.62 + rnd() * .2), r * .6, depth + 1); };
+      const d = [Math.cos(dir) * len * (1 - up), Math.sin(dir) * len * (1 - up)]; M.fine = depth > 2; pole(M, F, u, v, r, r * .62, h, h + len * up, BARK, depth > 3 ? 2 : depth > 1 ? 3 : 5, d); M.fine = false; if (depth > 3) return;
+      const n = depth === 0 ? 4 : depth === 3 ? 2 : 3; for (let i = 0; i < n; i++) limb(u + d[0], v + d[1], h + len * up, dir + (depth ? (i - (n - 1) / 2) * .75 : i * TAU / n) + rnd() * .5, .42 + rnd() * .34, len * (.62 + rnd() * .2), r * .6, depth + 1); };
     limb(0, 0, y - .3, rnd() * TAU, .93, 1.5 * s, .15 * s, 0);
   };
   for (const [lat, lon, s] of V.plums) { const F = frame([lat, lon]), y = ground(F, 0, 0), low = firm(F, -.8, .8, -.8, .8, y + .28); box(M, F, -.8, .8, -.8, .8, low - .3, y + .22, GREY, { top: 0x5d4a3c }); plum(F, y + .2, s); }

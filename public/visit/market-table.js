@@ -214,14 +214,15 @@ export function chopsticks(H) {
 }
 
 // ---- sellers and customers
-const SEEN = 30;
+const SEEN = 24, MOST = 7; // metres, and how many of them at once: each is a full body to draw
 export function crowd() {
   let list = [], mine = null, open = null; const coll = () => G()?.streamer?.collider;
   return {
     /** list of { id, x, y, z, yaw, age, sex, seat height or 0, task, eat } */
     set(q) { list = q.map(p => ({ id: p.id, uid: p.id, age: p.age, sex: p.sex, x: p.x, z: p.z, floor: p.y, y: -1e4, yaw: p.yaw, mode: p.seat ? 'sit' : 'stand', task: p.task, duty: p.duty, ...(p.col && { col: p.col }), ...(p.seat && { seatHeight: p.seat, tableYaw: p.yaw }), ...(p.eat && { spoon: { weight: 0 } }), p: p.p ?? .5 })); mine = null; },
     /** now and then: only people near the player stand there */
-    step(on) { const c = coll(), P = G()?.st?.pos; if (!c || !P) return; open = on; if (!mine && on && !c.outdoorVisitors) c.outdoorVisitors = mine = list; if (mine && (!on || c.outdoorVisitors !== mine)) { if (c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; } for (const q of list) { if (q.lk && q.task === 'prep') q.lk.taskY = .80; q.y = on && !q.away && hypot(q.x - P.x, q.z - P.z) < SEEN ? q.floor : -1e4; } },
+    step(on) { const c = coll(), P = G()?.st?.pos; if (!c || !P) return; open = on; if (!mine && on && !c.outdoorVisitors) c.outdoorVisitors = mine = list; if (mine && (!on || c.outdoorVisitors !== mine)) { if (c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; } const near = list.map(q => (on && !q.away ? hypot(q.x - P.x, q.z - P.z) - (q.y > -1e3 ? 1.5 : 0) : 1e9)), last = Math.min(SEEN, [...near].sort((a, b) => a - b)[MOST - 1] ?? SEEN);
+      list.forEach((q, i) => { if (q.lk && q.task === 'prep') q.lk.taskY = .80; q.y = near[i] <= last && near[i] < SEEN ? q.floor : -1e4; }); },
     get list() { return list; }, get open() { return open; }, clear() { const c = coll(); if (c && mine && c.outdoorVisitors === mine) delete c.outdoorVisitors; mine = null; },
   };
 }
@@ -231,4 +232,29 @@ export function solids(list) { const ex = G()?.streamer?.collider; if (ex?.addEx
 export function voices(L) { let E = null; const on = new Set(); import('../street/encounters.js').then(m => { E = m; }).catch(() => {}); return { tell(who, text, s = 4.5) { if (!E || !who) return; const A = who.voice ||= { x: who.x, y: who.floor ?? who.y, z: who.z, height: who.mode === 'sit' ? 1.2 : 1.6 }; E.speak(A, L(text), s); on.add(A); }, step(dt) { for (const A of on) { E.bubble(A, dt); if (!A.el) on.delete(A); } }, clear() { for (const A of on) A.el?.remove(); on.clear(); } }; }
 /** a line of [x, z] points: at(s) gives { x, z, yaw } with the local x along the line */
 export function route(pts) { const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { length: L.at(-1), at(s) { let i = 1; while (i < pts.length - 1 && L[i] < s) i++; const [ax, az] = pts[i - 1], [bx, bz] = pts[i], k = (s - L[i - 1]) / (L[i] - L[i - 1]); return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, yaw: atan2(az - bz, bx - ax) }; } }; }
+/** Metres of roofed lane left to the nearer end, or -1 beside it, above it and outside. */
+export function roofed(pts, [x, y, z], ground, half = 3.5, high = 4.5) {
+  if (!(y - ground < high && y > ground - 1)) return -1;
+  let along = 0, best = -1, off = half; const total = route(pts).length;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, len = hypot(dx, dz), t = ((x - ax) * dx + (z - az) * dz) / len, k = Math.max(0, Math.min(len, t)), d = hypot(x - ax - dx * k / len, z - az - dz * k / len);
+    if (d <= off && (t >= 0 || i > 1) && (t <= len || i < pts.length - 1)) { off = d; best = Math.min(along + k, total - along - k); }
+    along += len;
+  }
+  return best;
+}
+// Under the roof of a market lane nobody sees the far towers and what stands on roofs (0 to 1 pixel of 130,000, ten metres in),
+// nor the stream down in its channel. They are left out there, which makes room for the people at the counters.
+const HIGH_UP = ['seoul-skyline', 'roof-life-levels', 'roof-life-3-levels', 'roof-billboard-legends', 'tower-names', 'tower-fins', 'lm-far-batch', 'rock-domes', 'route-shields', 'highway-gantry-levels'];
+export function underRoof(scene, pts) {
+  let deep = false; const kept = new Map(), show = () => { for (const [o, m] of kept) if (o.layers.mask === 0) o.layers.mask = m; kept.clear(); };
+  return {
+    step() {
+      const e = G()?.camera?.position, left = e ? roofed(pts, [e.x, e.y, e.z], G().heightAt?.(e.x, e.z) ?? NaN) : -1; scene.userData.underRoof = left > 3;
+      if (left > 10 !== deep) { deep = left > 10; if (!deep) return show(); }
+      if (deep) for (const o of scene.children) if (HIGH_UP.includes(o.name) && o.layers.mask) { kept.set(o, o.layers.mask); o.layers.mask = 0; }
+    },
+    clear() { deep = false; scene.userData.underRoof = false; show(); },
+  };
+}
 export const chance = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };

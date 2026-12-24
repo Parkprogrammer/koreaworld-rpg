@@ -73,7 +73,7 @@ export function create(K) {
     G.lamps = [];
     for (const [x, z] of LAMPS) {
       const h = y(x, z); if (coll.hits?.({ x, y: h, z }, .25) || coll.roofAt?.(x, z, 1e4) > h + .5) continue; const a = x < 1430 ? 0 : PI / 2; G.lamps.push([x, h, z]);
-      s.at(x, h, z, a).post(GRAN, 0, 0, 0, .16, .15, .12, 8).post(IRON, 0, .1, 0, .055, .045, 3.5, 7).add(new THREE.CylinderGeometry(.085, .085, 1.0, 9), IRON, .22, 3.62, 0, { rz: PI / 2 }).box(IRON, .15, 3.32, 0, .5, .035, .035).post(IRON, .5, 3.46, 0, .09, .03, .09, 8); s.add(new THREE.CylinderGeometry(.085, .07, .2, 8), 0xffffff, .5, 3.36, 0, { uv: uv(CELL.lamp) }); s.post(IRON, .5, 3.23, 0, .05, .075, .03, 8); block(x, z, .08, h + 3.6);
+      s.at(x, h, z, a).post(GRAN, 0, 0, 0, .16, .15, .12, 6).post(IRON, 0, .1, 0, .055, .045, 3.5, 5).add(new THREE.CylinderGeometry(.085, .085, 1.0, 6), IRON, .22, 3.62, 0, { rz: PI / 2 }).box(IRON, .15, 3.32, 0, .5, .035, .035).post(IRON, .5, 3.46, 0, .09, .03, .09, 6); s.add(new THREE.CylinderGeometry(.085, .07, .2, 6), 0xffffff, .5, 3.36, 0, { uv: uv(CELL.lamp) }); s.post(IRON, .5, 3.23, 0, .05, .075, .03, 8); block(x, z, .08, h + 3.6);
     }
     // the moving parts: ten arrows, one jegi, the board
     for (let i = 0; i < R.ARROWS; i++) piece('arrow' + i, () => { s.box(i & 1 ? 0xb3342b : 0x2b4f94, 0, -.007, -.27, .036, .014, .16); s.box(i & 1 ? 0xb3342b : 0x2b4f94, 0, -.018, -.27, .014, .036, .16); s.box(0xc9a06a, 0, -.0065, 0, .013, .013, .74); s.box(DARK, 0, -.01, .36, .02, .02, .05); });
@@ -81,7 +81,7 @@ export function create(K) {
     piece('board', () => { s.box(PLANK, 0, -.045, 0, .36, .045, R.NEOL.half * 2); for (const e of [1, -1]) s.box(0xc23b32, 0, 0, e * (R.NEOL.half - .22), .36, .003, .05); });
 
     const cv = D.createElement('canvas'); sheet(cv); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tri = s.triangles;
-    mesh = s.mesh('visit-namsangol', { map: tex }); const m = mesh.material;
+    mesh = s.mesh('visit-namsangol', { shadow: false, map: tex }); const m = mesh.material;
     m.onBeforeCompile = q => { q.uniforms.uGlow = uGlow; q.fragmentShader = 'uniform float uGlow;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if(vMapUv.x>=-.5){diffuseColor*=texture2D(map,vMapUv);}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vMapUv.x>.93&&vMapUv.y<.1)totalEmissiveRadiance+=vec3(1.,.70,.36)*uGlow*4.;else if(vMapUv.x>=-.5)totalEmissiveRadiance+=diffuseColor.rgb*uGlow*.16;'); }; m.customProgramCacheKey = () => 'visit-namsangol-1';
     const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal, o = mesh.position; pos.setUsage(THREE.DynamicDrawUsage);
     for (const k in part) { const q = part[k]; q.p = new Float32Array(q.n * 3); q.q = new Float32Array(q.n * 3); for (let i = 0; i < q.n; i++) { q.p.set([pos.getX(q.a + i) + o.x - NEOL.x, pos.getY(q.a + i) + o.y - G.neol, pos.getZ(q.a + i) + o.z - NEOL.z], i * 3); q.q.set([nor.getX(q.a + i), nor.getY(q.a + i), nor.getZ(q.a + i)], i * 3); } }

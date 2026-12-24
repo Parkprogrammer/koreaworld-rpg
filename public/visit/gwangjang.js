@@ -7,7 +7,7 @@
 //   sells what, sizes, colours and signs are estimates after free photographs; no stall's own name is shown.
 //   Hours 9 to 23 every day. Rules and prices: market-food-core.js. One mesh, a second small one only while something moves in it.
 import * as R from './market-food-core.js';
-import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block, voices, route, chance, nightOf, smooth, cue, won, PIC, POINT } from './market-table.js';
+import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block, voices, route, chance, nightOf, smooth, cue, won, PIC, POINT, underRoof } from './market-table.js';
 
 const { sin, cos, PI, hypot, min, max, abs, exp, atan2, floor } = Math;
 // the lane, west to east, and the middle of each stall as metres along it (x of the crossing about 1881)
@@ -21,7 +21,7 @@ const SIGN = { bindae: [0, 10], gimbap: [1, 11], noodle: [2, 12], mandu: [3, 13]
 const CAKE = i => [-1.0 + i * .27, -.96];          // the row of the helper, seen from the lane
 
 export function create(K) {
-  const { THREE, L } = K, G = K.G, lane = route(LANE), U = { t: { value: 0 }, n: { value: 0 }, sheet: { value: .5 } }, tex = sheet(K, SIGNS), mat = paint(K, tex, U), H = hand(K, mat), chop = chopsticks(H), folk = crowd(), talk = voices(L);
+  const { THREE, L } = K, G = K.G, lane = route(LANE), U = { t: { value: 0 }, n: { value: 0 }, sheet: { value: .5 } }, tex = sheet(K, SIGNS), mat = paint(K, tex, U), H = hand(K, mat), chop = chopsticks(H), folk = crowd(), talk = voices(L), roof = underRoof(K.scene, LANE);
   let dead = false, mesh = null, unblock = null, slow = 0, open = null, near0 = 1e9, busy = false, seat = null, meal = null, job = null, sizzleT = 0, mill = 0, lit = false;
   const stalls = STALLS.map(([s, kind], i) => ({ ...lane.at(s), i, kind, menu: MENU[kind], key: {}, act: {}, cook: null }));
   const W = (s, x, y, z) => { const c = cos(s.yaw), n = sin(s.yaw); return [s.x + c * x + n * z, s.y + y, s.z - n * x + c * z]; };
@@ -175,12 +175,12 @@ export function create(K) {
     },
     step(dt) {
       if (dead || !mesh) return; U.t.value = (U.t.value + dt) % 1000; talk.step(dt); const P = G().st.pos;
-      if ((slow -= dt) <= 0) { slow = .5; near0 = min(...stalls.map(s => hypot(s.x - P.x, s.z - P.z))); mesh.visible = near0 < 250; const h = K.hour(), on = R.foodOpen(h); if (on !== open) { open = on; const f = mesh.userData.fixed; mesh.geometry.setDrawRange(0, on ? Infinity : f); } U.n.value = on ? nightOf() : -.3; folk.step(on && near0 < 45); lampsOn(on && U.n.value > .3 && near0 < 200);
+      if ((slow -= dt) <= 0) { slow = .5; roof.step(); near0 = min(...stalls.map(s => hypot(s.x - P.x, s.z - P.z))); mesh.visible = near0 < 250; const h = K.hour(), on = R.foodOpen(h); if (on !== open) { open = on; const f = mesh.userData.fixed; mesh.geometry.setDrawRange(0, on ? Infinity : f); } U.n.value = on ? nightOf() : -.3; folk.step(on && near0 < 45); lampsOn(on && U.n.value > .3 && near0 < 200);
         if (on && near0 < 9 && (sizzleT -= .5) <= 0) { sizzleT = 7; const s = stalls.filter(q => q.kind === 'bindae').sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z))[0]; cue('sizzle', .16, s.x, s.z, { dur: 6.5 }); } }
       if (meal) { meal.t += dt; if (meal.stage === 'cook' && meal.t > meal.F.cook) { meal.stage = 'eat'; cue('kiosk_tap', .2, undefined, undefined, { rate: .8 }); } }
       if (job?.on && !job.paid) { if (job.hop) job.hop.t += dt; const b = R.cook(job.g, dt); if (b >= 0) talk.tell(helper.cook, '이건 탔네, 내가 뺄게요!', 2.2); if (R.griddleDone(job.g) && !(job.hop && job.hop.t < .8)) { finishJob(false); const c = job.c; setTimeout(() => { if (!dead && !c.over) { c.end(); } }, 900); } }
       if (near0 < 16) draw(dt); else if (H.triangles) { H.begin(0, 0, 0); H.end(); }
     },
-    dispose() { dead = true; lampsOn(false); seat?.c.end(); job?.c.end(); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
+    dispose() { dead = true; roof.clear(); lampsOn(false); seat?.c.end(); job?.c.end(); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
   };
 }
