@@ -1989,6 +1989,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 신고를 받고 오는 구급차와 소방차 (번들 밖)
     trafficExt('dispatch.js').then(m => {
       if (!disposed) DP = m.createDispatch({ ...c, agents, coll, lowSpec, canRetire, barNow, veil: (ag, on) => { ag.veil = on; writeInstanceMatrix(ag); ag.im.instanceMatrix.needsUpdate = true; }, ground: heightAt, surf: (x, z, y) => surfaceAt ? surfaceAt(x, z, y, 3.2) : heightAt(x, z),
+        edges: () => edges, asset: assetUrl, hide: ag => { dropHail(ag); ag.active = false; ag.edge = ag.yard = null; writeInstanceMatrix(ag); ag.im.instanceMatrix.needsUpdate = true; }, draw: writeInstanceMatrix,
         ready: () => edges.length && !inNorth(pursueX, pursueZ), closed: () => disposed, bases: () => (krN ? EM : EMs)?.bases });
     }, () => {});
   }
@@ -2720,7 +2721,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (e.rw) sp = RW.speed(ag, e, m[0], sp, dt);
     if (ag.sch) sp = SR.speed(ag, e, m[0], sp, simTime);
     if (ag.ns && NS) sp = NS.speed(ag, e, m[0], sp, dt, simTime);
-    if (ag.em) sp = DP.speed(ag, e, m[0], sp);
+    if (ag.em || ag.home) sp = DP.speed(ag, e, m[0], sp);
     sp = aheadLimit(ag, sp);
     if (detail) sp = detail.approach(ag, sp);
     // 서 있던 차는 출발할 수 있게 돼도 0.5~1.1초 뒤에 움직인다(신호가 바뀌면 앞차부터 차례로 출발).
@@ -3453,7 +3454,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // ambulance or fire engine agents out with lights now and then
     if (krN && !emP) emP = trafficExt('emergency.js').then(m => { EM = m.createEmergency({ assetUrl }); }, () => {});
     // 서울도 같은 출동 규칙(거점은 서울 소방서, 119안전센터: emergency.js seoulBases)
-    if (!krN && !emsP && manifest?.origin) emsP = trafficExt('emergency.js').then(m => { EMs = m.createEmergency({ assetUrl, bases: Promise.resolve().then(() => fetch(assetUrl('data/seoul-emergency.json'))).then(r => (r.ok ? r.json() : null)).then(j => m.seoulBases(j, manifest.origin)) }); }, () => {});
+    if (!krN && !emsP && manifest?.origin) emsP = trafficExt('emergency.js').then(m => { EMs = m.createEmergency({ assetUrl, bases: Promise.resolve().then(() => fetch(assetUrl('data/seoul-bases.json'))).then(r => (r.ok ? r.json() : null)).then(j => m.seoulBases(j, manifest.origin)) }); }, () => {});
     const emW = north ? null : krN ? EM : EMs, emR = emW?.due(simTime, px, pz);
     if (emR) emW.done(emR, launchEmg(emR, px, pz));
     // 서울 밤 버스: 막차 뒤 1~4시에는 심야버스 몫(약 2%)만 (regional.js seoulBusShare). 게임 시각은 __game.hour, 없으면 게임 시계
@@ -3469,6 +3470,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (let i = 0; i < agents.length; i++) {
       const ag = agents[i], m = ag.motion, d2 = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
       const edge = ag.active ? ag.edge : null;
+      if (ag.em && !ag.active) continue; // 부름을 받고 아직 먼 데 있는 차 (dispatch.js run.away)
       ag.honkCd -= dt;
       const wasPursuit = ag.pursuit;
       ag.pursuit = ag.police && lvl > 0 && ag.ci >= 0 && ag.ci < (ag.kind === 'swat' ? sQuota : pQuota);
@@ -3501,6 +3503,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (ag.ic && ag.active && !ag.respawn && m[1] > 3) {
         if (ag.icN !== ag.spawnN) { ag.icN = ag.spawnN; ag.icHx = m[7]; ag.icHz = m[8]; } else if (m[7] * ag.icHx + m[8] * ag.icHz < -0.5) ag.respawn = 1;
       }
+      if (ag.em || ag.yard) ag.off = false;
       if (ag.off && !ag.active) continue;
       // [BLDG-A] V36: a night bus still on a day line moves onto a night line when out of sight (respawn: night-line spawn edge, route pick)
       // an off bus near the player goes too (off agents otherwise leave only beyond 200 m)
@@ -3546,6 +3549,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         m[1] = 0; if (!m[2]) ag.sig = 0;
         writeInstanceMatrix(ag);
       }
+      else if (ag.yard) DP.yard(ag, m, dt); // 소방서 앞마당을 드나드는 차
       else if (ag.fr && PU) PU.drive(ag, m, dt);
       else {
         const e = edge, n = ag.pursuit || ag.sr || ag === ridingAgent ? 1 : d2 > 22500 || d2 > 3600 && hidden(ag) ? hideN : nearN;
