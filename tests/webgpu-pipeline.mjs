@@ -65,6 +65,14 @@ try {
       const turned = await look(32), truly = await look(32, () => { api.picture.cascades.keeps = false; });
       assert.ok(diff(straight, turned) > .6, `${mode}: the signs in the test do not turn`);
       assert.ok(diff(turned, truly) < .6, `${mode}: signs turned where they stand and their shadows did not, ${diff(turned, truly)}`);
+      // The sun goes on by a hair and both near boxes need a new kept map: never in one picture, but in two that follow.
+      const fills = await cold.evaluate(() => {
+        const { r, sun, picture: { cascades: c } } = api, own = r.setRenderTarget, x = sun.position.x, out = []; let n = 0; c.keeps = true; api.draw(24);
+        r.setRenderTarget = function (t, ...a) { if (t && t === c.keptMap) n++; return own.call(this, t, ...a); };
+        api.draw(80, i => { out.push(n); n = 0; if (i % 20 === 5) sun.position.x += 2; });
+        delete r.setRenderTarget; sun.position.x = x; return [Math.max(...out), out.filter(Boolean).length];
+      });
+      assert.ok(fills[0] === 1 && fills[1] === 8, `${mode}: ${fills[0]} kept maps filled in one picture, in ${fills[1]} of 80 pictures`);
       // A black sun has no shadow to draw. Back again, it has all of them in its first picture.
       const boxes = await cold.evaluate(() => { const c = api.picture.cascades, was = api.sun.intensity, out = []; for (const v of [0, 0, was]) { api.sun.intensity = v; api.draw(1); out.push(c.drawn); } return [...out, c.tier.cascades.length]; });
       assert.deepEqual(boxes.slice(0, 3), [0, 0, boxes[3]], `${mode}: shadow boxes drawn without sun and at its return: ${boxes}`);
