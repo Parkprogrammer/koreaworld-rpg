@@ -2142,8 +2142,8 @@ export function createNpcManager(
   };
   // A foot takes about .3 s to climb a kerb (estimated), so the body rises over it instead of jumping its height in one frame.
   // The rate grows with the gap, which keeps up with stairs. Another level (1.8 m) is not a step: take it at once.
-  const easeY = (y, ty, dt) => {
-    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(.5, gap * 6));
+  const easeY = (y, ty, dt, speed = .5) => {
+    const gap = y == null ? Infinity : abs(ty - y), step = dt * min(4.5, max(speed, gap * 6));
     return gap > 1.8 || gap <= step ? ty : ty > y ? y + step : y - step;
   };
   // The same ground at another place near citizen a (people/feet.js): the levels a walks on, never another deck.
@@ -3330,7 +3330,9 @@ export function createNpcManager(
             trip.sz = lz*slope;
           }
         } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
-        gy = a.y = easeY(gy, ty, dt);
+        // Finish a stopped footstep on a 35 cm plaza edge in about a third
+        // of a second (estimated). Keep the walking cadence and speed cap.
+        gy = a.y = easeY(gy, ty, dt, settle ? .65 : .5);
       }
       stepped++; kind.n++;
       if (a.buskLift) gy += a.buskLift;
