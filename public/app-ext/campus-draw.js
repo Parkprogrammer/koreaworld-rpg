@@ -126,6 +126,8 @@ export async function prepareCampus(THREE, scene, renderer = globalThis.__koopRe
   // Take the mesh now: by the time the rooms are here it has left this scene.
   let shell = null; scene.traverse(o => { if (o.isMesh) shell ||= o; });
   if (shell && globalThis.document?.baseURI) import(/* @vite-ignore */ new URL('campus/rooms.js', document.baseURI).href).then(m => m.openLobbies(THREE, shell)).catch(console.warn);
+  // Courts and bicycle stands around the buildings.
+  if (shell && globalThis.document?.baseURI) import(/* @vite-ignore */ new URL('campus/yard.js', document.baseURI).href).then(m => m.openYard(THREE, shell)).catch(console.warn);
   return mesh;
 }
 
