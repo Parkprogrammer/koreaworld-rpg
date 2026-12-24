@@ -245,7 +245,7 @@ const shared = new Map(Object.entries({
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask', 'regress-playgrounds', 'twin', 'han-reflections', 'tower-driveways'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas'],
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
-  'public/journey/city-discovery.js': ['city-discovery'],
+  'public/journey/city-discovery.js': ['city-discovery', 'journey-visit'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
   'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
   // These commands are passed by basename to a child Node process.
@@ -535,6 +535,7 @@ const owners = [
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],

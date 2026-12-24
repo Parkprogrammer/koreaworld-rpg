@@ -1729,7 +1729,7 @@ export async function createCityInteract(g) {
   import('../sites/index.js').then(m => { sites = m.createSites(g, { register: p => providers.push(p), pay, show, sfx, hour: hourNow }); if (window.__game) window.__game.sites = sites; }).catch(e => console.warn('[sites]', e));
   return {
     metroQuote, metroEnter, metroExit, busQuote, busEnter, metroHour:hourNow,
-    register: p => providers.push(p),
+    register: p => providers.push(p), show,
     mealStops(x,z) {
       const out = [];
       shopNear(x,z,out,false,true);
