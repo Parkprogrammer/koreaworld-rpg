@@ -1,0 +1,37 @@
+// The map of the open sea for the ground shader (public/nature/sea.js), on the real land cover files.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { N, openness, readLand, seaMap, seaTone, shoreline } from '../public/nature/sea.js';
+
+const run = it => { let s; do s = it.next(); while (!s.done); return s.value; };
+// A straight shore through x = 3.5: distances are exact and water is positive.
+{ const n = 8, wet = new Float32Array(64).map((_, q) => q % 8 > 3 ? 1 : 0), { dist } = run(shoreline(wet, n)); for (let q = 0; q < 64; q++) assert.ok(Math.abs(dist[q] - (q % 8 - 3.5)) < 1e-6, 'distance to a straight shore'); }
+// Open to one half of the horizon is a beach, a closed basin 400 m wide is a harbour.
+assert.ok(openness(0, 0, (x, z) => z > 0, () => 50) > .95);
+assert.equal(openness(0, 0, (x, z) => Math.hypot(x, z) < 400, () => 50), 0);
+
+const files = new Map(), land = (x, z) => {
+  const gx = Math.floor(x / 16e3), gz = Math.floor(z / 16e3), k = gx + '_' + gz, f = new URL(`../public/korea/lc_${k}.bin`, import.meta.url);
+  if (!files.has(k)) files.set(k, fs.existsSync(f) ? readLand(new Uint8Array(zlib.inflateRawSync(fs.readFileSync(f)))) : null);
+  const t = files.get(k); return t ? t[Math.floor((z - gz * 16e3) / 40) * 400 + Math.floor((x - gx * 16e3) / 40)] : 1;
+};
+const at = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
+// Mean surge of the water within 60 m of the shore and 800 m of the place, and the share of its water that is sea.
+function coast(lat, lon, quay) {
+  const [x, z] = at(lat, lon), r = run(seaMap(x, z, quay ? (a, b) => land(a, b) >= 0 ? 3 : 0 : () => -1, land));
+  if (!r) return null;
+  let n = 0, surge = 0, wet = 0, sea = 0;
+  for (let j = 176; j < 336; j++) for (let i = 176; i < 336; i++) { const o = (j * N + i) * 4, d = r.data[o] / 2 - 24; if (d <= 5) continue; wet++; sea += r.data[o + 3] / 255; if (d < 60) { n++; surge += r.data[o + 1] / 255; } }
+  return { surge: surge / n, sea: sea / wet };
+}
+const haeundae = coast(35.158, 129.16), jagalchi = coast(35.0962, 129.03, true), nakdong = coast(35.25, 128.99);
+assert.ok(haeundae.surge > .55 && haeundae.sea > .95, `Haeundae has surf (${haeundae.surge.toFixed(2)})`);
+assert.ok(jagalchi.surge < .08, `the harbour at Jagalchi is calm (${jagalchi.surge.toFixed(2)})`);
+assert.ok(!nakdong || nakdong.sea < .01, 'the Nakdong river is no sea');
+// In Seoul the Han stays a river, also where the wide map reaches the sea.
+for (const p of [[37.533, 126.925], [37.518, 127.0]]) { const c = coast(...p); assert.ok(!c || c.sea < .01, 'the Han is no sea'); }
+// Turquoise shallows need a slow fade of green, the West Sea is brown green and clouds within a metre or two.
+const jeju = seaTone(33.39, 126.24), west = seaTone(37.447, 126.373), east = seaTone(37.8, 128.9);
+assert.ok(jeju.fade[1] < east.fade[1] && east.fade[1] < west.fade[1] / 3); assert.ok(west.deep[1] > west.deep[2] && east.deep[2] > east.deep[1] * 1.5);
+console.log(`[PASS] sea map: Haeundae ${haeundae.surge.toFixed(2)}, Jagalchi ${jagalchi.surge.toFixed(2)}, rivers untouched`);

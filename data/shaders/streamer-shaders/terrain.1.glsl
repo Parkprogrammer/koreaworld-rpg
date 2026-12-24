@@ -427,7 +427,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   float bed=max(d+.8,0.)*mix(.14,uSea[2].w*(1.+.35*(gust-.5)),sandy);
   bed+=.00012*d*d;
   vec3 fade=exp(-uSea[3].xyz*bed*2.);
-  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),mix(vec3(.6,.57,.47),beach*.8,S(.0,.2,uSea[3].w)),sandy);
+  vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
   vec3 deep=uSea[2].xyz*(.84+.34*gust)*(.8+.42*lift);
   deep=mix(deep,vec3(.17,.21,.17),uSea[3].w*(1.-S(10.,150.,d))*sandy*(.55+.45*seaS.y));
   vec3 water=mix(deep,floorC,fade);
@@ -436,23 +436,24 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   vec3 pale=mix(uSkyTint,vec3(dot(uSkyTint,vec3(.3,.59,.11))),.5)*1.12;
   vec3 skyC=mix(pale,uSkyTint*vec3(.72,.8,.92),S(.02,.55,up));
   vec3 sea=mix(water,skyC*mix(1.,.45,uNight),min(fres,.72));
-  float foam=0.;
+  float foam=0.,grain=.5;
   if(d<120.&&d>-6.){
     // Crests arrive with the run-up: s is the time since one passed here.
     float at=beat+d/(11.+.06*d),s=fract(at),line=floor(at);
     float where=trN(r03(l,.021,1024.)+line*17.3),fine=1.-S(.12,.6,foot);
     float zone=surge*(12.+44.*where),broken=(1.-S(.55*zone,zone,d))*S(-1.,2.,d);
-    float body=(1.-S(.0,.5,s))*S(0.,.035,s);
+    float body=(1.-S(.0,.32+.3*where,s))*S(0.,.03,s);
     float lace=0.;
     if(broken>.001||late>.001||surge*(1.-sandy)>.01){
       vec2 q=r03(l,1.3,1024.),q2=r03(l,4.1,1024.);
       float a=abs(2.*trN(q+vec2(uTime*.05,0.))-1.),b=abs(2.*trN(q2-vec2(0.,uTime*.08))-1.);
       lace=mix(.5,1.-(.6*a+.4*b),fine);
+      grain=mix(.5,trN(q*.8+vec2(4.,line*3.))*.6+b*.4,fine);
     }
     float amount=broken*(.95*body+.2*(1.-s));
     foam=mix(amount*.75,S(1.-amount*1.15,1.35-amount*1.05,lace+.12),fine)*sandy*S(.02,.1,surge);
     // The face of the wave before it breaks is steep: dark green, with light through its top.
-    float face=S(.72,.95,s)*(1.-S(.97,1.,s))*sandy*surge*S(4.,14.,d)*(1.-S(.9*zone+12.,1.3*zone+30.,d));
+    float face=S(.5,.93,s)*(1.-S(.96,1.,s))*(1.-.75*S(.3,2.,foot))*sandy*surge*S(4.,14.,d)*(1.-S(.9*zone+12.,1.3*zone+30.,d));
     sea=mix(sea,water*vec3(.62,.86,.8),.75*face);
     // Rocks and cliffs: white water that swells and sinks.
     float pulse=.5+.5*sin(uTime*.82+shift*5.),rock=surge*(1.-sandy)*(1.-S(1.5,6.+7.*pulse,d))*(1.-S(1.5,2.5,vTrW.y));
@@ -462,7 +463,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   // A few whitecaps where the wind is stronger.
   if(d>60.&&f2>.001&&seaS.y>.3)foam=max(foam,.7*S(.8,.95,lift)*S(.62,.8,gust)*f2*seaS.y);
   foam=clamp(foam,0.,1.);
-  sea=mix(sea,vec3(.74,.77,.76),foam);
+  sea=mix(sea,vec3(.8,.83,.82)*(.7+.42*grain),foam);
   // The last film of water over the sand is thin and clear.
   float thin=sandy*(1.-S(-1.5,3.5,d));
   sea=mix(sea,mix(tL,skyC,min(fres*1.5,.6)),thin*(1.-foam)*.75);
