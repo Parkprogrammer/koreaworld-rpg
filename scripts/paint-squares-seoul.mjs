@@ -24,6 +24,9 @@ const inside = (x, z, rings) => {
   return c;
 };
 
+// [x0, z0, x1, z1] of a square whose paving is a model of its own with street trees in it (scripts/fit-artium-plaza.mjs):
+// painted ground would sow no trees and leave their tree pits empty.
+const KEEP = [[7370, 6300, 7430, 6380]];
 const want = new Uint8Array(nx * nz);
 for (const [, raw] of read('data/overture-squares.json').rows) {
   const rings = raw.map(r => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([(r[i] - O.lon) * O.kx, (O.lat - r[i + 1]) * O.kz]); return p; });
@@ -49,6 +52,8 @@ for (const key of tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const gi = Math.round((tx * 1000 + (i - halo) * step - x0) / cell), gj = Math.round((tz * 1000 + (j - halo) * step - z0) / cell);
     if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue;
+    const px = x0 + gi * cell, pz = z0 + gj * cell;
+    if (KEEP.some(k => px >= k[0] && px <= k[2] && pz >= k[1] && pz <= k[3])) continue;
     const id = want[gj * nx + gi], old = b[at + j * n + i];
     if (!id || id === old || !OPEN.has(old)) continue;
     b[at + j * n + i] = id; dirty = true; was[old] = (was[old] || 0) + 1;
