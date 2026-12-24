@@ -41,6 +41,7 @@ const SHEEN=1.9;
 export const DETAIL=Object.freeze({
   crowd:{face:0,eyes:0,lines:1,headOnly:true}, // the head for passer.mjs, which has hair and clothes of its own
   rink:{face:1,eyes:1,lines:1,columns:1,least:1,tips:2,rows:1,hair:26000}, // the head of a skater, two activity models (skate-face.mjs)
+  rider:{face:0,eyes:0,lines:1,hair:0}, // somebody on a bicycle, with the closed hair of passer.mjs (rider.mjs)
   mini:{face:1,eyes:2,lines:2,columns:3,tips:5,rows:1,hair:60000},
   full:{face:2,eyes:3,lines:3,columns:5,tips:14,rows:2,hair:220000},
   ultra:{face:2,eyes:3,lines:3,columns:8,tips:24,rows:3,hair:480000}
@@ -458,7 +459,7 @@ export async function fitPerson(raw,level='full') {
     }
     return take({a:{position:[Float32Array.from(out.position),3],normal:[Float32Array.from(out.normal),3],colour:[Float32Array.from(out.colour),3]}},index);
   };
-  if (K.hair) {
+  if (K.hair && detail.hair) {
     let cut=await ribbons(1);
     if (size(cut)>detail.hair) cut=await ribbons(Math.max(.3,.9*detail.hair/size(cut)));
     onHead('hair',cut,cut.a.colour[0],{rough:.47});

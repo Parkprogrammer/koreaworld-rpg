@@ -151,6 +151,12 @@ export function worldFrame(g = globalThis.__game) {
   const F = flight && st.flight;
   const motion = F && [F.bank,F.tilt,F.thrust,F.h,F.clear,F.kneel??0,F.hit,F.touch,+F.wet,
     F.acc.x,F.acc.y,F.acc.z,F.gust.x,F.gust.y,F.gust.z,g.flightFx?.feel?.roll??0].map(v=>optional(v)??0);
+  // The body as the browser has just posed it: offset from the player's
+  // position, turn, then swing and spread of both arms and both legs.
+  const figure = F && g.flightFx?.feel?.body, joints = figure?.userData;
+  const pose = joints?.la && [figure.position.x-pos.x,figure.position.y-pos.y,figure.position.z-pos.z,
+    figure.quaternion.x,figure.quaternion.y,figure.quaternion.z,figure.quaternion.w,
+    ...[joints.la,joints.ra,joints.ll,joints.rl].flatMap(l=>[l.rotation.x,l.rotation.z])];
   if (!finite(eye.x,eye.y,eye.z,q.x,q.y,q.z,q.w,yaw,camera.fov)) return null;
   return {
     schema: 1, world: 'seoulworld-rpg', frame: g.worldFrames,
@@ -183,7 +189,7 @@ export function worldFrame(g = globalThis.__game) {
       wind: wind && finite(wind.x,wind.y,wind.z) ? [wind.x,wind.y,wind.z] : [0,0,0],
       weather: symbol(weather?.mode), wet: optional(weather?.wet), snow: optional(weather?.lying ?? weather?.snowCover),
       cloud: optional(weather?.cloudO) },
-    ...(motion && {flight:motion}),
+    ...(motion && {flight:motion}),...(pose && {pose}),
     actors,gait,faces,...(street && {candidates}),...(atmosphere && {atmosphere}),
     ...(secondary && {secondary}),
     ...(sceneSample?.labels && {boards:sceneSample}),
