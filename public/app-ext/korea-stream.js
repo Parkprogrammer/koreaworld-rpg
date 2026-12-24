@@ -373,14 +373,16 @@ function folkYards(n, cell, x0, z0, cover, exs) {
 // A tiny foundation profile is sampled once on tile creation. Two open stair
 // sites use the existing 10 m grid, collision surface and terrain shader. Each
 // profile holds a tile, an anchor index in the 105-wide mesh (halo included),
-// [index offset, rise in decimetres] pairs and an optional needs-DEM flag.
+// [index offset, rise in decimetres] pairs, an optional needs-DEM flag and
+// optional pairs for the river bed: only those move water cells.
 // Jecheon already has a level floor on the overview. Gwanghallu's northern
 // landing needs the approach grade even when the online DEM is unavailable.
 function terracePads(tx, tz, heights, cover, noDem, pads) {
-  for (const [x, z, q, cells, needsDem] of pads) {
+  for (const [x, z, q, cells, needsDem, wet = []] of pads) {
     if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
     const y = heights[q];
     for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+    for (const [offset, rise] of wet) if (cover[q + offset] === 3) heights[q + offset] = y + rise * .1;
   }
 }
 function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ground patches (cfg.pads in public/data/korea-atlas.json) for three places in Gangwon and one in Jeju where the public elevation
+"""Ground patches (cfg.pads in public/data/korea-atlas.json) for three places in Gangwon, three in Jeju and one in Yeosu where the public elevation
 grid does not show the water's real course:
 
 - jujeongol: a ridge 20 m high blocks the Osaekcheon gorge just below Yongso falls. The stream line is OpenStreetMap's
@@ -7,6 +7,10 @@ grid does not show the water's real course:
 - goseokjeong: the mapped Hantan river is narrower than the real bend, so the lone rock stood on a hillside.
 - jeongbang: the grid smooths the 23 m sea cliff into a slope, so the shore lay 10 to 20 m above the water. The cliff line
   follows the OpenStreetMap coast. scripts/gen-waterfall-seogwipo-jeongbang.mjs builds the face over the cut.
+- cheonjiyeon: the game cuts the stream above the fall as deep as the gorge below it, so nothing was left to fall. The stream
+  bed goes back to the height of the plateau and the banks rise with it; the drop stands behind the modelled horseshoe.
+- daepo: the grid leaves an 8 to 14 m high slope in front of the columns, where a low lava shelf meets the sea.
+- manseongni: the radar surface lifts the beach 6 m over the water line; the sand runs down to it now.
 - abai: the radar surface puts both ferry quays 7 to 9 m over the sea; they stand about 1.5 m above it.
 
 Depths and side slopes are estimates. Only land is changed: the game leaves cells it draws as water alone.
@@ -56,6 +60,10 @@ def ramp(a, b, t):
     return t * t * (3 - 2 * t)
 
 
+# Heights the water keeps at a place, where the game's own river bed is wrong.
+WET = {}
+
+
 # Offsets below are metres east and south of the place.
 YONGSO = 38.0844313, 128.4302428
 POOL = 487.0
@@ -100,25 +108,81 @@ CLIFF = [(-61, 62.5), (-48, 56), (-36, 47), (-24, 38), (-17, 26), (-12, 16), (-7
          (22, 9), (32, 11), (42, 13.6), (52, 16.4), (62, 19.4)]
 
 
-def jeongbang(x, z, h):
+def in_front(line, x, z):
+    """Metres in front of a cliff line, negative behind it."""
     best, side = 1e9, 1
-    for (ax, az), (bx, bz) in zip(CLIFF, CLIFF[1:]):
+    for (ax, az), (bx, bz) in zip(line, line[1:]):
         dx, dz = bx - ax, bz - az
         t = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
         d = math.hypot(x - ax - dx * t, z - az - dz * t)
         if d < best:
             best, side = d, 1 if dx * (z - az) - dz * (x - ax) > 0 else -1
-    d = best * side  # metres in front of the cliff
+    return best * side
+
+
+def jeongbang(x, z, h):
+    d = in_front(CLIFF, x, z)
     if d < -12:  # one cell and a corner, so that the slope down stays behind the modelled face
         return h
     low = min(h, 1.7 - 1.3 * ramp(4, 26, d))
     return h + (low - h) * ramp(-64, -50, x) * (1 - ramp(54, 68, x))
 
 
+# Columns at Daepo, from the west cove to the spur with the deck. The same line as in scripts/gen-cliff-seogwipo-daepo-jusangjeolli.mjs.
+DAEPO = [(-70, 20), (-58, 27), (-49, 33), (-40, 30), (-31, 23), (-20, 20), (-8, 21), (3, 26), (10, 35), (16, 44), (24, 50), (33, 50),
+         (41, 44), (47, 34), (51, 20)]
+
+
+def daepo(x, z, h):
+    d = in_front(DAEPO, x, z)
+    if d < -12 or z < 5:
+        return h
+    low = min(h, 4.6 - 3 * ramp(3, 42, d))
+    out = max(0, d - 4) * .6  # the shelf widens towards the sea
+    return h + (low - h) * ramp(-58 - out, -44 - out, x) * (1 - ramp(40 + out, 54 + out, x))
+
+
+def manseongni(x, z, h):
+    # x from the sea wall (8) to the water line (33), z along the shore
+    if x < 5:
+        return h
+    return h + (min(h, max(1.4, 7.2 - .2 * x)) - h) * (1 - ramp(70, 88, abs(z)))
+
+
+# Cheonjiyeon: centre of the horseshoe, bed below and stream above the lip.
+HORSE, BELOW = (.2, 1.85), 16.3  # the bed; the water stands 1.1 m over it
+
+
+def upper(z):
+    return 34.7 + .0033 * max(0, -24 - z)
+
+
+def cheonjiyeon(x, z, h):
+    r = math.hypot(x - HORSE[0], z - HORSE[1])
+    if x > 42 and 34 < z < 70 and x < 74:  # paved viewing place on the east bank
+        return BELOW + 2.3
+    if z > 8 or x < -34 or x > 52:
+        return h
+    if r < 23:
+        return min(h, BELOW) if x < 14 and z < 2 else h
+    back = (1 - ramp(12, 46, x)) if z > -30 else (1 - ramp(38, 52, x))
+    return h + (max(h, upper(z) + .8) - h) * back
+
+
+def cheonjiyeon_wet(x, z):
+    r = math.hypot(x - HORSE[0], z - HORSE[1])
+    return upper(z) if r >= 23 and z < -8 and -30 < x < 56 else None
+
+
+WET['cheonjiyeon'] = cheonjiyeon_wet
+
 # id, latitude, longitude, reach in metres, dry anchor cell (offset), shape
 SITES = [
     ('jujeongol', *YONGSO, 175, (-100, 60), jujeongol),
     ('jeongbang', 33.2448150, 126.5715169, 90, (-60, -60), jeongbang),
+    ('cheonjiyeon', 33.246772, 126.554621, 240, (-60, -60), cheonjiyeon),
+    ('daepo', 33.237654, 126.425197, 115, (0, -60), daepo),
+    ('manseongni', 34.776364, 127.744913, 90, (-60, 0), manseongni),
     ('goseokjeong', 38.185292, 127.288413, 85, (-100, -60), goseokjeong),
     ('abai', 38.202971, 128.592638, 90, (-90, 90), abai),
 ]
@@ -135,7 +199,7 @@ def bake():
         x0, z0 = tx * 1000 - 20, tz * 1000 - 20
         a = round((pz + az - z0) / CELL) * N + round((px + ax - x0) / CELL)
         base = dem(x0 + a % N * CELL, z0 + a // N * CELL)
-        cells = []
+        cells, wet, bed = [], [], WET.get(name)
         for q in range(N * N):
             wx, wz = x0 + q % N * CELL, z0 + q // N * CELL
             x, z = wx - px, wz - pz
@@ -145,11 +209,13 @@ def bake():
                 continue
             h = dem(wx, wz)
             new = shape(x, z, h)
+            if bed and bed(x, z) is not None:
+                wet.append([q - a, round((bed(x, z) - base) * 10)])
             if abs(new - h) >= .15 or name == 'abai' and new == 0:
                 assert q != a, name + ': the anchor must stay as it is'
                 cells.append([q - a, round((new - base) * 10)])
         print(f'{name}: tile {tx},{tz}, anchor {base:.1f} m, {len(cells)} cells')
-        out.append([tx, tz, a, cells, 1])
+        out.append([tx, tz, a, cells, 1, wet] if wet else [tx, tz, a, cells, 1])
     return out
 
 
