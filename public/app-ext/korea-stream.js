@@ -6,6 +6,7 @@
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
 import earcut from './earcut.js';
+import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
@@ -1865,6 +1866,19 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
           b.flags = packRoofFlags(b.flags & 3, ri);
         }
       }
+    }
+    // Gamcheon hillside village: one to three storeys on tiny lots. The national data gives these houses the height of town villas.
+    // Heights are estimates from the lot size. Paint: public/structs/hill-paint.js.
+    if (hillTile(cx0, cz0)) for (let i = bCands.length; i--;) {
+      const b = bCands[i];
+      const P = b.pts, n = P.length; let mx = 0, mz = 0, A = 0;
+      for (let k = 0; k < n; k += 2) { mx += P[k]; mz += P[k + 1]; A += P[k] * P[(k + 3) % n] - P[(k + 2) % n] * P[k + 1]; }
+      mx /= n / 2; mz /= n / 2; A = Ma(A) / 2;
+      if (!hillHome(mx, mz) || A > 420) continue;
+      const v = hillView(mx, mz); // the open side of the viewpoint, 2: no house, 1: one low storey
+      if (v > 1) { bCands.splice(i, 1); continue; }
+      const q = rnd(Mr(mx * 3), Mr(mz * 3)), f = v || A < 20 ? 0 : A > 150 ? 2 : q < .46 ? 0 : q < .93 || A < 45 ? 1 : 2;
+      b.k = 2; b.h = v ? 2.6 : [3, 5.7, 8.3][f] + Mr(q * 7 % 1 * 4) * .1; b.hEst = 1; b.flags = packRoofFlags(0, 3);
     }
     // 절, 서원, 고택 경내(korea-atlas.json cfg.hanok 원 중 넷째 값 1, 위성사진의 기와지붕을 보고 고른 추정 구역): 전국 건물 자료엔 전각이 빌라나 상가 높이로 들어 있어
     //   대웅전 옆에 벽돌집이 섰다. 자료의 높이도 절차적으로 고른 값(금산사 전각이 20.5 m)이라 바닥 넓이 PRECINCT_A m² 아래 건물은 단층 기와집(k 2, 먹기와 8)으로. 높이는 처마 높이를 넓이로 어림한 추정치(100 m²면 3.8 m, 900 m²면 5 m)
