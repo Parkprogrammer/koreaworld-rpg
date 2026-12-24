@@ -151,7 +151,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
     if (skipOk && !catching && p.program && p.isReady && born > 0 && !covered) pending.add(p);
     p.getUniforms = () => {
       if (skipOk && catching) { // 바로 아래 rbd가 받을 때만 던진다
-        if ((freshDraw && born === frameN) || (behind && !covered && p.program && p.isReady && performance.now() - t0 < 4000)) {
+        // If a much older frame finished, this draw can still sit behind
+        // several frames of newer work. Query before submitting the next
+        // frame instead of draining that queue in the middle of this one.
+        if ((freshDraw && born === frameN) || (backlog && !covered && p.program && p.isReady && performance.now() - t0 < 4000)) {
           needed.add(p); throw SKIP;
         }
         const t = performance.now(), ok = !p.isReady || p.isReady();

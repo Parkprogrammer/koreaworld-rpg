@@ -143,6 +143,28 @@ await test('an older fence does not pay for unused uniforms while newer frames a
   zh.dispose();
 });
 
+await test('a first appearance after an old GPU signal reads uniforms before a later draw', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh, log } = rig({ gl });
+  zh.renderFrame();
+  zh.renderFrame();
+  zh.renderFrame();
+  const fresh = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.list = [['scene', { name: 'tree', fresh }]];
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'no program query mid-draw');
+  assert.equal(reads, 0);
+  assert.equal(zh.info.skips, 1);
+  zh.beginFrame();
+  assert.equal(polls, 1);
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  assert.deepEqual(log.drawn, ['tree']);
+  zh.dispose();
+});
+
 await test('a new reflection program waits until a later frame before checking uniforms', () => {
   const { renderer, scene, camera, zh } = rig({ gl: { fenceSync() {} } });
   let polls = 0, reads = 0;
