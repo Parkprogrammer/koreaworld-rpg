@@ -1127,13 +1127,13 @@ function buildLandmarkFootprints(lm, gy) {
     return [r(o.ver, t), r(o.porS, t), r(o.porW, t), r(o.porE, t), r(o.corr, gy + 4.5), localPolyFootprint(x, z, o.mus, o.ry, gy + o.musTop)];
   }
   if (id === 'cgp-gate') {
-    // 중앙 아치 통로(받침대 사이 ±10.6m)를 비우고 아치 받침대,매표 키오스크,양단 화단만 회전 폴리곤 충돌 처리
+    // 누각 아래 중앙 통로는 비우고 기둥과 관리실, 양쪽 높이가 다른 화단만 막는다.
     const o = CGP_GATE_SPEC, pd = o.pedestal, kk = o.kiosk, pl = o.planter, out = [];
     for (const s of [-1, 1]) {
       const fx = s * o.footX, kx = s * kk.x;
-      out.push(rotPolyFootprint(x, z, fx - pd.w / 2, fx + pd.w / 2, -pd.d / 2, pd.d / 2, o.ry, gy + pd.top + 0.22));
+      out.push(rotPolyFootprint(x, z, fx - pd.w / 2, fx + pd.w / 2, -pd.d / 2, pd.d / 2, o.ry, gy + 4.96));
       out.push(rotPolyFootprint(x, z, kx - kk.w / 2 - 0.1, kx + kk.w / 2 + 0.1, kk.z - kk.d / 2 - 0.1, kk.z + kk.d / 2 + 0.1, o.ry, gy + kk.h + 0.6));
-      out.push(rotPolyFootprint(x, z, Math.min(s * pl.x0, s * pl.x1), Math.max(s * pl.x0, s * pl.x1), -pl.d / 2, pl.d / 2, o.ry, gy + pl.h + 0.6));
+      out.push(rotPolyFootprint(x, z, Math.min(s * pl.x0, s * pl.x1), Math.max(s * pl.x0, s * pl.x1), -pl.d / 2, pl.d / 2, o.ry, gy + (s < 0 ? .34 : 3.17)));
     }
     return out;
   }
