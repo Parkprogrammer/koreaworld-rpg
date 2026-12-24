@@ -12,6 +12,15 @@ import { each, parts } from './district-offices.mjs';
 
 const {floor,round,min,max,hypot,abs}=Math;
 const bright=v=>mix([168,166,152],[104,102,90],v);
+// A hall behind clear glass at night: lamps in the ceiling, a lit rear wall with doors, a darker floor.
+const hall=(i,v,step)=>{
+  const bay=floor(i/step), a=(i%step)/step;
+  if(v<.1)return [44,42,40];
+  if(v<.17)return a>.2&&a<.8?[226,216,194]:[96,90,80];
+  if(v>.88)return [52,48,43];
+  const door=v>.5&&hash(bay,21)>.55&&a>.25&&a<.75, wash=1-abs(a-.5)*.7;
+  return (door?[46,48,52]:mix([134,125,110],[82,76,67],(v-.17)/.7)).map(c=>c*wash*(.75+.4*hash(bay,17)));
+};
 const smooth=(a,b,t)=>{t=min(1,max(0,(t-a)/(b-a)));return t*t*(3-2*t);};
 
 export async function tpTower(site) {
@@ -34,7 +43,7 @@ export async function tpTower(site) {
     return pair(day,hash(at,6)>.66?bright((y-13)/18):[8,12,15]);
   });
   cell('metal',384,0,60,100,(u,v,i,j)=>pair(metal.map(c=>c*(j%24===0?.86:.975+.035*hash(floor(j/24),2))),[4,5,5]));
-  cell('lobby',384,104,124,76,(u,v,i,j)=>{const bar=i%20<1||j%36<1;return pair(bar?[120,128,130]:mix([122,136,136],[66,78,80],v),bar?[10,11,11]:mix([176,164,132],[116,104,78],v));});
+  cell('lobby',384,104,124,76,(u,v,i,j)=>{const bar=i%20<1||j%36<1;return pair(bar?[120,128,130]:mix([122,136,136],[66,78,80],v),bar?[10,11,11]:hall(i,v,20));});
   const [A,B,,D]=site.corners.map(world), L=site.levels3, span=hypot(B[0]-A[0],B[1]-A[1]), deep=hypot(D[0]-A[0],D[1]-A[1]);
   const mid=site.corners.reduce((s,p)=>[s[0]+p[0]/4,s[1]+p[1]/4],[0,0]), c=world(mid);
   const e=[(B[0]-A[0])/span,(B[1]-A[1])/span], f=[(D[0]-A[0])/deep,(D[1]-A[1])/deep], V=deep/2;
@@ -112,7 +121,7 @@ export async function centerfield(site) {
     return pair(day,louvre||slab?[8,10,12]:hash(room,9)>.64?mix([150,146,128],[96,94,82],y/22):[9,14,18]);
   });
   cell('crown',256,0,124,40,(u,v,i,j)=>pair(i%7.5<2.4?[212,219,223]:mix([160,182,198],[130,156,174],v),i%7.5<2.4?[10,11,12]:[14,18,22]));
-  cell('entry',256,44,124,84,(u,v,i,j)=>{const bar=i%30<1.2||j===40;return pair(bar?[196,202,206]:mix([134,150,156],[64,76,82],.6*v+.4*hash(floor(i/30),floor(j/41)+3)),bar?[12,13,13]:mix([190,176,142],[128,114,86],v));});
+  cell('entry',256,44,124,84,(u,v,i,j)=>{const bar=i%30<1.2||j===40;return pair(bar?[196,202,206]:mix([134,150,156],[64,76,82],.6*v+.4*hash(floor(i/30),floor(j/41)+3)),bar?[12,13,13]:hall(i,v,30));});
   const L=site.levels3, [bx,bz]=site.grid, at=([t,n])=>[t*bx-n*bz,t*bz+n*bx];   // along and away from the avenue
   const rect=(l,a,r,b)=>[[l,a],[r,a],[r,b],[l,b]].map(at), coll=[];
   for(const {layers,foot,entry} of site.towers)layers.forEach(([l,a,r,b],i)=>{
