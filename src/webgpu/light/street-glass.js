@@ -14,7 +14,7 @@ const WITH = new Set(['top', 'high']);
 // blend: one strip over another. The shaders of the game count rows from below, so strips lie upside down.
 export function createStrips(renderer) {
   const quad = new QuadMesh(), was = new Vector4(), size = new Vector2();
-  const part = uniform(new Vector2(1, 1)), weight = uniform(1);
+  const part = uniform(new Vector2(1, 1)), weight = uniform(1), halfTexel = uniform(new Vector2());
   const material = (fragment, blending) => { const m = new NodeMaterial(); m.depthTest = m.depthWrite = false; m.blending = blending; m.transparent = blending === NormalBlending; m.fragmentNode = fragment; return m; };
   let copy = null, from = null, blend = null, strip = null;
   const draw = (m, target) => {
@@ -55,7 +55,14 @@ export function createStrips(renderer) {
       return true;
     },
     blend(source, target, share) {
-      if (!blend) { strip = texture(source.texture); blend = material(vec4(strip.sample(uv()).level(0).rgb, weight), NormalBlending); }
+      if (!blend) {
+        strip = texture(source.texture);
+        // four taps half a texel aside, each view for itself: see the same pass in skyline-light.js
+        const h = halfTexel, side = uv().x.mul(4).floor().mul(.25), a = uv().sub(h), b = uv().add(h);
+        const x0 = a.x.max(side.add(h.x)), x1 = b.x.min(side.add(.25).sub(h.x)), tap = (x, y) => strip.sample(vec2(x, y)).level(0).rgb;
+        blend = material(vec4(tap(x0, a.y).add(tap(x1, b.y)).add(tap(x0, b.y)).add(tap(x1, a.y)).mul(.25), weight), NormalBlending);
+      }
+      halfTexel.value.set(.5 / source.width, .5 / source.height);
       strip.value = source.texture; weight.value = share;
       target.viewport.set(0, 0, target.width, target.height); target.scissor.copy(target.viewport);
       draw(blend, target);

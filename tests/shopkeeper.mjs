@@ -1,6 +1,6 @@
 // Somebody comes out of the shop to put a fallen board up again (public/interact/shopkeeper.js), and a car thrown off the road takes it along (knock.js).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { createKnock } from '../public/interact/knock.js';
 import { createShopkeeper, LINES, REST } from '../public/interact/shopkeeper.js';
@@ -40,5 +40,11 @@ const up = o => Math.abs(o.t) < 1e-6, home = o => Math.hypot(o.x - o.x0, o.z - o
 }
 { // far away: given up
   const w = world(), a = w.car(-4, 0, 9, 0); w.run(2.5, w.slide(a)); assert.ok(w.keeper.now); w.st.pos.x = 200; w.run(.2); assert.equal(w.keeper.now, null);
+}
+{ // a bare abs() without Math only fails once that line runs, in the middle of the game
+  const dir = new URL('../public/interact/', import.meta.url); for (const f of readdirSync(dir)) { if (!f.endsWith('.js')) continue; const s = readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');  if (/\bvec2\b/.test(s)) continue;          // shader text has its own abs()
+
+    const own = [...s.matchAll(/\{([^{}]*)\}\s*=\s*Math\b|import\s*\{([^}]*)\}/g)].map(m => m[1] || m[2]).join();
+    for (const n of Object.getOwnPropertyNames(Math)) if (typeof Math[n] === 'function' && new RegExp(`(?<![\\w$.]|get )${n}\\(`).test(s)) assert.ok(new RegExp(`\\b${n}\\b`).test(own) || new RegExp(`(?:function|const|let|,)\\s+${n}\\s*[=(]`).test(s), `${f}: ${n}() is not declared`); }
 }
 console.log('shopkeeper ok');

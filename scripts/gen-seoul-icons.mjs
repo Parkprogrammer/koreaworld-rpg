@@ -10,7 +10,9 @@ import { bareWalls, hideParcels, installSlab, pruneSigns, setUse } from './lib/s
 const ids=['council-hall','cheondogyo-temple','jangchung-arena','yoido-gospel-church','jeoldusan','photography-museum','robot-museum',
   'kukkiwon','oil-tank-park','ahn-memorial','palgakdang','kkummaru','hangeul-museum','arko-art-center','arko-theater','national-library','aviation-museum','salvation-army-hall','kimkoo-museum',
   'baekje-museum','soma-museum','blue-square','assembly-library','gyeonggyojang','baejae-hall','buk-seoul-museum','sewoon-plaza','nam-seoul-museum',
-  'constitutional-court','gugak-center','dilkusha','jungmyeongjeon','daehan-hospital'];
+  'constitutional-court','gugak-center','dilkusha','jungmyeongjeon','daehan-hospital',
+  'seoul-science-center','heojun-museum','beonsachang','yundongju-hall','craft-museum',
+  'eunpyeong-hanok-museum','jeongdok-library','folk-flea-market'];
 const only=process.argv.find(a=>a.startsWith('--only='))?.slice(7).split(',');
 const walls=[];
 for(const id of ids.filter(id=>!only||only.includes(id))) {
@@ -44,7 +46,9 @@ for(const id of ids.filter(id=>!only||only.includes(id))) {
     }
     return inside?0:near;
   };
-  const stale=([,x,,z])=>walls.some(p=>Math.abs(x-p[0][0])<150&&Math.abs(z-p[0][1])<150&&reach(x,z,p)<1);
+  // A house gate stands up to 3 m before the wall it was made for.
+  const gate=JSON.parse(readFileSync('public/chunks/bake-meta.json')).names.indexOf('hanok-gate');
+  const stale=([kind,x,,z])=>walls.some(p=>Math.abs(x-p[0][0])<150&&Math.abs(z-p[0][1])<150&&reach(x,z,p)<(kind===gate?3:1));
   const all='public/chunks/bake.json', gone=JSON.parse(readFileSync(all)).filter(stale);
   const files=new Set([all,...walls.flat().map(([x,z])=>`public/chunks/bake_${Math.floor(x/1000)}_${Math.floor(z/1000)}.json`)]);
   for(const file of files){

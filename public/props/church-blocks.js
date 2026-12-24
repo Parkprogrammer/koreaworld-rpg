@@ -22,7 +22,7 @@ export function make(L) {
     [[0.33, 0.22, 0.145], [0.54, 0.51, 0.44], [0.2, 0.17, 0.14]],
   ];
   const GLASS = [[0.05, 0.075, 0.125], [0.045, 0.06, 0.075], [0.055, 0.062, 0.075]], TINT = [[[0.055, 0.085, 0.15], [0.1, 0.13, 0.16]], [[0.13, 0.055, 0.045], [0.15, 0.115, 0.06]], [[0.05, 0.09, 0.075], [0.13, 0.12, 0.075]], [[0.055, 0.085, 0.15], [0.13, 0.06, 0.055]]];
-  const FRAME = [0.6, 0.6, 0.58], DARK = [0.05, 0.052, 0.056], ROOM = [0.1, 0.1, 0.095], STONE = [0.34, 0.335, 0.32], WHITE = [0.72, 0.72, 0.7], ROOFING = [0.09, 0.095, 0.1];
+  const FRAME = [0.6, 0.6, 0.58], DARK = [0.05, 0.052, 0.056], STONE = [0.34, 0.335, 0.32], WHITE = [0.72, 0.72, 0.7], ROOFING = [0.09, 0.095, 0.1];
   const RED = [7, 0.16, 0.1], WARM = [2.2, 1.45, 0.75];
   const FAR = 320, MID = 100, NEAR = 50, SKY = 1200, FACE = 0.2313; // FACE: 마감 상자 깊이 = 줄눈 표시(box-surface.js)
   function* placeSeoulSteps(ctx) {
@@ -77,12 +77,12 @@ export function make(L) {
         put(o, 0.1, 0.24, y - 0.12, sx + 0.24, sy + 0.12, trim, FAR);
         if (lancet && sy > 2) {
           put(o, 0.1, 0.24, y + sy - (sx + 0.24) * 0.3536, (sx + 0.24) * 0.7071, (sx + 0.24) * 0.7071, trim, FAR, { roll: PI / 4 });
-          put(o, 0.1, 0.262, y + sy - sx * 0.3536, sx * 0.7071, sx * 0.7071, colour ? tint[1] : glass, FAR, { roll: PI / 4, ...g });
+          put(o, 0.0993, 0.262, y + sy - sx * 0.3536, sx * 0.7071, sx * 0.7071, colour ? tint[1] : glass, FAR, { roll: PI / 4, ...g });
         }
-        put(o, 0.1, 0.262, y, sx, sy, glass, FAR, g);
+        put(o, 0.0993, 0.262, y, sx, sy, glass, FAR, g);
         const m = Mmax(1, Mround(sy / 1.8)), ph = sy / m, wash = sx * 0.62;
         for (let k = 0; k < m; k++) {
-          if (colour && sy > 2) put(o, 0.2, 0.27, y + ph * k + 0.12, wash, ph - 0.24, tint[k % 2], MID, g);
+          if (colour && sy > 2) put(o, 0.1973, 0.27, y + ph * k + 0.12, wash, ph - 0.24, tint[k % 2], MID, g);
           if (k) put(o, 0.2, 0.29, y + ph * k - 0.025, sx, 0.05, DARK, MID);
         }
         put(o, 0.2, 0.29, y, 0.045, sy, DARK, NEAR);
@@ -108,7 +108,7 @@ export function make(L) {
         for (const a of [-1, 1]) for (const d of [d0, d1 - 0.36]) put(o + a * (tw / 2 - 0.18), d, d + 0.36, up + 0.22, 0.36, 2, trim, FAR);
         put(o, d0 - 0.08, d1 + 0.08, up + 2.22, tw + 0.16, 0.24, trim, FAR);
         for (let i = 0; i < 4; i++) { const t = 0.12 + i * 0.22; put(o, d0 + t, d1 - t, up + 2.46 + i * 0.3, tw - t * 2, 0.3, ROOFING, FAR); }
-        for (let y = foot; y < top - 1; y += 3.4) { put(o, 0.7, 0.9, y - 0.1, 0.66, 1.9, trim, MID); put(o, 0.7, 0.92, y, 0.46, 1.7, glass, FAR); }
+        for (let y = foot; y < top - 1; y += 3.4) { put(o, 0.7, 0.9, y - 0.1, 0.66, 1.9, trim, MID); put(o, 0.6973, 0.92, y, 0.46, 1.7, glass, FAR); }
       }
       // 현관: 가운데 칸
       const clear = [-2.4, 0, 2.4].every(e => [0.7, 1.8, 3.4].every(d => { const [x, z] = at(mid + e, d); return !rd(x, z, 0.2, 7) && !blocked(x, z); }));
@@ -121,12 +121,7 @@ export function make(L) {
         gable(mid, lid + 0.3, 4.9, 1.45, 0.2, deep, skin, ROOFING, FAR, 0.26);
       }
       add(0, 0.1, deep + 0.05, lid, clear ? 4.5 : 4, 0.32, trim, FAR);
-      add(0, 0.2, 0.3, gd - 0.05, 3.3, lid - gd + 0.05, FRAME, MID);
-      for (const o of [-1.17, -0.39, 0.39, 1.17]) {
-        add(o, 0.2, 0.33, gd + 0.08, 0.68, 2.05, ROOM, MID, { glow: WARM.map(v => v * 0.9) });
-        add(o, 0.2, 0.33, gd + 2.22, 0.68, 0.42, ROOM, MID, { glow: WARM.map(v => v * 0.9) });
-        add(o - Math.sign(o) * 0.25, 0.32, 0.4, gd + 0.8, 0.035, 0.6, FRAME, NEAR);
-      }
+      add(0, 0.26, 0.3218, gd - 0.02, 3.3, lid - gd + 0.02, FRAME, MID); // depth 61.8 mm: glazed doors, the hall lit after dark
       out.push({ x: mx, y: ground, z: mz, yaw, s: [1, 1, 1], col: skin, nx, nz, l, top: top + 0.3, clear, tower, church: parts });
     }
     return out;
@@ -137,7 +132,7 @@ export function make(L) {
     let pool = null, M = null, C = null, all = [], W = [], rev = '', shown = [], lit = 0, px = NaN, pz = NaN, here = '';
     // 옥상 십자가 둘레 상자(모델 치수: 기둥 3.3~9.2m, 가로 팔 6.96~7.44m)
     const sky = crosses.map(c => ({ ...c, bars: [[6.27, 0.52, 5.92], [7.2, 2.84, 0.52]].map(([y, sx, sy], i) => ({ x: c.x, y: c.y + y * c.s, z: c.z, yaw: c.yaw, s: [sx * c.s, sy * c.s, (0.5 + i * 0.02) * c.s], col: WHITE, glow: RED, r: SKY })) }));
-    const compose = it => { Q.setFromAxisAngle(UP, it.yaw); if (it.roll) Q.multiply(Q2.setFromAxisAngle(AX, it.roll)); return M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)).toArray(); };
+    const compose = it => { Q.setFromAxisAngle(UP, it.yaw); Q.multiply(Q2.setFromAxisAngle(AX, (it.roll || 0) + PI)); /* half round: smooth paint (box-surface.js) */ return M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)).toArray(); };
     const tone = (it, i) => { const k = it.glow ? lit : 0; for (let c = 0; c < 3; c++) C[i * 3 + c] = k ? it.col[c] * (1 - k * (it.glow === RED ? 0.9 : 0)) + it.glow[c] * k : it.col[c]; };
     const show = (x, z) => {
       px = x; pz = z; lit = night(); shown = [];

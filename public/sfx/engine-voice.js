@@ -29,18 +29,40 @@ export function bandGains(bands, hz, load, out = []) {
   return out;
 }
 
-/** load(file): sfx/ 아래 파일의 ArrayBuffer, out(): 이을 곳 */
-export function createEngineVoice({ ctx, out, load, json, ramp }) {
-  const sets = new Map(), g = []; // 차종마다 { bands, bufs } 또는 받는 중이면 null
-  let table = null, live = null, idle = 0;
-  function fetchSet(kind) {
-    sets.set(kind, null);
-    (table ||= json('engines/loops.json')).then(async t => {
-      const bands = t?.[kind]; if (!bands) return;
-      const bufs = await Promise.all(bands.map(b => load('engines/' + b.file).then(a => new Promise((ok, no) => (a ? ctx.decodeAudioData(a, ok, no) : no())))));
-      sets.set(kind, { bands, bufs, pad: t.pad });
-    }).catch(() => {}); // 못 받으면 sfx.js의 예전 고리가 계속 난다
-  }
+// 거리의 차 한 대는 고리 둘(공회전, 달릴 때)로 줄인다. 거리의 회전수에는 이 둘로 충분하고, 내 차가 쓰는 파일과 같아 다시 받지 않는다
+export const STREET = { car: ['car_idle.mp3', 'car_pull_1.mp3'], diesel: ['diesel_idle.mp3', 'diesel_mid.mp3'], moto: ['moto_idle.mp3', 'moto_pull_1.mp3'] };
+
+/** 받은 녹음을 내 차와 거리의 차가 함께 쓴다. load(file): sfx/ 아래 파일의 ArrayBuffer */
+export function createEngineStore({ ctx, load, json }) {
+  const sets = new Map(), files = new Map();
+  let table = null;
+  const file = f => files.get(f) || files.set(f, load('engines/' + f).then(a => new Promise((ok, no) => (a ? ctx.decodeAudioData(a, ok, no) : no())))).get(f);
+  return {
+    /** { bands, bufs, pad }. 받는 중이면 null, 못 받았으면 false. only: 필요한 파일 이름들 */
+    get(kind, only = null) {
+      const key = kind + (only ? '+' : ''); if (sets.has(key)) return sets.get(key);
+      sets.set(key, null);
+      (table ||= json('engines/loops.json')).then(async t => {
+        const bands = t[kind].filter(b => !only || only.includes(b.file)), bufs = await Promise.all(bands.map(b => file(b.file)));
+        sets.set(key, { bands, bufs, pad: t.pad });
+      }).catch(() => sets.set(key, false)); // 못 받으면 부른 쪽이 예전 고리를 튼다
+      return null;
+    },
+    /** 고리 i 를 만들어 틀어 둔다. 모두 고리의 같은 점화 위상에서 시작한다 */
+    start(set, i, to, at) {
+      const s = ctx.createBufferSource(), g = ctx.createGain(), buf = set.bufs[i], { len } = set.bands[i], extra = buf.duration - len - set.pad * 2;
+      const lead = set.pad + (extra > .02 ? min(extra, 1105 / 32000) : 0); // 브라우저가 인코더 무음을 떼지 않았으면 그만큼 뒤에서
+      s.buffer = buf; s.loop = true; s.loopStart = lead; s.loopEnd = lead + len; g.gain.value = 0;
+      s.connect(g); g.connect(to); s.start(at, lead);
+      return { s, g };
+    },
+  };
+}
+
+/** out(): 이을 곳 */
+export function createEngineVoice({ ctx, out, load, json, ramp, store = createEngineStore({ ctx, load, json }) }) {
+  const g = [];
+  let live = null, idle = 0;
   function stop(tail = .3) {
     if (!live) return;
     const L = live; live = null;
@@ -50,22 +72,15 @@ export function createEngineVoice({ ctx, out, load, json, ramp }) {
     stop();
     const at = ctx.currentTime + .02;
     // 모두 같은 순간, 같은 점화 위상에서 시작해 늘 같은 비율로 빨라진다. 그래서 두 고리의 점화음이 서로 지우지 않는다
-    live = { kind, set, voices: set.bands.map((b, i) => {
-      const s = ctx.createBufferSource(), v = ctx.createGain(), buf = set.bufs[i], extra = buf.duration - b.len - set.pad * 2;
-      const lead = set.pad + (extra > .02 ? min(extra, 1105 / 32000) : 0); // 브라우저가 인코더 무음을 떼지 않았으면 그만큼 뒤에서
-      s.buffer = buf; s.loop = true; s.loopStart = lead; s.loopEnd = lead + b.len; v.gain.value = 0;
-      s.connect(v); v.connect(out()); s.start(at, lead);
-      return { s, g: v };
-    }) };
+    live = { kind, set, voices: set.bands.map((b, i) => store.start(set, i, out(), at)) };
   }
   return {
-    /** 이번 화면의 소리. 녹음으로 내고 있으면 true, 아직이면 false(부른 쪽이 예전 고리를 튼다) */
-    play(kind, rpm, throttle, gain) {
-      const set = sets.get(kind);
-      if (!set) { if (set === undefined) fetchSet(kind); return false; }
+    /** 이번 화면의 소리. hz 는 점화음 높이(없으면 회전수에서 셈한다). 녹음으로 내고 있으면 true, 아직이면 false(부른 쪽이 예전 고리를 튼다) */
+    play(kind, rpm, throttle, gain, hz = firing(kind, rpm)) {
+      const set = store.get(kind); if (!set) return false;
       if (live?.kind !== kind) start(kind, set);
       idle = 0;
-      const hz = firing(kind, rpm); bandGains(set.bands, hz, clamp(throttle, 0, 1), g);
+      bandGains(set.bands, hz, clamp(throttle, 0, 1), g);
       live.voices.forEach((v, i) => { ramp(v.s.playbackRate, hz / set.bands[i].hz, .04); ramp(v.g.gain, g[i] * gain, .07); });
       return true;
     },

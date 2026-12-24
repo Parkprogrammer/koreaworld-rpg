@@ -15,7 +15,7 @@ export async function create(kit) {
   const tri = s.triangles, mesh = s.mesh({ roughness: .86, alphaTest: .45 }); mesh.name = 'namsan-summit'; mesh.position.set(ox, oy, oz); mesh.updateMatrix(); kit.scene.add(mesh);
   const smoke = plume(T), [mx, my, mz] = out.mounds[0]; smoke.mesh.position.set(ox + mx, oy + my, oz + mz); smoke.mesh.updateMatrix(); kit.scene.add(smoke.mesh);
   const undo = [kit.glow(mesh.material, 1.1), kit.solid(out.solids.map(b => ({ ...b, x: b.x + ox, z: b.z + oz, y0: b.y0 + oy, y1: b.y1 + oy })))];
-  const lamps = kit.spill(out.lamps.map(([x, y, z]) => ({ x: x + ox, y: y + oy, z: z + oz, k: .55, r: 7.5 }))); undo.push(() => lamps(false));
+  const lamps = kit.spill(out.lamps.map(([x, y, z]) => ({ x: x + ox, y: y + oy, z: z + oz, k: 1, r: 9 }))); undo.push(() => lamps(false));
   { const { from: a, to: b, y, foot } = out.stair, solids = solidsOf(g.coll), run = hypot(b[0] - a[0], b[1] - a[1]), end = run + .6, fall = (y - foot) / run; // the walk takes low plain solids for walls, this registry has ramps
     const r = solids?.add([{ low: foot - y - 2, top: 0, rise: [0, 0, end, -fall * end], pts: [[-1.25, 0], [1.25, 0], [1.25, end], [-1.25, end]] }], 'site', 'namsan-beacon-steps'); if (r) { solids.move(r, ox + a[0], oy + y, oz + a[1], (b[0] - a[0]) / run, (b[1] - a[1]) / run); undo.push(() => solids.remove(r)); } }
 

@@ -202,7 +202,7 @@ export async function create(kit) {
   /** goods on the open stalls, covers on the others */
   function dress(p) { const I = mesh.geometry.index, a = I.array; a.set(frames); let n = frames.length; for (const q of stalls) { const l = isOpen(q, p) ? q.goods : q.cover; a.set(l, n); n += l.length; } I.needsUpdate = true; mesh.geometry.setDrawRange(0, n);
     // bulbs of the open stalls, and a lamp under the roof every 15 m that stays on all night
-    const L = stalls.filter(q => isOpen(q, p)).map(q => ({ x: q.x, y: q.y + 2.2, z: q.z, k: .6, r: 3.4 })); for (let z = ROOF[0] + 6; z < ROOF[1]; z += 15) { const i = max(1, MAIN.findIndex(m => m[1] > z)), [a, b] = [MAIN[i - 1], MAIN[i]], x = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]); L.push({ x, y: ground(x, z) + 5.5, z, k: .5, r: 7.5 }); }
+    const L = stalls.filter(q => isOpen(q, p)).map(q => ({ x: q.x, y: q.y + 2.2, z: q.z, k: 1, r: 7.5 })); for (let z = ROOF[0] + 6; z < ROOF[1]; z += 15) { const i = max(1, MAIN.findIndex(m => m[1] > z)), [a, b] = [MAIN[i - 1], MAIN[i]], x = a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]); L.push({ x, y: ground(x, z) + 5.5, z, k: .9, r: 11 }); }
     spill(false, L); }
   /** the nearest sellers and lookers are drawn by the citizens' module; another place's people come first */
   function people(p) {
