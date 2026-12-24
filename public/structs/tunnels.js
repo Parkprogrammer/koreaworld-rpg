@@ -17,7 +17,7 @@ const CELL = 32, NH = 16;
 
 export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, teleport, velVec, toast, THREE, scene }) {
   const L = [], ramps = [], tunnels = [], grid = new Map(), pieces = [];
-  let inT = null, approaching = null, outN = 0; // 지금 안에 있는 터널 {P, Y, w, G(격자)}
+  let inT = null, approaching = null, outN = 0, cameBy = null; // cameBy: 차로 들어온 끝 [x, z], 지금 안에 있는 터널 {P, Y, w, G(격자)}
   const mkP = (p, q, w, y, t) => { const dx = q[0] - p[0], dz = q[1] - p[1], l = hypot(dx, dz) || 1; return { x: p[0], z: p[1], y, ux: dx / l, uz: dz / l, w, hw: w * .5 + .8, t }; };
   const key = (i, j) => i * 65536 + j;
   // Which 256 m squares hold a ramp. The map wraps every 65 km, so a mark may stand for another place, but no ramp is ever missed.
@@ -385,6 +385,12 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
     }
     eye.y = min(eye.y, max(cap, target.y, (endY ?? rampY(eye.x, eye.z, pair[1])) + 1.05));
   }
+  // 차로 한쪽 끝에서 들어와 다른 쪽 끝으로 나오면 그 터널을 지난 것 (남산 1, 3호 혼잡통행료). 옆으로 벗어나거나 순간이동하면 아님
+  const endNear = (P, Q) => [P[0], P.at(-1)].find(p => hypot(p[0] - Q.x, p[1] - Q.z) < 40);
+  function passed(tu, Q) {
+    const to = cameBy && tu.t === 2 && tu.nm && st.mode === 'drive' && endNear(tu.P, Q);
+    if (to && to !== cameBy) { const from = cameBy; import('../traffic-ext/congestion-toll.js').then(m => m.passTunnel(tu.nm, from, to)).catch(() => {}); }
+  }
   const api = {
     fitCamera,
     portals: L, ramps, tunnels, tolls, gantries: gants, get junctions() { return GJ; }, rampY, hook, hideProps, get inside() { return inT; }, detail,
@@ -432,7 +438,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       const Q = st.mode === 'drive' ? st.car.pos : P;
       if (inT) {
         // 끝이나 옆으로 벗어나면 (두 번 잇달아) 터널 밖
-        if (segY(inT.G, Q.x, Q.z) == null && ++outN > 1) { inT = null; }
+        if (segY(inT.G, Q.x, Q.z) == null && ++outN > 1) { passed(inT, Q); inT = null; }
         else if (segY(inT.G, Q.x, Q.z) != null) outN = 0;
         return;
       }
@@ -452,7 +458,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         const a = choice, tu = a.tu;
         tu.G ||= toGrid(new Map(), tu.P, tu.Y, tu.w * .5 + 2.5);
         if (progress < .2) { approaching = a; cd = 0; return; }
-        inT = tu; outN = 0;
+        inT = tu; outN = 0; cameBy = st.mode === 'drive' ? endNear(tu.P, Q) : null;
         if (!cd) toast?.(a.nm || (a.t == 8 ? '지하보도' : a.t == 4 ? '지하차도' : '터널'));
         cd = 1;
         return;
