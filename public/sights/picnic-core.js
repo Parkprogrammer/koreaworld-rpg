@@ -45,8 +45,8 @@ export function lawns(parks, xz) {
 /** the park whose lawn (not a court, pool or car park) lies here, or null */
 export function lawnAt(L, x, z) { for (const p of L) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && p.o.some(r => pip(x, z, r)) && !p.h.some(r => pip(x, z, r))) return p; return null; }
 export function nearest(list, x, z) { let b = null, d = Infinity; for (const q of list) { const e = hypot(q.x - x, q.z - z); if (e < d) { d = e; b = q; } } return b && { q: b, d }; }
-/** what goes with the mat left behind: nothing within FAR of any of the places where the picnic goes on */
-export const leftBehind = (P, places) => places.every(p => !p || hypot(p.x - P.x, p.z - P.z) > FAR);
+/** is the mat left behind? More than FAR away from it; with food to fetch (goal: the zone) more than FAR off the straight way there and back */
+export function leftBehind(P, mat, goal) { const dx = goal ? goal.x - mat.x : 0, dz = goal ? goal.z - mat.z : 0, t = goal ? clamp(((P.x - mat.x) * dx + (P.z - mat.z) * dz) / (dx * dx + dz * dz || 1), 0, 1) : 0; return hypot(mat.x + dx * t - P.x, mat.z + dz * t - P.z) > FAR; }
 
 /** why no kite can go up: '' | 'night' | 'rain' | 'storm' | 'calm' (running helps in a calm) */
 export function kiteStop(hour, wind, wx = {}) { return hour < DAY_H[0] || hour >= DAY_H[1] ? 'night' : wx.wet || /rain|snow/.test(wx.mode || '') ? 'rain' : wx.mode === 'storm' || wind > 11 ? 'storm' : ''; }

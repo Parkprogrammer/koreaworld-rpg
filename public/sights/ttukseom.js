@@ -190,10 +190,10 @@ export async function create(ctx) {
   hang.focusY = 1.2; hang.doing = doing;
   function reached() {
     const w = onWall, o = S(), t = w.c.t, key = 'climb_' + w.route.id, old = o[key] || 0; w.phase = 'down'; if (!old || t < old) o[key] = +t.toFixed(2); ctx.keep(); ctx.cue(old ? 'race_cp' : 'reward', .5); ctx.cue('lift_ding', .5);
-    if (!old) { ctx.say('완등! {t}초 걸렸어요. 한강이 한눈에 보여요.', { t: t.toFixed(1) }); ctx.xp([15, 25, 40][w.i], '뚝섬 인공암벽 완등'); } else if (t < old) ctx.say('완등! {t}초로 내 기록을 줄였어요. 지난 기록은 {b}초였어요.', { t: t.toFixed(1), b: old.toFixed(1) }); else ctx.say('완등! {t}초 걸렸어요. 내 최고 기록은 {b}초예요.', { t: t.toFixed(1), b: old.toFixed(1) });
-    ctx.st.camYaw = FACE + .5; // the view turns round to the river
+    if (!old) { ctx.say('완등! {t}초 걸렸어요. 줄을 타고 천천히 내려가요.', { t: t.toFixed(1) }); ctx.xp([15, 25, 40][w.i], '뚝섬 인공암벽 완등'); } else if (t < old) ctx.say('완등! {t}초로 내 기록을 줄였어요. 지난 기록은 {b}초였어요.', { t: t.toFixed(1), b: old.toFixed(1) }); else ctx.say('완등! {t}초 걸렸어요. 내 최고 기록은 {b}초예요.', { t: t.toFixed(1), b: old.toFixed(1) });
+    ctx.st.camYaw = FACE + PI * .57; // the view turns to the side, along the face and over the park; behind the climber is the wall
   }
-  function letGo(landed) { const w = onWall, s = ctx.st; if (!w) return; onWall = null; if (s.seat === hang) s.seat = null; s.camDist = w.dist; s.camPitch = w.pitch; if (s.mode === 'walk' && hypot(P.x - w.px, P.z - w.pz) < 4) { const f = FACETS[w.route.f], [x, z] = WALL.at(w.route.a, f.b + 1.1); P.set(x, ctx.G().heightAt(x, z), z); s.vy = 0; s.onGround = true; } if (landed) ctx.cue('step_land', .3); rope = drop(rope); }
+  function letGo(landed) { const w = onWall, s = ctx.st; if (!w) return; onWall = null; if (s.seat === hang) s.seat = null; s.camDist = w.dist; s.camPitch = w.pitch; if (w.c.top) s.camYaw = FACE + PI - .5; if (s.mode === 'walk' && hypot(P.x - w.px, P.z - w.pz) < 4) { const f = FACETS[w.route.f], [x, z] = WALL.at(w.route.a, f.b + 1.1); P.set(x, ctx.G().heightAt(x, z), z); s.vy = 0; s.onGround = true; } if (landed) ctx.cue('step_land', .3); rope = drop(rope); }
 
   return {
     near(x, z, out) {
@@ -205,7 +205,7 @@ export async function create(ctx) {
         const st = state(), t = st === 'open' && ticket(), [s, b] = local(x, z), [bx, bz] = HILL.at(39, 19.2), [rx, rz] = HILL.at(43, 13.9);
         if (!t) add(bx, bz, 2.6, '🎫', st === 'open' ? ctx.tr('눈썰매 입장권 사기 ({n}원)', { n: D.sled.won.toLocaleString('en-US') }) : ctx.tr('눈썰매장 안내 보기'), buy);
         if (towing) add(rx, rz, 2.6, '🛟', ctx.tr('튜브 돌려놓기'), () => { towing = false; drawIdle(); ctx.cue('step_land', .3); });
-        else add(rx, rz, 2.6, '🛟', ctx.tr('튜브 끌고 가기'), () => { const q = state(); if (q !== 'open') return closed(q); if (!ticket()) return ctx.say('먼저 매표소에서 입장권을 사 주세요.'); if (!tubes()) return; towing = true; tow.x = P.x + HILL.s; tow.z = P.z - HILL.c; tow.y = P.y; ctx.cue('step_land', .3); ctx.say('줄을 잡고 계단으로 올라가세요. 출발선은 언덕 위에 있어요.'); });
+        else add(rx, rz, 2.6, '🛟', ctx.tr('튜브 끌고 가기'), () => { const q = state(); if (q !== 'open') return closed(q); if (!ticket()) return ctx.say('먼저 매표소에서 입장권을 사 주세요.'); if (!tubes()) return; towing = true; tow.x = P.x + HILL.s; tow.z = P.z - HILL.c; tow.y = P.y; ctx.cue('step_land', .3); ctx.say('튜브를 끌고 계단으로 올라가세요. 출발선은 언덕 위에 있어요.'); });
         if (s > HILL.back && s < 1 && abs(b) < HILL.hw && P.y > Y + HILL.top - .8) out.push({ kind: 'sight', x, z, d: 0, r: 2, low: -1, icon: '🛷', label: towing ? ctx.tr('튜브에 앉아 출발하기') : ctx.tr('눈썰매 타기'), run: () => (towing ? start() : ctx.say(st === 'open' ? '튜브가 있어야 해요. 매표소 옆에서 가져오세요.' : '지금은 슬로프를 쓸 수 없어요.')) });
       }
       for (const [i, r] of ROUTES.entries()) { const f = FACETS[r.f], [px, pz] = WALL.at(r.a, f.b + 1); if (abs(P.y - base()) < 3) add(px, pz, 2, '🧗', ctx.tr(['초급 벽 오르기 (무료)', '중급 벽 오르기 (무료)', '상급 벽 오르기 (무료)'][i]), () => up(i)); }

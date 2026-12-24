@@ -2,9 +2,11 @@
 // Sourced: outlines of the yard, pools, showers, kiosk, wall and garden from OpenStreetMap (public/data/nature/ttukseom.json, ODbL). The sled hill stands in the
 //   pool yard; winter 2026-27: 31 December to 14 February, 9:00 to 17:00, slopes closed 12:00 to 13:00, 6,000 won (hangang.seoul.go.kr mid=506, read
 //   2026-12-24). The large slope was 80 m long and the small one 30 m in 2025-26 (mediahub.seoul.go.kr/archives/2016665). Pool 2026: 19 June to 30 August.
-//   The climbing wall is free, 8:00 to 22:00, with a form to fill in (hangang.seoul.go.kr mid=516). A rose garden lies upstream of the pool (archives/46661).
-// ESTIMATES: height (8 m) and shape of the hill and where in the yard it stands, bumps, ice and loose snow, tents, the height (15 m), facets, colours
-//   and holds of the wall, every shape inside the rose garden, all colours. The ground of the yard is levelled by scripts/fit-ttukseom.mjs.
+//   The climbing wall is free, 8:00 to 22:00, with a form to fill in (hangang.seoul.go.kr mid=516). A rose garden lies upstream of the pool (archives/46661):
+//   its outline, the square shaped like a cross and the fountain in the middle are OpenStreetMap ways, a tunnel of climbing roses stands there (brunch.co.kr/@ziihiion/44).
+//   The climbing wall is 15 m high with five faces (kns.tv 52279).
+// ESTIMATES: height (8 m) and shape of the hill and where in the yard it stands, bumps, ice and loose snow, tents, facets, colours
+//   and holds of the wall, rows of roses, place and shape of the tunnel, all colours. The ground of the yard is levelled by scripts/fit-ttukseom.mjs.
 import { hash, tint } from './kit.js';
 export const id = 'ttukseom', R = 260, FINE = 70;
 const { sin, cos, PI, hypot, min, max, atan2, floor, round, abs } = Math;
@@ -58,10 +60,10 @@ let list = null, was = '';
 export function sites(D, x, z, r) {
   const md = korea().md, hill = hillStands(D, md), swim = within(md, D.swim.open, D.swim.close), key = hill + ',' + swim;
   if (!list || was !== key) {
-    was = key; const S = (k, p, rad, o) => ({ k, x: p[0], z: p[1], r: rad, D, swim, ...o }), g = mid(D.garden);
+    was = key; const S = (k, p, rad, o) => ({ k, x: p[0], z: p[1], r: rad, D, swim, ...o });
     list = [hill ? S('hill', HILL.at(37, 6), 46) : S('pool' + (swim ? '-open' : ''), mid(D.pool), 48), ...(hill ? [S('hill-foot', HILL.at(20, 27), 30)] : []),
       S('kids' + (swim ? '-open' : ''), mid([...D.kids, ...D.splash]), 48, { hill }), S('huts', mid(D.huts.flatMap(h => h.p)), 40), S('wall', WALL.at(11, 6), 16),
-      S('rose', g, 24), ...[0, 1, 2, 3].map(i => S('roses' + i, [g[0] + cos(.29 + PI / 4 + i * PI / 2) * 38, g[1] + sin(.29 + PI / 4 + i * PI / 2) * 38], 16))];
+      S('rose', [8450, 4270], 30), ...PLOTS.map((p, i) => S('roses' + i, GARDEN.at(...p), 19, { i }))];
   }
   return list.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 }
@@ -138,7 +140,7 @@ function* hill(s, env, out) {
 }
 function* foot(s, env, out) {
   if (!levelYard(env.H)) return; const Y = yardY(env.H), F = out.far, N = out.near;
-  F.at(HILL.x, Y, HILL.z, HILL.yaw); F.mark(1); for (const [a0, a1, b0, b1] of [[36, 84, 9.6, 17], [80, 86, -9, 9.6], [50, 84, 17, 27], [10, 24, 16, 22]]) F.quad([a0, .05, b1], [a1, .05, b1], [a1, .05, b0], [a0, .05, b0], tint(SNOW, .94)); F.mark();
+  F.at(HILL.x, Y, HILL.z, HILL.yaw); F.mark(1); for (const [a0, a1, b0, b1] of [[36, 84, 9.6, 17], [80, 86, -9, 9.6], [50, 84, 17, 27]]) F.quad([a0, .05, b1], [a1, .05, b1], [a1, .05, b0], [a0, .05, b0], tint(SNOW, .94)); F.mark();
   // the small slope for children, 30 m long, 3.5 m high, runs the same way
   const kh = a => 3.5 * (1 - min(1, a / 22)) ** 1.5 + .08, K = [51, 18.5, 26.5]; for (let i = 0; i < 10; i++) { const a = i * 3, h0 = kh(a), h1 = kh(a + 3), A = K[0] + a; F.quad([A, h0, K[2]], [A + 3, h1, K[2]], [A + 3, h1, K[1]], [A, h0, K[1]], tint(SNOW, .96 + .04 * (i & 1))); F.quad([A, 0, K[2]], [A + 3, 0, K[2]], [A + 3, h1, K[2]], [A, h0, K[2]], YELLOW); F.quad([A + 3, 0, K[1]], [A, 0, K[1]], [A, h0, K[1]], [A + 3, h1, K[1]], YELLOW); }
   F.quad([K[0] - 3, 0, K[1]], [K[0] - 3, 0, K[2]], [K[0] - 3, 3.58, K[2]], [K[0] - 3, 3.58, K[1]], YELLOW); F.quad([K[0] - 3, 3.58, K[2]], [K[0], 3.58, K[2]], [K[0], 3.58, K[1]], [K[0] - 3, 3.58, K[1]], SNOW); F.quad([K[0] - 3, 0, K[2]], [K[0], 0, K[2]], [K[0], 3.58, K[2]], [K[0] - 3, 3.58, K[2]], YELLOW); F.quad([K[0], 0, K[1]], [K[0] - 3, 0, K[1]], [K[0] - 3, 3.58, K[1]], [K[0], 3.58, K[1]], YELLOW);
@@ -198,28 +200,47 @@ function* wall(s, env, out) {
   F.box(5.8, 15.2, 13.72 + .5, 9.4, 1.15, .1, [.16, .3, .42]); const [px, pz] = WALL.at(13.4, 9.6), py = env.H(px, pz); F.at(px, py, pz, WALL.yaw); F.box(0, 0, 0, .08, 1.9, .08, ZINC); F.box(1.6, 0, 0, .08, 1.9, .08, ZINC); F.box(.8, .8, .02, 1.7, 1.1, .08, [.16, .3, .42], { bottom: true }); out.solid(px, pz, .1, py + 1.9); const tb = WALL.at(14.2, 9.67); out.text('08:00 - 22:00 무료', tb[0], tb[1], nx, nz, .76, py + 1.4, .2, [.95, .95, .92]); out.text('이용 신청서 작성', tb[0], tb[1], nx, nz, .76, py + 1.05, .2, [.95, .95, .92]);
   for (const f of FACETS) for (let a = f.a0 + .5; a < f.a1; a += 1) for (let b = .5; b < f.b; b += 1) if (b < 1 || b > f.b - 1.2 || a < f.a0 + 1 || a > f.a1 - 1) out.solid(...WALL.at(a, b), .5, Y + f.top); for (const b of [1, 3]) out.solid(...WALL.at(12.1, b), .6, Y + 12);
 }
-// rose garden: a round middle with arches over four ways, and beds beside it. In winter the roses are cut short and wrapped in straw
-const ROSE = [[.78, .12, .2], [.9, .5, .6], [.92, .87, .8], [.9, .7, .25], [.8, .3, .42]];
-function bush(F, x, y, z, i, m) {
-  if (m > 11 || m < 3) { F.bar([x, y - .05, z], [x, y + .62, z], .2, .14, 5, [.56, .46, .28], 1); return; }
-  const g = m === 3 || m === 11 ? [.33, .33, .2] : [.16, .3, .13]; F.rock(x, y, z, .48, .42, .48, g, { seed: i + 1, sides: 5, rows: 2, rough: .28, sunk: .1 });
-  if (m >= 5 && m <= 10) for (let k = 0; k < 3; k++) { const a = hash(i, k, 6) + k * 2.09, c = cos(a), n = sin(a), r = .3 + .1 * hash(i, k, 3), h = y + .56 - r * .35 + .1 * hash(i, k, 2), w = .13, P = (u, v) => [x + c * (r + u) - n * v, h - u * 1.1, z + n * (r + u) + c * v]; F.quad(P(w, -w), P(-w, -w), P(-w, w), P(w, w), ROSE[i % 5]); } // a head of flowers facing up and out
+// rose garden: the square round the fountain, a tunnel of climbing roses over its western arm, and rows of roses between the paths.
+//   In winter the roses are cut back to a few canes, their feet heaped with straw. GARDEN: a along the north side, b towards the river
+export const GARDEN = frame(8435, 4224.5, 83.8, 26.1), PLOTS = [0, 1, 2, 3, 4, 5].map(i => [13 + (i % 3) * 26, i < 3 ? 18 : 47]);
+const ROSE = [[.78, .12, .2], [.9, .5, .6], [.92, .87, .8], [.9, .7, .25], [.8, .3, .42]], STRAW = [.42, .37, .29], CANE = [.27, .2, .14];
+const within2 = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+function bush(F, N, x, y, z, i, m) {
+  if (m > 11 || m < 3) {
+    F.bar([x, y - .05, z], [x, y + .26 + .08 * hash(i, 1), z], .27, .1, 5, tint(STRAW, .85 + .3 * hash(i, 2)), 0);
+    for (let k = 0; k < 3; k++) { const a = hash(i, k, 6) * 1.6 + k * 2.09, r = .16 + .12 * hash(i, k, 3); N.blade(x, y + .15, z, .4 + .25 * hash(i, k, 4), .05, a, r, CANE); } return;
+  }
+  const g = m === 3 || m === 11 ? [.33, .33, .2] : [.16, .3, .13]; F.rock(x, y, z, .5, .45 + .12 * hash(i, 4), .5, g, { seed: i + 1, sides: 5, rows: 2, rough: .28, sunk: .1 });
+  if (m >= 5 && m <= 10) for (let k = 0; k < 3; k++) { const a = hash(i, k, 6) + k * 2.09, c = cos(a), n = sin(a), r = .3 + .1 * hash(i, k, 3), h = y + .56 - r * .35 + .1 * hash(i, k, 2), w = .13, P = (u, v) => [x + c * (r + u) - n * v, h - u * 1.1, z + n * (r + u) + c * v]; (k ? N : F).quad(P(w, -w), P(-w, -w), P(-w, w), P(w, w), ROSE[(i >> 3) % 5]); } // a head of flowers facing up and out
 }
 function* rose(s, env, out) {
-  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), m = floor(korea().md / 100), H = env.H, th = .29, at = (r, a) => [s.x + cos(a + th) * r, s.z + sin(a + th) * r], v = (r, a, y = .05) => { const p = at(r, a); return [p[0], H(...p) + y, p[1]]; };
-  const ring = (r0, r1, a0, a1, n, c, y) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; F.quad(v(r0, a, y), v(r0, b, y), v(r1, b, y), v(r1, a, y), tint(c, .97 + .05 * hash(i, round(r1)))); } };
-  F.mark(1); ring(3, 7, 0, 2 * PI, 20, [.6, .55, .47], .05); ring(16, 18.5, 0, 2 * PI, 28, [.6, .55, .47], .05); for (let q = 0; q < 4; q++) { const a = q * PI / 2; for (let r = 7; r < 21; r += 3) { const w0 = 1.3 / r, w1 = 1.3 / (r + 3); F.quad(v(r, a - w0), v(r, a + w0), v(r + 3, a + w1), v(r + 3, a - w1), [.6, .55, .47]); } ring(7.6, 15.4, a + .24, a + PI / 2 - .24, 4, [.33, .27, .2], .07); } F.mark(); yield;
-  let k = 0; for (let q = 0; q < 4; q++) { for (const [r, n] of [[9, 4], [11.8, 5], [14.5, 6]]) for (let i = 0; i < n; i++) { const p = at(r, q * PI / 2 + .3 + (PI / 2 - .6) * (i + .5) / n); if (env.free(p[0], p[1], .5)) bush(r > 11 ? F : N, p[0], H(...p), p[1], k, m); k++; } yield; }
-  // white steel arches with climbing roses over the four ways, and a wire pavilion in the middle
-  const leaf = m >= 4 && m <= 11 ? [.18, .32, .14] : [.34, .28, .2], arch = (r, a) => { const p = at(r, a), y = H(...p); if (!env.free(p[0], p[1], 1.2)) return; F.at(p[0], y, p[1], -(a + th) + PI / 2); let o = null; for (let i = 0; i <= 6; i++) { const t = i / 6, u = !i ? [-1.35, -.2] : i > 5 ? [1.35, -.2] : [-1.35 * cos((i - 1) / 4 * PI), 1.6 + 1.2 * sin((i - 1) / 4 * PI)]; if (o) for (const z of [-.35, .35]) F.bar([o[0], o[1], z], [u[0], u[1], z], .035, .035, 3, WHITE); if (o) N.bar([o[0], o[1], .05], [u[0], u[1], -.05], .12, .1, 3, tint(leaf, .9 + .2 * t)); o = u; } for (const e of [-1.35, 1.35]) { const q = -(a + th) + PI / 2; out.solid(p[0] + cos(q) * e, p[1] - sin(q) * e, .15, y + 2.4); } F.at(0, 0, 0); };
-  for (let q = 0; q < 4; q++) { arch(9, q * PI / 2); arch(13.4, q * PI / 2); yield; }
-  const y = H(s.x, s.z), P = i => [s.x + cos(i * PI / 3) * 2.2, y, s.z + sin(i * PI / 3) * 2.2]; for (let i = 0; i < 6; i++) { const a = P(i), b = P(i + 1); F.bar([a[0], y - .3, a[2]], [a[0], y + 2.7, a[2]], .05, .05, 5, WHITE); F.bar([a[0], y + 2.7, a[2]], [b[0], y + 2.7, b[2]], .04, .04, 4, WHITE); F.bar([a[0], y + 2.7, a[2]], [s.x, y + 4, s.z], .04, .03, 4, WHITE); out.solid(a[0], a[2], .1, y + 2.7); }
-  for (let i = 0; i < 4; i++) { const p = at(19.6, i * PI / 2 + PI / 4), g = H(...p), a = i * PI / 2 + PI / 4 + th; if (!env.free(p[0], p[1], 1)) continue; F.at(p[0], g, p[1], -a - PI / 2); F.box(0, .4, 0, 1.7, .06, .42, WOOD, { bottom: true }); F.box(0, .6, .22, 1.7, .32, .05, WOOD, { bottom: true }); for (const e of [-.7, .7]) F.box(e, 0, 0, .06, .4, .4, IRON); F.at(0, 0, 0); out.solid(p[0], p[1], .5, g + .8); }
-  const e = at(20.6, PI / 2 + .12), ey = H(...e), dir = [cos(th + PI / 2), sin(th + PI / 2)]; F.at(e[0], ey, e[1], atan2(dir[0], dir[1])); F.box(0, 0, 0, 1.5, 1, .12, [.28, .36, .3]); out.text('장미원', e[0] + dir[0] * .08, e[1] + dir[1] * .08, dir[0], dir[1], .5, ey + .42, .34, [.95, .93, .88]); out.solid(e[0], e[1], .4, ey + 1);
+  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), m = floor(korea().md / 100), H = env.H, PV = [.52, .5, .46], v = p => [p[0], H(...p) + .05, p[1]];
+  // paving, cut into pieces small enough to follow the ground
+  const cut = (T, n) => { const L = [0, 1, 2].map(i => hypot(T[i][0] - T[(i + 1) % 3][0], T[i][1] - T[(i + 1) % 3][1])), k = L.indexOf(max(...L)); if (L[k] < 9 || n > 9) return void F.tri(...T.map(v), PV); const a = T[k], b = T[(k + 1) % 3], c = T[(k + 2) % 3], q = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; cut([a, q, c], n + 1); cut([q, b, c], n + 1); };
+  F.mark(1); for (const T of ears(s.D.plaza)) { cut(T, 0); } F.mark(); yield;
+  // the tunnel: white hoops with lath between them, climbing roses on top. a: from its western end to the square
+  const A = [8428.5, 4255.6], B = [8452.6, 4263.9], l = hypot(B[0] - A[0], B[1] - A[1]), T = frame(A[0], A[1], B[0] - A[0], B[1] - A[1]), n = 12, W = 1.7, prof = i => { const t = i / 8; return i === 0 ? [-W, 0] : i === 8 ? [W, 0] : [-W * cos((i - 1) / 6 * PI), 1.75 + 1.15 * sin((i - 1) / 6 * PI)]; };
+  const leaf = m >= 4 && m <= 11 ? [.2, .34, .15] : [.3, .24, .17], at = (a, u, y) => { const [x, z] = T.at(a, u); return [x, y, z]; }, gy = a => H(...T.at(a, 0));
+  for (let i = 0; i < n; i++) { const a = 1 + (l - 2) * i / (n - 1), g = gy(a), a1 = 1 + (l - 2) * (i + 1) / (n - 1), g1 = gy(a1);
+    for (let j = 0; j < 8; j++) { const p = prof(j), q = prof(j + 1), c = i < n - 1 && j > 0; F.bar(at(a, p[0], g + p[1] - (j ? 0 : .15)), at(a, q[0], g + q[1] - (j < 7 ? 0 : .15)), .035, .035, 3, WHITE, 0); if (c && (j & 1 || j === 4)) N.bar(at(a, p[0], g + p[1]), at(a1, p[0], g1 + p[1]), .02, .02, 3, WHITE, 0);
+      // canes that wind up over the laths, leaves and flowers in their season
+      if (i < n - 1) { const h = (hash(i, j, 5) - .5) * .5, u = [at(a + .2, p[0] * 1.03, g + p[1] + .04), at(a + .3 + h, q[0] * 1.03, g + q[1] + .04)]; if (m < 4 || m > 11) N.bar(u[0], u[1], .017, .012, 3, tint(leaf, .8 + .4 * hash(i, j, 6)), 0);
+        else if ((i + j) & 1) { const k = (u[0][0] + u[1][0]) / 2, y = (u[0][1] + u[1][1]) / 2, z = (u[0][2] + u[1][2]) / 2; F.rock(k, y - .25, z, 1.15, .42, 1.15, tint(leaf, .85 + .3 * hash(i, j, 7)), { seed: i * 9 + j, sides: 5, rows: 2, rough: .35 }); if (m === 5 || m === 6) for (let f = 0; f < 5; f++) { const o = hash(i, j, f + 20) * 6.3, r = .75, w = .1, h = y + .02 - hash(f, i) * .2, X = k + cos(o) * r, Z = z + sin(o) * r; N.quad([X - w, h, Z + w], [X + w, h, Z + w], [X + w, h + .06, Z - w], [X - w, h + .06, Z - w], ROSE[j % 3]); } } } }
+    for (const e of [-W, W]) out.solid(...T.at(a, e), .1, g + 2); if (i % 4 === 3) yield; }
+  yield;
+  // benches round the fountain, a name stone where the southern arm begins
+  const C = [8470.6, 4270.3]; for (const a of [.75, 2.35, 3.9, 5.5]) { const p = [C[0] + cos(a) * 9.2, C[1] + sin(a) * 9.2]; if (!env.free(p[0], p[1], .8)) continue; const g = H(...p); F.at(p[0], g, p[1], -a + PI / 2); F.box(0, .4, 0, 1.7, .06, .42, WOOD, { bottom: true }); F.box(0, .6, .22, 1.7, .32, .05, WOOD, { bottom: true }); for (const e of [-.7, .7]) F.box(e, 0, 0, .06, .4, .4, IRON); F.at(0, 0, 0); out.solid(p[0], p[1], .5, g + .8); }
+  const e = [8466.8, 4303.6], ey = H(...e), dir = [-GARDEN.s, GARDEN.c]; F.at(e[0], ey - .1, e[1], atan2(dir[0], dir[1])); F.box(0, 0, 0, 1.7, 1.2, .3, [.47, .46, .44], { taper: .92 }); out.text('장미원', e[0] + dir[0] * .17, e[1] + dir[1] * .17, dir[0], dir[1], .55, ey + .5, .38, [.12, .12, .12]); out.solid(e[0], e[1], .5, ey + 1.1);
 }
-// beds of perennials and roses in the corners, long rows with grass ways between them
+// one sixth of the garden: rows of beds, 1.4 m wide, that stop before every path
 function* bed(s, env, out) {
-  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), H = env.H, m = floor(korea().md / 100), c = cos(.29), q = sin(.29), at = (a, b) => [s.x + c * a - q * b, s.z + q * a + c * b]; let k = round(s.x);
-  for (let j = -2; j <= 2; j++) { const b = j * 4.6; for (let i = -2; i < 2; i++) { const a = i * 5 + .4, C = [at(a, b + .9), at(a + 4.4, b + .9), at(a + 4.4, b - .9), at(a, b - .9)]; if (!env.free(...at(a + 2.2, b), 1.4) || !env.free(...at(a + .6, b), .9) || !env.free(...at(a + 3.8, b), .9)) continue; F.mark(1).quad(...C.map(p => [p[0], H(...p) + .06, p[1]]), [.33, .27, .2]).mark(); for (let t = 0; t < 4; t++) { const p = at(a + .7 + t, b + (t & 1 ? .3 : -.3)); bush(t & 1 ? N : F, p[0], H(...p), p[1], k++, m); } } yield; }
+  const F = out.far.at(0, 0, 0), N = out.near.at(0, 0, 0), H = env.H, m = floor(korea().md / 100), [a0, b0] = PLOTS[s.i], at = GARDEN.at; let k = s.i * 200;
+  for (let b = b0 - 12.3; b < b0 + 14; b += 4.9) {
+    let run = []; for (let a = a0 - 12.5; a <= a0 + 13.6; a += 1.5) {
+      const p = at(a, b), ok = a < a0 + 13.2 && !within2(p[0], p[1], s.D.plaza) && !within2(...at(a, b - 1), s.D.plaza) && !within2(...at(a, b + 1), s.D.plaza) && env.free(p[0], p[1], .95); if (ok) run.push(a); if (ok && run.length < 5) continue;
+      if (run.length > 1) { const u = run[0] - .75, w = run.at(-1) + .75, C = [at(u, b + .7), at(w, b + .7), at(w, b - .7), at(u, b - .7)]; F.mark(1).quad(...C.map(q => [q[0], H(...q) + .05, q[1]]), tint([.3, .25, .19], .92 + .16 * hash(k, 9))).mark(); for (const t of run) { const q = at(t, b + (hash(k, 3) - .5) * .4); bush(k & 1 ? N : F, N, q[0], H(...q), q[1], k++, m); } }
+      run = [];
+    } yield;
+  }
 }
 export function* build(s, env, out) { yield* s.k === 'hill' ? hill(s, env, out) : s.k === 'hill-foot' ? foot(s, env, out) : s.k.startsWith('pool') ? pool(s, env, out) : s.k.startsWith('kids') ? kids(s, env, out) : s.k === 'huts' ? huts(s, env, out) : s.k === 'wall' ? wall(s, env, out) : s.k === 'rose' ? rose(s, env, out) : bed(s, env, out); }

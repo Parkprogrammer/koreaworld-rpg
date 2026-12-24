@@ -24,6 +24,7 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
   for (const r of N.ROUTES) { const f = N.FACETS[r.f]; assert.ok(r.top < f.top - 1, r.id); for (const [a, h] of r.holds) assert.ok(a > f.a0 + .1 && a < f.a1 - .1 && h > .5 && h < f.top - .5, `${r.id}: hold ${a} ${h}`); const p = go(r, true), q = go(r, false); console.log(`  ${r.id}: patient ${p.ev} ${p.t.toFixed(0)} s, hasty ${q.ev} ${q.t.toFixed(0)} s, grip ${q.grip.toFixed(2)}`); assert.equal(p.ev, 'top', r.id); if (r.id === 'easy') assert.equal(q.ev, 'top'); if (r.id === 'hard') assert.equal(q.ev, 'fall'); }
 }
 { // sites: the same twice, in budget, whole outlines cut up, nothing solid on the stairs, the slope and the platform
+  assert.ok([...D.plaza, ...N.PLOTS.map(q => N.GARDEN.at(...q))].every(q => inside(...q, D.garden)), 'the rose garden stays inside its outline');
   const env = { H: () => 11, free: () => true, road: () => null, cover: () => 0, winter: true, bare: true }, real = Date.now; let most = 0;
   for (const day of ['2026-12-24', '2027-01-10', '2027-05-20', '2027-07-20', '2027-10-10']) {
     Date.now = () => Date.parse(day + 'T03:00:00Z'); const all = N.sites(D, 7900, 4080, 1e4); assert.deepEqual(N.sites(D, 7900, 4080, 1e4).map(s => s.k), all.map(s => s.k)); assert.equal(all.some(s => s.k === 'hill'), /-12-|-01-/.test(day)); let sum = 0;
