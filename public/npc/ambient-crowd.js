@@ -98,29 +98,21 @@ export function nightKeep(h, kind, late) {
 // both sides (pave(x, z, true) out to 45 m, 1.5 m steps); where it runs 16 m or more deep, paths are added: a loop in and across to the
 // next deep spot and back out to the road (a shortcut over the square), or where there is no neighbour a path in to the far side and
 // back (a doorway, a station exit). Paths join the road chain at their arc t (hops with an arc), walkers take them in passing (p).
-// All shares estimated. budgetMs splits the work over frames: over budget it stops at the next sample and says so (out.more), and the
-// next call with the same chains goes on from there. Returns new chains (same fields as the net chains); marks the base chain with _pz entries.
-const jobs = new WeakMap(); // unfinished work by its chain list (squares) or net (yards)
-function resume(key, start, budgetMs) {
-  const tEnd = performance.now() + budgetMs; let job = jobs.get(key); if (!job) jobs.set(key, job = start());
-  let more = true; do if (job.steps.next().done) more = false; while (more && performance.now() < tEnd);
-  const out = job.out; job.out = []; if (more) out.more = true; else jobs.delete(key);
-  return out;
-}
-export const plazaChains = (chs, pave, ground, rnd = Math.random, budgetMs = Infinity) =>
-  resume(chs, () => { const job = { out: [], steps: null }; job.steps = plazaSteps(job, chs, pave, ground, rnd); return job; }, budgetMs);
-function* plazaSteps(job, chs, pave, ground, rnd) {
-  const mk = (pts, base, t0, t1) => {
+// All shares estimated. budgetMs splits the work over frames. Returns new chains (same fields as the net chains); marks the base chain with _pz entries.
+export function plazaChains(chs, pave, ground, rnd = Math.random, budgetMs = Infinity) {
+  const tEnd = performance.now() + budgetMs; // over budget: stop after the current chain and say so (out.more); done chains are marked
+  const out = [], mk = (pts, base, t0, t1) => {
     const u = [0]; for (let k = 2; k < pts.length; k += 2) u.push(u.at(-1) + hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
     const y0 = ground?.(pts[0], pts[1]) ?? base.y0 ?? 0, y1 = ground?.(pts.at(-2), pts.at(-1)) ?? y0;
     const P = { p: Float32Array.from(pts), u, l: u.at(-1), c: 2, v: .5, zn: base.zn, tx: base.tx, tz: base.tz, x: (pts[0] + pts.at(-2)) / 2, z: (pts[1] + pts.at(-1)) / 2, y0, y1,
       n0: [], n1: [], hp0: [base, 0, false, t0], hp1: t1 == null ? null : [base, 0, false, t1], plaza: 1, _wr: 2.2, _wl: 2.2, _pv: false }; // open ground: spread 2 m either side
-    job.out.push(P); return P;
+    out.push(P); return P;
   };
   const line = (ax, az, bx, bz) => { const L = hypot(bx - ax, bz - az), n = ceil(L / 1.5); for (let k = 1; k < n; k++) if (!pave(ax + (bx - ax) * k / n, az + (bz - az) * k / n, true)) return false; return true; };
   for (const c of chs) {
     if (c._pzDone || !c.u || !(c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial')) || c.plaza) continue;
-    yield; c._pzDone = 1;
+    if (performance.now() > tEnd) { out.more = true; break; }
+    c._pzDone = 1;
     const deep = [[], []], p = c.p, u = c.u, n = u.length - 1;
     for (let t = 6, g = 0; t < c.l - 6; t += 12) {
       while (g < n - 1 && u[g + 1] < t) g++;
@@ -129,12 +121,12 @@ function* plazaSteps(job, chs, pave, ground, rnd) {
       for (let k = 0; k < 2; k++) {
         const sg = k ? -1 : 1, nx = -tz * sg, nz = tx * sg;
         let r = 1.5; while (r < 45 && pave(x + nx * r, z + nz * r, true)) r += 1.5;
-        deep[k].push(r >= 16 ? { t, x, z, nx, nz, r: r - 3 } : null); yield;
+        deep[k].push(r >= 16 ? { t, x, z, nx, nz, r: r - 3 } : null);
       }
     }
     const pz = c._pz || (c._pz = []);
     for (const D of deep) for (let q = 0; q < D.length; q++) {
-      const a = D[q]; if (!a) continue; yield;
+      const a = D[q]; if (!a) continue;
       const b = D[q + 1], r0 = 2.5, ax = a.x + a.nx * r0, az = a.z + a.nz * r0, aX = a.x + a.nx * a.r, aZ = a.z + a.nz * a.r;
       if (b) {
         const dd = min(a.r, b.r) * (.5 + rnd() * .4), A2x = a.x + a.nx * dd, A2z = a.z + a.nz * dd, B2x = b.x + b.nx * dd, B2z = b.z + b.nz * dd;
@@ -148,6 +140,7 @@ function* plazaSteps(job, chs, pave, ground, rnd) {
     }
     if (!pz.length) delete c._pz;
   }
+  return out;
 }
 
 // Park footways and apartment yards: the near tier walks only pavements beside streets (and a few screened park walks), so parks
@@ -157,22 +150,17 @@ function* plazaSteps(job, chs, pave, ground, rnd) {
 // drop out), more than 2.5 m (lanes) or 4.5 m (footways) from a pavement chain (no double lines) and within 90 m of one or inside a park's lawns (A.park: deep
 // in a big park; no lone mountain trails). Each takes its zone from the nearest pavement chain and .6 of its liveliness (estimated). Ends meet each other (3 m) and join a pavement
 // chain within 6 m (a hop with an arc, and the pavement chain lets passers turn in: p .07 in a park, .05 elsewhere, estimated).
-// Budgeted like plazaChains; returns the chains once the net is done, else out.more. net._ydI: the footways read so far. Footways added
-// to net.fw meanwhile (stream walkways) are read too, by another round if this one was already joining its ends.
+// Budgeted like plazaChains (net._ydI resumes); returns the chains once the net is done, else out.more.
 export function yardChains(net, A, budgetMs = Infinity) {
-  const out = resume(net, () => { const job = { out: [], steps: null }; job.steps = yardSteps(job, net, A); return job; }, budgetMs);
-  if (net._ydI < net.fw?.length) out.more = true;
-  return out;
-}
-function* yardSteps(job, net, A) {
-  const CS = A.CS || 500, X0 = net.tx * CS, Z0 = net.tz * CS, L = [], fw = net.fw || [];
+  const tEnd = performance.now() + budgetMs, out = [], CS = A.CS || 500, X0 = net.tx * CS, Z0 = net.tz * CS;
+  const L = net._ydL ||= [], fw = net.fw || [], g0 = !net._ydG;
   // pavement chain segments on a 10 m grid
-  const G = new Map();
-  for (const c of net.chs) { if (!c.u || c.plaza) continue; const p = c.p; for (let j = 0; j + 3 < p.length; j += 2) {
+  const G = net._ydG ||= (() => { const g = new Map(); for (const c of net.chs) { if (!c.u || c.plaza) continue; const p = c.p; for (let j = 0; j + 3 < p.length; j += 2) {
     const ax = p[j], az = p[j + 1], bx = p[j + 2], bz = p[j + 3];
     for (let gx = floor(min(ax, bx) / 10) - 1; gx <= floor(max(ax, bx) / 10) + 1; gx++) for (let gz = floor(min(az, bz) / 10) - 1; gz <= floor(max(az, bz) / 10) + 1; gz++) {
-      const k = gx * 65536 + gz, a = G.get(k); if (a) a.push(c, j); else G.set(k, [c, j]);
-    } } yield; }
+      const k = gx * 65536 + gz, a = g.get(k); (a || (g.set(k, []), g.get(k))).push(c, j);
+    } } } return g; })();
+  if (g0 && budgetMs < Infinity) { out.more = true; return out; } // the grid took this frame's share
   const near = (x, z, R) => { // nearest pavement chain within R (R <= 10): [chain, arc t, distance]
     let best = null, bd = R; const a = G.get(floor(x / 10) * 65536 + floor(z / 10)); if (!a) return null;
     for (let q = 0; q < a.length; q += 2) {
@@ -181,15 +169,6 @@ function* yardSteps(job, net, A) {
       if (dd < bd) { bd = dd; best = [c, c.u[j >> 1] + f * (c.u[(j >> 1) + 1] - c.u[j >> 1]), dd]; }
     }
     return best;
-  };
-  const beside = (x, z, R) => { // the same question for every sample of a footway, yes or no: is a pavement chain within R
-    const a = G.get(floor(x / 10) * 65536 + floor(z / 10)); if (!a) return false;
-    for (let q = 0; q < a.length; q += 2) {
-      const p = a[q].p, j = a[q + 1], ax = p[j], az = p[j + 1], dx = p[j + 2] - ax, dz = p[j + 3] - az, ll = dx * dx + dz * dz || 1;
-      const f = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / ll)), ex = x - ax - dx * f, ez = z - az - dz * f;
-      if (abs(ex) < R && abs(ez) < R && hypot(ex, ez) < R) return true;
-    }
-    return false;
   };
   const zoneOf = (x, z) => { let best = null, bd = 90; for (const c of net.chs) { if (!c.u || c.plaza) continue; const dd = hypot(c.x - x, c.z - z); if (dd < bd) { bd = dd; best = c; } } return best; };
   const mk = (pts, ys, c5, fwy) => { const low = fwy?.low;
@@ -200,6 +179,7 @@ function* yardSteps(job, net, A) {
       tx: net.tx, tz: net.tz, x: mx, z: mz, y0: ys[0], y1: ys.at(-1), n0: [], n1: [], yd: 1, _wr: w, _wl: w, _pv: false, ...(low ? { low: 1, pkK: fwy.pk || 1 } : null) }); // low: a stream walkway (a linear park, its own visitor floor pkK x the park path floor)
   };
   for (net._ydI ||= 0; net._ydI < fw.length; net._ydI++) {
+    if (performance.now() > tEnd) { out.more = true; return out; }
     const w = fw[net._ydI], P = w.pts, c5 = w.c === 5, hw = (w.w || (c5 ? 4 : 2.4)) * .5; if (!c5 && hw < .6) continue; // too narrow to meet anyone on
     for (const off of c5 ? [hw + .7, -hw - .7] : [0]) {
       let pts = [], ys = [], run = 0, lx = 0, lz = 0, ly = 0, keep = 0;
@@ -211,9 +191,7 @@ function* yardSteps(job, net, A) {
           const x = x0 + (x1 - x0) * j / n - uz * off, z = z0 + (z1 - z0) * j / n + ux * off;
           // low: a walkway below street level (stream-walks.js) is not the pavement above it, and the land cover grid calls it water, so its own
           // height decides: the ground must be the walkway (w.ys), not a bridge deck over it
-          // footways mapped beside a street (OSM sidewalks) are that pavement again: asked before the footing, which costs more
-          yield;
-          const why = x < X0 || x >= X0 + CS || z < Z0 || z >= Z0 + CS ? 'out' : !w.low && beside(x, z, c5 ? 2.5 : 4.5) ? 'pave' : (w.low ? abs((A.groundLow || A.ground)(x, z) - (w.ys[i] + (w.ys[i + 1] - w.ys[i]) * j / n)) > .6 : !A.foot(x, z)) ? 'foot' : '';
+          const why = x < X0 || x >= X0 + CS || z < Z0 || z >= Z0 + CS ? 'out' : (w.low ? abs((A.groundLow || A.ground)(x, z) - (w.ys[i] + (w.ys[i + 1] - w.ys[i]) * j / n)) > .6 : !A.foot(x, z)) ? 'foot' : !w.low && near(x, z, c5 ? 2.5 : 4.5) ? 'pave' : ''; // footways mapped beside a street (OSM sidewalks) are that pavement again
           if (A.why) A.why[why || 'ok'] = (A.why[why || 'ok'] || 0) + 1;
           if (why) { flush(); continue; }
           const y = (w.low && A.groundLow || A.ground)(x, z);
@@ -228,19 +206,18 @@ function* yardSteps(job, net, A) {
     }
   }
   // links: ends that meet, and hops onto the pavement
-  const turnIn = [], ends = new Map(), ek = (x, z) => floor(x / 3) * 65536 + floor(z / 3);
+  const ends = new Map(), ek = (x, z) => floor(x / 3) * 65536 + floor(z / 3);
   for (const c of L) for (const e of [0, 1]) { const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], k = ek(x, z); (ends.get(k) || (ends.set(k, []), ends.get(k))).push(c, e, x, z); }
   for (const c of L) for (const e of [0, 1]) {
-    yield; const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], to = e ? c.n1 : c.n0;
+    const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], to = e ? c.n1 : c.n0;
     for (let gx = floor(x / 3) - 1; gx <= floor(x / 3) + 1; gx++) for (let gz = floor(z / 3) - 1; gz <= floor(z / 3) + 1; gz++) {
       const a = ends.get(gx * 65536 + gz); if (a) for (let q = 0; q < a.length; q += 4) if (a[q] !== c && hypot(a[q + 2] - x, a[q + 3] - z) < 3) to.push([a[q], a[q + 1]]);
     }
     const b = !c.low && near(x, z, 6); // no hop from a sunken walkway up the wall
-    if (b) { c[e ? 'hp1' : 'hp0'] = [b[0], 0, false, b[1]]; turnIn.push(b[0], { t: b[1], P: c, e, p: c.zn === 'park' ? .07 : .05 }); }
+    if (b) { c[e ? 'hp1' : 'hp0'] = [b[0], 0, false, b[1]]; (b[0]._pz ||= []).push({ t: b[1], P: c, e, p: c.zn === 'park' ? .07 : .05 }); }
   }
-  // the pavement lets people turn in only now that every path is joined up
-  for (let q = 0; q < turnIn.length; q += 2) (turnIn[q]._pz ||= []).push(turnIn[q + 1]);
-  job.out = L;
+  out.push(...L); net._ydL = null; net._ydG = null;
+  return out;
 }
 
 // Weidmann (1993) speed at density rho (people per m2), as a factor of the free speed.
@@ -394,10 +371,10 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     cands = []; candW = []; candD = []; candT = 0; tcands = []; tcandW = []; tcandT = 0; const tcandD = [];
     const R = AMB.rOut; tOn = TN > 0 && (E.air || (E.tcap ?? TN) >= 40); let all = 0;
     for (const net of E.nets) for (const c of net.chs) {
-      if (!(c.l > 0) || !c.u) continue;
+      if (!(c.l > 0) || !c.u || !chainOk(E, c)) continue;
       const dx = c.x - E.px, dz = c.z - E.pz, r = R + c.l * .5;
       if (abs(dx) > r || abs(dz) > r) continue;
-      const dd = hypot(dx, dz); if (dd > r || !chainOk(E, c)) continue; // most chains are out of reach: ask about their tile last
+      const dd = hypot(dx, dz); if (dd > r) continue;
       const rho = min(zoneCap(c) * (E.capF ? E.capF(c) : 1), E.density(c)); if (!(rho > 0)) continue; // capF: night share of the cap
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
       all += w;

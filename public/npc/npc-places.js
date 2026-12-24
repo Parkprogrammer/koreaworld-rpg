@@ -671,9 +671,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 시장 흥정: 9시~19시 반, 시장 앞 보도에 상인(일하는 사람, 할머니)과 손님이 마주 서서 손짓한다. 2~4쌍, 비 오면 1쌍.
       // 설날, 추석 앞 사흘(lunarEve)은 제수 장보기로 두 쌍 더 (비 와도 2쌍, 추정)
       // 그 동네 김장 적기(weather.kimjang().on: 평년 하루 평균 5도 아래로 내려간 날부터 14일, 추정)엔 배추, 무, 고춧가루 장보기로 한 쌍 더
-      let mkEve; // asked for only beside a market: it reads a month of normal temperatures
+      const mkEve = lunarEve(+now()) ? 2 : globalThis.__game?.weather?.kimjang?.()?.on ? 1 : 0;
       if (!lunarOff && inW(h, [K.mkH])) around(SG.mk, px, pz, K.mkR, p => {
-        if (mkEve === undefined) mkEve = lunarEve(+now()) ? 2 : globalThis.__game?.weather?.kimjang?.()?.on ? 1 : 0;
         const id = 'mk:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id), n = (rain ? 1 : 2 + q % 3) + mkEve;
         grp(out, id, p, n * 2, (k, u) => { const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1; return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', wv: u % 3 ? 1e9 : 0 }] : [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', wv: u % 2 ? 1e9 : 0 }]; });
       });

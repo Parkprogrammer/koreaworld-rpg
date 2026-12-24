@@ -102,7 +102,7 @@ function Citizen() {
   this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined;
   this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
-  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined; this.specT = undefined;
+  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
   this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._own = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
@@ -228,15 +228,10 @@ export function createNpcManager(
     open = v; cls(drawerEl, 'open', v); cls(pillEl, 'on', v);
     if (changed) (v ? drawerEl.querySelector?.('#ni-close') : drawerOpener)?.focus?.({ preventScroll: true });
   };
-  let pillGu, pillN = -1, pillLow = '';
   const syncPill = v => {
     if (!cls(pillEl, 'show', v)) return;
-    const count = active.length + crowd.length, gu = curGu || T.pr.d.dist;
-    const low = !isLowSpec?.() ? '' : globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)';
-    // asked every frame, and the same for seconds: write the text only when a part of it changed
-    if (count === pillN && gu === pillGu && low === pillLow) return;
-    pillN = count; pillGu = gu; pillLow = low;
-    const t = fmtTpl(NT[0], [esc(gu), count]) + (low ? ` <small>${esc(low)}</small>` : '');
+    const count = active.length + crowd.length;
+    const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), count]) + (isLowSpec?.() ? ` <small>${esc(globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)')}</small>` : '');
     if (t === pillEl._t) return;
     pillEl.innerHTML = pillEl._t = t;
     if (pillEl.dataset) pillEl.dataset.count = count;
@@ -531,14 +526,7 @@ export function createNpcManager(
     return swOk(x, z, 2) ? [x, z] : kidXY(g, a.ks);
   };
   // 전통시장 160 m 안에서 출퇴근, 일이 아닌 사람 (시장 보러 온 사람으로 본다, 추정)
-  const inTradMk = a => {
-    const { x, z } = a;
-    for (let i = 0; i < tradMk.length; i++) {
-      const dx = tradMk[i][0] - x, dz = tradMk[i][1] - z;
-      if (dx * dx + dz * dz < 160 * 160) return !/commute|work/.test(a.activity || '');
-    }
-    return false;
-  };
+  const inTradMk = a => !/commute|work/.test(a.activity || '') && tradMk.some(([x, z]) => (x - a.x) ** 2 + (z - a.z) ** 2 < 160 * 160);
   const kidXY = (g, ks = 1) => {
     const x = g.x - sin(g.yaw) * .8 + cos(g.yaw) * .52 * ks, z = g.z - cos(g.yaw) * .8 - sin(g.yaw) * .52 * ks;
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
@@ -552,12 +540,9 @@ export function createNpcManager(
       while (coll.warmAt(mid(x), mid(z), .4) === false) yield;
       yield;
     }
-    // Only the buildings a chain of this tile can meet. A chain has its middle in the tile and is at most about 137 m long, and its
-    // surroundings are read 75 m around that middle, so 160 m is enough: a third of the nine chunks' buildings, and the same paths.
-    const bNear = b => b.x1 >= tx * CS - 160 && b.x0 <= (tx + 1) * CS + 160 && b.z1 >= tz * CS - 160 && b.z0 <= (tz + 1) * CS + 160;
     const bldgs = [], xLo = tx * CS - 80, xHi = (tx + 1) * CS + 80, zLo = tz * CS - 80, zHi = (tz + 1) * CS + 80;
     for (let z = tz - 1; z <= tz + 1; z++) for (let x = tx - 1; x <= tx + 1; x++) {
-      for (const b of coll.byChunk?.get(`${x},${z}`) || []) if (b.bx === undefined && bNear(b)) bldgs.push(b);
+      for (const b of coll.byChunk?.get(`${x},${z}`) || []) if (b.bx === undefined) bldgs.push(b);
       yield;
     }
     for (const b of coll.extra || []) if (b.low == null && b.x1 >= xLo && b.x0 <= xHi && b.z1 >= zLo && b.z0 <= zHi) bldgs.push(b);
@@ -2344,15 +2329,12 @@ export function createNpcManager(
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
       ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true; const isRainW = wKey === NK[26];
       const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
-      let z = null, zx, zz; // a net's chains share one tile: name and look it up once, not for each of some 1500 chains
-      for (const n of nets) for (const list of [n.chs, n._pzc || []]) for (const c of list) {
-        if (list !== n.chs && !c.yd) continue;
-        if (!z || c.tx !== zx || c.tz !== zz) { const k = (zx = c.tx) + ',' + (zz = c.tz); z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); }
-        const w = c.l * (c.v || .5) * cw(c.c);
-        z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
+      for (const n of nets) for (const c of n._pzc ? [...n.chs, ...n._pzc.filter(q => q.yd)] : n.chs) {
+        const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
+        ambLen.set(k, (ambLen.get(k) || 0) + w);
+        const z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
         if (c.zn === 'commercial' || c.zn === 'subway') z.cm += w;
       }
-      for (const [k, q] of zs) ambLen.set(k, q.w);
       // subway riders: each Seoul exit (app-ext/subway.js mxSeoul) passes metroRate people a minute each way x SEOUL_METRO_K
       // (about 990 an hour at 08:20 on a weekday), each about 110 s on the pavement within 150 m; rail terminals RAIL_HUBS
       // (railHubPeople) within 220 m. People per unit chain weight near each source, added in density(). Estimated
@@ -2417,8 +2399,7 @@ export function createNpcManager(
     if (netsChanged) ambPzL = null;
     // Cheonggyecheon walkways (stream-walks.js): footway lines the chunks do not carry, added once to each net when the channel data is in
     if (cgcD === undefined) { cgcD = null; fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(d => { cgcD = d; cgcY = walkwayY(d); }, () => { cgcD = 0; }); }
-    if (cgcD) for (const n of nets) if (!n._cgc) { n._cgc = 1; // one net a frame (the whole channel is read for each)
-      const w = n.fw ? streamWalks(cgcD, n.tx, n.tz, CS) : []; if (w.length) { n.fw.push(...w); n._ydOk = 0; ambPzL = null; } break; }
+    if (cgcD) for (const n of nets) if (!n._cgc) { n._cgc = 1; const w = n.fw ? streamWalks(cgcD, n.tx, n.tz, CS) : []; if (w.length) { n.fw.push(...w); n._ydOk = 0; ambPzL = null; } }
     if (!ambPzL) {
       const todo = nets.find(n => !n._pzOk || n.fw?.length && !n._ydOk);
       if (todo) {
@@ -2737,20 +2718,14 @@ export function createNpcManager(
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
     dressForWeather();
-    // A new crowd is the longest job here (2 to 5 ms). Path building and the passes that come round every second or so leave that frame
-    // to it, and only one of them runs in a frame. They wait a quarter of a second at most.
-    const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low, key !== lastKey || d2(px, pz, lastPX, lastPZ) > 55);
+    const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
-    const crowdN = refreshN;
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
     // Give walkers time to leave the view. Reuse the same crowd without rebuilding it.
     else if (simT >= nextGardenWalk) offerGarden(crowd,px,pz,h,low,wKey,false);
-    let free = refreshN === crowdN;
-    const turnFor = (t, every) => t >= every && (free || t >= every + .25) && !(free = false);
     simT += dt; socClk += sdt; if (bubCd > 0) bubCd = max(0, bubCd - dt);
-    if (turnFor(socAcc += sdt, 3.2)) { socAcc = 0; stepSocialNow(); }
-    evAcc += dt;
-    if (active.length && turnFor(evAcc, .8)) {
+    if ((socAcc += sdt) >= 3.2) { socAcc = 0; stepSocialNow(); }
+    if ((evAcc += dt) >= .8 && active.length) {
       evAcc = 0;
       const wevs = applyWorldEvents(active, mkO(29, [car?.pos, kmh, !!car?.raceMode, h, wKey, socClk]), social, { getMemory: getMem, wallNow: Date.now() });
       if (wevs.length) {
@@ -2822,7 +2797,7 @@ export function createNpcManager(
       }
     } else if (ux?.life) ux.lifeStep(dt, px, pz); else cls(tickerEl, 'show', 0);
     // 추적 NPC 1명만 0.5초마다: 계획 행이 바뀌면 목적지 갱신, 실내 행 앵커에 닿으면 사라지고, 다음 실외 행에 그 앵커에서 다시 나온다
-    if (trk && turnFor(trkT += dt, .5)) {
+    if (trk && (trkT += dt) >= .5) {
       trkT = 0;
       const a = activeActor(trk.n.uuid), e = stepTrack(trk, h, wKey, ...(a && !a.ab && !talkingHere(a) && !(open && sel === trk.n) ? toLL(a.x, a.z, 6) : []));
       if (e & 1) aim(a);
@@ -2830,7 +2805,7 @@ export function createNpcManager(
       if (e === 3) refreshActive(px, pz, tod, wMode);
     }
     // 집으로: 계획 행이 집인 시민은 집이 220m 안이면 갈림길마다 집 쪽 길을 고르고, 45m 안에 닿으면 데리고 다니던 아이와 함께 집에 들어가 사라진다 (그 행 동안 다시 나오지 않음)
-    if (turnFor(hmT += dt, 1)) {
+    if ((hmT += dt) > 1) {
       hmT = 0;
       // The door is up to 45 m off: whoever is watched walks on and goes in once nobody looks, or at the door itself.
       const goIn = (a, d) => {
@@ -2952,9 +2927,7 @@ export function createNpcManager(
       const slot = slots.get(a.arch); if (!slot || slot.n >= MAX_VIS || slot.c.k >= slot.cap) return;
       const distX = a.x - px, distZ = a.z - pz, distY = ((a.y ?? py) - (playerPos.y ?? py)) * 2.2;
       const dp = Math.sqrt(distX * distX + distY * distY + distZ * distZ);
-      if (a.talkT > 0) a.talkT = max(0, a.talkT - dt);
-      if (a.specT > 0) a.specT = max(0, a.specT - dt);
-      if (a.wt > 0) a.wt = max(0, a.wt - dt);
+      for (let i = 12; i < 15; i++) if (a[NK[i]] > 0) a[NK[i]] = max(0, a[NK[i]] - dt);
       if (a.chatGap > 0) a.chatGap -= dt;
       const rw = !ride?.m && ride?.ag === a, g = !cr && (a.cmp || isKid(a.npc) && a.npc.guardianUuid) ? liveAct.get(a.cmp || a.npc.guardianUuid) : null, nV = a.pts.length >> 1;
       // A companion knows the way of the one they walk with, so that they can walk on when the two part.
