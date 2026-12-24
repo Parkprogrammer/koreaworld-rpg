@@ -283,7 +283,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   // 준공연도 연대,구조(public/data/bldg-era.bin을 메인이 푼 Map, 건물 순서대로 1바이트). 청크 건물 수가 다르면 쓰지 않음(src/building-era.js eraRows와 같은 규칙)
   const ERA = aligned(I.bldgEra?.get(key)), hanok = aligned(TB[19]?.[key]);
   // Running sum: the index of each building with a real shop (data/real-shops.json).
-  const RS = TB[21]?.[key]?.map(d => rs += d);
+  // A negative entry ~w after it: on an open yard with no road close by, wall w opens all the same.
+  const yard = {}, RS = TB[21]?.[key]?.map(d => d < 0 ? (yard[rs] = ~d, d) : rs += d);
   const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
@@ -398,7 +399,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
-        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (fr(4) || fr(10) || fr(15, 4) ||
+        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (yard[bIdx] === i || fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
           h < 20 && (!fitted || fitted.shopEdges?.[i]) && fr(22, 4) &&
