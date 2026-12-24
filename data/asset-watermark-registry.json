@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3090,
-  "layer2Assets": 2985,
+  "totalAssets": 3091,
+  "layer2Assets": 2986,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -39454,6 +39454,35 @@
       "matchRate": 1,
       "zScore": 17.1756,
       "tris": 3916
+    },
+    {
+      "path": "models/heroes/nakwon-arcade.glb",
+      "watermarkId": "models/heroes/nakwon-arcade.glb",
+      "sha256": "9b7c1dd946c7143c2284cadf62c48b38fd1aa98abde2433cdb4f3b506e419a73",
+      "bytes": 480612,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1011,
+      "matchedBits": 958,
+      "matchRate": 0.947577,
+      "zScore": 28.4625,
+      "tris": 9192,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/nambu-terminal.glb",
