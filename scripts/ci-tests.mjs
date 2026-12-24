@@ -521,7 +521,7 @@ const owners = [
   [/^(?:src\/landmarks\/index\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['konkuk-complex']],
   [/^(?:scripts\/(?:gen-teheran-towers|lib\/(?:yeoksam-(?:grade|facades)|(?:yeoksam|daechi|si|aju)-tower|teheran-(?:glass|office|sites)))\.mjs|public\/models\/heroes\/(?:gs-tower|db-financial-center|seoul-international-tower|aju-building)\.glb)$/, ['teheran-towers']],
   [/^scripts\/lib\/yeoksam-tower\.mjs$/, ['gs-tower']],
-  [/^(?:scripts\/blender\/gen_a55_kyobo_tower\.py|public\/models\/heroes\/kyobo-tower\.glb)$/, ['station-kyobo']],
+  [/^(?:scripts\/blender\/gen_a55_kyobo_tower\.py|public\/models\/heroes\/kyobo-tower\.glb|public\/chunks\/height_4_6\.bin)$/, ['station-kyobo']],
   [/^(?:scripts\/blender\/gen_hero_gfc_tower\.py|public\/models\/heroes\/gfc-tower\.glb)$/, ['gfc-tower', 'station-gangnam-towers']],
   [/^(?:scripts\/blender\/gen_a64_samsung_seocho\.py|public\/models\/heroes\/samsung-seocho\.glb)$/, ['samsung-seocho', 'station-gangnam-towers']],
   [/^(?:src\/(?:streamer|landmarks\/index)\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_10_14|c_13_13|height_5_7|height_6_6)\.bin)$/, ['teheran-towers']],
