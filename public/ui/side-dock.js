@@ -35,6 +35,8 @@ body.mb-touch.plan-tall #ui-nearby:not([open]),body.mb-touch.plan-tall:has(#hud.
 body.mb-touch #ui-lite{top:max(40%,calc(var(--plan-b,0px) + 8px))}
 body.mb-land #ui-lite{left:max(calc(50% - 200px),calc(var(--plan-r,0px) + 8px));transform:none;width:min(400px,calc(100vw - var(--plan-r,0px) - 20px - var(--mb-r,0px)))}
 body.mb-land.plan-tall #ui-lite{top:calc(8px + var(--mb-t,0px))}
+/* 29차: 가로 폰 알림 기본 자리(왼쪽 위)는 장소 카드 줄과 같은 높이라 'Bujeon 2-dong' 글을 덮었다. 카드 오른쪽으로 */
+html body.mb-land:not(#_r29c) #toast{left:calc(var(--plan-r,0px) + 8px)!important;max-width:min(420px,calc(100vw - var(--plan-r,0px) - 186px - var(--mb-r,0px)))!important}
 /* 도시 퀴즈는 폰 화면의 20% 안: 보기를 한 줄에 나란히, 여백을 줄인다 (세로 폰 234x317, 29%였다) */
 html body.explore.mb-touch #city-quiz{padding:8px 10px 7px;max-height:min(32dvh,calc(100dvh - var(--plan-b,0px) - 16px))}
 html body.explore.mb-land #city-quiz{max-height:54dvh}

@@ -267,7 +267,12 @@ const PAGE = (fixedOnly = false) => {
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         const pe = n.parentElement; if (!n.textContent.trim() || !pe || !vis(pe) || getComputedStyle(pe).visibility === 'hidden') continue;
         const rg = D.createRange(); rg.selectNodeContents(n);
-        for (const r of rg.getClientRects()) if (r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight) lines.push({ own: q, el: pe, r: [r.left, r.top, r.right, r.bottom], t: n.textContent.trim().slice(0, 30) });
+        // 스크롤 상자(펼친 카드의 max-height, overflow) 밖으로 잘려 안 보이는 줄은 보이는 부분만 잰다
+        const clips = []; for (let a = pe; a && a !== own.parentElement; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const c = a.getBoundingClientRect(); clips.push([c.left, c.top, c.right, c.bottom]); } }
+        for (const r0 of rg.getClientRects()) {
+          const r = clips.reduce((b, c) => [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])], [r0.left, r0.top, r0.right, r0.bottom]);
+          if (r[2] - r[0] > 2 && r[3] - r[1] > 2 && r[3] > 0 && r[1] < innerHeight) lines.push({ own: q, el: pe, r, t: n.textContent.trim().slice(0, 30) });
+        }
       }
     }
     const fl = [];

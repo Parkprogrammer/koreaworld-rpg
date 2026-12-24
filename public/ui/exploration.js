@@ -224,7 +224,12 @@ export function mount(game, ensureLife) {
   //   장소 묶음의 아래 끝을 --plan-b로 알리고(public/ui/side-dock.js CSS가 그 아래에 둔다), 화면 55%를 넘게 덮으면 plan-tall
   const planB = () => {
     let b = 0, r = 0;
-    for (const e of [hud, $('npc-life-btn')]) if (e?.offsetHeight && e.checkVisibility?.({ visibilityProperty: true }) !== false) { const q = e.getBoundingClientRect(); b = Math.max(b, q.bottom); r = Math.max(r, q.right); }
+    for (const e of [hud, $('npc-life-btn')]) if (e?.offsetHeight && e.checkVisibility?.({ visibilityProperty: true }) !== false) {
+      // 높이를 고정한 카드에서 넘친 글(overflow visible)도 덮지 않게 내용 끝까지 잰다
+      let q = e.getBoundingClientRect();
+      if (getComputedStyle(e).overflowY === 'visible') { const g = document.createRange(); g.selectNodeContents(e); const c = g.getBoundingClientRect(); if (c.height) q = { bottom: Math.max(q.bottom, c.bottom), right: Math.max(q.right, c.right) }; }
+      b = Math.max(b, q.bottom); r = Math.max(r, q.right);
+    }
     const v = Math.ceil(b) + 'px', w = Math.ceil(r) + 'px';
     if (body.style.getPropertyValue('--plan-b') !== v) body.style.setProperty('--plan-b', v);
     if (body.style.getPropertyValue('--plan-r') !== w) body.style.setProperty('--plan-r', w);
@@ -235,10 +240,10 @@ export function mount(game, ensureLife) {
   new MutationObserver(() => { const f = $('npc-life-btn'); if (f) planRo.observe(f); planB(); }).observe(plan, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   addEventListener('resize', planB);
   planB();
-  // 29차 비평: 부산 세로 폰 장소판이 'Choryang 2- / dong'처럼 번호 동의 하이픈에서 두 줄로 갈렸다. 보이는 글만 끊기지 않는 하이픈(U+2011)으로
+  // 29차 비평: 부산 세로 폰 장소판이 'Choryang 2- / dong'처럼 번호 동의 하이픈에서 두 줄로 갈렸다. 보이는 글만 끊기지 않는 하이픈(U+2011)으로 (Jungnang-gu도)
   const wh = $('where');
   if (wh) new MutationObserver(() => {
-    for (const n of wh.childNodes) if (n.nodeType === 3 && /\d-(?:dong|ga|ri)\b/.test(n.data)) n.data = n.data.replace(/(\d)-(?=(?:dong|ga|ri)\b)/g, '$1\u2011');
+    for (const n of wh.childNodes) if (n.nodeType === 3 && /[\da-z]-(?:dong|ga|ri|gu|si|gun|eup|myeon|do)\b/.test(n.data)) n.data = n.data.replace(/([\da-z])-(?=(?:dong|ga|ri|gu|si|gun|eup|myeon|do)\b)/g, '$1\u2011');
   }).observe(wh, { childList: true, characterData: true, subtree: true });
 
   let lastCount, lastFace, lastName, lastLevel;
