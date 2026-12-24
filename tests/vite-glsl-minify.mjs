@@ -96,5 +96,5 @@ for (const name of [
   });
   assert.equal(restored, expected, name);
 }
-assert.equal(count, 28);
-console.log('[PASS] Street, landmark and park materials match all 28 inline shader fragments');
+assert.equal(count, 29);
+console.log('[PASS] Street, landmark and park materials match all 29 inline shader fragments');

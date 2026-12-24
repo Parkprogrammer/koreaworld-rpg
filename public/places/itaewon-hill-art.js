@@ -29,7 +29,7 @@ export const disc = i => [i * 96, 704, 96, 96];          // round signs: mug, ta
 export const menu = i => [768 + i % 2 * 128, 704 + (i >> 1) * 160, 128, 160];          // 0 to 3
 export const flag = i => [i % 12 * 64, 800 + (i / 12 | 0) * 44, 64, 44];          // 0 to 15
 export const FLAGS = 16;
-export const RUG = [0, 892, 192, 92], RUG2 = [192, 892, 192, 92], PLAQUE = [384, 892, 128, 92], RULES = [512, 892, 100, 128], PICS = i => [616 + i * 50, 892, 48, 62], SHELF = [256, 844, 256, 44], SUIT = [616, 958, 148, 62], STAMP = [512, 844, 256, 44];
+export const RUG = [0, 892, 192, 92], RUG2 = [192, 892, 192, 92], PLAQUE = [384, 892, 128, 92], RULES = [512, 892, 100, 128], PICS = i => [616 + i * 50, 892, 48, 62], SHELF = [256, 844, 256, 44], SUIT = [616, 958, 148, 62], STAMP = [512, 844, 256, 44], LOT = [124, 986, 256, 36];
 export const GLOW = [48, 1000, 1, 1], BULB = [72, 1000, 1, 1], LAMP = [96, 1000, 1, 1], WHITE = [20, 1004, 1, 1];
 export const uv = ([x, y, w, h]) => [x / N, 1 - (y + h) / N, (x + w) / N, 1 - y / N];
 
@@ -85,6 +85,7 @@ export function paint(g, night) {
   if (!night) {
     flags(g); rug(g, RUG, '#7a2420', '#d9c39a', '#1f3350'); rug(g, RUG2, '#23405c', '#c9a46a', '#8a2f26');
     { const [x, y, w, h] = PLAQUE; g.fillStyle = '#e9e7e1'; g.fillRect(x, y, w, h); fit(g, '기억합니다', 22, x + w / 2, y + 28, w - 14, '#33363a', S, 600); fit(g, 'We remember', 14, x + w / 2, y + 52, w - 14, '#4b4f54', S, 500); fit(g, '2022. 10. 29', 13, x + w / 2, y + 73, w - 14, '#4b4f54', S, 500); }
+    { const [x, y, w, h] = LOT; g.fillStyle = '#f2f2ee'; g.fillRect(x, y, w, h); fit(g, '거주자우선주차구역', 25, x + w / 2, y + 19, w - 10, '#1f3f66'); }
     { const [x, y, w, h] = RULES; g.fillStyle = '#f1eee4'; g.fillRect(x, y, w, h); fit(g, 'WELCOME', 14, x + w / 2, y + 17, w - 10, '#1f5b3a'); fit(g, 'أهلا وسهلا', 14, x + w / 2, y + 36, w - 10, '#1f5b3a', S); ['단정한 옷차림', '조용히', '신발은 신발장에', '사진은 물어보고'].forEach((s, k) => fit(g, s, 11, x + w / 2, y + 58 + k * 17, w - 10, '#333', F, 600)); }
     for (let i = 0; i < 3; i++) { const [x, y, w, h] = PICS(i); g.fillStyle = ['#8a9aa0', '#c9b48a', '#4d3a35'][i]; g.fillRect(x, y, w, h); if (i === 0) { g.fillStyle = '#5b6e58'; g.fillRect(x, y + 38, w, 24); g.fillStyle = '#d8c9a8'; g.beginPath(); g.arc(x + 32, y + 18, 6, 0, 7); g.fill(); } else if (i === 1) { g.fillStyle = '#7a3a2c'; g.beginPath(); g.ellipse(x + 24, y + 40, 12, 14, 0, 0, 7); g.fill(); g.fillStyle = '#4f6b45'; for (let k = 0; k < 7; k++) { g.beginPath(); g.ellipse(x + 10 + k * 5, y + 20 + k % 2 * 6, 4, 8, k, 0, 7); g.fill(); } } else { g.fillStyle = '#c8a184'; g.beginPath(); g.ellipse(x + 24, y + 24, 8, 11, 0, 0, 7); g.fill(); g.fillStyle = '#26201f'; g.beginPath(); g.ellipse(x + 24, y + 56, 19, 20, 0, 0, 7); g.fill(); } }
   }
