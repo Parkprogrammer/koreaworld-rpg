@@ -46,7 +46,7 @@ float sN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sH(i)
 vec3 slabs(vec2 p,vec2 z,float fw,vec3 a,vec3 b){ // running bond, z: slab size in metres
   vec2 q=p/z;float row=floor(q.y);q.x+=.5*mod(row,2.);vec2 f=fract(q),e=min(f,1.-f)*z;
   float tone=sH(vec2(floor(q.x)+300.,row)),j=1.-smoothstep(.004,.009+fw*.7,min(e.x,e.y)),near=1.-smoothstep(.03,.16,fw);
-  return mix(a,b,.25+.5*tone*mix(.6,1.,near))*(1.-.42*j*near);
+  return mix(a,b,.25+.5*tone*mix(.6,1.,near))*(1.-.34*j*near);
 }
 vec3 paving(){
   if(vG.w<0.)discard;
@@ -61,8 +61,8 @@ vec3 paving(){
   return mix(c,vec3(.085,.08,.072),(1.-smoothstep(0.,.5,edge+.3*(grit-.5)))*.4);
 }
 vec3 stream(){
-  float n=sN(vS*vec2(9.,14.)),p=sN(vS*vec2(26.,30.));
-  vec3 bed=mix(vec3(.10,.095,.085),vec3(.27,.255,.23),smoothstep(.35,.7,p*.7+n*.3));
+  float n=sN(vS*vec2(5.,8.)),p=sN(vS*vec2(26.,30.)),fw=max(length(fwidth(vS)),.0005);
+  vec3 bed=mix(vec3(.15,.143,.13),vec3(.25,.238,.215),mix(.5,p,1.-smoothstep(.008,.04,fw))*.7+n*.3);
   float w=sN(vS*vec2(3.,8.)-vec2(uT*1.5,0.))+.5*sN(vS*vec2(8.,17.)-vec2(uT*2.6,3.));
   return mix(bed*vec3(.42,.52,.52)+vec3(.16,.19,.20)*smoothstep(.95,1.25,w),bed,uDry);
 }

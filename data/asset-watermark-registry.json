@@ -34151,17 +34151,17 @@
     {
       "path": "models/heroes/jeonju-hanok-street.glb",
       "watermarkId": "models/heroes/jeonju-hanok-street.glb",
-      "sha256": "26ec2227ca1730765d8d55440e512becd93299d54ec434864b99a01c42902391",
-      "bytes": 190808,
+      "sha256": "e1d0d66d382a1f90b8fb1dc13f2327c735003b4852a52027c0c4c00b1e3a48ae",
+      "bytes": 167176,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1816,
-      "matchedBits": 1283,
-      "matchRate": 0.706498,
-      "zScore": 17.5996,
-      "tris": 18862,
+      "geomBits": 1587,
+      "matchedBits": 1128,
+      "matchRate": 0.710775,
+      "zScore": 16.7934,
+      "tris": 16037,
       "quantTransforms": [
         {
           "s": [
