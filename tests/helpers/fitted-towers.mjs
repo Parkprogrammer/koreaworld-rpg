@@ -8,7 +8,8 @@ import { clearDoors } from './clear-doors.mjs';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
 import { ChunkCollider, pointInPoly } from '../../src/streamer.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
-import { planChunkSigns, bakeGlyphSign } from '../../src/signs.js';
+import { planChunkSigns, bakeGlyphSign, setSignBrands } from '../../src/signs.js';
+import { fitLots } from '../../src/station-spans.js';
 import { heightAt } from '../../scripts/bake-props.mjs';
 import { roofStop } from '../../public/interact/city-interact.js';
 
@@ -83,11 +84,17 @@ export function checkShopSigns(id, meshes, slots) {
       }
     }
     if(floor===5){
-      center.addScaledVector(normal,depth-.31);
+      const half=f[22]||.31;
+      assert.ok(Math.abs(depth-.12-2*half-(f[19]||0))<.001,label+' blade extent');
+      // Read the first panel face. Letters sit farther out and the
+      // plate on the wall can be wider than the box itself.
+      const faceOffset=p.fromArray(batch.pos,0).sub(center).dot(side);
+      assert.ok(Math.abs(faceOffset-.085)<.001,label+' panel thickness');
+      center.addScaledVector(normal,depth-half);
       for(const sign of [-1,1]){
-        center.addScaledVector(side,sign*.035);
-        check(side.clone().multiplyScalar(sign),normal,.31);
-        center.addScaledVector(side,-sign*.035);
+        center.addScaledVector(side,sign*faceOffset);
+        check(side.clone().multiplyScalar(sign),normal,half);
+        center.addScaledVector(side,-sign*faceOffset);
       }
     }else{
       center.addScaledVector(normal,depth);
@@ -100,6 +107,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   const read = f => readFileSync('public/'+f);
   const raw = f => Uint8Array.from(read('chunks/'+f+'.bin')).buffer;
   const map = JSON.parse(read('chunks/manifest.json'));
+  const {brands} = JSON.parse(read('data/sign-brands.json'));
   const catalog = JSON.parse(read('data/landmarks-meta.json'));
   const meta = catalog.meta.filter(m=>sites.has(m.id));
   const labels = JSON.parse(read('data/tower-names.json'));
@@ -126,20 +134,50 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       assert.equal(tile.type,'built',tile.message);
       coll.setChunk(key,tile.coll);
       const rows=JSON.parse(read('chunks/s_'+k+'.json'));
-      const slots=planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt,
+      const plan=()=>planChunkSigns(rows,{blds:tile.coll,shop:tile.shop,pip:pointInPoly,heightAt,
         signFaces:signFaces.get(key),signMountCm:map.signMountCm?.[key]});
+      // Branded panels can change width and push neighbouring signs
+      // onto the next wall. Check both plans on the same facade.
+      const slots=plan();
+      let branded;
+      try {
+        setSignBrands(brands);
+        branded=plan();
+      } finally {
+        setSignBrands({});
+      }
       const pins=[],doors=[];
       for(const {id,name,h} of meta){
         const site=sites.get(id);
         if(site.tile!==k)continue;
-        const {index,center:[cx,cz],landing}=site;
+        const {index,center:[cx,cz],landing,podium=6.5}=site;
         close(h,landing[2]);
         const parcel=buildings[index];
-        close(parcel.h,6.5);
-        assert.equal(parcel.hEst,1);
+        if(site.surveyHeight!=null){
+          close(parcel.h,site.surveyHeight);
+          assert.equal(parcel.hEst,site.hEst??0);
+          const parts=map.roofParts[key],spec=parts[index];
+          close(spec.height,site.surveyHeight);
+          assert.equal(spec.deck,podium);
+          assert.equal(spec.corners,parcel.pts.length/2);
+          const work=buildings.slice();
+          const host=fitLots(work,parts)[index];
+          assert.equal(host.replaced,0xff1);
+          assert.deepEqual(work[index],{...parcel,h:podium,hEst:1});
+          // A different height or a re-split footprint invalidates this lot.
+          for(const change of [{height:spec.height+1},{corners:spec.corners+1},{deck:spec.height}]){
+            const other=buildings.slice();
+            assert.ok(!fitLots(other,{[index]:{...spec,...change}})[index]);
+            assert.equal(other[index],parcel);
+          }
+          close(parcel.h,site.surveyHeight);
+        }else{
+          close(parcel.h,6.5);
+          assert.equal(parcel.hEst,1);
+        }
         const proxy=sky.filter(b=>Math.hypot(b.cx-cx,b.cz-cz)<.01);
         assert.equal(proxy.length,site.noHlod?0:1);
-        if(proxy.length)close(proxy[0].h,6.5);
+        if(proxy.length)close(proxy[0].h,podium);
         assert.ok(!labels.some(row=>row[7]===name && Math.hypot(row[0]-cx,row[1]-cz)<25));
         const records=map.namedBuildings.filter(row=>row[3]===(site.pinName??name));
         assert.equal(records.length,1);
@@ -157,9 +195,10 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         assert.equal(entry.length,1);
         const [door]=entry;
         site.signs=slots.filter(([face])=>face[11]===door);
+        site.brandedSigns=branded.filter(([face])=>face[11]===door);
         doors.push(door);
         pins.push(pin);
-        for(const [f,t,hw,,,,,,label] of site.signs){
+        for(const [f,t,hw,,,,,,label] of [...site.signs,...site.brandedSigns]){
           const u=(x-f[0])*f[8]+(z-f[1])*f[9];
           const d=Math.min(t+hw,Math.max(t-hw,u));
           const near=Math.hypot(f[0]+f[8]*d-x,f[1]+f[9]*d-z);
@@ -236,8 +275,8 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         close(ride.z,dest.z);
         close(ride.top,dest.y);
         assert.ok(p.distanceTo(new Vector3(dest.x,p.y,dest.z))<70);
-        const top=heightAt(X,Z)+4.27;
-        close(ray(p.clone().setY(heightAt(X,Z)+5.07),new Vector3(0,-1,0)).y,top,.08);
+        const top=heightAt(X,Z)+(site.canopyHeight??4.27);
+        close(ray(p.clone().setY(top+.8),new Vector3(0,-1,0)).y,top,.08);
       }
       // Walk from the outside of the canopy towards one of the door leaves.
       const p=door.clone().add(new Vector3(-dir.z*.49,0,dir.x*.49));
@@ -251,6 +290,14 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       close(actor.distanceTo(pane),.36,.02);
       assert.ok(actor.clone().sub(pane).dot(dir)<0);
       checkShopSigns(id,meshes,site.signs);
+      if(site.brandedSigns.length){
+        try {
+          setSignBrands(brands);
+          checkShopSigns(id,meshes,site.brandedSigns);
+        } finally {
+          setSignBrands({});
+        }
+      }
       if(site.detail){
         // With the street tile unloaded the far shapes alone must
         // reach from grade to the top of the building.

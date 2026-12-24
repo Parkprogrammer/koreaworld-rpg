@@ -63960,9 +63960,9 @@
       "id": "waterfall-yangyang-osaek-jujeongol",
       "name": "양양 오색주전골 폭포 전망대",
       "gu": "강원 양양군",
-      "lat": 38.0821,
-      "lon": 128.43686,
-      "h": 22.07,
+      "lat": 38.0844313,
+      "lon": 128.4302428,
+      "h": 39.48,
       "exclusionRadius": 38,
       "exclusionOutline": [
         [
@@ -86613,25 +86613,25 @@
       "id": "sokcho-abai-gaetbae",
       "name": "속초 아바이마을 갯배",
       "gu": "강원 속초시",
-      "lat": 38.202417,
-      "lon": 128.592717,
-      "h": 27.02,
-      "exclusionRadius": 34,
+      "lat": 38.202971,
+      "lon": 128.592581,
+      "h": 34.42,
+      "exclusionRadius": 40,
       "exclusionOutline": [
         [
-          -31,
+          -34,
           -20
         ],
         [
-          31,
+          34,
           -20
         ],
         [
-          31,
+          34,
           21
         ],
         [
-          -31,
+          -34,
           21
         ]
       ],
@@ -112838,7 +112838,7 @@
     "waterfall-cheorwon-jiktang": 147,
     "waterfall-cheongsong-yongchu": 328.84,
     "waterfall-gurye-surak": 559.56,
-    "waterfall-yangyang-osaek-jujeongol": 448.9,
+    "waterfall-yangyang-osaek-jujeongol": 487,
     "memorial-daejeon-national-cemetery": 100.42,
     "memorial-yeongcheon-hogukwon": 218.8,
     "memorial-imsil-hogukwon": 158.46,
@@ -113442,7 +113442,7 @@
     "samcheok-jangho-cablecar": 37,
     "yangyang-naksansa": 66.2,
     "inje-baekdamsa": 469,
-    "sokcho-abai-gaetbae": 7.8,
+    "sokcho-abai-gaetbae": 0,
     "goseong-hwajinpo-castle": 19.2,
     "taebaek-cheoram-coal-yard": 583.78,
     "taebaek-cheonjedan": 1552.6,
@@ -113568,7 +113568,7 @@
     "ulsan-dongheon": 20.19,
     "ulsan-museum": 28.08,
     "ulsan-whale-museum": 3.6,
-    "cheorwon-goseokjeong": 128,
+    "cheorwon-goseokjeong": 125.1,
     "gangneung-suncruise": 68.5,
     "gangneung-ice-arena": 17,
     "donghae-chuam-haeamjeong": 7.6,
@@ -113778,7 +113778,14 @@
     "goyang-aquaplanet": 8.96,
     "incheon-airport-t2": 7,
     "incheon-football-stadium": 16.1,
-    "suwon-museum-of-art": 56.8
+    "suwon-museum-of-art": 56.8,
+    "o2-tower": 19.77,
+    "one-centinel": 17.59,
+    "jamsil-tower-730": 19.19,
+    "jamsil-sds-west": 18.8,
+    "jamsil-sds-east": 17.05,
+    "samil-building": 34.86,
+    "four-seasons-seoul": 40.25
   },
   "jumpSpots": [
     [

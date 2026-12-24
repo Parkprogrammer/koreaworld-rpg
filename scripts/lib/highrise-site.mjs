@@ -9,7 +9,7 @@ import { fixed, installRetail } from './retail-install.mjs';
 
 const read=path=>readFileSync('public/'+path);
 const hash=raw=>createHash('sha256').update(raw).digest('hex');
-const podium=6.5;
+const defaultDeck=6.5;
 
 function fitPin(manifest,site){
   const {porch}=site;
@@ -53,34 +53,57 @@ export function mountSigns(tile, host, offsets, manifest) {
     assert.ok(!used.has(key),'duplicate sign anchor '+key);
     used.add(key);
     // Only a retained podium can have a taller sign wall on the GLB.
-    const extension=cm.length===4 && host.h===podium && cm[3]>0;
+    // Optional visible width and compact character spacing in cm.
+    const extension=cm.length>=4 && cm.length<=6 && host.h===defaultDeck && cm[3]>0 &&
+      (cm.length<5 || cm[4]>=46 && cm[4]<=62) && (cm.length<6 || cm[5]>=34 && cm[5]<=40);
     assert.ok((cm.length===2 || cm.length===3 || extension) && cm.every(n=>Number.isInteger(n) && n>=0));
     rows[key]=cm;
   }
 }
 
 function street(site,manifest,updates) {
-  const {tile,index,previous,flags,key}=site;
+  const {tile,index,previous,flags,key,podium=defaultDeck,hEst=0}=site;
   const info=manifest.chunks[tile.replace('_',',')], path='chunks/'+info.file;
   const raw=read(path), {tx,tz,buildings,roads}=decodeChunk(raw);
   const b=buildings[index];
   const encode=()=>Buffer.from(encodeChunk(tx,tz,buildings,roads));
   assert.ok(raw.equals(encode()) && raw.length===info.bytes);
-  assert.ok(b.flags===flags && (b.h===previous && !b.hEst || b.h===podium && b.hEst));
-  assert.equal(hash(JSON.stringify({...b,h:previous,hEst:0})),key,'refit the high-rise footprint');
+  assert.ok(b.flags===flags && (b.h===previous && b.hEst===hEst || b.h===podium && b.hEst));
+  const fingerprint=()=>hash(JSON.stringify({...b,h:previous,hEst}));
+  const current=fingerprint();
+  if(site.newPts){
+    // A new outline needs an explicit second fingerprint. Accept only
+    // the surveyed record or its already installed revision.
+    assert.ok(site.keepHeight && (current===key || current===site.revisedKey));
+    assert.ok(site.newPts.length>=6 && !(site.newPts.length%2) && site.newPts.every(Number.isFinite));
+    b.pts=Float32Array.from(site.newPts);
+    assert.equal(fingerprint(),site.revisedKey,'refit the revised footprint');
+  }else assert.equal(current,key,'refit the high-rise footprint');
   const mean=axis=>b.pts.reduce((s,v,i)=>s+(i%2===axis?v:0),0)*2/b.pts.length;
   const cx=mean(0),cz=mean(1);
-  b.h=podium;
-  b.hEst=1;
+  // A surveyed tower on a single parcel can keep its original record.
+  // Only fitLots substitutes the lobby in the worker and skyline tools.
+  if(site.keepHeight){
+    assert.ok(site.lobby===index && b.h===previous && b.h>podium && podium>=defaultDeck && b.hEst===hEst);
+  }else{
+    b.h=podium;
+    b.hEst=1;
+  }
   const next=encode();
-  assert.deepEqual(decodeChunk(next).roads,roads);
+  const decoded=decodeChunk(next);
+  assert.deepEqual(decoded.roads,roads);
+  if(site.newPts){
+    assert.deepEqual(decoded.buildings,buildings,'footprint must survive decimetre encoding');
+    manifest.stats.totalChunkBytes+=next.length-raw.length;
+    info.bytes=next.length;
+  }
   updates.set(path,next);
   info.maxH=Math.round(Math.max(...buildings.map(t=>t.h)));
   // The lobby may be in an adjoining wing of the same complex.
   // Only the glazed frontage replaces automatic displays and awnings.
   const {lobby,porch}=site;
   const fitted=manifest.roofParts[tile.replace('_',',')]??={};
-  const host=buildings[lobby];
+  const host=site.keepHeight ? {...b,h:podium,hEst:1} : buildings[lobby];
   assert.equal(host.h,podium);
   if(site.signMountCm)mountSigns(tile,host,site.signMountCm,manifest);
   const edges=site.shopEdges;
@@ -92,7 +115,9 @@ function street(site,manifest,updates) {
     shopEdges=Object.fromEntries(edges.map(i=>[i,1]));
   }
   for(const k of new Set([index,lobby])){
-    const part={height:podium,fitted:true};
+    const part=site.keepHeight ?
+      {height:+b.h.toFixed(1),fitted:true,deck:podium,corners:b.pts.length/2} :
+      {height:podium,fitted:true};
     if(k===lobby){
       Object.assign(part,{porch,glassLobby:true});
       if(shopEdges)part.shopEdges=shopEdges;
@@ -133,9 +158,14 @@ function street(site,manifest,updates) {
   // A retained skyline box can predate a sub-metre footprint correction.
   // Match only the recorded box. A newer, centred box needs review too.
   const [sx,sz]=site.skylineCenter??[cx,cz];
-  assert.ok(Math.hypot(sx-cx,sz-cz)<.51);
+  // Match the 60 cm tolerance in hlod-add-tall, but only for a unique box.
+  assert.ok(Math.hypot(sx-cx,sz-cz)<.6);
   const proxies=blocks.filter(t=>Math.hypot(t.cx-sx,t.cz-sz)<.01);
-  if(site.skylineCenter)assert.ok(!blocks.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
+  if(site.skylineCenter){
+    const nearby=blocks.filter(t=>Math.hypot(t.cx-cx,t.cz-cz)<.6);
+    assert.deepEqual(nearby,proxies,'ambiguous skyline footprint');
+    assert.ok(!nearby.some(t=>Math.hypot(t.cx-cx,t.cz-cz)<.01));
+  }
   // A low original parcel may have no skyline proxy. Its new tower
   // has a registered far shape, so never assign a neighbouring proxy.
   assert.equal(proxies.length,site.noHlod?0:1);
@@ -147,7 +177,7 @@ function street(site,manifest,updates) {
     updates.set(far,packed());
   }
 
-  // build-tower-names excludes the retained podium by height. Retire only
+  // build-tower-names excludes the fitted lobby by height. Retire only
   // its old elevation label. The street sign records are independent.
   const labels='data/tower-names.json', text=read(labels).toString();
   const source=JSON.parse(text);

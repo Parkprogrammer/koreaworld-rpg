@@ -1,6 +1,10 @@
 // node tests/gwanghwamun-four-seasons.mjs
 import assert from 'node:assert/strict';
+import {checkRoofStairs} from './helpers/roof-stairs.mjs';
+import {readFileSync} from 'node:fs';
 import {Vector3} from 'three';
+import {decodeChunk} from '../src/chunk-format.js';
+import {pointInPoly,segProj} from '../src/streamer.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import {checkFittedTowers} from './helpers/fitted-towers.mjs';
 
@@ -11,7 +15,36 @@ const site={
   landing:[6.2,5.4,100.9],floors:25,inward:[-.1,-16.4],detail:true,
 };
 
-function inspect({site,point,coll,roof,close,ray}){
+// The original north-west corner extended across the 6.1 m service
+// lane and its two approaches. Sample the bend at its full width,
+// plus a margin for the base cladding and the street furniture.
+const {buildings,roads}=decodeChunk(readFileSync('public/chunks/c_-1_-1.bin'));
+const {pts:lot}=buildings[site.index];
+let lanes=0;
+for(const {pts,w} of roads){
+  let onBend=false;
+  for(let i=2;i<pts.length;i+=2){
+    const a=pts[i-2],b=pts[i-1],dx=pts[i]-a,dz=pts[i+1]-b;
+    const n=Math.ceil(Math.hypot(dx,dz)*10);
+    if(!n)continue;
+    for(let j=0;j<=n;j++){
+      const x=a+dx*j/n,z=b+dz*j/n;
+      if(x<-265 || x>-256 || z<-485 || z>-471)continue;
+      onBend=true;
+      assert.ok(!pointInPoly(x,z,lot),'hotel across the service lane');
+      for(let u=0,v=lot.length-2;u<lot.length;v=u,u+=2){
+        const d2=segProj(x,z,lot[u],lot[u+1],lot[v],lot[v+1])[3];
+        assert.ok(d2>(w*.5+1)**2,'street clearance at '+x+', '+z);
+      }
+    }
+  }
+  if(onBend)lanes++;
+}
+assert.ok(lanes>=3,'check the turn and both approaches');
+
+function inspect(ctx){
+  const {site,point,coll,roof,close,ray}=ctx;
+  checkRoofStairs(ctx,[6.45,.41],[0,-1],96.4);
   // Use the actual worker slots, including the two perpendicular blades.
   // The shared helper checks the full face of every sign against the mesh.
   // Also check that each sign still has a window directly behind it.

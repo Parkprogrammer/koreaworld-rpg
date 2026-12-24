@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3024,
-  "layer2Assets": 2919,
+  "totalAssets": 3031,
+  "layer2Assets": 2926,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -35971,28 +35971,28 @@
     {
       "path": "models/heroes/sokcho-abai-gaetbae.glb",
       "watermarkId": "models/heroes/sokcho-abai-gaetbae.glb",
-      "sha256": "1cd7a7f183b6376a81ee5b49d1b3a1a266cd7dd34ac7d72922ad16987a90ec16",
-      "bytes": 315772,
+      "sha256": "b51715f2ed25cf2b10a0e3c1b6fd5381af6978f6f975efe3f2ae46eeb7064446",
+      "bytes": 287884,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 949,
-      "matchedBits": 716,
-      "matchRate": 0.754478,
-      "zScore": 15.6788,
-      "tris": 9928,
+      "geomBits": 900,
+      "matchedBits": 677,
+      "matchRate": 0.752222,
+      "zScore": 15.1333,
+      "tris": 9048,
       "quantTransforms": [
         {
           "s": [
-            0.005598925924258946,
-            0.005598925924258946,
-            0.005598925924258946
+            0.004639518938731947,
+            0.004639518938731947,
+            0.004639518938731947
           ],
           "t": [
-            35.23665714263916,
-            9.059985160827637,
-            -163.0862283706665
+            40.23665714263916,
+            15.209983825683594,
+            -133.0231170654297
           ]
         }
       ]
@@ -67905,23 +67905,23 @@
     {
       "path": "models/heroes/cheorwon-goseokjeong.glb",
       "watermarkId": "models/heroes/cheorwon-goseokjeong.glb",
-      "sha256": "43c9ae5c2c4d4a4dfaec9466eaef3ed5e54054b62f94a8dde983c5f7d17a7e19",
-      "bytes": 379128,
+      "sha256": "82f1ae689442ad7db181c4825bf6e1bfa527eb8b3f9f54794b3e1012dca3081e",
+      "bytes": 381012,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 847,
-      "matchedBits": 798,
-      "matchRate": 0.942149,
-      "zScore": 25.7359,
-      "tris": 9959,
+      "geomBits": 856,
+      "matchedBits": 793,
+      "matchRate": 0.926402,
+      "zScore": 24.9509,
+      "tris": 10089,
       "quantTransforms": [
         {
           "s": [
-            0.000042646565799525116,
-            0.000042646565799525116,
-            0.000042646565799525116
+            4.2646565799525116e-05,
+            4.2646565799525116e-05,
+            4.2646565799525116e-05
           ],
           "t": [
             0.3999999985098839,
@@ -67931,14 +67931,14 @@
         },
         {
           "s": [
-            0.0014398632863910576,
-            0.0014398632863910576,
-            0.0014398632863910576
+            0.0015246574394171823,
+            0.0015246574394171823,
+            0.0015246574394171823
           ],
           "t": [
-            -11.180000305175781,
+            -15.25,
             10.96030044555664,
-            21.541549682617188
+            28.041549682617188
           ]
         }
       ]
@@ -69743,17 +69743,17 @@
     {
       "path": "models/heroes/waterfall-yangyang-osaek-jujeongol.glb",
       "watermarkId": "models/heroes/waterfall-yangyang-osaek-jujeongol.glb",
-      "sha256": "591cd307834c70006750754fe38d41089a161d28e966be039628a3bb4003318e",
-      "bytes": 296572,
+      "sha256": "d97b0b82605cd32b6119fff27fdc8933f7c6d06288a68d2a8c10330f0216a9ae",
+      "bytes": 289944,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 676,
-      "matchedBits": 651,
-      "matchRate": 0.963018,
-      "zScore": 24.0769,
-      "tris": 8088,
+      "geomBits": 711,
+      "matchedBits": 691,
+      "matchRate": 0.971871,
+      "zScore": 25.1645,
+      "tris": 7922,
       "quantTransforms": [
         {
           "s": [
@@ -69775,8 +69775,8 @@
           ],
           "t": [
             0,
-            3.5313000679016113,
-            4
+            17.022749662399292,
+            5.423799514770508
           ]
         }
       ]
@@ -74880,6 +74880,209 @@
             0.13239669799804688,
             19.049999237060547,
             0.5250024795532227
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/o2-tower.glb",
+      "watermarkId": "models/heroes/o2-tower.glb",
+      "sha256": "4f9080da025fd694b3fc0d67228c911e14d67f0ce5cb96d09241c4afe445983e",
+      "bytes": 410704,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1226,
+      "matchedBits": 1136,
+      "matchRate": 0.926591,
+      "zScore": 29.8735,
+      "tris": 10707,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/one-centinel.glb",
+      "watermarkId": "models/heroes/one-centinel.glb",
+      "sha256": "0ea01789ddb32c6362ba74d5d4452a3a40c672b19e28691a56ef045e678eb052",
+      "bytes": 432928,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1389,
+      "matchedBits": 1291,
+      "matchRate": 0.929446,
+      "zScore": 32.0103,
+      "tris": 10195,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-tower-730.glb",
+      "watermarkId": "models/heroes/jamsil-tower-730.glb",
+      "sha256": "9b54749f82aa714125258bcdb263813b7808f13612ab2329f5c0a5632ecfab1c",
+      "bytes": 407464,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1224,
+      "matchedBits": 1071,
+      "matchRate": 0.875,
+      "zScore": 26.2393,
+      "tris": 9471,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-sds-west.glb",
+      "watermarkId": "models/heroes/jamsil-sds-west.glb",
+      "sha256": "fdd9f0f04e579dc65b7af5c11b1f3767dd9d5b3a826631af24872f69c29b7186",
+      "bytes": 451440,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1604,
+      "matchedBits": 1545,
+      "matchRate": 0.963217,
+      "zScore": 37.1036,
+      "tris": 10656,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-sds-east.glb",
+      "watermarkId": "models/heroes/jamsil-sds-east.glb",
+      "sha256": "d97168588a7d3f776cf763f459e66b79b2290d10e6d0d5896f35fc07ed0320dd",
+      "bytes": 408920,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1409,
+      "matchedBits": 1343,
+      "matchRate": 0.953158,
+      "zScore": 34.0201,
+      "tris": 9574,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/samil-building.glb",
+      "watermarkId": "models/heroes/samil-building.glb",
+      "sha256": "fa7c180658710383325dae5782b4c037b7e064798dacaf0cb3903de18f89d711",
+      "bytes": 402980,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1389,
+      "matchedBits": 1259,
+      "matchRate": 0.906407,
+      "zScore": 30.293,
+      "tris": 9610,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/four-seasons-seoul.glb",
+      "watermarkId": "models/heroes/four-seasons-seoul.glb",
+      "sha256": "c802b012935917de6edf3d973e1a69e0449ed198524cc38c33fb702dc2c7da64",
+      "bytes": 442096,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1355,
+      "matchedBits": 1171,
+      "matchRate": 0.864207,
+      "zScore": 26.8131,
+      "tris": 10302,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]

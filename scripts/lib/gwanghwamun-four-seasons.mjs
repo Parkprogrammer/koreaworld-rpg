@@ -12,6 +12,7 @@
 // https://hantheme.com/wp-content/uploads/2024/05/hantheme_architecture.pdf#page=7
 // https://3broblog.tistory.com/5
 import assert from 'node:assert/strict';
+import {roofStairs} from './roof-stairs.mjs';
 import {officeKit} from './teheran-office.mjs';
 import {offset} from './yeouido-station-lobby.mjs';
 
@@ -270,7 +271,8 @@ function entrance(k,w){
   beam(-7.19,7.19,low,high,.052,3.93,eaves,slate,bronze);
   beam(-7.27,7.27,low-.061,high+.046,3.886,4.072,basalt,brass);
   pane(7.27,-7.27,low-.061,high+.046,3.886,bronze);
-  k.volume(patch(-7.27,7.27,0,4.072),low-.09,high+.046);
+  // The hotel forecourt calls the same lift as the roof landing.
+  k.volume(patch(-7.27,7.27,0,4.072),low-.09,high+.046,0);
   for(let j=0;j<12;j++){
     const a=mid+(j-6)*1.178;
     for(const d of [1.311,2.505,3.69]){
@@ -476,15 +478,20 @@ function rooftop(k,h){
   const core=k.rect(.25,12.12,.41,10.34);
   k.volume(core,roof,h,0);
   k.roof(core,h,0xa6a69e);
-  for(const w of k.sides(core)){
+  const stair=6.45,mid=stair-core[0][0];
+  for(const [i,w] of k.sides(core).entries()){
     w.surface(0,w.length,roof,h,0,slate);
-    w.surface(.51,w.length-.51,roof+.42,h-.59,.024,k.uv('vent'));
+    const bays=i===0?[[0,mid-1.55],[mid+1.55,w.length]]:[[0,w.length]];
+    for(const [a,b] of bays){
+      w.surface(a+.51,b-.51,roof+.42,h-.59,.024,k.uv('vent'));
+      w.extrusion(a+.025,b-.025,h-.34,h,0,.22,zinc,pearl,ink);
+    }
     for(let j=1;j<=3;j++){
       const a=w.length*j/4;
-      w.extrusion(a-.08,a+.08,roof+.33,h-.42,0,.107,zinc);
+      if(i || Math.abs(a-mid)>1.62)w.extrusion(a-.08,a+.08,roof+.33,h-.42,0,.107,zinc);
     }
   }
-  trim(k,core,h-.34,h,.22,zinc,pearl);
+  roofStairs(k,[stair,core[0][1]],[0,-1],roof,h);
   for(const [x,z] of [[12.22,-11.73],[12.22,-4.52],[-10.8,10.12],[-10.8,16.16],[10.66,15.87]]){
     k.plant(x,z,7.63,4.29,roof,1.96);
     k.volume(k.rect(x-3.815,x+3.815,z-2.145,z+2.145),roof,roof+2.042);

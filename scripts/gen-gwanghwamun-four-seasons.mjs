@@ -2,6 +2,7 @@
 // node scripts/gen-gwanghwamun-four-seasons.mjs
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {heightAt} from './bake-props.mjs';
 import {installHighrise} from './lib/highrise-site.mjs';
@@ -27,10 +28,16 @@ const {asset,coll,far,walls,porch,landing}=await fourSeasons(site);
 const size=gzipSync(asset.buffer).length;
 assert.ok(asset.tris<11500 && asset.buffer.length<450*1024 && size<196*1024,site.id);
 console.log(site.id,asset.tris,asset.buffer.length,size,porch,landing);
+const readMap=()=>JSON.parse(readFileSync('public/chunks/manifest.json'));
+const before=readMap();
 installHighrise({...site,porch,landing},asset,coll,far,walls);
 
 // A new footprint participates in the school-field input fingerprint.
 if(process.argv.includes('--write') || process.argv.includes('--check')){
   const mode=process.argv.includes('--check')?['--check']:[];
   execFileSync(process.execPath,['scripts/build-playgrounds.mjs',...mode],{stdio:'inherit'});
+  const after=readMap();
+  assert.deepEqual(after.playgrounds,before.playgrounds,'unexpected school field changes');
+  const metrics=({playgroundsMeta:{inputSum,...rest}})=>rest;
+  assert.deepEqual(metrics(after),metrics(before));
 }
