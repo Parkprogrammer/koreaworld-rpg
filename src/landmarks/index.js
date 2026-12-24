@@ -1873,6 +1873,10 @@ export function* landmarkSteps({
       }
     }
   }
+  const boxOf = pts => {
+    const X = pts.map(p => p[0]), Z = pts.map(p => p[1]);
+    return [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)];
+  };
   function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
     const platE = platforms.get(cell(x) * 65536 + cell(z));
@@ -1894,7 +1898,11 @@ export function* landmarkSteps({
           continue;
         }
       }
-      for (const { pts, h, slope: s, d } of e.plat) {
+      for (const p of e.plat) {
+        // People ask for every step they take: the four sides of the platform settle most of them.
+        const b = p.box ??= boxOf(p.pts);
+        if (lx < b[0] || lx > b[1] || lz < b[2] || lz > b[3]) continue;
+        const { pts, h, slope: s, d } = p;
         if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         if (!pointInLocalPoly(lx, lz, pts)) continue;
         let y;
