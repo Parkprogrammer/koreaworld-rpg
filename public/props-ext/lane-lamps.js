@@ -159,9 +159,9 @@ export function createLaneLamps({ THREE }, scene) {
     stats.ms = Math.max(stats.ms, performance.now() - t0);
     if (job) raf = requestAnimationFrame(pump); else draw(P);
   }
-  const timer = setInterval(() => { if (!raf && !dead) raf = requestAnimationFrame(pump); }, 500);
+  const timer = setInterval(() => { if (!raf && !dead && G()?.st) raf = requestAnimationFrame(pump); }, 500);
   return { stats, dispose() {
-    dead = true; clearInterval(timer); cancelAnimationFrame(raf); told?.laneLamps?.([]);
+    dead = true; clearInterval(timer); if (raf) cancelAnimationFrame(raf); told?.laneLamps?.([]);
     if (pool) { pool.clear('lane-lamps'); pool.release(); pool = null; }
     delete scene.userData.laneLamps;
   } };
