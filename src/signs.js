@@ -315,7 +315,8 @@ function nearLobbyEdge(x, z, pts) {
 }
 
 // A curtain wall of six storeys or more without a painted shop front (the worker gives windowed walls a row count, fl).
-const officeGlass = f => !f[12] && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20;
+// Modelled buildings (fittedRoof) have fronts of their own, on which boards are measured.
+const officeGlass = f => !f[12] && !f[11].fittedRoof && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20;
 
 // Search a 4 m cell once, preserving the input order for equal-distance faces.
 function* nearbyBuildings(real, grid) {
@@ -691,7 +692,8 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     if (!(i & 63)) yield;
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
-    if (officeGlass(f) || n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
+    if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
+    if (officeGlass(f)) { e0--; continue; } // its share does not go to other walls
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음

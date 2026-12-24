@@ -108,7 +108,7 @@ export function createOnline(g) {
   nameIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nameOk.click(); };
 
   // ───────── 연결 상태 ─────────
-  let socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0, heard = 0;
+  let joined = false, failT = 0, socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0, heard = 0;
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
   const updateBtn = () => {
     chatBox.hidden = state !== 'online';
@@ -362,6 +362,7 @@ export function createOnline(g) {
     if (socket) { socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null; if (socket.readyState < 2) socket.close(); }
     if (chat) { chat.onclose = null; try { chat.close(); } catch {} }
     socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; if (!keepPeers) stopRide(); endRace();   // a passenger stays in the car while the line comes back
+    if (!keepPeers) { joined = false; clearTimeout(failT); failT = 0; }
     invRow.hidden = true; invIn.value = '';
     showPassengers(null);
     if (!keepPeers) for (const e of [...peers.values()]) dropPeer(e);
@@ -377,6 +378,8 @@ export function createOnline(g) {
     const u = new URL(SERVER, location.href); u.searchParams.set('room', WORLD_ID + '-' + roomKey); u.searchParams.set('name', name);
     if (sameRoom) u.searchParams.set('resume', token);
     state = 'connecting'; updateBtn(); renderPanel();
+    // 27차 비평: 서버가 막혀 있으면 'Cancel connection'만 40초 넘게 남았다. 8초 안에 방에 못 들어가면 한 번 알린다 (혼자 하기는 그대로, 재시도는 계속)
+    if (!joined && !failT) failT = setTimeout(() => { failT = -1; if (!joined && state === 'connecting') toast?.('⚠️ 함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요'); }, 8e3);
     heard = performance.now(); let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
     s.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
@@ -385,7 +388,7 @@ export function createOnline(g) {
         const first = retry === 0;
         st.airCrew = aircrew(send, peers, m.id);
         st.airCrew.update(m.claims);
-        myId = m.id; token = m.token; retry = 0; state = 'online';
+        myId = m.id; token = m.token; retry = 0; state = 'online'; joined = true; clearTimeout(failT); failT = 0;
         for (const o of m.players || []) { const e = peers.get(o.id); if (!e && o.id !== myId) (makePeer(o)).quiet = !first; }
         onState(m.players); publish(0, true); connectChat(); send({ t: 'visible', value: !D.hidden });
         if (first) {
@@ -676,7 +679,8 @@ export function createOnline(g) {
     join, leave, button, inviteUrl, say, openChat, emote, rideWith: id => rideWith(peers.get(id)), stopRide, startRace,
     update,
     peers: () => [...peers.values()].map(e => ({ id: e.id, name: e.name, mode: e.mode, aboard: !!flight() && (e.flight || e.room) === flight().net.room, car: !!e.car, carId: e.carId, shown: e.root.visible, seat:e.seated, x: e.x, y: e.y, z: e.z, tx: e.tx, tz: e.tz, vx: e.vx, vz: e.vz, av: !!e.av, avTok: e.avTok })),
-    get inSession() { return state !== 'offline'; },
+    // 27차 비평: 연결 중(conn)에 벌써 시계가 실제 시각으로 바뀌어 깃든 시민의 하루가 건너뛰어졌다. 실제로 방에 들어간 뒤부터 나갈 때까지만 (다시 붙는 중은 포함)
+    get inSession() { return joined && state !== 'offline'; },
     status: () => ({ state, room: roomKey, count: state === 'online' ? peers.size + 1 : 0, endpoint: SERVER, id: myId, name: myName }),
     _onState: onState, _encode: () => ({ look: myLook(), cx, cz, yb }),
   };
