@@ -202,6 +202,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   }
   // ---- a parcel
   // The nearest wall straight across the pavement from the back of the car, or null: nothing in the way, no steps higher than a kerb
+  const left = []; // the parcel at a door, until nobody looks. The next one waits for that: one box is one draw
   function doorstep(ag) {
     const m = ag.motion, coll = G().streamer?.collider; if (!coll?.push) return null;
     let best = null;
@@ -221,7 +222,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
   }
   function errands(dt) {
     if ((roundT -= dt) > 0) return; roundT = .7;
-    const p = player(); if (!THREE || !p || bodies.length) return;
+    const p = player(); if (!THREE || !p || bodies.length || left.length) return;
     for (const ag of agents()) {
       const m = ag.motion;
       if (ag.kind !== 'truck' || !ag.active || !(m[2] > 7) || !(ag.hc > 60) || ag.sig !== 3 || ag.hl || ag.skid || ag.fz || ag.parked || ag._errand === ag.spawnN || cases.has(ag) || hypot(m[4] - p.x, m[6] - p.z) > NEAR - 5 || !ag.edge?.c) continue;
@@ -242,7 +243,6 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     if (!m.parent) G().scene?.add(m);
     b.held = 1; m.position.set(b.x + sin(b.yaw) * z, b.y + y, b.z + cos(b.yaw) * z); m.rotation.y = b.yaw;
   }
-  const left = []; // parcels at the doors, until nobody looks
   function clearBox(m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
   function go(c) { c.ph = 'go'; c.t = 0; c.ag.hz = 0; }
 
@@ -547,7 +547,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     take(ag) { const c = cases.get(ag); if (!c) return false; c.ph = 'taken'; ag.hz = 0; if (ag.skid) ag.skid.hold = 0; if (c.own) ag.hl = null; bubble(c, null); const b = c.b, was = !!b?.o.visible; if (b) orphan(b, true); cases.delete(ag); return was; },
     update(dt) {
       clock += dt; errands(dt);
-      for (let i = left.length; i--;) { const m = left[i]; if (left.length > 4 || unseen(m.position.x, m.position.z, 2500)) { clearBox(m); left.splice(i, 1); } }
+      for (let i = left.length; i--;) { const m = left[i]; if (left.length > 1 || unseen(m.position.x, m.position.z, 2500)) { clearBox(m); left.splice(i, 1); } }
       if (!cases.size && !bodies.length && !near.size && !events.any && !globalThis.__koopWear?.recs?.size) { // only a look now and then whether the player's own car burns
         if ((scanT -= dt) > 0) return; scanT = .5; if (!(globalThis.__koopWear?.fx?.mine?.()?.strength > 0)) { if (sources.length) sources = []; return; }
         scanT = 0;
