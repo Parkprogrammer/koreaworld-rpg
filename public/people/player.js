@@ -44,11 +44,13 @@ export async function createPlayer(host, localSkin) {
     const key = JSON.stringify(profile), who = n ? n.streetId || n.uuid : ''; if (who !== citizen) { citizen = who; first = key; }
     const a = n && npc()?.crowd?.find?.(x => x.npc?.uuid === who), arch = n && (a?.arch || pickCitizenArchetype(n));
     const look = lookFrom(profile, n ? { id: who, age: +n.age || undefined, ...(key === first && { ...air(), job: arch?.split('-')[1] }) } : {});
+    // Clothes lent for a while (state.costume, public/journey/visit/hanbok.js): they go over nothing of the player's own but the body and the hair.
+    const lent = state0?.costume; if (lent) { look.wear = lent.wear(look.sex).map(([name, hex]) => piece(name, hex)); look.shoes = piece('gomusin', lent.shoes); look.props = (look.props || []).filter(x => /^(beard|glasses)/.test(x.name || x)); }
     if (indoors) look.shoes = { name: 'slides', tint: '#8f8a82' };          // nobody wears street shoes in a Korean home
     return { look, id: who };
   }
   async function dress(profile, indoors) {
-    const k = JSON.stringify([profile, indoors, current()]); if (k === worn) return; worn = k; const mine = ++turn; let next = null;
+    const k = JSON.stringify([profile, indoors, current(), state0?.costume?.id]); if (k === worn) return; worn = k; const mine = ++turn; let next = null;
     try { const { look, id } = await lookOf(profile, indoors); if (mine !== turn) return; next = await createSolo(stage, look, id); } catch (e) { if (mine === turn) worn = ''; throw e; }
     if (mine !== turn) return next.dispose(); if (localSkin) next.obj.traverse(localSkin); next.step(0);
     await rehearse(next, mine); if (mine !== turn) return next.dispose();
@@ -86,7 +88,7 @@ export async function createPlayer(host, localSkin) {
     wear(profile) { want = profile; return dress(profile, !!state0?.seat?.indoors); },
     // speed in m/s over the ground. gait: 0 standing, 1 walking, 2 running
     update(dt, mo, state, { speed, gait, wave, air }) {
-      state0 = state; if (want && !!state.seat?.indoors !== indoors0) { indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
+      const lent = state0?.costume?.id; state0 = state; if (want && (!!state.seat?.indoors !== indoors0 || state.costume?.id !== lent)) { indoors0 = !!state.seat?.indoors; dress(want, indoors0).catch(e => console.warn('[people]', e)); }
       if (!body) return false; const asked = state.doing || state.seat?.doing || null, job = asked?.pose ? { ...HOME[asked.k], lie: asked.pose === 'lie' } : asked, falling = mo.fallW > .3, sitting = mo.sitW > .02 || !!job?.sit, swim = mo.swW > .1, fly = state.mode === 'fly', busy = !!job?.do && !job.over;
       const climb = state.swimP?.climb, prone = swim && climb == null;
       keep('leap', mo.jumpW > .15 && !falling && !busy, { arg: { v: (mo.vy || 0) / 5, kind: mo.jv, lead: mo.lead } }); keep('fall', falling && !air && !busy); keep('parachute', air);
