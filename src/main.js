@@ -647,7 +647,7 @@ let tour = [], tourN = 0;
 function toggleAutoFly(tr) {
   if (autoFly.on) { stopAF(); toast('🛑 자동 비행 해제'); return; }
   if (tr) {
-    let pool = SEOUL_HERO_LANDMARKS.map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
+    let pool = SEOUL_HERO_LANDMARKS.filter(l => !l.annex).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { x, z, label: l.name, pass: 1 }; }), cx = P.x, cz = P.z;
     tour = [];
     while (tour.length < 6 && pool.length) { pool.sort((a, b) => Mh(a.x - cx, a.z - cz) - Mh(b.x - cx, b.z - cz)); const n = pool.shift(); if (Mh(n.x - cx, n.z - cz) < 6e3) { tour.push(n); cx = n.x; cz = n.z; pool = pool.filter(q => Mh(q.x - cx, q.z - cz) > 700); } else break; }
     if (!tour.length) return toast('근처 6km 안에 명소가 없어요');
