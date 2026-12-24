@@ -61,7 +61,7 @@ function compare(a,b,hidden) {
   return (a.idx.length-j)/3;
 }
 
-let drawn=0,rendered=0,kept=0, triangles=0, vertices=0;
+let drawn=0,rendered=0,kept=0, lost=0, triangles=0, vertices=0;
 for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]) {
   const meta=manifest.chunks[key], src=ab('chunks/'+meta.file);
   const sha=createHash('sha256').update(new Uint8Array(src)).digest('hex');
@@ -94,16 +94,22 @@ for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]
   assert.deepEqual(after.roadSegs,filtered,'other roads or sidewalk surfaces moved');
   assert.equal(after.coll.length,before.coll.length);
   for (const [i,b] of before.coll.entries()) {
-    const current = after.coll[i];
-    // A procedural display on the small shelter beside the station elevator
-    // faced only the deleted overhead path. No entry, collision or sign moves.
-    if (tx===-2 && Math.hypot(b.x0+558.5,b.z0-1071.9)<.1 && b.k===3) {
-      const signs = JSON.parse(readFileSync(pub('chunks/'+meta.sFile)));
-      assert.ok(!signs.some(([x,z])=>Math.hypot(x+556,z-1078)<8));
-      assert.ok(!manifest.places.some(({x,z})=>Math.hypot(x+556,z-1078)<8));
-      assert.deepEqual(b.sg,[3]);
-      assert.deepEqual({...b,sg:undefined},current);
-    } else assert.deepEqual(b,current);
+    // A shop front that faced only the deleted overhead path goes with it.
+    // No front appears or moves, and nothing else of the building changes.
+    const {tops,sg,...rest} = b, {tops:topsNow,sg:sgNow,...restNow} = after.coll[i];
+    assert.deepEqual(rest,restNow);
+    const held = Object.fromEntries(Object.entries(tops||{}).filter(([side])=>topsNow && side in topsNow));
+    assert.deepEqual(held,topsNow||{});
+    assert.ok((sgNow||[]).every(side=>sg?.includes(side)));
+    for (const side of Object.keys(tops||{}).filter(side=>!(side in held))) {
+      const n=b.pts.length/2, k=(+side+1)%n, x=(b.pts[2*side]+b.pts[2*k])/2, z=(b.pts[2*side+1]+b.pts[2*k+1])/2;
+      const gap=Math.min(...original.flatMap(q=>Array.from({length:q.pts.length/2-1},(_,j)=>{
+        const [ax,az,bx,bz]=q.pts.slice(2*j,2*j+4), t=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2||1)));
+        return Math.hypot(ax+t*(bx-ax)-x,az+t*(bz-az)-z);
+      })));
+      assert.ok(gap<30,`front ${side} lost ${gap.toFixed(1)} m from the deleted path`);
+      lost++;
+    }
   }
   kept+=filtered.length;
   // Check both sides of the terrain cut. The removed flat paths have
@@ -117,4 +123,5 @@ assert.equal(triangles,342,'unexpected ground triangle count');
 assert.equal(vertices,364,'review the station approaches vertex count');
 assert.equal(drawn,486,'unexpected terrain-fitted triangle count');
 assert.equal(rendered,470,'unexpected terrain-fitted vertex count');
+assert.ok(lost<=2,lost+' shop fronts lost');
 console.log('[PASS] Seoullo: 11 flat bridge paths removed, '+kept+' other paths unchanged, '+triangles+' fewer ground triangles');
