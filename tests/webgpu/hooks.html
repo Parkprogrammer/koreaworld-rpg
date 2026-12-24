@@ -20,7 +20,9 @@ scene.add(new T.HemisphereLight(0xffffff, 0x888888, 1), sun, sun.target, floor);
 await rendererReady(); R.setSun(sun); R.setOutputRenderTarget(new RenderTarget(W, H));
 globalThis.__game = { renderer: R, camera, scene, env: { quality: 'high' } };
 camera.position.set(0, 6, .01); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-const pause = ms => new Promise(ok => setTimeout(ok, ms)), draw = async (n, each) => { for (let i = 0; i < n; i++) { each?.(i); R.render(scene, camera); await pause(1); } };
+const pause = ms => new Promise(ok => setTimeout(ok, ms)), step = async each => { each?.(); R.render(scene, camera); await pause(1); };
+// First until nothing waits for its shader any more: on a busy machine that takes more pictures. Then n pictures.
+const draw = async (n, each) => { for (let k = 0, calm = 0; k < 600 && calm < 3; k++) { await step(each); calm = R.builds?.skipped || R.asyncPipelines?.waiting ? 0 : calm + 1; } for (let i = 0; i < n; i++) await step(each); };
 // The eye getting used to a new picture would change it as well.
 await draw(3); R.picture.chain(scene).exposure.measure = () => {};
 const shot = async () => { const d = (await R.readOutput()).data; return R.backend.isWebGPUBackend ? d : Uint8Array.from(d, (_, i) => d[(H - 1 - (i / 4 / W | 0)) * W * 4 + i % (W * 4)]); };
@@ -41,7 +43,7 @@ window.api = {
     m.onBeforeRender = (r, s, c, g, o) => { seen.calls++; seen.objects.add(o); if (r === R && s === scene && c === camera && g === o.geometry) seen.camera++; glow.value = want; };
     const boxes = [-1, 1].map(x => { const b = new T.Mesh(new T.BoxGeometry(1, .1, 1), m); b.position.set(x, .1, 0); b.castShadow = true; return b; }); scene.add(...boxes);
     await draw(40); const dark = await shot(), quick = R.picture.quick.drawn; seen.calls = seen.camera = 0;
-    await draw(12); const { calls } = seen; want = 1; await draw(24); const lit = await shot(), at = (H / 2 * W + W / 2 + Math.round(1 / M)) * 4;
+    for (let i = 0; i < 12; i++) await step(); const { calls } = seen; want = 1; await draw(24); const lit = await shot(), at = (H / 2 * W + W / 2 + Math.round(1 / M)) * 4;
     scene.remove(...boxes);
     return { calls, right: seen.camera === seen.calls, objects: seen.objects.size, quick: R.picture.quick.drawn > quick, dark: dark[at], lit: lit[at] };
   },

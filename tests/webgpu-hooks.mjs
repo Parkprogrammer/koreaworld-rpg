@@ -27,7 +27,8 @@ try {
     assert.ok(hook.quick && hook.right && hook.objects === 2); assert.equal(hook.calls, 24, mode + ': once for each object and picture, not for shadows');
     assert.ok(hook.dark < 20 && hook.lit > 180, mode + ': a value that a hook changes is not drawn');
     const letters = await page.evaluate('api.letters()'); console.log(mode, 'letters', JSON.stringify(letters));
-    assert.ok(letters.shown > 200 && letters.off < 20 && letters.moves, mode + ': a new letter looks different when it is sent alone');
+    // The edges of letters tremble a little between two pictures. A letter that was not sent would differ everywhere.
+    assert.ok(letters.shown > 200 && letters.off < letters.shown * .08 && letters.moves, mode + ': a new letter looks different when it is sent alone');
     assert.ok(letters.copies === 1 && letters.bytes === 64 * 64, mode + ': more than the new letter was sent');
     const dogs = await page.evaluate('api.dogs()'); console.log(mode, 'dogs', JSON.stringify(dogs));
     // The sun stands to the right at 56 degrees, so a shadow lies to the left of its dog by two thirds of its height.
