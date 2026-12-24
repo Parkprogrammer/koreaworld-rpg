@@ -3,10 +3,8 @@
 // They stand along the game's own roads (class 3 and wider); regional-trees.js keeps the usual street trees out of the same places.
 //   ESTIMATED: which stretch has palms today, spacing of 14 m, heights of 8 to 13 m.
 import { hash } from './kit.js';
+import { PALMS, palmy } from './jeju-places.js';
 const { hypot, sin, cos, PI, min, max, floor } = Math, MAXN = 80, STEP = 14, REACH = 420;
-/** Places [x, z, r]: Jungmun resort, Ieodo-ro by the convention centre, the airport forecourt */
-export const PALMS = [[-50030, 479100, 1250], [-48700, 479900, 620], [-42790, 450450, 420]];
-export const palmy = (x, z) => PALMS.some(p => hypot(p[0] - x, p[1] - z) < p[2]);
 /** One palm 1 m high at the crown's foot is stretched in y only up to there: aPalm 1 marks the crown, which keeps its size */
 export function shape() {
   const P = [], N = [], C = [], A = [], I = [], v = (p, n, c, a) => { P.push(...p); N.push(...n); C.push(...c.map(q => q ** 2.2)); A.push(a); return P.length / 3 - 1; };

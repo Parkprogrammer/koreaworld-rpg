@@ -143,7 +143,7 @@ vec4 jejAt(vec3 p, vec3 w, float k, out vec3 g) {
   const box = ([L, t]) => { const xs = L.filter((_, i) => !(i & 1)), zs = L.filter((_, i) => i & 1); return { pts: new Float32Array(L), x0: min(...xs), x1: max(...xs), z0: min(...zs), z1: max(...zs), top: t, walkableRoof: true }; };
   return {
     live, SITES,
-    tick(px, pz, lamp) {
+    tick(px, pz, ready, lamp) {
       if (pz < 43e4 && !live.size) return;
       for (const q of SITES) {
         const d = hypot(q.x - px, q.z - pz) - q.r; let v = live.get(q.k);

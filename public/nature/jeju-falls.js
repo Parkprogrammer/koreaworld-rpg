@@ -54,7 +54,7 @@ float falN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   }
   return {
     live,
-    tick(px, pz, lamp) {
+    tick(px, pz, ready, lamp) {
       if (pz < 43e4 && !live.size) return;
       for (const f of FALLS) {
         let v = live.get(f.id); const far = hypot(f.x - px, f.z - pz) > SEEN + 250, e = far ? null : globalThis.__game?.landmarks?.entries?.find(q => q.id === f.id), o = e?.nearObj, on = !!o?.children.length && o.visible && hypot(e.x - px, e.z - pz) < SEEN;

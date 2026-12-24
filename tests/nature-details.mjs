@@ -117,7 +117,7 @@ if (!only || only === 'big-parks') { // the balloon hangs free over its gondola,
   const ball = run(L.find(s => s.kind === 'moon')), g = ball.far.done(); let top = 0, wide = 0; for (let i = 0; i < g.p.length; i += 3) { top = Math.max(top, g.p[i + 1] - 5); if (g.p[i + 1] > 20) wide = Math.max(wide, Math.hypot(g.p[i] + 4900.5, g.p[i + 2] - 4481)); } assert.ok(Math.abs(wide - 11) < .2 && top > 31 && top < 32, `balloon ${wide} ${top}`);
 }
 globalThis.location ??= { search: '' };
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-motion|rock-domes|hongje-falls|jeju-ground|jeju-rocks|canola-field|jeju-falls|jeju-palms)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|index|silver-field|bird-motion|rock-domes|hongje-falls|jeju|jeju-(?:ground|rocks|falls|palms|places)|canola-field)\.js$/.test(f) && (!only || f === only + '.js'))) {
   const m = await import(new URL(f, dir)), env = { THREE: NS, H, cover: () => 1, free: () => true, road: () => null, bare: true, winter: true, low: false, xz: (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], json: async p => J(p) };
   assert.equal(m.id + '.js', f); assert.ok(m.R > 0 && m.R <= 900, f + ' R');
   const data = await m.load?.(env), seen = new Map();

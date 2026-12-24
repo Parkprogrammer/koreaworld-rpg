@@ -42,7 +42,7 @@ const dragon = run(SITES.find(q => q.k === 'yongduam').far()); let hi = 0; for (
 const { FALLS, shape } = await import('../public/nature/jeju-falls.js'); for (const f of FALLS) { const s = shape(f); assert(s.I.length / 3 < 700 && s.P.every(Number.isFinite)); assert(s.I.every(i => i < s.P.length / 3) && f.at(0, 0)[1] > f.at(0, 1)[1] + 17); }
 
 // palms: two rows along a wide road, only at the named places
-const { along, palmy, PALMS, shape: palm } = await import('../public/nature/jeju-palms.js'), A = along({ w: 14, pts: [[0, 0], [0, 50], [0, 140]] });
+const { palmy, PALMS } = await import('../public/nature/jeju-places.js'), { along, shape: palm } = await import('../public/nature/jeju-palms.js'), A = along({ w: 14, pts: [[0, 0], [0, 50], [0, 140]] });
 assert.equal(A.length, 20); assert(A.every(p => Math.abs(Math.abs(p[0]) - 8.35) < 1e-6)); assert(palmy(...PALMS[0]) && !palmy(IL.x, IL.z) && !palmy(0, 0)); assert(palm().I.length / 3 * 80 <= 20000);
 
 // stairs, deck, gate and terrace: walkable, small
