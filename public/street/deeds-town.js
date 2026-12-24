@@ -67,7 +67,7 @@ async function beat(e, A, K) {
   } };
   dot.textContent = `0/${n}`; S.prompt = p;
   S.each = dt => {
-    if (K.away(A) > 6) { el.hidden = true; K.follow(A, 3, 1.4); return; } K.stop(A); A.face = 1; el.hidden = false; t += dt;
+    if (K.away(A) > 6) { el.hidden = true; K.follow(A, 3, 1.4); return; } K.stop(A); A.face = 1; if (el.hidden) el.hidden = false; t += dt;
     const k = max(1, Math.ceil(t / s)), left = k * s - t; ring.style.transform = `scale(${1 + min(1, left / min(s, 1.6)) * 1.5})`;
     if (k > tick) { tick = k; if (!hold) K.act(A, g); } // 그 사람이 먼저 보여 준다
   };

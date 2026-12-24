@@ -136,8 +136,28 @@ if(uRoadAge>.5&&far<900.&&tU>.01&&tAs<.5&&ballast<.5){
   court=S(.27,.45,lotAt.a+.3*(tMs-.5)+.1*(tMi-.5))*swept;
   bare=S(.12,.5,lotAt.b)*swept*(1.-court);
   if(court>.001){
-    float grain=uFw<.03?(trN(r03(vTrL.xz,97.,1024.))-.5)*(1.-S(.005,.03,uFw)):0.,pack=S(.42,.62,tMs+.15*(tMi-.5));
-    tB=mix(tB,mix(vec3(.305,.262,.202),vec3(.235,.197,.148),pack)*(.86+.2*tMc+.1*tMi)*(1.+.5*grain),court);
+    // The grain is that of a scanned surface, read twice at sizes and angles that never meet, so no repeat shows and it thins
+    // out by itself with distance. Drawn lattices looked woven here.
+    float pack=S(.42,.62,tMs+.15*(tMi-.5)),grit=0.;
+    vec2 sandX=stDx*vec2(2.,-2.),sandY=stDy*vec2(2.,-2.);
+    if(uFw<.12){
+      mat2 fineLay=mat2(.8,.6,-.6,.8)*1.15,wideLay=mat2(.28,.96,-.96,.28)*.31;
+      float fine=readScan(vec2(0.),fineLay*r03(vTrL.xz,1.,1024.),fineLay*sandX,fineLay*sandY).tint.g-1.;
+      float wide=readScan(vec2(0.),wideLay*r03(vTrL.xz,1.,1024.),wideLay*sandX,wideLay*sandY).tint.g-1.;
+      grit=uScans*(3.2*fine+2.4*wide)*(1.-S(.05,.12,uFw));
+    }
+    if(uFw<.03){
+      // Small stones, a few to the square metre, each lit on one side.
+      vec2 bed=mat2(.96,.28,-.28,.96)*r03(vTrL.xz,6.,1024.)+1500.,cel=floor(bed);
+      float pick=trH(cel+7.);
+      vec2 off=bed-cel-.25-.5*vec2(trH(cel+19.),trH(cel+43.));
+      float size=.05+.09*fract(pick*37.);
+      grit+=step(.8,pick)*(1.-S(size*.7,size,length(off)))*(.35+4.*off.x+.8*(fract(pick*91.)-.5))*(1.-S(.006,.025,uFw));
+    }
+    // Faint strokes of the broom.
+    vec2 stroke=mat2(.8,-.6,.6,.8)*r03(vTrL.xz,1.,1024.)+1500.;
+    grit+=.09*(trN(stroke*vec2(.45,9.)+tMs*2.)-.5)*(1.-pack)*(1.-S(.02,.06,uFw));
+    tB=mix(tB,mix(vec3(.305,.262,.202),vec3(.235,.197,.148),pack)*(.86+.2*tMc+.1*tMi)*(1.+.6*grit),court);
   }
   if(bare>.001){
     float old=S(.40,.45,tMc+.2*(tMs-.5)+.07*(tMi-.5));
