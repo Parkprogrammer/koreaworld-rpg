@@ -2,6 +2,7 @@
 // Heights and seat counts follow the models, which follow photographs. Times, swing angle and turning speeds are ESTIMATES chosen to keep
 // the pull on a rider believable: free fall in the drop tower, a pendulum of the real length in the swing.
 import { WAY, OPEN as AIR, WET } from './boat-way.js';
+import { RAIL } from './rail-way.js';
 const { sin, cos, min, max, PI, sqrt, abs, atan2, hypot, floor } = Math;
 export const G = 9.81, STAY = 24; // metres per second squared; seconds between two runs for getting on and off
 const ease = k => (k = max(0, min(1, k)), k * k * (3 - 2 * k));
@@ -72,12 +73,26 @@ export function spray(i, t) {
   const every = .2, round = every * BURSTS, n = floor((t - WET[0] - i * every) / round), born = WET[0] + i * every + n * round, age = t - born;
   if (n < 0 || born > WET[1]) return null; const b = boat(born); return { p: b.p, f: b.f, t: age, k: min(1, b.v / 11) };
 }
+/** The wave at the bow, from 0 to 1: it rises where the full trough begins and sinks with the speed of the boat */
+export const wave = t => (t < WET[0] || t > WET[1] + 1.2 ? 0 : min(1, boat(t).v / 11) * ease((t - WET[0]) / .35) * ease((WET[1] + 1.2 - t) / 1.4));
 
-export const LENGTH = { drop: DROP.up + DROP.hold + DROP.fall + BRAKE + 4.5, swing: BEAT * 8, bungee: LEGS.reduce((a, b) => a + b, 0) + .5, chairs: 75, spin: 72, boat: ROUND, boat2: ROUND };
+// Monorail: from the wall of the indoor park round the island and back at the pace of the real one (10.5 km/h, open encyclopaedia). The station is indoors.
+const RUN = [0]; for (let i = 1; i < RAIL.length; i++) RUN.push(RUN[i - 1] + hypot(...RAIL[i].map((v, k) => v - RAIL[i - 1][k])));
+export const PACE = 2.9, CARS = 3, CAR = 4.75, BEAM = RUN[RUN.length - 1];
+const GAIN = .4, IN = 3, GO = BEAM + (CARS - 1) * CAR - 2 * IN, UP = PACE / GAIN, TOUR = GO / PACE + UP;
+const point = s => { let a = 0, b = RUN.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (RUN[m] <= s) a = m; else b = m; } const k = (s - RUN[a]) / (RUN[b] - RUN[a]); return RAIL[a].map((v, i) => v + (RAIL[b][i] - v) * k); };
+/** Car i of a train: p its place on the beam, f where it points, v in metres a second, open: outside the building. Its two bogies stand on the beam, so it follows every bend. */
+export function rail(t, i = 0) {
+  t = max(0, min(TOUR, t)); const s = IN - i * CAR + (t < UP ? GAIN * t * t / 2 : t < TOUR - UP ? PACE * (t - UP / 2) : GO - GAIN * (TOUR - t) ** 2 / 2), a = point(s - 1.4), b = point(s + 1.4), d = b.map((v, k) => v - a[k]), l = hypot(...d);
+  return { p: a.map((v, k) => (v + b[k]) / 2), f: d.map(v => v / l), lean: 0, v: GAIN * min(t, UP, TOUR - t), open: s > IN - 1 && s < BEAM - IN + 1 };
+}
+
+export const LENGTH = { drop: DROP.up + DROP.hold + DROP.fall + BRAKE + 4.5, swing: BEAT * 8, bungee: LEGS.reduce((a, b) => a + b, 0) + .5, chairs: 75, spin: 72, boat: ROUND, boat2: ROUND, rail: TOUR, rail2: TOUR };
+const SECOND = { boat2: 'boat', rail2: 'rail' }; // the other one of a pair is half a round behind
 const KINDS = Object.keys(LENGTH);
 /** Where a ride is in its day: { on, t } seconds into the run, or { on: false, left } seconds until the next one */
 export function stage(kind, now) {
-  const D = LENGTH[kind], u = (((now + (kind === 'boat2' ? KINDS.indexOf('boat') * 31 + (D + STAY) / 2 : KINDS.indexOf(kind) * 31)) % (D + STAY)) + D + STAY) % (D + STAY);
+  const D = LENGTH[kind], u = (((now + (SECOND[kind] ? KINDS.indexOf(SECOND[kind]) * 31 + (D + STAY) / 2 : KINDS.indexOf(kind) * 31)) % (D + STAY)) + D + STAY) % (D + STAY);
   return u < STAY ? { on: false, t: 0, left: STAY - u } : { on: true, t: u - STAY, left: D + STAY - u };
 }
 /** How far the shoulder bars are up, 0 to 1: they open when a ride has come to rest and close before the next one */
