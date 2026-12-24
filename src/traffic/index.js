@@ -2229,9 +2229,6 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             const side = (ag.wid + Mabs(dot) * o.ref.wid + Mabs(cr) * o.ref.len) * .5 + .25;
             // Exclude a waiting car only when its entire projected body clears this lane.
             if (ag.edge.ring && !om[1] && o.ref.edge?.v === ag.edge.v && !o.ref.edge.ring && lat > side) continue;
-            // 순번이 앞선 차라도 15초 넘게 막혀 서 있고 차체가 내 진로 밖이면 기다리지 않고 지나간다. 막힌 차에게 양보하고 그 차는 나를
-            // 기다리는 차에 막혀 세 대가 영영 섰다(영등포로터리). 15초는 추정: 8초로 두면 곧 다시 갈 차 앞도 지나가 자동 운전이 급제동했다.
-            if (om[1] < .1 && o.ref.blockT > 15 && lat > side) continue;
             const stopped = om[1] < 0.3 && ag.edge.el >= 0 && ag.edge.el === o.ref.edge?.el && o.ref.edge.u === ag.edge.v && lat < side;
             if (!stopped && b > -ag.wid && (bt !== obt ? bt < obt : ta < tb - 0.3 || (Mabs(ta - tb) <= 0.3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)))) continue;
             along = Mmax(0.31, a);
