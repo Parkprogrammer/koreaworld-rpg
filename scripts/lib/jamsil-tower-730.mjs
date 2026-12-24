@@ -2,6 +2,7 @@
 // west hall. The straight upper volume has a deeper screen towards
 // Songpa-daero. See contributions/assets/jamsil-tower-730.json.
 import {offices} from './jamsil-offices.mjs';
+import {roofStairs} from './roof-stairs.mjs';
 
 const first=8.76,storey=4.35,deck=first+25*storey;
 const floor=i=>first+i*storey;
@@ -78,6 +79,7 @@ function garden(k,h){
   const y=deck;
   k.box(platform,y-.04,h,shade,0x93a698);
   const landing=[3.65,.9];
+  roofStairs(k,[platform[0],.4],[-1,0],y,h);
   const plantRoom=[-3.89,10.51,-16.79,-7.37];
   for(const w of k.box(plantRoom,y-.055,h-.24,shade,pale)){
     w.surface(.64,w.length-.64,y+.28,h-.62,.031,k.uv('vent'));

@@ -1,6 +1,7 @@
 // Compare the two fitted parcels against the streamed shops and terrain.
 // Run in one world so each entrance has to resolve its own landing.
 import assert from 'node:assert/strict';
+import {checkRoofStairs} from './helpers/roof-stairs.mjs';
 import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {Vector3} from 'three';
@@ -38,8 +39,11 @@ for(const [id,site] of sites){
 
 const up=new Vector3(0,1,0),down=new Vector3(0,-1,0);
 const bands=new Map();
-await checkFittedTowers(sites,'10_5',({site,point,coll,roof,ray,close})=>{
+await checkFittedTowers(sites,'10_5',ctx=>{
+  const {site,point,coll,roof,ray,close}=ctx;
   const sds=site.index===6;
+  if(sds)checkRoofStairs(ctx,[-.26,0],[-1,0],126.2);
+  else checkRoofStairs(ctx,[-4.5,.4],[-1,0],117.51);
   const [,,,,X,Z]=site.pin;
   assert.deepEqual([X,Z],site.porch.slice(0,2));
   const walk=heightAt(X,Z);

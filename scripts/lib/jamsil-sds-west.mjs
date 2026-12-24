@@ -3,6 +3,7 @@
 // The 26th floor opens to a planted double-sided terrace. The top
 // beam joins the stone end piers to the narrower occupied floors.
 import {offices} from './jamsil-offices.mjs';
+import {roofStairs} from './roof-stairs.mjs';
 
 const first=10,step=4.15,garden=first+23*step,roof=first+28*step;
 const left=-29.1,right=28.5,north=-19,south=19.13,cut=-10.95;
@@ -205,10 +206,15 @@ function lid(k,h){
     w.surface(.06,w.length-.06,roof-.268,roof-.169,.372,k.uv('liner'));
   }
   const lift=[-.26,17.32,-7.53,7.22];
-  for(const w of k.box(lift,roof-.04,h,steel,0x94aa9f)){
-    w.surface(.91,w.length-.91,roof+.62,h-.66,.014,k.uv('vent'));
+  for(const [i,w] of k.box(lift,roof-.04,h,steel,0x94aa9f).entries()){
+    // Stop the grilles and drip course clear of the first stair.
+    const bays=i===3?[[0,lift[3]-1.55],[lift[3]+1.55,w.length]]:[[0,w.length]];
+    for(const [a,b] of bays){
+      w.surface(a+.64,b-.64,roof+.62,h-.66,.014,k.uv('vent'));
+      w.extrusion(a+.025,b-.025,h-.26,h,0,.194,fog,pale,shade);
+    }
   }
-  k.border(k.rect(...lift),h-.26,h,.194,fog,pale,shade);
+  roofStairs(k,[lift[0],0],[-1,0],roof,h);
   for(const z of [-10.47,0,10.47]){
     const x=-17.8;
     k.plant(x,z,11.49,5.26,roof,2.31);
