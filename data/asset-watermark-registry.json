@@ -27269,8 +27269,8 @@
     {
       "path": "models/heroes/gyeongju-cheomseongdae.glb",
       "watermarkId": "models/heroes/gyeongju-cheomseongdae.glb",
-      "sha256": "4dae5178b21224b8f7a65e5f05c0d6cc1326d1713afb682470d199334280074c",
-      "bytes": 298852,
+      "sha256": "8fc628e5f0c8c981f84710405bdf911938bfd9bb31945dcb16cc0a9a158f04e9",
+      "bytes": 298792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
