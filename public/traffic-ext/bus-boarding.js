@@ -64,7 +64,8 @@ export function createBusBoarding(c) {
   const { st, cityBuses } = c, P = st.pos, G = () => globalThis.__game, now = c.now;
   // 막대 글자는 채운 한국어로 두면 i18n이 화면에서 바꾼다. 번호 없는 버스(노선 추정)는 앞의 문구를 쓴다
   const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
-  const say = (k, a, m) => { const no = c.no(a); return T[k][no ? 1 : 0].replace('{no}', no).replace('{m}', m); };
+  // 번호가 '서초09', 'N37', 'M5107'이면 채운 뒤에는 못 옮긴다. 틀을 먼저 번역하고 채운다
+  const say = (k, a, m) => { const no = c.no(a); return tr(T[k][no ? 1 : 0]).replace('{no}', globalThis.__i18n?.name?.(String(no)) ?? no).replace('{m}', m); };
   const open = a => doorOpen(a, now());
   let stop = null, call = null, step = null, armed = false, scan = 0, stay = 0, gap = 0, none = false, idle = 0, gone = 0, served = 0;
 

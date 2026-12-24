@@ -470,7 +470,7 @@ export async function createCityInteract(g) {
     // A fixed 55 cm dead band can make another floor permanently
     // unreachable when the two signs project less than 55 cm apart.
     const nearer = keep && cur && (inside
-      ? keep.kind === 'seat' && cur.kind === 'seat' || keep.kind === 'exit' && cur.kind !== 'exit'
+      ? keep.kind === 'seat' && cur.kind === 'seat' || keep.kind === 'exit' && cur.kind !== 'exit' || cur.kind === 'exit' && cur.d + .3 < keep.d
       : (keep.kind === 'shop' || keep.kind === 'street') && (cur.kind === 'shop' || cur.kind === 'street') &&
         cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
     if (gs) {} else if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
@@ -928,7 +928,7 @@ export async function createCityInteract(g) {
   function aimGame() {
     const wrap = el('div', 'ci-game', null, D.body), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap);
     const x = cv.getContext('2d'), KEY = 'seoulworld-rpg.ci.aim', best = +localStorage.getItem(KEY) || 0, DUR = 20;
-    let W = 0, H = 0, tg = [], hit = 0, miss = 0, t0 = performance.now(), last = t0, spawn = 0, done = false, raf = 0;
+    let W = 0, H = 0, tg = [], hit = 0, miss = 0, t0 = performance.now(), last = t0, spawn = 0, done = false, raf = 0, timer;
     const fit = () => {
       const w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h || (w === W && h === H)) return;
@@ -943,8 +943,11 @@ export async function createCityInteract(g) {
     const end = () => { if (done) return; done = true; observer.disconnect(); quit.disabled = true; cancelAnimationFrame(raf); if (hit > best) localStorage.setItem(KEY, hit);
       const tier = T.aimTier[Math.min(T.aimTier.length - 1, Math.floor(hit / 7))];
       hud.textContent = fmt(T.aimEnd, { n: hit, m: miss, r: tier, b: Math.max(best, hit) }); sfx(hit >= 21 ? 'chime' : 'pay');
-      setTimeout(() => { wrap.remove(); D.removeEventListener('keydown', esc, true); g.toast(fmt(T.aimToast, { n: hit, r: tier })); }, 2600); };
-    const esc = e => { if (e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); end(); } };
+      timer = setTimeout(() => { clear(); g.toast(fmt(T.aimToast, { n: hit, r: tier })); }, 2600); };
+    // 노래와 같은 자리에 올려 두어 Esc가 메뉴 대신 게임을 끝내고, E가 화면 아래 자리의 주문창을 열지 않는다.
+    const clear = () => { clearTimeout(timer); done = true; observer.disconnect(); cancelAnimationFrame(raf); wrap.remove(); D.removeEventListener('keydown', esc, true); stopSong = null; };
+    stopSong = clear;
+    const esc = e => { e.stopPropagation(); if (e.code === 'Escape') { e.preventDefault(); end(); } };
     D.addEventListener('keydown', esc, true);
     cv.onpointerdown = e => { if (done) return; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
       const i = tg.findIndex(q => hypot(q.x - px, q.y - py) < q.r); if (i >= 0) { tg.splice(i, 1); hit++; sfx('tap'); } else miss++; };
@@ -1084,7 +1087,7 @@ export async function createCityInteract(g) {
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
-      if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() }), null, [k, basket.map(t => t[0]), c.name]).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
+      if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() }), null, [k, basket.map(t => t[0]), c.name]).then(ok => { if (ok) { basket = []; setTimeout(() => effect({ book: 'read', flower: 'gift', pharm: 'heal' }[k] || 'eat', c.icon), 1500); } return ok; })]); }
       if (k === 'conv') rows.push(atm(), ['💳 ' + T.charge, null, async () => { g.toast(fmt(T.chargeMsg, { n: balance(await g.quests()).toLocaleString() })); }]);
       // Offer last time's drink only if it is still on today's menu.
       const drink = k === 'cafe' && c.inRoom && seatAt && inside?.people?.usual?.();
@@ -1163,7 +1166,7 @@ export async function createCityInteract(g) {
           return ok;
         })]]);
       }
-      if (c.sk === 'run' || c.sk === 'lift') { pop(c.icon); return effect('fit', c.icon); }
+      if (c.sk === 'run' || c.sk === 'lift' || c.sk === 'stretch') { pop(c.icon); return effect('fit', c.icon); }
     },
     lift(c) {
       fade.classList.add('on');
@@ -1249,6 +1252,8 @@ export async function createCityInteract(g) {
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => {
+    // A trip accepted indoors (search, taxi, random trip) ends the visit at the destination, not back at this door.
+    if (inside && inside.arrival !== st.tpFrom) exit();
     if (inside) { const R = inside.room, o = R.group.position; R.update?.(performance.now() / 1000, st.pos.x - o.x, st.pos.z - o.z); inside.tick(dt); }
     // Outdoor travel replaces tpFrom only after the player accepts the trip.
     // Release the old seat before it can move the player back to the bench.
@@ -1353,7 +1358,7 @@ export async function createCityInteract(g) {
       return;
     }
     const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
-    const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
+    const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, arrival = st.tpFrom, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
     const rs = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fffaf2', '#cfc6ba', 1.25), sun = new THREE.DirectionalLight('#ffffff', 1.1);
@@ -1395,7 +1400,7 @@ export async function createCityInteract(g) {
     const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
     const goalHere = () => { const l = g.npc?.()?.life; return !!l?.goal?.shop && l.goal.name === c.name && !l.done?.has(l.k); };
     inside = {
-      c, room, people, tab: [], pending: 0, cw: room.counter.length ? [ox + room.counter[0], oz + room.counter[1]] : null,
+      c, room, people, arrival, tab: [], pending: 0, cw: room.counter.length ? [ox + room.counter[0], oz + room.counter[1]] : null,
       tick(dt) {
         if (room.setStreetHour && (streetElapsed += dt || 1/60) >= 1) {
           streetElapsed = 0;
@@ -1449,6 +1454,7 @@ export async function createCityInteract(g) {
       out() {
         people?.dispose(); for (const m of nm) m.layers.disable(mod.LAYER);
         if (GR && R0) GR.render = R0; baseMask = baseRender = null; rs.remove(room.group); room.dispose(); cam.layers.mask = mask; st.camDist = camDist;
+        if (arrival !== st.tpFrom) return; // already somewhere else
         st.pos.set(ent.x, ent.y, ent.z);
         Object.assign(st, { camYaw, camPitch, yaw });
       },
@@ -1478,7 +1484,8 @@ export async function createCityInteract(g) {
   }
   function exit() {
     if (!inside) return;
-    if (inside.room.kind === 'kara') { stopSong?.(); close(); }
+    stopSong?.();
+    if (inside.room.kind === 'kara') close();
     if (open) close();
     cur = held = lastPh = null; scanT = 0; prompt.style.display = 'none';
     const r = inside; inside = null; seatAt = null; control.focusY = undefined; r.out(); D.body.classList.remove('ci-inside');
@@ -1576,7 +1583,7 @@ export async function createCityInteract(g) {
       return out.sort((a,b) => a.d-b.d);
     },
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return cur; },
-    use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
+    use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => { stand(); exit(); }, get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
       hands.step(dt); contact.step(dt); loose.step(dt, !!inside || !!st.home?.active); talking();

@@ -214,6 +214,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   G.enterHome = async () => {
     const h = home(); if (!h) { toast(T.homeNone); return false; }
     if (G.home?.active) return true;
+    G.interact?.exitRoom?.(); // leave the shop (the phone works in there) or the bench first
     try {
       return await loadRoom('home', '우리 집', async () => {
         if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {

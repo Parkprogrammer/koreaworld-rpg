@@ -513,6 +513,7 @@ function setMode(m, launching = false) {
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') fleet.setupDriver(tch(),R.mobile?.elements.drive.wheelHint);
   st.mode = m;
+  if (m !== 'walk') st.swim?.(0); // walking steps the swimmer, so leaving the water in the suit or a car ends the swim here
   syncDock();
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);
   me.textContent = ml; me.style.background = mc; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
@@ -594,7 +595,12 @@ async function safeTeleport(x, z, label, lat, lon, options) {
   if (st.mode !== 'fly') {
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
-    else P.y = g;
+    else {
+      P.y = g;
+      // A closed courtyard has no way out on foot: arrive on the nearest street instead.
+      const r = coverAt(P.x, P.z) !== 3 && !canLeave(coll, P, surfaceAt) && streamer.nearestRoad(P.x, P.z, 80);
+      if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z);
+    }
     if (coverAt(P.x, P.z) === 3 && P.y < 4.2) P.y = 4.2;
     syncP();
   }
@@ -938,6 +944,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
+import { canLeave } from './arrival.js';
 import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C });

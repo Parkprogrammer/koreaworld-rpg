@@ -3757,7 +3757,7 @@ export function createNpcManager(
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
       regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;
       if (regShel) regShel.onBoard = busSeats.board;
-      regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
+      regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; }, getJ('data/npc/korea-capacity.json'));
     })
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   getJ('data/seoul-markets.json').then(j => { if (!disposed && Array.isArray(j)) tradMk = j.filter(m => m?.c).map(m => [toX(m.c[1]), toZ(m.c[0])]); }).catch(() => {});
@@ -3970,7 +3970,7 @@ export function createNpcManager(
     // 탈것(택시 등)이 걸린 시간만큼 깃든 시민의 일과 시계를 앞당긴다 (분). 깃들지 않았으면 아무것도 안 한다
     advClock(m) { if (ux?.life) advanceLife(S, m); },
     // 20차: 깃든 동안 T, 시계 누르기는 그 사람의 시계를 다음 시간대로 (npc-ui skipBand). 깃들지 않았으면 null
-    skipBand() { return ux?.life ? ux.skipBand?.() ?? null : null; },
+    skipBand(until) { return ux?.life ? ux.skipBand?.(until) ?? null : null; },
     startRide: x => setNav(x, 0), startSpot: x => setNav(x, 1), sendUtterance, injectTopic, stepSocialNow, update, dispose,
   };
 }

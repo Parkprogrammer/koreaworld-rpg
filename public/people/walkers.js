@@ -137,7 +137,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
       drawn.seen = 0; if (hidden || levels.group.parent !== globalThis.__game?.scene) return; flock.begin(above ? { ...c, tiny: c.tiny * 4 } : c); // from the air everybody is in the plainest shape
       const ball = drawn.ball ||= new stage.THREE.Sphere(new stage.THREE.Vector3(), 1.25);
       for (let i = 0; i < used; i++) {
-        const w = list[i]; if (w.body) { drawn.seen++; continue; } ball.center.set(w.x, w.y + .9, w.z); const seen = c.frustum.intersectsSphere(ball); if (!seen && (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2 > c.shadowRange ** 2) continue;
+        const w = list[i]; if (w.body) { drawn.seen++; continue; } if (!w.m.shape.mesh) continue; /* the graphics context came back and the shape is still being built */ ball.center.set(w.x, w.y + .9, w.z); const seen = c.frustum.intersectsSphere(ball); if (!seen && (w.x - c.eye.x) ** 2 + (w.z - c.eye.z) ** 2 > c.shadowRange ** 2) continue;
         rowsOf(w, rows); if (flock.put(w.m.at, w.x, w.y, w.z, Math.cos(w.yaw), Math.sin(w.yaw), rows[0], rows[1], w.show, w.dye.packed, seen) && seen) drawn.seen++;
       }
       flock.end(shapes);

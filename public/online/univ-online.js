@@ -108,7 +108,7 @@ export function createOnline(g) {
   nameIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nameOk.click(); };
 
   // ───────── 연결 상태 ─────────
-  let socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0;
+  let socket = null, chat = null, state = 'offline', myId = null, token = null, roomKey = CHANNELS[0], myName = '', retry = 0, retryT = null, chatRetryT = null, panelT = 0, heard = 0;
   const peers = new Map(), group = new THREE.Group(); group.name = 'mp-peers'; scene.add(group);
   const updateBtn = () => {
     chatBox.hidden = state !== 'online';
@@ -334,7 +334,7 @@ export function createOnline(g) {
     let c; try { c = chat = new WebSocket(u); } catch { return; }
     c.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id) && !!seenChat.add(x.id)));
+      const mine = x => x && x.school === WORLD_ID && String(x.room || '') === roomKey && (!x.id || (!seenChat.has(x.id + '@' + x.at) && !!seenChat.add(x.id + '@' + x.at)));   // the server counts ids from 1 again after a restart
       if (m.t === 'history') { for (const x of (m.list || []).filter(mine).slice(-4)) logLine(x.name, x.text, x.color); }
       else if (m.t === 'chat' && mine(m)) {
         logLine(m.name, m.text, m.color);
@@ -361,7 +361,7 @@ export function createOnline(g) {
     clearTimeout(retryT); clearTimeout(chatRetryT);
     if (socket) { socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null; if (socket.readyState < 2) socket.close(); }
     if (chat) { chat.onclose = null; try { chat.close(); } catch {} }
-    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; stopRide(); endRace();
+    socket = chat = myId = null; lastPose = lookSent = ''; state = 'offline'; if (!keepPeers) stopRide(); endRace();   // a passenger stays in the car while the line comes back
     invRow.hidden = true; invIn.value = '';
     showPassengers(null);
     if (!keepPeers) for (const e of [...peers.values()]) dropPeer(e);
@@ -377,9 +377,10 @@ export function createOnline(g) {
     const u = new URL(SERVER, location.href); u.searchParams.set('room', WORLD_ID + '-' + roomKey); u.searchParams.set('name', name);
     if (sameRoom) u.searchParams.set('resume', token);
     state = 'connecting'; updateBtn(); renderPanel();
-    let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
+    heard = performance.now(); let s; try { s = socket = new WebSocket(u); } catch { state = 'offline'; updateBtn(); toast?.('⚠️ 함께하기 서버에 연결할 수 없어요'); return; }
     s.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'welcome' || state === 'online') heard = performance.now();
       if (m.t === 'welcome') {
         const first = retry === 0;
         st.airCrew = aircrew(send, peers, m.id);
@@ -478,6 +479,9 @@ export function createOnline(g) {
     const here=st.metro?.net || st.pos;
     if (myBub) { myBub.position.set(here.x, here.y + (st.mode === 'drive' ? 2.9 : 2.5), here.z); if ((myBubT -= dt) <= 0) { dropSprite(myBub); myBub = null; } }
     if (race) raceTick();
+    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }   // before the return below, or the last friend to leave stays in the list
+    // The room talks ten times a second while a friend is in it. Silence means a dead line that has not closed yet (a phone that changed networks)
+    if (socket && (state === 'connecting' || peers.size) && performance.now() - heard > 12000) { const s = socket; s?.close(); s?.onclose?.({}); }
     if ((flight() && peers.size) || manifest) showPassengers(flight());
     if (!peers.size) { crew.step(dt); return; }
     const now = performance.now(), k = 1 - Math.exp(-dt * 12), ky = 1 - Math.exp(-dt * 8), kr = 1 - Math.exp(-dt * 10);
@@ -562,7 +566,6 @@ export function createOnline(g) {
       if (e.bub) { e.bub.position.y = top + .42; if ((e.bubT -= dt) <= 0) { dropSprite(e.bub); e.bub = null; } }
     }
     crew.step(dt, camP);
-    if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }
   }
 
   // ───────── 감정표현 ─────────

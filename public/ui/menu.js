@@ -538,7 +538,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       // 23차 비평: 펼친 소원 카드(옆 패널)에서 Esc를 누르면 패널만 접혀야 하는데 전체 메뉴가 열렸다 (이 듣기가 먼저 받음)
       const side = D.querySelector('#god-wish:not(.min) > .hd');
       if (side && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); side.click(); return; }
-      if (!e.repeat && !D.pointerLockElement && !isBusy()) { e.stopImmediatePropagation(); open(); }
+      if (!e.repeat && !D.pointerLockElement && !G()?.racing?.active && !isBusy()) { e.stopImmediatePropagation(); open(); }
     } else if (isOpen && !e.code.startsWith('F')) e.stopImmediatePropagation();
   }, true);
 

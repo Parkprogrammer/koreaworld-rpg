@@ -1238,6 +1238,8 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     }
     return bad;
   }
+  // 집과 하던 일은 그 몸의 것이다. 몸이 바뀌면 문밖으로 나와, 다음 몸이 남의 집에 남거나 요리 값과 욕구를 대신 받지 않게 한다
+  addEventListener('koop:body', () => { if (cur) exit(true); });
   addEventListener('keydown', e => {
     if (!cur || !menuActs) return;
     const n = +e.key; if (n >= 1 && n <= menuActs.length) { e.preventDefault(); e.stopImmediatePropagation(); pickAct(n - 1); }
@@ -1530,7 +1532,15 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       case 'rest': startPose('sit', seat, 6, { done: () => { apply('rest', a[0] + ' ' + a[1]); finish(T.done.rest); } }); return;
       case 'tv': case 'console': startPose('sit', seat, 8, { fx: k === 'console' ? 'tvgame' : 'tv', done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); return;
       case 'pc': case 'game': startPose('sit', seat, 8, { fx: k === 'game' ? 'pcgame' : 'pc', done: () => { apply(k === 'game' ? 'console' : 'pc', a[0] + ' ' + a[1]); finish(T.done[k]); } }); return;
-      case 'sleep': startPose('lie', lie, 3.2, { lock: 1, fx: 'sleep', done: () => { G.env?.applyTod?.(3); apply('sleep', a[0] + ' ' + a[1]); setLights(false); envMap(); finish(T.done.sleep); evNight(cur?.pl); } }); return;
+      case 'sleep': startPose('lie', lie, 3.2, { lock: 1, fx: 'sleep', done: () => {
+        // 깃든 동안 하늘은 그 사람의 시계를 따르므로 하늘만 아침으로 바꾸면 곧 되돌아간다. 밤에는 시계를 아침까지 넘기고, 낮이나 함께하기에서는 낮잠으로 본다
+        const N = typeof G.npc === 'function' ? G.npc() : G.npc, h = N?.life ? N.simH : null, live = G.online?.hour != null;
+        if (live || h >= 5 && h < 18) { apply('nap', a[0] + ' ' + a[1]); finish(T.done.nap); return; }
+        apply('sleep', a[0] + ' ' + a[1]);
+        if (h != null) { const r = N.life.n.plan?.find(x => x[0] >= 5 && x[2] !== 'home_rest'); setLights(false); finish(T.done.sleep); N.skipBand(max(5, min(9, r?.[0] ?? 7) - .5)); }
+        else { G.env?.applyTod?.(3); setLights(false); envMap(); finish(T.done.sleep); }
+        evNight(cur?.pl);
+      } }); return;
       case 'nap': startPose('lie', lie, 5, { done: () => { apply('nap', a[0] + ' ' + a[1]); finish(T.done.nap); } }); return;
       case 'read':
         startPose(seat || lie ? 'sit' : 'stand', homeReadingAt(sp), 6, { fx: 'read', done: () => { apply('read', a[0] + ' ' + a[1]); finish(T.done.read); } });

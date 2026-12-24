@@ -73,7 +73,8 @@ export function fitSeat(THREE, w, cabin, i, drives) {
   // 머리카락과 모자까지의 높이
   let crown = 0;
   const M = new THREE.Matrix4(), B = new THREE.Box3();
-  w.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); crown = max(crown, B.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(sk.boneInverses[root], o.bindMatrix)).max.y); } });
+  w.traverse(o => { if (o.isSkinnedMesh && o.geometry && o.visible) { // 실사풍 인물의 'joints'는 뼈대만 있고 형상이 없다 (people/actor.js skeletonView)
+    o.geometry.boundingBox || o.geometry.computeBoundingBox(); crown = max(crown, B.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(sk.boneInverses[root], o.bindMatrix)).max.y); } });
   const tall = min(.42, max(.2, crown - rest.Head.point.y));
   const delta = (a, b) => rest[b].point.clone().sub(rest[a].point);
   // 길이가 정해진 두 뼈를 start에서 target까지, pole 쪽으로 굽혀 놓는다

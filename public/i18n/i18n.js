@@ -522,7 +522,10 @@
     if (c !== undefined) return c;
     // 22차 비평: 시민 이야기(npc-story.js)는 고른 문장 묶음 사이를 빈칸 둘로 잇는다. 묶음마다 따로 옮겨야 두 문장 키가 맞는다 ('Juro ... Jinaeyo' 없이)
     if (/[가-힣.?!요] {2,}\S/.test(s)) { const ps = s.trim().split(/ {2,}/); if (ps.length > 1) { const r = ps.map(tr).join(' '); cache.set(s, r); return r; } }
-    const t0 = sq(s), t = t0.replace(/(\d+)\s?번\s?출구/g, 'Exit $1'); // 역 출구 번호는 패턴 키보다 먼저 ('10번 출구'가 '10Beon Exit'으로 나뉘던 것)
+    const t0 = sq(s);
+    // 이미 옮긴 '영어 (한국어 원문 N번출구..)' 이름표: 괄호 속 원문은 다시 옮기지 않는다 ('강남역Exit 1.역삼세무서'가 되던 것)
+    if (/^[^가-힣(]*[A-Za-z][^가-힣(]*\([^()]*\d번\s?출구[^()]*\)$/.test(t0)) { cache.set(s, s); return s; }
+    const t = t0.replace(/(\d+)\s?번\s?출구/g, 'Exit $1'); // 역 출구 번호는 패턴 키보다 먼저 ('10번 출구'가 '10Beon Exit'으로 나뉘던 것)
     let r = find(t) ?? core(t) ?? t;
     if (HAN.test(r)) { const pp = paren(t) ?? (t.includes(', ') ? soft(t) : null); if (pp != null) r = pp; }
     // Whole text left over: romanize only when it reads as a name; other Korean stays visible (and is logged) rather than turned into nonsense.

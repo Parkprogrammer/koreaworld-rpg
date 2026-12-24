@@ -54,6 +54,13 @@ for (const id of ids) {
   model.removeFromParent();
 }
 assert.ok(seated > 20, `앉혀 본 자리 ${seated}`);
+// 실사풍 인물은 형상 없는 뼈대 그룹('joints', people/actor.js skeletonView)을 함께 달고 있다. 비행기와 헬기에 앉힐 때마다 오류가 났다
+{
+  let skin; tall.obj.traverse(o => { if (o.isSkinnedMesh) skin ||= o; });
+  const joints = Object.assign(new THREE.Group(), { name: 'joints', isSkinnedMesh: true, skeleton: skin.skeleton }), model = Models.create('heli'); tall.obj.add(joints); scene.add(model, tall.obj);
+  const n = { o: tall.obj, d: tall }; assert.ok(sitIn(THREE, n, model, cabinOf('heli', model, specs.heli), 0, true, .016), '형상 없는 뼈대');
+  n.fit.clear(); joints.removeFromParent(); model.removeFromParent();
+}
 
 // 3. 유리: 켜면 투명한 메시 하나, 끄면 차의 형상과 보임이 그대로 돌아온다 (기체의 유리는 모형이 이미 비친다)
 const state = m => { const l = []; m.traverse(o => { if (o.isMesh) l.push([o, o.geometry, o.visible]); }); return l; };
