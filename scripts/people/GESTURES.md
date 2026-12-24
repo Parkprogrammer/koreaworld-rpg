@@ -115,12 +115,19 @@ Test: `node tests/people-player.mjs`.
 | `duty` | works here: apron, name tag or white coat (`dressFor`); `true` alone means a uniform shirt in the colour of `col` |
 | `inside` | `true`: no winter coat. `'home'`: house slippers as well |
 | `task` | `tray`, `serve`, `prep`, `till`: what the hands do (`habits.js`) |
+| `task` in a shop | also `wipe`, `shelve`, `text`, and `hand`, `scan` with `handAt`, `scanAt` (world points the hands go to) and `taskY` (height of the counter) |
+| `goods` | `{ id, colour, grip }`: something of `goods.js` carried to the till |
+| `murmur` | a string that keeps the mouth of a customer or the staff moving |
 | `spoon`, `cup` | things of the table with `place()`: they follow the hand |
 | `deep` | metres from the seat to where the back reaches the cushion of a sofa. Short people stay at the edge |
 
 Riders of the traffic scooters are `public/traffic-ext/scooter-people.js`. A double that something else poses (`still()`) can name a far shape with `away: { clip, hips }`. `tests/people-places.mjs` checks these.
 
 A double keeps a gesture for as long as its code asks for it: `keepDoing(n, 'aim')`, and `keepDoing(n, null)` to stop (`npc/citizen-double.js`). It answers false on the earlier avatars. Jackets, coats and skirts of seated people are lifted out of the lap once for every shape in `people/drape.js`.
+
+## Things from a shop
+
+`goods.js` holds what is sold: `goodOf(name)` turns the name on a shelf into a shape and a colour, `shapeOf` of `props.js` gives the same shape for a counter. `shop-basket` and `bread-tray` take their contents in the colour, `snack-bag:#d8432f,bottle:#3d86c6`. The player's hands read `st.seat.hands` in a shop (`interact/till.js`) and `st.hands` in the street: a list of `{ key, do, side, need, colour, at }`.
 
 ## Touching things and people
 

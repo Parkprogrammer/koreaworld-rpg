@@ -188,7 +188,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     // 발소리: 걷거나 달릴 때 다리 그림이 땅에 닿는 박자마다. 자전거, 헤엄, 탈것 안에서는 없음
     const swim = !!st.swimP?.on, walk = mode === 'walk' && !riding && !st.bike && !swim;
     const sp = g.velVec ? Math.hypot(g.velVec.x, g.velVec.z) : 0, run = sp > 3, P = st.pos || { x: 0, y: 0, z: 0 };
-    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside'));
+    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside') && !doc.body.classList.contains('ci-door')); // ci-door: the shop door stands open, the street is heard
     if (walk && st.onGround && sp > .5 && Number.isFinite(lastPhase)) {
       const n = stepsBetween(lastPhase, st.walkPhase);
       if (n) {
