@@ -1089,7 +1089,7 @@ export function createCarjack(g) {
   }
   function setFp(on) {
     if(st.airView)return st.airView.next();
-    if (st.mode === 'fly' || jack) return;
+    if (st.mode === 'fly' || jack || st.metro?.swapView()) return;
     fp = on; toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : T.fpOn);
     if (!fp) restoreFp();
   }
@@ -1257,7 +1257,10 @@ export function createCarjack(g) {
       const p = g.getPerson(); if (p) { p.visible = false; hidMe = true; }
       const bob = velVec.lengthSq() > 1 ? sin(st.walkPhase || 0) * 0.035 : 0;
       look.set(-sin(st.camYaw) * cp, -sin(st.camPitch), -cos(st.camYaw) * cp);
-      eye.set(P.x, P.y + 1.62 + bob, P.z).addScaledVector(look, 0.18);
+      // 앉으면 그 자리의 눈높이까지 내려간다. 가게와 집에서는 벽과 가구가 코앞이라 최소 거리를 줄인다(main 이 다음 프레임에 되돌린다)
+      const drop = min(0, (st.seat?.focusY ?? 1.62) - 1.62) * .8;
+      if (D.body.matches?.('.ci-inside,.hm-in') && camera.near > .08) { camera.near = .08; camera.updateProjectionMatrix(); }
+      eye.set(P.x, P.y + 1.62 + drop + bob, P.z).addScaledVector(look, 0.18);
     } else if (st.mode === 'drive') {
       const F = fl(), sp = curSpec();
       if (!sp || !F?.root) { restoreFp(); return; }
@@ -1317,7 +1320,6 @@ export function createCarjack(g) {
   mbFp.id = 'mb-btn-view';
   const syncMb = () => {
     const cx = D.getElementById?.('mb-ctx'), t = D.body.classList.contains('mb-touch') && !!cx;
-    if(t)mbFp.classList.toggle('air-view',!!st.airView);
     if (cx && mbFp.parentElement !== cx) cx.append(mbFp, mbRadio); /* 6차: 터치 모듈보다 먼저 오면 body에 붙어 미니맵 위에 보이던 것 (오른쪽 줄이 생기면 옮기고 그 전에는 숨김) */ mbFp.style.display = t && (st.mode === 'walk' || st.mode === 'drive') ? 'block' : 'none'; mbRadio.style.display = t && st.mode === 'drive' ? 'block' : 'none'; };
 
   // ---- 스턴트 점프: 운전 중 0.7초 넘게 공중에 떠 있다 착지하면 보너스 ----
@@ -1648,7 +1650,7 @@ export function createCarjack(g) {
   // ---- 키 ----
   addEventListener('keydown', e => {
     if (e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
-    if (e.code === 'KeyC' && !st.airView && !st.metro && st.mode !== 'fly') setFp(!fp);
+    if (e.code === 'KeyC' && !st.airView && st.mode !== 'fly') setFp(!fp);
     else if (e.code === 'KeyR' && st.mode === 'drive' && !C.raceMode) radioOn(station + 1);
     else if (e.code === 'KeyP' && st.mode === 'drive') { if (e.shiftKey) cycleNeon(); else repaint(); }
   });
