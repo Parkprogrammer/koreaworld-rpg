@@ -177,8 +177,10 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
     const half = ceil(rq * ppm) + spare;
     const gap = (p) => max(abs(x - p.x), abs(z - p.z));
     const use = ready && ready.ppm === ppm && ready.half === half && gap(ready) * ppm < spare * .66;
-    const cx = use ? ready.x : round((x + ax) * ppm) / ppm,
-      cz = use ? ready.z : round((z + az) * ppm) / ppm,
+    // New streets arrive all the time in a fast flight. They are gathered for a second, and then the picture moves ahead too.
+    const wait = use && fly && now - sent < 1000, keep = use && (!fly || wait);
+    const cx = keep ? ready.x : round((x + ax) * ppm) / ppm,
+      cz = keep ? ready.z : round((z + az) * ppm) / ppm,
       r = half / ppm;
     const col = streamer?.collider;
     const cover = (t) => {
@@ -193,8 +195,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
         cover(store.get(t));
       }
     });
-    // New streets arrive all the time in a fast flight. They wait for each other as long as the picture still covers the map.
-    if (!active && !(use && fly && now - sent < 700)) {
+    if (!active && !wait) {
       const extra = landmarks(col?.extra);
       cur.length = 0;
       cells(cx - r - 100, cz - r - 100, cx + r + 100, cz + r + 100, S, (i, j) => {
