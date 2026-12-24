@@ -50,7 +50,8 @@ function inspect(ctx){
   // Also check that each sign still has a window directly behind it.
   const names=site.signs.map(s=>s[8].replaceAll(' ','')+'/'+s[6]);
   assert.deepEqual(names.sort(),[
-    '홈플러스익스프레스/1','보칼리노/2','아빠곰탕/1','오븐에빠진닭/1','보칼리노/5','아빠곰탕/5',
+    // Since the shared sign rules of December the board of 보칼리노 hangs at street level across the lane.
+    '홈플러스익스프레스/1','아빠곰탕/1','오븐에빠진닭/1','아빠곰탕/5',
   ].sort());
   for(const [f,t,,,lo,hi] of site.signs){
     const n=new Vector3(f[6],0,f[7]);
