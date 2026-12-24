@@ -358,7 +358,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     const W = globalThis.__koopWear, burning = W?.recs?.size || W?.fx ? W.fires() : [];
     for (const f of burning) if (!f.aloft && f.y > -1000) { if (!fires.has(f.id)) fires.set(f.id, clock); sources.push({ x: f.x, y: f.y, z: f.z, ag: f.id?.motion ? f.id : null, k: 'fire', at: fires.get(f.id) }); }
     if (fires.size) for (const k of fires.keys()) if (!burning.some(f => f.id === k)) fires.delete(k);
-    if (W?.recs) for (const r of W.recs.values()) if (r.wrecked && r.ag && !r.boat && !burning.some(f => f.id === r.ag)) sources.push({ x: r.x, y: r.y, z: r.z, ag: r.ag, k: 'crash' });
+    if (W?.recs) for (const r of W.recs.values()) if (r.wrecked && r.ag && !r.boat && (r.ag.motion[2] = max(r.ag.motion[2], 1)) /* a standing obstacle, so the manager steers round it */ && !burning.some(f => f.id === r.ag)) sources.push({ x: r.x, y: r.y, z: r.z, ag: r.ag, k: 'crash' });
     if (events.any) for (const e of events.list) if (e.kind === 'blast') { if (!blasts.has(e.id)) blasts.set(e.id, clock); if (clock - blasts.get(e.id) < 1.2) sources.push({ x: e.x, y: e.y, z: e.z, ag: e.who?.ag || null, k: 'blast', id: e.id }); }
     if (blasts.size && !events.any) blasts.clear();
   }
@@ -379,7 +379,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
         const a = dx * m[7] + dz * m[8], l = abs(dx * m[8] - dz * m[7]), d = hypot(dx, dz), r = near.get(ag), h = rnd(ag.slot | 0, ag.spawnN | 0, 4);
         if (s.k === 'crash') { if (l < 9 && a > -7 && a < 70) rec(ag).cap = min(rec(ag).cap, slowTo(s.ag?.edge === ag.edge ? PASS : 8, a - 10)); }
         else if (s.k === 'fire') {
-          if (a > hl + 2 && l < 7.5 && a < 70) { const q = rec(ag), gap = a - hl - CLEAR, past = clock - s.at > 20 + 12 * h; q.fire = past ? 1 : max(1, -gap); q.cap = min(q.cap, past ? 3 : gap > 0 ? slowTo(0, gap) : 0); }
+          if (a > hl + 2 && l < 7.5 && a < 70) { const q = rec(ag), gap = a - hl - CLEAR, past = clock - s.at > 20 + 12 * h; q.fire = past ? 1 : max(1, -gap); q.cap = min(q.cap, past ? slowTo(3, gap + 5) : gap > 0 ? slowTo(0, gap) : 0); }
           else if (l < 14 && abs(a) < 30) rec(ag).cap = min(rec(ag).cap, 8);
         } else if (!r || r.blast !== s.id) {
           if (d > 60) continue; const q = rec(ag); q.blast = s.id;
