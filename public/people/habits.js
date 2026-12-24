@@ -83,11 +83,20 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         if (sitting) {
           if (s?.place || cup) { /* busy */ } else if (s) keep('eat', 'eat', 'R'); else if (c.sph && c.st?.tableYaw == null && !c.snack && !(c.talkT > 0)) { const one = !(free.L && free.R); keep('screen', 'text', one ? 'R' : 'both', { arg: { one } }); }
           if (c.xl && !skirt && c.st?.tableYaw == null) keep('legs', 'cross_leg', null, { side: c.xl === 2 ? 'R' : 'L', arg: { free: !(free.L && free.R) } });
-        } else if (style === 'call') keep('screen', 'call', grip);
+        } else if (c.re?.hot || c.re?.pose) { /* street-reacts.js has the hands */ } else if (style === 'call') keep('screen', 'call', grip);
         else if (style === 'screen') keep('screen', 'text', grip, { arg: { one: true } });
         // sun and rain without an umbrella
         if (moving && !sitting && style !== 'call' && style !== 'screen') { if (c.wet) keep('sky', 'rain_shield', 'R'); else if (c.vis) keep('sky', 'visor', 'R'); }
 
+        // something happened in the street (npc/street-reacts.js): what the hands are holding they go on holding
+        const does = c.re?.pose; if (does && !sitting && !moving) {
+          const one = !(free.L && free.R), side = one ? pick() : 'R', arg = { one: one && !!side, none: one && !side };
+          if (does === 'duck') keep('react', 'cover_head', one ? side : 'both', { side: side || 'R', arg });
+          else if (does === 'squat') keep('react', 'by_fallen', 'both');
+          else if (does === 'puff') keep('react', 'lean_knees', 'both');
+          else if (does === 'film' && side) keep('react', 'photo', one ? side : 'both', { side, arg, seconds: Infinity });
+          else if (does === 'call' && side) keep('react', 'call', side);
+        }
         // short ones, once each time npc.js asks
         if (c.wv > 0 && !acts.playing('wave')) once('wave');
         const greet = c.grT > 0 && !!c.grW; if (greet && !bowed) once('bow', 0, { weight: +c.npc?.age < 13 ? .35 : .6 }); bowed = greet;
