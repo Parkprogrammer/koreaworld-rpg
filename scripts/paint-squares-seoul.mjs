@@ -5,6 +5,7 @@
  *   Satellite land cover read shaded or light paving as lawn, so the plaza of the Peace Gate and the one of Yeouido Park were meadows with trees.
  *   Lawn, wood, field and plain urban ground inside a square -> 6 paved square (the few asphalt ones too: worn asphalt is as light as stone from above).
  *   Only places at least two points (20 m) wide: a narrower strip would come out as a row of dots. Water, bare soil, school yards, campuses and car parks stay.
+ *   A point under a tree whose stone surround is part of a plaza model keeps its wood, or the surround would stand empty (tests/station-artium-plaza.mjs).
  *   Idempotent.
  * Usage: node scripts/paint-squares-seoul.mjs [--check], afterwards node scripts/build-playgrounds.mjs
  */
@@ -24,9 +25,8 @@ const inside = (x, z, rings) => {
   return c;
 };
 
-// [x0, z0, x1, z1] of a square whose paving is a model of its own with street trees in it (scripts/fit-artium-plaza.mjs):
-// painted ground would sow no trees and leave their tree pits empty.
-const KEEP = [[7370, 6300, 7430, 6380]];
+const TREES = [[7400, 6350]]; // COEX north plaza
+
 const want = new Uint8Array(nx * nz);
 for (const [, raw] of read('data/overture-squares.json').rows) {
   const rings = raw.map(r => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([(r[i] - O.lon) * O.kx, (O.lat - r[i + 1]) * O.kz]); return p; });
@@ -42,6 +42,7 @@ for (const [, raw] of read('data/overture-squares.json').rows) {
     if (hit[q] && hit[q + 1] && hit[q + w] && hit[q + w + 1]) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) want[(j0 + j + b) * nx + i0 + i + a] = 6;
   }
 }
+for (const [x, z] of TREES) want[Math.round((z - z0) / cell) * nx + Math.round((x - x0) / cell)] = 0;
 
 const OPEN = new Set([0, 1, 2, 11, 15, 32]), was = {};
 let changed = 0;
@@ -52,8 +53,6 @@ for (const key of tiles) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const gi = Math.round((tx * 1000 + (i - halo) * step - x0) / cell), gj = Math.round((tz * 1000 + (j - halo) * step - z0) / cell);
     if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue;
-    const px = x0 + gi * cell, pz = z0 + gj * cell;
-    if (KEEP.some(k => px >= k[0] && px <= k[2] && pz >= k[1] && pz <= k[3])) continue;
     const id = want[gj * nx + gi], old = b[at + j * n + i];
     if (!id || id === old || !OPEN.has(old)) continue;
     b[at + j * n + i] = id; dirty = true; was[old] = (was[old] || 0) + 1;

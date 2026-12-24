@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3061,
-  "layer2Assets": 2956,
+  "totalAssets": 3066,
+  "layer2Assets": 2961,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -32285,23 +32285,23 @@
     {
       "path": "models/heroes/sejong-presidential-archives.glb",
       "watermarkId": "models/heroes/sejong-presidential-archives.glb",
-      "sha256": "34a463f2f8bda04a0cf8700f16036b81e6da422962fe9f99e951eb972d4784c1",
-      "bytes": 158064,
+      "sha256": "d859964aa50bcf09f35325930f5a41d82013dc90cd7de82384f8414ab056a662",
+      "bytes": 127468,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 386,
-      "matchedBits": 375,
-      "matchRate": 0.971503,
-      "zScore": 18.5271,
-      "tris": 3182,
+      "geomBits": 414,
+      "matchedBits": 386,
+      "matchRate": 0.932367,
+      "zScore": 17.5947,
+      "tris": 2653,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.005,
+            0.005,
+            0.005
           ],
           "t": [
             0,
@@ -73075,17 +73075,17 @@
     {
       "path": "models/heroes/arc-place.glb",
       "watermarkId": "models/heroes/arc-place.glb",
-      "sha256": "155ee9945d8ca6d56ce48669fb2a19eb4cf75392407d416edf4780b11e3a3a89",
-      "bytes": 391592,
+      "sha256": "7a2a913d862cfffbae9d7e8e7cca4ea451baf4fc3de9a4aa789867556341a6dc",
+      "bytes": 411656,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1184,
-      "matchedBits": 1095,
-      "matchRate": 0.924831,
-      "zScore": 29.2363,
-      "tris": 10320,
+      "geomBits": 1185,
+      "matchedBits": 1056,
+      "matchRate": 0.891139,
+      "zScore": 26.929,
+      "tris": 10848,
       "quantTransforms": [
         {
           "s": [
@@ -73104,17 +73104,17 @@
     {
       "path": "models/heroes/posco-tower-yeoksam.glb",
       "watermarkId": "models/heroes/posco-tower-yeoksam.glb",
-      "sha256": "9bc9ae1019d00838cba12f2376379e461bea5e48f3fee817b500e2dcef0bd30d",
-      "bytes": 368124,
+      "sha256": "221f7233738b0ec2eebae6e94029bc835ecccc2566f6116ac222209899b00eef",
+      "bytes": 368580,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1107,
-      "matchedBits": 927,
-      "matchRate": 0.837398,
-      "zScore": 22.4516,
-      "tris": 8392,
+      "geomBits": 1108,
+      "matchedBits": 928,
+      "matchRate": 0.837545,
+      "zScore": 22.4715,
+      "tris": 8404,
       "quantTransforms": [
         {
           "s": [
@@ -74945,17 +74945,17 @@
     {
       "path": "models/heroes/o2-tower.glb",
       "watermarkId": "models/heroes/o2-tower.glb",
-      "sha256": "4f9080da025fd694b3fc0d67228c911e14d67f0ce5cb96d09241c4afe445983e",
-      "bytes": 410704,
+      "sha256": "5519036c67f87794fd528b31bcd82eb120f3881beb6714bb6e74c59bcf2dc291",
+      "bytes": 414472,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1226,
-      "matchedBits": 1136,
-      "matchRate": 0.926591,
-      "zScore": 29.8735,
-      "tris": 10707,
+      "geomBits": 1236,
+      "matchedBits": 1146,
+      "matchRate": 0.927184,
+      "zScore": 30.0369,
+      "tris": 10849,
       "quantTransforms": [
         {
           "s": [
@@ -74974,8 +74974,8 @@
     {
       "path": "models/heroes/one-centinel.glb",
       "watermarkId": "models/heroes/one-centinel.glb",
-      "sha256": "0ea01789ddb32c6362ba74d5d4452a3a40c672b19e28691a56ef045e678eb052",
-      "bytes": 432928,
+      "sha256": "0f47c2ab6a08beed0d6eaf68fdf271d5c0bc1b2206df56f60c334c54fecfde95",
+      "bytes": 433008,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -74984,7 +74984,7 @@
       "matchedBits": 1291,
       "matchRate": 0.929446,
       "zScore": 32.0103,
-      "tris": 10195,
+      "tris": 10197,
       "quantTransforms": [
         {
           "s": [
@@ -76040,6 +76040,93 @@
             0.61285400390625,
             13.129999160766602,
             -0.5492782592773438
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/civic-cheongju-central-post.glb",
+      "watermarkId": "models/heroes/civic-cheongju-central-post.glb",
+      "sha256": "1e1b1339e4a63a1b3781485f174d6bd582d5c94a5a490505b1196b95f873bf58",
+      "bytes": 162920,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 445,
+      "matchedBits": 402,
+      "matchRate": 0.903371,
+      "zScore": 17.0182,
+      "tris": 3356,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lib-cheongju-municipal.glb",
+      "watermarkId": "models/heroes/lib-cheongju-municipal.glb",
+      "sha256": "b22b33d88711e1fedae7e40f445949223d0c899b6758efeafe017cc30c25581d",
+      "bytes": 155132,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 436,
+      "matchedBits": 414,
+      "matchRate": 0.949541,
+      "zScore": 18.7734,
+      "tris": 3309,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/npark-gyeryongsan-donghaksa.glb",
+      "watermarkId": "models/heroes/npark-gyeryongsan-donghaksa.glb",
+      "sha256": "ef3d5c88f9ca07c5fa4858d71462d1e749c16bc9cd408de92f182970e6834294",
+      "bytes": 106512,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1964,
+      "matchedBits": 1945,
+      "matchRate": 0.990326,
+      "zScore": 43.4596,
+      "tris": 2218,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
