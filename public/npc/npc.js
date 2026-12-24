@@ -12,7 +12,7 @@ import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWe
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
-import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
+import { schedulePace, streetPace, tempWalk, wxWalk, SNOW_UMB } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
@@ -123,7 +123,7 @@ function Citizen() {
   this.outingRoute = undefined; this.plazaLook = undefined; this.rainBit = undefined; this.rainGreeting = undefined; this.rainHeard = undefined;
   this.rainUntil = undefined; this.restCue = undefined; this.rsS = undefined; this.snack = undefined; this.snackAt = undefined; this.spT = undefined;
   this.spX = undefined; this.spZ = undefined; this.stall = undefined; this.stallDone = undefined; this.strollUntil = undefined; this.txS = undefined;
-  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined;
+  this.meetTurn = undefined; this.walkBack = undefined; this.sight = undefined; this.buskLift = undefined;
 }
 export function createNpcManager(
   scene, camera, detectDistrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLowSpec, onToast,
@@ -2287,6 +2287,9 @@ export function createNpcManager(
     ambE.passing = !air && driving(); // 차로 지나가는 동안에는 가까운 사람을 줄이지 않는다
     ambE.pedestrianHit = pedestrianHit;
     ambE.low = low && !inNorth; // phones: a small far crowd in three body types (ambient-crowd AMB.lowN)
+    // falling snow: SNOW_UMB of the far crowd under umbrellas (the same share as the near tier, npc-places SNOW_UMB); on snow or ice
+    // everyone steps shorter at the same cadence (ambient-crowd snowK, the near tier's wxWalk speed)
+    { const wm = weather?.mode, sl = (weather?.snowCover ?? 0) >= 1, ic = !!weather?.icy; if (wKey !== NK[26]) ambE.umb = wm === 'snow' ? SNOW_UMB / 100 : 0; ambE.snowK = wm === 'snow' || sl || ic ? wxWalk(false, wm, ic, sl) : 1; }
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
@@ -3305,7 +3308,7 @@ export function createNpcManager(
       // 직전 스타일과 0.4초 동안 섞는다 (셰이더가 두 스타일 행을 읽어 섞음, 섞는 동안만 텍스처 읽기 두 배)
       if (a.wsB > 0) a.wsB = Math.max(0, a.wsB - dt * 2.5);
       // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
-      a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
+      a.wsK = strideOf(a.ws) * (wxm === 'snow' || icy || snowL ? wxW : 1); // 눈길, 빙판: 같은 발걸음 빠르기로 보폭이 짧아짐(느려진 속도 wxW만큼, 추정) a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
       a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
