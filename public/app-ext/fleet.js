@@ -185,7 +185,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     return best;
   }
   st.car.onHit = (imp, nx, nz, percent) => {
-    view.hit(imp); if (st.touchDrive && imp > 3) globalThis.navigator?.vibrate?.(min(140, imp * 9));
+    view.hit(imp); if (st.touchDrive && imp > 3) globalThis.navigator?.vibrate?.(min(140, imp * 9)); st.rumble?.(imp);
     const hp = st.car.hp ?? 100, other = st.car.struck; st.car.struck = null;
     const at0 = nx || nz ? st.car.hitAt : 0; st.car.hitAt = null;
     damage.hit(imp, nx, nz, percent);
@@ -405,7 +405,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   const ports = () => globalThis.__game?.portBoats;
   function sail(dt, keys, velVec) {
-    const c = st.car, a = axes(keys), t = st.touchDrive;
+    const c = st.car, a = axes(keys), t = st.padDrive || st.touchDrive; // 게임패드(pad/pad.js)와 터치 핸들은 같은 모양
     c.vid = BOAT_ID; c.ev = false; fuelSlot(c);
     const drive = t ? [t.gas ? t.throttle ?? 1 : t.brake ? -(t.brakePressure ?? 1) : a[0], t.steer || a[1], a[2]] : a;
     boats.solid(c, false);
@@ -480,7 +480,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (c.raceLock) c.kickX = c.kickZ = c.spin = 0;
     if (c.raceLock) { c.speed = c.drift = 0; c.boosting = false; velVec.set(0, 0, 0); root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0); return; }
     let [, side, sh, , acc, brk] = c.wrecked ? [0, 0, 0, 0, 0, 0] : axes(keys), steerIn = -side, hand = keys.has('Space');
-    const touch = !c.wrecked && st.touchDrive;
+    const touch = !c.wrecked && (st.padDrive || st.touchDrive); // 게임패드(pad/pad.js)와 터치 핸들은 같은 모양
     if (touch) {
       if (touch.steer) { side = touch.steer; steerIn = -side; }
       if (touch.gas) acc = touch.throttle ?? 1;
