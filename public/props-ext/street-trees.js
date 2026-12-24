@@ -170,11 +170,15 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   function woodShadow(mesh, count, high) {
     if (!THREE.MeshDepthMaterial) return;
     const m = new THREE.MeshDepthMaterial(), g = mesh.geometry;
+    // Only the trunk radius changes between species. Keep the same six-decimal
+    // offset as the old shader literal without linking a new program per height.
+    const radius = Number((THICKER / high).toFixed(6));
     m.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=normal*' + (THICKER / high).toFixed(6) + ';');
+      s.uniforms.uWoodRadius = { value: radius };
+      s.vertexShader = 'uniform float uWoodRadius;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=normal*uWoodRadius;');
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <alphatest_fragment>', '');
     };
-    m.customProgramCacheKey = () => 'street-tree-shadow' + high;
+    m.customProgramCacheKey = () => 'street-tree-shadow';
     mesh.customDepthMaterial = m;
     mesh.castShadow = true;
     let drawn = 0;

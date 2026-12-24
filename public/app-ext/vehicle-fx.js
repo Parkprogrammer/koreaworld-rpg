@@ -178,11 +178,13 @@ export function createVehicleFx(THREE, scene, src = movers()) {
       puff(P.x + cos(a) * d - bx * back, y + .15 + random() * .2, P.z + sin(a) * d - bz * back, vx, .3 + random() * .8, vz, { ...o, s0: o.s0 * .5, s1: o.s1 * .55, a: o.a * (.35 + .65 * k), life: o.life * .8, floor: y + .06 });
     }
   }
-  function thump(P, y, k, side) {
+  // wall: 벽에 부딪힘. nx, nz 는 벽이 보는 쪽이고 가루가 벽면을 따라 퍼진다
+  function thump(P, y, k, wall) {
     const o = downLook(kindAt(P, y)), n = (low ? 12 : 26) * (.4 + k) | 0;
     for (let i = 0; i < n; i++) {
-      const a = (i + random()) / n * 2 * PI, q = (2 + random() * 5) * (.4 + k), h = side ? P.y - y + .4 + random() : .15;
-      puff(P.x + cos(a) * .5, y + h, P.z + sin(a) * .5, cos(a) * q, .5 + random() * 2 * k, sin(a) * q, { ...o, s0: o.s0 * .6, s1: o.s1 * (.5 + .5 * k), a: min(.5, o.a * (1 + k)), floor: y + .06 });
+      const a = (i + random()) / n * 2 * PI, q = (2 + random() * 5) * (.4 + k), c = cos(a) * q, s = sin(a) * q;
+      if (wall) puff(P.x - wall.nx * .5 - wall.nz * c * .1, P.y + 1 + s * .1, P.z - wall.nz * .5 + wall.nx * c * .1, wall.nx * 1.4 - wall.nz * c * .7, s * .7, wall.nz * 1.4 + wall.nx * c * .7, { ...o, s0: o.s0 * .5, s1: o.s1 * (.35 + .4 * k), a: min(.5, o.a * (1 + k)), floor: y + .06 });
+      else puff(P.x + cos(a) * .5, y + .15, P.z + sin(a) * .5, c, .5 + random() * 2 * k, s, { ...o, s0: o.s0 * .6, s1: o.s1 * (.5 + .5 * k), a: min(.5, o.a * (1 + k)), floor: y + .06 });
     }
   }
   function tips(P, v, f, dt) {
