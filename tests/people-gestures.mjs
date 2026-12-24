@@ -37,6 +37,10 @@ for (const [i, p] of people.entries()) {
   assert.ok(dist(run('call'), head()) < .20 * size + .05, `the ${p.name} holds the phone away from the head`);
   assert.ok(dist(run('sip'), head()) < .30 * size + .06, `the ${p.name} does not drink`); assert.ok(run('wave')[1] > head()[1] - .12 * size, `the ${p.name} waves too low`);
   const r = run('wave', 'R'), l = run('wave', 'L'); assert.ok(r[0] < 0 && l[0] > 0 && Math.abs(r[1] - l[1]) < .08, `waving is not mirrored on the ${p.name}`);
+  // clapping: three to four claps a second, and the hands really meet; a yawn is covered from the breath in until the head sinks
+  const gap = []; for (let t = .8; t < 2.4; t += 1 / 60) gap.push(dist(run('clap', 'R', t), where(p, 'Middle2.L')));
+  const claps = gap.filter((g, i) => i && i < gap.length - 1 && g <= gap[i - 1] && g < gap[i + 1]).length; assert.ok(claps >= 5 && claps <= 6, `the ${p.name} claps ${claps} times in 1.6 s`); assert.ok(Math.min(...gap) < .10 * size + .02 && Math.max(...gap) > .13 * size, `the hands of the ${p.name} do not clap (${Math.min(...gap).toFixed(3)} to ${Math.max(...gap).toFixed(3)} m)`);
+  for (const t of [1.4, 2.4, 3.2]) assert.ok(dist(run('yawn', 'R', t), head()) < .22 * size + .05, `the ${p.name} yawns uncovered at ${t} s`);
   const low = run('pick_up', 'R', GESTURES.pick_up.seconds / 2); assert.ok(low[1] < .32 * size + .05, `the ${p.name} does not reach the floor (${low[1].toFixed(2)})`);
   const foot = () => where(p, 'Foot.L'); run('phone'); const f0 = foot(); run('talk_both'); assert.ok(dist(f0, foot()) < .02, 'feet slide while the hands talk');
 }
