@@ -455,9 +455,53 @@ export function normalizeWorldBrief(brief = {}) {
     hasShockKind(b.scheduleOverrides, 'heatwave') ||
     /폭염|무더위|heatwave/i.test(combinedNewsText),
   );
+  const rawCe = b.climateEnergy && typeof b.climateEnergy === 'object' && !Array.isArray(b.climateEnergy)
+    ? b.climateEnergy
+    : null;
+  let climateEnergy = null;
+  if (rawCe) {
+    const pm25Raw = safeNum(rawCe.pm25UgM3, safeNum(rawCe.seoulPm25UgM3, NaN));
+    const uhiRaw = safeNum(rawCe.uhiMeanAnomalyC, NaN);
+    const outModRaw = safeNum(rawCe.outdoorActivityModifier, NaN);
+    const outModPctRaw = safeNum(rawCe.outdoorModerationPct, NaN);
+    const peakGwRaw = safeNum(rawCe.peakLoadGw, NaN);
+    const resPctRaw = safeNum(rawCe.reserveMarginPct, NaN);
+    climateEnergy = {
+      ...(Number.isFinite(uhiRaw) ? { uhiMeanAnomalyC: Math.round(cl(uhiRaw, -2, 9) * 1000) / 1000 } : {}),
+      ...(Number.isFinite(pm25Raw) ? { pm25UgM3: Math.round(cl(pm25Raw, 0, 300) * 100) / 100 } : {}),
+      ...(typeof rawCe.pm25BandKo === 'string' ? { pm25BandKo: scrubText(rawCe.pm25BandKo, 16) } : {}),
+      ...(typeof rawCe.pm25BandEn === 'string' ? { pm25BandEn: scrubText(rawCe.pm25BandEn, 16) } : {}),
+      ...(Number.isFinite(outModRaw) ? { outdoorActivityModifier: Math.round(cl(outModRaw, 0.5, 1.0) * 10000) / 10000 } : {}),
+      ...(Number.isFinite(outModPctRaw) ? { outdoorModerationPct: Math.round(cl(outModPctRaw, 0, 50) * 100) / 100 } : {}),
+      airQualityAlertActive: Boolean(rawCe.airQualityAlertActive || (Number.isFinite(pm25Raw) && pm25Raw > 35)),
+      ...(Number.isFinite(peakGwRaw) ? { peakLoadGw: Math.round(cl(peakGwRaw, 10, 200) * 100) / 100 } : {}),
+      ...(Number.isFinite(resPctRaw) ? { reserveMarginPct: Math.round(cl(resPctRaw, -20, 100) * 100) / 100 } : {}),
+      ...(typeof rawCe.reserveStatus === 'string' ? { reserveStatus: scrubText(rawCe.reserveStatus, 16) } : {}),
+      warningActive: Boolean(rawCe.warningActive),
+      alertActive: Boolean(rawCe.alertActive),
+    };
+  }
+
+  const fineDust = Boolean(
+    weather.dust ||
+    climateEnergy?.airQualityAlertActive ||
+    (climateEnergy && Number.isFinite(climateEnergy.pm25UgM3) && climateEnergy.pm25UgM3 > 35) ||
+    safeStr(b.event) === 'fine_dust' ||
+    hasShockKind(b.shocks, 'fine_dust') ||
+    hasShockKind(b.activeShocks, 'fine_dust') ||
+    hasShockKind(b.scheduleOverrides, 'fine_dust') ||
+    /미세먼지.*나쁨|초미세먼지|비상저감조치|fine_dust|fine dust/i.test(combinedNewsText),
+  );
+  if (fineDust) {
+    weather.dust = true;
+    weather.severe = true;
+    if (weather.label === '맑음') weather.label = '미세먼지';
+  }
+
   const activeShocks = [];
   if (heatwave) activeShocks.push('heatwave');
   if (transitStrike) activeShocks.push('transit_strike');
+  if (fineDust) activeShocks.push('fine_dust');
   if (
     weather.rain ||
     weather.dust ||
@@ -468,7 +512,7 @@ export function normalizeWorldBrief(brief = {}) {
   ) {
     activeShocks.push('weather');
   }
-  for (const kind of ['inflation_shock', 'festival']) {
+  for (const kind of ['inflation_shock', 'festival', 'cold_wave']) {
     if (
       safeStr(b.event) === kind ||
       hasShockKind(b.shocks, kind) ||
@@ -491,6 +535,7 @@ export function normalizeWorldBrief(brief = {}) {
     seoulSat,
     nationSat,
     ...(activePolicies ? { activePolicies } : {}),
+    ...(climateEnergy ? { climateEnergy } : {}),
     transitStrike,
     heatwave,
     activeShocks,
@@ -813,7 +858,8 @@ export function estimateDailyContacts(mindsMap, opts = {}) {
   const wfhHomeMult = cl(1 + 0.12 * wfhDelta, 0.95, 1.15);
 
   const weather = parseWeather(wbRaw?.weather);
-  const weatherCommMult = weather.severe ? 0.84 : 1.0;
+  const outdoorMod = cl(safeNum(wbRaw?.climateEnergy?.outdoorActivityModifier, 1.0), 0.5, 1.0);
+  const weatherCommMult = (weather.severe ? 0.84 : 1.0) * outdoorMod;
   const weatherTransitMult = weather.severe ? 0.88 : 1.0;
 
   const hasStrikeInList = list => Array.isArray(list) && list.some(s => (

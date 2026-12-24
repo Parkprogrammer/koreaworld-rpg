@@ -243,6 +243,13 @@ function hasShockKind(wb, kind) {
   if (!wb || typeof wb !== 'object') return false;
   if (kind === 'heatwave' && (wb.heatwave || normalizeBriefWeather(wb).heat)) return true;
   if (kind === 'transit_strike' && (wb.transitStrike || wb.transit_strike)) return true;
+  if (kind === 'fine_dust') {
+    if (normalizeBriefWeather(wb).dust) return true;
+    const ce = isPlainObj(wb.climateEnergy) ? wb.climateEnergy : null;
+    if (ce && (ce.airQualityAlertActive || safeNum(ce.pm25UgM3, safeNum(ce.seoulPm25UgM3, 0)) > 35)) {
+      return true;
+    }
+  }
   if (Array.isArray(wb.activeShocks)) {
     for (const s of wb.activeShocks) {
       if (s === kind || (isPlainObj(s) && (s.kind === kind || s.event === kind))) return true;
@@ -261,6 +268,7 @@ function hasShockKind(wb, kind) {
   const text = `${wb.topNewsKo || ''} ${wb.topNewsEn || ''}`;
   if (kind === 'heatwave' && /폭염|무더위|heatwave/i.test(text)) return true;
   if (kind === 'transit_strike' && /대중교통.*파업|대중교통.*차질|transit_strike|transit disruption/i.test(text)) return true;
+  if (kind === 'fine_dust' && /미세먼지.*나쁨|초미세먼지|비상저감조치|fine_dust|fine dust/i.test(text)) return true;
   return false;
 }
 
@@ -835,13 +843,14 @@ export function evaluateDynamicReplanSync(mind, worldBrief = null, t = 0, opts =
   }
 
   // 3. Rain / dust weather triggers
-  if (weather.rain || (!weather.dust && hasShockKind(wb, 'weather'))) {
+  const dustActive = weather.dust || hasShockKind(wb, 'fine_dust');
+  if (weather.rain || (!dustActive && hasShockKind(wb, 'weather'))) {
     const key = `d${gameDay}:weather_rain`;
     const what = '우산 챙겨 실내로 일정 변경';
     if (!applyTrigger(key, 'weather_rain', { at: 19, len: 1, what, matchRe: FREE_SLOT_RE, actFilter: null })) {
       applyTrigger(key, 'weather_rain', { at: 14, len: 1, what, matchRe: FREE_SLOT_RE, actFilter: null });
     }
-  } else if (weather.dust) {
+  } else if (dustActive) {
     const key = `d${gameDay}:weather_dust`;
     const what = '미세먼지 피해 실내 휴식';
     if (!applyTrigger(key, 'weather_dust', { at: 19, len: 1, what, matchRe: FREE_SLOT_RE, actFilter: null })) {
@@ -937,13 +946,14 @@ export function selectCognitiveFocusSync(mind, worldBrief = null, t = 0, retriev
   let thought = `${actionIntent}에 집중해야겠다`;
   let speechCue = `오늘은 ${actionIntent} 쪽으로 일정을 잡았어요.`;
 
+  const dustFocus = weather.dust || hasShockKind(wb, 'fine_dust');
   const activeShock =
     wb.heatwave ||
     weather.heat ||
     hasShockKind(wb, 'heatwave') ||
     hasShockKind(wb, 'transit_strike') ||
     weather.rain ||
-    weather.dust;
+    dustFocus;
 
   if (activeShock && (recentReason === 'heatwave' || wb.heatwave || weather.heat || hasShockKind(wb, 'heatwave'))) {
     focusModule = 'shock_replan';
@@ -959,7 +969,7 @@ export function selectCognitiveFocusSync(mind, worldBrief = null, t = 0, retriev
     actionIntent = '대중교통 차질 대비 대체 이동 경로 확인';
     thought = '교통 차질이 있으니 대체 노선을 미리 확인해 두자';
     speechCue = '교통편이 평소와 달라서 일찍 움직이려 해요.';
-  } else if (activeShock && (weather.rain || weather.dust)) {
+  } else if (activeShock && (weather.rain || dustFocus)) {
     focusModule = 'shock_replan';
     actionIntent = weather.rain ? '우산 챙겨 실내 중심으로 이동' : '마스크 챙기고 실내 일정 유지';
     thought = weather.rain
