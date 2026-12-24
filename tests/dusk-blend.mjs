@@ -2,8 +2,8 @@
 // The sunset preset takes over 1.2 hours before sunset with the sun still 10 to 14 degrees up. Until 2026-12-24 its
 // light, haze, sky and lit windows replaced the day's at that moment: sunlit walls lost a third, the haze went from
 // pale blue to pink and half of all windows lit up, at 16:05 on a December afternoon in Seoul. Now the preset starts
-// out as the day and turns into itself while the real sun goes down from 10 to 4 degrees, and windows follow from 6
-// degrees to the horizon.
+// out as the day and turns into itself while the real sun goes down from 10 to 4 degrees, windows follow from 6
+// degrees to the horizon, and street lamps wait until a quarter of an hour after sunset.
 // Run: node tests/dusk-blend.mjs
 import { readFileSync } from 'node:fs';
 import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLight } from 'three';
@@ -12,6 +12,8 @@ import { SkyProbe } from '../src/sky-probe.js';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
 import { sunTimes, sunPhase } from '../public/lib/sun-times.js';
 import { sunPosition } from '../src/sun-pos.js';
+import { lampLevel } from '../public/app-ext/street-glow.js';
+import { glowStep } from '../src/props/prop-kit.js';
 
 const rd = f => readFileSync(f, 'utf8');
 const presets = JSON.parse(rd('public/data/world-static.json')).todPresets;
@@ -81,7 +83,16 @@ try {
     hour = 15; env.syncTime('sunset'); const hand = read(); hour = 11; env.syncTime('sunset'); const early = read();
     ok(alt(15) > 15 && hand.turb === .58 && hand.windows === .48 && early.turb === .58 && early.windows === .48 && tod.eve === undefined, 'the sunset preset picked by hand at 15:00 or 11:00 is the whole preset'); }
 
-  // 6. The same weight reaches the sky shader, the sky in the glass and the floodlit landmarks.
+  // 6. Street lamps: off while the sun is up, on a quarter of an hour after sunset, off again before sunrise.
+  { const { set, rise } = sunTimes(LL[0], LL[1], base + 12 * 36e5), L = h => lampLevel('sunset', h, set, rise), M = h => lampLevel('morning', h, set, rise);
+    ok(L(set - 1.19) === 0 && L(set) === 0 && L(set + .2) === 0 && L(set + .25) > .4 && L(set + .25) < .6 && L(set + .3001) === 1 && L(set + .7) === 1, `lamps off until 12 minutes after sunset, half at 15 (${L(set + .25).toFixed(2)}), full at 18; they glowed from 72 minutes before`);
+    ok(M(rise - .5) === 1 && M(rise - .3001) === 1 && M(rise - .2) < 1e-9 && M(rise + .5) === 0 && lampLevel('night', 22, set, rise) === 1 && lampLevel('noon', 12, set, rise) === 0 && lampLevel('sunset', 12, set, rise) === .6, 'lamps burn until 18 minutes before sunrise and are off at 12; night, day and a sunset picked by hand as before');
+    // Park, pavement and bike dock lamps wait for the street lamps in the evening preset.
+    const g = globalThis.__game; g.env = { dark: 0 }; g.streetlights = { glow: 0 };
+    const off = glowStep({ value: 0 }, 'sunset', 30); g.streetlights.glow = 1; const on = glowStep({ value: 0 }, 'sunset', 30); delete g.streetlights; const alone = glowStep({ value: 0 }, 'sunset', 30); g.env.dark = .8; const dusk = glowStep({ value: 0 }, 'sunset', 30); g.env.dark = 0;
+    ok(off === 0 && on === 1 && alone === .6 && dusk === .8 && glowStep({ value: 0 }, 'night', 30) === 1 && glowStep({ value: 1 }, 'noon', 30) === 0, 'small lamps follow the street lamps in the evening preset'); }
+
+  // 7. The same weight reaches the sky shader, the sky in the glass and the floodlit landmarks.
   ok(/smoothstep\(\.08,\.26,uHa\)/.test(rd('data/shaders/streamer-shaders/skyFrag.glsl')) && !/step\(\.15,uHa\)/.test(rd('data/shaders/streamer-shaders/skyFrag.glsl').replace(/smoothstep/g, '')), 'the horizon colour of the sky turns with the haze amount, it does not flip at .15');
   ok(/const e = tod === skyTod \? skyEve : 1/.test(rd('src/streamer.js')) && /if \(e < 1\) out\.lerp\(_skyG\.setHex\(0x7bb2e2\), 1 - e\)/.test(rd('src/streamer.js')) && /skyEve = p\?\.eve \?\? 1/.test(rd('src/streamer.js')), 'glass mirrors the day sky until the evening has come');
   ok(/lastTodId === 'sunset' \? day \+ \(sunset - day\) \* eve : day/.test(rd('src/landmarks/index.js')) && /eve = preset\.lit \?\? 1/.test(rd('src/landmarks/index.js')), 'landmark floodlight comes up with the windows');
