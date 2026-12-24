@@ -25,4 +25,9 @@ for (let i = 0; i < geo.index.count; i += 3) {
   const h = A.y - ground(A.x, A.z); assert.ok(h > -.4 && h < 1.9, 'height ' + h);
 }
 assert.equal(bad, 0, bad + ' faces look inward');
+// a drawn road that ends 3.3 m from the middle, 12 cm above the ground beside it: the channel moves in and stays whole
+const off = (x, z) => Math.min(...[TAEJO, EUNHAENG].flatMap(l => l.slice(1).map((b, i) => { const [ax, az] = l[i], dx = b[0] - ax, dz = b[1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); })));
+Object.assign(globalThis.__game.streamer.collider, { roadAt: (x, z) => ground(x, z) + (off(x, z) < 3.3 ? .12 : 0) });
+const N2 = createJeonju({ THREE }, new THREE.Scene()), j2 = N2.build(); do r = j2.next(); while (!r.done); N2.dispose();
+assert.ok(r.value.stats.channel > 350, 'channel on a narrow road ' + r.value.stats.channel);
 console.log('PASS jeonju streets');

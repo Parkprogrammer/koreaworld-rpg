@@ -14,7 +14,7 @@ import { rows } from './sharosu-gil.js';
 export const TAEJO = [[15055.7, 194468.4], [15108.6, 194450.8], [15171.6, 194430.1], [15273.6, 194396.7], [15336.4, 194376.3], [15404.9, 194355.7], [15482.3, 194331.1], [15533.3, 194315.2], [15590.6, 194295.6]];
 export const EUNHAENG = [[15355.2, 194040.2], [15370.6, 194132.1], [15388, 194243.7], [15394.1, 194285.4], [15404.9, 194355.7], [15413.5, 194432.3], [15418.7, 194482], [15428.3, 194556.6], [15436.9, 194624.1], [15443.4, 194676.9]];
 export const TILES = [[30, 388], [31, 388], [30, 389], [31, 389]], MID = [15380, 194375], SHOW = 520;
-const STEP = 3, COLS = 6, LIFT = .015, NOL = [0, 0, 0, 0], LIM = [4.6, 3.9], CH = 3.05; // half widths, and how far the channel is from the middle
+const STEP = 3, COLS = 6, LIFT = .015, NOL = [0, 0, 0, 0], LIM = [4.6, 3.9], FARTHEST = 3.05; // half widths, and how far the channel is from the middle where the road is wide enough
 export const dry = month => month === 12 || month < 3;
 
 const GRANITE = lin(0xb3afa6), GRANITE2 = lin(0x98958d), WOOD = lin(0x7a5638), IRON = lin(0x33302c), LEAF = lin(0x3f5a31), LEAF2 = lin(0x51693a), SOIL = lin(0x43352a);
@@ -149,8 +149,9 @@ if(sK<.5){float side=exp(-(vS.y+vG.y)*.45)+exp(-(vG.z-vS.y)*.45);
       yield;
       // the channel on the west side of Eunhaeng-ro: two granite kerbs 12 cm high with the water between them, open where a lane comes in
       if (li) {
-        const F = shaper(o, 0, 0, 0, 0), ok = [];
-        for (const [i, r] of R.entries()) { const x = r[0] - r[3] * CH, z = r[1] + r[2] * CH; ok.push(Rr[i] > CH + .5 && D[i * w + 5] > .8 && !mouth(r, 1, CH) && !coll.hits?.({ x, z }, .3)); yield; }
+        // one straight line, inside the edge of the drawn road for nine rows in ten
+        const CH = Math.max(2.1, Math.min(FARTHEST, [...Rr].sort((a, b) => a - b)[Math.floor(n * .1)] - .45)), F = shaper(o, 0, 0, 0, 0), ok = [];
+        for (const [i, r] of R.entries()) { const x = r[0] - r[3] * CH, z = r[1] + r[2] * CH; ok.push(Rr[i] > CH + .42 && D[i * w + 5] > .8 && !mouth(r, 1, CH) && !coll.hits?.({ x, z }, .3)); yield; }
         const at = (i, d) => { const [x, z, ux, uz] = R[i], px = x - uz * d, pz = z + ux * d; return [px, pz]; };
         for (let i = 0; i + 1 < n; i++) {
           if (!ok[i] || !ok[i + 1]) continue;
