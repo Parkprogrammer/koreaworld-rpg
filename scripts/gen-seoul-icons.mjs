@@ -9,7 +9,8 @@ import { bareWalls, hideParcels, installSlab, pruneSigns, setUse } from './lib/s
 
 const ids=['council-hall','cheondogyo-temple','jangchung-arena','yoido-gospel-church','jeoldusan','photography-museum','robot-museum',
   'kukkiwon','oil-tank-park','ahn-memorial','palgakdang','kkummaru','hangeul-museum','arko-art-center','arko-theater','national-library','aviation-museum','salvation-army-hall','kimkoo-museum',
-  'baekje-museum','soma-museum','blue-square','assembly-library','gyeonggyojang','baejae-hall','buk-seoul-museum','sewoon-plaza','nam-seoul-museum'];
+  'baekje-museum','soma-museum','blue-square','assembly-library','gyeonggyojang','baejae-hall','buk-seoul-museum','sewoon-plaza','nam-seoul-museum',
+  'constitutional-court','gugak-center','dilkusha','jungmyeongjeon','daehan-hospital'];
 const only=process.argv.find(a=>a.startsWith('--only='))?.slice(7).split(',');
 const walls=[];
 for(const id of ids.filter(id=>!only||only.includes(id))) {

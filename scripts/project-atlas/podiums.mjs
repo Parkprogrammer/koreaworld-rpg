@@ -1,6 +1,19 @@
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 export const podiums={
+ 'lescape-hotel':{chunk:'0_1',x:130,z:753,parts:[[366,143.4,754,101,6.546,-1.49]]},
+ 'jamsil-sofitel':{chunk:'22_11',x:11314,z:5838,parts:[[86,11314.3,5811.8,130,5.2,-4.94]]},
+ 'kt-songpa-tower':{chunk:'22_11',x:11354,z:5818,parts:[[88,11384.2,5831.9,130,12.695,-2.741]]},
+ 'state-tower-namsan':{chunk:'0_1',x:430,z:700,parts:[[325,411.8,684,107,9.613,-0.922]]},
+ 'hana-securities-yeouido':{chunk:'-10_9',x:-4955,z:4862,parts:[[39,-4944.8,4827,110.6,6.088,-3.748]]},
+ 'four-seasons-seoul':{chunk:'-1_-1',x:-231,z:-462,parts:[[176,-206.1,-447.7,101,10.749,-1.911]]},
+ 'gangnam-landmark-tower':{chunk:'9_16',x:4742,z:8417,parts:[[235,4768.2,8425,112.1,6.251,-2.374]]},
+ 'gangnam-kb-life-tower':{chunk:'9_16',x:4771,z:8487,parts:[[236,4803.8,8459.5,99.4,6.48,-1.524]]},
+ 'jonggak-sc-bank':{chunk:'0_-2',x:389,z:-506,parts:[[388,419.8,-527.8,98.7,6.294,-2.604]]},
+ 'seosomun-ena-center':{chunk:'-1_0',x:-288,z:397,parts:[[187,-312.8,401.1,95.1,10.467,-1.845]]},
+ 'lina-tower':{chunk:'0_-2',x:174,z:-618,parts:[[163,173.5,-641,104,8.916,-1.416]]},
+ 'taepyeongno-building':{chunk:'-1_0',x:-180,z:400,parts:[[173,-171.1,416.3,107.7,8.75,-1.679]]},
+ 'samil-building':{chunk:'1_-1',x:806,z:-244,parts:[[32,827.6,-246,110.8,5.688,-3.19]]},
  'jamsil-sds-west':{chunk:'21_11',x:10807,z:5573,parts:[[6,10771,5565.5,129.7,6.505,-1.016]]},
  'jamsil-sds-east':{chunk:'21_11',x:10887,z:5548,parts:[[29,10891.8,5509,105,6.524,0.254]]},
  'jamsil-tower-730':{chunk:'21_11',x:10679,z:5625,parts:[[24,10713.5,5653.3,120,6.497,-1.49]]},
@@ -127,7 +140,6 @@ export const podiums={
  'hanjin-main':{chunk:'0_0',x:305.85556,z:375.65555,parts:[[28,311.4,407.3,80.5,80.108,-2.03444]]},
  // Street buildings close the roofs and ground floors behind these facades.
  'youngpoong-jonggak':{chunk:'0_-1',x:368.56667,z:-353.6,parts:[[60,391.5,-365.2,88]]},
- 'hana-bank-hq':{chunk:'0_0',x:348.1,z:9.48462,parts:[[189,321.1,-13.6,110]]},
  // Use the street worker's roof and foundation relative to the local DEM origin.
  'myeongdong-noon-square':{chunk:'0_0',x:446.63333,z:340.17777,parts:[[141,390.3,359.8,29.6,28.23667,-5.39511]]},
  'myeongdong-screen':{chunk:'0_0',x:375.78572,z:381.14286,parts:[[149,373.2,390.8,24.5]]},

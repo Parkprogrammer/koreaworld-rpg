@@ -553,6 +553,8 @@ export function createTowerFins({ THREE }, scene) {
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
+  // Glass walls of a tile "x,z", for the names on the glass in floor-signs.js
+  stats.of = k => { const t = game()?.streamer?.relief?.tiles.get(k); return read.get(t?.waiting && t.back ? t.back : t) || null; };
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
   return { tick, faces: read, dispose() { dead = true; cancelAnimationFrame?.(raf); shine(); set.dispose(); } };
