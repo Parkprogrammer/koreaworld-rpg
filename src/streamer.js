@@ -1300,6 +1300,22 @@ export class ChunkCollider {
     }
     return best;
   }
+  // Metres from the kerb or open edge of the paving, as the paving shader counts them (guide strip at 2.35), on the top pavement here.
+  walkEdge(x, z) {
+    let best = -Infinity, edge = null;
+    for (const cell of this._rc(x, z)) {
+      const { p, s, uv } = cell, runs = cell.walk ??= this._walkRuns(cell), B = cellBounds(cell);
+      if (uv) for (let j = 0; j < runs.length; j += 3) if (runs[j + 2] === 1) for (let i = runs[j], q = i / 3 * 4; i < runs[j + 1]; i += 3, q += 4) {
+        if (x < B[q] || x > B[q + 1] || z < B[q + 2] || z > B[q + 3]) continue;
+        const a = s[i], b = s[i + 1], c = s[i + 2], y = triHitY(p, a, b, c, x, z);
+        if (!(y > best)) continue;
+        const ex = p[b] - p[a], ez = p[b + 2] - p[a + 2], fx = p[c] - p[a], fz = p[c + 2] - p[a + 2], dx = x - p[a], dz = z - p[a + 2], D = ex * fz - ez * fx;
+        const E = k => uv[k / 3 * 2], u = (dx * fz - dz * fx) / D, v = (dz * ex - dx * ez) / D;
+        best = y; edge = E(a) * (1 - u - v) + E(b) * u + E(c) * v;
+      }
+    }
+    return edge;
+  }
   // 보도 2, 차도 1, 없음 0: sidewalkAt(x, z) + roadAt(x, z)를 칸 한 번 훑기로 (br이면 한강 교량 상판도 차도)
   // Prefer surfaces at the car's road height. Preserve the old answer
   // where no surface agrees, including uncertain shoulder elevations.
