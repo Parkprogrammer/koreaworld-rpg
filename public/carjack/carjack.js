@@ -138,22 +138,23 @@ export function createCarjack(g) {
       if (carId === C.id && !C.wrecked && imp > 7) CA.setHp(ME, max(5, CA.hp(ME) - 100 * (imp / 17) ** 2));
       carHp = now; carId = C.id;
     } else carId = null;
-    for (const b of CA.blasts) if (b.n > blastN) { blastN = b.n; if (st.mode === 'walk' && !me) { const h = CA.blastHarm(b, P); if (h > 0 && !knock && !fling && !jack && !exitA) { const d = hypot(P.x - b.x, P.z - b.z) || 1; knockDown((P.x - b.x) / d, (P.z - b.z) / d, min(6, h / 12), 1.5); } CA.hurt(ME, h); } }
+    for (const b of CA.blasts) if (b.n > blastN) { blastN = b.n; if (st.mode === 'walk' && !me && !st.stay) { const h = CA.blastHarm(b, P); if (h > 0 && !knock && !fling && !jack && !exitA) { const d = hypot(P.x - b.x, P.z - b.z) || 1; knockDown((P.x - b.x) / d, (P.z - b.z) / d, min(6, h / 12), 1.5); } CA.hurt(ME, h); } }
     if (me && (st.mode !== 'walk' || hypot(P.x - meX, P.z - meZ) > 25)) { me = null; CA.drop(ME); CA.setHp(ME, CA.ALONE); }
     meX = P.x; meZ = P.z;
     if (!me && CA.hp(ME) <= 0 && st.mode === 'walk' && !fling && !jack && !exitA && !st.bike && (!st.seat || st.seat === knockCtl)) {
       if (!knock) knock = { vx: 0, vz: 0, vy: 0, spin: 2, roll: 1, t: 0, land: 0, ang: 0, yaw: st.yaw, hurt: true };
       st.seat = knockCtl;
       me = CA.collapse({ who: 'player', key: ME, feet: true, pos: () => ({ x: P.x, y: P.y, z: P.z, yaw: knock?.yaw ?? st.yaw }),
-        onUp: () => { me = null; toast(CA.hp(ME) > CA.ALONE ? T.healed : T.helped); if (knock) { knock.hurt = false; knock.land = knock.t - 2.2; } }, onAway: () => { me = null; } });
+        onUp: () => { me = null; toast(CA.hp(ME) > CA.ALONE ? T.healed : T.helped); if (knock) { knock.hurt = false; knock.land = knock.t - 2.2; } }, onAway: () => { me = knock = null; if (st.seat === knockCtl) st.seat = null; g.getPerson()?.rotation.set(0, st.yaw, 0); } }); // 구급차가 태우고 떠난다: 이어서 life/carried.js가 몸을 맡는다
     }
   }
   function knockCtl(dt) {
     const k = knock, person = g.getPerson();
     if (!k || st.mode !== 'walk' || jack || exitA) { if (k) { knock = null; person?.rotation.set(0, st.yaw, 0); } if (st.seat === knockCtl) st.seat = null; return false; }
     k.t += dt;
-    const bed = me?.bed && feetOf(me.bed); // 들것에 실려 있다
-    if (bed) { P.set(bed.x, bed.y, bed.z); k.yaw = bed.yaw; k.vx = k.vz = k.vy = 0; k.land ||= k.t; k.ang = -PI / 2; }
+    const flat = !!me?.bed && !!G().avatar?.realistic, bed = me?.bed && (flat ? me.bed : feetOf(me.bed)); // 들것에 실려 있다. 실제 비율 몸은 허리를 축으로 스스로 눕는다
+    if (!bed && k.bed) { const p = feetOf(k.bed); k.bed = null; P.x = p.x; P.z = p.z; k.ang = -PI / 2; }
+    if (bed) { P.set(bed.x, bed.y, bed.z); k.yaw = bed.yaw; k.vx = k.vz = k.vy = 0; k.land ||= k.t; k.ang = flat ? 0 : -PI / 2; k.bed = flat ? { ...me.bed } : null; }
     else if (!k.land) {
       P.x += k.vx * dt; P.z += k.vz * dt; k.vy -= 9.8 * dt; P.y += k.vy * dt;
       g.coll?.push?.(P, 0.35, P.y + 0.5);
@@ -176,7 +177,7 @@ export function createCarjack(g) {
     return true;
   }
   Object.defineProperty(knockCtl, 'doing', { get() {
-    const k = knock; if (!k) return null; if (!k.land) return { do: 'thrown', still: true, off: true };
+    const k = knock; if (!k) return null; if (k.bed) return { do: 'on_stretcher', still: true, lie: true }; if (!k.land) return { do: 'thrown', still: true, off: true };
     const up = me ? 0 : clamp((k.t - k.land - (k.hurt ? 6 : 2.2)) / .7, 0, 1); return up ? { do: 'duck', arg: { k: 1 - up }, still: true } : { do: 'sprawl', arg: { hurt: k.hurt }, still: true, lie: true };
   } });
   // ---- 1b. 걸어가는 플레이어를 못 보고 오는 차: 60 m 안에 처음 들어올 때 한 번 정한다. 그런 차는 플레이어 앞에서 서지 않는다
