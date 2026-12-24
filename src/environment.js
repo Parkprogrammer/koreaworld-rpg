@@ -1,5 +1,6 @@
 // S-Map 환경 컨트롤러: 시간대, 건물 투명화, 화질, F3 Zero-GC 성능 계측
 import * as THREE from './three-ns.js';
+import { registerCutaway } from './zero-hitch.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
@@ -97,6 +98,9 @@ export function skyLock(presets, current, apply, offline) {
 }
 
 export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial, landmarks = null, onToast, here = null }) {
+  const surfaces = streamer?.mats;
+  registerCutaway([surfaces?.wall, surfaces?.glass, surfaces?.shop]);
+  registerCutaway([streamer?.hlod?.mat], .25);
   let qTok = 0, todIndex = 0, cutaway = false, quality = 'high', envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 }, airK = { value: 0 }, airC = { value: scene.fog?.color }; // colour of rain, snow or fog air, and the layer height over its length
   const su = sky.material.uniforms;
@@ -399,7 +403,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const q = quality = QO.includes(level) ? level : 'high';
     if (B && !disposed && (previous === 'cinematic') !== (q === 'cinematic') && balanced(curP)) applyLighting(ocv, dsv);
     const [, cap, sm] = QUALITY[q];
-    dpr.set(Math.min(window.devicePixelRatio || 1, cap), automatic);
+    dpr.set(Math.min(window.devicePixelRatio || 1, globalThis.__koopLite?.cap?.() || cap), automatic);
     // 그림자를 켜고 끄면 모든 재질의 셰이더가 바뀐다. 바뀐 셰이더를 먼저 비동기로 컴파일한 뒤 적용해 한 프레임에 수십 개를 컴파일하는 멈춤을 막는다.
     renderer.shadowMap.never = q === 'low'; // src/zero-hitch.js warms one shadow variant only
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {

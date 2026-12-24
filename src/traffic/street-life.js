@@ -79,8 +79,8 @@ export const wanted = {
 // ---- 경적 (WebAudio 합성, 파일 없음) ----
 let ctx = null;
 // 경적이 울린 자리와 시각(ms): 거리 시민이 그쪽으로 고개를 돌린다 (public/npc/npc.js). 소리가 꺼져 있어도 남긴다
-export function honk(dist = 20, x, z) {
-  if (Number.isFinite(x)) globalThis.__koopHonk = { x, z, t: performance.now() };
+export function honk(dist = 20, x, z, style) {
+  if (Number.isFinite(x)) { globalThis.__koopHonk = { x, z, t: performance.now() }; if (globalThis.__koopHorn?.(x, z, style && { style })) return; } // 차종별 경적(public/sfx/street-reacts.js)
   const vol = 0.12 * (1 - dist / 110), AC = typeof window !== 'undefined' && window.AudioContext;
   if (vol < 0.01 || !AC) return;
   if (globalThis.__koopSfx?.cue?.('horn', vol / 0.12 * .6, undefined, undefined, { own: true })) return; // 녹음 경적(public/sfx), 없으면 아래 합성음
@@ -91,5 +91,5 @@ export function honk(dist = 20, x, z) {
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.45);
   } catch { /* 오디오 불가 */ }
 }
-// 사이렌 소리는 public/sfx 가 출동 중인 차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 것으로 낸다(2026-12-11에 뺐다가 다시 넣음). 이 호출은 아무것도 하지 않는다.
+// 사이렌 소리는 public/sfx 가 출동 중인 차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 것으로 낸다(지금은 꺼 둠: sfx.js 의 SIRENS). 이 호출은 아무것도 하지 않는다.
 export function siren() {}

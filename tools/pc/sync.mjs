@@ -36,7 +36,7 @@ const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
 const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc/impact.mjs','tools/pc/coverage.mjs','tools/pc/storage-index.mjs','tools/pc/asset-index.mjs',...[
   'check','check-art','visit-art','check-services','check-tour','metro-trip','work-trip','purchase','test-weather','test-closure',
   'faces','test-faces','nearby','test-nearby',
-  'transport','test-transport','test-cyclists',
+  'transport','test-transport','test-cyclists','rider','riders','rider-worker',
   'street','street-source','stop-letters','test-stops','check-street',
   'activities','activity-source','activity-kit','test-activities','test-district-paint',
   'skate-bindings','skate-face','skate-kit','skate-wardrobe','skate-worker','test-skate-kit',
