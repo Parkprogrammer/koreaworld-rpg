@@ -32,6 +32,7 @@ async function start() {
   const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   const land = new T.MeshStandardNodeMaterial({ roughness: 1 });
   land.colorNode = vec3(.3, .45, .25).mul(attribute('tint', 'float')).mul(sin(positionWorld.x.mul(.4)).mul(.2).add(.8));
+  land.userData.ro = 1; // as in src/streamer.js
   const road = new T.MeshBasicNodeMaterial({ side: T.DoubleSide }); road.colorNode = vec3(.2).add(normalWorld.y.mul(.1));
 
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -110,7 +111,37 @@ async function start() {
       return sum / drawn;
     } finally { for (const [m, a] of was) m.material = a; scene.background = background; renderer.asyncPipelines.on = true; pool.options.cover = true; }
   }
-  return { compare, layers, given, errors, pool, add, tiles, whole, pipelines: renderer.asyncPipelines,
+  // Pixels of the city that are coloured although a car stands in front of them, with the world's origin behind the camera
+  // and ahead of it. Then the pixels of a plate that lies in the plane of the road, pulled forward like a manhole cover.
+  async function front(order) {
+    const add = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false }), car = add.clone(), group = new T.Group(), out = { cars: 0, hidden: [], plates: [] };
+    add.colorNode = vec3(1 / 32, 0, 0); car.colorNode = vec3(0, 1, 0);
+    const plate = new T.MeshBasicNodeMaterial({ toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); plate.colorNode = vec3(1, 0, 1);
+    const pages = cityRoot.children.filter(m => /^clusters/.test(m.name)), was = pages.map(m => [m, m.material, m.renderOrder]), { background } = scene, offset = road.polygonOffset;
+    scene.background = null; renderer.setClearColor(0, 1); renderer.asyncPipelines.on = false; pool.options.cover = false; scene.add(group);
+    if (order !== undefined) for (const m of pages) if (m.renderOrder < 1) m.renderOrder = order;
+    const count = async test => { for (let i = 0; i < 3; i++) await shoot(plain); const p = await shoot(plain); let n = 0; for (let i = 0; i < p.length; i += 4) if (test(p[i], p[i + 1], p[i + 2])) n++; return n; };
+    try {
+      for (const m of pages) m.material = add;
+      for (const way of [-1, 1]) {
+        const x = -150, z = -60; group.clear(); place([x, z, 1.7, way < 0 ? 0 : Math.PI]);
+        for (let i = 0; i < 6; i++) { const b = new T.Mesh(new T.BoxGeometry(1.8, 1.6, 4), car), at = z + way * (6 + i * 7); b.position.set(x + (i % 2 ? 1.6 : -1.6), height(x, at) + .8, at); group.add(b); }
+        out.hidden.push(await count((r, g) => g > 128 && r > 0)); out.cars += await count((r, g) => g > 128);
+      }
+      for (const [m, a] of was) m.material = a;
+      Object.assign(road, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, needsUpdate: true });
+      for (const [x, z] of [[50, 46], [-500, 146]]) { // near the origin and far from it, the same quad as in add()
+        const y = height(x, z) + .4, shape = new T.BufferGeometry(); group.clear(); place([x + 3, z + 2, 9, 0, -1.5]);
+        shape.setAttribute('position', new T.Float32BufferAttribute([x, y, z + 5, x + 6.25, y, z + 5, x + 6.25, y, z - 2, x, y, z - 2], 3)); shape.setIndex([0, 1, 2, 0, 2, 3]);
+        group.add(new T.Mesh(shape, plate)); out.plates.push(await count((r, g, b) => r > 240 && g < 20 && b > 240));
+      }
+      return out;
+    } finally {
+      for (const [m, a, o] of was) { m.material = a; m.renderOrder = o; }
+      road.polygonOffset = offset; road.needsUpdate = true; scene.remove(group); scene.background = background; renderer.asyncPipelines.on = true; pool.options.cover = true;
+    }
+  }
+  return { compare, layers, front, given, errors, pool, add, tiles, whole, pipelines: renderer.asyncPipelines,
     remove(tx, tz) { for (const h of tiles.get(tx + ',' + tz) || []) pool.free(h); tiles.delete(tx + ',' + tz); },
     toggle(tx, tz, on) { for (const h of tiles.get(tx + ',' + tz)) h.vis.visible = on; } };
 }
@@ -170,6 +201,12 @@ try {
     const [bare, covered] = await page.evaluate(async () => { const p = [100, 100, 95, .8, -.5]; return [await city.layers(p, false), await city.layers(p, true)]; });
     console.log(`a pixel of the city is coloured ${bare.toFixed(2)} times, ${covered.toFixed(2)} times behind the depth of the walls`);
     assert.ok(covered < 1 + (bare - 1) * .5, 'walls behind walls are still coloured');
+    // Cars hide the city, whichever way the camera looks, and what lies on the road stays on top of it.
+    const [now, first, last] = await page.evaluate(async () => [await city.front(), await city.front(-1), await city.front(0)]);
+    console.log(`city pixels coloured behind cars, away from the origin and towards it: ${now.hidden} of ${now.cars}, by distance ${last.hidden}, city first ${first.hidden}. Plates ${now.plates}, by distance ${last.plates}, city first ${first.plates}`);
+    // Some edges of houses stand in front of a car and count as well.
+    assert.ok(Math.max(...now.hidden) < 100 && Math.min(...first.hidden) > 1000, 'the city is coloured behind cars');
+    assert.ok(Math.min(...now.plates) > 1000); assert.deepEqual(now.plates, first.plates, 'the road covers what lies on it');
     await check('roof', [100, 100, 95, .8, -.5]); await check('bird', [0, 700, 350, 0, -.5]); await check('straight down', [0, 0, 300, 0, -1.5]);
     // Tiles leave and arrive. Freed slots are reused by other tiles.
     await page.evaluate(async () => { city.remove(0, 0); city.remove(-1, -1); city.toggle(-1, 0, false); await city.whole(); });

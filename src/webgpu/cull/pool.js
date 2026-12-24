@@ -149,7 +149,9 @@ export function createClusterPool(root, scene, present, fast, horizon, renderer 
     geometry.setIndex(new BufferAttribute(new Uint32Array(3), 1));
     Object.assign(mesh, {
       name: 'clusters ' + pool.name, frustumCulled: false, visible: false, castShadow: false, receiveShadow: pool.receive,
-      renderOrder: pool.material.userData.ro | 0, raycast() {},
+      // After cars, people and trees, which hide much of the city, and before the ground (1). A page lies at the world's
+      // origin, so by distance it came before or after them as the camera happened to look. The covers stay first.
+      renderOrder: pool.material.userData.ro || (pool.material.transparent ? 0 : .5), raycast() {},
       onBeforeRender(r, s, camera) {
         const p = gpu.views.get(camera)?.pages.get(page);
         outer.push(geometry.index, geometry.indirect);
