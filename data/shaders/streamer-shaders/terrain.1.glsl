@@ -424,7 +424,9 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   c=c+(1.-c)*(.07+.1*lost);
   float fres=.02+.98*pow(1.-c,5.);
   // Light that comes back out of the water: the bed shows through the shallows, then the colour of the deep takes over.
-  float bed=max(d+.8,0.)*mix(.14,uSea[2].w*(1.+.35*(gust-.5)),sandy);
+  // Rocks drop off faster than sand. The two run into each other over a wide strip, or the shallows would end along a line.
+  float bank=S(.05,.95,seaS.z);
+  float bed=max(d+.8,0.)*uSea[2].w*(1.+.35*(gust-.5))*exp2(2.4*(1.-bank));
   bed+=.00012*d*d;
   vec3 fade=exp(-uSea[3].xyz*bed*2.);
   vec3 floorC=mix(vec3(.075,.078,.06)*(.7+.6*tMs),mix(vec3(.56,.52,.41),beach*.8,S(.0,.2,uSea[3].w)),sandy);
@@ -437,14 +439,17 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   vec3 skyC=mix(pale,uSkyTint*vec3(.72,.8,.92),S(.02,.55,up));
   // At dusk uSkyTint is the glow around the sun. Most of the sky is grey blue then, and the sun draws its own path.
   float dusk=4.*uNight*(1.-uNight);
-  skyC=mix(skyC,vec3(.40,.41,.47)*dot(uSkyTint,vec3(.3,.59,.11))+.12*uSkyTint,.8*dusk);
+  skyC=mix(skyC,vec3(.125,.155,.215)*dot(uSkyTint,vec3(.3,.59,.11))+.05*uSkyTint,.95*dusk);
+  // A grey sky has no blue in it. The sea under it is darker than the sky.
+  float top=max(uSkyTint.x,max(uSkyTint.y,uSkyTint.z)),grey=(1.-S(.03,.4,(top-min(uSkyTint.x,min(uSkyTint.y,uSkyTint.z)))/max(top,.001)))*(1.-uNight);
+  skyC*=1.-.55*grey;water*=1.-.4*grey;
   vec3 sea=mix(water,skyC*mix(1.,.45,uNight),min(fres,.72));
   float foam=0.,grain=.5;
   if(d<120.&&d>-6.){
     // Crests arrive with the run-up: s is the time since one passed here.
     float at=beat+d/(11.+.06*d),s=fract(at),line=floor(at);
     float where=trN(r03(l,.021,1024.)+line*17.3),fine=1.-S(.12,.6,foot);
-    float zone=surge*(12.+44.*where),broken=(1.-S(.55*zone,zone,d))*S(-1.,2.,d);
+    float zone=max(surge*(12.+44.*where),.5),broken=(1.-S(.55*zone,zone,d))*S(-1.,2.,d);
     float body=(1.-S(.0,.32+.3*where,s))*S(0.,.03,s);
     float lace=0.;
     if(broken>.001||late>.001||surge*(1.-sandy)>.01){

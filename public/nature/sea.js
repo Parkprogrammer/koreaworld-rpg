@@ -13,7 +13,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, step = (a, b, v) => { cons
 const SEAS = {
   east: { deep: [.008, .050, .100], fade: [.34, .085, .050], bed: .020, milk: .30, wave: 1 },
   south: { deep: [.010, .055, .092], fade: [.36, .095, .062], bed: .020, milk: .38, wave: .85 },
-  jeju: { deep: [.007, .048, .094], fade: [.20, .026, .022], bed: .0085, milk: .0, wave: .8 },
+  jeju: { deep: [.007, .048, .094], fade: [.27, .034, .026], bed: .011, milk: .0, wave: .8 },
   west: { deep: [.072, .092, .068], fade: [.62, .42, .55], bed: .010, milk: .85, wave: .42 },
 };
 /** What the water is like off (lat, lon): the seas blend into each other over some 40 km */
@@ -138,11 +138,24 @@ export function* seaMap(px, pz, cover, land, data = new Uint8Array(N * (N + M) *
   }
   yield* soften(surge, N, 3);
   yield* soften(sand, N, 3);
-  // Off the shore the shares of two neighbouring shores run into each other over some 400 m instead of along a line.
-  const mild = new Float32Array(M * M);
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = j * 2 * N + i * 2; mild[j * M + i] = (sand[q] + sand[q + 1] + sand[q + N] + sand[q + N + 1]) / 4; }
-  yield* soften(mild, M, 24);
-  for (let q = 0; q < N * N; q++) { const k = step(3, 16, dist[q]); if (k) sand[q] += (mild[(q / N >> 1) * M + (q % N >> 1)] - sand[q]) * k; }
+  // Off the shore the bed follows the coast of some 400 m around, not the one clump of trees or the pier that happens to be nearest:
+  // the mean over the water, on cells of 80 m.
+  const B = N / 8, sum = new Float32Array(B * B), num = new Float32Array(B * B);
+  for (let q = 0; q < N * N; q++) if (dist[q] > 0 && dist[q] < 60) { const b = (q / N >> 3) * B + (q % N >> 3); sum[b] += sand[q]; num[b]++; }
+  yield* soften(sum, B, 10);
+  yield* soften(num, B, 10);
+  for (let b = 0; b < B * B; b++) sum[b] = num[b] > .01 ? sum[b] / num[b] : 0;
+  yield;
+  for (let j = 0; j < N; j++) {
+    const v = clamp(j / 8 - .5, 0, B - 1.001), b = floor(v), t = v - b;
+    for (let i = 0; i < N; i++) {
+      const q = j * N + i, k = step(1, 9, dist[q]);
+      if (!k) continue;
+      const u = clamp(i / 8 - .5, 0, B - 1.001), a = floor(u), s = u - a, o = b * B + a;
+      sand[q] += ((sum[o] * (1 - s) + sum[o + 1] * s) * (1 - t) + (sum[o + B] * (1 - s) + sum[o + B + 1] * s) * t - sand[q]) * k;
+    }
+  }
+  yield;
   for (let q = 0; q < N * N; q++) {
     const o = q * 4;
     data[o] = clamp(round((dist[q] * CELL + 24) * 2), 0, 255); data[o + 1] = clamp(surge[q], 0, 1) * 255; data[o + 2] = clamp(sand[q], 0, 1) * 255; data[o + 3] = open[q] * 255;
