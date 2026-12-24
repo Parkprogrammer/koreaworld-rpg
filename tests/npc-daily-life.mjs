@@ -187,7 +187,7 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   const real = T.counts.slice(0, 4).map((c, j) => 100 * c * T.sizes[j] / T.generalHouseholdMembers); real.push(100 - real.reduce((a, b) => a + b, 0));
   const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'], got = new Array(5).fill(0);
   let n = 0;
-  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) { got[FT.indexOf(S.person(i, k, 12, false, []).npc.family_type)]++; n++; }
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) { got[FT.indexOf(S.person(i, k, 12, false, []).npc.family_type.replace(/^2인/, '부부'))]++; n++; } /* 배우자가 아닌 사람과 둘이 살면 '2인 가구' */
   const pct = got.map(v => 100 * v / n);
   for (let j = 0; j < 5; j++) assert.ok(Math.abs(pct[j] - real[j]) < 2.5, FT[j] + ' ' + pct[j].toFixed(1) + '% of people against ' + real[j].toFixed(1));
   console.log('people by household size (%):', pct.map(v => v.toFixed(1)).join(' '), '| census', real.map(v => v.toFixed(1)).join(' '));
@@ -203,6 +203,22 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
   for (let d = 0; d < 6; d++) assert.ok(Math.abs(a[d] / n[d] - ALONE_AGE[d]) < .035, 'living alone at ' + (d + 2) * 10 + ': ' + (100 * a[d] / n[d]).toFixed(1) + '% against ' + ALONE_AGE[d] * 100);
   assert.ok(a[2] / n[2] < a[0] / n[0] && a[2] / n[2] < a[5] / n[5], 'people in their forties live alone least');
   console.log('living alone by decade from the twenties (%):', a.map((v, j) => (100 * v / n[j]).toFixed(1)).join(' '));
+}
+
+// 결혼한 사람의 비율은 나이와 성별을 따른다 (2025 등록센서스 표 12, 서울 합계는 표 13: 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)
+{
+  const n = [0, 0], wed = [0, 0], un = [0, 0], by = {};
+  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) {
+    const p = S.person(i, k, 12, false, []).npc, x = p.sex === '여자' ? 1 : 0, w = p.marital_status === '배우자있음';
+    if (p.age < 20) { assert.equal(p.marital_status, '미혼'); continue; }
+    assert.ok(!w || p.family_type !== '1인 가구'); assert.equal(p.family_type === '부부 가구' && !w, false, 'only spouses are a couple household');
+    n[x]++; wed[x] += w; un[x] += p.marital_status === '미혼'; const b = by[Math.min(8, p.age / 10 | 0)] ??= [0, 0]; b[0]++; b[1] += w;
+  }
+  [[52.9, 39.8], [49.3, 34.6]].forEach(([w, u], x) => {
+    assert.ok(Math.abs(100 * wed[x] / n[x] - w) < 3, 'married ' + (100 * wed[x] / n[x]).toFixed(1)); assert.ok(Math.abs(100 * un[x] / n[x] - u) < 3, 'never married ' + (100 * un[x] / n[x]).toFixed(1));
+  });
+  const r = d => by[d][1] / by[d][0];
+  assert.ok(r(2) < .06 && r(3) > .25 && r(3) < .45 && r(5) > .65 && r(8) < r(7), 'marriage by decade ' + Object.keys(by).map(d => (100 * r(d)).toFixed(1)).join(' '));
 }
 
 // 오늘 일이 없는 사람(가사, 은퇴)의 이동을 HUD 가 '출퇴근길'이라 부르지 않는다 (영어 문구도 있어야 한다).

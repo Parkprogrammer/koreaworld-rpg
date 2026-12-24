@@ -68,6 +68,29 @@ export const HH = [[1, 22.4], [2, 29.2], [3, 22.5], [4, 18.0], [5, 7.9]];
 export const ALONE_AGE = [.267, .214, .166, .188, .244, .274];
 export const aloneShare = age => ALONE_AGE[Math.min(5, Math.max(0, (age / 10 | 0) - 2))];
 const HH_REST = HH.slice(1);
+// 나이와 성별에 따른 혼인 상태(%): 2025 인구주택총조사 등록센서스 표 12, 20대 이하부터 80세 이상까지 [남, 여]. 168회차.
+// 시도 값은 표 13 의 서울(18세 이상 배우자 있음 남 52.9, 여 49.3 / 미혼 남 39.8, 여 34.6)에 맞춰 두 비율을 함께 옮겼다(나이별 서울 값은 표에 없어 추정)
+export const WED_AGE = [[2.4, 5.1], [35.6, 50.9], [66.1, 75.6], [72.4, 77.1], [79.3, 72.4], [83.4, 55.3], [76.6, 21.0]];
+export const UNWED_AGE = [[97.4, 94.5], [62.5, 46.0], [27.6, 16.0], [15.6, 6.9], [5.7, 3.5], [2.0, 3.4], [.8, 3.3]];
+export const MARITAL_SEOUL = [[.13, .47], [.09, .68]]; // [남, 여] 마다 [배우자 있음, 미혼]의 로그 배율
+// 사별과 이혼은 나이별로 합쳐서만 나온다. 사별의 몫은 전국 합계(사별 7.7, 이혼 6.5%)에 맞춘 추정
+const WIDOW = [.05, .05, .1, .25, .45, .7, .95];
+/** 그 나이와 성별의 [배우자 있음, 미혼] 비율. 나머지는 사별이나 이혼 */
+export function maritalShare(age, sx, seoul = true) {
+  const d = Math.min(6, Math.max(0, (age / 10 | 0) - 2)), k = seoul ? MARITAL_SEOUL[sx] : [0, 0];
+  const w = WED_AGE[d][sx] * Math.exp(k[0]), u = UNWED_AGE[d][sx] * Math.exp(k[1]), t = w + u + Math.max(0, 100 - WED_AGE[d][sx] - UNWED_AGE[d][sx]);
+  return [w / t, u / t];
+}
+/** 거리 시민의 혼인 상태. 배우자가 있으면 같이 산다고 두므로(단순화) 혼자 사는 사람은 배우자가 없고, 그만큼 여럿이 사는 사람이 더 많이 결혼했다 */
+export function maritalOf(id, age, sx, hsz, seoul = true) {
+  if (age < 20) return '미혼';
+  const [w, un] = maritalShare(age, sx, seoul), u = mix(id, 168) / 2 ** 32;
+  if (hsz > 1 && u < w / (1 - aloneShare(age))) return '배우자있음';
+  const v = mix(id, 169) / 2 ** 32, a = un / (1 - w);
+  return v < a ? '미혼' : (v - a) / (1 - a) < WIDOW[Math.min(6, (age / 10 | 0) - 2)] ? '사별' : '이혼';
+}
+/** 가구 유형: '부부 가구'는 배우자와 둘이 사는 사람만 */
+const houseType = (hsz, ms) => hsz === 2 && ms !== '배우자있음' ? '2인 가구' : FT[Math.min(4, hsz - 1)];
 const FT = ['1인 가구', '부부 가구', '3인 가구', '4인 가구', '5인 이상 가구'];
 // 일과 활동 → 게임 활동 키(templates.json ib, ui.ak)
 export const today = t => {
@@ -84,6 +107,7 @@ export function censusCitizen(r) {
   return {
     uuid:'census:'+id, npc_id:id, syntheticChildCompanion:age<13, displayName:name, age, sex:female?'여자':'남자', occupation:job,
     districtShort:home.split(' ')[1], family_type:r.members+'인 가구',
+    ...(r.spouse ? {marital_status:'배우자있음'} : r.mother||r.father ? {marital_status:'미혼'} : {}),
     persona:name+' ('+age+') '+home+' / '+(school ? work : job), plan, anchors:{...anchors,leisure:anchors.home,shelter:anchors.home}, rel:[],
     sim:{agent:id, replica:0, pop:'census', role, home, work, estimated:true,
       household_id:r.household, unit_no:r.unit, spouse_id:r.spouse||null, mother_id:r.mother||null,
@@ -334,8 +358,9 @@ export function create(capBuf, o = {}) {
         + (NOWS[n.act] || NOWT[n.dest] ? ` 지금은 ${n.act === 'transit' ? NOWT[n.dest] + ' 가는 중' : NOWS[n.act]}입니다.` : '');
     }
     const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
+    const ms = maritalOf(id, age, sx, hsz, (hd?.sido || '서울') === '서울');
     const npc = Object.assign({}, v, {
-      uuid: 'nsim:' + g.id + ':' + k, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, family_type: FT[Math.min(4, hsz - 1)],
+      uuid: 'nsim:' + g.id + ':' + k, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, marital_status: ms, family_type: houseType(hsz, ms),
       ...(kpHob && (srvKp || !v.hobbies_and_interests) ? { hobbies_and_interests: kpHob } : {}),
       ...(kp ? { koPersona: kp } : {}),
       persona: (known
@@ -436,8 +461,9 @@ export function create(capBuf, o = {}) {
       ? `${name} ${job}${ro === ROLE.CHILD ? '는' : '은'} ${hl}에 사는 ${age}살입니다.${wks.length ? ` ${fmtH(w0)}부터 ${fmtH(w1)}까지 ${wd?.name || '동네'} 학교에 다닙니다.` : ''}`
       : `${name} 씨는 ${hl}에 사는 ${age}세 ${job}입니다.${wks.length ? ` ${out ? fmtH(out[0]) + '에 집을 나서 ' : ''}${wd?.name || '근처'}에서 ${fmtH(w0)}부터 ${fmtH(w1)}까지 일합니다.` : ' 낮에는 주로 동네에서 지냅니다.'}${!ind ? '' : ro === ROLE.SHOPKEEPER ? ` ${ind.short} 업종 ${wd?.gu || ''} 가게로 한 달에 약 ${ind.wage}만원을 법니다(추정).` : ` ${ind.short} 업종 ${wd?.gu || ''} 일터에서 월급을 약 ${ind.wage}만원 받습니다(추정).`}`;
     const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
+    const ms = (pk && pk.v.marital_status) || maritalOf(id, age, sx, hsz, !P.region);
     const npc = Object.assign({}, v, {
-      uuid: 'sim:' + (P.tag ? P.tag + ':' : '') + id, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, family_type: FT[Math.min(4, hsz - 1)],
+      uuid: 'sim:' + (P.tag ? P.tag + ':' : '') + id, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, marital_status: ms, family_type: houseType(hsz, ms),
       ...(kpHob && !v.hobbies_and_interests ? { hobbies_and_interests: kpHob } : {}),
       ...(kp ? { koPersona: kp } : {}),
       persona: story, plan, rel: [], sim: { agent: i, replica: k, role: ro, pop: P.tag || '', home: hl, work: wd ? `${wd.gu} ${wd.name}` : '', industry: ind?.short || kp?.ksic || '', wageMan: ind?.wage || 0, ...(kp ? { ksco: kp.ksco, register: kp.register, weatherElast: kp.weatherElast, mpc: kp.mpc } : {}), estimated: true },
