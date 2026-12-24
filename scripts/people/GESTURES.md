@@ -28,6 +28,8 @@ person.face.set(r.mood); person.settle(); kit.hold(actor.needs()); kit.update(dt
 
 `public/people/habits.js` reads the fields `npc.js` and `npc-places.js` set on a citizen (`soloCanopy`, `coverPhase`, `passGrip`, `strl`, `trl`, `sbg`, `carry`, `ws`, `sph`, `smk`, `snack`, `spoon`, `hH`, `wet`, `vis`, `wv`, `grT`, `nodAt`, `lauW`, `gesture`, `xl`, `kdT`) and starts and stops the gestures. A hand does one thing at a time, in the order of that file. `public/people/held.js` draws everything held or put down beside a seat in one batch, plus one for clear cups. `a._held` tells `npc-places.js` which umbrellas, bags, strollers, trolleys and dogs we draw ourselves.
 
+Anything else asks for a gesture by its name: `a.act = { name, hold, two, side, need, arg }`. A new object is a new request. `hold` keeps it up until `a.act` is replaced or set to `null`, `two` says that it takes both hands, `need` names a prop to hold meanwhile. `public/npc/street-scenes.js` works this way: its scenes give people a place in `a.st` and gestures in `a.act`.
+
 An umbrella over two people leans towards the other one and is a fifth wider; when it changes hands the grip follows the point `npc-places.js` gives.
 
 `public/people/far-things.js` does the same for people too far away for joints of their own. It bakes the walk once more with the arm that holds something, and draws a lighter shape of the thing (about a tenth of the triangles) where the hand is at that step. `stage.far.put(name, matrix, colour)` places any one of these light things in the world for the frame.
@@ -57,6 +59,7 @@ An umbrella over two people leans towards the other one and is a fifth wider; wh
 | Swimming | `tread`, `breaststroke`, `crawl` |
 | Sky suit and parachute | `fly`, `hover`, `parachute` |
 | Tying a shoe | `tie_shoe` |
+| Frightened, and squatting beside somebody hurt (`c.re.pose` of `public/npc/street-reacts.js`) | `cover_head`, `by_fallen`, with `lean_knees`, `photo` and `call` |
 
 ## Props
 
@@ -75,6 +78,7 @@ An umbrella over two people leans towards the other one and is a fifth wider; wh
 | Umbrella, clear umbrella, folded | `umbrella`, `umbrella-clear`, `umbrella-closed` |
 | Hot and iced takeout cup | `cup`, `cup-iced` |
 | Phone, book, cigarette, spoon, street food | `phone`, `book`, `cigarette`, `spoon`, `skewer` |
+| Flyers handed out in the street | `flyer` |
 | Cane, stroller, shopping trolley, suitcase | `cane`, `stroller`, `trolley`, `suitcase` |
 | Light baton, broom, guitar, fishing rod, leash, stun gun | `baton`, `broom`, `guitar`, `fishing-rod`, `leash`, `stun-gun` |
 | Jacket trims: varsity, stripe, track, argyle, pin, check | `wear[i].pattern` with the same names |
