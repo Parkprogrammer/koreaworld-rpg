@@ -74,7 +74,7 @@ function lattice(k,w,index){
   if(front)media(k,w,10*bay,20*bay);
 }
 
-// An original still on the media wall across floors 5–10. Two offset
+// An original still on the media wall across floors 5~10. Two offset
 // ridges of amber and cool light sit behind the glass joint covers.
 // Both UV sets use the office atlas, including the thin lit reveals.
 function media(k,w,l,r){
