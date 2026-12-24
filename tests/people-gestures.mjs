@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { openMotion } from '../public/avatar/motion-clips.js';
 import { createPoser } from '../public/people/poser.js';
 import { GESTURES, FROM, gesture, at, createActor } from '../public/people/gestures.js';
+import { CONTACT_MOVES } from '../public/people/contact-moves.js';
 import { createProps, prop, NAMES, HELD } from '../public/people/props.js';
 import { lookFrom, TOPS, HEADS, OPTIONS } from '../public/people/wardrobe.js';
 
@@ -30,6 +31,7 @@ for (const [kind, map] of Object.entries(FROM)) for (const [a, b] of Object.entr
 // 2. every gesture runs from start to end on every body and keeps joints whole
 const props = createProps({ THREE }), actors = people.map(p => createPoser(bank, p)); let poses = 0;
 for (const [i, p] of people.entries()) for (const n in GESTURES) for (const side of ['L', 'R']) for (const u of [0, .5, 1]) { const g = GESTURES[n]; actors[i].apply({ clip: 'stand', phase: .3 }, [at(n, u * (g.seconds || 3), { side })]); sound(p, `${n} ${side}`); poses++; }
+for (const [i, p] of people.entries()) for (const n of CONTACT_MOVES) for (const arg of [undefined, { point: [-.1, .5, .4], other: [.1, .5, .4] }, { point: [-.1, .2, .4], two: true, got: true }]) for (const t of [0, .4, 2]) { actors[i].apply({ clip: 'stand', phase: .3 }, [at(n, t, { side: 'R', arg })]); sound(p, n); poses++; }
 
 // 3. hands arrive where they should
 for (const [i, p] of people.entries()) {
@@ -41,7 +43,10 @@ for (const [i, p] of people.entries()) {
   const gap = []; for (let t = .8; t < 2.4; t += 1 / 60) gap.push(dist(run('clap', 'R', t), where(p, 'Middle2.L')));
   const claps = gap.filter((g, i) => i && i < gap.length - 1 && g <= gap[i - 1] && g < gap[i + 1]).length; assert.ok(claps >= 5 && claps <= 6, `the ${p.name} claps ${claps} times in 1.6 s`); assert.ok(Math.min(...gap) < .10 * size + .02 && Math.max(...gap) > .13 * size, `the hands of the ${p.name} do not clap (${Math.min(...gap).toFixed(3)} to ${Math.max(...gap).toFixed(3)} m)`);
   for (const t of [1.4, 2.4, 3.2]) assert.ok(dist(run('yawn', 'R', t), head()) < .22 * size + .05, `the ${p.name} yawns uncovered at ${t} s`);
-  const low = run('pick_up', 'R', GESTURES.pick_up.seconds / 2); assert.ok(low[1] < .32 * size + .05, `the ${p.name} does not reach the floor (${low[1].toFixed(2)})`);
+  const low = run('pick_up', 'R', 1.2); assert.ok(low[1] < .32 * size + .05, `the ${p.name} does not reach the floor (${low[1].toFixed(2)})`);
+  // with a place given, the hand goes to that place (somebody who stands a scooter up, or picks a board off the pavement)
+  const spot = [-.15, .3, .5]; actors[i].apply({ clip: 'stand', phase: .3 }, [at('pick_up', 1, { side: 'R', arg: { point: spot, k: 1 } })]); sound(p, 'pick_up at a point');
+  assert.ok(dist(where(p, 'Middle2.R'), spot) < .24, `the hand of the ${p.name} is ${dist(where(p, 'Middle2.R'), spot).toFixed(2)} m from the thing`);
   const foot = () => where(p, 'Foot.L'); run('phone'); const f0 = foot(); run('talk_both'); assert.ok(dist(f0, foot()) < .02, 'feet slide while the hands talk');
 }
 

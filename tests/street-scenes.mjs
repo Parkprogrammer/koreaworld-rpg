@@ -83,4 +83,16 @@ assert.ok(free(walker(0, 0, 1, 30), 1)); for (const x of [{ st: {} }, { talkT: 2
 // npc.js and habits.js read what a scene writes
 const npc = readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), habits = readFileSync(new URL('../public/people/habits.js', import.meta.url), 'utf8');
 assert.match(npc, /scenes\.step\(simT, dt, all, px, pz, h,/); assert.match(npc, /s\.v \|\| a\.spd/); assert.match(npc, /this\.act = undefined; this\.drunk = undefined;/); assert.match(habits, /wish = c\.act/);
+// Something fell over that belongs to nobody around: somebody walking past stands it up, once, and lets go if it is gone or up already
+for (const how of ['helps', 'gone', 'up before']) {
+  const it = { part: 13, x: 1, y: 0, z: 0, there: true, up: false }, raised = []; let bent = false, near = 9;
+  const K = { there: o => o.there, lies: o => !o.up && !o.raise, places: () => [{ x: 1, z: 1 }, { x: 1, z: -1 }], grip: () => ({ x: 1, y: .3, z: 0 }), raise(o) { raised.push(1); o.up = true; } };
+  const w = world(14), all = crowd(16, [26, 33, 45, 51]); w.all.push(...all); w.scenes.fallen(it, K); w.scenes.fallen(it, K); assert.equal(w.scenes.stats.fallen, 1);
+  for (let i = 0; i < 20 * 240 && !(raised.length && !w.scenes.live.some(s => s.kind === 'upright')); i++) {
+    w.step(); const s = w.scenes.live.find(s => s.kind === 'upright'), a = s?.cast[0]; if (a?.act?.at) { bent = true; near = Math.min(near, hypot(a.x - 1, a.z)); assert.ok(Number.isFinite(a.act.at().y)); }
+    if (s && how === 'gone') it.there = false; if (s && how === 'up before') it.up = true;
+  }
+  assert.equal(raised.length, how === 'helps' ? 1 : 0, how); if (how === 'helps') { assert.ok(bent && near < .7, `reaches it from ${near.toFixed(2)} m`); assert.equal(w.scenes.stats.by.upright, 1); }
+  for (const a of all) if (!w.scenes.holds(a)) assert.ok(!a.act?.at, how + ': hands are free again');
+}
 console.log('street scenes ok:', KINDS.join(', '));

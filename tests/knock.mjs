@@ -45,6 +45,10 @@ function world(part, { wall = null, yaw = 0, tipped = false, x = 0 } = {}) {
   const s = world(PART.scooter, { tipped: true }), out = []; s.st.pos.z = .9; s.step(1); s.k.near(0, .9, out); assert.equal(out[0]?.label, '킥보드 세우기'); await s.k.stand(out[0].thing); s.step(120); near(s.up(), 1, 1e-3, 'scooter up');
   const c = world(PART.board); c.st.mode = 'drive'; c.st.car = { pos: { x: 0, y: 0, z: 6 }, yaw: 0, speed: 10 }; for (let i = 0; i < 240; i++) { c.st.car.pos.z -= c.st.car.speed * DT; if (i > 60) c.st.car.speed = 0; c.step(1); } assert.ok(c.m()[14] < -3 && c.m()[13] < 1, 'thrown ' + c.m()[14]); assert.ok(c.st.car.speed < 10);
 }
+{ // run into from behind, a scooter still falls to its side, and its wheels stay on the ground while it is stood up again
+  const s = world(PART.scooter, { yaw: Math.PI / 2 }); s.step(60, 0, -5); s.step(200); near(s.up(), 0, .05, 'scooter down'); near(s.m()[1], 0, .02, 'not on its nose');
+  const o = s.k.all.find(o => o.part === PART.scooter); assert.ok(s.k.lies(o)); s.k.raise(o); const around = () => { let n = 0; s.k.bodies(20, () => n++); return n; }; assert.equal(around(), 0, 'whoever raises it can step in'); for (let i = 0; i < 60; i++) { s.step(1); const y = s.m()[13]; assert.ok(s.up() < .3 || y > -.08 && y < .08, `wheels at ${y.toFixed(3)} m`); const g = s.k.grip(o); assert.ok(g.y > 0 && g.y < 1.2); } near(s.up(), 1, 1e-3, 'upright'); s.step(60); assert.equal(around(), 1, 'an obstacle again');
+}
 { // citizens get a body to walk around, and it costs next to nothing
   const w = world(PART.crates, { yaw: .7 }), list = []; w.k.bodies(20, o => list.push(o)); assert.equal(list.length, 1); near((list[0].ax + list[0].bx) / 2, .235 * Math.cos(.7), .01, 'middle'); assert.equal(list[0].pk, 2);
   const near2 = d => { const m = world(PART.crates), first = m.clutter.mesh(PART.crates).instanceMatrix.array, two = new Float32Array(32), n = []; two.set(first); two.set(first, 16); two[16 + 14] = d; const real = m.clutter.mesh; m.clutter.mesh = p => (p === PART.crates ? { count: 2, instanceMatrix: { array: two } } : real(p)); m.k.bodies(20, o => n.push(o)); return n.length; };
