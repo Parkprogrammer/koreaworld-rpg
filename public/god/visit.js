@@ -210,7 +210,7 @@ export async function seekAgain(g, npc, n) {
 
 // 하루 목표(wishes.json goal명): 집 찾아가기(문이 열렸거나 쪽지를 남김)도 소원처럼 '오늘 도운 사람'에 센다. 채우면 연속 일수 보너스 (wish.js와 같은 규칙)
 let WJ = null;
-async function countHelp(g) {
+export async function countHelp(g) {
   WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); if (!WJ) return;
   const s = god().s, dy = kday(), wd = s.wd ||= {}; wd[dy] = (wd[dy] || 0) + 1; for (const k of Object.keys(wd)) if (k !== dy) delete wd[k];
   if (wd[dy] === WJ.goal) {
@@ -218,7 +218,7 @@ async function countHelp(g) {
     ws.n = nextStreak(ws.d, ws.n, dy); ws.d = dy; const gx = WJ.goalXp * Math.min(ws.n, 5);
     g.ensureQuests?.().then(q => q.addXp?.(gx, WJ.goalWon), () => {});
     setTimeout(() => g.toast?.(`🎉 ${L(WJ.ui.goal).replace('{s}', ws.n).replace('{x}', gx).replace('{w}', WJ.goalWon.toLocaleString())}`), 2500);
-  } else setTimeout(() => g.toast?.(`🙏 ${L('오늘 도운 사람 {0}/{1}명').replace('{0}', wd[dy]).replace('{1}', WJ.goal)}`), 2500);
+  } else if (wd[dy] < WJ.goal) setTimeout(() => g.toast?.(`🙏 ${L('오늘 도운 사람 {0}/{1}명').replace('{0}', wd[dy]).replace('{1}', WJ.goal)}`), 2500);
   god().sv();
 }
 

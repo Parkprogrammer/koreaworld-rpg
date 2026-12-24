@@ -1087,10 +1087,10 @@ export function createCarjack(g) {
     seatEye(flying, F.root, -x, y, -z, clamp(st.camPitch - .17, -.6, .6), dt);
     return true;
   }
-  function setFp(on) {
+  function setFp(on, quiet) {
     if(st.airView)return st.airView.next();
     if (st.mode === 'fly' || jack) return;
-    fp = on; toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : T.fpOn);
+    fp = on; if (!quiet) toast(!fp ? T.fpOff : D.body.classList.contains('mb-touch') ? '1인칭 시점 (시점 버튼으로 되돌리기)' : T.fpOn);
     if (!fp) restoreFp();
   }
   function restoreFp() {
