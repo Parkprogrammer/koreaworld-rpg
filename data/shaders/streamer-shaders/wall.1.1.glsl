@@ -423,7 +423,8 @@ float ym=-yd;
 float lip=apron*(1.-S(.035,.088+fy,ym))*S(.016,.038,ym);
 float cap=apron*(1.-S(.006,.012+.5*fy,abs(ym-.012)))*min(1.,.016/fy);
 float cornerRun=1.-S(.006,.058+fx,abs(col+.009));
-float wetEdge=S(.015,.055,ym)*(1.-S(.06,.19+.11*w2,ym));
+// Water leaves the sill at its ends: a dark run there, of another length under every window (estimated).
+float wetEdge=S(.015,.055,ym)*(1.-S(.06,.22+.55*w2*w2,ym));
 sillProfile=vec3(cap,lip,cornerRun*wetEdge)*clear;
 wTrim=max(wTrim,cap*clear);
 float pocket=max(post*vert,line*within);
@@ -454,8 +455,8 @@ else{\
 diffuseColor.rgb*=(.95+.1*pxH(wB+3.1))*(.96+.08*pxH(floor(vec2(wU,vR01W.y)*6.)));
 /* roof edge */
 #ifdef FACADE_RELIEF
-// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern.
-if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004)poured=1.;
+// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern. So are all parts that are not brick.
+if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004||(vColor.r-vColor.b)<.125*(vColor.r+vColor.g+vColor.b))poured=1.;
 #endif
 if(vR01D>9000.){
 vec3 eB=vColor.rgb,eC=eB;
@@ -817,13 +818,23 @@ rRg=mix(rRg,.95,rS*rT);\
 }\
 float wD=wFinish*step(-.5,vR01D)*(1.-step(.45,abs(rN.y))),wUp=S(.55,.9,rN.y),wSp=uWet*max(wUp,wD*(1.-S(0.,2.5,vR01D))),wSn=uSnow>0.?trN(r03(vR01L.xz,.14,1024.)):.5,wS=uSnow*wUp*(.75+.25*wSn);\
 if(wD>.5&&(vR01D<5000.||vR01D>9000.)){\
-float wu=dot(vR01L,wT),sk=trN(vec2(wu*.9,vR01W.y*.045))*.65+trN(vec2(wu*3.1+5.,vR01W.y*.11))*.35;\
-diffuseColor.rgb*=mix(.84,1.,S(0.,22.,max(vR01D,0.)))*(1.-(.15-.11*wWm)*S(.45,.85,sk));
-// Rain carries roof dust over the coping: thin dark runs on the band above the top floor.
+/* rain runs */
+float wu=dot(vR01L,wT),grey=.65*trN(vec2(wu*.7,vR01W.y*.31))+.35*trN(vec2(wu*2.3+5.,vR01W.y*1.1));
+diffuseColor.rgb*=mix(.84,1.,S(0.,22.,max(vR01D,0.)))*(1.-(.13-.09*wWm)*S(.4,.8,grey));
+// Rain carries roof dust over the coping. On the band above the top floor it leaves thin dark runs, 1 to 5 cm wide, in
+// loose groups, each fading at its own height. Below a pixel they keep their mean, so they do not flicker (estimated).
+#ifndef FACADE_RELIEF
 if(vR01D>9000.){
-float run=trN(vec2(wu*5.3+2.,vR01W.y*.17))*S(.2,.75,trN(vec2(wu*.31+4.,1.5))),fine=1.-S(.05,.2,length(vec2(wqX.x,wqY.x)));
-diffuseColor.rgb*=1.-vec3(.23,.24,.26)*mix(.25,S(.32,.75,run*.6+sk*.4),fine);
+float px=max(length(vec2(wqX.x,wqY.x)),.001),group=S(.42,.8,trN(vec2(wu*.43+4.,1.5))),run=0.;
+for(int i=0;i<2;i++){
+float rate=i==0?5.:11.,c=wu*rate+.45*trN(vec2(wu*1.9,vR01W.y*1.3+float(i)*7.)),n=mod(floor(c),1024.),h=trH(vec2(n,3.+float(i)*4.));
+float w=(.18+.5*fract(h*13.))*.22/rate,d=abs(fract(c)-.3-.4*fract(h*7.))/rate;
+run=max(run,step(h,.06+.42*group)*(1.-S(w*.3,w+px,d))*min(1.,w/px)*S(.25,.85,trN(vec2(n*3.7,vR01W.y*1.6))+.3*fract(h*29.)));
 }
+diffuseColor.rgb*=1.-vec3(.40,.41,.43)*run-.05*group;
+}
+#endif
+/* /rain runs */
 }\
 diffuseColor.rgb*=mix(1.,mix(mix(.68,.9,uNight),1.,S(0.,1.35,max(vR01D,0.))),wD);\
 if(wSp>0.)diffuseColor.rgb*=mix(1.,.78-.07*trN(r03(vR01L.xz,3.,1024.)+vR01W.y*.3),wSp*(1.-.35*uNight));\
@@ -851,8 +862,14 @@ else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
 else if(wKind>=0.)id=wKind>.7?8.:4.;
 else if(wA==6)id=8.;
 else id=seed<.33?9.:(seed<.66?6.:3.);
-float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
+// Courses per repeat, counted in the atlas: cell 0 has 20 courses of 8 bricks, cell 1 has 21 of 6, cell 3 has 10 of 4 tiles.
+// A Korean brick is 190 by 57 mm with 10 mm joints. These rates give courses of 73, 66 and 73 mm.
+float k=id==0.?.6875:id==1.?.71875:id==3.?1.375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
 stMix=(1.-S(.012,.052,stFoot*max(1.,k)))*(1.-wWm)*(1.-wS)*(1.-wTrim);
+#ifdef FACADE_RELIEF
+// Reveals, sills and copings are 5 to 20 cm wide. A scan made for whole walls only speckles them.
+if(poured>.5)stMix*=.15;
+#endif
 // Further away the scan is gone, but the slab joints still draw a faint grid. Their share of a pixel sets how dark they are.
 if(id==4.&&stMix<.99){
 vec2 slab=stFacade*vec2(.875,1.75)+vec2(.31,.06),cut=min(fract(slab),1.-fract(slab))/vec2(.875,1.75);
@@ -865,7 +882,8 @@ if(stMix>.001){
 // Granite slabs take the plain grain cell. The joints are drawn below, one straight grid (about 1.14 by 0.57 m, estimated).
 vec2 finish=exteriorCell(id==4.?7.:id,stFacade*k,stFX*k,stFY*k);
 float relief=finish.r-.502;
-stRelief=relief*(id<2.?.032:.016);
+// Joints are the bright parts of cells 0 and 1, but they lie behind the face of the brick.
+stRelief=id<2.?.012*min(relief,.1)-.006*S(.12,.28,relief):relief*.016;
 stRough=finish.g;
 vec3 body=diffuseColor.rgb;
 if(rPl>.5)body=mix(body,mix(vec3(.20,.195,.19),vColor.rgb*.60,.35),.80);
@@ -940,7 +958,7 @@ stRelief-=.007*bevel+.003*grout;
 stRough+=.13*cut+.18*grout+.08*trail;
 }
 // Low-frequency exposure remains legible when the scan mips out.
-float weathering=trN(stFacade*vec2(1.25,.25)+seed*31.);
+float weathering=trN(stFacade*vec2(.875,.5)+seed*31.);
 float erosion=trN(stFacade*vec2(13.,.75)+seed*11.);
 float runoff=sillProfile.z*S(.21,.82,erosion*.67+weathering*.33);
 finishColor*=1.+(.28*weathering+.095*erosion-.1875)*(id<2.?.46:1.);

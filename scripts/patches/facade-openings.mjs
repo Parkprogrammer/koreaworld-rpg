@@ -42,8 +42,8 @@ if(isR<.5&&wFc>.5&&vR01D>1.&&edgeX>frame&&wFu.y>sill&&wFu.y<lintel&&reliefCell(f
   // Cool strips sum to 1.06 at most, cool walls start at 1.10 on their shaded sides.
   insert(wall[1], 'roof edge', 'else{diffuseColor.rgb*=(.95+.1*pxH(wB+3.1))*(.96+.08*pxH(floor(vec2(wU,vR01W.y)*6.)));', `
 #ifdef FACADE_RELIEF
-// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern.
-if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004)poured=1.;
+// Heads and sills of brick windows: one piece of cast stone, no tile or brick pattern. So are all parts that are not brick.
+if(abs(vColor.r-.27)+abs(vColor.b-.215)<.004||(vColor.r-vColor.b)<.125*(vColor.r+vColor.g+vColor.b))poured=1.;
 #endif
 if(vR01D>9000.){
 vec3 eB=vColor.rgb,eC=eB;

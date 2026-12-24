@@ -400,7 +400,8 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float lip=apron*(1.-S(.035,.088+fy,ym))*S(.016,.038,ym);
         float cap=apron*(1.-S(.006,.012+.5*fy,abs(ym-.012)))*min(1.,.016/fy);
         float cornerRun=1.-S(.006,.058+fx,abs(col+.009));
-        float wetEdge=S(.015,.055,ym)*(1.-S(.06,.19+.11*w2,ym));
+        // Water leaves the sill at its ends: a dark run there, of another length under every window (estimated).
+        float wetEdge=S(.015,.055,ym)*(1.-S(.06,.22+.55*w2*w2,ym));
         sillProfile=vec3(cap,lip,cornerRun*wetEdge)*clear;
         wTrim=max(wTrim,cap*clear);
         float pocket=max(post*vert,line*within);
