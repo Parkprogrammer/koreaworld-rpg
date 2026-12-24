@@ -92,6 +92,51 @@ await test('landmark warmup polls both shadow programs after yielding', async ()
   zh.dispose();
 });
 
+await test('a landmark and its first draw share preparation after submission', async () => {
+  let busy = true, polls = 0, reads = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  renderer.isWebGLRenderer = true;
+  zh.renderFrame();
+  const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
+  renderer.info.programs.push(p);
+  let alternatePolls = 0;
+  const alternate = { program: {}, isReady() { alternatePolls++; return true; } };
+  renderer.properties.get = () => ({ currentProgram: renderer.shadowMap.enabled ? p : alternate });
+  renderer.compile = () => [{}];
+  zh.renderFrame(); // the GPU still has the previous frame
+  const waiting = warmObj(new THREE.Group());
+  renderer.list = [['scene', { name: 'new', p }]];
+  zh.renderFrame();
+  await new Promise(resolve => setTimeout(resolve, 24));
+  assert.equal(polls, 0);
+  assert.equal(reads, 0);
+  busy = false;
+  zh.beginFrame();
+  assert.equal(reads, 1);
+  zh.renderFrame();
+  await waiting;
+  assert.equal(polls, 1);
+  assert.equal(alternatePolls, 0, 'the inactive variant compiles without blocking the landmark');
+  assert.equal(zh.info.skips, 0);
+  zh.dispose();
+});
+
+await test('an older fence does not pay for unused uniforms while newer frames are queued', () => {
+  let busy = true, reads = 0, polls = 0;
+  const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
+  const { renderer, zh } = rig({ gl });
+  zh.renderFrame();
+  renderer.info.programs.push({ program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } });
+  zh.renderFrame(); zh.renderFrame();
+  busy = false;
+  zh.renderFrame();
+  assert.equal(polls, 0, 'work behind the old fence is still in flight');
+  zh.renderFrame();
+  assert.equal(reads, 1, 'use the next fresh fence for background work');
+  zh.dispose();
+});
+
 await test('a new reflection program waits until a later frame before checking uniforms', () => {
   const { renderer, scene, camera, zh } = rig({ gl: { fenceSync() {} } });
   let polls = 0, reads = 0;
