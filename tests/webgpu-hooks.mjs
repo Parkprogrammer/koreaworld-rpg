@@ -27,7 +27,7 @@ try {
       const bars = await page.evaluate('api.bars()'); console.log(mode, 'bars', JSON.stringify(bars));
       assert.ok(bars.seen.every(d => d > .05) && bars.after.every(d => Math.abs(d) < .02), mode + ': thin bars before a lit window vanish, or stay when they are gone');
       const leave = await page.evaluate('api.leave()'); console.log(mode, 'leave', JSON.stringify(leave));
-      assert.ok(leave.trail < 40 && leave.glow < 600, mode + ': a walker leaves lines behind, or a window that went dark still glows');
+      assert.ok(leave.trail < 40 && leave.crowd < 40 && leave.start < 40 && leave.glow < 600, mode + ': a walker leaves lines behind, or a window that went dark still glows');
       if (half === 'thin') { assert.deepEqual(await page.evaluate('api.errors'), [], mode); await page.close(); console.log(`[PASS] ${mode}: thin bars are seen, and what leaves is gone`); continue; }
     }
     const hook = await page.evaluate('api.hook()'); console.log(mode, 'hook', JSON.stringify(hook));
