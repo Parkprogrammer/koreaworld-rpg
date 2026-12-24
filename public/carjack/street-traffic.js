@@ -39,7 +39,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
   }
   // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
-  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
+  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.ch?.wy && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
   const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
@@ -434,7 +434,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
         const m = ag.motion, e = ag.edge, x = m[4], z = m[6];
         if ((x - P.x) ** 2 + (z - P.z) ** 2 > 360000) continue;
         // 택시 승강장: 역 120m 안을 지나는 빈 택시가 가끔 길가에 비상등 켜고 손님을 기다린다
-        if (ag.kind === 'taxi' && !ag.hl && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
+        if (ag.kind === 'taxi' && !ag.hl && !ag.em && !ag.sr && !e.ys && m[1] > 3 && e.L - m[0] > 75 && hash(ag.slot * 7 + 3, sl) < 0.05 &&
           stations.some(s => hypot(s.x - x, s.z - z) < 120)) ag.hl = { a: null, s: m[0] + 20, t: 0 };
         // 버스 정류장: 서 있는 동안 근처에서 기다리던 시민 몇 명이 앞문으로 걸어가 타고, 탈 사람이 있으면 그만큼 더 선다
         if (ag.isBus && m[2] > 0 && e.stopS > 0 && Math.abs(m[0] - e.stopS) < 4 && ag._bs !== e.id + ':' + ag.spawnN) {
