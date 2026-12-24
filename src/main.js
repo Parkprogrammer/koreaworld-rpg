@@ -4,7 +4,7 @@ import { taskTravel } from './task-travel.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, nightUniform, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
-  createChunkStreamer, tracePass, cityLight, loadPbr, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
+  createChunkStreamer, headStart, firstFiles, tracePass, cityLight, loadPbr, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
@@ -36,6 +36,7 @@ import './ui/exploration.css';
 import './ui/panels.css';
 import './ui/map.css';
 
+headStart();
 const D = document, $ = id => D.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct');
 // 로딩 화면: 막대 너비, 퍼센트 글자, 지도 해안선이 그려진 정도(--ld-p)를 함께 올린다.
@@ -100,6 +101,14 @@ try {
   setP(.12); await nextFrame();
   [manifest] = await loadSeoulBootData(boot);
   UI = boot.ui;
+  const spawnAt = bs => {
+    const bO = manifest.origin, bY = bs && bs.hd * PI / 180;
+    // Only station exits need a setback. Reapplying it to a saved position
+    // moved a returning citizen north on every load. Keep collision recovery.
+    const setback = bs?.cont ? 0 : 3.2;
+    return bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  };
+  void Promise.resolve(window.__bootSpawnP).catch(() => null).then(bs => { const s = spawnAt(bs); firstFiles(manifest, { x: s.x + 18, z: s.z + 6 }); });
   // The shader pack contains the whole chunk, independent of Vite whitespace.
   if (UI.fogFragment) THREE.ShaderChunk.fog_fragment = UI.fogFragment;
   await step(UI.st[6], .35);
@@ -127,11 +136,8 @@ try {
     }));
   }
   // 첫 시작 기본값: 랜덤 시민 빙의 (index.html이 시작 화면의 시민 묶음 public/npc/who-deck.js에서 고른 자리). 없으면 서울대입구역
-  const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
-  // Only station exits need a setback. Reapplying it to a saved position
-  // moved a returning citizen north on every load. Keep collision recovery.
-  const setback = bs?.cont ? 0 : 3.2;
-  spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
+  const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null);
+  spawn = spawnAt(bs);
   await step(UI.st[2], .72);
   P.set(spawn.x + 18, 0, spawn.z + 6);
   await streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));

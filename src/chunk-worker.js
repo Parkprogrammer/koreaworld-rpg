@@ -973,6 +973,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
 
 self.onmessage = async ({ data: m }) => {
   const { type: tp, id, key } = m;
+  if (tp == 'warm') { m.also.map(u => fetch(u)); return import(/* @vite-ignore */ m.sm); } // the road rules, before the tables are here
   if (tp == 'init') {
     // A full init belongs to one world. A later init cannot inherit roads,
     // colour edits or tree clearings from a previous private session.
