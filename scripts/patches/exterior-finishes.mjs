@@ -98,8 +98,8 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   else if(wQb>.5)id=seed<.64?0.:1.;
   else if(wQt>.5)id=wBk.r>wBk.b*1.35?3.:2.; // brown tile is laid like brick, pale tile in squares (estimated)
   else if(poured>.5)id=6.;
-  else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>.9?8.:a>.4?4.:3.;}
-  else if(wKind>=0.)id=wKind>.7?8.:4.;
+  else if(wA==0){float a=claddingOf(vColor.rgb).a;id=a>1.5?6.:a>.9?8.:a>.4?4.:3.;}
+  else if(wKind>=0.)id=wKind>1.5?6.:wKind>.7?8.:4.;
   else if(wA==6)id=8.;
   else id=seed<.33?9.:(seed<.66?6.:3.);
   // Courses per repeat, counted in the atlas: cell 0 has 20 courses of 8 bricks, cell 1 has 21 of 6, cell 3 has 10 of 4 tiles.

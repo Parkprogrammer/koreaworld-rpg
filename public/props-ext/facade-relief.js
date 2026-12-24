@@ -51,7 +51,7 @@ export function wallClass(r, g, b, D, seed, x, z, base) {
       if (px > 1633 && px < 2067 && pz > 2403 && pz < 2870 && sample(seed, -29, -31) < .7 && base > 18 + sample(seed, -43, -47) * 20) return [1, ...CHEER[i]];
     } else if (rb < -.075 && sample(seed, -29, -31) < .6) return [4, ...BRICKS[i & 3]];
   }
-  return [rb < -.055 ? 0 : rb < .018 ? 5 : rb < .048 ? 3 : rb < .088 ? 1 : rb < .125 ? 2 : 4, r, g, b];
+  return [rb < -.055 ? cladClass(rb) : rb < .018 ? 5 : rb < .048 ? 3 : rb < .088 ? 1 : rb < .125 ? 2 : 4, r, g, b];
 }
 // plant floors with louvres have no windows
 export function louvre(c, row) {
@@ -62,8 +62,14 @@ export function louvre(c, row) {
 // Shop and office blocks whose base colour is bluish: ivory tile, granite, metal panel, brown tile, charcoal (estimated shares).
 // The colour itself picks the finish, so walls, roof edges and window reveals agree. Same table as claddingOf in the wall shader.
 const CLAD = [[0, .5, .45, .375], [.16, .4, .39, .37], [.34, .44, .455, .47], [.5, .42, .36, .29], [.66, .24, .25, .26], [.8, .2, .135, .095], [.92, .1, .11, .12], [1.15, .09, .112, .144]];
+// Some take another street finish instead, and one of four window layouts, by the fine digits of the same hue (streetFinish and
+// cladClass in the wall shader): white render, bare concrete, near-black tile, perforated sheet in silver and dark, deep green tile.
+const STREET = [[.10, .64, .635, .615], [.19, .37, .365, .35], [.26, .07, .075, .08], [.33, .47, .48, .49], [.36, .13, .135, .14], [.40, .10, .145, .12]];
+const fine = (h, k) => h * k - Math.floor(h * k);
+export const cladClass = h => { const f = fine(h, 611); return f < .4 ? 0 : f < .62 ? 5 : f < .82 ? 1 : 2; };
 export function cladding(r, g, b) {
-  const q = (b - r) * 10 / Math.max(r + g + b, 1e-4) - .55;
+  const h = (r - b) / Math.max(r + g + b, 1e-4), q = -h * 10 - .55, f = fine(h, 1733), s = STREET.find(c => f < c[0]);
+  if (s) return s.slice(1);
   return CLAD.findLast(c => !c[0] || q >= c[0]).slice(1);
 }
 // The other shop buildings: granite slabs, small tile and sheet metal, again picked by the hue of the base colour (estimated
@@ -77,7 +83,7 @@ export function finish(r, g, b) {
 }
 // colour of the wall inside the opening (the shader's body colour without its fine pattern)
 function body(c, r, g, b, painted) {
-  if (c === 0) return cladding(r, g, b);
+  if (!painted && c !== 4 && (r - b) / Math.max(r + g + b, 1e-4) < -.055) return cladding(r, g, b);
   if (!painted && (c === 5 || c === 2 || c === 1)) return finish(r, g, b);
   const k = c === 4 ? .88 : 1;
   return c === 1 ? [r * .96, g * .94, b * .9] : [r * k, g * k, b * k];

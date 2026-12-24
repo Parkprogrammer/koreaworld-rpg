@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { applyFacadeOpenings } from '../scripts/patches/facade-openings.mjs';
-import { BAY, CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows, reach, cladding, finish } from '../public/props-ext/facade-relief.js';
+import { BAY, CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows, reach, cladding, cladClass, finish } from '../public/props-ext/facade-relief.js';
 import { bayGuards, GUARD, PROUD } from '../public/props-ext/bay-guards.js';
 
 const read = p => readFileSync(new URL('../public/' + p, import.meta.url));
@@ -117,9 +117,34 @@ const glsl = fs.readFileSync('data/shaders/streamer-shaders/wall.0.1.glsl', 'utf
 const finishes = [...glsl.matchAll(/vec4\(([\d.,]+)\)(?:,S\(([\d.]+),([\d.]+),q\))?/g)].map(m => [m[1].split(',').slice(0, 3).map(Number), m[2] ? (+m[2] + +m[3]) / 2 : 0]);
 assert.equal(finishes.length, 8);
 finishes.forEach(([colour, from], i) => {
-  const q = (from + (finishes[i + 1]?.[1] ?? 2)) / 2, half = (q + .55) / 20;
+  // the middle of the range, moved on until the hue takes no street finish
+  let q = (from + (finishes[i + 1]?.[1] ?? 2)) / 2;
+  for (; ; q += .0005) { const h = -(q + .55) / 10 * 1733; if (h - Math.floor(h) > .45) break; }
+  const half = (q + .55) / 20;
   assert.deepEqual(cladding(1 / 3 - half, 1 / 3, 1 / 3 + half), colour, 'finish ' + i);
 });
+// Street finishes and window layouts: the shader and this module read the same numbers and give them to the same buildings.
+{
+  const src = fs.readFileSync('data/shaders/streamer-shaders/wall.0.1.glsl', 'utf8');
+  const steps = [...src.match(/vec4 streetFinish[\s\S]*?\n}/)[0].matchAll(/f<([\d.]+)\?vec4\(([\d.,]+)\)/g)].map(m => [+m[1], m[2].split(',').slice(0, 3).map(Number)]);
+  const layouts = [...src.match(/int cladClass[\s\S]*?\n}/)[0].matchAll(/f<([\d.]+)\?(\d)/g)].map(m => [+m[1], +m[2]]);
+  assert.equal(steps.length, 6);
+  assert.equal(layouts.length, 3);
+  const part = (h, k) => h * k - Math.floor(h * k), seen = new Set(), rooms = new Set();
+  let street = 0;
+  for (let i = 0; i < 4000; i++) {
+    const h = -.056 - i * .1 / 4000, c = [1 / 3 + h / 2, 1 / 3, 1 / 3 - h / 2], got = cladding(...c), want = steps.find(s => part(h, 1733) < s[0]);
+    const near = steps.some(s => Math.abs(part(h, 1733) - s[0]) < 1e-6) || part(h, 1733) < 1e-6;
+    if (want && !near) { assert.deepEqual(got, want[1]); street++; }
+    // a shaded side of the same building keeps its finish and its layout
+    if (!near) assert.deepEqual(cladding(...c.map(v => Math.fround(v * .91))), got);
+    seen.add(got.join()); rooms.add(cladClass(h));
+    if (layouts.every(l => Math.abs(part(h, 611) - l[0]) > 1e-6)) assert.equal(cladClass(h), layouts.find(l => part(h, 611) < l[0])?.[1] ?? 2);
+  }
+  assert.ok(seen.size >= 12, seen.size + ' finishes');
+  assert.deepEqual([...rooms].sort(), [0, 1, 2, 5]);
+  assert.ok(Math.abs(street / 4000 - .4) < .04, 'share of street finishes ' + street / 4000);
+}
 // The same for the stone, tile and metal finishes of the other shop buildings.
 const other = fs.readFileSync('data/shaders/streamer-shaders/wall.0.1.glsl', 'utf8').match(/vec4 finishOf[\s\S]*?\n}/)[0];
 const tones = [...other.matchAll(/vec4\(([\d.,]+)\)(?:,S\((-?[\d.]+),(-?[\d.]+),h\))?/g)].map(m => [m[1].split(',').slice(0, 3).map(Number), m[2] ? (+m[2] + +m[3]) / 2 : -.055]);

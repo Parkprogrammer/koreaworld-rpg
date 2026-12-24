@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Takes the villa stair entrances (bake slot 17) off main road shop and office fronts, schools, churches and workshops. The placer follows
+// Takes the villa stair entrances (bake slot 17) off shop and office fronts, main road homes, schools, churches and workshops. The placer follows
 //   the same rule now (scripts/lib/entry-fit.mjs); this trims the rows already baked so every other row stays as it is.
 // Usage: node scripts/trim-shop-entrances.mjs [--check]
 import fs from 'node:fs';
