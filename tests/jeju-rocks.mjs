@@ -1,0 +1,43 @@
+// Jeju's famous rocks: ground, rock mesh and visitor ways fit each other (Seongsan Ilchulbong, Yongduam)
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { IL, YD, DECK, rim, top, foot, wall, bowl, ilchul, paint, near } from '../public/nature/jeju-ground.js';
+import * as sites from '../public/nature/jeju-sites.js';
+import { sculpt } from '../public/nature/kit.js';
+
+const src = readFileSync(new URL('../public/nature/jeju-rocks.js', import.meta.url), 'utf8').replace("'./jeju-ground.js'", `'${new URL('../public/nature/jeju-ground.js', import.meta.url)}'`).replace("'./kit.js'", `'${new URL('../public/nature/kit.js', import.meta.url)}'`);
+const { SITES } = await import('data:text/javascript,' + encodeURIComponent(src + '\nexport { SITES };'));
+const run = g => { let r; do r = g.next(); while (!r.done); return r.value; };
+const at = (b, r) => [IL.x + Math.sin(b * Math.PI / 180) * r, IL.z - Math.cos(b * Math.PI / 180) * r];
+
+// a tuff ring: a bowl far below the crown, cliffs to the sea, a grass slope to the town
+for (let b = 0; b < 360; b += 10) {
+  assert(top(b) > 100 && top(b) < 185, `crown height at ${b}`); assert(bowl(rim(b) * .3, b) < top(b) - 20, `bowl at ${b}`);
+  if (wall(b) > .99) { const [x, z] = at(b, foot(b) - 3); assert(ilchul(x, z, 60) < 25, `cliff foot at ${b}`); }
+}
+assert.equal(ilchul(DECK.x, DECK.z, 0), DECK.y);
+assert.equal(ilchul(IL.x + IL.r + 5, IL.z, 12.5), 12.5, 'ground outside stays');
+
+// only the tiles of the two places change
+let tiles = 0; for (let x = -60; x < 20; x++) for (let z = 440; z < 480; z++) tiles += near(x, z); assert(tiles >= 2 && tiles <= 5);
+for (const p of [IL, YD]) for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) assert(near(Math.floor((p.x + a * p.r * .7) / 1000), Math.floor((p.z + b * p.r * .7) / 1000)), 'tile of a place is painted');
+const n = 105, h = new Float32Array(n * n).fill(9), c = new Uint8Array(n * n).fill(1); paint(-42020, 448980, n, 10, h, c);
+const Y = Math.round((YD.z - 448980) / 10) * n + Math.round((YD.x + 42020) / 10); assert(h[Y] < 2.6 && c[Y] === 12); assert(h[0] === 9 && c[0] === 1);
+
+// meshes: closed enough, finite, inside the budget of one place
+for (const q of SITES) {
+  const H = q.k === 'ilchul' ? (x, z) => ilchul(x, z, 5) : () => 1.5; assert(q.ready(H));
+  for (const [k, d] of [['far', run(q.far())], ['near', run(q.near(H))]]) {
+    assert(d.i.length / 3 < (k === 'far' ? 9000 : 18000), `${q.k} ${k} ${d.i.length / 3} triangles`); assert(d.p.every(Number.isFinite));
+    assert(d.i.every(i => i < d.p.length / 3));
+  }
+}
+const dragon = run(SITES.find(q => q.k === 'yongduam').far()); let hi = 0; for (let i = 1; i < dragon.p.length; i += 3) hi = Math.max(hi, dragon.p[i]); assert(hi > 10 && hi < 15, `dragon ${hi} m`);
+
+// stairs, deck, gate and terrace: walkable, small
+const env = { H: (x, z) => ilchul(x, z, 5), free: () => true, cover: () => 0 };
+assert.equal(sites.sites(null, IL.x, 0, 1e5).length, 0); const S = sites.sites(null, IL.x, IL.z, 1e5);
+for (const s of S) {
+  const o = { far: sculpt(), near: sculpt(), solid() {}, text() {}, paths: 0, path() { o.paths++; } }; run(sites.build(s, env, o)); if (s.t !== 'umutgae' && s.t !== 'gate') assert(o.paths, `${s.k} can be walked`);
+}
+assert(S.length > 15); console.log('jeju-rocks ok');
