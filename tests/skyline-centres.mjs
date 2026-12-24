@@ -26,7 +26,8 @@ for (const [key, x, z] of [
   const lot = decodeChunk(read(map.chunks[tile].file)).buildings[i];
   const [cx, cz] = map.hlod.centres[key];
   assert.ok(Math.hypot(cx - x, cz - z) < .02, key);
-  const matches = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < .02 && Math.abs(lot.h - b.h) < .06);
+  // LINA Tower stands in full from afar, so its box is lowered into the model.
+  const matches = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < .02 && (key === '0,-2#163' ? b.h < lot.h : Math.abs(lot.h - b.h) < .06));
   assert.equal(matches.length, 1, 'missing fitted box at ' + key);
   assert.ok(!blocks.some(b => automaticBox(b, lot)), 'second box at the vertex mean of ' + key);
 }
