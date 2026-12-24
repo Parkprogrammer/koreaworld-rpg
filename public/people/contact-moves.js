@@ -127,12 +127,12 @@ const LIST = {
   // near: the ground right beside it, where the near foot goes first.
   climb_on: [(o) => {
     const a = o.arg || {}, u = a.u || 0, S = o.scale; if (!a.rim) return; const q = o.side === 'L' ? 1 : -1, high = a.high || 0, ankle = .09 * S;
-    const lead = smooth((u - .24) / .28), trail = smooth((u - .50 + .07 * high) / .29), close = smooth((u - .03) / .20), grip = smooth(u / .16) * (1 - smooth((u - .56) / .16)), bent = smooth(u / .18) * (1 - smooth((u - .62) / .34)), dip = smooth(u / .13) * (1 - smooth((u - .15) / .12));
+    const lead = smooth((u - .24) / .28), trail = smooth((u - .50 + .07 * high) / .29), close = smooth((u - .03) / .20), free = 1 - (a.low || 0), grip = free * smooth(u / .16) * (1 - smooth((u - .56) / .16)), bent = (.35 + .65 * free) * smooth(u / .18) * (1 - smooth((u - .62) / .34)), dip = smooth(u / .13) * (1 - smooth((u - .15) / .12));
     o.hips(0, -(.07 * dip + .20 * smooth((u - .48) / .12) * (1 - smooth((u - .66) / .3))) * S, -.05 * bent * S); o.spine((.42 + .30 * high) * bent, -.10 * q * bent * (1 - trail), 0); o.head(-(.30 + .18 * high) * bent);
     const step = (s, from, to, k, lift) => { if (!from || !to) return; const w = 4 * k * (1 - k); o.foot(s, [from[0] + (to[0] - from[0]) * k + (s === 'L' ? 1 : -1) * .07 * w * S, from[1] + (to[1] - from[1]) * smooth(k * 1.35) + ankle + lift * w, from[2] + (to[2] - from[2]) * smooth(k * 1.6 - .6)], null, 1 - smooth((u - .92) / .08), [(s === 'L' ? 1 : -1) * .35, .15, 1]); };
     step(o.other, a.lead0, a.step, lead, .10 * S); if (trail > 0 || !a.near) step(o.side, a.near || a.trail0, a.trail, trail, .10 * S); else step(o.side, a.trail0, a.near, close, .05);
     if (grip > .01) { o.hand(o.side, { point: a.hand, palm: [0, -1, 0], fingers: [.25, 0, 1], pole: [.8, .1, -.6], hand: 'palm', k: grip }); o.hand(o.other, { point: a.other, palm: [0, -1, 0], fingers: [.25, 0, 1], pole: [.8, .1, -.6], hand: 'palm', k: grip * (.25 + .75 * smooth(high * 3)) * (1 - .8 * smooth((u - .3) / .1)) }); }
-    const wide = smooth((u - .60) / .15) * (1 - smooth((u - .86) / .14)); if (wide > .01) both(s => o.hand(s, { off: [.40, -.42, .20], palm: [0, -1, .1], fingers: [.7, -.2, .6], pole: [.6, -.7, -.5], hand: 'palm', k: wide * .7 })); o.mood({ frown: .4 * bent });
+    const wide = smooth((u - .60) / .15) * (1 - smooth((u - .86) / .14)); if (wide > .01) both(s => o.hand(s, { off: [.40, -.42, .20], palm: [0, -1, .1], fingers: [.7, -.2, .6], pole: [.6, -.7, -.5], hand: 'palm', k: wide * (.35 + .35 * free) })); o.mood({ frown: .4 * bent });
   }, .06],
   // Standing on something that moves under the feet, a car roof: knees soft, feet apart, arms out. arg.k: how much, arg.ahead, arg.left:
   // how hard it pulls the person that way in m/s2; the body leans into it.

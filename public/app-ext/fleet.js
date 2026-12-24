@@ -9,6 +9,8 @@ import { addDent, dented, paintedWheels, ringGlass, seat, V0 } from './car-dents
 import { createDrive, follow, tune, G } from './fleet-drive.js';
 import { createDriveView } from './drive-view.js';
 import { createTyreMarks } from './tyre-marks.js';
+import { createGlassBits } from './glass-bits.js';
+import { addFall, FALL } from './scooter-scars.js';
 import { groundSurface } from '../sfx/sfx-core.js';
 import makeAircraft, { AIR_FUEL, airUse } from './fleet-aircraft.js';
 import makeDamage from './fleet-damage.js';
@@ -149,7 +151,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   wear().fx = damage.others; // 거리의 차, 배, 기체도 같은 연기와 불
   // 손으로 모는 차의 움직임(fleet-drive.js)과 뒤 카메라의 몸짓(drive-view.js)
   const D3 = createDrive(), M = D3.S, view = createDriveView(), land = { mu: 1, roll: 0, rough: 0, t: 0 }, I = {}, at = { x: 0, z: 0 };
-  const marks = createTyreMarks(THREE, scene);
+  const marks = createTyreMarks(THREE, scene), bits = createGlassBits(THREE, scene, (x, z, y) => sAt(x, z, y, 1.2));
   // 마른 포장에서 미끄러지는 바퀴만 자국을 남긴다. 앞바퀴는 앞이 밀리거나 ABS 가 걸릴 때, 뒷바퀴는 뒤가 끌리거나 헛돌 때
   function leaveMarks(c, spec, gripped, off) {
     const v = abs(c.speed), T = tune(spec), wet = roadGrip() < 1, dry = !off && !wet && !c.impactAir && !(c.vy < 0) && !land.rough;
@@ -202,8 +204,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if (percent == null && left < Math.round(hp) && left >= 35) onToast?.((globalThis.__i18n?.tr?.(AIR_HIT) ?? AIR_HIT).replace('{n}', left));
       return;
     }
-    if (imp > 6 && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode)
-      st.car.eject = { imp, nx, nz };
+    if (imp > FALL && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode) {
+      const c = st.car, sy = sin(c.yaw), cy = cos(c.yaw); c.eject = { imp, nx, nz };
+      if (levels && addFall(c.dents ||= [], Math.sign(nz * sy - nx * cy) || 1, imp, -nx * sy - nz * cy > .5)) press(); // 넘어질 쪽(carjack.js ejectRider)이 긁힌다
+    }
   };
   // 맞은 자리의 차체가 눌린다(car-dents.js). h: 차 가운데에서 닿은 자리까지 x, z 와 닿은 폭의 절반 half (모르면 그쪽 면 전체)
   let skinned = null; // 거리에서 빼앗은 차의 외장 { m, geo 원래 형상 }
@@ -214,7 +218,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     press();
   }
   // 자국대로 외장을 다시 만들고, 새로 깨진 유리가 있으면 소리를 낸다
-  function press(quiet) { const c = st.car, geos = dentSkin() ? [skinned.m.geometry] : levels?.dent(c.dents); if (geos) ringGlass(c.dents, geos, c.pos?.x, c.pos?.z, quiet); }
+  function press(quiet) {
+    const c = st.car, geos = dentSkin() ? [skinned.m.geometry] : levels?.dent(c.dents), { x, y, z } = c.pos || {}, v = c.speed || 0;
+    if (geos) ringGlass(c.dents, geos, { x, y, z, h: c.yaw + PI, vx: (c.kickX || 0) - sin(c.yaw) * v, vz: (c.kickZ || 0) - cos(c.yaw) * v }, quiet);
+  }
   function dentSkin() {
     const c = st.car, m = root.children.find(o => o.isInstancedMesh && o.name.startsWith('carjack-'));
     if (skinned && skinned.m !== m) unskin();
@@ -608,7 +615,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       departureModel=loadAircraft('airliner').catch(()=>{departureModel=null;});
     if (parked && st.mode !== 'drive') returnTaxi();
     fleetBrake.value = 0;
-    updateLamps(); damage.update(dt); wear().tick(dt); marks.update(dt);
+    updateLamps(); damage.update(dt); wear().tick(dt); marks.update(dt); bits.update(dt, st.pos);
     if (st.mode === 'drive' && !isAir(currentId) && currentId !== BOAT_ID) flood(st.car, dt);
     if (st.car.dents && (st.car.hp ?? 100) >= 100) mend(); // 정비소에서 고쳤다
     if (skinned && !skinned.m.parent) { unskin(); levels?.dent(st.car.dents); } // 외장을 벗으면 안쪽 차가 같은 상처로 보인다
@@ -762,7 +769,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     // 함께 하기에서는 차 이름이 글자와 숫자만으로 온다(fishing_boat -> fishingboat)
     model: (name, livery, id = FleetSpecs[name] ? name : Object.keys(FleetSpecs).find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '') === name)) => (FleetSpecs[id] ? createAircraft(id, livery) || (id === BOAT_ID ? boats.model() : FleetModels.create(id)) : null),
     selectVehicle, toggleGarage, toggleSiren, deployParachute, stowParachute, updateParachuteMotion, update,
-    dispose() { boats.dispose(); clearView(); picker?.hide(); scene.remove(root); wear().fx = null; damage.dispose(); marks.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
+    dispose() { boats.dispose(); clearView(); picker?.hide(); scene.remove(root); wear().fx = null; damage.dispose(); marks.dispose(); bits.dispose(); poolMat.dispose(); disposeObject3D(root); paraMesh?.removeFromParent(); disposeObject3D(paraMesh); },
   };
 }
 return { createFleetManager };
