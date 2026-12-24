@@ -30,7 +30,7 @@ import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
-import { chipName, weakChip } from '../public/lib/weak-chip.js';
+import { weakChip } from '../public/lib/weak-chip.js';
 import './ui/ui.css';
 import './ui/exploration.css';
 import './ui/panels.css';
@@ -53,19 +53,8 @@ for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pix
 // The same holds for turning on an extension: the first getExtension of a name waits for the card (5 s when the people opened while the city
 // still loaded). Turn on now, while the card is idle, the ones that modules ask for later; later calls get the kept object.
 { const gl = renderer.getContext(); for (const n of gl.getSupportedExtensions?.() || []) if (/compression|color_buffer_(half_)?float|parallel_shader|multi_draw|debug_renderer/.test(n)) gl.getExtension(n); }
-{ // Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
-  let ui; try { ui = JSON.parse(localStorage.getItem('seoulworld.ui.v1') || '{}'); } catch {}
-  const old = !lite && ui && !ui.q && !ui.lited && !qP.has('lite') && renderer.isWebGLRenderer && !navigator.webdriver && weakChip(renderer, D);
-  if (lite || old) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => {
-    if (lite) {
-      const cap = () => m.ratio(innerWidth, innerHeight, devicePixelRatio); let last = cap();
-      // refit: a new window size keeps the steps the guard already took (public/ui/menu.js)
-      globalThis.__koopLite = { cap, refit() { const was = last; renderer.setPixelRatio(renderer.getPixelRatio() / was * (last = cap())); } };
-      if (renderer.isWebGLRenderer) m.slimShaders(renderer.getContext());
-      renderer.setPixelRatio(__koopLite.cap());
-    } else if (m.oldName(chipName(renderer)) && m.reopen('lite')) return new Promise(() => {}); // the page opens again
-  }).catch(e => console.warn('[lite]', e));
-}
+// Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
+if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);

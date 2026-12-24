@@ -1,7 +1,7 @@
 // The lowest preset (public/lib/lite.js): pixel cap, shader text, which chips open on it, and the way in and out.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ratio, slim, oldName, reopen, PIXELS, LEAST } from '../public/lib/lite.js';
+import { ratio, slim, oldName, reopen, begin, PIXELS, LEAST } from '../public/lib/lite.js';
 import { weakName } from '../public/lib/weak-chip.js';
 import { frameGuard } from '../public/lib/frame-guard.js';
 
@@ -61,6 +61,14 @@ assert.ok(reopen('lite', W)); ui = JSON.parse(W.localStorage.getItem('seoulworld
 assert.deepEqual([ui.wish, ui.lited, JSON.parse(W.sessionStorage.getItem('koop.resume')).lat, JSON.parse(W.sessionStorage.getItem('seoulworld-rpg.back.v1')).why], ['"new"', 1, 37.5, 'lite']);
 W.localStorage.setItem = () => { throw Error('full'); };
 assert.equal(reopen('lite', W), false, 'a browser that keeps nothing does not open the page again and again');
+
+// An old chip opens in it once by itself, not when its owner chose something, not again, and not in tests.
+const chip = n => ({ isWebGLRenderer: true, r: 1, getPixelRatio() { return this.r; }, setPixelRatio(v) { this.r = v; }, getContext: () => ({ getExtension: () => null, getParameter: () => name(n), shaderSource() {} }) });
+const visit = (saved, n = 'HD Graphics 4000', nav = {}) => { const w = { localStorage: store({ 'seoulworld.ui.v1': saved }), sessionStorage: store({}), navigator: nav, location: { search: '', hash: '', pathname: '/', assign(u) { this.to = u; } } }; begin(chip(n), w); return w.location.to; };
+assert.deepEqual([visit('{}'), visit('{"q":"low"}'), visit('{"lited":2,"q":""}'), visit('{}', 'UHD Graphics 770'), visit('{}', undefined, { webdriver: true })], ['/', undefined, undefined, undefined, undefined]);
+const small = chip('HD Graphics'), V = { __koopLite: 1, innerWidth: 1366, innerHeight: 768, devicePixelRatio: 1 };
+begin(small, V); const full = small.r; small.r *= .8; V.innerWidth = 683; V.__koopLite.refit();
+assert.ok(full === ratio(1366, 768, 1) && Math.abs(small.r - ratio(683, 768, 1) * .8) < 1e-9, 'a new window size keeps the lowered resolution');
 
 // The guard may go on to the sixth resolution step although play is not far behind.
 let steps = 0; const g = frameGuard({ aim: 28, deep: true, actions: { dpr: () => { steps++; return () => {}; } } });
