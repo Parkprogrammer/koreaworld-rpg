@@ -323,7 +323,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else { leaveSaddle(); if (bikeM) bikeM.visible = false; } };
   if (sv.bike) bikeOn(true);
 
-  // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
+  // 택시: 부르면 가장 가까운 길가로 실제로 달려온다. 걸어가 뒷문을 열고 타고(traffic-ext/called-taxi.js), 요금은 내릴 때 온 만큼 낸다.
+  // 택시가 올 수 없는 곳(길 자료가 없는 섬 등)에서만 예전처럼 바로 옮겨 준다. 지역별 요금표와 심야할증(추정) 반영.
   let trip = null;
   // 시계외 할증(lib/taxi-out.js, city-interact.json fare.outCity): 탄 시도 밖 몫만 20 %. 시군구 자료는 처음 택시 요금을 볼 때 받음
   let TO = null, GU = null, guL = false;
@@ -355,20 +356,28 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     add('🎯', T.pinGoal, L.goal); add('🏠', T.pinHome, an.home); add('💼', T.pinWork, an.work);
     return out;
   };
-  const callTaxi = p => {
+  const callTaxi = (p, given) => { // given: 길에서 잡은 택시(city-interact.js)가 이미 보여 준 요금과 걸리는 분
     if (trip) return toast(T.taxiBusy);
     if (dd(p) < 300) return void (destination = null, close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
-    const info = taxiInfo(p), qv = quoted.get(p.name + '|' + R(p.x) + '|' + R(p.z)), fare = qv && performance.now() - qv[3] < 18e4 && H(qv[1] - P.x, qv[2] - P.z) < 50 ? qv[0] : info.fare; if (!pay(fare, T.taxi)) return;
+    if (given?.q) data.q ||= given.q;
+    if (!data.q) { toast(T.noWallet); quests(); return; }
+    const info = taxiInfo(p), qv = quoted.get(p.name + '|' + R(p.x) + '|' + R(p.z)), fare = given?.fare ?? (qv && performance.now() - qv[3] < 18e4 && H(qv[1] - P.x, qv[2] - P.z) < 50 ? qv[0] : info.fare);
+    if (data.q.state.won < fare) return void toast(f('poor', { w: T.taxi, f: won(fare), b: won(data.q.state.won) }));
     const plate = f('plate', { r: info.platePrefix, a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
     // 걸리는 분: 잡는 데 4분 + 도로 거리(직선 x 1.3) / 그 시각 도로 속도(city-interact.json taxiSpeed, 서울시 2024 통행속도). 개찰구 쪽 택시와 같은 셈
     const S = CIJ?.taxiSpeed, h = gameHour() ?? 12, kmh = !S ? 22 : SH?.roadKmh ? SH.roadKmh(S, h, Date.now(), !!SH.inCore && (SH.inCore(S, O.lat - p.z / O.kz, O.lon + p.x / O.kx) || SH.inCore(S, ...llNow().map(Number)))) : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
     destination = null;
-    trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
+    trip = { p, fare, base: N(fare, info.base || FA.taxi), plate, min: given?.min ?? Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로
+    ride(trip); return true;
+  };
+  // 내릴 때 낸다. 도중에 내리면 온 만큼(기본요금부터), 그사이 돈을 써서 모자라면 있는 만큼만
+  const payTaxi = (tp, share = 1) => {
+    const q = data.q, w = N(q?.state.won ?? 0, X(tp.base, R(tp.fare * share / 100) * 100)); if (w > 0 && q.addWon(-w)) SL?.logSpend('🚕', T.taxi, w); return w;
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
-  const finishTaxi = async (tp, result) => {
-    const { p, fare, plate, min } = tp, left = dd(p);
-    tp.live = null;
+  const finishTaxi = async (tp, result, share) => {
+    const { p, plate, min } = tp, left = dd(p), paid = payTaxi(tp, share);
+    tp.live = tp.job = null;
     const hop = result === 'hop';
     if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
@@ -376,7 +385,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (hop || (result === 'arrived' && left > 150)) await safeTeleport(p.x, p.z, p.name);
       if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
-      msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left) }) : f('taxiDone', { p: plate, n: p.name, f: won(fare) }));
+      msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left), f: won(paid) }) : f('taxiDone', { p: plate, n: p.name, f: won(paid) }));
+      if (result !== 'exit') toast(f('taxiPaid', { n: p.name, f: won(paid) }));
+      if (result === 'walk' && left > 40 && !nav) setNav(p); // 내린 길가에서 문 앞까지는 걷는다
       cnt('taxi');
     } finally {
       if (hop) fl.style.opacity = 0;
@@ -384,7 +395,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }
   };
   const ride = async tp => {
-    close();
+    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
+    if (trip !== tp) return;
+    tp.job = T0?.dispatch?.taxi?.call({ to: p2(tp.p), plate: tp.plate, onEnd: (why, share) => {
+      if (trip !== tp) return;
+      if (why === 'none') return void oldRide(tp);
+      if (why === 'left') { trip = null; refresh(); return; } // 타지 않았다: 요금이 없다
+      finishTaxi(tp, why === 'skip' ? 'hop' : why === 'arrived' ? 'walk' : 'exit', why === 'exit' ? share : 1);
+    } });
+    if (!tp.job) await oldRide(tp); else refresh();
+  };
+  const p2 = p => ({ x: p.x, z: p.z });
+  const oldRide = async tp => {
+    tp.job = null; close();
     if (G.online?.hour != null) {
       const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
       tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar);
@@ -790,8 +813,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     taxi: [() => {
       if (trip) {
-        const s = (trip.t - performance.now()) / 1e3;
-        return roadView() + card('🚕 ' + trip.plate, m(f('taxiTrip', { n: esc(trip.p.name), f: won(trip.fare) })) + arr(T.eta, `<em>${s > 0 ? F(s) + T.sec : T.riding}</em>`));
+        const J = trip.job, s = J?.state, on = !J || /board|rid|leav/.test(s);
+        return roadView() + card('🚕 ' + trip.plate, m(f('taxiTrip', { n: esc(trip.p.name), f: won(trip.fare) })) + arr(T.eta, `<em>${on ? T.riding : s === 'waiting' ? T.taxiHere : s === 'coming' ? dist(J.left) : T.taxiSeek}</em>`)
+          + (!on ? note(T.taxiDoor) + btn(T.taxiCancel, () => { J.cancel(); toast(T.taxiCancelled); }, 'k') : s === 'riding' ? btn(T.taxiStop, () => { J.stop(); close(); }, 'k') : ''));
       }
       if (destination) {
         const p = destination, price = taxiFare(p);
@@ -1494,10 +1518,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       }
     }
     if (bikeM && st.mode !== 'walk') bikeM.visible = false;
-    if (trip && !trip.go && performance.now() > trip.t) { trip.go = 1; ride(trip); }
     if (trip?.live) {
       const result = trip.live();
-      if (result !== 'riding') finishTaxi(trip, result);
+      if (result !== 'riding') finishTaxi(trip, result, result === 'exit' ? 1 - Math.min(1, dd(trip.p) / X(1, trip.d0 ||= dd(trip.p))) : 1);
     }
     if (open && (G.map?.bigOpen || D.querySelector('#ui-menu.open, #sw-srch.open'))) close(); // 메뉴, 큰 지도, 검색이 열리면 폰은 닫는다 (창 둘이 겹치지 않게)
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
@@ -1536,5 +1559,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   tm.textContent = kst();
 
   // inbox(from, 글, uuid): 다른 모듈이 깃든 몸의 메시지함에 한 통 넣는다 (소원을 들어준 뒤 친구의 답장, god/wish.js)
-  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, inbox: (from, t, u) => msg(from, t, u), get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, inbox: (from, t, u) => msg(from, t, u), get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare, callTaxi };
 }
