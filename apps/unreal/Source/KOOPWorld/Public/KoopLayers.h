@@ -17,10 +17,11 @@ using KoopLive::U32;
 // Advertise only features that can be consumed by this renderer. A new
 // feature does not require a protocol revision or an unrelated asset pack.
 enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
-    TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u, StreetData=2048u };
+    TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u, StreetData=2048u,
+    FlightData=4096u };
 inline U32 Supported(bool HasRig,bool HasFaces=false)
 {
-    return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData | StreetData |
+    return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData | StreetData | FlightData |
         (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
@@ -90,6 +91,23 @@ struct Air
 };
 static_assert(sizeof(Air)==40,"Unexpected weather packing");
 
+// The rest of the flown suit's state. Units and order as in flightBlock,
+// tools/pc/world/layers.mjs. The frame's camera already has its own part.
+struct Flight
+{
+    float Bank,Tilt,Thrust,Height,Hover,Kneel,Wall,Ground,Water;
+    float Felt[3],Wind[3],CameraRoll;
+    bool Valid() const
+    {
+        const auto Near=[](float V,float Most){return V>=-Most && V<=Most;};
+        for (const float V:{Height,Wall,Ground,Felt[0],Felt[1],Felt[2],Wind[0],Wind[1],Wind[2],CameraRoll})
+            if (!Near(V,1e5f)) return false;
+        return Near(Bank,1.31f) && Tilt>=-.61f && Tilt<=2.71f && KoopLive::Level(Thrust) &&
+            KoopLive::Level(Hover) && KoopLive::Level(Kneel) && (Water==0 || Water==1);
+    }
+};
+static_assert(sizeof(Flight)==64,"Unexpected flight packing");
+
 struct Frame
 {
     KoopLive::Packet Base;
@@ -103,6 +121,8 @@ struct Frame
     U32 LandmarkPhase=3u; // Day, sunset, night, or legacy without a schedule.
     Air Atmosphere{};
     bool HasAir=false;
+    Flight Suit{};
+    bool HasSuit=false;
     const Byte* Motion=nullptr;
     U32 Count=0;
     const Byte* Faces=nullptr;
@@ -181,6 +201,13 @@ struct Frame
                 std::memcpy(&Result.Atmosphere,Data+Cursor,Bytes);
                 if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
                 Result.HasAir=true;
+            }
+            else if (!std::memcmp(Tag,"FLT1",4))
+            {
+                if (Bytes!=sizeof(Flight) || Result.Base.State.Mode!=3) return false;
+                std::memcpy(&Result.Suit,Data+Cursor,Bytes);
+                if (!Result.Suit.Valid()) return false;
+                Result.HasSuit=true;
             }
             else if (!std::memcmp(Tag,"SGN1",4))
             {

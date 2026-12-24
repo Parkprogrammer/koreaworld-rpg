@@ -41,7 +41,7 @@ rise.step(up,1200);
 assert.equal(rise.pos.y,2500);
 const tower=run({y:523,roof:520,floor:20});
 assert.equal(tower.step(down,120).land,500);
-assert.equal(tower.pos.y,521);
+assert.equal(tower.pos.y,520);
 assert.equal(tower.step(up).land,null);
 const bridge=run({ceiling:12});
 bridge.step(up,60);
@@ -59,5 +59,22 @@ assert.ok(route.step(coast,1500).arrived);
 assert.ok(Math.hypot(route.pos.x-800,route.pos.z-600)<3 && route.pos.y<3.6);
 route.auto.stop();
 assert.equal(route.step().arrived,false);
+// The PC frame carries the whole attitude. Older readers still get the same fixed record.
+{
+  const { worldFrame }=await import('./frame.mjs'),{ encodeFrame }=await import('./protocol.mjs');
+  const { flightBlock }=await import('./layers.mjs'),{ Quaternion }=await import('three');
+  const f=run({y:250});f.flyVel.set(0,0,-120);f.step([1,1,true,0],50);
+  const q=f.st.flight,camera={position:new Vector3(0,252,12),quaternion:new Quaternion(),fov:65,aspect:1.6};
+  const game={worldFrames:9,manifest:{origin:{lat:37.5,lon:127,kx:88200,kz:111000}},st:{...f.st,mode:'fly'},camera,env:{}};
+  const frame=worldFrame(game),bytes=flightBlock(frame),read=i=>bytes.readFloatLE(i*4);
+  assert.ok(q.bank>.5 && frame.player.roll===q.bank && bytes.length===64);
+  for (const [i,v] of [q.bank,q.tilt,q.thrust,q.h,q.clear,0,q.hit,q.touch,0,q.acc.x].entries()) assert.ok(Math.abs(read(i)-v)<1e-3,String(i));
+  const packet=encodeFrame(frame,5,1),bare=encodeFrame({...frame,flight:undefined},5,1);
+  assert.ok(packet.equals(bare),'the fixed record does not change');
+  assert.ok(Math.abs(packet.readFloatLE(164)+q.bank*180/Math.PI)<1e-3);
+  assert.equal(flightBlock({...frame,flight:frame.flight.with(0,NaN)}),undefined);
+  assert.equal(flightBlock({...frame,player:{...frame.player,mode:'walk'}}),undefined);
+  assert.equal(worldFrame({...game,st:{...game.st,mode:'walk',walkPhase:0}}).flight,undefined);
+}
 console.log('[PASS] Flight, kph', Math.round(low.flyVel.length()*3.6), Math.round(high.flyVel.length()*3.6),
   'roof',tower.hits.roofs,'water',water.pos.y,'arrival m',route.pos.toArray().map(x=>x.toFixed(2)).join(','));

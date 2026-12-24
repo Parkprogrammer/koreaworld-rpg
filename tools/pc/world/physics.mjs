@@ -8,7 +8,6 @@ import { createFlightStep,createAutoFly } from '../../../src/autofly.js';
 import { axes, fmt, getSh, makeGeo, setStreamerShaders, KOREA_WORLD_BOUNDS as WB } from '../../../src/streamer.js';
 import { FleetSpecs, FLEET_ORDER, setFleetSpecs } from '../../../src/fleet/specs.js';
 import { placeVehicle,stepOut } from '../../../src/fleet/boarding.js';
-import { steerRoad } from '../../../src/fleet/handling.js';
 import { fleetBrake, fleetNight } from '../../../src/fleet/exterior.js';
 import { getFleetMeta, loadFleetPack } from '../../../src/fleet/models.js';
 import { disposeObject3D } from '../../../src/zero-hitch.js';
@@ -46,7 +45,7 @@ function fleetAdapter(pack,context) {
   globalThis.document={ getElementById:()=>null };
   try {
     const {createFleetManager}=makeFleet({ THREE,FleetSpecs,FLEET_ORDER,setFleetSpecs,
-      steerRoad,fleetBrake,fleetNight,FleetModels,getFleetMeta,disposeObject3D,getSh,axes,fmt,makeGeo,lifeText });
+      fleetBrake,fleetNight,FleetModels,getFleetMeta,disposeObject3D,getSh,axes,fmt,makeGeo,lifeText });
     return createFleetManager(context);
   } finally {
     delete globalThis.document;
@@ -236,8 +235,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       else if (st.mode==='fly') {
         const input=axes(keys);
         if (autoFly.on && (input[0]||input[1]||input[3])) autoFly.stop();
+        const air=game.weather?.getWindVector?.(pos.x,pos.y,pos.z,{});
+        if (air) { st.flight.wind.x=air.x||0; st.flight.wind.z=air.z||0; }
         const result=flyStep(dt,input,pos.y-heightAt(pos.x,pos.z),autoFly);
-        if (result.arrived || result.land!==null) suit(false);
+        if (result.arrived || result.land!==null) {
+          suit(false);
+          if (result.run>3) st.coast={x:st.flyVel.x,z:st.flyVel.z};
+        }
       }
       temperature();
       fleet.update(dt,keys,vel);
