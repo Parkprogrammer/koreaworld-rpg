@@ -4,6 +4,9 @@
 // is left out of the picture and has its turn in the next frames.
 const BUDGET = 4; // ms a frame. One object always gets through, however long it takes.
 const MOST = 8 << 20; // bytes a frame, likewise
+// Where frames are long anyway, 4 ms of each would keep a street without its lamps for minutes. New objects then get this
+// share of the time: 7 ms at 20 frames a second. The shorter of the last two frames counts, so one stall does not make another.
+const SHARE = .15, WIDEST = 12;
 
 export function paceBuilds(renderer, budget = BUDGET, most = MOST) {
   const { _nodes: nodes, _objects: objects, _geometries: geometries, _pipelines: pipelines, backend } = renderer;
@@ -49,6 +52,7 @@ export function paceBuilds(renderer, budget = BUDGET, most = MOST) {
   const strip = geometries.deleteNodeAttributes;
   geometries.deleteNodeAttributes = function (o) { if (built(o)) strip.call(this, o); };
 
+  let begun = 0, gap = 0, wide = 1; // when this frame began, how long the last one took, how much wider the limits are
   let spent = 0, bytes = 0, world = 0, all = 0; // of this frame. world: new objects without the shadows
   let late = false, was = false; // something other than a shadow waits, in this frame and in the last one
   let depth = 0, since = 0, sent = 0, starts = false; // of the object being drawn
@@ -82,12 +86,14 @@ export function paceBuilds(renderer, budget = BUDGET, most = MOST) {
     };
   }
   return {
-    on: false, skipped: 0, budget, most,
+    on: false, skipped: 0, budget, most, share: SHARE,
     // For tests: what new objects took in this frame.
     get took() { return { objects: all, bytes, spent }; },
     next(scenes) {
       for (const o of waiting) if (objects._renderObjects.has(o) && !built(o) && o.initialCacheKey !== o.getCacheKey()) o.dispose();
       waiting.clear(); leaving = null;
+      const now = performance.now(), took = begun ? now - begun : 0;
+      wide = Math.max(1, Math.min(WIDEST, Math.min(took, gap) * this.share / BUDGET)); begun = now; gap = took;
       spent = bytes = world = all = 0; was = late; late = false; this.skipped = 0; this.scenes = scenes;
     },
     // Asked before an object is drawn, with the arguments of _renderObjectDirect.
@@ -95,7 +101,7 @@ export function paceBuilds(renderer, budget = BUDGET, most = MOST) {
       // Stills drawn aside, such as portraits, are taken once and must be complete.
       if (!this.on || !this.scenes.includes(scene)) return false;
       // Shadows are drawn first. They get half while things wait, or those would come after all shadows.
-      const shadow = material.isShadowPassMaterial === true, part = shadow && was ? .5 : 1;
+      const shadow = material.isShadowPassMaterial === true, part = (shadow && was ? .5 : 1) * wide;
       if (!(shadow ? all : world) || spent < this.budget * part && bytes < this.most * part) return false;
       const o = objects.get(object, material, scene, camera, lights, renderer._currentRenderContext, clipping, pass);
       if (built(o) || o.koopFollows) return false;

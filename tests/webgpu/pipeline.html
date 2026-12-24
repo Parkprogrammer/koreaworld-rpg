@@ -349,7 +349,7 @@ window.behind = async () => {
   // boxes seen for the first time, pictures sent, pipelines built inside it, and boxes that were seen before and are gone.
   const crowds = [];
   for (const [budget, most] of [[], [Infinity, 1 << 20], [0, 1 << 30]]) {
-    const { builds } = R, usual = [builds.budget, builds.most]; if (most) Object.assign(builds, { budget, most });
+    const { builds } = R, usual = [builds.budget, builds.most, builds.share]; builds.share = 0; if (most) Object.assign(builds, { budget, most });
     const now = new Set(), seen = new Set(), each = [], boxes = Array.from({ length: 200 }, (_, i) => {
       const map = new T.DataTexture(new Uint8Array(256 * 128 * 4).fill(i), 256, 128), b = box(-5 + i % 20 * .5, .5 + (i / 20 | 0) * .4, -8, .3, .3, .3, new T.MeshStandardMaterial({ map })); map.needsUpdate = true; return b;
     }), maps = new Set(boxes.map(b => b.material.map)), { updateTexture } = backend, { createRenderPipeline } = backend; let row;
@@ -362,7 +362,7 @@ window.behind = async () => {
       for (const b of seen) if (!now.has(b)) row.gone++;
       for (const b of now) if (!seen.has(b)) { seen.add(b); row.fresh++; }
     }
-    Object.assign(backend, { draw, updateTexture, createRenderPipeline }); [builds.budget, builds.most] = usual;
+    Object.assign(backend, { draw, updateTexture, createRenderPipeline }); [builds.budget, builds.most, builds.share] = usual;
     scene.remove(...boxes); for (const b of boxes) { b.geometry.dispose(); b.material.map.dispose(); b.material.dispose(); } await frame();
     crowds.push({ each, seen: seen.size });
   }
