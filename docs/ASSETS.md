@@ -775,6 +775,12 @@ Subway platform ceilings and the headers over the screen doors are now close to 
 
 The walls of metro fare halls (`public/metro/metro-fittings.js`) carry light boxes, lockers, a certificate machine, hydrants and extinguishers, network and area maps, AED boxes and benches between the exits. All prints share one atlas, one extra draw a hall. Mainline stations (`public/metro/rail-terminal.js`, `public/metro/seoul-terminal.js`) have pale granite floors, lit shop interiors and ticket machines, and Seoul Station also has waiting seats and a lit upper food hall. Layout, sizes, wording and shop types are estimates or invented, with no real campaigns or brands. The network map is a loose schematic.
 
+#### Seoul Station roofs and square / 서울역 지붕과 광장
+
+승강장 지붕(`public/props-ext/railways.js`)은 북쪽 가로 동, 천창이 놓인 양옆 금속 지붕 동, 가운데 유리 지붕으로 나누고, 옥상 주차장의 세 칸 중 두 칸꼴로 차를 세웠습니다. 광장과 역사 아래 바닥은 포장으로 바꿨습니다. 나눔과 경계는 위성 사진(Esri World Imagery, 2026년 12월 열람)을 눈으로 대조했고, 지붕 높이와 창틀 수는 추정입니다.
+
+The train hall roof (`public/props-ext/railways.js`) is a cross block at the north end, two metal wings with raised skylights and a glass roof between them. About two in three rooftop parking bays are taken. The square and the floor under the raised halls are paved. The division and outlines were checked by eye against satellite imagery (Esri World Imagery, viewed December 2026). Heights and glazing counts are estimates.
+
 #### Gimpo Airport / 김포국제공항
 
 **김포국제공항 국내선 청사와 관제탑** (`gimpo-airport.glb`, `scripts/blender/gen_hero_gimpo_airport.py`, CC-BY-SA-4.0). 앞쪽은 평평하고 뒤로 갈수록 휘어 올라가는 2단 지붕, 비스듬한 양 끝, 전면 유리 홀과 가는 흰 기둥, 유리 앞의 국내선 간판을 위키미디어 공용 사진("GMP domestic.jpg")과 위성 사진을 눈으로 대조해 자체 제작했습니다. 처마 선과 지붕 끝은 위성 사진을 따르되, 지붕 뒤쪽 끝은 앞으로 4 m, 북서쪽 끝은 안쪽으로 16 m 줄였습니다. 높이, 외벽 간격, 경사로, 출입구 수, 관제탑의 위치와 윤곽은 추정이고, 중정 뒤의 후면 홀은 만들지 않았습니다. 간판 글자는 Noto Sans CJK Bold (SIL OFL 1.1) 윤곽입니다.

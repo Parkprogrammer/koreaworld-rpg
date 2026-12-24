@@ -5,6 +5,7 @@
  *   Satellite land cover read shaded or light paving as lawn, so the plaza of the Peace Gate and the one of Yeouido Park were meadows with trees.
  *   Lawn, wood, field and plain urban ground inside a square -> 6 paved square (the few asphalt ones too: worn asphalt is as light as stone from above).
  *   Only places at least two points (20 m) wide: a narrower strip would come out as a row of dots. Water, bare soil, school yards, campuses and car parks stay.
+ *   TRACED adds squares that the map data leaves out.
  *   Idempotent.
  * Usage: node scripts/paint-squares-seoul.mjs [--check], afterwards node scripts/build-playgrounds.mjs
  */
@@ -24,8 +25,13 @@ const inside = (x, z, rings) => {
   return c;
 };
 
+// Squares that are not in OpenStreetMap, outlined by eye over Esri World Imagery (viewed December 2026, about 5 m).
+const TRACED = [
+  ['s', [[126.97144, 37.55534, 126.97173, 37.55534, 126.97173, 37.55664, 126.97205, 37.55664, 126.97209, 37.55492, 126.97197, 37.55454, 126.9717, 37.55437, 126.97133, 37.55437, 126.97133, 37.55504]]], // Seoul Station, east plaza
+  ['s', [[126.97001, 37.55599, 126.97134, 37.55599, 126.97134, 37.55383, 126.97001, 37.55383]]], // floor under the raised Seoul Station halls
+];
 const want = new Uint8Array(nx * nz);
-for (const [, raw] of read('data/overture-squares.json').rows) {
+for (const [, raw] of [...read('data/overture-squares.json').rows, ...TRACED]) {
   const rings = raw.map(r => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([(r[i] - O.lon) * O.kx, (O.lat - r[i + 1]) * O.kz]); return p; });
   const X = rings[0].map(p => p[0]), Z = rings[0].map(p => p[1]);
   const i0 = Math.max(0, Math.ceil((Math.min(...X) - x0) / cell)), i1 = Math.min(nx - 1, Math.floor((Math.max(...X) - x0) / cell));

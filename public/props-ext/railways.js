@@ -147,33 +147,48 @@ const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48
 const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_LAMP = [.35, .04, .03], C_PANEL = [.085, .085, .09], C_HAZ = [.80, .52, .03], C_FENCE = [.035, .10, .065], C_WALL = [.70, .72, .73], C_KERB = [.31, .31, .295], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
-// 선상역사 외곽과 높이는 타일 원본, 채광창과 창틀 분할은 추정. 선로와 같은 한 메시.
+// 선상역사 외곽과 높이는 타일 원본, 지붕 높이와 창틀 분할은 추정. 선로와 같은 한 메시.
 const seoulRange = (x, z) => (x + 584) ** 2 + (z - 1178) ** 2 < 2600 ** 2;
 const southHall = p => p[0] === -6965 && p[1] === 15702;
 function hallRoof(quad, y, close) {
-  const rib = [.73, .77, .8], frame = [.26, .32, .37], pane = [.17, .33, .45];
-  // 남북 방향으로 긴 지붕 다섯 동. 가운데 채광창은 넓고 높게, 동 사이의 홈은 빗물받이로 남긴다.
-  const edges = [-693, -671, -649, -620, -598, -576];
-  for (let i = 0; i < 5; i++) {
-    const x = edges[i] + .5, w = edges[i + 1] - x - .5, rise = i === 2 ? 4.2 : 2.5;
-    const n = close ? 8 : 4;
-    const pt = (k, z, dy = 0) => [x + w * k / n, y + .4 + rise * Math.sin(Math.PI * k / n) + dy, z];
-    for (let k = 0; k < n; k++) {
-      const glass = Math.abs((k + .5) / n - .5) < .2;
-      quad(pt(k, 1567), pt(k + 1, 1567), pt(k + 1, 1411), pt(k, 1411), glass ? pane : rib);
-      for (const z of [1411, 1567]) {
-        const a = pt(k, z), b = pt(k + 1, z);
-        quad(a, b, [b[0], y, z], [a[0], y, z], glass ? C_GLS : frame);
-      }
-      if (!close) continue;
-      for (let z = 1411; z <= 1567; z += 12) {
-        quad(pt(k, z + .22, .09), pt(k + 1, z + .22, .09), pt(k + 1, z - .22, .09), pt(k, z - .22, .09), glass ? rib : frame);
-      }
+  // 위성 사진(Esri World Imagery, 2026년 12월 열람)의 나눔: 북쪽 가로 동, 양옆 금속 지붕 동, 가운데 유리 지붕과 그 양옆 홈통. 높이는 추정.
+  const metal = [.19, .2, .205], seam = [.15, .16, .165], trim = [.5, .52, .52], pane = [.055, .11, .105], bar = [.15, .22, .21], dark = [.05, .065, .07], gutter = [.2, .195, .18];
+  const N = 1409, B = 1444, S = 1567, base = y + .4;
+  const top = (x0, x1, z0, z1, h, c) => quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], c);
+  const rim = (x0, x1, z0, z1, h0, h1, c) => { const P = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]; for (let i = 0; i < 4; i++) { const [a, b] = P[i], [d, e] = P[(i + 1) % 4]; quad([a, h0, b], [d, h0, e], [d, h1, e], [a, h1, b], c); } };
+  // 등이 굽은 천창: 밝은 틀 안의 어두운 유리. along = 긴 쪽이 동서면 1, 남북이면 0
+  const lens = (x, z, l, w, h, along) => {
+    const m = close ? 6 : 2, at = (k, o, dy) => { const t = -l / 2 + l * k / m, q = h + dy + .75 * Math.sin(Math.PI * k / m); return along ? [x + t, q, z + o] : [x + o, q, z + t]; };
+    for (let k = 0; k < m; k++) {
+      quad(at(k, -w / 2, .1), at(k + 1, -w / 2, .1), at(k + 1, w / 2, .1), at(k, w / 2, .1), trim);
+      quad(at(k, -w / 2 + .28, .16), at(k + 1, -w / 2 + .28, .16), at(k + 1, w / 2 - .28, .16), at(k, w / 2 - .28, .16), dark);
+      if (close) for (const o of [-w / 2, w / 2]) { const a = at(k, o, .1), b = at(k + 1, o, .1); quad([a[0], h - .1, a[2]], [b[0], h - .1, b[2]], b, a, trim); }
     }
-    for (const k of [0, n]) {
-      const a = pt(k, 1411), b = pt(k, 1567);
-      quad(a, b, [b[0], y, b[2]], [a[0], y, a[2]], frame);
-    }
+  };
+  // 북쪽 가로 동: 평지붕에 남북으로 난 천창 열일곱 줄
+  top(-693, -576, N, B, base + 2.6, metal); rim(-693, -576, N, B, y, base + 2.9, trim);
+  for (let i = 0; i < 17; i++) lens(-684.6 + i * 6.25, (N + B) / 2 - 1, 27, 1.9, base + 2.6, 0);
+  // 양옆 동: 15 m마다 천창이 하나씩 놓인 금속 지붕
+  for (const [a, b] of [[-693, -657], [-600, -576]]) {
+    top(a, b, B, S, base + 1.4, metal); rim(a, b, B, S, y, base + 1.65, trim);
+    for (let i = 0; i < 9; i++) lens((a + b) / 2, B + 1.6 + i * 14.9, (b - a) * .72, 2.1, base + 1.4, 1);
+    if (close) for (let x = a + 2; x < b - 1; x += 2.4) top(x - .06, x + .06, B, S, base + 1.44, seam);
+  }
+  // 홈통과 가운데 유리 지붕: 완만한 활꼴, 촘촘한 살, 양옆으로 내민 흰 가새
+  for (const [a, b] of [[-657, -650], [-610, -600]]) top(a, b, B, S, base + .2, gutter);
+  const n = close ? 10 : 4, x0 = -650, x1 = -610, pt = (k, z, dy = 0) => [x0 + (x1 - x0) * k / n, base + 1.2 + 2.8 * Math.sin(Math.PI * k / n) + dy, z];
+  for (let k = 0; k < n; k++) {
+    quad(pt(k, S), pt(k + 1, S), pt(k + 1, B), pt(k, B), pane);
+    for (const z of [B, S]) { const a = pt(k, z), b = pt(k + 1, z); quad(a, b, [b[0], y, z], [a[0], y, z], C_GLS); }
+    if (!close) continue;
+    for (let z = B + 4; z < S; z += 4.1) quad(pt(k, z + .08, .06), pt(k + 1, z + .08, .06), pt(k + 1, z - .08, .06), pt(k, z - .08, .06), bar);
+    if (k) { const [x, h] = pt(k, B, .08); top(x - .1, x + .1, B, S, h, bar); }
+  }
+  for (const x of [x0, x1]) { const [, h] = pt(0, B); quad([x, y, B], [x, y, S], [x, h, S], [x, h, B], trim); top(x - .35, x + .35, B, S, h + .1, trim); }
+  if (close) for (let i = 0; i < 4; i++) for (const [x, d] of [[x0, -7], [x1, -7]]) {
+    const z = B + 15 + i * 30, h = base + 3.4;
+    quad([x, h, z + 3.6], [x, h, z + 3], [x + d, h + 1.2, z - .3], [x + d, h + 1.2, z + .3], trim);
+    quad([x, h - .4, z + 3.3], [x, h, z + 3.3], [x + d, h + 1.2, z], [x + d, h + .8, z], trim);
   }
 }
 

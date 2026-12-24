@@ -33443,17 +33443,17 @@
     {
       "path": "models/heroes/seoul-station.glb",
       "watermarkId": "models/heroes/seoul-station.glb",
-      "sha256": "da621a94391373e8514edd2eab6ac876e44c593644937003f697bbd4f424d360",
-      "bytes": 1238052,
+      "sha256": "b7cd47c213ed8743d32318caa3d1764c541dffc700b694b74651d16aa8c89d38",
+      "bytes": 1398964,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.001,
       "geomMask": 7,
-      "geomBits": 2843,
-      "matchedBits": 2837,
-      "matchRate": 0.99789,
-      "zScore": 53.0947,
-      "tris": 22980
+      "geomBits": 3200,
+      "matchedBits": 3194,
+      "matchRate": 0.998125,
+      "zScore": 56.3564,
+      "tris": 26478
     },
     {
       "path": "models/heroes/seoul-wongaksa.glb",
