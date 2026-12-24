@@ -154,7 +154,33 @@ for (const engine of engines.length ? engines : ['chromium']) {
       await hit('.north-scenes figure:first-child .model-launch');
       await ready();
       assert.match(await q('#model-title').textContent(),/류경호텔|Ryugyong/);
+      await page.evaluate(()=>performance.mark('opened-in-place'));
+      await action('locate');
+      await q('#kr-view-model').waitFor();
+      await page.waitForFunction(()=>document.activeElement?.id==='kr-go');
+      assert.equal(new URL(page.url()).searchParams.get('mark'),'Ryugyong Hotel');
+      assert.equal(await page.evaluate(()=>performance.getEntriesByName('opened-in-place').length),1);
+      assert.equal(await canvas.count(),0);
+      assert.match(await q('#kr-name').textContent(),/류경호텔|Ryugyong/);
+      await hit('#kr-view-model');
+      await ready();
+      assert.match(await q('#model-title').textContent(),/류경호텔|Ryugyong/);
       await close();
+
+      // An interrupted first map request keeps the chosen station through retry.
+      await page.route('**/peninsula.json',r=>r.fulfill({status:503,body:''}),{times:1});
+      await page.goto(base+'?lang='+lang+'&model=kp-station&studio=night#north');
+      await ready();
+      await action('locate');
+      await hit('#kr-error button');
+      await page.waitForFunction(()=>new URL(location.href).searchParams.get('mark')==='Pyongyang Station');
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      const game=await q('#kr-go').boundingBox();
+      assert(game && game.y>=0 && game.y+game.height<=height+1, JSON.stringify(game));
+      assert.equal(await q('#kr-go').evaluate(el=>el===document.activeElement),true);
+      const url=new URL(page.url());
+      assert.equal(url.hash,'#peninsula');
+      assert(!['model','look','studio'].some(k=>url.searchParams.has(k)));
       assert.deepEqual(errors,[]);
       console.log(engine,width,'drag, lighting, pose link, keyboard, model formats, retry and cancellation passed');
       await page.close();

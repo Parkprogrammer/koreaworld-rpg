@@ -113,6 +113,13 @@ export async function run({page, url, capture, side}) {
     assert.match(await $('#model-title').textContent(),/류경호텔/);
   }
   await save('map-model');
+  if (after) {
+    await action('locate');
+    await page.waitForFunction(()=>document.activeElement?.id==='kr-go');
+    await page.waitForFunction(()=>document.getElementById('kr-grid').value==='100 m 격자');
+    assert.equal(new URL(page.url()).searchParams.get('mark'),'Ryugyong Hotel');
+  }
+  await save('locate');
   await page.goto(url+'tour.html?lang=ko#landmarks',{waitUntil:'domcontentloaded'});
   await page.evaluate(()=>document.fonts.ready);
   await $('#landmarks').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));

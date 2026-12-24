@@ -21,10 +21,11 @@ const day = t('낮','Day'), night = t('밤','Night');
 const rotate = t('드래그하거나 방향키로 회전하세요.', 'Drag or use the arrow keys to rotate.');
 const notice = t('게임 모델입니다. 일부 높이와 외관은 추정입니다.', 'Game model. Some heights and facades are estimates.');
 room.innerHTML = [
-  '<div class="model-head"><div><small>' + cube + ' KO-OP &nbsp; / &nbsp; 3D</small>',
+  '<div class="model-head"><div><small>' + cube + ' KO-OP / 3D</small>',
   '<h3><button type="button" data-model-action="choose" aria-controls="model-finder" aria-expanded="false" title="' +
     t('다른 모델 찾기','Find another model') + '"><span id="model-title"></span>' + '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>' + '</button></h3></div>',
   '<div class="model-light">',
+  button('locate',t('지도에서 보기','Show on map'), icon('pin') + t('지도','Map')),
   button('day', day, '<svg aria-hidden="true" class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>' + day),
   button('night', night, '<svg aria-hidden="true" class="ic" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3 9.3 9.3 0 1 0 21 14Z"/></svg>' + night), '</div>',
   button('close', t('닫기','Close'),icon('close')), '</div>',
@@ -48,7 +49,7 @@ const panel = $('#model-room .model-status'), info = $('#model-room .model-help'
 const control = name => room.querySelector('[data-model-action="' + name + '"]');
 const labels = (name, entry) => entry?.[en ? 1 : 0] || name;
 let request, stage, site, catalogue, opener, flash, selection;
-let dark = false;
+let dark = false, locateAfterClose = '';
 
 function setLight(value) {
   dark = value;
@@ -72,6 +73,7 @@ async function openModel(choice, source, atNight = false) {
   const {signal} = abort;
   site = choice.id;
   title.textContent = choice.name || labels(t('3D 모델','3D model'), Object.hasOwn(northern, site) && northern[site]);
+  control('locate').disabled = true;
   room.setAttribute('aria-busy', 'true');
   panel.hidden = false;
   panel.querySelector('p').textContent = t('모델을 불러오는 중입니다.', 'Loading the model.');
@@ -90,6 +92,7 @@ async function openModel(choice, source, atNight = false) {
     });
     if (!Object.hasOwn(catalogue, site)) throw Error('unknown model');
     const entry = catalogue[site];
+    control('locate').disabled = false;
     title.textContent = labels('',northern[site] || entry);
     const { createStage } = await import('./model-stage.js');
     if (signal.aborted) return;
@@ -122,13 +125,27 @@ async function openModel(choice, source, atNight = false) {
 }
 function closeModel() {
   stop();
-  opener?.focus({preventScroll:true});
+  if (!locateAfterClose) opener?.focus({preventScroll:true});
   const url = new URL(location.href);
   if (url.searchParams.has('model')) {
     url.searchParams.delete('model');
     url.searchParams.delete('studio');
     url.searchParams.delete('look');
     history.replaceState(history.state, '', url);
+  }
+  if (locateAfterClose) {
+    // Finish closing the dialog before moving focus or scrolling the document.
+    const name = locateAfterClose;
+    locateAfterClose = '';
+    const jump = new CustomEvent('koop:locate-model', {cancelable:true, detail:name});
+    if ($('#kr')?.dispatchEvent(jump) !== false) {
+      // The static map can also be reached by a direct link if its script is still loading.
+      const target = new URL(location.pathname, location.href);
+      target.searchParams.set('lang', en ? 'en' : 'ko');
+      target.searchParams.set('mark', name);
+      target.hash = 'peninsula';
+      location.assign(target.href);
+    }
   }
 }
 async function share() {
@@ -157,6 +174,10 @@ room.addEventListener('click', e => {
   else if (action === 'day' || action === 'night') setLight(action === 'night');
   else if (action === 'retry') openModel(selection, opener, dark);
   else if (action === 'share') share();
+  else if (action === 'locate' && catalogue?.[site]) {
+    locateAfterClose = labels('', catalogue[site]);
+    room.close();
+  }
   else if (action) stage?.move(action);
   else if (e.target === room) {
     const r = room.getBoundingClientRect();
