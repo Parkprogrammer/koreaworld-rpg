@@ -168,7 +168,8 @@ await test('placed shop signs key at most ten ground-floor bays without changing
     const [a, b] = planChunkSigns([[x, 11, 0, 0, '카페'], [x2, 11, 0, 2, '병원']],
       { ...wall(9, 2), rooms: a => { out = a; } });
     assert.equal(b[6], 1, 'a full 35 cm gap should keep both signs on the ground floor');
-    assert.ok(Math.abs(Math.abs(b[1] - a[1]) - a[2] - b[2] - .35) < 1e-12);
+    // The boards then move to the middle of their windows, which can only widen the gap.
+    assert.ok(Math.abs(b[1] - a[1]) - a[2] - b[2] > .35 - 1e-12);
     assert.equal(out[13], bits);
   }
   // Convenience stores are open all night (kind 14) and also take the free window under the rest of a wide board. Supermarkets close.

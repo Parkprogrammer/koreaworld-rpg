@@ -649,14 +649,17 @@ export function* planSignsGen(shops, ctx) {
   }
 
   // A shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], [f, t, hw, , yB, , fl, , name] = it;
+  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
+  // The blade above stays by the first place (home).
+  for (let k = 0; k < 3; k++) for (let i = fixed; i < placed.length; i++) {
+    const it = placed[i], [f, t, hw, , yB, , fl, , name] = it, home = it[11] ??= [t, hw, hw];
     if (fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
-    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), u = t % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
-    let w = (Mmin(u, bay - u) - .3) * (.8 + hashStr(name) % 5 * .05);
-    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - t : t - o[1]) - SIGN_GAP);
-    if (!own || w < hw + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (t + e) + f[6] * .25, f[1] + f[9] * (t + e) + f[7] * .25, f[11], yB))) continue;
-    it[2] = w; own[0] = t - w; own[1] = t + w;
+    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
+    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
+    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
+    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
+    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
+    if (!k) home[1] = w;
   }
 
   // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
@@ -704,7 +707,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   // No inferred vertical or rooftop copies for known placements.
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     if (!(i & 63)) yield;
-    const [f, t, hw, , , yT, fl, cat, name] = placed[i], n = [...name].length;
+    const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * .44 + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + .45, vh), y1 = y0 + vh;
@@ -816,6 +819,12 @@ const TRAY = [['#293643', '#f8f6f0'], ['#33291f', '#f6ecd6'], ['#d5d3cb', '#2330
 // White, red, yellow and blue boards stand between the dark ones on every Korean shopping street. One row of picks per trade, the last for pharmacies.
 const WHITE = '#f3f0e7', BOARDS = [[WHITE, '#1b4a94'], [WHITE, '#b8242a'], [WHITE, '#1c6a45'], [WHITE, '#26282c'], ['#b9262b', WHITE], ['#1f5aa8', WHITE], ['#1f7a48', WHITE], ['#e6b92e', '#2a2320'], ['#cf6420', WHITE], ['#6b4327', '#f6ecd6'], ['#232830', WHITE], ['#1a1b1d', '#f0c23a']];
 const PICK = ['1344789ab', '13456789a', '000256', '0123567', '1348ab', '023569a', '226'];
+// Streets of small cafes and studios: Seongsu, Yeonnam, Hannam, Garosu-gil, Seochon, Mangwon as [x, z, radius] in metres. Six boards in ten there
+// (estimate; one in twelve elsewhere) are plain sheet, wood or plaster with small single letters set apart on it.
+const CALM = [[6830, 2560, 750], [-4670, 230, 520], [2030, 3480, 520], [4000, 5120, 480], [-690, -1500, 420], [-6580, 1160, 420]];
+const SHEET = [['#d9d5ca', '#26282c'], ['#8b8a85', '#f4f1e8'], ['#2b2c2e', '#efe9dc'], ['#6d4a35', '#f6ecd6'], ['#c9c1b0', '#5a3a28'], ['#39443d', '#e9dfc6'], ['#efece4', '#26282c'], ['#7b3f2c', '#f4eadb']];
+const calm = ([f, , , , , , , cat, name]) => !pharmacy(cat, name) && !/분식|떡볶|국밥|식당|의원$|부동산/.test(name) &&
+  (hashStr(name) >>> 16) % 100 < (CALM.some(c => Mhy(f[0] - c[0], f[1] - c[1]) < c[2]) ? 60 : 8);
 const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은행$/;
 
 function signStyle(it) {
@@ -837,6 +846,9 @@ function signStyle(it) {
   if (fl === 6) return { style: 'bar', bg: '#202630', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0', lt: false, accent: '#d4a359', aspect: 1 };
   if (br) { const lt = parseInt(br[0].slice(1, 3), 16) > 200; return { style: 'panel', bg: br[0], face: br[1], lt, accent: br[1], aspect: (hw * 2) / Mmax(.3, yT - yB), sp: br[2] }; }
   const h = hashStr(name), sm = h % 12, cleanWall = !f[12] || fl >= 2;
+  if (fl === 1 && !cleanWall && calm(it)) {
+    const [bg, face] = SHEET[(h >>> 7) % SHEET.length]; return { style: 'panel', calm: 1, plain: 1, bg, face, lt: false, accent: face, aspect: 1 };
+  }
   const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 10 ? 'panel' : 'halo');
   // 추정 외장. 같은 업종에서 간판 형태와 판 색깔이 같이 반복되지 않도록 다른 비트를 쓴다.
   const rx = pharmacy(cat, name);
@@ -1024,7 +1036,7 @@ export function bakeGlyphSign(B, it, atlas) {
         quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, y - .025, y + .025, _su, rail, 0);
     }
   } else {
-    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, sp || halo ? lin(S.bg, .45) : lin(ALU, .8), halo ? .12 : .45, !sp && !halo); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
+    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, sp || halo || S.calm ? lin(S.bg, .45) : lin(ALU, .8), S.calm ? 0 : halo ? .12 : .45, !sp && !halo && !S.calm); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
     // 브랜드 간판은 실제 간판의 가로 색 띠, 그 밖에는 하단 포인트 띠
     if (sp) for (const [a, b, c] of sp.s || []) quad(B, cx, cz, nx, nz, frontD + .004, -hw, hw, yB + h * a, yB + h * b, _su, lin(c), .45);
     else if (!S.flat && !S.plain) quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
@@ -1041,6 +1053,7 @@ export function bakeGlyphSign(B, it, atlas) {
   const chars = sp?.ch || [...name], slots = chars.map(ch => atlas.glyph(ch));
   let lh = h * (bar ? .74 : sp?.k || .6), adv = 0;
   for (const s of slots) adv += atlas.adv(s);
+  const gap = S.calm ? .22 : 0; adv += gap * (chars.length - 1);
   if (!chars.length || !(adv > 0)) return;
   const gs = sp?.g ? h * .76 : 0, gw = gs * 1.12, avail = x1 - x0 - gw;
   // Sign makers differ in letter height and width (estimate). A long name gets smaller letters, not thin ones.
@@ -1048,8 +1061,9 @@ export function bakeGlyphSign(B, it, atlas) {
   let sx = sp ? 1 : [1, .9, 1.12, 1][cut % 4];
   if (!sp && !bar) lh *= [1, .86, 1.1][cut % 3];
   if (adv * lh * sx > avail) { sx = Mmax(sp ? .62 : .78, Mmin(sx, avail / (adv * lh))); lh = Mmin(lh, avail / (adv * sx)); }
+  if (S.calm) { sx = 1; lh = Mmin(h * (.34 + cut % 3 * .05), avail / adv); }
   const q = lh / .78, lw = lh * sx;
-  let pen = (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
+  let pen = S.calm && cut % 5 < 2 ? x0 : (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
   const yo = bar || S.flat ? 0 : h * (sp?.y ?? .04);
   for (let i = 0; gs && i < sp.g.length; i++) {
     const s = atlas.glyph(sp.g[i][0]), gx = pen - gw;
@@ -1057,11 +1071,11 @@ export function bakeGlyphSign(B, it, atlas) {
     atlas.uv(s, _uv);
     quad(B, cx, cz, nx, nz, frontD + .02 + i * .003, gx, gx + gs, ym + yo - gs * .5, ym + yo + gs * .5, _uv, lin(sp.g[i][1]), .8);
   }
-  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + .045, layers = S.flat ? [fD] : S.tray ? [fD - .015, fD - .05] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022]; // on a board the board hides the third layer
-  const em = halo ? .3 : NEON.test(name) ? 2 : 1;
+  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + (S.calm ? .05 : .045), layers = S.flat ? [fD] : S.tray ? [fD - .015, fD - .05] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022]; // on a board the board hides the third layer
+  const em = S.calm ? .5 : halo ? .3 : NEON.test(name) ? 2 : 1;
   for (let k = 0; k < chars.length; k++) {
     const s = slots[k], a = atlas.adv(s), cxk = pen + a * lw * .5;
-    pen += a * lw;
+    pen += (a + gap) * lw;
     if (!s || chars[k] === ' ') continue;
     atlas.uv(s, _uv);
     const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5, qy0 = ym - q * .5 + yo, qy1 = qy0 + q;
