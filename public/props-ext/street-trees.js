@@ -67,6 +67,7 @@ export function createStreetTrees({ THREE }, scene) {
   group.name = 'street-trees';
   let dead = 0, kit = null, near = null, cx = NaN, cz = NaN;
   const pools = {}, seen = {};
+  const pending = [];
 
   const attribute = (array, size, normalized) => new BufferAttribute(array, size, normalized);
   // positions as fractions of the tree height, as the pool matrices expect
@@ -289,6 +290,9 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
         group.add(im); meshes.push(im);
       }
       kit[species].meshes = meshes;
+      // Both detailed levels share one material. The add hook may have
+      // prepared it on the canvas, before the HDR target was bound.
+      pending.push(meshes[1]);
       for (const g of [C, T]) { g.attributes.aNear.array.fill(1); g.attributes.aNear.needsUpdate = true; }
     };
     kit = {}; growing = true;
@@ -512,6 +516,14 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     const shadowMap = renderer?.shadowMap, now = performance.now();
     if (camera !== G()?.camera && shadowMap?.autoUpdate === false && !shadowMap.needsUpdate) borrowed = now;
     if (!kit || camera !== G()?.camera) { castAll = true; return; }
+    const output = pending.length && renderer?.isWebGLRenderer && renderer.worldPass && renderer.getRenderTarget();
+    if (output && !output.isXRRenderTarget && renderer.extensions.has('KHR_parallel_shader_compile')) {
+      // Queue one species per world frame, with the real lights and output
+      // colour space, even if culling currently hides all of its instances.
+      const mesh = pending.shift();
+      try { renderer.compile(mesh, camera, scene); }
+      catch (error) { console.warn('Street tree warmup skipped', error); }
+    }
     listen();
     let changed = !(Math.hypot(camera.position.x - cx, camera.position.z - cz) < STEP);
     findPools(); growNext();
@@ -543,7 +555,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   return {
     get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.userData.all || 0)])); },
     dispose() {
-      dead = 1; clearInterval(start); work.close();
+      dead = 1; pending.length = 0; clearInterval(start); work.close();
       surface?.removeEventListener('webglcontextrestored', again);
       if (near) near.value[2] = 0;
       if (scene.onBeforeRender === prepare) scene.onBeforeRender = before;

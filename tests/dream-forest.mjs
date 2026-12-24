@@ -19,6 +19,24 @@ const world = (x, y, z) => new Vector3(x, y, z).add(group.position);
 const up = (p, dy = 1) => new Raycaster(p, new Vector3(0, dy, 0)).intersectObjects(group.children, false)[0];
 const close = (a, b) => assert.ok(Math.abs(a - b) < .01, a + ' vs ' + b);
 
+// The hidden mesh supplies the far batch, including the shaft over the path.
+const far = entry.farMesh;
+far.updateMatrixWorld(true);
+assert.ok(far.geometry.attributes.position.count / 3 <= 130);
+for (const [x, y, z, dy, expected] of [
+  [11.2, -1, -34.99, 1, 2.154], [10.4, 6, -40, -1, 3.45],
+  [8.65, 32, -4.1, 1, 32.7], [10.4, 37, -5.3, -1, 36.4], [6, 3, 1, -1, .3],
+]) {
+  const ray = new Raycaster(world(x, y, z), new Vector3(0, dy, 0));
+  close(ray.intersectObject(far, false)[0].point.y - group.position.y, expected);
+  const surfaces = y < 0 ? group.children.filter(m => m.material === lm.mats.glass) : group.children;
+  close(ray.intersectObjects(surfaces, false)[0].point.y - group.position.y, expected);
+}
+for (const z of spec.piers) {
+  const ray = new Raycaster(world(19, 2, z), new Vector3(-1, 0, 0));
+  close(ray.intersectObject(far, false)[0].point.x - group.position.x, spec.elev.x + .45);
+}
+
 // Projecting lintels, shaft, landing, roof shade and the cross beam over a pier.
 for (const [x, y, z, dir, target, bucket] of [
   [7.12, 37.9, -10, 1, 38, 'metal'], [-5.16, 41, -23.38, 1, 44.2, 'metal'],

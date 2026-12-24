@@ -814,7 +814,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
             for (let p = sg[cellKey(gx + i, gz + j)]; p; p = sgNext[p]) {
               const b = all[p - 1];
-              if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
+              if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid || a.st?.go || b.st?.go || a.st?.scene && b.st?.scene) continue;
               const dx = a.x - b.x, dz = a.z - b.z;
               if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;
               const d = hypot(dx, dz); if (d >= .6) continue;

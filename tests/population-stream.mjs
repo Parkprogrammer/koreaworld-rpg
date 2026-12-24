@@ -7,7 +7,7 @@ import { populationStream } from '../public/npc/population-stream.js';
 import { homeCell, WEEKEND, WORK, sundayWorker, LATE, NIGHT } from '../public/npc/population-clock.js';
 import { occOf } from '../public/lib/kr-wage.js';
 import { restoreCensus } from '../public/npc/census-return.js';
-import { censusCitizen } from '../public/npc/npc-sim.js';
+import { censusCitizen, fieldJob, inWorkwear, WEAR_LUNCH, WEAR_TRIP } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
 import { earns, SEEKING } from '../public/lib/kr-occupation.js';
 
@@ -102,6 +102,15 @@ assert(!unique.has(0));
   assert.equal(censusCitizen({...row,id:7,age:45,female:true,work:9,job:'한식 조리사'}).occupation,'한식 조리사');
   const seek=censusCitizen({...row,id:7,age:45,female:true,work:0,job:'전직 한식 조리사, 현재 구직중'});
   assert(seek.occupation.startsWith('전직') && storyRole(seek)==='j' && !earns(seek) && seek.sim.workplace_id===null);
+}
+// 작업복은 현장 직업만, 점심 길에 절반, 출퇴근길에 일부, 볼일 볼 때는 입지 않는다
+{
+  const share=(job,act)=>{ let n=0; for (let id=1;id<=8000;id++) n+=inWorkwear(id,job,act); return n/8000; };
+  for (const job of ['전기 용접원','하역 및 적재 관련 단순 종사원','그 외 택배원']) {
+    assert(fieldJob(job) && Math.abs(share(job,'lunch_local')-WEAR_LUNCH)<.03 && Math.abs(share(job,'commute_transit')-WEAR_TRIP)<.03,job);
+    assert.equal(share(job,'errand_shop'),0);
+  }
+  for (const job of ['경리 사무원','한식 조리사','시내버스 운전원','주방 보조원','변호사']) assert(!fieldJob(job) && !share(job,'lunch_local'),job);
 }
 for (const r of refs) assert(unique.has(r));
 for (const h of households.values()) assert.equal(h.size,h.count);
