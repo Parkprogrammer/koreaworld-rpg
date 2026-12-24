@@ -293,13 +293,15 @@ if (LANE_SRC) {
       if (n.x1 < bb.x0 || n.x0 > bb.x1 || n.z1 < bb.z0 || n.z0 > bb.z1 || pip(bb.cx, bb.cz, n.P) || pip(n.cx, n.cz, P)) continue;
       let hit = false;
       for (let x = bb.x0 + .25; x < bb.x1 && !hit; x += .5) for (let z = bb.z0 + .25; z < bb.z1; z += .5) if (pip(x, z, P) && pip(x, z, n.P)) { hit = true; break; }
+      // walls that all but touch, too
+      for (let i = 0; i < P.length && !hit; i += 2) { const ex = P[(i + 2) % P.length] - P[i], ez = P[(i + 3) % P.length] - P[i + 1], m = Math.ceil(Math.hypot(ex, ez) / .5); for (let k = 0; k < m && !hit; k++) { const x = P[i] + ex * k / m, z = P[i + 1] + ez * k / m; hit = [[.3, 0], [-.3, 0], [0, .3], [0, -.3]].some(([a, b]) => pip(x + a, z + b, n.P)); } }
       if (!hit) continue;
       let best = null, bestA = 0;
       for (let i = 0, m = n.P.length; i < m; i += 2) {
         const ax = n.P[i], az = n.P[i + 1], ex = n.P[(i + 2) % m] - ax, ez = n.P[(i + 3) % m] - az, L = Math.hypot(ex, ez);
         if (L < 2) continue;
         let nx = ez / L, nz = -ex / L; if (pip(ax + ex / 2 + nx * .2, az + ez / 2 + nz * .2, n.P)) { nx = -nx; nz = -nz; }
-        const C = clipHalf(P, ax, az, nx, nz, .1), a = C.length >= 6 ? area(C) : 0;
+        const C = clipHalf(P, ax, az, nx, nz, .3), a = C.length >= 6 ? area(C) : 0;
         if (a <= bestA) continue;
         const cb = bbox(C); let over = 0, all = 0; // the cut must really free the neighbour
         for (let x = cb.x0 + .25; x < cb.x1; x += .5) for (let z = cb.z0 + .25; z < cb.z1; z += .5) if (pip(x, z, C)) { all++; if (pip(x, z, n.P)) over++; }
