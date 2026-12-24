@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3033,
-  "layer2Assets": 2928,
+  "totalAssets": 3035,
+  "layer2Assets": 2930,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75130,6 +75130,64 @@
       "matchRate": 0.949378,
       "zScore": 31.1986,
       "tris": 8652,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jamsil-sofitel.glb",
+      "watermarkId": "models/heroes/jamsil-sofitel.glb",
+      "sha256": "4a802085bac808924aa1195a9d38c294d90017cb1ea0cc342ef174c5e28f79df",
+      "bytes": 423320,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1077,
+      "matchedBits": 878,
+      "matchRate": 0.815227,
+      "zScore": 20.6901,
+      "tris": 10096,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005555555555555556,
+            0.005555555555555556,
+            0.005555555555555556
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/kt-songpa-tower.glb",
+      "watermarkId": "models/heroes/kt-songpa-tower.glb",
+      "sha256": "e8efee0800977471de3f0b9aa2b2808c301edc41622b3a5458cb602d57c45f82",
+      "bytes": 430168,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1160,
+      "matchedBits": 1043,
+      "matchRate": 0.899138,
+      "zScore": 27.1883,
+      "tris": 10398,
       "quantTransforms": [
         {
           "s": [
