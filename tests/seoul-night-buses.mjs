@@ -12,7 +12,7 @@ assert.ok(seoulBusShare(4.5) > 0.2 && seoulBusShare(4.5) < 0.7); assert.equal(se
 let n = 0; for (let s = 0; s < 100; s++) if (((s * 0.6180339887 + 0.29) % 1) < seoulBusShare(3)) n++; assert.ok(n >= 1 && n <= 4, `${n} of 100 at 03:00`);
 const tr = fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8');
 assert.match(tr, /sH = globalThis\.__game\?\.hour \?\? globalThis\.__game\?\.clockH\?\.\(\)/);
-assert.match(tr, /const sBus = !krN && RX\?\.seoulBusShare \? RX\.seoulBusShare\(sH\) : 1;/);
+assert.match(tr, /const sBus = !krN && !BS\?\.on && RX\?\.seoulBusShare \? RX\.seoulBusShare\(sH\) : 1;/);
 assert.match(tr, /serviceRoll: isBus \? \(i \* \.6180339887 \+ \.29\) % 1/);
 assert.match(tr, /ag\.off = north \?[\s\S]*?: ag\.c0 \|\|\s*ag\.rsv && !ag\.pursuit \|\|\s*sBus < 1 && ag\.isBus && !krN && ag !== ridingAgent && ag\.serviceRoll >= sBus/);
 console.log(`[PASS] Seoul night buses: ${n} of 100 at 03:00, all by day`);

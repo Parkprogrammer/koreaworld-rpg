@@ -30,7 +30,8 @@ walk(p, 0, 3.9); walk(p, -2, 0); assert.equal(doorAt(p.x, p.z)?.id, 'rear', 'and
 
 // passengers
 assert.ok(share(8) > .85 && share(18) > .85 && share(14) < .6 && share(23.5) < .3 && share(8, true) < share(8));
-for (let h = 0; h < 24; h += .25) assert.ok(share(h) >= .05 && share(h) <= 1);
+assert.ok(share(8, true) < share(14, true) && share(18, true) < .6, 'no commute on a day off');
+for (let h = 0; h < 24; h += .25) for (const off of [false, true]) assert.ok(share(h, off) >= .05 && share(h, off) <= 1);
 const bad = c => { const at = new Map(); for (const q of c.list) if (q.seat) { assert.ok(!at.has(q.seat.i), 'two people on one seat'); at.set(q.seat.i, q); assert.ok(c.taken(q.seat)); } assert.ok(SEATS.filter(s => !c.taken(s)).length >= 2, 'two seats stay free'); };
 for (let seed = 1; seed < 40; seed++) {
   const c = createCompany(seed, seed % 2 ? .92 : .45); bad(c);
