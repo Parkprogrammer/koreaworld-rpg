@@ -1,4 +1,5 @@
 // Check the reusable meshes, the actual game registry and streamed surroundings.
+import { sharedOnly } from '../scripts/lib/bespoke-sites.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NodeIO, getBounds } from '@gltf-transform/core';
@@ -40,7 +41,9 @@ for (const a of catalog.archetypes) {
 }
 assert.equal(models.size, 2);
 assert.ok(!meta.some(m => m.id === 'gyeongju-mega-drop'));
-assert.equal(catalog.landmarks.filter(e => e.variant === 'carousel').length, 3);
+// Sites with their own model are checked by tests/leveled-landmarks.mjs.
+const own = Object.values(catalog.own || {});
+assert.equal(catalog.landmarks.filter(e => e.variant === 'carousel').length + own.filter(v => v === 'carousel').length, 3);
 for (const name of ['롯데월드','에버랜드','경주월드','서울랜드']) {
   const pins = world.jumpSpots.filter(p => p[0] === name);
   assert.equal(pins.length, 1, name);
@@ -58,7 +61,7 @@ function distance(x,z,ax,az,bx,bz) {
   const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
   return Math.hypot(x-ax-t*dx,z-az-t*dz);
 }
-for (const e of catalog.landmarks) {
+for (const e of sharedOnly(catalog.landmarks)) {
   const {hero:h,variant} = e, model = models.get(variant);
   assert.deepEqual(world.heroLandmarks.filter(m=>m.id===h.id),[h]);
   assert.deepEqual(meta.filter(m=>m.id===h.id),[e.meta]);
