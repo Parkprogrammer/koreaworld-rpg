@@ -48,7 +48,8 @@ assert.ok(rows.length > 60 && lamps.length === rows.length); for (const q of lam
   const han = scene.userData.hanLamps, src = glowSources([], [[], [], [], han], rows, 1), step = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   assert.ok(han.length > 600 && han.length < 1000, `${han.length} lamps`);
   const light = (x, z, y) => { let g = 0, m = 0; for (const q of src) { const r2 = (q.x - x) ** 2 + (q.z - z) ** 2; if (r2 > q.r * q.r) continue; const e = q.k * (1 - r2 / (q.r * q.r)) ** 2 * (1 + .75 * r2 / (q.h * q.h)) ** -1.5; g += e; m += e * q.y; } const over = y - m / g; return g ? g * (1 - step(6, 13, over)) * step(-6, -2.5, over) / (1 + .3 * g) : 0; };
+  const range = (a, b) => Array.from({ length: (b - a) / 4 + 1 | 0 }, (_, i) => a + i * 4);
   for (let s = 340; s <= 860; s += 4) { for (const l of [-8, 8]) assert.ok(light(...J.at(s, l), 17.6) > .3, `Banpo dark at ${s}, ${l}: ${light(...J.at(s, l), 17.6)}`); assert.ok(light(...J.at(s, -4), 9.1) > .4, `Jamsu dark at ${s}: ${light(...J.at(s, -4), 9.1)}`); }
-  for (let s = 215; s <= 335; s += 4) assert.ok(light(...J.at(s, -4), J.levelAt(s)) > .2, `south ramp dark at ${s}: ${light(...J.at(s, -4), J.levelAt(s))}`);
+  for (const s of [...range(215, 335), ...range(1050, 1100)]) assert.ok(light(...J.at(s, -4), J.levelAt(s)) > .2, `ramp dark at ${s}: ${light(...J.at(s, -4), J.levelAt(s))}`);
 }
 console.log('jamsu ok:', all.length, 'sites, heaviest', Math.max(...heavy), 'triangles');

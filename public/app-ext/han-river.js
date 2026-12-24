@@ -544,9 +544,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
         const post = (s, sg) => {
           const y0 = deckYAt(d, s), pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc);
           // Rows for the lamp map (street-glow.js). It knows one height for each spot, so over Jamsu Bridge the light hangs a little lower: that leaves
-          // room for the tubes of the deck below (public/nature/jamsu.js) and both roads stay lit. Where the decks are too far apart
-          // for that, the lamp keeps to its own edge. h is the spread, not the height: posts 52 m apart throw their light far along the road (estimate).
-          const over = L && bi === 13 && s > L.sA - 20 && s < L.sB + 20, apart = over && y0 - deckYAt(L, s) > 9.5;
+          // room for the tubes of the deck below (public/nature/jamsu.js) and both roads stay lit. Over the slopes of the lower road, where the decks draw apart
+          // or its own lamps are few, the lamp keeps to its own edge. h is the spread, not the height: posts 52 m apart throw their light far along the road (estimate).
+          const over = L && bi === 13 && s > L.sA - 20 && s < L.sB + 20, apart = over && (s < 330 || s > 1056 || y0 - deckYAt(L, s) > 9.5);
           lamps.push({ hx: tp[0], hz: tp[2], y: y0 - (over ? 1.1 : 0), h: apart ? 8.3 : 14, r: apart ? 14 : 46, dim: over ? 1.4 : 2.2 });
         };
         const from = d.sa + 18, to = (bi===18 ? d.sB - 60 : d.sb) - 14; let end = from;

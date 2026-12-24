@@ -24,7 +24,7 @@ export const sites = (_, x, z, r) => (hypot(x - 1620, z - 5735) > 700 + r ? [] :
 
 const TUBES = [-10, 0, 10], TUBE = -4.4, ARM = -5.9, TOWER = -10.4, slopedAt = s => s < 306 + BAY || s > 1069 - BAY / 2;
 /** light of the tubes on the deck, people and barriers, rows for streetlights.areaFronts (../app-ext/street-glow.js): a reach of 1.9 hangs the light 4.6 m up. ESTIMATE: its strength, no lighting plan of the works was found */
-export const lightRows = () => [...SITES.filter(q => q.i !== undefined).flatMap(q => (slopedAt(q.s) ? [[q.s, ARM, 3, 3.4]] : TUBES.map(u => [q.s + u, TUBE, 2.2, 1.9]))), [SOUTH - .4, TOWER, 2, 2.4], [NORTH + .4, TOWER, 2, 2.4]].map(([s, l, k, wide]) => { const [x, z] = at(s, l); return [x, z, levelAt(s) + 2.9, '', 0, 0, 0, 1, k, wide, true]; });
+export const lightRows = () => [...SITES.filter(q => q.i !== undefined).flatMap(q => (slopedAt(q.s) ? [[q.s, ARM, 3, 3.4]] : TUBES.map(u => [q.s + u, TUBE, 2.2, 1.9]))), [SOUTH - .4, TOWER, 2, 2.4], [NORTH + .4, TOWER, 3, 3.4]].map(([s, l, k, wide]) => { const [x, z] = at(s, l); return [x, z, levelAt(s) + 2.9, '', 0, 0, 0, 1, k, wide, true]; });
 
 // solid box on the deck, half sizes a along the bridge and b across it
 const block = (out, s, l, a, b, top) => { if (!out.coll) return; const P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => at(s + u, l + v)), X = P.map(p => p[0]), Z = P.map(p => p[1]); out.coll.push({ pts: new Float32Array(P.flat()), x0: min(...X), z0: min(...Z), x1: max(...X), z1: max(...Z), low: levelAt(s) - .3, top }); };
