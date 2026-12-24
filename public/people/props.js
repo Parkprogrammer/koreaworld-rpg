@@ -253,7 +253,7 @@ const WORN = {
 for (const n in HATS) WORN[n] = HATS[n];
 let dressing = null; // costumes are made with the tools above, once they are all there
 const costume = n => (dressing ||= costumeProps({ clamp, smooth, mix, sub, plus, dot, cross, unit, lin, lerp, basis, facing, press, shell, level, brim, chinStrap, band, keepArc, METAL, GLOSS, WOVEN, RUBBER, PLASTIC, LEATHER, GLOW }))[n];
-for (const n of ['plate-armour', 'space-rig', 'helmet-space', 'helmet-tactical', 'pouches', 'knee-pads']) WORN[n] = (...a) => costume(n)(...a);
+for (const n of ['plate-armour', 'space-rig', 'helmet-space', 'helmet-tactical', 'pouches', 'knee-pads', 'helmet-open', 'helmet-full', 'gloves']) WORN[n] = (...a) => costume(n)(...a);
 const lobe = (s, x) => { const l = s.layers.skin[0].p, k = x === 'L' ? 1 : -1, ear = s.spot(`ear.${x}`); let best = null; for (let i = 0; i < l.length; i += 3) if (l[i] * k > abs(ear[0]) * .80 && l[i + 1] < ear[1] - .024 * s.k && l[i + 1] > ear[1] - .05 * s.k && abs(l[i + 2] - ear[2]) < .03 && (!best || l[i + 1] < best[1])) best = [l[i], l[i + 1], l[i + 2]]; return best || plus(ear, [-k * .008, -.034 * s.k, .008]); };
 // a cloth in front of the body touches only what stands out most around it
 const envelope = (s, x, y, side = 1) => { const key = `${Math.round(x * 100)},${Math.round(y * 100)},${side}`, m = s.env ||= new Map(); if (!m.has(key)) { let z = -9; for (const [dx, dy, d] of [[0, 0, 0], [.03, 0, .004], [-.03, 0, .004], [0, .03, .004], [0, -.03, .004]]) z = max(z, s.front(x + dx, y + dy, side, .018) * side - d); m.set(key, z * side); } return m.get(key); };
