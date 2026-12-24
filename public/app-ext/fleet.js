@@ -5,7 +5,7 @@ import { garagePicker } from '../ui/transport.js';
 import { placeVehicle, stepOut } from './fleet-boarding.js';
 import { carLevels, lightLevel } from './fleet-light.js';
 import { thrust } from './fleet-thrust.js';
-import { addDent, dented, paintedWheels, seat, V0 } from './car-dents.js';
+import { addDent, dented, paintedWheels, ringGlass, seat, V0 } from './car-dents.js';
 import { createDrive, follow, tune, G } from './fleet-drive.js';
 import { createDriveView } from './drive-view.js';
 import { createTyreMarks } from './tyre-marks.js';
@@ -211,8 +211,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const c = st.car, sy = sin(c.yaw), cy = cos(c.yaw), left = (x, z) => z * sy - x * cy, ahead = (x, z) => -x * sy - z * cy;
     const x = h?.x || 0, z = h?.z || 0;
     if (!addDent(c.dents ||= [], FleetSpecs[currentId], imp, { x: left(x, z), z: ahead(x, z), ox: left(nx, nz), oz: ahead(nx, nz), half: h?.half ?? (abs(left(nx, nz)) > .75 ? .7 : undefined) }, levels.room)) return; // 벽을 옆으로 받으면 닿은 모서리 둘레만
-    if (!dentSkin()) levels.dent(c.dents);
+    press();
   }
+  // 자국대로 외장을 다시 만들고, 새로 깨진 유리가 있으면 소리를 낸다
+  function press(quiet) { const c = st.car, geos = dentSkin() ? [skinned.m.geometry] : levels?.dent(c.dents); if (geos) ringGlass(c.dents, geos, c.pos?.x, c.pos?.z, quiet); }
   function dentSkin() {
     const c = st.car, m = root.children.find(o => o.isInstancedMesh && o.name.startsWith('carjack-'));
     if (skinned && skinned.m !== m) unskin();
@@ -224,7 +226,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (g) { if (m.geometry !== skinned.geo) m.geometry.dispose(); m.geometry = g; }
     return true;
   }
-  st.car.redent = () => { if (st.car.dents && !dentSkin()) levels?.dent(st.car.dents); }; // 찌그러진 거리 차를 빼앗아 탔을 때(carjack.js)
+  st.car.redent = () => { if (st.car.dents) press(true); }; // 찌그러진 거리 차를 빼앗아 탔을 때(carjack.js)
   function unskin() { if (skinned && skinned.m.geometry !== skinned.geo) skinned.geo.dispose(); skinned = null; } // 지금 형상은 carjack.js 가 버린다
   function mend() {
     st.car.dents = null; levels?.dent(null);

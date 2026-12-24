@@ -31,7 +31,8 @@ export let warmObj = () => Promise.resolve();
 const _wq = [];
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
-export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
+// The wait starts with the first object of a batch: restarting it on every call let a caller that adds often (car wheels) hold the whole queue back for good.
+export const warmHidden = o => { if (o) { if (!_wq.length) _wf = 0; _wq.push(o); } };
 // Only materials controlled by the building cutaway can use this variant.
 const cutaway = new WeakMap();
 export function registerCutaway(materials, opacity = .34) {
@@ -92,7 +93,9 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const gate = o => {
     if (gated.has(o)) return; // 가려진 물체를 뗐다 다시 붙이면(프로필 사진) 가림 값 false를 원래 값으로 기억해 영영 안 보였다
     // compileAsync는 경량 three 빌드에서 빠져 있어 compile(제출만, 비차단) 뒤 프로그램 isReady를 직접 확인한다
-    const ms = [...renderer.compile(o, camera, scene)], t0 = performance.now();
+    // Only what is shown: hidden templates, other levels and parts switched on later are built when first drawn (the skip below
+    // covers that). Ordering everything built about a hundred programs that were never drawn in a 30 s walk (cloud, ?hz=1).
+    const ms = [...renderer.compile({ isObject3D: true, traverse: cb => o.traverseVisible(cb), traverseVisible() {} }, camera, scene)], t0 = performance.now();
     let want = o.visible, live = 1, tid = 0;
     Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: v => { want = v; } });
     const open = () => { if (!live) return; live = 0; clearTimeout(tid); gates.delete(open); gated.delete(o); delete o.visible; o.visible = want; };
@@ -362,16 +365,16 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   // 같은 일을 재질 하나씩 (src/frame-work.js): 장면은 다시 훑지 않고 넘겨받은 재질만 컴파일을 건다
-  function* prewarmSteps(mats = [], tex = [], cutMats = []) {
-    const g = probe(), cuts = [];
+  function* prewarmSteps(mats = [], tex = []) {
+    const g = probe();
     try {
-      for (const [list, cut] of [[mats, 0], [cutMats, 1]]) for (const m of list) if (m) {
-        const o = new THREE.Mesh(g, cut ? see(m) : m); if (cut) cuts.push(o.material);
+      for (const m of mats) if (m) {
+        const o = new THREE.Mesh(g, m);
         try { renderer.compile(o, camera, scene); } catch (e) { console.warn('prewarm skipped:', e); return; }
         yield;
       }
       for (const t of tex) { initTexture(t); yield; }
-    } finally { g.dispose(); for (const c of cuts) c.dispose(); }
+    } finally { g.dispose(); }
   }
   const probe = () => {
     const g = new THREE.BufferGeometry();
@@ -379,24 +382,23 @@ export function createZeroHitch({ renderer, scene, camera }) {
       g.setAttribute(k, new THREE.Float32BufferAttribute(a, s));
     return g;
   };
-  const see = m => { const c = m.clone(); c.transparent = true; c.opacity = .34; c.depthWrite = false; c.needsUpdate = true; return c; }; // 건물 투시(cutaway) 변형
-  function prewarmShaders(extraMats = [], extraTex = [], cutMats = []) {
-    const t0 = performance.now(), tmp = [];
+  // Only precompile live materials. Disposing a temporary cutaway clone
+  // drops its program before first use and can race parallel shader linking.
+  function prewarmShaders(extraMats = [], extraTex = []) {
+    const t0 = performance.now();
     let wg = null, tg = null;
     try {
-      if (extraMats.length || cutMats.length) {
+      if (extraMats.length) {
         wg = new THREE.Group(); tg = probe();
         const add = m => { const o = new THREE.Mesh(tg, m); o.frustumCulled = false; wg.add(o); };
         for (const m of extraMats) if (m) add(m);
-        for (const m of cutMats) if (m) { const c = see(m); tmp.push(c); add(c); }
-        // These temporary variants are submitted by the scene compile below.
         add0.call(scene, wg);
       }
       renderer.compile(scene, camera);
       for (const t of extraTex) initTexture(t);
       prewarmed = true;
     } catch (e) { console.warn('prewarmShaders skipped:', e); }
-    finally { if (wg) scene.remove(wg); tg?.dispose(); for (const c of tmp) c.dispose(); }
+    finally { if (wg) scene.remove(wg); tg?.dispose(); }
     return (prewarmMs = +(performance.now() - t0).toFixed(1));
   }
 

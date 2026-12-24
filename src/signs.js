@@ -683,7 +683,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
-    let vh = n * .44 + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + .45, vh), y1 = y0 + vh;
+    let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
     const col = vc.find(c => Mabs(c[0] - t) < hw + 4 && c[1] + vh + .75 < f[5] && c[2] < 4);
     if (col) {
@@ -768,8 +768,10 @@ const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]
 // 심벌 도형도 글자와 같은 아틀라스에 그린다. streamer가 public/data/sign-brands.json을 받아 setSignBrands로 넣기 전에는 기본 색을 쓴다.
 // 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율, y: 글자 올림 비율, g: [[64칸 SVG 경로, 색], ...] 글자 앞 도형(겹쳐 그림) }] 또는 같은 브랜드의 다른 이름(문자열)
 let BRAND_STYLE = {}, LOOK = {}; // look: colours and places of the estimated boards, from the same file
+let faced = true; // the lowest quality keeps the plain face, so its letter atlas stays at 4 MB
+export const setSignFaces = on => { faced = on; };
 export const setSignBrands = (o, look) => {
-  if (look) LOOK = { ...look, rooms: look.rooms.map(r => r.map((v, i) => i > 1 ? RegExp(v, 'i') : v)) };
+  if (look) LOOK = { ...look, rooms: look.rooms.map(r => r.map((v, i) => i > 1 ? RegExp(v, 'i') : v)), rules: look.faces?.rules.map(([r, p]) => [RegExp(r, 'i'), p]) };
   BRAND_STYLE = {};
   for (const k in o) {
     const b = typeof o[k] === 'string' ? o[o[k]] : o[k], d = b?.[2];
@@ -800,36 +802,35 @@ const calm = ([f, , , , , , , cat, name]) => !pharmacy(cat, name) && !/분식|�
 const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은행$/;
 
 function signStyle(it) {
-  const [f, , hw, , yB, yT, fl, cat, name] = it;
-  const br = it[10] || BRAND_STYLE[name];
-  // 추정: 외벽 띠에 붙는 위층 간판은 플렉스 판(알루미늄 테두리, 인쇄 글자). 유리 글자는 커튼월에만 둔다.
-  if (onBand(it) && cat !== 1 && cat !== 5 && !br && (hashStr(name) % 5) < 3) {
-    const [bg, face] = flex()[(hashStr(name) >>> 5) % flex().length];
-    return { style: 'panel', flat: 1, bg, face, lt: false, accent: face, aspect: 1 };
-  }
-  // 2,3층 유리창 글자(시트지 커팅 글씨): 학원,병원,카페,미용실 등 위층 가게 상당수가 판 없이 창에 글자만 붙임
-  if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && !br) {
-    const h = hashStr(name);
-    // Keep the palette index unsigned. An undefined accent reuses the previous sign colour.
-    if (h % 5 < 3) return { style: 'win', bg: '#000000', face: WIN_C[h % WIN_C.length], lt: false, accent: WIN_C[(h >>> 3) % WIN_C.length], aspect: 1 };
-  }
+  const [f, , , , , , fl, cat, name] = it, br = it[10] || BRAND_STYLE[name];
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남
-  if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', lt: false, accent: '#45484d', aspect: 1 };
-  if (fl === 6) return { style: 'bar', bg: '#202630', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0', lt: false, accent: '#d4a359', aspect: 1 };
-  if (br) { const lt = parseInt(br[0].slice(1, 3), 16) > 200; return { style: 'panel', bg: br[0], face: br[1], lt, accent: br[1], aspect: (hw * 2) / Mmax(.3, yT - yB), sp: br[2] }; }
-  const h = hashStr(name), sm = h % 12, cleanWall = !f[12] || fl >= 2;
-  if (fl === 1 && !cleanWall && calm(it)) {
-    const [bg, face] = LOOK.sheets[(h >>> 7) % 8]; return { style: 'panel', calm: 1, plain: 1, bg, face, lt: false, accent: face, aspect: 1 };
+  if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', accent: '#45484d' };
+  if (fl === 6) return { style: 'bar', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0' };
+  if (br) return { style: 'panel', bg: br[0], face: br[1], accent: br[1], sp: br[2] };
+  const h = hashStr(name);
+  // 위층 유리에는 시트 글자를, 외벽 띠에는 알루미늄 테두리 판을 붙인다.
+  if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && h % 5 < 3) {
+    // Keep the palette index unsigned.
+    if (!onBand(it)) return { style: 'win', face: WIN_C[h % WIN_C.length], accent: WIN_C[(h >>> 3) % WIN_C.length] };
+    const [bg, face] = flex()[(h >>> 5) % flex().length];
+    return { style: 'panel', flat: 1, bg, face };
   }
-  const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 10 ? 'panel' : 'halo');
-  // 추정 외장. 같은 업종에서 간판 형태와 판 색깔이 같이 반복되지 않도록 다른 비트를 쓴다.
-  const rx = pharmacy(cat, name);
-  const tone = h >>> 8, row = PICK[rx ? 6 : cat] || PICK[5], pair = BOARDS[parseInt(row[tone % row.length], 16)];
-  const bg = style === 'halo' ? HALO_BG[tone % HALO_BG.length] : pair[0];
-  if (style === 'bar' && !backedLetters(it)) { const [tray, ink] = trays()[(h >>> 9) % trays().length]; return { style, bg: '#202630', tray, face: ink, lt: false, accent: ink, aspect: 1 }; }
-  const face = style === 'halo' ? '#f4e8ce' : style === 'bar' ? (cat === 2 ? '#eefaf4' : (h & 8) ? '#faf3e2' : '#f8f6f0') : pair[1];
-  // Only one board in four carries a line under the name.
-  return { style, bg, face, lt: false, plain: Mfl(it[1] * 8) % 4 > 0, accent: rx ? '#12b886' : style === 'panel' ? face : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
+  const sm = h % 12, clean = !f[12] || fl >= 2;
+  if (fl === 1 && !clean && calm(it)) {
+    const [bg, face] = LOOK.sheets[(h >>> 7) % 8];
+    return { style: 'panel', calm: 1, plain: 1, bg, face };
+  }
+  if (clean && sm < 9) {
+    if (backedLetters(it)) return { style: 'bar', face: cat === 2 ? '#eefaf4' : h & 8 ? '#faf3e2' : '#f8f6f0' };
+    const [tray, face] = trays()[(h >>> 9) % trays().length];
+    return { style: 'bar', tray, face };
+  }
+  // Separate bits choose the board, colour and underline.
+  const plain = Mfl(it[1] * 8) % 4 > 0, tone = h >>> 8, rx = pharmacy(cat, name);
+  if (clean ? sm < 11 : sm >= 10) return { style: 'halo', bg: HALO_BG[tone % HALO_BG.length],
+    face: '#f4e8ce', plain, accent: rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359' };
+  const row = PICK[rx ? 6 : cat] || PICK[5], [bg, face] = BOARDS[parseInt(row[tone % row.length], 16)];
+  return { style: 'panel', bg, face, plain, accent: rx ? '#12b886' : face };
 }
 
 export function signMount(it) {
@@ -850,30 +851,36 @@ function onBand(it) {
 }
 
 export function countSignVerts(items) {
-  let v = 0, i = 0;
+  let quads = 0;
   for (const it of items) {
-    if (it[6] === 5) { v += ARMS * 4; i += ARMS * 6; }
+    const blade = it[6] === 5;
+    const { style, sp, flat, tray, plain } = blade ? {} : signStyle(it);
     let n = 0;
-    for (const ch of it[8]) if (ch !== ' ') n++;
-    if (it[6] === 5) { v += 24 + n * 8; i += 36 + n * 12; continue; }
-    const { style, sp } = signStyle(it);
-    if (style === 'win') {
-      const panes = n + 1 + (backedLetters(it) ? 1 : 0);
-      v += panes * 4; i += panes * 6;
-      continue;
-    }
-    if (sp?.ch) { n = 0; for (const ch of sp.ch) if (ch !== ' ') n++; }
-    const { flat, tray, plain } = signStyle(it);
-    const support = flat || style === 'bar' && (tray || backedLetters(it)) ? 5 : style === 'bar' && 2;
-    const quads = (support || (sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : plain ? 5 : 6)) + n * (flat ? 1 : style === 'bar' && !tray ? 3 : 2) + (pharmacy(it[7], it[8]) ? 2 : 0);
-    v += quads * 4; i += quads * 6;
+    for (const ch of sp?.ch || it[8]) if (ch !== ' ') n++;
+    if (blade) { quads += ARMS + 6 + n * 2; continue; }
+    if (style === 'win') { quads += n + 1 + (backedLetters(it) ? 1 : 0); continue; }
+    const bar = style === 'bar';
+    const board = flat || bar && (tray || backedLetters(it)) ? 5 : bar ? 2 :
+      sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : plain ? 5 : 6;
+    quads += board + n * (flat ? 1 : bar && !tray ? 3 : 2) + (pharmacy(it[7], it[8]) ? 2 : 0);
   }
-  return [v, i];
+  return [quads * 4, quads * 6];
 }
 
-function finishQuad(B) {
-  const v = B.v;
-  const I = B.idx, o = B.i;
+// 정면과 측면은 세로로 선 사각형이다. 위아래 마개는 뒤쪽 두 점까지 준다.
+function face(B, nx, ny, nz, u, col, em, y0, y1, x0, z0, x1, z1, x2 = x1, z2 = z1, x3 = x0, z3 = z0) {
+  const v = B.v, I = B.idx, o = B.i;
+  for (let k = 0; k < 4; k++) {
+    const p = (v + k) * 3, t = (v + k) * 2;
+    B.pos[p] = k === 0 ? x0 : k === 1 ? x1 : k === 2 ? x2 : x3;
+    B.pos[p + 1] = k < 2 ? y0 : y1;
+    B.pos[p + 2] = k === 0 ? z0 : k === 1 ? z1 : k === 2 ? z2 : z3;
+    B.norm[p] = nx; B.norm[p + 1] = ny; B.norm[p + 2] = nz;
+    B.col[p] = col[0]; B.col[p + 1] = col[1]; B.col[p + 2] = col[2];
+    B.em[v + k] = em;
+    B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0];
+    B.uv[t + 1] = u[u.length === 4 && k < 2 ? 3 : 1];
+  }
   I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
   B.v += 4; B.i += 6;
 }
@@ -887,48 +894,35 @@ function frameUv(atlas) {
 
 // 사각형 1장(벽 법선 방향 평면): 중심(cx,cz), 오른쪽 r, 수평 오프셋 x0..x1, 높이 y0..y1, 깊이 d
 function quad(B, cx, cz, nx, nz, d, x0, x1, y0, y1, u, col, em) {
-  const rx = nz, rz = -nx, bx = cx + nx * d, bz = cz + nz * d, v = B.v, p = v * 3, t = v * 2;
-  for (let k = 0; k < 4; k++) {
-    const q = p + k * 3, a = k === 1 || k === 2 ? x1 : x0, y = k < 2 ? y0 : y1;
-    B.pos[q] = bx + rx * a; B.pos[q + 1] = y; B.pos[q + 2] = bz + rz * a;
-    B.norm[q] = nx; B.norm[q + 1] = 0; B.norm[q + 2] = nz;
-    B.col[q] = col[0]; B.col[q + 1] = col[1]; B.col[q + 2] = col[2];
-    B.em[v + k] = em;
-  }
-  if (u.length === 4) { B.uv[t] = B.uv[t + 6] = u[0]; B.uv[t + 2] = B.uv[t + 4] = u[2]; B.uv[t + 1] = B.uv[t + 3] = u[3]; B.uv[t + 5] = B.uv[t + 7] = u[1]; }
-  else for (let k = 0; k < 8; k += 2) { B.uv[t + k] = u[0]; B.uv[t + k + 1] = u[1]; }
-  finishQuad(B);
+  const x = cx + nx * d, z = cz + nz * d;
+  face(B, nx, 0, nz, u, col, em, y0, y1, x + nz * x0, z - nx * x0, x + nz * x1, z - nx * x1);
 }
 
 // 판넬 상자 5면(앞,위,아래,좌,우). 뒷면은 외벽에 0.02m 묻힘
 // framed: spreads the white cell over the front, from which the shader draws an aluminium edge (lettering.1.glsl)
 function box(B, cx, cz, nx, nz, hw, yB, yT, frontD, col, side, em, framed) {
-  const rx = nz, rz = -nx, V = [frontD, -.02].flatMap(d => {
-    const a = cx + nx * d, b = cz + nz * d;
-    return [a - rx * hw, yB, b - rz * hw, a + rx * hw, yB, b + rz * hw, a + rx * hw, yT, b + rz * hw, a - rx * hw, yT, b - rz * hw];
-  });
-  const F = [[0, 1, 2, 3, nx, 0, nz], [3, 2, 6, 7, 0, 1, 0], [4, 5, 1, 0, 0, -1, 0], [1, 5, 6, 2, rx, 0, rz], [4, 0, 3, 7, -rx, 0, -rz]];
-  for (let fi = 0; fi < 5; fi++) {
-    const q = F[fi], v = B.v, p = v * 3, c = fi ? side : col;
-    for (let k = 0; k < 4; k++) {
-      const vi = q[k] * 3, pk = p + k * 3;
-      B.pos[pk] = V[vi]; B.pos[pk + 1] = V[vi + 1]; B.pos[pk + 2] = V[vi + 2];
-      B.norm[pk] = q[4]; B.norm[pk + 1] = q[5]; B.norm[pk + 2] = q[6];
-      B.col[pk] = c[0]; B.col[pk + 1] = c[1]; B.col[pk + 2] = c[2];
-      B.uv[v * 2 + k * 2] = framed && !fi ? _fr[k === 1 || k === 2 ? 2 : 0] : _su[0];
-      B.uv[v * 2 + k * 2 + 1] = framed && !fi ? _fr[k < 2 ? 3 : 1] : _su[1];
-      B.em[v + k] = fi ? 0 : em;
-    }
-    finishQuad(B);
-  }
+  const dx = nz * hw, dz = -nx * hw, fx = cx + nx * frontD, fz = cz + nz * frontD;
+  const bx = cx - nx * .02, bz = cz - nz * .02;
+  const ax = fx - dx, az = fz - dz, rx = fx + dx, rz = fz + dz;
+  const lx = bx - dx, lz = bz - dz, ex = bx + dx, ez = bz + dz;
+  face(B, nx, 0, nz, framed ? _fr : _su, col, em, yB, yT, ax, az, rx, rz);
+  face(B, 0, 1, 0, _su, side, 0, yT, yT, ax, az, rx, rz, ex, ez, lx, lz);
+  face(B, 0, -1, 0, _su, side, 0, yB, yB, lx, lz, ex, ez, rx, rz, ax, az);
+  face(B, nz, 0, -nx, _su, side, 0, yB, yT, rx, rz, ex, ez);
+  face(B, -nz, 0, nx, _su, side, 0, yB, yT, lx, lz, ax, az);
 }
+
+// Letter pitch and half width of a blade in metres. Every maker cuts them to another size (estimate). Towers and walls of modelled buildings keep the first size, which was fitted to them.
+const BLADES = [[.44, .31], [.36, .25], [.52, .37], [.44, .31], [.4, .34], [.36, .29]];
+const cutBlade = f => f[11]?.fl > 0 && f[11].fl < 10 && !f[11].glassLobby && f[19] === undefined && !f[22] && !f[23];
+const blade = (f, name) => BLADES[cutBlade(f) ? (hashStr(name) >>> 13) % 6 : 0];
 
 // 돌출 세로 간판: 외벽에서 0.12m 띄워 직각으로 0.62m 내민 두께 17cm 등상자(치수 추정), 위아래 철물 두 개, 글자는 위에서 아래로 양면
 function bakeVertical(B, it, atlas) {
   const [f, t, , vh, yB, yT, , , name] = it, nx = f[6], nz = f[7], tx = f[8], tz = f[9];
   // Extend the back of a projecting panel to its support. Do not
   // change its lettering or the original shop position used for lookup.
-  const mount = signMount(it), half = f[22] || .31;
+  const mount = signMount(it), [pitch, wide] = blade(f, name), half = f[22] || wide;
   const out = .12 + half + mount, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .17;
   frameUv(atlas);
   // 세로 간판은 원색 판에 흰 글자(흰 판이면 빨간 글자)가 대부분이라 어두운 판 대신 원색표에서 고릅니다
@@ -945,10 +939,10 @@ function bakeVertical(B, it, atlas) {
     quad(B, ax - nx * .06, az - nz * .06, nx, nz, .012, -.1, .1, y - .06, y + .12, _su, steel, 0);
   }
   quad(B, cx, cz, -tx, -tz, th * .5, -half, half, yB, yT, _fr, bgC, .5); // 뒷면(box는 5면만 그림)
-  const chars = [...name];
+  const chars = letters(it);
   if (!chars.length) return;
   // Keep the glyph quad inside the narrower face on both sides.
-  const g = Mmin(.4, (vh - .3) / chars.length, half * 1.45), q = g / .78;
+  const g = Mmin(pitch * .91, (vh - .3) / chars.length, half * 1.45), q = g / .78;
   for (const [sx, sz, d] of [[tx, tz, th * .5 + .004], [-tx, -tz, th * .5 + .004]]) {
     for (let k = 0; k < chars.length; k++) {
       if (chars[k] === ' ') continue;
@@ -960,48 +954,44 @@ function bakeVertical(B, it, atlas) {
   }
 }
 
-// 유리면 글자는 2cm 앞에 한 겹 붙인다. 돌출한 로비에서만 뒷면을 어둡게 한다.
-function bakeWindow(B, it, atlas, S, mount) {
-  const [f, t, hw, , yB, yT, , , name] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t + nx * mount, cz = f[1] + f[9] * t + nz * mount, h = yT - yB;
-  atlas.solidUv(_su);
-  // A raised window decal can cross a pale mullion. Give its letters
-  // a tinted film and keep both the stripe and the ink in front of it.
-  const film = backedLetters(it);
-  if (film) quad(B, cx, cz, nx, nz, .02, -hw, hw, yB, yT, _su, lin('#233744'), 0);
-  quad(B, cx, cz, nx, nz, film ? .029 : .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
-  const chars = [...name], slots = chars.map(ch => atlas.glyph(ch));
-  let adv = 0;
-  for (const sl of slots) adv += atlas.adv(sl);
-  if (!chars.length || !(adv > 0)) return;
-  const lh = Mmin(h * .82, hw * 1.8 / adv), q = lh / .78, faceC = lin(S.face);
-  let pen = -adv * lh * .5;
-  for (let k = 0; k < chars.length; k++) {
-    const sl = slots[k], a = atlas.adv(sl), c = pen + a * lh * .5;
-    pen += a * lh;
-    if (!sl || chars[k] === ' ') continue;
-    atlas.uv(sl, _uv);
-    quad(B, cx, cz, nx, nz, film ? .03 : .022, c - q * .5, c + q * .5, yB + h * .55 - q * .5, yB + h * .55 + q * .5, _uv, faceC, 1);
+// The atlas entries of a shop's name. Sign makers use many typefaces: the trade and the name choose one (scripts/build-sign-faces.py), if it
+// holds every letter of the name. A letter of face n is the atlas key made of the control character n and the letter itself.
+function letters(it) {
+  const name = it[8], chars = [...name];
+  if (faced && LOOK.rules && !it[10] && !BRAND_STYLE[name] && it[6] < 6) {
+    const p = LOOK.rules.find(r => r[0].test(name))[1], h = hashStr(name) >>> 11;
+    for (let k = 0; k < p.length; k++) {
+      const f = +p[(h + k) % p.length], set = LOOK.faces.sets[f - 1];
+      if (!f) break;
+      if (chars.every(c => c === ' ' || set.includes(c))) return chars.map(c => c === ' ' ? c : String.fromCharCode(f) + c);
+    }
   }
+  return chars;
 }
 
 // The atlas entries bakeGlyphSign asks for, in the same order.
 function signLetters(it) {
-  const sp = it[6] < 5 && (it[10] || BRAND_STYLE[it[8]])?.[2], own = sp?.ch || it[8]; // the same brand test as signStyle
+  const sp = it[6] < 5 && (it[10] || BRAND_STYLE[it[8]])?.[2], own = sp?.ch || letters(it); // the same brand test as signStyle
   return sp?.g ? [...own, ...sp.g.map(g => g[0])] : own;
 }
 
 export function bakeGlyphSign(B, it, atlas) {
   if (it[6] === 5) return bakeVertical(B, it, atlas);
   const [f, t, hw, , yB, yT, , cat, name] = it, S = signStyle(it), nx = f[6], nz = f[7], sp = S.sp;
-  const mount = signMount(it);
-  if (S.style === 'win') return bakeWindow(B, it, atlas, S, mount);
-  const cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, h = yT - yB, ym = (yB + yT) * .5;
+  const mount = signMount(it), win = S.style === 'win', film = win && backedLetters(it);
+  let cx = f[0] + f[8] * t, cz = f[1] + f[9] * t;
+  const h = yT - yB, ym = (yB + yT) * .5;
   frameUv(atlas);
   const bar = S.style === 'bar', halo = S.style === 'halo';
   const frontD = mount + (halo ? .10 : .16);
-  const bgC = lin(S.bg), faceC = lin(S.face), sideC = lin(S.face, .28);
+  const faceC = lin(S.face), sideC = lin(S.face, .28);
   // 1) 판넬 또는 레일
-  if (bar) {
+  if (win) {
+    // Keep window ink in front of both the tinted film and the stripe.
+    cx += nx * mount; cz += nz * mount;
+    if (film) quad(B, cx, cz, nx, nz, .02, -hw, hw, yB, yT, _su, lin('#233744'), 0);
+    quad(B, cx, cz, nx, nz, film ? .029 : .02, -hw * .9, hw * .9, yB + h * .04, yB + h * .1, _su, lin(S.accent), .6);
+  } else if (bar) {
     const rail = lin('#202630');
     if (backedLetters(it)) {
       // Keep a continuous dark background between the window frames
@@ -1014,32 +1004,37 @@ export function bakeGlyphSign(B, it, atlas) {
         quad(B, cx, cz, nx, nz, mount + .03, -hw * .92, hw * .92, y - .025, y + .025, _su, rail, 0);
     }
   } else {
-    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, bgC, sp || halo || S.calm ? lin(S.bg, .45) : lin(ALU, .8), S.calm ? 0 : halo ? .12 : .45, !sp && !halo && !S.calm); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
+    box(B, cx, cz, nx, nz, hw, yB, yT, frontD, lin(S.bg), sp || halo || S.calm ? lin(S.bg, .45) : lin(ALU, .8), S.calm ? 0 : halo ? .12 : .45, !sp && !halo && !S.calm); // 밤엔 아크릴 판 전체가 뒤에서 켜진 듯(halo는 글자 뒤 후광만)
     // 브랜드 간판은 실제 간판의 가로 색 띠, 그 밖에는 하단 포인트 띠
     if (sp) for (const [a, b, c] of sp.s || []) quad(B, cx, cz, nx, nz, frontD + .004, -hw, hw, yB + h * a, yB + h * b, _su, lin(c), .45);
     else if (!S.flat && !S.plain) quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
   }
   // 2) 약국 십자
   let x0 = -hw * .88, x1 = hw * .88;
-  if (pharmacy(cat, name)) {
+  if (!win && pharmacy(cat, name)) {
     const cs = h * .5, ccx = x0 + cs * .6, cC = lin(halo ? '#e7d7b4' : '#12c086'), d = frontD + .03;
     quad(B, cx, cz, nx, nz, d, ccx - cs * .5, ccx + cs * .5, ym - cs * .16, ym + cs * .16, _su, cC, 1);
     quad(B, cx, cz, nx, nz, d + .001, ccx - cs * .16, ccx + cs * .16, ym - cs * .5, ym + cs * .5, _su, cC, 1);
     x0 += cs * 1.25;
   }
   // 3) 글자(앞면 + 측면 2겹)
-  const chars = sp?.ch || [...name], slots = chars.map(ch => atlas.glyph(ch));
+  const chars = sp?.ch || letters(it), slots = chars.map(ch => atlas.glyph(ch));
   let lh = h * (bar ? .74 : sp?.k || .6), adv = 0;
   for (const s of slots) adv += atlas.adv(s);
   const gap = S.calm ? .22 : 0; adv += gap * (chars.length - 1);
   if (!chars.length || !(adv > 0)) return;
   const gs = sp?.g ? h * .76 : 0, gw = gs * 1.12, avail = x1 - x0 - gw;
-  // Sign makers differ in letter height and width (estimate). A long name gets smaller letters, not thin ones.
-  const cut = sp ? 0 : hashStr(name) >>> 13;
-  let sx = sp ? 1 : [1, .9, 1.12, 1][cut % 4];
-  if (!sp && !bar) lh *= [1, .86, 1.1][cut % 3];
-  if (adv * lh * sx > avail) { sx = Mmax(sp ? .62 : .78, Mmin(sx, avail / (adv * lh))); lh = Mmin(lh, avail / (adv * sx)); }
-  if (S.calm) { sx = 1; lh = Mmin(h * (.34 + cut % 3 * .05), avail / adv); }
+  const cut = win || sp ? 0 : hashStr(name) >>> 13;
+  let sx = 1;
+  if (win) lh = Mmin(h * .82, hw * 1.8 / adv);
+  else if (S.calm) lh = Mmin(h * (.34 + cut % 3 * .05), avail / adv);
+  else {
+    if (!sp) {
+      sx = [1, .9, 1.12, 1][cut % 4];
+      if (!bar) lh *= [1, .86, 1.1][cut % 3];
+    }
+    if (adv * lh * sx > avail) { sx = Mmax(sp ? .62 : .78, Mmin(sx, avail / (adv * lh))); lh = Mmin(lh, avail / (adv * sx)); }
+  }
   const q = lh / .78, lw = lh * sx;
   let pen = S.calm && cut % 5 < 2 ? x0 : (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
   const yo = bar || S.flat ? 0 : h * (sp?.y ?? .04);
@@ -1049,19 +1044,22 @@ export function bakeGlyphSign(B, it, atlas) {
     atlas.uv(s, _uv);
     quad(B, cx, cz, nx, nz, frontD + .02 + i * .003, gx, gx + gs, ym + yo - gs * .5, ym + yo + gs * .5, _uv, lin(sp.g[i][1]), .8);
   }
-  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + (S.calm ? .05 : .045), layers = S.flat ? [fD] : S.tray ? [fD - .015, fD - .05] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022]; // on a board the board hides the third layer
-  const em = S.calm ? .5 : halo ? .3 : NEON.test(name) ? 2 : 1;
+  const fD = bar ? frontD : S.flat ? frontD + .006 : frontD + (S.calm ? .05 : .045);
+  const layers = win ? [film ? .03 : .022] : S.flat ? [fD] : S.tray ? [fD - .015, fD - .05] : bar ? [fD, fD - .04, fD - .09] : [fD, fD - .022];
+  const em = win ? 1 : S.calm ? .5 : halo ? .3 : NEON.test(name) ? 2 : 1;
+  const qy0 = win ? yB + h * .55 - q * .5 : ym - q * .5 + yo;
+  const qy1 = win ? yB + h * .55 + q * .5 : qy0 + q;
   for (let k = 0; k < chars.length; k++) {
     const s = slots[k], a = atlas.adv(s), cxk = pen + a * lw * .5;
     pen += (a + gap) * lw;
     if (!s || chars[k] === ' ') continue;
     atlas.uv(s, _uv);
-    const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5, qy0 = ym - q * .5 + yo, qy1 = qy0 + q;
+    const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5;
     const fc = sp?.co ? lin(sp.co[k]) : faceC, sc = sp?.co ? lin(sp.co[k], .28) : sideC;
-    quad(B, cx, cz, nx, nz, layers[0], qx0, qx1, qy0, qy1, _uv, fc, em);
-    if (layers.length < 2) continue;
-    quad(B, cx, cz, nx, nz, layers[1], qx0, qx1, qy0, qy1, _uv, sc, 0);
-    if (layers.length > 2) quad(B, cx, cz, nx, nz, layers[2], qx0, qx1, qy0 - .009, qy1 - .009, _uv, sc, 0);
+    for (let j = 0; j < layers.length; j++) {
+      const drop = j === 2 ? .009 : 0;
+      quad(B, cx, cz, nx, nz, layers[j], qx0, qx1, qy0 - drop, qy1 - drop, _uv, j ? sc : fc, j ? 0 : em);
+    }
   }
 }
 

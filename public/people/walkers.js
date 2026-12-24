@@ -125,7 +125,7 @@ export async function createWalkers({ archs, look: colours, dress }) {
   }
   const walkOf = (w, style, tipsy) => { const k = style + (tipsy ? 16 : 0); if (w.style !== k) { const s = STYLES[style & 15]?.[0] || 'plain'; w.style = k; w.walk = bank.clips.get(walkClip(w.kid && s === 'plain' ? 'kid' : s, { seed: w.seed, female: w.m.female, tipsy })); } return w.walk; };
   const sizeOf = w => w.m.shape.info.scale * (w.m.look.scale || 1);
-  const legOf = w => (w.m.shape.info ? walks.rigs[w.m.shape.info.rig].leg * sizeOf(w) : .8);
+  const legOf = w => w.m.leg || (w.m.shape.info ? w.m.leg = walks.rigs[w.m.shape.info.rig].leg * sizeOf(w) : .8); // of one of the cast, whose shape stays the same
   // step of this walker: metres in, phase out
   const phase = (w, p, metres, style, run) => { const x = p + metres / ((run && w.e?.clip.kind === 'run' ? w.e.clip : walkOf(w, style, false)).stride * legOf(w)); return x - Math.floor(x); };
 

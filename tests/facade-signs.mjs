@@ -224,8 +224,8 @@ for (const c of builtChunks) {
     let fronts = 0;
     for (let v = v0; v < v0 + nv; v++) {
       const p = v * 3, sd = (pos[p] - ax) * nx + (pos[p + 2] - az) * nz;
-      // 돌출 세로 간판(fl 5)은 외벽에서 0.12..0.74m 내민 판, 그 사이는 벽에 닿는 철물 두 개
-      if (placed[i][6] === 5) { assert.ok(sd >= -0.011 && sd <= 0.741, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
+      // 돌출 세로 간판(fl 5)은 외벽에서 0.12m 띄워 폭 0.5..0.74m 로 내민 판, 그 사이는 벽에 닿는 철물 두 개
+      if (placed[i][6] === 5) { assert.ok(sd >= -0.011 && sd <= 0.861, `${c.label}: projecting sign off bracket (sd=${sd})`); continue; }
       assert.ok(sd >= -0.0211 && sd <= 0.211, `${c.label}: sign vertex off wall (sd=${sd})`);
       if (sd < -0.019) maxWallGap = Math.max(maxWallGap, Math.abs(sd + 0.02));
     }
@@ -316,6 +316,32 @@ for (const c of builtChunks) {
   const stacked = planChunkSigns(twoShops, { shop: narrowShop, blds: [narrowBld], heightAt: () => 0, pip });
   assert.equal(stacked.length, 2, 'two shops on narrow tall facade should stack cleanly onto 1F + 2F');
   assert.deepEqual(stacked.map(s => s[6]).sort(), [1, 2]);
+}
+
+// The window film and a normal sign share the quad writer. Verify that
+// the stripe sits above the film and that only the ink uses glyph UVs.
+{
+  const wall = [0, 0, 0, 4, 4, 6.5, 0, 1, 1, 0, 12, { glassLobby: true }];
+  wall[19] = .27;
+  const slot = [wall, 6, 1.75, .7, 4.2, 4.9, 2, 0, '가 가'];
+  const b = { v: 0, i: 0, pos: [], norm: [], uv: [], em: [], col: [], idx: [] };
+  const atlas = {
+    solidUv(a) { a[0] = .1; a[1] = .2; },
+    glyph(c) { return c; },
+    uv(c, a) { a[0] = .3; a[1] = .4; a[2] = .5; a[3] = .6; },
+    adv() { return 1; },
+  };
+  bakeGlyphSign(b, slot, atlas);
+  assert.deepEqual(countSignVerts([slot]), [16, 24]);
+  assert.deepEqual([b.v, b.i], [16, 24]);
+  for (let i = 0; i < 16; i++) {
+    const depth = i < 4 ? .29 : i < 8 ? .299 : .30;
+    assert.ok(Math.abs(b.pos[i * 3 + 2] - depth) < 1e-6);
+    assert.equal(b.em[i], i < 4 ? 0 : i < 8 ? .6 : 1);
+  }
+  assert.deepEqual(b.uv.slice(0, 16), Array(8).fill([.1, .2]).flat());
+  assert.deepEqual(b.uv.slice(16), Array(2).fill([.3,.6, .5,.6, .5,.4, .3,.4]).flat());
+  assert.ok(b.pos[12 * 3] > b.pos[9 * 3], 'keep the space between the two letters');
 }
 
 // A mounted sign bridges the light mullions with a closed dark tray.
