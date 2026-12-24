@@ -46,6 +46,14 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         // work in a shop
         if (c.task === 'tray') keep('work', 'carry_tray', 'both'); else if (c.task === 'serve') keep('work', 'give', 'both', { side: 'R' });
         else if (c.task === 'prep') keep('work', 'prep', 'both', { arg: { height: c.taskY && c.taskY * k } }); else if (c.task === 'till') keep('work', 'type', 'both', { arg: { height: c.taskY && c.taskY * k } });
+        else if (c.task === 'wipe') keep('work', 'wipe', 'both', { side: 'R', arg: { height: c.taskY && c.taskY * k } }); else if (c.task === 'shelve') keep('work', 'shelve', 'both'); else if (c.task === 'text') keep('work', 'text', 'R', { arg: { one: true } });
+        // one hand at a spot of the room: a thing on the counter, a shelf. At the till the other one holds the scanner on it.
+        else if ((c.task === 'hand' || c.task === 'scan') && c.handAt) {
+          const p = near(c.handAt), a = keep('work', 'hold_at', p[0] > .02 ? 'L' : 'R', {}); if (a) a.arg = { p, how: 'reach', lean: c.task === 'scan' ? .10 : .04 };
+          if (c.task === 'scan' && c.scanAt) { const b = keep('gun', 'hold_at', a?.side === 'L' ? 'R' : 'L', { need: 'scanner' }), q = near(c.scanAt); if (b) b.arg = { p: [q[0], q[1] + .10, q[2] - .12], how: 'pole' }; }
+        }
+        // goods on the way to the till, or bought
+        if (c.goods && !sitting) { const grip = c.goods.grip; keep('goods', grip === 'hang' ? 'bag' : grip === 'both' ? 'carry_tray' : 'cup', grip === 'both' ? 'both' : 'L', { need: c.goods.id, colour: c.goods.colour }); }
         // under an umbrella: one's own, one held over two people, or one that is just changing hands
         const own = c.soloCanopy || c.liftGrip, handed = c.passGrip || c.sharedCanopy;
         if (handed && Number.isFinite(handed.x)) {

@@ -5,6 +5,7 @@ import { jointsOf, measurePerson } from './poser.js';
 import { mulQ, conj, turn } from './shape.js';
 import { NEARER } from './materials.js';
 import { costumeProps } from './costume-props.js';
+import { GOODS } from './goods.js';
 
 const { sin, cos, PI, min, max, abs, hypot, floor, sqrt } = Math, TAU = 2 * PI;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -172,6 +173,15 @@ const boxBag = (B, o, [w, h, d], colour, { flap = 0, trim = null, soft = .06, me
   const c = lin(colour); B.ink(c, grain).box(o, [w, h, d], min(w, h, d) * .22, q => [q[0] * (1 - soft * (q[1] / h + .5)), q[1] - soft * .12 * h * cos(q[0] / w * PI) * (q[1] > 0 ? 1 : 0), q[2] * (1 - soft * 1.6 * (q[1] / h + .5))]);
   if (flap) { B.ink(lerp(c, [0, 0, 0], .18), grain).box(plus(o, [0, h * (.5 - flap / 2) + .003, d * .02 + .002]), [w * (1 - soft) + .004, h * flap, d * (1 - soft) + .006], .010); B.ink(metal, METAL).box(plus(o, [0, h * (.5 - flap) + .012, d * .5 + .005]), [.022, .015, .004], .002); }
   if (trim) B.ink(trim, grain).box(plus(o, [0, -h * .43, 0]), [w + .003, h * .12, d + .003], .010);
+};
+
+// A canvas bag on the shoulder hangs as cloth, not as a box. The two sheets meet in a seam at either side and are pulled together
+// at the mouth by the straps, what is inside rounds the lower third, the bottom sags in the middle, the top corners drop away from
+// the straps, and the cloth lies in a few soft folds. As a box it was a board 7.5 cm thick from top to bottom and edge to edge.
+// Depth of a loaded bag about 10 cm and a mouth 4 cm open: estimates (추정), no measured source. Same points, same triangles.
+export const sack = (w, h, d, deep = .105) => q => {
+  const X = clamp(q[0] / (w / 2), -1, 1), t = clamp(q[1] / h + .5, 0, 1), belly = t < .28 ? mix(.6, 1, smooth(0, 1, t / .28)) : mix(1, .42, ((t - .28) / .72) ** 1.3), lens = .18 + .82 * sqrt(max(0, 1 - X * X)), out = max(0, abs(X) - .45) / .55;
+  return [q[0] * (1 - .07 * t), q[1] - .03 * t * out * out - .018 * (1 - t) * (1 - X * X), q[2] / d * deep * belly * lens + .004 * belly * sin(X * 5 + t * 3)];
 };
 
 const WORN = {
@@ -372,7 +382,7 @@ export const HELD = {
   briefcase: ['hang', (B, c) => { const col = c || '#40332b'; B.ink(col, LEATHER).shade(.7); loop(B, .062, -.045, .045, .0068, 0, 1); boxBag(B, [0, -.180, 0], [.385, .270, .082], col, { flap: .42, soft: .02 }); }],
   'shopping-bag': ['hang', (B, c) => { const col = c || '#e9e4d8'; B.ink('#d8d2c4', WOVEN); for (const z of [.048, -.048]) loop(B, .060, -.150, .155, .0028, z, 1); B.ink(col, PAPER).box([0, -.300, 0], [.25, .30, .105], .003); B.ink(lerp(lin(col), [0, 0, 0], .55), PAPER).box([0, -.29, .0530], [.095, .050, .0006], .0002); }],
   'grocery-bag': ['hang', (B, c) => { B.ink(c || '#e8eceb', [.35, 0, 0]); for (const x of [.045, -.045]) B.tube(line(8, u => [x * mix(.25, 1, smooth(0, 1, u)), -.17 * u + .006, 0]), .010, 6, { flat: 1.6 }); B.box([0, -.270, 0], [.225, .22, .150], .060, q => [q[0] * (1 - .22 * (q[1] / .22 + .5)) + .006 * sin(q[1] * 60 + q[2] * 40), q[1] + .008 * sin(q[0] * 45), q[2] * (1 - .25 * (q[1] / .22 + .5)) + .005 * sin(q[0] * 70)]); }],
-  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.030, -.030]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .7 * sin(a))]; }), .010, 6, { flat: .3 }); boxBag(B, [0, -.475, 0], [.33, .355, .075], col, { soft: .03, grain: WOVEN }); }],
+  tote: ['shoulder', (B, c) => { const col = c || '#ebe3d2'; B.ink(col, WOVEN).shade(.85); for (const z of [.021, -.021]) B.tube(line(16, u => { const a = PI * u; return [cos(a) * mix(.075, .055, sin(a)), -.30 + sin(a) ** .6 * .315, z * (1 - .6 * sin(a))]; }), .010, 6, { flat: .3 }); B.ink(lin(col), WOVEN).box([0, -.475, 0], [.33, .355, .075], .012, sack(.33, .355, .075)); }],
   'paper-bag': ['hug', (B, c) => { B.ink(c || '#b98f62', PAPER).box([0, 0, 0], [.235, .30, .145], .004, q => [q[0] + .004 * sin(q[1] * 40), q[1], q[2] + .004 * sin(q[0] * 50)]).ink('#5d7d3a', [.6, 0, 0]); for (let i = 0; i < 5; i++) B.tube([[-.05 + i * .018, .10, .01], [-.06 + i * .025, .23 + .02 * (i % 2), .01 + .01 * i]], k => .006 * (1 - k * .5), 5); B.ink('#d59a55', PAPER).tube([[.05, .10, -.02], [.075, .26, -.03]], .021, 9); }],
   'bag-roof': ['crown', (B, c) => { boxBag(B, [0, .055, .02], [.36, .075, .27], c || '#2b2f36', { soft: .03 }); }],
   tray: ['both', (B, c) => { B.ink(c || '#6b4a32', WOOD).box([0, .012, .10], [.40, .014, .29], .006); for (const [x, z, w, d] of [[0, -.04, .40, .010], [0, .24, .40, .010], [.195, .10, .010, .29], [-.195, .10, .010, .29]]) B.box([x, .028, z], [w, .024, d], .003); for (const [x, z, r, col] of [[-.085, .10, .070, '#f1ede4'], [.095, .13, .055, '#3a2a22'], [.09, .03, .038, '#f1ede4']]) B.at([x, .020, z]).ink(col, GLOSS).lathe([[r * .5, 0], [r * .55, .004], [r, r * .85], [r * .94, r * .85], [r * .5, .010], [0, .010]], 20).at(); }],
@@ -389,10 +399,13 @@ export const HELD = {
     B.at([0, -.235, 0]); shape(D / 2, false, col); shape(-D / 2, true, col.map(x => x * .35)); B.ink(col.map(x => x * .32), [.22, 0, 0]).sheet(ring.length, 1, (u, w, i) => { const p = ring[i % ring.length]; return [p[0], p[1], (w - .5) * D]; }, { round: true }); B.ink([.006, .004, .003], RUBBER).sheet(24, 1, (u, w) => [sin(TAU * u) * .050 * w, .315 + cos(TAU * u) * .050 * w, D / 2 + .0008], { round: true, flip: true }); B.ink('#e6d9bd', PLASTIC).tube(line(24, u => [sin(TAU * u) * .052, .315 + cos(TAU * u) * .052, D / 2 + .0008]), .0018, 4);
     B.ink('#2a1c14', WOOD).box([0, .665, D / 2 - .002], [.050, .56, .018], .006).box([0, .115, D / 2 + .004], [.150, .024, .008], .003); B.ink(col.map(x => x * .4), WOOD).box([0, 1.02, D / 2 - .010], [.068, .16, .014], .004, q => [q[0], q[1], q[2] - max(0, q[1] + .08) * .22]); B.ink('#c9ccd0', METAL); for (let i = 0; i < 12; i++) B.box([0, .43 + .52 * (1 - 2 ** (-i / 12)) * 1.0, D / 2 + .0076], [.047, .0014, .0014], .0004); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * .0088; B.tube([[x * 1.15, .118, D / 2 + .010], [x * .82, .945, D / 2 + .0095]], .00055, 4); B.ball([(i < 3 ? 1 : -1) * .042, .975 + (i % 3) * .042, D / 2 - .020], [.008, .006, .006], 6); } B.at(); }],
   leash: ['line', (B, c) => { B.ink(c || '#b5402f', WOVEN).sheet(6, 16, (u, w) => [cos(TAU * u) * .0045, -w, 4 * w * (1 - w) + sin(TAU * u) * .035], { round: true }); }],
+  ...GOODS,
 };
 
 // ---- putting it on a person ----------------------------------------------------------------------------------------
 export const NAMES = [...Object.keys(WORN), ...Object.keys(HELD)];
+// One held thing by itself, as plain arrays: a counter, a shelf (interact/till.js).
+export function shapeOf(name, colour, side = 'R') { const B = builder(); HELD[name][1](B, colour, side, [], 0); return { position: B.v, normal: shading(B.v, B.idx), color: B.col, index: B.idx }; }
 // What a prop hangs on: { name, worn, joint, grip }. Spots inside the hand come from the finger joints at run time.
 export function prop(name) {
   if (WORN[name]) return { name, worn: true, joint: /glasses|mask|ear|head|hat|cap|beanie|beret|straw|helmet|crown|pointed|hood|bow|beard/.test(name) ? 'Head' : /belt/.test(name) ? 'Hips' : 'Chest', grip: null };

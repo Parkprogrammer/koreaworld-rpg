@@ -2,7 +2,7 @@
 // 움직임의 값(기울기, 가속, 닿음)은 src/autofly.js 의 st.flight 에서 온다. 여기서는 그리기만 하고 위치나 속도는 바꾸지 않는다.
 // 흔들림의 크기, 스침 거리, 분사가 땅에 닿는 높이는 추정.
 const { min, max, abs, sin, cos, exp, hypot, sign, tan, PI } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-export const NEAR = { reach: 15, close: 5.5, speed: 38, streak: 6 }; // m, m, m/s, 초
+export const NEAR = { reach: 15, close: 5.5, speed: 38, streak: 6, eye: 1.3 }; // m, m, m/s, 초, m(카메라와 벽)
 const ZOOM = tan(65 * PI / 360); // 기본 시야각
 const RAYS = [2.5, 5, 9, 15];
 
@@ -22,8 +22,8 @@ export function sides(top, P, dx, dz, out) {
 
 export function createFlightFeel(THREE, craftFx) {
   const calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  const lag = new THREE.Vector3(), up = new THREE.Vector3(), wall = [0, 0], limb = { la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0] };
-  let t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0, down = 0, held0 = 1, past = -9;
+  const lag = new THREE.Vector3(), eye = new THREE.Vector3(), shove = new THREE.Vector3(), up = new THREE.Vector3(), wall = [0, 0], limb = { la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0] };
+  let body = null, t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0, down = 0, held0 = 1, past = -9;
   const cue = (...a) => globalThis.__koopSfx?.cue?.(...a);
   const buzz = ms => { try { if (globalThis.document?.body?.classList.contains('mb-touch')) globalThis.navigator?.vibrate?.(ms); } catch {} };
 
@@ -33,6 +33,7 @@ export function createFlightFeel(THREE, craftFx) {
   return {
     tell,
     // 소리(sfx.js)가 읽는 값: 스침 세기와 방향(-1 왼쪽, 1 오른쪽)
+    get body() { return body; }, // 지금 자세를 잡아 준 몸, PC판이 읽는다
     get near() { return near; }, get side() { return side; }, get kick() { return kick; }, get roll() { return roll; },
     // 비행 한 단계 뒤. 스침 연속이 끝나 알릴 것이 있으면 그 횟수를 돌려준다
     step(dt, st, coll, W) {
@@ -40,7 +41,7 @@ export function createFlightFeel(THREE, craftFx) {
       const f = st.flight, P = st.pos, v = st.flyVel, s = v.length(), hv = hypot(v.x, v.z);
       f.wind.x = -sin(from) * wind; f.wind.z = cos(from) * wind; // 풍향은 불어오는 쪽
       t += dt; let told = 0;
-      if (!was) { was = true; lag.set(0, 0, 0); roll = near = side = kick = streak = 0; pull = 1; last = -99; held = true; }
+      if (!was) { was = true; lag.set(0, 0, 0); shove.set(0, 0, 0); roll = near = side = kick = streak = 0; pull = 1; last = -99; held = true; }
       // 스침: 1초에 25번, 낮게 빠르게 날 때만 옆 건물을 본다
       let want = near; probe -= dt;
       if (probe <= 0) {
@@ -67,7 +68,7 @@ export function createFlightFeel(THREE, craftFx) {
         grit = t; kick = max(kick, clamp(hit / 90, .15, 1)); buzz(min(60, 10 + hit / 3 | 0));
         if (f.wet && f.touch > f.hit) cue('splash', clamp(hit / 60, .3, .9), undefined, undefined, { own: true });
         else cue(hit > 60 ? 'crash_big' : 'crash_small', clamp(hit / 110, .2, .7), undefined, undefined, { own: true });
-        craftFx?.thump?.(P, P.y - f.h, clamp(hit / 70, .25, 1), f.hit > f.touch);
+        craftFx?.thump?.(P, P.y - f.h, clamp(hit / 70, .25, 1), f.hit > f.touch && f);
       }
       if (f.wet) { if (f.skim != null) craftFx?.skim?.(P, f.skim, f.h, v, dt); }
       else if (f.h < 9) craftFx?.wash?.(P, P.y - f.h, f.thrust * (1 - f.h / 9), hv, v, dt);
@@ -93,7 +94,7 @@ export function createFlightFeel(THREE, craftFx) {
     },
     // 무릎 꿇은 자세에서 일어서기. 남은 시간을 돌려준다
     rise(person, st, dt) {
-      t += dt; down = max(0, down - dt); kick = max(0, kick - dt * 2.2);
+      body = person; t += dt; down = max(0, down - dt); kick = max(0, kick - dt * 2.2);
       const a = 1 - down / held0, k = min(1, a * 14) * (1 - clamp((a - .55) / .45) ** 2 * (3 - 2 * clamp((a - .55) / .45))), u = person.userData;
       st.flight.kneel = down ? k : 0; person.rotation.set(0, st.yaw, 0); person.rotateX(.5 * k);
       person.position.copy(st.pos); person.position.y -= .34 * k;
@@ -101,9 +102,10 @@ export function createFlightFeel(THREE, craftFx) {
       if (u.la) for (const n in go) { const l = limb[n]; l[0] = go[n][0]; l[1] = go[n][1]; u[n].rotation.set(l[0], 0, n === 'la' || n === 'll' ? -l[1] : l[1]); }
       return down;
     },
-    stop() { was = false; },
+    stop() { was = false; body = null; },
     // 몸: 배꼽을 중심으로 돌리고, 팔다리는 하는 일에 따라 움직인다
     pose(person, st, dt) {
+      body = person;
       const f = st.flight, s = st.flyVel.length(), hv = hypot(st.flyVel.x, st.flyVel.z), shake = calm ? 0 : buffet(s, f.h);
       const swing = sway * .09;
       person.rotation.set(0, st.yaw, 0);
@@ -114,7 +116,7 @@ export function createFlightFeel(THREE, craftFx) {
       person.position.set(st.pos.x - up.x * k + wobble(t * .11, 5) * sway * .22, st.pos.y + k - up.y * k + wobble(t * .14, 6) * sway * .16, st.pos.z - up.z * k + wobble(t * .12, 7) * sway * .22);
       const u = person.userData; if (!u.la) return;
       const v = st.flyVel, along = hv > 1 ? (f.acc.x * v.x + f.acc.z * v.z) / hv : 0;
-      const fast = clamp(hv / 30), brake = clamp(-along / 45) * clamp(hv / 14 + .2), settle = clamp(1 - f.h / 5) * (1 - fast) * (v.y < -.3 ? 1 : .35), slow = 1 - fast;
+      const fast = clamp(hv / 30), brake = max(f.shock || 0, clamp(-along / 45) * clamp(hv / 14 + .2)), settle = clamp(1 - f.h / 5) * (1 - fast) * (v.y < -.3 ? 1 : .35), slow = 1 - fast;
       const idle = wobble(t * .1, 8) * slow, b = clamp(f.bank, -1, 1), tr = shake * .035;
       // 앞뒤(+ 뒤로), 벌림. la 는 몸의 오른쪽, ra 는 왼쪽
       const back = fast * (.16 + .1 * clamp(s / 200)) - brake * 1.25 - settle * .25 + slow * .1, out = fast * .1 + slow * (.42 + .05 * idle) + brake * .5 + settle * .3;
@@ -141,8 +143,14 @@ export function createFlightFeel(THREE, craftFx) {
         let free = 1; const keep = coll.lastRoof, dx = camera.position.x - at.x, dy = camera.position.y - at.y, dz = camera.position.z - at.z;
         for (let k = .3; k <= 1.05; k += .1) if (coll.roofAt(at.x + dx * k, at.z + dz * k, 1e5) > at.y + dy * k - .3) { free = max(.25, k - .15); break; }
         coll.lastRoof = keep;
-        pull += (free - pull) * (1 - exp(-dt * (free < pull ? 14 : 2.5)));
+        pull += (free - pull) * (1 - exp(-dt * (free < pull ? 30 : 2.5)));
         if (pull < .995) camera.position.set(at.x + dx * pull, at.y + dy * pull, at.z + dz * pull);
+        // 벽을 따라 날 때 화면이 건물 속에 들어가지 않게 벽에서 떼어 놓는다. 떨어질 때는 바로, 돌아올 때는 천천히
+        if (coll.push) {
+          eye.copy(camera.position); coll.push(eye, NEAR.eye, eye.y); eye.sub(camera.position); eye.y = 0;
+          if (eye.lengthSq() >= shove.lengthSq()) shove.copy(eye); else shove.addScaledVector(eye.sub(shove), 1 - exp(-dt * 5));
+          camera.position.add(shove);
+        }
       } else pull += (1 - pull) * e;
     },
     lean(camera, st, dt) {
