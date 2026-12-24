@@ -10,7 +10,7 @@ const { sin, cos, atan2, hypot, min, max, abs, PI, floor } = Math;
 
 export const EVERY = [20, 40], MOST = 3, SEEN = [5, 44], GONE = 110;   // s between two scenes, scenes at once, m from the player (hands and backs move up to about 40 m: people/levels.js), m where one is given up
 const AGAIN = 260, REST = 170;   // s until the same person, and the same kind of scene, may come again
-const KEEP = 6, MOVED = 60;      // people the queues at bus stops and station stairs leave to the street (all of them stood in one before), s until the same person is moved again
+const KEEP = 6, QUIET = 12, MOVED = 60;      // people the queues at bus stops and station stairs leave to the street (all of them stood in one before), s until the same person is moved again
 const FEW = 2;                   // fewer free people than this in view: gather() some
 const HEAR = 14;                 // m within which a line is spoken at all (npc.js shows it from 12 m)
 const TWO = new Set(['take', 'hug', 'photo', 'talk_both', 'surprise', 'big_heart', 'cheer']);
@@ -326,7 +326,7 @@ export function createStreetScenes(o) {
     for (const a of all) if (a.isCrowd) { crowd++; if (a._own) kept++; }
     if (kept < min(KEEP, crowd / 3 | 0)) for (const a of all) if (a.isCrowd && !a._own && free(a, T)) { a._own = 1; if (++kept >= KEEP) break; }   // regional-crowd.js idle() passes them over
     for (const a of all) { const d = hypot(a.x - px, a.z - pz); if (d < SEEN[1] && !hidden(a.x, a.z, a.y)) { if (d > 5 && free(a, T)) here++; } else if (d > 25 && a.isCrowd && free(a, T) && T - (moved.get(a) ?? -1e9) > MOVED && hidden(a.x, a.z, a.y)) far.push(a); }
-    if (here >= FEW || far.length < 2) return false;
+    if (crowd < QUIET || here >= FEW || far.length < 2) return false;   // late at night the last few people stay spread out
     budget = 60;
     // the pavements whose next 42 m come closest to the player first: along the far edge of the view nobody would get near enough
     const ways = [];

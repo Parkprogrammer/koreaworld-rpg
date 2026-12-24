@@ -70,6 +70,10 @@ for (const [why, f] of [['the player speaks', (w, s) => { w.taken = s.cast[1].np
   const scenes = createStreetScenes({ ok: pave, wall: () => false, unseen: (x, z) => !looks(x, z), weekend: () => false, wx: () => 'clear', street: S, spots, rand });
   for (let i = 0; i < 20 * 600; i++) { t += .05; for (const a of all) p.set(a, [a.x, a.z]); scenes.step(t, .05, all, 0, 0, 14); for (const a of all) { const [x, z] = p.get(a); if (hypot(a.x - x, a.z - z) > .5) { assert.ok(!looks(x, z) && !looks(a.x, a.z), 'moved only out of sight'); assert.ok(hypot(x, z) > 24); } a.y ??= 0; move(a, .05); } }
   assert.equal(all.length, 20); assert.ok(scenes.stats.gathered >= 4 && scenes.stats.started >= 5, JSON.stringify(scenes.stats)); console.log('thin street, 10 minutes:', JSON.stringify(scenes.stats)); }
+// late at night only a few people are left: they stay where they are instead of all turning up beside the player
+{ const all = crowd(7, [26, 30, 45]); all.forEach((a, i) => { a.z = -(75 + i); a.y = 0; }); const spots = () => [{ x: 0, z: -20, y: 0, yaw: 0, d: 1, ch: {}, pts: [], vi: 0, ln: 0, zone: 'commercial' }];
+  const scenes = createStreetScenes({ ok: pave, wall: () => false, unseen: (x, z) => z <= 0, weekend: () => false, wx: () => 'clear', street: createStreetEvents(() => 0), spots, rand });
+  for (let i = 1; i <= 20 * 120; i++) scenes.step(i * .05, .05, all, 0, 0, 23); assert.equal(scenes.stats.gathered, 0, 'a quiet street stays quiet'); }
 // what is not done in the rain, at night, or by people who are busy
 const wet = weights({ h: 14, wet: true, shops: true }), night = weights({ h: 3.5, shops: true }), late = weights({ h: 23, shops: true });
 assert.ok(!wet.photo && !wet.flyer && wet.ask > 0); assert.ok(Object.values(night).every(v => !v), 'nobody at half past three'); assert.ok(late.tipsy && !late.photo && !late.window);
