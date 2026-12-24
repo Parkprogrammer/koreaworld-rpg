@@ -124771,6 +124771,66 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo-ahnlab",
+      "name": "안랩 판교 사옥",
+      "gu": "경기 성남시",
+      "lat": 37.400354,
+      "lon": 127.1101407,
+      "h": 53,
+      "exclusionRadius": 43,
+      "exclusionPoly": [
+        [
+          37.400701,
+          127.1099339
+        ],
+        [
+          37.400701,
+          127.1103475
+        ],
+        [
+          37.400007,
+          127.1103475
+        ],
+        [
+          37.400007,
+          127.1099339
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-solid-space",
+      "name": "쏠리드스페이스",
+      "gu": "경기 성남시",
+      "lat": 37.4003495,
+      "lon": 127.1107833,
+      "h": 53,
+      "exclusionRadius": 43,
+      "exclusionPoly": [
+        [
+          37.400692,
+          127.1105787
+        ],
+        [
+          37.400692,
+          127.1109879
+        ],
+        [
+          37.400007,
+          127.1109879
+        ],
+        [
+          37.400007,
+          127.1105787
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -127378,7 +127438,8 @@
     "daejeon-district-gwanjeo": 64.54,
     "pangyo-department-store": 40.2,
     "pangyo-museum-offices": 42.27,
-    "pangyo-gate-office": 37
+    "pangyo-gate-office": 37,
+    "pangyo-twin-offices": 35.3
   },
   "jumpSpots": [
     [
