@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { writeBuildId } from './vite-public-modules.mjs';
+import { rekeyHtml } from './content-keys.mjs';
 
 // The switch. true: every device with WebGPU gets the new renderer at the normal address, all others the current one.
 // false is the way back. For one tab, ?gl=1 opens the current renderer at any time.
@@ -67,7 +68,7 @@ function build() {
   const share = process.env.WEBGPU_SHARE ? +process.env.WEBGPU_SHARE : SHARE;
   if (!(share >= 0 && share <= 100)) throw Error('webgpu page: the share is 0 to 100');
   const [from = 'dist-webgpu', to = 'dist'] = process.argv.slice(2);
-  const html = fs.readFileSync(path.join(from, 'index.html'), 'utf8');
+  const html = rekeyHtml(fs.readFileSync(path.join(from, 'index.html'), 'utf8'), to);
   const robots = '<meta name="robots" content="noai, noimageai" />';
   if (!html.includes(robots)) throw Error('webgpu page: robots line not found in index.html');
   for (const name of fs.readdirSync(path.join(from, 'assets'))) {

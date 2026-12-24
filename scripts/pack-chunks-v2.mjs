@@ -173,8 +173,8 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
     fs.writeFileSync(path.join(dir, 'map-roads.bin'), bin); fs.writeFileSync(p, js);
     // The app asks for this file right after the manifest. Preload it next to the manifest (scripts/vite-boot-preload.mjs).
     const hp = path.join(DIST, 'index.html'), html = fs.existsSync(hp) ? fs.readFileSync(hp, 'utf8') : '';
-    const link = html.match(/<link rel="preload" as="fetch" crossorigin="anonymous" href="[^"]*chunks\/manifest\.json">/)?.[0];
-    if (link && !html.includes('chunks/map-roads.bin"')) fs.writeFileSync(hp, html.replace(link, link + '\n    ' + link.replace('manifest.json', 'map-roads.bin')));
+    const link = html.match(/<link rel="preload" as="fetch" crossorigin="anonymous" href="[^"]*chunks\/manifest\.json(?:\?[\w-]+)?">/)?.[0];
+    if (link && !/href="[^"]*chunks\/map-roads\.bin/.test(html)) fs.writeFileSync(hp, html.replace(link, link + '\n    ' + link.replace(/manifest\.json[^"]*/, 'map-roads.bin')));
     console.log(`[pack-chunks-v2] manifest+mapRoads gzip ${(before / 1e3).toFixed(0)} KB -> ${((zlib.gzipSync(js).length + zlib.gzipSync(bin).length) / 1e3).toFixed(0)} KB`);
   }
 }

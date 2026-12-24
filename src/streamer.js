@@ -806,7 +806,7 @@ export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   const img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = () => done(img);
   img.onerror = () => res(null);
-  const plain = () => { apart = 0; img.src = assetUrl(rel); };
+  const plain = () => { apart = 0; const u = assetUrl(rel); img.src = globalThis.__koopKey?.(u) ?? u; }; // the address fetch() uses, with its content key
   if (!apart || !globalThis.createImageBitmap) return plain();
   fetch(assetUrl(rel)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
@@ -2040,7 +2040,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const map = await seoulPack();
     return map ? map.get(tx + ',' + tz) || noXw : null;
   };
-  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, sig => steadyBuffer(assetUrl(u), sig));
+  const tileKey = manifest.tileKey || (() => ''); // the content key behind a tile's address
+  const fetchBuf = (u, cx, cz, ab = true) => withCtrl(cx, cz, ab, sig => steadyBuffer(assetUrl(u + tileKey(u.slice(NM[4].length))), sig));
 
   let rail;
   const tPools = new Map();
@@ -2401,7 +2402,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // failed read stays pending for the next visit, never an empty street.
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
     const {sFile, s} = manifest.chunks[k];
-    const r = await fetch(assetUrl(NM[4] + sFile), { signal });
+    const r = await fetch(assetUrl(NM[4] + sFile + tileKey(sFile)), { signal });
     if (!r.ok) throw Error(sFile);
     const rows = await r.json();
     if (!Array.isArray(rows) || (s != null && rows.length !== s) ||

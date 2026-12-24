@@ -1,7 +1,9 @@
 import { clock, decodeTile, localRows, tileKey } from './population-clock.js';
 
+// The two large files are named in full, so that the build can give them a content key.
+const WHOLE = { index: new URL('../population-v1/index.bin', import.meta.url), clock: new URL('../population-v1/clock.bin', import.meta.url) };
 export async function readPopulation(key) {
-  const r = await fetch(new URL('../population-v1/' + key + '.bin', import.meta.url));
+  const r = await fetch(WHOLE[key] || new URL('../population-v1/' + key + '.bin', import.meta.url));
   if (!r.ok) throw Error('Census tile ' + r.status);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
