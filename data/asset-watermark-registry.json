@@ -27284,17 +27284,31 @@
     {
       "path": "models/heroes/gyeongju-daereungwon-cheonmachong.glb",
       "watermarkId": "models/heroes/gyeongju-daereungwon-cheonmachong.glb",
-      "sha256": "72f741b3f48c048656b5f40bee87cfb575ff169f17dbe21e2397c8b643dc53e2",
-      "bytes": 73380,
+      "sha256": "cb9784881142c9069b26befaf9bfb702e759a43780bd0b063bf0da94739fcc09",
+      "bytes": 39736,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1446,
-      "matchedBits": 1446,
+      "geomBits": 1406,
+      "matchedBits": 1406,
       "matchRate": 1,
-      "zScore": 38.0263,
-      "tris": 2006
+      "zScore": 37.4967,
+      "tris": 973,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00048828125,
+            0.00048828125,
+            0.00048828125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/gyeongju-donggung-wolji.glb",
