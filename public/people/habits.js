@@ -33,7 +33,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
       const once = (name, hands = 1, options = {}) => { const side = hands ? pick() : 'R'; if (side && (hands < 2 || free.L && free.R) && !acts.playing(name)) acts.start(name, { side, ...options }); };
       const near = p => { const x = p.x - c.x, z = p.z - c.z, k = 1 / (c._size || 1); return [(x * cy - z * sy) * k, (p.y - (c._gy ?? c.y)) * k, (x * sy + z * cy) * k]; };
 
-      if (c.kdT > 0) { if (c.kdT > 1) keep('down', 'knocked_down', 'both'); }
+      if (c.kdT > 0) { if (c.kdT > 1) keep('down', c.fell?.bed ? 'on_stretcher' : 'knocked_down', 'both'); }
       else {
         // At a table the spoon and the cup lie on it already: whoever eats lifts exactly those. street.js moves them with the hand.
         const s = c.spoon, cup = c.cup, k = 1 / (c._size || 1);

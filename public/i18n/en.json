@@ -17746,5 +17746,12 @@
   "구급차가 오고 있어요": "An ambulance is on the way",
   "구급대원이 치료하고 있어요": "A paramedic is treating you",
   "🚑 치료를 받고 일어났어요": "🚑 Treated, and back on your feet",
-  "🤝 지나가던 사람의 부축으로 일어났어요": "🤝 A passer-by helped you up"
+  "🤝 지나가던 사람의 부축으로 일어났어요": "🤝 A passer-by helped you up",
+  "🚑 119 구급차가 출동했습니다. 잠시만 기다리세요": "🚑 An ambulance is on its way. Hold on",
+  "🚑 길이 막혀 구급차가 돌아갔습니다. 다시 부릅니다": "🚑 The ambulance could not get through. Calling another",
+  "🚑 구급대원이 닿을 수 없는 곳입니다": "🚑 The paramedics cannot reach you here",
+  "🚑 구급대원이 응급처치를 하고 있습니다": "🚑 Paramedics are treating you",
+  "🚑 응급처치가 끝났습니다. 조심해서 움직이세요": "🚑 You have been treated. Take it easy",
+  "🚑 환자를 태우고 병원으로 출발합니다": "🚑 The patient is aboard, off to the hospital",
+  "출동 대원을 차로 침": "Hit an emergency worker with a car"
 }

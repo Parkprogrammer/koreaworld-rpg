@@ -179,7 +179,7 @@ const named = s => { const [name, colour] = s.split(' '); return { name, colour 
 function roleProps(gear, out) {
   if (gear.hat) { out.delete('hat'); out.set('hat', { name: accessory('hat', gear.hat[0]) || 'cap', colour: gear.hat[1] || EXTRA_COLOUR.hat }); }
   if (gear.gloves) out.set('gloves', { name: 'gloves', colour: gear.gloves });
-  for (const x of gear.chest || []) { const [k, c] = Array.isArray(x) ? x : [x], name = { badge: 'badge', name: 'name-tag', radio: 'radio', police: 'police-mark', belt: 'belt', strap: 'guitar-strap', apron: 'apron', swat: 'swat-mark', carbine: 'carbine', mask: 'mask' }[k]; if (name) out.set('gear-' + k, { name, colour: c || { badge: '#d8b24a', name: '#e9ebee', radio: '#17181a', police: '#e8edf0', belt: '#141518', strap: '#3a2a20', apron: '#7d3b3f', swat: '#e8edf0', carbine: '#17181a' }[k] }); }
+  for (const x of gear.chest || []) { const [k, c] = Array.isArray(x) ? x : [x], name = { badge: 'badge', name: 'name-tag', radio: 'radio', police: 'police-mark', rescue: 'rescue-mark', belt: 'belt', strap: 'guitar-strap', apron: 'apron', swat: 'swat-mark', carbine: 'carbine', mask: 'mask' }[k]; if (name) out.set('gear-' + k, { name, colour: c || { badge: '#d8b24a', name: '#e9ebee', radio: '#17181a', police: '#e8edf0', rescue: '#e8edf0', belt: '#141518', strap: '#3a2a20', apron: '#7d3b3f', swat: '#e8edf0', carbine: '#17181a' }[k] }); }
 }
 
 // ---- dressing for the season and the weather: only for people of the street. Shares are estimates of what is worn in Korean cities:

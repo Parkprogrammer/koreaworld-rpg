@@ -197,7 +197,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           const gy = surf(o.x, o.z, o.y + 1); if (o.y <= gy) { o.y = gy; d.vy = 0; d.vx *= 0.4; d.vz *= 0.4; }
         } else { d.vx *= 0.9; d.vz *= 0.9; }
         // 실제 시민 몸은 쓰러지고 일어나는 동작이 따로 있어 몸통째 눕히지 않는다
-        const falls = keepDoing(o.n, d.hurt || d.t < 3.6 ? 'knocked_down' : null);
+        const falls = keepDoing(o.n, o.ca?.bed ? 'on_stretcher' : d.hurt || d.t < 3.6 ? 'knocked_down' : null);
         o.g.position.set(o.x, o.y + (falls ? 0 : o.n.d ? 0.11 : 0.25), o.z); o.g.rotation.set(falls ? 0 : -min(1.5, d.t * 4 + 0.6), o.yaw + d.spin * min(0.6, d.t), 0, 'YXZ');
         if (o.n.d) { o.n.pose.yaw = o.yaw; o.n.pose.knock = 0; o.n.d.step(dt, 0, undefined, o.n.pose); }
         if (!d.hurt && d.t > 4.5) { o.down = null; if (falls) o.yaw += d.spin * 0.6; o.g.rotation.set(0, o.yaw, 0); }
