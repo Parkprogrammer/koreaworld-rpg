@@ -160,20 +160,26 @@ export function createStreetTraffic({ THREE = null } = {}) {
   const tr0 = () => G().traffic || {};
   // 플레이어 시야 밖(300m 밖이거나 카메라 뒤쪽)인가. 차를 옮기는 일은 시야 밖에서만 한다.
   function unseen(x, z, far = 9e4) { const st = G().st, P = st?.pos; if (!P) return true; const ca = (st.camYaw ?? (st.yaw ?? 0) - Math.PI) + Math.PI, dx = x - P.x, dz = z - P.z, d2 = dx * dx + dz * dz; return far && d2 > far || dx * sin(ca) + dz * cos(ca) < 0.35 * Math.sqrt(d2); }
+  function giveUp(ag) { uturns.delete(ag); ag.motion[2] = 0; ag.nf = ag.nx = ag.n2 = ag.n2e = null; ag.turn = ag.sig = 0; }
   function uturn(tr, dt) {
     for (const [ag, u] of uturns) {
       const m = ag.motion;
       if (!ag.active || ag.spawnN !== u.n || ag === tr.riding?.agent || !u.go && (ag.em || ag.home)) { uturns.delete(ag); continue; }
       if (!u.go) {
         if (ag.edge !== u.e || ag.nx !== u.p) { uturns.delete(ag); continue; }
-        if (u.e.L - m[0] > 2.5) continue;
-        // 맞은편에서 오는 차가 있으면 기다린다
+        // 마주 오던 차가 이미 같은 교차로에서 유턴하고 있으면 돌지 않는다. 둘이 서로의 자리를 기다리며 마주 선 채 끝나지 않았다(서울대입구)
+        const rem = u.e.L - m[0], near = rem < (u.e.sr || 16) + 10;
+        if (near && !u.near && [...uturns.values()].some(o => o.near && o.e !== u.e && o.e.el === u.e.el)) { giveUp(ag); continue; }
+        u.near = near;
+        if (rem > 2.5) continue;
+        // 맞은편에서 오는 차가 있으면 기다린다. 제 정지선에 서 있는 차는 오는 차가 아니다
         const p = u.p, sx = p.pts[0], sz = p.pts[1];
-        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > -40 && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
+        const busy = tr.agents.some(o => o !== ag && o.active && (() => { const q = o.motion, dx = q[4] - sx, dz = q[6] - sz, al = dx * p.dx0 + dz * p.dz0; return al > (q[1] > 0.5 ? -40 : -o.len * 0.5 - 1) && al < 10 && Math.abs(dx * p.dz0 - dz * p.dx0) < 9 && q[7] * p.dx0 + q[8] * p.dz0 > 0.3; })());
         m[2] = max(m[2], 0.25); m[1] = 0; ag.sig = 1;
-        // 유턴은 신호에 맞춰 한다: 좌회전 화살표가 있으면 화살표일 때, 없으면 초록일 때(적신호,황색엔 기다림)
-        const ph = tr.vehOf?.(u.e) ?? -1, sigOk = ph < 0 || (ph >= 2 ? ph === 2.25 : ph === 0);
-        if (busy || !sigOk || (u.w = (u.w || 0) + dt) < 0.8) { if (u.w > 25) { uturns.delete(ag); m[2] = 0; ag.nf = null; } continue; }
+        // 신호는 정지선에서 이미 지켰다(교통 매니저의 좌회전 신호). 교차로 안에서 다음 신호를 기다리면 가로지르는 차를 모두 막으므로 빈틈만 보고,
+        // 6초 안에 못 돌면(추정) 유턴을 그만두고 갈 수 있는 길로 빠져나간다
+        u.w = (u.w || 0) + dt;
+        if (busy || u.w < 0.8) { if (u.w > 6) giveUp(ag); continue; }
         const x0 = m[4], z0 = m[6], hx = u.e.dx1, hz = u.e.dz1, off = max(0, (p.sep || 0) * 0.5 - 1.7), x1 = sx + p.dz0 * off + p.dx0 * 4, z1 = sz - p.dx0 * off + p.dz0 * 4;
         const D = hypot(x1 - x0, z1 - z0), k = D * 0.67 + 2;
         u.go = 1; u.t = 0; u.v = 1; u.y = m[5]; u.b = [x0, z0, x0 + hx * k, z0 + hz * k, x1 + hx * k, z1 + hz * k, x1, z1]; u.L = D * 1.6 + k;

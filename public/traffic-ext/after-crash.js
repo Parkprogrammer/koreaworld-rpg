@@ -20,6 +20,8 @@ const rnd = (a, b, k = 0) => { let h = imul(a + 1 | 0, 73856093) ^ imul(b + 7 | 
 const wrap = a => atan2(sin(a), cos(a));
 
 // Somebody who carries parcels for a living: work jacket, work trousers, a plain cap in one of three colours (no company's)
+// What they carry, metres: a box from the load bed of a truck, a paper bag with food or a small packet from the box behind the saddle (sizes are estimates)
+export const LOADS = { truck: { w: .4, h: .3, d: .3, color: 0xb08a5a }, meal: { w: .27, h: .25, d: .19, color: 0xc9b089 }, delivery: { w: .27, h: .25, d: .19, color: 0xc9b089 }, post: { w: .27, h: .09, d: .2, color: 0xb9925f } };
 const courier = id => look => {
   const seed = look.hashOf(id), f = !(seed % 6), s = f ? 'f' : 'm', shirt = ['#2b3a52', '#3a4038', '#4a3630'][seed >>> 4 & 3] || '#2f3136', p = look.archAvatar({ uuid: id, age: 27 + seed % 30 }, 'kr-office-' + s);
   delete p.trim; delete p.outer;
@@ -142,14 +144,17 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     if (c.b) orphan(c.b, true);
     dents()?.gone?.(c.ag, false);
     if (c.door && c.ph !== 'taken') setDoor(c, c.doorSide, 0);
+    if (c.lid) dents()?.door?.(c.ag, 'lid', c.lid = 0);
     bubble(c, null);
     if (cases.get(c.ag) === c) cases.delete(c.ag);
+    saddle(c, true);
     if (c.ag.spawnN === c.n && c.ph !== 'taken') { if (c.ag.skid) c.ag.skid.hold = 0; if (c.own) c.ag.hl = null; c.ag.hz = 0; }
   }
   function drive(c, dt) {
     const { ag } = c, m = ag.motion;
     if (!ag.active || ag.spawnN !== c.n || ag.respawn === 3 || !ag.edge) return end(c);
     if (c.ph === 'taken') return;
+    if (c.lid || c.lidUp) lid(c, dt);
     if (!c.b) dents()?.gone?.(ag, false);
     if (c.door && !c.b) setDoor(c, c.doorSide, max(0, c.door - dt * 2)); // nobody is coming back to it
     if (ag.condition === 0) { // it has blown up: nothing left to drive
@@ -225,21 +230,26 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     const p = player(); if (!THREE || !p || bodies.length || left.length) return;
     for (const ag of agents()) {
       const m = ag.motion;
-      if (ag.kind !== 'truck' || !ag.active || !(m[2] > 7) || !(ag.hc > 60) || ag.sig !== 3 || ag.hl || ag.skid || ag.fz || ag.parked || ag._errand === ag.spawnN || cases.has(ag) || held.has(ag) || hypot(m[4] - p.x, m[6] - p.z) > NEAR - 5 || !ag.edge?.c) continue;
+      if (!LOADS[ag.kind] || !ag.active || ag.unseated || !(m[2] > 7) || !(ag.hc > 60) || ag.sig !== 3 || ag.hl || ag.skid || ag.fz || ag.parked || ag._errand === ag.spawnN || cases.has(ag) || held.has(ag) || hypot(m[4] - p.x, m[6] - p.z) > NEAR - 5 || !ag.edge?.c) continue;
       ag._errand = ag.spawnN; const at = doorstep(ag); if (!at) continue;
-      const c = { ag, n: ag.spawnN, f: 0, mine: false, side: [-ag.len / 2, 0, true], ph: 'stand', how: 'parcel', at, t: 0, all: 0, stood: 0, say: '', sayT: 0, honked: true, b: null };
+      const c = { ag, n: ag.spawnN, f: 0, mine: false, side: [-ag.len / 2, 0, true], ph: 'stand', how: 'parcel', load: LOADS[ag.kind], bike: ag.kind !== 'truck', at, t: 0, all: 0, stood: 0, say: '', sayT: 0, honked: true, b: null };
       cases.set(ag, c); out(c); return;
     }
   }
-  const BOX = { w: .4, h: .3, d: .3 }, HOLD = { two: 1, wide: BOX.w / 2, deep: BOX.d, hold: 'carry_box' };
+  // The rider seen on the scooter (scooter-people.js) makes room for the same person on foot, and comes back
+  function saddle(c, on) {
+    if (!c.bike || !!c.empty !== on) return; const ag = c.ag; c.empty = !on; ag.unseated = !on;
+    if (on) { ag.im?.unseated?.delete(ag.slot); c.sits?.back(); if (c.sits && ag.spawnN === c.n) c.sits.o.visible = true; c.sits = null; }
+    else if (ag.im) { (ag.im.unseated ||= new Set()).add(ag.slot); c.sits = ag.im.people?.(ag.slot) || null; if (c.sits) c.sits.o.visible = false; } // in the same frame, never two of them
+  }
   function box(b) {
     if (b.box) return b.box;
-    const mesh = b.box = new THREE.Mesh(new THREE.BoxGeometry(BOX.w, BOX.h, BOX.d), new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: .92 }));
+    const L = b.load, mesh = b.box = new THREE.Mesh(new THREE.BoxGeometry(L.w, L.h, L.d), new THREE.MeshStandardMaterial({ color: L.color, roughness: .92 }));
     mesh.name = 'parcel'; mesh.castShadow = true; return mesh;
   }
   // k: 0 in both hands before the belly, 1 on the ground ahead
   function holdBox(b, k) {
-    const m = box(b), h = b.n.height || 1.7, y = (h * .53 + .05 + BOX.h / 2) * (1 - k) + (BOX.h / 2 + .005) * k, z = (.17 + BOX.d / 2) * (1 - k) + .5 * k;
+    const m = box(b), L = b.load, h = b.n.height || 1.7, y = (h * .53 + .05 + L.h / 2) * (1 - k) + (L.h / 2 + .005) * k, z = (.17 + L.d / 2) * (1 - k) + .5 * k;
     if (!m.parent) G().scene?.add(m);
     b.held = 1; m.position.set(b.x + sin(b.yaw) * z, b.y + y, b.z + cos(b.yaw) * z); m.rotation.y = b.yaw;
   }
@@ -253,16 +263,19 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
       heat: h < .3 ? 0 : h < .75 ? 1 : 2, pose: { gesture: 'none', yaw: 0, knock: 0 }, act: null, all: 0, dumb: 0 };
     c.b = b; bodies.push(b);
     const id = 'driver-' + ag.model + '-' + ag.slot + '-' + ag.edge?.id;
-    if (c.how === 'parcel') dress(n, courier(id), G()); else load(n, id, null, G());
+    b.load = c.load;
+    if (c.bike) import('./scooter-people.js').then(m => { if (!n.closed) return dress(n, m.dress(ag.im?.name + '-' + ag.slot), G()); }).catch(() => { n.failed = true; });
+    else if (c.how === 'parcel') dress(n, courier(id), G()); else load(n, id, null, G());
   }
   function drop(b) {
     const i = bodies.indexOf(b); if (i < 0) return;
     bodies.splice(i, 1); if (b.box) { if (b.box.parent) left.push(b.box); else clearBox(b.box); b.box = null; } keepDoing(b.n, null); releaseCitizen(b.n); b.o.removeFromParent(); bubble(b, null);
+    if (b.c) saddle(b.c, true);
     if (b.c?.b === b) b.c.b = null;
   }
   // Their car is gone (taken, towed, burnt out). They stay in the street and ring somebody until nobody looks.
   function orphan(b, taken) {
-    const c = b.c; b.c = null; if (c) c.b = null;
+    const c = b.c; b.c = null; if (c) { c.b = null; saddle(c, true); }
     if (!b.o.visible) return drop(b);
     b.lost = 1; b.q = [{ k: 'do', t: 3, act: 'surprise', face: 'car', line: taken ? pick(LINES.taken, b.h * 99 | 0) : null }, { k: 'do', t: 16, act: 'call', line: taken ? null : LINES.fire[1] }, { k: 'do', t: 1e9, act: null }]; b.t = 0;
     b.look = { x: b.x + sin(b.yaw) * 4, z: b.z + cos(b.yaw) * 4 };
@@ -278,6 +291,11 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     const was = c.door || 0; if (f === was) return;
     c.doorSide = side; c.door = f; const ok = dents()?.door?.(c.ag, side, f), p = player(), m = c.ag.motion, d = p ? hypot(p.x - m[4], p.z - m[6]) : 99;
     if (ok && d < 24 && (!was || !f)) globalThis.__koopSfx?.cue?.(f ? 'door_open' : 'door_close', .5 * (1 - d / 26));
+  }
+  // The lid of the box behind the saddle: up while its rider reaches in (lidUp is set anew on every frame of that), otherwise it comes down
+  function lid(c, dt) {
+    const was = c.lid || 0, f = c.lid = max(0, min(1, was + (c.lidUp ? dt : -dt) / .55)), p = player(), m = c.ag.motion, d = p ? hypot(p.x - m[4], p.z - m[6]) : 99; c.lidUp = false;
+    if (dents()?.door?.(c.ag, 'lid', ease(f)) && d < 20 && was && !f) globalThis.__koopSfx?.cue?.('door_close', .22 * (1 - d / 22));
   }
   // Which of the eight places round the car can be stood on
   function places(ag) {
@@ -302,7 +320,7 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
     if (c.how === 'parcel') {
       if (!way(b.door, 6, ok) || !ok[5]) return false;
       const { at } = c;
-      b.q = [{ k: 'out', t: 1.9 }, { k: 'go', i: 6 }, { k: 'do', t: 2, act: 'take', face: 'car', box: 'take' }, { k: 'go', i: 5, box: 'hold' }, { k: 'run', x: at.x0, z: at.z0, v: 1.15, box: 'hold' }, { k: 'run', x: at.x, z: at.z, v: 1.15, box: 'hold' },
+      b.q = [{ k: 'out', t: 1.9 }, { k: 'go', i: 6 }, { k: 'do', t: c.bike ? 2.6 : 2, act: 'take', face: 'car', box: 'take' }, { k: 'go', i: 5, box: 'hold' }, { k: 'run', x: at.x0, z: at.z0, v: 1.15, box: 'hold' }, { k: 'run', x: at.x, z: at.z, v: 1.15, box: 'hold' },
         { k: 'do', t: 1.7, act: 'pick_up', yaw: at.yaw, box: 'put' }, { k: 'do', t: .9, act: null }, { k: 'do', t: 2.6, act: 'photo', yaw: at.yaw }, { k: 'run', x: at.x0, z: at.z0, v: 1.7 }];
       stats.parcels++; back(b); return true;
     }
@@ -377,7 +395,14 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
       const q = b.q[0]; b.t += dt;
       if (!q) { if (b.lost) b.q.push({ k: 'do', t: 1e9 }); else return drop(b); return; }
       if (!q.on) { q.on = 1; b.t = 0; if (q.line) talk(b, q.line, max(2.4, min(4, q.t || 3))); if (q.act === 'photo') stats.photos++; }
-      if (q.k === 'out' || q.k === 'in') {
+      if (c?.bike && (q.k === 'out' || q.k === 'in')) { // off the saddle and on again, facing ahead all the time
+        const f = ease(min(1, b.t / q.t)), k = b.seat = q.k === 'in' ? f : 1 - f, s = b.door === 4 ? -1 : 1, R = round(ag)[b.door], u = 1 - ease((k - .1) / .75), a = -.05 + (R[0] + .05) * u, S = R[1] * u;
+        const ready = q.k === 'out' || abs(wrap(m[9] - b.yaw)) < .15 || b.t > 1.5; if (!ready) b.t = 0; b.turnT = ready ? 0 : (b.turnT || 0) + dt; if (b.turnT > 1.5) b.yaw = m[9];
+        if (ready) { [b.x, b.z] = local(ag, a, S); b.yaw = m[9]; } else turn(b, m[9], dt);
+        saddle(c, false); o.visible = true; b.speed = 0; b.y = ground(b.x, b.z, m[5]) * u + m[5] * (1 - u); b.act = ready ? 'saddle' : null;
+        const z = 1 / (n.d.body?.size || 1); b.on = { k, s, x: -S * z, z: -a * z };
+        if (b.t >= q.t) { if (q.k === 'in') return drop(b); b.seat = 0; b.q.shift(); }
+      } else if (q.k === 'out' || q.k === 'in') {
         const f = min(1, b.t / q.t), s = b.door === 4 ? -1 : 1, R = round(ag)[b.door], [open, k] = doorway(f, q.k === 'in', q.left), h = hinge(ag), a0 = h ? h[1] - .8 : .02 * ag.len, s0 = s * ag.wid * .21;
         o.visible = k > .02; dents()?.gone?.(ag, k > .02); // seated, the figure behind the glass stands in for them
         setDoor(c, s > 0 ? 0 : 1, q.k === 'in' && f < .3 ? max(open, c.door || 0) : open);
@@ -410,15 +435,16 @@ export function createAfterCrash({ THREE = null, G = () => globalThis.__game || 
         if (b.goneT > .7) goHome(b, c.mine ? pick(LINES.gone, b.h * 97 | 0) : null); else if (c.t > LONGEST - 14) goHome(b);
       }
       if (c && c.t > LONGEST) b.hurry = 1;
-      let act = b.act, arg = act === 'car_seat' ? { k: b.seat } : undefined;
-      if (q.box) { // the box goes from the load bed to the hands to the ground
+      let act = b.act, arg = act === 'car_seat' ? { k: b.seat } : act === 'saddle' ? b.on : undefined;
+      if (q.box === 'take' && c?.bike) c.lidUp = b.t > .1 && b.t < 1.9;
+      if (q.box) { const L = b.load, HOLD = { two: 1, wide: L.w / 2, deep: L.d, hold: 'carry_box' }; // the box goes from the load bed to the hands to the ground
         const k = q.box !== 'put' ? 0 : b.t < .9 ? doorway(.22 + .52 * b.t / .9)[1] : 1;
-        if (q.box === 'hold' || q.box === 'put' && b.t < .9 || q.box === 'take' && b.t > .8) { holdBox(b, k); act = 'carry_box'; arg = HOLD; }
-        if (q.box === 'put') { act = 'pick_up'; arg = { ...HOLD, point: [0, b.box ? b.box.position.y - b.y : BOX.h / 2, .5], k: b.t < .9 ? k : 1 - min(1, (b.t - .9) / .7), got: b.t < .9 }; }
+        if (q.box === 'hold' || q.box === 'put' && b.t < .9 || q.box === 'take' && b.t > (c?.bike ? 1.2 : .8)) { holdBox(b, k); act = 'carry_box'; arg = HOLD; }
+        if (q.box === 'put') { act = 'pick_up'; arg = { ...HOLD, point: [0, b.box ? b.box.position.y - b.y : L.h / 2, .5], k: b.t < .9 ? k : 1 - min(1, (b.t - .9) / .7), got: b.t < .9 }; }
       }
       keepDoing(n, act, arg ? { arg } : undefined); o.rotation.set(0, b.yaw, 0);
     }
-    if (b.box && !b.held) { const q = b.box.position; q.y = max(ground(q.x, q.z, b.y) + BOX.h / 2, q.y - 3 * dt); } // let go of: it drops
+    if (b.box && !b.held) { const q = b.box.position; q.y = max(ground(q.x, q.z, b.y) + b.load.h / 2, q.y - 3 * dt); } // let go of: it drops
     b.held = 0;
     o.position.set(b.x, b.y, b.z);
     b.pose.yaw = b.yaw;
