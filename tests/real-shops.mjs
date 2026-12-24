@@ -92,6 +92,19 @@ tables[21] = table;
   console.log(`${open.length} of ${yards.length} shop buildings on yards open, ${key}`);
   assert.ok(yards.length > 3 && open.length >= yards.length * .8);
 }
+// Outdoor units keep above the boards of the shop fronts that the worker reports, also where the ground climbs along the wall.
+{
+  const { placeUnits } = await import('../src/wall-units.js'), units = tops => {
+    const all = [];
+    for (let i = 0; i < 40; i++) {
+      const x = i * 50, b = { pts: [x, 0, x + 24, 0, x + 24, 14, x, 14], x0: x, z0: 0, x1: x + 24, z1: 14, top: 14, k: 3, fl: 4, tops };
+      all.push(...placeUnits({ coll: [b], rd: () => null, bAt: () => [b], H: () => 0, ter: () => true }).filter(u => Math.abs(Math.cos(u.yaw)) > .9));
+    }
+    return all;
+  };
+  const low = l => l.filter(u => u.y < 5.15).length, walls = { 0: 5, 2: 5 };
+  assert.ok(low(units()) > 5 && units(walls).length > 5 && !low(units(walls)), 'no unit over a board');
+}
 // Itaewon-ro belongs to the next tile there: the shops on it (building 640) open all the same.
 {
   const raw = key => { const b = readFileSync(new URL('../public/chunks/' + chunks[key].file, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
