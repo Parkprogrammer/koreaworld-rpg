@@ -396,7 +396,8 @@ async function serve(o) {
 }
 
 // ---------------------------------------------------------------- 명령 줄
-const session = () => { try { const s = JSON.parse(fs.readFileSync(SESSION, 'utf8')); process.kill(s.pid, 0); return s; } catch { return null; } };
+// kill(pid, 0) 은 살아 있는지만 묻는다. EPERM 은 살아 있지만 신호를 보낼 수 없다는 뜻이다: sandbox 안의 agent 가 바깥에서 켠 순찰을 쓸 때 그렇다.
+const session = () => { try { const s = JSON.parse(fs.readFileSync(SESSION, 'utf8')); try { process.kill(s.pid, 0); } catch (e) { if (e.code !== 'EPERM') throw e; } return s; } catch { return null; } };
 const call = (s, cmd, args) => new Promise((resolve, reject) => {
   const req = http.request({ host: '127.0.0.1', port: s.port, method: 'POST', path: '/', timeout: 0 }, res => { let b = ''; res.on('data', d => { b += d; }); res.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { reject(e); } }); });
   req.on('error', reject); req.end(JSON.stringify({ cmd, args }));

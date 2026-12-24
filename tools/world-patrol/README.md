@@ -21,6 +21,7 @@ A finding moves `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decis
 - Node 20+, and Node Playwright with Chromium: `npm i -g playwright && npx playwright install chromium`. A GPU is used when available, SwiftShader otherwise.
 - GPU: Vulkan on Linux, Metal on macOS (checked on Apple silicon). `--gl hw` or `AGENT_WALK_GL=hw` starts only on a GPU and refuses when the renderer turns out to be software; `--gl sw` forces SwiftShader.
 - macOS: the game's own Playwright is enough. After `npm ci`, only `npx playwright install chromium` is needed.
+- Sandboxed agents: inside the Codex sandbox on macOS the browser does not start (checked with Codex CLI 0.180), so run `start` outside the sandbox. The other commands work from inside it when the sandbox allows network access, because they talk to the session over loopback.
 - `gh` logged in, for `upstream` and for the fixer's PRs.
 
 ## Use
@@ -80,6 +81,7 @@ finding 은 `open` -> `confirmed` / `rejected` / `needs-info` / `needs-decision`
 - Node 20 이상, Node Playwright 와 Chromium: `npm i -g playwright && npx playwright install chromium`. GPU 가 있으면 쓰고 없으면 SwiftShader 로 돕니다.
 - GPU: Linux 는 Vulkan, macOS 는 Metal 로 그립니다 (Apple silicon 에서 확인). `--gl hw` 나 `AGENT_WALK_GL=hw` 는 GPU 로만 켜고, 켜고 보니 소프트웨어 renderer 이면 시작하지 않습니다. `--gl sw` 는 SwiftShader 로만 돕니다.
 - macOS: 게임 저장소의 Playwright 로 충분합니다. `npm ci` 뒤 `npx playwright install chromium` 만 하면 됩니다.
+- sandbox 안의 agent: macOS 의 Codex sandbox 안에서는 browser 가 켜지지 않습니다 (Codex CLI 0.180 에서 확인). `start` 는 sandbox 밖에서 실행합니다. 나머지 명령은 session 과 loopback 으로 통신하므로, sandbox 가 network 를 허용하면 안에서도 동작합니다.
 - `upstream` 명령과 fixer 의 PR 에는 로그인된 `gh` 가 필요합니다.
 
 ## 쓰는 법
