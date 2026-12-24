@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { retainedLobbies } from '../scripts/lib/shop-lobbies.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8')), table = read('data/real-shops.json');
 // The table follows the current chunks and shop lists, and the worker gets the same one.
@@ -16,6 +17,28 @@ const holds = (key, index) => { let i = -1; return table[key].some(v => (i += v)
 // The Jamsil offices retain their street-facing shops below the GLBs.
 // Both need the class 7 footpath search even after a full rebuild.
 assert.ok(holds('21,11', 6) && holds('21,11', 24), 'SDS West and Tower 730 footpath shops');
+// A tower near the tile edge keeps its own shop. Its streaming circle
+// also reaches the next street, where it must not suppress other shops.
+{
+  const pts = Float32Array.of(483, 5, 503, 5, 503, 13, 493, 13, 493, 23, 483, 23);
+  const lot = { pts, h: 86.1 }, read = () => [lot];
+  const part = { height: 86.1, corners: 6, fitted: true, glassLobby: true, deck: 6.5 };
+  const model = { inline: true, roofLift: { floors: 22 }, r: 40 };
+  const fitted = override => retainedLobbies({ '0,0': { 0: { ...part, ...override } } }, read);
+  const plots = fitted({});
+  assert.ok(plots.has('0,0', 0) && !plots.has('1,0', 0));
+  assert.ok(plots.covers(model, 501, 10), 'model anchor just across the tile edge');
+  assert.ok(!plots.covers(model, 501, 18), 'concave corner, inside the box but outside the lot');
+  assert.ok(!plots.covers({ ...model, roofLift: null }, 501, 10));
+  assert.ok(!plots.covers({ ...model, inline: false }, 501, 10));
+  for (const stale of [{ height: 84 }, { corners: 4 }, { deck: 86.1 }, { glassLobby: false }, { deck: null }]) {
+    const other = fitted(stale);
+    assert.ok(!other.has('0,0', 0) && !other.covers(model, 501, 10));
+  }
+  assert.equal(lot.h, 86.1, 'do not substitute the deck in the cached survey');
+}
+// A small house near Gwanghwamun and two storefronts in Cheongjin-dong.
+assert.ok(holds('-1,-1', 1) && holds('0,-2', 191) && holds('0,-2', 192), 'shops on the neighbouring lots');
 // The old factory in Seongsu whose shops stand on the street face, half a metre outside the outline.
 assert.ok(holds('13,5', 251));
 // An academy near Gangnam station (registered as a school) and a mixed tower with ten shops.
