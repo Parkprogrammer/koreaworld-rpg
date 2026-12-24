@@ -8,6 +8,8 @@
 //   Garden walls (house-walls.js): a depth of 0.2002 to 0.2096 m is brick, cement render or block with rain streaks, a damp foot, flaking
 //   paint and pierced vent blocks. The depth also carries a number that tells the pieces apart.
 //   House plinths (house-gates.js): a depth of 45.7 mm is a trowelled cement band, bare or painted, with flaked paint, newer patches and a damp foot.
+//   Alley stairs (hill-stairs.js): a height of a whole number of 50 mm and 2.3 mm is a cement step, trowelled and worn at the nose; a slab
+//   61.2 to 64.1 mm thick is a flight seen from afar, the last digits say how many steps to draw on it.
 //   Shop backs (shop-ac.js): a depth of 343.7 mm is a galvanised sheet duct with flanged joints 0.9 m apart.
 //   Covered market streets (market-arcade-look.js): a sheet 12.7 or 13.7 mm thick is a milky roof panel on steel ribs, the thicker one
 //   the crown with the lamp tubes under it. Daylight comes through it.
@@ -158,6 +160,41 @@ vec3 plinth(vec3 base, vec3 p, vec3 S, vec3 n, float k, float px) {
   return c * (1. + .22 * (1. - smoothstep(.004, .014 + px, top)));
 }
 `;
+// base, p metres from the middle of the box, S its size, n the face, v toward the eye, k a number of its own, px metres per pixel. Uphill is +z.
+const STAIR = `
+vec3 stairStep(vec3 base, vec3 p, vec3 S, vec3 n, float k, float px) {
+  bool tread = n.y > .5;
+  vec2 q = vec2(p.x + k * 40., tread ? p.z : p.y);
+  float deep = p.z + S.z * .5, down = S.y * .5 - p.y, rim = S.x * .5 - abs(p.x);
+  float broad = sideN(q * vec2(1.3, 2.1)), mid = sideN(q * vec2(7., 9.) + 3.1), fine = mix(sideN(q * 61.), .5, smoothstep(.004, .015, px));
+  vec3 c = base * (.8 + .2 * broad + .14 * mid + .12 * fine);
+  // made good with fresh cement here and there
+  float patch1 = step(.72, k) * smoothstep(.0, .02 + px, .22 + .2 * k - abs(p.x - (k - .86) * 5.) + .05 * mid);
+  c = mix(c, base * 1.22 * (.94 + .1 * fine), patch1 * .8);
+  if (tread) {
+    // the nose is worn pale, dirt and a little moss gather at the back and by the walls
+    float back = smoothstep(.12, .0, S.z - .2 - deep) * (.5 + .5 * mid), walls = smoothstep(.3, .0, rim) * (.45 + .55 * broad);
+    c *= 1. + .16 * (1. - smoothstep(.02, .05 + px, deep));
+    c = mix(c, c * vec3(.5, .5, .43), max(back, walls) * .8);
+    c *= mix(1.06, .92, smoothstep(.25, .7, rim) * smoothstep(.4, .7, broad));
+  } else {
+    float run = smoothstep(.45, .85, sideN(vec2(q.x * 9., k * 9.)) * .6 + sideN(vec2(q.x * 23., p.y * 2.)) * .4) * smoothstep(.02, .1, down);
+    c *= mix(vec3(.86), vec3(.56, .54, .5), run * .75);
+    c *= 1. + .25 * (1. - smoothstep(.008, .016 + px, down));
+    c *= mix(1., .7, smoothstep(.08, .19, down));
+  }
+  return c;
+}
+vec3 stairSlab(vec3 base, vec3 p, vec3 S, vec3 n, vec3 v, float k, float px) {
+  if (n.y < .5) return base * .7;
+  float steps = floor((S.y - .0611) * 1e4 + .5), pitch = S.z / max(steps, 1.), f = fract((p.z + S.z * .5) / pitch), a = px / pitch;
+  float share = .06 + .5 * smoothstep(-.05, .75, -v.z / max(length(v), .01));
+  float riser = mix(1. - smoothstep(share - a, share + a, f), share, smoothstep(.35, .8, a));
+  vec3 c = base * (.84 + .2 * sideN(vec2(p.x * 1.3 + k * 40., p.z * 2.)) + .12 * sideN(vec2(p.x * 7., floor((p.z + S.z * .5) / pitch) * 3.7)));
+  c *= mix(1., .62, smoothstep(.35, .0, S.x * .5 - abs(p.x)) * .6);
+  return c * mix(1.04, .62, riser);
+}
+`;
 export function boxSurface(m) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uBoxNight = night; sh.uniforms.uBoxLamps = lamps; sh.uniforms.uBoxHomes = homes;
@@ -176,7 +213,7 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   if (s.x < .13 && abs(s.x - s.z) < .002 && s.y > s.x * 4. && abs(normal.y) < .5) objectNormal = vec3(position.x, 0., position.z);
   else if (s.y < .13 && abs(s.y - s.z) < .002 && s.x > s.y * 4. && abs(normal.x) < .5) objectNormal = vec3(0., position.y, position.z);
   else if (s.x < .13 && abs(s.x - s.y) < .002 && s.z > s.x * 4. && abs(normal.z) < .5) objectNormal = vec3(position.x, position.y, 0.); }`);
-    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + PLINTH + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = HEAD + MASONRY + SIDE + GARDEN + PLINTH + STAIR + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 bw = vec2(abs(vBxN.x) > .5 ? vBxP.z : vBxP.x, vBxP.y + vBxS.y * .5);
   vec3 pier = masonry(diffuseColor.rgb, bw, vBxS.z > .2 && vBxS.z < .202 ? 1.91 : 99.);
   if (abs(vBxS.x - .31) < .003 && abs(vBxS.z - .31) < .003) diffuseColor.rgb = pier;
@@ -184,6 +221,8 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
   if (wall < .0002) diffuseColor.rgb = sideWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (vBxS.z > .2001 && vBxS.z < .2099 && abs(vBxS.y - 2.1) < .001) diffuseColor.rgb = gardenWall(diffuseColor.rgb, pier, vBxP, vBxS, vBxN, vBxV, step1);
   if (abs(vBxS.z - .0457) < .0002) diffuseColor.rgb = plinth(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxK, step1);
+  if (vBxS.x > .9 && vBxS.z > .15 && vBxS.y > .14 && abs(fract(vBxS.y * 20.) - .046) < .003) diffuseColor.rgb = stairStep(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxK, step1);
+  if (vBxS.x > .9 && vBxS.z > .9 && vBxS.y > .06115 && vBxS.y < .06415) diffuseColor.rgb = stairSlab(diffuseColor.rgb, vBxP, vBxS, vBxN, vBxV, vBxK, max(fwidth(vBxP.z), .001));
   if (vBxS.y > .0125 && vBxS.y < .0139 && vBxS.x > 2. && abs(vBxN.y) > .5) {
     // ribs about 2 m apart with a thinner bar between, one bar along the middle of the sheet, both long edges in steel
     float bay = vBxS.x / max(1., floor(vBxS.x / 2. + .5)), x = vBxP.x + vBxS.x * .5, z = abs(vBxP.z), ax = max(fwidth(vBxP.x), .002), az = max(fwidth(vBxP.z), .002);
@@ -251,6 +290,6 @@ vBxP = position * vBxS; vBxN = normal; vBxV = vec3(0., 0., 1.);
     diffuseColor.rgb = mix(diffuseColor.rgb * shade, vec3(.13, .075, .045), (1. - smoothstep(.02, .1 + .22 * n1, q.y)) * .7);
   } }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += boxLit;');
   };
-  m.customProgramCacheKey = () => 'box-surface-9';
+  m.customProgramCacheKey = () => 'box-surface-10';
   return m;
 }
