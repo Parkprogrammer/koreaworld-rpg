@@ -465,4 +465,148 @@ await test('8. Zero banned punctuation (U+2013, U+2014, U+00B7) across Wave 3 so
   }
 });
 
-console.log(`PASS housing-transit-multibranch (${passed}/8)`);
+// ---------------------------------------------------------------------------
+// 9. Wave 3 Iteration 2 remediation regressions (isolation, parity, sparse, CLI, provenance)
+// ---------------------------------------------------------------------------
+await test('9. Wave 3 Iteration 2 regressions: MacroEngine isolation, region parity, sparse checkpoint, CLI TOCTOU, Son et al. provenance', () => {
+  // 9a. MacroEngine non-Seoul inflation_shock (Busan, Daegu, Jeju) yields EXACT 0 delta on housingCredit.seoul & all 25 Seoul gus
+  const baseEng = new MacroEngine({ seed: 2026, calibration: { enabled: false, autoEveryWeeks: 0 } });
+  baseEng.stepWeek(4);
+  const baseHc = baseEng.getHousingCreditSnapshot();
+  for (const nonSeoul of ['부산', '대구', '제주']) {
+    const shEng = new MacroEngine({ seed: 2026, calibration: { enabled: false, autoEveryWeeks: 0 } });
+    shEng.applyShock({ kind: 'inflation_shock', region: nonSeoul, severity: 1.0, durationDays: 28, startDay: 0 });
+    shEng.stepWeek(4);
+    const shHc = shEng.getHousingCreditSnapshot();
+    assert.deepStrictEqual(shHc.seoul, baseHc.seoul, `${nonSeoul} inflation_shock must not leak into housingCredit.seoul`);
+    assert.deepStrictEqual(shHc.gu, baseHc.gu, `${nonSeoul} inflation_shock must not leak into any of the 25 Seoul gus`);
+    const baseSido = baseHc.sido.find(s => s.name === nonSeoul);
+    const shSido = shHc.sido.find(s => s.name === nonSeoul);
+    assert.ok(shSido.wolseIdx > baseSido.wolseIdx, `${nonSeoul} itself must still respond to inflation_shock`);
+  }
+
+  // 9b. Region-format parity: Seoul/강남구, SEOUL/11680, 부산광역시/해운대구, 충청북도/청주시
+  const hcData = loadHousingCreditData(REPO_ROOT);
+  const hcBase = stepHousingCreditWeek(initHousingCreditState(hcData), {});
+  for (const region of ['Seoul/강남구', 'SEOUL/11680']) {
+    const hcHit = stepHousingCreditWeek(initHousingCreditState(hcData), {
+      activeShocks: [{ kind: 'inflation_shock', region, severity: 0.8 }],
+    });
+    const gnBase = summarizeHousingCredit(hcBase).gu.find(g => g.code === '11680');
+    const gnHit = summarizeHousingCredit(hcHit).gu.find(g => g.code === '11680');
+    const jgBase = summarizeHousingCredit(hcBase).gu.find(g => g.code === '11110');
+    const jgHit = summarizeHousingCredit(hcHit).gu.find(g => g.code === '11110');
+    assert.ok(gnHit.wolseIdx > gnBase.wolseIdx, `${region} must target Gangnam (11680) in housing-credit-live`);
+    assert.equal(jgHit.wolseIdx, jgBase.wolseIdx, `${region} must not spill into Jongno (11110)`);
+  }
+
+  const hcBusanFull = stepHousingCreditWeek(initHousingCreditState(hcData), {
+    activeShocks: [{ kind: 'inflation_shock', region: '부산광역시/해운대구', severity: 0.8 }],
+  });
+  const sumBaseHc = summarizeHousingCredit(hcBase);
+  const sumBusanFull = summarizeHousingCredit(hcBusanFull);
+  assert.ok(
+    sumBusanFull.sido.find(s => s.name === '부산').wolseIdx > sumBaseHc.sido.find(s => s.name === '부산').wolseIdx,
+    '부산광역시/해운대구 must match Busan sido',
+  );
+  assert.deepStrictEqual(sumBusanFull.seoul, sumBaseHc.seoul, '부산광역시/해운대구 must not leak to Seoul');
+
+  const hcCbFull = stepHousingCreditWeek(initHousingCreditState(hcData), {
+    activeShocks: [{ kind: 'inflation_shock', region: '충청북도/청주시', severity: 0.8 }],
+  });
+  const sumCbFull = summarizeHousingCredit(hcCbFull);
+  assert.ok(
+    sumCbFull.sido.find(s => s.name === '충북').wolseIdx > sumBaseHc.sido.find(s => s.name === '충북').wolseIdx,
+    '충청북도/청주시 must match Chungbuk sido',
+  );
+  assert.deepStrictEqual(sumCbFull.seoul, sumBaseHc.seoul, '충청북도/청주시 must not leak to Seoul');
+
+  const tlData = loadTransitLogisticsData(REPO_ROOT);
+  const tlBase = summarizeTransitLogistics(stepTransitLogisticsWeek(initTransitLogisticsState(tlData), {}));
+  for (const region of ['Seoul/강남구', 'SEOUL/11680']) {
+    const tlHit = summarizeTransitLogistics(
+      stepTransitLogisticsWeek(initTransitLogisticsState(tlData), {
+        activeShocks: [{ kind: 'transit_strike', region, severity: 0.9 }],
+      }),
+    );
+    const gnBase = tlBase.hubs.find(h => h.guCode === '11680');
+    const gnHit = tlHit.hubs.find(h => h.guCode === '11680');
+    assert.ok(gnHit.crowdingPct > gnBase.crowdingPct, `${region} must target Gangnam hub in transit-logistics-live`);
+  }
+
+  // Tightened restoreTransitLogisticsState bounds ([25.0, 200.0] busCrowdingPct, [0.5, 60.0] transitDelayMin)
+  const tlStepped = stepTransitLogisticsWeek(initTransitLogisticsState(tlData), {});
+  const tlSerBadBus = serializeTransitLogisticsState(tlStepped);
+  tlSerBadBus.seoul[0] = 15.0; // below 25.0 step clamp
+  assert.equal(restoreTransitLogisticsState(tlSerBadBus, tlData).week, 0, 'busCrowdingPct=15.0 must reject to fresh');
+  const tlSerBadDelay = serializeTransitLogisticsState(tlStepped);
+  tlSerBadDelay.seoul[1] = 0.2; // below 0.5 step clamp
+  assert.equal(restoreTransitLogisticsState(tlSerBadDelay, tlData).week, 0, 'transitDelayMin=0.2 must reject to fresh');
+
+  // 9c. Sparse news & calibration.ledger in MacroEngine.importCheckpoint + sparse argv in parseCliArgs: 0 Array.prototype[0] trap hits
+  let protoHits = 0;
+  Object.defineProperty(Array.prototype, 0, {
+    configurable: true,
+    get() {
+      protoHits += 1;
+      return undefined;
+    },
+    set(v) {
+      Object.defineProperty(this, 0, { value: v, writable: true, enumerable: true, configurable: true });
+    },
+  });
+  try {
+    const ckpt = baseEng.exportCheckpoint();
+    const sparseNews = new Array(3);
+    sparseNews[2] = { id: 'n1', headlineKo: '테스트 뉴스', estimated: true };
+    const sparseLedger = new Array(2);
+    ckpt.news = sparseNews;
+    ckpt.calibration = { ...ckpt.calibration, ledger: sparseLedger };
+    const restEng = new MacroEngine({ seed: 2026 });
+    restEng.importCheckpoint(ckpt);
+    assert.equal(protoHits, 0, 'MacroEngine.importCheckpoint must not hit Array.prototype[0] on sparse news/ledger');
+
+    const sparseArgv = new Array(3);
+    sparseArgv[1] = '--json';
+    const parsedSparse = parseCliArgs(sparseArgv);
+    assert.equal(parsedSparse.json, true);
+    assert.equal(protoHits, 0, 'parseCliArgs must not hit Array.prototype[0] on sparse argv');
+  } finally {
+    delete Array.prototype[0];
+  }
+
+  // 9d. parseCliArgs single-read Proxy TOCTOU & non-coercible object hardening
+  for (const rawList of [
+    ['--weeks', '8', '--seeds', '2026', '--json'],
+    ['--weeks', '--json'],
+  ]) {
+    const counts = Object.create(null);
+    const proxyArgv = new Proxy(rawList, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+          counts[prop] = (counts[prop] || 0) + 1;
+          assert.ok(counts[prop] <= 1, `parseCliArgs read argv[${prop}] ${counts[prop]} times (TOCTOU)`);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const parsed = parseCliArgs(proxyArgv);
+    assert.equal(parsed.json, true);
+  }
+  const hostileCli = parseCliArgs(['--weeks', { toString: 1, valueOf: 2 }, '--json']);
+  assert.equal(hostileCli.json, true);
+  assert.equal(hostileCli.weeks, undefined);
+  assert.deepStrictEqual(parseCliArgs(null), { json: false, markdown: false });
+
+  // 9e. Son et al. (2025) BMC Infectious Diseases 25 provenance entry in bench-multibranch
+  const miniBench = runMultibranchBenchmark({ seeds: '2026', weeks: 4 });
+  const sonRef = miniBench.measuredReferences.find(r => r.agency && r.agency.includes('Son et al.'));
+  assert.ok(sonRef, 'Son et al. reference must be present in measuredReferences');
+  assert.equal(sonRef.agency, 'Son et al. (2025) BMC Infectious Diseases 25');
+  assert.equal(sonRef.period, '2023-12 to 2024-02');
+  assert.equal(sonRef.value, 4.81);
+  assert.equal(sonRef.measured, true);
+  assert.ok(sonRef.name.includes('measured: false'), 'Son et al. entry must scope 5-layer split as measured: false');
+});
+
+console.log(`PASS housing-transit-multibranch (${passed}/9)`);

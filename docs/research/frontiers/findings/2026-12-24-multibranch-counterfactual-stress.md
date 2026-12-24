@@ -14,7 +14,7 @@
 
 `scripts/bench-multibranch.mjs` (`npm run bench:multibranch`)로 3개 시드(`[2026, 2027, 2028]`)에서 결정론적 쌍둥이 엔진(`experiment-runner.mjs`, `calibrationMode: "off"`, `liveMutated: false`)을 복제해 4개 갈래의 충격과 완화 정책을 비교했다.
 
-1. 공중보건, 역학 (`epidemiology-live.mjs`): Son et al. (2025) 5층위 접촉(`4.81명/일`, `measured: true`), 서울 25구 생활인구(`living-pop-gu-2025.json`), 질병관리청 2024-2025 계절 독감 유행기준(`8.6명/외래 1,000명`, `measured: true`)을 기준으로 계절 독감 급증(`influenza_surge`, severity `0.8`) 대비 재택근무(`wfh=0.4`) + 국가 보건 예산(`health=0.12`)의 6주 유행기 완화 효과를 쟀다.
+1. 공중보건, 역학 (`epidemiology-live.mjs`): Son et al. (2025, BMC Infectious Diseases 25, 2023-12~2024-02) 한국 전체 일평균 접촉 수(`4.81명/일`, `measured: true`)와 SeoulSim 5층위 보정 분할(`measured: false`), 서울 25구 생활인구(`living-pop-gu-2025.json`), 질병관리청 2024-2025 계절 독감 유행기준(`8.6명/외래 1,000명`, `measured: true`)을 기준으로 계절 독감 급증(`influenza_surge`, severity `0.8`) 대비 재택근무(`wfh=0.4`) + 국가 보건 예산(`health=0.12`)의 6주 유행기 완화 효과를 쟀다.
 2. 기후, 대기질, 전력망 (`climate-energy-live.mjs`): 환경부/에어코리아 PM2.5 등급(`<=15/35/75 ug/m3`, 2024 평균 `15.6 ug/m3`, `measured: true`), KPX 최대전력(`97.1 GW`, 예비율 `<10%` 주의 / `<5.5%` 경보, `measured: true`), 2024 재생에너지(`10.5%`) 및 2023 배출계수(`417.3 gCO2eq/kWh`, `measured: true`)를 기준으로 폭염+미세먼지 복합 충격(4주)과 청정전력, 교통, 재택 완화(24주)를 비교했다.
 3. 주거 사다리, 가계부채 (`housing-credit-live.mjs`): `public/lib/tenure.js`(2025 인구주택총조사 표 44, 45, 서울 임차가구 월세 비중 `60.83%`, `measured: true`), 한국은행 기준금리 `3.25%`, 다방 서울 원룸 `640,000원`(10개 구 실측), 금융위 DSR `40%` 규제선과 2021~2023 금리 인상기 분화 기록(`findings/2026-12-20-rent-rate-response.md`)을 기준으로 기준금리 `+1.5%p` 인상(24주)과 주택 공급(`seoul.housing=1`) + 지역 균형(`nation.balance=0.85`, `local=0.08`) 완화 효과를 쟀다.
 4. 교통, 국가물류 (`transit-logistics-live.mjs`): 서울 지하철 1~9호선 305개 역 실측 카드 승하차(`public/data/seoul-metro-hours.json`, `11,356,836건/일`, `measured: true`), 부산항 OSM 터미널 면적(`public/data/port-freight.json`, 7개 터미널 `911 ha`, IC `31곳`, TEU 없음, `measured: false`), 철도 노선 위상(`research/nationsim/data/regional_rail.json`, 21개 노선, KTX/SRT 8개 간선, 가정 속도 `170 km/h`, 승객 수 없음, `measured: false`)을 읽기 전용으로 읽어 대중교통 파업+항만 차질(`port_disruption`) 3주 충격과 재택+교통+SOC 완화 효과를 쟀다.
@@ -41,7 +41,7 @@
 
 저장소에서 직접 확인한 문헌만 적는다.
 
-- Son et al. (2025), 한국 5개 층위 일일 사회 접촉 조사(일평균 `4.81명`, `docs/research/AUDIT-2026-12.md` 수록)
+- Son et al. (2025, BMC Infectious Diseases 25, 2023-12~2024-02), 한국 일일 사회 접촉 조사(전체 일평균 `4.81명/일`, `measured: true`; SeoulSim 5층위 분할은 보정 기준선 `measured: false`, `docs/research/AUDIT-2026-12.md` 수록)
 - Valenzuela et al. (1997), 급성심장정지 도착시간-생존율 모형(`public/social/social-model.js` 수록)
 - Park et al. (2023/2024), Generative Agents 계층 회고 및 Simile 인터뷰 접지(`docs/research/AI-SOCIETY.md` 수록)
 - Sarangi et al. (2026) EASE 재현 매니페스트 및 Li & Tao (2026) 메커니즘 제거 음성 대조군(`scripts/bench-ablation-ease.mjs`, `docs/research/BACKGROUND-SIM-BENCHMARK.md` 수록)

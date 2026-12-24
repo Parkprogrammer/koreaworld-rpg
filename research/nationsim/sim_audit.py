@@ -3271,6 +3271,8 @@ class RealityAuditor:
                     "regional_rail_line_count": 21,
                     "requires_estimated_true": True,
                     "measured": False,
+                    "seoul_metro_taps_measured": True,
+                    "port_and_rail_topology_measured": False,
                     "source": "Transit and logistics snapshot structural integrity and provenance invariant",
                 },
                 estimated=None,
@@ -3345,7 +3347,11 @@ class RealityAuditor:
             ("seoul", seoul_tl, ("transitDelayMin",)),
             ("root", tl, ("transitDelayMin",)),
         ))
-        if sub_vals or sub_bad or bus_vals or bus_bad or del_vals or del_bad:
+        crowd_level_present = any(
+            isinstance(c, dict) and "crowdingLevel" in c
+            for _, c in (("seoul", seoul_tl), ("root", tl))
+        )
+        if sub_vals or sub_bad or bus_vals or bus_bad or del_vals or del_bad or crowd_level_present:
             cr_status = "ok"
             cr_issues: list[str] = []
             for lbl in (*sub_bad, *bus_bad, *del_bad):
@@ -3374,24 +3380,36 @@ class RealityAuditor:
                     cr_issues.append(f"delay_drift:{lbl}={v:.2f}")
 
             valid_crowd_levels = {"normal", "elevated", "high", "severe"}
+
+            def _expected_crowd_level(pct: float) -> str:
+                if pct >= 170.0:
+                    return "severe"
+                if pct >= 145.0:
+                    return "high"
+                if pct >= 120.0:
+                    return "elevated"
+                return "normal"
+
             for c_label, cont in (("seoul", seoul_tl), ("root", tl)):
                 if isinstance(cont, dict) and "crowdingLevel" in cont:
                     raw_lvl = cont.get("crowdingLevel")
                     if not isinstance(raw_lvl, str) or raw_lvl.strip().lower() not in valid_crowd_levels:
                         cr_status = "alert"
                         cr_issues.append(f"invalid_crowdingLevel:{c_label}")
-                    elif "peakSubwayCrowdingPct" in cont:
-                        pct = _to_strict_json_float(cont.get("peakSubwayCrowdingPct"))
-                        if pct is not None:
-                            expected_lvl = (
-                                "severe" if pct >= 170.0 else
-                                "high" if pct >= 145.0 else
-                                "elevated" if pct >= 120.0 else
-                                "normal"
-                            )
-                            if raw_lvl.strip().lower() != expected_lvl:
+                    else:
+                        lvl_norm = raw_lvl.strip().lower()
+                        checked_pcts: list[tuple[str, float]] = []
+                        if "peakSubwayCrowdingPct" in cont:
+                            local_pct = _to_strict_json_float(cont.get("peakSubwayCrowdingPct"))
+                            if local_pct is not None:
+                                checked_pcts.append((f"{c_label}.peakSubwayCrowdingPct", local_pct))
+                        for s_lbl, s_pct in sub_vals:
+                            checked_pcts.append((s_lbl, s_pct))
+                        for p_lbl, pct in checked_pcts:
+                            if lvl_norm != _expected_crowd_level(pct):
                                 cr_status = "alert"
-                                cr_issues.append(f"crowdingLevel_contradicts_pct:{c_label}")
+                                cr_issues.append(f"crowdingLevel_contradicts_pct:{c_label}:{p_lbl}")
+                                break
 
             primary_sub = sub_vals[0][1] if sub_vals else None
             est_sub = _nz(primary_sub, 2)
@@ -3411,8 +3429,10 @@ class RealityAuditor:
                     "seoul_metro_stations": 305,
                     "system_daily_taps": 11356836,
                     "ok_subway_crowding_pct": [40.0, 195.0],
-                    "measured": True,
-                    "source": "Seoul Open Data OA-12252 card taps across 305 stations (crowding % conversion is synthetic proxy)",
+                    "measured": False,
+                    "seoul_metro_taps_measured": True,
+                    "crowding_conversion_measured": False,
+                    "source": "Seoul Open Data OA-12252 card taps across 305 stations (measured: true; crowding % conversion and bounds are synthetic proxy, measured: false)",
                 },
                 estimated=est_sub,
                 delta=delta_sub,
@@ -3496,7 +3516,11 @@ class RealityAuditor:
         bl_vals, bl_bad = _extract_all_metrics(
             tuple((lbl, cont, ("backlogIndex",)) for lbl, cont in sc_containers)
         )
-        if rel_vals or rel_bad or rdel_vals or rdel_bad or res_vals or res_bad or fc_vals or fc_bad or bl_vals or bl_bad:
+        alert_level_present = any(
+            isinstance(c, dict) and "logisticsAlertLevel" in c
+            for _, c in sc_containers
+        )
+        if rel_vals or rel_bad or rdel_vals or rdel_bad or res_vals or res_bad or fc_vals or fc_bad or bl_vals or bl_bad or alert_level_present:
             rr_status = "ok"
             rr_issues: list[str] = []
             for lbl in (*rel_bad, *rdel_bad, *res_bad, *fc_bad, *bl_bad):
@@ -3539,6 +3563,14 @@ class RealityAuditor:
                     rr_issues.append(f"backlog_high:{lbl}={v:.2f}")
 
             valid_alert_levels = {"normal", "warning", "alert"}
+
+            def _expected_alert_level(r_val: float) -> str:
+                if r_val < 55.0:
+                    return "alert"
+                if r_val < 75.0:
+                    return "warning"
+                return "normal"
+
             for c_label, cont in sc_containers:
                 if isinstance(cont, dict) and "logisticsAlertLevel" in cont:
                     raw_al = cont.get("logisticsAlertLevel")
@@ -3546,12 +3578,20 @@ class RealityAuditor:
                         rr_status = "alert"
                         rr_issues.append(f"invalid_logisticsAlertLevel:{c_label}")
                     else:
-                        r_val = _to_strict_json_float(cont.get("resilienceIndex", cont.get("supplyChainResilienceIndex")))
-                        if r_val is not None:
-                            expected_al = "alert" if r_val < 55.0 else ("warning" if r_val < 75.0 else "normal")
-                            if raw_al.strip().lower() != expected_al:
+                        al_norm = raw_al.strip().lower()
+                        checked_res: list[tuple[str, float]] = []
+                        for rk in ("resilienceIndex", "supplyChainResilienceIndex"):
+                            if rk in cont:
+                                rv = _to_strict_json_float(cont.get(rk))
+                                if rv is not None:
+                                    checked_res.append((f"{c_label}.{rk}", rv))
+                        for r_lbl, r_val in res_vals:
+                            checked_res.append((r_lbl, r_val))
+                        for r_lbl, r_val in checked_res:
+                            if al_norm != _expected_alert_level(r_val):
                                 rr_status = "alert"
-                                rr_issues.append(f"logisticsAlertLevel_contradicts_resilience:{c_label}")
+                                rr_issues.append(f"logisticsAlertLevel_contradicts_resilience:{c_label}:{r_lbl}")
+                                break
 
             primary_res = res_vals[0][1] if res_vals else None
             est_res = _nz(primary_res, 2)
@@ -3629,8 +3669,10 @@ class RealityAuditor:
                 "ktx_corridor_count": 8,
                 "regional_rail_line_count": 21,
                 "requires_estimated_true": True,
-                "measured": True,
-                "source": "OA-12252 305 stations, OSM port-freight 7 terminals / 31 ICs, regional_rail 21 lines / 8 KTX-SRT corridors",
+                "measured": False,
+                "seoul_metro_taps_measured": True,
+                "port_and_rail_topology_measured": False,
+                "source": "OA-12252 305 stations (measured: true), OSM port-freight 7 terminals / 31 ICs & regional_rail 21 lines / 8 KTX-SRT corridors & curated 12 hubs (measured: false)",
             },
             estimated=est_hub,
             delta=delta_hub,

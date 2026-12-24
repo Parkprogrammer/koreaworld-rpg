@@ -2949,7 +2949,9 @@ export class MacroEngine {
 
     const parsedNews = [];
     if (Array.isArray(rawNews)) {
-      for (let i = 0; i < rawNews.length; i++) {
+      const newsLim = Math.min(rawNews.length, 256);
+      for (let i = 0; i < newsLim; i++) {
+        if (!Object.hasOwn(rawNews, i)) continue;
         const n = rawNews[i];
         if (!n || typeof n !== 'object') continue;
         const copy = { ...n, estimated: true };
@@ -2976,6 +2978,15 @@ export class MacroEngine {
       const rawAutoEvery = c.autoEveryWeeks;
       const lastUtcMs = safeNum(c.lastUtcMs);
       const rawLedger = c.ledger;
+      const parsedLedger = [];
+      if (Array.isArray(rawLedger)) {
+        const ledLim = Math.min(rawLedger.length, 256);
+        for (let i = 0; i < ledLim; i++) {
+          if (!Object.hasOwn(rawLedger, i)) continue;
+          const entry = sanitizeCalibrationLedgerEntry(rawLedger[i]);
+          if (entry) parsedLedger.push(entry);
+        }
+      }
       this.calibration = {
         enabled: rawEnabled !== undefined ? Boolean(rawEnabled) : true,
         cycles: cleanZero(Math.max(0, Math.floor(finiteOr(rawCycles, 0)))),
@@ -2985,12 +2996,7 @@ export class MacroEngine {
         lastUtcMs: Number.isFinite(lastUtcMs) ? cleanZero(lastUtcMs) : null,
         anchorsReloadCount: prevReloadCount,
         anchorsReloadedUtcMs: prevReloadedUtcMs,
-        ledger: Array.isArray(rawLedger)
-          ? rawLedger
-              .map(sanitizeCalibrationLedgerEntry)
-              .filter(Boolean)
-              .slice(-maxEntries)
-          : [],
+        ledger: parsedLedger.slice(-maxEntries),
       };
     } else {
       this.calibration = {

@@ -21,6 +21,13 @@ from .kr_calibrator import KoreanStatsCalibrator
 from .sim_audit import RealityAuditor
 
 
+_MAX_HTTP_JSON_BYTES = 4 * 1024 * 1024  # 4 MiB response cap
+
+
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-standard JSON constant rejected: {token}")
+
+
 def _json_request_detailed(
     url: str,
     method: str,
@@ -46,12 +53,15 @@ def _json_request_detailed(
     try:
         with urllib.request.urlopen(req, timeout=float(timeout)) as resp:
             status = int(getattr(resp, "status", 200) or 200)
-            raw = resp.read().decode("utf-8", errors="replace")
+            raw_bytes = resp.read(_MAX_HTTP_JSON_BYTES + 1)
+            if len(raw_bytes) > _MAX_HTTP_JSON_BYTES:
+                return False, status, None, f"response body exceeds {_MAX_HTTP_JSON_BYTES} bytes"
+            raw = raw_bytes.decode("utf-8", errors="replace")
             if not raw.strip():
                 return True, status, {}, ""
             try:
-                parsed = json.loads(raw)
-            except json.JSONDecodeError as exc:
+                parsed = json.loads(raw, parse_constant=_reject_json_constant)
+            except (json.JSONDecodeError, ValueError) as exc:
                 return False, status, None, f"json decode error: {exc}"
             return True, status, parsed, ""
     except urllib.error.HTTPError as exc:
@@ -61,7 +71,7 @@ def _json_request_detailed(
             try:
                 raw_err = exc.read(4096).decode("utf-8", errors="replace")
                 if raw_err.strip():
-                    parsed_err = json.loads(raw_err)
+                    parsed_err = json.loads(raw_err, parse_constant=_reject_json_constant)
                     if isinstance(parsed_err, dict):
                         err_body = parsed_err
             except Exception:

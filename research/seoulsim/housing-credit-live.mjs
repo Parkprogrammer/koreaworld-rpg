@@ -157,6 +157,40 @@ const SIDO_EN_TO_SHORT = Object.freeze(
   Object.fromEntries(Object.entries(SIDO_EN).map(([ko, en]) => [en.toLowerCase(), ko])),
 );
 
+const SIDO_FULL_TO_SHORT = Object.freeze({
+  서울특별시: '서울',
+  부산광역시: '부산',
+  대구광역시: '대구',
+  인천광역시: '인천',
+  광주광역시: '광주',
+  대전광역시: '대전',
+  울산광역시: '울산',
+  세종특별자치시: '세종',
+  경기도: '경기',
+  강원특별자치도: '강원',
+  강원도: '강원',
+  충청북도: '충북',
+  충청남도: '충남',
+  전북특별자치도: '전북',
+  전라북도: '전북',
+  전라남도: '전남',
+  경상북도: '경북',
+  경상남도: '경남',
+  제주특별자치도: '제주',
+  제주도: '제주',
+});
+
+function resolveSidoShort(token) {
+  if (!token) return '';
+  if (Object.hasOwn(SIDO_EN, token)) return token;
+  if (Object.hasOwn(SIDO_FULL_TO_SHORT, token)) return SIDO_FULL_TO_SHORT[token];
+  const low = token.toLowerCase();
+  if (Object.hasOwn(SIDO_EN_TO_SHORT, low)) return SIDO_EN_TO_SHORT[low];
+  const stripped = token.replace(/(?:특별시|광역시|특별자치시|특별자치도|도)$/, '');
+  if (stripped && Object.hasOwn(SIDO_EN, stripped)) return stripped;
+  return '';
+}
+
 const SEOUL_GU_SET = new Set(SEOUL_GU_NAMES);
 const SEOUL_GU_CODE_SET = new Set(SEOUL_GU_CODES);
 const FORBIDDEN_OBJECT_KEYS = new Set([
@@ -313,9 +347,11 @@ function shockMatchesGu(shock, guName, guCode) {
     raw.startsWith('서울/') ||
     raw.startsWith('서울 ') ||
     raw.startsWith('서울특별시/') ||
-    raw.startsWith('서울특별시 ')
+    raw.startsWith('서울특별시 ') ||
+    lower.startsWith('seoul/') ||
+    lower.startsWith('seoul ')
   ) {
-    const sub = raw.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
+    const sub = raw.replace(/^(?:서울(?:특별시)?|seoul)[/\s]+/i, '').trim();
     if (!sub) return false;
     return sub === guName || (guCode && sub === guCode);
   }
@@ -328,38 +364,31 @@ function shockMatchesSido(shock, sidoName) {
   const lower = raw.toLowerCase();
   if (!raw || lower === 'all' || raw === '전국' || lower === 'korea' || raw === '대한민국') return true;
   if (raw === sidoName) return true;
-  const enMatch = SIDO_EN_TO_SHORT[lower];
+  const enMatch = Object.hasOwn(SIDO_EN_TO_SHORT, lower) ? SIDO_EN_TO_SHORT[lower] : '';
   if (enMatch && enMatch === sidoName) return true;
   if (raw.includes('/')) {
     const prefix = raw.split('/')[0].trim();
     const suffix = raw.slice(raw.indexOf('/') + 1).trim();
     if (!prefix || !suffix) return false;
+    const prefixShort = resolveSidoShort(prefix);
     if (sidoName === '서울') {
-      if (prefix === '서울' || prefix === '서울특별시' || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === '서울') {
+      if (prefixShort === '서울') {
         return SEOUL_GU_SET.has(suffix) || SEOUL_GU_CODE_SET.has(suffix);
       }
       return false;
     }
-    if (prefix === sidoName || SIDO_EN_TO_SHORT[prefix.toLowerCase()] === sidoName) return true;
-    return false;
+    return prefixShort === sidoName;
   }
   if (sidoName === '서울') {
     if (raw === '서울특별시' || SEOUL_GU_SET.has(raw) || SEOUL_GU_CODE_SET.has(raw)) {
       return true;
     }
-    if (raw.startsWith('서울 ') || raw.startsWith('서울특별시 ')) {
-      const sub = raw.replace(/^서울(?:특별시)?\s+/, '').trim();
+    if (raw.startsWith('서울 ') || raw.startsWith('서울특별시 ') || lower.startsWith('seoul ')) {
+      const sub = raw.replace(/^(?:서울(?:특별시)?|seoul)\s+/i, '').trim();
       return Boolean(sub) && (SEOUL_GU_SET.has(sub) || SEOUL_GU_CODE_SET.has(sub));
     }
   }
-  if (
-    raw.startsWith(sidoName) &&
-    (raw.endsWith('특별시') ||
-      raw.endsWith('광역시') ||
-      raw.endsWith('특별자치시') ||
-      raw.endsWith('도') ||
-      raw.endsWith('특별자치도'))
-  ) {
+  if (resolveSidoShort(raw) === sidoName) {
     return true;
   }
   return false;
@@ -734,7 +763,11 @@ function readPolicyAndMacroInputs(ctx, data) {
 
   const rawRate = seoulInd?.rate ?? natInd?.rate ?? econPol?.baseRate ?? natEconPol?.baseRate ?? data.baseRatePct;
   const baseRatePct = clamp(finiteOr(rawRate, data.baseRatePct), 0.25, 12.0);
-  const cpiYoYPct = clamp(finiteOr(natInd?.cpiYoY ?? seoulInd?.cpiYoY, data.baseCpiYoYPct), -3.0, 20.0);
+  const rawSeoulCpiYoY = seoulInd?.cpiYoY;
+  const rawNatCpiYoY = natInd?.cpiYoY;
+  const seoulCpiYoYPct = clamp(finiteOr(rawSeoulCpiYoY ?? rawNatCpiYoY, data.baseCpiYoYPct), -3.0, 20.0);
+  const natCpiYoYPct = clamp(finiteOr(rawNatCpiYoY ?? rawSeoulCpiYoY, data.baseCpiYoYPct), -3.0, 20.0);
+  const cpiYoYPct = natCpiYoYPct;
   const seoulCpi = clamp(finiteOr(seoulInd?.cpi, 1.0), 0.5, 2.5);
   const natCpi = clamp(finiteOr(natInd?.cpi, 1.0), 0.5, 2.5);
 
@@ -789,6 +822,8 @@ function readPolicyAndMacroInputs(ctx, data) {
     socBoost: clamp((socShare - 0.04) * 2.0, -0.2, 0.5),
     baseRatePct,
     cpiYoYPct,
+    seoulCpiYoYPct,
+    natCpiYoYPct,
     seoulRealWageIdx,
     nationRealWageIdx,
     seoulRentIdx,
@@ -935,7 +970,7 @@ export function stepHousingCreditWeek(state, ctx = {}) {
     // Youth / tenant RIR combines Wolse rent + Jeonse loan interest burden
     const wsFrac = nextWolseShare / 100.0;
     const housingCostFactor = wsFrac * nextWolse + (1.0 - wsFrac) * nextJeonse * rateScale;
-    const realIncomeDenom = Math.max(0.65, p.seoulRealWageIdx * (1.0 + 0.008 * Math.max(0, p.cpiYoYPct - data.baseCpiYoYPct)));
+    const realIncomeDenom = Math.max(0.65, p.seoulRealWageIdx * (1.0 + 0.008 * Math.max(0, p.seoulCpiYoYPct - data.baseCpiYoYPct)));
     const rirTarget = clamp(
       gMeta.baseYouthRirPct *
         (housingCostFactor / realIncomeDenom) *
@@ -1049,7 +1084,7 @@ export function stepHousingCreditWeek(state, ctx = {}) {
 
     const wsFrac = nextWolseShare / 100.0;
     const housingCostFactor = wsFrac * nextWolse + (1.0 - wsFrac) * nextJeonse * rateScale;
-    const realIncomeDenom = Math.max(0.65, p.nationRealWageIdx * (1.0 + 0.008 * Math.max(0, p.cpiYoYPct - data.baseCpiYoYPct)));
+    const realIncomeDenom = Math.max(0.65, p.nationRealWageIdx * (1.0 + 0.008 * Math.max(0, p.natCpiYoYPct - data.baseCpiYoYPct)));
     const nonCapRelief = sdMeta.isCapital ? 1.0 - 0.012 * seoulConcEase : 1.0 - 0.008 * Math.max(0, nonCapBalanceLift);
     const rirTarget = clamp(sdMeta.baseYouthRirPct * (housingCostFactor / realIncomeDenom) * nonCapRelief, 8.0, 65.0);
     const nextRir = r2(

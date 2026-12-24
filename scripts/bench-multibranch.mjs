@@ -205,11 +205,11 @@ function buildMeasuredReferences() {
     },
     {
       branch: 'epidemiology_wfh_health',
-      name: 'Son et al. (2025) 5-layer Korean daily social contacts',
+      name: 'Son et al. (2025) Korean daily social contacts mean (overall total only; 5-layer split is calibrated, measured: false)',
       value: 4.81,
       unit: 'contacts/person/day',
-      agency: 'Son et al. (2025) Scientific Reports',
-      period: '2023-2025',
+      agency: 'Son et al. (2025) BMC Infectious Diseases 25',
+      period: '2023-12 to 2024-02',
       measured: true,
     },
     {
@@ -815,19 +815,35 @@ export function formatMultibranchMarkdown(res) {
 
 export function parseCliArgs(argv) {
   const out = { json: false, markdown: false };
-  const hasVal = i => argv[i + 1] !== undefined && !String(argv[i + 1]).startsWith('--');
-  for (let i = 0; i < argv.length; i++) {
+  if (!Array.isArray(argv)) return out;
+  const lim = Math.min(argv.length, 128);
+  let pendingFlag = null;
+  for (let i = 0; i < lim; i++) {
+    if (!Object.hasOwn(argv, i)) {
+      pendingFlag = null;
+      continue;
+    }
     const a = argv[i];
+    if (typeof a !== 'string') {
+      pendingFlag = null;
+      continue;
+    }
+    if (pendingFlag && !a.startsWith('--')) {
+      out[pendingFlag] = a;
+      pendingFlag = null;
+      continue;
+    }
+    pendingFlag = null;
     if (a === '--json') {
       out.json = true;
     } else if (a === '--markdown' || a === '--md') {
       out.markdown = true;
-    } else if (a === '--seeds' && hasVal(i)) {
-      out.seeds = argv[++i];
-    } else if (a === '--seed' && hasVal(i)) {
-      out.seed = argv[++i];
-    } else if (a === '--weeks' && hasVal(i)) {
-      out.weeks = argv[++i];
+    } else if (a === '--seeds') {
+      pendingFlag = 'seeds';
+    } else if (a === '--seed') {
+      pendingFlag = 'seed';
+    } else if (a === '--weeks') {
+      pendingFlag = 'weeks';
     }
   }
   return out;

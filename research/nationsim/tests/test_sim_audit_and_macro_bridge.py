@@ -2663,12 +2663,20 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
         })
         for cid, chk in tl_checks.items():
             self.assertEqual(chk["status"], "ok", f"{cid} should be ok: {chk}")
+        # Provenance flags: mixed OSM/rail/curated-hub counts and synthetic crowding proxy must be measured: False
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["measured"], False)
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["seoul_metro_taps_measured"], True)
+        self.assertIs(tl_checks["transit_logistics_provenance"]["measured"]["port_and_rail_topology_measured"], False)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["measured"], False)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["seoul_metro_taps_measured"], True)
+        self.assertIs(tl_checks["transit_seoul_crowding_bounds"]["measured"]["crowding_conversion_measured"], False)
 
-        # Non-dict root -> immediate alert
+        # Non-dict root -> immediate alert with measured: False provenance
         rep_bad_root = auditor.evaluate(self._world_snap(), macro_state={"week": 4, "transitLogistics": [1, 2]})
         bad_root_checks = [c for c in rep_bad_root["checks"] if c["domain"] == "transit_logistics"]
         self.assertEqual(len(bad_root_checks), 1)
         self.assertEqual(bad_root_checks[0]["status"], "alert")
+        self.assertIs(bad_root_checks[0]["measured"]["measured"], False)
 
         # Tier contradictions (crowdingLevel & logisticsAlertLevel), corrupt sibling containers, wrong integer counts
         hostile = self._valid_transit()
@@ -2699,8 +2707,61 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
         for ch in ("\u2013", "\u2014", "\u00b7"):
             self.assertNotIn(ch, wire)
 
+        # B1 Regression 1: crowdingLevel-only bogus payload must emit transit_seoul_crowding_bounds == alert (never skip)
+        rep_crowd_only = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "seoul": {"crowdingLevel": "BOGUS_LEVEL"}}},
+        )
+        crowd_only_map = {c["id"]: c for c in rep_crowd_only["checks"] if c["domain"] == "transit_logistics"}
+        self.assertIn("transit_seoul_crowding_bounds", crowd_only_map)
+        self.assertEqual(crowd_only_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("invalid_crowdingLevel:seoul", crowd_only_map["transit_seoul_crowding_bounds"]["note"])
+
+        # B1 Regression 2: logisticsAlertLevel-only bogus payload must emit logistics_rail_resilience_bounds == alert (never skip)
+        rep_alert_only = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "supplyChain": {"logisticsAlertLevel": "BOGUS_ALERT"}}},
+        )
+        alert_only_map = {c["id"]: c for c in rep_alert_only["checks"] if c["domain"] == "transit_logistics"}
+        self.assertIn("logistics_rail_resilience_bounds", alert_only_map)
+        self.assertEqual(alert_only_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("invalid_logisticsAlertLevel:supplyChain", alert_only_map["logistics_rail_resilience_bounds"]["note"])
+
+        # B1 Regression 3: cross-container crowdingLevel contradiction (seoul severe vs root normal) -> alert
+        cross_crowd = self._valid_transit()
+        cross_crowd["seoul"]["peakSubwayCrowdingPct"] = 190.0
+        cross_crowd["seoul"]["crowdingLevel"] = "severe"
+        cross_crowd["crowdingLevel"] = "normal"
+        rep_cross_crowd = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": cross_crowd})
+        cc_map = {c["id"]: c for c in rep_cross_crowd["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(cc_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_contradicts_pct:root", cc_map["transit_seoul_crowding_bounds"]["note"])
+
+        # B1 Regression 4: cross-container logisticsAlertLevel contradiction (supplyChain alert vs nation normal) -> alert
+        cross_alert = self._valid_transit()
+        cross_alert["supplyChain"]["resilienceIndex"] = 30.0
+        cross_alert["supplyChain"]["logisticsAlertLevel"] = "alert"
+        cross_alert["nation"] = {"logisticsAlertLevel": "normal"}
+        rep_cross_alert = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": cross_alert})
+        ca_map = {c["id"]: c for c in rep_cross_alert["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ca_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_contradicts_resilience:nation", ca_map["logistics_rail_resilience_bounds"]["note"])
+
+        # B1 Regression 5: same-container dual-alias contradiction (resilienceIndex=85.0 vs supplyChainResilienceIndex=30.0) -> alert
+        dual_alias = self._valid_transit()
+        dual_alias["supplyChain"]["resilienceIndex"] = 85.0
+        dual_alias["supplyChain"]["supplyChainResilienceIndex"] = 30.0
+        dual_alias["supplyChain"]["logisticsAlertLevel"] = "normal"
+        rep_dual = auditor.evaluate(self._world_snap(), macro_state={"transitLogistics": dual_alias})
+        da_map = {c["id"]: c for c in rep_dual["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(da_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn(
+            "logisticsAlertLevel_contradicts_resilience:supplyChain:supplyChain.supplyChainResilienceIndex",
+            da_map["logistics_rail_resilience_bounds"]["note"],
+        )
+
     def test_macro_bridge_housing_and_transit_getters_200_and_404(self):
-        mode = {"allow_w3": True}
+        mode = {"allow_w3": True, "nan_mode": False, "oversize_mode": False}
 
         class _Handler(BaseHTTPRequestHandler):
             def log_message(self, fmt, *args):
@@ -2708,6 +2769,13 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
 
             def do_GET(self):
                 if self.path == "/housing-credit":
+                    if mode["nan_mode"]:
+                        body = b'{"schema": "koop-housing-credit-live-v1", "x": NaN, "y": Infinity, "estimated": true}'
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
                     if not mode["allow_w3"]:
                         self.send_response(404)
                         self.end_headers()
@@ -2719,6 +2787,15 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
                     self.wfile.write(body)
                     return
                 if self.path == "/transit-logistics":
+                    if mode["oversize_mode"]:
+                        # 4 MiB + 1024 bytes payload exceeding _MAX_HTTP_JSON_BYTES
+                        pad = "a" * (4 * 1024 * 1024 + 1024)
+                        body = f'{{"schema":"koop-transit-logistics-live-v1","pad":"{pad}","estimated":true}}'.encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
                     if not mode["allow_w3"]:
                         self.send_response(404)
                         self.end_headers()
@@ -2753,6 +2830,21 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
             self.assertIsNone(client.get_transit_logistics())
             self.assertTrue(client.connected)
             self.assertEqual(client.errors, 0)
+
+            # NB1: non-standard NaN/Infinity JSON constants must be rejected without raising
+            mode["allow_w3"] = True
+            mode["nan_mode"] = True
+            self.assertIsNone(client.get_housing_credit())
+            self.assertFalse(client.connected)
+            self.assertEqual(client.errors, 1)
+            mode["nan_mode"] = False
+
+            # NB1: oversized (> 4 MiB) HTTP response must be rejected without raising
+            mode["oversize_mode"] = True
+            self.assertIsNone(client.get_transit_logistics())
+            self.assertFalse(client.connected)
+            self.assertEqual(client.errors, 2)
+            mode["oversize_mode"] = False
         finally:
             srv.shutdown()
             srv.server_close()

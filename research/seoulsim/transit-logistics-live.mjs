@@ -277,9 +277,11 @@ function shockMatchesSeoulOrHub(shock, guName = null, guCode = null) {
     raw.startsWith('서울/') ||
     raw.startsWith('서울 ') ||
     raw.startsWith('서울특별시/') ||
-    raw.startsWith('서울특별시 ')
+    raw.startsWith('서울특별시 ') ||
+    lower.startsWith('seoul/') ||
+    lower.startsWith('seoul ')
   ) {
-    const sub = raw.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
+    const sub = raw.replace(/^(?:서울(?:특별시)?|seoul)[/\s]+/i, '').trim();
     if (!sub) return false;
     if (guName || guCode) {
       return (Boolean(guName) && sub === guName) || (Boolean(guCode) && sub === guCode);
@@ -1136,8 +1138,8 @@ export function restoreTransitLogisticsState(raw, fallbackData = null) {
     if (!Object.hasOwn(rawChain, i)) return fresh;
   }
 
-  const busCrowdingPct = readStrictFiniteNumber(rawSeoul[0], 10.0, 260.0);
-  const transitDelayMin = readStrictFiniteNumber(rawSeoul[1], 0.0, 120.0);
+  const busCrowdingPct = readStrictFiniteNumber(rawSeoul[0], 25.0, 200.0);
+  const transitDelayMin = readStrictFiniteNumber(rawSeoul[1], 0.5, 60.0);
   const storedResilience = readStrictFiniteNumber(rawChain[0], 0.0, 100.0);
   const freightCostIndex = readStrictFiniteNumber(rawChain[1], 40.0, 300.0);
   const backlogIndex = readStrictFiniteNumber(rawChain[2], 0.0, 100.0);
