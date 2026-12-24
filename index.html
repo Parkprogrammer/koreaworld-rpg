@@ -114,7 +114,7 @@
       };
       window.__koopLang = set;
       if (en) {
-        H.lang = 'en'; H.classList.add('i18n-wait'); setTimeout(ready, 8000); // i18n.js ends the wait: on a slow line 2.5 s showed Korean first
+        H.lang = 'en'; H.classList.add('i18n-wait'); setTimeout(ready, 20000); // i18n.js ends the wait, at 11 s on a 1.6 Mbit line: sooner showed Korean first
         window.__i18nDict = fetch(new URL('i18n/en.json', D.baseURI));
         load().then(() => en && window.__i18n.enable()).then(ready, ready);
       }
