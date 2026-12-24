@@ -27,6 +27,7 @@ for (const key of ['9,5', '10,5']) {
   fs.writeFileSync(at('chunks/' + name), out);
   if (fs.existsSync(inst)) { const ib = fs.readFileSync(inst); dg.copy(ib, 16, 0, 32); fs.writeFileSync(inst, ib); }
   if (arch.chunks[name]) arch.chunks[name].chunkSha256 = dg.toString('hex');
+  man.stats.roads += keep.length - ch.roads.length; man.stats.totalChunkBytes += out.length - b.length;
   Object.assign(man.chunks[key], { r: keep.length, bytes: out.length });
 }
 if (gone && !CHECK) {
