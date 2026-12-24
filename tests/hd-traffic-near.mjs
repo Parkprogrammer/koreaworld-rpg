@@ -154,7 +154,7 @@ for (const [name,x,z] of probes) {
       for (const f of [-spec.length/2,spec.length/2]) for (const l of [-car/2,car/2]) {
         const x=pos.x+fx*f-fz*l, z=pos.z+fz*f+fx*l;
         assert.equal(coll.kindAt(x,z),1,'Gwanak right turn reached kerb');
-        if (pilot.AP.k===1 && pilot.AP.s>=15 && pilot.AP.s<=25) {
+        if (pilot.AP.k===1 && pilot.AP.s>=13 && pilot.AP.s<=25) {
           assert.ok(across(x,z)[0]<-.22,'Gwanak right turn crossed the centre');
           samples++;
         }

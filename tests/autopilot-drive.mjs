@@ -661,7 +661,7 @@ try {
         assert.ok(!overlap(), '관악 합류 SUV 접촉 ' + [hz, i]);
         stepCar(car, spec, dt);
         assert.ok(!overlap(), '관악 합류 주행 중 SUV 접촉 ' + [hz, i]);
-        if (fast && i < hz) assert.ok(car.speed >= 1.33, '이미 앞을 벗어날 SUV에 급제동 금지');
+        if (fast && i < hz) assert.ok(car.speed >= 1.35, '이미 앞을 벗어날 SUV에 급제동 금지');
       }
       assert.ok((fast || yielded) && pilot.AP.k > 0 && car.speed > 1, '관악 합류 후 주행 재개');
     }
