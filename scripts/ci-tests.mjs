@@ -66,7 +66,7 @@ const seconds = {
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'webgpu-palace': 45,
-  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
+  'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 90, 'webgpu-cull': 40, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 40, 'webgpu-lamps': 25, 'webgpu-pictures': 1, 'webgpu-memory': 15, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
   'webgpu-weather': 60, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240,
@@ -331,7 +331,8 @@ const owners = [
   [/^(?:src\/webgpu\/|tests\/webgpu\/people\.html$|public\/people\/(?:materials|batch|ground|art|pictures|squeeze|levels|switch|crowd)\.js$)/, ['webgpu-people']],
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
-  [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-pictures', 'webgpu-memory', 'webgpu-pace', 'webgpu-air']],
+  [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-memory', 'webgpu-pace', 'webgpu-air']],
+  [/^(?:src\/sign-glyphs|public\/(?:people\/dogs|props-ext\/facade-relief))\.js$/, ['webgpu-hooks']],
   [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
@@ -439,6 +440,7 @@ const owners = [
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
+  [/^public\/(?:npc\/(?:bridge-walks|crosswalk)|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
@@ -762,7 +764,7 @@ const nightlyParallel = new Set([
     'autopilot-drive', 'regional-civic-fronts', 'seoul-cyclists', 'korea-cyclists',
     'traffic-drive', 'korea-school-runs', 'regional-late-taxis', 'korea-crowd-connected',
     'korea-rush-hours', 'korea-terminals', 'korea-bus-shelters', 'korea-roadworks',
-    'regional-emergency', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
+    'regional-emergency', 'regional-bases', 'regional-ride', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
     'regional-lamp-density', 'regional-block-yards-rails', 'traffic-fork-clearance',
     'korea-bus-day', 'korea-arterial-rush', 'regional-city-buses', 'regional-roadworks-excavator',
     'regional-fuel-traffic', 'korea-regional-coaches', 'korea-intercity-daejeon',
