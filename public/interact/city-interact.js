@@ -1712,7 +1712,7 @@ export async function createCityInteract(g) {
   ui?.addBusy?.(() => !!stopSong || open || infoWin.classList.contains('on')); ui?.addHelp?.(T.helpT, T.help);
   return {
     metroQuote, metroEnter, metroExit, busQuote, busEnter, metroHour:hourNow,
-    register: p => providers.push(p), show,
+    register: p => providers.push(p),
     mealStops(x,z) {
       const out = [];
       shopNear(x,z,out,false,true);
