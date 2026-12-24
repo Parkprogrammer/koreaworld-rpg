@@ -4,7 +4,7 @@
 // 저장소에 OSM tourism=viewpoint 같은 태그가 없어 정류장 이름으로 확인함. 랜드마크 모형은 만들지 않음.
 // 사용: node scripts/bake-photo-spots.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { osmStops } from './lib/osm-stops.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
@@ -25,9 +25,7 @@ const PICKS = [
 
 const ev = [];
 // The OSM stops as they were before public/bus replaced the stop tiles of whole cities. A sight stands where it stands, whichever stops are drawn.
-for (const l of gunzipSync(readFileSync(new URL('data/bus/official/osm-stops.tsv.gz', root))).toString('utf8').trimEnd().split('\n')) {
-  const s = l.split('\t'), [la, lo] = toLL(+s[0] / 10, +s[1] / 10); ev.push({ name: s[4], la, lo });
-}
+for (const [x, z, name] of osmStops()) { const [la, lo] = toLL(x, z); ev.push({ name, la, lo }); }
 
 const dM = (a, b) => { const [x1, z1] = toXZ(a.la, a.lo), [x2, z2] = toXZ(b.la, b.lo); return Math.hypot(x1 - x2, z1 - z2); };
 const med = a => { const s = a.slice().sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
