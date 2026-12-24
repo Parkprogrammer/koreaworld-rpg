@@ -138,4 +138,14 @@ for (const [id, file, n] of [['myeongdong-cathedral', 'myeongdong-cathedral', 2]
   mesh.material.onBeforeCompile(s);
   assert.equal(s.uniforms.uFlood.value[2], 30); assert.match(s.fragmentShader, /diffuseColor/);
 }
+// The Maitreya of Bongeunsa: only its own stone is lit, through its own shader key, the other parts of the temple stay as they are.
+{
+  const THREE = await import('three'), { prepareNight } = await import('../src/landmarks/night.js'), scene = new THREE.Group();
+  const part = name => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); m.material.name = name; scene.add(m); return m.material; };
+  const stone = part('Granite_Terrace_Buddha'), wood = part('Dancheong');
+  assert.equal(prepareNight({ id: 'bongeunsa' }, scene, null), 1);
+  assert.equal(wood.emissive.getHex(), 0); assert.equal(stone.customProgramCacheKey(), 'lm-statue');
+  const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
+  stone.onBeforeCompile(s); assert.match(s.fragmentShader, /uStatue\.xy/); assert.ok(s.uniforms.uStatue.value.x < -90); // west of the hall
+}
 console.log('landmark-night ok');
