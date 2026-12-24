@@ -23,7 +23,7 @@ export function sides(top, P, dx, dz, out) {
 export function createFlightFeel(THREE, craftFx) {
   const calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const lag = new THREE.Vector3(), up = new THREE.Vector3(), wall = [0, 0], limb = { la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0] };
-  let t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0, down = 0, held0 = 1, past = -9;
+  let body = null, t = 0, kick = 0, roll = 0, pull = 1, near = 0, side = 0, held = false, streak = 0, last = -99, probe = 0, sway = 0, was = false, grit = 0, down = 0, held0 = 1, past = -9;
   const cue = (...a) => globalThis.__koopSfx?.cue?.(...a);
   const buzz = ms => { try { if (globalThis.document?.body?.classList.contains('mb-touch')) globalThis.navigator?.vibrate?.(ms); } catch {} };
 
@@ -33,6 +33,7 @@ export function createFlightFeel(THREE, craftFx) {
   return {
     tell,
     // 소리(sfx.js)가 읽는 값: 스침 세기와 방향(-1 왼쪽, 1 오른쪽)
+    get body() { return body; }, // 지금 자세를 잡아 준 몸, PC판이 읽는다
     get near() { return near; }, get side() { return side; }, get kick() { return kick; }, get roll() { return roll; },
     // 비행 한 단계 뒤. 스침 연속이 끝나 알릴 것이 있으면 그 횟수를 돌려준다
     step(dt, st, coll, W) {
@@ -93,7 +94,7 @@ export function createFlightFeel(THREE, craftFx) {
     },
     // 무릎 꿇은 자세에서 일어서기. 남은 시간을 돌려준다
     rise(person, st, dt) {
-      t += dt; down = max(0, down - dt); kick = max(0, kick - dt * 2.2);
+      body = person; t += dt; down = max(0, down - dt); kick = max(0, kick - dt * 2.2);
       const a = 1 - down / held0, k = min(1, a * 14) * (1 - clamp((a - .55) / .45) ** 2 * (3 - 2 * clamp((a - .55) / .45))), u = person.userData;
       st.flight.kneel = down ? k : 0; person.rotation.set(0, st.yaw, 0); person.rotateX(.5 * k);
       person.position.copy(st.pos); person.position.y -= .34 * k;
@@ -101,9 +102,10 @@ export function createFlightFeel(THREE, craftFx) {
       if (u.la) for (const n in go) { const l = limb[n]; l[0] = go[n][0]; l[1] = go[n][1]; u[n].rotation.set(l[0], 0, n === 'la' || n === 'll' ? -l[1] : l[1]); }
       return down;
     },
-    stop() { was = false; },
+    stop() { was = false; body = null; },
     // 몸: 배꼽을 중심으로 돌리고, 팔다리는 하는 일에 따라 움직인다
     pose(person, st, dt) {
+      body = person;
       const f = st.flight, s = st.flyVel.length(), hv = hypot(st.flyVel.x, st.flyVel.z), shake = calm ? 0 : buffet(s, f.h);
       const swing = sway * .09;
       person.rotation.set(0, st.yaw, 0);

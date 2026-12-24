@@ -16,6 +16,7 @@ import { seoulHour } from '../../../src/session-time.js';
 import { lifeHour,lifeTravel } from '../../../public/npc/daily-life.js';
 import { moonFraction, moonPosition, sunPosition } from '../../../src/sun-pos.js';
 import makeFleet from '../../../public/app-ext/fleet.js';
+import { createFlightFeel } from '../../../public/app-ext/flight-feel.js';
 import makeWeather from '../../../public/app-ext/weather.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import { driverReferences } from './models.mjs';
@@ -123,6 +124,10 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     const clockH=()=>life?.simClockH??seoulHour(utcMs);
     const game={ manifest,st,keys,camera,worldFrames:1,env:{},residentBody:body,clockH,
       get hour(){return clockH();},get weekday(){return new Date(utcMs+32400000).getUTCDay();} };
+    // The browser's own suit pose, without its dust, sound or camera.
+    const feel=createFlightFeel(THREE);
+    let rising=false;
+    game.flightFx={feel};
     globalThis.__game=game;
     fleet=fleetAdapter(pack,{scene,st,coll,heightAt,surfaceAt,clampWorld,onToast:toast});
     game.fleet=fleet;
@@ -135,11 +140,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       if (closed) throw Error('Session closed');
       if (st.mode==='drive') park();
       if (autoFly.on) autoFly.stop();
+      rising=false;
       if (on && st.mode!=='fly') {
         st.flyVel.set(0,14,0);
         st.flight.clear=0;
         st.mode='fly';
       } else if (!on && st.mode==='fly') {
+        feel.stop();
         st.mode='walk';
         if (st.onGround) st.vy=0;
       }
@@ -236,17 +243,25 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     function advance(dt=1/60) {
       if(closed || !(dt>0 && dt<=.1)) throw Error('Invalid physics step');
       if (st.mode==='walk') walk.updateWalk(dt);
-      else if (st.mode==='fly') {
+      else if (rising) {
+        if (!(feel.rise(person,st,dt)>0)) suit(false);
+      } else if (st.mode==='fly') {
         const input=axes(keys);
         if (autoFly.on && (input[0]||input[1]||input[3])) autoFly.stop();
         const result=flyStep(dt,input,pos.y-heightAt(pos.x,pos.z),autoFly);
-        // As flight-feel.js does in the browser: read after the step, for the next one.
-        const {windSpeedMs,windDirDeg}=game.weather.liveData,bearing=windDirDeg*pi/180;
-        st.flight.wind.x=-Math.sin(bearing)*windSpeedMs;st.flight.wind.z=Math.cos(bearing)*windSpeedMs;
-        if (result.arrived || result.land!==null) {
-          suit(false);
-          if (result.run>3 && result.touch<=9) st.coast={x:st.flyVel.x,z:st.flyVel.z};
-        }
+        // Also reads the wind for the next step.
+        feel.step(dt,st,coll,game.weather.liveData);
+        if (result.arrived) suit(false);
+        else if (result.land!==null) {
+          // A hard landing kneels first, as updateFly in src/main.js.
+          const hold=feel.land(st);
+          st.coast=result.run>3 && !hold ? {x:st.flyVel.x,z:st.flyVel.z} : null;
+          if (hold) {
+            rising=true;
+            st.flyVel.set(0,0,0);vel.set(0,0,0);
+            feel.rise(person,st,0);
+          } else suit(false);
+        } else feel.pose(person,st,dt);
       }
       temperature();
       fleet.update(dt,keys,vel);
