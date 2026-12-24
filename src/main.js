@@ -823,7 +823,9 @@ function setReading(el, text) {
 }
 // 폰 운전, 비행 중 위치판 대신 속도 아래 한 줄 (#spd-w): 바뀔 때만 쓴다 (번역기가 글을 다시 보지 않게)
 let spdWs = '', krDongP = null, krDong = null;
-const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; } };
+// 28차: 좁아서 잘리면 괄호 한국어부터 뺀다 (괄호가 열린 채 'Choryang 2-dong (초...'로 남지 않게, 전체 글은 title)
+const unclip = s => { if (s.scrollWidth > s.clientWidth + 1 && / \([^()]*\)$/.test(s.textContent)) { s.title = s.textContent; s.textContent = s.textContent.replace(/ \([^()]*\)$/, ''); } };
+const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; e.firstChild.title = e.lastChild.title = ''; requestAnimationFrame(() => { unclip(e.firstChild); unclip(e.lastChild); }); } };
 function updateHud(dt) {
   if ((hudT += dt) < .25) return; hudT = 0;
   // 버스 승하차와 차고에서 항공기로 교체할 때는 모드가 바뀌지 않는다.
