@@ -69,8 +69,8 @@ export async function bake() {
         const p = atEnd ? ln.at(-1) : ln[0]; let best = null;
         segs.forEach((s, i) => { if (used[i]) return; for (const k of [0, 1]) { const d = Math.hypot(p[0] - s[k][0], p[1] - s[k][1]); if (d < JOIN && Math.abs(p[2] - s[k][2]) < JOIN_DY && (!best || d < best[0])) best = [d, i, k]; } });
         if (!best) return;
-        used[best[1]] = true; const q = segs[best[1]][1 - best[2]];
-        if (atEnd) ln.push(q); else ln.unshift(q);
+        used[best[1]] = true; const s = segs[best[1]], q = best[0] > .3 ? [s[best[2]], s[1 - best[2]]] : [s[1 - best[2]]]; // a bridge over a tower keeps its first point
+        if (atEnd) ln.push(...q); else ln.unshift(...q.reverse());
       }
     };
     segs.forEach((s, i) => { if (used[i]) return; used[i] = true; const ln = [s[0], s[1]]; grow(ln, true); grow(ln, false); lines.push(ln); });

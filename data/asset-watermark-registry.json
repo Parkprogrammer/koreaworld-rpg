@@ -35135,28 +35135,28 @@
     {
       "path": "models/heroes/kr-hwaseong-wall-1.glb",
       "watermarkId": "models/heroes/kr-hwaseong-wall-1.glb",
-      "sha256": "ead4c3509fc1f60ce01be94c119ab7c4654e0971a0204b1497b27d6aaec91cb4",
-      "bytes": 116608,
+      "sha256": "ff8f29bf1a8c021bf720f8f32efe83ab643b58bf65fb4a22e3f1e8663e6f573f",
+      "bytes": 116704,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 456,
-      "matchedBits": 432,
-      "matchRate": 0.947368,
-      "zScore": 19.1064,
-      "tris": 4179,
+      "geomBits": 457,
+      "matchedBits": 438,
+      "matchRate": 0.958425,
+      "zScore": 19.6,
+      "tris": 4183,
       "quantTransforms": [
         {
           "s": [
-            0.006108005202481966,
-            0.006108005202481966,
-            0.006108005202481966
+            0.006108177036740947,
+            0.006108177036740947,
+            0.006108177036740947
           ],
           "t": [
-            -10.05950927734375,
-            1.5199999809265137,
-            -17.945907592773438
+            -10.065139770507812,
+            1.5875000953674316,
+            -17.945701599121094
           ]
         }
       ]
@@ -35280,16 +35280,16 @@
     {
       "path": "models/heroes/kr-hwaseong-wall-14.glb",
       "watermarkId": "models/heroes/kr-hwaseong-wall-14.glb",
-      "sha256": "df6b6c1a9d6576964c6754e3c371d2e6feb498f4fb7a062ec0244d4cc040be5f",
+      "sha256": "ea83388b8c563e02d9b607b2e2abf7182f63e6cc47aadd17731f9029e5a5dc9c",
       "bytes": 30924,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 781,
-      "matchedBits": 780,
-      "matchRate": 0.99872,
-      "zScore": 27.8748,
+      "geomBits": 774,
+      "matchedBits": 770,
+      "matchRate": 0.994832,
+      "zScore": 27.5333,
       "tris": 921,
       "quantTransforms": [
         {

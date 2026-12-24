@@ -27,7 +27,7 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, min(b, v)
 // measured on the 2026-09 models, so that every section keeps its place, its anchor and its neighbours; gates and towers fill the breaks.
 // level: height of the neighbour's own walk above its anchor, met over the last 14 m
 const JOINS = { janganmun: ['palace-kr-gate-janganmun', 5.13], hwaseomun: ['palace-kr-gate-hwaseomun', 4], changnyongmun: ['palace-kr-gate-changnyongmun', 4.75],
-  seobuk: ['suwon-seobuk-gongsimdon', 5.24], bongdon: ['suwon-bongdon', 4.86], hwahong: ['suwon-hwahongmun', 4.4], nodae: ['suwon-dongbuk-nodae', 5.71] };
+  seobukE: ['suwon-seobuk-gongsimdon', 5.02], seobukW: ['suwon-seobuk-gongsimdon', 5.46], banghwa: ['suwon-banghwasuryujeong', 4.97], bongdon: ['suwon-bongdon', 4.86], hwahong: ['suwon-hwahongmun', 4.4], nodae: ['suwon-dongbuk-nodae', 5.71] };
 
 function polyline(line) {
   const p = []; for (const [la, lo] of line) { const q = [X(lo), Z(la)]; if (!p.length || d2(q, p.at(-1)) > .05) p.push(q); }
@@ -71,7 +71,7 @@ export async function survey(runs) {
     marks.forEach((m, i) => { if (!i) return T.push(m); const n = max(1, round((m - marks[i - 1]) / 7)); for (let k = 1; k <= n; k++) T.push(lerp(marks[i - 1], m, k / n)); });
     // level of the walk: ground of the line, smoothed, and level with the neighbours at the ends
     const fine = []; for (let t = a - 0; t <= b + .01; t += 2) { const q = P.at(t); fine.push(max(H(...q), max(...[[0, 3], [0, -3], [3, 0], [-3, 0]].map(([x, z]) => H(q[0] + x, q[1] + z))) - 1)); }
-    const lev = t => { let s = 0, w = 0; for (let i = 0; i < fine.length; i++) { const k = exp(-(((a + i * 2 - t) / 11) ** 2)); s += fine[i] * k; w += k; } let y = s / w + TOP; for (const [e, j] of [[a, run.from], [b, run.to], ...(run.skip || []).map(e => [e, run.skipJoin])]) if (j) { const k = clamp(1 - abs(t - e) / 16, 0, 1); y = lerp(y, level(JOINS[j]), k * k * (3 - 2 * k)); } return y; };
+    const lev = t => { let s = 0, w = 0; for (let i = 0; i < fine.length; i++) { const k = exp(-(((a + i * 2 - t) / 11) ** 2)); s += fine[i] * k; w += k; } let y = s / w + TOP; for (const [e, j] of [[a, run.from], [b, run.to], ...(run.skip || []).map((e, q) => [e, [run.skipJoin].flat().at(q ? -1 : 0)]), ...run.via || []]) if (j) { const k = clamp(1 - abs(t - e) / 16, 0, 1); y = lerp(y, level(JOINS[j]), k * k * (3 - 2 * k)); } return y; };
     const D = T.map((t, i) => { const p = P.at(max(a, t - .4)), q = P.at(min(b, t + .4)), dir = (u, v) => { const l = d2(u, v) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; }, o = P.at(t), e0 = i ? dir(P.at(T[i - 1]), o) : dir(o, P.at(T[1])), e1 = i < T.length - 1 ? dir(o, P.at(T[i + 1])) : e0; return { t, o, e0, e1, p, q }; });
     // left of the walking direction is the town. Room for the bank along the inner normal: roads, houses, and half the way to the wall itself (bastions, the southern corridor)
     const st = D.map(({ t, o, e0, e1 }) => {
