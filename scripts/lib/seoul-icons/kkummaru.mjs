@@ -40,7 +40,7 @@ const STEPS=[ // [s, t, S, T, direction, risers, top]: treads of .32 m that lead
 export function place(heightAt) {
   const [x,z]=AT, base=fix(GROUND-heightAt(x,z));
   return {
-    id:'kkummaru',name:'꿈마루',english:'Kkummaru',gu:'광진구',x,z,h:fix(base+TOP),r:60,
+    id:'kkummaru',near:700,name:'꿈마루',english:'Kkummaru',gu:'광진구',x,z,h:fix(base+TOP),r:60,
     levels3:{base},
     tile:'17_3',
     parcels:[{index:19,was:11.2,h:3,tint:[158,156,150],at:CENTRE,

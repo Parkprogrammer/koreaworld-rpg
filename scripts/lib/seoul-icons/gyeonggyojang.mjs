@@ -24,7 +24,7 @@ const TOP=9.4, EAVE=9.95, E=.85, PITCH=.56, RIDGE=EAVE+(IN-DM+2*E)/2*PITCH;
 export function place(heightAt) {
   const [x,z]=P(W/2,-7), g=heightAt(x,z), pin=P(C,2);
   return {
-    id:'gyeonggyojang',name:'경교장',english:'Gyeonggyojang House',gu:'종로구',x,z,h:fix(G+RIDGE-g),r:18,
+    id:'gyeonggyojang',near:700,name:'경교장',english:'Gyeonggyojang House',gu:'종로구',x,z,h:fix(G+RIDGE-g),r:18,
     base:fix(G-g),
     tile:'-2_-1',
     parcels:[{index:159,was:12.6,h:6,tint:[158,146,120],at:[-878.7,-209.8],
