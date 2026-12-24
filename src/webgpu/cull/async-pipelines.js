@@ -43,7 +43,8 @@ export function asyncPipelines(renderer, scene) {
     }
     // An object needs one pipeline per picture it appears in. Once it is visible there, a changed
     // material is built at once, because a missing frame would show as a flicker.
-    const here = tokens(object, this._currentRenderContext), key = group ? material : null;
+    // Clear things with two sides are drawn twice, back first, and each side has a pipeline of its own.
+    const here = tokens(object, this._currentRenderContext), key = (group ? group.materialIndex : 0) * 2 + (passId === 'backSide' ? 1 : 0);
     let token = here.get(key);
     if (!token) here.set(key, token = { started: false });
     if (!token.started) {
