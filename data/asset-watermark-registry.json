@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3067,
-  "layer2Assets": 2962,
+  "totalAssets": 3074,
+  "layer2Assets": 2969,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -13634,6 +13634,35 @@
       ]
     },
     {
+      "path": "models/heroes/cheondogyo-temple.glb",
+      "watermarkId": "models/heroes/cheondogyo-temple.glb",
+      "sha256": "2d8a9cee325e2d05928970003b0e26af97323cf7694825ccc53542f0219a4656",
+      "bytes": 667176,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1548,
+      "matchedBits": 1326,
+      "matchRate": 0.856589,
+      "zScore": 28.0597,
+      "tris": 14877,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/cheongdo-bonggiri-pagoda.glb",
       "watermarkId": "models/heroes/cheongdo-bonggiri-pagoda.glb",
       "sha256": "a076f084c93942cc5d63a6b3a8125b3586b239451b2e96407dcdefd91b04db23",
@@ -16240,6 +16269,35 @@
             -5.199346691934998,
             5.474336734735,
             6.200136782880001
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/council-hall.glb",
+      "watermarkId": "models/heroes/council-hall.glb",
+      "sha256": "9cd6a580520611880f4c77fd78d215dfb0bc664bb2235f611ca8d77549b1e9b4",
+      "bytes": 353000,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 728,
+      "matchedBits": 666,
+      "matchRate": 0.914835,
+      "zScore": 22.3857,
+      "tris": 6944,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -33270,6 +33328,35 @@
       ]
     },
     {
+      "path": "models/heroes/jangchung-arena.glb",
+      "watermarkId": "models/heroes/jangchung-arena.glb",
+      "sha256": "2e1072c412d22474aefde9455b66fb808aa8092e6fcf2f8ec1cfe71661963e48",
+      "bytes": 474652,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 826,
+      "matchedBits": 682,
+      "matchRate": 0.825666,
+      "zScore": 18.7194,
+      "tris": 9841,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/jangheung-borimsa-bojo-stupa.glb",
       "watermarkId": "models/heroes/jangheung-borimsa-bojo-stupa.glb",
       "sha256": "8b08a26256e6dc31501b2cdf6e89e4304f73f335f003ab73fe8e6118c55f6063",
@@ -33961,6 +34048,35 @@
             0.004,
             0.004,
             0.004
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jeoldusan.glb",
+      "watermarkId": "models/heroes/jeoldusan.glb",
+      "sha256": "547df16b16f7b67ab79a707ed1aaa747c67eb7290ee4cd0e4ffafd5a46b425be",
+      "bytes": 634256,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1226,
+      "matchedBits": 983,
+      "matchRate": 0.801794,
+      "zScore": 21.1342,
+      "tris": 12699,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
           ],
           "t": [
             0,
@@ -45719,6 +45835,35 @@
       ]
     },
     {
+      "path": "models/heroes/photography-museum.glb",
+      "watermarkId": "models/heroes/photography-museum.glb",
+      "sha256": "88c2c1050273792fde05581132bc2d66ddaaa6b2afc65cda14b36d421fd80500",
+      "bytes": 247512,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 523,
+      "matchedBits": 469,
+      "matchRate": 0.89675,
+      "zScore": 18.1467,
+      "tris": 3889,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/platform-changdong61.glb",
       "watermarkId": "models/heroes/platform-changdong61.glb",
       "sha256": "9acd26aacf8d2218aa6464d00ce5d3d86a8333d0cd021d775b4a000858b45b54",
@@ -47508,6 +47653,35 @@
             15.040000915527344,
             3.75,
             2.5950002670288086
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/robot-museum.glb",
+      "watermarkId": "models/heroes/robot-museum.glb",
+      "sha256": "bdd346f41754812b3108f5d412db29e9ea4ff1743b765d2ddbb2480bee7b56e4",
+      "bytes": 333216,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 530,
+      "matchedBits": 500,
+      "matchRate": 0.943396,
+      "zScore": 20.4155,
+      "tris": 6732,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -61363,6 +61537,35 @@
       "matchRate": 1,
       "zScore": 23.1948,
       "tris": 8928
+    },
+    {
+      "path": "models/heroes/yoido-gospel-church.glb",
+      "watermarkId": "models/heroes/yoido-gospel-church.glb",
+      "sha256": "17b81cbaa1e758e1b5780f7b40fb188fdebed8168e6b5d6a858c10ac6c9d9168",
+      "bytes": 510388,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1050,
+      "matchedBits": 921,
+      "matchRate": 0.877143,
+      "zScore": 24.4417,
+      "tris": 10055,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/yongin-city-hall.glb",
