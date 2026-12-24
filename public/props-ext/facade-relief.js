@@ -85,7 +85,8 @@ function body(c, r, g, b, painted) {
   return c === 1 ? [r * .96, g * .94, b * .9] : [r * k, g * k, b * k];
 }
 
-// Window walls of one tile: upright quads whose u runs along the wall. Vertically stacked quads of one wall become one face.
+// Window walls of one tile: upright quads whose u runs along the wall. Vertically stacked quads of one wall become one face,
+// unless their storeys differ in height (the row above a shop front, src/chunk-worker.js).
 //   face: x0 z0 x1 z1 y0 y1 u0 u1 v0 v1 D0 D1 (at y0) nx nz, colour at y0, colour at y1, seed, top of the roof edge above (or 0)
 export function* wallFaces(pack, det, step = 4000) {
   const { pos, uv, col, detail, norm, idx } = pack, out = [], works = collector(), rails = yield* parapets(det, step);
@@ -124,7 +125,8 @@ export function* wallFaces(pack, det, step = 4000) {
       col[A * 3], col[A * 3 + 1], col[A * 3 + 2], col[E * 3], col[E * 3 + 1], col[E * 3 + 2], 0, 0];
     const block = Math.floor(v1 / 512);
     f[20] = Math.max(0, block - 1) >> 1;
-    if (last && Math.abs(last[5] - y0) < .001 && last[0] === f[0] && last[1] === f[1] && last[2] === f[2] && last[3] === f[3] && Math.abs(last[9] - v0) < .02) {
+    if (last && Math.abs(last[5] - y0) < .001 && last[0] === f[0] && last[1] === f[1] && last[2] === f[2] && last[3] === f[3] && Math.abs(last[9] - v0) < .02 &&
+      Math.abs((last[5] - last[4]) * (v1 - v0) - (y1 - y0) * (last[9] - last[8])) < .02 * (v1 - v0)) {
       // The lower band is only a darker foot. Keep the upper colour, which the wall class uses.
       last[5] = y1; last[9] = v1;
       for (let k = 17; k < 20; k++) last[k] = f[k];

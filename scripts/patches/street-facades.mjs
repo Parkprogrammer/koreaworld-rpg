@@ -664,7 +664,7 @@ function applyCurtainGlass(px,section) {
       }
       float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
       float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
-      float curtain=step(.62,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
+      float curtain=step(.62,variation)*step(.5,abs(fl))*gPm*(1.-uNight)*closeUp*(1.-gFr);
       float weighted=curtain*cover;
       float hem=1.-S(.004,.014+gFw.y,abs(screenY-blindEnd));
       vec3 fabric=mix(vec3(.15,.166,.165),vec3(.27,.244,.202),light);
@@ -717,7 +717,7 @@ function applyCurtainGlass(px,section) {
       float wash=1.-S(.02,.4,abs(hp.y-.875));
       float reveal=(.43*slot+.07*wash)*(1.-cut*.33)+.044*base*inner;
       vec3 warm=mix(vec3(1.,.65,.38),vec3(1.,.89,.72),h1);
-      gReflect+=warm*(reveal*wall+cl*.17+.035*rc.r)*pm*(.25+.75*nP)*(1.-S(6400.,19600.,d2));
+      gReflect+=warm*(reveal*wall+cl*.17+(.24-.14*nP)*rc.r)*pm*(1.2-.2*nP)*(1.-S(6400.,19600.,d2));
       ib=0.;
     }
   `);
