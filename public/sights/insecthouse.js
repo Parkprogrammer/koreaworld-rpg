@@ -117,10 +117,10 @@ export async function create(ctx) {
 
   // ---- visitors
   function people(c, N) {
-    if (!N?.meshes?.length || !N.pool) return; const pool = (N.pool(c.O.x, c.O.z) || N.citizens || []).filter(p => p?.uuid), used = new Set([N.life?.n?.uuid]), outL = [], num = ctx.low ? 3 : 7, pick = old => { for (let k = 0; k < 40; k++) { const p = pool[floor(Math.random() * pool.length)]; if (p && !used.has(p.uuid) && (+p.age || 30) > (old || 8)) { used.add(p.uuid); return p; } } return null; };
+    if (!N?.citizens?.length || !N.pool) return; const pool = (N.pool(c.O.x, c.O.z) || N.citizens || []).filter(p => p?.uuid), used = new Set([N.life?.n?.uuid]), outL = [], num = ctx.low ? 3 : 7, pick = old => { for (let k = 0; k < 40; k++) { const p = pool[floor(Math.random() * pool.length)]; if (p && !used.has(p.uuid) && (+p.age || 30) > (old || 8)) { used.add(p.uuid); return p; } } return null; };
     for (let i = 0; i < num; i++) { const p = pick(); if (!p) break; const q = { npc: p, guestScene: c.scene, inside: true, guestLow: ctx.low, id: p.uuid, x: 0, y: c.O.y, z: 0, yaw: 0, mode: 'stand', p: Math.random() }, R = i % 4 === 3 ? LOBBY : ROUND, w = { q, P: i % 2 ? [...R].reverse() : R, k: floor(Math.random() * R.length), v: .55 + .35 * Math.random(), hold: 2 + Math.random() * 8, yaw: Math.random() * 6 }; [w.x, w.z] = w.P[w.k]; c.crew.push(w); outL.push(q); }
     const s = pick(20); if (s) outL.push({ npc: s, guestScene: c.scene, inside: true, guestLow: ctx.low, duty: 'clerk', col: 0x4d7a4e, id: s.uuid, x: c.O.x + LOG.x - 1.5, y: c.O.y, z: c.O.z + LOG.z - .5, yaw: .8, mode: 'stand', p: 0 }); // the keeper beside the log
-    c.guests = outL; c.meshes = N.meshes; N.guests = outL; N.guestOnly = true;
+    c.guests = outL; N.guests = outL; N.guestOnly = true;
   }
   function stepPeople(c, dt) { for (const w of c.crew) { const q = w.q; if (w.hold > 0) { w.hold -= dt; q.mode = 'stand'; } else { const p = w.P[w.k], dx = p[0] - w.x, dz = p[1] - w.z, d = hypot(dx, dz), me = c.y < 1 ? hypot(c.x - w.x - dx / (d || 1) * .5, c.z - w.z - dz / (d || 1) * .5) : 9; if (d < .25) { w.k = (w.k + 1) % w.P.length; if (Math.random() < .4) w.hold = 3 + Math.random() * 9; } else if (me < .55) q.mode = 'stand'; else { w.x += dx / d * w.v * dt; w.z += dz / d * w.v * dt; w.yaw += wrap(atan2(dx, dz) - w.yaw) * min(1, dt * 5); q.mode = 'walk'; } } q.x = c.O.x + w.x; q.z = c.O.z + w.z; q.yaw = w.yaw; } }
 
@@ -213,14 +213,14 @@ export async function create(ctx) {
       const load = npc() || (!/[?&]npc=0(?:&|$)/.test(location.search) && g.ensureNpc?.().catch?.(() => null)); Promise.resolve(load).then(async v => { await v?.readyPromise; for (let i = 0; i < 40 && cur === c && !c.guests; i++) { people(c, npc()); if (!c.guests) await wait(500); } }).catch(e => console.warn('[insecthouse]', e));
       const draw0 = R.render; c.render = R.render = function (sc, cam) {
         if (cur !== c || sc !== g.scene) return draw0.call(R, sc, cam); const person = g.getPerson?.() || null, par = person?.parent, t = performance.now(), dt = min(.1, (t - (c.last || t)) / 1000); c.last = t; animate(c, dt); frame(c, cam, person);
-        if (person) scene.add(person); for (const m of c.meshes) scene.add(m); const e = R.toneMappingExposure; R.toneMappingExposure = .72; try { draw0.call(R, scene, cam); } finally { R.toneMappingExposure = e; for (const m of c.meshes) g.scene.add(m); if (person && par) par.add(person); }
+        if (person) scene.add(person); const e = R.toneMappingExposure; R.toneMappingExposure = .72; try { draw0.call(R, scene, cam); } finally { R.toneMappingExposure = e; if (person && par) par.add(person); }
       }; c.draw0 = draw0; document.body.classList.add('hm-in', 'ih-in'); draw(); say('곤충식물원에 들어왔어요. 유리문을 지나면 따뜻하고 촉촉한 온실이에요'); once('in', 10, '서울숲 곤충식물원 첫 관람');
     } catch (e) { console.warn('[insecthouse]', e); if (cur) leave(); } finally { busy = false; fade.style.opacity = 0; }
   }
   function drop(B) { for (const m of [B.solid, B.glass]) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }
   /** out of the door, back to where the visitor came in. stay: the visitor is already somewhere else */
   function leave(stay = false) {
-    const c = cur; if (!c) return; cur = null; const s = ctx.st, g = G(), R = g.renderer, N = npc(); if (R.render === c.render) R.render = c.draw0; if (N && c.guests && N.guests === c.guests) { N.guests = []; N.guestOnly = false; } for (const m of c.meshes) g.scene.add(m);
+    const c = cur; if (!c) return; cur = null; const s = ctx.st, g = G(), R = g.renderer, N = npc(); if (R.render === c.render) R.render = c.draw0; if (N && c.guests && N.guests === c.guests) { N.guests = []; N.guestOnly = false; }
     if (s.home === c.home) s.home = null; if (s.seat === control) s.seat = null; document.body.classList.remove('hm-in', 'ih-in'); flash.style.opacity = 0; s.camDist = c.back.camDist; g.camera.near = c.back.near; g.camera.updateProjectionMatrix();
     if (stay !== true) { s.pos.set(c.from.x, c.from.y, c.from.z); s.yaw = out; s.camYaw = s.yaw + PI; s.camPitch = c.back.camPitch; s.vy = 0; fade.style.opacity = 1; setTimeout(() => { fade.style.opacity = 0; }, 260); ctx.cue('door_close', .35); }
     g.velVec?.set(0, 0, 0); const p = g.getPerson?.(); if (p) { p.visible = true; p.position.copy(s.pos); p.rotation.set(0, s.yaw, 0); } drop(c.B);
