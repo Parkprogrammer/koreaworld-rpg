@@ -19,6 +19,13 @@ float t45Lit(ivec4 cell, int kind) {
     : uWindowRates.x + uWindowRates.y * t45Sample(cell.x, 0, -17);
   return 1.0 - step(rate, t45Sample(cell.x, cell.y, cell.z));
 }
+// Share of a pixel w wide that a band of width b covers, repeated once per unit. x = 0 is the start of the band.
+// Exact at any distance, so floors and piers melt into their mean instead of flickering.
+float bandShare(float x,float b,float w){
+w=max(w,.002);
+vec2 e=vec2(x-.5*w,x+.5*w),run=floor(e)*b+min(fract(e),b);
+return (run.y-run.x)/w;
+}
 uniform float uNight,uRD,uFacadeFill;\
 uniform vec2 uRS;\
 uniform vec3 uSkyTint;\
@@ -55,7 +62,7 @@ uniform sampler2D uBlock;
 uniform vec3 uBlockEye;
 uniform float uBlockMix;
 vec3 smoothBlock(sampler2D panorama,vec2 uv,float id){
-vec2 size=vec2(textureSize(panorama,0));
+vec2 size=vec2(textureSize(panorama,0))*.5; // two texels a step: the strip is evened out already (skyline-light.js), twigs and far windows would mottle the pane
 vec2 at=uv*size-.5,f=fract(at);
 at-=f;
 vec2 far=(1.+3.*f*(1.+f)-2.*f*f*f)/6.;

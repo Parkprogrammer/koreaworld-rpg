@@ -5,7 +5,9 @@
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
 import { stepsBetween, engineKind, engineMix, rainLevel, rainShelter, crashLevel, groundSurface, windLevel, suitMix, thunderAt, distGain, impactSound, passBy } from './sfx-core.js';
+import { createEngineVoice, createEngineStore } from './engine-voice.js';
 import { createStreet } from './street.js';
+import { streetRev } from './street-core.js';
 import { createWorldSounds } from './world-sounds.js';
 import { createReacts } from './street-reacts.js';
 
@@ -19,6 +21,11 @@ export const CUES = ['horn', 'horn_street', 'kiosk_tap', 'card_pay', 'shop_chime
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap(), lastV = new WeakMap();
+  let engine = null, engineStore = null, rideAt = 0;
+  const ridden = { a: null, v: 0, thr: 0, gear: 0 };
+  // 내 차와 거리의 차가 같은 엔진 녹음을 나눠 쓴다
+  const engines = () => engineStore ||= createEngineStore({ ctx, load, json: f => fetchFn(new URL('sfx/' + f, base).href).then(r => (r.ok ? r.json() : null)) });
+  const ownEngine = () => engine ||= createEngineVoice({ ctx, out: () => reacts.amb, ramp, store: engines() });
   let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, street = null, reacts = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0, roofT = 0, roofed = false, roofX = NaN, roofZ = NaN, worldAt = 0;
 
   const ensure = () => {
@@ -253,7 +260,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     lastSwim = swim; lastStroke = ph; lastVy = st.vy || 0;
 
     // 타고 내리기: 문 닫는 소리, 내연기관은 이어서 시동. 전기차는 문 소리만, 스쿠터는 시동만
-    if (mode === 'drive' && lastMode !== 'drive') for (const n of ['crash_small', 'crash_big', 'glass_side', 'glass_screen']) sample(n); // 첫 충돌에 늦지 않게 미리 받는다
+    if (mode === 'drive' && lastMode !== 'drive') for (const n of ['crash_small', 'crash_big', 'glass_side', 'glass_screen', 'scrape']) sample(n); // 첫 충돌에 늦지 않게 미리 받는다
     if (mode !== lastMode && lastMode) {
       const spec = fleet?.currentSpec, kind = engineKind(spec), door = now - lastDoor > 1500; // 탈취 동작이 방금 문 소리를 냈으면 또 내지 않음
       if (mode === 'drive' && kind !== 'air') {
@@ -306,10 +313,11 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       const E = fleet.motion; // 손으로 몰 때의 실제 페달, 회전수, 미끄러짐(app-ext/fleet-drive.js)
       const mix = engineMix(kind, v, spec?.maxSpeed, car.wrecked ? 0 : E ? Math.min(1, Math.max(0, E.thr) * (E.shift > 0 ? .3 : 1) + (car.boosting ? .3 : 0)) : Math.max(0, Math.min(1, acc / 4 + (car.boosting ? .6 : 0))), E?.rpm);
       if (mix.gain > 0 && !car.wrecked) {
-        const name = kind === 'moto' ? 'engine_moto' : kind === 'diesel' ? 'engine_diesel' : 'engine_car', L = loop(name, synthEngine(kind === 'moto' ? 70 : kind === 'diesel' ? 32 : 45));
-        for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) if (k !== name) quiet(k);
-        ramp(L.g.gain, mix.gain * .45, .1); setRate(L, mix.rate);
-      } else for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) quiet(k);
+        // 실제 녹음(engine-voice.js). 받는 동안과 못 받았을 때는 예전 고리 하나로 낸다
+        const real = ownEngine().play(kind, mix.rpm, mix.throttle, mix.gain * .45), name = kind === 'moto' ? 'engine_moto' : kind === 'diesel' ? 'engine_diesel' : 'engine_car';
+        for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) if (real || k !== name) quiet(k);
+        if (!real) { const L = loop(name, synthEngine(kind === 'moto' ? 70 : kind === 'diesel' ? 32 : 45)); ramp(L.g.gain, mix.gain * .45, .1); setRate(L, mix.rate); }
+      } else { engine?.quiet(); for (const k of ['engine_car', 'engine_moto', 'engine_diesel']) quiet(k); }
       if (mix.avas > 0) { const L = loop('ev_avas', synthAvas); ramp(L.g.gain, mix.avas * .16, .15); setRate(L, mix.rate); } else quiet('ev_avas');
       ramp(loop('road', synthRain).g.gain, mix.road * .18, .3);
       // 타이어: 마른 포장에서는 끼익, 젖은 길에서는 작게, 눈과 흙에서는 울지 않고 바닥 긁는 소리만 커진다
@@ -322,8 +330,19 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     } else {
       // 버스를 타고 있으면 실내에서 듣는 디젤 엔진과 바닥 소음
       const bus = !!ride;
-      for (const k of ['engine_car', 'engine_moto', 'ev_avas', 'skid', ...(bus ? [] : ['engine_diesel', 'road'])]) quiet(k);
-      if (bus) { const L = loop('engine_diesel', synthEngine(32)); ramp(L.g.gain, .18, .4); setRate(L, .75); ramp(loop('road', synthRain).g.gain, .08, .4); }
+      if (bus && now >= rideAt) { // 탄 버스: 가장 가까운 버스(실내 카메라가 그 안에 있다)
+        rideAt = now + 250; let near = 40; ridden.a = null;
+        for (const a of g.traffic.agents || []) if (a.active && a.isBus) { const d = Math.hypot(a.motion[4] - P.x, a.motion[6] - P.z); if (d < near) { near = d; ridden.a = a; } }
+      }
+      const kind = bus && ridden.a ? passBy(ridden.a).kind : 'diesel'; let real = false;
+      if (bus && ridden.a && kind !== 'ev') { // 실제 속도로 고른 기어와 회전수로 낸다. 전기 버스는 바닥 소음만
+        const v = Math.abs(ridden.a.motion[1]); if (dt > 0) ridden.thr += (Math.max(0, Math.min(1, (v - ridden.v) / dt / 1.3)) - ridden.thr) * Math.min(1, dt * 2.5); ridden.v = v;
+        const R = streetRev(kind, v, ridden.thr, true, ridden); real = ownEngine().play(kind, R.rpm, ridden.thr, .12 + .08 * ridden.thr + .06 * R.rpm, R.hz);
+      } else engine?.quiet();
+      const old = bus && kind !== 'ev' && !real;
+      for (const k of ['engine_car', 'engine_moto', 'ev_avas', 'skid', ...(old ? [] : ['engine_diesel']), ...(bus ? [] : ['road'])]) quiet(k);
+      if (old) { const L = loop('engine_diesel', synthEngine(32)); ramp(L.g.gain, .18, .4); setRate(L, .75); }
+      if (bus) ramp(loop('road', synthRain).g.gain, .08, .4);
       lastSpeed = 0;
     }
 
@@ -344,7 +363,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     }
     // 지나가는 차, 번화가, 횡단보도, 물가, 새
     if (ctx.state === 'running') {
-      if (!street) { street = createStreet({ ctx, out: reacts.amb, running: reacts.running, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) }); reacts.attach(street); }
+      if (!street) { street = createStreet({ ctx, engines: engines(), out: reacts.amb, running: reacts.running, sample, edges, load, touch: !!doc?.body?.classList?.contains?.('mb-touch'), say: m => announce(m, .4) }); reacts.attach(street); }
       street.update(g, now, { indoor: indoor || !!st.hallEye, driving, riding, flying: flying || mode === 'fly' }); if (!st.metro && !st.space) reacts.update(g, now); // 거리의 반응: street-reacts.js
     }
 
@@ -426,17 +445,19 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       globalThis.__koopSfx = api;
       if (!ensure()) return;
       reacts.set(true); wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
-      for (const n of CUES) sample(n);
+      // Each cue also comes by itself when it is first needed. The whole set waits for the city, the people and the cars.
+      const cues = () => { if (on) for (const n of CUES) sample(n); }, when = globalThis.__koopWhen;
+      if (when) when('calm', 4e4).then(cues); else cues();
       if (!frame && raf) frame = raf(tick);
     } else {
       if (voice) { globalThis.speechSynthesis?.cancel(); voice=null; }
       if (master && ctx) ramp(master.gain, 0, .1);
       // 다 줄인 뒤 고리를 멈춘다
-      reacts?.set(false); street?.dispose(); street = null;
+      reacts?.set(false); street?.dispose(); street = null; engine?.stop(.6);
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; },
+  const api = { set, hit, thump, impact, blast, cue, tick, announce, get on() { return on; }, get loops() { return loops; }, get street() { return street; }, get reacts() { return reacts; }, get engine() { return engine; },
     /** For places with sounds of their own (rides/ride-sound.js): the running context, the way out that this switch and the shocks act on, the seams of a loop, and the shared recordings */
     port: () => (on && ensure() ? { ctx, out: reacts.amb, edges, sample } : null) };
   return api;

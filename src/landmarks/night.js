@@ -37,6 +37,33 @@ function flood(m, o) {
   };
 }
 
+// The 23 m Maitreya of Bongeunsa is lit from all sides at night (thesoulofseoul.net, visit report).
+// Same mesh as the terrace of the hall, which keeps its faint glow: only what stands round AT is lit.
+// Lamp places, strength and colour are estimates.
+const AT = [-100, 21.7, 7.5]; // model x, z, radius
+function statue(m, o) {
+  const at = { value: o.matrixWorld.clone() }, lamps = { value: new THREE.Vector3(...AT) };
+  m.emissive.setRGB(1, .84, .62);
+  m.emissiveIntensity = 1;
+  m.customProgramCacheKey = () => 'lm-statue';
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uFloodAt = at;
+    shader.uniforms.uStatue = lamps;
+    shader.vertexShader = 'uniform mat4 uFloodAt;\nvarying vec3 vFloodP, vFloodN;\n' + shader.vertexShader.replace(BEGIN, BEGIN +
+      '\nvFloodP = (uFloodAt * vec4(position, 1.)).xyz; vFloodN = mat3(uFloodAt) * normal;');
+    shader.fragmentShader = 'uniform vec3 uStatue;\nvarying vec3 vFloodP, vFloodN;\n' + shader.fragmentShader.replace(HOOK, HOOK + /* glsl */ `
+  {
+    vec2 off = vFloodP.xz - uStatue.xy;
+    vec3 n = normalize(vFloodN);
+    float up = max(0., vFloodP.y);
+    // Four lamps on the ground: strongest where a face looks at one of them, never on what looks up.
+    float side = max(abs(n.x + n.z), abs(n.x - n.z)) * .7071;
+    float wash = (.30 + .70 * exp(-up / 16.)) * (.16 + .84 * side * side) * (1. - smoothstep(-.05, .8, n.y)) * (1. + .5 * smoothstep(.1, .8, -n.y));
+    totalEmissiveRadiance *= mix(vec3(.22), diffuseColor.rgb * 1.7 * wash, 1. - smoothstep(uStatue.z, uStatue.z + .5, length(off)));
+  }`);
+  };
+}
+
 // The nave roof is one flat colour in the GLB. Lay slate courses on every dark sloping face.
 function slate(m, o) {
   m.roughness = Math.max(m.roughness, .92); // a low sun made the slopes flip between pale and black
@@ -288,7 +315,9 @@ export function prepareNight(e, scene, streamer) {
     if (streamer?.addTrees) plantCampus(e, streamer).catch(console.warn);
     return campus().then(M => M.prepareCampus(THREE, scene));
   }
+  if (id.startsWith('daejeon-district-')) return campus().then(M => M.prepareDistrict(THREE, scene));
   if (TOWERS[id]) return openRooms(scene, TOWERS[id]);
+  if (id === 'bongeunsa') { scene.traverse(o => { if (o.material?.name === 'Granite_Terrace_Buddha') { statue(o.material, o); lit.push(o); } }); return lit.length; }
   const church = id === 'myeongdong-cathedral', gate = /^(sungnyemun|heunginjimun|gwanghwamun)$/.test(id);
   scene.traverse(o => {
     if (!o.isMesh) return;

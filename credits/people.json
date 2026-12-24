@@ -484,7 +484,7 @@
     },
     {
       "id": "eetaekim-heritage-codex",
-      "name": "Codex (heritage surveys, PRs #593 and #972)",
+      "name": "Codex (PRs #593, #972, #992, #1006 and #1376)",
       "kind": "machine",
       "owner": "eetaekim",
       "match": [],
@@ -494,7 +494,10 @@
           "8c21e04f4322632a9ffa614ba2ab635f24e0bbcf",
           "a1b227f301aa3e92bf90f8cd522031701690f724",
           "fa3a74fe3f5ddb3af4df6ff4fd1e7bb5e8ffdc88",
-          "7bc81247cb0e9f95adadcb718696d85a90a167f8"
+          "7bc81247cb0e9f95adadcb718696d85a90a167f8",
+          "3eb83b7140fe35e42734a017e513b244df5b81d9",
+          "caad0a81049aeb9594b0356cac939aaf32ba61ce",
+          "6e79a986d56c298780a29fce4217debbeb8ad12a"
         ]
       }
     },
@@ -540,6 +543,20 @@
           "date": "2026-12-24",
           "en": "Thank you for rebuilding Seongsu Bridge with its real wall piers and portals, so the bridge stands where and how it does over the Han.",
           "ko": "성수대교의 실제 벽식 교각과 출입부를 다시 세워 한강 위 다리가 실제 자리와 모양대로 서도록 해 주셔서 감사합니다."
+        }
+      ]
+    },
+    {
+      "id": "acensia",
+      "name": "acensia",
+      "github": "acensia",
+      "kind": "human",
+      "match": ["dc07b4986a2b0f46"],
+      "notes": [
+        {
+          "date": "2026-12-24",
+          "en": "Thank you for the world patrol, agents that walk the game at eye level, check what they find against real sources and propose fixes with before and after views.",
+          "ko": "사람 눈높이로 게임 세상을 걸으며 찾은 오류를 실제 자료와 대조하고 고치기 전후 화면과 함께 수정을 제안하는 월드 패트롤을 만들어 주셔서 감사합니다."
         }
       ]
     }

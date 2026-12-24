@@ -26,22 +26,24 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // The deployment metadata omits coordinates for over a thousand rows.
 const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
 // Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
-const COVERS = /^(jamsil-sigma-tower|ara-tower|pagoda-tower)$/;
+const COVERS = /^(ara-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
 
 // The landmark manager and nearby street layers need the same packed
 // footprints. Share in-flight reads and successful results, never failures.
 const collReads = new Map();
-export function readLandmarkColl(id) {
-  if (!collReads.has(id)) collReads.set(id, modelTask(async () => {
-    const r = await fetch('data/lm-coll/' + id + '.json');
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const c = await r.json();
-    if (!Array.isArray(c)) throw new Error('lm-coll ' + id + ': not an array');
-    return c;
-  }));
-  return collReads.get(id)();
-}
+const collTask = (key, load) => (collReads.has(key) || collReads.set(key, modelTask(load)), collReads.get(key)());
+const collFile = async file => {
+  const r = await fetch('data/lm-coll/' + file + '.json');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+};
+// Short outlines of one area share a file, by landmark id (collG)
+export const readLandmarkColl = (id, area) => collTask(id, async () => {
+  const c = area ? (await collTask(area, () => collFile(area)))[id] : await collFile(id);
+  if (!Array.isArray(c)) throw new Error('lm-coll ' + id + ': not an array');
+  return c;
+});
 
 // The model and the exclusion share the surveyed OSM outline.
 const GOCHEOK_META = heroes.get('gocheok-dome');
@@ -51,7 +53,7 @@ export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
 ]);
 
 // ── 공유 커튼월 PBR 텍스처 + 야간 오피스 발광 아틀라스 (단 2 텍스처) ──────────
-const { WATER_UV, paintGlass } = await glassPaint;
+const { WATER_UV, paintGlass, clearGlassCaps } = await glassPaint;
 export { WATER_UV };
 
 function createGlassFacadeTextures() {
@@ -573,6 +575,7 @@ export class LandmarkAssembler {
     for (const [op, ...a] of list) this[op](...a);
   }
   buildGroup(mats, name, castShadow = true) {
+    clearGlassCaps(this.b.glass);
     const group = new THREE.Group();
     group.name = name;
     for (const k of BUCKETS) {
@@ -686,34 +689,19 @@ export function dreamForestElevatorY(el, z) {
 }
 
 
-// [SENTINEL-08] 히어로 빌더는 랜드마크별 동적 import 청크, 근접(Near 반경 + 프리페치) 시에만 내려받는다.
-// 정적 문자열 경로라 Vite/rolldown이 랜드마크마다 별도 lazy 청크를 만든다.
-const loadCityHall = () => import('./hero-regions/hero-city-hall.js');
-const loadJongno = () => import('./hero-regions/hero-jongno.js');
-const loadCentralHan = () => import('./hero-regions/hero-central-han.js');
-const loadSoutheast = () => import('./hero-regions/hero-southeast.js');
-const loadWest = () => import('./hero-regions/hero-west.js');
-const loadNortheast = () => import('./hero-regions/hero-northeast.js');
-const HERO_REGIONS = {
-  'seokjojeon': loadCityHall,
-  'daehanmun': loadCityHall,
-  'cheongwadae': loadCityHall,
-  'bosingak': loadJongno,
-  'cgp-gate': loadJongno,
-  'national-museum': loadCentralHan,
-  'war-memorial': loadCentralHan,
-  'nodeul-island': loadCentralHan,
-  'peace-gate': loadSoutheast,
-  'dmc-mbc': loadWest,
-  'dokripmun': loadCityHall,
-  'eunpyeong-hanok': loadWest,
-  'botanic-greenhouse': loadWest,
-  'dream-forest-tower': loadNortheast,
-  'seoul-forest': loadNortheast,
+// The builders of these models live outside the bundle, public/landmarks/<id>.js, and each is fetched when the player comes near it.
+// They get their measures and helpers from here. Node reads the same files from the folder.
+const heroLib = () => ({ BOSINGAK_SPEC, BOTANIC_SPEC, CGP_GATE_SPEC, DAEHANMUN_SPEC, DMC_MBC_SPEC, DOKRIPMUN_SPEC, DREAM_FOREST_SPEC, EUNPYEONG_HANOK_SPEC, LandmarkAssembler, NMK_SPEC, NODEUL_SPEC, PEACE_GATE_SPEC, SEOKJOJEON_SPEC, SEOUL_FOREST_SPEC, UV_METRIC, WAR_MEMORIAL_SPEC, WATER_UV, dreamForestElevatorY, localFrame, museumPlatforms, nodeulSteps, peaceGateBlockPts, pointInLocalPoly, skewBox });
+const builder = id => {
+  const file = `landmarks/${id}.js`;
+  const load = globalThis.process?.versions?.node ? () => import(/* @vite-ignore */ import.meta.url.replace(/\/src\/.*$/, '/public/' + file)) : modelModule(file);
+  return modelTask(() => load().then(m => ({ [id]: m.make(heroLib()) })));
 };
+const BUILDERS = Object.fromEntries('bosingak botanic-greenhouse cgp-gate cheongwadae daehanmun dmc-mbc dokripmun dream-forest-tower eunpyeong-hanok national-museum nodeul-island peace-gate seokjojeon seoul-forest war-memorial'
+  .split(' ').map(id => [id, builder(id)]));
 
 // The atlas and the game must use the same set of procedural models.
-export function heroRegionFor(id) { return HERO_REGIONS[id]; }
+export function heroRegionFor(id) { return BUILDERS[id]; }
 
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
 const FAR_OP = { f: 'frustum', b: 'box', r: 'ringShell' };
@@ -913,15 +901,17 @@ export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.j
   },
 }))));
 function disposeGlb(obj) {
-  const res = new Set();
-  obj.traverse(o => {
+  const res = new Set(), all = [];
+  // Letting go of a shape can take others out of the model (their owners listen), which would break a walk through its children.
+  obj.traverse(o => { all.push(o); });
+  for (const o of all) {
     o.geometry?.dispose?.();
     for (const m of o.material ? [].concat(o.material) : []) {
       if (!m || res.has(m)) continue;
       res.add(m);
       for (const v of Object.values(m)) if (v?.isTexture) res.add(v);
     }
-  });
+  }
   for (const r of res) r.dispose();
 }
 
@@ -1517,7 +1507,7 @@ export function* landmarkSteps({
   // 빠진 충돌 외곽 받기(collF 1 → 받는 중 2 → 다 받으면 3). 실패하면 10초 뒤 다시. 받으면 충돌 상자를 만들고, near GLB가 기다리고 있으면(e.fitMs) 맞춤 시작
   function loadColl(e, now) {
     e.collF = 2;
-    readLandmarkColl(e.id).then(c => {
+    return e.collP = readLandmarkColl(e.id, e.collG).then(c => {
       if (disposed) return;
       e.coll = c; e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
@@ -1563,7 +1553,7 @@ export function* landmarkSteps({
               if (e.id.startsWith('gangnam-')) eveningWall(m);
             }
           });
-          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun|kaist-campus)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene, pbrSource)).catch(console.warn);
+          if (/^(ifc-parc1|parc1|myeongdong-cathedral|sungnyemun|heunginjimun|gwanghwamun|bongeunsa|kaist-campus|daejeon-district-.+)$/.test(e.id)) await import('./night.js').then(M => M.prepareNight(e, gltf.scene, pbrSource)).catch(console.warn);
           if (/^(gwanghwamun-(square|statues)|cheonggye-plaza|seoul-(plaza|arts-center)|civic-.+-office)$/.test(e.id)) await fountains().then(M => M.prepareFountains(THREE, e, gltf.scene, screenTime, heightAt)).catch(console.warn);
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
           // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
@@ -1585,8 +1575,6 @@ export function* landmarkSteps({
             const n = o.userData.standardCount;
             // Fine parts wait for e.fit.strips (landmark-ground.js)
             if (o.userData.strips) o.geometry.setDrawRange(0, n);
-            else if (Number.isInteger(n) && n > 0 && n % 3 === 0 && n < o.geometry.index?.count)
-              (e.detailParts ??= []).push(o);
             let glow = glowName(o.name);
             for (const m of [].concat(o.material)) {
               if (!m) continue;
@@ -1599,6 +1587,8 @@ export function* landmarkSteps({
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
           if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
+          const fine = e.nearGroup.children.filter(({ geometry: g, userData: { standardCount: n, strips } }) => !strips && Number.isInteger(n) && n > 0 && n % 3 === 0 && n < g?.index?.count);
+          if (fine.length) e.detailParts = fine;
           registerCutaway(gMats);
           e.glbMats = gMats;
           syncGlb(e);
@@ -1650,11 +1640,15 @@ export function* landmarkSteps({
   // 촬영,텔레포트용: pos 기준 프리페치 반경 안 히어로 메시가 모두 준비될 때까지 대기
   function ensureNear(pos) {
     if (disposed || !pos) return Promise.resolve([]);
-    const jobs = [];
+    const jobs = [], walls = [];
     for (const e of entries) {
-      if (Math.hypot(e.x - pos.x, e.z - pos.z) < e.nearRadius * nk() + e.pre) jobs.push(loadNear(e));
+      if (Math.hypot(e.x - pos.x, e.z - pos.z) < e.nearRadius * nk() + e.pre) {
+        jobs.push(loadNear(e));
+        // An arrival must not end inside a building whose outline is still on its way
+        if (e.collG && e.collF < 3) walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
+      }
     }
-    return Promise.all(jobs);
+    return Promise.all(walls).then(() => Promise.all(jobs));
   }
 
   function showTrim() {

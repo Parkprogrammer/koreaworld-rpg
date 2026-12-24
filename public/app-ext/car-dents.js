@@ -4,8 +4,10 @@
 // 깊이: 고정 벽 충돌에서 남는 눌림은 빠르기에 비례한다. 소형차 급(축거 2.6~2.8 m) CRASH 계수로 v0 = 3.16 m/s 까지는 남지 않고
 //   그 뒤로 1 m/s 마다 1/22 m (arXiv physics/0511127 표 2). 닿은 폭이 좁으면 받치는 폭도 좁아 깊어진다(강성이 폭에 비례, 같은 글).
 //   옆면의 깊이 한도, 큰 차의 값, 주름의 크기와 간격은 추정이다. 실제로는 부품이 떨어지지만 여기서는 휘기만 한다.
-// 유리: 옆과 뒤 유리는 창틀이 눌리면 한 장이 통째로 잘게 갈라지고, 앞유리는 앞을 세게 받으면 금이 간다. 한국 차는 대부분 틴팅 필름이 붙어 있어 조각이 쏟아지지 않고 하얗게 붙어 있다. 깨지는 세기는 추정이다.
+// 유리: 옆과 뒤 유리는 창틀이 눌리면 한 장이 통째로 잘게 갈라지고, 앞유리는 앞을 세게 받으면 금이 간다. 한국 차는 대부분 틴팅 필름이 붙어 있어 대부분 하얗게 붙어 있고 일부만 떨어진다(glass-bits.js). 깨지는 세기는 추정이다.
 import { findWheels } from './fleet-wheels.js';
+import { scarred } from './scooter-scars.js';
+import { spill } from './glass-bits.js';
 
 const { min, max, abs, sqrt, hypot, sin, floor, round } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = t => (t = clamp(t, 0, 1)) * t * (3 - 2 * t);
@@ -35,7 +37,7 @@ export function addDent(list, spec, v, { x, z, ox, oz, half }, room = [.5, .5]) 
     const deep = min(cap, hypot(old.d, d)); if (deep - old.d < .008) return false;
     old.d = deep; old.w = max(old.w, w); old.v = max(old.v, v); return true;
   }
-  list.push({ x, z, ox, oz, w, d, v, seed: (list.length * 2.399 + x * 3.1 + z * 1.7) % 6.283, s: null });
+  list.push({ x, z, ox, oz, w, d, v, seed: (list.length * 2.399 + x * 3.1 + z * 1.7) % 6.283, s: null, sill: heavy && side, stiff: /장갑/.test(spec.name) }); // 장갑차의 방탄 유리는 틀이 뒤틀려도 산산이 갈라지지 않는다
   if (list.length > MOST) list.splice(list.indexOf(list.reduce((a, b) => (b.d < a.d ? b : a))), 1);
   return true;
 }
@@ -43,7 +45,7 @@ export function addDent(list, spec, v, { x, z, ox, oz, half }, room = [.5, .5]) 
 /** 자국이 난 면이 차 가운데에서 얼마나 떨어져 있는가. 앞이 둥글고 모서리가 깎인 차도 실제로 닿은 데서부터 눌린다 */
 export function seat(list, position, spec) {
   for (const k of list) {
-    if (k.s != null) continue;
+    if (k.s != null || k.tip) continue;
     let s = -9; const t0 = k.x * k.oz - k.z * k.ox;
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i); if (y < .3 || y > 1.05) continue;
@@ -66,7 +68,8 @@ export function press(list, x, y, z, high = false) {
     if (u >= L || u < -.6) continue;
     const t = (x - k.x) * k.oz - (z - k.z) * k.ox, fade = .3 + k.d * .9, across = 1 - ease((abs(t) - k.w) / fade);
     if (across <= 0) continue;
-    const top = high ? 1 - .5 * ease((y - 1.5) / 1.4) : 1 - .85 * ease((y - .8) / .55), q = 1 - max(0, u - SKIN) / (L - SKIN), a = across * top;
+    const top = k.sill ? 1 - ease((y - .95) / .35) : high ? 1 - .5 * ease((y - 1.5) / 1.4) : 1 - .85 * ease((y - .8) / .55), q = 1 - max(0, u - SKIN) / (L - SKIN), a = across * top;
+    // 버스와 큰 트럭의 옆면은 창 아래만 눌린다(sill). 긴 창틀과 그 뒤의 벽은 겹친 판이라 함께 눌리면 벽이 비쳐 나온다
     // 판이 접히며 생기는 주름: 가로 방향 접힘 둘과 비스듬한 접힘 하나
     const f = fold(t * 2.9 + y * .8 + k.seed) * .5 + fold(y * 3.7 + t * 1.3 + k.seed * 2) * .35 + fold(u * 5.6 - t * 1.9 + k.seed) * .45;
     const push = k.d * q * q * a + min(high ? .009 : .04, k.d * .2) * f * sqrt(q) * a;
@@ -84,6 +87,8 @@ const touches = (list, x, z, slack) => list.some(k => {
   return u < reach(k) + slack && abs((x - k.x) * k.oz - (z - k.z) * k.ox) < k.w + .3 + k.d * .9 + slack;
 });
 
+// 트럭과 버스의 옆 유리는 눌리는 자리보다 높아 창틀이 직접 눌리지 않는다. 아래 판이 받은 충격으로 틀이 뒤틀려 깨진다. 유리가 높을수록 세게 받아야 한다(추정)
+const twisted = (list, x, y, z) => list.some(k => abs(k.ox) > .7 && !k.stiff && k.v >= 5 + 8 * max(0, y - 1.1) && touches([k], x, z, 0));
 const SCREEN = 13, CELL = [0, .075, .12]; // 앞유리에 금이 가는 빠르기(m/s), 갈라진 조각의 가장 긴 변(m)
 const noise = (a, b, c) => { const v = sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - floor(v); };
 // 유리 표시가 없는 소형 트럭의 차체와, 표시 자리(aCoat)가 아예 없는 그 문과 앞유리는 색으로 안다(빨강이 초록의 절반인 어두운 청록, src/fleet/exterior.js)
@@ -98,7 +103,7 @@ export function brokenPanes(geo, list, [ax, ay, az] = [0, 0, 0]) {
     if (!isGlass(i)) continue;
     const x = p.getX(i) + ax, y = p.getY(i) + ay, z = p.getZ(i) + az;
     if (front && N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0) any = seed[i] = 3; // 닿지 않아도 충격으로
-    else if (touches(list, x, z, 0)) { press(list, x, y, z); const q = N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0 ? 2 : 1; if (out[3] > (q > 1 ? .6 : .3)) any = seed[i] = q; }
+    else if (touches(list, x, z, 0)) { press(list, x, y, z); const q = N.getZ(i) > .3 && abs(N.getX(i)) < .5 && z > 0 ? 2 : 1; if (out[3] > (q > 1 ? .6 : .3) || q < 2 && y > 1.2 && abs(N.getX(i)) > .7 && twisted(list, x, y, z)) any = seed[i] = q; }
   }
   if (!any) return null;
   const root = new Int32Array(n), at = new Map(), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
@@ -118,12 +123,19 @@ export function brokenPanes(geo, list, [ax, ay, az] = [0, 0, 0]) {
   for (const [r, k] of pane) if (k > 1) { if (spans.get(r) === 3) pane.set(r, 2); else if (k === 2) pane.set(r, 1); else pane.delete(r); }
   if (!pane.size) return null;
   seed.panes = [0, 0]; for (const k of pane.values()) seed.panes[k - 1]++; // 깨진 장 수: 옆과 뒤, 앞
-  for (let i = 0; i < n; i++) seed[i] = isGlass(i) ? pane.get(find(i)) || 0 : 0;
+  const mids = new Map(); // 조각이 떨어질 자리: 깨진 장마다 가운데와 넓이
+  for (let i = 0; i < n; i++) {
+    const r = isGlass(i) ? find(i) : -1, k = r < 0 ? 0 : pane.get(r) || 0; seed[i] = k; if (!k) continue;
+    const m = mids.get(r) || mids.set(r, [k, 9, -9, 9, -9, 9, -9]).get(r), q = [p.getX(i) + ax, p.getY(i) + ay, p.getZ(i) + az];
+    for (let e = 0; e < 3; e++) { m[1 + e * 2] = min(m[1 + e * 2], q[e]); m[2 + e * 2] = max(m[2 + e * 2], q[e]); }
+  }
+  seed.bits = [...mids.values()].map(([sort, a, b, c, d, e, f]) => ({ sort, x: (a + b) / 2, y: c + .1, z: (e + f) / 2, half: min(.7, max(b - a, f - e) / 2) }));
   return seed;
 }
 
-/** 새로 깨진 유리가 있으면 그 자리(x, z)에서 소리를 낸다. geos 는 이 차의 찌그러진 형상들, quiet 면 세기만 한다(이미 깨진 차를 탈 때). 센 수는 자국 목록 list 에 남는다 */
-export function ringGlass(list, geos, x, z, quiet = false) {
+/** 새로 깨진 유리가 있으면 그 차의 자리 car(glass-bits.js 의 spill)에서 소리를 내고 조각을 떨군다. geos 는 이 차의 찌그러진 형상들, quiet 면 세기만 한다(이미 깨진 차를 탈 때). 센 수는 자국 목록 list 에 남는다 */
+export function ringGlass(list, geos, car, quiet = false) {
+  spill(list, geos, car, quiet); const { x, z } = car || {};
   const was = list.glass || [0, 0], now = [0, 0];
   for (const g of geos) { const k = g?.userData.cracked; if (k) { now[0] += k[0]; now[1] += k[1]; } }
   list.glass = now; if (quiet) return;
@@ -140,6 +152,7 @@ export function ringGlass(list, geos, x, z, quiet = false) {
 export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = false, scuff = true, fine = high ? .16 : list.some(k => abs(k.ox) > .7) ? .16 : .12 } = {}) {
   const src = geo.attributes, P = src.position.array, n0 = src.position.count, [ax, , az] = at;
   if (!n0) return null;
+  if (list[0].tip) return n0 > 400 ? scarred(THREE, geo, list, keep) : null; // 넘어진 이륜차
   // 자국 가까이의 정점. 한 변은 적어도 한 끝이 가까울 때만 나누므로 나머지 정점은 볼 필요가 없다
   let near = new Uint8Array(n0 * 2), hit = 0;
   for (let i = 0; i < n0; i++) hit += near[i] = !keep?.(i) && touches(list, P[i * 3] + ax, P[i * 3 + 2] + az, .25) ? 1 : 0;
@@ -218,7 +231,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
       }
     }
   }
-  const g = new THREE.BufferGeometry(); g.userData.cracked = panes && panes.panes;
+  const g = new THREE.BufferGeometry(); g.userData.cracked = panes && panes.panes; g.userData.bits = panes ? panes.bits : [];
   names.forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(data[i].slice(0, n * size[i]), size[i], src[k].normalized)));
   for (const k in src) if (src[k].isInstancedBufferAttribute) g.setAttribute(k, src[k]); // 차마다 하나인 값(등, 바퀴가 돈 각)은 같은 것을 이어 쓴다
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
@@ -230,7 +243,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
 
 // 정점을 옮기고, 옮긴 정도의 기울기로 면의 방향을 다시 잡는다(빛이 주름을 따라 꺾인다)
 function bend(g, list, [ax, ay, az], near, high, scuff) {
-  const p = g.attributes.position.array, N = g.attributes.normal?.array, C = g.attributes.color?.array, K = g.attributes.aCoat?.array, e = .012, pane = C && !K ? glassOf(g, ay) : null;
+  const p = g.attributes.position.array, N = g.attributes.normal?.array, C = g.attributes.color?.array, K = g.attributes.aCoat?.array, e = .012, pane = C && !K ? glassOf(g, ay) : null, lamps = {};
   for (let i = 0; i < p.length; i += 3) {
     if (!near[i / 3]) continue;
     const x = p[i] + ax, y = p[i + 1] + ay, z = p[i + 2] + az;
@@ -238,7 +251,10 @@ function bend(g, list, [ax, ay, az], near, high, scuff) {
     press(list, x, y, z, high); const X = out[0], Y = out[1], Z = out[2], worn = out[3];
     if (K && C && worn > .3) { // aCoat 첫 칸: 1 도장, 3과 4 등, 9와 10 등 덮개(src/fleet/exterior.js)
       const j = i / 3 * 4, kind = K[j];
-      if (worn > .55 && (kind === 3 || kind === 4 || kind > 8)) { K[j] = K[j + 1] = K[j + 2] = K[j + 3] = 0; C[i] = C[i + 1] = .03; C[i + 2] = .034; } // 깨진 등은 켜지지 않는다
+      if (worn > .55 && (kind === 3 || kind === 4 || kind > 8)) {
+        const q = lamps[(z > 0 ? 3 : 4) * (x > 0 ? 1 : -1)] ||= [0, 0, 0, 0]; q[0] += x; q[1] += y; q[2] += z; q[3]++;
+        K[j] = K[j + 1] = K[j + 2] = K[j + 3] = 0; C[i] = C[i + 1] = .03; C[i + 2] = .034; // 깨진 등은 켜지지 않는다
+      }
       else if (scuff && kind === 1) { // 벗겨진 도장: 밑칠과 긁힌 때
         const m = .45 * ease((worn * (.7 + .5 * sin(x * 23 + y * 41) * sin(y * 37 - z * 19 + x * 11)) - .72) / .4);
         C[i] += (.085 - C[i]) * m; C[i + 1] += (.085 - C[i + 1]) * m; C[i + 2] += (.09 - C[i + 2]) * m;
@@ -257,6 +273,7 @@ function bend(g, list, [ax, ay, az], near, high, scuff) {
     if (pane?.(i / 3)) { const q = min(.012, hypot(X - x, Y - y, Z - z)); p[i] += N[i] * q; p[i + 1] += N[i + 1] * q; p[i + 2] += N[i + 2] * q; } // 트럭 문의 유리는 바로 뒤에 판이 있어, 주름진 판이 뚫고 나오지 않게 띄운다
     if (g.attributes.uv) { p[i] += N[i] * .006; p[i + 1] += N[i + 1] * .006; p[i + 2] += N[i + 2] * .006; } // 문에 붙은 글자는 주름에 묻히지 않게 조금 띄운다
   }
+  for (const k in lamps) { const q = lamps[k]; g.userData.bits.push({ sort: abs(k), x: q[0] / q[3], y: q[1] / q[3], z: q[2] / q[3], half: .15 }); }
 }
 
 /** 굴러가는 바퀴의 정점. 바퀴는 셰이더나 wheelRig 가 돌리므로 휘지 않는다 */

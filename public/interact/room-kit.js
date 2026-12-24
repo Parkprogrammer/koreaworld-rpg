@@ -88,7 +88,7 @@ function mirror(THREE, M, dark) {
 
 export function createKit(THREE, o) {
   const { W, D, H, low = false, seed = 1, hour = 13, dark = false, level = dark ? .5 : 1, light = dark ? 1.15 : LIGHT, bounce = .5 } = o, M = materials(THREE), C = new THREE.Color();
-  const groups = {}, occ = [], lamps = [], windows = [], rnd = random(seed), linear = new Map();
+  const groups = {}, occ = [], big = [], lamps = [], windows = [], rnd = random(seed), linear = new Map();
   const G = name => groups[name] ||= { p: [], n: [], u: [], c: [], i: [], hard: [] };     // hard: vertices lit one by one
   const lin = col => { let v = linear.get(col); if (!v) { C.set(col); linear.set(col, v = [C.r, C.g, C.b]); } return v; };
   // The plain cell is white all over. One point of it is enough, and a thin rail far away cannot pick up its neighbours on the sheet.
@@ -126,6 +126,7 @@ export function createKit(THREE, o) {
       for (let ax = 0; ax < 3; ax++) { const p = (ax + 1) % 3, q = (ax + 2) % 3; for (const sp of [-1, 1]) for (const sq of [-1, 1]) { const s0 = [0, 0, 0], s1 = [0, 0, 0]; s0[ax] = -1; s1[ax] = 1; s0[p] = s1[p] = sp; s0[q] = s1[q] = sq; const a = at(nm[p], s0), b2 = at(nm[p], s1), c2 = at(nm[q], s0), d = at(nm[q], s1); tri(a, b2, d); tri(a, d, c2); } }
       if (small > .06 || b > .012) for (const a of [-1, 1]) for (const e of [-1, 1]) for (const f of [-1, 1]) tri(at('x', [a, e, f]), at('y', [a, e, f]), at('z', [a, e, f]));
     }
+    if (o.reflect && !rx && !open && name !== 'glass' && name !== 'glow' && abs(sin(ry * 2)) < 1e-6 && (sx > .4) + (sy > .4) + (sz > .4) > 1) { const e = b + .001, ex = abs(cs) * h[0] + abs(sn) * h[2] - e, ez = abs(sn) * h[0] + abs(cs) * h[2] - e; if (ex > 0 && ez > 0 && h[1] > e) big.push([x - ex, y - h[1] + e, z - ez, x + ex, y + h[1] - e, z + ez]); }
     if (cast && !rx && (sx > .15) + (sy > .15) + (sz > .15) > 1 && max(sx, sy, sz) > .3) { const ex = abs(cs) * h[0] + abs(sn) * h[2], ez = abs(sn) * h[0] + abs(cs) * h[2]; shadow(x - ex, y - h[1], z - ez, x + ex, y + h[1], z + ez); }
   }
   // Turned shapes: profile [[radius, height], ...] from bottom to top. dir: 'y' upright, 'x' or 'z' lying. sq: squash across.
@@ -185,9 +186,19 @@ export function createKit(THREE, o) {
   function wall(x0, x1, y0, y1, z, yaw, kind = 'wall', col = o.wall[1]) { const cs = cos(yaw), sn = sin(yaw), L = x1 - x0; plane(kind, (u, v) => { const a = x0 + u * L; return [a * cs + z * sn, y0 + v * (y1 - y0), -a * sn + z * cs]; }, U(L), U(y1 - y0), [sn, 0, cs], col, ([x, y, w]) => [x * cs - w * sn, y]); }
   plane('floor', (u, v) => [-W / 2 + u * W, 0, D / 2 - v * D], U(W), U(D), [0, 1, 0], o.floor[1], p => [p[0], -p[2]]);
   plane('ceil', (u, v) => [-W / 2 + u * W, H, -D / 2 + v * D], U(W), U(D), [0, -1, 0], o.ceil[1], p => [p[0], p[2]]);
-  // reflect: { x0, x1, y0, y1 } is a mirror on the back wall. The wall stays open there and finish() puts the room behind it a second time, turned round.
-  const R = o.reflect; if (R) { wall(-W / 2, W / 2, 0, R.y0, -D / 2, 0); wall(-W / 2, W / 2, R.y1, H, -D / 2, 0); wall(-W / 2, R.x0, R.y0, R.y1, -D / 2, 0); wall(R.x1, W / 2, R.y0, R.y1, -D / 2, 0); } else wall(-W / 2, W / 2, 0, H, -D / 2, 0);
-  wall(-D / 2, D / 2, 0, H, -W / 2, PI / 2); wall(-D / 2, D / 2, 0, H, -W / 2, -PI / 2);
+  // reflect: mirrors on one wall. The wall stays open there and finish() puts the room behind it a second time, turned round. side: back, left or right.
+  // holes: [[from, to, y0, y1, arch], ...] along x (back) or z, arch: a round head. off: how far the glass stands before the wall.
+  const R = o.reflect && { side: 'back', off: 0, holes: o.reflect.holes || [[o.reflect.x0, o.reflect.x1, o.reflect.y0, o.reflect.y1]], ...o.reflect };
+  if (R) { R.axis = R.side === 'back' ? 2 : 0; R.at = R.side === 'back' ? R.off - D / 2 : R.side === 'left' ? R.off - W / 2 : W / 2 - R.off; }
+  function pierced(half, back, yaw, side) {
+    if (R?.side !== side) return wall(-half, half, 0, H, back, yaw); const flip = side === 'left', n = [sin(yaw), 0, cos(yaw)]; let from = -half;
+    for (const [a, b, y0, y1, arch] of R.holes.map(h => (flip ? [-h[1], -h[0], ...h.slice(2)] : h)).sort((p, q) => p[0] - q[0])) {
+      if (a > from) wall(from, a, 0, H, back, yaw); wall(a, b, 0, y0, back, yaw); wall(a, b, y1, H, back, yaw); from = b; const r = (b - a) / 2;
+      if (arch) plane('wall', (u, v) => { const t = -cos(u * PI) * r, y = y1 - r + sqrt(max(0, r * r - t * t)), c = (a + b) / 2 + t; return [c * n[2] + back * n[0], y + (y1 - y) * v, -c * n[0] + back * n[2]]; }, 20, 1, n, o.wall[1], ([x, y, w]) => [x * n[2] - w * n[0], y]);
+    }
+    if (from < half) wall(from, half, 0, H, back, yaw);
+  }
+  pierced(W / 2, -D / 2, 0, 'back'); pierced(D / 2, -W / 2, PI / 2, 'left'); pierced(D / 2, -W / 2, -PI / 2, 'right');
   let pane = null;
   // The street side. glass: windows [[x0, x1, y0, y1], ...] beside a glass door of width dw. Without glass: a plain door to a hallway.
   function front({ dw = 1.8, dh = 2.3, sill = .5, head = 2.55, frame = '#3a3f44', tag = 'metal', side = .25, sliding = false, plain = dark, door = '#5a4a3c' } = {}) {
@@ -278,11 +289,32 @@ export function createKit(THREE, o) {
     at.setUsage(THREE.DynamicDrawUsage); turn(0); geo.setAttribute('position', at); geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(wheels.length * 12).fill(.42), 3)); geo.setIndex(ix);
     const mesh = new THREE.Mesh(geo, M.print); mesh.name = 'room-wheels'; mesh.frustumCulled = false; return { mesh, turn };
   }
+  // Can the glass show the front of this triangle at all? Whoever looks into the mirror looks through a hole, so a triangle that
+  // turns its back to every corner of every hole is never seen there. That leaves out about half without changing the picture.
+  const rims = R ? R.holes.flatMap(([a, b, y0, y1]) => [a, b].flatMap(u => [y0, y1].map(y => (R.axis ? [u, y, R.at] : [R.at, y, u])))) : [];
+  function shows(p, a, b, c) {
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    return rims.some(h => x * (h[0] - p[a]) + y * (h[1] - p[a + 1]) + z * (h[2] - p[a + 2]) > 0);
+  }
+  // Nor what one solid thing (a partition, a cabinet) hides from every corner of a hole: both are convex, so then all of the triangle is hidden from all of the hole.
+  function cut(w, p, a, h) { // does the line from this corner to that point of the hole pass through the box?
+    let t0 = 0, t1 = 1; for (let q = 0; q < 3; q++) { const f = p[a + q], d = h[q] - f; if (abs(d) < 1e-9) { if (f <= w[q] || f >= w[q + 3]) return false; continue; } const u = (w[q] - f) / d, v = (w[q + 3] - f) / d; t0 = max(t0, min(u, v)); t1 = min(t1, max(u, v)); if (t0 >= t1) return false; } return true;
+  }
+  function hidden(p, a, b, c) {
+    for (let k = 0; k < rims.length; k += 4) if (!big.some(w => { for (let j = 0; j < 4; j++) { const h = rims[k + j]; if (!cut(w, p, a, h) || !cut(w, p, b, h) || !cut(w, p, c, h)) return false; } return true; })) return false; return true;
+  }
+  // Directions as bytes, four a corner: 8 bytes less each on the graphics card, which counts on phones
+  const bytes = n => { const out = new Int8Array(n.length / 3 * 4); for (let i = 0, k = 0; i < n.length; i += 3, k += 4) { out[k] = round(n[i] * 127); out[k + 1] = round(n[i + 1] * 127); out[k + 2] = round(n[i + 2] * 127); } return out; };
   function finish(layer, art) {
     bake();
     if (R) for (const g of Object.values(groups)) {
-      const n = g.p.length, v = n / 3, m = g.i.length; for (let k = 0; k < n; k++) { g.p.push(k % 3 === 2 ? -D - g.p[k] : g.p[k]); g.c.push(g.c[k]); } for (let k = 0, e = g.n.length; k < e; k++) g.n.push(k % 3 === 2 ? -g.n[k] : g.n[k]); for (let k = 0, e = g.u.length; k < e; k++) g.u.push(g.u[k]);
-      for (let k = 0; k < m; k += 3) g.i.push(g.i[k] + v, g.i[k + 2] + v, g.i[k + 1] + v);
+      // what is behind the glass is left out, what reaches through it ends there
+      const m = g.i.length, ax = R.axis, way = R.side === 'right' ? -1 : 1, before = k => way * (g.p[k * 3 + ax] - R.at) > 1e-4, copy = new Map();
+      const again = k => { // a corner, turned round; only corners that are used come along
+        if (!copy.has(k)) { copy.set(k, g.p.length / 3); for (let q = 0; q < 3; q++) { const p = g.p[k * 3 + q], n = g.n[k * 3 + q]; g.p.push(q === ax ? 2 * R.at - way * max(way * p, way * R.at) : p); g.n.push(q === ax ? -n : n); g.c.push(g.c[k * 3 + q]); } g.u.push(g.u[k * 2], g.u[k * 2 + 1]); }
+        return copy.get(k);
+      };
+      for (let k = 0; k < m; k += 3) { const [a, b, c] = [g.i[k], g.i[k + 1], g.i[k + 2]]; if ((before(a) || before(b) || before(c)) && (g === groups.glow || g === groups.glass || shows(g.p, a * 3, b * 3, c * 3) && !hidden(g.p, a * 3, b * 3, c * 3))) g.i.push(again(a), again(c), again(b)); }
     }
     const group = new THREE.Group(), maps = [], env = mirror(THREE, M, dark), skin = sheet(THREE, art, low, seed); maps.push(skin);
     for (const n of ['matte', 'gloss', 'metal']) { M[n].map = skin; M[n].envMap = env; } M.print.map = skin; M.glass.envMap = env;
@@ -293,17 +325,17 @@ export function createKit(THREE, o) {
     let tris = 0, turn;
     for (const [name, g] of Object.entries(groups)) {
       if (!g.i.length) continue; const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); if (g.n.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); if (g.u.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); if (g.n.length) geo.setAttribute('normal', new THREE.BufferAttribute(bytes(g.n), 4, true)); if (g.u.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); geo.setIndex(g.i); tris += g.i.length / 3;
       const mesh = new THREE.Mesh(geo, M[name]); mesh.name = 'room-' + name; mesh.frustumCulled = false; mesh.layers.set(layer); if (name === 'glass') mesh.renderOrder = 3; group.add(mesh); delete groups[name];
     }
-    if (pane) { pane.layers.set(layer); M.pane.color.set('#26313f').lerp(new THREE.Color('#d3e6f5'), DAY(hour)); group.add(pane); if (R) { const b = new THREE.Mesh(pane.geometry, M.pane); b.position.set(0, pane.position.y, -D - pane.position.z); b.layers.set(layer); group.add(b); } }
+    if (pane) { pane.layers.set(layer); M.pane.color.set('#26313f').lerp(new THREE.Color('#d3e6f5'), DAY(hour)); group.add(pane); if (R) { const b = new THREE.Mesh(pane.geometry, M.pane); b.position.copy(pane.position); b.rotation.y = R.axis ? 0 : PI; b.position.setComponent(R.axis, 2 * R.at - pane.position.getComponent(R.axis)); b.layers.set(layer); group.add(b); } }
     if (wheels.length) { const w = wheelMesh(); w.mesh.layers.set(layer); group.add(w.mesh); turn = w.turn; tris += wheels.length * 2; }
     group.userData.triangles = tris;
     return { group, light, turn, openFront: pane ? open => { pane.visible = !open; } : undefined, release: () => maps.forEach(t => t.dispose()) };
   }
   // How high the things on each blocked patch of floor stand, for the camera: written as its fifth number.
   function tops(solid) { for (const s of solid) { let top = s[4] || 0; for (let k = 0; k < occ.length; k += 6) { const x = (occ[k] + occ[k + 3]) / 2, z = (occ[k + 2] + occ[k + 5]) / 2; if (occ[k + 1] < 1.9 && x > s[0] - .1 && x < s[2] + .1 && z > s[1] - .1 && z < s[3] + .1) top = max(top, occ[k + 4]); } s[4] = round(top * 100) / 100; } return solid; }
-  return { tops, box, lathe, cyl, tube, sheet: sheetOf, print, wheel, glow, glass, wall, front, shadow, rnd, finish, W, D, H, low };
+  return { tops, box, lathe, cyl, tube, sheet: sheetOf, print, wheel, glow, glass, wall, front, shadow, rnd, finish, W, D, H, low, mirror: R && { axis: R.axis, at: R.at, holes: R.holes } };
 }
 const GAIN = 2.9, LIGHT = 1.7;   // LIGHT: people stand in stronger lamps than the baked room, whose own colours are taken back by as much

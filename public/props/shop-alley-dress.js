@@ -1,6 +1,7 @@
 // 가게 앞, 벽, 골목 소품에 새 모양과 세 버전을 입힌다. 자리 계산과 인스턴스 메시는 그대로 두고(src의 화분, 입간판, 간판, 실외기 층과 public의 가게 앞, 창 살림, 파라솔 층) 지오메트리만 여기서 만든다.
 //   모양: shop-alley-shapes.js(코드), 실외기와 오토바이는 public/models GLB. 가까이/멀리 전환: ../app-ext/prop-levels.js
 //   인스턴스마다 다른 모양(대야 있음, 입간판 그림)은 모프 대신 인스턴스 색 한 칸에 실어 셰이더가 고른다: 모프가 있으면 세 버전을 한 번에 그릴 수 없다.
+import { underRoof } from '../props-ext/market-lanes.js';
 import { hex, toGeometry } from './shop-alley-kit.js';
 import * as S from './shop-alley-shapes.js';
 import { INST, glbPart, levels, noModel, patch, tint } from './prop-dress.js';
@@ -109,6 +110,7 @@ export function awnings(T, api, { scene, streamer }) {
       if (it.s?.[0] !== 1.7) return;
       api.mesh.setMatrixAt(i, Z); if (n >= MAX) return;
       const nx = Math.cos(it.yaw), nz = -Math.sin(it.yaw);
+      if (underRoof(it.x + nx, it.z + nz)) return; // no awning under the roof of a market alley
       mesh.setMatrixAt(n, M.compose(P.set(it.x + nx * .25, it.y, it.z + nz * .25), Q.setFromAxisAngle(UP, Math.atan2(nx, nz)), V.set(it.s[2] * .27 / S.AWN.L, 1, 1))); mesh.setColorAt(n++, C.setRGB(...canvasAt(it.x, it.z)));
     });
     mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; if (n) mesh.computeBoundingSphere();
@@ -120,7 +122,7 @@ export function awnings(T, api, { scene, streamer }) {
 /** 벽 실외기와 2층 창살(src/wall-units.js): 모델 파일 wall-ac-unit에 벽 뒤로 접은 창살을 붙인다 */
 export function units(T, { mesh }, { scene }) {
   let L, dead = false, std;
-  const g = s => glbPart(`wall-ac-unit${s}`).then(a => join(T, a, toGeometry(T, { k: S.shape(S.unitBars, 1), flip: true })));
+  const g = s => glbPart(`wall-ac-unit${s}`).then(a => join(T, a, toGeometry(T, { k: S.shape(S.unitBars, s === '-far' ? 0 : s ? 2 : 1), flip: true })));
   g('').then(a => { if (dead) return a.dispose(); mesh.name = 'wall-units'; swap(mesh, std = a); L = levels(scene, mesh, () => g('-hi'), () => g('-far')); }).catch(noModel('wall-ac-unit'));
   return { dispose() { dead = true; L?.dispose(); std?.dispose(); } };
 }

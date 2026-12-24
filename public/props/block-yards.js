@@ -34,6 +34,8 @@ import { TERMINAL_BAYS } from './terminal-bays-data.js';
 import { JEJU_HARBOUR } from './jeju-harbour-data.js';
 // Outlines of landmark models that stand on land the map shows without a building (written by their generators)
 import { LANDMARK_LOTS } from './landmark-lots-data.js';
+import { PANGYO_WALKS } from './pangyo-walks-data.js';
+import { NO_STALLS } from './pangyo-lots-data.js';
 import { PALACE_LANTERNS } from './palace-lanterns-data.js';
 // [BLDG-B] palace lanterns (heritage-sites.js lanternSteps, palace-lanterns-data.js): no lamp of this layer within LANT_CLR m of one (gpu-a
 //   shots-1214-r: Suwon Hwaseong Haenggung plaza had 45 to 75 lamps within 80 m at 20 h: 41 lanterns round the palace halls and up to 37
@@ -59,7 +61,7 @@ export function make(L) {
   //   김해 수로왕릉 = OSM relation 5699905(leisure=park, 바깥 way 383085510 + 383085511, ODbL) 고리 = royal-tombs-data.js ROYAL_TOMBS 줄 [2](평면 x, z)
   const EXP_D = 3;
   // [BLDG-A] V92 + 제주항 화물차 대기 줄 땅,연안여객터미널 앞마당 윤곽(jeju-harbour-data.js ex, scripts/bake-jeju-harbour.mjs)
-  const EX_POLYS = [...ROYAL_TOMBS.map(t => t[2]), ...PLAZA_SITES.map(s => s[3]), ...SEONGNAM.zone, ...JEJU_MARKET_ZONE, ...TERMINAL_BAYS.flatMap(t => [t[1], t[2]]), ...JEJU_HARBOUR.ex, ...LANDMARK_LOTS].filter(r => r?.length >= 6);
+  const EX_POLYS = [...ROYAL_TOMBS.map(t => t[2]), ...PLAZA_SITES.map(s => s[3]), ...SEONGNAM.zone, ...JEJU_MARKET_ZONE, ...TERMINAL_BAYS.flatMap(t => [t[1], t[2]]), ...JEJU_HARBOUR.ex, ...LANDMARK_LOTS, ...PANGYO_WALKS].filter(r => r?.length >= 6);
   const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BARED = 2, BAREMIN = 50, BPAVE = 150, PAVEMAX = 500, BSTEP = 4, BUSE = 3, BCORE = 3.5, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
@@ -169,10 +171,12 @@ export function make(L) {
     }
     // [BLDG-A] V70 for each intercity bus terminal (traffic-ext/terminals.js, approximate places) the largest yard of 100+ cells whose
     //   centre is within TERM_R m (the coach lot is the widest open ground there) is its coach yard: coach bays instead of car stalls (coachLayout); yards are laid out after all are found
-    const coachIds = new Set();
+    const bareIds = new Set(), coachIds = new Set();
     for (const [a, b] of terms) { let bi = null, bn = 99; for (const q of pend) if (q[8] > bn && Mhypot(a - q[1], b - q[2]) < TERM_R) { bn = q[8]; bi = q[0]; } if (bi !== null) coachIds.add(bi); }
     for (const [id, cx, cz, ux, uz, vx, vz, wide, nc] of pend) {
       const coach = coachIds.has(id);
+      // Districts whose lots park underground (NO_STALLS): no stalls, the forecourt pass below sets planters, trees and seats on the yard
+      if (!coach && plazas && NO_STALLS.some(R => pip(cx, cz, R))) { bareIds.add(id); continue; }
       rec.yards.push({ x: cx, z: cz, cells: nc, coach });
       yield* (coach ? coachLayout : layout)(id, cx, cz, ux, uz, vx, vz, wide);
     }
@@ -531,7 +535,7 @@ export function make(L) {
         const [id, cells] = flood(s0, LF, 1);
         if (cells.length < FCMIN2) continue;
         const [cx, cz] = centre(cells);
-        if (!dense(cx, cz, 100)) continue;
+        if (!dense(cx, cz, 100) && !cells.some(q => bareIds.has(yardOf[q]))) continue;
         yield* plazaGrid(cells, cx, cz, (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i >= 0 && j >= 0 && i < n && j < n && lab2[j * n + i] === id && (!cover || cover(x, z) === 0); }, 10, rec.forecourts);
       }
       // 7. 맨 포장 판(bare, gpu-a shots-1214-o 구미역 36.12778,128.33098, 안동 원도심 36.56611,128.7291: 역 앞,원도심 넓은 회색 판이 소품 없이 빔). 절차적 추정(실측 아님)

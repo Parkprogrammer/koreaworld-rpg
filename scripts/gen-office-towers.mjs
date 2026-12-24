@@ -1,10 +1,14 @@
 // Office towers of Seoul that stood as low-poly boxes. LS Yongsan Tower was one block of 122 m over its whole lot, without its steps.
+// Hana Bank head office wore the mirror image of the hotel opposite as a band of upright fins.
 // node scripts/gen-office-towers.mjs --write | --check
 import { gzipSync } from 'node:zlib';
 import { heightAt } from './bake-props.mjs';
-import { installSlab, pruneSigns } from './lib/slab-site.mjs';
+import { hideParcels, installSlab, pruneSigns, setUse } from './lib/slab-site.mjs';
 import { ROOF, skSeorin } from './lib/sk-seorin.mjs';
 import { TOWERS, castleGold } from './lib/castle-gold.mjs';
+import { FRONT, REAR, PEAK, TOPS as FLATS, weverpolis } from './lib/gwanak-weverpolis.mjs';
+import { LOW, TOP, sigmaTower } from './lib/sigma-tower.mjs';
+import { TOP as HANA, hanaTower } from './lib/hana-tower.mjs';
 import { PARTS, levelOf, lsYongsan } from './lib/ls-yongsan.mjs';
 
 const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
@@ -52,4 +56,54 @@ const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.l
   const far=([cx,cz])=>[[cx,-6,cz,43.8,122,43.8,.384,0x8a6c38],[cx,-6,cz,43.8,142,43.8,1.169,0x8f713c],[cx,130,cz,22,site.h-130,22,.384,0x6e5a36]];
   installSlab(site,asset,coll,[...TOWERS.flatMap(far),[-4,-6,-4,68,39.5,46,-.34,0x8e8a7c]],[2,2,0,2,2,0,0]);
 }
-for(const tile of ['-2_8','0_-1','21_11'])pruneSigns(tile);
+{
+  const x=10991.67,z=5753.83,dem=heightAt(x,z),at=(a,d)=>[+(29.9-.922*a-.389*d).toFixed(2),+(8.1+.389*a-.922*d).toFixed(2)];
+  const site={
+    id:'jamsil-sigma-tower',name:'잠실시그마타워',english:'Jamsil Sigma Tower',gu:'송파구',x,z,dem,h:116.2,r:42,at,
+    tile:'21_11',pins:[{x,z,h:116,name:'잠실시그마타워',english:'Jamsil Sigma Tower'}],
+    parcels:[{index:19,was:116.2,h:8,tint:[134,130,123],at:[10991.67,5753.83],key:'bf1b2838b5a9fff8ae5f28027708d38336c73c798e71bf9a6516713e09f8effa',pts:[[8,4],[48,4],[48,11],[8,11]].map(([a,d])=>at(a,d)).map(([a,b])=>[+(a+x).toFixed(1),+(b+z).toFixed(1)])}],
+  };
+  const {asset,coll}=await sigmaTower(site);
+  report(site.name,asset);
+  // The slab along the street, the bays behind it at both ends, the lower house.
+  const far=(a,d,w,D,h,turn,color)=>{const [cx,cz]=at(a,d);return [cx,-6,cz,w,h+6,D,.399+turn,color];};
+  installSlab(site,asset,coll,[far(26,8.3,52,12.6,site.h,0,0x7f8483),far(47,21,19,16,TOP,.76,0xa08a80),far(4,20,16,13,TOP,0,0xa08a80),far(28,5,57,14,LOW,0,0x85817a)],[2,2,2,0]);
+}
+{
+  const x=345,z=9,dem=heightAt(x,z), lot=q=>q.map(([a,b])=>[a+x,b+z]);
+  const site={
+    id:'hana-bank-hq',name:'하나은행 본점',english:'Hana Bank HQ',gu:'중구',x,z,dem,h:108.1,r:36,
+    tile:'0_0',oldLabel:'하나은행',pins:[{x,z,h:110,name:'하나은행 본점',previous:'하나은행',english:'Hana Bank HQ'}],
+    parcels:[{index:189,was:110,h:6,tint:[112,136,156],at:[348.1,9.485],key:'0e076612cdbdb29626d849b1d0779d183415ade45ca575544fbbcec8280a55b4',pts:lot([[-18,-18],[12,-18],[12,11],[-18,11]])}],
+  };
+  const {asset,coll}=await hanaTower(site);
+  report(site.name,asset);
+  // The house, the deeper part beside the crossing, and the raised frame over the corner.
+  installSlab(site,asset,coll,[[-3.4,-6,-3.3,40.6,HANA+6,40,0,0x7088a0],[10,HANA-6,5,17,16,24,0,0x8498a8]],[2,2]);
+  // A two storey shop house on the open corner. The photographs show paving and planting there.
+  hideParcels(site.tile,[{index:191,key:'e9608f0bd4b44a90a879b16d832a22bd3860cbe25a03306e4cff91cba583c010'}],false);
+}
+{
+  // Metres above sea of the pavement along Gwanak-ro. The lots keep one storey of street shops.
+  const x=-2187,z=9297,dem=heightAt(x,z),ground=+(40.3-dem).toFixed(2);
+  setUse('-5_18',[367],3);
+  const site={
+    id:'gwanak-weverpolis',name:'관악위버폴리스',english:'Gwanak Weverpolis',gu:'관악구',x,z,dem,h:+(ground+PEAK+5.6).toFixed(2),r:52,ground,
+    cores:[[-2202.5,9318],[-2171,9275]],
+    tile:'-5_18',pins:[{x:-2192,z:9308,h:73,name:'관악위버폴리스',english:'Gwanak Weverpolis'}],
+    parcels:[
+      {index:367,was:72.8,h:6.2,tint:[172,166,152],at:[-2192.41,9308.39],key:'369ee0f06e41c862d0d38e5f61592584b88a8341b6d32aecce1c46ad6df2362b',pts:FRONT},
+      {index:368,was:57.8,h:6.2,tint:[160,158,150],at:[-2175.8,9283.35],key:'59ac3e0a254105b02b7d34506d4d47f539774cea1f57b51cbe665dbb0c052abb',pts:REAR},
+    ],
+  };
+  const {asset,coll}=await weverpolis(site);
+  report(site.name,asset);
+  // Main slab and the two wings beside the court of either house, then the lift houses.
+  const turn=-.583, far=(cx,cz,w,d,h,color)=>[cx-x,-6,cz-z,w,ground+h+6,d,turn,color];
+  installSlab(site,asset,coll,[
+    far(-2204.6,9318,30.7,18.4,FLATS[0],0xa8a294),far(-2205.2,9305.4,11,14,FLATS[0],0x989690),far(-2188.5,9311.5,11.6,14,FLATS[0],0x989690),
+    far(-2168.4,9273.6,25,20.5,FLATS[1],0x9c9a94),far(-2183.4,9283,9.2,14,FLATS[1],0x989690),far(-2168,9291.6,8.2,13,FLATS[1],0x989690),
+    far(-2205.6,9318.6,23,14,PEAK,0xa8a294),far(...site.cores[0],10,7,PEAK+5,0x8a8a88),far(...site.cores[1],10,7,FLATS[1]+5,0x8a8a88),
+  ],[2,2,2,2,2,2,2,0,0]);
+}
+for(const tile of ['-2_8','-5_18','0_-1','0_0','21_11'])pruneSigns(tile);

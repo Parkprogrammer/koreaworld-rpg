@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import { createDrive, tune, TUNE, DRY } from '../public/app-ext/fleet-drive.js';
+import { createTyreMarks, treadAt } from '../public/app-ext/tyre-marks.js';
 import { createDriveView } from '../public/app-ext/drive-view.js';
 globalThis.document = { getElementById: () => null, createElement: () => ({ getContext: () => new Proxy({}, { get: (o, k) => o[k] || (() => {}) }) }) };
 globalThis.fetch = async url => new Response(fs.readFileSync('public/' + url.replace('fleet-core', 'fleet-pack')));
@@ -62,7 +63,7 @@ only({}, ({ car, run, fleet }) => {
   for (const y of low) assert.ok(Math.abs(y - .09) < .035, 'tyres stay on the road ' + low.map(v => v.toFixed(3)));
 });
 // 턱: 보도 턱 15 cm를 넘으면 차체가 출렁이고 가라앉는다
-only({ height: (x, z) => (z < -20 ? .15 : 0) }, ({ car, run }) => { car.speed = 9; let z = 0; run(3, ['KeyW'], () => { z = Math.max(z, Math.abs(car.heave)); }); assert.ok(z > .008 && z < .1, 'kerb ' + z); car.speed = 0; run(4); assert.ok(Math.abs(car.heave) < .002); });
+only({ height: (x, z) => (z < -20 ? .15 : 0) }, ({ car, run }) => { car.speed = 9; let z = 0; run(3, [], () => { z = Math.max(z, Math.abs(car.heave)); }); assert.ok(z > .008 && z < .1, 'kerb ' + z); car.speed = 0; run(4); assert.ok(Math.abs(car.heave) < .002); });
 // 고갯마루: 빠르면 바퀴가 뜨고 느리면 붙어 간다
 for (const [speed, fly] of [[8, false], [30, true]]) only({ height: (x, z) => (z > -60 ? 0 : z > -90 ? (-z - 60) * .16 : Math.max(0, 4.8 - (-z - 90) * .16)) }, ({ car, run }) => {
   car.pos.z = -50; car.speed = speed; let gap = 0; run(9, ['KeyW'], () => { const h = car.pos.z > -60 ? 0 : car.pos.z > -90 ? (-car.pos.z - 60) * .16 : Math.max(0, 4.8 - (-car.pos.z - 90) * .16); gap = Math.max(gap, car.pos.y - h); if (speed === 8) car.speed = 8; });
@@ -107,6 +108,16 @@ for (const [keys, W, some] of [[['KeyA', 'Space'], {}, true], [['KeyW'], {}, fal
   only({}, ({ car, run, st, fleet }) => { car.speed = 14; run(.9, keys); const m = fleet.root.parent.getObjectByName('tyre-marks'); assert.equal(!!m?.visible, some, 'tyre marks ' + keys + JSON.stringify(W)); if (some) { const p = m.geometry.attributes.position.array, i = m.geometry.index.array, at = k => new T.Vector3(...p.slice(i[k] * 3, i[k] * 3 + 3)); assert.ok(at(1).sub(at(0)).cross(at(2).sub(at(0))).y > 0, 'marks face up'); run(75); assert.equal(m.visible, false, 'marks fade'); } });
   delete globalThis.__game;
 }
+
+// 자국의 무늬: 가장자리는 비고, 홈 자리는 옅고, 길이 방향으로 이어진다. 곧게 끌리면 왼쪽 무늬, 옆으로 밀리면 오른쪽 무늬
+{ const mean = (x, s) => { let n = 0; for (let j = 0; j < 64; j++) n += treadAt(x, j / 64, s) / 64; return n; };
+  assert.ok(mean(0, 0) === 0 && mean(1, 1) === 0 && mean(.41, 0) < mean(.5, 0) * .5 && mean(.14, 0) > mean(.5, 0), 'ribs and shoulders');
+  for (const s of [0, 1]) for (let x = .05; x < 1; x += .1) { assert.ok(Math.abs(treadAt(x, 0, s) - treadAt(x, 1, s)) < 1e-9, 'tiles'); for (let y = 0; y < 1; y += .05) { const v = treadAt(x, y, s); assert.ok(v >= 0 && v <= 1); } }
+  const scene = new T.Scene(), m = createTyreMarks(T, scene);
+  for (let i = 0; i < 20; i++) { m.drag(0, 0, 0, i * .25, 1, .1, 0, 1); m.drag(1, 2 + i * .25, 0, 0, 1, .1, 0, 1); }
+  const uv = m.mesh.geometry.attributes.uv.array; let straight = 0, side = 0;
+  for (let i = 0; i < m.alive; i++) { uv[i * 8] ? side++ : straight++; assert.ok(Math.abs(uv[i * 8 + 5] - uv[i * 8 + 1] - .25 / 1.6) < 1e-5, 'length of the pattern'); }
+  assert.deepEqual([straight, side], [19, 19]); m.dispose(); assert.equal(scene.children.length, 0); }
 
 // 8) 카메라: 밟으면 멀어지고 세우면 다가온다. 세워 두면 떨리지 않는다
 { const V = createDriveView(), S = { r: 0, ax: 0, ay: 0 }, c = { yaw: 0, speed: 10, drift: 0 }, cam = new T.PerspectiveCamera();

@@ -696,7 +696,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
         if(marked.some(p=>Math.abs(x-p.x)<90 && Math.abs(y-p.y)<21)) continue;
         marked.push({x,y});
         const end=x>435;
-        svg+='<text x="'+(x+(end?-9:9))+'" y="'+(y+4)+'" text-anchor="'+(end?'end':'start')+
+        svg+='<text data-st x="'+(x+(end?-9:9))+'" y="'+(y+4)+'" text-anchor="'+(end?'end':'start')+
           '" style="font:bold 12px system-ui;pointer-events:none;paint-order:stroke;stroke:#101c2a;stroke-width:3px;fill:#fff">'+s.name+'</text>';
       }
     }

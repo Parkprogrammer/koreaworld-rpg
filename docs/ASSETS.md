@@ -347,6 +347,12 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 
 고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1.4 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 파일이나 아래 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌 파일 세 개는 남겨 두었지만 틀지 않습니다(`public/sfx/sfx.js`의 `SIRENS`). 지나가는 차 소리는 이 엔진 고리와 아래 거리 소리를 함께 씁니다.
 
+## Recorded engines / 녹음한 엔진
+
+`public/sfx/engines/` holds the engine of the player's own vehicle: loops of a petrol car, a diesel and a scooter at several engine speeds, with the pedal down (`pull`) and up (`coast`). They come from recordings on Freesound (CC0 or CC BY 3.0) in FSD50K. `scripts/sfx/build_engine_sounds.py` holds the engine speed level and cuts seamless loops, `public/sfx/engine-voice.js` mixes them by engine speed and pedal. Authors and changes: `public/sfx/engines/LICENSE.txt`. The recorded makes stand for no vehicle in the game.
+
+`public/sfx/engines/`에는 직접 모는 차의 엔진 소리가 있습니다. 휘발유차, 디젤차, 스쿠터를 회전수마다 나누고 밟을 때(`pull`)와 뗄 때(`coast`)를 따로 둔 고리입니다. Freesound에 CC0 또는 CC BY 3.0으로 공개되고 FSD50K에 실린 녹음에서 잘랐습니다. `scripts/sfx/build_engine_sounds.py`가 회전수를 고르게 펴서 이음매 없는 고리로 만들고, `public/sfx/engine-voice.js`가 회전수와 페달에 맞춰 섞습니다. 저작자와 바꾼 점은 `public/sfx/engines/LICENSE.txt`에 있습니다. 녹음에 쓰인 차종은 게임 속 차와 관계가 없습니다.
+
 ## Recorded sounds / 녹음한 소리
 
 `public/sfx/recorded/` replaced the generated and computed weather, water, footstep, wing, train, airliner and boat sounds on 2026-12-24 with recordings published on Freesound under CC0 or CC BY and redistributed in the [FSD50K dataset](https://zenodo.org/records/4060432). Each file keeps the licence of its source (also in `public/sfx/recorded/LICENSE.txt`). `scripts/sfx/build_recorded_sounds.py` mixes them to mono, cuts, filters and loops them, and sets each about as loud as the sound it replaced. About 1 MB in all, the same as before, and each is requested only when it is first needed. The recordings come from different places: only the fountain (Dongtan) and the metro train (Seoul) are known to be Korean, and the airliner, diesel train and boats stand in for other types (an estimate).
@@ -386,6 +392,7 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `boat_wash.mp3` | [capemay_delawarebay_loop.wav](https://freesound.org/s/76007/) | NoiseCollector | CC BY 3.0 | water along a moving boat / 달리는 배의 물살 |
 | `boat_horn.mp3` | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich | CC0 | boat horn / 배 기적 |
 | `fan.mp3` | [Extractor Fan 03.wav](https://freesound.org/s/219489/) | JarredGibb | CC0 | extractor fans in alleys / 골목 환풍기 |
+| `scrape_1..3.mp3` | [Steel_Disk_Scraping_Concrete_Fast_2](https://freesound.org/s/340510/), [Fast_1](https://freesound.org/s/340512/), [2](https://freesound.org/s/340608/) | mickyman5000 | CC0 | the car's floor on a kerb, its side along a wall / 연석에 긁히는 차 바닥, 벽을 스치는 옆면 |
 
 ## Street sounds / 거리 소리
 
@@ -470,7 +477,7 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 
 - Skeleton of the people (`scripts/people/rig-source/`) and the list of clothing sets (`public/avatar-assets/manifest.json`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`). The earlier characters built from that pack were removed in December 2026 and remain in the git history.
 - Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
-- Long recordings of standing, waiting, talking, laughing and sitting (`public/avatar-assets/motion-more.bin`): animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (Copyright (c) 2020 Microsoft, MIT). Changes: retargeted to the KO-OP skeleton, cut to loops of 10 to 20 seconds, feet locked. Movements only, none of its characters.
+- Long recordings of standing, waiting, talking, laughing and sitting (`public/avatar-assets/motion-more.bin`): animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (Copyright (c) 2020 Microsoft, MIT). Changes: retargeted to the KO-OP skeleton, cut to loops of 10 to 20 seconds, feet locked. Movements only, none of its characters. Waving, clapping and yawning (`public/people/gestures.js`) follow rhythm and course measured on the same library.
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
@@ -498,6 +505,16 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Playgrounds, school yards and clock towers, parking, public toilets, sports courts, fountains, gas stations | `public/models/{apt-playground,school-*,parking-lot,public-toilet,gas-canopy-*,pitch-*,plaza-fountain-*}.glb` with `-hi` and `-far` versions | Original, `scripts/gen-facility-props.mjs` | Generic shapes, sizes and colours are estimates |
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
+
+### Gwanak Weverpolis in Bongcheon / 봉천동 관악위버폴리스
+
+[The model](../scripts/lib/gwanak-weverpolis.mjs) `gwanak-weverpolis.glb` stands at the crossing of Seoul National University Station.
+Outlines: [101](https://www.openstreetmap.org/way/895452423) and [102](https://www.openstreetmap.org/way/895452422)
+(OpenStreetMap contributors, ODbL 1.0). Two street photographs guided the pillars, the striped cornice, the window columns,
+the blue frames and the terraces of the top storeys. The walls away from the crossing, the roofs and the storey heights are estimates.
+
+서울대입구역 사거리의 두 동입니다. 푸른 기둥 사이 유리 상가, 줄무늬 처마, 창 배열, 파란 틀과 꼭대기 테라스는 거리 사진 두 장을
+눈으로 대조했습니다. 사거리 반대쪽 벽과 옥상, 층 높이는 추정입니다.
 
 ### Egg Yellow in Bongcheon / 봉천동 에그옐로우
 
@@ -692,7 +709,7 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | [gen-myeongdong-arcades.mjs](../scripts/gen-myeongdong-arcades.mjs), [display atlas](../scripts/myeongdong-displays.mjs) | `myeongdong-arcades.glb`. [Myeongdong 8-gil, 2020 / 명동8길](https://commons.wikimedia.org/wiki/File:명동8길_거리_%282020.03%29.jpg), [M-PLAZA / 엠플라자](https://commons.wikimedia.org/wiki/File:Solaria_nishitetsu_hotel_myeongdong_01.jpg) and [night shops / 밤 상가](https://commons.wikimedia.org/wiki/File:Myeong-dong_Night_view_201604.jpg). The planted corner and diagonal screens fit existing street walls using the local Overture footprints. Bays, window displays, light and dimensions are inferred. 녹화벽과 사선 패널은 지도와 사진을 대조해 기존 외벽에 맞췄습니다. 진열창과 출입문 배치, 조명 및 치수는 추정입니다. |
 | [Myeongdong 8-gil / 명동8길 노점](../scripts/blender/myeongdong_street.md) | `myeongdong-street.glb`. Original menu boards, steel carts and local lighting share one texture. The location of each cart is illustrative. 메뉴판과 매대, 보도 조명을 한 장에 담았다. 매대별 위치는 추정했다. |
 | [Lotte Hotel and department store / 소공동 롯데호텔과 백화점](../scripts/gen-sogong-lotte.mjs) | `sogong-lotte.glb`. [View from Euljiro 1-ga, building outlines and estimates / 을지로입구 사진과 건물 윤곽, 추정치](../contributions/assets/sogong-lotte.json). |
-| [Hana Bank headquarters / 하나은행 본점](../scripts/lib/hana-facade.mjs) | `hana-bank-hq.glb`. [Street elevation / 을지로의 창 간격과 건물 모서리](namdaemun-ro.md#euljiro). |
+| [Hana Bank headquarters / 하나은행 본점](../scripts/lib/hana-tower.mjs) | `hana-bank-hq.glb`. [Street elevation / 을지로의 창 간격과 건물 모서리](namdaemun-ro.md#euljiro). |
 | [Noon Square / 눈스퀘어](../scripts/gen-noon-square.mjs) and [rooftop screen / 옥상 전광판](../scripts/gen-myeongdong-screen.mjs) | `myeongdong-noon-square.glb`, `myeongdong-screen.glb`. [Entrance, garden and frame / 입구, 옥상 정원과 전광판 구조](namdaemun-ro.md#myeongdong). |
 | [Young Plaza / 영플라자](../scripts/gen-young-plaza.mjs), [Avenuel / 에비뉴엘](../scripts/gen-avenuel-main.mjs), [Skybridge / 연결다리](../scripts/gen-namdaemun-skybridge.mjs) | [The corner display and the street below / 모서리 전광판과 남대문로7길](namdaemun-ro.md#seven). |
 | [Hanjin / 한진빌딩](../scripts/gen-hanjin-main.mjs), [Centerpoint / 센터포인트](../scripts/gen-centerpoint-myeongdong.mjs), [ibis / 이비스](../scripts/gen-ibis-myeongdong.mjs) | [Street photographs and retained storefronts / 거리 사진과 남겨 둔 상점](namdaemun-ro.md#seven). |

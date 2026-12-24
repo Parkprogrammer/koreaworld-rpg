@@ -60,3 +60,9 @@ const roofs = fs.readFileSync(new URL('../public/app-ext/rooftops.js', import.me
 assert.ok(red && +red[1] <= 1.8 && +red[2] / +red[1] < .03 && +red[3] / +red[1] < .03, 'the tubes of a cross stay a saturated red');
 assert.ok(fs.readFileSync(new URL('../public/props-ext/wall-parts.js', import.meta.url), 'utf8').includes('createCivicFronts(deps, scene, relief)'));
 console.log('PASS civic fronts', { far, all, lit: +(lit / halls).toFixed(2) });
+// A church with a whole front from church-blocks.js gets no second entrance.
+{
+  const { hasChurchFront } = await import('../public/props-ext/civic-fronts.js'), b = { x0: 0, x1: 20, z0: 0, z1: 30 };
+  assert.ok(hasChurchFront(b, [90, 90, 0, 9, 5, 0, 1, 10, 30.1, 0, 12, 8, 0, 1]));
+  assert.ok(!hasChurchFront(b, [90, 90, 0, 9, 5, 0, 1]) && !hasChurchFront(b, []));
+}

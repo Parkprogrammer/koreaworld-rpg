@@ -10,6 +10,7 @@ import { spent, whole, onCard } from './spent.js';
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
 import { regroup, split } from './clusters.js';
+import { packNormals, STEP, RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
 const MAXD = 4096; // 페이지,패스당 최대 드로우(64² ID 텍스처)
@@ -30,24 +31,6 @@ export const inSphere = (P, x, y, z, r) => {
 };
 // Normals go to the card in 8 bytes instead of 12, 16 bits an axis. Uploads count in 32-bit words, so the numbers travel as such.
 const WORDS = { normal: 2 };
-// Handled between two pauses. With 4096 one slice in a few hundred took about 2 ms, probably before the browser had compiled the loop.
-const STEP = 1024;
-function* packNormals(norm, sliced) {
-  const n = norm.length / 3, out = new Int16Array(n * 4), step = sliced ? STEP : Math.max(1, n);
-  for (let k = 0; k < n; k += step) {
-    packRange(out, norm, k, Math.min(n, k + step));
-    if (k + step < n) yield;
-  }
-  return new Uint32Array(out.buffer);
-}
-function packRange(out, src, k, end) {
-  for (let i = k * 3, j = k * 4; k < end; k++, i += 3, j += 4) {
-    out[j] = Math.max(-1, Math.min(1, src[i])) * 32767; out[j + 1] = Math.max(-1, Math.min(1, src[i + 1])) * 32767; out[j + 2] = Math.max(-1, Math.min(1, src[i + 2])) * 32767;
-  }
-}
-// Large packs are cut into runs of neighbouring triangles, so a tile you stand in does not also draw what is behind you.
-// A run ends at RUN triangles, or earlier when it would stretch past SPAN metres. The drawing order never changes.
-const RUN = 512, FEW = 96, SPAN = 60;
 // Every run is a call for the driver: draw through a hidden gap shorter than this many indices.
 const GAP = 384;
 const inBox = (P, B, o) => {
@@ -320,11 +303,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     return page;
   };
   function free(r) {
-    uncut.delete(r); if (cutting?.r === r) cutting = null;
+    if (cutting?.r === r) cutting = null;
+    settle(r);
     if (r.page.ranges.delete(r)) {
       if (pending.delete(r)) {
         const index = r.q[r.q.length - 1];
         if (index[3]) recycle(index[2]);
+        for (const job of r.q) if (job[4]) spent(job[2]); // never went up, and nobody else reads them
         r.q = r.batch = null;
       }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
@@ -353,6 +338,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // Tiles that came in a flight, one after another once it is over and nothing waits for its upload.
   const uncut = new Map();
   let cutting = null;
+  // No longer to be cut: the numbers kept for it go, where they are ours.
+  function settle(r) {
+    const u = uncut.get(r);
+    if (!u) return;
+    uncut.delete(r);
+    for (const a of u.ours) spent(a);
+  }
   function cutLater() {
     if (!uncut.size || pending.size || fast?.()) return;
     if (!cutting) {
@@ -364,8 +356,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     do step = cutting.work.next(); while (!step.done && performance.now() < end);
     if (!step.done) return;
     const { r, flat } = cutting, [idx, cut] = step.value, buffer = r.page.buf.get(r.page.m.geometry.index);
-    cutting = null; uncut.delete(r);
-    if (!buffer) return; // the graphics context is gone, and this tile stays whole
+    cutting = null;
+    if (!buffer) return void settle(r); // the graphics context is gone, and this tile stays whole
     if (flat) { // same triangles in another order
       const own = r.vs ? idx.map(v => v + r.vs) : idx;
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
@@ -373,6 +365,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     }
     r.firsts = cut; r.runs = new Float32Array(cut.buffer);
+    settle(r);
   }
 
   // spare: names of the pack's arrays that nobody reads afterwards. They are emptied once the card has them (spent.js).
@@ -385,11 +378,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     let pool = pools.get(key), page, vs, is;
     if (!pool) pools.set(key, pool = { mat, recv, attrs, pages: [] });
     const nv = pack.pos.length / 3, ni = pack.idx.length;
-    let src = pack.idx, cut = null;
+    let src = pack.idx, cut = pack.cut || null; // the builder may have cut it already (tile-ready.js)
     const large = ni > RUN * 6, flat = name === 'terrain' || name === 'plaza';
     // In a fast flight the ground has to arrive first: such tiles go up whole and are cut later.
-    const wait = large && sliced && fast?.();
-    if (large && !wait) {
+    const wait = large && !cut && sliced && fast?.();
+    if (large && !cut && !wait) {
       if (sliced) yield;
       [src, cut] = yield* runs(pack.pos, src, flat, sliced);
     }
@@ -406,7 +399,6 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     const G = page.m.geometry, r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
-    if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat });
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
@@ -419,9 +411,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
           if (j + step < ni) yield;
         }
       }
-      const norm = pack.norm && (yield* packNormals(pack.norm, sliced));
+      const norm = pack.norm && (pack.packed || (yield* packNormals(pack.norm, sliced)));
+      pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
       r.q = attrs.map(([an, f, sz]) => [G.attributes[an], vs * (WORDS[an] || sz) * 4, WORDS[an] ? norm : pack[f], false, !!WORDS[an] || mine(f)]);
+      if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat, ours: ['pos', 'idx'].filter(f => spare?.includes(f) && whole(pack[f])).map(f => pack[f]) });
       const ours = !wait && (src !== pack.idx || mine('idx')); // the indices, sorted anew or as they came
       r.q.push([G.index, is * 4, indices, rebase, !rebase && ours]);
       if (shared && !wait) r.pack = pack;
@@ -483,5 +477,5 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     upload(renderer, camera);
     return upB > 0;
   }
-  return { prime, advance, prepare, stage, free, recolor, sweep, pools, get pending() { return pending.size; } };
+  return { ready: 1, prime, advance, prepare, stage, free, recolor, sweep, pools, get pending() { return pending.size; } };
 }

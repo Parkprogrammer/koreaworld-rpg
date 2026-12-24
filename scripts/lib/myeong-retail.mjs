@@ -32,7 +32,8 @@ export function displayAtlas(width,height){
     const {x,y,w,h}=rects.get(name);
     return [[l,b],[l,t],[r,t],[r,b]].map(([u,v])=>[(x+2+u*(w-4))/stride,(y+2+v*(h-4))/height]);
   }
-  const png=(options={})=>sharp(pixels,{raw:{width:stride,height,channels:3}})
+  // A function takes the raw pixels itself, options go to the standard palette encoder.
+  const png=(options={})=>typeof options==='function'?options(pixels,stride,height):sharp(pixels,{raw:{width:stride,height,channels:3}})
     .png({palette:true,colours:192,dither:0,compressionLevel:9,...options}).toBuffer();
   return {cell,uv,png};
 }
@@ -63,7 +64,7 @@ export function retailMesh(id,x0,z0,windows={}){
   if(windows.panelOpacity!=null){
     const alpha=windows.panelOpacity;
     assert.ok(Number.isFinite(alpha) && alpha>0 && alpha<1,'panel opacity');
-    panes=batch('panes',.21,.09);
+    panes=batch('panes',windows.panelRoughness??.21,windows.panelMetallic??.09);
     panes.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,alpha]);
   }
   function pane(points,color){

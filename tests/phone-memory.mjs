@@ -141,6 +141,14 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   workers[0].done = USED; await run(20); assert.equal(made.length, 2, 'no swap while tiles wait');
   quiet = true; await run(10); assert.equal(made.length, 3); made[2].start(); await null; await run(30);
   assert.deepEqual([names(), made.length], ['new2', 3], 'a fresh one stays');
+  // A fast flight: the second one goes as soon as its hands are empty, and does not come back before the flight slows down.
+  workers.push(one('second')); quiet = false; workers[0].busy = workers[1].busy = 2; globalThis.__koopRush = true;
+  try {
+    await run(3); assert.equal(workers.length, 2, 'never with a tile in hand');
+    workers[1].busy = 0; await run(1); assert.equal(names(), 'new2');
+    workers[0].busy = PILE; workers[0].done = 0; await run(9); assert.deepEqual([names(), made.length], ['new2', 3], 'a pile calls nobody');
+  } finally { delete globalThis.__koopRush; }
+  await run(2); made[3].start(); await null; await run(1); assert.equal(names(), 'new2,new3', 'and then it does');
 }
 { // The tree worker leaves when idle, never with a job open, and reads the trees again when it comes back.
   const realT = globalThis.setTimeout, realC = globalThis.clearTimeout, W0 = globalThis.Worker, O0 = globalThis.OffscreenCanvas; let due = [];

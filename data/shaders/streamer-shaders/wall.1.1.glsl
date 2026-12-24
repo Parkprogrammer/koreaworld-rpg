@@ -73,7 +73,7 @@ wKind=clad.a;
 }\
 else if(wA==1){\
 gMk=step(.21,wFu.x)*step(wFu.x,.79)*step(.23,wFu.y)*step(wFu.y,.8);\
-wlC=bC*(1.-.28*S(.78,.84,wFu.y)*step(.18,wFu.x)*step(wFu.x,.82))*(.92+.1*step(.82,wFu.y))*mc;\
+wlC=bC*(1.-.05*S(.78,.84,wFu.y)*step(.18,wFu.x)*step(wFu.x,.82))*(.95+.02*step(.82,wFu.y))*mc;\
 shd=1.-.24*S(.72,.8,wFu.y);\
 wRg=.74;\
 wMt=.04;\
@@ -243,7 +243,8 @@ vec3 lit=vec3(1.,.65,.33)*tower.g*tower.g*.096;
 wLight=mix(wLight,mix(reflected,lit,uNight),clear*.86);
 view*=1.-clear*(1.-uNight)*(.31-.22*sky);
 }
-if(uCladding>.5)wLight=streetReflection(tR01BrickA,wLight,vR01W,rN,clear);
+// The picture of the street is coarse. In the small panes of homes it stood as mottled patches, so they take half of it.
+if(uCladding>.5)wLight=mix(wLight,streetReflection(tR01BrickA,wLight,vR01W,rN,clear),wCl.w==1?1.:.5);
 if(clear>.01){
 // A dark rubber gasket, the brushed sill and a narrow opening light.
 // The bar follows the bay, not a coarse world-space coordinate.

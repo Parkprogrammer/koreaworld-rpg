@@ -1,6 +1,7 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
+import { joinAnnexes } from './annexes.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
@@ -24,6 +25,7 @@ import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { borePair } from './tunnel-pairs.js';
+export { finish } from '../lib/tile-ready.js'; // for the builder that loads this file
 import * as corners from './sidewalk-corners.js';
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
 const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
@@ -70,9 +72,10 @@ const ask = async url => {
   const get = () => fetch(url, { signal: AbortSignal.timeout(12000) }).then(async r => r.ok ? r.json() : {});
   try { return await get(); } catch (e) { if (url.protocol === 'file:') throw e; return get(); }
 };
+const veto = ask(new URL('../data/pier-veto.json', import.meta.url)).catch(() => ({})); // both at once
 const DECK = await ask(new URL('../data/deck-ends.json', import.meta.url))
   .catch(() => import('node:fs').then(fs => JSON.parse(fs.readFileSync(new URL('../data/deck-ends.json', import.meta.url), 'utf8')))).catch(() => ({}));
-const VETO = await ask(new URL('../data/pier-veto.json', import.meta.url)).catch(() => ({}));
+const VETO = await veto;
 // I: 워커 init 자료(structs, tables), box, ht: 워커 전역 함수(지연 모듈이라 순환 import 대신 init 때 받는다)
 // An urban footway (OSM footway or path, class 7) running beside a street within its pavement or forecourt is
 // block paving in Seoul, not asphalt: the worker drew it as a dark alley-asphalt strip down the middle of wide
@@ -511,7 +514,8 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.fit=(buildings,veto)=>{
+  f.fit=({buildings,tx,tz},veto)=>{
+    joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);
     clearPavilions(buildings,veto);
@@ -537,6 +541,7 @@ export function mk(I, b, h) {
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
+    '834,1598.7,10','916.1,1617.1,8', // Namsan beacon and shelter, drawn by public/sites/namsan-summit.js
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
     '-836.9,-499.3,22','-904.5,-575.6,44','-912.1,-530.7,8','-921.6,-552.2,8','-888.1,-569.3,16',
   ]);
@@ -546,7 +551,7 @@ export function mk(I, b, h) {
       if(site)pavilion=site;
       return !!site;
     }
-    return (key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
+    return (key==='1,3'||key==='-1,-3'||key==='-2,-1'||key==='-2,-2')&&
       palaceFootprints.has([Math.round(P[0]*10)/10,Math.round(P[1]*10)/10,P.length].join(','));
   };
   // Leave room for the near facade's 60 cm landing strip even when the
@@ -1467,8 +1472,8 @@ function build(items, ch, [B, ways]) {
       return { P: Q, y: e ? H.at(-1) : H[0], w: it.w, u: dir(Q[0], Q.at(-1)) };
     }));
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
-    const inMouth = (D, i, c) => mouths.some(({ P, y, w, u }) => {
-      const [x, z] = D[i], v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
+    const inMouth = (D, i, c, [x, z] = D[i]) => mouths.some(({ P, y, w, u }) => {
+      const v = dir(D[i ? i - 1 : 0], D[i ? i : 1]); // main streets crossing over the bore stay, lanes drawn through it do not
       return (c > 3 || abs(v[0] * u[0] + v[1] * u[1]) > .8) && polyD(x, z, P) < w * .5 + .5 && onPart(x, z, P) && ht(x, z) - y < 6.6;
     });
     if (ramps.length || mouths.length) for (const r of ways.slice()) {
@@ -1482,8 +1487,16 @@ function build(items, ch, [B, ways]) {
         ramps.find(r=>jamsuMouth(r.P[0],true));
       const ins = D.map((p, i) => inRamp(...p) || inMouth(D, i, r.c) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
+      // a street reaches the mouth, or the level end of the approach, itself: ending it at the last 4 m sample left bare soil in between
+      const reach = (i, j) => {
+        const top = inRamp(...D[j]) && ramps.find(({ P, Y, w }) => [0, P.length - 1].some(k => hypot(P[k][0] - D[j][0], P[k][1] - D[j][1]) < w * .5 + 4 && abs(ht(...P[k]) - Y[k]) < .6));
+        if (!top && !inMouth(D, j, r.c)) return;
+        let a = D[i], b = D[j];
+        for (let k = 0; k < 6; k++) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (top ? inRamp(...m) : inMouth(D, j, r.c, m)) b = m; else a = m; }
+        cur.push(a);
+      };
       const runs = []; let cur = [];
-      D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
+      D.forEach((p, i) => { if (!ins[i]) { if (ins[i - 1]) reach(i, i - 1); cur.push(p); } else { if (cur.length) reach(i - 1, i); if (cur.length > 1) runs.push(cur); cur = []; } });
       if (cur.length > 1) runs.push(cur);
       if (exit && runs.length && D[0][1]<6252) runs[0].push(exit.P.at(-1));
       if (!runs.length) { r.c = 9; r.pts = [r.pts[0]]; continue; }

@@ -75,19 +75,21 @@ const directions = a => (a.itemSize > 3 ? Float32Array.from({ length: a.count * 
 // ---- the person as points: skin, clothes and hair in the modelled pose
 const ARM = /Arm|Wrist|Index|Middle|Ring|Pinky|Thumb/;
 // What a fitting needs of a person, as plain arrays, so it can also run in a worker: names of the joints in order, J (joints
-// in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, j, w, n, no, ix, pt }.
+// in the modelled pose, see jointsOf), marks, and layers { skin, cloth, hair, eyes } of { name, p, up, j, w, n, no, ix, pt }.
+// up: where the points lie on somebody upright. Clothes draped for a seat keep theirs in g.upright, because their front is laid
+// out far ahead of the body there, and a strap or belt drawn round it would stand off the person by as much.
 export function sourceOf(person) {
-  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
+  const layers = {}; person.group.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry.attributes, kind = o.name === 'skin' ? 'skin' : /^cloth-/.test(o.name) ? 'cloth' : o.name === 'hair' ? 'hair' : o.name === 'eyes' ? 'eyes' : null; if (!kind) return; (layers[kind] ||= []).push({ mesh: o, name: o.name, p: g.position.array, up: o.geometry.upright || g.position.array, j: g.skinIndex.array, w: g.skinWeight.array, n: g.position.count, no: directions(g.normal), ix: o.geometry.index.array || o.geometry.index, pt: g.point ? Array.from({ length: g.point.count }, (_, i) => g.point.getX(i)) : null }); });
   return { names: person.skeleton.bones.map(b => b.name), J: jointsOf(person), marks: person.marks ||= measurePerson(person), layers };
 }
 function study({ names, J, marks, layers }) {
-  let body = [];
+  const bodies = {}; // points of the trunk and thighs: upright, and as the clothes lie now
   const worn = [...(layers.skin || []), ...(layers.cloth || [])], lead = l => l.lead ||= Array.from({ length: l.n }, (_, i) => { let b = 0; for (let k = 1; k < 4; k++) if (l.w[i * 4 + k] > l.w[i * 4 + b]) b = k; return names[l.j[i * 4 + b]]; });
-  const torso = () => { if (!body.length) for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) if (!ARM.test(b[i]) && !/Head|Foot|Toe|LowerLeg/.test(b[i])) body.push([l.p[i * 3], l.p[i * 3 + 1], l.p[i * 3 + 2]]); } return body; };
+  const torso = (at = 'up') => { let body = bodies[at]; if (!body) { body = bodies[at] = []; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) if (!ARM.test(b[i]) && !/Head|Foot|Toe|LowerLeg/.test(b[i])) body.push([l[at][i * 3], l[at][i * 3 + 1], l[at][i * 3 + 2]]); } } return body; };
   const grid = new Map(), cell = .03, cube = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512; let filled = false; // nearest dressed point, for its joints
   const nearest = p => {
-    if (!filled) { filled = true; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) { if (ARM.test(b[i])) continue; const k = cube(floor(l.p[i * 3] / cell), floor(l.p[i * 3 + 1] / cell), floor(l.p[i * 3 + 2] / cell)); grid.has(k) ? grid.get(k).push(l, i) : grid.set(k, [l, i]); } } }
-    const c = p.map(x => floor(x / cell)); let best = null, d = 1e9; for (let r = 0; r < 6 && !(best && r > 1); r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { if (max(abs(x), abs(y), abs(z)) !== r) continue; const g = grid.get(cube(c[0] + x, c[1] + y, c[2] + z)); if (g) for (let k = 0; k < g.length; k += 2) { const l = g[k], i = g[k + 1], e = (l.p[i * 3] - p[0]) ** 2 + (l.p[i * 3 + 1] - p[1]) ** 2 + (l.p[i * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; best = [l, i]; } } }
+    if (!filled) { filled = true; for (const l of worn) { const b = lead(l); for (let i = 0; i < l.n; i++) { if (ARM.test(b[i])) continue; const k = cube(floor(l.up[i * 3] / cell), floor(l.up[i * 3 + 1] / cell), floor(l.up[i * 3 + 2] / cell)); grid.has(k) ? grid.get(k).push(l, i) : grid.set(k, [l, i]); } } }
+    const c = p.map(x => floor(x / cell)); let best = null, d = 1e9; for (let r = 0; r < 6 && !(best && r > 1); r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { if (max(abs(x), abs(y), abs(z)) !== r) continue; const g = grid.get(cube(c[0] + x, c[1] + y, c[2] + z)); if (g) for (let k = 0; k < g.length; k += 2) { const l = g[k], i = g[k + 1], e = (l.up[i * 3] - p[0]) ** 2 + (l.up[i * 3 + 1] - p[1]) ** 2 + (l.up[i * 3 + 2] - p[2]) ** 2; if (e < d) { d = e; best = [l, i]; } } }
     return best;
   };
   const spot = n => { const m = marks[n], b = J[m.bone]; return plus(b.p, turn(b.q, m.p)); }, H = J.Head.p, k = marks.size, h = spot('crown')[1] - H[1];
@@ -107,8 +109,8 @@ function study({ names, J, marks, layers }) {
     const N = max(24, Math.round(all / .024)), out = []; let i = 0, run = 0; for (let k2 = 0; k2 < N; k2++) { const t = all * k2 / N; while (run + long[i] < t) run += long[i++]; const q = (t - run) / long[i], p = ring[i], z = ring[(i + 1) % ring.length], x = mix(p[0], z[0], q), y = mix(p[1], z[1], q); out.push(plus(plus(o, a, x), b, y)); }
     return { pts: out, n, a, b, c: o };
   }
-  // height of the clothes in front (or at the back) of a spot of the chest
-  const front = (x, y, s = 1, r = .022) => { let z = -9; for (const p of torso()) if (abs(p[0] - x) < r && abs(p[1] - y) < r && p[2] * s > z) z = p[2] * s; return z > -9 ? z * s : s * .11 * k; };
+  // height of the clothes in front (or at the back) of a spot of the chest; at 'p' as they lie on a lap
+  const front = (x, y, s = 1, r = .022, at = 'up') => { let z = -9; for (const p of torso(at)) if (abs(p[0] - x) < r && abs(p[1] - y) < r && p[2] * s > z) z = p[2] * s; return z > -9 ? z * s : s * .11 * k; };
   return { names, J, marks, layers, worn, lead, nearest, spot, H, h, k, head, hull, front };
 }
 
@@ -219,22 +221,54 @@ const WORN = {
     for (let i = 0; i <= 24; i++) { const a = PI * i / 24; path.push([cos(a) * max(X, R * .82) * (1 - .0 * sin(a)), ears.L[1] + .012 + (C[1] + R - ears.L[1] - .012) * sin(a) ** .85, C[2] + zz]); }
     B.on('Head').ink(c, [.35, 0, 0]).tube(path, .0055, 8, { flat: 1.8 }); for (const x of 'LR') { const e = ears[x], k = x === 'L' ? 1 : -1, q = basis([0, 0, 1], [k, 0, 0], [0, k, 0]); B.at(plus(e, [-k * .004, 0, .001]), q).ink('#1b1c1f', [.7, 0, 3]).lathe([[.016, 0], [.033, .001], [.037, .008], [.034, .016]], 22).ink(c, [.35, 0, 0]).lathe([[.031, .014], [.033, .016], [.033, .026], [.028, .031], [0, .032]], 22).at(); }
   },
+  // A knitted scarf wound twice round the neck. It is one cloth: it starts close to the throat, rolls over and comes to lie on the
+  // collar and the shoulders, and the turns show as folds that climb slowly round it. The ends hang down in front.
   scarf(B, s, c) {
-    const y0 = s.J.Neck.p[1], C = [0, y0, s.J.Neck.p[2]], N = 40, rad = []; for (let i = 0; i < N; i++) rad.push([]); for (const l of s.worn) for (let i = 0; i < l.n; i++) { const x = l.p[i * 3], y = l.p[i * 3 + 1] - y0, z = l.p[i * 3 + 2] - C[2]; if (y < -.045 * s.k || y > .075 * s.k) continue; const r = hypot(x, z); if (r < .13 * s.k) rad[floor((Math.atan2(x, z) / TAU + 1) % 1 * N) % N].push([y, r]); }
-    const R = (a, y) => { let m = .055 * s.k; for (let d = -1; d <= 1; d++) for (const [q, r] of rad[(floor((a / TAU + 1) % 1 * N) + d + N) % N]) if (abs(q - y) < .016 && r > m) m = r; return min(m, .105 * s.k); }; B.on('neck').ink(c, KNIT);
-    for (const [y, t, ph] of [[-.012, .021, 0], [.020, .020, 2.1]]) { const base = Array.from({ length: 36 }, (_, i) => R(TAU * i / 36, y * s.k)), sm = base.map((_, i) => { let q = 0; for (let d = -4; d <= 4; d++) q += base[(i + d + 36) % 36]; return q / 9; }); B.sheet(36, 12, (u, w) => { const a = TAU * u, b = TAU * w, r0 = sm[Math.round(u * 36) % 36] + t * s.k * .62, k = 1 + .14 * sin(a * 3 + ph) + .08 * sin(a * 7 + b * 2), q = t * s.k * k, r = r0 + cos(b) * q * .8 + .0016 * sin(b * 14); return { p: [sin(a) * r, y0 + y * s.k + .010 * cos(a + ph) - .016 * s.k * max(0, cos(a)) + sin(b) * q * 1.15, C[2] + cos(a) * r], u: u * .5, w: w * .12 }; }, { round: true, flip: false }); }
-    B.on('follow'); for (const [x, len, dz] of [[.030, .30, .010], [-.012, .24, .022]]) for (const f of [1, 0]) B.sheet(6, 12, (u, w) => { const X = (x + (u - .5) * .075 * mix(.75, 1, w)) * s.k, Y = y0 - .025 * s.k - w * len * s.k, z = envelope(s, X, Y); return { p: [X, Y, z + dz + .004 * sin(u * 9 + w * 3) + (f ? .008 : 0)], u: u * .08, w: w * len }; }, { flip: !!f });
-    for (const [x, len] of [[.030, .30], [-.012, .24]]) for (let i = 0; i < 9; i++) { const X = (x + (i / 8 - .5) * .072) * s.k, Y = y0 - (.025 + len) * s.k, z = envelope(s, X, Y) + (len < .3 ? .026 : .014); B.tube([[X, Y + .003, z], [X + .001, Y - .034, z - .001]], .0021, 4); }
+    const k = s.k, N = 40, [, y0, z0] = s.J.Neck.p, around = Array.from({ length: N }, () => []), slot = a => (floor((a / TAU + 1) % 1 * N) + N) % N;
+    for (const l of s.worn) for (let i = 0; i < l.n; i++) { const x = l.up[i * 3], y = (l.up[i * 3 + 1] - y0) / k, z = l.up[i * 3 + 2] - z0, r = hypot(x, z) / k; if (y > -.10 && y < .08 && r < .17) around[slot(Math.atan2(x, z))].push([y, r, l.name === 'skin']); }
+    const table = f => { const raw = around.map((_, i) => f([-1, 0, 1].flatMap(d => around[(i + d + N) % N]))), even = raw.map((_, i) => { let t = 0; for (let d = -3; d <= 3; d++) t += raw[(i + d + N) % N] * (4 - abs(d)); return t / 16; }); return a => { const q = ((a / TAU + 1) % 1) * N - .5, i = floor(q); return mix(even[(i + N) % N], even[(i + 1) % N], q - i); }; };
+    const wide = (list, y, skin) => list.reduce((m, [h, r, bare]) => (abs(h - y) < .014 && r < .10 && (bare || !skin) ? max(m, r) : m), .050);
+    const throat = table(l => wide(l, .040, true)), collar = table(l => min(wide(l, .012), wide(l, .040, true) + .020)), rest = table(l => clamp(l.reduce((m, [h, r]) => (abs(r - .100) < .012 && h < .015 ? max(m, h) : m), -.10), -.060, .004) - .012); // where it lies on the shoulders
+    const roll = [[.001, .26], [.004, .06], [.012, -.01], [.021, .10], [.027, .30], [.031, .52], [.035, .74], [.034, .92], [.018, 1.02]], cut = w => { const q = w * (roll.length - 1), i = min(roll.length - 2, floor(q)); return [0, 1].map(n => mix(roll[i][n], roll[i + 1][n], q - i)); };
+    B.on('neck').ink(c, KNIT).sheet(44, 18, (u, w) => {
+      const a = TAU * u, front = max(0, cos(a)), [out, down] = cut(w), high = .056 - .014 * front + .004 * sin(a * 2 + 1), low = mix(rest(a), -.062, front ** 2), seen = smooth(.12, .3, w) * smooth(1, .9, w);
+      const turnOf = w * 2.6 + u + .10 * sin(a * 2 + .6), fold = abs(sin(PI * turnOf)) ** .7, r = mix(throat(a), collar(a), smooth(0, .7, down)) + out + seen * (.013 * fold - .005 + .002 * sin(a * 5 + w * 6)) + .008 * front ** 3 * down;
+      return { p: [sin(a) * r * k, y0 + mix(high, low, down) * k, z0 + cos(a) * r * k], u: u * .5, w: w * .16 };
+    }, { round: true });
+    B.on('follow'); for (const [x, lean, len, off] of [[.026, .012, .30, .010], [-.014, -.016, .23, .020]]) {
+      const top = y0 - .046 * k, at = (u, w) => { const X = (x + lean * w + (u - .5) * mix(.052, .086, smooth(0, .5, w))) * k, Y = top - w * len * k; return [X, Y, envelope(s, X, Y) + off + .005 * sin(u * TAU * 1.5 + x * 90) * mix(1, .35, w) - .026 * smooth(.14, 0, w)]; }; // comes out from under the turns, gathered at the neck, flat at the end
+      for (const f of [1, 0]) B.sheet(8, 10, (u, w) => ({ p: plus(at(u, w), [0, 0, f ? .007 : 0]), u: u * .08, w: w * len }), { flip: !!f });
+      for (let i = 0; i < 9; i++) { const [X, Y, Z] = at(.03 + i / 8 * .94, 1); B.tube([[X, Y + .003, Z + .003], [X + .001, Y - .034, Z + .002]], .0021, 4); }
+    }
   },
   backpack(B, s, c, lens, options = {}) {
-    const y1 = s.J['UpperArm.L'].p[1] + .035 * s.k, w = .29 * s.k, h = .40 * s.k, d = .13 * s.k, top = y1, mid = top - h / 2; let z = 0; for (const y of [.2, .5, .8]) z = min(z, s.front(0, top - h * y, -1, .06)); const o = [0, mid, z - d / 2 - .004], col = lin(c); B.on('Chest');
+    const y1 = s.J['UpperArm.L'].p[1] + .035 * s.k, w = .29 * s.k, h = .40 * s.k, d = .13 * s.k, top = y1, mid = top - h / 2; let z = 0; for (const [y, soft] of [[.2, 0], [.5, 0], [.8, .025 * s.k]]) z = min(z, s.front(0, top - h * y, -1, .06) + soft); // the foot of the pack presses the flare of a coat in
+    const o = [0, mid, z - d / 2 - .004], col = lin(c); B.on('Chest');
     B.ink(col, WOVEN).box(o, [w, h, d], .038 * s.k, q => [q[0] * (1 - .10 * smooth(.2, .5, q[1] / h)), q[1], q[2] * (1 - .28 * smooth(-.1, .5, q[1] / h)) + .10 * d * smooth(-.1, .5, q[1] / h)]);
     B.ink(lerp(col, [0, 0, 0], .16), WOVEN).box(plus(o, [0, -h * .20, -d * .46]), [w * .82, h * .44, d * .34], .022 * s.k); B.ink('#8d9094', METAL).tube(Array.from({ length: 9 }, (_, i) => plus(o, [mix(-.36, .36, i / 8) * w, h * .035, -d * .625])), .0014, 5);
     B.ink(lerp(col, [0, 0, 0], .3), WOVEN).tube([plus(o, [-.025, h * .5 - .004, d * .30]), plus(o, [-.018, h * .5 + .025, d * .32]), plus(o, [.018, h * .5 + .025, d * .32]), plus(o, [.025, h * .5 - .004, d * .30])], .005, 6, { flat: .5 }); straps(B.on('follow'), s, lerp(col, [0, 0, 0], .25), top - h * .80, (options.narrow ? .032 : .046) * s.k, z, options.narrow);
   },
+  // The bag lies on the front of the thigh and goes with it, so somebody who sits down has it on the lap and not under the seat.
+  // A wide coat holds it away from the leg; the hips then hold it a little too, or it would float over the lap by as much.
+  // The strap runs from the inner corner over the shoulder and down the back round the hip to the outer one. It goes with the
+  // upper body ('trunk'), as the front of an open coat goes with the legs; its last hand's breadth changes over to the bag.
   crossbody(B, s, c, L, o = {}) {
-    const k = o.side === 'R' ? 1 : -1, a = plus(s.J[`Shoulder.${k > 0 ? 'L' : 'R'}`].p, [k * .055 * s.k, 0, 0]), hip = [-k * abs(s.J['UpperLeg.L'].p[0]) * 1.6, s.J.Hips.p[1] - .010 * s.k, s.J.Hips.p[2] + .02], mid = lerp(a, hip, .5), along = unit(sub(a, hip)), n = unit(cross(along, [0, 0, 1])), ring = s.hull(mid, n, [0, 1, 0], { wide: .022, keep: p => dot(sub(p, hip), along) > -.02 });
-    B.on('follow').ink(lerp(lin(c), [0, 0, 0], .2), LEATHER); band(B, ring, .022 * s.k, .0026); const side = ring.pts.reduce((m, p) => (dot(sub(p, hip), along) < dot(sub(m, hip), along) || p[0] * -k > m[0] * -k && p[1] < hip[1] + .06 ? p : m)), at = plus(side, [-k * .020 * s.k, -.055 * s.k, .060 * s.k]); B.on('Hips').at(at, facing([0, 1, 0], [-k * .78, 0, .62])); boxBag(B, [0, 0, 0], [.21 * s.k, .15 * s.k, .062 * s.k], c, { flap: .55 }); B.at();
+    const k = o.side === 'R' ? 1 : -1, m = s.k, leg = `UpperLeg.${k > 0 ? 'R' : 'L'}`, a = plus(s.J[`Shoulder.${k > 0 ? 'L' : 'R'}`].p, [k * .055 * m, 0, 0]), hip = [-k * abs(s.J['UpperLeg.L'].p[0]) * 1.6, s.J.Hips.p[1] - .010 * m, s.J.Hips.p[2] + .02];
+    const none = s.front(9, 9), cloth = (x, y, r0 = .022) => { for (const r of [r0, .050, .080]) { const z = s.front(x, y, 1, r, 'p'); if (z !== none) return z; } return s.J[leg].p[2] + .08 * m; };
+    const [w, h, d] = [.21 * m, .15 * m, .062 * m], x = -k * .115 * m, y = s.J[leg].p[1] - .155 * m, z = cloth(x, y), fall = (dx, dy) => (cloth(x + dx, y + dy, .035) - cloth(x - dx, y - dy, .035)) / 2 / hypot(dx, dy); // how the cloth there slopes
+    const n = unit([-k * clamp(-fall(-k * .06 * m, 0), .15, .6), clamp(-fall(0, .05 * m), -.35, .35), 1]), at = plus([x, y, z], n, d * .5 + .010 * m), q = facing([0, 1, 0], n), loop = f => plus(at, turn(q, [f * w * .42, h * .47, 0]));
+    const flare = max(0, z - s.J[leg].p[2] - .10 * m) / m, held = min(.45, flare / (flare + .26)), tie = { [leg]: 1 - held, Hips: held }, W = .022 * m, low = hip[1] + .05 * m;
+    B.on('trunk').ink(lerp(lin(c), [0, 0, 0], .2), LEATHER);
+    for (const [ahead, end] of [[true, loop(k)], [false, loop(-k)]]) {
+      const foot = ahead ? end : hip, along = unit(sub(a, foot)), ring = s.hull(lerp(a, foot, .5), unit(cross(along, [0, 0, 1])), [0, 1, 0], { wide: .022, keep: p => dot(sub(p, foot), along) > -.02 }), P = ring.pts, N = P.length;
+      let i = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0); const top = i, step = (P[(i + 1) % N][2] > P[i][2]) === ahead ? 1 : -1; while (P[(i + step + N) % N][1] > low && (i - top) * step < N) i += step; // from the shoulder down to the hip
+      band(B, ring, W, .0026, { from: min(i, top) / N, to: max(i, top) / N });
+      const last = plus(P[(i + N) % N], unit(sub(P[(i - step + N) % N], P[(i + N) % N])), W * .4), out0 = unit([last[0], 0, last[2] - hip[2]]), out1 = ahead ? n : unit([-k, 0, .3]), start = plus(last, out0, .008), rows = 6, line = t => lerp(start, end, t);
+      let bulge = ahead ? 0 : .03 * m; if (ahead) for (const t of [.3, .5, .7]) { const p = line(t); bulge = max(bulge, min(.05 * m, cloth(p[0], p[1]) + .008 - p[2])); }
+      const way = Array.from({ length: rows + 1 }, (_, j) => { const t = j / rows, out = unit(lerp(out0, out1, t)); return [plus(line(t), out, bulge * sin(PI * t)), out]; });
+      B.sheet(4, rows, (u, v, g, j) => { const [p, out] = way[j], across = unit(cross(unit(sub(way[min(rows, j + 1)][0], way[max(0, j - 1)][0])), out)); B.on({ tie, k: smooth(.1, .9, j / rows) }); return { p: plus(plus(p, across, (g % 4 < 2 ? -.5 : .5) * W), out, g % 4 === 1 || g % 4 === 2 ? .003 : -.002), u: v * .15, w: u * W }; }, { round: true }); B.on('trunk');
+    }
+    B.on({ tie, k: 1 }).at(at, q); boxBag(B, [0, 0, 0], [w, h, d], c, { flap: .55 }); B.at().on('follow');
   },
   belt(B, s, c) { const y = s.J.Hips.p[1] + .055 * s.k, ring = s.hull([0, y, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .026 }); B.on('follow').ink(c, LEATHER); band(B, ring, .036 * s.k, .003); const p = ring.pts.reduce((m, q) => (q[2] - abs(q[0]) > m[2] - abs(m[0]) ? q : m)); B.on('follow').ink('#b9bbbd', METAL).box([0, y, p[2] + .007], [.046, .036, .004], .003); },
   'duty-belt'(B, s, c) { WORN.belt(B, s, c); for (const [x, h] of [[.13, .12], [-.13, .10], [-.09, .07]]) B.on('follow').ink('#17181b', LEATHER).box([x * s.k * 1.05, s.J.Hips.p[1] + .02, s.front(x * s.k * .8, s.J.Hips.p[1] + .05) + .006], [.045, h, .032], .008); },
@@ -323,11 +357,11 @@ function carrier(B, s, ring, w, x, low, ends) {
 }
 function straps(B, s, c, low, w, back, narrow = false) {
   for (const x of [1, -1]) {
-    // Keep a narrow strap on the shoulder instead of picking up the
-    // raised edge of a shirt collar. Let the waist strap overlap it.
-    const side = (narrow ? .108 : .094) * s.k;
+    // Keep the strap on the shoulder instead of picking up the raised
+    // edge of a collar. Let the waist strap overlap a narrow one.
+    const side = (narrow ? .108 : .114) * s.k;
     const ring = s.hull([x * side, s.J.Chest.p[1] + .08 * s.k, s.J.Chest.p[2]], [1, 0, x * .10], [0, 1, 0],
-      { wide: narrow ? .021 * s.k : .032, keep: p => p[1] > low });
+      { wide: (narrow ? .021 : .024) * s.k, keep: p => p[1] > low });
     const ends = p => p[1] > low + (narrow ? .004 : .012) && (p[2] > back + .05 || p[1] > low + .20);
     if (!narrow) { carrier(B.ink(c, WOVEN), s, ring, w, x, low, ends); continue; }
     keepArc(B.ink(c, WOVEN), ring, w, ends);
@@ -340,7 +374,7 @@ function straps(B, s, c, low, w, back, narrow = false) {
 }
 function panel(B, s, c, { top, waist, bottom, chest, hip, loose = 1 }) { // the front of an apron, laid round the body; below the hips it goes with the trousers or skirt under it
   const crotch = s.J['UpperLeg.L'].p[1] - .02; B.ink(c, WOVEN);
-  for (const f of [1, 0]) B.sheet(16, 24, (u, w) => { const y = mix(top, bottom, w), half = (y > waist ? mix(hip * .80, chest, smooth(waist, top, y) ** .6) : mix(hip * .80, hip, smooth(waist, waist - .03, y))) * s.k, d = (u - .5) * 2 * half, q = wrap(s, max(y, crotch - .02), d), low = smooth(waist, bottom, y), hang = .006 + (.010 + .006 * sin(u * 15 + 1)) * low * loose; const p = plus(q.p, q.n, hang + (f ? .003 : 0)); return { p: [p[0], y, p[2]], u: d, w: y }; }, { flip: !f }); B.on('follow');
+  for (const f of [1, 0]) B.sheet(16, 24, (u, w) => { const y = mix(top, bottom, w), half = (y > waist ? mix(hip * .80, chest, smooth(waist, top, y) ** .6) : mix(hip * .80, hip, smooth(waist, waist - .03, y))) * s.k, d = (u - .5) * 2 * half, q = wrap(s, max(y, crotch - .02), d), low = smooth(waist, bottom, y), hang = .006 + (.010 + .006 * sin(u * 15 + 1)) * low * loose; const p = plus(q.p, q.n, hang + (f ? .003 : 0)); B.on(y < waist ? 'lap' : 'follow'); return { p: [p[0], y, p[2]], u: d, w: y }; }, { flip: !f }); B.on('follow');
 }
 // a sleeveless vest with reflective bands: the garment below, a little larger, cut by distance to the armholes, neck and hem
 function overlay(B, s, c) {
@@ -532,13 +566,22 @@ export function fit(source, list) {
   for (const x of list) { B.at().on('follow').ink('#808080', PLASTIC); WORN[x.name](B, s, x.colour || '#30343a', lens, x, F); }
   const whole = l => l.whole ||= l.w[0] + l.w[1] + l.w[2] + l.w[3] > 4 ? 1 : 255;
   const tied = b => {
-    if (!b.idx.length) return null; const n = b.rig.length, j = new Uint16Array(n * 4), w = new Uint8Array(n * 4), a = packed(b, r => (r === 'follow' || r === 'neck' ? .034 : r.l ? .026 : 0));
+    if (!b.idx.length) return null; const n = b.rig.length, j = new Uint16Array(n * 4), w = new Uint8Array(n * 4), a = packed(b, r => (r === 'follow' || r === 'trunk' || r === 'lap' || r === 'neck' || r.k < 1 ? .034 : r.l ? .026 : 0));
     for (let i = 0; i < n; i++) {
       const r = b.rig[i], p = [b.v[i * 3], b.v[i * 3 + 1], b.v[i * 3 + 2]], o = i * 4;
       if (typeof r === 'string' && at[r] != null) { j[o] = at[r]; w[o] = 255; continue; }
       if (r === 'neck') { const k = smooth(-.01, .05, p[1] - s.J.Neck.p[1]); j[o] = at.Chest; j[o + 1] = at.Neck; w[o + 1] = Math.round(k * 200); w[o] = 255 - w[o + 1]; continue; }
       const q = r.l ? [r.l, r.i] : s.nearest(p); if (!q) { j[o] = at.Chest; w[o] = 255; continue; }
       const [l, k] = q; let left = 255, top = 0; for (let c = 0; c < 4; c++) { j[o + c] = l.j[k * 4 + c]; w[o + c] = Math.round(l.w[k * 4 + c] * whole(l)); left -= w[o + c]; if (w[o + c] > w[o + top]) top = c; } w[o + top] += left;
+      if (r === 'lap' && ![0, 1, 2, 3].some(c => w[o + c] && /Skirt/.test(s.names[j[o + c]]))) { // over trousers: a flat cloth that bends at the hips, not two legs of it
+        const hip = s.J['UpperLeg.L'].p, leg = smooth(hip[1] + .06 * s.k, hip[1] - .10 * s.k, p[1]), left = smooth(-.10, .10, p[0] * Math.sign(hip[0])); w[o + 3] = 0;
+        for (const [c, name, k] of [[0, 'Hips', 1 - leg], [1, 'UpperLeg.L', leg * left], [2, 'UpperLeg.R', 0]]) { j[o + c] = at[name]; w[o + c] = c < 2 ? Math.round(k * 255) : 255 - w[o] - w[o + 1]; }
+      }
+      if (r === 'trunk' || r.tie) for (let c = 0; c < 4; c++) if (/Leg|Foot|Toe|Skirt/.test(s.names[j[o + c]])) j[o + c] = at.Hips;
+      if (r.tie) { // partly the clothes there (1 - k), partly joints of its own: the four that count most
+        const all = {}; for (let c = 0; c < 4; c++) all[j[o + c]] = (all[j[o + c]] || 0) + w[o + c] / 255 * (1 - r.k); for (const b in r.tie) all[at[b]] = (all[at[b]] || 0) + r.tie[b] * r.k;
+        const four = Object.entries(all).sort((x, y) => y[1] - x[1]).slice(0, 4), sum = four.reduce((t, x) => t + x[1], 0); let rest = 255; for (let c = 3; c >= 0; c--) { j[o + c] = four[c]?.[0] ?? 0; rest -= w[o + c] = c ? Math.round((four[c]?.[1] || 0) / sum * 255) : rest; }
+      }
     }
     a.attributes.skinIndex = [j, 4]; a.attributes.skinWeight = [w, 4, true]; return a;
   };

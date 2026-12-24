@@ -314,6 +314,10 @@ function nearLobbyEdge(x, z, pts) {
   return false;
 }
 
+// A curtain wall of six storeys or more without a painted shop front (the worker gives windowed walls a row count, fl).
+// ctx.plain(building) is false where a modelled building stands, whose boards are measured on the model. Without it the rule is off.
+const glassRule = plain => f => plain && !f[12] && !f[11].fittedRoof && f[19] === undefined && f[11].fl === false && !f[11].glassLobby && f[5] - f[2] > 20 && plain(f[11]);
+
 // Search a 4 m cell once, preserving the input order for equal-distance faces.
 function* nearbyBuildings(real, grid) {
   const nearB = new Set(), seen = new Set();
@@ -499,11 +503,18 @@ export function* planSignsGen(shops, ctx) {
     const k = Mmax(Math.ceil((f[3] + h * .5 + .05 - g) / step), Mrd((f[3] + 2.35 + h * .5 - g) / step)) + fl - 2;
     return k < rows ? g + k * step + h * .5 : 0;
   };
+  const officeGlass = glassRule(ctx.plain);
   const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact) => {
+    // Nobody hangs a shop board on the glass of an office tower. A tenant inside has its name low on the lobby front (estimate).
+    const office = !storeys && officeGlass(f);
+    if (office) {
+      if (fl > 1) return 0;
+      hwR = Mmin(hwR, 1.3); h = .42; pad = Mmax(pad, 1.2);
+    }
     const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad);
     // Photographed upper signs straddle a floor line below the 90 cm coping.
     // A compact tenant panel stays on the shop fascia above the first row.
-    const yT = fl < 2 ? f[4] : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
+    const yT = fl < 2 ? (office ? f[2] + 2.75 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
     const yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
     if ((compact && yB < f[2] + 2.6) || hw < .95 || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
     // 후보: 원하는 자리 t0와 기존 간판 양옆. t0에 가까운 순으로 보되 정렬,배열 할당 없이 (프레임마다 GC 줄임)
@@ -521,14 +532,15 @@ export function* planSignsGen(shops, ctx) {
       TRY[bi] = 1;
       const s0 = t - hw, s1 = t + hw;
       if (t < lo - 1e-4 || t > hi + 1e-4) continue;
-      let ok = 1;
+      let ok = 1, up = 0;
       for (let k = 0; k < occ.length && ok; k++) if (s0 < occ[k][1] + MIN_GAP && s1 > occ[k][0] - MIN_GAP) ok = 0;
       for (let k = 0; k < 3 && ok; k++) {
         const s = k ? (k === 1 ? t : s1) : s0, x = f[0] + f[8] * s, z = f[1] + f[9] * s;
         if (H && f[11].glassLobby && yB < H(x, z) + 1.8) ok = 0;
+        if (H && office) up = Mmax(up, H(x, z) + 2.33 - yB); // over the heads of people on a slope
         if (!pip(x - f[6] * .18, z - f[7] * .18, f[11].pts) || hitB(x + f[6] * .25, z + f[7] * .25, f[11], yB)) ok = 0;
       }
-      if (ok) return occ.push([s0, s1]), [f, t, hw, h, yB, yT, fl];
+      if (ok) return occ.push([s0, s1]), [f, t, hw, h, yB + up, yT + up, fl];
     }
   };
 
@@ -646,7 +658,7 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open);
-  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed);
+  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass);
 }
 
 function bladeBottom(f, y, h) {
@@ -656,7 +668,7 @@ function bladeBottom(f, y, h) {
   return y < top && y + h > bottom ? top : y;
 }
 
-function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
+function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
@@ -682,6 +694,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
     if (!(i & 63)) yield;
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
+    if (officeGlass(f)) { e0--; continue; } // its share does not go to other walls
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
@@ -875,11 +888,12 @@ function face(B, nx, ny, nz, u, col, em, y0, y1, x0, z0, x1, z1, x2 = x1, z2 = z
     B.pos[p] = k === 0 ? x0 : k === 1 ? x1 : k === 2 ? x2 : x3;
     B.pos[p + 1] = k < 2 ? y0 : y1;
     B.pos[p + 2] = k === 0 ? z0 : k === 1 ? z1 : k === 2 ? z2 : z3;
-    B.norm[p] = nx; B.norm[p + 1] = ny; B.norm[p + 2] = nz;
+    const n = (v + k) * 4;
+    B.norm[n] = Math.round(nx * 127); B.norm[n + 1] = Math.round(ny * 127); B.norm[n + 2] = Math.round(nz * 127);
     B.col[p] = col[0]; B.col[p + 1] = col[1]; B.col[p + 2] = col[2];
     B.em[v + k] = em;
-    B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0];
-    B.uv[t + 1] = u[u.length === 4 && k < 2 ? 3 : 1];
+    B.uv[t] = u[u.length === 4 && (k === 1 || k === 2) ? 2 : 0] * 65535 + .5;
+    B.uv[t + 1] = u[u.length === 4 && k < 2 ? 3 : 1] * 65535 + .5;
   }
   I[o] = v; I[o + 1] = v + 1; I[o + 2] = v + 2; I[o + 3] = v; I[o + 4] = v + 2; I[o + 5] = v + 3;
   B.v += 4; B.i += 6;
@@ -1066,7 +1080,8 @@ export function bakeGlyphSign(B, it, atlas) {
 function makeBuf(nv, ni) {
   const B = {
     v: 0, i: 0,
-    pos: new Float32Array(nv * 3), norm: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), col: new Float32Array(nv * 3), em: new Float32Array(nv),
+    // Directions fit a byte and places in the atlas (0 to 1) 16 bits: 12 bytes less a corner on the graphics card
+    pos: new Float32Array(nv * 3), norm: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), col: new Float32Array(nv * 3), em: new Float32Array(nv),
     idx: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni),
   };
   return B;
@@ -1095,8 +1110,8 @@ function finishGeo(B, sphere) {
   const geo = new THREE.BufferGeometry();
   const sub = (a, n) => a.length === n ? a : a.subarray(0, n);
   geo.setAttribute('position', new THREE.BufferAttribute(sub(B.pos, B.v * 3), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 3), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2));
+  geo.setAttribute('normal', new THREE.BufferAttribute(sub(B.norm, B.v * 4), 4, true));
+  geo.setAttribute('uv', new THREE.BufferAttribute(sub(B.uv, B.v * 2), 2, true));
   geo.setAttribute('color', new THREE.BufferAttribute(sub(B.col, B.v * 3), 3));
   geo.setAttribute('aSgEm', new THREE.BufferAttribute(sub(B.em, B.v), 1));
   geo.setIndex(new THREE.BufferAttribute(sub(B.idx, B.i), 1));

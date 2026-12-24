@@ -9,7 +9,7 @@ import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frame
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
 import { finishCar, fleetTurn, carWet, carSnow } from '../fleet/exterior.js';
-import { parkedGeometry, packTraffic, loadTrafficPack as _loadTrafficPack } from '../fleet/models.js';
+import { parkedGeometry, packTraffic, nearFiles, readPack, loadTrafficPack as _loadTrafficPack } from '../fleet/models.js';
 export { setFleetSpecs } from '../fleet/specs.js';
 import { setTrafficMeta, getTrafficMeta, patchShader, colorPart, dressRoad, postFoot } from '../props/streetlights.js';
 import { key as cellKey } from '../props/streetlight-placement.js';
@@ -101,6 +101,38 @@ function boxParts(specs) {
 
 const buildTrafficPoleGeometry = () => boxParts(getTrafficMeta().trafficPoleSpecs || [[0.22, 5.7, 0.22, 0, 2.85, 0, 0x2b313a]]);
 
+// Two roads that join without lights: whoever already has its body in the other's lane goes, and the other lets it in. Right of way by
+// time alone led through a car that was still nosing in (Yeongdeungpo rotary, 3 m deep). With both bodies in, the car with the freer lane
+// goes, so never both and never neither. 1: ag goes, -1: o goes, 0: neither body is in the way yet.
+export function joinTurn(ag, o) {
+  const e = ag.edge, f = o.edge, m = ag.motion, q = o.motion;
+  if (!e || !f || e === f || !(e.el < 0) || f.v !== e.v || !ag.nx || ag.nx !== o.nx || e.ring || f.ring) return 0;
+  const cr = Math.abs(m[7] * q[8] - m[8] * q[7]), dot = Math.abs(m[7] * q[7] + m[8] * q[8]);
+  if (cr <= .3) return 0;
+  const dx = q[4] - m[4], dz = q[6] - m[6];
+  // how far the other body reaches into this lane, 25 cm margin
+  const mine = (ag.wid + dot * o.wid + cr * o.len) * .5 + .25 - Math.abs(dx * m[8] - dz * m[7]);
+  const his = (o.wid + dot * ag.wid + cr * ag.len) * .5 + .25 - Math.abs(dx * q[8] - dz * q[7]);
+  if (mine <= 0 && his <= 0) return 0;
+  return Math.abs(mine - his) > 1e-6 ? mine < his ? 1 : -1 : ag.order < o.order ? 1 : -1;
+}
+// Seconds a ring of waiting cars stands before one of them goes (estimate).
+const RING_WAIT = 3;
+// After 15 s in a ring a car makes do with 3 cm less room every second, 1.5 m at most, at walking pace (estimates).
+const SQUEEZE_AFTER = 15, SQUEEZE_RATE = .03, SQUEEZE_MAX = 1.5, RING_CREEP = 1.4;
+export const ringSqueeze = (ag, o, now) => ag.goT > now - 1 && ag.goQ === o ? ag.goS : Math.min(SQUEEZE_MAX, Math.max(0, (ag.blockT - SQUEEZE_AFTER) * SQUEEZE_RATE));
+// Does the chain of standing cars that starts at `o` end at `ag` again? Only one car of such a ring goes at a time: the one that can
+// use the turn notes it in goT, and keeps it past the car it gave way to (goQ) while that one stands.
+export function waitRing(ag, o, now) {
+  const mine = ag.goT > now - 1;
+  if (mine && ag.goQ === o) return true;
+  if (!mine && !(ag.blockT > RING_WAIT)) return false;
+  for (let q = o, i = 0; i < 12; i++) {
+    if (!q?.active || !(q.motion?.[1] < .3) || q.goT > now - 1) return false;
+    if ((q = q._who === 0 ? q._wr : q._who < 0 && q.gw) === ag) return true;
+  }
+  return false;
+}
 // 겹친 두 차 중 ag가 상대를 무시하고 가도 되는가. 상대가 ag 뒤 간선에 있으면 간다. 같은 간선이면 칸,순번으로 한 대만.
 // 상대가 ag 다음 간선에 있으면 선다. 둘 다 같은 노드에서 갈라지면 더 나간 차, 같은 노드로 모이면 끝에 가까운 차가 간다(둘 다 서는 교착 방지).
 export function overlapGo(ag, o, oe = o.edge) {
@@ -399,7 +431,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         serviceRoll: isBus ? (i * .6180339887 + .29) % 1 : (i * .618 + .41) % 1,
         kind: k, model, slot: i, order: agents.length, im, isBus, bi: isBus ? busOrd - 1 : -1, lineNo: r?.no || '', lineName: r?.name || '', headwayMin: r?.headwayMin || 0, l0: r || null, edge: null,
         maxSpeed: NaN, active: false, off: i >= cap, c0: i >= cap && i < cnt, xtra: i >= base0 && i < cnt ? ((i - base0) * .7548776662 + k.length * .1) % 1 + 1e-6 : 0, police: k === 'police' || k === 'swat', hw, fz: fx?.z || 0, emg: k === 'ambulance' || k === 'firetruck', len: NaN, wid: NaN,
-        lane: 0, otT: 0, otL: 0, otE: null, shut: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, bq: 0, bs: 0, pv: NaN, py: NaN, blockT: 0, blockRecycle: 0, honkCd: 0, ease: 999, shy: 0, lamp: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, rtH: null, turn: 0, pt: 0, cv: null, jq: null, brk: false,
+        lane: 0, otT: 0, otL: 0, otE: null, shut: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, bq: 0, bs: 0, pv: NaN, py: NaN, blockT: 0, goT: -9, goS: 0, yT: -9, yS: 0, blockRecycle: 0, honkCd: 0, ease: 999, shy: 0, lamp: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, rtH: null, turn: 0, pt: 0, cv: null, jq: null, brk: false,
         rsv: i >= cnt ? 1 : 0, ci: -1, cuT: 0, uT: 0, rb: 0, // 수배: 예비 순찰차, 추격 차례, 다시 합류할 수 있는 시각, 차단선에 서 있을 시각
         jrT: 0, jrF: 0, // [BLDG-B] rush hour recycle time and queue start flag (declared here so the agents keep one shape)
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
@@ -422,7 +454,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       //   per-car property reads stay monomorphic; undefined reads exactly like a missing field. Added by assignment because an object literal of 128 or more
       //   properties starts in dictionary mode.
       ag.rankFare = false;
-      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag.n3 = ag.n3e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR =
+      ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag.n3 = ag.n3e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR = ag.goQ = ag.gw =
         ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
         ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = ag.reck = ag.skid = ag.condition = ag.draped = ag.fr = ag.pull = ag.homeEdge = ag.byHome = ag._ps = ag.hz = undefined;
@@ -537,7 +569,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   const _plM = new THREE.Matrix4(), _plT = new THREE.Matrix4().makeTranslation(1.62, 4.66, 0).multiply(new THREE.Matrix4().makeScale(.8, .72, 1)).multiply(new THREE.Matrix4().makeTranslation(-1.62, -5.26, 0));
   // 실제 도로명판: road-names.bin 을 받으면 칸을 동적으로 배정(같은 도로명,번호는 칸 공유), 없으면 기존 64개 간선도로 표로 대체
   // 2km 타일(public/data/road-names/rn_{tx}_{tz}.bin)을 신호등 반경(650m) 안만 받아 씁니다
-  let roadNames = null, rnIdx = null;
+  let roadNames = null, rnIdx = null, rnId = 0;
+  const rnIds = new WeakMap(); // name tile -> its number
   const rnTiles = new Map(), rnCells = new Map(), rnHead = new Array(MAX_SIGN).fill(null);
   const rnAt = (x, z) => rnIdx ? rnTiles.get(`${Mfloor(x / rnIdx.tile)}_${Mfloor(z / rnIdx.tile)}`) || null : null;
   const readyRoadNames = fetch(assetUrl('data/road-names/index.json')).then(r => (r.ok ? r.json() : null)).then(j => {
@@ -772,6 +805,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // Pages can still serve a previous traffic module during an update. 실제 신호, 버스정류장 합치기(fuseSignals, fuseBusStops)도 이 모듈에 있다 (번들 밖)
   psP = trafficExt('parked-spots.js').then(m => { PS = m; pkX = NaN; }, () => { psP = null; });
   let DR = null;
+  let JM = null;
+  const jmP = trafficExt('junctions.js').then(m => { JM = m.createJunctions({ agents, edges, edgeBuckets, eachNear, laneCount, laneOffset, pickLane, sampleEdgeAt, turnOf }); }, () => {});
   const drP = trafficExt('driving.js').then(m => { DR = m.createDriving(agents); }, () => {});
   const rxM = trafficExt('regional.js').then(m => m.fuseBusStops ? m : trafficExt('regional.js?q=1'));
   const readySignals = Promise.all([Promise.all([fetch(assetUrl('data/seoul-signals.bin'))
@@ -788,7 +823,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       rush = m.createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, unseen });
       RX = m;
     }, () => {}),
-    drP, trafficExt('car-free.js').then(m => m.loadCarFree()).then(c => { CF = c; }, () => {})]).then(([v]) => v);
+    drP, jmP, trafficExt('car-free.js').then(m => m.loadCarFree()).then(c => { CF = c; }, () => {})]).then(([v]) => v);
   // 서울 밖(전국 청크): 근경 청크 도로(주소 도로 + OSM 골목)로 같은 규칙의 그래프를 만들어 서울 그래프 뒤에 붙인다. 신호는 간선(c 1, 2)
   // 교차로에 추정(서울 같은 실제 신호 자료 없음), 일방은 OSM 표시(roadSegs o)와 나란한 짝 선 추정. 버스는 서울 노선뿐이라 붙이지 않는다.
   // 900 m 움직이거나 도로가 15 % 넘게 늘면 다시 만들고, 옛 간선은 dead로 남겨 그 위 차는 끝에서 가까운 새 간선으로 넘어간다.
@@ -820,12 +855,17 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // [BLDG-B] work counters for tests/perf-guard-regional.mjs: regional graph rebuilds, regional bus plans, agent (re)spawns
   const perfN = { graph: 0, buses: 0, spawns: 0 };
   const inNorth = (x, z) => !!streamer?.korea?.north?.has(x, z);
+  // 실제 노선 버스 (번들 밖 traffic-ext/bus-service.js): 자료가 있는 곳에서는 추정 노선 대신 시간표대로 다닌다. bsV: 마지막으로 놓은 자료의 판
+  let BS = null, bsV = 0;
+  trafficExt('bus-service.js').then(m => { if (!disposed && manifest?.origin) BS = m.createBusService({ origin: manifest.origin, get: u => fetch(assetUrl(u)).then(r => r.ok ? r.json() : null) }); }, () => {});
+  // 버스가 길 e에서 설 자리. 실제 노선이 서지 않는 정류장은 지나간다
+  const busStop = (ag, e) => BS?.on && !BS.calls(ag, e) ? 0 : e.stopS;
   const regionalBuses = () => {
-    perfN.buses++;
+    perfN.buses++; bsV = BS?.ver;
     const ud = scene?.userData, xs = krN ? ud?.xs : null, t0 = performance.now();
     krV = ud?.xsV | 0;
     if (inNorth(krX, krZ)) {
-      krR = []; krCS = []; krNR = krB = krCo = null;
+      krR = []; krCS = []; krNR = krB = krCo = null; BS?.clear();
       if (ud?.xsE?.length) { ud.xsE = []; ud.xsEV++; }
       taxiColours('');
       return;
@@ -833,13 +873,15 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // [BLDG-B] estimated stops on main roads the stop data leaves bare (regional.js estArterialStops): routes run over them, and
     // public/props/rural-stops.js draws them (scene.userData.xsE, xsEV) as a slim shelter or a stop sign pole
     //   (only those on a planned route: regional.js estRouted)
-    let xe = RX?.estArterialStops && xs ? RX.estArterialStops(graph, E0, xs) : [];
-    const o = RX ? RX.planRegionalBuses(graph, E0, xs && [...xs, ...xe], ridingAgent) : { routes: [], stops: 0, edges: 0 };
+    BS?.load(krX, krZ);
+    const real = krN && BS && RX ? BS.plan(graph, E0, edges.length, krX, krZ, 1500, () => RX.planRegionalBuses(graph, E0, null)) : null;
+    let xe = !real && RX?.estArterialStops && xs ? RX.estArterialStops(graph, E0, xs) : [];
+    const o = real || (RX ? RX.planRegionalBuses(graph, E0, xs && [...xs, ...xe], ridingAgent) : { routes: [], stops: 0, edges: 0 });
     if (xe.length) xe = RX.estRouted(graph, xe);
     if (ud && (xe.length || ud.xsE?.length)) { ud.xsE = xe; ud.xsEV = (ud.xsEV | 0) + 1; }
     krR = o.routes; krB = { ...o, est: xe.length, ms: performance.now() - t0 };
     // [BLDG-A] V36 night lines among the planned routes (traffic-ext/regional.js nightRoutes)
-    krNR = RX?.nightRoutes ? RX.nightRoutes(krR, krX, krZ) : null; nbWas = null;
+    krNR = !real && RX?.nightRoutes ? RX.nightRoutes(krR, krX, krZ) : null; nbWas = null;
     // [BLDG-C] a re-plan makes new route objects in a new order, and buses kept their old index (ag.krt): they read another route's order
     // (the bus ride card lost its next stops for ~15 s) and the relabel below renamed the bus the player rode. Re-pick each regional bus's
     // route on its edge, the route with its shown name first (gpu-a shots-1213-l)
@@ -898,7 +940,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (n ? Mhypot(px - krX, pz - krZ) < 900 && add + krW.size - (n - add) <= krN * 0.15 + 4 : edges.length === E0) return;
     const k0 = krN;
     perfN.graph++;
-    portFld.clear(); // Rebuilt graphs can reuse both node IDs and edge counts.
+    FX?.portFld.clear(); // Rebuilt graphs can reuse both node IDs and edge counts.
     krX = px; krZ = pz; krN = n; krW = new Set(W); plT = 0;
     // A car can finish a retired edge. Drop its queue flag with the signal so rush.note never reads lights[-1].
     for (let i = E0; i < edges.length; i++) Object.assign(edges[i], { dead: 1, u: N0, v: N0, el: -1, jc: 0, ms: null });
@@ -923,7 +965,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // the end of its dead edge, where chooseNextEdge hops to the nearest new edge, and is replaced once out of view.
     for (const a of agents) {
       if (!a.active || !a.edge?.dead) continue;
-      const be = RX.remapRoad(graph, E1, a);
+      const be = RX.remapRoad(graph, E1, a, BS?.on);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
       if (be) {
         // Keep the lane through streaming, clamping to the rebuilt road.
@@ -1294,7 +1336,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     _jamF = ag.jrF; ag.jrF = 0;
     // [BLDG-A] V53 evening parcel rounds near Busan and Daegu homes: most box vans and 1 t trucks start on a residential street (zone 'home')
     const hs = vanEve > 0 && !ag.fz && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.9 * vanEve;
-    const e = at ? at[0] : ag.off ? null : ag.ic ? icStart(ag, px, pz) : (hs && !ag.xo && pickSpawnEdge(px, pz, false, salt, ring, false, 'home')) || pickSpawnEdge(px, pz, ag.isBus, salt, ring, ag.hw, ag.xo ? 'xo' : ag.fz);
+    const bs = !at && ag.isBus && !ag.off && BS?.on ? BS.start(ag, anyView, (x, z) => unseen(x, z, px, pz)) : null, e = at ? at[0] : ag.off || !bs && ag.isBus && BS?.on ? null : bs ? bs.e : ag.ic ? icStart(ag, px, pz) : (hs && !ag.xo && pickSpawnEdge(px, pz, false, salt, ring, false, 'home')) || pickSpawnEdge(px, pz, ag.isBus, salt, ring, ag.hw, ag.xo ? 'xo' : ag.fz);
     if (!e || !tries && noHw(ag, e)) { ag.active = false; ag.edge = null; return writeInstanceMatrix(ag); }
     // A through truck should not start in a two-way alley too narrow for a
     // passing car. Keep home delivery rounds and the rural fallback.
@@ -1302,7 +1344,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (tries && !at && (tries>2 && single || e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e) || tries > 2 && (ag.police || ag.emg) && e.kr && !e.c))
       return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
     const m = ag.motion;
-    if (ag.isBus) { if (e.kr) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
+    if (ag.isBus) { if (bs && !e.kr) BS.paint(ag, _col); if (e.kr && !bs) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
     // [BLDG-A] V51 container truck trip from where it is placed, the way its road points
     if (ag.fz === 'port') { const k = e.pts.length; FX?.portTrip?.(ag, e.mx, e.mz, e.pts[k - 2] - e.pts[0], e.pts[k - 1] - e.pts[1]); }
     // [BLDG-B] a private car respawning in a rental-car zone (regional.js rentalShare) takes a rental body colour, given back when it
@@ -1315,9 +1357,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     _jamSp = 0; ag.jrG = null;
     if (e.kr && !ag.isBus) { ag.nf = ag.rc = ag.n2e = ag.nx = ag.otE = null; ag.sigT = ag.rw = ag.otT = 0; }
     // Start regional service on approach. A new bus has no previous stop to cool down from.
-    if (ag.isBus && e.kr && !at) {
+    if (bs) { m[0] = bs.s; ag.servedStop = e.stopS > 0 && m[0] > e.stopS; }
+    if (ag.isBus && (e.kr || bs) && !at) {
       m[3] = 0;
-      if (e.stopS > 0) {
+      if (e.stopS > 0 && !bs) {
         m[0] = Mmin(m[0], e.stopS - 12);
         m[1] = Mmin(m[1], 6);
       }
@@ -1616,9 +1659,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // A bus took e.rt, the first route planned through the edge, at spawn and whenever it was off its route, so the first routes drew
   // every bus and a later route sharing their streets ran none (Ulsan 시청앞, route 9: no bus in 6 min; tests/korea-bus-shelters.mjs).
   // bus line number and name of its route (V36: N / 심야 on a night line during night service)
-  function busLine(ag, e) { const r = e.kr ? krR[ag.krt] : ag.l0, nl = e.kr && nbOn && krNR?.has(ag.krt) ? RX.nightLine(r) : r; ag.lineNo = nl?.no || ''; ag.lineName = nl?.name || ''; ag.headwayMin = e.kr && !nbOn && RX?.busHeadway ? RX.busHeadway(r?.headwayMin || 0, rushH, RX.weekdayNow?.(), plK**.5) : r?.headwayMin || 0;
+  function busLine(ag, e) { const rb = e.kr || BS?.on, r = rb ? krR[ag.krt] : ag.l0, nl = e.kr && nbOn && krNR?.has(ag.krt) ? RX.nightLine(r) : r; ag.lineNo = nl?.no || ''; ag.lineName = nl?.name || ''; ag.headwayMin = e.kr && !nbOn && !r?.real && RX?.busHeadway ? RX.busHeadway(r?.headwayMin || 0, rushH, RX.weekdayNow?.(), plK**.5) : r?.headwayMin || 0;
     // [BLDG-A] V38 player-facing label (regional: no estimate words; Seoul: none, so the shown label is lineNo / lineName, which street-traffic may renumber)
-    const sh = e.kr && RX?.routeShow ? (nl !== r ? RX.nightShow(r) : RX.routeShow(r)) : null; ag.showNo = sh?.no; ag.showName = sh?.name;
+    const sh = rb && RX?.routeShow ? (nl !== r ? RX.nightShow(r) : RX.routeShow(r)) : null; ag.showNo = sh?.no; ag.showName = sh?.name;
   }
   const shNo = ag => ag.showNo ?? ag.lineNo, shName = ag => ag.showName ?? ag.lineName, bT = (k, ag) => T[shNo(ag) ? k : k + 'E'] || T[k]; /* 번호 없는(노선 추정) 버스의 알림 */
   // route on edge e with the bus's shown number and name (after a re-plan the same line is a new object at another index), else null
@@ -1632,10 +1675,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // A stop-only re-plan can retain the boarded sequence. After a graph rebuild the old
   // edge objects are retired, so resolve the route only after moving to the new road.
   function rebindBus(a) {
-    const k = krSame(a.edge, a);
-    a.krt = k ?? krPick(a.edge, a);
+    const k = BS?.on ? BS.find(a, a.edge) : krSame(a.edge, a);
+    a.krt = k ?? (BS?.on ? -1 : krPick(a.edge, a)); // -1: 이 둘레의 노선이 아니다. 안 보일 때 거둔다
     const route = krR[a.krt];
-    a.kri = route?.seq?.indexOf(a.edge) ?? -1;
+    if (!BS?.on || k == null) a.kri = route?.seq?.indexOf(a.edge) ?? -1;
     if (a !== ridingAgent || !a.kro) return;
     if (a.kri >= 0 && (k != null || a.kro.seq?.[0]?.dead)) a.kro = route;
     else a.kri = a.kro.seq?.indexOf(a.edge) ?? -1;
@@ -1653,33 +1696,6 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     return best;
   }
-  // [BLDG-A] V51 container truck route: metres to the trip target from each node over the open regional c 0..2 edges (backward
-  // Dijkstra, one field per target, dropped when the graph changes). On the one-way carriageways a truck that only took the edge
-  // heading most towards its target drove away from it half the time (Gamman 52 %); trucks follow the road route as drivers do
-  const portFld = new Map();
-  function portField(t) {
-    const key = t[0] + ',' + t[1]; let F = portFld.get(key); if (F) return F;
-    F = new Map(); portFld.set(key, F);
-    const inE = new Map();
-    for (const e of edges) {
-      if (e.dead || !e.kr || e.c > 2 || e.cf) continue;
-      const a = inE.get(e.v); if (a) a.push(e); else inE.set(e.v, [e]);
-    }
-    if (!inE.size) return F;
-    // the target is often past the loaded graph (an IC 4 km off): every node starts at 1.4 x its straight line to the target (a typical
-    // road detour factor, estimate), so the field is the best road route to a node plus the rest as the crow flies times 1.4
-    const H = [];
-    for (const u of inE.keys()) { const n = nodes[u], d0 = 1.4 * Mhypot(n[0] - t[0], n[1] - t[1]); F.set(u, d0); H.push([d0, u]); }
-    H.sort((a, b) => a[0] - b[0]);
-    while (H.length) {
-      const [d, u] = H[0], last = H.pop();
-      if (H.length) { H[0] = last; for (let i = 0; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } }
-      if (d > F.get(u)) continue;
-      for (const e of inE.get(u) || []) { const nd = d + e.L; if (nd < (F.get(e.u) ?? Infinity)) { F.set(e.u, nd); H.push([nd, e.u]); for (let i = H.length - 1; i; ) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } } }
-    }
-    return F;
-  }
-
   function routeSuccessor(route, ag, cur, ok) {
     const seq = route?.seq;
     if (!seq) return;
@@ -1698,15 +1714,18 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.ns && NS) { const nx = NS.next(ag, cur, (nodes[cur.v]?.[3] || []).map(id => edges[id])); if (nx && (!ok || ok(nx))) return nx; }
     // [BLDG-B] regional bus: next edge of its estimated route (planRegionalBuses e.nbs), so it calls at the route's stops in order
     if (ag.hw && !ag.ic && cur.hn && !cur.hn.dead && (!ok || ok(cur.hn))) return cur.hn;
+    // 회전 차로에 못 들어가 노선을 벗어난 실제 노선 버스는 다음 정류장으로 돌아간다
+    if (ag.isBus && BS?.on) { const nx = BS.back(ag, cur); if (nx && (!ok || ok(nx))) return nx; }
     // the ridden bus on the route it boarded (kept through a re-plan, see regionalBuses), back on the planned routes once one with its label covers cur
     if (ag.isBus && ag.kro && ag === ridingAgent) {
-      const k = krSame(cur, ag);
+      const k = BS?.on ? null : krSame(cur, ag);
+      if (BS?.on) ag.kro = krR[ag.krt] || ag.kro;
       if (k != null && krR[k] !== ag.kro && krR[k].seq?.includes(cur)) { ag.kro = krR[k]; ag.krt = k; ag.kri = -1; }
       const planned = routeSuccessor(ag.kro, ag, cur, ok);
       if (planned) return planned;
     }
     if (ag.isBus && cur.nbs) {
-      if (!(ag.krt in cur.nbs)) { ag.krt = krSame(cur, ag) ?? krPick(cur, ag); ag.kri = -1; }
+      if (!(ag.krt in cur.nbs) && !BS?.on) { ag.krt = krSame(cur, ag) ?? krPick(cur, ag); ag.kri = -1; }
       // the route's own order (planRegionalBuses seq): the next place of cur in it from where the bus is (ag.kri, its current edge),
       // then the edge after it; after the last edge the route goes on at its loop start
       const planned = routeSuccessor(krR[ag.krt], ag, cur, ok);
@@ -1759,7 +1778,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       return e.v !== cur.u && e.kr && e.c <= portMax && !(ok && !ok(e)) && !e.cf;
     });
     // route field of a container truck's trip: the best exit's metres to go, so the others score by how much longer they are
-    const pF = pT ? portField(pT) : null;
+    const pF = pT ? FX.portField(pT, edges, nodes) : null;
     let pMin = Infinity, pFw = Infinity; if (pF) for (const eid of nd[3]) { const c = edges[eid], f = pF.get(c.v); if (f != null && c.kr && c.c <= 2 && !c.cf) { pMin = Mmin(pMin, f + c.L); if (c.v !== cur.u) pFw = Mmin(pFw, f + c.L); } }
     // a truck heading away from its target turns back at a junction (3 or more arms) when every way on is 100 m longer (a U-turn costs about that much time)
     const pTurn = pMin < Infinity && pFw - pMin > 100 && nd[3].length >= 3;
@@ -1866,9 +1885,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         const reg = !manifest.chunks?.[`${Mfloor(mx / CHUNK_SIZE)},${Mfloor(mz / CHUNK_SIZE)}`];
         //   With no named road across the arm, the road ahead (road-names.js pickRoadAhead, a forward-direction plate)
         const kR = reg ? streamer?.korea?.roadNamesAt?.(mx, mz) : rnAt(mx, mz);
-        // The search is kept with the junction until the head or the name tile changes
+        // The search is kept with the junction until the head or the name tile changes. It remembers the number of the tile, not the tile:
+        // the junctions of a whole city used to keep every name tile ever visited in memory
+        const id = kR ? rnIds.get(kR) || (rnIds.set(kR, ++rnId), rnId) : 0;
         let q = (L.rn ||= [])[hi];
-        if (!q || q[0] !== kR || q[1] !== mx || q[2] !== mz || q[3] !== yaw) q = L.rn[hi] = [kR, mx, mz, yaw, pickRoadName(kR, mx, mz, yaw) || pickRoadAhead(kR, mx, mz, yaw)];
+        if (!q || q[0] !== id || q[1] !== mx || q[2] !== mz || q[3] !== yaw) q = L.rn[hi] = [id, mx, mz, yaw, pickRoadName(kR, mx, mz, yaw) || pickRoadAhead(kR, mx, mz, yaw)];
         const rn = q[4], hide = !rn;
         if (rn) {
           const nums = !reg && kR.numbers ? signNumbers(rn) : null;
@@ -1996,7 +2017,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   if (typeof document !== 'undefined') {
     const c = { THREE, scene, st, cityBuses, uBusDoor, unseen, inShot, spawnAgent, busLine, nearestBus, frameBusExit, sample: sampleEdgeAt, no: shNo, name: shName, fmt, toast: onToast, text: bT, texts: T,
       eachNear: (x, z, fn, r) => eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => fn(edges[id]), r), banned: (a, b) => graph.tb?.has(a.id * 1048576 + b.id),
-      now: () => simTime, night: () => uNight.value, routes: () => krR, rider: () => ridingAgent, trip: () => busTrip, ride: rideBus, drop: () => toggleBusRide(true) };
+      now: () => simTime, night: () => uNight.value, routes: () => krR, service: () => BS?.on ? BS : null, rider: () => ridingAgent, trip: () => busTrip, ride: rideBus, drop: () => toggleBusRide(true) };
     trafficExt('bus-boarding.js').then(m => { if (!disposed) BB = m.createBusBoarding(c); }, () => {});
     // 신고를 받고 오는 구급차와 소방차 (번들 밖)
     trafficExt('dispatch.js').then(m => {
@@ -2009,7 +2030,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     ridingAgent = ag;
     busTrip = { bus: ag, spawn: ag.spawnN, stops: 0, gate: 0, x: -.75, z: 4.28, start: { x: -.75, z: 4.28 } }; // 앞문 안쪽 자리(차체 기준, 왼쪽이 x+)
     if (ag.waitUntil) ag.waitUntil = -1;
-    ag.kro = ag.edge?.kr ? krR[ag.krt] || null : null; onRideChange?.(true); onToast?.(fmt(bT('board', ag), { no: shNo(ag), name: shName(ag) }));
+    ag.kro = ag.edge?.kr || BS?.on ? krR[ag.krt] || null : null; onRideChange?.(true); onToast?.(fmt(bT('board', ag), { no: shNo(ag), name: shName(ag) }));
     return true;
   }
   function toggleBusRide(forceOff = false) {
@@ -2073,7 +2094,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const mergingRight = ag.turn === 2 && ag.edge?.ow && ag.edge.el < 0 && ag.nx?.sep && ag.edge.L - m[0] < 25;
     const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 || mergingRight ? 3 : look > 14 ? 2 : 1;
     const join = ag.edge?.laneRoutes && ag.nf === ag.edge && ag.edge.L - m[0] < 50;
-    let who = -1, whoV = 0;
+    let who = -1, whoV = 0, ring = null;
+    const give = JM ? JM(ag, sp, simTime) : sp; // public/traffic-ext/junctions.js
+    if (give < sp) { sp = give; who = 0; whoV = 9; }
     // 급각 갈림길에서 맞은편 차가 내 정지선 앞을 지나는 출구로 돌아 나가는 중이고 분기점에 더 가까우면 멀리서도 미리 양보한다.
     // 시선이 닿는 거리(저속에서 20 m 안팎)에서야 알아채면 둘 다 상자 안에 들어와 코를 맞대고 섰다(왕십리, 버스와 해치백).
     const fx = ag.edge?.forkExit, rem = fx != null && ag.nf === ag.edge && !ag.cv ? ag.edge.L - m[0] : 0;
@@ -2124,7 +2147,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           if (left > ag.len * .5 && left < 25 && front < Mmax(7, om[1] * 2.2)) {
             const free = left - ag.len * .5 - 8;
             const cap = Msqrt(5 * Mmax(0, free));
-            if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
+            // The through car stands behind this turning car, which waits for it (Yeongdeungpo rotary, over 4 minutes): the one in front goes.
+            if (joinTurn(ag, o.ref) > 0) continue;
+            if (om[1] < .3 && along < 0 && waitRing(ag, o.ref, simTime)) ring = o.ref;
+            else if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
             continue;
           }
         }
@@ -2232,7 +2258,16 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             // A car held at a line (red light, full box, full exit) will not take its turn yet, and what it waits for may be
             // this very car inside the junction: pass, unless its body is in the way (서울대입구, 14727 and 14723 froze for 100 s).
             if (ag.bx >= 0 && o.ref.hold && lat > side) continue;
-            const stopped = om[1] < 0.3 && ag.edge.el >= 0 && ag.edge.el === o.ref.edge?.el && o.ref.edge.u === ag.edge.v && lat < side;
+            // Cars that wait for each other in a ring stand for good (Yeongdeungpo rotary: a bus gave way to an SUV whose queue
+            // ended behind that bus). The first one whose lane is clear of the car it gives way to goes, the others keep waiting.
+            // In a full junction no lane may be clear. Drivers then shuffle past each other or back up: simplified to a slow squeeze that
+            // needs less room the longer the ring has stood (ringSqueeze), so at worst a corner is brushed instead of the junction staying shut.
+            if (om[1] < .3 && lat > side - ringSqueeze(ag, o.ref, simTime) && waitRing(ag, o.ref, simTime)) {
+              ring = o.ref; if (lat <= side) sp = Mmin(sp, RING_CREEP); continue;
+            }
+            const turn = joinTurn(ag, o.ref);
+            if (turn > 0) continue;
+            const stopped = turn < 0 || om[1] < 0.3 && lat < side && ag.edge.el >= 0 && ag.edge.el === oe2?.el && oe2.u === ag.edge.v;
             if (!stopped && b > -ag.wid && (bt !== obt ? bt < obt : ta < tb - 0.3 || (Mabs(ta - tb) <= 0.3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)))) continue;
             along = Mmax(0.31, a);
           } else if (along > look + o.r) continue;
@@ -2298,6 +2333,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
       }
     }
+    if (ring && sp > .5) { ag.goS = ringSqueeze(ag, ring, simTime); ag.goQ = ring; ag.goT = simTime; } // nothing else holds it: it takes the turn
     ag._who = who; ag._whoV = whoV;
     return sp;
   }
@@ -2543,7 +2579,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
-    const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
+    const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
     // One stop per directed edge. A bus can be boxed in at the kerb
@@ -2563,6 +2599,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
+    ag.gw = null; // the car whose tail keeps this one out of the next road (see waitRing)
     // 다음 길은 150m 앞에서 미리 골라(회전 차로로 옮길 거리 확보) 깜빡이와 차로 변경을 일찍 시작한다.
     if (e.laneRoutes && !ag.isBus && !ag.pursuit && !ag.cv && ag.nf === e &&
         ag.nx !== e.laneRoutes[ag.lane]?.[0]) ag.nf = ag.n2e = null;
@@ -2577,7 +2614,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         ag.n2=chooseNextEdge(ag,to,c=>c.v!==to.u && turnOf(to,c)===1 && !graph.tb?.has(to.id*1048576+c.id));
     }
     // 정지선 12m 앞까지 회전 차로(좌회전 1차로, 우회전 끝 차로)에 못 들어갔으면 지금 차로에서 갈 수 있는 길로 바꾼다.
-    if (ag.turn && rem < 12 && ag.rc !== e && ag.nf === e && ag.nx?.v !== e.u && !ag.pursuit && !ag.sr) {
+    if (ag.turn && rem < 12 && ag.rc !== e && ag.nf === e && ag.nx?.v !== e.u && !ag.pursuit && !ag.sr && !(ag.isBus && (BS?.keeps(ag, e) || e.L < 60 && e.nbs && ag.krt in e.nbs))) { // 노선버스는 차로를 옮길 틈이 없는 짧은 길에서는 노선대로 돈다
       ag.rc = e;
       const n = laneCount(e);
       if (!laneFits(e, ag.turn, ag.lane, n)) { const alt = chooseNextEdge(ag, e, c => laneFits(e, turnOf(e, c), ag.lane, n)); if (alt) ag.nx = alt, ag.n2 = alt.L < 60 ? chooseNextEdge(ag, alt) : null, ag.n2e = alt, ag.turn = turnOf(e, alt); }
@@ -2627,7 +2664,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           (m[4] - dest.pts[0]) * dest.dx0 + (m[6] - dest.pts[1]) * dest.dz0 > hl + 1;
         // 입구에 걸린 차가 달리고 있으면 그 속도만큼은 따라 들어간다(둘 다 같은 감속도로 서면 닿지 않는 속도).
         // 예전에는 앞차가 교차점을 지나는 순간마다 뒤차가 정지 곡선으로 급히 줄였다가 0.3초 뒤 다시 급가속했다(서울대입구 3분 783회).
-        if (!clear) { const lead = gate.speed || 0; sp = Mmin(sp, Msqrt(lead * lead + 3 * Mmax(0, rem - hl - 0.5))); }
+        if (!clear) { const lead = gate.speed || 0; sp = Mmin(sp, Msqrt(lead * lead + 3 * Mmax(0, rem - hl - 0.5))); if (sp < .3) ag.gw = gate.ref; }
       }
     }
     // 교차로를 빠져나가면(신호 중심에서 멀어지면) 진입 순번을 지운다.
@@ -2818,8 +2855,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 제동등: 속도는 목표를 초당 12배로 따라가므로 감속도는 12 x 차이다. 1.3 m/s²부터 켜고(UN R13-H가 회생제동에 점등을 요구하는 값)
     // 0.7 아래로 0.25초 이어지면 끈다. 멈추기 직전(1 m/s 미만)에는 천천히 줄어도 켠 채 둔다. 정지선까지 기어가는 동안(목표 2 m/s 미만, 추정)에도 발이 브레이크에 있다. 예전 문턱(0.4 m/s 차이)은 4.8 m/s²라서 보통 제동에는 등이 켜지지 않았다.
     const slow = 12 * (m[1] - sp);
-    ag.bkT = slow > 1.3 ? .25 : ag.bkT > 0 ? slow > (m[1] < 1 ? sp < 2 ? -24 : 0 : .7) ? ag.bkT : ag.bkT - dt : 0;
-    ag.brk = ag.bkT > 0 || m[1] < 0.3;
+    // Below 0: the foot has just left the pedal of a car creeping off (under 1 m/s). Going back to it takes .25 s (estimate), so the lamps do not blink.
+    if (ag.bkT < 0 && m[1] < 1) ag.bkT = Mmin(0, ag.bkT + dt);
+    else {
+      const lit = ag.brk;
+      ag.bkT = slow > 1.3 ? .25 : ag.bkT > 0 ? slow > (m[1] < 1 ? sp < 2 ? -24 : 0 : .7) ? ag.bkT : ag.bkT - dt : 0;
+      ag.brk = ag.bkT > 0 || m[1] < 0.3;
+      if (lit && !ag.brk && m[1] < 1) ag.bkT = -.25;
+    }
     const dv = (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     // 가속은 차종의 발진 가속도(launchAcc, 추정)까지만. 제동은 겹침을 막는 안전 장치라 그대로 둔다.
     // 예전에는 목표 속도를 0.18초 시정수로 따라가 신호가 바뀌면 정지 상태에서 0.5초 만에 시속 47 km가 됐다.
@@ -2874,7 +2917,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     sampleEdgeAt(e, m, _sampleOut);
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
-    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
+    const sK = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
     let lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     if (near && DR && (m[1] > 3 || ag.shy) && !ag.turn && !ag.cv) lt += DR.side(ag, e, m[0], laneCount, laneOffset); // 차로 안에서 늘 조금 왼쪽이나 오른쪽에 치우쳐 달린다
     // 맨 안쪽 차로에서, 또는 왼쪽으로 옮겨 가다가 마주 오는 차와 닿을 자리면 오른쪽으로 비켜 준다(차로 중심에서 0.7 m까지, 추정).
@@ -3320,8 +3363,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (nbOn !== nbWas) { nbWas = nbOn; for (const a of agents) if (a.isBus && a.active && a.edge && a !== ridingAgent) busLine(a, a.edge); }
     // Update once per service change, including the half-hour start and
     // weekend overrides. Don't turn off a nearby bus just for its slot ID.
-    const limit = !north && krN && !nbOn && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
+    const limit = !north && krN && !nbOn && !BS?.on && rushH === rushH && RX?.setDayRoster ? RX.busesOut(busN,rushH,wd,plK**.5) : -1;
     const period = krN && rushH === rushH ? Mfloor(rushH) * 10 + (wd ?? 0) : -1;
+    if (BS && !krN && !north) { const r = BS.city(graph, E0, px, pz); if (r) { krR = r; if (BS.on) for (const a of cityBuses) if (a.active && a.edge && !a.edge.kr) rebindBus(a); } }
+    if (BS && !north) BS.tick({ hour: rushH === rushH ? rushH : trafficHour(npc), wd: RX?.weekdayNow?.(), dt, x: px, z: pz, fleet: cityBuses, rider: ridingAgent, want: BB?.stop, spare: a => canRetire(a, px, pz) });
     if (limit !== dayLimit || krN && period !== bhWas) {
       if (limit >= 0 && limit !== dayLimit) RX.setDayRoster(cityBuses,limit,ridingAgent,a =>
         (a.motion[4]-px)**2 + (a.motion[6]-pz)**2 <= 40000 || !canRetire(a,px,pz));
@@ -3571,7 +3616,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (perfN.graph !== g0 || !hold && (!(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit)) {
         lastLightPx = px; lastLightPz = pz; refreshNearbyLights(px, pz); refreshViaducts(px, pz, 1);
       }
-      if (krN && (scene?.userData?.xsV | 0) !== krV) regionalBuses();
+      if (krN && ((scene?.userData?.xsV | 0) !== krV || BS && BS.ver !== bsV)) regionalBuses();
       updateLightColors();
     }
     clearObstacles();
@@ -3655,7 +3700,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     //   over 60 m away and outside the picture, each car in its own turn; in between it glides (glide). A slow frame steps every car.
     stepN++; if (dt > 0) dtA += (Mmin(.1, dt) - dtA) * .1;
     hideN = Mmax(1, Mfloor(.0665 / dtA)); nearN = air2 > 784 ? hideN : Mmax(1, Mfloor(.0405 / dtA)); // from a fast flight no car is near for long
-    const sBus = !krN && RX?.seoulBusShare ? RX.seoulBusShare(sH) : 1;
+    const sBus = !krN && !BS?.on && RX?.seoulBusShare ? RX.seoulBusShare(sH) : 1;
     prevKind = undefined;
     for (let i = 0; i < agents.length; i++) carTurn(agents[i], i, dt, px, py, pz, dnT, sBus);
     impacts?.update(car, dt);
@@ -3693,7 +3738,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   let APM = null, apP = null;
   let apEid = -1e6;
   const apHP = { x: 0, y: 0, z: 0 }, apPO = { kind: 0, pk: 1, x: 0, y: 0, z: 0, ref: null };
-  const apX = {
+  const apX = { scene,
     busLanes: data => matchingBusLanes(manifest?.mapRoads, data, manifest?.mapOW, manifest?.mapW),
     THREE, fleetTurn, fleetRoot: () => globalThis.__game?.fleet?.root,
     mkEdge: (c, w, pts) => mkEdge(--apEid, -1, -1, c, w, Float32Array.from(pts)), ways: (x, z, r) => streamer?.roadWaysAround ? streamer.roadWaysAround(x, z, r) : [],
@@ -3815,6 +3860,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   if (st?.pos) yield* initSteps(st.pos.x, st.pos.z);
   // Most kinds and levels are not drawn at any one time: every finished shape waits as the small numbers of its file (fleet/packed-shape.js)
   for (const m of [...meshList.flatMap(im => [im.rIM, im.rIM.far, im.rIM.std]), riders, riders?.far]) if (m) { packTraffic(m.geometry); yield; }
+  if (nearFiles()) trafficExt('near-cars.js').then(m => m.nearCars({ files: nearFiles(), read: f => readPack(assetUrl(`models/traffic-near/${f}.fmb`), false), specs: TM.agentSpec, meshList, makeIM, wheelMat: (g, name) => wheelMat(trafficMat, g, name), pack: packTraffic, warm: warmHidden, sun, gone: () => disposed }), () => {});
 
   // [BLDG-A] V41 shot helper (gpu-a): the nearest active ambulance or fire engine (or police car) to the player runs with its light bar on
   // (or off). Idle emergency vehicles drive with the bar dark (spawn lights 30 %, regional runs every 3 to 5 min from a base 120 to 850 m
@@ -3852,8 +3898,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // seq, i, e, s, loop: the regional route order (planRegionalBuses), the bus's place in it, its edge and distance along it, where the route
     // goes on after its last edge (journey/bus-ride-core.js lists the next stops from these; null seq off regional routes)
     get busTrip() { return ridingAgent ? busTrip : null; }, get boarding() { return BB; }, get dispatch() { return DP; }, busDoor: ag => BB ? BB.open(ag) : 0, leaveBus: gate => !!BB?.leave(gate),
-    get riding() { const a = ridingAgent, r = a?.edge?.kr ? a.kro || krR[a.krt] : null; return a ? { lineNo: a.lineNo, lineName: a.lineName, showNo: shNo(a), showName: shName(a), seq: r?.seq || null, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop | 0 } : null; },
-    get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get spray() { return sp; }, get terminals() { return TB; }, get regional() { return krN > 0; },
+    get riding() { const a = ridingAgent, r = a?.edge?.kr || BS?.on ? a?.kro || krR[a?.krt] : null, w = a && BS?.on ? BS.ahead(a) : null; return a ? { lineNo: a.lineNo, lineName: a.lineName, showNo: shNo(a), showName: shName(a), seq: r?.seq || (w ? [] : null), calls: r?.real ? r.stop : null, ahead: w, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop ?? 0 } : null; },
+    get busService() { return BS; }, get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get spray() { return sp; }, get terminals() { return TB; }, get regional() { return krN > 0; },
     // [BLDG-A] regional freight zones (traffic-ext/freight.js), null until loaded: tests read zone state (meal hubs, rural)
     get freightZones() { return FX; },
     stats() {

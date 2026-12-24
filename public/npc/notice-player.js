@@ -68,7 +68,7 @@ export function createNotice({ floor, known = () => false }) {
     hops = max(0, hops - dt * .22); if (foot && wasGround && !p.ground && p.vy > 2) hops += 1; wasGround = !!p.ground;
     turn *= exp(-dt / 5);
     if (foot && v > .8 && p.ground) { const d = atan2(p.vx, p.vz); if (dirWas != null) turn += wrap(d - dirWas); dirWas = d; } else if (!foot) dirWas = null;
-    perch = foot && p.ground && v < .3 && p.up > .3 && p.up < 1.5 ? perch + dt : 0;
+    perch = foot && p.ground && v < .3 && p.up > .3 && p.up < 1.7 ? perch + dt : 0;
     const antic = hops > 2.6 || abs(turn) > 8 || perch > 1.5;
     if (p.down) { if (S.kind !== 'down' || now - S.last > 1) show('down', 16); S.last = now; }
     else if (p.swim) wasSwim = true;
@@ -77,6 +77,7 @@ export function createNotice({ floor, known = () => false }) {
     else if (p.ride > 0) { if (S.kind !== 'ride' || rideId !== p.rideId) show('ride', 17, p.ride); S.last = now; }
     else if (foot && wasRide > 0) { show('ride', 13, wasRide * .8); S.last = now + 4; }
     else if (antic) { if (S.kind !== 'antic' || now - S.last > 8) { show('antic', 13, now - anticRest < 45 ? .35 : 1); } S.last = anticRest = now; }
+    else if (p.clatter && now - S.last > 3) { show('clatter', 14); S.last = now + 1; }          // something fell over (interact/knock.js)
     if (p.fly) wasFly = true; else if (!foot && !p.down) wasFly = false;
     if (p.ride > 0 || P.foot) { wasRide = p.ride || 0; if (p.ride > 0) rideId = p.rideId; else if (wasRide === 0) rideId = ''; }
     wetT = foot && p.rain ? wetT + dt : 0;
@@ -178,6 +179,7 @@ export function createNotice({ floor, known = () => false }) {
       if (q < .55 && S.stops < 5 && d > 2.2 && stop(a, 3 + 4 * q)) S.stops++; else if (q < .85) look(a, 2 + 2 * q);
       return;
     }
+    if (k === 'clatter') { if (q < .7) look(a, .9 + 1.6 * q); return; }
     if (k === 'wet') { if (q < .45 && a.soloCanopy) { look(a, 1.7); if (q < .2) say(a, 'rain', d); } return; }
     if (k === 'ride') { if (kid(a) && q < .4) { look(a, 2.4); if (canStop(a) && !a.sit && !a.hih) a.wv = 1.6; } else if (q < .5 * S.w) look(a, 1.2 + 1.6 * q); return; }
     // antics and a landing

@@ -194,7 +194,7 @@ try {
           // The stop line of a short connector can fall on its predecessor.
           if (!a.active || sn !== a.spawnN) entries.delete(a);
           if (a.active && a.edge) {
-            const trace = entries.get(a) ?? { last:new Map(), crossed:new Map() };
+            const trace = entries.get(a) ?? { last:new Map(), crossed:new Map(), into:new Map() };
             entries.set(a,trace);
             let base = -a.motion[0] - a.len/2;
             const next = new Map();
@@ -212,6 +212,13 @@ try {
                 phase:signalPhaseState(G.lights[e.el],T,e.ea,{}).veh, time:T,
                 since:signalPhaseState(G.lights[e.el],T-2,e.ea,{}).veh, k, speed:+a.motion[1].toFixed(1), wait:+prev.wait.toFixed(1)
               });
+              // A car that turns across a wide junction drives over a second line of the same signal in the middle of it.
+              // It came in on the first one: that phase counts, not the red of the street it turns into.
+              if (prev?.d >= 0 && d < 0) {
+                const now = trace.crossed.get(e.id), first = trace.into.get(e.el);
+                if (first && first.edge !== e.id && T - first.time < 20 && first.phase !== 1) now.inside = true;
+                else trace.into.set(e.el, now);
+              }
               next.set(e.id,{d, wait:a.rtW || 0});
             }
             trace.last = next;
@@ -222,6 +229,7 @@ try {
         if (k < 150) continue;
         if (!a.active || !L || sn !== a.spawnN || pe === a.edge || a.pursuit || a.sr || Math.hypot(pe.pts[0] - L[0], pe.pts[1] - L[1]) < Math.max(10, L[7] * 0.6)) continue;
         crossN++;
+        if (entries.get(a)?.crossed.get(pe.id)?.inside) { entries.get(a).crossed.delete(pe.id); continue; }
         if (signalPhaseState(L, T, pe.ea, {}).veh === 1 && signalPhaseState(L, T - 2, pe.ea, {}).veh === 1) {
           redRun++;
           const entry = entries.get(a)?.crossed.get(pe.id);

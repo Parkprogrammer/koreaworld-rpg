@@ -9,8 +9,11 @@
   const HAN = /[가-힣]/, ATTRS = ['title', 'placeholder', 'aria-label'];
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CANVAS: 1 };
   // dist en.json (scripts/pack-chunks-v2.mjs): 자리 없는 키는 '~h' 아래 53비트 해시(36진수)로 들어 있다. 같은 해시를 셈해 찾는다
-  const hk = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
-  const ex = new Map(), exH = new Map(), exact = { set: (k, v) => ex.set(k, v), get: k => ex.get(k) ?? (exH.size ? exH.get(hk(k)) : undefined), has: k => ex.has(k) || exH.size > 0 && exH.has(hk(k)) }, pats = [];
+  const h53 = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return 4294967296 * (2097151 & b) + (a >>> 0); }, hk = s => h53(s).toString(36);
+  // dist en-pack.json: the last 36 bits of the same number as six characters, all keys in one text ('~k') beside the list of values ('~v').
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', hs = s => { let n = h53(s), o = ''; for (let i = 0; i < 6; i++) { o += B64[n % 64]; n = Math.floor(n / 64); } return o; };
+  const ex = new Map(), exH = new Map(), exact = { set: (k, v) => ex.set(k, v), get: k => ex.get(k) ?? (exH.size ? exH.get(key(k)) : undefined), has: k => ex.has(k) || exH.size > 0 && exH.has(key(k)) }, pats = [];
+  let key = hk;
   const cache = new Map();
   const orig = new Map(); // Text node -> Korean source
   const outs = new WeakMap(); // Text node -> what we wrote
@@ -31,6 +34,7 @@
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function compile(d) {
+    if (d['~k']) { key = hs; const k = d['~k']; d['~v'].forEach((v, i) => exH.set(k.slice(i * 6, i * 6 + 6), v)); delete d['~k']; delete d['~v']; }
     if (d['~h']) { for (const k in d['~h']) exH.set(k, d['~h'][k]); delete d['~h']; }
     for (const k of Object.keys(d)) {
       const key = sq(k), v = d[k];
@@ -50,13 +54,15 @@
       const lit = lits.reduce((a, b) => (b.length > a.length ? b : a), '');
       if (!HAN.test(lits.join(''))) continue; // a pattern with no Korean anchor would match anything
       // Short one-slot keys such as "{0}명" only take a number or one word, so they can't swallow a sentence.
+      // '{0}역': 자리 값은 역 이름이다 (신정역이 "New Year's Day Stn."이 아니라 'Sinjeong Stn.')
+      const stn = new Set(bits.flatMap((b, i) => /^\{\w+\}$/.test(b) && /^역/.test(bits[i + 1] || '') ? [b.slice(1, -1)] : []));
       const strict = names.length === 1 && lits.join('').replace(/\s/g, '').length <= 2;
       // '{3}명{4}': 숫자 단위 바로 뒤 자리가 한글로 시작하면 단위가 아니라 낱말의 첫 글자다 ('07:28 명동'이 'peopleDong', 22차 비평)
       const gi = bits.findIndex((b, i) => i >= 2 && /^\{\w+\}$/.test(b) && bits[i - 1].length === 1 && NUMU.includes(bits[i - 1]) && /^\{\w+\}$/.test(bits[i - 2] || ''));
       const glue = gi >= 0 ? names.indexOf(bits[gi].slice(1, -1)) : -1;
       // 23차: '{f} 씨', '{0}님'처럼 호칭이 붙은 자리는 사람 이름 ('최유리'가 'Choeyuri'가 아니라 'Choi Yuri')
       const who = new Set(bits.flatMap((b, i) => /^\{\w+\}$/.test(b) && /^(?:\s씨|\s?님)/.test(bits[i + 1] || '') ? [b.slice(1, -1)] : []));
-      pats.push({ re: new RegExp('^' + re + '$'), names, mult, strict, v, lit, glue, who, n: lits.join('').length, h: (lits.join('').match(/[가-힣]/g) || []).length });
+      pats.push({ re: new RegExp('^' + re + '$'), names, mult, strict, v, lit, glue, who, stn, n: lits.join('').length, h: (lits.join('').match(/[가-힣]/g) || []).length });
     }
     pats.sort((a, b) => b.n - a.n);
   }
@@ -93,7 +99,7 @@
       if (m.slice(1).some((c, i) => (p.mult[p.names[i]] && !NUM.test(c)) || (p.strict && /\S\s+\S/.test(c.trim()) && !NUM.test(c)))) continue;
       let v = p.v;
       // 직업({o})이 문장 가운데 오면 소문자로 ('Can I finish the small shop owner work today?', 11차 비평). 고유명사처럼 보이는 것(대문자 둘 이상)은 그대로
-      p.names.forEach((n, i) => { const c = m[i + 1]; let x = p.mult[n] > 0 ? big(c, p.mult[n]) : p.who.has(n) && /^[가-힣]{2,4}$/.test(sq(c)) && !exact.has(sq(c)) ? personEn(c) : part(c); if ((n === 'o' && v.indexOf('{o}') > 0 || (n === 'hh' || n === 'mode' || n === 'x' || n === 'ind' || /^r\d$/.test(n) || v === 'with my {0}') && v.indexOf('{' + n + '}') > 0 || n === 'a' && /\bI(?:'m| was) \{a\}/.test(v)) && exact.has(sq(c)) && /^[A-Z][a-z]+(?: [a-z&]+)*$/.test(x)) x = x[0].toLowerCase() + x.slice(1); else if ((n === 'hb' || n === 'pj') && v.indexOf('{' + n + '}') > 0 && /^[A-Z][a-z]+(?: |$)/.test(x) && !/^[A-Z][a-z]+ [A-Z]/.test(x)) x = x[0].toLowerCase() + x.slice(1); /* 23차: 취미, 전 직업은 문장 가운데서 소문자 ('busy with hiking mountains') */ v = v.split('{' + n + '}').join(x); });
+      p.names.forEach((n, i) => { const c = m[i + 1]; let x = p.mult[n] > 0 ? big(c, p.mult[n]) : p.who.has(n) && /^[가-힣]{2,4}$/.test(sq(c)) && !exact.has(sq(c)) ? personEn(c) : (p.stn.has(n) && stoEn(sq(c))) || part(c); if ((n === 'o' && v.indexOf('{o}') > 0 || (n === 'hh' || n === 'mode' || n === 'x' || n === 'ind' || /^r\d$/.test(n) || v === 'with my {0}') && v.indexOf('{' + n + '}') > 0 || n === 'a' && /\bI(?:'m| was) \{a\}/.test(v)) && exact.has(sq(c)) && /^[A-Z][a-z]+(?: [a-z&]+)*$/.test(x)) x = x[0].toLowerCase() + x.slice(1); else if ((n === 'hb' || n === 'pj') && v.indexOf('{' + n + '}') > 0 && /^[A-Z][a-z]+(?: |$)/.test(x) && !/^[A-Z][a-z]+ [A-Z]/.test(x)) x = x[0].toLowerCase() + x.slice(1); /* 23차: 취미, 전 직업은 문장 가운데서 소문자 ('busy with hiking mountains') */ v = v.split('{' + n + '}').join(x); });
       lastP = p; // 자리 채우기(part)가 안에서 look을 다시 불러 lastP를 바꾸므로 끝에 둔다 ('🌇 해넘이 도장: {0}..'가 그림 글자 떼기로 빠지던 것)
       return v.replace(/ {2,}/g, ' ').replace(/\ba (?=[aeio]|u(?!ni|s[aeu]))/g, 'an ').replace(/(?<!\.)\.\.(?!\.)/g, '.').replace(/ ([,.)])/g, '$1').replace(/\s?\(\)/g, '').replace(/^[:,]\s*/, '').trim();
     }
@@ -232,6 +238,7 @@
       const p = cs[i - 1];
       if (p && p[2]) {
         if (c[0] === 11 && FL[p[2]] != null) ini = FL[p[2]];
+        else if (c[0] === 2 && F0[p[2]] === 'l') ini = 'l'; // ㄹ 뒤 ㄴ은 ㄹㄹ로 소리 남 (별내 Byeollae, 로마자 표기법 3장 1항)
         else if (c[0] === 5) ini = (F0[p[2]] === 'l' || F0[p[2]] === 'n') ? 'l' : 'n';
       } else if (!p && c[0] === 5) ini = 'r';
       o += ini + V0[c[1]] + f;
@@ -241,8 +248,13 @@
   const SUF = [[/(?<=[가-힣]{2})\s?경찰서$/, ' Police Station'], [/(?<=[가-힣]{2})\s?소방서$/, ' Fire Station'], [/(?<=[가-힣\d]{2})지구대$/, ' Police Precinct'], [/(?<=[가-힣\d]{2})파출소$/, ' Police Box'], [/(?<=[가-힣]{2})국제공항$/, ' International Airport'], [/(?<=[가-힣]{2})공항$/, ' Airport'], [/특별자치도$/, ' Special Self-Governing Province'], [/특별자치시$/, ' Special Self-Governing City'], [/광역시$/, ' Metropolitan City'], [/특별시$/, ' Special City'], [/(?<=^(?:경기|강원|제주|경상|전라|충청|평안|황해|함경|[가-힣]{2}[북남]))도$/, '-do'], [/사거리$/, ' Intersection'], [/(?<=[가-힣]{2})관광호텔$/, ' Tourist Hotel'], [/(?<=[가-힣]{2})호텔$/, ' Hotel'], [/오거리$/, ' Five-way Junction'], [/삼거리$/, ' Junction'], [/역$/, ' Station'], [/입구$/, ' Entrance'], [/빌딩$/, ' Building'], [/타워$/, ' Tower'], [/대교$/, ' Bridge'], [/시장$/, ' Market'], [/광장$/, ' Plaza'], [/어린이공원$/, " Children's Park"], [/근린공원$/, ' Neighborhood Park'], [/체육공원$/, ' Sports Park'], [/(?<=[가-힣]{2})(?:소|쌈지)공원$/, ' Pocket Park'], [/한강\s?공원$/, ' Hangang Park'], [/공원$/, ' Park'], [/마을마당$/, ' Village Garden'], [/쉼터$/, ' Rest Area'], [/대학교$/, ' University'], [/터널$/, ' Tunnel'], [/궁$/, 'gung Palace'], [/병원$/, ' Hospital'], [/마트$/, ' Mart'], [/약국$/, ' Pharmacy'], [/식당$/, ' Restaurant'], [/편의점$/, ' Convenience Store'], [/정육점$/, ' Butcher'], [/꽃집$/, ' Flower Shop'], [/서점$/, ' Bookstore'], [/(?<=[가-힣]{2})문고$/, ' Books'], [/베이커리$/, ' Bakery'], [/(?<=[가-힣]{2})슈퍼$/, ' Supermarket'], [/반찬$/, ' Side Dishes'], [/학교$/, ' School'], [/구$/, '-gu'], [/동$/, '-dong'], [/시$/, '-si'], [/군$/, '-gun'], [/읍$/, '-eup'], [/면$/, '-myeon'], [/(?<=[가-힣]{2})대로$/, '-daero'], [/(?<=[가-힣]{2})로$/, '-ro'], [/(?<=[가-힣]{2})길$/, '-gil']];
   const SUR = { 김: 'Kim', 이: 'Lee', 박: 'Park', 최: 'Choi', 정: 'Jung', 강: 'Kang', 조: 'Cho', 윤: 'Yoon', 장: 'Jang', 임: 'Lim', 한: 'Han', 오: 'Oh', 서: 'Seo', 신: 'Shin', 권: 'Kwon', 황: 'Hwang', 안: 'Ahn', 송: 'Song', 류: 'Ryu', 유: 'Yoo', 전: 'Jeon', 홍: 'Hong', 고: 'Ko', 문: 'Moon', 양: 'Yang', 손: 'Son', 배: 'Bae', 백: 'Baek', 허: 'Heo', 노: 'Noh', 심: 'Shim', 하: 'Ha', 곽: 'Kwak', 성: 'Sung', 차: 'Cha', 주: 'Joo', 우: 'Woo', 구: 'Koo', 민: 'Min', 진: 'Jin', 나: 'Na', 지: 'Ji', 엄: 'Eom', 변: 'Byun', 채: 'Chae', 원: 'Won', 천: 'Cheon', 방: 'Bang', 공: 'Kong', 현: 'Hyun', 함: 'Ham', 염: 'Yeom', 여: 'Yeo', 석: 'Seok', 추: 'Choo', 도: 'Do', 소: 'So', 설: 'Seol', 선: 'Sun', 마: 'Ma', 길: 'Gil', 표: 'Pyo', 명: 'Myung', 기: 'Ki', 반: 'Ban', 왕: 'Wang', 금: 'Geum', 옥: 'Ok', 육: 'Yuk', 인: 'In', 맹: 'Maeng', 제: 'Je', 모: 'Mo', 남: 'Nam', 탁: 'Tak', 국: 'Kook', 어: 'Eo', 은: 'Eun', 편: 'Pyeon', 용: 'Yong', 예: 'Ye', 경: 'Kyung', 봉: 'Bong', 사: 'Sa', 부: 'Boo', 가: 'Ka', 복: 'Bok', 태: 'Tae', 목: 'Mok', 형: 'Hyung', 피: 'Pi', 두: 'Doo', 감: 'Kam', 음: 'Eum', 빈: 'Bin', 동: 'Dong', 온: 'On', 호: 'Ho', 범: 'Beom', 좌: 'Jwa', 팽: 'Paeng', 승: 'Seung', 간: 'Kan', 상: 'Sang', 시: 'Si', 갈: 'Gal', 위: 'Wi', 연: 'Yeon', 단: 'Dan', 견: 'Gyeon', 당: 'Dang' };
   const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
+  const stoEn = st => STO[st] || (OWN.has(st) ? cap(roman(st)) : null);
   let placing = 0; // 지명, 역 이름을 읽는 중 (성씨 규칙을 쓰지 않음)
-  const FIX = { 경남공고: 'Gyeongnam Technical High School', 서울대입구: "Seoul Nat'l Univ.", 홍대입구: 'Hongik Univ.', 건대입구: 'Konkuk Univ.', 숙대입구: "Sookmyung Women's Univ.", 성신여대입구: "Sungshin Women's Univ.", 총신대입구: 'Chongshin Univ.', 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 경기: 'Gyeonggi', 강원: 'Gangwon', 충북: 'Chungbuk', 충남: 'Chungnam', 전북: 'Jeonbuk', 전남: 'Jeonnam', 경북: 'Gyeongbuk', 경남: 'Gyeongnam', 제주: 'Jeju', 종로: 'Jongno', 한강: 'Han River' };
+  const FIX = { 경남공고: 'Gyeongnam Technical High School', 서울대입구: "Seoul Nat'l Univ.", 홍대입구: 'Hongik Univ.', 건대입구: 'Konkuk Univ.', 숙대입구: "Sookmyung Women's Univ.", 성신여대입구: "Sungshin Women's Univ.", 총신대입구: 'Chongshin Univ.', 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 경기: 'Gyeonggi', 강원: 'Gangwon', 충북: 'Chungbuk', 충남: 'Chungnam', 전북: 'Jeonbuk', 전남: 'Jeonnam', 경북: 'Gyeongbuk', 경남: 'Gyeongnam', 제주: 'Jeju', 종로: 'Jongno', 한강: 'Han River', 수지구: 'Suji-gu', 신문로: 'Sinmunno' };
+  // 뜻 있는 낱말과 글자가 같은 땅 이름: 역, 시, 구 앞에서는 사전 뜻으로 읽지 않는다 (화성시 'Mars-si', 남동구 'SE-gu')
+  const OWN = new Set('신정 남성 토성 대화 국수 보정 도심 구성 신포 화성 남동 예산'.split(' '));
+  // 역 이름의 공식 영문 (역 안 표지판 signEn과 같게). 나머지 역은 사전, 로마자 순서로 읽는다
+  const STO = { 충정로: 'Chungjeongno', 충무로: 'Chungmuro', 남구로: 'Namguro', 신정네거리: 'Sinjeongnegeori', 신목동: 'Sinmokdong', 청구: 'Cheonggu', 강동: 'Gangdong', 학여울: 'Hangnyeoul', 을지로입구: 'Euljiro 1-ga', 둔촌오륜: 'Dunchon Oryun', 북한산보국문: 'Bukhansan Bogungmun', 북한산우이: 'Bukhansan Ui' };
   // Place type words inside a name ('혜화동 근무지', '성수동 크리에이티브 지구'): read as English words, never romanized (9th critic: Geunmuji, Saenghwalgwon)
   const PW = { 및: 'and', 관광: 'tourist', 지구: 'district', 지역: 'area', 구역: 'zone', 상업: 'commercial', 주거: 'residential', 공업: 'industrial', 녹지: 'green', 금융업무지구: 'financial business district', 금융지구: 'financial district', 관광지구: 'tourist district', 산업지구: 'industrial district', 업무지구: 'business district', 사거리: 'Intersection', 오거리: 'Five-way Junction', 삼거리: 'Junction', 상업지구: 'commercial district', 근무지: 'workplace', 생활권: 'area', 일터: 'workplace', 집: 'home', 동네: 'neighborhood', 학교: 'school', 주택가: 'residential area', 단지: 'complex', 골목: 'alley', 거리: 'street', 시내: 'downtown', 상가: 'shops', 사무실: 'office', 오피스: 'office', 본관: 'main building', 캠퍼스: 'campus', 근처: 'nearby', 사옥: 'office building' };
   // 역 이름: #near, 지하철 안내와 같은 표(en.json의 역 이름 줄기)로 읽고 ' Station'을 붙인다. '서울역역'처럼 겹친 역은 하나로
@@ -250,14 +262,16 @@
   const STN = /^[가-힣\d.]*[가-힣\d]역+$/, NOSTN = /(?:상업|주거|공업|녹지|관할|개발|보호|금지|통제|위험|제한|관광|특별|흡연|금연|주차|해당|인근|이웃|해안|산간|농촌|도시|일부|피해|재난|격리|전)(?:지역|구역)$|^(?:지역|구역|영역|무역|권역|광역|해역|유역|전역|수역)$/;
   function stnEn(w) {
     const w1 = w.replace(/역+$/, '역'), st = w1.slice(0, -1);
+    const o = stoEn(st); if (o) return o + ' Station';
     const e0 = exact.get(st);
-    if (e0 != null && !HAN.test(e0) && e0.length < 40) return /Station$/.test(e0) ? e0 : e0 + ' Station';
+    if (e0 != null && !HAN.test(e0) && e0.length < 48) return /[Ss]tation$/.test(e0) ? e0.replace(/station$/, 'Station') : e0 + ' Station';
     if (NOSTN.test(w) && !/역역$/.test(w)) return null;
     const ex = exact.get(w1); if (ex != null && !HAN.test(ex) && ex.length < 40) return ex.replace(/ Stn\.$/, ' Station').replace(/(?: Station)+$/, ' Station');
     const g = /^([가-힣]+)(\d+)가$/.exec(st);
     placing++; let r; try { r = g ? (FIX[g[1]] || cap(roman(g[1]))) + ' ' + g[2] + '-ga' : romanWord(st, 0, [st]); } finally { placing--; } // 역 이름에는 성씨 규칙을 쓰지 않는다 (Noh Ryangjin)
     return (r + ' Station').replace(/(?: Station)+$/, ' Station');
   }
+  const stnName = t => (stnEn(sq(t).replace(/역+$/, '') + '역') || placeEn(t)).replace(/ Station$/, ''); // data-st: '역' 없이 적은 역 이름 (노선도)
   function romanWord(w, i, all) {
     const fz = /^([가-힣\d]*[가-힣])119(안전센터|지역대)$/.exec(w); if (fz) return romanWord(fz[1], i, all) + (fz[2] === '지역대' ? ' 119 Local Unit' : ' 119 Safety Center'); // 군남119지역대
     const m = /^([가-힣]+)(.*)$/.exec(w);
@@ -267,7 +281,7 @@
     if (STN.test(m[1]) && !m[2]) { const r = stnEn(m[1]); if (r) return r; }
     if (/^호텔[가-힣]{2,}$/.test(m[1])) return 'Hotel ' + romanWord(m[1].slice(2), 0, [m[1]]) + m[2]; // 호텔국도 -> Hotel Gukdo
     // '금융업무지구', 'OO지구': 지구는 구(-gu)가 아니라 종류 말 (11차 비평: Geumyungeommuji-gu)
-    const known = x => { const e = x.length >= 2 && exact.get(x); return e && !HAN.test(e) && e.length < 40 ? e : null; };
+    const known = x => { const e = x.length >= 2 && !OWN.has(x) && exact.get(x); return e && !HAN.test(e) && e.length < 40 ? e : null; };
     const za = NOSTN.test(m[1] + '') && /^([가-힣]+?)(지역|구역)$/.exec(m[1]); // '상업지역', '관할구역': 역 이름이 아니라 종류 말
     if (za) { const a = PW[za[1]] || known(za[1]); return (a ? a.toLowerCase() : cap(roman(za[1]))) + (za[2] === '지역' ? ' area' : ' zone') + m[2]; }
     const dz = /^([가-힣]+?)((?:업무|상업|관광|산업|금융)?지구)$/.exec(m[1]);
@@ -395,9 +409,12 @@
   }
   function placeEn1(t, dflt) { placing++; try { return deEu(placeEn0(t, dflt)).replace(/\b([A-Z][a-z]+) \1\b/g, '$1').replace(/\bWall Fortress Wall\b/, 'Wall'); } finally { placing--; } } // 'Hospital Hospital', 'Tower Tower'
   const PARKW = { '': 'Park', 어린이: "Children's Park", 근린: 'Neighborhood Park', 소: 'Pocket Park', 쌈지: 'Pocket Park', 체육: 'Sports Park' };
+  const WING = /(?:관|아파트|상가|주택|연구|강의|실험|기숙사?|학생|행정|사무|병|별|공장|창고|씨|타워|호텔|오피스)동$|^(?:에이|비|씨|디|서울)동$/; // 건물 한 동 이름의 끝
   function placeEn0(t, dflt) {
     const t0 = sq(t), e0 = exact.get(t0);
+    if (OWN.has(t0)) return cap(roman(t0)); // 지도의 도시 이름 '화성'이 'Mars'이던 것
     if (e0 != null && !HAN.test(e0)) return STN.test(t0) ? e0.replace(/ Stn\.$/, ' Station') : e0;
+    if (/,.*역$/.test(t0)) { const c = exact.get(t0.slice(0, -1)); if (c && !HAN.test(c)) return c + ' Station'; } // 쉼표가 든 역 이름 (학동,증심사입구역)
     const pm = /^([^\p{L}\p{N}]+)([가-힣].*)$/u.exec(t0), pe0 = pm && exact.get(pm[2]); // 지도 이름표 '★ 이름': 그림 글자를 떼고 사전부터
     if (pe0 != null && pe0 !== false && !HAN.test(pe0)) return pm[1] + pe0;
     const out = []; let typed = 0;
@@ -413,6 +430,9 @@
       // 'X점'(뒤 낱말)은 지점: 신세계백화점 강남점 -> Shinsegae Department Store Gangnam branch
       const br = out.length && /^([가-힣]{2,})점$/.exec(w);
       if (br && !dictW(w) && !SEGW[w]) { const b = br[1]; out.push(((STN.test(b) && stnEn(b)) || dictW(b) || SEGW[b] || segEn(b) || cap(roman(b))) + ' branch'); continue; }
+      // 행정동, 읍, 면 이름은 통째로 이름이다 ('공주시 신관동'이 'new wing', '구미시 공단동'이 'Corporation', '장수서창동'이 'Jang Suseo Chang-dong'이던 것).
+      //   건물 이름(dflt)과 시, 군, 구 뒤가 아닌 곳에서는 건물 한 동일 수 있어 뺀다
+      if (!dflt && /^[가-힣]{2,}[동읍면]$/.test(w) && !exact.has(w) && (wi ? /[가-힣]{2,}[시군구]$/.test(ws1[wi - 1]) : !WING.test(w) && ws1.length === 1) && !loanW(w) && !BRAND.test(w)) { out.push(cap(roman(w.slice(0, -1))) + { 동: '-dong', 읍: '-eup', 면: '-myeon' }[w.slice(-1)]); continue; }
       const bw = /^[가-힣]{2,}동$/.test(w) && (w === '서울동' || !STEMS.has(w.slice(0, -1))) && SEGW[w.slice(0, -1)]; // '아파트동', '아이에프씨동': 건물 한 동
       const e = bw || PW[w] || dictW(w) || LW[w] || SEGW[w];
       if (e) { out.push(e); continue; }
@@ -562,7 +582,7 @@
     const v = n.data;
     if (outs.get(n) === v) return;
     if (!HAN.test(v) || blocked(n.parentElement)) { orig.delete(n); return; }
-    const pd = n.parentElement?.dataset, ko = pd && 'ko' in pd, r = pd && 'ps' in pd ? (ko ? nameKo(shopEn, v) : shopEn(v)) : pd && 'pl' in pd ? (ko ? nameKo(placeEn, v) : placeEn(v)) : pd && 'pn' in pd ? personEn(v) : tr(v);
+    const pd = n.parentElement?.dataset, ko = pd && 'ko' in pd, r = pd && 'ps' in pd ? (ko ? nameKo(shopEn, v) : shopEn(v)) : pd && 'pl' in pd ? (ko ? nameKo(placeEn, v) : placeEn(v)) : pd && 'pn' in pd ? personEn(v) : pd && 'st' in pd ? stnName(v) : tr(v);
     if (r === v) return;
     orig.set(n, v); outs.set(n, r); n.data = r;
     if (++adds > 800) { adds = 0; for (const k of orig.keys()) if (!k.isConnected) orig.delete(k); for (const k of attrOrig.keys()) if (!k.isConnected) attrOrig.delete(k); }
@@ -594,20 +614,41 @@
       else for (const n of m.addedNodes) walk(n);
     }
   }
+  // dist: the words of the start screen travel in this file (scripts/pack-chunks-v2.mjs), so it reads English before the dictionary is here.
+  // The screen is uncovered early only when no Korean is left on it.
+  let early = 0;
+  function startWords() {
+    const d = window.__i18nStart, page = d && !early && !dictP && document.getElementById('loading');
+    if (!page) return;
+    early = 1; compile(d); watch(); walk(page);
+    if (!HAN.test(shown(page))) document.documentElement.classList.remove('i18n-wait');
+  }
+  const shown = root => { let t = ''; const w = document.createTreeWalker(root, 5, { acceptNode: n => (n.nodeType === 1 && (SKIP[n.nodeName] || n.getAttribute('translate') === 'no') ? 2 : 1) }); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeType === 3) t += n.data; return t; };
+  // Everything written with the start words alone is translated again with the whole dictionary.
+  function again() {
+    if (!early) return;
+    early = 0; cache.clear(); fmemo.clear();
+    for (const [n, v] of [...orig]) if (n.isConnected && outs.get(n) === n.data) { outs.delete(n); n.data = v; doText(n); }
+    for (const [el, o] of [...attrOrig]) for (const a in o) if (el.isConnected) { el.setAttribute(a, o[a]); doAttr(el, a); }
+  }
   function load() {
     return (dictP ||= Promise.resolve(window.__i18nDict || fetch(new URL('i18n/en.json', document.baseURI)))
       .then(r => { if (!r.ok) throw new Error('en.json ' + r.status); return r.json(); })
-      .then(compile)
+      .then(d => { if (early) { ex.clear(); pats.length = 0; } compile(d); })
       .catch(e => { dictP = null; throw e; }));
   }
   async function enable() {
     if (on) return;
     on = true;
     document.documentElement.lang = 'en';
-    try { await load(); }
-    catch (e) { on = false; document.documentElement.lang = 'ko'; throw e; }
+    startWords();
+    try { await load(); again(); }
+    catch (e) { early = 0; disable(); throw e; }
     if (!on) return;
     walk(document.documentElement);
+    watch();
+  }
+  function watch() {
     obs ||= new MutationObserver(onMut);
     obs.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }

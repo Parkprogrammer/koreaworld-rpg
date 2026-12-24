@@ -11,7 +11,7 @@
 //     (Gangdong-gu lists general bags white up to 75 L, food bags yellow, 10 L and less for homes:
 //     https://gangdong.go.kr/web/newportal/contents/gdp_005_004_010_002). Print layout and ink are estimates, no district name.
 //   Where: the pavement point nearest the shop (collider sidewalk, outside buildings) and, for boards and scooters, a step further toward
-//   the road. Not solid (people and cars pass through them): a simplification.
+//   the road. Solid, and they fall over or slide when somebody walks or drives into them: interact/knock.js.
 //   Drawing: one multi-draw call (+1 within R m, R_LOW on phone low tier). Each thing draws only the triangles of its own shape, and
 //   only while the camera or the sun's shadow box can see it (prop-levels.js). The colour carries (part, tint, board design). One
 //   1024 x 1024 board atlas.
@@ -27,6 +27,7 @@ import { keepClear } from '../app-ext/keep-clear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
 import { LAST, allAtOnce, createHouseGoods, goodsSteps, R as HOME } from './house-goods.js';
 import { districtIndex } from './ground-boxes.js';
+import { keyOf } from '../interact/knock.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto: 5, xbanner: 6, standpipe: 7, lightbox: 8 };
@@ -561,9 +562,12 @@ export function createStreetClutter({ THREE }, scene) {
     dress = dressScooter(THREE, scene, moto);
     for (let i = 0; i < 600 && !sent && !dead && globalThis.__koopWork; i++) yield; // not when made in one go
   };
+  // Things that somebody has knocked over (interact/knock.js) stay where they fell: the new layout takes their place from there.
+  const clutter = scene.userData.clutter = { kinds: null, version: 0, moved: new Map(), mesh: part => part === PART.moto ? moto : clutter.kinds?.[part] };
+  const fallen = (part, i) => { const o = clutter.moved.size && clutter.moved.get(keyOf(part, o3.position.x, o3.position.z)); if (!o?.m) return null; o.i = i; o.v = clutter.version + 1; return o.m; };
   const put = (part, tint, design) => {
     o3.updateMatrix();
-    rows[part].at.push(...o3.matrix.elements);
+    rows[part].at.push(...(fallen(part, rows[part].at.length / 16) || o3.matrix.elements));
     rows[part].color.push(part / PARTS, tint / 8, design / DESIGNS);
   };
   const publish = n => {
@@ -575,12 +579,12 @@ export function createStreetClutter({ THREE }, scene) {
       m.count = r.at.length / 16;
     });
     shown = n;
-    page.sync(); page.show(true);
+    page.sync(); page.show(true); clutter.kinds = kinds; clutter.version++;
   };
   const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
   const chunkShops = (tx, tz) => {
     const k = tx + ',' + tz;
-    if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
+    if (!shops.has(k)) { if (shops.size > 63) shops.delete(shops.keys().next().value); shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
     return shops.get(k);
   };
   // push() moves the point it is given; nobody here wants the answer, so one point serves all of the thousands of questions.
@@ -616,7 +620,7 @@ export function createStreetClutter({ THREE }, scene) {
   const park = (x, y, z, yaw, tint) => {
     if (bikes >= MOTO.max) return;
     o3.position.set(x, y, z); o3.rotation.order = 'YXZ'; o3.rotation.set(0, yaw + (hash(Math.round(x * 10), Math.round(z * 10)) < .5 ? Math.PI / 2 : -Math.PI / 2), 0);
-    o3.updateMatrix(); moto.setMatrixAt(bikes, o3.matrix); moto.setColorAt(bikes++, col.setRGB(...MOTO.paint[tint & 3]));
+    o3.updateMatrix(); const m = fallen(PART.moto, bikes); if (m) o3.matrix.fromArray(m); moto.setMatrixAt(bikes, o3.matrix); moto.setColorAt(bikes++, col.setRGB(...MOTO.paint[tint & 3]));
   };
   // households of the villa lanes
   const homes = createHouseGoods(scene, { stairs: (x, z, r) => !!clear?.stairs(x, z, r), blocked });
@@ -811,6 +815,6 @@ export function createStreetClutter({ THREE }, scene) {
   const tick = setInterval(run, 1000);
   return {
     get count() { return shown + bikes; }, get motorbikes() { return bikes; },
-    dispose() { dead = 1; clearInterval(tick); clearTimeout(later); homes.dispose(); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
+    dispose() { dead = 1; delete scene.userData.clutter; clearInterval(tick); clearTimeout(later); homes.dispose(); page?.dispose(); kinds?.forEach(m => m.geometry.dispose()); material?.dispose(); if (moto) { dress.dispose(); moto.removeFromParent(); moto.geometry.dispose(); moto.material.dispose(); } atlas?.dispose(); },
   };
 }
