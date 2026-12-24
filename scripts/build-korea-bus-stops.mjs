@@ -5,6 +5,8 @@
  *         data/bus/official/osm-stops.tsv.gz (OSM via Overture 2026-11-18.0, ODbL). 공식 정류장이 60 m 안에 없는 곳만 OSM으로 채운다.
  *   서울(청크가 있는 곳), 북한(대략 군사분계선 북쪽), 규슈는 뺀다.
  *   자리, 방향: scripts/lib/bus-place.mjs. 정류장 점을 25 m 안 도로 옆 쉘터 자리로 옮기고, 도로가 없거나 쉘터가 차도에 걸리면 뺀다.
+ *   노선 자료(data/bus/routes)가 1.5 km 안에 있는 곳은 그 노선이 서는 정류장만 둔다. 그 둘레에는 자료의 버스만 다니므로, 다른 정류장은 기다려도 버스가 오지 않는다
+ *   (단순화: 실제로는 있지만 노선을 아직 모르는 정류장도 빠진다). 노선 자료가 없는 동네는 모두 둔다.
  *   런타임: public/props-ext/korea-stops.js가 가까운 타일을 받아 scene.userData.xs(쉘터 자리 후보)로 넘긴다.
  *   출력 타일: [[쉘터 x, z, tx, tz, 이름, 정류장 번호, 노선 "r1;r2"]] (x,z 0.1 m, tx,tz 0.001), 타일 목록은 public/data/korea-bus-stops.json { k }.
  *   노선 칸은 OSM에 적힌 번호뿐이다. 실제 노선은 public/bus 타일(scripts/bake-bus.mjs)에 있다.
@@ -22,12 +24,28 @@ const seoulChunk = new Set(fs.readdirSync(path.join(ROOT, 'public/chunks')).filt
 const st = {}, inc = k => { st[k] = (st[k] || 0) + 1; }, T = new Map(), near = new Map(), NEAR = 60;
 const cell = v => Math.floor(v / NEAR);
 const add = (x, z, r) => { const k = Math.floor(x / 16000) + '_' + Math.floor(z / 16000); if (!T.has(k)) T.set(k, []); T.get(k).push(r); };
+// 노선이 서는 자리: 15 m 격자(서는 곳인가)와 1.5 km 격자(노선 자료가 있는 동네인가)
+const HIT = 15, AREA = 1500, sites = new Map(), towns = new Map();
+const put = (M, w, x, z) => { const k = Math.floor(x / w) + ',' + Math.floor(z / w); M.has(k) ? M.get(k).push([x, z]) : M.set(k, [[x, z]]); };
+const within = (M, w, x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of M.get(Math.floor(x / w) + a + ',' + (Math.floor(z / w) + b)) || []) if (Math.hypot(q[0] - x, q[1] - z) < w) return true; return false; };
+const ROUTES = path.join(ROOT, 'data/bus/routes'), seen = new Set();
+for (const g of fs.readdirSync(ROUTES)) for (const f of fs.readdirSync(path.join(ROUTES, g))) {
+  if (!f.endsWith('.json')) continue;
+  const j = JSON.parse(fs.readFileSync(path.join(ROUTES, g, f), 'utf8')), used = new Set(j.routes.flatMap(r => r.stops));
+  for (const i of used) {
+    const [, , lat, lon] = j.stops[i], k = lat + ',' + lon; if (seen.has(k)) continue; seen.add(k);
+    const [x, z] = xz(lon, lat), p = placeStop(x, z), q = typeof p === 'string' ? { x, z } : p;
+    put(sites, HIT, q.x, q.z); put(towns, AREA, q.x, q.z);
+  }
+}
+const noBus = (x, z) => !within(sites, HIT, x, z) && within(towns, AREA, x, z);
 for (const s of nationalStops()) {
   if (PASS.test(s.name)) { inc('pass'); continue; }
   const [x, z] = xz(s.lon, s.lat);
   if (seoulChunk.has(Math.floor(x / 500) + '_' + Math.floor(z / 500))) { inc('seoul'); continue; }
   const p = placeStop(x, z);
   if (typeof p === 'string') { inc(p); continue; }
+  if (noBus(p.x, p.z)) { inc('noRoute'); continue; }
   const g = cell(p.x) + ',' + cell(p.z), row = [Math.round(p.x * 10), Math.round(p.z * 10), Math.round(p.tx * 1000), Math.round(p.tz * 1000), s.name, s.ars, ''], N = near.get(g) || near.set(g, []).get(g);
   // 이름만 다른 같은 자리(시군 경계의 겹친 목록)는 하나만
   if (N.some(q => Math.hypot(q[0] - row[0], q[1] - row[1]) < 60)) { inc('same'); continue; }
@@ -38,6 +56,7 @@ for (const l of zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data/bus/offici
   let twin = null;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(cell(x) + a + ',' + (cell(z) + b)) || []) { const d = Math.hypot(q[0] - r[0], q[1] - r[1]); if (d < NEAR * 10 && (!twin || d < twin[0])) twin = [d, q]; }
   if (twin) { if (r[6] && !twin[1][6] && twin[1][2] * r[2] + twin[1][3] * r[3] > 0) twin[1][6] = r[6]; inc('osmTwin'); continue; }
+  if (noBus(x, z)) { inc('osmNoRoute'); continue; }
   add(x, z, r); inc('osm');
 }
 const keys = [...T.keys()].sort(), want = new Map(keys.map(k => [`bs_${k}.json`, JSON.stringify(T.get(k).sort((a, b) => a[0] - b[0] || a[1] - b[1]))]));

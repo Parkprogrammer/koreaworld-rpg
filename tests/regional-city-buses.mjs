@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { osmTile } from './helpers/osm-stops.mjs';
 import * as THREE from 'three';
 import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
@@ -33,8 +34,7 @@ if (!process.argv[2]) {
     // Sparse and dense stop data exercise different fallback behaviour.
     if (sampled && !['Andong', 'Jinju'].includes(name)) continue;
     i++;
-    // 정류장 자료가 성긴 곳의 추정 정류장: 공식 정류장이 전국을 촘촘히 채워, 12곳에 하나만 남겨 그런 곳을 흉내 낸다
-    const r = spawnSync(process.execPath, [me, String(la), String(lo), name === 'Jinju' ? '1' : '12'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const r = spawnSync(process.execPath, [me, String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 });
     const line = (r.stdout || '').split('\n').find(l => l.startsWith('{') && l.includes('"gapData"'));
     assert.ok(line, `${name}: child run (${r.status}) ${(r.stderr || '').slice(-600)}`);
     const d = JSON.parse(line);
@@ -43,7 +43,7 @@ if (!process.argv[2]) {
     assert.equal(d.estOff, 0, `${name}: every estimated stop on a route`);
     for (const h of [13, 20]) {
       const x = d[h];
-      assert.ok(x.busAvg >= 6 && x.dwellAvg > 0 && x.onMain >= 0.3, `${name} ${h}:00: buses running and stopping (${x.busAvg}, ${x.dwellAvg}, ${x.onMain})`);
+      assert.ok(x.busAvg >= 6 && x.dwellAvg > 0 && x.onMain >= 0.5, `${name} ${h}:00: buses running and stopping (${x.busAvg}, ${x.dwellAvg}, ${x.onMain})`);
       assert.ok(x.mainBusShare >= minShare, `${name} ${h}:00: main road share ${x.mainBusShare}`);
     }
     if (name === 'Jinju') assert.equal(d.est, 0, `Jinju: no estimated stops with dense data (${d.est})`);
@@ -90,12 +90,10 @@ globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // a Wednesday: the we
 const st = { pos: new THREE.Vector3(0, 0, 0), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 // regional stops as public/props-ext/korea-stops.js hands them over (scene.userData.xs within 1.5 km, real public/korea/bs_*.json tiles)
 const scene = new THREE.Scene(), xs = [];
-for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f))) {
-  const [gx, gz] = f.slice(3, -5).split('_').map(Number);
-  if (Math.abs(gx * 16000 + 8000 - X) > 10000 || Math.abs(gz * 16000 + 8000 - Z) > 10000) continue;
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
+// 노선 자료가 있는 도시는 정류장 타일도 그 노선에 맞춰져 있다. 추정 노선은 OSM 정류장만 있던 때의 자료로 본다
+for (let gx = Math.floor((X - 1500) / 16000); gx <= Math.floor((X + 1500) / 16000); gx++) for (let gz = Math.floor((Z - 1500) / 16000); gz <= Math.floor((Z + 1500) / 16000); gz++) {
+  for (const s of osmTile(`korea/bs_${gx}_${gz}.json`)) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
 }
-{ const thin = +process.argv[4] || 1, all = xs.splice(0); xs.push(...all.filter((_, i) => i % thin === 0)); }
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals;
 T.update(1 / 30, st.pos, null, null);

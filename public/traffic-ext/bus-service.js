@@ -156,7 +156,7 @@ export function createBusService({ origin, get }) {
       if (!(++work % 12)) yield;
       const m = snapStop(s, edges, edgeBuckets, lo, hi, extra) || (/터미널|정류소|차고지|환승|역|종점/.test(s.name) || ends.has(s)) && snapStop({ ...s, tx: 0, tz: 0 }, edges, edgeBuckets, lo, hi, extra, YARD) || median(s, by); if (!m) continue;
       const e = m[0];
-      if (!(e.stopS > 0)) { e.stopS = max(min(18, e.L / 2), min(e.L - 7, m[1])); e.sn = s.name; }
+      if (!(e.stopS > 0)) { e.stopS = max(18, min(e.L - 7, m[1])); e.sn = s.name; }
       at.set(k, [e, e.stopS]);
     }
     yield;

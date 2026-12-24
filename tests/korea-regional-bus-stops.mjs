@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { osmTile } from './helpers/osm-stops.mjs';
 import * as THREE from 'three';
 import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
@@ -58,7 +59,7 @@ const scene = new THREE.Scene(), xs = [];
 for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f))) {
   const [gx, gz] = f.slice(3, -5).split('_').map(Number);
   if (Math.abs(gx * 16000 + 8000 - X) > 10000 || Math.abs(gz * 16000 + 8000 - Z) > 10000) continue;
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
+  for (const s of osmTile('korea/' + f)) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
 }
 assert.ok(xs.length > 30, `real Seomyeon bus stops (${xs.length})`);
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
@@ -73,9 +74,8 @@ for (const k of order) loaded.set(k, full.get(k)); cc++;
 for (let k = 0; k < 60; k++) frame();
 const E = T.graph.edges.filter(e => e.kr && !e.dead), stopE = E.filter(e => e.stopS > 0), served = stopE.filter(e => e.b), rb = T.stats().regionalBus;
 console.log(`[info] ${xs.length} stops within 1.5 km, ${stopE.length} snapped to an edge, ${served.length} on an estimated route; ${rb.routes} routes, planning ${rb.ms.toFixed(1)} ms`);
-assert.ok(stopE.length >= 30 && served.length >= 100, 'the 12 estimated routes reach many of the snapped stops'); // 공식 정류장은 촘촘해 12개 노선이 다 돌지 못한다
-assert.ok(rb.ms < 70, // 공식 정류장(1.5 km 안 288곳)으로 촘촘해져 40 ms에서 올렸다. 실제 노선 자료가 있는 곳에서는 돌지 않는다
-  `route planning ${rb.ms} ms`);
+assert.ok(stopE.length >= 30 && served.length >= stopE.length * 0.9, 'estimated routes reach nearly every snapped stop');
+assert.ok(rb.ms < 40, `route planning ${rb.ms} ms`);
 console.log('[PASS] 1. routes cover the snapped stops');
 
 const buses = () => T.agents.filter(a => a.isBus && a.active && a.edge?.kr), prev = new Map(), lastE = new Map(), ev = [], dw = [], busy = new Map();
@@ -118,7 +118,7 @@ assert.equal(first.size, 0, 'every first stop was served');
 assert.ok(ev.length >= 12, `buses call at stops (${ev.length})`);
 assert.ok(dw.length >= 6 && Math.min(...dw) >= 7.9 && Math.max(...dw) <= 14.1, 'regional dwell 8 to 14 s');
 assert.ok(med(ev.map(v => v.sh)) < 8, 'buses stand next to the shelter');
-assert.ok(steps > 50 && onRoute >= steps * 0.85, 'buses keep to their route order');
+assert.ok(steps > 50 && onRoute >= steps * 0.9, 'buses keep to their route order');
 console.log('[PASS] 2. buses call at the stops in route order and dwell');
 console.log(`[info] doors: up to ${doorMax} doorways, frames with a count other than 2 per bus at a stop ${doorBad}, doorways right of travel ${doorRight}, left ${doorLeft}`);
 assert.ok(doorMax >= 4 && doorBad === 0, 'two doorways per bus standing at a stop');

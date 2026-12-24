@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { osmTile } from './helpers/osm-stops.mjs';
 import * as THREE from 'three';
 import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
@@ -57,7 +58,7 @@ const scene = new THREE.Scene(), xs = [];
 for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs_-?\d+_-?\d+\.json$/.test(f))) {
   const [gx, gz] = f.slice(3, -5).split('_').map(Number);
   if (Math.abs(gx * 16000 + 8000 - X) > 10000 || Math.abs(gz * 16000 + 8000 - Z) > 10000) continue;
-  for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
+  for (const s of osmTile('korea/' + f)) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(x - X, z - Z) < 1500) xs.push({ name: s[4], x, z, tx: s[2] / 1000, tz: s[3] / 1000, ref: s[5], routes: s[6] }); }
 }
 assert.ok(xs.length > 30, `real Seomyeon bus stops (${xs.length})`);
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
@@ -72,7 +73,7 @@ for (const k of order) loaded.set(k, full.get(k)); cc++;
 for (let k = 0; k < 60; k++) frame();
 const E = T.graph.edges.filter(e => e.kr && !e.dead), stopE = E.filter(e => e.stopS > 0), served = stopE.filter(e => e.b), rb = T.stats().regionalBus;
 console.log(`[info] ${xs.length} stops within 1.5 km, ${stopE.length} snapped to an edge, ${served.length} on an estimated route; ${rb.routes} routes, planning ${rb.ms.toFixed(1)} ms`);
-assert.ok(stopE.length >= 30 && served.length >= 100, 'the 12 estimated routes reach many of the snapped stops'); // 공식 정류장은 촘촘해 12개 노선이 다 돌지 못한다
+assert.ok(stopE.length >= 30 && served.length >= stopE.length * 0.9, 'estimated routes reach nearly every snapped stop');
 console.log('[PASS] 1. routes cover the snapped stops');
 
 
@@ -120,12 +121,12 @@ const win = { __i18nStrict: false, __i18nDict: Promise.resolve({ ok: true, json:
 const vctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
 vm.runInContext(fs.readFileSync(path.join(ROOT, "public/i18n/i18n.js"), "utf8"), vctx);
 await win.__i18n.enable();
-const tr = s => win.__i18n.tr(s).replace(/ \([^()]*[가-힣][^()]*\)/g, ''), HAN = /[가-힣]/; // 영어 뒤 괄호의 한국어는 괜찮다 (CLAUDE.md 3장)
+const tr = s => win.__i18n.tr(s), HAN = /[가-힣]/;
 const board = trafficMeta.toast.board;
 for (const nm of ['경상감영공원 ~ 경대사대부설고등학교', name0, '심야 진양교차로 ~ 서면역', '공공시설 ~ 병원']) {
   const a = tr(nm), b = tr(board.replace('{no}', '1').replace('{name}', nm));
   assert.ok(!HAN.test(a) && / ~ /.test(a), nm + ' => ' + a);
-  assert.ok(!HAN.test(b) && (nm === name0 || b.includes(a.replace(/^Night /, ''))), b); // name0은 자료에서 온 이름이라 혼자일 때와 문장 속에서 로마자가 다를 수 있다
+  assert.ok(!HAN.test(b) && b.includes(a.replace(/^Night /, '')), b);
 }
 assert.equal(tr('공공시설 ~ 병원'), 'Public facility ~ Hospital');
 assert.match(tr('부전시장 ~ 경남공고'), / ~ Gyeongnam Technical High School$/);

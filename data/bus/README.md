@@ -76,5 +76,5 @@ node scripts/bus/find.mjs --via 고흥군 고흥터미널 녹동  # 경유지 �
 ## 공유 도구 / Shared tools
 
 - `scripts/bus/official.mjs`: 전국 공식 파일을 `data/bus/official/`로 정리합니다.
-- `scripts/build-korea-bus-stops.mjs`: 게임에 서는 정류장(`public/korea/bs_*.json`)을 전국 공식 정류장으로 만들고, 60 m 안에 공식 정류장이 없는 곳만 OSM으로 채웁니다.
+- `scripts/build-korea-bus-stops.mjs`: 게임에 서는 정류장(`public/korea/bs_*.json`)을 전국 공식 정류장으로 만들고, 60 m 안에 공식 정류장이 없는 곳만 OSM으로 채웁니다. 노선 자료가 1.5 km 안에 있는 곳은 그 노선이 서는 정류장만 세웁니다(단순화). 기다려도 버스가 오지 않는 쉘터를 막기 위해서이고, 노선을 더하면 정류장도 늘어납니다. 노선을 고친 뒤에는 이 스크립트도 다시 돌립니다.
 - `public/traffic-ext/bus-net.js`: 구운 타일의 형식과, 게임이 타일을 이어 노선으로 만드는 코드입니다.
