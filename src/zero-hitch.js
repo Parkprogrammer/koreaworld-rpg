@@ -31,7 +31,8 @@ export let warmObj = () => Promise.resolve();
 const _wq = [];
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
-export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
+// The wait starts with the first object of a batch: restarting it on every call let a caller that adds often (car wheels) hold the whole queue back for good.
+export const warmHidden = o => { if (o) { if (!_wq.length) _wf = 0; _wq.push(o); } };
 // Only materials controlled by the building cutaway can use this variant.
 const cutaway = new WeakMap();
 export function registerCutaway(materials, opacity = .34) {
@@ -92,7 +93,9 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const gate = o => {
     if (gated.has(o)) return; // 가려진 물체를 뗐다 다시 붙이면(프로필 사진) 가림 값 false를 원래 값으로 기억해 영영 안 보였다
     // compileAsync는 경량 three 빌드에서 빠져 있어 compile(제출만, 비차단) 뒤 프로그램 isReady를 직접 확인한다
-    const ms = [...renderer.compile(o, camera, scene)], t0 = performance.now();
+    // Only what is shown: hidden templates, other levels and parts switched on later are built when first drawn (the skip below
+    // covers that). Ordering everything built about a hundred programs that were never drawn in a 30 s walk (cloud, ?hz=1).
+    const ms = [...renderer.compile({ isObject3D: true, traverse: cb => o.traverseVisible(cb), traverseVisible() {} }, camera, scene)], t0 = performance.now();
     let want = o.visible, live = 1, tid = 0;
     Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: v => { want = v; } });
     const open = () => { if (!live) return; live = 0; clearTimeout(tid); gates.delete(open); gated.delete(o); delete o.visible; o.visible = want; };
