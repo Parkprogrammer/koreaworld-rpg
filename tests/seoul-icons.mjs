@@ -77,6 +77,9 @@ const GROUP=[
   ['beonsachang','번사창','Beonsachang Arsenal Workshop','0_-5',[78]],
   ['yundongju-hall','윤동주문학관','Yun Dong-ju Literary Museum','-2_-6',[11],[12, 91]],
   ['craft-museum','서울공예박물관','Seoul Museum of Craft Art','1_-3',[159,163],[162]],
+  ['eunpyeong-hanok-museum','은평역사한옥박물관','Eunpyeong History Hanok Museum','-8_-17',[36]],
+  ['jeongdok-library','정독도서관','Jeongdok Public Library','0_-4',[430,435,436,437],[438]],
+  ['folk-flea-market','서울풍물시장','Seoul Folk Flea Market','8_-2',[326]],
 ];
 for(const [id,name,english,tile,kept,gone=[]] of GROUP) {
   const roof=site(id,name,english), all=lots(tile);

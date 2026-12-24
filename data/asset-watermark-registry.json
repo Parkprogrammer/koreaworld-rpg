@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3126,
-  "layer2Assets": 3021,
+  "totalAssets": 3129,
+  "layer2Assets": 3024,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -20135,6 +20135,35 @@
       "tris": 2756
     },
     {
+      "path": "models/heroes/eunpyeong-hanok-museum.glb",
+      "watermarkId": "models/heroes/eunpyeong-hanok-museum.glb",
+      "sha256": "2274d293af54199172e0bd65df9f59b270a83ead46f174a892dba0c35e6816b6",
+      "bytes": 297880,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 638,
+      "matchedBits": 541,
+      "matchRate": 0.847962,
+      "zScore": 17.5781,
+      "tris": 5784,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/everland-carousel.glb",
       "watermarkId": "models/heroes/everland-carousel.glb",
       "sha256": "6d781404b07c8f6557973b208db3e66bdcc12614940f5f94ca8896f01747b5aa",
@@ -21139,6 +21168,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/folk-flea-market.glb",
+      "watermarkId": "models/heroes/folk-flea-market.glb",
+      "sha256": "8e03d4b98ba80343eb0d8049d61977379cedcdbcd279f953121c0c97a419409e",
+      "bytes": 320916,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 913,
+      "matchedBits": 854,
+      "matchRate": 0.935378,
+      "zScore": 26.3107,
+      "tris": 9011,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004166666666666667,
+            0.004166666666666667,
+            0.004166666666666667
           ],
           "t": [
             0,
@@ -34854,6 +34912,35 @@
       "matchRate": 0.801794,
       "zScore": 21.1342,
       "tris": 12699,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jeongdok-library.glb",
+      "watermarkId": "models/heroes/jeongdok-library.glb",
+      "sha256": "f8343d6c3d797cb2067b83fc912819f2a6f17652357d76e8cdfba0d4016c09a6",
+      "bytes": 384880,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 993,
+      "matchedBits": 948,
+      "matchRate": 0.954683,
+      "zScore": 28.6558,
+      "tris": 7493,
       "quantTransforms": [
         {
           "s": [
