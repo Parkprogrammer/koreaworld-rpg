@@ -54,7 +54,7 @@ globalThis.__game = { st: { pos: { x: 0, z: 0 } } };
   assert.equal(im.rIM.own.length, 1); assert.ok(im.rIM.own[0].press(new T.BoxGeometry(S.width, 1, S.length)).attributes.position.count > 24, 'lettering follows the dent');
   d.dispose(); assert.equal(root.children.length, 1); assert.equal(im.rIM.own.length, 0);
 }
-{ const { im } = kind('scooter_125'); assert.equal(createStreetDents(T, specs).hit(car(im, 0), 12, ...rear), false); }
+{ const { im } = kind('scooter_125'); const d = createStreetDents(T, specs); assert.equal(d.hit(car(im, 0), 5, ...rear), false, 'a two-wheeler that stays up'); assert.equal(d.hit(car(im, 0), 12, ...rear), true); frame(d); frame(d); assert.ok(d.cars.values().next().value.list[0].tip, 'it lies on one side'); }
 { // the real crash: hit from behind on the right half, repaired with the car
   const { im } = kind(), target = car(im, 0); target.motion[6] = 4.7; target.motion[4] = -.6;
   const me = { id: 'sedan_c', speed: 20, yaw: Math.PI, pos: new T.Vector3(), hp: 100 };
