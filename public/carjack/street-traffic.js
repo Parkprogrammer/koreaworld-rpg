@@ -4,6 +4,7 @@ import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dlvStop } from '../traffic-ext/freight.js';
 import { dayType } from '../lib/shop-hours.js';
+import { createManners } from '../traffic-ext/manners.js';
 import { curveKmh, edgeRadius, wetSpeed, HARD_SPEED } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
@@ -39,6 +40,7 @@ export function createStreetTraffic() {
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
   const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
+  const manners = createManners({ G, onWalk, road: roadVehicle });
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
   function flow(tr, dt) {
@@ -367,6 +369,7 @@ export function createStreetTraffic() {
     get lanes() { return { loaded: lnSt === 2, edges: lnN }; },
     get turnBans() { const b = G().traffic?.graph?.tb; return { loaded: tbSt === 2, pairs: b?.size || 0 }; },
     get routes() { return { idx: !!rtIdx, tiles: [...RTT].map(([k, o]) => k + (o ? '' : '?')).join(' ') }; },
+    manners,
     get uturnList() { return [...uturns]; },
     get stats() { return { pulls: pulls.size, boarding: boarding.size, shifted: shifted.size, uturning: uturns.size, uturns: uDone, uTry, uSeen }; },
     update(dt) {
@@ -383,6 +386,7 @@ export function createStreetTraffic() {
       stops(tr, dt);
       garbage(tr, dt);
       uturn(tr, dt);
+      manners.update(tr, dt);
       // 탈 사람: 문 앞까지 걸어가면 탄다
       for (const a of boarding) if (a._rd || a.ab || !a.st) boarding.delete(a); else if (hypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.wt = 0; a.st = 0; boarding.delete(a); }
       // 배달 오토바이 차로 사이 빠져나가기: 신호 대기 줄에서 앞차에 막히면 1,2차로 사이(차선 위)로 붙어 줄 앞으로 나간다.

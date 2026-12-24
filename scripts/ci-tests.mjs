@@ -215,6 +215,8 @@ const shared = new Map(Object.entries({
   'public/app-ext/kerb-line.js': ['street-kerb-props','prop-levels'],
   'public/app-ext/prop-wear.js': ['prop-wear','webgpu-parity','prop-levels','street-furniture'],
   'public/app-ext/precip.js': ['precip','webgpu-parity'],
+  'public/traffic-ext/manners.js': ['traffic-manners','driving'],
+  'public/traffic-ext/driving.js': ['traffic-manners','driving'],
   'public/traffic-ext/headlamps.js': ['traffic-led','webgpu-parity'],
   'public/traffic-ext/far-lamps.js': ['traffic-led','webgpu-parity'],
   'public/app-ext/prop-levels.js': ['prop-levels','station-street-details','street-furniture','street-prop-recovery'],

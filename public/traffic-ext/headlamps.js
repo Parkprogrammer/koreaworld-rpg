@@ -61,7 +61,8 @@ const vertex = `
     v=offset/spread;
     tint.w=1.+halfBar/spread;
     vec3 colour=amber?vec3(1.,.29,.015):head?vec3(1.,.98,.91):vec3(1.,.046,.014);
-    float energy=head?1.13:stop?1.04:.61;
+    bool flash=head&&mod(floor(bits*.125),4.)==1.; // headlamp flash (manners.js), or one phase of a siren
+    float energy=flash?2.6:head?1.13:stop?1.04:.61;
     if(amber)energy=.92;
     energy=mix(energy,max(energy,1.05),far); // the brightest thing on a lit road
     float gain=smoothstep(7.,22.,d)*mix(1.,.8,smoothstep(300.,1500.,d))*(1.-smoothstep(uHaze.x,uHaze.y,d));
