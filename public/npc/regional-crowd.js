@@ -1105,9 +1105,10 @@ export function createMetroFlow(opt = {}) {
       n++;
       const k = m.x.toFixed(1) + ',' + m.z.toFixed(1), fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
+      let ev; // the event crowd here, asked once for both ways
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1) * (opt.real ? stationHourF(m.s, ctx.h, ctx.wkEnd, i) : 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * (ev ??= metroEvent(m)) * (opt.k || 1) * (opt.real ? stationHourF(m.s, ctx.h, ctx.wkEnd, i) : 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
@@ -1371,9 +1372,10 @@ export function createShelterWait(riders, opt = {}) {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
+      if ((q.t -= dt) > 0) { stats.maxWait = Math.max(stats.maxWait, q.line.length); continue; } // nobody can join yet
       const bi = opt.seoul && BS ? (q.bs ??= busStopAt(q.x, q.z)) : -1;
       const want = opt.seoul ? (bi >= 0 ? Math.min(WAIT_SEOUL[1], Math.floor(WAIT_SEOUL[0] * pedDensity(h, !!ctx.we) * evCrowd(q.x, q.z) * busStopF(bi, h) + ((q.hk >>> 5) % 10) / 10)) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1])) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_PEAK * (q.bk ?? 1));
-      if ((q.t -= dt) <= 0 && q.line.length < want) {
+      if (q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         // nobody is called over from the pavement to a median stop: they would walk through the traffic
         let a = q.md ? null : (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];

@@ -310,7 +310,7 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   const upX = (x, k) => { x.k = k; _q.setFromAxisAngle(_yA, x.yw); _m4.compose(_p.set(x.x, x.y, x.z), _q, sizeOf(x.s,x.e,XB+k)); canI.setMatrixAt(XB + k, _m4); glI.setMatrixAt(XB + k, _m4); _c.setStyle(x.s.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(XB + k, _c); aI.array[XB + k] = x.s._c ?? BL; aN.array[XB + k] = noOf(x.e); };
   const syncX = pos => {
     if (pos) xP = { x: pos.x, z: pos.z }; if (!xP) return false;
-    const nn = []; for (const x of XE) if (x.e[4] !== 0 && Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
+    const nn = []; for (const x of XE) if (x.e[4] !== 0 && Ma(x.x - xP.x) < 900 && Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
     if (!nn.length) mapExits = links;
     if (nn.length === xN.length && nn.every((x, k) => x === xN[k])) return false;
     mapExits = nn.concat(links);
@@ -384,15 +384,19 @@ function createSubwaySystem({ scene, walk, isDriving, origin = SEOUL_ORIGIN, hei
   }
 
   const sH = new Float64Array(4);
+  let turn = 0;
   function refreshHeights(pos) {
     // Teleports and moving trains call this directly, before the next
     // street-prop tick. The rail index coalesces nearby requests.
     if(pos) scene.userData.railNear?.prepare?.(pos.x,pos.z);
     let ch = syncS(pos) | syncX(pos);
+    // Stations beyond 2 km are not drawn: an eighth of them each time. syncS has already put the ones that came near in a slot.
+    turn = turn + 1 & 7;
     for (const s of stations) {
+      if (s._slot < 0 && (s._i & 7) !== turn) continue;
       let rs = false;
       if (!s._cs && streamer?.isChunkLoaded?.(Mf(s._rx / 500), Mf(s._rz / 500))) { snapSt(s, 1); s._cs = rs = true; }
-      if (sampleTerrainPair) { sH.set([s.exitX, s.exitZ, s.totemX, s.totemZ]); sampleTerrainPair(sH); }
+      if (sampleTerrainPair) { sH[0] = s.exitX; sH[1] = s.exitZ; sH[2] = s.totemX; sH[3] = s.totemZ; sampleTerrainPair(sH); }
       else { sH[0] = hAt(s.exitX, s.exitZ, s.y); sH[1] = hAt(s.totemX, s.totemZ, s.totemY); }
       if (xP && Mh(s.exitX - xP.x, s.exitZ - xP.z) < 900) { sH[0] = onWalk(s.exitX, s.exitZ, sH[0]); sH[1] = onWalk(s.totemX, s.totemZ, sH[1]); }
       if (rs || Ma(sH[0] - s.y) > .04 || Ma(sH[1] - s.totemY) > .04) { s.y = sH[0]; s.totemY = sH[1]; upInst(s); ch = true; }

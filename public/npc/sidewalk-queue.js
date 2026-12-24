@@ -84,7 +84,8 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
     } else task.timer = setTimeout(continueBoot, stalled ? 8 : 50, task);
   }
 
-  function tick(x, z, low) {
+  // busy: the caller has a long job of its own this step, so build nothing now (a finished graph is still handed over).
+  function tick(x, z, low, busy) {
     const radius = low ? 1 : 2;
     if (idle && cx === x && cz === z && unchanged(radius)) return false;
     idle = false;
@@ -101,9 +102,13 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
       changed = true;
     }
     if (job && (job.nets ? !job.nets.every(current) : !near(job, x, z, radius) || !current(job))) job = null;
+    if (busy && live.length && !job?.result?.done) return changed;
     job ??= schedule(radius);
     if (!job) return changed;
+    const waiting = !job.result?.done;
     advance(job, end);
+    // The new graph makes the citizens choose their paths again in the same step. Hand it over on the next one, which links nothing.
+    if (waiting && job.result.done && job.nets && live.length) return changed;
     if (!job.result.done) {
       if (!live.length && globalThis.document?.hidden === false) {
         job.lastFrame = now();
