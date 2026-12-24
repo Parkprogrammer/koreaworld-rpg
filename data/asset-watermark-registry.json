@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3074,
-  "layer2Assets": 2969,
+  "totalAssets": 3076,
+  "layer2Assets": 2971,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -6886,6 +6886,35 @@
             0.00048828125,
             0.00048828125,
             0.00048828125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/bike-chungju-tangeumdae.glb",
+      "watermarkId": "models/heroes/bike-chungju-tangeumdae.glb",
+      "sha256": "59f39a1dbae910ea27bb0676d8fc916fda1b207d67cf926a01439e01929fa6b1",
+      "bytes": 86888,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 333,
+      "matchedBits": 303,
+      "matchRate": 0.90991,
+      "zScore": 14.9603,
+      "tris": 2677,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
@@ -36338,6 +36367,35 @@
           "t": [
             -0.2044064998626709,
             4.724999904632568,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lake-myeongam-cheongju.glb",
+      "watermarkId": "models/heroes/lake-myeongam-cheongju.glb",
+      "sha256": "cb2b8a17130e4cf35028560084df8aff4f01491b242d08e6c879e3afb180d2f8",
+      "bytes": 198956,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 578,
+      "matchedBits": 505,
+      "matchRate": 0.873702,
+      "zScore": 17.9688,
+      "tris": 5054,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
             0
           ]
         }
