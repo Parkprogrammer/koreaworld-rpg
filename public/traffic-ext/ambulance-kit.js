@@ -68,7 +68,7 @@ function toGeometry(THREE, cut, lists) {
 }
 
 // ---- 색을 칠한 상자와 막대를 한 형상으로 ----
-function builder(THREE) {
+export function builder(THREE) {
   const P = [], N = [], C = [], W = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), col = new THREE.Color(), e = new THREE.Euler();
   const add = (g, hex, x, y, z, rx = 0, ry = 0, rz = 0, w = 0) => {
     const q = g.index ? g.toNonIndexed() : g; m.makeRotationFromEuler(e.set(rx, ry, rz)).setPosition(x, y, z); nm.getNormalMatrix(m); col.set(hex);

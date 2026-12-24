@@ -1559,7 +1559,7 @@ export function createCarjack(g) {
   }
   function stepWanted() {
     const w = tr()?.wanted;
-    if (officer || w?.patrol) stepOfficer(w, lastDt);
+    if (officer || w?.patrol && !tr()?.dispatch?.custody?.busy) stepOfficer(w, lastDt);
     const peak = w?.takeEscape?.();
     if (peak) {
       const won = peak * 8000;
@@ -1568,7 +1568,7 @@ export function createCarjack(g) {
     }
     if (w?.held && st.mode === 'drive' && !exitA) { C.speed = 0; exitCar(); }
     const bust = w?.takeBust?.();
-    if (bust) payBust(bust);
+    if (bust && !detain(bust)) payBust(bust);
     if (towing && !exitA && st.mode === 'walk') tow();
   }
   // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
@@ -1580,11 +1580,24 @@ export function createCarjack(g) {
     if (p && q.addWon(-p) === false) return 0;
     return p;
   }
+  const fineOf = lv => (tr()?.wantedSpec || {}).fine?.[lv] ?? lv * 50000;
+  // 서울에서는 경찰관이 순찰차에 태워 경찰서로 데려간다(traffic-ext/custody.js). 벌금은 풀려날 때 한 번 낸다. 곁에 섰던 경찰관은 그 몸 그대로 넘긴다
+  function detain(lv) {
+    const c = tr()?.dispatch?.custody; if (!c?.arrest) return false;
+    const n = officer?.d && !officer.fl ? officer : null;
+    if (!c.arrest(lv, { officer: n, fine: fineOf(lv), settle: () => payFine(lv, 'freed'), ready: () => st.mode === 'walk' && !exitA })) return false;
+    if (n) officer = null; else if (officer && !officer.d) { releaseCitizen(officer); officer = null; }
+    towing = st.mode === 'drive' || !!exitA; save.busted = (save.busted || 0) + 1; store();
+    return true;
+  }
   function payBust(lv) {
-    const S = tr()?.wantedSpec || {}, fine = S.fine?.[lv] ?? lv * 50000, paid = pay(fine);
     towing = st.mode === 'drive' || !!exitA;
     save.busted = (save.busted || 0) + 1; store();
-    const msg = paid < fine && G().quests?.addWon ? LT('bustedShort', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT('busted', { w: fine.toLocaleString() });
+    payFine(lv);
+  }
+  function payFine(lv, k = 'busted') {
+    const fine = fineOf(lv), paid = pay(fine);
+    const msg = paid < fine && G().quests?.addWon ? LT(k + 'Short', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT(k, { w: fine.toLocaleString() });
     if (msg) toast(msg);
   }
   function tow() {

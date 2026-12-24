@@ -578,5 +578,6 @@ export function createDispatch(c) {
   if (c.coll?.hits && c.scene) import('./station-front.js').then(m => { if (!c.closed()) F = m.createStationFronts(c, { bases: () => DB?.fire || [], front, at }); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
   join(import('./fires.js'));
+  join(import('./custody.js'));   // 체포된 플레이어를 경찰서로 (api.custody)
   return api;
 }

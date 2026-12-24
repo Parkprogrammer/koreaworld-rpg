@@ -14,6 +14,8 @@
 //   m.hold = { x, z, y, yaw, v }              carried along by something else (behind a stretcher): no walking of its own. null ends it
 //   m.down                                    hit by the player's car. It gets up by itself; wait for it
 //   m.remove()                                aboard again, or gone
+//   crew.adopt({ o, d, pose }, { id, x, y, z, yaw })   somebody who already stands there joins with the body they have
+//   crew.give(m) -> { o, d, pose }            leaves the crew but keeps the body, for whoever moves it from now on
 //   crew.frame(dt, addOb)                     once a frame: moves everybody and makes traffic wait for them
 //   crew.dispose()
 // createWalker(env, o) is the walking alone (a stretcher uses it): { x, y, z, yaw, v, go, step }.
@@ -156,17 +158,27 @@ export function createCrew(c) {
   function add({ id, dress, x, z, y = 0, yaw = 0, color = 0xd8571c, r = .28 }) {
     const o = new THREE.Group(), n = { o, pose: { gesture: 'none', yaw } };
     o.name = 'emergency-crew'; o.position.set(x, y, z); o.rotation.y = yaw;
-    const m = createWalker(env, { x, y, z, yaw, r });
+    const m = member(id, n, { x, y, z, yaw, r });
+    loadPerson(n, look => dress(look, id)).then(() => { if (m.gone) return; if (!n.d) standIn(o, color); m.ready = true; scene.add(o); });
+    return m;
+  }
+  function member(id, n, at) {
+    const o = n.o, m = createWalker(env, at);
     Object.assign(m, {
       id, n, o, ready: false, down: null, hold: null, gone: false,
       act(name, options) { return keepDoing(n, name, options); },
       local(px, py, pz) { const dx = px - m.x, dz = pz - m.z, s = sin(m.yaw), k = cos(m.yaw), b = 1 / (n.d?.body?.size || 1); return [(dx * k - dz * s) * b, (py - m.y) * b, (dx * s + dz * k) * b]; },
       remove() { if (m.gone) return; m.gone = true; const i = list.indexOf(m); if (i >= 0) list.splice(i, 1); o.removeFromParent(); releaseCitizen(n); },
     });
-    loadPerson(n, look => dress(look, id)).then(() => { if (m.gone) return; if (!n.d) standIn(o, color); m.ready = true; scene.add(o); });
     list.push(m);
     return m;
   }
+  /** 이미 서 있는 사람(쫓던 경찰관)을 그 몸 그대로 이어받는다. n: { o, d, pose } */
+  function adopt(n, { id = '', x = n.o.position.x, y = n.o.position.y, z = n.o.position.z, yaw = n.o.rotation.y, r = .28 } = {}) {
+    n.pose = { gesture: 'none', yaw }; const m = member(id, n, { x, y, z, yaw, r }); m.ready = true; if (!n.o.parent) scene.add(n.o); return m;
+  }
+  /** 몸은 남기고 명단에서만 뺀다(차에 앉은 사람은 차가 움직인다). 돌려받은 n은 부른 쪽이 releaseCitizen으로 치운다 */
+  function give(m) { const i = list.indexOf(m); if (i >= 0) list.splice(i, 1); m.gone = true; m.act(null); return m.n; }
   function struck(m, dt, car, PC) {
     const hit = touch(PC, m, .32, dt);
     if (!(hit?.speed > 2.2)) return;
@@ -204,5 +216,5 @@ export function createCrew(c) {
       addOb?.(m.x, m.y, m.z, .5, 1, m);
     }
   }
-  return { list, env, add, frame, dispose() { for (const m of [...list]) m.remove(); for (const x of own) x.dispose?.(); own.length = 0; plain = null; } };
+  return { list, env, add, adopt, give, frame, dispose() { for (const m of [...list]) m.remove(); for (const x of own) x.dispose?.(); own.length = 0; plain = null; } };
 }
