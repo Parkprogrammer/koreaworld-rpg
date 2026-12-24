@@ -14,7 +14,10 @@
 //   현관: 디딤판, 옆벽, 차양(civic 캐노피 판과 기둥을 감쌈), 등, 유리문. 밤에는 등과 문 안쪽이 밝음. 충돌체 없음(지방 계단실 띠와 같음)
 //   그리기: 거리 상자 공용 메시(public/props-ext/box-pool.js)로 넘김, 그리기 호출 +0, 상자 하나에 삼각형 12. 세부는 36m, 95m 안에서만
 //   세대 경계벽: 워커 발코니 띠(충돌체 ledge)마다 유리 셰이더(px.1.1.glsl balcony sashes)와 같은 칸에 세로 벽 하나. 폭 0.45m, 벽에서 0.34m 돌출, 180m 안 앞쪽만.
-//     단지(150m 칸 해시)마다 한 색: 흰 벽 그대로 또는 가라앉은 도장색. 폭,돌출,색,비율 모두 추정
+//     단지(450m 칸 해시)마다 한 색: 흰 벽 그대로 또는 가라앉은 도장색. 폭,돌출,색,비율 모두 추정
+//   측벽 도장: 짧은 변(8m+, 발코니나 이웃 건물이 없는 벽)에 세로 색면(넓은 띠, 양끝 띠, 한쪽 띠와 가는 줄, 전체 색면 중 단지마다 하나)과
+//     1층 높이의 어두운 석재 밑단과 밝은 줄, 단지 셋 중 하나쯤은 층마다 작은 창 한 줄. 색은 경계벽과 같은 단지 색,
+//     src/apt-numbers.js의 동 번호 자리(옥상 3.5~6.1m 아래)는 비움. 무늬,색,치수,비율 모두 추정, 실제 단지의 도장이 아님
 import { boxPool } from '../props-ext/box-pool.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, rnd, lin } = L;
@@ -87,7 +90,35 @@ export function make(L) {
   const GLASS = [0.085, 0.145, 0.245], PANE = [[0.05, 0.08, 0.13], [0.12, 0.2, 0.32], [0.24, 0.27, 0.29]], LOBBY = [0.085, 0.09, 0.08], LAMP = [0.95, 0.9, 0.78], WARM = [1, 0.62, 0.32], GLOW = 5;
   // 보이는 거리(m, 카메라에서 탑까지): 층 띠와 유리 색 변화, 층 사이 벽판과 현관, 나머지(몸통, 유리 띠, 옥탑)는 배치 반경까지
   const NEAR = 36, MID = 95, FAR = 1e4;
+  // 단지 = 450m 칸(추정): 같은 단지의 경계벽과 측벽은 같은 색,같은 무늬
+  const estate = (b, k) => rnd(Mround(b.x0 / 450) + k * 31, Mround(b.z0 / 450) - k * 17);
   const FIN = [WALL, [0.25, 0.235, 0.21], [0.19, 0.225, 0.265], [0.25, 0.185, 0.15], [0.22, 0.24, 0.205], [0.23, 0.23, 0.23], WALL, [0.32, 0.305, 0.275]], FINS = 180;
+  const PAINT = FIN.map(c => c === WALL ? [0.3, 0.295, 0.28] : c), STONE = [[0.115, 0.105, 0.095], [0.13, 0.13, 0.13], [0.15, 0.115, 0.09]], GABLE = 500;
+  // 측벽 한 면: put(가운데에서 옆으로, 밑, 폭, 높이, 색, 앞면 돌출, 보이는 거리)
+  const gable = (b, l, g, top, put) => {
+    const col = PAINT[Math.floor(estate(b, 0) * 8) % 8], pale = col.map((c, i) => (c + WALL[i]) / 2), kind = estate(b, 1), foot = g + 3.3, low = foot + 0.22, cap = top - 7.2, h = cap - low;
+    put(0, g - 0.6, l - 0.04, foot - g + 0.6, STONE[Math.floor(estate(b, 2) * 3) % 3], 0.09, GABLE);
+    put(0, foot, l - 0.04, 0.22, FRAME, 0.11, 200);
+    let at = 0;
+    if (kind < 0.35) { // 가운데 넓은 색면과 옆의 옅은 띠
+      const w = Mround(l * 4.6) / 10;
+      put(0, low, w, h, col, 0.07, GABLE);
+      if (l > 10) for (const e of [-1, 1]) put(e * (w / 2 + 0.45), low, 0.5, h, pale, 0.07, GABLE);
+      at = l / 2 - 1.2;
+    } else if (kind < 0.6) { // 양끝 세로 띠, 옥상까지(좁은 벽은 동 번호 밑까지)
+      const full = l >= 9.6, w = full ? Mmin(1.7, l / 2 - 3.7) : l * 0.2;
+      for (const e of [-1, 1]) put(e * (l / 2 - w / 2 - 0.02), low, w, full ? top - low - 0.1 : h, col, 0.07, GABLE);
+    } else if (kind < 0.82) { // 한쪽 넓은 띠와 가는 줄
+      const w = l * 0.36;
+      put(w / 2 - l / 2 + 0.02, low, w, h, col, 0.07, GABLE);
+      put(w - l / 2 + 0.75, low, 0.55, h, pale, 0.07, GABLE);
+      at = l / 4;
+    } else { // 아래 넓은 색면, 위에 옅은 띠
+      put(0, low, l - 0.04, h * 0.72, col, 0.07, GABLE);
+      put(0, low + h * 0.72 + 0.35, l - 0.04, 0.9, pale, 0.07, GABLE);
+    }
+    if (estate(b, 3) < 0.4) for (let y = low + 1.1; y < cap - 1; y += 2.9) { put(at, y - 0.06, 0.82, 1.02, FRAME, 0.1, 60); put(at, y, 0.7, 0.9, GLASS, 0.12, 140); }
+  };
   // 발코니 띠 한 벽의 세대 경계벽. 띠의 창 칸 번호는 둘째 점에서 0으로 시작, 세대 폭은 5~7칸(벽 방향으로 정함: 셰이더와 같은 정수 식)
   //   own = 띠가 붙은 동: 색은 동마다 하나, 짧은 벽은 동 번호 자리라 양끝만
   const partyWalls = (b, own, short) => {
@@ -95,7 +126,7 @@ export function make(L) {
     let nx = dz / l, nz = -dx / l;
     if ((b.pts[4] - X) * nx + (b.pts[5] - Z) * nz < 0) nx = -nx, nz = -nz;
     const whole = v => Math.floor(Math.abs(v) * 97 + 0.5), wide = 5 + (whole(nx) + whole(nz) * 2) % 3;
-    const col = FIN[Math.floor(rnd(Mround(own.x0 / 150), Mround(own.z0 / 150)) * 8) % 8], y = b.lb - 1.2, h = b.top + b.ledge - 1.55 - y, yaw = Matan2(nx, nz), seoul = [], at = [0.23 / l, 1 - 0.23 / l];
+    const col = FIN[Math.floor(estate(own, 0) * 8) % 8], y = b.lb - 1.2, h = b.top + b.ledge - 1.55 - y, yaw = Matan2(nx, nz), seoul = [], at = [0.23 / l, 1 - 0.23 / l];
     if (!short) for (let u = wide; u < N - 1; u += wide) at.push(1 - u / N);
     for (const t of at) seoul.push({ x: ax + dx * t + nx * 0.17, y, z: az + dz * t + nz * 0.17, yaw, s: [0.45, h, 0.34], col, r: FINS });
     return { x: ax + dx / 2, y, z: az + dz / 2, yaw, s: [1, 1, 1], col, nx, nz, fins: wide, seoul };
@@ -126,6 +157,15 @@ let parts;
         const box = (t, d, y, sx, sy, sz, col, r) => { const s = (t - l / 2) * sg; parts.push({ x: ax + dx / 2 - ux * s + nx * d, y, z: az + dz / 2 - uz * s + nz * d, yaw, s: [sx, sy, sz], col, r }); };
         const at = (t, d) => [ax + dx * t / l + nx * d, az + dz * t / l + nz * d];
         const along = Math.abs(dx * f.ux + dz * f.uz) / l;
+        // 측벽: 높은 이웃이나 발코니가 바로 앞에 없을 때만
+        if (l >= 8 && along < 0.35) {
+          const g = Mmin(...[0.03, 0.5, 0.97].map(k => H(...at(l * k, 0.4))));
+          if (![0.1, 0.3, 0.5, 0.7, 0.9].some(k => [0.4, 1.6].some(d => { const [x, z] = at(l * k, d); return bAt(x, z).some(o => o !== b && o.top > g + 7 && pip(x, z, o.pts)); }))) {
+            parts = [];
+            gable(b, l, g, top, (o, y, sx, sy, col, d, r) => box(l / 2 + o, d / 2 - 0.05, y, sx, sy, d + 0.1, col, r));
+            out.push({ x: ax + dx / 2, y: g, z: az + dz / 2, yaw, s: [1, 1, 1], col: WALL, nx, nz, r: GABLE, gable: l, seoul: parts });
+          }
+        }
         if (l >= 9 && along > 0.8 && nz < -0.5) {
           const m = l / Mmax(1, Mround(l / 24)); // 꺾인 동은 9m+ 토막마다 하나, 탑끼리 20m 넘게
           for (let t = m / 2; t < l; t += m) {
