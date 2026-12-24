@@ -514,8 +514,8 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.fit=(buildings,veto,annexes)=>{
-    joinAnnexes(buildings,annexes);
+  f.fit=({buildings,tx,tz},veto)=>{
+    joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);
     clearPavilions(buildings,veto);

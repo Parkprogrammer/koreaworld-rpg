@@ -285,12 +285,12 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
   // 준공연도 연대,구조(public/data/bldg-era.bin을 메인이 푼 Map, 건물 순서대로 1바이트). 청크 건물 수가 다르면 쓰지 않음(src/building-era.js eraRows와 같은 규칙)
   const ERA = aligned(I.bldgEra?.get(key)), hanok = aligned(TB[19]?.[key]);
   // Running sum: the index of each building with a real shop (data/real-shops.json).
-  // Negative entries ~w after it: on an open yard with no road close by, or in a covered market, wall w opens all the same.
-  const yard = {}, RS = TB[21]?.[key]?.map(d => d < 0 ? (yard[[rs, ~d]] = d) : rs += d);
+  // Negative entries ~w after it: on an open yard with no road close by, or in a covered market, wall w opens all the same (kept as building + (w + 1) / 1000).
+  const RS = TB[21]?.[key]?.map(d => d < 0 ? rs - d / 1e3 : rs += d);
   const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
-  SM?.fit?.(buildings,veto,TB[22]?.[key]); // public/structs/annexes.js sets b.mid and b.q
+  SM?.fit(ch,veto); // public/structs/annexes.js sets b.mid and b.q
   roofParts = structures?.fitLots(buildings, roofParts);
   if (isNear) for (const { pts: Q, h } of buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
   const ST = PROFILE[6], PG0 = PROFILE[7], TR0 = PROFILE[8];
@@ -401,7 +401,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
         const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
-        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (yard[[bIdx, i]] || fr(4) || fr(10) || fr(15, 4) ||
+        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (RS?.includes(bIdx - ~i / 1e3) || fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
           h < 20 && (!fitted || fitted.shopEdges?.[i]) && fr(22, 4) &&
@@ -879,7 +879,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
         flush();
       }
       if (runs.length) { r.s = runs; r.so = offsets; }
-    } else if (isNear && c == 6 && !rCode && w >= 4) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 넓은 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이
+    } else if (isNear && c == 6 && !rCode && (w >= 4 || pts.some(p => ht(...p, 1) % 6 == 0))) ribbon(P, w, ry, rCol, 1, 0, 0, 1, 3); // 보행가(명동 등)는 아스팔트 대신 보도블록, 연석,점자 띠 없이. 좁은 길은 도시 바닥(cover 0, 6)에 닿을 때만, 풀밭 안의 길은 그대로
     else { // 길가 보행로는 보도블록 (road-structs besideRoad): 차도를 건너는 곳만 나눠 그대로 둔다
       const e = c > 6 ? pts.some(p => ht(...p, 1)) && w / 50 : isNear || c < 3 ? rCode : 0; // 산책로: det 0 안에 폭(w*.02)을 실어 셰이더가 가장자리를 잔디에 녹임
       for (const s of isNear && c > 6 && SM?.fw?.(P, ry) || [P]) s.p ? ribbon(s, w, ry, lin(TB[4][6]), 1, 0, 0, 1, 3) : ribbon(s, w, ry, rCol, e);

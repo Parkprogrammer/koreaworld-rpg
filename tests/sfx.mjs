@@ -163,6 +163,7 @@ g4.fleet.paraOpen = true; await run4(); assert.ok(asked.includes('chute_open') &
 const heli = { visible: true, position: { x: 0, y: 80, z: 0 } }; g4.scene = { getObjectByName: n => (n === 'police-heli' ? heli : null) }; await new Promise(r => setTimeout(r, 2100)); await run4(2); // 장면 검색은 2초에 한 번
 assert.ok(sfx4.loops.heli_outside.g.gain.value > 0, 'police helicopter overhead'); heli.visible = false; await run4(); assert.equal(sfx4.loops.heli_outside.g.gain.value, 0);
 g4.traffic = { agents: [{ active: true, kind: 'sedan', motion: Float64Array.from([0, 10, 0, 0, 8, 0, 0, 1, 0, 0, 0, 0, 0, 0]) }] }; await new Promise(r => setTimeout(r, 300)); await run4(2); await new Promise(r => setTimeout(r, 300)); await run4(2);
+for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 80)); await run4(2); } // 엔진 녹음을 못 받은 것을 안 뒤에 예전 고리를 받는다
 const passing = [...sfx4.street.voices.values()][0]; assert.ok(passing.tg.gain.value > 0 && passing.eg.gain.value > 0, 'a car going past');
 g4.traffic.agents[0].motion[4] = 300; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.street.voices.size, 0, 'gone once out of earshot'); g4.traffic = {};
 sfx4.cue('shutter'); await run4(); assert.ok(asked.includes('shutter'));

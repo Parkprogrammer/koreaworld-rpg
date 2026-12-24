@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3121,
-  "layer2Assets": 3016,
+  "totalAssets": 3127,
+  "layer2Assets": 3022,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7031,6 +7031,35 @@
             0.002,
             0.002,
             0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/beonsachang.glb",
+      "watermarkId": "models/heroes/beonsachang.glb",
+      "sha256": "33f99439af9115a559add0084facaa89075441c9c75ea82567ad5ad834793a2a",
+      "bytes": 312784,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 879,
+      "matchedBits": 702,
+      "matchRate": 0.798635,
+      "zScore": 17.7078,
+      "tris": 6139,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
           ],
           "t": [
             0,
@@ -17212,6 +17241,35 @@
       ]
     },
     {
+      "path": "models/heroes/craft-museum.glb",
+      "watermarkId": "models/heroes/craft-museum.glb",
+      "sha256": "ffe4aaec60d70ed284337c6196980c0fa7e634fbcdbfe012ea949e600214f27b",
+      "bytes": 522940,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1046,
+      "matchedBits": 900,
+      "matchRate": 0.860421,
+      "zScore": 23.3134,
+      "tris": 10409,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/craft-yeoju-ceramic.glb",
       "watermarkId": "models/heroes/craft-yeoju-ceramic.glb",
       "sha256": "9ae9a5941ee3d81dde829c338fab390a40b3d2889ebd60dfbbfd757760960da3",
@@ -26997,6 +27055,35 @@
       ]
     },
     {
+      "path": "models/heroes/gwanak-weverpolis.glb",
+      "watermarkId": "models/heroes/gwanak-weverpolis.glb",
+      "sha256": "0ea0d475be06784473c376ee60086b70a1a993b91411009ca177a8e9a6b0d076",
+      "bytes": 807756,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2121,
+      "matchedBits": 1955,
+      "matchRate": 0.921735,
+      "zScore": 38.8454,
+      "tris": 16034,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gwanggyo-department-store.glb",
       "watermarkId": "models/heroes/gwanggyo-department-store.glb",
       "sha256": "7532c372f6639e0314a71627f36cd1e4ce25c4a9f8c57b95ff5e09a8f90e34ac",
@@ -30774,6 +30861,35 @@
             10.080122947692871,
             81.31750273704529,
             1.3098030090332031
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/heojun-museum.glb",
+      "watermarkId": "models/heroes/heojun-museum.glb",
+      "sha256": "bc0e0c535654ccba4f20bbb6395c671cafcf832e8fa251001f7d272b6549c041",
+      "bytes": 394132,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1124,
+      "matchedBits": 976,
+      "matchRate": 0.868327,
+      "zScore": 24.6972,
+      "tris": 8684,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -51963,6 +52079,35 @@
       ]
     },
     {
+      "path": "models/heroes/seoul-science-center.glb",
+      "watermarkId": "models/heroes/seoul-science-center.glb",
+      "sha256": "5ea77777e8e4f19eab18ce2f71bf5dd9fb99494e0c4ec4621e8a7fea27e4690d",
+      "bytes": 248000,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 584,
+      "matchedBits": 471,
+      "matchRate": 0.806507,
+      "zScore": 14.8141,
+      "tris": 4736,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/seoul-square.glb",
       "watermarkId": "models/heroes/seoul-square.glb",
       "sha256": "5c7f2128e73187189f1971ce05046cd59c6a0badd6d4cf54a89d2e0f62dc55df",
@@ -63353,6 +63498,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yundongju-hall.glb",
+      "watermarkId": "models/heroes/yundongju-hall.glb",
+      "sha256": "f7a12530335c5204e682847e7d1f87e6416521e14834d6b3ad7a0b6ef4f286df",
+      "bytes": 141948,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1924,
+      "matchedBits": 1467,
+      "matchRate": 0.762474,
+      "zScore": 23.026,
+      "tris": 2122,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
           ],
           "t": [
             0,
