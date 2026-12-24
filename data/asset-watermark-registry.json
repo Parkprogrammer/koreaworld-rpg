@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2992,
-  "layer2Assets": 2887,
+  "totalAssets": 3000,
+  "layer2Assets": 2895,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -29902,6 +29902,238 @@
       "matchRate": 0.924132,
       "zScore": 28.0569,
       "tris": 7762,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-east-c1.glb",
+      "watermarkId": "models/heroes/pangyo2-east-c1.glb",
+      "sha256": "dc37aecd1291d91c5ce39b2ca48346e5f77790dac3e9f564e1ea5098116745c4",
+      "bytes": 529248,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2440,
+      "matchedBits": 2266,
+      "matchRate": 0.928689,
+      "zScore": 42.3513,
+      "tris": 14524,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-east-c2.glb",
+      "watermarkId": "models/heroes/pangyo2-east-c2.glb",
+      "sha256": "57bc3cf78d94b9346dedbbbc4e6ff34de8e9a2d44c934e53ecf7dbc068ec5fb3",
+      "bytes": 706004,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3293,
+      "matchedBits": 3078,
+      "matchRate": 0.93471,
+      "zScore": 49.8914,
+      "tris": 18478,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-east-hub.glb",
+      "watermarkId": "models/heroes/pangyo2-east-hub.glb",
+      "sha256": "271f5e0fde1023f6d209272d0bd20cbe72d2836adccf59affa7e17353117d3fe",
+      "bytes": 367168,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1811,
+      "matchedBits": 1746,
+      "matchRate": 0.964108,
+      "zScore": 39.501,
+      "tris": 9816,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-innovation.glb",
+      "watermarkId": "models/heroes/pangyo2-innovation.glb",
+      "sha256": "2db6ba91d87fa9cc11473ad07f4bd1c768ff827dd0fa39b7932e17141d53f38e",
+      "bytes": 209052,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 994,
+      "matchedBits": 993,
+      "matchRate": 0.998994,
+      "zScore": 31.4643,
+      "tris": 5589,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-loop.glb",
+      "watermarkId": "models/heroes/pangyo2-loop.glb",
+      "sha256": "537408e47206b2830ec27235cd50ca45d8b8dfa2282f482b6fc4cf19afa16551",
+      "bytes": 747960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3844,
+      "matchedBits": 3357,
+      "matchRate": 0.873309,
+      "zScore": 46.2903,
+      "tris": 19999,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-south.glb",
+      "watermarkId": "models/heroes/pangyo2-south.glb",
+      "sha256": "9693ee4054ccc523337e7716cdaa6e54d40e730575bd0e96e0143211e16b2a5b",
+      "bytes": 779432,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3779,
+      "matchedBits": 3411,
+      "matchRate": 0.90262,
+      "zScore": 49.5009,
+      "tris": 19814,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-west-row.glb",
+      "watermarkId": "models/heroes/pangyo2-west-row.glb",
+      "sha256": "017b032c525b776231455a0f4d0ef60d37425e50a517b7d1980481ea1d9600e2",
+      "bytes": 547372,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2701,
+      "matchedBits": 2422,
+      "matchRate": 0.896705,
+      "zScore": 41.2344,
+      "tris": 14540,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-west.glb",
+      "watermarkId": "models/heroes/pangyo2-west.glb",
+      "sha256": "98956c5261d403078990cd860dae993cc641ea07639785675ece55fdfdff4064",
+      "bytes": 677712,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3468,
+      "matchedBits": 3233,
+      "matchRate": 0.932238,
+      "zScore": 50.9087,
+      "tris": 19234,
       "quantTransforms": [
         {
           "s": [
