@@ -1874,6 +1874,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       const P = b.pts, n = P.length; let mx = 0, mz = 0, A = 0;
       for (let k = 0; k < n; k += 2) { mx += P[k]; mz += P[k + 1]; A += P[k] * P[(k + 3) % n] - P[(k + 2) % n] * P[k + 1]; }
       mx /= n / 2; mz /= n / 2; A = Ma(A) / 2;
+      if (A > 2300 && Math.hypot(mx - 179368, mz - 273626) < 16) { bCands.splice(i, 1); continue; } // a garage below the ground (OSM layer -1)
       if (!hillHome(mx, mz) || A > 420) continue;
       const v = hillView(mx, mz); // the open side of the viewpoint, 2: no house, 1: one low storey
       if (v > 1) { bCands.splice(i, 1); continue; }

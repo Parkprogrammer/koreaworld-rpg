@@ -1,10 +1,10 @@
 // Haedong Yonggungsa, Gijang, Busan (해동용궁사): the way down to the temple on the sea rocks and the shore around it.
 //   The halls, the terrace and the arched bridge are the landmark model (busan-haedong-yonggungsa). Here: the twelve zodiac guardians along the
 //   approach, the tall road safety pagoda, the dragon gate, the 108 steps with stone lanterns on both sides, the path to the golden Jijang who
-//   sits on the sunrise rock, boulders in the surf, black pines, strings of lotus lanterns that glow after dark.
+//   sits on the sunrise rock, boulders in the surf, strings of lotus lanterns that glow after dark.
 //   Places of paths, statues, pagoda and rock: OpenStreetMap (ODbL). The number of steps is the temple's own. Estimates: sizes, faces, dress
-//   and colours of the figures, lantern spacing, the gate, every boulder and tree.
-import { X, Z, pine, rnd, walk } from './site-kit.js';
+//   and colours of the figures, lantern spacing, the gate, every boulder.
+import { X, Z, rnd, walk } from './site-kit.js';
 
 const HX = X(129.2230983), HZ = Z(35.188419), P = (dx, dz) => [HX + dx, HZ + dz], LL = (la, lo) => [X(lo), Z(la)];
 const ST = 0xb7b1a5, ST2 = 0xa09a8e, STD = 0x89847a, GOLD = 0xc99432, GOLD2 = 0xa87820, ROCK = [0x8f7c62, 0x7d6d58, 0xa08c6e, 0x6e6252];
@@ -17,7 +17,7 @@ const HEROCLEAR = 34; // metres round the temple that belong to the landmark mod
 
 export function lantern(K, s = 1, glow = .9) {
   K.box(0, 0, 0, .62 * s, .2 * s, .62 * s, ST2); K.box(0, .2 * s, 0, .24 * s, .72 * s, .24 * s, ST, { top: .85, skip: 'bt' });
-  K.box(0, .92 * s, 0, .5 * s, .13 * s, .5 * s, ST2, { top: 1.12, skip: '' }); K.box(0, 1.05 * s, 0, .34 * s, .34 * s, .34 * s, 0xeab866, { g: glow, skip: 'bt' });
+  K.box(0, .92 * s, 0, .5 * s, .13 * s, .5 * s, ST2, { top: 1.12, skip: '' }); K.box(0, 1.05 * s, 0, .34 * s, .34 * s, .34 * s, 0xe9cd96, { g: glow, skip: 'bt' });
   K.box(0, 1.39 * s, 0, .72 * s, .2 * s, .72 * s, ST2, { top: .3, skip: '' }); K.box(0, 1.59 * s, 0, .12 * s, .16 * s, .12 * s, ST, { top: .3 });
 }
 // a robed guardian about 1.75 m tall on a 0.6 m plinth, +z is the front
@@ -110,13 +110,11 @@ export const site = {
       let shore = wet(x, z) ? 0 : 1; for (const [a, b] of [[9, 0], [-9, 0], [0, 9], [0, -9]]) shore |= wet(x + a, z + b) ? 2 : 0; if (wet(x, z)) { shore = 0; for (const [a, b] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) if (!wet(x + a, z + b)) shore = 2; }
       const slope = Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6, v = rnd(x, z);
       if (!(shore & 2 ? v < .6 : y > .6 && v < .1 + slope * .6) || way.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
-      const r = shore & 2 ? 1.5 + v * 2.6 : .9 + v * 2.2; K.rock(x, Math.max(y, -.6) - r * .15, z, r, ROCK[Math.floor(v * 97) % 4], { seed: gx + gz * 3, h: .75, n: 6, m: 3 }); if (++boulders > 90) break;
+      const r = shore & 2 ? 1.5 + v * 2.6 : .9 + v * 2.2; K.rock(x, Math.max(y, -.6) - r * .15, z, r, ROCK[Math.floor(v * 97) % 4], { seed: gx + gz * 3, h: .75, n: 7, m: 4 }); if (++boulders > 90) break;
     }
     yield; // the cliff that carries the terrace: large faces along its sea side
     for (let i = 0; i < 16; i++) { const a = -1.75 + i / 15 * 2.5, r = 35.5 + rnd(i, 21) * 3, x = HX + Math.cos(a) * r, z = HZ + Math.sin(a) * r, y = ground(x, z); if (way.some(([p, q]) => Math.hypot(p - x, q - z) < 5)) continue; K.rock(x, y - .4, z, 2.8 + rnd(i, 22) * 1.6, ROCK[i % 4], { seed: 60 + i, h: .95, n: 7, m: 4 }); }
-    yield; // 6. pines
-    let k = 0; for (const [dx, dz, h] of [[-33, -52, 8], [-20, -49, 7], [-9, -72, 6.5], [-16, -84, 8], [1, -66, 6], [5, -92, 7], [14, -78, 6], [-46, -46, 8], [28, 34, 6], [36, 22, 5.5], [5, 54, 8], [-24, 38, 8], [-40, 12, 8]]) { const [x, z] = P(dx, dz); if (way.some(([a, b]) => Math.hypot(a - x, b - z) < 3)) continue; K.at(x, ground(x, z), z, 0, () => pine(K, h, ++k)); }
-    yield; // 7. lotus lanterns on wires over the last turns of the steps and the lower court
+    yield; // 6. lotus lanterns on wires over the last turns of the steps and the lower court
     K.near(() => {
       const strings = [];
       for (let i = 0; i < 5; i++) { const a = flight(.02 + i * .05), b = flight(.12 + i * .05); strings.push([[a[0] - a[4] * 1.7, a[1] + 3.0, a[2] + a[3] * 1.7], [b[0] + b[4] * 1.7, b[1] + 3.0, b[2] - b[3] * 1.7]]); }

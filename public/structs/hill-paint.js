@@ -25,7 +25,14 @@ export const WALLS = [0xeeeae0, 0xe6e2d6, 0xf0e6cc, 0xa9cfe2, 0x8fbfd9, 0xbfe0ea
 export const ROOFS = [0x5287a5, 0x47789a, 0x6f9fb5, 0x659a88, 0x7dab96, 0xb8735a, 0xc78b69, 0xb9bcb8, 0xcfcdc4, 0xa8aaa8, 0xc9ad72, 0x9a9c98].map(hex);
 export const GABLE = [0x4d8fb8, 0x3f7fae, 0xb9684f, 0xc47a5a, 0x5fa58f, 0x6d7278].map(hex);
 export const hillHash = (x, z, s = 0) => { let h = Math.imul(Math.round(x * 4) + s * 7919, 374761393) + Math.imul(Math.round(z * 4) - s * 104729, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+// the slopes beside the village (Ami-dong, lower Gamcheon) have the same small painted houses, only fewer of them: share by eye
+const beside = (x, z) => x > 178880 && x < 179760 && z > 273560 && z < 274560;
 export function paintHill(wall, roof, x, z, h = 3) {
+  if (h < 9 && beside(x, z) && !hillHome(x, z) && hillHash(x, z, 3) < .6) {
+    const w = WALLS[Math.floor(hillHash(x, z) * WALLS.length)], r = ROOFS[Math.floor(hillHash(x, z, 1) * ROOFS.length)];
+    for (let i = 0; i < 3; i++) { wall[i] = wall[i] * .25 + w[i] * .7; roof[i] = roof[i] * .3 + r[i] * .65; }
+    return true;
+  }
   if (h >= 9 || !hillHome(x, z)) {
     // the school and flats round the village: no violet blocks, a pale cream instead
     if (hillTile(x - 150, z - 150, 300) && wall[2] > wall[1] * 1.12 && wall[0] > wall[1]) { const v = (wall[0] + wall[2]) / 2; wall[0] = v * 1.02; wall[1] = v * .96; wall[2] = v * .82; }
@@ -33,5 +40,6 @@ export function paintHill(wall, roof, x, z, h = 3) {
   }
   const w = WALLS[Math.floor(hillHash(x, z) * WALLS.length)], r = ROOFS[Math.floor(hillHash(x, z, 1) * ROOFS.length)], k = .86 + hillHash(x, z, 2) * .16;
   for (let i = 0; i < 3; i++) { wall[i] = w[i] * k; roof[i] = r[i] * k; }
+  roof.home = hillHash(x, z, 4) < .8; // plain walls down to the lane, one house in five keeps a shop front
   return true;
 }

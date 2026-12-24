@@ -115,12 +115,6 @@ export function shapes(ox = 0, oz = 0) {
   return K;
 }
 
-// black pine: leaning trunk, flat irregular pads of needles
-export function pine(K, h, seed) {
-  const a = rnd(seed, 1) * 6.283, l = .16 + rnd(seed, 2) * .3, at = t => [Math.cos(a) * l * h * t * t, h * t, Math.sin(a) * l * h * t * t], BARK = 0x5a4334, tone = [0x4c6640, 0x567246, 0x425a39];
-  K.tube([at(-.04), at(.25), at(.5), at(.75), at(.96)], t => h * (.03 - t * .02), BARK, { n: 5 });
-  for (let i = 0; i < 6; i++) { const t = .48 + i * .1, b = a + i * 2.4 + rnd(seed, i), r = h * (.24 - i * .022), [x, y, z] = at(t), q = i === 5 ? 0 : r * .85, e = [x + Math.cos(b) * q, y + h * .03, z + Math.sin(b) * q]; if (q) K.tube([[x, y - h * .03, z], e], .03 * h / 6, BARK, { n: 3 }); K.rock(e[0], e[1], e[2], r, tone[i % 3], { h: .44, n: 6, m: 3, seed: seed + i }); }
-}
 export function buildAll(site, K, ctx) { for (const _ of site.build(K, ctx)); return K; }
 
 export function toGeometry(THREE, K) {
