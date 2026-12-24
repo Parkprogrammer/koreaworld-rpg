@@ -874,6 +874,7 @@ streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
 setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
+streamer.sharpenGround(renderer);
 $('ld-scene').textContent = '준비 완료';
 stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.

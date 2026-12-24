@@ -3,7 +3,7 @@ import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish } from './sign-glyphs.js';
-import { installPbrTextures } from './pbr-textures.js';
+import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
 // 쉬는 날(토, 일, 공휴일; 번들 밖 public/lib/kr-holidays.js를 처음 쓸 때 받음, 그 전에는 토, 일만): 업무 빌딩 창 불이 대부분 꺼진다.
@@ -808,7 +808,7 @@ export const loadPbr = (rel, srgb, ry, apart) => new Promise(res => {
   img.onerror = () => res(null);
   const plain = () => { apart = 0; img.src = assetUrl(rel); };
   if (!apart || !globalThis.createImageBitmap) return plain();
-  fetch(assetUrl(rel)).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
+  fetch(assetUrl(rel), { priority: 'low' }).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(done).catch(plain);
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
@@ -3049,6 +3049,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (p?.fogFar != null) u.uFogFar.value = p.fogFar;
     },
     setWeatherPbr, ensurePbrTextures: () => Promise.race([Promise.all([pbrP, tGlbP]), new Promise(r => setTimeout(r, 25000))]).then(() => pbrTexs) /* late pictures and trees take their place by themselves */, getPbrTextures: () => pbrTexs,
+    // Called when the start button is up. A fast line brings the full ground pictures at once, a slow one after the city around the player.
+    sharpenGround(renderer) {
+      if (!renderer.isWebGLRenderer) return;
+      import(/* @vite-ignore */ new URL('lib/ground-scans.js', document.baseURI).href).then(({ fullScans, quietLine, lineRate }) => {
+        const fast = lineRate(performance.getEntriesByType('resource')) > 3000, cover = document.getElementById('loading'); // 24 Mbit/s
+        return fullScans({
+          renderer, street, load: name => loadPbr('textures/' + name + '.webp', false, 1, true), again: () => startScans(loadPbr),
+          quiet: () => fast ? null : quietLine({ playing: () => !cover || getComputedStyle(cover).display === 'none', busy: () => cQ.length + tQ.length + inFl.size + tInFl.size + cmtQ.length > 0 }),
+        });
+      }).catch(e => console.warn('[ground]', e));
+    },
     resetPerfCounters: () => P.fill(0),
     stats() {
       let near = 0, mid = 0, sf = 0; for (const e of loaded.values()) { e.lod === 'near' ? near++ : mid++; if (e.sf) sf++; }

@@ -76,6 +76,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
+  } else if (f === 'public/app-ext/skyline-light.js') {
+    // Large pictures go to the graphics card in strips, as the ground scans do.
+    assert.deepEqual(imps, ['../lib/picture-strips.js']);
+    assert.equal(typeof (await import('../public/lib/picture-strips.js')).sendInStrips, 'function');
   } else if (f === 'public/app-ext/far-shadow.js') {
     // City-wide shade and lamp light patch the same shader text.
     assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './still-shadow.js']);
