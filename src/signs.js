@@ -337,39 +337,10 @@ function nearbyBuildings(real, grid) {
 // after midnight, which no public list shows by store.
 const ALL_NIGHT = /편의점|세븐일레븐|미니스톱|^이마트24|^CU([^a-z]|$)|^GS25/i;
 
-// Match the actual props in the baked rooms: grill vents, bookshelves and
-// clothes rails are too specific for generic restaurants, schools or retailers.
-function roomKind(cat, name) {
-  if ((cat === 0 || cat === 1) && /베이커리|베이글|제과|디저트|빵집|빵$|케이크|떡집|떡방|파리바게뜨|뚜레쥬르/.test(name)) return 12;
-  if (cat === 0) {
-    if (/북카페|만화카페/.test(name)) return 4;
-    if (/스터디|키즈카페|게임카페|애견카페|노래|단란/.test(name)) return 0;
-    if (/술집|주점|주막|포차|호프|맥주|이자카야|칵테일|와인바|다이닝바|위스키/.test(name)) return 13;
-    if (/갈비|고[기깃]집|생고기|돼지집|삼겹|[곱막]창|양대창|화로|숯불구이|양꼬치|정육점?식당|새마을식당/.test(name)
-      && !/찜|탕|전골|국밥|치킨|버거|피자|김밥|족발/.test(name)) return 2;
-    if (/커피|카페|빽다방|coffee|caf[eé]|스타벅스|이디야|투썸플레이스|할리스|폴바셋|탐앤탐스|공차/i.test(name)) return 1;
-    return 9; // most places to eat only carry a name
-  } else if (cat === 1) {
-    if (/서점|문고|서적|책방/.test(name)) return 4;
-    if (/꽃집|꽃방|화원|플라워|꽃가게|꽃배달|플로리|화훼/.test(name)) return 6;
-    if (/의류|옷|양[복품]|한복|[여남]성복|아동복|보세|빈티지|구제|부티크|드레스|유니클로|에잇세컨즈|지오다노|무신사(스토어|스탠다드)/.test(name)
-      || (/패션/.test(name) && !/안경|잡화|신발|가방|화장품|시계|주얼리/.test(name))) return 7;
-    if (ALL_NIGHT.test(name)) return 14;
-    if (/[슈수]퍼(마켓|$)|^이마트|하나로마트|식자재|식료품|청과|과일|야채|채소|농산|상회|홈플러스|GS더프레시/i.test(name)) return 3;
-    if (/안경|잡화|문구|화장품|신발|올리브영|다이소|ABC마트/.test(name)) return 10;
-  } else if (cat === 2) {
-    if (/약국/.test(name)) return 10;
-    if (/병원|의원|치과|클리닉|의료원|내과|외과|안과|피부과|산부인과|이비인후과/.test(name)) return 8;
-  } else if (cat === 3) {
-    if (/도서관|서점|서적|책방/.test(name)) return 4;
-    if (/학원|교습|교육|수학|영어|논술/.test(name) && !/음악|보컬|연기|체육|미술|발레|댄스|태권도|요가|필라테스/.test(name)) return 11;
-  } else if (cat === 4 || cat === 5) {
-    if (cat === 4 && /헤어|미용실|이발|이용원|바버|미장원/.test(name) && !/애견|반려|동물|클리닉|이식/.test(name)) return 5;
-    if (/공인중개|부동산|연구소|법무|법률|변호사|세무|회계|인쇄|사무[소실]|여행사/.test(name)) return 11;
-    if (/금융|증권|은행$|신용금고/.test(name)) return 8;
-  }
-  return 0;
-}
+// What stands in the baked room behind a shop's window. The rules are in the `look` part of public/data/sign-brands.json, the first that fits
+// counts: [trades, room, words in the name, words it must not have]. Grill vents, bookshelves and clothes rails are too specific for
+// generic restaurants, schools or retailers, so those have a rule only where the name says it. Room 9: most places to eat only carry a name.
+export const roomKind = (cat, name) => LOOK.rooms?.find(r => r[0].includes(cat) && r[2].test(name) && !r[3]?.test(name))?.[1] || 0;
 
 // The worker stretches round(length / 4.5) bays to fill each wall. Map the
 // final sign centre into that UV interval, including any shift to avoid a neighbour.
@@ -794,8 +765,9 @@ const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]
 // 프랜차이즈 공용 간판: 판과 글자 대표색, 실제 간판의 표기(영문 워드마크면 영문), 글자 묶음별 색, 가로 색 띠.
 // 심벌 도형도 글자와 같은 아틀라스에 그린다. streamer가 public/data/sign-brands.json을 받아 setSignBrands로 넣기 전에는 기본 색을 쓴다.
 // 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율, y: 글자 올림 비율, g: [[64칸 SVG 경로, 색], ...] 글자 앞 도형(겹쳐 그림) }] 또는 같은 브랜드의 다른 이름(문자열)
-let BRAND_STYLE = {};
-export const setSignBrands = o => {
+let BRAND_STYLE = {}, LOOK = {}; // look: colours and places of the estimated boards, from the same file
+export const setSignBrands = (o, look) => {
+  if (look) LOOK = { ...look, rooms: look.rooms.map(r => r.map((v, i) => i > 1 ? RegExp(v, 'i') : v)) };
   BRAND_STYLE = {};
   for (const k in o) {
     const b = typeof o[k] === 'string' ? o[o[k]] : o[k], d = b?.[2];
@@ -812,19 +784,17 @@ const WIN_C = ['#fbf8f2', '#ffd43b', '#ff6b6b', '#fbf8f2', '#74c0fc', '#fbf8f2']
 const NEON = /(노래|코인|PC|피씨|호프|포차|주점|모텔|클럽|펍|게임|당구|비어|맥주|BAR|Bar)/;
 const V_BG = ['#c92a2a', '#1c5fb8', '#f2efe6', '#e8590c', '#2b8a3e', '#1d3f78', '#c2255c', '#f2efe6'];
 // 위층 판과 글자 색(추정). 흰 바탕이 가장 흔하고 약간 바랜 색.
-const FLEX = [['#e9e6dc', '#1b4685'], ['#e9e6dc', '#a32a2a'], ['#1f4f91', '#f4f1e8'], ['#e4e1d6', '#1d5c40'], ['#24603f', '#f4f1e8'], ['#e9e6dc', '#2a2c30'], ['#8f2a27', '#f4f1e8'], ['#d9b23c', '#2a2320'], ['#26303d', '#efe3c0']];
+const flex = () => LOOK.flex || [['#e9e6dc', '#1b4685']];
 // 채널 글자를 받치는 갈바 판과 글자 색(추정)
-const TRAY = [['#293643', '#f8f6f0'], ['#33291f', '#f6ecd6'], ['#d5d3cb', '#23303f'], ['#22392f', '#f8f6f0'], ['#3a3b3d', '#f8f6f0'], ['#d9d2c2', '#5a2320']];
+const trays = () => LOOK.tray || [['#293643', '#f8f6f0']];
 // Boards over a shop front (estimate): white with blue, red, green or black letters, then red, blue, green, yellow, orange, wood brown, charcoal and black.
 // White, red, yellow and blue boards stand between the dark ones on every Korean shopping street. One row of picks per trade, the last for pharmacies.
 const WHITE = '#f3f0e7', BOARDS = [[WHITE, '#1b4a94'], [WHITE, '#b8242a'], [WHITE, '#1c6a45'], [WHITE, '#26282c'], ['#b9262b', WHITE], ['#1f5aa8', WHITE], ['#1f7a48', WHITE], ['#e6b92e', '#2a2320'], ['#cf6420', WHITE], ['#6b4327', '#f6ecd6'], ['#232830', WHITE], ['#1a1b1d', '#f0c23a']];
 const PICK = ['1344789ab', '13456789a', '000256', '0123567', '1348ab', '023569a', '226'];
 // Streets of small cafes and studios: Seongsu, Yeonnam, Hannam, Garosu-gil, Seochon, Mangwon as [x, z, radius] in metres. Six boards in ten there
-// (estimate; one in twelve elsewhere) are plain sheet, wood or plaster with small single letters set apart on it.
-const CALM = [[6830, 2560, 750], [-4670, 230, 520], [2030, 3480, 520], [4000, 5120, 480], [-690, -1500, 420], [-6580, 1160, 420]];
-const SHEET = [['#d9d5ca', '#26282c'], ['#8b8a85', '#f4f1e8'], ['#2b2c2e', '#efe9dc'], ['#6d4a35', '#f6ecd6'], ['#c9c1b0', '#5a3a28'], ['#39443d', '#e9dfc6'], ['#efece4', '#26282c'], ['#7b3f2c', '#f4eadb']];
+// (estimate; one in twelve elsewhere) are plain sheet, wood or plaster with small single letters set apart on it. Places and colours: `look` in public/data/sign-brands.json, eight sheets.
 const calm = ([f, , , , , , , cat, name]) => !pharmacy(cat, name) && !/분식|떡볶|국밥|식당|의원$|부동산/.test(name) &&
-  (hashStr(name) >>> 16) % 100 < (CALM.some(c => Mhy(f[0] - c[0], f[1] - c[1]) < c[2]) ? 60 : 8);
+  LOOK.sheets && (hashStr(name) >>> 16) % 100 < (LOOK.at.some(c => Mhy(f[0] - c[0], f[1] - c[1]) < c[2]) ? 60 : 8);
 const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은행$/;
 
 function signStyle(it) {
@@ -832,7 +802,7 @@ function signStyle(it) {
   const br = it[10] || BRAND_STYLE[name];
   // 추정: 외벽 띠에 붙는 위층 간판은 플렉스 판(알루미늄 테두리, 인쇄 글자). 유리 글자는 커튼월에만 둔다.
   if (onBand(it) && cat !== 1 && cat !== 5 && !br && (hashStr(name) % 5) < 3) {
-    const [bg, face] = FLEX[(hashStr(name) >>> 5) % FLEX.length];
+    const [bg, face] = flex()[(hashStr(name) >>> 5) % flex().length];
     return { style: 'panel', flat: 1, bg, face, lt: false, accent: face, aspect: 1 };
   }
   // 2,3층 유리창 글자(시트지 커팅 글씨): 학원,병원,카페,미용실 등 위층 가게 상당수가 판 없이 창에 글자만 붙임
@@ -847,14 +817,14 @@ function signStyle(it) {
   if (br) { const lt = parseInt(br[0].slice(1, 3), 16) > 200; return { style: 'panel', bg: br[0], face: br[1], lt, accent: br[1], aspect: (hw * 2) / Mmax(.3, yT - yB), sp: br[2] }; }
   const h = hashStr(name), sm = h % 12, cleanWall = !f[12] || fl >= 2;
   if (fl === 1 && !cleanWall && calm(it)) {
-    const [bg, face] = SHEET[(h >>> 7) % SHEET.length]; return { style: 'panel', calm: 1, plain: 1, bg, face, lt: false, accent: face, aspect: 1 };
+    const [bg, face] = LOOK.sheets[(h >>> 7) % 8]; return { style: 'panel', calm: 1, plain: 1, bg, face, lt: false, accent: face, aspect: 1 };
   }
   const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 10 ? 'panel' : 'halo');
   // 추정 외장. 같은 업종에서 간판 형태와 판 색깔이 같이 반복되지 않도록 다른 비트를 쓴다.
   const rx = pharmacy(cat, name);
   const tone = h >>> 8, row = PICK[rx ? 6 : cat] || PICK[5], pair = BOARDS[parseInt(row[tone % row.length], 16)];
   const bg = style === 'halo' ? HALO_BG[tone % HALO_BG.length] : pair[0];
-  if (style === 'bar' && !backedLetters(it)) { const [tray, ink] = TRAY[(h >>> 9) % TRAY.length]; return { style, bg: '#202630', tray, face: ink, lt: false, accent: ink, aspect: 1 }; }
+  if (style === 'bar' && !backedLetters(it)) { const [tray, ink] = trays()[(h >>> 9) % trays().length]; return { style, bg: '#202630', tray, face: ink, lt: false, accent: ink, aspect: 1 }; }
   const face = style === 'halo' ? '#f4e8ce' : style === 'bar' ? (cat === 2 ? '#eefaf4' : (h & 8) ? '#faf3e2' : '#f8f6f0') : pair[1];
   // Only one board in four carries a line under the name.
   return { style, bg, face, lt: false, plain: Mfl(it[1] * 8) % 4 > 0, accent: rx ? '#12b886' : style === 'panel' ? face : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };

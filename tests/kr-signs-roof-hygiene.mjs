@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { getSignAtlas, getSignMaterial, disposeSignAtlas } from '../src/sign-glyphs.js';
-import { drawChannelSignCell, planChunkSigns, bakeGlyphSign, countSignVerts, createSignChunkTask, createChannelSign } from '../src/signs.js';
+import { drawChannelSignCell, planChunkSigns, bakeGlyphSign, countSignVerts, createSignChunkTask, createChannelSign, setSignBrands } from '../src/signs.js';
 import makeRooftops from '../public/app-ext/rooftops.js';
+setSignBrands({}, JSON.parse(fs.readFileSync(new URL('../public/data/sign-brands.json', import.meta.url))).look);
 
 let passed = 0;
 async function test(name, fn) {
