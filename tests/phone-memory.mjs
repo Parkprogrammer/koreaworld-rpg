@@ -147,17 +147,24 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   const later = () => { const d = due; due = []; for (const x of d) if (x.f) x.f(); }, all = [], settle = () => new Promise(ok => setImmediate(ok));
   class Fake { constructor() { this.got = []; this.gone = false; all.push(this); } postMessage(m) { assert(!this.gone, 'asked after it left'); this.got.push(m); } terminate() { this.gone = true; } }
   globalThis.setTimeout = f => { const t = { f }; due.push(t); return t; }; globalThis.clearTimeout = t => { if (t) t.f = null; };
+  const oldPage = globalThis.document;
+  const page = globalThis.document = Object.assign(new EventTarget(), { hidden: false });
   globalThis.Worker = Fake; globalThis.OffscreenCanvas ||= class {};
   try {
     const { treeWork } = await import('../public/props-ext/street-tree-work.js'), work = treeWork(), reply = (w, k, v) => w.onmessage({ data: [w.got[k][0], v] });
     const heads = work.run('open', 'trees.bin'); await settle(); reply(all[0], 0, ['h']); assert.deepEqual(await heads, ['h']);
     const g = work.run('grow', 'plan', 'close'); await settle(); later(); assert(!all[0].gone, 'a tree is growing'); reply(all[0], 1, 'tree'); assert.equal(await g, 'tree');
-    later(); assert(all[0].gone, 'the tree worker leaves');
+    later(); assert(!all[0].gone, 'no teardown while playing');
+    page.hidden = true; page.dispatchEvent(new Event('visibilitychange'));
+    assert(all[0].gone, 'the idle tree worker leaves in the background');
+    page.hidden = false;
     const two = [work.run('grow', 'gink', 'close'), work.run('grow', 'zelk', 'close')]; await settle();
     assert.equal(all.length, 2, 'one comes back for both'); assert.deepEqual(all[1].got.map(m => m[1]), ['open'], 'and reads the trees first');
+    page.hidden = true; page.dispatchEvent(new Event('visibilitychange'));
+    assert(!all[1].gone, 'never terminate while reading the tree book');
     reply(all[1], 0, ['h']); await settle(); assert.deepEqual(all[1].got.map(m => m[2]), ['trees.bin', 'gink', 'zelk']); reply(all[1], 1, 'a'); reply(all[1], 2, 'b'); assert.deepEqual(await Promise.all(two), ['a', 'b']); work.close();
 
-  } finally { Object.assign(globalThis, { setTimeout: realT, clearTimeout: realC }); W0 ? globalThis.Worker = W0 : delete globalThis.Worker; O0 ? globalThis.OffscreenCanvas = O0 : delete globalThis.OffscreenCanvas; }
+  } finally { if (oldPage) globalThis.document = oldPage; else delete globalThis.document; Object.assign(globalThis, { setTimeout: realT, clearTimeout: realC }); W0 ? globalThis.Worker = W0 : delete globalThis.Worker; O0 ? globalThis.OffscreenCanvas = O0 : delete globalThis.OffscreenCanvas; }
   console.log('resting tree worker ok');
 }
 console.log('instanced buffers ok');
@@ -187,6 +194,7 @@ try {
     let target = original, face = 4, mip = 2;
     const renderer = {
       getContext: () => gl, properties: { has: t => props.has(t), get: t => props.get(t) },
+      initTexture(t) { if (!props.has(t)) throw Error('missing sheet'); },
       resetState() { unpack.clear(); target = null; face = mip = 0; },
       state: { pixelStorei(k, v) { unpack.set(k, v); gl.pixelStorei(k, v); } },
       setRenderTarget(t, f, l) { target = t; face = f; mip = l; },
@@ -263,6 +271,19 @@ try {
     encoder.ready(); encoder.ready();
     if (polls !== complete) throw Error('ready shader polled again');
     upload(plain, 128, 128, (x, y) => [x, y, 90, 255]); up.length = 0;
+    const room = stats.array(128, 2, true), firstRead = reads;
+    for (const [image, layer, accept] of [[plain, 0, true], [noise, 1, false]]) {
+      const task = room.put(image, layer);
+      while (!task.done()) await new Promise(r => setTimeout(r, 5));
+      if (task.finish() !== accept) throw Error('wrong quality decision for ' + image.name);
+    }
+    if (reads !== firstRead) throw Error('array layers read back their scores');
+    const changed = room.put(plain, 1);
+    while (!changed.done()) await new Promise(r => setTimeout(r, 5));
+    const limit = stats.limit; stats.limit = 0;
+    if (changed.finish() || reads !== firstRead + 1) throw Error('ignored a new quality limit');
+    stats.limit = limit;
+    gl.deleteTexture(room.tex);
     const e = encoder.encode(props.get(plain).__webglTexture, 128, 128, 8, true, 'bytes'); while (!e.done()) await new Promise(r => setTimeout(r, 5));
     e.finish(); props.set(twin, { __webglTexture: gl.createTexture() }); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, props.get(twin).__webglTexture);
     e.levels.forEach((l, i) => gl.compressedTexImage2D(T, i, encoder.format(true), l.width, l.height, 0, l.data));

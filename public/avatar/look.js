@@ -106,11 +106,11 @@ const COAT = [['#18191c', 12], ['#202124', 12], ['#26282d', 11], ['#33363c', 11]
 // (https://economist.co.kr/article/view/ecn202211170104), 여성복 자사몰 패딩 구매자는 50대 이상이 전체 평균의 1.43배다
 // (2026년 10월, https://www.bloter.net/news/articleView.html?idxno=678105). 거래와 구매 비중이지 거리에서 센 값이 아니다.
 // 아래 몫은 거기에 맞춘 추정: 영하 가까운 날에는 코트를 두고 패딩을 입는 사람이 더 많다고 보아 거래 비중(패딩 대 코트 56 대 44)보다
-// 높게, 정장 위에 코트를 입는 직장인은 가장 낮게 둔다. 아이와 청년 75%, 어르신 70%, 현장 일 60%, 직장인 50%.
+// 높게, 정장 위에 코트를 입는 직장인은 가장 낮게 둔다. 아이와 청년 75%, 어르신과 현장 일 60%, 직장인 55%.
 // 제 색 옷을 그대로 입는 사람 8%.
 // 단순화: 예비 군중(public/npc)의 직장인 체형은 윗옷 꼴이 정장 재킷뿐이라 누빔 무늬(trim)는 넣지 않고 패딩 색만 입힌다.
 // 실사 인물(public/people/wardrobe.js)은 outer 값을 읽어 직장인에게도 패딩을 입힌다
-const PUFF_P = { child: .75, youth: .75, office: .5, senior: .7, worker: .6 }, OWN_P = .08;
+const PUFF_P = { child: .75, youth: .75, office: .55, senior: .6, worker: .6 }, OWN_P = .08;
 // 치마 아래 스타킹, 레깅스 색 (추정: 겨울 맨다리는 드물다고 보고 모두 검정 계열 한 색)
 export const TIGHTS = '#1d1d21';
 export const isDark = hex => { const n = parseInt(String(hex).slice(1), 16); return (n >> 16 & 255) * .21 + (n >> 8 & 255) * .72 + (n & 255) * .07 < 70; };
