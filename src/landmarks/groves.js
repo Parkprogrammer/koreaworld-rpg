@@ -17,7 +17,7 @@ export function plantGroves(e, trees, heightAt) {
     const bounds = new THREE.Box3(), pt = new THREE.Vector3();
     let pad = 0;
     indices.forEach((i,j) => {
-      const [dx,dz,th] = e.treePts[i], x = e.x+dx, z = e.z+dz, y = heightAt(x,z);
+      const [dx,dz,th,,at] = e.treePts[i], x = e.x+dx, z = e.z+dz, y = at ?? heightAt(x,z); // a fifth value is the height of the foot, right before the terrain has loaded and on decks
       const h = (th+1.5)*(.94+(i*7%5)*.03), r = i*2.4, cs = Math.cos(r)*h, sn = Math.sin(r)*h;
       m.set([cs,0,-sn,0,0,h,0,0,sn,0,cs,0,x,y,z,1], j*16);
       bounds.expandByPoint(pt.set(x,y,z));

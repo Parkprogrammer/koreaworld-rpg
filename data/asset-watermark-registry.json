@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2991,
-  "layer2Assets": 2886,
+  "totalAssets": 2995,
+  "layer2Assets": 2890,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7980,71 +7980,6 @@
             0.7408123016357422,
             17.2549991607666,
             -0.3255901336669922
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/heroes/campus-city-soongsil.glb",
-      "watermarkId": "models/heroes/campus-city-soongsil.glb",
-      "sha256": "1e83192a1ae1a64a46cfc027734d9301f408f7dc3fde26d463cd55ac6cc76292",
-      "bytes": 82480,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 1081,
-      "matchedBits": 1081,
-      "matchRate": 1,
-      "zScore": 32.8786,
-      "tris": 5498,
-      "quantTransforms": [
-        {
-          "s": [
-            0.0015847863911469143,
-            0.0015847863911469143,
-            0.0015847863911469143
-          ],
-          "t": [
-            1.0714607238769531,
-            33.45000076293945,
-            -5.703274726867676
-          ]
-        },
-        {
-          "s": [
-            0.0012899327729987964,
-            0.0012899327729987964,
-            0.0012899327729987964
-          ],
-          "t": [
-            -6.927883148193359,
-            34.10012698173523,
-            -5.874611854553223
-          ]
-        },
-        {
-          "s": [
-            0.0015001374124574767,
-            0.0015001374124574767,
-            0.0015001374124574767
-          ],
-          "t": [
-            0.040866851806640625,
-            34.05235171318054,
-            -6.331402778625488
-          ]
-        },
-        {
-          "s": [
-            0.0015001374124574767,
-            0.0015001374124574767,
-            0.0015001374124574767
-          ],
-          "t": [
-            0.040866851806640625,
-            34.666101694107056,
-            -6.331402778625488
           ]
         }
       ]
@@ -29973,6 +29908,93 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-east-hub.glb",
+      "watermarkId": "models/heroes/pangyo2-east-hub.glb",
+      "sha256": "271f5e0fde1023f6d209272d0bd20cbe72d2836adccf59affa7e17353117d3fe",
+      "bytes": 367168,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1811,
+      "matchedBits": 1746,
+      "matchRate": 0.964108,
+      "zScore": 39.501,
+      "tris": 9816,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-loop.glb",
+      "watermarkId": "models/heroes/pangyo2-loop.glb",
+      "sha256": "537408e47206b2830ec27235cd50ca45d8b8dfa2282f482b6fc4cf19afa16551",
+      "bytes": 747960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3844,
+      "matchedBits": 3357,
+      "matchRate": 0.873309,
+      "zScore": 46.2903,
+      "tris": 19999,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/pangyo2-south.glb",
+      "watermarkId": "models/heroes/pangyo2-south.glb",
+      "sha256": "9693ee4054ccc523337e7716cdaa6e54d40e730575bd0e96e0143211e16b2a5b",
+      "bytes": 779432,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3779,
+      "matchedBits": 3411,
+      "matchRate": 0.90262,
+      "zScore": 49.5009,
+      "tris": 19814,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
           ],
           "t": [
             0,
@@ -73923,6 +73945,100 @@
             0.375,
             7.600000381469727,
             3.25
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/campus-soongsil.glb",
+      "watermarkId": "models/heroes/campus-soongsil.glb",
+      "sha256": "b5c1942be76cdf60367fb5bacda4506a7637c3fda397184c8851f9e5211df4a0",
+      "bytes": 289012,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 4017,
+      "matchedBits": 3774,
+      "matchRate": 0.939507,
+      "zScore": 55.7118,
+      "tris": 25366,
+      "quantTransforms": [
+        {
+          "s": [
+            0.009441537205401014,
+            0.009441537205401014,
+            0.009441537205401014
+          ],
+          "t": [
+            -19.809478759765625,
+            22.2145357131958,
+            20.633316040039062
+          ]
+        },
+        {
+          "s": [
+            0.00885983632795214,
+            0.00885983632795214,
+            0.00885983632795214
+          ],
+          "t": [
+            -38.21730041503906,
+            21.189534187316895,
+            20.504898071289062
+          ]
+        },
+        {
+          "s": [
+            0.009427456109674463,
+            0.009427456109674463,
+            0.009427456109674463
+          ],
+          "t": [
+            -19.830322265625,
+            21.189534187316895,
+            20.608734130859375
+          ]
+        },
+        {
+          "s": [
+            0.009411235235031862,
+            0.009411235235031862,
+            0.009411235235031862
+          ],
+          "t": [
+            -20.357742309570312,
+            22.715073585510254,
+            20.63513946533203
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gwanak-gu-office.glb",
+      "watermarkId": "models/heroes/gwanak-gu-office.glb",
+      "sha256": "f0ffbd0ae805aa6b44180a40155c66058fc6d52fac509c5bbd41bffff2841851",
+      "bytes": 426084,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1447,
+      "matchedBits": 1425,
+      "matchRate": 0.984796,
+      "zScore": 36.8828,
+      "tris": 9649,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
