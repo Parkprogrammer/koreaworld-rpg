@@ -180,7 +180,7 @@ assert.ok(names(['public/app-ext/fleet.js']).includes('online-taxi-live.mjs'));
 assert.ok(names(['src/korea-stream.js']).includes('fast-terrain-sea.mjs'));
 
 for (const [file, test] of [
-  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'], ['npc-avatars', 'citizen-avatar'],
+  ['north-wardrobe', 'north-wardrobe'], ['citizen-avatar', 'citizen-avatar'],
   ['npc-geo', 'npc-look'], ['walk-style', 'walk-style'], ['foot-shade', 'foot-shade'],
 ]) {
   const appearance = plan(['public/npc/' + file + '.js']);
@@ -222,8 +222,8 @@ assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
 assert.equal(plan(['public/new.js']).docsOnly, false);
 assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
 assert.ok(names(['public/chunks/c_-1_1.bin']).includes('traffic-smooth.mjs'), 'road tables follow the roads in the chunks');
-// A test that checks the text of a shared file runs with it. Main broke when tree-lamps.mjs was left out for npc.js.
-assert.ok(names(['public/npc/npc.js']).includes('tree-lamps.mjs'));
+// A test that checks the text of a shared file runs with it. tree-lamps.mjs reads people/materials.js.
+assert.ok(names(['public/people/materials.js']).includes('tree-lamps.mjs'));
 assert.ok(names(['src/streamer.js']).includes('app-ext-diet2.mjs'), 'also when the test reads it through a short helper (PR 817)');
 assert.ok(!names(['public/npc/npc.js']).includes('regional-hwaseong-walls.mjs'), 'a minute of simulation stays with the nightly run');
 // The long PC checks stopped a group of twenty PRs (PR 1267). Nothing but the nightly run may start them.
