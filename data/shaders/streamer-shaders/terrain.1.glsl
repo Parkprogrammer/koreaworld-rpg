@@ -140,9 +140,8 @@ if(aged>.5){
   float rim=clamp(.205/max(max(vColor.r,vColor.b),.12),1.,1.6);
   tB*=mix(1.,rim,tU*(1.-max(tAs,ballast))*(1.-S(1.24,1.3,hue)));
   if(tAs>.001){
-    vec3 worn=surfaceRead(tRoadAge,stUv*.25,stDx*.25,stDy*.25).rgb-.502;
-    float chip=(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,uFw))+.7*(trN(r03(vTrL.xz,23.1,1024.)+5.3)-.5)*(1.-S(.02,.07,uFw));
-    tB=mix(tB,vColor.rgb*vec3(.95,.97,1.)*(.8+.28*tMc+.14*(tMi-.5))*(1.+.62*chip+.34*worn.r+.2*worn.b),tAs);
+    float chip=uFw<.022?(trN(r03(vTrL.xz,61.,1024.))-.5)*(1.-S(.006,.022,uFw)):0.;
+    tB=mix(tB,vColor.rgb*vec3(.95,.97,1.)*(.8+.28*tMc+.2*(tMi-.5)+.1*(tMs-.5))*(1.+.62*chip+.34*(uG-.5)*uF),tAs);
   }
 }
 if(ballast>.001){
