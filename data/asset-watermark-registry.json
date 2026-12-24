@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3090,
-  "layer2Assets": 2985,
+  "totalAssets": 3092,
+  "layer2Assets": 2987,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -24270,6 +24270,35 @@
             0.00048828125,
             0.00048828125,
             0.00048828125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/geumcheon-gu-office.glb",
+      "watermarkId": "models/heroes/geumcheon-gu-office.glb",
+      "sha256": "f8aef2c4a5f44aa20c9ad106c0290d86407af109d9def3c23b2fc6234c06f6a8",
+      "bytes": 790140,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1701,
+      "matchedBits": 1442,
+      "matchRate": 0.847737,
+      "zScore": 28.6835,
+      "tris": 15492,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
           ],
           "t": [
             0,
@@ -62153,6 +62182,35 @@
             -0.9535694122314453,
             6.159999847412109,
             4.6575822830200195
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yongsan-gu-office.glb",
+      "watermarkId": "models/heroes/yongsan-gu-office.glb",
+      "sha256": "7e8eb3a651556f56e18b9464e0ab1f0eabd57b0080f62c72ec5d1518b3ba0d8d",
+      "bytes": 384776,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 702,
+      "matchedBits": 618,
+      "matchRate": 0.880342,
+      "zScore": 20.1545,
+      "tris": 6347,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
