@@ -738,7 +738,10 @@ export function localFrame(A, ry) {
   const cs = Math.cos(ry), sn = Math.sin(ry);
   const P = (lx, lz) => [lx * cs + lz * sn, -lx * sn + lz * cs];
   const V = (lx, y, lz) => { const [x, z] = P(lx, lz); return [x, y, z]; };
-  const box = (b, lx, y, lz, w, h, d, hex, bayW = 0, floorH = 0) => { const [x, z] = P(lx, lz); A.box(b, x, y, z, w, h, d, ry, hex, bayW, floorH); };
+  const box = (b, lx, y, lz, w, h, d, hex, bayW = 0, floorH = 0, capBottom = false) => {
+    const [x, z] = P(lx, lz);
+    A.box(b, x, y, z, w, h, d, ry, hex, bayW, floorH, capBottom);
+  };
   const boxes = list => { for (const a of list) box(...a); };
   const col = (lx, y0, lz, r, h, hex = 0xa22d20) => { const [x, , z] = V(lx, 0, lz); A.frustum('heritage', x, y0, z, r, r, r * 0.9, r * 0.9, h, 10, 0, hex, 0, 0, false, false); };
   const stairs = (lx0, lx1, z0, dir, yTop, yBot, run, hex) => {
