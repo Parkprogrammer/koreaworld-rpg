@@ -444,6 +444,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     for (const fn of [...gates]) fn();
     gates.clear();
     cuts.length = _wq.length = todo.length = later.length = sweepIn = 0;
+    laterGeo?.dispose(); laterGeo = null;
     warmObj = () => Promise.resolve();
   }
 
