@@ -61,6 +61,9 @@ export class GameRenderer extends WebGPURenderer {
     // Small extra renderers, such as portrait previews, draw directly.
     if (globalThis.__koopRenderer) { this.init().then(() => this.missed && this.render(...this.missed)); return; }
     globalThis.__koopRenderer = this;
+    // The last step writes a full picture, so the page behind the canvas need not be blended in. Only the canvas is told:
+    // clears of other pictures keep their alpha.
+    this.backend.parameters.alpha = false;
     this.main = this.ownsPace = true; this.picture = null; this.sun = null;
     // Shadows stay on for every tier. Phone code and the low setting turn them off for the old renderer.
     Object.defineProperty(this.shadowMap, 'enabled', { get: () => this.picture?.shadows ?? true, set() {} });
