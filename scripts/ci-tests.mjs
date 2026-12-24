@@ -323,6 +323,7 @@ const owners = [
   [/^(?:src\/chunk-worker|public\/structs\/(?:road-structs|sidewalk-corners|pavement))\.js$/, ['stream-bank-walks']],
   [/^public\/(?:economy\/(?:econ-core|economy|recovery)\.js|data\/economy\/national\.json)$/, ['economy-recovery']],
   [/^(?:src\/chunk-worker\.js|public\/(?:structs\/(?:road-structs|aewoljeong|wolyeongji)\.js|chunks\/(?:c_11_-13|height_5_-7)\.bin))$/, ['aewoljeong']],
+  [/^public\/npc\/(?:notice-player|npc)\.js$/, ['notice-player']],
   [/^public\/npc\/ambient-crowd\.js$/, ['korea-crowd-time']],
   [/^public\/npc\/(?:kind-draw|light-bodies-worker|ambient-crowd)\.js$|^public\/lib\/meshopt_simplifier\.js$/, ['npc-kind-draw', 'npc-light-bodies']],
   [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw']],

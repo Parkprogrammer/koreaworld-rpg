@@ -35,6 +35,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing, fitsKerb, cutAtZebras } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
+import { createNotice, showOf } from './notice-player.js';
 import { createHomeProbes, passed, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, canPauseAlone, pauseAtWaypoint, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
@@ -111,6 +112,11 @@ function Citizen() {
   this._bus = undefined; this.buskLift = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
   this.mo = undefined; this.soloCanopy = undefined; this.coverAt = undefined; this.coverOwner = undefined; this.coverPhase = undefined;
   this.shade = undefined; this._umb = undefined; this.b5 = undefined; this.sr = undefined; this.md = undefined; this.pqP = undefined;
+  // notice-player.js: head until, body until, gesture and its end, pace and its end, not again before, run past, spectacle seen,
+  // sidestep velocity, its side, turned shoulder until, on the way to help, hop
+  this.ntL = undefined; this.ntF = undefined; this.ntG = undefined; this.ntT = undefined; this.ntV = undefined; this.ntVt = undefined;
+  this.ntC = undefined; this.ntP = undefined; this.ntI = undefined; this.ntX = undefined; this.ntZ = undefined; this.ntU = undefined;
+  this.ntD = undefined; this.ntB = undefined; this.ntH = undefined; this.ntJ = undefined;
   this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
   this.hs2 = undefined; this._hurryLeft = undefined; this._kidLag = undefined; this._kidSpd = undefined; this._kidT = undefined;
   this._bd = undefined; this._bdT = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
@@ -299,6 +305,20 @@ export function createNpcManager(
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
       (a.xg !== 1 || walkSignal((x+a._tx)*.5,(z+a._tz)*.5,a._tx-x,a._tz-z));
   });
+  // how citizens take what the player on foot does (notice-player.js)
+  const NP = {}, notice = createNotice({
+    floor: (x, z, a) => { const y = swA(x, z, 2); return y > -1e8 && (a.y == null || abs(y - a.y) < .7) && rfA(x, z) <= -1e8 && !coll.hits?.({x,z}, .3) ? y : null; },
+    known: a => (pAff.get(a.npc.uuid) || 0) > .1 || !!saved[a.npc.uuid]?.bond || ride?.ag === a || a.bondUntil > simT,
+  });
+  function noticeFrame(dt, p, vx, vz, still, rain) {
+    const seat = st?.seat, doing = seat?.doing?.do, car = st?.mode === 'drive' && st.car, y = still && st?.onGround && !seat ? swA(p.x, p.z, 2) : -1e9;
+    NP.x = p.x; NP.y = p.y; NP.z = p.z; NP.vx = vx; NP.vz = vz; NP.vy = st?.vy || 0; NP.ground = st?.onGround !== false;
+    NP.walk = (!st || st.mode === 'walk') && !st?.bike && !st?.inCar && !globalThis.__game?.traffic?.riding;
+    NP.swim = !!st?.swimP; NP.fly = st?.mode === 'fly'; NP.down = doing === 'thrown' || doing === 'sprawl'; NP.cam = (st?.camYaw || 0) + Math.PI;
+    NP.up = y > -1e8 ? p.y - y : 0; NP.rideId = car ? car.id : ''; NP.ride = car && !(car.agl > 3) ? showOf(car.id, FleetSpecs[car.id]?.kind) : 0;
+    NP.rain = rain; NP.night = uN.value === 1; NP.open = open; NP.busy = open || bub.style.display === 'block';
+    notice.frame(simT, dt, NP);
+  }
   const track = n => { if (!n?.plan || n.npc_id || isKid(n) || trk?.n === n || crowd.some(a => a.npc?.uuid === n.uuid)) return; const o = trk && activeActor(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
   const aim = (a, g = trk?.a && [toX(trk.a.lon), toZ(trk.a.lat)]) => {
     if (!a?.pts || !g) return;
@@ -2770,6 +2790,7 @@ export function createNpcManager(
     const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0) + coldS, wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
+    noticeFrame(dt, playerPos, moved < 5 && dt > 0 ? dxP / dt : 0, moved < 5 && dt > 0 ? dzP / dt : 0, pvS < .3, isR);
     // Special cases in the frame scheduler should not deoptimize the
     // per-person loop. Step in order so companions see the same positions
     // and the closest interaction target still wins ties.
@@ -3056,6 +3077,7 @@ export function createNpcManager(
           a.txS = simT; a.wt = 5.5 + (a.hs0 % 4); a.ph = 1;
         }
       }
+      if (notice.on) notice.step(a, dp);
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0;
@@ -3164,6 +3186,15 @@ export function createNpcManager(
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
+      // out of the player's way with a sidestep, one shoulder turned when the player runs (notice-player.js)
+      if ((a.ntX || a.ntZ) && notice.on && !kr && !a.sit && !a.st) {
+        const x = a.x + a.ntX * dt, z = a.z + a.ntZ * dt;
+        if (swOk(x, z, 2)) {
+          a.x = x; a.z = z;
+          if (!mv && a.ntX * a.ntX + a.ntZ * a.ntZ > .02) mv = true;
+          if (a.ntB > simT && dp < 3.5) { const n = hy(lx, lz) || 1; lx = lx / n + .7 * (px - a.x) / max(dp, .3); lz = lz / n + .7 * (pz - a.z) / max(dp, .3); lk = max(lk, 6); }
+        } else a.ntX = a.ntZ = 0;
+      }
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
       const busy = mv || kr || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
       if (a.snackAt != null) {
@@ -3175,6 +3206,7 @@ export function createNpcManager(
           simT >= a.snackAt && simT < a.snackAt + 14 ? max(.001,simT-a.snackAt) : 0;
       }
       a.gesture = idleCue(a, dt, busy || a.snack, isR || wxm === 'snow', h, weather?.liveData?.tempC);
+      if (a.ntT > simT && !mv && !a.sit) a.gesture = a.ntG;
       const idleMode = a.wt > 0 && a.sit ? -2 : a.wv > 0 ? -3 : a.gesture === 'phone' ? -1 : 0;
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
       if (a.st?.rest && a.st.trail && !kr) pl.slideBench(a);
@@ -3224,6 +3256,7 @@ export function createNpcManager(
       }
       const col = acc(a), k = slot.c.k++; slot.n++;
       if (a.buskLift) gy += a.buskLift;
+      if (a.ntJ > simT - 2) gy += notice.lift(a);
       a._gy = gy; a._idx = k;
       writePose(a, slot, k, gy, col, nc || hl);
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
@@ -3307,7 +3340,7 @@ export function createNpcManager(
       if (a.wsB > 0) a.wsB = Math.max(0, a.wsB - dt * 2.5);
       // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
       a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
-      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
+      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1) * (a._cnT > simT - .5 && !(a._kidT > simT - .5) ? grpPace(a._cn) : 1) * (a.ntVt > simT ? a.ntV : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       writeHands(a, slot, k, phase, mv, nc, g);
@@ -3412,6 +3445,7 @@ export function createNpcManager(
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
+      if (a.ntL > simT && !a.sit) ht = notice.head(a);
       if (a.dgL > simT && PC.on) { const r = atan2(PC.x - a.x, PC.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
       // 건널목에 내려서는 첫 걸음에 왼쪽(가까운 차로의 차가 오는 쪽), 이어 오른쪽을 본다 (walk-style.js crossLook, 몫은 추정)
       { const lr = simT - (a.lrT ?? -1e9); if (lr < 1.35 && !a.sit) ht = lr < .7 ? .95 : -.85; }
