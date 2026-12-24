@@ -457,7 +457,7 @@ export async function createCityInteract(g) {
       : (keep.kind === 'shop' || keep.kind === 'street') && (cur.kind === 'shop' || cur.kind === 'street') &&
         cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
     if (gs) {} else if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
-    else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.y - held.y, p.z - held.z) < 1.5) cur = held.c;
+    else if (held && !keep && !inside && (cur?.low > 0 || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.y - held.y, p.z - held.z) < 1.5) cur = held.c;
     // Some upper floors have the very same point on the map. At the wall
     // take the lower door. Stepping back reaches the higher signs in order.
     // Keep the original anchors for goals, companions and receipts.
@@ -487,7 +487,7 @@ export async function createCityInteract(g) {
     if (keep) held.t = now;
     // 걷는 NPC가 바로 옆이면 낮은 우선순위(택시,보행자 버튼)는 NPC 대화에 양보
     const n = g.npc()?.nearest;
-    if (cur?.low && n && hypot(n.x - p.x, n.z - p.z) < 3) cur = null;
+    if (cur?.low > 0 && n && hypot(n.x - p.x, n.z - p.z) < 3) cur = null;
     // The dock already has a free exit. Keep the key binding and show
     // the prompt if the dock is folded or the bill needs to be visible.
     const duplicate = cur?.kind === 'exit' && cur.label === T.exit &&

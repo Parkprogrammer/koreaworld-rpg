@@ -14,7 +14,7 @@ const G = () => window.__game, god = () => window.__god || { s: {}, sv() {} }, e
 const L = s => window.__i18n?.tr?.(s) ?? s, esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), won = v => v.toLocaleString();
 const say = s => G().toast?.(s), cue = (n, g = .4, x, z) => window.__koopSfx?.cue?.(n, g, x, z);
-const QUIET = '#koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal';
+const QUIET = '#god-q, #city-quiz, #koop-bd, #koop-me.on, #god-dn, #god-wake, #ui-coach.open, #god-vg, #ui-menu.open, #ph.on, body.map-open, body.photo-mode, body.ui-modal';
 const END = Symbol('end');
 let V = null, S = null, gap = R.gapOf(random()), sec = 0, walked = 0, last = null, t0 = 0, retry = 0, going = new Set(), raf = 0, tf = 0;
 
@@ -334,7 +334,7 @@ function tick(dt) {
 const hidden = A => { const y = G().st.camYaw; return -(sin(y) * (A.x - P().x) + cos(y) * (A.z - P().z)) < -2; };
 function near(x, z, out) {
   const now = performance.now(), dt = min(1, (now - t0) / 1e3); t0 = now;
-  if (S?.prompt) { const p = S.prompt, d = away(p.A); if (d < p.r && (!p.ok || p.ok())) out.push({ kind: 'street', x: p.A.x, z: p.A.z, d: d * .3, r: p.r, icon: p.icon, label: L(p.label), run: p.run }); }
+  if (S?.prompt) { const p = S.prompt, d = away(p.A); if (d < p.r && (!p.ok || p.ok())) out.push({ kind: 'meet', low: -1, s: p, x: p.A.x, z: p.A.z, d: d * .3, r: p.r, icon: p.icon, label: L(p.label), run: p.run }); }
   const s = last ? hypot(x - last.x, z - last.z) : 0; if (s < 8) walked += s; last = { x, z };
   if (S || going.size || D.hidden) return; sec += dt;
   if (now < retry) return; if (en().owe?.length) settle(Date.now());

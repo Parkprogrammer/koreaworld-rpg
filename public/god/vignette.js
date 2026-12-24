@@ -332,7 +332,7 @@ export async function start(n, h) {
     // 하루 일기 (god/night.js): 그 사람 시계가 밤 10시를 넘기면 오늘을 한 장으로 끝맺는다
     { const hc = G()?.clockH?.(); if (hc >= 22 || hc < 4) { const r = n.plan?.find(x => x[0] >= 5 && x[2] !== 'home_rest'), tom = r && J.ak[r[2]] ? [`${Math.floor(r[0])}:${String(Math.round(r[0] % 1 * 60)).padStart(2, '0')}`, J.ak[r[2] === 'lunch_local' && r[0] < 10 ? 'breakfast_local' : r[2]]] : null; import(U('god/night.js')).then(Nt => Nt.check(n, sit, tom)).catch(() => {}); return; } }
     if (!me.k) { me.k = L.k; return; }
-    if (D.hidden || npc.open || D.body.classList.contains('ui-modal') || !asking() || D.getElementById('god-vg') || me.beats >= 2 || L.k === me.k || Date.now() - me.t0 < (me.beats ? 18e4 : 9e4)) return;
+    if (D.hidden || npc.open || G()?.street?.now || D.body.classList.contains('ui-modal') || !asking() || D.getElementById('god-vg') || me.beats >= 2 || L.k === me.k || Date.now() - me.t0 < (me.beats ? 18e4 : 9e4)) return;
     me.k = L.k;
     const hh = parseFloat(L.k) || 12, ak = String(L.k).replace(/^[\d.]+/, ''), key = /exercise|hike|dog/.test(ak) ? 'outdoor' : ak === 'home_rest' && hh < 19 ? '' : ak === 'lunch_local' && (hh < 10 || hh >= 16) ? '' : ak; // 점심 장면은 점심때만
     const b = key && pickOne(J.beat[key], n, me.beats + 1, hh); if (!b) return;
