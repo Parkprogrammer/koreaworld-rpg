@@ -31,10 +31,15 @@ const reveals=[];
 await checkFittedTowers(sites,'-5_4',({site,point,coll,roof,ray,close})=>{
   if(site.index===17){
     const road=decodeChunk(readFileSync('public/chunks/c_-10_9.bin')).roads[41];
-    // Three signs face the piers and two sit on the plain return.
+    // Three signs face the piers and six sit on the plain return.
     const blades=site.signs.filter(it=>it[6]===5 && it[0][21]);
-    assert.equal(blades.length,5);
+    assert.equal(blades.length,9);
     assert.equal(blades.filter(([f])=>f[19]===.34).length,3);
+    const lane=blades.filter(([f])=>f[22]);
+    assert.equal(lane.length,6);
+    const shops=lane.map(it=>it[8]).sort();
+    assert.equal(new Set(shops).size,6);
+    assert.deepEqual(site.brandedSigns.filter(it=>it[6]===5 && it[0][22]).map(it=>it[8]).sort(),shops);
     for(const [f,t,,,lo,hi,,,label] of blades){
       const shop=site.signs.find(it=>it[0]===f && it[6]===1 && it[8]===label);
       assert.ok(shop,label);
@@ -43,11 +48,14 @@ await checkFittedTowers(sites,'-5_4',({site,point,coll,roof,ray,close})=>{
       const normal=new Vector3(-f[6],0,-f[7]);
       if(!f[19]){
         close(f[22],.235);
+        close(f[23],.34);
+        assert.ok(lo>=shop[5]+.18,label);
+        if([...label].length>=6)close(hi-lo,[...label].length*.34+.3);
         const tip=new Vector3(f[0]+f[8]*t,0,f[1]+f[9]*t).addScaledVector(normal,-.59);
         for(let i=2;i<road.pts.length;i+=2){
           const p=j=>new Vector3(road.pts[j],0,road.pts[j+1]);
           const line=new Line3(p(i-2),p(i));
-          for(const side of [-.039,.039]){
+          for(const side of [-.089,.089]){
             const end=tip.clone().addScaledVector(new Vector3(f[8],0,f[9]),side);
             assert.ok(line.closestPointToPoint(end,true,new Vector3()).distanceTo(end)>road.w/2+.1,label);
           }

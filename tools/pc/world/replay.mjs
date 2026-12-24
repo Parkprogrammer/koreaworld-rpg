@@ -171,7 +171,7 @@ export function replayAll() {
   console.log('[PASS] Farm calendar, spring, winter weekend and Chuseok',farmers.length);
   const seen = new Set();
   const midnight = Date.parse('2027-01-01T00:00:00+09:00');
-  let worked = 0, changed = 0, unpaid = 0, allowances = 0;
+  let worked = 0, changed = 0, unpaid = 0, allowances = 0, owners = 0;
   for (const region of regions) for (const n of residents(region.key, now)) {
     assert.ok(!seen.has(n.uuid), 'citizen shared across areas');
     seen.add(n.uuid);
@@ -191,6 +191,10 @@ export function replayAll() {
       assert.equal(past.hourlyWon,rate);
       assert.equal(next.hourlyWon,rate);
       allowances++;
+    } else if (SELF.test(n.occupation||'')) {
+      // A shop owner has no wage floor. The new year's minimum leaves the takings as they were.
+      assert.equal(next.hourlyWon,past.hourlyWon);
+      owners++;
     } else assert.equal(next.hourlyWon, Math.max(past.hourlyWon, minWageAt(midnight)));
     const factor = allowance || SELF.test(n.occupation||'') ? 1 : 1.5;
     if (next.firstHourEstimate != null)
@@ -210,7 +214,7 @@ export function replayAll() {
   }
   const full = nation(sample);
   assert.equal(full.count, seen.size);
-  assert.ok(worked > 0 && unpaid > 0 && allowances > 0);
+  assert.ok(worked > 0 && unpaid > 0 && allowances > 0 && owners > 0);
   assert.ok(changed > 0 && changed < seen.size, 'hourly estimates follow the replay date');
   assert.equal(provinces.length, 17);
   assert.deepEqual(new Set(full.economy.map(r => r.sido)), new Set(provinces));
