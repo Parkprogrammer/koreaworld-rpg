@@ -103,5 +103,5 @@ for (const id of [3,4,5,17]) {
     }
   }
 }
-assert.equal(openings,7);
+assert.equal(openings,10); // seven fitted by hand, three from src/han-exits.js
 console.log('Han north bank and Tancheon',joints,'joints',openings,'openings',checks,'crossing directions',probes,'samples',smallest.toFixed(2),'m minimum');
