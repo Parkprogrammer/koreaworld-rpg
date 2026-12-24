@@ -8,6 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { O, xz } from './lib/korea-cells.mjs';
 import { REGIONS, KINDS } from '../public/traffic-ext/bases.js';
+import { strengthen } from './lib/base-strength.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), SRC = path.join(ROOT, 'data/bases'), OUT = path.join(ROOT, 'public/data/bases'), args = process.argv.slice(2);
 
@@ -42,6 +43,7 @@ for (const { id } of REGIONS.filter(r => !ids.length || ids.includes(r.id))) {
     out[kind] = j.rows.map(([name, la, lo, grade = 0]) => [name, ...xz(lo, la).map(Math.round), grade]);
   }
   out.license = [...from].join(', ');
+  strengthen(id, out); // 거점마다 차와 근무 인원 (data/bases/strength)
   const text = JSON.stringify(out), to = path.join(OUT, id + '.json');
   if (CHECK) { if (!fs.existsSync(to) || fs.readFileSync(to, 'utf8') !== text) { console.error(`public/data/bases/${id}.json is stale: node scripts/bake-bases.mjs ${id}`); bad = 1; } } else fs.writeFileSync(to, text);
   console.log(`${id}: ${KINDS.map(k => `${k} ${out[k].length}`).join(', ')}, ${text.length} B`);
