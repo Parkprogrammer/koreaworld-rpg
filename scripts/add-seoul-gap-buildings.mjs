@@ -323,10 +323,11 @@ if (LANE_SRC) {
     }
     return P;
   };
-  // food carts and stalls of the market streets stay where people know them
+  // food carts and stalls of the market streets, and the street furniture set by hand, stay where people know them
   const stalls = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-markets.json'), 'utf8')).flatMap(m => [...m.all || [], ...(m.all ? [] : [m.a, m.m, m.s].flat().map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]))]);
-  const onStall = (P, bb) => stalls.some(([x, z]) => x > bb.x0 - 2.5 && x < bb.x1 + 2.5 && z > bb.z0 - 2.5 && z < bb.z1 + 2.5 &&
-    [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4]].some(([a, b]) => pip(x + a, z + b, P)));
+  for (const site of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/seoul-community-props.json'), 'utf8'))) for (const v of Object.values(site)) if (Array.isArray(v)) for (const e of v) if (Array.isArray(e) && e[0] > 33 && e[1] > 124) stalls.push([(e[1] - O.lon) * O.kx, (O.lat - e[0]) * O.kz]);
+  const onStall = (P, bb) => stalls.some(([x, z]) => x > bb.x0 - 3 && x < bb.x1 + 3 && z > bb.z0 - 3 && z < bb.z1 + 3 &&
+    [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([a, b]) => pip(x + a, z + b, P)));
   const cands = JSON.parse(fs.readFileSync(LANE_SRC, 'utf8')).filter(o => areas.some(([x, z, r]) => Math.hypot(o.P[0] - x, o.P[1] - z) < r))
     .sort((a, b) => (b.src === 'OpenStreetMap') - (a.src === 'OpenStreetMap') || (a.id < b.id ? -1 : 1)); // surveyed outlines before outlines read from pictures
   for (const o of cands) {
