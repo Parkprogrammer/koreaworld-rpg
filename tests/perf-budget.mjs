@@ -375,6 +375,11 @@ polling = """
 def open_game(browser, **options):
     page = browser.new_page(**({"viewport": {"width": 960, "height": 540}} | options))
     page.route("https://cdn.jsdelivr.net/**", lambda route: route.fulfill(status=200, body="", content_type="text/css"))
+    # The moment the start button appears. From then on the free line fetches the first minute's files on purpose.
+    page.add_init_script("""new MutationObserver((_, seen) => {
+      if (document.getElementById('start')?.style.display !== 'block') return;
+      window.__startShown = performance.now(); seen.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });""")
     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     page.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     page.on("console", lambda m: print(m.text, file=sys.stderr, flush=True) if m.text.startswith("[perf] ") else None)
@@ -669,7 +674,7 @@ with sync_playwright() as p:
         again = round((time.time() - t0) * 1000)
         print(f"[perf] boot {boot_ms} ms, again {again} ms", file=sys.stderr, flush=True)
         boot_ms = min(boot_ms, again)
-    boot_js = page.evaluate("() => performance.getEntriesByType('resource').map(r => new URL(r.name).pathname).filter(n => n.endsWith('.js')).map(n => n.split('/').pop())")
+    boot_js = page.evaluate("() => performance.getEntriesByType('resource').filter(r => !(r.startTime >= window.__startShown)).map(r => new URL(r.name).pathname).filter(n => n.endsWith('.js')).map(n => n.split('/').pop())")
 
     page.evaluate("() => { document.getElementById('loading').style.display = 'none'; }")
 
@@ -1342,6 +1347,7 @@ function checkRenderer(report) {
     `T50 mobile draw calls: ${mobile.calls}, budget < ${BUDGET.maxMobileDrawCalls} (${mobileScene})`);
   console.log(`  T50 mobile:  ${mobile.calls} draw calls (< ${BUDGET.maxMobileDrawCalls}, ${mobileScene}, lowspec, DPR 2 -> 1, shadows off)`);
   assert.ok(report.bootMs <= BUDGET.maxBootMs, `Boot time ${report.bootMs}ms exceeded ${BUDGET.maxBootMs}ms`);
+  // Only what was asked for before the start button showed. Without that moment every file counts.
   const eagerLazy = (report.bootJs || []).filter(f => /^(landmarks|avatar|quests|fleet|models|traffic|subway|weather|mobile-touch|GLTFLoader|meshopt_)/.test(f) || HERO_CHUNK_RE.test(f));
   assert.deepEqual(eagerLazy, [], `SENTINEL-05 lazy modules loaded eagerly at boot: ${eagerLazy.join(', ')}`);
   assert.ok(report.prewarm?.prewarmed, 'Expected shader pre-warming at boot');
