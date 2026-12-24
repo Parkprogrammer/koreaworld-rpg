@@ -67,6 +67,7 @@ export function createStreetTrees({ THREE }, scene) {
   group.name = 'street-trees';
   let dead = 0, kit = null, near = null, cx = NaN, cz = NaN;
   const pools = {}, seen = {};
+  const pending = [];
 
   const attribute = (array, size, normalized) => new BufferAttribute(array, size, normalized);
   // positions as fractions of the tree height, as the pool matrices expect
@@ -215,14 +216,19 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
       const cells = await work.run('cells', file('street_twigs'), season), at = new THREE.Vector2(), renderer = G()?.renderer;
       t.generateMipmaps = true;
       if (!dead && mine === turn) renderer?.initTexture(t); // empty, with room for the small mips
+      // A cell goes up in four strips of 128 rows, one per pause: a whole 512 px cell held a phone frame for up to 15 ms.
+      const STRIP = 128, cut = (img, y) => globalThis.createImageBitmap ? createImageBitmap(img, 0, y, 512, STRIP, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null) : null;
       for (const [i, img] of cells.entries()) {
-        if (renderer && !dead && mine === turn) { // a newer fill starts again from the first cell
-          const cell = new THREE.CanvasTexture(img);
+        for (let y = 0; y < 512 && renderer && !dead && mine === turn; y += STRIP) { // a newer fill starts again from the first cell
+          const part = await cut(img, y), whole = !part; // no cutting here: the whole cell at once, as before
+          if (dead || mine !== turn) { part?.close(); break; }
+          const cell = new THREE.CanvasTexture(part || img);
           cell.colorSpace = t.colorSpace; cell.flipY = false; cell.generateMipmaps = false;
-          t.generateMipmaps = i === 15; // the small mips once, after the last cell
-          renderer.copyTextureToTexture(cell, t, null, at.set(i % 4 * 512, (3 - (i >> 2)) * 512));
-          cell.dispose();
+          t.generateMipmaps = i === 15 && (whole || y + STRIP >= 512); // the small mips once, after the last strip of the last cell
+          renderer.copyTextureToTexture(cell, t, null, at.set(i % 4 * 512, (3 - (i >> 2)) * 512 + (whole ? 0 : y)));
+          cell.dispose(); part?.close();
           await breathe();
+          if (whole) break;
         }
         img.close();
       }
@@ -289,6 +295,9 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
         group.add(im); meshes.push(im);
       }
       kit[species].meshes = meshes;
+      // Both detailed levels share one material. The add hook may have
+      // prepared it on the canvas, before the HDR target was bound.
+      pending.push(meshes[1]);
       for (const g of [C, T]) { g.attributes.aNear.array.fill(1); g.attributes.aNear.needsUpdate = true; }
     };
     kit = {}; growing = true;
@@ -512,6 +521,14 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
     const shadowMap = renderer?.shadowMap, now = performance.now();
     if (camera !== G()?.camera && shadowMap?.autoUpdate === false && !shadowMap.needsUpdate) borrowed = now;
     if (!kit || camera !== G()?.camera) { castAll = true; return; }
+    const output = pending.length && renderer?.isWebGLRenderer && renderer.worldPass && renderer.getRenderTarget();
+    if (output && !output.isXRRenderTarget && renderer.extensions.has('KHR_parallel_shader_compile')) {
+      // Queue one species per world frame, with the real lights and output
+      // colour space, even if culling currently hides all of its instances.
+      const mesh = pending.shift();
+      try { renderer.compile(mesh, camera, scene); }
+      catch (error) { console.warn('Street tree warmup skipped', error); }
+    }
     listen();
     let changed = !(Math.hypot(camera.position.x - cx, camera.position.z - cz) < STEP);
     findPools(); growNext();
@@ -543,7 +560,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   return {
     get stats() { return kit && Object.fromEntries(SPECIES.filter(s => kit[s]?.meshes).map(s => [s, kit[s].meshes.map(m => m?.userData.all || 0)])); },
     dispose() {
-      dead = 1; clearInterval(start); work.close();
+      dead = 1; pending.length = 0; clearInterval(start); work.close();
       surface?.removeEventListener('webglcontextrestored', again);
       if (near) near.value[2] = 0;
       if (scene.onBeforeRender === prepare) scene.onBeforeRender = before;
