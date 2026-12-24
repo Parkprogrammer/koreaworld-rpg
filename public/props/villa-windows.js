@@ -113,16 +113,68 @@ vColor.rgb = vwC * iCol;
 vColor.rgb = mix(vColor.rgb, vwC * mix(vec3(1.), iCol / max(max(iCol.r, iCol.g), .001), .35) * mix(mix(vec3(1.), vec3(.68, .72, .76), vwT.r), vec3(.5, .42, .38), vwT.g), vwWall);
 vColor.rgb = mix(vColor.rgb, vwSky * vwC.r, vwG);
 vColor.rgb = mix(vColor.rgb, mix(vwSky, vwC, .55 * vwIn), vwA + vwB);
-vVwLit = vwOn.r * (vwG * vec3(.62, .47, .3) * (.55 + .45 * position.y) + (vwA + vwB) * mix(vec3(.62, .47, .3) * (.55 + .45 * position.y), vwC * vec3(1.1, .85, .55), vwIn));
+vVwLit = vwOn.r * vec3(max(vwG, vwA + vwB), 0., (vwA + vwB) * vwIn);
 #endif
+`;
+  // 불 켜진 베란다: 납작한 주황 판이 아니라 유리 안 1m에 거실 창호가 있는 얕은 공간을 시선을 따라 그린다(삼각형 0).
+  //   거실 불은 안쪽 미닫이창으로 새어 나와 창 둘레 벽과 천장이 어둑하고, 다섯에 하나쯤은 베란다 등을 켜 천장이 밝다.
+  //   집마다 불빛(주광색, 온백색, 전구색)과 거실 커튼이 다르다. 깊이, 크기, 비율은 모두 추정
+  const PLACE = `#include <begin_vertex>
+{
+#ifdef USE_BATCHING
+mat4 vwX = getBatchingMatrix(getIndirectIndex(gl_DrawID));
+#elif defined(USE_INSTANCING)
+mat4 vwX = instanceMatrix;
+#else
+mat4 vwX = mat4(1.);
+#endif
+vec3 vwL = vec3(length(vwX[0].xyz), length(vwX[1].xyz), length(vwX[2].xyz)), vwE = cameraPosition - (modelMatrix * vwX * vec4(position, 1.)).xyz;
+vVwP = vec3(position.xy * vwL.xy, vwL.x * .5);
+vVwE = vec3(dot(vwE, vwX[0].xyz) / vwL.x, dot(vwE, vwX[1].xyz) / vwL.y, -dot(vwE, vwX[2].xyz) / vwL.z);
+vVwK = fract(sin(dot(floor(vwX[3].xyz * 4.), vec3(12.9898, 39.346, 78.233))) * 43758.5453);
+vVwLit.y = vVwLit.x * step(.5, abs(normal.x));
+}`;
+  const ROOM = `
+uniform float uVwNight;
+varying vec3 vVwLit, vVwP, vVwE;
+varying float vVwK;
+vec3 vwRoom() {
+  float aa = max(fwidth(vVwP.x) * 1.5, .006), k = fract(vVwK * 71.3), c = fract(vVwK * 313.7), own = step(.78, c);
+  vec3 tone = k < .42 ? vec3(.88, .95, 1.) : k < .82 ? vec3(1., .86, .67) : vec3(1., .74, .47);
+  vec2 s = clamp(-vVwE.xy / max(vVwE.z, .2), vec2(-2.5), vec2(2.5));
+  if (vVwLit.y > .5) return tone * mix(.15, .34, own) * (.4 + .6 * smoothstep(1., 2.4, vVwP.y));
+  // t: how far in the ray goes, to the inner wall or to the ceiling before it
+  float t = s.y > 0. ? min(1., max(0., 2.52 - vVwP.y) / max(s.y, 1e-3)) : 1.;
+  vec2 q = vVwP.xy + s * t;
+  float hw = min(vVwP.z * .74, 1.3), d = min(hw - abs(q.x), 2.12 - q.y), up = smoothstep(.2, 2.1, q.y);
+  // the bare wall and the ceiling get what comes out of the living room window, or the lamp of the veranda itself
+  float near = exp(-max(-d, 0.) * 2.6), v = mix(.12 + .24 * near, .38 + .2 * up, own);
+  if (t < 1.) {
+    float rod = min(abs(t - .38), abs(t - .62));
+    v = mix(.10 + .28 * t * t, .34 + .34 * exp(-dot(vec2(q.x, t - .5), vec2(q.x, t - .5)) * 2.2), own) * mix(1., .45 + .55 * smoothstep(.012, .03 + aa, rod), step(abs(q.x), .8));
+  }
+  v *= mix(1., .6, smoothstep(-.02, .02, abs(q.x) - vVwP.z));
+  vec3 col = tone * v;
+  if (t >= 1.) {
+    float room = (.50 + .30 * up + .22 * exp(-dot(q - vec2(.2, 1.95), q - vec2(.2, 1.95)) * 2.4)) * mix(1., .5, own);
+    // sheer or heavy curtain of the living room, drawn across or pushed to the sides
+    float cover = c < .3 ? 1. : c < .62 ? smoothstep(.42, .46, abs(q.x) / hw) : 0., fold = .5 + .5 * sin(q.x * 46. + 2. * sin(q.x * 9.));
+    vec3 cloth = mix(vec3(1.), fract(c * 17.) < .5 ? vec3(.80, .72, .60) : vec3(.60, .62, .64), .8) * (.62 + .28 * mix(fold, .5, smoothstep(.02, .07, aa)));
+    vec3 inside = tone * room * mix(vec3(1.), cloth, cover);
+    float bar = min(d, abs(q.x));
+    inside *= mix(.16, 1., smoothstep(.028 - aa, .034 + aa, bar));
+    col = mix(col, inside, smoothstep(-aa, aa, d));
+  }
+  return col * (.8 + .3 * fract(vVwK * 29.));
+}
 `;
   const create = o => {
     const G = buildGeometries(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     // 두 메시가 한 재질을 써서 한 번에 그린다. 베란다 유리: 위가 밝은 하늘빛, 표시한 색으로 빨래와 커튼을 세대마다 켜고 끄고, 밤에는 열에 넷쯤 불이 켜진다(추정)
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), night = { value: 0 };
-    patch(mat, 'villa-windows', 'varying vec3 vVwLit;', [['color_vertex', GLASS]], sh => {
+    patch(mat, 'villa-windows', 'varying vec3 vVwLit, vVwP, vVwE;\nvarying float vVwK;', [['color_vertex', GLASS], ['begin_vertex', PLACE]], sh => {
       sh.uniforms.uVwNight = night;
-      sh.fragmentShader = 'uniform float uVwNight;\nvarying vec3 vVwLit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vVwLit * uVwNight;');
+      sh.fragmentShader = ROOM + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uVwNight * vVwLit.x > .01) totalEmissiveRadiance += vwRoom() * mix(vec3(1.), diffuseColor.rgb * 1.6 + .06, vVwLit.z) * uVwNight * vVwLit.x;');
     });
     const m1 = new THREE.InstancedMesh(G[1], mat, 3000);
     m1.count = 0; m1.receiveShadow = true; m1.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m1.setColorAt(0, C.set(1, 1, 1));
