@@ -683,7 +683,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
     const [f, , , , , yT, fl, cat, name, , , [t, hw]] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
-    let vh = n * (f[23] ? .44 : blade(name)[0]) + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (f[23] ? .45 : .25 + (hashStr(name) >>> 20) % 5 * .2), vh), y1 = y0 + vh;
+    let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
     const col = vc.find(c => Mabs(c[0] - t) < hw + 4 && c[1] + vh + .75 < f[5] && c[2] < 4);
     if (col) {
@@ -925,16 +925,17 @@ function box(B, cx, cz, nx, nz, hw, yB, yT, frontD, col, side, em, framed) {
   }
 }
 
-// Letter pitch and half width of a blade in metres. Every maker cuts them to another size (estimate); surveyed shop fronts keep their own.
+// Letter pitch and half width of a blade in metres. Every maker cuts them to another size (estimate). Towers and walls of modelled buildings keep the first size, which was fitted to them.
 const BLADES = [[.44, .31], [.36, .25], [.52, .37], [.44, .31], [.4, .34], [.36, .29]];
-const blade = name => BLADES[(hashStr(name) >>> 13) % 6];
+const cutBlade = f => f[11]?.fl > 0 && f[11].fl < 10 && !f[11].glassLobby && f[19] === undefined && !f[22] && !f[23];
+const blade = (f, name) => BLADES[cutBlade(f) ? (hashStr(name) >>> 13) % 6 : 0];
 
 // 돌출 세로 간판: 외벽에서 0.12m 띄워 직각으로 0.62m 내민 두께 17cm 등상자(치수 추정), 위아래 철물 두 개, 글자는 위에서 아래로 양면
 function bakeVertical(B, it, atlas) {
   const [f, t, , vh, yB, yT, , , name] = it, nx = f[6], nz = f[7], tx = f[8], tz = f[9];
   // Extend the back of a projecting panel to its support. Do not
   // change its lettering or the original shop position used for lookup.
-  const mount = signMount(it), [pitch, wide] = blade(name), half = f[22] || (f[23] ? .31 : wide);
+  const mount = signMount(it), [pitch, wide] = blade(f, name), half = f[22] || wide;
   const out = .12 + half + mount, cx = f[0] + tx * t + nx * out, cz = f[1] + tz * t + nz * out, th = .17;
   frameUv(atlas);
   // 세로 간판은 원색 판에 흰 글자(흰 판이면 빨간 글자)가 대부분이라 어두운 판 대신 원색표에서 고릅니다
@@ -954,7 +955,7 @@ function bakeVertical(B, it, atlas) {
   const chars = letters(it);
   if (!chars.length) return;
   // Keep the glyph quad inside the narrower face on both sides.
-  const g = Mmin(f[23] ? .4 : pitch * .91, (vh - .3) / chars.length, half * 1.45), q = g / .78;
+  const g = Mmin(pitch * .91, (vh - .3) / chars.length, half * 1.45), q = g / .78;
   for (const [sx, sz, d] of [[tx, tz, th * .5 + .004], [-tx, -tz, th * .5 + .004]]) {
     for (let k = 0; k < chars.length; k++) {
       if (chars[k] === ' ') continue;
