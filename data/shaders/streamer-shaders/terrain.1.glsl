@@ -363,11 +363,7 @@ vec3 crownN=vec3(0.);
   }
 }
 /* /wood */
-vec3 wFo=vec3(0.);
-// The open sea outside Seoul has its own look, further down.
-vec4 seaS=vec4(0.);
-float seaK=0.,seaRough=.2,seaWet=0.;
-if(uSea[0].w>0.&&vTrW.y<3.){seaS=seaAt(vTrW.xz);seaK=seaS.w*(1.-S(1.6,2.8,vTrW.y));}
+vec3 wFo=vec3(0.);\
 float wX=0.,wZ=0.,wD=0.,wM=S(.06,.72,tW),wA=1.-S(.3,.8,length(fwidth(vTrL.xz))*.37);\
 if(wM>.001&&seaK<1.){\
 wD=exp(-length(cameraPosition-vTrW)*.0017)*wA;\
