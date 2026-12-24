@@ -5,8 +5,8 @@ import { Box3, Raycaster, Scene, Triangle, Vector3 } from 'three';
 import '../../scripts/lib/world-static.mjs';
 import { localLandmarkFiles } from './landmark-meshes.mjs';
 import { clearDoors } from './clear-doors.mjs';
-import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
-import { ChunkCollider, pointInPoly } from '../../src/streamer.js';
+import { CHUNK_SIZE, RFLAG_BRIDGE, decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
+import { ChunkCollider, pointInPoly, segProj } from '../../src/streamer.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
 import { planChunkSigns, bakeGlyphSign, setSignBrands } from '../../src/signs.js';
 import { fitLots } from '../../src/station-spans.js';
@@ -103,6 +103,60 @@ export function checkShopSigns(id, meshes, slots) {
   }
 }
 
+// A wall can clear the centreline and still cover most of a narrow
+// service lane. Check the full street width, including approaches stored
+// in the neighbouring tile. Roofs above a passage can cross the street.
+function checkTowerStreet(entry,site,map,raw){
+  const {id,x,z,r,footprints}=entry;
+  const [,,,,doorX,doorZ]=site.pin;
+  const tile=v=>Math.floor(v/CHUNK_SIZE);
+  // Include the widest adjoining road even when its centre is over the
+  // tile boundary. The model radius encloses the doors and the parcel.
+  const radius=r+65;
+  const outside=(px,pz,pts,d2)=>{
+    if(pointInPoly(px,pz,pts))return false;
+    for(let i=0,j=pts.length-2;i<pts.length;j=i,i+=2){
+      if(segProj(px,pz,pts[j],pts[j+1],pts[i],pts[i+1])[3]<=d2)return false;
+    }
+    return true;
+  };
+  function blocked(key,n,px,pz){
+    throw Error(id+' on road '+key+' #'+n+' at '+px+', '+pz);
+  }
+  let samples=0;
+  for(let u=tile(x-radius);u<=tile(x+radius);u++)for(let v=tile(z-radius);v<=tile(z+radius);v++){
+    const key=u+','+v;
+    if(!map.chunks[key])continue;
+    const {roads}=decodeChunk(raw('c_'+u+'_'+v));
+    for(const [n,{pts,w,flags,c}] of roads.entries()){
+      if(flags&RFLAG_BRIDGE)continue;
+      // Allow a player cylinder at the kerb. Sample no farther than
+      // 10 cm apart and keep another half interval for the points between.
+      const reach=w/2+.35+.05,d2=reach*reach;
+      const clearance=c===7?2.5:4.5;
+      for(let i=2;i<pts.length;i+=2){
+        const a=pts[i-2],b=pts[i-1],dx=pts[i]-a,dz=pts[i+1]-b;
+        if(segProj(x,z,a,b,pts[i],pts[i+1])[3]>(r+w+35)**2)continue;
+        const steps=Math.ceil(Math.hypot(dx,dz)*10);
+        if(!steps)continue;
+        for(let j=0;j<=steps;j++){
+          const px=a+dx*j/steps,pz=b+dz*j/steps;
+          samples++;
+          if((px-doorX)**2+(pz-doorZ)**2<=d2 || !outside(px,pz,site.parcel,d2))blocked(key,n,px,pz);
+          for(const fp of footprints){
+            if(px<fp.x0-reach || px>fp.x1+reach || pz<fp.z0-reach || pz>fp.z1+reach)continue;
+            if(outside(px,pz,fp.pts,d2))continue;
+            const ground=heightAt(px,pz);
+            if(fp.top>ground && (fp.low??-Infinity)<ground+clearance)blocked(key,n,px,pz);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(samples>0,id+' has no street samples');
+  return samples;
+}
+
 export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
   const read = f => readFileSync('public/'+f);
   const raw = f => Uint8Array.from(read('chunks/'+f+'.bin')).buffer;
@@ -156,6 +210,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         if(site.surveyHeight!=null){
           close(parcel.h,site.surveyHeight);
           assert.equal(parcel.hEst,site.hEst??0);
+          site.parcel=parcel.pts;
           const parts=map.roofParts[key],spec=parts[index];
           close(spec.height,site.surveyHeight);
           assert.equal(spec.deck,podium);
@@ -234,6 +289,7 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
       close(e.y,heightAt(e.x,e.z),.008);
       assert.equal(catalog.skyline.walls[id].length,catalog.farShapes[id].length);
       close(coll.roofAt(dest.x,dest.z,Infinity),dest.y);
+      if(site.surveyHeight!=null)checkTowerStreet(e,site,map,raw);
       await lm.ensureNear(e);
       lm.update(e);
       assert.ok(e.nearGroup.visible && e.nearLoaded && !e.farMesh.visible);
