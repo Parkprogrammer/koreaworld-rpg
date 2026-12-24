@@ -334,7 +334,11 @@ const SCENES = {
       S.each = null; stop(A); A.face = 1; undest(); await lifts?.put({ x: S.door.x + i * .56, y: S.door.y, z: S.door.z }, .1 * i); if (S !== me0) throw END; m.position.set(S.door.x + i * .56, S.door.y + .19, S.door.z); m.rotation.y = .1 * i; cue('hit_person_2', .12, S.door.x, S.door.z);
     }
     if (S.who) { S.who.face = 1; act(S.who, 'bow'); speak(S.who, L(T.sBringR), 5); await pause(1.5); }
-    S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.s2, 6); cue('reward'); e.did(); await pause(6); for (const x of S.people) leave(x); return true;
+    if (e.pick?.o) { // 결말에 남는 선택: 헤어지기 전에 하나 묻는다
+      S.each = () => { follow(A, 2.4, 1.4); }; undest(); act(A, 'think'); const t = fill(e.pick.q, e.p); speak(A, t, 20);
+      const i = await ask(name(n), `"${t}"`, e.pick.o, T.sFree); if (i >= 0) { S.pick = i; act(A, 'nod'); speak(A, fill(e.pick.b[i], e.p), 6); say(L(T.sKeep)); await pause(3.4); }
+    } else if (e.pick && !e.pick.low && S.pick != null) say(L(T.sKeep));
+    S.each = null; undest(); stop(A); if (!S.people[1]) A.face = 1; act(A, e.w === 'talk' ? 'give' : 'bow'); speak(A, e.pick?.low && S.pick === 0 ? L(T.sHmm) : e.s2, 6); cue('reward'); e.did(S.pick ?? null); await pause(6); for (const x of S.people) leave(x); return true;
   },
 };
 // 직접 하는 일 (deeds.js, 그 일이 있을 때만 받는다)

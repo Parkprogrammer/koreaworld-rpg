@@ -842,8 +842,10 @@ function setReading(el, text) {
   else if (node.data !== text) node.data = text;
 }
 // 폰 운전, 비행 중 위치판 대신 속도 아래 한 줄 (#spd-w): 바뀔 때만 쓴다 (번역기가 글을 다시 보지 않게)
-let spdWs = '';
-const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; } };
+let spdWs = '', krDongP = null, krDong = null;
+// 28차: 좁아서 잘리면 괄호 한국어부터 뺀다 (괄호가 열린 채 'Choryang 2-dong (초...'로 남지 않게, 전체 글은 title)
+const unclip = s => { if (s.scrollWidth > s.clientWidth + 1 && / \([^()]*\)$/.test(s.textContent)) { s.title = s.textContent; s.textContent = s.textContent.replace(/ \([^()]*\)$/, ''); } };
+const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; e.firstChild.title = e.lastChild.title = ''; requestAnimationFrame(() => { unclip(e.firstChild); unclip(e.lastChild); }); } };
 function updateHud(dt) {
   if ((hudT += dt) < .25) return; hudT = 0;
   // 버스 승하차와 차고에서 항공기로 교체할 때는 모드가 바뀌지 않는다.
@@ -859,7 +861,11 @@ function updateHud(dt) {
     spdW(dn, gu);
   } else {
     const krR = streamer.korea?.detectRegion(lat, lon);
-    setReading($(HP[12]), krR ? krR.place : HP[1]); spdW('', $(HP[12]).textContent);
+    // 27차 비평: 서울 밖은 동이 보이지 않고 대전, 부산은 동 자리에 역 이름이 섰다. 지금 동은 public/app-ext/kr-dongs.js (서울 밖에서만 받음),
+    //   받기 전이나 모르는 곳은 시, 군, 구만 (역, 명소 이름은 동 자리에 두지 않는다)
+    const kr = krR && krR.countryCode !== 'KP', kd = kr && krDong?.at(lat, lon), kp = kd ? kd.place : kr ? [...krR.sigungu.split(' ').reverse().filter(t => /[시군구]$/.test(t)), krR.sido].join(', ') : krR?.place || krR?.label;
+    if (kr && !krDongP) krDongP = import(/* @vite-ignore */ new URL('app-ext/kr-dongs.js', D.baseURI).href).then(m => getJ('data/kr-dong-points.json').then(d => { krDong = m.createDongs(d); })).catch(e => console.warn('[dong]', e));
+    setReading($(HP[12]), kp || HP[1]); kd ? spdW(kd.dong, kp.slice(kd.dong.length + 2)) : spdW('', $(HP[12]).textContent);
     if (krR) R.city ? R.city.tick(x, z) : ensureCity();
     if (krR?.nearPlace && krR.nearDistM < nd) { ns = { name: krR.nearPlace.name.split(',')[0].trim().replace(/역$/, ''), regional: krR.nearPlace.kind !== 's' }; nd = krR.nearDistM; }
     const ch = R.city?.hint(); if (ch && ch.d < nd) { ns = { name: ch.name, regional: 1 }; nd = ch.d; } // 지방 도시 미발견 지점(public/journey)

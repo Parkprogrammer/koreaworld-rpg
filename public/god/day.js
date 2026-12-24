@@ -17,6 +17,7 @@ export const T = {
   week: '이번 주 지역 도전', weekR: '하나에 +50 XP, 500원', quest: '퀘스트, 도감', questR: '동네 임무와 모은 기록 보기',
   hide: '목표 숨기기', show: '홈에 표시', talk: '가까운 사람에게 안내할게요. 다가가 말을 걸어 보세요', none: '가까이에 맞는 가게가 없어요. 큰길 쪽으로 조금 걸어 보세요', near: '바로 옆 {p}에서 할 수 있어요. 문 앞으로 가 보세요', stay: '여기서 잠깐 쉬어요. {0}초', walk: '근처를 조금 걸으면 돼요',
   who: '가까이 사는 이웃이에요. 도와주면 사흘 동안 이야기가 이어져요.',
+  keep: '이 답이 결말에 남아요', free: '편한 대로 하세요',
   tease: '내일 이어져요. {0}', gift: '고맙다며 {w}원을 보냈어요. +{x} XP',
 };
 let J = null, WJ = null, PY = null, H = null, V = null, on = 0, day0 = '', news = [], pend = 0, seen = 0, Q = [], busy = 0, wlT = 0, tpRef = null, plan0 = '';
@@ -84,6 +85,8 @@ function finish(u, x, dy) {
 }
 const pay = (xp, w = 0) => G().ensureQuests?.().then(q => q.addXp?.(xp, w), () => {});
 
+const news1 = (v, w) => [v.t, v.echo].filter(Boolean).map(t => fill(t, w)).join(' '); // 결말과 고른 것이 남긴 한 줄
+
 /** 메뉴의 2초 점검이 부른다 */
 function tick() {
   const g = G(), P = g?.st?.pos; if (!P || D.hidden || D.getElementById('koop-me')) return; // 누구로 살지 고르는 동안은 기다린다
@@ -114,9 +117,9 @@ function here(px, pz) {
   if (day0 !== kday()) return null;
   for (const [u, x] of Object.entries(s0().st || {})) {
     if (mine(u) || x.i < 0 || x.ok) continue; const K = J.k[x.k], n = who(u), w = names(x.p); if (!K || !n) continue;
-    if (x.end) { if (!x.m) return { u, n, end: x.end, s1: fill(K.m[x.end - 1], w), did() { x.m = 1; god().sv(); } }; continue; }
+    if (x.end) { if (!x.m) return { u, n, end: x.end, s1: [K.m[x.end - 1], S.echo(x, J, 'm')].filter(Boolean).map(t => fill(t, w)).join(' '), did() { x.m = 1; god().sv(); } }; continue; }
     const c = K.s[x.i], q = c.w && !solo(u, x, c) && place(x, c); if (!q || Math.hypot(q.x - px, q.z - pz) > 55) continue;
-    return { u, n, q, w: c.w, s: c.s, x: c.x, fx: c.fx, p: w, got: () => x.got === x.i + 1, s1: fill(c.s1, w), s2: fill(c.s2, w), did: () => did(u) };
+    return { u, n, q, w: c.w, s: c.s, x: c.x, fx: c.fx, p: w, got: () => x.got === x.i + 1, s1: fill(c.s1, w), s2: fill(c.s2, w), pick: K.pick?.i === x.i ? K.pick : null, did: c => did(u, c) };
   }
   return null;
 }
@@ -128,12 +131,20 @@ const onAct = e => {
   const f = e.detail?.fx; if (!f || e.detail.slot || e.detail.received) return; // slot: 깃든 몸이 일과로 저절로 한 일은 세지 않는다
   for (const [u, x] of Object.entries(s0().st || {})) { const c = x.i >= 0 && !x.end && !x.ok && J.k[x.k].s[x.i]; if (!c?.fx?.includes(f)) continue; if (c.k === 'act' || solo(u, x, c)) { did(u); break; } if (c.w === 'fetch') { x.got = x.i + 1; god().sv(); break; } }
 };
-function did(u) {
+function did(u, c) {
   css();
-  const x = s0().st[u]; if (!S.hit(x, kday())) return;
+  const x = s0().st[u]; if (!S.hit(x, kday(), c)) return;
   delete x.lp; pay(J.xp, J.won); god().sv();
   const v = S.view(x, J), w = names(x.p), more = allDone(true);
-  Q.push(() => V.sideCard(`<div class="k" translate="no">${v.i} ${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))} ✓</div><p class="t" translate="no">${esc(fill(v.r, w))}</p><div class="dw">+${J.xp} XP, ${esc(won(J.won))}</div><p class="dh" translate="no">${esc(fill(v.hook, w))}</p>${more ? `<div class="dw">🎉 ${esc(more)}</div>` : ''}`));
+  const k = `<div class="k" translate="no">${v.i} ${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))} ✓</div>`, p = (c, t, s) => `<p class="${c}" translate="no">${esc(fill(t, s))}</p>`;
+  const won1 = `<div class="dw">+${J.xp} XP, ${esc(won(J.won))}</div>`, end = p('dh', v.hook, w) + (more ? `<div class="dw">🎉 ${esc(more)}</div>` : '');
+  // 직접 만났으면 그 자리에서 골랐다(고르지 않았으면 null). 혼자 한 날에는 이 카드에서 고른다. 고르지 않아도 이야기는 이어진다
+  const q = c === undefined && S.choice(x, J), i = x.i; if (!q) return void Q.push(() => V.sideCard(k + p('t', v.r, w) + won1 + end));
+  const order = q.o.map((_, j) => j); for (let a = order.length - 1; a > 0; a--) { const b = Math.random() * (a + 1) | 0; [order[a], order[b]] = [order[b], order[a]]; }
+  Q.push(() => V.sideCard(k + won1 + p('t', q.q, w), order.map(j => ({ t: fill(q.o[j], w) })), n => {
+    if (s0().st[u] !== x || x.i !== i || x.end) return; const j = order[n]; x.c = q.at(j); god().sv();
+    setTimeout(() => V.sideCard(k + p('dh', v.r, w) + p('t', q.b[j], w) + `<div class="dw">${esc(L(T.keep))}</div>` + end), 350);
+  }, T.free));
 }
 // 첫 예고: 오늘 누군가를 도왔다면 알림 한 번 (하루 한 번)
 function tease() {
@@ -181,7 +192,7 @@ function html(d, set) {
   for (const [u, x] of Object.entries(s0().st || {})) {
     const v = S.view(x, J, as(u, x)), w = names(x.p); if (!v) continue;
     if (v.wait) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.wait, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
-    else if (v.end) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.end, { ...w, k: v.title }))}</b> ${esc(fill(v.t, w))}</p>`);
+    else if (v.end) rows.push(`<p class="dt-next" translate="no">${v.i} <b>${esc(fill(T.end, { ...w, k: v.title }))}</b> ${esc(news1(v, w))}</p>`);
     else rows.push(row(`data-day="${esc(u)}"${v.done ? ' disabled' : ''}`, v.i, v.done ? fill(v.r, w) : fill(v.a, w), v.done ? esc(fill(v.hook, w)) : `${esc(fill(T.step, { ...w, k: v.title, i: v.at, m: v.of }))}<br>${esc(fill(v.t, w))}<br><u>+${J.xp} XP, ${esc(won(J.won))}</u>`, '›', v.done));
   }
   const hn = Math.min(helpN(), WJ.goal), hs = alive(s0().ws?.d, s0().ws?.n, dy);
@@ -263,7 +274,7 @@ async function welcome() {
   if (pend === 2 && act) {
     const [u, x] = act, v = S.view(x, J, as(u, x)), w = names(x.p);
     h.push(`<div class="k" translate="no">${v.i} ${esc(fill(v.end ? T.end : T.step, { ...w, k: v.title, i: v.at, m: v.of }))}</div>`);
-    if (v.end) { h.push(esc1('t', fill(v.t, w))); h.push(`<div class="dw">${esc(v.gift[1] ? fill(T.gift, { w: v.gift[1].toLocaleString(), x: v.gift[0] }) : `+${v.gift[0]} XP`)}</div>`); }
+    if (v.end) { h.push(esc1('t', news1(v, w))); h.push(`<div class="dw">${esc(v.gift[1] ? fill(T.gift, { w: v.gift[1].toLocaleString(), x: v.gift[0] }) : `+${v.gift[0]} XP`)}</div>`); }
     else { h.push(esc1('t', [v.was && fill(v.was, w), fill(v.t, w)].filter(Boolean).join(' '))); if (!x.i && !mine(u) && !s.b?.[u]) h.push(esc1('dh', L(T.who))); ch.push({ t: fill(v.a, w), go: () => go(u) }); }
   } else if (n) {
     const f = friend(n), v = { n: n.displayName, f, l: n.anchors?.leisure?.label || '' };
