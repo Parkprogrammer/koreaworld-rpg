@@ -46,6 +46,36 @@ for (const engine of engines.length ? engines : ['chromium']) {
           .map(b => [b.id || b.className || b.textContent.trim().slice(0,28),b.clientWidth,b.scrollWidth]));
         assert.deepEqual(clipped,[]);
       };
+      const dataset = '**/peninsula.json';
+      let requests = 0, resume;
+      const waiting = new Promise(done => { resume = done; });
+      await page.route(dataset, async route => {
+        requests++;
+        await waiting;
+        await route.continue();
+      });
+      await page.goto(base+'?lang='+lang, {waitUntil:'networkidle'});
+      assert.equal(requests,0,'opening view should skip map data');
+      assert(await page.locator('#kr').isVisible(),'the map must reserve its space');
+      try {
+        if (small) await el('find').focus();
+        else await page.locator('a[href="#peninsula"]').first().click();
+        await page.waitForSelector('#kr[aria-busy="true"]');
+        await el('find').fill('류경호텔');
+      } finally { resume(); }
+      await page.waitForFunction(()=>document.querySelector('#kr-name').textContent==='Ryugyong Hotel');
+      await el('curve circle').last().waitFor();
+      assert.equal(requests,1);
+      assert.equal(param('mark'),null);
+      await page.unroute(dataset);
+      await page.goto(base+'?lang='+lang, {waitUntil:'networkidle'});
+      const gets = [];
+      await page.route(dataset, r => { gets.push(r.request().url());return r.continue(); });
+      await el('canvas').scrollIntoViewIfNeeded();
+      await el('types button').last().waitFor();
+      assert.equal(gets.length,1);
+      await page.unroute(dataset);
+      tiles.clear();
       await open();
       assert.equal(tiles.size,0);
       assert(await el('scale button').last().isDisabled());

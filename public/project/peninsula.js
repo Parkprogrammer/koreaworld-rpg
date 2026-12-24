@@ -522,7 +522,9 @@
     const preset = views.find(v => v.label.toLowerCase() === params.get('area'));
     const ref = params.get('mark');
     const pin = ref && pts.find(p => reference(p.s) === ref);
-    if (pin) focus(pin,30000,false);
+    // A reader can already have typed while the data was arriving.
+    if (normalize(find.value)) search();
+    else if (pin) focus(pin,30000,false);
     else {
       choose(null);
       if (preset) {
@@ -692,7 +694,7 @@
   }
 
   async function load() {
-    box.hidden = false; // Reserve the space so later sections stay put.
+    box.setAttribute('aria-busy','true');
     try {
       const response = await fetch('peninsula.json');
       if (!response.ok) throw new Error(response.status);
@@ -707,7 +709,32 @@
       note.textContent = 'The map data could not load. Please refresh the page.';
       box.hidden = true;
       box.before(note);
+    } finally {
+      box.removeAttribute('aria-busy');
     }
   }
-  load();
+  // Reserve the same space before the browser follows a section link. Readers
+  // staying on the opening view do not need the map or its drawing buffers.
+  box.hidden = false;
+  const params = new URLSearchParams(location.search);
+  if (location.hash === '#peninsula' || params.has('mark') || params.has('area') ||
+      !('IntersectionObserver' in window)) {
+    load();
+  } else {
+    const link = $('a[href="#peninsula"]');
+    let observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) start();
+    }, {rootMargin:'500px 0px'});
+    function start() {
+      if (!observer) return;
+      observer.disconnect();
+      observer = null;
+      link?.removeEventListener('click',start);
+      box.removeEventListener('focusin',start);
+      load();
+    }
+    link?.addEventListener('click',start);
+    box.addEventListener('focusin',start);
+    observer.observe(box);
+  }
 })();
