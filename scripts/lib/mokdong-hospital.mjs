@@ -11,21 +11,21 @@ const {floor,round}=Math;
 
 export async function mokdongHospital(site) {
   const green=[[34,112,86],[16,60,46]];
-  const k=kit(site,[['trim',[190,190,186]],['green',...green],['cream',[226,216,190],[250,236,196]],['white',[232,234,232],[236,240,236]],['grey2',[138,140,141]],['panelTop',[150,151,151]]],.8,256), {cell,uv,png,strip,roof,put,box,tiled,write,world,detail}=k;
+  const k=kit(site,[['trim',[172,172,168]],['green',...green],['cream',[226,216,190],[250,236,196]],['white',[232,234,232],[236,240,236]],['grey2',[122,124,126]],['panelTop',[132,134,135]]],.8,256), {cell,uv,png,strip,roof,put,box,tiled,write,world,detail}=k;
   const {tops,low}=parts(k,[202,198,190]);
   // Bare concrete: thin joints every 1.2 m and streaks of rain below the edges.
-  cell('wall',128,0,124,60,(u,v,i,j)=>pair([204,202,194].map(c=>c*(i%31===0||j%10===0?.9:.95+.05*hash(i>>1,3)+.03*hash(floor(i/31),floor(j/10)))),[4,4,4]));
+  cell('wall',128,0,124,60,(u,v,i,j)=>pair([184,181,171].map(c=>c*(i%31===0||j%10===0?.9:.95+.05*hash(i>>1,3)+.03*hash(floor(i/31),floor(j/10)))),[4,4,4]));
   // Ward side: windows in pairs between plain piers.
   for(let n=0;n<2;n++)cell('ward'+n,128,64+n*50,124,46,(u,v,i,j)=>{
     const a=i%31, win=a>3&&a<27&&j>10&&j<33, bar=win&&(a===15||j===26);
-    if(!win)return pair([204,202,194].map(c=>c*(j<1?.88:.96+.04*hash(i>>1,3))),[4,4,4]);
+    if(!win)return pair([184,181,171].map(c=>c*(j<1?.88:.96+.04*hash(i>>1,3))),[4,4,4]);
     let day=mix([96,114,126],[50,62,72],v); if(hash(floor(i/31)+n*5,6)>.6)day=mix(day,[196,198,190],.45);
     return pair(bar?[150,152,150]:day,bar?[6,6,6]:hash(floor(i/31)+n*7,2)>.58?mix([178,170,146],[116,108,86],v):[8,11,15]);
   });
   // Annex: grey panels, a narrow window with a dark vent below in each bay of 2.35 m.
   for(let n=0;n<3;n++)cell('panel'+n,256,n*56,124,52,(u,v,i,j)=>{
     const bay=floor(i/41), a=i%41, win=a>13&&a<27&&j>3&&j<46;
-    if(!win){const seam=a===0||a===13||a===27||j<2;return pair((a<13&&hash(bay+n*3,8)>.45?[126,128,130]:[158,159,158]).map(c=>c*(seam?.72:.97+.05*hash(bay*3+n,j>>4))),[4,4,4]);}
+    if(!win){const seam=a===0||a===13||a===27||j<2;return pair((a<13&&hash(bay+n*3,8)>.45?[108,110,113]:[138,140,140]).map(c=>c*(seam?.72:.97+.05*hash(bay*3+n,j>>4))),[4,4,4]);}
     if(j>36)return pair([48,50,54],[4,4,5]);
     let day=mix([110,130,140],[62,78,88],v); if(hash(bay+n*3,5)>.55)day=mix(day,[190,198,196],.4);
     return pair(j===24?[120,124,126]:day,hash(bay+n*7,4)>.6?mix([178,172,150],[112,106,86],v):[8,11,15]);
@@ -54,7 +54,7 @@ export async function mokdongHospital(site) {
     s.cap(0,l,L.top,-.4,0,uv('trim'));
     if(i===1){ // green band with the name on the river side
       put(s,0,l,L.top-11.5,L.top-.1,.08,'sheet');
-      const text='이화의료원', K=.27; write((m,y)=>s.p(l/2+width(text,K)/2-m,y,.14),text,K,L.top-9,uv('white',.42,.58,.58,.42));
+      const text='이화의료원', K=.32; write((m,y)=>s.p(l/2+width(text,K)/2-m,y,.14),text,K,L.top-9.4,uv('white',.42,.58,.58,.42));
     }
     if(i===2){const text='이대목동병원', K=.125;write((m,y)=>s.p(s.length*0+width(text,K)+1.5-m,y,.06),text,K,L.top-7.5,uv('trim',.42,.58,.58,.42));}
   });

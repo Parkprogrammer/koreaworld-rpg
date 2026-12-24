@@ -40,19 +40,19 @@ function wing(k,q,L,tops) {
 const cornice=(k,q,top,tops)=>{const {strip,roof,uv}=k;roof(q,top-.8,tops);each(strip,[...q].reverse(),s=>s.surface(0,s.length,top-.8,top,.4,uv('grey')));each(strip,q,s=>s.cap(0,s.length,top,-.4,0,uv('trim')));};
 
 export async function easternCourt(site) {
-  const k=kit(site,[['trim',[206,206,202]],['name',[232,234,236],[214,222,236]],['slate',[92,92,98]]],.75,256), {cell,uv,png,strip,roof,put,box,tiled,write,world,detail}=k;
-  const {tops}=parts(k,[206,203,198]); wingCells(k,[210,208,203]);
+  const k=kit(site,[['trim',[186,186,182]],['name',[232,234,236],[214,222,236]],['slate',[92,92,98]]],.75,256), {cell,uv,png,strip,roof,put,box,tiled,write,world,detail}=k;
+  const {tops}=parts(k,[206,203,198]); wingCells(k,[190,188,183]);
   // Tower: narrow windows between upright white ribs, 1.5 m apart.
   for(let n=0;n<3;n++)cell('rib'+n,256,n*52,124,48,(u,v,i,j)=>{
     const a=i%15, bay=floor(i/15), rib=a<6, slab=j<9;
-    if(rib)return pair(a===5?[158,160,160]:a===0?[186,188,186]:[216,216,212],[5,5,5]);
+    if(rib)return pair(a===5?[158,160,160]:a===0?[186,188,186]:[196,196,192],[5,5,5]);
     if(slab)return pair([146,154,158],[5,6,6]);
     let day=mix([100,130,142],[56,78,90],v); if(hash(bay+n*9,4)>.7)day=mix(day,[184,198,196],.4);
     return pair(day,lit(floor(bay/2)+n*7,6)?bright(v):[8,12,16]);
   });
   // Curtain wall of the courtyard, 2 m by 2 m panes.
   cell('curtain',384,0,124,84,(u,v,i,j)=>{const bar=i%20===0||j%20===0;return pair(bar?[74,82,86]:mix([134,156,162],[98,122,130],.5*v+.5*hash(floor(i/20),floor(j/20))),bar?[7,8,9]:lit(floor(i/20)+3,floor(j/20))?[120,118,104]:[10,15,19]);});
-  cell('blank',384,88,124,60,(u,v,i,j)=>pair([212,211,206].map(c=>c*(i%31===0||j%14===0?.88:.97+.04*hash(floor(i/31),floor(j/14)))),[4,4,4]));
+  cell('blank',384,88,124,60,(u,v,i,j)=>pair([190,189,184].map(c=>c*(i%31===0||j%14===0?.88:.97+.04*hash(floor(i/31),floor(j/14)))),[4,4,4]));
   const L=site.levels3, rows=site.floors;
   for(const w of site.wings)wing(k,w.map(world),L,tops);
   // Two slabs that meet in the corner. glass is the wall towards the courtyard.
@@ -69,7 +69,13 @@ export async function easternCourt(site) {
           for(let j=0;j<rows;j++)tiled(s,2,l-2,L.low+j*h,L.low+(j+1)*h,-.3,a=>'rib'+floor(hash(round(a)+i*5,j)*3),w,h);
           s.end(2,L.low,top-2.4,0,-.3,uv('trim')); s.end(l-2,L.low,top-2.4,-.3,0,uv('trim')); s.cap(2,l-2,top-2.4,0,-.3,uv('soffit'));
           detail(()=>{for(let a=2;a<l-1.9;a+=3)box(s,a-.18,a+.18,L.low,top-2.4,-.3,.25,'light');});
-        } else tiled(s,0,l,L.low,top-2.4,0,'blank',12,6);
+        } else {
+          // End wall with one strip of windows for the corridor.
+          const a=l/2-1.8, b=l/2+1.8;
+          tiled(s,0,a,L.low,top-2.4,0,'blank',12,6); tiled(s,b,l,L.low,top-2.4,0,'blank',12,6);
+          for(let j=0;j<rows;j++)put(s,a,b,L.low+j*h,L.low+(j+1)*h,-.3,'rib'+j%3,0,.3);
+          s.end(a,L.low,top-2.4,0,-.3,uv('trim')); s.end(b,L.low,top-2.4,-.3,0,uv('trim')); s.cap(a,b,L.low,-.3,0,uv('trim'));
+        }
       }
       tiled(s,0,l,top-2.4,top,.12,'blank',12,6);
     });
@@ -89,16 +95,16 @@ export async function easternCourt(site) {
 }
 
 export async function easternProsecution(site) {
-  const k=kit(site,[['trim',[204,205,204]],['name',[62,74,92],[176,196,226]],['slate',[88,92,98]]],.75,256), {cell,uv,png,strip,roof,put,box,tiled,write,world}=k;
-  const {tops}=parts(k,[208,207,203]); wingCells(k,[210,209,205]);
+  const k=kit(site,[['trim',[182,183,182]],['name',[62,74,92],[176,196,226]],['slate',[88,92,98]]],.75,256), {cell,uv,png,strip,roof,put,box,tiled,write,world}=k;
+  const {tops}=parts(k,[208,207,203]); wingCells(k,[188,188,185]);
   // White panels with one small upright window in each bay of 3 m.
   for(let n=0;n<3;n++)cell('pane'+n,256,n*52,124,48,(u,v,i,j)=>{
     const a=i%30, bay=floor(i/30), win=a>8&&a<21&&j>12&&j<37;
-    if(!win)return pair([214,214,211].map(c=>c*(a===0||j%24===0?.89:.97+.04*hash(bay+n,j>>4))),[4,4,4]);
+    if(!win)return pair([188,189,187].map(c=>c*(a===0||j%24===0?.89:.97+.04*hash(bay+n,j>>4))),[4,4,4]);
     let day=mix([92,116,130],[50,68,80],v); if(hash(bay+n*3,4)>.6)day=mix(day,[186,196,196],.4);
     return pair(a===14?[126,132,136]:day,lit(bay+n*7,6)?bright(v):[8,12,16]);
   });
-  cell('blank',384,0,124,60,(u,v,i,j)=>pair([212,212,210].map(c=>c*(i%31===0||j%14===0?.89:.97+.04*hash(floor(i/31),floor(j/14)))),[4,4,4]));
+  cell('blank',384,0,124,60,(u,v,i,j)=>pair([186,187,186].map(c=>c*(i%31===0||j%14===0?.89:.97+.04*hash(floor(i/31),floor(j/14)))),[4,4,4]));
   // Dark recess in the end wall with one louvred window on each floor.
   cell('recess',384,64,60,60,(u,v,i,j)=>{const win=i>8&&i<26&&j>14&&j<44;return pair(win?(j%5===0?[70,80,88]:[98,116,126]):[92,97,104],win?[14,16,18]:[3,3,4]);});
   cell('topglass',384,128,124,40,(u,v,i,j)=>pair(i%15===0||j<2?[150,158,160]:mix([110,150,158],[66,104,114],v),i%15===0?[6,7,7]:lit(floor(i/15),9)?bright(v):[9,14,17]));
