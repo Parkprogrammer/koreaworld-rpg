@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3099,
-  "layer2Assets": 2994,
+  "totalAssets": 3100,
+  "layer2Assets": 2995,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -39628,6 +39628,35 @@
       "matchRate": 1,
       "zScore": 17.1756,
       "tris": 3916
+    },
+    {
+      "path": "models/heroes/nakwon-arcade.glb",
+      "watermarkId": "models/heroes/nakwon-arcade.glb",
+      "sha256": "dc6ffbdc2cd4e4cfa3f2c71898b50047fa6fbb9805191f6a636ea8119e98411b",
+      "bytes": 480612,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1010,
+      "matchedBits": 957,
+      "matchRate": 0.947525,
+      "zScore": 28.4451,
+      "tris": 9192,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/nam-seoul-museum.glb",

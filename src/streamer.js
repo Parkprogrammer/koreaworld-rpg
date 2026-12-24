@@ -1596,7 +1596,8 @@ export class ChunkCollider {
     }
     return hit;
   }
-  roofAt(x, z, y, step = .6) {
+  // head: a building whose underside is above this height does not count (one that stands over a street).
+  roofAt(x, z, y, step = .6, head = Infinity) {
     const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), q0 = { x, z }; let best = -Infinity; this.lastRoof = null;
     for (const list of this._buildingLists(tx, tz)) {
       for (const b of this._bc(list, q0, 0)) {
@@ -1609,7 +1610,7 @@ export class ChunkCollider {
     // Only authored roof surfaces are landable. Decorative landmark
     // hitboxes can enclose spires or open courtyards.
     for (const b of this._bc(this.extra, q0, 0)) {
-      if (!b.walkableRoof || b.top <= best) continue;
+      if (!b.walkableRoof || b.top <= best || b.low > head) continue;
       const top = slopeTop(b, x, z);
       if (top > best && top <= y + step && pointInPoly(x, z, b.pts)) {
         best = top; this.lastRoof = b;

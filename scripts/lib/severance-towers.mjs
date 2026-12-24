@@ -29,7 +29,29 @@ const glyphs={
   A:[11,'1a 51 9a/27 77'],N:[11,'1a 11 9a 91'],C:[11,'81 21 12 19 2a 8a'],H:[11,'11 1a/91 9a/15 95'],O:[11,'21 71 82 89 7a 2a 19 12 21'],
   U:[11,'11 18 2a 7a 88 81'],P:[11,'1a 11 71 82 84 75 15'],I:[5,'21 2a'],T:[11,'11 91/51 5a'],L:[10,'11 1a 9a'],Y:[11,'11 55 91/55 5a'],관:[15,'11 71 74/43 46/16 86/b0 b8/b4 d4/28 2b bb'],악:[15,'31 51 62 64 55 35 24 22 31/a0 a6/a3 d3/28 a8 ac'],종:[14,'21 a1/61 25/61 a5/65 67/07 c7/58 88 9a 8b 5b 4a 58'],합:[15,'40 50/12 82/53 63 74 65 45 34 53/a0 a6/a3 d3/27 2b ab a7/29 a9'],사:[15,'41 08/44 79/a1 ab/a5 d5'],작:[15,'11 81/51 16/51 86/b0 b6/b3 d3/28 b8 bc'],회:[14,'21 61/03 83/34 54 65 66 57 37 26 25 34/47 4a/0a 8a/b0 bb'],K:[11,'11 1a/91 15 9a'],X:[11,'11 9a/91 1a'],B:[11,'1a 11 71 82 84 75 15/75 86 89 7a 1a'],M:[13,'1a 11 65 b1 ba'],G:[11,'81 21 12 19 2a 8a 86 56'],W:[13,'11 3a 65 9a b1'],D:[11,'11 61 83 88 6a 1a 11'],F:[10,'1a 11 91/15 75'],1:[8,'23 51 5a'],4:[11,'7a 71 17 97'],7:[11,'11 91 4a'],8:[11,'21 71 82 84 75 25 14 12 21/25 16 19 2a 7a 89 86 75'],' ':[7,''],
 };
+// Letters of Nakwon Arcade.
+Object.assign(glyphs,{
+  낙:[15,'11 15 75/a0 a6/a3 d3/28 a8 ac'],기:[14,'11 71 64 2a/c0 cb'],상:[15,'41 06/41 76/a0 a6/a3 d3/57 87 99 8b 5b 49 57'],하:[15,'21 61/03 83/34 54 65 66 57 37 26 25 34/b0 bb/b5 d5'],
+  시:[14,'41 08/44 79/b0 bb'],장:[15,'11 81/51 16/51 86/b0 b6/b3 d3/57 87 99 8b 5b 49 57'],허:[15,'21 61/03 83/34 54 65 66 57 37 26 25 34/d0 db/a5 d5'],드:[14,'a1 21 26 a6/0a ca'],
+  클:[14,'21 a1 a5/23 a3/06 c6/18 a8 aa 1a 1c ac'],식:[14,'41 06/41 76/b0 b6/28 a8 ac'],빌:[14,'10 15 65 60/12 62/b0 b6/18 b8 ba 1a 1c bc'],딩:[14,'71 11 15 75/b0 b6/57 87 99 8b 5b 49 57'],
+});
 export const width=(text,k)=>[...text].reduce((s,c)=>s+glyphs[c][0],0)*k;
+// Coverage of a text drawn into a picture: distance in grid units from the nearest stroke at column u, row v.
+export function strokeDistance(text,u,v) {
+  let best=99;
+  for(const c of text) {
+    const [step,lines]=glyphs[c];
+    if(lines && u>-2 && u<step+2)for(const line of lines.split('/')) {
+      const p=line.split(' ').map(t=>[parseInt(t[0],16),parseInt(t[1],16)]);
+      for(let i=1;i<p.length;i++) {
+        const [x,y]=p[i-1],dx=p[i][0]-x,dy=p[i][1]-y,t=max(0,min(1,((u-x)*dx+(v-y)*dy)/(dx*dx+dy*dy)));
+        best=min(best,hypot(u-x-t*dx,v-y-t*dy));
+      }
+    }
+    u-=step;
+  }
+  return best;
+}
 
 export function kit(site,extra=[],roughness=.42,rows=512,unitsPerMetre=170,{cols=512,...more}={}) {
   const {x,z}=site, atlas=displayAtlas(cols,rows), {cell,uv}=atlas;
