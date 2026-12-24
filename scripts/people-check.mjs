@@ -1,6 +1,6 @@
 // Starts the built game with the realistic people and fails on any error, and proves that the way back works (public/people/switch.js).
 //   node scripts/people-check.mjs [off missing on late]     after npm run build; PEOPLE_PACKS=<folder> for on and late
-// off      as shipped with the switch off: none of the new files is requested
+// off      with the switch off: nobody is drawn, the citizens live on and can be talked to, and none of the people's files is requested
 // missing  every pack answers 404: the city runs without them and nothing throws. With packs, they come once the files are there. CI runs it without
 // on       player, citizens, police officer, cyclist and portrait in the new form, walking, sitting, jumping: no error, no way back taken
 // late     the same, then clothes and hair cannot be loaded for a while: nobody else loses theirs. Then all are put away: everybody
@@ -31,7 +31,7 @@ const inPage = {
   async state() {
     const G = __game, S = await import(new URL('people/switch.js', location.href).href), near = G.npc?.nearAv, levels = near?.levels, body = G.scene.getObjectByName('seoul-quaternius-avatar');
     let cloth = 0; G.scene.getObjectByName('player')?.traverse(o => { if (/^cloth-/.test(o.name)) cloth++; });
-    return { wanted: S.wanted(), reason: S.reason(), near: !!near, fresh: !!near?.ownShade, drawn: near?.count ?? 0, crowd: levels?.stats().people ?? 0, pending: levels?.pending ?? 0, group: !!G.scene.getObjectByName('people'), player: cloth > 0, frames: G.worldFrames, body: !!body, ok: [G.st.pos.x, G.st.pos.y, G.st.pos.z, G.camera.position.x].every(Number.isFinite) };
+    return { wanted: S.wanted(), reason: S.reason(), near: !!near, fresh: !!near?.ownShade, drawn: near?.count ?? 0, crowd: levels?.stats().people ?? 0, pending: levels?.pending ?? 0, group: !!G.scene.getObjectByName('people'), player: cloth > 0, frames: G.worldFrames, living: G.npc?.active.length ?? 0, talk: !!G.npc?.nearest, body: !!body, ok: [G.st.pos.x, G.st.pos.y, G.st.pos.z, G.camera.position.x].every(Number.isFinite) };
   },
   // an officer, a cyclist and somebody for a portrait, as the game makes them
   async cast() {
@@ -56,7 +56,7 @@ const inPage = {
   },
 };
 
-// "off" is the plain address while the switch is off, so it also proves that visitors see no difference; afterwards it has to be asked for
+// "off" is the plain address while the switch is off; while it is on, it has to be asked for
 const OFF = /export const ON = true/.test(fs.readFileSync(new URL('../public/people/switch.js', import.meta.url), 'utf8')) ? '&people=0' : '';
 
 async function run(name) {
@@ -76,9 +76,11 @@ async function run(name) {
     await page.waitForFunction(() => __game.worldFrames >= 2 && __game.npc && __game.avatar?.ready, null, { timeout: 90000 }); say('game runs');
 
     if (name === 'off') {
-      const s = await until('the earlier people stand near the player', s => s.near, 60000);
-      if (s.fresh || s.wanted || s.group) problems.push('the new people are on ' + JSON.stringify(s));
-      const extra = S.asked.filter(u => /^\/people(-packs)?\//.test(u) && u !== '/people/switch.js'); if (extra.length) problems.push('files of the new people were requested: ' + extra.slice(0, 5));
+      const first = await until('citizens live on the street', s => s.living > 0, 60000), away = ['wanted', 'near', 'group', 'drawn', 'crowd', 'player'];
+      await page.evaluate(() => { const G = __game, a = G.npc.active.find(a => !a.ab && !a.ride); if (a) G.st.pos.set(a.x + 1, G.surfaceAt(a.x + 1, a.z), a.z); });
+      const s = await until('somebody can be talked to', s => s.talk && s.frames > first.frames, 60000);
+      if (away.some(k => s[k])) problems.push('the new people are on ' + JSON.stringify(s));
+      const extra = S.asked.filter(u => /^\/(people-packs\/|people\/(stage|street|levels|walkers|player)\.js)/.test(u)); if (extra.length) problems.push('files for drawing people were requested: ' + extra.slice(0, 5));
     } else if (name === 'missing') {
       const t = await until('put away', s => s.reason, 60000, true); if (!t.wanted || t.group || t.near) problems.push('not all are away, or for good ' + JSON.stringify(t));
       if (PACKS) { gone = false; await until('they come once the files are there', s => s.player && s.near && s.fresh && s.group && !s.reason, 90000, true); }

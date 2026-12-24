@@ -39,7 +39,7 @@ try {
     const st = {mode:'walk',pos:new T.Vector3(),camYaw:0,camPitch:0,yaw:0};
     const peer = {uuid:'visitor',age:41,displayName:'김금순'}, result = window.result = {opened:[],paid:[]};
     const walk={id:peer.uuid};
-    const worker = {life:{n:{uuid:'me',age:28},lastWalk:walk},meshes:[new T.Group()],pool:()=>[{uuid:'counter',age:28}],
+    const worker = {life:{n:{uuid:'me',age:28},lastWalk:walk},ready:true,pool:()=>[{uuid:'counter',age:28}],
       takeCompanion(shop,preview,entry) {
         if (!preview) {
           if (entry?.walk!==walk || !(Date.now()-entry.at>=400)) throw Error('Lost the valid door tap during the fade');
