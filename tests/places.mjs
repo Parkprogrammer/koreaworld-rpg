@@ -53,4 +53,13 @@ const dir = new URL('../public/places/', import.meta.url), src = f => readFileSy
   const { POOLS } = await import('../public/places/pools.js');
   for (const id in POOLS) assert.ok(SITES.some(s => s.id === id) && POOLS[id].list.every(q => q.every(Number.isFinite)), id);
 }
+{ // the yard in Itaewon: small in every season, bays with a car each at most, a round of hopscotch that starts and ends at square one
+  const Y = await import('../public/places/itaewon-yard.js');
+  for (const m of [1, 7]) { const S = shapes(THREE), solids = []; Y.yard({ THREE, ground: () => 0 }, { S, solids }, Y.season(m)); const g = S.geometry(); assert.ok(S.triangles < 9500 && !g.attributes.position.array.some(Number.isNaN), S.triangles); assert.ok(solids.every(b => b.x0 > Y.BOX[0] && b.x1 < Y.BOX[1] && b.z0 > Y.BOX[2] && b.z1 < Y.BOX[3])); const s = Y.step(0); assert.ok(!solids.some(b => b.x0 < s.x + 1 && b.x1 > s.x - 1 && b.z0 < s.z + 3.2 && b.z1 > s.z - 1)); }
+  const n = Y.HOP.beats.length; assert.equal(Y.HOP.beats[0][0], 0); assert.equal(Y.HOP.beats[n - 1][0], 0); for (let i = 1; i < n; i++) assert.equal(Math.abs(Y.HOP.beats[i][0] - Y.HOP.beats[i - 1][0]), 1);
+  assert.deepEqual([.1, .6, 1.4].map(Y.inTime), [-1, 0, 1]); assert.equal(Y.month(Date.UTC(2026, 11, 31, 16)), 1);
+  const b = readFileSync(new URL('../public/data/parking/p_0_1.bin', import.meta.url)), taken = new Set(); let cars = 0;
+  for (let i = 0; i < b.readUInt32LE(4); i++) { const x = b.readUInt16LE(8 + i * 6) / 20, z = 2000 + b.readUInt16LE(10 + i * 6) / 20; if (x < Y.BOX[0] || x > Y.BOX[1] || z < Y.BOX[2] || z > Y.BOX[3]) continue; cars++; const r = Y.ROWS.findIndex(([, z0]) => z > z0 && z < z0 + 5); assert.ok(r >= 0); taken.add(r + '/' + Math.floor((x - Y.ROWS[r][0]) / 2.5)); }
+  assert.ok(cars > 3 && taken.size === cars); // after bake-alley-parking.mjs run add-yard-cars.mjs
+}
 console.log(`[PASS] ${SITES.length} places`);
