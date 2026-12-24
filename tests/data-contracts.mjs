@@ -133,6 +133,7 @@ const consumers = {
   'hangang-water.json': ['public/hanriver/han-water.js'],
   'hangang-pools.json': ['public/hanriver/han-water.js'],
   'korea-atlas.json': ['public/app-ext/korea-stream.js'],
+  'kr-dong-points.json': ['src/main.js'],
   'landmark-tree-clear.json': ['src/worker-init-data.js'],
   'landmarks-meta.json': ['src/landmarks/index.js'],
   'npc/seoul-citizens.json': ['public/npc/npc.js'],
