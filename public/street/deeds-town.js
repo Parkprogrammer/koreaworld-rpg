@@ -3,6 +3,7 @@
 //   dress 겉옷 골라 주기, chase 날아간 종이 잡기, escort 마중 나가 짐 들어 주기, race 달리기 시합
 // K: encounters.js 의 KIT. e: 오늘 일(god/day.js here), A: 그 사람
 import { shoot } from './deeds.js';
+import { grade } from '../god/story.js';
 const { sin, cos, hypot, max, min, abs, round, random } = Math;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -40,14 +41,14 @@ async function fetch(e, A, K, me) {
 
 // ---- 연습 상대: 말을 듣고 골라 준다. x.q = [[하는 말, [고를 말...], [대답...]]...]. 첫 번째가 가장 좋은 답이고 화면에서는 섞인다. x.any 면 정답이 없다
 async function quiz(e, A, K, me) {
-  const { T, L } = K, S = K.S(), { q, any } = e.x; S.each = () => { K.follow(A, 2.4, 1.4); }; let good = 0, idle = 0;
+  const { T, L } = K, S = K.S(), { q, any } = e.x, ask = e.pick?.j; S.each = () => { K.follow(A, 2.4, 1.4); }; let good = 0, idle = 0;
   for (let i = 0; i < q.length; i++) {
     const [say, opts, back] = q[i], order = shuffle(opts.map((_, j) => j)); K.act(A, i % 2 ? 'talk_hand' : 'think'); K.speak(A, K.fill(say, e.p), 20);
     const n = await K.ask(`${K.name(me.n)} ${i + 1}/${q.length}`, K.fill(say, e.p), order.map(j => K.fill(opts[j], e.p)), T.leave);
     if (n === -2) return false; if (n < 0) { if (++idle > 2) return false; i--; continue; }
-    const j = order[n]; if (any || !j) good++; K.act(A, any || !j ? 'nod' : 'laugh'); K.speak(A, K.fill(back[j], e.p), 6); if (any || !j) K.cue('note', .3); await K.pause(3.2);
+    const j = order[n]; if (any && i === ask) S.pick = j; if (any || !j) good++; K.act(A, any || !j ? 'nod' : 'laugh'); K.speak(A, K.fill(back[j], e.p), 6); if (any || !j) K.cue('note', .3); await K.pause(3.2);
   }
-  if (!any && good === q.length) K.say(L(T.tAll)); return true;
+  if (!any) { S.pick = grade(good, q.length); if (S.pick !== 1) K.say(L(S.pick ? T.tAll : T.tLow)); } return true;
 }
 
 // ---- 박자 맞추기: 고리가 작은 원에 닿을 때 누른다. x = { g 그 사람 몸짓, m 내 몸짓, s 한 박자(초), n 맞출 번수, say: [응원], hold 들고 있는 것, show 구경꾼 }
@@ -104,7 +105,7 @@ async function dress(e, A, K, me) {
   for (;;) {
     const list = c.map((x, i) => i === on ? K.fill(T.tKeep, { c: x[0] }) : L(x[0])), n = await K.ask(K.name(me.n), L(on < 0 ? T.tDress0 : T.tDress1), list, T.leave);
     if (n === -2) return false; if (n < 0) { if (++idle > 2) return false; continue; }
-    if (n === on) { K.act(A, 'cheer'); K.speak(A, L(on === best ? T.tBest : T.tFine), 5); K.cue('note', .4); await K.pause(2.6); return true; }
+    if (n === on) { S.pick = on; K.act(A, 'cheer'); K.speak(A, L(on === best ? T.tBest : T.tFine), 5); K.cue('note', .4); await K.pause(2.6); return true; }
     A.face = { x: A.x * 2 - K.P().x, z: A.z * 2 - K.P().z }; await K.pause(.9); K.act(A, 'sleeve'); if (!await K.wear(A, c[n][1], c[n][2])) return true; on = n; seen.add(n); await K.pause(.5); A.face = 1; await K.pause(.7); K.act(A, 'look'); K.speak(A, L(c[n][3]), 6); await K.pause(2.4);
   }
 }
