@@ -49,6 +49,43 @@ export function bandsOf(rows, floor) {
   return out;
 }
 
+// Storeys and bays of a glass front (the painted grid of tower-fins.js) on this wall: { y, h, u, bay } of every full storey above the
+// lobby, from the lowest up. y: foot of the storey, u: first upright along the wall, n: bays, bay: their width.
+export function glassRows(F, wall) {
+  const out = [];
+  for (let o = 0; o < F.length; o += FACE) {
+    if (F[o + 9] < 512 || F[o + 12] * wall.nx + F[o + 13] * wall.nz < .98 || Math.abs((F[o] - wall.ax) * wall.nx + (F[o + 1] - wall.az) * wall.nz) > .4) continue;
+    const at = i => (F[o + i] - wall.ax) * wall.rx + (F[o + i + 1] - wall.az) * wall.rz, a = at(0), b = at(2), L = Math.abs(b - a), du = F[o + 7] - F[o + 6];
+    if (L < 6 || Math.min(a, b) < -.5 || Math.max(a, b) > wall.len + .5 || Math.abs(du) < 3) continue;
+    const bay = L / Math.abs(du), h = (F[o + 5] - F[o + 4]) / (F[o + 9] - F[o + 8]), first = (du > 0 ? Math.ceil(F[o + 6] - 1e-4) - F[o + 6] : F[o + 6] - Math.floor(F[o + 6] + 1e-4)) * bay;
+    if (h < 2.6 || h > 6) continue;
+    const n = Math.floor((L - first) / bay + 1e-3), u = b > a ? a + first : a - first - n * bay;
+    for (let v = Math.max(Math.ceil(F[o + 8] - 1e-3), Math.floor(F[o + 9] / 512) * 512 + 17); v + 1 <= F[o + 9] + 1e-3; v++) out.push({ y: F[o + 4] + (v - F[o + 8]) * h, h, u, n, bay });
+  }
+  return out.sort((p, q) => p.y - q.y);
+}
+
+// Clinics and schools in a glass tower: the real name in large letters on the glass of a floor of their own, never a made-up word.
+//   The floor is an estimate, one name a floor from the third up. A letter fills one or two bays, or the name stands together where it is too long.
+const LONG = 11; // the list cuts names off at eleven letters: those only count with a whole kind at the end
+export function glassNames(rows, names, seed, taken = []) {
+  const out = [], own = names.map(n => n.replace(/\s+/g, '')).filter(n => n.length > 2 && (n.length < LONG || /(의원|병원|학원|센터)$/.test(n)));
+  let i = 0, last = -Infinity;
+  for (const r of rows.slice(1, 12)) {
+    if (i >= own.length || i >= 6) break;
+    if (r.y - last < r.h * .9 || i && sample(seed, i + Math.round(r.y), 97) < .3) continue; // an empty floor here and there
+    const word = own[i], ink = ['#f6f3ea', '#f6f3ea', '#f6f3ea', '#1f4e98', '#c4302b'][Math.floor(sample(seed, i, 43) * 5)], c = [...word], per = r.bay < 1.25 ? 2 : 1, wide = c.length * per <= r.n, size = wide ? Math.min(1.3, r.bay * per * .82, r.h * .38) : Math.min(.85, r.h * .24);
+    const span = wide ? c.length * per * r.bay : c.length * size, room = r.n * r.bay - span;
+    if (room < 0) { i++; continue; }
+    const start = r.u + (wide ? Math.floor(sample(seed, i, 61) * (r.n - c.length * per + 1)) * r.bay : room * sample(seed, i, 61)), y = r.y + r.h * .52;
+    if (taken.some(o => start < o[1] && start + span > o[0] && y - size / 2 < o[3] && y + size / 2 > o[2])) continue;
+    if (wide) c.forEach((t, k) => out.push({ t: start + (k + .5) * per * r.bay, y, w: size, h: size, text: t, ink }));
+    else out.push({ t: start + span / 2, y, w: span, h: size, text: word, ink });
+    last = r.y; i++;
+  }
+  return out;
+}
+
 // Words and bands for the rows of one wall: { t, y, w, h, text, ink } and { t, y, w, h, band }. kinds: words of the real tenants, lowest first.
 //   floor: height of the lowest row that counts, taken: [t0, t1, y0, y1] of boards on the wall.
 export function windowWords(rows, seed, { floor = 0, taken = [], kinds = [] } = {}) {

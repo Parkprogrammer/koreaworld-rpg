@@ -214,7 +214,7 @@ console.log('[PASS] 3. create: five instanced meshes (shrubs, rocks, double-side
 
 // 4. wiring
 const bundle = rd('src/street-props-bundle.js'), worker = rd('src/chunk-worker.js');
-assert.ok(bundle.includes("['alleyPots', o => both(createAlleyPots(o), ext(o, 'hill-cover.js'))]"), 'alleyPots.life');
+assert.ok(bundle.includes("['alleyPots', o => both(ext(o, 'alley-pots.js'), ext(o, 'hill-cover.js'))]"), 'alleyPots.life');
 assert.ok(worker.includes('const x = gx + (rnd(j, u) - .5) * 14, z = gz + (rnd(u + 7, j) - .5) * 14,'), 'worker tree jitter ±7 m');
 for (const s of [rd('public/props/hill-cover.js'), rd('public/props/hill-view.js'), bundle, worker, rd('tests/regional-hill-cover.mjs')]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 console.log('[PASS] 4. wiring: alleyPots.life loads hill-cover.js, worker tree jitter ±7 m');

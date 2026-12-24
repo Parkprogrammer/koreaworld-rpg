@@ -30,7 +30,7 @@ const COLS=[[4.45,22.72,0],[1.72,22.72,0],[.38,22.72,0],[.38,21.3,1],[.38,18.9,1
 export function place(heightAt) {
   const [x,z]=P(...AT), g=heightAt(x,z), base=fix(26.82-g);
   return {
-    id:'nam-seoul-museum',name:'서울시립 남서울미술관',english:'Nam-Seoul Museum of Art',gu:'관악구',x,z,h:fix(base+19.6),r:24,
+    id:'nam-seoul-museum',near:700,name:'서울시립 남서울미술관',english:'Nam-Seoul Museum of Art',gu:'관악구',x,z,h:fix(base+19.6),r:24,
     levels3:{base},
     tile:'0_20',
     parcels:[{index:213,was:12,h:10,tint:[112,92,84],at:[0,0],

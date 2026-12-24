@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BANK, BUNDLES, POWER, drops, fill, lay, span } from '../public/app-ext/service-drops.js';
 import { roadModel } from '../public/app-ext/road-models.js';
 import { placePoles } from '../src/street-poles.js';
-const src = readFileSync('src/street-poles.js', 'utf8');
+const src = readFileSync('public/props/street-poles.js', 'utf8');
 const box = (x0, z0, x1, z1, top) => ({ x0, z0, x1, z1, top, pts: [x0, z0, x1, z0, x1, z1, x0, z1] });
 const at = blds => (x, z) => blds.filter(b => x > b.x0 - 20 && x < b.x1 + 20 && z > b.z0 - 20 && z < b.z1 + 20);
 const pole = (x, z, blds = [], more) => ({ x, y: 20, z, yaw: 0, at: at(blds), ...more });
