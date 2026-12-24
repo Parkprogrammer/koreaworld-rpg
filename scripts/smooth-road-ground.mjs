@@ -128,10 +128,12 @@ const index = (x, z) => round((z - z0) / cell) * nx + round((x - x0) / cell);
   const v = JSON.parse(fs.readFileSync(out, 'utf8')); for (let i = 0; i < v.length; i += 2) crest[index(v[i], v[i + 1])] = 1;
 }
 
-const n = X.length, moved = new Set();
+const n = X.length, moved = new Set(), off = new Uint8Array(n);
 let kinks = 0;
 for (let pass = 0; pass < PASSES; pass++) {
   let y = Float32Array.from(X, (x, s) => ground(x, Z[s])); const was = y.slice();
+  // where the elevation data ends there is no ground to follow: the road keeps its last height
+  if (!pass) for (let s = 0; s < n; s++) if (Number.isNaN(y[s])) { off[s] = 1; for (const q of next[s]) held[q] = 1; }
   // on the levee the line follows the crest, not the notches between
   const onCrest = Uint8Array.from(X, (x, s) => crest[index(x, Z[s])]);
   for (let r = 0; r < 3; r++) { const u = y.slice(); for (let s = 0; s < n; s++) if (onCrest[s] && !held[s]) for (const q of next[s]) u[s] = max(u[s], y[q]); y = u; }
@@ -145,7 +147,7 @@ for (let pass = 0; pass < PASSES; pass++) {
   if (!pass) kinks = found;
   for (let r = 0; r < SPREAD; r++) { const u = rough.slice(); for (let s = 0; s < n; s++) if (rough[s]) for (const q of next[s]) u[q] = 1; rough = u; }
   const sum = new Map();
-  for (const [a, b, hw, c] of segs) around(X[a], Z[a], X[b], Z[b], hw + SHOULDER, (k, d, t) => {
+  for (const [a, b, hw, c] of segs) if (!off[a] && !off[b]) around(X[a], Z[a], X[b], Z[b], hw + SHOULDER, (k, d, t) => {
     if (keep[k]) return;
     const w = 1 / (max(0, d - hw) + 2) ** 4, e = sum.get(k) || sum.set(k, [0, 0, 0, Infinity]).get(k);
     e[0] += w; e[1] += w * (y[a] + (y[b] - y[a]) * t); if (rough[a] || rough[b]) e[2] += w; if (!c) e[3] = min(e[3], max(0, d - hw));
@@ -156,6 +158,7 @@ for (let pass = 0; pass < PASSES; pass++) {
     const rise = under[k] ? 0 : edge === Infinity ? MOVE : STREET + (BANK - STREET) * max(0, min(1, (street[k] - edge) / NEAR)), fall = under[k] ? UNDER : MOVE;
     if (to - H0[k] > max(FAR, rise) || H0[k] - to > FAR) continue;
     let v = max(H0[k] - fall, min(H0[k] + rise, to)); if (crest[k]) v = max(v, H0[k]);
+    if (!Number.isFinite(v)) throw Error('no height at ' + [x0 + k % nx * cell, z0 + floor(k / nx) * cell]);
     if (abs(v - H[k]) < .05) continue;
     H[k] = v; moved.add(k); changed++;
   }
