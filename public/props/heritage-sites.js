@@ -165,11 +165,21 @@ export function make(L) {
       const d = p ? Mmin(Infinity, ...pc.map(c => Math.hypot(p.x - c.x, p.z - c.z))) : Infinity;
       if (!pn && d < PN_ON) pn = PN.create(o); else if (pn && d > PN_OFF) { pn.dispose(); pn = null; }
     };
+    // 경주 옛 도심(gyeongju-sites.js: 대릉원 담, 첨성대 둘레, 월지)은 가까이 갔을 때만 받는다
+    let gj = null, gjWait = false;
+    const gyeongju = (t, p) => {
+      if (!p || !isKr(o, Mfloor(p.x / 500), Mfloor(p.z / 500))) return;
+      const d = Mhypot(p.x - 197700, p.z - 192000);
+      if (!gj && !gjWait && d < 2200) { gjWait = true; import('./gyeongju-sites.js').then(m => { if (!gone) gj = m.create(o, THREE); }, () => {}).finally(() => { gjWait = false; }); }
+      else if (gj && d > 3000) { gj.dispose(); gj = null; }
+      gj?.update(t, p);
+    };
+    let gone = false;
     return {
-      get tumuli() { return tum; }, get pavilions() { return pav; }, get heads() { return heads; }, get palaceNight() { return pn; },
+      get gyeongju() { return gj; }, get tumuli() { return tum; }, get pavilions() { return pav; }, get heads() { return heads; }, get palaceNight() { return pn; },
       get busy() { return tum.busy || pav.busy || !!pn?.busy; },
-      update(t, p) { tum.update(t, p); if (++solidT % 20 === 1) guard(p); pav.update(t, p); night(); palace(p); pn?.update(t, p); },
-      dispose() { mounds = []; guard({ x: 0, z: 0 }); tum.dispose(); pav.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); pn?.dispose(); pn = null; },
+      update(t, p) { tum.update(t, p); if (++solidT % 20 === 1) guard(p); gyeongju(t, p); pav.update(t, p); night(); palace(p); pn?.update(t, p); },
+      dispose() { gone = true; gj?.dispose(); gj = null; mounds = []; guard({ x: 0, z: 0 }); tum.dispose(); pav.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); pn?.dispose(); pn = null; },
     };
   };
   return { tumuliSteps, pavilionSteps, lanternSteps, tumuli: o => run(tumuliSteps(o)), pavilion: o => run(pavilionSteps(o)), lanterns: o => run(lanternSteps(o)), create };
