@@ -6,7 +6,7 @@ const N8 = 8;                                    // the picture sheet has 8 x 8 
 export const SURF = { plain: [0, 0, 1, 1], wood: [1, 0, 2, 1], cloth: [3, 0, 1, 1], metal: [4, 0, 1, 1], stone: [5, 0, 1, 1], leather: [6, 0, 1, 1], paper: [7, 0, 1, 1], wood2: [0, 1, 2, 1], tile: [2, 1, 1, 1], mesh: [3, 1, 1, 1], pave: [4, 1, 1, 1] };
 // finish: which of the three materials draws it, and the piece of the sheet laid over it
 const FINISH = { '': ['matte', 'plain'], matte: ['matte', 'plain'], wood: ['matte', 'wood'], lacquer: ['gloss', 'wood'], wood2: ['matte', 'wood2'], cloth: ['matte', 'cloth'], paper: ['matte', 'paper'], tile: ['gloss', 'tile'],
-  gloss: ['gloss', 'plain'], plastic: ['gloss', 'plain'], stone: ['gloss', 'stone'], leather: ['gloss', 'leather'], metal: ['metal', 'metal'], chrome: ['metal', 'plain'], mesh: ['matte', 'mesh'] };
+  gloss: ['gloss', 'plain'], plastic: ['gloss', 'plain'], stone: ['gloss', 'stone'], leather: ['gloss', 'leather'], metal: ['metal', 'metal'], chrome: ['metal', 'plain'], mesh: ['matte', 'mesh'], lit: ['print', 'plain'] };   // lit: shines by itself, for sheets and tubes
 const SIZE = { wood: .6, wood2: .6, cloth: .3, metal: .5, stone: .5, leather: .35, paper: .6, tile: .4, mesh: .4 };   // metres one cell covers
 export const F = 'Pretendard Variable, Pretendard, "Noto Sans CJK KR", "Noto Sans KR", sans-serif';
 export const random = seed => { let s = (abs(round(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -91,7 +91,8 @@ export function createKit(THREE, o) {
   const groups = {}, occ = [], lamps = [], windows = [], rnd = random(seed), linear = new Map();
   const G = name => groups[name] ||= { p: [], n: [], u: [], c: [], i: [], hard: [] };     // hard: vertices lit one by one
   const lin = col => { let v = linear.get(col); if (!v) { C.set(col); linear.set(col, v = [C.r, C.g, C.b]); } return v; };
-  const cellUV = ([cx, cy, w, h], a, b) => [(cx + .012 + a * (w - .024)) / N8, 1 - (cy + .012 + (1 - b) * (h - .024)) / N8];
+  // The plain cell is white all over. One point of it is enough, and a thin rail far away cannot pick up its neighbours on the sheet.
+  const PLAIN = [.5 / N8, 1 - .5 / N8], cellUV = (art, a, b) => art === SURF.plain ? PLAIN : inCell(art, a, b), inCell = ([cx, cy, w, h], a, b) => [(cx + .012 + a * (w - .024)) / N8, 1 - (cy + .012 + (1 - b) * (h - .024)) / N8];
   const look = tag => FINISH[tag] || FINISH[''];
   const shadow = (x0, y0, z0, x1, y1, z1) => occ.push(min(x0, x1), min(y0, y1), min(z0, z1), max(x0, x1), max(y0, y1), max(z0, z1));
 
@@ -123,7 +124,7 @@ export function createKit(THREE, o) {
       const at = (n, s) => corner[n + s.join()], tri = (a, b2, c2, out) => { if (a == null || b2 == null || c2 == null) return; const P = g.p, A = a * 3, B = b2 * 3, K = c2 * 3, e = [0, 1, 2].map(k => P[B + k] - P[A + k]), f = [0, 1, 2].map(k => P[K + k] - P[A + k]), nr = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], d = [0, 1, 2].reduce((t, k) => t + nr[k] * (g.n[A + k] + g.n[B + k] + g.n[K + k]), 0); d > 0 ? g.i.push(a, b2, c2) : g.i.push(a, c2, b2); };
       const nm = 'xyz';
       for (let ax = 0; ax < 3; ax++) { const p = (ax + 1) % 3, q = (ax + 2) % 3; for (const sp of [-1, 1]) for (const sq of [-1, 1]) { const s0 = [0, 0, 0], s1 = [0, 0, 0]; s0[ax] = -1; s1[ax] = 1; s0[p] = s1[p] = sp; s0[q] = s1[q] = sq; const a = at(nm[p], s0), b2 = at(nm[p], s1), c2 = at(nm[q], s0), d = at(nm[q], s1); tri(a, b2, d); tri(a, d, c2); } }
-      if (small > .06) for (const a of [-1, 1]) for (const e of [-1, 1]) for (const f of [-1, 1]) tri(at('x', [a, e, f]), at('y', [a, e, f]), at('z', [a, e, f]));
+      if (small > .06 || b > .012) for (const a of [-1, 1]) for (const e of [-1, 1]) for (const f of [-1, 1]) tri(at('x', [a, e, f]), at('y', [a, e, f]), at('z', [a, e, f]));
     }
     if (cast && !rx && (sx > .15) + (sy > .15) + (sz > .15) > 1 && max(sx, sy, sz) > .3) { const ex = abs(cs) * h[0] + abs(sn) * h[2], ez = abs(sn) * h[0] + abs(cs) * h[2]; shadow(x - ex, y - h[1], z - ez, x + ex, y + h[1], z + ez); }
   }
@@ -147,7 +148,7 @@ export function createKit(THREE, o) {
       const a = pts[max(0, k - 1)], b = pts[min(pts.length - 1, k + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hypot(...d) || 1, t = d.map(v => v / l);
       let s = side; const f = s[0] * t[0] + s[1] * t[1] + s[2] * t[2]; s = [s[0] - t[0] * f, s[1] - t[1] * f, s[2] - t[2] * f]; if (hypot(...s) < .1) s = abs(t[1]) < .9 ? [-t[2], 0, t[0]] : [0, -t[2], t[1]]; const m = hypot(...s); s = s.map(v => v / m); side = s;
       const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]], first = g.p.length / 3;
-      for (let i = 0; i <= seg; i++) { const q = i / seg * PI * 2, nx = [0, 1, 2].map(j => s[j] * cos(q) + u[j] * sin(q)); g.p.push(p[0] + nx[0] * r, p[1] + nx[1] * r, p[2] + nx[2] * r); g.n.push(...nx); g.u.push(...cellUV(art, i / seg, k / (pts.length - 1))); g.c.push(...c); }
+      for (let i = 0; i <= seg; i++) { const q = i / seg * PI * 2, nx = [0, 1, 2].map(j => s[j] * cos(q) + u[j] * sin(q)); g.p.push(p[0] + nx[0] * r, p[1] + nx[1] * r, p[2] + nx[2] * r); g.n.push(...nx); g.u.push(...(r < .03 ? cellUV(art, .5, .5) : cellUV(art, i / seg, k / (pts.length - 1)))); g.c.push(...c); }
       if (prev >= 0) for (let i = 0; i < seg; i++) g.i.push(prev + i, prev + i + 1, first + i + 1, prev + i, first + i + 1, first + i);
       prev = first;
     });
