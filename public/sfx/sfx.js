@@ -351,8 +351,8 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       if (siren?.name === k) ramp(loop(k, synthAvas).g.gain, distGain(siren.d, 25, 500) * .45 * (indoor ? .3 : driving ? .7 : 1), .3); else quiet(k);
     }
 
-    // 경찰 헬기: 수배 단계가 높으면 위에서 따라온다(traffic-ext/police-heli.js, 장면 이름 police-heli). 거리만큼 작게
-    if (now >= heliLook) { heliLook = now + 2e3; heliObj = g.scene?.getObjectByName?.('police-heli') || null; }
+    // 경찰 헬기와 응급헬기(traffic-ext/police-heli.js, air-ambulance.js, 장면 이름 police-heli, air-ambulance). 거리만큼 작게
+    if (now >= heliLook) { heliLook = now + 2e3; const up = n => { const o = g.scene?.getObjectByName?.(n); return o?.visible ? o : null; }; heliObj = up('air-ambulance') || up('police-heli'); }
     const hp3 = heliObj?.visible && heliObj.position, Lh = driving ? car.pos : P;
     const hg = hp3 ? distGain(Math.hypot(hp3.x - Lh.x, hp3.y - (Lh.y || 0), hp3.z - Lh.z), 40, 700) : 0;
     if (hg > 0) ramp(loop('heli_outside', synthEngine(22)).g.gain, hg * .45 * (indoor ? .3 : 1), .5); else quiet('heli_outside');
