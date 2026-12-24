@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 2991,
-  "layer2Assets": 2886,
+  "totalAssets": 2997,
+  "layer2Assets": 2892,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -73923,6 +73923,180 @@
             0.375,
             7.600000381469727,
             3.25
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/airport-gwangju-terminal.glb",
+      "watermarkId": "models/heroes/airport-gwangju-terminal.glb",
+      "sha256": "ef1570eb335d1471aa1b6ae3603cd838fd9544bb73dc7bdf383a3ada4a413318",
+      "bytes": 588320,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2094,
+      "matchedBits": 1855,
+      "matchRate": 0.885864,
+      "zScore": 35.3145,
+      "tris": 16181,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/airport-yeosu-terminal.glb",
+      "watermarkId": "models/heroes/airport-yeosu-terminal.glb",
+      "sha256": "5252118df478f8d5d656ac98bbc7dd0dc171c2c2eb4926bb57ed068c0a3da733",
+      "bytes": 583252,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1954,
+      "matchedBits": 1751,
+      "matchRate": 0.896111,
+      "zScore": 35.0194,
+      "tris": 16256,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/arts-gwangju-center.glb",
+      "watermarkId": "models/heroes/arts-gwangju-center.glb",
+      "sha256": "f6f246b3e105ab311cd99f541b484f6e4fdd23acd3272128950f4a4171380539",
+      "bytes": 608312,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2488,
+      "matchedBits": 2345,
+      "matchRate": 0.942524,
+      "zScore": 44.1461,
+      "tris": 16982,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/rural-damyang-metasequoia.glb",
+      "watermarkId": "models/heroes/rural-damyang-metasequoia.glb",
+      "sha256": "d44a76dd2e06d0c49368899493023b4575dcf76efd372b912d7908f85ea0908e",
+      "bytes": 608316,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2488,
+      "matchedBits": 2345,
+      "matchRate": 0.942524,
+      "zScore": 44.1461,
+      "tris": 16982,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/toll-gwangju-dong.glb",
+      "watermarkId": "models/heroes/toll-gwangju-dong.glb",
+      "sha256": "5806acb8c7371906393662b802b4e2e5320d46e7c8ad14e827c45862315c2391",
+      "bytes": 253372,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 796,
+      "matchedBits": 778,
+      "matchRate": 0.977387,
+      "zScore": 26.9375,
+      "tris": 6952,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/waterfall-seogwipo-cheonjeyeon.glb",
+      "watermarkId": "models/heroes/waterfall-seogwipo-cheonjeyeon.glb",
+      "sha256": "478a71bbd872b4aa60ebfcda09fafef5f0657d94d8281c63800ccb7889a0a2a5",
+      "bytes": 613568,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1792,
+      "matchedBits": 1690,
+      "matchRate": 0.94308,
+      "zScore": 37.513,
+      "tris": 17007,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004,
+            0.004,
+            0.004
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
