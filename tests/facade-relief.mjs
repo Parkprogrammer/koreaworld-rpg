@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { applyFacadeOpenings } from '../scripts/patches/facade-openings.mjs';
-import { CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows, reach, cladding, finish } from '../public/props-ext/facade-relief.js';
+import { BAY, CELL, STRIDE, FACE, FRAME, SILL, LINTEL, TEMPLATE, sample, wallClass, louvre, wallFaces, faceWindows, reach, cladding, finish } from '../public/props-ext/facade-relief.js';
+import { bayGuards, GUARD, PROUD } from '../public/props-ext/bay-guards.js';
 
 const read = p => readFileSync(new URL('../public/' + p, import.meta.url));
 const { wall } = JSON.parse(read('data/streamer-shaders.json'));
@@ -43,7 +44,7 @@ await import('../src/chunk-worker.js');
 self.onmessage({ data: { type: 'init', grid: { x0: -25000, z0: -25000, nx: 2, nz: 2, cell: 50000 }, tables: WORKER_TABLES, roofPalette: ROOF_PALETTE } });
 await ready;
 
-let cut = 0, windows = 0, seed = 7;
+let cut = 0, windows = 0, guards = 0, seed = 7;
 const rnd = () => (seed = Math.imul(seed, 48271) & 0x7fffffff) / 0x7fffffff;
 // Yeoksam, Sillim, Myeongdong and Bukchon
 for (const key of ['9,14', '-9,17', '-1,0', '-1,-4']) {
@@ -55,6 +56,21 @@ for (const key of ['9,14', '-9,17', '-1,0', '-1,-4']) {
   let r; do r = it.next(); while (!r.done);
   const F = r.value, cells = new Map();
   assert.ok(F.length / FACE > 50, key + ' has window walls');
+  // Guards of the parking pillars wrap a real corner of the wall mesh and stand on the ground there.
+  const corners = new Set();
+  for (let v = 0; v < pack.pos.length; v += 3) corners.add(Math.round(pack.pos[v] * 10) + ',' + Math.round(pack.pos[v + 2] * 10));
+  const G = bayGuards(F.bays), inset = GUARD[0] / 2 - PROUD;
+  for (let i = 0; i < G.length; i++) {
+    const [x, g, z, yaw] = G[i], nx = Math.sin(yaw), nz = Math.cos(yaw), mate = G[i ^ 1];
+    const d = Math.hypot(mate[0] - x, mate[2] - z), ux = (mate[0] - x) / d, uz = (mate[2] - z) / d;
+    const cx = x + (ux + nx) * inset, cz = z + (uz + nz) * inset;
+    let on = false;
+    for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) on ||= corners.has(Math.round(cx * 10) + a + ',' + (Math.round(cz * 10) + c));
+    assert.ok(on, `${key}: guard ${i} stands at no corner, ${cx.toFixed(2)}, ${cz.toFixed(2)}`);
+    assert.ok(d > 2 && Math.abs(ux * nx + uz * nz) < 1e-3 && Number.isFinite(g));
+  }
+  assert.equal(G.length % 2, 0); assert.equal(F.bays.length % BAY, 0);
+  guards += G.length;
   const inCell = (cx, cz) => {
     const k = cx + ',' + cz;
     if (!cells.has(k)) {
@@ -91,7 +107,8 @@ for (const key of ['9,14', '-9,17', '-1,0', '-1,-4']) {
   }
 }
 assert.ok(cut > 3000, 'sampled openings: ' + cut);
-console.log(`facade relief: ${cut} cut points all have glass, ${windows} windows`);
+assert.ok(guards > 100, "parking pillars with guards: " + guards);
+console.log(`facade relief: ${cut} cut points all have glass, ${windows} windows, ${guards} pillar guards`);
 assert.ok(reach('med', null) < reach('high', null), 'medium quality draws depth over a shorter distance');
 assert.equal(reach('high', '1'), reach('high', null), '?relief=1 only switches it on');
 assert.deepEqual([reach('high', '40'), reach('high', '900')], [40, 120]);

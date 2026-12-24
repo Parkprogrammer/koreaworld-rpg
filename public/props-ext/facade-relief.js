@@ -83,11 +83,16 @@ function body(c, r, g, b, painted) {
   return c === 1 ? [r * .96, g * .94, b * .9] : [r * k, g * k, b * k];
 }
 
+// Parking openings of villas on pillars: the same marks as in the wall shader (parking bay in wall.1.1.glsl)
+export const BAY = 9;
+const isBay = (d, v0, v1, col, i) => Math.abs(d - 2) < .01 && Math.abs(v0 - .06) < 1e-3 && Math.abs(v1 - .06) < 1e-3 &&
+  Math.abs(col[i * 3] - col[i * 3 + 1]) < .003 && Math.abs(col[i * 3 + 2] / Math.max(col[i * 3], 1e-3) - 1.053) < .02;
+
 // Window walls of one tile: upright quads whose u runs along the wall. Vertically stacked quads of one wall become one face,
 // unless their storeys differ in height (the row above a shop front, src/chunk-worker.js).
 //   face: x0 z0 x1 z1 y0 y1 u0 u1 v0 v1 D0 D1 (at y0) nx nz, colour at y0, colour at y1, seed, top of the roof edge above (or 0)
 export function* wallFaces(pack, det, step = 4000) {
-  const { pos, uv, col, detail, norm, idx } = pack, out = [], rails = yield* parapets(det, step);
+  const { pos, uv, col, detail, norm, idx } = pack, out = [], rails = yield* parapets(det, step), bays = [], D = v => detail ? detail[v] : 1e4;
   let last = null;
   for (let i = 0, n = 0; i + 5 < idx.length;) {
     if (++n % step === 0) yield;
@@ -109,6 +114,11 @@ export function* wallFaces(pack, det, step = 4000) {
     if (along(L[0]) > along(L[1])) L.reverse();
     if (along(H[0]) > along(H[1])) H.reverse();
     const [A, B] = L, [E, F] = H, u0 = uv[A * 2], u1 = uv[B * 2], v0 = uv[A * 2 + 1], v1 = uv[E * 2 + 1];
+    if (isBay(D(A), v0, v1, col, A)) {
+      // the sheet behind a parking opening: ends, ground height at both (uv.x), how far it stands back from the front of the pillars
+      bays.push(pos[A * 3], pos[A * 3 + 2], pos[B * 3], pos[B * 3 + 2], u0, u1, nx, nz, y1 - Math.min(u0, u1) > 3.2 ? .8 : 0);
+      continue;
+    }
     if (last && u1 === u0 && Math.abs(last[5] - y0) < .001 && last[0] === pos[A * 3] && last[1] === pos[A * 3 + 2] && last[2] === pos[B * 3] && last[3] === pos[B * 3 + 2]) {
       last[21] = Math.max(y1, rails((last[0] + last[2]) / 2, (last[1] + last[3]) / 2, y1));
       continue;
@@ -130,6 +140,7 @@ export function* wallFaces(pack, det, step = 4000) {
   }
   const F = new Float32Array(out.length * FACE);
   out.forEach((f, i) => F.set(f, i * FACE));
+  F.bays = new Float32Array(bays); // parking openings, BAY numbers each, for bay-guards.js
   return F;
 }
 
