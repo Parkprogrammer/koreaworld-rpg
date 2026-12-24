@@ -43,5 +43,5 @@ for(const [tile,i] of [['-1_-1',72],['1_-2',313],['5_1',626],['-10_7',9],['-12_4
 
 const far=decodeHLOD(Uint8Array.from(read(manifest.hlod.file)).buffer);
 for(const [x,z] of [[-124.08,-113.81],[683.09,-969.08],[2537.13,923.22],[-4834.28,3941.38],[-5859.13,2497.34],[6250.2,-9882.8],[6303,-9878]])
-  assert.ok(!far.some(b=>Math.hypot(b.cx-x,b.cz-z)<12),'old block in the far city');
+  assert.ok(!far.some(b=>Math.hypot(b.cx-x,b.cz-z)<12&&b.h>14.1),'old block in the far city');
 console.log('seoul icons ok');

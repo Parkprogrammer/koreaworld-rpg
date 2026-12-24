@@ -35,7 +35,7 @@ export function place(heightAt) {
     id:'yoido-gospel-church',name:'여의도순복음교회',english:'Yoido Full Gospel Church',gu:'영등포구',x:X,z:Z,h:46.2,r:114,
     levels3:{foot:max(level(at(LEN/2,19)),level(at(0,19)),level(at(LEN,19))),frame:level(FRAME)},
     tile:'-10_7',
-    parcels:[{index:9,was:15.8,h:14,tint:[122,72,58],at:[-4834.28,3941.38],
+    parcels:[{index:9,was:28.8,h:14,tint:[122,72,58],at:[-4834.28,3941.38],
       key:'0fd92877559c2ec5aff75650fef293e7f990da1437b9b65039cf651b32e49af8',pts:inner}],
     pins:[{x:fix(X+at(LEN/2,-3)[0]),z:fix(Z+at(LEN/2,-3)[1]),h:46,name:'여의도순복음교회',english:'Yoido Full Gospel Church'}],
   };
