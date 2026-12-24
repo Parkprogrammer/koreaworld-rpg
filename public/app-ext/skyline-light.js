@@ -179,13 +179,18 @@ export function createCityScans(T, renderer, {env, cityLight: u, loadPbr, onDrop
 // stepM: below driving speed a face waits until the centre has moved this far, up to slowMs. The strip
 // then lags the same 6 m at most (four faces), but walking takes a face every 250 ms instead of every
 // 100: each face is a whole extra render of the city, about a tenth of all script time on a busy street.
-export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, ticks=[48,66,100], restMs=2000, stepM=1.5, slowMs=250}) {
+// paint: how another renderer draws a view and blends strips (src/webgpu/light/street-glass.js). It has nothing to hold back for the
+// capture: its shadows are drawn elsewhere, and glass shows the strip on display, never the one being written.
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles, anchor, paint, ticks=[48,66,100], restMs=2000, stepM=1.5, slowMs=250}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3(), centre = new T.Vector3(), next = new T.Vector3();
   const frustum = new T.Frustum(), clip = new T.Matrix4(), box = new T.Box3();
   let coverage=CAPTURE;
   let size = 256;
+  const none = paint?.none ?? null;
+  if (paint) u.uBlock.value ??= none;
   function target() {
+    if (paint) return paint.target(4*size,size);
     const rt = new T.WebGLRenderTarget(4*size,size,{
       colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
     });
@@ -209,7 +214,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
   const stillAt=new T.Vector3(1e9,0,0);
   let stillSun='', still=0, missing=0, retries=0;
   const paceAt=new T.Vector3(1e9,0,0); let paceT=0, speed=0;
-  const blend = new T.ShaderMaterial({
+  const blend = !paint && new T.ShaderMaterial({
     uniforms: { strip: { value: null }, weight: { value: 1 } },
     vertexShader: `
       varying vec2 at;
@@ -226,12 +231,13 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       }`,
     transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
   });
-  const quad = new T.Mesh(new T.PlaneGeometry(2,2),blend);
-  quad.frustumCulled = false;
+  const quad = !paint && new T.Mesh(new T.PlaneGeometry(2,2),blend);
+  if (quad) quad.frustumCulled = false;
   const flat = new T.OrthographicCamera();
   let warmBlend = true;
   // Display RGB is copied as stored. The alpha written here is unused.
   function mix(weight) {
+    if (paint) return paint.blend(done,show,weight);
     const previous=renderer.getRenderTarget(), clear=renderer.autoClear;
     blend.uniforms.strip.value=done.texture;
     blend.uniforms.weight.value=weight;
@@ -254,6 +260,48 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     if (weight>=1) fading=false;
   }
   const scans=createCityScans(T,renderer,{env,cityLight:u,loadPbr,onDrop:() => { warmBlend=true; }});
+  function hide() {
+    // globalThis.__koopReflectAll = 1 keeps everything in the capture for an A/B.
+    if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
+    // Per-camera detail choices (prop-levels.js) keep the main view's.
+    globalThis.__koopCapture=true;
+  }
+  function unhide() {
+    globalThis.__koopCapture=false;
+    for (const o of hidden.splice(0)) o.visible=true;
+  }
+  function drawFace() {
+    write.viewport.set(face*size,0,size,size);
+    write.scissor.copy(write.viewport);
+    const shadow=renderer.shadowMap, auto=shadow.autoUpdate, pending=shadow.needsUpdate;
+    const previous=renderer.getRenderTarget(), weight=u.uBlockMix.value;
+    try {
+      // Exclude last cycle's reflections from this capture. Otherwise two
+      // opposing panes repeatedly feed back into one another.
+      u.uBlockMix.value=0;
+      // This target has one sample per texel. Without a firm cut every faint
+      // twig texel turns solid and bare crowns look leafy in the glass.
+      if (u.uTwigCut) u.uTwigCut.value=.6;
+      shadow.autoUpdate=shadow.needsUpdate=false;
+      renderer.setRenderTarget(write);
+      // The four faces are drawn on different frames. Queue their blend program
+      // during the first one, with the same target format, before mix needs it.
+      if (warmBlend) {
+        renderer.compile?.(quad,flat);
+        warmBlend = false;
+      }
+      hide();
+      // Leave out what still waits for its shader (src/zero-hitch.js) instead of stopping the game for it.
+      const draw=() => renderer.render(scene,view), z=globalThis.__game?.zeroHitch;
+      missing=z?.partial ? z.partial(draw) : (draw(),0);
+    } finally {
+      unhide();
+      u.uBlockMix.value=weight;
+      if (u.uTwigCut) u.uTwigCut.value=0;
+      renderer.setRenderTarget(previous);
+      shadow.autoUpdate=auto; shadow.needsUpdate=pending;
+    }
+  }
   function update(now=performance.now()) {
     if (stopped) return;
     const nextSize = env.quality === 'cinematic' ? 512 : 256;
@@ -263,7 +311,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       face = due = 0;
       fading = false;
       u.uBlockMix.value = 0;
-      u.uBlock.value = null;
+      u.uBlock.value = none;
       show.setSize(4*size,size);
       done.setSize(4*size,size);
       write.setSize(4*size,size);
@@ -309,40 +357,9 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
     view.position.copy(origin);
     // local -Z points along +X, -X, +Z and -Z in that order.
     view.rotation.y=yaw[face];
-    write.viewport.set(face*size,0,size,size);
-    write.scissor.copy(write.viewport);
-    const shadow=renderer.shadowMap, auto=shadow.autoUpdate, pending=shadow.needsUpdate;
-    const previous=renderer.getRenderTarget(), weight=u.uBlockMix.value;
-    try {
-      // Exclude last cycle's reflections from this capture. Otherwise two
-      // opposing panes repeatedly feed back into one another.
-      u.uBlockMix.value=0;
-      // This target has one sample per texel. Without a firm cut every faint
-      // twig texel turns solid and bare crowns look leafy in the glass.
-      if (u.uTwigCut) u.uTwigCut.value=.6;
-      shadow.autoUpdate=shadow.needsUpdate=false;
-      renderer.setRenderTarget(write);
-      // The four faces are drawn on different frames. Queue their blend program
-      // during the first one, with the same target format, before mix needs it.
-      if (warmBlend) {
-        renderer.compile?.(quad,flat);
-        warmBlend = false;
-      }
-      // globalThis.__koopReflectAll = 1 keeps everything in the capture for an A/B.
-      if (!globalThis.__koopReflectAll) for (const o of scene.children) if (o.visible && SMALL.test(o.name)) { o.visible=false; hidden.push(o); }
-      // Per-camera detail choices (prop-levels.js) keep the main view's.
-      globalThis.__koopCapture=true;
-      // Leave out what still waits for its shader (src/zero-hitch.js) instead of stopping the game for it.
-      const draw=() => renderer.render(scene,view), z=globalThis.__game?.zeroHitch;
-      missing=z?.partial ? z.partial(draw) : (draw(),0);
-    } finally {
-      globalThis.__koopCapture=false;
-      for (const o of hidden.splice(0)) o.visible=true;
-      u.uBlockMix.value=weight;
-      if (u.uTwigCut) u.uTwigCut.value=0;
-      renderer.setRenderTarget(previous);
-      shadow.autoUpdate=auto; shadow.needsUpdate=pending;
-    }
+    if (paint) {
+      try { hide(); if (!paint.face(view,write,face,size)) return sparse; } finally { unhide(); }
+    } else drawFace();
     // Keep the last complete strip while a reflection-only shader warms up.
     if (missing && retries++ < (u.uBlockMix.value<1 ? 60 : 3)) return sparse;
     retries=0;
@@ -377,7 +394,7 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       scans.dispose();
       u.uBlock.value=null; u.uBlockMix.value=0;
       show.dispose(); done.dispose(); write.dispose();
-      blend.dispose(); quad.geometry.dispose();
+      if (!paint) { blend.dispose(); quad.geometry.dispose(); }
     },
   };
 }
