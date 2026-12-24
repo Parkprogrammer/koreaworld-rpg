@@ -72,8 +72,14 @@ function street(site,manifest,updates) {
   assert.equal(hash(JSON.stringify({...b,h:previous,hEst:0})),key,'refit the high-rise footprint');
   const mean=axis=>b.pts.reduce((s,v,i)=>s+(i%2===axis?v:0),0)*2/b.pts.length;
   const cx=mean(0),cz=mean(1);
-  b.h=podium;
-  b.hEst=1;
+  // A surveyed tower on a single parcel can keep its original record.
+  // Only fitLots substitutes the lobby in the worker and skyline tools.
+  if(site.keepHeight){
+    assert.ok(site.lobby===index && b.h===previous && b.h>podium && !b.hEst);
+  }else{
+    b.h=podium;
+    b.hEst=1;
+  }
   const next=encode();
   assert.deepEqual(decodeChunk(next).roads,roads);
   updates.set(path,next);
@@ -82,7 +88,7 @@ function street(site,manifest,updates) {
   // Only the glazed frontage replaces automatic displays and awnings.
   const {lobby,porch}=site;
   const fitted=manifest.roofParts[tile.replace('_',',')]??={};
-  const host=buildings[lobby];
+  const host=site.keepHeight ? {...b,h:podium,hEst:1} : buildings[lobby];
   assert.equal(host.h,podium);
   if(site.signMountCm)mountSigns(tile,host,site.signMountCm,manifest);
   const edges=site.shopEdges;
@@ -94,7 +100,9 @@ function street(site,manifest,updates) {
     shopEdges=Object.fromEntries(edges.map(i=>[i,1]));
   }
   for(const k of new Set([index,lobby])){
-    const part={height:podium,fitted:true};
+    const part=site.keepHeight ?
+      {height:+b.h.toFixed(1),fitted:true,deck:podium,corners:b.pts.length/2} :
+      {height:podium,fitted:true};
     if(k===lobby){
       Object.assign(part,{porch,glassLobby:true});
       if(shopEdges)part.shopEdges=shopEdges;
@@ -149,7 +157,7 @@ function street(site,manifest,updates) {
     updates.set(far,packed());
   }
 
-  // build-tower-names excludes the retained podium by height. Retire only
+  // build-tower-names excludes the fitted lobby by height. Retire only
   // its old elevation label. The street sign records are independent.
   const labels='data/tower-names.json', text=read(labels).toString();
   const source=JSON.parse(text);

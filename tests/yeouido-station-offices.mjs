@@ -22,6 +22,7 @@ const labels=JSON.parse(readFileSync('public/data/tower-names.json'));
 assert.ok(!labels.some(([x,z,,,,,,name])=>name==='신한금융투자타워'&&Math.hypot(x+4747,z-4621)<5));
 for(const [id,site] of sites){
   site.tile='-10_9';
+  site.surveyHeight=site.landing[2];
   site.detail=true;
   assert.ok(gzipSync(readFileSync('public/models/heroes/'+id+'.glb')).length<196*1024);
 }

@@ -9,6 +9,7 @@ import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '..
 import { ChunkCollider, pointInPoly } from '../../src/streamer.js';
 import { loadWorkerData } from '../../src/worker-init-data.js';
 import { planChunkSigns, bakeGlyphSign, setSignBrands } from '../../src/signs.js';
+import { fitLots } from '../../src/station-spans.js';
 import { heightAt } from '../../scripts/bake-props.mjs';
 import { roofStop } from '../../public/interact/city-interact.js';
 
@@ -152,8 +153,27 @@ export async function checkFittedTowers(sites,terrain,inspectRoof,adjacent=[]) {
         const {index,center:[cx,cz],landing}=site;
         close(h,landing[2]);
         const parcel=buildings[index];
-        close(parcel.h,6.5);
-        assert.equal(parcel.hEst,1);
+        if(site.surveyHeight!=null){
+          close(parcel.h,site.surveyHeight);
+          assert.equal(parcel.hEst,0);
+          const parts=map.roofParts[key],spec=parts[index];
+          close(spec.height,site.surveyHeight);
+          assert.equal(spec.deck,6.5);
+          assert.equal(spec.corners,parcel.pts.length/2);
+          const work=buildings.slice();
+          assert.equal(fitLots(work,parts)[index].replaced,0xff1);
+          assert.deepEqual(work[index],{...parcel,h:6.5,hEst:1});
+          // A different height or a re-split footprint invalidates this lot.
+          for(const change of [{height:spec.height+1},{corners:spec.corners+1},{deck:spec.height}]){
+            const other=buildings.slice();
+            assert.ok(!fitLots(other,{[index]:{...spec,...change}})[index]);
+            assert.equal(other[index],parcel);
+          }
+          close(parcel.h,site.surveyHeight);
+        }else{
+          close(parcel.h,6.5);
+          assert.equal(parcel.hEst,1);
+        }
         const proxy=sky.filter(b=>Math.hypot(b.cx-cx,b.cz-cz)<.01);
         assert.equal(proxy.length,site.noHlod?0:1);
         if(proxy.length)close(proxy[0].h,6.5);

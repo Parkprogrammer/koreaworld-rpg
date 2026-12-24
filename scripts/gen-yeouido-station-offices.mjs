@@ -23,7 +23,7 @@ const sites=[
     key:'475b7cc46e3be0e088f8e6e7a66f280ff40974a6694976d8b0d7f04bc13e3fda'},
 ];
 for(const parcel of sites){
-  const site={...parcel,tile:'-10_9',gu:'영등포구',lobby:parcel.index,previous:parcel.h,
+  const site={...parcel,tile:'-10_9',gu:'영등포구',lobby:parcel.index,previous:parcel.h,keepHeight:true,
     ground:heightAt,ry:parcel.angle*Math.PI/180};
   const {asset,coll,far,walls,porch,landing}=await site.build(site);
   const size=gzipSync(asset.buffer).length;
