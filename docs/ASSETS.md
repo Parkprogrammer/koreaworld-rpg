@@ -947,7 +947,7 @@ are omitted pending better footprints. These are exterior models.
 | [LG Palace / LG 팰리스](../scripts/blender/west_lg.py) `lg-palace-hongdae.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:National_Route_6_in_Mapo,_Seoul_%28Korea%29.jpg). Stone piers and horizontal window bands / 석재 기둥과 수평으로 이어지는 창 |
 | [Sinchon main store / 현대백화점 신촌점 본관](../scripts/blender/west_hyundai.py) `sinchon-dept-store.glb` | [Hyundai](https://www.ehyundai.com/newPortal/DP/DP000000_V.do?branchCd=B00127000). Glazed lift enclosure adapted to the mapped corner / 지도 모서리에 맞춘 유리 승강기 외장 |
 | [U-PLEX / 유플렉스 신촌점](../scripts/blender/west_uplex.py) `uplex-sinchon.glb` | [Hyundai](https://www.ehyundai.com/newPortal/uplex/DP/DP000000_V.do?branchCd=B00127100). Vertical fins and two display recesses / 세로 날개벽과 두 개의 전시 면 |
-| [LS Yongsan Tower / LS용산타워](../scripts/blender/west_ls.py) `ls-yongsan-tower.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:용산_국제_빌딩_-_panoramio.jpg). White panels in groups of three and dark strip windows / 세 칸씩 묶인 흰 패널과 짙은 띠창 |
+| [LS Yongsan Tower / LS용산타워](../scripts/gen-office-towers.mjs) `ls-yongsan-tower.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:용산_국제_빌딩_-_panoramio.jpg). A white star that steps back three storeys at a time, dark strip windows / 세 층씩 계단처럼 물러나는 흰 탑과 짙은 띠창 |
 | [Yongsan Prugio Summit / 용산 푸르지오 써밋 업무동](../scripts/blender/west_prugio.py) `yongsan-prugio-summit.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Office tower and silver ribs above the shops / 업무동과 상가 위 은빛 세로살 |
 | [Yongsan Summit homes / 용산 푸르지오 써밋 주거동](../scripts/blender/west_residence.py) `yongsan-summit-residence.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Southwest tower fitted to the mapped height of 147 m / 지도의 높이 147 m에 맞춘 남서쪽 주거동 |
 
@@ -1048,6 +1048,12 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 `scripts/gwanghwamun/gen_streets.py`에서 광장 모델 네 개를 생성합니다.
 판석 한 변은 60cm로 가정했습니다. 지형이나 압축된 광장 모델이 바뀌면 워터마크를 넣기 전에
 `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`로 기존 광장 경계를 유지하면서 바닥을 지형에 맞춥니다.
+
+### Shop sign lettering / 가게 간판 글꼴
+
+`public/data/sign-fonts/`: small subsets of Black Han Sans, Jua, East Sea Dokdo and Song Myung from [Google Fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1 ([copyright lines and licence](../public/data/sign-fonts/OFL.txt)). `scripts/build-sign-faces.py` picks the letters, brings the faces to one height and renames them.
+
+네 글꼴에서 간판에 자주 쓰는 글자만 뽑아 높이를 맞추고 이름을 바꾼 수정본입니다. 어느 업종이 어느 글꼴을 쓰는지는 추정입니다.
 
 ## Map and world data
 
