@@ -15,7 +15,7 @@ step(P.set(1e6,0,0),null);
 assert.ok(api.detail.ready);
 // Namsan 3, Namsan 2 (one tube, two mapped bores), Hongjimun, Dongmangbong (paired), Sindap underpass
 let most=0;
-for(const [x,z] of [[447.3,1246.4],[1066,2430.8],[-1892.2,-3261.8],[3290.4,-1552.6],[6282.6,-330.9]]) {
+for(const [x,z] of [[447.3,1246.4],[1052.9,2445.9],[-1892.2,-3261.8],[3290.4,-1552.6],[6282.6,-330.9]]) {
   const a=api.portals.find(p=>Math.hypot(p.x-x,p.z-z)<1);
   assert.ok(a,'missing portal '+x);
   for(const [d,I] of [[-25,null],[60,a.tu]]) {

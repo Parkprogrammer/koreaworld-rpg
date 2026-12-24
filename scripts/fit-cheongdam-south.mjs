@@ -21,7 +21,8 @@ export const CAPS = [[7500, 4960, 25.5], [7500, 4970, 26.4], [7510, 4970, 26.7],
 export const LANE = [[7715, 5291, 26.3], [7726, 5312, 25], [7733, 5334, 23.7], [7743, 5373, 23.7], [7754, 5419, 23.9], [7764, 5456, 24.1], [7773, 5485, 24.1]];
 const HALF = 9, BANK = .6, REACH = 32;
 
-function laneCap(x, z) {
+// raise-han-levee.mjs reads this as its limit, or it would build the ridge again
+export function laneCap(x, z) {
   let near = REACH, cap = Infinity;
   for (let i = 1; i < LANE.length; i++) {
     const [ax, az, ay] = LANE[i - 1], [bx, bz, by] = LANE[i], dx = bx - ax, dz = bz - az;
