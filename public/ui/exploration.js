@@ -220,6 +220,26 @@ export function mount(game, ensureLife) {
       body.style.setProperty('--follow-y', 'calc(var(--hud-top) + ' + hud.getBoundingClientRect().height + 'px)');
     }
   }).observe(hud);
+  // 29차 비평: 폰 왼쪽 줄 카드(주변 활동, 도착 라디오, 도시 퀴즈)가 장소 카드 글, 목표 줄, Follow, 펼친 카드 위에 겹쳤다.
+  //   장소 묶음의 아래 끝을 --plan-b로 알리고(public/ui/side-dock.js CSS가 그 아래에 둔다), 화면 55%를 넘게 덮으면 plan-tall
+  const planB = () => {
+    let b = 0, r = 0;
+    for (const e of [hud, $('npc-life-btn')]) if (e?.offsetHeight && e.checkVisibility?.({ visibilityProperty: true }) !== false) { const q = e.getBoundingClientRect(); b = Math.max(b, q.bottom); r = Math.max(r, q.right); }
+    const v = Math.ceil(b) + 'px', w = Math.ceil(r) + 'px';
+    if (body.style.getPropertyValue('--plan-b') !== v) body.style.setProperty('--plan-b', v);
+    if (body.style.getPropertyValue('--plan-r') !== w) body.style.setProperty('--plan-r', w);
+    body.classList.toggle('plan-tall', b > innerHeight * .55);
+  };
+  const planRo = new ResizeObserver(planB);
+  planRo.observe(hud); planRo.observe(plan);
+  new MutationObserver(() => { const f = $('npc-life-btn'); if (f) planRo.observe(f); planB(); }).observe(plan, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  addEventListener('resize', planB);
+  planB();
+  // 29차 비평: 부산 세로 폰 장소판이 'Choryang 2- / dong'처럼 번호 동의 하이픈에서 두 줄로 갈렸다. 보이는 글만 끊기지 않는 하이픈(U+2011)으로
+  const wh = $('where');
+  if (wh) new MutationObserver(() => {
+    for (const n of wh.childNodes) if (n.nodeType === 3 && /\d-(?:dong|ga|ri)\b/.test(n.data)) n.data = n.data.replace(/(\d)-(?=(?:dong|ga|ri)\b)/g, '$1\u2011');
+  }).observe(wh, { childList: true, characterData: true, subtree: true });
 
   let lastCount, lastFace, lastName, lastLevel;
   const canvas = document.createElement('canvas');
@@ -230,6 +250,7 @@ export function mount(game, ensureLife) {
   profile.className = 'explore-name';
   profile.innerHTML = '<span data-pn></span><b translate="no"></b>';
   function refresh() {
+    planB(); // 보이기만 바뀌거나 자리만 옮긴 카드는 크기 관찰에 잡히지 않는다
     if (document.hidden) return;
     const count = $('npc-pill')?.dataset.count || '';
     if (count !== lastCount) {
