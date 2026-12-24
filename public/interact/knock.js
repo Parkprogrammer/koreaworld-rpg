@@ -47,18 +47,18 @@ const off = (x, z, o) => { const ex = o.bx - o.ax, ez = o.bz - o.az, l = ex * ex
 const gap = (a, b) => min(off(a.ax, a.az, b), off(a.bx, a.bz, b), off(b.ax, b.az, a), off(b.bx, b.bz, a)) - a.r - b.r;
 
 export function createKnock({ st, g, coll, hands, G = () => globalThis.__game }) {
-  const row = [];
-  const P = st.pos, near = [], cand = { x: 0, y: 0, z: 0 }; let at = { x: NaN, z: 0 }, seen = -1, noise = -9, clock = 0, quiet = 0, heavy = 0;
+  const row = [], cars = [];
+  const P = st.pos, near = [], cand = { x: 0, y: 0, z: 0 }; let down = null, at = { x: NaN, z: 0 }, seen = -1, scan = 0, noise = -9, clock = 0, quiet = 0, heavy = 0;
   const store = () => G()?.scene?.userData?.clutter;
   const cue = (o, v, name = o.soft ? 'hit_person_2' : 'hit_prop') => { if (quiet > 0 || v < .5) return; quiet = .12; if (v > 1.6) noise = clock; globalThis.__koopSfx?.cue?.(name, clamp(v / 9, .05, .55), o.x, o.z, { rate: clamp(1.5 - o.kg / 40, .8, 1.45) * (.94 + Math.random() * .12) }); };
 
   function take(S, part, m, i) {
     const T = THINGS[part], e = m.instanceMatrix.array, k = i * 16, s = hypot(e[k], e[k + 1], e[k + 2]) || 1, down = e[k + 5] / s < .5;
     const c = down ? hypot(e[k], e[k + 2]) / s : 1, X = e[k] / s / c, Z = -e[k + 2] / s / c, lx = (T[0] + T[1]) / 2 * s, lz = (T[2] + T[3]) / 2 * s;
-    const o = { S, part, i, v: S.version, key: keyOf(part, e[k + 12], e[k + 14]), cos: X, sin: Z, s, lx, lz, a: T[4] / 2 * s, hx: (T[1] - T[0]) / 2 * s, hz: (T[3] - T[2]) / 2 * s, b: 0, kg: T[5], soft: T[6], label: T[7], ox: 0, oz: 0, dx: 0, dz: 1, w: 0, t: 0, vx: 0, vz: 0, spin: 0, vy: 0, up: 0, air: false, most: 9, lean: false, live: false, raise: null, tilt: 0, x: 0, z: 0, y: e[k + 13], since: 0 };
+    const o = { S, part, i, v: S.version, key: keyOf(part, e[k + 12], e[k + 14]), cos: X, sin: Z, s, lx, lz, a: T[4] / 2 * s, hx: (T[1] - T[0]) / 2 * s, hz: (T[3] - T[2]) / 2 * s, b: 0, kg: T[5], soft: T[6], label: T[7], ox: 0, oz: 0, dx: 0, dz: 1, w: 0, t: 0, vx: 0, vz: 0, spin: 0, vy: 0, up: 0, air: false, most: 9, lean: false, live: false, raise: null, tilt: 0, x: 0, z: 0, y: e[k + 13], since: 0, by: 0 };
     face(o, 0, 1); o.ox = o.x = e[k + 12] + X * lx + Z * lz; o.oz = o.z = e[k + 14] - Z * lx + X * lz;
     if (down) { o.t = Q; o.y -= .08; const h = o.a - (T[4] / 2) * s; o.ox = o.x = e[k + 12] + X * lx + o.dx * (o.a - h); o.oz = o.z = e[k + 14] - Z * lx + o.dz * (o.a - h); roll(o.a, o.b, Q, rl); o.ox -= o.dx * rl.go; o.oz -= o.dz * rl.go; }          // laid out lying on its side
-    return o;
+    o.x0 = o.x; o.z0 = o.z; o.y0 = o.y; return o;
   }
   // The side it falls to: one of its own four. Only while it stands on a face.
   function face(o, x, z) { const gx = x * o.cos + z * o.sin, gz = z * o.cos - x * o.sin; o.dx = gx; o.dz = gz; o.b = x ? o.hx : o.hz; o.wide = x ? o.hz : o.hx; o.fx = x; o.fz = z; }
@@ -66,7 +66,10 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
     const S = store(); if (!S?.kinds) { near.length = 0; return; } const R = st.mode === 'drive' ? 16 : 7; if (S.version === seen && hypot(P.x - at.x, P.z - at.z) < 1.5) return;
     seen = S.version; at = { x: P.x, z: P.z }; near.length = 0; const mine = new Set();
     for (const o of S.moved.values()) { if (o.v !== S.version) { if (hypot(o.x - P.x, o.z - P.z) > 200) S.moved.delete(o.key); continue; } mine.add(o.part * 4096 + o.i); if (hypot(o.x - P.x, o.z - P.z) < R + 4 || o.live) near.push(o); }
-    for (const part in THINGS) { const m = S.mesh(+part), e = m?.instanceMatrix?.array; if (e) for (let i = 0; i < m.count; i++) if (abs(e[i * 16 + 12] - P.x) < R && abs(e[i * 16 + 14] - P.z) < R && abs(e[i * 16 + 13] - P.y) < 4 && !mine.has(part * 4096 + i)) near.push(take(S, +part, m, i)); }
+    gather(S, P, R, mine); for (const c of cars) c.x = NaN;
+  }
+  function gather(S, p, R, mine) {
+    for (const part in THINGS) { const m = S.mesh(+part), e = m?.instanceMatrix?.array; if (e) for (let i = 0; i < m.count; i++) if (abs(e[i * 16 + 12] - p.x) < R && abs(e[i * 16 + 14] - p.z) < R && abs(e[i * 16 + 13] - p.y) < 4 && !mine.has(part * 4096 + i)) near.push(take(S, +part, m, i)); }
   }
   // Writes the pose into the instance that is drawn, and into the copy that the next layout of the street reads.
   function write(o) {
@@ -85,7 +88,7 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
     o.most = d >= o.a * 2 ? 9 : Math.asin(clamp(d / (o.a * 2), 0, 1)); o.lean = false;
   }
   function pushed(o, nx, nz, v, force) {          // n: the way it is pushed
-    const lx = nx * o.cos - nz * o.sin, lz = nx * o.sin + nz * o.cos; wake(o); const still = !o.t && !o.w;
+    const lx = nx * o.cos - nz * o.sin, lz = nx * o.sin + nz * o.cos; wake(o); o.by = 1; const still = !o.t && !o.w;
     if (still) { const x = abs(lx) > abs(lz); face(o, x ? sign(lx) : 0, x ? 0 : sign(lz)); const w = shove(o, v * max(abs(lx), abs(lz)), ME, force); if (w) { room(o); o.w = w; return true; } }
     else if (abs(o.t) < Q * .7 && !o.lean) { const c = nx * o.dx + nz * o.dz, w = shove(o, v * abs(c), ME, force); if (w && c * (o.t || o.w) > 0 && abs(o.w) < w) o.w = sign(c) * w; return true; }
     if (o.kg * G9 * .5 > force) return false; const go = v * ME / (ME + o.kg) * (o.soft ? .5 : .9), was = o.vx * nx + o.vz * nz; if (was < go) { o.vx += nx * (go - was); o.vz += nz * (go - was); } return true;
@@ -106,14 +109,33 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
       P.x += nx * min(out, .3) * k; P.z += nz * min(out, .3) * k; if (into > .6 && (first || o.quiet !== true)) { cue(o, into * (moves ? .8 : .5)); o.quiet = true; if (into > 3 && o.kg > 12 && clock > heavy) { heavy = clock + 1.2; hands?.react?.('bumped', { arg: { x: 0, z: 1, hard: min(.6, into / 9) }, seconds: .8 }); } }
     }
   }
-  // ---- the car the player drives: whatever it meets flies
-  function driven() {
-    const c = st.car, v = c?.speed || 0; if (!c?.pos || abs(v) < 1 || c.agl > 2) return; const fx = -sin(c.yaw), fz = -cos(c.yaw), sp = G()?.fleet?.specs?.[G().fleet.currentId], L = (sp?.length || 4.7) / 2, W = (sp?.width || 1.9) / 2;
+  // ---- a car: whatever it meets flies. b: { x, y, z, fx, fz (where its nose points), L, W (half length, half width), vx, vz, kg }.
+  // Returns the share of its speed that it keeps.
+  function rammed(b, by) {
+    const v = hypot(b.vx, b.vz); let keep = 1; if (v < 1) return keep; const nx = b.vx / v, nz = b.vz / v;
     for (const o of near) {
-      if (o.air || o.raise || abs(o.y - c.pos.y) > 1.6) continue; const dx = o.x - c.pos.x, dz = o.z - c.pos.z, l = dx * fx + dz * fz, s = dx * fz - dz * fx, r = min(o.hx, o.hz); if (abs(l) > L + r || abs(s) > W + r || hypot(o.vx, o.vz) > abs(v)) continue;
-      const q = sign(v), a = abs(v), k = 1500 / (1500 + o.kg), out = s / W * a * .25; roll(o.a, o.b, o.t, rl); wake(o); if (rl.f < 1e-3 && !(rl.q & 1)) { const nx = fx * q, nz = fz * q, x = nx * o.cos - nz * o.sin, z = nx * o.sin + nz * o.cos, big = abs(x) > abs(z); if (!o.t) face(o, big ? sign(x) : 0, big ? 0 : sign(z)); }
-      o.most = 9; o.lean = false; const side = o.dx * fx * q + o.dz * fz * q < 0 ? -1 : 1; o.vx = fx * v * k * 1.05 + fz * out; o.vz = fz * v * k * 1.05 - fx * out; o.vy = min(5, a * .24) * (o.soft || o.kg > 60 ? .5 : 1); o.air = o.vy > .8; if (!o.soft) o.w = side * min(9, a / (o.a * 2)) * (o.kg > 60 ? .4 : 1);
-      c.speed *= 1 - o.kg / 1500; globalThis.__koopSfx?.impact?.('prop', a, o.x, o.z, a > 6); noise = clock;
+      if (o.air || o.raise || o.v !== o.S.version || abs(o.y - b.y) > 1.6) continue; const dx = o.x - b.x, dz = o.z - b.z, l = dx * b.fx + dz * b.fz, s = dx * b.fz - dz * b.fx, r = min(o.hx, o.hz); if (abs(l) > b.L + r || abs(s) > b.W + r || hypot(o.vx, o.vz) > v) continue;
+      const k = b.kg / (b.kg + o.kg), out = clamp((dx * nz - dz * nx) / b.W, -1, 1) * v * .25; roll(o.a, o.b, o.t, rl); wake(o); if (rl.f < 1e-3 && !(rl.q & 1)) { const x = nx * o.cos - nz * o.sin, z = nx * o.sin + nz * o.cos, big = abs(x) > abs(z); if (!o.t) face(o, big ? sign(x) : 0, big ? 0 : sign(z)); }
+      o.most = 9; o.lean = false; o.by = by; const side = o.dx * nx + o.dz * nz < 0 ? -1 : 1; o.vx = b.vx * k * 1.05 + nz * out; o.vz = b.vz * k * 1.05 - nx * out; o.vy = min(5, v * .24) * (o.soft || o.kg > 60 ? .5 : 1); o.air = o.vy > .8; if (!o.soft) o.w = side * min(9, v / (o.a * 2)) * (o.kg > 60 ? .4 : 1);
+      keep *= 1 - o.kg / b.kg; globalThis.__koopSfx?.impact?.('prop', v, o.x, o.z, v > 6); noise = clock;
+    }
+    return keep;
+  }
+  const hull = { x: 0, y: 0, z: 0, fx: 0, fz: 0, L: 0, W: 0, vx: 0, vz: 0, kg: 1500 };
+  function driven() {
+    const c = st.car, v = c?.speed || 0; if (!c?.pos || abs(v) < 1 || c.agl > 2) return; const sp = G()?.fleet?.specs?.[G().fleet.currentId], fx = -sin(c.yaw), fz = -cos(c.yaw);
+    hull.x = c.pos.x; hull.y = c.pos.y; hull.z = c.pos.z; hull.fx = fx; hull.fz = fz; hull.L = (sp?.length || 4.7) / 2; hull.W = (sp?.width || 1.9) / 2; hull.vx = fx * v; hull.vz = fz * v; hull.kg = 1500;
+    c.speed *= rammed(hull, 1);
+  }
+  // Other cars keep to the road. One that a crash has thrown off it (traffic-ext/impacts.js, `skid`) takes along what stands there.
+  function others(dt) {
+    if ((scan -= dt) < 0) { scan = .1; const was = cars.splice(0); const T = G()?.traffic; for (const L of [T?.agents, T?.parked]) if (L) for (const ag of L) { const k = ag.skid; if (k && ag.motion && hypot(k.vx, k.vz) > 1 && abs(ag.motion[4] - P.x) < 80 && abs(ag.motion[6] - P.z) < 80) cars.push(was.find(c => c.ag === ag) || { ag, x: NaN, z: 0 }); } }
+    const S = cars.length && store(); if (!S?.kinds) return;
+    for (const c of cars) {
+      const { ag } = c, m = ag.motion, k = ag.skid; if (!k || k.height > 1) continue;
+      if (!(hypot(m[4] - c.x, m[6] - c.z) < 2)) { c.x = m[4]; c.z = m[6]; const mine = new Set(); for (const o of near) if (o.v === S.version) mine.add(o.part * 4096 + o.i); for (const o of S.moved.values()) if (o.v === S.version && !mine.has(o.part * 4096 + o.i)) { mine.add(o.part * 4096 + o.i); if (hypot(o.x - c.x, o.z - c.z) < 8) near.push(o); } gather(S, { x: m[4], y: m[5], z: m[6] }, 8, mine); }
+      hull.x = m[4]; hull.y = m[5]; hull.z = m[6]; hull.fx = m[7]; hull.fz = m[8]; hull.L = (ag.len || 4.7) / 2; hull.W = (ag.wid || 1.9) / 2; hull.vx = k.vx; hull.vz = k.vz; hull.kg = ag.isBus ? 11000 : ag.len > 5.5 ? 5000 : 1500;
+      const q = rammed(hull, 2); k.vx *= q; k.vz *= q;
     }
   }
   // What has come to lie follows the fall of the pavement, or its far end would sink into it
@@ -122,14 +144,14 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
     o.tilt += (to - o.tilt) * min(1, dt * 14);
   }
   function move(o, dt) {
-    if (o.raise) { slope(o, false, dt); const r = o.raise; r.t += dt; const k = min(1, r.t / r.of), e = k * k * (3 - 2 * k); o.t = r.from + (r.to - r.from) * e; if (k >= 1) { o.t = r.to; o.w = 0; if (abs(r.to) > .01) { roll(o.a, o.b, o.t, rl); } o.raise = null; cue(o, 1.2); o.live = false; } write(o); return; }
+    if (o.raise) { slope(o, false, dt); const r = o.raise; r.t += dt; const k = min(1, r.t / r.of), e = k * k * (3 - 2 * k); o.t = r.from + (r.to - r.from) * e; if (k >= 1) { o.t = r.to; o.w = 0; if (r.to) { roll(o.a, o.b, o.t, rl); o.ox += o.dx * rl.go; o.oz += o.dz * rl.go; o.t = 0; } o.raise = null; cue(o, 1.2); o.live = false; } write(o); return; }
     const v = hypot(o.vx, o.vz);
     if (v) { cand.x = o.x + o.vx * dt; cand.y = o.y; cand.z = o.z + o.vz * dt; const x = cand.x, z = cand.z; coll?.push?.(cand, min(o.hx, o.hz), o.y + .3); const ex = cand.x - x, ez = cand.z - z, e = hypot(ex, ez); o.ox += cand.x - o.x; o.oz += cand.z - o.z; if (e > 1e-4) { const n = (o.vx * ex + o.vz * ez) / e; if (n < 0) { cue(o, -n); o.vx -= ex / e * n * 1.2; o.vz -= ez / e * n * 1.2; } } }
     if (o.air) { o.vy -= G9 * dt; o.up += o.vy * dt; if (o.up <= 0) { o.up = 0; cue(o, abs(o.vy)); o.vx *= .62; o.vz *= .62; o.w *= .6; o.vy *= -.28; if (o.vy < .7) { o.vy = 0; o.air = false; } } }
     else if (v) { const k = max(0, v - .5 * G9 * dt) / v; o.vx *= k; o.vz *= k; }
     const hit = turn(o, dt); if (hit > .4) cue(o, hit);
     roll(o.a, o.b, o.t, rl); const X = o.ox + o.dx * rl.go, Z = o.oz + o.dz * rl.go, h = G()?.surfaceAt?.(X, Z, o.y + .3, 1.2); if (Number.isFinite(h) && abs(h - .005 - o.y) < 1.5) { const y = h - .005; o.y = y > o.y ? min(y, o.y + 2 * dt) : max(y, o.y - 4 * dt); }
-    slope(o, rl.q & 1 && !o.lean && !o.air, dt); write(o); if (!o.w && !o.air && !o.vx && !o.vz && (rl.f < 1e-3 || o.lean)) { if ((o.since += dt) > .3) { o.live = false; o.quiet = false; } } else o.since = 0;
+    slope(o, rl.q & 1 && !o.lean && !o.air, dt); write(o); if (!o.w && !o.air && !o.vx && !o.vz && (rl.f < 1e-3 || o.lean)) { if ((o.since += dt) > .3) { o.live = false; o.quiet = false; if (lies(o)) down?.(o); } } else o.since = 0;
   }
 
   const lies = o => { roll(o.a, o.b, o.t, rl); return !o.live && !o.raise && !o.soft && o.label && (rl.q & 1 || rl.q === 2 || o.lean); };
@@ -137,10 +159,14 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
   async function stand(o) {
     if (hands.busy || !lies(o)) return; const full = 2 * PI * Math.round(o.t / (2 * PI)), top = () => { roll(o.a, o.b, o.t, rl); const n = o.t < 0 ? -1 : 1, l = o.a * .8; return { x: o.x + o.dx * sin(o.t) * l, y: o.y + rl.up + cos(o.t) * l * (abs(o.t - full) < 1.6 ? 1 : -1), z: o.z + o.dz * sin(o.t) * l, n }; };
     const s = top(), e = hypot(P.x - o.x, P.z - o.z) || 1, stay = { x: s.x + (P.x - s.x) / (hypot(P.x - s.x, P.z - s.z) || 1) * .42, z: s.z + (P.z - s.z) / (hypot(P.x - s.x, P.z - s.z) || 1) * .42 }; void e;
-    await hands.do('pick_up', top, { stand: stay, reach: .45, hold: 1.0, back: .35, arg: { two: true, wide: .16, k: 0 }, touch: () => { wake(o); o.lean = false; o.most = 9; o.raise = { t: 0, of: .9, from: o.t, to: full }; } });
+    await hands.do('pick_up', top, { stand: stay, reach: .45, hold: 1.0, back: .35, arg: { two: true, wide: .16, k: 0 }, touch: () => { raise(o); } });
   }
+  function raise(o, of = .9) { wake(o); o.lean = false; o.most = 9; o.raise = { t: 0, of, from: o.t, to: 2 * PI * Math.round(o.t / (2 * PI)) }; }
+  // For somebody else who takes hold of it (shopkeeper.js): the upper end, and the thing on its feet moved to (x, z)
+  function grip(o) { roll(o.a, o.b, o.t, rl); const l = o.a * .8; return { x: o.x + o.dx * sin(o.t) * l, y: o.y + rl.up + abs(cos(o.t)) * l, z: o.z + o.dz * sin(o.t) * l }; }
+  function drag(o, x, z) { if (o.t || o.raise || o.v !== o.S.version) return; wake(o); o.vx = o.vz = 0; o.ox += x - o.x; o.oz += z - o.z; }
   return {
-    all: near, stand, get noise() { return clock - noise; },
+    all: near, stand, lies, raise, grip, drag, set down(f) { down = f; }, get noise() { return clock - noise; },
     near(x, z, out) { if (hands.busy || G()?.loose?.held || G()?.loose?.load) return; let best = null, bd = 1.3; for (const o of near) { if (o.v !== o.S.version || abs(o.y - P.y) > .8 || !lies(o)) continue; const d = max(0, hypot(o.x - x, o.z - z) - .3); if (d < bd) { bd = d; best = o; } } if (best) out.push({ kind: 'upright', x: best.x, z: best.z, d: bd + .45, r: 1.4, icon: '🫴', label: best.label, thing: best }); },
     // For citizens, who walk around them (carjack.js): put({ ax, az, bx, bz, r, y0, y1, pk }), pk 2: the player is not simply pushed off, unlike by a lamp post
     bodies(R, put) {
@@ -151,7 +177,7 @@ export function createKnock({ st, g, coll, hands, G = () => globalThis.__game })
         for (let k = 0; k < 4; k++) put({ ax: k & 1 ? a.bx : a.ax, az: k & 1 ? a.bz : a.az, bx: k & 2 ? b.bx : b.ax, bz: k & 2 ? b.bz : b.az, r, y0, y1, pk: 2 }); } // all round, so no corner is left to walk into
     },
     step(dt, hidden) {
-      if (!(dt > 0) || hidden) return; dt = min(dt, .05); clock += dt; quiet -= dt; look(); if (!near.length) return;
+      if (!(dt > 0) || hidden) return; dt = min(dt, .05); clock += dt; quiet -= dt; look(); others(dt); if (!near.length) return;
       if (st.mode === 'walk' && !st.seat && !st.bike) body(dt); else if (st.mode === 'drive') driven();
       for (const o of near) if (o.live) move(o, dt);
     },
