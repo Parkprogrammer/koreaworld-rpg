@@ -51,7 +51,7 @@ export async function createPlayer(host, localSkin) {
     try { const { look, id } = await lookOf(profile, indoors); if (mine !== turn) return; next = await createSolo(stage, look, id); } catch (e) { if (mine === turn) worn = ''; throw e; }
     if (mine !== turn) return next.dispose(); if (localSkin) next.obj.traverse(localSkin); next.step(0);
     await rehearse(next, mine); if (mine !== turn) return next.dispose();
-    const seen = body; next.obj.name = 'seoul-quaternius-avatar'; next.obj.userData.settle = () => next.person.settle(0); next.obj.userData.sits = true; next.obj.userData.look = next.look;
+    const seen = body; next.obj.name = 'seoul-quaternius-avatar'; next.obj.userData.settle = () => next.person.settle(0); next.obj.userData.sits = true; next.obj.userData.look = next.look; Object.defineProperty(next.obj.userData, 'person', { value: next.person }); /* for mirror.js; hidden, so that copies of the body do not try to copy it */
     body = next; held.clear(); carried.clear(); jobs = new Set(); cue = ''; layers = 0; shade = next.person.group.getObjectByName('ground'); next.step(0); seen?.dispose();
   }
 

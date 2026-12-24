@@ -1304,7 +1304,7 @@ export function createCarjack(g) {
     const sp = curSpec();
     if (!oc || st.mode !== 'drive' || jack || exitA || fp || st.airView?.inside || C.wrecked || !sp || camera.position.distanceTo(C.pos) > max(CABIN_FAR, sp.length * 2.5) * camera.projectionMatrix.elements[5] / 1.732) return null;
     const model = F.root.children.find(seatModel);
-    return model && !model.userData.ph && oc.cabinOf(F.currentId, model, sp);
+    return model && !model.userData.ph ? oc.cabinOf(F.currentId, model, sp) : null; // ph: 아직 받는 중인 차의 임시 상자
   }
   // 나 말고 탄 사람: 택시 손님, 부른 택시의 기사
   let chauffeur = null;
