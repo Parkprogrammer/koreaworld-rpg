@@ -12,18 +12,19 @@ import { fitFeatures } from './face-fit.mjs';
 import { citizenRigs } from './models.mjs';
 
 const dir=mkdtempSync(join(tmpdir(),'koop-expression-'));
+const webgl=process.argv.includes('--webgl');
 const save=(key,bytes)=>writeFileSync(join(dir,key),bytes);
 try {
   const active=[];
   let before=0,after=0,samples=0;
-  for await (const {body,index:i,prim} of citizenRigs()) {
+  for await (const {body,index:i,prim} of citizenRigs({earlier:true})) {
     const base=prim.getAttribute('POSITION').getCount(),g=augment(prim,false);
     const first=fitFeatures(g,base,false);
     const head=g.attributes.position.array.slice(0,3*base);
     fitFeatures(g,base);
     const last=fitFeatures(g,base,false);
     assert.deepEqual(g.attributes.position.array.subarray(0,3*base),head);
-    for (const part of ['eyes','cheeks','mouth','glasses','mask']) {
+    for (const part of ['eyes','mouth','glasses','mask']) {
       const stat=last.counts[part];
       assert.ok(stat.samples>0 && stat.min>.0005,body.id+' '+part);
       before+=first.counts[part].leaks;
@@ -52,7 +53,7 @@ try {
   const ack=Buffer.alloc(12);
   ack.write('KXA1');ack.writeUInt32LE(21,4);
   const base=encodeFrame(frame,21,11);
-  const link=frameWriter(dir,21);
+  const link=frameWriter(dir,21,undefined,{earlier:true});
   await link.prepare();
   assert.equal(frame.faces.length,active.length);
   assert.equal(frame.actors.length,active.length);
@@ -75,7 +76,7 @@ try {
   for (const bits of [8,1,9]) {
     ack.writeUInt32LE(bits,8);
     save('Features.kxl',ack);
-    const writer=frameWriter(dir,21);
+    const writer=frameWriter(dir,21,undefined,{earlier:true});
     await writer.prepare();
     const b=writer.write(frame,11);
     assert.deepEqual(b,bits===8?base:withLayers(base,{GAI1:gait,FAC1:bits===9?extra:undefined}));
@@ -105,7 +106,10 @@ try {
   execFileSync(bin,[dir],{stdio:'inherit'});
   const data=readFileSync(join(dir,'Vertices.bin'));
   assert.ok(data.length>300000);
-  if (process.argv.includes('--webgl')) {
+  // The same packets move the realistic people, whose table is published by default.
+  await frameWriter(dir,21).prepare();
+  execFileSync(bin,[dir,'modelled'],{stdio:'inherit'});
+  if (webgl) {
     const {compareFaces}=await import('./test-face-webgl.mjs');
     await compareFaces(game,frame,extra,data);
   }

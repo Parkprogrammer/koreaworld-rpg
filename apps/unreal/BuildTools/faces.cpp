@@ -27,8 +27,9 @@ static void Write(std::ofstream& File,const void* Data,std::size_t Size)
 }
 int main(int Argc,char** Argv)
 {
-    assert(Argc==2);
+    assert(Argc==2 || Argc==3);
     const std::string Dir=Argv[1];
+    const bool Modelled=Argc==3;
     const auto Base=Read(Dir+"/Citizens.kgc");
     const auto Extra=Read(Dir+"/Faces.kgf");
     const auto Current=Read(Dir+"/Expression.kxl");
@@ -130,7 +131,8 @@ int main(int Argc,char** Argv)
         }
         assert(Closed && Open>1000);
     }
-    assert(Shown>Count/2 && Shown<Count && Lids && Mouth);
+    // The realistic people have modelled eyes and lips, which stay as they are.
+    assert(Shown>Count/2 && Shown<Count && (Modelled ? !Lids && !Mouth : Lids && Mouth));
     std::cout<<"[PASS] KGF1 and FAC1 "<<Frame.Count<<" rigs, "<<Count<<" vertices, "
              <<Shown<<" visible, "<<Lids<<" eye, "<<Mouth<<" lip.\n";
 }

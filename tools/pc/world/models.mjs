@@ -103,7 +103,10 @@ export async function cars(add, detail) {
   }
 }
 
-export async function* citizenRigs() {
+// The crowd. The realistic people take the places of the first characters: the
+// same ids, 20 joints and 48 rows. `earlier` reads the original files, and a
+// person that cannot be built keeps them too.
+export async function* citizenRigs({earlier=false}={}) {
   const manifest = json('models/citizens/manifest.json'), bones = manifest.boneAnimation;
   const poses = read(bones.file);
   if (digest(poses) !== bones.sha256 || bones.framesPerArchetype !== 48 ||
@@ -115,8 +118,29 @@ export async function* citizenRigs() {
     if (digest(glb) !== body.sha256) throw Error('Citizen mesh changed ' + body.id);
     const root = (await io.readBinary(glb)).getRoot();
     const node = root.listNodes()[0], prim = node.getMesh().listPrimitives()[0];
-    yield {manifest,body,bones,poses,index,node,prim};
+    if (!earlier) try {
+      yield await passer({manifest,body,bones,poses,index,node});
+      continue;
+    } catch (error) {
+      console.warn('이전 군중 사용 / Keeping the earlier crowd model',body.id,error.message);
+    }
+    yield {manifest,body,bones,poses,index,node,prim,bag:[1,3,8].includes(index)};
   }
+}
+
+const credit='KO-OP people: MakeHuman data and garments (CC0, CC BY), FreeSewing patterns (MIT), motion 100STYLE (CC BY 4.0). See LICENSE-DATA.md';
+async function passer({manifest,body,bones,poses,index}) {
+  const { fitPasser }=await import('./passer.mjs');
+  const p=await fitPasser(body,bones.boneNames),doc=new Document(),buffer=doc.createBuffer();
+  const array=(type,data)=>doc.createAccessor().setType(type).setArray(data).setBuffer(buffer);
+  const joints=new Float32Array(p.pair.length*2);
+  p.pair.forEach((v,i)=>{ joints[i*2]=v;joints[i*2+1]=p.share[i]; });
+  const prim=doc.createPrimitive().setIndices(array('SCALAR',p.index)).setAttribute('POSITION',array('VEC3',p.position))
+    .setAttribute('NORMAL',array('VEC3',p.normal)).setAttribute('COLOR_0',array('VEC3',p.colour)).setAttribute('TEXCOORD_0',array('VEC2',joints));
+  const node=doc.createNode(body.id).setMesh(doc.createMesh(body.id).addPrimitive(prim)),rows=Buffer.from(poses),size=p.poses.length;
+  p.poses.copy(rows,index*size);
+  const sha256=digest(Buffer.concat([p.position,p.normal,p.colour,joints,p.index].map(a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength))));
+  return {manifest:{...manifest,sourceAttribution:credit},body:{...body,sha256},bones:{...bones,sha256:digest(p.poses)},poses:rows,index,node,prim,bag:false,person:p};
 }
 
 export async function citizens(add) {

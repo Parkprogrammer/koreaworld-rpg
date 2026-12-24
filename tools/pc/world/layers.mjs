@@ -5,6 +5,7 @@ import { statSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { windowBlock } from './windows.mjs';
 import { faceBlock,faceRecord,faceTable } from './faces.mjs';
+import { passerFace } from './passer.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
@@ -29,13 +30,13 @@ export function nearBlock(frame) {
   return out;
 }
 const rowBytes=48*20*12*2;
-export async function rigTable(session,faces) {
+export async function rigTable(session,faces,options) {
   const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
   const head=Buffer.alloc(16),records=[head],names=new Set();
   head.write('KGC1');
   head.writeUInt32LE(session,4);
   if (!session || !Number.isInteger(session)) throw Error('Missing session');
-  for await (const {body,bones,poses,index,node,prim} of citizenRigs()) {
+  for await (const {body,bones,poses,index,node,prim,bag,person} of citizenRigs(options)) {
     if (!/^kr-[a-z-]{1,22}$/.test(body.id) || names.has(body.id) || names.size>=32 ||
         bones.quantScale!==2048 || node.getWorldMatrix().some((v,i)=>v!==Number(i%5===0)))
       throw Error('Unexpected crowd rig');
@@ -43,13 +44,13 @@ export async function rigTable(session,faces) {
     const mesh=encodeMesh(node,prim),key=Buffer.alloc(40);
     key.write(body.id);
     key.writeUInt32LE(mesh.length,32);
-    // The wrist on these models carries the bag in the original gait shader.
-    key.writeUInt32LE(Number([1,3,8].includes(index)),36);
+    // The wrist on some models carries the bag in the original gait shader.
+    key.writeUInt32LE(Number(bag),36);
     records.push(key,mesh,poses.subarray(index*rowBytes,(index+1)*rowBytes));
     if (faces && faces.length===index) {
       try {
         if (bones.boneNames?.[5]!=='Head') throw Error('Unexpected head joint');
-        faces.push(faceRecord(body,prim));
+        faces.push(person?passerFace(body.id,person):faceRecord(body,prim));
       } catch (error) {
         console.warn('기본 군중 얼굴 유지 / Keeping source crowd faces',error.message);
       }
@@ -129,7 +130,7 @@ export function withLayers(base,blocks) {
   return Buffer.concat(parts);
 }
 
-export function frameWriter(folder,session,now=()=>performance.now()) {
+export function frameWriter(folder,session,now=()=>performance.now(),options) {
   const ready=join(folder,'Features.kxl');
   let enabled=0,advertised=0,next=0;
   async function prepare() {
@@ -137,7 +138,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
       capabilities.activities|capabilities.districts|capabilities.landmarks|capabilities.scene|capabilities.street;
     try {
       const faces=[];
-      const table=await rigTable(session,faces);
+      const table=await rigTable(session,faces,options);
       publish(join(folder,'Citizens.kgc'),table);
       enabled|=capabilities.gait;
       if (faces.length===table.readUInt32LE(8)) {

@@ -41,7 +41,7 @@ const liveTools=new Set(['tools/pc/studio','tools/pc/source-trace.mjs','tools/pc
   'skate-bindings','skate-face','skate-kit','skate-wardrobe','skate-worker','test-skate-kit',
   'scenery','trees','test-trees','landscape-worker','landscape','test-scenery','palette',
   'appearance','atelier','collar','dress-worker','dresser','expression','fabric','fitting','hood','locks','portrait',
-  'person','portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
+  'portrait-file','portrait-slot','wardrobe','wear','layers','test-expression','test-outfit','test-wardrobe','test-layers','test-windows'
 ].map(name=>'tools/pc/world/'+name+'.mjs')]);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');
@@ -100,7 +100,10 @@ function products(folder,name) {
 export function liveArt(folder=root) {
   const inputs=['world.json','package-lock.json','public/models','public/chunks/bake_5_-8.json',
     'public/data/landmarks-meta.json','public/data/world-static.json','src/landmarks/glow.js','src/fleet','src/suit.js',
-    'public/npc/gait.js',...districtInputs(folder),...transportInputs,'tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
+    'public/npc/gait.js',
+    // the crowd is made of the realistic people (world/passer.mjs)
+    'public/people','public/people-packs','public/avatar/look.js','public/avatar/motion-clips.js','public/avatar-assets/motion.bin',
+    ...districtInputs(folder),...transportInputs,'tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
   return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,canPaint(),
     record(folder,inputs,new Map(),liveTools)])).digest('hex');
 }

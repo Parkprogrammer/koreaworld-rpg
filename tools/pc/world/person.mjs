@@ -30,9 +30,6 @@ const linear=Float64Array.from({length:256},(_,i)=>{ const x=i/255;return x<=.04
 
 // Body vertices are stored once per pose, the head once. See KoopOutfit.h.
 const BODY=47000;
-// Share of a cycle between the first step of the recordings and that of the
-// generated crowd (test-person.mjs measures it).
-const STEP={walk:0,run:.5};
 // Hairs light each other. The game adds that light in its hair shader, here
 // it is part of the colour (an estimate, judged by eye).
 const SHEEN=1.9;
@@ -41,6 +38,7 @@ const SHEEN=1.9;
 // two of its rungs there. hair: vertices it may use, wide strips are then cut
 // into fewer hairs.
 export const DETAIL=Object.freeze({
+  crowd:{face:0,eyes:0,lines:1,headOnly:true}, // the head for passer.mjs, which has hair and clothes of its own
   mini:{face:1,eyes:2,lines:2,columns:3,tips:5,rows:1,hair:60000},
   full:{face:2,eyes:3,lines:3,columns:5,tips:14,rows:2,hair:220000},
   ultra:{face:2,eyes:3,lines:3,columns:8,tips:24,rows:3,hair:480000}
@@ -224,20 +222,32 @@ function eyeColour(u,map) {
 
 // ---- one person
 
+// Loaded once and shared by the detailed people and the crowd (passer.mjs).
 let shared;
-async function kit() {
+export const kit=()=>shared??=open();
+async function open() {
   await MeshoptSimplifier.ready;
   const read=async url=>bytes(url),shelf=await createShelf(packs,async url=>JSON.parse(Buffer.from(bytes(url)))).ready;
   const bank=openMotion(bytes(new URL('avatar-assets/motion.bin',root)));
-  const parts=createParts({base:packs,pack:createStore(packs,read,{shelf}),simplifier:MeshoptSimplifier,pixels:null,bank});
-  return {bank,parts};
+  // the small pictures that the browser averages for the shape of somebody further away
+  const small=new Map(),pixels=name=>{
+    if (!small.has(name)) small.set(name,import('sharp').then(async ({default:sharp})=>{
+      const {data,info:{width,height}}=await sharp(Buffer.from(bytes(packs+name+'.webp'))).ensureAlpha()
+        .resize(128,128,{fit:'fill'}).raw().toBuffer({resolveWithObject:true});
+      return {data,width,height};
+    }));
+    return small.get(name);
+  };
+  const parts=createParts({base:packs,pack:createStore(packs,read,{shelf}),simplifier:MeshoptSimplifier,pixels,bank});
+  let rigs;
+  return {bank,parts,rigs:()=>rigs??=parts.start()};
 }
 const triple=(a,i)=>[a[i*3],a[i*3+1],a[i*3+2]];
 
 export async function fitPerson(raw,level='full') {
   const look=checkPerson(structuredClone(raw)),detail=DETAIL[level];
   if (!detail) throw Error('Realistic people need a detailed level');
-  const {bank,parts}=await (shared??=kit());
+  const {bank,parts}=await kit();
   const h=await parts.harvest(look),K=h.kinds,scale=look.scale||1;
   const names=h.bones.map(b=>b.name),headAt=names.indexOf('Head'),bind=h.bones[headAt];
   const home=new THREE.Matrix4().compose(new THREE.Vector3(...bind.bindP),new THREE.Quaternion(...bind.bindQ),new THREE.Vector3(1,1,1)).invert();
@@ -276,7 +286,7 @@ export async function fitPerson(raw,level='full') {
     }
     // the first joint that is not the head decides where a point belongs
     a.own=[Float32Array.from({length:n},(_,i)=>i),1];
-    a.stiff=[Float32Array.from({length:n},(_,i)=>{ let w=0;for (let c=0;c<4;c++) if (m.joints[i*4+c]===headAt) w+=m.weights[i*4+c];return w>=253?1:0; }),1];
+    a.stiff=[Float32Array.from({length:n},(_,i)=>{ let w=0;for (let c=0;c<4;c++) if (m.joints[i*4+c]===headAt) w+=m.weights[i*4+c];return w>=(detail.headOnly?90:253)?1:0; }),1];
     a.slot=[Float32Array.from(m.slot),1];
     return {a,index:m.index,joints:m.joints,weights:m.weights};
   }
@@ -398,6 +408,9 @@ export async function fitPerson(raw,level='full') {
     onHead('brows',cut,cut.a.colour[0],{rough:.8,lift:.0002+u.uNear*.05});
   }
 
+  if (detail.headOnly) return {head:rigid.map(l=>({name:l.name,index:l.index,colours:l.colours,
+    position:l.mesh.geometry.attributes.position.array,normal:l.mesh.geometry.attributes.normal.array})),h};
+
   // hair: strips with a drawing of strands. Each cell full of hair becomes a ribbon.
   const ribbons=async columns=>{
     const m=soup('hair'),{uv:[uv],color:[depth],position:[p],normal:[q]}=m.a,u=settings(K.hair.slot[0]);
@@ -464,14 +477,14 @@ export async function fitPerson(raw,level='full') {
   }
 
   // motion: the recorded clips the browser uses. Phase zero is the same foot
-  // as in the generated crowd, so a change of detail never swaps the legs.
+  // as in the crowd (passer.mjs), so a change of detail never swaps the legs.
   const actor=createBody(THREE,bank,h),joints=new Float32Array((names.length+27)*12),frame=new THREE.Matrix4();
   const female=look.sex==='f',kid=(look.age??30)<13,old=(look.age??30)>=72;
-  const clips={walk:kid?'kid':old?'old':female?'plain2':'plain',run:kid?'runKid':'jog',idle:old?'standOld':'stand'};
+  const clips={walk:kid?'kid':old?'old':female?'plain2':'plain',run:kid?'runKid':'jog',idle:'stand'};
   function pose(kind,phase) {
     const clip=bank.clips.get(clips[kind]);
     // Unreal repeats the held stand every few seconds: breathe in and back
-    const at=kind==='idle'?1.2*(1-Math.cos(2*Math.PI*phase))/2/clip.T:(phase+STEP[kind])%1;
+    const at=kind==='idle'?1.2*(1-Math.cos(2*Math.PI*phase))/2/clip.T:phase%1;
     actor.play(clip,at);actor.settle();actor.world(0,0,0,0,scale);
     actor.write(joints,0);actor.joint('Head',frame);
     return frame;

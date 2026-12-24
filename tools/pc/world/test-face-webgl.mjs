@@ -100,7 +100,7 @@ function capture({vertex,tex,models,pivots}) {
 export async function compareFaces(game,frame,extra,data) {
   const models=[],pivots=Array(48).fill(0);
   let tex;
-  for await (const {prim,poses,index:i} of citizenRigs()) {
+  for await (const {prim,poses,index:i} of citizenRigs({earlier:true})) {
     tex??=Array.from({length:poses.length/2},(_,j)=>poses.readInt16LE(j*2)/2048);
     const a=game.npc.active[i],g=augment(prim);
     const [pose,mood,time]=game.npc.visualPose(a);
