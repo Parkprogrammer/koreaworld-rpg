@@ -171,12 +171,12 @@ export function make(L) {
     }
     // [BLDG-A] V70 for each intercity bus terminal (traffic-ext/terminals.js, approximate places) the largest yard of 100+ cells whose
     //   centre is within TERM_R m (the coach lot is the widest open ground there) is its coach yard: coach bays instead of car stalls (coachLayout); yards are laid out after all are found
-    const coachIds = new Set();
+    const bareIds = new Set(), coachIds = new Set();
     for (const [a, b] of terms) { let bi = null, bn = 99; for (const q of pend) if (q[8] > bn && Mhypot(a - q[1], b - q[2]) < TERM_R) { bn = q[8]; bi = q[0]; } if (bi !== null) coachIds.add(bi); }
     for (const [id, cx, cz, ux, uz, vx, vz, wide, nc] of pend) {
       const coach = coachIds.has(id);
-      // Districts whose lots park underground (NO_STALLS): the yard goes back to the forecourt pass below, which sets planters, trees and seats
-      if (!coach && plazas && NO_STALLS.some(R => pip(cx, cz, R))) { for (const q of wide) yardOf[q] = 0; continue; }
+      // Districts whose lots park underground (NO_STALLS): no stalls, the forecourt pass below sets planters, trees and seats on the yard
+      if (!coach && plazas && NO_STALLS.some(R => pip(cx, cz, R))) { bareIds.add(id); continue; }
       rec.yards.push({ x: cx, z: cz, cells: nc, coach });
       yield* (coach ? coachLayout : layout)(id, cx, cz, ux, uz, vx, vz, wide);
     }
@@ -535,7 +535,7 @@ export function make(L) {
         const [id, cells] = flood(s0, LF, 1);
         if (cells.length < FCMIN2) continue;
         const [cx, cz] = centre(cells);
-        if (!dense(cx, cz, 100)) continue;
+        if (!dense(cx, cz, 100) && !cells.some(q => bareIds.has(yardOf[q]))) continue;
         yield* plazaGrid(cells, cx, cz, (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i >= 0 && j >= 0 && i < n && j < n && lab2[j * n + i] === id && (!cover || cover(x, z) === 0); }, 10, rec.forecourts);
       }
       // 7. 맨 포장 판(bare, gpu-a shots-1214-o 구미역 36.12778,128.33098, 안동 원도심 36.56611,128.7291: 역 앞,원도심 넓은 회색 판이 소품 없이 빔). 절차적 추정(실측 아님)
