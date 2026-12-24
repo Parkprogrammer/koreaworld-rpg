@@ -27,7 +27,7 @@ export const harmOf = (speed, age = 40) => (speed > BUMP ? 100 * (speed / FLOOR)
 // 치료 뒤 체력, 치료 없이 일어난 체력, 다치지 않고 REST초가 지나면 1초에 HEAL씩 낫는다 (놀이를 위해 빠르게 둔 값)
 export const TREATED = 80, ALONE = 30, REST = 10, HEAL = 1.5;
 // 맡은 구급차가 없을 때, 맡았지만 오지 못할 때, 치료가 끝나지 않을 때 기다리는 최대 시간(초)
-export const LIMIT = { player: { down: 45, claimed: 120, treating: 60 }, other: { down: 240, claimed: 240, treating: 90 } };
+export const LIMIT = { player: { down: 45, claimed: 120, treating: 120 /* 들것에 실려 구급차에 탈 때까지 */ }, other: { down: 240, claimed: 240, treating: 90 } };
 
 export function createCasualties() {
   const list = [], health = new Map(), hear = new Set();
