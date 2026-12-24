@@ -52,3 +52,11 @@ for (let i = 0; i < n; i++) {
 const src = fs.readFileSync(new URL('../public/traffic-ext/parked-spots.js', import.meta.url), 'utf8');
 assert.match(src, /D === 'parking' && inMarket\(x, z\)/);
 console.log(`ok market stands: ${shops.length} shops, ${m.index.length / 3} triangles`);
+
+// The covered alleys of Gwangjang market: shops on both sides, nothing hung or parked under their roof.
+const { underRoof, ALLEYS } = await import('../public/props-ext/market-lanes.js');
+for (const { line } of ALLEYS) for (const [x, z] of line.slice(1, -1)) assert.ok(underRoof(x, z), `${x},${z} lies inside the box of underRoof`);
+assert.ok(!underRoof(1881, -390) && !underRoof(0, 0));
+const rows = JSON.parse(fs.readFileSync(new URL('../data/real-shops.json', import.meta.url)))['3,-1'], walls = {}; let at = -1;
+for (const d of rows) d < 0 ? walls[at].push(~d) : walls[at += d] = [];
+assert.ok(walls[20].length > 10 && [206, 209, 210, 211, 212].every(i => walls[i]?.length), 'shops on both sides of the food alley');

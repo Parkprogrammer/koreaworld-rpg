@@ -28,6 +28,8 @@ export function laneDistance(x, z, line) {
   }
   return best;
 }
+// Is this point under the roof of a covered alley? Asked for every shop of the country, hence the box (metres of the game) first.
+export const underRoof = (x, z) => x > 1750 && x < 2085 && z > -490 && z < -345 && ALLEYS.some(({ w, line }) => laneDistance(x, z, line) < w / 2);
 // The lane cut into straight pieces of about `step` metres: [x, z] of every joint.
 export function joints(line, step = 8) {
   const at = [0];
