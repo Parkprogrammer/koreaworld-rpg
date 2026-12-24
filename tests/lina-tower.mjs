@@ -77,6 +77,10 @@ await checkFittedTowers(new Map([[id,site]]),'0_-1',ctx=>{
     const b=at(t,-1,y);
     close(2.2-ray(b,dir).distanceTo(b),value,.016);
   }
+  // Adjacent panels of the revolving drum share the central edge.
+  // The underside must cover the shaft below the canopy.
+  depth(-2.578,2.57,1.302);
+  close(ray(at(-2.424,.568,1.61),up).y,walk+2.314,.014);
   depth(-2.578,1.46,.517);
   for(const s of [-1,1]){
     depth(-2.578+s*.45,1.46,1.218);
@@ -93,8 +97,14 @@ await checkFittedTowers(new Map([[id,site]]),'0_-1',ctx=>{
         const rise=ray(b,down).y-y;
         assert.ok(rise>.01&&rise<.06,'paving above grade '+rise);
       }
+      const rise=d=>{
+        const p=at(a,d,.76);
+        return ray(p,down).y-heightAt(p.x,p.z);
+      };
+      close(rise(.75),.039,.013);
+      close(rise(.552),rise(.534),.01);
+      close(rise(-2.27),.011,.008);
       const step=at(a,.75,.76);
-      close(ray(step,down).y,heightAt(step.x,step.z)+.061,.016);
       assert.ok(coll.push(step,.35,step.y),'missing door collision');
     }
   }

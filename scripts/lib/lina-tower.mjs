@@ -255,24 +255,34 @@ function entrance(k,walls,world,grade,coll){
   // One revolving door beside the two pairs of accessible leaves.
   // Leave a gap between the curved panels for the two fixed wings.
   const axis=-2.578,radius=.969,back=.319,segments=12;
-  const arc=Array.from({length:segments+1},(_,i)=>{
-    const angle=Math.PI*i/segments;
-    const [x,,z]=point(axis-radius*cos(angle),back+radius*sin(angle));
+  // Shared radial vertices keep adjacent facets together after quantization.
+  const rim=(i,d,y=0)=>{
+    const a=Math.PI*i/segments,r=radius+d;
+    return point(axis-r*cos(a),back+r*sin(a),y);
+  };
+  const arc=d=>Array.from({length:segments+1},(_,i)=>{
+    const [x,,z]=rim(i,d);
     return [x,z];
   });
   const drum=grade(point(axis,back)),band=drum+2.411;
-  k.volume(arc,drum-.334,head);
-  k.roof(arc,head,steel);
-  for(const [i,s] of k.sides(arc).entries()){
+  const glass=arc(0),lip=.014;
+  k.volume(glass,drum-.334,head);
+  k.roof(arc(lip),head,steel);
+  for(const [i,s] of k.sides(glass).entries()){
     if(i===segments)break;
-    const l=s.length;
-    s.surface(0,l,band,head,.014,silver);
-    s.surface(-.002,l+.002,band+.049,band+.102,.032,dark);
-    s.cap(0,l,band,.019,-.41,dark);
-    s.surface(-.002,l+.002,drum-.16,drum+.083,.012,steel);
+    const skin=(d,y,Y,c,D=d)=>k.face([
+      rim(i,d,y),rim(i,D,Y),rim(i+1,D,Y),rim(i+1,d,y),
+    ],c);
+    k.face([point(axis,back,band),rim(i,lip,band),rim(i+1,lip,band)],dark);
+    skin(lip,band,band+.049,silver);
+    skin(lip,band+.049,band+.06,steel,.032);
+    skin(.032,band+.06,band+.102,dark);
+    skin(.032,band+.102,band+.113,steel,lip);
+    skin(lip,band+.113,head,silver);
+    skin(.012,drum-.16,drum+.083,steel);
     if(i>=4&&i<=7)continue;
-    s.surface(0,l,drum+.062,band,0,k.uv('lobby',i/12,(i+1)/12,.985,.53));
-    s.surface(0,l,drum+1.161,drum+1.207,.018,pearl);
+    skin(0,drum+.062,band,k.uv('lobby',i/12,(i+1)/12,.985,.53));
+    skin(.018,drum+1.161,drum+1.207,pearl);
     if(i%2===0)s.extrusion(-.024,.024,drum-.092,band,-.041,.037,steel,silver);
   }
   // The pivot and the radial door edges are visible through the gap.
@@ -295,15 +305,16 @@ function entrance(k,walls,world,grade,coll){
   const at=(t,d,h)=>point(t,d,grade(point(t,d))+h);
   for(let i=0;i<12;i++){
     const a=-3.78+i*.63,b=a+.63;
-    const paving=(d,D,h,c)=>k.face([at(a,d,h),at(b,d,h),at(b,D,h),at(a,D,h)],c);
-    paving(.261,.653,.061,stone);
-    k.face([at(a,.653,-.209),at(a,.653,.061),at(b,.653,.061),at(b,.653,-.209)],dark);
+    const paving=(d,D,h,c,H=h)=>k.face([at(a,d,h),at(b,d,h),at(b,D,H),at(a,D,H)],c);
+    // Let the sloping threshold and the apron meet at shared edges.
+    paving(.261,.64,.051,stone,.027);
     for(let j=0;j<4;j++){
       const d=.64+j*.712;
       const tint=j===0?ink:(i+j)%2?0x999890:0xa8a69d;
-      paving(d,d+.712,.027,tint);
+      paving(d,j===3?3.26:d+.712,.027,tint);
     }
-    k.face([at(a,3.488,-.16),at(a,3.488,.027),at(b,3.488,.027),at(b,3.488,-.16)],steel);
+    paving(3.26,3.488,.027,steel,.01);
+    k.face([at(a,3.488,-.16),at(a,3.488,.01),at(b,3.488,.01),at(b,3.488,-.16)],steel);
     k.detail(()=>{
       for(let j=0;j<6;j++){
         const d=.695+j*.11;
@@ -312,8 +323,12 @@ function entrance(k,walls,world,grade,coll){
     });
   }
   for(const s of [-1,1]){
-    const t=s*3.78,a=s<0?.64:3.488,b=s<0?3.488:.64;
-    k.face([at(t,a,-.116),at(t,a,.027),at(t,b,.027),at(t,b,-.116)],steel);
+    const t=s*3.78,edge=[[.261,.051],[.64,.027],[3.26,.027],[3.488,.01]];
+    if(s>0)edge.reverse();
+    for(let i=1;i<edge.length;i++){
+      const [a,h]=edge[i-1],[b,H]=edge[i];
+      k.face([at(t,a,-.116),at(t,a,h),at(t,b,H),at(t,b,-.116)],steel);
+    }
   }
 
   // Metal-clad projecting canopy with a recessed illuminated soffit.
