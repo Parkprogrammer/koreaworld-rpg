@@ -16,7 +16,7 @@ export function make(L) {
     [[0.51, 0.48, 0.4], [0.2, 0.31, 0.17], [0.45, 0.45, 0.2]], [[0.48, 0.47, 0.44], [0.31, 0.13, 0.095], [0.24, 0.24, 0.245]],
     [[0.52, 0.47, 0.38], [0.3, 0.16, 0.1], [0.5, 0.36, 0.22]], [[0.5, 0.5, 0.48], [0.13, 0.32, 0.3], [0.5, 0.41, 0.17]],
   ];
-  const BASE = [[0.13, 0.125, 0.115], [0.16, 0.135, 0.11]], PANE = [0.07, 0.11, 0.17], ALU = [0.6, 0.61, 0.61], DARK = [0.05, 0.055, 0.06], ROOM = [0.1, 0.105, 0.1], STONE = [0.34, 0.335, 0.32], FACE = [0.78, 0.78, 0.75];
+  const BASE = [[0.13, 0.125, 0.115], [0.16, 0.135, 0.11]], PANE = [0.07, 0.11, 0.17], ALU = [0.6, 0.61, 0.61], DARK = [0.05, 0.055, 0.06], STONE = [0.34, 0.335, 0.32], FACE = [0.78, 0.78, 0.75];
   // 보이는 거리(m): 띠와 기둥과 현관 몸통, 현관 세부와 시계, 문살
   const FAR = 320, MID = 130, NEAR = 60, MODULE = 9.9;
   function* placeSeoulSteps({ coll: own, bAt, H, rd, tx, tz }, playgrounds) {
@@ -90,7 +90,7 @@ export function make(L) {
             add(e * 0.74, 0.5, 0.58, lid + 0.35, 0.07, head - lid - 0.35, ALU, MID);
           }
           add(0, -0.1, 0.8, head, 4.46, up - head, plain, FAR);
-          add(0, -0.1, 0.5, ground - 0.5, 4.46, head - ground + 0.5, PANE, FAR);
+          add(0, -0.1127, 0.5, ground - 0.5, 4.46, head - ground + 0.5, PANE, FAR); // depth 61.27 cm: glass (box-surface.js)
           add(0, 0, 3.28, lid - 0.06, 7.3, 0.44, plain, FAR);
           add(0, 0, 3.34, lid + 0.38, 7.42, 0.1, DARK, MID);
           let low = lid + 0.48;
@@ -98,13 +98,8 @@ export function make(L) {
             const y0 = Mmax(low, yb(r) - 0.1 * fh), y1 = Mmin(head, yb(r) + 0.42 * fh);
             if (y1 - y0 > 0.25) { add(0, 0.4, 0.66, y0, 4.46, y1 - y0, r % 2 ? second : plain, FAR); low = y1; }
           }
-          // 유리문 네 짝과 고정창, 디딤판
-          add(0, 0.4, 0.6, gd, 4.46, lid - 0.06 - gd, DARK, MID);
-          for (const o of [-1.62, -0.55, 0.55, 1.62]) {
-            add(o, 0.5, 0.63, gd + 0.1, 0.94, 2.02, ROOM, MID);
-            if (lid - gd > 2.75) add(o, 0.5, 0.63, gd + 2.22, 0.94, lid - gd - 2.38, ROOM, MID);
-            add(o + (Mabs(o) < 1 ? -1 : 1) * Math.sign(o) * 0.36, 0.6, 0.7, gd + 0.8, 0.04, 0.7, ALU, NEAR);
-          }
+          // 유리문과 고정창, 디딤판
+          add(0, 0.56, 0.6213, gd, 4.46, lid - 0.06 - gd, ALU, MID); // depth 61.3 mm: glazed doors with side lights
           add(0, 0.5, 3.4, gd - 0.75, 6.6, 0.75, STONE, MID);
           add(0, 0.5, 3.75, gd - 0.9, 7.2, 0.74, STONE, MID);
           // 둥근 시계: 폭이 좁은 상자 여섯 개를 30도씩 돌리면 십이각형
@@ -126,7 +121,7 @@ export function make(L) {
     const now = () => { const h = clockHour(); return h === null ? 10 * 60 + 10 : Mfloor(h * 60) % 1440; };
     const compose = it => {
       const roll = it.hand === 1 ? -minute / 360 * PI : it.hand ? -minute / 30 * PI : it.roll || 0, c = it.hand ? it.s[1] * 0.42 : 0;
-      Q.setFromAxisAngle(UP, it.yaw).multiply(Q2.setFromAxisAngle(AX, roll));
+      Q.setFromAxisAngle(UP, it.yaw).multiply(Q2.setFromAxisAngle(AX, roll + PI)); // half round: smooth paint (box-surface.js)
       V.set(it.x - it.nz * Msin(roll) * c, it.y + Mcos(roll) * c, it.z + it.nx * Msin(roll) * c);
       return M4.compose(V, Q, S.set(...it.s)).toArray();
     };

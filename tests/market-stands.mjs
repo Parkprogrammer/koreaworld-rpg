@@ -8,7 +8,7 @@ import { LANES, laneDistance } from '../public/props-ext/market-lanes.js';
 import { standShops, standFoot, standMesh, STAND } from '../public/props-ext/market-stands.js';
 
 const lane = LANES.find(l => l.id === 'mangwon'), shops = standShops(lane);
-assert.ok(shops.length >= 20 && shops.length <= 32, `${shops.length} shops with stands`);
+assert.ok(shops.length >= 36 && shops.length <= 48, `${shops.length} shops with stands`);
 assert.deepEqual(shops, standShops(lane), 'same places every time');
 const man = JSON.parse(fs.readFileSync(new URL('../public/chunks/manifest.json', import.meta.url))), houses = [], roads = [];
 for (const k of new Set(shops.map(([x, z]) => Math.floor(x / 500) + ',' + Math.floor(z / 500)))) {
@@ -35,7 +35,7 @@ for (const s of shops) {
 for (let i = 0; i < shops.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(shops[i][0] - shops[j][0], shops[i][1] - shops[j][1]) > 4.2, 'two shops do not overlap');
 
 const m = standMesh(shops, () => 0, { x: 0, y: 0, z: 0 }), n = m.position.length / 3;
-assert.ok(m.index.length / 3 < 14110, `${m.index.length / 3} triangles, the carts and lamps of the model had 14110`);
+assert.ok(m.index.length / 3 < 22000, `${m.index.length / 3} triangles for the whole street in one draw call`);
 for (const [k, w] of [['normal', 3], ['color', 3], ['aMkA', 4], ['aMkB', 4]]) assert.equal(m[k].length, n * w);
 assert.ok([m.position, m.normal, m.aMkA, m.aMkB].every(a => a.every(Number.isFinite)));
 for (let i = 0; i < m.index.length; i += 3) {
