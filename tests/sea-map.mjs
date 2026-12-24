@@ -31,6 +31,9 @@ assert.ok(jagalchi.surge < .08, `the harbour at Jagalchi is calm (${jagalchi.sur
 assert.ok(!nakdong || nakdong.sea < .01, 'the Nakdong river is no sea');
 // In Seoul the Han stays a river, also where the wide map reaches the sea.
 for (const p of [[37.533, 126.925], [37.518, 127.0]]) { const c = coast(...p); assert.ok(!c || c.sea < .01, 'the Han is no sea'); }
+// One clump of trees on a long sand beach must not draw a dark wedge of deep water out to sea: 200 m off, the bed is that of sand.
+const clump = run(seaMap(0, 0, (x, z) => z > 0 ? 3 : Math.abs(x) < 70 ? 5 : 9, (x, z) => z > 0 ? 1 : -1)), off = i => clump.data[((256 + 20) * N + i) * 4 + 2] / 255;
+for (let i = 200; i < 312; i++) assert.ok(off(i) > .7 && Math.abs(off(i) - off(i + 1)) < .04, `the bed changes gently along the coast (${off(i).toFixed(2)})`);
 // Turquoise shallows need a slow fade of green, the West Sea is brown green and clouds within a metre or two.
 const jeju = seaTone(33.39, 126.24), west = seaTone(37.447, 126.373), east = seaTone(37.8, 128.9);
 assert.ok(jeju.fade[1] < east.fade[1] && east.fade[1] < west.fade[1] / 3); assert.ok(west.deep[1] > west.deep[2] && east.deep[2] > east.deep[1] * 1.5);
