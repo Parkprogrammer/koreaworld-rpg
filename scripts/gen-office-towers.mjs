@@ -4,6 +4,8 @@ import { gzipSync } from 'node:zlib';
 import { heightAt } from './bake-props.mjs';
 import { installSlab, pruneSigns } from './lib/slab-site.mjs';
 import { ROOF, skSeorin } from './lib/sk-seorin.mjs';
+import { TOWERS, castleGold } from './lib/castle-gold.mjs';
+import { LOW, TOP, sigmaTower } from './lib/sigma-tower.mjs';
 import { PARTS, levelOf, lsYongsan } from './lib/ls-yongsan.mjs';
 
 const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.length,gzip:gzipSync(buffer).length});
@@ -37,4 +39,31 @@ const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.l
   report(site.name,asset);
   installSlab(site,asset,coll,[[0,-6,0,51.4,ROOF+7,33.4,0,0x64686a],[0,ROOF-6,0,43,site.h-ROOF+6,22,0,0x55524d]],[2,2]);
 }
-for(const tile of ['-2_8','0_-1'])pruneSigns(tile);
+{
+  const x=10818.11,z=5786.85,dem=heightAt(x,z),lot=q=>q.map(([a,b])=>[+(a+x).toFixed(1),+(b+z).toFixed(1)]);
+  const site={
+    id:'lotte-castle-gold',name:'롯데캐슬골드',english:'Lotte Castle Gold',gu:'송파구',x,z,dem,h:148.4,r:92,
+    yard:[[-66,8],[-56,30],[-38,46],[-14,58],[14,61],[44,55],[60,48],[60,24],[44,30],[31,34],[19,34],[5,30],[-6,25],[-17,19],[-28,17.5],[-44,6]],
+    tile:'21_11',pins:[{x,z,h:148,name:'롯데캐슬골드',english:'Lotte Castle Gold'}],
+    parcels:[{index:15,was:148.4,h:7,tint:[176,150,96],at:[10818.12,5786.85],key:'a6809dfb53811fdf19fda8d8c21a88fe3c09ec714414565b01e8138e44e5cb19',pts:lot([[-18,-36],[20,-22],[20,14],[-8,16],[-36,0]])}],
+  };
+  const {asset,coll}=await castleGold(site);
+  report(site.name,asset);
+  // Two squares across each other and the core for either tower, then the shops.
+  const far=([cx,cz])=>[[cx,-6,cz,43.8,122,43.8,.384,0x8a6c38],[cx,-6,cz,43.8,142,43.8,1.169,0x8f713c],[cx,130,cz,22,site.h-130,22,.384,0x6e5a36]];
+  installSlab(site,asset,coll,[...TOWERS.flatMap(far),[-4,-6,-4,68,39.5,46,-.34,0x8e8a7c]],[2,2,0,2,2,0,0]);
+}
+{
+  const x=10991.67,z=5753.83,dem=heightAt(x,z),at=(a,d)=>[+(29.9-.922*a-.389*d).toFixed(2),+(8.1+.389*a-.922*d).toFixed(2)];
+  const site={
+    id:'jamsil-sigma-tower',name:'잠실시그마타워',english:'Jamsil Sigma Tower',gu:'송파구',x,z,dem,h:116.2,r:42,at,
+    tile:'21_11',pins:[{x,z,h:116,name:'잠실시그마타워',english:'Jamsil Sigma Tower'}],
+    parcels:[{index:19,was:116.2,h:8,tint:[134,130,123],at:[10991.67,5753.83],key:'bf1b2838b5a9fff8ae5f28027708d38336c73c798e71bf9a6516713e09f8effa',pts:[[8,4],[48,4],[48,11],[8,11]].map(([a,d])=>at(a,d)).map(([a,b])=>[+(a+x).toFixed(1),+(b+z).toFixed(1)])}],
+  };
+  const {asset,coll}=await sigmaTower(site);
+  report(site.name,asset);
+  // The slab along the street, the bays behind it at both ends, the lower house.
+  const far=(a,d,w,D,h,turn,color)=>{const [cx,cz]=at(a,d);return [cx,-6,cz,w,h+6,D,.399+turn,color];};
+  installSlab(site,asset,coll,[far(26,8.3,52,12.6,site.h,0,0x7f8483),far(47,21,19,16,TOP,.76,0xa08a80),far(4,20,16,13,TOP,0,0xa08a80),far(28,5,57,14,LOW,0,0x85817a)],[2,2,2,0]);
+}
+for(const tile of ['-2_8','0_-1','21_11'])pruneSigns(tile);

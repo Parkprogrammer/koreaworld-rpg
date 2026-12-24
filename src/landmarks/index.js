@@ -26,7 +26,7 @@ const BUCKETS = ['stone', 'glass', 'metal', 'heritage', 'accent', 'glow', 'dark'
 // The deployment metadata omits coordinates for over a thousand rows.
 const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
 // Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
-const COVERS = /^(lotte-castle-gold|jamsil-sigma-tower|ara-tower|pagoda-tower)$/;
+const COVERS = /^(ara-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
 
 // The landmark manager and nearby street layers need the same packed
@@ -913,15 +913,17 @@ export const getGltfLoader = modelTask(() => Promise.all([import('../gltf-lazy.j
   },
 }))));
 function disposeGlb(obj) {
-  const res = new Set();
-  obj.traverse(o => {
+  const res = new Set(), all = [];
+  // Letting go of a shape can take others out of the model (their owners listen), which would break a walk through its children.
+  obj.traverse(o => { all.push(o); });
+  for (const o of all) {
     o.geometry?.dispose?.();
     for (const m of o.material ? [].concat(o.material) : []) {
       if (!m || res.has(m)) continue;
       res.add(m);
       for (const v of Object.values(m)) if (v?.isTexture) res.add(v);
     }
-  });
+  }
   for (const r of res) r.dispose();
 }
 
@@ -1768,6 +1770,7 @@ export function* landmarkSteps({
       //   개관 지형(macroHeightAt)에 먼저 앉히고 타일이 오면 표본 서명이 바뀌어 다시 앉힘
       if (e.fit && heightAt && isNear && (fitTick + i) % 30 === 0 && e.fit.conform(e, heightAt, e.nearGroup.position.y, e.footprints, e.y)) e.fitRuns++;
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
+      if (e.groves?.reseat && isNear && (fitTick + i) % 30 === 0) e.groves = e.groves.reseat() || e.groves;
       if (e.detailParts && isNear) {
         // `everyDevice`: small parts of the building itself, which phones show close up too.
         for (const { geometry, userData: u } of e.detailParts)

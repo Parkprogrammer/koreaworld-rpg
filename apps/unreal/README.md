@@ -28,6 +28,10 @@ python3 BuildTools/prepare.py play --profile mini
 
 4. `verify`는 입력 파일과 시간 순서, 좌표, 해시를 검사한다. `c++`가 있으면 실제 메시 판독기와 거리별 선택 규칙을 별도로 컴파일한다. `all`은 에디터 모듈 빌드, `KoopBake` 임포트, 에디터 게임 모드 시작과 화면 전환 검사를 순서대로 수행한다. 단계별 명령은 `build`, `bake`, `smoke`다. 첫 실행에서는 셰이더 컴파일과 캐시 생성에 시간이 걸린다. 첫 화면이 자동으로 닫히고 `Saved/Koop-smoke.log`에 `KOOP_VIEW_OK`가 남으면 `play`로 연다.
 
+### 윈도우에서 한 번에 시작하기
+
+[`Windows/start-unreal.cmd`](Windows/start-unreal.cmd)를 [`start-unreal.ps1`](Windows/start-unreal.ps1)과 같은 폴더에 두고 두 번 누른다. 빠진 도구를 보여 주고, 동의하면 설치한 뒤 새 폴더에 게임을 받아 빌드하고 연다. 언리얼 엔진은 Epic Games Launcher에서 직접 설치한다. `-Check`를 붙이면 확인만 한다. 실제 윈도우에서 끝까지 실행한 기록은 아직 없다.
+
 ### 맥 미니와 워크스테이션
 
 - Apple Silicon 맥 미니는 `mini`로 시작한다. 동시 빌드 작업 2개, 1440×900 창, 내부 해상도 비율 75%, 중심 1 km 구역을 먼저 연다. 주변 구역은 C로 켤 수 있다. 이 설정도 빌드와 임포트 과정에서는 전체 소스를 처리한다. 메모리 압박은 활성 상태 보기에서 확인한다.
@@ -68,6 +72,8 @@ python3 BuildTools/prepare.py package
 ## English
 
 This C++ project targets the full game. The [national pack](#korea) includes 17 inspection areas, vehicles, crowds and landmarks. Use the compact Beon scene for regression testing. UE5 is the first high-end target. Validate compilation, materials, the rendered scene and packaging in a locally licensed engine. Steam publication remains a future step.
+
+On Windows double-click [`Windows/start-unreal.cmd`](Windows/start-unreal.cmd), kept beside [`start-unreal.ps1`](Windows/start-unreal.ps1). It lists the missing tools, installs them if you agree, downloads the game into a new folder, builds it and opens it. Install Unreal Engine yourself from the Epic Games Launcher. `-Check` only looks. It has not yet been run to the end on a real Windows PC. The steps below do the same by hand.
 
 1. Install UE 5.6 or later in the 5.x series. Follow Epic's [macOS](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine), [Linux](https://dev.epicgames.com/documentation/en-us/unreal-engine/linux-development-requirements-for-unreal-engine) or [Windows](https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine) instructions for the matching Xcode and Metal tools, Linux toolchain or C++ workload.
 2. In a repository checkout, run `npm ci`, `npm run pc:unreal` and `cd apps/unreal`. The standalone archive includes `Inputs/`. Unzip it and start in the directory containing `KOOPWorld.uproject`.
@@ -186,8 +192,8 @@ npm run pc:art -- crowd/kr-office-f_16
 
 - [독립 조작과 게임 이어하기](../../docs/PC-WORLD.md#motion)를 따른다. `pc:drive`는 웹을 띄우지 않고 같은 보행, 주행, 비행 함수를 호출한다. 에디터와 Development 패키지 중 하나를 지정한다. 개발 연결은 KWF3를 사용한다. 이전 장면과 프레임을 섞지 말고 원본 코드와 변환 데이터를 함께 갱신한다.
 - See [direct controls and continuation](../../docs/PC-WORLD.md#motion). `pc:drive` runs shared walk, vehicle and suit functions without a web window. Supply either the editor or a Development game. Rebuild both the project and staged data together. The development link requires KWF3 frames.
-- 비행 자세는 웹의 `public/app-ext/flight-feel.js` 하나가 정한다. 몸의 위치와 회전, 두 팔과 두 다리의 각도를 `PSE1`로 보내고 언리얼은 그대로 그린다. 자세를 바꾸면 `npm run test:pc-flight`로 C++ 결과를, `npm run test:pc-motion`으로 웹과의 차이를 확인한다.
-- One file, `public/app-ext/flight-feel.js`, decides the flying pose. `PSE1` carries the body's place and turn and the angles of both arms and legs, and Unreal draws them as they are. After changing the pose check the C++ result with `npm run test:pc-flight` and the difference from the browser with `npm run test:pc-motion`.
+- 비행 자세는 웹의 `public/app-ext/flight-feel.js` 하나가 정한다. 몸의 위치와 회전, 두 팔과 두 다리의 각도를 `PSE1`로 보내고 언리얼은 그대로 그린다. 자세를 바꾸면 `npm run test:pc-flight`로 C++ 결과를, `npm run test:pc-motion`으로 웹과의 차이를 확인한다. 비행 카메라의 지연, 기울기, 속도에 따른 거리와 시야각도 같은 파일을 쓰며 `pc:drive`에서도 웹과 같다. 빠른 비행의 도시 번짐(`public/app-ext/rush-blur.js`)은 아직 없다. 엔진의 모션 블러를 켜기 전에 실제 화면에서 슈트가 함께 번지지 않는지, 연결 프레임과 화면 주사율이 다를 때 고른지 확인한다.
+- One file, `public/app-ext/flight-feel.js`, decides the flying pose. `PSE1` carries the body's place and turn and the angles of both arms and legs, and Unreal draws them as they are. After changing the pose check the C++ result with `npm run test:pc-flight` and the difference from the browser with `npm run test:pc-motion`. The flight camera's lag, lean, distance and lens at speed come from the same file, so `pc:drive` shows what the browser shows. The blur of the city in fast flight (`public/app-ext/rush-blur.js`) is still missing. Before turning on the engine's motion blur, check on a real screen that the suit stays sharp and that the blur is even when link frames and the display run at different rates.
 - 슈트의 기본 모델과 상세 모델은 어깨와 손목, 엉덩이, 추진기 등 움직이는 노드 이름과 회전 중심을 공유한다. 상세형은 마디, 노즐과 장갑을 보강한다. 장갑과 분사 길이를 바꾼 뒤에는 속도별 좌우 자세와 외곽을 다시 검사한다.
 - Base and detailed suits share animated node names and pivots for shoulders, wrists, hips and thrusters. The detailed model adds joints, nozzles and armour. Recheck bounds and both sides at each tested speed when changing armour or exhaust travel.
 

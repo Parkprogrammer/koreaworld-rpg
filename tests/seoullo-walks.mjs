@@ -113,13 +113,14 @@ for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]
   kept+=filtered.length;
   // Check both sides of the terrain cut. The removed flat paths have
   // extra faces at DEM boundaries, without touching any other vertex.
+  // Footways across paved squares have no mesh of their own (besideRoad).
   triangles+=compare(before.rawMesh,after.rawMesh,original);
   vertices+=(before.rawMesh.pos.length-after.rawMesh.pos.length)/3;
   drawn+=compare(before.road,after.road,original);
   rendered+=(before.road.pos.length-after.road.pos.length)/3;
 }
-assert.equal(triangles,342,'unexpected ground triangle count');
-assert.equal(vertices,364,'review the station approaches vertex count');
-assert.equal(drawn,486,'unexpected terrain-fitted triangle count');
-assert.equal(rendered,470,'unexpected terrain-fitted vertex count');
+assert.equal(triangles,316,'unexpected ground triangle count');
+assert.equal(vertices,334,'review the station approaches vertex count');
+assert.equal(drawn,446,'unexpected terrain-fitted triangle count');
+assert.equal(rendered,428,'unexpected terrain-fitted vertex count');
 console.log('[PASS] Seoullo: 11 flat bridge paths removed, '+kept+' other paths unchanged, '+triangles+' fewer ground triangles, '+closed+' shop fronts closed');
