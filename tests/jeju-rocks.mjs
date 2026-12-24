@@ -45,6 +45,10 @@ const { FALLS, shape } = await import('../public/nature/jeju-falls.js'); for (co
 const { palmy, PALMS } = await import('../public/nature/jeju-places.js'), { along, shape: palm } = await import('../public/nature/jeju-palms.js'), A = along({ w: 14, pts: [[0, 0], [0, 50], [0, 140]] });
 assert.equal(A.length, 20); assert(A.every(p => Math.abs(Math.abs(p[0]) - 8.35) < 1e-6)); assert(palmy(...PALMS[0]) && !palmy(IL.x, IL.z) && !palmy(0, 0)); assert(palm().I.length / 3 * 80 <= 20000);
 
+// fields: the same wall is found from any side, pieces stay short, groves mostly in the south
+const F = await import('../public/nature/jeju-fields.js'), key = l => l.map(v => v.toFixed(2)).join(), near1 = new Set([...F.lines(100, 100, 200)].map(key)), near2 = [...F.lines(160, 60, 60)].map(key);
+assert(near2.every(k => near1.has(k))); assert([...F.lines(0, 0, 300)].every(l => Math.hypot(l[2] - l[0], l[3] - l[1]) < 110)); assert(F.ripe(357) === 1 && F.ripe(150) === 0);
+
 // stairs, deck, gate and terrace: walkable, small
 const env = { H: (x, z) => ilchul(x, z, 5), free: () => true, cover: () => 0 };
 assert.equal(sites.sites(null, IL.x, 0, 1e5).length, 0); const S = sites.sites(null, IL.x, IL.z, 1e5);
