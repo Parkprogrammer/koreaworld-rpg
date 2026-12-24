@@ -96,7 +96,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
       if (performance.now() - t0 > 4000) return open();
       for (const m of ms) {
         const p = props.get(m).currentProgram;
-        if (p && !p.isReady()) { tid = setTimeout(poll, 10); return; }
+        if (p && !checked.has(p) && !p.isReady()) { tid = setTimeout(poll, 10); return; }
       }
       if (skipOk) for (const m of ms) {
         const p = props.get(m).currentProgram;

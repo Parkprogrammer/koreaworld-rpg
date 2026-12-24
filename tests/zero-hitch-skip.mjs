@@ -95,7 +95,7 @@ await test('landmark warmup polls both shadow programs after yielding', async ()
 await test('a landmark and its first draw share preparation after submission', async () => {
   let busy = true, polls = 0, reads = 0;
   const gl = { UNSIGNALED: 1, fenceSync: () => ({}), getSyncParameter: () => Number(busy), deleteSync() {} };
-  const { renderer, zh } = rig({ gl });
+  const { renderer, scene, zh } = rig({ gl });
   renderer.isWebGLRenderer = true;
   zh.renderFrame();
   const p = { program: {}, isReady() { polls++; return true; }, getUniforms() { reads++; } };
@@ -118,6 +118,12 @@ await test('a landmark and its first draw share preparation after submission', a
   await waiting;
   assert.equal(polls, 1);
   assert.equal(alternatePolls, 0, 'the inactive variant compiles without blocking the landmark');
+  const mesh = new THREE.Mesh(), state = {};
+  renderer.properties.get = () => state;
+  renderer.compile = () => { state.currentProgram = p; return [mesh.material]; };
+  scene.add(mesh);
+  assert.equal(mesh.visible, true);
+  assert.equal(polls, 1, 'adding a prepared landmark does not query readiness again');
   assert.equal(zh.info.skips, 0);
   zh.dispose();
 });
