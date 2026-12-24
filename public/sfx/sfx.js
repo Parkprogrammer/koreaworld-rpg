@@ -255,7 +255,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     lastSwim = swim; lastStroke = ph; lastVy = st.vy || 0;
 
     // 타고 내리기: 문 닫는 소리, 내연기관은 이어서 시동. 전기차는 문 소리만, 스쿠터는 시동만
-    if (mode === 'drive' && lastMode !== 'drive') for (const n of ['crash_small', 'crash_big', 'glass_side', 'glass_screen']) sample(n); // 첫 충돌에 늦지 않게 미리 받는다
+    if (mode === 'drive' && lastMode !== 'drive') for (const n of ['crash_small', 'crash_big', 'glass_side', 'glass_screen', 'scrape']) sample(n); // 첫 충돌에 늦지 않게 미리 받는다
     if (mode !== lastMode && lastMode) {
       const spec = fleet?.currentSpec, kind = engineKind(spec), door = now - lastDoor > 1500; // 탈취 동작이 방금 문 소리를 냈으면 또 내지 않음
       if (mode === 'drive' && kind !== 'air') {

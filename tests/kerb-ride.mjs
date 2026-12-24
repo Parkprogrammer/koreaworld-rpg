@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
-import { createKerbRide, wheelOn, kerbLoss, kerbHit, clearance } from '../public/app-ext/kerb-ride.js';
+import { createKerbRide, wheelOn, kerbLoss, kerbHit, clearance, burst, flatRide, burstSpeed } from '../public/app-ext/kerb-ride.js';
 
 // 바퀴는 모서리에 먼저 닿는다. 벽 같은 단은 타지 않는다
 const step = h => (x, z) => (z < -10 ? h : 0);
@@ -14,25 +14,26 @@ assert.ok(kerbLoss(10, .065) < 10 && kerbLoss(10, .065) > 9 && kerbLoss(-10, .06
   k.step([9, 9, 9, 9], .2, 0, 1.3, -1.3, .75, 1 / 60); assert.equal(k.out.lift + k.out.up, 0);
 }
 
+let seed = 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647; // 잔 흔들림을 늘 같게
 globalThis.document = { getElementById: () => null, createElement: () => ({ getContext: () => new Proxy({}, { get: (o, k) => o[k] || (() => {}) }) }) };
 globalThis.fetch = async url => new Response(fs.readFileSync('public/' + url.replace('fleet-core', 'fleet-pack')));
 const { createFleetManager, setFleetSpecs, loadFleetPack } = await import('../src/fleet/index.js');
 setFleetSpecs(JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs);
 await loadFleetPack('models/fleet-pack.fmb');
-const thumps = []; globalThis.__koopSfx = { thump: k => thumps.push(k) };
+const thumps = [], cues = []; globalThis.__koopSfx = { thump: k => thumps.push(k), cue: n => cues.push(n) };
 
-function cross(id, speed, { hz = 60, ground = step(.13), yaw = 0, hump = null, hold = true } = {}) {
+function cross(id, speed, { hz = 60, ground = step(.13), yaw = 0, act = null, hump = null, hold = true } = {}) {
   const scene = new T.Scene(); if (hump) scene.userData.speedHumpRows = (a, b) => (a === 0 && b === -1 ? [hump] : []);
   const car = { pos: new T.Vector3(0, ground(0, 0), 0), yaw, fuel: 40 }, st = { mode: 'drive', pos: new T.Vector3(), car };
   const fleet = createFleetManager({ scene, st, coll: { push: () => null }, heightAt: ground, clampWorld: () => {} }); fleet.selectVehicle(id, true); thumps.length = 0;
   const o = { y: [], jump: 0, up: 0, down: 0, roll: 0, belly: 0, lost: 0, z: [] }; let last;
   for (let i = 0; i < 12 * hz && car.pos.z > -24; i++) {
     if (i === hz / 2) thumps.length = 0;
-    if (hold || i === 0) car.speed = speed; const v0 = car.speed; fleet.update(1 / hz, new Set(), new T.Vector3());
+    if (hold || i === 0) car.speed = speed; const v0 = car.speed; act?.(car, i); fleet.update(1 / hz, new Set(), new T.Vector3());
     const body = car.pos.y + (car.heave || 0); if (i > hz / 2) { o.jump = Math.max(o.jump, Math.abs(body - last)); o.up = Math.max(o.up, car.pitch); o.down = Math.min(o.down, car.pitch); o.roll = Math.max(o.roll, Math.abs(car.roll)); o.y.push(body); o.z.push(car.pos.z); o.lost += Math.max(0, v0 - car.speed); }
     last = body; o.belly = Math.max(o.belly, car.belly || 0); for (const n of [body, car.pitch, car.roll, car.speed]) assert.ok(Number.isFinite(n));
   }
-  o.thump = Math.max(0, ...thumps); o.count = thumps.length; o.end = o.y.at(-1); o.rise = o.end - o.y[0]; fleet.dispose(); return o;
+  o.flat = car.flat; o.hp = car.hp; o.x = car.pos.x; o.pitch = car.pitch; o.tilt = car.roll; o.thump = Math.max(0, ...thumps); o.count = thumps.length; o.end = o.y.at(-1); o.rise = o.end - o.y[0]; fleet.dispose(); return o;
 }
 const show = o => JSON.stringify({ rise: o.rise, jump: o.jump, up: o.up, down: o.down, roll: o.roll, thump: o.thump, count: o.count, belly: o.belly });
 const slow = cross('sedan_c', 3), mid = cross('sedan_c', 8), fast = cross('sedan_c', 15);
@@ -52,4 +53,20 @@ const hill = cross('sedan_c', 12, { ground: (x, z) => -z * .15 }); assert.ok(hil
 // 바닥 긁힘: 두 바퀴 사이에 바닥보다 높은 둔덕이 들어오면 낮은 차는 닿고, 높은 차는 닿지 않는다. 과속방지턱(10 cm)에는 닿지 않는다
 const ridge = (x, z) => (Math.abs(z + 12) < .3 ? .16 : 0), low = cross('sedan_c', 4, { ground: ridge }), tall = cross('truck_1t', 4, { ground: ridge }), hump = cross('sedan_c', 6, { ground: () => 0, hump: [0, 0, -12, Math.PI, 5, 0, 0] });
 console.log('belly', low.belly, tall.belly, hump.belly); assert.ok(low.belly > .01 && low.belly < .1 && tall.belly === 0 && hump.belly === 0 && clearance({ kind: 'car', height: 1.2 }) < clearance({ kind: 'car', height: 1.45 }));
+// 타이어: 45 km/h 아래에서는 멀쩡하고, 빠르면 앞바퀴가 터진다. 낮춘 연석과 트럭은 버틴다. 화면 속도가 달라도 같다
+const car = { kind: 'car', height: 1.45 };
+{ const f = [0, 0, 0, 0]; assert.ok(!burst(f, [.13, 0, 0, 0], 11, car) && !burst(f, [.05, .05, 0, 0], 30, car) && burst(f, [.13, 0, 0, 0], 14, car) && !burst(f, [.13, 0, 0, 0], 14, car)); assert.deepEqual(f, [1, 0, 0, 0]);
+  const r = flatRide(f, 1.3, -1.3, .75); assert.ok(r.pull > 0 && r.tip < 0 && r.lean > 0 && r.drop < 0 && r.mu < 1 && r.roll > 0); assert.equal(flatRide([0, 0, 0, 0], 1.3, -1.3, .75).n, 0); assert.ok(burstSpeed({ kind: 'bus', height: 3.2 }) > burstSpeed(car)); }
+const no = o => !o.flat || !o.flat.some(Boolean);
+assert.ok(no(mid) && no(cross('sedan_c', 11)) && no(cross('truck_1t', 14)) && no(cross('sedan_c', 20, { ground: step(.05) })));
+for (const hz of [30, 60, 120]) { cues.length = 0; const o = cross('sedan_c', 16, { hz }); assert.ok(o.flat[0] && o.flat[1] && o.hp < 100 && cues.includes('scrape'), hz + ' ' + JSON.stringify(o.flat)); }
+const road = { ground: () => 0 }, lame = cross('sedan_c', 10, { ...road, act: (c, i) => { if (!i) { c.hp = 90; c.flat = [1, 0, 0, 0]; } } }), well = cross('sedan_c', 10, road), fixed = cross('sedan_c', 10, { ...road, act: (c, i) => { if (!i) { c.hp = 90; c.flat = [1, 0, 0, 0]; } if (i === 60) c.hp = 100; } });
+console.log('flat', lame.x, lame.pitch, lame.tilt); assert.ok(lame.x < -.3 && Math.abs(well.x) < .01 && lame.pitch < well.pitch - .003 && lame.tilt > .006, 'pulls and leans to the flat side'); assert.ok(fixed.flat === null && Math.abs(fixed.tilt) < .003, 'mended at the garage');
+{ // 터진 바퀴는 축이 내려앉고 밑이 땅에 눌린다. 어느 바퀴도 땅 밑으로 들어가지 않는다
+  const scene = new T.Scene(), c = { pos: new T.Vector3(), yaw: 0, fuel: 40, hp: 90, flat: [1, 0, 0, 0] }, fleet = createFleetManager({ scene, st: { mode: 'drive', pos: new T.Vector3(), car: c }, coll: { push: () => null }, heightAt: () => 0, clampWorld: () => {} });
+  fleet.selectVehicle('sedan_c', true); c.hp = 90; c.flat = [1, 0, 0, 0]; for (let i = 0; i < 240; i++) fleet.update(1 / 60, new Set(), new T.Vector3());
+  const m = fleet.root.getObjectByName('body'), p = m.geometry.attributes.position, q = new T.Vector3(), low = {}, n = {}; fleet.root.updateMatrixWorld(true);
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < .16) { q.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const k = (q.z < 0 ? 'f' : 'b') + (q.x < 0 ? 'l' : 'r'); low[k] = Math.min(low[k] ?? 9, q.y); if (q.y < .105) n[k] = (n[k] || 0) + 1; }
+  console.log('wheels', JSON.stringify(low), JSON.stringify(n)); for (const y of Object.values(low)) assert.ok(Math.abs(y - .09) < .012, 'on the road ' + y); assert.ok(n.fl > n.fr * 1.5, 'a flat patch'); fleet.dispose();
+}
 console.log('kerb-ride: PASS');
