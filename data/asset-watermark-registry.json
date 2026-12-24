@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3061,
-  "layer2Assets": 2956,
+  "totalAssets": 3066,
+  "layer2Assets": 2961,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -32285,23 +32285,23 @@
     {
       "path": "models/heroes/sejong-presidential-archives.glb",
       "watermarkId": "models/heroes/sejong-presidential-archives.glb",
-      "sha256": "34a463f2f8bda04a0cf8700f16036b81e6da422962fe9f99e951eb972d4784c1",
-      "bytes": 158064,
+      "sha256": "d859964aa50bcf09f35325930f5a41d82013dc90cd7de82384f8414ab056a662",
+      "bytes": 127468,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 386,
-      "matchedBits": 375,
-      "matchRate": 0.971503,
-      "zScore": 18.5271,
-      "tris": 3182,
+      "geomBits": 414,
+      "matchedBits": 386,
+      "matchRate": 0.932367,
+      "zScore": 17.5947,
+      "tris": 2653,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.005,
+            0.005,
+            0.005
           ],
           "t": [
             0,
@@ -76040,6 +76040,93 @@
             0.61285400390625,
             13.129999160766602,
             -0.5492782592773438
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/civic-cheongju-central-post.glb",
+      "watermarkId": "models/heroes/civic-cheongju-central-post.glb",
+      "sha256": "1e1b1339e4a63a1b3781485f174d6bd582d5c94a5a490505b1196b95f873bf58",
+      "bytes": 162920,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 445,
+      "matchedBits": 402,
+      "matchRate": 0.903371,
+      "zScore": 17.0182,
+      "tris": 3356,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/lib-cheongju-municipal.glb",
+      "watermarkId": "models/heroes/lib-cheongju-municipal.glb",
+      "sha256": "b22b33d88711e1fedae7e40f445949223d0c899b6758efeafe017cc30c25581d",
+      "bytes": 155132,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 436,
+      "matchedBits": 414,
+      "matchRate": 0.949541,
+      "zScore": 18.7734,
+      "tris": 3309,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/npark-gyeryongsan-donghaksa.glb",
+      "watermarkId": "models/heroes/npark-gyeryongsan-donghaksa.glb",
+      "sha256": "ef3d5c88f9ca07c5fa4858d71462d1e749c16bc9cd408de92f182970e6834294",
+      "bytes": 106512,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1964,
+      "matchedBits": 1945,
+      "matchRate": 0.990326,
+      "zScore": 43.4596,
+      "tris": 2218,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
