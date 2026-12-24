@@ -111089,30 +111089,31 @@
       "id": "bundang-1784",
       "name": "네이버 1784",
       "gu": "경기 성남시",
-      "lat": 37.358881,
-      "lon": 127.105221,
-      "h": 139.4,
-      "exclusionRadius": 72,
-      "exclusionOutline": [
+      "lat": 37.3588813,
+      "lon": 127.1052205,
+      "h": 135,
+      "exclusionRadius": 70,
+      "exclusionPoly": [
         [
-          -59,
-          -40
+          37.3592328,
+          127.1045745
         ],
         [
-          53,
-          -40
+          37.3592328,
+          127.1057984
         ],
         [
-          53,
-          40
+          37.3585297,
+          127.1057984
         ],
         [
-          -59,
-          40
+          37.3585297,
+          127.1045745
         ]
       ],
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "excludeYards": true
     },
     {
       "id": "goyang-aquaplanet",
@@ -116982,6 +116983,66 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo-krafton-tower",
+      "name": "크래프톤타워",
+      "gu": "경기 성남시",
+      "lat": 37.3942312,
+      "lon": 127.1121886,
+      "h": 67,
+      "exclusionRadius": 57,
+      "exclusionPoly": [
+        [
+          37.3938813,
+          127.1126571
+        ],
+        [
+          37.3940425,
+          127.1116629
+        ],
+        [
+          37.3945019,
+          127.1117749
+        ],
+        [
+          37.394499,
+          127.1126596
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-alphadom-tower",
+      "name": "알파돔타워",
+      "gu": "경기 성남시",
+      "lat": 37.3942101,
+      "lon": 127.1103151,
+      "h": 68,
+      "exclusionRadius": 56,
+      "exclusionPoly": [
+        [
+          37.3938365,
+          127.1099045
+        ],
+        [
+          37.3944873,
+          127.109902
+        ],
+        [
+          37.3944902,
+          127.1106796
+        ],
+        [
+          37.3940264,
+          127.1107743
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -119410,7 +119471,8 @@
     "baejae-hall": 44.07305,
     "buk-seoul-museum": 24.6,
     "sewoon-plaza": 28.4525,
-    "nam-seoul-museum": 27.7725
+    "nam-seoul-museum": 27.7725,
+    "pangyo-alphadom": 41.1
   },
   "jumpSpots": [
     [
