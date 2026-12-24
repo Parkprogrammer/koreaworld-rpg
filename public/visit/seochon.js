@@ -1,4 +1,4 @@
-// Tongin Market in Seochon: the covered lane with its steel arches, food shops with heaped plates on both sides, and the lunch box
+// Tongin Market in Seochon: food shops with heaped plates on both sides, and the lunch box
 // that is paid with old brass coins. At the desk 10,000 won become a string of 20 coins and a black tray; walk along the lane, lay coins
 // down at the shops with the member card, and have dishes put in the tray until the coins are gone; then sit at the tables
 // and eat what you chose with chopsticks. Without coins (the desk closes at 15 or 16) a shop sells one dish for won, eaten standing.
@@ -11,7 +11,8 @@ import { sheet, paint, builder, hand, takeSeat, chopsticks, crowd, solids, block
 const { sin, cos, PI, hypot, min, max, abs, floor } = Math;
 // the middle between the house fronts of the map on both sides (they stand 6 to 7.5 m apart): the line of the street itself touches the southern houses
 const LANE = [[-754.4, -1569.5], [-750.4, -1570.25], [-734.75, -1572.9], [-715, -1575.25], [-703.4, -1576.7], [-690.75, -1578.1], [-677.9, -1580.1], [-668.4, -1581.3], [-651.4, -1584.6], [-632, -1587.9], [-621.25, -1589.9], [-614, -1590.9]];
-const HALF = 2.9, EAVE = 4.3, RISE = 1.6, A0 = 6, A1 = 129, STEP = 4.5;          // arcade: half width, eaves, height of the arch, ends along the lane
+const HALF = 2.9, A0 = 6, A1 = 129, LAMPS = 9;          // half width of the lane, ends of the food shops along it, metres from lamp to lamp
+// The roof over the lane is the one of props-ext/market-arcade-look.js (market-lanes.js, 'tongin'; eaves at 5.2 m, the crown .84 m over them), its tubes light the paving.
 export const SHOPS = [[22, 1, 'japchae'], [33, -1, 'egg'], [57, 1, 'tteok'], [69, -1, 'jeon'], [81, 1, 'chicken'], [93, -1, 'pumpkin'], [105, 1, 'mandu']];
 const DESK = [45, 1], TABLES = [[9.5, 1], [13.0, 1], [16.5, 1]], TOP = .82;
 const SIGNS = [['잡채 나물 반찬', '#2f6b3c', '#fffbe8'], ['달걀말이 김밥', '#f1b81c', '#26201a'], ['원조 기름떡볶이', '#c4251e', '#fff3d0'], ['김치전 모둠전', '#e06a14', '#ffffff'], ['닭강정', '#8b1f22', '#ffe08a'], ['호박전 동그랑땡', '#54702a', '#ffffff'], ['손만두 찐빵', '#23508f', '#ffffff'], ['엽전 도시락 카페', '#5a3a20', '#ffd97a'], ['엽전 1냥 500원', '#fffaf0', '#8b1f22'], ['스무 냥 10,000원', '#fffaf0', '#1c1c1c'], ['평일 11~15 주말 11~16', '#fffaf0', '#1c1c1c'],
@@ -21,7 +22,7 @@ const SLOT = i => [(i % 3 - 1) * .098, i > 2 ? .052 : -.052];
 
 export function create(K) {
   const { THREE, L } = K, G = K.G, lane = route(LANE), U = { t: { value: 0 }, n: { value: 0 }, sheet: { value: .34 } }, tex = sheet(K, SIGNS), mat = paint(K, tex, U), H = hand(K, mat), chop = chopsticks(H), folk = crowd(), talk = voices(L);
-  let dead = false, mesh = null, unblock = null, slow = 0, open = null, near0 = 1e9, busy = false, seat = null, fly = null, plate = null, carrying = '', glowOn = false, lamps = [];
+  let dead = false, mesh = null, unblock = null, slow = 0, open = null, near0 = 1e9, busy = false, seat = null, fly = null, plate = null, carrying = '';
   const at = ([s, side]) => ({ ...lane.at(s), side });
   const shops = SHOPS.map(([s, side, id], i) => ({ ...at([s, side]), i, id, d: R.dish(id), key: {} })), desk = { ...at(DESK), key: {}, rice: {} }, tables = TABLES.map((t, i) => ({ ...at(t), i, key: {} })), me = {};
   // own metres: x along the lane, z from its middle to the shop's side (s.side turns the frame)
@@ -32,24 +33,6 @@ export function create(K) {
   { const b = K.kept.box; if (b && b.day !== day()) { b.food = []; b.day = day(); if (!b.coins) delete K.kept.box; } }
   const pause = () => new Promise(r => setTimeout(r, 6)), CZ = HALF - .95;          // middle of the counters
 
-  function arcade(T) {
-    const arc = k => { const a = PI * k; return [-HALF * cos(a), EAVE + RISE * sin(a)]; }, n = 6, ribs = [];
-    for (let s = A0; s <= A1; s += STEP) ribs.push(s);
-    for (const s of ribs) {
-      const p = lane.at(s), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw);
-      for (let k = 0; k < n; k++) { const [z0, y0] = arc(k / n), [z1, y1] = arc((k + 1) / n), l = hypot(z1 - z0, y1 - y0); T.S.add(new THREE.CylinderGeometry(.045, .045, l + .03, 4, 1, true), 0x4d5a58, 0, (y0 + y1) / 2, (z0 + z1) / 2, { rx: Math.atan2(z1 - z0, y1 - y0) }); }
-      T.S.add(new THREE.CylinderGeometry(.022, .022, HALF * 2, 3, 1, true), 0x4d5a58, 0, EAVE + .12, 0, { rx: PI / 2 });
-    }
-    return { arc, n, ribs };
-  }
-  // purlins, and last of all the clear sheets
-  function roof(T, { arc, n, ribs }) {
-    for (let i = 0; i < ribs.length - 1; i++) {
-      const a = lane.at(ribs[i]), b = lane.at(ribs[i + 1]), dx = b.x - a.x, dz = b.z - a.z, l = hypot(dx, dz), yaw = Math.atan2(-dz, dx), y0 = K.ground(a.x, a.z), y1 = K.ground(b.x, b.z), tilt = Math.atan2(y1 - y0, l); T.at((a.x + b.x) / 2, (y0 + y1) / 2, (a.z + b.z) / 2, yaw);
-      for (const k of [0, 1 / 3, 2 / 3, 1]) { const [z, y] = arc(k); T.S.add(new THREE.CylinderGeometry(.03, .03, l, 3, 1, true), 0x4d5a58, 0, y, z, { rz: PI / 2 + tilt }); }
-      for (let k = 0; k < n; k++) { const [z0, h0] = arc(k / n), [z1, h1] = arc((k + 1) / n), w = hypot(z1 - z0, h1 - h0); T.S.add(new THREE.PlaneGeometry(l + .02, w), 0xc9d6da, 0, (h0 + h1) / 2 + .05, (z0 + z1) / 2, { rx: Math.atan2(z1 - z0, h1 - h0), rz: 0, uv: [5, 0, 5, 0] }); }
-    }
-  }
   function shop(T, s, food) {
     T.at(s.x, s.y, s.z, face(s)); const back = HALF - .06, i = s.i;
     if (!food) {
@@ -75,9 +58,9 @@ export function create(K) {
 
   async function build() {
     for (const s of [...shops, desk, ...tables]) s.y = K.ground(s.x, s.z); if (![...shops, desk, ...tables].every(s => Number.isFinite(s.y))) return false;
-    const T = builder(K), a = arcade(T); await pause(); for (const s of shops) shop(T, s, false); counter(T, false); for (const t of tables) bench(T, t);
+    const T = builder(K); await pause(); for (const s of shops) shop(T, s, false); counter(T, false); for (const t of tables) bench(T, t);
     // boards of the market across the lane, crates of the grocers in between
-    for (const s of [A0, 74, A1 - 1]) { const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw + PI / 2); T.sign(11, 0, 3.75, 0, 2.7, .54); }
+    for (const s of [A0, 74, A1 - 1]) { const p = lane.at(s); T.at(p.x, K.ground(p.x, p.z), p.z, p.yaw + PI / 2); T.sign(11, 0, 3.75, 0, 2.7, .54); for (const x of [-1.2, 1.2]) T.box(0x4d5a58, x, 4.02, 0, .02, 1.8, .02); }
     const stands = [], taken = (q, side, w) => [...SHOPS, [...DESK, ''], ...TABLES].some(([a, b]) => b === side && abs(a - q) < w);
     for (const side of [1, -1]) for (let s = side > 0 ? 6.6 : 8.6, k = 0; s < A1; s += 5, k++) {          // the other shops: board, awning, crates and basins of goods in front
       const c = floor(chance(s, side) * 97), q = at([s, side]); q.y = K.ground(q.x, q.z); T.at(q.x, q.y, q.z, face(q)); if (taken(s, side, 3.3)) continue;
@@ -92,8 +75,8 @@ export function create(K) {
       for (const z of [-1, 1]) { T.box(0x3e4347, 0, 3.72, z * .62, 5.4, .1, 1.45, { rx: z * .5 }); for (let k = 0; k < 9; k++) T.box(0x565c60, -2.5 + k * .625, 3.80, z * .62, .10, .07, 1.45, { rx: z * .5 }); } T.box(0x33383b, 0, 4.13, 0, 5.4, .16, .24);
       for (const s of [-1, 1]) { T.box(0x4d5a58, s * 1.95, 4.0, 0, .12, 2.0, .12).box(0x4d5a58, s * 1.0, 6.35, 0, 2.35, .12, .12, { rz: -s * .56 }); for (let k = 0; k < 3; k++) T.box(0x4d5a58, s * (.5 + k * .5), 4.2, 0, .04, 2.6 - k * .36, .04); } T.box(0x4d5a58, 0, 5.75, 0, 3.9, .08, .08).sign(11, 0, 4.72, 0, 3.4, .86); }
     // hanging lamps with dark shades along the middle
-    for (let s = A0 + STEP * 1.5; s < A1; s += STEP * 2) { const p = lane.at(s), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw); T.bulb(0, 3.35, 0, 1.05, .07).ring(0x23282a, 0, 3.38, 0, .24, .04, .2, 8); lamps.push([p.x, p.z, y + 2.9, '', 0, 0, 0, 1, 2, .9, 1]); }
-    await pause(); roof(T, a); const mark = T.S.triangles * 3; await pause(); for (const s of shops) shop(T, s, true); counter(T, true); if (dead) return true;
+    for (let s = A0 + 6.75; s < A1; s += LAMPS) { const p = lane.at(s), y = K.ground(p.x, p.z); T.at(p.x, y, p.z, p.yaw); T.bulb(0, 3.35, 0, 2.5, .07).ring(0x23282a, 0, 3.38, 0, .24, .04, .2, 8); }
+    await pause(); const mark = T.S.triangles * 3; await pause(); for (const s of shops) shop(T, s, true); counter(T, true); if (dead) return true;
     mesh = K.show(T.finish('visit-tongin', mat, mark));
     const wall = (s, w, z0, z1, h) => block([[-w, z0], [w, z0], [w, z1], [-w, z1]].map(([x, z]) => { const p = W(s, x, 0, z); return [p[0], p[2]]; }), s.y + h);
     unblock = solids([...shops.map(s => wall(s, 1.75, CZ - .33, CZ + .33, 1)), wall(desk, 1.55, CZ - .34, CZ + .34, 1), ...stands.map(q => wall(q, 1.55, HALF - .97, HALF - .15, .7)), ...tables.map(t => wall(t, .95, 1.0, 1.64, .75))]);
@@ -157,7 +140,6 @@ export function create(K) {
     else if (carrying === 'box' && b) { const h = holding(); drawBox(b, h, h[3] + PI); } else if (plate && carrying) { const h = holding(); H.put(DISH, h[0], h[1], h[2], h[3]); if (plate.left > 0) H.put(PORTION[plate.id], h[0], h[1] + .008, h[2], h[3], 0, 0, .8 + plate.left * .22); }
     H.end();
   }
-  function lampsOn(on) { const l = G()?.streetlights; if (!l || on === glowOn) return; glowOn = on; if (on) (l.areaFronts ||= new Map()).set('market-tongin', lamps); else l.areaFronts?.delete('market-tongin'); }
 
   build().catch(e => console.warn('[tongin]', e));
   const why = { day: '엽전 가게는 월요일과 셋째 일요일에 쉬어요', early: '엽전은 11시부터 바꿔 줘요', late: '엽전은 평일 15시, 주말 16시까지 바꿔 줘요' };
@@ -176,6 +158,6 @@ export function create(K) {
       if ((slow -= dt) <= 0) { slow = .5; near0 = min(...[...shops, desk, ...tables].map(s => hypot(s.x - P.x, s.z - P.z))); mesh.visible = near0 < 200; const on = R.stallOpen(K.hour()); if (on !== open) { open = on; mesh.geometry.setDrawRange(0, on ? Infinity : mesh.userData.fixed); } const n = nightOf(); U.n.value = on ? n : n * .35 - .15; lampsOn(on && n > .3); folk.step(on && near0 < 45); const d = desk.who; if (d) d.away = !!R.coinDesk(K.kst(), K.hour()); }
       carry(); if (seat || carrying || fly) draw(dt); else if (H.triangles) { H.begin(0, 0, 0); H.end(); }
     },
-    dispose() { dead = true; seat?.c.end(); if (carrying) G().hands?.carry(null); lampsOn(false); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
+    dispose() { dead = true; seat?.c.end(); if (carrying) G().hands?.carry(null); unblock?.(); folk.clear(); talk.clear(); K.clear(); tex.dispose(); },
   };
 }
