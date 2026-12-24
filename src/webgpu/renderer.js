@@ -4,7 +4,7 @@ import { PMREMGenerator, RenderTarget, WebGPURenderer } from 'three/webgpu';
 import './draw-lists.js';
 import { installVaryings } from './varyings.js';
 import { installMeasure, timed } from './measure.js';
-import { mayStart, watch } from './guard.js';
+import { begin, mayStart, watch } from './guard.js';
 import { paintCells } from './cells.js';
 import { paceBuilds } from './build-pace.js';
 import { keepEnvironment } from './environment.js';
@@ -64,7 +64,7 @@ export class GameRenderer extends WebGPURenderer {
     this.main = this.ownsPace = true; this.picture = null; this.sun = null;
     // Shadows stay on for every tier. Phone code and the low setting turn them off for the old renderer.
     Object.defineProperty(this.shadowMap, 'enabled', { get: () => this.picture?.shadows ?? true, set() {} });
-    ready = mayStart().then(() => this.init()).then(() => {
+    ready = mayStart().then(() => begin(() => this.init().then(() => {
       watch(this);
       this.builds = paceBuilds(this);
       // Phones only, as in the normal game. ?texpack=0 keeps the pictures whole.
@@ -72,7 +72,7 @@ export class GameRenderer extends WebGPURenderer {
       this.picture = createPicture(this);
       if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
-    });
+    })));
   }
   empty = new WeakSet();
   async init() { await super.init(); if (!this.shared) { this.shared = true; installVaryings(this.backend); forgetBuilders(this._nodes); this.release = releaseUploads(this._attributes, this.backend.isWebGPUBackend ? this : null); if (this.backend.isWebGPUBackend) { this.shares = sharePictures(this.backend); this.snug = snugInstances(this); } } return this; }
