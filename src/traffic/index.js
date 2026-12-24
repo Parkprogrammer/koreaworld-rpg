@@ -2821,8 +2821,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // 제동등: 속도는 목표를 초당 12배로 따라가므로 감속도는 12 x 차이다. 1.3 m/s²부터 켜고(UN R13-H가 회생제동에 점등을 요구하는 값)
     // 0.7 아래로 0.25초 이어지면 끈다. 멈추기 직전(1 m/s 미만)에는 천천히 줄어도 켠 채 둔다. 정지선까지 기어가는 동안(목표 2 m/s 미만, 추정)에도 발이 브레이크에 있다. 예전 문턱(0.4 m/s 차이)은 4.8 m/s²라서 보통 제동에는 등이 켜지지 않았다.
     const slow = 12 * (m[1] - sp);
-    ag.bkT = slow > 1.3 ? .25 : ag.bkT > 0 ? slow > (m[1] < 1 ? sp < 2 ? -24 : 0 : .7) ? ag.bkT : ag.bkT - dt : 0;
-    ag.brk = ag.bkT > 0 || m[1] < 0.3;
+    // Below 0: the foot has just left the pedal of a car creeping off (under 1 m/s). Going back to it takes .25 s (estimate), so the lamps do not blink.
+    if (ag.bkT < 0 && m[1] < 1) ag.bkT = Mmin(0, ag.bkT + dt);
+    else {
+      const lit = ag.brk;
+      ag.bkT = slow > 1.3 ? .25 : ag.bkT > 0 ? slow > (m[1] < 1 ? sp < 2 ? -24 : 0 : .7) ? ag.bkT : ag.bkT - dt : 0;
+      ag.brk = ag.bkT > 0 || m[1] < 0.3;
+      if (lit && !ag.brk && m[1] < 1) ag.bkT = -.25;
+    }
     const dv = (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     // 가속은 차종의 발진 가속도(launchAcc, 추정)까지만. 제동은 겹침을 막는 안전 장치라 그대로 둔다.
     // 예전에는 목표 속도를 0.18초 시정수로 따라가 신호가 바뀌면 정지 상태에서 0.5초 만에 시속 47 km가 됐다.
