@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { createZeroHitch, warmObj } from '../src/zero-hitch.js';
+import { createZeroHitch, registerCutaway, warmObj } from '../src/zero-hitch.js';
 
 const realNow = performance.now.bind(performance);
 let skew = 0;
@@ -34,6 +34,37 @@ function rig({ ext = true, gl = null } = {}) {
 
 let n = 0;
 const test = async (name, fn) => { skew = 0; await fn(); n++; console.log('[PASS]', name); };
+
+await test('scene and stepped warmup submit live materials only and release their probe geometry', () => {
+  const { zh, scene, renderer } = rig();
+  const wall = new THREE.MeshStandardMaterial(), pane = new THREE.MeshBasicMaterial({ transparent: true });
+  const calls = [], textures = [], released = new Set();
+  renderer.initTexture = t => textures.push(t);
+  renderer.compile = root => root.traverse(o => {
+    if (!o.isMesh) return;
+    calls.push(o.material);
+    o.geometry.addEventListener('dispose', event => released.add(event.target));
+  });
+  const map = new THREE.Texture();
+  zh.prewarmShaders([wall, pane], [map]);
+  assert.deepEqual(calls, [wall, pane]);
+  assert.deepEqual(textures, [map]);
+  assert.equal(scene.children.length, 0);
+  assert.equal(released.size, 1);
+  const steps = zh.prewarmSteps([wall, pane], [map]);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), wall);
+  assert.equal(steps.next().done, false);
+  assert.equal(calls.at(-1), pane);
+  assert.equal(steps.next().done, false);
+  assert.equal(steps.next().done, true);
+  assert.deepEqual(calls, [wall, pane, wall, pane]);
+  assert.deepEqual(textures, [map, map]);
+  assert.equal(released.size, 2);
+  assert.equal(wall.transparent, false);
+  assert.equal(pane.transparent, true);
+  zh.dispose();
+});
 
 await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
@@ -232,6 +263,17 @@ await test('숨은 물체의 셰이더는 시작 뒤 조금씩, 재질마다 한
   assert.equal(night.visible, false); assert.equal(late.visible, false);
   zh.dispose();
 });
+await test('자주 숨은 물체를 더해도 대기열은 첫 물체 뒤 90 프레임에 비워진다', () => {
+  const { scene, camera, renderer, zh } = rig(), took = [];
+  renderer.compile = o => { if (o.isObject3D) return []; o.traverse(c => took.push(c.name)); return []; };
+  const mk = name => Object.assign(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()), { name, visible: false });
+  for (let i = 0; i < 300; i++) zh.updateLabels([], camera);
+  took.length = 0;
+  const pool = mk('pool'); scene.add(pool); zh.warmHidden(pool);
+  for (let i = 0; i < 200; i++) { if (i % 10 === 5) { const w = mk('wheel'); scene.add(w); zh.warmHidden(w); } zh.updateLabels([], camera); }
+  assert.ok(took.includes('pool'), 'a caller adding every 10 frames (car wheels) no longer holds the street lamp pools back');
+  zh.dispose();
+});
 await test('새 셰이더는 한 프레임에 셋까지만 쓰고, 앞 화면이 아직 그려지는 중이면 다음으로 미룬다', () => {
   const syncs = [], gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, UNSIGNALED: 3, isContextLost: () => false,
     fenceSync() { const s = { v: 3 }; syncs.push(s); return s; }, getSyncParameter: s => s.v, deleteSync(s) { s.gone = 1; } };
@@ -369,6 +411,59 @@ await test('가려진 동안 뗐다 다시 붙인 물체(프로필 사진을 찍
   assert.equal(body.visible, false); state.currentProgram = null; // 사진 장면은 조명이 달라 셰이더를 또 만든다
   new THREE.Scene().add(body); host.add(body); ready = true;
   await new Promise(r => setTimeout(r, 40)); assert.equal(body.visible, true); assert.equal(Object.getOwnPropertyDescriptor(body, 'visible').get, undefined); zh.dispose();
+});
+
+await test('cutaway warming follows the world target, shares programs and leaves live materials intact', () => {
+  const { scene, camera, renderer, zh } = rig();
+  const material = name => {
+    const m = new THREE.MeshStandardMaterial({ name, side: THREE.DoubleSide, opacity: .91 });
+    m.ready = true;
+    m.obj = new THREE.Mesh(undefined, m);
+    m.obj.parent = scene;
+    return m;
+  };
+  const a = material('wall'), b = material('same program'), c = material('skyline'), d = material('removed');
+  registerCutaway([a, b, d]);
+  registerCutaway([c], .25);
+  let target = null, interrupted = false;
+  const programs = new Map([a, b, c, d].map(m => [m, { program: {} }]));
+  programs.set(b, programs.get(a));
+  const calls = [];
+  renderer.isWebGLRenderer = true;
+  renderer.getRenderTarget = () => target;
+  renderer.properties.get = m => ({ currentProgram: programs.get(m) });
+  renderer.compile = (slice, cam, world) => {
+    slice.traverse(o => {
+      const m = o.material;
+      calls.push([m.name, m.transparent, m.depthWrite, m.opacity, target, cam === camera, world === scene]);
+      if (interrupted) { m.side = THREE.BackSide; throw Error('link interrupted'); }
+    });
+  };
+  renderer.list = [a, b, c, d].map(m => ['scene', m]);
+  const frames = n => { for (let i = 0; i < n; i++) zh.renderFrame(); };
+  frames(93);
+  assert.equal(calls.length, 0);
+  d.obj.parent = null;
+  frames(1);
+  assert.deepEqual(calls, [['wall', true, false, .34, null, true, true]]);
+  frames(2);
+  assert.equal(calls.length, 1);
+  frames(10);
+  assert.deepEqual(calls[1], ['skyline', true, false, .25, null, true, true]);
+  assert.equal(calls.length, 2);
+  target = { texture: { colorSpace: '' } };
+  frames(12);
+  assert.deepEqual(calls.slice(2).map(v => [v[0], v[4]]), [['wall', target], ['skyline', target]]);
+  target = { texture: { colorSpace: 'srgb' } };
+  const warn = console.warn;
+  let errors = 0;
+  interrupted = true;
+  try { console.warn = () => errors++; frames(12); } finally { console.warn = warn; }
+  assert.equal(errors, 2);
+  for (const m of [a, b, c, d]) {
+    assert.deepEqual([m.transparent, m.depthWrite, m.opacity, m.side], [false, true, .91, THREE.DoubleSide]);
+  }
+  zh.dispose();
 });
 
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지

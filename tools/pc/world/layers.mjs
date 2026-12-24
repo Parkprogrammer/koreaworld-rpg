@@ -8,9 +8,10 @@ import { faceBlock,faceTable } from './faces.mjs';
 import { passerFace } from './passer.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
+import { limbs,limbTurn,unrealTurn } from './suit-pose.mjs';
 
 export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4,faces:8,near:16,transport:32,paint:64,
-  activities:128,districts:256,landmarks:512,scene:1024,street:2048,flight:4096});
+  activities:128,districts:256,landmarks:512,scene:1024,street:2048,flight:4096,pose:8192});
 export const maxResidents=4;
 export function nearBlock(frame) {
   if (!frame.near?.length) return;
@@ -131,10 +132,26 @@ export function flightBlock(frame) {
   return bytes;
 }
 
+// PSE1, 92 bytes: where the suit's body stands from the player's position (cm,
+// north, east, up), its turn, and how far each limb is turned from the baked
+// rest pose. Quaternions x y z w in Unreal's axes. Limbs: right arm, left arm,
+// right leg, left leg, the order and names of public/app-ext/flight-feel.js.
+export function poseBlock(frame) {
+  const p=frame.pose;
+  if (!p || frame.player.mode!=='fly') return;
+  if (p.length!==15 || !p.every(Number.isFinite) || p.slice(0,3).some(v=>Math.abs(v)>4) ||
+      Math.abs(Math.hypot(...p.slice(3,7))-1)>1e-3 || p.slice(7).some(v=>Math.abs(v)>Math.PI)) return;
+  const [east,up,south]=p,bytes=Buffer.alloc(92);
+  [-100*south,100*east,100*up,...unrealTurn(p.slice(3,7)),
+    ...limbs.flatMap((name,i)=>unrealTurn(limbTurn(name,p.slice(7+2*i,9+2*i))))]
+    .forEach((v,i)=>bytes.writeFloatLE(v,i*4));
+  return bytes;
+}
+
 export function withLayers(base,blocks) {
   const list=Object.entries(blocks).filter(([,data])=>data?.length);
   if (!list.length) return base;
-  if (list.length>10 || base.toString('ascii',0,4)!=='KWF4') throw Error('Invalid frame base');
+  if (list.length>11 || base.toString('ascii',0,4)!=='KWF4') throw Error('Invalid frame base');
   const head=Buffer.alloc(16);
   head.write('KXL1');
   head.writeUInt32LE(base.length,4);
@@ -156,7 +173,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
   let enabled=0,advertised=0,next=0;
   async function prepare() {
     enabled|=capabilities.windows|capabilities.atmosphere|capabilities.transport|capabilities.paint|
-      capabilities.activities|capabilities.districts|capabilities.landmarks|capabilities.scene|capabilities.street|capabilities.flight;
+      capabilities.activities|capabilities.districts|capabilities.landmarks|capabilities.scene|capabilities.street|capabilities.flight|capabilities.pose;
     try {
       const faces=[];
       const table=await rigTable(session,faces);
@@ -195,6 +212,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame,
       !!(advertised&capabilities.districts),!!(advertised&capabilities.landmarks));
     if (advertised&capabilities.flight) blocks.FLT1=flightBlock(frame);
+    if (advertised&capabilities.pose) blocks.PSE1=poseBlock(frame);
     if (advertised&capabilities.atmosphere) blocks.ATM1=skyBlock(frame);
     if ((advertised&capabilities.scene) && !frame.player.inside) blocks.SCN1=frame.scene;
     if ((advertised&capabilities.transport) && !frame.player.inside && !blocks.SCN1) blocks.MOV1=frame.transport;

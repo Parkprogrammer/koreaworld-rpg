@@ -2,20 +2,22 @@
 // Tourist sites: what a visitor can do there and the structures only that place has. Each site is one file that
 //   exports create(kit) and returns { near(x, z, out), step(dt, metres), dispose() }, all optional. A site is loaded when
 //   the player comes within its range and given back beyond 1.3 times that, so far sites cost nothing.
-//   [id, lat, lon, range in metres, module]
+//   [id, lat, lon, range in metres, module]. The range ends where streets and buildings hide the place, so that neighbours do not add up.
 import { createKit } from './kit.js';
 
 export const SITES = [
-  ['namsan-cable', 37.5545, 126.9853, 900, () => import('./namsan-cable.js')],
+  ['namsan-cable', 37.5545, 126.9853, 600, () => import('./namsan-cable.js')],
   ['namsan-summit', 37.55145, 126.98822, 420, () => import('./namsan-summit.js')],
-  ['namsan-tower', 37.55117, 126.98822, 420, () => import('./namsan-tower.js')],
+  ['namsan-tower', 37.55117, 126.98822, 7000, () => import('./namsan-tower.js')],
   ['myeongdong-stalls', 37.5631, 126.9853, 420, () => import('./myeongdong-stalls.js')],
-  ['shinsegae-square', 37.5612, 126.9808, 480, () => import('./shinsegae-square.js')],
+  ['shinsegae-square', 37.5612, 126.9808, 290, () => import('./shinsegae-square.js')],
+  ['myeongdong-cathedral', 37.56327, 126.98731, 130, () => import('./shinsegae-square-cathedral.js')],
   ['namdaemun-market', 37.5592, 126.9776, 420, () => import('./namdaemun-market.js')],
-  ['namdaemun-alleys', 37.5593, 126.9771, 420, () => import('./namdaemun-alleys.js')],
-  ['ddp-visit', 37.5669, 127.0095, 520, () => import('./ddp-visit.js')],
-  ['dongdaemun-malls', 37.568, 127.0076, 560, () => import('./dongdaemun-malls.js')],
-  ['dongdaemun-night', 37.5676, 127.0105, 560, () => import('./dongdaemun-night.js')],
+  ['namdaemun-alleys', 37.5594, 126.9765, 330, () => import('./namdaemun-alleys.js')],
+  ['ddp-visit', 37.5669, 127.0095, 400, () => import('./ddp-visit.js')],
+  ['dongdaemun-malls', 37.568, 127.0076, 400, () => import('./dongdaemun-malls.js')],
+  ['dongdaemun-night', 37.5665, 127.01021, 480, () => import('./dongdaemun-night.js')],
+  ['heunginjimun-park', 37.57227, 127.00928, 420, () => import('./dongdaemun-night-park.js')],
 ];
 
 export function createSites(g, api, list = SITES) {
