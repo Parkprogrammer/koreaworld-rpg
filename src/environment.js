@@ -1,5 +1,6 @@
 // S-Map 환경 컨트롤러: 시간대, 건물 투명화, 화질, F3 Zero-GC 성능 계측
 import * as THREE from './three-ns.js';
+import { registerCutaway } from './zero-hitch.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
@@ -97,6 +98,9 @@ export function skyLock(presets, current, apply, offline) {
 }
 
 export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial, landmarks = null, onToast, here = null }) {
+  const surfaces = streamer?.mats;
+  registerCutaway([surfaces?.wall, surfaces?.glass, surfaces?.shop]);
+  registerCutaway([streamer?.hlod?.mat], .25);
   let qTok = 0, todIndex = 0, cutaway = false, quality = 'high', envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 }, airK = { value: 0 }, airC = { value: scene.fog?.color }; // colour of rain, snow or fog air, and the layer height over its length
   const su = sky.material.uniforms;
