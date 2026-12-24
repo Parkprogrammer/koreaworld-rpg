@@ -51,7 +51,8 @@
    -0.28,
    0,
    "벤치에 앉기",
-   "🪑"
+   "🪑",
+   0.47
   ],
   [
    "park-bench-illustrative-front-stretcher-gussets-vc",
@@ -60,7 +61,8 @@
    0,
    0,
    "벤치에 앉기",
-   "🪑"
+   "🪑",
+   0.47
   ],
   [
    "seoul-park-seat-block-illustrative-tapered-supports",
@@ -69,7 +71,8 @@
    0,
    0,
    "앉기",
-   "🪑"
+   "🪑",
+   0.46
   ],
   [
    "seoul-park-picnic-table-illustrative-slat-fasteners",
@@ -78,7 +81,8 @@
    0,
    0.75,
    "피크닉 테이블에 앉기",
-   "🧺"
+   "🧺",
+   0.48
   ],
   [
    "seoul-wall-hip-rest-illustrative-anchor-washers",
@@ -273,7 +277,7 @@
   ],
   [
    "conv",
-   "^(CU|GS25|세븐일레븐|이마트24|미니스톱|씨유|지에스25|7-ELEVEN)|(?<!세탁|염색)편의점",
+   "^(?!.*(피부과|의원|치과|약국))(CU|GS25|세븐일레븐|이마트24|미니스톱|씨유|지에스25|7-ELEVEN)|(?<!세탁|염색)편의점",
    "🏪",
    "들어가기"
   ],
@@ -579,7 +583,7 @@
   ],
   [
    "book",
-   "(?<!강)서점|(?<!명|용|대)문고(?!시원)|책방|알라딘|교보",
+   "(?<!강)서점|(?<!명|용|대)문고(?!시원)|책방|알라딘|교보(?!생명)",
    "📚",
    "책 고르기"
   ],
@@ -1085,13 +1089,13 @@
    [
     "남자 커트",
     13000,
-    "wardrobe"
+    "cut"
    ],
-   ["여자 커트", 24500, "wardrobe"],
+   ["여자 커트", 24500, "cut"],
    [
     "염색",
     50000,
-    "wardrobe"
+    "dye"
    ]
   ],
   "cloth": [
@@ -1647,6 +1651,29 @@
   ]
  ],
  "t": {
+  "hello": "어서 오세요",
+  "cardIn": "카드 앞에 꽂아 주세요",
+  "payNow": "카드로 {n}원 내기",
+  "sumNow": "합계 {n}원",
+  "bagAsk": "봉투 필요하세요?",
+  "bagYes": "봉투 받기 (+{n}원, 추정)",
+  "thanks": "감사합니다. 또 오세요",
+  "orderSay": "{s} 맞으시죠?",
+  "pagerSay": "진동벨 울리면 찾으러 와 주세요",
+  "callSay": "{n}번 고객님, {s} 나왔습니다",
+  "unpaidSay": "손님, 계산은 이쪽에서 도와드릴게요",
+  "lineNow": "앞에 {n}명, 줄 서는 중",
+  "staffSay": "손님, 여기는 직원만 들어올 수 있어요",
+  "pickup": "음료 받기",
+  "pickupGo": "일어나서 음료 받으러 가기",
+  "payGoods": "계산하기 {n}개, {w}원",
+  "exitLeave": "물건 두고 나가기",
+  "orderShort": "주문하기",
+  "askShort": "직원에게 말하기",
+  "putBack": "↩️ {s} 제자리에 두기",
+  "basketNow": "{n}개 골랐어요, {w}원",
+  "basketLive": "고른 물건은 손에 들고 계산대로 가져가세요",
+  "talkStaff": "💬 직원과 이야기하기",
   "enterShop": "들어가기",
   "shopHours": "영업시간 보기",
   "stallFood": "노점 간식",
@@ -1907,6 +1934,15 @@
   "seatOrderTalk": "주문 또는 대화",
   "seatPc": "이 자리에서 게임하기",
   "seatHair": "머리 해 달라고 하기",
+  "salonGo": "머리 시작하기",
+  "salonSeat": "거울 앞 빈 의자에 앉으면 바로 시작해요",
+  "salonCut": "어떤 머리로 할까요?",
+  "salonDye": "어떤 색으로 할까요?",
+  "salonColour": "머리 색",
+  "salonUndo": "원래대로",
+  "salonOk": "이대로 할게요",
+  "salonDone": "새 머리가 마음에 쏙 들어요",
+  "salonLater": "요금은 냈으니 마음이 정해지면 다시 앉아 주세요",
   "sitIn": "자리에 앉기",
   "seatBusy": "다른 손님이 먼저 왔어요.",
   "payUnavailable": "지갑을 열지 못했어요. 잠시 후 다시 결제해 주세요.",
@@ -1937,7 +1973,8 @@
   "exitPay": "🚪 계산하고 나가기 ({w})",
   "talkTo": "{n}에게 말 걸기",
   "tagF": "{n}, {a}세, {s}",
-  "tagS": {"eat": "식사 중", "drink": "커피 마시는 중", "game": "게임 중", "read": "책 보는 중", "waitFood": "음식 기다리는 중", "wait": "기다리는 중", "work": "일하는 중", "cook": "요리하는 중", "take": "주문 받는 중", "bring": "음식 나르는 중", "pay": "계산하는 중", "out": "나가는 중", "in": "자리 찾는 중", "browse": "둘러보는 중", "run": "운동 중"},
+  "tagS": {"eat": "식사 중", "drink": "커피 마시는 중", "game": "게임 중", "read": "책 보는 중", "waitFood": "음식 기다리는 중", "wait": "기다리는 중", "work": "일하는 중", "cook": "요리하는 중", "take": "주문 받는 중", "bring": "음식 나르는 중", "pay": "계산하는 중", "out": "나가는 중", "in": "자리 찾는 중", "queue": "줄 서는 중",
+   "browse": "둘러보는 중", "run": "운동 중"},
   "helpT": "도시 상호작용",
   "help": [
    [
@@ -1997,6 +2034,7 @@
   "sp_ticket": "번호표 뽑기",
   "sp_run": "러닝머신 달리기",
   "sp_lift": "벤치프레스 들기",
+  "sp_stretch": "매트에서 스트레칭하기",
   "ticketMsg": "🎫 대기 번호 {n}번, 앞에 {w}명 기다리고 있어요",
   "aimTier": [
    "아이언",

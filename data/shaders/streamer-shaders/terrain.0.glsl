@@ -20,7 +20,7 @@ uniform vec4 uHo[32];
 #define S smoothstep
 uniform float uTime;
 uniform float uSnowAge;uniform float uNight,uWet,uSnow;uniform vec3 uSkyTint;
-#define WSN (mix(vec3(.87,.935,1.),uSkyTint,.22-.16*uNight)*mix(vec3(1.),vec3(.47,.56,.56),uNight))
+#define WSN (mix(vec3(.87,.935,1.),uSkyTint,.22-.16*uNight)*mix(vec3(1.),vec3(.6,.6,.615),uNight))
 float trH(vec2 p){\
 p=fract(mod(p,1024.)*vec2(127.1,311.7));\
 p+=dot(p,p+34.23);\
@@ -71,16 +71,28 @@ vec3 eye=w-cameraPosition;
 float r2=dot(eye,eye);
 if(weight<.002||uShopEdge[0].w<=0.||r2>=5776.)return;
 weight*=1.-smoothstep(3600.,5776.,r2);
-float ao=0.;
-vec3 spill=vec3(0.);
+float ao=0.,reach=uNight>.24?8.*uWet:0.,graze=1.-clamp(-eye.y*inversesqrt(r2),0.,1.);
+vec3 spill=vec3(0.),wet=vec3(0.);
 for(int j=0;j<8;j++){
 vec4 a=uShopEdge[j*2];
 if(a.w<=0.)break;
 vec2 q=w.xz-a.xy;
 float dy=abs(w.y-a.z);
-if(dot(q,q)>(a.w+3.)*(a.w+3.)||dy>1.45)continue;
+if(dot(q,q)>(a.w+3.+reach)*(a.w+3.+reach)||dy>1.45)continue;
 highp vec4 b=uShopEdge[j*2+1];
 float d=dot(q,b.xy),s=dot(q,vec2(-b.y,b.x));
+if(reach>.1&&d>.02&&d<1.+reach){
+float t=d/max(.04,-dot(eye.xz,b.xy)),sh=dy-eye.y*t,sx=s+dot(eye.xz,vec2(-b.y,b.x))*t;
+if(abs(sx)<a.w&&sh<4.8){
+highp int code=int(b.w),n=code&15;
+float bay=(sx+a.w)*(.5*float(n)/a.w);
+int tone=(code>>(4+2*clamp(int(bay),0,n-1)))&3;
+vec3 tint=tone==1?vec3(1.,.58,.27):tone==2?vec3(1.,.78,.54):vec3(.72,.84,1.);
+float pane=(.15+.85*(1.-smoothstep(.12,.5,abs(fract(bay)-.5))))*smoothstep(.05,.7,sh)*(1.-smoothstep(2.3,4.8,sh))
+*smoothstep(0.,1.+.3*abs(sx-s),a.w-abs(sx));
+if(tone>0)wet=max(wet,tint*(b.z*pane*(1.-smoothstep(.5,1.45,dy))*(1.-smoothstep(.6,1.,d/(1.+reach)))));
+}
+}
 if(d<-.24||d>2.9||abs(s)>a.w+.8)continue;
 float f=b.z*(1.-smoothstep(.50,1.45,dy))*smoothstep(-.24,-.02,d);
 float e=max(0.,abs(s)-a.w);
@@ -107,12 +119,13 @@ spill=max(spill,tint*(f*lens*beam));
 float shade=1.-.32*weight*ao;
 base*=shade;
 glow=glow*shade+spill*(weight*smoothstep(.24,.88,uNight))*(.098+min(base*.96,vec3(.21)));
+glow+=wet*(weight*uWet*smoothstep(.24,.88,uNight)*(.035+.6*graze*graze*graze*graze*graze));
 }
 /* /shop spill */
 
 uniform sampler2D tTurf;uniform float uTurf;
 /* road age */
-uniform sampler2D tRoadAge,tLots;uniform float uRoadAge;
+uniform sampler2D tRoadAge,tLots,tWall;uniform float uRoadAge;
 // Coverage of a line w metres wide at distance d, seen through a pixel f metres wide.
 float ageLine(float d,float w,float f){return (1.-S(.5*w,.5*w+f,abs(d)))*min(1.,w/f);}
 // Korean pavements: 200 x 100 mm blocks in herringbone, 300 mm squares, 600 x 300 mm stone.
@@ -154,6 +167,34 @@ vec2 pavers(vec2 p,float kind,vec2 f){
   return vec2(mix(tone,.99,S(.35,1.5,max(n.x,n.y)))*lot,joint);
 }
 /* /road age */
+/* sea */
+// The map comes from public/nature/sea.js. uSea[0]: corner and 1/cell of the near map, on. uSea[1]: the same of the wide map, wave height.
+// uSea[2]: colour of deep water, slope of a sandy bed. uSea[3]: how fast each colour fades with depth, milkiness of the shallows.
+uniform sampler2D tSea;uniform vec4 uSea[4];
+// Metres to the shore (land is negative), surge, share of sand on the nearest shore, share of open sea.
+vec4 seaAt(vec2 w){
+  vec2 a=(w-uSea[0].xy)*uSea[0].z,b=(w-uSea[1].xy)*uSea[1].z,e=abs(a-255.5),g=abs(b-127.5),o=vec2(0.);
+  float near=1.-S(225.,250.,max(e.x,e.y)),wide=1.-S(112.,125.,max(g.x,g.y));
+  vec4 far=vec4(2550.,1.,0.,1.);
+  if(wide>0.){vec4 t=textureGrad(tSea,(b+vec2(.5,512.5))/vec2(512.,768.),o,o);far=mix(far,vec4(t.x*2550.,t.yzw),wide);}
+  if(near>0.){vec4 t=textureGrad(tSea,(a+.5)/vec2(512.,768.),o,o);t.x=t.x*127.5-24.;t.x=mix(t.x,max(t.x,far.x),S(60.,100.,t.x));far=mix(far,t,near);}
+  return far;
+}
+// trN with its slope: height, then change per unit of p.
+vec3 seaN(vec2 p){
+  vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);
+  float a=trH(i),b=trH(i+vec2(1.,0.))-a,c=trH(i+vec2(0.,1.))-a,k=trH(i+vec2(1.))-a-b-c;
+  return vec3(a+b*u.x+c*u.y+k*u.x*u.y,d*vec2(b+k*u.y,c+k*u.x));
+}
+// Wind sea with sharp crests: slope in xy, height 0 to 1 in z. The scales have no common period.
+vec3 seaCrest(vec2 l,vec2 f,vec2 go){
+  vec3 n=seaN(r03(l,f,1024.)+go);
+  float r=2.*n.x-1.;
+  return vec3(-2.*sign(r)*n.yz*f*S(0.,.12,abs(r)),1.-abs(r));
+}
+// One long swell. k holds whole waves per 8192 m, so it meets itself when the local origin moves.
+vec2 seaSwell(vec2 l,vec2 k,float speed){vec2 q=k*7.6699039e-4;float a=dot(l,q)+uTime*speed;return q*cos(a);}
+/* /sea */
 /* wood */
 #define KR_CANOPY
 // The paved squares share this text without the season of the ground.

@@ -57,6 +57,7 @@ function rendererBuffer(THREE, renderer, T, count, itemSize, normalized, index =
 // second copy of the same size in script memory. After a lost context such a store is empty (empty()), and whoever put something in
 // has to bring it again. Without make three keeps the copy. Buffers of the chip start small and grow up to the full size when somebody
 // needs the room (grow()), because the full size is what the worst crowd needs. warm: draw nothing once, see show().
+let warming = null, warmAt = 0;
 const FIRST = 1 / 8, MORE = 1 / 8; // of the full size: how a store starts, and the least it grows by
 export class Store {
   constructor(THREE, format, vertices, indices, draws, material, { geometry, make, warm = false } = {}) {
@@ -66,8 +67,12 @@ export class Store {
     const m = this.mesh = new THREE.Mesh(g, material), side = Math.ceil(Math.sqrt(draws));
     Object.assign(m, { isBatchedMesh: true, frustumCulled: false, receiveShadow: true, raycast() {}, _multiDrawCounts: new Int32Array(draws), _multiDrawStarts: new Int32Array(draws), _multiDrawCount: 0, _colorsTexture: null,
       _matricesTexture: dataTexture(THREE, new Float32Array(16), 1, 1), _indirectTexture: dataTexture(THREE, new Uint32Array(side * side), side, side, { type: UINT, format: RED_INTEGER }) });
-    this.freed = 0; this.draws = draws; this.fresh = warm; if (warm) m.onAfterRender = () => { this.fresh = false; m.onAfterRender = () => {}; }; this.names = Object.keys(format); this.format = format;
+    this.freed = 0; this.draws = draws; this.fresh = warm; if (warm) m.onAfterRender = () => { if (!m._multiDrawCount) return; this.fresh = false; m.onAfterRender = () => {}; }; this.names = Object.keys(format); this.format = format;
   }
+  // onAfterRender comes after an empty list too, which made no shader: only a list that was drawn ends `fresh`.
+  // One store warms at a time: all eight made their shaders in the same frame when the crowd came in (160 ms on a phone without
+  // background compiling). The next takes its turn once the last has drawn, or after half a second if it never did.
+  turn() { const t = performance.now(); if (warming && warming !== this && warming.fresh && t - warmAt < 500) return false; if (warming !== this) { warming = this; warmAt = t; } return true; }
   static grab(list, n) { for (let k = 0; k < list.length; k++) { const f = list[k]; if (f[1] < n) continue; const at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) list.splice(k, 1); return at; } return -1; }
   static give(list, at, n) { let k = 0; while (k < list.length && list[k][0] < at) k++; list.splice(k, 0, [at, n]); if (list[k + 1] && at + n === list[k + 1][0]) { list[k][1] += list[k + 1][1]; list.splice(k + 1, 1); } if (k && list[k - 1][0] + list[k - 1][1] === at) { list[k - 1][1] += list[k][1]; list.splice(k, 1); } }
   // Larger buffers, one after the other, so that at most one of them is there twice. A new attribute each time: that is how three
@@ -96,7 +101,7 @@ export class Store {
     for (let k = 0; k < n && c < this.draws; k += 2, c++) put(list[k], list[k + 1]);
     const T = this.times; if (T) { T.on = !!many?.length; if (T.on) T.times.fill(1, 0, c); }
     if (many) for (let k = 0; k < many.length; k += 3) { if (T) { if (c >= this.draws) break; put(many[k], many[k + 1]); T.times[c++] = many[k + 2]; } else for (let i = 0; i < many[k + 2] && c < this.draws; i++, c++) put(many[k], many[k + 1] + i); }
-    if (!c && this.fresh) { m._multiDrawStarts[0] = m._multiDrawCounts[0] = 0; c = 1; } // one draw of nothing: shader and pictures are made ready while nobody is close, not when somebody comes
+    if (!c && this.fresh && this.turn()) { m._multiDrawStarts[0] = m._multiDrawCounts[0] = 0; c = 1; } // one draw of nothing: shader and pictures are made ready while nobody is close, not when somebody comes
     m._multiDrawCount = c; if (moved) ids.needsUpdate = true;
   }
   // allows `many` to be drawn in one go
@@ -215,8 +220,12 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
   const bake = { value: null }, farUniforms = { uPlace: { value: place }, uJoints: { value: joints }, uBake: bake };
   const FAR_HEAD = `${JOINTS} attribute vec4 skinIndex; uniform highp sampler2D uPlace, uBake;
     mat4 farJoint(float b, vec4 at) { if (at.w > .5) return jointAt(uJoints, int(b) + 66, int(at.w) - 1); float f = fract(at.x); return jointAt(uBake, int(b), int(at.x)) * (1. - f) + jointAt(uBake, int(b), int(at.y)) * f; }\n`;
+  // way: cosine and sine of the turn, or for somebody in a leaning seat x + 4 and y of a whole rotation, with its z in put.w (lean() in levels.js)
   const FAR_BASE = `int who = ${who}; vec4 at = texelFetch(uPlace, ivec2(0, who), 0), put = texelFetch(uPlace, ivec2(1, who), 0), way = texelFetch(uPlace, ivec2(2, who), 0);
-    float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix;`;
+    float share = skinIndex.z / 255.; mat4 skinMatrix = farJoint(skinIndex.x, at) * share; if (share < .996) skinMatrix += farJoint(skinIndex.y, at) * (1. - share); if (at.w < .5) {
+      if (way.x > 2.) { vec4 lean = vec4(way.x - 4., way.y, put.w, 0.); lean.w = sqrt(max(0., 1. - dot(lean.xyz, lean.xyz))); vec3 a = lean.xyz * 2., b = a * lean.xyz; float ab = a.x * lean.y, bc = a.y * lean.z, ca = a.z * lean.x; vec3 w = a * lean.w;
+        skinMatrix = mat4((1. - b.y - b.z) * way.z, (ab + w.z) * way.z, (ca - w.y) * way.z, 0., (ab - w.z) * way.z, (1. - b.x - b.z) * way.z, (bc + w.x) * way.z, 0., (ca + w.y) * way.z, (bc - w.x) * way.z, (1. - b.x - b.y) * way.z, 0., put.xyz, 1.) * skinMatrix; }
+      else skinMatrix = mat4(way.x * way.z, 0., -way.y * way.z, 0., 0., way.z, 0., 0., way.y * way.z, 0., way.x * way.z, 0., put.xyz, 1.) * skinMatrix; }`;
   const farVertex = (s, normals) => { s = s.includes('#include <skinning_pars_vertex>') ? s : s.replace('#include <common>', '#include <common>\n#include <skinning_pars_vertex>'); s = s.replace('#include <skinning_pars_vertex>', FAR_HEAD).replace('#include <batching_vertex>', 'const mat4 batchingMatrix = mat4(1.);').replace('#include <skinbase_vertex>', '').replace('#include <skinning_vertex>', 'transformed = (skinMatrix * vec4(transformed, 1.)).xyz;'); if (normals) s = s.replace('#include <skinnormal_vertex>', 'objectNormal = normalize(mat3(skinMatrix) * objectNormal);'); return main(s, FAR_BASE); };
   const farMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, vertexColors: true, envMapIntensity: .6 }); farMat.name = 'far'; farMat.customProgramCacheKey = () => 'people-batch-far';
   farMat.defines = { ...farMat.defines, GLOW_BODY: '' };

@@ -5,18 +5,25 @@ import { createStore } from './pack.js';
 import { get } from './fetch.js';
 import { useOf } from './pictures.js';
 import { second } from './squeeze.js';
-import { createMaterials } from './materials.js';
+import { createMaterials, packSock, SOCK } from './materials.js';
 import { createMoves, eyeShade, browCell, molesOf } from './faces.js';
 import { createHands } from './hands.js';
 import { createGround } from './ground.js';
 import { createLap, measureLap } from './lap.js';
 import { lengthen, lifting, resting } from './drape.js';
-import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt, tuckedIn, underCoat } from './shorts.js';
-import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf } from './shape.js';
+import { INK, isSkirt, needsShorts, hemOf, shortsFrom, openBelow, covers, sunk, overShirt, tuckedIn, underCoat, dyedTights } from './shorts.js';
+import { shapeBody, follow, normals, fitBones, bareSkin, bareCloth, shadeOf, conj, turn, mulQ, panelsOf, cuffs } from './shape.js';
 
 const ARMS = body => body.bones.map(n => /Arm|Hand|Wrist|Thumb|Index|Middle|Ring|Pinky|Finger|Shoulder/.test(n)); // sleeves are no part of what hangs around the legs
 const hexLin = c => (typeof c === 'number' ? [c >> 16 & 255, c >> 8 & 255, c & 255].map(x => (x / 255 <= .04045 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) : c);
 
+// The shell of a padded jacket. The packs give it the gloss of smooth leather (roughness .52, scripts/people/fabric.py), so with the
+// sun low in front or behind, as it stands all winter, the glint on every tube outshone the cloth's own colour: a khaki jacket
+// (#4d4f3c) read bright olive at noon, about twice as light as its dye, and a black one grey. Most padded jackets on a Korean
+// street are matt or half-matt woven polyester or nylon; the wet-look ones are the few. .74 is an estimate (추정, no measured
+// source): the sheen stays, broad and low, as on the real cloth. Simplification: one finish for all padded jackets.
+const SHELL = /^(puffer|vest$)/, SHELL_ROUGH = .74;
+export const shellRough = p => (SHELL.test(p.name) ? Math.max(p.fx.rough, SHELL_ROUGH) : p.fx.rough);
 // pictures: the shared pictures of the game (pictures.js). image: a loader of one's own, for the worker and the tests
 // lets a frame be drawn between two pieces of work
 const breathe = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); }));
@@ -46,13 +53,14 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     const rest = pictures ? breathe : () => {}, used = [], texture = (n, o) => { used.push(n); return open(n, o); };
     const s = look.sex === 'm' ? 'm' : 'f', wear = [...dressed(look.wear || []), look.shoes || { name: 'sneakers' }], colour = hexLin(look.hair?.colour ?? 0x1c1613);
     const [body, faces, hair, ...pieces] = await Promise.all([pack(`body-${s}`), pack('faces'), look.hair?.style ? pack(`hair-${look.hair.style}`) : null, ...wear.map(w => pack(`${w.name}-${s}`))]);
+    const tights = dyedTights(pieces, look.shoes?.sock); if (tights) { const i = pieces.findIndex(p => p.name === 'leggings'); pieces.splice(i, 1); wear.splice(i, 1); } // under a long skirt the tights are dyed skin
     // a shirt is tucked into a skirt: the skirt goes over it, its loose hem would hang through the seated lap
     if (pieces.some(p => /^(shirt|blouse|police-shirt)/.test(p.name))) pieces.forEach((p, i) => { if (/^skirt-/.test(p.name) && p.layer < 1.6 && p.a.tuck) pieces[i] = overShirt(p, body); });
     let hem = 0; if (pieces.some(p => p.skirt && p.layer <= 2)) { // nobody is bare under a skirt
       hem = hemOf(body, pieces); if (needsShorts(pieces)) { pieces.unshift(shortsFrom(await pack(`leggings-${s}`), body, hem)); wear.unshift({ name: 'leggings', tint: INK }); }
     }
     const [skinMap, oldMap, eyeMap, lineMap, strand, pores, marks, close] = await Promise.all([texture(`skin-${look.skinSmooth ? 'f' : s}`, { colour: true }), look.skinAge > .02 ? texture(`skin-${s}-old`, { colour: true }) : null, texture('eye', { colour: true }), texture('hairline'), texture('strand'), texture('weave-pores', { repeat: true }), texture('marks'), texture('close')]);
-    const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: p.fx.rough, lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
+    const cloths = await Promise.all(pieces.map(async (p, i) => { const t = `${wear[i].name}-${s}`; const [map, normalMap, fine] = await Promise.all([texture(`${t}-c`, { colour: true }), texture(`${t}-n`), texture(`weave-${p.fx.weave}`, { repeat: true })]); return mats.cloth({ map, normalMap, fine, tile: p.fx.tile, amount: p.fx.amt, fuzz: p.fx.fuzz, rough: shellRough(p), lift: Math.max(0, p.layer - 1) * .006, tint: hexLin(wear[i].tint ?? [1, 1, 1]) }); }));
 
     await rest(); const { v, joint, moved } = shapeBody(body, faces, look), list = fitBones(body, joint), group = new THREE.Group(), bones = {}, disposables = [];
     for (const b of list) { const o = new (THREE.Bone || THREE.Group)(); o.name = b.name; o.position.fromArray(b.offset); o.quaternion.fromArray(b.rest); bones[b.name] = o; (b.parent ? bones[b.parent] : group).add(o); }
@@ -70,10 +78,11 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     await rest(); const part = n => ({ t: body.a[`${n}.t`], from: body.a[`${n}.from`], uv: body.a[`${n}.uv`] });
     const geometry = (p, n, index, v0 = v) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(pick(v0, p.from, 3), 3)); g.setAttribute('normal', attr(pick(n, p.from, 3), 3)); g.setAttribute('uv', attr(p.uv, 2)); g.setAttribute('skinIndex', attr(new Uint16Array(pick(body.a.joints, p.from, 4)), 4)); g.setAttribute('skinWeight', attr(pick(body.a.weights, p.from, 4), 4, true)); g.setIndex(index.length ? Array.from(index) : [...p.t]); return g; };
     await rest(); moves ||= createMoves(THREE, faces, body); const face = moves.face(body, v, { seed: look.seed, mood: look.mood }), live = face.uniforms;
+    const jointY = n => list.find(b => b.name === n).bindP[1];
     const sk = part('skin'), gs = geometry(sk, bn, bareSkin(sk.t, sk.from, hem ? openBelow(pieces, body, hem) : pieces), deep); await rest(); const col = new Float32Array(sk.from.length * 3);
     sk.from.forEach((b, i) => { col[i * 3] = scalp ? (scalp[b] || 0) * thinly : 0; col[i * 3 + 1] = body.a.red[b]; col[i * 3 + 2] = shade[b]; });
     gs.setAttribute('color', attr(col, 3)); gs.setAttribute('lid', attr(pick(body.a.lid, sk.from, 4), 4, true)); moves.tag(gs, sk.from);
-    add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, makeup: look.makeup, nails: look.nails, face: live }));
+    add('skin', gs, mats.skin({ map: skinMap, old: oldMap, fine: pores, tile: body.tile, hair: colour, tone: look.skin, age: look.skinAge, crease: look.crease, lips: look.lips, marks, close, cheek: look.cheek, moles: molesOf(look), stubble: look.stubble, makeup: look.makeup, nails: look.nails, sock: packSock(look.shoes?.sock, tights ? jointY('LowerLeg.L') + tights - body.a.joint[body.bones.indexOf('LowerLeg.L') * 3 + 1] : jointY('Foot.L') + SOCK), face: live }));
     await rest(); const ey = part('eyes'), ge = moves.tag(geometry(ey, flat(ey), []), ey.from); ge.setAttribute('color', attr(eyeShade(body, v, ey.from), 3)); add('eyes', ge, mats.eyes({ map: eyeMap, colour: look.iris, size: look.irisSize, face: live }), { cast: false });
     const te = part('teeth'); add('teeth', moves.tag(geometry(te, flat(te), []), te.from), mats.teeth({ age: look.skinAge, face: live }), { cast: false });
     const la = part('lashes'), br = part('brows'), bs = look.brows || {}, ink = bs.colour ? hexLin(bs.colour) : colour.map((x, i) => Math.min(x, .16) * .7 + [.060, .028, .015][i] * (look.sex === 'm' ? .35 : 1));
@@ -84,25 +93,27 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
     const worn = [], lapped = pieces.find(p => p.skirt && p.layer < 2 && Object.keys(p.poses || {}).length)?.poses;
     for (const [i, p] of pieces.entries()) {
       await rest(); const q = tucked(follow(p, moved), p, pieces.filter(o => o.a.tuck && o.layer > p.layer), v, bn, body.a), g = new THREE.BufferGeometry(), f = new Float32Array(p.a.fold);
-      if (isSkirt(p)) { const coats = pieces.filter(o => o.legs && o.skirt && o.layer > p.layer); if (coats.length) { const hips = list.find(b => b.name === 'Hips').bindP; underCoat(q, coats.map(o => ({ at: follow(o, moved), joints: o.a.joints })), ARMS(body), [hips[0], hips[2]], deep, body.a.joints); } } // a wide skirt stays inside a long coat
+      if (isSkirt(p)) { const coats = pieces.filter(o => o.legs && o.skirt && o.layer > p.layer); if (coats.length) { const hips = list.find(b => b.name === 'Hips').bindP, cut = q.slice(), over = coats.map(o => ({ at: follow(o, moved), joints: o.a.joints, t: o.a.lod0 })); if (underCoat(q, over, ARMS(body), [hips[0], hips[2]], deep, body.a.joints) && lowest(q) < Math.min(...over.map(o => lowest(o.at))) - .04) q.cut = cut; } } // a wide skirt stays inside a long coat
+      cuffs(q, q.joints ||= p.a.joints.slice(), q.weights ||= p.a.weights.slice(), list);
       g.setAttribute('position', attr(q, 3)); g.setAttribute('normal', attr(normals(q, p.a.lod0, p.a.weld), 3)); await rest(); g.setAttribute('uv', attr(p.a.uv, 2)); g.setAttribute('color', attr(f, 3)); g.setAttribute('skinIndex', attr(new Uint16Array(q.joints || p.a.joints), 4)); g.setAttribute('skinWeight', attr(q.weights || p.a.weights, 4, true));
       g.setIndex(Array.from(tuckedIn(bareCloth(p.a.lod0, p, covers(p, pieces)), p, pieces, body)));
       const poses = Object.keys(p.poses || {}); // the same piece draped on a seated person, as differences
+      const cut = q.cut || q, change = k => (isSkirt(p) ? p.a[k].map((x, j) => (j % 3 ? cut[j] + x : onSeat(cut[j] + x)) - q[j]) : p.a[k].slice()); // a skirt gathered under a coat is as wide as it was cut again once it lies on the lap, or the knees come through
       if (!poses.length && p.layer >= 1 && lapped) { // a loose top over a skirt: its front edge stays on the lap instead of hanging down between the knees
         const up = tail(q, q.joints || p.a.joints, list), shape = q.map((x, j) => x + up[j]), n = normals(shape, p.a.lod0, p.a.weld), n0 = g.attributes.normal.array, seat = Object.keys(lapped); await rest();
         g.morphTargetsRelative = true; g.morphAttributes.position = seat.map(() => attr(up, 3)); g.morphAttributes.normal = seat.map(() => attr(n.map((x, j) => x - n0[j]), 3)); g.poses = seat;
       }
       if (poses.length) {
-        const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr((p.a[k + '.n'] ? unpack(p.a[k + '.n']) : normals(q.map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld)).map((x, j) => x - n0[j]), 3)); }
-        g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(p.a[k].slice(), 3)); g.morphAttributes.normal = turned;
+        const n0 = g.attributes.normal.array, turned = []; for (const k of poses) { await rest(); turned.push(attr((p.a[k + '.n'] ? unpack(p.a[k + '.n']) : normals((q.cut || q).map((x, j) => x + p.a[k][j]), p.a.lod0, p.a.weld)).map((x, j) => x - n0[j]), 3)); }
+        g.morphTargetsRelative = true; g.morphAttributes.position = poses.map(k => attr(change(k), 3)); g.morphAttributes.normal = turned;
       }
       if (wear[i].pattern) g.panels = p.panels ||= panelsOf(p.a.uv.length / 2, p.a.lod0, p.a.lod1, p.a.lod2); // the pieces of cloth it was cut in
       const m = add('cloth-' + p.name, g, cloths[i]); worn.push({ p, g, position: q, index: g.index.array || g.index, weld: p.a.weld, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }); if (poses.length) g.poses = poses; if (g.poses) seats.push({ mesh: m, at: Object.values(poses.length ? p.poses : lapped) });
     }
     // A jacket, coat or skirt of a seated person, lifted out of the trousers or the knees. The crowd asks for the one shape it is about to draw.
     // The one for somebody lying on the ground is made here, for the few who need it.
-    const rested = () => { for (const { p, g, ...upper } of worn) if (isSkirt(p) && g.poses && !g.poses.includes('lie')) {
-      const change = resting(upper, { position: v, joints: body.a.joints }, list), n0 = g.attributes.normal.array, n = normals(upper.position.map((x, j) => x + change[j]), upper.index, upper.weld);
+    const rested = () => { for (const { p, g, ...upper } of worn) if (rests(p) && g.poses && !g.poses.includes('lie')) {
+      const change = resting(upper, { position: v, joints: body.a.joints }, list, isSkirt(p) ? 0 : OVER), n0 = g.attributes.normal.array, n = normals(upper.position.map((x, j) => x + change[j]), upper.index, upper.weld);
       g.poses = [...g.poses, 'lie']; g.morphAttributes.position.push(attr(change, 3)); g.morphAttributes.normal.push(attr(n.map((x, j) => x - n0[j]), 3));
     } };
     const drape = pose => { if (pose === 'lie') return rested(); for (const _ of draping(pose)); };
@@ -131,7 +142,7 @@ export function createPeople({ THREE, base, image, pictures = null, pack = creat
 
     const P = Object.fromEntries(list.map(b => [b.name, b.bindP])), far = (a, b) => Math.hypot(...P[a].map((x, i) => x - P[b][i])), sole = pieces.at(-1).sole ?? -Math.min(...Array.from({ length: pieces.at(-1).a.position.length / 3 }, (_, i) => pieces.at(-1).a.position[i * 3 + 1]));
     if (pictures) { const done = new Map(); for (const m of [...group.children]) { shorten(THREE, m.geometry, done); await rest(); } }
-    const person = { group, bones, drape, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), lies: worn.some(o => isSkirt(o.p)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose: ending({ disposables, used, pictures, skeleton, group }) };
+    const person = { group, bones, drape, skeleton, skirted: pieces.some(p => p.skirt), seats: pieces.reduce((a, p) => (Object.keys(p.poses || {}).length > Object.keys(a).length ? p.poses : a), {}), knees: Math.min(9, ...pieces.map(p => p.knees ?? 9)), slack: Math.max(0, ...pieces.map(p => p.slack || 0)), lies: worn.some(o => rests(o.p)), leg: far('UpperLeg.L', 'LowerLeg.L') + far('LowerLeg.L', 'Foot.L'), bodyY: P.Body[1] + sole, look, face, hands: createHands(list, bones, { seed: look.seed, age: look.shape?.old || 0 }), dispose: ending({ disposables, used, pictures, skeleton, group }) };
     const cloth = group.children.filter(m => /^cloth-/.test(m.name)).map(({ geometry: g }) => ({ position: g.attributes.position.array, sit: g.poses && g.morphAttributes.position[Math.max(0, g.poses.indexOf('sit'))].array, joints: g.attributes.skinIndex.array, weights: g.attributes.skinWeight.array }));
     person.lap = measureLap(Object.fromEntries(list.map(b => [b.name, { p: b.bindP, q: b.bindQ }])), list.map(b => b.name), cloth); const lay = createLap(bones, list, person.lap);
     const hang = skirts(THREE, bones, list, Math.max(0, ...pieces.map(p => p.slack || 0)), seats, person.knees, person.lies); const under = ground?.make(person); if (under) disposables.push(under); 
@@ -184,6 +195,9 @@ function tucked(q, p, over, v, n, skin) {
   return q;
 }
 
+// How far to the side the cloth of a seated skirt lies: past the thighs a wide one is folded in, not spread like a table top. Estimates (추정).
+const THIGH = .23, FOLD = .3, onSeat = x => (Math.abs(x) > THIGH ? Math.sign(x) * (THIGH + (Math.abs(x) - THIGH) * FOLD) : x);
+const lowest = q => { let y = 9; for (let i = 1; i < q.length; i += 3) if (q[i] < y) y = q[i]; return y; };
 const withSway = (t, s) => { const n = t.length / 3, o = new Float32Array(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = t[i * 3]; o[i * 4 + 1] = t[i * 3 + 1]; o[i * 4 + 2] = t[i * 3 + 2]; o[i * 4 + 3] = s ? s[i] / 255 : 0; } return o; };
 export function unpack(o) { // two bytes to a unit vector
   const n = o.length / 2, out = new Float32Array(n * 3);
@@ -191,9 +205,11 @@ export function unpack(o) { // two bytes to a unit vector
   return out;
 }
 
+// What comes to rest on the legs of somebody lying down: skirts, and coats that hang below the hips, which lie over what is worn beneath (metres).
+const rests = p => p.skirt && (isSkirt(p) || p.legs), OVER = .018;
 // Coat and skirt fronts hang from the leg that is ahead, backs from the leg behind, each pulling the other side along.
 // Seated, they turn with the thighs and fade into the shape they were draped in (scripts/people/sit.py); a skirt keeps the knees within `knees`.
-// lies: it is a skirt with a shape for lying down ('lie'), in which it rests on the legs.
+// lies: a skirt or a long coat with a shape for lying down ('lie'), in which it rests on the legs.
 export function skirts(THREE, bones, list, slack = 0, seats = [], knees = 9, lies = false) {
   const at = Object.fromEntries(list.map(b => [b.name, b])), rest = {}; for (const s of 'LR') rest[s] = turn(conj(at[`UpperLeg.${s}`].bindQ), at[`LowerLeg.${s}`].bindP.map((x, i) => x - at[`UpperLeg.${s}`].bindP[i]));
   const shin = {}; for (const s of 'LR') shin[s] = turn(conj(at[`LowerLeg.${s}`].bindQ), at[`Foot.${s}`].bindP.map((x, i) => x - at[`LowerLeg.${s}`].bindP[i]));

@@ -1,6 +1,5 @@
 import { FLEET_ORDER, setFleetSpecs, FleetSpecs } from './fleet/specs.js';
 import * as FleetModels from './fleet/models.js';
-import { steerRoad } from './fleet/handling.js';
 import { fleetBrake, fleetNight } from './fleet/exterior.js';
 import { createRooftopProps, loadRooftopProps } from './props/rooftop-props.js';
 import { streetPropsSteps } from './street-props-bundle.js';
@@ -29,9 +28,11 @@ import * as Dist from './districts.js';
 // 레이싱, 퀘스트는 번들 밖 모듈(public/racing, public/quests). 쓰는 번들 함수는 여기서 한 번 넘겨 준다.
 const extMod = n => (globalThis.__koopLib ||= { THREE, GLTFLoader, lruG, fmt, segProj, getSh, mkEl, ldJ, svJ, makeGeo, colGeo, loadGlbGeometries, mergeGeometries, Dist, pem: parseExternalMapInput, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, n3, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } }, import(/* @vite-ignore */ new URL(`${n}/${n}.js`, document.baseURI).href));
 import { koreaStreamDeps } from './korea-stream-deps.js';
+import { modelModule, modelTask } from './model-module.js';
 // 전국 스트리머 본체는 번들 밖(public/app-ext/korea-stream.js, 2026-12-22): 서울 밖으로 처음 나갈 때 URL로 한 번 불러 의존성을 넘긴다
-let ksP;
-export const loadKoreaStream = () => (ksP ||= import(/* @vite-ignore */ new URL('app-ext/korea-stream.js', document.baseURI).href).then(m => m.default(koreaStreamDeps())));
+// One lost download must not close the country outside Seoul, or the garage, for the whole visit.
+const lateModule = (file, deps) => { const body = modelModule(file); return modelTask(() => body().then(m => m.default(deps()))); };
+export const loadKoreaStream = lateModule('app-ext/korea-stream.js', koreaStreamDeps);
 // 번들 밖으로 옮긴 큰 기능(public/app-ext: 구역 로더, 날씨, 차량,항공 플릿; 번들 줄이기 2026-12-13): URL로 한 번 불러 의존성을 넘긴다.
 // 의존성은 예전 src 모듈이 가져오던 것과 같은 것(모듈 범위 이름: streamer.js 의 heightAt,assetUrl 등). node 테스트는 src 의 같은 이름 파일이 같은 make 를 부른다
 const propLevels = () => import(/* @vite-ignore */ new URL('app-ext/prop-levels.js', document.baseURI).href); // 소품 세 버전 전환
@@ -39,9 +40,9 @@ const APP_DEPS = {
   zones: () => ({ THREE, GLTFLoader, mergeGeometries, heightAt: sHeightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, loadGlbGeometries, earcut }),
   weather: () => ({ THREE, SEOUL_ORIGIN: Dist.SEOUL_ORIGIN }),
   decks: () => ({ THREE, GLTFLoader, assetUrl, propLevels }),
-  fleet: () => ({ THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, getFleetMeta: FleetModels.getFleetMeta, disposeObject3D, getSh, axes, fmt, makeGeo, lifeText }),
+  fleet: () => ({ THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, fleetBrake, fleetNight, FleetModels, getFleetMeta: FleetModels.getFleetMeta, disposeObject3D, getSh, axes, fmt, makeGeo, lifeText }),
 }, appExtP = {};
-const appExt = n => (appExtP[n] ||= import(/* @vite-ignore */ new URL(`app-ext/${n}.js`, document.baseURI).href).then(m => m.default(APP_DEPS[n]())));
+const appExt = n => (appExtP[n] ||= lateModule(`app-ext/${n}.js`, APP_DEPS[n]))();
 
 const { min: Mn, max: Mx, abs: Ma, hypot: Mh, PI } = Math;
 
@@ -64,7 +65,8 @@ export function createLazy(A) {
       const rails = scene.userData.railNear;
       rails?.prepare?.(st.pos.x, st.pos.z);
       const sp = getStreetProps();
-      for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
+      let shading;
+      for (let i = 30; i--; await 0) { for (const p of sp) p.update(.05, st.pos); shading = scene.userData.blockShade?.prepare(streamer.collider); }
       R.busStops?.update(.05, st.pos, env.tod);
       R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
       const s = streamer.stats(), zs = s.zeroHitch;
@@ -74,7 +76,7 @@ export function createLazy(A) {
       if (pending && frame === renderer.info.render.frame && !streamer.advanceUploads(renderer, camera)) zeroHitch.renderFrame();
       frame = renderer.info.render.frame;
       const busy = pending || s.inFlight || s.queued || s.commitQueueLen || zs.signQueue || zs.pendingDisposals || zs.signFetching
-        || rails?.busy || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
+        || shading || rails?.busy || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
       settled = busy ? 0 : settled + 1;
       if (settled < 2) await new Promise(r => setTimeout(r, 50));
     }

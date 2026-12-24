@@ -50,6 +50,10 @@ npm install
 npm run dev            # http://localhost:5199
 ```
 
+### PC version in Unreal
+
+A high-end PC version is being built in the same repository. It shows the same Korea and runs the same rules, drawn by Unreal Engine 5. It is a developer project for now, without a download. Start with the [Unreal project](apps/unreal/README.md) and [what is connected and what is still missing](docs/PC-HANDOFF.md#connected).
+
 ## How to contribute
 
 Press the `Contribute (O)` button at the top of the game screen to report something right where you are standing. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [nationwide roadmap](docs/OPEN-SOURCE-ROADMAP.md) for details. Everyone's share of the work and our thanks are in [CONTRIBUTORS.md](CONTRIBUTORS.md).
@@ -59,13 +63,12 @@ Open source leaderboard, 2026-12-24. Points come only from merged work; see [how
 
 | # | Who | Share | Points | This week | Recognition |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.1% | 3234.7 | 1255.7 | Pillar |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.3% | 3234.7 | 1255.7 | Pillar |
 | 2 | [lastdefiance20](https://github.com/lastdefiance20) | 13.6% | 601.6 | 550.2 | Pillar |
-| 3 | [eetaekim](https://github.com/eetaekim) | 9.8% | 434.3 | 268.9 | Core contributor |
+| 3 | [eetaekim](https://github.com/eetaekim) | 9.9% | 436.9 | 271.5 | Core contributor |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.5% | 109.5 | 77.0 | Core contributor |
 | 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.5% | 24.2 | 24.2 | Thanks list |
-| 6 | Codex | 0.3% | 12.3 | 12.3 | Thanks list |
-| 7 | yj-yu | 0.2% | 8.3 | 8.3 |  |
+| 6 | yj-yu | 0.2% | 8.3 | 8.3 |  |
 <!-- credits:top:end -->
 
 | Way | Good for | What you do |
@@ -177,6 +180,10 @@ npm install
 npm run dev            # http://localhost:5199
 ```
 
+### 언리얼 PC 버전
+
+같은 저장소에서 고사양 PC 버전을 함께 만들고 있습니다. 같은 한국과 같은 규칙을 언리얼 엔진 5로 그립니다. 아직은 개발용 프로젝트이고 내려받아 바로 하는 판은 없습니다. [언리얼 프로젝트](apps/unreal/README.md#한국어)와 [이어진 것과 남은 것](docs/PC-HANDOFF.md#connected)부터 보세요.
+
 ## 참여하는 방법
 
 게임 화면 위쪽의 `오픈소스 (O)` 버튼을 누르면 지금 서 있는 자리에서 바로 제보할 수 있습니다. 자세한 안내는 [CONTRIBUTING.md](CONTRIBUTING.md)와 [전국 확장 로드맵](docs/OPEN-SOURCE-ROADMAP.md)에 있습니다. 모두의 기여 비율과 감사 인사는 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 있습니다.
@@ -186,13 +193,12 @@ npm run dev            # http://localhost:5199
 
 | # | 누구 | 비율 | 점수 | 이번 주 | 인정 |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.1% | 3234.7 | 1255.7 | 기둥 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 73.3% | 3234.7 | 1255.7 | 기둥 |
 | 2 | [lastdefiance20](https://github.com/lastdefiance20) | 13.6% | 601.6 | 550.2 | 기둥 |
-| 3 | [eetaekim](https://github.com/eetaekim) | 9.8% | 434.3 | 268.9 | 핵심 기여자 |
+| 3 | [eetaekim](https://github.com/eetaekim) | 9.9% | 436.9 | 271.5 | 핵심 기여자 |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.5% | 109.5 | 77.0 | 핵심 기여자 |
 | 5 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.5% | 24.2 | 24.2 | 감사 명단 |
-| 6 | Codex | 0.3% | 12.3 | 12.3 | 감사 명단 |
-| 7 | yj-yu | 0.2% | 8.3 | 8.3 |  |
+| 6 | yj-yu | 0.2% | 8.3 | 8.3 |  |
 <!-- credits:top:end -->
 
 | 방법 | 이런 분께 | 하는 일 |

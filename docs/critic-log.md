@@ -1201,6 +1201,117 @@
 - 탐침에서 전주로 옮긴 뒤 근처 행동 줄에 'Tap transit card: Mullae Stn.'이 남아 있었다 (옛 자리 안내, 1/1 실행).
 - test:oss의 project-atlas, seoul-unesco-* 시험은 da72b6258에서도 같은 값으로 실패한다 (이번 변경과 무관한 지물 자료).
 
+## 26차: 가로 폰 시작 단추가 덮는 칩, 처음 18 ~ 45초 저장되지 않는 새 사람, 걷는 동안 숨은 폰 차 단추
+
+### 약점 (claude/project-thread-puupf4 a78bdbc39, SwiftShader, 영어 화면)
+- 844x340 시작 화면에서 붙어 다니는(sticky) 시작 단추가 '마음 힘든 사람', '전국' 칩을 덮어, 칩 가운데의 elementFromPoint가 #start였다. 필터를 누르려던 손가락이 게임을 시작했다. GPS는 화면 밖.
+- 새로 고른 사람을 일과 자리로 옮기는 18 ~ 45초 동안 saveCont와 keepLife가 life.moving이면 아무것도 적지 않아, 그 사이 새로 고치면 '이어서 살기'가 앞사람이고 이전 인물에 새 사람이 없었다. 이어한 직후 16 ~ 18초는 욕구(life.state.n)가 null.
+- 밖에서 걸을 때(body.nearby-mode) 정리 규칙이 #mb-btn-car를 display:none으로 숨겨, 24차에 고친 폰 걷기 화면의 차 단추가 세로, 가로 모두 사라졌다.
+- 작은 것: 위치판 'New Year's Day-dong'(신정동), 시민 대답 'Gyeonggi Gangchuwi (Gaming Weather)', 괄호 없는 로마자 가게 이름('Beogeoking', 'Yeokjeonsundaeguk'), '마음 힘든 사람' 후보의 웃는 얼굴, 이어하기 카드 'picking up from here'.
+
+### 고친 것
+- 시작 화면(`index.html`): 낮은 가로 화면(650px 넘고 높이 570px 이하)에서는 첫 단추를 지도 칸 아래 고정 자리에 둔다. 왼쪽 칸과 겹치지 않고, 지도는 그만큼 작아지며 남한, 북한 단추는 한 줄. '새 사람 선택'(이어하기 때)과 GPS는 왼쪽 칸 맨 아래(한 번 스크롤). 1440x900에서 큰 제목이 두 줄이 되어 시작 단추가 칸 밖에서 잘리던 것도 제목을 한 줄로 줄여 고쳤다. 고르기(무작위, 내 이름, 이어하기, GPS)는 하나도 빼지 않았다.
+- 이어하기(`npc-ui.js`, 새 `resume-spot.js`): 옮기는 중에는 life.moving에 가는 자리 { lat, lon }를 두고 그 자리와 시각을 적는다. 몸을 바꾼 직후 바로 cont.v1과 past.v1(얼굴 포함)에 적는다. 가는 자리를 모르는 옮김만 이전 기록을 둔다. 생활 모듈이 오기 전에 정한 욕구는 이 몸의 생활 칸에 먼저 넣고, 깃든 몸으로 시작하면 생활 모듈을 9초가 아니라 2초 뒤에 부른다.
+- 폰 차 단추(`src/ui/exploration.css`): 근처 행동 모드 숨김 목록에서 차 단추를 뺐다. 자리는 24차 그대로(세로 날기 왼쪽, 가로 날기 오른쪽 위).
+- `ui:overlap`의 sport, sland: 근처 행동 모드가 켜진 뒤, 근처 행동 줄(#use-action)이 떠 있는 상태(`car-call+use`)에서도 차 단추가 44px 이상, 맨 위, 겹침 0인지 보고, 한 번 눌러 운전까지 잰다.
+- 영어: 신정동, 신정1 ~ 7동 사전 (명절 '신정'은 그대로, 시작 화면 묶음 9개 다시 만듦). 괄호로 끝나는 짧은 틀('{s} 강추위 (게임 날씨)')도 틀로 옮긴다. 시민 대답의 식당, 공원 이름은 목록 이름 규칙(__i18n.name)으로, 이미 '영어 (한국어)'인 자리 값은 다시 읽지 않는다. 'Picking up from here'.
+- '마음 힘든 사람': 힘든 처지이면서 오늘 기분도 가라앉은(😞, 😐) 사람을 먼저 고르고, 모자라면 힘든 처지인 사람으로 채운다.
+
+### 잰 값
+| 항목 | 고치기 전 (a78bdbc39) | 고친 뒤 |
+|---|---:|---:|
+| 844x340 칩 가운데 elementFromPoint (sad, national, me), 스크롤 0 | #start, #start, .ld-cta | 3/3 자기 자신 |
+| 같은 칩, 맨 아래로 스크롤 | 3/3 | 3/3 |
+| 390x664, 1280x720, 1440x900 #ld-who 단추 (스크롤 0, 맨 아래) | 모두 자기 자신, 1440x900 #start는 칸 밖(#loading) | 모두 자기 자신, 1440x900 #start 자기 자신 (y 732) |
+| 844x340 '마음 힘든 사람' 탭 | 게임 시작 | 시작 화면 그대로, 후보 6명 바뀜, 얼굴 😐 3 😞 3 |
+| 새 사람 고른 뒤 cont.v1, past.v1 (c2 탐침, 10초와 20초) | 앞사람, 새 사람 없음 (45초에야) | 10초에 새 사람 (가는 자리, 시각), past 맨 앞 |
+| 새 사람 깃든 뒤 5초에 새로 고침 (c3) | 'Continue as' 앞사람 | 'Continue as Kim Yeongseon', 이전 인물 맨 앞, 얼굴 있음 |
+| 두 사람 번갈아 3번, 새로 고침 후 (alt 탐침) | | 6/6 같은 사람, 자리 0.1 m 안, 시계 0.5분 안, 지갑과 욕구 같음 |
+| 이어한 직후 욕구 null (c 탐침 B, D) | 16 ~ 18초 null | c2 10초부터 값 있음, n 탐침 생활 모듈 2초 뒤 |
+| 폰 걷기 기능 찾기의 car (m 탐침, 844x340) | 빈칸 | mb-btn-car 50x50, 탭 한 번에 운전 |
+| `ui:overlap` (6 화면) | | 0건, sport 차 4.1초, sland 7.0초 (차 모듈 첫 받기 포함) |
+| `CI=1 ui-overlap-check --verify --vp sport,pdesk` 두 번 | | 0건, 0건 |
+
+### 남은 것
+- 'Hyochang Park (효창공원)' 같은 뜻으로 옮긴 공원 이름이 문장 안에서 'Hyochang Park (Hyochang Park)'로 겹쳐 읽히는 경우가 있다 (한글은 남지 않음). '신림근린공원'은 'Sillim Neighborhood Gongwon'.
+- '전국' 목록(2,400명이 아닌 서울 이름 있는 시민 125명, 얼굴 없음, 창 제목), 'Local resident'와 'Unemployed'의 차이, 'age 43 Male'의 대문자, 비슷한 젊은 남성 얼굴, 도착 장면 겹침 2건, #hud-me 잘림, 밤 넘긴 아침의 욕구 100, 시작 전 받은 양 11 ~ 12 MB는 그대로다.
+- `pc:source:check -- --trace`는 a78bdbc39에서도 같은 곳(replay 7320 !== 10700)에서 실패해 `pc:impact`의 비교 기록이 만들어지지 않는다. `test:clients`의 pc-compat, pc-life(두 번 몸 바꾸기)는 통과, browser-check는 main에서도 같은 'economy.js 가져오기 실패'로 멈춘다.
+
+## 27차: 연결도 안 된 함께하기가 무너뜨린 욕구, 서울 밖의 지금 동, 다시 묻는 소개 카드
+
+### 약점 (claude/project-thread-puupf4 7aacecec0, SwiftShader, 영어 화면)
+- 함께하기를 누르면 연결 중(conn)에 벌써 시계가 실제 서울 시각으로 바뀌었다 (`src/univ-online.js` hour가 offline이 아니면 실제 시각). 일과 게임 시간(`gameTime`)은 3시간 넘게 뒤로 간 시계를 앞으로 건너뛴 것으로 세어 켤 때 +19시간, 끌 때 +5시간, 1분에 게임 24시간이 쌓였다. 끄는 순간 욕구 needStep이 5시간 몫을 한 번에 빼 배고픔 0, 친구 0, 기분 'A mess', 'Missed: Grocery shopping'. 서버가 막혀도 안내가 없었다.
+- 서울 밖 10곳 도착에서 장소판(#where)에 동, 읍, 면이 보인 곳 0. 대전, 부산은 동 자리에 'Daejeon Station', 'Busan Station'. 동 경계는 서울(`seoul-dongs.json`)뿐이었다.
+- 시작 화면에서 'Live a day as ...'를 누른 사람에게 소개 카드가 'Live as this person / Start as myself'를 한 번 더 물었고, 로딩이 걷힌 뒤 36초 넘게 몸이 묶여 있다 카드가 떴다. 가로 폰에서는 큰 지도 위에 떴다.
+- 작은 것: 직업 이름 414/480이 사전에 없어 폰 목표 'Gwalli Biseo', 소개 줄이 자료 한 줄('Seongchaeran (28) Seoul ... / Unemployed (성채란 ...)'), 주소의 '목5동'이 'Mok Bldg 5'.
+
+### 고친 것
+- 함께하기 시계(`public/online/univ-online.js`, `src/univ-online.js`): 실제 시각은 방에 들어간(welcome) 뒤부터 나갈 때까지만 (다시 붙는 중 포함). 8초 안에 못 들어가면 '함께하기 서버에 연결하지 못했어요. 혼자 계속하며 다시 시도해요'를 한 번 알린다.
+- 시계 출처 바뀜은 건너뛰기가 아니다 (`daily-life.js` gameTime, syncDay, `life.js` needStep, `npc-ui.js`): 혼자 시계와 실제 시각 사이를 오간 걸음은 앞뒤 어느 쪽이든 게임 시간, 욕구, 일한 시간 모두 0시간이고, 그 칸의 '놓친 일과'를 세지 않는다. 하루 마감(주거비)도 다시 오지 않는다. `tests/online-clock-switch.mjs`.
+- 서울 밖 지금 동: `scripts/build-kr-dong-points.mjs`가 `data/npc-4m/buildings.parquet` 전국 건물 대표점(행정동은 admdongkor 2025-04-01 경계와 대조한 값)을 동마다 1 ~ 10개 대표점으로 묶어 `public/data/kr-dong-points.json`(3,128개 동, 13,848점, gzip 86 KB)을 만든다. `public/app-ext/kr-dongs.js`가 가장 가까운 대표점의 동을 읽고, 서울 밖에 처음 들어설 때만 받는다 (번들 밖). 건물 대조 93.7%라 경계 근처는 틀릴 수 있는 근사다. 장소판과 폰 운전 줄은 '동, 구, 시, 도', 모르면 시, 군, 구만 (역 이름 없음). 영어: '의정부2동'은 'Uijeongbu 2-dong'(건물 동 Bldg 아님), '서구동'은 'Seogu-dong', 묶인 동('율량.사천동', 원래 가운뎃점)은 사전. `tests/kr-dongs.mjs`.
+- 소개 카드(`npc-spawn.js`): 다시 묻는 두 단추 대신 '하루 시작' 하나와 작은 '내 모습으로 하기'. 바깥 누르기, Esc, 움직이기도 그 사람으로 시작. 큰 지도, 메뉴, 폰이 열리면 닫는다. 자료 한 줄 소개는 쓰지 않는다.
+- 깃든 몸 세우기(`life-spawn.js` placeAt): 가까운 자리는 teleport의 구역, 표지물 받기를 기다리지 않고(몸은 이미 옮겨짐), 도로 칸 기다림은 횟수(60번) 대신 실제 6초. 기다리는 동안 걸어간 플레이어를 되돌리지 않는다.
+- 직업 이름 영어 414개 (`data/who-jobs-en.json`과 같은 자료의 oe).
+
+### 잰 값
+| 항목 | 고치기 전 (7aacecec0) | 고친 뒤 |
+|---|---:|---:|
+| 함께하기 켜고(서버 없음) 40 ~ 60초, 연결 중 시계 (net2, net3 데스크톱) | 19:22 > 14:16 (실제 시각) | 19:34 > 19:36, 그대로 흐름 |
+| 같은 동안 욕구 hun/ene/fun/soc/hyg | 30/61/77/30/47 > 29/74/89/30/82 | 92/63/76/35/46 > 92/64/76/34/45 |
+| 끈 뒤 욕구, 기분 | 0/42/25/0/45, 14 'A mess' | 91/64/76/34/45, 51 'So so' |
+| 'Missed' 알림, 0이 된 욕구 | 1, 2 | 0, 0 |
+| 연결 실패 안내 | 없음 ('Cancel connection' 40초) | 10 ~ 20초에 한 번 (토스트 대기열 포함), 재시도 끝에 'Together disconnected' |
+| 서울 밖 11곳 #where에 동, 읍, 면 + 시, 군, 구 (dong2, 세로 폰) | 0/10 (+ 경주 1) | 11/11, 역 이름 0 |
+| 11곳 예 | 'Daejeon Station, Dong-gu, Daejeon' | 'Jungang-dong, Dong-gu, Daejeon', 'Ua 1-dong, Deokjin-gu, Jeonju-si, Jeonbuk', 'Geoncheon-eup, Gyeongju, Gyeongbuk' |
+| 시작을 누르고 소개 카드까지 (w, 데스크톱 SwiftShader) | 61 ~ 68초 (로딩 걷힌 뒤 36초 묶임) | 39초 (깃든 몸 세우기에서 카드까지 3초) |
+| 폰 목표의 직업 이름 | 'Gwalli Biseo' | 'Executive secretary' |
+| JS gzip 합 (perf-budget) | 441.5 KB | 441.7 KB |
+| `ui:overlap` (6 화면) | | 0건 |
+
+### 남은 것
+- 시작 전 받은 양: 거리 재질 scan_relief.webp, scan_tint.webp 4.3 MB는 그대로다. 시작 전 셰이더 예열이 이 재질을 쓰므로 뒤로 미루면 첫 거리에서 셰이더를 다시 만드는 멈춤이 생길 수 있어 이번에는 건드리지 않았다.
+- '이동'(안산, 포항)은 UI 낱말 '이동 Move'와 겹쳐 'Move'로 읽힌다. '중동', '평동'은 'Jungdong', 'Pyeongdong'. 폰 비행 줄에서 'Choryang 2-dong (초량2동)'이 137 px 칸에 잘린다 (경고).
+- 도착 장면 겹침(#journey-cat과 #city-quiz, #npc-life-btn과 #city-banner, .npc-bub와 #city-banner), 지하철 앱 첫 열기, 밤 넘긴 아침 욕구, 폰 힙, 한국어 위치판 순서는 그대로다.
+- 방에 실제로 들어갔다 나오는 경우는 node 시험(시계를 바꿔)으로만 봤다. 이 환경은 방 서버가 막혀 있다.
+- `pc:source:check -- --trace`는 7aacecec0에서도 같은 곳(replay 7320 !== 10700)에서 실패해 `pc:impact` 비교 기록이 만들어지지 않는다. `test:clients`는 고치기 전에 통과.
+
+## 28차: 큰 창 머리의 장소 글, 집 밖에서 쌓이던 집밥, 서울 밖에서 새던 한글
+
+### 약점 (claude/project-thread-puupf4 15009edf41, SwiftShader, 영어 화면)
+- 큰 지도, Quests, Search 창 머리의 지금 장소 글(.wh-here)이 제목 옆에 붙어 가운데 아이콘 줄 위에 겹쳐 그려졌다. 성남 수진1동에서 데스크톱 큰 지도는 My life, Friends, Quests, Search 아이콘 4개, 가로 폰은 3개를 덮었고, 큰 지도에는 같은 장소 글이 두 번(#map-here) 있었다. 배경 없는 글이라 `ui:overlap`이 잡지 못했다.
+- 시계를 누르면 몸이 집에서 9.5 km(성남 일터 앞), 327 km(부산역) 떨어져 있어도 요약에 집밥, 아침 씻기, 가족과 아침 이야기, '집에서 쉬기'가 쌓이고 배고픔이 100이 되었다. 화면은 '일정 멈춤, 집에서 327 km'라고 하면서 요약은 집에서 지낸 하루라고 했다.
+- 서울 밖에서만 영어 화면에 한글이 샜다. 장소 글이 'Sujin 1-dong, Sujeong-gu, Seongnam-si, Gyeonggi (수진1동 수정구 성남시 경기)'처럼 한국어로는 거꾸로인 괄호를 달고 두 배 길었고, 폰 날씨 줄 뒤 '(평년 추정)'은 옮겨지지 않았다. 목격담 소식은 'Choryang2Dong (동)'으로 장소판의 'Choryang 2-dong'과 달랐다. 폰 운전 줄은 'Choryang 2-dong (초...'로 괄호가 열린 채 잘렸다.
+- 작은 것: 세로 폰 운전 중 접힌 '오늘의 소원'이 속도판 위 13 px를 덮음, 검색과 홈 위젯 이름의 쉼표 뒤 빈칸 없음('Gwanghwamun,Gyeongbokgung Palace'), 퀘스트 'Seoul Mobeomtaek-si', 'City bus (시내버스 노선 승무)', 대전 은행동이 'Bank-dong'.
+
+### 고친 것
+- 창 머리(`public/ui/screens.js` header, `screens.css`): 제목과 지금 장소를 한 묶음으로 두고 장소 글은 제목 아래 작은 한 줄 하나. 너비는 아이콘 줄 왼쪽 끝 10 px 앞까지(퀘스트의 진행 상황 몫은 뺌), 넘치면 괄호부터 빼고 말줄임, 전체 글은 title. 큰 지도의 #map-here는 없애 창마다 장소 글은 하나. 퀘스트의 'Progress' 펼치기는 Esc 앞 오른쪽 끝으로 옮겼다 (가로 폰 844x340에서 My life 아이콘을 덮던 것). 창 크기가 바뀌면 다시 맞춘다. 장소는 늘 보인다 (사용자 규칙).
+- `scripts/ui-overlap-check.mjs`: 큰 창 여섯(My life, Friends, Quests, Search, 메뉴, 큰 지도)을 열고 긴 서울 밖 장소 글을 넣어 머리 줄을 잰다. 제목, 장소 글 상자와 머리의 button, kbd, details(메뉴 닫기 포함)가 2 px 넘게 겹치면, 아이콘 가운데를 다른 것이 덮으면, 한 창에 장소 글이 둘이면 실패.
+- 시간 넘기기(`public/npc/skip-away.js`, `npc-ui.js`): 넘기는 동안 몸은 그 자리에 있으므로, 집 80 m 밖이면 집에서만 하는 칸(집에서 쉬기와 잠, 집밥), 끼니때 집밥, 아침 씻기와 가족 이야기, 침대 잠을 하지 않은 것으로 둔다. 밖에서 사 먹는 칸(외식, 카페, 장보기)과 일은 그대로. 요약에 한 줄: '🧳 집에 가지 못해 집 일과 N개를 못 했어요', 밤을 넘겼으면 '🌙 집에 가지 못하고 밖에서 밤을 보냈어요 (집 일과 N개 못 함)'. 생활권(40 km) 밖도 같은 한 줄. 집에서 넘기면 예전 그대로 쌓인다. 넘기는 동안 집으로 가는 길은 풀지 않는다 (단순화). `tests/skip-away.mjs` (가짜 시계, 시민 125명, test:oss).
+- 서울 밖 이름(`public/i18n/i18n.js`): 번호 동('초량2동', '중1동')은 이름으로 읽어 'Choryang 2-dong'. 행정동, 읍, 면 줄기는 사전 낱말로 옮기지 않는다('은행동' Eunhaeng-dong, '토성면' Toseong-myeon, 전에는 Bank-dong, Saturn-myeon). 시각이나 그림 글자가 앞에 붙은 장소 줄도 같은 규칙. 그래서 전국 3,128개 동 장소 글이 서울처럼 괄호 없이 영어만 (전에는 791개가 괄호 한국어). 쉼표 뒤 빈칸.
+- 폰 날씨 줄(`public/phone/phone.js`): 장소 글과 '(평년 추정)'을 따로 옮겨 '(seasonal estimate)'. 목격담 소식(`public/god/sighting.js`)의 동은 같은 규칙으로 장소판과 같은 글자.
+- 폰 운전, 비행 줄(`src/main.js`, `src/mobile-touch.css`): 좁으면 구 줄 끝을 먼저 줄이고 동은 지킨다. 잘리면 괄호부터 빼서 괄호가 열린 채 남지 않는다.
+- 작은 것: 세로 폰 운전 중 접힌 소원을 속도판 위로(`public/ui/side-dock.js`), 'Seoul deluxe taxi', 'City bus route driving'.
+
+### 잰 값
+| 항목 | 고치기 전 (15009edf41) | 고친 뒤 |
+|---|---:|---:|
+| 수진1동 큰 지도 머리: 장소 글과 아이콘 겹침 쌍 (비평 `__wh`, 데스크톱 / 세로 폰 / 가로 폰) | 5 / 0 / 4 | 0 / 0 / 0 |
+| 같은 곳 Quests 머리 | 2 / 0 / 1 | 0 / 0 / 0 |
+| 큰 지도 한 창의 장소 글 수 | 2 | 1 |
+| `ui:overlap` 머리 검사 (desk, sland, land, sport, port, 창 5 ~ 6개씩) | 검사 없음 | 0건 (전체 0건, PASS) |
+| 9.5 km 밖에서 시계 누르기 (데스크톱, 08:22 > 10:22) 요약의 집밥 | 'Breakfast ... 1 home meal(s)', 배고픔 30 > 67 | 집밥 0, 배고픔 30 > 0 |
+| 같은 곳 밤 넘기기 (18:41 > 07:23, 18:07 > 07:19) | 'Dinner, Home, resting, Breakfast, Morning chat with family ... 2 home meal(s)', 배고픔 30 > 83 | 'Time away from home ... 🌙 Spent the night away from home (4 home routine(s) missed)', 집밥 0, 욕구 모두 0 |
+| 집(4 m)에서 같은 넘기기 | | 'Dinner, Commuting, Home, resting, Breakfast, Morning wash, Morning chat with family ... 2 home meal(s)', 배고픔 47 > 92 |
+| 전국 3,128개 동 장소 글 가운데 괄호 한국어 | 791 | 0 |
+| 폰 날씨 줄 (수진1동) | '... (수진1동 수정구 성남시 경기) (평년 추정)' | '... Gyeonggi (seasonal estimate)' |
+| 목격담 소식 (초량2동) | 'Choryang2Dong (동)' | 'Choryang 2-dong' (장소판과 같음) |
+| JS gzip 합 (perf-budget) | 447.9 KB | 448.0 KB |
+
+### 남은 것
+- 넘기는 동안 몸은 움직이지 않는다. 밖에서 밤을 보내면 욕구가 모두 0까지 떨어지는데, 실제라면 집으로 가거나 어딘가에서 쉬었을 것이다. 넘기기에서 집으로 가는 길을 시간으로 푸는 것은 다음 일이다.
+- 검색 창은 목록 첫 줄을 미리 볼 때만 큰 창이 되어 `ui:overlap`의 머리 검사가 이 환경에서는 검색 창을 열지 못한 화면이 있다 (그 화면은 건너뛰고 알린다).
+- 비평의 나머지 작은 것(경복궁 전각 안 도착, Nearby activities 패널이 Follow를 덮음, 소개 카드의 지금 할 일, 부산 퀴즈 보기, 지도 이름 'Teukbyeolsirip', 검색 'KTX Gyeongbuseon (🚄 KTX 경부선)', 운전 중 제한 속도 표지가 속도 눈금 위)는 그대로다.
+
 ## 20차 추가 기록: 멀티플레이 택시는 실제로 타고 간다
 
 ### 약점. 시계는 현실인데 택시는 순간이동

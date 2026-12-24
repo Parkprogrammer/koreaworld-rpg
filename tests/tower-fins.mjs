@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FACE, wallFaces } from '../public/props-ext/facade-relief.js';
-import { STYLES, between, doorAmong, doorPlace, faceFins, lobbyParts, lobbyWall, stoneSurface, towerStyle } from '../public/props-ext/tower-fins.js';
+import { CAP, POST, STYLES, between, doorAmong, doorPlace, edgeParts, entranceLight, entranceRow, faceFins, lobbyParts, lobbyWall, stoneSurface, towerEdges, towerStyle } from '../public/props-ext/tower-fins.js';
 
 const shader = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url))).px[1][1];
 for (const s of ['ch.g>.35?1:ch.b>.49?4:ch.r>=.285?3:ch.r>=.25?2:0', 'fract(vMapUv.x*.5)-.5', 'abs(pu.y-.27)', '.055,.195', 'mod(fl,3.)'])
@@ -19,6 +19,14 @@ function wall(tint, flip) {
   do r = it.next(); while (!r.done);
   assert.equal(r.value.length, FACE);
   return r.value;
+}
+// Two rows of one wall become one face only when their storeys are equally high. The row above a shop front can be lower.
+for (const [mid, n] of [[53.8, 1], [52.6, 2]]) {
+  const q = (y0, y1, v) => ({ pos: [0, y0, 7, 16, y0, 7, 0, y1, 7, 16, y1, 7], uv: [0, v, 10, v, 0, v + 1, 10, v + 1] }), a = q(50, mid, 1552), b = q(mid, mid + 3.8, 1553);
+  const it = wallFaces({ pos: [...a.pos, ...b.pos], norm: Array(8).fill([0, 0, 1]).flat(), uv: [...a.uv, ...b.uv], col: Array(24).fill(.3), idx: [0, 3, 1, 0, 2, 3, 4, 7, 5, 4, 6, 7], detail: new Float32Array(8) }, null);
+  let r;
+  do r = it.next(); while (!r.done);
+  assert.equal(r.value.length / FACE, n, 'faces of two rows');
 }
 const fins = (F, x, z, range = 84) => { const out = []; faceFins(F, 0, x, z, range, (...b) => out.push(b)); return out; };
 STYLES.forEach((s, i) => {
@@ -47,6 +55,7 @@ assert.ok(some.length > 0 && some.every(b => b[0] < 5), 'only the near end of a 
   assert.ok(cut.length > plain.length && cut.filter(crosses).length > 0);
   assert.deepEqual(other, plain, 'a board on another wall changes nothing');
   assert.deepEqual(between(0, 10, [[4, 5], [.2, 1]]), [[1, 4], [5, 10]]);
+  assert.deepEqual(between(0, 10, [[4, 5], [70, 75], [-9, -7]]), [[0, 4], [5, 10]], 'a board on the next building stretches nothing');
 }
 // The ground storey: foot, band, piers and one entrance, on the same bays.
 {
@@ -70,8 +79,72 @@ assert.ok(some.length > 0 && some.every(b => b[0] < 5), 'only the near end of a 
   assert.ok(parts(null).length < 12 && parts(door, [], false).length < 20, 'little without the door or far away');
   const board = parts(null, [[4, 1, 53.7, 54]]).filter(b => Math.abs(b[8] - .62) < .001);
   assert.ok(board.length === 2 && board.every(b => Math.abs(b[0] - 4) > b[7] / 2 + .99), 'the band leaves a name board free');
+  // a street that climbs 10 cm a metre: a level landing with steps, and one level top of the foot from pier to pier
+  const hill = lobbyWall(F, 0, x => 50 + x * .1), up = doorPlace(hill, false), on = [];
+  lobbyParts(hill, up, [], true, (...b) => on.push(b));
+  const floor = 50 + (up[0] + up[1] * .8) * .1, slab = on.find(b => Math.abs(b[9] - 1.15) < .001 && Math.abs(b[7] - up[1] * 1.6) < .01);
+  assert.ok(slab && Math.abs(slab[1] + slab[8] / 2 - floor) < .02, 'the landing is level with the highest ground at the door');
+  assert.equal(doorPlace(lobbyWall(F, 0, x => 48 + x * .28), false), null, 'no door on a street too steep for a landing');
+  const feet = on.filter(b => Math.abs(b[9] - .21) < .001);
+  assert.ok(feet.length <= 5 && feet.every(b => b[1] + b[8] / 2 > 50 + (b[0] + b[7] / 2) * .1 + .3), 'the foot covers the higher end of each piece');
+  // the lowest storey half under the ground: the door frame reaches above the band, and the band stops beside it
+  const deep = lobbyWall(F, 0, () => 52), door2 = doorPlace(deep, true), all2 = [];
+  lobbyParts(deep, door2, [], true, (...b) => all2.push(b));
+  assert.equal(door2[1], 2);
+  assert.ok(all2.some(b => b[1] + b[8] / 2 > 54.85 && Math.abs(b[0] - door2[0]) < .01), 'a lintel over the tall door');
+  assert.ok(all2.filter(b => Math.abs(b[8] - .62) < .001).every(b => Math.abs(b[0] - door2[0]) > b[7] / 2 + 1.6), 'no band across the door');
   const sh = { vertexShader: '#include <beginnormal_vertex>', fragmentShader: '#include <color_fragment>#include <roughnessmap_fragment>#include <metalnessmap_fragment>' };
   stoneSurface(sh);
   assert.ok(sh.vertexShader.includes('vStP =') && ['stoneOn = step', 'roughnessFactor = mix', 'metalnessFactor *='].every(s => sh.fragmentShader.includes(s)));
 }
-console.log('tower fins: five styles follow the painted grid');
+// After dark: the shader finds canopy, lamps and plate by size, so exactly one box each may have those sizes, and the row for the light map.
+{
+  const w = lobbyWall(wall(TINT[0]), 0, () => 50.1);
+  for (const [grand, lamps] of [[true, 4], [false, 2]]) {
+    const door = doorPlace(w, grand), all = [];
+    lobbyParts(w, door, [], true, (...b) => all.push(b));
+    const slab = all.filter(b => b[9] > 1.2 && Math.abs(b[8] - .1) < .002);
+    assert.equal(slab.length, 1, 'one canopy');
+    assert.equal(slab[0][9] > 2, grand);
+    const lit = all.filter(b => b[10] > 1.2);
+    assert.equal(lit.length, lamps);
+    for (const b of lit) assert.ok(Math.abs(b[0] - door[0]) + .09 < slab[0][7] / 2 && b[1] < slab[0][1] && Math.abs(b[2] - 7 - slab[0][9] * .55) < .01, 'a lamp under the canopy, where the shader paints its light');
+    assert.equal(all.filter(b => Math.abs(b[9] - .006) < .0008).length, 3);
+    assert.equal(all.filter(b => Math.abs(b[9] - .025) < .0008).length, 1);
+    const row = entranceRow(w, door);
+    assert.deepEqual([row[0], row[1], row[5], row[6], row[7]].map(v => +v.toFixed(3)), [+door[0].toFixed(3), 7, 0, 1, 1]);
+    assert.ok(Math.abs(row[2] - 53) < 1e-6 && row[8] > 0 && row[8] < 2);
+  }
+  STYLES.forEach((s, i) => assert.ok(fins(wall(TINT[i]), 8, 20).every(b => b[9] < 1 && b[10] < 1.2 && Math.abs(b[9] - .006) > .001 && Math.abs(b[9] - .025) > .001), 'no bar is taken for a lamp'));
+  const sh = { uniforms: {}, fragmentShader: '#include <emissivemap_fragment>' }, night = { value: 1 };
+  entranceLight(sh, night);
+  assert.ok(sh.uniforms.uStNight === night && sh.fragmentShader.includes('totalEmissiveRadiance += glow') && !/undefined|NaN/.test(sh.fragmentShader));
+}
+// The outline: caps that meet at the corners and a cover on each outer corner.
+{
+  // an L shaped plan, 16 m by 16 m with an 8 m notch: five outer corners and one inner corner
+  const P = [[0, 0], [0, 16], [8, 16], [8, 8], [16, 8], [16, 0]], rows = [];
+  P.forEach((a, i) => { const b = P[(i + 1) % 6], L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = new Array(FACE).fill(0); [f[0], f[1], f[2], f[3], f[4], f[5]] = [...a, ...b, 50, 80.4]; f[7] = L / 1.6; f[8] = 1552; f[9] = 1560; f[12] = -(b[1] - a[1]) / L; f[13] = (b[0] - a[0]) / L; f[17] = .2; f[18] = .3; f[19] = .4; rows.push(f); });
+  const F = new Float32Array(rows.flat()), run = (F, solid) => { const it = towerEdges(F, solid); let r; do r = it.next(); while (!r.done); return r.value; }, boxes = (list, signs) => { const out = []; for (const w of list) edgeParts(F, w, (...b) => out.push(b), signs); return out; };
+  const all = run(F), out = boxes(all), post = out.filter(b => Math.abs(b[9] - POST) < 1e-6);
+  assert.equal(all.length, 6);
+  assert.equal(post.length, 10, 'two sides on each outer corner, none on the inner one');
+  assert.equal(out.length, 22);
+  assert.ok(all.every(w => w[2] < 1.01 && w[3] < 1.01));
+  for (const b of out) assert.ok(b.every(Number.isFinite) && b[1] - b[8] / 2 > 49.99 && b[1] + b[8] / 2 < 81.33, 'between the ground and the roof');
+  const cap = out.filter(b => Math.abs(b[9] - CAP) < 1e-6);
+  assert.equal(cap.length, 6);
+  assert.ok(Math.abs(Math.max(...cap.map(b => b[7])) - 16 - 2 * CAP) < 1e-6, 'caps meet at the corner');
+  // no cap where a taller part of the building continues, no cover against a neighbour
+  assert.ok(run(F, () => 120).every(w => !w[1]), 'a wall under a tower part');
+  assert.equal(run(F, x => x > 16 ? 90 : -Infinity).filter(w => w[1]).length, 5, 'a neighbour against one side');
+  // a round tower of 24 pieces has caps and no corner covers
+  const R = new Float32Array(Array.from({ length: 24 }, (_, i) => { const f = [...rows[0]], a = i / 12 * Math.PI, b = (i + 1) % 24 / 12 * Math.PI; f[0] = -20 * Math.cos(a); f[1] = 20 * Math.sin(a) * -1; f[2] = -20 * Math.cos(b); f[3] = 20 * Math.sin(b) * -1; const L = Math.hypot(f[2] - f[0], f[3] - f[1]); f[12] = -(f[3] - f[1]) / L; f[13] = (f[2] - f[0]) / L; if (f[12] * f[0] + f[13] * f[1] < 0) { [f[0], f[1], f[2], f[3]] = [f[2], f[3], f[0], f[1]]; f[12] *= -1; f[13] *= -1; } return f; }).flat());
+  assert.ok(run(R).every(w => w[1] && !w[4].length && w[2] < .2));
+  assert.equal(run(R).length, 24);
+  // a board over a corner interrupts the cover
+  const west = post.filter(b => b[5] < -.9).length, cut = boxes(all, [[0, 1, 60, 61, 1.5, -1, 0]]).filter(b => Math.abs(b[9] - POST) < 1e-6 && b[5] < -.9).length;
+  assert.equal(cut, west + 1);
+  STYLES.forEach(s => assert.ok([s.up?.[2], s.across[3]].every(d => !d || Math.abs(d - CAP) > .002 && Math.abs(d - POST) > .002), 'no bar is taken for a cap'));
+}
+console.log('tower fins: five styles follow the painted grid, caps and corner covers meet');

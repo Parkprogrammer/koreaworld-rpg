@@ -123,6 +123,7 @@ assert.ok(acs > 300 && acs < 700, 'about 0.4 units per upper floor ' + acs);
     }
     assert.equal(placeUnits(K.units, wallSigns(street([3, 12.1, 0, 14, 9, 0, 1]))).length, 0, 'a wall full of boards carries none');
     assert.deepEqual(placeUnits(K.units, wallSigns(street([]))).map(q => [q[1], q[2]]), K.units.map(() => [0, 0]), 'no signs, nothing moves');
+    for (const [v, , up] of placeUnits(K.units.map(v => ({ ...v, low: 4.2 })), wallSigns(street([])))) assert.ok(v.y + up >= 4.3, 'above the painted board of a shop front');
     const [u] = K.units, [[, a, h]] = placeUnits([u], wallSigns(street([])), [[u.x + .3, u.y, u.z]]);
     assert.ok(a || h, 'aside of a unit of another layer');
   }
@@ -179,6 +180,8 @@ for (let seed = 0; seed < 200; seed++) {
   assert.ok(Math.abs(Math.abs(x) - 2.35) < .01 && z > 3 && z < 4.5, 'at the mouth corner ' + x.toFixed(2) + ',' + z.toFixed(2));
   assert.ok(Math.cos(yaw) > .8, 'faces up the alley');
   assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => false, seed), null, 'corner taken');
+  assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, () => false), null, 'open corner: no pavement or wall');
+  assert.ok(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, (x, z, ox) => Math.abs(x + ox * 1.2) > 3.4), 'wall 1.2 m behind the post');
 }
 assert.ok(ms > 70 && ms < 130, 'about half of the mouths ' + ms);
 assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, () => null, () => true, 3), null, 'no street at the end');
@@ -348,6 +351,17 @@ await streamedAlleys();
   assert.deepEqual(piers.map(p => p[0]), [-1, 3, 5, 29, 31]);
   assert.ok(piers.every(p => p[1] + p[5] / 2 > 2.1 && p[1] - p[5] / 2 <= .3), 'piers from the ground to above the coping');
   assert.deepEqual(wallTrim([run[0]]), []);
+  // school gate posts and the slab over the door: columns on the side away from the building, standing on the ground, none without one
+  const { gateTrim, isPorch, isPost } = await import('../public/props-ext/house-walls.js');
+  const post = { x: 3.3, y: -.3, z: 0, yaw: 0, s: [.6, 2.2, .6], col: [1, 1, 1] }, slab = { x: 0, y: 2.8, z: 0, yaw: 0, s: [5, .3, 3], col: [1, 1, 1] };
+  assert.ok(isPost(post) && !isPost(slab) && isPorch(slab) && !isPorch(piece(0)));
+  const gate = gateTrim([post, slab], () => 0, (x, z) => z < -1.5), cols = gate.filter(q => q[4] === .11);
+  assert.deepEqual(cols.map(q => q[2]), [1.25, 1.25]);
+  assert.ok(cols.every(q => q[1] - q[5] / 2 < .001 && q[1] + q[5] / 2 > 2.8) && gate.every(q => q.slice(0, 7).every(Number.isFinite)));
+  assert.equal(gate.filter(q => q[4] === 2.46 && q[2] === -1.45).length, 1, 'a double door at the wall');
+  assert.equal(gateTrim([slab], x => x * .2, (x, z) => z < -1.5).filter(q => q[4] === 2.46).length, 0, 'no door across a slope');
+  assert.equal(gateTrim([slab], () => 0, () => false).filter(q => q[4] === .11).length, 0);
+  const shaft = gate.filter(q => q[0] === 3.3); assert.ok(Math.max(...shaft.map(q => q[1] + q[5] / 2)) <= 2.05);
   // render has no piers, a fence stays open over the gate in the middle piece, pickets stay few and near
   const long = [piece(0, 0, 4), piece(4, 0, 4), piece(8, 0, 4)], fences = [];
   const made = wallTrim(long, () => ({ kind: 1, red: true, col: [.5, .5, .4], fence: [.1, .1, .1] }), fences);

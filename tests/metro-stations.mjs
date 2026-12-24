@@ -255,7 +255,9 @@ assert.equal(exits.length,owners.length);
   assert.ok(!st.metro);
   const near=look(.4,22);
   assert.ok(near && !distant.visible);
-  assert.ok(near.material.uniforms.crop.value.elements[0]>2,'zoomed aperture uses a cropped view');
+  // crop leads from the mouth to the picture: take the way to the screen out, and the enlargement is left.
+  const toScreen=near.matrixWorld.clone().premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix);
+  assert.ok(near.material.uniforms.crop.value.clone().multiply(toScreen.invert()).elements[0]>2,'zoomed aperture uses a cropped view');
   assert.ok(metroOpening[4]>0);
   assert.ok(!st.metro);
   st.bike=true;
@@ -598,6 +600,36 @@ try {
   forward(Math.ceil(publicHall.path.route.length*4)+10);
   assert.ok(!st.metro && st.pos.distanceTo(target.lip)<1.3);
   assert.equal(entries,beforeFares);
+  // Let go of the key anywhere in the hall and walk on. The walker reaches the
+  // gates and is not sent up another stair on the way.
+  const priorEntries=entries;
+  for(const name of ['강남','상수','방학','양원']) {
+    const s=stations.find(s=>s.name===name);
+    for(const pause of [4,10,20,30]) {
+      enter(s._i);
+      const t=st.metro;
+      for(let j=0;j<3000 && st.metro===t && !t.barrier.pending;j++) t.step(.05,[j%pause?1:0,0,true]);
+      assert.ok(st.metro===t && t.barrier.pending,name+' reaches the gates after a pause every '+pause);
+      await tick();
+      t.cancel();
+    }
+  }
+  entries=priorEntries;
+  // Pushing into a front corner of the hall must not leave it.
+  enter(stations.findIndex(s=>s.name==='관악'));
+  const cornered=st.metro;
+  for(let j=0;j<3000 && cornered.z<cornered.path.hall+1;j++) forward(1);
+  for(const side of [-1,1]) {
+    cornered.x=side*(cornered.room.half-1.5);
+    cornered.z=cornered.path.hall+1;
+    st.camYaw=cornered.yaw;
+    for(let j=0;j<40;j++) {
+      const last=st.pos.clone();
+      cornered.step(.05,[1,side,true]);
+      assert.ok(cornered.z>=cornered.path.hall && (!j || st.pos.distanceTo(last)<.6),'held in the corner');
+    }
+  }
+  cornered.cancel();
   // Sadang: 8 is north of the hall. In by 8 and out by 7, both on the wall
   // beside the gates, without ever looping past the far side of the hall.
   const sadang=stations.find(s=>s.id==='sadang');
@@ -642,6 +674,29 @@ try {
   forward(Math.ceil(out.path.route.length*4)+10);
   assert.ok(!st.metro && st.pos.distanceTo(eight.lip)<1.4);
   assert.equal(entries,beforeFares);
+  {
+    // Stand still on the escalators: in on one belt, out on the other.
+    enter(exits.findIndex(e=>Math.hypot(e.x-pin('8').x,e.z-pin('8').z)<.1));
+    const belted=st.metro, still=()=>belted.step(.05,[0,0,false]);
+    const [streetBelt,hallBelt]=belted.path.route.belts;
+    for(let j=0;j<200 && belted.z-belted.path.lip<streetBelt.to;j++) still();
+    assert.ok(Math.abs(belted.z-belted.path.lip-streetBelt.to)<.05,'carried off the first belt');
+    belted.z=belted.path.lip+hallBelt.from+.1;
+    still();
+    for(let j=0;j<20;j++) still();
+    assert.ok(belted.x<-.7,'the belt into the station runs on the right');
+    for(let j=0;j<200;j++) still();
+    assert.ok(Math.abs(belted.z-belted.path.lip-hallBelt.to)<.05);
+    st.camYaw=belted.yaw;
+    for(let j=0;j<40 && belted.z-belted.path.lip>hallBelt.to-4;j++) belted.step(.05,[1,0,false]);
+    assert.ok(belted.x>0,'the way out uses the other belt');
+    for(let j=0;j<200;j++) still();
+    assert.ok(Math.abs(belted.z-belted.path.lip-hallBelt.from)<.05);
+    st.camYaw=belted.yaw;
+    for(let j=0;j<80 && belted.z-belted.path.lip>streetBelt.to-.5;j++) belted.step(.05,[1,0,false]);
+    for(let j=0;j<200 && st.metro;j++) still();
+    assert.ok(!st.metro,'carried out to the pavement');
+  }
   if(!sample) assert.deepEqual(surfaceStations,new Set(Object.keys(openPlatforms).map(k=>k.split('/')[0])));
   console.log('[PASS] surface exteriors',surfaceStations.size,'stations,',surfaceExits,'approaches');
   console.log('[PASS] two street stairs, one public concourse, no charge');
@@ -797,6 +852,22 @@ try {
   }
   initial.front(); assert.ok(initial.ride.cab);
   initial.action(); assert.ok(!initial.ride.cab,'F leaves the cab');
+  // The view key: third person in the coach, seated or standing, and out of the cab.
+  {
+    const away=()=>{ initial.step(.001,[0,0,false]); return Math.hypot(walk.camera.position.x-st.pos.x,walk.camera.position.z-st.pos.z); };
+    initial.x=0; initial.z=centre; st.camYaw=initial.yaw+Math.PI/2;
+    assert.ok(away()<.01 && initial.hideSelf,'a coach starts in first person');
+    assert.ok(initial.swapView() && away()>2 && !initial.hideSelf,'third person along the aisle');
+    for(let i=0;i<24;i++) {
+      st.camYaw=initial.yaw+i*Math.PI/12;
+      away();
+      const f=initial.run.platforms[initial.shown], at=walk.camera.position;
+      const across=(at.x-initial.ride.pose.x)*Math.sin(initial.yaw)+(at.z-initial.ride.pose.z)*Math.cos(initial.yaw);
+      assert.ok(f && Math.abs(across)<1.2,'the camera stays between the coach walls');
+    }
+    initial.front(); assert.ok(initial.swapView() && !initial.ride.cab,'the view key leaves the cab');
+    assert.ok(initial.swapView() && away()<.01 && initial.hideSelf,'and back to first person');
+  }
   initial.x=2.4; initial.z=centre;
   // Cross the aisle from the seat, then walk along it to the centre door.
   st.camYaw=initial.yaw;
@@ -993,6 +1064,13 @@ try {
     assert.ok(t.z>=t.path.hall);
     assert.ok(!t.hideSelf,'camera can trail the passenger into a side door');
     assert.ok(walk.camera.getWorldDirection(new THREE.Vector3()).y>-.7,'look ahead into the concourse');
+    // First person: the eye is the passenger's own, and the body is not drawn.
+    globalThis.__game={...globalThis.__game,cj:{fp:true}};
+    t.step(.001,[0,0,false]);
+    assert.ok(!t.swapView() && t.hideSelf && Math.abs(walk.camera.position.distanceTo(st.pos)-1.62)<1e-6,'first person in the hall');
+    globalThis.__game.cj.fp=false;
+    t.step(.001,[0,0,false]);
+    assert.ok(!t.hideSelf && walk.camera.position.distanceTo(st.pos)>1.7,'third person again');
     st.camYaw=t.yaw+Math.PI;
     const x=t.x;
     for(let i=0;i<8;i++) t.step(1/60,[1,0,true]);

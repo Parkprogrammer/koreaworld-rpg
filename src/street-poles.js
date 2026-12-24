@@ -23,7 +23,7 @@ import { thinLine } from '../public/lib/thin-line.js';
 
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
 // 숫자 상수는 쓰는 곳에 같은 리터럴로 바꿈(번들 gzip 절감, 값,연산 순서 같아 결과 비트 동일), 아래 객체가 이름,값 표(도구,문서용, 번들에선 tree-shake로 빠짐)
-export const POLE = { H: 11.6, SPACING: 40, START: 17, EDGE: 1.2, JUNCTION: 8, TRANSFORMER_P: 0.25, CLS: [4, 5, 6] };
+export const POLE = { H: 11.6, SPACING: 40, START: 10, EDGE: 1.2, JUNCTION: 8, JUNCTION_ALLEY: 5, TRANSFORMER_P: 0.25, CLS: [3, 4, 5, 6], C3_MAX_W: 9 };
 // Wires (spans, telecom bundles, service drops) and the bank of three transformers: public/app-ext/service-drops.js, outside the bundle
 
 // 순수 배치(three 비의존, 노드 검사용). roads: 전봇대를 세울 roadSegs({c,w,bridge,pts:[[x,z],…]}),
@@ -54,24 +54,33 @@ export function* placePolesSteps({ roads, index = roads, heightAt, isBlocked, ma
   const out = [];
   for (const r of roads) {
     yield;
-    if (![4, 5, 6].includes(r.c) || r.bridge || !r.pts || r.pts.length < 2) continue;
+    // Two lane tertiary streets (c3, up to 9 m drawn) keep their overhead lines in Seoul too: Garosu-gil, Seongsu, Haebangchon,
+    //   Sinchon side streets all show poles in street view. Wider ones are mostly underground (estimate; KEPCO line records not used).
+    if (!([4, 5, 6].includes(r.c) || r.c === 3 && r.w <= 9) || r.bridge || !r.pts || r.pts.length < 2) continue;
     const side = hash(r.pts[0][0], r.pts[0][1]) < 0.5 ? 1 : -1, off = r.w / 2 + 1.2;
-    let a = 17, last = null, ends = [r.pts[0], r.pts.at(-1)]; // last: 이 길에서 직전에 선 기둥
+    let a = 10, last = null, ends = [r.pts[0], r.pts.at(-1)]; // last: 이 길에서 직전에 선 기둥
     for (let i = 1; i < r.pts.length && out.length < maxCount; i++) {
       const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], L = Mhypot(bx - ax, bz - az);
       if (L < 0.01) continue;
-      const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz * side, nz = ux * side;
+      const ux = (bx - ax) / L, uz = (bz - az) / L;
       for (let s; a < L; a += s) {
         s = 7;
-        const qx = ax + ux * a, qz = az + uz * a, x = qx + nx * off, z = qz + nz * off;
-        // 노면 위(자기 길 포함 모든 길: 폭 절반 + 0.3m), 간선은 보도까지 8m
-        if (near(x, z, 9, s => dist(x, z, s) < s.hw + (s.r.c < 3 ? 8 : 0.3))) continue;
+        const qx = ax + ux * a, qz = az + uz * a;
+        // Alley poles stand right at the edge, against the house walls. 1.2 m out often lands inside a house footprint in dense
+        //   alleys (37% of Mangwon-dong spots dropped), so try 0.45, 0.7, then 1.2 m out, then the other side (estimate).
+        //   노면 위(자기 길 포함 모든 길: 폭 절반 + 0.3m), 간선은 보도까지 8m
+        let x = 0, z = 0, nx = 0, nz = 0, found = false;
+        for (const sd of [side, -side]) for (const o of [r.w / 2 + .45, r.w / 2 + .7, off]) {
+          if (found) break;
+          nx = -uz * sd; nz = ux * sd; x = qx + nx * o; z = qz + nz * o;
+          found = !near(x, z, 9, s => dist(x, z, s) < s.hw + (s.r.c < 3 ? 8 : 0.3)) && !isBlocked(x, z);
+        }
+        if (!found) continue;
         // 교차로 8m: ① 다른 길 중심선이 기준점 8m 안에서 15° 넘게 꺾여 지나감 ② 다른 길의 끝점(노드)이 전봇대 8m 안
         //, 단 이 길 끝점과 겹치고 평행한 끝점(청크 경계에서 끊긴 같은 길의 이어짐)은 제외
-        const J = 8;
+        const J = r.c > 3 ? 5 : 8; // alley poles often stand right at the corner, outside both road surfaces
         const endNear = (ex, ez, s) => Mhypot(ex - x, ez - z) < J && !(Mabs(s.ux * uz - s.uz * ux) < 0.26 && ends.some(e => Mhypot(e[0] - ex, e[1] - ez) < 0.5));
         if (near(qx, qz, J, s => s.r !== r && (Mabs(s.ux * uz - s.uz * ux) > 0.26 && dist(qx, qz, s) < J || s.e0 && endNear(s.ax, s.az, s) || s.e1 && endNear(s.bx, s.bz, s)))) continue;
-        if (isBlocked(x, z)) continue;
         const y = heightAt(x, z);
         if (!Number.isFinite(y)) continue;
         const p = { x, y, z, yaw: Matan2(-nz, nx), tr: hash(x, z) < 0.25 };
@@ -114,7 +123,8 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
   // 물 위(하천 옆길)에도 세우지 않는다
   // 공원,잔디,모래밭 한가운데 길(한강공원 산책로 등)엔 전봇대가 없다: 사방 10,20m 8곳 중 6곳 이상이 숲(1),잔디(2),모래(8),갯벌(9),습지(10)이고 잔디가 한 곳이라도 있으면 생략(숲만인 산동네 골목은 그대로)
   //   땅 색은 길 폭 + 6m 안을 도시(0)로 칠해 두어 공원 길 바로 옆은 잔디로 안 잡힌다: 잔디 3곳 이상이거나, 잔디가 있고 60,120m 안에 물(3)이 있으면(강,하천 둔치 공원) 생략
-  const park = (x, z) => { if (!coverAt) return false; if (coverAt(x, z) === 3) return true; let n = 0, g = 0, w = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; if (coverAt(x + a * 6, z + b * 6) === 3) w++; } return g > 2 || g > 0 && (n > 5 || w > 0); };
+  //   돌로 포장한 광장(6)이 8곳 중 3곳 이상이면 광장 한가운데이므로 생략(수원 화성행궁 광장)
+  const park = (x, z) => { if (!coverAt) return false; if (coverAt(x, z) === 3) return true; let n = 0, g = 0, w = 0, q = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 6) q++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; if (coverAt(x + a * 6, z + b * 6) === 3) w++; } return q > 2 || g > 2 || g > 0 && (n > 5 || w > 0); };
   const maxCount = 1500;
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;

@@ -23,7 +23,7 @@ export function detectMobileGpuInfo(renderer) {
 
 export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subway, map, quests, avatar, onToggleCar, onActionG, onToast } = {}) {
   const qs = new URLSearchParams(location.search), cq = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : { matches: false };
-  const qT = qs.get('touch'), forceLow = qs.get('lowspec') === '1';
+  const qT = qs.get('touch'), forceLow = qs.get('lowspec') === '1' || !!globalThis.__koopLite;
   let gpuCache = null, enabled = qT === '1' ? true : qT === '0' ? false : !!cq.matches;
   let lowSpecActive = false, lowSpecReason = '', disposed = false, lookDrag = null, pinchDist = 0;
   let running = false, runTap = null, lastMode;
@@ -53,7 +53,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     if (disposed) return false;
     lowSpecActive = true; lowSpecReason = reason;
     env?.setQuality?.('low');
-    if (renderer) { renderer.setPixelRatio(Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1)); renderer.shadowMap.enabled = false; }
+    if (renderer) { renderer.setPixelRatio(Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, globalThis.__koopLite?.cap?.() || 1)); renderer.shadowMap.enabled = false; }
     if (sun) sun.castShadow = false;
     avatar?.setShadowCast?.(false);
     if (!quiet) onToast?.('📱 모바일 최적화 적용 (DPR ≤ 1.0, 그림자 OFF, 저화질)');
@@ -111,7 +111,13 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
 
   const bindHold = (btn, set, code) => {
     const fingers = new Set();
+    let lx = 0, ly = 0;
     held.set(btn, fingers);
+    // In flight the thumb that holds a button can also turn the view by sliding.
+    btn.onpointermove = e => {
+      if (st?.mode !== 'fly' || !fingers.has(e.pointerId)) return;
+      applyLookDelta(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY;
+    };
     const end = e => {
       e.stopPropagation();
       if (!fingers.delete(e.pointerId) || fingers.size) return;
@@ -120,7 +126,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     btn.onpointerdown = e => {
       if (!enabled || btn.hidden) return;
       e.stopPropagation(); e.preventDefault(); cap(btn, e.pointerId);
-      fingers.add(e.pointerId);
+      fingers.add(e.pointerId); lx = e.clientX; ly = e.clientY;
       if (fingers.size === 1) {
         set(true, e); btn.classList.add('held');
         if (code) { buzz(); setKey(code, true); }
@@ -249,6 +255,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     lab(btnBoost, dr ? '🔥 부스트' : fl ? '🔥 가속' : '⚡ 달리기');
     lab(btnJump, dr ? (air ? '⬆️ 상승' : wheel && !vehicles?.isBoat ? '🅿️ 핸드브레이크' : '🛑 브레이크') : fl ? '⬆️ 상승' : '⬆️ 점프');
     btnDescend.hidden = dr ? !air : !fl;
+    (fl ? actionsEl : ctxEl).append(btnDescend); btnCar.hidden = fl; // up and down side by side under the thumb
     lab(btnFly, fl ? '🚶 착지' : '🦾 변신');
     btnFly.classList.toggle('accent-fly', fl);
   }
@@ -292,6 +299,21 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     // A toggled run key outlives normal touchend, including after the stick is released.
     if (e.type === 'touchcancel' || vKeys.size > Number(running) || L.id !== null || drive.held || pinch.size || runTap || boostHeld || jumpHeld || descendHeld) clearVirtualInputs();
   };
+  // A browser makes no click from a second finger, so buttons did nothing while the other thumb held the stick or a pedal.
+  // Controls that act on pointerup themselves stop the event before it gets here.
+  let tap2 = null, made = null;
+  const onTap2 = e => {
+    if (!enabled || e.pointerType !== 'touch' || e.isPrimary) return;
+    const b = e.target.closest?.('button, [role=button]');
+    if (e.type === 'pointerdown') tap2 = b && { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, b };
+    else if (tap2?.id === e.pointerId) {
+      const t = tap2; tap2 = null;
+      if (b === t.b && !b.disabled && e.timeStamp - t.at < 1000 && Mh(e.clientX - t.x, e.clientY - t.y) < 16) { made = { b, at: e.timeStamp }; b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: t.x, clientY: t.y })); }
+    }
+  };
+  // Should a browser click for that finger after all, one tap must not count twice.
+  const onOwn = e => { if (made && e.isTrusted && e.timeStamp - made.at < 500 && made.b.contains(e.target)) { made = null; e.preventDefault(); e.stopImmediatePropagation(); } };
+  addEventListener('pointerdown', onTap2); addEventListener('pointerup', onTap2); addEventListener('click', onOwn, true);
   addEventListener('touchend', onTE, true); addEventListener('touchcancel', onTE, true);
   addEventListener('resize', syncClasses); addEventListener('blur', clearVirtualInputs); addEventListener('pagehide', clearVirtualInputs); D.addEventListener('visibilitychange', onVis);
   cq.addEventListener?.('change', onCq); topBtn?.addEventListener('click', onTop);
@@ -302,6 +324,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     update, setEnabled, toggle, setLeftStick, dragLook: applyLookDelta, clearVirtualInputs, applyLowSpecSafeguard, evaluateFpsSample, refreshContextLabels,
     dispose() {
       if (disposed) return; disposed = true; adoptMo?.disconnect(); clearVirtualInputs(); drive.show(false); style.remove();
+      removeEventListener('pointerdown', onTap2); removeEventListener('pointerup', onTap2); removeEventListener('click', onOwn, true);
       removeEventListener('touchend', onTE, true); removeEventListener('touchcancel', onTE, true);
       removeEventListener('resize', syncClasses); removeEventListener('blur', clearVirtualInputs); removeEventListener('pagehide', clearVirtualInputs); D.removeEventListener('visibilitychange', onVis);
       cq.removeEventListener?.('change', onCq); topBtn?.removeEventListener('click', onTop);

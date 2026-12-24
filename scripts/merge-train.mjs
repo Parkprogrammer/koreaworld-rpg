@@ -13,14 +13,16 @@ import { tmpdir } from 'node:os';
 import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
-import { groupOf, isSharedList, keepParts, mergeShared } from './lib/json-merge.mjs';
+import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
 // Works on branches that are older than the script too.
 const MERGE_MAIN = '```\ngit fetch origin main && mkdir -p /tmp/koop && git archive origin/main scripts/merge-main.mjs scripts/lib/json-merge.mjs | tar -x -C /tmp/koop && node /tmp/koop/scripts/merge-main.mjs\n```';
+const OWN_CHECK = 'its own full check is not finished';
 const urgent = 'urgent'; // Published as soon as it lands.
 const repo = 'repos/yj-yu/koreaworld-rpg/';
 const lanes = 2; // Combined results checked side by side. Each one takes up to eight of about twenty runners.
+const few = 3; // So many latecomers are worth a check of their own.
 const options = { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] };
 const git = (...args) => execFileSync('git', args, options).trim();
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -38,16 +40,26 @@ function api(path, ...args) {
   }
 }
 
+// A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
+function deciding(runs) {
+  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
+  return full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+}
+
+// The runs of a PR, with the one that only waits for a runner to sum up its jobs already answered (see settled below).
+export function answered(runs, jobsOf) {
+  const run = deciding(runs), early = run && run.status !== 'completed' && settled(jobsOf(run.id));
+  return early ? runs.map(r => r === run ? { ...r, status: 'completed', conclusion: early } : r) : runs;
+}
+
 // May this PR board now? { go }, { wait: reason } or { out: reason }. `runs` are its CI runs on this commit, newest first.
 export function admit(pr, runs, labelled) {
   if (pr.draft) return { wait: 'draft' };
   if (pr.base.ref !== 'main') return { out: 'The PR does not target main.' };
-  const full = runs.filter(r => r.conclusion !== 'skipped' && !/^Quick, /.test(r.display_title));
-  // A push and a label in the same second start two runs, and one cancels the other. The one that goes on decides.
-  const run = full.find(r => r.conclusion === 'success') || full.find(r => r.status !== 'completed') || full.find(r => r.conclusion !== 'cancelled') || full[0];
+  const run = deciding(runs);
   // GitHub starts no checks for a PR that conflicts with main, so waiting for them would never end.
   if (!run && pr.mergeable === false) return { out: 'It conflicts with `main`, so its checks cannot start. Run `node scripts/merge-main.mjs` on the branch and push.' };
-  if (!run || run.status !== 'completed') return { wait: 'its own full check is not finished' };
+  if (!run || run.status !== 'completed') return { wait: OWN_CHECK };
   if (run.conclusion !== 'success') return { out: (run.conclusion === 'cancelled' ? 'Its own check was cancelled or ran out of time: ' : 'Its own checks failed: ') + run.html_url };
   // Someone outside could push after a maintainer has read and labelled the PR. The label starts a run too, so the first one counts.
   if (pr.head.repo?.full_name !== pr.base.repo.full_name && !(Date.parse(labelled) >= Date.parse(runs.at(-1).created_at)))
@@ -145,10 +157,10 @@ function changes(from, to) {
 export function missing(ours, theirs) {
   const { rerun, tests, phases, build } = overlap(ours, theirs);
   if (rerun.length) return null;
-  return { done: !tests.length && !phases.length && !build, tests, phases };
+  return { done: !tests.length && !phases.length && !build, tests, phases, build };
 }
 
-function join(base, head, message) {
+function join(base, head, message, waits = false) {
   let tree;
   try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', '-z', base, head).split('\0')[0]; }
   catch (e) {
@@ -158,13 +170,16 @@ function join(base, head, message) {
     catch (error) { console.error(`Could not settle ${head} onto ${base}: ${error.message}`); return null; }
     if (!tree) return null;
   }
-  return git('commit-tree', tree, '-p', base, '-p', head, '-m', message);
+  const said = tidy(base, tree);
+  if (said.clash) console.log(`Two English texts for ${said.clash} with ${head}`);
+  if (said.clash && waits) return null;
+  return git('commit-tree', said.tree, '-p', base, '-p', head, '-m', message);
 }
 
 // Conflicts that need no decision, settled as scripts/merge-main.mjs does: shared lists keep the entries of both sides,
 // and a made group that both sides changed stays as `base` has it (see GENERATED). Anything else: null.
 function settle(base, [tree, ...rows]) {
-  const open = new Map(), put = new Map(), groups = new Set();
+  const open = new Map(), put = new Map(), groups = new Set(), keyed = [];
   for (const row of rows) {
     const found = /^(\d+) ([0-9a-f]+) ([123])\t(.+)$/s.exec(row);
     if (!found) break;
@@ -182,10 +197,20 @@ function settle(base, [tree, ...rows]) {
       const { conflicts, data } = mergeShared(file, ...[1, 2, 3].map(stage => bytes(stages[stage])));
       if (conflicts.length) return null;
       put.set(file, save(data));
-    } else return null;
+    } else if (all(stages) && /\.m?js$/.test(file)) keyed.push(file);
+    else return null;
   }
   const dir = mkdtempSync(join_(tmpdir(), 'koop-settle-'));
   try {
+    // Both sides counted up the name of a shader (see SHADER_KEY): with main's name on all sides the rest has to merge by itself.
+    for (const file of keyed) {
+      const stages = open.get(file), sides = alignShaderKeys(blob(stages[2]), blob(stages[1]), blob(stages[3]));
+      if (!sides) return null;
+      sides.forEach((side, i) => writeFileSync(join_(dir, String(i)), side));
+      const merged = spawnSync('git', ['merge-file', '-p', '0', '1', '2'], { ...options, cwd: dir });
+      if (merged.status !== 0) return null;
+      put.set(file, save(merged.stdout));
+    }
     for (const group of groups) {
       for (const file of group.whole) put.set(file, git('rev-parse', `${base}:${file}`));
       for (const [file, patterns] of Object.entries(group.parts)) {
@@ -217,17 +242,76 @@ export function within(commit, base) {
   try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
 }
 
+// Two PRs can each add the same Korean text to the dictionary. Git joins that without a word, on two lines apart, and the tests of the
+// dictionary then fail for the whole group (2026-12-24: PR 1417 with 1424, and 1441). The same line twice is kept once. With two
+// different English texts the second PR waits (`clash`).
+const DICTIONARY = 'public/i18n/en.json';
+export function sayOnce(text) {
+  const seen = new Map(), lines = [];
+  let clash;
+  for (const line of text.split('\n')) {
+    const [, key, value, comma] = /^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")(,?)\s*$/.exec(line) || [];
+    if (key && seen.get(key) === value) {
+      if (!comma) lines.push(lines.pop().replace(/,\s*$/, '')); // the last entry went, so the one before it ends the list
+      continue;
+    }
+    if (key && seen.has(key)) clash ??= JSON.parse(key);
+    if (key) seen.set(key, value);
+    lines.push(line);
+  }
+  return { text: lines.join('\n'), clash };
+}
+// The tree of `tree` with every text once. `clash` names a text with two meanings.
+function tidy(base, tree) {
+  if (!git('diff', '--name-only', base, tree, '--', DICTIONARY)) return { tree };
+  const text = execFileSync('git', ['show', `${tree}:${DICTIONARY}`], options), once = sayOnce(text);
+  if (once.text === text) return { tree, clash: once.clash };
+  const dir = mkdtempSync(join_(tmpdir(), 'koop-words-'));
+  try {
+    const run = (input, ...args) => execFileSync('git', args, { ...options, input, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: join_(dir, 'index') } }).trim();
+    const oid = run(once.text, 'hash-object', '-w', '--stdin');
+    run('', 'read-tree', tree);
+    run('', 'update-index', '--cacheinfo', `100644,${oid},${DICTIONARY}`);
+    return { tree: run('', 'write-tree', '--missing-ok'), clash: once.clash };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 // Merge commits in order, exactly as they will land. A PR that conflicts with an earlier one waits for the next train.
 export function assemble(base, prs) {
   const aboard = [], alone = [], later = [];
   let tip = base;
   for (const pr of prs) {
-    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
+    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`, tip !== base);
     if (next) { tip = next; aboard.push(pr); }
     else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
     else later.push(pr);
   }
   return { tip, aboard, alone, later };
+}
+
+// Who came first goes first. An older PR that merges by itself and only waits for its own check would be sent back if a younger one
+// that conflicts with it landed meanwhile, and again after the next merge of `main` (2026-12-24: PR 1434 six times). So the younger
+// one waits, for at most 45 minutes after the last commit of the older one, and never when it is urgent.
+// `waits`: PRs whose own check is still running, `clash(a, b)`: whether b no longer joins once a is in.
+export function reserve(ready, waits, clash, now = Date.now(), patience = 45 * 60e3) {
+  const held = new Map();
+  for (const pr of ready) {
+    if (pr.labels.some(l => l.name === urgent)) continue;
+    const first = waits.find(w => w.pr.number < pr.number && now - w.since < patience && clash(w.pr, pr));
+    if (first) held.set(pr.number, first.pr.number);
+  }
+  return held;
+}
+// Trees of pairs that were already joined, so that the train asks once for each state of the two and of `main`.
+const pairs = new Map();
+export function clashes(base, a, b) {
+  const key = [base, a.head.sha, b.head.sha].join();
+  if (!pairs.has(key)) {
+    const files = pr => new Set(git('diff', '--name-only', base + '...' + pr.head.sha).split('\n')), mine = files(a);
+    const first = [...files(b)].some(f => mine.has(f)) && join(base, a.head.sha, 'try');
+    pairs.set(key, !!first && !!join(base, b.head.sha, 'try') && !join(first, b.head.sha, 'try', true));
+  }
+  return pairs.get(key);
 }
 
 function say(text) {
@@ -252,13 +336,31 @@ function labelled() {
   }
 }
 
+// One request lists up to 100 PRs, and one the newest runs of all of them. The token may make 1,000 requests an hour, and a commit
+// that passed stays passed.
+const passedOnce = new Set();
 function waiting() {
-  return labelled().map(({ number }) => {
-    const pr = api('pulls/' + number);
-    const runs = api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${pr.head.sha}&per_page=30`).workflow_runs;
-    const fork = pr.head.repo?.full_name !== pr.base.repo.full_name;
+  const found = [];
+  for (let page = 1; ; page++) {
+    const list = api(`pulls?state=open&sort=created&direction=asc&per_page=100&page=${page}`);
+    found.push(...list.filter(pr => pr.labels.some(l => l.name === label)));
+    if (list.length < 100) break;
+  }
+  const newest = api('actions/workflows/ci.yml/runs?event=pull_request&per_page=100').workflow_runs;
+  return found.map(pr => {
+    const { number, head } = pr, fork = head.repo?.full_name !== pr.base.repo.full_name;
+    if (!fork && passedOnce.has(head.sha) && !pr.draft && pr.base.ref === 'main') return { pr, go: true };
+    // Older runs of this commit matter only when none is on the way.
+    const going = deciding(newest.filter(r => r.head_sha === head.sha));
+    let runs = !fork && going && going.status !== 'completed' ? [going] :
+      api(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head.sha}&per_page=30`).workflow_runs;
+    runs = answered(runs, id => api(`actions/runs/${id}/jobs?per_page=100`).jobs);
     const since = fork && api(`issues/${number}/events?per_page=100`).filter(e => e.event === 'labeled' && e.label.name === label).pop()?.created_at;
-    return { pr, ...admit(pr, runs, since) };
+    // Only a single PR's answer says whether it conflicts.
+    if (!runs.length) pr.mergeable = api('pulls/' + number).mergeable;
+    const answer = admit(pr, runs, since);
+    if (answer.go) passedOnce.add(head.sha);
+    return { pr, ...answer };
   });
 }
 
@@ -367,7 +469,7 @@ export function settled(jobs) {
 
 // Start a workflow on one commit and wait for its result. When somebody aboard leaves, nothing can land from it any more,
 // so it is stopped and the others ride again at once.
-async function dispatch(workflow, branch, commit, aboard) {
+async function dispatch(workflow, branch, commit, aboard, lost = () => false) {
   git('push', '--quiet', '--force', 'origin', commit + ':refs/heads/' + branch);
   api(`actions/workflows/${workflow}/dispatches`, '-X', 'POST', '-f', 'ref=' + branch);
   const end = Date.now() + 40 * 60e3;
@@ -379,8 +481,8 @@ async function dispatch(workflow, branch, commit, aboard) {
     const early = run && i % 2 === 0 && settled(api(`actions/runs/${run.id}/jobs?per_page=100`).jobs);
     if (early) return { ...run, conclusion: early };
     const gone = run && i % 4 === 0 ? left(aboard, labelled()) : []; // once a minute, the hourly number of requests is limited
-    if (gone.length) {
-      say(gone.map(n => '#' + n).join(', ') + ' left during the checks. The others ride again.');
+    if (gone.length || lost()) {
+      say(gone.length ? gone.map(n => '#' + n).join(', ') + ' left during the checks. The others ride again.' : 'The group ahead did not land. Everyone rides again: ' + aboard.map(p => '#' + p.number).join(', '));
       try { api(`actions/runs/${run.id}/cancel`, '-X', 'POST'); } catch { /* it just ended */ }
       return { ...run, conclusion: 'cancelled', gone };
     }
@@ -388,18 +490,16 @@ async function dispatch(workflow, branch, commit, aboard) {
   throw new Error('The checks did not finish in 40 minutes: ' + branch);
 }
 
-// Check one combined result. The commit has main as its only parent, so the plan sees every PR's files.
-// `only` limits it to the checks that a pass on an earlier main does not cover. The build and boot always run.
-async function check(lane, base, { tip, aboard, only }) {
-  const message = 'Merge train check' + (only ? '\n\nOnly: ' + JSON.stringify({ phases: only.phases, tests: only.tests }) : '');
+// Did this group fail to land, or will it?
+const doomed = t => !!(t.failed || t.over && !t.over.landed);
+
+// Check one combined result. The commit has one parent, main or the group ahead, so the plan sees the files of every PR aboard.
+// `only` limits it to the checks that a pass on an earlier main does not cover. The build always runs, the boot only when something that is shipped can differ.
+async function check(lane, { base, tip, aboard, only, lead }) {
+  const message = 'Merge train check' + (only ? '\n\nOnly: ' + JSON.stringify({ phases: only.phases, tests: only.tests, build: only.build }) : '');
   const commit = git('commit-tree', tip + '^{tree}', '-p', base, '-m', message);
-  const run = await dispatch('checks.yml', 'merge-train/' + lane, commit, aboard);
-  const result = { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', gone: run.gone, url: run.html_url };
-  if (!result.ok && !result.cancelled) {
-    // Without names the group is halved instead.
-    try { Object.assign(result, await findBad(lane, base, aboard, run.id)); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); }
-  }
-  return result;
+  const run = await dispatch('checks.yml', 'merge-train/' + lane, commit, aboard, () => lead && doomed(lead));
+  return { ok: run.conclusion === 'success', cancelled: run.conclusion === 'cancelled', gone: run.gone, url: run.html_url, id: run.id };
 }
 
 const mainNow = () => { git('fetch', '--quiet', 'origin', 'main'); return git('rev-parse', 'FETCH_HEAD'); };
@@ -470,105 +570,169 @@ function land(base, tip, aboard) {
   return false;
 }
 
-async function run() {
-  const told = new Map();
-  let suspects = [], lost = 0;
-  let passed = []; // Groups that passed on an earlier main: { prs, base, tip }
-  const script = () => git('rev-parse', mainNow() + ':scripts/merge-train.mjs'), mine = git('rev-parse', 'HEAD:scripts/merge-train.mjs');
-  for (;;) {
-    // This job can run for hours. The next one is already queued, and it starts with the repaired script.
-    // It would not know about a group that passed and only has to land, so that comes first.
-    if (!passed.length && script() !== mine) return say('The train script changed on main. The next run takes over.');
-    const list = waiting(), ready = new Map();
-    for (const w of list.sort((a, b) => rank(a.pr) - rank(b.pr))) {
-      if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
-      else if (w.go) ready.set(w.pr.number, w.pr);
-      else if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
-    }
-    if (!ready.size) {
-      if (publish(false) !== 'later') return say('Nobody else is ready.');
-      // Stay until what landed is published. Whoever becomes ready meanwhile rides.
-      await wait(60e3);
-      continue;
-    }
-    const base = mainNow();
-    git('fetch', '--quiet', 'origin', ...[...ready.keys()].map(n => `pull/${n}/head`));
-    for (const [n, pr] of ready) {
-      // The workflow token may not change workflows, and a change to the checks deserves a person.
-      const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
-      const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
-      if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
-      if (!files.some(f => f.startsWith('.github/'))) continue;
-      ready.delete(n);
-      sendBack(pr, 'It changes `.github/`, so it is merged by hand with `npm run ci:fresh`.', '`.github/`를 바꾸는 PR은 `npm run ci:fresh`로 직접 병합합니다.');
-    }
-    // A group that already passed keeps its members, so that only what main added since is checked.
-    const trials = [];
-    passed = passed.filter(p => p.prs.every(q => ready.get(q.number)?.head.sha === q.head.sha));
-    for (const p of passed.slice(0, lanes)) {
-      const next = onward({ aboard: p.prs, base: p.base, tip: p.tip }, base);
-      if (next) trials.push(next);
-    }
-    passed = [];
-    const kept = new Set(trials.flatMap(t => t.aboard.map(p => p.number)));
-    // GitHub can list a PR as open for a moment after it landed.
-    for (const [n, pr] of ready) if (within(pr.head.sha, base)) { ready.delete(n); unlabel(n); }
-    const next = nextTrials([...ready.keys()].filter(n => !kept.has(n)), suspects.map(g => g.filter(n => !kept.has(n))), lanes - trials.length,
-      [...ready.values()].filter(p => p.labels.some(l => l.name === urgent)).map(p => p.number));
-    suspects = next.later;
-    trials.push(...next.trials.map(group => assemble(base, group.map(n => ready.get(n)))));
-    for (const t of trials) for (const pr of t.alone) {
-      ready.delete(pr.number);
-      sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN, '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
-    }
-    const riding = trials.filter(t => t.aboard.length);
-    if (!riding.length) continue;
-    say('On ' + base.slice(0, 10) + ': ' + riding.map(t => t.aboard.map(p => '#' + p.number).join(' + ')).join(' | '));
-    const results = await Promise.all(riding.map(async (t, i) => {
-      t.base = base;
-      for (let round = 0; ; round++) {
-        const result = t.only?.done ? { ok: true } : await check(i + 1, t.base, t);
-        // At once, without waiting for the other group.
-        if (!result.ok || (result.landed = land(t.base, t.tip, t.aboard)) || round === 3) return result;
-        // Main moved in a way that needs more checks. They start now too: the other group may take a quarter of an hour.
-        const next = onward(t, mainNow());
-        if (!next) return result;
-        say('Passed, but main moved. Repeating the shared checks: ' + t.aboard.map(p => '#' + p.number).join(', '));
-        Object.assign(t, next);
+// Keep up to two groups on the way. They never wait for each other to start: while one is checked, those who became ready
+// meanwhile follow as the next group. It is joined onto the one ahead, not onto main, so when that lands nothing has to be
+// checked again. If the one ahead does not land, the result of the follower means nothing and its PRs ride again, blamed for nothing.
+// `io` does everything outside, so that tests can drive this with pretend PRs.
+export async function shuttle(io) {
+  const riding = new Map(); // lane -> { aboard, base, tip, only, lead, suspect, done, failed, over }
+  let suspects = [], lost = 0, stop;
+  let passed = []; // Groups that passed on an earlier main: { aboard, base, tip }
+  const names = aboard => aboard.map(p => '#' + p.number).join(', ');
+
+  async function ride(lane, t) {
+    for (let round = 0; ; round++) {
+      const result = t.only?.done ? { ok: true } : await io.check(lane, t);
+      if (t.lead && (t.lead.failed || !(await t.lead.done).landed)) return { void: true };
+      if (result.cancelled) return result;
+      if (!result.ok) {
+        t.failed = true; // Known before the job that names the PRs has ended.
+        return { ...result, ...await io.blame(lane, t, result) };
       }
-    }));
-    let cancelled = false, broken;
-    for (const [i, { base, tip, aboard }] of riding.entries()) {
-      const { ok, url } = results[i], numbers = aboard.map(p => p.number);
-      cancelled ||= results[i].cancelled && !results[i].gone;
-      if (results[i].cancelled) say('Cancelled, will be repeated: ' + url);
-      else if (ok) {
-        if (results[i].landed) continue;
-        passed.push({ prs: aboard, base, tip });
-        say('Passed, but not landed. If main moved, only the shared checks are repeated: ' + numbers.map(n => '#' + n).join(', '));
-      } else {
-        say('Failed ' + numbers.map(n => '#' + n).join(', ') + ': ' + url);
-        // Nobody aboard broke these. The PRs keep their places until a repair of main joins them.
-        if (results[i].main?.length) broken = results[i].main.join(', ');
-        // Name them all at once if the tests tell. The others ride again together.
-        if (results[i].bad?.length) {
-          for (const { number, tests, beside } of results[i].bad) {
-            const at = tests.join(', '), others = beside.map(n => '#' + n).join(', ');
-            sendBack(aboard.find(p => p.number === number), `It breaks ${at} on the current \`main\`${others && ' joined with ' + others}. Run: ${url}`,
-              `지금 \`main\`${others && '에 ' + others + '를 합친 결과'}에서 ${at} 시험이 실패합니다.`);
-          }
-          continue;
-        }
-        if (results[i].main?.length) continue;
-        const s = split(numbers);
-        suspects.push(...s.suspects);
-        if (s.drop) sendBack(aboard[0], 'It fails together with the current `main`: ' + url, '지금 `main`과 합치면 검사에 실패합니다.');
-      }
+      if (io.land(t)) return { ...result, landed: true };
+      // Main moved in a way that needs more checks. They start at once.
+      const next = round < 3 && io.onward(t);
+      if (!next) return result;
+      io.say('Passed, but main moved. Repeating the shared checks: ' + names(t.aboard));
+      Object.assign(t, next);
     }
-    if (broken) throw new Error(`main itself fails ${broken}. Add a PR that repairs it with "node scripts/merge-train.mjs add". The others keep their places.`);
-    lost = cancelled ? lost + 1 : 0;
-    if (lost === 3) throw new Error('The checks were cancelled three times');
   }
+  function start(t) {
+    let lane = 1;
+    while (riding.has(lane)) lane++;
+    riding.set(lane, t);
+    io.say('On ' + (t.lead ? 'the group ahead' : String(t.base).slice(0, 10)) + ': ' + names(t.aboard));
+    t.done = ride(lane, t).then(result => { t.over = result; return result; });
+    t.done.catch(() => {}); // The loop below meets the error too.
+  }
+  function finish(t) {
+    const { ok, landed, cancelled, gone, url, main, bad } = t.over, numbers = t.aboard.map(p => p.number);
+    if (t.over.void) return;
+    lost = cancelled && !gone ? lost + 1 : 0;
+    if (lost === 3) stop = new Error('The checks were cancelled three times');
+    if (landed) return;
+    if (cancelled) return io.say('Cancelled, will be repeated: ' + url);
+    if (ok) {
+      passed.push(t);
+      return io.say('Passed, but not landed. If main moved, only the shared checks are repeated: ' + names(t.aboard));
+    }
+    io.say('Failed ' + names(t.aboard) + ': ' + url);
+    // Nobody aboard broke these. The PRs keep their places until a repair of main joins them.
+    if (main?.length) stop = new Error(`main itself fails ${main.join(', ')}. Add a PR that repairs it with "node scripts/merge-train.mjs add". The others keep their places.`);
+    // Name them all at once if the tests tell. The others ride again together.
+    if (bad?.length) {
+      for (const { number, tests, beside } of bad) {
+        const at = tests.join(', '), others = beside.map(n => '#' + n).join(', ');
+        io.sendBack(t.aboard.find(p => p.number === number), `It breaks ${at} on the current \`main\`${others && ' joined with ' + others}. Run: ${url}`,
+          `지금 \`main\`${others && '에 ' + others + '를 합친 결과'}에서 ${at} 시험이 실패합니다.`);
+      }
+      return;
+    }
+    if (main?.length) return;
+    const s = split(numbers);
+    suspects.push(...s.suspects);
+    if (s.drop) io.sendBack(t.aboard[0], 'It fails together with the current `main`: ' + url, '지금 `main`과 합치면 검사에 실패합니다.');
+  }
+
+  for (;;) {
+    // The next run of the train is already queued and starts with the current script. It would not know about a group that passed
+    // and only has to land, so that comes first.
+    const leaving = stop || io.leaving();
+    if (leaving && !riding.size && !passed.length || stop && !riding.size) {
+      if (stop) throw stop;
+      return io.say(leaving);
+    }
+    if (!stop && riding.size < lanes) {
+      const ready = io.ready(), base = io.base(), aboard = [...riding.values()].flatMap(t => t.aboard.map(p => p.number));
+      // GitHub can list a PR as open for a moment after it landed.
+      for (const [n, pr] of ready) if (aboard.includes(n) || io.within(pr, base)) ready.delete(n);
+      // A group that already passed keeps its members, so that only what main added since is checked.
+      for (const p of passed.splice(0)) {
+        if (!p.aboard.every(q => ready.get(q.number)?.head.sha === q.head.sha)) continue;
+        const next = io.onward({ aboard: p.aboard, base: p.base, tip: p.tip });
+        if (!next) continue;
+        if (riding.size === lanes) { passed.push(p); continue; }
+        start(next);
+      }
+      for (const p of passed) for (const q of p.aboard) ready.delete(q.number);
+      for (const t of riding.values()) for (const p of t.aboard) ready.delete(p.number);
+      if (!leaving && riding.size < lanes) {
+        const hurry = n => ready.get(n).labels.some(l => l.name === urgent), isSuspect = n => suspects.some(g => g.includes(n));
+        // A few latecomers wait for the next group, because every check takes up to eight runners.
+        const late = [...ready.keys()].filter(n => !hurry(n) && !isSuspect(n));
+        if (riding.size && late.length < few) for (const n of late) ready.delete(n);
+        const next = nextTrials([...ready.keys()], suspects, lanes - riding.size, [...ready.keys()].filter(hurry));
+        const now = next.trials.map(group => ({ group, suspect: isSuspect(group[0]) }));
+        suspects = next.later;
+        for (const { group, suspect } of now) {
+          // Nobody rides behind a group that failed once, or behind one that is not certain of its own place yet.
+          const ahead = [...riding.values()].find(t => !t.suspect && !doomed(t) && (!t.lead || t.lead.over?.landed));
+          const lead = suspect || hurry(group[0]) ? undefined : ahead;
+          const t = io.assemble(lead ? lead.tip : base, group.map(n => ready.get(n)));
+          // Behind another group this may only be a conflict with that one.
+          if (!lead) for (const pr of t.alone) io.sendBack(pr, 'It conflicts with `main`. This merges `main` into the branch and settles the shared lists:\n' + MERGE_MAIN,
+            '`main`과 충돌합니다. 브랜치에서 위 명령을 실행하면 `main`을 병합하고 함께 쓰는 목록을 정리합니다.');
+          if (t.aboard.length) start({ aboard: t.aboard, base: lead ? lead.tip : base, tip: t.tip, lead, suspect });
+        }
+      }
+      if (!riding.size && !ready.size && io.idle()) return io.say('Nobody else is ready.');
+    }
+    // Look again when a group ends, and every minute while there is room for another.
+    await Promise.race([...[...riding.values()].map(t => t.done), ...riding.size < lanes ? [io.wait()] : []]);
+    for (const [lane, t] of riding) if (t.over) { riding.delete(lane); finish(t); }
+  }
+}
+
+function run() {
+  const told = new Map(), started = Date.now();
+  const at = commit => git('rev-parse', ...['merge-train.mjs', 'lib/json-merge.mjs'].map(file => `${commit}:scripts/${file}`)), script = () => at(mainNow()), mine = at('HEAD');
+  return shuttle({
+    say, sendBack, assemble,
+    base: mainNow,
+    wait: () => wait(60e3),
+    // Stay until what landed is published. Whoever becomes ready meanwhile rides.
+    idle: () => publish(false) !== 'later',
+    // GitHub ends a job after six hours.
+    leaving: () => script() !== mine ? 'The train script changed on main. The next run takes over.' : Date.now() - started > 290 * 60e3 && 'Five hours are over. The next run takes over.',
+    within: (pr, base) => within(pr.head.sha, base) && (unlabel(pr.number), true),
+    onward: t => onward(t, mainNow()),
+    land: t => land(t.base, t.tip, t.aboard),
+    check,
+    blame: async (lane, t, { id }) => {
+      // Without names the group is halved instead.
+      try { return await findBad(lane, t.base, t.aboard, id); } catch (e) { say('No names: ' + String(e.stderr || e).slice(-300)); return {}; }
+    },
+    ready() {
+      const ready = new Map(), checking = [];
+      for (const w of waiting().sort((a, b) => rank(a.pr) - rank(b.pr))) {
+        if (w.out) sendBack(w.pr, w.out, '자세한 이유는 위 영어 문장에 있습니다.');
+        else if (w.go) ready.set(w.pr.number, w.pr);
+        else {
+          if (w.wait === OWN_CHECK) checking.push(w.pr);
+          if (told.get(w.pr.number) !== w.wait) { told.set(w.pr.number, w.wait); say(`#${w.pr.number} waits: ${w.wait}`); }
+        }
+      }
+      if (!ready.size) return ready;
+      const base = mainNow();
+      git('fetch', '--quiet', 'origin', ...[...ready.keys(), ...checking.map(pr => pr.number)].map(n => `pull/${n}/head`));
+      for (const [n, pr] of ready) {
+        // The workflow token may not change workflows, and a change to the checks deserves a person.
+        const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
+        const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
+        if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
+        if (!files.some(f => f.startsWith('.github/'))) continue;
+        ready.delete(n);
+        sendBack(pr, 'It changes `.github/`, so it is merged by hand with `npm run ci:fresh`.', '`.github/`를 바꾸는 PR은 `npm run ci:fresh`로 직접 병합합니다.');
+      }
+      const waits = checking.map(pr => ({ pr, since: +git('log', '-1', '--format=%ct', pr.head.sha) * 1000 }));
+      for (const [n, first] of reserve(ready.values(), waits, (a, b) => clashes(base, a, b))) {
+        ready.delete(n);
+        const why = `#${first} came first and changes the same lines`;
+        if (told.get(n) !== why) { told.set(n, why); say(`#${n} waits: ${why}`); }
+      }
+      return ready;
+    },
+  });
 }
 
 async function main([mode, ...rest]) {

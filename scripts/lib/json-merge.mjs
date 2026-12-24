@@ -12,7 +12,7 @@ const byId = list => Object.fromEntries(list.map(entry => ['#' + idOf(entry), en
 // Totals: what each side added counts. Sets: whole entries are compared, because they have no id.
 const TOTALS = /^\/(?:totalAssets|layer2Assets|unitArchAssets|hlod\/(?:blocks|bytes)|stats\/\w+|playgroundsMeta\/(?:count|osm\/\w+)|coverage\/(?:buildings|roads|heightEstimated|kindDefaultOrCommercial))$/;
 const SETS = new Set(['/circles', '/namedBuildings', '/cfg/hanok', '/cfg/pads']);
-// A sum of SHA-256 values over all inputs (scripts/build-playgrounds.mjs): the change of each side counts, as in a total.
+// A sum over all inputs (scripts/build-playgrounds.mjs): the change of each side counts, as in a total.
 const SUMS = new Set(['/playgroundsMeta/inputSum']), HEX = /^"[0-9a-f]{64}"$/;
 const isNumber = value => typeof value === 'number' || JSON.isRawJSON(value);
 const sorted = keys => keys.every((key, i) => !i || keys[i - 1] < key);
@@ -113,8 +113,103 @@ export function mergeSkyline(base, main, branch) {
   return { conflicts: [], data: Buffer.concat([head, Buffer.from(merged.join(''), 'latin1')]) };
 }
 
+// Terrain (encodeTerrainTile and encodeTerrainOverview in src/chunk-format.js): a header, then for every cell a height in
+// 2 bytes, then for every cell its cover in 1 byte. Cells that one side changed are taken from it. A cell that both
+// changed in two ways stays a conflict.
+const TERRAIN = /^public\/chunks\/(?:height_-?\d+_-?\d+|terrain_overview)\.bin$/;
+export function mergeTerrain(base, main, branch) {
+  const refuse = why => ({ conflicts: [why] }), kind = main.toString('latin1', 0, 4), head = kind === 'HDEM' ? 16 : 20;
+  if (!['HDEM', 'HDEO'].includes(kind) || main.length < head) return refuse('(unknown terrain format)');
+  const cells = kind === 'HDEM' ? main.readUInt16LE(12) ** 2 : main.readUInt16LE(16) * main.readUInt16LE(18);
+  if ([base, main, branch].some(side => side.length !== head + cells * 3 || !side.subarray(0, head).equals(main.subarray(0, head)))) return refuse('(another grid)');
+  const data = Buffer.from(main);
+  for (let at = head, i = 0; i < cells * 2; i++) {
+    const size = i < cells ? 2 : 1, same = (a, b) => a[at] === b[at] && (size === 1 || a[at + 1] === b[at + 1]);
+    if (!same(branch, base)) {
+      if (!same(main, base) && !same(main, branch)) return refuse(`(${i < cells ? 'height' : 'cover'} of cell ${i % cells})`);
+      branch.copy(data, at, at, at + size);
+    }
+    at += size;
+  }
+  return { conflicts: [], data };
+}
+
+// Trees of the Han River parks (encode in scripts/build-han-park-trees.mjs): sorted tiles of 250 m, each with its trees.
+// Tiles that one side changed are taken from it. A tile that both changed has to be planted again by the script.
+export const PARK_TREES = 'public/data/han-park-trees.bin';
+export function mergeParkTrees(...sides) {
+  const refuse = why => ({ conflicts: [why] }), read = side => {
+    if (side.length < 6 || side.toString('latin1', 0, 4) !== 'HPTR') return null;
+    const tiles = new Map();
+    let at = 6;
+    for (let n = side.readUInt16LE(4); n--;) {
+      if (at + 6 > side.length) return null;
+      const end = at + 6 + side.readUInt16LE(at + 4) * 8;
+      tiles.set(side.readInt16LE(at) + ',' + side.readInt16LE(at + 2), side.subarray(at, end));
+      at = end;
+    }
+    return at === side.length ? tiles : null;
+  };
+  const [base, main, branch] = sides.map(read);
+  if (!base || !main || !branch) return refuse('(unknown tree format)');
+  const same = (a, b) => a === b || !!a && !!b && a.equals(b), merged = new Map(main);
+  for (const key of new Set([...base.keys(), ...branch.keys()])) {
+    const [old, theirs, ours] = [base, main, branch].map(tiles => tiles.get(key));
+    if (same(ours, old) || same(ours, theirs)) continue;
+    if (!same(theirs, old)) return refuse(`(tile ${key})`);
+    if (ours) merged.set(key, ours); else merged.delete(key);
+  }
+  const tiles = [...merged.values()].sort((a, b) => a.readInt16LE(0) - b.readInt16LE(0) || a.readInt16LE(2) - b.readInt16LE(2));
+  const head = Buffer.from(sides[1].subarray(0, 6));
+  head.writeUInt16LE(tiles.length, 4);
+  return { conflicts: [], data: Buffer.concat([head, ...tiles]) };
+}
+
+// scripts/ci-tests.mjs: long tables with one entry a line. Git calls it a conflict when two PRs change neighbouring lines.
+// Here only a line that both sides changed is one. New entries of both sides stay, those of main first. Anything that is not an
+// entry (indented, with a comma at its end) is still a conflict, because the order of statements matters.
+export const TABLE = 'scripts/ci-tests.mjs';
+export function mergeTable(...sides) {
+  const [base, main, branch] = sides.map(side => String(side).split('\n')), entry = line => /^\s+\S.*,$/.test(line);
+  // For every line of the base what a side made of it, and what it put in front of it.
+  const changes = side => {
+    const n = base.length, m = side.length, width = m + 1, common = new Uint16Array((n + 1) * width);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+      common[i * width + j] = base[i] === side[j] ? common[(i + 1) * width + j + 1] + 1 : Math.max(common[(i + 1) * width + j], common[i * width + j + 1]);
+    }
+    const lines = base.map(line => [line]), front = Array.from({ length: n + 1 }, () => []);
+    for (let i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m && base[i] === side[j]) { i++; j++; continue; }
+      const from = i, start = j;
+      while ((i < n || j < m) && !(i < n && j < m && base[i] === side[j])) {
+        if (j >= m || i < n && common[(i + 1) * width + j] >= common[i * width + j + 1]) i++; else j++;
+      }
+      // As many lines as before: each one was changed in its place. Otherwise lines went or came.
+      const now = side.slice(start, j), same = now.length === i - from;
+      for (let k = from; k < i; k++) lines[k] = same ? [now[k - from]] : [];
+      if (!same) front[from] = now;
+    }
+    return { lines, front };
+  };
+  const a = changes(main), b = changes(branch), out = [], conflicts = [];
+  const is = (x, y) => x.length === y.length && x.every((line, i) => line === y[i]);
+  for (let i = 0; i <= base.length; i++) {
+    const x = a.front[i], y = b.front[i];
+    if (x.length && y.length && !is(x, y) && ![...x, ...y].every(entry)) conflicts.push(`(line ${i + 1})`);
+    out.push(...x, ...y.filter(line => !x.includes(line)));
+    if (i === base.length) break;
+    const was = [base[i]], p = a.lines[i], q = b.lines[i];
+    if (!is(p, was) && !is(q, was) && !is(p, q)) conflicts.push(`(line ${i + 1})`);
+    out.push(...is(p, was) ? q : p);
+  }
+  return conflicts.length ? { conflicts } : { conflicts, data: Buffer.from(out.join('\n')) };
+}
+
 // One shared file from the bytes of its three sides.
 export function mergeShared(file, ...sides) {
+  if (file === TABLE) return mergeTable(...sides);
+  if (TERRAIN.test(file)) return mergeTerrain(...sides);
+  if (file === PARK_TREES) return mergeParkTrees(...sides);
   if (file === SKYLINE) return mergeSkyline(...sides);
   const { conflicts, text } = mergeJsonText(...sides.map(String));
   return { conflicts, data: text === undefined ? undefined : Buffer.from(text) };
@@ -125,7 +220,7 @@ const LISTS = ['public/data/landmarks-meta.json', 'public/data/world-static.json
   'data/asset-watermark-registry.json', 'public/data/landmark-tree-clear.json',
   SKYLINE, 'public/chunks/manifest.json', 'public/data/arch-map/index.json', 'public/data/twin/validation.json', 'public/data/korea-atlas.json',
   'public/data/worker-tables.json', 'data/real-shops.json', 'audit/inventory.json'];
-export const isSharedList = file => LISTS.includes(file) || /^scripts\/regional-landmarks\/reusable\/[\w-]+\.json$/.test(file);
+export const isSharedList = file => LISTS.includes(file) || file === TABLE || file === PARK_TREES || TERRAIN.test(file) || /^scripts\/regional-landmarks\/reusable\/[\w-]+\.json$/.test(file);
 
 // Files that a script makes from those lists. A PR need not make them again. When a PR and main both changed a group,
 // the copy of main is kept whole, so that pictures, labels and counts always belong together, and a PR of its own
@@ -145,6 +240,19 @@ export const GENERATED = [
     whole: ['public/data/repo-context.json'], parts: {} },
 ];
 export const groupOf = file => GENERATED.find(group => group.whole.includes(file) || file in group.parts);
+
+// The name a material gives its compiled shader (three's customProgramCacheKey) is told apart from the others only inside one run of the
+// page: nothing keeps it between visits. Threads count its number up with every change to the shader, so two changes to one file meet
+// on that line even when the rest joins. Either number names the joined shader, so main's stays and the rest merges as usual.
+export const SHADER_KEY = /customProgramCacheKey = \(\) => '[\w-]+'/g;
+// The three sides of a file with such names, ready for a merge by lines: [main, common ancestor, branch]. null when it has none or the
+// names do not line up (one was added or removed).
+export function alignShaderKeys(main, old, branch) {
+  if (!SHADER_KEY.test(main)) return null;
+  SHADER_KEY.lastIndex = 0;
+  const sides = [main, keepParts(old, main, [SHADER_KEY]), keepParts(branch, main, [SHADER_KEY])];
+  return sides.includes(null) ? null : sides;
+}
 
 // `text` with every made part replaced by the one that `from` has in the same place. null when the two do not line up.
 export function keepParts(text, from, patterns) {

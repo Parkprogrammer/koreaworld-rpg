@@ -60,7 +60,7 @@ Apart from those in the table, shoes are modelled and painted by KO-OP (`scripts
 | Ready-made garments and shoes / 기성 옷과 신발 | MakeHuman community, authors in the table above | CC0, CC BY 3.0, CC BY 4.0, per piece |
 | Three layered hairstyles / 레이어드 머리 세 가지 | grown along locks modelled by Elvaerwyn, [MakeHuman asset pack hair02](https://static.makehumancommunity.org/assets/assetpacks/hair02.html), changes in [HAIR-CREDITS.md](../scripts/people/HAIR-CREDITS.md) | CC BY |
 | Other hair, clothes, shoes, teeth, props / 나머지 머리, 옷, 신발, 치아, 소품 | KO-OP | CC-BY-SA-4.0 |
-| Movement / 움직임 | 100STYLE, CMU Graphics Lab, listed in [LICENSE-DATA.md](../LICENSE-DATA.md) | CC-BY-4.0, CMU terms |
+| Movement / 움직임 | 100STYLE, CMU Graphics Lab, Microsoft Rocketbox, listed in [LICENSE-DATA.md](../LICENSE-DATA.md) | CC-BY-4.0, CMU terms, MIT |
 
 ### Palace walk / 광화문에서 흥례문까지
 
@@ -212,7 +212,7 @@ Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.w
 
 잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
 
-Within 60 m of the viewer, ginkgo, zelkova, plane, cherry and pine street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova. The red pine skeleton is our own, grown by eye in `scripts/pack-street-trees.mjs`, and the dry winter leaves are single leaves from the same photographs, dulled to tan. In winter planes stand on a second skeleton of our own, pruned back to swollen heads with one-year shoots (`cutPlane()` in the same script). Its form and its use for every plane are estimates; how hard a street is pruned differs. The pine sprays are our own drawing (`scripts/textures/build-street-trees.mjs`).
+Within 60 m of the viewer, ginkgo, zelkova, plane, cherry and pine street trees use grown branches and photographed twigs (`public/props-ext/street-trees.js`). `public/models/street-trees.bin` holds the branch skeletons and `public/props-ext/tree-grow.js` grows them. The skeletons, the growing method and the cut-out sprays come from [bikenyc](https://bikenyc.netlify.app), published by its author for reuse. Its leaf and bark photographs are from [ambientCG](https://ambientcg.com) by Lennart Demes (CC0 1.0). Rebuild with `node scripts/pack-street-trees.mjs <file>` and `node scripts/textures/build-street-trees.mjs <directory>`. Seasonal leaf colours, heights and branching are estimates, and an elm skeleton stands in for zelkova. The red pine skeleton is our own, grown by eye in `scripts/pack-street-trees.mjs`, and the dry winter leaves are single leaves from the same photographs, dulled to tan. In winter planes stand on a second skeleton of our own, pruned back to swollen heads with one-year shoots (`cutPlane()` in the same script). Its form and its use for every plane are estimates; how hard a street is pruned differs. The pine sprays are our own drawing (`scripts/textures/build-street-trees.mjs`). The PC version bakes the same trees and pictures into its local pack (`tools/pc/world/tree-art.mjs`).
 
 Fallen leaves under street trees (`public/props-ext/fallen-leaves.js`) use `public/textures/fallen_leaves.webp`, eight single leaves from the same photographs (ambientCG by Lennart Demes, CC0 1.0, laid out for bikenyc), built by `scripts/textures/build-fallen-leaves.mjs`. The plane leaf is a photographed maple leaf, the closest shape in the source. Leaf counts by date are estimates.
 
@@ -343,9 +343,9 @@ The MP3 files directly in `public/sfx/` were generated on 2026-12-19 with the El
 | `switch.mp3` | a wall light switch being flipped, single plastic click, indoors, quiet room, no voice |
 | `note.mp3` | a single soft kalimba note at middle C, clean pluck with a short ring, no other notes, no reverb |
 
-Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 1.4 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Sounds that other parts of the game used to synthesize (horn, shop and kiosk tones, the elevator, home, suit, flight boom, god powers, racing, the phone alarm, fireworks, puddles, the temple bell, the echo shout, laughter and the busker and karaoke notes, the last pitched from one kalimba note at 262 Hz) now play these files or the recorded ones below and fall back to their synthesis when sound effects are off or a file is missing. Sirens play for the nearest ambulance or fire engine on a call and police car in pursuit within 500 m. Passing traffic uses these engine loops together with the street sounds below.
+Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 1.4 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Sounds that other parts of the game used to synthesize (horn, shop and kiosk tones, the elevator, home, suit, flight boom, god powers, racing, the phone alarm, fireworks, puddles, the temple bell, the echo shout, laughter and the busker and karaoke notes, the last pitched from one kalimba note at 262 Hz) now play these files or the recorded ones below and fall back to their synthesis when sound effects are off or a file is missing. The three siren files are kept but not played (`SIRENS` in `public/sfx/sfx.js`). Passing traffic uses these engine loops together with the street sounds below.
 
-고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1.4 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 파일이나 아래 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌은 500 m 안에서 출동 중인 구급차, 소방차와 쫓는 순찰차 가운데 가장 가까운 것 하나로 냅니다. 지나가는 차 소리는 이 엔진 고리와 아래 거리 소리를 함께 씁니다.
+고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1.4 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 파일이나 아래 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌 파일 세 개는 남겨 두었지만 틀지 않습니다(`public/sfx/sfx.js`의 `SIRENS`). 지나가는 차 소리는 이 엔진 고리와 아래 거리 소리를 함께 씁니다.
 
 ## Recorded sounds / 녹음한 소리
 
@@ -414,6 +414,42 @@ Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded ov
 | `waterfall.mp3` | [torrential1](https://freesound.org/s/395105/) | AGC66 | CC0 | waterfalls / 폭포 |
 | `dog.mp3` | [0248 Dog_barking](https://freesound.org/s/155294/) | bmoreno | CC BY 3.0 | a dog in the alleys, recorded in Seoul / 골목의 개, 서울 녹음 |
 
+### Rides on Magic Island / 매직아일랜드 놀이기구
+
+`public/rides/sounds/` (180 KB) holds the rides of Magic Island: a park crowd, a hoisting cable, riders, compressed air and the bars. All are recordings from FSD50K, cut with `scripts/sfx/build_ride_sounds.py`; credits also in `public/rides/sounds/LICENSE.txt`. The riders are single recorded voices laid over each other. `public/rides/ride-sound.js` plays them in step with the motion of each ride, and riders are only heard when somebody sits in the seats. They are fetched within about 400 m of the island. Loudness and reach are estimates. None of it was recorded at Lotte World.
+
+`public/rides/sounds/`(180 KB)는 매직아일랜드 놀이기구의 소리입니다. 놀이공원의 사람들, 끌어 올리는 케이블, 탄 사람들의 비명과 웃음, 압축 공기, 안전바입니다. 모두 FSD50K의 녹음을 `scripts/sfx/build_ride_sounds.py`로 자른 것이며 출처는 `public/rides/sounds/LICENSE.txt`에도 있습니다. 비명은 한 사람씩 녹음한 목소리를 겹친 것입니다. `public/rides/ride-sound.js`가 놀이기구의 움직임에 맞춰 내고, 비명은 좌석에 사람이 있을 때만 납니다. 섬에서 약 400 m 안에서만 받습니다. 크기와 들리는 거리는 추정이며, 롯데월드에서 녹음한 소리는 아닙니다.
+
+| File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
+| --- | --- | --- | --- | --- |
+| `park` | [Amusement Park "Prater" in Vienna, Austria (1)](https://freesound.org/s/320469/) | Alcappuccino | CC0 | people in the park / 공원의 웅성거림 |
+| `motor` | [SF cablecar cable](https://freesound.org/s/136628/) | mgalloway | CC BY 3.0 | motors and cables / 모터와 케이블 |
+| `fall, shriek` | [girls screaming](https://freesound.org/s/219661/) | saraonsins | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [woman scream](https://freesound.org/s/220814/) | EricSueiro | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [kid screaming](https://freesound.org/s/220815/) | EricSueiro | CC0 | riders / 탄 사람 |
+| `fall` | [Accepted to College](https://freesound.org/s/350605/) | kerauch | CC0 | riders / 탄 사람 |
+| `fall, shriek` | [shriek 8](https://freesound.org/s/315833/) | benjaminharveydesign | CC0 | riders / 탄 사람 |
+| `shriek, laugh` | [shriek 3 and laugh](https://freesound.org/s/315828/) | benjaminharveydesign | CC0 | riders / 탄 사람 |
+| `fall, shriek, laugh` | [screaming_woman_joyIII](https://freesound.org/s/220295/) | GabrielaUPF | CC BY 3.0 | riders / 탄 사람 |
+| `air` | [Bus Step Lowering FS](https://freesound.org/s/87316/) | Sailor55 | CC BY 3.0 | brakes and bars letting go / 브레이크와 안전바 열림 |
+| `hiss` | [Train Air Brake 01](https://freesound.org/s/388568/) | totalcult | CC0 | small drop tower / 번지드롭 |
+| `lock` | [big-gate-close](https://freesound.org/s/339369/) | newagesoup | CC BY 3.0 | bars locking / 안전바 잠김 |
+
+### A street that reacts / 반응하는 거리
+
+`public/sfx/reacts/` (106 KB) holds what is heard when something happens: horns by vehicle size and a crowd that gasps, talks in shock or takes fright. All are recordings from FSD50K, cut with `scripts/sfx/build_reaction_sounds.py`; credits also in `public/sfx/reacts/LICENSE.txt`. `public/sfx/street-reacts.js` plays them from the shared list of street events, at the places of the people and cars on screen. Loudness, delays and the effect of the number of people are estimates.
+
+`public/sfx/reacts/`(106 KB)는 일이 났을 때의 소리입니다. 차 크기별 경적과, 놀라 숨을 들이켜고 수군대고 겁에 질린 사람들입니다. 모두 FSD50K의 녹음을 `scripts/sfx/build_reaction_sounds.py`로 자른 것이며 출처는 `public/sfx/reacts/LICENSE.txt`에도 있습니다. `public/sfx/street-reacts.js`가 거리 사건 목록을 읽어 화면에 보이는 사람과 차의 자리에서 냅니다. 크기와 시간, 사람 수에 따른 비율은 추정입니다.
+
+| File / 파일 | Source / 원본 | Author / 만든 이 | License / 라이선스 | Use / 쓰임 |
+| --- | --- | --- | --- | --- |
+| `horn_sedan.mp3` | [2017 Sonata Hybrid Horn](https://freesound.org/s/381774/) | DomainHunter | CC BY 3.0 | cars / 승용차 |
+| `horn_small.mp3` | [small horn](https://freesound.org/s/94868/) | tm1000 | CC BY 3.0 | small cars, scooters / 경차, 스쿠터 |
+| `horn_van.mp3`, `horn_big.mp3` | [Renault Master F3500 dCi135 Foley Horn Outside Mono](https://freesound.org/s/425848/) | Soundholder | CC BY 3.0 | vans; lowered to two notes for buses and lorries / 승합차, 낮춰서 버스와 대형 트럭 |
+| `gasp_1..3.mp3` | [Crowd gasp](https://freesound.org/s/324895/) | Adam_N | CC0 | people startled / 놀란 사람들 |
+| `shock.mp3` | [Gasp 5 with shock](https://freesound.org/s/333397/), [Gasp 3 with worry](https://freesound.org/s/333399/) | jayfrosting | CC0 | talk around an accident / 사고 둘레의 수군거림 |
+| `fright.mp3` | [Scared_Crowd](https://freesound.org/s/150961/) | unchaz | CC BY 3.0 | fright after a blast, short shouts / 폭발 뒤와 짧은 외침 |
+
 Crossing signals sound at the official positions of Seoul's acoustic pedestrian signals (`signals.bin`: [OA-15543](https://data.seoul.go.kr/dataList/OA-15543/S/1/datasetView.do), Seoul Metropolitan Government, file of 2026-05-28; 16,847 of its 21,451 rows have a position, the rest are left out, and points are rounded to 4 m). The tone is synthesized in `public/sfx/street-core.js` from the published description of the Korean signal: a cricket-like tone on an 800 to 900 Hz base, 1 s on and 0.5 s off through the green and flashing green, after a three-note start chime ([study of a standard sound](https://koreascience.kr/article/JAKO201121641925129.page)). The trill rate, timbre and chime pitches are estimates and the spoken guidance is left out. All Seoul units are push-button, and no count of presses was found, so the share of greens that sound (35% by day, 15% in the early morning and evening, none from 22:00 to 07:00) is an estimate. Other cities have no signal sound yet.
 
 Up to six cars (four on touch devices) are heard at once. Tyre and engine levels, the hourly curve of distant traffic, bird and insect seasons and how often shop doors open are estimates. River and stream sounds come from the water in the ground cover. Fountains and falls are heard where the game shows moving water (`public/app-ext/fountains.js`); other waterfalls are still silent.
@@ -432,8 +468,9 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 
 ## Characters
 
-- Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.
+- Skeleton of the people (`scripts/people/rig-source/`) and the list of clothing sets (`public/avatar-assets/manifest.json`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`). The earlier characters built from that pack were removed in December 2026 and remain in the git history.
 - Recorded human motion (`public/avatar-assets/motion.bin`): [100STYLE](https://www.ianxmason.com/100style/) (CC BY 4.0) and the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) (free to use and redistribute, not to be sold on its own), BVH conversion by Bruce Hahne. Changes: retargeted to the KO-OP skeleton, cut to loops, styles blended, feet locked. How it is made: [scripts/motion](../scripts/motion/README.md).
+- Long recordings of standing, waiting, talking, laughing and sitting (`public/avatar-assets/motion-more.bin`): animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (Copyright (c) 2020 Microsoft, MIT). Changes: retargeted to the KO-OP skeleton, cut to loops of 10 to 20 seconds, feet locked. Movements only, none of its characters. Waving, clapping and yawning (`public/people/gestures.js`) follow rhythm and course measured on the same library.
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
@@ -451,6 +488,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 |---|---|---|---|
 | Landmarks and palaces | `public/models/heroes/*.glb` | OSM and Overture footprints (ODbL) | Shapes and heights of landmark buildings, palace halls and city walls are simplified and partly estimated from public photos and maps |
 | Bukchon hanok | `public/models/heroes/palace-hanok-bukchon-*.glb`, `public/models/heroes/tex/bukchon-atlas.jpg` | Existing Seoul footprints (V-World, Overture), `scripts/bukchon/build.mjs` | One model per area (Gahoe, Gye and Wonseo, Samcheong, Jae and Anguk) from `data/palaces/bukchon/*.json`. Which buildings are hanok, their wings, walls and gates are estimated from outline, height, lanes and ground. 구역마다 모델 하나이며, 한옥 여부와 채 나눔, 담, 대문은 외곽선, 높이, 길, 지형으로 추정한 값입니다. |
+| Jeonju hanok | `public/models/heroes/palace-kr-hanok-jeonju-*.glb`, `public/models/heroes/tex/jeonju-*.jpg` | OSM footprints, `data/palaces/jeonju/village.json`, `scripts/bukchon/jeonju.mjs` | City hanok in eight blocks. Roof form, wall finish, which houses are shops and every sign are estimated; the signs name kinds of shops, not real ones. 지붕 꼴, 벽 마감, 상가 여부와 간판은 모두 추정이며 간판은 업종 이름만 씁니다. |
 | Building archetypes | `public/models/arch/*.glb` | V-World building footprints, Overture | Generic Seoul building types, not specific buildings |
 | Street props, transit, parks | `public/models/seoul-*.glb`, `park-*`, `market-*`, `trail-*`, `stream-*`, `hanriver-*` | OSM, Overture, Seoul Open Data | Generic designs. Dimensions are typical values, marked estimated where not measured |
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
@@ -705,9 +743,9 @@ No shop is named.
 
 Culture Station Seoul 284 and Seoul Station come from the [generator](../scripts/blender/station_seoul.py) and its [relief pass](../scripts/blender/station_seoul_relief.py): granite courses, quoins, window dressings, eaves brackets, dome lantern, glazing rails and point fittings, podium piers, an outdoor escalator, the west entrance and a covered walk. Sizes and the placing of these features are estimates.
 
-왕십리역 근접 모델은 삼각형 19,576개, 4회 그리기입니다. 상가 전면의 석재 기둥과 굽도리, 유리 앞 멀리언과 문 손잡이, 회랑 아치의 깊이, 루버 날개, 옥상 냉각기와 난간을 형상으로 만들었습니다. 청량리역 전면은 삼각형 18,474개, 6회 그리기이며, 곡면 상업동 1층 상가와 외벽 줄눈, 역사 유리벽의 깊은 멀리언과 출입구 기둥을 더했습니다. 두 모델의 치수와 창 배치는 추정이고 상호는 넣지 않았습니다.
+왕십리역 근접 모델은 삼각형 19,280개, 4회 그리기입니다. 상가 전면의 석재 기둥과 굽도리, 유리 앞 멀리언과 문 손잡이, 회랑 아치의 깊이, 루버 날개, 옥상 냉각기와 난간을 형상으로 만들었습니다. 청량리역 전면은 삼각형 22,840개, 6회 그리기이며, 곡면 상업동 1층 상가와 외벽 줄눈, 역사 유리벽의 깊은 멀리언과 출입구 기둥을 더했습니다. 두 모델의 치수와 창 배치는 추정이고 상호는 넣지 않았습니다.
 
-The Wangsimni near model has 19,576 triangles in 4 draws. Stone piers and plinths, mullions and door hardware, arcade reveals, louvre blades, rooftop chillers and rails are modelled. The Cheongnyangni frontage has 18,474 triangles in 6 draws, with a street storey and cladding ribs on the curved commercial wing, deep mullions and entrance columns on the station. Dimensions and window layouts are estimates. No shop names appear.
+The Wangsimni near model has 19,280 triangles in 4 draws. Stone piers and plinths, mullions and door hardware, arcade reveals, louvre blades, rooftop chillers and rails are modelled. The Cheongnyangni frontage has 22,840 triangles in 6 draws, with a street storey and cladding ribs on the curved commercial wing, deep mullions and entrance columns on the station. Dimensions and window layouts are estimates. No shop names appear.
 
 고가 철도와 고가역 (`public/props-ext/rail-viaduct.js`, `railways.js`가 실행 중에 생성, CC-BY-SA-4.0): 나란한 고가 선로를 한 상판으로 잇고, 중앙분리대 T형 교각 또는 문형 교각, 받침, 방호벽, 난간, 방음벽, 케이블 트로프, 승강장 지붕과 트러스, 스크린도어, 바깥벽을 기존 선로 메시 하나에 넣는다. 선로와 승강장 위치는 OSM(ODbL). 교각 형식과 간격(약 25 m), 방음벽 구간, 지붕, 스크린도어 치수는 추정이다.
 
@@ -715,7 +753,7 @@ Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at
 
 #### Suseo Station / 수서역
 
-[Suseo Station / 수서역](../scripts/blender/gen_suseo_station.py): `suseo-station.glb`. Plan: OpenStreetMap contributors (chunk 22,17 building 61). [Construction paper](https://koreascience.kr/article/JAKO201658851733393.pdf): three storeys, highest point 19.05 m, random water drop pattern. [2012 competition text](https://architect-1.blogspot.com/2015/07/architecture-competition-annual-2012.html): aluminium panels, coloured low-e glass, one sloping roof. One sweeping roof over a set-back glazed hall, fork columns, two entrances with doors and canopies, a drop-off shelter. No photograph was opened: roof curve, eaves, doors, drop positions, shelter and lights are estimates. Re-register with `node scripts/register-suseo-station.mjs`.
+[Suseo Station / 수서역](../scripts/blender/gen_suseo_station.py): `suseo-station.glb`. Plan: OpenStreetMap contributors (chunk 22,17 building 61). [Construction paper](https://koreascience.kr/article/JAKO201658851733393.pdf): three storeys, highest point 19.05 m, random water drop pattern. [2012 competition text](https://architect-1.blogspot.com/2015/07/architecture-competition-annual-2012.html): aluminium panels, coloured low-e glass, one sloping roof. A folded roof and a lawn roof (see below) over a set-back glazed hall, fork columns, two entrances with doors and canopies, a drop-off shelter. No photograph was opened: roof curve, eaves, doors, drop positions, shelter and lights are estimates. Re-register with `node scripts/register-suseo-station.mjs`.
 
 하나로 이어진 큰 지붕 아래 유리 대합실, 두 갈래 기둥, 문과 캐노피가 있는 출입구 두 곳, 하차장 캐노피를 만들었습니다. 층수와 최고 높이 19.05 m, 물방울 무늬는 공사 논문을 따랐고, 지붕 곡선, 처마, 문, 물방울 자리, 하차장, 조명은 추정입니다.
 
@@ -727,6 +765,82 @@ Elevated railways and stations (`public/props-ext/rail-viaduct.js`, generated at
 
 After a rebuild of any of these three models run `node scripts/fold-landmark-draws.mjs <glb>` and then the watermark step: it folds the materials into two draws. 세 모델은 다시 만든 뒤 이 스크립트로 재질을 두 번의 그리기로 접고 워터마크를 넣습니다.
 
+#### Stations checked against satellite photographs / 위성사진과 대조한 역
+
+수서, 왕십리, 청량리역을 위성 사진(Esri World Imagery, 열람만)과 대조해 고쳤습니다. 수서역 지붕은 남쪽의 접힌 흰 금속판과 북쪽의 잔디 지붕, 낮은 설비 지붕으로 바꿨고(삼각형 12,543개, 2회 그리기), 왕십리역은 사진에 없는 둥근 중앙 지붕을 없애고 트러스 유리 지붕을 얹은 높은 흰 건물, 옥상 주차장, 부속동과 타원형 경사로로 다시 지었습니다(19,280개, 4회). 청량리역 옥상에는 정원, 긴 검은 지붕의 홀, 원형 구조물, 유리 지붕과 주차면을 놓았습니다(광장 가구까지 22,840개, 6회). 위치와 배치는 위성 사진에서, 높이와 입면은 추정입니다.
+
+Suseo, Wangsimni and Cheongnyangni stations were corrected against the satellite photograph (Esri World Imagery, viewed only). Suseo now has the folded pale metal roof in the south, the lawn roof in the north and low plant decks (12,543 triangles, 2 draws). Wangsimni lost a rounded central roof that does not exist and gained the tall white block under a trussed glass roof, the car deck, the annex and the oval ramp (19,280, 4 draws). Cheongnyangni has its roof garden, long dark hall, round drum, glazed strip and car park (22,840 with the square, 6 draws). Places and layout come from the photograph. Heights and elevations are estimates.
+
+Yeongdeungpo Station / 영등포역:
+The roof garden, slatted pergola, rounded terrace, stair head and rear plant slab follow the plan seen in Esri World Imagery (viewed December 2026). Their heights and planting are estimates. 옥상 정원과 목재 퍼걸러, 둥근 쉼터, 계단실, 뒤쪽 설비동의 배치는 Esri World Imagery(2026년 12월 열람)를 눈으로 대조했고 높이와 나무는 추정입니다.
+
+Yongsan Station:
+The southwest mall block has a wide field of blue grey metal panels, a tan crown with a long louvre and a blank display, and the drum has pale blue glass with light floor bands, after a Korea Tourism Organization photograph dated December 2009 (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=83de588d-9751-4c83-bab6-7a33397e3156). The pale drum dome follows Esri World Imagery (viewed December 2026). Panel module, depths and the display position are estimates.
+용산역 남서쪽 상가 건물의 회청색 금속판 외벽, 긴 환기창이 있는 황갈색 상부, 빈 전광판과 원통형 건물의 옅은 푸른 유리, 밝은 층 띠는 2009년 12월 한국관광공사 사진을 참고했습니다. 원통형 건물의 밝은 지붕은 Esri World Imagery(2026년 12월 열람)와 대조했습니다. 판의 크기와 깊이, 전광판 위치는 추정입니다.
+The roofs follow Esri World Imagery (viewed December 2026): a lattice canopy on a flat concourse roof, an open oval court with planters west of it, the station block along the north side, caged sports pitches on the southwest and mall roofs, and terraces on the northeast wing. An earlier version had a barrel vault that does not exist. Heights, truss module, planting and roof plant are estimates.
+지붕은 Esri World Imagery(2026년 12월 열람)를 눈으로 대조해 다시 만들었습니다. 평평한 대합실 지붕 위의 격자 유리 덮개, 그 서쪽의 열린 타원형 마당과 화단, 북쪽 역무동, 남서쪽과 상가 옥상의 그물 친 운동장, 북동쪽 동의 계단식 옥상입니다. 이전 모델에 있던 둥근 천장 지붕은 실제로 없어 뺐습니다. 높이와 격자 간격, 나무, 옥상 설비는 추정입니다.
+
+Seoul Station:
+The vault behind the entrance is replaced by flat roof parking and a crescent roof over the concourse to the south, as seen in Esri World Imagery (viewed December 2026). Heights, struts and cars are estimates.
+서울역 대합실 뒤의 둥근 지붕을 Esri World Imagery(2026년 12월 열람)에서 보이는 옥상 주차장과 남쪽의 초승달 지붕으로 바꿨습니다. 높이와 받침, 차는 추정입니다.
+
+#### 서울역과 청량리역 앞 광장 / Squares in front of Seoul and Cheongnyangni stations
+
+서울역 광장에 네 칸 흰 지붕(약 7 x 25 m), 택시 승강장 섬의 긴 지붕과 대기 난간, 의자, 화단, 환기구와 차로 가장자리 볼라드를, 청량리역 광장에 목재 그늘막, 북쪽 가장자리 화단과 등주를 더했다. 놓인 자리와 윤곽은 위성사진(Esri World Imagery, 2026년 12월에 봄)을 눈으로 읽었고, 높이와 기둥, 의자, 색, 볼라드와 등주는 추정이다. 지붕의 실제 용도도 위성사진만으로는 확인하지 못했다. `scripts/fit-station-forecourts.mjs`가 기존 GLB의 메시에 합쳐 그리기 호출은 그대로다.
+
+The Seoul Station square gains a white canopy in four bays (about 7 x 25 m), the long roof of the taxi rank island with queue rails, benches and hedges, a vent block and kerb bollards. The Cheongnyangni square gains a timber pergola, planting along its curved north edge and lamp masts. Plan positions and outlines were read by eye from a satellite view (Esri World Imagery, seen in December 2026). Heights, columns, benches, colours, bollards and lamps are estimates, and the satellite view does not settle what each roof is used for. `scripts/fit-station-forecourts.mjs` merges everything into meshes the two GLBs already draw, so the draw calls are unchanged.
+
+#### Bus terminals checked from above / 위성사진으로 맞춘 버스터미널
+
+Esri World Imagery를 눈으로만 대조해 세 터미널을 고쳤습니다. 서울고속버스터미널은 붉은 간판탑을 실제 자리인 남쪽 끝 돌출부로 옮기고, 꼭대기 층을 옥상 정원 사이의 얇고 긴 건물로 바꿨습니다. 동서울종합터미널은 끊기지 않는 흰 띠와 띠창, 초록 방수 옥상으로, 서울남부터미널은 옅은 파란색 금속 박공지붕과 더 낮은 승차장 동으로 바꿨습니다. 높이, 창 나눔, 간판 크기와 위치, 옥상 설비 크기는 추정값입니다. 사진은 저장소에 없습니다.
+
+The three Seoul terminals were corrected by eye against Esri World Imagery. The express terminal's red sign tower now stands on the south projection, and its top storey is a long thin slab between roof gardens. Dong Seoul has unbroken white bands, ribbon windows and a green waterproofed roof. Nambu has a pitched roof of light blue metal and a lower strip of gates. Heights, window modules, sign sizes and places, and roof plant sizes are estimates. No imagery is stored in the repository.
+
+#### Ground stations, depots and station interiors / 지상역, 차량기지와 역 실내
+
+지상역 건물: `public/props-ext/station-house.js`가 서울 선로 위 역 건물 20동(노량진, 구로, 회기, 수색, 망우 등)에 처마, 바닥보, 벽기둥, 계단탑, 채광창, 실외기와 역 이름판을 더하고, 다각형이 승강장 지붕인 9곳(한남, 신이문, 광운대, 도봉산 등)은 기둥 위 열린 지붕으로 그린다. 위치와 다각형은 OSM(ODbL)이고 지붕의 꼴과 색은 위성사진을 눈으로 보고 맞췄다. 처마 깊이, 옥상 설비 자리, 이름판 크기와 자리는 추정이다.
+
+Ground level stations: `public/props-ext/station-house.js` adds eaves, floor beams, wall piers, stair heads, rooflights, air conditioning units and station name boards to 20 Seoul station buildings over the tracks (Noryangjin, Guro, Hoegi, Susaek, Mangu and others), and draws the 9 outlines that are really platform roofs (Hannam, Sinimun, Gwangwoon University, Dobongsan and others) as open roofs on columns. Positions and outlines are OSM (ODbL); roof shapes and colours were matched by eye to satellite imagery. Eave depth, roof plant positions and name board size and place are estimates.
+
+승강장 지붕 색(`public/props-ext/platform-roofs.js`): 서울 지상역 승강장 69곳의 지붕을 위성사진(Esri World Imagery, 2026년 12월에 봄)에서 눈으로 읽은 보라, 파랑, 초록, 갈색, 옅은 회색 금속으로 칠한다. 노량진, 가좌, 디지털미디어시티, 수색, 신길처럼 자료에 지붕이 없다고 적혀 있으나 사진에 보이는 지붕도 세운다. 색값, 구간 경계와 높이는 추정이다.
+
+Platform roof colours (`public/props-ext/platform-roofs.js`): the roofs of 69 surface platforms in Seoul are painted violet, blue, green, brown or pale grey metal, read by eye from satellite imagery (Esri World Imagery, viewed December 2026). Roofs that the map data leaves out but the imagery shows (Noryangjin, Gajwa, Digital Media City, Susaek, Singil and others) are added. Colour values, band limits and heights are estimates.
+
+- 서울 차량기지 검수고(`public/props-ext/depot-sheds.js`): 창동, 수서, 신정, 군자(용답 포함)의 검수고 12동. 자리와 크기는 청크 건물 바닥면, 지붕 색과 용마루, 환기 지붕, 태양광 줄은 위성사진을 눈으로 대조. 출입문, 벽, 창 띠, 낮은 자료의 처마 높이는 추정. 창동 구내 선로는 공개 선로 자료에 없어 줄 수와 방향만 맞춘 추정 배치.
+- Seoul depot sheds (`public/props-ext/depot-sheds.js`): 12 maintenance sheds at Changdong, Suseo, Sinjeong and Gunja (with Yongdap). Position and size follow the chunk footprints. Roof colour, ridges, ridge vents and solar rows were compared by eye with satellite imagery. Doors, walls, window bands and the raised eaves are estimates. The Changdong yard tracks are missing from the open rail data, so their number and direction are an estimated layout, not a survey.
+
+지하철 승강장의 천장과 스크린도어 상부 외함은 수유역 승강장 사진의 밝기에 맞춰 흰색에 가깝게 조정했습니다. 벽면이 막힌 승강장에는 역 주변 안내도를 겁니다. 출구 위치와 방위, 앞뒤 정차역은 게임의 역 자료에서 그리며 도로는 그리지 않습니다. 안내도의 크기와 거는 위치는 추정입니다. 사진은 저장소에 넣지 않습니다.
+
+Subway platform ceilings and the headers over the screen doors are now close to white, matched by eye to a photograph of Suyu station. Platforms with a solid wall carry an area guide board. Exit positions, compass directions and neighbouring stops come from the game's station data. No streets are drawn. The board size and mounting bay are estimates. No photograph ships with the game.
+
+#### Metro fare hall and Seoul Station interiors / 지하철 대합실과 서울역 실내
+
+지하철 대합실 벽(`public/metro/metro-fittings.js`)에 광고판, 물품보관함, 무인민원발급기, 소화전과 소화기, 노선도와 주변 안내도, AED, 긴 의자가 출입구 사이에 놓입니다. 인쇄면은 그림 한 장을 나눠 써서 대합실마다 그리기가 1번 늘어납니다. 철도 역사(`public/metro/rail-terminal.js`, `public/metro/seoul-terminal.js`)는 밝은 화강석 바닥, 불 켜진 상점 안쪽, 승차권 자동발매기를 갖추고 서울역에는 대기 의자와 2층 식당가 불빛이 더 있습니다. 배치, 크기, 문구, 상점 구성은 추정이거나 지어낸 것이고 실제 광고와 상표는 없습니다. 노선도는 모양만 흉내 낸 약식 그림입니다.
+
+The walls of metro fare halls (`public/metro/metro-fittings.js`) carry light boxes, lockers, a certificate machine, hydrants and extinguishers, network and area maps, AED boxes and benches between the exits. All prints share one atlas, one extra draw a hall. Mainline stations (`public/metro/rail-terminal.js`, `public/metro/seoul-terminal.js`) have pale granite floors, lit shop interiors and ticket machines, and Seoul Station also has waiting seats and a lit upper food hall. Layout, sizes, wording and shop types are estimates or invented, with no real campaigns or brands. The network map is a loose schematic.
+
+#### Seoul Station roofs and square / 서울역 지붕과 광장
+
+승강장 지붕(`public/props-ext/railways.js`)은 북쪽 가로 동, 천창이 놓인 양옆 금속 지붕 동, 가운데 유리 지붕으로 나누고, 옥상 주차장의 세 칸 중 두 칸꼴로 차를 세웠습니다. 광장과 역사 아래 바닥은 포장으로 바꿨습니다. 나눔과 경계는 위성 사진(Esri World Imagery, 2026년 12월 열람)을 눈으로 대조했고, 지붕 높이와 창틀 수는 추정입니다.
+
+The train hall roof (`public/props-ext/railways.js`) is a cross block at the north end, two metal wings with raised skylights and a glass roof between them. About two in three rooftop parking bays are taken. The square and the floor under the raised halls are paved. The division and outlines were checked by eye against satellite imagery (Esri World Imagery, viewed December 2026). Heights and glazing counts are estimates.
+
+#### Gimpo Airport / 김포국제공항
+
+**김포국제공항 국내선 청사와 관제탑** (`gimpo-airport.glb`, `scripts/blender/gen_hero_gimpo_airport.py`, CC-BY-SA-4.0). 앞쪽은 평평하고 뒤로 갈수록 휘어 올라가는 2단 지붕, 비스듬한 양 끝, 전면 유리 홀과 가는 흰 기둥, 유리 앞의 국내선 간판을 위키미디어 공용 사진("GMP domestic.jpg")과 위성 사진을 눈으로 대조해 자체 제작했습니다. 처마 선과 지붕 끝은 위성 사진을 따르되, 지붕 뒤쪽 끝은 앞으로 4 m, 북서쪽 끝은 안쪽으로 16 m 줄였습니다. 높이, 외벽 간격, 경사로, 출입구 수, 관제탑의 위치와 윤곽은 추정이고, 중정 뒤의 후면 홀은 만들지 않았습니다. 간판 글자는 Noto Sans CJK Bold (SIL OFL 1.1) 윤곽입니다.
+
+**Gimpo International Airport domestic terminal and control tower** (`gimpo-airport.glb`, `scripts/blender/gen_hero_gimpo_airport.py`, CC-BY-SA-4.0). Own model of the two-tier roof, flat over the hall and swept up behind it, its slanted ends, the glass hall behind slim white posts and the 국내선 sign, checked by eye against a Wikimedia Commons photograph ("GMP domestic.jpg") and a satellite view. The eave line and roof ends follow the satellite view, with the rear edge 4 m and the north-west tip 16 m short. Heights, facade module, ramps, door count, and the place and profile of the tower are estimates. The rear hall across the court is not modelled. Sign letters are Noto Sans CJK Bold outlines (SIL OFL 1.1).
+
+**김포국제공항 국제선 청사** (`public/airports/gimpo-intl.js`, 코드로 생성). 중앙 청사의 2단 갈색 지붕, 가운데를 가로지르는 유리 지붕, 옥상 설비 구덩이, 양쪽 탑승동의 윤곽과 방향은 위성 사진(Esri World Imagery)을 눈으로 대조해 맞췄습니다. 높이(14 m, 20 m, 유리 지붕 28.5 m), 창 나눔, 문, 간판, 탑승교 수와 위치는 추정입니다. 걸어 들어가는 출발장은 게임 공통 구조라서 북동쪽 탑승동 안에 넣었습니다.
+
+**Gimpo International Airport international terminal** (`public/airports/gimpo-intl.js`, generated in code). The two brown roof tiers, the glazed ridge across them, the sunken roof plant and the outline and heading of both piers were checked by eye against satellite imagery (Esri World Imagery). Heights (14 m, 20 m, ridge 28.5 m), window modules, doors, the sign, and the number and place of the jet bridges are estimates. The walkable departure hall is the layout shared by all airports and sits inside the north-east pier.
+
+#### Cars, trucks and two-wheelers / 승용차, 트럭, 이륜차
+
+- 승용차, SUV, 택시: 일반 형상(~std)의 문틈과 트렁크 선을 줄어든 철판 위에 다시 얹어 끊기지 않게 하고, SUV와 경차의 지붕 스포일러를 지붕에서 이어지는 쐐기로 바꾸고, 택시 표시등 앞뒤에 "택시" 글자를 넣었습니다. `scripts/bake-fleet-models.mjs`로 굽습니다. 스포일러와 표시등 치수는 추정입니다.
+- Cars, SUVs and taxis: shut lines in the standard level now lie on the reduced panels without breaks, SUV and small car roof spoilers grow out of the roof, and the taxi roof lamp reads "택시" front and back. Baked by `scripts/bake-fleet-models.mjs`. Spoiler and lamp sizes are estimates.
+- 트럭: 먼 형상에서도 거울, 등, 그릴이 남고 덤프 적재함 뒷문에 세로 골을 넣었습니다. / Trucks keep mirrors, lamps and grilles on the far models, and the dump tailgate is ribbed.
+- 이륜차: 배달 기사는 풀페이스나 오픈페이스 헬멧과 장갑을 쓰고, 공유 킥보드는 굽은 발판, 포크, 흙받이, 둥근 바퀴로 다시 그렸습니다. / Delivery riders wear full or open face helmets and gloves, and shared kick scooters have a curved deck, fork, mudguards and rounded tyres.
 #### Express Bus Terminal street fronts / 고속버스터미널 거리 쪽
 
 서울고속버스터미널과 센트럴시티의 호남선 승차장 쪽 1층, 백화점 저층부 유리벽, 경부선 건물 남북 끝 출입구, 옥상 설비를 `scripts/blender/terminal_street.py`가 만듭니다. 문턱은 게임 지형 높이에 맞췄습니다. 창 나눔, 차양 크기, 문 위치, 옥상 설비는 추정값이고 승차문 번호는 게임용입니다. 어디에서도 보이지 않는 삼각형은 생성 때 뺍니다.
@@ -744,6 +858,13 @@ Seoul surface railways (`public/props-ext/railways.js`): ballast is continuous b
 고가 역 대합실(`public/metro/metro-exterior.js`)은 보와 기둥, 중앙분리대 벽 교각, 패널과 창이 번갈아 나오는 외벽, 노선 번호가 든 역명판, 밑면 조명을 가집니다. 전동차(`public/metro/metro-train.js`)는 앞뒤와 옆에 행선지를 띄우고 문 위에도 손잡이가 있습니다. 보 깊이, 기둥 크기, 창 배열, 표시기 자리는 추정입니다.
 
 Elevated metro halls (`public/metro/metro-exterior.js`) have beams, columns, median wall piers, alternating panel and window bays, name boards with the line number and lights below. Metro trains (`public/metro/metro-train.js`) show the destination at both ends and on the sides, with strap handles over the doors. Beam depth, column size, window rhythm and display positions are estimates.
+
+#### Cars, trucks and two-wheelers / 승용차, 트럭, 이륜차
+
+- 승용차, SUV, 택시: 일반 형상(~std)의 문틈과 트렁크 선을 줄어든 철판 위에 다시 얹어 끊기지 않게 하고, SUV와 경차의 지붕 스포일러를 지붕에서 이어지는 쐐기로 바꾸고, 택시 표시등 앞뒤에 "택시" 글자를 넣었습니다. `scripts/bake-fleet-models.mjs`로 굽습니다. 스포일러와 표시등 치수는 추정입니다.
+- Cars, SUVs and taxis: shut lines in the standard level now lie on the reduced panels without breaks, SUV and small car roof spoilers grow out of the roof, and the taxi roof lamp reads "택시" front and back. Baked by `scripts/bake-fleet-models.mjs`. Spoiler and lamp sizes are estimates.
+- 트럭: 먼 형상에서도 거울, 등, 그릴이 남고 덤프 적재함 뒷문에 세로 골을 넣었습니다. / Trucks keep mirrors, lamps and grilles on the far models, and the dump tailgate is ribbed.
+- 이륜차: 배달 기사는 풀페이스나 오픈페이스 헬멧과 장갑을 쓰고, 공유 킥보드는 굽은 발판, 포크, 흙받이, 둥근 바퀴로 다시 그렸습니다. / Delivery riders wear full or open face helmets and gloves, and shared kick scooters have a curved deck, fork, mudguards and rounded tyres.
 
 #### 터널과 지하차도 / Road tunnels and underpasses
 
@@ -849,7 +970,7 @@ are omitted pending better footprints. These are exterior models.
 | [LG Palace / LG 팰리스](../scripts/blender/west_lg.py) `lg-palace-hongdae.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:National_Route_6_in_Mapo,_Seoul_%28Korea%29.jpg). Stone piers and horizontal window bands / 석재 기둥과 수평으로 이어지는 창 |
 | [Sinchon main store / 현대백화점 신촌점 본관](../scripts/blender/west_hyundai.py) `sinchon-dept-store.glb` | [Hyundai](https://www.ehyundai.com/newPortal/DP/DP000000_V.do?branchCd=B00127000). Glazed lift enclosure adapted to the mapped corner / 지도 모서리에 맞춘 유리 승강기 외장 |
 | [U-PLEX / 유플렉스 신촌점](../scripts/blender/west_uplex.py) `uplex-sinchon.glb` | [Hyundai](https://www.ehyundai.com/newPortal/uplex/DP/DP000000_V.do?branchCd=B00127100). Vertical fins and two display recesses / 세로 날개벽과 두 개의 전시 면 |
-| [LS Yongsan Tower / LS용산타워](../scripts/blender/west_ls.py) `ls-yongsan-tower.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:용산_국제_빌딩_-_panoramio.jpg). White panels in groups of three and dark strip windows / 세 칸씩 묶인 흰 패널과 짙은 띠창 |
+| [LS Yongsan Tower / LS용산타워](../scripts/gen-office-towers.mjs) `ls-yongsan-tower.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:용산_국제_빌딩_-_panoramio.jpg). A white star that steps back three storeys at a time, dark strip windows / 세 층씩 계단처럼 물러나는 흰 탑과 짙은 띠창 |
 | [Yongsan Prugio Summit / 용산 푸르지오 써밋 업무동](../scripts/blender/west_prugio.py) `yongsan-prugio-summit.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Office tower and silver ribs above the shops / 업무동과 상가 위 은빛 세로살 |
 | [Yongsan Summit homes / 용산 푸르지오 써밋 주거동](../scripts/blender/west_residence.py) `yongsan-summit-residence.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Southwest tower fitted to the mapped height of 147 m / 지도의 높이 147 m에 맞춘 남서쪽 주거동 |
 
@@ -905,9 +1026,9 @@ The same command without `--write` checks them.
 | [Tower Palace G / 타워팰리스 G동](../scripts/blender/sky_dogok.py) | [CTBUH](https://www.skyscrapercenter.com/building/tower-palace-three-tower-g/733). Retains the 264 m game model and symmetric setbacks. 기존 264m와 대칭 단차를 유지해 실물의 비대칭 상부와 차이가 있습니다. |
 | [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
-| [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
+| [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012 for the street level, satellite view for the roofs. 아래층은 2012년 광장 사진, 지붕은 위성사진과 대조했습니다. |
 | [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
-| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant and air terminals reaching 43.6 m, east wing and lighting are estimates. The track side and both ends (deep-set windows, louvres, glazed stair bays, downpipes), the roof membrane, chillers and tanks, the street doors, the hanging signs and the east canopy are also estimates in a common local idiom. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 43.6m, 동쪽 외관, 점등 방식은 추정했습니다. 선로 쪽과 양 끝 외벽(깊은 창, 환기 루버, 유리 계단실, 홈통), 옥상 방수면과 냉방기, 물탱크, 출입문, 매단 안내판, 동쪽 차양도 흔한 방식으로 추정했습니다. 선로 아래 통로 두 곳을 남겼습니다. |
+| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant and air terminals reaching 43.6 m, east wing and lighting are estimates. The track side and both ends (deep-set windows, louvres, glazed stair bays, downpipes), the street doors, the hanging signs and the east canopy are also estimates in a common local idiom. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 43.6m, 동쪽 외관, 점등 방식은 추정했습니다. 선로 쪽과 양 끝 외벽(깊은 창, 환기 루버, 유리 계단실, 홈통), 출입문, 매단 안내판, 동쪽 차양도 흔한 방식으로 추정했습니다. 선로 아래 통로 두 곳을 남겼습니다. |
 | [Times Square / 영등포 타임스퀘어](../scripts/blender/yeongdeungpo_times_square.py) `yeongdeungpo-times-square.glb` | [Site and roof garden / 전경과 옥상 정원](https://www.timessquare.co.kr/web/www/introduce), [night view / 경방 야경](https://www.kyungbang.co.kr/images/bus_retail.jpg), [hotel / 호텔](https://www.marriott.com/en-us/hotels/selcy-courtyard-seoul-times-square/photos/), [2025 glazing / 창호](https://commons.wikimedia.org/wiki/File:경방타임스퀘어_외관_2025.jpg). The original 82-point footprint supports a 27.6 m podium. The existing 7 m hotel entrance block and its stair portal stay in place. Tower A retains the map maximum of 94.8 m. Other heights, the service elevations and lighting are estimates. 외곽선 82점과 호텔 입구의 기존 7m 건물, 계단실을 보존하고 지도의 최고 높이 94.8m를 오피스 A동에 적용했습니다. 원형 유리 입구, 곡면 차양과 은빛 창틀은 사진을 참고했고 저층부 27.6m를 비롯한 나머지 높이와 후면, 야간 불빛은 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
@@ -951,6 +1072,12 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 판석 한 변은 60cm로 가정했습니다. 지형이나 압축된 광장 모델이 바뀌면 워터마크를 넣기 전에
 `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`로 기존 광장 경계를 유지하면서 바닥을 지형에 맞춥니다.
 
+### Shop sign lettering / 가게 간판 글꼴
+
+`public/data/sign-fonts/`: small subsets of Black Han Sans, Jua, East Sea Dokdo and Song Myung from [Google Fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1 ([copyright lines and licence](../public/data/sign-fonts/OFL.txt)). `scripts/build-sign-faces.py` picks the letters, brings the faces to one height and renames them.
+
+네 글꼴에서 간판에 자주 쓰는 글자만 뽑아 높이를 맞추고 이름을 바꾼 수정본입니다. 어느 업종이 어느 글꼴을 쓰는지는 추정입니다.
+
 ## Map and world data
 
 | Data | Source | License |
@@ -967,6 +1094,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |
 | School and pitch ground (dirt, turf, plants, paved) | Copernicus Sentinel-2 L2A 2024 to 2025, classified by scripts/build-korea-school-grounds.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
 | Planted ground of Seoul apartment estates (seoul-estate-green.bin; single trees and beds are estimates) | Copernicus Sentinel-2 L2A 2025 to 2026, estate outlines from OpenStreetMap through Overture Maps 2026-12-16, scripts/build-estate-green.py | Copernicus free and open data licence (contains modified Copernicus Sentinel data), ODbL 1.0 |
+| Lawns, beds, woods, car parks, courts and trees of the KAIST campus (campus-ground-kaist.bin; single trees, their kinds and heights are estimates) | Outlines OpenStreetMap contributors 2026-12, canopy share from Copernicus Sentinel-2 L2A 2025 to 2026, scripts/build-campus-ground.py | ODbL 1.0; Copernicus free and open data licence (contains modified Copernicus Sentinel data) |
 | Size of the large cruise ship (`public/traffic-ext/cruise-plan.js`: length 347.1 m, beam 41.4 m, draught 8.8 m, order of the decks) | Published figures of a cruise ship class of about 169,000 GT. The model, rooms and furniture are original KO-OP geometry (CC-BY-SA-4.0). Deck heights, room sizes and colours are estimates. The three models of the outside (detailed, normal, far), the wave pattern and the name KO-OP on the hull are the project's own. No name, logo or livery of an operator is used | public facts |
 | Night sky stars (public/data/stars-bsc5.json) | Yale Bright Star Catalog 5th ed., J2000, V 5.5 and brighter | Public astronomical catalog (NASA ADC, SAO distribution) |
 | District boundaries | Statistics Korea SGIS boundaries via vuski/admdongkor | KOGL Type 1, CC BY 4.0 |

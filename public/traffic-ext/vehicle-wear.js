@@ -18,7 +18,7 @@ export const CRAFT = {
   policeHeli: { n: '경찰 헬기', mass: 2.4, length: 10.2, width: 2.4, height: 3.4, smoke: [0, 2.8, -1] },
 };
 const FREIGHT = new Set(['dump', 'container', 'mixer', 'crane', 'excav', 'garbage', 'tow', 'truck', 'kcar_box']);
-const NAME = { police: '경찰차', bus: '버스', ambulance: '구급차', firetruck: '소방차', moto: '오토바이', truck: '화물차', parked: '세워 둔 차', car: '시민 차' };
+const NAME = { police: '경찰차', swat: '경찰특공대 장갑차', bus: '버스', ambulance: '구급차', firetruck: '소방차', moto: '오토바이', truck: '화물차', parked: '세워 둔 차', car: '시민 차' };
 const CHAR = [-1, -1, -1]; // 불탄 거리 차의 표시: 차 셰이더(data/shaders/traffic-meta/veh.3.glsl)가 온몸을 그을린 색으로 칠한다
 
 export function createWear() {
@@ -49,7 +49,7 @@ export function createWear() {
   function traffic(ag, spec, mine, burst) {
     let r = recs.get(ag);
     if (!r) {
-      const k = ag.police ? 'police' : ag.isBus || ag.kind === 'coach' ? 'bus' : NAME[ag.kind] ? ag.kind : spec?.kind === 'moto' ? 'moto' : FREIGHT.has(ag.kind) ? 'truck' : ag.parked ? 'parked' : 'car';
+      const k = ag.kind === 'swat' ? 'swat' : ag.police ? 'police' : ag.isBus || ag.kind === 'coach' ? 'bus' : NAME[ag.kind] ? ag.kind : spec?.kind === 'moto' ? 'moto' : FREIGHT.has(ag.kind) ? 'truck' : ag.parked ? 'parked' : 'car';
       recs.set(ag, r = fresh({ ag, n: NAME[k], length: ag.len, width: ag.wid, height: ag.isBus ? 3.1 : spec?.height || 1.5, kind: spec?.kind, burst }));
     }
     r.hp = ag.condition;
@@ -75,6 +75,8 @@ export function createWear() {
     if (r.ag) { r.ag.condition = 0; r.burst?.(r.ag); }
     fx?.blast(r);
     globalThis.__koopSfx?.blast?.(r.x, r.z, r.boat);
+    if (!r.boat) globalThis.__koopStreetEvents?.post('blast', r.x, r.z, { y: r.y, who: r }); // public/npc/street-events.js
+    if (!r.boat) globalThis.__koopCasualties?.blast(r.x, r.y, r.z);
   }
   function tick(dt) {
     if (!recs.size && !shown) return;
@@ -100,7 +102,7 @@ export function createWear() {
       if (r.wrecked) {
         r.t = fx ? fx.burnt(r.t + dt, r) : r.t + dt;
         if (r.boat) r.sunk = min(r.sink, r.sunk + .45 * dt);
-        if (ag) { paint(r); if (r.t > TOW && !ag.parked) ag.respawn ||= 1; }
+        if (ag) { paint(r); if (r.t > TOW && !ag.parked && !r.kept) ag.respawn ||= 1; }
         else if (r.boat && r.t > CLEAR && (!fx || fx.unseen(r))) { recs.delete(ref); continue; } // 다른 배가 온다
       }
       const d = P ? hypot(r.x - P.x, r.z - P.z) : 0;
@@ -148,6 +150,8 @@ export function createWear() {
     douse(id, part) { const r = recs.get(id); return !fx ? 0 : id === 'me' ? fx.douseMine(part) : r ? fx.douse(r, part) : 0; },
     /** 소방차가 가는 중(true)이면 끌 때까지 불이 스스로 꺼지지 않고, 길을 치우는 시간도 멈춘다. 못 가게 되면 false */
     tend(id, on = true) { const r = recs.get(id); if (id === 'me') fx?.tendMine(on); else if (r) r.tended = on; },
+    /** 견인차가 실어 갈 차(true)는 저절로 치우지 않는다. 못 가게 되면 false (wrecks.js) */
+    keep(id, on = true) { const r = recs.get(id); if (id === 'me') fx?.keepMine?.(on); else if (r) { r.kept = on; if (on && r.ag?.respawn === 1) r.ag.respawn = 0; } },
     /** 배가 물에 잠긴 깊이 m 과, 배가 제 길을 가는 빠르기 0..1 */
     sunk: ref => recs.get(ref)?.sunk || 0,
     pace: ref => { const r = recs.get(ref); return !r ? 1 : r.wrecked ? 0 : r.hp < WEAK ? .62 : 1; },

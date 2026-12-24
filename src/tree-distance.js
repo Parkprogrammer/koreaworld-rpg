@@ -59,7 +59,7 @@ export function midTreeGeometry(species = 'pine') {
 // middle to the rim, as on a ball. The lobes stand behind the crown, where they
 // break its outline without a ball in front. Half the trees mirror the picture.
 // vTone is one number a tree, for the mix of species and leaf colours.
-export const CROWN_V = `vec3 sprayAt=position;
+export const CROWN_V = /* glsl */ `vec3 sprayAt=position;
 #ifdef USE_INSTANCING
 vTone=fract(dot(instanceMatrix[3].xz,vec2(.377,.593)));
 if(corner.y!=0.){
@@ -73,18 +73,35 @@ if(vTone>.5)vMapUv.x=(floor(uv.x*2.)+.5)-uv.x;
 }
 #endif
 vTone+=0.;`;
-export function sprayVertices(s) {
+// Sun that comes through the crown. A spray faces the eye, so with the sun
+// behind it the diffuse term is nil and the tree stood as a black ball beside
+// lime green near ones, whose leaves let light through (misc.fol.2.1.glsl).
+// Bark and bare twigs let nothing through, and the moon is too weak. The strengths are matched by eye
+// to near trees in the same picture.
+export const THROUGH_F = /* glsl */ `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS>0
+if(vMapUv.y>0.){
+vec3 sun=directionalLights[0].color;
+float away=max(0.,-dot(normalize(vViewPosition),directionalLights[0].direction));
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.35,1.2,.6)*sun/(1.+.23*sun)*(.12+.42*away)*(1.-uNight)*smoothstep(0.,.012,diffuseColor.g-diffuseColor.b);
+}
+#endif`;
+// uNight: the night uniform of the city, for leaves only.
+export function sprayVertices(s, uNight) {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 corner;varying float vTone;')
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + CROWN_V)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=sprayAt;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone;');
+  if (!uNight) return;
+  s.uniforms.uNight = uNight;
+  s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <lights_fragment_end>', THROUGH_F);
 }
 
 // Colour of a distant crown before snow. tone: the leaf tint of the season
 // lies in the material colour, except in autumn, when a Seoul hillside is a
 // mix: russet and pale brown oaks, ochre, crowns still olive, a few red maples.
 // Shares and colours are estimates from photographs of early November.
-export const LEAF_F = `float hue=fract(vTone*7.3);
+export const LEAF_F = /* glsl */ `float hue=fract(vTone*7.3);
 vec3 raw=diffuseColor.rgb/max(diffuse,vec3(.01));
 diffuseColor.rgb*=mix(vec3(.78,.84,.95),vec3(1.24,1.1,.86),hue)*(.56+.2*fract(vTone*3.7));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(diffuseColor.g*.82),.2);
@@ -93,8 +110,8 @@ vec3 fall=vTone<.34?vec3(1.9,1.02,.36):vTone<.54?vec3(1.62,1.08,.48):vTone<.74?v
 if(vMapUv.x>.5)fall=vec3(2.3,1.62,.24);
 diffuseColor.rgb=mix(raw,raw.g*fall*(.74+.3*hue),uAut);
 }`;
-export const TWIG_F = 'diffuseColor.rgb=raw0.rgb*(.27+vColor.g*.8)*mix(vec3(.98,.98,.96),vec3(.82,.9,.98),fract(vTone*7.3));';
-export const PINE_F = 'diffuseColor.rgb*=mix(vec3(.8,.9,1.02),vec3(1.22,1.08,.88),fract(vTone*7.3));';
+export const TWIG_F = /* glsl */ `diffuseColor.rgb=raw0.rgb*(.27+vColor.g*.8)*mix(vec3(.98,.98,.96),vec3(.82,.9,.98),fract(vTone*7.3));`;
+export const PINE_F = /* glsl */ `diffuseColor.rgb*=mix(vec3(.8,.9,1.02),vec3(1.22,1.08,.88),fract(vTone*7.3));`;
 
 // One picture for all distant trees, 512 px: a broad oak-like crown and the
 // slimmer ginkgo above, two pines below. rgb is neutral, the hue comes from

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { GRIP, roadGrip } from '../public/app-ext/fleet.js';
-import { steerRoad } from '../src/fleet/handling.js';
+import { createDrive, DRY } from '../public/app-ext/fleet-drive.js';
 import { setFleetSpecs } from '../src/fleet/specs.js';
 assert.deepEqual(GRIP, { wet: .91, snow: .4, ice: .2 });
 assert.equal(roadGrip(null), 1);
@@ -15,19 +15,16 @@ assert.equal(roadGrip({ mode: 'clear', snowCover: .4 }), 1);
 assert.equal(roadGrip({ mode: 'clear', icy: true, wetCover: 1 }), .2, '언 길이 먼저');
 // 근거 비: 빗길 44.7 / 48.9 m, 빙판 10.1 / 49.9 m
 assert.ok(Math.abs(44.652 / 48.898 - GRIP.wet) < .01); assert.ok(Math.abs(10.1 / 49.9 - GRIP.ice) < .01);
-// steerRoad gk: 빠를 때 회전이 붙잡는 힘만큼 줄고, 안 주면 예전과 같음
+// 빠를 때 회전이 붙잡는 힘만큼 준다
 const specs = setFleetSpecs(JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs);
 const spec = Object.values(specs).find(s => s.kind === 'car');
-const rate = gk => { const c = { speed: 25, steer: 0 }; let r = 0; for (let i = 0; i < 60; i++) r = gk == null ? steerRoad(c, spec, 1, 1 / 60, false) : steerRoad(c, spec, 1, 1 / 60, false, gk); return r; };
-assert.equal(rate(), rate(1));
-assert.ok(rate(.2) * 25 <= 9.5 * .2 + 1e-9, '언 길 옆 가속 한계');
+const rate = mu => { const c = { speed: 25, steer: 0, yaw: 0 }, D = createDrive(); let g = 0; for (let i = 0; i < 90; i++) { c.speed = 25; D.step(c, spec, { acc: 0, brk: 0, rev: 0, steer: 1, slope: 0, mu, vmax: 99 }, 1 / 60); g = Math.max(g, Math.abs(D.S.ay)); } return g; };
+assert.ok(rate(.2) <= DRY * .2 * 1.1, '언 길 옆 가속 한계 ' + rate(.2));
 assert.ok(rate(.2) < rate(.4) && rate(.4) < rate(.91) && rate(.91) < rate(1));
-// 차 갱신에 쓰임(자동 주행은 빼고)
+// 차 갱신에 쓰임(자동 주행도 같다)
 const src = fs.readFileSync(new URL('../public/app-ext/fleet.js', import.meta.url), 'utf8');
-assert.match(src, /ai = c\.ai, gk = ai \? 1 : roadGrip\(\);/);
-assert.match(src, /spec\.brake \* 1\.4 \* gk/);
-assert.match(src, /spec\.accel \* acc \* min\(1, 2 \* gk\)/);
-assert.match(src, /steerRoad\(c, spec, steerIn, dt, dr, gk\)/);
+assert.match(src, /gk = roadGrip\(\)/);
+assert.match(src, /mu: gk \* land\.mu/);
 console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
 // 눈길, 언 길 알림(한 번)
 { const { GRIP_MSG } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
@@ -102,7 +99,7 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
     assert.equal(homeEvCharge({ ev: false, pos: { x: 5, z: 0 } }, pl), null); assert.equal(homeEvCharge({ ev: true, cap: 80, batt: 79.5, pos: { x: 5, z: 0 } }, pl), null, '거의 참');
     assert.ok(homeEvCharge({ ev: true, cap: 80, batt: 30, pos: { x: 5, z: 0 } }, { ...pl, type: 'studio' }));
     for (const m of [HOME_EV_MSG.done, HOME_EV_MSG.poor, HOME_EV_MSG.spend]) assert.ok(en[m], m);
-    assert.match(fs.readFileSync('public/home/home.js', 'utf8'), /finish\(T\.done\.sleep\); evNight\(cur\?\.pl\);/); }
+    assert.match(fs.readFileSync('public/home/home.js', 'utf8'), /finish\(T\.done\.sleep\);[^}]*\}\s*else \{[^}]*finish\(T\.done\.sleep\); \}\s*evNight\(cur\?\.pl\);/); }
   console.log('ev battery OK'); }
 // 쉬지 않고 2시간 운전하면 알림(한국도로공사 권고), 그 뒤 30분마다, 15분 넘게 쉬면 처음부터, 휴게소 쉬어 가기도 처음부터
 { const { DRIVE_REST, DRIVE_REST_MSG, driveRest, DRIVE_S } = await import('../public/app-ext/fleet.js'), en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
