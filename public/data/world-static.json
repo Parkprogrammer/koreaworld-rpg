@@ -34876,26 +34876,110 @@
       "id": "sejong-presidential-archives",
       "name": "대통령기록관",
       "gu": "세종특별자치시",
-      "lat": 36.500284,
-      "lon": 127.271184,
-      "h": 17.5,
-      "exclusionRadius": 56,
+      "lat": 36.501583,
+      "lon": 127.273193,
+      "h": 30.4,
+      "exclusionRadius": 120,
       "exclusionOutline": [
         [
-          -47.12,
-          1.66
+          -42,
+          -110
         ],
         [
-          24.47,
-          -46.18
+          -31,
+          -115
         ],
         [
-          55.41,
-          0.14
+          -19,
+          -113
         ],
         [
-          -16.18,
-          47.97
+          8,
+          -115
+        ],
+        [
+          14,
+          -100
+        ],
+        [
+          14,
+          -82
+        ],
+        [
+          32,
+          -60
+        ],
+        [
+          42,
+          -42
+        ],
+        [
+          48,
+          -22
+        ],
+        [
+          49.5,
+          -6
+        ],
+        [
+          47.5,
+          14
+        ],
+        [
+          40,
+          38
+        ],
+        [
+          28,
+          55
+        ],
+        [
+          13,
+          68
+        ],
+        [
+          -6,
+          76
+        ],
+        [
+          -24,
+          78.5
+        ],
+        [
+          -41,
+          76
+        ],
+        [
+          -54,
+          68
+        ],
+        [
+          -46,
+          32
+        ],
+        [
+          -73,
+          -1
+        ],
+        [
+          -83,
+          -41
+        ],
+        [
+          -70,
+          -53
+        ],
+        [
+          -58,
+          -52
+        ],
+        [
+          -44,
+          -40
+        ],
+        [
+          -27,
+          -60
         ]
       ],
       "kr": 1,
@@ -40366,10 +40450,52 @@
       "id": "npark-gyeryongsan-donghaksa",
       "name": "계룡산 국립공원 동학사 탐방안내소",
       "gu": "충남 공주시",
-      "lat": 36.35858,
-      "lon": 127.23892,
-      "h": 10.8,
-      "exclusionRadius": 17,
+      "lat": 36.356803,
+      "lon": 127.232486,
+      "h": 12.05,
+      "exclusionRadius": 36,
+      "exclusionOutline": [
+        [
+          19.36,
+          29.83
+        ],
+        [
+          -7.37,
+          27.95
+        ],
+        [
+          -6.3,
+          12.59
+        ],
+        [
+          -12.2,
+          8.17
+        ],
+        [
+          -10.65,
+          -13.98
+        ],
+        [
+          -1.89,
+          -15.97
+        ],
+        [
+          3.1,
+          -15.62
+        ],
+        [
+          8.11,
+          -12.66
+        ],
+        [
+          6.3,
+          13.07
+        ],
+        [
+          20.47,
+          14.07
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -54570,10 +54696,52 @@
       "id": "lib-cheongju-municipal",
       "name": "청주시립도서관",
       "gu": "충북 청주시",
-      "lat": 36.6335,
-      "lon": 127.515,
-      "h": 14,
-      "exclusionRadius": 24,
+      "lat": 36.612435,
+      "lon": 127.505839,
+      "h": 20.3,
+      "exclusionRadius": 47,
+      "exclusionOutline": [
+        [
+          -5.3,
+          40.81
+        ],
+        [
+          -19.47,
+          31.06
+        ],
+        [
+          -34.45,
+          14.12
+        ],
+        [
+          -15.92,
+          -14.91
+        ],
+        [
+          7.06,
+          -25.61
+        ],
+        [
+          12.78,
+          -21.58
+        ],
+        [
+          30.2,
+          -34.99
+        ],
+        [
+          31.43,
+          -34.12
+        ],
+        [
+          25.23,
+          -20.14
+        ],
+        [
+          32.99,
+          -13.44
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -66302,10 +66470,44 @@
       "id": "civic-cheongju-central-post",
       "name": "청주우체국",
       "gu": "충북 청주시",
-      "lat": 36.63848,
-      "lon": 127.48997,
-      "h": 15.5,
-      "exclusionRadius": 22,
+      "lat": 36.663549,
+      "lon": 127.504963,
+      "h": 15.89,
+      "exclusionRadius": 66,
+      "exclusionOutline": [
+        [
+          -35.9,
+          -13.67
+        ],
+        [
+          -26.95,
+          -9.94
+        ],
+        [
+          -21.56,
+          -22.86
+        ],
+        [
+          15.08,
+          -7.58
+        ],
+        [
+          19.43,
+          -18.01
+        ],
+        [
+          60.41,
+          -0.93
+        ],
+        [
+          37.82,
+          53.25
+        ],
+        [
+          -48.76,
+          17.16
+        ]
+      ],
       "kr": 1,
       "est": 1
     },
@@ -68989,8 +69191,8 @@
       "id": "craft-icheon-ceramic",
       "name": "이천 도자예술마을",
       "gu": "경기 이천시",
-      "lat": 37.3088,
-      "lon": 127.4192,
+      "lat": 37.29523,
+      "lon": 127.38524,
       "h": 13.52,
       "exclusionRadius": 23,
       "kr": 1,
@@ -115858,7 +116060,7 @@
     "dongdaegu-station-ktx": 50,
     "gwangju-songjeong-station-ktx": 20.03,
     "incheon-airport-t1": 7,
-    "sejong-presidential-archives": 22.7,
+    "sejong-presidential-archives": 24.03,
     "jeju-airport-terminal": 28,
     "suwon-station": 35,
     "gyeongju-tower": 112,
@@ -116010,7 +116212,7 @@
     "npark-sobaeksan-huibang": 673.9,
     "npark-woraksan-songgye": 207.84,
     "npark-songnisan-beopjusa": 361.23,
-    "npark-gyeryongsan-donghaksa": 152.96,
+    "npark-gyeryongsan-donghaksa": 179.89,
     "npark-deogyusan-gucheondong": 604.79,
     "npark-naejangsan-naejangsa": 194.58,
     "npark-gayasan-baekundong": 531.08,
@@ -116277,7 +116479,7 @@
     "lib-busan-library": 7.2,
     "lib-suwon-gwanggyo-hongjae": 67.48,
     "lib-chuncheon-municipal": 135.7,
-    "lib-cheongju-municipal": 108.81,
+    "lib-cheongju-municipal": 67.88,
     "lib-jeonju-kkotsim": 54.8,
     "lib-jeju-halla": 150.04,
     "culture-gyeonggi-arts": 43.7,
@@ -116487,7 +116689,7 @@
     "civic-incheon-central-post": 13.8,
     "civic-gwangju-central-post": 57.98,
     "civic-daejeon-central-post": 53.86,
-    "civic-cheongju-central-post": 49.57,
+    "civic-cheongju-central-post": 62.77,
     "sky-paju-majang-bridge": 128.8,
     "sky-nonsan-tapjeong-bridge": 27.91,
     "sky-yesan-yedang-bridge": 21.9,
@@ -117431,7 +117633,9 @@
     "jamsil-tower-730": 19.19,
     "jamsil-sds-west": 18.8,
     "jamsil-sds-east": 17.05,
-    "hanam-starfield": 25.35
+    "hanam-starfield": 25.35,
+    "tp-tower": 18.9,
+    "centerfield": 50.6
   },
   "jumpSpots": [
     [

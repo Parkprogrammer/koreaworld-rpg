@@ -30,14 +30,13 @@ export function createFlightFx(THREE, scene) {
   const trail = add(new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, map: glowTex(THREE), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   const eye = new THREE.Vector3(); let sx0 = 1, sy0 = 0, sz0 = 0;
   trail.onBeforeRender = (r, s, c) => eye.setFromMatrixPosition(c.matrixWorld);
-  let tOn = 0, tFill = 0, ringUp = false;
+  let tOn = 0, tFill = 0;
   const craftFx = createVehicleFx(THREE, scene), feel = createFlightFeel(THREE, craftFx);
   let vap = 0, ringT = 9, shake = 0, boomCd = 0, ac = null;
 
-  // 고리 시작: 중심과 고리 평면(진행 방향에 수직, 변신이면 수평)을 고정하고 덩어리마다 각도, 반경 흔들림을 뽑는다.
-  function ring0(P, up) {
-    ringT = 0; ringUp = up; rC.copy(P).y += 1.1;
-    const n = up ? Y : dir; rU.set(n.y, n.z, n.x).cross(n).normalize(); if (rU.lengthSq() < .5) rU.set(1, 0, 0); rV.crossVectors(n, rU).normalize();
+  // 고리 시작: 고리 평면(진행 방향에 수직)을 고정하고 덩어리마다 각도, 반경 흔들림을 뽑는다.
+  function ring0() {
+    ringT = 0; const n = dir; rU.set(n.y, n.z, n.x).cross(n).normalize(); if (rU.lengthSq() < .5) rU.set(1, 0, 0); rV.crossVectors(n, rU).normalize();
     for (let i = 0; i < M; i++) { ra[i * 2] = (i + Rn() * .6) / M * 6.2832; ra[i * 2 + 1] = .93 + Rn() * .14; }
   }
 
@@ -67,7 +66,7 @@ export function createFlightFx(THREE, scene) {
       // 베이퍼 콘과 소닉붐
       if (sp > 1) dir.copy(v).normalize();
       const hot = on && sp > max0 * .97 && sp < 430; // 베이퍼 콘은 음속 근처(천음속)에서만
-      if (hot && vap < .05 && boomCd <= 0) { boomCd = 5; ring0(P, false); shake = 1; boom(); boomed = true; feel.tell('boom', P, 1, v, P.y - (globalThis.__game?.heightAt?.(P.x, P.z) ?? 0)); }
+      if (hot && vap < .05 && boomCd <= 0) { boomCd = 5; ring0(); shake = 1; boom(); boomed = true; feel.tell('boom', P, 1, v, P.y - (globalThis.__game?.heightAt?.(P.x, P.z) ?? 0)); }
       vap += ((hot ? 1 : 0) - vap) * Mn(1, dt * (hot ? 4 : 2.5));
       cone.visible = vap > .02;
       if (cone.visible) {
@@ -76,13 +75,13 @@ export function createFlightFx(THREE, scene) {
       }
       ring.visible = ringT < .9 && ring.material.opacity > .005 || ringT < .05;
       if (ring.visible) {
-        ringT += dt; rC.copy(P).y += 1.1; if (!ringUp) rC.addScaledVector(dir, 8); /* 카메라(뒤 12m)에서 떨어진 앞쪽에 퍼져야 화면을 덮지 않는다 */ const t = Mn(1, ringT / .9), R = (ringUp ? 1.5 : 3) + (ringUp ? 14 : 26) * (1 - (1 - t) * (1 - t));
+        ringT += dt; rC.copy(P).y += 1.1; rC.addScaledVector(dir, 8); /* 카메라(뒤 12m)에서 떨어진 앞쪽에 퍼져야 화면을 덮지 않는다 */ const t = Mn(1, ringT / .9), R = 3 + 26 * (1 - (1 - t) * (1 - t));
         for (let i = 0; i < M; i++) {
           const a = ra[i * 2], r = R * ra[i * 2 + 1], c = Math.cos(a) * r, s2 = Math.sin(a) * r, j = i * 3;
           rp[j] = rC.x + rU.x * c + rV.x * s2; rp[j + 1] = rC.y + rU.y * c + rV.y * s2 + t * 3; rp[j + 2] = rC.z + rU.z * c + rV.z * s2;
         }
         rg.attributes.position.needsUpdate = true;
-        ring.material.size = (ringUp ? 2 : 3) + t * (ringUp ? 5 : 8); ring.material.opacity = (ringUp ? .8 : .42) * (1 - t) ** (ringUp ? 1 : 1.6) * Mn(1, ringT * 12);
+        ring.material.size = 3 + t * 8; ring.material.opacity = .42 * (1 - t) ** 1.6 * Mn(1, ringT * 12);
       }
       // 빛 궤적: 밤에 시속 150km 넘게 날 때
       const tr = on && night && sp > 42;
@@ -113,8 +112,8 @@ export function createFlightFx(THREE, scene) {
       shake = Mx(0, shake - dt * 1.6);
       return boomed;
     },
-    // 변신(슈트 입기, 벗기): 몸 둘레로 퍼지는 빛 고리
-    burst(P) { if (P && Number.isFinite(P.x + P.y + P.z)) ring0(P, true); },
+    // 이륙: 분사가 발밑의 먼지를 땅을 따라 밀어낸다
+    burst(P) { if (P && Number.isFinite(P.x + P.y + P.z)) craftFx.thump(P, P.y, 1.3); },
     // 카메라 위치를 정한 뒤 호출: 소닉붐 직후 흔들림
     shakeCam(cam) { if (shake > 0 && cam?.position) { const a = shake * shake * .9; cam.position.x += (Rn() - .5) * a; cam.position.y += (Rn() - .5) * a; cam.position.z += (Rn() - .5) * a; } },
     dispose() { craftFx.dispose();

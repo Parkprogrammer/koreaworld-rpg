@@ -24,7 +24,7 @@ function fly(coll, start, v, fps = 20, ground = flat, cover = flat) {
     assert.ok([...pos, ...flyVel, ...velocity, f.speed].every(Number.isFinite));
     return f;
   }
-  return { pos, flyVel, velocity, step };
+  return { st, pos, flyVel, velocity, step };
 }
 
 // What one step without input leaves of a velocity: the suit glides on and sheds little.
@@ -47,17 +47,18 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
       assert.ok(f.pos.z >= -499.4, [fps,width,d,k,f.pos.z].join(','));
     }
     // At 240 Hz a single acceleration step is shorter than the 1 cm separation.
-    assert.ok(f.pos.z <= -499.39 + 1e-7);
-    assert.ok(Math.abs(f.flyVel.z) < 4, 'no hidden boost against the wall');
+    // The blow throws the suit back a little, never by more than 9 m/s.
+    assert.ok(f.pos.z <= -495);
+    assert.ok(f.flyVel.z > -12 && f.flyVel.z <= 9, 'no hidden boost against the wall: ' + [fps, d, f.pos.z, f.flyVel.z]);
     assert.deepEqual(f.velocity, f.flyVel);
     const atWall = f.pos.z;
-    f.step([-1,0,true,0]);
-    assert.ok(f.pos.z > atWall, 'can back away immediately');
+    for (let k = 0; k < fps; k++) f.step([-1,0,true,0]);
+    assert.ok(f.pos.z > atWall, 'can back away within a second');
     trials++;
   }
 }
 
-// Oblique contact consumes only the inward component. A surface behind
+// Oblique contact takes the inward component, gives a little back and drags on the rest. A surface behind
 // the obstacle must not lift the pilot or start a water skim.
 {
   const c = new ChunkCollider();
@@ -69,8 +70,9 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   close(f.pos.z, 70.61);
   close(f.pos.y, 5 + 15*k/20);
   close(f.flyVel.y, 15*k);
-  close(f.flyVel.z, 0);
-  close(frame.speed, 120*k);
+  close(f.flyVel.z, 9);
+  close(f.flyVel.x, 120*k - 45*k);
+  assert.equal(frame.nz, 1);
   assert.ok(frame.hit > 100, 'the wall is felt');
   assert.equal(frame.skim,null);
 }
@@ -83,7 +85,7 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   c.addExtra([sign]);
   const pass = (y, vy) => fly(c,[90,y,75],[0,vy,-200]).step();
   for (const [y,vy] of [[12,0],[18,0],[12,-50],[15,120]]) close(pass(y,vy).speed,200*kept([0,vy,-200]));
-  for (const [y,vy] of [[14,0],[17,-100],[12,90]]) close(pass(y,vy).speed,0);
+  for (const [y,vy] of [[14,0],[17,-100],[12,90]]) close(pass(y,vy).speed,9);
   c.removeExtra([sign]);
   close(pass(14,0).speed,200*kept([0,0,-200]));
 
@@ -140,7 +142,7 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   const f = fly(new ChunkCollider(),[x-b.uz*a,deckYAt(d,s)+1,z+b.ux*a],[-200*b.uz,0,200*b.ux]);
   f.step();
   close((f.pos.z-z)*b.ux - (f.pos.x-x)*b.uz, d.w/2-.61,.0001);
-  close(f.flyVel.length(),0);
+  close(f.flyVel.length(),9);
   setHanBridgePacked([]);
 }
 
@@ -176,6 +178,23 @@ for (const fps of [20,30,60,120,240]) for (const width of [.12,2,16]) {
   c.slideFlight = () => assert.fail('wall query above skyline');
   air.step();
   close(air.pos.z,220-.1*FLY_TOP*kept([0,0,-FLY_TOP],true,10));
+}
+// Meeting a wall: at a slant the view turns along it and the flight goes on,
+// head on the suit is thrown back and falls short of grip, then recovers.
+for (const fps of [20,60,120]) {
+  const meet = (deg, keys = [1,0,false,0]) => {
+    const c = new ChunkCollider(); c.setChunk('0,0',[box(210,150,2,400)]);
+    const a = deg * Math.PI / 180, f = fly(c,[210,60,175],[40*Math.sin(a),0,-40*Math.cos(a)],fps);
+    f.st.camYaw = -a; let shock = 0;
+    for (let i = 0; i < 3 * fps; i++) shock = Math.max(shock, f.step(keys).shock);
+    return { ...f, shock };
+  };
+  const slant = meet(50), head = meet(0), firm = meet(50,[1,-1,false,0]);
+  assert.ok(slant.st.camYaw < -1.45 && slant.st.camYaw > -1.8, 'turns along the wall: ' + slant.st.camYaw);
+  assert.ok(slant.flyVel.x > 34 && slant.pos.z > 150.6, 'flies on: ' + slant.flyVel.x);
+  assert.ok(head.shock > .8 && head.st.camYaw === 0 && head.pos.z < 153, 'head on: ' + [head.shock, head.st.camYaw, head.pos.z]);
+  assert.ok(Math.abs(head.st.flight.tilt) < .4, 'upright at the wall');
+  assert.ok(firm.st.camYaw > slant.st.camYaw, 'the stick has the last word');
 }
 // The suit has weight. These are the numbers a pilot feels.
 {

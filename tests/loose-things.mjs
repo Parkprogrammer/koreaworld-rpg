@@ -4,6 +4,9 @@ import { KINDS, lob, move, hoop, shapes, createLoose } from '../public/interact/
 import { createHands, GYM } from '../public/interact/hands.js';
 import { CONTACT_MOVES } from '../public/people/contact-moves.js';
 import { footing } from '../public/people/feet.js';
+import { addTread, treadAt, treadsOf, flightsOf, rows } from '../public/people/treads.js';
+import { decodeRoadStructures } from '../public/lib/road-structures.js';
+import fs from 'node:fs';
 
 const flat = () => 0, thing = (kind, more) => ({ kind, x: 0, y: KINDS[kind].r, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, dir: 0, lie: 1, awake: true, still: 0, down: true, ...more });
 const run = (o, s, ground = flat, push = null) => { let hits = 0; for (let i = 0; i < s * 60; i++) if (o.awake && move(o, 1 / 60, ground, push) > .9) hits++; return hits; };
@@ -47,12 +50,29 @@ const world = () => {
 
   const c = w.loose.add('basketball', w.st.pos.x, 0, w.st.pos.z + .6); w.go(1); void w.loose.pick(c); w.go(.1); w.keys.add('KeyW'); w.go(.2); assert.ok(!w.loose.held, 'walking off before the touch leaves it'); w.keys.clear(); for (let i = 0; i < 6; i++) await null; w.go(1); const q = w.loose.pick(c); w.go(3); await q; assert.equal(w.loose.held, c); w.st.mode = 'drive'; w.go(.1); assert.equal(w.loose.held, null, 'nothing is held at the wheel');
 }
-for (const m of ['pick_up', 'carry_thing', 'toss', 'sit_up']) assert.ok(CONTACT_MOVES.includes(m)); assert.ok(GYM['park-situp-bench'].seat);
+// ---- a kick, and somebody else's box or bag
+{
+  const wait = async (w, s) => { for (let i = 0; i < s * 60; i++) { w.go(1 / 60); await null; } };
+  const w = world(), b = w.loose.add('football', 0, 0, .8); await wait(w, .5); void w.loose.pick(b); await wait(w, 2); assert.equal(w.loose.held, null, 'a football is kicked, not picked up'); assert.ok(b.z > 6 && Math.abs(b.x) < 2, `and goes where the camera looks, ${b.z}`); assert.equal(w.st.seat, null);
+  const r = world(), c = r.loose.add('football', 0, 0, 1.0); await wait(r, .3); r.velVec.set(0, 0, 5); void r.loose.pick(c); assert.equal(r.st.doing.do, 'kick_ball', 'on the run the kick is taken in the stride'); r.st.pos.z = .6; await wait(r, .3); assert.ok(Math.hypot(c.vx, c.vz) > 11, 'and is harder'); assert.ok(!r.loose.busy);
+  const mesh = () => { const v = () => ({ x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }); return { position: v(), rotation: v(), parent: {}, visible: true }; };
+  const h = world(), box = mesh(), size = { w: .5, h: .36, d: .38 }; box.position.set(0, .19, 1.2); let up = false; h.loose.lift(box, size).then(() => { up = true; }); await wait(h, .2); assert.ok(!h.loose.load, 'walks up to it first'); await wait(h, 4); assert.ok(up && h.loose.load === box); assert.equal(h.st.doing.do, 'carry_box'); assert.ok(box.position.y > .9 && box.position.y < 1.4); assert.equal(h.offer(), undefined, 'no other thing is offered with full arms');
+  h.st.pos.z += 5; await wait(h, .1); assert.ok(Math.abs(box.position.z - h.st.pos.z) < .6, 'it comes along'); void h.loose.put({ x: 0, y: 0, z: h.st.pos.z + .7 }, .2); await wait(h, 4); assert.equal(h.loose.load, null); assert.ok(Math.abs(box.position.y - .19) < .01 && box.rotation.y === .2); assert.equal(h.st.doing, null);
+  const bag = mesh(); await h.loose.lift(bag, { w: .3, h: .24, d: .13, bag: 1 }, true); await wait(h, .1); assert.equal(h.st.doing.do, 'carry_bag'); bag.parent = null; await wait(h, .1); assert.equal(h.loose.load, null, 'a thing that is taken away leaves the hands');
+  const q = world(), late = mesh(); late.position.set(0, .19, 1.2); const p = q.loose.lift(late, size); await wait(q, .1); q.keys.add('KeyW'); await wait(q, .2); await p; assert.equal(q.loose.load, late, 'a story never hangs on a lift that was cut short');
+}
+for (const m of ['pick_up', 'carry_thing', 'toss', 'sit_up', 'carry_box', 'carry_bag', 'kick_ball']) assert.ok(CONTACT_MOVES.includes(m)); assert.ok(GYM['park-situp-bench'].seat);
 // ---- feet on ground that is not level
 {
   const legs = [0, 1].map(i => ({ f: i * 24, t: i * 24 + 12, up: 0, tip: 0 })), W = new Float64Array(48), put = (i, x, z) => { W[i * 24 + 3] = x; W[i * 24 + 11] = z; W[i * 24 + 15] = x; W[i * 24 + 23] = z + .13; }, settle = g => { for (const l of legs) l.up = l.tip = 0; let d = 0; for (let i = 0; i < 90; i++) d = footing(legs, W, 1 / 60, 0, 0, 0, g, d, 1); return d; };
   put(0, .1, 0); put(1, -.1, 0); let d = settle(flat); assert.ok(Math.abs(d) < 1e-6 && !legs[0].up && !legs[0].tip, 'level ground changes nothing');
   d = settle((x, z) => z * .3); assert.ok(legs.every(l => l.tip > .25 && l.tip < .33), 'soles follow the slope'); d = settle(x => x * .4); assert.ok(Math.abs(d + .04) < .005 && Math.abs(legs[0].up - .08) < .01 && legs[1].up < .005, 'across a slope the upper knee bends');
   put(0, .1, .3); d = settle((x, z) => (z > .2 ? .16 : 0)); assert.ok(Math.abs(legs[0].up - .16) < .01 && Math.abs(d) < .01 && Math.abs(legs[0].tip) < .01, 'one foot on the step'); d = settle((x, z) => (z > .2 ? -3 : 0)); assert.ok(Math.abs(d) < .01, 'a foot over an edge does not pull the body down');
+}
+// ---- the single steps of stairs
+{
+  treadsOf({ P: [[0, 0], [3, 0]], Y: [2, .5], w: 2 }); assert.equal(rows.length, 10); assert.ok(Math.abs(treadAt(.15, 0, 2) - 1.945) < 1e-6); assert.equal(treadAt(.02, .5, 2), treadAt(.28, -.5, 2), 'level across one step'); assert.ok(treadAt(.5, 0, 2) < treadAt(.2, 0, 2) - .1); assert.ok(Number.isNaN(treadAt(.15, 1.2, 2))); assert.ok(Number.isNaN(treadAt(.15, 0, 9)));
+  for (let i = 0; i < 6100; i++) addTread(1000 + i, 0, 1, 0, .15, 1, 0); assert.equal(rows.length, 6000, 'the list does not grow'); assert.ok(Number.isNaN(treadAt(.15, 0, 2))); assert.equal(treadAt(7099, 0, 0), 0); globalThis.__koopTreads.push([-500, 0, 1, 0, .15, 1, 3]); assert.equal(treadAt(-500, .5, 3), 3, 'steps left by a hill walk are found'); assert.equal(globalThis.__koopTreads.length, 0);
+  const b = fs.readFileSync(new URL('../public/data/road-structures.bin', import.meta.url)), F = flightsOf(decodeRoadStructures(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))); assert.ok(F.length > 150 && F.every(f => f.P.length === f.Y.length && f.w > 1), `${F.length} flights`);
 }
 console.log('loose things ok');
