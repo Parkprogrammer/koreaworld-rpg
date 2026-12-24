@@ -77,8 +77,9 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
       t = 0; while (!go(at.x, at.z, WALK, c.dt, true) && ok() && (t += c.dt) < 14) yield; if (!ok() || !knock.lies(o) || hypot(at.x - c.x, at.z - c.z) > .5) continue;
       let top = knock.grip(o); while (ok() && !turn(atan2(o.x - c.x, o.z - c.z), c.dt)) yield;
       // down to it, up with it: the hands stay on its upper end
-      t = 0; let up = false; while (t < 2.3 && ok()) { t += c.dt; top = knock.grip(o); if (t > .8 && !up) { up = true; knock.raise(o, 1.1); } c.act = 'pick_up'; c.arg = { point: own(top), two: 1, wide: .16, k: min(1, t / .7) * (1 - max(0, min(1, (t - 1.8) / .4))) }; yield; }
-      c.act = c.arg = null; yield;
+      t = 0; let up = false; while (t < 2.3 && ok()) { t += c.dt; top = knock.grip(o); if (up) { const ex = c.x - top.x, ez = c.z - top.z, e = hypot(ex, ez), q = min(max(0, e - .46), 1.2 * c.dt); c.x -= ex / (e || 1) * q; c.z -= ez / (e || 1) * q; c.speed = q / c.dt; }          // a step in as it comes up, so the hands stay on it
+        if (t > .8 && !up) { up = true; knock.raise(o, 1.1); } c.act = 'pick_up'; c.arg = { point: own(top), two: 1, wide: .16, k: min(1, t / .7) * (1 - max(0, min(1, (t - 1.8) / .4))) }; yield; }
+      c.speed = 0; c.act = c.arg = null; yield;
       // back to where it stood
       const gx = o.x0 - o.x, gz = o.z0 - o.z, far = hypot(gx, gz);
       if (ok() && !o.t && far > .3 && far < 9 && clear(o.x, o.z, o.x0, o.z0, c.y)) {
