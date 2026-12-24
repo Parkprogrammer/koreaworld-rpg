@@ -114,8 +114,10 @@ float tAs=(1.-S(.152,.166,max(vColor.r,max(vColor.g,vColor.b))+uRoadAge*(.014*(t
 vec2 uQ=r03(vTrL.xz,1./vec2(3.,1.5),1024.);
 vec2 lotFoot=max(fwidth(vTrL.xz),vec2(.0001));
 float uFw=length(lotFoot);
+float uG=.5; // the car park grain below reads it too
 if(uF>0.){
-  float uG=trN(r03(vTrL.xz,7.3,1024.))*.6+trN(r03(vTrL.xz,23.1,1024.)+5.3)*.4,uSt=S(.55,.8,trFL(vTrL.xz,.41,vec2(2.3)));
+  uG=trN(r03(vTrL.xz,7.3,1024.))*.6+trN(r03(vTrL.xz,23.1,1024.)+5.3)*.4;
+  float uSt=S(.55,.8,trFL(vTrL.xz,.41,vec2(2.3)));
   tB*=mix(1.,(.9+.2*uG)*(1.-.12*uSt)*(1.-tAs*.14*S(.62,.9,uG)),uF);
 }
 vec2 stUv=vTrL.xz*vec2(.5,-.5),stDx=dFdx(stUv),stDy=dFdy(stUv);
