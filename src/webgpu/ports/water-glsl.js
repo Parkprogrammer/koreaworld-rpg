@@ -86,6 +86,8 @@ const macrosOf = (material, builder) => {
 export function portText(material, { vertex, prepare, light = false, onError = e => { throw e; } } = {}) {
   // gl_FragCoord.w is one over the distance along the view.
   const away = /gl_FragCoord\s*\.\s*w/.test(material.fragmentShader) ? varyingProperty('float', 'g_away') : null;
+  // Such a text multiplies its colour by the cover itself, unless it asks Three to (premultipliedAlpha). Once more leaves spray and smoke too faint.
+  if (!/#include\s*<premultiplied_alpha_fragment>/.test(material.fragmentShader)) material.setupPremultipliedAlpha = (builder, colour) => colour;
   const guard = (body, nothing) => Fn((_, builder) => { try { prepare?.(builder); return body(builder); } catch (e) { onError(e); return nothing(); } })();
   material.vertexNode = guard(builder => {
     if (vertex) return vertex(builder);

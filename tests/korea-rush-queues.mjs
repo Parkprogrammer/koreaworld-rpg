@@ -23,6 +23,7 @@ const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 globalThis.fetch = async url => {
   const s = String(url).replace(/^\.?\//, ''), fp = path.join(ROOT, 'public', s);
+  if (s.startsWith('bus/')) return { ok: false, status: 404 }; // 승용차 줄을 잰다. 시간표 버스는 낮에도 많아 견줄 수 없다
   if (!s.includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
   return { ok: false, status: 404 };
 };
