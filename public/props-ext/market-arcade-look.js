@@ -17,6 +17,13 @@
 //   mesh is filled with the goods stands of the market street itself (market-stands.js), with collision, and its lamp mesh is hidden.
 //   The real covered streets of Mangwon, Tongin and Yeongcheon markets (market-lanes.js) get a roof here: a flattened vault of milky sheets on steel ribs with a brighter crown, lamp tubes under it, eave beams and thin posts. Long thin boxes in the shared
 //   street box pool (box-pool.js, no draw call of its own), ribs, seams and tubes are drawn by box-surface.js. Shape and sizes are estimates.
+//   Gwangjang food alley (judge round 40, 37.569883,126.999323): the carts there are food stalls, not goods stands. The lumps of food the
+//   model puts on each cart (bare 20-face balls, larger than anything on a real counter) are taken out, the bulb over each cart is made a
+//   small bulb on a cord, the striped awnings go (the market roof keeps the rain off; the frame stays with rails and a small black menu board), and
+//   the top is a cooking counter: a griddle with mung bean pancakes and a stack of them, plates with heaps of rice rolls, bowls, and a
+//   steel pan of rice cakes in red sauce. The front is tiled. Benches on thin legs stand along both long sides (box pool, with collision).
+//   After dark each counter glows warm round its bulb and the front takes a little of it; the roof sheet dims away from its lamps.
+//   What sits on which counter, and the sizes, are estimates by eye.
 //   Both renderers draw it, the WebGPU one through its general port. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { LANES, joints } from './market-lanes.js';
 import { standShops, standFoot, standMesh, STAND, STAND_GLSL } from './market-stands.js';
@@ -37,6 +44,15 @@ export function inLane(c, x, z) {
   }
   return false;
 }
+// Food stalls (Gwangjang): which streets, the bulb shrink, the benches, and the boxes on each counter [u, v, bottom over the top, along,
+//   height, across, linear colour]: a steel pan of rice cakes in red sauce (rim and sauce) and a stack of steel bowls. Sizes by eye (추정).
+const FOOD = { gwangjang: 1 }, BULB = .42, BENCH = { off: 1.02, len: 2.0, h: .437, d: .27 };
+const STEEL_P = [.3, .31, .32], STEEL_D = [.05, .05, .05], WOOD = [.2, .09, .035], LEG = [.12, .12, .12];
+const PANCAKE = [[.36, .16, .03], [.3, .12, .02]], ROLL = [.012, .02, .012], BOWL = [.45, .45, .43], MENU = [.025, .025, .022]; // a black board (written in chalk in life; blank here)
+const FOOD_KIT = [
+  [.64, 0, 0, .66, .07, .48, STEEL_P], [.64, 0, .004, .6, .07, .42, [.13, .011, .003]],
+];
+
 // Boxes of one covered street: [x, y, z, along (3), across (3), length, thickness, width, colour (0 sheet, 1 steel)] and its posts [x, z, y0, y1].
 // ground(x, z): height of the street. The thickness tells box-surface.js what a sheet is (12.7 mm side, 13.7 mm crown).
 export const LANE_STEP = 8, LANE_RISE = .15, SHEET = [.0127, .0137];
@@ -102,7 +118,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
   }
   // the covered streets near the player, in the shared box pool
   const FAR = 300, STEEL = [.16, .175, .175], MILK = [.6, .64, .65];
-  let boxes = null, shown = '', solid = [];
+  let boxes = null, shown = '', solid = [], food = null;
   function lanes(g) {
     const p = g.st?.pos || g.camera?.position, st = g.streamer;
     if (!p || !st?.isChunkLoaded || !st.collider?.extra || !g.heightAt) return;
@@ -150,7 +166,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
     if (area === 'mangwon') { yield* restand(group); return; }
     group.traverse(m => m.isMesh && m.geometry?.attributes?.color && meshes.push(m));
 
-    const top = lin(ARCADE[area]), lamps = [], O = group.getWorldPosition(new THREE.Vector3());
+    const top = lin(ARCADE[area]), lamps = [], stalls = [], O = group.getWorldPosition(new THREE.Vector3());
     // lamps: the glowing bars hung under the roof (0.6 x 0.12 m, more than 4 m over the model's ground): clusters of glow vertices
     //   that high and that small (the street lamp heads are larger and not under the roof line, they are left out)
     const cl = [];
@@ -177,6 +193,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
       const g = m.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count, nt = I ? I.count / 3 : n / 3;
       if (g.attributes.aMkA) continue;
       const A = new Float32Array(n * 4), B = new Float32Array(n * 4), code = new Uint8Array(n), c = [0, 0, 0];
+      let folded = 0;
       // metres from the model origin: the positions are quantized (int16 with the scale on the node), so read them through the matrix
       const W = new Float32Array(n * 3), e = m.matrixWorld.elements;
       for (let i = 0; i < n; i++) {
@@ -195,7 +212,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
       const st = [];
       for (let k = 0; k < nt; k++) {
         const a = vi(3 * k), b = vi(3 * k + 1), d = vi(3 * k + 2);
-        if (code[a] !== 3) continue;
+        if (code[a] !== 3 || a === b) continue; // a === b: folded by clear(), so no counter, pans or benches there
         const x = (PX(a) + PX(b) + PX(d)) / 3, z = (PZ(a) + PZ(b) + PZ(d)) / 3;
         let s = st.find(q => (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6);
         if (!s) st.push(s = { x: 0, z: 0, n: 0, y0: Infinity, y1: -Infinity, yaw: 0, best: 0 });
@@ -211,7 +228,16 @@ export function createMarketArcadeLook({ THREE }, scene) {
       // 3: write the attributes per triangle
       for (let k = 0; k < nt; k++) {
         const t = [vi(3 * k), vi(3 * k + 1), vi(3 * k + 2)], k0 = code[t[0]];
-        if (!k0) continue;
+        if (!k0) {
+          // a lump of food on a cart top (gen_streets.py stall(): blob() balls 0.3 m round just over the plate): folded to a point
+          if (FOOD[area]) {
+            const y0 = Math.min(PY(t[0]), PY(t[1]), PY(t[2])), y1 = Math.max(PY(t[0]), PY(t[1]), PY(t[2]));
+            const s = near((PX(t[0]) + PX(t[1]) + PX(t[2])) / 3, (PZ(t[0]) + PZ(t[1]) + PZ(t[2])) / 3);
+            // and the striped awning sheets (1.2 to 1.45 m over the top: under the market roof a cart needs none, judge round 41)
+            if (s && I && (y0 > s.y1 + .04 && y1 < s.y1 + .4 || y0 > s.y1 + 1.1 && y1 < s.y1 + 1.6)) { I.array[3 * k + 1] = I.array[3 * k + 2] = I.array[3 * k]; folded++; }
+          }
+          continue;
+        }
         const ax = PX(t[0]), ay = PY(t[0]), az = PZ(t[0]);
         const ux = PX(t[1]) - ax, uy = PY(t[1]) - ay, uz = PZ(t[1]) - az, wx = PX(t[2]) - ax, wy = PY(t[2]) - ay, wz = PZ(t[2]) - az;
         let nx = uy * wz - uz * wy, nz = ux * wy - uy * wx;
@@ -236,16 +262,19 @@ export function createMarketArcadeLook({ THREE }, scene) {
           // plate only when it is the stall top (just over the body), not another dark part of the street
           if (k0 === 4 && !(ay > s.y1 - .03 && ay < s.y1 + .12)) continue;
           const seed = ((Math.imul(Math.round(s.x * 10) + 7919 * Math.round(s.z * 10), 2654435761) >>> 8) % 1000) / 1000;
-          for (const v of t) { A.set([k0, s.x, s.z, s.yaw], v * 4); B.set([seed, s.y0, s.y1, 0], v * 4); }
+          for (const v of t) { A.set([k0, s.x, s.z, s.yaw], v * 4); B.set([seed, s.y0, s.y1, FOOD[area] ? 1 : 0], v * 4); }
         }
         if (!(k & 4095)) yield;
       }
+      if (folded) I.needsUpdate = true;
+      stalls.push(...st);
       if (st[0]) scene.userData.marketArcadeStall = [st[0].x + O.x, st[0].y1 + O.y, st[0].z + O.z, st.length];
       g.setAttribute('aMkA', new THREE.BufferAttribute(A, 4));
       g.setAttribute('aMkB', new THREE.BufferAttribute(B, 4));
       m.material = dressMat(m.material, area, O);
       yield;
     }
+    if (FOOD[area] && stalls.length) yield* foodStalls(group, stalls, O);
     // paving light under each lamp (street-glow.js row: x, z, lamp height, -, -, outward normal 0 = straight down, ground floor, share, reach, own)
     const own = [];
     for (const l of lamps) if (Number.isFinite(l[5])) own.push([l[3], l[4], l[5] + 2.9, '', 0, 0, 0, 1, 1.1, .9, 1]);
@@ -273,6 +302,81 @@ export function createMarketArcadeLook({ THREE }, scene) {
       if (hit) I.needsUpdate = true;
     }
     scene.userData.marketArcadeCut = cut;
+  }
+  // Gwangjang: small bulbs on cords, and the pans and benches of each food stall in the box pool (st: stall clusters from the model origin O)
+  function* foodStalls(group, st, O) {
+    const w = new THREE.Vector3();
+    let bulbs = 0;
+    group.traverse(m => {
+      if (!m.isMesh || !(/glow/i.test(m.name) || /glow/i.test(m.material?.name || ''))) return;
+      const P = m.geometry.attributes.position, near = new Map();
+      for (let i = 0; i < P.count; i++) {
+        w.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld).sub(O);
+        const s = st.find(q => (q.x - w.x) ** 2 + (q.z - w.z) ** 2 < .3 && Math.abs(w.y - q.y1 - 1.1) < .3);
+        if (s) (near.get(s) || near.set(s, []).get(s)).push(i);
+      }
+      if (!near.size) return;
+      // the model's bulb is a 0.24 m ball: shrunk to 0.1 m round its own middle (in the mesh's own space)
+      for (const idx of near.values()) {
+        bulbs++;
+        let x = 0, y = 0, z = 0;
+        for (const i of idx) { x += P.getX(i); y += P.getY(i); z += P.getZ(i); }
+        x /= idx.length; y /= idx.length; z /= idx.length;
+        for (const i of idx) P.setXYZ(i, x + (P.getX(i) - x) * BULB, y + (P.getY(i) - y) * BULB, z + (P.getZ(i) - z) * BULB);
+      }
+      P.needsUpdate = true; m.geometry.computeBoundingSphere();
+    });
+    yield;
+    const M = [], C = [], solidF = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), at = new THREE.Vector3();
+    for (const s of st) {
+      const ca = Math.cos(s.yaw), sa = Math.sin(s.yaw), x0 = s.x + O.x, z0 = s.z + O.z, top = s.y1 + O.y + .05;
+      // box at (u along the cart, v across it), bottom at height y over the cart's foot, size lu x h x lv, colour (linear)
+      q.setFromAxisAngle(up, -s.yaw);
+      const put = (u, v, y, lu, h, lv, col, rot = 0) => {
+        if (rot) q.setFromAxisAngle(up, -s.yaw - rot);
+        m4.compose(at.set(x0 + u * ca - v * sa, y + h / 2, z0 + u * sa + v * ca), q, sc.set(lu, h, lv));
+        if (rot) q.setFromAxisAngle(up, -s.yaw);
+        M.push(...m4.elements); C.push(...col);
+      };
+      const r = ((Math.imul(Math.round(s.x * 10) + 7919 * Math.round(s.z * 10), 2654435761) >>> 8) % 1000) / 1000;
+      for (const [u, v, y, lu, h, lv, col] of FOOD_KIT) put(u, v, top + y, lu, h, lv, col);
+      // food with height: a stack of pancakes on the griddle (square layers turned 30 degrees apart read round), heaps of rice rolls
+      //   on one or two plates, three bowls by the pan. How much is out varies by stall.
+      const layers = r < .5 ? 3 : 5;
+      for (let i = 0; i < layers; i++) put(-.35, -.12, top + i * .026, .3, .026, .3, PANCAKE[i & 1], i * Math.PI / 6);
+      for (const v of r < .35 ? [-.37] : [-.37, .37]) {
+        put(.18, v, top, .17, .045, .1, ROLL); put(.17, v + .01, top + .045, .13, .04, .07, ROLL, .2);
+      }
+      for (const v of [-.4, 0, .4].slice(r < .7 ? 1 : 0)) put(1.0, v, top, .14, .06, .14, BOWL, Math.PI / 4);
+      // the frame above: rails along both sides and across the ends at the post tops, a menu board hanging from the near end, the cord
+      for (const v of [-.6, .6]) put(0, v, top + 1.22, 2.13, .03, .032, STEEL_P);
+      put(1.05, 0, top + 1.22, .032, .03, 1.23, STEEL_P);
+      put(1.06, 0, top + .96, .02, .24, .42, MENU);
+      put(0, 0, top + 1.08, .012, .15, .014, STEEL_D); // the bulb's cord up to a bar across the frame
+      put(0, 0, top + 1.22, .032, .03, 1.23, STEEL_P);
+      for (const v of [-1, 1]) {
+        const foot = groundAt(x0 - v * BENCH.off * sa, z0 + v * BENCH.off * ca);
+        // a long bench on each side: seat plank on two legs (lengths by eye)
+        put(0, v * BENCH.off, foot + BENCH.h - .045, BENCH.len, .045, BENCH.d, WOOD);
+        for (const u of [-.82, .82]) for (const w of [-.09, .09]) put(u, v * BENCH.off + w, foot, .035, BENCH.h - .045, .035, LEG);
+        const cx = x0 - v * BENCH.off * sa, cz = z0 + v * BENCH.off * ca, hu = BENCH.len / 2, hv = BENCH.d / 2;
+        const pts = [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([a, b]) => [cx + a * ca - b * sa, cz + a * sa + b * ca]);
+        const X4 = pts.map(p => p[0]), Z4 = pts.map(p => p[1]);
+        solidF.push({ pts: new Float32Array(pts.flat()), x0: Math.min(...X4), z0: Math.min(...Z4), x1: Math.max(...X4), z1: Math.max(...Z4), top: foot + BENCH.h, mgate: 1 });
+      }
+    }
+    (boxes ||= boxPool(THREE, scene)).set('market-food', new Float32Array(M), new Float32Array(C), C.length / 3);
+    const ex = G()?.streamer?.collider?.extra;
+    if (food) for (const c of food.solid) { const i = ex?.indexOf(c) ?? -1; if (i >= 0) ex.splice(i, 1); }
+    if (ex) ex.push(...solidF);
+    food = { group, solid: solidF };
+    scene.userData.marketFood = { stalls: st.length, boxes: C.length / 3, bulbs };
+  }
+  function dropFood() {
+    if (!food) return;
+    const ex = G()?.streamer?.collider?.extra;
+    if (ex) for (const c of food.solid) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    boxes?.clear('market-food'); food = null; delete scene.userData.marketFood;
   }
   const mats = new Map();
   function dressMat(base, area, O) {
@@ -310,7 +414,9 @@ if (mkCode > .5 && mkCode < 2.5) {
     c = mix(c, mix(bc, lc, lt), inB);
     // night: warm light round each lamp (every 8 m, under every other rib) through the sheet, plus the lit boards
     float dl = abs(fract(al / 8. + .5) - .5) * 8.;
-    mkGlow = (vec3(1., .78, .5) * (.14 + .9 * exp(-dl * dl / 6.)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
+    // after dark the sheet is lit only round its lamps: the rest goes dim (judge round 42: it was the brightest thing at 20:00)
+    c *= 1. - .85 * uMkN * (1. - exp(-dl * dl / 2.));
+    mkGlow = (vec3(1., .78, .5) * (.03 + .55 * exp(-dl * dl / 1.6)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
   } else {
     // top: light ribs and gutters, grime along the purlins
     c *= .9 + .1 * dust - .12 * pur;
@@ -333,13 +439,48 @@ if (mkCode > .5 && mkCode < 2.5) {
     float fold = .8 + .2 * sin(s * 19. + sin(s * 6.3 + seed * 9.) * 2.2);
     cloth *= fold * mix(.6, 1., smoothstep(0., .25, h - .02)) * (.9 + .2 * mkN(vec2(s * 3., h * 5.)));
     float skirt = step(h, top - .14);
+    if (vMkB.w > .5) {
+      // food stall: small glazed tiles, white and pale green by hash, dark grout, grime and splashes low down
+      vec2 tq = vec2(s, h) / .1, ti = floor(tq), tf = fract(tq);
+      float tg = step(.06, tf.x) * step(tf.x, .94) * step(.06, tf.y) * step(tf.y, .94);
+      cloth = mix(vec3(.6, .62, .6), vec3(.32, .5, .42), step(.72, mkH(ti + seed * 11.))) * (.9 + .1 * mkH(ti * 3.1));
+      cloth = mix(vec3(.12, .12, .11), cloth, tg) * mix(.55, 1., smoothstep(0., .35, h)) * (.85 + .15 * mkN(vec2(s * 4., h * 6.)));
+    }
     vec3 c = mix(diffuseColor.rgb, cloth, skirt * step(abs(gn.y), .5));
     float cell = floor(s / .34), cq = fract(s / .34);
-    float card = step(abs(gn.y), .5) * step(top - .13, h) * step(h, top - .02) * step(.2, cq) * step(cq, .8) * step(.25, mkH(vec2(cell, seed * 31.)));
+    float card = step(vMkB.w, .5) * step(abs(gn.y), .5) * step(top - .13, h) * step(h, top - .02) * step(.2, cq) * step(cq, .8) * step(.25, mkH(vec2(cell, seed * 31.)));
     vec3 cc = mkH(vec2(cell, 5. + seed)) < .6 ? vec3(.85, .84, .78) : vec3(.9, .75, .05);
     float digits = step(abs(h - top + .075), .022) * step(.3, cq) * step(cq, .7) * step(.4, mkH(floor(vec2(cq * 14., cell + seed * 50.))));
     c = mix(c, mix(cc, vec3(.05, .04, .04), digits), card);
     diffuseColor.rgb = c;
+    if (vMkB.w > .5) mkGlow = c * vec3(1., .8, .55) * .35 * smoothstep(0., top, h) * uMkN; // the food stall front, in the bulb's spill
+  } else if (abs(gn.y) > .7 && vMkB.w > .5) {
+    // food stall top (Gwangjang): steel counter, a black griddle with three mung bean pancakes, plates of sliced rice rolls
+    float br = .85 + .15 * mkN(vec2(u * 60., v * 3. + seed * 9.));
+    vec3 c = vec3(.3, .31, .32) * br;
+    vec2 gq = vec2(u + .6, v);
+    float grid = step(abs(gq.x), .5) * step(abs(gq.y), .55);
+    vec3 iron = vec3(.025, .022, .02) * (.8 + .4 * mkN(gq * 9.)) + vec3(.06, .05, .03) * pow(mkN(gq * 3. + 2.), 3.);
+    c = mix(c, iron, grid);
+    for (int i = 0; i < 3; i++) {
+      vec2 pc = i == 0 ? vec2(-.33, -.25) : i == 1 ? vec2(-.13, .24) : vec2(.25, -.12);
+      float r = length(gq - pc), rr = .17 + .015 * sin(atan(gq.y - pc.y, gq.x - pc.x) * 5. + seed * 6.);
+      float cake = 1. - smoothstep(rr - .01, rr + .005, r);
+      vec3 pan = mix(vec3(.36, .15, .03), vec3(.55, .28, .06), mkN((gq - pc) * 22. + float(i) * 7.));
+      pan = mix(pan, vec3(.2, .08, .02), smoothstep(rr - .04, rr, r) * .7);
+      pan = mix(pan, vec3(.06, .16, .03), step(.94, mkH(floor((gq - pc) * 30.) + float(i))) * step(r, rr - .03));
+      c = mix(c, pan, cake * grid);
+    }
+    // plates of rice rolls between the griddle and the pan: white plates, black rolls with a coloured middle
+    vec2 pq = vec2(u - .18, v), pcell = floor((pq + vec2(.1, .55)) / vec2(.2, .37)), pf = pq + vec2(.1, .55) - pcell * vec2(.2, .37) - vec2(.1, .185);
+    float plate = step(abs(pq.x), .1) * step(abs(v), .55) * (1. - smoothstep(.075, .085, length(pf)));
+    vec2 rf = fract(pf / .045 + .5) - .5;
+    float roll = step(length(pf), .065) * (1. - smoothstep(.36, .42, length(rf)));
+    vec3 rc = mix(vec3(.02, .03, .02), mix(vec3(.75, .55, .1), vec3(.55, .15, .05), step(.5, mkH(floor(pf / .045) + pcell))), step(length(rf), .16));
+    c = mix(c, mix(vec3(.82, .82, .8), rc, roll), plate);
+    diffuseColor.rgb = mix(diffuseColor.rgb, c, step(abs(u), 1.15) * step(abs(v), .7));
+    // the bulb over the middle of the counter: a warm pool on the food after dark (the material's own glow, no real light)
+    mkGlow = (c * 2. + vec3(.05, .03, .015)) * vec3(1., .82, .6) * exp(-(u * u * .9 + v * v * 2.)) * uMkN * step(abs(u), 1.15) * step(abs(v), .7);
   } else if (abs(gn.y) > .7) {
     // top: 4 x 2 baskets of goods, each with a price card stuck in one corner
     vec2 q = vec2(u + 1.15, v + .7), cell = floor(q / vec2(.575, .7)), f = q - cell * vec2(.575, .7);
@@ -360,7 +501,7 @@ if (mkCode > .5 && mkCode < 2.5) {
 `)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mkGlow;');
     };
-    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-2';
+    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-4';
     mats.set(key, m);
     return m;
   }
@@ -381,6 +522,8 @@ if (mkCode > .5 && mkCode < 2.5) {
       while (performance.now() - t < 4) if (job.it.next().done) { done.set(job.group, job.mesh); job = null; break; }
       return;
     }
+    // the stall pans and benches go with the Gwangjang model when it is unloaded
+    if (food && (!food.group.parent || !food.group.getObjectByProperty('isMesh', true))) dropFood();
     if (root?.parent !== scene) root = scene.getObjectByName('seoul-hero-landmarks') || null;
     if (!root) return;
     for (const group of root.children) {
@@ -399,6 +542,7 @@ if (mkCode > .5 && mkCode < 2.5) {
       dead = 1; clearInterval(iv);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of solid) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      dropFood();
       if (boxes) { boxes.clear('market-lanes'); boxes.release(); }
       G()?.streetlights?.areaFronts?.delete('market-arcades');
       for (const m of mats.values()) m.dispose();

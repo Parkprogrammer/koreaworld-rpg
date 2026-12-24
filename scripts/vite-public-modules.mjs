@@ -21,6 +21,8 @@ const moduleUrl = /(import\s*\(\s*)?new URL\(\s*(['"])((?!\/|\w+:)[\w./-]+\.js)\
 const fileUrl = /new URL\(\s*(['"])((?!\/|\w+:)[\w./-]+\.(?:css|json|bin|webp))\1\s*,\s*import\.meta\.url/g;
 // aside(import.meta.url, ...) of lib/aside.js: the module sends itself to the shared helper worker.
 const asides = /\baside\(\s*import\.meta\.url/;
+// This module fetches others ahead of their use. It gets the names of everything each of them imports.
+const aheadFile = 'app-ext/first-files.js', chainMark = 'const chains = {};';
 const digest = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('base64url').slice(0, 6);
 
 export function publicVersions(dir, salt = '') {
@@ -59,6 +61,8 @@ export function publicVersions(dir, salt = '') {
     }
     return refs.filter(([, v]) => v.startsWith('.')).map(([at, v]) => [at, resolve(file, v)]).filter(([, dep]) => modules.has(dep));
   };
+  // What has to be there before a module can run.
+  const statics = file => { const { mod } = modules.get(file); return [...mod.staticImports, ...mod.staticExports.flatMap(e => e.entries)].map(e => e.moduleRequest?.value).filter(v => v?.startsWith('.')).map(v => resolve(file, v)).filter(dep => modules.has(dep)); };
   // Everything a worker can load.
   const inWorker = new Set(), open = [roadEntry, ...[...modules].filter(([, m]) => asides.test(m.text)).map(([f]) => f), ...[...modules.keys()].flatMap(f => urls(f).map(([, dep]) => dep))];
   while (open.length) {
@@ -67,17 +71,29 @@ export function publicVersions(dir, salt = '') {
     inWorker.add(file);
     open.push(...imports(file).map(([, dep]) => dep));
   }
+  let ahead = '';
+  if (modules.has(aheadFile)) {
+    const { text } = modules.get(aheadFile), chains = {};
+    if (!text.includes(chainMark)) throw new Error('No place for the chains in ' + aheadFile);
+    for (const [, root] of text.matchAll(/'([\w/-]+\.js)'/g)) {
+      if (!modules.has(root) || chains[root]) continue;
+      const reach = new Set([root]);
+      for (const f of reach) for (const dep of statics(f)) reach.add(dep);
+      chains[root] = [...reach].slice(1);
+    }
+    ahead = chainMark.replace('{}', JSON.stringify(chains));
+  }
   // Positions where the build writes a key, so an edited leaf also changes the files that name it.
   const edits = file => new Map([...urls(file), ...(inWorker.has(file) ? imports(file) : [])]);
   const keys = new Map();
   for (const file of modules.keys()) {
     const reach = new Set([file]);
     for (const f of reach) for (const dep of edits(f).values()) reach.add(dep);
-    keys.set(file, digest(...[...reach].sort().flatMap(f => [modules.get(f).text, ...files(f).map(([, key]) => key)])));
+    keys.set(file, digest(...[...reach].sort().flatMap(f => [modules.get(f).text, ...files(f).map(([, key]) => key), f === aheadFile ? ahead : ''])));
   }
   // [position, key] of every address to complete in a file
   const inserts = file => [...[...edits(file)].map(([at, dep]) => [at, keys.get(dep)]), ...files(file)].sort(([a], [b]) => b - a);
-  return { modules: keys, data, classic, inserts };
+  return { modules: keys, data, classic, inserts, ahead };
 }
 
 // Runs before anything else on the page. The address must match the preload links below.
@@ -180,6 +196,7 @@ export function publicModulesPlugin() {
           // One address for a module, whether a worker or the page asks for it.
           const key = versions.modules.get(file);
           if (key) for (const [at, dep] of versions.inserts(file)) input = input.slice(0, at) + '?' + dep + input.slice(at);
+          if (file === aheadFile) input = input.replace(chainMark, () => versions.ahead);
           const { code, errors } = minifySync(file, input, {
             module: true,
             compress: { keepNames: { function: true, class: true } },

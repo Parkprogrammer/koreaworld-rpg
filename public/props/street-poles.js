@@ -16,6 +16,7 @@
 // Outside the bundle: src/street-props-bundle.js fetches this file once and calls make(L).create(o). Node tests and scripts use src/street-poles.js, which passes the same helpers.
 import { thinLine } from '../lib/thin-line.js';
 import * as wire from '../app-ext/service-drops.js';
+import { LANES, laneDistance } from '../props-ext/market-lanes.js';
 const { max: Mmax, min: Mmin, abs: Mabs, hypot: Mhypot, atan2: Matan2, floor: Mfloor } = Math, CELL = 20; // CELL as in src/street-props.js
 
 export const POLE = { H: 11.6, SPACING: 40, START: 10, EDGE: 1.2, JUNCTION: 8, JUNCTION_ALLEY: 5, TRANSFORMER_P: 0.25, CLS: [3, 4, 5, 6], C3_MAX_W: 9 };
@@ -137,7 +138,10 @@ export function make({ THREE, createStreetProps, pip, hash, segD, run, mergePart
     const inLm = D.heroExclusionIndex(D.SEOUL_HERO_LANDMARKS.map(l => D.heroLandmarkExclusion(l, toX, toZ)));
     const campuses = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
     const gates = D.TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
-    const underRoof = D.arcadeIndex?.(toX, toZ) || (() => false); // covered market streets: no pole under the arcade roof
+    // covered market streets: no pole under an arcade roof, from the market models (D.arcadeIndex) or the roofs market-arcade-look.js
+    //   puts over mapped streets (market-lanes.js LANES: Mangwon, Tongin, Yeongcheon), same rule: half the width + 1.5 m
+    const inModel = D.arcadeIndex?.(toX, toZ) || (() => false);
+    const underRoof = (x, z) => inModel(x, z) || LANES.some(l => laneDistance(x, z, l.line) < l.w / 2 + 1.5);
     // 전선: LineSegments 1개(기본 LineBasicMaterial, DC +1), 정점 버퍼는 최대치로 한 번 할당 후 drawRange로 개수 조절
     const wirePos = new Float32Array(259200); // 가까운 기둥부터 채운다
     const wireGeo = new THREE.BufferGeometry();

@@ -9,7 +9,7 @@
 //     2~3곳, 곳마다 3~4대를 연석에 직각으로(1.1 m 간격, 차도 바깥 반폭 + 0.4 m부터, 보도 가장자리).
 //   공통으로 뺌: 건물 안, 자기 길 말고 다른 차도(c 0~5) 반폭 + 2 m 안, 이미 있는 골목,갓길 주차 차(가운데 5 m 안), 다리.
 // 출력: public/data/rest-veh/p_{X}_{Z}.bin (V70: 터미널 목록에서 세운 승강장 택시는 public/data/term-veh/ 같은 형식), 6km 타일, 공사장 차량과 같은 형식(좌표 0.15 m), 차종 번호는 런타임 PK_K: 9 taxi, 10 delivery.
-// 사용: node scripts/bake-rest-vehicles.mjs [--check]
+// 사용: node scripts/bake-rest-vehicles.mjs [--check | --bikes]
 import fs from 'node:fs';
 import path from 'node:path';
 import { xz, hash, inPoly, segD, near, cellOf } from './lib/korea-cells.mjs';
@@ -164,6 +164,16 @@ for (const [name, la, lo] of KTX_TAXI_STANDS) {
 // 3) 맛 지도 장소
 const FD = (await import(path.join(ROOT, 'public/journey/food-data.js'))).FOOD_DATA;
 for (const c of FD.cities) for (const [name, , la, lo] of c.spots) { const [x, z] = xz(lo, la); bikes(name, x, z); }
+// --bikes: the food places moved (food-data.js). The baked taxis stay as they are, only the bikes are set out anew.
+const BIKES = process.argv.includes('--bikes');
+if (BIKES) {
+  const fresh = rows.filter(r => r[3] === 10); rows.length = 0;
+  for (const f of fs.readdirSync(OUT)) {
+    const [X, Z] = f.match(/-?\d+/g).map(Number), b = fs.readFileSync(path.join(OUT, f));
+    for (let o = 8; o < b.length; o += 6) if (b[o + 5] === 9) rows.push([X * 6000 + b.readUInt16LE(o) * .15, Z * 6000 + b.readUInt16LE(o + 2) * .15, b[o + 4], 9]);
+  }
+  rows.push(...fresh.filter(r => !rows.some(t => Math.hypot(t[0] - r[0], t[1] - r[1]) < 3)));
+}
 // 쓰기 ([BLDG-A] V70: rest-veh and term-veh, same format)
 const TERM_OUT = path.join(ROOT, 'public/data/term-veh');
 const tileBufs = R => {
@@ -174,6 +184,6 @@ const tileBufs = R => {
 const bufs = tileBufs(rows), tBufs = tileBufs(termRows);
 const differs = (dir, B) => { const have = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []; return have.length !== B.length || B.some(([f, b]) => !have.includes(f) || !fs.readFileSync(path.join(dir, f)).equals(b)); };
 if (CHECK) { const d1 = differs(OUT, bufs), d2 = differs(TERM_OUT, tBufs); console.log(`[rest-veh] --check: ${rows.length} vehicles, ${bufs.length} tiles, ${d1 ? 'MISMATCH' : 'same'}; term-veh ${termRows.length} taxis, ${tBufs.length} tiles, ${d2 ? 'MISMATCH' : 'same'}`); process.exit(d1 || d2 ? 1 : 0); }
-for (const [dir, B] of [[OUT, bufs], [TERM_OUT, tBufs]]) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); for (const [f, b] of B) fs.writeFileSync(path.join(dir, f), b); }
+for (const [dir, B] of BIKES ? [[OUT, bufs]] : [[OUT, bufs], [TERM_OUT, tBufs]]) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); for (const [f, b] of B) fs.writeFileSync(path.join(dir, f), b); }
 writeParkedTiles();
 console.log(`[rest-veh] ${rows.length} vehicles in ${bufs.length} tiles; term-veh ${termRows.length} taxis in ${tBufs.length} tiles`, JSON.stringify(st));

@@ -58,9 +58,9 @@ export const hasChurchFront = (b, r = globalThis.__churchFronts?.rects || []) =>
 export function frontBoxes(k, half, top, seed, drop = 0, roof = 0, brick = false) {
   const B = [], r = q => hash(seed, 90 + q), pick = l => l[Math.floor(r(1) * l.length) % l.length];
   const put = (x, y0, y1, z0, z1, w, c, near = 0, roll = 0) => B.push([x, (y0 + y1) / 2, (z0 + z1) / 2, w, y1 - y0, z1 - z0, c, roll, near]);
-  const frame = pick(FRAMES[k]), pier = brick && r(2) < .6 ? BRICK : PIERS[Math.floor(r(2) * 3) % 3], pw = .36, clear = half * 2 - pw * 2, head = Math.min(top - .32, 2.95), foot = -drop - .35;
+  const frame = pick(FRAMES[k]), pier = brick && k !== 5 && r(2) < .6 ? BRICK : PIERS[Math.floor(r(2) * 3) % 3], pw = .36, clear = half * 2 - pw * 2, head = Math.min(top - .32, 2.95), foot = -drop - .35;
   const lit = k === 7 && r(3) < .35 ? DOORS_LIT : DOORS;
-  // one box is the whole glazed front
+  // one box is the whole glazed front. A church porch is stone or pale plaster, also on a brick house: flat brick colour looks like orange paint.
   B.push([0, head / 2, .11, clear + .02, head, lit, frame, 0, 0]);
   put(0, -.02, head, 0, .08, clear, DARK);
   for (const e of [-1, 1]) put(e * (half - pw / 2), foot, top, 0, .34, pw, pier);
@@ -225,7 +225,8 @@ export function createCivicFronts({ THREE }, scene, relief) {
     }
     for (const [d, q] of near) for (const [x, y, z, sx, sy, sz, c, roll, close] of q.B) {
       if (n >= MAX || close && d > NEAR) continue;
-      M.makeRotationZ(roll).setPosition(x, y, z).premultiply(T.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z)); box(c, sx, sy, sz);
+      // half round: smooth paint without the rust of street furniture (box-surface.js)
+      M.makeRotationZ(roll + Math.PI).setPosition(x, y, z).premultiply(T.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z)); box(c, sx, sy, sz);
     }
     stats.fronts = near.length; stats.boxes = n; stats.list = near.map(a => a[1]);
     if (n || pool) (pool ||= boxPool(THREE, scene)).set('civic-fronts', PM, PC, n);

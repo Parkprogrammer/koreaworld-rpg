@@ -3,9 +3,10 @@
 // node scripts/gen-office-towers.mjs --write | --check
 import { gzipSync } from 'node:zlib';
 import { heightAt } from './bake-props.mjs';
-import { hideParcels, installSlab, pruneSigns } from './lib/slab-site.mjs';
+import { hideParcels, installSlab, pruneSigns, setUse } from './lib/slab-site.mjs';
 import { ROOF, skSeorin } from './lib/sk-seorin.mjs';
 import { TOWERS, castleGold } from './lib/castle-gold.mjs';
+import { FRONT, REAR, PEAK, TOPS as FLATS, weverpolis } from './lib/gwanak-weverpolis.mjs';
 import { LOW, TOP, sigmaTower } from './lib/sigma-tower.mjs';
 import { TOP as HANA, hanaTower } from './lib/hana-tower.mjs';
 import { PARTS, levelOf, lsYongsan } from './lib/ls-yongsan.mjs';
@@ -82,4 +83,27 @@ const report=(name,{buffer,tris,low})=>console.log(name,{tris,low,bytes:buffer.l
   // A two storey shop house on the open corner. The photographs show paving and planting there.
   hideParcels(site.tile,[{index:191,key:'e9608f0bd4b44a90a879b16d832a22bd3860cbe25a03306e4cff91cba583c010'}],false);
 }
-for(const tile of ['-2_8','0_-1','0_0','21_11'])pruneSigns(tile);
+{
+  // Metres above sea of the pavement along Gwanak-ro. The lots keep one storey of street shops.
+  const x=-2187,z=9297,dem=heightAt(x,z),ground=+(40.3-dem).toFixed(2);
+  setUse('-5_18',[367],3);
+  const site={
+    id:'gwanak-weverpolis',name:'관악위버폴리스',english:'Gwanak Weverpolis',gu:'관악구',x,z,dem,h:+(ground+PEAK+5.6).toFixed(2),r:52,ground,
+    cores:[[-2202.5,9318],[-2171,9275]],
+    tile:'-5_18',pins:[{x:-2192,z:9308,h:73,name:'관악위버폴리스',english:'Gwanak Weverpolis'}],
+    parcels:[
+      {index:367,was:72.8,h:6.2,tint:[172,166,152],at:[-2192.41,9308.39],key:'369ee0f06e41c862d0d38e5f61592584b88a8341b6d32aecce1c46ad6df2362b',pts:FRONT},
+      {index:368,was:57.8,h:6.2,tint:[160,158,150],at:[-2175.8,9283.35],key:'59ac3e0a254105b02b7d34506d4d47f539774cea1f57b51cbe665dbb0c052abb',pts:REAR},
+    ],
+  };
+  const {asset,coll}=await weverpolis(site);
+  report(site.name,asset);
+  // Main slab and the two wings beside the court of either house, then the lift houses.
+  const turn=-.583, far=(cx,cz,w,d,h,color)=>[cx-x,-6,cz-z,w,ground+h+6,d,turn,color];
+  installSlab(site,asset,coll,[
+    far(-2204.6,9318,30.7,18.4,FLATS[0],0xa8a294),far(-2205.2,9305.4,11,14,FLATS[0],0x989690),far(-2188.5,9311.5,11.6,14,FLATS[0],0x989690),
+    far(-2168.4,9273.6,25,20.5,FLATS[1],0x9c9a94),far(-2183.4,9283,9.2,14,FLATS[1],0x989690),far(-2168,9291.6,8.2,13,FLATS[1],0x989690),
+    far(-2205.6,9318.6,23,14,PEAK,0xa8a294),far(...site.cores[0],10,7,PEAK+5,0x8a8a88),far(...site.cores[1],10,7,FLATS[1]+5,0x8a8a88),
+  ],[2,2,2,2,2,2,2,0,0]);
+}
+for(const tile of ['-2_8','-5_18','0_-1','0_0','21_11'])pruneSigns(tile);

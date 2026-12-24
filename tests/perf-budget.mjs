@@ -239,32 +239,35 @@ assert.ok(
   totalJsGzip < TOTAL_JS_GUARD_KB * 1024,
   `Total JS gzip ${(totalJsGzip / 1024).toFixed(1)} KB exceeded ${TOTAL_JS_GUARD_KB} KB tree-shake guard`
 );
-// 가까운 지역의 근접 빌더가 청크를 공유한다. 각 지역과 전체 전송 상한은 그대로 둔다.
-const HERO_CHUNK_IDS = fs.readdirSync('src/landmarks/hero-regions')
-  .filter(f => /^hero-[a-z-]+\.js$/.test(f)).map(f => f.slice(0, -3)).sort();
+// The builders live outside the bundle (public/landmarks). A landmark costs its own file plus the shared shapes it imports.
+const HERO_DIR = 'dist/landmarks/';
+const HERO_CHUNK_IDS = fs.readdirSync('public/landmarks')
+  .filter(f => f.endsWith('.js') && f !== 'shapes.js').map(f => f.slice(0, -3)).sort();
+const heroSize = f => zlib.gzipSync(fs.readFileSync(HERO_DIR + f)).length;
+const heroParts = f => fs.readFileSync(HERO_DIR + f, 'utf8').match(/[\w-]+\.js(?=[?"'`])/g) || [];
+const heroCost = f => [...new Set([f, ...heroParts(f), ...heroParts(f).flatMap(heroParts)])].reduce((n, p) => n + heroSize(p), 0);
 // 히어로 id는 [a-z0-9-]만 사용 (정규식 이스케이프 불필요), 해시는 Vite 기본 8자
 const HERO_CHUNK_RE = new RegExp('^(' + HERO_CHUNK_IDS.join('|') + ')-[\\w-]{8}\\.js$');
 const MAX_HERO_CHUNK_KB = 6;       // 랜드마크 하나 근접 시 추가 전송 상한
 const MAX_HERO_LAZY_TOTAL_KB = 40; // 전 히어로 빌더 합계 (랜드마크 추가 회귀 감시)
 const MAX_LANDMARK_CORE_KB = 20;   // 매니저,실루엣,충돌 풋프린트 공용 청크
-const heroChunks = jsFiles.filter(f => HERO_CHUNK_RE.test(f));
+const heroChunks = HERO_CHUNK_IDS.map(id => id + '.js');
 const landmarkCore = jsFiles.filter(f => /^landmarks-/.test(f));
-assert.ok(HERO_CHUNK_IDS.length > 0, 'Expected lazy hero regions');
-assert.deepEqual(heroChunks.map(f => HERO_CHUNK_RE.exec(f)[1]).sort(), HERO_CHUNK_IDS,
-  'Expected one lazy hero chunk per region');
+assert.ok(HERO_CHUNK_IDS.length > 0, 'Expected lazy hero builders');
+assert.ok(!jsFiles.some(f => HERO_CHUNK_RE.test(f)), 'Hero builders stay outside the bundle');
 for (const f of heroChunks) {
-  assert.ok(gzipMap[f] < MAX_HERO_CHUNK_KB * 1024, `Hero chunk ${f} gzip ${(gzipMap[f] / 1024).toFixed(1)} KB exceeded ${MAX_HERO_CHUNK_KB} KB`);
+  assert.ok(heroCost(f) < MAX_HERO_CHUNK_KB * 1024, `Hero chunk ${f} gzip ${(heroCost(f) / 1024).toFixed(1)} KB exceeded ${MAX_HERO_CHUNK_KB} KB`);
 }
-const heroLazyGzip = heroChunks.reduce((s, f) => s + gzipMap[f], 0);
+const heroLazyGzip = fs.readdirSync(HERO_DIR).filter(f => f.endsWith('.js')).reduce((s, f) => s + heroSize(f), 0);
 const landmarkCoreGzip = landmarkCore.reduce((s, f) => s + gzipMap[f], 0);
 const lazyJsGzip = totalJsGzip - bootCoreGzip;
 assert.ok(heroLazyGzip < MAX_HERO_LAZY_TOTAL_KB * 1024, `Hero lazy chunks total ${(heroLazyGzip / 1024).toFixed(1)} KB exceeded ${MAX_HERO_LAZY_TOTAL_KB} KB`);
 assert.ok(landmarkCoreGzip < MAX_LANDMARK_CORE_KB * 1024, `Landmark core chunk ${(landmarkCoreGzip / 1024).toFixed(1)} KB exceeded ${MAX_LANDMARK_CORE_KB} KB`);
-const heroMax = heroChunks.reduce((m, f) => (gzipMap[f] > (gzipMap[m] || 0) ? f : m), '');
+const heroMax = heroChunks.reduce((m, f) => (!m || heroCost(f) > heroCost(m) ? f : m), '');
 console.log(
   `[PASS] JS split: boot=${(bootCoreGzip / 1024).toFixed(1)} KB (< 300 KB), lazy=${(lazyJsGzip / 1024).toFixed(1)} KB ` +
   `[landmark core=${(landmarkCoreGzip / 1024).toFixed(1)} KB (< ${MAX_LANDMARK_CORE_KB} KB), heroes ${heroChunks.length} chunks=${(heroLazyGzip / 1024).toFixed(1)} KB ` +
-  `(< ${MAX_HERO_LAZY_TOTAL_KB} KB, max ${heroMax}=${(gzipMap[heroMax] / 1024).toFixed(1)} KB < ${MAX_HERO_CHUNK_KB} KB)], total=${(totalJsGzip / 1024).toFixed(1)} KB (< ${TOTAL_JS_GUARD_KB} KB)`
+  `(< ${MAX_HERO_LAZY_TOTAL_KB} KB, max ${heroMax}=${(heroCost(heroMax) / 1024).toFixed(1)} KB < ${MAX_HERO_CHUNK_KB} KB)], total=${(totalJsGzip / 1024).toFixed(1)} KB (< ${TOTAL_JS_GUARD_KB} KB)`
 );
 console.log(
   `[PASS] Dist hygiene & gzip budget: ${entryJs} gzip=${(entryGzip / 1024).toFixed(1)} KB (< 60 KB), ` +
@@ -372,6 +375,11 @@ polling = """
 def open_game(browser, **options):
     page = browser.new_page(**({"viewport": {"width": 960, "height": 540}} | options))
     page.route("https://cdn.jsdelivr.net/**", lambda route: route.fulfill(status=200, body="", content_type="text/css"))
+    # The moment the start button appears. From then on the free line fetches the first minute's files on purpose.
+    page.add_init_script("""new MutationObserver((_, seen) => {
+      if (document.getElementById('start')?.style.display !== 'block') return;
+      window.__startShown = performance.now(); seen.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });""")
     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     page.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     page.on("console", lambda m: print(m.text, file=sys.stderr, flush=True) if m.text.startswith("[perf] ") else None)
@@ -666,7 +674,7 @@ with sync_playwright() as p:
         again = round((time.time() - t0) * 1000)
         print(f"[perf] boot {boot_ms} ms, again {again} ms", file=sys.stderr, flush=True)
         boot_ms = min(boot_ms, again)
-    boot_js = page.evaluate("() => performance.getEntriesByType('resource').map(r => new URL(r.name).pathname).filter(n => n.endsWith('.js')).map(n => n.split('/').pop())")
+    boot_js = page.evaluate("() => performance.getEntriesByType('resource').filter(r => !(r.startTime >= window.__startShown)).map(r => new URL(r.name).pathname).filter(n => n.endsWith('.js')).map(n => n.split('/').pop())")
 
     page.evaluate("() => { document.getElementById('loading').style.display = 'none'; }")
 
@@ -1339,6 +1347,7 @@ function checkRenderer(report) {
     `T50 mobile draw calls: ${mobile.calls}, budget < ${BUDGET.maxMobileDrawCalls} (${mobileScene})`);
   console.log(`  T50 mobile:  ${mobile.calls} draw calls (< ${BUDGET.maxMobileDrawCalls}, ${mobileScene}, lowspec, DPR 2 -> 1, shadows off)`);
   assert.ok(report.bootMs <= BUDGET.maxBootMs, `Boot time ${report.bootMs}ms exceeded ${BUDGET.maxBootMs}ms`);
+  // Only what was asked for before the start button showed. Without that moment every file counts.
   const eagerLazy = (report.bootJs || []).filter(f => /^(landmarks|avatar|quests|fleet|models|traffic|subway|weather|mobile-touch|GLTFLoader|meshopt_)/.test(f) || HERO_CHUNK_RE.test(f));
   assert.deepEqual(eagerLazy, [], `SENTINEL-05 lazy modules loaded eagerly at boot: ${eagerLazy.join(', ')}`);
   assert.ok(report.prewarm?.prewarmed, 'Expected shader pre-warming at boot');

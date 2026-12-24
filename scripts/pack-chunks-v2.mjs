@@ -303,7 +303,7 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
   }
 }
 // 전국 인구 표본의 하루 부호(population-v1/clock.bin, 40만 명 전체)는 거리에서 근처 사람 것만 쓴다: 부호마다 몇 명인지만 index.bin에 넣고,
-//   사람마다의 부호는 집 칸 2 x 2개씩 c{x}_{z}.bin으로 나눈다. clock.bin은 되돌아온 시민 한 명을 찾는 census-return.js가 쓴다
+//   사람마다의 부호는 집 칸 2 x 2개씩 c{x}_{z}.bin으로 나눈다. 되돌아온 시민 한 명도 그 파일에서 찾는다(census-return.js). clock.bin은 원본과 PC용
 {
   const d = path.join(DIST, 'population-v1'), read = k => zlib.gunzipSync(fs.readFileSync(path.join(d, k + '.bin')));
   if (fs.existsSync(path.join(d, 'clock.bin'))) {

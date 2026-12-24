@@ -3,14 +3,15 @@
 // 건물에 가리고 벽에 되울리는 소리, 시장, 학교 운동장, 지하철 출입구, 골목 실외기, 분수와 폭포도 여기서 낸다. 계산은 street-core.js 와 street-places.js. 녹음은 street/ 의 CC0, CC BY 파일(출처 street/LICENSE.txt)이고 처음 필요할 때만 받는다. 없으면 그 소리만 빠진다.
 // 소리의 자리는 모두 화면에 보이는 것에서 얻는다. 가까운 것부터 정해진 수만 울려 휴대폰에서도 가볍다.
 import { distGain, groundSurface, passBy } from './sfx-core.js';
-import { vehicleMix, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
+import { bandGains, STREET } from './engine-voice.js';
+import { vehicleMix, streetRev, doppler, airCut, panOf, pickVehicles, beds, signalWave, chimeWave, SIGNAL, pressShare, parseSignals, wildlife, GREEN, findWater } from './street-core.js';
 import { blocked, behind, surround, echoWave, marketLevel, playTime, zoneDist, metroOpen, fanShare, hasSignal, GREEN_SAY, nearestJets } from './street-places.js';
 
 const { hypot, abs, min, max, floor } = Math;
 const ENGINE = { car: 'engine_car', diesel: 'engine_diesel', moto: 'engine_moto', ev: 'ev_avas' };
 const LOUD = 1.7; // 내 발소리, 빗소리(sfx.js)와 견준 거리 소리 전체 크기. 6 m 앞을 시속 50 km 로 지나는 차가 보통 비보다 조금 크게(그려서 잰 값으로 맞춤)
 
-export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd = Math.random, say = null, running = null }) {
+export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd = Math.random, say = null, running = null, engines = null }) {
   // 모든 거리 소리는 낮은 통과(실내, 차 안)와 가벼운 눌림(여러 대가 겹쳐도 찢어지지 않게)을 거친다
   const bus = ctx.createGain(), mute = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor?.();
   mute.type = 'lowpass'; mute.frequency.value = 18000; bus.gain.value = 0; bus.connect(mute);
@@ -70,14 +71,23 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
   const stop = s => { try { s.stop(); } catch {} s.disconnect(); };
 
   // ---- 차 ----
-  function release(a, V) { for (const g of [V.tg, V.eg]) g.gain.setTargetAtTime(0, ctx.currentTime, .1); voices.delete(a); setTimeout(() => { stop(V.t); if (V.e) stop(V.e); V.p.disconnect(); }, 600); }
+  function release(a, V) { for (const g of [V.tg, V.eg]) g.gain.setTargetAtTime(0, ctx.currentTime, .1); voices.delete(a); setTimeout(() => { stop(V.t); if (V.e) stop(V.e); for (const b of V.rec || []) { stop(b.s); b.g.disconnect(); } V.p.disconnect(); }, 600); }
   function addVoice(a, wet) {
-    const { kind, air: big } = passBy(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = sample(ENGINE[kind]); if (!tb) return;
+    const { kind, air: big } = passBy(a), tb = sample(wet > .35 ? 'tyres_wet' : 'tyres'), eb = kind === 'ev' ? sample(ENGINE.ev) : null; if (!tb) return;
     const V = { kind, big, t: source(tb, true), e: eb && source(eb, true), tg: ctx.createGain(), eg: ctx.createGain(), f: ctx.createBiquadFilter(), p: panner(), v: abs(a.motion[1]), d: NaN, at: 0, thr: 0, occ: 0, occAt: 0, vary: .94 + rnd() * .12 };
     V.f.type = 'lowpass'; V.tg.gain.value = V.eg.gain.value = 0;
     V.t.connect(V.tg); V.e?.connect(V.eg); V.tg.connect(V.f); V.eg.connect(V.f); V.f.connect(V.p); V.p.connect(bus);
     for (const s of [V.t, V.e]) if (s) s.start(0, s.loopStart + rnd() * max(0, s.loopEnd - s.loopStart - .1));
     V.occ = occlude(a); V.occAt = clock; voices.set(a, V);
+  }
+  // 엔진: 실제 녹음(engine-voice.js)의 고리 둘. 받는 동안은 타이어 소리만 나고, 못 받았으면 예전 고리 하나로 낸다
+  const mixed = [];
+  function addEngine(V) {
+    const set = engines?.get(V.kind, STREET[V.kind]);
+    if (set === null) return;
+    if (set) { const at = ctx.currentTime + .02 + rnd() * .2; V.set = set; V.rec = set.bands.map((b, i) => engines.start(set, i, V.eg, at)); return; } // 여러 대가 같은 순간에 시작해 한 대처럼 겹치지 않게 조금씩 어긋난다
+    const b = sample(ENGINE[V.kind]); if (!b) return;
+    V.e = source(b, true); V.e.connect(V.eg); V.e.start(0, V.e.loopStart + rnd() * max(0, V.e.loopEnd - V.e.loopStart - .1));
   }
   const occlude = a => hidden(a.motion[4], (a.motion[5] || 0) + .6, a.motion[6]);
   // 울리는 차들이 건물에 가린 정도의 평균
@@ -86,10 +96,12 @@ export function createStreet({ ctx, out, sample, edges, load, touch = false, rnd
     const m = a.motion, dx = m[4] - ears.x, dz = m[6] - ears.z, dy = (m[5] || 0) + .6 - ears.y, d = max(1.5, hypot(dx, dy, dz)), v = abs(m[1]), dt = t - V.at;
     if (V.at && dt > 0) { const acc = (v - V.v) / dt; V.thr += (max(0, min(1, acc / 2.2)) - V.thr) * min(1, dt * 4); }
     // 다가오는 속도: 차의 방향과 자리로 셈한다(화면이 느려도 튀지 않게)
-    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], mix = vehicleMix(V.kind, v, V.thr, wet, V.big), dop = doppler(closing), far = behind(V.occ, airCut(d)), k = distGain(d, 5, 95) * far.gain;
+    const closing = -((m[7] || 0) * dx + (m[8] || 0) * dz) / d * m[1], rev = V.kind === 'ev' ? null : streetRev(V.kind, v, V.thr, V.big, V), mix = vehicleMix(V.kind, v, V.thr, wet, V.big, rev?.rpm), dop = doppler(closing), far = behind(V.occ, airCut(d)), k = distGain(d, 5, 95) * far.gain;
     V.v = v; V.at = t; V.d = d;
     const tyre = mix.tyre * k * .55; ramp(V.tg.gain, tyre, .1, tyre * FINE); ramp(V.t.playbackRate, mix.tyreRate * dop * V.vary, .06);
-    if (V.e) { const eng = (V.kind === 'ev' ? mix.avas : mix.engine) * k; ramp(V.eg.gain, eng, .1, eng * FINE); ramp(V.e.playbackRate, min(2.2, mix.rate * dop * V.vary), .08); }
+    if (rev && !V.e && !V.rec) addEngine(V);
+    if (V.e || V.rec) { const eng = (V.kind === 'ev' ? mix.avas : mix.engine) * k; ramp(V.eg.gain, eng, .1, eng * FINE); if (V.e) ramp(V.e.playbackRate, min(2.2, mix.rate * dop * V.vary), .08); }
+    if (V.rec) { bandGains(V.set.bands, rev.hz, 1, mixed); V.rec.forEach((b, i) => { ramp(b.g.gain, mixed[i], .1, FINE); ramp(b.s.playbackRate, rev.hz / V.set.bands[i].hz * dop * V.vary, .08); }); }
     ramp(V.f.frequency, far.lp, .1, far.lp * FINE); pan(V.p, panOf(dx, dz, ears.rx, ears.rz), .06);
   }
 

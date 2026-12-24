@@ -1,13 +1,15 @@
 // A board or a stack of crates in front of an open shop has fallen over (knock.js): after a while somebody comes out of the shop, looks,
 // stands it up, puts it back where it stood and goes in again. If the player was the one, they get a word about it; who has put it up
-// themselves before that is thanked. One person at a time, loaded when needed and let go of afterwards, so nothing stays in memory.
+// themselves before that is thanked. The glass door is pushed open on the way out, pulled open on the way in and falls shut by itself.
+// One person at a time, loaded when needed and let go of afterwards, so nothing stays in memory.
 // How often somebody hears it, how long it takes and what they say are estimates.
 import { loadPerson, keepDoing, releaseCitizen } from '../npc/citizen-double.js';
 import { createBubble } from '../npc/speech-bubble.js';
+import { SHOP } from './knock.js';
+import { createShopDoor } from './shop-door.js';
 import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, PI, exp, sqrt, floor, imul } = Math;
-const OURS = new Set([0, 1, 2, 6, 8]);          // of a shop: board, parcels, crates, banner, light box. Scooters, bicycles and flower pots belong to somebody else
 export const FAR = 45, REST = 25, HEARD = .8, WAIT = [3, 8];          // m from the player, s between two times, share of falls that somebody in the shop notices, s until they come
 const WALK = 1.25, DRAG = .7;
 export const LINES = {
@@ -28,20 +30,22 @@ const wear = name => look => {
 
 // shopAt(x, z, y): the open shop whose front is next to this place, { name, x, z (at the sign), nx, nz (out of its wall) }, or null
 export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => globalThis.__game || {}, load = loadPerson, rand = Math.random }) {
-  const P = st.pos, bubble = createBubble(G), probe = { x: 0, y: 0, z: 0 }; let c = null, clock = 0, next = 0;
+  const P = st.pos, bubble = createBubble(G), door = createShopDoor({ THREE, G }), probe = { x: 0, y: 0, z: 0 }; let c = null, clock = 0, next = 0;
   const ground = (x, z, y) => { const h = G().surfaceAt?.(x, z, y + .6, 1.2); return Number.isFinite(h) ? h : y; };
   const say = (line, s = 3) => { c.say = line; c.sayT = s; };
-  const there = o => o.v === o.S.version;
+  const there = knock.there;
   // a straight way without a wall or a step in it
-  const clear = (ax, az, bx, bz, y) => { const d = hypot(bx - ax, bz - az), n = max(1, Math.ceil(d / .3)); for (let i = 0; i <= n; i++) { const x = probe.x = ax + (bx - ax) * i / n, z = probe.z = az + (bz - az) * i / n; probe.y = y; coll?.push?.(probe, .22, y + .9); if (hypot(probe.x - x, probe.z - z) > .08 || abs(ground(x, z, y) - y) > .5) return false; } return true; };
+  const clear = (ax, az, bx, bz, y) => { const d = hypot(bx - ax, bz - az), n = max(1, Math.ceil(d / .3)); let was = y; for (let i = 0; i <= n; i++) { const x = probe.x = ax + (bx - ax) * i / n, z = probe.z = az + (bz - az) * i / n; probe.y = was; coll?.push?.(probe, .22, was + .9); if (hypot(probe.x - x, probe.z - z) > .08) return false; const h = ground(x, z, was); if (abs(h - was) > .4) return false; was = h; } return true; };
 
   function fell(o) {
-    if (!OURS.has(o.part) || !there(o)) return;
-    if (c) { if (c.shop && !c.todo.includes(o) && hypot(o.x - c.door.x, o.z - c.door.z) < 9) c.todo.push(o); return; }
+    if (!SHOP.has(o.part) || !there(o)) return;
+    if (c) { if (c.shop && !c.todo.includes(o) && hypot(o.x - c.door.x, o.z - c.door.z) < 9) { c.todo.push(o); return true; } return; }
     if (clock < next || rand() > HEARD || hypot(o.x - P.x, o.z - P.z) > FAR) return;
-    const shop = shopAt(o.x0, o.z0, o.y); if (!shop) return;
-    const door = { x: shop.x + shop.nx * .55, z: shop.z + shop.nz * .55 }, in_ = { x: shop.x - shop.nx * .6, z: shop.z - shop.nz * .6 };
-    c = { shop, door, in: in_, todo: [o], by: o.by, at: clock + WAIT[0] + (WAIT[1] - WAIT[0]) * rand(), n: null, x: in_.x, z: in_.z, y: ground(door.x, door.z, o.y), yaw: atan2(shop.nx, shop.nz), speed: 0, slow: 0, left: 0, goal: null, q: null, all: 0, say: '', sayT: 0, act: null, arg: null };
+    let shop = shopAt(o.x0, o.z0, o.y); if (!shop) return; const way = door.find(shop.x, shop.z, shop.nx, shop.nz, 6);          // at low quality only the sign is known: the nearest door on that wall
+    if (!way && door.known) return;
+    if (way) shop = { name: shop.name, x: way.base[12], z: way.base[14], nx: way.nx, nz: way.nz };
+    const at = { x: shop.x + shop.nx * .55, z: shop.z + shop.nz * .55 }, in_ = { x: shop.x - shop.nx * .6, z: shop.z - shop.nz * .6 };
+    c = { shop, door: at, front: { x: shop.x + shop.nx * 1.3, z: shop.z + shop.nz * 1.3 }, in: in_, todo: [o], by: o.by, at: clock + WAIT[0] + (WAIT[1] - WAIT[0]) * rand(), n: null, x: in_.x, z: in_.z, y: ground(at.x, at.z, o.y), yaw: atan2(shop.nx, shop.nz), speed: 0, push: 0, slow: 0, left: 0, goal: null, q: null, all: 0, say: '', sayT: 0, act: null, arg: null }; return true;
   }
   function done() {
     if (c?.n) { keepDoing(c.n, null); releaseCitizen(c.n); } if (c) bubble(c, null); if (c?.out) next = clock + REST; c = null;
@@ -56,15 +60,34 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
   }
   // Where to stand to take its upper end: beyond that end, or beside it if a wall is there
   function beside(o) {
-    const t = knock.grip(o), l = hypot(t.x - o.x, t.z - o.z), ux = l > .05 ? (t.x - o.x) / l : o.dx, uz = l > .05 ? (t.z - o.z) / l : o.dz;
-    for (const [a, b] of [[.5, 0], [0, .55 + o.wide], [0, -.55 - o.wide]]) { const x = t.x + ux * a + uz * b, z = t.z + uz * a - ux * b; if (clear(c.door.x, c.door.z, x, z, c.y)) return { x, z }; } return null;
+    for (const { x, z } of knock.places(o)) if (clear(c.door.x, c.door.z, x, z, c.y) || clear(c.door.x, c.door.z, c.front.x, c.front.z, c.y) && clear(c.front.x, c.front.z, x, z, c.y)) return { x, z }; return null;
   }
   // From the body to a place in the world, in its own metres (people/contact-moves.js: left, up, ahead)
   const own = t => { const dx = t.x - c.x, dz = t.z - c.z, s = sin(c.yaw), k = cos(c.yaw), z = c.n.d?.body?.size || 1; return [(dx * k - dz * s) / z, (t.y - c.y) / z, (dx * s + dz * k) / z]; };
 
+  const hold = (t, k = 1) => { c.act = 'use_at'; c.arg = { point: own(t), hand: 'palm', k }; }, off = () => (c.x - c.shop.x) * c.shop.nx + (c.z - c.shop.z) * c.shop.nz;
+  // Out: the hand pushes the leaf ahead of the body
+  function* leave() {
+    const at = c.door; if (!door.take(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz)) { while (!go(at.x, at.z, WALK, c.dt)) yield; return; }
+    let t = 0; while (door.open < .35 && (t += c.dt) < 1) { c.push = .5; yield; }
+    while (!go(at.x, at.z, .95, c.dt)) { const d = off(); c.push = min(1.45, .5 + max(0, d + .5) * 1.15); if (d < .3) hold(door.handle(false, c.y), 1 - max(0, d) / .3); else c.act = c.arg = null; yield; }
+    c.act = c.arg = null; const out = door.at(.12, 1.25); if (clear(at.x, at.z, out.x, out.z, c.y)) while (!go(out.x, out.z, WALK, c.dt)) yield; c.push = 0;
+  }
+  // In: a hand on the bar, a step back as the leaf comes, and through
+  function* enter() {
+    const near = c.speed < 3 && door.take(c.shop.x, c.shop.z, c.shop.nx, c.shop.nz); let t = 0;
+    if (near) {
+      const a = door.at(.22, .74), b = door.at(.22, 1.2), wall = atan2(-c.shop.nx, -c.shop.nz); while (!go(a.x, a.z, WALK, c.dt) && (t += c.dt) < 5) yield; c.speed = 0; t = 0; while (!turn(wall, c.dt) && (t += c.dt) < 1) yield;
+      t = 0; while ((t += c.dt) < .4) { turn(wall, c.dt); hold(door.handle(true, c.y), t / .4); yield; }
+      t = 0; while ((t += c.dt) < 1.1) { const k = t / 1.1, q = k * k * (3 - 2 * k); c.push = 1.35 * q; c.x = a.x + (b.x - a.x) * q; c.z = a.z + (b.z - a.z) * q; c.speed = .4 * sin(PI * k); if (door.open < 1.05) hold(door.handle(true, c.y)); else c.act = c.arg = null; yield; }
+      c.push = 1.45; c.act = c.arg = null; c.speed = 0;
+    }
+    while (!go(c.in.x, c.in.z, WALK, c.dt)) yield;
+  }
+
   function* script() {
     const { door } = c; if (!c.todo.some(o => there(o) && (!knock.lies(o) || beside(o)))) return;          // no way to it
-    while (!go(door.x, door.z, WALK, c.dt)) yield; c.out = true;
+    c.out = true; yield* leave();
     const mine = c.by === 1, near = () => hypot(P.x - c.x, P.z - c.z) < 9 && st.mode === 'walk'; let spoke = false;
     if (!c.todo.some(o => there(o) && knock.lies(o))) {          // somebody was quicker
       let t = 0; if (near()) { say(pick(LINES.thanks, rand())); while ((t += c.dt) < 2.4) { if (turn(atan2(P.x - c.x, P.z - c.z), c.dt) && !c.act) c.act = 'bow'; yield; } } else while ((t += c.dt) < 1.5) { c.act = 'look'; yield; }
@@ -90,7 +113,7 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
       }
       t = 0; while ((t += c.dt) < .6) yield;
     }
-    let t = 0; while (!go(door.x, door.z, WALK, c.dt, true) && (t += c.dt) < 15) yield; while (!go(c.in.x, c.in.z, WALK, c.dt)) yield;
+    let t = 0; while (!go(door.x, door.z, WALK, c.dt, true) && (t += c.dt) < 15) yield; yield* enter();
   }
   // Run into by the player's car, like anybody else in the street
   function struck(dt) {
@@ -102,12 +125,17 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
     const B = drivingBody(car, { length: +sp?.length || 4.6, width: +sp?.width || 1.85, mass: +sp?.mass || 1.5, kind: sp?.kind || 'car' }), t = touch(B, c, .32, dt); if (!(t?.speed > 2.2)) return false;
     const k = strikePerson(car, B, t); c.down = { vx: k.vx, vy: k.vy, vz: k.vz, t: 0, lie: t.speed > 14 ? 11 : 3.6 }; G().traffic?.wanted?.add?.(t.speed > 9 ? 2 : 1, globalThis.__koopLib?.lifeText?.('rPed')); return true;
   }
-  function* home() { let t = 0; while (!go(c.door.x, c.door.z, WALK, c.dt, true) && (t += c.dt) < 15) yield; while (!go(c.in.x, c.in.z, WALK, c.dt)) yield; }
+  function* home() { let t = 0; while (!go(c.door.x, c.door.z, WALK, c.dt, true) && (t += c.dt) < 15) yield; yield* enter(); }
 
+  // Pushed or pulled by a hand, or on its closer; it waits for whoever stands in its way
+  function swing(dt) {
+    const by = c?.out && c.push || 0, wait = door.open && (c?.out && door.inWay(c.x, c.z) || door.inWay(P.x, P.z)); if (!by && !door.open) return;
+    if (!door.swing(max(by, wait ? door.open : 0), dt) && !by) door.shut();
+  }
   return {
-    fell, get person() { return c?.out ? c : null; }, get now() { return c; },
+    fell, door, get person() { return c?.out ? c : null; }, get now() { return c; },
     step(dt, hidden) {
-      if (!(dt > 0)) return; dt = min(dt, .1); clock += dt; if (!c) return; if (hidden || hypot(P.x - c.x, P.z - c.z) > FAR + 25) return done();
+      if (!(dt > 0)) return; dt = min(dt, .1); clock += dt; swing(dt); if (!c) return; if (hidden || hypot(P.x - c.x, P.z - c.z) > FAR + 25) { door.shut(); return done(); }
       if (!c.n) { if (clock < c.at - 2) return; const o = new THREE.Group(); o.name = 'shopkeeper'; o.visible = false; G().scene?.add(o); c.n = { o }; c.body = { x: c.x, y: c.y, z: c.z, npc: { uuid: 'shop-' + c.shop.name, age: 40 }, wt: 0 }; void load(c.n, wear(c.shop.name), G()); }
       if (c.n.failed) return done(); if (!c.n.d) { if (clock > c.at + 20) done(); return; } if (clock < c.at) return;
       c.dt = dt; c.all += dt; if (c.sayT > 0) c.sayT -= dt; c.q ||= script(); if (c.all > 120) return done();
@@ -116,6 +144,6 @@ export function createShopkeeper({ THREE, st, knock, coll, shopAt, G = () => glo
       const { n } = c; n.o.visible = true; n.o.position.set(c.x, c.y, c.z); n.o.rotation.set(0, c.yaw, 0); n.d.obj.position.y = n.foot; keepDoing(n, c.act, c.arg ? { arg: c.arg } : undefined);
       n.d.step(dt, c.speed, undefined, { gesture: 'none', yaw: c.yaw, knock: 0 }, c.sayT > 0 ? c.say : ''); bubble(c, c.sayT > 0 && hypot(P.x - c.x, P.z - c.z) < 30 ? { x: c.x, y: c.y + (n.height || 1.7) + .25, z: c.z } : null);
     },
-    dispose: done,
+    dispose() { door.shut(); done(); },
   };
 }

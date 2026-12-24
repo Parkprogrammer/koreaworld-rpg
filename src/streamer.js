@@ -2048,8 +2048,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const archP = ARCH_ON && import('./arch-instancing.js').then(m => m.loadArchPool().then(() => m)).then(m => (archM = m.createArchPool({ root, mats, assetUrl, heightAt, shadows: () => shEn }))).catch(() => null);
   // After the phone's browser closed the page (index.html, koop.lean) the city is held in a smaller circle, whatever the preset.
   // UI.lods.low is changed in place, since other code compares with it. The far city (HLOD) covers the rest.
+  // Fast flight (rushT: since when) is where a phone's memory is highest, so there it goes one step lighter, before a first closing.
+  // Not two: at .62 blocks 500 m away lose their windows. That is left to phones that were closed once (.62: 113 MB less at the
+  // highest, .8: 41, within the noise; three runs each, Chrome in the cloud, 2026-12-25).
+  let rushT = 0;
   const low = { ...UI.lods.low }, leanCfg = () => {
-    const n = globalThis.__koopLean | 0, f = [1, .8, .62][n], c = UI.lods.low;
+    const n = Mn(2, (globalThis.__koopLean | 0) + (rushT < 0)), f = [1, .8, .62][n], c = UI.lods.low;
     c.nearR = low.nearR * f; c.midR = low.midR * f; c.evictR = c.midR + 450 + 50 * !n; c.cap = low.cap * f | 0;
     return n ? c : null;
   };
@@ -2906,6 +2910,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // Over 320 km/h up in the air. Modules that dress the street (public/props-ext) rest until the flight slows down: what they
     // build is centimetres in size and left behind within a second.
     globalThis.__koopRush = lSpd > 90 && lAlt > 60;
+    // After 3 s of it, so that a speed around the limit does not drop and fetch tiles in turn. Slower: the full circle at once.
+    if (SMALL && lodCfg === UI.lods.low) {
+      if (!globalThis.__koopRush) { if (rushT < 0) { rushT = 0; leanCfg(); } rushT = 0; }
+      else if (rushT >= 0) { const t = performance.now(); if (!rushT) rushT = t; else if (t - rushT > 3e3) { rushT = -1; leanCfg(); } }
+    }
     const now = performance.now(), due = force || now - lUpT >= 160, fast = !force && isFast();
     _px.uTime.value = SWAY_U.uSwayT.value = now * .001;
     krMod?.north?.vehicles?.frame(now,pos);
@@ -3103,7 +3112,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     lampBody,
-    setQuality: lv => { lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
     setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },

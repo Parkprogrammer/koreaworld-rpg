@@ -6,6 +6,8 @@ import { softenHighlights, facade } from '../surface-highlights.js';
 // the same texture image, sampler and render state. What differs per part (roughness,
 // metalness, emissive colour, UV transforms, facade highlight roll-off) is read from
 // uniform arrays by a flat per-vertex part index, so every pixel computes the same values.
+// Plain parts (vertex colours, no picture) join the textured ones and skip the picture, lit parts join the walls round them: a tower
+// is one draw. Parts with fine triangles for near by keep them at the end of the shared list (userData.standardCount).
 const N = 16, SM = THREE.MeshStandardMaterial.prototype, DEF = SM.onBeforeCompile, KEY = SM.customProgramCacheKey;
 const OTHER = ['normalMap', 'bumpMap', 'displacementMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap'];
 const END = '#include <lights_fragment_end>';
@@ -13,23 +15,31 @@ const SOFT = (s => (softenHighlights(s, 'wall'), s.fragmentShader.slice(END.leng
 const tk = t => t ? [t.source.uuid, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.anisotropy, t.colorSpace, t.flipY, t.channel, t.format, t.type, t.premultiplyAlpha, t.generateMipmaps].join(':') : '-';
 const c3 = c => c ? c.r + ',' + c.g + ',' + c.b : '-';
 
+const black = m => !m.emissiveMap && m.emissive.r + m.emissive.g + m.emissive.b === 0;
+// Fine triangles behind the first standardCount corners are drawn only near by.
+const fine = ({ geometry: { index }, userData: { standardCount: n } }) => Number.isInteger(n) && n > 0 && n % 3 === 0 && n < index?.count;
+
+// Parts that other modules look up by the name of their material: plaza paving and lawns (snow, seasons), fountain water, floodlit castle walls.
+const KEEP = /^(Plaza|Square|Fountain|Gold_Trim)/;
+
 function keyOf(o) {
-  const m = o.material, g = o.geometry;
-  // Combining index buffers would invalidate the two draw ranges.
-  if (o.userData.standardCount) return null;
+  const m = o.material, g = o.geometry, u = o.userData;
+  if (u.strips || u.standardVerts || KEEP.test(o.material?.name)) return null;
   if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || o.morphTargetInfluences || Array.isArray(m) || !m?.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return null;
   if ((m.onBeforeCompile !== DEF && m.onBeforeCompile !== facade) || m.customProgramCacheKey !== KEY || o.onBeforeRender !== THREE.Mesh.prototype.onBeforeRender) return null;
   if (OTHER.some(k => m[k]) || Object.keys(m.defines || {}).join() !== 'STANDARD' || m.clippingPlanes?.length) return null;
   const a = g.attributes;
   if (g.groups.length || Object.keys(g.morphAttributes).length || !a.position || !a.normal || g.drawRange.start || g.drawRange.count !== Infinity) return null;
-  if ((m.map || m.emissiveMap) && !a.uv) return null;
-  if ([m.map, m.emissiveMap].some(t => t && t.channel !== 0)) return null;
+  if ([m.map, m.emissiveMap].some(t => t && (t.channel > 1 || !a[t.channel ? 'uv1' : 'uv']))) return null;
   const cs = m.vertexColors ? (a.color ? a.color.itemSize : -1) : 0;
   if (cs < 0) return null;
-  return [tk(m.map), tk(m.emissiveMap), cs, c3(m.color), m.side, m.shadowSide, m.transparent, m.opacity, m.depthWrite, m.depthTest, m.alphaTest, m.alphaToCoverage,
-    m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.flatShading, m.fog, m._em ? 'G' : m.emissiveIntensity, m._oTr, m._oOp, m.envMapIntensity,
-    m.toneMapped, m.dithering, m.blending, m.premultipliedAlpha, m.forceSinglePass, m.wireframe, m.visible, m.colorWrite, m.userData?.roadSurface, m.userData?.receiveShadow,
-    o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled, o.layers.mask, o.visible].join('|');
+  // Black emission is no light: such a part fits any glow. A lit part without shadows may take those of the wall it sits in.
+  const lit = m._em, still = lit && !m.transparent && !o.castShadow && !o.receiveShadow;
+  const key = [cs > 3, c3(m.color), m.side, m.shadowSide, m.transparent, m.opacity, m.depthWrite, m.depthTest, m.alphaTest, m.alphaToCoverage,
+    m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.flatShading, m.fog, lit || black(m) ? 'G' : m.emissiveIntensity, m._oTr, m._oOp, m.envMapIntensity,
+    m.toneMapped, m.dithering, m.blending, m.premultipliedAlpha, m.forceSinglePass, m.wireframe, m.visible, m.colorWrite, m.userData?.roadSurface,
+    o.renderOrder, o.frustumCulled, o.layers.mask, o.visible].join('|');
+  return { o, key, tex: m.map || m.emissiveMap ? tk(m.map) + '|' + tk(m.emissiveMap) : '', shade: still ? '' : o.castShadow + '|' + o.receiveShadow, near: fine(o) ? u.detailWithin + '|' + u.everyDevice : '' };
 }
 
 const RX = {
@@ -41,7 +51,8 @@ const RX = {
 };
 // Shader text comes minified from the build; merge only if every hook is found.
 const C = THREE.ShaderChunk;
-export const mergeReady = () => RX.map.test(C.uv_vertex) && RX.emap.test(C.uv_vertex) && RX.r.test(C.roughnessmap_fragment) && RX.m.test(C.metalnessmap_fragment);
+const SKIP = /\bdiffuseColor\s*\*=\s*sampledDiffuseColor\s*;/, SKIP_LIT = /\btotalEmissiveRadiance\s*\*=\s*emissiveColor\.rgb\s*;/;
+export const mergeReady = () => RX.map.test(C.uv_vertex) && RX.emap.test(C.uv_vertex) && RX.r.test(C.roughnessmap_fragment) && RX.m.test(C.metalnessmap_fragment) && SKIP.test(C.map_fragment) && SKIP_LIT.test(C.emissivemap_fragment);
 
 function patch(U) {
   return shader => {
@@ -56,57 +67,89 @@ function patch(U) {
       .replace(RX.em, 'vec3 totalEmissiveRadiance = emissive * lmE[li];')
       .replace('#include <roughnessmap_fragment>', C.roughnessmap_fragment.replace(RX.r, 'float roughnessFactor = lmP[li].x;'))
       .replace('#include <metalnessmap_fragment>', C.metalnessmap_fragment.replace(RX.m, 'float metalnessFactor = lmP[li].y;'))
+      .replace('#include <map_fragment>', C.map_fragment.replace(SKIP, 'diffuseColor *= mix(sampledDiffuseColor, vec4(1.), lmP[li].w);'))
+      .replace('#include <emissivemap_fragment>', C.emissivemap_fragment.replace(SKIP_LIT, 'totalEmissiveRadiance *= mix(emissiveColor.rgb, vec3(1.), lmP[li].w);'))
       .replace(END, END + '\nif (lmP[li].z > .5)' + SOFT);
   };
 }
 
+// One attribute of all parts. Bytes and shorts of the file stay what they are when every part has the same kind, else floats.
+// turn: normals of a part that is turned or scaled unevenly.
+function join(parts, name, size, nv, none, turn) {
+  const all = parts.map(o => name === 'color' && !o.material.vertexColors ? null : o.geometry.attributes[name]), T = all.map(a => (a?.isInterleavedBufferAttribute ? a.data : a)?.array.constructor), one = all.find(Boolean);
+  const raw = one.normalized && all.every((a, k) => !a || T[k] === one.array.constructor && a.normalized) && !turn;
+  const Kind = raw ? one.array.constructor : Float32Array, full = raw ? 2 ** (8 * Kind.BYTES_PER_ELEMENT - (Kind.name[0] === 'I' ? 1 : 0)) - 1 : 1;
+  // Byte vectors of three take four bytes on the card anyway.
+  const n = raw && Kind.BYTES_PER_ELEMENT === 1 ? 4 : size, out = new Kind(nv * n), v = new THREE.Vector3();
+  let j = 0;
+  parts.forEach((o, k) => {
+    const a = all[k], d = a?.isInterleavedBufferAttribute ? a.data : null, arr = d ? d.array : a?.array, step = d ? d.stride : a?.itemSize, off = d ? a.offset : 0;
+    for (let i = 0, end = o.geometry.attributes.position.count; i < end; i++, j++) {
+      if (turn) { v.fromBufferAttribute(a, i).applyMatrix3(turn[k]).toArray(out, j * n); continue; }
+      for (let c = 0; c < n; c++) out[j * n + c] = !a || c >= a.itemSize ? none * full : raw ? arr[i * step + off + c] : a.getComponent(i, c);
+    }
+  });
+  return new THREE.BufferAttribute(out, n, raw);
+}
+
 function build(parts) {
-  const m0 = parts[0].material, g0 = parts[0].geometry, cs = m0.vertexColors ? g0.attributes.color.itemSize : 0, uvOn = !!g0.attributes.uv && !!(m0.map || m0.emissiveMap);
+  const m0 = (parts.find(o => o.material._em) || parts[0]).material, some = f => parts.some(o => f(o.geometry.attributes, o.material));
+  const pic = (parts.find(o => o.material.map || o.material.emissiveMap) || parts[0]).material, wall = parts.find(o => o.castShadow || o.receiveShadow) || parts[0];
+  const used = c => some((_, m) => [m.map, m.emissiveMap].some(t => t && (t.channel || 0) === c)), colours = some((_, m) => m.vertexColors);
   let nv = 0, ni = 0;
   for (const o of parts) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), UV = uvOn ? new Float32Array(nv * 2) : null, C = cs ? new Float32Array(nv * cs) : null;
-  const L = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), U = { lmT: { value: new Float32Array(N * 9) }, lmTe: { value: new Float32Array(N * 9) }, lmP: { value: new Float32Array(N * 4) }, lmE: { value: new Float32Array(N * 3) } };
-  let o0 = 0, i0 = 0;
+  const P = new Float32Array(nv * 3), L = new Uint8Array(nv), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const v = new THREE.Vector3(), U = { lmT: { value: new Float32Array(N * 9) }, lmTe: { value: new Float32Array(N * 9) }, lmP: { value: new Float32Array(N * 4) }, lmE: { value: new Float32Array(N * 3) } };
+  // The far set of triangles comes first, the fine ones of all parts after it.
+  const size = o => o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count, base = o => fine(o) ? o.userData.standardCount : size(o);
+  let first = 0, last = parts.reduce((n, o) => n + base(o), 0); const standard = last;
+  let o0 = 0;
   parts.forEach((o, k) => {
-    const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = g.attributes.color, m = o.material, ix = g.index, cnt = ix ? ix.count : p.count;
-    o.updateMatrix(); nm.getNormalMatrix(o.matrix);
-    for (let i = 0, j = o0; i < p.count; i++, j++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(o.matrix).toArray(P, j * 3);
-      v.fromBufferAttribute(n, i).applyMatrix3(nm).toArray(Nn, j * 3);
-      if (UV) { UV[j * 2] = u.getX(i); UV[j * 2 + 1] = u.getY(i); }
-      if (C) { C[j * cs] = c.getX(i); C[j * cs + 1] = c.getY(i); C[j * cs + 2] = c.getZ(i); if (cs > 3) C[j * cs + 3] = c.getW(i); }
-      L[j] = k;
-    }
+    const g = o.geometry, p = g.attributes.position, m = o.material, ix = g.index, cnt = size(o), far = base(o);
+    o.updateMatrix();
+    for (let i = 0, j = o0; i < p.count; i++, j++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix).toArray(P, j * 3); L[j] = k; }
     const flip = o.matrix.determinant() < 0;
     for (let i = 0; i < cnt; i += 3) {
-      const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, d = ix ? ix.getX(i + 2) : i + 2;
-      I[i0 + i] = o0 + a; I[i0 + i + 1] = o0 + (flip ? d : b); I[i0 + i + 2] = o0 + (flip ? b : d);
+      const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, d = ix ? ix.getX(i + 2) : i + 2, to = i < far ? first : last;
+      I[to] = o0 + a; I[to + 1] = o0 + (flip ? d : b); I[to + 2] = o0 + (flip ? b : d);
+      if (i < far) first += 3; else last += 3;
     }
     for (const [t, arr] of [[m.map, U.lmT.value], [m.emissiveMap, U.lmTe.value]]) { if (t) t.updateMatrix(); (t ? t.matrix : new THREE.Matrix3()).toArray(arr, k * 9); }
-    U.lmP.value.set([m.roughness, m.metalness, m.onBeforeCompile === facade ? 1 : 0, 0], k * 4);
+    U.lmP.value.set([m.roughness, m.metalness, m.onBeforeCompile === facade ? 1 : 0, (pic.map || pic.emissiveMap) && !(m.map || m.emissiveMap) ? 1 : 0], k * 4);
     m.emissive.toArray(U.lmE.value, k * 3);
     // 밤 발광 세기(_em)가 부품마다 다르면 색에 비율로 넣는다 (syncGlb가 합친 재질에 m0._em * k를 준다)
     if (m._em) for (let c = 0; c < 3; c++) U.lmE.value[k * 3 + c] *= m._em / m0._em;
-    o0 += p.count; i0 += cnt;
+    o0 += p.count;
   });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
-  if (UV) g.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
-  if (C) g.setAttribute('color', new THREE.BufferAttribute(C, cs));
+  // Finely modelled towers keep short positions like their files: one even grid for all parts, at most 2 mm off for a tower of 250 m.
+  let grid = 0, mid = null;
+  if (standard < ni) {
+    const box = new THREE.Box3().setFromArray(P), wide = box.getSize(v); grid = Math.max(wide.x, wide.y, wide.z) / 65534; mid = box.getCenter(new THREE.Vector3());
+    const S = new Int16Array(nv * 4);
+    for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) S[i * 4 + c] = Math.round((P[i * 3 + c] - mid.getComponent(c)) / grid);
+    g.setAttribute('position', new THREE.BufferAttribute(S, 4));
+  } else g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  // A part that is only moved or scaled evenly keeps the normals of its file.
+  const turned = parts.some(({ matrix: { elements: e } }) => [1, 2, 4, 6, 8, 9].some(i => Math.abs(e[i]) > 1e-6 * Math.abs(e[0])) || e[0] <= 0 || Math.abs(e[5] / e[0] - 1) + Math.abs(e[10] / e[0] - 1) > 1e-5);
+  g.setAttribute('normal', join(parts, 'normal', 3, nv, 0, turned && parts.map(o => new THREE.Matrix3().getNormalMatrix(o.matrix))));
+  if (used(0)) g.setAttribute('uv', join(parts, 'uv', 2, nv, 0));
+  if (used(1)) g.setAttribute('uv1', join(parts, 'uv1', 2, nv, 0));
+  if (colours) g.setAttribute('color', join(parts, 'color', some((a, m) => m.vertexColors && a.color.itemSize > 3) ? 4 : 3, nv, 1));
   g.setAttribute('lmI', new THREE.BufferAttribute(L, 1));
   g.setIndex(new THREE.BufferAttribute(I, 1));
   g.computeBoundingBox(); g.computeBoundingSphere();
   giveUp(g);
-  const mat = m0.clone();
-  Object.assign(mat, { name: 'lm-merged', emissive: new THREE.Color(1, 1, 1), _em: m0._em, _oTr: m0._oTr, _oOp: m0._oOp });
+  const mat = m0.clone(), kind = pic.map || pic.emissiveMap ? 'lm-merged-pictures' : 'lm-merged';
+  Object.assign(mat, { name: 'lm-merged', map: pic.map, emissiveMap: pic.emissiveMap, vertexColors: colours, emissive: new THREE.Color(1, 1, 1), _em: m0._em, _oTr: m0._oTr, _oOp: m0._oOp });
   mat.onBeforeCompile = patch(U);
-  mat.customProgramCacheKey = () => 'lm-merged';
-  const o = parts[0], mesh = new THREE.Mesh(g, mat);
+  mat.customProgramCacheKey = () => kind;
+  const o = wall, mesh = new THREE.Mesh(g, mat);
   Object.assign(mesh, { name: o.name, castShadow: o.castShadow, receiveShadow: o.receiveShadow, renderOrder: o.renderOrder, frustumCulled: o.frustumCulled });
+  if (grid) { mesh.position.copy(mid); mesh.scale.setScalar(grid); mesh.updateMatrix(); }
   mesh.layers.mask = o.layers.mask;
   mesh.userData.lmParts = parts.map(p => p.name);
+  if (standard < ni) { const { detailWithin, everyDevice } = parts.find(fine).userData; Object.assign(mesh.userData, { standardCount: standard, detailWithin, everyDevice }); }
   return mesh;
 }
 
@@ -114,18 +157,17 @@ function build(parts) {
 // mats: the Set of materials the landmark manager drives (night glow, cutaway). Returns draws saved.
 export function mergeLandmarkGlb(group, mats) {
   if (!mergeReady()) return 0;
-  const by = new Map();
-  for (const o of group.children) {
-    const k = keyOf(o);
-    if (k == null) continue;
-    let a = by.get(k);
-    if (!a) by.set(k, a = [[]]);
-    if (a[a.length - 1].length === N) a.push([]);
-    a[a.length - 1].push(o);
+  const sets = [];
+  // Parts that decide something (a picture, shadows, a distance) come first, the others go where they fit.
+  const rank = q => (q.tex ? 0 : 4) + (q.shade ? 0 : 2) + (q.near ? 0 : 1), fits = (a, b) => !a || !b || a === b;
+  for (const q of group.children.map(keyOf).filter(Boolean).sort((a, b) => rank(a) - rank(b))) {
+    const s = sets.find(s => s.key === q.key && s.parts.length < N && fits(s.tex, q.tex) && fits(s.shade, q.shade) && fits(s.near, q.near));
+    if (s) { s.parts.push(q.o); s.tex ||= q.tex; s.shade ||= q.shade; s.near ||= q.near; } else sets.push({ ...q, parts: [q.o] });
   }
   let saved = 0;
-  for (const list of by.values()) for (const parts of list) {
+  for (const { parts } of sets) {
     if (parts.length < 2) continue;
+    parts.sort((a, b) => group.children.indexOf(a) - group.children.indexOf(b)); // other modules know parts by number
     const mesh = build(parts);
     group.add(mesh);
     mats.add(mesh.material);

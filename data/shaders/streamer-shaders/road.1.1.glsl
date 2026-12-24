@@ -360,7 +360,8 @@ float kMask=0.;
 if((hw>=3.||hw>=2.65&&ow>.5)&&(ow<.5||vRdDash.x+2.*vRdDash.y<1.25)){
   float kerbLine=1.-S(.085-aa,.085+aa,abs(ac-(hw-.52)));
   if(isOne<.5||isRbt>.5||hw<6.5&&!sharedRoad)kerbLine=max(kerbLine,1.-S(.085-aa,.085+aa,abs(ac+(hw-.52))));
-  kerbLine*=edgeF;
+  // It stops before a zebra, estimated (a street of 6 m or more has one at each junction, up to 4.1 m) or surveyed (laneKeep).
+  kerbLine*=hw<6.5&&isExp<.5?min(edgeF,yF):edgeF*laneKeep;
   if(hw>=6.5&&isExp+isRbt<.5&&abs(vR01W.x)<20100.&&abs(vR01W.z)<16100.)kMask=kerbLine;
   else wMask=max(wMask,kerbLine);
 }

@@ -278,7 +278,7 @@ const STREET_HAIR = {
   m: age => (age < 13 ? [['boy', 3], ['boy-short', 2]]
     : age < 30 ? [['down', 5], ['comma', 4], ['dandy', 4], ['part-perm', 3], ['shag', 1.5], ['ivy', 1.5], ['leaf', 2], ['curls', 2], ['part', 1], ['side-part', 1], ['up', 1], ['crop', 1], ['slick', 1], ['buzz', .5]]
     : age < 55 ? [['dandy', 4], ['side-part', 4], ['part', 2], ['part-perm', age < 42 ? 1.5 : .3], ['ivy', 2], ['shag', age < 36 ? .3 : 0], ['comma', 2], ['crop', 3], ['up', 2], ['down', 2], ['swept', 2], ['slick', 1], ['thin-top', age < 42 ? .2 : .8]]
-    : [['side-part', 4], ['part', 1], ['crop', 3], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
+    : [['side-part', 4], ['crop', 4], ['slick', 2], ['thin-top', age < 65 ? 2 : 4], ['thin', age < 65 ? 1 : 4]]),
 };
 
 // profile: a saved avatar, a saved look, a decoded share code or a citizen profile (citizen-avatar.js).

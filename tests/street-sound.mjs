@@ -1,6 +1,7 @@
 // 거리 소리: 차 종류와 속도별 크기, 도플러, 좌우, 차 고르기, 바탕음, 음향신호기 파형과 자리 자료, 새와 곤충의 철, 물가 판정, 그리고 가짜 WebAudio 로 돌린 재생기
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createEngineStore } from '../public/sfx/engine-voice.js';
 import * as C from '../public/sfx/street-core.js';
 import * as Q from '../public/sfx/street-places.js';
 import { createStreet } from '../public/sfx/street.js';
@@ -55,6 +56,22 @@ assert.equal(s.voices.size, 6, 'six cars at most'); assert.equal([...s.voices.va
 // 다가올 때 높고 멀어질 때 낮다
 g.traffic.agents = [agent(-30, 15)]; run(1.5); const V = [...s.voices.values()][0], up = V.t.playbackRate.value; g.traffic.agents[0].motion[4] = 28; run(.3); assert.ok(up > V.t.playbackRate.value * 1.05, 'pitch falls as the car passes'); assert.ok(V.p.pan.value > .3);
 g.traffic.agents = []; run(.5); assert.equal(s.voices.size, 0);
+// 엔진은 실제 녹음의 고리 둘. 여러 대가 같은 파일을 나눠 쓰고, 받는 동안은 타이어만, 못 받으면 예전 고리 하나
+{ const table = JSON.parse(readFileSync(new URL('../public/sfx/engines/loops.json', import.meta.url))); let got = [], ok = true;
+  const C2 = { ...ctx, decodeAudioData: (a, yes) => yes({ duration: 3 }) }; Object.defineProperty(C2, 'currentTime', { get: () => t });
+  const store = () => createEngineStore({ ctx: C2, load: async f => (got.push(f), {}), json: async () => (ok ? table : null) }), tick = () => new Promise(r => setTimeout(r, 5));
+  g.traffic.agents = [agent(6, 0), agent(-9, 12), agent(12, 9, { isBus: true, kind: 'coach' }), agent(14, 8, { kind: 'delivery' })]; g.traffic.agents.forEach(a => { a.plate = 1; });
+  let e = make({ engines: store() }); const go = () => { for (let i = 0; i < 40; i++) { now += 50; t += .05; e.update(g, now); } };
+  go(); assert.ok([...e.voices.values()].every(V => V.kind === 'ev' || !V.e && !V.rec && V.tg), 'tyres first'); await tick(); go();
+  const V = [...e.voices.entries()].filter(([, v]) => v.kind !== 'ev'); assert.ok(V.length >= 3);
+  for (const [, v] of V) { assert.equal(v.rec.length, 2); assert.ok(v.eg.gain.value > 0 && Math.hypot(...v.rec.map(b => b.g.gain.value)) > .7); }
+  assert.equal(new Set(got).size, got.length, 'each file once'); assert.ok(got.length <= 6);
+  const before = live; e.dispose(); await new Promise(r => setTimeout(r, 700)); assert.ok(live < before - 6, 'all loops stop');
+  ok = false; got = []; e = make({ engines: store() }); go(); await tick(); go(); assert.ok([...e.voices.values()].some(v => v.e && !v.rec && v.kind !== 'ev'), 'the old loop when the recordings are missing'); e.dispose(); g.traffic.agents = []; run(.5); }
+// 거리의 차는 차분히 몬다: 시속 50 km 에서 1100 ~ 2000 rpm, 밟으면 높아지고, 같은 속도에서 기어가 오락가락하지 않는다
+{ const rpm = (k, v, thr, big, G) => C.streetRev(k, v, thr, big, G).hz * (big ? 20 : 30);
+  assert.ok(rpm('car', 13.9, 0) > 1100 && rpm('car', 13.9, 0) < 2000 && rpm('car', 13.9, .8) > rpm('car', 13.9, 0) * 1.2); assert.equal(rpm('car', 0, 0), 750); assert.equal(Math.round(rpm('diesel', 0, 0, true)), 600);
+  for (const [k, big] of [['car', false], ['diesel', false], ['diesel', true]]) { const G = {}; let shifts = 0, last = 0; for (let i = 0; i < 400; i++) { C.streetRev(k, 9.5 + Math.sin(i) * .3, .1 + .05 * Math.sin(i * 1.7), big, G); if (i > 5 && G.gear !== last) shifts++; last = G.gear; } assert.ok(shifts < 2, k + ' hunts ' + shifts); for (let v = 0; v < 30; v += .1) assert.ok(C.streetRev(k, v, .5, big, G).hz < 112); } }
 // 버스가 서고 떠날 때 문
 const b = agent(6, 8, { isBus: true, kind: 'blueBus' }); g.traffic.agents = [b]; run(.5); b.motion[1] = 0; b.motion[2] = 5; run(.5); assert.equal(s.stats.doors, 1); run(1); b.motion[2] = 0; b.motion[1] = 3; run(.5); assert.equal(s.stats.doors, 2, 'doors open once and close once'); g.traffic.agents = [];
 // 이웃 발소리는 다리 그림의 반 바퀴마다

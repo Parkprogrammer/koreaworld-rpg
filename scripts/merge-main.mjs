@@ -23,7 +23,7 @@ const playgrounds = { writes: ['public/chunks/manifest.json'], after: [], run: [
 const STEPS = [
   { writes: ['public/data/han-park-trees.bin'], after: [], run: [['node', 'scripts/build-han-park-trees.mjs']] },
   playgrounds,
-  { writes: ['data/real-shops.json', 'public/data/worker-tables.json'], after: [],
+  { writes: ['data/real-shops.json', 'data/annexes.json', 'public/data/worker-tables.json'], after: [],
     run: [['node', 'scripts/bake-real-shops.mjs'], ['node', 'scripts/gen-worker-tables.mjs']] },
   ...(make ? GENERATED.map(group => ({ writes: [...group.whole, ...Object.keys(group.parts)], after: ['public/data/landmarks-meta.json'],
     run: group.run.map(([command, ...args]) => [command === 'python3' ? PYTHON : command, ...args]) })) : []),

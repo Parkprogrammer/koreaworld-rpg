@@ -16,13 +16,13 @@ import { AIR_COST, services } from './air-service.js';
 import { createDoorway, doorOf, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView } from './street-view.js';
 import { createLoose } from './loose.js';
-import { createKnock } from './knock.js';
+import { createKnock, SHOP } from './knock.js';
 import { createHands, THINGS, GYM, spotOf } from './hands.js';
 import { createContact } from './contact.js';
 import { createVault } from './vault.js';
 export { restEv };
 export { lunarLate };
-const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } = shopHours;
+const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, martRuleOf, subKind, weeklyOff } = shopHours;
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
 // 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
 export { selfStation } from '../lib/fuel-self.js'; /* 주유소 사람(npc/npc-places.js)도 같은 규칙 */
@@ -284,8 +284,10 @@ export async function createCityInteract(g) {
   let keeper = null, keeperMod = null;
   const shopFor = (x, z, y) => { const out = []; shopNear(x, z, out); let best = null; for (const c of out) if (c.signY - y > -1 && c.signY - y < 5.5 && hypot(c.nx || 0, c.nz || 0) > .5 && (x - c.x) * c.nx + (z - c.z) * c.nz > -.5 && (!best || c.d < best.d) && c.sk !== 'info' && isOpen(c.sk, c)) best = c; if (!best) return null;
     // the glass door of that front, if it is drawn (props-ext/shop-frames.js)
-    const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
-  knock.down = o => { if (keeper) keeper.fell(o); else if (g.THREE) keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; keeper.fell(o); }, () => { keeperMod = null; }); };
+    const D = g.scene?.userData.shopDoors; if (!D?.length) return best.signY - y < 4.3 ? best : null; let at = null, bd = 6; for (let i = 0; i < D.length; i += 4) { const dx = D[i] - best.x, dz = D[i + 1] - best.z, d = hypot(dx, dz); if (d < bd && D[i + 2] * best.nx + D[i + 3] * best.nz > .9 && Math.abs(dx * best.nx + dz * best.nz) < 1.2) { bd = d; at = { name: best.name, x: D[i], z: D[i + 1], nx: D[i + 2], nz: D[i + 3] }; } } return at; };
+  // 가게 것이 아니거나 아무도 나오지 않으면 지나가던 사람이 세운다 (npc/street-scenes.js)
+  const passers = o => { g.npc?.()?.scenes?.fallen?.(o, knock); }, heard = o => { if (!keeper.fell(o)) passers(o); };
+  knock.down = o => { if (!SHOP.has(o.part) || !g.THREE) passers(o); else if (keeper) heard(o); else keeperMod ||= import('./shopkeeper.js').then(m => { keeper = m.createShopkeeper({ THREE: g.THREE, st, knock, coll: g.coll, shopAt: shopFor }); if (window.__game) window.__game.shopkeeper = keeper; heard(o); }, () => { keeperMod = null; }); };
   const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
   const slotNear = (x, z, out) => {
     const h = hourNow();
@@ -1053,7 +1055,7 @@ export async function createCityInteract(g) {
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
-      if (!isOpen(k, c)) { const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name)) ? fmt(T.closedMart, { a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
+      if (!isOpen(k, c)) { const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name), undefined, undefined, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedMart, { d: martRuleOf(c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)).say, a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
       const meal0 = J.meal[k], E = window.__game?.econ, ec = E?.shopLine?.(c); // 경제 시뮬레이션: 외식 물가 지수와 가게 추정치
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)
       const tab = inside?.tab, { mk, items, specialty } = meal0 ? menuAt(c) : {};
