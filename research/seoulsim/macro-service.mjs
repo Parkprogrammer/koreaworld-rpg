@@ -781,7 +781,10 @@ function sanitizeCalibrationLedgerEntry(e) {
   const cleanAdj = [];
   const rawAdjustments = e.adjustments;
   if (Array.isArray(rawAdjustments)) {
-    for (const a of rawAdjustments) {
+    const adjLim = Math.min(rawAdjustments.length, 64);
+    for (let i = 0; i < adjLim; i++) {
+      if (!Object.hasOwn(rawAdjustments, i)) continue;
+      const a = rawAdjustments[i];
       if (!a || typeof a !== 'object' || Array.isArray(a)) continue;
       const rawMetric = a.metric;
       const metric = typeof rawMetric === 'string' ? rawMetric.trim().slice(0, 64).trim() : '';
@@ -941,9 +944,11 @@ function extractSeoulGuName(normalizedRegion) {
     normalizedRegion.startsWith('서울/') ||
     normalizedRegion.startsWith('서울 ') ||
     normalizedRegion.startsWith('서울특별시/') ||
-    normalizedRegion.startsWith('서울특별시 ')
+    normalizedRegion.startsWith('서울특별시 ') ||
+    normalizedRegion.startsWith('seoul/') ||
+    normalizedRegion.startsWith('seoul ')
   ) {
-    return normalizedRegion.replace(/^서울(?:특별시)?[/\s]+/, '').trim();
+    return normalizedRegion.replace(/^(?:서울(?:특별시)?|seoul)[/\s]+/, '').trim();
   }
   return normalizedRegion;
 }

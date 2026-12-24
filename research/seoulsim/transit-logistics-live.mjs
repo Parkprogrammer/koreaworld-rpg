@@ -144,6 +144,42 @@ const SIDO_EN_TO_SHORT = Object.freeze({
   jeju: '제주',
 });
 
+const SIDO_SHORT_SET = new Set(Object.values(SIDO_EN_TO_SHORT));
+
+const SIDO_FULL_TO_SHORT = Object.freeze({
+  서울특별시: '서울',
+  부산광역시: '부산',
+  대구광역시: '대구',
+  인천광역시: '인천',
+  광주광역시: '광주',
+  대전광역시: '대전',
+  울산광역시: '울산',
+  세종특별자치시: '세종',
+  경기도: '경기',
+  강원특별자치도: '강원',
+  강원도: '강원',
+  충청북도: '충북',
+  충청남도: '충남',
+  전북특별자치도: '전북',
+  전라북도: '전북',
+  전라남도: '전남',
+  경상북도: '경북',
+  경상남도: '경남',
+  제주특별자치도: '제주',
+  제주도: '제주',
+});
+
+function resolveSidoShort(token) {
+  if (!token) return '';
+  if (SIDO_SHORT_SET.has(token)) return token;
+  if (Object.hasOwn(SIDO_FULL_TO_SHORT, token)) return SIDO_FULL_TO_SHORT[token];
+  const low = token.toLowerCase();
+  if (Object.hasOwn(SIDO_EN_TO_SHORT, low)) return SIDO_EN_TO_SHORT[low];
+  const stripped = token.replace(/(?:특별시|광역시|특별자치시|특별자치도|도)$/, '');
+  if (stripped && SIDO_SHORT_SET.has(stripped)) return stripped;
+  return '';
+}
+
 function cleanZero(v) {
   if (!Number.isFinite(v) || v === 0) return 0;
   return Object.is(v, -0) ? 0 : v;
@@ -297,27 +333,16 @@ function shockMatchesSeoulOrHub(shock, guName = null, guCode = null) {
 function shockMatchesBusanPort(shock) {
   if (!shock || typeof shock !== 'object') return false;
   const raw = typeof shock.region === 'string' ? shock.region.trim() : '';
-  const lower = raw.toLowerCase();
   if (isNationalRegion(raw)) return true;
-  if (
-    lower === 'busan' ||
-    lower === 'gyeongnam' ||
-    raw === '부산' ||
-    raw === '부산광역시' ||
-    raw === '부산신항' ||
-    raw === '부산항' ||
-    raw === '경남' ||
-    raw === '경상남도' ||
-    raw === '부울경'
-  ) {
-    return true;
-  }
-  if (raw.includes('/')) {
-    const prefix = raw.split('/')[0].trim();
-    const pLower = prefix.toLowerCase();
-    if (prefix === '부산' || prefix === '부산광역시' || prefix === '경남' || pLower === 'busan' || pLower === 'gyeongnam') {
-      return true;
-    }
+  if (raw === '부산신항' || raw === '부산항' || raw === '부울경') return true;
+  const directShort = resolveSidoShort(raw);
+  if (directShort === '부산' || directShort === '경남') return true;
+  const sepIdx = raw.search(/[/\s]/);
+  if (sepIdx > 0) {
+    const prefix = raw.slice(0, sepIdx).trim();
+    const prefixShort = resolveSidoShort(prefix);
+    if (prefixShort === '부산' || prefixShort === '경남') return true;
+    if (prefix === '부산신항' || prefix === '부산항' || prefix === '부울경') return true;
   }
   return false;
 }
@@ -325,22 +350,15 @@ function shockMatchesBusanPort(shock) {
 function shockMatchesCorridor(shock, corridorRegions) {
   if (!shock || typeof shock !== 'object') return false;
   const raw = typeof shock.region === 'string' ? shock.region.trim() : '';
-  const lower = raw.toLowerCase();
   if (isNationalRegion(raw)) return true;
   if (shockMatchesSeoulOrHub(shock)) return corridorRegions.includes('서울');
-  const shortFromEn = SIDO_EN_TO_SHORT[lower];
-  if (shortFromEn && corridorRegions.includes(shortFromEn)) return true;
-  for (let i = 0; i < corridorRegions.length; i++) {
-    const reg = corridorRegions[i];
-    if (
-      raw === reg ||
-      raw.startsWith(`${reg}/`) ||
-      raw.startsWith(`${reg} `) ||
-      (raw.startsWith(reg) &&
-        (raw.endsWith('특별시') || raw.endsWith('광역시') || raw.endsWith('특별자치시') || raw.endsWith('도') || raw.endsWith('특별자치도')))
-    ) {
-      return true;
-    }
+  const directShort = resolveSidoShort(raw);
+  if (directShort && corridorRegions.includes(directShort)) return true;
+  const sepIdx = raw.search(/[/\s]/);
+  if (sepIdx > 0) {
+    const prefix = raw.slice(0, sepIdx).trim();
+    const prefixShort = resolveSidoShort(prefix);
+    if (prefixShort && corridorRegions.includes(prefixShort)) return true;
   }
   return false;
 }

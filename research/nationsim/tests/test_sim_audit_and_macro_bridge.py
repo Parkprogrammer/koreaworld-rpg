@@ -2760,6 +2760,40 @@ class TestWave3HousingAndTransitAuditAndBridge(unittest.TestCase):
             da_map["logistics_rail_resilience_bounds"]["note"],
         )
 
+        # NB-I2-1 Regression: sibling label-only disagreement with ZERO numeric fields -> alert
+        rep_crowd_disagree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "seoul": {"crowdingLevel": "normal"}, "crowdingLevel": "severe"}},
+        )
+        cd_map = {c["id"]: c for c in rep_crowd_disagree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(cd_map["transit_seoul_crowding_bounds"]["status"], "alert")
+        self.assertIn("crowdingLevel_sibling_disagreement", cd_map["transit_seoul_crowding_bounds"]["note"])
+
+        rep_alert_disagree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={"transitLogistics": {"estimated": True, "supplyChain": {"logisticsAlertLevel": "normal"}, "nation": {"logisticsAlertLevel": "alert"}}},
+        )
+        ad_map = {c["id"]: c for c in rep_alert_disagree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ad_map["logistics_rail_resilience_bounds"]["status"], "alert")
+        self.assertIn("logisticsAlertLevel_sibling_disagreement", ad_map["logistics_rail_resilience_bounds"]["note"])
+
+        # Agreeing sibling labels without numeric fields remain ok
+        rep_label_agree = auditor.evaluate(
+            self._world_snap(),
+            macro_state={
+                "transitLogistics": {
+                    "estimated": True,
+                    "seoul": {"crowdingLevel": "elevated"},
+                    "crowdingLevel": "ELEVATED",
+                    "supplyChain": {"logisticsAlertLevel": "warning"},
+                    "nation": {"logisticsAlertLevel": " warning "},
+                }
+            },
+        )
+        ag_map = {c["id"]: c for c in rep_label_agree["checks"] if c["domain"] == "transit_logistics"}
+        self.assertEqual(ag_map["transit_seoul_crowding_bounds"]["status"], "ok")
+        self.assertEqual(ag_map["logistics_rail_resilience_bounds"]["status"], "ok")
+
     def test_macro_bridge_housing_and_transit_getters_200_and_404(self):
         mode = {"allow_w3": True, "nan_mode": False, "oversize_mode": False}
 

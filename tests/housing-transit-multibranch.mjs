@@ -534,6 +534,85 @@ await test('9. Wave 3 Iteration 2 regressions: MacroEngine isolation, region par
     assert.ok(gnHit.crowdingPct > gnBase.crowdingPct, `${region} must target Gangnam hub in transit-logistics-live`);
   }
 
+  // Full/English sido + slash parity in transit-logistics-live.mjs (ports & KTX/SRT corridors)
+  const stepTlShock = (kind, region) =>
+    summarizeTransitLogistics(
+      stepTransitLogisticsWeek(initTransitLogisticsState(tlData), {
+        activeShocks: [{ kind, region, severity: 0.8 }],
+      }),
+    );
+  const changedCorridors = sum =>
+    sum.rail.corridors
+      .filter((c, i) => c.reliabilityPct < tlBase.rail.corridors[i].reliabilityPct)
+      .map(c => c.id);
+  const changedPorts = sum =>
+    sum.ports.clusters
+      .filter((p, i) => p.throughputIndex < tlBase.ports.clusters[i].throughputIndex)
+      .map(p => p.id);
+
+  const tlBusanRef = stepTlShock('transit_strike', '부산/해운대구');
+  const tlBusanFull = stepTlShock('transit_strike', '부산광역시/해운대구');
+  const tlBusanEn = stepTlShock('transit_strike', 'Busan/해운대구');
+  assert.deepStrictEqual(tlBusanFull, tlBusanRef, '부산광역시/해운대구 must match 부산/해운대구 across ports and corridors');
+  assert.deepStrictEqual(tlBusanEn, tlBusanRef, 'Busan/해운대구 must match 부산/해운대구 across ports and corridors');
+  assert.equal(changedPorts(tlBusanFull).length, 3, '부산광역시/해운대구 must match all 3 Busan port clusters');
+  assert.deepStrictEqual(changedCorridors(tlBusanFull), ['ktx-gyeongbu', 'srt-gyeongbu']);
+
+  const tlCbRef = stepTlShock('transit_strike', '충북/청주시');
+  const tlCbFullSlash = stepTlShock('transit_strike', '충청북도/청주시');
+  const tlCbFullPlain = stepTlShock('transit_strike', '충청북도');
+  assert.deepStrictEqual(tlCbFullSlash, tlCbRef, '충청북도/청주시 must match 충북/청주시 across all 5 Chungbuk corridors');
+  assert.deepStrictEqual(tlCbFullPlain, tlCbRef, '충청북도 must match 충북/청주시 across all 5 Chungbuk corridors');
+  assert.deepStrictEqual(changedCorridors(tlCbFullSlash), [
+    'ktx-gyeongbu',
+    'srt-gyeongbu',
+    'ktx-honam',
+    'srt-honam',
+    'ktx-jungang',
+  ]);
+
+  const tlGwRef = stepTlShock('transit_strike', '강원/강릉시');
+  const tlGwFull = stepTlShock('transit_strike', '강원특별자치도/강릉시');
+  assert.deepStrictEqual(tlGwFull, tlGwRef, '강원특별자치도/강릉시 must match 강원/강릉시');
+  assert.deepStrictEqual(changedCorridors(tlGwFull), ['ktx-gangneung', 'ktx-jungang']);
+
+  const tlBusanPortRef = stepTlShock('port_disruption', '부산/해운대구');
+  const tlBusanPortFull = stepTlShock('port_disruption', '부산광역시/해운대구');
+  assert.deepStrictEqual(tlBusanPortFull, tlBusanPortRef, '부산광역시/해운대구 must match 부산/해운대구 on port_disruption');
+  assert.equal(changedPorts(tlBusanPortFull).length, 3, '부산광역시/해운대구 port_disruption must match all 3 Busan port clusters');
+  assert.deepStrictEqual(changedCorridors(tlBusanPortFull), ['ktx-gyeongbu', 'srt-gyeongbu']);
+
+  const tlGnPortRef = stepTlShock('port_disruption', '경남/창원시');
+  const tlGnPortFull = stepTlShock('port_disruption', '경상남도/창원시');
+  assert.deepStrictEqual(tlGnPortFull, tlGnPortRef, '경상남도/창원시 must match 경남/창원시 on port_disruption');
+  assert.equal(changedPorts(tlGnPortFull).length, 3, '경상남도/창원시 must match all 3 Busan port clusters');
+
+  const tlGnStrikeRef = stepTlShock('transit_strike', '경남/창원시');
+  const tlGnStrikeFull = stepTlShock('transit_strike', '경상남도/창원시');
+  assert.deepStrictEqual(tlGnStrikeFull, tlGnStrikeRef, '경상남도/창원시 must match 경남/창원시 on transit_strike');
+  assert.deepStrictEqual(changedCorridors(tlGnStrikeFull), ['ktx-gyeongjeon']);
+
+  // Prototype-safe region key must not match any corridor or port
+  const tlProto = stepTlShock('transit_strike', 'toString');
+  assert.deepStrictEqual(changedCorridors(tlProto), []);
+  assert.deepStrictEqual(changedPorts(tlProto), []);
+
+  // MacroEngine parity: 서울/강남구 vs Seoul/강남구, SEOUL/11680, seoul 강남구
+  const runMacroRegion = (kind, region) => {
+    const e = new MacroEngine({ seed: 2026, calibration: { enabled: false, autoEveryWeeks: 0 } });
+    e.applyShock({ kind, region, severity: 0.8, durationDays: 28, startDay: 0 });
+    e.stepWeek(4);
+    return { hc: e.getHousingCreditSnapshot(), tl: e.getTransitLogisticsSnapshot() };
+  };
+  for (const kind of ['inflation_shock', 'transit_strike']) {
+    const refOut = runMacroRegion(kind, '서울/강남구');
+    for (const alias of ['Seoul/강남구', 'SEOUL/11680', 'seoul 강남구']) {
+      const aliasOut = runMacroRegion(kind, alias);
+      assert.deepStrictEqual(aliasOut.hc, refOut.hc, `MacroEngine ${kind} housingCredit must match for ${alias}`);
+      assert.deepStrictEqual(aliasOut.tl, refOut.tl, `MacroEngine ${kind} transitLogistics must match for ${alias}`);
+    }
+  }
+
   // Tightened restoreTransitLogisticsState bounds ([25.0, 200.0] busCrowdingPct, [0.5, 60.0] transitDelayMin)
   const tlStepped = stepTransitLogisticsWeek(initTransitLogisticsState(tlData), {});
   const tlSerBadBus = serializeTransitLogisticsState(tlStepped);
@@ -543,7 +622,7 @@ await test('9. Wave 3 Iteration 2 regressions: MacroEngine isolation, region par
   tlSerBadDelay.seoul[1] = 0.2; // below 0.5 step clamp
   assert.equal(restoreTransitLogisticsState(tlSerBadDelay, tlData).week, 0, 'transitDelayMin=0.2 must reject to fresh');
 
-  // 9c. Sparse news & calibration.ledger in MacroEngine.importCheckpoint + sparse argv in parseCliArgs: 0 Array.prototype[0] trap hits
+  // 9c. Sparse news, calibration.ledger, & ledger[i].adjustments in MacroEngine.importCheckpoint + sparse argv: 0 Array.prototype[0] trap hits
   let protoHits = 0;
   Object.defineProperty(Array.prototype, 0, {
     configurable: true,
@@ -559,12 +638,20 @@ await test('9. Wave 3 Iteration 2 regressions: MacroEngine isolation, region par
     const ckpt = baseEng.exportCheckpoint();
     const sparseNews = new Array(3);
     sparseNews[2] = { id: 'n1', headlineKo: '테스트 뉴스', estimated: true };
+    const sparseAdj = new Array(80);
+    sparseAdj[1] = { metric: 'cpiYoY', measured: 2.1, priorEstimated: 2.0, posteriorEstimated: 2.05 };
+    sparseAdj[70] = { metric: 'shouldBeCapped', measured: 1.0, priorEstimated: 1.0, posteriorEstimated: 1.0 };
     const sparseLedger = new Array(2);
+    sparseLedger[1] = { scope: 'seoul', cycle: 1, week: 1, adjustments: sparseAdj };
     ckpt.news = sparseNews;
     ckpt.calibration = { ...ckpt.calibration, ledger: sparseLedger };
     const restEng = new MacroEngine({ seed: 2026 });
     restEng.importCheckpoint(ckpt);
-    assert.equal(protoHits, 0, 'MacroEngine.importCheckpoint must not hit Array.prototype[0] on sparse news/ledger');
+    assert.equal(protoHits, 0, 'MacroEngine.importCheckpoint must not hit Array.prototype[0] on sparse news/ledger/adjustments');
+    const restCkpt = restEng.exportCheckpoint();
+    assert.equal(restCkpt.calibration.ledger.length, 1);
+    assert.equal(restCkpt.calibration.ledger[0].adjustments.length, 1, 'sparse holes skipped and adjustments capped at <= 64');
+    assert.equal(restCkpt.calibration.ledger[0].adjustments[0].metric, 'cpiYoY');
 
     const sparseArgv = new Array(3);
     sparseArgv[1] = '--json';

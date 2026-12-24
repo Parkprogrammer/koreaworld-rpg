@@ -3390,6 +3390,7 @@ class RealityAuditor:
                     return "elevated"
                 return "normal"
 
+            seen_crowd_levels: set[str] = set()
             for c_label, cont in (("seoul", seoul_tl), ("root", tl)):
                 if isinstance(cont, dict) and "crowdingLevel" in cont:
                     raw_lvl = cont.get("crowdingLevel")
@@ -3398,6 +3399,7 @@ class RealityAuditor:
                         cr_issues.append(f"invalid_crowdingLevel:{c_label}")
                     else:
                         lvl_norm = raw_lvl.strip().lower()
+                        seen_crowd_levels.add(lvl_norm)
                         checked_pcts: list[tuple[str, float]] = []
                         if "peakSubwayCrowdingPct" in cont:
                             local_pct = _to_strict_json_float(cont.get("peakSubwayCrowdingPct"))
@@ -3410,6 +3412,9 @@ class RealityAuditor:
                                 cr_status = "alert"
                                 cr_issues.append(f"crowdingLevel_contradicts_pct:{c_label}:{p_lbl}")
                                 break
+            if len(seen_crowd_levels) > 1:
+                cr_status = "alert"
+                cr_issues.append(f"crowdingLevel_sibling_disagreement:{','.join(sorted(seen_crowd_levels))}")
 
             primary_sub = sub_vals[0][1] if sub_vals else None
             est_sub = _nz(primary_sub, 2)
@@ -3571,6 +3576,7 @@ class RealityAuditor:
                     return "warning"
                 return "normal"
 
+            seen_alert_levels: set[str] = set()
             for c_label, cont in sc_containers:
                 if isinstance(cont, dict) and "logisticsAlertLevel" in cont:
                     raw_al = cont.get("logisticsAlertLevel")
@@ -3579,6 +3585,7 @@ class RealityAuditor:
                         rr_issues.append(f"invalid_logisticsAlertLevel:{c_label}")
                     else:
                         al_norm = raw_al.strip().lower()
+                        seen_alert_levels.add(al_norm)
                         checked_res: list[tuple[str, float]] = []
                         for rk in ("resilienceIndex", "supplyChainResilienceIndex"):
                             if rk in cont:
@@ -3592,6 +3599,9 @@ class RealityAuditor:
                                 rr_status = "alert"
                                 rr_issues.append(f"logisticsAlertLevel_contradicts_resilience:{c_label}:{r_lbl}")
                                 break
+            if len(seen_alert_levels) > 1:
+                rr_status = "alert"
+                rr_issues.append(f"logisticsAlertLevel_sibling_disagreement:{','.join(sorted(seen_alert_levels))}")
 
             primary_res = res_vals[0][1] if res_vals else None
             est_res = _nz(primary_res, 2)
