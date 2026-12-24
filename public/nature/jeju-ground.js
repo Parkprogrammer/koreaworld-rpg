@@ -1,5 +1,5 @@
 // The ground of Jeju's famous rocks, where the 10 m terrain made from a 30 m elevation model is too smooth: the tuff ring of Seongsan
-//   Ilchulbong. Pure functions on world metres. app-ext/korea-stream.js calls paint() for the terrain tiles of these places only, and
+//   Ilchulbong, the point of Yongduam. Pure functions on world metres. app-ext/korea-stream.js calls paint() for the terrain tiles of these places only, and
 //   jeju-rocks.js hangs the cliffs round the same outline, so the two always fit.
 // Sources: rim, bowl and west slope from the elevation tiles the game reads (Terrarium), foot of the cliffs from the OpenStreetMap coastline
 //   (ODbL). Heights of the rim are raised towards the surveyed 182 m of the peak and the published 90 m of the bowl floor (Korea Heritage
@@ -28,12 +28,12 @@ export const notch = b => 1 - sm(8, 13, abs(((b - DECK.b + 540) % 360) - 180));
 /** Bowl: a shallow dish of grass; its sides steepen to the crown */
 export function bowl(r, b) { const R = rim(b), t = r / R, x = r * .021, a = b * .05; return IL.floor + (top(b) - 4 - IL.floor) * (.12 * sm(.35, .8, t) + .88 * sm(.7, 1.02, t) ** 1.25) + 5 * (vn(x + 3 * sin(a), x * .6 + a, 3) - .5) * sm(0, .3, t) * (1 - sm(.8, 1, t)); }
 // how far the ground under the cliff mesh has fallen, metres out from the rim
-function under(r, b, H) { const R = rim(b), F = foot(b), q = sm(R - 8, R + 15, r); return max(1.2, (top(b) - 4) * (1 - q) + q * (r < F ? 3 : min(3, H))); }
+function under(r, b, H) { const R = rim(b), F = foot(b), q = sm(R - 14, R + 13, r); return max(1.2, min(top(b) - 4, bowl(r, b)) * (1 - q) + q * (r < F ? 3 : min(3, H))); }
 /** Height of the ground at a place, h: what the elevation model says, sea: open water by the map */
 export function ilchul(x, z, h, sea = false) {
   const [r, b] = polar(x, z); if (r > IL.r) return h; const R = rim(b), w = wall(b);
   if (hypot(x - DECK.x, z - DECK.z) < 13) return DECK.y;
-  if (r <= R - 8) return bowl(r, b);
+  if (r <= R - 14) return bowl(r, b);
   // the crown is a band of bare rock also over the west slope, but for the gap where the stairs come up
   const lo = max(h, 0), T = top(b) - 4, gap = notch(b), up = lo + (T - lo) * (1 - sm(R - 4, R + 78, r)), base = lo + max(0, T - 40 - lo) * (1 - sm(R + 10, R + 80, r));
   const west = up * gap + (1 - gap) * (base + (min(T, bowl(r, b)) - base) * (1 - sm(R - 8, R + 10, r))); if (w <= 0) return west;
@@ -45,9 +45,16 @@ export function ilchulCover(x, z, c) {
   if (r < R + 6) return 2; if (w > .5) return r < foot(b) + 12 ? 12 : c;
   return r < R + 200 && x > -3665 ? 2 : c; // the lawn beside the stairs (OpenStreetMap landuse=grass)
 }
+/** Yongduam: the lava point under the dragon rock lies low, the 30 m elevation model holds the rock itself for a hill (OpenStreetMap natural=rock) */
+export const YD = { x: -41119.5, z: 449399, r: 34 };
+const yongdu = (x, z, h) => h > 2 ? h + (min(h, 2 + max(0, z - YD.z) * .1) - h) * (1 - sm(20, 33, hypot(x - YD.x, (z - YD.z) * (z > YD.z ? 1.25 : 1)))) : h;
 /** heights and cover of a terrain tile (n x n points, cell metres apart, first point x0, z0), changed in place */
 export function paint(x0, z0, n, cell, heights, cover) {
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = x0 + i * cell, z = z0 + j * cell; if (abs(x - IL.x) > IL.r || abs(z - IL.z) > IL.r) continue; const q = j * n + i, c = cover[q], [r, b] = polar(x, z); cover[q] = r < rim(b) ? 2 : ilchulCover(x, z, c); heights[q] = ilchul(x, z, heights[q], c === 3); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = x0 + i * cell, z = z0 + j * cell, q = j * n + i, c = cover[q];
+    if (abs(x - IL.x) < IL.r && abs(z - IL.z) < IL.r) { const [r, b] = polar(x, z); cover[q] = r < rim(b) ? 2 : ilchulCover(x, z, c); heights[q] = ilchul(x, z, heights[q], c === 3); }
+    else if (abs(x - YD.x) < YD.r && abs(z - YD.z) < YD.r && c !== 3) { heights[q] = yongdu(x, z, heights[q]); if (hypot(x - YD.x, z - YD.z) < 24) cover[q] = 12; }
+  }
 }
 /** Tiles (1 km) that paint() changes */
-export const near = (tx, tz) => tz === 455 && (tx === -4 || tx === -3) || tz === 456 && (tx === -4 || tx === -3);
+export const near = (tx, tz) => (tz === 455 || tz === 456) && (tx === -4 || tx === -3) || tz === 449 && tx === -42;

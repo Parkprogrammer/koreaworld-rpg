@@ -2,7 +2,7 @@
 //   One mesh and one draw call per place, no shadow pass, only the nearest place is built. Fine within 1.3 km, a third of it beyond.
 //   Stone, beds and gullies are drawn by the material from one picture made here (512 x 512, no photograph). ESTIMATED: every tooth, gully and tone.
 import { hash } from './kit.js';
-import { IL, DECK, rim, top, foot, wall, onto, notch, bowl, sm, vn } from './jeju-ground.js';
+import { IL, YD, DECK, rim, top, foot, wall, onto, notch, bowl, sm, vn } from './jeju-ground.js';
 const { hypot, sin, cos, PI, max, min, floor, abs } = Math, SIZE = 512;
 const vp = (x, y, nx, ny, s) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h = (p, q) => hash((i + p + nx) % nx, (j + q + ny) % ny, s); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };
 /** Bedded tuff that repeats every 40 m: r light and dark beds, g and b slopes of the relief, a patches */
@@ -66,7 +66,7 @@ function* skin(V) {
   const m = V[0].length, n = cols * m, p = new Float32Array(n * 3), a = new Int8Array(n * 4), k = new Uint8Array(n * 4), I = [];
   for (let i = 0; i < cols; i++) { for (let j = 0; j < m; j++) {
     const o = i * m + j, c = V[i][j], l = V[(i + cols - 1) % cols][j], r = V[(i + 1) % cols][j], u = V[i][max(0, j - 1)], d = V[i][min(m - 1, j + 1)], s = [0, 1, 2].map(e => r[e] - l[e]), t = [0, 1, 2].map(e => d[e] - u[e]);
-    const q = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]], L = hypot(...q) || 1; for (let e = 0; e < 3; e++) { p[o * 3 + e] = c[e]; a[o * 4 + e] = -q[e] / L * 127; } k[o * 4] = 255 * c[3]; k[o * 4 + 1] = 255 * min(1, c[4]);
+    const q = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]], L = hypot(...q) || 1; for (let e = 0; e < 3; e++) { p[o * 3 + e] = c[e]; a[o * 4 + e] = -q[e] / L * 127; } k[o * 4] = 255 * c[3]; k[o * 4 + 1] = 255 * min(1, c[4]); k[o * 4 + 2] = c[5] ? 255 : 0;
     if (j + 1 < m) { const e = ((i + 1) % cols) * m + j; (i + j) & 1 ? I.push(o, e, o + 1, e, e + 1, o + 1) : I.push(o, e + 1, o + 1, o, e, e + 1); }
   } if (i % 24 === 23) yield; }
   return { p, a, k, i: new Uint16Array(I) };
@@ -75,7 +75,24 @@ function* skin(V) {
 export function solids() {
   const L = []; for (let b = 0; b < 360; b += 9) { if (wall(b) < .9 || wall(b + 9) < .9) continue; const P = []; for (const [r, e] of [[rim(b) + 2, b], [rim(b + 9) + 2, b + 9], [rim(b + 9) + .62 * (foot(b + 9) - rim(b + 9)), b + 9], [rim(b) + .62 * (foot(b) - rim(b)), b]]) P.push(...onto(r, e)); L.push([P, top(b) * .5]); } return L;
 }
-const SITES = [{ k: 'ilchul', x: IL.x, z: IL.z, r: 380, seen: 9000, fine: 1300, solid: 500, solids,
+// ---- Yongduam, the dragon's head: black clinker lava some 10 m high that rears out of the shore. Its outline follows the look of the place from the west by eye
+/** A rough bar through [along, up, half height, half width] steps, first step = the tip. dir: heading of `along` */
+export function tube(S, o, dir, sides, seed, sub = 1) {
+  const c = cos(dir), s = sin(dir), Q = [], V = [], N = S.length; for (let i = 0; i < N - 1; i++) for (let k = 0; k < sub; k++) { const t = k / sub, w = [-.5 * t + t * t - .5 * t ** 3, 1 - 2.5 * t * t + 1.5 * t ** 3, .5 * t + 2 * t * t - 1.5 * t ** 3, .5 * (t ** 3 - t * t)], P = [S[max(0, i - 1)], S[i], S[i + 1], S[min(N - 1, i + 2)]]; Q.push([0, 1, 2, 3].map(j => w[0] * P[0][j] + w[1] * P[1][j] + w[2] * P[2][j] + w[3] * P[3][j])); } Q.push(S[N - 1]);
+  for (let a = 0; a < sides; a++) { const t = -a / sides * 2 * PI, L = []; Q.forEach(([u, y, h, w], i) => {
+    const p = Q[max(0, i - 1)], q = Q[min(Q.length - 1, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, nu = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l, ct = cos(t), st = sin(t), X = ct * 1.7 + seed, Y0 = st * 1.7 + i / sub * .8, big = vn(X * 1.3, Y0 * 1.6, 71), small = vn(X * 3.1, Y0 * 4.2, 72), chip = hash(seed + a, i, 73), r = .62 + .42 * big + .42 * small + .13 * chip, k = -ct * h * r, m = st * w * r, U = u + nu * k, Y = y + ny * k;
+    L.push([o[0] + c * U - s * m, o[1] + Y, o[2] + s * U + c * m, min(1, .1 + .75 * small + .3 * big), 0, 1]); }); V.push(L); } return V;
+}
+/** Black shelf over the drawn ground, high and broken in the middle, under it at the rim */
+function shelf(cx, cz, r, cols, h, lift, seed) { return Array.from({ length: cols }, (_, i) => { const a = i / cols * 2 * PI, R = r * (.75 + .4 * vn(i * 6 / cols, 1, seed)); return [0, .12, .24, .36, .48, .6, .72, .84, .93, 1].map((t, j) => { const x = cx + sin(a) * R * t, z = cz - cos(a) * R * t, n = vn(x / 3.1, z / 3.1, seed) * .6 + vn(x / 1.3, z / 1.3, seed + 1) * .4; return [x, max(-.6, h(x, z)) + (t === 1 ? -1.2 : lift * (.1 + 2.4 * (n - .3) * (1 - t * .4))), z, .35 + .65 * n, 0, 1]; }); }); }
+const HEAD = [[6.6, 9.5, .25, .3], [5.9, 9.35, .6, .6], [4.7, 9.2, .85, .95], [3.4, 9.5, 1.15, 1.2], [2.1, 9.4, 1.7, 1.6], [.7, 8.6, 2.1, 1.9], [-.7, 7, 2.4, 2.1], [-1.9, 5.2, 2.6, 2.4], [-3.4, 3.7, 2.8, 2.8], [-5.6, 2.7, 2.8, 3.2], [-8.4, 2, 2.6, 3.5], [-11.5, 1.2, 2.3, 3.4], [-15, .2, 1.8, 3]];
+const JAW = [[5, 7.1, .2, .3], [4.3, 7, .45, .6], [3.2, 7, .7, .85], [1.9, 7.2, .9, 1.1], [.6, 7.2, 1, 1.2]], HORN = [[-.9, 11.9, .12, .12], [-.4, 11.2, .35, .3], [.4, 10.4, .6, .55], [1.3, 9.8, .7, .7]], MANE = [[-2.9, 8.6, .15, .15], [-2.3, 7.9, .5, .4], [-1.4, 7, .8, .7]], BROW = [[3.2, 11, .15, .2], [2.9, 10.6, .4, .5], [2.3, 10.2, .6, .8]];
+function* yongduam(h) {
+  const o = [YD.x, 1.2, YD.z], d = -2.35, T = []; for (const [S, n, e] of [[HEAD, 24, 1], [JAW, 12, 2], [HORN, 8, 3], [MANE, 8, 4], [BROW, 8, 5]]) T.push(tube(S, o, d, n, e * 40, 3)); yield;
+  if (h) for (let i = 0; i < 34; i++) { const a = hash(i, 1, 73) * 6.3, r = 4 + 21 * hash(i, 2, 73), x = YD.x + sin(a) * r, z = YD.z + cos(a) * r * .9 - 4, k = .7 + 2.4 * hash(i, 3, 73) ** 3; T.push(tube([[0, k * 1.1, .15, .15], [0, k * .8, k * .7, k * .6], [.1, k * .3, k, k * .9], [.2, -k * .5, k * 1.15, k]], [x, max(0, h(x, z)), z], a, 9, i * 9, 2)); }
+  if (h) T.push(shelf(YD.x, YD.z - 6, 25, 44, h, 1.7, 81)); const L = []; for (const v of T) { L.push(yield* skin(v)); yield; } return join(L);
+}
+const SITES = [{ k: 'yongduam', x: YD.x, z: YD.z, r: 25, seen: 1500, fine: 1500, solid: 200, solids: () => [[[-13, -1.5, 5, -2.5, 5, 2.5, -13, 3].flatMap((v, i, A) => i & 1 ? [] : (c => [YD.x + c[0] * v - c[1] * A[i + 1], YD.z + c[1] * v + c[0] * A[i + 1]])([cos(-2.35), sin(-2.35)])), 9]], ready: h => { const y = h(YD.x, YD.z); return y > -1 && y < 2.6; }, near: yongduam, far: () => yongduam(null) }, { k: 'ilchul', x: IL.x, z: IL.z, r: 380, seen: 9000, fine: 1300, solid: 500, solids,
   ready: h => abs(h(DECK.x, DECK.z) - DECK.y) < 2, near: h => ring(360, K, h), far: () => ring(150, KF, null, false) }];
 export function createJejuRocks(env, scene) {
   const { THREE } = env, BA = THREE.BufferAttribute, U = { uJej: { value: null }, uJejFill: { value: new THREE.Color(0) }, uJejWin: { value: 0 }, uJejSnow: { value: 0 } }, live = new Map(); let mat = null, tex = null, dead = 0, pic = 0;
@@ -98,6 +115,10 @@ vec4 jejAt(vec3 p, vec3 w, float k, out vec3 g) {
 { vec3 n = normalize(vJN), w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; vec3 g1, g2, g3;
   float dist = length(vViewPosition), near = 1. - smoothstep(25., 160., dist);
   vec4 a = jejAt(vJP, w, 1., g1), b = near > .01 ? jejAt(vJP.zyx + 7., w.zyx, 6.3, g2) : vec4(.5), c = jejAt(vJP + 3., w, .21, g3);
+  if (vJ.z > .5) { // clinker lava: black, holed, rusty where it broke, pale with salt and lichen on top
+    vec3 lava = mix(vec3(.03, .029, .029), vec3(.15, .142, .134), smoothstep(.25, .8, .5 * a.a + .3 * c.r + .2 * a.r)); lava = mix(lava, vec3(.16, .10, .065), .5 * smoothstep(.6, .8, c.a)); lava = mix(lava, vec3(.25, .24, .215), .45 * smoothstep(.5, .95, n.y) * smoothstep(.4, .7, b.a)); lava *= .7 + .75 * near * b.r;
+    lava *= mix(.3, 1.1, vJ.x) * (1. - .5 * smoothstep(2.2, .4, vJP.y)); diffuseColor.rgb = mix(lava, vec3(.72, .76, .82), uJejSnow * smoothstep(.45, .8, n.y)); jejG = g1 * 2.2; if (near > .01) jejG += g2.zyx * 1.6 * near;
+  } else {
   float tone = .45 * a.r + .35 * c.r + .2 * a.a;
   vec3 tuff = mix(vec3(.066, .058, .047), vec3(.275, .232, .17), smoothstep(.2, .72, tone));
   tuff = mix(tuff, vec3(.28, .20, .12), .25 * smoothstep(.55, .8, c.a)); // rust in the beds
@@ -109,12 +130,12 @@ vec4 jejAt(vec3 p, vec3 w, float k, out vec3 g) {
   col *= mix(.38, 1.06, vJ.x);
   col *= 1. - .35 * smoothstep(5., .5, vJP.y); // wet and black by the waterline
   diffuseColor.rgb = mix(col, vec3(.72, .76, .82), uJejSnow * smoothstep(.45, .8, n.y + .3 * (a.a - .5)));
-  jejG = (g1 * 1.5 + g3 * .9) * (1. - .6 * grow); if (near > .01) jejG += g2.zyx * near;
+  jejG = (g1 * 1.5 + g3 * .9) * (1. - .6 * grow); if (near > .01) jejG += g2.zyx * near; }
 }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 { vec3 n = normalize(vJN); normal = normalize(normal - mat3(viewMatrix) * (jejG - n * dot(jejG, n)) * 1.3); }`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uJejFill;');
     };
-    m.customProgramCacheKey = () => 'jeju-rocks-1'; return m;
+    m.customProgramCacheKey = () => 'jeju-rocks-2'; return m;
   }
   const geo = (d, r) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new BA(d.p, 3)); g.setAttribute('normal', new BA(d.a, 4, true)); g.setAttribute('aRock', new BA(d.k, 4, true)); g.setIndex(new BA(d.i, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(r.x, 80, r.z), r.r + 60); return g; };
   const run = (gen, done) => { const step = () => { if (dead) return; const t0 = performance.now(); let r; do r = gen.next(); while (!r.done && performance.now() - t0 < 2); r.done ? done(r.value) : requestAnimationFrame(step); }; requestAnimationFrame(step); };
