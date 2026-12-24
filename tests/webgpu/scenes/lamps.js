@@ -33,7 +33,7 @@ async function lampShadows(T, gl) {
   scene.add(group);
   const im = { instanceMatrix: { array: new Float32Array(new T.Matrix4().makeRotationY(1).setPosition(-5, 0, 1).elements) } };
   const lamp = { hx: 0, hz: 0, x: 0, z: 0, y: 0 }, traffic = { agents: [{ active: true, im, slot: 0, wid: 1.8, len: 4.4, kind: 'sedan' }], parked: [] };
-  const S = lampShade(THREE, scene); S.update({ lamps: [lamp], lowLamps: [[], []], glow: 1, version: 1 }, [{ x: 0, z: 4, _gy: 0, hM: 1.7 }], { x: 0, y: 0, z: 0 }, false, true, { heightAt: () => 0, traffic }, null, { group, people: new Map([['a', body]]) });
+  const S = lampShade(THREE, scene); S.update({ lamps: [lamp], lowLamps: [[], []], glow: 1, version: 1 }, { x: 0, y: 0, z: 4 }, true, true, { heightAt: () => 0, traffic }, null, { group, people: new Map([['a', body]]) });
   if (S.stats.bodies !== 1 || S.stats.walkers !== 2 || S.stats.cars !== 1) throw Error('lamp shadows ' + JSON.stringify(S.stats));
   const eye = (...a) => { const c = new T.PerspectiveCamera(50, W / H, .1, 400); c.position.set(a[0], a[1], a[2]); c.lookAt(a[3], a[4], a[5]); c.updateMatrixWorld(); return c; };
   return { scene, views: [['all three', eye(0, 14, 9, 0, 0, 1)], ['body of joints', eye(5, 4, 2, 5, 0, 0)]] };
