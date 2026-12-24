@@ -5,6 +5,7 @@
  *   Satellite land cover read shaded or light paving as lawn, so the plaza of the Peace Gate and the one of Yeouido Park were meadows with trees.
  *   Lawn, wood, field and plain urban ground inside a square -> 6 paved square (the few asphalt ones too: worn asphalt is as light as stone from above).
  *   Only places at least two points (20 m) wide: a narrower strip would come out as a row of dots. Water, bare soil, school yards, campuses and car parks stay.
+ *   A point under a tree whose stone surround is part of a plaza model keeps its wood, or the surround would stand empty (tests/station-artium-plaza.mjs).
  *   Idempotent.
  * Usage: node scripts/paint-squares-seoul.mjs [--check], afterwards node scripts/build-playgrounds.mjs
  */
@@ -24,6 +25,8 @@ const inside = (x, z, rings) => {
   return c;
 };
 
+const TREES = [[7400, 6350]]; // COEX north plaza
+
 const want = new Uint8Array(nx * nz);
 for (const [, raw] of read('data/overture-squares.json').rows) {
   const rings = raw.map(r => { const p = []; for (let i = 0; i < r.length; i += 2) p.push([(r[i] - O.lon) * O.kx, (O.lat - r[i + 1]) * O.kz]); return p; });
@@ -39,6 +42,7 @@ for (const [, raw] of read('data/overture-squares.json').rows) {
     if (hit[q] && hit[q + 1] && hit[q + w] && hit[q + w + 1]) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) want[(j0 + j + b) * nx + i0 + i + a] = 6;
   }
 }
+for (const [x, z] of TREES) want[Math.round((z - z0) / cell) * nx + Math.round((x - x0) / cell)] = 0;
 
 // A fitted grate in the Samseong Artium paving is centred on the tree
 // sown from this sample. Keep the original seed under the plaza mesh.
