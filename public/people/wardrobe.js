@@ -326,6 +326,13 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye }
     const costume = [topId, p.legs.slice(0, -5)].map(x => TOPS[x]?.costume).find(Boolean); if (costume) look.costume = costume;
   }
 
+  // a whole set of clothes for a place or a role (hanbok, palace guard): { wear: ['chima #7c2a3a', 'jeogori #f0e6d8'], shoes: 'gomusin #f4f1ea', props: ['hat-name #colour'] }
+  const outfit = gear?.outfit; if (outfit) {
+    const put = s => { const x = named(s); return x.colour ? piece(x.name, x.colour) : painted(x.name, null); };
+    look.wear = outfit.wear.map(put); if (outfit.shoes) look.shoes = put(outfit.shoes); delete look.costume;
+    for (const x of (outfit.props || []).map(named)) props.set(x.name, x);
+  }
+
   // accessories: a chosen hat replaces the one that belongs to the head
   if (!street && !p.hair && head[2]?.hat) props.set('hat', named(head[2].hat));
   for (const [k, v] of Object.entries(p.acc)) { const name = Array.isArray(v) && accessory(k, v[0]); if (name) props.set(k, { name, colour: isHex(v[1]) ? v[1] : EXTRA_COLOUR[k] }); }

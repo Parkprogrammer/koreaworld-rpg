@@ -79,7 +79,7 @@ export function crashLevel(imp) {
 // 발밑: 실내(가게 안, 우리 집) > 눈 덮임 > 젖은 길 > 흙,풀(지표 피복) > 콘크리트(''). 피복 번호는 chunk-format COVER_COL.
 // 숲, 공원,잔디, 캠퍼스 잔디, 습지, 농경지, 나무 밑 잔디는 풀, 운동장 마사토, 모래, 갯벌, 맨땅도 무른 땅이라 같은 소리로 둔다(단순화).
 // 지붕, 다리, 데크 위(ground 가 아님)는 피복과 상관없이 단단한 바닥
-export const SOFT_COVER = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15]);
+export const SOFT_COVER = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15, 34]);
 export function groundSurface({ indoor = false, cover = 0, ground = true, snow = 0, wet = 0 } = {}) {
   if (indoor) return 'indoor';
   if (snow > .35) return 'snow';

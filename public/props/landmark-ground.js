@@ -15,7 +15,7 @@
 export const SINK = 0.4;
 // 거리 소품 맞춤(prepareProps): 조각 묶는 틈 PGAP m, 소품 바닥은 지형 최저 − PSINK m, 상자 충돌은 소품에서 PBOX m 안이면 같이 옮김
 export const PGAP = 0.15, PSINK = 0.05, PBOX = 1.5;
-export const FIT_ID = /^palace-(?:kr-hanok-|hanok-bukchon-)/;
+export const FIT_ID = /^palace-(?:kr-hanok-|hanok-(?:bukchon|namsangol))/;
 // Fine parts of a village (userData.strips, scripts/bukchon) follow the standard part in the index, sorted in strips. Those within
 // 60 m of the camera are copied right behind the standard part, so house and fine parts are one draw and the rest never goes to the card.
 // dx, dz: model centre minus camera, metres.

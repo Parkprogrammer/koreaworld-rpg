@@ -3,9 +3,10 @@
 import { createRedRoad } from './red-road.js';
 import { createSharosu } from './sharosu-gil.js';
 import { createSnuNorth } from './snu-north.js';
+import { createVisit } from '../visit/index.js';
 import { AREAS, createSignStreet } from './myeongdong-street.js';
 
 export function createAreaStreets(deps, scene) {
-  const parts = [createRedRoad(deps, scene), createSharosu(deps, scene), createSnuNorth(deps, scene), ...AREAS.map(area => createSignStreet(deps, scene, area))];
+  const parts = [createRedRoad(deps, scene), createSharosu(deps, scene), createSnuNorth(deps, scene), createVisit(deps, scene), ...AREAS.map(area => createSignStreet(deps, scene, area))];
   return { dispose() { for (const p of parts) p.dispose(); } };
 }

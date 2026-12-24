@@ -2,7 +2,7 @@ import { DataTexture, LinearFilter, RepeatWrapping } from 'three';
 
 // How the open ground between the pavement and the buildings is laid: which way its courses run and what it is made of.
 // One texel is 125 m of ground, a quarter of a chunk. The texture repeats every 4 km, far beyond the chunks with footprints.
-// r: direction of the walls around it, 0 to 90 degrees. g: 0 stone, 1 poured concrete, 2 small blocks. The material is an estimate.
+// r: direction of the walls around it, 0 to 90 degrees. g: 0 stone, 1 poured concrete, 2 small blocks, 3 rough palace slabs. The material is an estimate.
 // b: how bare the ground is, 255 without buildings or avenues. Read between the texels, so a yard has no straight edge.
 export const LOT_CELL = 125;
 const N = 32, PER = 4;
@@ -10,6 +10,10 @@ export const lotGrid = new DataTexture(new Uint8Array(N * N * 4), N, N);
 lotGrid.magFilter = lotGrid.minFilter = LinearFilter;
 lotGrid.wrapS = lotGrid.wrapT = RepeatWrapping;
 lotGrid.needsUpdate = true;
+
+// Throne hall courts of the palaces lie on rough granite slabs (bakseok): Geunjeongjeon, Injeongjeon, Myeongjeongjeon, Junghwajeon.
+// Their squares get material 3 (terrain.1.glsl). Only ground painted as paving shows it, the earth around does not.
+const ROUGH = new Set(['-2,-11', '-1,-11', '9,-12', '9,-11', '12,-12', '12,-11', '-3,0', '-3,1']);
 
 // Walls repeat every quarter turn, so four times the angle is averaged, each wall by its length.
 export function layLots(tx, tz, list = [], roads = [], known) {
@@ -49,6 +53,7 @@ export function layLots(tx, tz, list = [], roads = [], known) {
     const pick = Math.abs(Math.imul(gx * 73856093 ^ gz * 19349663, 0x9e3779b1) >>> 16) % 100;
     data[t + 1] = avenue || sum[o + 3] >= .55 * sum[o + 2] ? 0 : pick < 64 ? 1 : 2;
     data[t + 2] = avenue ? 0 : Math.max(0, 1 - sum[o + 2] / (.13 * LOT_CELL * LOT_CELL)) * 255;
+    if (ROUGH.has(gx + ',' + gz)) { data[t + 1] = 3; data[t + 2] = 0; }
     const laid = known?.(gx, gz); // mapped ground of a campus: direction and material, never bare
     if (laid) { data[t] = laid[0]; data[t + 1] = laid[1]; data[t + 2] = 0; }
   }

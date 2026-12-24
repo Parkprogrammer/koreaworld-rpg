@@ -776,6 +776,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const r = ways[wi];
     if (!isNear && r.c > 3 && r.c != 8) continue;
     const {c, w, pts} = r, P = [pts[0]];
+    // Footways inside the palace walls (scripts/paint-palace-grounds.mjs): bit 4 = bare earth, the ground itself, no ribbon. Bit 8 = the king's stone way.
+    const royal = c == 7 && r.u;
+    if (royal == 2) continue;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], segL = dst(a, b), m = max(1, ceil(segL / (r.t ? 2.2 : roadStep)));
       if (r.t && m > 1) {
@@ -789,6 +792,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, arch:skip, nbBufs
     const rCode = c <= 4 && w >= 5 ? min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
     const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
     const ry = r.y;
+    if (royal) { ribbon(P, w, ry, [.43, .4, .35], 1, 0, 0, 1, -60); continue; }
 
     if (isLandBr(r)) {
       const deck = profileFor(r, P, SM?.deck(r,P,hd?.paint));

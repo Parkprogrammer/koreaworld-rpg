@@ -9,6 +9,8 @@
 //     card in each; kinds and colours by hash (estimate, nothing surveyed)
 //   - night: the roof underside glows warm round each lamp, and each lamp puts light on the paving (street-glow.js area rows, key
 //     'market-arcades'), on during the market's evening hours (hour rule as winter-stalls.js)
+//   - Gwangjang: the plain stalls of the model between CLEAR's ends are taken out (triangles folded to a point), because the food lane of
+//     public/visit/gwangjang.js stands there
 //   Which triangle is what comes from its vertex colour and shape, found once per model load in slices of a few ms. Per-vertex data
 //   rides in two new attributes; the model's material is cloned once with the extra shader (one more program, no draw call).
 //   Both renderers draw it, the WebGPU one through its general port. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
@@ -18,6 +20,16 @@ const ARCADE = { mangwon: 0xd8dcd8, gwangjang: 0xc8cbc4 }, BODY = [0xb8bcc0, 0x9
 const lin = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => Math.round(((v / 255) ** 2.2) * 255));
 // within 4 of 255: the stored colours round differently from this conversion (0xb8bcc0 is 122,128,134 in the file, 124,130,137 here)
 const same = (c, t) => Math.abs(c[0] - t[0]) < 4 && Math.abs(c[1] - t[1]) < 4 && Math.abs(c[2] - t[2]) < 4;
+
+// the middle line of the food lane in map metres, half the width that is cleared and the heights over the ground that are looked at
+export const CLEAR = { gwangjang: { line: [[1854.9, -374.1], [1868.2, -374.7], [1881.5, -375.4], [1912.5, -376.2]], half: 1.5, low: .1, high: 3.2 } };
+export function inLane(c, x, z) {
+  for (let i = 1; i < c.line.length; i++) {
+    const [ax, az] = c.line[i - 1], dx = c.line[i][0] - ax, dz = c.line[i][1] - az, L = Math.hypot(dx, dz), s = ((x - ax) * dx + (z - az) * dz) / L;
+    if (s >= 0 && s <= L && Math.abs((x - ax) * dz - (z - az) * dx) / L < c.half) return true;
+  }
+  return false;
+}
 
 export const ARCADE_GLSL = `
 float mkH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -68,6 +80,7 @@ export function createMarketArcadeLook({ THREE }, scene) {
       if (span > .4 && span < .8 && c.y1 - c.y0 < .15) lamps.push([0, 0, 0, x, z, Number.isFinite(gy) ? gy : O.y]);
     }
     yield;
+    if (CLEAR[area]) yield* clear(group, CLEAR[area]);
     for (const m of meshes) {
       if (/glow/i.test(m.name)) continue;
       const g = m.geometry, P = g.attributes.position, C = g.attributes.color, I = g.index, n = P.count, nt = I ? I.count / 3 : n / 3;
@@ -150,6 +163,26 @@ export function createMarketArcadeLook({ THREE }, scene) {
     for (const r of rowsBy.values()) rows.push(...r);
     frontsOn = false;
     scene.userData.marketArcades = { ...(scene.userData.marketArcades || {}), [area]: { lamps: lamps.length, glowClusters: cl.length } };
+  }
+  // folds every triangle of the old stalls in the lane to a point. Pillars (4 m out), the roof and the paving stay
+  function* clear(group, c) {
+    const list = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; let cut = 0;
+    group.traverse(m => m.isMesh && m.geometry?.attributes?.position && list.push(m));
+    for (const m of list) {
+      const g = m.geometry, P = g.attributes.position, I = g.index, n = (I ? I.count : P.count) / 3; let hit = false;
+      if (m.isInstancedMesh || !I) continue;
+      for (let k = 0; k < n; k++) {
+        for (let j = 0; j < 3; j++) { const i = I.getX(3 * k + j); v[j].set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld); }
+        const x = (v[0].x + v[1].x + v[2].x) / 3, z = (v[0].z + v[1].z + v[2].z) / 3;
+        if (inLane(c, x, z)) {
+          const h = (v[0].y + v[1].y + v[2].y) / 3 - (G()?.heightAt?.(x, z) ?? -1e9);
+          if (h > c.low && h < c.high) { const a = I.getX(3 * k); I.setX(3 * k + 1, a); I.setX(3 * k + 2, a); hit = true; cut++; }
+        }
+        if (!(k & 2047)) yield;
+      }
+      if (hit) I.needsUpdate = true;
+    }
+    scene.userData.marketArcadeCut = cut;
   }
   const mats = new Map();
   function dressMat(base, area, O) {

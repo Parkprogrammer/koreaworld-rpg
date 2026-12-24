@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3066,
-  "layer2Assets": 2961,
+  "totalAssets": 3067,
+  "layer2Assets": 2962,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -26604,6 +26604,47 @@
             0.014396189053398286,
             0.014396189053398286,
             0.014396189053398286
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/palace-hanok-namsangol.glb",
+      "watermarkId": "models/heroes/palace-hanok-namsangol.glb",
+      "sha256": "f0e2e8542accbd57b9ae37d0828d21cf09995d3cf8b34f2efaf57a9d6c6e7a3f",
+      "bytes": 303988,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3261,
+      "matchedBits": 2681,
+      "matchRate": 0.82214,
+      "zScore": 36.7918,
+      "tris": 32122,
+      "quantTransforms": [
+        {
+          "s": [
+            0.007212325554754439,
+            0.007212325554754439,
+            0.007212325554754439
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.003490975564601361,
+            0.003490975564601361,
+            0.003490975564601361
           ],
           "t": [
             0,

@@ -33689,6 +33689,16 @@
       "est": true
     },
     {
+      "id": "palace-hanok-namsangol",
+      "name": "남산골 한옥마을",
+      "gu": "서울 중구",
+      "lat": 37.5593,
+      "lon": 126.9943,
+      "h": 23.1,
+      "exclusionRadius": 1,
+      "est": true
+    },
+    {
       "id": "gwangan-bridge",
       "name": "광안대교",
       "gu": "부산 수영구",
@@ -116047,6 +116057,7 @@
     "palace-hanok-bukchon-2": 58.13,
     "palace-hanok-bukchon-3": 50.61,
     "palace-hanok-bukchon-4": 41.61,
+    "palace-hanok-namsangol": 45.07,
     "busan-bifc": 10.59,
     "haeundae-lct": 12.26,
     "daejeon-hanbit-tower": 44,

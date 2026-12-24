@@ -237,6 +237,7 @@ export const COVER_COL = [
 for (let k = 0; k < 16; k++) COVER_COL.push([0.13, 0.13, 0.13 * (1.001 + 0.02 * k / 15)]);
 COVER_COL.push([...COVER_COL[2]]); // 32 아파트 단지 잔디: 공원 잔디와 같은 색, 나무는 park-planting.js가 심어 PROFILE 밀도가 없다
 COVER_COL.push([0.15, 0.142, 0.122]); // 33 railway ballast between and beside tracks (scripts/paint-yards-seoul.mjs): dark with r / b = 1.23, terrain.1.glsl reads that ratio
+COVER_COL.push([0.51, 0.41, 0.255]); // 34 palace earth, pale decomposed granite (masato) of the royal courts (scripts/paint-palace-grounds.mjs). r - b is .255 so the terrain shader draws earth, not slabs. Colour by eye (estimate)
 
 function valueNoise(x, z, cell, s) {
   const fx = x / cell, fz = z / cell, i = Math.floor(fx), j = Math.floor(fz);
