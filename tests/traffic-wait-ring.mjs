@@ -1,6 +1,8 @@
 // Cars that wait for each other in a ring must not stand for good: one of them goes, and only one (Yeongdeungpo rotary).
 import assert from 'node:assert/strict';
-import { crossSpans, joinTurn, ringSqueeze, sideLine, waitRing } from '../src/traffic/index.js';
+import { crossSpans, sideLine } from '../public/traffic-ext/junctions.js';
+import { sampleEdgeAt } from '../src/traffic/road-graph.js';
+import { joinTurn, ringSqueeze, waitRing } from '../src/traffic/index.js';
 
 const car = (v = 0) => ({ active: true, motion: [0, v], _who: 0, _wr: null, blockT: 5, goT: -9, goQ: undefined });
 const go = (a, o, now) => { const r = waitRing(a, o, now); if (r) { a.goQ = o; a.goT = now; } return r; }; // aheadLimit takes the turn when nothing else holds the car
@@ -56,10 +58,10 @@ Object.assign(c[0], { blockT: 0, goT: 100, goQ: c[1], goS: .6 }); assert.equal(r
   };
   const main = road(1, 9, 14, -60, 0, 0, 0), right = road(2, 9, 7, 0, 60, 0, 0), left = road(3, 9, 7, 0, -60, 0, 0);
   const lane = r => r ? 5 : 1.6;
-  const R = sideLine(right, main, lane), L = sideLine(left, main, lane);
+  const R = sideLine(right, main, sampleEdgeAt, lane), L = sideLine(left, main, sampleEdgeAt, lane);
   assert.ok(R[2] === 1 && Math.abs(60 - R[0] - 6.65) < .6, 'stops 1.65 m outside the outer lane centre');
   assert.ok(L[2] === -1 && L[0] > 59, 'from the left our lanes begin at the centre line');
-  assert.equal(sideLine(road(4, 9, 7, -60, 6, 0, 0), main, lane), null, 'flat merge');
+  assert.equal(sideLine(road(4, 9, 7, -60, 6, 0, 0), main, sampleEdgeAt, lane), null, 'flat merge');
   const up = road(5, 6, 10, -30, -50, -30, 50);
   assert.deepEqual(crossSpans(main, [main, up, right]), [[24.5, 35.5]]);
   assert.deepEqual(crossSpans(main, [{ ...up, ys: [1] }]), [], 'a deck above does not count');
