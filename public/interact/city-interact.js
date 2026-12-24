@@ -1464,13 +1464,10 @@ export async function createCityInteract(g) {
     room.group.position.set(ox, y, oz); rs.add(room.group); room.group.updateMatrixWorld(true);
     sun.position.add(room.group.position); sun.target.position.copy(room.group.position); rs.add(sun.target);
     const cam = g.camera, GR = window.__game?.renderer;
-    const nm = [];
     let people = null, closed = false;
     function attachPeople(N) {
-      if (!spm || !N?.meshes?.length || !N.pool || people) return;
+      if (!spm || !N?.ready || !N.pool || people) return;
       people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(at.x, at.z, 1)) });
-      nm.push(...N.meshes);
-      for (const m of nm) m.layers.enable(mod.LAYER);
     }
     attachPeople(g.npc?.());
     if (spm && !people) Promise.resolve(loading).then(async n => {
@@ -1479,13 +1476,13 @@ export async function createCityInteract(g) {
       attachPeople(n);
       if (inside?.room === room) inside.people = people;
     }).catch(e => console.warn('shop people', e));
-    const scrap = () => { closed = true; people?.dispose(); for (const m of nm) m.layers.disable(mod.LAYER); rs.remove(room.group); room.dispose(); };
-    // 셰이더 미리 컴파일: 실내 재질과 실내 조명 조합의 시민 재질을 문까지 걷는 동안 백그라운드로 컴파일해 둔다(KHR_parallel_shader_compile)
+    const scrap = () => { closed = true; people?.dispose(); rs.remove(room.group); room.dispose(); };
+    // 셰이더 미리 컴파일: 실내 재질을 문까지 걷는 동안 백그라운드로 컴파일해 둔다(KHR_parallel_shader_compile)
     if (GR?.compile) try {
       const eye = cam.clone(false); eye.layers.set(mod.LAYER);
       const pp = g.getPerson(), par = pp?.parent, seen = pp?.visible; let ms = [];
-      try { for (const m of nm) rs.add(m); if (pp) { pp.traverse(o => o.layers.enable(mod.LAYER)); rs.add(pp); } ms = [...(GR.compile(rs, eye) || [])]; }
-      finally { for (const m of nm) g.scene.add(m); if (pp && par) { par.add(pp); pp.visible = seen; } }
+      try { if (pp) { pp.traverse(o => o.layers.enable(mod.LAYER)); rs.add(pp); } ms = [...(GR.compile(rs, eye) || [])]; }
+      finally { if (pp && par) { par.add(pp); pp.visible = seen; } }
       await shadersReady(GR, ms, 1500);
     } catch (e) { console.warn('[shop] warm up', e); }
     entering.ready = true;
@@ -1511,9 +1508,7 @@ export async function createCityInteract(g) {
     if (GR && R0) GR.render = Object.assign(function (sc, camera) { // 바깥 장면을 그리라 하면 실내 장면(사람 포함)을 대신 그린다
       if (sc !== g.scene || door.looking) return R0.call(GR, sc, camera); // looking: the street picture is being renewed
       const p = g.getPerson(), par = p?.parent; if (p) rs.add(p);
-      for (const m of nm) rs.add(m); // 손님, 직원(거리 시민과 같은 인스턴스 메시)을 실내 그리기에 잠깐 옮긴다
       R0.call(GR, rs, camera); if (p && par) par.add(p);
-      for (const m of nm) g.scene.add(m);
     }, { __ci: 1 });
     const hw = room.W / 2 - 0.35, hd = room.D / 2 - 0.35;
     let streetElapsed = 0, windowT = 0;
@@ -1578,7 +1573,7 @@ export async function createCityInteract(g) {
       // The picture indoors is door.view(). st.camDist only carries the wheel and the pinch there.
       clampCamera() { if (!(st.camDist > 0)) st.camDist = ZOOM; },
       out(walking) {
-        people?.dispose(); for (const m of nm) m.layers.disable(mod.LAYER);
+        people?.dispose();
         if (GR && R0) GR.render = R0; baseMask = baseRender = null; rs.remove(room.group); street.drop(); room.dispose(); cam.layers.mask = mask; closed = true;
         st.pos.set(ent.x, ent.y, ent.z);
         Object.assign(st, outside, walking ? { yaw: at.heading, camYaw: at.heading + Math.PI } : null); // on foot: facing the street, the camera behind

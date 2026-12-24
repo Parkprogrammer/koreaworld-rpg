@@ -137,6 +137,8 @@ export function yongsanGaps(cells) {
   return out;
 }
 
+// aR.y of the rails themselves: 9.1 to 9.2 up a side, 9.25 to 9.35 across the top. The shader draws the profile of a rail in them
+const SIDE_B = [0, 9.1], SIDE_T = [0, 9.2], TOP_L = [0, 9.25], TOP_R = [0, 9.35];
 const STEP = 5, GAUGE = .7175, CL = 1.3;
 // [BLDG-A] V72 regional surface track (gpu-a shots-1214-o, Gumi station: the track read as a flat painted strip): a raised ballast bed
 //   (base KR_LIFT m over the highest ground at the centre and 2.3 m either side, slopes down to the ground on each side), real concrete
@@ -144,7 +146,7 @@ const STEP = 5, GAUGE = .7175, CL = 1.3;
 //   rails with a foot on the sleepers (rail top stays at bed + 0.47, where trains.js runs), and level crossings (tile state 2) with a dark
 //   deck and generic crossing posts at both ends (striped post, crossbuck, twin lamps, raised boom). Sizes estimated, no marks.
 export const KR_LIFT = .25, SLEEPER_P = .6, SLEEPER_R = 300, SLEEPER_R_LOW = 150, SLEEPER_MAX = 16000;
-const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.18, .17, .155], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_GLS = [.16, .21, .25];
+const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.118, .104, .09], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_GLS = [.16, .21, .25];
 const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_LAMP = [.35, .04, .03], C_PANEL = [.085, .085, .09], C_HAZ = [.80, .52, .03], C_FENCE = [.035, .10, .065], C_WALL = [.70, .72, .73], C_KERB = [.31, .31, .295], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
@@ -335,18 +337,29 @@ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=c+vec2(i,j),h=fract(sin(vec2(d
 lump=clamp(dot(lean,vec2(1.6)),-.35,.35)-.55*smoothstep(.2,.75,a);}
 float mott=railMott(vR*1.3),mid=1.-smoothstep(.03,.12,px);
 if(mid>.01)mott=mix(mott,.5*mott+.5*railMott(vR*vec2(8.,8.)),mid);
-float n=fract(sin(floor(vR.x/.6)*12.9898)*43758.5453),stone=(1.+(.24+.28*mid)*(mott-.5))*mix(1.,.72+.75*tone+lump,near);
+// 돌 하나하나가 사라지는 거리부터는 같은 크기의 거친 알갱이가 이어받아, 자갈이 선 하나를 두고 매끈해지지 않는다
+float grit=0.,fine=(1.-near)*(1.-smoothstep(.03,.1,px)),coarse=(1.-near)*(1.-smoothstep(.06,.3,px));
+if(coarse>.01)grit=coarse*.45*(railMott(vR.yx*9.+3.)-.5)+(fine>.01?fine*.6*(railMott(vR*23.+7.)-.5):0.);
+float n=fract(sin(floor(vR.x/.6)*12.9898)*43758.5453),stone=(1.+(.24+.28*mid)*(mott-.5))*mix(1.,.72+.75*tone+lump,near)*(1.+grit);
 // 침목 가장자리와 끝에는 돌이 조금 올라와 있고, 윗면은 먼지와 녹으로 얼룩진다
 sl*=1.-near*step(.5,tone)*max(smoothstep(.12,.19,abs(fu-.2)),smoothstep(1.15,1.3,abs(vR.y)));
-diffuseColor.rgb=mix(diffuseColor.rgb*stone,vec3(.27,.255,.23)*(.86+.28*n*(1.-aw))*(.9+.2*mott),sl);
+diffuseColor.rgb=mix(diffuseColor.rgb*stone,vec3(.25,.255,.255)*(.86+.28*n*(1.-aw))*(.9+.2*mott),sl);
 // 레일 둘레 쇳가루로 붉은 자갈
-diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.87,.76),1.-smoothstep(.12,.55,abs(abs(vR.y)-.7175)));
+diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.84,.64),(1.-.6*sl)*(1.-smoothstep(.12,.55,abs(abs(vR.y)-.7175))));
 float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw),0.,1.)*min(1.,.07/rw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.28,.22),rl);}
+else if(vR.y>9.05&&vR.y<9.4){
+// 레일: 옆면은 녹슨 복부 위에 머리 아래 그늘과 먼지 앉은 밑동, 윗면은 바퀴가 닦은 좁은 띠만 은회색
+float wide=fwidth(vR.y)*10.;
+if(vR.y<9.22){float h=(vR.y-9.1)*10.;
+diffuseColor.rgb=mix(vec3(.105,.062,.041),vec3(.135,.088,.062),smoothstep(.7-wide,.78+wide,h))*(1.-.62*smoothstep(.5-wide,.6,h)*(1.-smoothstep(.68,.74+wide,h))*(1.-smoothstep(.3,.9,wide)));
+diffuseColor.rgb=mix(vec3(.15,.118,.09),diffuseColor.rgb,smoothstep(.06,.2+wide,h));
+}else{float u=abs((vR.y-9.3)*20.);diffuseColor.rgb=mix(vec3(.43,.435,.44),vec3(.135,.088,.062),smoothstep(.52-wide,.72+wide,u));}
+}
 else if(vR.y>999.) finishShed(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadiance);
 else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadiance);`);
   };
-  mat.customProgramCacheKey = () => 'railways-v12';
+  mat.customProgramCacheKey = () => 'railways-v14';
   const mgeo = mastGeo(THREE), mmat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .15, roughness: .65, side: THREE.DoubleSide });
   const lmat = new THREE.LineBasicMaterial({ color: 0x2c2f33 });
   const sgeo = sleeperGeo(THREE), smat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...C_SL), roughness: .95, metalness: 0 });
@@ -755,9 +768,9 @@ else if(vR.y>9.4 || vR.y< -5.2) finishRail(diffuseColor.rgb,totalEmissiveRadianc
         // 레일 2줄: 윗면 + 양 옆면
         const rt = top + .17, rb = top, da = ta - top, db = tb - top;
         if (detail || road) for (const g of [-GAUGE, GAUGE]) {
-          quad(O(a, g - .035, rt + da), O(a, g + .035, rt + da), O(b, g + .035, rt + db), O(b, g - .035, rt + db), C_RAILT);
-          quad(O(a, g - .035, rb + da), O(a, g - .035, rt + da), O(b, g - .035, rt + db), O(b, g - .035, rb + db), C_RAIL);
-          quad(O(a, g + .035, rt + da), O(a, g + .035, rb + da), O(b, g + .035, rb + db), O(b, g + .035, rt + db), C_RAIL);
+          quad(O(a, g - .035, rt + da), O(a, g + .035, rt + da), O(b, g + .035, rt + db), O(b, g - .035, rt + db), C_RAILT, TOP_L, TOP_R, TOP_R, TOP_L);
+          quad(O(a, g - .035, rb + da), O(a, g - .035, rt + da), O(b, g - .035, rt + db), O(b, g - .035, rb + db), C_RAIL, SIDE_B, SIDE_T, SIDE_T, SIDE_B);
+          quad(O(a, g + .035, rt + da), O(a, g + .035, rb + da), O(b, g + .035, rb + db), O(b, g + .035, rt + db), C_RAIL, SIDE_T, SIDE_B, SIDE_B, SIDE_T);
           // [BLDG-A] V72 regional rail foot (0.14 m wide) on the sleeper tops
           if (paved) {
             // Grooved channel and a concrete sill which meets bare
