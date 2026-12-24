@@ -221,9 +221,10 @@ assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal end
 
 // 직장인의 업종은 성별을 따른다: 건설과 운수에는 남성이, 보건복지와 교육에는 여성이 많다 (지역별고용조사 2025년 상반기). 업종의 몫은 그대로다.
 {
-  const by = {}; let all = 0;
-  for (let i = 0; i < P.N; i++) for (let k = 0; k < 8; k++) if (P.role[i] === ROLE.WORKER) { const p = S.person(i, k, 12, false, []).npc; if (!p.sim.industry) continue; const q = by[p.sim.industry] ??= [0, 0]; q[0]++; q[1] += p.sex === '여자'; all++; }
-  const eb = JSON.parse(fs.readFileSync('public/data/economy/base.json', 'utf8'));
+  const eb = JSON.parse(fs.readFileSync('public/data/economy/base.json', 'utf8')), by = {};
+  const W = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), { count: 20000, econ: false, econBase: eb, dongs: JSON.parse(fs.readFileSync('public/data/seoul-dongs.json', 'utf8')), toLL: (x, z) => [37.5665 - z / 110950, 126.978 + x / 88200] });
+  for (let i = 0; i < 20000; i++) for (let k = 0; k < 3; k++) { const p = W.person(i, k, 12, false, []).npc; if (p.sim.role !== ROLE.WORKER || !p.sim.industry) continue; const q = by[p.sim.industry] ??= [0, 0]; q[0]++; q[1] += p.sex === '여자'; }
+  assert.ok(Object.keys(by).length > 12, 'industries were drawn');
   for (const [k, q] of Object.entries(by)) if (q[0] > 400) assert.ok(Math.abs(q[1] / q[0] - SECTOR_FEMALE[eb.short.indexOf(k)]) < .09, k + ' women ' + (100 * q[1] / q[0]).toFixed(1));
   console.log('women by industry (%):', Object.entries(by).map(([k, q]) => k + ' ' + (100 * q[1] / q[0]).toFixed(0)).join(', '));
 }
