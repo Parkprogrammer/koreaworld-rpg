@@ -63,11 +63,11 @@ function paint(cell){
     }
     return [day,night];
   });
-  // An original light pattern on the 16 by 8 m rooftop display.
+  // Dawn ripples across the three panels in one strip of light.
   cell('display',200,246,212,108,(u,v,i,j)=>{
-    const r=Math.sin(u*6.8-v*.53),d=v-.57-.19*r;
-    const glow=band(d,0,.064)+.53*band(d,-.136,.024);
-    const rim=band(d,.133,.015);
+    const r=Math.sin(u*12.2-v*.53),d=v-.57-.19*r;
+    const glow=band(d,0,.064)+.53*band(d,-.14,.024);
+    const rim=band(d,.133,.015)+.46*band(d,.194,.012);
     const a=blend([11,36,70],[29,137,164],.25+.5*u+.2*Math.cos(v*6));
     const c=blend(a,[168,247,229],Math.min(1,glow));
     const out=blend(c,[255,193,119],rim);
@@ -311,42 +311,93 @@ function entrance(k,w,coll,grade,world){
 // TRL gives a 16 m by 8 m display. Keep its steel back and feet
 // visible from the terrace. The display has no borrowed advertising.
 function display(k,w){
-  const mid=w.length/2,base=podium+.94,top=base+8;
-  const frame=(a,b,y,Y,d,D,c,t=c)=>{
-    w.extrusion(mid+a,mid+b,y,Y,d,D,c,t,ink);
-    w.surface(mid+b,mid+a,y,Y,d,c);
+  // J-LIVE replaced the original flat board. Keep the 17 m centre on
+  // the atrium axis. Split the remaining 26.9 m equally between the
+  // returns. The angle and the 76 cm parapet setback are estimates.
+  const mid=w.length/2,base=podium+.94,top=base+10.9;
+  const half=8.5,wing=13.45,bend=42*Math.PI/180;
+  const dx=half+wing*Math.cos(bend),drop=wing*Math.sin(bend);
+  const vertex=(s,d)=>{
+    const [x,,z]=w.p(mid+s,0,-.76-d);
+    return [x,z];
   };
-  const volume=(a,b,d,D,y,h)=>{
-    const corners=[[a,d],[b,d],[b,D],[a,D]].map(([s,r])=>{
-      const [x,,z]=w.p(mid+s,0,r);
-      return [x,z];
-    });
-    k.volume(corners,y,h);
-  };
-  frame(-8.36,8.36,podium-.042,base-.134,-1.943,-.516,shade,cap);
-  volume(-8.36,8.36,-1.943,-.516,podium,base-.134);
-  frame(-8.163,8.163,base-.15,top+.159,-1.49,-.784,ink,slate);
-  w.surface(mid-8,mid+8,base,top,-.76,k.uv('display'));
-  for(const side of [-1,1]){
-    const x=mid+side*8.081;
-    w.surface(x-.048,x+.048,base-.101,top+.106,-.763,slate);
-  }
-  volume(-8.163,8.163,-1.793,-.755,base-.15,top+.159);
-  for(let i=-4;i<=4;i++){
-    const x=i*1.938;
-    frame(x-.089,x+.089,base-.159,top+.124,-1.746,-1.446,slate,silver);
-  }
-  for(const y of [base+.14,base+3.98,top-.14])
-    frame(-8.11,8.11,y-.064,y+.064,-1.788,-1.481,slate,silver);
-  // The screen faces southeast. Its local width axis is the wall tangent.
-  const angle=Math.atan2(w.dz,-w.dx);
-  function skew(half,d,D,y,h,color){
-    const [x,,z]=w.p(mid,0,(d+D)/2),dz=(D-d)/2;
+  const path=[vertex(-dx,drop),vertex(-half,0),vertex(half,0),vertex(dx,drop)];
+  function skew(strip,half,d,D,y,h,color){
+    const [x,,z]=strip.p(strip.length/2,0,(d+D)/2),dz=(D-d)/2;
     k.proxy([x-half,x+half,z-dz,z+dz],y,h,color);
-    k.screenAngle(angle);
+    k.screenAngle(Math.atan2(strip.dz,-strip.dx));
   }
-  skew(17.4,-15.8,-.16,-7,podium,0x8faaa6);
-  skew(8.163,-1.83,-.59,podium,top+.159,ink);
+  skew(w,dx+.52,-15.8,-.16,-7,podium,0x8faaa6);
+  let start=0;
+  for(let i=0;i<3;i++){
+    const panel=k.strip(path[i],path[i+1]),L=panel.length;
+    const {surface,extrusion,p}=panel;
+    // A continuous folded casing needs mitred caps. End faces
+    // or overlapping horizontal surfaces would flash at the folds.
+    const left=d=>i===0?0:-d*Math.tan(bend/2);
+    const right=d=>i===2?L:L+d*Math.tan(bend/2);
+    function frame(a,b,y,Y,d,D,c,t=c){
+      if(a!==0 || b!==L){
+        extrusion(a,b,y,Y,d,D,c,t,ink);
+        surface(b,a,y,Y,d,c);
+        return;
+      }
+      surface(left(D),right(D),y,Y,D,c);
+      surface(right(d),left(d),y,Y,d,c);
+      const cap=h=>[p(left(d),h,d),p(right(d),h,d),p(right(D),h,D),p(left(D),h,D)];
+      k.face(cap(Y),t);
+      k.face(cap(y).reverse(),ink);
+      if(i===0)panel.end(0,y,Y,d,D,c);
+      if(i===2)panel.end(L,y,Y,D,d,c);
+    }
+    function volume(d,D,y,h){
+      const pts=[[left(d),d],[right(d),d],[right(D),D],[left(D),D]].map(([s,r])=>{
+        const [x,,z]=p(s,0,r);
+        return [x,z];
+      });
+      k.volume(pts,y,h);
+    }
+    frame(0,L,podium-.042,base-.134,-1.183,.244,shade,cap);
+    volume(-1.183,.244,podium,base-.134);
+    frame(0,L,base-.15,top+.159,-.73,-.024,ink,slate);
+    surface(0,L,base,top,0,k.uv('display',start/43.9,(start+L)/43.9));
+    volume(-1.032,.005,base-.15,top+.159);
+    // Keep a single continuous image at both folds. A top rail and
+    // vertical stiffeners are visible from the offices and the roof.
+    const bays=i===1?8:6;
+    for(let j=0;j<=bays;j++){
+      const x=.56+j*(L-1.12)/bays;
+      frame(x-.089,x+.089,base-.159,top+.124,-.986,-.686,slate,silver);
+    }
+    for(const y of [base+.14,base+5.45,top-.14])
+      frame(.47,L-.47,y-.064,y+.064,-1.028,-.721,slate,silver);
+    for(const y of [base-.017,top+.017])
+      frame(0,L,y-.044,y+.044,-.034,.033,ink,silver);
+    skew(panel,L/2,-1.07,.055,podium,top+.159,ink);
+    start+=L;
+  }
+
+  // Estimate a non-slip service path behind the display and a pair
+  // of drain covers on the exposed membrane. All are flush finishes.
+  // Keep the glass atrium, parapet and outside silhouette clear.
+  const pads=(A,B,n)=>{
+    const row=k.strip(A,B),step=row.length/n;
+    for(let j=0;j<n;j++){
+      row.cap(j*step+.024,(j+1)*step-.024,podium+.023,-.66,.66,
+        [0xadb5ac,0xa4aea8,0xb3bab0,0xa3ada5][j%4]);
+    }
+  };
+  pads([-18.5,11.5],[-18.5,38.98],19);
+  pads([-17.82,27.8],[8.91,27.8],19);
+  pads([-17.82,38.3],[-4.5,38.3],10);
+  pads([8.18,27.12],[8.18,14.4],9);
+  k.detail(()=>{
+    for(const [x,z] of [[-26.8,16],[-15.5,43.4]]){
+      const grating=k.strip([x-.57,z],[x+.57,z]);
+      grating.cap(0,1.14,podium+.019,-.35,.35,slate);
+      for(let j=0;j<9;j++)grating.cap(.057+.123*j,.104+.123*j,podium+.033,-.34,.34,silver);
+    }
+  });
 }
 
 function rooftop(k,h){

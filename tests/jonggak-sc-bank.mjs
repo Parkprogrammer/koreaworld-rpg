@@ -42,11 +42,13 @@ const proxy=decodeHLOD(raw('hlod')).filter(b=>Math.hypot(b.cx-376.0375,b.cz+481.
 assert.deepEqual(proxy.map(b=>b.h),[6.5]);
 const boxes=json('data/landmarks-meta').farShapes[id];
 assert.ok(!boxes.some(([,,y,,,h])=>Math.abs(y+h-77.8)<.01));
-const screen=boxes.find(([,,y,,,h])=>Math.abs(y+h-31.219)<.01);
-assert.ok(screen && Math.abs(screen[4]-16.326)<.01);
-// The whole width of the tilted billboard has a base in the far model.
-for(const t of [-8,0,8]){
-  const x=screen[1]+t*Math.cos(screen[7]),z=screen[3]-t*Math.sin(screen[7]);
+const screens=boxes.filter(([,,y,,,h])=>Math.abs(y+h-34.119)<.01);
+assert.equal(screens.length,3);
+assert.deepEqual(screens.map(t=>t[4]),[13.45,17,13.45]);
+// The centre and both returns must stand on the fifth-floor roof.
+for(const screen of screens)for(const t of [-.499,0,.499]){
+  const x=screen[1]+t*screen[4]*Math.cos(screen[7]);
+  const z=screen[3]-t*screen[4]*Math.sin(screen[7]);
   assert.ok(boxes.some(([,X,y,Z,w,h,d,a])=>{
     const u=x-X,v=z-Z,c=Math.cos(a),s=Math.sin(a);
     return y<=0 && Math.abs(y+h-screen[2])<.01 &&
@@ -174,8 +176,16 @@ await checkFittedTowers(new Map([[id,site]]),'0_-1',ctx=>{
   }
   const lip=at(.353,-2.65,low+.018);
   close(ray(lip,inward.clone().multiplyScalar(-1)).distanceTo(lip),.23,.009);
-  for(const a of [-7.98,0,7.98]){
-    for(const y of [23.08,27,31.04])close(depth(a,point(0,0,y).y),1.99,.009);
+  for(const a of [-8.47,-7.98,0,7.98,8.47]){
+    for(const y of [23.12,27,31.04,33.9])close(depth(a,point(0,0,y).y),1.99,.009);
+  }
+  // The side panels turn towards the other two approaches. Sample
+  // both folds and the two outside ends at all three heights.
+  const bend=42*Math.PI/180;
+  for(const sign of [-1,1])for(const span of [.12,4,9,13.3]){
+    const a=sign*(8.5+span*Math.cos(bend));
+    const want=1.99+span*Math.sin(bend);
+    for(const y of [23.12,28.51,33.9])close(depth(a,point(0,0,y).y),want,.022);
   }
   // Granite reveals, recessed glazing and all sixteen sill bands.
   const front=(x,y)=>{
