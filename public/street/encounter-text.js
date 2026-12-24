@@ -27,5 +27,7 @@ export const T = {
   aTalk: '인사하기', aGive: '이거 드세요. 그때 정말 고마웠어요.', aR: '{n} 씨가 알아보고 따뜻한 음료를 줬어요',
   // 이어지는 이야기의 그 사람 (말은 data/god/stories.json)
   sHere: '{n} 씨가 이 근처에 와 있어요', sTalk: '{n} 씨에게 말 걸기', sWalk: '{n} 씨와 같이 걸어요', sWalkD: '같이 걸을 곳', sMeetD: '만나기로 한 곳', sStay: '옆에서 {s}초만 같이 쉬어요', sBox: '상자 들기', sPut: '상자 내려놓기', sBoxH: '상자 {m}개를 집 앞으로 옮겨 주세요', sDoor: '상자를 둘 곳', sEnd: '{n} 씨가 직접 소식을 들려줬어요',
+  sRun: '{n} 씨와 멈추지 말고 뛰어요', sRunD: '여기까지 뛰기', sGo: '조금만 더 가요!',
+  sFind: '바람에 날아간 편지를 근처에서 찾아 주세요', sPick: '편지 줍기', sWarm: '그쪽으로 날아간 것 같아요!', sCold: '그쪽은 아까 봤는데 없었어요.',
   pay: '+{x} XP', payW: '+{x} XP, {w}원',
 };

@@ -301,6 +301,20 @@ const SCENES = {
       if (!await until(() => B ? away(B) < 3.5 && away(A) < 6 : h ? away(h) < 6 : w > 40, 400)) return true;
       if (B) { S.each = null; stop(A); go(A, B.x, B.z, 1.3); await until(() => hypot(A.x - B.x, A.z - B.z) < 1.2, 8); stop(A); A.face = B; act(B, 'wave_small'); }
     }
+    if (e.w === 'run') { // 쉬지 않고 함께 뛴다. 멈추면 응원하고, 끝까지 오면 된다
+      const h = spot(75, 115) || spot(40, 75) || spot(18, 40); if (h) dest(h.x, h.z, T.sRunD); say(fill(T.sRun, me)); let o = { ...P() }, still = 0;
+      S.each = dt => { follow(A, 1.8, 3.4); still = away(o) > .02 ? 0 : still + dt; o = { ...P() }; if (still > 3 && !(A.sayT > 0)) speak(A, L(T.sGo), 3); };
+      if (!await until(() => !h || away(h) < 6 && away(A) < 14, 300)) return true;
+    }
+    if (e.w === 'find') { // 날아간 편지: 가까워지는지 멀어지는지 말해 준다
+      const p = spot(14, 32, 0, A) || spot(6, 16, 0, A) || A, it = { x: p.x, y: p.y, z: p.z, height: .1 }, m = box(it, .21, .006, .15, '#efe6d2'); S.items.push(it); say(L(T.sFind));
+      let d0 = away(it), t = 0; S.each = dt => {
+        follow(A, 4.5, 1.4); const d = away(it); if (d < 7 && !it.el) speak(it, '✉️', 200); else if (d > 9 && it.el) { it.el.remove(); it.el = null; }
+        if ((t += dt) > 4) { if (Math.abs(d - d0) > 2.5) speak(A, L(d < d0 ? T.sWarm : T.sCold), 3); d0 = d; t = 0; }
+      };
+      if (!await press(it, '✉️', T.sPick, 240, 2)) return true;
+      it.el?.remove(); it.el = null; S.items = []; drop(m); S.things = []; cue('note', .3); S.each = () => follow(A, 1.8, 2.2); await until(() => away(A) < 2.6, 12);
+    }
     for (const [i, m] of pile.entries()) {
       const C = { x: m.position.x, y: m.position.y - .18, z: m.position.z, height: .4 }; if (!i) { S.door = spot(9, 18, 0, A) || spot(5, 12, 0, A) || A; say(fill(T.sBoxH, { m: pile.length })); }
       if (!await press(C, '📦', T.sBox, 200, 2.2)) return true; cue('note', .2); dest(S.door.x, S.door.z, T.sDoor);
