@@ -177,7 +177,7 @@ if (packs) {
     const p = h.kinds.hair.position; for (let i = 0; i < p.length; i += 3) { const z = back.get(cell(p[i], p[i + 1])); if (z === undefined || p[i + 2] > neck[2]) continue; all++; if (p[i + 2] > z + .012) in_++; }
     assert(all > 30 && in_ < all * .04, `${hair} over a ${top}: ${in_} of ${all} points of hair inside the hood`); }
   // the short cuts of older men have real hair down to the ears and the nape: with a painted side the top looked like a cap
-  for (const hair of ['crop', 'thin-top', 'thin']) for (const level of [0, 1, 2]) {
+  for (const hair of ['crop', 'thin-top', 'thin', 'side-part']) for (const level of [0, 1, 2]) {
     const { position: p, index: t } = (await P.build({ ...look, hair: { ...look.hair, style: hair } }, level)).kinds.hair; let top = -9, area = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
     for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(q => p[t[i + k] * 3 + q])); if ((a[1] + b[1] + c[1]) / 3 > top - .10) continue; const u = b.map((v, q) => v - a[q]), w = c.map((v, q) => v - a[q]); area += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; }
     assert(area > .013, `${hair}, level ${level}: ${(area * 1e4).toFixed()} square cm of hair below the crown`); }

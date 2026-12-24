@@ -37,25 +37,62 @@ for (const s of ['lmP[li].x', 'lmP[li].y', 'emissive * lmE[li]', 'if (lmP[li].z 
 assert.deepEqual(Array.from(sh.uniforms.lmP.value.slice(0, 12)).map(v => +v.toFixed(3)), [.3, .15, 0, 0, .6, .3, 1, 0, .9, .45, 0, 0]);
 assert.equal(mats.size, 2);
 
-// Keep optional indices on their own mesh, even while it is fully drawn.
-// The next city update must still be able to shorten just this part.
-const group = new THREE.Group();
-const surfaces = new Set();
-const part = () => {
-  const item = new THREE.Mesh(box(), new THREE.MeshStandardMaterial());
+// A part with fine triangles for near by merges too. The far set of every part comes first, so one shorter draw still shows it whole.
+const group = new THREE.Group(), surfaces = new Set();
+const part = (emissive = 0) => {
+  const item = new THREE.Mesh(box(), new THREE.MeshStandardMaterial({ emissive }));
   surfaces.add(item.material);
   group.add(item);
   return item;
 };
-const trim = part();
-trim.userData.standardCount = 24;
-part();
-part();
-assert.equal(mergeLandmarkGlb(group, surfaces), 1);
-assert.equal(trim.parent, group);
-assert.equal(group.children.length, 2);
-assert.ok(surfaces.has(trim.material));
-trim.geometry.setDrawRange(0, trim.userData.standardCount);
-assert.equal(trim.geometry.drawRange.count, 24);
-assert.equal(group.children.find(o => o !== trim).geometry.drawRange.count, Infinity);
+const trim = part(), other = part();
+Object.assign(trim.userData, { standardCount: 24, detailWithin: 170 });
+// A lit part casts no shadow: it joins the wall that does. A picture part takes the plain ones in, and they skip its picture.
+trim.castShadow = trim.receiveShadow = other.castShadow = other.receiveShadow = true;
+const lamp = part(0xffffff); lamp.material._em = 2; lamp.position.x = 5;
+const picture = part(0xffffff), sheet = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+Object.assign(picture.material, { map: sheet, emissiveMap: sheet.clone(), _em: 1 }); picture.material.emissiveMap.channel = 1;
+picture.castShadow = picture.receiveShadow = true;
+picture.geometry.setAttribute('uv1', picture.geometry.attributes.uv.clone());
+trim.material.vertexColors = true;
+trim.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24 * 3).fill(51), 3, true));
+assert.equal(mergeLandmarkGlb(group, surfaces), 3);
+const [all] = group.children, G = all.geometry, A = G.attributes, row = (a, i) => Array.from({ length: 3 }, (_, k) => a.getComponent(i, k));
+assert.equal(group.children.length, 1);
+assert.ok(all.castShadow && all.receiveShadow && all.material.map && all.material._em === 2);
+assert.deepEqual([all.userData.standardCount, all.userData.detailWithin, G.index.count], [24 + 36 * 3, 170, 36 * 4]);
+for (let i = 0; i < G.index.count; i++) assert.equal(A.lmI.getX(G.index.getX(i)), i < 24 ? 0 : i < 132 ? Math.floor((i - 24) / 36) + 1 : 0, 'corner ' + i);
+assert.deepEqual(row(A.color, 0).map(v => +v.toFixed(3)), [.2, .2, .2], 'vertex colour kept');
+assert.deepEqual(row(A.color, 30), [1, 1, 1], 'white where a part has none');
+assert.ok(A.color.array instanceof Uint8Array && A.color.itemSize === 4, 'bytes stay bytes');
+assert.ok(A.uv1);
+// Short positions on one grid lead back to the places of the parts.
+assert.ok(A.position.array instanceof Int16Array);
+all.updateMatrix();
+for (const [i, x] of [[0, trim.position.x], [48, lamp.position.x]]) {
+  const mid = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let k = 0; k < 24; k++) mid.add(q.fromBufferAttribute(A.position, i + k).applyMatrix4(all.matrix));
+  assert.ok(Math.abs(mid.x / 24 - x) < .001, 'part at its place');
+}
+const lit = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+all.material.onBeforeCompile(lit);
+assert.deepEqual([0, 1, 2, 3].map(k => lit.uniforms.lmP.value[k * 4 + 3]), [1, 1, 1, 0], 'plain parts skip the picture');
+assert.deepEqual([0, 1, 2, 3].map(k => lit.uniforms.lmE.value[k * 3]), [0, 0, 1, .5], 'walls stay dark, lights keep their strength');
+for (const s of ['mix(sampledDiffuseColor, vec4(1.), lmP[li].w)', 'mix(emissiveColor.rgb, vec3(1.), lmP[li].w)']) assert.ok(lit.fragmentShader.includes(s), s);
+
+// Two pictures, or two distances for the fine triangles, stay apart.
+{
+  const g = new THREE.Group(), mats = new Set();
+  for (const near of [170, 420]) { const o = part(); o.userData = { standardCount: 24, detailWithin: near }; g.add(o); }
+  for (let i = 0; i < 2; i++) { const o = part(); o.material.map = new THREE.DataTexture(new Uint8Array(4), 1, 1); g.add(o); }
+  assert.equal(mergeLandmarkGlb(g, mats), 2);
+  assert.equal(g.children.length, 2);
+}
+// Parts that other modules find by the name of their material keep it.
+{
+  const g = new THREE.Group();
+  for (const name of ['Plaza_Pave', 'Plaza_Water', 'SquareStone', 'Fountain_Water_Pool', 'Gold_Trim_Ironwork', 'frame', 'windows']) { const o = part(); o.material.name = name; g.add(o); }
+  assert.equal(mergeLandmarkGlb(g, new Set()), 1);
+  assert.deepEqual(g.children.map(o => o.material.name).slice(0, 5), ['Plaza_Pave', 'Plaza_Water', 'SquareStone', 'Fountain_Water_Pool', 'Gold_Trim_Ironwork']);
+}
 console.log('landmark merge ok');
