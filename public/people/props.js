@@ -193,14 +193,20 @@ const WORN = {
   'glasses-brow': (B, s, c, L) => spectacles(B, s, c, { shape: 'brow', wide: .050, high: .039, thick: .0010, top: .0018, lens: L, tint: [.85, .92, .95] }),
   sunglasses: (B, s, c, L) => spectacles(B, s, c, { shape: 'soft', wide: .0535, high: .042, thick: .0022, lens: L, tint: [.012, .013, .016] }),
   mask(B, s, c) { // pulled tight from the bridge of the nose to below the chin, so it spans the hollows beside nose and mouth
-    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .30 * max(0, .4 - v);
+    const skin = s.layers.skin[0].p, y1 = s.spot('nose')[1] + .17 * s.h, y0 = s.spot('chin')[1] - .035 * s.h, N = 25, M = 13, zc = s.H[2] - .012, tall = y1 - y0, b = new Map(), row = y => Math.round((y - y0) / tall * 18), col = a => Math.round(a * 12), wide = v => 1.0 - .34 * max(0, v - .55) - .85 * max(0, .45 - v);
     for (let i = 0; i < skin.length; i += 3) { const y = skin[i + 1]; if (y < y0 - .5 * tall || y > y1 + .01 || skin[i + 2] < zc) continue; const a = Math.atan2(skin[i], skin[i + 2] - zc); if (abs(a) > 1.35) continue; const k = `${row(y)},${col(a)}`, r = hypot(skin[i], skin[i + 2] - zc); if (!(b.get(k) > r)) b.set(k, r); }
     const Y = (i, j) => mix(y0, y1, j / (M - 1)) + tall * (i / (N - 1) * 2 - 1) ** 2 * (.20 - .46 * j / (M - 1)), A = (i, j) => (i / (N - 1) - .5) * 2 * wide(j / (M - 1)), R = [];
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { let r = 0; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) r = max(r, (b.get(`${row(Y(i, j)) + y},${col(A(i, j)) + x}`) || 0) - (x || y ? .0015 : 0)); R.push(r || .06 * s.k); }
     const low = R.slice(); for (let t = 0; t < 40; t++) for (let j = 0; j < M; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i, u = R[k - N] ?? R[k], d = R[k + N] ?? R[k]; R[k] = max(low[k], (R[k - 1] + R[k + 1] + u * .8 + d * .8) / 3.6); }
+    // its rim lies on the skin: there the cloth goes in to where the cheek and the underside of the chin really are
+    const skinAt = (a, y) => { let r = 0; for (let g = 1; g < 4 && !r; g++) for (let i = 0; i < skin.length; i += 3) { if (abs(skin[i + 1] - y) > .004 * g * s.k || skin[i + 2] < zc) continue; if (abs(Math.atan2(skin[i], skin[i + 2] - zc) - a) < .05 * g) r = max(r, hypot(skin[i], skin[i + 2] - zc)); } return r; };
+    let into = R.map((R0, q) => { const i = q % N, j = floor(q / N), e = min(i, N - 1 - i), k = max(e > 2 ? 0 : 1 - e / 3, j ? 0 : .7), r = k && skinAt(A(i, j), Y(i, j)); return r ? min(.010 * s.k, max(0, R0 - r)) * k : 0; });
+    for (let t = 0; t < 4; t++) into = into.map((x, q) => { const e = min(q % N, N - 1 - q % N); return e > 2 ? x : (x * 2 + (into[q - N] ?? x) + (into[q + N] ?? x)) / 4; });
+    for (let q = 0; q < R.length; q++) R[q] -= into[q];
     const at = (i, j, o) => { const a = A(i, j), r = R[j * N + i] + o * (i === 0 || i === N - 1 ? .5 : 1); return [sin(a) * r, Y(i, j), zc + cos(a) * r]; }; B.on('Head').ink(c, [.92, 0, 1]);
     for (const o of [.0055, .0040]) B.sheet(N - 1, M - 1, (u, w, i, j) => ({ p: at(i, j, o + (o > .005 && j > 2 && j < M - 2 && j % 3 === 0 ? .0012 : 0)), u: u * .16, w: w * .1 }), { flip: o < .005 });
-    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), plus(e, [-x * .002, .022 * s.k, .010]), plus(e, [-x * .004, .024 * s.k, -.010]), back, plus(e, [-x * .010, -.024 * s.k, -.010]), at(i, 1, .005)], .0013, 5); }
+    const over = p => { const a = Math.atan2(p[0], p[2] - zc), r = hypot(p[0], p[2] - zc), to = max(r, skinAt(a, p[1]) + .0035); return [sin(a) * to, p[1], zc + cos(a) * to]; };          // the lower loop goes round the jaw
+    for (const x of [1, -1]) { const e = s.spot(x > 0 ? 'ear.L' : 'ear.R'), i = x > 0 ? N - 1 : 0, back = plus(e, [-x * .012, .006, -.022 * s.k]); B.ink('#f1f1ee', WOVEN).tube([at(i, M - 2, .005), plus(e, [-x * .002, .022 * s.k, .010]), plus(e, [-x * .004, .024 * s.k, -.010]), back, plus(e, [-x * .010, -.024 * s.k, -.010]), ...[.3, .55, .8].map(t => over(lerp(plus(e, [-x * .010, -.024 * s.k, -.010]), at(i, 2, .005), t))), at(i, 2, .005)], .0013, 5); }
   },
   'ear-studs': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x); B.on('Head').ink(c, METAL).ball(plus(e, [x === 'L' ? .002 : -.002, 0, .001]), .0032, 8); } },
   'ear-hoops': (B, s, c) => { for (const x of 'LR') { const e = lobe(s, x), r = .013 * s.k; B.on('Head').ink(c, METAL).tube(Array.from({ length: 20 }, (_, i) => plus(e, [(x === 'L' ? 1 : -1) * .0015, -r + cos(TAU * i / 20) * r, sin(TAU * i / 20) * r])), .0011, 6, { closed: true }); } },
@@ -300,6 +306,17 @@ function lettered(B, s, c, text, { up, high, wide, off = .009, bold = .0042 }) {
 const wrap = (s, y, d, side = 1) => { const m = s.belts ||= new Map(), key = Math.round(y * 200); if (!m.has(key)) m.set(key, s.hull([0, y, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts); const P = m.get(key), N = P.length; let a = 0; for (let i = 0; i < N; i++) if (P[i][2] * side - abs(P[i][0]) * .5 > P[a][2] * side - abs(P[a][0]) * .5) a = i; const turnLeft = P[(a + 1) % N][0] > P[(a - 1 + N) % N][0] ? 1 : -1, step = hypot(...sub(P[1], P[0])), get = i => P[(i % N + N) % N], x = a + turnLeft * (d - P[a][0]) / step, i = floor(x), p = lerp(get(i), get(i + 1), x - i), t = sub(get(i + 2), get(i - 1)); let n = unit([t[2], 0, -t[0]]); if (dot(n, sub(p, [0, y, s.J.Hips.p[2]])) < 0) n = n.map(v => -v); return { p: [p[0], y, p[2]], n }; };
 const neckLoop = (B, s, x, y) => { const z = [1, -1].map(k => [k * x, y, envelope(s, k * x, y) + .010]), nape = s.spot('nape'); B.tube([z[0], [x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], [.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [0, s.J.Neck.p[1] + .040 * s.k, nape[2] - .012], [-.060 * s.k, s.J.Neck.p[1] + .034 * s.k, s.J.Neck.p[2] - .012], [-x * .98, s.J.Neck.p[1] - .01, s.J.Neck.p[2] + .045 * s.k], z[1]], .006, 6, { flat: .4 }); };
 const keepArc = (B, ring, w, ok) => { const N = ring.pts.length, on = ring.pts.map(ok); if (!on.includes(false)) return band(B, ring, w); let a = 0, n = 0; for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > n) { a = i; n = m; } } if (n < 2) return; band(B, ring, w, .003, { from: a / N, to: (a + n - 1) / N }); };
+// The strap of a pack in one piece: over the shoulder and down the chest, then in a bend under the arm and back to the foot of the pack.
+function carrier(B, s, ring, w, x, low, ends) {
+  const { pts, n, c } = ring, N = pts.length, bend = low + .10 * s.k, on = pts.map(p => ends(p) && !(p[2] > c[2] && p[1] < bend)); let a = -1, many = 0;
+  for (let i = 0; i < N; i++) if (on[i] && !on[(i - 1 + N) % N]) { let m = 0; while (on[(i + m) % N]) m++; if (m > many) { a = i; many = m; } } if (many < 3) return;
+  let path = Array.from({ length: many }, (_, i) => pts[(a + i) % N]); if (path[0][2] > path.at(-1)[2]) path.reverse();          // from the pack to the chest
+  const last = path.at(-1), belt = s.hull([0, low, s.J.Hips.p[2]], [0, 1, 0], [0, 0, 1], { wide: .022 }).pts, round = belt.reduce((t, p, i) => t + hypot(...sub(p, belt[(i + 1) % belt.length])), 0), from = abs(last[0]), to = round * .39, M = 16;
+  for (let i = 1; i <= M; i++) { const t = i / M, u = 1 - t; path.push(wrap(s, u * u * last[1] + 2 * u * t * (low + .012) + t * t * low, x * (u * u * from + 2 * u * t * (from + .01) + t * t * to)).p); }
+  const straight = path.length - M; for (let r = 0; r < 3; r++) path = path.map((p, i) => (i < straight - 3 || !path[i + 1] ? p : lerp(p, lerp(path[i - 1], path[i + 1], .5), .5)));
+  const mid = y => [0, y, c[2]]; let side = n; const frame = path.map((p, i) => { const t = unit(sub(path[i + 1] || p, path[i - 1] || p)); let r = i < straight ? cross(t, n) : cross(t, side); if (dot(r, sub(p, i < straight ? c : mid(p[1]))) < 0) r = r.map(v => -v); r = unit(r); let q = unit(cross(r, t)); if (dot(q, side) < 0) q = q.map(v => -v); side = q; return { r, q }; });
+  const K = path.length - 1; for (const [f, flip] of [[1, 0], [-1, 1]]) B.sheet(K, 2, (u, v, i, j) => { const { r, q } = frame[i], half = (j - 1) * w / 2 * mix(1, .45, smooth(straight - 1, straight + 5, i)); return { p: plus(plus(path[i], r, .0055 + (f > 0 ? .003 : 0)), q, half), u: i * .024, w: half }; }, { flip: x < 0 === !flip });
+}
 function straps(B, s, c, low, w, back, narrow = false) {
   for (const x of [1, -1]) {
     // Keep a narrow strap on the shoulder instead of picking up the
@@ -308,6 +325,7 @@ function straps(B, s, c, low, w, back, narrow = false) {
     const ring = s.hull([x * side, s.J.Chest.p[1] + .08 * s.k, s.J.Chest.p[2]], [1, 0, x * .10], [0, 1, 0],
       { wide: narrow ? .021 * s.k : .032, keep: p => p[1] > low });
     const ends = p => p[1] > low + (narrow ? .004 : .012) && (p[2] > back + .05 || p[1] > low + .20);
+    if (!narrow) { carrier(B.ink(c, WOVEN), s, ring, w, x, low, ends); continue; }
     keepArc(B.ink(c, WOVEN), ring, w, ends);
     const f = ring.pts.reduce((m, p) => (p[1] > low && p[1] < low + .05 && p[2] > m[2] ? p : m), [0, 0, -9]);
     if (f[2] <= -9) continue;

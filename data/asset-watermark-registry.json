@@ -37551,8 +37551,8 @@
     {
       "path": "models/heroes/magic-castle.glb",
       "watermarkId": "models/heroes/magic-castle.glb",
-      "sha256": "58f8f18b5b2f9a1591b64ef4f9f8a98f5ebe81849418ef2f51eeed8c42b53cda",
-      "bytes": 250092,
+      "sha256": "e0db59a63310a1e37d16b7ea4de7adb8fb7140f9009db852a18149547fc90e2b",
+      "bytes": 220824,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -37628,17 +37628,55 @@
     {
       "path": "models/heroes/magic-island.glb",
       "watermarkId": "models/heroes/magic-island.glb",
-      "sha256": "fdd6fcc5996394011ddd4979ac18d6320344a8a23a727f824cf62ddedafd7658",
-      "bytes": 752980,
+      "sha256": "2f5a647d4967820573ba5cd43400f879b630df70aec135a798821bb49ebc4ff7",
+      "bytes": 1380324,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 998,
-      "matchedBits": 998,
-      "matchRate": 1,
-      "zScore": 31.5911,
-      "tris": 9718
+      "geomBits": 3432,
+      "matchedBits": 3308,
+      "matchRate": 0.963869,
+      "zScore": 54.35,
+      "tris": 29809,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002828790404651295,
+            0.002828790404651295,
+            0.002828790404651295
+          ],
+          "t": [
+            13.846263885498047,
+            40,
+            24.3889102935791
+          ]
+        },
+        {
+          "s": [
+            0.003914557650894955,
+            0.003914557650894955,
+            0.003914557650894955
+          ],
+          "t": [
+            14.715221405029297,
+            36.60000157356262,
+            -5.081695556640625
+          ]
+        },
+        {
+          "s": [
+            0.0038369396737210717,
+            0.0038369396737210717,
+            0.0038369396737210717
+          ],
+          "t": [
+            17.479999542236328,
+            4.849999815225601,
+            -7.625003814697266
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/mallidong-plaza.glb",
