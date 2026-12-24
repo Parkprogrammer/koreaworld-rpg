@@ -126,7 +126,7 @@ export function createPlazaSeason({ THREE }, scene) {
   const done = new WeakMap(), fields = new WeakMap();
   // 정점색 잔디: 처음 한 번 잔디 정점과 여름 색을 적어 두고, 마른 정도가 바뀔 때만 다시 쓴다
   const dryField = (m, F, dry) => {
-    const a = m.geometry?.attributes, K = a?.color; if (!m.isMesh || !K || !a.uv || !a.normal) return;
+    const a = m.geometry?.attributes, K = a?.color; if (!m.isMesh || !K || !a.normal || F !== MOUND && !a.uv) return; // the tomb models carry no uv
     let s = fields.get(m.geometry);
     if (!s) {
       const pick = F.pick(a, m), at = [], was = [];

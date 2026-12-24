@@ -35,6 +35,15 @@ import { make as makeOldTown } from './old-town.js';
 // [BLDG-D 91] 제주 현무암 돌담 골목(public/props/jeju-walls.js): 구역 원 가운데 JW_ON m 안에서 만들고 JW_OFF m 밖이면 해제
 import { make as makeJejuWalls, NEAR_ON as JW_ON, NEAR_OFF as JW_OFF } from './jeju-walls.js';
 import { SHOPS } from './heritage-data.js';
+// Hwangnidan-gil, the main street of cafes and shops (Poseok-ro, centre line from OpenStreetMap): the map names only a part of them, so a front is
+// also tried every STEP m along both sides. placeSteps keeps it only where a house really faces the street. Which kind it is stays a guess.
+const POSEOK = [196938.6, 191607.9, 196931.1, 191707.9, 196926.6, 191758.5, 196919.4, 191840, 196914.2, 191924.5, 196903.4, 192052.8], STEP = 6.5;
+export function streetShops(L = POSEOK) {
+  const out = [];
+  for (let i = 0, k = 0; i + 3 < L.length; i += 2) { const dx = L[i + 2] - L[i], dz = L[i + 3] - L[i + 1], l = Math.hypot(dx, dz), m = Math.floor(l / STEP); for (let j = 0; j < m; j++) for (const s of [-1, 1]) { const t = (j + .5) / m; k++; out.push(L[i] + dx * t - dz / l * s * 6.5, L[i + 1] + dz * t + dx / l * s * 6.5, k * 7 % 5 < 2 ? 1 : k * 7 % 5 < 4 ? 0 : 2); } }
+  return out;
+}
+const ALL_SHOPS = [...SHOPS, ...streetShops()];
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, ceil: Mceil, round: Mround, PI } = Math;
@@ -342,7 +351,7 @@ export function make(L) {
         const hero = lastHero = area.data;
         // 히어로 구역과 같은 id 일반 구역은 뺌(경주 황남,교촌)
         const Qp = hero ? Q.filter(q => !hero.Q.some(h => h.id === q.id)) : Q;
-        const a = yield* placeSteps({ ...ctx, Q: Qp }), b = hero ? yield* placeSteps({ ...ctx, Q, hero, shops: SHOPS }) : [];
+        const a = yield* placeSteps({ ...ctx, Q: Qp }), b = hero ? yield* placeSteps({ ...ctx, Q, hero, shops: ALL_SHOPS }) : [];
         return a.length ? a.concat(b) : b;
       },
       // 등롱 머리(lh)는 상자 메시에선 0 크기(자리만 차지), 밤 층이 그림
