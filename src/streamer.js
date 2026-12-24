@@ -2453,13 +2453,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const cancelSign = k => { const j = signQ.get(k); if (!j) return; if (j.pm) { j.pm.geometry?.dispose?.(); if (j.pm.userData.ownMat) { j.pm.material?.map?.dispose?.(); j.pm.material?.dispose?.(); } } j.task?.dispose?.(); signQ.delete(k); };
   // A different sign width can move several tenants to other walls. Keep
   // their rows pending while the widths load, without holding up the street.
-  let signWidthsReady = false;
+  let signWidthsReady = false, models = [];
   fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) })
-    .then(r => r.ok && r.json()).then(j => j && (setSignBrands(j.brands, j.look), Promise.race([loadSignFaces(j.look.faces?.files, assetUrl), new Promise(r => setTimeout(r, 6000))])))
+    .then(r => r.ok && r.json()).then(j => j && (models = j.look.models, setSignBrands(j.brands, j.look), Promise.race([loadSignFaces(j.look.faces?.files, assetUrl), new Promise(r => setTimeout(r, 6000))])))
     .catch(() => {}).finally(() => { signWidthsReady = true; });
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
-    return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
+    const [tx, tz] = k.split(',').map(v => v * 500), near = lmEx.filter(l => l && l.x > tx - 200 && l.x < tx + 700 && l.z > tz - 200 && l.z < tz + 700);
+    for (let i = 0; i < models?.length; i += 3) if (Math.abs(models[i] - tx - 250) < 400 && Math.abs(models[i + 1] - tz - 250) < 400) near.push({ x: models[i], z: models[i + 1], r: models[i + 2] });
+    return { plain: q => !near.some(l => inHeroLandmarkExclusion(l, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2)), shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
       signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors, open) {
       shop.userData.open = open; // bays that never close, see putRoom in signs.js
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);

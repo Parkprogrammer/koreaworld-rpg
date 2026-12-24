@@ -138,6 +138,8 @@ const LIST = {
   // how hard it pulls the person that way in m/s2; the body leans into it.
   balance: [(o, t) => {
     const a = o.arg || {}, k = clamp(a.k ?? 1, 0, 1), S = o.scale, f = clamp((a.ahead || 0) / 9.8, -.45, .45), l = clamp((a.left || 0) / 9.8, -.45, .45), sway = (.018 * sin(t * 2.3) + .012 * sin(t * 5.1 + 1)) * k, ankle = .09 * S;
+    // arg.walk: along the top of a wall. The legs walk by themselves, the arms and the back keep the balance
+    if (a.walk) { o.spine(.05 * k, 0, -sway * 5); o.head(.22 * k); both((s, q) => o.hand(s, { off: [.46 + .05 * sin(t * 1.9 + q), -.24 + .10 * sin(t * 1.5 + q * 1.3), .10], palm: [0, -1, .1], fingers: [.85, -.1, .45], pole: [.5, -.8, -.5], hand: 'palm', k: .95 * k })); return; }
     o.hips((.10 * l + sway) * S, -(.09 * k + .12 * hypot(f, l)) * S, (.10 * f - .03 * k) * S); o.spine(.16 * k + .55 * f, 0, -(.45 * l + sway * 1.5)); o.head(-.12 * k - .35 * f, 0, .3 * l);
     both((s, q) => { o.foot(s, [q * (.09 + .11 * k) * S, ankle, (q > 0 ? .13 : -.13) * k * S], null, k, [q * .45, .1, 1]); o.hand(s, { off: [.40 + .10 * sin(t * 2.3 + q), -.34 + .25 * hypot(f, l) + .05 * sin(t * 3.1 + q * 2), .16 - .25 * f], palm: [0, -1, .1], fingers: [.75, -.1, .55], pole: [.5, -.8, -.5], hand: 'palm', k: .85 * k }); });
   }, .25],
