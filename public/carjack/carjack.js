@@ -383,7 +383,7 @@ export function createCarjack(g) {
   }
   function prepareDriver(j) {
     // Snapshot identity before the traffic slot is reused. No extra model on boot.
-    const uuid = driverId(j.ag), hot = pre && pre.ag === j.ag && pre.id === uuid && !pre.n.closed ? pre.n : null;
+    const uuid = j.u = driverId(j.ag), hot = pre && pre.ag === j.ag && pre.id === uuid && !pre.n.closed ? pre.n : null;
     if (pre && !hot) releaseCitizen(pre.n);
     pre = null;
     const o = hot?.o || new THREE.Group();
@@ -759,7 +759,7 @@ export function createCarjack(g) {
     hideDoor(); limbs(person, 0, 0, 0, 0); person.rotation.set(0, j.yaw, 0); jack = null; st.seat = null;
     g.setMode('drive');
     save.n = (save.n || 0) + 1; store();
-    toast(fmt(T.jacked, { n: save.n })); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'jack' } })); // 플레이 기록(public/god/playlog.js)
+    toast(fmt(T.jacked, { n: save.n })); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'jack', u: j.parked || uniformOf(j.ag) ? null : j.u } })); // 플레이 기록(public/god/playlog.js), 다시 만나 따지는 운전자(public/street/encounters.js)
     // 신고: 순찰차는 바로 ★★, 일반 차는 근처 경찰이 보거나 목격자가 신고하면 ★
     const w = tr()?.wanted;
     if (w) {

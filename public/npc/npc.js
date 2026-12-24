@@ -2088,7 +2088,7 @@ export function createNpcManager(
       a.kdT = 4.5 + min(3, kick.vy * .4); a.kdA = true; a.kdR = 0; a.kdS = -kick.spin;
       a.kdVx = kick.vx; a.kdVz = kick.vz; a.kdVy = kick.vy;
       a.y = (a.y ?? PC.y) + .2; a.wt = 0;
-      crash = { x: a.x, z: a.z, t: simT, a }; deed(a.npc?.uuid, 'x');
+      crash = { x: a.x, z: a.z, t: simT, a }; deed(a.npc?.uuid, 'x'); if (a.npc && !a.isCrowd) dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'hit', u: a.npc.uuid } })); // street/encounters.js
       return 1;
     }
     // 피하기: 앞 3~(3+0.9v)m 안, 차 폭 안쪽이면 한 번만 판정한다. 빠를수록 피하기 어렵다.
