@@ -1,6 +1,6 @@
 # 서울 풍경과 연구 결과 / Seoul views and study results
 
-[Before 4fdfeaa26](https://github.com/yj-yu/koreaworld-rpg/commit/4fdfeaa26145e5bfbeeb10e51f7fd25670970d6f) / [After 15fa2725b](https://github.com/yj-yu/koreaworld-rpg/commit/15fa2725b83c502efcd1992aeadd39d933dbfb0f) / [시나리오 / Scenario](review.mjs)
+[Before a78bdbc39](https://github.com/yj-yu/koreaworld-rpg/commit/a78bdbc3965cf9cfb70651dd190ada45bfa0d18a) / [After eab48b914](https://github.com/yj-yu/koreaworld-rpg/commit/eab48b91450b5ed2ce587f06c10bc440b561a2fe) / [시나리오 / Scenario](review.mjs)
 
 ## 한국어
 
@@ -15,6 +15,10 @@ Explore five Seoul locations in 360 degrees or compare daylight with night from 
 Search the atlas in Korean or English. Pyongyang, Kaesong and Haeju open on the separate northern map. The hourly chart keeps the district, day type and hour when sharing a link or changing languages.
 
 ## 비교 / Comparison
+
+프로젝트 페이지, 광화문 안내와 PC의 게임 시작 장면은 [e8ee07d89](https://github.com/yj-yu/koreaworld-rpg/commit/e8ee07d894410176198febe411da941a38517af0)에서 촬영했습니다. 세로 휴대폰 게임 시작 장면은 위의 After에서 촬영했습니다. 두 버전은 시민의 버스 발판 높이 필드 초기화 한 줄만 다릅니다. 게임 시작 비교에서는 시민을 생성하지 않습니다.
+
+The research page, Gwanghwamun guide and PC street starts use [e8ee07d89](https://github.com/yj-yu/koreaworld-rpg/commit/e8ee07d894410176198febe411da941a38517af0). The portrait street starts use After above. The only difference is initialization of the citizen step height. Street captures have NPC spawning disabled.
 
 Chrome, 1 CSS px per output pixel. PC 1440 x 900, touch 390 x 844 and 844 x 390. Each research page view below includes Before, After and Diff PNGs at these three sizes.
 
