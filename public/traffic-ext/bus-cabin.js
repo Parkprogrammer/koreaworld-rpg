@@ -282,7 +282,7 @@ function createRide(G, toast, traffic, trip) {
   }
   function led() {
     const r = traffic.riding; if (!r) return;
-    const at = bus.motion[2] > 0 && r.e?.stopS >= 0 && abs(r.s - r.e.stopS) < 3, raw = at ? r.e.sn : null, name = at && raw ? (r.seq ? stopName(raw) : raw) : (r.seq ? nextStops(r, 1)[0] : aheadStop(r, traffic))?.name || '';
+    const at = bus.motion[2] > 0 && r.e?.stopS >= 0 && abs(r.s - r.e.stopS) < 3, raw = at ? r.e.sn : null, name = at && raw ? (r.seq && !r.calls ? stopName(raw) : raw) : (r.seq ? nextStops(r, 1)[0] : aheadStop(r, traffic))?.name || '';
     const head = !name ? '' : at ? '이번 정류장' : '다음 정류장', key = [head, name, !!trip.bell].join('|'); if (key === shown) return; shown = key;
     display(head, name || '안전 운행합니다', !!trip.bell);
   }
