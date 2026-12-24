@@ -214,14 +214,19 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   G.enterHome = async () => {
     const h = home(); if (!h) { toast(T.homeNone); return false; }
     if (G.home?.active) return true;
+    G.interact?.exitRoom?.(); // leave the shop (the phone works in there) or the bench first
     try {
-      return await loadRoom('home', '우리 집', async () => {
+      return await loadRoom('home', '우리 집', async live => {
         if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {
           await G.teleport?.(h.x, h.z);
           await new Promise(r => setTimeout(r, 1500));
         }
-        const room = await (homeP ||= import(U('home/home.js') + retryHome).then(m => m.createHome(G)));
-        return room.enter({ loading: true });
+        const p = homeP ||= import(U('home/home.js') + retryHome).then(m => {
+          if (homeP !== p) throw Error('late'); // called off, and another try has begun
+          return m.createHome(G);
+        });
+        const room = await p;
+        return room.enter({ loading: true, live });
       });
     } catch (error) {
       homeP = null;

@@ -128,4 +128,12 @@ function world({ pay = true } = {}) {
   // 열린 앞문으로 직접 걸어 들어가도 탄다
   const [x, z] = doorPoint(b, 0, 1.7); st.pos.set(x, 10.1, z); globalThis.__game.velVec.set(0, 0, -1.4); await w.step(); assert(api.stepping, 'walking into the open door boards');
 }
+{ // 요금 답이 영영 오지 않아도 문에 갇히지 않고, 늦게 온 답은 아무것도 바꾸지 않는다
+  const w = world(), { st, bus: b, api } = w;
+  let ask = null, active = null; globalThis.__game.interact.busEnter = (no, f) => { active = f; return new Promise(r => { ask = r; }); };
+  b.edge = E[1]; b.motion[0] = b.motion[4] = 100; b.servedStop = true; b.doorAt = 0; b._dw = b.motion[2] = 60; await w.run(1);
+  api.press(); await w.run(6, () => ask); assert(ask, 'fare asked'); assert(active()); await w.run(30, () => !api.stepping);
+  assert.equal(api.stepping, null); assert(!st.seat, 'controls are back'); assert(!active(), 'a late fare is not taken');
+  ask(true); await w.run(1); assert.equal(w.rider, null);
+}
 console.log('bus boarding ok');

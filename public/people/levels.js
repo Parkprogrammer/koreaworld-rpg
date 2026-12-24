@@ -27,6 +27,12 @@ export const QUALITY = {
 };
 const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
+/** The far shape in a leaning seat: the turn and the lean ([x, y, z, w], before the turn) as one rotation, in the places batch.js reads it from */
+export function lean(place, o, yaw, [x, y, z, w]) {
+  const c = Math.cos(yaw / 2), s = Math.sin(yaw / 2), k = c * w - s * y < 0 ? -1 : 1;
+  place[o + 8] = k * (c * x + s * z) + 4; place[o + 9] = k * (c * y + s * w); place[o + 7] = k * (c * z - s * x);
+}
+
 export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, pictures, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art, pictures });
   const B = createBatches({ THREE, renderer, live, people: Q.people + Q.flock, sizes: Q.stores, art, lost: () => refill() }), group = B.group, all = new Map(), byAsk = new Map(), helper = worker(); let asked = 0;
@@ -164,8 +170,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         if (own) {
           const m = p.of || p; stance(m, l, dt); m.body.write(jointData, p.row * LIVE_BONES * 12); if (p.of) p.turn(jointData, p.row * LIVE_BONES * 12, origin); sway(p, l, dt); count.live++; place[o + 3] = p.row + 1;
         } else { if (!p.lent && (p.foldClip !== p.clip || p.wasOwn)) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); } walks.at(p.info.rig, p.farClip || p.clip, p.phase, place, o, p.info.knees); place[o + 3] = 0; }
-        place[o + 4] = x; place[o + 5] = y - (p.footing?.drop || 0); place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale * p.size; place[o + 11] = p.info.rig; if (p.tip || p.wasTip) { place[o + 15] = own || !p.tip || Math.abs(p.tip[3]) > .98 ? 1 : 0; p.wasTip = !!p.tip; } // the far shape always stands upright, so it stays away from a leaning seat
-        const small = l === 3 && focal / p.distance < levels.tiny && p.far.soft || p.far; if (p.distance < shadowRange && !p.of) shadow.push(p.distance > SHADE && p.far.soft || small, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND) under.push(B.square, p.seat);
+        place[o + 4] = x; place[o + 5] = y - (p.footing?.drop || 0); place[o + 6] = z; place[o + 8] = Math.cos(p.yaw); place[o + 9] = Math.sin(p.yaw); place[o + 10] = p.info.scale * p.size; place[o + 11] = p.info.rig; if (p.tip && !own) lean(place, o, p.yaw, p.tip); // in a leaning seat
+        const small = l === 3 && focal / p.distance < levels.tiny && p.far.soft || p.far; if (p.distance < shadowRange && !p.of) shadow.push(p.distance > SHADE && p.far.soft || small, p.seat); p.level = p.seen ? l : -1; if (!p.seen) continue; count.shown[l]++; if (p.distance < GROUND && !p.tip) under.push(B.square, p.seat);
         if (l === 3) { farList.push(small, p.seat); count.triangles += (small.solid || small.ni) / 3; count.far++; } else { p.shape.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }
       const farMany = [], shadowMany = [], underMany = []; if (flocks.size) { const c = { clock, dt, eye, focal, tiny: levels.tiny, frustum, origin, shadowRange, ground: GROUND, square: B.square, farMany, shadowMany, underMany, count }; for (const f of flocks) f.draw(c); }
