@@ -67,8 +67,9 @@ export class GameRenderer extends WebGPURenderer {
     ready = mayStart().then(() => this.init()).then(() => {
       watch(this);
       this.builds = paceBuilds(this);
-      // Phones only, as in the normal game. ?texpack=0 keeps the pictures whole.
-      if (isHandheld() && this.shares && new URLSearchParams(location.search).get('texpack') !== '0') this.texPack = packPictures(this, this.shares);
+      // As in the normal game (main.js): ASTC on phones, BC7 and a stricter limit on computers. ?texpack=0 keeps the pictures whole.
+      const handheld = isHandheld();
+      if (this.shares && new URLSearchParams(location.search).get('texpack') !== '0') this.texPack = packPictures(this, this.shares, { handheld, limit: handheld ? undefined : 2e-4 });
       this.picture = createPicture(this);
       if (timed) installMeasure(this);
       if (this.sun) this.picture.setSun(this.sun);
