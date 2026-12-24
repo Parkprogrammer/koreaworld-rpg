@@ -45,7 +45,7 @@
       const note = (why, r) => { try {
         const a = read(localStorage, 'koop.ends') || [];
         a.push({ at: new Date().toISOString().slice(0, 19), why, sec: Math.round((r.t - r.t0) / 1e3), play: !!r.play, tex: r.tex, geo: r.geo, heap: r.heap, build: r.build,
-          ch: r.ch, scr: r.scr, lean: r.lean, n: r.n });
+          ch: r.ch, scr: r.scr, lean: r.lean, mode: r.mode, n: r.n });
         localStorage.setItem('koop.ends', JSON.stringify(a.slice(-20)));
       } catch {} };
       // 휴대폰 브라우저가 노는 중에 페이지를 닫았으면 메모리가 모자랐다고 보고, 다음 판은 한 단계 가볍게 연다: 도시를 올려 두는
@@ -79,6 +79,7 @@
         if (run.play && O && isFinite(P.x) && isFinite(P.z)) { run.lat = +(O.lat - P.z / O.kz).toFixed(5); run.lon = +(O.lon + P.x / O.kx).toFixed(5); }
         if (I) { run.tex = I.memory.textures; run.geo = I.memory.geometries; }
         run.lean = W.__koopLean; run.ch = g?.streamer?.committedCount; run.scr = innerWidth + 'x' + innerHeight + '@' + (g?.renderer?.getPixelRatio?.() || devicePixelRatio);
+        if (run.play) run.mode = g.st.mode;
         if (run.play) run.n = read(localStorage, 'seoulworld.lastpos.v1')?.n;
         run.heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : undefined;
         save(); return run;
