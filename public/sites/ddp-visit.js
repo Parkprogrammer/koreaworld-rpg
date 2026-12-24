@@ -60,6 +60,7 @@ export async function create(kit) {
   const film = new T.CanvasTexture(show.canvas); film.colorSpace = T.SRGBColorSpace; film.generateMipmaps = false; film.minFilter = T.LinearFilter;
   const mat = new T.MeshBasicMaterial({ map: film, alphaMap: skin, vertexColors: true, transparent: true, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const light = new T.Mesh(geo, mat); light.name = 'ddp-visit-light'; light.position.set(ax, ay, az); light.matrixAutoUpdate = false; light.updateMatrix(); light.renderOrder = 3; light.visible = false; scene.add(light);
+  let shown = 0; light.onBeforeRender = () => { shown = 2; }; // the picture is painted only while someone looks at the wall
 
   // ---- what runs now
   let test = 0, lampTill = [0, 0], wait = 0, seen = 0;
@@ -153,9 +154,9 @@ export async function create(kit) {
     },
     step(dt, metres) {
       if (tour && tour.v) { const p = along(R, tour.s); g.velVec?.set(sin(p.yaw) * tour.v, 0, cos(p.yaw) * tour.v); } // the legs follow this
-      const n = kit.night(), on = n > .3; if (light.visible !== on) { light.visible = on; wait = 0; }
-      if (!on || (wait -= dt) > 0) return;
-      const p = paint(), near = metres < 300; wait = p || lampTill[0] > now() || lampTill[1] > now() || laserOn(Date.now(), kit.hour()) ? near ? .09 : .5 : .25;
+      const n = kit.night(), on = n > .3; if (light.visible !== on) { light.visible = on; wait = 0; shown = 2; }
+      if (!on || (wait -= dt) > 0 || shown < 1) return; shown--;
+      const p = paint(), near = metres < 300; wait = p || lampTill[0] > now() || lampTill[1] > now() || laserOn(Date.now(), kit.hour()) ? near ? .125 : .5 : .25;
       mat.color.setScalar(n * (p ? 1.5 : 1.3));
       if (p && p.t > 22 && now() - seen > 5 && hypot(st.pos.x - ax + 40, st.pos.z - az + 40) < 110) { seen = now(); const o = kit.note('seen') || {}, l = o[p.id] || []; if (!l.includes(p.name)) { l.push(p.name); o[p.id] = l; kit.note('seen', o); } }
     },

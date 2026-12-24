@@ -191,7 +191,7 @@ export function createFood(kit, net) {
     part('vinyl', () => { for (const a of [.2, 16.8]) { const y = Y(KAL, a, 0); for (const sd of [-1, 1]) for (let j = 0; j < 6; j++) { const b = sd * (.98 + j * .37), e = b + sd * .36, p = (bb, yy) => [KAL.X(a, bb), y + yy, KAL.Z(a, bb)]; s.quad(p(b, .88), p(e, .88), p(e, 2.45), p(b, 2.45), { cell: vinyl }); } } });
     const inset = [wisp[0] + .006, wisp[1] + .012, wisp[2] - .006, wisp[3] - .012]; mine = steam.length; steam.push([0, -99, 0, 0], [0, -99, 0, 0]); // the last two are the player's bowls
     part('steam', () => { for (let i = 0; i < steam.length * 2; i++) s.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], { cell: inset, normal: [0, 1, 0] }); });
-    yield; mist = s.mesh({ transparent: true, side: T.DoubleSide, roughness: .55, alphaTest: .012 }); mist.castShadow = false; mist.name = 'site-namdaemun-dishes'; mist.renderOrder = 2;
+    yield; mist = s.mesh({ transparent: true, side: T.DoubleSide, forceSinglePass: true, roughness: .55, alphaTest: .012 }); mist.castShadow = false; mist.name = 'site-namdaemun-dishes'; mist.renderOrder = 2;
     posA = mist.geometry.attributes.position; colA = mist.geometry.attributes.color; pos = posA.array; col = colA.array; base = pos.slice();
     mist.geometry.boundingSphere = new T.Sphere(new T.Vector3(-75, 50, 785), 105); for (const k in parts) if (k !== 'vinyl' && k !== 'steam') hide(k); posA.setUsage(T.DynamicDrawUsage); colA.setUsage(T.DynamicDrawUsage);
     mist.visible = false; kit.scene.add(mist);

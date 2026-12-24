@@ -3,12 +3,15 @@
 //   const wood = s.cell(256, 256, (c, w, h) => {...draw...}, (c, w, h) => {...draw what glows at night on black...});
 //   s.box(x, y, z, w, h, d, { yaw, cell: wood, tile: 1.2, color: 0xffffff }); y is the bottom
 //   const mesh = s.mesh({ roughness: .8 }); kit.glow(mesh.material, 1.2); kit.scene.add(mesh); ... s.dispose()
+// The night sheet has half as many dots (lit: 1 for all), light has soft edges anyway. Both canvases leave main memory after their upload.
 // No onBeforeCompile here: these materials run unchanged on both renderers.
+import { restCanvas } from '../lib/canvas-rest.js';
+
 export class Shape {
-  constructor(THREE, { w = 512, h = 512 } = {}) {
+  constructor(THREE, { w = 512, h = 512, lit = .5 } = {}) {
     this.T = THREE; this.w = w; this.h = h; this.p = []; this.n = []; this.u = []; this.c = []; this.i = [];
-    const make = () => { const e = document.createElement('canvas'); e.width = w; e.height = h; return e.getContext('2d', { willReadFrequently: false }); };
-    this.day = make(); this.lit = make(); this.lit.fillStyle = '#000'; this.lit.fillRect(0, 0, w, h); this.day.fillStyle = '#fff'; this.day.fillRect(0, 0, w, h);
+    const make = (k = 1) => { const e = document.createElement('canvas'); e.width = w * k; e.height = h * k; const c = e.getContext('2d', { willReadFrequently: false }); if (k !== 1) c.scale(k, k); return c; };
+    this.day = make(); this.lit = make(lit); this.half = lit; this.lit.fillStyle = '#000'; this.lit.fillRect(0, 0, w, h); this.day.fillStyle = '#fff'; this.day.fillRect(0, 0, w, h);
     this.sx = 0; this.sy = 0; this.row = 0; this.plain = this.cell(8, 8, (c, a, b) => { c.fillStyle = '#fff'; c.fillRect(0, 0, a, b); });
     this.col = new THREE.Color(); this.m = new THREE.Matrix4(); this.v = new THREE.Vector3(); this.q = new THREE.Vector3();
   }
@@ -20,8 +23,9 @@ export class Shape {
     for (const [c, f] of [[this.day, draw], [this.lit, light]]) if (f) {
       // the margin repeats the edge, so that small pictures do not bleed into each other
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); f(c, w, h); c.restore();
-      c.drawImage(c.canvas, x, y, w, 1, x, y - M, w, M); c.drawImage(c.canvas, x, y + h - 1, w, 1, x, y + h, w, M);
-      c.drawImage(c.canvas, x, y - M, 1, h + 2 * M, x - M, y - M, M, h + 2 * M); c.drawImage(c.canvas, x + w - 1, y - M, 1, h + 2 * M, x + w, y - M, M, h + 2 * M);
+      const k = c === this.lit ? this.half : 1, e = 1 / k, copy = (a, b, p, q, ...to) => c.drawImage(c.canvas, a * k, b * k, p * k, q * k, ...to);
+      copy(x, y, w, e, x, y - M, w, M); copy(x, y + h - e, w, e, x, y + h, w, M);
+      copy(x, y - M, e, h + 2 * M, x - M, y - M, M, h + 2 * M); copy(x + w - e, y - M, e, h + 2 * M, x + w, y - M, M, h + 2 * M);
     }
     return [x / this.w, 1 - (y + h) / this.h, (x + w) / this.w, 1 - y / this.h];
   }
@@ -76,7 +80,7 @@ export class Shape {
   }
   /** the picture sheets as a material: `map` by day, `emissiveMap` by night (kit.glow turns it up) */
   material(o = {}) {
-    if (this.mat) return this.mat; const T = this.T, tex = c => { const t = new T.CanvasTexture(c.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+    if (this.mat) return this.mat; const T = this.T, tex = c => { const t = new T.CanvasTexture(c.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return restCanvas(t); };
     return this.mat = new T.MeshStandardMaterial({ map: tex(this.day), emissiveMap: tex(this.lit), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: .85, metalness: 0, ...o });
   }
   mesh(o) { const m = this.out = new this.T.Mesh(this.geometry(), this.material(o)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; return m; }

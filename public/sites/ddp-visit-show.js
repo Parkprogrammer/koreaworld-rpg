@@ -1,4 +1,4 @@
-// Paints the moving picture for the metal wall of the DDP: 1024 x 128 for 222 m of facade, a few rows below it for the
+// Paints the moving picture for the metal wall of the DDP: 1024 x 128 units on half as many dots, 43 cm each, for 222 m of facade, a few rows below it for the
 // light on the ground and for the beams. Everything here is drawn by our own hand; the real pieces are only a hint of the moods.
 const { sin, cos, PI, random, floor, min, max } = Math, TAU = PI * 2;
 export const W = 1024, WALL = 128, H = 160, BEAM = 148; // rows: wall 0..127, ground light 131..139, beam colours 144..159
@@ -9,7 +9,7 @@ const R = (() => { let s = 7; return Array.from({ length: 512 }, () => (s = s * 
 const r = i => R[((i % 512) + 512) % 512], ease = x => { x = min(1, max(0, x)); return x * x * (3 - 2 * x); }, wrap = (x, w) => ((x % w) + w) % w;
 
 export function createShow(drawChair) {
-  const c = canvas(W, H), S = {};
+  const c = canvas(W / 2, H / 2), S = {}; c.scale(.5, .5);
   const sprite = (k, w, h, f) => S[k] ||= (() => { const q = canvas(w, h); f(q, w, h); return q.canvas; })();
   const glow = (k, col) => sprite('g' + k, 64, 64, q => { const g = q.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, rgb(col)); g.addColorStop(.25, rgb(col, .55)); g.addColorStop(1, rgb(col, 0)); q.fillStyle = g; q.fillRect(0, 0, 64, 64); });
   const put = (im, x, y, s, a = 1, rot = 0) => { c.globalAlpha = a; if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(im, -s / 2, -s / 2, s, s); c.restore(); } else c.drawImage(im, x - s / 2, y - s / 2, s, s); c.globalAlpha = 1; };
@@ -69,7 +69,7 @@ export function createShow(drawChair) {
       roll(far('h1', 74, 26, 2, '#3a1d6e', '#d1355f'), t * 9); roll(far('h2', 92, 24, 3, '#0a2a7a', '#2b57d6'), t * 18); roll(far('h3', 108, 20, 4, '#032b36', '#0fa38b'), t * 32); roll(far('h4', 122, 14, 5, '#1c0b2b', '#f2a93b'), t * 52);
     },
     water(t) {
-      fill('#021a30', '#04507a', '#0aa0b5'); for (let i = 0; i < 26; i++) { const y = 6 + i * 5; c.strokeStyle = `rgba(170,240,255,${.12 + .2 * r(i)})`; c.lineWidth = 1.5 + r(i + 5) * 2; c.beginPath(); for (let x = 0; x <= W; x += 32) c[x ? 'lineTo' : 'moveTo'](x, y + 5 * sin(x * .012 + t * (.6 + r(i)) + i) + 3 * sin(x * .031 - t * .9 + i * 2)); c.stroke(); }
+      fill('#021a30', '#04507a', '#0aa0b5'); for (let i = 0; i < 26; i++) { const y = 6 + i * 5; c.strokeStyle = `rgba(170,240,255,${.12 + .2 * r(i)})`; c.lineWidth = 1.5 + r(i + 5) * 2; c.beginPath(); for (let x = 0; x <= W; x += 64) c[x ? 'lineTo' : 'moveTo'](x, y + 5 * sin(x * .012 + t * (.6 + r(i)) + i) + 3 * sin(x * .031 - t * .9 + i * 2)); c.stroke(); }
       for (let i = 0; i < 12; i++) { const q = wrap(t / 4 + r(i + 20), 1), n = floor(t / 4 + r(i + 20)); c.strokeStyle = `rgba(230,255,255,${.8 * (1 - q)})`; c.lineWidth = 4 * (1 - q) + 1; for (const k of [1, .62]) { c.beginPath(); c.ellipse(r(i * 7 + n * 3) * W, 20 + r(i * 5 + n) * 90, 110 * q * k, 44 * q * k, 0, 0, TAU); c.stroke(); } }
     },
     // chairs made by visitors march along the wall, the player's own largest
@@ -100,7 +100,7 @@ export function createShow(drawChair) {
       }
       c.globalCompositeOperation = 'source-over';
       // light that falls back on the paving: the same picture, pressed flat
-      c.fillStyle = '#000'; c.fillRect(0, WALL, W, H - WALL); c.imageSmoothingEnabled = true; c.drawImage(c.canvas, 0, 40, W, 80, 0, 142, 32, 1); c.drawImage(c.canvas, 0, 142, 32, 1, 0, 130, W, 10); c.fillStyle = '#000'; c.fillRect(0, 141, 40, 3);
+      c.fillStyle = '#000'; c.fillRect(0, WALL, W, H - WALL); c.imageSmoothingEnabled = true; c.drawImage(c.canvas, 0, 20, W / 2, 40, 0, 142, 32, 2); c.drawImage(c.canvas, 0, 71, 16, 1, 0, 130, W, 10); c.fillStyle = '#000'; c.fillRect(0, 142, 40, 2);
       for (let i = 0; i < 64; i++) { const b = beam(i); c.fillStyle = b ? rgb(b) : '#000'; c.fillRect(i * 16, 144, 16, 16); }
     },
     dispose() { for (const k in S) { S[k].width = 0; delete S[k]; } c.canvas.width = 0; },

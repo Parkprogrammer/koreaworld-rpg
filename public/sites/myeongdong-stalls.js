@@ -73,7 +73,7 @@ export async function create(kit) {
   // ---- steam, and the light the bulbs throw on the paving and into the air. Added light, so that it needs no order
   const STEAM = 40, AIR = STEAM + 4, blob = document.createElement('canvas'); blob.width = blob.height = 64;
   { const c = blob.getContext('2d'), d = c.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgb(255,255,255)'); d.addColorStop(.35, 'rgb(140,140,140)'); d.addColorStop(.7, 'rgb(34,34,34)'); d.addColorStop(1, 'rgb(0,0,0)'); c.fillStyle = d; c.fillRect(0, 0, 64, 64); }
-  const airTex = new THREE.CanvasTexture(blob), airMat = new THREE.MeshBasicMaterial({ map: airTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), quad = new THREE.PlaneGeometry(1, 1);
+  const airTex = new THREE.CanvasTexture(blob), airMat = new THREE.MeshBasicMaterial({ map: airTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), quad = new THREE.PlaneGeometry(1, 1);
   const air = new THREE.InstancedMesh(quad, airMat, AIR + carts.length + stalls.length); air.name = 'site-myeongdong-air'; air.frustumCulled = false; air.renderOrder = 3;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -PI / 2), V = new THREE.Vector3(), S = new THREE.Vector3(), ink = new THREE.Color(), up3 = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < AIR; i++) { M.makeScale(0, 0, 0); air.setMatrixAt(i, M); air.setColorAt(i, ink.setRGB(0, 0, 0)); }
@@ -175,7 +175,7 @@ export async function create(kit) {
   function step(dt) {
     clock += dt; const px = st.pos.x, pz = st.pos.z;
     if ((slow -= dt) <= 0) {
-      slow = .5; const o = isOpen(), n = kit.night(); if (o !== open || !shut) { shut = 1; open = o; mesh.geometry.setDrawRange(o ? 0 : food, o ? base : all - food); glow = -1; } if (Math.abs(n - glow) > .02) lights(n); pick();
+      slow = .5; const o = isOpen(), n = kit.night(); if (o !== open || !shut) { shut = 1; open = o; mesh.geometry.setDrawRange(o ? 0 : food, o ? base : all - food); glow = -1; } if (Math.abs(n - glow) > .02) lights(n); pick(); air.visible = open && carts.some(q => Math.hypot(q.x - px, q.z - pz) < 90);
       if (order && !order.called && clock >= order.due) { order.called = true; kit.sfx('chime'); kit.toast('{s} 나왔어요! 받으러 오세요.', { s: tr(order.q.sells.ko) }); }
       if ((hold || bag) && (st.mode !== 'walk' || G()?.loose?.held)) empty();
     }

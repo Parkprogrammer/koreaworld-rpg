@@ -164,7 +164,7 @@ export function create(kit) {
       if ((airT -= dt) <= 0) {
         airT = 1; seat() && place(); const w = G()?.weather, v = w?.liveData?.pm25; if (Number.isFinite(v)) pm = v; else if (!air) { air = 1; import('../app-ext/weather.js').then(m => { pm = m.climPm(Date.now(), R.TOWER[0], w?.mode === 'rain').pm25; }).catch(() => {}); }
         const h = kit.hour(), set = sunTimes(...R.TOWER).set, dark = G()?.env?.tod === 'night' || kit.night() > .3 && h >= 12, on = (R.litAt(h, set) || h === 12) && dark ? kit.night() : 0, k = R.airGrade(pm);
-        const c = G()?.camera?.position, d = c ? hypot(c.x - cx, c.z - cz) : far; glow.visible = !up && on > .02; glow.material.color.setHex(R.GRADES[k].hex).multiplyScalar(on * .75 * (.35 + .65 * exp(-d / 6000))); gradeK = k;
+        const c = G()?.camera?.position, d = c ? hypot(c.x - cx, c.z - cz) : far; glow.visible = !up && on > .02 && (d < 1900 || c.y - kit.ground(c.x, c.z) > 12); /* from the streets further off the houses hide the shaft */ glow.material.color.setHex(R.GRADES[k].hex).multiplyScalar(on * .75 * (.35 + .65 * exp(-d / 6000))); gradeK = k;
         if (far < NEAR && base !== null) { if (!cab && !building) build(); } else if (far > NEAR * 1.35 && (s || building) && !up) strip();
       }
       if (!up) return;

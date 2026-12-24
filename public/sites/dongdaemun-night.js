@@ -73,7 +73,7 @@ export async function create(kit) {
     if (n !== up) { up = n; tentMesh.geometry.setDrawRange(0, tentMarks[n]); pool.count = n; unTents?.(); unTents = n ? kit.solid(order.slice(0, n).map(q => ({ x: q.x, z: q.z, w: 2.75, d: 2.3, yaw: q.yaw, y0: q.P.y - .3, y1: q.P.y + 2.6 }))) : null; }
     if (m !== busy) { busy = m; tradeMesh.geometry.setDrawRange(0, tradeMarks[m]); unTrade?.(); const w = walls.filter(q => q[0] <= m).map(q => q[1]); unTrade = w.length ? kit.solid(w) : null; }
     const x = st.pos.x, z = st.pos.z, a = hypot(x - 2662, z - 98), b = hypot(x - 3048, z + 90), east = b < a, k = min(1, kit.night());
-    tentMesh.visible = !east && up > 0 && a < 330; pool.visible = tentMesh.visible && k > .05; poolMat.color.setScalar(.2 * k); tradeMesh.visible = east && b < 330; moving.visible = east && busy > 0 && b < 160 || !!job; crowd(east, min(a, b));
+    tentMesh.visible = !east && up > 0 && a < 175; pool.visible = tentMesh.visible && k > .05 && a < 120; poolMat.color.setScalar(.2 * k); tradeMesh.visible = east && b < 200; moving.visible = east && busy > 0 && b < 160 || !!job; crowd(east, min(a, b));
   }
 
   // ---- the find of the night

@@ -15,7 +15,7 @@ const { cos, sin, atan2, hypot, floor, min, max, random } = Math;
 
 export async function create(kit) {
   const { THREE: T, st, g } = kit, G = () => globalThis.__game, pause = () => new Promise(r => requestAnimationFrame(r)), tr = kit.tr;
-  const s = new kit.Shape(T, { w: 1024, h: 1024 }), { C, wide, tall } = await paint(s, pause); await pause();
+  const s = new kit.Shape(T, { w: 1024, h: 1024, lit: 1 }), { C, wide, tall } = await paint(s, pause); await pause();
   const floorAt = (x, z) => { const y = kit.ground(x, z), t = g.surfaceAt?.(x, z, y + .6, 1.2) ?? G()?.surfaceAt?.(x, z, y + .6, 1.2); return Number.isFinite(t) && Math.abs(t - y) < .6 ? max(t, y) : y; };
 
   // A wall seen from the street: u metres to the right of its middle, y up from its foot, v out of it.
