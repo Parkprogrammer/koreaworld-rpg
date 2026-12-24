@@ -27,7 +27,7 @@ export function createPhoto(kit, site, ll) {
   } catch {} });
   function stop() { const r = on; if (!r) return; on = null; r.free?.(); r.view?.(); if (r.A) { const A = r.A; if (A.o) A.o.visible = true; kit.stopAct(A); setTimeout(() => A.d && kit.send(A), 2600); } }
   return {
-    id: 'photo', icon: '📷', name: '기념사진 부탁하기', hint: '지나가는 사람이 찍어 줘요', at, step, start: begin, next,
+    id: 'photo', icon: '📷', name: '기념사진 부탁하기', hint: '무료', at, step, start: begin, next,
     near(out) { if (on) { if (on.phase === 'pose') out.push({ kind: 'visit', x: P.x, z: P.z, d: -1, r: 2, low: -2, icon: '✌️', label: '자세 바꾸기', run: next }); return; } if (at.y == null) return; const d = kit.away(at); if (d < 3.2) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 3.2, icon: '📷', label: '기념사진 부탁하기', run: begin }); },
     info: () => on && { phase: on.phase, t: +on.t.toFixed(1), pose: on.pose }, dispose: stop,
   };
