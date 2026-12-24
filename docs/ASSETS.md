@@ -764,6 +764,10 @@ The three Seoul terminals were corrected by eye against Esri World Imagery. The 
 
 Ground level stations: `public/props-ext/station-house.js` adds eaves, floor beams, wall piers, stair heads, rooflights, air conditioning units and station name boards to 20 Seoul station buildings over the tracks (Noryangjin, Guro, Hoegi, Susaek, Mangu and others), and draws the 9 outlines that are really platform roofs (Hannam, Sinimun, Gwangwoon University, Dobongsan and others) as open roofs on columns. Positions and outlines are OSM (ODbL); roof shapes and colours were matched by eye to satellite imagery. Eave depth, roof plant positions and name board size and place are estimates.
 
+승강장 지붕 색(`public/props-ext/platform-roofs.js`): 서울 지상역 승강장 69곳의 지붕을 위성사진(Esri World Imagery, 2026년 12월에 봄)에서 눈으로 읽은 보라, 파랑, 초록, 갈색, 옅은 회색 금속으로 칠한다. 노량진, 가좌, 디지털미디어시티, 수색, 신길처럼 자료에 지붕이 없다고 적혀 있으나 사진에 보이는 지붕도 세운다. 색값, 구간 경계와 높이는 추정이다.
+
+Platform roof colours (`public/props-ext/platform-roofs.js`): the roofs of 69 surface platforms in Seoul are painted violet, blue, green, brown or pale grey metal, read by eye from satellite imagery (Esri World Imagery, viewed December 2026). Roofs that the map data leaves out but the imagery shows (Noryangjin, Gajwa, Digital Media City, Susaek, Singil and others) are added. Colour values, band limits and heights are estimates.
+
 - 서울 차량기지 검수고(`public/props-ext/depot-sheds.js`): 창동, 수서, 신정, 군자(용답 포함)의 검수고 12동. 자리와 크기는 청크 건물 바닥면, 지붕 색과 용마루, 환기 지붕, 태양광 줄은 위성사진을 눈으로 대조. 출입문, 벽, 창 띠, 낮은 자료의 처마 높이는 추정. 창동 구내 선로는 공개 선로 자료에 없어 줄 수와 방향만 맞춘 추정 배치.
 - Seoul depot sheds (`public/props-ext/depot-sheds.js`): 12 maintenance sheds at Changdong, Suseo, Sinjeong and Gunja (with Yongdap). Position and size follow the chunk footprints. Roof colour, ridges, ridge vents and solar rows were compared by eye with satellite imagery. Doors, walls, window bands and the raised eaves are estimates. The Changdong yard tracks are missing from the open rail data, so their number and direction are an estimated layout, not a survey.
 
