@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { clock, decodeTile, schedule, tileKey, EARLY, RETURN, SCHOOL, HOME } from '../public/npc/population-clock.js';
 import { populationStream } from '../public/npc/population-stream.js';
-import { homeCell } from '../public/npc/population-clock.js';
+import { homeCell, WEEKEND, WORK, sundayWorker } from '../public/npc/population-clock.js';
 import { restoreCensus } from '../public/npc/census-return.js';
 import { censusCitizen } from '../public/npc/npc-sim.js';
 import { storyRole } from '../public/npc/npc-story.js';
@@ -16,6 +16,7 @@ function load(k) {
 }
 const meta = JSON.parse(new TextDecoder().decode(load('index')));
 const bytes = new Uint8Array(load('clock')), sim = clock(bytes);
+const worksOn = Array.from({length:256},(_,c)=>Array.from({length:7},(_,d)=>+schedule(c,0,d%6===0,false,d).some(([,a])=>a===WORK))), atWork = Array(8).fill(0); // 요일(0 일요일)마다 일하는 취업자
 const codes = bytes.subarray(0, meta.count), familyDay = bytes.subarray(meta.count);
 assert.equal(meta.count,400000);
 const ids = new Uint32Array(meta.count), households = new Map();
@@ -36,17 +37,31 @@ for (const k of meta.tiles) {
     const home={lat:o.lat-t.z[i]/o.kz,lon:o.lon+t.x[i]/o.kx};
     assert.equal(homeCell(home,lon=>(lon-o.lon)*o.kx,lat=>(o.lat-lat)*o.kz),k);
     ids[j]=id;
-    const family = households.get(h) || {size:t.unit[i]&7,count:0,home:t.home[i],code:familyDay[j]};
+    const family = households.get(h) || {size:t.unit[i]&7,count:0,home:t.home[i],code:familyDay[j]&63};
     family.count++;
-    assert.equal(family.code,familyDay[j]);
+    assert.equal(family.code,familyDay[j]&63);
     assert.equal(family.home,t.home[i]);
     households.set(h,family);
     for (const a of [t.mother[i],t.father[i],t.spouse[i]]) if (a) refs.add(a);
     const role = codes[j]>>6;
-    assert.equal(role===1,!!t.work[i] && !SEEKING.test(meta.job[t.job[i]])); // 구직 중인 사람은 출근하지 않는다
+const employed = !!t.work[i] && !SEEKING.test(meta.job[t.job[i]]); // 구직 중인 사람은 출근하지 않는다
+    assert.equal(role===1 || role===WEEKEND,employed);
+    assert.equal(familyDay[j]>>6,role===WEEKEND ? WEEKEND : 0);
+    if (role===WEEKEND) assert.equal(sundayWorker(codes[j]),sundayWorker(familyDay[j]),'the weekday off days know about Sunday');
+    if (employed) for (let d=0;d<7;d++) atWork[d] += worksOn[d%6 ? codes[j] : familyDay[j]][d];
+    if (employed) atWork[7]++;
     assert.equal(role===2,!!t.school[i]);
     if (!sample && role===1) sample={x,z,id,j};
   }
+}
+// 주말에도 일하는 사람이 있고, 그만큼 평일에 쉰다. 토요일 18 %(이름 있는 시민과 같게, 추정), 일요일은 토요일의 .4 (근로환경조사 2023)
+{
+  const s=atWork.map(n=>n/atWork[7]), week=s.slice(0,7).reduce((a,b)=>a+b);
+  assert(Math.abs(s[6]-.18)<.015 && Math.abs(s[0]/s[6]-.4)<.05,'weekend '+s);
+  assert(s.slice(1,6).every(x=>x>.92 && x<.98) && Math.abs(week-5)<.03,'weekday '+s);
+  // 평일의 공휴일에는 일요일에 일하는 사람만 나온다
+  for (let c=192;c<256;c++) assert.equal(schedule(c,0,true,false,3).some(([,a])=>a===WORK),sundayWorker(c));
+  console.log('Employed at work, Sunday to Saturday',s.slice(0,7).map(x=>(100*x).toFixed(1)).join(' '));
 }
 const unique = new Set(ids);
 assert.equal(unique.size,400000);

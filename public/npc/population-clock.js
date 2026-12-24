@@ -7,21 +7,35 @@ const atDestination = [false,true,true,false,false,true,true,false,true];
 const visible = [false,false,false,true,true,true,true,true,true];
 
 export const EARLY = .315, STAY = [34, 36, 38, 40];
-export function schedule(code, day, weekend, vacation) {
-  const role = code >> 6, v = (code + day * 13) & 63;
+// 역할 부호: 0 동네, 1 평일에 일함, 2 학생, 3 주말에도 일함. 3은 토요일마다 일하고 SUNDAY 몫은 일요일과 공휴일에도 일한다.
+// 대신 평일에 하루(일요일에도 일하면 이틀)를 쉰다. 누가 3인지는 scripts/bake-weekend-work.mjs가 정한다.
+// 일요일이 토요일의 .4인 것은 2023년 근로환경조사(토 26.9 %, 일 10.7 %)
+export const WEEKEND = 3, SUNDAY = .4;
+export const sundayWorker = code => ((code * 23) & 63) < Math.round(SUNDAY * 64);
+export const earlyWorker = code => ((code * 37) & 63) < Math.round(EARLY * 64);
+function works(code, weekend, dow) {
+  const role = code >> 6;
+  if (role !== WEEKEND) return role === 1 && !weekend;
+  const sunday = sundayWorker(code), off = code % 5;
+  if (weekend) return dow === 6 || sunday;
+  return dow !== 1 + off && !(sunday && dow === 1 + (off + 2) % 5);
+}
+// dow: 0 일요일 ~ 6 토요일. 없으면 평일은 일하는 날, 쉬는 날은 일요일로 본다
+export function schedule(code, day, weekend, vacation, dow) {
+  const work = works(code, weekend, dow), role = work ? 1 : code >> 6, v = (code + day * 13) & 63;
   const trip = role === 2 ? 1 : 1 + ((v >> 2) % 3);
   // 일하는 사람이 집을 나서는 시각(start - 2 trip): 통계청 통근 근로자 이동 특성 2024(통신 3사 기지국 이동, 약 1,220만 명; 2024-12-20 보도)
   //   아침 7시 이전 출근 31.5 %. 사람마다(code) EARLY 몫은 6:00~6:45, 나머지는 7:00~8:45에 나선다(15분 칸 고르게, 추정).
   //   예전엔 도착이 8~10시 고르게라 7시 전에 나서는 사람이 7 %뿐이었다. 직장에 머무는 시간 STAY는 8.5~10시간(평균 9.25, 같은 자료 평균 9.3시간; 고르게, 추정):
   //   64개 코드 7일 기준으로 일터를 나서는 시각은 5시 전 27 %, 5~6시 31, 6~7시 28, 7시 넘어 14 %(같은 자료 6~7시 28.3 %가 가장 많고 5~6시 26.1 %)
-  const early = role === 1 && ((code * 37) & 63) < Math.round(EARLY * 64);
+  const early = work && earlyWorker(code);
   const shift = v % 5, start = role === 2 ? 32 + shift % 3 : (early ? 24 + v % 4 : 28 + v % 8) + 2 * trip;
   const end = start + (role === 2 ? 24 + (v % 4) * 3 : STAY[(v >> 4) % STAY.length]);
   const lunch = 47 + shift;
-  if (role === 1 && !weekend || role === 2 && !weekend && !vacation) {
+  if (work || role === 2 && !weekend && !vacation) {
     const rows = [[start - 2*trip, HOME], [start - trip, LEAVE], [start, ARRIVE]];
-    if (role === 1) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
-    rows.push([end, role === 1 ? WORK : SCHOOL], [end + trip, RETURN], [end + 2*trip, BACK]);
+    if (work) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
+    rows.push([end, work ? WORK : SCHOOL], [end + trip, RETURN], [end + 2*trip, BACK]);
     if (v % 3 === 0 && end + 2*trip < 86) {
       // A return at 20:45 goes straight into the evening errand.
       if (end + 2*trip < 83) rows.push([83, HOME]);
@@ -57,13 +71,13 @@ export function clock(bytes) {
   });
   const lookup = new Uint8Array(256);
   let prev, stats, plans, codes;
-  function advance({ day, slot, weekend, vacation }) {
-    const key = [day,+weekend,+vacation].join('/');
+  function advance({ day, slot, weekend, vacation, dow }) {
+    const key = [day,+weekend,+vacation,dow].join('/');
     if (key === prev && stats.slot === slot) return stats;
     const index = weekend ? 1 : 0;
     if (key !== prev) {
       codes = sets[index];
-      plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation));
+      plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation, dow));
     }
     const counts = new Uint32Array(actions.length);
     for (let c = 0; c < plans.length; c++) {
