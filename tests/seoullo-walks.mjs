@@ -95,15 +95,13 @@ for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]
   assert.equal(after.coll.length,before.coll.length);
   for (const [i,b] of before.coll.entries()) {
     const current = after.coll[i];
-    // A procedural display on the small shelter beside the station elevator
-    // faced only the deleted overhead path. No entry, collision or sign moves.
-    if (tx===-2 && Math.hypot(b.x0+558.5,b.z0-1071.9)<.1 && b.k===3) {
-      const signs = JSON.parse(readFileSync(pub('chunks/'+meta.sFile)));
-      assert.ok(!signs.some(([x,z])=>Math.hypot(x+556,z-1078)<8));
-      assert.ok(!manifest.places.some(({x,z})=>Math.hypot(x+556,z-1078)<8));
-      assert.deepEqual(b.sg,[3]);
-      assert.deepEqual({...b,sg:undefined},current);
-    } else assert.deepEqual(b,current);
+    // One wall of the building at (-815,1005) faced only the deleted overhead path, so its shop front is gone.
+    // Nothing else about it changes, and every other building stays the same.
+    if (tx===-2 && Math.hypot(b.x0+815.2,b.z0-1005)<.1) {
+      const {3:front,...tops} = b.tops;
+      assert.ok(front);
+      assert.deepEqual(current,{...b,tops});
+    } else assert.deepEqual(current,b);
   }
   kept+=filtered.length;
   // Check both sides of the terrain cut. The removed flat paths have
