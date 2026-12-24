@@ -254,10 +254,15 @@ map.dispose();
     { x: 312, z: 289, e: [1, 2, 0, '2-1'] },
   ];
   drawExitNumbers(g, (x, z) => [x, z], 230, boxes, false, stations, exits);
-  const numbers = g.events.filter(([k]) => k === 'text');
-  assert.equal(numbers.length, 2);
-  assert.ok(numbers.some(([, label, u, v]) => label === '8' && u === 110 && v === 138));
-  assert.ok(numbers.some(([, label, u, v]) => label === '2-1' && u === 312 && v === 290));
+  // Each badge is drawn once on a small canvas of its own: the map on the page never sets a font (that makes the browser restyle the page).
+  const badges = g.events.filter(([k]) => k === 'image').map(([, b, x, y]) => ({ b, label: b.events.find(([k]) => k === 'text')[1], u: x + b.width / 2, v: y + b.height / 2 }));
+  assert.equal(badges.length, 2);
+  assert.ok(badges.some(({ label, u, v }) => label === '8' && u === 110 && v === 137));
+  assert.ok(badges.some(({ label, u, v }) => label === '2-1' && u === 312 && v === 289));
+  assert.ok(!('font' in g) && !g.events.some(([k]) => k === 'text'));
+  const again = new Surface();
+  drawExitNumbers(again, (x, z) => [x, z], 230, [], false, stations, []);
+  assert.equal(again.events.find(([k]) => k === 'image')[1], badges.find(({ label }) => label === '8').b, 'a badge is kept for the next frame');
 }
 
 // Record messages before acknowledging them. Driving out of the current
