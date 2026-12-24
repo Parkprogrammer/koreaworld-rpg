@@ -2452,7 +2452,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // their rows pending while the widths load, without holding up the street.
   let signWidthsReady = false;
   fetch(assetUrl('data/sign-brands.json'), { signal: globalThis.AbortSignal?.timeout?.(8000) })
-    .then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands))
+    .then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands, j.look))
     .catch(() => {}).finally(() => { signWidthsReady = true; });
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
