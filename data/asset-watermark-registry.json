@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3058,
-  "layer2Assets": 2953,
+  "totalAssets": 3061,
+  "layer2Assets": 2956,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -75924,6 +75924,35 @@
             -4.2383270263671875,
             18.862499237060547,
             2.7868881225585938
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hanam-starfield.glb",
+      "watermarkId": "models/heroes/hanam-starfield.glb",
+      "sha256": "3a860806bb9d8834e85a6d0d17e4368cd37c6e8d18f41fa1ffe9f68a86229710",
+      "bytes": 470344,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1311,
+      "matchedBits": 1213,
+      "matchRate": 0.925248,
+      "zScore": 30.7945,
+      "tris": 11072,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005958520107704111,
+            0.005958520107704111,
+            0.005958520107704111
+          ],
+          "t": [
+            0.61285400390625,
+            13.129999160766602,
+            -0.5492782592773438
           ]
         }
       ]
