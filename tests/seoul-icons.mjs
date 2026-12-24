@@ -67,6 +67,11 @@ const GROUP=[
   ['buk-seoul-museum','서울시립 북서울미술관','Buk-Seoul Museum of Art','15_-17',[36,43],[42,64]],
   ['sewoon-plaza','세운상가','Sewoon Plaza','3_-1',[0]],
   ['nam-seoul-museum','서울시립 남서울미술관','Nam-Seoul Museum of Art','0_20',[213]],
+  ['constitutional-court','헌법재판소','Constitutional Court of Korea','1_-3',[256]],
+  ['gugak-center','국립국악원 우면당','National Gugak Center, Umyeondang','5_19',[3]],
+  ['dilkusha','딜쿠샤','Dilkusha','-3_-2',[],[422]],
+  ['jungmyeongjeon','덕수궁 중명전','Jungmyeongjeon Hall','-1_-1',[121]],
+  ['daehan-hospital','대한의원 본관','Daehan Hospital','3_-3',[93,100]],
 ];
 for(const [id,name,english,tile,kept,gone=[]] of GROUP) {
   const roof=site(id,name,english), all=lots(tile);

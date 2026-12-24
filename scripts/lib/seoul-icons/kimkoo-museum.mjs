@@ -25,7 +25,7 @@ const SOFFIT=11.25, TOP=15.6, POD=1.5, POD_B=-12.4, TERRACE=72, EDGE=5.5, STEPS=
 export function place(heightAt) {
   const [x,z]=W(AT).map(fix), base=fix(FLOOR-heightAt(x,z));
   return {
-    id:'kimkoo-museum',name:'백범김구기념관',english:'Kim Koo Museum & Library',gu:'용산구',x,z,h:fix(base+TOP),r:68,
+    id:'kimkoo-museum',near:700,name:'백범김구기념관',english:'Kim Koo Museum & Library',gu:'용산구',x,z,h:fix(base+TOP),r:68,
     levels3:{base},
     tile:'-4_4',
     parcels:[{index:22,was:7.8,h:5.6,tint:[176,178,178],at:[-1653.8,2472.1],
