@@ -552,7 +552,7 @@ export function createFacadeRelief({ THREE }, scene) {
       }
       const r = job.it.next();
       if (r.done) {
-        if (job.t) { const t = job.t; t.F = r.value; t.by = indexed(t.F); drain(R, t.e); stats.faces += t.F.length / FACE; touch(t); dirty = true; }
+        if (job.t) { const t = job.t; t.F = r.value; t.by = t.F.by = indexed(t.F); drain(R, t.e); stats.faces += t.F.length / FACE; touch(t); dirty = true; }
         job = null;
         if (cells.size === 0) break;
       }
@@ -581,9 +581,11 @@ export function createFacadeRelief({ THREE }, scene) {
     return before?.call(this, r, s, camera, ...rest);
   };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
+  const facesOf = k => tiles.get(k)?.F || null;
+  stats.of = facesOf; // for floor-signs.js, which is made elsewhere
   return {
     tick, stats,
-    faces: k => tiles.get(k)?.F || null, // wall faces of a tile "x,z", for house-gates.js
+    faces: facesOf, // wall faces of a tile "x,z", for house-gates.js
     dispose() {
       dead = true; cancelAnimationFrame?.(raf);
       const mask = G()?.streamer?.relief?.mask;
