@@ -1,5 +1,5 @@
 // 거리 소품 공용부, 메인 스레드 절차 배치(워커 무수정)용 청크 캐시, 격자 색인, InstancedMesh 관리
-// 쓰는 곳: src/street-poles.js, src/projecting-signs.js, src/wall-units.js. 지연 청크 진입점은 src/street-props-bundle.js
+// 쓰는 곳: public/props의 street-poles.js, civic-props.js, alley-pots.js와 src/projecting-signs.js, src/wall-units.js. 지연 청크 진입점은 src/street-props-bundle.js
 //
 // createStreetProps({ scene, streamer, coll, isLowSpec, geometry, material, maxCount, radius: [기본, 저사양], move, target, compute, write, onRebuild })
 //   compute(ctx) → 청크 하나의 배치 결과 배열(또는 null). 청크마다 한 번만 부른다(캐시).

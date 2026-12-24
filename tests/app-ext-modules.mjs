@@ -46,7 +46,8 @@ assert.ok(le.indexOf('const APP_DEPS') < le.indexOf('export function createLazy'
 
 // 3. 게임 쪽에서 옮긴 파일을 가져오지 않음
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
-const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js']);
+const moved = new Set([...Object.values(MODS), 'src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/wheels.js', 'src/han-river-build.js', 'src/han-parts.js',
+  'src/civic-props.js', 'src/street-poles.js', 'src/alley-pots.js']);
 for (const f of walk('src').filter(f => f.endsWith('.js'))) {
   if (Object.values(MODS).includes(f)) continue;
   for (const [, spec] of fs.readFileSync(f, 'utf8').matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
