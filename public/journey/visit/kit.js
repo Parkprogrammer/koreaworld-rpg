@@ -27,6 +27,17 @@ export function createKit({ G, toast, toXZ, reward, saved, save }) {
       } if (best && bs < r) break; }
       return best;
     },
+    /** Near a point, a place that looks out along the bearing b (rad): no wood around it, low ground or the sea in front */
+    lookout(x, z, b, far = 260) {
+      if (!Number.isFinite(G.heightAt(x, z))) return null; const wood = (X, Z) => G.coverAt?.(X, Z) === 1; let best = null, bs = 1e9;
+      for (let r = 0; r <= far; r += r < 40 ? 10 : 20) for (let i = 0, n = r ? 16 : 1; i < n; i++) {
+        const a = i / n * 2 * PI, X = x + sin(a) * r, Z = z + cos(a) * r; if (G.coverAt?.(X, Z) === 3 || wood(X, Z)) continue; const y = G.heightAt(X, Z) + 1.5; let s = r * .05, up = 0;
+        for (const [q, w] of [[7, 0], [7, 1.6], [7, 3.2], [7, 4.8]]) if (wood(X + sin(b + w) * q, Z - cos(b + w) * q)) s += 4;
+        for (let f = 8; f < 2600; f *= 1.45) { const u = X + sin(b) * f, v = Z - cos(b) * f, g = G.heightAt(u, v); if (Number.isFinite(g)) up = max(up, (g + (wood(u, v) ? 7 : 0) - y) / f); }
+        s += up * 260; if (s < bs) { bs = s; best = { x: X, z: Z, up }; }
+      }
+      return best;
+    },
     loop(f) { loops.add(f); if (!raf) { tf = 0; raf = requestAnimationFrame(frame); } return () => loops.delete(f); },
     async pay(price) { const q = await G.ensureQuests(); if (q.stats().won < price) { kit.say('돈이 모자라요'); return false; } q.addWon(-price); kit.cue('card_pay', .4); return true; },
     /** Notes something done. First time: the full reward; again: a small one */

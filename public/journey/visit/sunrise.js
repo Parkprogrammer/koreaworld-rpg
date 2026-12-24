@@ -9,7 +9,7 @@ const WAIT = ['조금만 있으면 뜨겠다', '아우 추워, 손 시려', '저
 export function createSunrise(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }, [y, m, dd] = kstDate(), T = sunTimes(ll[0], ll[1], y, m, dd), day = (Date.UTC(y, m - 1, dd) - Date.UTC(y, 0, 1)) / 864e5 + 1, b = riseBearing(ll[0], day) * PI / 180, yaw = atan2(sin(b), -cos(b)), cam = -b; let on = null;
   [at.x, at.z] = kit.toXZ(ll[0], ll[1]);
-  const spot = () => at.y != null ? at : Object.assign(at, kit.place(at.x, at.z, 1) || {});
+  const spot = () => at.y != null ? at : (o => Object.assign(at, o && (kit.place(o.x, o.z, 1, 9) || kit.place(at.x, at.z, 1)) || {}))(kit.lookout(at.x, at.z, b));
   const clear = () => !['rain', 'snow'].includes(G.weather?.mode);
   async function crowd(run) {
     const seats = [[-2.6, .6], [2.4, .9], [-4.3, -1.2], [4.4, -.7]]; for (const [s, f] of seats) {
