@@ -163,7 +163,7 @@ export async function checkApproaches(station, lm, coll, rail) {
   } finally { globalThis.self = saved; }
   // The eleven flat Seoullo paths accounted for 364 vertices. The worker
   // count before and after their removal is verified by seoullo-walks.mjs.
-  assert.equal(vertices, 43393 - 364 - 3*12 + balconyPavement + clearedPavement + taperPavement + taperPavementEast, 'review road mesh changes at Seoul Station');
+  assert.equal(vertices, 43393 - 364 - 3*12 + balconyPavement + clearedPavement + taperPavement + taperPavementEast + alleyHouses, 'review road mesh changes at Seoul Station');
   const deck = createDeckSampler(loaded, () => loaded.size);
   const surface = (x,z,y,step = 1.2) => {
     const g = heightAt(x,z), r = coll.roadAt(x,z,y+step,y);
