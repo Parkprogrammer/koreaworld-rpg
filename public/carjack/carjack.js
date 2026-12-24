@@ -1280,6 +1280,13 @@ export function createCarjack(g) {
     const bus = sp.kind === 'bus', eye = bus ? 1.78 : sp.height * .78, sit = bus ? .42 : clamp(eye - .98, .2, .42);
     return { x: -.21 * sp.width, y: eye - .74 - sit, z: bus ? -.4 * sp.length : -.02 * sp.length, sit };
   }
+  // 모형의 좌석에 앉고 모형의 운전대를 잡는다. hub는 월드 좌표로 주고, 몸이 제 크기에 맞춰 옮긴다 (people/player.js own)
+  const hub = new THREE.Vector3(); let spot = null, spotOf = '';
+  function sitAtWheel(cabin, model) {
+    if (spotOf !== fl().currentId) { spotOf = fl().currentId; spot = oc.seatSpot(cabin, 0, true); }
+    const { hub: h, ...arg } = spot.arg; Object.assign(AT_WHEEL.arg, arg); AT_WHEEL.sit = spot.sit; model.localToWorld(rv.set(spot.x, spot.y, spot.z));
+    if (h) AT_WHEEL.at = { hub: model.localToWorld(hub.set(spot.x, spot.y + h[1], spot.z + h[2])) };
+  }
   // 차 안이 보이는 동안의 좌석표. 1인칭이거나, 60 m(여객기는 길이의 2.5배) 밖이거나, 부서졌으면 null
   const CABIN_FAR = 60;
   function cabinNow(F) {
@@ -1310,7 +1317,8 @@ export function createCarjack(g) {
     const u = p.userData, car = !on && seatInCar(p);
     if (!car && st.doing === AT_WHEEL) st.doing = null;
     if (car) {
-      clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; F.root.localToWorld(rv.set(car.x, car.y, car.z));
+      clearRider(); st.doing = AT_WHEEL; AT_WHEEL.sit = car.sit; AT_WHEEL.at = null; AT_WHEEL.arg = { turn: -(C.steer || 0) * 1.4 };
+      if (cabin?.seats[0]) sitAtWheel(cabin, F.root.children.find(seatModel)); else F.root.localToWorld(rv.set(car.x, car.y, car.z));
       p.position.copy(rv); F.root.getWorldQuaternion(p.quaternion).multiply(rq); p.visible = true; riding = true;
     } else if (on) {
       const w = p.children.find(isRider);
