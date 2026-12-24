@@ -101,8 +101,26 @@ function boxParts(specs) {
 
 const buildTrafficPoleGeometry = () => boxParts(getTrafficMeta().trafficPoleSpecs || [[0.22, 5.7, 0.22, 0, 2.85, 0, 0x2b313a]]);
 
+// Two roads that join without lights: whoever already has its body in the other's lane goes, and the other lets it in. Right of way by
+// time alone led through a car that was still nosing in (Yeongdeungpo rotary, 3 m deep). With both bodies in, the car with the freer lane
+// goes, so never both and never neither. 1: ag goes, -1: o goes, 0: neither body is in the way yet.
+export function joinTurn(ag, o) {
+  const e = ag.edge, f = o.edge, m = ag.motion, q = o.motion;
+  if (!e || !f || e === f || !(e.el < 0) || f.v !== e.v || !ag.nx || ag.nx !== o.nx || e.ring || f.ring) return 0;
+  const cr = Math.abs(m[7] * q[8] - m[8] * q[7]), dot = Math.abs(m[7] * q[7] + m[8] * q[8]);
+  if (cr <= .3) return 0;
+  const dx = q[4] - m[4], dz = q[6] - m[6];
+  // how far the other body reaches into this lane, 25 cm margin
+  const mine = (ag.wid + dot * o.wid + cr * o.len) * .5 + .25 - Math.abs(dx * m[8] - dz * m[7]);
+  const his = (o.wid + dot * ag.wid + cr * ag.len) * .5 + .25 - Math.abs(dx * q[8] - dz * q[7]);
+  if (mine <= 0 && his <= 0) return 0;
+  return Math.abs(mine - his) > 1e-6 ? mine < his ? 1 : -1 : ag.order < o.order ? 1 : -1;
+}
 // Seconds a ring of waiting cars stands before one of them goes (estimate).
 const RING_WAIT = 3;
+// After 15 s in a ring a car makes do with 3 cm less room every second, 1.5 m at most, at walking pace (estimates).
+const SQUEEZE_AFTER = 15, SQUEEZE_RATE = .03, SQUEEZE_MAX = 1.5, RING_CREEP = 1.4;
+export const ringSqueeze = (ag, o, now) => ag.goT > now - 1 && ag.goQ === o ? ag.goS : Math.min(SQUEEZE_MAX, Math.max(0, (ag.blockT - SQUEEZE_AFTER) * SQUEEZE_RATE));
 // Does the chain of standing cars that starts at `o` end at `ag` again? Only one car of such a ring goes at a time: the one that can
 // use the turn notes it in goT, and keeps it past the car it gave way to (goQ) while that one stands.
 export function waitRing(ag, o, now) {
@@ -413,7 +431,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         serviceRoll: isBus ? (i * .6180339887 + .29) % 1 : (i * .618 + .41) % 1,
         kind: k, model, slot: i, order: agents.length, im, isBus, bi: isBus ? busOrd - 1 : -1, lineNo: r?.no || '', lineName: r?.name || '', headwayMin: r?.headwayMin || 0, l0: r || null, edge: null,
         maxSpeed: NaN, active: false, off: i >= cap, c0: i >= cap && i < cnt, xtra: i >= base0 && i < cnt ? ((i - base0) * .7548776662 + k.length * .1) % 1 + 1e-6 : 0, police: k === 'police' || k === 'swat', hw, fz: fx?.z || 0, emg: k === 'ambulance' || k === 'firetruck', len: NaN, wid: NaN,
-        lane: 0, otT: 0, otL: 0, otE: null, shut: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, bq: 0, bs: 0, pv: NaN, py: NaN, blockT: 0, goT: -9, blockRecycle: 0, honkCd: 0, ease: 999, shy: 0, lamp: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, rtH: null, turn: 0, pt: 0, cv: null, jq: null, brk: false,
+        lane: 0, otT: 0, otL: 0, otE: null, shut: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, bq: 0, bs: 0, pv: NaN, py: NaN, blockT: 0, goT: -9, goS: 0, blockRecycle: 0, honkCd: 0, ease: 999, shy: 0, lamp: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, rtH: null, turn: 0, pt: 0, cv: null, jq: null, brk: false,
         rsv: i >= cnt ? 1 : 0, ci: -1, cuT: 0, uT: 0, rb: 0, // 수배: 예비 순찰차, 추격 차례, 다시 합류할 수 있는 시각, 차단선에 서 있을 시각
         jrT: 0, jrF: 0, // [BLDG-B] rush hour recycle time and queue start flag (declared here so the agents keep one shape)
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
@@ -2142,6 +2160,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             const free = left - ag.len * .5 - 8;
             const cap = Msqrt(5 * Mmax(0, free));
             // The through car stands behind this turning car, which waits for it (Yeongdeungpo rotary, over 4 minutes): the one in front goes.
+            if (joinTurn(ag, o.ref) > 0) continue;
             if (om[1] < .3 && along < 0 && waitRing(ag, o.ref, simTime)) ring = o.ref;
             else if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
             continue;
@@ -2253,13 +2272,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             if (ag.bx >= 0 && o.ref.hold && lat > side) continue;
             // Cars that wait for each other in a ring stand for good (Yeongdeungpo rotary: a bus gave way to an SUV whose queue
             // ended behind that bus). The first one whose lane is clear of the car it gives way to goes, the others keep waiting.
-            if (om[1] < .3 && lat > side && waitRing(ag, o.ref, simTime)) { ring = o.ref; continue; }
-            // Two roads that join without lights: whoever already has its body in the other's lane goes, and the other lets it in. Right of
-            // way by time alone led through a car that was still nosing in (Yeongdeungpo rotary, 3 m deep).
-            const join2 = ag.edge.el < 0 && oe2 && oe2 !== ag.edge && oe2.v === ag.edge.v && ag.nx === o.ref.nx && !ag.edge.ring && !oe2.ring;
-            const inHis = join2 && Mabs(a * cr) < (o.ref.wid + Mabs(dot) * ag.wid + Mabs(cr) * ag.len) * .5 + .25;
-            if (inHis && lat > side) continue;
-            const stopped = lat < side && (join2 ? !inHis || om[1] < .3 : om[1] < 0.3 && ag.edge.el >= 0 && ag.edge.el === oe2?.el && oe2.u === ag.edge.v);
+            // In a full junction no lane may be clear. Drivers then shuffle past each other or back up: simplified to a slow squeeze that
+            // needs less room the longer the ring has stood (ringSqueeze), so at worst a corner is brushed instead of the junction staying shut.
+            if (om[1] < .3 && lat > side - ringSqueeze(ag, o.ref, simTime) && waitRing(ag, o.ref, simTime)) {
+              ring = o.ref; if (lat <= side) sp = Mmin(sp, RING_CREEP); continue;
+            }
+            const turn = joinTurn(ag, o.ref);
+            if (turn > 0) continue;
+            const stopped = turn < 0 || om[1] < 0.3 && lat < side && ag.edge.el >= 0 && ag.edge.el === oe2?.el && oe2.u === ag.edge.v;
             if (!stopped && b > -ag.wid && (bt !== obt ? bt < obt : ta < tb - 0.3 || (Mabs(ta - tb) <= 0.3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)))) continue;
             along = Mmax(0.31, a);
           } else if (along > look + o.r) continue;
@@ -2325,7 +2345,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
       }
     }
-    if (ring && sp > .5) { ag.goQ = ring; ag.goT = simTime; } // nothing else holds it: it takes the turn
+    if (ring && sp > .5) { ag.goS = ringSqueeze(ag, ring, simTime); ag.goQ = ring; ag.goT = simTime; } // nothing else holds it: it takes the turn
     ag._who = who; ag._whoV = whoV;
     return sp;
   }
