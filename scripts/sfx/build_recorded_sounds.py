@@ -15,7 +15,7 @@ SOURCES = {  # clip: FSD50K split
     429802: 'dev', 404472: 'dev', 431902: 'dev', 430708: 'dev', 7156: 'dev', 168030: 'eval', 352961: 'dev',
     394754: 'dev', 119145: 'dev', 76007: 'dev', 55050: 'dev', 261847: 'dev', 155113: 'dev', 277011: 'dev',
     140582: 'dev', 324311: 'dev', 219489: 'dev', 88499: 'dev', 276505: 'dev', 276506: 'dev', 276508: 'dev',
-    118515: 'dev', 155620: 'eval', 341070: 'eval',
+    118515: 'dev', 155620: 'eval', 341070: 'eval', 340510: 'dev', 340512: 'dev', 340608: 'dev',
 }
 
 
@@ -104,4 +104,7 @@ if __name__ == '__main__':
     for i, x in enumerate((cut(pane, .95, 2.35), cut(pane, 6.6, 7.8), cut(raw(341070, 300), .1, 1.2))):
         put(f'glass_side_{i + 1}', tail(onset(x), .2), rms_db=-21, fade=.004, rate=80)
     put('glass_screen', tail(onset(raw(118515, 300)), .3), rms_db=-21, fade=.004, rate=80)
+    # The floor of a car on a kerb, its side along a wall: a steel disc dragged over concrete
+    for i, (clip, a, b) in enumerate(((340510, .1, .8), (340512, .1, .75), (340608, 1.9, 2.8))):
+        put(f'scrape_{i + 1}', tail(cut(raw(clip, 120), a, b), .25), rms_db=-20, fade=.02, rate=64)
     takes('ball', raw(88499, 40), 1, .4, .05, -4)

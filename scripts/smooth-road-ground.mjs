@@ -8,7 +8,7 @@
  *   height. Where a road has a kink, the grid points that carry its carriageway move onto that line.
  *   The bank of an expressway may rise up to BANK to carry both edges of the road, ground under raised roads only falls, UNDER at most.
  *   Beside a street it rises less, down to STREET halfway between the two kerbs, so the street does not tilt.
- *   Never moved: points at buildings, water, railway ballast, landmarks, placed props, at the ends of decks
+ *   Never moved: points at buildings, water, railway ballast, landmarks, placed props, tunnel portals, the old city wall, at the ends of decks
  *   and Han bridges, places fitted by hand (settled-decks.mjs). Points of the Han levee only rise. A point farther than FAR from the line stays (real walls and cliffs).
  *   estimated: road levels are not published, the line comes from the elevation data around it.
  * Usage: node scripts/smooth-road-ground.mjs [--dry] [--near=lat,lon,r]
@@ -25,6 +25,7 @@ import { isIn, settledGround } from './lib/settled-decks.mjs';
 import { sites } from './lib/approach-grade.mjs';
 import { banpoGrade } from './lib/banpo-grade.mjs';
 import { propTerrainVertices } from './lib/prop-terrain-protect.mjs';
+import { groundPins } from './lib/ground-pins.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), DIR = path.join(PUB, 'chunks');
 const DS = 5, ROUNDS = 40, KINK = .012, SPREAD = 8, SHOULDER = 14.2, FAR = 4, MOVE = 2.5, BANK = 6, UNDER = 2, STREET = .6, NEAR = 7, PASSES = 6, FOOT = 2, WATER = 3, BALLAST = 33;
@@ -132,6 +133,7 @@ for (const b of HAN_BRIDGE_PROFILES) for (const d of b.decks) for (const s of [d
 }
 const meta = read('public/data/landmarks-meta.json').meta, size = new Map(meta.map(m => [m.id, m.r]));
 for (const m of [...meta, ...read('public/data/world-static.json').heroLandmarks]) if (Number.isFinite(m.lat)) circle((m.lon - O.lon) * O.kx, (O.lat - m.lat) * O.kz, max(30, min(size.get(m.id) || 0, 180)));
+for (const [x, z, r] of await groundPins(ROOT)) { circle(x, z, r); hold(x, z, r); }
 const index = (x, z) => round((z - z0) / cell) * nx + round((x - x0) / cell);
 { const v = propTerrainVertices(ROOT); for (let i = 0; i < v.length; i += 2) keep[index(v[i], v[i + 1])] = 1; }
 { // the levee step puts its points back whenever it runs, so they may only rise

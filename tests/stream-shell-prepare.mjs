@@ -706,5 +706,22 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   wasRead(late); assert.equal(full(late), 0);
   assert.equal(full(unread), 21);
   wasRead(null);
+
+  // Let go before it went up: emptied at once too, and only what was given up.
+  const left = tile(), half = tile(), all = ['pos', 'norm', 'idx'], one = (p, spare) => pool.prepare('wall', material, true, true, p, new Object3D(), false, spare).next().value;
+  pool.free(one(left, all)); pool.free(one(half, ['norm']));
+  assert.deepEqual([full(left), half.pos.length, half.idx.length, half.norm.length], [0, 9, 3, 0]);
+}
+{ // A large tile of a fast flight keeps its corners until it is cut, or until it is left behind.
+  let fast = true; const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene, undefined, () => fast), seen = new Set();
+  const draw = () => { scene.onBeforeRender(renderer, scene, camera); for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); } };
+  const big = () => ({ pos: Float32Array.from({ length: 9000 }, (_, i) => i % 90), idx: Uint32Array.from({ length: 6000 }, (_, i) => i % 3000), bs: [0, 0, 0, 90] });
+  const put = p => { const job = pool.prepare('wall', material, true, true, p, new Object3D(), true, ['pos', 'idx']); let s; while (!(s = job.next()).done); return s.value; };
+  const passed = big(), stayed = big(), gone = put(passed), here = put(stayed);
+  for (let i = 0; i < 4; i++) draw();
+  assert.deepEqual([passed.pos.length, stayed.pos.length], [9000, 9000], 'still to be cut');
+  pool.free(gone); assert.deepEqual([passed.pos.length, passed.idx.length], [0, 0]);
+  fast = false; for (let i = 0; i < 400 && !here.runs; i++) draw();
+  assert.ok(here.runs); assert.deepEqual([stayed.pos.length, stayed.idx.length], [0, 0]);
 }
 console.log('stream shell prepare: given up arrays ok');

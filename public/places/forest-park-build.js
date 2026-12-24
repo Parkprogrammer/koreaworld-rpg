@@ -136,13 +136,13 @@ export function build(K, mat) {
     job(x, z, () => { box(m, 0, -.25, 0, w * 2 - .16, .55, d * 2 - .16, '#4f4438'); for (let k = 0; k < 14; k++) { const v = rnd(k, q + 80); box(m, 0, .35, -d + (k + .5) * d / 7, w * 2, .05, d / 7 - .012, WOOD[floor(v * 4)], v > .5 ? 'plank' : 'plank2'); } for (const s of [1, -1]) { box(m, 0, .02, s * (d - .03), w * 2 - .04, .32, .03, WOOD[1], 'plank2'); const e = m.clone().multiply(mx(s * (w - .03), 0, 0, 0, PI / 2, 0)); box(e, 0, .02, 0, d * 2 - .04, .32, .03, WOOD[0], 'plank'); } }); });
 
   // ---- knee-high lamps along the brook and the track
-  const lamp = (x, z, yaw) => { if (trunkAt(x, z) < .5 || c?.kindAt?.(x, z, true) || c?.hits?.({ x, z }, .15)) return; const m = mx(x, G(x, z), z, 0, yaw, 0); solids.push(wall(m, .06, .06, .72)); job(x, z, () => { box(m, 0, -.05, 0, .1, .61, .1, IRON); box(m, 0, .56, 0, .082, .1, .082, '#ffffff', 'glow'); box(m, 0, .66, 0, .12, .035, .12, IRON); }); };
+  const lamp = (x, z, yaw) => { if (trunkAt(x, z) < .5 || c?.kindAt?.(x, z, true) || c?.hits?.({ x, z }, .15)) return; (out.lamps ||= []).push([x, z, 2.6, .8]); const m = mx(x, G(x, z), z, 0, yaw, 0); solids.push(wall(m, .06, .06, .72)); job(x, z, () => { box(m, 0, -.05, 0, .1, .61, .1, IRON); box(m, 0, .56, 0, .082, .1, .082, '#ffffff', 'glow'); box(m, 0, .66, 0, .12, .035, .12, IRON); }); };
   for (let i = 4; i < n - 2; i += 7) if (open[i]) { const s = i % 2 ? 1 : -1, p = at(i, s * (W[i] + .85), 0); lamp(p[0], p[2], 0); }
   for (const R of out.rails) for (let t = 3; t < R.L; t += 7.5) { const p = R.P(t, 1.95, 0); lamp(p[0], p[2], R.yaw); }
 
   // ---- the mat rental
   { const { x, z } = STAND, yaw = atan2(-4792 - x, 635 - z), y = G(x, z), m = mx(x, y, z, 0, yaw, 0), T = (a, b, d) => { const p = V.set(a, b, d).applyMatrix4(m); return { x: p.x, y: p.y, z: p.z }; };
-    out.stand = { x, z, y, yaw, front: T(0, 0, 1.05), seller: T(0, 0, -.62), top: T(.2, .98, .1), board: T(1.75, 0, .9) }; solids.push(wall(m, 1.0, .36, .95), wall(m, .3, .24, .9, 1.72, .75), wall(m, .42, .34, .7, -1.62, .1));
+    (out.lamps ||= []).push([x + sin(yaw) * 1.2, z + cos(yaw) * 1.2, 6.5, .9]); out.stand = { x, z, y, yaw, front: T(0, 0, 1.05), seller: T(0, 0, -.62), top: T(.2, .98, .1), board: T(1.75, 0, .9) }; solids.push(wall(m, 1.0, .36, .95), wall(m, .3, .24, .9, 1.72, .75), wall(m, .42, .34, .7, -1.62, .1));
     job(x, z, () => {
       box(m, 0, -.05, 0, 1.92, .92, .6, '#6f5c49'); for (let k = 0; k < 12; k++) box(m, -.88 + k * .16, .02, .31, .148, .84, .025, WOOD[k * 7 % 4], 'warm'); box(m, 0, .88, .02, 2.06, .05, .78, '#a58f74', 'warm');
       for (const a of [-1, 1]) for (const b of [-.62, .5]) box(m, a * 1.08, -.05, b, .055, b > 0 ? 2.2 : 2.42, .055, WOOD[1], 'plank');
@@ -160,7 +160,7 @@ export function build(K, mat) {
     }); }
 
   // ---- the busker's corner: amp, microphone, open case, board and three stools for listeners
-  { const { x, z } = STAGE, yaw = atan2(4, 7), y = G(x, z), m = mx(x, y, z, 0, yaw, 0), T = (a, d) => { const p = V.set(a, 0, d).applyMatrix4(m); return { x: p.x, z: p.z, y: G(p.x, p.z), yaw }; };
+  { (out.lamps ||= []).push([STAGE.x, STAGE.z, 6, .7]); const { x, z } = STAGE, yaw = atan2(4, 7), y = G(x, z), m = mx(x, y, z, 0, yaw, 0), T = (a, d) => { const p = V.set(a, 0, d).applyMatrix4(m); return { x: p.x, z: p.z, y: G(p.x, p.z), yaw }; };
     out.stage = { ...T(0, 0), case: { ...T(.15, 1.45) }, stools: [[-1.25, 3.7], [0, 4.0], [1.25, 3.7]].map(([a, b]) => T(a, b)).filter(p => trunkAt(p.x, p.z) > .6 && !c?.hits?.(p, .3)).map(p => ({ ...p, yaw: atan2(x - p.x, z - p.z), h: .42 })) }; solids.push(wall(m, .27, .2, .6, -1.05, -.25), wall(m, .3, .1, .9, 1.35, .3));
     job(x, z, () => {
       box(m, -1.05, 0, -.25, .5, .48, .3, '#2b2a2a'); box(m, -1.05, .05, -.095, .44, .36, .012, '#4c4a45'); box(m, -1.05, .42, -.095, .44, .04, .014, '#8c8576'); for (let k = 0; k < 4; k++) S.geo(BULB, '#fff', m.clone().multiply(mx(-1.2 + k * .07, .44, -.085, 0, 0, 0, .009, .009, .009)), uv('glow'));

@@ -30,7 +30,7 @@ export function ledge(c, P, dx, dz, reach = .9) {
   const inside = (d, m) => abs(a + da * d) < c.hl - m && abs(s + ds * d) < c.hw - m; let edge = -1;
   for (let d = 0; d <= reach + .36; d += .04) if (inside(d, 0)) { edge = d; break; } if (edge < 0) return null;
   for (let d = edge + min(.24, c.hw); d < edge + .95; d += .05) {
-    if (!inside(d, min(.16, c.hw * .6))) continue; const A = a + da * d, S = s + ds * d, rise = topOf(c, A, S) - P.y; if (rise > MOST || rise < (c.least ?? LEAST)) continue;
+    if (!inside(d, min(.16, c.hw * .6))) continue; const A = a + da * d, S = s + ds * d, rise = topOf(c, A, S) - P.y; if (rise > (c.most ?? MOST) || rise < (c.least ?? LEAST)) continue;
     const [ga, gs] = slopeAt(c.model, A, S, c.hl, c.hw); if (hypot(ga, gs) < STEEP * .8) return { a: A, s: S, edge, rise };
   }
   return null;

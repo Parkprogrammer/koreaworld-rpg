@@ -1751,6 +1751,24 @@ if (!process.argv[2]) {
   npc.update(1/30,st.pos,env.tod,'clear');
   assert.ok(npc.active.length && npc.crowd.length);
   console.log('[PASS] Citizen region at arrival before and after loading');
+  // On main roads citizens near the player use the pavement on both sides of its line instead of filing along it: the share
+  // decides the place, from the right edge (0) to the left (1) of the way somebody walks.
+  const beside = share => {
+    const out = [];
+    for (let i = 0; i < 600; i++) {
+      npc.update(1/30,st.pos,env.tod,'clear');
+      for (const a of [...npc.active,...npc.crowd]) {
+        if (a.ln !== share) { a.ln = share; a._tv = -1; } if (i < 300 || i % 30) continue;
+        const c = a.ch; if (!c?.p || c.c > 3 || c.trail || a.pts !== c.p || a.st || a.xg || a._crossWalk || a.vi < 1 || a.vi >= c.u.length - 1) continue;
+        const j = a.vi * 2, x0 = c.p[j-2], z0 = c.p[j-1], dx = c.p[j]-x0, dz = c.p[j+1]-z0, off = ((a.z-z0)*dx-(a.x-x0)*dz)/Math.hypot(dx,dz)*(a.d||1);
+        if (Math.abs(off) < 7) out.push(off);
+      }
+    }
+    assert.ok(out.length > 20); return out.reduce((s,v) => s+v,0)/out.length;
+  };
+  const right = beside(.02), left = beside(.98);
+  assert.ok(right > .3 && left < -.3,`citizens file along the pavement line: ${right.toFixed(2)} m to the right, ${left.toFixed(2)} m to the left`);
+  console.log(`[PASS] Citizens spread over the pavement, from ${right.toFixed(2)} to ${left.toFixed(2)} m beside its line`);
   await checkParkWalks();
 }
 process.exit(0);
