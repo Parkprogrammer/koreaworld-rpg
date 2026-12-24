@@ -4,7 +4,8 @@
 import { statSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { windowBlock } from './windows.mjs';
-import { faceBlock,faceRecord,faceTable } from './faces.mjs';
+import { faceBlock,faceTable } from './faces.mjs';
+import { passerFace } from './passer.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
@@ -35,7 +36,7 @@ export async function rigTable(session,faces) {
   head.write('KGC1');
   head.writeUInt32LE(session,4);
   if (!session || !Number.isInteger(session)) throw Error('Missing session');
-  for await (const {body,bones,poses,index,node,prim} of citizenRigs()) {
+  for await (const {body,bones,poses,index,node,prim,person} of citizenRigs()) {
     if (!/^kr-[a-z-]{1,22}$/.test(body.id) || names.has(body.id) || names.size>=32 ||
         bones.quantScale!==2048 || node.getWorldMatrix().some((v,i)=>v!==Number(i%5===0)))
       throw Error('Unexpected crowd rig');
@@ -43,13 +44,13 @@ export async function rigTable(session,faces) {
     const mesh=encodeMesh(node,prim),key=Buffer.alloc(40);
     key.write(body.id);
     key.writeUInt32LE(mesh.length,32);
-    // The wrist on these models carries the bag in the original gait shader.
-    key.writeUInt32LE(Number([1,3,8].includes(index)),36);
+    // The last word marks a bag held at the wrist. These people hang theirs
+    // on the body, so it stays zero.
     records.push(key,mesh,poses.subarray(index*rowBytes,(index+1)*rowBytes));
     if (faces && faces.length===index) {
       try {
         if (bones.boneNames?.[5]!=='Head') throw Error('Unexpected head joint');
-        faces.push(faceRecord(body,prim));
+        faces.push(passerFace(body.id,person));
       } catch (error) {
         console.warn('기본 군중 얼굴 유지 / Keeping source crowd faces',error.message);
       }
