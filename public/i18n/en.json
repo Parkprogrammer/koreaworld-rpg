@@ -4620,6 +4620,7 @@
   "뭘 해도 신이 안 나요. 그냥 버티는 거죠.": "Nothing excites me. I'm just getting by.",
   "큰 지도 열기": "Open map",
   "지도 열기 (M)": "Open map (M)",
+  "지도 열기 (M), 길게 눌러 주변 확대": "Open map (M), hold to enlarge the local map",
   "지도 범위": "Map area",
   "장소를 누르면": "When you select a place",
   "길 안내 / 저장": "Route / Save",
@@ -18998,6 +18999,5 @@
   "한끼": "A meal",
   "성북구청": "Seongbuk-gu Office",
   "성동구청": "Seongdong-gu Office",
-  "롯데월드 어드벤처": "Lotte World Adventure",
-  "지도 열기 (M), 길게 눌러 주변 확대": "Open map (M), hold to enlarge the local map"
+  "롯데월드 어드벤처": "Lotte World Adventure"
 }
