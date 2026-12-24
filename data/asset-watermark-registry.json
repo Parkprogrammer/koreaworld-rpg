@@ -2741,17 +2741,17 @@
     {
       "path": "models/heroes/63-building.glb",
       "watermarkId": "models/heroes/63-building.glb",
-      "sha256": "744c80442adc62c943e362dc991f738387fa4188b3b1cbd9ef4b9eb4a85af4ee",
-      "bytes": 126568,
+      "sha256": "839ddb049e136bd4cc626ab15d07029a1f4c00eb6a101009275c1a02c51a3943",
+      "bytes": 128764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.001,
       "geomMask": 7,
-      "geomBits": 630,
-      "matchedBits": 627,
-      "matchRate": 0.995238,
-      "zScore": 24.8608,
-      "tris": 4512
+      "geomBits": 650,
+      "matchedBits": 647,
+      "matchRate": 0.995385,
+      "zScore": 25.2598,
+      "tris": 4596
     },
     {
       "path": "models/heroes/airport-ulsan-terminal.glb",
@@ -23120,17 +23120,17 @@
     {
       "path": "models/heroes/kyobo-gwanghwamun.glb",
       "watermarkId": "models/heroes/kyobo-gwanghwamun.glb",
-      "sha256": "e189efc1db4d7ce9ad2b13881f4e51b06e8ef3cc7693a25dd8965ff0becea819",
-      "bytes": 228772,
+      "sha256": "aed2fdcca7be4e959c93cf46b40ef7b5c24764434a36ce7cc88420df609e6dd1",
+      "bytes": 226368,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1671,
+      "geomBits": 1668,
       "matchedBits": 1644,
-      "matchRate": 0.983842,
-      "zScore": 39.5569,
-      "tris": 13518,
+      "matchRate": 0.985612,
+      "zScore": 39.6659,
+      "tris": 13314,
       "quantTransforms": [
         {
           "s": [
