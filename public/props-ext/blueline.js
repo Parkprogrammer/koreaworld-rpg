@@ -10,7 +10,7 @@ const STEP = 8, TRAM_UP = .07, SKY_UP = .035, OFF = 3.7, SIDE = 1.35;
 export const STOPS = [34, 1990]; // metres along the line: Mipo, Cheongsapo
 export const CABINS = 56, SPEED = 1.15; // m/s, about 4 km/h
 const COL = [0xd4493e, 0xe9b52f, 0x3f9a63, 0x3a78bd];
-const STEEL = 0xe4e6e6, STEEL2 = 0xb9bdbf, DECK = 0x9a8a74, DECK2 = 0x8c7c67, RAILW = 0x75675a;
+const STEEL = 0xc9cccd, STEEL2 = 0xa7abad, DECK = 0x7d705f, DECK2 = 0x716554, RAILW = 0x5f5449;
 
 // lowest line above need[] that never climbs faster than `up`
 export function envelope(need, step, up) { const y = need.slice(); for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] - up * step); for (let i = y.length - 2; i >= 0; i--) y[i] = Math.max(y[i], y[i + 1] - up * step); return y; }

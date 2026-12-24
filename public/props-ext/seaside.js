@@ -31,27 +31,32 @@ function boards(K, seed) {
 function front(name, line, x, z, o) {
   return {
     id: name, x, z, show: 780, near: 780, probes: walk(line, 180).map(p => [p[0], p[1]]),
-    sign: ({ streamer }) => streamer.collider?.byChunk?.size ? 1 : 0,
+    sign: ({ streamer }) => (streamer.collider?.byChunk?.size ? 1 : 0) + ((streamer.roadSegsAround?.(x, z, 70, 4) || []).length ? 2 : 0),
     *build(K, { ground, streamer }) {
       const H = [], inside = (P, a, b) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > b) !== (P[j + 1] > b) && a < (P[j] - P[i]) * (b - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
       for (const l of streamer.collider?.byChunk?.values?.() || []) for (const b of l) if (b.pts?.length > 5 && line.some(([a, c]) => Math.hypot(a - b.pts[0], c - b.pts[1]) < 60)) H.push(b.pts);
       yield; const free = (a, b, r = 1.2) => !H.some(P => Math.abs(P[0] - a) < 90 && Math.abs(P[1] - b) < 90 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([u, v]) => inside(P, a + u, b + v)));
-      const R = walk(line, 4), n = R.length, N = R.map((r, i) => { const a = R[Math.max(0, i - 2)], b = R[Math.min(n - 1, i + 2)], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1; return [-v / l, u / l]; });
+      // the game's own roads and their pavements stay as they are
+      const S = []; for (const [a, b] of walk(line, 60)) for (const q of streamer.roadSegsAround?.(a, b, 70, 4) || []) S.push(q);
+      const road = (a, b, m) => S.some(q => { const u = q.bx - q.ax, v = q.bz - q.az, t = Math.max(0, Math.min(1, ((a - q.ax) * u + (b - q.az) * v) / (u * u + v * v || 1))); return Math.hypot(a - q.ax - u * t, b - q.az - v * t) < q.w / 2 + m; });
+      const R = walk(line, 2), n = R.length, N = R.map((r, i) => { const a = R[Math.max(0, i - 4)], b = R[Math.min(n - 1, i + 4)], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1; return [-v / l, u / l]; });
       const P = (i, d) => [R[i][0] + N[i][0] * d, R[i][1] + N[i][1] * d], Q = (i, d, h = .06) => { const p = P(i, d); return [p[0], ground(p[0], p[1]) + h, p[1]]; };
-      // paving: a dark kerb, two light fields with a cross band every 12 m, a step towards the sand
+      // paving: a dark kerb, slabs in two shades with a cross band every 12 m, a step towards the sand
+      let ok = false;
       for (let i = 1; i < n; i++) {
-        if (!free(...P(i, -1.5), 2) || !free(...P(i - 1, -1.5), 2)) continue;
-        if (i % 60 === 0) yield;
-        const band = i % 3 === 0, w = o.pave;
-        for (const [a, b, c] of [[-4.2, -3.8, w[2]], [-3.8, -1, band ? w[1] : w[0]], [-1, 1.9, band ? w[1] : w[0]], [1.9, 2.4, w[2]]]) K.quad(Q(i - 1, a), Q(i - 1, b), Q(i, b), Q(i, a), c);
-        K.quad(Q(i - 1, 2.4), Q(i - 1, 2.44, -.45), Q(i, 2.44, -.45), Q(i, 2.4), w[2]);
+        if (i % 90 === 0) yield;
+        const m = P(i, -1), was = ok; ok = free(...m, 2.6) && !road(...m, 5.6); if (!ok || !was) continue;
+        const band = i % 6 === 0, w = o.pave, one = i & 1;
+        K.quad(Q(i - 1, -4.2), Q(i - 1, -3.8), Q(i, -3.8), Q(i, -4.2), w[2]);
+        for (const [a, b, e] of [[-3.8, -1, 0], [-1, 2.2, 1]]) K.tone(.93 + .12 * rnd(i, a), () => K.quad(Q(i - 1, a), Q(i - 1, b), Q(i, b), Q(i, a), band ? w[1] : e ^ one ? w[0] : w[3]));
+        if (one) { const h = Math.max(0, i - 2); K.quad(Q(h, 2.2), Q(h, 2.44, -.4), Q(i, 2.44, -.4), Q(i, 2.2), w[2]); }
       }
-      yield; let k = 0; const put = (i, d, f, yaw = 0, r = 1.2) => { const p = P(i, d); if (free(p[0], p[1], r) && ground(p[0], p[1]) > .9) { K.at(p[0], ground(p[0], p[1]) - .05, p[1], yaw, f); return true; } };
-      for (let i = 4; i < n; i += o.palm) put(i, -4.9, () => { palm(K, 6.2 + rnd(i, 3) * 2.6, ++k); K.box(0, -.1, 0, 1.3, .22, 1.3, 0x8d877c); K.block(0, 0, .5, .5, 6); });
-      for (const s of o.towers) { const i = Math.min(n - 1, Math.round(s / 4)); put(i, 17, () => tower(K, o.col), Math.atan2(N[i][0], N[i][1])); }
-      for (const s of o.boards) { const i = Math.min(n - 1, Math.round(s / 4)); put(i, 7, () => boards(K, s), Math.atan2(N[i][0], N[i][1])); }
+      yield; let k = 0; const put = (i, d, f, yaw = 0, r = 1.2) => { const p = P(i, d); if (free(p[0], p[1], r) && !road(p[0], p[1], 1.1) && ground(p[0], p[1]) > .9) { K.at(p[0], ground(p[0], p[1]) - .05, p[1], yaw, f); return true; } };
+      for (let i = 8; i < n; i += o.palm) for (const d of [-4.9, -3.3, 3.4]) if (put(i, d, () => { palm(K, 6.2 + rnd(i, 3) * 2.6, ++k); K.box(0, -.1, 0, 1.3, .22, 1.3, 0x8d877c); K.block(0, 0, .5, .5, 6); })) break;
+      for (const s of o.towers) { const i = Math.min(n - 1, Math.round(s / 2)); put(i, 17, () => tower(K, o.col), Math.atan2(N[i][0], N[i][1])); }
+      for (const s of o.boards) { const i = Math.min(n - 1, Math.round(s / 2)); put(i, 7, () => boards(K, s), Math.atan2(N[i][0], N[i][1])); }
     },
   };
 }
-export const haeundae = front('haeundae', HAE, 192740, 267090, { pave: [0xbdb3a1, 0x9d8f7c, 0x7d766b], palm: 9, towers: [250, 560, 860, 1160], boards: [], col: 0xe3b23a });
-export const gwangalli = front('gwangalli', GWANG, 188790, 267870, { pave: [0xc0b8aa, 0xa5a59e, 0x77756f], palm: 7, towers: [220, 520, 800], boards: [120, 134, 150, 640], col: 0xd9574a });
+export const haeundae = front('haeundae', HAE, 192740, 267090, { pave: [0x9d9484, 0x7f7465, 0x6b655c, 0x938a7b], palm: 18, towers: [250, 560, 860, 1160], boards: [], col: 0xe3b23a });
+export const gwangalli = front('gwangalli', GWANG, 188790, 267870, { pave: [0x9c978d, 0x7e7d79, 0x66645f, 0x928d84], palm: 14, towers: [220, 520, 800], boards: [120, 134, 150, 640], col: 0xd9574a });
