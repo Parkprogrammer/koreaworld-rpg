@@ -73,8 +73,9 @@ for (const id of ['sedan_c', 'suv_ev', 'truck_1t', 'shuttle', 'police_ev']) {
 // 5b) A car taken from the street wears its own outside (carjack.js): that one crumples, and is whole again after a repair
 { const { parkedGeometry, loadTrafficPack } = await import('../src/fleet/models.js'); await loadTrafficPack('models/traffic-pack.fmb');
   const { c, fleet, run, body } = game('sedan_c'), geo = parkedGeometry('sedan_c', undefined, true) || body().geometry.clone(), skin = new T.InstancedMesh(geo, new T.MeshBasicMaterial(), 1), inner = body().geometry;
+  const sig = new T.InstancedBufferAttribute(new Float32Array(1), 1); geo.setAttribute('aSig', sig);
   skin.name = 'carjack-traffic-sedan'; fleet.root.add(skin); const z = box(geo).max.z; c.onHit(11, 0, -1); run();
-  assert.ok(skin.geometry !== geo && z - box(skin.geometry).max.z > .15); assert.equal(body().geometry, inner, 'the hidden model is left alone');
+  assert.ok(skin.geometry !== geo && z - box(skin.geometry).max.z > .15); assert.equal(skin.geometry.attributes.aSig, sig, 'lamps and wheels go on working'); assert.equal(body().geometry, inner, 'the hidden model is left alone');
   skin.removeFromParent(); run(); assert.ok(body().geometry !== inner, 'without the outside the model shows the same dent');
   c.hp = 100; run(); assert.ok(!c.dents && body().geometry === inner); }
 // 6) Two-wheelers and a new car carry none

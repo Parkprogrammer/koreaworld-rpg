@@ -95,7 +95,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
   let near = new Uint8Array(n0 * 2), hit = 0;
   for (let i = 0; i < n0; i++) hit += near[i] = !keep?.(i) && touches(list, P[i * 3] + ax, P[i * 3 + 2] + az, .25) ? 1 : 0;
   if (!hit) return null;
-  const names = Object.keys(src), size = names.map(k => src[k].itemSize), pi = names.indexOf('position'), whole = names.map(k => !(src[k].array instanceof Float32Array));
+  const names = Object.keys(src).filter(k => !src[k].isInstancedBufferAttribute), size = names.map(k => src[k].itemSize), pi = names.indexOf('position'), whole = names.map(k => !(src[k].array instanceof Float32Array));
   let room = n0 * 2, data = names.map((k, i) => { const o = new src[k].array.constructor(room * size[i]); o.set(src[k].array); return o; }), X = data[pi], n = n0;
   let index = geo.index ? geo.index.array : Uint32Array.from({ length: n0 }, (_, i) => i);
   const wider = () => { room *= 2; data = data.map(o => { const w = new o.constructor(o.length * 2); w.set(o); return w; }); X = data[pi]; const w = new Uint8Array(room); w.set(near); near = w; };
@@ -130,6 +130,7 @@ export function dented(THREE, geo, list, at = [0, 0, 0], keep = null, { high = f
   }
   const g = new THREE.BufferGeometry();
   names.forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(data[i].slice(0, n * size[i]), size[i], src[k].normalized)));
+  for (const k in src) if (src[k].isInstancedBufferAttribute) g.setAttribute(k, src[k]); // 차마다 하나인 값(등, 바퀴가 돈 각)은 같은 것을 이어 쓴다
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
   bend(g, list, at, near, high, scuff);
   g.boundingSphere = (geo.boundingSphere || (geo.computeBoundingSphere(), geo.boundingSphere)).clone(); g.boundingSphere.radius += .15;
