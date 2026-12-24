@@ -117033,6 +117033,96 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "pangyo-department-store",
+      "name": "현대백화점 판교점",
+      "gu": "경기 성남시",
+      "lat": 37.3927731,
+      "lon": 127.1120928,
+      "h": 68,
+      "exclusionRadius": 106,
+      "exclusionPoly": [
+        [
+          37.3935708,
+          127.1114525
+        ],
+        [
+          37.3935708,
+          127.1126198
+        ],
+        [
+          37.3919709,
+          127.1126198
+        ],
+        [
+          37.3919709,
+          127.1114525
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-nexon",
+      "name": "넥슨코리아 판교 사옥",
+      "gu": "경기 성남시",
+      "lat": 37.4019619,
+      "lon": 127.1035024,
+      "h": 48,
+      "exclusionRadius": 62,
+      "exclusionPoly": [
+        [
+          37.4022008,
+          127.1028734
+        ],
+        [
+          37.4022008,
+          127.1041314
+        ],
+        [
+          37.4017231,
+          127.1041314
+        ],
+        [
+          37.4017231,
+          127.1028734
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-nhn-play-museum",
+      "name": "NHN 플레이뮤지엄",
+      "gu": "경기 성남시",
+      "lat": 37.4010083,
+      "lon": 127.1041857,
+      "h": 57,
+      "exclusionRadius": 45,
+      "exclusionPoly": [
+        [
+          37.4012589,
+          127.1037959
+        ],
+        [
+          37.4012589,
+          127.1045756
+        ],
+        [
+          37.4007578,
+          127.1045756
+        ],
+        [
+          37.4007578,
+          127.1037959
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -119461,7 +119551,9 @@
     "buk-seoul-museum": 24.6,
     "sewoon-plaza": 28.4525,
     "nam-seoul-museum": 27.7725,
-    "pangyo-alphadom": 41.1
+    "pangyo-alphadom": 41.1,
+    "pangyo-department-store": 40.2,
+    "pangyo-museum-offices": 42.27
   },
   "jumpSpots": [
     [
