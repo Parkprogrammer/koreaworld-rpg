@@ -274,8 +274,9 @@ for (let i = 0; i < catalog.landmarks.length; i++) {
     assert.ok(d >= 250, `${id} vs ${other.hero.id}: distance ${d.toFixed(1)} m < 250 m`);
   }
 
-  // Clearance >= 250 m vs all other landmarks in world-static.json.
-  for (const h of existingHeroes) {
+  // Clearance >= 250 m vs all other landmarks in world-static.json. A site with a model of its own
+  // (Uspace 2 in Pangyo) stands on its surveyed outline, so its real neighbours may be nearer.
+  if (sharedOnly([catalog.landmarks[i]]).length) for (const h of existingHeroes) {
     if (catalogIdSet.has(h.id) || !sharedOnly([{ hero: h }]).length) continue;
     const d = distM(hero.lat, hero.lon, h.lat, h.lon);
     if (d < minHeroClearance) minHeroClearance = d;

@@ -545,6 +545,20 @@
           "ko": "성수대교의 실제 벽식 교각과 출입부를 다시 세워 한강 위 다리가 실제 자리와 모양대로 서도록 해 주셔서 감사합니다."
         }
       ]
+    },
+    {
+      "id": "acensia",
+      "name": "acensia",
+      "github": "acensia",
+      "kind": "human",
+      "match": ["dc07b4986a2b0f46"],
+      "notes": [
+        {
+          "date": "2026-12-24",
+          "en": "Thank you for the world patrol, agents that walk the game at eye level, check what they find against real sources and propose fixes with before and after views.",
+          "ko": "사람 눈높이로 게임 세상을 걸으며 찾은 오류를 실제 자료와 대조하고 고치기 전후 화면과 함께 수정을 제안하는 월드 패트롤을 만들어 주셔서 감사합니다."
+        }
+      ]
     }
   ]
 }

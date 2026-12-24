@@ -124651,6 +124651,96 @@
       "kr": 1,
       "est": 1,
       "annex": 1
+    },
+    {
+      "id": "pangyo-department-store",
+      "name": "현대백화점 판교점",
+      "gu": "경기 성남시",
+      "lat": 37.3927731,
+      "lon": 127.1120928,
+      "h": 68,
+      "exclusionRadius": 106,
+      "exclusionPoly": [
+        [
+          37.3935708,
+          127.1114525
+        ],
+        [
+          37.3935708,
+          127.1126198
+        ],
+        [
+          37.3919709,
+          127.1126198
+        ],
+        [
+          37.3919709,
+          127.1114525
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-nexon",
+      "name": "넥슨코리아 판교 사옥",
+      "gu": "경기 성남시",
+      "lat": 37.4019619,
+      "lon": 127.1035024,
+      "h": 48,
+      "exclusionRadius": 62,
+      "exclusionPoly": [
+        [
+          37.4022008,
+          127.1028734
+        ],
+        [
+          37.4022008,
+          127.1041314
+        ],
+        [
+          37.4017231,
+          127.1041314
+        ],
+        [
+          37.4017231,
+          127.1028734
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
+    },
+    {
+      "id": "pangyo-nhn-play-museum",
+      "name": "NHN 플레이뮤지엄",
+      "gu": "경기 성남시",
+      "lat": 37.4010083,
+      "lon": 127.1041857,
+      "h": 57,
+      "exclusionRadius": 45,
+      "exclusionPoly": [
+        [
+          37.4012589,
+          127.1037959
+        ],
+        [
+          37.4012589,
+          127.1045756
+        ],
+        [
+          37.4007578,
+          127.1045756
+        ],
+        [
+          37.4007578,
+          127.1037959
+        ]
+      ],
+      "kr": 1,
+      "est": 1,
+      "excludeYards": true
     }
   ],
   "photoSpots": [
@@ -127255,7 +127345,9 @@
     "daejeon-d-wonang-shopping": 87,
     "daejeon-d-gwanjeo-ochre-arcade": 64.54,
     "daejeon-d-lotte-mart-gwanjeo": 77.5,
-    "daejeon-district-gwanjeo": 64.54
+    "daejeon-district-gwanjeo": 64.54,
+    "pangyo-department-store": 40.2,
+    "pangyo-museum-offices": 42.27
   },
   "jumpSpots": [
     [
@@ -127589,6 +127681,13 @@
       127.06049905,
       37.51021789,
       -1.1816
+    ],
+    [
+      "코엑스 전시장",
+      null,
+      127.06010126,
+      37.51056309,
+      0.382
     ],
     [
       "코엑스 사각 광장",
