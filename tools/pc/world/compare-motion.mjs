@@ -37,7 +37,8 @@ try {
     g.tick(1,1/60);
     const {pos,yaw,camYaw,camPitch,mode}=g.st;
     return {x:pos.x,y:pos.y,z:pos.z,yaw,camYaw,camPitch,mode,weather:g.weather?.mode||'clear',
-      airC:g.weather?.liveData?.tempC};
+      airC:g.weather?.liveData?.tempC,
+      wind:{speed:g.weather?.liveData?.windSpeedMs,from:g.weather?.liveData?.windDirDeg}};
   });
   assert.equal(start.mode,'walk');
   assert.ok(Number.isFinite(start.airC),'Expected the shared KMA temperature');

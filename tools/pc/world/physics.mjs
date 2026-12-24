@@ -53,13 +53,16 @@ function fleetAdapter(pack,context) {
 }
 
 export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight,body,
-  energy=fleetStorage(),airC,quality='shared' }) {
+  energy=fleetStorage(),airC,wind,quality='shared' }) {
   if (globalThis.__koopDetail || globalThis.__game || globalThis.document)
     throw Error('Use a dedicated Node worker for one simulation');
   if (![x,z,yaw].every(Number.isFinite) || !Number.isSafeInteger(utcMs) ||
       !Number.isFinite(new Date(utcMs).valueOf())) throw Error('Invalid start');
   locate(...gps(x,z));
   if (airC!==undefined && !Number.isFinite(airC)) throw Error('Invalid temperature');
+  // Metres per second and the bearing it blows from. Without a reading the browser starts from these values too (weather.js).
+  const {speed=3.6,from=285}=wind??{};
+  if (![speed,from].every(Number.isFinite) || speed<0) throw Error('Invalid wind');
   setStreamerShaders(config);
   setFleetSpecs(WORLD_STATIC.fleetSpecs);
   const refs=await driverReferences();
@@ -133,8 +136,8 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       if (st.mode==='drive') park();
       if (autoFly.on) autoFly.stop();
       if (on && st.mode!=='fly') {
-        st.flyVel.set(0,0,0);
-        pos.y+=3;
+        st.flyVel.set(0,14,0);
+        st.flight.clear=0;
         st.mode='fly';
       } else if (!on && st.mode==='fly') {
         st.mode='walk';
@@ -143,6 +146,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     }
     if (flight) {
       suit(true);
+      st.flyVel.set(0,0,0);
       st.onGround=false;
       pos.y=Math.max(flight.alt,surfaceAt(x,z,flight.alt,1.2)+1);
       st.yaw=flight.yaw;
@@ -168,7 +172,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       if (utcMs<nextReading) return;
       const [lat,lon]=gps(pos.x,pos.z);
       game.weather.liveData={tempC:airC??normalTempC(utcMs,seoulHour(utcMs),lat,1,lon,pos.y),
-        live:false,source:airC===undefined?'kma-normal':'replay'};
+        windSpeedMs:speed,windDirDeg:from,live:false,source:airC===undefined?'kma-normal':'replay'};
       nextReading=utcMs+10000;
     }
     temperature();
@@ -235,12 +239,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       else if (st.mode==='fly') {
         const input=axes(keys);
         if (autoFly.on && (input[0]||input[1]||input[3])) autoFly.stop();
-        const air=game.weather?.getWindVector?.(pos.x,pos.y,pos.z,{});
-        if (air) { st.flight.wind.x=air.x||0; st.flight.wind.z=air.z||0; }
         const result=flyStep(dt,input,pos.y-heightAt(pos.x,pos.z),autoFly);
+        // As flight-feel.js does in the browser: read after the step, for the next one.
+        const {windSpeedMs,windDirDeg}=game.weather.liveData,bearing=windDirDeg*pi/180;
+        st.flight.wind.x=-Math.sin(bearing)*windSpeedMs;st.flight.wind.z=Math.cos(bearing)*windSpeedMs;
         if (result.arrived || result.land!==null) {
           suit(false);
-          if (result.run>3) st.coast={x:st.flyVel.x,z:st.flyVel.z};
+          if (result.run>3 && result.touch<=9) st.coast={x:st.flyVel.x,z:st.flyVel.z};
         }
       }
       temperature();
