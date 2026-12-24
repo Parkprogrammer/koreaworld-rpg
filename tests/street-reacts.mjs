@@ -15,7 +15,7 @@ function world({ poles = [] } = {}) {
   const add = (x, z, o = {}) => { const a = { hs0: Math.imul(all.length + 1, 48271) >>> 0, x, z, y: 0, yaw: 0, ch: road, pts: road.p, vi: 3, d: 1, wt: 0, gaitMode: 1, gaitSpeed: 1.2, spd: 1.2, npc: { uuid: 'u' + all.length, age: 34 }, ...o }; all.push(a); return a; };
   const run = (s, each) => { for (let i = 0; i < s / DT; i++) { t += DT; R.frame(all, t); for (const a of all) {
     const x = a.x, z = a.z, g = a.g; let out = null;
-    if (a.kdT > 0) { a.kdT -= DT; if (a.kdT <= 0) { a.kdT = 0; R.fallen(a); } }
+    if (a.kdT > 0) { if (!a.fell) a.kdT -= DT; if (a.kdT <= 0) { a.kdT = 0; R.fallen(a); } }
     else {
       const tx = g ? g.x - Math.sin(g.yaw) * .12 + Math.cos(g.yaw) * .42 : 0, tz = g ? g.z - Math.cos(g.yaw) * .12 - Math.sin(g.yaw) * .42 : 0;
       out = R.step(a, DT, g, tx, tz);
@@ -51,6 +51,13 @@ function world({ poles = [] } = {}) {
   w.run(40, t => { if (v.kdT > 0) down = t; for (const a of w.all) if (a !== v && a.re) { if (a.re.pose) p.add(a.re.pose); if (a.re.pose === 'squat') near = Math.min(near, hy(a.x - v.x, a.z - v.z)); else if (v.kdT > 0 && a.re.ph === 'watch' && a.re.act !== 'help' && a.re.t > .5) ring.push(hy(a.x - v.x, a.z - v.z)); } });
   assert.ok(p.has('squat') && near < 1.3 && near > .4, 'one squats beside them ' + near); assert.ok(p.has('call'), 'one calls 119'); assert.ok(Math.min(...ring) > 1.3, 'the rest leave room ' + Math.min(...ring)); assert.ok(down > 5 && down < 20, 'looked after, then up again: ' + down);
   assert.ok(w.all.filter(a => a.saw).length > 2, 'witnesses remember the driver'); w.run(25); assert.ok(w.all.every(a => !a.re)); assert.equal(w.off, 0);
+}
+// 3b. hurt too badly to get up (life/casualties.js): the helper stays until the ambulance crew takes over, makes room, and everybody walks on
+{
+  const w = world(), v = w.add(2, 0, { kdT: 9, kdA: false, fell: { state: 'down', bed: null } }); for (let i = 0; i < 8; i++) w.add(1 + (i % 3), 5 + i * 1.6 * (i & 1 ? 1 : -1), {});
+  const e = w.S.post('hit', 2, 0); e.who = v; const kneel = () => w.all.filter(a => a.re?.pose === 'squat').length;
+  w.run(35); assert.ok(kneel() >= 1, 'still beside them after 35 s'); v.fell.state = 'treating'; w.run(6);
+  assert.equal(kneel(), 0, 'the crew has the place to itself'); assert.ok(w.all.every(a => a === v || hy(a.x - v.x, a.z - v.z) > 1.2)); v.kdT = 0; v.fell = null; v.ab = 1; w.run(60); assert.ok(w.all.every(a => a === v || !a.re)); assert.equal(w.off, 0);
 }
 // 4. a parent takes the child along, and a friend stays at their side
 {
