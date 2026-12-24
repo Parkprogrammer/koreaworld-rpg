@@ -4,8 +4,14 @@
 //   Shares, colours and styles are estimates after ordinary shopping streets. The words are flat quads of the floor signs, no draw call of their own.
 import { CELL, FACE, faceWindows, sample, wallClass } from './facade-relief.js';
 
-const TRADES = ['당구장', '학원', '영어', '수학', '미술', '피아노', '네일', '왁싱', '피부관리', '필라테스', '요가', '댄스', '보컬', '스터디카페', '독서실', '만화카페',
-  '보드게임', 'PC방', '노래방', '호프', '주점', '타로', '사진관', '미용실', '탁구장', '태권도', '검도', '공방', '세무회계', '여행사', '마사지', '속눈썹'];
+// A trade: how common it is on upper floors (estimate), its name, then what it writes on its other windows.
+const TRADES = [[3, '당구장', '3쿠션', '포켓볼'], [4, '입시학원', '영어', '수학', '국어'], [2, '영어학원', '내신', '회화', '토익'], [2, '수학학원', '초등', '중등', '고등'],
+  [2, '미술학원', '입시미술', '취미반'], [2, '피아노', '음악학원', '성인반'], [2, '네일', '속눈썹', '왁싱'], [2, '피부관리', '경락', '윤곽관리'], [2, '필라테스', '체형교정', '개인레슨'],
+  [3, '헬스', 'PT', '다이어트'], [1, '요가', '명상'], [1, '댄스', '방송댄스', '키즈반'], [.4, '보컬', '녹음'], [2, '스터디카페', '24시간', '독서실'], [1, '만화카페', '보드게임'],
+  [2, 'PC방', '24시간'], [3, '노래방', '코인노래방'], [2, '호프', '치킨', '생맥주'], [1, '주점', '안주', '막걸리'], [.6, '타로', '사주', '작명'], [1, '사진관', '증명사진', '여권사진'],
+  [3, '미용실', '커트', '펌', '염색'], [.5, '탁구장', '레슨'], [2, '태권도', '줄넘기', '체육관'], [.4, '검도', '체육관'], [1, '공방', '도예', '가죽'], [2, '세무회계', '기장', '세무상담'],
+  [1, '법무사', '등기', '상속'], [1, '여행사', '항공권'], [1, '마사지', '발마사지'], [1, '직업소개소', '간병', '파출']];
+const ALL = TRADES.reduce((n, t) => n + t[0], 0);
 // Kind at the end of a real tenant's name: the word on its glass.
 const KINDS = ['피부과', '성형외과', '정형외과', '이비인후과', '산부인과', '소아과', '치과', '한의원', '안과', '내과', '필라테스', '요가', '태권도', '당구', '네일', '헤어', '미용실', '학원', '스튜디오'];
 export const kindOf = name => KINDS.find(k => name.includes(k));
@@ -100,10 +106,14 @@ export function windowWords(rows, seed, { floor = 0, taken = [], kinds = [] } = 
     if (!real && pick(0) > SHARE[n]) continue;
     const h = row.y1 - row.y0, list = row.list.filter(([t, w]) => clear(t, w, row.y0, row.y1));
     if (!list.length) continue;
-    let word = real, i = Math.floor(pick(1) * TRADES.length);
-    for (let k = 0; !word && k < TRADES.length; k++) if (!used.has(TRADES[(i + k) % TRADES.length])) word = TRADES[(i + k) % TRADES.length];
-    used.add(word);
-    const letters = [...word], ink = INKS[Math.floor(pick(2) * INKS.length)], style = pick(3), side = Math.min(...list.map(l => l[1]));
+    let terms = real && [real], i = 0;
+    if (!terms) {
+      for (let left = pick(1) * ALL; i < TRADES.length - 1 && (left -= TRADES[i][0]) >= 0;) i++;
+      for (let k = 0; k < TRADES.length && used.has(i); k++) i = (i + 1) % TRADES.length;
+      used.add(i); terms = TRADES[i].slice(1);
+    }
+    const word = terms[0];
+    const letters = [...word], longest = Math.max(...terms.map(t => t.length)), ink = INKS[Math.floor(pick(2) * INKS.length)], style = pick(3), side = Math.min(...list.map(l => l[1]));
     // Places where the word fits on windows next to each other, with no board or wall between two letters
     const runs = side < .8 ? [] : list.map((_, k) => k).filter(k => k + letters.length <= list.length && list.slice(k + 1, k + letters.length).every(([t], j) => t - list[k + j][0] < 3.4));
     if (style < .45 && runs.length) {
@@ -112,17 +122,17 @@ export function windowWords(rows, seed, { floor = 0, taken = [], kinds = [] } = 
     } else if (style < .75) {
       // A strip of coloured film along the foot of some windows, the word on each
       const [film, print] = BANDS[Math.floor(pick(5) * BANDS.length)], reach = Math.min(list.length, 2 + Math.floor(pick(6) * 4)), from = Math.floor(pick(4) * (list.length - reach + 1));
-      for (const [t, w] of list.slice(from, from + reach)) {
-        const y = row.y0 + h * .17, tall = Math.min(.5, h * .28), size = Math.min(tall * .7, w * .84 / letters.length);
+      list.slice(from, from + reach).forEach(([t, w], k) => {
+        const y = row.y0 + h * .17, tall = Math.min(.5, h * .28), size = Math.min(tall * .7, w * .84 / longest);
         out.push({ t, y, w: w * .96, h: tall, band: film });
-        out.push({ t, y, w: w * .86, h: size, text: word, ink: print });
-      }
+        out.push({ t, y, w: w * .86, h: size, text: terms[k % terms.length], ink: print });
+      });
     } else {
-      // The whole word on every other window
+      // The name on one window, the services on every other one after it
       const from = Math.floor(pick(4) * 2) % list.length;
       for (let k = from, m = 0; k < list.length && m < 4; k += 2, m++) {
         const [t, w] = list[k];
-        out.push({ t, y: row.y0 + h * .55, w: w * .86, h: Math.min(.55, w * .84 / letters.length), text: word, ink });
+        out.push({ t, y: row.y0 + h * .55, w: w * .86, h: Math.min(.55, w * .84 / longest), text: terms[m % terms.length], ink });
       }
     }
   }

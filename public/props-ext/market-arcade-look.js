@@ -20,6 +20,7 @@
 //   small bulb on a cord, the striped awnings go (the market roof keeps the rain off; the frame stays with rails and a small black menu board), and
 //   the top is a cooking counter: a griddle with mung bean pancakes and a stack of them, plates with heaps of rice rolls, bowls, and a
 //   steel pan of rice cakes in red sauce. The front is tiled. Benches on thin legs stand along both long sides (box pool, with collision).
+//   After dark each counter glows warm round its bulb and the front takes a little of it; the roof sheet dims away from its lamps.
 //   What sits on which counter, and the sizes, are estimates by eye.
 //   Both renderers draw it, the WebGPU one through its general port. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { LANES, joints } from './market-lanes.js';
@@ -380,7 +381,9 @@ if (mkCode > .5 && mkCode < 2.5) {
     c = mix(c, mix(bc, lc, lt), inB);
     // night: warm light round each lamp (every 8 m, under every other rib) through the sheet, plus the lit boards
     float dl = abs(fract(al / 8. + .5) - .5) * 8.;
-    mkGlow = (vec3(1., .78, .5) * (.14 + .9 * exp(-dl * dl / 6.)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
+    // after dark the sheet is lit only round its lamps: the rest goes dim (judge round 42: it was the brightest thing at 20:00)
+    c *= 1. - .85 * uMkN * (1. - exp(-dl * dl / 2.));
+    mkGlow = (vec3(1., .78, .5) * (.03 + .55 * exp(-dl * dl / 1.6)) * (1. - .9 * max(rib, pur)) * vMkB.z + mix(bc, lc, lt) * inB * .35) * uMkN;
   } else {
     // top: light ribs and gutters, grime along the purlins
     c *= .9 + .1 * dust - .12 * pur;
@@ -417,6 +420,7 @@ if (mkCode > .5 && mkCode < 2.5) {
     float digits = step(abs(h - top + .075), .022) * step(.3, cq) * step(cq, .7) * step(.4, mkH(floor(vec2(cq * 14., cell + seed * 50.))));
     c = mix(c, mix(cc, vec3(.05, .04, .04), digits), card);
     diffuseColor.rgb = c;
+    if (vMkB.w > .5) mkGlow = c * vec3(1., .8, .55) * .35 * smoothstep(0., top, h) * uMkN; // the food stall front, in the bulb's spill
   } else if (abs(gn.y) > .7 && vMkB.w > .5) {
     // food stall top (Gwangjang): steel counter, a black griddle with three mung bean pancakes, plates of sliced rice rolls
     float br = .85 + .15 * mkN(vec2(u * 60., v * 3. + seed * 9.));
@@ -442,6 +446,8 @@ if (mkCode > .5 && mkCode < 2.5) {
     vec3 rc = mix(vec3(.02, .03, .02), mix(vec3(.75, .55, .1), vec3(.55, .15, .05), step(.5, mkH(floor(pf / .045) + pcell))), step(length(rf), .16));
     c = mix(c, mix(vec3(.82, .82, .8), rc, roll), plate);
     diffuseColor.rgb = mix(diffuseColor.rgb, c, step(abs(u), 1.15) * step(abs(v), .7));
+    // the bulb over the middle of the counter: a warm pool on the food after dark (the material's own glow, no real light)
+    mkGlow = (c * 2. + vec3(.05, .03, .015)) * vec3(1., .82, .6) * exp(-(u * u * .9 + v * v * 2.)) * uMkN * step(abs(u), 1.15) * step(abs(v), .7);
   } else if (abs(gn.y) > .7) {
     // top: 4 x 2 baskets of goods, each with a price card stuck in one corner
     vec2 q = vec2(u + 1.15, v + .7), cell = floor(q / vec2(.575, .7)), f = q - cell * vec2(.575, .7);
@@ -462,7 +468,7 @@ if (mkCode > .5 && mkCode < 2.5) {
 `)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mkGlow;');
     };
-    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-3';
+    m.customProgramCacheKey = () => (pk ? pk.call(base) : '') + '|market-arcade-4';
     mats.set(key, m);
     return m;
   }

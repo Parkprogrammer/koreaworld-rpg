@@ -381,7 +381,7 @@ void main() {
     vec2 pixelSize = 1. / fullSize;
     vec3 indirect=vec3(0.);
     vec4 ray=vec4(0.);
-    float rayWeights=0.;
+    float rayWeights=0., agreed=0., asked=0.;
     float clarity=smoothstep(.07,.46,mask);
 #endif
     float weights = .001;
@@ -421,8 +421,11 @@ void main() {
         // diffuse bounce. Reuse the bilateral kernel and its depth rejection.
         float soft=near*exp2(-.65*dot(delta,delta)), sharp=soft*soft;
         float w=mix(soft,sharp*sharp,clarity);
-        ray+=w*textureLod(reflections,cell/size,0.);
+        vec4 found=textureLod(reflections,cell/size,0.);
+        ray+=w*found;
         rayWeights+=w;
+        agreed+=soft*found.a;
+        asked+=soft;
       }
 #endif
     }
@@ -454,6 +457,9 @@ void main() {
 #endif
     if(mask>.035 && ray.a>.001){
       float confidence=clamp(ray.a/max(rayWeights,mix(1.8,.64,clarity)),0.,1.);
+      // Rays of neighbouring pixels start at different distances and may step over a thin post. In clear glass, where hardly
+      // anything is averaged, that left rows of dots: a reflection counts there as far as the rays around it agree.
+      if(asked>0.)confidence=mix(confidence,smoothstep(.45,.85,agreed/asked),clarity);
       radiance=mix(radiance,ray.rgb/ray.a,.89*mask*confidence);
     }
 #else
