@@ -739,6 +739,8 @@ The roof garden, slatted pergola, rounded terrace, stair head and rear plant sla
 Yongsan Station:
 The southwest mall block has a wide field of blue grey metal panels, a tan crown with a long louvre and a blank display, and the drum has pale blue glass with light floor bands, after a Korea Tourism Organization photograph dated December 2009 (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=83de588d-9751-4c83-bab6-7a33397e3156). The pale drum dome follows Esri World Imagery (viewed December 2026). Panel module, depths and the display position are estimates.
 용산역 남서쪽 상가 건물의 회청색 금속판 외벽, 긴 환기창이 있는 황갈색 상부, 빈 전광판과 원통형 건물의 옅은 푸른 유리, 밝은 층 띠는 2009년 12월 한국관광공사 사진을 참고했습니다. 원통형 건물의 밝은 지붕은 Esri World Imagery(2026년 12월 열람)와 대조했습니다. 판의 크기와 깊이, 전광판 위치는 추정입니다.
+The roofs follow Esri World Imagery (viewed December 2026): a lattice canopy on a flat concourse roof, an open oval court with planters west of it, the station block along the north side, caged sports pitches on the southwest and mall roofs, and terraces on the northeast wing. An earlier version had a barrel vault that does not exist. Heights, truss module, planting and roof plant are estimates.
+지붕은 Esri World Imagery(2026년 12월 열람)를 눈으로 대조해 다시 만들었습니다. 평평한 대합실 지붕 위의 격자 유리 덮개, 그 서쪽의 열린 타원형 마당과 화단, 북쪽 역무동, 남서쪽과 상가 옥상의 그물 친 운동장, 북동쪽 동의 계단식 옥상입니다. 이전 모델에 있던 둥근 천장 지붕은 실제로 없어 뺐습니다. 높이와 격자 간격, 나무, 옥상 설비는 추정입니다.
 
 Seoul Station:
 The vault behind the entrance is replaced by flat roof parking and a crescent roof over the concourse to the south, as seen in Esri World Imagery (viewed December 2026). Heights, struts and cars are estimates.
