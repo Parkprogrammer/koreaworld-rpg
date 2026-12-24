@@ -135,6 +135,8 @@ export function createVisitors(host) {
     get shown() { return shown; },
     /** is a seat taken, or about to be, in the run that is boarding now? */
     taken(kind, i, now) { const share = crowd(host.hour()); return riders.some(o => { if (o.kind !== kind || o.i !== i || o.luck > share) return false; return (run(kind, now).n & 1) === o.side; }); },
+    /** people in the seats of a ride during this run, also those too far away to be shown */
+    aboard(kind, now) { const share = crowd(host.hour()), side = run(kind, now).n & 1; let n = 0; for (const o of riders) if (o.kind === kind && o.side === side && o.luck <= share) n++; return n; },
     update(dt, P, now) {
       clock += dt; const h = host.hour(), share = crowd(h), on = share > 0 && hypot(P.x - X - 22, P.z - Z - 25) < 190; if (!on) { if (shown) list.forEach(hide); shown = false; return false; }
       dt = min(dt, .1); for (const o of riders) ride(o, now, share, P); for (const p of packs) stroll(p, dt, share, P); return shown = true;
