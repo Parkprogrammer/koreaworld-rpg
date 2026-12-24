@@ -615,6 +615,10 @@ if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
   pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
   rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
+  // Rained-on paving blocks carry a film of water over the whole face and more in the joints and low blocks, so the pavement
+  // has a sheen toward the sky and the lit fronts and rain rings like the road, and reads darker (with road.4 about .44 of dry,
+  // .31 in the joints). Film .42, pooled +.30, joint +.28 are estimates: no survey of paving levels is packed.
+  if(isWalk>.5)rdWater=max(rdWater,wetHere*(1.-rdSn)*(.42+.30*rdPud+.28*clamp(-9.*walkHeight,0.,1.))*(1.-S(.14,.65,rdFw)));
   if(uRain>.001&&rdWater>.05&&rdFw<.072){
     rdRing=rainSlope(vR01L.xz,uTime,rdFw*.5)*uRain*(1.-S(.014,.072,rdFw));
   }

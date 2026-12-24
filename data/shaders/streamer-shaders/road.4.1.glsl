@@ -3,6 +3,8 @@
 diffuseColor.rgb*=1.-uNight*uWet*rdAsp*(1.-rdSn)*mix(.16,.24,rdPud);
 /* Rained-on paving blocks and kerbs: porous concrete soaks water and reads about a third darker (road.1 alone takes off 22 %, so the pavement looked dry beside a wet road). .18 film to .24 pooled is an estimate; with road.1 the wet block is about .64 of dry. */
 if(isWalk>.5)diffuseColor.rgb*=1.-uWet*(1.-rdSn)*mix(.18,.24,rdPud);
+/* Soaked blocks: with the film above a wet face is about .44 of dry, uneven from block to block, and the joints hold water after the faces have shed it (about .31). Wet to dry albedo near one half for porous concrete follows Lekner and Dorf 1988 (https://doi.org/10.1364/AO.27.001278); .24, its .2 spread and .2 for the joints are estimates. */
+if(isWalk>.5)diffuseColor.rgb*=(1.-wetHere*(1.-rdSn)*(.24+.2*(mac-.5)))*(1.-.2*wetHere*(1.-rdSn)*clamp(-9.*walkHeight,0.,1.));
 if(uNight>.3){
   float wash=S(.30,.93,uNight);
   float rdFill=rdDet>=9.5?1.:0.;
