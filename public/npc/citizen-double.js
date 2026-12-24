@@ -54,8 +54,10 @@ export function loadPerson(n, dress, game = globalThis.__game || {}) {
 }
 
 // uniform: 없으면 사복, POLICE_TOP이면 경찰 근무복, SWAT_TOP이면 경찰특공대 전투복, 그 밖의 색(버스 기사)이면 그 색 윗옷
-export function loadCitizen(n, uuid, uniform, game) {
-  return loadPerson(n, look => {
+export function loadCitizen(n, uuid, uniform, game) { return loadPerson(n, citizenWear(uuid, uniform), game); }
+/** 그 사람의 얼굴과 옷: loadPerson에 넘기는 dress(look) */
+export function citizenWear(uuid, uniform) {
+  return look => {
     const seed = look.hashOf(uuid), age = 21 + seed % 42;
     const arch = 'kr-' + (uniform || age >= 34 ? 'office' : 'youth') + (seed & 256 ? '-f' : '-m');
     const profile = look.archAvatar({ uuid, age }, arch, { ht: (seed >>> 10) % 3 - 1 });
@@ -63,7 +65,7 @@ export function loadCitizen(n, uuid, uniform, game) {
     if (uniform === POLICE_TOP) return { profile, opts: { ...policeWear(profile, look), id: uuid, age } };
     if (uniform) { delete profile.trim; Object.assign(profile.colors, { top: uniform, bottom: POLICE_BOTTOM }); }
     return { profile, opts: { id: uuid, age, job: uniform ? undefined : arch.split('-')[1] } };
-  }, game);
+  };
 }
 
 // What somebody goes on doing: one gesture of people/gestures.js, or null to stop. True when this body can do it

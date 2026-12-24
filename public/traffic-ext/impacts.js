@@ -269,6 +269,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
           if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)
             car.yaw += Math.sign((a.x - b.x) * b.fz - (a.z - b.z) * b.fx) * Math.min(.5, hit.closing * .03);
         }
+        // 접촉사고 처리와 뺑소니(accident.js). 경찰이 들이받은 것은 사고가 아니다
+        if (!copRam && globalThis.dispatchEvent && globalThis.CustomEvent) dispatchEvent(new CustomEvent('koop:crash', { detail: { ag, car, closing: hit.closing, mine: approach, theirs: incoming, lossMe: damage(j / a.mass), lossThem: damage(j / b.mass) } }));
         if (hit.closing > 3 && !copRam && (!ag.police || approach > .7)) report(ag, hit.closing);
       }
     });

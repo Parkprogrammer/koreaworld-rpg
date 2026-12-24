@@ -261,5 +261,6 @@ export function createDispatch(c) {
   const join = p => p.then(m => { if (!c.closed()) services.push(m.createService({ ...c, dispatch: api, G })); }).catch(e => console.warn('[dispatch]', e));
   join(import('./ambulance.js'));
   join(import('./fires.js'));
+  join(import('./accident.js'));
   return api;
 }
