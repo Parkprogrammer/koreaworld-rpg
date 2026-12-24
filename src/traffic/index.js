@@ -3525,8 +3525,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     curbBudget = 40;
     uNight.value = todN(); uVSnow.value = vSnowOf();
     if (playerPos) setFarLod(st?.mode === 'fly' && playerPos.y - heightAt(playerPos.x, playerPos.z) > 60, playerPos.x, playerPos.z);
-    // Flying past does not stop the city: at any speed the cars drive on. Only what is laid out around the player (road graph outside
-    //   Seoul, signal heads, parked cars) waits above 216 km/h, where it would be built again several times a second.
+    // Flying past does not stop the city: at any speed the cars drive on. Only what is laid out around the player (signal heads,
+    //   parked cars) waits above 216 km/h, where it would be built again several times a second. The road graph outside Seoul moves in long steps.
     const air2 = st?.mode === 'fly' && st.flyVel?.lengthSq?.() || 0, hold = air2 > 3600;
     if (!edges.length || !playerPos || air2 > 784) wanted.interrupt();
     if (!edges.length || !playerPos) return playerPos && syncHi(playerPos.x, playerPos.z);
@@ -3551,8 +3551,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // refreshNearbyLights, which took the commit tag, so the chunks committed meanwhile never built a regional graph
       // (Gwangmyeong station 2026-12-13: no regional edges, 0 cars)
       const g0 = perfN.graph;
-      if (!hold) refreshRegional(px, pz, npc);
-      if (!hold && (perfN.graph !== g0 || !(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit)) {
+      // Held for the whole flight, the graph stayed behind and the streets outside Seoul had no cars at all under a fast suit.
+      // Low enough to see them, it moves along once per 500 m.
+      if (!hold || !(Mhypot(px - krX, pz - krZ) <= 500) && py - heightAt(px, pz) < 400) refreshRegional(px, pz, npc);
+      if (perfN.graph !== g0 || !hold && (!(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit)) {
         lastLightPx = px; lastLightPz = pz; refreshNearbyLights(px, pz); refreshViaducts(px, pz, 1);
       }
       if (krN && (scene?.userData?.xsV | 0) !== krV) regionalBuses();
