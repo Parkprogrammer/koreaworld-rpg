@@ -17,9 +17,10 @@ const PATIENCE = [30000, 8000]; // ms a new body may stay hidden: the first one,
 const AIR = 1.6;          // metres above the ground at which nobody shades it any more
 
 export async function createPlayer(host, localSkin) {
-  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = ''; const held = new Set(), weight = createWeight(16);
+  const stage = await getStage(), stroke = createStroke(); let body = null, turn = 0, worn = '', want = null, cue = '', landed = 0, hit = 0, shade = null, layers = 0, jobs = new Set(), state0 = null, indoors0 = false, citizen = '', first = '', tall = 0, rise = 0; const held = new Set(), weight = createWeight(16);
   // gestures that last as long as their reason
   const keep = (name, on, options) => { if (on) { held.add(name); return body.acts.start(name, options); } if (held.delete(name)) body.acts.stop(name); };
+  const heights = (x, z) => game().surfaceAt(x, z, tall, 1.2);
   const c = { gaitMode: 0, hdY: 0, eyeYaw: 0, chatGaze: { head: 0, eye: 0 }, sit: false, st: { seatHeight: .45 }, talkT: 0, chat: false };
 
   // Living as a citizen: the same face and the same clothes as the person who was seen in the street (street.js), until the
@@ -54,7 +55,7 @@ export async function createPlayer(host, localSkin) {
   // a spot of the world as the body sees it: metres of its own size, x to its left, z ahead
   function own(p) {
     const at = host.position, k = 1 / ((body.obj.scale.x || 1) * (host.scale.x || 1)), s = Math.sin(host.rotation.y), c0 = Math.cos(host.rotation.y), x = p.x - at.x, z = p.z - at.z;
-    return [(x * c0 - z * s) * k - body.obj.position.x * k, (p.y - at.y) * k, (x * s + z * c0) * k - body.obj.position.z * k];
+    return [(x * c0 - z * s) * k - body.obj.position.x * k, (p.y - at.y - body.obj.position.y) * k, (x * s + z * c0) * k - body.obj.position.z * k];
   }
 
   // Rooms are drawn on a layer of their own. Everything of the body, and whatever it picks up later, follows the player's.
@@ -90,7 +91,9 @@ export async function createPlayer(host, localSkin) {
       body.obj.rotation.x = job?.upright ? -host.rotation.x : 0; ground(!(swim || fly || air || job?.lie || state.bike || state.mode === 'drive' || job?.off), state);
       // Position and camera answer the keys at once; only the body is up to a hand's breadth or two behind and settles.
       const afoot = !still && !sitting && (!job || !!job.over), at = host.position, yaw = host.rotation.y; if (!afoot) weight.set(at.x, at.z, yaw); else weight.step(dt, at.x, at.z, yaw);
-      const dx = weight.x - at.x, dz = weight.z - at.z, s = Math.sin(yaw), k0 = Math.cos(yaw); body.obj.position.x = dx * k0 - dz * s; body.obj.position.z = dx * s + dz * k0; body.afoot = afoot && !!state.onGround && !falling;
+      const dx = weight.x - at.x, dz = weight.z - at.z, s = Math.sin(yaw), k0 = Math.cos(yaw); body.obj.position.x = dx * k0 - dz * s; body.obj.position.z = dx * s + dz * k0;
+      // Up and down a step the position jumps; the body takes a moment for it, and stands as low as its lower foot needs.
+      const jump = at.y - tall; tall = at.y; if (!afoot || !state.onGround) rise = 0; else { if (Math.abs(jump) > .03 && Math.abs(jump) < .45) rise = Math.max(-.4, Math.min(.4, rise - jump)); rise *= Math.exp(-11 * dt); } body.obj.position.y = rise + body.down; const floor = afoot && state.onGround ? game()?.surfaceAt?.(at.x, at.z, at.y, 1.2) : NaN; body.ground = Math.abs(floor - at.y) < .3 ? heights : null; body.afoot = afoot && !!state.onGround && !falling;
       const pace = still || sitting ? 0 : !afoot ? speed : gait > 0 || weight.speed > .3 ? Math.max(.05, weight.speed) : 0;
       c.pace = speed; body.step(dt, pace, wave ? 'wave' : undefined, c, chat?.line || ''); layer(); return true;
     },

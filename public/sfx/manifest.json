@@ -178,6 +178,14 @@
  "pond_splash": [
   "recorded/pond_splash.mp3"
  ],
+ "can": [
+  "recorded/can_1.mp3",
+  "recorded/can_2.mp3",
+  "recorded/can_3.mp3"
+ ],
+ "ball": [
+  "recorded/ball.mp3"
+ ],
  "puddle": [
   "recorded/puddle.mp3"
  ],
