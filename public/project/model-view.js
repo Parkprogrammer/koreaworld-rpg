@@ -345,9 +345,11 @@ function pin() {
   field.dispatchEvent(new Event('input',{bubbles:true}));
   atlas.selectSite(index, $('#tile'));
 }
+// The host also sees events from the full image link beside the sheet.
+const fromSheet = e => e.composedPath().includes(atlas.shadowRoot?.querySelector('#sheet'));
 let down;
 atlas.addEventListener('pointerdown', e => {
-  if (e.isPrimary && e.button === 0) down = [e.clientX,e.clientY];
+  if (e.isPrimary && e.button === 0 && fromSheet(e)) down = [e.clientX,e.clientY];
 });
 atlas.addEventListener('pointermove', e => {
   if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1])>7) down = null;
@@ -358,7 +360,7 @@ atlas.addEventListener('pointerup', e => {
   down = null;
 });
 atlas.addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(); }
+  if (fromSheet(e) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(); }
 });
 
 const query = new URLSearchParams(location.search);

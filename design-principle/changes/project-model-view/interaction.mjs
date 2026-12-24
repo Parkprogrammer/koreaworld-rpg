@@ -46,6 +46,35 @@ for (const engine of engines.length ? engines : ['chromium']) {
       const old = await q('#site-title').textContent();
       assert.match(old,/광화문|Gwanghwamun/);
       assert(!requests.some(r=>/\.glb|models\.json|model-stage|three-tools|geometry\//.test(r)));
+      // The full image link shares a shadow root with the sheet. Opening it
+      // keeps the search. Only the sheet itself pins the chosen tile.
+      const sheet=q('landmark-atlas #sheet'), full=q('landmark-atlas .help a');
+      const term=await q('#find').inputValue();
+      const opens = async act => {
+        const [popup]=await Promise.all([page.waitForEvent('popup'),act()]);
+        assert.equal(popup.url(),await full.evaluate(a=>a.href));
+        await popup.close();
+        assert.equal(await q('#find').inputValue(),term);
+        assert.equal(await q('#site-title').textContent(),old);
+      };
+      await sheet.focus();
+      // Safari leaves links out of the Tab order by default.
+      if (engine==='webkit') await full.focus(); else await page.keyboard.press('Tab');
+      assert(await full.evaluate(a=>a.getRootNode().activeElement===a));
+      await opens(()=>page.keyboard.press('Enter'));
+      await opens(()=>touch ? full.tap() : full.click());
+      for (const key of ['Enter','Space']) {
+        await sheet.focus();
+        await page.keyboard.press('ArrowRight');
+        const name=await sheet.getAttribute('aria-valuetext');
+        assert.notEqual(await q('#find').inputValue(),name);
+        await page.keyboard.press(key);
+        assert.equal(await q('#find').inputValue(),name,key);
+        assert.equal(await q('#site-title').textContent(),name,key);
+      }
+      await q('#find').fill(term);
+      await q('#find').blur();
+      assert.equal(await q('#site-title').textContent(),old);
       const gl = await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
       await hit('.atlas .model-launch');
       if (!gl) {
